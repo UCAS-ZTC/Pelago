@@ -3,11 +3,14 @@ import { findBotByWorkspace } from '@/components/bots/bot-workspace'
 import { readBots, readBotsEnabled } from '@/lib/bot-catalog'
 import { readBotGroups } from '@/lib/bot-group-catalog-snapshot'
 import { activateWorktreeFromSidebar } from '@/lib/workspace/activation/sidebar-worktree-activation'
-import { findRepoForHost } from '@/store/repos/repo-host-identity'
+import { repoMatchesHostIdentity } from '@/store/repos/repo-host-identity'
 import { selectFolderWorkspaces } from '@/store/workspaces/catalog/workspace-record-fields'
 import type { AppState } from '@/store/types'
 import { botOfHomeWorkspace } from '../../../../shared/bots/bot-homes'
-import { getWorktreeExecutionHostId } from '../../../../shared/execution-host/execution-host'
+import {
+  getWorktreeExecutionHostId,
+  LOCAL_EXECUTION_HOST_ID
+} from '../../../../shared/execution-host/execution-host'
 import { getFolderWorkspaceHostId } from '../../../../shared/folder-workspaces/folder-workspace-host-id'
 import { isRepoHidden } from '../../../../shared/project/catalog/hidden-projects'
 import { getRenderableFolderWorkspaces } from '../../../../shared/sidebar-list/folders/folder-workspace-lanes'
@@ -66,20 +69,18 @@ export function openCodeWorkspaceFromRail(store: RailNavigationStore): void {
     if (wt.isArchived || isWorktreeRetiredByRemoval(wt)) {
       return false
     }
-    const repo = findRepoForHost(nextState.repos, wt.repoId, {
-      hostId: wt.hostId,
-      settings: nextState.settings
-    })
-    return repo !== null && !isRepoHidden(repo)
+    const wtHost = wt.hostId ?? LOCAL_EXECUTION_HOST_ID
+    const repo = nextState.repos.find((r) => repoMatchesHostIdentity(r, wt.repoId, wtHost))
+    return repo !== undefined && !isRepoHidden(repo)
   })
   if (candidateWorktree) {
-    const repo = findRepoForHost(nextState.repos, candidateWorktree.repoId, {
-      hostId: candidateWorktree.hostId,
-      settings: nextState.settings
-    })
+    const wtHost = candidateWorktree.hostId ?? LOCAL_EXECUTION_HOST_ID
+    const repo = nextState.repos.find((r) =>
+      repoMatchesHostIdentity(r, candidateWorktree.repoId, wtHost)
+    )
     void activateWorktreeFromSidebar(
       candidateWorktree.id,
-      getWorktreeExecutionHostId(candidateWorktree, repo ?? undefined)
+      getWorktreeExecutionHostId(candidateWorktree, repo)
     )
     return
   }

@@ -153,7 +153,7 @@ export type DiffNotesSendMenuOpenRequest = {
   issuedAt: number
 }
 
-export type ZtcDashboardSection = 'cards' | 'org' | 'events' | 'shared' | 'guide'
+export type ZtcDashboardSection = 'cards' | 'org' | 'events' | 'integrations' | 'shared' | 'guide'
 
 export type UISliceCore = {
   sidebarOpen: boolean

@@ -1,0 +1,364 @@
+// Cross-domain quick-jump cards inside Settings search and quiet domain footer for relocated modules (MCP, Bots, Skills, Plugins, Disk).
+import type { ComponentType } from 'react'
+import {
+  ArrowUpRight,
+  Blocks,
+  BookOpen,
+  Bot,
+  CalendarClock,
+  Files,
+  HardDrive,
+  Layers,
+  List,
+  Plug,
+  Smartphone,
+  Zap,
+  type LucideProps
+} from 'lucide-react'
+import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
+import { navigateFromRail } from '@/components/app-rail/app-rail-navigation'
+import { useTranslate, type Translate } from '@/i18n/use-translate'
+import { cn } from '@/lib/class-names'
+import { useAppStore } from '@/store/index'
+
+export type PelagoDomainJumpEntry = {
+  id: string
+  title: string
+  domainLabel: string
+  icon: ComponentType<LucideProps>
+  keywords: string[]
+  desktopOnly?: boolean
+  run: () => void
+}
+
+function exitSettingsAndRun(fn: (state: ReturnType<typeof useAppStore.getState>) => void): void {
+  navigateFromRail(() => {
+    const state = useAppStore.getState()
+    if (state.activeView === 'settings') {
+      state.closeSettingsPage()
+    }
+    fn(useAppStore.getState())
+  })
+}
+
+function buildDomainJumpEntries(t: Translate): PelagoDomainJumpEntry[] {
+  const teamLabel = t('ztc.rail.team', 'Team')
+  const hubLabel = t('ztc.rail.hub', 'Hub')
+  const codeLabel = t('ztc.rail.code', 'Code')
+  const devicesLabel = t('ztc.rail.devices', 'Devices')
+  return [
+    {
+      id: 'jump-team-org',
+      title: t('ztc.team.title', 'Bot Team & Governance'),
+      domainLabel: teamLabel,
+      icon: Bot,
+      keywords: [
+        'bot',
+        'bots',
+        'team',
+        'org',
+        'chief',
+        '团队',
+        '组织',
+        '幕僚长',
+        '审批',
+        '團隊',
+        '組織',
+        '幕僚長',
+        '審批'
+      ],
+      run: () => exitSettingsAndRun((s) => s.openZtcDashboardPage('org'))
+    },
+    {
+      id: 'jump-team-shared',
+      title: t('ztc.cmdJ.openSharedBrainTitle', 'Open Team Shared Brain'),
+      domainLabel: teamLabel,
+      icon: Layers,
+      keywords: [
+        'shared',
+        'soul',
+        'memory',
+        'brain',
+        '共享',
+        '共享中心',
+        '共享大脑',
+        '记忆',
+        '共享大腦',
+        '記憶',
+        '共用'
+      ],
+      run: () => exitSettingsAndRun((s) => s.openZtcDashboardPage('shared'))
+    },
+    {
+      id: 'jump-hub-integrations',
+      title: t('ztc.hub.integrationsTitle', 'Tools & Integrations'),
+      domainLabel: hubLabel,
+      icon: Plug,
+      keywords: [
+        'mcp',
+        'server',
+        'integrations',
+        'github',
+        'gitlab',
+        'linear',
+        'jira',
+        'bitbucket',
+        '工具',
+        '集成',
+        '整合',
+        '服务器',
+        '伺服器'
+      ],
+      run: () => exitSettingsAndRun((s) => s.openZtcDashboardPage('integrations'))
+    },
+    {
+      id: 'jump-hub-events',
+      title: t('ztc.hub.eventsTitle', 'Events & Local Webhook'),
+      domainLabel: hubLabel,
+      icon: Zap,
+      keywords: ['event', 'events', 'webhook', 'rule', '事件', '联动', '聯動', '規則', '规则'],
+      run: () => exitSettingsAndRun((s) => s.openZtcDashboardPage('events'))
+    },
+    {
+      id: 'jump-hub-schedules',
+      title: t('ztc.hub.tabs.schedules', 'Schedules'),
+      domainLabel: hubLabel,
+      icon: CalendarClock,
+      keywords: [
+        'automation',
+        'automations',
+        'schedule',
+        'routine',
+        'cron',
+        '定时',
+        '定時',
+        '排程',
+        '例程',
+        '自动化',
+        '自動化'
+      ],
+      run: () => exitSettingsAndRun((s) => s.openAutomationsPage())
+    },
+    {
+      id: 'jump-hub-skills',
+      title: t('ztc.hub.tabs.skills', 'Skills'),
+      domainLabel: hubLabel,
+      icon: BookOpen,
+      keywords: ['skill', 'skills', 'share skills', 'shared links', '技能', '分享', '链接', '連結'],
+      run: () => exitSettingsAndRun((s) => s.openSkillsPage())
+    },
+    {
+      id: 'jump-hub-plugins',
+      title: t('ztc.hub.tabs.plugins', 'Plugins'),
+      domainLabel: hubLabel,
+      icon: Blocks,
+      desktopOnly: true,
+      keywords: ['plugin', 'plugins', 'extension', '插件', '外掛', '扩展', '擴充'],
+      run: () => exitSettingsAndRun((s) => s.openPluginsPage())
+    },
+    {
+      id: 'jump-code-tasks',
+      title: t('ztc.code.tabs.externalTasks', 'Issues & PRs'),
+      domainLabel: codeLabel,
+      icon: List,
+      keywords: ['task', 'tasks', 'issue', 'pr', '外部任务', '外部任務', '任務', '议题', '議題'],
+      run: () => exitSettingsAndRun((s) => s.openTaskPage())
+    },
+    {
+      id: 'jump-code-artifacts',
+      title: t('ztc.code.tabs.artifacts', 'Artifacts'),
+      domainLabel: codeLabel,
+      icon: Files,
+      keywords: ['artifact', 'artifacts', 'deliverable', '产出物', '產出物', '产物', '產物'],
+      run: () => exitSettingsAndRun((s) => s.openArtifactsPage())
+    },
+    {
+      id: 'jump-devices-mobile',
+      title: t('ztc.rail.devicesMenu.mobile', 'Mobile Companion Pairing'),
+      domainLabel: devicesLabel,
+      icon: Smartphone,
+      desktopOnly: true,
+      keywords: [
+        'mobile',
+        'phone',
+        'pair',
+        'companion',
+        '手机',
+        '手機',
+        '伴侣',
+        '伴侶',
+        '配对',
+        '配對'
+      ],
+      run: () => exitSettingsAndRun((s) => s.openMobilePage())
+    },
+    {
+      id: 'jump-devices-space',
+      title: t('ztc.rail.devicesMenu.diskSpace', 'Workspace Disk Space'),
+      domainLabel: devicesLabel,
+      icon: HardDrive,
+      keywords: ['disk', 'space', 'storage', 'cleanup', '磁盘', '磁碟', '空间', '空間', '清理'],
+      run: () => {
+        if (window.api?.workspaceSpace?.openWindow) {
+          useAppStore.getState().openSpacePage()
+        } else {
+          exitSettingsAndRun((s) => s.openSpacePage())
+        }
+      }
+    }
+  ]
+}
+
+export function getMatchingPelagoDomainJumps(
+  query: string,
+  webClient: boolean,
+  t: Translate
+): PelagoDomainJumpEntry[] {
+  const normalized = query.trim().toLowerCase()
+  if (!normalized) {
+    return []
+  }
+  return buildDomainJumpEntries(t)
+    .filter((entry) => {
+      if (entry.desktopOnly && webClient) {
+        return false
+      }
+      return (
+        entry.title.toLowerCase().includes(normalized) ||
+        entry.domainLabel.toLowerCase().includes(normalized) ||
+        entry.keywords.some((kw) => kw.toLowerCase().includes(normalized))
+      )
+    })
+    .slice(0, 4)
+}
+
+export function PelagoSettingsSearchDomainJumps({
+  matches,
+  selectedIndex,
+  getOptionId,
+  hasSettingsResults
+}: {
+  matches: readonly PelagoDomainJumpEntry[]
+  selectedIndex: number
+  getOptionId: (index: number) => string
+  hasSettingsResults: boolean
+}): React.JSX.Element | null {
+  const t = useTranslate()
+  if (matches.length === 0) {
+    return null
+  }
+
+  return (
+    <div
+      data-pelago-settings-domain-jumps=""
+      className={cn(
+        'space-y-1',
+        hasSettingsResults && 'mb-2 border-b border-worktree-sidebar-divider pb-2'
+      )}
+    >
+      <p
+        role="presentation"
+        className="px-3 pt-1 text-3xs font-medium tracking-wider text-muted-foreground uppercase"
+      >
+        {t('ztc.settings.jumpToWorkspace', 'In other workspaces')}
+      </p>
+      {matches.map((entry, index) => {
+        const Icon = entry.icon
+        const isSelected = index === selectedIndex
+        return (
+          <button
+            key={entry.id}
+            id={getOptionId(index)}
+            type="button"
+            role="option"
+            tabIndex={-1}
+            aria-selected={isSelected}
+            data-current={isSelected ? 'true' : undefined}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={entry.run}
+            className={cn(
+              'flex w-full items-center gap-2 rounded-lg px-3 py-1.5 text-left text-xs text-worktree-sidebar-foreground outline-none transition-colors',
+              isSelected
+                ? 'bg-worktree-sidebar-accent ring-1 ring-worktree-sidebar-ring/25'
+                : 'hover:bg-worktree-sidebar-accent/70'
+            )}
+          >
+            <Icon
+              className={cn(
+                'size-3.5 shrink-0',
+                isSelected ? 'text-worktree-sidebar-accent-foreground' : 'text-muted-foreground'
+              )}
+              aria-hidden
+            />
+            <span className="min-w-0 flex-1 truncate font-medium">{entry.title}</span>
+            <span className="inline-flex shrink-0 items-center gap-0.5 text-2xs text-muted-foreground">
+              <span>{entry.domainLabel}</span>
+              <ArrowUpRight className="size-3 shrink-0" aria-hidden />
+            </span>
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+export function PelagoSettingsSidebarDomainFooter(): React.JSX.Element {
+  const t = useTranslate()
+  const webClient = isWebClientLocation()
+  const items = [
+    {
+      id: 'footer-team',
+      label: t('ztc.rail.team', 'Team'),
+      icon: Bot,
+      onClick: () => exitSettingsAndRun((s) => s.openZtcDashboardPage('org'))
+    },
+    {
+      id: 'footer-mcp',
+      label: t('ztc.settings.footerHub', 'MCP & Hub'),
+      icon: Plug,
+      onClick: () => exitSettingsAndRun((s) => s.openZtcDashboardPage('integrations'))
+    },
+    {
+      id: 'footer-disk',
+      label: t('ztc.settings.footerDisk', 'Disk Space'),
+      icon: HardDrive,
+      onClick: () => {
+        if (window.api?.workspaceSpace?.openWindow) {
+          useAppStore.getState().openSpacePage()
+        } else {
+          exitSettingsAndRun((s) => s.openSpacePage())
+        }
+      }
+    }
+  ]
+
+  return (
+    <div
+      data-pelago-settings-domain-footer=""
+      className="border-t border-worktree-sidebar-divider px-3 py-2.5"
+    >
+      <p className="mb-1.5 px-1 text-2xs text-muted-foreground">
+        {webClient
+          ? t('ztc.settings.relocatedHintWeb', 'MCP & Skills moved to workspaces')
+          : t('ztc.settings.relocatedHint', 'Bots, MCP, Skills & Plugins moved to workspaces')}
+      </p>
+      <div className="flex flex-wrap gap-1">
+        {items.map((item) => {
+          const Icon = item.icon
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={item.onClick}
+              className="inline-flex items-center gap-1 rounded-md border border-worktree-sidebar-border bg-worktree-sidebar-accent/50 px-2 py-1 text-2xs font-medium text-worktree-sidebar-foreground outline-none transition-colors hover:bg-worktree-sidebar-accent focus-visible:ring-2 focus-visible:ring-worktree-sidebar-ring"
+            >
+              <Icon className="size-3 shrink-0 text-muted-foreground" aria-hidden />
+              <span>{item.label}</span>
+              <ArrowUpRight className="size-2.5 shrink-0 text-muted-foreground" aria-hidden />
+            </button>
+          )
+        })}
+      </div>
+    </div>
+  )
+}

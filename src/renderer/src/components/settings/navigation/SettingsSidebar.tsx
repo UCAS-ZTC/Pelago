@@ -31,6 +31,12 @@ import {
 import { WorkspaceCleanupNavProgress } from '../../workspace-cleanup/removal/run/WorkspaceCleanupNavProgress'
 import { scrollActiveSettingsNavItemIntoView } from './settings-navigation-foundations'
 import { SettingsSearchField, SettingsSearchResultsList } from './SettingsSidebarSearch'
+import {
+  getMatchingPelagoDomainJumps,
+  PelagoSettingsSidebarDomainFooter
+} from './PelagoSettingsDomainJumps'
+import { getPelagoSettingsGroupTitleById } from './pelago-settings-groups'
+import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 
 type NavSection = {
   id: string
@@ -152,21 +158,30 @@ export function SettingsSidebar({
   const searchResults = rankedResults.slice(0, SETTINGS_SEARCH_RESULT_LIMIT)
   const hiddenResultCount = rankedResults.length - searchResults.length
   const isSearching = searchQuery.trim() !== ''
+  const webClient = isWebClientLocation()
+  const domainJumps = useMemo(
+    () => (isSearching ? getMatchingPelagoDomainJumps(deferredSearchQuery, webClient, t) : []),
+    [deferredSearchQuery, isSearching, t, webClient]
+  )
+  const optionKeys = useMemo(
+    () => [...domainJumps.map((j) => j.id), ...searchResults.map((r) => r.key)],
+    [domainJumps, searchResults]
+  )
   // The first result is highlighted until the user moves or picks, so Enter opens it.
   const [selectedResultKey, setSelectedResultKey] = useState<string | null>(null)
-  const selectedResultIndex = Math.max(
-    0,
-    searchResults.findIndex((result) => result.key === selectedResultKey)
-  )
-  const selectedResult = isSearching ? searchResults[selectedResultIndex] : undefined
+  const selectedResultIndex = Math.max(0, optionKeys.indexOf(selectedResultKey ?? ''))
+  const hasActiveOption = isSearching && optionKeys.length > 0
   const repoSectionById = useMemo(
     () => new Map(repoSections.map((section) => [section.id, section] as const)),
     [repoSections]
   )
-  const groupTitleById = useMemo(
-    () => new Map(generalGroups.map((group) => [group.id, group.title] as const)),
-    [generalGroups]
-  )
+  const groupTitleById = useMemo(() => {
+    const map = getPelagoSettingsGroupTitleById(t)
+    for (const group of generalGroups) {
+      map.set(group.id, group.title)
+    }
+    return map
+  }, [generalGroups, t])
   const getOptionId = (index: number): string => `${listboxId}-option-${index}`
 
   const pickResult = (result: SettingsSearchResult): void => {
@@ -187,20 +202,24 @@ export function SettingsSidebar({
       changeSearchQuery('')
       return
     }
-    if (!selectedResult) {
+    if (!hasActiveOption) {
       return
     }
-    const count = searchResults.length
+    const count = optionKeys.length
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault()
       const nextIndex = (selectedResultIndex + (event.key === 'ArrowDown' ? 1 : -1) + count) % count
-      setSelectedResultKey(searchResults[nextIndex].key)
+      setSelectedResultKey(optionKeys[nextIndex])
       document.getElementById(getOptionId(nextIndex))?.scrollIntoView({ block: 'nearest' })
       return
     }
     if (event.key === 'Enter') {
       event.preventDefault()
-      pickResult(selectedResult)
+      if (selectedResultIndex < domainJumps.length) {
+        domainJumps[selectedResultIndex].run()
+      } else {
+        pickResult(searchResults[selectedResultIndex - domainJumps.length])
+      }
     }
   }
   const setupGuideProgress = useSettingsSetupGuideProgress(true)
@@ -263,8 +282,8 @@ export function SettingsSidebar({
         searchAutoFocus={searchAutoFocus}
         query={searchQuery}
         listboxId={listboxId}
-        expanded={isSearching && searchResults.length > 0}
-        activeOptionId={selectedResult ? getOptionId(selectedResultIndex) : undefined}
+        expanded={hasActiveOption}
+        activeOptionId={hasActiveOption ? getOptionId(selectedResultIndex) : undefined}
         onQueryChange={changeSearchQuery}
         onKeyDown={handleSearchKeyDown}
       />
@@ -272,6 +291,7 @@ export function SettingsSidebar({
       {isSearching ? (
         <SettingsSearchResultsList
           results={searchResults}
+          domainJumps={domainJumps}
           selectedIndex={selectedResultIndex}
           query={searchQuery}
           listboxId={listboxId}
@@ -398,6 +418,7 @@ export function SettingsSidebar({
           </div>
         </div>
       )}
+      {isSearching ? null : <PelagoSettingsSidebarDomainFooter />}
     </aside>
   )
 }

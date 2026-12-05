@@ -73,7 +73,8 @@ export function AppRail({
     activeView === 'tasks' ||
     activeView === 'artifacts'
   const hubActive =
-    (activeView === 'ztc-dashboard' && ztcSection === 'events') ||
+    (activeView === 'ztc-dashboard' &&
+      (ztcSection === 'events' || ztcSection === 'integrations')) ||
     activeView === 'automations' ||
     activeView === 'skills' ||
     activeView === 'plugins'

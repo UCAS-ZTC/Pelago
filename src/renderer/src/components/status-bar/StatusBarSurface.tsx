@@ -18,7 +18,10 @@ import { StatusBarUsageArea } from './StatusBarUsageArea'
 import { scrollStripSidewaysOnWheel } from '../tab-bar/strip/tab-strip-scroll-metrics'
 import { StatusBarVisibilityMenu } from './composition/StatusBarVisibilityMenu'
 import { isPairedWebClientWindow } from '@/app-shell/chrome/desktop-window-chrome'
+import { usePelagoExperienceMode } from '@/app-shell/appearance/pelago-experience-mode-store'
 import { GitBlameStatusSegment } from './GitBlameStatusSegment'
+import { PelagoCompactStatusBar } from './PelagoCompactStatusBar'
+import { PelagoStatusBarModeMenu } from './PelagoStatusBarModeMenu'
 
 const PetStatusSegment = lazyWithRetry(() =>
   import('./PetStatusSegment').then((module) => ({ default: module.PetStatusSegment }))
@@ -61,16 +64,34 @@ export function StatusBarSurface({
   const t = useTranslate()
   // Memoized labels still need to follow language changes.
   useTranslation()
+  const experienceMode = usePelagoExperienceMode()
   const controller = useStatusBarController(floatingTerminalOpen)
   if (!controller) {
     return null
+  }
+  const handleContextMenuCapture: React.MouseEventHandler<HTMLDivElement> = (event) => {
+    if (!shouldOpenStatusBarContextMenu(event.target)) {
+      return
+    }
+    // Close peer menus and anchor at the cursor so repeated right-clicks reposition the menu.
+    event.preventDefault()
+    window.dispatchEvent(new Event(CLOSE_ALL_CONTEXT_MENUS_EVENT))
+    const bounds = event.currentTarget.getBoundingClientRect()
+    controller.setMenuPoint({ x: event.clientX - bounds.left, y: event.clientY - bounds.top })
+    controller.setMenuOpen(true)
+  }
+  if (experienceMode === 'simple') {
+    return (
+      <PelagoCompactStatusBar
+        controller={controller}
+        onContextMenuCapture={handleContextMenuCapture}
+      />
+    )
   }
   const {
     floatingTerminalActionLabel,
     floatingTerminalShortcut,
     petEnabled,
-    setMenuOpen,
-    setMenuPoint,
     showFloatingTerminalToggle,
     showFloatingWorkspaceAttentionDot,
     showGitBlame,
@@ -81,19 +102,10 @@ export function StatusBarSurface({
   return (
     <div
       data-orca-status-bar=""
+      data-pelago-status-bar="pro"
       // Why: one line at any width. overflow-clip (not hidden) so focus can't scroll the bar; the clip margin spares focus rings and badge dots.
       className="flex items-center h-6 min-h-[24px] px-3 gap-4 overflow-clip [overflow-clip-margin:3px] whitespace-nowrap border-t border-border bg-[var(--bg-titlebar,var(--card))] text-xs select-none shrink-0 relative"
-      onContextMenuCapture={(event) => {
-        if (!shouldOpenStatusBarContextMenu(event.target)) {
-          return
-        }
-        // Close peer menus and anchor at the cursor so repeated right-clicks reposition the menu.
-        event.preventDefault()
-        window.dispatchEvent(new Event(CLOSE_ALL_CONTEXT_MENUS_EVENT))
-        const bounds = event.currentTarget.getBoundingClientRect()
-        setMenuPoint({ x: event.clientX - bounds.left, y: event.clientY - bounds.top })
-        setMenuOpen(true)
-      }}
+      onContextMenuCapture={handleContextMenuCapture}
     >
       <StatusBarUsageArea controller={controller} />
 
@@ -160,6 +172,10 @@ export function StatusBarSurface({
       {/* Why outside the scrolling strip: cleanup progress, resume and updates must stay in view at any width. */}
       <WorkspaceCleanupStatusChip />
       <StatusBarAttentionPill />
+      <PelagoStatusBarModeMenu
+        showFloatingTerminalToggle={showFloatingTerminalToggle}
+        showFloatingWorkspaceAttentionDot={showFloatingWorkspaceAttentionDot}
+      />
 
       <StatusBarVisibilityMenu controller={controller} />
     </div>

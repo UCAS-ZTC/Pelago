@@ -1,5 +1,6 @@
-import { Fragment } from 'react'
+import { Fragment, useLayoutEffect, useRef } from 'react'
 import type React from 'react'
+import { getTitlebarSidebarToggle } from './titlebar-sidebar-toggle-ref'
 import type { AppChromeLayout } from './use-app-chrome-layout'
 
 type LeftColumnLayout = Pick<
@@ -10,7 +11,7 @@ type LeftColumnLayout = Pick<
   | 'listHiddenByRailPage'
   | 'leftTitlebarChromeLayout'
   | 'leftSidebarStyle'
->
+> & { zenMode?: boolean }
 
 /**
  * The left titlebar, the optional app rail and the workspace list.
@@ -35,6 +36,28 @@ export function AppShellLeftColumn({
   list: React.ReactNode
 }): React.JSX.Element {
   const railOn = layout.appRailVisible
+  const zenMode = layout.zenMode === true
+  const railWrapperRef = useRef<HTMLDivElement | null>(null)
+  const prevZenRef = useRef(zenMode)
+  useLayoutEffect(() => {
+    const wasZen = prevZenRef.current
+    prevZenRef.current = zenMode
+    if (!wasZen && zenMode) {
+      const active = document.activeElement
+      if (
+        active instanceof HTMLElement &&
+        (railWrapperRef.current?.contains(active) || active.closest('[data-orca-status-bar]'))
+      ) {
+        const fallback = getTitlebarSidebarToggle()
+        if (fallback) {
+          fallback.focus({ preventScroll: true })
+        } else {
+          active.blur()
+        }
+      }
+    }
+  }, [zenMode])
+  const listCollapsedHidden = layout.listHiddenByRailPage || zenMode
   const { shouldMount, isFloating } = layout.leftTitlebarChromeLayout
   const listInColumn = layout.showSidebar && (railOn || shouldMount)
   const listDirect = layout.showSidebar && !railOn && !shouldMount
@@ -88,8 +111,18 @@ export function AppShellLeftColumn({
       >
         {header}
         {railOn ? (
-          // One stable position across views so a page switch never remounts the rail and drops keyboard focus.
-          <div key="app-rail" className="flex min-h-0 shrink-0 flex-col">
+          // One stable position across views (and Zen mode) so toggling never remounts the list or drops drafts.
+          <div
+            ref={railWrapperRef}
+            key="app-rail"
+            inert={zenMode || undefined}
+            aria-hidden={zenMode || undefined}
+            className={
+              zenMode
+                ? 'flex w-0 min-h-0 shrink-0 flex-col overflow-hidden'
+                : 'flex min-h-0 shrink-0 flex-col'
+            }
+          >
             {/* The left titlebar covers this gap so the traffic-light row spans rail and list. */}
             {shouldMount ? <div className="h-(--app-header-height) shrink-0" /> : null}
             {rail}
@@ -101,12 +134,14 @@ export function AppShellLeftColumn({
             key="worktree-list"
             // Rail-on only, so the flag-off DOM stays exactly the plain layout.
             data-left-column-list={railOn ? '' : undefined}
+            inert={(!layout.sidebarOpen && listCollapsedHidden) || undefined}
+            aria-hidden={(!layout.sidebarOpen && listCollapsedHidden) || undefined}
             className={
               railOn
                 ? `flex min-h-0 shrink-0${
                     layout.sidebarOpen
                       ? ' mt-(--app-header-height)'
-                      : layout.listHiddenByRailPage
+                      : listCollapsedHidden
                         ? ' w-0 overflow-hidden'
                         : ' w-0'
                   }`

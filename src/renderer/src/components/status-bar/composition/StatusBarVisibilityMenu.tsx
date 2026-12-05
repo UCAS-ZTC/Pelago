@@ -18,6 +18,7 @@ import { useAppStore } from '@/store/index'
 import { AgentIcon } from '@/components/agent/icons/AgentIcon'
 import { ClaudeIcon, MiniMaxIcon, OpenAIIcon, OpenCodeGoIcon } from '../accounts/provider-icons'
 import { useTranslate } from '@/i18n/use-translate'
+import { usePelagoExperienceMode } from '@/app-shell/appearance/pelago-experience-mode-store'
 import { isStatusBarItemAvailable, isZcodeStatusBarItemAvailable } from './status-bar-agent-gating'
 import type { StatusBarController } from './use-status-bar-controller'
 
@@ -27,6 +28,8 @@ export function StatusBarVisibilityMenu({
   controller: StatusBarController
 }): React.JSX.Element {
   const t = useTranslate()
+  const isSimpleMode = usePelagoExperienceMode() === 'simple'
+  const proBadgeLabel = t('ztc.statusBar.proBadge', 'Pro')
   const {
     detectedAgentIds,
     menuOpen,
@@ -209,6 +212,9 @@ export function StatusBarVisibilityMenu({
         >
           <Activity className="size-3.5" />
           {t('auto.components.status.bar.StatusBar.d1e1a7a6bf', 'Resource Manager')}
+          {isSimpleMode ? (
+            <DropdownMenuShortcut aria-hidden="true">{proBadgeLabel}</DropdownMenuShortcut>
+          ) : null}
         </DropdownMenuCheckboxItem>
         <DropdownMenuCheckboxItem
           checked={statusBarItems.includes('ports')}
@@ -219,6 +225,9 @@ export function StatusBarVisibilityMenu({
         >
           <Plug className="size-3.5" />
           {t('auto.components.status.bar.StatusBar.9659e38343', 'Ports')}
+          {isSimpleMode ? (
+            <DropdownMenuShortcut aria-hidden="true">{proBadgeLabel}</DropdownMenuShortcut>
+          ) : null}
         </DropdownMenuCheckboxItem>
         <DropdownMenuCheckboxItem
           checked={statusBarItems.includes('git-blame')}
@@ -226,6 +235,9 @@ export function StatusBarVisibilityMenu({
         >
           <GitCommitHorizontal className="size-3.5" />
           {t('editor.gitBlame.statusBarItem', 'Git Blame')}
+          {isSimpleMode ? (
+            <DropdownMenuShortcut aria-hidden="true">{proBadgeLabel}</DropdownMenuShortcut>
+          ) : null}
         </DropdownMenuCheckboxItem>
         {showPlugins ? (
           <>

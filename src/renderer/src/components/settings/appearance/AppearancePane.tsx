@@ -45,6 +45,10 @@ import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import { SHOW_UI_LANGUAGE_SETTING } from '@/i18n/supported-languages'
 import { useTranslate } from '@/i18n/use-translate'
 import {
+  getPelagoExperienceModeSearchEntry,
+  PelagoExperienceModeControl
+} from './PelagoExperienceModeControl'
+import {
   LOCAL_SETTINGS_HOST_SCOPE,
   type SettingsHostScope
 } from '../host-scope/settings-host-scope'
@@ -160,9 +164,13 @@ export function AppearancePane({
     description: windowSidebarSummary
   })
   const appIconMatches = matchesSettingsSearch(searchQuery, getAppIconEntries())
+  const experienceModeMatches =
+    interfaceLabelMatches ||
+    matchesSettingsSearch(searchQuery, getPelagoExperienceModeSearchEntry(t))
 
   return (
     <>
+      {experienceModeMatches ? <PelagoExperienceModeControl /> : null}
       {interfaceMatches ? (
         <SettingsGroup title={interfaceTitle}>
           <AppearanceInterfaceSection

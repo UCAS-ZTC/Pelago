@@ -227,7 +227,7 @@ export function AppWorkspaceShell(props: {
                 // Why: a rail page lays the left segment out as Workspaces does for the saved state, so Back/Forward
                 // keep their x across the switch; untinted, because the list itself is not on screen.
                 style={
-                  layout.listHiddenByRailPage && layout.savedSidebarOpen
+                  layout.listHiddenByRailPage && layout.savedSidebarOpen && !layout.zenMode
                     ? {
                         width: APP_RAIL_WIDTH + layout.sidebarWidth,
                         alignSelf: 'stretch',

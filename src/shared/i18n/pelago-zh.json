@@ -5,6 +5,32 @@
         "title": "Pelago 版本与更新",
         "version": "Pelago v{{version}}"
       }
+    },
+    "mcpServers": {
+      "refresh": "刷新",
+      "found": {
+        "move": "移至 Pelago",
+        "copy": "复制到 Pelago",
+        "copied": "已将 {{name}} 复制到 Pelago",
+        "moved": "已将 {{name}} 移至 Pelago",
+        "movedMany": "已将 {{count}} 个服务器移至 Pelago",
+        "movedPartial": "发生错误前已移动 {{moved}} / {{total}} 个服务器：{{reason}}",
+        "moveAll": "全部移至 Pelago"
+      },
+      "move": {
+        "title": "将 {{name}} 移至 Pelago？",
+        "allTitle": "将 {{count}} 个服务器移至 Pelago？",
+        "line": "Pelago 会将它从 {{agents}} 的设置中移除，并保留备份",
+        "allLine": "Pelago 会将它们从 {{agents}} 的设置中移除，并保留备份"
+      },
+      "fileAgent": {
+        "title": "允许 Pelago 编辑 {{agent}} 的 MCP 文件？",
+        "line": "Pelago 会将你的 MCP 服务器保存在 {{agent}} 的设置文件（{{file}}）中。你自己的条目保持不变"
+      },
+      "toast": {
+        "staleTerminalsRestart_other": "重启它们以重新连接 Pelago 的 MCP 服务器",
+        "staleTerminalsRestartManual_other": "请手动重启它们以重新连接 Pelago 的 MCP 服务器"
+      }
     }
   },
   "updates": {
@@ -21,6 +47,14 @@
       "settings": {
         "GeneralUpdateSettingsSection": {
           "ceb579abaf": "检查应用更新并安装最新的 Pelago 版本。"
+        },
+        "IntegrationsPane": {
+          "1683acbac4": "连接 Pelago 可用于拉取请求、合并请求、检查和评审状态的源代码主机",
+          "3ba07f933b": "连接 Pelago 可用于浏览任务并启动带链接上下文工作区的议题追踪器"
+        },
+        "providerAccountScope": {
+          "localCredentialsDefaultHost": "此提供商的凭据与账户检查由当前桌面端持有。如需改用远端服务器，请在「设置 → 远程服务器」中更改默认主机。",
+          "remoteServerCredentialsDefaultHost": "此提供商的凭据与账户检查由该远端服务器持有。如需切换主机，请在「设置 → 远程服务器」中更改默认主机。"
         }
       },
       "sidebar": {
@@ -827,6 +861,7 @@
         "searchPlaceholder": "筛选 Bot 或群聊…",
         "emptyTitle": "尚未创建 Bot",
         "emptyDesc": "创建你的幕僚长，或从模板市场一键装配专业角色。",
+        "newBot": "新建 Bot",
         "noMatches": "没有匹配的 Bot",
         "groupsHeading": "群聊",
         "newGroup": "新建群聊",
@@ -838,7 +873,8 @@
         "unhideBot": "恢复显示到团队列表",
         "unhideBotNamed": "将「{{name}}」恢复显示到团队列表",
         "hideActiveBot": "在侧栏隐藏（保持后台运行）",
-        "hideActiveBotNamed": "在侧栏隐藏「{{name}}」（保持后台运行）"
+        "hideActiveBotNamed": "在侧栏隐藏「{{name}}」（保持后台运行）",
+        "closeConfig": "关闭配置"
       }
     },
     "code": {
@@ -867,13 +903,70 @@
     },
     "hub": {
       "eventsTitle": "事件联动与本地 Webhook",
+      "integrationsTitle": "工具与外部集成",
       "tabs": {
         "events": "事件联动",
         "schedules": "定时例程",
         "skills": "技能",
         "plugins": "插件",
-        "mcpLink": "MCP 与外部集成"
+        "mcpLink": "工具与集成"
+      },
+      "integrations": {
+        "tabsAria": "工具与集成子页",
+        "mcpTab": "MCP 服务器",
+        "providersTab": "外部服务集成",
+        "taskSourcesBtn": "任务源筛选",
+        "mcpDesc": "统一管理当前主机上供编码 Agent 与 Bot 共享的 MCP 服务器，可在右上角切换远端主机。",
+        "providersDesc": "使用桌面工作区凭据一站式连接 GitHub、GitLab、Bitbucket、Azure DevOps、Gitea、Linear 与 Jira；已连接的平台会自动出现在「工程 → 外部任务」。",
+        "mcpDescSingleHost": "统一管理本机供编码 Agent 与 Bot 共享的 MCP 服务器。",
+        "linearSkillBtn": "Linear 技能"
       }
+    },
+    "settings": {
+      "sharedBrainLinkTitle": "团队共享大脑与组织治理",
+      "sharedBrainLinkDesc": "全局 SOUL.md、共享记忆、默认 MCP 继承与层级组织架构已收口至「团队」工作域。",
+      "openTeamShared": "前往团队查看",
+      "jumpToWorkspace": "位于其他工作域",
+      "relocatedHint": "Bot、MCP、技能与插件已收口至对应工作域",
+      "footerHub": "MCP 与扩展",
+      "footerDisk": "磁盘空间",
+      "groups": {
+        "generalAppearance": "通用与外观",
+        "aiEngine": "AI 引擎与账户",
+        "workspaceTerminal": "工作区与终端",
+        "notificationsShortcuts": "通知与快捷键",
+        "remoteMobile": "远端与移动端",
+        "privacySecurity": "隐私、安全与权限",
+        "statsAdvanced": "统计与高级"
+      },
+      "relocatedHintWeb": "MCP 与技能已收口至对应工作域"
+    },
+    "mode": {
+      "groupTitle": "体验模式",
+      "groupDesc": "按需调节界面信息密度，底层功能 100% 保留不删减。",
+      "recommended": "默认推荐",
+      "simpleTitle": "简洁",
+      "simpleDesc": "「项目 → 会话」扁平侧栏 + 3 胶囊精简状态栏，开箱清爽无压迫感。",
+      "proTitle": "专业",
+      "proDesc": "完整多 Worktree 树、侧栏排序筛选与全部可自定义状态栏监控项。",
+      "zenTitle": "禅模式",
+      "zenDesc": "自动隐藏左导轨、侧栏与状态栏；随时可通过右下角悬浮胶囊或命令面板退出。",
+      "exitZen": "退出禅模式",
+      "exitZenAria": "退出禅专注模式"
+    },
+    "statusBar": {
+      "modeSimpleItem": "简洁 · 3 胶囊精简状态栏",
+      "modeProItem": "专业 · 全量监控与 Worktree 树",
+      "modeZenItem": "禅模式 · 隐藏导轨与状态栏",
+      "moreAria": "体验模式与更多状态栏指标",
+      "floatingTerminal": "打开/收起浮动终端",
+      "customizeAll": "自定义状态栏…",
+      "localHost": "本机",
+      "localHostTip": "当前运行于本机 · 点击连接远端主机",
+      "needsYouCount": "待处理 ({{count}})",
+      "allClear": "一切就绪",
+      "moreAriaWithMode": "{{mode}} — 体验模式与更多状态栏指标",
+      "proBadge": "专业"
     },
     "cmdJ": {
       "openHomeTitle": "打开 Pelago 总控台",
@@ -900,8 +993,23 @@
       "openMobileDesc": "配对并连接 Pelago 手机伴侣客户端。",
       "toggleCodeModeTitle": "切换工程侧栏模式（简洁 / Worktree 树）",
       "toggleCodeModeDesc": "在「项目 → 会话」扁平视图与多 Worktree 专业树之间一键切换。",
+      "openIntegrationsTitle": "打开工具与外部集成（MCP）",
+      "openIntegrationsDesc": "在扩展中心统一管理主机 MCP 服务器以及 GitHub、GitLab、Linear、Jira 连接。",
+      "modeSimpleTitle": "切换到简洁模式（Simple）",
+      "modeSimpleDesc": "启用「项目 → 会话」扁平侧栏与 3 胶囊精简状态栏。",
+      "modeProTitle": "切换到专业模式（Pro）",
+      "modeProDesc": "展开完整 Worktree 树与全部可自定义状态栏监控项。",
+      "modeZenTitle": "切换禅专注模式（Zen）",
+      "modeZenDesc": "隐藏或恢复左导轨、侧栏与底部状态栏，进入无干扰专注态。",
       "openDiskSpaceTitle": "打开工作区磁盘空间管理",
       "openDiskSpaceDesc": "查看并清理工作区与 Git Worktree 占用的磁盘空间。"
+    },
+    "domainSubBar": {
+      "shareSkillsSettings": "分享设置",
+      "sharedLinksSettings": "共享链接",
+      "taskSettings": "任务源设置",
+      "artifactSettings": "分享设置",
+      "mobileSettings": "移动端设置"
     }
   }
 }

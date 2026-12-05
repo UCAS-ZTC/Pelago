@@ -31,6 +31,7 @@ import { useTaskSourceProviderReadiness } from './use-task-source-provider-readi
 import { translate } from '@/i18n/i18n'
 import { useTranslate } from '@/i18n/use-translate'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
+import { navigateFromRail } from '@/components/app-rail/app-rail-navigation'
 
 type TasksPaneProps = {
   settings: GlobalSettings
@@ -135,11 +136,21 @@ export function TasksPane({ settings, updateSettings }: TasksPaneProps): React.J
   }
 
   const openIntegrations = (sectionId?: string): void => {
+    if (!sectionId) {
+      navigateFromRail(() => {
+        const s = useAppStore.getState()
+        if (s.activeView === 'settings') {
+          s.closeSettingsPage()
+        }
+        useAppStore.getState().openZtcDashboardPage('integrations')
+      })
+      return
+    }
     openSettingsPage()
     openSettingsTarget({
       pane: 'integrations',
       repoId: null,
-      ...(sectionId ? { sectionId } : {})
+      sectionId
     })
   }
 

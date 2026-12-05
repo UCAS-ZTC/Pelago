@@ -1,9 +1,13 @@
 import type { ReactNode } from 'react'
+import { ArrowUpRight, Layers } from 'lucide-react'
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
 import { ORCA_CLOUD_TEAM_POLICY_FLAGS } from '../../../../../shared/orca-profiles/orca-cloud-team-policy'
+import { navigateFromRail } from '@/components/app-rail/app-rail-navigation'
+import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { useOrcaTeamFeatureBlocked } from '@/lib/orca-team-policy'
 import { runtimeTargetEnvironmentId } from '@/runtime/rpc/targets/runtime-client-target'
+import { useAppStore } from '@/store/index'
 import { useAppStateValue } from '@/store/retained-views/app-state-view'
 import { SettingsSwitchRow } from '../form-controls/SettingsFormControls'
 import type { SettingsHostScope } from '../host-scope/settings-host-scope'
@@ -13,7 +17,6 @@ import { WorkspaceCleanupSettingsPane } from '../workspace-cleanup/WorkspaceClea
 import { getWorkspaceCleanupSettingsSearchParts } from '../workspace-cleanup/workspace-cleanup-settings-search'
 import { useBotSettingsAccounts, useBotSettingsComputers } from './bot-settings-computers'
 import { BotAccountGroup, BotComputerGroup } from './BotSettingsGroups'
-import { ZtcSharedBotHubCard } from './ztc-shared/ZtcSharedBotHubCard'
 
 /** The bots switch and this computer's bot settings, then each Orca account and each computer with bots. */
 export function BotsSettingsPane({
@@ -90,11 +93,39 @@ export function BotsSettingsPane({
       ) : null}
       {enabled ? (
         <div className="space-y-6">
-          <ZtcSharedBotHubCard
-            key={runtimeTargetEnvironmentId(cleanupHostScope.target) ?? 'local'}
-            target={cleanupHostScope.target}
-            hostPicker={cleanupHostPicker}
-          />
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card/50 px-4 py-3">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <Layers className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+              <div className="min-w-0">
+                <div className="text-sm font-medium text-foreground">
+                  {t('ztc.settings.sharedBrainLinkTitle', 'Team Shared Brain & Org Governance')}
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  {t(
+                    'ztc.settings.sharedBrainLinkDesc',
+                    'Manage shared SOUL.md, memory, default MCP inheritance, and bot hierarchy in the Team workspace.'
+                  )}
+                </p>
+              </div>
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() =>
+                navigateFromRail(() => {
+                  const s = useAppStore.getState()
+                  if (s.activeView === 'settings') {
+                    s.closeSettingsPage()
+                  }
+                  useAppStore.getState().openZtcDashboardPage('shared')
+                })
+              }
+            >
+              <span>{t('ztc.settings.openTeamShared', 'Open in Team')}</span>
+              <ArrowUpRight className="size-3.5" />
+            </Button>
+          </div>
           {accounts.map((account) => (
             <BotAccountGroup key={account.email ?? ''} account={account} />
           ))}

@@ -88,7 +88,7 @@ export function PelagoTeamSidebarGroupsSection({
                     onClick={() => onEditGroup(group)}
                     title={t('bots.groups.manageMembersMenu', 'Manage members…')}
                     aria-label={t('bots.groups.manageMembersMenu', 'Manage members…')}
-                    className="flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground outline-none hover:bg-worktree-sidebar-foreground/10 hover:text-foreground focus-visible:ring-2 focus-visible:ring-worktree-sidebar-ring can-hover:hidden can-hover:group-hover:flex can-hover:group-focus-within:flex"
+                    className="flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground outline-none hover:bg-worktree-sidebar-foreground/10 hover:text-worktree-sidebar-foreground focus-visible:ring-2 focus-visible:ring-worktree-sidebar-ring can-hover:hidden can-hover:group-hover:flex can-hover:group-focus-within:flex"
                   >
                     <Settings className="size-3" />
                   </button>

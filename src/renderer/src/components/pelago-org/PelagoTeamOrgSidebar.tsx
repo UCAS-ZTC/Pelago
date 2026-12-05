@@ -324,7 +324,7 @@ export function PelagoTeamOrgSidebar({
             <div className="flex flex-wrap justify-center gap-1.5 pt-1">
               <Button size="xs" onClick={openNewBot}>
                 <Plus className="size-3" />
-                <span>{t('bots.section.newBot', 'New bot')}</span>
+                <span>{t('ztc.team.sidebar.newBot', 'New Bot')}</span>
               </Button>
               <Button size="xs" variant="outline" onClick={() => openBotTemplates()}>
                 <Sparkles className="size-3" />
@@ -374,7 +374,7 @@ export function PelagoTeamOrgSidebar({
               type="button"
               aria-expanded={showHiddenList}
               onClick={() => setHiddenExpanded((v) => !v)}
-              className="flex items-center gap-1.5 rounded px-1.5 py-1 text-left text-3xs font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-worktree-sidebar-ring"
+              className="flex items-center gap-1.5 rounded px-1.5 py-1 text-left text-3xs font-medium text-muted-foreground outline-none hover:text-worktree-sidebar-foreground focus-visible:ring-2 focus-visible:ring-worktree-sidebar-ring"
             >
               {showHiddenList ? (
                 <ChevronDown className="size-3 shrink-0" />
