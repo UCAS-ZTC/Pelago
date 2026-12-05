@@ -1,4 +1,9 @@
 import { z } from 'zod'
+import {
+  PELAGO_HANDOFF_MODES,
+  PELAGO_ROUTING_SOURCES,
+  PELAGO_ROUTING_TIERS
+} from '../../../../shared/agent-session/lifecycle/provider-switch/pelago-provider-handle-pool'
 import { lazyZodSchema } from '../../../../shared/schema/lazy-zod-schema'
 import {
   AgentJournalKnownSchemas,
@@ -158,8 +163,17 @@ const block = lazyZodSchema(() =>
       harnessSwitch: z
         .object({
           fromAgent: z.string(),
+          fromModel: z.string().optional(),
           toAgent: z.string(),
-          toModel: z.string().optional()
+          toModel: z.string().optional(),
+          routingSource: z.enum(PELAGO_ROUTING_SOURCES).optional(),
+          routingReason: z.string().optional(),
+          tier: z.enum(PELAGO_ROUTING_TIERS).optional(),
+          handoffMode: z.enum(PELAGO_HANDOFF_MODES).optional(),
+          handoffMessageCount: count.optional(),
+          handoffChars: count.optional(),
+          handoffPreview: z.string().optional(),
+          handoffModifiedFiles: z.array(z.string()).optional()
         })
         .optional()
     }),

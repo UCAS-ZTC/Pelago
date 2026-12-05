@@ -23,10 +23,7 @@ export function BotHomeChat({ workspaceId }: { workspaceId: string }): null {
     }
     const hostlessAreLocal = hostlessChatsAreLocal(state, workspaceId)
     return (state.unifiedTabsByWorktree[workspaceId] ?? []).some(
-      (tab) =>
-        isLocalBotChatTab(tab, bot, hostlessAreLocal) &&
-        isBotHomeTab(tab, bot) &&
-        tab.agentSessionAgent === agent
+      (tab) => isLocalBotChatTab(tab, bot, hostlessAreLocal) && isBotHomeTab(tab, bot)
     )
   })
   useEffect(() => {

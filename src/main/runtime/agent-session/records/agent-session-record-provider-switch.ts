@@ -7,6 +7,7 @@ import {
 import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-record'
 import {
   decodePersistedAgentSessionProviderHandleChain,
+  encodePersistedAgentSessionProviderHandleChain,
   type StructuredAgentId
 } from '../../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
 import type {
@@ -14,6 +15,12 @@ import type {
   AgentSessionPendingProviderSwitch,
   AgentSessionProviderHandoff
 } from '../../../../shared/agent-session/lifecycle/provider-switch/agent-session-provider-switch'
+import {
+  isDeltaResumeHandleStillActive,
+  isPooledHandleInvalidatedByClear,
+  takeMatchingPooledProviderHandle,
+  upsertPooledProviderHandle
+} from '../../../../shared/agent-session/lifecycle/provider-switch/pelago-provider-handle-pool'
 import { withoutAgentSessionInstructionsKey } from './agent-session-instructions-receipt'
 
 export type AgentSessionProviderSwitchCommit = {
@@ -24,6 +31,8 @@ export type AgentSessionProviderSwitchCommit = {
   handoff?: AgentSessionProviderHandoff
   /** Restore the original provider's native handle chain when switching back before sending. */
   restorePrevious?: boolean
+  /** Attempt warm Tier 1 Delta Resume from `providerHandlePool` when available. */
+  restorePooledHandle?: boolean
   /** Operation ID for the fresh provider context boundary minted on a non-restore switch. */
   switchBoundaryOperationId?: string
   /** Journal cursor at commit time; cards queued earlier drop outgoing-provider options. */
@@ -55,11 +64,13 @@ export function canRestorePreviousProviderHandleChain(
   targetAccountHome: AgentSessionAccountHome
 ): boolean {
   const handoff = record.providerHandoff
+  const hasActiveUnconsumedDelta =
+    handoff?.mode === 'delta' && isDeltaResumeHandleStillActive(record.providerHandleChain, handoff)
   if (
     !handoff ||
     handoff.fromProvider !== targetProvider ||
     handoff.previousHandleChain === undefined ||
-    record.providerHandleChain.length > 0 ||
+    (record.providerHandleChain.length > 0 && !hasActiveUnconsumedDelta) ||
     !isProviderHandoffBoundaryIntact(record)
   ) {
     return false
@@ -104,6 +115,7 @@ export function commitAgentSessionProviderSwitch(
   const {
     pendingProviderSwitch: _pending,
     providerHandoff: previousHandoff,
+    providerHandlePool: previousPool,
     providerContextBoundary: _previousBoundary,
     launchedAccount: _launchedAccount,
     acquiredAccount: _acquiredAccount,
@@ -121,6 +133,36 @@ export function commitAgentSessionProviderSwitch(
       : {}
   const nextFence = nextAgentSessionFence(record.lease)
   const nextLease = { ...record.lease, runtimeFence: nextFence, provenHandleLinkId: null }
+  const intactPool = (previousPool ?? []).filter(
+    (entry) => !isPooledHandleInvalidatedByClear(entry, record.providerContextBoundary)
+  )
+  const outgoingUnconsumed = previousHandoff?.contextRequired === true
+  const outgoingSyncedAt =
+    outgoingUnconsumed &&
+    previousHandoff.mode === 'delta' &&
+    typeof previousHandoff.deltaAfterSequence === 'number' &&
+    commit.switchedAtPosition
+      ? { epoch: commit.switchedAtPosition.epoch, sequence: previousHandoff.deltaAfterSequence }
+      : !outgoingUnconsumed
+        ? commit.switchedAtPosition
+        : undefined
+  const poolWithOutgoing =
+    record.provider !== commit.provider && record.providerHandleChain.length > 0 && outgoingSyncedAt
+      ? upsertPooledProviderHandle(intactPool, {
+          provider: record.provider,
+          accountHome: record.accountHome,
+          handleChain: encodePersistedAgentSessionProviderHandleChain(record.providerHandleChain),
+          ...(record.providerContextBoundary
+            ? { contextBoundary: record.providerContextBoundary }
+            : {}),
+          lastSyncedAt: outgoingSyncedAt,
+          ...(record.launchDirectory ? { launchDirectory: record.launchDirectory } : {}),
+          savedAt: commit.now
+        })
+      : intactPool
+  const poolField = (pool: typeof poolWithOutgoing) =>
+    pool.length > 0 ? { providerHandlePool: pool } : {}
+
   if (
     commit.restorePrevious &&
     previousHandoff &&
@@ -130,9 +172,11 @@ export function commitAgentSessionProviderSwitch(
       ? (decodePersistedAgentSessionProviderHandleChain(previousHandoff.previousHandleChain) ?? [])
       : []
     const restoredBoundary = previousHandoff.previousContextBoundary
+    const withoutRestored = poolWithOutgoing.filter((entry) => entry.provider !== commit.provider)
     return {
       ...kept,
       ...switchedAtField,
+      ...poolField(withoutRestored),
       providerSwitchedAtFence: nextFence,
       provider: commit.provider,
       accountHome: commit.accountHome,
@@ -144,15 +188,59 @@ export function commitAgentSessionProviderSwitch(
       updatedAt: commit.now
     }
   }
+  if (commit.restorePooledHandle && commit.switchedAtPosition) {
+    const pooled = takeMatchingPooledProviderHandle(poolWithOutgoing, {
+      provider: commit.provider,
+      accountHome: commit.accountHome,
+      launchDirectory: record.launchDirectory,
+      epoch: commit.switchedAtPosition.epoch,
+      activeBoundary: record.providerContextBoundary
+    })
+    const headLinkId = pooled?.decodedChain.at(-1)?.linkId
+    if (pooled && headLinkId) {
+      let deltaHandoff: AgentSessionProviderHandoff | undefined
+      if (commit.handoff) {
+        const { switchBoundaryOperationId: _dropOpId, ...baseHandoff } = commit.handoff
+        deltaHandoff = {
+          ...baseHandoff,
+          ...(pooled.matched.contextBoundary
+            ? { switchBoundaryOperationId: pooled.matched.contextBoundary.operationId }
+            : {}),
+          mode: 'delta',
+          deltaAfterSequence: pooled.matched.lastSyncedAt.sequence,
+          deltaFromHandleLinkId: headLinkId
+        }
+      }
+      return {
+        ...kept,
+        ...switchedAtField,
+        ...poolField(pooled.remaining),
+        providerSwitchedAtFence: nextFence,
+        provider: commit.provider,
+        accountHome: commit.accountHome,
+        providerHandleChain: pooled.decodedChain,
+        ...(pooled.matched.contextBoundary
+          ? { providerContextBoundary: pooled.matched.contextBoundary }
+          : {}),
+        lease: nextLease,
+        ...(cleanOptions ? { options: cleanOptions } : {}),
+        ...(commit.permissionMode ? { permissionMode: commit.permissionMode } : {}),
+        ...(deltaHandoff ? { providerHandoff: deltaHandoff } : {}),
+        updatedAt: commit.now
+      }
+    }
+  }
   // Fresh boundary so switching back to a deterministic-ID provider (e.g. Claude) never collides.
   const nextBoundary = {
-    operationId: commit.switchBoundaryOperationId ?? `switch:${commit.now}:${commit.provider}`,
+    operationId:
+      commit.switchBoundaryOperationId ?? `switch:${commit.now}:${nextFence}:${commit.provider}`,
     afterFence: nextFence,
     clearedAt: commit.now
   }
   return {
     ...kept,
     ...switchedAtField,
+    ...poolField(poolWithOutgoing),
     providerSwitchedAtFence: nextFence,
     provider: commit.provider,
     accountHome: commit.accountHome,

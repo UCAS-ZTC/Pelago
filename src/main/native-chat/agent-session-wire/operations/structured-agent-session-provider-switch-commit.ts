@@ -2,25 +2,34 @@
 
 import { isAgentSessionProviderSwitchReleased } from '../../../../shared/agent-session/lifecycle/provider-switch/agent-session-provider-switch-release'
 import type { AgentSessionAccountHome } from '../../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
+import { nextAgentSessionFence } from '../../../../shared/agent-session/lifecycle/leases/agent-session-next-fence'
+import type {
+  PelagoRoutingSource,
+  PelagoRoutingTier
+} from '../../../../shared/agent-session/lifecycle/provider-switch/agent-session-provider-switch'
 import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-record'
 import type { StructuredAgentId } from '../../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
 import {
   attachParamsForRecord,
   resettleOpenStructuredAgentSessionConversation
 } from '../host/structured-agent-session-conversation-open'
-import type {
-  StructuredAgentSessionHostDeps,
-  StructuredAgentSessionHostSession
-} from '../host/structured-agent-session-host-types'
-import { adapterSupportsCreateIfDeclared } from '../providers/structured-agent-session-provider-support'
-import { readHostStructuredAgentSessionWork } from '../observations/structured-agent-session-read-work'
-import { structuredAgentSessionChildOwesWork } from '../recovery/structured-agent-session-outgrown-child'
-import type { StructuredAgentSessionMutationContext } from './structured-agent-session-mutation-context'
+import type { StructuredAgentSessionHostSession } from '../host/structured-agent-session-host-types'
+import {
+  hostSupportsTargetAgent,
+  sessionOwesWorkForProviderSwitch,
+  type ProviderSwitchHostContext
+} from './structured-agent-session-provider-switch-readiness'
+export {
+  hostSupportsTargetAgent,
+  sessionOwesWorkForProviderSwitch,
+  type ProviderSwitchHostContext
+} from './structured-agent-session-provider-switch-readiness'
 import {
   canRestorePreviousProviderHandleChain,
   isProviderHandoffBoundaryIntact
 } from '../../../runtime/agent-session/records/agent-session-record-provider-switch'
 import { holdProviderSwitchQueuedTurns } from '../delivery/structured-agent-session-queued-pause'
+import { extractRoutingMetadata } from './pelago-provider-handoff-enrichment'
 import {
   appendHarnessSwitchDivider,
   buildProviderSwitchHandoff,
@@ -28,70 +37,15 @@ import {
   hasConversationHistorySinceClear
 } from './structured-agent-session-provider-handoff'
 
-export type ProviderSwitchHostContext = Pick<
-  StructuredAgentSessionMutationContext,
-  | 'deps'
-  | 'sessions'
-  | 'serialize'
-  | 'openConversation'
-  | 'publish'
-  | 'publishWorkChanged'
-  | 'readChildWork'
-  | 'childWorkOpen'
-  | 'readStopping'
-  | 'stopAgent'
-  | 'now'
-> & {
-  startFlights?: StructuredAgentSessionMutationContext['startFlights']
-  reconcileLeases?: (sessionId?: string) => Promise<unknown>
-}
-
-export function hostSupportsTargetAgent(
-  deps: Pick<StructuredAgentSessionHostDeps, 'agents' | 'adapter'>,
-  record: AgentSessionRecord,
-  agent: StructuredAgentId
-): boolean {
-  return (
-    deps.agents.definition(agent) !== null &&
-    adapterSupportsCreateIfDeclared(deps.adapter, record.location, agent)
-  )
-}
-
-export async function sessionOwesWorkForProviderSwitch(
-  context: ProviderSwitchHostContext,
-  sessionId: string,
-  session: StructuredAgentSessionHostSession
-): Promise<boolean> {
-  if (
-    context.startFlights?.get(sessionId) ||
-    (await context.readStopping(sessionId)) ||
-    session.child?.phase === 'starting' ||
-    session.child?.close
-  ) {
-    return true
-  }
-  const workHost = { store: context.deps.store, sessions: context.sessions }
-  const { state } = await readHostStructuredAgentSessionWork(workHost, sessionId, { kind: 'state' })
-  if (
-    state.activeTurn !== null ||
-    state.owedEnteredSubmissions.length > 0 ||
-    state.commandAdmission.promptPending
-  ) {
-    return true
-  }
-  return structuredAgentSessionChildOwesWork({
-    currentWork: () =>
-      readHostStructuredAgentSessionWork(workHost, sessionId, { kind: 'child-work' }),
-    childWork: () => context.readChildWork(sessionId),
-    childWorkOpen: () => context.childWorkOpen(sessionId),
-    hasOpenDispatch: () => {
-      const record = context.deps.store.getConversation(sessionId)
-      return record !== null && context.deps.hasOpenDispatch?.(record) === true
-    },
-    providerHoldsDispatch: () =>
-      context.deps.adapter.holdsDispatch?.(sessionId) === true ||
-      (session.child?.heldSends?.()?.size ?? 0) > 0
-  })
+type CommitTarget = {
+  provider: StructuredAgentId
+  accountHome: AgentSessionAccountHome
+  options?: Record<string, string>
+  permissionMode?: string
+  resumePooledHandle?: boolean
+  routingSource?: PelagoRoutingSource
+  routingReason?: string
+  tier?: PelagoRoutingTier
 }
 
 export async function commitProviderSwitchOnRecord(
@@ -99,12 +53,7 @@ export async function commitProviderSwitchOnRecord(
   sessionId: string,
   session: StructuredAgentSessionHostSession,
   record: AgentSessionRecord,
-  target: {
-    provider: StructuredAgentId
-    accountHome: AgentSessionAccountHome
-    options?: Record<string, string>
-    permissionMode?: string
-  }
+  target: CommitTarget
 ): Promise<AgentSessionRecord> {
   const now = context.now()
   const hasHistory = await hasConversationHistorySinceClear(
@@ -115,6 +64,7 @@ export async function commitProviderSwitchOnRecord(
     ? record.providerHandoff
     : undefined
   const fromProvider = previousHandoff?.fromProvider ?? record.provider
+  const fromModel = previousHandoff ? previousHandoff.fromModel : record.options?.model
   const restorePrevious = canRestorePreviousProviderHandleChain(
     record,
     target.provider,
@@ -125,25 +75,29 @@ export async function commitProviderSwitchOnRecord(
     hasHistory && fromProvider !== target.provider
       ? (hadDividerId ?? `harness-switch:${session.journal.cursor().sequence}`)
       : undefined
-  const switchBoundaryOperationId = `switch:${now}:${target.provider}`
-  const handoff =
+  const switchBoundaryOperationId = `switch:${now}:${nextAgentSessionFence(record.lease)}:${target.provider}`
+  const routing = extractRoutingMetadata(target)
+  const baseHandoff =
     hasHistory && !restorePrevious
-      ? buildProviderSwitchHandoff({
-          record,
-          previousHandoff,
-          fromProvider,
-          targetProvider: target.provider,
-          dividerItemId,
-          switchBoundaryOperationId,
-          now
-        })
+      ? {
+          ...buildProviderSwitchHandoff({
+            record,
+            previousHandoff,
+            fromProvider,
+            targetProvider: target.provider,
+            dividerItemId,
+            switchBoundaryOperationId,
+            now
+          }),
+          mode: 'excerpt' as const,
+          ...(fromModel ? { fromModel } : {}),
+          ...routing
+        }
       : undefined
-  // Hold pre-switch queued submissions/cards before committing the switch so a failed hold never leaves them runnable on the new provider.
   const heldQueuedTurns = await holdProviderSwitchQueuedTurns(
     session.journal,
     record.lease.runtimeFence
   )
-  // Use physicalCursor so imported transcripts match the physical epoch stored on queued cards.
   const switchedAtPosition = session.journal.physicalCursor()
   const updated = await context.deps.store.updateRecord(sessionId, {
     kind: 'commit-provider-switch',
@@ -152,8 +106,13 @@ export async function commitProviderSwitchOnRecord(
       accountHome: target.accountHome,
       options: target.options,
       permissionMode: target.permissionMode,
-      handoff,
-      ...(restorePrevious ? { restorePrevious: true } : { switchBoundaryOperationId }),
+      handoff: baseHandoff,
+      ...(restorePrevious
+        ? { restorePrevious: true }
+        : {
+            switchBoundaryOperationId,
+            ...(target.resumePooledHandle ? { restorePooledHandle: true } : {})
+          }),
       switchedAtPosition,
       now
     }
@@ -170,8 +129,11 @@ export async function commitProviderSwitchOnRecord(
     await appendHarnessSwitchDivider(session.journal, {
       dividerItemId,
       fromProvider,
+      fromModel,
       toProvider: target.provider,
       toModel: target.options?.model,
+      ...routing,
+      handoffMode: updated.providerHandoff?.mode,
       fence: updated.lease.runtimeFence
     })
     publishedJournal = true
@@ -186,6 +148,7 @@ export async function commitProviderSwitchOnRecord(
     context.publish(sessionId, session.journal)
   }
   context.publishWorkChanged(sessionId)
+  context.publishStatus?.(sessionId)
   return updated
 }
 
@@ -250,11 +213,33 @@ export async function commitPendingStructuredAgentSessionProviderSwitch(
   ) {
     return false
   }
+  if (pending.provider === latest.provider && pending.replaceOptions) {
+    const cleared = await context.deps.store.updateRecord(sessionId, {
+      kind: 'clear-pending-provider-switch',
+      now: context.now()
+    })
+    await context.deps.store.updateRecord(sessionId, {
+      kind: 'options',
+      args: {
+        sessionId,
+        fence: cleared.lease.runtimeFence,
+        options: pending.options ?? {},
+        now: context.now()
+      }
+    })
+    context.publishWorkChanged(sessionId)
+    context.publishStatus?.(sessionId)
+    return true
+  }
   await commitProviderSwitchOnRecord(context, sessionId, session, latest, {
     provider: pending.provider,
     accountHome: pending.accountHome,
     options: pending.options,
-    permissionMode: pending.permissionMode
+    permissionMode: pending.permissionMode,
+    resumePooledHandle: pending.resumePooledHandle,
+    routingSource: pending.routingSource,
+    routingReason: pending.routingReason,
+    tier: pending.tier
   })
   return true
 }
@@ -268,6 +253,7 @@ export function createHostProviderSwitchHooks(
     clientDelivery: {
       subscribers: { publish: ProviderSwitchHostContext['publish'] }
       publishGenerationEnded: ProviderSwitchHostContext['publishWorkChanged']
+      publishStatus?: (sessionId: string) => void
       readChildWork: ProviderSwitchHostContext['readChildWork']
       childWorkOpen: ProviderSwitchHostContext['childWorkOpen']
       readStopping: ProviderSwitchHostContext['readStopping']
@@ -281,6 +267,7 @@ export function createHostProviderSwitchHooks(
     openConversation: input.openConversation,
     publish: (id, journal) => input.clientDelivery.subscribers.publish(id, journal),
     publishWorkChanged: (id) => input.clientDelivery.publishGenerationEnded(id),
+    publishStatus: (id) => input.clientDelivery.publishStatus?.(id),
     readChildWork: input.clientDelivery.readChildWork,
     childWorkOpen: input.clientDelivery.childWorkOpen,
     readStopping: input.clientDelivery.readStopping,

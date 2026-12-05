@@ -25,10 +25,14 @@ import {
   withStoppedHistory
 } from '../../../../shared/agent-session/lifecycle/stopping/agent-session-stopped-history'
 import {
-  buildStructuredAgentSessionProviderHandoffText,
+  buildStructuredAgentSessionProviderHandoffPayload,
   hasProviderHandoffBeenConsumed,
   withProviderHandoffContext
 } from '../operations/structured-agent-session-provider-handoff'
+import {
+  enrichHarnessSwitchDividerWithPayload,
+  type EnrichedHandoffResult
+} from '../operations/pelago-provider-handoff-enrichment'
 import { structuredAgentSessionRideAlong } from '../structured-agent-session-ride-along'
 import {
   markStructuredAgentSessionInputUnadmitted,
@@ -73,6 +77,7 @@ export async function beginSubmissionHandover(
   const turnScope = await readContextStructuredAgentSessionTurnScope(ctx)
   let carried: StoppedHistoryDelivery | null = null
   let providerHandoffText: string | null = null
+  let providerHandoffPayload: EnrichedHandoffResult | null = null
   let providerHandoffPending = false
   const rideAlong = structuredAgentSessionRideAlong(ctx, submission, body)
   const outgoing = (): AgentJournalMessageItem => {
@@ -98,13 +103,15 @@ export async function beginSubmissionHandover(
       needsHandoff = false
     }
     providerHandoffPending = needsHandoff
-    providerHandoffText = needsHandoff
-      ? await buildStructuredAgentSessionProviderHandoffText(
+    providerHandoffPayload = needsHandoff
+      ? await buildStructuredAgentSessionProviderHandoffPayload(
           ctx.journal,
           clientMessageId,
-          ctx.fence
+          ctx.fence,
+          { record: rec ?? undefined, handoff: rec?.providerHandoff }
         )
       : null
+    providerHandoffText = providerHandoffPayload?.text ?? null
   }
   let ownsChild = stillCurrent
   let closing: UnsentSendHold['cause'] | undefined
@@ -265,8 +272,18 @@ export async function beginSubmissionHandover(
             })
             await rideAlong.taken(ctx.fence)
           }
-          // Clear providerHandoff only once accepted (late rejections with neverReachedAgent retry with context).
+          // Enrich divider & clear providerHandoff only once accepted (rejected sends never pollute durable rows).
           if (outcome?.state === 'accepted' && providerHandoffPending) {
+            const latestRec = ctx.record?.()
+            if (providerHandoffPayload && latestRec?.providerHandoff?.dividerItemId) {
+              await enrichHarnessSwitchDividerWithPayload(ctx.journal, {
+                handoff: latestRec.providerHandoff,
+                toProvider: latestRec.provider,
+                toModel: latestRec.options?.model,
+                payload: providerHandoffPayload,
+                fence: latestRec.lease.runtimeFence
+              }).catch(() => undefined)
+            }
             await ctx.clearProviderHandoff?.()
           }
         })

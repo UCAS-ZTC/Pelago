@@ -3,7 +3,9 @@
 
 import type {
   AgentSessionPendingProviderSwitch,
-  AgentSessionSwitchProviderResult
+  AgentSessionSwitchProviderResult,
+  PelagoRoutingSource,
+  PelagoRoutingTier
 } from '../../../../shared/agent-session/lifecycle/provider-switch/agent-session-provider-switch'
 import type { AgentSessionAccountHome } from '../../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
 import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-record'
@@ -22,10 +24,12 @@ import {
   type StructuredAgentSessionMutationContext
 } from './structured-agent-session-mutation-context'
 import { openForWrite } from './structured-agent-session-send-preparation'
+import { sanitizeRoutingReason } from './pelago-provider-handoff-enrichment'
 import {
   filterSupportedSwitchOptions,
   resolveCompatiblePermissionMode
 } from './structured-agent-session-provider-handoff'
+import { applySameProviderSwitchOptions } from './structured-agent-session-provider-switch-readiness'
 import {
   commitProviderSwitchOnRecord,
   hostSupportsTargetAgent,
@@ -44,6 +48,11 @@ export type SwitchStructuredAgentSessionProviderParams = {
   accountHome: AgentSessionAccountHome | (() => Promise<AgentSessionAccountHome>)
   options?: Readonly<Record<string, string>>
   permissionMode?: string
+  resumePooledHandle?: boolean
+  replaceOptions?: boolean
+  routingSource?: PelagoRoutingSource
+  routingReason?: string
+  tier?: PelagoRoutingTier
 }
 
 function isReplayedSwitchResult(value: unknown): value is AgentSessionSwitchProviderResult {
@@ -77,7 +86,14 @@ function switchProviderFields(params: SwitchStructuredAgentSessionProviderParams
     ...(params.options && Object.keys(params.options).length > 0
       ? { options: params.options }
       : {}),
-    ...(params.permissionMode ? { permissionMode: params.permissionMode } : {})
+    ...(params.permissionMode ? { permissionMode: params.permissionMode } : {}),
+    ...(params.resumePooledHandle !== undefined
+      ? { resumePooledHandle: params.resumePooledHandle }
+      : {}),
+    ...(params.replaceOptions !== undefined ? { replaceOptions: params.replaceOptions } : {}),
+    ...(params.routingSource ? { routingSource: params.routingSource } : {}),
+    ...(params.routingReason ? { routingReason: params.routingReason } : {}),
+    ...(params.tier ? { tier: params.tier } : {})
   }
 }
 
@@ -172,38 +188,18 @@ export async function switchStructuredAgentSessionProvider(
           record.permissionMode
         )
         const now = context.now()
+        const safeReason = sanitizeRoutingReason(params.routingReason)
         if (params.agent === record.provider) {
-          const hadPending = Boolean(record.pendingProviderSwitch)
-          let current = hadPending
-            ? await context.deps.store.updateRecord(sessionId, {
-                kind: 'clear-pending-provider-switch',
-                now
-              })
-            : record
-          for (const [key, value] of Object.entries(cleanOptions ?? {})) {
-            current = await context.deps.store.updateRecord(sessionId, {
-              kind: 'pick-option',
-              args: {
-                sessionId,
-                fence: current.lease.runtimeFence,
-                key,
-                value,
-                models: undefined,
-                now
-              }
-            })
-          }
-          if (hadPending || cleanOptions) {
-            context.publishWorkChanged(sessionId)
-          }
-          return {
-            ok: true,
-            value: {
-              agent: current.provider,
-              applied: hadPending ? 'immediate' : 'unchanged',
-              options: current.options ?? {}
-            }
-          }
+          const value = await applySameProviderSwitchOptions(
+            context,
+            sessionId,
+            session,
+            record,
+            cleanOptions,
+            params.replaceOptions === true,
+            now
+          )
+          return { ok: true, value }
         }
         let accountHome: AgentSessionAccountHome
         try {
@@ -223,6 +219,10 @@ export async function switchStructuredAgentSessionProvider(
             accountHome,
             ...(cleanOptions ? { options: cleanOptions } : {}),
             ...(permissionMode ? { permissionMode } : {}),
+            ...(params.resumePooledHandle ? { resumePooledHandle: true } : {}),
+            ...(params.routingSource ? { routingSource: params.routingSource } : {}),
+            ...(safeReason ? { routingReason: safeReason } : {}),
+            ...(params.tier ? { tier: params.tier } : {}),
             fromProvider: latest.provider,
             requestedAt: now
           }
@@ -266,7 +266,11 @@ export async function switchStructuredAgentSessionProvider(
           provider: params.agent,
           accountHome,
           options: cleanOptions,
-          permissionMode
+          permissionMode,
+          resumePooledHandle: params.resumePooledHandle,
+          routingSource: params.routingSource,
+          routingReason: safeReason,
+          tier: params.tier
         })
         return {
           ok: true,

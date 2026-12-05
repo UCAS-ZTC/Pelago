@@ -17,14 +17,16 @@ import {
 } from '../../../../shared/rpc-contract/bot-avatar-params'
 import { googleSetupRuns } from '../../../google/google-setup-runs'
 import { readSharedBotActivity } from '../../../bots/bot-activity-host'
+import type { Bot } from '../../../../shared/bot-types'
 import { runtimeBotChats, startBotSession, botOnAgent } from '../../../bots/bot-chat-session'
+import { syncBotAfterOwnerModelUpdate } from '../../../bots/pelago-bot-provider-switch'
 import { readPairedBotRosters, withPairedBotRosters } from '../../../bots/paired-bot-rosters'
 import { connectedClientRosters } from '../../orchestration/federation/client-asks/client-ask-listeners'
 import { botOfSession } from '../../../bots/bot-session-tabs'
 import { openEmptyBotChat, runtimeBotChatTreeHost } from '../../../bots/bot-chat-tree-host'
 import { forgetDeletedBotTools } from './bots-tools'
 import { composioBotsOf } from './bots-composio'
-import { ownerOnly } from './bots-caller-gates'
+import { assertBotUpdateOwnerGates } from './bots-caller-gates'
 import { BOT_CREATE_METHOD } from './bots-create'
 import { BOT_AGENT_CHOICES_METHOD } from './bots-agent-choices'
 import { BOT_CHATS_METHODS, botChatsSummary, readBotChats } from './bots-chats'
@@ -37,10 +39,8 @@ import { dropUnreadBotRequests } from './orchestration/messaging/bot-request-out
 import { releaseHeldBotMail } from '../../../bots/bot-paused-mail'
 import { defineMethod, InvalidArgumentError, type RpcContext } from '../core'
 import { botSkillProjectViews, relinkBotSkills } from '../../../bots/bot-skill-projects'
-import { botOwnSkillsView, linkBotOwnSkills } from '../../../bots/bot-own-skills'
 import { botHomeFolder } from '../../../bots/bot-home'
-import { syncZtcSharedSkillsForBot } from '../../../bots/ztc-shared/ztc-shared-defaults-and-skills'
-import { ztcBotSharedSkillsEnabled } from '../../../../shared/ztc-bots/ztc-shared-bot-contract'
+import { botOwnSkillsView } from '../../../bots/bot-own-skills'
 import { listedBotsFacts } from './bots-list-facts'
 import { normalizeBotSidebarView } from '../../../../shared/bots/bot-sidebar-view'
 import { OWNER_ACTS_FOR } from '../../../../shared/bots/bot-acts-for'
@@ -48,29 +48,23 @@ import { orcaSignInServer } from '../../../bots/orca-sign-in-server'
 import { refuseUnsavedFolderDrafts } from '../../repositories/folder-workspace-deletion'
 
 async function updateBot(params: BotUpdateParams, context: RpcContext) {
-  if (params.updates.slackMirror !== undefined) {
-    ownerOnly(context, 'Only the owner can change what posts to Slack')
-  }
-  const { members, addMembers: added, permissionMode, org } = params.updates
-  if (members !== undefined || added !== undefined || permissionMode !== undefined) {
-    ownerOnly(context, 'Only your owner changes your Who can ask or permissions, in Orca.')
-  }
-  if (org !== undefined) {
-    ownerOnly(context, 'Only the owner or bots.org.assign can modify bot org configuration.')
-  }
-  const bot = await context.runtime.bots.update(params.botId, params.updates)
-  if (params.updates.skillProjects !== undefined) {
-    // Replies after the links and caches change, so a `/` menu opened next lists them.
+  const u = params.updates
+  assertBotUpdateOwnerGates(u, context)
+  let previous: Bot | undefined
+  const bot = await context.runtime.bots.update(params.botId, (current) => {
+    previous = current
+    return u
+  })
+  if (u.skillProjects !== undefined) {
     await relinkBotSkills(bot, context.runtime.listRepos())
   }
-  if (params.updates.agent !== undefined) {
-    void linkBotOwnSkills(botHomeFolder(bot)).catch(() => {})
-  }
-  if (params.updates.inheritSharedSkills !== undefined || params.updates.agent !== undefined) {
-    await syncZtcSharedSkillsForBot(botHomeFolder(bot), ztcBotSharedSkillsEnabled(bot)).catch(
-      () => {}
-    )
-  }
+  await syncBotAfterOwnerModelUpdate(context.runtime, previous, bot, {
+    agent: u.agent !== undefined,
+    launch:
+      u.launch !== undefined ||
+      (u.launchByAgent !== undefined && Object.hasOwn(u.launchByAgent, bot.agent)),
+    inheritSharedSkills: u.inheritSharedSkills !== undefined
+  })
   if (params.updates.paused === true) {
     await dropUnreadBotRequests(context.runtime, bot.id, 'paused')
     void context.runtime.pelagoOrg.onBotUnavailable(bot.id, `${bot.name} was paused.`)

@@ -272,8 +272,8 @@ export function MobileBotSettingsTab(props: {
           onBack={backToSettings}
           onLaunch={(launch) => void save({ launch })}
           onSwitch={async (agent) => {
-            // The Home Chat starts fresh now, not on its next message, as the desktop's switch does.
-            if ((await save({ agent, launch: null })) && props.client) {
+            // Omit `launch` so host preserves & restores per-agent saved `launchByAgent[agent]`.
+            if ((await save({ agent })) && props.client) {
               await ensureBotHomeChat(props.client, bot.id, undefined, hostUpdateLine).then(
                 ({ refusal }) => refusal && props.showToast(refusal, 3000)
               )

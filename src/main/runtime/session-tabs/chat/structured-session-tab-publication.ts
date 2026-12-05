@@ -149,11 +149,36 @@ export function projectStructuredSessionTab(
   const existing = runtime.mobileSessionTabsByWorktree.get(snapshotWorktreeId)
   const id =
     input.tabId && isReopenedChatTabId(input.tabId) ? input.tabId : mobileChatTabId(input.sessionId)
-  if (existing?.tabs.some((tab) => tab.id === id)) {
-    // Background republish does not write/emit; healing missing client mirrors needs activate or explicit republish.
-    if (!input.activate) {
+  const existingTab = existing?.tabs.find((tab) => tab.id === id)
+  if (existing && existingTab) {
+    const agentChanged =
+      existingTab.type === 'agent-session' &&
+      Boolean(input.agent) &&
+      existingTab.agent !== input.agent
+    // Background republish skips unchanged tabs; still sync agent metadata when switched in place.
+    if (!input.activate && !agentChanged) {
       if (input.eligible?.() === false) {
         throw new Error('Chat tab publication was superseded')
+      }
+      return
+    }
+    if (!input.activate && agentChanged) {
+      if (input.eligible?.() === false) {
+        throw new Error('Chat tab publication was superseded')
+      }
+      const snapshot: RuntimeMobileSessionTabsSnapshot = {
+        ...existing,
+        snapshotVersion: existing.snapshotVersion + 1,
+        tabs: existing.tabs.map((tab) =>
+          tab.id === id && tab.type === 'agent-session' ? { ...tab, agent: input.agent } : tab
+        )
+      }
+      const stored = runtime.storeMobileSessionSnapshot(
+        snapshotWorktreeId,
+        normalizeMobileSessionTabSelection(snapshot)
+      )
+      if (input.notify !== false) {
+        emit(stored)
       }
       return
     }
@@ -176,7 +201,13 @@ export function projectStructuredSessionTab(
             )
           }
         : {}),
-      tabs: existing.tabs.map((tab) => ({ ...tab, isActive: tab.id === id }))
+      tabs: existing.tabs.map((tab) => ({
+        ...tab,
+        ...(tab.id === id && tab.type === 'agent-session' && input.agent
+          ? { agent: input.agent }
+          : {}),
+        isActive: tab.id === id
+      }))
     }
     if (input.eligible?.() === false) {
       throw new Error('Chat tab publication was superseded')

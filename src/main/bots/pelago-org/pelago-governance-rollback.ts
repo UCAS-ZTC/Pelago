@@ -6,8 +6,18 @@ import type { ZtcSharedBotDefaults } from '../../../shared/ztc-bots/ztc-shared-d
 import type { ZtcEventRule } from '../../../shared/ztc-events/ztc-event-types'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { InvalidArgumentError } from '../../runtime/rpc/core'
+import { BotLaunchSchema, type BotLaunch } from '../../../shared/bots/bot-launch'
+import { BOT_AGENTS, type BotAgent } from '../../../shared/bots/bot-record-schemas'
+import { ztcBotSharedSkillsEnabled } from '../../../shared/ztc-bots/ztc-shared-bot-contract'
+import { dropUnreadBotRequests } from '../../runtime/rpc/methods/orchestration/messaging/bot-request-outcome'
 import { botHomeFolder, localBotHomeFilesystem } from '../bot-home'
-import { writeZtcSharedDefaults } from '../ztc-shared/ztc-shared-defaults-and-skills'
+import { linkBotOwnSkills } from '../bot-own-skills'
+import { releaseHeldBotMail } from '../bot-paused-mail'
+import { syncBotActiveSessionsAfterModelUpdate } from '../pelago-bot-provider-switch'
+import {
+  syncZtcSharedSkillsForBot,
+  writeZtcSharedDefaults
+} from '../ztc-shared/ztc-shared-defaults-and-skills'
 import { writeZtcSharedSoul } from '../ztc-shared/ztc-shared-bot-store'
 import { syncAffectedPelagoDepartmentChannels } from './pelago-department-channel-sync'
 import { isDepartmentGovernanceAction, rollbackDepartmentAudit } from './pelago-department-rollback'
@@ -104,7 +114,49 @@ export async function rollbackPelagoAuditRecord(
         if (!target) {
           throw new InvalidArgumentError(`Target bot no longer exists: ${audit.targetId}`)
         }
-        await runtime.bots.update(audit.targetId, {
+        const prevAgent =
+          typeof before.agent === 'string' &&
+          (BOT_AGENTS as readonly string[]).includes(before.agent)
+            ? (before.agent as BotAgent)
+            : undefined
+        const parsedPrevLaunch =
+          before.launch === null
+            ? null
+            : before.launch !== undefined
+              ? BotLaunchSchema.safeParse(before.launch)
+              : undefined
+        const prevLaunch =
+          parsedPrevLaunch === null
+            ? null
+            : parsedPrevLaunch?.success
+              ? parsedPrevLaunch.data
+              : undefined
+        const launchByAgentPatch: Partial<Record<BotAgent, BotLaunch | null>> | undefined =
+          before.launchByAgent !== undefined
+            ? (() => {
+                const patch: Partial<Record<BotAgent, BotLaunch | null>> = {}
+                for (const key of Object.keys(target.launchByAgent ?? {})) {
+                  patch[key as BotAgent] = null
+                }
+                if (before.launchByAgent && typeof before.launchByAgent === 'object') {
+                  for (const [k, v] of Object.entries(
+                    before.launchByAgent as Record<string, unknown>
+                  )) {
+                    if ((BOT_AGENTS as readonly string[]).includes(k)) {
+                      const parsed = BotLaunchSchema.safeParse(v)
+                      if (parsed.success) {
+                        patch[k as BotAgent] = parsed.data
+                      }
+                    }
+                  }
+                }
+                return patch
+              })()
+            : undefined
+        const restored = await runtime.bots.update(audit.targetId, {
+          ...(prevAgent !== undefined ? { agent: prevAgent } : {}),
+          ...(prevLaunch !== undefined ? { launch: prevLaunch } : {}),
+          ...(launchByAgentPatch !== undefined ? { launchByAgent: launchByAgentPatch } : {}),
           ...(typeof before.paused === 'boolean' ? { paused: before.paused } : {}),
           ...(typeof before.inheritSharedSoul === 'boolean'
             ? { inheritSharedSoul: before.inheritSharedSoul }
@@ -116,6 +168,32 @@ export async function rollbackPelagoAuditRecord(
             ? { inheritSharedSkills: before.inheritSharedSkills }
             : {})
         })
+        if (prevAgent !== undefined && prevAgent !== target.agent) {
+          void linkBotOwnSkills(botHomeFolder(restored)).catch(() => {})
+        }
+        if (
+          (prevAgent !== undefined && prevAgent !== target.agent) ||
+          typeof before.inheritSharedSkills === 'boolean'
+        ) {
+          await syncZtcSharedSkillsForBot(
+            botHomeFolder(restored),
+            ztcBotSharedSkillsEnabled(restored)
+          ).catch(() => {})
+        }
+        if (before.paused === true && !target.paused) {
+          await dropUnreadBotRequests(runtime, restored.id, 'paused')
+          await runtime.pelagoOrg.onBotUnavailable(restored.id, `${restored.name} was paused.`)
+        } else if (before.paused === false && target.paused && !restored.paused) {
+          releaseHeldBotMail(runtime, restored)
+        }
+        if (prevAgent !== undefined || prevLaunch !== undefined) {
+          await syncBotActiveSessionsAfterModelUpdate(runtime, restored, {
+            routingSource: 'user',
+            routingReason: `Rollback audit ${audit.auditId}`,
+            preservePermissionMode: true,
+            syncGroups: true
+          }).catch(() => undefined)
+        }
         if (typeof before.soulText === 'string') {
           await localBotHomeFilesystem.writeText(
             join(botHomeFolder(target), 'SOUL.md'),

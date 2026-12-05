@@ -2,6 +2,10 @@
 import { join } from 'node:path'
 import { PelagoConfigureBotParams } from '../../../../shared/ztc-bots/pelago-governance-contract'
 import { botHomeFolder, localBotHomeFilesystem } from '../../../bots/bot-home'
+import { linkBotOwnSkills } from '../../../bots/bot-own-skills'
+import { syncBotActiveSessionsAfterModelUpdate } from '../../../bots/pelago-bot-provider-switch'
+import { syncZtcSharedSkillsForBot } from '../../../bots/ztc-shared/ztc-shared-defaults-and-skills'
+import { ztcBotSharedSkillsEnabled } from '../../../../shared/ztc-bots/ztc-shared-bot-contract'
 import { authorizePelagoGovernance } from '../../../bots/pelago-org/pelago-governance-runtime-auth'
 import { defineMethod, InvalidArgumentError } from '../core'
 import { dropUnreadBotRequests } from './orchestration/messaging/bot-request-outcome'
@@ -15,9 +19,21 @@ export const PELAGO_CONFIGURE_BOT_METHOD = defineMethod({
     if (!target) {
       throw new InvalidArgumentError(`Bot not found: ${params.botId}`)
     }
+    const touchesDefaultModel =
+      (params.agent !== undefined && params.agent !== target.agent) || params.launch !== undefined
+    const touchesSoul = params.soulText !== undefined || params.appendSoul !== undefined
+    const touchesPaused = params.paused !== undefined
+    const touchesSharedInheritance =
+      params.inheritSharedSoul !== undefined ||
+      params.inheritSharedMemory !== undefined ||
+      params.inheritSharedSkills !== undefined
     const gate = await authorizePelagoGovernance(context, params, {
       action: 'bot.configure',
-      targetBotId: target.id
+      targetBotId: target.id,
+      touchesDefaultModel,
+      touchesSoul,
+      touchesPaused,
+      touchesSharedInheritance
     })
 
     const soulPath = join(botHomeFolder(target), 'SOUL.md')
@@ -29,6 +45,36 @@ export const PELAGO_CONFIGURE_BOT_METHOD = defineMethod({
           ? `${prevSoul.trimEnd()}\n\n${params.appendSoul.trim()}\n`
           : undefined
 
+    const changeParts: string[] = []
+    if (touchesDefaultModel) {
+      const nextAgent = params.agent ?? target.agent
+      const keepsFull =
+        params.agent !== undefined &&
+        params.agent !== target.agent &&
+        target.permissionMode === 'full-access'
+          ? ' [keeps full-access]'
+          : ''
+      changeParts.push(
+        `default model -> ${nextAgent}${params.launch?.model ? `/${params.launch.model}` : ''}${keepsFull}`
+      )
+    }
+    if (nextSoul !== undefined) {
+      changeParts.push('SOUL.md')
+    }
+    if (params.paused !== undefined) {
+      changeParts.push(params.paused ? 'pause' : 'resume')
+    }
+    if (params.inheritSharedSoul !== undefined) {
+      changeParts.push(`inheritSharedSoul=${String(params.inheritSharedSoul)}`)
+    }
+    if (params.inheritSharedMemory !== undefined) {
+      changeParts.push(`inheritSharedMemory=${String(params.inheritSharedMemory)}`)
+    }
+    if (params.inheritSharedSkills !== undefined) {
+      changeParts.push(`inheritSharedSkills=${String(params.inheritSharedSkills)}`)
+    }
+    const summarySuffix = changeParts.length > 0 ? ` (${changeParts.join(', ')})` : ''
+
     if (gate.verdict === 'propose') {
       const proposal = await context.runtime.pelagoOrg.createProposal({
         actorBotId: gate.actorBot.id,
@@ -37,10 +83,12 @@ export const PELAGO_CONFIGURE_BOT_METHOD = defineMethod({
         delegationId: gate.delegationId,
         action: 'bot.configure',
         targetId: target.id,
-        summary: `Configure subordinate ${target.name}`,
+        summary: `Configure ${target.name}${summarySuffix}`,
         reason: params.reason ?? null,
         payloadJson: JSON.stringify({
           botId: target.id,
+          ...(params.agent !== undefined ? { agent: params.agent } : {}),
+          ...(params.launch !== undefined ? { launch: params.launch } : {}),
           ...(nextSoul !== undefined ? { soulText: nextSoul } : {}),
           ...(params.paused !== undefined ? { paused: params.paused } : {}),
           ...(params.inheritSharedSoul !== undefined
@@ -58,6 +106,8 @@ export const PELAGO_CONFIGURE_BOT_METHOD = defineMethod({
     }
 
     const updates = {
+      ...(params.agent !== undefined ? { agent: params.agent } : {}),
+      ...(params.launch !== undefined ? { launch: params.launch } : {}),
       ...(params.paused !== undefined ? { paused: params.paused } : {}),
       ...(params.inheritSharedSoul !== undefined
         ? { inheritSharedSoul: params.inheritSharedSoul }
@@ -73,6 +123,25 @@ export const PELAGO_CONFIGURE_BOT_METHOD = defineMethod({
       Object.keys(updates).length > 0
         ? await context.runtime.bots.update(target.id, updates)
         : target
+    if (params.agent !== undefined && params.agent !== target.agent) {
+      void linkBotOwnSkills(botHomeFolder(bot)).catch(() => {})
+    }
+    if (
+      (params.agent !== undefined && params.agent !== target.agent) ||
+      params.inheritSharedSkills !== undefined
+    ) {
+      await syncZtcSharedSkillsForBot(botHomeFolder(bot), ztcBotSharedSkillsEnabled(bot)).catch(
+        () => {}
+      )
+    }
+    if (touchesDefaultModel) {
+      await syncBotActiveSessionsAfterModelUpdate(context.runtime, bot, {
+        routingSource: gate.actorKind === 'owner' ? 'user' : 'policy',
+        routingReason: params.reason,
+        preservePermissionMode: gate.actorKind === 'owner',
+        syncGroups: true
+      }).catch(() => undefined)
+    }
     if (nextSoul !== undefined) {
       await localBotHomeFilesystem.writeText(soulPath, nextSoul)
     }
@@ -92,9 +161,12 @@ export const PELAGO_CONFIGURE_BOT_METHOD = defineMethod({
       delegationId: gate.delegationId,
       action: 'bot.configure',
       targetId: target.id,
-      summary: `Configured ${target.name}${nextSoul !== undefined ? ' (updated SOUL.md)' : ''}`,
+      summary: `Configured ${target.name}${summarySuffix}`,
       reason: params.reason ?? null,
       beforeJson: JSON.stringify({
+        agent: target.agent,
+        launch: target.launch ?? null,
+        launchByAgent: target.launchByAgent ?? null,
         soulText: prevSoul,
         paused: target.paused ?? false,
         inheritSharedSoul: target.inheritSharedSoul,
@@ -102,6 +174,9 @@ export const PELAGO_CONFIGURE_BOT_METHOD = defineMethod({
         inheritSharedSkills: target.inheritSharedSkills
       }),
       afterJson: JSON.stringify({
+        agent: bot.agent,
+        launch: bot.launch ?? null,
+        launchByAgent: bot.launchByAgent ?? null,
         soulText: nextSoul ?? prevSoul,
         paused: bot.paused ?? false,
         inheritSharedSoul: bot.inheritSharedSoul,
