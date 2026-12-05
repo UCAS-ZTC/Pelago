@@ -98,6 +98,8 @@ export async function applyDepartmentUpsert(
     charter: input.charter !== undefined ? input.charter : (existing?.charter ?? null),
     accentToken: input.accentToken ?? existing?.accentToken ?? 'primary',
     sortOrder: input.sortOrder ?? existing?.sortOrder ?? allDepts.length,
+    modelPolicy:
+      input.modelPolicy !== undefined ? input.modelPolicy : (existing?.modelPolicy ?? null),
     createdAt: existing?.createdAt ?? 0,
     updatedAt: 0
   }
@@ -161,7 +163,8 @@ export async function applyDepartmentUpsert(
     autoSyncChannel: input.autoSyncChannel,
     charter: input.charter,
     accentToken: input.accentToken,
-    sortOrder: input.sortOrder
+    sortOrder: input.sortOrder,
+    modelPolicy: input.modelPolicy
   })
 
   const botSnapshots: BotOrgSnap[] = []

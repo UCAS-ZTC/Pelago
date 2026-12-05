@@ -71,6 +71,8 @@ export const PELAGO_DELEGATION_HANDLERS: Record<string, CommandHandler> = {
     const parentDelegationId = getOptionalStringFlag(flags, 'parent')?.trim()
     const notifyPolicy = getOptionalStringFlag(flags, 'notify')?.trim()
     const grantScopes = parseGrantScopes(getOptionalStringFlag(flags, 'grant'))
+    const tier = getOptionalStringFlag(flags, 'tier')?.trim()
+    const specialty = getOptionalStringFlag(flags, 'specialty')?.trim()
     const timeoutRaw = getOptionalStringFlag(flags, 'timeout-minutes')
     const timeoutMinutes = timeoutRaw ? Number.parseInt(timeoutRaw, 10) : undefined
     if (timeoutMinutes !== undefined && (!Number.isFinite(timeoutMinutes) || timeoutMinutes < 1)) {
@@ -103,6 +105,8 @@ export const PELAGO_DELEGATION_HANDLERS: Record<string, CommandHandler> = {
         ...(parentDelegationId ? { parentDelegationId } : {}),
         ...(notifyPolicy ? { notifyPolicy } : {}),
         ...(grantScopes ? { grantScopes } : {}),
+        ...(tier ? { tier } : {}),
+        ...(specialty ? { specialty } : {}),
         ...(timeoutMinutes !== undefined ? { timeoutMinutes } : {}),
         ...(maxRevisions !== undefined ? { maxRevisions } : {}),
         ...pelagoCliBotCaller()

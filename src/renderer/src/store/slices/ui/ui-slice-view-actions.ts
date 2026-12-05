@@ -155,11 +155,12 @@ export function createUiViewActions(set: UISliceSet, get: UISliceGet): Partial<U
       set((state) => ({
         activeView: state.previousViewBeforePlugins
       })),
-    openZtcDashboardPage: (section) => {
+    openZtcDashboardPage: (section, options) => {
       get().recordViewVisit('ztc-dashboard')
       set((state) => ({
         activeView: 'ztc-dashboard',
         ...(section ? { ztcDashboardSection: section } : {}),
+        ...(options?.sharedTab ? { ztcSharedHubTab: options.sharedTab } : {}),
         previousViewBeforeZtcDashboard:
           state.activeView === 'ztc-dashboard'
             ? state.previousViewBeforeZtcDashboard
@@ -167,6 +168,7 @@ export function createUiViewActions(set: UISliceSet, get: UISliceGet): Partial<U
       }))
     },
     setZtcDashboardSection: (section) => set({ ztcDashboardSection: section }),
+    setZtcSharedHubTab: (tab) => set({ ztcSharedHubTab: tab }),
     closeZtcDashboardPage: () =>
       set((state) => ({
         activeView: state.previousViewBeforeZtcDashboard,

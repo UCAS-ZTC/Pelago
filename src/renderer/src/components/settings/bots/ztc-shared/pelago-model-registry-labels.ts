@@ -1,0 +1,160 @@
+// Localized label & design-system color helpers for Pelago model tiers, specialties, billing, and health.
+import type { Translate } from '@/i18n/use-translate'
+import type {
+  PelagoBillingKind,
+  PelagoModelCatalogEntry,
+  PelagoModelHealthStatus,
+  PelagoModelSpecialty,
+  PelagoModelTier,
+  PelagoRoutingMode
+} from '../../../../../../shared/ztc-bots/pelago-model-registry-schema'
+
+export function pelagoTierLabel(t: Translate, tier: PelagoModelTier): string {
+  switch (tier) {
+    case 'economy':
+      return t('ztc.modelRegistry.tier.economy', 'Economy')
+    case 'balanced':
+      return t('ztc.modelRegistry.tier.balanced', 'Balanced')
+    case 'frontier':
+      return t('ztc.modelRegistry.tier.frontier', 'Frontier')
+    case 'excluded':
+      return t('ztc.modelRegistry.tier.excluded', 'Excluded')
+  }
+}
+
+export function pelagoTierSlotTitle(
+  t: Translate,
+  tier: Exclude<PelagoModelTier, 'excluded'>
+): string {
+  switch (tier) {
+    case 'economy':
+      return t('ztc.modelRegistry.slot.economyTitle', 'Economy / Light')
+    case 'balanced':
+      return t('ztc.modelRegistry.slot.balancedTitle', 'Balanced / Daily')
+    case 'frontier':
+      return t('ztc.modelRegistry.slot.frontierTitle', 'Frontier / Flagship')
+  }
+}
+
+export function pelagoTierSlotHint(
+  t: Translate,
+  tier: Exclude<PelagoModelTier, 'excluded'>
+): string {
+  switch (tier) {
+    case 'economy':
+      return t('ztc.modelRegistry.slot.economyHint', 'Reports, triage, tidy-up & look around')
+    case 'balanced':
+      return t('ztc.modelRegistry.slot.balancedHint', 'Daily chats, writing & general delegation')
+    case 'frontier':
+      return t('ztc.modelRegistry.slot.frontierHint', 'Hard coding, debugging & deep reasoning')
+  }
+}
+
+export function pelagoSpecialtyLabel(t: Translate, spec: PelagoModelSpecialty): string {
+  switch (spec) {
+    case 'coding':
+      return t('ztc.modelRegistry.specialty.coding', 'Coding')
+    case 'debugging':
+      return t('ztc.modelRegistry.specialty.debugging', 'Debugging')
+    case 'reasoning':
+      return t('ztc.modelRegistry.specialty.reasoning', 'Reasoning')
+    case 'writing':
+      return t('ztc.modelRegistry.specialty.writing', 'Writing')
+    case 'long_context':
+      return t('ztc.modelRegistry.specialty.long_context', 'Long Context')
+    case 'vision':
+      return t('ztc.modelRegistry.specialty.vision', 'Vision')
+    case 'speed':
+      return t('ztc.modelRegistry.specialty.speed', 'Fast')
+    case 'tool_use':
+      return t('ztc.modelRegistry.specialty.tool_use', 'Tools / MCP')
+  }
+}
+
+export function pelagoBillingLabel(t: Translate, kind: PelagoBillingKind): string {
+  switch (kind) {
+    case 'subscription':
+      return t('ztc.modelRegistry.billing.subscription', 'Subscription')
+    case 'api':
+      return t('ztc.modelRegistry.billing.api', 'API')
+    case 'local':
+      return t('ztc.modelRegistry.billing.local', 'Local / Free')
+  }
+}
+
+export function pelagoRoutingModeLabel(t: Translate, mode: PelagoRoutingMode): string {
+  switch (mode) {
+    case 'fixed':
+      return t('ztc.modelRegistry.routingMode.fixed', 'Fixed')
+    case 'policy':
+      return t('ztc.modelRegistry.routingMode.policy', 'Policy Only')
+    case 'autonomous':
+      return t('ztc.modelRegistry.routingMode.autonomous', 'Autonomous')
+  }
+}
+
+export function pelagoHealthDotClass(health: PelagoModelHealthStatus): string {
+  switch (health) {
+    case 'healthy':
+      return 'bg-[var(--status-success)]'
+    case 'warning':
+      return 'bg-[var(--status-warning-text)]'
+    case 'rate_limited':
+    case 'unauthenticated':
+      return 'bg-destructive'
+    case 'not_installed':
+    case 'unknown':
+      return 'bg-muted-foreground/45'
+  }
+}
+
+export function pelagoHealthLabel(t: Translate, health: PelagoModelHealthStatus): string {
+  switch (health) {
+    case 'healthy':
+      return t('ztc.modelRegistry.health.healthy', 'Healthy')
+    case 'warning':
+      return t('ztc.modelRegistry.health.warning', 'Quota warning')
+    case 'rate_limited':
+      return t('ztc.modelRegistry.health.rate_limited', 'Rate limited')
+    case 'unauthenticated':
+      return t('ztc.modelRegistry.health.unauthenticated', 'Sign-in needed')
+    case 'not_installed':
+      return t('ztc.modelRegistry.health.not_installed', 'Not installed')
+    case 'unknown':
+      return t('ztc.modelRegistry.health.unknown', 'Unknown')
+  }
+}
+
+export function formatBillingCompact(t: Translate, entry: PelagoModelCatalogEntry): string {
+  if (entry.billingKind === 'local') {
+    return t('ztc.modelRegistry.billing.localShort', 'Free')
+  }
+  if (entry.billingKind === 'subscription') {
+    const w = Number.isInteger(entry.quotaWeight)
+      ? `${entry.quotaWeight}x`
+      : `${entry.quotaWeight.toFixed(1)}x`
+    return t('ztc.modelRegistry.billing.subShort', 'Sub {{weight}}', { weight: w })
+  }
+  if (entry.pricing) {
+    return `$${entry.pricing.inputPer1MUsd}/$${entry.pricing.outputPer1MUsd}`
+  }
+  return t('ztc.modelRegistry.billing.apiShort', 'API')
+}
+
+export function modelRefKey(agent: string, model?: string): string {
+  return model ? `${agent}::${model}` : `${agent}::default`
+}
+
+export function pelagoTierActiveClass(tier: PelagoModelTier): string {
+  // Uses documented subtle status surface tokens + darkened foreground mixes to maintain >= 4.5:1 contrast in Light & Dark modes.
+  switch (tier) {
+    case 'economy':
+      return 'bg-[var(--status-success-background)] text-[color-mix(in_srgb,var(--status-success)_85%,var(--foreground))] border-[var(--status-success-border)] font-medium'
+    case 'balanced':
+      return 'bg-primary/12 text-foreground border-primary/35 font-medium'
+    case 'frontier':
+      return 'bg-[var(--status-warning-background)] text-[color-mix(in_srgb,var(--status-warning)_52%,var(--foreground))] border-[var(--status-warning-border)] font-medium'
+    case 'excluded':
+      return 'bg-destructive/8 text-[color-mix(in_srgb,var(--destructive)_78%,var(--foreground))] border-destructive/30 font-medium'
+  }
+}

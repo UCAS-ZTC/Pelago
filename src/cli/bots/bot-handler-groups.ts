@@ -99,6 +99,11 @@ export const BOT_HANDLER_GROUPS: HandlerGroup[] = [
     load: async () => (await import('./pelago-delegation.js')).PELAGO_DELEGATION_HANDLERS
   },
   {
+    name: 'pelago-model',
+    keys: ['bot model catalog', 'bot model run', 'bot model switch'],
+    load: async () => (await import('./pelago-model.js')).PELAGO_MODEL_HANDLERS
+  },
+  {
     name: 'bot-cards',
     keys: [
       'bot card list',

@@ -8,6 +8,10 @@ import {
   type PelagoDepartmentKind,
   type PelagoDepartmentRecord
 } from '../../../shared/ztc-bots/pelago-department-schema'
+import {
+  PelagoModelPolicySchema,
+  type PelagoModelPolicy
+} from '../../../shared/ztc-bots/pelago-model-registry-schema'
 import { planDepartmentDeletePromotions } from '../../../shared/ztc-bots/pelago-department-tree'
 import type SyncDatabase from '../../sqlite/sync-database'
 export {
@@ -31,6 +35,7 @@ CREATE TABLE IF NOT EXISTS pelago_departments (
   charter TEXT,
   accent_token TEXT NOT NULL DEFAULT 'primary',
   sort_order INTEGER NOT NULL DEFAULT 0,
+  model_policy_json TEXT,
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL
 );
@@ -59,6 +64,7 @@ export type PelagoDepartmentUpsertRowInput = {
   charter?: string | null
   accentToken?: PelagoDepartmentAccent
   sortOrder?: number
+  modelPolicy?: PelagoModelPolicy | null
 }
 
 function optStr(value: unknown): string | null {
@@ -77,8 +83,21 @@ function asAccent(value: unknown): PelagoDepartmentAccent {
     : 'primary'
 }
 
+function parseModelPolicy(raw: unknown): PelagoModelPolicy | null {
+  if (typeof raw !== 'string' || !raw.trim()) {
+    return null
+  }
+  try {
+    const parsed = PelagoModelPolicySchema.safeParse(JSON.parse(raw))
+    return parsed.success ? parsed.data : null
+  } catch {
+    return null
+  }
+}
+
 function deptRowToRecord(row: unknown): PelagoDepartmentRecord {
   const r = row as Record<string, unknown>
+  const modelPolicy = parseModelPolicy(r.model_policy_json)
   return {
     deptId: String(r.dept_id),
     name: String(r.name),
@@ -91,6 +110,7 @@ function deptRowToRecord(row: unknown): PelagoDepartmentRecord {
     charter: optStr(r.charter),
     accentToken: asAccent(r.accent_token),
     sortOrder: typeof r.sort_order === 'number' && Number.isFinite(r.sort_order) ? r.sort_order : 0,
+    ...(modelPolicy ? { modelPolicy } : { modelPolicy: null }),
     createdAt: Number(r.created_at ?? 0),
     updatedAt: Number(r.updated_at ?? 0)
   }
@@ -176,13 +196,16 @@ export function upsertDepartmentRow(
     input.charter !== undefined ? input.charter?.trim() || null : (existing?.charter ?? null)
   const accentToken = input.accentToken ?? existing?.accentToken ?? 'primary'
   const sortOrder = input.sortOrder ?? existing?.sortOrder ?? listDepartmentRows(db).length
+  const nextPolicy =
+    input.modelPolicy !== undefined ? input.modelPolicy : (existing?.modelPolicy ?? null)
+  const modelPolicyJson = nextPolicy ? JSON.stringify(nextPolicy) : null
 
   if (existing) {
     db.prepare(
       `UPDATE pelago_departments
        SET name = ?, kind = ?, kind_label = ?, parent_dept_id = ?, head_bot_id = ?,
            linked_group_id = ?, auto_sync_channel = ?, charter = ?, accent_token = ?,
-           sort_order = ?, updated_at = ?
+           sort_order = ?, model_policy_json = ?, updated_at = ?
        WHERE dept_id = ?`
     ).run(
       name,
@@ -195,6 +218,7 @@ export function upsertDepartmentRow(
       charter,
       accentToken,
       sortOrder,
+      modelPolicyJson,
       now,
       deptId
     )
@@ -202,8 +226,8 @@ export function upsertDepartmentRow(
     db.prepare(
       `INSERT INTO pelago_departments (
          dept_id, name, kind, kind_label, parent_dept_id, head_bot_id,
-         linked_group_id, auto_sync_channel, charter, accent_token, sort_order, created_at, updated_at
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+         linked_group_id, auto_sync_channel, charter, accent_token, sort_order, model_policy_json, created_at, updated_at
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     ).run(
       deptId,
       name,
@@ -216,6 +240,7 @@ export function upsertDepartmentRow(
       charter,
       accentToken,
       sortOrder,
+      modelPolicyJson,
       now,
       now
     )

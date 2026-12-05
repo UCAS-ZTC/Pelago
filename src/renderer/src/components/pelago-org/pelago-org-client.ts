@@ -7,6 +7,7 @@ import { runWithFinally } from '@/lib/run-with-finally'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import type { PelagoDelegationRecord } from '../../../../shared/ztc-bots/pelago-delegation-contract'
+import type { PelagoModelPolicy } from '../../../../shared/ztc-bots/pelago-model-registry-schema'
 import type {
   PelagoDepartmentAccent,
   PelagoDepartmentKind,
@@ -90,6 +91,7 @@ export function upsertPelagoDepartment(
     sortOrder?: number
     memberBotIds?: string[]
     promoteHeadToLead?: boolean
+    modelPolicy?: PelagoModelPolicy | null
   },
   target: PelagoOrgRpcTarget = defaultTarget()
 ): Promise<{

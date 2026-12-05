@@ -28,11 +28,15 @@ export function assertLookAroundMayCall(
       throw new InvalidArgumentError(REPLY_ONLY_REFUSAL)
     }
   }
+  const lookSession =
+    (sessionId && runtime.lookAround?.botOfLook(sessionId)) ||
+    (typeof caller === 'string' && caller && runtime.lookAround?.botOfLook(caller))
   if (
-    sessionId &&
-    request.method.startsWith('orchestration.') &&
-    !lookAroundOrchestrationAllowed(request.method) &&
-    runtime.lookAround?.botOfLook(sessionId)
+    lookSession &&
+    ((request.method.startsWith('orchestration.') &&
+      !lookAroundOrchestrationAllowed(request.method)) ||
+      request.method === 'pelago.models.botRun' ||
+      request.method === 'pelago.models.botSwitch')
   ) {
     throw new InvalidArgumentError(LOOK_AROUND_REFUSAL)
   }

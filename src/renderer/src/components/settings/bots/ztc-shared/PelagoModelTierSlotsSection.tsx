@@ -1,0 +1,190 @@
+// Top tier & collapsible specialty fallback-chain slot editor + Quick Actions bar.
+import React, { useMemo, useState } from 'react'
+import { ChevronDown, ChevronRight, Download, RotateCcw, Sparkles, Upload } from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { useTranslate } from '@/i18n/use-translate'
+import {
+  PELAGO_MODEL_SPECIALTIES,
+  PELAGO_ROUTABLE_TIERS,
+  type PelagoModelCatalogEntry,
+  type PelagoModelPolicy,
+  type PelagoModelRef,
+  type PelagoModelSpecialty,
+  type PelagoRoutableTier
+} from '../../../../../../shared/ztc-bots/pelago-model-registry-schema'
+import {
+  pelagoSpecialtyLabel,
+  pelagoTierSlotHint,
+  pelagoTierSlotTitle
+} from './pelago-model-registry-labels'
+import { PelagoModelChainSlotCard } from './PelagoModelChainSlotCard'
+
+export function PelagoModelTierSlotsSection({
+  entries,
+  policy,
+  busy,
+  hasOverrides,
+  onUpdatePolicy,
+  onAutoRecommend,
+  onExportJson,
+  onImportJson,
+  onRequestResetAll
+}: {
+  entries: readonly PelagoModelCatalogEntry[]
+  policy: PelagoModelPolicy
+  busy: boolean
+  hasOverrides: boolean
+  onUpdatePolicy: (patch: Partial<PelagoModelPolicy>) => void
+  onAutoRecommend: () => void
+  onExportJson: () => void
+  onImportJson: () => void
+  onRequestResetAll: () => void
+}): React.JSX.Element {
+  const t = useTranslate()
+  const [showSpecialties, setShowSpecialties] = useState(false)
+
+  const entryByKey = useMemo(() => new Map(entries.map((entry) => [entry.key, entry])), [entries])
+  const routableEntries = useMemo(
+    () => entries.filter((entry) => entry.tier !== 'excluded'),
+    [entries]
+  )
+
+  const setTierChain = (tier: PelagoRoutableTier, next: PelagoModelRef[]): void => {
+    const updated = { ...policy.tierChains }
+    if (next.length > 0) {
+      updated[tier] = next
+    } else {
+      delete updated[tier]
+    }
+    onUpdatePolicy({ tierChains: updated })
+  }
+
+  const setSpecialtyChain = (spec: PelagoModelSpecialty, next: PelagoModelRef[]): void => {
+    const updated = { ...policy.specialtyChains }
+    if (next.length > 0) {
+      updated[spec] = next
+    } else {
+      delete updated[spec]
+    }
+    onUpdatePolicy({ specialtyChains: updated })
+  }
+
+  const configuredSpecialtyCount = PELAGO_MODEL_SPECIALTIES.filter(
+    (spec) => (policy.specialtyChains?.[spec]?.length ?? 0) > 0
+  ).length
+
+  const tierAccent: Record<PelagoRoutableTier, string> = {
+    economy: 'bg-[var(--status-success)]',
+    balanced: 'bg-primary',
+    frontier: 'bg-[var(--status-warning-text)]'
+  }
+
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="min-w-0">
+          <h4 className="text-xs font-medium text-foreground">
+            {t('ztc.modelRegistry.slotsHeading', 'Tier Primary & Fallback Chains')}
+          </h4>
+          <p className="text-3xs text-muted-foreground">
+            {t(
+              'ztc.modelRegistry.slotsSubheading',
+              'Bots pick tiers by task; Pelago automatically walks down the chain across providers on rate limits.'
+            )}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Button
+            type="button"
+            size="xs"
+            variant="secondary"
+            disabled={busy}
+            onClick={onAutoRecommend}
+          >
+            <Sparkles className="size-3" aria-hidden="true" />
+            {t('ztc.modelRegistry.autoRecommend', 'Auto-recommend')}
+          </Button>
+          <Button type="button" size="xs" variant="outline" disabled={busy} onClick={onImportJson}>
+            <Upload className="size-3" aria-hidden="true" />
+            {t('ztc.modelRegistry.import', 'Import')}
+          </Button>
+          <Button type="button" size="xs" variant="outline" disabled={busy} onClick={onExportJson}>
+            <Download className="size-3" aria-hidden="true" />
+            {t('ztc.modelRegistry.export', 'Export')}
+          </Button>
+          <Button
+            type="button"
+            size="xs"
+            variant="ghost"
+            disabled={busy || !hasOverrides}
+            onClick={onRequestResetAll}
+          >
+            <RotateCcw className="size-3" aria-hidden="true" />
+            {t('ztc.modelRegistry.resetAll', 'Reset defaults')}
+          </Button>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 gap-2.5 lg:grid-cols-3">
+        {PELAGO_ROUTABLE_TIERS.map((tier) => (
+          <PelagoModelChainSlotCard
+            key={tier}
+            title={pelagoTierSlotTitle(t, tier)}
+            subtitle={pelagoTierSlotHint(t, tier)}
+            accentClass={tierAccent[tier]}
+            chain={policy.tierChains?.[tier] ?? []}
+            candidates={[
+              ...routableEntries.filter((e) => e.tier === tier),
+              ...routableEntries.filter((e) => e.tier !== tier)
+            ]}
+            entryByKey={entryByKey}
+            disabled={busy}
+            onChange={(next) => setTierChain(tier, next)}
+          />
+        ))}
+      </div>
+
+      <div className="rounded-lg border border-border/80 bg-muted/20 px-2.5 py-2">
+        <button
+          type="button"
+          className="flex w-full items-center justify-between gap-2 text-left text-xs font-medium text-foreground"
+          aria-expanded={showSpecialties}
+          onClick={() => setShowSpecialties((prev) => !prev)}
+        >
+          <span className="flex items-center gap-1.5">
+            {showSpecialties ? (
+              <ChevronDown className="size-3.5 text-muted-foreground" aria-hidden="true" />
+            ) : (
+              <ChevronRight className="size-3.5 text-muted-foreground" aria-hidden="true" />
+            )}
+            {t('ztc.modelRegistry.specialtiesHeading', 'Specialty Priority Chains (Optional)')}
+          </span>
+          <Badge variant="secondary">
+            <span className="tabular-nums text-3xs">
+              {configuredSpecialtyCount}/{PELAGO_MODEL_SPECIALTIES.length}
+            </span>
+          </Badge>
+        </button>
+        {showSpecialties ? (
+          <div className="mt-2.5 grid grid-cols-1 gap-2 lg:grid-cols-2 2xl:grid-cols-4">
+            {PELAGO_MODEL_SPECIALTIES.map((spec) => (
+              <PelagoModelChainSlotCard
+                key={spec}
+                title={pelagoSpecialtyLabel(t, spec)}
+                chain={policy.specialtyChains?.[spec] ?? []}
+                candidates={[
+                  ...routableEntries.filter((e) => e.specialties.includes(spec)),
+                  ...routableEntries.filter((e) => !e.specialties.includes(spec))
+                ]}
+                entryByKey={entryByKey}
+                disabled={busy}
+                onChange={(next) => setSpecialtyChain(spec, next)}
+              />
+            ))}
+          </div>
+        ) : null}
+      </div>
+    </div>
+  )
+}

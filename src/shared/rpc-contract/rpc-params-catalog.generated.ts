@@ -1214,6 +1214,18 @@ import {
   PelagoProposalDecideParams
 } from '../ztc-bots/pelago-governance-contract'
 import {
+  PelagoModelAutoRecommendParams,
+  PelagoModelBotRunParams,
+  PelagoModelBotSwitchParams,
+  PelagoModelDeleteOverrideParams,
+  PelagoModelImportOverridesParams,
+  PelagoModelPolicyGetParams,
+  PelagoModelPolicySetParams,
+  PelagoModelResetOverridesParams,
+  PelagoModelSetOverrideParams,
+  PelagoModelsCatalogParams
+} from '../ztc-bots/pelago-model-routing-rpc-params'
+import {
   ZtcSharedGetParams,
   ZtcSharedMemoryAddParams,
   ZtcSharedMemoryEditParams,
@@ -2272,6 +2284,16 @@ export const RPC_PARAMS_BY_METHOD = {
   'pairing.provisionRelay': PairingProvisionRelayParamsSchema,
   'pairing.registerDeviceKey': RegisterDeviceKeyParamsSchema,
   'pairing.revokeDevice': PairingRevokeDeviceParamsSchema,
+  'pelago.models.autoRecommend': PelagoModelAutoRecommendParams,
+  'pelago.models.botRun': PelagoModelBotRunParams,
+  'pelago.models.botSwitch': PelagoModelBotSwitchParams,
+  'pelago.models.catalog': PelagoModelsCatalogParams,
+  'pelago.models.deleteOverride': PelagoModelDeleteOverrideParams,
+  'pelago.models.importOverrides': PelagoModelImportOverridesParams,
+  'pelago.models.policyGet': PelagoModelPolicyGetParams,
+  'pelago.models.policySet': PelagoModelPolicySetParams,
+  'pelago.models.resetOverrides': PelagoModelResetOverridesParams,
+  'pelago.models.setOverride': PelagoModelSetOverrideParams,
   'plugins.catalogAdd': PluginCatalogAddParams,
   'plugins.catalogList': null,
   'plugins.catalogRemove': PluginCatalogRemoveParams,

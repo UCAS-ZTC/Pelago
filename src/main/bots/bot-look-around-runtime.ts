@@ -20,6 +20,8 @@ import { watchContinuedLooks } from './bot-look-around-continued'
 import { closeSupersededLooks } from './bot-superseded-look-close'
 
 const LOOK_TURNED_OFF = `Look around turned off: the last ${LOOK_FAILURES_TO_TURN_OFF} looks failed. Turn it back on in Settings.`
+import { lookAroundSupported } from '../../shared/bots/bot-look-around'
+import { resolveBackgroundTaskBot } from './pelago-model-routing/pelago-model-router-runtime'
 import { watchBotTurnEnds } from './bot-run-turn-watch'
 
 const runners = new WeakMap<object, BotLookAroundRunner>()
@@ -46,7 +48,17 @@ export function runtimeLookAroundRunner(runtime: OrcaRuntimeService): BotLookAro
     store: runtime.lookAround,
     hadConversation: async (bot) =>
       (await runtime.listChatSessionTabs(folderWorkspaceKey(bot.folderWorkspaceId))).length > 0,
-    sessions: runtimeBotAutomationSessions(runtime),
+    sessions: (() => {
+      const base = runtimeBotAutomationSessions(runtime)
+      return {
+        ...base,
+        startConversation: async (bot, args) =>
+          base.startConversation(
+            await resolveBackgroundTaskBot(runtime, bot, 'look_around', lookAroundSupported),
+            args
+          )
+      }
+    })(),
     stopTurn: botTurns.stop,
     turnRunning: botTurns.running,
     usageLimitOf: async (sessionId) => {

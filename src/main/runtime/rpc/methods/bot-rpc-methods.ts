@@ -38,6 +38,7 @@ import { ZTC_BOTS_SHARED_METHODS } from './ztc-bots-shared'
 import { ZTC_EVENTS_METHODS } from './ztc-events'
 import { PELAGO_ORG_METHODS } from './pelago-org-methods'
 import { PELAGO_DELEGATION_METHODS } from './pelago-delegation-methods'
+import { PELAGO_MODEL_ROUTING_METHODS } from './pelago-model-routing-methods'
 
 export const BOT_RPC_METHODS = [
   ...BOT_METHODS,
@@ -79,5 +80,6 @@ export const BOT_RPC_METHODS = [
   ...ZTC_BOTS_SHARED_METHODS,
   ...ZTC_EVENTS_METHODS,
   ...PELAGO_ORG_METHODS,
-  ...PELAGO_DELEGATION_METHODS
+  ...PELAGO_DELEGATION_METHODS,
+  ...PELAGO_MODEL_ROUTING_METHODS
 ] as const

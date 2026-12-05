@@ -16,6 +16,7 @@ const GOVERNED_BOT_KEYS = [
   'agent',
   'launch',
   'launchByAgent',
+  'modelPolicy',
   'paused',
   'inheritSharedSoul',
   'inheritSharedMemory',

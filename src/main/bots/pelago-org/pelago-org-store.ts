@@ -112,6 +112,12 @@ export class PelagoOrgStore {
     if (!cols.some((col) => col.name === 'batch_notified_at')) {
       db.exec('ALTER TABLE pelago_delegations ADD COLUMN batch_notified_at INTEGER')
     }
+    const deptCols = db.prepare('PRAGMA table_info(pelago_departments)').all() as {
+      name?: string
+    }[]
+    if (!deptCols.some((col) => col.name === 'model_policy_json')) {
+      db.exec('ALTER TABLE pelago_departments ADD COLUMN model_policy_json TEXT')
+    }
     hardenSqliteDatabaseFiles(path)
     return new PelagoOrgStore(db)
   }

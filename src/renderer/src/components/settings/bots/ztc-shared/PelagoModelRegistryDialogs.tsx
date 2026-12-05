@@ -1,0 +1,239 @@
+// Top company-wide routing default controls strip + import/reset confirmation dialogs.
+import React, { useId } from 'react'
+import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle
+} from '@/components/ui/dialog'
+import { Label } from '@/components/ui/label'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue
+} from '@/components/ui/select'
+import { Switch } from '@/components/ui/switch'
+import { useTranslate } from '@/i18n/use-translate'
+import {
+  PELAGO_ROUTABLE_TIERS,
+  PELAGO_ROUTING_MODES,
+  type PelagoModelPolicy,
+  type PelagoRoutableTier,
+  type PelagoRoutingMode
+} from '../../../../../../shared/ztc-bots/pelago-model-registry-schema'
+import { pelagoRoutingModeLabel, pelagoTierLabel } from './pelago-model-registry-labels'
+
+export function PelagoModelPolicyDefaultsBar({
+  policy,
+  readOnly,
+  onUpdate
+}: {
+  policy: PelagoModelPolicy
+  readOnly: boolean
+  onUpdate: (patch: Partial<PelagoModelPolicy>) => void
+}): React.JSX.Element {
+  const t = useTranslate()
+  const idPrefix = useId()
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-muted/20 px-3 py-2.5 text-xs">
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="flex items-center gap-1.5">
+          <Label variant="dialog-muted" htmlFor={`${idPrefix}-mode`}>
+            {t('ztc.modelRegistry.defaultMode', 'Default routing')}
+          </Label>
+          <Select
+            disabled={readOnly}
+            value={policy.routingMode ?? 'autonomous'}
+            onValueChange={(value) => onUpdate({ routingMode: value as PelagoRoutingMode })}
+          >
+            <SelectTrigger id={`${idPrefix}-mode`} size="sm" className="w-32">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {PELAGO_ROUTING_MODES.map((mode) => (
+                <SelectItem key={mode} value={mode}>
+                  {pelagoRoutingModeLabel(t, mode)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <Label variant="dialog-muted" htmlFor={`${idPrefix}-ext`}>
+            {t('ztc.modelRegistry.externalCap', 'External turn cap')}
+          </Label>
+          <Select
+            disabled={readOnly}
+            value={policy.externalMaxTier ?? 'balanced'}
+            onValueChange={(value) => onUpdate({ externalMaxTier: value as PelagoRoutableTier })}
+          >
+            <SelectTrigger id={`${idPrefix}-ext`} size="sm" className="w-28">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {PELAGO_ROUTABLE_TIERS.map((tier) => (
+                <SelectItem key={tier} value={tier}>
+                  {pelagoTierLabel(t, tier)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="flex items-center gap-1.5">
+          <Switch
+            id={`${idPrefix}-failover`}
+            size="compact"
+            disabled={readOnly}
+            checked={policy.quotaFailover !== false}
+            onCheckedChange={(checked) => onUpdate({ quotaFailover: checked })}
+          />
+          <Label variant="control" htmlFor={`${idPrefix}-failover`}>
+            {t('ztc.modelRegistry.quotaFailover', 'Quota failover')}
+          </Label>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <Switch
+            id={`${idPrefix}-ckpt`}
+            size="compact"
+            disabled={readOnly}
+            checked={policy.smartCheckpoint !== false}
+            onCheckedChange={(checked) => onUpdate({ smartCheckpoint: checked })}
+          />
+          <Label variant="control" htmlFor={`${idPrefix}-ckpt`}>
+            {t('ztc.modelRegistry.smartCheckpoint', 'Smart handoff summary')}
+          </Label>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <Switch
+            id={`${idPrefix}-esc`}
+            size="compact"
+            disabled={readOnly}
+            checked={policy.escalateOnFailure === true}
+            onCheckedChange={(checked) => onUpdate({ escalateOnFailure: checked })}
+          />
+          <Label variant="control" htmlFor={`${idPrefix}-esc`}>
+            {t('ztc.modelRegistry.autoEscalate', 'Auto-escalate on failure')}
+          </Label>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export function PelagoModelImportConfirmDialog({
+  open,
+  ruleCount,
+  busy,
+  onClose,
+  onConfirm
+}: {
+  open: boolean
+  ruleCount: number
+  busy: boolean
+  onClose: () => void
+  onConfirm: (mode: 'merge' | 'replace') => void
+}): React.JSX.Element {
+  const t = useTranslate()
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!busy && !next) {
+          onClose()
+        }
+      }}
+    >
+      <DialogContent className="sm:max-w-sm">
+        <DialogHeader>
+          <DialogTitle>
+            {t('ztc.modelRegistry.importDialog.title', 'Import model overrides')}
+          </DialogTitle>
+          <DialogDescription>
+            {t(
+              'ztc.modelRegistry.importDialog.desc',
+              'Found {{count}} rule(s). Merge keeps existing overrides and merges policy fields; Replace clears old rules first.',
+              { count: ruleCount }
+            )}
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={onClose}>
+            {t('ztc.modelRegistry.cancel', 'Cancel')}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={busy}
+            onClick={() => onConfirm('replace')}
+          >
+            {t('ztc.modelRegistry.importDialog.replace', 'Replace all')}
+          </Button>
+          <Button type="button" size="sm" disabled={busy} onClick={() => onConfirm('merge')}>
+            {t('ztc.modelRegistry.importDialog.merge', 'Merge')}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+export function PelagoModelResetConfirmDialog({
+  open,
+  busy,
+  onOpenChange,
+  onConfirm
+}: {
+  open: boolean
+  busy: boolean
+  onOpenChange: (open: boolean) => void
+  onConfirm: () => void
+}): React.JSX.Element {
+  const t = useTranslate()
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!busy || next) {
+          onOpenChange(next)
+        }
+      }}
+    >
+      <DialogContent className="sm:max-w-sm">
+        <DialogHeader>
+          <DialogTitle>
+            {t('ztc.modelRegistry.resetDialog.title', 'Reset all model overrides?')}
+          </DialogTitle>
+          <DialogDescription>
+            {t(
+              'ztc.modelRegistry.resetDialog.desc',
+              'This clears every custom tier, specialty tag, billing override, and wildcard rule and restores built-in defaults.'
+            )}
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            disabled={busy}
+            onClick={() => onOpenChange(false)}
+          >
+            {t('ztc.modelRegistry.cancel', 'Cancel')}
+          </Button>
+          <Button type="button" variant="destructive" size="sm" disabled={busy} onClick={onConfirm}>
+            {t('ztc.modelRegistry.resetDialog.confirm', 'Reset defaults')}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}

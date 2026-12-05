@@ -2,6 +2,7 @@
 import * as z from 'zod'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
 import { pelagoBotCallerFields } from './pelago-governance-contract'
+import { PelagoModelPolicySchema, type PelagoModelPolicy } from './pelago-model-registry-schema'
 
 export const PELAGO_DEPARTMENT_KINDS = [
   'office',
@@ -51,6 +52,7 @@ export type PelagoDepartmentRecord = {
   charter: string | null
   accentToken: PelagoDepartmentAccent
   sortOrder: number
+  modelPolicy?: PelagoModelPolicy | null
   createdAt: number
   updatedAt: number
 }
@@ -106,6 +108,7 @@ export const PelagoDepartmentUpsertParams = lazyZodSchema(() =>
     charter: z.string().trim().max(4000).nullable().optional(),
     accentToken: z.enum(PELAGO_DEPARTMENT_ACCENTS).optional(),
     sortOrder: z.number().int().min(0).max(10_000).optional(),
+    modelPolicy: PelagoModelPolicySchema.nullable().optional(),
     memberBotIds: z.array(z.string().min(1)).max(100).optional(),
     promoteHeadToLead: z.boolean().optional(),
     ...pelagoBotCallerFields()

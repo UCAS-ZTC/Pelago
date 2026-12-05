@@ -21,6 +21,7 @@ import { AGY_HOST_SELECTION } from '../../antigravity/agy-account-selection'
 import { createAntigravityAccountUsageRecorder } from '../../rate-limits/providers/antigravity/antigravity-account-usage'
 import { resolveProviderUsagePolicy } from './provider-usage-policy'
 import { providerLiveUsageAccounts } from './provider-live-usage-accounts'
+import { registerPelagoRateLimitReader } from '../../bots/pelago-model-routing/pelago-model-catalog-aggregator'
 
 export type ProviderAccountServices = {
   rateLimits: RateLimitService
@@ -40,6 +41,7 @@ export function createProviderAccountServices(
   const agentView = getClaudeAgentViewService()
   void agentView.reconcile(store.getSettings())
   const rateLimits = new RateLimitService()
+  registerPelagoRateLimitReader(() => rateLimits.getState())
   rateLimits.setLiveUsageAccountResolver(providerLiveUsageAccounts(() => store.getSettings()))
   rateLimits.setAccountUsageDeltasEnabled(
     () => store.getSettings().experimentalAccountSwitching === true

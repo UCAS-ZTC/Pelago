@@ -3,7 +3,8 @@ import { open, readdir, readFile } from 'node:fs/promises'
 import { isBotBackgroundRun } from './bot-background-run-records'
 import { join } from 'node:path'
 import { StringDecoder } from 'node:string_decoder'
-import type { Bot } from '../../shared/bot-types'
+import { tidyUpSupported, type Bot } from '../../shared/bot-types'
+import { resolveBackgroundTaskBot } from './pelago-model-routing/pelago-model-router-runtime'
 import { botOfHomeWorkspace } from '../../shared/bots/bot-homes'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { readAgentSessionRecordStore } from '../runtime/orchestration/addressing/session-lineage/structured-session-lineage'
@@ -145,7 +146,17 @@ export function runtimeTidyUpRunner(runtime: OrcaRuntimeService): BotTidyUpRunne
     memoryFiles,
     homeFolder: (bot) => botHomeFolder(bot),
     // Never installs the chat host again once the host is shutting down.
-    sessions: runtimeBotAutomationSessions(runtime, { refuseDuringShutdown: true }),
+    sessions: (() => {
+      const base = runtimeBotAutomationSessions(runtime, { refuseDuringShutdown: true })
+      return {
+        ...base,
+        startConversation: async (bot, args) =>
+          base.startConversation(
+            await resolveBackgroundTaskBot(runtime, bot, 'tidy_up', tidyUpSupported),
+            args
+          )
+      }
+    })(),
     stopTurn: botTurns.stop,
     turnRunning: botTurns.running,
     watchTurns: async () => watchBotTurnEnds(await requireStructuredHost(runtime)),

@@ -51,9 +51,7 @@ export function resolveCallerBotFromRpc(
       }
     }
   }
-  if (sessionBot && sessionId) {
-    return { isAgent: true, callerBot: sessionBot, verifiedSessionId: sessionId }
-  }
+  // Fail closed: never authenticate a bot purely from caller-supplied `callerSessionId` without a verified `botToken`.
   return { isAgent: true, callerBot: null, verifiedSessionId: undefined }
 }
 
