@@ -3,10 +3,12 @@ import { AgentVariantIcon } from '@/components/agent/icons/AgentVariantIcon'
 import { useTranslate } from '@/i18n/use-translate'
 import { structuredAgentLabel } from '@/lib/agent-session/launch/structured-agent-session-launch-label'
 import { isTuiAgent } from '../../../../../../shared/agent-launch/catalog/tui-agent-config'
-import type { NativeChatNoticeLook } from '../../../../../../shared/native-chat/transcript/notices/native-chat-notice'
 import { NativeChatDividerRow } from '../../NativeChatDividerRow'
-
-type HarnessSwitchedLook = Extract<NativeChatNoticeLook, { kind: 'harness-switched' }>
+import {
+  hasHarnessSwitchDetails,
+  PelagoHarnessSwitchDetailsPopover,
+  type HarnessSwitchedLook
+} from './PelagoHarnessSwitchDetailsPopover'
 
 function HarnessBadge({ agent, strong }: { agent: string; strong?: boolean }): React.JSX.Element {
   const label = structuredAgentLabel(agent)
@@ -24,7 +26,7 @@ function HarnessBadge({ agent, strong }: { agent: string; strong?: boolean }): R
   )
 }
 
-/** A quiet inline divider showing where the chat switched from one harness to another. */
+/** A quiet inline divider showing where the chat switched harnesses, expandable when handoff details exist. */
 export function NativeChatHarnessSwitchedRow({
   look
 }: {
@@ -38,6 +40,18 @@ export function NativeChatHarnessSwitchedRow({
     'Switched from {{from}} to {{to}}',
     { from: fromLabel, to: toLabel }
   )
+  if (hasHarnessSwitchDetails(look)) {
+    return (
+      <div
+        data-native-chat-find-skip
+        className="flex items-center gap-3 py-2 text-xs text-chat-foreground-faint"
+      >
+        <span aria-hidden="true" className="h-px min-w-6 flex-1 bg-border" />
+        <PelagoHarnessSwitchDetailsPopover look={look} ariaLabel={label} />
+        <span aria-hidden="true" className="h-px min-w-6 flex-1 bg-border" />
+      </div>
+    )
+  }
   return (
     <NativeChatDividerRow label={label}>
       <span data-native-chat-harness-switched="true" className="inline-flex items-center gap-1.5">

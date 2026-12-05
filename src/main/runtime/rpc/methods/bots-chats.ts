@@ -6,6 +6,7 @@ import type { AgentSessionConversationView } from '../../../../shared/agent-sess
 import type { BotRosterEntry } from '../../../../shared/bot-roster'
 import { botOfHomeWorkspace } from '../../../../shared/bots/bot-homes'
 import { BotChatOpen, BotChats, BotChatsSeen } from '../../../../shared/rpc-contract/bots-params'
+import { BOT_CHATS_MERGE_CONTEXT_METHOD } from './pelago-bot-chat-merge-method'
 import { BOT_CHAT_ID_PREFIX } from '../../../../shared/bots/bot-chat-row'
 import { showBotSessionTab } from '../../../bots/bot-session-tab-show'
 import { agentLaunchMovesHostWindow } from './agent-launch/agent-launch-tab-publication'
@@ -128,7 +129,8 @@ export const BOT_CHATS_METHODS = [
   BOT_CHATS_METHOD,
   BOT_CHATS_UNSEEN_METHOD,
   BOT_CHATS_SEEN_METHOD,
-  BOT_CHATS_OPEN_METHOD
+  BOT_CHATS_OPEN_METHOD,
+  BOT_CHATS_MERGE_CONTEXT_METHOD
 ]
 
 /** A bot's chats on this host; with `all`, its closed ones (earlier Home Chats) too. */

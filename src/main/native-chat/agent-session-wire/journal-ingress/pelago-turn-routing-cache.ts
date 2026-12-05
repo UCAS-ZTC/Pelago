@@ -1,0 +1,191 @@
+// Bounded `(sessionId, fence)` caches tracking turn routing metadata, executed model ids,
+// and admitted late-dispatch handoff payloads until streaming replies / acceptance receipts land.
+import type { PelagoMessageRoutingMeta } from '../../../../shared/agent-session/journal/pelago-message-attribution'
+import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-record'
+import type { AgentSessionProviderHandoff } from '../../../../shared/agent-session/lifecycle/provider-switch/agent-session-provider-switch'
+import { normalizePelagoRoutingReason } from '../../../../shared/agent-session/lifecycle/provider-switch/pelago-provider-handle-pool'
+import { redactSecretLike } from '../../../../shared/crash-reporting/crash-report-redaction'
+import { sliceAtCodeUnitLimit } from '../../../../shared/text/surrogate-safe-text-slice'
+import type { AgentSessionJournal } from '../../agent-session-journal/journal-store'
+import {
+  enrichHarnessSwitchDividerWithPayload,
+  type EnrichedHandoffResult
+} from '../operations/pelago-provider-handoff-enrichment'
+
+const MAX_REMEMBERED_SESSIONS = 1024
+const MAX_MODEL_LENGTH = 512
+
+type RememberedRouting = {
+  provider: string
+  meta: Omit<PelagoMessageRoutingMeta, 'effort'>
+}
+
+const activeTurnRouting = new Map<string, RememberedRouting>()
+const activeExecutedModel = new Map<string, string>()
+const pendingLateHandoffs = new Map<string, EnrichedHandoffResult>()
+
+export function sessionFenceKey(sessionId: string, fence: number): string {
+  return `${sessionId}:${fence}`
+}
+
+function lruSet<V>(map: Map<string, V>, key: string, value: V): void {
+  map.delete(key)
+  if (map.size >= MAX_REMEMBERED_SESSIONS) {
+    const oldest = map.keys().next().value
+    if (oldest !== undefined) {
+      map.delete(oldest)
+    }
+  }
+  map.set(key, value)
+}
+
+function deleteSessionPrefix<V>(map: Map<string, V>, sessionId: string): void {
+  const prefix = `${sessionId}:`
+  for (const key of map.keys()) {
+    if (key.startsWith(prefix)) {
+      map.delete(key)
+    }
+  }
+}
+
+export function extractHandoffRoutingMeta(
+  handoff: Pick<AgentSessionProviderHandoff, 'tier' | 'routingSource' | 'routingReason'> | undefined
+): Omit<PelagoMessageRoutingMeta, 'effort'> | undefined {
+  if (!handoff) {
+    return undefined
+  }
+  const tier = handoff.tier
+  const source = handoff.routingSource
+  const reason = handoff.routingReason
+    ? normalizePelagoRoutingReason(redactSecretLike(handoff.routingReason))
+    : undefined
+  if (!tier && !source && !reason) {
+    return undefined
+  }
+  return {
+    ...(tier ? { tier } : {}),
+    ...(source ? { source } : {}),
+    ...(reason ? { reason } : {})
+  }
+}
+
+/** Retains the turn's switch/routing metadata keyed by `(sessionId, fence)` after `providerHandoff` clears. */
+export function rememberSessionTurnRouting(
+  sessionId: string,
+  provider: string,
+  handoff:
+    | Pick<AgentSessionProviderHandoff, 'tier' | 'routingSource' | 'routingReason'>
+    | undefined,
+  fence = 0
+): void {
+  const meta = extractHandoffRoutingMeta(handoff)
+  const key = sessionFenceKey(sessionId, fence)
+  if (!meta) {
+    activeTurnRouting.delete(key)
+    return
+  }
+  deleteSessionPrefix(activeTurnRouting, sessionId)
+  lruSet(activeTurnRouting, key, { provider, meta })
+}
+
+export function readRememberedTurnRouting(
+  sessionId: string,
+  fence: number,
+  provider: string
+): Omit<PelagoMessageRoutingMeta, 'effort'> | undefined {
+  const remembered = activeTurnRouting.get(sessionFenceKey(sessionId, fence))
+  return remembered?.provider === provider ? remembered.meta : undefined
+}
+
+/** Records the provider's actual executed/reported model for `(sessionId, fence)`. */
+export function rememberSessionExecutedModel(
+  sessionId: string,
+  fence: number,
+  model: string | undefined
+): void {
+  if (typeof model !== 'string') {
+    return
+  }
+  const cleaned = model.replace(/\p{Cc}/gu, '').trim()
+  if (!cleaned) {
+    return
+  }
+  const bounded =
+    cleaned.length <= MAX_MODEL_LENGTH ? cleaned : sliceAtCodeUnitLimit(cleaned, MAX_MODEL_LENGTH)
+  deleteSessionPrefix(activeExecutedModel, sessionId)
+  lruSet(activeExecutedModel, sessionFenceKey(sessionId, fence), bounded)
+}
+
+export function readRememberedExecutedModel(sessionId: string, fence: number): string | undefined {
+  return activeExecutedModel.get(sessionFenceKey(sessionId, fence))
+}
+
+export function rememberPendingLateHandoffPayload(
+  sessionId: string,
+  clientMessageId: string,
+  payload: EnrichedHandoffResult
+): void {
+  lruSet(pendingLateHandoffs, `${sessionId}:${clientMessageId}`, payload)
+}
+
+export function takePendingLateHandoffPayload(
+  sessionId: string,
+  clientMessageId: string
+): EnrichedHandoffResult | undefined {
+  const key = `${sessionId}:${clientMessageId}`
+  const found = pendingLateHandoffs.get(key)
+  pendingLateHandoffs.delete(key)
+  return found
+}
+
+/** Clears cached switch/routing provenance for a session (or specific fence). */
+export function clearSessionTurnRouting(sessionId: string, fence?: number): void {
+  if (fence === undefined) {
+    deleteSessionPrefix(activeTurnRouting, sessionId)
+    return
+  }
+  activeTurnRouting.delete(sessionFenceKey(sessionId, fence))
+}
+
+/** Settles attribution tracking, late-dispatch caching, and switch divider enrichment after handover. */
+export async function settleHandoverAttributionAndDivider(args: {
+  state: 'accepted' | 'admitted'
+  sessionId: string
+  clientMessageId: string
+  fence: number
+  ranModel?: string
+  providerHandoffPending: boolean
+  providerHandoffPayload: EnrichedHandoffResult | null
+  journal: AgentSessionJournal
+  record?: AgentSessionRecord | null
+  clearProviderHandoff?: () => Promise<void>
+}): Promise<void> {
+  if (args.ranModel) {
+    rememberSessionExecutedModel(args.sessionId, args.fence, args.ranModel)
+  }
+  const handoff = args.record?.providerHandoff
+  if (args.providerHandoffPending && args.record && handoff) {
+    rememberSessionTurnRouting(args.sessionId, args.record.provider, handoff, args.fence)
+    if (args.state === 'admitted' && args.providerHandoffPayload) {
+      rememberPendingLateHandoffPayload(
+        args.sessionId,
+        args.clientMessageId,
+        args.providerHandoffPayload
+      )
+    }
+  } else if (!args.providerHandoffPending) {
+    clearSessionTurnRouting(args.sessionId, args.fence)
+  }
+  if (args.state === 'accepted' && args.providerHandoffPending) {
+    if (args.providerHandoffPayload && args.record && handoff?.dividerItemId) {
+      await enrichHarnessSwitchDividerWithPayload(args.journal, {
+        handoff,
+        toProvider: args.record.provider,
+        toModel: args.record.options?.model,
+        payload: args.providerHandoffPayload,
+        fence: args.record.lease.runtimeFence
+      }).catch(() => undefined)
+    }
+    await args.clearProviderHandoff?.()
+  }
+}

@@ -13,7 +13,10 @@ import {
 import { AGENT_SESSION_ORCA_STOP_PRESENTATION } from '../../../agent-session/lifecycle/stopping/agent-session-orca-stop'
 import { NATIVE_CHAT_STOPPED_BEFORE_START_PRESENTATION } from '../pending-sends/native-chat-stopped-before-start'
 import { AGENT_SESSION_FORKED_FROM_PRESENTATION } from '../../../agent-session/lifecycle/records/agent-session-fork'
-import { AGENT_SESSION_HARNESS_SWITCHED_PRESENTATION } from '../../../agent-session/lifecycle/provider-switch/agent-session-provider-switch'
+import {
+  AGENT_SESSION_HARNESS_SWITCHED_PRESENTATION,
+  type AgentSessionHarnessSwitchRow
+} from '../../../agent-session/lifecycle/provider-switch/agent-session-provider-switch'
 import type { NativeChatBlock, NativeChatTextBlock } from '../../native-chat-types'
 import {
   readCodexAutoReviewDenialFrame,
@@ -44,12 +47,7 @@ export type NativeChatNoticeLook =
       sourceMissing: boolean
     }
   /** The quiet rule in the transcript marking an in-chat switch from one agent harness to another. */
-  | {
-      kind: 'harness-switched'
-      fromAgent: string
-      toAgent: string
-      toModel?: string
-    }
+  | ({ kind: 'harness-switched' } & AgentSessionHarnessSwitchRow)
   /** Laid out in columns, so drawn in monospace. */
   | { kind: 'command-output' }
   /** The host's line in the reader's words, drawn faint. */
@@ -107,9 +105,7 @@ export function nativeChatNoticeLook(block: NativeChatTextBlock): NativeChatNoti
   if (presentation === AGENT_SESSION_HARNESS_SWITCHED_PRESENTATION && block.harnessSwitch) {
     return {
       kind: 'harness-switched',
-      fromAgent: block.harnessSwitch.fromAgent,
-      toAgent: block.harnessSwitch.toAgent,
-      ...(block.harnessSwitch.toModel ? { toModel: block.harnessSwitch.toModel } : {})
+      ...block.harnessSwitch
     }
   }
   if (presentation === 'command-output') {

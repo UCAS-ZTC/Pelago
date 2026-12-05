@@ -15,6 +15,7 @@ import '../../../../../../shared/rpc-contract/structured-agent-session/structure
 import '../../../../../../shared/rpc-contract/structured-agent-session/structured-agent-session-queued-edit-params'
 import { isAgentSessionProviderSwitchReleased } from '../../../../../../shared/agent-session/lifecycle/provider-switch/agent-session-provider-switch-release'
 import { refuse } from '../../../../../../shared/agent-session/failures/agent-session-wire-refusals'
+import { isBotGroupMemberSession } from '../../../../../../shared/bots/bot-group'
 import { ownerOnly } from '../../bots-caller-gates'
 import { RespondToQuestionParams } from '../../../../../../shared/rpc-contract/structured-agent-session/structured-agent-session-question-params'
 
@@ -43,11 +44,25 @@ export const STRUCTURED_AGENT_SESSION_PROMPT_RESPONSE_METHODS = [
     name: 'agentSession.setOption',
     permission: 'workspace',
     params: SetOptionParams,
-    handler: async (params, ctx) =>
-      requireSessionHost(ctx, params.envelope.sessionId).setOption(
+    handler: async (params, ctx) => {
+      if (
+        ctx.runtime.lookAround?.botOfLook(params.envelope.sessionId) ||
+        ctx.runtime.lookAround?.botOfTidyUp(params.envelope.sessionId)
+      ) {
+        return {
+          ok: false as const,
+          refusal: refuse(
+            'agent_session_operation_invalid',
+            { reason: 'agentCommandNotRunnable' },
+            'Cannot change options in a read-only background bot session.'
+          )
+        }
+      }
+      return requireSessionHost(ctx, params.envelope.sessionId).setOption(
         { ...callerFor(ctx), readsOptionsWithoutModel: clientReadsOptionsWithoutModel(ctx) },
         params
       )
+    }
   }),
   defineMethod({
     name: 'agentSession.switchProvider',
@@ -64,6 +79,20 @@ export const STRUCTURED_AGENT_SESSION_PROMPT_RESPONSE_METHODS = [
             'structured_agent_session_unsupported',
             { reason: 'hostUnsupported' },
             'This host does not switch agents in a chat.'
+          )
+        }
+      }
+      if (
+        ctx.runtime.lookAround?.botOfLook(params.envelope.sessionId) ||
+        ctx.runtime.lookAround?.botOfTidyUp(params.envelope.sessionId) ||
+        isBotGroupMemberSession(params.envelope.sessionId)
+      ) {
+        return {
+          ok: false as const,
+          refusal: refuse(
+            'agent_session_operation_invalid',
+            { reason: 'agentCommandNotRunnable' },
+            'Cannot switch agents directly in a read-only or group-member bot session.'
           )
         }
       }

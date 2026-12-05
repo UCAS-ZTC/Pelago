@@ -12,6 +12,11 @@ import type {
 } from './structured-agent-session-event-sink'
 import type { StructuredAgentSessionSinkQueue } from './structured-agent-session-event-sink-queue'
 import { structuredAgentSessionJournalAppendOptions } from './structured-agent-session-journal-append-options'
+import {
+  PELAGO_ATTRIBUTION_BYTE_BUDGET,
+  resolutionNeedsAttributionBudget,
+  stampTimelineResolution
+} from './pelago-assistant-message-attribution'
 // Admit each event’s writes whole so producer state cannot advance after partial admission.
 // The writer resolves every step in one command; failure retains the written prefix and skips later steps.
 
@@ -56,6 +61,12 @@ export function createStructuredAgentSessionTransitionMembers(
   return { tryAppendTransition: transitionAppend(queue) }
 }
 
+function stepPad(step: StructuredAgentSessionTransition['steps'][number]): number {
+  return step.kind === 'item' && resolutionNeedsAttributionBudget(step.resolution, step.options)
+    ? PELAGO_ATTRIBUTION_BYTE_BUDGET
+    : 0
+}
+
 function transitionAppend(
   queue: StructuredAgentSessionSinkQueue
 ): (transition: StructuredAgentSessionTransition) => StructuredAgentSessionSinkAdmission {
@@ -63,7 +74,7 @@ function transitionAppend(
     queue.submit({
       operations: Math.max(1, transition.steps.length) + (transition.publish ? 1 : 0),
       bytes:
-        transition.steps.reduce((total, step) => total + step.reservedBytes, 0) +
+        transition.steps.reduce((total, step) => total + step.reservedBytes + stepPad(step), 0) +
         (transition.publish ? 1 : 0),
       run: async (bound) => {
         const { journal, fence } = bound
@@ -72,8 +83,12 @@ function transitionAppend(
             step.kind === 'item'
               ? {
                   kind: 'resolved-item',
-                  reservedBytes: step.reservedBytes,
-                  resolution: step.resolution,
+                  reservedBytes: step.reservedBytes + stepPad(step),
+                  resolution: stampTimelineResolution(
+                    step.resolution,
+                    bound.stampMessageBody,
+                    step.options
+                  ),
                   options: structuredAgentSessionJournalAppendOptions(fence, step.options)
                 }
               : {

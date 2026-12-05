@@ -11,7 +11,7 @@ afterEach(() => {
 })
 
 describe('harness-switched inline notice', () => {
-  it('projects a persisted harness-switched status item into the inline divider row', () => {
+  it('renders an expandable button outside role=separator when switch details exist', () => {
     const block = structuredAgentSessionStatusBlock({
       kind: 'status',
       presentation: AGENT_SESSION_HARNESS_SWITCHED_PRESENTATION,
@@ -28,6 +28,24 @@ describe('harness-switched inline notice', () => {
       fromAgent: 'claude',
       toAgent: 'codex',
       toModel: 'gpt-6.2-sol'
+    })
+
+    render(<NativeChatNoticeRow block={block} />)
+    const trigger = screen.getByRole('button', { name: /Switched from Claude to Codex/ })
+    expect(trigger.textContent).toContain('Claude')
+    expect(trigger.textContent).toContain('Codex')
+    expect(trigger.textContent).toContain('gpt-6.2-sol')
+  })
+
+  it('renders a quiet role=separator divider when no extra switch details are present', () => {
+    const block = structuredAgentSessionStatusBlock({
+      kind: 'status',
+      presentation: AGENT_SESSION_HARNESS_SWITCHED_PRESENTATION,
+      text: 'Switched from Claude to Codex',
+      harnessSwitch: {
+        fromAgent: 'claude',
+        toAgent: 'codex'
+      }
     })
 
     render(<NativeChatNoticeRow block={block} />)

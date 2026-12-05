@@ -184,7 +184,8 @@ export function useMobileNativeChatController(args: {
     [captureSendOrigin, workingEpoch]
   )
 
-  const workspaceCatalog = useMobileNativeChatWorkspaceCatalog(args, activeChatAgent)
+  const liveAgent = activeChatStructured ? structuredNativeChat.agent : null
+  const workspaceCatalog = useMobileNativeChatWorkspaceCatalog(args, liveAgent ?? activeChatAgent)
 
   const recordSessionOptionCommandRef = useRef<(command: string) => void>(() => {})
 
@@ -209,7 +210,7 @@ export function useMobileNativeChatController(args: {
   })
 
   const structuredSend = useMobileStructuredNativeChatSendBridge({
-    agent: activeChatResolution?.agent,
+    agent: liveAgent ?? activeChatResolution?.agent,
     sessionCommands: nativeChatLane.sessionCommands.commands,
     sendStructured: structuredNativeChat.sendWithOutcome,
     captureSendOrigin,
@@ -219,36 +220,35 @@ export function useMobileNativeChatController(args: {
     onSendError
   })
 
-  const { nativeChatSessionOptions, recordCommand: recordNativeChatSessionOptionCommand } =
-    useMobileNativeChatSessionOptionController({
-      client,
-      activeChatStructured,
-      activeSessionTabId,
-      agent: activeChatResolution?.agent ?? null,
-      dispatchCommand: handleNativeChatDispatchCommand,
-      hostId,
-      isTabChatView,
-      isWorking: activeTurn.isWorking,
-      reportedStatus: activeSessionTab?.agentStatus,
-      structured: {
-        optionPickerRequest: structuredNativeChat.optionPickerRequest,
-        optionSurface: structuredNativeChat.optionSurface,
-        conversationCommands: structuredNativeChat.conversationCommands,
-        compactInstructions: structuredNativeChat.compactInstructions,
-        snapshot: structuredNativeChat.optionSnapshot,
-        pendingId: structuredNativeChat.pendingOptionId,
-        appliesOnAttach: structuredNativeChat.appliesOnAttach,
-        heldPick: structuredNativeChat.heldPick,
-        setOption: structuredNativeChat.setStructuredOption,
-        invokeAction: structuredNativeChat.invokeStructuredOption
-      },
-      toggleTabChatView,
-      worktreeId
-    })
+  const { nativeChatSessionOptions, recordCommand } = useMobileNativeChatSessionOptionController({
+    client,
+    activeChatStructured,
+    activeSessionTabId,
+    agent: liveAgent ?? activeChatResolution?.agent ?? null,
+    dispatchCommand: handleNativeChatDispatchCommand,
+    hostId,
+    isTabChatView,
+    isWorking: activeTurn.isWorking,
+    reportedStatus: activeSessionTab?.agentStatus,
+    structured: {
+      optionPickerRequest: structuredNativeChat.optionPickerRequest,
+      optionSurface: structuredNativeChat.optionSurface,
+      conversationCommands: structuredNativeChat.conversationCommands,
+      compactInstructions: structuredNativeChat.compactInstructions,
+      snapshot: structuredNativeChat.optionSnapshot,
+      pendingId: structuredNativeChat.pendingOptionId,
+      appliesOnAttach: structuredNativeChat.appliesOnAttach,
+      heldPick: structuredNativeChat.heldPick,
+      setOption: structuredNativeChat.setStructuredOption,
+      invokeAction: structuredNativeChat.invokeStructuredOption
+    },
+    toggleTabChatView,
+    worktreeId
+  })
   useLayoutEffect(() => {
-    recordSessionOptionCommandRef.current = recordNativeChatSessionOptionCommand
+    recordSessionOptionCommandRef.current = recordCommand
     appendComposerTextRef.current = appendComposerText
-  }, [appendComposerText, recordNativeChatSessionOptionCommand])
+  }, [appendComposerText, recordCommand])
 
   return {
     reportQueuedEditError: onSendError,
@@ -259,7 +259,7 @@ export function useMobileNativeChatController(args: {
     toggleTabChatView,
     showNativeChat,
     showNativeChatRef,
-    nativeChatAgent: activeChatResolution?.agent ?? null,
+    nativeChatAgent: liveAgent ?? activeChatResolution?.agent ?? null,
     nativeChatSessionLive: activeChatResolution?.sessionLive === true,
     chatDraftKey,
     setChatComposerText,

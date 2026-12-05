@@ -20,6 +20,7 @@ import {
   type AgentJournalRenderItem,
   type AgentJournalSubmission
 } from '../journal/agent-session-journal-types'
+import { readPelagoMessageRoutingMeta } from '../journal/pelago-message-attribution'
 import type { AgentTurnOutcome } from '../../agent-status/lifecycle/agent-turn-outcome'
 import type { AgentSessionAwaitedQuestion, AgentSessionStatusSummary } from '../agent-session-wire'
 import { structuredAgentSessionAwaitedPrompt } from './structured-agent-session-awaited-prompt'
@@ -78,6 +79,20 @@ function messageLifecycle(
   }
 }
 
+function assistantAttributionFields(
+  body: AgentJournalRenderItem['body']
+): Pick<NativeChatMessage, 'provider' | 'model' | 'pelagoRouting'> {
+  if (body.kind !== 'message' || body.role !== 'assistant') {
+    return {}
+  }
+  const pelagoRouting = readPelagoMessageRoutingMeta(body.pelagoRouting)
+  return {
+    ...(body.provider ? { provider: body.provider } : {}),
+    ...(body.model ? { model: body.model } : {}),
+    ...(pelagoRouting ? { pelagoRouting } : {})
+  }
+}
+
 const projectedItems = new WeakMap<AgentJournalRenderItem, NativeChatMessage | null>()
 
 /** Render all producers and retain linkage for child sections; current-status readers separately scope to the root agent. */
@@ -117,6 +132,7 @@ export function projectStructuredItemToNativeChat(
         ...lifecycle,
         ...(command ? { command } : {}),
         ...nativeChatMessageSenderFields(item.body, projected.role),
+        ...assistantAttributionFields(item.body),
         ...(projected.drawnMarkdown !== undefined
           ? { drawnMarkdown: projected.drawnMarkdown }
           : {}),

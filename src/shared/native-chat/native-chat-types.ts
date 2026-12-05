@@ -6,6 +6,7 @@ import type {
 } from './bot-cards/native-chat-bot-card-fields'
 import type { AgentSessionForkedFromMark } from '../agent-session/conversation-naming/agent-session-fork-name'
 import type { AgentSessionHarnessSwitchRow } from '../agent-session/lifecycle/provider-switch/agent-session-provider-switch'
+import type { PelagoMessageRoutingMeta } from '../agent-session/journal/pelago-message-attribution'
 import type { AgentSessionProviderContextBoundary } from '../agent-session/conversation-context/agent-session-provider-context'
 // IPC-serializable conversation contract: plain JSON only, no classes/Maps/Dates. Sources prefer transcripts, then hooks,
 // then degraded scrollback; docs/plans/2026-06-17-001-feat-native-chat-view-plan.md (KTD2).
@@ -265,6 +266,8 @@ export type NativeChatMessage = AgentJournalProducerLinkage & {
   model?: string
   /** The agent's provider that served `model`, where the agent records one. */
   provider?: string
+  /** Optional Pelago routing provenance for assistant replies (effort, tier, source, reason, cost). */
+  pelagoRouting?: PelagoMessageRoutingMeta
   /** On assistant responses whose accounting reflects the prompt the model read. */
   usage?: AgentSessionTokenUsage
   /** Explicit turn key overrides differing ids for turn deduplication. */

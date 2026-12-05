@@ -1,4 +1,6 @@
-import { View } from 'react-native'
+import { Text, View } from 'react-native'
+import { tuiAgentDisplayName } from '../../../../../../src/shared/agent-launch/catalog/tui-agent-display-names'
+import { formatCompactModelLabel } from '../../../../../../src/shared/agent-session/journal/pelago-message-attribution'
 import type { NativeChatMessage } from '../../../../../../src/shared/native-chat/native-chat-types'
 import { nativeChatMessageCopyText } from '../../../../../../src/shared/native-chat/transcript/messages/native-chat-message-copy-text'
 import { deriveNativeChatRowContent } from '../../../../../../src/shared/native-chat/transcript/row-content/native-chat-row-content'
@@ -44,6 +46,16 @@ export function MobileNativeChatMessageMeta({
   if (!content.hasText && !content.hasImages) {
     return null
   }
+  const providerLabel = message.provider
+    ? (tuiAgentDisplayName(message.provider) ?? message.provider)
+    : null
+  const modelLabel = message.model ? formatCompactModelLabel(message.model) : null
+  const attributionText =
+    message.role === 'assistant'
+      ? providerLabel && modelLabel
+        ? `${providerLabel} · ${modelLabel}`
+        : (modelLabel ?? providerLabel)
+      : null
   return (
     <View style={[styles.meta, styles.metaReply]}>
       <View style={styles.metaReplyActions}>
@@ -52,6 +64,11 @@ export function MobileNativeChatMessageMeta({
           copyText={nativeChatMessageCopyText(message)}
         />
       </View>
+      {attributionText ? (
+        <Text style={styles.agentAttribution} numberOfLines={1} ellipsizeMode="tail">
+          {attributionText}
+        </Text>
+      ) : null}
     </View>
   )
 }

@@ -4,6 +4,8 @@ import { persistConfirmationSkipPreference } from '@/components/dismiss/confirma
 import { translate } from '@/i18n/i18n'
 import { useAppStore } from '@/store'
 import type { Bot, BotAgent } from '../../../../shared/bot-types'
+import { isAgentSessionProviderSwitchReleased } from '../../../../shared/agent-session/lifecycle/provider-switch/agent-session-provider-switch-release'
+import { isBotToolsOffAgent } from '../../../../shared/bots/pelago-bot-agent-capabilities'
 import { BOTS_SETTINGS_SECTION_ID } from '../settings/bots/bot-settings-section-ids'
 import { botAgentLabel } from './bot-presentation'
 
@@ -51,28 +53,61 @@ export function useConfirmBotAgentSwitch(): (
   return useCallback(
     (bot, next) => {
       const agent = botAgentLabel(next)
+      const lossless = isAgentSessionProviderSwitchReleased()
+      const toolsOff = isBotToolsOffAgent(next)
       return confirm({
         title: translate('bots.agentSwitch.title', 'Switch {{name}} to {{agent}}?', {
           name: bot.name,
           agent
         }),
-        description: translate(
-          'bots.agentSwitch.description',
-          "{{name}}'s Home Chat starts fresh on {{agent}}. The current conversation stays in history.",
-          { name: bot.name, agent }
-        ),
+        description: lossless
+          ? translate(
+              'bots.agentSwitch.losslessDescription',
+              '{{name}}’s Home Chat switches to {{agent}} in place while keeping conversation history and context.',
+              { name: bot.name, agent }
+            )
+          : translate(
+              'bots.agentSwitch.description',
+              "{{name}}'s Home Chat starts fresh on {{agent}}. The current conversation stays in history.",
+              { name: bot.name, agent }
+            ),
         details: (
           <ul className="list-disc space-y-1 pl-5 text-sm">
-            <li>
-              {translate('bots.agentSwitch.kept', 'Kept: soul, memory, automations, connectors')}
-            </li>
-            <li>{translate('bots.agentSwitch.notKept', 'Not kept: the current conversation')}</li>
-            <li>
-              {translate(
-                'bots.agentSwitch.threads',
-                "Slack threads with an existing Orca chat keep that chat's agent"
-              )}
-            </li>
+            {lossless ? (
+              <li>
+                {translate(
+                  'bots.agentSwitch.losslessKept',
+                  'Kept: conversation history, saved model per agent, soul, memory, automations, connectors'
+                )}
+              </li>
+            ) : (
+              <>
+                <li>
+                  {translate(
+                    'bots.agentSwitch.kept',
+                    'Kept: soul, memory, automations, connectors'
+                  )}
+                </li>
+                <li>
+                  {translate('bots.agentSwitch.notKept', 'Not kept: the current conversation')}
+                </li>
+                <li>
+                  {translate(
+                    'bots.agentSwitch.threads',
+                    "Slack threads with an existing Pelago chat keep that chat's agent"
+                  )}
+                </li>
+              </>
+            )}
+            {toolsOff ? (
+              <li className="text-[var(--status-warning-text)]">
+                {translate(
+                  'ztc.modelSwitch.botToolsOffWarning',
+                  '{{agent}} does not load per-session external MCP tools. Some bot tools will be unavailable.',
+                  { agent }
+                )}
+              </li>
+            ) : null}
           </ul>
         ),
         confirmLabel: translate('bots.agentSwitch.action', 'Switch to {{agent}}', { agent }),

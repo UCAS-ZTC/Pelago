@@ -58,6 +58,9 @@
       "connectSshToInspect": "请先连接此 SSH 仓库，再查看或添加 MCP 配置。",
       "workspacePathUnavailable": "当前主机无法访问此工作区路径。",
       "workspacePathMissing": "磁盘上找不到此工作区路径。"
+    },
+    "bots": {
+      "agentModelLosslessDescription": "该员工的默认模型来源与参数。切换后会原地保留当前对话上下文，并为每个来源记住上次所选模型，同时同步已加入的小组会话。"
     }
   },
   "updates": {
@@ -1519,6 +1522,40 @@
         "deptPaperCharter": "撰写 LaTeX 手稿、打磨图表排版并准备结构化审稿回复（Rebuttal）。"
       },
       "verifyBtn": "检查 / 恢复"
+    },
+    "modelSwitch": {
+      "detailsTitle": "上下文交接详情",
+      "handoffStats": "{{count}} 条消息 · {{chars}} 字符",
+      "reasonLabel": "切换 / 路由原因",
+      "modifiedFilesLabel": "涉及修改文件（{{count}}）",
+      "anchorTag": "记忆锚点",
+      "previewLabel": "携带上下文预览（已脱敏）",
+      "effortDetail": "推理强度：{{effort}}",
+      "botToolsOffWarning": "{{agent}} 不支持按会话加载外部 MCP 工具，部分机器人工具将暂不可用。",
+      "scopeLabel": "切换生效范围",
+      "scopeSession": "仅本次会话",
+      "scopeDefault": "同时设为默认",
+      "mergeContextAction": "合并上下文到主聊天",
+      "mergeContextSuccess": "已将「{{title}}」的 {{count}} 条历史消息合并至主聊天，下次发送消息时自动带入。",
+      "mergeContextFailed": "合并历史上下文失败",
+      "handoffMode": {
+        "delta": "增量续接",
+        "excerpt": "规范摘录",
+        "checkpoint": "智能摘要"
+      },
+      "source": {
+        "user": "手动切换",
+        "botSelf": "自主选型",
+        "policy": "策略路由",
+        "failover": "限流切换",
+        "fallback": "降级兜底"
+      },
+      "tier": {
+        "economy": "轻量",
+        "balanced": "均衡",
+        "frontier": "前沿"
+      },
+      "mergeContextOffline": "当前主机处于离线状态。"
     }
   },
   "browser": {
@@ -1611,6 +1648,23 @@
         "noMembers": "此频道中还没有 bots"
       },
       "renameThreadNeedsHostUpdate": "需要先更新 {{host}} 上的 Pelago，才能重命名话题"
+    },
+    "agentSwitch": {
+      "losslessDescription": "{{name}} 的主聊天将原地切换至 {{agent}}，完整保留对话记录与上下文。",
+      "losslessKept": "保留内容：对话历史、各代理已保存的模型配置、灵魂、记忆、自动化与连接器",
+      "threads": "已有 Pelago 聊天的 Slack 话题将保留原有代理"
+    }
+  },
+  "components": {
+    "native-chat": {
+      "notices": {
+        "harnessSwitched": "已从 {{from}} 切换至 {{to}}"
+      },
+      "harnessSwitch": {
+        "switchTo": "切换至 {{agent}}",
+        "pendingNextTurn": "下一条消息将切换至 {{agent}}",
+        "failed": "无法切换模型代理"
+      }
     }
   }
 }

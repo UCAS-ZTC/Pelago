@@ -115,6 +115,15 @@ export const BotChatOpen = lazyZodSchema(() =>
   })
 )
 
+/** One-click legacy chat context rescue: merges a redacted excerpt from a side/closed chat into Home Chat. */
+export const BotChatMergeContext = lazyZodSchema(() =>
+  z.object({
+    botId: requiredString('Missing bot id'),
+    sourceSessionId: requiredString('Missing source session id')
+  })
+)
+export type BotChatMergeContextParams = z.infer<typeof BotChatMergeContext>
+
 /** Every bot with what it is for; run from a bot's chat, that bot is marked as itself. */
 /** `allComputers`: the paired servers' bots too, after this host's own; `withoutChats`: no Chats
  *  line, so no bot's chats are read. */

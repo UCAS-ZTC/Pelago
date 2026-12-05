@@ -33,6 +33,7 @@ import type {
 } from './structured-agent-session-attach-context'
 import { structuredAgentSessionConversationFence } from '../host/structured-agent-session-provider-child'
 import { structuredAgentSessionAttachPermission } from '../options/structured-agent-session-launch-permission'
+import { bindAttachedSessionEventSink } from '../journal-ingress/pelago-assistant-message-attribution'
 import { isStructuredAgentSessionStartupExpired } from '../startup/structured-agent-session-startup-attempt-contract'
 import {
   heldStructuredAgentSessionAttachLock,
@@ -260,23 +261,7 @@ async function runAttachUnderAbort(
             failureTextContext: structuredAgentSessionFailureWordsContext(priorRecord)
           })
         }
-        eventSink.bind({
-          journal: attached.journal,
-          fence,
-          publish: (activity) => context.subscribers.publish(sessionId, attached.journal, activity),
-          publishPromptSuggestion: (suggestion) =>
-            context.subscribers.promptSuggestions.publish(sessionId, suggestion),
-          publishContextUsage: (usage) =>
-            context.subscribers.contextUsage.publish(sessionId, usage),
-          liveTextReaders: () => context.subscribers.liveTextReaders(sessionId),
-          publishLiveText: (read) => {
-            if (context.sessions.get(sessionId)?.journal === attached.journal) {
-              context.subscribers.publishLiveText(sessionId, attached.journal, fence, read)
-            }
-          },
-          observeSettledTurns: (listener) =>
-            context.sessions.observeSettledTurns(sessionId, attached.journal, listener)
-        })
+        bindAttachedSessionEventSink(eventSink, context, sessionId, attached.journal, fence)
         const { journal } = attached
         const bound = { acquisitionGeneration, owner, fence, journal, current, eventSink }
         attempt.bound = { ...bound, ...launched }

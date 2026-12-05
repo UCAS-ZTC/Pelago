@@ -36,6 +36,7 @@ import {
 import type { StructuredAgentSessionLogger } from '../host/structured-agent-session-logger'
 import type { StructuredAgentSessionHistoryJournal } from './structured-agent-session-journal-views'
 
+import type { StampMessageBodyFn } from './pelago-assistant-message-attribution'
 import * as exits from '../termination/structured-agent-session-exit-observation'
 
 export type StructuredAgentSessionSinkAdmission =
@@ -185,6 +186,8 @@ export type StructuredAgentSessionEventTarget = {
   publishLiveText?: (read: LiveTextRead) => void
   /** Turn rows any writer's commit left terminal on this journal. */
   observeSettledTurns?: (listener: (turnItemIds: readonly string[]) => void) => () => void
+  /** Optional host-side attribution stamper run at ingress before persisting provider items. */
+  stampMessageBody?: StampMessageBodyFn
 }
 
 export type DeferredStructuredAgentSessionEventSink = {
@@ -216,11 +219,13 @@ export type StructuredAgentSessionReadingControl = {
   resumeReading(): void
 }
 
+const SINK_MAX_BYTES = 16 * 1024 * 1024
+const SINK_MAX_OPS = 512
 const DEFAULT_WATERMARKS: StructuredAgentSessionSinkWatermarks = {
-  pauseQueuedBytes: 16 * 1024 * 1024,
-  lowQueuedBytes: 8 * 1024 * 1024,
-  pauseQueuedOperations: 512,
-  lowQueuedOperations: 256
+  pauseQueuedBytes: SINK_MAX_BYTES,
+  lowQueuedBytes: SINK_MAX_BYTES / 2,
+  pauseQueuedOperations: SINK_MAX_OPS,
+  lowQueuedOperations: SINK_MAX_OPS / 2
 }
 
 export function createDeferredStructuredAgentSessionEventSink(deps: {
@@ -304,16 +309,12 @@ export function createDeferredStructuredAgentSessionEventSink(deps: {
       snapshotCurrent: queue.snapshots.settled,
       onJournalBound: queue.onJournalBound,
       journalHistory: queue.journalHistory,
-      appendLifecycleBatch: (settlementId, mutations) => {
-        const admission = appendLifecycleBatch(settlementId, mutations)
-        if (!admission.accepted) {
-          failed(
-            new Error(
-              `lifecycle journal batch ${settlementId} rejected by sink ${admission.reason}`
-            )
-          )
+      appendLifecycleBatch: (id, mutations) => {
+        const res = appendLifecycleBatch(id, mutations)
+        if (!res.accepted) {
+          failed(new Error(`lifecycle batch ${id} rejected: ${res.reason}`))
         }
-        return admission
+        return res
       },
       tryAppendLifecycleBatch: appendLifecycleBatch,
       bindReadingControl: (control) => queue.bindReadingControl(control),
