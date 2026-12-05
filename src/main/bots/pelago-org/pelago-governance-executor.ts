@@ -1,0 +1,209 @@
+// Executes owner-approved Pelago governance proposals and performs 1-click audit rollbacks.
+import { join } from 'node:path'
+import type {
+  PelagoGovernanceAuditRecord,
+  PelagoGovernanceProposalRecord
+} from '../../../shared/ztc-bots/pelago-governance-contract'
+import type { PelagoBotOrg } from '../../../shared/ztc-bots/pelago-org-schema'
+import {
+  findChiefBot,
+  normalizeBotOrg,
+  validateBotOrgAssignment
+} from '../../../shared/ztc-bots/pelago-org-tree'
+import type { ZtcSharedBotDefaults } from '../../../shared/ztc-bots/ztc-shared-defaults-schema'
+import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
+import { InvalidArgumentError } from '../../runtime/rpc/core'
+import { dropUnreadBotRequests } from '../../runtime/rpc/methods/orchestration/messaging/bot-request-outcome'
+import { botHomeFolder, localBotHomeFilesystem } from '../bot-home'
+import {
+  readZtcSharedDefaults,
+  writeZtcSharedDefaults
+} from '../ztc-shared/ztc-shared-defaults-and-skills'
+import { readZtcSharedSnapshot, writeZtcSharedSoul } from '../ztc-shared/ztc-shared-bot-store'
+export { rollbackPelagoAuditRecord } from './pelago-governance-rollback'
+
+function parsePayload(raw: string | null): Record<string, unknown> {
+  if (!raw) {
+    return {}
+  }
+  try {
+    const parsed = JSON.parse(raw)
+    return parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : {}
+  } catch {
+    return {}
+  }
+}
+
+/** Applies an owner-approved governance proposal and records its audit entry for rollback. */
+export async function applyApprovedPelagoProposal(
+  runtime: OrcaRuntimeService,
+  proposal: PelagoGovernanceProposalRecord
+): Promise<PelagoGovernanceAuditRecord> {
+  const payload = parsePayload(proposal.payloadJson)
+  let beforeJson: string | null = null
+  let afterJson: string | null = null
+  let auditTargetId = proposal.targetId
+
+  switch (proposal.action) {
+    case 'shared_soul.set': {
+      const before = await readZtcSharedSnapshot()
+      beforeJson = JSON.stringify({ text: before.soul })
+      const text = typeof payload.text === 'string' ? payload.text : ''
+      await writeZtcSharedSoul(text)
+      afterJson = JSON.stringify({ text })
+      break
+    }
+    case 'shared_defaults.set': {
+      const before = await readZtcSharedDefaults()
+      beforeJson = JSON.stringify({ defaults: before })
+      const next = (payload.defaults ?? {}) as ZtcSharedBotDefaults
+      const saved = await writeZtcSharedDefaults({ ...before, ...next })
+      afterJson = JSON.stringify({ defaults: saved })
+      break
+    }
+    case 'event_rule.upsert': {
+      const id = typeof payload.id === 'string' ? payload.id : undefined
+      const prev = id ? (await runtime.ztcEvents.engine.listRules()).find((r) => r.id === id) : null
+      beforeJson = JSON.stringify({ rule: prev ?? null })
+      const saved = await runtime.ztcEvents.engine.upsertRule(
+        payload as Parameters<typeof runtime.ztcEvents.engine.upsertRule>[0]
+      )
+      auditTargetId = saved.id
+      afterJson = JSON.stringify({ rule: saved })
+      break
+    }
+    case 'event_rule.toggle': {
+      const id = String(payload.id ?? proposal.targetId)
+      const prev = (await runtime.ztcEvents.engine.listRules()).find((r) => r.id === id) ?? null
+      beforeJson = JSON.stringify({ rule: prev })
+      const saved = await runtime.ztcEvents.engine.toggleRule(
+        id,
+        Boolean(payload.enabled),
+        payload.resetCircuitBreaker !== false
+      )
+      afterJson = JSON.stringify({ rule: saved })
+      break
+    }
+    case 'event_rule.delete': {
+      const id = String(payload.id ?? proposal.targetId)
+      const prev = (await runtime.ztcEvents.engine.listRules()).find((r) => r.id === id) ?? null
+      beforeJson = JSON.stringify({ rule: prev })
+      await runtime.ztcEvents.engine.deleteRule(id)
+      afterJson = JSON.stringify({ removed: true })
+      break
+    }
+    case 'bot.org.assign': {
+      const botId = String(payload.botId ?? proposal.targetId)
+      const bots = runtime.bots.list()
+      const prev = bots.find((entry) => entry.id === botId)
+      if (!prev) {
+        throw new InvalidArgumentError(`Bot not found: ${botId}`)
+      }
+      const rawOrg = (payload.org as PelagoBotOrg | null | undefined) ?? null
+      const nextOrg: PelagoBotOrg | null = rawOrg
+        ? {
+            ...rawOrg,
+            managerBotId: rawOrg.role === 'chief' ? null : (rawOrg.managerBotId ?? null)
+          }
+        : null
+      const check = validateBotOrgAssignment(bots, botId, nextOrg)
+      if (!check.ok) {
+        throw new InvalidArgumentError(check.message)
+      }
+      let prevChiefSnap: { botId: string; org: PelagoBotOrg | null } | null = null
+      if (nextOrg?.role === 'chief' && payload.demoteExistingChief !== false) {
+        const prevChief = findChiefBot(bots)
+        if (prevChief && prevChief.id !== botId) {
+          prevChiefSnap = { botId: prevChief.id, org: prevChief.org ?? null }
+          const prevChiefOrg = normalizeBotOrg(prevChief)
+          await runtime.bots.update(prevChief.id, {
+            org: {
+              role: 'lead',
+              ...(prevChiefOrg.title ? { title: prevChiefOrg.title } : {}),
+              ...(prevChiefOrg.department ? { department: prevChiefOrg.department } : {}),
+              ...(Object.keys(prevChiefOrg.authority).length > 0
+                ? { authority: prevChiefOrg.authority }
+                : {}),
+              managerBotId: botId
+            }
+          })
+        }
+      }
+      beforeJson = JSON.stringify({
+        org: prev.org ?? null,
+        ...(prevChiefSnap ? { prevChief: prevChiefSnap } : {})
+      })
+      const saved = await runtime.bots.update(botId, { org: nextOrg })
+      auditTargetId = saved.id
+      afterJson = JSON.stringify({ org: saved.org ?? null })
+      break
+    }
+    case 'bot.configure': {
+      const botId = String(payload.botId ?? proposal.targetId)
+      const prev = runtime.bots.list().find((entry) => entry.id === botId)
+      if (!prev) {
+        throw new InvalidArgumentError(`Bot not found: ${botId}`)
+      }
+      const soulPath = join(botHomeFolder(prev), 'SOUL.md')
+      const prevSoul = await localBotHomeFilesystem.readText(soulPath)
+      beforeJson = JSON.stringify({
+        soulText: prevSoul,
+        paused: prev.paused ?? false,
+        inheritSharedSoul: prev.inheritSharedSoul,
+        inheritSharedMemory: prev.inheritSharedMemory,
+        inheritSharedSkills: prev.inheritSharedSkills
+      })
+      const saved = await runtime.bots.update(botId, {
+        ...(typeof payload.paused === 'boolean' ? { paused: payload.paused } : {}),
+        ...(typeof payload.inheritSharedSoul === 'boolean'
+          ? { inheritSharedSoul: payload.inheritSharedSoul }
+          : {}),
+        ...(typeof payload.inheritSharedMemory === 'boolean'
+          ? { inheritSharedMemory: payload.inheritSharedMemory }
+          : {}),
+        ...(typeof payload.inheritSharedSkills === 'boolean'
+          ? { inheritSharedSkills: payload.inheritSharedSkills }
+          : {})
+      })
+      if (typeof payload.soulText === 'string') {
+        await localBotHomeFilesystem.writeText(soulPath, payload.soulText)
+      }
+      if (payload.paused === true) {
+        await dropUnreadBotRequests(runtime, botId, 'paused')
+        await runtime.pelagoOrg.onBotUnavailable(botId, `Subordinate ${prev.name} was paused.`)
+      }
+      afterJson = JSON.stringify({
+        soulText: typeof payload.soulText === 'string' ? payload.soulText : prevSoul,
+        paused: saved.paused ?? false,
+        inheritSharedSoul: saved.inheritSharedSoul,
+        inheritSharedMemory: saved.inheritSharedMemory,
+        inheritSharedSkills: saved.inheritSharedSkills
+      })
+      break
+    }
+    case 'bot.create': {
+      const created = await runtime.bots.create(
+        payload as Parameters<typeof runtime.bots.create>[0]
+      )
+      auditTargetId = created.id
+      afterJson = JSON.stringify({ botId: created.id, name: created.name })
+      break
+    }
+    default:
+      throw new InvalidArgumentError(`Cannot execute proposal action: ${proposal.action}`)
+  }
+
+  return runtime.pelagoOrg.recordAudit({
+    actorKind: 'bot',
+    actorBotId: proposal.actorBotId,
+    actorBotName: proposal.actorBotName,
+    authorizedByBotId: proposal.authorizedByBotId,
+    delegationId: proposal.delegationId,
+    action: proposal.action,
+    targetId: auditTargetId,
+    summary: `[Approved ${proposal.proposalId}] ${proposal.summary}`,
+    reason: proposal.reason,
+    beforeJson,
+    afterJson
+  })
+}

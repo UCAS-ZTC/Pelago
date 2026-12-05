@@ -1,0 +1,92 @@
+import i18next from 'i18next'
+import { describe, expect, it } from 'vitest'
+import { pluginHostVersion } from '../plugins/installation/plugin-host-version'
+import { PELAGO_UPSTREAM_ORCA_VERSION } from '../updater/ztc-release-repo'
+import { applyPelagoLocaleOverlay } from './pelago-locale-overlay'
+import pelagoZhHant from './pelago-zh-Hant.json'
+import pelagoZh from './pelago-zh.json'
+
+function collectLeafKeys(obj: Record<string, unknown>, prefix = ''): string[] {
+  const keys: string[] = []
+  for (const [key, value] of Object.entries(obj)) {
+    const full = prefix ? `${prefix}.${key}` : key
+    if (value && typeof value === 'object' && !Array.isArray(value)) {
+      keys.push(...collectLeafKeys(value as Record<string, unknown>, full))
+    } else {
+      keys.push(full)
+    }
+  }
+  return keys.toSorted()
+}
+
+describe('applyPelagoLocaleOverlay', () => {
+  it('merges Simplified Chinese Pelago keys without clobbering upstream keys', async () => {
+    const instance = i18next.createInstance()
+    await instance.init({
+      lng: 'zh',
+      resources: {
+        zh: {
+          translation: {
+            upstream: { keepMe: '保留上游词条' }
+          }
+        }
+      }
+    })
+
+    applyPelagoLocaleOverlay(instance, 'zh')
+
+    expect(instance.t('upstream.keepMe')).toBe('保留上游词条')
+    expect(instance.t('ztc.commandCenter.title')).toBe('指挥中心')
+    expect(instance.t('ztc.shared.hubTitle')).toBe('团队共享中心')
+    expect(instance.t('ztc.events.editor.triggerLabels.delegation.failed')).toBe('下级任务执行失败')
+    expect(instance.t('settings.general.about.version', { version: '0.0.1' })).toBe('Pelago v0.0.1')
+    expect(instance.t('ztc.about.attribution', { baseVersion: PELAGO_UPSTREAM_ORCA_VERSION })).toBe(
+      `上游基线：Orca v${PELAGO_UPSTREAM_ORCA_VERSION}（MIT License）· UCAS-ZTC/Pelago`
+    )
+  })
+
+  it('maintains 100% Traditional Chinese key parity with Simplified Chinese without mixing scripts', async () => {
+    const zhKeys = collectLeafKeys(pelagoZh)
+    const zhHantKeys = collectLeafKeys(pelagoZhHant)
+    expect(zhHantKeys).toEqual(zhKeys)
+
+    const instance = i18next.createInstance()
+    await instance.init({
+      lng: 'zh-Hant',
+      resources: {
+        'zh-Hant': {
+          translation: {
+            upstream: { keepMe: '保留上游詞條' }
+          }
+        }
+      }
+    })
+
+    applyPelagoLocaleOverlay(instance, 'zh-Hant')
+
+    expect(instance.t('upstream.keepMe')).toBe('保留上游詞條')
+    expect(instance.t('ztc.commandCenter.title')).toBe('指揮中心')
+    expect(instance.t('ztc.shared.hubTitle')).toBe('團隊共享中心')
+    expect(instance.t('ztc.cards.time.justNow')).toBe('剛剛')
+    expect(instance.t('ztc.org.policy.balancedTitle')).toBe('平衡治理模式')
+    expect(instance.t('settings.general.about.version', { version: '0.0.1' })).toBe('Pelago v0.0.1')
+    expect(instance.t('ztc.about.attribution', { baseVersion: PELAGO_UPSTREAM_ORCA_VERSION })).toBe(
+      `上游基線：Orca v${PELAGO_UPSTREAM_ORCA_VERSION}（MIT License）· UCAS-ZTC/Pelago`
+    )
+  })
+
+  it('keeps plugin host compatibility anchored to upstream Orca base for v0.0.1 builds', () => {
+    expect(pluginHostVersion('0.0.1')).toBe(PELAGO_UPSTREAM_ORCA_VERSION)
+  })
+
+  it('is idempotent and ignores English locale', async () => {
+    const instance = i18next.createInstance()
+    await instance.init({
+      lng: 'en',
+      resources: { en: { translation: {} } }
+    })
+
+    applyPelagoLocaleOverlay(instance, 'en')
+    expect(instance.getResource('en', 'translation', 'ztc.commandCenter.title')).toBeUndefined()
+  })
+})

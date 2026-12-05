@@ -1,0 +1,113 @@
+// Typed renderer RPC client for ~/.orca/bots/_shared (global shared instructions, memory, skills, defaults).
+import { useEffect, useState } from 'react'
+import { botHostTarget, ownBotHost } from '@/lib/bot-hosts'
+import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
+import type { ExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
+import type { BotMemoryHistoryRow } from '../../../../../../shared/bots/bot-memory-history'
+import type { ZtcSharedBotSnapshot } from '../../../../../../shared/ztc-bots/ztc-shared-bot-contract'
+import type {
+  ZtcSharedBotDefaults,
+  ZtcSharedSkillSummary
+} from '../../../../../../shared/ztc-bots/ztc-shared-defaults-schema'
+
+export type ZtcSharedRuntimeTarget = Parameters<typeof callRuntimeRpc>[0]
+
+export type ZtcSharedHubData = ZtcSharedBotSnapshot & {
+  defaults: ZtcSharedBotDefaults
+  sharedSkills: ZtcSharedSkillSummary[]
+}
+
+const defaultTarget = (): ZtcSharedRuntimeTarget => ownBotHost().target
+
+export function readZtcSharedHub(
+  target: ZtcSharedRuntimeTarget = defaultTarget()
+): Promise<ZtcSharedHubData> {
+  return callRuntimeRpc<ZtcSharedHubData>(target, 'bots.shared.get', {})
+}
+
+export function saveZtcSharedSoul(
+  text: string,
+  expectedSignature?: string,
+  target: ZtcSharedRuntimeTarget = defaultTarget()
+): Promise<
+  | { ok: true; soulSignature: string }
+  | { ok: false; conflict: true; soul: string; soulSignature: string }
+> {
+  return callRuntimeRpc(target, 'bots.shared.saveSoul', {
+    text,
+    ...(expectedSignature !== undefined ? { expectedSignature } : {})
+  })
+}
+
+export function addZtcSharedMemory(
+  text: string,
+  target: ZtcSharedRuntimeTarget = defaultTarget()
+): Promise<{ alreadyInMemory: boolean; line: string }> {
+  return callRuntimeRpc(target, 'bots.shared.memory.add', { text })
+}
+
+export function forgetZtcSharedMemory(
+  fact: string,
+  target: ZtcSharedRuntimeTarget = defaultTarget()
+): Promise<{ forgot: boolean }> {
+  return callRuntimeRpc(target, 'bots.shared.memory.forget', { fact })
+}
+
+export function readZtcSharedMemoryHistory(
+  target: ZtcSharedRuntimeTarget = defaultTarget()
+): Promise<{ rows: BotMemoryHistoryRow[] }> {
+  return callRuntimeRpc(target, 'bots.shared.memory.history', {})
+}
+
+export function undoZtcSharedMemory(
+  id: string,
+  target: ZtcSharedRuntimeTarget = defaultTarget()
+): Promise<{ undone: boolean }> {
+  return callRuntimeRpc(target, 'bots.shared.memory.undo', { id })
+}
+
+export function readZtcSharedTopic(
+  name: string,
+  target: ZtcSharedRuntimeTarget = defaultTarget()
+): Promise<{ name: string; content: string | null }> {
+  return callRuntimeRpc(target, 'bots.shared.topic.read', { name })
+}
+
+export function saveZtcSharedTopic(
+  name: string,
+  content: string,
+  target: ZtcSharedRuntimeTarget = defaultTarget()
+): Promise<{ saved: string }> {
+  return callRuntimeRpc(target, 'bots.shared.topic.write', { name, content })
+}
+
+export function saveZtcSharedDefaults(
+  defaults: ZtcSharedBotDefaults,
+  target: ZtcSharedRuntimeTarget = defaultTarget()
+): Promise<{ defaults: ZtcSharedBotDefaults }> {
+  return callRuntimeRpc(target, 'bots.shared.saveDefaults', { defaults })
+}
+
+export function useZtcSharedBotDefaults(
+  hostId: ExecutionHostId | null | undefined,
+  enabled: boolean
+): ZtcSharedBotDefaults | null {
+  const [defaults, setDefaults] = useState<ZtcSharedBotDefaults | null>(null)
+  useEffect(() => {
+    if (!enabled || !hostId) {
+      return
+    }
+    let live = true
+    void readZtcSharedHub(botHostTarget(hostId))
+      .then((hub) => {
+        if (live) {
+          setDefaults(hub.defaults)
+        }
+      })
+      .catch(() => {})
+    return () => {
+      live = false
+    }
+  }, [enabled, hostId])
+  return defaults
+}

@@ -1,0 +1,181 @@
+// RPC methods for ZTC Event Engine rule CRUD (`events.rules.*`) with Pelago governance & audit hooks.
+import {
+  ZtcEventRuleDeleteParams,
+  ZtcEventRuleToggleParams,
+  ZtcEventRuleUpsertParams,
+  ZtcEventRulesListParams
+} from '../../../../shared/ztc-events/ztc-event-schema'
+import { authorizePelagoGovernance } from '../../../bots/pelago-org/pelago-governance-runtime-auth'
+import { defineMethod, InvalidArgumentError } from '../core'
+
+type RuleAction = 'event_rule.upsert' | 'event_rule.toggle' | 'event_rule.delete'
+type RpcCtx = Parameters<Parameters<typeof defineMethod>[0]['handler']>[1]
+type BotGate = Extract<Awaited<ReturnType<typeof authorizePelagoGovernance>>, { actorKind: 'bot' }>
+
+async function queueOrAuditRule(
+  context: RpcCtx,
+  gate: BotGate,
+  action: RuleAction,
+  meta: {
+    targetId: string
+    summary: string
+    reason?: string
+    payload?: unknown
+    before?: unknown
+    after?: unknown
+  }
+) {
+  if (gate.verdict === 'propose') {
+    return context.runtime.pelagoOrg.createProposal({
+      actorBotId: gate.actorBot.id,
+      actorBotName: gate.actorBot.name,
+      authorizedByBotId: gate.authorizedByBotId,
+      delegationId: gate.delegationId,
+      action,
+      targetId: meta.targetId,
+      summary: meta.summary,
+      reason: meta.reason ?? null,
+      payloadJson: JSON.stringify(meta.payload ?? {})
+    })
+  }
+  await context.runtime.pelagoOrg.recordAudit({
+    actorKind: 'bot',
+    actorBotId: gate.actorBot.id,
+    actorBotName: gate.actorBot.name,
+    authorizedByBotId: gate.authorizedByBotId,
+    delegationId: gate.delegationId,
+    action,
+    targetId: meta.targetId,
+    summary: meta.summary,
+    reason: meta.reason ?? null,
+    beforeJson: JSON.stringify(meta.before ?? null),
+    afterJson: JSON.stringify(meta.after ?? null)
+  })
+  return null
+}
+
+export const ZTC_EVENT_RULE_METHODS = [
+  defineMethod({
+    name: 'events.rules.list',
+    permission: 'workspace',
+    params: ZtcEventRulesListParams,
+    handler: async (_params, context) => ({
+      rules: await context.runtime.ztcEvents.engine.listRules()
+    })
+  }),
+  defineMethod({
+    name: 'events.rules.upsert',
+    permission: 'workspace',
+    params: ZtcEventRuleUpsertParams,
+    handler: async (params, context) => {
+      const { callerSessionId, botToken, reason, ...ruleInput } = params
+      const gate = await authorizePelagoGovernance(
+        context,
+        { callerSessionId, botToken },
+        { action: 'event_rule.upsert', eventRoutes: ruleInput.routes }
+      )
+      const prev = ruleInput.id
+        ? ((await context.runtime.ztcEvents.engine.listRules()).find(
+            (r) => r.id === ruleInput.id
+          ) ?? null)
+        : null
+      if (gate.verdict === 'propose') {
+        const proposal = await queueOrAuditRule(context, gate, 'event_rule.upsert', {
+          targetId: ruleInput.id ?? ruleInput.name,
+          summary: `Upsert event rule "${ruleInput.name}"`,
+          reason,
+          payload: ruleInput
+        })
+        return { rule: prev, pendingApproval: true, proposal }
+      }
+      const rule = await context.runtime.ztcEvents.engine.upsertRule(ruleInput)
+      if (gate.actorKind === 'bot') {
+        await queueOrAuditRule(context, gate, 'event_rule.upsert', {
+          targetId: rule.id,
+          summary: `${prev ? 'Updated' : 'Created'} event rule "${rule.name}"`,
+          reason,
+          before: { rule: prev },
+          after: { rule }
+        })
+      }
+      return { rule }
+    }
+  }),
+  defineMethod({
+    name: 'events.rules.toggle',
+    permission: 'workspace',
+    params: ZtcEventRuleToggleParams,
+    handler: async (params, context) => {
+      const prev =
+        (await context.runtime.ztcEvents.engine.listRules()).find((r) => r.id === params.id) ?? null
+      const gate = await authorizePelagoGovernance(context, params, {
+        action: 'event_rule.toggle',
+        eventRoutes: prev?.routes
+      })
+      if (gate.verdict === 'propose') {
+        const proposal = await queueOrAuditRule(context, gate, 'event_rule.toggle', {
+          targetId: params.id,
+          summary: `${params.enabled ? 'Enable' : 'Disable'} event rule "${prev?.name ?? params.id}"`,
+          reason: params.reason,
+          payload: {
+            id: params.id,
+            enabled: params.enabled,
+            resetCircuitBreaker: params.resetCircuitBreaker ?? true
+          }
+        })
+        return { rule: prev, pendingApproval: true, proposal }
+      }
+      const rule = await context.runtime.ztcEvents.engine.toggleRule(
+        params.id,
+        params.enabled,
+        params.resetCircuitBreaker ?? true
+      )
+      if (!rule) {
+        throw new InvalidArgumentError(`Event rule not found: ${params.id}`)
+      }
+      if (gate.actorKind === 'bot') {
+        await queueOrAuditRule(context, gate, 'event_rule.toggle', {
+          targetId: rule.id,
+          summary: `${rule.enabled ? 'Enabled' : 'Disabled'} event rule "${rule.name}"`,
+          reason: params.reason,
+          before: { rule: prev },
+          after: { rule }
+        })
+      }
+      return { rule }
+    }
+  }),
+  defineMethod({
+    name: 'events.rules.delete',
+    permission: 'workspace',
+    params: ZtcEventRuleDeleteParams,
+    handler: async (params, context) => {
+      const prev =
+        (await context.runtime.ztcEvents.engine.listRules()).find((r) => r.id === params.id) ?? null
+      const gate = await authorizePelagoGovernance(context, params, {
+        action: 'event_rule.delete',
+        eventRoutes: prev?.routes
+      })
+      if (gate.verdict === 'propose') {
+        const proposal = await queueOrAuditRule(context, gate, 'event_rule.delete', {
+          targetId: params.id,
+          summary: `Delete event rule "${prev?.name ?? params.id}"`,
+          reason: params.reason,
+          payload: { id: params.id }
+        })
+        return { removed: false, pendingApproval: true, proposal }
+      }
+      const removed = await context.runtime.ztcEvents.engine.deleteRule(params.id)
+      if (removed && gate.actorKind === 'bot') {
+        await queueOrAuditRule(context, gate, 'event_rule.delete', {
+          targetId: params.id,
+          summary: `Deleted event rule "${prev?.name ?? params.id}"`,
+          reason: params.reason,
+          before: { rule: prev },
+          after: { removed: true }
+        })
+      }
+      return { removed }
+    }
+  })
+] as const

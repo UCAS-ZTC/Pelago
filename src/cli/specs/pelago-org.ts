@@ -1,0 +1,133 @@
+// CLI command specs for Pelago governance (shared-soul, shared-defaults, org, configure) and delegations.
+import { CLI_GLOBAL_FLAGS as GLOBAL_FLAGS } from '../../shared/cli/cli-argument-boundary'
+import type { CommandSpec } from '../discovery/command-spec'
+
+export const PELAGO_ORG_COMMAND_SPECS: CommandSpec[] = [
+  {
+    path: ['bot', 'shared-soul', 'get'],
+    summary: 'Read global shared instructions (~/.orca/bots/_shared/SOUL.md)',
+    usage: 'orca bot shared-soul get [--json]',
+    allowedFlags: [...GLOBAL_FLAGS]
+  },
+  {
+    path: ['bot', 'shared-soul', 'set'],
+    summary: 'Update or append to global shared instructions (~/.orca/bots/_shared/SOUL.md)',
+    usage:
+      'orca bot shared-soul set (--text <md> | --text-file <path> | --append <md>) [--reason <why>] [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'text', 'text-file', 'append', 'reason']
+  },
+  {
+    path: ['bot', 'shared-defaults', 'get'],
+    summary: 'Read global new-bot default settings (~/.orca/bots/_shared/defaults.json)',
+    usage: 'orca bot shared-defaults get [--json]',
+    allowedFlags: [...GLOBAL_FLAGS]
+  },
+  {
+    path: ['bot', 'shared-defaults', 'set'],
+    summary: 'Update global shared bot defaults',
+    usage:
+      'orca bot shared-defaults set [--agent <agent|none>] [--permission-mode <mode|none>] [--inherit-soul true|false] [--inherit-memory true|false] [--inherit-skills true|false] [--team-roster true|false] [--host-mcp true|false] [--google true|false] [--chief-group-triage true|false] [--reason <why>] [--json]',
+    allowedFlags: [
+      ...GLOBAL_FLAGS,
+      'agent',
+      'permission-mode',
+      'inherit-soul',
+      'inherit-memory',
+      'inherit-skills',
+      'team-roster',
+      'host-mcp',
+      'google',
+      'chief-group-triage',
+      'reason'
+    ]
+  },
+  {
+    path: ['bot', 'org', 'tree'],
+    summary: 'Show the Pelago hierarchical organization tree and governance policy',
+    usage: 'orca bot org tree [--json]',
+    allowedFlags: [...GLOBAL_FLAGS]
+  },
+  {
+    path: ['bot', 'org', 'assign'],
+    summary: 'Assign a bot role, reporting manager, title, or department in the organization tree',
+    usage:
+      'orca bot org assign --bot <name|id> [--role chief|lead|member] [--manager <name|owner|none>] [--title <str>] [--department <str>] [--reason <why>] [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'bot', 'role', 'manager', 'title', 'department', 'reason']
+  },
+  {
+    path: ['bot', 'configure'],
+    summary: 'Configure a subordinate bot SOUL.md, shared inheritance, or paused state',
+    usage:
+      'orca bot configure --bot <name|id> [--soul <md> | --soul-file <path> | --append-soul <md>] [--inherit-soul true|false] [--inherit-memory true|false] [--inherit-skills true|false] [--paused true|false] [--reason <why>] [--json]',
+    allowedFlags: [
+      ...GLOBAL_FLAGS,
+      'bot',
+      'soul',
+      'soul-file',
+      'append-soul',
+      'inherit-soul',
+      'inherit-memory',
+      'inherit-skills',
+      'paused',
+      'reason'
+    ]
+  },
+  {
+    path: ['bot', 'dispatch'],
+    summary: 'Dispatch a top-down directive from a superior bot (or owner) to a subordinate',
+    usage:
+      'orca bot dispatch --to <subordinate> --title <str> --body <str> [--criteria <str>] [--batch <id>] [--parent <D-xxx>] [--notify each|batch_all] [--grant manage_own_rules,manage_own_soul] [--timeout-minutes <n>] [--max-revisions <1..10>] [--json]',
+    allowedFlags: [
+      ...GLOBAL_FLAGS,
+      'to',
+      'title',
+      'body',
+      'criteria',
+      'batch',
+      'parent',
+      'notify',
+      'grant',
+      'timeout-minutes',
+      'max-revisions'
+    ]
+  },
+  {
+    path: ['bot', 'report'],
+    summary: 'Report structured completion of an assigned delegation upward to your superior',
+    usage:
+      'orca bot report [--delegation <D-xxx>] --summary <deliverable> [--result-json <json>] [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'delegation', 'summary', 'result-json']
+  },
+  {
+    path: ['bot', 'escalate'],
+    summary: 'Escalate a blocker upward to your first active superior (or owner if top-level)',
+    usage:
+      'orca bot escalate --reason <blocker> [--delegation <D-xxx>] [--severity warn|blocker] [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'delegation', 'reason', 'severity']
+  },
+  {
+    path: ['bot', 'delegation', 'list'],
+    summary: 'List Pelago hierarchical delegations',
+    usage: 'orca bot delegation list [--bot <name>] [--batch <id>] [--active] [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'bot', 'batch', 'active'],
+    booleanFlags: ['active']
+  },
+  {
+    path: ['bot', 'delegation', 'accept'],
+    summary: 'Accept a subordinate deliverable and close the delegation',
+    usage: 'orca bot delegation accept --id <D-xxx> [--feedback <str>] [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'id', 'feedback']
+  },
+  {
+    path: ['bot', 'delegation', 'reject'],
+    summary: 'Reject a subordinate deliverable with feedback to request rework',
+    usage: 'orca bot delegation reject --id <D-xxx> [--feedback <str>] [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'id', 'feedback']
+  },
+  {
+    path: ['bot', 'delegation', 'cancel'],
+    summary: 'Cancel an active delegation',
+    usage: 'orca bot delegation cancel --id <D-xxx> [--feedback <str>] [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'id', 'feedback']
+  }
+]

@@ -1,0 +1,237 @@
+// Causal event trace drawer showing correlation chain, extracted result JSON, dispatches, and Replay.
+import { useCallback, useEffect, useState } from 'react'
+import { Play, RefreshCw } from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
+import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
+import { runWithFinally } from '@/lib/run-with-finally'
+import type { ZtcEventTrace } from '../../../../shared/ztc-events/ztc-event-types'
+import { getZtcEventTrace, replayZtcEvent, type ZtcEventsRpcTarget } from './ztc-events-client'
+
+function dispatchBadgeVariant(
+  status: 'ok' | 'failed' | 'skipped'
+): 'secondary' | 'destructive' | 'warning' {
+  if (status === 'failed') {
+    return 'destructive'
+  }
+  if (status === 'skipped') {
+    return 'warning'
+  }
+  return 'secondary'
+}
+
+export function ZtcEventTraceSheet({
+  correlationId,
+  target,
+  onClose,
+  onReplayed
+}: {
+  correlationId: string | null
+  target?: ZtcEventsRpcTarget
+  onClose: () => void
+  onReplayed?: (newCorrelationId: string) => void
+}): React.JSX.Element {
+  const t = useTranslate()
+  const locale = useIntlLocale()
+  const [trace, setTrace] = useState<ZtcEventTrace | null>(null)
+  const [loading, setLoading] = useState(false)
+  const [replayingId, setReplayingId] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  const load = useCallback(async () => {
+    if (!correlationId) {
+      setTrace(null)
+      return
+    }
+    setLoading(true)
+    await runWithFinally(
+      async () => {
+        try {
+          const res = await getZtcEventTrace(correlationId, target)
+          setTrace(res.trace)
+          setError(null)
+        } catch (err) {
+          setError(
+            err instanceof Error
+              ? err.message
+              : t('ztc.events.trace.loadFailed', 'Failed to load event trace.')
+          )
+        }
+      },
+      () => setLoading(false)
+    )
+  }, [correlationId, t, target])
+
+  useEffect(() => {
+    void load()
+  }, [load])
+
+  const handleReplay = async (eventId: string) => {
+    setReplayingId(eventId)
+    await runWithFinally(
+      async () => {
+        try {
+          const res = await replayZtcEvent(eventId, target)
+          onReplayed?.(res.event.correlationId)
+        } catch (err) {
+          setError(
+            err instanceof Error
+              ? err.message
+              : t('ztc.events.trace.replayFailed', 'Replay failed.')
+          )
+        }
+      },
+      () => setReplayingId(null)
+    )
+  }
+
+  return (
+    <Sheet
+      open={correlationId !== null}
+      onOpenChange={(open) => {
+        if (!open) {
+          onClose()
+        }
+      }}
+    >
+      <SheetContent side="right">
+        <SheetTitle className="sr-only">
+          {t('ztc.events.trace.srTitle', 'Event Causal Trace')}
+        </SheetTitle>
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+          <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border px-4 py-3 pr-10">
+            <div className="min-w-0">
+              <div className="text-sm font-semibold text-foreground">
+                {t('ztc.events.trace.title', 'Causal Event Trace')}
+              </div>
+              <div className="truncate font-mono text-2xs text-muted-foreground">
+                {correlationId ?? ''}
+              </div>
+            </div>
+            <Button
+              size="icon-xs"
+              variant="ghost"
+              disabled={loading}
+              onClick={() => void load()}
+              aria-label={t('ztc.events.trace.refreshAria', 'Refresh trace')}
+            >
+              <RefreshCw className={loading ? 'size-3.5 animate-spin' : 'size-3.5'} />
+            </Button>
+          </div>
+
+          <div className="scrollbar-sleek flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 py-3">
+            {error ? (
+              <div
+                role="alert"
+                className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive"
+              >
+                {error}
+              </div>
+            ) : null}
+
+            {!trace && loading ? (
+              <div className="text-xs text-muted-foreground">
+                {t('ztc.events.trace.loading', 'Loading causal trace…')}
+              </div>
+            ) : null}
+
+            {trace?.events.map((event) => {
+              const eventDispatches = trace.dispatches.filter((d) => d.eventId === event.eventId)
+              return (
+                <div
+                  key={event.eventId}
+                  className="flex flex-col gap-2 rounded-lg border border-border bg-muted/20 p-3"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-1.5">
+                      <Badge variant="secondary" title={event.type}>
+                        {t(`ztc.events.editor.triggerLabels.${event.type}`, event.type)}
+                      </Badge>
+                      <Badge variant="referenceLabel">
+                        {t('ztc.events.depthBadge', 'depth {{depth}}', { depth: event.depth })}
+                      </Badge>
+                      <span className="truncate text-2xs text-muted-foreground">
+                        {event.source}
+                      </span>
+                    </div>
+                    <Button
+                      size="xs"
+                      variant="outline"
+                      disabled={replayingId === event.eventId}
+                      onClick={() => void handleReplay(event.eventId)}
+                    >
+                      <Play className="size-3" />
+                      <span>{t('ztc.events.trace.replay', 'Replay')}</span>
+                    </Button>
+                  </div>
+
+                  <div className="text-3xs text-muted-foreground tabular-nums">
+                    {new Date(event.occurredAt).toLocaleString(locale)}
+                    {event.subject
+                      ? ` · ${t('ztc.events.trace.subject', 'subject: {{subject}}', { subject: event.subject })}`
+                      : ''}
+                  </div>
+
+                  <div className="flex flex-col gap-1">
+                    <div className="text-2xs font-medium text-muted-foreground">
+                      {t('ztc.events.trace.resultJson', 'Result JSON')}
+                    </div>
+                    <pre className="scrollbar-sleek max-h-40 overflow-auto rounded-md border border-border/60 bg-background p-2 font-mono text-2xs text-foreground">
+                      {JSON.stringify(event.result, null, 2)}
+                    </pre>
+                  </div>
+
+                  {Object.keys(event.payload).length > 0 ? (
+                    <div className="flex flex-col gap-1">
+                      <div className="text-2xs font-medium text-muted-foreground">
+                        {t('ztc.events.trace.payloadJson', 'Payload JSON')}
+                      </div>
+                      <pre className="scrollbar-sleek max-h-32 overflow-auto rounded-md border border-border/60 bg-background p-2 font-mono text-2xs text-muted-foreground">
+                        {JSON.stringify(event.payload, null, 2)}
+                      </pre>
+                    </div>
+                  ) : null}
+
+                  <div className="flex flex-col gap-1.5 border-t border-border/60 pt-2">
+                    <div className="text-2xs font-medium text-muted-foreground">
+                      {t('ztc.events.trace.dispatches', 'Dispatches ({{count}})', {
+                        count: eventDispatches.length
+                      })}
+                    </div>
+                    {eventDispatches.length === 0 ? (
+                      <div className="text-2xs text-muted-foreground">
+                        {t('ztc.events.trace.noDispatches', 'No enabled rules matched this event.')}
+                      </div>
+                    ) : (
+                      eventDispatches.map((dsp) => (
+                        <div
+                          key={dsp.dispatchId}
+                          className="flex flex-col gap-0.5 rounded border border-border/60 bg-background px-2.5 py-1.5 text-2xs"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-medium text-foreground">
+                              {dsp.ruleName} → {dsp.routeName}
+                            </span>
+                            <div className="flex items-center gap-1">
+                              <Badge variant="referenceLabel">{dsp.actionKind}</Badge>
+                              <Badge variant={dispatchBadgeVariant(dsp.status)}>{dsp.status}</Badge>
+                            </div>
+                          </div>
+                          {dsp.summary ? (
+                            <div className="text-muted-foreground">{dsp.summary}</div>
+                          ) : null}
+                          {dsp.error ? <div className="text-destructive">{dsp.error}</div> : null}
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      </SheetContent>
+    </Sheet>
+  )
+}

@@ -1,0 +1,253 @@
+// Local loopback webhook configuration card (toggle, port, bearer token reveal/rotate, copy curl).
+import { useState } from 'react'
+import { Copy, RotateCw, Webhook } from 'lucide-react'
+import { toast } from 'sonner'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import { Switch } from '@/components/ui/switch'
+import { useTranslate } from '@/i18n/use-translate'
+import { runWithFinally } from '@/lib/run-with-finally'
+import type { ZtcLocalWebhookStatus } from '../../../../shared/ztc-events/ztc-event-types'
+import {
+  configureZtcWebhook,
+  getZtcWebhookStatus,
+  type ZtcEventsRpcTarget
+} from './ztc-events-client'
+
+export function ZtcLocalWebhookCard({
+  webhook,
+  target,
+  onChanged
+}: {
+  webhook: ZtcLocalWebhookStatus | null
+  target?: ZtcEventsRpcTarget
+  onChanged: () => Promise<void>
+}): React.JSX.Element {
+  const t = useTranslate()
+  const [revealedToken, setRevealedToken] = useState<string | null>(null)
+  const [portDraft, setPortDraft] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  const displayPort = portDraft ?? String(webhook?.port ?? 48791)
+
+  const applyConfig = async (
+    params: { enabled: boolean; port?: number; rotateToken?: boolean },
+    successMessage?: string
+  ) => {
+    setBusy(true)
+    await runWithFinally(
+      async () => {
+        try {
+          const res = await configureZtcWebhook(params, target)
+          setRevealedToken(res.webhook.token ?? null)
+          setPortDraft(null)
+          await onChanged()
+          if (successMessage) {
+            toast.success(successMessage)
+          }
+        } catch (err) {
+          toast.error(
+            err instanceof Error
+              ? err.message
+              : t('ztc.events.webhook.updateFailed', 'Failed to update local webhook.')
+          )
+        }
+      },
+      () => setBusy(false)
+    )
+  }
+
+  const handleApplyPort = async () => {
+    const trimmed = displayPort.trim()
+    if (!/^\d+$/.test(trimmed)) {
+      toast.error(
+        t('ztc.events.webhook.invalidPortInt', 'Port must be an integer between 0 and 65535.')
+      )
+      return
+    }
+    const parsed = Number.parseInt(trimmed, 10)
+    if (!Number.isSafeInteger(parsed) || parsed < 0 || parsed > 65_535) {
+      toast.error(t('ztc.events.webhook.invalidPortRange', 'Port must be between 0 and 65535.'))
+      return
+    }
+    await applyConfig(
+      { enabled: webhook?.enabled === true, port: parsed },
+      t('ztc.events.webhook.portSaved', 'Saved local webhook port {{port}}.', { port: parsed })
+    )
+  }
+
+  const handleRevealToken = async () => {
+    setBusy(true)
+    await runWithFinally(
+      async () => {
+        try {
+          const res = await getZtcWebhookStatus(true, target)
+          setRevealedToken(res.webhook.token ?? null)
+        } catch (err) {
+          toast.error(
+            err instanceof Error
+              ? err.message
+              : t('ztc.events.webhook.revealFailed', 'Failed to reveal webhook token.')
+          )
+        }
+      },
+      () => setBusy(false)
+    )
+  }
+
+  const handleCopyCurl = async () => {
+    setBusy(true)
+    await runWithFinally(
+      async () => {
+        try {
+          let token = revealedToken
+          let baseUrl = webhook?.url
+          if (!token || !baseUrl) {
+            const res = await getZtcWebhookStatus(true, target)
+            token = res.webhook.token ?? null
+            baseUrl = res.webhook.url ?? `http://127.0.0.1:${res.webhook.port}/events/<topic>`
+            if (token) {
+              setRevealedToken(token)
+            }
+          }
+          const endpoint = (baseUrl ?? 'http://127.0.0.1:48791/events/<topic>').replace(
+            '<topic>',
+            'custom'
+          )
+          const snippet = [
+            `curl -X POST "${endpoint}"`,
+            `-H "Authorization: Bearer ${token ?? '<TOKEN>'}"`,
+            `-H "Content-Type: application/json"`,
+            `-d '{"ok":true,"score":95}'`
+          ].join(' \\\n  ')
+          await navigator.clipboard.writeText(snippet)
+          toast.success(t('ztc.events.webhook.curlCopied', 'Copied local webhook curl command.'))
+        } catch (err) {
+          toast.error(
+            err instanceof Error
+              ? err.message
+              : t('ztc.events.webhook.copyFailed', 'Failed to copy curl command.')
+          )
+        }
+      },
+      () => setBusy(false)
+    )
+  }
+
+  return (
+    <Card size="sm">
+      <CardHeader>
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5">
+            <Webhook className="size-4 text-muted-foreground" />
+            <CardTitle>{t('ztc.events.webhook.title', 'Local Loopback Webhook')}</CardTitle>
+          </div>
+          <Switch
+            checked={webhook?.enabled === true}
+            disabled={busy}
+            onCheckedChange={(checked) => void applyConfig({ enabled: checked })}
+            aria-label={t('ztc.events.webhook.toggleAria', 'Toggle local webhook listener')}
+          />
+        </div>
+        <CardDescription>
+          {t(
+            'ztc.events.webhook.desc',
+            'Cloud-free HTTP endpoint bound strictly to 127.0.0.1 for local scripts, training runs, and CI jobs.'
+          )}
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <div className="flex flex-col gap-2.5 text-xs">
+          <div className="flex items-center justify-between">
+            <span className="text-muted-foreground">
+              {t('ztc.events.webhook.status', 'Status')}
+            </span>
+            <Badge variant={webhook?.listening ? 'secondary' : 'outline'}>
+              {webhook?.listening
+                ? t('ztc.events.webhook.listening', 'Listening :{{port}}', { port: webhook.port })
+                : t('ztc.events.webhook.stopped', 'Stopped')}
+            </Badge>
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <label htmlFor="ztc-webhook-port" className="shrink-0 text-muted-foreground">
+              {t('ztc.events.webhook.port', 'Port')}
+            </label>
+            <Input
+              id="ztc-webhook-port"
+              density="compact"
+              type="number"
+              min={0}
+              max={65535}
+              value={displayPort}
+              onChange={(e) => setPortDraft(e.target.value)}
+              className="w-24"
+            />
+            <Button
+              size="xs"
+              variant="outline"
+              disabled={busy || portDraft === null}
+              onClick={() => void handleApplyPort()}
+            >
+              {t('ztc.events.webhook.apply', 'Apply')}
+            </Button>
+          </div>
+
+          {webhook?.url ? (
+            <div className="rounded-md border border-border bg-muted/30 p-2 font-mono text-2xs break-all text-foreground">
+              {webhook.url}
+            </div>
+          ) : null}
+
+          <div className="flex flex-col gap-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-muted-foreground">
+                {t('ztc.events.webhook.token', 'Bearer Token')}
+              </span>
+              <code className="max-w-40 truncate text-2xs text-foreground">
+                {revealedToken ?? webhook?.tokenPreview ?? '—'}
+              </code>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {!revealedToken ? (
+                <Button
+                  size="xs"
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => void handleRevealToken()}
+                >
+                  {t('ztc.events.webhook.reveal', 'Reveal')}
+                </Button>
+              ) : null}
+              <Button
+                size="xs"
+                variant="outline"
+                disabled={busy}
+                onClick={() =>
+                  void applyConfig(
+                    { enabled: webhook?.enabled === true, rotateToken: true },
+                    t('ztc.events.webhook.tokenRotated', 'Rotated local webhook bearer token.')
+                  )
+                }
+              >
+                <RotateCw className="size-3" />
+                <span>{t('ztc.events.webhook.rotate', 'Rotate')}</span>
+              </Button>
+              <Button
+                size="xs"
+                variant="outline"
+                disabled={busy}
+                onClick={() => void handleCopyCurl()}
+              >
+                <Copy className="size-3" />
+                <span>{t('ztc.events.webhook.copyCurl', 'Copy curl')}</span>
+              </Button>
+            </div>
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  )
+}
