@@ -28,6 +28,11 @@ import { readAgentSessionRecordStore } from '../runtime/orchestration/addressing
 import { createBotIdleItemChatRouter } from './bot-idle-item-chat'
 import { noteBotGroupMemberReply } from './bot-group-latest'
 import { emitBotTurnEndedToZtcEvents } from './ztc-events/ztc-event-producers'
+import {
+  ensurePelagoModelRuntimeHooks,
+  handleBotRequestFailureFailover,
+  recordAndHandleBotTurnEnd
+} from './pelago-model-routing/pelago-model-runtime-hooks'
 
 /** A bot session's turn ended, its work too: settle the request it answered. */
 export function botTurnEnded(
@@ -37,6 +42,7 @@ export function botTurnEnded(
   ended?: TurnEndedVerdict
 ): void {
   emitBotTurnEndedToZtcEvents(runtime, sessionId, turnId, ended)
+  recordAndHandleBotTurnEnd(runtime, sessionId, turnId, ended)
   void import('../runtime/rpc/methods/orchestration/messaging/bot-request-outcome')
     .then(({ settleBotRequestTurn }) => settleBotRequestTurn(runtime, sessionId, turnId, ended))
     .catch((error: unknown) => console.warn('[bots] could not settle a bot request turn', error))
@@ -110,11 +116,13 @@ export function botSessionHooks(runtime: OrcaRuntimeService): BotSessionHooks {
   const needsYouSaid = new Map<string, string>()
   const bots = createBotLookupIndex(() => runtime.bots.list())
   const routeIdleItem = createBotIdleItemChatRouter()
+  ensurePelagoModelRuntimeHooks(runtime)
   return {
     turnEnded: (sessionId, turnId, ended) => botTurnEnded(runtime, sessionId, turnId, ended),
     turnReplied: (sessionId, turnId) => botTurnReplied(runtime, sessionId, turnId),
     requestFailed: (failure) => {
       void runtime.pelagoOrg.onBotRequestFailed(failure)
+      handleBotRequestFailureFailover(runtime, failure)
       void import('../runtime/rpc/methods/orchestration/messaging/bot-request-outcome')
         .then(({ settleBotRequestFailure }) => settleBotRequestFailure(runtime, failure))
         .catch((error: unknown) =>

@@ -1,20 +1,19 @@
 // Parallel child-session runner for `orca bot model run`: preserves caller KV prompt cache, enforces
 // maxDepth=2 and maxConcurrentModelRuns=3, steps down permissions outside allowlist, and supports 1-step escalation.
 import { randomUUID } from 'node:crypto'
-import type { Bot, BotAgent } from '../../../shared/bot-types'
+import type { Bot } from '../../../shared/bot-types'
+import { OWNER_ACTS_FOR } from '../../../shared/bots/bot-acts-for'
 import { botOnSetup } from '../../../shared/bots/bot-agent-setup'
 import { inlineUntrusted } from '../../../shared/quoted-text-fence'
-import { clampTier, stepUpTier } from '../../../shared/ztc-bots/pelago-model-policy-resolution'
-import type {
-  PelagoModelSpecialty,
-  PelagoRoutableTier
-} from '../../../shared/ztc-bots/pelago-model-registry-schema'
+import {
+  clampTier,
+  stepUpTier,
+  type EffectivePelagoModelPolicy
+} from '../../../shared/ztc-bots/pelago-model-policy-resolution'
 import { rememberSessionTurnRouting } from '../../native-chat/agent-session-wire/journal-ingress/pelago-turn-routing-cache'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
-import { InvalidArgumentError } from '../../runtime/rpc/core'
-import { OWNER_ACTS_FOR } from '../../../shared/bots/bot-acts-for'
-import { stopChat } from '../../external-conversations/external-conversation-chat'
 import type { BotConversationActsFor } from '../../runtime/orchestration/db/bot-requests/bot-conversation-acts-for-store'
+import { InvalidArgumentError } from '../../runtime/rpc/core'
 import { startBotSession } from '../bot-chat-session'
 import { requireStructuredHost } from '../bot-structured-host'
 import type { ModelRouteResolution } from './pelago-model-router'
@@ -22,109 +21,33 @@ import { resolveBotModelRouteRuntime } from './pelago-model-router-runtime'
 import {
   appendCallerSubrunNotice,
   readCallerSubrunContextBlock,
+  stopSubrunIfTimedOut,
   waitForSubrunCompletion
 } from './pelago-model-subrun-io'
+import {
+  acquireModelRunSlot,
+  formatSubrunResult,
+  recordChildDepth,
+  type BotModelSubrunInput,
+  type BotModelSubrunResult
+} from './pelago-model-subrun-slots'
+import {
+  markTrackedModelSubrunSession,
+  recordSubrunModelUsageSafe
+} from './pelago-model-usage-recorder'
 
-export const PELAGO_MAX_MODEL_RUN_DEPTH = 2
-export const PELAGO_MAX_CONCURRENT_MODEL_RUNS = 3
+export {
+  acquireModelRunSlot,
+  getActiveModelRunCount,
+  getModelRunDepth,
+  PELAGO_MAX_CONCURRENT_MODEL_RUNS,
+  PELAGO_MAX_MODEL_RUN_DEPTH,
+  type BotModelSubrunInput,
+  type BotModelSubrunResult
+} from './pelago-model-subrun-slots'
+
 const SYNC_WAIT_TIMEOUT_MS = 180_000
-const MAX_DEPTH_TRACKED = 1024
-
-const sessionRunDepth = new Map<string, number>()
-const botActiveRuns = new Map<string, Set<string>>()
-
-export function getModelRunDepth(sessionId: string | undefined): number {
-  return sessionId ? (sessionRunDepth.get(sessionId) ?? 0) : 0
-}
-
-export function getActiveModelRunCount(botId: string): number {
-  return botActiveRuns.get(botId)?.size ?? 0
-}
-
-/** Acquires a concurrency + nesting-depth slot for a bot subrun; returns a release handle or throws. */
-export function acquireModelRunSlot(
-  botId: string,
-  childSessionId: string,
-  callerSessionId?: string
-): { depth: number; release: () => void } {
-  const depth = getModelRunDepth(callerSessionId) + 1
-  if (depth > PELAGO_MAX_MODEL_RUN_DEPTH) {
-    throw new InvalidArgumentError(
-      `Nested \`orca bot model run\` limit reached (maxDepth=${PELAGO_MAX_MODEL_RUN_DEPTH}). Handle this subtask directly.`
-    )
-  }
-  let active = botActiveRuns.get(botId)
-  if (!active) {
-    active = new Set()
-    botActiveRuns.set(botId, active)
-  }
-  if (active.size >= PELAGO_MAX_CONCURRENT_MODEL_RUNS) {
-    throw new InvalidArgumentError(
-      `Concurrent \`orca bot model run\` limit reached (${PELAGO_MAX_CONCURRENT_MODEL_RUNS} active for this bot). Wait for a running subtask to finish.`
-    )
-  }
-  active.add(childSessionId)
-  if (sessionRunDepth.size >= MAX_DEPTH_TRACKED) {
-    const oldest = sessionRunDepth.keys().next().value
-    if (oldest !== undefined) {
-      sessionRunDepth.delete(oldest)
-    }
-  }
-  sessionRunDepth.set(childSessionId, depth)
-  let released = false
-  return {
-    depth,
-    release: () => {
-      if (released) {
-        return
-      }
-      released = true
-      const set = botActiveRuns.get(botId)
-      set?.delete(childSessionId)
-      if (set && set.size === 0) {
-        botActiveRuns.delete(botId)
-      }
-    }
-  }
-}
-
-export type BotModelSubrunInput = {
-  bot: Bot
-  isOwner?: boolean
-  callerSessionId?: string
-  actsForOwner: boolean
-  tier?: PelagoRoutableTier
-  specialty?: PelagoModelSpecialty
-  agent?: BotAgent
-  model?: string
-  effort?: string
-  cwd?: string
-  async?: boolean
-  context?: 'none' | 'summary'
-  requiresTools?: boolean
-  escalateOnFailure?: boolean
-  reason?: string
-  prompt: string
-}
-
-export type BotModelSubrunResult = {
-  sessionId: string
-  agent: BotAgent
-  model?: string
-  effort?: string
-  tier: PelagoRoutableTier
-  specialty?: PelagoModelSpecialty
-  depth: number
-  status: 'started' | 'completed' | 'failed' | 'timeout'
-  summary?: string
-  modifiedFiles?: string[]
-  durationMs: number
-  escalatedFrom?: PelagoRoutableTier
-  fallbackUsed: boolean
-  cappedByExternal: boolean
-  permissionSteppedDown: boolean
-  warning?: string
-}
+const ASYNC_WAIT_TIMEOUT_MS = 10 * 60 * 1_000
 
 async function launchSingleSubrun(
   runtime: OrcaRuntimeService,
@@ -181,14 +104,110 @@ async function launchSingleSubrun(
   }
 }
 
-function recordChildDepth(sessionId: string, depth: number): void {
-  if (sessionRunDepth.size >= MAX_DEPTH_TRACKED) {
-    const oldest = sessionRunDepth.keys().next().value
-    if (oldest !== undefined) {
-      sessionRunDepth.delete(oldest)
+async function settleSubrunWithOptionalEscalation(args: {
+  runtime: OrcaRuntimeService
+  input: BotModelSubrunInput
+  decision: ModelRouteResolution
+  effective: EffectivePelagoModelPolicy
+  contextBlock: string | null
+  childSessionId: string
+  inputChars: number
+  depth: number
+  startedAt: number
+  timeoutMs: number
+}): Promise<BotModelSubrunResult> {
+  const { runtime, input, decision, effective, contextBlock, childSessionId, inputChars } = args
+  const modelTag = `${decision.agent}${decision.model ? `/${decision.model}` : ''}`
+  const done = await waitForSubrunCompletion(runtime, childSessionId, args.timeoutMs)
+  await stopSubrunIfTimedOut(runtime, childSessionId, done.status)
+  await recordSubrunModelUsageSafe({
+    bot: input.bot,
+    sessionId: childSessionId,
+    agent: decision.agent,
+    model: decision.model,
+    tier: decision.tier,
+    inputChars,
+    outputChars: done.summary.length,
+    isOwner: input.isOwner
+  })
+
+  const shouldEscalate =
+    done.status === 'failed' && (input.escalateOnFailure ?? effective.escalateOnFailure) === true
+  if (shouldEscalate) {
+    const nextRaw = stepUpTier(decision.tier)
+    const ceiling = input.actsForOwner
+      ? effective.maxTier
+      : clampTier(effective.externalMaxTier, effective.maxTier)
+    if (nextRaw && clampTier(nextRaw, ceiling) === nextRaw && nextRaw !== decision.tier) {
+      try {
+        const excludeKeys = decision.model
+          ? new Set([`${decision.agent}::${decision.model}`.toLowerCase()])
+          : undefined
+        const retryRoute = await resolveBotModelRouteRuntime(runtime, input.bot, {
+          tier: nextRaw,
+          specialty: input.specialty,
+          requiresTools: input.requiresTools,
+          actsForOwner: input.actsForOwner,
+          ...(excludeKeys ? { excludeKeys } : {})
+        })
+        const retrySessionId = randomUUID()
+        markTrackedModelSubrunSession(retrySessionId)
+        recordChildDepth(retrySessionId, args.depth)
+        await launchSingleSubrun(runtime, input, retryRoute.decision, contextBlock, retrySessionId)
+        const retryDone = await waitForSubrunCompletion(runtime, retrySessionId, args.timeoutMs)
+        await stopSubrunIfTimedOut(runtime, retrySessionId, retryDone.status)
+        await recordSubrunModelUsageSafe({
+          bot: input.bot,
+          sessionId: retrySessionId,
+          agent: retryRoute.decision.agent,
+          model: retryRoute.decision.model,
+          tier: retryRoute.decision.tier,
+          inputChars,
+          outputChars: retryDone.summary.length,
+          routingSource: 'fallback'
+        })
+        const retryTag = `${retryRoute.decision.agent}${retryRoute.decision.model ? `/${retryRoute.decision.model}` : ''}`
+        await appendCallerSubrunNotice(
+          runtime,
+          input.callerSessionId,
+          `[Model subtask ${retryDone.status} · escalated ${decision.tier}→${retryRoute.decision.tier}] ${retryTag}`,
+          retryDone.summary
+        )
+        return formatSubrunResult({
+          sessionId: retrySessionId,
+          decision: retryRoute.decision,
+          depth: args.depth,
+          status: retryDone.status,
+          startedAt: args.startedAt,
+          botPermissionMode: input.bot.permissionMode,
+          summary: retryDone.summary,
+          modifiedFiles: retryDone.modifiedFiles,
+          escalatedFrom: decision.tier,
+          fallbackUsed: true
+        })
+      } catch {
+        // Fall back to reporting attempt 1's failure result instead of rejecting with an unhandled error.
+      }
     }
   }
-  sessionRunDepth.set(sessionId, depth)
+
+  const filesHint = done.modifiedFiles.length > 0 ? ` · ${done.modifiedFiles.length} files` : ''
+  await appendCallerSubrunNotice(
+    runtime,
+    input.callerSessionId,
+    `[Model subtask ${done.status}] ${modelTag} (${decision.tier})${filesHint}`,
+    done.summary
+  )
+  return formatSubrunResult({
+    sessionId: childSessionId,
+    decision,
+    depth: args.depth,
+    status: done.status,
+    startedAt: args.startedAt,
+    botPermissionMode: input.bot.permissionMode,
+    summary: done.summary,
+    modifiedFiles: done.modifiedFiles
+  })
 }
 
 /** Runs an isolated parallel child session for a bot using the routed tier/specialty/model. */
@@ -217,137 +236,70 @@ export async function executeBotModelSubrun(
       : null
 
   const childSessionId = randomUUID()
+  markTrackedModelSubrunSession(childSessionId)
   const slot = acquireModelRunSlot(input.bot.id, childSessionId, input.callerSessionId)
-  const permissionSteppedDown =
-    decision.permissionStepDownRequired && input.bot.permissionMode === 'full-access'
+  const inputChars = input.prompt.length + (contextBlock?.length ?? 0)
   let asyncSlotHandedOff = false
 
   try {
     await launchSingleSubrun(runtime, input, decision, contextBlock, childSessionId)
-    const modelTag = `${decision.agent}${decision.model ? `/${decision.model}` : ''}`
     if (input.async) {
       asyncSlotHandedOff = true
-      void waitForSubrunCompletion(runtime, childSessionId, SYNC_WAIT_TIMEOUT_MS)
-        .then(async (done) => {
-          if (done.status === 'timeout') {
-            const host = await requireStructuredHost(runtime).catch(() => null)
-            await stopChat(host, { sessionId: childSessionId }).catch(() => undefined)
-          }
-          const filesHint =
-            done.modifiedFiles.length > 0 ? ` · ${done.modifiedFiles.length} files` : ''
+      const modelTag = `${decision.agent}${decision.model ? `/${decision.model}` : ''}`
+      void settleSubrunWithOptionalEscalation({
+        runtime,
+        input,
+        decision,
+        effective,
+        contextBlock,
+        childSessionId,
+        inputChars,
+        depth: slot.depth,
+        startedAt,
+        timeoutMs: ASYNC_WAIT_TIMEOUT_MS
+      })
+        .catch(async (err: unknown) => {
+          const msg = err instanceof Error ? err.message : 'Unexpected subrun monitor error.'
+          await recordSubrunModelUsageSafe({
+            bot: input.bot,
+            sessionId: childSessionId,
+            agent: decision.agent,
+            model: decision.model,
+            tier: decision.tier,
+            inputChars,
+            outputChars: 0,
+            isOwner: input.isOwner
+          })
           await appendCallerSubrunNotice(
             runtime,
             input.callerSessionId,
-            `[Model subtask ${done.status}] ${modelTag} (${decision.tier})${filesHint}`,
-            done.summary
-          )
+            `[Model subtask failed] ${modelTag} (${decision.tier})`,
+            msg
+          ).catch(() => undefined)
         })
-        .catch(() => undefined)
         .finally(() => slot.release())
-      return {
+      return formatSubrunResult({
         sessionId: childSessionId,
-        agent: decision.agent,
-        ...(decision.model ? { model: decision.model } : {}),
-        ...(decision.effort ? { effort: decision.effort } : {}),
-        tier: decision.tier,
-        ...(decision.specialty ? { specialty: decision.specialty } : {}),
+        decision,
         depth: slot.depth,
         status: 'started',
-        durationMs: Date.now() - startedAt,
-        fallbackUsed: decision.fallbackUsed,
-        cappedByExternal: decision.cappedByExternal,
-        permissionSteppedDown,
-        ...(decision.warning ? { warning: decision.warning } : {})
-      }
+        startedAt,
+        botPermissionMode: input.bot.permissionMode
+      })
     }
 
-    const done = await waitForSubrunCompletion(runtime, childSessionId, SYNC_WAIT_TIMEOUT_MS)
-    if (done.status === 'timeout') {
-      const host = await requireStructuredHost(runtime).catch(() => null)
-      await stopChat(host, { sessionId: childSessionId }).catch(() => undefined)
-    }
-    const shouldEscalate =
-      done.status === 'failed' &&
-      (input.escalateOnFailure ?? effective.escalateOnFailure) === true
-    if (shouldEscalate) {
-      const nextRaw = stepUpTier(decision.tier)
-      const ceiling = input.actsForOwner
-        ? effective.maxTier
-        : clampTier(effective.externalMaxTier, effective.maxTier)
-      if (nextRaw && clampTier(nextRaw, ceiling) === nextRaw && nextRaw !== decision.tier) {
-        const excludeKeys = decision.model
-          ? new Set([`${decision.agent}::${decision.model}`.toLowerCase()])
-          : undefined
-        const retryRoute = await resolveBotModelRouteRuntime(runtime, input.bot, {
-          tier: nextRaw,
-          specialty: input.specialty,
-          requiresTools: input.requiresTools,
-          actsForOwner: input.actsForOwner,
-          ...(excludeKeys ? { excludeKeys } : {})
-        })
-        const retrySessionId = randomUUID()
-        // Track nesting depth on the escalated retry session so it cannot bypass `maxDepth=2`.
-        recordChildDepth(retrySessionId, slot.depth)
-        await launchSingleSubrun(runtime, input, retryRoute.decision, contextBlock, retrySessionId)
-        const retryDone = await waitForSubrunCompletion(
-          runtime,
-          retrySessionId,
-          SYNC_WAIT_TIMEOUT_MS
-        )
-        const retryTag = `${retryRoute.decision.agent}${retryRoute.decision.model ? `/${retryRoute.decision.model}` : ''}`
-        await appendCallerSubrunNotice(
-          runtime,
-          input.callerSessionId,
-          `[Model subtask ${retryDone.status} · escalated ${decision.tier}→${retryRoute.decision.tier}] ${retryTag}`,
-          retryDone.summary
-        )
-        return {
-          sessionId: retrySessionId,
-          agent: retryRoute.decision.agent,
-          ...(retryRoute.decision.model ? { model: retryRoute.decision.model } : {}),
-          ...(retryRoute.decision.effort ? { effort: retryRoute.decision.effort } : {}),
-          tier: retryRoute.decision.tier,
-          ...(retryRoute.decision.specialty ? { specialty: retryRoute.decision.specialty } : {}),
-          depth: slot.depth,
-          status: retryDone.status,
-          summary: retryDone.summary,
-          modifiedFiles: retryDone.modifiedFiles,
-          durationMs: Date.now() - startedAt,
-          escalatedFrom: decision.tier,
-          fallbackUsed: true,
-          cappedByExternal: retryRoute.decision.cappedByExternal,
-          permissionSteppedDown:
-            retryRoute.decision.permissionStepDownRequired &&
-            input.bot.permissionMode === 'full-access',
-          ...(retryRoute.decision.warning ? { warning: retryRoute.decision.warning } : {})
-        }
-      }
-    }
-
-    const filesHint = done.modifiedFiles.length > 0 ? ` · ${done.modifiedFiles.length} files` : ''
-    await appendCallerSubrunNotice(
+    return await settleSubrunWithOptionalEscalation({
       runtime,
-      input.callerSessionId,
-      `[Model subtask ${done.status}] ${modelTag} (${decision.tier})${filesHint}`,
-      done.summary
-    )
-    return {
-      sessionId: childSessionId,
-      agent: decision.agent,
-      ...(decision.model ? { model: decision.model } : {}),
-      ...(decision.effort ? { effort: decision.effort } : {}),
-      tier: decision.tier,
-      ...(decision.specialty ? { specialty: decision.specialty } : {}),
+      input,
+      decision,
+      effective,
+      contextBlock,
+      childSessionId,
+      inputChars,
       depth: slot.depth,
-      status: done.status,
-      summary: done.summary,
-      modifiedFiles: done.modifiedFiles,
-      durationMs: Date.now() - startedAt,
-      fallbackUsed: decision.fallbackUsed,
-      cappedByExternal: decision.cappedByExternal,
-      permissionSteppedDown,
-      ...(decision.warning ? { warning: decision.warning } : {})
-    }
+      startedAt,
+      timeoutMs: SYNC_WAIT_TIMEOUT_MS
+    })
   } finally {
     if (!asyncSlotHandedOff) {
       slot.release()

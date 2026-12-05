@@ -30,6 +30,7 @@ import type { ResolvedPelagoOrgTerminology } from '../../../../shared/ztc-bots/p
 import { listSubtreeBotIds, normalizeBotOrg } from '../../../../shared/ztc-bots/pelago-org-tree'
 import { validateBotOrgAssignment } from '../../../../shared/ztc-bots/pelago-org-tree-validation'
 import { cleanBotAuthorityOverrides, PelagoOrgBotAuthorityList } from './PelagoOrgBotAuthorityList'
+import { PelagoModelPolicyOverrideSection } from './PelagoModelPolicyOverrideSection'
 import {
   assignPelagoBotOrg,
   upsertPelagoDepartment,
@@ -174,233 +175,233 @@ export function PelagoOrgBotInspector({
     })
 
   return (
-    <form
-      onSubmit={handleSave}
-      className="scrollbar-sleek flex h-full flex-col gap-4 overflow-y-auto p-4"
-    >
-      <div className="flex items-start gap-3 border-b border-border pr-6 pb-3">
-        <BotAvatar bot={bot} className="size-10 shrink-0 rounded-lg text-sm" />
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <h3 className="truncate text-sm font-semibold text-foreground">{bot.name}</h3>
-            <Badge variant={org.role === 'chief' ? 'default' : 'secondary'}>
-              {roleDisplayLabel(org.role, terms)}
-            </Badge>
-            {bot.paused ? <Badge variant="outline">{t('ztc.org.paused', 'Paused')}</Badge> : null}
+    <div className="scrollbar-sleek flex h-full flex-col gap-4 overflow-y-auto p-4">
+      <form onSubmit={handleSave} className="flex flex-col gap-4">
+        <div className="flex items-start gap-3 border-b border-border pr-6 pb-3">
+          <BotAvatar bot={bot} className="size-10 shrink-0 rounded-lg text-sm" />
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <h3 className="truncate text-sm font-semibold text-foreground">{bot.name}</h3>
+              <Badge variant={org.role === 'chief' ? 'default' : 'secondary'}>
+                {roleDisplayLabel(org.role, terms)}
+              </Badge>
+              {bot.paused ? <Badge variant="outline">{t('ztc.org.paused', 'Paused')}</Badge> : null}
+            </div>
+            <p className="mt-0.5 text-2xs text-muted-foreground">
+              {t('ztc.org.inspector.effectiveLine', 'Reports to: {{manager}}', {
+                manager: effectiveMgrName
+              })}
+              {effective.source === 'explicit'
+                ? ` · ${t('ztc.org.inspector.sourceExplicit', 'explicit override')}`
+                : effective.source === 'department_head' ||
+                    effective.source === 'parent_department_head'
+                  ? ` · ${t('ztc.org.inspector.sourceDept', 'via {{unit}} line', {
+                      unit: terms.departmentLabel
+                    })}`
+                  : effective.source === 'chief_fallback'
+                    ? ` · ${t('ztc.org.inspector.sourceChief', 'default executive line')}`
+                    : ''}
+            </p>
           </div>
-          <p className="mt-0.5 text-2xs text-muted-foreground">
-            {t('ztc.org.inspector.effectiveLine', 'Reports to: {{manager}}', {
-              manager: effectiveMgrName
-            })}
-            {effective.source === 'explicit'
-              ? ` · ${t('ztc.org.inspector.sourceExplicit', 'explicit override')}`
-              : effective.source === 'department_head' ||
-                  effective.source === 'parent_department_head'
-                ? ` · ${t('ztc.org.inspector.sourceDept', 'via {{unit}} line', {
-                    unit: terms.departmentLabel
-                  })}`
-                : effective.source === 'chief_fallback'
-                  ? ` · ${t('ztc.org.inspector.sourceChief', 'default executive line')}`
-                  : ''}
-          </p>
         </div>
-      </div>
 
-      <div className="flex flex-wrap gap-1.5">
-        <Button
-          type="button"
-          size="xs"
-          variant="secondary"
-          onClick={() => {
-            void openBotHomeTab(bot)
-              .then((opened) => {
-                if (opened === false) {
-                  toast.error(t('ztc.org.inspector.openChatFailed', 'Could not open direct chat.'))
-                  return
-                }
-                onClose()
-              })
-              .catch((err: unknown) =>
-                toast.error(
-                  err instanceof Error
-                    ? err.message
-                    : t('ztc.org.inspector.openChatFailed', 'Could not open direct chat.')
-                )
-              )
-          }}
-        >
-          <MessageSquare className="size-3" />
-          <span>{t('ztc.org.inspector.openChat', 'Direct Chat')}</span>
-        </Button>
-        <Button
-          type="button"
-          size="xs"
-          variant="outline"
-          disabled={bot.paused}
-          onClick={() => onDispatch({ id: bot.id, name: bot.name })}
-        >
-          <Send className="size-3" />
-          <span>{t('ztc.org.dispatchAction', 'Dispatch')}</span>
-        </Button>
-        {org.role !== 'chief' ? (
+        <div className="flex flex-wrap gap-1.5">
+          <Button
+            type="button"
+            size="xs"
+            variant="secondary"
+            onClick={() => {
+              const failMsg = t('ztc.org.inspector.openChatFailed', 'Could not open direct chat.')
+              void openBotHomeTab(bot)
+                .then((ok) => (ok === false ? toast.error(failMsg) : onClose()))
+                .catch((err: unknown) => toast.error(err instanceof Error ? err.message : failMsg))
+            }}
+          >
+            <MessageSquare className="size-3" />
+            <span>{t('ztc.org.inspector.openChat', 'Direct Chat')}</span>
+          </Button>
           <Button
             type="button"
             size="xs"
             variant="outline"
-            disabled={saving}
-            onClick={() => void handleSetChief()}
+            disabled={bot.paused}
+            onClick={() => onDispatch({ id: bot.id, name: bot.name })}
           >
-            <Crown className="size-3" />
+            <Send className="size-3" />
+            <span>{t('ztc.org.dispatchAction', 'Dispatch')}</span>
+          </Button>
+          {org.role !== 'chief' ? (
+            <Button
+              type="button"
+              size="xs"
+              variant="outline"
+              disabled={saving}
+              onClick={() => void handleSetChief()}
+            >
+              <Crown className="size-3" />
+              <span>
+                {t('ztc.org.setAsChiefNamed', 'Set as {{label}}', { label: terms.chiefLabel })}
+              </span>
+            </Button>
+          ) : null}
+          <Button
+            type="button"
+            size="xs"
+            variant="ghost"
+            disabled={saving}
+            onClick={() => void handleTogglePause()}
+          >
+            {bot.paused ? <Play className="size-3" /> : <Pause className="size-3" />}
             <span>
-              {t('ztc.org.setAsChiefNamed', 'Set as {{label}}', { label: terms.chiefLabel })}
+              {bot.paused ? t('bots.row.resume', 'Resume bot') : t('bots.row.pause', 'Pause bot')}
             </span>
           </Button>
-        ) : null}
-        <Button
-          type="button"
-          size="xs"
-          variant="ghost"
-          disabled={saving}
-          onClick={() => void handleTogglePause()}
-        >
-          {bot.paused ? <Play className="size-3" /> : <Pause className="size-3" />}
-          <span>
-            {bot.paused ? t('bots.row.resume', 'Resume bot') : t('bots.row.pause', 'Pause bot')}
-          </span>
-        </Button>
-      </div>
-
-      <div className="grid grid-cols-2 gap-2.5">
-        <div className="flex flex-col gap-1">
-          <Label htmlFor="pelago-insp-role">{t('ztc.org.inspector.role', 'Role')}</Label>
-          <Select value={role} onValueChange={(v) => setRole(v as PelagoOrgRole)} disabled={saving}>
-            <SelectTrigger id="pelago-insp-role" className="w-full" size="sm" density="compact">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="chief">{terms.chiefLabel}</SelectItem>
-              <SelectItem value="lead">{terms.leadLabel}</SelectItem>
-              <SelectItem value="member">{terms.memberLabel}</SelectItem>
-            </SelectContent>
-          </Select>
         </div>
+
+        <div className="grid grid-cols-2 gap-2.5">
+          <div className="flex flex-col gap-1">
+            <Label htmlFor="pelago-insp-role">{t('ztc.org.inspector.role', 'Role')}</Label>
+            <Select
+              value={role}
+              onValueChange={(v) => setRole(v as PelagoOrgRole)}
+              disabled={saving}
+            >
+              <SelectTrigger id="pelago-insp-role" className="w-full" size="sm" density="compact">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="chief">{terms.chiefLabel}</SelectItem>
+                <SelectItem value="lead">{terms.leadLabel}</SelectItem>
+                <SelectItem value="member">{terms.memberLabel}</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="flex flex-col gap-1">
+            <Label htmlFor="pelago-insp-level">
+              {t('ztc.org.inspector.level', 'Level (optional)')}
+            </Label>
+            <Input
+              id="pelago-insp-level"
+              density="compact"
+              maxLength={16}
+              value={level}
+              onChange={(e) => setLevel(e.target.value)}
+              placeholder="P6 / P7 / M2"
+            />
+          </div>
+        </div>
+
         <div className="flex flex-col gap-1">
-          <Label htmlFor="pelago-insp-level">
-            {t('ztc.org.inspector.level', 'Level (optional)')}
+          <Label htmlFor="pelago-insp-title">
+            {t('ztc.org.edit.titleLabel', 'Title (optional)')}
           </Label>
           <Input
-            id="pelago-insp-level"
+            id="pelago-insp-title"
             density="compact"
-            maxLength={16}
-            value={level}
-            onChange={(e) => setLevel(e.target.value)}
-            placeholder="P6 / P7 / M2"
+            maxLength={48}
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder={t('ztc.org.edit.titlePlaceholder', 'e.g. Growth Lead / Content Ops')}
           />
         </div>
-      </div>
 
-      <div className="flex flex-col gap-1">
-        <Label htmlFor="pelago-insp-title">
-          {t('ztc.org.edit.titleLabel', 'Title (optional)')}
-        </Label>
-        <Input
-          id="pelago-insp-title"
-          density="compact"
-          maxLength={48}
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          placeholder={t('ztc.org.edit.titlePlaceholder', 'e.g. Growth Lead / Content Ops')}
+        {role !== 'chief' ? (
+          <div className="grid grid-cols-1 gap-2.5">
+            <div className="flex flex-col gap-1">
+              <Label htmlFor="pelago-insp-dept">{terms.departmentLabel}</Label>
+              <Select
+                value={departmentId ?? NONE_DEPT}
+                onValueChange={(v) => {
+                  const nextDept = v === NONE_DEPT ? null : v
+                  setDepartmentId(nextDept)
+                  if (
+                    managerBotId &&
+                    !validateBotOrgAssignment(
+                      bots,
+                      bot.id,
+                      { role, departmentId: nextDept, managerBotId },
+                      departments
+                    ).ok
+                  ) {
+                    setManagerBotId(null)
+                  }
+                }}
+                disabled={saving}
+              >
+                <SelectTrigger id="pelago-insp-dept" className="w-full" size="sm" density="compact">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={NONE_DEPT}>
+                    {t('ztc.org.inspector.noDepartment', 'Unassigned')}
+                  </SelectItem>
+                  {departments.map((dept) => (
+                    <SelectItem key={dept.deptId} value={dept.deptId}>
+                      {dept.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="flex flex-col gap-1">
+              <Label htmlFor="pelago-insp-mgr">
+                {t('ztc.org.inspector.reportingOverride', 'Reporting Line')}
+              </Label>
+              <Select
+                value={safeManagerValue}
+                onValueChange={(v) => setManagerBotId(v === AUTO_VALUE ? null : v)}
+                disabled={saving}
+              >
+                <SelectTrigger id="pelago-insp-mgr" className="w-full" size="sm" density="compact">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={AUTO_VALUE}>
+                    {departmentId
+                      ? t('ztc.org.inspector.followDeptLine', 'Auto (follow {{unit}} {{lead}})', {
+                          unit: terms.departmentLabel,
+                          lead: terms.leadLabel
+                        })
+                      : t('ztc.org.reportsToOwnerNamed', 'Direct to {{owner}}', {
+                          owner: terms.ownerLabel
+                        })}
+                  </SelectItem>
+                  {managerChoices.map((mgr) => (
+                    <SelectItem key={mgr.id} value={mgr.id}>
+                      {t('ztc.org.reportsToBot', '→ {{name}}', { name: mgr.name })}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+        ) : null}
+
+        <PelagoOrgBotAuthorityList
+          authority={authority}
+          roleDefaults={roleDefaults}
+          disabled={saving}
+          onChange={(key, value) => setAuthority((prev) => ({ ...prev, [key]: value }))}
         />
-      </div>
 
-      {role !== 'chief' ? (
-        <div className="grid grid-cols-1 gap-2.5">
-          <div className="flex flex-col gap-1">
-            <Label htmlFor="pelago-insp-dept">{terms.departmentLabel}</Label>
-            <Select
-              value={departmentId ?? NONE_DEPT}
-              onValueChange={(v) => {
-                const nextDept = v === NONE_DEPT ? null : v
-                setDepartmentId(nextDept)
-                if (
-                  managerBotId &&
-                  !validateBotOrgAssignment(
-                    bots,
-                    bot.id,
-                    { role, departmentId: nextDept, managerBotId },
-                    departments
-                  ).ok
-                ) {
-                  setManagerBotId(null)
-                }
-              }}
-              disabled={saving}
-            >
-              <SelectTrigger id="pelago-insp-dept" className="w-full" size="sm" density="compact">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={NONE_DEPT}>
-                  {t('ztc.org.inspector.noDepartment', 'Unassigned')}
-                </SelectItem>
-                {departments.map((dept) => (
-                  <SelectItem key={dept.deptId} value={dept.deptId}>
-                    {dept.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="flex flex-col gap-1">
-            <Label htmlFor="pelago-insp-mgr">
-              {t('ztc.org.inspector.reportingOverride', 'Reporting Line')}
-            </Label>
-            <Select
-              value={safeManagerValue}
-              onValueChange={(v) => setManagerBotId(v === AUTO_VALUE ? null : v)}
-              disabled={saving}
-            >
-              <SelectTrigger id="pelago-insp-mgr" className="w-full" size="sm" density="compact">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={AUTO_VALUE}>
-                  {departmentId
-                    ? t('ztc.org.inspector.followDeptLine', 'Auto (follow {{unit}} {{lead}})', {
-                        unit: terms.departmentLabel,
-                        lead: terms.leadLabel
-                      })
-                    : t('ztc.org.reportsToOwnerNamed', 'Direct to {{owner}}', {
-                        owner: terms.ownerLabel
-                      })}
-                </SelectItem>
-                {managerChoices.map((mgr) => (
-                  <SelectItem key={mgr.id} value={mgr.id}>
-                    {t('ztc.org.reportsToBot', '→ {{name}}', { name: mgr.name })}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+        <div className="flex justify-end gap-2 border-t border-border pt-3">
+          <Button type="button" variant="ghost" size="sm" disabled={saving} onClick={onClose}>
+            {t('ztc.cards.cancel', 'Cancel')}
+          </Button>
+          <Button type="submit" size="sm" disabled={saving}>
+            {saving ? <Loader2 className="size-3.5 animate-spin" /> : null}
+            <span>{t('ztc.org.edit.save', 'Save')}</span>
+          </Button>
         </div>
-      ) : null}
-
-      <PelagoOrgBotAuthorityList
-        authority={authority}
-        roleDefaults={roleDefaults}
+      </form>
+      <PelagoModelPolicyOverrideSection
+        scope="bot"
+        botId={bot.id}
+        initialPolicy={bot.modelPolicy}
+        target={target}
         disabled={saving}
-        onChange={(key, value) => setAuthority((prev) => ({ ...prev, [key]: value }))}
+        onSaved={() => onChanged()}
       />
-
-      <div className="mt-auto flex justify-end gap-2 border-t border-border pt-3">
-        <Button type="button" variant="ghost" size="sm" disabled={saving} onClick={onClose}>
-          {t('ztc.cards.cancel', 'Cancel')}
-        </Button>
-        <Button type="submit" size="sm" disabled={saving}>
-          {saving ? <Loader2 className="size-3.5 animate-spin" /> : null}
-          <span>{t('ztc.org.edit.save', 'Save')}</span>
-        </Button>
-      </div>
-    </form>
+    </div>
   )
 }

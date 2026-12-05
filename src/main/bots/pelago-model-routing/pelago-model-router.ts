@@ -2,82 +2,37 @@
 // excluded tier, botToolsOff, health ranking, hallucinated-model fallback, and per-session switch throttle.
 import type { BotAgent } from '../../../shared/bot-types'
 import { isBotToolsOffAgent } from '../../../shared/bots/pelago-bot-agent-capabilities'
-import { formatCompactModelLabel } from '../../../shared/agent-session/journal/pelago-message-attribution'
 import {
   clampTier,
   compareRoutableTiers,
   isCatalogEntryHealthyForRouting,
   type EffectivePelagoModelPolicy
 } from '../../../shared/ztc-bots/pelago-model-policy-resolution'
+import { resolveModelClassification } from '../../../shared/ztc-bots/pelago-model-registry-defaults'
 import type {
   PelagoModelCatalogEntry,
-  PelagoModelRef,
   PelagoModelSpecialty,
+  PelagoModelTier,
   PelagoRoutableTier,
   PelagoTaskKind
 } from '../../../shared/ztc-bots/pelago-model-registry-schema'
 import { InvalidArgumentError } from '../../runtime/rpc/core'
+import {
+  entryMatchesRef,
+  findEntryForModelHint,
+  isAgentAllowedByPolicy,
+  rankCandidates
+} from './pelago-model-candidate-ranking'
 
-export const MAX_AUTO_SWITCHES_PER_WINDOW = 2
-const AUTO_SWITCH_WINDOW_MS = 10 * 60 * 1000
-const MAX_TRACKED_SWITCH_SESSIONS = 1024
+export { isAgentAllowedByPolicy } from './pelago-model-candidate-ranking'
 
-const sessionSwitchTimestamps = new Map<string, number[]>()
-
-/** Checks whether an autonomous switch is within the 2-per-10-min limit without consuming a slot. */
-export function canAutoSwitch(
-  sessionId: string,
-  now = Date.now()
-): { allowed: true; remaining: number } | { allowed: false; retryAfterMs: number } {
-  const recent = (sessionSwitchTimestamps.get(sessionId) ?? []).filter(
-    (ts) => now - ts < AUTO_SWITCH_WINDOW_MS
-  )
-  if (recent.length >= MAX_AUTO_SWITCHES_PER_WINDOW) {
-    sessionSwitchTimestamps.set(sessionId, recent)
-    return {
-      allowed: false,
-      retryAfterMs: Math.max(1000, AUTO_SWITCH_WINDOW_MS - (now - recent[0]))
-    }
-  }
-  return { allowed: true, remaining: MAX_AUTO_SWITCHES_PER_WINDOW - recent.length }
-}
-
-/** Records a succeeded autonomous session switch in the 10-minute sliding window. */
-export function recordAutoSwitch(sessionId: string, now = Date.now()): void {
-  const recent = (sessionSwitchTimestamps.get(sessionId) ?? []).filter(
-    (ts) => now - ts < AUTO_SWITCH_WINDOW_MS
-  )
-  recent.push(now)
-  sessionSwitchTimestamps.delete(sessionId)
-  if (sessionSwitchTimestamps.size >= MAX_TRACKED_SWITCH_SESSIONS) {
-    const oldest = sessionSwitchTimestamps.keys().next().value
-    if (oldest !== undefined) {
-      sessionSwitchTimestamps.delete(oldest)
-    }
-  }
-  sessionSwitchTimestamps.set(sessionId, recent)
-}
-
-/** Combined check + record helper (kept for convenience & invariant tests). */
-export function checkAndRecordAutoSwitch(
-  sessionId: string,
-  now = Date.now()
-): { allowed: true; remaining: number } | { allowed: false; retryAfterMs: number } {
-  const check = canAutoSwitch(sessionId, now)
-  if (!check.allowed) {
-    return check
-  }
-  recordAutoSwitch(sessionId, now)
-  return { allowed: true, remaining: Math.max(0, check.remaining - 1) }
-}
-
-export function resetAutoSwitchCounterForTest(sessionId?: string): void {
-  if (sessionId) {
-    sessionSwitchTimestamps.delete(sessionId)
-  } else {
-    sessionSwitchTimestamps.clear()
-  }
-}
+export {
+  canAutoSwitch,
+  checkAndRecordAutoSwitch,
+  MAX_AUTO_SWITCHES_PER_WINDOW,
+  recordAutoSwitch,
+  resetAutoSwitchCounterForTest
+} from './pelago-model-switch-throttle'
 
 export type ModelRouteRequest = {
   tier?: PelagoRoutableTier
@@ -93,6 +48,7 @@ export type ModelRouteRequest = {
   budgetHardLocked?: boolean
   fallbackAgent: BotAgent
   fallbackModel?: string
+  fallbackModelTier?: PelagoModelTier
 }
 
 export type ModelRouteResolution = {
@@ -107,76 +63,6 @@ export type ModelRouteResolution = {
   permissionStepDownRequired: boolean
   note?: string
   warning?: string
-}
-
-/** `undefined` = unrestricted; `[]` = disjoint intersection allowing zero agents. */
-export function isAgentAllowedByPolicy(
-  policy: EffectivePelagoModelPolicy,
-  agent: BotAgent
-): boolean {
-  return !policy.allowedAgents || policy.allowedAgents.includes(agent)
-}
-
-function entryMatchesRef(entry: PelagoModelCatalogEntry, ref: PelagoModelRef): boolean {
-  if (entry.agent !== ref.agent) {
-    return false
-  }
-  return !ref.model || entry.modelId.toLowerCase() === ref.model.toLowerCase()
-}
-
-function rankCandidates(
-  pool: readonly PelagoModelCatalogEntry[],
-  specialty?: PelagoModelSpecialty
-): PelagoModelCatalogEntry[] {
-  const healthScore = (h: PelagoModelCatalogEntry['health']) =>
-    h === 'healthy' ? 0 : h === 'unknown' ? 1 : h === 'warning' ? 2 : 3
-  return [...pool].toSorted((a, b) => {
-    if (specialty) {
-      const aSpec = a.specialties.includes(specialty) ? 0 : 1
-      const bSpec = b.specialties.includes(specialty) ? 0 : 1
-      if (aSpec !== bSpec) {
-        return aSpec - bSpec
-      }
-    }
-    if (a.installed !== b.installed) {
-      return a.installed ? -1 : 1
-    }
-    const hs = healthScore(a.health) - healthScore(b.health)
-    if (hs !== 0) {
-      return hs
-    }
-    return a.quotaWeight - b.quotaWeight
-  })
-}
-
-function findEntryForModelHint(
-  entries: readonly PelagoModelCatalogEntry[],
-  agent: BotAgent | undefined,
-  model: string | undefined,
-  targetTier: PelagoRoutableTier,
-  specialty: PelagoModelSpecialty | undefined
-): PelagoModelCatalogEntry | undefined {
-  const pool = agent ? entries.filter((e) => e.agent === agent) : entries
-  if (pool.length === 0) {
-    return undefined
-  }
-  if (!model) {
-    const withinTier = pool.filter(
-      (e) => e.tier !== 'excluded' && compareRoutableTiers(e.tier, targetTier) <= 0
-    )
-    const exactTier = withinTier.filter((e) => e.tier === targetTier)
-    return rankCandidates(exactTier.length > 0 ? exactTier : withinTier, specialty)[0]
-  }
-  const needle = model.trim().toLowerCase()
-  const compactNeedle = formatCompactModelLabel(needle).toLowerCase()
-  return (
-    pool.find((e) => e.modelId.toLowerCase() === needle) ??
-    pool.find((e) => formatCompactModelLabel(e.modelId).toLowerCase() === compactNeedle) ??
-    pool.find((e) => e.modelId.toLowerCase().startsWith(needle)) ??
-    pool.find(
-      (e) => compactNeedle.length >= 4 && e.modelId.toLowerCase().includes(compactNeedle)
-    )
-  )
 }
 
 /** Resolves the best healthy authorized model for a request, enforcing all Pelago cost & security bounds. */
@@ -231,7 +117,13 @@ export function resolveModelRoute(
 
   // 1. Explicit agent/model request (must be authorized, healthy, and within ceiling).
   if (request.agent || request.model) {
-    const matched = findEntryForModelHint(eligible, request.agent, request.model, targetTier, specialty)
+    const matched = findEntryForModelHint(
+      eligible,
+      request.agent,
+      request.model,
+      targetTier,
+      specialty
+    )
     if (matched) {
       const exactMatch =
         (!request.agent || matched.agent === request.agent) &&
@@ -347,12 +239,31 @@ export function resolveModelRoute(
     isAgentAllowedByPolicy(policy, request.fallbackAgent) &&
     !(requiresTools && isBotToolsOffAgent(request.fallbackAgent))
   if (fallbackAgentOk && entries.length === 0) {
+    const fbModel = request.fallbackModel
+    const fbExcluded = Boolean(
+      fbModel && normalizedExcludes?.has(`${request.fallbackAgent}::${fbModel}`.toLowerCase())
+    )
+    const fbTier = fbModel
+      ? (request.fallbackModelTier ??
+        resolveModelClassification(request.fallbackAgent, fbModel, []).tier)
+      : undefined
+    const fbOverCeiling =
+      fbTier === 'excluded' ||
+      (fbTier !== undefined && compareRoutableTiers(fbTier, effectiveCeiling) > 0)
+    if (
+      fbOverCeiling &&
+      (request.budgetHardLocked === true ||
+        !request.actsForOwner ||
+        cappedByBudget ||
+        cappedByExternal)
+    ) {
+      throw new InvalidArgumentError(
+        `No authorized, healthy model within ${effectiveCeiling} ceiling is available for fallback while catalog is empty.`
+      )
+    }
     return {
       agent: request.fallbackAgent,
-      ...(request.fallbackModel &&
-      !normalizedExcludes?.has(`${request.fallbackAgent}::${request.fallbackModel}`.toLowerCase())
-        ? { model: request.fallbackModel }
-        : {}),
+      ...(fbModel && !fbExcluded && !fbOverCeiling ? { model: fbModel } : {}),
       ...(request.effort ? { effort: request.effort } : {}),
       tier: targetTier,
       ...(specialty ? { specialty } : {}),
@@ -361,8 +272,7 @@ export function resolveModelRoute(
       cappedByBudget,
       permissionStepDownRequired: false,
       warning:
-        warning ??
-        `Model catalog is empty; falling back to default agent ${request.fallbackAgent}.`
+        warning ?? `Model catalog is empty; falling back to default agent ${request.fallbackAgent}.`
     }
   }
   const bestRemaining = rankCandidates(eligible, specialty)[0]
@@ -379,8 +289,7 @@ export function resolveModelRoute(
       permissionStepDownRequired: permissionNeedsStepDown(bestRemaining.agent),
       ...(bestRemaining.note ? { note: bestRemaining.note } : {}),
       warning:
-        warning ??
-        `No healthy model matched tier "${targetTier}"; selected ${bestRemaining.key}.`
+        warning ?? `No healthy model matched tier "${targetTier}"; selected ${bestRemaining.key}.`
     }
   }
   throw new InvalidArgumentError(

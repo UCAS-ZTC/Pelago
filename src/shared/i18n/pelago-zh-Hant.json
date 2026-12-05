@@ -1713,6 +1713,73 @@
         "merge": "合併匯入",
         "replace": "全部替換"
       }
+    },
+    "finops": {
+      "title": "多模型成本與路由 FinOps",
+      "desc": "統計呼叫次數、Token 用量、訂閱配額權重，以及相較全量使用前沿模型的估算節省比例。",
+      "stripHint": "層級占比 · 成本節省 · 預算護欄",
+      "windowAria": "統計時間視窗",
+      "days7": "7 天",
+      "days30": "30 天",
+      "refreshAria": "重新整理 FinOps 統計",
+      "loading": "正在載入模型用量指標…",
+      "offline": "主機已離線，重新連線後可檢視模型 FinOps 指標。",
+      "upgradeRequired": "該遠端主機需要升級至 Pelago v0.0.4 或更新版本才能檢視模型 FinOps。",
+      "empty": "目前時間視窗內暫無路由模型用量記錄。Bot 完成對話或子任務後將自動彙總。",
+      "failoversBadge": "{{count}} 次限流切換",
+      "failoverNotice": "{{from}} 觸發配額限流，已自動無損切換至 {{to}}（{{tier}}）。",
+      "hardLockedBanner": "{{bot}} 已達硬預算上限（自動路由已鎖定為便宜檔）。",
+      "softWarnBanner": "{{bot}} 已超過軟預算提醒閾值。",
+      "savedUnits": "節省 {{units}}x",
+      "tierShare": "各層級呼叫占比",
+      "tierShareAria": "依模型層級堆疊的呼叫分佈圖",
+      "providerShare": "各來源呼叫排行",
+      "basis": {
+        "measured": "實測",
+        "estimated": "估算"
+      },
+      "kpi": {
+        "callsTokens": "呼叫 / Token",
+        "measuredCost": "API 成本",
+        "quotaSaved": "訂閱配額權重",
+        "savings": "較全前沿節省"
+      },
+      "tokensUnit": "Token",
+      "moreProviders": "另有 {{count}} 個來源",
+      "reason": {
+        "dailyHardUsd": "今日 ${{used}} / ${{cap}}",
+        "dailySoftUsd": "今日 ${{used}}（提醒線 ${{cap}}）",
+        "weeklyHardUsd": "本週 ${{used}} / ${{cap}}",
+        "weeklySoftUsd": "本週 ${{used}}（提醒線 ${{cap}}）",
+        "dailyHardQuota": "今日配額 {{used}}x / {{cap}}x",
+        "dailySoftQuota": "今日配額 {{used}}x（提醒線 {{cap}}x）"
+      }
+    },
+    "modelOverride": {
+      "title": "模型工具箱與預算",
+      "inheriting": "繼承上級策略",
+      "inheritOpt": "繼承上級",
+      "custom": "已自訂",
+      "agentCount": "{{count}} 個來源",
+      "mode": "路由模式",
+      "maxTier": "最高層級",
+      "externalCap": "外部訊息上限",
+      "dailySoftUsd": "日提醒 ($)",
+      "dailyHardUsd": "日鎖定 ($)",
+      "weeklyHardUsd": "週鎖定 ($)",
+      "dailyHardQuota": "日配額鎖定 (x)",
+      "restrictAgents": "限制可用模型來源",
+      "reset": "恢復繼承",
+      "apply": "套用策略",
+      "saved": "模型工具箱覆寫策略已儲存。",
+      "cleared": "已恢復繼承上級模型策略。",
+      "saveFailed": "儲存模型策略覆寫失敗。",
+      "perDaySummary": "${{usd}}/天",
+      "upgradeRequired": "該遠端主機需要升級至 Pelago v0.0.4 或更新版本才能編輯模型策略覆寫。",
+      "errEmptyAgents": "請至少選擇一個可用模型來源，或關閉「限制可用模型來源」。",
+      "errInvalidNumber": "預算閾值必須為允許範圍內的正數。",
+      "errSoftGtHard": "日提醒閾值不能高於日鎖定上限。",
+      "errDailyGtWeekly": "日鎖定上限不能高於週鎖定上限。"
     }
   },
   "browser": {

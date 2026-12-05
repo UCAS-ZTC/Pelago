@@ -164,14 +164,43 @@ export const PelagoTaskRuleSchema = lazyZodSchema(() =>
 export type PelagoTaskRule = z.infer<typeof PelagoTaskRuleSchema>
 
 export const PelagoModelBudgetSchema = lazyZodSchema(() =>
-  z.strictObject({
-    dailySoftUsd: z.number().finite().positive().max(100_000).optional(),
-    dailyHardUsd: z.number().finite().positive().max(100_000).optional(),
-    weeklySoftUsd: z.number().finite().positive().max(1_000_000).optional(),
-    weeklyHardUsd: z.number().finite().positive().max(1_000_000).optional(),
-    dailySoftQuotaUnits: z.number().finite().positive().max(1_000_000).optional(),
-    dailyHardQuotaUnits: z.number().finite().positive().max(1_000_000).optional()
-  })
+  z
+    .strictObject({
+      dailySoftUsd: z.number().finite().positive().max(100_000).optional(),
+      dailyHardUsd: z.number().finite().positive().max(100_000).optional(),
+      weeklySoftUsd: z.number().finite().positive().max(1_000_000).optional(),
+      weeklyHardUsd: z.number().finite().positive().max(1_000_000).optional(),
+      dailySoftQuotaUnits: z.number().finite().positive().max(1_000_000).optional(),
+      dailyHardQuotaUnits: z.number().finite().positive().max(1_000_000).optional()
+    })
+    .refine(
+      (b) =>
+        b.dailySoftUsd === undefined ||
+        b.dailyHardUsd === undefined ||
+        b.dailySoftUsd <= b.dailyHardUsd,
+      'dailySoftUsd must be <= dailyHardUsd.'
+    )
+    .refine(
+      (b) =>
+        b.weeklySoftUsd === undefined ||
+        b.weeklyHardUsd === undefined ||
+        b.weeklySoftUsd <= b.weeklyHardUsd,
+      'weeklySoftUsd must be <= weeklyHardUsd.'
+    )
+    .refine(
+      (b) =>
+        b.dailyHardUsd === undefined ||
+        b.weeklyHardUsd === undefined ||
+        b.dailyHardUsd <= b.weeklyHardUsd,
+      'dailyHardUsd must be <= weeklyHardUsd.'
+    )
+    .refine(
+      (b) =>
+        b.dailySoftQuotaUnits === undefined ||
+        b.dailyHardQuotaUnits === undefined ||
+        b.dailySoftQuotaUnits <= b.dailyHardQuotaUnits,
+      'dailySoftQuotaUnits must be <= dailyHardQuotaUnits.'
+    )
 )
 export type PelagoModelBudget = z.infer<typeof PelagoModelBudgetSchema>
 

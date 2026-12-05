@@ -322,5 +322,8 @@ export abstract class OrcaRuntimeWithBots extends OrcaRuntimeWithLinearCommands 
     this.pelagoOrg.dispose()
     await this.ztcEvents.dispose()
     this.botsDb.dispose()
+    void import('../bots/pelago-model-routing/pelago-model-ledger-store')
+      .then(({ closeHostModelLedgerStore }) => closeHostModelLedgerStore())
+      .catch(() => undefined)
   }
 }

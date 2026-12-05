@@ -4,6 +4,7 @@ import { mkdir, readFile, stat } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { runKeyedSerializedOperation } from '../../../shared/concurrency/keyed-serialized-operations'
 import { removeFileWithWindowsRetry } from '../../../shared/file-write/windows-retry-file-operations'
+import { CORRUPT_MODEL_POLICY_FAIL_CLOSED } from '../../../shared/ztc-bots/pelago-model-policy-resolution'
 import {
   PELAGO_MAX_OVERRIDES,
   PelagoModelClassificationOverrideSchema,
@@ -27,22 +28,15 @@ export const MODEL_POLICY_FILENAME = 'model-policy.json'
 const MAX_STORE_FILE_BYTES = 2 * 1024 * 1024
 
 /** Fail-closed fallback returned if `model-policy.json` exists on disk but cannot be parsed. */
-export const CORRUPT_POLICY_FAIL_CLOSED: PelagoModelPolicy = {
-  routingMode: 'fixed',
-  maxTier: 'economy',
-  externalMaxTier: 'economy'
-}
+export const CORRUPT_POLICY_FAIL_CLOSED: PelagoModelPolicy = CORRUPT_MODEL_POLICY_FAIL_CLOSED
 
 const fileQueues = new Map<string, Promise<void>>()
 const cleanedDirs = new Set<string>()
 
-function overridesPath(botsRoot: string = botsRootFolder()): string {
-  return join(ztcSharedBotsFolder(botsRoot), MODEL_OVERRIDES_FILENAME)
-}
-
-function companyPolicyPath(botsRoot: string = botsRootFolder()): string {
-  return join(ztcSharedBotsFolder(botsRoot), MODEL_POLICY_FILENAME)
-}
+const overridesPath = (botsRoot = botsRootFolder()) =>
+  join(ztcSharedBotsFolder(botsRoot), MODEL_OVERRIDES_FILENAME)
+const companyPolicyPath = (botsRoot = botsRootFolder()) =>
+  join(ztcSharedBotsFolder(botsRoot), MODEL_POLICY_FILENAME)
 
 function isEnoent(error: unknown): boolean {
   return Boolean(error && typeof error === 'object' && 'code' in error && error.code === 'ENOENT')
@@ -262,11 +256,12 @@ export async function importModelCatalogOverrides(
     await durableWriteJson(target, { version: 1, overrides: next })
     return next
   })
-  let policy: PelagoModelPolicy | null
-  if (input.policy !== undefined) {
-    if (mode === 'merge') {
-      const existing = (await readCompanyModelPolicy(botsRoot)) ?? {}
-      const mergedPolicy: PelagoModelPolicy = {
+  if (input.policy === undefined) {
+    return { overrides, policy: await readCompanyModelPolicy(botsRoot) }
+  }
+  const existing = mode === 'merge' ? ((await readCompanyModelPolicy(botsRoot)) ?? {}) : null
+  const nextPolicy: PelagoModelPolicy = existing
+    ? {
         ...existing,
         ...input.policy,
         ...(existing.tierChains || input.policy.tierChains
@@ -279,14 +274,8 @@ export async function importModelCatalogOverrides(
           ? { taskRules: { ...existing.taskRules, ...input.policy.taskRules } }
           : {})
       }
-      policy = await writeCompanyModelPolicy(mergedPolicy, botsRoot)
-    } else {
-      policy = await writeCompanyModelPolicy(input.policy, botsRoot)
-    }
-  } else {
-    policy = await readCompanyModelPolicy(botsRoot)
-  }
-  return { overrides, policy }
+    : input.policy
+  return { overrides, policy: await writeCompanyModelPolicy(nextPolicy, botsRoot) }
 }
 
 export async function readCompanyModelPolicy(
@@ -302,22 +291,22 @@ export async function readCompanyModelPolicy(
       const checked = PelagoModelPolicySchema.safeParse(JSON.parse(raw))
       if (!checked.success) {
         console.warn('[pelago-models] Corrupt model-policy.json; failing closed to economy/fixed.')
-        return { ...CORRUPT_POLICY_FAIL_CLOSED }
+        return CORRUPT_POLICY_FAIL_CLOSED
       }
       return checked.data
     } catch (error) {
       console.warn('[pelago-models] Could not read model-policy.json; failing closed:', error)
-      return { ...CORRUPT_POLICY_FAIL_CLOSED }
+      return CORRUPT_POLICY_FAIL_CLOSED
     }
   })
 }
 
-export async function writeCompanyModelPolicy(
+export const writeCompanyModelPolicy = (
   policy: PelagoModelPolicy | null,
-  botsRoot: string = botsRootFolder()
-): Promise<PelagoModelPolicy | null> {
-  const target = companyPolicyPath(botsRoot)
-  return runKeyedSerializedOperation(fileQueues, target, async () => {
+  botsRoot = botsRootFolder()
+): Promise<PelagoModelPolicy | null> =>
+  runKeyedSerializedOperation(fileQueues, companyPolicyPath(botsRoot), async () => {
+    const target = companyPolicyPath(botsRoot)
     if (policy === null) {
       await removeFileWithRetry(target)
       return null
@@ -326,4 +315,3 @@ export async function writeCompanyModelPolicy(
     await durableWriteJson(target, parsed)
     return parsed
   })
-}

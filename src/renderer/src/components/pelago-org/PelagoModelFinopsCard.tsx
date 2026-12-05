@@ -1,0 +1,239 @@
+// Multi-Model FinOps & Budget Guardrail card container embedded inside PelagoOrgPanel.
+import React, { useCallback, useEffect, useRef, useState } from 'react'
+import { Coins, Loader2, RefreshCw } from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { fetchPelagoModelFinopsSummary } from '@/components/settings/bots/ztc-shared/pelago-model-registry-client'
+import { useTranslate } from '@/i18n/use-translate'
+import { runWithFinally } from '@/lib/run-with-finally'
+import type { PelagoModelFinopsSummary } from '../../../../shared/ztc-bots/pelago-model-finops-types'
+import { PelagoModelFinopsBody } from './PelagoModelFinopsCharts'
+import type { PelagoOrgRpcTarget } from './pelago-org-client'
+
+type FetchErr = { kind: 'upgrade' } | { kind: 'raw'; message: string }
+
+function classifyErr(err: unknown): FetchErr {
+  const msg = err instanceof Error ? err.message : String(err)
+  return /method_not_found|unknown method/i.test(msg)
+    ? { kind: 'upgrade' }
+    : { kind: 'raw', message: msg }
+}
+
+export function PelagoModelFinopsCard({
+  target,
+  botNameById,
+  offline
+}: {
+  target: PelagoOrgRpcTarget
+  botNameById: ReadonlyMap<string, string>
+  offline?: boolean
+}): React.JSX.Element {
+  const t = useTranslate()
+  const [windowDays, setWindowDays] = useState<7 | 30>(7)
+  const [data, setData] = useState<PelagoModelFinopsSummary | null>(null)
+  const [refreshing, setRefreshing] = useState(false)
+  const [errState, setErrState] = useState<FetchErr | null>(null)
+  const mountedRef = useRef(true)
+  const seqRef = useRef(0)
+
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+    }
+  }, [])
+
+  const fetchSummary = useCallback(
+    async (days: 7 | 30, resetExisting: boolean) => {
+      if (offline) {
+        return
+      }
+      const seq = ++seqRef.current
+      if (resetExisting) {
+        setData(null)
+      }
+      setRefreshing(true)
+      setErrState(null)
+      await runWithFinally(
+        async () => {
+          try {
+            const res = await fetchPelagoModelFinopsSummary({ windowDays: days }, target)
+            if (mountedRef.current && seqRef.current === seq) {
+              setData(res)
+              setErrState(null)
+            }
+          } catch (err: unknown) {
+            if (mountedRef.current && seqRef.current === seq) {
+              setErrState(classifyErr(err))
+            }
+          }
+        },
+        () => {
+          if (mountedRef.current && seqRef.current === seq) {
+            setRefreshing(false)
+          }
+        }
+      )
+    },
+    [offline, target]
+  )
+
+  useEffect(() => {
+    if (offline) {
+      return
+    }
+    const seq = ++seqRef.current
+    let canceled = false
+    void fetchPelagoModelFinopsSummary({ windowDays }, target)
+      .then((res) => {
+        if (!canceled && mountedRef.current && seqRef.current === seq) {
+          setData(res)
+          setErrState(null)
+          setRefreshing(false)
+        }
+      })
+      .catch((err: unknown) => {
+        if (!canceled && mountedRef.current && seqRef.current === seq) {
+          setErrState(classifyErr(err))
+          setRefreshing(false)
+        }
+      })
+    return () => {
+      canceled = true
+    }
+  }, [offline, target, windowDays])
+
+  const isLoading = !offline && (refreshing || (!data && !errState))
+  const errorText = errState
+    ? errState.kind === 'upgrade'
+      ? t(
+          'ztc.finops.upgradeRequired',
+          'This remote host needs Pelago v0.0.4 or newer to view model FinOps.'
+        )
+      : errState.message
+    : null
+
+  return (
+    <Card size="sm">
+      <CardHeader>
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div className="space-y-0.5">
+            <div className="flex items-center gap-2">
+              <Coins className="size-4 text-muted-foreground" aria-hidden="true" />
+              <CardTitle>{t('ztc.finops.title', 'Multi-Model Cost & Routing FinOps')}</CardTitle>
+              {data && data.failoverCalls > 0 ? (
+                <Badge variant="outline">
+                  <span className="tabular-nums text-3xs">
+                    {t('ztc.finops.failoversBadge', '{{count}} failovers', {
+                      count: data.failoverCalls
+                    })}
+                  </span>
+                </Badge>
+              ) : null}
+            </div>
+            <CardDescription>
+              {t(
+                'ztc.finops.desc',
+                'Calls, tokens, subscription quota weight, and estimated savings vs running all tasks on Frontier.'
+              )}
+            </CardDescription>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <div
+              role="group"
+              aria-label={t('ztc.finops.windowAria', 'Time window')}
+              className="inline-flex rounded-md border border-border bg-background p-0.5"
+            >
+              {([7, 30] as const).map((days) => (
+                <button
+                  key={days}
+                  type="button"
+                  disabled={Boolean(offline)}
+                  aria-pressed={windowDays === days}
+                  onClick={() => {
+                    if (days !== windowDays) {
+                      setData(null)
+                      setErrState(null)
+                      setWindowDays(days)
+                    }
+                  }}
+                  className={
+                    windowDays === days
+                      ? 'rounded-sm bg-accent px-2 py-0.5 text-3xs font-medium text-accent-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring'
+                      : 'rounded-sm px-2 py-0.5 text-3xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring'
+                  }
+                >
+                  {days === 7 ? t('ztc.finops.days7', '7d') : t('ztc.finops.days30', '30d')}
+                </button>
+              ))}
+            </div>
+            <Button
+              type="button"
+              size="icon-xs"
+              variant="ghost"
+              disabled={isLoading || Boolean(offline)}
+              aria-label={t('ztc.finops.refreshAria', 'Refresh FinOps summary')}
+              onClick={() => void fetchSummary(windowDays, false)}
+            >
+              <RefreshCw
+                className={isLoading ? 'size-3.5 animate-spin' : 'size-3.5'}
+                aria-hidden="true"
+              />
+            </Button>
+          </div>
+        </div>
+      </CardHeader>
+
+      <CardContent>
+        {offline && !data ? (
+          <p className="rounded-md border border-dashed border-border/80 px-3 py-5 text-center text-xs text-muted-foreground">
+            {t('ztc.finops.offline', 'Host is offline. Reconnect to view model FinOps metrics.')}
+          </p>
+        ) : isLoading && !data ? (
+          <div className="flex items-center gap-2 py-6 text-xs text-muted-foreground">
+            <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+            <span>{t('ztc.finops.loading', 'Loading model usage metrics…')}</span>
+          </div>
+        ) : errorText && !data ? (
+          <div
+            role="alert"
+            className="flex items-center justify-between gap-2 rounded-lg border border-destructive/35 bg-destructive/8 px-3 py-2 text-xs text-[color-mix(in_srgb,var(--destructive)_82%,var(--foreground))]"
+          >
+            <span>{errorText}</span>
+            <Button
+              type="button"
+              size="xs"
+              variant="outline"
+              disabled={Boolean(offline)}
+              onClick={() => void fetchSummary(windowDays, true)}
+            >
+              {t('ztc.shared.retry', 'Retry')}
+            </Button>
+          </div>
+        ) : data ? (
+          <div className="space-y-3">
+            {errorText ? (
+              <div
+                role="alert"
+                className="flex items-center justify-between gap-2 rounded-md border border-destructive/35 bg-destructive/8 px-2.5 py-1.5 text-2xs text-[color-mix(in_srgb,var(--destructive)_82%,var(--foreground))]"
+              >
+                <span>{errorText}</span>
+                <Button
+                  type="button"
+                  size="xs"
+                  variant="outline"
+                  disabled={Boolean(offline)}
+                  onClick={() => void fetchSummary(windowDays, false)}
+                >
+                  {t('ztc.shared.retry', 'Retry')}
+                </Button>
+              </div>
+            ) : null}
+            <PelagoModelFinopsBody data={data} botNameById={botNameById} />
+          </div>
+        ) : null}
+      </CardContent>
+    </Card>
+  )
+}

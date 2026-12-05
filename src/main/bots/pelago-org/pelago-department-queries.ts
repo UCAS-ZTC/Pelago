@@ -8,6 +8,7 @@ import {
   type PelagoDepartmentKind,
   type PelagoDepartmentRecord
 } from '../../../shared/ztc-bots/pelago-department-schema'
+import { CORRUPT_MODEL_POLICY_FAIL_CLOSED } from '../../../shared/ztc-bots/pelago-model-policy-resolution'
 import {
   PelagoModelPolicySchema,
   type PelagoModelPolicy
@@ -89,9 +90,9 @@ function parseModelPolicy(raw: unknown): PelagoModelPolicy | null {
   }
   try {
     const parsed = PelagoModelPolicySchema.safeParse(JSON.parse(raw))
-    return parsed.success ? parsed.data : null
+    return parsed.success ? parsed.data : CORRUPT_MODEL_POLICY_FAIL_CLOSED
   } catch {
-    return null
+    return CORRUPT_MODEL_POLICY_FAIL_CLOSED
   }
 }
 

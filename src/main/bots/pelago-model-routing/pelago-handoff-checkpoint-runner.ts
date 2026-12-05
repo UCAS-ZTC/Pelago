@@ -1,0 +1,82 @@
+// Boot-time registration of Tier 3 semantic handoff checkpoint resolver and isolated tool-free CLI runner.
+import { randomUUID } from 'node:crypto'
+import { mkdir } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { isCustomAgentId } from '../../../shared/source-control/ai/generation/commit-message-agent-spec'
+import { LOCAL_COMMIT_MESSAGE_HOST_KEY } from '../../../shared/source-control/ai/generation/commit-message-host-key'
+import { registerPelagoHandoffCheckpointResolver } from '../../native-chat/agent-session-wire/operations/pelago-handoff-checkpoint-hook'
+import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
+import { runGenerationRequest } from '../../text-generation/agent-generation-request'
+import { resolveCommitMessageSettings } from '../../text-generation/commit-message-text-generation'
+import { prepareLocalCommitMessageAgentEnv } from '../../text-generation/execution/commit-message-agent-environment'
+import { spawnSourceControlAgent } from '../../text-generation/execution/source-control-agent-launch'
+import { cancelLocalGeneration } from '../../text-generation/execution/source-control-generation-lanes'
+import {
+  registerHandoffCheckpointRunner,
+  resolveSmartHandoffCheckpoint
+} from './pelago-handoff-checkpoint'
+import { readCompanyModelPolicy } from './pelago-model-registry-store'
+
+export function registerDefaultHandoffCheckpointHooks(runtime: OrcaRuntimeService): void {
+  registerPelagoHandoffCheckpointResolver(async (args) => {
+    const company = await readCompanyModelPolicy().catch(() => null)
+    if (company?.smartCheckpoint === false) {
+      return null
+    }
+    const hit = await resolveSmartHandoffCheckpoint({
+      ...args,
+      smartCheckpoint: company?.smartCheckpoint
+    })
+    return hit ? { formattedText: hit.formattedText } : null
+  })
+  registerHandoffCheckpointRunner(async (prompt, signal) => {
+    if (signal.aborted) {
+      return null
+    }
+    const settings = runtime.requireStore?.().getSettings()
+    if (!settings) {
+      return null
+    }
+    const resolved = resolveCommitMessageSettings(
+      settings,
+      LOCAL_COMMIT_MESSAGE_HOST_KEY,
+      'dictationCleanup'
+    )
+    if (!resolved.ok || isCustomAgentId(resolved.params.agentId)) {
+      return null
+    }
+    const prepared = await prepareLocalCommitMessageAgentEnv(resolved.params.agentId, undefined)
+    if (!prepared.ok || signal.aborted) {
+      return null
+    }
+    const cwd = join(tmpdir(), 'pelago-handoff-checkpoint')
+    const laneId = `pelago-ckpt-${randomUUID()}`
+    const onAbort = (): void => {
+      cancelLocalGeneration('dictation-cleanup', cwd, laneId)
+    }
+    signal.addEventListener('abort', onAbort, { once: true })
+    try {
+      await mkdir(cwd, { recursive: true })
+      const result = await runGenerationRequest({
+        params: resolved.params,
+        prompt,
+        target: { kind: 'local', cwd, laneId, ...(prepared.env ? { env: prepared.env } : {}) },
+        operation: 'dictation-cleanup',
+        spawnAgent: spawnSourceControlAgent,
+        shouldExecute: () => !signal.aborted
+      })
+      if (!result.success || !result.rawOutput.trim()) {
+        return null
+      }
+      const modelUsed = resolved.params.model
+        ? `${resolved.params.agentId}/${resolved.params.model}`
+        : resolved.params.agentId
+      return { text: result.rawOutput, modelUsed }
+    } catch {
+      return null
+    } finally {
+      signal.removeEventListener('abort', onAbort)
+    }
+  })
+}

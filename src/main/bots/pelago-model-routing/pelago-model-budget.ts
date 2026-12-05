@@ -1,0 +1,203 @@
+// Budget evaluation & cost calculation separating measured USD, estimated USD, local free, and quotaWeight.
+import type { BotAgent } from '../../../shared/bot-types'
+import type {
+  PelagoBotBudgetStatus,
+  PelagoCostBasis
+} from '../../../shared/ztc-bots/pelago-model-finops-types'
+import { resolveModelClassification } from '../../../shared/ztc-bots/pelago-model-registry-defaults'
+import type {
+  PelagoBillingKind,
+  PelagoModelBudget,
+  PelagoModelClassificationOverride,
+  PelagoModelPricing,
+  PelagoRoutableTier
+} from '../../../shared/ztc-bots/pelago-model-registry-schema'
+import {
+  MODEL_PRICING as CODEX_MODEL_PRICING,
+  normalizeModelForPricing
+} from '../../codex-usage/codex-model-pricing'
+import { getHostModelLedgerStore, type PelagoModelLedgerStore } from './pelago-model-ledger-store'
+
+export function evaluateBotBudgetStatus(
+  botId: string,
+  budget: PelagoModelBudget | undefined,
+  totals: { dailyUsd: number; weeklyUsd: number; dailyQuotaUnits: number },
+  botName?: string
+): PelagoBotBudgetStatus {
+  const reasons: string[] = []
+  let hardLocked = false
+  let softWarn = false
+
+  if (budget) {
+    if (budget.dailyHardUsd !== undefined && totals.dailyUsd >= budget.dailyHardUsd) {
+      hardLocked = true
+      reasons.push(`Daily spend $${totals.dailyUsd.toFixed(2)} >= hard cap $${budget.dailyHardUsd}`)
+    } else if (budget.dailySoftUsd !== undefined && totals.dailyUsd >= budget.dailySoftUsd) {
+      softWarn = true
+      reasons.push(
+        `Daily spend $${totals.dailyUsd.toFixed(2)} >= soft warn $${budget.dailySoftUsd}`
+      )
+    }
+    if (budget.weeklyHardUsd !== undefined && totals.weeklyUsd >= budget.weeklyHardUsd) {
+      hardLocked = true
+      reasons.push(
+        `Weekly spend $${totals.weeklyUsd.toFixed(2)} >= hard cap $${budget.weeklyHardUsd}`
+      )
+    } else if (budget.weeklySoftUsd !== undefined && totals.weeklyUsd >= budget.weeklySoftUsd) {
+      softWarn = true
+      reasons.push(
+        `Weekly spend $${totals.weeklyUsd.toFixed(2)} >= soft warn $${budget.weeklySoftUsd}`
+      )
+    }
+    if (
+      budget.dailyHardQuotaUnits !== undefined &&
+      totals.dailyQuotaUnits >= budget.dailyHardQuotaUnits
+    ) {
+      hardLocked = true
+      reasons.push(
+        `Daily quota ${totals.dailyQuotaUnits}u >= hard cap ${budget.dailyHardQuotaUnits}u`
+      )
+    } else if (
+      budget.dailySoftQuotaUnits !== undefined &&
+      totals.dailyQuotaUnits >= budget.dailySoftQuotaUnits
+    ) {
+      softWarn = true
+      reasons.push(
+        `Daily quota ${totals.dailyQuotaUnits}u >= soft warn ${budget.dailySoftQuotaUnits}u`
+      )
+    }
+  }
+
+  return {
+    botId,
+    ...(botName ? { botName } : {}),
+    level: hardLocked ? 'hard_locked' : softWarn ? 'soft_warn' : 'ok',
+    hardLocked,
+    dailyUsd: totals.dailyUsd,
+    weeklyUsd: totals.weeklyUsd,
+    dailyQuotaUnits: totals.dailyQuotaUnits,
+    ...(budget?.dailySoftUsd !== undefined ? { dailySoftUsd: budget.dailySoftUsd } : {}),
+    ...(budget?.dailyHardUsd !== undefined ? { dailyHardUsd: budget.dailyHardUsd } : {}),
+    ...(budget?.weeklySoftUsd !== undefined ? { weeklySoftUsd: budget.weeklySoftUsd } : {}),
+    ...(budget?.weeklyHardUsd !== undefined ? { weeklyHardUsd: budget.weeklyHardUsd } : {}),
+    ...(budget?.dailySoftQuotaUnits !== undefined
+      ? { dailySoftQuotaUnits: budget.dailySoftQuotaUnits }
+      : {}),
+    ...(budget?.dailyHardQuotaUnits !== undefined
+      ? { dailyHardQuotaUnits: budget.dailyHardQuotaUnits }
+      : {}),
+    reasons
+  }
+}
+
+function measuredPricingFor(agent: BotAgent, modelId: string): PelagoModelPricing | undefined {
+  const lower = modelId.trim().toLowerCase()
+  const bare = lower.includes('/') ? lower.slice(lower.lastIndexOf('/') + 1) : lower
+  const normalized = normalizeModelForPricing(bare) ?? bare
+  if (agent === 'codex' || normalized.startsWith('gpt-5') || normalized.startsWith('gpt-6')) {
+    const exact = CODEX_MODEL_PRICING[normalized] ?? CODEX_MODEL_PRICING[bare]
+    if (exact) {
+      return {
+        inputPer1MUsd: exact.input,
+        outputPer1MUsd: exact.output,
+        cacheReadPer1MUsd: exact.cachedInput
+      }
+    }
+  }
+  return undefined
+}
+
+export function computeUsageEventCost(input: {
+  agent: BotAgent
+  model?: string
+  tierOverride?: PelagoRoutableTier
+  overrides: readonly PelagoModelClassificationOverride[]
+  inputTokens: number
+  outputTokens: number
+  cacheReadTokens?: number
+  reportedCostUsd?: number
+  /** True when token counts came from char-length heuristics rather than API telemetry. */
+  tokensEstimated?: boolean
+}): {
+  tier: PelagoRoutableTier
+  billingKind: PelagoBillingKind
+  quotaWeight: number
+  costUsd: number
+  costBasis: PelagoCostBasis
+} {
+  const modelId = input.model?.trim() || 'default'
+  const cls = resolveModelClassification(input.agent, modelId, input.overrides)
+  const tier: PelagoRoutableTier =
+    input.tierOverride ?? (cls.tier === 'excluded' ? 'balanced' : cls.tier)
+
+  if (
+    typeof input.reportedCostUsd === 'number' &&
+    Number.isFinite(input.reportedCostUsd) &&
+    input.reportedCostUsd >= 0
+  ) {
+    return {
+      tier,
+      billingKind: cls.billingKind,
+      quotaWeight: cls.quotaWeight,
+      costUsd: input.reportedCostUsd,
+      costBasis: cls.billingKind === 'local' && input.reportedCostUsd === 0 ? 'free' : 'measured'
+    }
+  }
+  if (cls.billingKind === 'local') {
+    return { tier, billingKind: 'local', quotaWeight: 0, costUsd: 0, costBasis: 'free' }
+  }
+  const inTok = Math.max(0, Number.isFinite(input.inputTokens) ? input.inputTokens : 0)
+  const outTok = Math.max(0, Number.isFinite(input.outputTokens) ? input.outputTokens : 0)
+  const cacheTok = Math.max(
+    0,
+    Number.isFinite(input.cacheReadTokens) ? (input.cacheReadTokens ?? 0) : 0
+  )
+  const measured =
+    cls.pricingSource !== 'user' ? measuredPricingFor(input.agent, modelId) : undefined
+  const pricing = measured ?? cls.pricing
+  if (!pricing) {
+    return {
+      tier,
+      billingKind: cls.billingKind,
+      quotaWeight: cls.quotaWeight,
+      costUsd: 0,
+      costBasis: 'estimated'
+    }
+  }
+  const usd =
+    (inTok / 1_000_000) * pricing.inputPer1MUsd +
+    (outTok / 1_000_000) * pricing.outputPer1MUsd +
+    (cacheTok / 1_000_000) * (pricing.cacheReadPer1MUsd ?? pricing.inputPer1MUsd * 0.2)
+  return {
+    tier,
+    billingKind: cls.billingKind,
+    quotaWeight: cls.quotaWeight,
+    costUsd: Math.round(usd * 100_000) / 100_000,
+    costBasis: measured && !input.tokensEstimated ? 'measured' : 'estimated'
+  }
+}
+
+export function isBotBudgetHardLocked(
+  botId: string,
+  budget: PelagoModelBudget | undefined,
+  ledger?: PelagoModelLedgerStore
+): boolean {
+  if (!budget) {
+    return false
+  }
+  const hasHard =
+    budget.dailyHardUsd !== undefined ||
+    budget.weeklyHardUsd !== undefined ||
+    budget.dailyHardQuotaUnits !== undefined
+  if (!hasHard) {
+    return false
+  }
+  try {
+    const store = ledger ?? getHostModelLedgerStore()
+    const totals = store.readBotSpendTotals(botId)
+    return evaluateBotBudgetStatus(botId, budget, totals).hardLocked
+  } catch {
+    // Fail closed to economy whenever a hard cap is configured but the ledger cannot be read.
+    return true
+  }
+}

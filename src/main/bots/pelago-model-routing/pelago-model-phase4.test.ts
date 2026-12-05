@@ -1,0 +1,475 @@
+// Invariant tests for Pelago Phase 4: SQLite ledger, FinOps aggregation, budget guardrails,
+// Tier 3 rolling semantic checkpoints (12s timeout fallback + redaction + cache), and quota failover.
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import {
+  CORRUPT_MODEL_POLICY_FAIL_CLOSED,
+  resolveEffectiveModelPolicy
+} from '../../../shared/ztc-bots/pelago-model-policy-resolution'
+import { PelagoModelBudgetSchema } from '../../../shared/ztc-bots/pelago-model-registry-schema'
+import {
+  formatCheckpointForHandoff,
+  parseCheckpointSummaryJson,
+  resolveSmartHandoffCheckpoint,
+  shouldGenerateSmartCheckpoint
+} from './pelago-handoff-checkpoint'
+import {
+  computeUsageEventCost,
+  evaluateBotBudgetStatus,
+  isBotBudgetHardLocked
+} from './pelago-model-budget'
+import { PelagoModelLedgerStore } from './pelago-model-ledger-store'
+import { resolveModelRoute } from './pelago-model-router'
+import {
+  canTriggerQuotaFailover,
+  isRateLimitFailureText,
+  MAX_FAILOVER_PER_TURN,
+  recordQuotaFailoverAttempt,
+  resetQuotaFailoverForTest
+} from './pelago-quota-failover'
+
+const stores: PelagoModelLedgerStore[] = []
+function memLedger(): PelagoModelLedgerStore {
+  const s = PelagoModelLedgerStore.open(':memory:')
+  stores.push(s)
+  return s
+}
+
+afterEach(() => {
+  resetQuotaFailoverForTest()
+  while (stores.length > 0) {
+    stores.pop()!.close()
+  }
+})
+
+describe('PelagoModelLedgerStore & FinOps aggregation', () => {
+  it('records usage idempotently, separates measured/estimated/free costs, and computes savings vs frontier', () => {
+    const store = memLedger()
+    const now = 1_750_000_000_000
+
+    expect(
+      store.recordUsageEvent({
+        id: 'evt-1',
+        botId: 'bot-1',
+        deptId: 'dept-eng',
+        sessionId: 's-1',
+        agent: 'antigravity',
+        model: 'gemini-2.5-flash',
+        tier: 'economy',
+        billingKind: 'subscription',
+        quotaWeight: 0.5,
+        inputTokens: 100_000,
+        outputTokens: 20_000,
+        costUsd: 0.08,
+        costBasis: 'estimated',
+        routingSource: 'bot-self',
+        createdAt: now - 1_000
+      })
+    ).toBe(true)
+    // Duplicate ID must be ignored (idempotent insert).
+    expect(
+      store.recordUsageEvent({
+        id: 'evt-1',
+        botId: 'bot-1',
+        sessionId: 's-1',
+        agent: 'antigravity',
+        tier: 'economy',
+        billingKind: 'subscription',
+        quotaWeight: 0.5,
+        inputTokens: 100_000,
+        outputTokens: 20_000,
+        costUsd: 0.08,
+        costBasis: 'estimated',
+        routingSource: 'bot-self',
+        createdAt: now - 1_000
+      })
+    ).toBe(false)
+
+    store.recordUsageEvent({
+      id: 'evt-2',
+      botId: 'bot-1',
+      deptId: 'dept-eng',
+      sessionId: 's-1',
+      agent: 'codex',
+      model: 'gpt-5.4',
+      tier: 'frontier',
+      billingKind: 'api',
+      quotaWeight: 4,
+      inputTokens: 10_000,
+      outputTokens: 5_000,
+      costUsd: 0.5,
+      costBasis: 'measured',
+      routingSource: 'failover',
+      createdAt: now - 500
+    })
+
+    store.recordUsageEvent({
+      id: 'evt-3',
+      botId: 'bot-2',
+      deptId: 'dept-ops',
+      sessionId: 's-2',
+      agent: 'opencode',
+      model: 'ollama/qwen3:8b',
+      tier: 'economy',
+      billingKind: 'local',
+      quotaWeight: 0,
+      inputTokens: 50_000,
+      outputTokens: 10_000,
+      costUsd: 0,
+      costBasis: 'free',
+      routingSource: 'policy',
+      createdAt: now - 200
+    })
+
+    // Expired event outside 7-day window
+    store.recordUsageEvent({
+      id: 'evt-old',
+      botId: 'bot-1',
+      sessionId: 's-0',
+      agent: 'claude',
+      tier: 'balanced',
+      billingKind: 'api',
+      quotaWeight: 1,
+      inputTokens: 1_000,
+      outputTokens: 1_000,
+      costUsd: 9.99,
+      costBasis: 'measured',
+      routingSource: 'user',
+      createdAt: now - 40 * 24 * 60 * 60 * 1000
+    })
+
+    const summary = store.summarizeUsage({ windowDays: 7, now })
+    expect(summary.totalCalls).toBe(3)
+    expect(summary.measuredCostUsd).toBe(0.5)
+    expect(summary.estimatedCostUsd).toBe(0.08)
+    expect(summary.totalQuotaUnits).toBe(0.5)
+    expect(summary.savedQuotaUnits).toBe(4.5)
+    expect(summary.failoverCalls).toBe(1)
+    expect(summary.estimatedSavingsPercent).toBeGreaterThan(50)
+
+    const engOnly = store.summarizeUsage({ windowDays: 7, deptId: 'dept-eng', now })
+    expect(engOnly.totalCalls).toBe(2)
+
+    const totals = store.readBotSpendTotals('bot-1', now)
+    expect(totals.dailyUsd).toBeCloseTo(0.58, 3)
+    expect(totals.dailyQuotaUnits).toBe(0.5)
+  })
+
+  it('prunes checkpoints >30d and usage >90d', () => {
+    const store = memLedger()
+    const now = 1_800_000_000_000
+    store.saveHandoffCheckpoint({
+      sessionId: 's-old',
+      epoch: 'root',
+      throughSequence: 10,
+      summary: {
+        goals: ['g'],
+        decisions: [],
+        modifiedFiles: [],
+        openTodos: [],
+        constraints: [],
+        latestState: 'ok'
+      },
+      modelUsed: 'flash',
+      createdAt: now - 35 * 24 * 60 * 60 * 1000
+    })
+    store.pruneExpired(now, true)
+    expect(store.getHandoffCheckpoint('s-old', 'root', 10)).toBeNull()
+  })
+})
+
+describe('budget guardrails & cost basis calculation', () => {
+  it('transitions ok -> soft_warn -> hard_locked across USD and subscription quota caps', () => {
+    const budget = {
+      dailySoftUsd: 5,
+      dailyHardUsd: 10,
+      dailySoftQuotaUnits: 20,
+      dailyHardQuotaUnits: 40
+    }
+    expect(
+      evaluateBotBudgetStatus('b1', budget, { dailyUsd: 2, weeklyUsd: 2, dailyQuotaUnits: 5 }).level
+    ).toBe('ok')
+    expect(
+      evaluateBotBudgetStatus('b1', budget, { dailyUsd: 6, weeklyUsd: 6, dailyQuotaUnits: 5 }).level
+    ).toBe('soft_warn')
+    const hardUsd = evaluateBotBudgetStatus('b1', budget, {
+      dailyUsd: 10,
+      weeklyUsd: 10,
+      dailyQuotaUnits: 5
+    })
+    expect(hardUsd.level).toBe('hard_locked')
+    expect(hardUsd.hardLocked).toBe(true)
+
+    const hardQuota = evaluateBotBudgetStatus('b1', budget, {
+      dailyUsd: 0,
+      weeklyUsd: 0,
+      dailyQuotaUnits: 42
+    })
+    expect(hardQuota.hardLocked).toBe(true)
+  })
+
+  it('marks local Ollama models free and respects explicit reportedCostUsd as measured', () => {
+    const local = computeUsageEventCost({
+      agent: 'opencode',
+      model: 'ollama/qwen3:8b',
+      overrides: [],
+      inputTokens: 50_000,
+      outputTokens: 10_000
+    })
+    expect(local.costBasis).toBe('free')
+    expect(local.costUsd).toBe(0)
+    expect(local.quotaWeight).toBe(0)
+
+    const measured = computeUsageEventCost({
+      agent: 'claude',
+      model: 'claude-sonnet-4-6',
+      overrides: [],
+      inputTokens: 1_000,
+      outputTokens: 500,
+      reportedCostUsd: 0.123
+    })
+    expect(measured.costBasis).toBe('measured')
+    expect(measured.costUsd).toBe(0.123)
+  })
+})
+
+describe('Tier 3 smart handoff checkpoint (redaction, caching, 12s timeout fallback)', () => {
+  it('enforces trigger thresholds & caches parsed summaries', async () => {
+    expect(
+      shouldGenerateSmartCheckpoint({
+        isDelta: true,
+        truncated: true,
+        messageCount: 100,
+        excerptChars: 50_000
+      })
+    ).toBe(false)
+    expect(
+      shouldGenerateSmartCheckpoint({
+        isDelta: false,
+        truncated: false,
+        messageCount: 10,
+        excerptChars: 2_000
+      })
+    ).toBe(false)
+    expect(
+      shouldGenerateSmartCheckpoint({
+        isDelta: false,
+        truncated: true,
+        messageCount: 12,
+        excerptChars: 5_000
+      })
+    ).toBe(true)
+
+    const ledger = memLedger()
+    const runner = vi.fn(async (prompt: string) => {
+      // Secret in transcript must be redacted BEFORE reaching the summarizer model.
+      expect(prompt).not.toContain('sk-ant-api03-SECRETTOKEN1234567890ABCDEF')
+      return {
+        modelUsed: 'gemini-2.5-flash',
+        text: JSON.stringify({
+          goals: ['Ship v0.0.4'],
+          decisions: ['Use SQLite WAL ledger'],
+          modifiedFiles: ['src/a.ts'],
+          openTodos: ['Run CDP screenshot'],
+          constraints: ['Keep main releasable'],
+          latestState: 'Phase 4 implemented with token ghp_1234567890abcdefghijklmnopqrstuvwx'
+        })
+      }
+    })
+
+    const first = await resolveSmartHandoffCheckpoint({
+      sessionId: 'sess-1',
+      epoch: 'root',
+      throughSequence: 88,
+      isDelta: false,
+      truncated: true,
+      messageCount: 55,
+      excerptText: 'User passed sk-ant-api03-SECRETTOKEN1234567890ABCDEF earlier.',
+      modifiedFiles: ['src/b.ts'],
+      runner,
+      ledger
+    })
+    expect(first).not.toBeNull()
+    expect(first?.fromCache).toBe(false)
+    expect(first?.summary.modifiedFiles).toEqual(['src/b.ts', 'src/a.ts'])
+    expect(first?.formattedText).not.toContain('ghp_1234567890abcdefghijklmnopqrstuvwx')
+    expect(runner).toHaveBeenCalledTimes(1)
+
+    const second = await resolveSmartHandoffCheckpoint({
+      sessionId: 'sess-1',
+      epoch: 'root',
+      throughSequence: 88,
+      isDelta: false,
+      truncated: true,
+      messageCount: 55,
+      excerptText: 'ignored because cached',
+      modifiedFiles: [],
+      runner,
+      ledger
+    })
+    expect(second?.fromCache).toBe(true)
+    expect(runner).toHaveBeenCalledTimes(1)
+  })
+
+  it('gracefully returns null on timeout or malformed JSON (Tier 2 fallback)', async () => {
+    const ledger = memLedger()
+    const slowRunner = (_prompt: string, signal: AbortSignal) =>
+      new Promise<{ text: string; modelUsed: string } | null>((resolve) => {
+        const timer = setTimeout(() => resolve({ text: '{}', modelUsed: 'slow' }), 5_000)
+        signal.addEventListener('abort', () => {
+          clearTimeout(timer)
+          resolve(null)
+        })
+      })
+    const timedOut = await resolveSmartHandoffCheckpoint({
+      sessionId: 'sess-timeout',
+      epoch: 'root',
+      throughSequence: 5,
+      isDelta: false,
+      truncated: true,
+      messageCount: 60,
+      excerptText: 'long chat',
+      modifiedFiles: [],
+      timeoutMs: 60,
+      runner: slowRunner,
+      ledger
+    })
+    expect(timedOut).toBeNull()
+    expect(parseCheckpointSummaryJson('not json at all')).toBeNull()
+    expect(
+      formatCheckpointForHandoff(
+        {
+          goals: ['g1'],
+          decisions: [],
+          modifiedFiles: [],
+          openTodos: [],
+          constraints: [],
+          latestState: 'done'
+        },
+        'flash'
+      )
+    ).toContain('Pelago Semantic Handoff Checkpoint')
+  })
+})
+
+describe('quota failover detection & sliding limit', () => {
+  it('detects 429/rate-limit messages and caps failovers at MAX_FAILOVER_PER_TURN = 2', () => {
+    expect(MAX_FAILOVER_PER_TURN).toBe(2)
+    expect(isRateLimitFailureText('HTTP 429 Too Many Requests')).toBe(true)
+    expect(isRateLimitFailureText('usageLimitReached for provider')).toBe(true)
+    expect(isRateLimitFailureText('SyntaxError: unexpected token')).toBe(false)
+    // Bare `429` (line numbers, ports, counts) must not false-trigger quota failover.
+    expect(isRateLimitFailureText('Error at src/app.ts:429')).toBe(false)
+    expect(isRateLimitFailureText('status: 429')).toBe(true)
+
+    expect(canTriggerQuotaFailover('s-f', 0)).toEqual({ allowed: true, attempt: 1 })
+    recordQuotaFailoverAttempt('s-f', 0)
+    expect(canTriggerQuotaFailover('s-f', 1000)).toEqual({ allowed: true, attempt: 2 })
+    recordQuotaFailoverAttempt('s-f', 1000)
+    expect(canTriggerQuotaFailover('s-f', 2000).allowed).toBe(false)
+    expect(canTriggerQuotaFailover('s-f', 15 * 60 * 1000 + 10).allowed).toBe(true)
+  })
+})
+
+describe('Phase 4 Pro-audit security & FinOps invariants', () => {
+  it('labels Codex/GPT-5 char-estimated tokens as estimated, never measured', () => {
+    const est = computeUsageEventCost({
+      agent: 'codex',
+      model: 'gpt-5.4',
+      overrides: [],
+      inputTokens: 10_000,
+      outputTokens: 2_000,
+      tokensEstimated: true
+    })
+    expect(est.costBasis).toBe('estimated')
+    expect(est.costUsd).toBeGreaterThan(0)
+  })
+
+  it('reports zero USD and quota savings when 100% of calls ran on frontier tier', () => {
+    const store = memLedger()
+    const now = Date.now()
+    store.recordUsageEvent({
+      id: 'f-1',
+      botId: 'b1',
+      deptId: null,
+      sessionId: 's1',
+      agent: 'codex',
+      model: 'gpt-5.4',
+      tier: 'frontier',
+      billingKind: 'subscription',
+      quotaWeight: 4,
+      inputTokens: 100_000,
+      outputTokens: 20_000,
+      cacheReadTokens: 0,
+      costUsd: 0.55,
+      costBasis: 'estimated',
+      routingSource: 'user',
+      createdAt: now
+    })
+    const summary = store.summarizeUsage({ windowDays: Number.NaN, now })
+    expect(summary.windowDays).toBe(7)
+    expect(summary.estimatedSavingsUsd).toBe(0)
+    expect(summary.estimatedSavingsPercent).toBe(0)
+    expect(summary.savedQuotaUnits).toBe(0)
+  })
+
+  it('fails closed on closed ledger hard-lock, empty-catalog frontier fallback, and corrupt policy', () => {
+    const store = PelagoModelLedgerStore.open(':memory:')
+    store.close()
+    expect(store.isClosed).toBe(true)
+    expect(isBotBudgetHardLocked('b1', { dailyHardUsd: 10 }, store)).toBe(true)
+    expect(store.summarizeUsage({ windowDays: 7 }).totalCalls).toBe(0)
+
+    const effective = resolveEffectiveModelPolicy({
+      company: CORRUPT_MODEL_POLICY_FAIL_CLOSED,
+      departmentChain: [],
+      bot: { inheritParent: false, routingMode: 'autonomous', maxTier: 'frontier' }
+    })
+    expect(effective.routingMode).toBe('fixed')
+    expect(effective.maxTier).toBe('economy')
+    expect(effective.externalMaxTier).toBe('economy')
+
+    expect(() =>
+      resolveModelRoute(
+        {
+          tier: 'economy',
+          actsForOwner: true,
+          budgetHardLocked: true,
+          fallbackAgent: 'claude',
+          fallbackModel: 'claude-opus-4-6'
+        },
+        resolveEffectiveModelPolicy({ company: null, departmentChain: [], bot: null }),
+        []
+      )
+    ).toThrow()
+
+    expect(PelagoModelBudgetSchema.safeParse({ dailySoftUsd: 20, dailyHardUsd: 10 }).success).toBe(
+      false
+    )
+    expect(PelagoModelBudgetSchema.safeParse({ dailyHardUsd: 50, weeklyHardUsd: 30 }).success).toBe(
+      false
+    )
+  })
+
+  it('parses balanced JSON amidst prose braces, redacts JWT/AIza, and keeps deterministic files first', async () => {
+    const prose =
+      'Here is {context} notes: {"goals":["g"],"decisions":[],"modifiedFiles":["h1.ts","h2.ts","h3.ts","h4.ts","h5.ts","h6.ts","h7.ts","h8.ts"],"openTodos":[],"constraints":[],"latestState":"tok AIzaSyD12345678901234567890123456789012"} trailing {ok}'
+    const parsed = parseCheckpointSummaryJson(prose)
+    expect(parsed).not.toBeNull()
+    expect(parsed?.latestState).not.toContain('AIzaSyD')
+
+    const ledger = memLedger()
+    const res = await resolveSmartHandoffCheckpoint({
+      sessionId: 'sess-det',
+      epoch: 'root',
+      throughSequence: 12,
+      isDelta: false,
+      truncated: true,
+      messageCount: 50,
+      excerptText: 'chat',
+      modifiedFiles: ['MEMORY.md', 'src/real.ts'],
+      runner: async () => ({ modelUsed: 'flash', text: prose }),
+      ledger
+    })
+    expect(res?.summary.modifiedFiles.slice(0, 2)).toEqual(['MEMORY.md', 'src/real.ts'])
+  })
+})

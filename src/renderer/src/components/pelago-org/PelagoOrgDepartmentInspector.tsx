@@ -34,6 +34,7 @@ import {
   DepartmentMemberChipPicker
 } from './PelagoDepartmentFormControls'
 import { PelagoDepartmentMemoryTab } from './PelagoDepartmentMemoryTab'
+import { PelagoModelPolicyOverrideSection } from './PelagoModelPolicyOverrideSection'
 import {
   deletePelagoDepartment,
   syncPelagoDepartmentChannelRpc,
@@ -388,6 +389,16 @@ export function PelagoOrgDepartmentInspector({
                 }
               />
             </form>
+            <div className="mt-3">
+              <PelagoModelPolicyOverrideSection
+                scope="department"
+                deptId={department.deptId}
+                initialPolicy={department.modelPolicy}
+                target={target}
+                disabled={saving}
+                onSaved={() => onChanged()}
+              />
+            </div>
           </TabsContent>
 
           <TabsContent value="memory">

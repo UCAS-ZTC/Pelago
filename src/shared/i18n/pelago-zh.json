@@ -1713,6 +1713,73 @@
         "merge": "合并导入",
         "replace": "全部替换"
       }
+    },
+    "finops": {
+      "title": "多模型成本与路由 FinOps",
+      "desc": "统计调用次数、Token 用量、订阅配额权重，以及相比全量使用前沿模型的估算节省比例。",
+      "stripHint": "层级占比 · 成本节省 · 预算护栏",
+      "windowAria": "统计时间窗口",
+      "days7": "7 天",
+      "days30": "30 天",
+      "refreshAria": "刷新 FinOps 统计",
+      "loading": "正在加载模型用量指标…",
+      "offline": "主机已离线，重新连接后可查看模型 FinOps 指标。",
+      "upgradeRequired": "该远程主机需要升级至 Pelago v0.0.4 或更高版本才能查看模型 FinOps。",
+      "empty": "当前时间窗口内暂无路由模型用量记录。Bot 完成对话或子任务后将自动汇总。",
+      "failoversBadge": "{{count}} 次限流切换",
+      "failoverNotice": "{{from}} 触发配额限流，已自动无损切换至 {{to}}（{{tier}}）。",
+      "hardLockedBanner": "{{bot}} 已达硬预算上限（自动路由已锁定为便宜档）。",
+      "softWarnBanner": "{{bot}} 已超过软预算提醒阈值。",
+      "savedUnits": "节省 {{units}}x",
+      "tierShare": "各层级调用占比",
+      "tierShareAria": "按模型层级堆叠的调用分布图",
+      "providerShare": "各来源调用排行",
+      "basis": {
+        "measured": "实测",
+        "estimated": "估算"
+      },
+      "kpi": {
+        "callsTokens": "调用 / Token",
+        "measuredCost": "API 成本",
+        "quotaSaved": "订阅配额权重",
+        "savings": "较全前沿节省"
+      },
+      "tokensUnit": "Token",
+      "moreProviders": "另有 {{count}} 个来源",
+      "reason": {
+        "dailyHardUsd": "今日 ${{used}} / ${{cap}}",
+        "dailySoftUsd": "今日 ${{used}}（提醒线 ${{cap}}）",
+        "weeklyHardUsd": "本周 ${{used}} / ${{cap}}",
+        "weeklySoftUsd": "本周 ${{used}}（提醒线 ${{cap}}）",
+        "dailyHardQuota": "今日配额 {{used}}x / {{cap}}x",
+        "dailySoftQuota": "今日配额 {{used}}x（提醒线 {{cap}}x）"
+      }
+    },
+    "modelOverride": {
+      "title": "模型工具箱与预算",
+      "inheriting": "继承上级策略",
+      "inheritOpt": "继承上级",
+      "custom": "已自定义",
+      "agentCount": "{{count}} 个来源",
+      "mode": "路由模式",
+      "maxTier": "最高层级",
+      "externalCap": "外部消息上限",
+      "dailySoftUsd": "日提醒 ($)",
+      "dailyHardUsd": "日锁定 ($)",
+      "weeklyHardUsd": "周锁定 ($)",
+      "dailyHardQuota": "日配额锁定 (x)",
+      "restrictAgents": "限制可用模型来源",
+      "reset": "恢复继承",
+      "apply": "应用策略",
+      "saved": "模型工具箱覆盖策略已保存。",
+      "cleared": "已恢复继承上级模型策略。",
+      "saveFailed": "保存模型策略覆盖失败。",
+      "perDaySummary": "${{usd}}/天",
+      "upgradeRequired": "该远程主机需要升级至 Pelago v0.0.4 或更高版本才能编辑模型策略覆盖。",
+      "errEmptyAgents": "请至少选择一个可用模型来源，或关闭“限制可用模型来源”。",
+      "errInvalidNumber": "预算阈值必须为允许范围内的正数。",
+      "errSoftGtHard": "日提醒阈值不能高于日锁定上限。",
+      "errDailyGtWeekly": "日锁定上限不能高于周锁定上限。"
     }
   },
   "browser": {

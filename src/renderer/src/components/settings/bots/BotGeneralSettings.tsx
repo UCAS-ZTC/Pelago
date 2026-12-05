@@ -1,7 +1,11 @@
 // A bot's general settings, one subpage each: its agent and model, and its permissions.
+import { useMemo } from 'react'
 import { Check } from 'lucide-react'
 import { toast } from 'sonner'
 import { useConfirmBotAgentSwitch } from '@/components/bots/bot-home-chat-confirm'
+import { PelagoModelPolicyOverrideSection } from '@/components/pelago-org/PelagoModelPolicyOverrideSection'
+import { botHostTarget } from '@/lib/bot-hosts'
+import { useBotHostOffline } from '@/lib/bot-host-views'
 import { isBotToolsOffAgent } from '../../../../../shared/bots/pelago-bot-agent-capabilities'
 import { useBotAgentMenu } from '@/components/bots/use-bot-agent-choices'
 import { BotAgentLaunchPicker, type BotAgentSetup } from '@/components/bots/BotAgentLaunchPicker'
@@ -41,6 +45,8 @@ export function BotAgentSettings({ bot, update }: { bot: Bot; update: Update }):
   const worktreeId = folderWorkspaceKey(bot.folderWorkspaceId)
   const defaultModelHint = useBotSettingsModel(bot, worktreeId)
   const confirmAgentSwitch = useConfirmBotAgentSwitch()
+  const hostTarget = useMemo(() => botHostTarget(bot.hostId), [bot.hostId])
+  const hostOffline = useBotHostOffline(bot.hostId)
   // The permission has its own subpage; the picker sets the agent and what it runs on.
   const setAgentSetup = async ({ agent, launch }: BotAgentSetup): Promise<void> => {
     if (agent === bot.agent) {
@@ -74,33 +80,42 @@ export function BotAgentSettings({ bot, update }: { bot: Bot; update: Update }):
     await openBotChat(bot).catch((error: unknown) => toast.error(botErrorMessage(error)))
   }
   return (
-    <SettingsInsetGroup>
-      <div className="flex flex-col gap-2 px-3 py-2.5">
-        <div className="min-w-0 text-[13px]">
-          <div className="font-medium leading-[18px]">{t('settings.bots.agent', 'Agent')}</div>
-          <p className="text-xs leading-4 text-muted-foreground">
-            {isAgentSessionProviderSwitchReleased()
-              ? t(
-                  'settings.bots.agentModelLosslessDescription',
-                  'Used for bot conversations and automations. Switching providers updates Home Chat and department/squad channels in place while keeping history and per-provider model settings.'
-                )
-              : t(
-                  'settings.bots.agentModelDescription',
-                  'Used for bot conversations and automations. A new model applies to new conversations; the Home Chat keeps its current one.'
-                )}
-          </p>
+    <div className="flex flex-col gap-3">
+      <SettingsInsetGroup>
+        <div className="flex flex-col gap-2 px-3 py-2.5">
+          <div className="min-w-0 text-[13px]">
+            <div className="font-medium leading-[18px]">{t('settings.bots.agent', 'Agent')}</div>
+            <p className="text-xs leading-4 text-muted-foreground">
+              {isAgentSessionProviderSwitchReleased()
+                ? t(
+                    'settings.bots.agentModelLosslessDescription',
+                    'Used for bot conversations and automations. Switching providers updates Home Chat and department/squad channels in place while keeping history and per-provider model settings.'
+                  )
+                : t(
+                    'settings.bots.agentModelDescription',
+                    'Used for bot conversations and automations. A new model applies to new conversations; the Home Chat keeps its current one.'
+                  )}
+            </p>
+          </div>
+          <BotAgentLaunchPicker
+            model={menu.model}
+            choices={menu.choices}
+            value={{ agent: bot.agent, launch: bot.launch, permissionMode: bot.permissionMode }}
+            worktreeId={worktreeId}
+            defaultModelHint={defaultModelHint}
+            withPermission={false}
+            onChange={(setup) => void setAgentSetup(setup)}
+          />
         </div>
-        <BotAgentLaunchPicker
-          model={menu.model}
-          choices={menu.choices}
-          value={{ agent: bot.agent, launch: bot.launch, permissionMode: bot.permissionMode }}
-          worktreeId={worktreeId}
-          defaultModelHint={defaultModelHint}
-          withPermission={false}
-          onChange={(setup) => void setAgentSetup(setup)}
-        />
-      </div>
-    </SettingsInsetGroup>
+      </SettingsInsetGroup>
+      <PelagoModelPolicyOverrideSection
+        scope="bot"
+        botId={bot.id}
+        initialPolicy={bot.modelPolicy}
+        target={hostTarget}
+        disabled={hostOffline}
+      />
+    </div>
   )
 }
 

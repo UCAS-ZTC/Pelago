@@ -1,33 +1,40 @@
 // Runtime wrappers for Pelago model routing (3-layer policy load, live catalog routing, background task routing).
 import type { Bot, BotAgent } from '../../../shared/bot-types'
-import { ancestorDepartmentsOf } from '../../../shared/ztc-bots/pelago-department-tree'
 import type { PelagoDepartmentRecord } from '../../../shared/ztc-bots/pelago-department-schema'
-import { normalizeBotOrg } from '../../../shared/ztc-bots/pelago-org-tree'
+import { ancestorDepartmentsOf } from '../../../shared/ztc-bots/pelago-department-tree'
 import {
+  CORRUPT_MODEL_POLICY_FAIL_CLOSED,
   resolveEffectiveModelPolicy,
   type EffectivePelagoModelPolicy
 } from '../../../shared/ztc-bots/pelago-model-policy-resolution'
-import type { PelagoTaskKind } from '../../../shared/ztc-bots/pelago-model-registry-schema'
+import { resolveModelClassification } from '../../../shared/ztc-bots/pelago-model-registry-defaults'
+import type {
+  PelagoModelPolicy,
+  PelagoTaskKind
+} from '../../../shared/ztc-bots/pelago-model-registry-schema'
+import { normalizeBotOrg } from '../../../shared/ztc-bots/pelago-org-tree'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
+import { isBotBudgetHardLocked } from './pelago-model-budget'
 import { buildPelagoModelCatalog } from './pelago-model-catalog-aggregator'
-import { readCompanyModelPolicy } from './pelago-model-registry-store'
+import { readCompanyModelPolicy, readModelCatalogOverrides } from './pelago-model-registry-store'
 import { resolveModelRoute, type ModelRouteRequest } from './pelago-model-router'
 
-/** Loads Company -> Ancestor Departments -> Bot policy hierarchy for `bot`. */
-export async function loadEffectiveModelPolicyForBot(
-  runtime: Pick<OrcaRuntimeService, 'pelagoOrg'>,
-  bot: Bot
-): Promise<{
-  effective: EffectivePelagoModelPolicy
-  departments: PelagoDepartmentRecord[]
-}> {
-  const [company, departments] = await Promise.all([
-    readCompanyModelPolicy(),
-    runtime.pelagoOrg.listDepartments().catch(() => [] as PelagoDepartmentRecord[])
-  ])
+/** Computes effective 3-layer policy synchronously from pre-loaded company policy & departments. */
+export function resolveEffectiveModelPolicyFromLoaded(
+  company: PelagoModelPolicy | null,
+  departments: readonly PelagoDepartmentRecord[],
+  bot: Bot,
+  departmentsUnavailable = false
+): EffectivePelagoModelPolicy {
+  if (departmentsUnavailable) {
+    return resolveEffectiveModelPolicy({
+      company: CORRUPT_MODEL_POLICY_FAIL_CLOSED,
+      departmentChain: [],
+      bot: bot.modelPolicy
+    })
+  }
   const org = normalizeBotOrg(bot)
-  const deptId =
-    org.departmentId ?? departments.find((d) => d.headBotId === bot.id)?.deptId ?? null
+  const deptId = org.departmentId ?? departments.find((d) => d.headBotId === bot.id)?.deptId ?? null
   const chain = deptId
     ? ancestorDepartmentsOf(departments, deptId)
         .toReversed()
@@ -39,8 +46,36 @@ export async function loadEffectiveModelPolicyForBot(
       chain.push(selfDept.modelPolicy)
     }
   }
+  return resolveEffectiveModelPolicy({
+    company,
+    departmentChain: chain,
+    bot: bot.modelPolicy
+  })
+}
+
+/** Loads Company -> Ancestor Departments -> Bot policy hierarchy for `bot` (fails closed on DB failure). */
+export async function loadEffectiveModelPolicyForBot(
+  runtime: Pick<OrcaRuntimeService, 'pelagoOrg'>,
+  bot: Bot
+): Promise<{
+  effective: EffectivePelagoModelPolicy
+  departments: PelagoDepartmentRecord[]
+}> {
+  let departmentsUnavailable = false
+  const [company, departments] = await Promise.all([
+    readCompanyModelPolicy(),
+    runtime.pelagoOrg.listDepartments().catch(() => {
+      departmentsUnavailable = true
+      return [] as PelagoDepartmentRecord[]
+    })
+  ])
   return {
-    effective: resolveEffectiveModelPolicy({ company, departmentChain: chain, bot: bot.modelPolicy }),
+    effective: resolveEffectiveModelPolicyFromLoaded(
+      company,
+      departments,
+      bot,
+      departmentsUnavailable
+    ),
     departments
   }
 }
@@ -49,14 +84,26 @@ export async function loadEffectiveModelPolicyForBot(
 export async function resolveBotModelRouteRuntime(
   runtime: OrcaRuntimeService,
   bot: Bot,
-  request: Omit<ModelRouteRequest, 'fallbackAgent' | 'fallbackModel'>
+  request: Omit<ModelRouteRequest, 'fallbackAgent' | 'fallbackModel' | 'fallbackModelTier'>
 ) {
-  const [{ effective }, catalog] = await Promise.all([
+  const [{ effective }, catalog, overrides] = await Promise.all([
     loadEffectiveModelPolicyForBot(runtime, bot),
-    buildPelagoModelCatalog(runtime, { includeExcluded: false })
+    buildPelagoModelCatalog(runtime, { includeExcluded: false }),
+    readModelCatalogOverrides().catch(() => [])
   ])
+  const budgetHardLocked =
+    request.budgetHardLocked ?? isBotBudgetHardLocked(bot.id, effective.budget)
+  const fallbackModelTier = bot.launch?.model
+    ? resolveModelClassification(bot.agent, bot.launch.model, overrides).tier
+    : undefined
   const decision = resolveModelRoute(
-    { ...request, fallbackAgent: bot.agent, fallbackModel: bot.launch?.model },
+    {
+      ...request,
+      budgetHardLocked,
+      fallbackAgent: bot.agent,
+      fallbackModel: bot.launch?.model,
+      fallbackModelTier
+    },
     effective,
     catalog.entries
   )
@@ -64,9 +111,8 @@ export async function resolveBotModelRouteRuntime(
 }
 
 /**
- * Optionally binds a background run (`tidy_up` / `look_around`) to a cheaper configured tier/specialty chain.
- * Pre-filters catalog by `supportsAgent`, preserves saved per-agent launch options, and steps down
- * `full-access` -> `ask` on unauthorized cross-provider routes.
+ * Binds a background run (`tidy_up` / `look_around`) to a cheaper configured tier/specialty chain,
+ * and clamps to `economy` whenever the bot's hard budget cap is active.
  */
 export async function resolveBackgroundTaskBot(
   runtime: OrcaRuntimeService,
@@ -76,23 +122,30 @@ export async function resolveBackgroundTaskBot(
 ): Promise<Bot> {
   try {
     const { effective } = await loadEffectiveModelPolicyForBot(runtime, bot)
-    if (effective.routingMode === 'fixed') {
+    const budgetHardLocked = isBotBudgetHardLocked(bot.id, effective.budget)
+    if (effective.routingMode === 'fixed' && !budgetHardLocked) {
       return bot
     }
     const rule = effective.taskRules[taskKind]
-    const targetTier = rule?.tier ?? 'economy'
+    const targetTier = budgetHardLocked ? 'economy' : (rule?.tier ?? 'economy')
     const hasTierChain = (effective.tierChains[targetTier]?.length ?? 0) > 0
     const hasSpecialtyChain = Boolean(
       rule?.specialty && (effective.specialtyChains[rule.specialty]?.length ?? 0) > 0
     )
-    if (!hasTierChain && !hasSpecialtyChain) {
+    if (!budgetHardLocked && !hasTierChain && !hasSpecialtyChain) {
       return bot
     }
-    const catalog = await buildPelagoModelCatalog(runtime, { includeExcluded: false })
+    const [catalog, overrides] = await Promise.all([
+      buildPelagoModelCatalog(runtime, { includeExcluded: false }),
+      readModelCatalogOverrides().catch(() => [])
+    ])
     const supportedEntries = catalog.entries.filter((entry) => supportsAgent(entry.agent))
     if (supportedEntries.length === 0) {
       return bot
     }
+    const fallbackModelTier = bot.launch?.model
+      ? resolveModelClassification(bot.agent, bot.launch.model, overrides).tier
+      : undefined
     const decision = resolveModelRoute(
       {
         taskKind,
@@ -100,8 +153,10 @@ export async function resolveBackgroundTaskBot(
         ...(rule?.specialty ? { specialty: rule.specialty } : {}),
         requiresTools: taskKind === 'look_around',
         actsForOwner: true,
+        budgetHardLocked,
         fallbackAgent: bot.agent,
-        fallbackModel: bot.launch?.model
+        fallbackModel: bot.launch?.model,
+        fallbackModelTier
       },
       effective,
       supportedEntries
@@ -113,10 +168,7 @@ export async function resolveBackgroundTaskBot(
       decision.agent === bot.agent ? bot.launch : bot.launchByAgent?.[decision.agent]
     const mergedOptions =
       decision.effort || baseLaunch?.options
-        ? {
-            ...baseLaunch?.options,
-            ...(decision.effort ? { effort: decision.effort } : {})
-          }
+        ? { ...baseLaunch?.options, ...(decision.effort ? { effort: decision.effort } : {}) }
         : undefined
     const nextModel = decision.model ?? baseLaunch?.model
     const nextLaunch =

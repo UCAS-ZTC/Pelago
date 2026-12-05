@@ -1,0 +1,222 @@
+// Pure FinOps usage row aggregation separating measured USD, estimated USD, local free, and quotaWeight.
+import type {
+  PelagoModelAgentUsageRow,
+  PelagoModelBotUsageRow,
+  PelagoModelFinopsSummary,
+  PelagoModelTierUsageBucket
+} from '../../../shared/ztc-bots/pelago-model-finops-types'
+import {
+  PELAGO_ROUTABLE_TIERS,
+  type PelagoRoutableTier
+} from '../../../shared/ztc-bots/pelago-model-registry-schema'
+
+// Reference frontier rates used strictly to compute estimated savings vs running every call on frontier.
+export const FRONTIER_REF_INPUT_PER_1M = 10
+export const FRONTIER_REF_OUTPUT_PER_1M = 35
+export const FRONTIER_REF_CACHE_READ_PER_1M = 1.5
+export const FRONTIER_REF_QUOTA_WEIGHT = 5
+
+export type RawUsageEventRow = {
+  bot_id: string
+  agent: string
+  tier: string
+  billing_kind: string
+  quota_weight: number
+  input_tokens: number
+  output_tokens: number
+  cache_read_tokens: number
+  cost_usd: number
+  cost_basis: string
+  routing_source: string
+  /** Optional SQL GROUP BY call count (defaults to 1 for ungrouped event rows). */
+  calls?: number
+  /** Optional SQL-computed per-row sum of frontier baseline USD. */
+  baseline_usd?: number
+}
+
+export function safeNonNegNumber(value: number | undefined): number {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : 0
+}
+
+export function safeNonNegInt(value: number | undefined): number {
+  return Math.floor(safeNonNegNumber(value))
+}
+
+export function roundUsd(value: number): number {
+  return Math.round(value * 10_000) / 10_000
+}
+
+export function roundQuota(value: number): number {
+  return Math.round(value * 100) / 100
+}
+
+export function aggregateUsageEventRows(
+  rows: readonly RawUsageEventRow[],
+  windowDays: number,
+  now: number
+): Omit<PelagoModelFinopsSummary, 'budgetAlerts'> {
+  const tierMap = new Map<PelagoRoutableTier, PelagoModelTierUsageBucket>(
+    PELAGO_ROUTABLE_TIERS.map((tier) => [
+      tier,
+      {
+        tier,
+        calls: 0,
+        inputTokens: 0,
+        outputTokens: 0,
+        cacheReadTokens: 0,
+        measuredCostUsd: 0,
+        estimatedCostUsd: 0,
+        quotaUnits: 0
+      }
+    ])
+  )
+  const agentMap = new Map<string, PelagoModelAgentUsageRow>()
+  const botMap = new Map<string, PelagoModelBotUsageRow>()
+
+  let totalCalls = 0
+  let totalInputTokens = 0
+  let totalOutputTokens = 0
+  let totalCacheReadTokens = 0
+  let measuredCostUsd = 0
+  let estimatedCostUsd = 0
+  let totalQuotaUnits = 0
+  let frontierBaselineUsd = 0
+  let frontierBaselineQuotaUnits = 0
+  let failoverCalls = 0
+
+  for (const r of rows) {
+    const tier: PelagoRoutableTier =
+      r.tier === 'economy' || r.tier === 'frontier' ? r.tier : 'balanced'
+    const inTok = safeNonNegInt(r.input_tokens)
+    const outTok = safeNonNegInt(r.output_tokens)
+    const cacheTok = safeNonNegInt(r.cache_read_tokens)
+    const cost = safeNonNegNumber(r.cost_usd)
+    const measured = r.cost_basis === 'measured' ? cost : 0
+    const estimated = r.cost_basis === 'estimated' ? cost : 0
+    const quota = r.billing_kind === 'subscription' ? safeNonNegNumber(r.quota_weight) : 0
+    const isFailover = r.routing_source === 'failover'
+
+    const callCount = r.calls === undefined ? 1 : safeNonNegInt(r.calls)
+    if (callCount <= 0) {
+      continue
+    }
+    totalCalls += callCount
+    totalInputTokens += inTok
+    totalOutputTokens += outTok
+    totalCacheReadTokens += cacheTok
+    measuredCostUsd += measured
+    estimatedCostUsd += estimated
+    totalQuotaUnits += quota
+    if (isFailover) {
+      failoverCalls += callCount
+    }
+    if (r.billing_kind === 'subscription') {
+      frontierBaselineQuotaUnits +=
+        tier === 'frontier' ? quota : Math.max(quota, FRONTIER_REF_QUOTA_WEIGHT * callCount)
+    }
+    if (r.baseline_usd !== undefined) {
+      frontierBaselineUsd += safeNonNegNumber(r.baseline_usd)
+    } else if (tier === 'frontier') {
+      frontierBaselineUsd += cost
+    } else {
+      const tokenBaseline =
+        (inTok / 1_000_000) * FRONTIER_REF_INPUT_PER_1M +
+        (outTok / 1_000_000) * FRONTIER_REF_OUTPUT_PER_1M +
+        (cacheTok / 1_000_000) * FRONTIER_REF_CACHE_READ_PER_1M
+      frontierBaselineUsd += Math.max(cost, tokenBaseline)
+    }
+
+    const tb = tierMap.get(tier)!
+    tb.calls += callCount
+    tb.inputTokens += inTok
+    tb.outputTokens += outTok
+    tb.cacheReadTokens += cacheTok
+    tb.measuredCostUsd += measured
+    tb.estimatedCostUsd += estimated
+    tb.quotaUnits += quota
+
+    const ab = agentMap.get(r.agent) ?? {
+      agent: r.agent,
+      calls: 0,
+      inputTokens: 0,
+      outputTokens: 0,
+      measuredCostUsd: 0,
+      estimatedCostUsd: 0,
+      quotaUnits: 0
+    }
+    ab.calls += callCount
+    ab.inputTokens += inTok
+    ab.outputTokens += outTok
+    ab.measuredCostUsd += measured
+    ab.estimatedCostUsd += estimated
+    ab.quotaUnits += quota
+    agentMap.set(r.agent, ab)
+
+    const bb = botMap.get(r.bot_id) ?? {
+      botId: r.bot_id,
+      calls: 0,
+      measuredCostUsd: 0,
+      estimatedCostUsd: 0,
+      quotaUnits: 0,
+      failoverCalls: 0
+    }
+    bb.calls += callCount
+    bb.measuredCostUsd += measured
+    bb.estimatedCostUsd += estimated
+    bb.quotaUnits += quota
+    if (isFailover) {
+      bb.failoverCalls += callCount
+    }
+    botMap.set(r.bot_id, bb)
+  }
+
+  const actualUsd = measuredCostUsd + estimatedCostUsd
+  const savingsUsd = Math.max(0, frontierBaselineUsd - actualUsd)
+  const savedQuota = Math.max(0, frontierBaselineQuotaUnits - totalQuotaUnits)
+  const savingsPct =
+    frontierBaselineUsd > 0
+      ? Math.min(99, Math.round((savingsUsd / frontierBaselineUsd) * 100))
+      : frontierBaselineQuotaUnits > 0
+        ? Math.min(99, Math.round((savedQuota / frontierBaselineQuotaUnits) * 100))
+        : 0
+
+  return {
+    windowDays,
+    generatedAt: now,
+    totalCalls,
+    totalInputTokens,
+    totalOutputTokens,
+    totalCacheReadTokens,
+    measuredCostUsd: roundUsd(measuredCostUsd),
+    estimatedCostUsd: roundUsd(estimatedCostUsd),
+    totalQuotaUnits: roundQuota(totalQuotaUnits),
+    frontierBaselineUsd: roundUsd(frontierBaselineUsd),
+    estimatedSavingsUsd: roundUsd(savingsUsd),
+    estimatedSavingsPercent: savingsPct,
+    frontierBaselineQuotaUnits: roundQuota(frontierBaselineQuotaUnits),
+    savedQuotaUnits: roundQuota(savedQuota),
+    failoverCalls,
+    byTier: [...tierMap.values()].map((b) => ({
+      ...b,
+      measuredCostUsd: roundUsd(b.measuredCostUsd),
+      estimatedCostUsd: roundUsd(b.estimatedCostUsd),
+      quotaUnits: roundQuota(b.quotaUnits)
+    })),
+    byAgent: [...agentMap.values()]
+      .toSorted((a, b) => b.calls - a.calls)
+      .map((a) => ({
+        ...a,
+        measuredCostUsd: roundUsd(a.measuredCostUsd),
+        estimatedCostUsd: roundUsd(a.estimatedCostUsd),
+        quotaUnits: roundQuota(a.quotaUnits)
+      })),
+    byBot: [...botMap.values()]
+      .toSorted((a, b) => b.calls - a.calls)
+      .map((b) => ({
+        ...b,
+        measuredCostUsd: roundUsd(b.measuredCostUsd),
+        estimatedCostUsd: roundUsd(b.estimatedCostUsd),
+        quotaUnits: roundQuota(b.quotaUnits)
+      }))
+  }
+}
