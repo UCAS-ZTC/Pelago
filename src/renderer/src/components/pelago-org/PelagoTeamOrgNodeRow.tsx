@@ -29,6 +29,7 @@ import { readBotItemsNeedingOwner, subscribeToBotChanges } from '@/lib/bot-catal
 import { useBotHostOffline } from '@/lib/bot-host-views'
 import { cn } from '@/lib/class-names'
 import { useAppStore } from '@/store/index'
+import { tuiAgentDisplayName } from '../../../../shared/agent-launch/catalog/tui-agent-display-names'
 import type { Bot } from '../../../../shared/bot-types'
 import { folderWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
 import type { ResolvedPelagoOrgTerminology } from '../../../../shared/ztc-bots/pelago-org-terminology'
@@ -158,11 +159,19 @@ export function PelagoTeamOrgNodeRow({
                   {bot.name}
                 </span>
               </span>
-              {meta.subtitle ? (
-                <span className="block truncate text-3xs text-muted-foreground">
-                  {meta.subtitle}
+              <span className="flex min-w-0 items-center gap-1 text-3xs text-muted-foreground">
+                {meta.subtitle ? <span className="min-w-0 truncate">{meta.subtitle}</span> : null}
+                {meta.subtitle ? (
+                  <span className="shrink-0" aria-hidden="true">
+                    ·
+                  </span>
+                ) : null}
+                <span
+                  className={meta.subtitle ? 'max-w-[55%] min-w-0 truncate' : 'min-w-0 truncate'}
+                >
+                  {tuiAgentDisplayName(bot.agent) ?? bot.agent}
                 </span>
-              ) : null}
+              </span>
             </span>
 
             {needsYou > 0 ? (

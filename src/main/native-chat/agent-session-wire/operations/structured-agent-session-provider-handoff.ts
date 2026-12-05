@@ -12,9 +12,9 @@ import {
 import { isDeltaResumeHandleStillActive } from '../../../../shared/agent-session/lifecycle/provider-switch/pelago-provider-handle-pool'
 import {
   buildHarnessSwitchDividerBody,
-  composeEnrichedHandoffResult,
   type EnrichedHandoffResult
 } from './pelago-provider-handoff-enrichment'
+import { composeAndUpgradeHandoffResult } from './pelago-handoff-checkpoint-hook'
 import {
   encodePersistedAgentSessionProviderHandleChain,
   type StructuredAgentId
@@ -267,16 +267,19 @@ export async function buildStructuredAgentSessionProviderHandoffPayload(
     projectSavedChatContextItems
   )
   const excerpt = buildAgentSessionHandoffContext(messages)
-  return composeEnrichedHandoffResult({
-    isDelta,
-    truncated: context.truncated === true,
-    fromProvider: handoff?.fromProvider,
-    defaultPreamble: PROVIDER_HANDOFF_PREAMBLE,
-    defaultCloser: PROVIDER_HANDOFF_CLOSER,
-    excerpt,
-    messageCount: messages.length,
-    items: scopedItems
-  })
+  return composeAndUpgradeHandoffResult(
+    {
+      isDelta,
+      truncated: context.truncated === true,
+      fromProvider: handoff?.fromProvider,
+      defaultPreamble: PROVIDER_HANDOFF_PREAMBLE,
+      defaultCloser: PROVIDER_HANDOFF_CLOSER,
+      excerpt,
+      messageCount: messages.length,
+      items: scopedItems
+    },
+    options?.record
+  )
 }
 
 export async function buildStructuredAgentSessionProviderHandoffText(

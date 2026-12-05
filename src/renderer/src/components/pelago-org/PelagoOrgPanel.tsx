@@ -6,6 +6,7 @@ import {
   Building2,
   ChevronDown,
   ChevronRight,
+  Coins,
   GitBranch,
   History,
   ListChecks,
@@ -17,9 +18,15 @@ import {
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
+import { useBotHostOffline } from '@/lib/bot-host-views'
 import type { Bot } from '../../../../shared/bot-types'
+import {
+  LOCAL_EXECUTION_HOST_ID,
+  normalizeExecutionHostId
+} from '../../../../shared/execution-host/execution-host'
 import { PelagoDelegationsCard } from './PelagoDelegationsCard'
 import { PelagoDepartmentEfficiencyCard } from './PelagoDepartmentEfficiencyCard'
+import { PelagoModelFinopsCard } from './PelagoModelFinopsCard'
 import { PelagoGovernancePolicyCard } from './PelagoGovernancePolicyCard'
 import { PelagoOrgChartCanvas } from './PelagoOrgChartCanvas'
 import { PelagoOrgTerminologyDialog } from './PelagoOrgTerminologyDialog'
@@ -47,6 +54,7 @@ export function PelagoOrgPanel({
   onRefresh: () => Promise<void>
 }): React.JSX.Element {
   const t = useTranslate()
+  const hostOffline = useBotHostOffline(normalizeExecutionHostId(hostId) ?? LOCAL_EXECUTION_HOST_ID)
   const terms = usePelagoOrgTerminology(state?.orgTerminology, hostId)
   const botNameById = useMemo(() => new Map(bots.map((bot) => [bot.id, bot.name])), [bots])
   const [viewMode, setViewMode] = useState<'pyramid' | 'list'>('pyramid')
@@ -55,6 +63,7 @@ export function PelagoOrgPanel({
   const [auditOpenOverride, setAuditOpenOverride] = useState<boolean | null>(null)
   const [delegationsOpenOverride, setDelegationsOpenOverride] = useState<boolean | null>(null)
   const [efficiencyOpen, setEfficiencyOpen] = useState(false)
+  const [finopsOpen, setFinopsOpen] = useState(false)
 
   if (loading && !state) {
     return (
@@ -313,6 +322,36 @@ export function PelagoOrgPanel({
           ) : null}
         </div>
       ) : null}
+
+      <div className="flex flex-col gap-2">
+        <button
+          type="button"
+          aria-expanded={finopsOpen}
+          onClick={() => setFinopsOpen((v) => !v)}
+          className="flex items-center justify-between rounded-lg border border-border/80 bg-card/70 px-3 py-2 text-left text-xs font-medium text-foreground transition-colors outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
+        >
+          <span className="flex items-center gap-2">
+            {finopsOpen ? (
+              <ChevronDown className="size-3.5" aria-hidden="true" />
+            ) : (
+              <ChevronRight className="size-3.5" aria-hidden="true" />
+            )}
+            <Coins className="size-3.5 text-muted-foreground" aria-hidden="true" />
+            <span>{t('ztc.finops.title', 'Multi-Model Cost & Routing FinOps')}</span>
+          </span>
+          <span className="text-3xs text-muted-foreground">
+            {t('ztc.finops.stripHint', 'Tier mix · savings · budgets')}
+          </span>
+        </button>
+        {finopsOpen ? (
+          <PelagoModelFinopsCard
+            key={hostId}
+            target={target}
+            botNameById={botNameById}
+            offline={hostOffline}
+          />
+        ) : null}
+      </div>
 
       <PelagoOrgTerminologyDialog
         open={termsOpen}

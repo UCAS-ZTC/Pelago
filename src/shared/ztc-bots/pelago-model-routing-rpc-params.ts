@@ -135,6 +135,29 @@ export const PelagoModelBotRunParams = lazyZodSchema(() => {
   })
 })
 
+export const PelagoModelFinopsSummaryParams = lazyZodSchema(() => {
+  const { callerSessionId, botToken } = pelagoBotCallerFields()
+  return z.strictObject({
+    windowDays: z.number().int().min(1).max(90).optional(),
+    botId: z
+      .string()
+      .trim()
+      .min(1)
+      .max(160)
+      .refine(noControl('botId'), 'botId cannot contain control characters.')
+      .optional(),
+    deptId: z
+      .string()
+      .trim()
+      .min(1)
+      .max(128)
+      .refine(noControl('deptId'), 'deptId cannot contain control characters.')
+      .optional(),
+    callerSessionId,
+    botToken
+  })
+})
+
 export const PelagoModelBotSwitchParams = lazyZodSchema(() => {
   const { callerSessionId, botToken } = pelagoBotCallerFields()
   return z.strictObject({

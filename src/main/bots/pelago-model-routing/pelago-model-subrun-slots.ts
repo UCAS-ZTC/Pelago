@@ -1,0 +1,146 @@
+// Concurrency & nesting-depth slot tracking and types for parallel `orca bot model run` child sessions.
+import type { Bot, BotAgent } from '../../../shared/bot-types'
+import type {
+  PelagoModelSpecialty,
+  PelagoRoutableTier
+} from '../../../shared/ztc-bots/pelago-model-registry-schema'
+import { InvalidArgumentError } from '../../runtime/rpc/core'
+import type { ModelRouteResolution } from './pelago-model-router'
+
+export const PELAGO_MAX_MODEL_RUN_DEPTH = 2
+export const PELAGO_MAX_CONCURRENT_MODEL_RUNS = 3
+const MAX_DEPTH_TRACKED = 1024
+
+const sessionRunDepth = new Map<string, number>()
+const botActiveRuns = new Map<string, Set<string>>()
+
+export function getModelRunDepth(sessionId: string | undefined): number {
+  return sessionId ? (sessionRunDepth.get(sessionId) ?? 0) : 0
+}
+
+export function getActiveModelRunCount(botId: string): number {
+  return botActiveRuns.get(botId)?.size ?? 0
+}
+
+export function recordChildDepth(sessionId: string, depth: number): void {
+  if (sessionRunDepth.size >= MAX_DEPTH_TRACKED) {
+    const oldest = sessionRunDepth.keys().next().value
+    if (oldest !== undefined) {
+      sessionRunDepth.delete(oldest)
+    }
+  }
+  sessionRunDepth.set(sessionId, depth)
+}
+
+/** Acquires a concurrency + nesting-depth slot for a bot subrun; returns a release handle or throws. */
+export function acquireModelRunSlot(
+  botId: string,
+  childSessionId: string,
+  callerSessionId?: string
+): { depth: number; release: () => void } {
+  const depth = getModelRunDepth(callerSessionId) + 1
+  if (depth > PELAGO_MAX_MODEL_RUN_DEPTH) {
+    throw new InvalidArgumentError(
+      `Nested \`orca bot model run\` limit reached (maxDepth=${PELAGO_MAX_MODEL_RUN_DEPTH}). Handle this subtask directly.`
+    )
+  }
+  let active = botActiveRuns.get(botId)
+  if (!active) {
+    active = new Set()
+    botActiveRuns.set(botId, active)
+  }
+  if (active.size >= PELAGO_MAX_CONCURRENT_MODEL_RUNS) {
+    throw new InvalidArgumentError(
+      `Concurrent \`orca bot model run\` limit reached (${PELAGO_MAX_CONCURRENT_MODEL_RUNS} active for this bot). Wait for a running subtask to finish.`
+    )
+  }
+  active.add(childSessionId)
+  recordChildDepth(childSessionId, depth)
+  let released = false
+  return {
+    depth,
+    release: () => {
+      if (released) {
+        return
+      }
+      released = true
+      const set = botActiveRuns.get(botId)
+      set?.delete(childSessionId)
+      if (set && set.size === 0) {
+        botActiveRuns.delete(botId)
+      }
+    }
+  }
+}
+
+export type BotModelSubrunInput = {
+  bot: Bot
+  isOwner?: boolean
+  callerSessionId?: string
+  actsForOwner: boolean
+  tier?: PelagoRoutableTier
+  specialty?: PelagoModelSpecialty
+  agent?: BotAgent
+  model?: string
+  effort?: string
+  cwd?: string
+  async?: boolean
+  context?: 'none' | 'summary'
+  requiresTools?: boolean
+  escalateOnFailure?: boolean
+  reason?: string
+  prompt: string
+}
+
+export type BotModelSubrunResult = {
+  sessionId: string
+  agent: BotAgent
+  model?: string
+  effort?: string
+  tier: PelagoRoutableTier
+  specialty?: PelagoModelSpecialty
+  depth: number
+  status: 'started' | 'completed' | 'failed' | 'timeout'
+  summary?: string
+  modifiedFiles?: string[]
+  durationMs: number
+  escalatedFrom?: PelagoRoutableTier
+  fallbackUsed: boolean
+  cappedByExternal: boolean
+  permissionSteppedDown: boolean
+  warning?: string
+}
+
+export function formatSubrunResult(args: {
+  sessionId: string
+  decision: ModelRouteResolution
+  depth: number
+  status: BotModelSubrunResult['status']
+  startedAt: number
+  botPermissionMode?: Bot['permissionMode']
+  summary?: string
+  modifiedFiles?: string[]
+  escalatedFrom?: PelagoRoutableTier
+  fallbackUsed?: boolean
+}): BotModelSubrunResult {
+  const { decision } = args
+  return {
+    sessionId: args.sessionId,
+    agent: decision.agent,
+    ...(decision.model ? { model: decision.model } : {}),
+    ...(decision.effort ? { effort: decision.effort } : {}),
+    tier: decision.tier,
+    ...(decision.specialty ? { specialty: decision.specialty } : {}),
+    depth: args.depth,
+    status: args.status,
+    ...(args.summary !== undefined ? { summary: args.summary } : {}),
+    ...(args.modifiedFiles !== undefined ? { modifiedFiles: args.modifiedFiles } : {}),
+    durationMs: Date.now() - args.startedAt,
+    ...(args.escalatedFrom ? { escalatedFrom: args.escalatedFrom } : {}),
+    fallbackUsed: args.fallbackUsed ?? decision.fallbackUsed,
+    cappedByExternal: decision.cappedByExternal,
+    permissionSteppedDown:
+      decision.permissionStepDownRequired && args.botPermissionMode === 'full-access',
+    ...(decision.warning ? { warning: decision.warning } : {})
+  }
+}

@@ -4,7 +4,7 @@ import { AGENT_JOURNAL_THREAD_SCOPE } from '../../../shared/agent-session/journa
 import { redactSecretLike } from '../../../shared/crash-reporting/crash-report-redaction'
 import { fenceQuotedText, inlineUntrusted } from '../../../shared/quoted-text-fence'
 import { sliceAtCodeUnitLimit } from '../../../shared/text/surrogate-safe-text-slice'
-import { chatIsIdle } from '../../external-conversations/external-conversation-chat'
+import { chatIsIdle, stopChat } from '../../external-conversations/external-conversation-chat'
 import { collectHandoffModifiedFiles } from '../../native-chat/agent-session-wire/operations/pelago-provider-handoff-enrichment'
 import { buildStructuredAgentSessionProviderHandoffPayload } from '../../native-chat/agent-session-wire/operations/structured-agent-session-provider-handoff'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
@@ -76,7 +76,11 @@ export async function waitForSubrunCompletion(
   runtime: OrcaRuntimeService,
   sessionId: string,
   timeoutMs: number
-): Promise<{ status: 'completed' | 'failed' | 'timeout'; summary: string; modifiedFiles: string[] }> {
+): Promise<{
+  status: 'completed' | 'failed' | 'timeout'
+  summary: string
+  modifiedFiles: string[]
+}> {
   const host = await requireStructuredHost(runtime)
   const startedAt = Date.now()
   const deadline = startedAt + timeoutMs
@@ -88,7 +92,11 @@ export async function waitForSubrunCompletion(
     const conv = await host.conversation(sessionId).catch(() => null)
     if (!conv) {
       if (sawTurn || Date.now() - startedAt > PRE_TURN_STARTUP_TIMEOUT_MS) {
-        return { status: 'failed', summary: 'Subrun conversation closed before finishing.', modifiedFiles: [] }
+        return {
+          status: 'failed',
+          summary: 'Subrun conversation closed before finishing.',
+          modifiedFiles: []
+        }
       }
       continue
     }
@@ -104,12 +112,29 @@ export async function waitForSubrunCompletion(
         sawActivity = true
         continue
       }
-    } else if (!sawActivity) {
+    } else {
       const pending = await conv.journal.reads.pendingSubmissions().catch(() => [])
-      if (pending.length === 0 && Date.now() - startedAt > PRE_TURN_STARTUP_TIMEOUT_MS) {
+      const preSnap =
+        pending.length === 0
+          ? await conv.journal.reads.continuationContext().catch(() => null)
+          : null
+      const rejected = preSnap?.submissions.find((sub) => sub.rejection !== undefined)
+      if (rejected) {
         return {
           status: 'failed',
-          summary: 'Subrun turn failed to start within startup window.',
+          summary: 'Subrun prompt was refused before starting a turn.',
+          modifiedFiles: []
+        }
+      }
+      if (
+        pending.length === 0 &&
+        (sawActivity || Date.now() - startedAt > PRE_TURN_STARTUP_TIMEOUT_MS)
+      ) {
+        return {
+          status: 'failed',
+          summary: sawActivity
+            ? 'Subrun ended before creating a turn.'
+            : 'Subrun turn failed to start within startup window.',
           modifiedFiles: []
         }
       }
@@ -123,8 +148,7 @@ export async function waitForSubrunCompletion(
     const assistantRows = snap.items.filter(
       (item) => item.body.kind === 'message' && item.body.role === 'assistant'
     )
-    const failedTurn =
-      newestTurn?.outcome === 'failure' || newestTurn?.outcome === 'cancellation'
+    const failedTurn = newestTurn?.outcome === 'failure' || newestTurn?.outcome === 'cancellation'
     const lastText = assistantRows
       .slice(-2)
       .flatMap((row) =>
@@ -149,6 +173,18 @@ export async function waitForSubrunCompletion(
   return { status: 'timeout', summary: '', modifiedFiles: [] }
 }
 
+export async function stopSubrunIfTimedOut(
+  runtime: OrcaRuntimeService,
+  sessionId: string,
+  status: string
+): Promise<void> {
+  if (status !== 'timeout') {
+    return
+  }
+  const host = await requireStructuredHost(runtime).catch(() => null)
+  await stopChat(host, { sessionId }).catch(() => undefined)
+}
+
 export async function appendCallerSubrunNotice(
   runtime: OrcaRuntimeService,
   callerSessionId: string | undefined,
@@ -170,9 +206,7 @@ export async function appendCallerSubrunNotice(
   const safeHeader = inlineUntrusted(sanitizeUntrustedSubrunText(header), 240)
   const cleanSummary = untrustedSummary ? sanitizeUntrustedSubrunText(untrustedSummary) : ''
   const preview =
-    cleanSummary.length <= 240
-      ? cleanSummary
-      : `${sliceAtCodeUnitLimit(cleanSummary, 240).trim()}…`
+    cleanSummary.length <= 240 ? cleanSummary : `${sliceAtCodeUnitLimit(cleanSummary, 240).trim()}…`
   const text = preview ? `${safeHeader}\n${fenceQuotedText(preview)}` : safeHeader
   await conv.journal
     .appendItem(

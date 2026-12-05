@@ -4,6 +4,7 @@ import { BotAvatar } from '@/components/bots/BotAvatar'
 import { useTranslate } from '@/i18n/use-translate'
 import { readBotItemsNeedingOwner } from '@/lib/bot-catalog-snapshot'
 import { cn } from '@/lib/class-names'
+import { tuiAgentDisplayName } from '../../../../shared/agent-launch/catalog/tui-agent-display-names'
 import type { Bot } from '../../../../shared/bot-types'
 import type { ResolvedPelagoOrgTerminology } from '../../../../shared/ztc-bots/pelago-org-terminology'
 import { normalizeBotOrg } from '../../../../shared/ztc-bots/pelago-org-tree'
@@ -112,11 +113,28 @@ export function PyramidEmployeePill({
             </span>
           ) : null}
         </span>
-        {meta.subtitle || isHead ? (
-          <span className="block truncate text-3xs text-muted-foreground">
-            {meta.subtitle || (isHead ? terms.leadLabel : '')}
+        <span className="flex min-w-0 items-center gap-1 text-3xs text-muted-foreground">
+          {meta.subtitle || isHead ? (
+            <span className="min-w-0 truncate">
+              {meta.subtitle || (isHead ? terms.leadLabel : '')}
+            </span>
+          ) : null}
+          {meta.subtitle || isHead ? (
+            <span className="shrink-0" aria-hidden="true">
+              ·
+            </span>
+          ) : null}
+          <span
+            className={
+              meta.subtitle || isHead ? 'max-w-[55%] min-w-0 truncate' : 'min-w-0 truncate'
+            }
+          >
+            {tuiAgentDisplayName(bot.agent) ?? bot.agent}
+            {Object.keys(bot.launchByAgent ?? {}).length > 1
+              ? ` +${Object.keys(bot.launchByAgent ?? {}).length - 1}`
+              : ''}
           </span>
-        ) : null}
+        </span>
       </span>
 
       {needsYou > 0 ? (

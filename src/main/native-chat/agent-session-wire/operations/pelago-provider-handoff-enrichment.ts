@@ -168,7 +168,7 @@ export function buildHandoffPreviewText(sanitizedText: string): string {
 
 export type EnrichedHandoffResult = {
   text: string
-  mode: 'delta' | 'excerpt'
+  mode: 'delta' | 'excerpt' | 'checkpoint'
   messageCount: number
   chars: number
   preview: string

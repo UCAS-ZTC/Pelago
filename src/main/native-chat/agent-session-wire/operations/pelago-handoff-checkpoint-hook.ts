@@ -1,0 +1,92 @@
+// Decoupled Tier 3 semantic handoff checkpoint hook for `structured-agent-session-provider-handoff.ts`.
+import { createHash } from 'node:crypto'
+import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-record'
+import {
+  buildHandoffPreviewText,
+  composeEnrichedHandoffResult,
+  formatModifiedFilesAnchor,
+  sanitizeHandoffText,
+  type EnrichedHandoffResult
+} from './pelago-provider-handoff-enrichment'
+
+export type PelagoHandoffCheckpointResolver = (args: {
+  sessionId: string
+  epoch: string
+  throughSequence: number
+  isDelta: boolean
+  truncated: boolean
+  messageCount: number
+  excerptText: string
+  modifiedFiles: readonly string[]
+}) => Promise<{ formattedText: string } | null>
+
+let checkpointResolver: PelagoHandoffCheckpointResolver | null = null
+
+export function registerPelagoHandoffCheckpointResolver(
+  resolver: PelagoHandoffCheckpointResolver | null
+): void {
+  checkpointResolver = resolver
+}
+
+export function composeAndUpgradeHandoffResult(
+  input: Parameters<typeof composeEnrichedHandoffResult>[0],
+  record: AgentSessionRecord | undefined
+): Promise<EnrichedHandoffResult | null> {
+  return upgradeHandoffWithCheckpoint(
+    composeEnrichedHandoffResult(input),
+    record,
+    input.items,
+    input.isDelta,
+    Boolean(input.truncated),
+    input.defaultPreamble,
+    input.defaultCloser
+  )
+}
+
+export async function upgradeHandoffWithCheckpoint(
+  base: EnrichedHandoffResult | null,
+  record: AgentSessionRecord | undefined,
+  scopedItems: readonly { sequence: number }[],
+  isDelta: boolean,
+  truncated: boolean,
+  defaultPreamble: string,
+  defaultCloser: string
+): Promise<EnrichedHandoffResult | null> {
+  if (!base || isDelta || !checkpointResolver || !record?.sessionId) {
+    return base
+  }
+  const throughSequence = scopedItems.reduce((acc, item) => Math.max(acc, item.sequence), 0)
+  // Include content digest alongside clearedAt so rewind/edit/clear never serves a stale cached summary.
+  const boundary = record.providerContextBoundary?.clearedAt ?? 'root'
+  const digest = createHash('sha256').update(base.text).digest('hex').slice(0, 12)
+  const epoch = `${boundary}:${digest}`
+  try {
+    const ckpt = await checkpointResolver({
+      sessionId: record.sessionId,
+      epoch,
+      throughSequence,
+      isDelta,
+      truncated,
+      messageCount: base.messageCount,
+      excerptText: base.text,
+      modifiedFiles: base.modifiedFiles
+    })
+    if (!ckpt || !ckpt.formattedText.trim()) {
+      return base
+    }
+    // Preserve deterministic modified-file anchor (including MEMORY.md / SOUL.md reminder).
+    const anchor = formatModifiedFilesAnchor(base.modifiedFiles, false)
+    const text = sanitizeHandoffText(
+      [defaultPreamble, anchor, ckpt.formattedText, defaultCloser].filter(Boolean).join('\n\n')
+    )
+    return {
+      ...base,
+      text,
+      mode: 'checkpoint',
+      chars: text.length,
+      preview: buildHandoffPreviewText(sanitizeHandoffText(ckpt.formattedText))
+    }
+  } catch {
+    return base
+  }
+}

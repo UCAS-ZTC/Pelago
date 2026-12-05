@@ -67,6 +67,34 @@ export function stepUpTier(current: PelagoRoutableTier): PelagoRoutableTier | nu
   return null
 }
 
+const FAIL_CLOSED_LOCK = Symbol.for('pelago.modelPolicy.failClosedLock')
+
+/** Fail-closed sentinel returned when a persisted policy file or DB row is corrupt/unreadable. */
+export const CORRUPT_MODEL_POLICY_FAIL_CLOSED: PelagoModelPolicy = Object.freeze(
+  Object.defineProperty(
+    {
+      routingMode: 'fixed' as const,
+      maxTier: 'economy' as const,
+      externalMaxTier: 'economy' as const,
+      quotaFailover: false,
+      escalateOnFailure: false
+    },
+    FAIL_CLOSED_LOCK,
+    { value: true, enumerable: false }
+  )
+)
+
+function isFailClosedLocked(policy: object | null | undefined): boolean {
+  return Boolean(policy && (policy as Record<symbol, unknown>)[FAIL_CLOSED_LOCK] === true)
+}
+
+function withFailClosedLock(effective: EffectivePelagoModelPolicy): EffectivePelagoModelPolicy {
+  return Object.defineProperty({ ...effective }, FAIL_CLOSED_LOCK, {
+    value: true,
+    enumerable: false
+  })
+}
+
 function mergeTwoPolicies(
   base: EffectivePelagoModelPolicy,
   layer: PelagoModelPolicy | null | undefined
@@ -74,7 +102,8 @@ function mergeTwoPolicies(
   if (!layer) {
     return base
   }
-  if (layer.inheritParent === false) {
+  const locked = isFailClosedLocked(base) || isFailClosedLocked(layer)
+  if (layer.inheritParent === false && !locked) {
     return {
       routingMode: layer.routingMode ?? 'autonomous',
       tierChains: { ...layer.tierChains },
@@ -94,21 +123,28 @@ function mergeTwoPolicies(
     base.allowedAgents && layer.allowedAgents
       ? layer.allowedAgents.filter((a) => base.allowedAgents?.includes(a))
       : (layer.allowedAgents ?? base.allowedAgents)
-  return {
-    routingMode: layer.routingMode ?? base.routingMode,
+  const merged: EffectivePelagoModelPolicy = {
+    routingMode: locked ? 'fixed' : (layer.routingMode ?? base.routingMode),
     tierChains: { ...base.tierChains, ...layer.tierChains },
     specialtyChains: { ...base.specialtyChains, ...layer.specialtyChains },
     ...(allowedAgents ? { allowedAgents: [...new Set(allowedAgents)] } : {}),
-    maxTier: layer.maxTier ? clampTier(layer.maxTier, base.maxTier) : base.maxTier,
-    externalMaxTier: layer.externalMaxTier
-      ? clampTier(layer.externalMaxTier, base.externalMaxTier)
-      : base.externalMaxTier,
-    quotaFailover: layer.quotaFailover ?? base.quotaFailover,
-    escalateOnFailure: layer.escalateOnFailure ?? base.escalateOnFailure,
+    maxTier: locked
+      ? 'economy'
+      : layer.maxTier
+        ? clampTier(layer.maxTier, base.maxTier)
+        : base.maxTier,
+    externalMaxTier: locked
+      ? 'economy'
+      : layer.externalMaxTier
+        ? clampTier(layer.externalMaxTier, base.externalMaxTier)
+        : base.externalMaxTier,
+    quotaFailover: locked ? false : (layer.quotaFailover ?? base.quotaFailover),
+    escalateOnFailure: locked ? false : (layer.escalateOnFailure ?? base.escalateOnFailure),
     smartCheckpoint: layer.smartCheckpoint ?? base.smartCheckpoint,
     taskRules: { ...base.taskRules, ...layer.taskRules },
     ...(base.budget || layer.budget ? { budget: { ...base.budget, ...layer.budget } } : {})
   }
+  return locked ? withFailClosedLock(merged) : merged
 }
 
 export const BASE_PELAGO_MODEL_POLICY: EffectivePelagoModelPolicy = {

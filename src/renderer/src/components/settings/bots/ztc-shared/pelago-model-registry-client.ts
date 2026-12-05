@@ -2,6 +2,7 @@
 import { ownBotHost } from '@/lib/bot-hosts'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import type { EffectivePelagoModelPolicy } from '../../../../../../shared/ztc-bots/pelago-model-policy-resolution'
+import type { PelagoModelFinopsSummary } from '../../../../../../shared/ztc-bots/pelago-model-finops-types'
 import {
   PelagoModelPolicySchema,
   type PelagoBillingKind,
@@ -103,6 +104,13 @@ export function savePelagoModelPolicy(
   target: ZtcSharedRuntimeTarget = defaultTarget()
 ): Promise<{ ok: true; scope: string; policy: PelagoModelPolicy | null }> {
   return callRuntimeRpc(target, 'pelago.models.policySet', params)
+}
+
+export function fetchPelagoModelFinopsSummary(
+  params: { windowDays?: number; botId?: string; deptId?: string } = {},
+  target: ZtcSharedRuntimeTarget = defaultTarget()
+): Promise<PelagoModelFinopsSummary> {
+  return callRuntimeRpc<PelagoModelFinopsSummary>(target, 'pelago.models.finopsSummary', params)
 }
 
 export function autoRecommendPelagoModels(
