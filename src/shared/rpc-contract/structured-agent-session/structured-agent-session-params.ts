@@ -274,7 +274,17 @@ export const SwitchProviderParams = lazyZodSchema(() =>
       envelope: MutationEnvelope,
       agent: StructuredAgent,
       options: AgentSessionOptions.optional(),
-      permissionMode: Identifier('Invalid permission mode').optional()
+      permissionMode: Identifier('Invalid permission mode').optional(),
+      resumePooledHandle: z.boolean().optional(),
+      replaceOptions: z.boolean().optional(),
+      routingSource: z.enum(['user', 'bot-self', 'policy', 'failover', 'fallback']).optional(),
+      routingReason: z
+        .string()
+        .min(1)
+        .max(320)
+        .refine((v) => !/[\p{Cc}]/u.test(v), 'Control characters are not allowed in routingReason')
+        .optional(),
+      tier: z.enum(['economy', 'balanced', 'frontier']).optional()
     })
     .strict()
 )

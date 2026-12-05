@@ -25,6 +25,7 @@ import {
   chatAsksNoApprovals,
   savedChatPermissionMode
 } from '../../../../../shared/agent-launch/permissions/agent-chat-permission-support'
+import { isAgentSessionProviderSwitchReleased } from '../../../../../shared/agent-session/lifecycle/provider-switch/agent-session-provider-switch-release'
 import type { Bot } from '../../../../../shared/bot-types'
 import type { BotUpdateParams } from '../../../../../shared/rpc-contract/bots-params'
 import { folderWorkspaceKey } from '../../../../../shared/workspace/identity/workspace-scope'
@@ -47,13 +48,25 @@ export function BotAgentSettings({ bot, update }: { bot: Bot; update: Update }):
       }
       return
     }
+    if (isAgentSessionProviderSwitchReleased()) {
+      // Omit `launch` when undefined so the host atomically restores `launchByAgent[agent]`.
+      const updated = await update({
+        agent,
+        ...(launch !== undefined ? { launch } : {})
+      })
+      if (!updated) {
+        return
+      }
+      await openBotChat(updated).catch((error: unknown) => toast.error(botErrorMessage(error)))
+      return
+    }
     if (
       !(await confirmAgentSwitch(bot, agent)) ||
       !(await update({ agent, launch: launch ?? null }))
     ) {
       return
     }
-    // The Home Chat starts fresh now, not on its next message, so its tab already runs the new agent.
+    // Legacy fallback when in-place provider switching is disabled.
     await openBotChat(bot).catch((error: unknown) => toast.error(botErrorMessage(error)))
   }
   return (
@@ -62,10 +75,15 @@ export function BotAgentSettings({ bot, update }: { bot: Bot; update: Update }):
         <div className="min-w-0 text-[13px]">
           <div className="font-medium leading-[18px]">{t('settings.bots.agent', 'Agent')}</div>
           <p className="text-xs leading-4 text-muted-foreground">
-            {t(
-              'settings.bots.agentModelDescription',
-              'Used for bot conversations and automations. A new model applies to new conversations; the Home Chat keeps its current one.'
-            )}
+            {isAgentSessionProviderSwitchReleased()
+              ? t(
+                  'settings.bots.agentModelLosslessDescription',
+                  'Used for bot conversations and automations. Switching providers updates Home Chat and department/squad channels in place while keeping history and per-provider model settings.'
+                )
+              : t(
+                  'settings.bots.agentModelDescription',
+                  'Used for bot conversations and automations. A new model applies to new conversations; the Home Chat keeps its current one.'
+                )}
           </p>
         </div>
         <BotAgentLaunchPicker

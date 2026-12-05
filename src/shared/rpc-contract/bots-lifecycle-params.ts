@@ -157,8 +157,10 @@ export const BotUpdate = lazyZodSchema(() =>
         sidebarOrder: z.number().int().nonnegative().optional(),
         /** null clears the override. */
         permissionMode: z.enum(AGENT_CHAT_PERMISSION_MODES).nullable().optional(),
-        /** null clears it; a new agent without one clears it too, since it belongs to the old agent. */
+        /** null clears it; switching agents saves prior launch in launchByAgent and restores the target's saved one unless overridden. */
         launch: BotLaunchSchema.nullable().optional(),
+        /** Optional map of per-agent saved launches (ownerOnly / governance controlled). */
+        launchByAgent: z.partialRecord(z.enum(BOT_AGENTS), BotLaunchSchema.nullable()).optional(),
         notifications: BotNotificationsSchema.optional(),
         members: z.array(BotMemberSchema).max(BOT_MAX_MEMBERS).optional(),
         /** Takes one person off Who can ask, on the host, so a concurrent edit is kept. */

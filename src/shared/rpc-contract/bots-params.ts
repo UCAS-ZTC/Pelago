@@ -187,6 +187,7 @@ export function applyBotUpdates(bot: Bot, updates: BotHostUpdates): Bot {
   const {
     permissionMode,
     launch,
+    launchByAgent,
     org,
     removeMember,
     removeMembers,
@@ -256,10 +257,46 @@ export function applyBotUpdates(bot: Bot, updates: BotHostUpdates): Bot {
   } else if (permissionMode !== undefined) {
     next.permissionMode = permissionMode
   }
+  const agentChanged = rest.agent !== undefined && rest.agent !== bot.agent
+  const savedByAgent: NonNullable<Bot['launchByAgent']> = { ...bot.launchByAgent }
+  if (agentChanged && bot.launch) {
+    savedByAgent[bot.agent] = bot.launch
+  }
+  if (launchByAgent) {
+    for (const [key, value] of Object.entries(launchByAgent)) {
+      const agentKey = key as Bot['agent']
+      if (value === null) {
+        delete savedByAgent[agentKey]
+      } else if (value !== undefined) {
+        savedByAgent[agentKey] = value
+      }
+    }
+  }
   if (launch) {
     next.launch = launch
-  } else if (launch === null || (rest.agent !== undefined && rest.agent !== bot.agent)) {
+    savedByAgent[next.agent] = launch
+  } else if (launch === null) {
     delete next.launch
+    delete savedByAgent[next.agent]
+  } else if (agentChanged) {
+    const restored = savedByAgent[next.agent]
+    if (restored) {
+      next.launch = restored
+    } else {
+      delete next.launch
+    }
+  } else if (launchByAgent && Object.hasOwn(launchByAgent, next.agent)) {
+    const synced = savedByAgent[next.agent]
+    if (synced) {
+      next.launch = synced
+    } else {
+      delete next.launch
+    }
+  }
+  if (Object.keys(savedByAgent).length > 0) {
+    next.launchByAgent = savedByAgent
+  } else {
+    delete next.launchByAgent
   }
   if (org === null) {
     delete next.org

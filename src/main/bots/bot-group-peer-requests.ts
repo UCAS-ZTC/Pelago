@@ -7,6 +7,7 @@ import {
 import { startsBotGroupRequest, type BotGroupPeerScope } from '../../shared/bots/bot-group-schema'
 import type { MessageRow } from '../runtime/orchestration/db/orchestration-records'
 import type { StructuredMailboxPointerHost } from '../runtime/orchestration/mailbox/structured-pointer/structured-mailbox-pointer-host-contract'
+import type { BotAgent } from '../../shared/bot-types'
 import { getStructuredAgentSessionHost } from '../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import { requireStructuredHost } from './bot-chat-session'
 import type { BotGroupRuntime } from './bot-group-runtime'
@@ -229,7 +230,9 @@ export function reserveGroupMailTurn(
         avatar: bot.avatar,
         ...(bot.avatarColor ? { avatarColor: bot.avatarColor } : {}),
         ...(bot.avatarOutfit ? { avatarOutfit: bot.avatarOutfit } : {}),
-        agent: bot.agent,
+        agent:
+          (getStructuredAgentSessionHost()?.deps.store.getConversation(member.sessionId)
+            ?.provider as BotAgent | undefined) ?? bot.agent,
         sessionId: member.sessionId,
         mailbox: true
       }

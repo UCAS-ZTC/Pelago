@@ -10,12 +10,32 @@ import {
   isAgentSessionProviderContextBoundary,
   type AgentSessionProviderContextBoundary
 } from '../../conversation-context/agent-session-provider-context'
+import {
+  isAgentSessionProviderHandlePool,
+  isPelagoHandoffMode,
+  isPelagoRoutingSource,
+  isPelagoRoutingTier,
+  type AgentSessionPooledProviderHandle,
+  type PelagoHandoffMode,
+  type PelagoRoutingSource,
+  type PelagoRoutingTier
+} from './pelago-provider-handle-pool'
+
+export type {
+  AgentSessionPooledProviderHandle,
+  PelagoHandoffMode,
+  PelagoRoutingSource,
+  PelagoRoutingTier
+}
 
 export const AGENT_SESSION_HARNESS_SWITCHED_PRESENTATION = 'harness-switched' as const
 
 const MAX_OPTION_KEY_OR_VALUE = 512
 const MAX_OPTIONS_COUNT = 32
 const MAX_DIVIDER_ID_LENGTH = 256
+const MAX_ROUTING_REASON_LENGTH = 320
+const MAX_HANDOFF_PREVIEW_LENGTH = 3000
+const MAX_HANDOFF_MODIFIED_FILES = 40
 
 /** A harness switch requested while the current harness still owes work. Applied as soon as the
  *  running turn settles, before the next or queued turn starts. */
@@ -26,6 +46,11 @@ export type AgentSessionPendingProviderSwitch = {
   permissionMode?: string
   fromProvider: StructuredAgentId
   requestedAt: number
+  resumePooledHandle?: boolean
+  replaceOptions?: boolean
+  routingSource?: PelagoRoutingSource
+  routingReason?: string
+  tier?: PelagoRoutingTier
 }
 
 export type AgentSessionJournalPosition = {
@@ -50,6 +75,14 @@ export type AgentSessionProviderHandoff = {
   previousAccountHome?: AgentSessionAccountHome
   /** Operation ID of the `providerContextBoundary` minted by this switch; mismatch proves a newer `/clear`. */
   switchBoundaryOperationId?: string
+  /** Handoff strategy: `delta` injects only turns after `deltaAfterSequence` over a warm handle. */
+  mode?: PelagoHandoffMode
+  fromModel?: string
+  deltaAfterSequence?: number
+  deltaFromHandleLinkId?: string
+  routingSource?: PelagoRoutingSource
+  routingReason?: string
+  tier?: PelagoRoutingTier
   contextRequired: true
 }
 
@@ -65,8 +98,17 @@ export type AgentSessionPendingProviderSwitchSummary = {
 /** Structured metadata on an inline harness-switched status row in the journal and transcript. */
 export type AgentSessionHarnessSwitchRow = {
   fromAgent: StructuredAgentId
+  fromModel?: string
   toAgent: StructuredAgentId
   toModel?: string
+  routingSource?: PelagoRoutingSource
+  routingReason?: string
+  tier?: PelagoRoutingTier
+  handoffMode?: PelagoHandoffMode
+  handoffMessageCount?: number
+  handoffChars?: number
+  handoffPreview?: string
+  handoffModifiedFiles?: string[]
 }
 
 export type AgentSessionProviderSwitchFields = {
@@ -74,6 +116,8 @@ export type AgentSessionProviderSwitchFields = {
   pendingProviderSwitch?: AgentSessionPendingProviderSwitch
   /** Pending conversation context handoff after switching harnesses with prior history. */
   providerHandoff?: AgentSessionProviderHandoff
+  /** LRU-4 pool of prior provider native handles for cache-preserving Tier 1 Delta Resume. */
+  providerHandlePool?: AgentSessionPooledProviderHandle[]
   /** Journal cursor at the most recent provider switch commit; cards queued earlier drop stale options. */
   providerSwitchedAt?: AgentSessionJournalPosition
   /** Runtime fence stamped at the most recent provider switch commit; rejects stale pre-switch options. */
@@ -109,6 +153,14 @@ export function isAgentSessionOptions(value: unknown): value is Record<string, s
   )
 }
 
+const isOptionalText = (value: unknown, max: number): boolean =>
+  value === undefined || (typeof value === 'string' && value.length > 0 && value.length <= max)
+
+const isOptionalRouting = (obj: Record<string, unknown>): boolean =>
+  (obj.routingSource === undefined || isPelagoRoutingSource(obj.routingSource)) &&
+  isOptionalText(obj.routingReason, MAX_ROUTING_REASON_LENGTH) &&
+  (obj.tier === undefined || isPelagoRoutingTier(obj.tier))
+
 export function isAgentSessionPendingProviderSwitch(
   pending: unknown
 ): pending is AgentSessionPendingProviderSwitch {
@@ -121,10 +173,10 @@ export function isAgentSessionPendingProviderSwitch(
     isStructuredAgentId(pending.fromProvider) &&
     Number.isSafeInteger(pending.requestedAt) &&
     (pending.options === undefined || isAgentSessionOptions(pending.options)) &&
-    (pending.permissionMode === undefined ||
-      (typeof pending.permissionMode === 'string' &&
-        pending.permissionMode.length > 0 &&
-        pending.permissionMode.length <= MAX_OPTION_KEY_OR_VALUE))
+    isOptionalText(pending.permissionMode, MAX_OPTION_KEY_OR_VALUE) &&
+    (pending.resumePooledHandle === undefined || typeof pending.resumePooledHandle === 'boolean') &&
+    (pending.replaceOptions === undefined || typeof pending.replaceOptions === 'boolean') &&
+    isOptionalRouting(pending)
   )
 }
 
@@ -171,20 +223,22 @@ export function isAgentSessionProviderHandoff(
     isStructuredAgentId(handoff.toProvider) &&
     Number.isSafeInteger(handoff.switchedAt) &&
     handoff.contextRequired === true &&
-    (handoff.dividerItemId === undefined ||
-      (typeof handoff.dividerItemId === 'string' &&
-        handoff.dividerItemId.length > 0 &&
-        handoff.dividerItemId.length <= MAX_DIVIDER_ID_LENGTH)) &&
+    isOptionalText(handoff.dividerItemId, MAX_DIVIDER_ID_LENGTH) &&
     (handoff.previousHandleChain === undefined ||
       decodePersistedAgentSessionProviderHandleChain(handoff.previousHandleChain) !== null) &&
     (handoff.previousContextBoundary === undefined ||
       isAgentSessionProviderContextBoundary(handoff.previousContextBoundary)) &&
     (handoff.previousAccountHome === undefined ||
       isAgentSessionAccountHome(handoff.previousAccountHome)) &&
-    (handoff.switchBoundaryOperationId === undefined ||
-      (typeof handoff.switchBoundaryOperationId === 'string' &&
-        handoff.switchBoundaryOperationId.length > 0 &&
-        handoff.switchBoundaryOperationId.length <= MAX_DIVIDER_ID_LENGTH))
+    isOptionalText(handoff.switchBoundaryOperationId, MAX_DIVIDER_ID_LENGTH) &&
+    (handoff.mode === undefined || isPelagoHandoffMode(handoff.mode)) &&
+    isOptionalText(handoff.fromModel, MAX_OPTION_KEY_OR_VALUE) &&
+    (handoff.deltaAfterSequence === undefined ||
+      (typeof handoff.deltaAfterSequence === 'number' &&
+        Number.isSafeInteger(handoff.deltaAfterSequence) &&
+        handoff.deltaAfterSequence >= 0)) &&
+    isOptionalText(handoff.deltaFromHandleLinkId, MAX_DIVIDER_ID_LENGTH) &&
+    isOptionalRouting(handoff)
   )
 }
 
@@ -225,6 +279,7 @@ export function agentSessionPendingProviderSwitchEqual(
 export function hasValidOptionalProviderSwitchFields(record: {
   pendingProviderSwitch?: unknown
   providerHandoff?: unknown
+  providerHandlePool?: unknown
   providerSwitchedAt?: unknown
   providerSwitchedAtFence?: unknown
 }): boolean {
@@ -233,6 +288,8 @@ export function hasValidOptionalProviderSwitchFields(record: {
       isAgentSessionPendingProviderSwitch(record.pendingProviderSwitch)) &&
     (record.providerHandoff === undefined ||
       isAgentSessionProviderHandoff(record.providerHandoff)) &&
+    (record.providerHandlePool === undefined ||
+      isAgentSessionProviderHandlePool(record.providerHandlePool)) &&
     (record.providerSwitchedAt === undefined ||
       isAgentSessionJournalPosition(record.providerSwitchedAt)) &&
     (record.providerSwitchedAtFence === undefined ||
@@ -242,16 +299,28 @@ export function hasValidOptionalProviderSwitchFields(record: {
   )
 }
 
+const isOptionalCount = (v: unknown): boolean =>
+  v === undefined || (typeof v === 'number' && Number.isSafeInteger(v) && v >= 0)
+
 export function isAgentSessionHarnessSwitchRow(row: unknown): row is AgentSessionHarnessSwitchRow {
   if (!isProviderSwitchObject(row)) {
     return false
   }
   return (
     isStructuredAgentId(row.fromAgent) &&
+    isOptionalText(row.fromModel, MAX_OPTION_KEY_OR_VALUE) &&
     isStructuredAgentId(row.toAgent) &&
-    (row.toModel === undefined ||
-      (typeof row.toModel === 'string' &&
-        row.toModel.length > 0 &&
-        row.toModel.length <= MAX_OPTION_KEY_OR_VALUE))
+    isOptionalText(row.toModel, MAX_OPTION_KEY_OR_VALUE) &&
+    isOptionalRouting(row) &&
+    (row.handoffMode === undefined || isPelagoHandoffMode(row.handoffMode)) &&
+    isOptionalCount(row.handoffMessageCount) &&
+    isOptionalCount(row.handoffChars) &&
+    isOptionalText(row.handoffPreview, MAX_HANDOFF_PREVIEW_LENGTH) &&
+    (row.handoffModifiedFiles === undefined ||
+      (Array.isArray(row.handoffModifiedFiles) &&
+        row.handoffModifiedFiles.length <= MAX_HANDOFF_MODIFIED_FILES &&
+        row.handoffModifiedFiles.every(
+          (f) => typeof f === 'string' && f.length > 0 && f.length <= 240
+        )))
   )
 }

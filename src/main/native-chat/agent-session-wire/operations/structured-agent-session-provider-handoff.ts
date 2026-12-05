@@ -9,6 +9,12 @@ import {
   AGENT_SESSION_HARNESS_SWITCHED_PRESENTATION,
   type AgentSessionProviderHandoff
 } from '../../../../shared/agent-session/lifecycle/provider-switch/agent-session-provider-switch'
+import { isDeltaResumeHandleStillActive } from '../../../../shared/agent-session/lifecycle/provider-switch/pelago-provider-handle-pool'
+import {
+  buildHarnessSwitchDividerBody,
+  composeEnrichedHandoffResult,
+  type EnrichedHandoffResult
+} from './pelago-provider-handoff-enrichment'
 import {
   encodePersistedAgentSessionProviderHandleChain,
   type StructuredAgentId
@@ -136,26 +142,14 @@ export function resolveCompatiblePermissionMode(
 
 export async function appendHarnessSwitchDivider(
   journal: AgentSessionJournal,
-  args: {
+  args: Parameters<typeof buildHarnessSwitchDividerBody>[0] & {
     dividerItemId: string
-    fromProvider: StructuredAgentId
-    toProvider: StructuredAgentId
-    toModel?: string
     fence: number
   }
 ): Promise<void> {
   await journal.appendItem(
     { provider: 'orca', clientMessageId: args.dividerItemId },
-    {
-      kind: 'status',
-      presentation: AGENT_SESSION_HARNESS_SWITCHED_PRESENTATION,
-      text: `Switched from ${providerDisplayName(args.fromProvider)} to ${providerDisplayName(args.toProvider)}`,
-      harnessSwitch: {
-        fromAgent: args.fromProvider,
-        toAgent: args.toProvider,
-        ...(args.toModel ? { toModel: args.toModel } : {})
-      }
-    },
+    buildHarnessSwitchDividerBody(args),
     { fence: args.fence, turnScope: AGENT_JOURNAL_THREAD_SCOPE }
   )
 }
@@ -177,6 +171,10 @@ export async function ensureCommittedProviderSwitchDivider(
     fromProvider: handoff.fromProvider,
     toProvider: record.provider,
     toModel: record.options?.model,
+    routingSource: handoff.routingSource,
+    routingReason: handoff.routingReason,
+    tier: handoff.tier,
+    handoffMode: handoff.mode,
     fence: record.lease.runtimeFence
   })
   return true
@@ -208,12 +206,13 @@ export async function hasProviderHandoffBeenConsumed(
   return context.handoffAlreadyConsumed === true
 }
 
-/** Builds a budgeted prior-conversation excerpt for the first ordinary turn after a harness switch. */
-export async function buildStructuredAgentSessionProviderHandoffText(
+/** Builds a budgeted redacted prior-conversation excerpt (or delta turns over a warm handle). */
+export async function buildStructuredAgentSessionProviderHandoffPayload(
   journal: Pick<AgentSessionJournal, 'reads'>,
   currentClientMessageId: string,
-  currentFence: number
-): Promise<string | null> {
+  currentFence: number,
+  options?: { record?: AgentSessionRecord; handoff?: AgentSessionProviderHandoff }
+): Promise<EnrichedHandoffResult | null> {
   const context = await journal.reads.continuationContext({
     beforeFence: currentFence + 1,
     excludeSubmission: currentClientMessageId,
@@ -230,7 +229,7 @@ export async function buildStructuredAgentSessionProviderHandoffText(
     const { index } = context.continued[partIndex]
     items[index] = withContinuedTranscriptHead(items[index], () => excerpt)
   }
-  const priorItems = items.filter(
+  const allPriorItems = items.filter(
     (item) =>
       item.itemId !== currentItemId &&
       !(
@@ -238,23 +237,61 @@ export async function buildStructuredAgentSessionProviderHandoffText(
         item.body.presentation === AGENT_SESSION_HARNESS_SWITCHED_PRESENTATION
       )
   )
-  if (priorItems.length === 0) {
+  if (allPriorItems.length === 0) {
+    return null
+  }
+  const handoff = options?.handoff ?? options?.record?.providerHandoff
+  let isDelta = Boolean(
+    handoff &&
+    options?.record &&
+    isDeltaResumeHandleStillActive(options.record.providerHandleChain, handoff)
+  )
+  const deltaAfter = isDelta ? (handoff?.deltaAfterSequence ?? -1) : -1
+  let scopedItems = isDelta
+    ? allPriorItems.filter((item) => item.sequence > deltaAfter)
+    : allPriorItems
+  if (isDelta && scopedItems.length === 0 && context.truncated) {
+    isDelta = false
+    scopedItems = allPriorItems
+  }
+  if (scopedItems.length === 0) {
     return null
   }
   const priorSubmissions = context.submissions.filter(
     (submission) => submission.clientMessageId !== currentClientMessageId
   )
   const messages = projectStructuredAgentSessionMessages(
-    priorItems,
+    scopedItems,
     [],
     priorSubmissions,
     projectSavedChatContextItems
   )
-  const excerpt = buildAgentSessionHandoffContext(messages).trim()
-  if (!excerpt) {
-    return null
-  }
-  return [PROVIDER_HANDOFF_PREAMBLE, excerpt, PROVIDER_HANDOFF_CLOSER].join('\n\n')
+  const excerpt = buildAgentSessionHandoffContext(messages)
+  return composeEnrichedHandoffResult({
+    isDelta,
+    truncated: context.truncated === true,
+    fromProvider: handoff?.fromProvider,
+    defaultPreamble: PROVIDER_HANDOFF_PREAMBLE,
+    defaultCloser: PROVIDER_HANDOFF_CLOSER,
+    excerpt,
+    messageCount: messages.length,
+    items: scopedItems
+  })
+}
+
+export async function buildStructuredAgentSessionProviderHandoffText(
+  journal: Pick<AgentSessionJournal, 'reads'>,
+  currentClientMessageId: string,
+  currentFence: number,
+  options?: { record?: AgentSessionRecord; handoff?: AgentSessionProviderHandoff }
+): Promise<string | null> {
+  const payload = await buildStructuredAgentSessionProviderHandoffPayload(
+    journal,
+    currentClientMessageId,
+    currentFence,
+    options
+  )
+  return payload?.text ?? null
 }
 
 /** Prepends handoff context to the outgoing prompt without altering the persisted journal item. */

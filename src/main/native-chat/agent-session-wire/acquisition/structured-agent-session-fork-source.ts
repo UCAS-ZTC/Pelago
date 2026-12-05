@@ -125,7 +125,9 @@ async function resolveForkSource(input: StructuredAgentSessionForkInput) {
         (record.conversationCommand.phase === 'prepared' ||
           record.conversationCommand.state === 'unknown')) ||
       record.rewind?.phase === 'prepared' ||
-      record.rewind?.phase === 'provider-succeeded'
+      record.rewind?.phase === 'provider-succeeded' ||
+      Boolean(record.pendingProviderSwitch) ||
+      record.providerHandoff?.contextRequired === true
     ) {
       fail(
         `${name} has no confirmed saved context to copy. Finish the rewind or send a message, then try again.`,
@@ -227,6 +229,8 @@ async function resolveForkSource(input: StructuredAgentSessionForkInput) {
         context.pendingClear ||
         current.rewind?.phase === 'prepared' ||
         current.rewind?.phase === 'provider-succeeded' ||
+        Boolean(current.pendingProviderSwitch) ||
+        current.providerHandoff?.contextRequired === true ||
         (current.conversationCommand?.command === 'clear' &&
           (current.conversationCommand.phase === 'prepared' ||
             current.conversationCommand.state === 'unknown'))

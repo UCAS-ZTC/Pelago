@@ -7,6 +7,7 @@ import {
   newChatPermissionMode
 } from '../../shared/agent-launch/permissions/agent-chat-permission-mode'
 import type { AgentMessageSource } from '../../shared/agent-session/journal/agent-session-message-source'
+import { isAgentSessionProviderSwitchReleased } from '../../shared/agent-session/lifecycle/provider-switch/agent-session-provider-switch-release'
 import type { Bot, BotAgent } from '../../shared/bot-types'
 import { botOnSetup } from '../../shared/bots/bot-agent-setup'
 import type { InProcessCreateOptions } from '../native-chat/agent-session-wire/acquisition/structured-agent-session-create-options'
@@ -110,10 +111,12 @@ export function botChatSessions(deps: BotChatDependencies) {
     return sessionId
   }
 
-  /** The current Chat, or a new one when it is gone or runs another agent than the bot's. */
+  /** The current Chat, preserved across provider switches when released; creates a new one if absent. */
   const open = (host: BotChatHost, bot: Bot): Promise<string> | string => {
     const record = bot.chatSessionId ? host.deps.store.getConversation(bot.chatSessionId) : null
-    return record?.provider === bot.agent ? record.sessionId : replace(host, bot)
+    return record && (isAgentSessionProviderSwitchReleased() || record.provider === bot.agent)
+      ? record.sessionId
+      : replace(host, bot)
   }
 
   const underLock = <T>(botId: string, work: (host: BotChatHost, bot: Bot) => Promise<T> | T) =>
@@ -122,11 +125,9 @@ export function botChatSessions(deps: BotChatDependencies) {
     )
 
   const shown = async (host: BotChatHost, bot: Bot, sessionId: string): Promise<string> => {
-    // Already visible on this host: skip republishing its tab (avoids loading the full host tab index).
-    if (host.deps.store.isSessionTabVisible?.(sessionId) === true) {
-      return sessionId
+    if (host.deps.store.isSessionTabVisible?.(sessionId) !== true) {
+      await deps.showTab(bot, sessionId)
     }
-    await deps.showTab(bot, sessionId)
     return sessionId
   }
 
@@ -250,9 +251,8 @@ export function botChatSessions(deps: BotChatDependencies) {
 }
 
 /** The selector native chat resolves a bot's home folder workspace by. */
-export function botWorkspaceSelector(bot: Pick<Bot, 'folderWorkspaceId'>): string {
-  return `id:${folderWorkspaceKey(bot.folderWorkspaceId)}`
-}
+export const botWorkspaceSelector = (bot: Pick<Bot, 'folderWorkspaceId'>): string =>
+  `id:${folderWorkspaceKey(bot.folderWorkspaceId)}`
 
 /** A new native chat in the bot's home, through native chat's own create, on the bot's agent (and its
  *  model, options and permission override, if any); the launch adds the preamble. With `message`, that message starts it,
@@ -338,26 +338,26 @@ export async function startBotSession(
 }
 
 /** Stops a bot's conversation and removes its tab; its history stays. */
-export function closeBotSession(
-  runtime: OrcaRuntimeService,
-  sessionId: string
-): ReturnType<typeof closeStructuredAgentSessionChild> {
-  return closeStructuredAgentSessionChild(sessionId, { runtime })
-}
+export const closeBotSession = (runtime: OrcaRuntimeService, sessionId: string) =>
+  closeStructuredAgentSessionChild(sessionId, { runtime })
 
-/** The bot as a chat on `agent` runs it: another agent starts on its own defaults, since the bot's
- *  launch belongs to its agent. */
-export function botOnAgent(bot: Bot, agent: BotAgent | undefined): Bot {
-  return agent && agent !== bot.agent ? botOnSetup(bot, { agent }) : bot
-}
+/** The bot as a chat on `agent` runs it: restores any saved `launchByAgent[agent]` options. */
+export const botOnAgent = (bot: Bot, agent: BotAgent | undefined): Bot =>
+  agent && agent !== bot.agent
+    ? botOnSetup(bot, {
+        agent,
+        ...(bot.launchByAgent?.[agent] ? { launch: bot.launchByAgent[agent] } : {})
+      })
+    : bot
 
 export function runtimeBotChats(runtime: OrcaRuntimeService) {
   return botChatSessions({
     bots: runtime.bots,
     host: () => requireStructuredHost(runtime),
-    createChat: async (bot, sessionId) => {
-      await startBotSession(runtime, bot, { sessionId, actsFor: { actsFor: [...OWNER_ACTS_FOR] } })
-    },
+    createChat: (bot, sessionId) =>
+      startBotSession(runtime, bot, { sessionId, actsFor: { actsFor: [...OWNER_ACTS_FOR] } }).then(
+        () => undefined
+      ),
     showTab: (bot, sessionId) => showBotSessionTab(runtime, bot, sessionId),
     closeChat: (sessionId) => closeReplacedBotChat(runtime, sessionId),
     dropUnreadMail: (bot, replaced) => dropReplacedChatMail(runtime, bot.id, replaced)

@@ -42,6 +42,7 @@ export function commitConversationClearRecord(
   const {
     pendingProviderSwitch: _pendingProviderSwitch,
     providerHandoff: _providerHandoff,
+    providerHandlePool: _providerHandlePool,
     ...kept
   } = withoutAgentSessionInstructionsKey(source)
   state.records.set(clear.sessionId, {

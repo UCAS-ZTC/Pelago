@@ -1,6 +1,8 @@
 // Shared contracts for Pelago Bot Governance (audit trail, approval proposals, and org RPC params).
 import * as z from 'zod'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
+import { BotLaunchSchema } from '../bots/bot-launch'
+import { BOT_AGENTS } from '../bots/bot-record-schemas'
 import { PelagoBotAuthorityInputSchema, PELAGO_ORG_ROLES } from './pelago-org-schema'
 
 export const PELAGO_GOVERNANCE_ACTIONS = [
@@ -95,6 +97,8 @@ export const PelagoOrgAssignParams = lazyZodSchema(() =>
 export const PelagoConfigureBotParams = lazyZodSchema(() =>
   z.strictObject({
     botId: z.string().min(1),
+    agent: z.enum(BOT_AGENTS).optional(),
+    launch: BotLaunchSchema.nullable().optional(),
     soulText: z.string().max(120_000).optional(),
     appendSoul: z.string().max(40_000).optional(),
     inheritSharedSoul: z.boolean().optional(),

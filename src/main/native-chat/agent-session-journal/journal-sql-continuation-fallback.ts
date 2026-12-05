@@ -105,7 +105,8 @@ export function readHandoffContinuation(
   if (!truncated) {
     const rows = db
       .prepare(`SELECT ${HANDOFF_COLUMNS} FROM journal_items AS items
-      INDEXED BY journal_items_visible_position WHERE hidden=0 AND ${FENCED_ROWS}
+      INDEXED BY journal_items_visible_position WHERE hidden=0 AND kind<>'status'
+      AND (message_role IS NULL OR message_role<>'reasoning') AND ${FENCED_ROWS}
       ${NEWEST_FIRST} LIMIT ?`)
       .iterate(budget, ...bounds, scanLimit)
     for (const row of rows) {

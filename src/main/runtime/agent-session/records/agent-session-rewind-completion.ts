@@ -71,11 +71,19 @@ export function commitAgentSessionRewindCompletion(
     const { coverage: _coverage, ...fork } = current.providerFork
     current.providerFork = fork
   }
+  const {
+    providerHandlePool: _clearedPool,
+    providerHandoff: _clearedHandoff,
+    pendingProviderSwitch: _clearedPending,
+    providerSwitchedAt: _clearedSwitchedAt,
+    providerSwitchedAtFence: _clearedSwitchedFence,
+    ...rewoundBase
+  } = withoutAgentSessionInstructionsKey(
+    cancel ? cancelAgentSessionUsageLimitContinue(record, cancel) : record
+  )
   draft.records.set(sessionId, {
-    // The rewound context may predate the instructions update its later turns carried.
-    ...withoutAgentSessionInstructionsKey(
-      cancel ? cancelAgentSessionUsageLimitContinue(record, cancel) : record
-    ),
+    // The rewound context may predate the instructions update and any pooled handles from other providers.
+    ...rewoundBase,
     ...(childBoundary && record.forkedFrom
       ? { forkedFrom: { ...record.forkedFrom, childBoundary } }
       : {}),

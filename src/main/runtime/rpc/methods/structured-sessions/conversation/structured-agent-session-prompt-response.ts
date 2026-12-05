@@ -15,6 +15,7 @@ import '../../../../../../shared/rpc-contract/structured-agent-session/structure
 import '../../../../../../shared/rpc-contract/structured-agent-session/structured-agent-session-queued-edit-params'
 import { isAgentSessionProviderSwitchReleased } from '../../../../../../shared/agent-session/lifecycle/provider-switch/agent-session-provider-switch-release'
 import { refuse } from '../../../../../../shared/agent-session/failures/agent-session-wire-refusals'
+import { ownerOnly } from '../../bots-caller-gates'
 import { RespondToQuestionParams } from '../../../../../../shared/rpc-contract/structured-agent-session/structured-agent-session-question-params'
 
 export const STRUCTURED_AGENT_SESSION_PROMPT_RESPONSE_METHODS = [
@@ -53,6 +54,7 @@ export const STRUCTURED_AGENT_SESSION_PROMPT_RESPONSE_METHODS = [
     permission: 'workspace',
     params: SwitchProviderParams,
     handler: async (params, ctx) => {
+      ownerOnly(ctx, 'Only the owner can switch chat agent providers via RPC.')
       const host = requireSessionHost(ctx, params.envelope.sessionId)
       requireStructuredAgentAudience(ctx, params.agent)
       if (!isAgentSessionProviderSwitchReleased()) {

@@ -12,6 +12,7 @@ import type {
 import { isOrgAncestor, listSubtreeBotIds } from '../../../shared/ztc-bots/pelago-org-tree'
 import type { ZtcEventRoute } from '../../../shared/ztc-events/ztc-event-types'
 
+import { routesContainShellCommand, routesStayWithinBotIds } from './pelago-governance-route-scope'
 export type PelagoGovernanceRequest = {
   action: PelagoGovernanceAction
   /** Target bot ID for subordinate/org mutations, or rule/shared target identifier. */
@@ -33,6 +34,11 @@ export type PelagoGovernanceRequest = {
   /** Proposed role / manager on `bot.org.assign` so Team Leads stay strictly within their subtree. */
   proposedRole?: PelagoOrgRole
   proposedManagerBotId?: string | null
+  /** True when `bot.configure` changes a bot's permanent default `agent` or `launch` model. */
+  touchesDefaultModel?: boolean
+  touchesSoul?: boolean
+  touchesPaused?: boolean
+  touchesSharedInheritance?: boolean
   /** True when an event action (e.g. `events.replay`) requires global `manageEventRules` authority. */
   requireGlobalEventRules?: boolean
 }
@@ -65,49 +71,7 @@ export type PelagoGovernanceEvalInput = {
   request: PelagoGovernanceRequest
 }
 
-export function routesContainShellCommand(routes: readonly ZtcEventRoute[] | undefined): boolean {
-  return Boolean(routes?.some((route) => route.action.kind === 'run_command'))
-}
-
-function routesStayWithinBotIds(
-  routes: readonly ZtcEventRoute[] | undefined,
-  allowedBotIds: ReadonlySet<string>,
-  allBots: readonly Bot[]
-): boolean {
-  if (!routes || routes.length === 0) {
-    return true
-  }
-  const byName = new Map(allBots.map((bot) => [bot.name.trim().toLowerCase(), bot.id]))
-  for (const route of routes) {
-    const action = route.action
-    if (
-      action.kind === 'run_command' ||
-      action.kind === 'run_automation' ||
-      action.kind === 'emit_event'
-    ) {
-      return false
-    }
-    if (action.kind === 'wake_bot') {
-      const raw = action.botId.trim().toLowerCase()
-      if (raw === '$manager' || raw === '$dept_head') {
-        continue
-      }
-      if (raw === '$chief') {
-        return false
-      }
-      const resolved = allowedBotIds.has(action.botId) ? action.botId : byName.get(raw)
-      if (!resolved || !allowedBotIds.has(resolved)) {
-        return false
-      }
-    }
-    if (action.kind === 'upsert_card' || action.kind === 'patch_card') {
-      if (action.shared || !action.ownerBotId || !allowedBotIds.has(action.ownerBotId)) {
-        return false
-      }
-    }
-  }
-  return true
-}
+export { routesContainShellCommand } from './pelago-governance-route-scope'
 
 function hasDelegationGrant(
   delegation: PelagoDelegationRecord | null,
@@ -266,29 +230,33 @@ export function evaluatePelagoGovernanceAccess(
     const isSubordinate = Boolean(
       targetBotId && isOrgAncestor(input.bots, bot.id, targetBotId, input.departments)
     )
-    if (action === 'bot.configure' && isSelf && hasDelegationGrant(delegation, 'manage_own_soul')) {
-      return { verdict: 'allow', ...authMeta }
-    }
-    if (
-      !auth.manageSubordinates ||
-      (!isSubordinate && !(auth.role === 'chief' && targetBotId && !isSelf))
-    ) {
-      return {
-        verdict: 'deny',
-        message: `${bot.name} can only configure bots inside its subordinate reporting tree.`
+    if (action === 'bot.configure' && isSelf) {
+      if (input.request.touchesPaused || input.request.touchesSharedInheritance) {
+        return deny(`${bot.name} cannot change its own pause state or shared inheritance flags.`)
+      }
+      const ownSoul = hasDelegationGrant(delegation, 'manage_own_soul')
+      if (input.request.touchesSoul && !ownSoul) {
+        return deny(`${bot.name} lacks manage_own_soul to edit its own SOUL.md.`)
+      }
+      if (input.request.touchesDefaultModel) {
+        return { verdict: 'propose', ...authMeta, authorizedByBotId: null, delegationId: null }
+      }
+      if (ownSoul) {
+        return { verdict: 'allow', ...authMeta }
       }
     }
-    // Team Leads cannot reassign departments, alter lead/head roles, or reparent outside their subtree.
+    const canManage =
+      auth.manageSubordinates &&
+      (isSubordinate || (auth.role === 'chief' && targetBotId && !isSelf))
+    if (!canManage) {
+      return deny(`${bot.name} can only configure bots inside its subordinate reporting tree.`)
+    }
     if (action === 'bot.org.assign' && auth.role !== 'chief') {
       if (input.request.touchesDepartment && !auth.manageSharedHub) {
-        return deny(
-          `${bot.name} cannot move bots across departments without organization authority.`
-        )
+        return deny(`${bot.name} cannot move bots across departments without org authority.`)
       }
       if (input.request.proposedRole && input.request.proposedRole !== 'member') {
-        return deny(
-          `${bot.name} cannot promote subordinates to role "${input.request.proposedRole}".`
-        )
+        return deny(`${bot.name} cannot promote subordinates to "${input.request.proposedRole}".`)
       }
       if (input.request.targetIsLeadOrDeptHead && input.request.proposedRole === 'member') {
         return deny(`${bot.name} cannot demote a Team Lead or department head.`)
@@ -308,8 +276,13 @@ export function evaluatePelagoGovernanceAccess(
         }
       }
     }
+    const requiresApproval =
+      auth.requiresOwnerApprovalForGlobalConfig ||
+      (action === 'bot.configure' &&
+        Boolean(input.request.touchesDefaultModel) &&
+        input.policy !== 'autonomous')
     return {
-      verdict: auth.requiresOwnerApprovalForGlobalConfig ? 'propose' : 'allow',
+      verdict: requiresApproval ? 'propose' : 'allow',
       ...authMeta,
       authorizedByBotId: null,
       delegationId: null

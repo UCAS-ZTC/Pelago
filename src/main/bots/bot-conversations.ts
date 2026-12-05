@@ -1,5 +1,5 @@
 // Where a connector conversation for a bot runs: a native chat in the bot's home, while the bot takes conversations.
-import type { Bot } from '../../shared/bot-types'
+import type { Bot, BotAgent } from '../../shared/bot-types'
 import {
   CONNECTOR_MAX_WORK_LINKS,
   ConnectorWorkLink
@@ -7,7 +7,7 @@ import {
 import { folderWorkspaceKey } from '../../shared/workspace/identity/workspace-scope'
 import type { ConversationBots } from '../external-conversations/external-conversation-bots'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
-import { runtimeBotChats, startBotSession } from './bot-chat-session'
+import { requireStructuredHost, runtimeBotChats, startBotSession } from './bot-chat-session'
 import type { BotController } from './bot-controller'
 import type { BotWorkRecord } from './bot-work-record'
 
@@ -17,6 +17,8 @@ export function botConversations(deps: {
   ensureChat: (botId: string) => Promise<string>
   /** A new native chat in the bot's home. */
   startSession: (bot: Bot) => Promise<string>
+  /** Reads the live provider of an existing session so switched Home Chats report their active agent. */
+  sessionAgent?: (sessionId: string) => Promise<BotAgent | null>
   botWork: Pick<BotWorkRecord, 'pullRequests'>
 }): ConversationBots {
   const find = (botId: string) => deps.bots.list().find((entry) => entry.id === botId)
@@ -33,7 +35,8 @@ export function botConversations(deps: {
       }
       const sessionId =
         kind === 'bot-chat' ? await deps.ensureChat(botId) : await deps.startSession(bot)
-      return { worktreeId: folderWorkspaceKey(bot.folderWorkspaceId), sessionId, agent: bot.agent }
+      const liveAgent = (await deps.sessionAgent?.(sessionId).catch(() => null)) ?? bot.agent
+      return { worktreeId: folderWorkspaceKey(bot.folderWorkspaceId), sessionId, agent: liveAgent }
     },
     workLinks: async ({ bot, source, externalId }) =>
       bot
@@ -61,6 +64,10 @@ export function runtimeBotConversations(runtime: OrcaRuntimeService): Conversati
     bots: runtime.bots,
     ensureChat: chats.ensure,
     startSession: (bot) => startBotSession(runtime, bot, { background: true }),
+    sessionAgent: async (sessionId) => {
+      const host = await requireStructuredHost(runtime).catch(() => null)
+      return (host?.deps.store.getConversation(sessionId)?.provider as BotAgent | undefined) ?? null
+    },
     botWork: runtime.botWork
   })
 }

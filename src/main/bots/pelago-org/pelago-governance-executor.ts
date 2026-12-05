@@ -11,9 +11,15 @@ import type { ZtcSharedBotDefaults } from '../../../shared/ztc-bots/ztc-shared-d
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { InvalidArgumentError } from '../../runtime/rpc/core'
 import { dropUnreadBotRequests } from '../../runtime/rpc/methods/orchestration/messaging/bot-request-outcome'
+import { BotLaunchSchema } from '../../../shared/bots/bot-launch'
+import { BOT_AGENTS, type BotAgent } from '../../../shared/bots/bot-record-schemas'
+import { ztcBotSharedSkillsEnabled } from '../../../shared/ztc-bots/ztc-shared-bot-contract'
 import { botHomeFolder, localBotHomeFilesystem } from '../bot-home'
+import { linkBotOwnSkills } from '../bot-own-skills'
+import { syncBotActiveSessionsAfterModelUpdate } from '../pelago-bot-provider-switch'
 import {
   readZtcSharedDefaults,
+  syncZtcSharedSkillsForBot,
   writeZtcSharedDefaults
 } from '../ztc-shared/ztc-shared-defaults-and-skills'
 import { readZtcSharedSnapshot, writeZtcSharedSoul } from '../ztc-shared/ztc-shared-bot-store'
@@ -160,7 +166,28 @@ export async function applyApprovedPelagoProposal(
       }
       const soulPath = join(botHomeFolder(prev), 'SOUL.md')
       const prevSoul = await localBotHomeFilesystem.readText(soulPath)
+      let parsedAgent: BotAgent | undefined
+      if (payload.agent !== undefined) {
+        if (
+          typeof payload.agent !== 'string' ||
+          !(BOT_AGENTS as readonly string[]).includes(payload.agent)
+        ) {
+          throw new InvalidArgumentError(
+            `Invalid agent in bot.configure proposal: ${String(payload.agent)}`
+          )
+        }
+        parsedAgent = payload.agent as BotAgent
+      }
+      const parsedLaunch =
+        payload.launch === null
+          ? null
+          : payload.launch !== undefined
+            ? BotLaunchSchema.parse(payload.launch)
+            : undefined
       beforeJson = JSON.stringify({
+        agent: prev.agent,
+        launch: prev.launch ?? null,
+        launchByAgent: prev.launchByAgent ?? null,
         soulText: prevSoul,
         paused: prev.paused ?? false,
         inheritSharedSoul: prev.inheritSharedSoul,
@@ -168,6 +195,8 @@ export async function applyApprovedPelagoProposal(
         inheritSharedSkills: prev.inheritSharedSkills
       })
       const saved = await runtime.bots.update(botId, {
+        ...(parsedAgent !== undefined ? { agent: parsedAgent } : {}),
+        ...(parsedLaunch !== undefined ? { launch: parsedLaunch } : {}),
         ...(typeof payload.paused === 'boolean' ? { paused: payload.paused } : {}),
         ...(typeof payload.inheritSharedSoul === 'boolean'
           ? { inheritSharedSoul: payload.inheritSharedSoul }
@@ -179,6 +208,26 @@ export async function applyApprovedPelagoProposal(
           ? { inheritSharedSkills: payload.inheritSharedSkills }
           : {})
       })
+      if (parsedAgent !== undefined && parsedAgent !== prev.agent) {
+        void linkBotOwnSkills(botHomeFolder(saved)).catch(() => {})
+      }
+      if (
+        (parsedAgent !== undefined && parsedAgent !== prev.agent) ||
+        typeof payload.inheritSharedSkills === 'boolean'
+      ) {
+        await syncZtcSharedSkillsForBot(
+          botHomeFolder(saved),
+          ztcBotSharedSkillsEnabled(saved)
+        ).catch(() => {})
+      }
+      if (parsedAgent !== undefined || parsedLaunch !== undefined) {
+        await syncBotActiveSessionsAfterModelUpdate(runtime, saved, {
+          routingSource: 'user',
+          routingReason: proposal.reason ?? undefined,
+          preservePermissionMode: true,
+          syncGroups: true
+        }).catch(() => undefined)
+      }
       if (typeof payload.soulText === 'string') {
         await localBotHomeFilesystem.writeText(soulPath, payload.soulText)
       }
@@ -187,6 +236,9 @@ export async function applyApprovedPelagoProposal(
         await runtime.pelagoOrg.onBotUnavailable(botId, `Subordinate ${prev.name} was paused.`)
       }
       afterJson = JSON.stringify({
+        agent: saved.agent,
+        launch: saved.launch ?? null,
+        launchByAgent: saved.launchByAgent ?? null,
         soulText: typeof payload.soulText === 'string' ? payload.soulText : prevSoul,
         paused: saved.paused ?? false,
         inheritSharedSoul: saved.inheritSharedSoul,
