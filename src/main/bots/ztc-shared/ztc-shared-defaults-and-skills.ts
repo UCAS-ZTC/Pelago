@@ -4,7 +4,13 @@ import { isBotAgent, BOT_MAX_SKILL_PROJECTS, type Bot } from '../../../shared/bo
 import { getRepoRoutingConnectionId } from '../../../shared/execution-host/execution-host'
 import type { Repo } from '../../../shared/repository/repo-types'
 import type { BotCreateParams } from '../../../shared/rpc-contract/bots-params'
+import type { PelagoDepartmentRecord } from '../../../shared/ztc-bots/pelago-department-schema'
 import { PELAGO_DEFAULT_DELEGATION_TIMEOUT_MINUTES } from '../../../shared/ztc-bots/pelago-org-schema'
+import {
+  normalizeOrgTerminology,
+  type PelagoOrgTerminologyInput
+} from '../../../shared/ztc-bots/pelago-org-terminology'
+import { findChiefBot } from '../../../shared/ztc-bots/pelago-org-tree'
 import { ZTC_SHARED_DEFAULTS_FILE } from '../../../shared/ztc-bots/ztc-shared-bot-contract'
 import {
   type DEFAULT_ZTC_SHARED_BOT_DEFAULTS,
@@ -34,7 +40,12 @@ export const pelagoOrgHooks = {
 }
 
 export function normalizeZtcSharedDefaults(
-  raw: ZtcSharedBotDefaults | null | undefined
+  raw:
+    | (Omit<ZtcSharedBotDefaults, 'orgTerminology'> & {
+        orgTerminology?: ZtcSharedBotDefaults['orgTerminology'] | PelagoOrgTerminologyInput
+      })
+    | null
+    | undefined
 ): typeof DEFAULT_ZTC_SHARED_BOT_DEFAULTS {
   return {
     defaultAgent: raw?.defaultAgent ?? null,
@@ -50,7 +61,8 @@ export function normalizeZtcSharedDefaults(
     governancePolicy: raw?.governancePolicy ?? 'balanced',
     defaultDelegationTimeoutMinutes:
       raw?.defaultDelegationTimeoutMinutes ?? PELAGO_DEFAULT_DELEGATION_TIMEOUT_MINUTES,
-    chiefGroupTriage: raw?.chiefGroupTriage !== false
+    chiefGroupTriage: raw?.chiefGroupTriage !== false,
+    orgTerminology: normalizeOrgTerminology(raw?.orgTerminology)
   }
 }
 
@@ -71,8 +83,48 @@ export async function readZtcSharedDefaults(
   }
 }
 
+export function defaultsPatchTouchesPrivilegePolicy(
+  before: typeof DEFAULT_ZTC_SHARED_BOT_DEFAULTS,
+  patch: Partial<
+    Omit<ZtcSharedBotDefaults, 'orgTerminology'> & {
+      orgTerminology?: PelagoOrgTerminologyInput
+    }
+  >
+): boolean {
+  return (
+    (patch.governancePolicy !== undefined && patch.governancePolicy !== before.governancePolicy) ||
+    (patch.defaultPermissionMode !== undefined &&
+      patch.defaultPermissionMode !== before.defaultPermissionMode) ||
+    patch.orgTerminology !== undefined ||
+    (patch.defaultHostMcpEnabled !== undefined &&
+      patch.defaultHostMcpEnabled !== before.defaultHostMcpEnabled) ||
+    (patch.linkAllLocalProjects !== undefined &&
+      patch.linkAllLocalProjects !== before.linkAllLocalProjects)
+  )
+}
+
+export function mergeZtcSharedDefaultsPatch(
+  before: typeof DEFAULT_ZTC_SHARED_BOT_DEFAULTS,
+  patch: Partial<
+    Omit<ZtcSharedBotDefaults, 'orgTerminology'> & {
+      orgTerminology?: PelagoOrgTerminologyInput
+    }
+  >
+): Omit<ZtcSharedBotDefaults, 'orgTerminology'> & {
+  orgTerminology?: ZtcSharedBotDefaults['orgTerminology'] | PelagoOrgTerminologyInput
+} {
+  const orgTerminology = patch.orgTerminology
+    ? !patch.orgTerminology.preset || patch.orgTerminology.preset === before.orgTerminology.preset
+      ? { ...before.orgTerminology, ...patch.orgTerminology }
+      : patch.orgTerminology
+    : before.orgTerminology
+  return { ...before, ...patch, orgTerminology }
+}
+
 export async function writeZtcSharedDefaults(
-  next: ZtcSharedBotDefaults,
+  next: Omit<ZtcSharedBotDefaults, 'orgTerminology'> & {
+    orgTerminology?: ZtcSharedBotDefaults['orgTerminology'] | PelagoOrgTerminologyInput
+  },
   fs: Pick<BotHomeFilesystem, 'makeDirectory' | 'writeText'> = localBotHomeFilesystem,
   botsRoot: string = botsRootFolder()
 ): Promise<typeof DEFAULT_ZTC_SHARED_BOT_DEFAULTS> {
@@ -94,6 +146,7 @@ export async function applyZtcSharedDefaultsToDraft(
     botsRoot?: string
     hostDefaultAgent?: string | null
     repos?: readonly Repo[]
+    existingBots?: readonly Bot[]
   } = {}
 ): Promise<Omit<Bot, 'folder' | 'folderWorkspaceId'>> {
   const defaults = await readZtcSharedDefaults(options.fs, options.botsRoot)
@@ -138,6 +191,12 @@ export async function applyZtcSharedDefaultsToDraft(
   }
   if (input.org) {
     next.org = input.org
+  } else if (options.existingBots && options.existingBots.length > 0) {
+    const chief =
+      findChiefBot(options.existingBots, { activeOnly: true }) ?? findChiefBot(options.existingBots)
+    if (chief && chief.id !== draft.id) {
+      next.org = { role: 'member', managerBotId: chief.id }
+    }
   }
   return next
 }
@@ -152,6 +211,7 @@ export async function applyZtcSharedDefaultsForCreate(
     getStore: () => {
       getSettings?: () => { defaultTuiAgent?: string | null }
       getRepos?: () => readonly Repo[]
+      getBots?: () => readonly Bot[]
     } | null
   }
 ): Promise<Omit<Bot, 'folder' | 'folderWorkspaceId'>> {
@@ -160,16 +220,18 @@ export async function applyZtcSharedDefaultsForCreate(
     fs: deps.filesystem,
     botsRoot: deps.botsRoot(),
     hostDefaultAgent: store?.getSettings?.()?.defaultTuiAgent ?? null,
-    repos: store?.getRepos?.() ?? []
+    repos: store?.getRepos?.() ?? [],
+    existingBots: store?.getBots?.() ?? []
   })
 }
 
-/** Builds a personalized Org Position & Team Roster section for prompt awareness. */
+/** Builds a personalized Org Position, Department Context & Team Roster section for prompt awareness. */
 export async function buildZtcTeamRosterSection(
   selfBotId: string,
   allBots: readonly Bot[],
   fs: Pick<BotHomeFilesystem, 'readText'> = localBotHomeFilesystem,
-  botsRoot: string = botsRootFolder()
+  botsRoot: string = botsRootFolder(),
+  departments?: readonly PelagoDepartmentRecord[]
 ): Promise<string | null> {
   const defaults = await readZtcSharedDefaults(fs, botsRoot)
   if (!defaults.injectTeamRoster) {
@@ -178,6 +240,8 @@ export async function buildZtcTeamRosterSection(
   return buildPelagoOrgRosterSection({
     selfBotId,
     allBots,
+    departments,
+    orgTerminology: defaults.orgTerminology,
     policy: defaults.governancePolicy,
     fs,
     botsRoot

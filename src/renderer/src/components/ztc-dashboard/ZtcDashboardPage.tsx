@@ -171,96 +171,80 @@ export default function ZtcDashboardPage(): React.JSX.Element {
     }
   }
 
-  return (
-    <RailPage>
-      <RailPageHeader
-        title={
-          isHome
-            ? t('ztc.home.title', 'Pelago Home')
-            : isTeam
-              ? t('ztc.team.title', 'Bot Team & Governance')
-              : isIntegrations
-                ? t('ztc.hub.integrationsTitle', 'Tools & Integrations')
-                : t('ztc.hub.eventsTitle', 'Events & Local Webhook')
-        }
-        count={isHome && cards.length > 0 ? filteredCards.length : undefined}
-        close={{
-          label: t('ztc.commandCenter.close', 'Close Command Center'),
-          tooltip: t('ztc.commandCenter.close', 'Close Command Center'),
-          onClose: closePage
-        }}
-        actions={
-          <div className="flex items-center gap-1.5">
-            {hosts.length > 1 ? (
-              <HostCombobox
-                value={activeHost.hostId}
-                options={hostOptions}
-                size="xs"
-                className="w-40"
-                ariaLabel={t('ztc.commandCenter.hostPickerAria', 'Select execution host')}
-                onChange={handleSelectHost}
-              />
-            ) : null}
-            {isHome ? (
-              <>
+  const pageHeader = (
+    <RailPageHeader
+      title={
+        isHome
+          ? t('ztc.home.title', 'Pelago Home')
+          : isTeam
+            ? t('ztc.team.title', 'Bot Team & Governance')
+            : isIntegrations
+              ? t('ztc.hub.integrationsTitle', 'Tools & Integrations')
+              : t('ztc.hub.eventsTitle', 'Events & Local Webhook')
+      }
+      count={isHome && cards.length > 0 ? filteredCards.length : undefined}
+      close={{
+        label: t('ztc.commandCenter.close', 'Close Command Center'),
+        tooltip: t('ztc.commandCenter.close', 'Close Command Center'),
+        onClose: closePage
+      }}
+      actions={
+        <div className="flex items-center gap-1.5">
+          {hosts.length > 1 ? (
+            <HostCombobox
+              value={activeHost.hostId}
+              options={hostOptions}
+              size="xs"
+              className="w-40"
+              ariaLabel={t('ztc.commandCenter.hostPickerAria', 'Select execution host')}
+              onChange={handleSelectHost}
+            />
+          ) : null}
+          {isHome ? (
+            <>
+              <Button
+                size="toolbar"
+                variant={showOverview ? 'secondary' : 'outline'}
+                onClick={() => setShowOverview((prev) => !prev)}
+              >
+                {t('ztc.commandCenter.tasksAndRoutines', 'Tasks & Routines')}
+              </Button>
+              {cards.length === 0 ? (
                 <Button
                   size="toolbar"
-                  variant={showOverview ? 'secondary' : 'outline'}
-                  onClick={() => setShowOverview((prev) => !prev)}
+                  variant="outline"
+                  disabled={seedingDemo}
+                  onClick={() => void seedDemoCard()}
                 >
-                  {t('ztc.commandCenter.tasksAndRoutines', 'Tasks & Routines')}
+                  <Sparkles className="size-3.5" />
+                  <span>{t('ztc.commandCenter.loadDemoCard', 'Load Demo Card')}</span>
                 </Button>
-                {cards.length === 0 ? (
-                  <Button
-                    size="toolbar"
-                    variant="outline"
-                    disabled={seedingDemo}
-                    onClick={() => void seedDemoCard()}
-                  >
-                    <Sparkles className="size-3.5" />
-                    <span>{t('ztc.commandCenter.loadDemoCard', 'Load Demo Card')}</span>
-                  </Button>
-                ) : null}
-              </>
-            ) : null}
-            {isTeam ? (
-              <Button size="toolbar" variant="outline" onClick={() => openModal('bot-templates')}>
-                <Sparkles className="size-3.5" />
-                <span>{t('ztc.home.askChief.browseTemplates', 'Bot Templates')}</span>
-              </Button>
-            ) : null}
-            {isHome || isTeam ? (
-              <RailPageRefreshButton
-                label={t('ztc.commandCenter.refresh', 'Refresh dashboard')}
-                busy={
-                  (isHome && (loading || eventsData.loading)) || ((isHome || isTeam) && org.loading)
-                }
-                onRefresh={handleRefresh}
-              />
-            ) : null}
-          </div>
-        }
-      />
-
-      {isTeam ? (
-        <RailPageToolbar
-          start={
-            <PelagoSectionTabsBar
-              section={section}
-              pendingApprovalCount={pendingApprovalCount}
-              onSelectSection={setSection}
+              ) : null}
+            </>
+          ) : null}
+          {isTeam ? (
+            <Button size="toolbar" variant="outline" onClick={() => openModal('bot-templates')}>
+              <Sparkles className="size-3.5" />
+              <span>{t('ztc.home.askChief.browseTemplates', 'Bot Templates')}</span>
+            </Button>
+          ) : null}
+          {isHome || isTeam ? (
+            <RailPageRefreshButton
+              label={t('ztc.commandCenter.refresh', 'Refresh dashboard')}
+              busy={
+                (isHome && (loading || eventsData.loading)) || ((isHome || isTeam) && org.loading)
+              }
+              onRefresh={handleRefresh}
             />
-          }
-          end={
-            <PelagoTeamOrgDrawerTrigger
-              hostId={activeHost.hostId}
-              bots={bots}
-              onNavigateTeamSection={setSection}
-            />
-          }
-        />
-      ) : null}
+          ) : null}
+        </div>
+      }
+    />
+  )
 
+  return (
+    <RailPage>
+      {!isTeam ? pageHeader : null}
       {isHome && cards.length > 0 ? (
         <PelagoCardsFilterToolbar
           bots={bots}
@@ -280,100 +264,129 @@ export default function ZtcDashboardPage(): React.JSX.Element {
             key={activeHost.hostId}
             hostId={activeHost.hostId}
             bots={bots}
+            orgState={org.state}
             variant="embedded"
             onNavigateTeamSection={setSection}
           />
         ) : null}
-        <RailPageScroll containerGutter className="scrollbar-sleek min-w-0 flex-1 overflow-y-auto">
-          <div className={cn('flex flex-col gap-3.5 py-4', RAIL_PAGE_GUTTER_X)}>
-            {isHome ? (
-              <>
-                <PelagoAskChiefBar
-                  key={`chief:${activeHost.hostId}`}
-                  chiefBot={chiefBot}
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+          {isTeam ? (
+            <>
+              {pageHeader}
+              <RailPageToolbar
+                start={
+                  <div className="scrollbar-none min-w-0 overflow-x-auto">
+                    <PelagoSectionTabsBar
+                      section={section}
+                      pendingApprovalCount={pendingApprovalCount}
+                      onSelectSection={setSection}
+                    />
+                  </div>
+                }
+                end={
+                  <PelagoTeamOrgDrawerTrigger
+                    hostId={activeHost.hostId}
+                    bots={bots}
+                    onNavigateTeamSection={setSection}
+                  />
+                }
+              />
+            </>
+          ) : null}
+          <RailPageScroll
+            containerGutter
+            className="scrollbar-sleek min-w-0 flex-1 overflow-y-auto"
+          >
+            <div className={cn('flex flex-col gap-3.5 py-4', RAIL_PAGE_GUTTER_X)}>
+              {isHome ? (
+                <>
+                  <PelagoAskChiefBar
+                    key={`chief:${activeHost.hostId}`}
+                    chiefBot={chiefBot}
+                    target={activeTarget}
+                    onNavigateSection={setSection}
+                    onDispatched={org.refresh}
+                  />
+                  <PelagoNeedsYouInbox
+                    key={`inbox:${activeHost.hostId}`}
+                    hostId={activeHost.hostId}
+                    bots={bots}
+                    orgState={org.state}
+                    target={activeTarget}
+                    refreshSeq={inboxRefreshSeq}
+                    onNavigateSection={setSection}
+                    onRefreshOrg={org.refresh}
+                  />
+                  <PelagoSystemStatusStrip
+                    key={`status:${activeHost.hostId}`}
+                    target={activeTarget}
+                    botCount={bots.length}
+                    chiefName={chiefBot?.name ?? null}
+                    pendingApprovalCount={pendingApprovalCount}
+                    activeRuleCount={activeRuleCount}
+                    recentEventCount={eventsData.events.length}
+                    onNavigateSection={setSection}
+                    onOpenWelcome={() => openPelagoWelcomeWizard(1, activeTarget)}
+                  />
+                  <PelagoQuickStartStrip
+                    hasChief={chiefBot !== null}
+                    hasCards={cards.length > 0}
+                    hasActiveRule={activeRuleCount > 0}
+                    seedingDemo={seedingDemo}
+                    onOpenChiefSetup={() => openPelagoWelcomeWizard(2, activeTarget)}
+                    onSeedDemoCard={() => void seedDemoCard()}
+                    onNavigateSection={setSection}
+                  />
+                  <PelagoCardsSection
+                    hostId={activeHost.hostId}
+                    target={activeTarget}
+                    botNameById={botNameById}
+                    ownerFilter={effectiveOwnerFilter}
+                    showOverview={showOverview}
+                    cards={cards}
+                    filteredCards={filteredCards}
+                    error={error}
+                    seedingDemo={seedingDemo}
+                    onNavigateSection={setSection}
+                    onRefreshCards={refresh}
+                    onSeedDemo={() => void seedDemoCard()}
+                    onSelectDrillDown={setActiveDrillDown}
+                  />
+                </>
+              ) : section === 'org' ? (
+                <PelagoOrgPanel
                   target={activeTarget}
-                  onNavigateSection={setSection}
-                  onDispatched={org.refresh}
-                />
-                <PelagoNeedsYouInbox
-                  key={`inbox:${activeHost.hostId}`}
-                  hostId={activeHost.hostId}
                   bots={bots}
-                  orgState={org.state}
-                  target={activeTarget}
-                  refreshSeq={inboxRefreshSeq}
-                  onNavigateSection={setSection}
-                  onRefreshOrg={org.refresh}
+                  state={org.state}
+                  loading={org.loading}
+                  error={org.error}
+                  onRefresh={org.refresh}
                 />
-                <PelagoSystemStatusStrip
-                  key={`status:${activeHost.hostId}`}
+              ) : isEvents ? (
+                <ZtcEventsPanel hostId={activeHost.hostId} target={activeTarget} bots={bots} />
+              ) : isIntegrations ? (
+                <PelagoHubIntegrationsPanel
+                  key={activeHost.hostId}
                   target={activeTarget}
-                  botCount={bots.length}
-                  chiefName={chiefBot?.name ?? null}
-                  pendingApprovalCount={pendingApprovalCount}
-                  activeRuleCount={activeRuleCount}
-                  recentEventCount={eventsData.events.length}
+                  hasMultipleHosts={hosts.length > 1}
+                  mcpSubPage={activeMcpSubPage}
+                  onMcpSubPage={setMcpSubPage}
+                />
+              ) : section === 'shared' ? (
+                <ZtcSharedBotHubCard key={activeHost.hostId} target={activeTarget} />
+              ) : (
+                <PelagoPlaybookGuideTab
+                  target={activeTarget}
+                  bots={bots}
                   onNavigateSection={setSection}
+                  onCardsChanged={refresh}
+                  onEventsChanged={eventsData.refresh}
                   onOpenWelcome={() => openPelagoWelcomeWizard(1, activeTarget)}
                 />
-                <PelagoQuickStartStrip
-                  hasChief={chiefBot !== null}
-                  hasCards={cards.length > 0}
-                  hasActiveRule={activeRuleCount > 0}
-                  seedingDemo={seedingDemo}
-                  onOpenChiefSetup={() => openPelagoWelcomeWizard(2, activeTarget)}
-                  onSeedDemoCard={() => void seedDemoCard()}
-                  onNavigateSection={setSection}
-                />
-                <PelagoCardsSection
-                  hostId={activeHost.hostId}
-                  target={activeTarget}
-                  botNameById={botNameById}
-                  ownerFilter={effectiveOwnerFilter}
-                  showOverview={showOverview}
-                  cards={cards}
-                  filteredCards={filteredCards}
-                  error={error}
-                  seedingDemo={seedingDemo}
-                  onNavigateSection={setSection}
-                  onRefreshCards={refresh}
-                  onSeedDemo={() => void seedDemoCard()}
-                  onSelectDrillDown={setActiveDrillDown}
-                />
-              </>
-            ) : section === 'org' ? (
-              <PelagoOrgPanel
-                target={activeTarget}
-                bots={bots}
-                state={org.state}
-                loading={org.loading}
-                error={org.error}
-                onRefresh={org.refresh}
-              />
-            ) : isEvents ? (
-              <ZtcEventsPanel hostId={activeHost.hostId} target={activeTarget} bots={bots} />
-            ) : isIntegrations ? (
-              <PelagoHubIntegrationsPanel
-                key={activeHost.hostId}
-                target={activeTarget}
-                hasMultipleHosts={hosts.length > 1}
-                mcpSubPage={activeMcpSubPage}
-                onMcpSubPage={setMcpSubPage}
-              />
-            ) : section === 'shared' ? (
-              <ZtcSharedBotHubCard key={activeHost.hostId} target={activeTarget} />
-            ) : (
-              <PelagoPlaybookGuideTab
-                target={activeTarget}
-                bots={bots}
-                onNavigateSection={setSection}
-                onCardsChanged={refresh}
-                onEventsChanged={eventsData.refresh}
-                onOpenWelcome={() => openPelagoWelcomeWizard(1, activeTarget)}
-              />
-            )}
-          </div>
-        </RailPageScroll>
+              )}
+            </div>
+          </RailPageScroll>
+        </div>
       </RailPageBody>
 
       <Sheet

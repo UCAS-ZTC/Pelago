@@ -44,6 +44,7 @@ import {
   type LinkedSkills
 } from '../native-chat/native-chat-skill-roots'
 import type { Repo } from '../../shared/repository/repo-types'
+import type { PelagoDepartmentRecord } from '../../shared/ztc-bots/pelago-department-schema'
 import type { AgentSessionRecord } from '../../shared/agent-session/lifecycle/agent-session-record'
 
 /** The agents that reload a watched skills folder mid-chat (checked on Claude 2.1.319, Codex 0.163). */
@@ -80,6 +81,8 @@ export function botStructuredSessionWiring(deps: {
   clientName?: (installationId: string) => string | null
   /** Moves saved values an older Orca left behind out of reach; a launch waits for it. */
   scrubToolSecrets?: (bot: Bot) => Promise<void>
+  /** Pelago company departments for effective reporting line & department charter/memory injection. */
+  listDepartments?: () => Promise<readonly PelagoDepartmentRecord[]>
 }): Required<
   Pick<
     StructuredAgentSessionRuntimeDeps,
@@ -192,9 +195,16 @@ export function botStructuredSessionWiring(deps: {
       if (!base || !bot) {
         return base
       }
-      const roster = await buildZtcTeamRosterSection(bot.id, deps.store().getBots?.() ?? []).catch(
-        () => null
-      )
+      const departments = deps.listDepartments
+        ? await deps.listDepartments().catch(() => [])
+        : undefined
+      const roster = await buildZtcTeamRosterSection(
+        bot.id,
+        deps.store().getBots?.() ?? [],
+        undefined,
+        undefined,
+        departments
+      ).catch(() => null)
       return roster ? `${base}\n\n${roster}` : base
     },
     // The agent turned its roots down after launch: its next turn gets the list.

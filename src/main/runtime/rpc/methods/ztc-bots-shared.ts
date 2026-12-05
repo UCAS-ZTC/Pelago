@@ -14,7 +14,9 @@ import {
 import { ZtcSharedSaveDefaultsParams } from '../../../../shared/ztc-bots/ztc-shared-defaults-schema'
 import { botOfCaller } from '../../../bots/bot-of-caller'
 import {
+  defaultsPatchTouchesPrivilegePolicy,
   listZtcSharedSkills,
+  mergeZtcSharedDefaultsPatch,
   readZtcSharedDefaults,
   writeZtcSharedDefaults
 } from '../../../bots/ztc-shared/ztc-shared-defaults-and-skills'
@@ -77,9 +79,7 @@ export const ZTC_BOTS_SHARED_METHODS = [
     params: ZtcSharedSaveDefaultsParams,
     handler: async (params, context) => {
       const before = await readZtcSharedDefaults()
-      const touchesPrivilegePolicy =
-        params.defaults.governancePolicy !== undefined &&
-        params.defaults.governancePolicy !== before.governancePolicy
+      const touchesPrivilegePolicy = defaultsPatchTouchesPrivilegePolicy(before, params.defaults)
       const gate = await authorizePelagoGovernance(context, params, {
         action: 'shared_defaults.set',
         touchesPrivilegePolicy
@@ -98,7 +98,9 @@ export const ZTC_BOTS_SHARED_METHODS = [
         })
         return { defaults: before, pendingApproval: true, proposal }
       }
-      const next = await writeZtcSharedDefaults({ ...before, ...params.defaults })
+      const next = await writeZtcSharedDefaults(
+        mergeZtcSharedDefaultsPatch(before, params.defaults)
+      )
       if (gate.actorKind === 'bot') {
         await context.runtime.pelagoOrg.recordAudit({
           actorKind: 'bot',

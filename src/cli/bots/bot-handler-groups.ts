@@ -72,6 +72,20 @@ export const BOT_HANDLER_GROUPS: HandlerGroup[] = [
     load: async () => (await import('./pelago-governance.js')).PELAGO_GOVERNANCE_HANDLERS
   },
   {
+    name: 'pelago-departments',
+    keys: [
+      'bot dept list',
+      'bot dept create',
+      'bot dept update',
+      'bot dept delete',
+      'bot dept assign',
+      'bot dept sync-channel',
+      'bot dept memory-get',
+      'bot dept memory-set'
+    ],
+    load: async () => (await import('./pelago-departments.js')).PELAGO_DEPARTMENT_HANDLERS
+  },
+  {
     name: 'pelago-delegation',
     keys: [
       'bot dispatch',

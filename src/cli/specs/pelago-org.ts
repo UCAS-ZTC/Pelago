@@ -49,10 +49,97 @@ export const PELAGO_ORG_COMMAND_SPECS: CommandSpec[] = [
   },
   {
     path: ['bot', 'org', 'assign'],
-    summary: 'Assign a bot role, reporting manager, title, or department in the organization tree',
+    summary:
+      'Assign a bot role, reporting manager, title, level, or department in the organization tree',
     usage:
-      'orca bot org assign --bot <name|id> [--role chief|lead|member] [--manager <name|owner|none>] [--title <str>] [--department <str>] [--reason <why>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'bot', 'role', 'manager', 'title', 'department', 'reason']
+      'orca bot org assign --bot <name|id> [--role chief|lead|member] [--manager <name|owner|none>] [--title <str>] [--level <str>] [--dept <name|id|none>] [--department <str>] [--reason <why>] [--json]',
+    allowedFlags: [
+      ...GLOBAL_FLAGS,
+      'bot',
+      'role',
+      'manager',
+      'title',
+      'level',
+      'dept',
+      'department',
+      'reason'
+    ]
+  },
+  {
+    path: ['bot', 'dept', 'list'],
+    summary: 'List Pelago organization departments and hierarchy tree',
+    usage: 'orca bot dept list [--json]',
+    allowedFlags: [...GLOBAL_FLAGS]
+  },
+  {
+    path: ['bot', 'dept', 'create'],
+    summary: 'Create a Pelago department (auto-syncs department channel when >=2 members)',
+    usage:
+      'orca bot dept create --name <str> [--id <slug>] [--kind office|division|department|squad|custom] [--kind-label <str>] [--parent <name|id>] [--head <bot>] [--members <b1,b2>] [--charter <str>] [--auto-sync true|false] [--reason <why>] [--json]',
+    allowedFlags: [
+      ...GLOBAL_FLAGS,
+      'name',
+      'id',
+      'kind',
+      'kind-label',
+      'parent',
+      'head',
+      'members',
+      'charter',
+      'auto-sync',
+      'reason'
+    ]
+  },
+  {
+    path: ['bot', 'dept', 'update'],
+    summary: 'Update a Pelago department name, kind, parent, head, charter, or channel sync',
+    usage:
+      'orca bot dept update --dept <name|id> [--name <str>] [--kind office|division|department|squad|custom] [--kind-label <str>] [--parent <name|id|none>] [--head <bot|none>] [--charter <str>] [--auto-sync true|false] [--reason <why>] [--json]',
+    allowedFlags: [
+      ...GLOBAL_FLAGS,
+      'dept',
+      'name',
+      'kind',
+      'kind-label',
+      'parent',
+      'head',
+      'charter',
+      'auto-sync',
+      'reason'
+    ]
+  },
+  {
+    path: ['bot', 'dept', 'delete'],
+    summary: 'Delete a Pelago department (promotes child departments upward)',
+    usage: 'orca bot dept delete --dept <name|id> [--delete-channel] [--reason <why>] [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'dept', 'delete-channel', 'reason'],
+    booleanFlags: ['delete-channel']
+  },
+  {
+    path: ['bot', 'dept', 'assign'],
+    summary: 'Assign one or more bots to a Pelago department (or none to unassign)',
+    usage:
+      'orca bot dept assign --dept <name|id|none> --bots <b1,b2> [--follow-line true|false] [--reason <why>] [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'dept', 'bots', 'follow-line', 'reason']
+  },
+  {
+    path: ['bot', 'dept', 'sync-channel'],
+    summary: 'Force-sync a Pelago department with its linked multi-bot collaboration channel',
+    usage: 'orca bot dept sync-channel --dept <name|id> [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'dept']
+  },
+  {
+    path: ['bot', 'dept', 'memory-get'],
+    summary: 'Read a department shared MEMORY.md (~/.orca/bots/_departments/<deptId>/MEMORY.md)',
+    usage: 'orca bot dept memory-get --dept <name|id> [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'dept']
+  },
+  {
+    path: ['bot', 'dept', 'memory-set'],
+    summary: 'Update or append to a department shared MEMORY.md',
+    usage:
+      'orca bot dept memory-set --dept <name|id> (--text <md> | --text-file <path> | --append <md>) [--reason <why>] [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'dept', 'text', 'text-file', 'append', 'reason']
   },
   {
     path: ['bot', 'configure'],

@@ -1,10 +1,12 @@
 // Pure Org-Tree graph invariants, hierarchy relations, dynamic target resolution, and tree builder.
+import type { PelagoDepartmentRecord } from './pelago-department-schema'
 import {
-  PELAGO_MAX_ORG_DEPTH,
-  type PelagoBotAuthority,
-  type PelagoBotOrg,
-  type PelagoOrgRole
-} from './pelago-org-schema'
+  projectBotsWithEffectiveManagers,
+  resolveDepartmentHeadBot,
+  resolveDepartmentTargetBot,
+  resolveEffectiveManager
+} from './pelago-department-manager-resolution'
+import type { PelagoBotAuthority, PelagoBotOrg, PelagoOrgRole } from './pelago-org-schema'
 
 export type OrgBotLike = {
   id: string
@@ -17,7 +19,9 @@ export type OrgBotLike = {
 export type NormalizedBotOrg = {
   role: PelagoOrgRole
   title: string | null
+  level: string | null
   department: string | null
+  departmentId: string | null
   managerBotId: string | null
   authority: PelagoBotAuthority
 }
@@ -30,28 +34,41 @@ export type OrgTreeNode = {
   agent?: string
   paused: boolean
   org: NormalizedBotOrg
+  effectiveManagerBotId?: string | null
   depth: number
   children: OrgTreeNode[]
 }
 
 export type OrgValidationResult = { ok: true; depth: number } | { ok: false; message: string }
 
+type Depts = readonly PelagoDepartmentRecord[]
+
+const indexBots = <T extends OrgBotLike>(bots: readonly T[]) => new Map(bots.map((b) => [b.id, b]))
+
 export function normalizeBotOrg(bot: Pick<OrgBotLike, 'org'> | null | undefined): NormalizedBotOrg {
   const raw = bot?.org
   return {
     role: raw?.role ?? 'member',
     title: raw?.title?.trim() || null,
+    level: raw?.level?.trim() || null,
     department: raw?.department?.trim() || null,
+    departmentId: raw?.departmentId?.trim() || null,
     managerBotId: raw?.managerBotId?.trim() || null,
     authority: raw?.authority ? { ...raw.authority } : {}
   }
 }
 
-export function hasAnyOrgHierarchy(bots: readonly OrgBotLike[]): boolean {
+export function hasAnyOrgHierarchy(bots: readonly OrgBotLike[], departments?: Depts): boolean {
+  if (departments && departments.length > 0) {
+    return true
+  }
   return bots.some((bot) => {
     const org = normalizeBotOrg(bot)
     return (
-      org.role !== 'member' || org.managerBotId !== null || Boolean(org.title || org.department)
+      org.role !== 'member' ||
+      org.managerBotId !== null ||
+      org.departmentId !== null ||
+      Boolean(org.title || org.level || org.department)
     )
   })
 }
@@ -67,14 +84,15 @@ export function findChiefBot<T extends OrgBotLike>(
   )
 }
 
-function indexBots<T extends OrgBotLike>(bots: readonly T[]): Map<string, T> {
-  return new Map(bots.map((bot) => [bot.id, bot]))
-}
-
-/** Walks upward from `botId`'s direct manager to the root, guarding against corrupt cycles. */
-export function ancestorBotsOf<T extends OrgBotLike>(bots: readonly T[], botId: string): T[] {
-  const byId = indexBots(bots)
-  const start = byId.get(botId)
+/** Walks upward from `botId`'s effective manager to the root, guarding against corrupt cycles. */
+export function ancestorBotsOf<T extends OrgBotLike>(
+  bots: readonly T[],
+  botId: string,
+  departments?: Depts
+): T[] {
+  const effById = indexBots(projectBotsWithEffectiveManagers(bots, departments))
+  const rawById = indexBots(bots)
+  const start = effById.get(botId)
   if (!start) {
     return []
   }
@@ -83,12 +101,13 @@ export function ancestorBotsOf<T extends OrgBotLike>(bots: readonly T[], botId: 
   let cursorId = normalizeBotOrg(start).managerBotId
   while (cursorId && !seen.has(cursorId)) {
     seen.add(cursorId)
-    const manager = byId.get(cursorId)
-    if (!manager) {
+    const mgrEff = effById.get(cursorId)
+    const mgrRaw = rawById.get(cursorId)
+    if (!mgrEff || !mgrRaw) {
       break
     }
-    chain.push(manager)
-    cursorId = normalizeBotOrg(manager).managerBotId
+    chain.push(mgrRaw)
+    cursorId = normalizeBotOrg(mgrEff).managerBotId
   }
   return chain
 }
@@ -96,49 +115,61 @@ export function ancestorBotsOf<T extends OrgBotLike>(bots: readonly T[], botId: 
 export function isOrgAncestor(
   bots: readonly OrgBotLike[],
   ancestorId: string,
-  targetId: string
+  targetId: string,
+  departments?: Depts
 ): boolean {
-  if (!ancestorId || !targetId || ancestorId === targetId) {
-    return false
-  }
-  return ancestorBotsOf(bots, targetId).some((manager) => manager.id === ancestorId)
+  return (
+    Boolean(ancestorId && targetId && ancestorId !== targetId) &&
+    ancestorBotsOf(bots, targetId, departments).some((manager) => manager.id === ancestorId)
+  )
 }
 
 /** 1-based depth in the bot tree (top-level bot reporting to Owner = 1). */
-export function orgDepthOf(bots: readonly OrgBotLike[], botId: string): number {
-  return ancestorBotsOf(bots, botId).length + 1
-}
+export const orgDepthOf = (bots: readonly OrgBotLike[], botId: string, departments?: Depts) =>
+  ancestorBotsOf(bots, botId, departments).length + 1
 
 export function orgRelationBetween(
   bots: readonly OrgBotLike[],
   callerId: string,
-  targetId: string
+  targetId: string,
+  departments?: Depts
 ): OrgRelation {
   if (callerId === targetId) {
     return 'self'
   }
-  if (isOrgAncestor(bots, callerId, targetId)) {
+  if (isOrgAncestor(bots, callerId, targetId, departments)) {
     return 'superior'
   }
-  if (isOrgAncestor(bots, targetId, callerId)) {
+  if (isOrgAncestor(bots, targetId, callerId, departments)) {
     return 'subordinate'
   }
-  const byId = indexBots(bots)
-  const callerMgr = normalizeBotOrg(byId.get(callerId)).managerBotId
-  const targetMgr = normalizeBotOrg(byId.get(targetId)).managerBotId
-  return callerMgr === targetMgr ? 'peer' : 'cross_branch'
+  const effById = indexBots(projectBotsWithEffectiveManagers(bots, departments))
+  return normalizeBotOrg(effById.get(callerId)).managerBotId ===
+    normalizeBotOrg(effById.get(targetId)).managerBotId
+    ? 'peer'
+    : 'cross_branch'
 }
 
 export function listDirectReports<T extends OrgBotLike>(
   bots: readonly T[],
-  managerId: string
+  managerId: string,
+  departments?: Depts
 ): T[] {
-  return bots.filter((bot) => normalizeBotOrg(bot).managerBotId === managerId)
+  if (!departments || departments.length === 0) {
+    return bots.filter((bot) => normalizeBotOrg(bot).managerBotId === managerId)
+  }
+  const effById = indexBots(projectBotsWithEffectiveManagers(bots, departments))
+  return bots.filter((bot) => normalizeBotOrg(effById.get(bot.id)).managerBotId === managerId)
 }
 
-export function listSubtreeBotIds(bots: readonly OrgBotLike[], managerId: string): string[] {
+export function listSubtreeBotIds(
+  bots: readonly OrgBotLike[],
+  managerId: string,
+  departments?: Depts
+): string[] {
+  const effective = projectBotsWithEffectiveManagers(bots, departments)
   const result: string[] = []
-  const queue = listDirectReports(bots, managerId).map((bot) => bot.id)
+  const queue = listDirectReports(effective, managerId).map((bot) => bot.id)
   const seen = new Set<string>([managerId])
   while (queue.length > 0) {
     const current = queue.shift()!
@@ -147,7 +178,7 @@ export function listSubtreeBotIds(bots: readonly OrgBotLike[], managerId: string
     }
     seen.add(current)
     result.push(current)
-    for (const child of listDirectReports(bots, current)) {
+    for (const child of listDirectReports(effective, current)) {
       if (!seen.has(child.id)) {
         queue.push(child.id)
       }
@@ -156,12 +187,13 @@ export function listSubtreeBotIds(bots: readonly OrgBotLike[], managerId: string
   return result
 }
 
-/** Finds the first active (non-paused) escalation target above `botId`, falling back to Chief if distinct. */
+/** Finds the first active escalation target above `botId`, falling back to Chief if distinct. */
 export function resolveEscalationTargetBot<T extends OrgBotLike>(
   bots: readonly T[],
-  botId: string
+  botId: string,
+  departments?: Depts
 ): T | null {
-  const activeAncestor = ancestorBotsOf(bots, botId).find((manager) => !manager.paused)
+  const activeAncestor = ancestorBotsOf(bots, botId, departments).find((manager) => !manager.paused)
   if (activeAncestor) {
     return activeAncestor
   }
@@ -169,11 +201,12 @@ export function resolveEscalationTargetBot<T extends OrgBotLike>(
   return chief && chief.id !== botId ? chief : null
 }
 
-/** Resolves `$manager`, `$chief`, exact bot id, or case-insensitive bot name. */
+/** Resolves `$manager`, `$chief`, `$dept_head`, `dept:<name|id>`, exact bot id, or bot name. */
 export function resolveDynamicOrgBotTarget<T extends OrgBotLike>(
   bots: readonly T[],
   selector: string,
-  actorBotId?: string | null
+  actorBotId?: string | null,
+  departments?: Depts
 ): T | null {
   const trimmed = selector.trim()
   const lower = trimmed.toLowerCase()
@@ -181,10 +214,17 @@ export function resolveDynamicOrgBotTarget<T extends OrgBotLike>(
     return findChiefBot(bots, { activeOnly: true }) ?? findChiefBot(bots)
   }
   if (lower === '$manager') {
-    if (!actorBotId) {
-      return null
-    }
-    return resolveEscalationTargetBot(bots, actorBotId)
+    return actorBotId ? resolveEscalationTargetBot(bots, actorBotId, departments) : null
+  }
+  if (lower === '$dept_head') {
+    return departments
+      ? resolveDepartmentHeadBot(bots, departments, actorBotId)
+      : actorBotId
+        ? resolveEscalationTargetBot(bots, actorBotId)
+        : null
+  }
+  if (lower.startsWith('dept:') && departments && departments.length > 0) {
+    return resolveDepartmentTargetBot(bots, departments, trimmed.slice(5))
   }
   return (
     bots.find((bot) => bot.id === trimmed) ??
@@ -193,103 +233,47 @@ export function resolveDynamicOrgBotTarget<T extends OrgBotLike>(
   )
 }
 
-/** Validates an `org` edit against self-parenting, cycles, missing manager, and max depth. */
-export function validateBotOrgAssignment(
-  bots: readonly OrgBotLike[],
-  botId: string,
-  nextOrg: PelagoBotOrg | null | undefined
-): OrgValidationResult {
-  const managerId = nextOrg?.managerBotId?.trim() || null
-  if (!managerId) {
-    return { ok: true, depth: 1 }
-  }
-  if (managerId === botId) {
-    return { ok: false, message: 'A bot cannot report to itself.' }
-  }
-  if (!indexBots(bots).has(managerId)) {
-    return { ok: false, message: `Manager bot not found: ${managerId}` }
-  }
-  if (listSubtreeBotIds(bots, botId).includes(managerId)) {
-    return { ok: false, message: 'Reporting line would create a cycle in the organization tree.' }
-  }
-  const nextBottomDepth = orgDepthOf(bots, managerId) + 1 + computeMaxSubtreeHeight(bots, botId)
-  if (nextBottomDepth > PELAGO_MAX_ORG_DEPTH) {
-    return {
-      ok: false,
-      message: `Organization depth would reach ${nextBottomDepth}, exceeding maximum depth ${PELAGO_MAX_ORG_DEPTH}.`
-    }
-  }
-  return { ok: true, depth: orgDepthOf(bots, managerId) + 1 }
-}
-
-function computeMaxSubtreeHeight(bots: readonly OrgBotLike[], rootId: string): number {
-  const seen = new Set<string>([rootId])
-  const walk = (id: string): number => {
-    let best = 0
-    for (const child of listDirectReports(bots, id)) {
-      if (seen.has(child.id)) {
-        continue
-      }
-      seen.add(child.id)
-      best = Math.max(best, 1 + walk(child.id))
-    }
-    return best
-  }
-  return walk(rootId)
-}
-
-/** Plans orphan promotion patches when deleting a manager bot so no child keeps a dangling managerBotId. */
-export function planOrphanPromotions(
-  bots: readonly OrgBotLike[],
-  deletedBotId: string
-): { botId: string; nextManagerBotId: string | null }[] {
-  const deleted = bots.find((bot) => bot.id === deletedBotId)
-  const fallbackManager = deleted ? normalizeBotOrg(deleted).managerBotId : null
-  const safeFallback = fallbackManager && fallbackManager !== deletedBotId ? fallbackManager : null
-  return listDirectReports(bots, deletedBotId).map((child) => ({
-    botId: child.id,
-    nextManagerBotId: safeFallback
-  }))
-}
-
-/** Builds a clean hierarchical forest (roots report directly to the Owner) sorted by role priority then name. */
-export function buildOrgTreeNodes(bots: readonly OrgBotLike[]): OrgTreeNode[] {
-  const byId = indexBots(bots)
-  const roleWeight: Record<PelagoOrgRole, number> = { chief: 0, lead: 1, member: 2 }
-  const sortBots = (list: readonly OrgBotLike[]): OrgBotLike[] =>
-    [...list].sort((a, b) => {
-      const rw = roleWeight[normalizeBotOrg(a).role] - roleWeight[normalizeBotOrg(b).role]
-      return rw !== 0 ? rw : a.name.localeCompare(b.name)
-    })
-
+/** Builds a clean hierarchical forest sorted by role priority then name. */
+export function buildOrgTreeNodes(bots: readonly OrgBotLike[], departments?: Depts): OrgTreeNode[] {
+  const effective = projectBotsWithEffectiveManagers(bots, departments)
+  const rawById = indexBots(bots)
+  const effById = indexBots(effective)
+  const weight: Record<PelagoOrgRole, number> = { chief: 0, lead: 1, member: 2 }
+  const sortBots = (list: readonly OrgBotLike[]) =>
+    [...list].sort(
+      (a, b) =>
+        weight[normalizeBotOrg(a).role] - weight[normalizeBotOrg(b).role] ||
+        a.name.localeCompare(b.name)
+    )
   const visited = new Set<string>()
-  const buildNode = (bot: OrgBotLike, depth: number): OrgTreeNode => {
-    visited.add(bot.id)
+  const buildNode = (effBot: OrgBotLike, depth: number): OrgTreeNode => {
+    visited.add(effBot.id)
+    const raw = rawById.get(effBot.id) ?? effBot
     const children = sortBots(
-      bots.filter(
-        (candidate) =>
-          !visited.has(candidate.id) && normalizeBotOrg(candidate).managerBotId === bot.id
-      )
+      effective.filter((c) => !visited.has(c.id) && normalizeBotOrg(c).managerBotId === effBot.id)
     ).map((child) => buildNode(child, depth + 1))
+    const resolvedMgr =
+      departments && departments.length > 0
+        ? resolveEffectiveManager(raw, bots, departments).managerBotId
+        : normalizeBotOrg(raw).managerBotId
     return {
-      botId: bot.id,
-      name: bot.name,
-      agent: bot.agent,
-      paused: Boolean(bot.paused),
-      org: normalizeBotOrg(bot),
+      botId: raw.id,
+      name: raw.name,
+      agent: raw.agent,
+      paused: Boolean(raw.paused),
+      org: normalizeBotOrg(raw),
+      effectiveManagerBotId: resolvedMgr,
       depth,
       children
     }
   }
-
-  const roots = sortBots(
-    bots.filter((bot) => {
-      const managerId = normalizeBotOrg(bot).managerBotId
-      return !managerId || !byId.has(managerId) || managerId === bot.id
+  const tree = sortBots(
+    effective.filter((b) => {
+      const m = normalizeBotOrg(b).managerBotId
+      return !m || !effById.has(m) || m === b.id
     })
-  )
-  const tree = roots.map((root) => buildNode(root, 1))
-  for (const bot of sortBots(bots)) {
+  ).map((root) => buildNode(root, 1))
+  for (const bot of sortBots(effective)) {
     if (!visited.has(bot.id)) {
       tree.push(buildNode(bot, 1))
     }

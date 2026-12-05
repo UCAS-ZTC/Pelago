@@ -15,16 +15,16 @@ import {
 import { useTranslate } from '@/i18n/use-translate'
 import { runWithFinally } from '@/lib/run-with-finally'
 import type { Bot } from '../../../../shared/bot-types'
+import type { PelagoDepartmentRecord } from '../../../../shared/ztc-bots/pelago-department-schema'
 import type {
   PelagoGovernancePolicy,
   PelagoOrgRole
 } from '../../../../shared/ztc-bots/pelago-org-schema'
-import {
-  listSubtreeBotIds,
-  validateBotOrgAssignment,
-  type OrgTreeNode
-} from '../../../../shared/ztc-bots/pelago-org-tree'
+import type { PelagoOrgTerminology } from '../../../../shared/ztc-bots/pelago-org-terminology'
+import { listSubtreeBotIds, type OrgTreeNode } from '../../../../shared/ztc-bots/pelago-org-tree'
+import { validateBotOrgAssignment } from '../../../../shared/ztc-bots/pelago-org-tree-validation'
 import { assignPelagoBotOrg, type PelagoOrgRpcTarget } from './pelago-org-client'
+import { deduplicatedBotMeta, usePelagoOrgTerminology } from './pelago-org-display'
 import { PelagoDispatchDialog } from './PelagoDispatchDialog'
 import { PelagoOrgNodeEditDialog } from './PelagoOrgNodeEditDialog'
 
@@ -44,16 +44,21 @@ export function PelagoOrgTreeCard({
   target,
   bots,
   tree,
+  departments,
+  orgTerminology,
   policy,
   onChanged
 }: {
   target: PelagoOrgRpcTarget
   bots: readonly Bot[]
   tree: readonly OrgTreeNode[]
+  departments?: readonly PelagoDepartmentRecord[]
+  orgTerminology?: PelagoOrgTerminology
   policy: PelagoGovernancePolicy
   onChanged: () => Promise<void>
 }): React.JSX.Element {
   const t = useTranslate()
+  const terms = usePelagoOrgTerminology(orgTerminology)
   const [busyBotId, setBusyBotId] = useState<string | null>(null)
   const [editingNode, setEditingNode] = useState<OrgTreeNode | null>(null)
   const [dispatchBot, setDispatchBot] = useState<{ id: string; name: string } | null>(null)
@@ -79,14 +84,29 @@ export function PelagoOrgTreeCard({
   }
 
   const renderNode = (node: OrgTreeNode): React.JSX.Element => {
-    const blockedManagers = new Set([node.botId, ...listSubtreeBotIds(bots, node.botId)])
+    const blockedManagers = new Set([
+      node.botId,
+      ...listSubtreeBotIds(bots, node.botId, departments)
+    ])
     const managerChoices = bots.filter(
       (candidate) =>
         !blockedManagers.has(candidate.id) &&
-        validateBotOrgAssignment(bots, node.botId, { managerBotId: candidate.id }).ok
+        validateBotOrgAssignment(bots, node.botId, { managerBotId: candidate.id }, departments).ok
     )
     const busy = busyBotId === node.botId
     const overrideCount = Object.values(node.org.authority).filter((v) => v !== undefined).length
+    const displayMeta = deduplicatedBotMeta(
+      {
+        name: node.name,
+        org: {
+          role: node.org.role,
+          title: node.org.title ?? undefined,
+          level: node.org.level ?? undefined,
+          department: node.org.department ?? undefined
+        }
+      },
+      terms
+    )
 
     return (
       <div key={node.botId} className="flex flex-col gap-2">
@@ -96,15 +116,16 @@ export function PelagoOrgTreeCard({
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="truncate text-xs font-semibold text-foreground">{node.name}</span>
-                <Badge variant={node.org.role === 'chief' ? 'default' : 'secondary'}>
-                  {node.org.role === 'chief'
-                    ? t('ztc.org.roles.chief', 'Chief of Staff')
-                    : node.org.role === 'lead'
-                      ? t('ztc.org.roles.lead', 'Team Lead')
-                      : t('ztc.org.roles.member', 'Specialist')}
-                </Badge>
-                {node.org.title ? (
-                  <span className="text-2xs text-muted-foreground">{node.org.title}</span>
+                {displayMeta.roleBadge ? (
+                  <Badge variant={node.org.role === 'chief' ? 'default' : 'secondary'}>
+                    {displayMeta.roleBadge}
+                  </Badge>
+                ) : null}
+                {displayMeta.titleLabel ? (
+                  <span className="text-2xs text-muted-foreground">{displayMeta.titleLabel}</span>
+                ) : null}
+                {displayMeta.levelLabel ? (
+                  <Badge variant="outline">{displayMeta.levelLabel}</Badge>
                 ) : null}
                 {node.org.department ? (
                   <Badge variant="referenceLabel">{node.org.department}</Badge>
@@ -138,7 +159,9 @@ export function PelagoOrgTreeCard({
                 }
               >
                 <Crown className="size-3" />
-                <span>{t('ztc.org.setAsChief', 'Set as Chief')}</span>
+                <span>
+                  {t('ztc.org.setAsChiefNamed', 'Set as {{label}}', { label: terms.chiefLabel })}
+                </span>
               </Button>
             ) : null}
 
@@ -161,9 +184,9 @@ export function PelagoOrgTreeCard({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="chief">{t('ztc.org.roles.chief', 'Chief of Staff')}</SelectItem>
-                <SelectItem value="lead">{t('ztc.org.roles.lead', 'Team Lead')}</SelectItem>
-                <SelectItem value="member">{t('ztc.org.roles.member', 'Specialist')}</SelectItem>
+                <SelectItem value="chief">{terms.chiefLabel}</SelectItem>
+                <SelectItem value="lead">{terms.leadLabel}</SelectItem>
+                <SelectItem value="member">{terms.memberLabel}</SelectItem>
               </SelectContent>
             </Select>
 
@@ -188,7 +211,9 @@ export function PelagoOrgTreeCard({
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value={OWNER_VALUE}>
-                  {t('ztc.org.reportsToOwner', 'Reports to Owner')}
+                  {t('ztc.org.reportsToOwnerNamed', 'Auto / {{owner}}', {
+                    owner: terms.ownerLabel
+                  })}
                 </SelectItem>
                 {managerChoices.map((mgr) => (
                   <SelectItem key={mgr.id} value={mgr.id}>
@@ -251,7 +276,9 @@ export function PelagoOrgTreeCard({
               <div className="flex flex-col gap-2">
                 <div className="flex items-center gap-1.5 text-2xs font-medium text-muted-foreground">
                   <Badge variant="outline">
-                    {t('ztc.org.tree.ownerRoot', 'Human Owner (Root)')}
+                    {terms.companyName
+                      ? `${terms.companyName} · ${terms.ownerLabel}`
+                      : terms.ownerLabel}
                   </Badge>
                 </div>
                 <div className="ml-3 flex flex-col gap-2 border-l border-border/80 pl-3">

@@ -73,4 +73,50 @@ describe('PelagoOrgStore persistence', () => {
       store.dispose()
     }
   })
+
+  it('persists departments and group metadata, promotes child departments on delete, and cleans dangling refs', () => {
+    const store = PelagoOrgStore.open(':memory:')
+    try {
+      const root = store.upsertDepartment({
+        deptId: 'dept-growth',
+        name: '内容增长中心',
+        kind: 'division',
+        headBotId: 'bot-vp',
+        charter: '负责全渠道增长'
+      })
+      const mid = store.upsertDepartment({
+        name: '新媒体运营部',
+        parentDeptId: root.deptId,
+        headBotId: 'bot-lead',
+        linkedGroupId: 'grp-social'
+      })
+      const leaf = store.upsertDepartment({
+        name: 'X运营小组',
+        kind: 'squad',
+        parentDeptId: mid.deptId
+      })
+      store.upsertGroupMeta({
+        groupId: 'grp-social',
+        kind: 'department',
+        leaderBotId: 'bot-lead',
+        purpose: '日常选题协作'
+      })
+      expect(store.listDepartments()).toHaveLength(3)
+      expect(store.getGroupMeta('grp-social')?.leaderBotId).toBe('bot-lead')
+
+      store.clearDepartmentHeadBot('bot-lead')
+      expect(store.getDepartment(mid.deptId)?.headBotId).toBeNull()
+      expect(store.getGroupMeta('grp-social')?.leaderBotId).toBeNull()
+
+      store.unlinkDepartmentGroup('grp-social')
+      expect(store.getDepartment(mid.deptId)?.linkedGroupId).toBeNull()
+      expect(store.getGroupMeta('grp-social')).toBeNull()
+
+      const deleted = store.deleteDepartment(mid.deptId)
+      expect(deleted.promotedChildIds).toEqual([leaf.deptId])
+      expect(store.getDepartment(leaf.deptId)?.parentDeptId).toBe(root.deptId)
+    } finally {
+      store.dispose()
+    }
+  })
 })

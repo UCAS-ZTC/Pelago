@@ -41,12 +41,20 @@ export class ZtcEventsHost {
       store: () => this.store(),
       botCards: deps.botCards,
       resolveBotId: (selector, actorBotId) => {
-        const bots = deps.runtime().bots.list()
-        return resolveDynamicOrgBotTarget(bots, selector, actorBotId)?.id ?? selector
+        const runtime = deps.runtime()
+        const bots = runtime.bots.list()
+        const departments = runtime.pelagoOrg.listDepartmentsCached()
+        return resolveDynamicOrgBotTarget(bots, selector, actorBotId, departments)?.id ?? selector
       },
       wakeBot: async ({ botId, prompt, target, event }) => {
         const runtime = deps.runtime()
-        const bot = resolveDynamicOrgBotTarget(runtime.bots.list(), botId, event.actorBotId)
+        const departments = await runtime.pelagoOrg.listDepartments()
+        const bot = resolveDynamicOrgBotTarget(
+          runtime.bots.list(),
+          botId,
+          event.actorBotId,
+          departments
+        )
         if (!bot) {
           throw new Error(`Target bot not found: ${botId}`)
         }

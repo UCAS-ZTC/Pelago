@@ -5,10 +5,10 @@ import type { Bot } from '../../../shared/bot-types'
 import { OWNER_ACTS_FOR } from '../../../shared/bots/bot-acts-for'
 import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
 import type {
-  PelagoGovernanceAuditRecord,
-  PelagoGovernanceProposalRecord,
-  PelagoProposalStatus
-} from '../../../shared/ztc-bots/pelago-governance-contract'
+  PelagoDepartmentRecord,
+  PelagoGroupMetaRecord
+} from '../../../shared/ztc-bots/pelago-department-schema'
+import type { PelagoProposalStatus } from '../../../shared/ztc-bots/pelago-governance-contract'
 import type { StructuredAgentSessionRequestFailure } from '../../native-chat/agent-session-wire/observations/structured-agent-session-request-failures'
 import { getProfileUserDataPath } from '../../orca-profiles/profile-storage-paths'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
@@ -20,12 +20,18 @@ import { readZtcSharedDefaults } from '../ztc-shared/ztc-shared-defaults-and-ski
 import { PelagoDelegationSupervisor } from './pelago-delegation-supervisor'
 import { enrichPelagoEventActor } from './pelago-event-hooks'
 import { pelagoOrgStoreFile, type PelagoOrgRemote } from './pelago-org-ops'
+import type {
+  PelagoDepartmentUpsertRowInput,
+  PelagoGroupMetaUpsertRowInput
+} from './pelago-department-queries'
 import type { PelagoAuditAppendInput, PelagoProposalCreateInput } from './pelago-org-store'
 
 const STALL_SWEEP_INTERVAL_MS = 30_000
 
 export class PelagoOrgHost {
   private readonly stores = new Map<string, PelagoOrgRemote>()
+  private readonly departmentsByPath = new Map<string, PelagoDepartmentRecord[]>()
+  private readonly departmentsGenByPath = new Map<string, number>()
   private disposed = false
   private stallTimer: ReturnType<typeof setTimeout> | null = null
   readonly supervisor: PelagoDelegationSupervisor
@@ -40,6 +46,7 @@ export class PelagoOrgHost {
     this.supervisor = new PelagoDelegationSupervisor({
       store: () => this.store(),
       listBots: () => deps.runtime().bots.list(),
+      listDepartments: () => this.listDepartments(),
       readPolicy: async () => {
         const defaults = await readZtcSharedDefaults()
         return {
@@ -93,8 +100,7 @@ export class PelagoOrgHost {
     })
   }
 
-  store(): PelagoOrgRemote {
-    const path = pelagoOrgStoreFile(getProfileUserDataPath())
+  private storeAt(path: string): PelagoOrgRemote {
     let store = this.stores.get(path)
     if (!store) {
       store = this.deps.db.org(path)
@@ -103,11 +109,16 @@ export class PelagoOrgHost {
     return store
   }
 
-  private async hasActiveStore(): Promise<boolean> {
+  store(): PelagoOrgRemote {
+    return this.storeAt(pelagoOrgStoreFile(getProfileUserDataPath()))
+  }
+
+  private async hasActiveStore(
+    path: string = pelagoOrgStoreFile(getProfileUserDataPath())
+  ): Promise<boolean> {
     if (this.disposed) {
       return false
     }
-    const path = pelagoOrgStoreFile(getProfileUserDataPath())
     if (this.stores.has(path)) {
       return true
     }
@@ -124,6 +135,7 @@ export class PelagoOrgHost {
     if (this.disposed || !(await this.hasActiveStore())) {
       return
     }
+    await this.listDepartments().catch(() => [])
     const hasSweepable = await this.store()
       .applyStartupGrace()
       .catch(() => false)
@@ -206,66 +218,84 @@ export class PelagoOrgHost {
     })
   }
 
-  async recordAudit(input: PelagoAuditAppendInput): Promise<PelagoGovernanceAuditRecord> {
-    const saved = await this.store().appendAudit(input)
+  private async notifySaved<T>(op: () => Promise<T>): Promise<T> {
+    const saved = await op()
     this.deps.notify()
     return saved
   }
-
-  async listAudits(limit = 50): Promise<PelagoGovernanceAuditRecord[]> {
-    return (await this.hasActiveStore()) ? this.store().listAudits(limit) : []
-  }
-
-  async getAudit(auditId: string): Promise<PelagoGovernanceAuditRecord | null> {
-    return (await this.hasActiveStore()) ? this.store().getAudit(auditId) : null
-  }
-
-  async markAuditRolledBack(auditId: string): Promise<PelagoGovernanceAuditRecord | null> {
-    const saved = await this.store().markAuditRolledBack(auditId)
-    this.deps.notify()
-    return saved
-  }
-
-  async createProposal(input: PelagoProposalCreateInput): Promise<PelagoGovernanceProposalRecord> {
-    const saved = await this.store().createProposal(input)
-    this.deps.notify()
-    return saved
-  }
-
-  async listProposals(
-    status?: PelagoProposalStatus,
-    limit = 50
-  ): Promise<PelagoGovernanceProposalRecord[]> {
-    return (await this.hasActiveStore()) ? this.store().listProposals(status, limit) : []
-  }
-
-  async getProposal(proposalId: string): Promise<PelagoGovernanceProposalRecord | null> {
-    return (await this.hasActiveStore()) ? this.store().getProposal(proposalId) : null
-  }
-
-  async decideProposal(
-    proposalId: string,
-    decision: 'approved' | 'rejected',
-    note?: string | null
-  ): Promise<PelagoGovernanceProposalRecord | null> {
-    const saved = await this.store().decideProposal(proposalId, decision, note)
-    this.deps.notify()
-    return saved
-  }
-
-  async revertProposalToPending(
-    proposalId: string
-  ): Promise<PelagoGovernanceProposalRecord | null> {
-    const saved = await this.store().revertProposalToPending(proposalId)
-    this.deps.notify()
-    return saved
-  }
-
-  async listDelegations(
+  recordAudit = (input: PelagoAuditAppendInput) =>
+    this.notifySaved(() => this.store().appendAudit(input))
+  listAudits = async (limit = 50) =>
+    (await this.hasActiveStore()) ? this.store().listAudits(limit) : []
+  getAudit = async (id: string) =>
+    (await this.hasActiveStore()) ? this.store().getAudit(id) : null
+  markAuditRolledBack = (id: string) => this.notifySaved(() => this.store().markAuditRolledBack(id))
+  createProposal = (input: PelagoProposalCreateInput) =>
+    this.notifySaved(() => this.store().createProposal(input))
+  listProposals = async (status?: PelagoProposalStatus, limit = 50) =>
+    (await this.hasActiveStore()) ? this.store().listProposals(status, limit) : []
+  getProposal = async (id: string) =>
+    (await this.hasActiveStore()) ? this.store().getProposal(id) : null
+  decideProposal = (id: string, decision: 'approved' | 'rejected', note?: string | null) =>
+    this.notifySaved(() => this.store().decideProposal(id, decision, note))
+  revertProposalToPending = (id: string) =>
+    this.notifySaved(() => this.store().revertProposalToPending(id))
+  listDelegations = async (
     filter: { botId?: string; batchId?: string; activeOnly?: boolean; limit?: number } = {}
-  ): Promise<PelagoDelegationRecord[]> {
-    return (await this.hasActiveStore()) ? this.store().listDelegations(filter) : []
+  ) => ((await this.hasActiveStore()) ? this.store().listDelegations(filter) : [])
+  listDepartmentsCached(): readonly PelagoDepartmentRecord[] {
+    return this.departmentsByPath.get(pelagoOrgStoreFile(getProfileUserDataPath())) ?? []
   }
+  async listDepartments(): Promise<PelagoDepartmentRecord[]> {
+    const path = pelagoOrgStoreFile(getProfileUserDataPath())
+    const gen = (this.departmentsGenByPath.get(path) ?? 0) + 1
+    this.departmentsGenByPath.set(path, gen)
+    const rows = (await this.hasActiveStore(path)) ? await this.storeAt(path).listDepartments() : []
+    if (!this.disposed && this.departmentsGenByPath.get(path) === gen) {
+      this.departmentsByPath.set(path, rows)
+    }
+    return rows
+  }
+  getDepartment = async (deptId: string) =>
+    (await this.hasActiveStore()) ? this.store().getDepartment(deptId) : null
+  private async mutateDepartments<T>(op: (store: PelagoOrgRemote) => Promise<T>): Promise<T> {
+    const path = pelagoOrgStoreFile(getProfileUserDataPath())
+    const gen = (this.departmentsGenByPath.get(path) ?? 0) + 1
+    this.departmentsGenByPath.set(path, gen)
+    const store = this.storeAt(path)
+    const res = await op(store)
+    const rows = await store.listDepartments().catch(() => null)
+    if (rows && !this.disposed && this.departmentsGenByPath.get(path) === gen) {
+      this.departmentsByPath.set(path, rows)
+    }
+    this.deps.notify()
+    return res
+  }
+  upsertDepartment = (input: PelagoDepartmentUpsertRowInput) =>
+    this.mutateDepartments((store) => store.upsertDepartment(input))
+  deleteDepartment = (deptId: string) =>
+    this.mutateDepartments((store) => store.deleteDepartment(deptId))
+  onBotDeleted = async (botId: string, botName?: string) => {
+    if (botName) {
+      await this.onBotUnavailable(botId, `${botName} was deleted.`).catch(() => {})
+    }
+    if (await this.hasActiveStore()) {
+      await this.mutateDepartments((store) => store.clearDepartmentHeadBot(botId))
+    }
+  }
+  onGroupDeleted = async (groupId: string) => {
+    if (await this.hasActiveStore()) {
+      await this.mutateDepartments((store) => store.unlinkDepartmentGroup(groupId))
+    }
+  }
+  listGroupMeta = async (): Promise<PelagoGroupMetaRecord[]> =>
+    (await this.hasActiveStore()) ? this.store().listGroupMeta() : []
+  getGroupMeta = async (id: string): Promise<PelagoGroupMetaRecord | null> =>
+    (await this.hasActiveStore()) ? this.store().getGroupMeta(id) : null
+  upsertGroupMeta = (input: PelagoGroupMetaUpsertRowInput) =>
+    this.notifySaved(() => this.store().upsertGroupMeta(input))
+  deleteGroupMeta = async (id: string): Promise<boolean> =>
+    (await this.hasActiveStore()) ? this.notifySaved(() => this.store().deleteGroupMeta(id)) : false
 
   dispose(): void {
     this.disposed = true
@@ -273,6 +303,8 @@ export class PelagoOrgHost {
       clearTimeout(this.stallTimer)
       this.stallTimer = null
     }
+    this.departmentsByPath.clear()
+    this.departmentsGenByPath.clear()
     this.stores.clear()
   }
 }

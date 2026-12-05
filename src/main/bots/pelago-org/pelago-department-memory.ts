@@ -1,0 +1,63 @@
+// Per-department shared MEMORY.md store under ~/.orca/bots/_departments/<deptId>/MEMORY.md.
+import { join, posix, resolve, sep } from 'node:path'
+import { isValidPelagoDepartmentId } from '../../../shared/ztc-bots/pelago-department-schema'
+import { botsRootFolder, localBotHomeFilesystem, type BotHomeFilesystem } from '../bot-home'
+
+export const PELAGO_DEPARTMENTS_FOLDER = '_departments'
+export const PELAGO_DEPARTMENT_MEMORY_FILE = 'MEMORY.md'
+
+function isPosixAbsolute(value: string): boolean {
+  return value.startsWith('/') && !value.startsWith('//')
+}
+
+function resolveDepartmentFolder(deptId: string, botsRoot: string = botsRootFolder()): string {
+  const trimmed = deptId.trim()
+  if (!isValidPelagoDepartmentId(trimmed)) {
+    throw new Error(`Invalid department id: ${deptId}`)
+  }
+  if (isPosixAbsolute(botsRoot)) {
+    const base = posix.normalize(posix.join(botsRoot, PELAGO_DEPARTMENTS_FOLDER))
+    const folder = posix.normalize(posix.join(base, trimmed))
+    if (!folder.startsWith(`${base}/`) || folder === base) {
+      throw new Error(`Invalid department path: ${deptId}`)
+    }
+    return folder
+  }
+  const base = resolve(join(botsRoot, PELAGO_DEPARTMENTS_FOLDER))
+  const folder = resolve(join(base, trimmed))
+  if (!folder.startsWith(`${base}${sep}`) || folder === base) {
+    throw new Error(`Invalid department path: ${deptId}`)
+  }
+  return folder
+}
+
+export function pelagoDepartmentMemoryPath(deptId: string, botsRoot?: string): string {
+  const folder = resolveDepartmentFolder(deptId, botsRoot)
+  return isPosixAbsolute(folder)
+    ? posix.join(folder, PELAGO_DEPARTMENT_MEMORY_FILE)
+    : join(folder, PELAGO_DEPARTMENT_MEMORY_FILE)
+}
+
+export async function readPelagoDepartmentMemory(
+  deptId: string,
+  fs: Pick<BotHomeFilesystem, 'readText'> = localBotHomeFilesystem,
+  botsRoot?: string
+): Promise<string> {
+  return (await fs.readText(pelagoDepartmentMemoryPath(deptId, botsRoot))) ?? ''
+}
+
+export async function writePelagoDepartmentMemory(
+  deptId: string,
+  text: string,
+  fs: Pick<BotHomeFilesystem, 'makeDirectory' | 'writeText'> = localBotHomeFilesystem,
+  botsRoot?: string
+): Promise<string> {
+  const folder = resolveDepartmentFolder(deptId, botsRoot)
+  await fs.makeDirectory(folder)
+  const normalized = text.replace(/\r\n/g, '\n')
+  const filePath = isPosixAbsolute(folder)
+    ? posix.join(folder, PELAGO_DEPARTMENT_MEMORY_FILE)
+    : join(folder, PELAGO_DEPARTMENT_MEMORY_FILE)
+  await fs.writeText(filePath, normalized)
+  return normalized
+}

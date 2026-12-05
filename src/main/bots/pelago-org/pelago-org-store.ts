@@ -4,7 +4,6 @@ import { mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 import type {
   PelagoDelegationNotifyPolicy,
-  PelagoDelegationRecord,
   PelagoDelegationStatus
 } from '../../../shared/ztc-bots/pelago-delegation-contract'
 import type {
@@ -30,6 +29,11 @@ import {
   touchDelegationActivityRow,
   updateDelegationRow
 } from './pelago-delegation-queries'
+import type {
+  PelagoDepartmentRecord,
+  PelagoGroupMetaRecord
+} from '../../../shared/ztc-bots/pelago-department-schema'
+import * as deptQ from './pelago-department-queries'
 import { PELAGO_ORG_SCHEMA, auditRowToRecord, proposalRowToRecord } from './pelago-org-rows'
 
 export type PelagoAuditAppendInput = {
@@ -102,6 +106,7 @@ export class PelagoOrgStore {
     db.pragma('busy_timeout = 5000')
     db.pragma('journal_mode = WAL')
     db.exec(PELAGO_ORG_SCHEMA)
+    db.exec(deptQ.PELAGO_DEPARTMENTS_SCHEMA)
     // Idempotent column migration for existing pelago-org.sqlite databases.
     const cols = db.prepare('PRAGMA table_info(pelago_delegations)').all() as { name?: string }[]
     if (!cols.some((col) => col.name === 'batch_notified_at')) {
@@ -254,28 +259,17 @@ export class PelagoOrgStore {
     return changed.changes > 0 ? this.getProposal(proposalId) : null
   }
 
-  createDelegation(input: PelagoDelegationCreateInput, now = Date.now()): PelagoDelegationRecord {
-    return createDelegationRow(this.db, input, now)
-  }
-
-  getDelegation(delegationId: string): PelagoDelegationRecord | null {
-    return getDelegationRow(this.db, delegationId)
-  }
-
-  findActiveDelegationBySession(sessionId: string): PelagoDelegationRecord | null {
-    return findActiveDelegationBySessionRow(this.db, sessionId)
-  }
-
-  updateDelegation(
-    delegationId: string,
+  createDelegation = (i: PelagoDelegationCreateInput, now = Date.now()) =>
+    createDelegationRow(this.db, i, now)
+  getDelegation = (id: string) => getDelegationRow(this.db, id)
+  findActiveDelegationBySession = (id: string) => findActiveDelegationBySessionRow(this.db, id)
+  updateDelegation = (
+    id: string,
     patch: PelagoDelegationUpdatePatch,
     now = Date.now(),
-    expectedStatuses?: readonly PelagoDelegationStatus[]
-  ): PelagoDelegationRecord | null {
-    return updateDelegationRow(this.db, delegationId, patch, now, expectedStatuses)
-  }
-
-  listDelegations(
+    expected?: readonly PelagoDelegationStatus[]
+  ) => updateDelegationRow(this.db, id, patch, now, expected)
+  listDelegations = (
     filter: {
       botId?: string
       batchId?: string
@@ -283,44 +277,36 @@ export class PelagoOrgStore {
       activeOnly?: boolean
       limit?: number
     } = {}
-  ): PelagoDelegationRecord[] {
-    return listDelegationRows(this.db, filter)
-  }
-
-  listBatchDelegations(scope: {
+  ) => listDelegationRows(this.db, filter)
+  listBatchDelegations = (scope: {
     batchId: string
     issuerBotId: string | null
     parentDelegationId: string | null
-  }): PelagoDelegationRecord[] {
-    return listBatchDelegationsRow(this.db, scope)
-  }
-
-  claimBatchNotification(scope: {
+  }) => listBatchDelegationsRow(this.db, scope)
+  claimBatchNotification = (scope: {
     batchId: string
     issuerBotId: string | null
     parentDelegationId: string | null
     now?: number
-  }): boolean {
-    return claimBatchNotificationRow(this.db, scope)
-  }
-
-  hasOpenChildDelegations(parentDelegationId: string): boolean {
-    return hasOpenChildDelegationsRow(this.db, parentDelegationId)
-  }
-
-  hasSweepableDelegations(): boolean {
-    return hasSweepableDelegationsRow(this.db)
-  }
-
-  touchDelegationActivity(delegationId: string, now = Date.now()): void {
-    touchDelegationActivityRow(this.db, delegationId, now)
-  }
-
-  applyStartupGrace(now = Date.now()): boolean {
-    return applyStartupGraceRow(this.db, now)
-  }
-
-  listStallCandidates(now = Date.now()): PelagoDelegationRecord[] {
-    return listStallCandidateRows(this.db, now)
-  }
+  }) => claimBatchNotificationRow(this.db, scope)
+  hasOpenChildDelegations = (parentId: string) => hasOpenChildDelegationsRow(this.db, parentId)
+  hasSweepableDelegations = () => hasSweepableDelegationsRow(this.db)
+  touchDelegationActivity = (id: string, now = Date.now()) =>
+    touchDelegationActivityRow(this.db, id, now)
+  applyStartupGrace = (now = Date.now()) => applyStartupGraceRow(this.db, now)
+  listStallCandidates = (now = Date.now()) => listStallCandidateRows(this.db, now)
+  listDepartments = (): PelagoDepartmentRecord[] => deptQ.listDepartmentRows(this.db)
+  getDepartment = (id: string): PelagoDepartmentRecord | null => deptQ.getDepartmentRow(this.db, id)
+  upsertDepartment = (input: deptQ.PelagoDepartmentUpsertRowInput, now = Date.now()) =>
+    deptQ.upsertDepartmentRow(this.db, input, now)
+  deleteDepartment = (id: string, now = Date.now()) => deptQ.deleteDepartmentRow(this.db, id, now)
+  clearDepartmentHeadBot = (id: string, now = Date.now()) =>
+    deptQ.clearDepartmentHeadBotRows(this.db, id, now)
+  unlinkDepartmentGroup = (id: string, now = Date.now()) =>
+    deptQ.unlinkDepartmentGroupRows(this.db, id, now)
+  listGroupMeta = (): PelagoGroupMetaRecord[] => deptQ.listGroupMetaRows(this.db)
+  getGroupMeta = (id: string): PelagoGroupMetaRecord | null => deptQ.getGroupMetaRow(this.db, id)
+  upsertGroupMeta = (input: deptQ.PelagoGroupMetaUpsertRowInput, now = Date.now()) =>
+    deptQ.upsertGroupMetaRow(this.db, input, now)
+  deleteGroupMeta = (id: string): boolean => deptQ.deleteGroupMetaRow(this.db, id)
 }

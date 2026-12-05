@@ -81,6 +81,8 @@ export function PelagoOrgPanel({
         target={target}
         bots={bots}
         tree={state?.tree ?? []}
+        departments={state?.departments}
+        orgTerminology={state?.orgTerminology}
         policy={resolvedPolicy}
         onChanged={onRefresh}
       />

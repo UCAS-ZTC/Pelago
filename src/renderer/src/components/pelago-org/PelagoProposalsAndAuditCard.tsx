@@ -29,7 +29,12 @@ const ACTION_FALLBACKS: Record<PelagoGovernanceAction, string> = {
   'event_rule.delete': 'Delete Event Rule',
   'bot.org.assign': 'Update Org Assignment',
   'bot.configure': 'Configure Bot',
-  'bot.create': 'Create Subordinate Bot'
+  'bot.create': 'Create Subordinate Bot',
+  'department.upsert': 'Save Department',
+  'department.delete': 'Delete Department',
+  'department.assign': 'Assign Department Members',
+  'department.memory.set': 'Update Department Memory',
+  'group_meta.set': 'Update Channel Type'
 }
 
 function labelAction(action: PelagoGovernanceAction, t: Translate): string {
