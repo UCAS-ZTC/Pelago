@@ -3,6 +3,8 @@
 import { useState, type ReactNode } from 'react'
 import { RotateCcw } from 'lucide-react-native'
 import { isBotAgent, type BotAgent } from '../../../src/shared/bot-types'
+import { isAgentSessionProviderSwitchReleased } from '../../../src/shared/agent-session/lifecycle/provider-switch/agent-session-provider-switch-release'
+import { isBotToolsOffAgent } from '../../../src/shared/bots/pelago-bot-agent-capabilities'
 import {
   botLaunchFromChoices,
   botLaunchWithPicks,
@@ -111,13 +113,32 @@ export function MobileBotAgentPage(props: {
     }
     if (switching) {
       const agent = botAgentLabel(switching)
-      return (
-        <ConfirmContent
-          title={t('bots.agentSwitch.title', 'Switch {{name}} to {{agent}}?', {
-            name: bot.name,
-            agent
-          })}
-          message={[
+      const lossless = isAgentSessionProviderSwitchReleased()
+      const toolsOff = isBotToolsOffAgent(switching)
+      const lines = lossless
+        ? [
+            t(
+              'bots.agentSwitch.losslessDescription',
+              '{{name}}’s Home Chat switches to {{agent}} in place while keeping conversation history and context.',
+              { name: bot.name, agent }
+            ),
+            '',
+            t(
+              'bots.agentSwitch.losslessKept',
+              'Kept: conversation history, saved model per agent, soul, memory, automations, connectors'
+            ),
+            ...(toolsOff
+              ? [
+                  '',
+                  t(
+                    'ztc.modelSwitch.botToolsOffWarning',
+                    '{{agent}} does not load per-session external MCP tools. Some bot tools will be unavailable.',
+                    { agent }
+                  )
+                ]
+              : [])
+          ]
+        : [
             t(
               'bots.agentSwitch.description',
               '{{name}}’s Home Chat starts fresh on {{agent}}. The current conversation stays in history.',
@@ -131,7 +152,14 @@ export function MobileBotAgentPage(props: {
               'Slack threads already running stay on {{agent}} until they finish',
               { agent: botAgentLabel(bot.agent) }
             )
-          ].join('\n')}
+          ]
+      return (
+        <ConfirmContent
+          title={t('bots.agentSwitch.title', 'Switch {{name}} to {{agent}}?', {
+            name: bot.name,
+            agent
+          })}
+          message={lines.join('\n')}
           confirmLabel={t('bots.agentSwitch.action', 'Switch to {{agent}}', { agent })}
           onCancel={() => setSwitching(null)}
           onConfirm={() => void props.onSwitch(switching)}

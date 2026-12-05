@@ -1,4 +1,5 @@
 import type { AgentJournalBotMessageFields } from './agent-journal-bot-message-fields'
+import type { PelagoMessageAttributionFields } from './pelago-message-attribution'
 import type { AgentJournalTypedBy } from './agent-journal-typed-by'
 import type { AgentJournalStatusItemFields } from './agent-journal-status-item-fields'
 import type {
@@ -89,7 +90,8 @@ export type AgentJournalMessageItem = {
   state?: AgentJournalMessageState
   /** Host-observed message/turn/stream end; absent for history or crash recovery without a live end, so no duration is claimed. */
   completedAt?: number
-} & AgentJournalBotMessageFields
+} & AgentJournalBotMessageFields &
+  PelagoMessageAttributionFields
 
 export type AgentJournalToolCallState = 'running' | 'completed' | 'failed'
 

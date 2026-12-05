@@ -40,6 +40,7 @@ import { type BotMemoryRecord, createBotMemoryRecord, tagBotMemoryFile } from '.
 import { readdGuard } from './bot-memory-readd-guard'
 
 import { writeBotTurnMemoryReceipt } from './bot-turn-memory-receipt'
+import { readTurnWithRescue } from './pelago-bot-chat-merge-context'
 
 export { BOT_MEMORY_UPDATED_NOTE } from '../../shared/bots/bot-memory-updated-note'
 
@@ -138,7 +139,7 @@ export function createBotTurnContext(
         relinked(sessionId, stored),
         fs.readText(join(stored.folder, 'MEMORY.md')),
         readTopics(stored.folder),
-        unansweredQuestionNote(sessionId, stored.botId, message).catch(() => null)
+        readTurnWithRescue(stored, sessionId, unansweredQuestionNote, message)
       ])
       update(sessionId, {
         memoryAtStart: fingerprint(memory),
@@ -167,7 +168,7 @@ export function createBotTurnContext(
         workNote(sessionId, message).catch(() => null),
         readTopics(stored.folder),
         recentChats(stored.botId, sessionId).catch(() => null),
-        unansweredQuestionNote(sessionId, stored.botId, message, clientMessageId).catch(() => null)
+        readTurnWithRescue(stored, sessionId, unansweredQuestionNote, message, clientMessageId)
       ])
       const soul = fingerprint(files.soul)
       const memory = fingerprint(files.memory)

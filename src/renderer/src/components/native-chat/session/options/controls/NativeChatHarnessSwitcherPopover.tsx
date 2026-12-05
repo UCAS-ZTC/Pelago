@@ -6,20 +6,11 @@ import { useAgentDetectionTargetForWorktree } from '@/lib/agent-session/launch/i
 import { useAgentMenuObservation } from '../../../../agent/launch-menu/use-new-tab-agent-menu-rows'
 import { useAgentLaunchPickerInventory } from '../../../../agent/use-agent-launch-picker-inventory'
 import { AgentPickerAgentTabs } from '../../../../agent/AgentPickerAgentRail'
-import { AgentLaunchSetupPanel } from '../../../../agent/AgentLaunchSetupPanel'
-import {
-  useAgentPickerDraftScope,
-  useAgentPickerSetup
-} from '../../../../agent/agent-launch-picker-drafts'
+import { useAgentPickerDraftScope } from '../../../../agent/agent-launch-picker-drafts'
 import { agentMenuRowSupportsChat } from '../../../../../../../shared/agent-launch/picker/agent-launch-picker-rows'
 import { isTuiAgent } from '../../../../../../../shared/agent-launch/catalog/tui-agent-config'
 import type { TuiAgent } from '../../../../../../../shared/agent-launch/catalog/tui-agent'
-import type {
-  AgentPickerDraft,
-  AgentPickerDraftOwner,
-  AgentPickerEntry
-} from '../../../../../../../shared/agent-launch/picker/agent-launch-picker'
-import { agentPickerEffectiveChoices } from '../../../../../../../shared/agent-launch/picker/agent-launch-picker-effective-choices'
+import type { AgentPickerEntry } from '../../../../../../../shared/agent-launch/picker/agent-launch-picker'
 import type {
   SessionOptionDescriptor,
   SessionOptionsCliUpdate,
@@ -30,13 +21,11 @@ import { sayNativeChatSessionOptionTranslated as say } from './native-chat-sessi
 import { NativeChatModelCombobox } from './NativeChatModelCombobox'
 import { NativeChatSessionOptionRows } from './NativeChatSessionOptionRows'
 import { NativeChatSessionOptionWriteGroup } from './NativeChatSessionOptionWriteGroup'
-import type { AgentSessionPendingProviderSwitchSummary } from '../../../../../../../shared/agent-session/agent-session-wire'
 import type { NativeChatHarnessSwitchControl } from '../structured/use-native-chat-harness-switch'
+import { NativeChatHarnessOtherAgentPane } from './NativeChatHarnessOtherAgentPane'
 import {
   buildHarnessSwitcherChatEntries,
-  isInlineHarnessOptionRow,
-  pendingDraftForEntry,
-  switchOptionsFromChoices
+  isInlineHarnessOptionRow
 } from './native-chat-harness-switcher-options'
 
 type NativeChatHarnessSwitcherPopoverProps = {
@@ -50,94 +39,6 @@ type NativeChatHarnessSwitcherPopoverProps = {
   onAction: (descriptor: SessionOptionDescriptor) => void
   onClose: () => void
   onNotePick: () => void
-}
-
-function OtherAgentSetupPane({
-  entry,
-  draftScope,
-  pendingSwitch,
-  disabled,
-  onCommit,
-  onClose
-}: {
-  entry: AgentPickerEntry
-  draftScope: AgentPickerDraftOwner
-  pendingSwitch: AgentSessionPendingProviderSwitchSummary | undefined
-  disabled: boolean
-  onCommit: (agent: TuiAgent, options: Record<string, string> | undefined) => void
-  onClose: () => void
-}): React.JSX.Element | null {
-  const t = useTranslate()
-  const seed = useMemo(() => pendingDraftForEntry(entry, pendingSwitch), [entry, pendingSwitch])
-  const setup = useAgentPickerSetup({
-    entry,
-    initial: seed,
-    seed,
-    surface: 'chat',
-    draftScope,
-    mode: 'select',
-    open: true
-  })
-  if (!setup.ready) {
-    return null
-  }
-  const commitDraft = (draft: AgentPickerDraft, close: boolean): void => {
-    const chatDraft: AgentPickerDraft = { ...draft, surface: 'chat' }
-    if (!setup.accept(chatDraft, !close)) {
-      return
-    }
-    const effective = agentPickerEffectiveChoices(entry, chatDraft)
-    onCommit(entry.agent, switchOptionsFromChoices(effective))
-    if (close) {
-      onClose()
-    }
-  }
-  return (
-    <AgentLaunchSetupPanel
-      entry={entry}
-      mode="select"
-      draft={setup.draft}
-      getDraft={setup.getDraft}
-      disabled={disabled}
-      autoFocus
-      onDraftChange={(next, edit) => {
-        const previousEffort = setup.getDraft()?.choices.options?.effort
-        setup.change(next)
-        if (edit === 'choice' || edit === 'speed') {
-          const effortPicked = edit === 'choice' && next.choices.options?.effort !== previousEffort
-          commitDraft(next, effortPicked)
-        }
-      }}
-      onPickModel={(next, close) => {
-        setup.change(next)
-        commitDraft(next, close)
-      }}
-      onUse={(next) => {
-        commitDraft(next, true)
-        return true
-      }}
-    >
-      {entry.surfaces.includes('chat') ? (
-        <div className="flex items-center justify-end border-t border-border px-2.5 py-2">
-          <Button
-            type="button"
-            size="xs"
-            disabled={disabled}
-            onClick={() => {
-              const current = setup.getDraft()
-              if (current) {
-                commitDraft(current, true)
-              }
-            }}
-          >
-            {t('components.native-chat.harnessSwitch.switchTo', 'Switch to {{agent}}', {
-              agent: entry.label
-            })}
-          </Button>
-        </div>
-      ) : null}
-    </AgentLaunchSetupPanel>
-  )
 }
 
 function HarnessSwitcherBody({
@@ -281,7 +182,7 @@ function HarnessSwitcherBody({
           ) : null}
         </>
       ) : (
-        <OtherAgentSetupPane
+        <NativeChatHarnessOtherAgentPane
           key={paneEntry.agent}
           entry={paneEntry}
           draftScope={draftScope}
@@ -291,9 +192,11 @@ function HarnessSwitcherBody({
               : undefined
           }
           disabled={harnessSwitch.switching}
-          onCommit={(agent, nextOptions) => {
+          isBotChat={harnessSwitch.isBotChat}
+          canSetBotDefault={harnessSwitch.canSetBotDefault}
+          onCommit={(agent, nextOptions, scope) => {
             onNotePick()
-            void harnessSwitch.switchTo(agent, nextOptions)
+            void harnessSwitch.switchTo(agent, nextOptions, scope)
           }}
           onClose={onClose}
         />

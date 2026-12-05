@@ -29,10 +29,8 @@ import {
   hasProviderHandoffBeenConsumed,
   withProviderHandoffContext
 } from '../operations/structured-agent-session-provider-handoff'
-import {
-  enrichHarnessSwitchDividerWithPayload,
-  type EnrichedHandoffResult
-} from '../operations/pelago-provider-handoff-enrichment'
+import type { EnrichedHandoffResult } from '../operations/pelago-provider-handoff-enrichment'
+import { settleHandoverAttributionAndDivider } from '../journal-ingress/pelago-turn-routing-cache'
 import { structuredAgentSessionRideAlong } from '../structured-agent-session-ride-along'
 import {
   markStructuredAgentSessionInputUnadmitted,
@@ -271,20 +269,21 @@ export async function beginSubmissionHandover(
               executed: outcome.ranOptions
             })
             await rideAlong.taken(ctx.fence)
-          }
-          // Enrich divider & clear providerHandoff only once accepted (rejected sends never pollute durable rows).
-          if (outcome?.state === 'accepted' && providerHandoffPending) {
-            const latestRec = ctx.record?.()
-            if (providerHandoffPayload && latestRec?.providerHandoff?.dividerItemId) {
-              await enrichHarnessSwitchDividerWithPayload(ctx.journal, {
-                handoff: latestRec.providerHandoff,
-                toProvider: latestRec.provider,
-                toModel: latestRec.options?.model,
-                payload: providerHandoffPayload,
-                fence: latestRec.lease.runtimeFence
-              }).catch(() => undefined)
-            }
-            await ctx.clearProviderHandoff?.()
+            await settleHandoverAttributionAndDivider({
+              state: outcome.state,
+              sessionId: ctx.sessionId,
+              clientMessageId,
+              fence: ctx.fence,
+              ranModel:
+                typeof outcome.ranOptions?.model === 'string'
+                  ? outcome.ranOptions.model
+                  : undefined,
+              providerHandoffPending,
+              providerHandoffPayload,
+              journal: ctx.journal,
+              record: ctx.record?.(),
+              clearProviderHandoff: ctx.clearProviderHandoff
+            })
           }
         })
       } finally {

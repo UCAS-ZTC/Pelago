@@ -20,6 +20,11 @@ import { composioSetupCardOf } from '../../composio/composio-setup-card'
 import type { NativeChatTextBlock } from '../../native-chat/native-chat-types'
 import { SentSessionRequestSchema } from '../../native-chat/transcript/events/sent-session-request'
 import {
+  isPelagoHandoffMode,
+  isPelagoRoutingSource,
+  isPelagoRoutingTier
+} from '../lifecycle/provider-switch/pelago-provider-handle-pool'
+import {
   AGENT_SESSION_COMPACTION_SKIPPED_PRESENTATION,
   isAgentSessionLegacyCompactionResult
 } from '../conversation-context/agent-session-compaction'
@@ -90,8 +95,36 @@ export function structuredAgentSessionStatusBlock(
       ? {
           harnessSwitch: {
             fromAgent: body.harnessSwitch.fromAgent,
+            ...(body.harnessSwitch.fromModel ? { fromModel: body.harnessSwitch.fromModel } : {}),
             toAgent: body.harnessSwitch.toAgent,
-            ...(body.harnessSwitch.toModel ? { toModel: body.harnessSwitch.toModel } : {})
+            ...(body.harnessSwitch.toModel ? { toModel: body.harnessSwitch.toModel } : {}),
+            ...(body.harnessSwitch.routingSource &&
+            isPelagoRoutingSource(body.harnessSwitch.routingSource)
+              ? { routingSource: body.harnessSwitch.routingSource }
+              : {}),
+            ...(body.harnessSwitch.routingReason
+              ? { routingReason: body.harnessSwitch.routingReason }
+              : {}),
+            ...(body.harnessSwitch.tier && isPelagoRoutingTier(body.harnessSwitch.tier)
+              ? { tier: body.harnessSwitch.tier }
+              : {}),
+            ...(body.harnessSwitch.handoffMode &&
+            isPelagoHandoffMode(body.harnessSwitch.handoffMode)
+              ? { handoffMode: body.harnessSwitch.handoffMode }
+              : {}),
+            ...(body.harnessSwitch.handoffMessageCount !== undefined
+              ? { handoffMessageCount: body.harnessSwitch.handoffMessageCount }
+              : {}),
+            ...(body.harnessSwitch.handoffChars !== undefined
+              ? { handoffChars: body.harnessSwitch.handoffChars }
+              : {}),
+            ...(body.harnessSwitch.handoffPreview
+              ? { handoffPreview: body.harnessSwitch.handoffPreview }
+              : {}),
+            ...(body.harnessSwitch.handoffModifiedFiles &&
+            body.harnessSwitch.handoffModifiedFiles.length > 0
+              ? { handoffModifiedFiles: body.harnessSwitch.handoffModifiedFiles }
+              : {})
           }
         }
       : {}),

@@ -42,6 +42,8 @@ export type StructuredMobileSession = Omit<
   'contextUsageSupport' | 'accountUsageReported'
 > &
   ReturnType<typeof useMobileStructuredAgentTurnTiming> & {
+    /** Live active harness id (tracks in-chat switches via host status feed). */
+    agent: string | null
     journal: Pick<AgentJournalSnapshot, 'items' | 'submissions'>
     /** The composer ring's readout; null until the session reports usage. */
     contextUsage: NativeChatContextUsageSummary | null

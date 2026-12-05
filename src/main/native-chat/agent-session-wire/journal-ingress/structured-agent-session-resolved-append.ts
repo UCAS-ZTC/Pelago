@@ -9,6 +9,12 @@ import { structuredAgentSessionJournalAppendOptions } from './structured-agent-s
 import type { StructuredAgentSessionSinkQueue } from './structured-agent-session-event-sink-queue'
 import type { JournalTimelineItemResolution } from '../../agent-session-journal/writing/journal-timeline-resolution'
 import type { JournalStepOutcome } from '../../agent-session-journal/writing/journal-writer-step'
+import {
+  isSubagentProducerLinkage,
+  PELAGO_ATTRIBUTION_BYTE_BUDGET,
+  resolutionNeedsAttributionBudget,
+  stampTimelineResolution
+} from './pelago-assistant-message-attribution'
 
 /** The writer resolves each item at its queue position, seeing prior writes and no later ones. */
 export function createStructuredAgentSessionResolvedAppend(
@@ -30,13 +36,16 @@ export function createStructuredAgentSessionResolvedAppend(
     publish: boolean,
     onOutcome?: (outcome: JournalStepOutcome) => void
   ) => {
+    const paddedBytes =
+      reservedBytes +
+      (resolutionNeedsAttributionBudget(resolution, options) ? PELAGO_ATTRIBUTION_BYTE_BUDGET : 0)
     const admission = queue.submit({
-      bytes: reservedBytes,
+      bytes: paddedBytes,
       steps: (bound) => [
         {
           kind: 'resolved-item',
-          reservedBytes,
-          resolution,
+          reservedBytes: paddedBytes,
+          resolution: stampTimelineResolution(resolution, bound.stampMessageBody, options),
           options: structuredAgentSessionJournalAppendOptions(bound.fence, options)
         }
       ],
@@ -99,7 +108,13 @@ export function createStructuredAgentSessionItemAppend(
   queue: StructuredAgentSessionSinkQueue
 ): NonNullable<StructuredAgentSessionEventSink['tryAppendItem']> {
   return (identity, body, options, onCommitted) => {
-    const reservedBytes = estimateStructuredAgentSessionItemBytes(identity, body)
+    const isRootAssistant =
+      body.kind === 'message' &&
+      body.role === 'assistant' &&
+      body.provider === undefined &&
+      !isSubagentProducerLinkage(options)
+    const attributionPad = isRootAssistant ? PELAGO_ATTRIBUTION_BYTE_BUDGET : 0
+    const reservedBytes = estimateStructuredAgentSessionItemBytes(identity, body) + attributionPad
     const itemId = onCommitted && agentJournalItemKey(identity)
     return queue.submit({
       bytes: reservedBytes,
@@ -107,7 +122,7 @@ export function createStructuredAgentSessionItemAppend(
         {
           kind: 'item',
           identity,
-          body,
+          body: bound.stampMessageBody ? bound.stampMessageBody(body, options) : body,
           reservedBytes,
           options: structuredAgentSessionJournalAppendOptions(bound.fence, options)
         }

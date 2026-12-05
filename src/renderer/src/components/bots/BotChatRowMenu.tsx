@@ -2,7 +2,12 @@
 // Open, then Delete chat (stopping it when it runs), off with the reason while it can't go. The live
 // Home, where the agent's mail and connectors land, has no Delete.
 import type React from 'react'
-import { ArrowUpRight, Ellipsis, Trash2 } from 'lucide-react'
+import { ArrowUpRight, Ellipsis, GitMerge, Trash2 } from 'lucide-react'
+import { toast } from 'sonner'
+import { useBotHostOffline } from '@/lib/bot-host-views'
+import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
+import { ipcOrRuntimeTargetForHostId } from '@/runtime/rpc/targets/runtime-client-target'
+import { isBotGroupMemberSession } from '../../../../shared/bots/bot-group'
 import { Button } from '@/components/ui/button'
 import {
   ContextMenu,
@@ -30,6 +35,8 @@ import { botChatOffersDelete, type BotChatTreeChat } from '../../../../shared/bo
 
 type MenuKind = 'dropdown' | 'context'
 
+const inFlightContextMerges = new Set<string>()
+
 function BotChatMenuItems({
   bot,
   chat,
@@ -44,15 +51,80 @@ function BotChatMenuItems({
   const t = useTranslate()
   const deleteChat = useDeleteOrcaChat()
   const hostReason = useOrcaChatDeleteHostReason(bot.hostId)
+  const offline = useBotHostOffline(bot.hostId)
   const Item = kind === 'context' ? ContextMenuItem : DropdownMenuItem
   const Separator = kind === 'context' ? ContextMenuSeparator : DropdownMenuSeparator
   const label = t('bots.chats.delete', 'Delete chat')
+  const isLiveHome = chat.origin === 'home' && !chat.closed
+  const sourceSessionId = chat.liveSessionId ?? chat.chatId
+  const canRescueContext = Boolean(
+    !isLiveHome &&
+    !chat.run &&
+    bot.chatSessionId &&
+    !isBotGroupMemberSession(chat.chatId) &&
+    !isBotGroupMemberSession(sourceSessionId)
+  )
+  const mergeKey = `${bot.hostId}:${bot.id}:${sourceSessionId}`
+  const mergeBlockedReason = offline
+    ? t('ztc.modelSwitch.mergeContextOffline', 'This host is currently offline.')
+    : null
+  const mergeLabel = t('ztc.modelSwitch.mergeContextAction', 'Merge context into Home Chat')
+  const handleMergeContext = async (): Promise<void> => {
+    if (offline || !bot.chatSessionId || inFlightContextMerges.has(mergeKey)) {
+      return
+    }
+    const target = ipcOrRuntimeTargetForHostId(bot.hostId)
+    if (!target) {
+      toast.error(t('ztc.modelSwitch.mergeContextFailed', 'Could not merge chat context'))
+      return
+    }
+    inFlightContextMerges.add(mergeKey)
+    try {
+      const res = await callRuntimeRpc<{ messageCount: number; sourceTitle: string }>(
+        target,
+        'bots.chat.mergeContext',
+        { botId: bot.id, sourceSessionId }
+      )
+      toast.success(
+        t(
+          'ztc.modelSwitch.mergeContextSuccess',
+          'Merged {{count}} messages from "{{title}}" into Home Chat. They will be included on your next message.',
+          { count: res.messageCount, title: res.sourceTitle }
+        )
+      )
+    } catch (error) {
+      toast.error(
+        error instanceof Error && error.message
+          ? error.message
+          : t('ztc.modelSwitch.mergeContextFailed', 'Could not merge chat context')
+      )
+    } finally {
+      inFlightContextMerges.delete(mergeKey)
+    }
+  }
   return (
     <>
       <Item onSelect={onOpen}>
         <ArrowUpRight className="size-3.5" />
         {t('bots.chats.open', 'Open')}
       </Item>
+      {canRescueContext ? (
+        <MenuItemBlockedReason
+          reason={mergeBlockedReason}
+          label={mergeLabel}
+          side={kind === 'context' ? 'right' : 'left'}
+          render={(blocked) => (
+            <Item
+              {...blocked}
+              disabled={Boolean(mergeBlockedReason) || inFlightContextMerges.has(mergeKey)}
+              onSelect={mergeBlockedReason ? undefined : () => void handleMergeContext()}
+            >
+              <GitMerge className="size-3.5" />
+              {mergeLabel}
+            </Item>
+          )}
+        />
+      ) : null}
       {botChatOffersDelete(chat) ? (
         <>
           <Separator />
@@ -118,7 +190,7 @@ export function BotChatContextMenu({
   return (
     <ContextMenu>
       <ContextMenuTrigger asChild>{children}</ContextMenuTrigger>
-      <ContextMenuContent className="w-44">
+      <ContextMenuContent className="w-auto min-w-52 max-w-72">
         <BotChatMenuItems bot={bot} chat={chat} kind="context" onOpen={onOpen} />
       </ContextMenuContent>
     </ContextMenu>
@@ -168,7 +240,7 @@ export function BotChatMoreButton({
       {/* React bubbles portal events to the row, which would open the chat on a menu pick. */}
       <DropdownMenuContent
         align="end"
-        className="w-44"
+        className="w-auto min-w-52 max-w-72"
         onClick={(event) => event.stopPropagation()}
         onKeyDown={(event) => event.stopPropagation()}
       >

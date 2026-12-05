@@ -248,6 +248,7 @@ import {
 import {
   BotActivityRead,
   BotChat,
+  BotChatMergeContext,
   BotChatOpen,
   BotChatReset,
   BotChatSearch,
@@ -1433,6 +1434,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.cards.remove': ZtcCardRemoveParams,
   'bots.cards.updateMeta': ZtcCardUpdateMetaParams,
   'bots.cards.upsert': ZtcCardUpsertParams,
+  'bots.chat.mergeContext': BotChatMergeContext,
   'bots.chat.open': BotChat,
   'bots.chat.reset': BotChatReset,
   'bots.chatTree': BotChatTreeRead,

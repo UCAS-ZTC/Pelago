@@ -4,17 +4,110 @@ import { cn } from '../../../../lib/class-names'
 import { useTranslate } from '../../../../i18n/use-translate'
 import { NativeChatCopyButton } from './NativeChatCopyButton'
 import { NativeChatMessageTimestamp } from '../rows/NativeChatMessageTimestamp'
+import { structuredAgentLabel } from '@/lib/agent-session/launch/structured-agent-session-launch-label'
+import {
+  formatCompactModelLabel,
+  type PelagoMessageRoutingMeta
+} from '../../../../../../shared/agent-session/journal/pelago-message-attribution'
 import { withoutNativeChatVisualDirectiveLines } from '../../../../../../shared/native-chat/visuals/native-chat-visual-directive'
+
+export type NativeChatMessageAttribution = {
+  provider?: string
+  model?: string
+  routing?: PelagoMessageRoutingMeta
+}
+
+function MessageAttributionChip({
+  attribution
+}: {
+  attribution: NativeChatMessageAttribution
+}): React.JSX.Element | null {
+  const t = useTranslate()
+  const providerLabel = attribution.provider ? structuredAgentLabel(attribution.provider) : null
+  const compactModel = attribution.model ? formatCompactModelLabel(attribution.model) : null
+  const modelDuplicatesProvider =
+    Boolean(compactModel) &&
+    (compactModel?.toLowerCase() === providerLabel?.toLowerCase() ||
+      compactModel?.toLowerCase() === attribution.provider?.toLowerCase())
+  const summary =
+    providerLabel && compactModel && !modelDuplicatesProvider
+      ? `${providerLabel} · ${compactModel}`
+      : (compactModel ?? providerLabel)
+  if (!summary) {
+    return null
+  }
+  const tier = attribution.routing?.tier
+  const tierLabel =
+    tier === 'economy'
+      ? t('ztc.modelSwitch.tier.economy', 'Economy')
+      : tier === 'balanced'
+        ? t('ztc.modelSwitch.tier.balanced', 'Balanced')
+        : tier === 'frontier'
+          ? t('ztc.modelSwitch.tier.frontier', 'Frontier')
+          : null
+  const rawDetails = [
+    providerLabel,
+    attribution.model,
+    attribution.routing?.effort
+      ? t('ztc.modelSwitch.effortDetail', 'Effort: {{effort}}', {
+          effort: attribution.routing.effort
+        })
+      : null,
+    tierLabel,
+    attribution.routing?.reason ?? null,
+    attribution.routing?.estimatedCostUsd !== undefined
+      ? `~$${attribution.routing.estimatedCostUsd.toFixed(4)}`
+      : null
+  ].filter((part): part is string => Boolean(part))
+  const seen = new Set<string>()
+  const details = rawDetails.filter((line) => {
+    const key = line.toLowerCase()
+    if (seen.has(key)) {
+      return false
+    }
+    seen.add(key)
+    return true
+  })
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span
+          tabIndex={0}
+          data-native-chat-attribution="true"
+          className="ml-1 inline-flex min-w-0 max-w-56 items-center gap-1 rounded-sm text-2xs text-chat-foreground-faint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <span className="truncate">{summary}</span>
+          {tierLabel ? (
+            <span className="shrink-0 rounded border border-border/80 px-1 py-px text-3xs leading-none">
+              {tierLabel}
+            </span>
+          ) : null}
+        </span>
+      </TooltipTrigger>
+      <TooltipContent side="top" sideOffset={4} className="max-w-xs">
+        <div className="space-y-0.5">
+          {details.map((line, index) => (
+            <div key={`${index}:${line}`} className="break-words">
+              {line}
+            </div>
+          ))}
+        </div>
+      </TooltipContent>
+    </Tooltip>
+  )
+}
 
 export function NativeChatAgentControls({
   markdown,
   timestamp,
+  attribution,
   onScrollToTop,
   action,
   className
 }: {
   markdown: string
   timestamp: number | null
+  attribution?: NativeChatMessageAttribution
   onScrollToTop: () => void
   /** A row action of its own, drawn beside Copy (Fork). */
   action?: React.ReactNode
@@ -28,7 +121,10 @@ export function NativeChatAgentControls({
   return (
     // Row chrome, not transcript: find skips it. The row owns a minimum gap above it, so every answer
     // gets at least this much: it collapses with the last block's bottom margin, and a larger one wins.
-    <div data-native-chat-find-skip className={cn('mt-1 flex items-center gap-1', className)}>
+    <div
+      data-native-chat-find-skip
+      className={cn('mt-1 flex max-w-full flex-wrap items-center gap-1', className)}
+    >
       {/* A visual line means nothing pasted outside Orca, so the copy leaves it out. An image-only
           response has nothing to copy, so it has no Copy. */}
       {markdown.length > 0 ? (
@@ -51,6 +147,9 @@ export function NativeChatAgentControls({
         </TooltipContent>
       </Tooltip>
       <NativeChatMessageTimestamp timestamp={timestamp} />
+      {attribution && (attribution.provider || attribution.model) ? (
+        <MessageAttributionChip attribution={attribution} />
+      ) : null}
     </div>
   )
 }

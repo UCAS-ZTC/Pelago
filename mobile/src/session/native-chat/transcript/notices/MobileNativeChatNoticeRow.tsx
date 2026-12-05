@@ -27,6 +27,7 @@ import {
 import { MobileNativeChatMarkdown } from '../message-content/MobileNativeChatMarkdown'
 import { MobileNativeChatAutomationResultRow } from '../MobileNativeChatAutomationResultRow'
 import {
+  formatMobileHarnessSwitchedLabel,
   MobileNativeChatDivider,
   mobileNativeChatDividerStylesSheet
 } from '../MobileNativeChatDivider'
@@ -192,7 +193,7 @@ export function MobileNativeChatNoticeRow({
     case 'divider':
       return <MobileNativeChatDivider label={copy[look.label]} />
     case 'harness-switched':
-      return <MobileNativeChatDivider label={notice.text} />
+      return <MobileNativeChatDivider label={formatMobileHarnessSwitchedLabel(look, t)} />
     case 'forked-from': {
       const { sourceName, sourceSessionId } = look
       return (

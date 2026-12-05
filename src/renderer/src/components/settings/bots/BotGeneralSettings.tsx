@@ -2,6 +2,7 @@
 import { Check } from 'lucide-react'
 import { toast } from 'sonner'
 import { useConfirmBotAgentSwitch } from '@/components/bots/bot-home-chat-confirm'
+import { isBotToolsOffAgent } from '../../../../../shared/bots/pelago-bot-agent-capabilities'
 import { useBotAgentMenu } from '@/components/bots/use-bot-agent-choices'
 import { BotAgentLaunchPicker, type BotAgentSetup } from '@/components/bots/BotAgentLaunchPicker'
 import { botErrorMessage } from '@/components/bots/bot-presentation'
@@ -49,6 +50,9 @@ export function BotAgentSettings({ bot, update }: { bot: Bot; update: Update }):
       return
     }
     if (isAgentSessionProviderSwitchReleased()) {
+      if (isBotToolsOffAgent(agent) && !(await confirmAgentSwitch(bot, agent))) {
+        return
+      }
       // Omit `launch` when undefined so the host atomically restores `launchByAgent[agent]`.
       const updated = await update({
         agent,

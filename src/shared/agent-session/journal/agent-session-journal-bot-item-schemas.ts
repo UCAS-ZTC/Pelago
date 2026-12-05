@@ -5,6 +5,7 @@ import * as z from 'zod'
 import { lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { salvagedOptional } from '../../validation/zod-salvage'
 import { botItemOwnerSchema } from '../../bots/bot-item-owner'
+export { PelagoMessageAttributionSchemaFields } from './pelago-message-attribution-schema'
 
 const AutomationRef = lazyZodSchema(() => z.object({ id: z.string().min(1), name: z.string() }))
 

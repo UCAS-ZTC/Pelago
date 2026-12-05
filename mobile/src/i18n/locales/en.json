@@ -1910,6 +1910,9 @@
         "runningCount": "{{count}} running",
         "workersRegion": "Workers",
         "stopOnComputer": "Stop or clear workers on the computer they run on"
+      },
+      "notices": {
+        "harnessSwitched": "Switched from {{from}} to {{to}}"
       }
     },
     "hostOfflineBanner": {
@@ -7240,7 +7243,9 @@
       "kept": "Kept: soul, memory, automations, connectors",
       "notKept": "Not kept: the current conversation",
       "threads": "Slack threads already running stay on {{agent}} until they finish",
-      "action": "Switch to {{agent}}"
+      "action": "Switch to {{agent}}",
+      "losslessDescription": "{{name}}’s Home Chat switches to {{agent}} in place while keeping conversation history and context.",
+      "losslessKept": "Kept: conversation history, saved model per agent, soul, memory, automations, connectors"
     },
     "tools": {
       "add": "Add a tool",
@@ -8974,5 +8979,10 @@
     "hostUnavailable": "That computer isn’t reachable",
     "cloneAccessFailed": "Couldn’t find this repository, or it’s private. Sign in to {{service}} on {{host}} and retry.",
     "cloneFailedLine": "Couldn’t clone {{name}}."
+  },
+  "ztc": {
+    "modelSwitch": {
+      "botToolsOffWarning": "{{agent}} does not load per-session external MCP tools. Some bot tools will be unavailable."
+    }
   }
 }

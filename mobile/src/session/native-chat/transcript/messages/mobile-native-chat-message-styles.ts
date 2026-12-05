@@ -87,7 +87,9 @@ export const stylesSheet = themedStyleSheet((colors) => ({
   },
   agentAttribution: {
     color: colors.textMuted,
-    fontSize: typography.metaSize
+    fontSize: typography.metaSize,
+    flexShrink: 1,
+    minWidth: 0
   },
   // Same gap as the tool rows' icon and sentence, between the time and its actions.
   meta: {
@@ -103,6 +105,7 @@ export const stylesSheet = themedStyleSheet((colors) => ({
   metaReplyActions: {
     flexDirection: 'row',
     alignItems: 'center',
+    flexShrink: 0,
     marginLeft: -spacing.sm
   },
   // 32 pt boxes 12 apart so their 44 pt targets meet without overlapping; -8 pt ends Copy's 16 pt glyph on the bubble's edge.

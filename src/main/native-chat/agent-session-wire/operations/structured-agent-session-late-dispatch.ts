@@ -7,6 +7,11 @@ import { structuredAgentSessionConversationFence } from '../host/structured-agen
 import { agentJournalSubmissionKey } from '../../../../shared/agent-session/journal/agent-session-journal-item-key'
 import { isPromptCommand } from '../../../../shared/agent-session/lifecycle/stopping/agent-session-stopped-history'
 import { whileStructuredAgentSessionHandingOver } from '../delivery/structured-agent-session-handing-over'
+import { enrichHarnessSwitchDividerWithPayload } from './pelago-provider-handoff-enrichment'
+import {
+  rememberSessionTurnRouting,
+  takePendingLateHandoffPayload
+} from '../journal-ingress/pelago-assistant-message-attribution'
 
 /** Never resend unknown outcomes. Explicit unrun proof requeues cards; direct sends retain refusal. */
 export async function settleStructuredAgentSessionLateDispatch(
@@ -83,6 +88,27 @@ export async function settleStructuredAgentSessionLateDispatch(
           agentJournalSubmissionKey(input.clientMessageId)
         )
         if (body?.kind === 'message' && !body.command && !isPromptCommand(body)) {
+          const cachedPayload = takePendingLateHandoffPayload(
+            input.sessionId,
+            input.clientMessageId
+          )
+          if ('providerIdentity' in input) {
+            rememberSessionTurnRouting(
+              input.sessionId,
+              record.provider,
+              record.providerHandoff,
+              fence
+            )
+            if (cachedPayload && record.providerHandoff.dividerItemId) {
+              await enrichHarnessSwitchDividerWithPayload(session.journal, {
+                handoff: record.providerHandoff,
+                toProvider: record.provider,
+                toModel: record.options?.model,
+                payload: cachedPayload,
+                fence: record.lease.runtimeFence
+              }).catch(() => undefined)
+            }
+          }
           await context.deps.store.updateRecord(input.sessionId, {
             kind: 'clear-provider-handoff',
             expectedSwitchFence: record.providerSwitchedAtFence ?? null,

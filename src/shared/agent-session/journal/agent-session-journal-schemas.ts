@@ -5,7 +5,10 @@
 // Older rewind replaces unknown turn/tool/resolution states with placeholders and blocks with raw-JSON text, retaining unknown bodies.
 // History pages lack row v: extensions must also remain safe for older clients.
 
-import { BOT_JOURNAL_ITEM_BODIES } from './agent-session-journal-bot-item-schemas'
+import {
+  BOT_JOURNAL_ITEM_BODIES,
+  PelagoMessageAttributionSchemaFields
+} from './agent-session-journal-bot-item-schemas'
 import { BoundedPayload, ProviderFrame } from './agent-session-journal-bounded-payload-schema'
 import * as z from 'zod'
 import { AgentSessionContextUsageSchema } from '../conversation-context/agent-session-context-usage-schema'
@@ -14,14 +17,18 @@ import { AgentSessionFailureFactSchema } from '../failures/agent-session-failure
 import { knownTags, openDiscriminatedUnion } from './agent-session-journal-open-union'
 import { SubagentEntry } from './agent-session-journal-subagent-schema'
 import { AgentJournalHarnessSwitchSchema } from './agent-session-harness-switch-schema'
-import { AgentJournalApprovalSubjectSchema } from './agent-session-journal-approval-subject-schema'
+import {
+  AgentJournalApprovalSubjectSchema,
+  ApprovalMatchedAskRuleSchema as ApprovalMatchedAskRule,
+  FreeTextInputSchema as FreeTextInput,
+  PromptOptionSchema as PromptOption
+} from './agent-session-journal-approval-subject-schema'
 import type {
   AgentJournalItemBody,
   AgentJournalMessageItem,
   AgentJournalResolution,
   AgentJournalRenderItem
 } from './agent-session-journal-types'
-import { AGENT_JOURNAL_PROMPT_INTENTS } from './agent-session-journal-types'
 
 const ToolMetadata = {
   mcpIdentity: z.object({ server: z.string(), tool: z.string() }).optional(),
@@ -97,21 +104,6 @@ const Block = openDiscriminatedUnion(
   ])
 )
 
-const PromptOption = z.object({
-  id: z.string(),
-  label: z.string(),
-  description: z.string().optional(),
-  preview: z.string().optional(),
-  intent: z.enum(AGENT_JOURNAL_PROMPT_INTENTS).optional()
-})
-
-const FreeTextInput = z.object({
-  allowEmpty: z.boolean().optional(),
-  multiline: z.boolean().optional(),
-  initialValue: z.string().optional(),
-  placeholder: z.string().optional()
-})
-
 const Question = z.object({
   id: z.string(),
   question: z.string(),
@@ -145,12 +137,6 @@ const Resolution = z.object({
   resolvedAt: z.number().nullable()
 })
 
-const ApprovalMatchedAskRule = z.object({
-  source: z.string(),
-  toolName: z.string(),
-  ruleContent: z.string().optional()
-})
-
 const MessageBody = z.object({
   kind: z.literal('message'),
   role: z.string().min(1),
@@ -163,7 +149,8 @@ const MessageBody = z.object({
   skills: z.array(z.object({ name: z.string().min(1), path: z.string().min(1) })).optional(),
   // Open like `sentAs`: a state a newer host writes reads as completed, never malformed.
   state: z.string().min(1).optional(),
-  completedAt: z.number().finite().optional()
+  completedAt: z.number().finite().optional(),
+  ...PelagoMessageAttributionSchemaFields
 })
 const MessageMetadata = MessageBody.omit({ blocks: true })
 
