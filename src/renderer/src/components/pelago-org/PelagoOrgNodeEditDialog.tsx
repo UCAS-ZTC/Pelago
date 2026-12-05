@@ -150,10 +150,7 @@ export function PelagoOrgNodeEditDialog({
                 maxLength={48}
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder={t(
-                  'ztc.org.edit.titlePlaceholder',
-                  'e.g. Chief of Staff / Frontend Lead'
-                )}
+                placeholder={t('ztc.org.edit.titlePlaceholder', 'e.g. Growth Lead / Content Ops')}
               />
             </div>
             <div className="flex flex-col gap-1">

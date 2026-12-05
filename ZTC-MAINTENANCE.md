@@ -2,7 +2,7 @@
 
 **Pelago** 是基于开源项目 [`stablyai/orca`](https://github.com/stablyai/orca)（MIT License）演进的多 Bot 协同与指挥中心桌面应用。
 
-- **当前公开版本（Public Version）**：`v0.0.2`
+- **当前公开版本（Public Version）**：`v0.0.3`
 - **当前上游基线（Upstream Base）**：`Orca v1.4.290`
 - **公开仓库**：`https://github.com/UCAS-ZTC/Pelago`
 
@@ -36,7 +36,7 @@
 ## 三、开源隐私与敏感信息护栏
 
 - **本地未脱敏测试安装包（`.ztc-local-builds/`，已 gitignore）**：
-  - `pnpm ztc:build:local`：本地构建 Windows 测试安装包并自动只保留最新 **2** 个版本（命名如 `0.0.2-local.<timestamp>`），绝不推送至线上仓库。
+  - `pnpm ztc:build:local`：本地构建 Windows 测试安装包并自动只保留最新 **2** 个版本（命名如 `0.0.3-local.<timestamp>`），绝不推送至线上仓库。
   - `pnpm ztc:local-builds:list`：查看当前本地保留的测试构建列表。
 - **线上推送与 CI 强制门禁**：
   - `.husky/pre-push` 与 `.github/workflows/pelago-privacy-check.yml` 强制执行 `pnpm ztc:check:privacy`，拦截 API Keys、私钥、URL 凭据、本机绝对路径、内网 IP 及敏感文件，同时放行公开作者署名与 `127.0.0.1` 回环地址。
@@ -48,12 +48,12 @@
 推送符合标准 SemVer 格式 `v<major>.<minor>.<patch>` 的 Tag 即可触发 `.github/workflows/pelago-release-windows.yml` 自动构建并发布到 [UCAS-ZTC/Pelago Releases](https://github.com/UCAS-ZTC/Pelago/releases)：
 
 ```powershell
-# 1. 更新 package.json 中的 version（如 0.0.2），本地完成测试与隐私扫描并提交到 main
+# 1. 更新 package.json 中的 version（如 0.0.3），本地完成测试与隐私扫描并提交到 main
 git push origin main
 
 # 2. 打上公开版本 Tag 并推送，自动触发 Windows 安装包构建与发布
-git tag v0.0.2
-git push origin v0.0.2
+git tag v0.0.3
+git push origin v0.0.3
 ```
 
 也可在 GitHub Actions 中手动触发 **Pelago Windows Release → Run workflow**。发布完成后会自动校验以下 3 个自动更新产物：

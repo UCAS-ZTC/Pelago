@@ -264,7 +264,9 @@ export function PelagoOrgBotInspector({
           onClick={() => void handleTogglePause()}
         >
           {bot.paused ? <Play className="size-3" /> : <Pause className="size-3" />}
-          <span>{bot.paused ? t('bots.row.resume', 'Resume') : t('bots.row.pause', 'Pause')}</span>
+          <span>
+            {bot.paused ? t('bots.row.resume', 'Resume bot') : t('bots.row.pause', 'Pause bot')}
+          </span>
         </Button>
       </div>
 
