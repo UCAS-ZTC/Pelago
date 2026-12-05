@@ -229,7 +229,12 @@ export function buildDepartmentTreeNodes(
       subtreeBots.add(headBotId)
     }
     const directMemberBotIds = bots
-      .filter((bot) => bot.org?.departmentId === dept.deptId && bot.id !== headBotId)
+      .filter(
+        (bot) =>
+          bot.org?.departmentId === dept.deptId &&
+          bot.id !== headBotId &&
+          (bot.org?.role ?? 'member') !== 'chief'
+      )
       .sort((a, b) => a.name.localeCompare(b.name))
       .map((bot) => {
         assignedSet.add(bot.id)

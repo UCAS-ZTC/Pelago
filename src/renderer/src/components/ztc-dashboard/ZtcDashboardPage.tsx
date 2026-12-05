@@ -3,7 +3,7 @@ import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Sparkles } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
-import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import { useTranslate } from '@/i18n/use-translate'
 import { useBots } from '@/lib/bot-catalog'
 import { cn } from '@/lib/class-names'
@@ -355,6 +355,8 @@ export default function ZtcDashboardPage(): React.JSX.Element {
                 </>
               ) : section === 'org' ? (
                 <PelagoOrgPanel
+                  key={activeHost.hostId}
+                  hostId={activeHost.hostId}
                   target={activeTarget}
                   bots={bots}
                   state={org.state}
@@ -391,16 +393,15 @@ export default function ZtcDashboardPage(): React.JSX.Element {
 
       <Sheet
         open={liveDrillDown !== null}
-        onOpenChange={(open) => {
-          if (!open) {
-            setActiveDrillDown(null)
-          }
-        }}
+        onOpenChange={(open) => !open && setActiveDrillDown(null)}
       >
         <SheetContent side="right">
           <SheetTitle className="sr-only">
             {liveDrillDown?.drillDown.title ?? t('ztc.cards.detailsFallback', 'Card Details')}
           </SheetTitle>
+          <SheetDescription className="sr-only">
+            {t('ztc.cards.detailsFallback', 'Card Details')}
+          </SheetDescription>
           {liveDrillDown ? (
             <ZtcCardDrillDownView
               active={liveDrillDown}
