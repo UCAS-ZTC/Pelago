@@ -211,7 +211,7 @@ export function PelagoOrgTreeCard({
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value={OWNER_VALUE}>
-                  {t('ztc.org.reportsToOwnerNamed', 'Auto / {{owner}}', {
+                  {t('ztc.org.reportsToOwnerNamed', 'Direct to {{owner}}', {
                     owner: terms.ownerLabel
                   })}
                 </SelectItem>

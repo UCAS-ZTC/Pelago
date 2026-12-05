@@ -100,6 +100,7 @@ describe('applyPelagoLocaleOverlay', () => {
   it('keeps plugin host compatibility anchored to upstream Orca base for 0.x Pelago builds', () => {
     expect(pluginHostVersion('0.0.1')).toBe(PELAGO_UPSTREAM_ORCA_VERSION)
     expect(pluginHostVersion('0.0.2')).toBe(PELAGO_UPSTREAM_ORCA_VERSION)
+    expect(pluginHostVersion('0.0.3')).toBe(PELAGO_UPSTREAM_ORCA_VERSION)
     expect(pluginHostVersion('0.1.0')).toBe(PELAGO_UPSTREAM_ORCA_VERSION)
   })
 

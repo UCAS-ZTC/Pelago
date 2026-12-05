@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag to build and publish (e.g. v0.0.2). Leave empty to use package.json version.'
+        description: 'Release tag to build and publish (e.g. v0.0.3). Leave empty to use package.json version.'
         required: false
         type: string
         default: ''
@@ -50,7 +50,7 @@ jobs:
           fi
 
           if [[ ! "${TAG}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::Invalid Pelago release tag '${TAG}'. Expected SemVer format: v<major>.<minor>.<patch> (e.g. v0.0.2)."
+            echo "::error::Invalid Pelago release tag '${TAG}'. Expected SemVer format: v<major>.<minor>.<patch> (e.g. v0.0.3)."
             exit 1
           fi
 
@@ -153,11 +153,12 @@ jobs:
               "- **Commit**: \`${GITHUB_SHA}\`" \
               "" \
               "### Highlights" \
-              "- **Hierarchical Multi-Bot Collaboration & Zero-Token Event Supervision**: Visual Org Tree (\`Owner -> Chief of Staff -> Lead -> Specialist\`), configurable governance boundary (**Mode A / B / C**) with approval queue & one-click audit rollback, anti-silence auto-harvest, fail-fast bubbling, \`batch_all\` fan-out/fan-in barrier, and zero-token stall watchdog." \
-              "- **Shared Bot Brain**: Host MCP & Google access inheritance with per-bot mute, live hot-reloading shared \`SOUL.md\` / \`MEMORY.md\` / skills pool." \
-              "- **Hark-Style Live Interactive SVG Cards**: Real-time drill-down charts, KPI sparklines, and sortable tables updated directly by bots or zero-token event routes." \
-              "- **Result-Driven Event Engine & Local Webhook**: Structured JSON return extraction, safe path-matching routes, \`\$manager\` / \`\$chief\` escalation, and \`127.0.0.1\` bearer-protected webhook." \
-              "- **4-Domain Minimal Rail, 7-Group Settings & Full Chinese Localization**: Home / Team / Code / Hub navigation rail, Simple / Pro / Zen progressive modes with 3-pill status bar, unified 3-step onboarding wizard, 7 one-click playbooks, and Simplified & Traditional Chinese overlays.")"
+              "- **Company Pyramid Org Chart & First-Class Departments (\`v0.0.3\`)**: Interactive pyramid hierarchy (\`Founder L0 -> Executive Assistant L1 -> Multi-level Departments -> Members\`) with chart/list toggle, native \`zoom\` controls, drag-and-drop reassignment, right-side bot/department inspectors, and 4 customizable corporate terminology presets (default: **Pragmatic Tech**, \`总裁助理\` / \`Leader\` / \`部门\` / \`小组\`)." \
+              "- **3-Mode Bot Team Sidebar & Anti-Miss Focus (\`v0.0.3\`)**: Switch between **Department tree / Executive-only / All Bots** with cross-window sync; Executive-only mode automatically surfaces a \`Needs Attention (N)\` callout for any subordinate with pending replies, stalled/failed delegations, or governance proposals." \
+              "- **Department & Squad Channels + Isolated Memory (\`v0.0.3\`)**: Replaces generic group chat with **Departments & Squads** featuring auto-linked department channels (\`>= 2\` bots, leader-first triage), atomic one-click squad promotion to formal department, per-department isolated \`MEMORY.md\` hub, 3 one-click AI Company Blueprints, inline SVG department efficiency metrics, and \`orca bot dept\` CLI." \
+              "- **Hierarchical Multi-Bot Governance & Zero-Token Supervision**: Configurable **Mode A / B / C** governance boundary with approval queue & one-click audit rollback, anti-silence auto-harvest, fail-fast bubbling, \`batch_all\` fan-out/fan-in barrier, and zero-token stall watchdog." \
+              "- **Shared Bot Brain, Live Hark SVG Cards & Event Engine**: Host MCP & Google inheritance, live hot-reloading shared \`SOUL.md\` / \`MEMORY.md\` / skills pool, real-time drill-down SVG cards, structured result routes (\`\$manager\` / \`\$chief\` escalation), and \`127.0.0.1\` bearer-protected webhook." \
+              "- **4-Domain Minimal Rail, 7-Group Settings & Full Chinese Localization**: Home / Team / Code / Hub navigation rail, Simple / Pro / Zen progressive modes, unified onboarding wizard, playbooks, and complete Simplified & Traditional Chinese overlays.")"
             gh release create "$TAG" --repo "${GITHUB_REPOSITORY}" --target "${GITHUB_SHA}" --title "Pelago ${TAG}" --notes "$NOTES"
           fi
 

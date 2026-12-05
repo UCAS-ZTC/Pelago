@@ -13,7 +13,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/UCAS-ZTC/Pelago/releases/latest"><img src="https://img.shields.io/badge/Pelago-v0.0.2-0ea5e9?style=flat-square" alt="Pelago v0.0.2" /></a>
+  <a href="https://github.com/UCAS-ZTC/Pelago/releases/latest"><img src="https://img.shields.io/badge/Pelago-v0.0.3-0ea5e9?style=flat-square" alt="Pelago v0.0.3" /></a>
   <a href="https://github.com/stablyai/orca/releases/tag/v1.4.290"><img src="https://img.shields.io/badge/Upstream%20Base-Orca%20v1.4.290-6366f1?style=flat-square" alt="Upstream Base: Orca v1.4.290" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-10b981?style=flat-square" alt="License: MIT" /></a>
   <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-475569?style=flat-square" alt="Supported platforms: Windows, macOS, and Linux" />
@@ -114,6 +114,14 @@ flowchart TD
 - **简洁 / 专业 / 禅三态体验模式 + 3 胶囊默认状态栏**：开箱即享精简 3 胶囊状态栏（AI 用量 · 本机/远端主机 · 统一待处理）与 hover 渐显窗格操作栏；一键切换 `专业` 全量 16 项监控或 `禅模式`（带右下角防死锁退出胶囊与 `Ctrl/Cmd+B` 一键恢复）。
 - **统一 3 步新手向导 + 7 套一键玩法 + 零冲突简/繁中文 Overlay**：自动检测已装编码 CLI、选择首要重心、30 秒一键生成幕僚长 Bot；独立维护 1,035+ 条 100% 键位与占位符对齐的简/繁中文翻译层。
 
+### 6. 公司金字塔组织架构、部门/小组频道与效率态势（Pelago `v0.0.3`）
+
+- **可视化公司金字塔架构图**：首屏以 **L0 创始人 → L1 总裁助理 → L2+ 多级部门/事业部/小组** 金字塔画布替代平铺表单；支持拖拽 Bot 编入部门/任命负责人、拖拽部门调整上下级、超过 4 个子部门自动纵排分支、CSS `zoom` 无裁切缩放（60%–140%）与双向平移、悬停高亮汇报链，以及右侧滑出 Bot / 部门属性 Inspector 抽屉（同步保留列表视图切换与「一键归入总裁助理」整理条）。
+- **4 套大厂称谓预设 + 全字段自定义**：默认采用务实大厂风（`创始人 → 总裁助理 → Leader → 成员 · 部门 / 小组`），并内置现代企业风（CEO/COO）、阿里经典风、参谋幕僚风及任意字段重命名，实时同步 UI 与 Bot 指令提示词。
+- **3 模式团队侧栏与防漏机制**：支持持久化切换 **`部门`（可折叠层级树与未读/待处理聚合） | `总助`（仅一号位聚焦 + 临时浮出「需你关注」防漏条，绝不漏掉审批与异常） | `全部`（按待办/超时/未读/层级排序）**，Bot 头像角标实时展示运行/超时/暂停状态。
+- **「群聊」升级为「部门 / 小组频道」**：正式部门满 2 人自动激活并同步关联频道（支持 `主管首答分流`），跨部门「专项小组」支持自定义类型徽章、指定首答负责人与 **一键原子转为正式部门**。
+- **部门级独立记忆、3 套一键 AI 公司蓝图与交付效率态势卡**：支持每个部门隔离维护 `~/.orca/bots/_departments/<deptId>/MEMORY.md`（共享中心与部门抽屉双入口）；「玩法与上手」内置 **一人自媒体公司 / 独立软件工作室 / 科研实验团队** 3 套幂等一键架构蓝图；总控台与架构页提供纯 SVG 部门交付效率与自动收割率实时汇总卡。
+
 ---
 
 ## 版本体系说明
@@ -122,7 +130,7 @@ Pelago 采用**双层版本标识**（类似基于 Android 演进的桌面/手�
 
 | 版本类型 | 当前版本 | 作用说明 |
 | --- | --- | --- |
-| **公开版本号（Public Version）** | **`v0.0.2`** | Pelago 对外发布与自动更新的语义化版本号（`vMAJOR.MINOR.PATCH`），用于 GitHub Releases、安装包与版本升级判断；每 10 个小版本进位升级一次次版本号（如 `v0.0.1` → `v0.0.2` → … → `v0.0.9` → `v0.1.0`） |
+| **公开版本号（Public Version）** | **`v0.0.3`** | Pelago 对外发布与自动更新的语义化版本号（`vMAJOR.MINOR.PATCH`），用于 GitHub Releases、安装包与版本升级判断；每 10 个小版本进位升级一次次版本号（如 `v0.0.1` → `v0.0.2` → … → `v0.0.9` → `v0.1.0`） |
 | **上游基线版本（Upstream Base）** | **`Orca v1.4.290`** | Pelago 当前构建所基于的 [`stablyai/orca`](https://github.com/stablyai/orca) 稳定基线，在「设置 → 通用 → Pelago 版本与更新」、系统「关于」弹窗及插件兼容层（自动对齐至 `1.4.290`）中完整呈现 |
 
 ---
@@ -132,8 +140,8 @@ Pelago 采用**双层版本标识**（类似基于 Android 演进的桌面/手�
 ### 方式一：直接安装桌面端（Windows 推荐）
 
 1. 前往 [**Pelago Releases**](https://github.com/UCAS-ZTC/Pelago/releases/latest) 下载最新 `orca-windows-setup.exe`。
-2. 双击运行安装即可启动 **Pelago v0.0.2**（已有 `~/.orca` 本地数据与配置自动保留）。
-3. 后续发布新版本（如 `v0.0.3` / `v0.1.0`）时，应用内「设置 → 通用 → Pelago 版本与更新」将自动检测并支持一键升级。
+2. 双击运行安装即可启动 **Pelago v0.0.3**（已有 `~/.orca` 本地数据与配置自动保留）。
+3. 后续发布新版本（如 `v0.0.4` / `v0.1.0`）时，应用内「设置 → 通用 → Pelago 版本与更新」将自动检测并支持一键升级。
 
 ### 方式二：从源码运行开发态
 
