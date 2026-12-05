@@ -49,6 +49,8 @@ export default function ZtcDashboardPage(): React.JSX.Element {
   const hostOffline = useBotHostOffline(activeHost.hostId)
   const section = useAppStore((s) => s.ztcDashboardSection)
   const setSection = useAppStore((s) => s.setZtcDashboardSection)
+  const sharedHubTab = useAppStore((s) => s.ztcSharedHubTab)
+  const setSharedHubTab = useAppStore((s) => s.setZtcSharedHubTab)
   const closePage = useAppStore((s) => s.closeZtcDashboardPage)
   const openModal = useAppStore((s) => s.openModal)
   const activeHostIdRef = useRef(activeHost.hostId)
@@ -350,6 +352,9 @@ export default function ZtcDashboardPage(): React.JSX.Element {
                 <ZtcSharedBotHubCard
                   key={activeHost.hostId}
                   target={activeTarget}
+                  activeTab={sharedHubTab}
+                  onTabChange={setSharedHubTab}
+                  offline={hostOffline}
                   departmentMemoriesSlot={
                     <PelagoDepartmentMemoriesHubSection
                       hostId={activeHost.hostId}

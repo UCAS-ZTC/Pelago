@@ -86,19 +86,31 @@ export async function applyPelagoCompanyBlueprint(
       departmentDepthOf(liveDepartments, candidateParentId) < PELAGO_MAX_DEPARTMENT_DEPTH
         ? candidateParentId
         : null
-    const res = await upsertPelagoDepartment(
-      {
-        deptId: spec.deptId,
-        name: localizedName,
-        kind: spec.kind,
-        parentDeptId: resolvedParentId,
-        accentToken: spec.accentToken,
-        sortOrder: spec.sortOrder,
-        autoSyncChannel: true,
-        charter: t(spec.charterKey, spec.charterFallback).trim()
-      },
-      target
-    )
+    const basePayload = {
+      deptId: spec.deptId,
+      name: localizedName,
+      kind: spec.kind,
+      parentDeptId: resolvedParentId,
+      accentToken: spec.accentToken,
+      sortOrder: spec.sortOrder,
+      autoSyncChannel: true,
+      charter: t(spec.charterKey, spec.charterFallback).trim()
+    }
+    let res: Awaited<ReturnType<typeof upsertPelagoDepartment>>
+    try {
+      res = await upsertPelagoDepartment(
+        spec.modelPolicy ? { ...basePayload, modelPolicy: spec.modelPolicy } : basePayload,
+        target
+      )
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : String(error)
+      // Retry without `modelPolicy` for paired pre-v0.0.4 remote hosts whose strict Zod schema lacks the field.
+      if (spec.modelPolicy && /modelPolicy|unrecognized_key|invalid_argument/i.test(msg)) {
+        res = await upsertPelagoDepartment(basePayload, target)
+      } else {
+        throw error
+      }
+    }
     const createdId = res.department?.deptId ?? spec.deptId
     if (res.department) {
       liveDepartments.push(res.department)

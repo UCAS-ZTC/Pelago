@@ -1,4 +1,8 @@
 import { runtimeTargetEnvironmentId } from '@/runtime/rpc/targets/runtime-client-target'
+import { ArrowUpRight, SlidersHorizontal } from 'lucide-react'
+import { navigateFromRail } from '@/components/app-rail/app-rail-navigation'
+import { Button } from '@/components/ui/button'
+import { useAppStore } from '@/store/index'
 import { AccountsPane } from '../accounts/AccountsPane'
 import { getProviderAccountsOwnerKey } from '@/runtime/provider-accounts/observations/runtime-provider-accounts-client'
 import { AgentsPane } from '../agents/AgentsPane'
@@ -33,6 +37,39 @@ export function renderAgentsSettingsSection(
     >
       {view.isSectionMounted('agents') ? (
         <div className="space-y-8">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-card px-4 py-3">
+            <div className="flex min-w-0 items-start gap-2.5">
+              <SlidersHorizontal className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+              <div className="min-w-0 space-y-0.5">
+                <p className="text-xs font-medium text-foreground">
+                  {t('ztc.modelRegistry.agentsShortcutTitle', 'Model Tiers & Multi-Model Routing')}
+                </p>
+                <p className="text-2xs text-muted-foreground">
+                  {t(
+                    'ztc.modelRegistry.agentsShortcutDesc',
+                    'Configure Economy / Balanced / Frontier models, specialty tags, wildcard rules (e.g. opencode::ollama/*), and cross-provider failover chains.'
+                  )}
+                </p>
+              </div>
+            </div>
+            <Button
+              type="button"
+              size="xs"
+              variant="outline"
+              onClick={() =>
+                navigateFromRail(() => {
+                  const s = useAppStore.getState()
+                  if (s.activeView === 'settings') {
+                    s.closeSettingsPage()
+                  }
+                  useAppStore.getState().openZtcDashboardPage('shared', { sharedTab: 'models' })
+                })
+              }
+            >
+              <span>{t('ztc.modelRegistry.agentsShortcutBtn', 'Configure')}</span>
+              <ArrowUpRight className="size-3" aria-hidden="true" />
+            </Button>
+          </div>
           {/* A web page's server is set from a desktop; its caption names "this computer". */}
           {model.showDesktopOnlySettings || model.settingsHostScope.target.kind === 'local' ? (
             <AgentDefaultSurfaceSection

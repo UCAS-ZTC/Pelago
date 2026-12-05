@@ -55,13 +55,24 @@ export const PELAGO_DELEGATION_METHODS = [
         }
       }
       runtime.pelagoOrg.armStallWatchdog()
+      const routingHint =
+        params.tier || params.specialty
+          ? `\n\n[Pelago model hint: preferred ${[
+              params.tier ? `tier=${params.tier}` : '',
+              params.specialty ? `specialty=${params.specialty}` : ''
+            ]
+              .filter(Boolean)
+              .join(
+                ', '
+              )}. Use \`orca bot model run\` or \`orca bot model switch\` if this differs from your current model.]`
+          : ''
       try {
         const delegation = await runtime.pelagoOrg.supervisor.dispatch({
           issuerBot: callerBot,
           issuerSessionId: verifiedSessionId ?? null,
           toBot: params.toBot,
           title: params.title,
-          body: params.body,
+          body: `${params.body}${routingHint}`,
           acceptanceCriteria: params.acceptanceCriteria,
           batchId: params.batchId,
           parentDelegationId: params.parentDelegationId,

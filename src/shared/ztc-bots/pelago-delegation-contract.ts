@@ -6,6 +6,7 @@ import {
   PELAGO_DELEGATION_GRANT_SCOPES,
   type PelagoDelegationGrantScope
 } from './pelago-org-schema'
+import { PELAGO_MODEL_SPECIALTIES, PELAGO_ROUTABLE_TIERS } from './pelago-model-registry-schema'
 
 export const PELAGO_DELEGATION_STATUSES = [
   'assigned',
@@ -76,6 +77,8 @@ export const PelagoDelegationDispatchParams = lazyZodSchema(() =>
     grantScopes: z.array(z.enum(PELAGO_DELEGATION_GRANT_SCOPES)).max(5).optional(),
     timeoutMinutes: z.number().int().min(1).max(1440).optional(),
     maxRevisions: z.number().int().min(1).max(10).optional(),
+    tier: z.enum(PELAGO_ROUTABLE_TIERS).optional(),
+    specialty: z.enum(PELAGO_MODEL_SPECIALTIES).optional(),
     ...pelagoBotCallerFields()
   })
 )

@@ -1,6 +1,6 @@
 // Settings -> Bots -> Unified Shared Bot Hub card (~/.orca/bots/_shared).
 import React, { useCallback, useEffect, useRef, useState } from 'react'
-import { Brain, Layers, Loader2, RefreshCw, Save, Sparkles } from 'lucide-react'
+import { Brain, Layers, Loader2, RefreshCw, Save, SlidersHorizontal, Sparkles } from 'lucide-react'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -17,20 +17,31 @@ import {
 } from './ztc-shared-bot-client'
 import { ZtcSharedMemoryTab } from './ZtcSharedMemoryTab'
 import { ZtcSharedDefaultsTab } from './ZtcSharedDefaultsTab'
+import { PelagoModelRegistryHubTab } from './PelagoModelRegistryHubTab'
 
 function joinDisplayPath(base: string, child: string): string {
   const sep = base.includes('\\') ? '\\' : '/'
   return `${base.replace(/[\\/]+$/, '')}${sep}${child}`
 }
 
+export type ZtcSharedHubTabId = 'instructions' | 'memory' | 'defaults' | 'models'
+
 export function ZtcSharedBotHubCard({
   target,
   hostPicker,
-  departmentMemoriesSlot
+  departmentMemoriesSlot,
+  defaultTab = 'instructions',
+  activeTab,
+  onTabChange,
+  offline
 }: {
   target?: ZtcSharedRuntimeTarget
   hostPicker?: React.ReactNode
   departmentMemoriesSlot?: React.ReactNode
+  defaultTab?: ZtcSharedHubTabId
+  activeTab?: ZtcSharedHubTabId
+  onTabChange?: (tab: ZtcSharedHubTabId) => void
+  offline?: boolean
 }): React.JSX.Element {
   const t = useTranslate()
   const [data, setData] = useState<ZtcSharedHubData | null>(null)
@@ -38,7 +49,17 @@ export function ZtcSharedBotHubCard({
   const [loading, setLoading] = useState(true)
   const [savingSoul, setSavingSoul] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [refreshTick, setRefreshTick] = useState(0)
   const dirtyRef = useRef(false)
+  const mountedRef = useRef(true)
+  const loadSeqRef = useRef(0)
+
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+    }
+  }, [])
 
   const soulDirty = data !== null && soulDraft !== data.soul
   useEffect(() => {
@@ -47,17 +68,26 @@ export function ZtcSharedBotHubCard({
 
   const load = useCallback(
     async (preserveDirty = false) => {
-      setLoading(true)
-      setError(null)
+      const seq = ++loadSeqRef.current
+      if (mountedRef.current) {
+        setLoading(true)
+        setError(null)
+      }
       await runWithFinally(
         async () => {
           try {
             const hub = await readZtcSharedHub(target)
+            if (!mountedRef.current || loadSeqRef.current !== seq) {
+              return
+            }
             setData(hub)
             if (!preserveDirty || !dirtyRef.current) {
               setSoulDraft(hub.soul)
             }
           } catch (err: unknown) {
+            if (!mountedRef.current || loadSeqRef.current !== seq) {
+              return
+            }
             setError(
               err instanceof Error
                 ? err.message
@@ -65,13 +95,20 @@ export function ZtcSharedBotHubCard({
             )
           }
         },
-        () => setLoading(false)
+        () => {
+          if (mountedRef.current && loadSeqRef.current === seq) {
+            setLoading(false)
+          }
+        }
       )
     },
     [t, target]
   )
 
   useEffect(() => {
+    loadSeqRef.current += 1
+    setData(null)
+    setError(null)
     void load(false)
   }, [load])
 
@@ -84,6 +121,9 @@ export function ZtcSharedBotHubCard({
       async () => {
         try {
           const result = await saveZtcSharedSoul(soulDraft, data.soulSignature, target)
+          if (!mountedRef.current) {
+            return
+          }
           if (!result.ok) {
             toast.error(
               t(
@@ -91,11 +131,15 @@ export function ZtcSharedBotHubCard({
                 'Shared SOUL.md changed on disk. Refreshed latest version.'
               )
             )
-            setData({ ...data, soul: result.soul, soulSignature: result.soulSignature })
+            setData((prev) =>
+              prev ? { ...prev, soul: result.soul, soulSignature: result.soulSignature } : prev
+            )
             setSoulDraft(result.soul)
             return
           }
-          setData({ ...data, soul: soulDraft, soulSignature: result.soulSignature })
+          setData((prev) =>
+            prev ? { ...prev, soul: soulDraft, soulSignature: result.soulSignature } : prev
+          )
           toast.success(
             t(
               'ztc.shared.soulSaved',
@@ -139,7 +183,10 @@ export function ZtcSharedBotHubCard({
               size="icon-xs"
               aria-label={t('ztc.shared.refreshAria', 'Refresh shared bot config')}
               disabled={loading}
-              onClick={() => void load(true)}
+              onClick={() => {
+                setRefreshTick((n) => n + 1)
+                void load(true)
+              }}
             >
               <RefreshCw className={loading ? 'size-3.5 animate-spin' : 'size-3.5'} />
             </Button>
@@ -164,9 +211,16 @@ export function ZtcSharedBotHubCard({
             </Button>
           </div>
         ) : data ? (
-          <Tabs defaultValue="instructions">
+          <Tabs
+            {...(activeTab !== undefined
+              ? {
+                  value: activeTab,
+                  onValueChange: (next) => onTabChange?.(next as ZtcSharedHubTabId)
+                }
+              : { defaultValue: defaultTab })}
+          >
             <div className="space-y-3">
-              <TabsList>
+              <TabsList className="h-auto max-w-full flex-wrap">
                 <TabsTrigger value="instructions">
                   <Sparkles className="size-3.5" />
                   {t('ztc.shared.tabInstructions', 'Shared Instructions')}
@@ -178,6 +232,10 @@ export function ZtcSharedBotHubCard({
                 <TabsTrigger value="defaults">
                   <Layers className="size-3.5" />
                   {t('ztc.shared.tabDefaults', 'Skills & Defaults')}
+                </TabsTrigger>
+                <TabsTrigger value="models">
+                  <SlidersHorizontal className="size-3.5" />
+                  {t('ztc.shared.tabModels', 'Model Tiers & Routing')}
                 </TabsTrigger>
               </TabsList>
 
@@ -245,6 +303,15 @@ export function ZtcSharedBotHubCard({
                   onUpdated={(next) =>
                     setData((prev) => (prev ? { ...prev, defaults: next } : prev))
                   }
+                />
+              </TabsContent>
+
+              <TabsContent value="models">
+                <PelagoModelRegistryHubTab
+                  target={target}
+                  folder={data.folder}
+                  offline={offline}
+                  refreshSignal={refreshTick}
                 />
               </TabsContent>
             </div>

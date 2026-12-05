@@ -163,7 +163,7 @@ export const PELAGO_ORG_COMMAND_SPECS: CommandSpec[] = [
     path: ['bot', 'dispatch'],
     summary: 'Dispatch a top-down directive from a superior bot (or owner) to a subordinate',
     usage:
-      'orca bot dispatch --to <subordinate> --title <str> --body <str> [--criteria <str>] [--batch <id>] [--parent <D-xxx>] [--notify each|batch_all] [--grant manage_own_rules,manage_own_soul] [--timeout-minutes <n>] [--max-revisions <1..10>] [--json]',
+      'orca bot dispatch --to <subordinate> --title <str> --body <str> [--criteria <str>] [--batch <id>] [--parent <D-xxx>] [--notify each|batch_all] [--grant manage_own_rules,manage_own_soul] [--tier economy|balanced|frontier] [--specialty <tag>] [--timeout-minutes <n>] [--max-revisions <1..10>] [--json]',
     allowedFlags: [
       ...GLOBAL_FLAGS,
       'to',
@@ -174,6 +174,8 @@ export const PELAGO_ORG_COMMAND_SPECS: CommandSpec[] = [
       'parent',
       'notify',
       'grant',
+      'tier',
+      'specialty',
       'timeout-minutes',
       'max-revisions'
     ]

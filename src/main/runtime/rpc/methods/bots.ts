@@ -26,7 +26,7 @@ import { botOfSession } from '../../../bots/bot-session-tabs'
 import { openEmptyBotChat, runtimeBotChatTreeHost } from '../../../bots/bot-chat-tree-host'
 import { forgetDeletedBotTools } from './bots-tools'
 import { composioBotsOf } from './bots-composio'
-import { assertBotUpdateOwnerGates } from './bots-caller-gates'
+import { assertBotUpdateOwnerGates, ownerOnly } from './bots-caller-gates'
 import { BOT_CREATE_METHOD } from './bots-create'
 import { BOT_AGENT_CHOICES_METHOD } from './bots-agent-choices'
 import { BOT_CHATS_METHODS, botChatsSummary, readBotChats } from './bots-chats'
@@ -301,7 +301,9 @@ export const BOT_METHODS = [
     name: 'bots.session.start',
     permission: 'workspace',
     params: BotSessionStart,
-    handler: async (params, { runtime }) => {
+    handler: async (params, context) => {
+      ownerOnly(context, 'Only the owner can start a new owner-attributed bot session directly.')
+      const { runtime } = context
       runtime.bots.assertEnabled()
       const bot = runtime.bots.list().find((entry) => entry.id === params.botId)
       if (!bot) {

@@ -3,6 +3,7 @@ import type {
   PelagoDepartmentAccent,
   PelagoDepartmentKind
 } from '../../../../shared/ztc-bots/pelago-department-schema'
+import type { PelagoModelPolicy } from '../../../../shared/ztc-bots/pelago-model-registry-schema'
 
 export type PelagoCompanyBlueprintId = 'solo-media' | 'indie-studio' | 'research-lab'
 
@@ -18,6 +19,7 @@ export type BlueprintDeptSpec = {
   charterFallback: string
   memorySeedKey?: string
   memorySeedFallback?: string
+  modelPolicy?: PelagoModelPolicy
 }
 
 export type PelagoCompanyBlueprint = {
@@ -76,7 +78,14 @@ export const PELAGO_COMPANY_BLUEPRINTS: readonly PelagoCompanyBlueprint[] = [
         sortOrder: 30,
         charterKey: 'ztc.blueprints.soloMedia.deptEditorialCharter',
         charterFallback:
-          'Research trending topics, draft sharp headlines/scripts, and polish visual briefs.'
+          'Research trending topics, draft sharp headlines/scripts, and polish visual briefs.',
+        modelPolicy: {
+          routingMode: 'autonomous',
+          taskRules: {
+            direct_chat: { tier: 'balanced', specialty: 'writing' },
+            report_upward: { tier: 'economy', specialty: 'speed' }
+          }
+        }
       },
       {
         deptId: 'bp-media-analytics',
@@ -111,6 +120,13 @@ export const PELAGO_COMPANY_BLUEPRINTS: readonly PelagoCompanyBlueprint[] = [
         charterKey: 'ztc.blueprints.indieStudio.deptEngCharter',
         charterFallback:
           'Keep main releasable, enforce strict scope, and coordinate cross-stack feature delivery.',
+        modelPolicy: {
+          routingMode: 'autonomous',
+          taskRules: {
+            delegation_code: { tier: 'frontier', specialty: 'coding' },
+            report_upward: { tier: 'economy', specialty: 'speed' }
+          }
+        },
         memorySeedKey: 'ztc.blueprints.indieStudio.deptEngMemory',
         memorySeedFallback:
           '# Engineering Conventions\n- Keep changes minimal, well-typed, and cross-platform safe.\n- Run scoped lint + typecheck before handing off or reporting done.\n- Escalate schema migrations or security boundaries for explicit review.'
@@ -149,7 +165,14 @@ export const PELAGO_COMPANY_BLUEPRINTS: readonly PelagoCompanyBlueprint[] = [
         sortOrder: 40,
         charterKey: 'ztc.blueprints.indieStudio.deptQaCharter',
         charterFallback:
-          'Run cross-audits, edge-case repros, regression suites, and release readiness checks.'
+          'Run cross-audits, edge-case repros, regression suites, and release readiness checks.',
+        modelPolicy: {
+          routingMode: 'autonomous',
+          taskRules: {
+            delegation_code: { tier: 'frontier', specialty: 'debugging' },
+            report_upward: { tier: 'economy', specialty: 'speed' }
+          }
+        }
       },
       {
         deptId: 'bp-studio-ops',
@@ -198,7 +221,14 @@ export const PELAGO_COMPANY_BLUEPRINTS: readonly PelagoCompanyBlueprint[] = [
         sortOrder: 20,
         charterKey: 'ztc.blueprints.researchLab.deptLitCharter',
         charterFallback:
-          'Track arXiv/OpenAlex/PubMed papers, summarize baselines, and audit bibliography integrity.'
+          'Track arXiv/OpenAlex/PubMed papers, summarize baselines, and audit bibliography integrity.',
+        modelPolicy: {
+          routingMode: 'autonomous',
+          taskRules: {
+            delegation_general: { tier: 'balanced', specialty: 'long_context' },
+            report_upward: { tier: 'economy', specialty: 'speed' }
+          }
+        }
       },
       {
         deptId: 'bp-lab-exp',
@@ -222,7 +252,14 @@ export const PELAGO_COMPANY_BLUEPRINTS: readonly PelagoCompanyBlueprint[] = [
         sortOrder: 40,
         charterKey: 'ztc.blueprints.researchLab.deptPaperCharter',
         charterFallback:
-          'Draft manuscript sections, polish tables/figures, and prepare structured rebuttal responses.'
+          'Draft manuscript sections, polish tables/figures, and prepare structured rebuttal responses.',
+        modelPolicy: {
+          routingMode: 'autonomous',
+          taskRules: {
+            delegation_general: { tier: 'frontier', specialty: 'writing' },
+            report_upward: { tier: 'economy', specialty: 'speed' }
+          }
+        }
       }
     ]
   }

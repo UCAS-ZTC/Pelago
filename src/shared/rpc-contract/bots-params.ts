@@ -197,6 +197,7 @@ export function applyBotUpdates(bot: Bot, updates: BotHostUpdates): Bot {
     permissionMode,
     launch,
     launchByAgent,
+    modelPolicy,
     org,
     removeMember,
     removeMembers,
@@ -306,6 +307,11 @@ export function applyBotUpdates(bot: Bot, updates: BotHostUpdates): Bot {
     next.launchByAgent = savedByAgent
   } else {
     delete next.launchByAgent
+  }
+  if (modelPolicy === null) {
+    delete next.modelPolicy
+  } else if (modelPolicy !== undefined) {
+    next.modelPolicy = modelPolicy
   }
   if (org === null) {
     delete next.org

@@ -1,0 +1,255 @@
+// RPC methods for Pelago customizable model classification registry & 3-layer policy.
+// Invariant: ALL catalog override & policy write RPCs strictly enforce `ownerOnly` (bots can NEVER reclassify models).
+import {
+  clampTier,
+  compareRoutableTiers,
+  recommendModelPolicyFromCatalog
+} from '../../../../shared/ztc-bots/pelago-model-policy-resolution'
+import {
+  PelagoModelAutoRecommendParams,
+  PelagoModelDeleteOverrideParams,
+  PelagoModelImportOverridesParams,
+  PelagoModelPolicyGetParams,
+  PelagoModelPolicySetParams,
+  PelagoModelResetOverridesParams,
+  PelagoModelSetOverrideParams,
+  PelagoModelsCatalogParams
+} from '../../../../shared/ztc-bots/pelago-model-routing-rpc-params'
+import { buildPelagoModelCatalog } from '../../../bots/pelago-model-routing/pelago-model-catalog-aggregator'
+import {
+  deleteModelCatalogOverride,
+  importModelCatalogOverrides,
+  readCompanyModelPolicy,
+  resetModelCatalogOverrides,
+  upsertModelCatalogOverride,
+  writeCompanyModelPolicy
+} from '../../../bots/pelago-model-routing/pelago-model-registry-store'
+import { loadEffectiveModelPolicyForBot } from '../../../bots/pelago-model-routing/pelago-model-router-runtime'
+import { resolveCallerBotFromRpc } from '../../../bots/pelago-org/pelago-governance-runtime-auth'
+import { defineMethod, InvalidArgumentError } from '../core'
+import { ownerOnly } from './bots-caller-gates'
+import {
+  findPelagoBotBySelector,
+  PELAGO_MODEL_BOT_ACTION_METHODS,
+  resolvePelagoActsForOwner
+} from './pelago-model-bot-actions-methods'
+
+export const PELAGO_MODEL_ROUTING_METHODS = [
+  defineMethod({
+    name: 'pelago.models.catalog',
+    permission: 'workspace',
+    params: PelagoModelsCatalogParams,
+    handler: async (params, context) => {
+      const resolved = resolveCallerBotFromRpc(context, params)
+      // Only non-agent transports (Desktop IPC / owner paired phone) are treated as owner; CLI callers cannot bypass by unsetting env vars.
+      const isOwner = !resolved.isAgent
+      const catalog = await buildPelagoModelCatalog(context.runtime, {
+        refresh: isOwner && params.refresh === true,
+        includeExcluded: isOwner ? (params.includeExcluded ?? true) : false
+      })
+      const companyPolicy = await readCompanyModelPolicy()
+      const targetBot = isOwner
+        ? params.botId
+          ? findPelagoBotBySelector(context, params.botId)
+          : null
+        : resolved.callerBot
+      if (!isOwner && !targetBot) {
+        if (params.botId) {
+          throw new InvalidArgumentError(
+            'Run `orca bot model catalog` from inside a bot session to inspect per-bot policies.'
+          )
+        }
+        return {
+          ...catalog,
+          entries: catalog.entries.filter((entry) => entry.tier !== 'excluded')
+        }
+      }
+      if (!targetBot) {
+        return { ...catalog, companyPolicy }
+      }
+      const { effective } = await loadEffectiveModelPolicyForBot(context.runtime, targetBot)
+      const actsForOwner = await resolvePelagoActsForOwner(
+        context,
+        isOwner,
+        resolved.verifiedSessionId
+      )
+      const ceiling = actsForOwner
+        ? effective.maxTier
+        : clampTier(effective.externalMaxTier, effective.maxTier)
+      const filteredEntries = isOwner
+        ? catalog.entries
+        : catalog.entries.filter((entry) => {
+            if (entry.tier === 'excluded' || compareRoutableTiers(entry.tier, ceiling) > 0) {
+              return false
+            }
+            if (effective.allowedAgents && !effective.allowedAgents.includes(entry.agent)) {
+              return false
+            }
+            return true
+          })
+      return {
+        ...catalog,
+        entries: filteredEntries,
+        ...(isOwner ? { companyPolicy } : {}),
+        botId: targetBot.id,
+        botName: targetBot.name,
+        effectivePolicy: effective,
+        tierCeiling: ceiling,
+        actsForOwner
+      }
+    }
+  }),
+
+  defineMethod({
+    name: 'pelago.models.setOverride',
+    permission: 'workspace',
+    params: PelagoModelSetOverrideParams,
+    handler: async (params, context) => {
+      ownerOnly(
+        context,
+        'Only the owner can modify model classification overrides (bots cannot reclassify models).'
+      )
+      const overrides = await upsertModelCatalogOverride(params)
+      return { ok: true as const, overrides }
+    }
+  }),
+
+  defineMethod({
+    name: 'pelago.models.deleteOverride',
+    permission: 'workspace',
+    params: PelagoModelDeleteOverrideParams,
+    handler: async (params, context) => {
+      ownerOnly(context, 'Only the owner can delete model classification overrides.')
+      const overrides = await deleteModelCatalogOverride(params.pattern)
+      return { ok: true as const, overrides }
+    }
+  }),
+
+  defineMethod({
+    name: 'pelago.models.resetOverrides',
+    permission: 'workspace',
+    params: PelagoModelResetOverridesParams,
+    handler: async (_params, context) => {
+      ownerOnly(context, 'Only the owner can reset model classification overrides.')
+      await resetModelCatalogOverrides()
+      return { ok: true as const, overrides: [] }
+    }
+  }),
+
+  defineMethod({
+    name: 'pelago.models.importOverrides',
+    permission: 'workspace',
+    params: PelagoModelImportOverridesParams,
+    handler: async (params, context) => {
+      ownerOnly(context, 'Only the owner can import model classification overrides.')
+      const res = await importModelCatalogOverrides(params)
+      return { ok: true as const, ...res }
+    }
+  }),
+
+  defineMethod({
+    name: 'pelago.models.policyGet',
+    permission: 'workspace',
+    params: PelagoModelPolicyGetParams,
+    handler: async (params, context) => {
+      const resolved = resolveCallerBotFromRpc(context, params)
+      const isOwner = !resolved.isAgent
+      const scope = params.scope ?? 'company'
+      if (scope === 'company') {
+        return { scope, policy: await readCompanyModelPolicy() }
+      }
+      if (scope === 'department') {
+        if (!params.deptId) {
+          throw new InvalidArgumentError('Missing deptId.')
+        }
+        const depts = await context.runtime.pelagoOrg.listDepartments()
+        const dept = depts.find((d) => d.deptId === params.deptId)
+        if (!dept) {
+          throw new InvalidArgumentError(`Department not found: ${params.deptId}`)
+        }
+        return { scope, deptId: dept.deptId, policy: dept.modelPolicy ?? null }
+      }
+      const bot = isOwner
+        ? params.botId
+          ? findPelagoBotBySelector(context, params.botId)
+          : null
+        : resolved.callerBot
+      if (!bot) {
+        throw new InvalidArgumentError('Missing botId or bot session context.')
+      }
+      if (scope === 'bot') {
+        return { scope, botId: bot.id, policy: bot.modelPolicy ?? null }
+      }
+      const { effective } = await loadEffectiveModelPolicyForBot(context.runtime, bot)
+      return { scope: 'effective' as const, botId: bot.id, policy: effective }
+    }
+  }),
+
+  defineMethod({
+    name: 'pelago.models.policySet',
+    permission: 'workspace',
+    params: PelagoModelPolicySetParams,
+    handler: async (params, context) => {
+      ownerOnly(context, 'Only the owner can modify model routing policies.')
+      if (params.scope === 'company') {
+        const policy = await writeCompanyModelPolicy(params.policy)
+        return { ok: true as const, scope: 'company' as const, policy }
+      }
+      if (params.scope === 'department') {
+        if (!params.deptId) {
+          throw new InvalidArgumentError('Missing deptId.')
+        }
+        const depts = await context.runtime.pelagoOrg.listDepartments()
+        const dept = depts.find((d) => d.deptId === params.deptId)
+        if (!dept) {
+          throw new InvalidArgumentError(`Department not found: ${params.deptId}`)
+        }
+        const updated = await context.runtime.pelagoOrg.upsertDepartment({
+          deptId: dept.deptId,
+          name: dept.name,
+          modelPolicy: params.policy
+        })
+        return {
+          ok: true as const,
+          scope: 'department' as const,
+          deptId: updated.deptId,
+          policy: updated.modelPolicy ?? null
+        }
+      }
+      if (!params.botId) {
+        throw new InvalidArgumentError('Missing botId.')
+      }
+      const bot = findPelagoBotBySelector(context, params.botId)
+      const updated = await context.runtime.bots.update(bot.id, { modelPolicy: params.policy })
+      return {
+        ok: true as const,
+        scope: 'bot' as const,
+        botId: bot.id,
+        policy: updated.modelPolicy ?? null
+      }
+    }
+  }),
+
+  defineMethod({
+    name: 'pelago.models.autoRecommend',
+    permission: 'workspace',
+    params: PelagoModelAutoRecommendParams,
+    handler: async (params, context) => {
+      ownerOnly(context, 'Only the owner can auto-recommend company model chains.')
+      const catalog = await buildPelagoModelCatalog(context.runtime, { includeExcluded: false })
+      const recommended = recommendModelPolicyFromCatalog(catalog.entries)
+      let saved: Awaited<ReturnType<typeof writeCompanyModelPolicy>> = null
+      if (params.apply) {
+        const existing = (await readCompanyModelPolicy()) ?? {}
+        saved = await writeCompanyModelPolicy({
+          ...existing,
+          tierChains: recommended.tierChains,
+          specialtyChains: recommended.specialtyChains
+        })
+      }
+      return { ok: true as const, recommended, applied: params.apply === true, policy: saved }
+    }
+  }),
+
+  ...PELAGO_MODEL_BOT_ACTION_METHODS
+]

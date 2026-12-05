@@ -28,6 +28,7 @@ import { BOT_OFFER_ALREADY_ANSWERED, BotOfferAnswerUpdateSchema } from '../bots/
 import { OptionalBoolean, requiredString } from './rpc-param-primitives'
 import { ACCESS_REQUEST_TOKEN_PATTERN } from '../connector-bot-access-contract'
 import { PelagoBotOrgSchema } from '../ztc-bots/pelago-org-schema'
+import { PelagoModelPolicySchema } from '../ztc-bots/pelago-model-registry-schema'
 
 /** Why a bots.* call refused. */
 export const BOT_ERROR_CODES = [
@@ -161,6 +162,8 @@ export const BotUpdate = lazyZodSchema(() =>
         launch: BotLaunchSchema.nullable().optional(),
         /** Optional map of per-agent saved launches (ownerOnly / governance controlled). */
         launchByAgent: z.partialRecord(z.enum(BOT_AGENTS), BotLaunchSchema.nullable()).optional(),
+        /** Optional per-bot model toolbox & autonomous routing policy override (ownerOnly). */
+        modelPolicy: PelagoModelPolicySchema.nullable().optional(),
         notifications: BotNotificationsSchema.optional(),
         members: z.array(BotMemberSchema).max(BOT_MAX_MEMBERS).optional(),
         /** Takes one person off Who can ask, on the host, so a concurrent edit is kept. */

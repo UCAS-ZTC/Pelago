@@ -1,5 +1,8 @@
 // RPC methods for Pelago Org Tree, Bot self-configuration of subordinates, Approval Proposals, and Audit Rollback.
-import { buildDepartmentTreeNodes } from '../../../../shared/ztc-bots/pelago-department-tree'
+import {
+  ancestorDepartmentsOf,
+  buildDepartmentTreeNodes
+} from '../../../../shared/ztc-bots/pelago-department-tree'
 import {
   PelagoAuditRollbackParams,
   PelagoOrgAssignParams,
@@ -107,8 +110,17 @@ export const PELAGO_ORG_METHODS = [
         throw new InvalidArgumentError(check.message)
       }
 
-      // Promoting to chief or changing any explicit per-bot authority override is strictly Owner-only.
-      const touchesPrivilegePolicy = params.role === 'chief' || params.authority !== undefined
+      // Promoting to chief, altering explicit authority, or leaving a department with a modelPolicy is Owner-only.
+      const prevDeptHasPolicy = Boolean(
+        prevOrg.departmentId &&
+        prevOrg.departmentId !== nextOrg.departmentId &&
+        (departments.find((d) => d.deptId === prevOrg.departmentId)?.modelPolicy ||
+          ancestorDepartmentsOf(departments, prevOrg.departmentId).some((a) =>
+            Boolean(a.modelPolicy)
+          ))
+      )
+      const touchesPrivilegePolicy =
+        params.role === 'chief' || params.authority !== undefined || prevDeptHasPolicy
       const touchesDepartment =
         (params.departmentId !== undefined && params.departmentId !== prevOrg.departmentId) ||
         (params.department !== undefined && (params.department || null) !== prevOrg.department)
