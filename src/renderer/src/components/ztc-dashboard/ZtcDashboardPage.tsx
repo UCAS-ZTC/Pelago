@@ -4,6 +4,7 @@ import { toast } from 'sonner'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import { useTranslate } from '@/i18n/use-translate'
 import { useBots } from '@/lib/bot-catalog'
+import { useBotHostOffline } from '@/lib/bot-host-views'
 import { cn } from '@/lib/class-names'
 import { runWithFinally } from '@/lib/run-with-finally'
 import { useAppStore } from '@/store/index'
@@ -15,6 +16,8 @@ import { RailPageToolbar } from '../rail-page/RailPageToolbar'
 import { ZtcSharedBotHubCard } from '../settings/bots/ztc-shared/ZtcSharedBotHubCard'
 import { ZtcEventsPanel } from '../ztc-events/ZtcEventsPanel'
 import { useZtcEventsData } from '../ztc-events/ztc-events-client'
+import { PelagoDepartmentEfficiencyCard } from '../pelago-org/PelagoDepartmentEfficiencyCard'
+import { PelagoDepartmentMemoriesHubSection } from '../pelago-org/PelagoDepartmentMemoriesHubSection'
 import { PelagoOrgPanel } from '../pelago-org/PelagoOrgPanel'
 import { PelagoTeamOrgDrawerTrigger } from '../pelago-org/PelagoTeamOrgDrawerTrigger'
 import { PelagoTeamOrgSidebar } from '../pelago-org/PelagoTeamOrgSidebar'
@@ -43,6 +46,7 @@ export default function ZtcDashboardPage(): React.JSX.Element {
   const allBots = useBots(true)
   const { hosts, activeHost, activeTarget, hostOptions, setSelectedHostId } =
     usePelagoHostSelection()
+  const hostOffline = useBotHostOffline(activeHost.hostId)
   const section = useAppStore((s) => s.ztcDashboardSection)
   const setSection = useAppStore((s) => s.setZtcDashboardSection)
   const closePage = useAppStore((s) => s.closeZtcDashboardPage)
@@ -294,6 +298,17 @@ export default function ZtcDashboardPage(): React.JSX.Element {
                     onSeedDemoCard={() => void seedDemoCard()}
                     onNavigateSection={setSection}
                   />
+                  {(org.state?.delegations.some((d) => d.status !== 'canceled') ||
+                    (showOverview && (org.state?.departments?.length ?? 0) > 0)) &&
+                  org.state ? (
+                    <PelagoDepartmentEfficiencyCard
+                      hostId={activeHost.hostId}
+                      departments={org.state.departments ?? []}
+                      bots={bots}
+                      delegations={org.state.delegations}
+                      onOpenOrgChart={() => setSection('org')}
+                    />
+                  ) : null}
                   <PelagoCardsSection
                     hostId={activeHost.hostId}
                     target={activeTarget}
@@ -332,14 +347,34 @@ export default function ZtcDashboardPage(): React.JSX.Element {
                   onMcpSubPage={setMcpSubPage}
                 />
               ) : section === 'shared' ? (
-                <ZtcSharedBotHubCard key={activeHost.hostId} target={activeTarget} />
+                <ZtcSharedBotHubCard
+                  key={activeHost.hostId}
+                  target={activeTarget}
+                  departmentMemoriesSlot={
+                    <PelagoDepartmentMemoriesHubSection
+                      hostId={activeHost.hostId}
+                      target={activeTarget}
+                      departments={org.state?.departments ?? []}
+                      loading={org.loading}
+                      error={org.error}
+                      offline={hostOffline}
+                      onOpenOrg={() => setSection('org')}
+                    />
+                  }
+                />
               ) : (
                 <PelagoPlaybookGuideTab
+                  key={`guide:${activeHost.hostId}`}
+                  hostId={activeHost.hostId}
                   target={activeTarget}
                   bots={bots}
+                  departments={org.state?.departments ?? []}
+                  orgReady={org.state !== null}
+                  offline={hostOffline}
                   onNavigateSection={setSection}
                   onCardsChanged={refresh}
                   onEventsChanged={eventsData.refresh}
+                  onOrgChanged={org.refresh}
                   onOpenWelcome={() => openPelagoWelcomeWizard(1, activeTarget)}
                 />
               )}

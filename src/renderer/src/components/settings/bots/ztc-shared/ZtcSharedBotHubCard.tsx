@@ -25,10 +25,12 @@ function joinDisplayPath(base: string, child: string): string {
 
 export function ZtcSharedBotHubCard({
   target,
-  hostPicker
+  hostPicker,
+  departmentMemoriesSlot
 }: {
   target?: ZtcSharedRuntimeTarget
   hostPicker?: React.ReactNode
+  departmentMemoriesSlot?: React.ReactNode
 }): React.JSX.Element {
   const t = useTranslate()
   const [data, setData] = useState<ZtcSharedHubData | null>(null)
@@ -231,6 +233,7 @@ export function ZtcSharedBotHubCard({
                   target={target}
                   onReload={() => load(true)}
                 />
+                {departmentMemoriesSlot}
               </TabsContent>
 
               <TabsContent value="defaults">

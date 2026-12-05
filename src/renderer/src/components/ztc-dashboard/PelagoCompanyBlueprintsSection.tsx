@@ -1,0 +1,246 @@
+// Three 1-click AI Company Blueprint starter cards embedded inside PelagoPlaybookGuideTab.
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Building2, Check, Code2, FlaskConical, GitBranch, Loader2, Megaphone } from 'lucide-react'
+import { toast } from 'sonner'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { useTranslate } from '@/i18n/use-translate'
+import { cn } from '@/lib/class-names'
+import { runWithFinally } from '@/lib/run-with-finally'
+import type { PelagoDepartmentRecord } from '../../../../shared/ztc-bots/pelago-department-schema'
+import type { PelagoOrgRpcTarget } from '../pelago-org/pelago-org-client'
+import { departmentAccentBarClass, usePelagoOrgTerminology } from '../pelago-org/pelago-org-display'
+import {
+  applyPelagoCompanyBlueprint,
+  countBlueprintDeployedUnits
+} from './pelago-company-blueprint-runner'
+import {
+  PELAGO_COMPANY_BLUEPRINTS,
+  type PelagoCompanyBlueprint,
+  type PelagoCompanyBlueprintId
+} from './pelago-company-blueprints'
+
+function blueprintIcon(id: PelagoCompanyBlueprintId): React.JSX.Element {
+  if (id === 'solo-media') {
+    return <Megaphone className="size-4 shrink-0 text-ztc-chart-3" aria-hidden />
+  }
+  if (id === 'indie-studio') {
+    return <Code2 className="size-4 shrink-0 text-ztc-chart-1" aria-hidden />
+  }
+  return <FlaskConical className="size-4 shrink-0 text-ztc-chart-4" aria-hidden />
+}
+
+export function PelagoCompanyBlueprintsSection({
+  hostId,
+  target,
+  departments,
+  orgReady,
+  offline,
+  onOrgChanged,
+  onOpenOrgChart
+}: {
+  hostId: string
+  target: PelagoOrgRpcTarget
+  departments: readonly PelagoDepartmentRecord[]
+  orgReady: boolean
+  offline?: boolean
+  onOrgChanged: () => Promise<void>
+  onOpenOrgChart: () => void
+}): React.JSX.Element {
+  const t = useTranslate()
+  const terms = usePelagoOrgTerminology(undefined, hostId)
+  const [busyId, setBusyId] = useState<PelagoCompanyBlueprintId | null>(null)
+  const busyLockRef = useRef(false)
+  const hostIdRef = useRef(hostId)
+  const mountedRef = useRef(true)
+
+  useLayoutEffect(() => {
+    hostIdRef.current = hostId
+  }, [hostId])
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+    }
+  }, [])
+
+  const handleDeploy = async (bp: PelagoCompanyBlueprint) => {
+    if (busyLockRef.current || !orgReady || offline) {
+      return
+    }
+    busyLockRef.current = true
+    const startedHost = hostId
+    const isSameHost = () => hostIdRef.current === startedHost
+    setBusyId(bp.id)
+    await runWithFinally(
+      async () => {
+        try {
+          const { createdCount, skippedCount } = await applyPelagoCompanyBlueprint(
+            bp,
+            target,
+            t,
+            isSameHost
+          )
+          if (!mountedRef.current || !isSameHost()) {
+            return
+          }
+          if (createdCount > 0) {
+            await onOrgChanged()
+            toast.success(
+              skippedCount > 0
+                ? t(
+                    'ztc.blueprints.appliedPartial',
+                    'Created {{created}} {{unit}}(s) ({{skipped}} already existed).',
+                    { created: createdCount, skipped: skippedCount, unit: terms.departmentLabel }
+                  )
+                : t(
+                    'ztc.blueprints.appliedAll',
+                    'Deployed "{{name}}" ({{created}} {{unit}} created). Assign bots on the Org Chart.',
+                    {
+                      name: t(bp.titleKey, bp.titleFallback),
+                      created: createdCount,
+                      unit: terms.departmentLabel
+                    }
+                  )
+            )
+          } else {
+            toast.success(
+              t('ztc.blueprints.alreadyDeployedToast', 'All blueprint units already exist.')
+            )
+          }
+        } catch (err) {
+          if (mountedRef.current && isSameHost()) {
+            await onOrgChanged().catch(() => {})
+            toast.error(
+              err instanceof Error
+                ? err.message
+                : t('ztc.blueprints.applyFailed', 'Failed to deploy company blueprint.')
+            )
+          }
+        }
+      },
+      () => {
+        busyLockRef.current = false
+        if (mountedRef.current && isSameHost()) {
+          setBusyId(null)
+        }
+      }
+    )
+  }
+
+  return (
+    <section className="flex flex-col gap-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-col gap-0.5">
+          <div className="flex flex-wrap items-center gap-1.5 text-sm font-semibold text-foreground">
+            <Building2 className="size-4 shrink-0 text-primary" aria-hidden />
+            <span>{t('ztc.blueprints.sectionTitle', '1-Click AI Company Blueprints')}</span>
+            <Badge variant="secondary">3</Badge>
+          </div>
+          <p className="text-2xs text-muted-foreground">
+            {t(
+              'ztc.blueprints.sectionDesc',
+              'Scaffold multi-level {{unit}} hierarchies, charters, and starter MEMORY.md in one click without overwriting existing units.',
+              { unit: terms.departmentLabel }
+            )}
+          </p>
+        </div>
+        <Button type="button" size="xs" variant="outline" onClick={onOpenOrgChart}>
+          <GitBranch className="size-3" />
+          <span>{t('ztc.blueprints.viewOrgBtn', 'Open Org Chart')}</span>
+        </Button>
+      </div>
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        {PELAGO_COMPANY_BLUEPRINTS.map((bp) => {
+          const { matched, total } = orgReady
+            ? countBlueprintDeployedUnits(bp, departments, t)
+            : { matched: 0, total: bp.departments.length }
+          const deployed = orgReady && matched === total
+          const partial = orgReady && matched > 0 && matched < total
+          const roots = bp.departments.filter((d) => d.parentDeptId === null)
+          return (
+            <div
+              key={bp.id}
+              className="flex flex-col overflow-hidden rounded-xl border border-border bg-card shadow-xs"
+            >
+              <div
+                aria-hidden
+                className={cn('h-1 w-full shrink-0', departmentAccentBarClass(bp.accentToken))}
+              />
+              <div className="flex flex-1 flex-col gap-3 p-3.5">
+                <div className="flex flex-col gap-1">
+                  <div className="flex flex-wrap items-center justify-between gap-1.5">
+                    <div className="flex min-w-0 items-center gap-1.5">
+                      {blueprintIcon(bp.id)}
+                      <h3 className="truncate text-sm leading-snug font-semibold text-foreground">
+                        {t(bp.titleKey, bp.titleFallback)}
+                      </h3>
+                    </div>
+                    {deployed ? (
+                      <Badge variant="secondary">
+                        <Check className="size-3" />
+                        <span>{t('ztc.blueprints.deployedBadge', 'Deployed')}</span>
+                      </Badge>
+                    ) : (
+                      <Badge variant="outline">
+                        {t('ztc.blueprints.unitCountBadge', '{{count}} units', { count: total })}
+                      </Badge>
+                    )}
+                  </div>
+                  <p className="text-xs leading-relaxed text-muted-foreground">
+                    {t(bp.taglineKey, bp.taglineFallback)}
+                  </p>
+                </div>
+
+                <div className="flex flex-col gap-1 rounded-md border border-border/70 bg-muted/20 p-2 text-3xs">
+                  {roots.map((root) => {
+                    const children = bp.departments.filter((c) => c.parentDeptId === root.deptId)
+                    return (
+                      <div key={root.deptId} className="flex flex-col gap-0.5">
+                        <span className="font-semibold text-foreground">
+                          {t(root.nameKey, root.nameFallback)}
+                        </span>
+                        {children.length > 0 ? (
+                          <span className="pl-2.5 text-muted-foreground">
+                            {children.map((c) => t(c.nameKey, c.nameFallback)).join(' · ')}
+                          </span>
+                        ) : null}
+                      </div>
+                    )
+                  })}
+                </div>
+
+                <div className="mt-auto flex flex-wrap items-center gap-1.5">
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant={deployed ? 'outline' : 'default'}
+                    disabled={offline || !orgReady || busyId !== null}
+                    onClick={() => void handleDeploy(bp)}
+                  >
+                    {busyId === bp.id ? (
+                      <Loader2 className="size-3 animate-spin motion-reduce:animate-none" />
+                    ) : null}
+                    <span>
+                      {deployed
+                        ? t('ztc.blueprints.verifyBtn', 'Verify / Restore')
+                        : partial
+                          ? t('ztc.blueprints.syncMissingBtn', 'Restore Missing')
+                          : t('ztc.blueprints.deployBtn', 'Deploy Blueprint')}
+                    </span>
+                  </Button>
+                  {deployed || partial ? (
+                    <Button type="button" size="xs" variant="ghost" onClick={onOpenOrgChart}>
+                      {t('ztc.blueprints.assignBotsBtn', 'Assign Bots')}
+                    </Button>
+                  ) : null}
+                </div>
+              </div>
+            </div>
+          )
+        })}
+      </div>
+    </section>
+  )
+}
