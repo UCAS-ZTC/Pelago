@@ -1197,6 +1197,15 @@ import {
   PelagoDelegationReportParams
 } from '../ztc-bots/pelago-delegation-contract'
 import {
+  PelagoDepartmentAssignParams,
+  PelagoDepartmentDeleteParams,
+  PelagoDepartmentMemoryGetParams,
+  PelagoDepartmentMemorySaveParams,
+  PelagoDepartmentSyncChannelParams,
+  PelagoDepartmentUpsertParams,
+  PelagoGroupMetaSetParams
+} from '../ztc-bots/pelago-department-schema'
+import {
   PelagoAuditRollbackParams,
   PelagoConfigureBotParams,
   PelagoOrgAssignParams,
@@ -1526,6 +1535,13 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.org.assign': PelagoOrgAssignParams,
   'bots.org.audit.rollback': PelagoAuditRollbackParams,
   'bots.org.configureBot': PelagoConfigureBotParams,
+  'bots.org.departments.assign': PelagoDepartmentAssignParams,
+  'bots.org.departments.delete': PelagoDepartmentDeleteParams,
+  'bots.org.departments.memory.get': PelagoDepartmentMemoryGetParams,
+  'bots.org.departments.memory.save': PelagoDepartmentMemorySaveParams,
+  'bots.org.departments.syncChannel': PelagoDepartmentSyncChannelParams,
+  'bots.org.departments.upsert': PelagoDepartmentUpsertParams,
+  'bots.org.groupMeta.set': PelagoGroupMetaSetParams,
   'bots.org.proposals.decide': PelagoProposalDecideParams,
   'bots.org.state': PelagoOrgStateParams,
   'bots.request.outcome': BotRequestOutcomeParams,

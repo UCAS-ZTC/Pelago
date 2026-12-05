@@ -286,7 +286,7 @@ export const BOT_METHODS = [
       }
       const deleted = await runtime.bots.delete(params)
       if (bot) {
-        void runtime.pelagoOrg.onBotUnavailable(bot.id, `${bot.name} was deleted.`)
+        await runtime.pelagoOrg.onBotDeleted(bot.id, bot.name).catch(() => {})
         releaseDeletedBotLinks(runtime, bot)
         await composioBotsOf(runtime).forget(bot.id)
       }

@@ -108,11 +108,13 @@ export async function authorizePelagoGovernance(
       ? rawDelegation
       : null
 
+  const departments = await runtime.pelagoOrg.listDepartments()
   const decision = evaluatePelagoGovernanceAccess({
     isOwnerCaller: false,
     callerBot,
     turnActsForOwner: turnFor === 'owner',
     bots: runtime.bots.list(),
+    departments,
     policy: defaults.governancePolicy,
     activeDelegation,
     request

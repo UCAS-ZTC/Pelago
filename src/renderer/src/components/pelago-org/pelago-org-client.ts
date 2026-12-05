@@ -8,6 +8,14 @@ import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import type { PelagoDelegationRecord } from '../../../../shared/ztc-bots/pelago-delegation-contract'
 import type {
+  PelagoDepartmentAccent,
+  PelagoDepartmentKind,
+  PelagoDepartmentRecord,
+  PelagoGroupKind,
+  PelagoGroupMetaRecord
+} from '../../../../shared/ztc-bots/pelago-department-schema'
+import type { DepartmentTreeNode } from '../../../../shared/ztc-bots/pelago-department-tree'
+import type {
   PelagoGovernanceAuditRecord,
   PelagoGovernanceProposalRecord
 } from '../../../../shared/ztc-bots/pelago-governance-contract'
@@ -16,13 +24,22 @@ import type {
   PelagoGovernancePolicy,
   PelagoOrgRole
 } from '../../../../shared/ztc-bots/pelago-org-schema'
+import type {
+  PelagoOrgTerminology,
+  PelagoOrgTerminologyInput
+} from '../../../../shared/ztc-bots/pelago-org-terminology'
 import type { OrgTreeNode } from '../../../../shared/ztc-bots/pelago-org-tree'
+import { publishPelagoOrgTerminology } from './pelago-org-display'
 
 export type PelagoOrgRpcTarget = Parameters<typeof callRuntimeRpc>[0]
 const defaultTarget = (): PelagoOrgRpcTarget => ownBotHost().target
 
 export type PelagoOrgStateSnapshot = {
   tree: OrgTreeNode[]
+  departments?: PelagoDepartmentRecord[]
+  departmentTree?: { roots: DepartmentTreeNode[]; unassignedBotIds: string[] }
+  groupMeta?: PelagoGroupMetaRecord[]
+  orgTerminology?: PelagoOrgTerminology
   governancePolicy: PelagoGovernancePolicy
   defaultDelegationTimeoutMinutes: number
   chiefGroupTriage: boolean
@@ -46,7 +63,9 @@ export function assignPelagoBotOrg(
     botId: string
     role?: PelagoOrgRole
     title?: string | null
+    level?: string | null
     department?: string | null
+    departmentId?: string | null
     managerBotId?: string | null
     authority?: PelagoBotAuthority | null
     demoteExistingChief?: boolean
@@ -56,11 +75,86 @@ export function assignPelagoBotOrg(
   return callRuntimeRpc(target, 'bots.org.assign', params)
 }
 
+export function upsertPelagoDepartment(
+  params: {
+    deptId?: string
+    name: string
+    kind?: PelagoDepartmentKind
+    kindLabel?: string | null
+    parentDeptId?: string | null
+    headBotId?: string | null
+    linkedGroupId?: string | null
+    autoSyncChannel?: boolean
+    charter?: string | null
+    accentToken?: PelagoDepartmentAccent
+    sortOrder?: number
+    memberBotIds?: string[]
+    promoteHeadToLead?: boolean
+  },
+  target: PelagoOrgRpcTarget = defaultTarget()
+): Promise<{
+  department?: PelagoDepartmentRecord
+  channelSync?: { status: string; groupId: string | null; memberCount: number; reason?: string }
+}> {
+  return callRuntimeRpc(target, 'bots.org.departments.upsert', params)
+}
+
+export function deletePelagoDepartment(
+  params: { deptId: string; deleteLinkedChannel?: boolean },
+  target: PelagoOrgRpcTarget = defaultTarget()
+): Promise<{ deleted?: boolean; promotedChildIds?: string[] }> {
+  return callRuntimeRpc(target, 'bots.org.departments.delete', params)
+}
+
+export function assignPelagoDepartmentMembers(
+  params: { deptId: string | null; botIds: string[]; followDepartmentLine?: boolean },
+  target: PelagoOrgRpcTarget = defaultTarget()
+): Promise<{ updatedCount?: number }> {
+  return callRuntimeRpc(target, 'bots.org.departments.assign', params)
+}
+
+export function syncPelagoDepartmentChannelRpc(
+  deptId: string,
+  target: PelagoOrgRpcTarget = defaultTarget()
+): Promise<{
+  channelSync: { status: string; groupId: string | null; memberCount: number; reason?: string }
+}> {
+  return callRuntimeRpc(target, 'bots.org.departments.syncChannel', { deptId })
+}
+
+export function setPelagoGroupMeta(
+  params: {
+    groupId: string
+    kind?: PelagoGroupKind
+    customKindLabel?: string | null
+    leaderBotId?: string | null
+    purpose?: string | null
+  },
+  target: PelagoOrgRpcTarget = defaultTarget()
+): Promise<{ groupMeta?: PelagoGroupMetaRecord }> {
+  return callRuntimeRpc(target, 'bots.org.groupMeta.set', params)
+}
+
+export function fetchPelagoDepartmentMemory(
+  deptId: string,
+  target: PelagoOrgRpcTarget = defaultTarget()
+): Promise<{ deptId: string; text: string }> {
+  return callRuntimeRpc(target, 'bots.org.departments.memory.get', { deptId })
+}
+
+export function savePelagoDepartmentMemory(
+  params: { deptId: string; text: string },
+  target: PelagoOrgRpcTarget = defaultTarget()
+): Promise<{ deptId: string; text: string }> {
+  return callRuntimeRpc(target, 'bots.org.departments.memory.save', params)
+}
+
 export function savePelagoGovernanceSettings(
   defaults: {
     governancePolicy?: PelagoGovernancePolicy
     defaultDelegationTimeoutMinutes?: number
     chiefGroupTriage?: boolean
+    orgTerminology?: PelagoOrgTerminologyInput
   },
   target: PelagoOrgRpcTarget = defaultTarget()
 ): Promise<unknown> {
@@ -145,6 +239,9 @@ export function usePelagoOrgState(options?: {
             return
           }
           setState(next)
+          if (next.orgTerminology) {
+            publishPelagoOrgTerminology(hostId, next.orgTerminology)
+          }
           setError(null)
         } catch (err) {
           if (seq !== seqRef.current || activeHostIdRef.current !== hostId) {

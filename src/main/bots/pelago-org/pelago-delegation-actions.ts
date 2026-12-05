@@ -90,9 +90,10 @@ export async function escalatePelagoDelegation(
   }
 
   const bots = deps.listBots()
+  const departments = deps.listDepartments ? await deps.listDepartments() : undefined
   const target = updated
-    ? resolveSuperiorTargetForDelegation(bots, updated)
-    : { bot: resolveEscalationTargetBot(bots, input.callerBot.id), sessionId: null }
+    ? resolveSuperiorTargetForDelegation(bots, updated, departments)
+    : { bot: resolveEscalationTargetBot(bots, input.callerBot.id, departments), sessionId: null }
 
   deps.notifyChanged()
   await deps.emitEvent({
@@ -139,10 +140,11 @@ export async function actOnPelagoDelegation(
     throw new Error(`Delegation not found: ${input.delegationId}`)
   }
   const bots = deps.listBots()
+  const departments = deps.listDepartments ? await deps.listDepartments() : undefined
   if (
     input.callerBot &&
     record.issuerBotId !== input.callerBot.id &&
-    !isOrgAncestor(bots, input.callerBot.id, record.assigneeBotId)
+    !isOrgAncestor(bots, input.callerBot.id, record.assigneeBotId, departments)
   ) {
     throw new Error(
       `Only the issuing superior or owner can ${input.action} ${record.delegationId}.`

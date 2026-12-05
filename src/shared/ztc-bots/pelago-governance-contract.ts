@@ -13,7 +13,12 @@ export const PELAGO_GOVERNANCE_ACTIONS = [
   'event_rule.delete',
   'bot.org.assign',
   'bot.configure',
-  'bot.create'
+  'bot.create',
+  'department.upsert',
+  'department.delete',
+  'department.assign',
+  'department.memory.set',
+  'group_meta.set'
 ] as const
 export type PelagoGovernanceAction = (typeof PELAGO_GOVERNANCE_ACTIONS)[number]
 
@@ -76,7 +81,9 @@ export const PelagoOrgAssignParams = lazyZodSchema(() =>
     botId: z.string().min(1),
     role: z.enum(PELAGO_ORG_ROLES).optional(),
     title: z.string().trim().max(48).nullable().optional(),
+    level: z.string().trim().max(16).nullable().optional(),
     department: z.string().trim().max(48).nullable().optional(),
+    departmentId: z.string().trim().min(1).max(48).nullable().optional(),
     managerBotId: z.string().min(1).nullable().optional(),
     authority: PelagoBotAuthorityInputSchema.nullable().optional(),
     /** When promoting a new chief in single-chief mode, demote existing chief to lead (default true). */

@@ -146,6 +146,9 @@ export const BOT_GROUP_METHODS = [
     handler: async (params, context) => {
       assertBotGroupOwner(context)
       await runtimeBotGroups(context.runtime).delete(params.groupId)
+      await context.runtime.pelagoOrg
+        .onGroupDeleted(params.groupId)
+        .catch((error: unknown) => console.warn('[pelago-org] onGroupDeleted failed', error))
       return { deleted: true }
     }
   })

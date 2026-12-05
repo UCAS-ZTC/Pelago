@@ -5,6 +5,7 @@ import type {
   PelagoDelegationNotifyPolicy,
   PelagoDelegationRecord
 } from '../../../shared/ztc-bots/pelago-delegation-contract'
+import type { PelagoDepartmentRecord } from '../../../shared/ztc-bots/pelago-department-schema'
 import { canIssuerDelegateGrant } from '../../../shared/ztc-bots/pelago-org-authority'
 import {
   PELAGO_DEFAULT_DELEGATION_TIMEOUT_MINUTES,
@@ -35,6 +36,7 @@ import type { PelagoOrgRemote } from './pelago-org-ops'
 export type PelagoSupervisorDeps = {
   store: () => PelagoOrgRemote
   listBots: () => readonly Bot[]
+  listDepartments?: () => Promise<readonly PelagoDepartmentRecord[]>
   readPolicy: () => Promise<{ policy: PelagoGovernancePolicy; defaultTimeoutMinutes: number }>
   startSubordinateSession: (bot: Bot, prompt: string) => Promise<string>
   sendToBotSession: (bot: Bot, sessionId: string | null, prompt: string) => Promise<string | void>
@@ -59,13 +61,10 @@ export class PelagoDelegationSupervisor {
 
   constructor(private readonly deps: PelagoSupervisorDeps) {}
 
-  private now(): number {
-    return this.deps.now ? this.deps.now() : Date.now()
-  }
+  private now = () => (this.deps.now ? this.deps.now() : Date.now())
 
   private async withKeyLock<T>(key: string, fn: () => Promise<T>): Promise<T> {
-    const prev = this.opLocks.get(key) ?? Promise.resolve()
-    const next = prev.catch(() => {}).then(fn)
+    const next = (this.opLocks.get(key) ?? Promise.resolve()).catch(() => {}).then(fn)
     this.opLocks.set(key, next)
     try {
       return await next
@@ -92,22 +91,26 @@ export class PelagoDelegationSupervisor {
     maxRevisions?: number
   }): Promise<PelagoDelegationRecord> {
     const bots = this.deps.listBots()
-    const target = resolveDynamicOrgBotTarget(bots, input.toBot)
+    const departments = this.deps.listDepartments ? await this.deps.listDepartments() : undefined
+    const target = resolveDynamicOrgBotTarget(
+      bots,
+      input.toBot,
+      input.issuerBot?.id ?? null,
+      departments
+    )
     if (!target) {
       throw new Error(`Target bot not found: ${input.toBot}`)
     }
     if (target.paused) {
       throw new Error(`Cannot dispatch to paused bot "${target.name}". Unpause it first.`)
     }
-    if (input.issuerBot) {
-      if (input.issuerBot.id === target.id) {
-        throw new Error('A bot cannot dispatch a directive to itself.')
-      }
-      if (!isOrgAncestor(bots, input.issuerBot.id, target.id)) {
-        throw new Error(
-          `${input.issuerBot.name} is not a superior of ${target.name}. Use peer question (\`${BOT_ORCA_CLI} orchestration send --type question\`) or \`${BOT_ORCA_CLI} bot escalate\` instead.`
-        )
-      }
+    if (input.issuerBot?.id === target.id) {
+      throw new Error('A bot cannot dispatch a directive to itself.')
+    }
+    if (input.issuerBot && !isOrgAncestor(bots, input.issuerBot.id, target.id, departments)) {
+      throw new Error(
+        `${input.issuerBot.name} is not a superior of ${target.name}. Use peer question (\`${BOT_ORCA_CLI} orchestration send --type question\`) or \`${BOT_ORCA_CLI} bot escalate\` instead.`
+      )
     }
 
     const { policy, defaultTimeoutMinutes } = await this.deps.readPolicy()
@@ -290,10 +293,7 @@ export class PelagoDelegationSupervisor {
    * Anti-Silent-Stop Runtime Hook: invoked on every `bot.turn.completed` / `bot.turn.failed`.
    * Zero LLM tokens when idle; guarantees superiors always learn about silent completion or crashes.
    */
-  async onSubordinateTurnFinished(
-    input: SubordinateTurnFinishedInput
-  ): Promise<PelagoDelegationRecord | null> {
-    // Steered / superseded turns are still continuing work — never fail an active delegation on them.
+  async onSubordinateTurnFinished(input: SubordinateTurnFinishedInput) {
     if (input.outcome === 'superseded') {
       return null
     }
@@ -307,24 +307,19 @@ export class PelagoDelegationSupervisor {
     )
   }
 
-  escalate(input: Parameters<typeof escalatePelagoDelegation>[2]) {
-    const key = input.delegationId ? `del:${input.delegationId}` : `esc:${input.callerBot.id}`
-    return this.withKeyLock(key, () => escalatePelagoDelegation(this.deps, this.now(), input))
-  }
-
-  actOnDelegation(input: Parameters<typeof actOnPelagoDelegation>[2]) {
-    return this.withKeyLock(`del:${input.delegationId}`, () =>
+  escalate = (input: Parameters<typeof escalatePelagoDelegation>[2]) =>
+    this.withKeyLock(
+      input.delegationId ? `del:${input.delegationId}` : `esc:${input.callerBot.id}`,
+      () => escalatePelagoDelegation(this.deps, this.now(), input)
+    )
+  actOnDelegation = (input: Parameters<typeof actOnPelagoDelegation>[2]) =>
+    this.withKeyLock(`del:${input.delegationId}`, () =>
       actOnPelagoDelegation(this.deps, this.now(), input)
     )
-  }
-
-  sweepStalledDelegations(now = this.now()) {
-    return this.withKeyLock('sweep:stalled', () => sweepStalledPelagoDelegations(this.deps, now))
-  }
-
-  onSubordinateUnavailable(botId: string, reason: string) {
-    return this.withKeyLock(`unavail:${botId}`, () =>
+  sweepStalledDelegations = (now = this.now()) =>
+    this.withKeyLock('sweep:stalled', () => sweepStalledPelagoDelegations(this.deps, now))
+  onSubordinateUnavailable = (botId: string, reason: string) =>
+    this.withKeyLock(`unavail:${botId}`, () =>
       handleUnavailableSubordinate(this.deps, this.now(), botId, reason)
     )
-  }
 }

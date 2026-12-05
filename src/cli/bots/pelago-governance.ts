@@ -6,6 +6,8 @@ import {
 } from '../../shared/agent-session/lifecycle/launch/agent-session-caller-env'
 import type { ZtcSharedBotSnapshot } from '../../shared/ztc-bots/ztc-shared-bot-contract'
 import type { ZtcSharedBotDefaults } from '../../shared/ztc-bots/ztc-shared-defaults-schema'
+import type { PelagoDepartmentRecord } from '../../shared/ztc-bots/pelago-department-schema'
+import { resolveDepartmentBySelector } from '../../shared/ztc-bots/pelago-department-tree'
 import type { OrgTreeNode } from '../../shared/ztc-bots/pelago-org-tree'
 import { getOptionalStringFlag } from '../arguments/flags'
 import type { CommandHandler } from '../dispatch/dispatch'
@@ -177,17 +179,39 @@ export const PELAGO_GOVERNANCE_HANDLERS: Record<string, CommandHandler> = {
     const role = getOptionalStringFlag(flags, 'role')?.trim()
     const rawTitle = flags.get('title')
     const title = typeof rawTitle === 'string' ? rawTitle.trim() : undefined
+    const rawLevel = flags.get('level')
+    const level = typeof rawLevel === 'string' ? rawLevel.trim() : undefined
     const rawDept = flags.get('department')
     const department = typeof rawDept === 'string' ? rawDept.trim() : undefined
+    const deptSelector = getOptionalStringFlag(flags, 'dept')?.trim()
+    let departmentId: string | null | undefined
+    if (deptSelector !== undefined) {
+      if (deptSelector.toLowerCase() === 'none' || deptSelector === '') {
+        departmentId = null
+      } else {
+        const orgState = await callBots<{ departments?: PelagoDepartmentRecord[] }>(
+          client,
+          'bots.org.state',
+          {}
+        )
+        const matched = resolveDepartmentBySelector(orgState.result.departments ?? [], deptSelector)
+        if (!matched) {
+          throw new RuntimeClientError('not_found', `Department not found: ${deptSelector}`)
+        }
+        departmentId = matched.deptId
+      }
+    }
     if (
       role === undefined &&
       title === undefined &&
+      level === undefined &&
       department === undefined &&
+      departmentId === undefined &&
       managerBotId === undefined
     ) {
       throw new RuntimeClientError(
         'invalid_argument',
-        'Provide at least one of --role, --manager, --title, or --department.'
+        'Provide at least one of --role, --manager, --title, --level, --dept, or --department.'
       )
     }
     const reason = getOptionalStringFlag(flags, 'reason')
@@ -199,7 +223,9 @@ export const PELAGO_GOVERNANCE_HANDLERS: Record<string, CommandHandler> = {
       botId: target.id,
       ...(role ? { role } : {}),
       ...(title !== undefined ? { title: title || null } : {}),
+      ...(level !== undefined ? { level: level || null } : {}),
       ...(department !== undefined ? { department: department || null } : {}),
+      ...(departmentId !== undefined ? { departmentId } : {}),
       ...(managerBotId !== undefined ? { managerBotId } : {}),
       ...pelagoCliBotCaller(),
       ...(reason ? { reason } : {})

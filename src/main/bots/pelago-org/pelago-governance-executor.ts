@@ -5,11 +5,8 @@ import type {
   PelagoGovernanceProposalRecord
 } from '../../../shared/ztc-bots/pelago-governance-contract'
 import type { PelagoBotOrg } from '../../../shared/ztc-bots/pelago-org-schema'
-import {
-  findChiefBot,
-  normalizeBotOrg,
-  validateBotOrgAssignment
-} from '../../../shared/ztc-bots/pelago-org-tree'
+import { findChiefBot, normalizeBotOrg } from '../../../shared/ztc-bots/pelago-org-tree'
+import { validateBotOrgAssignment } from '../../../shared/ztc-bots/pelago-org-tree-validation'
 import type { ZtcSharedBotDefaults } from '../../../shared/ztc-bots/ztc-shared-defaults-schema'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { InvalidArgumentError } from '../../runtime/rpc/core'
@@ -20,18 +17,28 @@ import {
   writeZtcSharedDefaults
 } from '../ztc-shared/ztc-shared-defaults-and-skills'
 import { readZtcSharedSnapshot, writeZtcSharedSoul } from '../ztc-shared/ztc-shared-bot-store'
+import { syncAffectedPelagoDepartmentChannels } from './pelago-department-channel-sync'
+import { buildBotOrgRecord } from './pelago-department-mutations'
+import {
+  applyApprovedDepartmentProposal,
+  isDepartmentGovernanceAction
+} from './pelago-department-rollback'
 export { rollbackPelagoAuditRecord } from './pelago-governance-rollback'
 
 function parsePayload(raw: string | null): Record<string, unknown> {
   if (!raw) {
-    return {}
+    throw new InvalidArgumentError('Proposal payload is empty.')
   }
+  let parsed: unknown
   try {
-    const parsed = JSON.parse(raw)
-    return parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : {}
+    parsed = JSON.parse(raw)
   } catch {
-    return {}
+    throw new InvalidArgumentError('Proposal payload contains invalid JSON.')
   }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new InvalidArgumentError('Proposal payload must be a JSON object.')
+  }
+  return parsed as Record<string, unknown>
 }
 
 /** Applies an owner-approved governance proposal and records its audit entry for rollback. */
@@ -106,34 +113,41 @@ export async function applyApprovedPelagoProposal(
             managerBotId: rawOrg.role === 'chief' ? null : (rawOrg.managerBotId ?? null)
           }
         : null
-      const check = validateBotOrgAssignment(bots, botId, nextOrg)
+      const departments = await runtime.pelagoOrg.listDepartments()
+      if (nextOrg?.departmentId) {
+        const dept = departments.find((entry) => entry.deptId === nextOrg.departmentId)
+        if (!dept) {
+          throw new InvalidArgumentError(`Department no longer exists: ${nextOrg.departmentId}`)
+        }
+        nextOrg.department = dept.name
+      }
+      const check = validateBotOrgAssignment(bots, botId, nextOrg, departments)
       if (!check.ok) {
         throw new InvalidArgumentError(check.message)
       }
+      const prevChief =
+        nextOrg?.role === 'chief' && payload.demoteExistingChief !== false
+          ? findChiefBot(bots)
+          : null
+      const saved = await runtime.bots.update(botId, { org: nextOrg })
       let prevChiefSnap: { botId: string; org: PelagoBotOrg | null } | null = null
-      if (nextOrg?.role === 'chief' && payload.demoteExistingChief !== false) {
-        const prevChief = findChiefBot(bots)
-        if (prevChief && prevChief.id !== botId) {
-          prevChiefSnap = { botId: prevChief.id, org: prevChief.org ?? null }
-          const prevChiefOrg = normalizeBotOrg(prevChief)
-          await runtime.bots.update(prevChief.id, {
-            org: {
-              role: 'lead',
-              ...(prevChiefOrg.title ? { title: prevChiefOrg.title } : {}),
-              ...(prevChiefOrg.department ? { department: prevChiefOrg.department } : {}),
-              ...(Object.keys(prevChiefOrg.authority).length > 0
-                ? { authority: prevChiefOrg.authority }
-                : {}),
-              managerBotId: botId
-            }
+      if (prevChief && prevChief.id !== botId) {
+        prevChiefSnap = { botId: prevChief.id, org: prevChief.org ?? null }
+        await runtime.bots.update(prevChief.id, {
+          org: buildBotOrgRecord(normalizeBotOrg(prevChief), {
+            role: 'lead',
+            managerBotId: botId
           })
-        }
+        })
       }
       beforeJson = JSON.stringify({
         org: prev.org ?? null,
         ...(prevChiefSnap ? { prevChief: prevChiefSnap } : {})
       })
-      const saved = await runtime.bots.update(botId, { org: nextOrg })
+      await syncAffectedPelagoDepartmentChannels(runtime, [
+        prev.org?.departmentId,
+        saved.org?.departmentId
+      ])
       auditTargetId = saved.id
       afterJson = JSON.stringify({ org: saved.org ?? null })
       break
@@ -190,6 +204,18 @@ export async function applyApprovedPelagoProposal(
       break
     }
     default:
+      if (isDepartmentGovernanceAction(proposal.action)) {
+        const applied = await applyApprovedDepartmentProposal(
+          runtime,
+          proposal.action,
+          proposal.targetId,
+          payload
+        )
+        beforeJson = applied.beforeJson
+        afterJson = applied.afterJson
+        auditTargetId = applied.auditTargetId
+        break
+      }
       throw new InvalidArgumentError(`Cannot execute proposal action: ${proposal.action}`)
   }
 

@@ -23,7 +23,17 @@ export const PELAGO_ORG_OPS = [
   'hasSweepableDelegations',
   'touchDelegationActivity',
   'applyStartupGrace',
-  'listStallCandidates'
+  'listStallCandidates',
+  'listDepartments',
+  'getDepartment',
+  'upsertDepartment',
+  'deleteDepartment',
+  'clearDepartmentHeadBot',
+  'unlinkDepartmentGroup',
+  'listGroupMeta',
+  'getGroupMeta',
+  'upsertGroupMeta',
+  'deleteGroupMeta'
 ] as const satisfies readonly (keyof PelagoOrgStore)[]
 
 export type PelagoOrgOp = (typeof PELAGO_ORG_OPS)[number]

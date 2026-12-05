@@ -30,6 +30,7 @@ import { useAppStore } from '@/store/index'
 import type { Bot } from '../../../../shared/bot-types'
 import { folderWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
 import { normalizeBotOrg } from '../../../../shared/ztc-bots/pelago-org-tree'
+import { deduplicatedBotMeta, usePelagoOrgTerminology } from './pelago-org-display'
 
 export function PelagoTeamOrgNodeRow({
   bot,
@@ -54,6 +55,8 @@ export function PelagoTeamOrgNodeRow({
   const offline = useBotHostOffline(bot.hostId)
   const setWorkspaceUnreadByUser = useAppStore((s) => s.setWorkspaceUnreadByUser)
   const org = normalizeBotOrg(bot)
+  const terms = usePelagoOrgTerminology(undefined, bot.hostId)
+  const meta = deduplicatedBotMeta(bot, terms)
   const needsYou = readBotItemsNeedingOwner(bot) ?? 0
   const indentPx = Math.min(depth, 4) * 14
   const workspaceId = folderWorkspaceKey(bot.folderWorkspaceId)
@@ -117,9 +120,9 @@ export function PelagoTeamOrgNodeRow({
                   {bot.name}
                 </span>
               </span>
-              {org.title || org.department ? (
+              {meta.subtitle ? (
                 <span className="block truncate text-3xs text-muted-foreground">
-                  {[org.title, org.department].filter(Boolean).join(' · ')}
+                  {meta.subtitle}
                 </span>
               ) : null}
             </span>

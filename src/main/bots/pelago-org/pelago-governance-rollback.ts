@@ -9,6 +9,8 @@ import { InvalidArgumentError } from '../../runtime/rpc/core'
 import { botHomeFolder, localBotHomeFilesystem } from '../bot-home'
 import { writeZtcSharedDefaults } from '../ztc-shared/ztc-shared-defaults-and-skills'
 import { writeZtcSharedSoul } from '../ztc-shared/ztc-shared-bot-store'
+import { syncAffectedPelagoDepartmentChannels } from './pelago-department-channel-sync'
+import { isDepartmentGovernanceAction, rollbackDepartmentAudit } from './pelago-department-rollback'
 
 const inFlightRollbacks = new Set<string>()
 
@@ -82,14 +84,19 @@ export async function rollbackPelagoAuditRecord(
         if (!target) {
           throw new InvalidArgumentError(`Target bot no longer exists: ${audit.targetId}`)
         }
-        const prevOrg = (before.org ?? null) as PelagoBotOrg | null
-        await runtime.bots.update(audit.targetId, { org: prevOrg })
+        // Restore previous chief FIRST (managerBotId: null) so restoring target underneath it does not cycle.
         const prevChief = before.prevChief as
           | { botId?: string; org?: PelagoBotOrg | null }
           | undefined
         if (prevChief?.botId && runtime.bots.list().some((b) => b.id === prevChief.botId)) {
           await runtime.bots.update(prevChief.botId, { org: prevChief.org ?? null })
         }
+        const prevOrg = (before.org ?? null) as PelagoBotOrg | null
+        await runtime.bots.update(audit.targetId, { org: prevOrg })
+        await syncAffectedPelagoDepartmentChannels(runtime, [
+          target.org?.departmentId,
+          prevOrg?.departmentId
+        ])
         break
       }
       case 'bot.configure': {
@@ -125,6 +132,10 @@ export async function rollbackPelagoAuditRecord(
         break
       }
       default:
+        if (isDepartmentGovernanceAction(audit.action)) {
+          await rollbackDepartmentAudit(runtime, audit, before)
+          break
+        }
         throw new InvalidArgumentError(`Rollback is not supported for action "${audit.action}".`)
     }
 

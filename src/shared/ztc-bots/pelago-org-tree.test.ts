@@ -3,11 +3,10 @@ import { canIssuerDelegateGrant, effectiveBotAuthority } from './pelago-org-auth
 import {
   buildOrgTreeNodes,
   orgRelationBetween,
-  planOrphanPromotions,
   resolveDynamicOrgBotTarget,
-  validateBotOrgAssignment,
   type OrgBotLike
 } from './pelago-org-tree'
+import { planOrphanPromotions, validateBotOrgAssignment } from './pelago-org-tree-validation'
 
 const TEAM: OrgBotLike[] = [
   { id: 'chief', name: 'Chief', org: { role: 'chief', title: '幕僚长', managerBotId: null } },

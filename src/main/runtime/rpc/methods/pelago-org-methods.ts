@@ -1,4 +1,5 @@
 // RPC methods for Pelago Org Tree, Bot self-configuration of subordinates, Approval Proposals, and Audit Rollback.
+import { buildDepartmentTreeNodes } from '../../../../shared/ztc-bots/pelago-department-tree'
 import {
   PelagoAuditRollbackParams,
   PelagoOrgAssignParams,
@@ -9,9 +10,11 @@ import type { PelagoBotOrg } from '../../../../shared/ztc-bots/pelago-org-schema
 import {
   buildOrgTreeNodes,
   findChiefBot,
-  normalizeBotOrg,
-  validateBotOrgAssignment
+  normalizeBotOrg
 } from '../../../../shared/ztc-bots/pelago-org-tree'
+import { validateBotOrgAssignment } from '../../../../shared/ztc-bots/pelago-org-tree-validation'
+import { syncAffectedPelagoDepartmentChannels } from '../../../bots/pelago-org/pelago-department-channel-sync'
+import { buildBotOrgRecord } from '../../../bots/pelago-org/pelago-department-mutations'
 import {
   applyApprovedPelagoProposal,
   rollbackPelagoAuditRecord
@@ -19,6 +22,7 @@ import {
 import { authorizePelagoGovernance } from '../../../bots/pelago-org/pelago-governance-runtime-auth'
 import { readZtcSharedDefaults } from '../../../bots/ztc-shared/ztc-shared-defaults-and-skills'
 import { ownerOnly } from './bots-caller-gates'
+import { PELAGO_DEPARTMENT_METHODS } from './pelago-department-methods'
 import { PELAGO_CONFIGURE_BOT_METHOD } from './pelago-org-configure-method'
 import { defineMethod, InvalidArgumentError } from '../core'
 
@@ -29,17 +33,24 @@ export const PELAGO_ORG_METHODS = [
     params: PelagoOrgStateParams,
     handler: async (params, context) => {
       const bots = context.runtime.bots.list()
-      const [defaults, pendingProposals, recentAudits, delegations] = await Promise.all([
-        readZtcSharedDefaults(),
-        context.runtime.pelagoOrg.listProposals('pending', 50),
-        context.runtime.pelagoOrg.listAudits(params.auditLimit ?? 40),
-        context.runtime.pelagoOrg.listDelegations({
-          activeOnly: params.includeSettledDelegations ? false : undefined,
-          limit: params.delegationLimit ?? 60
-        })
-      ])
+      const [defaults, pendingProposals, recentAudits, delegations, departments, groupMeta] =
+        await Promise.all([
+          readZtcSharedDefaults(),
+          context.runtime.pelagoOrg.listProposals('pending', 50),
+          context.runtime.pelagoOrg.listAudits(params.auditLimit ?? 40),
+          context.runtime.pelagoOrg.listDelegations({
+            activeOnly: params.includeSettledDelegations ? false : undefined,
+            limit: params.delegationLimit ?? 60
+          }),
+          context.runtime.pelagoOrg.listDepartments(),
+          context.runtime.pelagoOrg.listGroupMeta()
+        ])
       return {
-        tree: buildOrgTreeNodes(bots),
+        tree: buildOrgTreeNodes(bots, departments),
+        departments,
+        departmentTree: buildDepartmentTreeNodes(departments, bots),
+        groupMeta,
+        orgTerminology: defaults.orgTerminology,
         governancePolicy: defaults.governancePolicy,
         defaultDelegationTimeoutMinutes: defaults.defaultDelegationTimeoutMinutes,
         chiefGroupTriage: defaults.chiefGroupTriage,
@@ -60,6 +71,19 @@ export const PELAGO_ORG_METHODS = [
       if (!target) {
         throw new InvalidArgumentError(`Bot not found: ${params.botId}`)
       }
+      const departments = await context.runtime.pelagoOrg.listDepartments()
+      let resolvedDeptName = params.department
+      if (params.departmentId !== undefined) {
+        if (params.departmentId === null) {
+          resolvedDeptName = null
+        } else {
+          const foundDept = departments.find((entry) => entry.deptId === params.departmentId)
+          if (!foundDept) {
+            throw new InvalidArgumentError(`Department not found: ${params.departmentId}`)
+          }
+          resolvedDeptName = foundDept.name
+        }
+      }
       const prevOrg = normalizeBotOrg(target)
       const nextRole = params.role ?? prevOrg.role
       const nextManagerBotId =
@@ -68,46 +92,37 @@ export const PELAGO_ORG_METHODS = [
           : params.managerBotId !== undefined
             ? params.managerBotId
             : prevOrg.managerBotId
-      const nextOrg: PelagoBotOrg = {
+      const nextOrg: PelagoBotOrg = buildBotOrgRecord(prevOrg, {
         role: nextRole,
-        ...(params.title !== undefined
-          ? params.title
-            ? { title: params.title }
-            : {}
-          : prevOrg.title
-            ? { title: prevOrg.title }
-            : {}),
-        ...(params.department !== undefined
-          ? params.department
-            ? { department: params.department }
-            : {}
-          : prevOrg.department
-            ? { department: prevOrg.department }
-            : {}),
+        ...(params.title !== undefined ? { title: params.title || null } : {}),
+        ...(params.level !== undefined ? { level: params.level || null } : {}),
+        ...(resolvedDeptName !== undefined ? { department: resolvedDeptName || null } : {}),
+        ...(params.departmentId !== undefined ? { departmentId: params.departmentId } : {}),
         managerBotId: nextManagerBotId,
-        ...(params.authority !== undefined
-          ? params.authority
-            ? { authority: params.authority }
-            : {}
-          : Object.keys(prevOrg.authority).length > 0
-            ? { authority: prevOrg.authority }
-            : {})
-      }
+        ...(params.authority !== undefined ? { authority: params.authority } : {})
+      })
 
-      const check = validateBotOrgAssignment(bots, target.id, nextOrg)
+      const check = validateBotOrgAssignment(bots, target.id, nextOrg, departments)
       if (!check.ok) {
         throw new InvalidArgumentError(check.message)
       }
 
       // Promoting to chief or changing any explicit per-bot authority override is strictly Owner-only.
       const touchesPrivilegePolicy = params.role === 'chief' || params.authority !== undefined
+      const touchesDepartment =
+        (params.departmentId !== undefined && params.departmentId !== prevOrg.departmentId) ||
+        (params.department !== undefined && (params.department || null) !== prevOrg.department)
+      const targetIsLeadOrDeptHead =
+        prevOrg.role === 'lead' || departments.some((entry) => entry.headBotId === target.id)
 
       const gate = await authorizePelagoGovernance(context, params, {
         action: 'bot.org.assign',
         targetBotId: target.id,
         touchesPrivilegePolicy,
-        proposedRole: nextRole,
-        proposedManagerBotId: nextManagerBotId
+        touchesDepartment,
+        targetIsLeadOrDeptHead,
+        ...(params.role !== undefined ? { proposedRole: nextRole } : {}),
+        ...(params.managerBotId !== undefined ? { proposedManagerBotId: nextManagerBotId } : {})
       })
 
       if (gate.verdict === 'propose') {
@@ -129,28 +144,24 @@ export const PELAGO_ORG_METHODS = [
         return { pendingApproval: true, proposal }
       }
 
-      // Single-Chief convention: when promoting a new chief, demote previous chief to lead (default true).
-      let demotedChiefSnapshot: { botId: string; org: PelagoBotOrg | null } | null = null
-      if (nextOrg.role === 'chief' && params.demoteExistingChief !== false) {
-        const prevChief = findChiefBot(bots)
-        if (prevChief && prevChief.id !== target.id) {
-          demotedChiefSnapshot = { botId: prevChief.id, org: prevChief.org ?? null }
-          const prevChiefOrg = normalizeBotOrg(prevChief)
-          await context.runtime.bots.update(prevChief.id, {
-            org: {
-              role: 'lead',
-              ...(prevChiefOrg.title ? { title: prevChiefOrg.title } : {}),
-              ...(prevChiefOrg.department ? { department: prevChiefOrg.department } : {}),
-              ...(Object.keys(prevChiefOrg.authority).length > 0
-                ? { authority: prevChiefOrg.authority }
-                : {}),
-              managerBotId: target.id
-            }
-          })
-        }
-      }
-
+      // Detach/promote target FIRST so demoting previous chief under target never trips cycle validation.
+      const prevChief =
+        nextOrg.role === 'chief' && params.demoteExistingChief !== false ? findChiefBot(bots) : null
       const bot = await context.runtime.bots.update(target.id, { org: nextOrg })
+      let demotedChiefSnapshot: { botId: string; org: PelagoBotOrg | null } | null = null
+      if (prevChief && prevChief.id !== target.id) {
+        demotedChiefSnapshot = { botId: prevChief.id, org: prevChief.org ?? null }
+        await context.runtime.bots.update(prevChief.id, {
+          org: buildBotOrgRecord(normalizeBotOrg(prevChief), {
+            role: 'lead',
+            managerBotId: target.id
+          })
+        })
+      }
+      await syncAffectedPelagoDepartmentChannels(context.runtime, [
+        prevOrg.departmentId,
+        bot.org?.departmentId
+      ])
       await context.runtime.pelagoOrg.recordAudit({
         actorKind: gate.actorKind,
         actorBotId: gate.actorBot?.id ?? null,
@@ -172,6 +183,7 @@ export const PELAGO_ORG_METHODS = [
   }),
 
   PELAGO_CONFIGURE_BOT_METHOD,
+  ...PELAGO_DEPARTMENT_METHODS,
 
   defineMethod({
     name: 'bots.org.proposals.decide',

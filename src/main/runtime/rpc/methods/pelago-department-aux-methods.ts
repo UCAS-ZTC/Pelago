@@ -1,0 +1,175 @@
+// Shared proposal/audit helpers and RPC methods for Pelago Department Memory & Group-Channel Metadata.
+import {
+  PelagoDepartmentMemoryGetParams,
+  PelagoDepartmentMemorySaveParams,
+  PelagoGroupMetaSetParams
+} from '../../../../shared/ztc-bots/pelago-department-schema'
+import type { PelagoGovernanceAction } from '../../../../shared/ztc-bots/pelago-governance-contract'
+import { runtimeBotGroups } from '../../../bots/bot-group-runtime'
+import {
+  readPelagoDepartmentMemory,
+  writePelagoDepartmentMemory
+} from '../../../bots/pelago-org/pelago-department-memory'
+import { authorizePelagoGovernance } from '../../../bots/pelago-org/pelago-governance-runtime-auth'
+import type { OrcaRuntimeService } from '../../orca-runtime'
+import { defineMethod, InvalidArgumentError } from '../core'
+
+export type DeptGate = Awaited<ReturnType<typeof authorizePelagoGovernance>>
+export type BotDeptGate = Extract<DeptGate, { actorKind: 'bot' }>
+
+/** Strips live bot caller auth tokens before persisting a proposal payload to SQLite. */
+export function stripPelagoCaller<
+  T extends { callerSessionId?: string; botToken?: string; reason?: string }
+>(params: T): Omit<T, 'callerSessionId' | 'botToken' | 'reason'> {
+  const { callerSessionId: _s, botToken: _t, reason: _r, ...safe } = params
+  return safe
+}
+
+export const queueDepartmentProposal = (
+  runtime: OrcaRuntimeService,
+  gate: BotDeptGate,
+  action: PelagoGovernanceAction,
+  targetId: string,
+  summary: string,
+  reason: string | undefined,
+  payload: unknown
+) =>
+  runtime.pelagoOrg
+    .createProposal({
+      actorBotId: gate.actorBot.id,
+      actorBotName: gate.actorBot.name,
+      authorizedByBotId: gate.authorizedByBotId,
+      delegationId: gate.delegationId,
+      action,
+      targetId,
+      summary,
+      reason: reason ?? null,
+      payloadJson: JSON.stringify(payload)
+    })
+    .then((proposal) => ({ pendingApproval: true as const, proposal }))
+
+export const recordDepartmentAudit = (
+  runtime: OrcaRuntimeService,
+  gate: DeptGate,
+  action: PelagoGovernanceAction,
+  targetId: string,
+  summary: string,
+  reason: string | undefined,
+  before: unknown,
+  after: unknown
+) =>
+  runtime.pelagoOrg.recordAudit({
+    actorKind: gate.actorKind,
+    actorBotId: gate.actorBot?.id ?? null,
+    actorBotName: gate.actorBot?.name ?? null,
+    authorizedByBotId: gate.authorizedByBotId,
+    delegationId: gate.delegationId,
+    action,
+    targetId,
+    summary,
+    reason: reason ?? null,
+    beforeJson: JSON.stringify(before),
+    afterJson: JSON.stringify(after)
+  })
+
+export const PELAGO_DEPARTMENT_AUX_METHODS = [
+  defineMethod({
+    name: 'bots.org.groupMeta.set',
+    permission: 'workspace',
+    params: PelagoGroupMetaSetParams,
+    handler: async (params, context) => {
+      if (
+        context.runtime.bots.enabled() &&
+        !runtimeBotGroups(context.runtime)
+          .store.listing()
+          .some((group) => group.id === params.groupId)
+      ) {
+        throw new InvalidArgumentError(`Channel/group not found: ${params.groupId}`)
+      }
+      if (
+        params.leaderBotId &&
+        !context.runtime.bots.list().some((bot) => bot.id === params.leaderBotId)
+      ) {
+        throw new InvalidArgumentError(`Leader bot not found: ${params.leaderBotId}`)
+      }
+      const gate = await authorizePelagoGovernance(context, params, { action: 'group_meta.set' })
+      const clean = stripPelagoCaller(params)
+      if (gate.verdict === 'propose') {
+        return queueDepartmentProposal(
+          context.runtime,
+          gate,
+          'group_meta.set',
+          params.groupId,
+          `Update channel metadata for ${params.groupId}`,
+          params.reason,
+          clean
+        )
+      }
+      const before = await context.runtime.pelagoOrg.getGroupMeta(params.groupId)
+      const groupMeta = await context.runtime.pelagoOrg.upsertGroupMeta(clean)
+      await recordDepartmentAudit(
+        context.runtime,
+        gate,
+        'group_meta.set',
+        params.groupId,
+        `Updated channel type/leader for ${params.groupId}`,
+        params.reason,
+        { groupMeta: before },
+        { groupMeta }
+      )
+      return { groupMeta }
+    }
+  }),
+
+  defineMethod({
+    name: 'bots.org.departments.memory.get',
+    permission: 'workspace',
+    params: PelagoDepartmentMemoryGetParams,
+    handler: async (params, context) => {
+      if (!(await context.runtime.pelagoOrg.getDepartment(params.deptId))) {
+        throw new InvalidArgumentError(`Department not found: ${params.deptId}`)
+      }
+      return { deptId: params.deptId, text: await readPelagoDepartmentMemory(params.deptId) }
+    }
+  }),
+
+  defineMethod({
+    name: 'bots.org.departments.memory.save',
+    permission: 'workspace',
+    params: PelagoDepartmentMemorySaveParams,
+    handler: async (params, context) => {
+      const dept = await context.runtime.pelagoOrg.getDepartment(params.deptId)
+      if (!dept) {
+        throw new InvalidArgumentError(`Department not found: ${params.deptId}`)
+      }
+      const gate = await authorizePelagoGovernance(context, params, {
+        action: 'department.memory.set',
+        targetDepartmentId: params.deptId
+      })
+      if (gate.verdict === 'propose') {
+        return queueDepartmentProposal(
+          context.runtime,
+          gate,
+          'department.memory.set',
+          params.deptId,
+          `Update department MEMORY.md for "${dept.name}"`,
+          params.reason,
+          { deptId: params.deptId, text: params.text }
+        )
+      }
+      const prev = await readPelagoDepartmentMemory(params.deptId)
+      const text = await writePelagoDepartmentMemory(params.deptId, params.text)
+      await recordDepartmentAudit(
+        context.runtime,
+        gate,
+        'department.memory.set',
+        params.deptId,
+        `Updated department MEMORY.md for "${dept.name}"`,
+        params.reason,
+        { deptId: params.deptId, text: prev },
+        { deptId: params.deptId, text }
+      )
+      return { deptId: params.deptId, text }
+    }
+  })
+] as const

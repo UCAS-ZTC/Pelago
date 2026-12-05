@@ -54,7 +54,9 @@ export const PelagoBotOrgSchema = lazyZodSchema(() =>
   z.object({
     role: z.enum(PELAGO_ORG_ROLES).optional().catch('member'),
     title: z.string().trim().max(48).optional().catch(undefined),
+    level: z.string().trim().max(16).optional().catch(undefined),
     department: z.string().trim().max(48).optional().catch(undefined),
+    departmentId: z.string().trim().min(1).max(48).nullable().optional().catch(null),
     managerBotId: z.string().min(1).nullable().optional().catch(null),
     authority: PelagoBotAuthoritySchema.optional().catch(undefined)
   })

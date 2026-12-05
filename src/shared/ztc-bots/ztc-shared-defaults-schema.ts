@@ -8,6 +8,12 @@ import {
   PELAGO_GOVERNANCE_POLICIES
 } from './pelago-org-schema'
 import { pelagoBotCallerFields } from './pelago-governance-contract'
+import {
+  DEFAULT_PELAGO_ORG_TERMINOLOGY_PRESET,
+  PelagoOrgTerminologyInputSchema,
+  PelagoOrgTerminologySchema,
+  type PelagoOrgTerminology
+} from './pelago-org-terminology'
 
 export const ZtcSharedBotDefaultsSchema = lazyZodSchema(() =>
   z.object({
@@ -31,7 +37,8 @@ export const ZtcSharedBotDefaultsSchema = lazyZodSchema(() =>
     injectTeamRoster: z.boolean().optional().catch(undefined),
     governancePolicy: z.enum(PELAGO_GOVERNANCE_POLICIES).optional().catch(undefined),
     defaultDelegationTimeoutMinutes: z.number().int().min(1).max(1440).optional().catch(undefined),
-    chiefGroupTriage: z.boolean().optional().catch(undefined)
+    chiefGroupTriage: z.boolean().optional().catch(undefined),
+    orgTerminology: PelagoOrgTerminologySchema.optional().catch(undefined)
   })
 )
 
@@ -52,7 +59,9 @@ export const DEFAULT_ZTC_SHARED_BOT_DEFAULTS: Required<
     | 'chiefGroupTriage'
   >
 > &
-  Pick<ZtcSharedBotDefaults, 'defaultAgent' | 'defaultPermissionMode' | 'defaultSkillProjects'> = {
+  Pick<ZtcSharedBotDefaults, 'defaultAgent' | 'defaultPermissionMode' | 'defaultSkillProjects'> & {
+    orgTerminology: PelagoOrgTerminology
+  } = {
   defaultAgent: null,
   defaultPermissionMode: null,
   defaultSkillProjects: [],
@@ -65,7 +74,8 @@ export const DEFAULT_ZTC_SHARED_BOT_DEFAULTS: Required<
   injectTeamRoster: true,
   governancePolicy: 'balanced',
   defaultDelegationTimeoutMinutes: PELAGO_DEFAULT_DELEGATION_TIMEOUT_MINUTES,
-  chiefGroupTriage: true
+  chiefGroupTriage: true,
+  orgTerminology: { preset: DEFAULT_PELAGO_ORG_TERMINOLOGY_PRESET }
 }
 
 export type ZtcSharedSkillSummary = {
@@ -89,7 +99,8 @@ export const ZtcSharedBotDefaultsInputSchema = lazyZodSchema(() =>
     injectTeamRoster: z.boolean().optional(),
     governancePolicy: z.enum(PELAGO_GOVERNANCE_POLICIES).optional(),
     defaultDelegationTimeoutMinutes: z.number().int().min(1).max(1440).optional(),
-    chiefGroupTriage: z.boolean().optional()
+    chiefGroupTriage: z.boolean().optional(),
+    orgTerminology: PelagoOrgTerminologyInputSchema.optional()
   })
 )
 

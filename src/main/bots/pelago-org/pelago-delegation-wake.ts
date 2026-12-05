@@ -4,6 +4,7 @@ import type {
   PelagoDelegationRecord,
   PelagoDelegationStatus
 } from '../../../shared/ztc-bots/pelago-delegation-contract'
+import type { PelagoDepartmentRecord } from '../../../shared/ztc-bots/pelago-department-schema'
 import { resolveEscalationTargetBot } from '../../../shared/ztc-bots/pelago-org-tree'
 import {
   buildPelagoBatchCompletePrompt,
@@ -27,7 +28,8 @@ export const RECOVERABLE_DELEGATION_STATUSES: readonly PelagoDelegationStatus[] 
 /** Resolves the live superior bot AND safe target sessionId (never forwards a deleted/paused issuer's sessionId). */
 export function resolveSuperiorTargetForDelegation(
   bots: readonly Bot[],
-  delegation: PelagoDelegationRecord
+  delegation: PelagoDelegationRecord,
+  departments?: readonly PelagoDepartmentRecord[]
 ): { bot: Bot | null; sessionId: string | null } {
   // Human Owner dispatched directly: UI & event stream notify the owner, never reroute to a subordinate bot.
   if (!delegation.issuerBotId) {
@@ -39,8 +41,8 @@ export function resolveSuperiorTargetForDelegation(
   }
   // Issuer was paused or deleted: escalate upward without passing the dead issuer's sessionId.
   const fallback =
-    (issuer ? resolveEscalationTargetBot(bots, issuer.id) : null) ??
-    resolveEscalationTargetBot(bots, delegation.assigneeBotId)
+    (issuer ? resolveEscalationTargetBot(bots, issuer.id, departments) : null) ??
+    resolveEscalationTargetBot(bots, delegation.assigneeBotId, departments)
   return { bot: fallback, sessionId: null }
 }
 
@@ -51,7 +53,8 @@ export async function wakeDelegationSuperior(
   detail: string
 ): Promise<void> {
   const bots = deps.listBots()
-  const target = resolveSuperiorTargetForDelegation(bots, delegation)
+  const departments = deps.listDepartments ? await deps.listDepartments() : undefined
+  const target = resolveSuperiorTargetForDelegation(bots, delegation, departments)
   if (!target.bot) {
     return
   }
@@ -107,7 +110,8 @@ export async function notifyBatchBarrierIfComplete(
     }
   })
   const bots = deps.listBots()
-  const target = resolveSuperiorTargetForDelegation(bots, delegation)
+  const departments = deps.listDepartments ? await deps.listDepartments() : undefined
+  const target = resolveSuperiorTargetForDelegation(bots, delegation, departments)
   if (!target.bot) {
     return true
   }

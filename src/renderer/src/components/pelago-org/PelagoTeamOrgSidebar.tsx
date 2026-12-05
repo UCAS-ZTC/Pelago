@@ -38,6 +38,7 @@ import {
   togglePelagoBotSidebarHidden,
   usePelagoHiddenBotKeys
 } from './pelago-hidden-bots-store'
+import type { PelagoOrgStateSnapshot } from './pelago-org-client'
 import { PelagoBotConfigSheet } from './PelagoBotConfigSheet'
 import { PelagoTeamOrgNodeRow } from './PelagoTeamOrgNodeRow'
 import { PelagoTeamSidebarGroupsSection } from './PelagoTeamSidebarGroupsSection'
@@ -76,12 +77,14 @@ function flattenOrgTree(
 export function PelagoTeamOrgSidebar({
   hostId,
   bots,
+  orgState,
   variant = 'embedded',
   headerAccessory,
   onNavigateTeamSection
 }: {
   hostId: ExecutionHostId
   bots: readonly Bot[]
+  orgState?: PelagoOrgStateSnapshot | null
   /** 'embedded' renders beside ZtcDashboardPage Team tabs; 'sidebar' fills the left sidebar column during Bot chat. */
   variant?: 'embedded' | 'sidebar'
   headerAccessory?: React.ReactNode
@@ -157,9 +160,9 @@ export function PelagoTeamOrgSidebar({
     }
     const botById = new Map(visibleBots.map((bot) => [bot.id, bot]))
     const out: FlattenedTreeRow[] = []
-    flattenOrgTree(buildOrgTreeNodes(visibleBots), botById, out)
+    flattenOrgTree(buildOrgTreeNodes(visibleBots, orgState?.departments), botById, out)
     return out
-  }, [normalizedQuery, viewMode, visibleBots])
+  }, [normalizedQuery, orgState?.departments, viewMode, visibleBots])
 
   const configBot = useMemo(
     () => (configBotKey ? (bots.find((b) => botRefKey(b) === configBotKey) ?? null) : null),

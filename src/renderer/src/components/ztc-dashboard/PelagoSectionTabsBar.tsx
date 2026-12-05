@@ -16,7 +16,7 @@ export function PelagoSectionTabsBar({
 }): React.JSX.Element {
   const t = useTranslate()
   return (
-    <div className="flex flex-wrap items-center gap-1">
+    <div className="flex w-max flex-nowrap items-center gap-1">
       <Button
         size="toolbar"
         variant={section === 'org' ? 'secondary' : 'ghost'}

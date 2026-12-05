@@ -63,14 +63,11 @@ export async function sendBotGroupMessage(
     }
     const bots = requireGroupBots(
       groups,
-      group.members.map((member) => member.botId)
+      group.members.map((m) => m.botId)
     )
     const requestedImages = input.images ?? []
-    const audience = await resolvePelagoGroupAudience(
-      stripSentImagePromptMarkers(input.text, requestedImages.length),
-      group,
-      bots
-    )
+    const text = stripSentImagePromptMarkers(input.text, requestedImages.length)
+    const audience = await resolvePelagoGroupAudience(text, group, bots, groups.runtime.pelagoOrg)
     if (requestedImages.length > 0 || hasAttachmentStoreReference(input.text)) {
       await groups.runtime.ensureStructuredAgentSessionHost().catch(() => undefined)
     }
