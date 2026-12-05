@@ -13,7 +13,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/UCAS-ZTC/Pelago/releases/latest"><img src="https://img.shields.io/badge/Pelago-v0.0.3-0ea5e9?style=flat-square" alt="Pelago v0.0.3" /></a>
+  <a href="https://github.com/UCAS-ZTC/Pelago/releases/latest"><img src="https://img.shields.io/badge/Pelago-v0.0.4-0ea5e9?style=flat-square" alt="Pelago v0.0.4" /></a>
   <a href="https://github.com/stablyai/orca/releases/tag/v1.4.290"><img src="https://img.shields.io/badge/Upstream%20Base-Orca%20v1.4.290-6366f1?style=flat-square" alt="Upstream Base: Orca v1.4.290" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-10b981?style=flat-square" alt="License: MIT" /></a>
   <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-475569?style=flat-square" alt="Supported platforms: Windows, macOS, and Linux" />
@@ -122,6 +122,14 @@ flowchart TD
 - **「群聊」升级为「部门 / 小组频道」**：正式部门满 2 人自动激活并同步关联频道（支持 `主管首答分流`），跨部门「专项小组」支持自定义类型徽章、指定首答负责人与 **一键原子转为正式部门**。
 - **部门级独立记忆、3 套一键 AI 公司蓝图与交付效率态势卡**：支持每个部门隔离维护 `~/.orca/bots/_departments/<deptId>/MEMORY.md`（共享中心与部门抽屉双入口）；「玩法与上手」内置 **一人自媒体公司 / 独立软件工作室 / 科研实验团队** 3 套幂等一键架构蓝图；总控台与架构页提供纯 SVG 部门交付效率与自动收割率实时汇总卡。
 
+### 7. 模型无关员工：无损跨源切换、自主选模与 FinOps 成本治理（Pelago `v0.0.4`）
+
+- **全 23 类 Agent 无损跨源模型切换**：任意员工 Bot 在 Gemini / OpenCode / Claude / Codex 等 23 种模型来源间就地切换时，完整保留 Home Chat 与部门/小组频道的对话历史；内置 LRU-4 `providerHandlePool` 原生会话句柄池、**Tier 1 增量续接（Delta Resume）**、改动文件与 `MEMORY.md` / `SOUL.md` 锚点守护，以及按来源记住专属参数的 `launchByAgent`。支持一键导入旧对话历史上下文（`bots.chat.mergeContext`）。
+- **逐条消息模型归属与内联切换器**：每条 AI 回复持久化标注来源/模型/层级/路由原因（含交互式切换分割线 Popover 查看脱敏移交摘要与改动文件），输入框内联切换器支持 **仅下一轮 / 当前会话 / 设为默认** 三档作用域，同步适配桌面端与移动端。
+- **用户可配模型分级与专长注册表**：共享中心新增 **「模型分级与路由」** 面板（默认内置 Layer 0 启发式 + 主人可编辑 Layer 1 覆盖规则），支持自定义 **便宜（economy）/ 均衡（balanced）/ 前沿（frontier）/ 排除（excluded）** 分级、8 类专长标签（`coding` / `debugging` / `reasoning` / `writing` / `long_context` / `vision` / `speed` / `tool_use`）、订阅配额权重 / API 单价 / 本地免费计费语义、防 ReDoS 通配符规则（如 `opencode::ollama/*`）与 JSON 导入导出；所有写操作严格强制 `ownerOnly` 防越权。
+- **Bot 自主按任务选模（Model-as-a-Tool）**：新增 `orca bot model catalog / route / run / switch` CLI 与 `orca bot dispatch --tier/--specialty`；支持保留主对话 KV Prompt Cache 的 **并行隔离子任务**（`maxDepth=2`、单 Bot 并发上限 `3`、失败单步升级、外部消息 `externalMaxTier` 封顶、非主人跨源权限降级）。
+- **Tier 3 滚动语义检查点、自动限流故障切换与纯 SVG FinOps 看板**：长对话跨源切换自动通过隔离无工具 CLI 生成带脱敏与 SQLite WAL 缓存的语义检查点（12s 超时无缝降级 Tier 2）；遭遇 HTTP 429 / 配额限流时自动跨源无损故障切换（15 分钟最多 2 次，历史失败源串联防乒乓）；`~/.orca/bots/_shared/pelago-model-ledger.sqlite` 严格区分 **实测（Measured）/ 估算（Estimated）/ 免费（Free）** 成本与订阅配额权重，在组织面板提供纯内联 `<svg>` 成本/层级/节省率看板，并支持部门与单 Bot 级软/硬预算护栏（触达硬上限自动 fail-closed 锁至便宜档）。
+
 ---
 
 ## 版本体系说明
@@ -130,7 +138,7 @@ Pelago 采用**双层版本标识**（类似基于 Android 演进的桌面/手�
 
 | 版本类型 | 当前版本 | 作用说明 |
 | --- | --- | --- |
-| **公开版本号（Public Version）** | **`v0.0.3`** | Pelago 对外发布与自动更新的语义化版本号（`vMAJOR.MINOR.PATCH`），用于 GitHub Releases、安装包与版本升级判断；每 10 个小版本进位升级一次次版本号（如 `v0.0.1` → `v0.0.2` → … → `v0.0.9` → `v0.1.0`） |
+| **公开版本号（Public Version）** | **`v0.0.4`** | Pelago 对外发布与自动更新的语义化版本号（`vMAJOR.MINOR.PATCH`），用于 GitHub Releases、安装包与版本升级判断；每 10 个小版本进位升级一次次版本号（如 `v0.0.1` → `v0.0.2` → … → `v0.0.9` → `v0.1.0`） |
 | **上游基线版本（Upstream Base）** | **`Orca v1.4.290`** | Pelago 当前构建所基于的 [`stablyai/orca`](https://github.com/stablyai/orca) 稳定基线，在「设置 → 通用 → Pelago 版本与更新」、系统「关于」弹窗及插件兼容层（自动对齐至 `1.4.290`）中完整呈现 |
 
 ---
@@ -140,8 +148,8 @@ Pelago 采用**双层版本标识**（类似基于 Android 演进的桌面/手�
 ### 方式一：直接安装桌面端（Windows 推荐）
 
 1. 前往 [**Pelago Releases**](https://github.com/UCAS-ZTC/Pelago/releases/latest) 下载最新 `orca-windows-setup.exe`。
-2. 双击运行安装即可启动 **Pelago v0.0.3**（已有 `~/.orca` 本地数据与配置自动保留）。
-3. 后续发布新版本（如 `v0.0.4` / `v0.1.0`）时，应用内「设置 → 通用 → Pelago 版本与更新」将自动检测并支持一键升级。
+2. 双击运行安装即可启动 **Pelago v0.0.4**（已有 `~/.orca` 本地数据与配置自动保留）。
+3. 后续发布新版本（如 `v0.0.5` / `v0.1.0`）时，应用内「设置 → 通用 → Pelago 版本与更新」将自动检测并支持一键升级。
 
 ### 方式二：从源码运行开发态
 
