@@ -6,7 +6,7 @@ import { useHelpMenuController } from '@/components/sidebar/chrome/help-menu-con
 import { useSetupGuideProgressSnapshot } from '@/components/setup-guide/setup-guide-progress-snapshot'
 import { nextAppRailFocusIndex } from './app-rail-roving-focus'
 import { WORKSPACE_LIST_REGION_ID } from './app-rail-layout'
-import { activateListRailItem, navigateFromRail } from './app-rail-navigation'
+import { navigateFromRail } from './app-rail-navigation'
 import { decodeRailListState, selectRailListState } from './app-rail-list-state'
 import {
   APP_RAIL_ICON_SIZE,
@@ -24,6 +24,8 @@ import { railItemOwningFocus } from './app-rail-focus-ownership'
 import { useWorkspaceListRegionPresent } from './workspace-list-region-presence'
 import { getTitlebarSidebarToggle } from '@/app-shell/chrome/titlebar-sidebar-toggle-ref'
 import type { ZtcDashboardSection } from '@/store/slices/ui/ui-slice-contract-core'
+import { useActiveTeamChatHostId } from '@/components/pelago-org/PelagoTeamChatSidebarSlot'
+import { openCodeWorkspaceFromRail } from './pelago-code-workspace-switch'
 
 const PELAGO_RAIL_ITEMS: readonly AppRailItemId[] = [
   'pelago-home',
@@ -46,6 +48,7 @@ export function AppRail({
   const { listShowsWorkspaces } = decodeRailListState(useAppStore(selectRailListState))
   const activeView = useAppStore((s) => s.activeView)
   const ztcSection = useAppStore((s) => s.ztcDashboardSection)
+  const isBotWorkspaceActive = useActiveTeamChatHostId() !== null
   const listRegionPresent = useWorkspaceListRegionPresent()
   const attention = usePelagoRailAttention()
   const setupProgress = useSetupGuideProgressSnapshot()
@@ -62,10 +65,13 @@ export function AppRail({
 
   const homeActive = activeView === 'ztc-dashboard' && ztcSection === 'cards'
   const teamActive =
-    activeView === 'ztc-dashboard' &&
-    (ztcSection === 'org' || ztcSection === 'shared' || ztcSection === 'guide')
+    (activeView === 'ztc-dashboard' &&
+      (ztcSection === 'org' || ztcSection === 'shared' || ztcSection === 'guide')) ||
+    (activeView === 'terminal' && isBotWorkspaceActive)
   const codeActive =
-    activeView === 'terminal' || activeView === 'tasks' || activeView === 'artifacts'
+    (activeView === 'terminal' && !isBotWorkspaceActive) ||
+    activeView === 'tasks' ||
+    activeView === 'artifacts'
   const hubActive =
     (activeView === 'ztc-dashboard' && ztcSection === 'events') ||
     activeView === 'automations' ||
@@ -220,14 +226,14 @@ export function AppRail({
               label={t('ztc.rail.codeFull', 'Code & Workspaces')}
               shortLabel={t('ztc.rail.code', 'Code')}
               active={codeActive}
-              aria-expanded={listShowsWorkspaces ? listVisible : undefined}
+              aria-expanded={listShowsWorkspaces && !isBotWorkspaceActive ? listVisible : undefined}
               aria-controls={
-                listShowsWorkspaces && listRegionPresent ? WORKSPACE_LIST_REGION_ID : undefined
+                listShowsWorkspaces && !isBotWorkspaceActive && listRegionPresent
+                  ? WORKSPACE_LIST_REGION_ID
+                  : undefined
               }
               tabStop={tabStopItem === 'workspaces'}
-              onClick={() =>
-                navigateFromRail(() => activateListRailItem(useAppStore, 'workspaces'))
-              }
+              onClick={() => navigateFromRail(() => openCodeWorkspaceFromRail(useAppStore))}
             />
           </RailItem>
 

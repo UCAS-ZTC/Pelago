@@ -815,13 +815,54 @@
       }
     },
     "team": {
-      "title": "团队与组织治理"
+      "title": "团队与组织治理",
+      "sidebar": {
+        "aria": "Bot 团队组织树侧栏",
+        "title": "Bot 团队",
+        "viewTree": "组织树视图",
+        "viewList": "平铺列表视图",
+        "quickOrg": "组织",
+        "quickShared": "共享",
+        "quickPlaybooks": "玩法",
+        "searchPlaceholder": "筛选 Bot 或群聊…",
+        "emptyTitle": "尚未创建 Bot",
+        "emptyDesc": "创建你的幕僚长，或从模板市场一键装配专业角色。",
+        "noMatches": "没有匹配的 Bot",
+        "groupsHeading": "群聊",
+        "newGroup": "新建群聊",
+        "noGroups": "暂无群聊",
+        "openGroupFailed": "暂时无法打开该群聊。",
+        "hiddenActive": "后台静默运行中 ({{count}})",
+        "configureBot": "配置此 Bot",
+        "configureBotNamed": "配置「{{name}}」",
+        "unhideBot": "恢复显示到团队列表",
+        "unhideBotNamed": "将「{{name}}」恢复显示到团队列表",
+        "hideActiveBot": "在侧栏隐藏（保持后台运行）",
+        "hideActiveBotNamed": "在侧栏隐藏「{{name}}」（保持后台运行）"
+      }
     },
     "code": {
       "tabs": {
         "workbench": "返回工作台",
         "externalTasks": "外部任务",
         "artifacts": "产出物"
+      },
+      "mode": {
+        "aria": "项目侧栏布局模式",
+        "simple": "简洁",
+        "pro": "Worktree 树"
+      },
+      "simple": {
+        "openWorkspace": "打开工作区",
+        "untitledChat": "Agent 对话",
+        "untitledTerminal": "终端会话",
+        "newSession": "新建会话",
+        "newSessionIn": "在「{{name}}」中新建会话",
+        "newWorktree": "新建 Git Worktree",
+        "newWorktreeIn": "在「{{name}}」中新建 Git Worktree",
+        "createFirstWorkspace": "启动工作区",
+        "emptyTitle": "尚未添加项目",
+        "emptyDesc": "添加本地文件夹或 Git 仓库，立即开始多会话 AI 编码。"
       }
     },
     "hub": {
@@ -857,6 +898,8 @@
       "openArtifactsDesc": "浏览各工作区生成的报告、文件与交付物。",
       "openMobileTitle": "打开手机伴侣配对",
       "openMobileDesc": "配对并连接 Pelago 手机伴侣客户端。",
+      "toggleCodeModeTitle": "切换工程侧栏模式（简洁 / Worktree 树）",
+      "toggleCodeModeDesc": "在「项目 → 会话」扁平视图与多 Worktree 专业树之间一键切换。",
       "openDiskSpaceTitle": "打开工作区磁盘空间管理",
       "openDiskSpaceDesc": "查看并清理工作区与 Git Worktree 占用的磁盘空间。"
     }

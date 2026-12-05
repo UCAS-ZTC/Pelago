@@ -815,13 +815,54 @@
       }
     },
     "team": {
-      "title": "團隊與組織治理"
+      "title": "團隊與組織治理",
+      "sidebar": {
+        "aria": "Bot 團隊組織樹側欄",
+        "title": "Bot 團隊",
+        "viewTree": "組織樹檢視",
+        "viewList": "清單檢視",
+        "quickOrg": "組織",
+        "quickShared": "共享",
+        "quickPlaybooks": "玩法",
+        "searchPlaceholder": "篩選 Bot 或群聊…",
+        "emptyTitle": "尚未建立 Bot",
+        "emptyDesc": "建立你的幕僚長，或從範本市場一鍵裝配專業角色。",
+        "noMatches": "沒有符合的 Bot",
+        "groupsHeading": "群聊",
+        "newGroup": "新增群聊",
+        "noGroups": "暫無群聊",
+        "openGroupFailed": "暫時無法開啟該群聊。",
+        "hiddenActive": "背景靜默執行中 ({{count}})",
+        "configureBot": "設定此 Bot",
+        "configureBotNamed": "設定「{{name}}」",
+        "unhideBot": "恢復顯示到團隊清單",
+        "unhideBotNamed": "將「{{name}}」恢復顯示到團隊清單",
+        "hideActiveBot": "在側欄隱藏（保持背景執行）",
+        "hideActiveBotNamed": "在側欄隱藏「{{name}}」（保持背景執行）"
+      }
     },
     "code": {
       "tabs": {
         "workbench": "返回工作台",
         "externalTasks": "外部任務",
         "artifacts": "產出物"
+      },
+      "mode": {
+        "aria": "專案側欄版面模式",
+        "simple": "簡潔",
+        "pro": "Worktree 樹"
+      },
+      "simple": {
+        "openWorkspace": "開啟工作區",
+        "untitledChat": "Agent 對話",
+        "untitledTerminal": "終端機工作階段",
+        "newSession": "新增工作階段",
+        "newSessionIn": "在「{{name}}」中新增工作階段",
+        "newWorktree": "新增 Git Worktree",
+        "newWorktreeIn": "在「{{name}}」中新增 Git Worktree",
+        "createFirstWorkspace": "啟動工作區",
+        "emptyTitle": "尚未新增專案",
+        "emptyDesc": "新增本機資料夾或 Git 儲存庫，立即開始多工作階段 AI 編碼。"
       }
     },
     "hub": {
@@ -857,6 +898,8 @@
       "openArtifactsDesc": "瀏覽各工作區產生的報告、檔案與交付物。",
       "openMobileTitle": "開啟手機伴侶配對",
       "openMobileDesc": "配對並連線 Pelago 手機伴侶用戶端。",
+      "toggleCodeModeTitle": "切換工程側欄模式（簡潔 / Worktree 樹）",
+      "toggleCodeModeDesc": "在「專案 → 工作階段」扁平檢視與多 Worktree 專業樹之間一鍵切換。",
       "openDiskSpaceTitle": "開啟工作區磁碟空間管理",
       "openDiskSpaceDesc": "檢視並清理工作區與 Git Worktree 佔用的磁碟空間。"
     }

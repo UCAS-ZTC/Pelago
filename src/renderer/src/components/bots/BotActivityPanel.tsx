@@ -26,7 +26,8 @@ import { BotUpcomingSection } from './BotUpcomingSection'
 import { useBotForWorkspace, useBotGroupForWorkspace } from './bot-workspace'
 import { BotGroupItemsPanel } from './BotGroupItemsPanel'
 import { setBotSettingsPlace, useBotSettingsPlace } from './settings-view/bot-settings-place'
-import { BotSettingsView } from './settings-view/BotSettingsView'
+import { BotSettingsView, type BotSettingsSheetControl } from './settings-view/BotSettingsView'
+import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import {
   BOT_ITEM_GROUP_IDS,
   BOT_ITEM_NO_FILTER,
@@ -67,30 +68,79 @@ export default function BotActivityPanel(): React.JSX.Element | null {
 }
 
 function BotActivityOrSettings({ bot }: { bot: Bot }): React.JSX.Element {
+  const t = useTranslate()
   const settings = useBotSettingsPlace('panel', bot.id)
   const panel = React.useRef<HTMLDivElement | null>(null)
-  if (!settings) {
-    return (
-      <div ref={panel} className="flex min-h-0 flex-1 flex-col">
-        <BotActivityTab bot={bot} />
-      </div>
-    )
-  }
-  const close = (): void => {
-    const hadFocus = panel.current?.contains(document.activeElement) ?? false
-    setBotSettingsPlace('panel', null)
-    if (hadFocus) {
-      focusGearAfterClose(panel.current)
+  const sheetControlRef = React.useRef<BotSettingsSheetControl | null>(null)
+
+  React.useEffect(() => {
+    return () => {
+      setBotSettingsPlace('panel', null)
     }
+  }, [])
+
+  const closeImmediate = (): void => {
+    setBotSettingsPlace('panel', null)
   }
+
+  const requestCloseWithGuard = (): void => {
+    const control = sheetControlRef.current
+    if (!control) {
+      closeImmediate()
+      return
+    }
+    void control.askLeave().then((allowed) => {
+      if (allowed) {
+        closeImmediate()
+      }
+    })
+  }
+
   return (
     <div ref={panel} className="flex min-h-0 flex-1 flex-col">
-      <BotSettingsView
-        bot={bot}
-        host="panel"
-        onExit={close}
-        onDeleted={() => setBotSettingsPlace('panel', null)}
-      />
+      <BotActivityTab bot={bot} />
+      <Sheet
+        open={Boolean(settings)}
+        onOpenChange={(open) => {
+          if (!open) {
+            requestCloseWithGuard()
+          }
+        }}
+      >
+        <SheetContent
+          side="right"
+          showCloseButton={false}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault()
+            focusGearAfterClose(panel.current)
+          }}
+          onEscapeKeyDown={(event) => {
+            event.preventDefault()
+            if (sheetControlRef.current) {
+              void sheetControlRef.current.handleEscape()
+            } else {
+              closeImmediate()
+            }
+          }}
+          onPointerDownOutside={(event) => {
+            event.preventDefault()
+            requestCloseWithGuard()
+          }}
+        >
+          <SheetTitle className="sr-only">
+            {t('ztc.team.sidebar.configureBotNamed', 'Configure {{name}}', { name: bot.name })}
+          </SheetTitle>
+          {settings ? (
+            <BotSettingsView
+              bot={bot}
+              host="panel"
+              sheetControlRef={sheetControlRef}
+              onExit={closeImmediate}
+              onDeleted={closeImmediate}
+            />
+          ) : null}
+        </SheetContent>
+      </Sheet>
     </div>
   )
 }

@@ -6,6 +6,7 @@ import {
   CalendarClock,
   Compass,
   Files,
+  GitBranch,
   HardDrive,
   Home,
   Layers,
@@ -15,6 +16,7 @@ import {
 } from 'lucide-react'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import { navigateFromRail } from '@/components/app-rail/app-rail-navigation'
+import { togglePelagoCodeSidebarMode } from '@/components/sidebar/pelago-code-sidebar-mode-store'
 import { translate } from '@/i18n/i18n'
 import { useAppStore } from '@/store/index'
 import type { CmdJQuickAction } from './quick-actions'
@@ -209,6 +211,25 @@ export function getPelagoNavigationQuickActions(): CmdJQuickAction[] {
       isAvailable: () => ({ available: true }),
       run: async () => {
         navigatePelago((s) => s.openMobilePage())
+        return { status: 'ok' }
+      }
+    },
+    {
+      id: 'pelago-toggle-code-sidebar-mode',
+      kind: 'action',
+      title: translate(
+        'ztc.cmdJ.toggleCodeModeTitle',
+        'Toggle Code Sidebar Mode (Simple / Worktree Tree)'
+      ),
+      description: translate(
+        'ztc.cmdJ.toggleCodeModeDesc',
+        'Switch between flat Projects -> Sessions view and full multi-worktree Pro tree.'
+      ),
+      icon: GitBranch,
+      verbKeywords: ['simple', 'pro', 'worktree', 'sessions', 'sidebar', '简洁', '专业', '模式'],
+      isAvailable: () => ({ available: true }),
+      run: async () => {
+        togglePelagoCodeSidebarMode()
         return { status: 'ok' }
       }
     },

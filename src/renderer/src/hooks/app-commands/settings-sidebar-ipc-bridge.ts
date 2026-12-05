@@ -1,4 +1,5 @@
-import { canShowRightSidebarForView } from '@/components/right-sidebar/visibility/right-sidebar-visibility'
+import { canShowRightSidebarForState } from '@/components/right-sidebar/visibility/right-sidebar-visibility'
+import { selectWorktreeCreationSurfaceShown } from '@/lib/workspace/creation/worktree-creation-surface'
 import { tryFocusActiveBrowserAddressBar } from '@/components/browser-pane/assemble-chrome/address-bar/focus-active-browser-address-bar'
 import { runBuiltInOrReplacement } from '@/lib/plugins/commands/plugin-command-replacements'
 import { showTerminalShortcutCaptureNotification } from '@/lib/notifications/terminal-shortcut-capture-notification'
@@ -188,7 +189,13 @@ export function registerSettingsAndSidebarIpcBridge(unsubs: (() => void)[]): voi
       if (options?.preferBrowserAddressBar && tryFocusActiveBrowserAddressBar(store)) {
         return
       }
-      if (!canShowRightSidebarForView(store.activeView)) {
+      if (
+        !canShowRightSidebarForState({
+          activeView: store.activeView,
+          hasActiveWorktree: store.activeWorktreeId !== null,
+          creationLayoutActive: selectWorktreeCreationSurfaceShown(store)
+        })
+      ) {
         return
       }
       runBuiltInOrReplacement('sidebar.right.toggle', () => store.toggleRightSidebar())

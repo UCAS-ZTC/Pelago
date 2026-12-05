@@ -12,6 +12,7 @@ import { Bell } from 'lucide-react'
 import { cn } from '@/lib/class-names'
 import { lazyWithRetry } from '@/app-shell/startup/lazy-with-retry'
 import { useLatchedOpen } from '@/app-shell/root-surfaces/use-latched-open'
+import { usePelagoCodeSidebarMode } from '../pelago-code-sidebar-mode-store'
 
 const LazyAgentsSidebarIntroPopoverContent = lazyWithRetry(
   () =>
@@ -68,10 +69,12 @@ const SidebarHeader = React.memo(function SidebarHeader({
     (s) => collapsible && s.collapsedGroups.has(PROJECTS_SECTION_GROUP_KEY)
   )
   const toggleCollapsedGroup = useAppStore((s) => s.toggleCollapsedGroup)
+  const codeSidebarMode = usePelagoCodeSidebarMode()
+  const simpleMode = codeSidebarMode === 'simple'
   const inboxShowing = activityInbox && agentsViewActive
   const sidebarTitle = inboxShowing
     ? t('appRail.activity', 'Activity')
-    : groupBy === 'repo'
+    : simpleMode || groupBy === 'repo'
       ? t('dashboard.sidebar.projects', 'Projects')
       : t('dashboard.sidebar.workspaces', 'Workspaces')
   const activityLabel = t(
@@ -94,10 +97,14 @@ const SidebarHeader = React.memo(function SidebarHeader({
   return (
     <SidebarSectionHeader
       title={sidebarTitle}
-      sectionId={inboxShowing ? 'activity' : groupBy === 'repo' ? 'projects' : 'workspaces'}
+      sectionId={
+        inboxShowing ? 'activity' : simpleMode || groupBy === 'repo' ? 'projects' : 'workspaces'
+      }
       reorderable={collapsible}
       fold={fold}
-      tourTarget={groupBy === 'repo' && !inboxShowing ? 'projects-collapse-all' : undefined}
+      tourTarget={
+        !simpleMode && groupBy === 'repo' && !inboxShowing ? 'projects-collapse-all' : undefined
+      }
       // WorktreeList portals the collapse-all toggle here; it owns the rendered project rows.
       titleAccessory={
         <div
@@ -165,6 +172,7 @@ const SidebarHeader = React.memo(function SidebarHeader({
             onWorkspaceBoardMenuOpenChange={onWorkspaceBoardMenuOpenChange}
             agentsViewActive={agentsViewActive}
             inboxShowing={inboxShowing}
+            hideWorkspaceOptions={simpleMode}
             activityOptionsTarget={activityOptionsTarget}
           />
         </>

@@ -17,7 +17,7 @@ export type BotSettingsPage =
   | 'skills'
   | 'sharing'
 
-export type BotSettingsHost = 'panel' | 'page'
+export type BotSettingsHost = 'panel' | 'page' | 'sheet'
 
 /** The bot the host shows; `page` null is the root. `memoryTab` opens Memory on its History. */
 export type BotSettingsPlace = {
@@ -26,7 +26,11 @@ export type BotSettingsPlace = {
   memoryTab?: 'history'
 }
 
-let places: Record<BotSettingsHost, BotSettingsPlace | null> = { panel: null, page: null }
+let places: Record<BotSettingsHost, BotSettingsPlace | null> = {
+  panel: null,
+  page: null,
+  sheet: null
+}
 const listeners = new Set<() => void>()
 
 function subscribe(listener: () => void): () => void {

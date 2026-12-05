@@ -15,7 +15,6 @@ import SidebarHeader from './chrome/SidebarHeader'
 import SidebarNav from './chrome/SidebarNav'
 import { setSidebarLiveWidth } from './chrome/sidebar-live-width'
 import SetupScriptPromptCard from './setup-script-prompts/SetupScriptPromptCard'
-import WorktreeList from './worktree-list/listing/WorktreeList'
 import WslMovedProjectsSection from '../wsl-move/WslMovedProjectsSection'
 import HiddenProjectsSection from './hidden-projects/HiddenProjectsSection'
 import SidebarToolbar from './chrome/SidebarToolbar'
@@ -40,8 +39,8 @@ import { PROJECTS_SECTION_GROUP_KEY } from '../../../../shared/sidebar-list/sect
 import { useBotsEnabled } from '@/lib/bot-catalog'
 import { selectActivityInboxEnabled } from '@/lib/activity-center-enabled'
 import { StartupWorktreeRefreshStatus } from './worktree-list/listing/StartupWorktreeRefreshStatus'
-import { WorktreeCardsIntroNotice } from './workspace-card/template/WorktreeCardsIntroNotice'
 import {
+  selectAppRailVisible,
   selectRailPageHidesWorkspaceList,
   selectWorkspaceListOpen,
   WORKSPACE_LIST_REGION_ID
@@ -49,6 +48,11 @@ import {
 import { useRailPageListFocusRelease } from '@/components/app-rail/rail-page-list-focus-loss'
 import { setWorkspaceListRegionPresent } from '@/components/app-rail/workspace-list-region-presence'
 import { SidebarModalHost } from './SidebarModalHost'
+import {
+  PelagoTeamChatSidebarSlot,
+  useActiveTeamChatHostId
+} from '@/components/pelago-org/PelagoTeamChatSidebarSlot'
+import { PelagoCodeProjectsBody, PelagoProWorktreeCardsIntroNotice } from './PelagoCodeProjectsBody'
 
 const SidebarBotsSection = lazyWithRetry(() =>
   import('@/components/bots/SidebarBotsSection').then((module) => ({
@@ -107,6 +111,7 @@ function Sidebar({
   const startupWorktreeRefreshCompleted = useAppStore((s) => s.startupWorktreeRefreshCompleted)
   const settings = useAppStore((s) => s.settings)
   const sidebarBody = useAppStore((s) => s.sidebarBody ?? 'workspaces')
+  const activeTeamHostId = useActiveTeamChatHostId()
   const showAgentDashboard = settings?.experimentalAgentDashboardPopout === true
   // With the experimental Activity Center and app rail on, Activity is an inbox opened from the rail; it mounts only while open.
   const activityInbox = useAppStore(selectActivityInboxEnabled)
@@ -207,7 +212,8 @@ function Sidebar({
     useSensor(MouseSensor, { activationConstraint: { distance: 4 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 6 } })
   )
-  const botsShown = sidebarBody !== 'agents' && botsEnabled
+  const appRailVisible = useAppStore(selectAppRailVisible)
+  const botsShown = !appRailVisible && sidebarBody !== 'agents' && botsEnabled
   // Projects folds only when Bots is shown, so turning bots off always brings the list back.
   const projectsCollapsed = useAppStore(
     (s) => botsShown && s.collapsedGroups.has(PROJECTS_SECTION_GROUP_KEY)
@@ -215,10 +221,10 @@ function Sidebar({
   const sidebarRef = React.useCallback(
     (node: HTMLDivElement | null) => {
       containerRef.current = node
-      dropOwnerRef(sidebarOpen ? node : null)
+      dropOwnerRef(sidebarOpen && !activeTeamHostId ? node : null)
       setWorkspaceListRegionPresent(node !== null)
     },
-    [containerRef, dropOwnerRef, sidebarOpen]
+    [activeTeamHostId, containerRef, dropOwnerRef, sidebarOpen]
   )
 
   const botsSection = botsShown ? (
@@ -271,11 +277,11 @@ function Sidebar({
             <>
               <LocalGitToolchainScanBanner />
               <StartupWorktreeRefreshStatus />
-              <WorktreeCardsIntroNotice />
+              <PelagoProWorktreeCardsIntroNotice />
             </>
           )}
           <SidebarProjectsListSlot botsShown={botsShown} collapsed={projectsCollapsed}>
-            <WorktreeList
+            <PelagoCodeProjectsBody
               scrollOffsetRef={worktreeScrollOffsetRef}
               scrollAnchorRef={worktreeScrollAnchorRef}
               workspaceBoardOpen={workspaceBoardOpen}
@@ -286,8 +292,12 @@ function Sidebar({
               projectsCollapseTarget={projectsCollapseTarget}
             />
           </SidebarProjectsListSlot>
-          {projectsCollapsed ? null : <WslMovedProjectsSection />}
-          {projectsCollapsed ? null : <HiddenProjectsSection />}
+          {projectsCollapsed ? null : (
+            <>
+              <WslMovedProjectsSection />
+              <HiddenProjectsSection />
+            </>
+          )}
         </>
       )}
     </React.Fragment>
@@ -306,40 +316,45 @@ function Sidebar({
           // Hidden rows stay mounted but out of the tab order, pointer and accessibility tree.
           inert={hiddenByRailPage || undefined}
           aria-hidden={hiddenByRailPage || undefined}
-          {...dropHandlers}
+          {...(activeTeamHostId ? {} : dropHandlers)}
         >
-          {rowsMounted && (
-            <>
-              <DndContext
-                sensors={sidebarSectionDragSensors}
-                modifiers={sidebarSectionDragModifiers}
-                collisionDetection={pointerWithin}
-                onDragEnd={({ active, over }) => {
-                  if (botsShown && over && active.id !== over.id) {
-                    setProjectsFirst(!projectsFirst)
-                  }
-                }}
-              >
-                <SidebarContentViewport>
-                  {/* The inbox lists only what needs you; workspace search stays with Workspaces. */}
-                  {activityInbox && sidebarBody === 'agents' ? null : <SidebarNav />}
-                  {projectsFirst ? [projectsSection, botsSection] : [botsSection, projectsSection]}
-                </SidebarContentViewport>
-                <SidebarSectionDragOverlay sidebarStyle={leftSidebarStyle} />
-              </DndContext>
+          {rowsMounted &&
+            (activeTeamHostId ? (
+              <PelagoTeamChatSidebarSlot hostId={activeTeamHostId} />
+            ) : (
+              <>
+                <DndContext
+                  sensors={sidebarSectionDragSensors}
+                  modifiers={sidebarSectionDragModifiers}
+                  collisionDetection={pointerWithin}
+                  onDragEnd={({ active, over }) => {
+                    if (botsShown && over && active.id !== over.id) {
+                      setProjectsFirst(!projectsFirst)
+                    }
+                  }}
+                >
+                  <SidebarContentViewport>
+                    {/* The inbox lists only what needs you; workspace search stays with Workspaces. */}
+                    {activityInbox && sidebarBody === 'agents' ? null : <SidebarNav />}
+                    {projectsFirst
+                      ? [projectsSection, botsSection]
+                      : [botsSection, projectsSection]}
+                  </SidebarContentViewport>
+                  <SidebarSectionDragOverlay sidebarStyle={leftSidebarStyle} />
+                </DndContext>
 
-              {/* mt-auto keeps the toolbar at the bottom when both sections are folded and nothing grows. */}
-              <div className="relative mt-auto shrink-0">
-                <SetupScriptPromptCard />
+                {/* mt-auto keeps the toolbar at the bottom when both sections are folded and nothing grows. */}
+                <div className="relative mt-auto shrink-0">
+                  <SetupScriptPromptCard />
 
-                <SidebarToolbar
-                  workspaceBoardOpen={workspaceBoardOpen}
-                  workspaceBoardDragPreviewOpen={workspaceBoardDragPreviewOpen}
-                  onWorkspaceBoardToggle={toggleWorkspaceBoard}
-                />
-              </div>
-            </>
-          )}
+                  <SidebarToolbar
+                    workspaceBoardOpen={workspaceBoardOpen}
+                    workspaceBoardDragPreviewOpen={workspaceBoardDragPreviewOpen}
+                    onWorkspaceBoardToggle={toggleWorkspaceBoard}
+                  />
+                </div>
+              </>
+            ))}
 
           {sidebarOpen && affordance.visible ? (
             <div

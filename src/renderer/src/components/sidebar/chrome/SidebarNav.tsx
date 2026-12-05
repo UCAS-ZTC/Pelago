@@ -1,5 +1,5 @@
 import React from 'react'
-import { BookOpen, CalendarClock, EyeOff, Files, List, Search, Smartphone } from 'lucide-react'
+import { BookOpen, CalendarClock, EyeOff, Files, Search, Smartphone } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useAppStore } from '@/store/index'
 import { cn } from '@/lib/class-names'
@@ -17,9 +17,7 @@ import type { GlobalSettings } from '../../../../../shared/settings/global-setti
 import { useBotsEnabled } from '@/lib/bot-catalog'
 import { selectAppRailVisible } from '../../app-rail/app-rail-layout'
 import { ZtcDashboardSidebarButton } from '../../ztc-dashboard/ZtcDashboardSidebarButton'
-import { isGitRepoKind } from '../../../../../shared/repository/repo-kind'
-import { getGitHubLandingQuery } from '../../../../../shared/work-items/task-github-search'
-import { PER_REPO_FETCH_LIMIT } from '../../../../../shared/work-items/work-item-pagination'
+import { PelagoCodeSidebarControls } from './PelagoCodeSidebarControls'
 
 export function shouldShowMobileButton(
   settings: Partial<Pick<GlobalSettings, 'showMobileButton'>> | null | undefined
@@ -69,7 +67,6 @@ const SidebarNav = React.memo(function SidebarNav() {
   // Subscribe across this memo boundary; translate still handles pseudo-localization.
   useTranslation()
   const worktreePaletteShortcutCombos = useShortcutKeyComboDetails('worktree.palette')
-  const openTaskPage = useAppStore((s) => s.openTaskPage)
   const openAutomationsPage = useAppStore((s) => s.openAutomationsPage)
   const openMobilePage = useAppStore((s) => s.openMobilePage)
   const openArtifactsPage = useAppStore((s) => s.openArtifactsPage)
@@ -142,52 +139,7 @@ const SidebarNav = React.memo(function SidebarNav() {
         </span>
       </button>
       <SetupGuideSidebarEntry />
-      {appRailVisible ? (
-        <div className="flex items-center gap-1 pt-0.5">
-          <button
-            type="button"
-            aria-current={activeView === 'tasks' ? 'page' : undefined}
-            className={cn(
-              'flex h-6 min-w-0 flex-1 items-center gap-1.5 rounded-md px-2 text-left text-2xs font-medium transition-colors',
-              activeView === 'tasks'
-                ? 'bg-worktree-sidebar-accent text-worktree-sidebar-accent-foreground'
-                : 'text-worktree-sidebar-foreground/65 hover:bg-worktree-sidebar-foreground/8 hover:text-worktree-sidebar-foreground'
-            )}
-            onPointerEnter={() => {
-              const s = useAppStore.getState()
-              const targetRepo =
-                s.repos.find((r) => r.id === s.activeRepoId && isGitRepoKind(r)) ??
-                s.repos.find((r) => isGitRepoKind(r))
-              if (targetRepo?.path) {
-                s.prefetchWorkItems(
-                  targetRepo.id,
-                  targetRepo.path,
-                  PER_REPO_FETCH_LIMIT,
-                  getGitHubLandingQuery(s.taskResumeState, s.settings?.defaultTaskViewPreset)
-                )
-              }
-            }}
-            onClick={() => openTaskPage()}
-          >
-            <List className="size-3 shrink-0" />
-            <span className="truncate">{t('ztc.code.tabs.externalTasks', 'Issues & PRs')}</span>
-          </button>
-          <button
-            type="button"
-            aria-current={activeView === 'artifacts' ? 'page' : undefined}
-            className={cn(
-              'flex h-6 min-w-0 flex-1 items-center gap-1.5 rounded-md px-2 text-left text-2xs font-medium transition-colors',
-              activeView === 'artifacts'
-                ? 'bg-worktree-sidebar-accent text-worktree-sidebar-accent-foreground'
-                : 'text-worktree-sidebar-foreground/65 hover:bg-worktree-sidebar-foreground/8 hover:text-worktree-sidebar-foreground'
-            )}
-            onClick={openArtifactsPage}
-          >
-            <Files className="size-3 shrink-0" />
-            <span className="truncate">{t('ztc.code.tabs.artifacts', 'Artifacts')}</span>
-          </button>
-        </div>
-      ) : null}
+      {appRailVisible ? <PelagoCodeSidebarControls /> : null}
       {appRailVisible ? null : <ZtcDashboardSidebarButton />}
       {appRailVisible ? null : (
         <React.Suspense fallback={null}>

@@ -20,6 +20,8 @@ import { ZtcSharedBotHubCard } from '../settings/bots/ztc-shared/ZtcSharedBotHub
 import { ZtcEventsPanel } from '../ztc-events/ZtcEventsPanel'
 import { useZtcEventsData } from '../ztc-events/ztc-events-client'
 import { PelagoOrgPanel } from '../pelago-org/PelagoOrgPanel'
+import { PelagoTeamOrgDrawerTrigger } from '../pelago-org/PelagoTeamOrgDrawerTrigger'
+import { PelagoTeamOrgSidebar } from '../pelago-org/PelagoTeamOrgSidebar'
 import { usePelagoOrgState } from '../pelago-org/pelago-org-client'
 import { PelagoAskChiefBar } from './PelagoAskChiefBar'
 import { PelagoCardsFilterToolbar } from './PelagoCardsFilterToolbar'
@@ -61,28 +63,18 @@ export default function ZtcDashboardPage(): React.JSX.Element {
     target: activeTarget,
     enabled: isHome
   })
-  const {
-    rules,
-    events,
-    loading: eventsLoading,
-    refresh: refreshEvents
-  } = useZtcEventsData({
+  const eventsData = useZtcEventsData({
     hostId: activeHost.hostId,
     target: activeTarget,
     enabled: isHome
   })
-  const {
-    state: orgState,
-    loading: orgLoading,
-    error: orgError,
-    refresh: refreshOrg
-  } = usePelagoOrgState({
+  const org = usePelagoOrgState({
     hostId: activeHost.hostId,
     target: activeTarget,
     enabled: isHome || isTeam
   })
 
-  const pendingApprovalCount = orgState?.pendingProposals.length ?? 0
+  const pendingApprovalCount = org.state?.pendingProposals.length ?? 0
   const chiefBot = useMemo(() => findChiefBot(bots, { activeOnly: true }), [bots])
   const [ownerFilter, setOwnerFilter] = useState<string>('all')
   const [tagFilter, setTagFilter] = useState<string | null>(null)
@@ -95,18 +87,13 @@ export default function ZtcDashboardPage(): React.JSX.Element {
 
   const botNameById = useMemo(() => new Map(bots.map((bot) => [bot.id, bot.name])), [bots])
   const activeRuleCount = useMemo(
-    () => rules.filter((r) => r.enabled && !r.circuitBroken).length,
-    [rules]
+    () => eventsData.rules.filter((r) => r.enabled && !r.circuitBroken).length,
+    [eventsData.rules]
   )
-  const allTags = useMemo(() => {
-    const set = new Set<string>()
-    for (const card of cards) {
-      for (const tag of card.tags) {
-        set.add(tag)
-      }
-    }
-    return [...set].toSorted((a, b) => a.localeCompare(b))
-  }, [cards])
+  const allTags = useMemo(
+    () => [...new Set(cards.flatMap((c) => c.tags))].toSorted((a, b) => a.localeCompare(b)),
+    [cards]
+  )
 
   const effectiveOwnerFilter =
     ownerFilter === 'all' ||
@@ -179,6 +166,7 @@ export default function ZtcDashboardPage(): React.JSX.Element {
   const seedDemoCard = async () => {
     const hostIdAtCall = activeHost.hostId
     setSeedingDemo(true)
+    const fallbackErr = t('ztc.commandCenter.loadDemoFailed', 'Failed to load demo card.')
     await runWithFinally(
       async () => {
         try {
@@ -187,27 +175,32 @@ export default function ZtcDashboardPage(): React.JSX.Element {
             await refresh()
           }
         } catch (err) {
-          toast.error(
-            err instanceof Error
-              ? err.message
-              : t('ztc.commandCenter.loadDemoFailed', 'Failed to load demo card.')
-          )
+          toast.error(err instanceof Error ? err.message : fallbackErr)
         }
       },
       () => setSeedingDemo(false)
     )
   }
 
-  const headerTitle = isHome
-    ? t('ztc.home.title', 'Pelago Home')
-    : isTeam
-      ? t('ztc.team.title', 'Bot Team & Governance')
-      : t('ztc.hub.eventsTitle', 'Events & Local Webhook')
+  const handleRefresh = () => {
+    if (isHome) {
+      void Promise.all([refresh(), eventsData.refresh(), org.refresh()])
+      setInboxRefreshSeq((n) => n + 1)
+    } else if (isTeam) {
+      void org.refresh()
+    }
+  }
 
   return (
     <RailPage>
       <RailPageHeader
-        title={headerTitle}
+        title={
+          isHome
+            ? t('ztc.home.title', 'Pelago Home')
+            : isTeam
+              ? t('ztc.team.title', 'Bot Team & Governance')
+              : t('ztc.hub.eventsTitle', 'Events & Local Webhook')
+        }
         count={isHome && cards.length > 0 ? filteredCards.length : undefined}
         close={{
           label: t('ztc.commandCenter.close', 'Close Command Center'),
@@ -263,17 +256,10 @@ export default function ZtcDashboardPage(): React.JSX.Element {
             ) : null}
             <RailPageRefreshButton
               label={t('ztc.commandCenter.refresh', 'Refresh dashboard')}
-              busy={(isHome && (loading || eventsLoading)) || ((isHome || isTeam) && orgLoading)}
-              onRefresh={() => {
-                if (isHome) {
-                  void refresh()
-                  void refreshEvents()
-                  void refreshOrg()
-                  setInboxRefreshSeq((n) => n + 1)
-                } else if (isTeam) {
-                  void refreshOrg()
-                }
-              }}
+              busy={
+                (isHome && (loading || eventsData.loading)) || ((isHome || isTeam) && org.loading)
+              }
+              onRefresh={handleRefresh}
             />
           </div>
         }
@@ -286,6 +272,13 @@ export default function ZtcDashboardPage(): React.JSX.Element {
               section={section}
               pendingApprovalCount={pendingApprovalCount}
               onSelectSection={setSection}
+            />
+          }
+          end={
+            <PelagoTeamOrgDrawerTrigger
+              hostId={activeHost.hostId}
+              bots={bots}
+              onNavigateTeamSection={setSection}
             />
           }
         />
@@ -304,8 +297,17 @@ export default function ZtcDashboardPage(): React.JSX.Element {
         />
       ) : null}
 
-      <RailPageBody>
-        <RailPageScroll containerGutter className="scrollbar-sleek flex-1 overflow-y-auto">
+      <RailPageBody className={isTeam ? 'flex-row' : undefined}>
+        {isTeam ? (
+          <PelagoTeamOrgSidebar
+            key={activeHost.hostId}
+            hostId={activeHost.hostId}
+            bots={bots}
+            variant="embedded"
+            onNavigateTeamSection={setSection}
+          />
+        ) : null}
+        <RailPageScroll containerGutter className="scrollbar-sleek min-w-0 flex-1 overflow-y-auto">
           <div className={cn('flex flex-col gap-3.5 py-4', RAIL_PAGE_GUTTER_X)}>
             {isHome ? (
               <>
@@ -314,17 +316,17 @@ export default function ZtcDashboardPage(): React.JSX.Element {
                   chiefBot={chiefBot}
                   target={activeTarget}
                   onNavigateSection={setSection}
-                  onDispatched={refreshOrg}
+                  onDispatched={org.refresh}
                 />
                 <PelagoNeedsYouInbox
                   key={`inbox:${activeHost.hostId}`}
                   hostId={activeHost.hostId}
                   bots={bots}
-                  orgState={orgState}
+                  orgState={org.state}
                   target={activeTarget}
                   refreshSeq={inboxRefreshSeq}
                   onNavigateSection={setSection}
-                  onRefreshOrg={refreshOrg}
+                  onRefreshOrg={org.refresh}
                 />
                 <PelagoSystemStatusStrip
                   key={`status:${activeHost.hostId}`}
@@ -333,7 +335,7 @@ export default function ZtcDashboardPage(): React.JSX.Element {
                   chiefName={chiefBot?.name ?? null}
                   pendingApprovalCount={pendingApprovalCount}
                   activeRuleCount={activeRuleCount}
-                  recentEventCount={events.length}
+                  recentEventCount={eventsData.events.length}
                   onNavigateSection={setSection}
                   onOpenWelcome={() => setWelcomeOpen(true)}
                 />
@@ -357,10 +359,10 @@ export default function ZtcDashboardPage(): React.JSX.Element {
               <PelagoOrgPanel
                 target={activeTarget}
                 bots={bots}
-                state={orgState}
-                loading={orgLoading}
-                error={orgError}
-                onRefresh={refreshOrg}
+                state={org.state}
+                loading={org.loading}
+                error={org.error}
+                onRefresh={org.refresh}
               />
             ) : isEvents ? (
               <ZtcEventsPanel hostId={activeHost.hostId} target={activeTarget} bots={bots} />
@@ -372,7 +374,7 @@ export default function ZtcDashboardPage(): React.JSX.Element {
                 bots={bots}
                 onNavigateSection={setSection}
                 onCardsChanged={refresh}
-                onEventsChanged={refreshEvents}
+                onEventsChanged={eventsData.refresh}
                 onOpenWelcome={() => setWelcomeOpen(true)}
               />
             )}
