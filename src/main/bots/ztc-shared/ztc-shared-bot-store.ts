@@ -1,0 +1,237 @@
+// ZTC shared bot folder (~/.orca/bots/_shared): global SOUL.md, MEMORY.md, memory/*.md, and skills/.
+import { join } from 'node:path'
+import {
+  botMemoryChange,
+  botMemoryDate,
+  editBotMemoryFact,
+  parseBotMemoryFacts
+} from '../../../shared/bot-memory-lines'
+import { quickAddBotMemoryChange } from '../../../shared/bot-memory-quick-add'
+import { getDiskBaselineSignature } from '../../../shared/file-write/disk-baseline-signature'
+import {
+  isValidZtcSharedTopicName,
+  ZTC_SHARED_FOLDER_NAME,
+  ZTC_SHARED_MEMORY_BOT_ID,
+  ZTC_SHARED_MEMORY_FILE,
+  ZTC_SHARED_MEMORY_SEED,
+  ZTC_SHARED_SOUL_FILE,
+  ZTC_SHARED_SOUL_SEED,
+  type ZtcSharedBotSnapshot
+} from '../../../shared/ztc-bots/ztc-shared-bot-contract'
+import { botsRootFolder, localBotHomeFilesystem, type BotHomeFilesystem } from '../bot-home'
+import type { BotMemoryRecord } from '../bot-memory-record'
+
+export function ztcSharedBotsFolder(botsRoot: string = botsRootFolder()): string {
+  return join(botsRoot, ZTC_SHARED_FOLDER_NAME)
+}
+
+export function ztcSharedSkillsFolder(botsRoot: string = botsRootFolder()): string {
+  return join(ztcSharedBotsFolder(botsRoot), 'skills')
+}
+
+/** Idempotently initializes ~/.orca/bots/_shared without overwriting user-edited files. */
+export async function ensureZtcSharedBotFolder(
+  fs: Pick<BotHomeFilesystem, 'makeDirectory' | 'writeText'> = localBotHomeFilesystem,
+  botsRoot: string = botsRootFolder()
+): Promise<string> {
+  const folder = ztcSharedBotsFolder(botsRoot)
+  await fs.makeDirectory(join(folder, 'memory'))
+  await fs.makeDirectory(join(folder, 'skills'))
+  await fs.writeText(join(folder, ZTC_SHARED_SOUL_FILE), ZTC_SHARED_SOUL_SEED, { exclusive: true })
+  await fs.writeText(join(folder, ZTC_SHARED_MEMORY_FILE), ZTC_SHARED_MEMORY_SEED, {
+    exclusive: true
+  })
+  return folder
+}
+
+export type ZtcSharedRawFiles = {
+  folder: string
+  soul: string | null
+  memory: string | null
+}
+
+/** Non-mutating read of shared global SOUL.md and MEMORY.md (returns nulls if folder not yet created). */
+export async function readZtcSharedRawFiles(
+  fs: Pick<BotHomeFilesystem, 'readText'> = localBotHomeFilesystem,
+  botsRoot: string = botsRootFolder()
+): Promise<ZtcSharedRawFiles> {
+  const folder = ztcSharedBotsFolder(botsRoot)
+  const [soul, memory] = await Promise.all([
+    fs.readText(join(folder, ZTC_SHARED_SOUL_FILE)),
+    fs.readText(join(folder, ZTC_SHARED_MEMORY_FILE))
+  ])
+  return { folder, soul, memory }
+}
+
+/** Ensures _shared exists and returns a full snapshot for Settings UI and CLI reads. */
+export async function readZtcSharedSnapshot(
+  fs: Pick<
+    BotHomeFilesystem,
+    'readText' | 'listNames' | 'makeDirectory' | 'writeText'
+  > = localBotHomeFilesystem,
+  botsRoot: string = botsRootFolder()
+): Promise<ZtcSharedBotSnapshot> {
+  const folder = await ensureZtcSharedBotFolder(fs, botsRoot)
+  const [soulRaw, memoryRaw, topicNames] = await Promise.all([
+    fs.readText(join(folder, ZTC_SHARED_SOUL_FILE)),
+    fs.readText(join(folder, ZTC_SHARED_MEMORY_FILE)),
+    fs.listNames(join(folder, 'memory'))
+  ])
+  const soul = soulRaw ?? ZTC_SHARED_SOUL_SEED
+  const memory = memoryRaw ?? ZTC_SHARED_MEMORY_SEED
+  return {
+    folder,
+    soul,
+    soulSignature: getDiskBaselineSignature(soul),
+    memory,
+    topics: topicNames.filter((name) => name.endsWith('.md')).toSorted()
+  }
+}
+
+export async function writeZtcSharedSoul(
+  text: string,
+  expectedSignature?: string,
+  fs: Pick<
+    BotHomeFilesystem,
+    'readText' | 'writeText' | 'replaceText' | 'makeDirectory'
+  > = localBotHomeFilesystem,
+  botsRoot: string = botsRootFolder()
+): Promise<
+  | { ok: true; soulSignature: string }
+  | { ok: false; conflict: true; soul: string; soulSignature: string }
+> {
+  const folder = await ensureZtcSharedBotFolder(fs, botsRoot)
+  const path = join(folder, ZTC_SHARED_SOUL_FILE)
+  const current = (await fs.readText(path)) ?? ''
+  const currentSignature = getDiskBaselineSignature(current)
+  if (expectedSignature !== undefined && expectedSignature !== currentSignature) {
+    return { ok: false, conflict: true, soul: current, soulSignature: currentSignature }
+  }
+  if (expectedSignature !== undefined) {
+    const replaced = await fs.replaceText(path, current, text)
+    if (!replaced) {
+      const latest = (await fs.readText(path)) ?? ''
+      return {
+        ok: false,
+        conflict: true,
+        soul: latest,
+        soulSignature: getDiskBaselineSignature(latest)
+      }
+    }
+  } else {
+    await fs.writeText(path, text)
+  }
+  return { ok: true, soulSignature: getDiskBaselineSignature(text) }
+}
+
+/** Adds one fact to ~/.orca/bots/_shared/MEMORY.md with optional bot provenance tag (` · from: <name>`). */
+export async function addZtcSharedMemoryFact(
+  memory: Pick<BotMemoryRecord, 'change'>,
+  input: {
+    text: string
+    sourceLabel?: string
+    by: { kind: 'owner' } | { kind: 'bot'; sessionId: string }
+  },
+  fs: Pick<BotHomeFilesystem, 'makeDirectory' | 'writeText'> = localBotHomeFilesystem,
+  botsRoot: string = botsRootFolder()
+): Promise<{ alreadyInMemory: boolean; line: string }> {
+  const folder = await ensureZtcSharedBotFolder(fs, botsRoot)
+  const cleanText = input.text
+    .trim()
+    .replace(/\r?\n+/g, ' ')
+    .replace(/\s*·\s*from:/gi, ' - from:')
+  const taggedText = input.sourceLabel ? `${cleanText} · from: ${input.sourceLabel}` : cleanText
+  let alreadyInMemory = false
+  let writtenLine = ''
+  await memory.change(ZTC_SHARED_MEMORY_BOT_ID, folder, input.by, (file) => {
+    const asked = quickAddBotMemoryChange(file, taggedText, botMemoryDate(new Date()))
+    alreadyInMemory = asked.stated
+    writtenLine = asked.change.added[0]?.line ?? taggedText
+    return asked.change
+  })
+  return { alreadyInMemory, line: writtenLine }
+}
+
+export async function editZtcSharedMemoryFact(
+  memory: Pick<BotMemoryRecord, 'change'>,
+  input: { fact?: string; text: string },
+  fs: Pick<BotHomeFilesystem, 'makeDirectory' | 'writeText'> = localBotHomeFilesystem,
+  botsRoot: string = botsRootFolder()
+): Promise<{ alreadyInMemory?: boolean }> {
+  const folder = await ensureZtcSharedBotFolder(fs, botsRoot)
+  let stated = false
+  await memory.change(ZTC_SHARED_MEMORY_BOT_ID, folder, { kind: 'owner' }, (file) => {
+    if (input.fact === undefined) {
+      const asked = quickAddBotMemoryChange(file, input.text, botMemoryDate(new Date()))
+      stated = asked.stated
+      return asked.change
+    }
+    const existing = parseBotMemoryFacts(file).find((entry) => entry.text === input.fact)
+    if (!existing) {
+      throw new Error('That shared memory changed meanwhile. Refresh and try again.')
+    }
+    return botMemoryChange(file, editBotMemoryFact(file, existing, input.text))
+  })
+  return input.fact === undefined ? { alreadyInMemory: stated } : {}
+}
+
+export async function searchZtcSharedMemory(
+  query: string,
+  fs: Pick<
+    BotHomeFilesystem,
+    'readText' | 'listNames' | 'makeDirectory' | 'writeText'
+  > = localBotHomeFilesystem,
+  botsRoot: string = botsRootFolder()
+): Promise<{ file: string; line: string }[]> {
+  const snapshot = await readZtcSharedSnapshot(fs, botsRoot)
+  const terms = query.toLowerCase().split(/\s+/).filter(Boolean)
+  if (terms.length === 0) {
+    return []
+  }
+  const matches: { file: string; line: string }[] = []
+  const scan = (file: string, content: string): void => {
+    for (const raw of content.split(/\r?\n/)) {
+      const trimmed = raw.trim()
+      if (!trimmed) {
+        continue
+      }
+      const lower = trimmed.toLowerCase()
+      if (terms.every((term) => lower.includes(term))) {
+        matches.push({ file, line: trimmed })
+      }
+    }
+  }
+  scan(ZTC_SHARED_MEMORY_FILE, snapshot.memory)
+  for (const topic of snapshot.topics) {
+    const content = await fs.readText(join(snapshot.folder, 'memory', topic))
+    if (content) {
+      scan(`memory/${topic}`, content)
+    }
+  }
+  return matches.slice(0, 100)
+}
+
+export async function readZtcSharedTopic(
+  name: string,
+  fs: Pick<BotHomeFilesystem, 'readText' | 'makeDirectory' | 'writeText'> = localBotHomeFilesystem,
+  botsRoot: string = botsRootFolder()
+): Promise<string | null> {
+  if (!isValidZtcSharedTopicName(name)) {
+    throw new Error('Invalid shared memory topic filename.')
+  }
+  const folder = await ensureZtcSharedBotFolder(fs, botsRoot)
+  return fs.readText(join(folder, 'memory', name))
+}
+
+export async function writeZtcSharedTopic(
+  name: string,
+  content: string,
+  fs: Pick<BotHomeFilesystem, 'makeDirectory' | 'writeText'> = localBotHomeFilesystem,
+  botsRoot: string = botsRootFolder()
+): Promise<void> {
+  if (!isValidZtcSharedTopicName(name)) {
+    throw new Error('Invalid shared memory topic filename.')
+  }
+  const folder = await ensureZtcSharedBotFolder(fs, botsRoot)
+  await fs.writeText(join(folder, 'memory', name), content)
+}

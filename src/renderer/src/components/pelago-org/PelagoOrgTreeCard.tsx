@@ -1,0 +1,282 @@
+// Visual Org Chart tree with 1-click Set as Chief, reporting line assignment, profile/authority editing, and direct dispatch.
+import { useState } from 'react'
+import { Crown, GitBranch, Send, Shield, SlidersHorizontal, User } from 'lucide-react'
+import { toast } from 'sonner'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue
+} from '@/components/ui/select'
+import { useTranslate } from '@/i18n/use-translate'
+import { runWithFinally } from '@/lib/run-with-finally'
+import type { Bot } from '../../../../shared/bot-types'
+import type {
+  PelagoGovernancePolicy,
+  PelagoOrgRole
+} from '../../../../shared/ztc-bots/pelago-org-schema'
+import {
+  listSubtreeBotIds,
+  validateBotOrgAssignment,
+  type OrgTreeNode
+} from '../../../../shared/ztc-bots/pelago-org-tree'
+import { assignPelagoBotOrg, type PelagoOrgRpcTarget } from './pelago-org-client'
+import { PelagoDispatchDialog } from './PelagoDispatchDialog'
+import { PelagoOrgNodeEditDialog } from './PelagoOrgNodeEditDialog'
+
+const OWNER_VALUE = '__owner__'
+
+function roleIcon(role: PelagoOrgRole): React.JSX.Element {
+  if (role === 'chief') {
+    return <Crown className="size-3.5 text-ztc-chart-3" />
+  }
+  if (role === 'lead') {
+    return <Shield className="size-3.5 text-primary" />
+  }
+  return <User className="size-3.5 text-muted-foreground" />
+}
+
+export function PelagoOrgTreeCard({
+  target,
+  bots,
+  tree,
+  policy,
+  onChanged
+}: {
+  target: PelagoOrgRpcTarget
+  bots: readonly Bot[]
+  tree: readonly OrgTreeNode[]
+  policy: PelagoGovernancePolicy
+  onChanged: () => Promise<void>
+}): React.JSX.Element {
+  const t = useTranslate()
+  const [busyBotId, setBusyBotId] = useState<string | null>(null)
+  const [editingNode, setEditingNode] = useState<OrgTreeNode | null>(null)
+  const [dispatchBot, setDispatchBot] = useState<{ id: string; name: string } | null>(null)
+
+  const runAssign = async (
+    botId: string,
+    patch: Omit<Parameters<typeof assignPelagoBotOrg>[0], 'botId'>
+  ) => {
+    setBusyBotId(botId)
+    await runWithFinally(
+      async () => {
+        try {
+          await assignPelagoBotOrg({ botId, ...patch }, target)
+          await onChanged()
+        } catch (err) {
+          toast.error(
+            err instanceof Error ? err.message : t('ztc.org.assignFailed', 'Failed to update org.')
+          )
+        }
+      },
+      () => setBusyBotId(null)
+    )
+  }
+
+  const renderNode = (node: OrgTreeNode): React.JSX.Element => {
+    const blockedManagers = new Set([node.botId, ...listSubtreeBotIds(bots, node.botId)])
+    const managerChoices = bots.filter(
+      (candidate) =>
+        !blockedManagers.has(candidate.id) &&
+        validateBotOrgAssignment(bots, node.botId, { managerBotId: candidate.id }).ok
+    )
+    const busy = busyBotId === node.botId
+    const overrideCount = Object.values(node.org.authority).filter((v) => v !== undefined).length
+
+    return (
+      <div key={node.botId} className="flex flex-col gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 py-2">
+          <div className="flex min-w-0 items-center gap-2">
+            {roleIcon(node.org.role)}
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="truncate text-xs font-semibold text-foreground">{node.name}</span>
+                <Badge variant={node.org.role === 'chief' ? 'default' : 'secondary'}>
+                  {node.org.role === 'chief'
+                    ? t('ztc.org.roles.chief', 'Chief of Staff')
+                    : node.org.role === 'lead'
+                      ? t('ztc.org.roles.lead', 'Team Lead')
+                      : t('ztc.org.roles.member', 'Specialist')}
+                </Badge>
+                {node.org.title ? (
+                  <span className="text-2xs text-muted-foreground">{node.org.title}</span>
+                ) : null}
+                {node.org.department ? (
+                  <Badge variant="referenceLabel">{node.org.department}</Badge>
+                ) : null}
+                {overrideCount > 0 ? (
+                  <Badge variant="outline">
+                    {t('ztc.org.edit.overrideBadge', '{{count}} overrides', {
+                      count: overrideCount
+                    })}
+                  </Badge>
+                ) : null}
+                {node.paused ? (
+                  <Badge variant="outline">{t('ztc.org.paused', 'Paused')}</Badge>
+                ) : null}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            {node.org.role !== 'chief' ? (
+              <Button
+                size="xs"
+                variant="outline"
+                disabled={busy}
+                onClick={() =>
+                  void runAssign(node.botId, {
+                    role: 'chief',
+                    managerBotId: null,
+                    demoteExistingChief: true
+                  })
+                }
+              >
+                <Crown className="size-3" />
+                <span>{t('ztc.org.setAsChief', 'Set as Chief')}</span>
+              </Button>
+            ) : null}
+
+            <Select
+              value={node.org.role}
+              disabled={busy}
+              onValueChange={(nextRole) =>
+                void runAssign(node.botId, {
+                  role: nextRole as PelagoOrgRole,
+                  ...(nextRole === 'chief' ? { managerBotId: null, demoteExistingChief: true } : {})
+                })
+              }
+            >
+              <SelectTrigger
+                size="sm"
+                density="compact"
+                className="w-28"
+                aria-label={t('ztc.org.tree.roleAria', 'Role for {{name}}', { name: node.name })}
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="chief">{t('ztc.org.roles.chief', 'Chief of Staff')}</SelectItem>
+                <SelectItem value="lead">{t('ztc.org.roles.lead', 'Team Lead')}</SelectItem>
+                <SelectItem value="member">{t('ztc.org.roles.member', 'Specialist')}</SelectItem>
+              </SelectContent>
+            </Select>
+
+            <Select
+              value={node.org.managerBotId ?? OWNER_VALUE}
+              disabled={busy || node.org.role === 'chief'}
+              onValueChange={(val) =>
+                void runAssign(node.botId, {
+                  managerBotId: val === OWNER_VALUE ? null : val
+                })
+              }
+            >
+              <SelectTrigger
+                size="sm"
+                density="compact"
+                className="w-36"
+                aria-label={t('ztc.org.tree.managerAria', 'Reporting manager for {{name}}', {
+                  name: node.name
+                })}
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={OWNER_VALUE}>
+                  {t('ztc.org.reportsToOwner', 'Reports to Owner')}
+                </SelectItem>
+                {managerChoices.map((mgr) => (
+                  <SelectItem key={mgr.id} value={mgr.id}>
+                    {t('ztc.org.reportsToBot', '→ {{name}}', { name: mgr.name })}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            <Button size="xs" variant="ghost" disabled={busy} onClick={() => setEditingNode(node)}>
+              <SlidersHorizontal className="size-3" />
+              <span>{t('ztc.org.edit.button', 'Profile')}</span>
+            </Button>
+
+            <Button
+              size="xs"
+              variant="ghost"
+              disabled={node.paused}
+              onClick={() => setDispatchBot({ id: node.botId, name: node.name })}
+            >
+              <Send className="size-3" />
+              <span>{t('ztc.org.dispatchAction', 'Dispatch')}</span>
+            </Button>
+          </div>
+        </div>
+
+        {node.children.length > 0 ? (
+          <div className="ml-4 flex flex-col gap-2 border-l border-border/80 pl-3">
+            {node.children.map((child) => renderNode(child))}
+          </div>
+        ) : null}
+      </div>
+    )
+  }
+
+  return (
+    <>
+      <Card size="sm">
+        <CardHeader>
+          <div className="flex items-center gap-2">
+            <GitBranch className="size-4 text-primary" />
+            <div>
+              <CardTitle>{t('ztc.org.tree.title', 'Organization Hierarchy')}</CardTitle>
+              <CardDescription>
+                {t(
+                  'ztc.org.tree.desc',
+                  'Define who leads and who reports to whom. Directives flow downward; completions, silent stops, and crashes bubble upward automatically.'
+                )}
+              </CardDescription>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent>
+          <div className="flex flex-col gap-2.5">
+            {tree.length === 0 ? (
+              <p className="py-4 text-center text-xs text-muted-foreground">
+                {t('ztc.org.tree.empty', 'Create at least one bot to build your team hierarchy.')}
+              </p>
+            ) : (
+              <div className="flex flex-col gap-2">
+                <div className="flex items-center gap-1.5 text-2xs font-medium text-muted-foreground">
+                  <Badge variant="outline">
+                    {t('ztc.org.tree.ownerRoot', 'Human Owner (Root)')}
+                  </Badge>
+                </div>
+                <div className="ml-3 flex flex-col gap-2 border-l border-border/80 pl-3">
+                  {tree.map((node) => renderNode(node))}
+                </div>
+              </div>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+
+      <PelagoOrgNodeEditDialog
+        node={editingNode}
+        policy={policy}
+        target={target}
+        onClose={() => setEditingNode(null)}
+        onSaved={onChanged}
+      />
+
+      <PelagoDispatchDialog
+        bot={dispatchBot}
+        target={target}
+        onClose={() => setDispatchBot(null)}
+        onDispatched={onChanged}
+      />
+    </>
+  )
+}

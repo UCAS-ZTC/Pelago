@@ -1,0 +1,186 @@
+// SQLite DDL and row decoders for Pelago Governance Audit, Approval Proposals, and Delegations.
+import type {
+  PelagoDelegationNotifyPolicy,
+  PelagoDelegationRecord,
+  PelagoDelegationStatus
+} from '../../../shared/ztc-bots/pelago-delegation-contract'
+import type {
+  PelagoGovernanceAction,
+  PelagoGovernanceAuditRecord,
+  PelagoGovernanceProposalRecord,
+  PelagoProposalStatus
+} from '../../../shared/ztc-bots/pelago-governance-contract'
+import type { PelagoDelegationGrantScope } from '../../../shared/ztc-bots/pelago-org-schema'
+
+export const PELAGO_ORG_SCHEMA = `
+CREATE TABLE IF NOT EXISTS pelago_governance_audit (
+  audit_id TEXT PRIMARY KEY,
+  actor_kind TEXT NOT NULL,
+  actor_bot_id TEXT,
+  actor_bot_name TEXT,
+  authorized_by_bot_id TEXT,
+  delegation_id TEXT,
+  action TEXT NOT NULL,
+  target_id TEXT NOT NULL,
+  summary TEXT NOT NULL,
+  reason TEXT,
+  before_json TEXT,
+  after_json TEXT,
+  rolled_back_at INTEGER,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_pelago_audit_created ON pelago_governance_audit (created_at DESC);
+
+CREATE TABLE IF NOT EXISTS pelago_governance_proposals (
+  proposal_id TEXT PRIMARY KEY,
+  actor_bot_id TEXT NOT NULL,
+  actor_bot_name TEXT NOT NULL,
+  authorized_by_bot_id TEXT,
+  delegation_id TEXT,
+  action TEXT NOT NULL,
+  target_id TEXT NOT NULL,
+  summary TEXT NOT NULL,
+  reason TEXT,
+  payload_json TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'pending',
+  decision_note TEXT,
+  created_at INTEGER NOT NULL,
+  decided_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_pelago_proposals_status ON pelago_governance_proposals (status, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS pelago_delegations (
+  delegation_id TEXT PRIMARY KEY,
+  batch_id TEXT,
+  parent_delegation_id TEXT,
+  issuer_bot_id TEXT,
+  issuer_session_id TEXT,
+  assignee_bot_id TEXT NOT NULL,
+  assignee_session_id TEXT,
+  title TEXT NOT NULL,
+  body TEXT NOT NULL,
+  acceptance_criteria TEXT,
+  notify_policy TEXT NOT NULL DEFAULT 'each',
+  grant_scopes_json TEXT NOT NULL DEFAULT '[]',
+  status TEXT NOT NULL DEFAULT 'assigned',
+  auto_captured INTEGER NOT NULL DEFAULT 0,
+  depth INTEGER NOT NULL DEFAULT 1,
+  revision_count INTEGER NOT NULL DEFAULT 0,
+  max_revisions INTEGER NOT NULL DEFAULT 3,
+  timeout_ms INTEGER NOT NULL DEFAULT 900000,
+  stall_notified_at INTEGER,
+  summary TEXT,
+  result_json TEXT,
+  last_error TEXT,
+  feedback TEXT,
+  last_activity_at INTEGER NOT NULL,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  settled_at INTEGER,
+  batch_notified_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_pelago_del_session ON pelago_delegations (assignee_session_id, status);
+CREATE INDEX IF NOT EXISTS idx_pelago_del_assignee ON pelago_delegations (assignee_bot_id, status, updated_at DESC);
+CREATE INDEX IF NOT EXISTS idx_pelago_del_issuer ON pelago_delegations (issuer_bot_id, status, updated_at DESC);
+CREATE INDEX IF NOT EXISTS idx_pelago_del_batch ON pelago_delegations (batch_id, status);
+CREATE INDEX IF NOT EXISTS idx_pelago_del_parent ON pelago_delegations (parent_delegation_id, status);
+CREATE INDEX IF NOT EXISTS idx_pelago_del_stall ON pelago_delegations (status, stall_notified_at, last_activity_at);
+`
+
+function optStr(value: unknown): string | null {
+  return typeof value === 'string' && value.length > 0 ? value : null
+}
+
+function optNum(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) ? value : null
+}
+
+function parseScopes(raw: unknown): PelagoDelegationGrantScope[] {
+  if (typeof raw !== 'string') {
+    return []
+  }
+  try {
+    const parsed = JSON.parse(raw)
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: written by PelagoOrgStore from validated scopes.
+    return Array.isArray(parsed) ? (parsed as PelagoDelegationGrantScope[]) : []
+  } catch {
+    return []
+  }
+}
+
+export function auditRowToRecord(row: Record<string, unknown>): PelagoGovernanceAuditRecord {
+  return {
+    auditId: String(row.audit_id),
+    actorKind: row.actor_kind === 'bot' ? 'bot' : 'owner',
+    actorBotId: optStr(row.actor_bot_id),
+    actorBotName: optStr(row.actor_bot_name),
+    authorizedByBotId: optStr(row.authorized_by_bot_id),
+    delegationId: optStr(row.delegation_id),
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: stored from validated PelagoGovernanceAction.
+    action: String(row.action) as PelagoGovernanceAction,
+    targetId: String(row.target_id),
+    summary: String(row.summary),
+    reason: optStr(row.reason),
+    beforeJson: optStr(row.before_json),
+    afterJson: optStr(row.after_json),
+    rolledBackAt: optNum(row.rolled_back_at),
+    createdAt: Number(row.created_at)
+  }
+}
+
+export function proposalRowToRecord(row: Record<string, unknown>): PelagoGovernanceProposalRecord {
+  return {
+    proposalId: String(row.proposal_id),
+    actorBotId: String(row.actor_bot_id),
+    actorBotName: String(row.actor_bot_name),
+    authorizedByBotId: optStr(row.authorized_by_bot_id),
+    delegationId: optStr(row.delegation_id),
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: stored from validated PelagoGovernanceAction.
+    action: String(row.action) as PelagoGovernanceAction,
+    targetId: String(row.target_id),
+    summary: String(row.summary),
+    reason: optStr(row.reason),
+    payloadJson: String(row.payload_json),
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: stored from validated PelagoProposalStatus.
+    status: String(row.status) as PelagoProposalStatus,
+    decisionNote: optStr(row.decision_note),
+    createdAt: Number(row.created_at),
+    decidedAt: optNum(row.decided_at)
+  }
+}
+
+export function delegationRowToRecord(row: Record<string, unknown>): PelagoDelegationRecord {
+  return {
+    delegationId: String(row.delegation_id),
+    batchId: optStr(row.batch_id),
+    parentDelegationId: optStr(row.parent_delegation_id),
+    issuerBotId: optStr(row.issuer_bot_id),
+    issuerSessionId: optStr(row.issuer_session_id),
+    assigneeBotId: String(row.assignee_bot_id),
+    assigneeSessionId: optStr(row.assignee_session_id),
+    title: String(row.title),
+    body: String(row.body),
+    acceptanceCriteria: optStr(row.acceptance_criteria),
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: stored from validated notify policy.
+    notifyPolicy: (row.notify_policy === 'batch_all'
+      ? 'batch_all'
+      : 'each') as PelagoDelegationNotifyPolicy,
+    grantScopes: parseScopes(row.grant_scopes_json),
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: stored from validated PelagoDelegationStatus.
+    status: String(row.status) as PelagoDelegationStatus,
+    autoCaptured: Number(row.auto_captured) === 1,
+    depth: Number(row.depth ?? 1),
+    revisionCount: Number(row.revision_count ?? 0),
+    maxRevisions: Number(row.max_revisions ?? 3),
+    timeoutMs: Number(row.timeout_ms ?? 900_000),
+    stallNotifiedAt: optNum(row.stall_notified_at),
+    summary: optStr(row.summary),
+    resultJson: optStr(row.result_json),
+    lastError: optStr(row.last_error),
+    feedback: optStr(row.feedback),
+    lastActivityAt: Number(row.last_activity_at),
+    createdAt: Number(row.created_at),
+    updatedAt: Number(row.updated_at),
+    settledAt: optNum(row.settled_at)
+  }
+}

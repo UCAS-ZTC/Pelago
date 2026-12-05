@@ -1,0 +1,167 @@
+// Route condition and action editor card used inside ZtcEventRuleEditorDialog.
+import { Trash2 } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue
+} from '@/components/ui/select'
+import { useTranslate, type Translate } from '@/i18n/use-translate'
+import type { Automation } from '../../../../shared/automations/automation-definition'
+import type { Bot } from '../../../../shared/bot-types'
+import type { ZtcCardRecord } from '../../../../shared/ztc-cards/ztc-card-types'
+import type {
+  ZtcEventRoute,
+  ZtcEventRouteAction
+} from '../../../../shared/ztc-events/ztc-event-types'
+import { ZtcEventRouteActionFields } from './ZtcEventRouteActionFields'
+import { ZtcEventRouteConditionRow } from './ZtcEventRouteConditionRow'
+
+function defaultActionForKind(
+  kind: ZtcEventRouteAction['kind'],
+  botId: string,
+  t: Translate
+): ZtcEventRouteAction {
+  switch (kind) {
+    case 'wake_bot':
+      return {
+        kind: 'wake_bot',
+        botId,
+        promptTemplate: t(
+          'ztc.events.editor.route.defaultWakePrompt',
+          'Event {{event.type}} triggered with result: {{result}}'
+        )
+      }
+    case 'patch_card':
+      return {
+        kind: 'patch_card',
+        cardId: 'ztc-demo-command-metrics',
+        shared: true,
+        seriesId: 'accuracy',
+        xTemplate: '{{payload.runId}}',
+        yPath: 'result.score'
+      }
+    case 'upsert_card':
+      return {
+        kind: 'upsert_card',
+        cardId: 'event-status-card',
+        shared: true,
+        titleTemplate: t('ztc.events.editor.route.defaultUpsertTitle', '{{event.type}} Status'),
+        markdownTemplate: t(
+          'ztc.events.editor.route.defaultUpsertMd',
+          'Latest result: `{{result}}`'
+        )
+      }
+    case 'run_automation':
+      return { kind: 'run_automation', automationId: '' }
+    case 'run_command':
+      return {
+        kind: 'run_command',
+        command: 'echo "{\\"ok\\": true}"',
+        emitResultEventType: 'bot.custom'
+      }
+    case 'emit_event':
+      return { kind: 'emit_event', eventType: 'bot.custom' }
+  }
+}
+
+export function ZtcEventRouteEditor({
+  route,
+  bots,
+  cards,
+  automations,
+  canRemove,
+  onChange,
+  onRemove
+}: {
+  route: ZtcEventRoute
+  bots: readonly Bot[]
+  cards: readonly ZtcCardRecord[]
+  automations: readonly Automation[]
+  canRemove: boolean
+  onChange: (next: ZtcEventRoute) => void
+  onRemove: () => void
+}): React.JSX.Element {
+  const t = useTranslate()
+  const firstBotId = bots[0]?.id ?? ''
+
+  return (
+    <div className="flex flex-col gap-2.5 rounded-lg border border-border bg-muted/20 p-3">
+      <div className="flex items-center gap-2">
+        <Input
+          density="compact"
+          value={route.name}
+          onChange={(e) => onChange({ ...route, name: e.target.value })}
+          placeholder={t('ztc.events.editor.route.namePlaceholder', 'Route name')}
+        />
+        {canRemove ? (
+          <Button
+            size="icon-xs"
+            variant="ghost"
+            onClick={onRemove}
+            aria-label={t('ztc.events.editor.route.removeAria', 'Remove route')}
+          >
+            <Trash2 className="size-3.5" />
+          </Button>
+        ) : null}
+      </div>
+
+      <ZtcEventRouteConditionRow
+        when={route.when}
+        onChange={(nextWhen) => onChange({ ...route, when: nextWhen })}
+      />
+
+      <div className="flex flex-col gap-2">
+        <div className="flex items-center gap-2">
+          <span className="text-2xs font-medium text-muted-foreground">
+            {t('ztc.events.editor.route.thenLabel', 'THEN:')}
+          </span>
+          <Select
+            value={route.action.kind}
+            onValueChange={(value) =>
+              onChange({
+                ...route,
+                action: defaultActionForKind(value as ZtcEventRouteAction['kind'], firstBotId, t)
+              })
+            }
+          >
+            <SelectTrigger size="sm" density="compact" className="w-60">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="wake_bot">
+                {t('ztc.events.editor.route.actionWakeBot', 'Wake Specific Bot')}
+              </SelectItem>
+              <SelectItem value="patch_card">
+                {t('ztc.events.editor.route.actionPatchCard', 'Patch Card Chart Point (0-token)')}
+              </SelectItem>
+              <SelectItem value="upsert_card">
+                {t('ztc.events.editor.route.actionUpsertCard', 'Upsert Markdown Card (0-token)')}
+              </SelectItem>
+              <SelectItem value="run_automation">
+                {t('ztc.events.editor.route.actionRunAutomation', 'Trigger Automation')}
+              </SelectItem>
+              <SelectItem value="run_command">
+                {t('ztc.events.editor.route.actionRunCommand', 'Run Local Command')}
+              </SelectItem>
+              <SelectItem value="emit_event">
+                {t('ztc.events.editor.route.actionEmitEvent', 'Emit Chained Event')}
+              </SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+
+        <ZtcEventRouteActionFields
+          action={route.action}
+          bots={bots}
+          cards={cards}
+          automations={automations}
+          onChange={(nextAction) => onChange({ ...route, action: nextAction })}
+        />
+      </div>
+    </div>
+  )
+}

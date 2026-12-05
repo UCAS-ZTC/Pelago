@@ -1,0 +1,314 @@
+import { describe, expect, it } from 'vitest'
+import type { Bot } from '../../../shared/bot-types'
+import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
+import type { ZtcEventRoute } from '../../../shared/ztc-events/ztc-event-types'
+import { evaluatePelagoGovernanceAccess } from './pelago-governance-gate'
+
+function makeBot(id: string, name: string, org?: Bot['org']): Bot {
+  return {
+    id,
+    name,
+    hostId: 'local',
+    folder: id,
+    folderWorkspaceId: `fw-${id}`,
+    agent: 'codex',
+    avatar: null,
+    chatSessionId: null,
+    paused: false,
+    members: [],
+    notifications: { needsPermission: true, taskComplete: true, couldNotFinish: true },
+    slack: null,
+    linear: null,
+    github: null,
+    org,
+    createdAt: 1,
+    updatedAt: 1
+  }
+}
+
+const CHIEF = makeBot('chief', 'Chief', { role: 'chief', managerBotId: null })
+const LEAD = makeBot('lead', 'EngLead', { role: 'lead', managerBotId: 'chief' })
+const WORKER = makeBot('fe', 'Frontend', { role: 'member', managerBotId: 'lead' })
+const OTHER = makeBot('ops', 'Ops', { role: 'member', managerBotId: 'chief' })
+const BOTS = [CHIEF, LEAD, WORKER, OTHER]
+
+const WAKE_FE: ZtcEventRoute[] = [
+  {
+    id: 'r1',
+    name: 'Wake FE',
+    action: { kind: 'wake_bot', botId: 'fe', promptTemplate: 'check', target: 'chat' }
+  }
+]
+const WAKE_OPS: ZtcEventRoute[] = [
+  {
+    id: 'r2',
+    name: 'Wake Ops',
+    action: { kind: 'wake_bot', botId: 'ops', promptTemplate: 'check', target: 'chat' }
+  }
+]
+const SHELL_ROUTE: ZtcEventRoute[] = [
+  {
+    id: 'r3',
+    name: 'Run Shell',
+    action: { kind: 'run_command', command: 'echo hi' }
+  }
+]
+
+function makeDelegation(
+  grantScopes: PelagoDelegationRecord['grantScopes']
+): PelagoDelegationRecord {
+  return {
+    delegationId: 'D-1',
+    batchId: null,
+    parentDelegationId: null,
+    issuerBotId: 'chief',
+    issuerSessionId: 'sess-chief',
+    assigneeBotId: 'fe',
+    assigneeSessionId: 'sess-fe',
+    title: 'Configure own rules',
+    body: 'Set up monitoring',
+    acceptanceCriteria: null,
+    notifyPolicy: 'each',
+    grantScopes,
+    status: 'in_progress',
+    autoCaptured: false,
+    depth: 1,
+    revisionCount: 0,
+    maxRevisions: 3,
+    timeoutMs: 900_000,
+    stallNotifiedAt: null,
+    summary: null,
+    resultJson: null,
+    lastError: null,
+    feedback: null,
+    lastActivityAt: 1,
+    createdAt: 1,
+    updatedAt: 1,
+    settledAt: null
+  }
+}
+
+describe('pelago-governance-gate security boundaries', () => {
+  it('blocks externally triggered turns even for Chief of Staff', () => {
+    const res = evaluatePelagoGovernanceAccess({
+      isOwnerCaller: false,
+      callerBot: CHIEF,
+      turnActsForOwner: false,
+      bots: BOTS,
+      policy: 'autonomous',
+      activeDelegation: null,
+      request: { action: 'shared_soul.set' }
+    })
+    expect(res.verdict).toBe('deny')
+  })
+
+  it('prevents bots from self-escalating governancePolicy or Chief privileges', () => {
+    const res = evaluatePelagoGovernanceAccess({
+      isOwnerCaller: false,
+      callerBot: CHIEF,
+      turnActsForOwner: true,
+      bots: BOTS,
+      policy: 'autonomous',
+      activeDelegation: null,
+      request: { action: 'shared_defaults.set', touchesPrivilegePolicy: true }
+    })
+    expect(res.verdict).toBe('deny')
+  })
+
+  it('enforces configurable Mode A (balanced), Mode B (autonomous), and Mode C (approval)', () => {
+    // Mode A: Chief updates shared soul immediately, but shell rules queue as proposal
+    expect(
+      evaluatePelagoGovernanceAccess({
+        isOwnerCaller: false,
+        callerBot: CHIEF,
+        turnActsForOwner: true,
+        bots: BOTS,
+        policy: 'balanced',
+        activeDelegation: null,
+        request: { action: 'shared_soul.set' }
+      }).verdict
+    ).toBe('allow')
+
+    expect(
+      evaluatePelagoGovernanceAccess({
+        isOwnerCaller: false,
+        callerBot: CHIEF,
+        turnActsForOwner: true,
+        bots: BOTS,
+        policy: 'balanced',
+        activeDelegation: null,
+        request: { action: 'event_rule.upsert', eventRoutes: SHELL_ROUTE }
+      }).verdict
+    ).toBe('propose')
+
+    // Mode B: Chief may create shell rules immediately
+    expect(
+      evaluatePelagoGovernanceAccess({
+        isOwnerCaller: false,
+        callerBot: CHIEF,
+        turnActsForOwner: true,
+        bots: BOTS,
+        policy: 'autonomous',
+        activeDelegation: null,
+        request: { action: 'event_rule.upsert', eventRoutes: SHELL_ROUTE }
+      }).verdict
+    ).toBe('allow')
+
+    // Mode C: Even regular shared soul edits queue for owner approval
+    expect(
+      evaluatePelagoGovernanceAccess({
+        isOwnerCaller: false,
+        callerBot: CHIEF,
+        turnActsForOwner: true,
+        bots: BOTS,
+        policy: 'approval',
+        activeDelegation: null,
+        request: { action: 'shared_soul.set' }
+      }).verdict
+    ).toBe('propose')
+  })
+
+  it('scopes Team Leads strictly to their own subordinate subtree and honors delegated grants', () => {
+    // Lead can configure FE (direct report) and rules waking FE, but NOT Ops (cross-branch)
+    expect(
+      evaluatePelagoGovernanceAccess({
+        isOwnerCaller: false,
+        callerBot: LEAD,
+        turnActsForOwner: true,
+        bots: BOTS,
+        policy: 'balanced',
+        activeDelegation: null,
+        request: { action: 'event_rule.upsert', eventRoutes: WAKE_FE }
+      }).verdict
+    ).toBe('allow')
+
+    expect(
+      evaluatePelagoGovernanceAccess({
+        isOwnerCaller: false,
+        callerBot: LEAD,
+        turnActsForOwner: true,
+        bots: BOTS,
+        policy: 'balanced',
+        activeDelegation: null,
+        request: { action: 'event_rule.upsert', eventRoutes: WAKE_OPS }
+      }).verdict
+    ).toBe('deny')
+
+    // Worker without grant is denied; with `manage_own_rules` can set rules waking itself, never Ops or shell
+    expect(
+      evaluatePelagoGovernanceAccess({
+        isOwnerCaller: false,
+        callerBot: WORKER,
+        turnActsForOwner: true,
+        bots: BOTS,
+        policy: 'balanced',
+        activeDelegation: null,
+        request: { action: 'event_rule.upsert', eventRoutes: WAKE_FE }
+      }).verdict
+    ).toBe('deny')
+
+    const granted = evaluatePelagoGovernanceAccess({
+      isOwnerCaller: false,
+      callerBot: WORKER,
+      turnActsForOwner: true,
+      bots: BOTS,
+      policy: 'balanced',
+      activeDelegation: makeDelegation(['manage_own_rules']),
+      request: { action: 'event_rule.upsert', eventRoutes: WAKE_FE }
+    })
+    expect(granted.verdict).toBe('allow')
+    if (granted.verdict === 'allow') {
+      expect(granted.authorizedByBotId).toBe('chief')
+      expect(granted.delegationId).toBe('D-1')
+    }
+
+    expect(
+      evaluatePelagoGovernanceAccess({
+        isOwnerCaller: false,
+        callerBot: WORKER,
+        turnActsForOwner: true,
+        bots: BOTS,
+        policy: 'balanced',
+        activeDelegation: makeDelegation(['manage_own_rules']),
+        request: { action: 'event_rule.upsert', eventRoutes: WAKE_OPS }
+      }).verdict
+    ).toBe('deny')
+  })
+
+  it('blocks Lead subtree/role escapes, shared card/emit/automation rule bypasses, and global replay', () => {
+    // Lead cannot promote a subordinate to lead or move them out of its subtree
+    expect(
+      evaluatePelagoGovernanceAccess({
+        isOwnerCaller: false,
+        callerBot: LEAD,
+        turnActsForOwner: true,
+        bots: BOTS,
+        policy: 'balanced',
+        activeDelegation: null,
+        request: {
+          action: 'bot.org.assign',
+          targetBotId: 'fe',
+          proposedRole: 'lead',
+          proposedManagerBotId: 'lead'
+        }
+      }).verdict
+    ).toBe('deny')
+
+    expect(
+      evaluatePelagoGovernanceAccess({
+        isOwnerCaller: false,
+        callerBot: LEAD,
+        turnActsForOwner: true,
+        bots: BOTS,
+        policy: 'balanced',
+        activeDelegation: null,
+        request: {
+          action: 'bot.org.assign',
+          targetBotId: 'fe',
+          proposedRole: 'member',
+          proposedManagerBotId: 'chief'
+        }
+      }).verdict
+    ).toBe('deny')
+
+    // Scoped Lead / Worker rules cannot target shared cards, run_automation, or emit_event
+    expect(
+      evaluatePelagoGovernanceAccess({
+        isOwnerCaller: false,
+        callerBot: LEAD,
+        turnActsForOwner: true,
+        bots: BOTS,
+        policy: 'balanced',
+        activeDelegation: null,
+        request: {
+          action: 'event_rule.upsert',
+          eventRoutes: [
+            {
+              id: 'r-shared',
+              name: 'Write shared card',
+              action: {
+                kind: 'upsert_card',
+                cardId: 'c1',
+                shared: true,
+                titleTemplate: 'T',
+                markdownTemplate: 'M'
+              }
+            }
+          ]
+        }
+      }).verdict
+    ).toBe('deny')
+
+    expect(
+      evaluatePelagoGovernanceAccess({
+        isOwnerCaller: false,
+        callerBot: LEAD,
+        turnActsForOwner: true,
+        bots: BOTS,
+        policy: 'balanced',
+        activeDelegation: null,
+        request: { action: 'event_rule.toggle', requireGlobalEventRules: true }
+      }).verdict
+    ).toBe('deny')
+  })
+})

@@ -1,0 +1,101 @@
+// ZTC shared bot defaults schema (~/.orca/bots/_shared/defaults.json) and RPC params.
+import * as z from 'zod'
+import { AGENT_CHAT_PERMISSION_MODES } from '../agent-launch/permissions/agent-chat-permission-mode'
+import { BOT_AGENTS, BOT_MAX_SKILL_PROJECTS } from '../bots/bot-record-schemas'
+import { lazyZodSchema } from '../schema/lazy-zod-schema'
+import {
+  PELAGO_DEFAULT_DELEGATION_TIMEOUT_MINUTES,
+  PELAGO_GOVERNANCE_POLICIES
+} from './pelago-org-schema'
+import { pelagoBotCallerFields } from './pelago-governance-contract'
+
+export const ZtcSharedBotDefaultsSchema = lazyZodSchema(() =>
+  z.object({
+    defaultAgent: z.enum(BOT_AGENTS).nullable().optional().catch(undefined),
+    defaultPermissionMode: z
+      .enum(AGENT_CHAT_PERMISSION_MODES)
+      .nullable()
+      .optional()
+      .catch(undefined),
+    defaultSkillProjects: z
+      .array(z.string().min(1))
+      .max(BOT_MAX_SKILL_PROJECTS)
+      .optional()
+      .catch(undefined),
+    linkAllLocalProjects: z.boolean().optional().catch(undefined),
+    defaultGoogleEnabled: z.boolean().optional().catch(undefined),
+    defaultHostMcpEnabled: z.boolean().optional().catch(undefined),
+    defaultInheritSharedSoul: z.boolean().optional().catch(undefined),
+    defaultInheritSharedMemory: z.boolean().optional().catch(undefined),
+    defaultInheritSharedSkills: z.boolean().optional().catch(undefined),
+    injectTeamRoster: z.boolean().optional().catch(undefined),
+    governancePolicy: z.enum(PELAGO_GOVERNANCE_POLICIES).optional().catch(undefined),
+    defaultDelegationTimeoutMinutes: z.number().int().min(1).max(1440).optional().catch(undefined),
+    chiefGroupTriage: z.boolean().optional().catch(undefined)
+  })
+)
+
+export type ZtcSharedBotDefaults = z.infer<typeof ZtcSharedBotDefaultsSchema>
+
+export const DEFAULT_ZTC_SHARED_BOT_DEFAULTS: Required<
+  Pick<
+    ZtcSharedBotDefaults,
+    | 'linkAllLocalProjects'
+    | 'defaultGoogleEnabled'
+    | 'defaultHostMcpEnabled'
+    | 'defaultInheritSharedSoul'
+    | 'defaultInheritSharedMemory'
+    | 'defaultInheritSharedSkills'
+    | 'injectTeamRoster'
+    | 'governancePolicy'
+    | 'defaultDelegationTimeoutMinutes'
+    | 'chiefGroupTriage'
+  >
+> &
+  Pick<ZtcSharedBotDefaults, 'defaultAgent' | 'defaultPermissionMode' | 'defaultSkillProjects'> = {
+  defaultAgent: null,
+  defaultPermissionMode: null,
+  defaultSkillProjects: [],
+  linkAllLocalProjects: false,
+  defaultGoogleEnabled: true,
+  defaultHostMcpEnabled: true,
+  defaultInheritSharedSoul: true,
+  defaultInheritSharedMemory: true,
+  defaultInheritSharedSkills: true,
+  injectTeamRoster: true,
+  governancePolicy: 'balanced',
+  defaultDelegationTimeoutMinutes: PELAGO_DEFAULT_DELEGATION_TIMEOUT_MINUTES,
+  chiefGroupTriage: true
+}
+
+export type ZtcSharedSkillSummary = {
+  name: string
+  description: string
+  folder: string
+}
+
+/** Strict RPC input variant so invalid values fail validation instead of being silently dropped. */
+export const ZtcSharedBotDefaultsInputSchema = lazyZodSchema(() =>
+  z.strictObject({
+    defaultAgent: z.enum(BOT_AGENTS).nullable().optional(),
+    defaultPermissionMode: z.enum(AGENT_CHAT_PERMISSION_MODES).nullable().optional(),
+    defaultSkillProjects: z.array(z.string().min(1)).max(BOT_MAX_SKILL_PROJECTS).optional(),
+    linkAllLocalProjects: z.boolean().optional(),
+    defaultGoogleEnabled: z.boolean().optional(),
+    defaultHostMcpEnabled: z.boolean().optional(),
+    defaultInheritSharedSoul: z.boolean().optional(),
+    defaultInheritSharedMemory: z.boolean().optional(),
+    defaultInheritSharedSkills: z.boolean().optional(),
+    injectTeamRoster: z.boolean().optional(),
+    governancePolicy: z.enum(PELAGO_GOVERNANCE_POLICIES).optional(),
+    defaultDelegationTimeoutMinutes: z.number().int().min(1).max(1440).optional(),
+    chiefGroupTriage: z.boolean().optional()
+  })
+)
+
+export const ZtcSharedSaveDefaultsParams = lazyZodSchema(() =>
+  z.strictObject({
+    defaults: ZtcSharedBotDefaultsInputSchema,
+    ...pelagoBotCallerFields()
+  })
+)

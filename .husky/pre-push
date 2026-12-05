@@ -1,0 +1,2 @@
+#!/usr/bin/env sh
+node config/scripts/ztc/ztc-privacy-guard.mjs --pre-push

@@ -1,0 +1,124 @@
+// Runtime caller identity + owner-provenance resolver for Pelago governance RPC methods.
+import type { Bot } from '../../../shared/bot-types'
+import { InvalidArgumentError, type RpcContext } from '../../runtime/rpc/core'
+import { isAgentRpcCaller } from '../../runtime/rpc/callers/rpc-caller-identity'
+import { BOT_TOKEN_ENDED, botOfToken } from '../bot-of-caller'
+import { botTurnFor } from '../bot-turn-for'
+import { resolveBotForZtcEventSession } from '../ztc-events/ztc-event-producers'
+import { readZtcSharedDefaults } from '../ztc-shared/ztc-shared-defaults-and-skills'
+import {
+  evaluatePelagoGovernanceAccess,
+  type PelagoGovernanceDecision,
+  type PelagoGovernanceRequest
+} from './pelago-governance-gate'
+
+export type PelagoResolvedCaller = {
+  isAgent: boolean
+  callerBot: Bot | null
+  verifiedSessionId: string | undefined
+}
+
+export function resolveCallerBotFromRpc(
+  context: RpcContext,
+  callerFields: { callerSessionId?: string; botToken?: string }
+): PelagoResolvedCaller {
+  const { runtime } = context
+  const isAgent = Boolean(context.caller && isAgentRpcCaller(context.caller))
+  if (!isAgent) {
+    return { isAgent: false, callerBot: null, verifiedSessionId: undefined }
+  }
+  const sessionId = callerFields.callerSessionId?.trim() || undefined
+  const sessionBot = sessionId
+    ? resolveBotForZtcEventSession(runtime, sessionId, context.pairedDeviceId)
+    : null
+
+  if (callerFields.botToken) {
+    const tokenCaller = botOfToken(runtime, callerFields.botToken, context.pairedDeviceId)
+    if (tokenCaller.kind === 'ended') {
+      throw new InvalidArgumentError(BOT_TOKEN_ENDED)
+    }
+    if (tokenCaller.kind === 'bot') {
+      // Prevent combining one bot's token with another bot's session ID to spoof provenance or grants.
+      if (sessionId && (!sessionBot || sessionBot.id !== tokenCaller.bot.id)) {
+        throw new InvalidArgumentError(
+          'callerSessionId does not belong to the bot owning botToken.'
+        )
+      }
+      return {
+        isAgent: true,
+        callerBot: tokenCaller.bot,
+        verifiedSessionId: sessionBot ? sessionId : undefined
+      }
+    }
+  }
+  if (sessionBot && sessionId) {
+    return { isAgent: true, callerBot: sessionBot, verifiedSessionId: sessionId }
+  }
+  return { isAgent: true, callerBot: null, verifiedSessionId: undefined }
+}
+
+/** True when an agent RPC caller came from the local human terminal CLI (no bot token/session, not paired). */
+export function isLocalHumanCliCaller(
+  context: RpcContext,
+  callerFields: { callerSessionId?: string; botToken?: string },
+  resolved: PelagoResolvedCaller
+): boolean {
+  return (
+    resolved.isAgent &&
+    !resolved.callerBot &&
+    !callerFields.callerSessionId &&
+    !callerFields.botToken &&
+    context.pairedDeviceId === undefined &&
+    context.caller?.kind === 'local-cli'
+  )
+}
+
+/** Resolves caller identity + provenance at RPC runtime and returns a governance decision (or throws). */
+export async function authorizePelagoGovernance(
+  context: RpcContext,
+  callerFields: { callerSessionId?: string; botToken?: string },
+  request: PelagoGovernanceRequest
+): Promise<Exclude<PelagoGovernanceDecision, { verdict: 'deny' }>> {
+  const { runtime } = context
+  const resolved = resolveCallerBotFromRpc(context, callerFields)
+
+  if (!resolved.isAgent || isLocalHumanCliCaller(context, callerFields, resolved)) {
+    return {
+      verdict: 'allow',
+      actorKind: 'owner',
+      actorBot: null,
+      authorizedByBotId: null,
+      delegationId: null
+    }
+  }
+
+  const { callerBot, verifiedSessionId } = resolved
+  const defaults = await readZtcSharedDefaults()
+  // Fail closed on Gate 1: bots must present a verified session whose running turn acts for the owner.
+  const turnFor =
+    callerBot && verifiedSessionId
+      ? await botTurnFor(runtime, verifiedSessionId, { verifiedSessionId })
+      : 'none'
+  const rawDelegation =
+    callerBot && verifiedSessionId
+      ? await runtime.pelagoOrg.findActiveDelegationForSession(verifiedSessionId)
+      : null
+  const activeDelegation =
+    rawDelegation && callerBot && rawDelegation.assigneeBotId === callerBot.id
+      ? rawDelegation
+      : null
+
+  const decision = evaluatePelagoGovernanceAccess({
+    isOwnerCaller: false,
+    callerBot,
+    turnActsForOwner: turnFor === 'owner',
+    bots: runtime.bots.list(),
+    policy: defaults.governancePolicy,
+    activeDelegation,
+    request
+  })
+  if (decision.verdict === 'deny') {
+    throw new InvalidArgumentError(decision.message)
+  }
+  return decision
+}

@@ -1,0 +1,107 @@
+// CLI command specs for `orca event` and `orca bot return`.
+import { CLI_GLOBAL_FLAGS as GLOBAL_FLAGS } from '../../shared/cli/cli-argument-boundary'
+import type { CommandSpec } from '../discovery/command-spec'
+
+export const ZTC_EVENT_COMMAND_SPECS: CommandSpec[] = [
+  {
+    path: ['bot', 'return'],
+    summary:
+      'Record an explicit JSON return value for the current bot turn/automation so event rules route on it',
+    usage: 'orca bot return (--data <json> | --file <path|->) [--run-id <id>] [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'data', 'json-payload', 'file', 'run-id']
+  },
+  {
+    path: ['event', 'emit'],
+    summary: 'Emit a structured event into the ZTC result-driven event engine',
+    usage:
+      'orca event emit <type> [--payload <json> | --file <path|->] [--result <json>] [--subject <str>] [--correlation-id <id>] [--json]',
+    allowedFlags: [
+      ...GLOBAL_FLAGS,
+      'type',
+      'payload',
+      'result',
+      'file',
+      'subject',
+      'correlation-id'
+    ],
+    positionalArgs: ['type']
+  },
+  {
+    path: ['event', 'rules', 'list'],
+    summary: 'List result-driven event rules',
+    usage: 'orca event rules list [--json]',
+    allowedFlags: [...GLOBAL_FLAGS]
+  },
+  {
+    path: ['event', 'rules', 'upsert'],
+    summary: 'Create or update an event routing rule from a JSON file/stdin or inline flags',
+    usage:
+      'orca event rules upsert (--file <path|-> | --name <str> --on <types> --wake-bot <bot|$manager|$chief> --prompt <tpl> [--when <path=val>] [--id <id>]) [--reason <why>] [--json]',
+    allowedFlags: [
+      ...GLOBAL_FLAGS,
+      'file',
+      'id',
+      'name',
+      'description',
+      'on',
+      'wake-bot',
+      'prompt',
+      'when',
+      'reason'
+    ]
+  },
+  {
+    path: ['event', 'rules', 'toggle'],
+    summary: 'Enable or disable an event rule (and reset its circuit breaker)',
+    usage: 'orca event rules toggle <id> --enabled true|false [--reason <why>] [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'id', 'enabled', 'reason'],
+    positionalArgs: ['id']
+  },
+  {
+    path: ['event', 'rules', 'remove'],
+    summary: 'Delete an event rule',
+    usage: 'orca event rules remove <id> [--reason <why>] [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'id', 'reason'],
+    positionalArgs: ['id']
+  },
+  {
+    path: ['event', 'log'],
+    summary: 'List recent events recorded by the event engine',
+    usage: 'orca event log [--type <type>] [--correlation-id <id>] [--limit <n>] [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'type', 'correlation-id', 'limit']
+  },
+  {
+    path: ['event', 'trace'],
+    summary: 'Show the full causal event and dispatch trace for a correlation id',
+    usage: 'orca event trace <correlation-id> [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'correlation-id'],
+    positionalArgs: ['correlation-id']
+  },
+  {
+    path: ['event', 'replay'],
+    summary: 'Replay a historical event from the event log',
+    usage: 'orca event replay <event-id> [--reason <why>] [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'event-id', 'reason'],
+    positionalArgs: ['event-id']
+  },
+  {
+    path: ['event', 'webhook', 'status'],
+    summary: 'Show local loopback webhook listener status (and optionally reveal its bearer token)',
+    usage: 'orca event webhook status [--reveal-token] [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'reveal-token'],
+    booleanFlags: ['reveal-token']
+  },
+  {
+    path: ['event', 'webhook', 'enable'],
+    summary: 'Enable the local loopback webhook listener on 127.0.0.1',
+    usage: 'orca event webhook enable [--port <port>] [--rotate-token] [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'port', 'rotate-token'],
+    booleanFlags: ['rotate-token']
+  },
+  {
+    path: ['event', 'webhook', 'disable'],
+    summary: 'Disable the local loopback webhook listener',
+    usage: 'orca event webhook disable [--json]',
+    allowedFlags: [...GLOBAL_FLAGS]
+  }
+]

@@ -1,0 +1,214 @@
+// Thin producer hooks wiring Orca automations, bot turns, workers, git, and PR checks into ZtcEventEngine.
+import type { Bot } from '../../../shared/bot-types'
+import { BoundedMap } from '../../../shared/collections/bounded-map'
+import { isFinalAutomationRunStatus } from '../../../shared/automations/history/automation-run'
+import { botGroupCompletedReply } from '../../../shared/bots/bot-group'
+import type { Repo } from '../../../shared/repository/repo-types'
+import type { AutomationService } from '../../automations/automation-service'
+import type { TurnEndedVerdict } from '../../native-chat/agent-session-wire/structured-agent-session-turn-context'
+import type { Store } from '../../persistence/loading-store/store'
+import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
+import { requireStructuredHost } from '../bot-chat-session'
+import { botGroupRoomOfSession } from '../bot-group-runtime'
+import { botOfCaller } from '../bot-of-caller'
+import type { ZtcEventsHost } from './ztc-event-runtime-wiring'
+
+const GIT_CHANGE_DEBOUNCE_MS = 2_000
+const settledDispatches = new BoundedMap<string, string>({ maxEntries: 2_000 })
+const settledRuns = new BoundedMap<string, string>({ maxEntries: 2_000 })
+const gitLastEmitted = new BoundedMap<string, number>({ maxEntries: 256 })
+const prCheckEmitted = new BoundedMap<string, string>({ maxEntries: 512 })
+
+/** Resolves a bot from either a home/look-around chat or a bot-group member session. */
+export function resolveBotForZtcEventSession(
+  runtime: OrcaRuntimeService,
+  callerSessionId: string | undefined,
+  pairedDeviceId: string | undefined
+): Bot | null {
+  const direct = botOfCaller(runtime, callerSessionId, pairedDeviceId)
+  if (direct || !callerSessionId || pairedDeviceId !== undefined || !runtime.bots.enabled()) {
+    return direct
+  }
+  const member = botGroupRoomOfSession(runtime, callerSessionId)?.member
+  return member ? (runtime.bots.list().find((entry) => entry.id === member.botId) ?? null) : null
+}
+
+/** Wraps AutomationService.markDispatchResult so every finalized run emits once to ZtcEventEngine. */
+export function attachZtcAutomationRunHook(
+  service: AutomationService,
+  store: Store,
+  runtime: OrcaRuntimeService
+): void {
+  const original = service.markDispatchResult.bind(service)
+  service.markDispatchResult = async (result) => {
+    const run = await original(result)
+    if (isFinalAutomationRunStatus(run.status) && !settledRuns.has(run.id)) {
+      settledRuns.set(run.id, run.status)
+      const automation = store.listAutomations().find((entry) => entry.id === run.automationId)
+      runtime.ztcEvents.onAutomationRunFinished(automation, run)
+    }
+    return run
+  }
+}
+
+/** Emits `bot.turn.completed` or `bot.turn.failed` after a bot turn finishes. */
+export function emitBotTurnEndedToZtcEvents(
+  runtime: OrcaRuntimeService,
+  sessionId: string,
+  turnId: string,
+  ended?: TurnEndedVerdict
+): void {
+  const bot = resolveBotForZtcEventSession(runtime, sessionId, undefined)
+  if (!bot) {
+    return
+  }
+  const outcome = ended?.outcome ?? 'success'
+  void Promise.resolve()
+    .then(async () => {
+      let assistantText: string | undefined
+      try {
+        const host = await requireStructuredHost(runtime)
+        const { snapshot } = await (
+          await host.journalReads(sessionId)
+        ).operationWindow({
+          turnIds: [turnId],
+          withoutTurnAhead: true,
+          withoutToolOutput: true
+        })
+        const turnRow = snapshot.items.find(
+          (item) => item.body.kind === 'turn' && item.body.turnId === turnId
+        )
+        const turnItems = turnRow
+          ? snapshot.items.filter(
+              (item) =>
+                item.itemId === turnRow.itemId ||
+                (item.turnScope?.kind === 'turn' && item.turnScope.turnItemId === turnRow.itemId)
+            )
+          : []
+        const reply = botGroupCompletedReply(turnItems)
+        assistantText = reply?.full ?? reply?.text ?? undefined
+      } catch {
+        // Optional text extraction; Tier 1 explicit return & Tier 3 metadata still run.
+      }
+      runtime.ztcEvents.onBotTurnFinished({
+        botId: bot.id,
+        sessionId,
+        turnId,
+        outcome,
+        assistantText
+      })
+    })
+    .catch(() => {})
+}
+
+/** Emits `worker.done` / `worker.failed` once per settled orchestration Dispatch row. */
+export function emitWorkerDispatchSettledToZtcEvents(
+  runtime: Pick<OrcaRuntimeService, 'getOrchestrationDb' | 'ztcEvents'>,
+  dispatchId: string | null
+): void {
+  if (!dispatchId || settledDispatches.has(dispatchId)) {
+    return
+  }
+  try {
+    const db = runtime.getOrchestrationDb()
+    const row = db.getDispatchContextById(dispatchId)
+    if (
+      !row ||
+      (row.status !== 'completed' && row.status !== 'failed' && row.status !== 'circuit_broken')
+    ) {
+      return
+    }
+    settledDispatches.set(dispatchId, row.status)
+    const task = row.task_id ? db.getTask(row.task_id) : null
+    const body = task?.result ?? row.last_failure ?? row.progress_note ?? null
+    runtime.ztcEvents.onWorkerFinished({
+      dispatchId,
+      status: row.status === 'completed' ? 'completed' : 'failed',
+      reason: row.status,
+      fromHandle: row.assignee_handle ?? dispatchId,
+      subject:
+        row.progress_note ?? task?.task_title ?? task?.display_name ?? row.last_failure ?? null,
+      body
+    })
+  } catch {
+    // Non-fatal: orchestration DB may not be open yet during early startup.
+  }
+}
+
+/** Emits debounced `local.git.changed` when the local git watcher sees index/HEAD/ref changes. */
+export function emitLocalGitChangedToZtcEvents(
+  ztcEvents: Pick<ZtcEventsHost, 'emitPassiveEvent'>,
+  repo: Pick<Repo, 'id' | 'displayName' | 'path'>,
+  worktreeIds?: readonly string[] | null
+): void {
+  const now = Date.now()
+  const last = gitLastEmitted.get(repo.id)
+  if (last !== undefined && now - last < GIT_CHANGE_DEBOUNCE_MS) {
+    return
+  }
+  gitLastEmitted.set(repo.id, now)
+  ztcEvents.emitPassiveEvent('local git', () => ({
+    type: 'local.git.changed',
+    source: `git:${repo.displayName}`,
+    subject: repo.id,
+    payload: {
+      repoId: repo.id,
+      repoName: repo.displayName,
+      repoPath: repo.path,
+      worktreeIds: worktreeIds ? [...worktreeIds] : []
+    },
+    result: {
+      repoId: repo.id,
+      repoName: repo.displayName,
+      changedWorktrees: worktreeIds?.length ?? 0
+    }
+  }))
+}
+
+/** Emits `local.pr.checks_finished` once per (prKey, headSha) when PR CI checks settle. */
+export function emitLocalPrChecksFinishedToZtcEvents(
+  ztcEvents: Pick<ZtcEventsHost, 'emitPassiveEvent'>,
+  input: {
+    prKey: string
+    headSha: string
+    rollup: readonly unknown[]
+    observedAt: number
+  }
+): void {
+  const dedupeKey = `${input.prKey}\0${input.headSha}`
+  if (prCheckEmitted.has(dedupeKey)) {
+    return
+  }
+  prCheckEmitted.set(dedupeKey, String(input.observedAt))
+  const failed = input.rollup.some((entry) => {
+    if (!entry || typeof entry !== 'object') {
+      return false
+    }
+    const conclusion = 'conclusion' in entry ? String(entry.conclusion ?? '').toLowerCase() : ''
+    const state = 'state' in entry ? String(entry.state ?? '').toLowerCase() : ''
+    return (
+      conclusion === 'failure' ||
+      conclusion === 'timed_out' ||
+      conclusion === 'cancelled' ||
+      state === 'failure' ||
+      state === 'error'
+    )
+  })
+  ztcEvents.emitPassiveEvent('local pr checks', () => ({
+    type: 'local.pr.checks_finished',
+    source: `pr:${input.prKey}`,
+    subject: input.prKey,
+    payload: {
+      prKey: input.prKey,
+      headSha: input.headSha,
+      checksCount: input.rollup.length
+    },
+    result: {
+      prKey: input.prKey,
+      headSha: input.headSha,
+      ok: !failed,
+      status: failed ? 'failed' : 'passed',
+      checksCount: input.rollup.length
+    }
+  }))
+}

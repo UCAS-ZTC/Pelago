@@ -1,0 +1,120 @@
+// Shared contracts for Pelago Event-Driven Hierarchical Delegations & Anti-Silent-Stop Supervision.
+import * as z from 'zod'
+import { lazyZodSchema } from '../schema/lazy-zod-schema'
+import { pelagoBotCallerFields } from './pelago-governance-contract'
+import {
+  PELAGO_DELEGATION_GRANT_SCOPES,
+  type PelagoDelegationGrantScope
+} from './pelago-org-schema'
+
+export const PELAGO_DELEGATION_STATUSES = [
+  'assigned',
+  'in_progress',
+  'submitted',
+  'accepted',
+  'rejected',
+  'failed',
+  'escalated',
+  'stalled',
+  'canceled'
+] as const
+export type PelagoDelegationStatus = (typeof PELAGO_DELEGATION_STATUSES)[number]
+
+export const PELAGO_ACTIVE_DELEGATION_STATUSES: readonly PelagoDelegationStatus[] = [
+  'assigned',
+  'in_progress',
+  'rejected'
+]
+
+export const PELAGO_TERMINAL_DELEGATION_STATUSES: readonly PelagoDelegationStatus[] = [
+  'accepted',
+  'canceled'
+]
+
+export const PELAGO_DELEGATION_NOTIFY_POLICIES = ['each', 'batch_all'] as const
+export type PelagoDelegationNotifyPolicy = (typeof PELAGO_DELEGATION_NOTIFY_POLICIES)[number]
+
+export type PelagoDelegationRecord = {
+  delegationId: string
+  batchId: string | null
+  parentDelegationId: string | null
+  issuerBotId: string | null
+  issuerSessionId: string | null
+  assigneeBotId: string
+  assigneeSessionId: string | null
+  title: string
+  body: string
+  acceptanceCriteria: string | null
+  notifyPolicy: PelagoDelegationNotifyPolicy
+  grantScopes: PelagoDelegationGrantScope[]
+  status: PelagoDelegationStatus
+  autoCaptured: boolean
+  depth: number
+  revisionCount: number
+  maxRevisions: number
+  timeoutMs: number
+  stallNotifiedAt: number | null
+  summary: string | null
+  resultJson: string | null
+  lastError: string | null
+  feedback: string | null
+  lastActivityAt: number
+  createdAt: number
+  updatedAt: number
+  settledAt: number | null
+}
+
+export const PelagoDelegationDispatchParams = lazyZodSchema(() =>
+  z.strictObject({
+    toBot: z.string().min(1),
+    title: z.string().trim().min(1).max(160),
+    body: z.string().trim().min(1).max(32_000),
+    acceptanceCriteria: z.string().trim().max(2_000).optional(),
+    batchId: z.string().trim().min(1).max(64).optional(),
+    parentDelegationId: z.string().trim().min(1).max(64).optional(),
+    notifyPolicy: z.enum(PELAGO_DELEGATION_NOTIFY_POLICIES).optional(),
+    grantScopes: z.array(z.enum(PELAGO_DELEGATION_GRANT_SCOPES)).max(5).optional(),
+    timeoutMinutes: z.number().int().min(1).max(1440).optional(),
+    maxRevisions: z.number().int().min(1).max(10).optional(),
+    ...pelagoBotCallerFields()
+  })
+)
+
+export const PelagoDelegationReportParams = lazyZodSchema(() =>
+  z.strictObject({
+    delegationId: z.string().min(1).optional(),
+    summary: z.string().trim().min(1).max(16_000),
+    result: z.record(z.string(), z.unknown()).optional(),
+    ...pelagoBotCallerFields()
+  })
+)
+
+export const PelagoDelegationEscalateParams = lazyZodSchema(() => {
+  const caller = pelagoBotCallerFields()
+  return z.strictObject({
+    delegationId: z.string().min(1).optional(),
+    reason: z.string().trim().min(1).max(8_000),
+    severity: z.enum(['warn', 'blocker']).optional(),
+    callerSessionId: caller.callerSessionId,
+    botToken: caller.botToken
+  })
+})
+
+export const PelagoDelegationActionParams = lazyZodSchema(() =>
+  z.strictObject({
+    delegationId: z.string().min(1),
+    action: z.enum(['accept', 'reject', 'cancel']),
+    feedback: z.string().trim().max(8_000).optional(),
+    ...pelagoBotCallerFields()
+  })
+)
+
+export const PelagoDelegationListParams = lazyZodSchema(() =>
+  z.strictObject({
+    botId: z.string().min(1).optional(),
+    batchId: z.string().min(1).optional(),
+    activeOnly: z.boolean().optional(),
+    limit: z.number().int().min(1).max(200).optional(),
+    ...pelagoBotCallerFields()
+  })
+)

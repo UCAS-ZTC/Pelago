@@ -1,0 +1,207 @@
+name: Pelago Windows Release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to build and publish (e.g. v0.0.1). Leave empty to use package.json version.'
+        required: false
+        type: string
+        default: ''
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pelago-release-windows-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-win:
+    runs-on: windows-2022
+    timeout-minutes: 90
+    env:
+      ORCA_BACKGROUND_LAUNCH: '1'
+      NODE_OPTIONS: --max-old-space-size=4096
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+
+      - name: Resolve Pelago release tag and version
+        id: release_meta
+        shell: bash
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
+            TAG="${GITHUB_REF_NAME}"
+          elif [[ -n "${INPUT_TAG}" ]]; then
+            TAG="${INPUT_TAG}"
+          else
+            PKG_VERSION="$(node -p "require('./package.json').version")"
+            TAG="v${PKG_VERSION}"
+          fi
+
+          if [[ ! "${TAG}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Invalid Pelago release tag '${TAG}'. Expected SemVer format: v<major>.<minor>.<patch> (e.g. v0.0.1)."
+            exit 1
+          fi
+
+          VERSION="${TAG#v}"
+          BASE_VERSION="$(node -p "require('./package.json').pelagoUpstreamOrcaVersion || '1.4.290'")"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "base_version=${BASE_VERSION}" >> "$GITHUB_OUTPUT"
+          echo "ZTC_ORCA_RELEASE=1" >> "$GITHUB_ENV"
+          echo "ZTC_BUILD_VERSION=${VERSION}" >> "$GITHUB_ENV"
+          echo "Resolved release tag=${TAG} version=${VERSION} upstream_base=Orca v${BASE_VERSION}"
+
+      - name: Setup pnpm
+        uses: pnpm/setup@v2
+        with:
+          install: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: package.json
+          check-latest: true
+          cache: pnpm
+          cache-dependency-path: |
+            pnpm-lock.yaml
+            mobile/pnpm-lock.yaml
+
+      - name: Resolve electron-builder download versions
+        id: eb-versions
+        shell: bash
+        run: node -p "const d = require('./package.json').devDependencies; 'versions=electron' + d.electron + '-builder' + d['electron-builder']" >> "$GITHUB_OUTPUT"
+
+      - name: Cache electron-builder downloads
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~\AppData\Local\electron\Cache
+            ~\AppData\Local\electron-builder\Cache
+          key: electron-builder-win-${{ steps.eb-versions.outputs.versions }}
+          restore-keys: |
+            electron-builder-win-
+
+      - name: Prune stale Electron downloads
+        shell: bash
+        run: if [ -f config/scripts/electron-installation/prune-electron-download-cache.mjs ]; then node config/scripts/electron-installation/prune-electron-download-cache.mjs; fi
+
+      - name: Install dependencies
+        uses: nick-fields/retry@v4
+        with:
+          timeout_minutes: 10
+          max_attempts: 3
+          retry_wait_seconds: 30
+          command: pnpm install --frozen-lockfile
+
+      - name: Install mobile dependencies
+        uses: ./.github/actions/install-mobile-dependencies
+
+      - name: Privacy & secret leak check
+        shell: bash
+        run: node config/scripts/ztc/ztc-privacy-guard.mjs --all
+
+      - name: Verify Pelago electron-builder config
+        shell: bash
+        run: |
+          set -euo pipefail
+          node -e "
+            const cfg = require('./config/electron-builder.config.cjs');
+            const expectedVersion = process.env.ZTC_BUILD_VERSION;
+            const [expectedOwner, expectedRepo] = (process.env.GITHUB_REPOSITORY || 'UCAS-ZTC/Pelago').split('/');
+            if (cfg.extraMetadata?.version !== expectedVersion) throw new Error('Unexpected version: ' + cfg.extraMetadata?.version);
+            if (cfg.publish?.owner !== expectedOwner || cfg.publish?.repo !== expectedRepo) throw new Error('Unexpected publish target: ' + JSON.stringify(cfg.publish));
+            if (cfg.win?.signtoolOptions?.publisherName) throw new Error('publisherName must be omitted for unsigned Pelago builds');
+            if (cfg.win?.verifyUpdateCodeSignature !== false) throw new Error('verifyUpdateCodeSignature must be false');
+            console.log('Verified Pelago packaging config:', { version: cfg.extraMetadata.version, publish: cfg.publish });
+          "
+
+      - name: Typecheck main process
+        shell: bash
+        run: pnpm run tc:node
+
+      - name: Build release assets
+        shell: bash
+        run: pnpm build:release
+
+      - name: Ensure GitHub release exists before publish
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.release_meta.outputs.tag }}
+          BASE_VERSION: ${{ steps.release_meta.outputs.base_version }}
+        run: |
+          set -euo pipefail
+          # Pre-create one release so parallel electron-builder asset uploads never race and spawn duplicate releases.
+          if ! gh release view "$TAG" --repo "${GITHUB_REPOSITORY}" --json tagName >/dev/null 2>&1; then
+            NOTES="$(printf '%s\n' \
+              "## Pelago ${TAG}" \
+              "" \
+              "- **Public Version**: \`${TAG}\`" \
+              "- **Upstream Base**: \`Orca v${BASE_VERSION}\` (MIT License)" \
+              "- **Commit**: \`${GITHUB_SHA}\`" \
+              "" \
+              "### Highlights" \
+              "- **Hierarchical Multi-Bot Collaboration & Zero-Token Event Supervision**: Visual Org Tree (\`Owner -> Chief of Staff -> Lead -> Specialist\`), configurable governance boundary (**Mode A / B / C**) with approval queue & one-click audit rollback, anti-silence auto-harvest, fail-fast bubbling, \`batch_all\` fan-out/fan-in barrier, and zero-token stall watchdog." \
+              "- **Shared Bot Brain**: Host MCP & Google access inheritance with per-bot mute, live hot-reloading shared \`SOUL.md\` / \`MEMORY.md\` / skills pool." \
+              "- **Hark-Style Live Interactive SVG Cards**: Real-time drill-down charts, KPI sparklines, and sortable tables updated directly by bots or zero-token event routes." \
+              "- **Result-Driven Event Engine & Local Webhook**: Structured JSON return extraction, safe path-matching routes, \`\$manager\` / \`\$chief\` escalation, and \`127.0.0.1\` bearer-protected webhook." \
+              "- **5-in-1 Command Center & Full Chinese Localization**: Simplified & Traditional Chinese overlays with playbooks, building-block rule pickers, and quick prompt chips.")"
+            gh release create "$TAG" --repo "${GITHUB_REPOSITORY}" --target "${GITHUB_SHA}" --title "Pelago ${TAG}" --notes "$NOTES"
+          fi
+
+      - name: Package and publish Windows installer
+        uses: nick-fields/retry@v4
+        with:
+          timeout_minutes: 30
+          max_attempts: 2
+          retry_wait_seconds: 30
+          command: node $(if (Test-Path config/scripts/native-build/node-addons/ensure-native-runtime.mjs) { "config/scripts/native-build/node-addons/ensure-native-runtime.mjs" } else { "config/scripts/ensure-native-runtime.mjs" }) --runtime=electron; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; pnpm exec electron-builder --config config/electron-builder.config.cjs --win --publish always
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ORCA_BUILD_COMMIT: ${{ github.sha }}
+          ORCA_REUSE_PREPARED_NATIVE_RUNTIME: '1'
+          EP_GH_IGNORE_TIME: 'true'
+
+      - name: Verify published Windows release assets
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.release_meta.outputs.tag }}
+        run: |
+          set -euo pipefail
+          assets="$(gh release view "$TAG" --repo "${GITHUB_REPOSITORY}" --json assets --jq '.assets[].name')"
+          echo "Published assets on $TAG:"
+          echo "$assets"
+          for required in latest.yml orca-windows-setup.exe orca-windows-setup.exe.blockmap; do
+            if ! grep -qx "$required" <<<"$assets"; then
+              echo "::error::Release $TAG is missing required asset: $required"
+              exit 1
+            fi
+          done
+          echo "All required Windows auto-update assets verified on $TAG."
+
+      - name: Upload Windows installer artifacts
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: pelago-windows-${{ steps.release_meta.outputs.tag }}
+          path: |
+            dist/orca-windows-setup.exe
+            dist/orca-windows-setup.exe.blockmap
+            dist/latest.yml
+          if-no-files-found: warn
+          retention-days: 7
+          compression-level: 0
+          overwrite: true

@@ -1,0 +1,326 @@
+// SQLite store for Pelago Governance Audit, Approval Proposals, and Event-Driven Delegations.
+import { randomUUID } from 'node:crypto'
+import { mkdirSync } from 'node:fs'
+import { dirname } from 'node:path'
+import type {
+  PelagoDelegationNotifyPolicy,
+  PelagoDelegationRecord,
+  PelagoDelegationStatus
+} from '../../../shared/ztc-bots/pelago-delegation-contract'
+import type {
+  PelagoGovernanceAction,
+  PelagoGovernanceAuditRecord,
+  PelagoGovernanceProposalRecord,
+  PelagoProposalStatus
+} from '../../../shared/ztc-bots/pelago-governance-contract'
+import type { PelagoDelegationGrantScope } from '../../../shared/ztc-bots/pelago-org-schema'
+import { hardenSqliteDatabaseFiles } from '../../sqlite/harden-database-files'
+import SyncDatabase from '../../sqlite/sync-database'
+import {
+  applyStartupGraceRow,
+  claimBatchNotificationRow,
+  createDelegationRow,
+  findActiveDelegationBySessionRow,
+  getDelegationRow,
+  hasOpenChildDelegationsRow,
+  hasSweepableDelegationsRow,
+  listBatchDelegationsRow,
+  listDelegationRows,
+  listStallCandidateRows,
+  touchDelegationActivityRow,
+  updateDelegationRow
+} from './pelago-delegation-queries'
+import { PELAGO_ORG_SCHEMA, auditRowToRecord, proposalRowToRecord } from './pelago-org-rows'
+
+export type PelagoAuditAppendInput = {
+  actorKind: 'owner' | 'bot'
+  actorBotId?: string | null
+  actorBotName?: string | null
+  authorizedByBotId?: string | null
+  delegationId?: string | null
+  action: PelagoGovernanceAction
+  targetId: string
+  summary: string
+  reason?: string | null
+  beforeJson?: string | null
+  afterJson?: string | null
+}
+
+export type PelagoProposalCreateInput = {
+  actorBotId: string
+  actorBotName: string
+  authorizedByBotId?: string | null
+  delegationId?: string | null
+  action: PelagoGovernanceAction
+  targetId: string
+  summary: string
+  reason?: string | null
+  payloadJson: string
+}
+
+export type PelagoDelegationCreateInput = {
+  batchId?: string | null
+  parentDelegationId?: string | null
+  issuerBotId?: string | null
+  issuerSessionId?: string | null
+  assigneeBotId: string
+  assigneeSessionId?: string | null
+  title: string
+  body: string
+  acceptanceCriteria?: string | null
+  notifyPolicy?: PelagoDelegationNotifyPolicy
+  grantScopes?: readonly PelagoDelegationGrantScope[]
+  depth?: number
+  maxRevisions?: number
+  timeoutMs?: number
+}
+
+export type PelagoDelegationUpdatePatch = Partial<{
+  assigneeSessionId: string | null
+  status: PelagoDelegationStatus
+  autoCaptured: boolean
+  revisionCount: number
+  stallNotifiedAt: number | null
+  summary: string | null
+  resultJson: string | null
+  lastError: string | null
+  feedback: string | null
+  lastActivityAt: number
+  settledAt: number | null
+}>
+
+export class PelagoOrgStore {
+  private closed = false
+
+  private constructor(private readonly db: SyncDatabase) {}
+
+  static open(path: string): PelagoOrgStore {
+    if (path !== ':memory:') {
+      mkdirSync(dirname(path), { recursive: true })
+    }
+    const db = new SyncDatabase(path)
+    db.pragma('busy_timeout = 5000')
+    db.pragma('journal_mode = WAL')
+    db.exec(PELAGO_ORG_SCHEMA)
+    // Idempotent column migration for existing pelago-org.sqlite databases.
+    const cols = db.prepare('PRAGMA table_info(pelago_delegations)').all() as { name?: string }[]
+    if (!cols.some((col) => col.name === 'batch_notified_at')) {
+      db.exec('ALTER TABLE pelago_delegations ADD COLUMN batch_notified_at INTEGER')
+    }
+    hardenSqliteDatabaseFiles(path)
+    return new PelagoOrgStore(db)
+  }
+
+  dispose(): void {
+    if (!this.closed) {
+      this.closed = true
+      this.db.close()
+    }
+  }
+
+  shrinkMemory(): void {
+    if (!this.db.isTransaction) {
+      try {
+        this.db.pragma('shrink_memory')
+      } catch {
+        // Best-effort release.
+      }
+    }
+  }
+
+  appendAudit(input: PelagoAuditAppendInput, now = Date.now()): PelagoGovernanceAuditRecord {
+    const auditId = `A-${randomUUID().slice(0, 8)}`
+    this.db
+      .prepare(
+        `INSERT INTO pelago_governance_audit (
+           audit_id, actor_kind, actor_bot_id, actor_bot_name, authorized_by_bot_id, delegation_id,
+           action, target_id, summary, reason, before_json, after_json, rolled_back_at, created_at
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?)`
+      )
+      .run(
+        auditId,
+        input.actorKind,
+        input.actorBotId ?? null,
+        input.actorBotName ?? null,
+        input.authorizedByBotId ?? null,
+        input.delegationId ?? null,
+        input.action,
+        input.targetId,
+        input.summary,
+        input.reason ?? null,
+        input.beforeJson ?? null,
+        input.afterJson ?? null,
+        now
+      )
+    return this.getAudit(auditId)!
+  }
+
+  getAudit(auditId: string): PelagoGovernanceAuditRecord | null {
+    const row = this.db
+      .prepare('SELECT * FROM pelago_governance_audit WHERE audit_id = ?')
+      .get(auditId)
+    return row ? auditRowToRecord(row) : null
+  }
+
+  listAudits(limit = 50): PelagoGovernanceAuditRecord[] {
+    return this.db
+      .prepare('SELECT * FROM pelago_governance_audit ORDER BY created_at DESC LIMIT ?')
+      .all(Math.max(1, Math.min(200, limit)))
+      .map(auditRowToRecord)
+  }
+
+  markAuditRolledBack(auditId: string, now = Date.now()): PelagoGovernanceAuditRecord | null {
+    const changed = this.db
+      .prepare(
+        'UPDATE pelago_governance_audit SET rolled_back_at = ? WHERE audit_id = ? AND rolled_back_at IS NULL'
+      )
+      .run(now, auditId)
+    return changed.changes > 0 ? this.getAudit(auditId) : null
+  }
+
+  createProposal(
+    input: PelagoProposalCreateInput,
+    now = Date.now()
+  ): PelagoGovernanceProposalRecord {
+    const proposalId = `P-${randomUUID().slice(0, 8)}`
+    this.db
+      .prepare(
+        `INSERT INTO pelago_governance_proposals (
+           proposal_id, actor_bot_id, actor_bot_name, authorized_by_bot_id, delegation_id,
+           action, target_id, summary, reason, payload_json, status, decision_note, created_at, decided_at
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', NULL, ?, NULL)`
+      )
+      .run(
+        proposalId,
+        input.actorBotId,
+        input.actorBotName,
+        input.authorizedByBotId ?? null,
+        input.delegationId ?? null,
+        input.action,
+        input.targetId,
+        input.summary,
+        input.reason ?? null,
+        input.payloadJson,
+        now
+      )
+    return this.getProposal(proposalId)!
+  }
+
+  getProposal(proposalId: string): PelagoGovernanceProposalRecord | null {
+    const row = this.db
+      .prepare('SELECT * FROM pelago_governance_proposals WHERE proposal_id = ?')
+      .get(proposalId)
+    return row ? proposalRowToRecord(row) : null
+  }
+
+  listProposals(status?: PelagoProposalStatus, limit = 50): PelagoGovernanceProposalRecord[] {
+    const cap = Math.max(1, Math.min(200, limit))
+    const rows = status
+      ? this.db
+          .prepare(
+            'SELECT * FROM pelago_governance_proposals WHERE status = ? ORDER BY created_at DESC LIMIT ?'
+          )
+          .all(status, cap)
+      : this.db
+          .prepare('SELECT * FROM pelago_governance_proposals ORDER BY created_at DESC LIMIT ?')
+          .all(cap)
+    return rows.map(proposalRowToRecord)
+  }
+
+  decideProposal(
+    proposalId: string,
+    decision: 'approved' | 'rejected',
+    note?: string | null,
+    now = Date.now()
+  ): PelagoGovernanceProposalRecord | null {
+    const changed = this.db
+      .prepare(
+        `UPDATE pelago_governance_proposals
+         SET status = ?, decision_note = ?, decided_at = ?
+         WHERE proposal_id = ? AND status = 'pending'`
+      )
+      .run(decision, note ?? null, now, proposalId)
+    return changed.changes > 0 ? this.getProposal(proposalId) : null
+  }
+
+  revertProposalToPending(proposalId: string): PelagoGovernanceProposalRecord | null {
+    const changed = this.db
+      .prepare(
+        `UPDATE pelago_governance_proposals
+         SET status = 'pending', decision_note = NULL, decided_at = NULL
+         WHERE proposal_id = ? AND status = 'approved'`
+      )
+      .run(proposalId)
+    return changed.changes > 0 ? this.getProposal(proposalId) : null
+  }
+
+  createDelegation(input: PelagoDelegationCreateInput, now = Date.now()): PelagoDelegationRecord {
+    return createDelegationRow(this.db, input, now)
+  }
+
+  getDelegation(delegationId: string): PelagoDelegationRecord | null {
+    return getDelegationRow(this.db, delegationId)
+  }
+
+  findActiveDelegationBySession(sessionId: string): PelagoDelegationRecord | null {
+    return findActiveDelegationBySessionRow(this.db, sessionId)
+  }
+
+  updateDelegation(
+    delegationId: string,
+    patch: PelagoDelegationUpdatePatch,
+    now = Date.now(),
+    expectedStatuses?: readonly PelagoDelegationStatus[]
+  ): PelagoDelegationRecord | null {
+    return updateDelegationRow(this.db, delegationId, patch, now, expectedStatuses)
+  }
+
+  listDelegations(
+    filter: {
+      botId?: string
+      batchId?: string
+      parentDelegationId?: string
+      activeOnly?: boolean
+      limit?: number
+    } = {}
+  ): PelagoDelegationRecord[] {
+    return listDelegationRows(this.db, filter)
+  }
+
+  listBatchDelegations(scope: {
+    batchId: string
+    issuerBotId: string | null
+    parentDelegationId: string | null
+  }): PelagoDelegationRecord[] {
+    return listBatchDelegationsRow(this.db, scope)
+  }
+
+  claimBatchNotification(scope: {
+    batchId: string
+    issuerBotId: string | null
+    parentDelegationId: string | null
+    now?: number
+  }): boolean {
+    return claimBatchNotificationRow(this.db, scope)
+  }
+
+  hasOpenChildDelegations(parentDelegationId: string): boolean {
+    return hasOpenChildDelegationsRow(this.db, parentDelegationId)
+  }
+
+  hasSweepableDelegations(): boolean {
+    return hasSweepableDelegationsRow(this.db)
+  }
+
+  touchDelegationActivity(delegationId: string, now = Date.now()): void {
+    touchDelegationActivityRow(this.db, delegationId, now)
+  }
+
+  applyStartupGrace(now = Date.now()): boolean {
+    return applyStartupGraceRow(this.db, now)
+  }
+
+  listStallCandidates(now = Date.now()): PelagoDelegationRecord[] {
+    return listStallCandidateRows(this.db, now)
+  }
+}

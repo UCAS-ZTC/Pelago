@@ -1,0 +1,340 @@
+// Live built-in Tasks (Bot Items) and Routines (Automations) summary blocks for Hark-style cards.
+import { useCallback, useEffect, useState } from 'react'
+import { CalendarClock, CheckCircle2, CircleDot, Play } from 'lucide-react'
+import { toast } from 'sonner'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { useTranslate } from '@/i18n/use-translate'
+import { useBots } from '@/lib/bot-catalog'
+import { botTarget, ownBotHost } from '@/lib/bot-hosts'
+import { onBotsChanged } from '@/lib/bots-changed-window-event'
+import { runWithFinally } from '@/lib/run-with-finally'
+import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
+import { useAppStore } from '@/store/index'
+import type { Automation } from '../../../../shared/automations/automation-definition'
+import type { BotItem } from '../../../../shared/bots/bot-items'
+import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
+import type { ZtcDrillDown } from '../../../../shared/ztc-cards/ztc-card-types'
+import { listAutomationsForTarget } from '../automations/hosts/automation-host-client'
+import type { ZtcCardsRuntimeTarget } from './ztc-cards-client'
+
+type TaskRow = { botId: string; botName: string; item: BotItem }
+
+export function ZtcLiveTasksBlock({
+  botId,
+  hostId,
+  limit = 6,
+  onSelectDrillDown
+}: {
+  botId?: string
+  hostId?: ExecutionHostId
+  limit?: number
+  onSelectDrillDown?: (drillDown: ZtcDrillDown) => void
+}): React.JSX.Element {
+  const t = useTranslate()
+  const bots = useBots(true)
+  const [rows, setRows] = useState<TaskRow[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+
+  const refresh = useCallback(async () => {
+    const scopedBots = hostId ? bots.filter((b) => b.hostId === hostId) : bots
+    const targetBots = botId ? scopedBots.filter((b) => b.id === botId) : scopedBots
+    if (targetBots.length === 0) {
+      setRows([])
+      setError(null)
+      setLoading(false)
+      return
+    }
+    await runWithFinally(
+      async () => {
+        let failedCount = 0
+        let firstError: string | null = null
+        const lists = await Promise.all(
+          targetBots.slice(0, 8).map(async (bot) => {
+            try {
+              const res = await callRuntimeRpc<{ items: BotItem[] }>(
+                botTarget(bot),
+                'bots.items.owner.list',
+                {
+                  botId: bot.id,
+                  summary: true
+                }
+              )
+              return res.items.map((item) => ({ botId: bot.id, botName: bot.name, item }))
+            } catch (err) {
+              failedCount += 1
+              if (firstError === null) {
+                firstError =
+                  err instanceof Error
+                    ? err.message
+                    : t('ztc.cards.liveTasks.loadFailed', 'Failed to load bot tasks.')
+              }
+              return []
+            }
+          })
+        )
+        const merged = lists
+          .flat()
+          .toSorted((a, b) => b.item.lastActivityAt - a.item.lastActivityAt)
+          .slice(0, limit)
+        setRows(merged)
+        setError(
+          failedCount > 0 && merged.length === 0
+            ? (firstError ?? t('ztc.cards.liveTasks.loadFailed', 'Failed to load tasks.'))
+            : null
+        )
+      },
+      () => setLoading(false)
+    )
+  }, [botId, bots, hostId, limit, t])
+
+  useEffect(() => {
+    void refresh()
+    return onBotsChanged(() => void refresh(), hostId, { kinds: ['items', 'bot'] })
+  }, [hostId, refresh])
+
+  if (loading) {
+    return (
+      <div className="text-xs text-muted-foreground">
+        {t('ztc.cards.liveTasks.loading', 'Loading live bot tasks…')}
+      </div>
+    )
+  }
+  if (error) {
+    return (
+      <div
+        role="alert"
+        className="flex items-center justify-between gap-2 text-xs text-destructive"
+      >
+        <span className="truncate">{error}</span>
+        <Button size="xs" variant="outline" onClick={() => void refresh()}>
+          {t('ztc.cards.retry', 'Retry')}
+        </Button>
+      </div>
+    )
+  }
+  if (rows.length === 0) {
+    return (
+      <div className="flex items-center gap-2 text-xs text-muted-foreground">
+        <CheckCircle2 className="size-3.5 text-ztc-chart-2" />
+        <span>{t('ztc.cards.liveTasks.empty', 'No open bot tasks right now.')}</span>
+      </div>
+    )
+  }
+
+  return (
+    <div className="flex flex-col divide-y divide-border/60">
+      {rows.map(({ botId: ownerId, botName, item }) => (
+        <button
+          key={`${ownerId}-${item.uid}`}
+          type="button"
+          onClick={() =>
+            onSelectDrillDown?.({
+              title: item.title,
+              subtitle: `${botName} · #${item.number} · ${item.status}`,
+              markdown:
+                item.description ||
+                t('ztc.cards.liveTasks.statusLabel', 'Status: **{{status}}**', {
+                  status: item.status
+                }),
+              links: [
+                {
+                  label: t('ztc.cards.liveTasks.openBot', 'Open {{name}}', { name: botName }),
+                  kind: 'bot_item',
+                  target: `${ownerId}:${item.uid}`
+                }
+              ]
+            })
+          }
+          className="flex items-center justify-between gap-2 py-1.5 text-left transition-colors hover:bg-muted/40"
+        >
+          <div className="flex min-w-0 items-center gap-2">
+            <CircleDot
+              className={
+                item.status === 'needs_you'
+                  ? 'size-3.5 shrink-0 text-ztc-chart-3'
+                  : 'size-3.5 shrink-0 text-primary'
+              }
+            />
+            <span className="truncate text-xs text-foreground">{item.title}</span>
+          </div>
+          <div className="flex shrink-0 items-center gap-1.5">
+            {!botId ? <Badge variant="referenceLabel">{botName}</Badge> : null}
+            <Badge variant={item.status === 'needs_you' ? 'warning' : 'secondary'}>
+              {item.status.replace('_', ' ')}
+            </Badge>
+          </div>
+        </button>
+      ))}
+    </div>
+  )
+}
+
+export function ZtcLiveRoutinesBlock({
+  botId,
+  hostId,
+  target,
+  limit = 6
+}: {
+  botId?: string
+  hostId?: ExecutionHostId
+  target?: ZtcCardsRuntimeTarget
+  limit?: number
+}): React.JSX.Element {
+  const t = useTranslate()
+  const openAutomationsPage = useAppStore((s) => s.openAutomationsPage)
+  const [automations, setAutomations] = useState<Automation[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [runningId, setRunningId] = useState<string | null>(null)
+
+  const refresh = useCallback(async () => {
+    await runWithFinally(
+      async () => {
+        try {
+          const list = await listAutomationsForTarget(target ?? ownBotHost().target)
+          const filtered = botId ? list.filter((entry) => entry.bot?.botId === botId) : list
+          setAutomations(filtered.slice(0, limit))
+          setError(null)
+        } catch (err) {
+          setAutomations([])
+          setError(
+            err instanceof Error
+              ? err.message
+              : t('ztc.cards.liveRoutines.loadFailed', 'Failed to load routines.')
+          )
+        }
+      },
+      () => setLoading(false)
+    )
+  }, [botId, limit, t, target])
+
+  useEffect(() => {
+    void refresh()
+    return onBotsChanged(() => void refresh(), hostId, { kinds: ['automations'] })
+  }, [hostId, refresh])
+
+  const triggerNow = async (id: string, name: string) => {
+    setRunningId(id)
+    await runWithFinally(
+      async () => {
+        try {
+          await callRuntimeRpc(target ?? ownBotHost().target, 'automation.runNow', { id })
+          toast.success(t('ztc.cards.liveRoutines.started', 'Started "{{name}}"', { name }))
+        } catch (err) {
+          toast.error(
+            err instanceof Error
+              ? err.message
+              : t('ztc.cards.liveRoutines.startFailed', 'Could not start "{{name}}".', { name })
+          )
+        }
+      },
+      () => setRunningId(null)
+    )
+  }
+
+  if (loading) {
+    return (
+      <div className="text-xs text-muted-foreground">
+        {t('ztc.cards.liveRoutines.loading', 'Loading routines…')}
+      </div>
+    )
+  }
+  if (error) {
+    return (
+      <div
+        role="alert"
+        className="flex items-center justify-between gap-2 text-xs text-destructive"
+      >
+        <span className="truncate">{error}</span>
+        <Button size="xs" variant="outline" onClick={() => void refresh()}>
+          {t('ztc.cards.retry', 'Retry')}
+        </Button>
+      </div>
+    )
+  }
+  if (automations.length === 0) {
+    return (
+      <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+        <span>{t('ztc.cards.liveRoutines.empty', 'No routines configured yet.')}</span>
+        <Button size="xs" variant="outline" onClick={openAutomationsPage}>
+          {t('ztc.cards.liveRoutines.openAutomations', 'Open Automations')}
+        </Button>
+      </div>
+    )
+  }
+
+  return (
+    <div className="flex flex-col divide-y divide-border/60">
+      {automations.map((auto) => (
+        <div key={auto.id} className="flex items-center justify-between gap-2 py-1.5">
+          <div className="flex min-w-0 items-center gap-2">
+            <CalendarClock className="size-3.5 shrink-0 text-muted-foreground" />
+            <div className="min-w-0">
+              <div className="truncate text-xs font-medium text-foreground">{auto.name}</div>
+              <div className="truncate text-2xs text-muted-foreground">
+                {auto.enabled
+                  ? t('ztc.cards.liveRoutines.enabled', 'Enabled')
+                  : t('ztc.cards.liveRoutines.paused', 'Paused')}
+                {auto.rrule ? ` · ${auto.rrule}` : ''}
+              </div>
+            </div>
+          </div>
+          <Button
+            size="xs"
+            variant="ghost"
+            disabled={runningId === auto.id}
+            onClick={() => void triggerNow(auto.id, auto.name)}
+            aria-label={t('ztc.cards.liveRoutines.runAria', 'Run {{name}}', { name: auto.name })}
+          >
+            <Play className="size-3" />
+          </Button>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+export function ZtcLiveOverviewGrid({
+  hostId,
+  target,
+  botId,
+  onSelectTaskDrillDown
+}: {
+  hostId?: ExecutionHostId
+  target?: ZtcCardsRuntimeTarget
+  botId?: string
+  onSelectTaskDrillDown: (drillDown: ZtcDrillDown) => void
+}): React.JSX.Element {
+  const t = useTranslate()
+  return (
+    <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+      <Card size="sm">
+        <CardHeader>
+          <CardTitle>{t('ztc.commandCenter.liveTasksTitle', 'Live Bot Tasks')}</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <ZtcLiveTasksBlock
+            hostId={hostId}
+            botId={botId}
+            limit={6}
+            onSelectDrillDown={onSelectTaskDrillDown}
+          />
+        </CardContent>
+      </Card>
+
+      <Card size="sm">
+        <CardHeader>
+          <CardTitle>
+            {t('ztc.commandCenter.liveRoutinesTitle', 'Live Routines & Automations')}
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <ZtcLiveRoutinesBlock hostId={hostId} target={target} botId={botId} limit={6} />
+        </CardContent>
+      </Card>
+    </div>
+  )
+}

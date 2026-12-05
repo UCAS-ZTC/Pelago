@@ -1,0 +1,72 @@
+# Pelago
+
+> **层级多 Bot 协同 · 零 Token 事件驱动监管 · 团队共享大脑 · Hark 风格实时交互卡片 · 零门槛中文指挥中心**  
+> **公开版本：`v0.0.1`** · **上游基线：`Orca v1.4.290`**（Built openly on top of [`stablyai/orca`](https://github.com/stablyai/orca), MIT License）
+
+---
+
+## 为什么做 Pelago？
+
+上游 [Orca](https://github.com/stablyai/orca) 是一个极其强大的桌面多智能体工作台，但在高频日常与多 Bot 协作中存在三类核心痛点：
+
+1. **配置割裂**：每个新建 Bot 都需要重复配置指令、记忆、技能、宿主 MCP 服务器与 Google 工具授权，无法像团队一样共享上下文。
+2. **缺少可交互的实时态势视图**：工作进展散落在对话流与日志里，无法由 Bot 随时刷新可点击下钻的折线图、指标卡与排序表格。
+3. **重定时、轻事件**：绝大多数自动化依赖 cron 定时触发，缺少「某任务结束后按结构化 JSON 返回值自动路由给特定 Bot 或零成本更新图表」的事件驱动闭环；同时新手面对众多入口难以快速跑通第一个工作流。
+
+**Pelago** 在完整保留 Orca 全部专业能力（跨平台桌面端、远端主机、文件夹工作区、移动端）的前提下，通过极薄、可随时无痛 rebase 上游的扩展架构，把以上三大能力整合进了统一、全中文的 **指挥中心（Command Center）**。
+
+---
+
+## 核心特性
+
+### 1. 团队共享大脑与工具继承（Shared Bot Hub）
+
+- **默认放行宿主 MCP & Google 授权（Opt-out）**：所有 Bot 默认继承宿主已启用的全部 MCP 服务器与 Google 服务（Gmail / 日历 / Drive），支持在单个 Bot 设置页或通过 `orca bot tools host-mcp` 按 Server 精准静音，实时中继层同步拦截。
+- **全局共享指令与热更新记忆**：基于 `~/.orca/bots/_shared/`（`SOUL.md`、`MEMORY.md`、`memory/` 主题笔记），支持多 Bot 读写、来源标注、历史版本一键撤销，以及活跃会话中下一轮自动热更新。
+- **共享技能池与新建 Bot 默认模板**：`_shared/skills/` 自动链接至所有 Bot（兼容 macOS/Linux 软链与 Windows Junction）；新建 Bot 弹窗直观展示即将自动继承的能力清单。
+
+### 2. Hark 风格实时交互卡片面板（Live Cards）
+
+- **Bot 可随时创建与增量刷新**：通过专用 SQLite Worker 存储（`bot-cards.sqlite`）与 `orca bot card upsert / patch` CLI，支持乐观锁并发控制与增量点位流式追加。
+- **6 类纯 SVG 交互图表 + 点击下钻**：支持折线图、面积图、柱状图、堆叠柱状图、饼图与环形图，以及 KPI 迷你趋势图与可排序数据表。点击任意数据点、KPI 磁贴或表格行，即可侧滑展开详细 Markdown 报告并一键触发关联动作。
+- **零配置内置态势卡**：打开「指挥中心」无需任何配置即可看到本机活跃 Bot、共享 MCP、事件规则与近期事件分布图。
+
+### 3. 返回值驱动事件引擎（Result-Driven Event Engine）
+
+- **三级结构化返回值抽取**：支持 `orca bot return <json>`、回答末尾 ` ```orca-result ` 代码块与任务元数据自动抽取。
+- **安全 JSON 路径条件路由 + 6 种联动动作**：支持根据 `result.score < 90`、`result.ok = false` 等任意返回值条件，自动唤醒指定 Bot、**零 Token 直接更新图表卡片**、触发定时例程、安全执行本地命令或发出下游链式事件。
+- **工程级治理与免云本地 Webhook**：内置链式最大深度、冷却防抖、环路检测与熔断保护；提供仅绑定 `127.0.0.1` 的 Bearer Token 本地 HTTP Webhook，方便 Python 训练脚本与本地 CI 一行 `curl` 实时推送指标；事件流面板支持完整因果链路追踪与一键 Replay。
+
+### 4. 层级多 Bot 协同、Bot 自主治理与零 Token 事件驱动监管（V1.2）
+
+- **可视化组织树（Owner → 幕僚长 → 部门主管 → 执行专员）**：支持一键设定幕僚长、指定汇报上级、无环图与最大层级深度校验，以及删除中间层主管时的孤儿下级自动晋升。每个 Bot 自动获得个性化视角的组织关系与指挥 Prompt。
+- **自然语言驱动幕僚长自主配置**：开放共享指令（`orca bot shared-soul set`）、共享默认设置（`orca bot shared-defaults set`）、事件联动规则（`orca event rules upsert/toggle/remove`）与下级配置（`orca bot configure`）CLI/RPC，支持幕僚长直接配或带有限时授权（`--grant`，遵循权限衰减铁律）委派下级配置。
+- **可配置高危能力边界（模式 A / B / C 随时切换）与一键回滚审计**：
+  - **模式 A（平衡治理，默认）**：常规共享中心、非 Shell 事件规则与下级配置即刻生效并记录前后快照支持一键回滚；Shell 命令规则（`run_command`）与直建下级 Bot 进入待主人审批队列。
+  - **模式 B（全权信任）**：幕僚长默认放行全部能力，仍受 `actsForOwner` 来源溯源拦截外部非主人注入并全量审计。
+  - **模式 C（审批先行）**：Bot 发起的全部全局配置修改均进入待审批队列，主人一键批准后生效。
+- **零 Token 确定性事件驱动监管（彻底消灭下级静默停止与定时监察 Bot）**：
+  - **反静默自动收割**：下级任务回合结束若忘记调用 `orca bot report` 且无活跃子工单/后台 Worker，Runtime 自动捕获其最终输出并唤醒上级。
+  - **故障极速冒泡（Fail-Fast）**：下级报错、后台 Worker 崩溃、或被暂停/删除，毫秒级冒泡唤醒直属活跃上级（自动跳过暂停主管）。
+  - **扇出/扇入汇总屏障（`--notify batch_all`）**：并行派发多个下级任务时，中间完成 0 Token 静默暂存，全部完工一次性打包汇报给幕僚长；任意失败仍立即熔断唤醒。
+  - **纯代码零 Token 超时看门狗**：纯 Node 定时器检测超时无进展委派单，单次提醒上级不烧 LLM Token。
+  - **事件引擎原生层级路由 + 群聊幕僚长统筹**：事件规则支持 `` `$manager` `` / `` `$chief` `` 动态目标与 `payload.actor.*` 上下文；包含幕僚长的群聊中未显式 `@某 Bot` 时默认优先由幕僚长接单统筹。
+
+### 5. 零门槛易用性与全中文体验
+
+- **五合一「指挥中心」**：总览与卡片、团队架构与治理、事件联动、团队共享中心、玩法与上手 6 大一键装配模板全部聚合在同一个页面。
+- **积木式事件编辑器**：自然语言触发标签、常用条件一键胶囊、已有卡片/图表序列/例程实时下拉选择器、`$manager` / `$chief` 动态上级选择、模板变量快捷插入。
+- **Bot 对话快捷能力胶囊**：在任意 Bot 对话框下方提供一键插入「生成实时卡片 / 写入共享记忆 / 输出结构化结果 / 呼叫队友协作」提示词胶囊。
+- **零冲突中文 Overlay**：独立维护 `src/shared/i18n/pelago-zh.json` 与 `pelago-zh-Hant.json`，运行时与上游词库深度合并，不修改上游 3 万行翻译文件。
+
+### 6. 开源安全护栏与本地双版本测试构建
+
+- **本地开发与线上开源分离**：
+  - `pnpm ztc:build:local`：构建未脱敏本地测试安装包，归档至 gitignored 目录 `.ztc-local-builds/` 并自动只保留最近 **2** 个版本。
+  - `.husky/pre-push` + GitHub Actions CI（`pnpm ztc:check:privacy`）：推送到线上仓库前强制扫描 API Keys、私钥、本机绝对路径、内网 IP 与误提交的 `.env` / 数据库 / 二进制文件，同时保留公开作者署名。
+
+---
+
+## 致谢与协议
+
+Pelago 基于 [`stablyai/orca`](https://github.com/stablyai/orca) 构建，严格遵循上游 **MIT License**。详细补丁栈、发布与上游 Rebase 指南请参见 [ZTC-MAINTENANCE.md](../ZTC-MAINTENANCE.md)。

@@ -1,0 +1,362 @@
+import { describe, expect, it } from 'vitest'
+import type { Bot } from '../../../shared/bot-types'
+import { PelagoDelegationSupervisor } from './pelago-delegation-supervisor'
+import { inProcessPelagoOrg } from './pelago-org-ops'
+import { PelagoOrgStore } from './pelago-org-store'
+
+function makeBot(id: string, name: string, org?: Bot['org'], paused = false): Bot {
+  return {
+    id,
+    name,
+    hostId: 'local',
+    folder: id,
+    folderWorkspaceId: `fw-${id}`,
+    agent: 'codex',
+    avatar: null,
+    chatSessionId: null,
+    paused,
+    members: [],
+    notifications: { needsPermission: true, taskComplete: true, couldNotFinish: true },
+    slack: null,
+    linear: null,
+    github: null,
+    org,
+    createdAt: 1,
+    updatedAt: 1
+  }
+}
+
+function createHarness(bots: Bot[]) {
+  const store = PelagoOrgStore.open(':memory:')
+  let currentNow = 10_000
+  let sessionSeq = 0
+  let activeWorkerSessions = new Set<string>()
+  const woken: { botId: string; sessionId: string | null; prompt: string }[] = []
+  const events: { type: string; subject?: string; result?: Record<string, unknown> }[] = []
+
+  const supervisor = new PelagoDelegationSupervisor({
+    store: () => inProcessPelagoOrg(() => store),
+    listBots: () => bots,
+    readPolicy: async () => ({ policy: 'balanced', defaultTimeoutMinutes: 10 }),
+    startSubordinateSession: async (bot) => `sess-${bot.id}-${++sessionSeq}`,
+    sendToBotSession: async (bot, sessionId, prompt) => {
+      woken.push({ botId: bot.id, sessionId, prompt })
+    },
+    hasActiveWorkersForSession: (sessionId) => activeWorkerSessions.has(sessionId),
+    emitEvent: async (ev) => {
+      events.push({ type: ev.type, subject: ev.subject, result: ev.result })
+    },
+    notifyChanged: () => {},
+    now: () => currentNow
+  })
+
+  return {
+    store,
+    supervisor,
+    woken,
+    events,
+    setNow: (ms: number) => {
+      currentNow = ms
+    },
+    setActiveWorkerSessions: (ids: string[]) => {
+      activeWorkerSessions = new Set(ids)
+    }
+  }
+}
+
+describe('PelagoDelegationSupervisor (zero-token event-driven supervision)', () => {
+  it('auto-harvests and wakes superior when subordinate finishes silently without calling report', async () => {
+    const chief = makeBot('chief', 'Chief', { role: 'chief', managerBotId: null })
+    const fe = makeBot('fe', 'Frontend', { role: 'member', managerBotId: 'chief' })
+    const h = createHarness([chief, fe])
+    try {
+      const del = await h.supervisor.dispatch({
+        issuerBot: chief,
+        issuerSessionId: 'sess-chief-home',
+        toBot: 'Frontend',
+        title: 'Fix chart padding',
+        body: 'Align legend spacing.'
+      })
+
+      // Subordinate ends its turn cleanly WITHOUT calling `orca bot report`!
+      const captured = await h.supervisor.onSubordinateTurnFinished({
+        botId: 'fe',
+        sessionId: del.assigneeSessionId!,
+        outcome: 'success',
+        assistantText: 'Updated chart padding in ZtcCartesianChartSvg.tsx; verified 0 lint errors.'
+      })
+
+      expect(captured?.status).toBe('submitted')
+      expect(captured?.autoCaptured).toBe(true)
+      expect(h.woken).toHaveLength(1)
+      expect(h.woken[0]?.botId).toBe('chief')
+      expect(h.woken[0]?.prompt).toContain('Auto-Captured Report')
+      expect(h.woken[0]?.prompt).toContain('Updated chart padding')
+      expect(h.events.map((e) => e.type)).toContain('delegation.reported')
+    } finally {
+      h.store.dispose()
+    }
+  })
+
+  it('does NOT falsely wake Chief when a Lead finishes its turn while waiting on child delegations or workers', async () => {
+    const chief = makeBot('chief', 'Chief', { role: 'chief', managerBotId: null })
+    const lead = makeBot('lead', 'EngLead', { role: 'lead', managerBotId: 'chief' })
+    const fe = makeBot('fe', 'Frontend', { role: 'member', managerBotId: 'lead' })
+    const h = createHarness([chief, lead, fe])
+    try {
+      const parent = await h.supervisor.dispatch({
+        issuerBot: chief,
+        issuerSessionId: 'sess-chief',
+        toBot: 'EngLead',
+        title: 'Ship UI redesign',
+        body: 'Coordinate FE.'
+      })
+      // Lead dispatches child delegation to FE
+      await h.supervisor.dispatch({
+        issuerBot: lead,
+        issuerSessionId: parent.assigneeSessionId,
+        toBot: 'Frontend',
+        title: 'Build Org Chart',
+        body: 'Implement tree view.'
+      })
+
+      // Lead ends its turn while waiting for FE — must NOT falsely wake Chief!
+      const res = await h.supervisor.onSubordinateTurnFinished({
+        botId: 'lead',
+        sessionId: parent.assigneeSessionId!,
+        outcome: 'success',
+        assistantText: 'Dispatched to Frontend, waiting for report.'
+      })
+      expect(res?.status).toBe('in_progress')
+      expect(h.woken).toHaveLength(0)
+
+      // Also verify background worker active suppresses premature harvest
+      h.setActiveWorkerSessions([parent.assigneeSessionId!])
+      expect(h.woken).toHaveLength(0)
+    } finally {
+      h.store.dispose()
+    }
+  })
+
+  it('supports Fan-Out / Fan-In batch_all barrier (0 premature wakes) AND Fail-Fast on crash', async () => {
+    const chief = makeBot('chief', 'Chief', { role: 'chief', managerBotId: null })
+    const fe = makeBot('fe', 'Frontend', { role: 'member', managerBotId: 'chief' })
+    const be = makeBot('be', 'Backend', { role: 'member', managerBotId: 'chief' })
+    const h = createHarness([chief, fe, be])
+    try {
+      const d1 = await h.supervisor.dispatch({
+        issuerBot: chief,
+        toBot: 'Frontend',
+        title: 'FE task',
+        body: 'Do FE',
+        batchId: 'batch-alpha',
+        notifyPolicy: 'batch_all'
+      })
+      const d2 = await h.supervisor.dispatch({
+        issuerBot: chief,
+        toBot: 'Backend',
+        title: 'BE task',
+        body: 'Do BE',
+        batchId: 'batch-alpha',
+        notifyPolicy: 'batch_all'
+      })
+
+      // First subordinate finishes -> 0 tokens spent waking Chief yet!
+      await h.supervisor.report({
+        callerBot: fe,
+        delegationId: d1.delegationId,
+        summary: 'FE ready'
+      })
+      expect(h.woken).toHaveLength(0)
+
+      // Second subordinate finishes silently -> barrier opens and wakes Chief ONCE with both results!
+      await h.supervisor.onSubordinateTurnFinished({
+        botId: 'be',
+        sessionId: d2.assigneeSessionId!,
+        outcome: 'success',
+        assistantText: 'BE API ready'
+      })
+      expect(h.woken).toHaveLength(1)
+      expect(h.woken[0]?.botId).toBe('chief')
+      expect(h.woken[0]?.prompt).toContain('Batch Complete')
+      expect(h.woken[0]?.prompt).toContain('FE ready')
+      expect(h.woken[0]?.prompt).toContain('BE API ready')
+
+      // Now verify Fail-Fast on crash even in batch_all mode
+      const d3 = await h.supervisor.dispatch({
+        issuerBot: chief,
+        toBot: 'Frontend',
+        title: 'Crash task',
+        body: 'Will fail',
+        batchId: 'batch-beta',
+        notifyPolicy: 'batch_all'
+      })
+      await h.supervisor.dispatch({
+        issuerBot: chief,
+        toBot: 'Backend',
+        title: 'Still running',
+        body: 'Slow work',
+        batchId: 'batch-beta',
+        notifyPolicy: 'batch_all'
+      })
+      await h.supervisor.onSubordinateTurnFinished({
+        botId: 'fe',
+        sessionId: d3.assigneeSessionId!,
+        outcome: 'error',
+        assistantText: 'Model rate limit exceeded'
+      })
+      expect(h.woken).toHaveLength(2)
+      expect(h.woken[1]?.prompt).toContain('FAILED')
+      expect(h.woken[1]?.prompt).toContain('Model rate limit exceeded')
+    } finally {
+      h.store.dispose()
+    }
+  })
+
+  it('triggers zero-token stall watchdog once after timeout and refuses non-superior dispatch', async () => {
+    const chief = makeBot('chief', 'Chief', { role: 'chief', managerBotId: null })
+    const fe = makeBot('fe', 'Frontend', { role: 'member', managerBotId: 'chief' })
+    const be = makeBot('be', 'Backend', { role: 'member', managerBotId: 'chief' })
+    const h = createHarness([chief, fe, be])
+    try {
+      // Peer cannot dispatch directive to another peer
+      await expect(
+        h.supervisor.dispatch({
+          issuerBot: fe,
+          toBot: 'Backend',
+          title: 'Boss around',
+          body: 'Do my work'
+        })
+      ).rejects.toThrow(/not a superior/)
+
+      await h.supervisor.dispatch({
+        issuerBot: chief,
+        toBot: 'Frontend',
+        title: 'Long task',
+        body: 'Might hang',
+        timeoutMinutes: 5
+      })
+
+      h.setNow(10_000 + 2 * 60_000)
+      expect(await h.supervisor.sweepStalledDelegations()).toHaveLength(0)
+
+      h.setNow(10_000 + 6 * 60_000)
+      const stalled = await h.supervisor.sweepStalledDelegations()
+      expect(stalled).toHaveLength(1)
+      expect(h.woken).toHaveLength(1)
+      expect(h.woken[0]?.prompt).toContain('STALLED')
+
+      // Sweeping again must NOT spam Chief a second time!
+      h.setNow(10_000 + 12 * 60_000)
+      expect(await h.supervisor.sweepStalledDelegations()).toHaveLength(0)
+      expect(h.woken).toHaveLength(1)
+    } finally {
+      h.store.dispose()
+    }
+  })
+
+  it('guards mid-turn report + instant reject race, open-child stall exemption, and cancel batch_all barrier', async () => {
+    const chief = makeBot('chief', 'Chief', { role: 'chief', managerBotId: null })
+    const lead = makeBot('lead', 'EngLead', { role: 'lead', managerBotId: 'chief' })
+    const fe = makeBot('fe', 'Frontend', { role: 'member', managerBotId: 'lead' })
+    const be = makeBot('be', 'Backend', { role: 'member', managerBotId: 'lead' })
+    const h = createHarness([chief, lead, fe, be])
+    try {
+      // 1. Mid-turn report() followed immediately by reject() before Turn 1 finishes:
+      const d1 = await h.supervisor.dispatch({
+        issuerBot: chief,
+        issuerSessionId: 'sess-chief',
+        toBot: 'EngLead',
+        title: 'API audit',
+        body: 'Review auth.',
+        timeoutMinutes: 5
+      })
+      await h.supervisor.report({
+        callerBot: lead,
+        callerSessionId: d1.assigneeSessionId!,
+        delegationId: d1.delegationId,
+        summary: 'Draft v1'
+      })
+      await h.supervisor.actOnDelegation({
+        callerBot: chief,
+        delegationId: d1.delegationId,
+        action: 'reject',
+        feedback: 'Add threat model'
+      })
+      // Turn 1 finishing right after reject must NOT prematurely harvest Draft v1 as Revision 1!
+      const skipped = await h.supervisor.onSubordinateTurnFinished({
+        botId: 'lead',
+        sessionId: d1.assigneeSessionId!,
+        outcome: 'success',
+        assistantText: 'Draft v1 trailing text'
+      })
+      expect(skipped).toBeNull()
+      expect(h.store.getDelegation(d1.delegationId)?.status).toBe('in_progress')
+
+      // 2. Lead waiting on open child delegations MUST NOT be falsely stalled!
+      const c1 = await h.supervisor.dispatch({
+        issuerBot: lead,
+        issuerSessionId: d1.assigneeSessionId,
+        toBot: 'Frontend',
+        title: 'Child FE',
+        body: 'Work',
+        batchId: 'b-cancel',
+        notifyPolicy: 'batch_all',
+        timeoutMinutes: 15
+      })
+      const c2 = await h.supervisor.dispatch({
+        issuerBot: lead,
+        issuerSessionId: d1.assigneeSessionId,
+        toBot: 'Backend',
+        title: 'Child BE',
+        body: 'Work',
+        batchId: 'b-cancel',
+        notifyPolicy: 'batch_all',
+        timeoutMinutes: 15
+      })
+      h.setNow(10_000 + 8 * 60_000)
+      const stalled = await h.supervisor.sweepStalledDelegations()
+      expect(stalled.some((item) => item.delegationId === d1.delegationId)).toBe(false)
+
+      // 3. Batch barrier fires cleanly even when last active sibling is canceled!
+      const wokenBefore = h.woken.length
+      await h.supervisor.report({
+        callerBot: fe,
+        delegationId: c1.delegationId,
+        summary: 'FE finished'
+      })
+      expect(h.woken.length).toBe(wokenBefore)
+      await h.supervisor.actOnDelegation({
+        callerBot: lead,
+        delegationId: c2.delegationId,
+        action: 'cancel',
+        feedback: 'No longer needed'
+      })
+      expect(h.woken.length).toBe(wokenBefore + 1)
+      expect(h.woken.at(-1)?.botId).toBe('lead')
+      expect(h.woken.at(-1)?.sessionId).toBe(d1.assigneeSessionId)
+      expect(h.woken.at(-1)?.prompt).toContain('FE finished')
+
+      // 4. Steered/superseded turn does NOT fail active delegation; real finish auto-harvests!
+      expect(
+        await h.supervisor.onSubordinateTurnFinished({
+          botId: 'lead',
+          sessionId: d1.assigneeSessionId!,
+          outcome: 'superseded',
+          assistantText: 'Steered'
+        })
+      ).toBeNull()
+      expect(h.store.getDelegation(d1.delegationId)?.status).toBe('in_progress')
+
+      const finalHarvest = await h.supervisor.onSubordinateTurnFinished({
+        botId: 'lead',
+        sessionId: d1.assigneeSessionId!,
+        outcome: 'success',
+        assistantText: 'Final synthesis with threat model.'
+      })
+      expect(finalHarvest?.status).toBe('submitted')
+    } finally {
+      h.store.dispose()
+    }
+  })
+})

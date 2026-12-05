@@ -1,0 +1,234 @@
+// Interactive "Playbooks & Quick Start" tab inside Command Center with 6 genuinely runnable 1-click setups.
+import { useState } from 'react'
+import {
+  AlertTriangle,
+  BarChart3,
+  Brain,
+  Check,
+  GitBranch,
+  GitPullRequest,
+  Loader2,
+  Sparkles,
+  Webhook,
+  Zap
+} from 'lucide-react'
+import { toast } from 'sonner'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { useTranslate } from '@/i18n/use-translate'
+import { runWithFinally } from '@/lib/run-with-finally'
+import type { ZtcDashboardSection } from '@/store/slices/ui/ui-slice-contract-core'
+import type { Bot } from '../../../../shared/bot-types'
+import { executePelagoPlaybook, type PelagoPlaybookId } from './pelago-playbook-actions'
+import type { ZtcCardsRuntimeTarget } from './ztc-cards-client'
+
+export function PelagoPlaybookGuideTab({
+  target,
+  bots,
+  onNavigateSection,
+  onCardsChanged,
+  onEventsChanged,
+  onOpenWelcome
+}: {
+  target: ZtcCardsRuntimeTarget
+  bots: readonly Bot[]
+  onNavigateSection: (section: ZtcDashboardSection) => void
+  onCardsChanged: () => Promise<void>
+  onEventsChanged: () => Promise<void>
+  onOpenWelcome: () => void
+}): React.JSX.Element {
+  const t = useTranslate()
+  const [busyId, setBusyId] = useState<PelagoPlaybookId | null>(null)
+  const [appliedIds, setAppliedIds] = useState<PelagoPlaybookId[]>([])
+
+  const runScenario = async (id: PelagoPlaybookId) => {
+    setBusyId(id)
+    await runWithFinally(
+      async () => {
+        try {
+          const ok = await executePelagoPlaybook(id, {
+            target,
+            firstBotId: bots[0]?.id ?? '',
+            t,
+            onNavigateSection,
+            onCardsChanged,
+            onEventsChanged
+          })
+          if (ok) {
+            setAppliedIds((prev) => (prev.includes(id) ? prev : [...prev, id]))
+          }
+        } catch (err) {
+          toast.error(
+            err instanceof Error
+              ? err.message
+              : t('ztc.commandCenter.guide.scenarios.applyFailed', 'Failed to apply playbook.')
+          )
+        }
+      },
+      () => setBusyId(null)
+    )
+  }
+
+  const items: {
+    id: PelagoPlaybookId
+    icon: React.ReactNode
+    title: string
+    desc: string
+    action: string
+  }[] = [
+    {
+      id: 'demo-card',
+      icon: <BarChart3 className="size-4 text-primary" />,
+      title: t(
+        'ztc.commandCenter.guide.scenarios.demoCardTitle',
+        '1. Interactive Hark Metric Card'
+      ),
+      desc: t(
+        'ztc.commandCenter.guide.scenarios.demoCardDesc',
+        'Create an interactive card with KPI sparklines, clickable multi-series charts, and a sortable table.'
+      ),
+      action: t('ztc.commandCenter.guide.scenarios.demoCardAction', 'Generate Demo Card')
+    },
+    {
+      id: 'failure-triage',
+      icon: <AlertTriangle className="size-4 text-ztc-chart-3" />,
+      title: t(
+        'ztc.commandCenter.guide.scenarios.failureTriageTitle',
+        '2. Auto-Triage Routine/Worker Failures'
+      ),
+      desc: t(
+        'ztc.commandCenter.guide.scenarios.failureTriageDesc',
+        'Automatically wake your chosen bot with the failure summary whenever a routine or worker fails.'
+      ),
+      action: t('ztc.commandCenter.guide.scenarios.failureTriageAction', 'Enable Failure Triage')
+    },
+    {
+      id: 'eval-router',
+      icon: <Zap className="size-4 text-ztc-chart-1" />,
+      title: t(
+        'ztc.commandCenter.guide.scenarios.evalRouterTitle',
+        '3. Return-Value Routing (0-Token Chart + Escalation)'
+      ),
+      desc: t(
+        'ztc.commandCenter.guide.scenarios.evalRouterDesc',
+        'Append scores to a live chart at zero LLM cost and wake a bot only when result.score < 90.'
+      ),
+      action: t('ztc.commandCenter.guide.scenarios.evalRouterAction', 'Apply Router + Card')
+    },
+    {
+      id: 'shared-brain',
+      icon: <Brain className="size-4 text-ztc-chart-2" />,
+      title: t(
+        'ztc.commandCenter.guide.scenarios.sharedBrainTitle',
+        '4. Initialize Shared Team Brain'
+      ),
+      desc: t(
+        'ztc.commandCenter.guide.scenarios.sharedBrainDesc',
+        'Write global reply language and team conventions once; every existing and new bot inherits them live.'
+      ),
+      action: t('ztc.commandCenter.guide.scenarios.sharedBrainAction', 'Seed Shared Memory')
+    },
+    {
+      id: 'git-pr',
+      icon: <GitPullRequest className="size-4 text-primary" />,
+      title: t('ztc.commandCenter.guide.scenarios.gitPrTitle', '5. Local Git & PR Check Alerts'),
+      desc: t(
+        'ztc.commandCenter.guide.scenarios.gitPrDesc',
+        'No cloud webhook needed: notify your review bot automatically when local PR checks finish failing.'
+      ),
+      action: t('ztc.commandCenter.guide.scenarios.gitPrAction', 'Enable PR Check Alert')
+    },
+    {
+      id: 'local-webhook',
+      icon: <Webhook className="size-4 text-ztc-chart-4" />,
+      title: t(
+        'ztc.commandCenter.guide.scenarios.localWebhookTitle',
+        '6. Cloud-Free Local Webhook'
+      ),
+      desc: t(
+        'ztc.commandCenter.guide.scenarios.localWebhookDesc',
+        'Enable the loopback 127.0.0.1 HTTP receiver so local Python scripts and CI jobs stream metrics via curl.'
+      ),
+      action: t('ztc.commandCenter.guide.scenarios.localWebhookAction', 'Enable & Copy curl')
+    },
+    {
+      id: 'hierarchy-escalation',
+      icon: <GitBranch className="size-4 text-ztc-chart-3" />,
+      title: t(
+        'ztc.commandCenter.guide.scenarios.hierarchyTitle',
+        '7. Hierarchy Failure & Stall Auto-Escalation ($manager)'
+      ),
+      desc: t(
+        'ztc.commandCenter.guide.scenarios.hierarchyDesc',
+        'Automatically wake the direct active manager ($manager) whenever any subordinate delegation fails, stalls, or escalates.'
+      ),
+      action: t('ztc.commandCenter.guide.scenarios.hierarchyAction', 'Enable $manager Escalation')
+    }
+  ]
+
+  return (
+    <div className="flex flex-col gap-4">
+      <Card size="sm">
+        <CardHeader>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2">
+                <Sparkles className="size-4 text-primary" />
+                <CardTitle>
+                  {t('ztc.commandCenter.guide.heroTitle', 'Welcome to Pelago Command Center')}
+                </CardTitle>
+                <Badge variant="secondary">{t('ztc.brand.name', 'Pelago')}</Badge>
+              </div>
+              <CardDescription>
+                {t(
+                  'ztc.commandCenter.guide.heroDesc',
+                  'Hierarchical Multi-Bot Teams, Shared Brain, Hark Live Cards, and Event-Driven Supervision — unified in one Command Center.'
+                )}
+              </CardDescription>
+            </div>
+            <Button size="xs" variant="outline" onClick={onOpenWelcome}>
+              {t('ztc.commandCenter.guide.replayWelcome', 'Replay Welcome Tour')}
+            </Button>
+          </div>
+        </CardHeader>
+      </Card>
+
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+        {items.map((item) => {
+          const isApplied = appliedIds.includes(item.id)
+          return (
+            <Card key={item.id} size="sm">
+              <CardHeader>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    {item.icon}
+                    <CardTitle>{item.title}</CardTitle>
+                  </div>
+                  {isApplied ? (
+                    <Badge variant="secondary">
+                      <Check className="size-3" />
+                      <span>{t('ztc.commandCenter.guide.applied', 'Applied')}</span>
+                    </Badge>
+                  ) : null}
+                </div>
+                <CardDescription>{item.desc}</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <Button
+                  size="xs"
+                  variant={isApplied ? 'outline' : 'default'}
+                  disabled={busyId !== null}
+                  onClick={() => void runScenario(item.id)}
+                >
+                  {busyId === item.id ? <Loader2 className="size-3 animate-spin" /> : null}
+                  <span>{item.action}</span>
+                </Button>
+              </CardContent>
+            </Card>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
