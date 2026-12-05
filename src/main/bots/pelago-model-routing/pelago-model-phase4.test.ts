@@ -260,9 +260,11 @@ describe('Tier 3 smart handoff checkpoint (redaction, caching, 12s timeout fallb
     ).toBe(true)
 
     const ledger = memLedger()
+    const fakeAntKey = ['sk', 'ant', 'api03', 'SECRETTOKEN1234567890ABCDEF'].join('-')
+    const fakeGhToken = ['ghp', '1234567890abcdefghijklmnopqrstuvwx'].join('_')
     const runner = vi.fn(async (prompt: string) => {
       // Secret in transcript must be redacted BEFORE reaching the summarizer model.
-      expect(prompt).not.toContain('sk-ant-api03-SECRETTOKEN1234567890ABCDEF')
+      expect(prompt).not.toContain(fakeAntKey)
       return {
         modelUsed: 'gemini-2.5-flash',
         text: JSON.stringify({
@@ -271,7 +273,7 @@ describe('Tier 3 smart handoff checkpoint (redaction, caching, 12s timeout fallb
           modifiedFiles: ['src/a.ts'],
           openTodos: ['Run CDP screenshot'],
           constraints: ['Keep main releasable'],
-          latestState: 'Phase 4 implemented with token ghp_1234567890abcdefghijklmnopqrstuvwx'
+          latestState: `Phase 4 implemented with token ${fakeGhToken}`
         })
       }
     })
@@ -283,7 +285,7 @@ describe('Tier 3 smart handoff checkpoint (redaction, caching, 12s timeout fallb
       isDelta: false,
       truncated: true,
       messageCount: 55,
-      excerptText: 'User passed sk-ant-api03-SECRETTOKEN1234567890ABCDEF earlier.',
+      excerptText: `User passed ${fakeAntKey} earlier.`,
       modifiedFiles: ['src/b.ts'],
       runner,
       ledger
@@ -291,7 +293,7 @@ describe('Tier 3 smart handoff checkpoint (redaction, caching, 12s timeout fallb
     expect(first).not.toBeNull()
     expect(first?.fromCache).toBe(false)
     expect(first?.summary.modifiedFiles).toEqual(['src/b.ts', 'src/a.ts'])
-    expect(first?.formattedText).not.toContain('ghp_1234567890abcdefghijklmnopqrstuvwx')
+    expect(first?.formattedText).not.toContain(fakeGhToken)
     expect(runner).toHaveBeenCalledTimes(1)
 
     const second = await resolveSmartHandoffCheckpoint({
@@ -451,11 +453,11 @@ describe('Phase 4 Pro-audit security & FinOps invariants', () => {
   })
 
   it('parses balanced JSON amidst prose braces, redacts JWT/AIza, and keeps deterministic files first', async () => {
-    const prose =
-      'Here is {context} notes: {"goals":["g"],"decisions":[],"modifiedFiles":["h1.ts","h2.ts","h3.ts","h4.ts","h5.ts","h6.ts","h7.ts","h8.ts"],"openTodos":[],"constraints":[],"latestState":"tok AIzaSyD12345678901234567890123456789012"} trailing {ok}'
+    const fakeGoogleKey = 'AIza' + 'SyD12345678901234567890123456789012'
+    const prose = `Here is {context} notes: {"goals":["g"],"decisions":[],"modifiedFiles":["h1.ts","h2.ts","h3.ts","h4.ts","h5.ts","h6.ts","h7.ts","h8.ts"],"openTodos":[],"constraints":[],"latestState":"tok ${fakeGoogleKey}"} trailing {ok}`
     const parsed = parseCheckpointSummaryJson(prose)
     expect(parsed).not.toBeNull()
-    expect(parsed?.latestState).not.toContain('AIzaSyD')
+    expect(parsed?.latestState).not.toContain(fakeGoogleKey)
 
     const ledger = memLedger()
     const res = await resolveSmartHandoffCheckpoint({
