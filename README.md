@@ -13,7 +13,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/UCAS-ZTC/Pelago/releases/latest"><img src="https://img.shields.io/badge/Pelago-v0.1.0-0ea5e9?style=flat-square" alt="Pelago v0.1.0" /></a>
+  <a href="https://github.com/UCAS-ZTC/Pelago/releases/latest"><img src="https://img.shields.io/badge/Pelago-v0.0.2-0ea5e9?style=flat-square" alt="Pelago v0.0.2" /></a>
   <a href="https://github.com/stablyai/orca/releases/tag/v1.4.290"><img src="https://img.shields.io/badge/Upstream%20Base-Orca%20v1.4.290-6366f1?style=flat-square" alt="Upstream Base: Orca v1.4.290" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-10b981?style=flat-square" alt="License: MIT" /></a>
   <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-475569?style=flat-square" alt="Supported platforms: Windows, macOS, and Linux" />
@@ -103,7 +103,7 @@ flowchart TD
 - **安全路径条件路由 + 6 种动作**：基于 JSON 路径表达式（如 `result.score < 90`、`result.ok = false`）自动唤醒指定 Bot / `$manager` / `$chief`、**零 Token 直接更新卡片图表**、触发定时例程、安全执行本地命令或发出链式下游事件。
 - **工程治理与免云本地 Webhook**：内置链深度限制、冷却防抖、环路检测与熔断保护；提供仅监听 `127.0.0.1` 的 Bearer Token HTTP Webhook，让训练脚本与本地 CI 一行 `curl` 实时刷新面板；内置完整因果链路追踪与一键 Replay。
 
-### 5. 全新 4 域极简界面与渐进式披露（Pelago `v0.1.0` IA 重构）
+### 5. 全新 4 域极简界面与渐进式披露（Pelago `v0.0.2` IA 重构）
 
 - **4 域极简左导轨 + 场景专属侧栏**：将原 11 个顶层视图收口为 **总控（Home）/ 团队（Team）/ 工程（Code）/ 扩展（Hub）** + 底部 **设备与远端 / 设置**，彻底告别左侧栏堆积：
   - **总控台**：顶部自然语言总控栏（Ask Chief，支持 `Ctrl/Cmd+K` 全局快速跳转）+ 跨全站统一「待我处理（Needs You）」收件箱 + 单行系统状态条 + 可一键永久关闭的 **3 步实战上手条** + 首屏实时 SVG 卡片。
@@ -122,7 +122,7 @@ Pelago 采用**双层版本标识**（类似基于 Android 演进的桌面/手�
 
 | 版本类型 | 当前版本 | 作用说明 |
 | --- | --- | --- |
-| **公开版本号（Public Version）** | **`v0.1.0`** | Pelago 对外发布与自动更新的语义化版本号（`vMAJOR.MINOR.PATCH`），用于 GitHub Releases、安装包与版本升级判断 |
+| **公开版本号（Public Version）** | **`v0.0.2`** | Pelago 对外发布与自动更新的语义化版本号（`vMAJOR.MINOR.PATCH`），用于 GitHub Releases、安装包与版本升级判断；每 10 个小版本进位升级一次次版本号（如 `v0.0.1` → `v0.0.2` → … → `v0.0.9` → `v0.1.0`） |
 | **上游基线版本（Upstream Base）** | **`Orca v1.4.290`** | Pelago 当前构建所基于的 [`stablyai/orca`](https://github.com/stablyai/orca) 稳定基线，在「设置 → 通用 → Pelago 版本与更新」、系统「关于」弹窗及插件兼容层（自动对齐至 `1.4.290`）中完整呈现 |
 
 ---
@@ -132,8 +132,8 @@ Pelago 采用**双层版本标识**（类似基于 Android 演进的桌面/手�
 ### 方式一：直接安装桌面端（Windows 推荐）
 
 1. 前往 [**Pelago Releases**](https://github.com/UCAS-ZTC/Pelago/releases/latest) 下载最新 `orca-windows-setup.exe`。
-2. 双击运行安装即可启动 **Pelago v0.1.0**（已有 `~/.orca` 本地数据与配置自动保留）。
-3. 后续发布新版本（如 `v0.1.1` / `v0.2.0`）时，应用内「设置 → 通用 → Pelago 版本与更新」将自动检测并支持一键升级。
+2. 双击运行安装即可启动 **Pelago v0.0.2**（已有 `~/.orca` 本地数据与配置自动保留）。
+3. 后续发布新版本（如 `v0.0.3` / `v0.1.0`）时，应用内「设置 → 通用 → Pelago 版本与更新」将自动检测并支持一键升级。
 
 ### 方式二：从源码运行开发态
 

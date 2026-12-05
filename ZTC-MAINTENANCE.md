@@ -2,7 +2,7 @@
 
 **Pelago** 是基于开源项目 [`stablyai/orca`](https://github.com/stablyai/orca)（MIT License）演进的多 Bot 协同与指挥中心桌面应用。
 
-- **当前公开版本（Public Version）**：`v0.1.0`
+- **当前公开版本（Public Version）**：`v0.0.2`
 - **当前上游基线（Upstream Base）**：`Orca v1.4.290`
 - **公开仓库**：`https://github.com/UCAS-ZTC/Pelago`
 
@@ -11,7 +11,7 @@
 ## 一、版本策略与分支约定
 
 1. **双层版本标识**
-   - **公开版本号**：`package.json` 的 `"version"` 字段与 Git Release Tag 统一使用标准 SemVer（`v0.0.1`、`v0.0.2`、`v0.1.0`...），原生归属 `stable` 自动更新通道。
+   - **公开版本号**：`package.json` 的 `"version"` 字段与 Git Release Tag 统一使用标准 SemVer，原生归属 `stable` 自动更新通道；**每 10 个小版本进位升级一次次版本号**（`v0.0.1` → `v0.0.2` → … → `v0.0.9` → `v0.1.0`，`v0.1.9` → `v0.2.0`）。
    - **上游基线版本**：记录在 `package.json` 的 `"pelagoUpstreamOrcaVersion"` 与 [ztc-release-repo.ts](src/shared/updater/ztc-release-repo.ts) 的 `PELAGO_UPSTREAM_ORCA_VERSION`（当前为 `1.4.290`），在「设置 → 通用 → Pelago 版本与更新」、原生「关于」面板与插件兼容层（`pluginHostVersion` 自动对齐至 `1.4.290`）中统一呈现。
 2. **线上与本地分支约定**
    - 公开仓库 `origin` 仅维护干净的 `main` 主干与 `vX.Y.Z` 正式发布 Tag。
@@ -36,7 +36,7 @@
 ## 三、开源隐私与敏感信息护栏
 
 - **本地未脱敏测试安装包（`.ztc-local-builds/`，已 gitignore）**：
-  - `pnpm ztc:build:local`：本地构建 Windows 测试安装包并自动只保留最新 **2** 个版本（命名如 `0.1.0-local.<timestamp>`），绝不推送至线上仓库。
+  - `pnpm ztc:build:local`：本地构建 Windows 测试安装包并自动只保留最新 **2** 个版本（命名如 `0.0.2-local.<timestamp>`），绝不推送至线上仓库。
   - `pnpm ztc:local-builds:list`：查看当前本地保留的测试构建列表。
 - **线上推送与 CI 强制门禁**：
   - `.husky/pre-push` 与 `.github/workflows/pelago-privacy-check.yml` 强制执行 `pnpm ztc:check:privacy`，拦截 API Keys、私钥、URL 凭据、本机绝对路径、内网 IP 及敏感文件，同时放行公开作者署名与 `127.0.0.1` 回环地址。
