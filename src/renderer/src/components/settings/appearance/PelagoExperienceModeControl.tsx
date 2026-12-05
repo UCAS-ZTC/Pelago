@@ -136,9 +136,9 @@ export function PelagoExperienceModeControl(): React.JSX.Element {
                 onKeyDown={(event) => handleRadioKeyDown(event, index)}
                 onClick={() => setPelagoExperienceMode(mode)}
                 className={cn(
-                  'flex flex-col items-start gap-1.5 rounded-lg border px-3 py-2.5 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring',
+                  'flex flex-col items-start gap-1.5 rounded-lg border px-3 py-2.5 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none',
                   selected
-                    ? 'border-foreground/30 bg-accent text-accent-foreground shadow-xs'
+                    ? 'border-foreground/45 bg-accent text-accent-foreground shadow-xs ring-1 ring-foreground/15'
                     : 'border-border bg-background text-foreground hover:bg-accent/50'
                 )}
               >
@@ -151,7 +151,14 @@ export function PelagoExperienceModeControl(): React.JSX.Element {
                     </span>
                   ) : null}
                 </div>
-                <p className="text-xs leading-relaxed text-muted-foreground">{opt.desc}</p>
+                <p
+                  className={cn(
+                    'text-xs leading-relaxed',
+                    selected ? 'text-accent-foreground/80' : 'text-muted-foreground'
+                  )}
+                >
+                  {opt.desc}
+                </p>
               </button>
             )
           })}

@@ -29,9 +29,10 @@ import { PelagoCardsSection } from './PelagoCardsSection'
 import { PelagoHubIntegrationsPanel } from './PelagoHubIntegrationsPanel'
 import { PelagoNeedsYouInbox } from './PelagoNeedsYouInbox'
 import { PelagoPlaybookGuideTab } from './PelagoPlaybookGuideTab'
+import { PelagoQuickStartStrip } from './PelagoQuickStartStrip'
 import { PelagoSectionTabsBar } from './PelagoSectionTabsBar'
 import { PelagoSystemStatusStrip } from './PelagoSystemStatusStrip'
-import { PelagoWelcomeDialog } from './PelagoWelcomeDialog'
+import { openPelagoWelcomeWizard } from './pelago-onboarding-preferences'
 import type { McpServerSubPage } from '../settings/mcp-servers/mcp-server-sub-page'
 import { filterPelagoCards, resolveLivePelagoDrillDown } from './pelago-dashboard-card-filter'
 import { usePelagoDashboardEscape } from './use-pelago-dashboard-escape'
@@ -87,7 +88,6 @@ export default function ZtcDashboardPage(): React.JSX.Element {
   const [showOverview, setShowOverview] = useState(false)
   const [activeDrillDown, setActiveDrillDown] = useState<ActiveDrillDown | null>(null)
   const [seedingDemo, setSeedingDemo] = useState(false)
-  const [welcomeOpen, setWelcomeOpen] = useState(false)
   const [inboxRefreshSeq, setInboxRefreshSeq] = useState(0)
   const [mcpSubPage, setMcpSubPage] = useState<McpServerSubPage | null>(null)
   const activeMcpSubPage = isIntegrations ? mcpSubPage : null
@@ -129,7 +129,7 @@ export default function ZtcDashboardPage(): React.JSX.Element {
 
   usePelagoDashboardEscape({
     enabled: !isHome,
-    suppressed: welcomeOpen || liveDrillDown !== null,
+    suppressed: liveDrillDown !== null,
     onEscape: handleDashboardEscape
   })
 
@@ -314,7 +314,16 @@ export default function ZtcDashboardPage(): React.JSX.Element {
                   activeRuleCount={activeRuleCount}
                   recentEventCount={eventsData.events.length}
                   onNavigateSection={setSection}
-                  onOpenWelcome={() => setWelcomeOpen(true)}
+                  onOpenWelcome={() => openPelagoWelcomeWizard(1, activeTarget)}
+                />
+                <PelagoQuickStartStrip
+                  hasChief={chiefBot !== null}
+                  hasCards={cards.length > 0}
+                  hasActiveRule={activeRuleCount > 0}
+                  seedingDemo={seedingDemo}
+                  onOpenChiefSetup={() => openPelagoWelcomeWizard(2, activeTarget)}
+                  onSeedDemoCard={() => void seedDemoCard()}
+                  onNavigateSection={setSection}
                 />
                 <PelagoCardsSection
                   hostId={activeHost.hostId}
@@ -360,7 +369,7 @@ export default function ZtcDashboardPage(): React.JSX.Element {
                 onNavigateSection={setSection}
                 onCardsChanged={refresh}
                 onEventsChanged={eventsData.refresh}
-                onOpenWelcome={() => setWelcomeOpen(true)}
+                onOpenWelcome={() => openPelagoWelcomeWizard(1, activeTarget)}
               />
             )}
           </div>
@@ -389,8 +398,6 @@ export default function ZtcDashboardPage(): React.JSX.Element {
           ) : null}
         </SheetContent>
       </Sheet>
-
-      <PelagoWelcomeDialog open={welcomeOpen} target={activeTarget} onOpenChange={setWelcomeOpen} />
     </RailPage>
   )
 }

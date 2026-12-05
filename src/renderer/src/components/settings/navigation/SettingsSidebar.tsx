@@ -12,11 +12,12 @@ import { cn } from '@/lib/class-names'
 import { RepoIconGlyph } from '../../repo/repo-icon'
 import { RepoForkIndicator } from '../../repo/repo-fork-indicator'
 import { Button } from '../../ui/button'
-import { SetupGuideProgressRing } from '../../setup-guide/SetupGuideProgressRing'
+import { useSettingsSetupGuideProgress } from '../setup-guide/settings-setup-guide-progress'
+import { SettingsSetupGuideNavRow } from './SettingsSetupGuideNavRow'
 import {
-  useSettingsSetupGuideProgress,
-  type SettingsSetupGuideProgress
-} from '../setup-guide/settings-setup-guide-progress'
+  setPelagoSettingsChecklistDismissed,
+  usePelagoOnboardingPreferences
+} from '../../ztc-dashboard/pelago-onboarding-preferences'
 
 import { useTranslate } from '@/i18n/use-translate'
 import { resolveLeftSidebarStyleVariables } from '@/app-shell/appearance/left-sidebar-appearance'
@@ -82,54 +83,6 @@ function isVisibleInstallStatus(
   status: SettingsNavInstallStatus | undefined
 ): status is VisibleInstallStatus {
   return status === 'update-available' || status === 'needs-attention'
-}
-
-type SettingsSetupGuideRowProps = {
-  progress: SettingsSetupGuideProgress
-  setupActive: boolean
-  onSelect: () => void
-}
-
-function SettingsSetupGuideNavRow({
-  progress,
-  setupActive,
-  onSelect
-}: SettingsSetupGuideRowProps): React.JSX.Element {
-  const t = useTranslate()
-  return (
-    <button
-      type="button"
-      aria-current={setupActive ? 'page' : undefined}
-      aria-label={t(
-        'auto.components.settings.SettingsSidebar.82db1b7de4',
-        'Onboarding checklist, {{value0}} of {{value1}} done. Show setup guide.',
-        { value0: progress.doneCount, value1: progress.total }
-      )}
-      onClick={() => onSelect()}
-      className={cn(
-        'flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-worktree-sidebar-ring/50',
-        setupActive
-          ? 'bg-worktree-sidebar-accent font-medium text-worktree-sidebar-accent-foreground'
-          : 'text-worktree-sidebar-foreground/60 hover:bg-worktree-sidebar-foreground/8 hover:text-worktree-sidebar-foreground'
-      )}
-    >
-      <SetupGuideProgressRing
-        done={progress.doneCount}
-        total={progress.total}
-        sizeClassName="size-4"
-        tooltipLabel={t(
-          'auto.components.settings.SettingsSidebar.progressComplete',
-          '{{value0}}/{{value1}} complete',
-          { value0: progress.doneCount, value1: progress.total }
-        )}
-      />
-      <span className="flex min-w-0 flex-1 flex-col">
-        <span className="truncate text-[13px] font-medium leading-4">
-          {t('auto.components.settings.SettingsSidebar.6503182299', 'Onboarding checklist')}
-        </span>
-      </span>
-    </button>
-  )
 }
 
 export function SettingsSidebar({
@@ -223,11 +176,14 @@ export function SettingsSidebar({
     }
   }
   const setupGuideProgress = useSettingsSetupGuideProgress(true)
+  const { settingsChecklistDismissed } = usePelagoOnboardingPreferences()
   const leftSidebarStyle = useMemo(() => resolveLeftSidebarStyleVariables(settings), [settings])
   const setupActive = activeSectionId === 'setup-guide'
-  // Hiding the app-sidebar prompt must not remove Settings’ stable checklist entry.
+  // Dismissing only hides the pinned top row; the setup-guide pane remains reachable via Settings search.
   const showSetupGuideTopRow =
-    setupGuideProgress.ready && setupGuideProgress.doneCount < setupGuideProgress.total
+    setupGuideProgress.ready &&
+    setupGuideProgress.doneCount < setupGuideProgress.total &&
+    (!settingsChecklistDismissed || setupActive)
   useEffect(() => {
     if (isSearching) {
       return
@@ -311,6 +267,13 @@ export function SettingsSidebar({
             progress={setupGuideProgress}
             setupActive={setupActive}
             onSelect={() => onSelectSection('setup-guide')}
+            onDismiss={() => {
+              const fallbackTarget =
+                navScrollRef.current?.querySelector<HTMLButtonElement>('button:not(:disabled)') ??
+                searchInputRef?.current
+              fallbackTarget?.focus({ preventScroll: true })
+              setPelagoSettingsChecklistDismissed(true)
+            }}
           />
         </div>
       ) : null}

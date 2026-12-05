@@ -106,10 +106,7 @@ export function PelagoGovernancePolicyCard({
     if (!/^\d+$/.test(trimmed) || !Number.isFinite(parsed) || parsed < 1 || parsed > 1440) {
       setTimeoutInvalid(true)
       toast.error(
-        t(
-          'ztc.org.supervision.timeoutInvalid',
-          'Stall watchdog timeout must be between 1 and 1440 minutes.'
-        )
+        t('ztc.org.supervision.timeoutInvalid', 'Timeout must be between 1 and 1440 minutes.')
       )
       return
     }
@@ -147,7 +144,10 @@ export function PelagoGovernancePolicyCard({
         <div className="flex flex-col gap-3">
           <div
             role="radiogroup"
-            aria-label={t('ztc.org.policy.cardTitle', 'Chief Governance Boundary')}
+            aria-label={t(
+              'ztc.org.policy.cardTitle',
+              'Chief Governance Boundary & Event Supervision'
+            )}
             className="grid grid-cols-1 gap-2 md:grid-cols-3"
           >
             {POLICY_OPTIONS.map((opt) => {

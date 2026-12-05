@@ -13,7 +13,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/UCAS-ZTC/Pelago/releases/latest"><img src="https://img.shields.io/badge/Pelago-v0.0.1-0ea5e9?style=flat-square" alt="Pelago v0.0.1" /></a>
+  <a href="https://github.com/UCAS-ZTC/Pelago/releases/latest"><img src="https://img.shields.io/badge/Pelago-v0.1.0-0ea5e9?style=flat-square" alt="Pelago v0.1.0" /></a>
   <a href="https://github.com/stablyai/orca/releases/tag/v1.4.290"><img src="https://img.shields.io/badge/Upstream%20Base-Orca%20v1.4.290-6366f1?style=flat-square" alt="Upstream Base: Orca v1.4.290" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-10b981?style=flat-square" alt="License: MIT" /></a>
   <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-475569?style=flat-square" alt="Supported platforms: Windows, macOS, and Linux" />
@@ -44,7 +44,7 @@
 | **下级静默停止、上级一无所知** — 下级 Bot 执行完毕或失败后安静退出，主人被迫反复催问，甚至额外写定时监察 Bot 持续空耗 Token | **零 Token 确定性事件驱动监管**：Runtime 自动收割忘汇报输出、毫秒级故障冒泡、`batch_all` 扇出/扇入汇总屏障、纯代码超时看门狗 |
 | **多 Bot 平行无序、配置全靠手工点** — 每个 Bot 彼此平等且孤立，调整规则、记忆和协作关系必须在多个设置页来回切换 | **层级组织架构 + 幕僚长自然语言自治**：可视化 `Owner → 幕僚长 → 部门主管 → 执行专员` 组织树，可配置 **Mode A / B / C** 高危能力边界、审批队列与审计一键回滚 |
 | **工具与记忆重复配置** — 每新建一个 Bot 都要重新配指令、记忆、技能、宿主 MCP 服务器与 Google 授权 | **团队共享大脑（Shared Bot Hub）**：宿主 MCP & Google 默认继承（按单 Bot 按需静音）、全局热更新 `SOUL.md` / `MEMORY.md` 与共享技能池 |
-| **进度藏在日志流里、上手门槛高** — 缺少可点击下钻的实时态势视图，事件联动与规则编写门槛高 | **Hark 风格实时 SVG 交互卡片 + 五合一中文指挥中心**：6 类可下钻图表、积木式事件编辑器、本地 Webhook、6 套一键装配玩法与简/繁全量中文 |
+| **进度藏在日志流里、上手门槛高** — 左侧栏堆积、设置成迷宫、缺少可下钻态势视图，新手面对 40+ 设置项与 9 套冲突引导 | **4 域极简左导轨 + 渐进式三态模式 + 3 步新手向导**：总控 / 团队 / 工程 / 扩展四域收口、7 组零重复设置、简洁/专业/禅三态切换、3 胶囊精简状态栏与 7 套一键装配玩法 |
 
 **Pelago** 完整保留了上游 [Orca](https://github.com/stablyai/orca) 的跨平台桌面端、多 Agent 会话、远端 SSH/配对主机、文件夹工作区与移动端能力，并在其之上构建了面向「真正能管起来的 Bot 团队」的完整协同与治理层。
 
@@ -103,11 +103,16 @@ flowchart TD
 - **安全路径条件路由 + 6 种动作**：基于 JSON 路径表达式（如 `result.score < 90`、`result.ok = false`）自动唤醒指定 Bot / `$manager` / `$chief`、**零 Token 直接更新卡片图表**、触发定时例程、安全执行本地命令或发出链式下游事件。
 - **工程治理与免云本地 Webhook**：内置链深度限制、冷却防抖、环路检测与熔断保护；提供仅监听 `127.0.0.1` 的 Bearer Token HTTP Webhook，让训练脚本与本地 CI 一行 `curl` 实时刷新面板；内置完整因果链路追踪与一键 Replay。
 
-### 5. 五合一零门槛中文指挥中心（Command Center）
+### 5. 全新 4 域极简界面与渐进式披露（Pelago `v0.1.0` IA 重构）
 
-- **统一工作台**：将「总览与实时卡片 / 团队架构与治理 / 事件联动 / 团队共享中心 / 玩法与上手」整合为单一侧栏入口，告别在数十个页面间迷路。
-- **积木式交互体验**：中文自然语言触发标签、常用条件胶囊、已有卡片/序列/例程实时下拉选择、Bot 对话框下方 4 大 Pelago 能力提示词胶囊、以及 6 套一键装配场景模板。
-- **零冲突简/繁中文 Overlay**：独立维护简体（`zh`）与 100% 键位对齐的繁体（`zh-Hant`）翻译层，无痛跟随上游演进。
+- **4 域极简左导轨 + 场景专属侧栏**：将原 11 个顶层视图收口为 **总控（Home）/ 团队（Team）/ 工程（Code）/ 扩展（Hub）** + 底部 **设备与远端 / 设置**，彻底告别左侧栏堆积：
+  - **总控台**：顶部自然语言总控栏（Ask Chief，支持 `Ctrl/Cmd+K` 全局快速跳转）+ 跨全站统一「待我处理（Needs You）」收件箱 + 单行系统状态条 + 可一键永久关闭的 **3 步实战上手条** + 首屏实时 SVG 卡片。
+  - **团队工作域**：独占全高组织树侧栏（`幕僚长 → 主管 → 专员`、独立群聊分区、隐藏但保持运行的后台 Bot 折叠区）+ 就地单 Bot 配置抽屉（告别窄右侧栏套娃）。
+  - **工程工作域**：默认 **「项目 → 会话」扁平简洁模式**，一键切换完整多 **Worktree 专业树**；内置「外部任务」与「产出物」子页。
+  - **自动化与扩展中心（Hub）**：统一收口事件联动 & 本地 Webhook、定时例程、内联 MCP 服务器与外部服务集成、技能与插件。
+- **7 组零重复设置 + 跨工作域搜索直达**：从 10 大类 40+ Tab 瘦身为 7 大核心分组，支持 `↑/↓/Enter` 统一键盘导航直达其他工作域，底层功能 100% 零删减。
+- **简洁 / 专业 / 禅三态体验模式 + 3 胶囊默认状态栏**：开箱即享精简 3 胶囊状态栏（AI 用量 · 本机/远端主机 · 统一待处理）与 hover 渐显窗格操作栏；一键切换 `专业` 全量 16 项监控或 `禅模式`（带右下角防死锁退出胶囊与 `Ctrl/Cmd+B` 一键恢复）。
+- **统一 3 步新手向导 + 7 套一键玩法 + 零冲突简/繁中文 Overlay**：自动检测已装编码 CLI、选择首要重心、30 秒一键生成幕僚长 Bot；独立维护 1,035+ 条 100% 键位与占位符对齐的简/繁中文翻译层。
 
 ---
 
@@ -117,7 +122,7 @@ Pelago 采用**双层版本标识**（类似基于 Android 演进的桌面/手�
 
 | 版本类型 | 当前版本 | 作用说明 |
 | --- | --- | --- |
-| **公开版本号（Public Version）** | **`v0.0.1`** | Pelago 对外发布与自动更新的语义化版本号（`vMAJOR.MINOR.PATCH`），用于 GitHub Releases、安装包与版本升级判断 |
+| **公开版本号（Public Version）** | **`v0.1.0`** | Pelago 对外发布与自动更新的语义化版本号（`vMAJOR.MINOR.PATCH`），用于 GitHub Releases、安装包与版本升级判断 |
 | **上游基线版本（Upstream Base）** | **`Orca v1.4.290`** | Pelago 当前构建所基于的 [`stablyai/orca`](https://github.com/stablyai/orca) 稳定基线，在「设置 → 通用 → Pelago 版本与更新」、系统「关于」弹窗及插件兼容层（自动对齐至 `1.4.290`）中完整呈现 |
 
 ---
@@ -127,12 +132,12 @@ Pelago 采用**双层版本标识**（类似基于 Android 演进的桌面/手�
 ### 方式一：直接安装桌面端（Windows 推荐）
 
 1. 前往 [**Pelago Releases**](https://github.com/UCAS-ZTC/Pelago/releases/latest) 下载最新 `orca-windows-setup.exe`。
-2. 双击运行安装即可启动 **Pelago v0.0.1**（已有 `~/.orca` 本地数据与配置自动保留）。
-3. 后续发布新版本（如 `v0.0.2`）时，应用内「设置 → 通用 → Pelago 版本与更新」将自动检测并支持一键升级。
+2. 双击运行安装即可启动 **Pelago v0.1.0**（已有 `~/.orca` 本地数据与配置自动保留）。
+3. 后续发布新版本（如 `v0.1.1` / `v0.2.0`）时，应用内「设置 → 通用 → Pelago 版本与更新」将自动检测并支持一键升级。
 
 ### 方式二：从源码运行开发态
 
-> 环境要求：Node.js `22.23+`、`pnpm`（可通过 `corepack enable` 启用）。
+> 环境要求：Node.js `24+`、`pnpm`（可通过 `corepack enable` 启用）。
 
 ```bash
 git clone https://github.com/UCAS-ZTC/Pelago.git
@@ -145,25 +150,25 @@ pnpm dev
 
 ## 常用 CLI 速查
 
-Pelago 的核心治理、委派、共享中心、卡片与事件能力均可通过内置 CLI 直接调用（同样可供幕僚长或获授权的下级 Bot 在对话中自主调用）：
+Pelago 的核心治理、委派、共享中心、卡片与事件能力均可通过内置 CLI 直接调用（同样可供幕僚长或获授权的下级 Bot 在对话中自主调用；**Mode A / B / C** 高危能力边界可在「团队 → 组织架构与治理」页面直接切换）：
 
 ```bash
 # 层级组织与治理
-orca bot org show                                          # 查看当前组织树与治理模式
-orca bot org assign <bot> --role chief                     # 指定幕僚长
-orca bot org assign <bot> --manager <boss> --title "后端主管"
-orca bot org policy set --mode balanced                    # 切换模式 balanced(A) / autonomous(B) / approval(C)
+orca bot org tree                                          # 查看当前组织树与治理模式
+orca bot org assign --bot <name|id> --role chief           # 指定幕僚长
+orca bot org assign --bot <name|id> --manager <boss> --title "后端主管"
+orca bot configure --bot <name|id> --inherit-memory true   # 配置下级 Bot 共享继承或暂停状态
 
 # 零 Token 事件驱动委派闭环
-orca bot dispatch <subordinate> --title "接口压测" --prompt "..." --notify batch_all --timeout 15m
-orca bot report <delegation-id> --summary "压测完成，P99=42ms"
-orca bot accept <delegation-id>                            # 验收通过
-orca bot reject <delegation-id> --feedback "请补充弱网数据"  # 打回原会话返工
+orca bot dispatch --to <subordinate> --title "接口压测" --body "..." --notify batch_all --timeout-minutes 15
+orca bot report --delegation <D-xxx> --summary "压测完成，P99=42ms"
+orca bot delegation accept --id <D-xxx>                    # 验收通过
+orca bot delegation reject --id <D-xxx> --feedback "请补充弱网数据"  # 打回原会话返工
 
 # 团队共享中心与实时卡片 / 事件联动
 orca bot shared-soul set --text "..."                      # 更新全局共享指令
-orca bot shared-memory append "发布规范：..."               # 写入全局共享记忆
-orca bot card upsert --file ./card.json                    # 创建/更新实时交互卡片
+orca bot shared-memory add --text "发布规范：..."           # 写入全局共享记忆
+orca bot card upsert <card-id> --file ./card.json          # 创建/更新实时交互卡片
 orca event rules list                                      # 查看返回值驱动事件规则
 orca event webhook status                                  # 查看本地 127.0.0.1 Webhook 状态
 ```

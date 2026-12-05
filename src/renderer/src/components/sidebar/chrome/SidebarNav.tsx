@@ -138,7 +138,7 @@ const SidebarNav = React.memo(function SidebarNav() {
           ))}
         </span>
       </button>
-      <SetupGuideSidebarEntry />
+      {appRailVisible ? null : <SetupGuideSidebarEntry />}
       {appRailVisible ? <PelagoCodeSidebarControls /> : null}
       {appRailVisible ? null : <ZtcDashboardSidebarButton />}
       {appRailVisible ? null : (

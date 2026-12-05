@@ -1,9 +1,10 @@
 // Cmd+J quick actions for switching Pelago's progressive-disclosure experience modes (Simple / Pro / Zen).
-import { Focus, Layers, Sparkles } from 'lucide-react'
+import { Compass, Focus, Layers, Sparkles } from 'lucide-react'
 import {
   setPelagoExperienceMode,
   togglePelagoZenMode
 } from '@/app-shell/appearance/pelago-experience-mode-store'
+import { openPelagoWelcomeWizard } from '@/components/ztc-dashboard/pelago-onboarding-preferences'
 import { translate } from '@/i18n/i18n'
 import type { CmdJQuickAction } from './quick-actions'
 
@@ -85,6 +86,38 @@ export function getPelagoExperienceModeQuickActions(): CmdJQuickAction[] {
       isAvailable: () => ({ available: true }),
       run: async () => {
         togglePelagoZenMode()
+        return { status: 'ok' }
+      }
+    },
+    {
+      id: 'pelago-open-welcome',
+      kind: 'action',
+      title: translate('ztc.cmdJ.openWelcomeTitle', 'Open Pelago 3-Step Quick Start Wizard'),
+      description: translate(
+        'ztc.cmdJ.openWelcomeDesc',
+        'Check detected CLI engines, pick workflow focus, and spin up a Chief of Staff bot.'
+      ),
+      icon: Compass,
+      verbKeywords: [
+        'welcome',
+        'onboarding',
+        'tour',
+        'wizard',
+        'setup',
+        '欢迎',
+        '新手',
+        '引导',
+        '向导',
+        '快速开始',
+        '歡迎',
+        '引導',
+        '導覽',
+        '嚮導',
+        '快速開始'
+      ],
+      isAvailable: () => ({ available: true }),
+      run: async () => {
+        openPelagoWelcomeWizard(1)
         return { status: 'ok' }
       }
     }

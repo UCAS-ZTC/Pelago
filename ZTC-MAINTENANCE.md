@@ -2,7 +2,7 @@
 
 **Pelago** 是基于开源项目 [`stablyai/orca`](https://github.com/stablyai/orca)（MIT License）演进的多 Bot 协同与指挥中心桌面应用。
 
-- **当前公开版本（Public Version）**：`v0.0.1`
+- **当前公开版本（Public Version）**：`v0.1.0`
 - **当前上游基线（Upstream Base）**：`Orca v1.4.290`
 - **公开仓库**：`https://github.com/UCAS-ZTC/Pelago`
 
@@ -26,9 +26,9 @@
 | **层级多 Bot 协同与自主治理** | `Owner → 幕僚长 → 主管 → 专员` 组织树、图不变量（无环/深度/孤儿晋升/权限衰减）、Mode A/B/C 治理门禁、提案审批与审计一键回滚、自然语言配置 CLI/RPC | `src/shared/ztc-bots/pelago-*`、`src/main/bots/pelago-org/*`、`src/main/runtime/rpc/methods/pelago-*`、`src/cli/bots/pelago-*`、`src/renderer/src/components/pelago-org/*` |
 | **零 Token 事件驱动监管** | 有向委派工单（`dispatch`/`report`/`escalate`/`accept`/`reject`/`cancel`）、反静默自动收割、失败/Worker 崩溃/暂停删除极速冒泡、`batch_all` 原子汇总屏障、纯代码看门狗与群聊幕僚长统筹 | `src/main/bots/pelago-org/pelago-delegation-*`、`pelago-event-hooks.ts`、`pelago-group-triage.ts` |
 | **团队共享大脑** | 宿主 MCP & Google 默认继承（单 Bot 按 Server 静音与中继拦截）、全局热更新 `SOUL.md`/`MEMORY.md`/主题笔记、共享技能池与新建 Bot 默认模板 | `src/shared/ztc-bots/ztc-*`、`src/main/bots/ztc-shared/*`、`src/renderer/src/components/settings/bots/ztc-shared/*` |
-| **Hark 风格实时交互卡片** | 专用 SQLite Worker 存储（`bot-cards.sqlite`）、乐观锁与流式 `patchPoint`、6 类纯 SVG 交互图表与点击下钻、五合一「指挥中心」页面 | `src/shared/ztc-cards/*`、`src/main/bots/ztc-cards/*`、`src/renderer/src/components/ztc-dashboard/*` |
+| **Hark 风格实时交互卡片** | 专用 SQLite Worker 存储（`bot-cards.sqlite`）、乐观锁与流式 `patchPoint`、6 类纯 SVG 交互图表与点击下钻、4 域极简左导轨总控台 | `src/shared/ztc-cards/*`、`src/main/bots/ztc-cards/*`、`src/renderer/src/components/ztc-dashboard/*` |
 | **返回值驱动事件引擎** | 3 级结构化 JSON 抽取、安全路径匹配路由、6 种联动动作（含 `$manager`/`$chief` 与零 Token 卡片更新）、防环/冷却治理、本地 `127.0.0.1` Webhook 与因果追踪 Replay | `src/shared/ztc-events/*`、`src/main/bots/ztc-events/*`、`src/renderer/src/components/ztc-events/*` |
-| **全量中文 Overlay 与体验** | 独立简/繁中文词库（`pelago-zh.json` / `pelago-zh-Hant.json`，100% 键位对齐）、积木式规则选择器、Bot 能力快捷胶囊、V1.2 欢迎导览与一键装配玩法 | `src/shared/i18n/pelago-*`、`src/renderer/src/components/bots/Pelago*` |
+| **全量中文 Overlay 与体验** | 独立简/繁中文词库（`pelago-zh.json` / `pelago-zh-Hant.json`，100% 键位对齐）、积木式规则选择器、Bot 能力快捷胶囊、3 步快速上手向导与 7 套一键装配玩法 | `src/shared/i18n/pelago-*`、`src/renderer/src/components/bots/Pelago*` |
 | **隐私守卫与发布自动化** | Pre-push & CI 敏感信息扫描护栏、本地双版本未脱敏构建归档（`.ztc-local-builds/`）、云端 Windows 无签名自动更新打包 | `config/scripts/ztc/*`、`config/ztc-release-overrides.cjs`、`.husky/pre-push`、`.github/workflows/pelago-*.yml` |
 
 ---
@@ -36,7 +36,7 @@
 ## 三、开源隐私与敏感信息护栏
 
 - **本地未脱敏测试安装包（`.ztc-local-builds/`，已 gitignore）**：
-  - `pnpm ztc:build:local`：本地构建 Windows 测试安装包并自动只保留最新 **2** 个版本（命名如 `0.0.1-local.<timestamp>`），绝不推送至线上仓库。
+  - `pnpm ztc:build:local`：本地构建 Windows 测试安装包并自动只保留最新 **2** 个版本（命名如 `0.1.0-local.<timestamp>`），绝不推送至线上仓库。
   - `pnpm ztc:local-builds:list`：查看当前本地保留的测试构建列表。
 - **线上推送与 CI 强制门禁**：
   - `.husky/pre-push` 与 `.github/workflows/pelago-privacy-check.yml` 强制执行 `pnpm ztc:check:privacy`，拦截 API Keys、私钥、URL 凭据、本机绝对路径、内网 IP 及敏感文件，同时放行公开作者署名与 `127.0.0.1` 回环地址。

@@ -61,7 +61,7 @@ export function buildUpdateCardErrorModel(
         (status.state === 'error' && !status.messageCode ? status.message : undefined),
       compactActions: true,
       primaryAction: {
-        label: t('updates.installOnQuit.quit', 'Quit Orca'),
+        label: t('updates.installOnQuit.quit', 'Quit Pelago'),
         onClick: onQuitToInstall
       },
       deferLabel: t('updates.installOnQuit.later', 'Later')

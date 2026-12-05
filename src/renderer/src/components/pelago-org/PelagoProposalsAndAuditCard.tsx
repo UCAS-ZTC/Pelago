@@ -119,7 +119,9 @@ export function PelagoProposalsAndAuditCard({
           await onChanged()
         } catch (err) {
           toast.error(
-            err instanceof Error ? err.message : t('ztc.org.actionFailed', 'Rollback failed.')
+            err instanceof Error
+              ? err.message
+              : t('ztc.org.audit.rollbackFailed', 'Rollback failed.')
           )
         }
       },
@@ -300,7 +302,7 @@ export function PelagoProposalsAndAuditCard({
                             {entry.actorKind === 'bot'
                               ? (entry.actorBotName ??
                                 entry.actorBotId ??
-                                t('ztc.cards.aBot', 'Bot'))
+                                t('ztc.org.audit.botActorFallback', 'Bot'))
                               : t('ztc.org.ownerLabel', 'Owner')}
                           </Badge>
                           <Badge variant="outline">{labelAction(entry.action, t)}</Badge>

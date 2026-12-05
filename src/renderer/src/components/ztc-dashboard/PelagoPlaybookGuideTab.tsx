@@ -1,4 +1,4 @@
-// Interactive "Playbooks & Quick Start" tab inside Command Center with 6 genuinely runnable 1-click setups.
+// Interactive "Playbooks & Quick Start" tab inside Command Center with 7 genuinely runnable 1-click setups.
 import { useState } from 'react'
 import {
   AlertTriangle,

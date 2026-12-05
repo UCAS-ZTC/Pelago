@@ -82,7 +82,7 @@ export function ZtcLiveTasksBlock({
         setRows(merged)
         setError(
           failedCount > 0 && merged.length === 0
-            ? (firstError ?? t('ztc.cards.liveTasks.loadFailed', 'Failed to load tasks.'))
+            ? (firstError ?? t('ztc.cards.liveTasks.loadFailed', 'Failed to load bot tasks.'))
             : null
         )
       },

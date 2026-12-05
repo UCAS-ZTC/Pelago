@@ -13,9 +13,9 @@
         "copy": "複製到 Pelago",
         "copied": "已將 {{name}} 複製到 Pelago",
         "moved": "已將 {{name}} 移至 Pelago",
-        "movedMany": "已將 {{count}} 個伺服器移至 Pelago",
         "movedPartial": "發生錯誤前已移動 {{moved}} / {{total}} 個伺服器：{{reason}}",
-        "moveAll": "全部移至 Pelago"
+        "moveAll": "全部移至 Pelago",
+        "movedMany_other": "已將 {{count}} 個伺服器移至 Pelago"
       },
       "move": {
         "title": "要將 {{name}} 移至 Pelago 嗎？",
@@ -25,12 +25,39 @@
       },
       "fileAgent": {
         "title": "要讓 Pelago 編輯 {{agent}} 的 MCP 檔案嗎？",
-        "line": "Pelago 會將你的 MCP 伺服器保存在 {{agent}} 的設定檔（{{file}}）中。你自己的項目會維持原狀。"
+        "line": "Pelago 會將你的 MCP 伺服器儲存在 {{agent}} 的設定檔（{{file}}）中。你自己的項目會維持原狀。"
       },
       "toast": {
         "staleTerminalsRestart_other": "重新啟動它們以重新連線 Pelago 的 MCP 伺服器。",
         "staleTerminalsRestartManual_other": "請手動重新啟動它們以重新連線 Pelago 的 MCP 伺服器。"
       }
+    },
+    "appearance": {
+      "worktreeCardStyle": {
+        "prFocused": "PR 聚焦",
+        "minimal": "極簡"
+      }
+    },
+    "browser": {
+      "passwords": {
+        "deleteAllFailed": "無法刪除已儲存的密碼資料"
+      }
+    },
+    "agents": {
+      "cliUpdateCheck": {
+        "title": "檢查編碼 Agent CLI 更新",
+        "description": "定期檢查已安裝的編碼 Agent CLI 是否有新版本可用。"
+      },
+      "defaultAgentTitle": "預設代理",
+      "defaultAgentAuto": "自動"
+    },
+    "shortcuts": {
+      "dashboardOff": "看板已關閉"
+    },
+    "mcp": {
+      "connectSshToInspect": "請先連線此 SSH 儲存庫，再檢視或新增 MCP 設定。",
+      "workspacePathUnavailable": "目前主機無法存取此工作區路徑。",
+      "workspacePathMissing": "磁碟上找不到此工作區路徑。"
     }
   },
   "updates": {
@@ -55,13 +82,131 @@
         "providerAccountScope": {
           "localCredentialsDefaultHost": "此供應商的憑證與帳戶檢查由目前桌面端持有。如需改用遠端伺服器，請在「設定 → 遠端伺服器」中變更預設主機。",
           "remoteServerCredentialsDefaultHost": "此供應商的憑證與帳戶檢查由該遠端伺服器持有。如需切換主機，請在「設定 → 遠端伺服器」中變更預設主機。"
+        },
+        "orcaAccount": {
+          "title": "雲端帳戶",
+          "description": "即時分享工作成果，並隨時隨地透過手機伴侶連線桌面端",
+          "account": "Pelago 帳戶"
+        },
+        "AppearancePane": {
+          "d2b4ddbea0": "顯示手機伴侶按鈕",
+          "61d842eca0": "在側欄顯示手機伴侶快捷入口（也可隨時從底部「裝置與遠端」開啟）"
+        },
+        "Settings": {
+          "7686cb5c36": "將此瀏覽器連線到已儲存的 Pelago 伺服器",
+          "8acf3f22e0": "Pelago 統計、Claude／Codex／OpenCode／Muse Token 分析及 Grok 訂閱用量",
+          "01f9d36292": "為 Pelago 與編碼 Agent 設定行動裝置模擬器",
+          "6855b0f77d": "完成 Pelago 並行代理工作流程所需的核心步驟",
+          "475980f53d": "透過 Pelago 協調多個臨時編碼代理（團隊層級治理請前往「團隊」工作域）",
+          "21f09426ea": "Pelago 可直接使用你現有的供應商登入；僅需在多帳戶間切換時再新增帳戶",
+          "linearDescription": "Linear 在 Pelago 中的用法、設定清單、技能與提示範例",
+          "remoteServersDescription": "在另一台電腦上執行 Pelago 服務，並在這裡直接操作",
+          "022effa46f": "遠端伺服器"
+        },
+        "OrchestrationPane": {
+          "9bedd2a6e5": "使編碼代理能夠透過 Pelago 傳遞上下文並協調臨時子任務"
+        },
+        "TasksPane": {
+          "connectCodeHostDescription": "在「擴充 → 工具與整合」中安裝並驗證 CLI，以便 Pelago 載入議題",
+          "connectionCheckUnavailable": "Pelago 無法檢查此連線；請重試，或開啟「擴充 → 工具與整合」查看詳情"
+        },
+        "MobilePane": {
+          "dd3cd78d04": "使用手機伴侶掃描",
+          "310924ad2c": "使用配套手機應用掃描此 QR Code，每次配對都會產生唯一的裝置 Token",
+          "1592afcc7a": "尚未配對任何裝置，請使用配套手機應用掃描 QR Code",
+          "pairingQrError": "無法將此配對碼產生 QR Code，請改為複製並貼上到手機伴侶應用",
+          "5e2c7a1f84": "在手機上使用終端機時，Pelago 會自動縮小以配合手機螢幕。關閉或切換出應用程式時，可在此控制保持手機尺寸（避免互動式 CLI 重排）或自動恢復桌面寬度；也可隨時透過橫幅上的「還原」手動調整。",
+          "legacyEncryption": "正在使用舊版加密，請在此裝置上更新配套手機應用",
+          "olderPairingMethod": "正在使用較舊的配對方式，請更新此手機上的配套應用"
+        },
+        "serverList": {
+          "defaultHostFallback": "新專案預設開啟於 {{name}}",
+          "useThisComputer": "使用本機",
+          "notShared": "未共用",
+          "sharedLinks_other": "已共用 · {{count}} 條連結",
+          "add": "新增",
+          "noServers": "尚無伺服器",
+          "makeLocalDefault": "在本機開啟新專案",
+          "updateArrow": "→ {{version}}",
+          "installNoHosts": "沒有尚未安裝 Pelago 伺服器的 SSH 主機。",
+          "installHostHelp": "僅顯示尚未安裝 Pelago 伺服器的主機。",
+          "manualUpdate": "更新伺服器主機上的 Pelago",
+          "sshDialogDescription": "無法直接連線至伺服器時可使用此方式。Pelago 會透過 SSH 主機建立通道。",
+          "unreachableLead": "Pelago 無法連線至此伺服器。",
+          "unreachableHint": "請確認伺服器上正在執行 Pelago，且此電腦可連線至其位址。",
+          "installHostPlaceholder": "選擇尚未安裝 Pelago 的 SSH 主機",
+          "setUpDone": "已在 {{name}} 上完成 Pelago 設定。",
+          "settingUpInBackground": "正在背景中設定 {{name}} 上的 Pelago。完成後會顯示在清單中。",
+          "setUpOnSshHost": "在 SSH 主機上設定 Pelago"
+        },
+        "managedServers": {
+          "outcome": {
+            "defaultServerRowMenu": "未完成：該伺服器目前是新專案的預設主機。停止前請先從其他伺服器的 ⋯ 選單變更預設主機。"
+          },
+          "row": {
+            "orcaVersion": "此主機上的 Pelago：{{version}}",
+            "stopOrcaDescription": "停止 SSH 主機上的 Pelago，並將其從此清單移除。",
+            "updateOrcaOnHost": "更新此主機上的 Pelago",
+            "forceUpdate": "此主機上有終端機正在執行。更新期間會持續執行，Pelago 伺服器重新啟動後，終端機窗格會重新連線。",
+            "forceUpdateUncounted": "Pelago 無法計算此主機上的終端機數量。只有在該處沒有執行終端機常駐程式時才會進行更新，且由 Pelago 伺服器自行執行的終端機都會結束。"
+          },
+          "description": "Pelago 會在空白的 SSH 主機上自行安裝，並自動保持最新版本。",
+          "search": {
+            "title": "SSH 主機上的 Pelago"
+          },
+          "reassurance": "在各臺主機上執行，並透過自己的 SSH 連線存取。程式碼與檔案會留在原處，只有 Pelago 的專案、分頁與終端機清單會遷移至主機。"
         }
       },
       "sidebar": {
         "SidebarSettingsHelpMenu": {
           "ad3d3ed7f1": "重新啟動 Pelago",
           "5161eef55d": "正在重新啟動 Pelago…"
+        },
+        "SidebarWorkspaceOptionsMenu": {
+          "folderPathOnly": "資料夾路徑",
+          "clearProjectFilter": "清除專案篩選"
         }
+      },
+      "setup": {
+        "guide": {
+          "SetupGuideModal": {
+            "3598a3ca0c": "完成讓 Pelago 高效支援並行代理工作的核心步驟"
+          }
+        }
+      },
+      "status": {
+        "bar": {
+          "CaffeinateStatusSegment": {
+            "tooltipOn": "防止電腦休眠：已開啟",
+            "tooltipAutoActive": "防止電腦休眠：執行中（自動）",
+            "tooltipAutoIdle": "防止電腦休眠：待機（自動）",
+            "tooltipOff": "防止電腦休眠：已關閉"
+          }
+        }
+      },
+      "artifacts": {
+        "ArtifactsPage": {
+          "deleted_other": "已刪除 {{count}} 個產出物"
+        }
+      }
+    },
+    "App": {
+      "5096cbbc86": "Pelago"
+    },
+    "hooks": {
+      "useSettingsNavigationMetadata": {
+        "58a868e8e4": "CLI 編碼編排",
+        "cd50cec5d7": "協調臨時編碼 Agent Worker 的底層 CLI 編排參數（團隊層級治理請前往「團隊」工作域）",
+        "1cd25673df": "手機伴侶配對",
+        "1e761cff2b": "行動裝置模擬器",
+        "3d65d3f1b9": "為 Pelago 與編碼 Agent 設定 Android / iOS 模擬器支援",
+        "automationsTitle": "定時例程",
+        "de0c2907a1": "遠端伺服器",
+        "b351014180": "Pelago 統計、Claude／Codex／OpenCode／Muse Token 分析及 Grok 訂閱用量",
+        "0505d0df29": "開始使用 Pelago",
+        "5f32ac08f3": "完成 Pelago 核心工作流程的入門清單",
+        "linearDescription": "Linear 在 Pelago 中的用法、設定清單、技能與提示範例",
+        "pluginsDescription": "安裝和管理 Pelago 外掛"
       }
     }
   },
@@ -494,7 +639,8 @@
           "presetHierarchyName": "下級失敗/逾時 → 自動喚醒直屬上級",
           "presetHierarchyDesc": "當任意下級委派失敗、看門狗逾時或阻塞升級時，自動沿組織彙報鏈喚醒 $manager 介入處理。",
           "presetHierarchyRoute": "喚醒直屬活躍上級 ($manager)",
-          "presetHierarchyPrompt": "下級 {{payload.actor.name}} 於委派 {{payload.delegationId}} 上觸發了 {{event.type}}，詳情：{{result}}。請及時排查、重試或改派。"
+          "presetHierarchyPrompt": "下級 {{payload.actor.name}} 於委派 {{payload.delegationId}} 上觸發了 {{event.type}}，詳情：{{result}}。請及時排查、重試或改派。",
+          "compoundGeneric": "複合條件 ({{count}})"
         }
       }
     },
@@ -728,7 +874,9 @@
         "afterLabel": "變更後快照",
         "rollback": "一鍵回滾",
         "rolledBack": "已回滾",
-        "rolledBackToast": "已回滾至變更前設定。"
+        "rolledBackToast": "已回滾至變更前設定。",
+        "rollbackFailed": "回滾失敗。",
+        "botActorFallback": "Bot"
       },
       "delegation": {
         "title": "零 Token 事件驅動委派監管流",
@@ -829,8 +977,8 @@
         "filterAgent": "編碼 Agent",
         "filterAgentCount": "編碼 Agent ({{count}})",
         "inspect": "檢視詳情",
-        "openSession": "切到會話",
-        "openSessionFailed": "無法跳轉到該編碼會話，可能已關閉。",
+        "openSession": "切到工作階段",
+        "openSessionFailed": "無法跳轉到該編碼工作階段，可能已關閉。",
         "openBot": "開啟 Bot",
         "reviewAccess": "審核存取申請"
       },
@@ -939,7 +1087,8 @@
         "privacySecurity": "隱私、安全與權限",
         "statsAdvanced": "統計與進階"
       },
-      "relocatedHintWeb": "MCP 與技能已收口至對應工作域"
+      "relocatedHintWeb": "MCP 與技能已收整至對應工作域",
+      "dismissChecklist": "隱藏入門清單（仍可透過設定搜尋開啟）"
     },
     "mode": {
       "groupTitle": "體驗模式",
@@ -1002,7 +1151,9 @@
       "modeZenTitle": "切換禪專注模式（Zen）",
       "modeZenDesc": "隱藏或恢復左導軌、側欄與底部狀態列，進入無干擾專注態。",
       "openDiskSpaceTitle": "開啟工作區磁碟空間管理",
-      "openDiskSpaceDesc": "檢視並清理工作區與 Git Worktree 佔用的磁碟空間。"
+      "openDiskSpaceDesc": "檢視並清理工作區與 Git Worktree 佔用的磁碟空間。",
+      "openWelcomeTitle": "開啟 Pelago 3 步快速上手導覽",
+      "openWelcomeDesc": "偵測本機編碼 CLI、選擇工作重心並一鍵建立幕僚長 Bot。"
     },
     "domainSubBar": {
       "shareSkillsSettings": "分享設定",
@@ -1010,6 +1161,147 @@
       "taskSettings": "任務源設定",
       "artifactSettings": "分享設定",
       "mobileSettings": "行動端設定"
+    },
+    "onboarding": {
+      "badge": "快速上手 · 3 步",
+      "progressAria": "引導進度",
+      "steps": {
+        "s1": "環境與重心",
+        "s2": "首次設定",
+        "s3": "準備就緒"
+      },
+      "backBtn": "上一步",
+      "skipBtn": "稍後再說",
+      "skipStepBtn": "略過此步",
+      "nextBtn": "下一步",
+      "step1": {
+        "subtitle": "確認本機已安裝的編碼 CLI 引擎、介面語言與首要工作重心；無論怎麼選，全部能力始終 100% 可用。",
+        "cliTitle": "已偵測到的 Agent CLI",
+        "cliScanning": "掃描中…",
+        "cliCount": "{{count}} 個就緒",
+        "cliEmpty": "暫未在 PATH 中偵測到編碼 CLI。可隨時前往「設定 → AI 引擎與帳戶」安裝或連線 Claude Code、Codex、OpenCode、Grok 等。",
+        "langLabel": "介面語言",
+        "focusHeading": "你最常使用 Pelago 做什麼？",
+        "cliScanFailed": "暫時無法偵測目前主機的編碼 CLI，請重試或前往「設定 → AI 引擎與帳戶」檢查連線。"
+      },
+      "focus": {
+        "bothTitle": "兩者都要",
+        "bothDesc": "預設進入總控台：頂部總控欄 + 統一待辦收件匣 + 即時卡片，隨時一鍵切到工程程式碼。",
+        "teamTitle": "指揮多 Bot 團隊",
+        "teamDesc": "聚焦層級組織樹（幕僚長 → 主管 → 專員）、團隊共享大腦與零 Token 事件驅動監管。",
+        "codeTitle": "AI 並行寫程式",
+        "codeDesc": "直達清爽的「專案 → 工作階段」扁平工作台，需要時一鍵切換完整多 Worktree 樹。"
+      },
+      "step2": {
+        "subtitle": "30 秒建立你的第一位幕僚長 Bot，或開啟第一個本機專案；也可以先略過，隨時在主介面設定。",
+        "chiefTitle": "建立或指定第一位幕僚長 Bot",
+        "engineBadge": "預設引擎：{{name}}",
+        "chiefDesc": "自動繼承宿主 MCP 伺服器、Google 授權與團隊共享記憶。之後只需用自然語言下令，即可統籌下級專員。",
+        "chiefReady": "已就緒 — 目前幕僚長：{{name}}",
+        "promoteExisting": "或將現有 Bot 設為幕僚長：",
+        "nameLabel": "幕僚長名稱",
+        "namePlaceholder": "例如：幕僚長",
+        "defaultChiefName": "幕僚長",
+        "defaultChiefTitle": "幕僚長",
+        "createBtn": "一鍵建立",
+        "createdToast": "已建立並任命幕僚長「{{name}}」。",
+        "createFailed": "建立幕僚長 Bot 失敗。",
+        "promotedToast": "已將「{{name}}」任命為幕僚長。",
+        "promoteFailed": "任命幕僚長失敗。",
+        "projectTitle": "開啟本機專案或資料夾",
+        "projectCount": "已新增 {{count}} 個",
+        "projectDesc": "同時支援 Git 儲存庫與一般本機資料夾工作區。",
+        "addProjectBtn": "新增專案"
+      },
+      "step3": {
+        "subtitle": "基礎設定已就緒。確認偏好的介面密度即可開始使用（隨時可在底部狀態列切換）。",
+        "densityTitle": "選擇介面密度",
+        "simpleHint": "扁平「專案 → 工作階段」側欄 + 精簡 3 膠囊狀態列。",
+        "proHint": "完整多 Worktree 樹 + 全量 16 項自訂狀態列。",
+        "summaryStart": "預設入口",
+        "summaryChief": "幕僚長",
+        "summaryProjects": "已新增專案",
+        "notSetYet": "稍後設定",
+        "quickStartNote": "總控台頂部僅保留一條可一鍵永久關閉的 3 步實戰上手條，告別側欄重複彈窗與清單。",
+        "demoAndEnter": "載入範例卡片並進入",
+        "enterHome": "進入總控台",
+        "enterTeam": "進入團隊工作域",
+        "enterCode": "進入工程工作台"
+      },
+      "stepDoneSr": "第 {{id}} 步已完成："
+    },
+    "quickStart": {
+      "progress": "實戰上手 · {{done}}/3",
+      "allDone": "實戰上手已完成 (3/3)",
+      "stepChief": "建立或指定幕僚長",
+      "stepCard": "產生一張即時卡片",
+      "stepRule": "啟用一條事件規則",
+      "dismiss": "不再顯示",
+      "finishHide": "完成並隱藏",
+      "dismissAria": "永久隱藏實戰上手條",
+      "statusDoneSr": "（已完成）",
+      "statusPendingSr": "（第 {{num}} 步，待完成）"
+    }
+  },
+  "browser": {
+    "passkey": {
+      "notice": {
+        "titleWithHost": "{{host}} 正在等待通行金鑰",
+        "title": "目前頁面正在等待通行金鑰",
+        "macosDetail": "Pelago 內建瀏覽器暫不支援 Touch ID 與 iCloud 鑰匙圈。",
+        "systemDetail": "Pelago 內建瀏覽器暫不支援系統通行金鑰。",
+        "cancel": "取消通行金鑰",
+        "openInBrowser": "在系統瀏覽器中開啟"
+      }
+    }
+  },
+  "queueBatch": {
+    "changed": "排隊訊息已變更，請確認最新訊息後重試。",
+    "stopping": "請等待代理停止後再傳送排隊訊息。",
+    "working": "請等待代理完成目前回覆後再傳送佇列。",
+    "unavailable": "請等待工作階段就緒後再傳送佇列。",
+    "prompt": "請先回覆目前待處理請求後再傳送佇列。",
+    "editing": "請先完成排隊訊息的編輯後再傳送。",
+    "held": "該排隊訊息已暫掛，需單獨傳送。",
+    "command": "排隊中的斜線命令必須單獨傳送。",
+    "separate": "該排隊訊息需要單獨投遞。",
+    "settings": "排隊中的訊息使用了不同的參數設定。",
+    "limits": "排隊訊息總長度超出單條訊息上限。",
+    "incomplete": "需先載入完整佇列才能一次性傳送全部訊息。"
+  },
+  "sidebar": {
+    "worktreeCardsIntroNotice": {
+      "classicTitle": "試試極簡卡片",
+      "v1Title": "全新極簡卡片",
+      "minimalTitle": "自訂卡片內容",
+      "classicBody": "已在側欄即時預覽。可與經典樣式對比，或按需勾選卡片展示欄位。",
+      "v1Body": "比 PR 聚焦樣式更輕盈，已在側欄即時預覽，可隨時切換或微調欄位。",
+      "minimalBodyGit": "挑選工作區卡片上顯示的細節，例如代理狀態、PR 或分支名稱。",
+      "minimalBodyFolder": "挑選工作區卡片上顯示的細節，例如代理狀態、資料夾路徑、連接埠或備註。",
+      "minimalBodyMixed": "挑選工作區卡片上顯示的細節，例如代理狀態、PR 或路徑。",
+      "showOnCards": "卡片展示項",
+      "elements": {
+        "agents": "代理狀態",
+        "pr": "PR / MR",
+        "branch": "分支",
+        "folderPath": "資料夾路徑",
+        "branchOrPath": "分支 / 路徑",
+        "issues": "議題",
+        "ports": "連接埠",
+        "notes": "備註"
+      },
+      "keepMinimal": "保持極簡",
+      "keepClassic": "保持經典",
+      "keepPrFocused": "保持 PR 聚焦",
+      "gotIt": "知道了",
+      "minimalLaterToast": "隨時可在「工作區選項 › 卡片顯示」中自訂卡片",
+      "keptTitleMinimal": "已啟用極簡卡片",
+      "keptTitleDisplay": "隨時可自訂卡片",
+      "keptBodyWithStyle": "可隨時在此變更卡片樣式或顯示欄位。",
+      "keptBodyDisplayOnly": "可在此選擇「卡片顯示」下呈現的欄位。"
+    },
+    "agentMarkStack": {
+      "summary": "{{agents}} · {{status}}"
     }
   }
 }

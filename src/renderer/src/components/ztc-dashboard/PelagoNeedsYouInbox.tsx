@@ -129,7 +129,7 @@ export function PelagoNeedsYouInbox({
           await onRefreshOrg()
           toast.success(
             decision === 'approved'
-              ? t('ztc.org.proposals.approvedToast', 'Proposal approved and executed.')
+              ? t('ztc.org.proposals.approvedToast', 'Proposal approved and applied.')
               : t('ztc.org.proposals.rejectedToast', 'Proposal rejected.')
           )
         } catch (err) {

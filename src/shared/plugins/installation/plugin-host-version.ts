@@ -60,7 +60,7 @@ const PELAGO_PLUGIN_COMPAT_FLOOR = satisfiesOrcaEngineRange(
 /**
  * The version plugins are gated against. Why not the app version alone: development and local
  * builds keep the package version of the last version bump while already reading every field
- * their schemas define, and Pelago uses independent public versioning (`0.0.1`) on top of an
+ * their schemas define, and Pelago uses independent public versioning (`0.1.0`) on top of an
  * upstream Orca base (`1.4.290`), so plugins targeting `<= PELAGO_UPSTREAM_ORCA_VERSION` must load.
  */
 export function pluginHostVersion(appVersion: string): string {

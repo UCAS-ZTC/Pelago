@@ -44,6 +44,7 @@ function Composer({ interrupt }: { interrupt: () => void }): React.JSX.Element {
 
 it('stops a running turn on Escape while the "board moved" hint shows', () => {
   useAppStore.setState({
+    activeView: 'terminal',
     persistedUIReady: true,
     featureInteractions: { 'workspace-board': { firstInteractedAt: 1, interactionCount: 1 } },
     workspaceBoardUsedBeforeLaunch: true

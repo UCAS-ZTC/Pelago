@@ -13,9 +13,9 @@
         "copy": "复制到 Pelago",
         "copied": "已将 {{name}} 复制到 Pelago",
         "moved": "已将 {{name}} 移至 Pelago",
-        "movedMany": "已将 {{count}} 个服务器移至 Pelago",
         "movedPartial": "发生错误前已移动 {{moved}} / {{total}} 个服务器：{{reason}}",
-        "moveAll": "全部移至 Pelago"
+        "moveAll": "全部移至 Pelago",
+        "movedMany_other": "已将 {{count}} 个服务器移至 Pelago"
       },
       "move": {
         "title": "将 {{name}} 移至 Pelago？",
@@ -31,6 +31,33 @@
         "staleTerminalsRestart_other": "重启它们以重新连接 Pelago 的 MCP 服务器",
         "staleTerminalsRestartManual_other": "请手动重启它们以重新连接 Pelago 的 MCP 服务器"
       }
+    },
+    "appearance": {
+      "worktreeCardStyle": {
+        "prFocused": "PR 聚焦",
+        "minimal": "极简"
+      }
+    },
+    "browser": {
+      "passwords": {
+        "deleteAllFailed": "无法删除已保存的密码数据"
+      }
+    },
+    "agents": {
+      "cliUpdateCheck": {
+        "title": "检查编码 Agent CLI 更新",
+        "description": "定期检查已安装的编码 Agent CLI 是否有新版本可用。"
+      },
+      "defaultAgentTitle": "默认代理",
+      "defaultAgentAuto": "自动"
+    },
+    "shortcuts": {
+      "dashboardOff": "看板已关闭"
+    },
+    "mcp": {
+      "connectSshToInspect": "请先连接此 SSH 仓库，再查看或添加 MCP 配置。",
+      "workspacePathUnavailable": "当前主机无法访问此工作区路径。",
+      "workspacePathMissing": "磁盘上找不到此工作区路径。"
     }
   },
   "updates": {
@@ -53,15 +80,133 @@
           "3ba07f933b": "连接 Pelago 可用于浏览任务并启动带链接上下文工作区的议题追踪器"
         },
         "providerAccountScope": {
-          "localCredentialsDefaultHost": "此提供商的凭据与账户检查由当前桌面端持有。如需改用远端服务器，请在「设置 → 远程服务器」中更改默认主机。",
-          "remoteServerCredentialsDefaultHost": "此提供商的凭据与账户检查由该远端服务器持有。如需切换主机，请在「设置 → 远程服务器」中更改默认主机。"
+          "localCredentialsDefaultHost": "此提供商的凭据与账户检查由当前桌面端持有。如需改用远端服务器，请在「设置 → 远端服务器」中更改默认主机。",
+          "remoteServerCredentialsDefaultHost": "此提供商的凭据与账户检查由该远端服务器持有。如需切换主机，请在「设置 → 远端服务器」中更改默认主机。"
+        },
+        "orcaAccount": {
+          "title": "云端账户",
+          "description": "即时分享工作成果，并随时随地通过手机伴侣连接桌面端",
+          "account": "Pelago 账户"
+        },
+        "AppearancePane": {
+          "d2b4ddbea0": "显示手机伴侣按钮",
+          "61d842eca0": "在侧栏显示手机伴侣快捷入口（也可随时从底部「设备与远端」打开）"
+        },
+        "Settings": {
+          "7686cb5c36": "将此浏览器连接到已保存的 Pelago 服务器",
+          "8acf3f22e0": "Pelago 统计，以及 Claude、Codex、OpenCode、Muse Token 分析和 Grok 订阅用量",
+          "01f9d36292": "为 Pelago 与编码 Agent 配置移动设备模拟器",
+          "6855b0f77d": "完成 Pelago 并行代理工作流所需的核心步骤",
+          "475980f53d": "通过 Pelago 协调多个临时编码代理（团队层级治理请前往「团队」工作域）",
+          "21f09426ea": "Pelago 可直接使用你现有的提供商登录；仅需在多账户间切换时再添加账户",
+          "linearDescription": "Linear 在 Pelago 中的用法、设置清单、技能与提示示例",
+          "remoteServersDescription": "在另一台机器上运行 Pelago 服务，并在这里直接操作",
+          "022effa46f": "远端服务器"
+        },
+        "OrchestrationPane": {
+          "9bedd2a6e5": "使编码代理能够通过 Pelago 传递上下文并协调临时子任务"
+        },
+        "TasksPane": {
+          "connectCodeHostDescription": "在「扩展 → 工具与集成」中安装并验证 CLI，以便 Pelago 加载议题",
+          "connectionCheckUnavailable": "Pelago 无法检查此连接；请重试，或打开「扩展 → 工具与集成」查看详情"
+        },
+        "MobilePane": {
+          "dd3cd78d04": "使用手机伴侣扫描",
+          "310924ad2c": "使用配套手机应用扫描此二维码，每次配对都会生成唯一的设备 Token",
+          "1592afcc7a": "尚未配对任何设备，请使用配套手机应用扫描二维码",
+          "pairingQrError": "无法将此配对码生成二维码，请改为复制并粘贴到手机伴侣应用",
+          "5e2c7a1f84": "在手机上使用终端时，Pelago 会自动缩小以适配手机屏幕。关闭或切出应用时，可在此控制保持手机尺寸（避免交互式 CLI 重排）或自动恢复桌面宽度；也可随时通过横幅上的「还原」手动调整。",
+          "legacyEncryption": "正在使用旧版加密，请在此设备上更新配套手机应用",
+          "olderPairingMethod": "正在使用较旧的配对方式，请更新此手机上的配套应用"
+        },
+        "serverList": {
+          "defaultHostFallback": "新项目默认打开于 {{name}}",
+          "useThisComputer": "使用本机",
+          "notShared": "未共享",
+          "sharedLinks_other": "已共享 · {{count}} 条链接",
+          "add": "添加",
+          "noServers": "暂无服务器",
+          "makeLocalDefault": "在本机打开新项目",
+          "updateArrow": "→ {{version}}",
+          "installNoHosts": "没有未安装 Pelago 服务器的 SSH 主机",
+          "installHostHelp": "仅显示未安装 Pelago 服务器的主机",
+          "manualUpdate": "请在服务器主机上更新 Pelago",
+          "sshDialogDescription": "当无法直接访问服务器时使用，Pelago 会通过 SSH 主机打开隧道",
+          "unreachableLead": "Pelago 无法访问此服务器",
+          "unreachableHint": "请确认服务器上正在运行 Pelago，且此电脑能访问其地址",
+          "installHostPlaceholder": "选择未安装 Pelago 的 SSH 主机",
+          "setUpDone": "已在 {{name}} 上设置好 Pelago",
+          "settingUpInBackground": "正在后台于 {{name}} 上设置 Pelago，准备好后会显示在列表中",
+          "setUpOnSshHost": "在 SSH 主机上设置 Pelago"
+        },
+        "managedServers": {
+          "outcome": {
+            "defaultServerRowMenu": "未完成：该服务器当前是新项目的默认主机。停止前请先从其他服务器的 ⋯ 菜单更改默认主机。"
+          },
+          "row": {
+            "orcaVersion": "此主机上的 Pelago：{{version}}",
+            "stopOrcaDescription": "停止 SSH 主机上的 Pelago，并将其从此列表中移除",
+            "updateOrcaOnHost": "更新此主机上的 Pelago",
+            "forceUpdate": "此主机上有终端正在运行。更新期间它们会继续运行，Pelago 服务器重启后其窗格会重新连接",
+            "forceUpdateUncounted": "Pelago 无法统计此主机上的终端数量。只有在该主机上没有终端守护进程运行时才会继续更新，且由 Pelago 服务器自身运行的终端都会结束"
+          },
+          "description": "Pelago 会将自身安装到空的 SSH 主机上，并自动保持最新",
+          "search": {
+            "title": "SSH 主机上的 Pelago"
+          },
+          "reassurance": "在各个主机上运行，通过你自己的 SSH 连接访问，你的代码和文件留在原处，只有 Pelago 的项目、标签页和终端列表会移到该主机"
         }
       },
       "sidebar": {
         "SidebarSettingsHelpMenu": {
           "ad3d3ed7f1": "重启 Pelago",
           "5161eef55d": "正在重启 Pelago…"
+        },
+        "SidebarWorkspaceOptionsMenu": {
+          "folderPathOnly": "文件夹路径",
+          "clearProjectFilter": "清除项目筛选"
         }
+      },
+      "setup": {
+        "guide": {
+          "SetupGuideModal": {
+            "3598a3ca0c": "完成让 Pelago 高效支持并行代理工作的核心步骤"
+          }
+        }
+      },
+      "status": {
+        "bar": {
+          "CaffeinateStatusSegment": {
+            "tooltipOn": "防止电脑休眠：已开启",
+            "tooltipAutoActive": "防止电脑休眠：运行中（自动）",
+            "tooltipAutoIdle": "防止电脑休眠：待机（自动）",
+            "tooltipOff": "防止电脑休眠：已关闭"
+          }
+        }
+      },
+      "artifacts": {
+        "ArtifactsPage": {
+          "deleted_other": "已删除 {{count}} 个产出物"
+        }
+      }
+    },
+    "App": {
+      "5096cbbc86": "Pelago"
+    },
+    "hooks": {
+      "useSettingsNavigationMetadata": {
+        "58a868e8e4": "CLI 编码编排",
+        "cd50cec5d7": "协调临时编码 Agent Worker 的底层 CLI 编排参数（团队层级治理请前往「团队」工作域）",
+        "1cd25673df": "手机伴侣配对",
+        "1e761cff2b": "移动设备模拟器",
+        "3d65d3f1b9": "为 Pelago 与编码 Agent 配置 Android / iOS 模拟器支持",
+        "automationsTitle": "定时例程",
+        "de0c2907a1": "远端服务器",
+        "b351014180": "Pelago 统计，以及 Claude、Codex、OpenCode、Muse Token 分析和 Grok 订阅用量",
+        "0505d0df29": "开始使用 Pelago",
+        "5f32ac08f3": "完成 Pelago 核心工作流的入门清单",
+        "linearDescription": "Linear 在 Pelago 中的用法、设置清单、技能与提示示例",
+        "pluginsDescription": "安装和管理 Pelago 插件"
       }
     }
   },
@@ -494,7 +639,8 @@
           "presetHierarchyName": "下级失败/超时 → 自动唤醒直属上级",
           "presetHierarchyDesc": "当任意下级委派失败、看门狗超时或阻塞升级时，自动沿组织汇报链唤醒 $manager 介入处理。",
           "presetHierarchyRoute": "唤醒直属活跃上级 ($manager)",
-          "presetHierarchyPrompt": "下级 {{payload.actor.name}} 在委派 {{payload.delegationId}} 上触发了 {{event.type}}，详情：{{result}}。请及时排查、重试或改派。"
+          "presetHierarchyPrompt": "下级 {{payload.actor.name}} 在委派 {{payload.delegationId}} 上触发了 {{event.type}}，详情：{{result}}。请及时排查、重试或改派。",
+          "compoundGeneric": "复合条件 ({{count}})"
         }
       }
     },
@@ -728,7 +874,9 @@
         "afterLabel": "变更后快照",
         "rollback": "一键回滚",
         "rolledBack": "已回滚",
-        "rolledBackToast": "已回滚到变更前配置。"
+        "rolledBackToast": "已回滚到变更前配置。",
+        "rollbackFailed": "回滚失败。",
+        "botActorFallback": "Bot"
       },
       "delegation": {
         "title": "零 Token 事件驱动委派监管流",
@@ -939,7 +1087,8 @@
         "privacySecurity": "隐私、安全与权限",
         "statsAdvanced": "统计与高级"
       },
-      "relocatedHintWeb": "MCP 与技能已收口至对应工作域"
+      "relocatedHintWeb": "MCP 与技能已收口至对应工作域",
+      "dismissChecklist": "隐藏入门清单（仍可通过设置搜索打开）"
     },
     "mode": {
       "groupTitle": "体验模式",
@@ -1002,7 +1151,9 @@
       "modeZenTitle": "切换禅专注模式（Zen）",
       "modeZenDesc": "隐藏或恢复左导轨、侧栏与底部状态栏，进入无干扰专注态。",
       "openDiskSpaceTitle": "打开工作区磁盘空间管理",
-      "openDiskSpaceDesc": "查看并清理工作区与 Git Worktree 占用的磁盘空间。"
+      "openDiskSpaceDesc": "查看并清理工作区与 Git Worktree 占用的磁盘空间。",
+      "openWelcomeTitle": "打开 Pelago 3 步快速上手向导",
+      "openWelcomeDesc": "检测本机编码 CLI、选择工作重心并一键创建幕僚长 Bot。"
     },
     "domainSubBar": {
       "shareSkillsSettings": "分享设置",
@@ -1010,6 +1161,147 @@
       "taskSettings": "任务源设置",
       "artifactSettings": "分享设置",
       "mobileSettings": "移动端设置"
+    },
+    "onboarding": {
+      "badge": "快速上手 · 3 步",
+      "progressAria": "引导进度",
+      "steps": {
+        "s1": "环境与重心",
+        "s2": "首次配置",
+        "s3": "准备就绪"
+      },
+      "backBtn": "上一步",
+      "skipBtn": "稍后再说",
+      "skipStepBtn": "跳过此步",
+      "nextBtn": "下一步",
+      "step1": {
+        "subtitle": "确认本机已安装的编码 CLI 引擎、界面语言与首要工作重心；无论怎么选，全部能力始终 100% 可用。",
+        "cliTitle": "已探测到的 Agent CLI",
+        "cliScanning": "扫描中…",
+        "cliCount": "{{count}} 个就绪",
+        "cliEmpty": "暂未在 PATH 中检测到编码 CLI。可随时前往「设置 → AI 引擎与账户」安装或连接 Claude Code、Codex、OpenCode、Grok 等。",
+        "langLabel": "界面语言",
+        "focusHeading": "你最常使用 Pelago 做什么？",
+        "cliScanFailed": "暂时无法探测当前主机的编码 CLI，请重试或前往「设置 → AI 引擎与账户」检查连接。"
+      },
+      "focus": {
+        "bothTitle": "两者都要",
+        "bothDesc": "默认进入总控台：顶部总控栏 + 统一待办收件箱 + 实时卡片，随时一键切到工程代码。",
+        "teamTitle": "指挥多 Bot 团队",
+        "teamDesc": "聚焦层级组织树（幕僚长 → 主管 → 专员）、团队共享大脑与零 Token 事件驱动监管。",
+        "codeTitle": "AI 并行写代码",
+        "codeDesc": "直达清爽的「项目 → 会话」扁平工作台，需要时一键切换完整多 Worktree 树。"
+      },
+      "step2": {
+        "subtitle": "30 秒生成你的第一位幕僚长 Bot，或打开第一个本地项目；也可以先跳过，随时在主界面配置。",
+        "chiefTitle": "创建或指定第一位幕僚长 Bot",
+        "engineBadge": "默认引擎：{{name}}",
+        "chiefDesc": "自动继承宿主 MCP 服务器、Google 授权与团队共享记忆。之后只需用自然语言下令，即可统筹下级专员。",
+        "chiefReady": "已就绪 — 当前幕僚长：{{name}}",
+        "promoteExisting": "或将已有 Bot 设为幕僚长：",
+        "nameLabel": "幕僚长名称",
+        "namePlaceholder": "例如：幕僚长",
+        "defaultChiefName": "幕僚长",
+        "defaultChiefTitle": "幕僚长",
+        "createBtn": "一键创建",
+        "createdToast": "已创建并任命幕僚长「{{name}}」。",
+        "createFailed": "创建幕僚长 Bot 失败。",
+        "promotedToast": "已将「{{name}}」任命为幕僚长。",
+        "promoteFailed": "任命幕僚长失败。",
+        "projectTitle": "打开本地项目或文件夹",
+        "projectCount": "已添加 {{count}} 个",
+        "projectDesc": "同时支持 Git 仓库与普通本地文件夹工作区。",
+        "addProjectBtn": "添加项目"
+      },
+      "step3": {
+        "subtitle": "基础设置已就绪。确认偏好的界面密度即可开始使用（随时可在底部状态栏切换）。",
+        "densityTitle": "选择界面密度",
+        "simpleHint": "扁平「项目 → 会话」侧栏 + 精简 3 胶囊状态栏。",
+        "proHint": "完整多 Worktree 树 + 全量 16 项自定义状态栏。",
+        "summaryStart": "默认入口",
+        "summaryChief": "幕僚长",
+        "summaryProjects": "已添加项目",
+        "notSetYet": "稍后配置",
+        "quickStartNote": "总控台顶部仅保留一条可一键永久关闭的 3 步实战上手条，告别侧栏重复弹窗与清单。",
+        "demoAndEnter": "加载示例卡片并进入",
+        "enterHome": "进入总控台",
+        "enterTeam": "进入团队工作域",
+        "enterCode": "进入工程工作台"
+      },
+      "stepDoneSr": "第 {{id}} 步已完成："
+    },
+    "quickStart": {
+      "progress": "实战上手 · {{done}}/3",
+      "allDone": "实战上手已完成 (3/3)",
+      "stepChief": "创建或指定幕僚长",
+      "stepCard": "生成一张实时卡片",
+      "stepRule": "启用一条事件规则",
+      "dismiss": "不再显示",
+      "finishHide": "完成并隐藏",
+      "dismissAria": "永久隐藏实战上手条",
+      "statusDoneSr": "（已完成）",
+      "statusPendingSr": "（第 {{num}} 步，待完成）"
+    }
+  },
+  "browser": {
+    "passkey": {
+      "notice": {
+        "titleWithHost": "{{host}} 正在等待通行密钥",
+        "title": "当前页面正在等待通行密钥",
+        "macosDetail": "Pelago 内置浏览器暂不支持触控 ID 与 iCloud 钥匙串。",
+        "systemDetail": "Pelago 内置浏览器暂不支持系统通行密钥。",
+        "cancel": "取消通行密钥",
+        "openInBrowser": "在系统浏览器中打开"
+      }
+    }
+  },
+  "queueBatch": {
+    "changed": "排队消息已变化，请确认最新消息后重试。",
+    "stopping": "请等待代理停止后再发送排队消息。",
+    "working": "请等待代理完成当前回复后再发送队列。",
+    "unavailable": "请等待会话就绪后再发送队列。",
+    "prompt": "请先回复当前待处理请求后再发送队列。",
+    "editing": "请先完成排队消息的编辑后再发送。",
+    "held": "该排队消息已暂挂，需单独发送。",
+    "command": "排队中的斜杠命令必须单独发送。",
+    "separate": "该排队消息需要单独投递。",
+    "settings": "排队中的消息使用了不同的参数设置。",
+    "limits": "排队消息总长度超出单条消息上限。",
+    "incomplete": "需先加载完整队列才能一次性发送全部消息。"
+  },
+  "sidebar": {
+    "worktreeCardsIntroNotice": {
+      "classicTitle": "试试极简卡片",
+      "v1Title": "全新极简卡片",
+      "minimalTitle": "自定义卡片内容",
+      "classicBody": "已在侧栏实时预览。可与经典样式对比，或按需勾选卡片展示字段。",
+      "v1Body": "比 PR 聚焦样式更轻盈，已在侧栏实时预览，可随时切换或微调字段。",
+      "minimalBodyGit": "挑选工作区卡片上显示的细节，例如代理状态、PR 或分支名。",
+      "minimalBodyFolder": "挑选工作区卡片上显示的细节，例如代理状态、文件夹路径、端口或备注。",
+      "minimalBodyMixed": "挑选工作区卡片上显示的细节，例如代理状态、PR 或路径。",
+      "showOnCards": "卡片展示项",
+      "elements": {
+        "agents": "代理状态",
+        "pr": "PR / MR",
+        "branch": "分支",
+        "folderPath": "文件夹路径",
+        "branchOrPath": "分支 / 路径",
+        "issues": "议题",
+        "ports": "端口",
+        "notes": "备注"
+      },
+      "keepMinimal": "保持极简",
+      "keepClassic": "保持经典",
+      "keepPrFocused": "保持 PR 聚焦",
+      "gotIt": "知道了",
+      "minimalLaterToast": "随时可在「工作区选项 › 卡片显示」中自定义卡片",
+      "keptTitleMinimal": "已启用极简卡片",
+      "keptTitleDisplay": "随时可自定义卡片",
+      "keptBodyWithStyle": "可随时在此更改卡片样式或显示字段。",
+      "keptBodyDisplayOnly": "可在此选择「卡片显示」下呈现的字段。"
+    },
+    "agentMarkStack": {
+      "summary": "{{agents}} · {{status}}"
     }
   }
 }
