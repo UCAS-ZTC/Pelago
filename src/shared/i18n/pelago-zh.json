@@ -738,7 +738,12 @@
         "google": "Google 授权",
         "skills": "{{count}} 个共享技能",
         "customize": "调整默认配置"
-      }
+      },
+      "deptMemoriesTitle": "{{unit}}级独立记忆（MEMORY.md）",
+      "deptMemoriesDesc": "每个{{unit}}拥有隔离的 MEMORY.md，仅注入该{{unit}}成员的上下文，节省 Token 并避免跨部门噪音。",
+      "openOrgChartBtn": "去架构图管理",
+      "deptMemoriesEmpty": "尚未创建{{unit}}。可在「团队架构与治理」新建，或在「玩法与上手」一键部署公司蓝图后启用独立记忆。",
+      "deptMemoriesSheetDesc": "编辑{{unit}}级独立 MEMORY.md 文件"
     },
     "hostMcp": {
       "showServers": "展开查看共享 MCP 列表",
@@ -1096,6 +1101,25 @@
         "linkedDeptNote": "已关联正式{{unit}}：{{name}}。",
         "saved": "频道设置已更新。",
         "preserveRosterNote": "检测到频道内含其他{{unit}}负责人或{{chief}}：将关闭自动成员同步以保留现有成员，不会移除任何人。"
+      },
+      "efficiency": {
+        "title": "{{unit}}交付效率态势",
+        "desc": "基于事件驱动委派实时汇总各{{unit}}交付进度与静默停止自动收割率（零 Token 开销）。",
+        "unassignedRow": "直属 / 未分配",
+        "reworkBadge": "{{count}} 次返工",
+        "kpiTotal": "总委派",
+        "kpiAccepted": "已验收",
+        "kpiActive": "进行中",
+        "kpiIssues": "超时 / 异常",
+        "kpiAutoCapture": "自动收割率",
+        "empty": "暂无委派记录。派发受监管任务后，这里会自动渲染各{{unit}}的交付效率条。",
+        "barAria": "{{name}}：已验收 {{accepted}}，进行中 {{active}}，超时 {{stalled}}，异常 {{failed}}",
+        "stalledShort": "{{count}} 超时",
+        "failedShort": "{{count}} 异常",
+        "autoShort": "自动 {{pct}}%",
+        "legendStalled": "超时停滞",
+        "legendFailed": "失败 / 已升级",
+        "avgCycleShort": "{{min}} 分钟"
       }
     },
     "rail": {
@@ -1439,6 +1463,62 @@
       "dismissAria": "永久隐藏实战上手条",
       "statusDoneSr": "（已完成）",
       "statusPendingSr": "（第 {{num}} 步，待完成）"
+    },
+    "blueprints": {
+      "sectionTitle": "一键 AI 公司组织蓝图",
+      "sectionDesc": "按成熟公司结构一键生成多级{{unit}}、职责章程与起步 MEMORY.md；重复点击自动跳过已有单元，绝不覆盖你的自定义修改。",
+      "viewOrgBtn": "查看架构图",
+      "deployedBadge": "已部署",
+      "unitCountBadge": "{{count}} 个单元",
+      "deployBtn": "一键搭建架构",
+      "syncMissingBtn": "补全缺失单元",
+      "assignBotsBtn": "去分配成员",
+      "appliedAll": "已部署「{{name}}」（新建 {{created}} 个{{unit}}），可前往组织架构图拖拽分配 Bot。",
+      "appliedPartial": "已新建 {{created}} 个{{unit}}（跳过 {{skipped}} 个已存在单元）。",
+      "alreadyDeployedToast": "该蓝图的全部组织单元均已存在，无需重复创建。",
+      "applyFailed": "部署公司蓝图失败。",
+      "soloMedia": {
+        "title": "一人自媒体公司",
+        "tagline": "内容排期、爆款选题文案、多平台分发与每周留存数据复盘。",
+        "deptGrowth": "内容增长中心",
+        "deptGrowthCharter": "统筹跨平台发布节奏、受众增长目标与统一的品牌表达调性。",
+        "deptGrowthMemory": "# 内容增长手册\n- 核心内容支柱：实战教程、公开构建日志、深度拆解长文。\n- 发布节奏：每周主力内容 + 短平快多平台二次分发。\n- 发布前务必核对数据来源、链接可用性与平台合规规范。",
+        "deptOps": "新媒体运营部",
+        "deptOpsCharter": "负责 X、小红书与社区渠道的排期发布、评论互动与活动协同。",
+        "deptEditorial": "选题文案组",
+        "deptEditorialCharter": "追踪热点趋势、打磨高点击率标题/钩子与脚本初稿。",
+        "deptAnalytics": "数据复盘组",
+        "deptAnalyticsCharter": "汇总曝光、点击率与互动转化，定期输出实时态势复盘卡片。"
+      },
+      "indieStudio": {
+        "title": "独立软件工作室",
+        "tagline": "前后端协同、QA 回归门禁与自动化 CI/运维效能闭环。",
+        "deptEng": "产研中心",
+        "deptEngCharter": "确保主分支随时可发布，控制改动范围并统筹跨端功能交付。",
+        "deptEngMemory": "# 工程研发规范\n- 改动保持最小化、强类型且兼容 macOS / Linux / Windows。\n- 交接或汇报完成前必须运行受影响范围的 lint 与类型检查。\n- 涉及数据迁移或安全边界的变更必须发起显式审批/交叉审查。",
+        "deptFe": "前端组",
+        "deptFeCharter": "负责 UI 组件、设计系统 Token、响应式布局、键盘无障碍与多语言一致。",
+        "deptBe": "后端组",
+        "deptBeCharter": "负责存储 Schema、RPC/API 契约、并发不变量与权限安全边界。",
+        "deptQa": "QA 测试组",
+        "deptQaCharter": "负责多 Agent 交叉审查、边界复现、回归测试与发布前门禁校验。",
+        "deptOps": "运维效能部",
+        "deptOpsCharter": "维护 CI 流水线、本地 Webhook 监听、异常自动分流与安装包构建。"
+      },
+      "researchLab": {
+        "title": "科研实验团队",
+        "tagline": "文献调研与引用审计、可复现实验工程及论文写作润色。",
+        "deptLab": "实验室",
+        "deptLabCharter": "坚持学术严谨、引用溯源、随机种子可复现与负结果如实记录。",
+        "deptLabMemory": "# 实验室规范\n- 每次实验必须记录 commit hash、数据划分、随机种子与硬件配置。\n- 写作前所有引用论文元数据与论断必须核对原始 PDF / DOI。\n- 严格区分探索性假设与经过验证的消融实验结论。",
+        "deptLit": "文献调研组",
+        "deptLitCharter": "跟踪 arXiv / OpenAlex / PubMed 前沿论文，整理基线对比并审计参考文献。",
+        "deptExp": "实验工程组",
+        "deptExpCharter": "编写训练与评测脚本，执行对照消融并将指标实时写入态势卡片。",
+        "deptPaper": "论文写作组",
+        "deptPaperCharter": "撰写 LaTeX 手稿、打磨图表排版并准备结构化审稿回复（Rebuttal）。"
+      },
+      "verifyBtn": "检查 / 恢复"
     }
   },
   "browser": {

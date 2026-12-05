@@ -20,22 +20,34 @@ import { useTranslate } from '@/i18n/use-translate'
 import { runWithFinally } from '@/lib/run-with-finally'
 import type { ZtcDashboardSection } from '@/store/slices/ui/ui-slice-contract-core'
 import type { Bot } from '../../../../shared/bot-types'
+import type { PelagoDepartmentRecord } from '../../../../shared/ztc-bots/pelago-department-schema'
+import { PelagoCompanyBlueprintsSection } from './PelagoCompanyBlueprintsSection'
 import { executePelagoPlaybook, type PelagoPlaybookId } from './pelago-playbook-actions'
 import type { ZtcCardsRuntimeTarget } from './ztc-cards-client'
 
 export function PelagoPlaybookGuideTab({
+  hostId,
   target,
   bots,
+  departments,
+  orgReady,
+  offline,
   onNavigateSection,
   onCardsChanged,
   onEventsChanged,
+  onOrgChanged,
   onOpenWelcome
 }: {
+  hostId: string
   target: ZtcCardsRuntimeTarget
   bots: readonly Bot[]
+  departments: readonly PelagoDepartmentRecord[]
+  orgReady: boolean
+  offline?: boolean
   onNavigateSection: (section: ZtcDashboardSection) => void
   onCardsChanged: () => Promise<void>
   onEventsChanged: () => Promise<void>
+  onOrgChanged: () => Promise<void>
   onOpenWelcome: () => void
 }): React.JSX.Element {
   const t = useTranslate()
@@ -194,6 +206,16 @@ export function PelagoPlaybookGuideTab({
         </CardHeader>
       </Card>
 
+      <PelagoCompanyBlueprintsSection
+        hostId={hostId}
+        target={target}
+        departments={departments}
+        orgReady={orgReady}
+        offline={offline}
+        onOrgChanged={onOrgChanged}
+        onOpenOrgChart={() => onNavigateSection('org')}
+      />
+
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         {items.map((item) => {
           const isApplied = appliedIds.includes(item.id)
@@ -218,7 +240,7 @@ export function PelagoPlaybookGuideTab({
                 <Button
                   size="xs"
                   variant={isApplied ? 'outline' : 'default'}
-                  disabled={busyId !== null}
+                  disabled={offline || busyId !== null}
                   onClick={() => void runScenario(item.id)}
                 >
                   {busyId === item.id ? <Loader2 className="size-3 animate-spin" /> : null}

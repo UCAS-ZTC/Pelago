@@ -738,7 +738,12 @@
         "google": "Google 授權",
         "skills": "{{count}} 個共享技能",
         "customize": "調整預設設定"
-      }
+      },
+      "deptMemoriesTitle": "{{unit}}級獨立記憶（MEMORY.md）",
+      "deptMemoriesDesc": "每個{{unit}}擁有隔離的 MEMORY.md，僅注入該{{unit}}成員的上下文，節省 Token 並避免跨部門雜訊。",
+      "openOrgChartBtn": "去架構圖管理",
+      "deptMemoriesEmpty": "尚未建立{{unit}}。可在「團隊架構與治理」新增，或在「玩法與上手」一鍵部署公司藍圖後啟用獨立記憶。",
+      "deptMemoriesSheetDesc": "編輯{{unit}}級獨立 MEMORY.md 檔案"
     },
     "hostMcp": {
       "showServers": "展開檢視共享 MCP 清單",
@@ -1096,6 +1101,25 @@
         "linkedDeptNote": "已關聯正式{{unit}}：{{name}}。",
         "saved": "頻道設定已更新。",
         "preserveRosterNote": "偵測到頻道內含其他{{unit}}負責人或{{chief}}：將關閉自動成員同步以保留現有成員，不會移除任何人。"
+      },
+      "efficiency": {
+        "title": "{{unit}}交付效率態勢",
+        "desc": "基於事件驅動委派即時彙總各{{unit}}交付進度與靜默停止自動收割率（零 Token 開銷）。",
+        "unassignedRow": "直屬 / 未分配",
+        "reworkBadge": "{{count}} 次返工",
+        "kpiTotal": "總委派",
+        "kpiAccepted": "已驗收",
+        "kpiActive": "進行中",
+        "kpiIssues": "逾時 / 異常",
+        "kpiAutoCapture": "自動收割率",
+        "empty": "暫無委派紀錄。派發受監管任務後，此處會自動渲染各{{unit}}的交付效率條。",
+        "barAria": "{{name}}：已驗收 {{accepted}}，進行中 {{active}}，逾時 {{stalled}}，異常 {{failed}}",
+        "stalledShort": "{{count}} 逾時",
+        "failedShort": "{{count}} 異常",
+        "autoShort": "自動 {{pct}}%",
+        "legendStalled": "逾時停滯",
+        "legendFailed": "失敗 / 已升級",
+        "avgCycleShort": "{{min}} 分鐘"
       }
     },
     "rail": {
@@ -1439,6 +1463,62 @@
       "dismissAria": "永久隱藏實戰上手條",
       "statusDoneSr": "（已完成）",
       "statusPendingSr": "（第 {{num}} 步，待完成）"
+    },
+    "blueprints": {
+      "sectionTitle": "一鍵 AI 公司組織藍圖",
+      "sectionDesc": "按成熟公司結構一鍵生成多級{{unit}}、職責章程與起步 MEMORY.md；重複點擊自動略過已有單元，絕不覆蓋你的自訂修改。",
+      "viewOrgBtn": "檢視架構圖",
+      "deployedBadge": "已部署",
+      "unitCountBadge": "{{count}} 個單元",
+      "deployBtn": "一鍵搭建架構",
+      "syncMissingBtn": "補齊缺失單元",
+      "assignBotsBtn": "去分配成員",
+      "appliedAll": "已部署「{{name}}」（新增 {{created}} 個{{unit}}），可前往組織架構圖拖曳分配 Bot。",
+      "appliedPartial": "已新增 {{created}} 個{{unit}}（略過 {{skipped}} 個已存在單元）。",
+      "alreadyDeployedToast": "此藍圖的全部組織單元均已存在，無需重複建立。",
+      "applyFailed": "部署公司藍圖失敗。",
+      "soloMedia": {
+        "title": "一人自媒體公司",
+        "tagline": "內容排程、爆款選題文案、多平台分發與每週留存數據覆盤。",
+        "deptGrowth": "內容成長中心",
+        "deptGrowthCharter": "統籌跨平台發佈節奏、受眾成長目標與統一的品牌表達調性。",
+        "deptGrowthMemory": "# 內容成長手冊\n- 核心內容支柱：實戰教學、公開建置日誌、深度拆解長文。\n- 發佈節奏：每週主力內容 + 短平快多平台二次分發。\n- 發佈前務必核對數據來源、連結可用性與平台合規規範。",
+        "deptOps": "新媒體營運部",
+        "deptOpsCharter": "負責 X、小紅書與社群管道的排程發佈、留言互動與活動協同。",
+        "deptEditorial": "選題文案組",
+        "deptEditorialCharter": "追蹤熱點趨勢、打磨高點擊率標題/鉤子與腳本初稿。",
+        "deptAnalytics": "數據覆盤組",
+        "deptAnalyticsCharter": "彙總曝光、點擊率與互動轉換，定期輸出即時態勢覆盤卡片。"
+      },
+      "indieStudio": {
+        "title": "獨立軟體工作室",
+        "tagline": "前後端協同、QA 回歸門禁與自動化 CI/維運效能閉環。",
+        "deptEng": "產研中心",
+        "deptEngCharter": "確保主分支隨時可發佈，控制改動範圍並統籌跨端功能交付。",
+        "deptEngMemory": "# 工程研發規範\n- 改動保持最小化、強型別且相容 macOS / Linux / Windows。\n- 交接或彙報完成前必須執行受影響範圍的 lint 與型別檢查。\n- 涉及資料遷移或安全邊界的變更必須發起顯式審批/交叉審查。",
+        "deptFe": "前端組",
+        "deptFeCharter": "負責 UI 元件、設計系統 Token、響應式排版、鍵盤無障礙與多語系一致。",
+        "deptBe": "後端組",
+        "deptBeCharter": "負責儲存 Schema、RPC/API 契約、並行不變數與權限安全邊界。",
+        "deptQa": "QA 測試組",
+        "deptQaCharter": "負責多 Agent 交叉審查、邊界重現、回歸測試與發佈前門禁校驗。",
+        "deptOps": "維運效能部",
+        "deptOpsCharter": "維護 CI 流水線、本機 Webhook 監聽、異常自動分流與安裝包建置。"
+      },
+      "researchLab": {
+        "title": "科研實驗團隊",
+        "tagline": "文獻調研與引用審計、可重現實驗工程及論文寫作潤飾。",
+        "deptLab": "實驗室",
+        "deptLabCharter": "堅持學術嚴謹、引用溯源、隨機種子可重現與負結果如實紀錄。",
+        "deptLabMemory": "# 實驗室規範\n- 每次實驗必須紀錄 commit hash、資料切分、隨機種子與硬體設定。\n- 寫作前所有引用論文中繼資料與論斷必須核對原始 PDF / DOI。\n- 嚴格區分探索性假設與經過驗證的消融實驗結論。",
+        "deptLit": "文獻調研組",
+        "deptLitCharter": "追蹤 arXiv / OpenAlex / PubMed 前沿論文，整理基線對比並審計參考文獻。",
+        "deptExp": "實驗工程組",
+        "deptExpCharter": "撰寫訓練與評測腳本，執行對照消融並將指標即時寫入態勢卡片。",
+        "deptPaper": "論文寫作組",
+        "deptPaperCharter": "撰寫 LaTeX 手稿、打磨圖表排版並準備結構化審稿回覆（Rebuttal）。"
+      },
+      "verifyBtn": "檢查 / 復原"
     }
   },
   "browser": {

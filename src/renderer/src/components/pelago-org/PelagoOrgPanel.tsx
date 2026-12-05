@@ -2,6 +2,7 @@
 import { useMemo, useState } from 'react'
 import {
   AlertCircle,
+  BarChart3,
   Building2,
   ChevronDown,
   ChevronRight,
@@ -18,6 +19,7 @@ import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import type { Bot } from '../../../../shared/bot-types'
 import { PelagoDelegationsCard } from './PelagoDelegationsCard'
+import { PelagoDepartmentEfficiencyCard } from './PelagoDepartmentEfficiencyCard'
 import { PelagoGovernancePolicyCard } from './PelagoGovernancePolicyCard'
 import { PelagoOrgChartCanvas } from './PelagoOrgChartCanvas'
 import { PelagoOrgTerminologyDialog } from './PelagoOrgTerminologyDialog'
@@ -52,6 +54,7 @@ export function PelagoOrgPanel({
   const [termsOpen, setTermsOpen] = useState(false)
   const [auditOpenOverride, setAuditOpenOverride] = useState<boolean | null>(null)
   const [delegationsOpenOverride, setDelegationsOpenOverride] = useState<boolean | null>(null)
+  const [efficiencyOpen, setEfficiencyOpen] = useState(false)
 
   if (loading && !state) {
     return (
@@ -272,6 +275,44 @@ export function PelagoOrgPanel({
           />
         ) : null}
       </div>
+
+      {departments.length > 0 || delegations.some((d) => d.status !== 'canceled') ? (
+        <div className="flex flex-col gap-2">
+          <button
+            type="button"
+            aria-expanded={efficiencyOpen}
+            onClick={() => setEfficiencyOpen((v) => !v)}
+            className="flex items-center justify-between rounded-lg border border-border/80 bg-card/70 px-3 py-2 text-left text-xs font-medium text-foreground transition-colors outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
+          >
+            <span className="flex items-center gap-2">
+              {efficiencyOpen ? (
+                <ChevronDown className="size-3.5" />
+              ) : (
+                <ChevronRight className="size-3.5" />
+              )}
+              <BarChart3 className="size-3.5 text-muted-foreground" />
+              <span>
+                {t('ztc.org.efficiency.title', '{{unit}} Delivery & Efficiency', {
+                  unit: terms.departmentLabel
+                })}
+              </span>
+            </span>
+            <span className="text-3xs text-muted-foreground tabular-nums">
+              {t('ztc.org.strip.totalCount', '{{count}} total', {
+                count: delegations.filter((d) => d.status !== 'canceled').length
+              })}
+            </span>
+          </button>
+          {efficiencyOpen ? (
+            <PelagoDepartmentEfficiencyCard
+              hostId={hostId}
+              departments={departments}
+              bots={bots}
+              delegations={delegations}
+            />
+          ) : null}
+        </div>
+      ) : null}
 
       <PelagoOrgTerminologyDialog
         open={termsOpen}
