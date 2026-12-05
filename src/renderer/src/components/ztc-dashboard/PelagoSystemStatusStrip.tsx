@@ -10,11 +10,13 @@ import { useTranslate } from '@/i18n/use-translate'
 import { runWithFinally } from '@/lib/run-with-finally'
 import { useAppStore } from '@/store/index'
 import type { ZtcDashboardSection } from '@/store/slices/ui/ui-slice-contract-core'
+import { usePelagoOrgTerminology } from '../pelago-org/pelago-org-display'
 import { useMcpServers, useStableMcpTarget } from '../settings/mcp-servers/use-mcp-servers'
 import { emitZtcEvent } from '../ztc-events/ztc-events-client'
 import type { ZtcCardsRuntimeTarget } from './ztc-cards-client'
 
 export function PelagoSystemStatusStrip({
+  hostId,
   target,
   botCount,
   chiefName,
@@ -24,6 +26,7 @@ export function PelagoSystemStatusStrip({
   onNavigateSection,
   onOpenWelcome
 }: {
+  hostId?: string
   target: ZtcCardsRuntimeTarget
   botCount: number
   chiefName: string | null
@@ -34,6 +37,7 @@ export function PelagoSystemStatusStrip({
   onOpenWelcome: () => void
 }): React.JSX.Element {
   const t = useTranslate()
+  const terms = usePelagoOrgTerminology(undefined, hostId)
   const stableTarget = useStableMcpTarget(target)
   const { list: mcpList } = useMcpServers(stableTarget)
   const google = useGoogleHost(stableTarget)
@@ -92,11 +96,23 @@ export function PelagoSystemStatusStrip({
           />
           <span>
             {chiefName
-              ? t('ztc.commandCenter.readiness.chiefReady', 'Chief: {{name}}', { name: chiefName })
-              : t('ztc.commandCenter.readiness.assignChief', 'Assign Chief')}
+              ? t('ztc.commandCenter.readiness.chiefReady', '{{label}}: {{name}}', {
+                  label: terms.chiefLabel,
+                  name: chiefName
+                })
+              : t('ztc.commandCenter.readiness.assignChief', 'Assign {{label}}', {
+                  label: terms.chiefLabel
+                })}
           </span>
           {pendingApprovalCount > 0 ? (
-            <Badge variant="default">{pendingApprovalCount}</Badge>
+            <Badge variant="default">
+              {pendingApprovalCount}
+              <span className="sr-only">
+                {` ${t('ztc.org.strip.pending', '{{count}} pending approval', {
+                  count: pendingApprovalCount
+                })}`}
+              </span>
+            </Badge>
           ) : null}
         </Button>
 

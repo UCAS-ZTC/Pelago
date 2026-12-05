@@ -4,12 +4,14 @@ import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import type { ZtcDashboardSection } from '@/store/slices/ui/ui-slice-contract-core'
+import { usePelagoOrgTerminology } from '../pelago-org/pelago-org-display'
 import {
   setPelagoQuickStartDismissed,
   usePelagoOnboardingPreferences
 } from './pelago-onboarding-preferences'
 
 export function PelagoQuickStartStrip({
+  hostId,
   hasChief,
   hasCards,
   hasActiveRule,
@@ -18,6 +20,7 @@ export function PelagoQuickStartStrip({
   onSeedDemoCard,
   onNavigateSection
 }: {
+  hostId?: string
   hasChief: boolean
   hasCards: boolean
   hasActiveRule: boolean
@@ -27,6 +30,7 @@ export function PelagoQuickStartStrip({
   onNavigateSection: (section: ZtcDashboardSection) => void
 }): React.JSX.Element | null {
   const t = useTranslate()
+  const terms = usePelagoOrgTerminology(undefined, hostId)
   const { quickStartDismissed } = usePelagoOnboardingPreferences()
 
   if (quickStartDismissed) {
@@ -38,7 +42,7 @@ export function PelagoQuickStartStrip({
       id: 'chief',
       done: hasChief,
       icon: Crown,
-      label: t('ztc.quickStart.stepChief', 'Set up Chief of Staff'),
+      label: t('ztc.quickStart.stepChief', 'Set up {{label}}', { label: terms.chiefLabel }),
       onClick: hasChief ? () => onNavigateSection('org') : onOpenChiefSetup
     },
     {

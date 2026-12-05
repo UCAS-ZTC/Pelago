@@ -133,6 +133,7 @@ export function PelagoBotConfigSheet({
         <React.Suspense fallback={null}>
           <LazyBotGroupMembersDialog
             group={editingGroup === 'new' ? undefined : editingGroup}
+            scopeHostId={hostId}
             onClose={onCloseGroupDialog}
           />
         </React.Suspense>
