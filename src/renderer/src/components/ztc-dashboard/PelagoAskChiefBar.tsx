@@ -11,21 +11,25 @@ import { useAppStore } from '@/store/index'
 import type { ZtcDashboardSection } from '@/store/slices/ui/ui-slice-contract-core'
 import type { Bot } from '../../../../shared/bot-types'
 import { dispatchPelagoDelegation, type PelagoOrgRpcTarget } from '../pelago-org/pelago-org-client'
+import { usePelagoOrgTerminology } from '../pelago-org/pelago-org-display'
 
 type AskMode = 'chat' | 'dispatch'
 
 export function PelagoAskChiefBar({
+  hostId,
   chiefBot,
   target,
   onNavigateSection,
   onDispatched
 }: {
+  hostId?: string
   chiefBot: Bot | null
   target: PelagoOrgRpcTarget
   onNavigateSection: (section: ZtcDashboardSection) => void
   onDispatched: () => Promise<void>
 }): React.JSX.Element {
   const t = useTranslate()
+  const terms = usePelagoOrgTerminology(undefined, hostId)
   const openModal = useAppStore((s) => s.openModal)
   const [prompt, setPrompt] = useState('')
   const [mode, setMode] = useState<AskMode>('chat')
@@ -83,7 +87,7 @@ export function PelagoAskChiefBar({
               t(
                 'ztc.home.askChief.dispatchSuccess',
                 'Dispatched to {{name}} with zero-token event supervision.',
-                { name: chiefBot.name }
+                { name: chiefBot.name, label: terms.chiefLabel }
               )
             )
           } else {
@@ -104,7 +108,9 @@ export function PelagoAskChiefBar({
           toast.error(
             err instanceof Error
               ? err.message
-              : t('ztc.home.askChief.submitFailed', 'Failed to send directive to Chief of Staff.')
+              : t('ztc.home.askChief.submitFailed', 'Failed to send directive to {{label}}.', {
+                  label: terms.chiefLabel
+                })
           )
         }
       },
@@ -125,12 +131,15 @@ export function PelagoAskChiefBar({
           </div>
           <div className="min-w-0">
             <div className="text-sm font-medium text-foreground">
-              {t('ztc.home.askChief.noChiefTitle', 'No Chief of Staff assigned yet')}
+              {t('ztc.home.askChief.noChiefTitle', 'No {{label}} assigned yet', {
+                label: terms.chiefLabel
+              })}
             </div>
             <div className="text-xs text-muted-foreground">
               {t(
                 'ztc.home.askChief.noChiefDesc',
-                'Assign a Chief of Staff to orchestrate bots, update shared configs, and supervise tasks in natural language.'
+                'Assign a {{label}} to orchestrate bots, update shared configs, and supervise tasks in natural language.',
+                { label: terms.chiefLabel }
               )}
             </div>
           </div>
@@ -138,7 +147,11 @@ export function PelagoAskChiefBar({
         <div className="flex flex-wrap items-center gap-1.5">
           <Button size="sm" onClick={() => onNavigateSection('org')}>
             <Crown className="size-3.5" />
-            <span>{t('ztc.home.askChief.assignChiefBtn', 'Assign Chief')}</span>
+            <span>
+              {t('ztc.home.askChief.assignChiefBtn', 'Assign {{label}}', {
+                label: terms.chiefLabel
+              })}
+            </span>
           </Button>
           <Button size="sm" variant="outline" onClick={() => openModal('bot-templates')}>
             <Sparkles className="size-3.5" />
@@ -159,7 +172,8 @@ export function PelagoAskChiefBar({
         <div className="flex items-center gap-2 text-xs font-medium text-foreground">
           <Crown className="size-3.5 text-ztc-chart-3" />
           <span>
-            {t('ztc.home.askChief.heading', 'Direct Chief of Staff · {{name}}', {
+            {t('ztc.home.askChief.heading', 'Direct {{label}} · {{name}}', {
+              label: terms.chiefLabel,
               name: chiefBot.name
             })}
           </span>
@@ -167,6 +181,7 @@ export function PelagoAskChiefBar({
         <div className="flex items-center gap-1">
           <Button
             size="xs"
+            aria-pressed={mode === 'chat'}
             variant={mode === 'chat' ? 'secondary' : 'ghost'}
             onClick={() => setMode('chat')}
           >
@@ -174,6 +189,7 @@ export function PelagoAskChiefBar({
           </Button>
           <Button
             size="xs"
+            aria-pressed={mode === 'dispatch'}
             variant={mode === 'dispatch' ? 'secondary' : 'ghost'}
             onClick={() => setMode('dispatch')}
           >
@@ -204,7 +220,9 @@ export function PelagoAskChiefBar({
                   { name: chiefBot.name }
                 )
           }
-          aria-label={t('ztc.home.askChief.inputAria', 'Directive for Chief of Staff')}
+          aria-label={t('ztc.home.askChief.inputAria', 'Directive for {{label}}', {
+            label: terms.chiefLabel
+          })}
           className="flex-1"
         />
         <Button type="submit" size="sm" disabled={submitting || prompt.trim().length === 0}>
@@ -212,7 +230,7 @@ export function PelagoAskChiefBar({
           <span>
             {mode === 'dispatch'
               ? t('ztc.home.askChief.sendDispatch', 'Dispatch')
-              : t('ztc.home.askChief.sendChat', 'Ask Chief')}
+              : t('ztc.home.askChief.sendChat', 'Ask {{label}}', { label: terms.chiefLabel })}
           </span>
         </Button>
       </form>

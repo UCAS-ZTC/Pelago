@@ -1,8 +1,6 @@
 // Pelago domain page router serving Home (Ask Chief + Needs-You Inbox + Live Cards), Team (Org/Shared/Playbooks), and Hub Events.
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Sparkles } from 'lucide-react'
 import { toast } from 'sonner'
-import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import { useTranslate } from '@/i18n/use-translate'
 import { useBots } from '@/lib/bot-catalog'
@@ -12,9 +10,7 @@ import { useAppStore } from '@/store/index'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import { findChiefBot } from '../../../../shared/ztc-bots/pelago-org-tree'
 import { ZTC_CARD_SHARED_OWNER_ID } from '../../../../shared/ztc-cards/ztc-card-types'
-import { HostCombobox } from '../host-picker/HostCombobox'
 import { RailPage, RailPageBody, RailPageScroll, RAIL_PAGE_GUTTER_X } from '../rail-page/RailPage'
-import { RailPageHeader, RailPageRefreshButton } from '../rail-page/RailPageHeader'
 import { RailPageToolbar } from '../rail-page/RailPageToolbar'
 import { ZtcSharedBotHubCard } from '../settings/bots/ztc-shared/ZtcSharedBotHubCard'
 import { ZtcEventsPanel } from '../ztc-events/ZtcEventsPanel'
@@ -26,6 +22,7 @@ import { usePelagoOrgState } from '../pelago-org/pelago-org-client'
 import { PelagoAskChiefBar } from './PelagoAskChiefBar'
 import { PelagoCardsFilterToolbar } from './PelagoCardsFilterToolbar'
 import { PelagoCardsSection } from './PelagoCardsSection'
+import { PelagoDashboardPageHeader } from './PelagoDashboardPageHeader'
 import { PelagoHubIntegrationsPanel } from './PelagoHubIntegrationsPanel'
 import { PelagoNeedsYouInbox } from './PelagoNeedsYouInbox'
 import { PelagoPlaybookGuideTab } from './PelagoPlaybookGuideTab'
@@ -172,73 +169,25 @@ export default function ZtcDashboardPage(): React.JSX.Element {
   }
 
   const pageHeader = (
-    <RailPageHeader
-      title={
-        isHome
-          ? t('ztc.home.title', 'Pelago Home')
-          : isTeam
-            ? t('ztc.team.title', 'Bot Team & Governance')
-            : isIntegrations
-              ? t('ztc.hub.integrationsTitle', 'Tools & Integrations')
-              : t('ztc.hub.eventsTitle', 'Events & Local Webhook')
+    <PelagoDashboardPageHeader
+      isHome={isHome}
+      isTeam={isTeam}
+      isIntegrations={isIntegrations}
+      cardCount={cards.length}
+      filteredCardCount={filteredCards.length}
+      activeHostId={activeHost.hostId}
+      hostOptions={hostOptions}
+      showOverview={showOverview}
+      seedingDemo={seedingDemo}
+      refreshBusy={
+        (isHome && (loading || eventsData.loading)) || ((isHome || isTeam) && org.loading)
       }
-      count={isHome && cards.length > 0 ? filteredCards.length : undefined}
-      close={{
-        label: t('ztc.commandCenter.close', 'Close Command Center'),
-        tooltip: t('ztc.commandCenter.close', 'Close Command Center'),
-        onClose: closePage
-      }}
-      actions={
-        <div className="flex items-center gap-1.5">
-          {hosts.length > 1 ? (
-            <HostCombobox
-              value={activeHost.hostId}
-              options={hostOptions}
-              size="xs"
-              className="w-40"
-              ariaLabel={t('ztc.commandCenter.hostPickerAria', 'Select execution host')}
-              onChange={handleSelectHost}
-            />
-          ) : null}
-          {isHome ? (
-            <>
-              <Button
-                size="toolbar"
-                variant={showOverview ? 'secondary' : 'outline'}
-                onClick={() => setShowOverview((prev) => !prev)}
-              >
-                {t('ztc.commandCenter.tasksAndRoutines', 'Tasks & Routines')}
-              </Button>
-              {cards.length === 0 ? (
-                <Button
-                  size="toolbar"
-                  variant="outline"
-                  disabled={seedingDemo}
-                  onClick={() => void seedDemoCard()}
-                >
-                  <Sparkles className="size-3.5" />
-                  <span>{t('ztc.commandCenter.loadDemoCard', 'Load Demo Card')}</span>
-                </Button>
-              ) : null}
-            </>
-          ) : null}
-          {isTeam ? (
-            <Button size="toolbar" variant="outline" onClick={() => openModal('bot-templates')}>
-              <Sparkles className="size-3.5" />
-              <span>{t('ztc.home.askChief.browseTemplates', 'Bot Templates')}</span>
-            </Button>
-          ) : null}
-          {isHome || isTeam ? (
-            <RailPageRefreshButton
-              label={t('ztc.commandCenter.refresh', 'Refresh dashboard')}
-              busy={
-                (isHome && (loading || eventsData.loading)) || ((isHome || isTeam) && org.loading)
-              }
-              onRefresh={handleRefresh}
-            />
-          ) : null}
-        </div>
-      }
+      onSelectHost={handleSelectHost}
+      onToggleOverview={() => setShowOverview((prev) => !prev)}
+      onSeedDemo={() => void seedDemoCard()}
+      onOpenTemplates={() => openModal('bot-templates')}
+      onRefresh={handleRefresh}
+      onClose={closePage}
     />
   )
 
@@ -263,8 +212,10 @@ export default function ZtcDashboardPage(): React.JSX.Element {
           <PelagoTeamOrgSidebar
             key={activeHost.hostId}
             hostId={activeHost.hostId}
+            target={activeTarget}
             bots={bots}
             orgState={org.state}
+            onRefreshOrg={org.refresh}
             variant="embedded"
             onNavigateTeamSection={setSection}
           />
@@ -286,7 +237,10 @@ export default function ZtcDashboardPage(): React.JSX.Element {
                 end={
                   <PelagoTeamOrgDrawerTrigger
                     hostId={activeHost.hostId}
+                    target={activeTarget}
                     bots={bots}
+                    orgState={org.state}
+                    onRefreshOrg={org.refresh}
                     onNavigateTeamSection={setSection}
                   />
                 }
@@ -302,6 +256,7 @@ export default function ZtcDashboardPage(): React.JSX.Element {
                 <>
                   <PelagoAskChiefBar
                     key={`chief:${activeHost.hostId}`}
+                    hostId={activeHost.hostId}
                     chiefBot={chiefBot}
                     target={activeTarget}
                     onNavigateSection={setSection}
@@ -319,6 +274,7 @@ export default function ZtcDashboardPage(): React.JSX.Element {
                   />
                   <PelagoSystemStatusStrip
                     key={`status:${activeHost.hostId}`}
+                    hostId={activeHost.hostId}
                     target={activeTarget}
                     botCount={bots.length}
                     chiefName={chiefBot?.name ?? null}
@@ -329,6 +285,7 @@ export default function ZtcDashboardPage(): React.JSX.Element {
                     onOpenWelcome={() => openPelagoWelcomeWizard(1, activeTarget)}
                   />
                   <PelagoQuickStartStrip
+                    hostId={activeHost.hostId}
                     hasChief={chiefBot !== null}
                     hasCards={cards.length > 0}
                     hasActiveRule={activeRuleCount > 0}

@@ -158,6 +158,7 @@ export function PelagoOrgPanel({
 
       {policyExpanded ? (
         <PelagoGovernancePolicyCard
+          hostId={hostId}
           target={target}
           policy={resolvedPolicy}
           timeoutMinutes={timeoutMinutes}

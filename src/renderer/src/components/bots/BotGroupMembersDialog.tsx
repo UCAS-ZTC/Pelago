@@ -45,16 +45,26 @@ import { isPairedWebClientWindow } from '@/app-shell/chrome/desktop-window-chrom
 
 export function BotGroupMembersDialog({
   group,
+  scopeHostId,
   onClose
 }: {
   group?: BotGroup
+  scopeHostId?: string
   onClose: () => void
 }): React.JSX.Element {
   const t = useTranslate()
-  const listedBots = useBots()
+  const rawListedBots = useBots()
+  const remoteScope = !group && scopeHostId && scopeHostId !== LOCAL_EXECUTION_HOST_ID
+  const listedBots = useMemo(
+    () => (remoteScope ? rawListedBots.filter((b) => b.hostId === scopeHostId) : rawListedBots),
+    [rawListedBots, remoteScope, scopeHostId]
+  )
   // A room on this computer can also hold bots on paired computers; a paired server's room holds
   // only that server's bots. A paired web window's bots all live on its one server.
-  const canMix = !isPairedWebClientWindow() && (!group || group.hostId === LOCAL_EXECUTION_HOST_ID)
+  const canMix =
+    !isPairedWebClientWindow() &&
+    !remoteScope &&
+    (!group || group.hostId === LOCAL_EXECUTION_HOST_ID)
   // In a room here, a remote member whose computer isn't listed now still shows, so it can be
   // removed. Elsewhere (another computer's room, a paired web window) the remote roster isn't shown.
   const allBots = useMemo(

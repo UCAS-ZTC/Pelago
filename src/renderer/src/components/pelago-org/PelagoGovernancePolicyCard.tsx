@@ -1,16 +1,18 @@
 // Configurable Chief-of-Staff governance boundary selector (Mode A/B/C) & event-driven supervision settings.
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Shield, ShieldAlert, ShieldCheck, Timer, Users } from 'lucide-react'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { runWithFinally } from '@/lib/run-with-finally'
 import type { PelagoGovernancePolicy } from '../../../../shared/ztc-bots/pelago-org-schema'
 import { savePelagoGovernanceSettings, type PelagoOrgRpcTarget } from './pelago-org-client'
+import { usePelagoOrgTerminology } from './pelago-org-display'
 
 type PolicyOption = {
   id: PelagoGovernancePolicy
@@ -60,12 +62,14 @@ const POLICY_OPTIONS: readonly PolicyOption[] = [
 ]
 
 export function PelagoGovernancePolicyCard({
+  hostId,
   target,
   policy,
   timeoutMinutes,
   chiefGroupTriage,
   onSaved
 }: {
+  hostId?: string
   target: PelagoOrgRpcTarget
   policy: PelagoGovernancePolicy
   timeoutMinutes: number
@@ -73,6 +77,8 @@ export function PelagoGovernancePolicyCard({
   onSaved: () => Promise<void>
 }): React.JSX.Element {
   const t = useTranslate()
+  const terms = usePelagoOrgTerminology(undefined, hostId)
+  const radioRefs = useRef<(HTMLButtonElement | null)[]>([])
   const [saving, setSaving] = useState(false)
   const [timeoutDraft, setTimeoutDraft] = useState<string | null>(null)
   const [timeoutInvalid, setTimeoutInvalid] = useState(false)
@@ -126,12 +132,15 @@ export function PelagoGovernancePolicyCard({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <CardTitle>
-              {t('ztc.org.policy.cardTitle', 'Chief Governance Boundary & Event Supervision')}
+              {t('ztc.org.policy.cardTitle', '{{label}} Governance Boundary & Event Supervision', {
+                label: terms.chiefLabel
+              })}
             </CardTitle>
             <CardDescription>
               {t(
                 'ztc.org.policy.cardDesc',
-                'Control how much configuration autonomy your Chief of Staff holds, plus zero-token delegation supervision defaults.'
+                'Control how much configuration autonomy your {{label}} holds, plus zero-token delegation supervision defaults.',
+                { label: terms.chiefLabel }
               )}
             </CardDescription>
           </div>
@@ -146,19 +155,48 @@ export function PelagoGovernancePolicyCard({
             role="radiogroup"
             aria-label={t(
               'ztc.org.policy.cardTitle',
-              'Chief Governance Boundary & Event Supervision'
+              '{{label}} Governance Boundary & Event Supervision',
+              { label: terms.chiefLabel }
             )}
             className="grid grid-cols-1 gap-2 md:grid-cols-3"
           >
-            {POLICY_OPTIONS.map((opt) => {
+            {POLICY_OPTIONS.map((opt, idx) => {
               const active = policy === opt.id
+              const handleRadioKey = (event: React.KeyboardEvent) => {
+                let nextIdx: number | null = null
+                if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
+                  nextIdx = (idx + 1) % POLICY_OPTIONS.length
+                } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
+                  nextIdx = (idx - 1 + POLICY_OPTIONS.length) % POLICY_OPTIONS.length
+                } else if (event.key === 'Home') {
+                  nextIdx = 0
+                } else if (event.key === 'End') {
+                  nextIdx = POLICY_OPTIONS.length - 1
+                }
+                if (nextIdx !== null) {
+                  event.preventDefault()
+                  radioRefs.current[nextIdx]?.focus()
+                  const picked = POLICY_OPTIONS[nextIdx]
+                  if (picked.id !== policy && !saving) {
+                    void updateSettings(
+                      { governancePolicy: picked.id },
+                      t('ztc.org.policy.updated', 'Governance policy updated.')
+                    )
+                  }
+                }
+              }
               return (
                 <button
                   key={opt.id}
+                  ref={(el) => {
+                    radioRefs.current[idx] = el
+                  }}
                   type="button"
                   role="radio"
+                  tabIndex={active ? 0 : -1}
                   aria-checked={active}
                   disabled={saving}
+                  onKeyDown={handleRadioKey}
                   onClick={() => {
                     if (!active) {
                       void updateSettings(
@@ -168,7 +206,7 @@ export function PelagoGovernancePolicyCard({
                     }
                   }}
                   className={cn(
-                    'flex flex-col items-start gap-1.5 rounded-lg border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
+                    'flex flex-col items-start gap-1.5 rounded-lg border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 motion-reduce:transition-none',
                     active
                       ? 'border-primary bg-primary/5'
                       : 'border-border bg-muted/20 hover:bg-muted/40'
@@ -178,7 +216,7 @@ export function PelagoGovernancePolicyCard({
                     <div className="flex items-center gap-1.5">
                       {opt.icon}
                       <span className="text-xs font-semibold text-foreground">
-                        {t(opt.titleKey, opt.titleFallback)}
+                        {t(opt.titleKey, opt.titleFallback, { label: terms.chiefLabel })}
                       </span>
                     </div>
                     <Badge variant={active ? 'default' : 'secondary'}>
@@ -186,7 +224,7 @@ export function PelagoGovernancePolicyCard({
                     </Badge>
                   </div>
                   <p className="text-2xs leading-relaxed text-muted-foreground">
-                    {t(opt.descKey, opt.descFallback)}
+                    {t(opt.descKey, opt.descFallback, { label: terms.chiefLabel })}
                   </p>
                 </button>
               )
@@ -198,24 +236,35 @@ export function PelagoGovernancePolicyCard({
               <div className="flex items-start gap-2">
                 <Users className="mt-0.5 size-3.5 shrink-0 text-primary" />
                 <div>
-                  <div className="text-xs font-medium text-foreground">
-                    {t('ztc.org.supervision.groupTriageTitle', 'Chief-First Group Chat Triage')}
-                  </div>
+                  <Label htmlFor="pelago-gov-triage" variant="control">
+                    {t(
+                      'ztc.org.supervision.groupTriageTitle',
+                      '{{lead}}-First {{unit}}/{{squad}} Triage',
+                      {
+                        lead: terms.leadLabel,
+                        unit: terms.departmentLabel,
+                        squad: terms.squadLabel
+                      }
+                    )}
+                  </Label>
                   <div className="text-2xs text-muted-foreground">
                     {t(
                       'ztc.org.supervision.groupTriageDesc',
-                      'When no bot is @mentioned in a group chat, route to the Chief of Staff first instead of waking everyone at once.'
+                      'When no bot is @mentioned in a {{unit}} or {{squad}} channel, route to its {{lead}} or {{label}} first instead of waking everyone at once.',
+                      {
+                        unit: terms.departmentLabel,
+                        squad: terms.squadLabel,
+                        lead: terms.leadLabel,
+                        label: terms.chiefLabel
+                      }
                     )}
                   </div>
                 </div>
               </div>
               <Switch
+                id="pelago-gov-triage"
                 checked={chiefGroupTriage}
                 disabled={saving}
-                aria-label={t(
-                  'ztc.org.supervision.groupTriageTitle',
-                  'Chief-First Group Chat Triage'
-                )}
                 onCheckedChange={(checked) =>
                   void updateSettings(
                     { chiefGroupTriage: checked },
@@ -229,9 +278,9 @@ export function PelagoGovernancePolicyCard({
               <div className="flex items-start gap-2">
                 <Timer className="mt-0.5 size-3.5 shrink-0 text-ztc-chart-3" />
                 <div>
-                  <div className="text-xs font-medium text-foreground">
+                  <Label htmlFor="pelago-gov-timeout" variant="control">
                     {t('ztc.org.supervision.timeoutTitle', 'Zero-Token Stall Watchdog (min)')}
-                  </div>
+                  </Label>
                   <div className="text-2xs text-muted-foreground">
                     {t(
                       'ztc.org.supervision.timeoutDesc',
@@ -241,14 +290,11 @@ export function PelagoGovernancePolicyCard({
                 </div>
               </div>
               <Input
+                id="pelago-gov-timeout"
                 type="number"
                 min={1}
                 max={1440}
                 density="compact"
-                aria-label={t(
-                  'ztc.org.supervision.timeoutTitle',
-                  'Zero-Token Stall Watchdog (min)'
-                )}
                 aria-invalid={timeoutInvalid}
                 value={timeoutDraft ?? String(timeoutMinutes)}
                 disabled={saving}

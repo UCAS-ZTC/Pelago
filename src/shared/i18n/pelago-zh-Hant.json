@@ -253,8 +253,8 @@
       "loadDemoFailed": "載入範例卡片失敗。",
       "hostPickerAria": "選擇執行主機",
       "readiness": {
-        "chiefReady": "幕僚長：{{name}}",
-        "assignChief": "指定幕僚長",
+        "chiefReady": "{{label}}：{{name}}",
+        "assignChief": "指定{{label}}",
         "pendingApprovals": "{{count}} 筆待審批",
         "bots": "{{count}} 個 Bot",
         "loadingMcp": "正在偵測 MCP…",
@@ -344,8 +344,8 @@
         "badge": "Pelago 歡迎導覽",
         "title": "你好，歡迎來到 Pelago",
         "subtitle": "把層級多 Bot 協同、團隊共享大腦、即時互動卡片與零 Token 事件驅動整合進同一個「指揮中心」，讓你像指揮真實團隊一樣協作。",
-        "card4Title": "層級團隊與幕僚長治理",
-        "card4Desc": "自由指定幕僚長與部門彙報樹（支援模式 A/B/C 放權與稽核回滾），下級靜默完成自動收割、異常零 Token 極速冒泡。",
+        "card4Title": "公司組織架構與治理",
+        "card4Desc": "自由編排總裁助理、多級部門與小組彙報線（支援模式 A/B/C 放權與審計回滾），下級靜默完成自動收割、異常零 Token 極速冒泡。",
         "card1Title": "全 Bot 共享大腦與工具",
         "card1Desc": "全域指令、共享記憶、共享技能、宿主 MCP 與 Google 授權全部預設共享，新建 Bot 開箱即用且支援單 Bot 按需靜音。",
         "card2Title": "Hark 風格即時互動卡片",
@@ -600,9 +600,9 @@
           "actionEmitEvent": "發出下游鏈式事件",
           "selectBot": "選擇目標 Bot（支援動態上級）…",
           "dynamicManager": "$manager — 觸發者的直屬活躍上級（自動沿彙報鏈上溯）",
-          "dynamicChief": "$chief — 團隊幕僚長",
+          "dynamicChief": "$chief — 一號位協調官（預設總裁助理）",
           "missingBotWarning": "原目標 Bot（{{id}}）已不存在，請重新選擇目標。",
-          "noChiefWarning": "尚未指定幕僚長，請先於「團隊架構與治理」中設定幕僚長後再使用 $chief。",
+          "noChiefWarning": "尚未指定一號位協調官（預設總裁助理），請先在「團隊架構與治理」中任命後再使用 $chief。",
           "promptPlaceholder": "發送給目標 Bot 的指令（支援 {{result.*}}、{{payload.*}}，點下方膠囊快速插入）",
           "insertVar": "插入變數：",
           "selectCard": "選擇既有卡片…",
@@ -767,30 +767,30 @@
       "actionFailed": "操作執行失敗。",
       "loading": "正在載入團隊架構…",
       "paused": "已暫停",
-      "setAsChief": "設為幕僚長",
-      "reportsToOwner": "直屬人類主人",
+      "setAsChief": "設為總裁助理",
+      "reportsToOwner": "直屬創辦人",
       "reportsToBot": "彙報給 {{name}}",
       "dispatchAction": "派發指令",
-      "ownerLabel": "人類主人",
+      "ownerLabel": "創辦人",
       "roles": {
-        "chief": "幕僚長",
-        "lead": "部門主管",
-        "member": "執行專員"
+        "chief": "總裁助理",
+        "lead": "Leader",
+        "member": "成員"
       },
       "policy": {
-        "cardTitle": "幕僚長高危能力邊界與事件驅動監管（可隨時切換）",
-        "cardDesc": "決定幕僚長自主修改團隊共享中心、事件聯動規則與下級設定的放權層級，所有 Bot 變更皆支援一鍵回滾。",
+        "cardTitle": "{{label}}治理能力邊界與事件驅動監管（可隨時切換）",
+        "cardDesc": "決定{{label}}自主修改團隊共享中心、部門架構、事件聯動規則與下級設定的放權級別，所有 Bot 變更均支援一鍵回滾。",
         "ownerOnlyBadge": "僅主人可改",
-        "updated": "幕僚長治理模式已更新。",
+        "updated": "組織治理模式已更新。",
         "balancedBadge": "模式 A · 預設推薦",
         "balancedTitle": "平衡治理模式",
-        "balancedDesc": "共享指令、預設設定、非 Shell 事件規則與下級設定由幕僚長直接生效並留存稽核可回滾；高危 Shell 指令規則與自動新建下級 Bot 進入待審批佇列。",
+        "balancedDesc": "共享指令、預設設定、非 Shell 事件規則與下級設定由{{label}}直接生效並記審計可回滾；高危 Shell 命令規則與自動新建下級 Bot 進入待審批佇列。",
         "autonomousBadge": "模式 B · 完全信任",
-        "autonomousTitle": "全權幕僚長模式",
-        "autonomousDesc": "幕僚長預設放行全部治理能力（含本機 Shell 規則與直接建立下級 Bot），仍受主人來源溯源攔截外部注入並保留全量一鍵回滾稽核。",
+        "autonomousTitle": "全權{{label}}模式",
+        "autonomousDesc": "{{label}}預設放行全部治理能力（含本機 Shell 規則與直接建立下級 Bot），仍受來源溯源攔截外部注入並保留全量一鍵回滾審計。",
         "approvalBadge": "模式 C · 嚴格審批",
         "approvalTitle": "審批先行模式",
-        "approvalDesc": "幕僚長發起的任何全域共享指令、共享預設設定、事件規則或組織變更，均先進入待審批提案，經你一鍵核准後生效。",
+        "approvalDesc": "{{label}}發起的任何全域共享指令、共享預設設定、事件規則或組織變更，均先進入待審批提案，經你一鍵批准後生效。",
         "shortBalanced": "模式 A · 平衡自治",
         "shortAutonomous": "模式 B · 全權自治",
         "shortApproval": "模式 C · 審批先行"
@@ -798,15 +798,15 @@
       "supervision": {
         "saved": "事件監管設定已儲存。",
         "timeoutInvalid": "逾時看門狗時間必須是 1 到 1440 之間的整數（分鐘）。",
-        "groupTriageTitle": "群聊預設由幕僚長統籌分流",
-        "groupTriageDesc": "包含幕僚長的群聊中，你未顯式 @某位 Bot 時優先喚醒幕僚長接單拆解，避免全員同時搶答。",
+        "groupTriageTitle": "{{unit}} / {{squad}}頻道預設由{{lead}}首答分流",
+        "groupTriageDesc": "在{{unit}}或{{squad}}頻道中未顯式 @某位 Bot 時，優先喚醒頻道{{lead}}或{{label}}接單拆解，避免全員同時搶答。",
         "timeoutTitle": "零 Token 逾時看門狗（分鐘）",
         "timeoutDesc": "純本機程式碼計時器偵測，下級任務逾時無進展時自動單次喚醒上級介入，不消耗任何監察 LLM Token。"
       },
       "tree": {
         "title": "層級組織架構樹",
         "desc": "建立清晰的領導與被領導彙報線。指令自上而下派發；交付回報、靜默結束自動收割、異常崩潰全部自下而上零 Token 事件驅動冒泡。",
-        "empty": "請先至少建立一個 Bot，即可在此編排幕僚長與下級彙報樹。",
+        "empty": "請先至少建立一個 Bot，即可在此編排公司金字塔架構與部門彙報線。",
         "ownerRoot": "人類主人（最高決策層）",
         "roleAria": "{{name}} 的組織角色",
         "managerAria": "{{name}} 的彙報上級"
@@ -816,7 +816,7 @@
         "title": "組織資料與權限 · {{name}}",
         "desc": "設定該 Bot 的頭銜、部門以及僅主人可調的治理權限覆寫。",
         "titleLabel": "頭銜（選填）",
-        "titlePlaceholder": "例如：幕僚長 / 前端負責人",
+        "titlePlaceholder": "例如：成長負責人 / 前端架構",
         "departmentLabel": "部門（選填）",
         "departmentPlaceholder": "例如：研發部 / 維運組",
         "authorityTitle": "細粒度治理權限覆寫",
@@ -836,7 +836,7 @@
         "titleLabel": "任務標題",
         "titlePlaceholder": "任務標題（例如：設定 PR 故障自動排查規則）",
         "bodyLabel": "詳細目標與指令",
-        "bodyPlaceholder": "詳細目標與說明（幕僚長可據此直接修改共享中心/事件規則，或拆解派發給下級）…",
+        "bodyPlaceholder": "詳細目標與說明（負責人可據此直接修改共享中心/事件規則，或拆解派發給下級）…",
         "criteriaLabel": "驗收標準（選填）",
         "criteriaPlaceholder": "驗收標準（選填）",
         "timeoutLabel": "逾時（分鐘）",
@@ -852,7 +852,18 @@
         "event_rule.delete": "刪除事件聯動規則",
         "bot.org.assign": "調整組織架構",
         "bot.configure": "設定下級 Bot",
-        "bot.create": "建立下級 Bot"
+        "bot.create": "建立下級 Bot",
+        "department": {
+          "upsert": "建立或更新部門",
+          "delete": "刪除部門",
+          "assign": "調整部門成員",
+          "memory": {
+            "set": "更新部門 MEMORY.md"
+          }
+        },
+        "group_meta": {
+          "set": "更新頻道類型與負責人"
+        }
       },
       "proposals": {
         "title": "待主人審批的治理提案",
@@ -884,7 +895,7 @@
       "delegation": {
         "title": "零 Token 事件驅動委派監管流",
         "desc": "即時追蹤每條自上而下的指令。下級忘調回報時自動收割輸出，發生故障或暫停立即 Fail-Fast 冒泡給直屬上級，告別燒 Token 的排程監察 Bot。",
-        "empty": "暫無委派紀錄。點擊上方任意 Bot 的「派發指令」，或讓幕僚長透過 `orca bot dispatch` 下發任務即可即時追蹤。",
+        "empty": "暫無委派紀錄。點擊上方任意 Bot 的「派發指令」，或透過 `orca bot dispatch` 下發任務即可即時追蹤。",
         "autoCaptured": "靜默自動收割",
         "detailsToggle": "詳情",
         "accept": "驗收結單",
@@ -1070,6 +1081,21 @@
         "needsYouSr": " 項待你處理",
         "activeSr": " 項進行中任務",
         "stalledSr": " 項進行中任務（含逾時停滯）"
+      },
+      "channelMeta": {
+        "desc": "自訂此頻道的類型徽章、預設首答分流負責人與協作目標。",
+        "kindLabel": "頻道類型",
+        "leaderLabel": "首答{{lead}}",
+        "autoLeader": "自動（{{unit}}負責人 / {{chief}}）",
+        "purposeLabel": "協作目標（選填）",
+        "purposePlaceholder": "例如：Q2 版本發佈跨部門聯調與進度同步。",
+        "promoteTitle": "轉為正式{{unit}}",
+        "promoteDesc": "將此{{squad}}納入公司金字塔架構圖，自動建立彙報線並開啟獨立{{unit}} MEMORY.md。",
+        "promoteBtn": "轉為正式{{unit}}",
+        "promoted": "已將「{{name}}」轉為正式{{unit}}。",
+        "linkedDeptNote": "已關聯正式{{unit}}：{{name}}。",
+        "saved": "頻道設定已更新。",
+        "preserveRosterNote": "偵測到頻道內含其他{{unit}}負責人或{{chief}}：將關閉自動成員同步以保留現有成員，不會移除任何人。"
       }
     },
     "rail": {
@@ -1098,22 +1124,22 @@
         "chipEventRule": "設定一條事件規則：任意下級任務失敗時立刻通知你。",
         "chipSharedSoul": "檢查團隊共享指令並給出一致性最佳化建議。",
         "defaultTaskTitle": "主人指令",
-        "dispatchSuccess": "已向幕僚長「{{name}}」派單，並開啟零 Token 事件驅動監管。",
+        "dispatchSuccess": "已向{{label}}「{{name}}」派單，並開啟零 Token 事件驅動監管。",
         "openChatFailed": "暫時無法開啟「{{name}}」的對話視窗。",
-        "submitFailed": "向幕僚長發送指令失敗。",
-        "noChiefTitle": "尚未指定幕僚長",
-        "noChiefDesc": "指定一位幕僚長後，可直接在此以自然語言統籌多 Bot、修改團隊共享設定並派發受監管任務。",
-        "assignChiefBtn": "去指定幕僚長",
+        "submitFailed": "向{{label}}發送指令失敗。",
+        "noChiefTitle": "尚未指定{{label}}",
+        "noChiefDesc": "指定一位{{label}}後，可直接在此用自然語言統籌各部門與 Bot、修改團隊共享設定並派發受監管任務。",
+        "assignChiefBtn": "去指定{{label}}",
         "browseTemplates": "瀏覽 Bot 範本",
         "quickJump": "快速跳轉",
-        "heading": "直連幕僚長 · {{name}}",
+        "heading": "直連{{label}} · {{name}}",
         "modeChat": "對話",
         "modeDispatch": "事件監管派單",
         "dispatchPlaceholder": "向「{{name}}」派發正式目標（自動收割回報與異常冒泡）…",
         "chatPlaceholder": "以自然語言吩咐「{{name}}」統籌 Bot、調整事件規則或修改共享中心…",
-        "inputAria": "向幕僚長下達自然語言指令",
+        "inputAria": "向{{label}}下達自然語言指令",
         "sendDispatch": "立即派單",
-        "sendChat": "發給幕僚長"
+        "sendChat": "發給{{label}}"
       },
       "inbox": {
         "allClear": "全部暢通 · 目前沒有需要你審批、驗收或回覆的事項。",
@@ -1141,7 +1167,7 @@
         "demoTitle": "體驗即時互動態勢卡片",
         "demoDesc": "一鍵載入可點擊下鑽的 SVG 折線圖、KPI 指標與表格範例卡，直觀感受 Bot 即時面板。",
         "orgTitle": "建置層級 Bot 團隊",
-        "orgDesc": "指定幕僚長與回報層級，切換 Mode A/B/C 治理邊界，開啟零 Token 事件驅動監管。",
+        "orgDesc": "編排公司金字塔架構、部門與小組頻道，切換 Mode A/B/C 治理邊界與稱謂體系。",
         "orgBtn": "進入團隊與組織",
         "playbooksTitle": "一鍵裝配常用玩法",
         "playbooksDesc": "內建 7 套開箱即用的回傳值聯動、失敗自動升級、共享記憶與團隊協同場景。",
@@ -1158,15 +1184,15 @@
         "quickOrg": "組織",
         "quickShared": "共享",
         "quickPlaybooks": "玩法",
-        "searchPlaceholder": "篩選 Bot 或群聊…",
+        "searchPlaceholder": "篩選 Bot、部門或小組…",
         "emptyTitle": "尚未建立 Bot",
-        "emptyDesc": "建立你的幕僚長，或從範本市場一鍵裝配專業角色。",
+        "emptyDesc": "建立你的總裁助理，或從範本市集一鍵裝配專業角色。",
         "newBot": "新增 Bot",
         "noMatches": "沒有符合的 Bot",
-        "groupsHeading": "群聊",
-        "newGroup": "新增群聊",
-        "noGroups": "暫無群聊",
-        "openGroupFailed": "暫時無法開啟該群聊。",
+        "groupsHeading": "部門與小組",
+        "newGroup": "新增小組",
+        "noGroups": "暫無部門或小組頻道",
+        "openGroupFailed": "暫時無法開啟此頻道。",
         "hiddenActive": "背景靜默執行中 ({{count}})",
         "configureBot": "設定此 Bot",
         "configureBotNamed": "設定「{{name}}」",
@@ -1174,7 +1200,27 @@
         "unhideBotNamed": "將「{{name}}」恢復顯示到團隊清單",
         "hideActiveBot": "在側欄隱藏（保持背景執行）",
         "hideActiveBotNamed": "在側欄隱藏「{{name}}」（保持背景執行）",
-        "closeConfig": "關閉設定"
+        "closeConfig": "關閉設定",
+        "modeGroupAria": "團隊側欄檢視模式",
+        "modeAll": "全部",
+        "searchPlaceholderNamed": "篩選 Bot、{{unit}}或{{squad}}…",
+        "emptyDescNamed": "建立你的{{label}}，或從範本市集一鍵裝配專業角色。",
+        "squadsHeading": "專案{{squad}}",
+        "channelsHeading": "{{unit}}與{{squad}}",
+        "newSquadNamed": "新增{{squad}}",
+        "noSquads": "暫無獨立{{squad}}",
+        "noChannels": "暫無{{unit}}或{{squad}}頻道",
+        "channelMetaMenu": "頻道類型與負責人…",
+        "unassignedHeading": "待分配（{{count}}）",
+        "noChiefTitle": "尚未任命{{label}}",
+        "assignChiefBtn": "去架構圖任命",
+        "needsYouCallout": "需你關注（{{count}}）",
+        "quietSummaryWithDepts": "其餘 {{bots}} 位{{member}} · {{depts}} 個{{unit}}背景執行中",
+        "quietSummaryBotsOnly": "其餘 {{bots}} 位{{member}}背景執行中",
+        "viewAllAction": "檢視全部團隊",
+        "memberCountSr": "位成員",
+        "openOrgChartSr": "開啟組織架構圖",
+        "actingLeadNote": "兼任{{lead}}：{{name}}"
       }
     },
     "code": {
@@ -1271,7 +1317,7 @@
     },
     "cmdJ": {
       "openHomeTitle": "開啟 Pelago 總控台",
-      "openHomeDesc": "直連幕僚長、處理跨全站待辦收件匣並檢視即時態勢卡片。",
+      "openHomeDesc": "直連總裁助理、處理跨全站待辦收件匣並檢視即時態勢卡片。",
       "openTeamOrgTitle": "開啟團隊架構與治理",
       "openTeamOrgDesc": "管理組織樹、Mode A/B/C 策略、審批提案、回滾稽核與委派監管。",
       "openSharedBrainTitle": "開啟團隊共享大腦",
@@ -1305,7 +1351,7 @@
       "openDiskSpaceTitle": "開啟工作區磁碟空間管理",
       "openDiskSpaceDesc": "檢視並清理工作區與 Git Worktree 佔用的磁碟空間。",
       "openWelcomeTitle": "開啟 Pelago 3 步快速上手導覽",
-      "openWelcomeDesc": "偵測本機編碼 CLI、選擇工作重心並一鍵建立幕僚長 Bot。"
+      "openWelcomeDesc": "偵測本機編碼 CLI、選擇工作重心並一鍵建立第一位總裁助理 Bot。"
     },
     "domainSubBar": {
       "shareSkillsSettings": "分享設定",
@@ -1340,26 +1386,26 @@
         "bothTitle": "兩者都要",
         "bothDesc": "預設進入總控台：頂部總控欄 + 統一待辦收件匣 + 即時卡片，隨時一鍵切到工程程式碼。",
         "teamTitle": "指揮多 Bot 團隊",
-        "teamDesc": "聚焦層級組織樹（幕僚長 → 主管 → 專員）、團隊共享大腦與零 Token 事件驅動監管。",
+        "teamDesc": "聚焦公司金字塔架構（總裁助理 → 部門 Leader → 成員）、團隊共享大腦與零 Token 事件驅動監管。",
         "codeTitle": "AI 並行寫程式",
         "codeDesc": "直達清爽的「專案 → 工作階段」扁平工作台，需要時一鍵切換完整多 Worktree 樹。"
       },
       "step2": {
-        "subtitle": "30 秒建立你的第一位幕僚長 Bot，或開啟第一個本機專案；也可以先略過，隨時在主介面設定。",
-        "chiefTitle": "建立或指定第一位幕僚長 Bot",
+        "subtitle": "30 秒生成你的第一位總裁助理 Bot，或開啟第一個本機專案；也可以先略過，隨時在主介面設定。",
+        "chiefTitle": "建立或指定第一位總裁助理 Bot",
         "engineBadge": "預設引擎：{{name}}",
         "chiefDesc": "自動繼承宿主 MCP 伺服器、Google 授權與團隊共享記憶。之後只需用自然語言下令，即可統籌下級專員。",
-        "chiefReady": "已就緒 — 目前幕僚長：{{name}}",
-        "promoteExisting": "或將現有 Bot 設為幕僚長：",
-        "nameLabel": "幕僚長名稱",
-        "namePlaceholder": "例如：幕僚長",
-        "defaultChiefName": "幕僚長",
-        "defaultChiefTitle": "幕僚長",
+        "chiefReady": "已就緒 — 目前總裁助理：{{name}}",
+        "promoteExisting": "或將已有 Bot 設為總裁助理：",
+        "nameLabel": "總裁助理名稱",
+        "namePlaceholder": "例如：總裁助理",
+        "defaultChiefName": "總裁助理",
+        "defaultChiefTitle": "總裁助理",
         "createBtn": "一鍵建立",
-        "createdToast": "已建立並任命幕僚長「{{name}}」。",
-        "createFailed": "建立幕僚長 Bot 失敗。",
-        "promotedToast": "已將「{{name}}」任命為幕僚長。",
-        "promoteFailed": "任命幕僚長失敗。",
+        "createdToast": "已建立並任命總裁助理「{{name}}」。",
+        "createFailed": "建立總裁助理 Bot 失敗。",
+        "promotedToast": "已將「{{name}}」任命為總裁助理。",
+        "promoteFailed": "任命總裁助理失敗。",
         "projectTitle": "開啟本機專案或資料夾",
         "projectCount": "已新增 {{count}} 個",
         "projectDesc": "同時支援 Git 儲存庫與一般本機資料夾工作區。",
@@ -1371,7 +1417,7 @@
         "simpleHint": "扁平「專案 → 工作階段」側欄 + 精簡 3 膠囊狀態列。",
         "proHint": "完整多 Worktree 樹 + 全量 16 項自訂狀態列。",
         "summaryStart": "預設入口",
-        "summaryChief": "幕僚長",
+        "summaryChief": "總裁助理",
         "summaryProjects": "已新增專案",
         "notSetYet": "稍後設定",
         "quickStartNote": "總控台頂部僅保留一條可一鍵永久關閉的 3 步實戰上手條，告別側欄重複彈窗與清單。",
@@ -1385,7 +1431,7 @@
     "quickStart": {
       "progress": "實戰上手 · {{done}}/3",
       "allDone": "實戰上手已完成 (3/3)",
-      "stepChief": "建立或指定幕僚長",
+      "stepChief": "建立或指定{{label}}",
       "stepCard": "產生一張即時卡片",
       "stepRule": "啟用一條事件規則",
       "dismiss": "不再顯示",
@@ -1454,6 +1500,37 @@
     },
     "agentMarkStack": {
       "summary": "{{agents}} · {{status}}"
+    }
+  },
+  "bots": {
+    "section": {
+      "new": "新增 Bot 或小組"
+    },
+    "groups": {
+      "newGroup": "新增協作小組",
+      "manageMembersMenu": "管理成員…",
+      "deleteGroupMenu": "刪除頻道…",
+      "attachmentsHostTooOld": "{{host}} 需要更新才能在頻道聊天中附加檔案",
+      "loadingGroup": "正在載入頻道…",
+      "composerPlaceholder": "在頻道中發訊息，@ 提及 bot",
+      "startAConversationWithThisGroupMentionBots": "開始在此頻道協作。使用 @名稱 或 @everyone 提及 bots",
+      "deleteConfirm": "刪除頻道",
+      "deleteGroup": "刪除頻道",
+      "dialogDescription": "部門或小組內的 bots 共用一個協作頻道",
+      "namePlaceholder": "為部門或小組命名",
+      "sameComputer": "頻道中的 bots 必須位於同一台電腦上",
+      "pairedComputersOnly": "頻道只能新增來自已配對電腦的 bots",
+      "needsLocalBot": "此頻道至少需要一個位於這台電腦上的 bot",
+      "remoteNeedsChat": "請先與 {{name}} 開啟一次私訊，然後再將其加入頻道",
+      "nameIt": "請為頻道命名",
+      "items": {
+        "emptyTitle": "此頻道還沒有事項"
+      },
+      "panel": {
+        "settings": "頻道成員設定…",
+        "noMembers": "此頻道中還沒有 bots"
+      },
+      "renameThreadNeedsHostUpdate": "需要先更新 {{host}} 上的 Pelago，才能重新命名話題"
     }
   }
 }
