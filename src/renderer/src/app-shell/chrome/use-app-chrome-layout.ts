@@ -3,6 +3,7 @@ import { useShallow } from 'zustand/react/shallow'
 import { SYNC_FIT_PANES_EVENT } from '@/constants/terminal'
 import { canShowRightSidebarForState } from '@/components/right-sidebar/visibility/right-sidebar-visibility'
 import { resolveLeftSidebarStyleVariables } from '@/app-shell/appearance/left-sidebar-appearance'
+import { usePelagoExperienceMode } from '@/app-shell/appearance/pelago-experience-mode-store'
 import { resolveLeftTitlebarChromeLayout } from '@/app-shell/chrome/titlebar-left-chrome'
 import { selectWorktreeCreationSurfaceShown } from '@/lib/workspace/creation/worktree-creation-surface'
 import { useAppStore } from '../../store/index'
@@ -27,7 +28,8 @@ export function useAppChromeLayout() {
   const sidebarWidth = useAppStore((s) => s.sidebarWidth)
   // With the rail on, a rail page fills the width: the list collapses for layout only and the saved state is kept.
   const listHiddenByRailPage = useAppStore(selectRailPageHidesWorkspaceList)
-  const sidebarOpen = savedSidebarOpen && !listHiddenByRailPage
+  const zenMode = usePelagoExperienceMode() === 'zen' && activeView !== 'settings'
+  const sidebarOpen = savedSidebarOpen && !listHiddenByRailPage && !zenMode
   const rightSidebarOpen = useAppStore((s) => s.rightSidebarOpen)
   const rightSidebarTab = useAppStore((s) => s.rightSidebarTab)
   const rightSidebarExplorerView = useAppStore((s) => s.rightSidebarExplorerView)
@@ -122,10 +124,11 @@ export function useAppChromeLayout() {
     activePendingCreationId,
     activeTabCanExpand,
     appRailVisible,
-    // Tab strips start right of the rail, so they only reserve the header's overhang past it.
-    collapsedSidebarHeaderWidth: appRailVisible
-      ? Math.max(0, collapsedSidebarHeaderWidth - APP_RAIL_WIDTH)
-      : collapsedSidebarHeaderWidth,
+    // Tab strips start right of the rail (or x=0 in Zen when the rail collapses to w-0).
+    collapsedSidebarHeaderWidth:
+      appRailVisible && !zenMode
+        ? Math.max(0, collapsedSidebarHeaderWidth - APP_RAIL_WIDTH)
+        : collapsedSidebarHeaderWidth,
     creationLayoutActive,
     hasActiveWorktree,
     isFullScreen,
@@ -154,6 +157,7 @@ export function useAppChromeLayout() {
     // Retained workbench panes need a separate visibility condition.
     terminalWorkbenchVisible: workspaceChromeActive,
     titlebarLeftControlsRef,
-    workspaceChromeActive
+    workspaceChromeActive,
+    zenMode
   }
 }

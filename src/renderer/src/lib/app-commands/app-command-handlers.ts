@@ -17,7 +17,10 @@ import {
 } from '../../components/sidebar/workspace-card/identity/child-workspaces-toggle-target'
 import { requestTerminalTabRename } from '../../components/tab-bar/terminal-tabs/terminal-tab-rename-request'
 import { useAppStore } from '../../store/index'
-import { showWorkspaceListThen } from '../../components/app-rail/app-rail-navigation'
+import {
+  runLeftSidebarToggle,
+  showWorkspaceListThen
+} from '../../components/app-rail/app-rail-navigation'
 import { readRuntimeStatuses } from '@/store/slices/runtime-status/views/runtime-status-owner'
 import type { usePluginCommands } from '@/store/plugins/catalog/plugin-contribution-catalog'
 import { isGitRepoKind } from '../../../../shared/repository/repo-kind'
@@ -154,9 +157,7 @@ export function createAppCommandHandlers(
       'sidebar.left.toggle',
       () =>
         claim('sidebar.left.toggle', () => {
-          if (!showWorkspaceListThen(useAppStore)) {
-            actions.toggleSidebar()
-          }
+          runLeftSidebarToggle(useAppStore, actions.toggleSidebar)
         })
     ],
     [

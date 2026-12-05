@@ -27,6 +27,7 @@ import { useSidebarProjectDrop } from './project-admission/drop/useSidebarProjec
 import { useWorkspaceBoardPanel } from './workspace-board/surface/useWorkspaceBoardPanel'
 import { useWorkspaceRevealBodyRedirect } from './worktree-list/navigation/use-workspace-reveal-body-redirect'
 import { resolveLeftSidebarStyleVariables } from '@/app-shell/appearance/left-sidebar-appearance'
+import { usePelagoZenHidesChrome } from '@/app-shell/appearance/pelago-experience-mode-store'
 import { lazyWithRetry } from '@/app-shell/startup/lazy-with-retry'
 import { SidebarActivityBody } from './sidebar-activity-body'
 import { LocalGitToolchainScanBanner } from '../repo/toolchain/LocalGitToolchainScanBanner'
@@ -97,12 +98,13 @@ function Sidebar({
   worktreeScrollOffsetRef,
   worktreeScrollAnchorRef
 }: SidebarProps): React.JSX.Element {
-  // Whether the list shows: collapsed on a rail page (rail on) while the saved choice stays.
-  const sidebarOpen = useAppStore(selectWorkspaceListOpen)
+  // Whether the list shows: collapsed on a rail page or in Zen mode while the saved choice stays.
+  const zenHidden = usePelagoZenHidesChrome()
+  const sidebarOpen = useAppStore(selectWorkspaceListOpen) && !zenHidden
   // Why the saved choice: a rail page only hides the rows (zero width, inert), so their drafts, open dialogs, sort
   // session and smart-sort latch survive the visit; only the user's own collapse unmounts them.
   const rowsMounted = useAppStore((s) => s.sidebarOpen)
-  const hiddenByRailPage = useAppStore(selectRailPageHidesWorkspaceList)
+  const hiddenByRailPage = useAppStore(selectRailPageHidesWorkspaceList) || zenHidden
   useRailPageListFocusRelease(hiddenByRailPage)
   const sidebarWidth = useAppStore((s) => s.sidebarWidth)
   const setSidebarWidth = useAppStore((s) => s.setSidebarWidth)

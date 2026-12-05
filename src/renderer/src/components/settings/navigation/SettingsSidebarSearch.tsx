@@ -13,6 +13,11 @@ import {
   getSettingsSearchTitleMatchRanges,
   type SettingsSearchResult
 } from './settings-search-results'
+import {
+  PelagoSettingsSearchDomainJumps,
+  type PelagoDomainJumpEntry
+} from './PelagoSettingsDomainJumps'
+import { getPelagoGroupIdForSection } from './pelago-settings-groups'
 
 type SettingsSearchFieldProps = {
   searchInputRef?: RefObject<HTMLInputElement | null>
@@ -91,6 +96,7 @@ export function SettingsSearchField({
 
 type SettingsSearchResultsListProps = {
   results: readonly SettingsSearchResult[]
+  domainJumps: readonly PelagoDomainJumpEntry[]
   selectedIndex: number
   query: string
   listboxId: string
@@ -104,6 +110,7 @@ type SettingsSearchResultsListProps = {
 
 export function SettingsSearchResultsList({
   results: searchResults,
+  domainJumps,
   selectedIndex: selectedResultIndex,
   query: searchQuery,
   listboxId,
@@ -115,23 +122,31 @@ export function SettingsSearchResultsList({
   onSelect
 }: SettingsSearchResultsListProps): React.JSX.Element {
   const t = useTranslate()
+  const hasAnyResults = domainJumps.length > 0 || searchResults.length > 0
   return (
     <div className="min-h-0 flex-1 overflow-y-auto scrollbar-sleek px-3 pb-4 pt-2">
-      {searchResults.length > 0 ? (
+      {hasAnyResults ? (
         <div
           id={listboxId}
           role="listbox"
           aria-label={t('settings.search.results', 'Settings search results')}
           className="space-y-0.5"
         >
+          <PelagoSettingsSearchDomainJumps
+            matches={domainJumps}
+            selectedIndex={selectedResultIndex}
+            getOptionId={getOptionId}
+            hasSettingsResults={searchResults.length > 0}
+          />
           {searchResults.map((result, index) => {
-            const isSelected = index === selectedResultIndex
+            const optionIndex = domainJumps.length + index
+            const isSelected = optionIndex === selectedResultIndex
             const repoSection = repoSectionById.get(result.section.id)
             const Icon = result.section.icon
             return (
               <button
                 key={result.key}
-                id={getOptionId(index)}
+                id={getOptionId(optionIndex)}
                 type="button"
                 role="option"
                 tabIndex={-1}
@@ -178,7 +193,9 @@ export function SettingsSearchResultsList({
                     {result.isPane
                       ? repoSection
                         ? t('auto.components.settings.SettingsSidebar.5c9669ff9c', 'Projects')
-                        : (groupTitleById.get(result.section.group) ?? result.section.title)
+                        : (groupTitleById.get(getPelagoGroupIdForSection(result.section.id)) ??
+                          groupTitleById.get(result.section.group) ??
+                          result.section.title)
                       : result.section.title}
                   </span>
                 </span>
@@ -194,7 +211,7 @@ export function SettingsSearchResultsList({
           })}
         </p>
       ) : null}
-      {searchResults.length === 0 && !pending ? (
+      {!hasAnyResults && !pending ? (
         <p role="status" className="px-3 py-6 text-center text-xs text-muted-foreground">
           {t('settings.search.noResults', 'No settings match “{{value0}}”', {
             value0: searchQuery.trim()

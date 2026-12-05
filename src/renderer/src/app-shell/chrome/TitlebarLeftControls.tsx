@@ -18,7 +18,7 @@ import {
 } from '@/store/slices/ui/workspace-navigation-history'
 import { useShortcutLabel } from '../../lib/keyboard/useShortcutLabel'
 import { useAppStore } from '../../store/index'
-import { showWorkspaceListThen } from '../../components/app-rail/app-rail-navigation'
+import { runLeftSidebarToggle } from '../../components/app-rail/app-rail-navigation'
 import { selectAppRailVisible } from '../../components/app-rail/app-rail-layout'
 import { hasCustomTitleBar, hasMacTrafficLights } from './app-window-chrome'
 import type { AppChromeLayout } from './use-app-chrome-layout'
@@ -196,9 +196,7 @@ export function TitlebarLeftControls({ layout }: { layout: AppChromeLayout }): R
                 ref={sidebarToggleRef}
                 className="sidebar-toggle"
                 onClick={() => {
-                  if (!showWorkspaceListThen(useAppStore)) {
-                    toggleSidebar()
-                  }
+                  runLeftSidebarToggle(useAppStore, toggleSidebar)
                 }}
                 {...keepPaneFocusPressProps}
                 aria-label={t('auto.App.e4b9e7dff7', 'Toggle sidebar')}

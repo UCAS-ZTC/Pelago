@@ -17,6 +17,7 @@ import { UnreadDockBadgeSync } from './attention/unread/UnreadDockBadgeSync'
 import { isWebClientLocation } from './app-shell/platform/web-client-location'
 import { AppBackgroundServices } from './app-shell/AppBackgroundServices'
 import { AppRootSurfaces } from './app-shell/AppRootSurfaces'
+import { PelagoZenExitPill } from './app-shell/appearance/PelagoZenExitPill'
 import { AppWorkspaceShell } from './app-shell/AppWorkspaceShell'
 import { WindowControls } from './app-shell/chrome/WindowControls'
 import {
@@ -153,6 +154,7 @@ function App(): React.JSX.Element {
       </TooltipProvider>
       {!managedAuthBlocked && (
         <>
+          <PelagoZenExitPill />
           <SkillFreshnessNudge />
           {/* One account-link confirm at a time, over whatever screen the owner is on. */}
           <WorktreeBaseFallbackDialog />

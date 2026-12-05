@@ -1,5 +1,5 @@
 // Always-mounted lightweight hook keeping left-rail Home and Team attention badges live across every view.
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useLiveAccessRequests } from '@/components/activity/inbox/use-live-access-requests'
 import { useAgentBucketCounts } from '@/components/dashboard/bucket-counts/useAgentBucketCounts'
 import { fetchPelagoOrgState } from '@/components/pelago-org/pelago-org-client'
@@ -19,6 +19,43 @@ const ATTENTION_DELEGATION_STATUSES = new Set<PelagoDelegationRecord['status']>(
 export type PelagoRailAttentionCounts = {
   homeNeedsYou: number
   teamPendingApprovals: number
+}
+
+const DEFAULT_ATTENTION: PelagoRailAttentionCounts = {
+  homeNeedsYou: 0,
+  teamPendingApprovals: 0
+}
+let publishedAttention: PelagoRailAttentionCounts = DEFAULT_ATTENTION
+let activePublishers = 0
+const attentionListeners = new Set<() => void>()
+
+function publishAttentionSnapshot(next: PelagoRailAttentionCounts): void {
+  if (
+    publishedAttention.homeNeedsYou === next.homeNeedsYou &&
+    publishedAttention.teamPendingApprovals === next.teamPendingApprovals
+  ) {
+    return
+  }
+  publishedAttention = next
+  for (const listener of attentionListeners) {
+    listener()
+  }
+}
+
+function subscribePublishedAttention(listener: () => void): () => void {
+  attentionListeners.add(listener)
+  return () => {
+    attentionListeners.delete(listener)
+  }
+}
+
+/** Read-only subscriber sharing AppRail's computed attention counts without duplicating org RPC fetches. */
+export function usePelagoPublishedAttention(): PelagoRailAttentionCounts {
+  return useSyncExternalStore(
+    subscribePublishedAttention,
+    () => publishedAttention,
+    () => DEFAULT_ATTENTION
+  )
 }
 
 export function usePelagoRailAttention(): PelagoRailAttentionCounts {
@@ -48,7 +85,9 @@ export function usePelagoRailAttention(): PelagoRailAttentionCounts {
     let active = true
     if (localBotCount === 0) {
       seqRef.current += 1
-      setOrgCounts({ approvals: 0, delegations: 0 })
+      setOrgCounts((prev) =>
+        prev.approvals === 0 && prev.delegations === 0 ? prev : { approvals: 0, delegations: 0 }
+      )
       return () => {
         active = false
       }
@@ -84,7 +123,7 @@ export function usePelagoRailAttention(): PelagoRailAttentionCounts {
     }
   }, [localBotCount, localHost.hostId, localHost.target])
 
-  return useMemo(
+  const counts = useMemo(
     () => ({
       homeNeedsYou:
         orgCounts.approvals +
@@ -102,4 +141,20 @@ export function usePelagoRailAttention(): PelagoRailAttentionCounts {
       orgCounts.delegations
     ]
   )
+
+  useEffect(() => {
+    activePublishers += 1
+    return () => {
+      activePublishers -= 1
+      if (activePublishers === 0) {
+        publishAttentionSnapshot(DEFAULT_ATTENTION)
+      }
+    }
+  }, [])
+
+  useEffect(() => {
+    publishAttentionSnapshot(counts)
+  }, [counts])
+
+  return counts
 }

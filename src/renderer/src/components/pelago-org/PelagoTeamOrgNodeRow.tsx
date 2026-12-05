@@ -141,7 +141,7 @@ export function PelagoTeamOrgNodeRow({
               aria-label={t('ztc.team.sidebar.configureBotNamed', 'Configure {{name}}', {
                 name: bot.name
               })}
-              className="flex size-5 items-center justify-center rounded text-muted-foreground outline-none hover:bg-worktree-sidebar-foreground/10 hover:text-foreground focus-visible:ring-2 focus-visible:ring-worktree-sidebar-ring"
+              className="flex size-5 items-center justify-center rounded text-muted-foreground outline-none hover:bg-worktree-sidebar-foreground/10 hover:text-worktree-sidebar-foreground focus-visible:ring-2 focus-visible:ring-worktree-sidebar-ring"
             >
               <Settings className="size-3" />
             </button>
@@ -164,7 +164,7 @@ export function PelagoTeamOrgNodeRow({
                       { name: bot.name }
                     )
               }
-              className="flex size-5 items-center justify-center rounded text-muted-foreground outline-none hover:bg-worktree-sidebar-foreground/10 hover:text-foreground focus-visible:ring-2 focus-visible:ring-worktree-sidebar-ring"
+              className="flex size-5 items-center justify-center rounded text-muted-foreground outline-none hover:bg-worktree-sidebar-foreground/10 hover:text-worktree-sidebar-foreground focus-visible:ring-2 focus-visible:ring-worktree-sidebar-ring"
             >
               {hidden ? <Eye className="size-3" /> : <EyeOff className="size-3" />}
             </button>

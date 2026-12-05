@@ -6,9 +6,12 @@ import {
   CalendarClock,
   Files,
   HardDrive,
+  Link2,
   List,
   Plug,
   Server,
+  Share2,
+  SlidersHorizontal,
   Smartphone,
   Terminal,
   Zap
@@ -17,8 +20,16 @@ import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import { useAppStore } from '@/store/index'
-import { openMcpServersSettings } from '../settings/navigation/open-mcp-servers-settings'
 import { activateListRailItem, navigateFromRail } from './app-rail-navigation'
+
+type SubBarSettingsPane =
+  | 'servers'
+  | 'ssh'
+  | 'mobile'
+  | 'tasks'
+  | 'artifacts'
+  | 'share-skills'
+  | 'shared-links'
 
 export function PelagoDomainSubBar(): React.JSX.Element | null {
   const t = useTranslate()
@@ -27,7 +38,8 @@ export function PelagoDomainSubBar(): React.JSX.Element | null {
   const webClient = isWebClientLocation()
 
   const isHub =
-    (activeView === 'ztc-dashboard' && ztcSection === 'events') ||
+    (activeView === 'ztc-dashboard' &&
+      (ztcSection === 'events' || ztcSection === 'integrations')) ||
     activeView === 'automations' ||
     activeView === 'skills' ||
     activeView === 'plugins'
@@ -56,7 +68,7 @@ export function PelagoDomainSubBar(): React.JSX.Element | null {
     runNav((s) => s.openSpacePage())
   }
 
-  const openSettingsPane = (pane: 'servers' | 'ssh') => {
+  const openSettingsPane = (pane: SubBarSettingsPane) => {
     const state = useAppStore.getState()
     state.openSettingsTarget({ pane, repoId: null })
     state.openSettingsPage()
@@ -67,6 +79,7 @@ export function PelagoDomainSubBar(): React.JSX.Element | null {
 
   if (isHub) {
     const eventsActive = activeView === 'ztc-dashboard' && ztcSection === 'events'
+    const integrationsActive = activeView === 'ztc-dashboard' && ztcSection === 'integrations'
     return (
       <div
         role="navigation"
@@ -95,6 +108,15 @@ export function PelagoDomainSubBar(): React.JSX.Element | null {
           </Button>
           <Button
             size="xs"
+            variant={integrationsActive ? 'secondary' : 'ghost'}
+            aria-current={integrationsActive ? 'page' : undefined}
+            onClick={() => runNav((s) => s.openZtcDashboardPage('integrations'))}
+          >
+            <Plug className="size-3.5" />
+            <span>{t('ztc.hub.tabs.mcpLink', 'MCP & Integrations')}</span>
+          </Button>
+          <Button
+            size="xs"
             variant={activeView === 'skills' ? 'secondary' : 'ghost'}
             aria-current={activeView === 'skills' ? 'page' : undefined}
             onClick={() => runNav((s) => s.openSkillsPage())}
@@ -114,10 +136,18 @@ export function PelagoDomainSubBar(): React.JSX.Element | null {
             </Button>
           ) : null}
         </div>
-        <Button size="xs" variant="ghost" onClick={() => openMcpServersSettings({ kind: 'local' })}>
-          <Plug className="size-3.5 text-muted-foreground" />
-          <span>{t('ztc.hub.tabs.mcpLink', 'MCP & Integrations')}</span>
-        </Button>
+        {activeView === 'skills' ? (
+          <div className="flex flex-wrap items-center gap-1">
+            <Button size="xs" variant="ghost" onClick={() => openSettingsPane('share-skills')}>
+              <Share2 className="size-3.5" />
+              <span>{t('ztc.domainSubBar.shareSkillsSettings', 'Skill sharing')}</span>
+            </Button>
+            <Button size="xs" variant="ghost" onClick={() => openSettingsPane('shared-links')}>
+              <Link2 className="size-3.5" />
+              <span>{t('ztc.domainSubBar.sharedLinksSettings', 'Shared links')}</span>
+            </Button>
+          </div>
+        ) : null}
       </div>
     )
   }
@@ -158,6 +188,19 @@ export function PelagoDomainSubBar(): React.JSX.Element | null {
             <span>{t('ztc.code.tabs.artifacts', 'Artifacts')}</span>
           </Button>
         </div>
+        <div className="flex flex-wrap items-center gap-1">
+          {activeView === 'tasks' ? (
+            <Button size="xs" variant="ghost" onClick={() => openSettingsPane('tasks')}>
+              <SlidersHorizontal className="size-3.5" />
+              <span>{t('ztc.domainSubBar.taskSettings', 'Task settings')}</span>
+            </Button>
+          ) : (
+            <Button size="xs" variant="ghost" onClick={() => openSettingsPane('artifacts')}>
+              <Share2 className="size-3.5" />
+              <span>{t('ztc.domainSubBar.artifactSettings', 'Sharing settings')}</span>
+            </Button>
+          )}
+        </div>
       </div>
     )
   }
@@ -170,15 +213,17 @@ export function PelagoDomainSubBar(): React.JSX.Element | null {
       className={subBarClass}
     >
       <div className="flex flex-wrap items-center gap-1">
-        <Button
-          size="xs"
-          variant={activeView === 'mobile' ? 'secondary' : 'ghost'}
-          aria-current={activeView === 'mobile' ? 'page' : undefined}
-          onClick={() => runNav((s) => s.openMobilePage())}
-        >
-          <Smartphone className="size-3.5" />
-          <span>{t('ztc.rail.devicesMenu.mobile', 'Mobile Companion Pairing')}</span>
-        </Button>
+        {!webClient ? (
+          <Button
+            size="xs"
+            variant={activeView === 'mobile' ? 'secondary' : 'ghost'}
+            aria-current={activeView === 'mobile' ? 'page' : undefined}
+            onClick={() => runNav((s) => s.openMobilePage())}
+          >
+            <Smartphone className="size-3.5" />
+            <span>{t('ztc.rail.devicesMenu.mobile', 'Mobile Companion Pairing')}</span>
+          </Button>
+        ) : null}
         <Button
           size="xs"
           variant={activeView === 'space' ? 'secondary' : 'ghost'}
@@ -189,15 +234,23 @@ export function PelagoDomainSubBar(): React.JSX.Element | null {
           <span>{t('ztc.rail.devicesMenu.diskSpace', 'Workspace Disk Space')}</span>
         </Button>
       </div>
-      <div className="flex items-center gap-1">
+      <div className="flex flex-wrap items-center gap-1">
+        {!webClient && activeView === 'mobile' ? (
+          <Button size="xs" variant="ghost" onClick={() => openSettingsPane('mobile')}>
+            <SlidersHorizontal className="size-3.5" />
+            <span>{t('ztc.domainSubBar.mobileSettings', 'Mobile settings')}</span>
+          </Button>
+        ) : null}
         <Button size="xs" variant="ghost" onClick={() => openSettingsPane('servers')}>
-          <Server className="size-3.5 text-muted-foreground" />
+          <Server className="size-3.5" />
           <span>{t('ztc.rail.devicesMenu.remoteServers', 'Remote Servers')}</span>
         </Button>
-        <Button size="xs" variant="ghost" onClick={() => openSettingsPane('ssh')}>
-          <Terminal className="size-3.5 text-muted-foreground" />
-          <span>{t('ztc.rail.devicesMenu.sshHosts', 'SSH Hosts')}</span>
-        </Button>
+        {!webClient ? (
+          <Button size="xs" variant="ghost" onClick={() => openSettingsPane('ssh')}>
+            <Terminal className="size-3.5" />
+            <span>{t('ztc.rail.devicesMenu.sshHosts', 'SSH Hosts')}</span>
+          </Button>
+        ) : null}
       </div>
     </div>
   )

@@ -1,5 +1,5 @@
 // Pelago domain page router serving Home (Ask Chief + Needs-You Inbox + Live Cards), Team (Org/Shared/Playbooks), and Hub Events.
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Sparkles } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -26,11 +26,15 @@ import { usePelagoOrgState } from '../pelago-org/pelago-org-client'
 import { PelagoAskChiefBar } from './PelagoAskChiefBar'
 import { PelagoCardsFilterToolbar } from './PelagoCardsFilterToolbar'
 import { PelagoCardsSection } from './PelagoCardsSection'
+import { PelagoHubIntegrationsPanel } from './PelagoHubIntegrationsPanel'
 import { PelagoNeedsYouInbox } from './PelagoNeedsYouInbox'
 import { PelagoPlaybookGuideTab } from './PelagoPlaybookGuideTab'
 import { PelagoSectionTabsBar } from './PelagoSectionTabsBar'
 import { PelagoSystemStatusStrip } from './PelagoSystemStatusStrip'
 import { PelagoWelcomeDialog } from './PelagoWelcomeDialog'
+import type { McpServerSubPage } from '../settings/mcp-servers/mcp-server-sub-page'
+import { filterPelagoCards, resolveLivePelagoDrillDown } from './pelago-dashboard-card-filter'
+import { usePelagoDashboardEscape } from './use-pelago-dashboard-escape'
 import { usePelagoHostSelection } from './use-pelago-host-selection'
 import { ZtcCardDrillDownView, type ActiveDrillDown } from './ZtcCardDrillDownView'
 import { buildZtcDemoCardPayload } from './ztc-sample-card'
@@ -53,6 +57,7 @@ export default function ZtcDashboardPage(): React.JSX.Element {
   const isHome = section === 'cards'
   const isTeam = section === 'org' || section === 'shared' || section === 'guide'
   const isEvents = section === 'events'
+  const isIntegrations = section === 'integrations'
 
   const bots = useMemo(
     () => allBots.filter((bot) => bot.hostId === activeHost.hostId),
@@ -84,6 +89,8 @@ export default function ZtcDashboardPage(): React.JSX.Element {
   const [seedingDemo, setSeedingDemo] = useState(false)
   const [welcomeOpen, setWelcomeOpen] = useState(false)
   const [inboxRefreshSeq, setInboxRefreshSeq] = useState(0)
+  const [mcpSubPage, setMcpSubPage] = useState<McpServerSubPage | null>(null)
+  const activeMcpSubPage = isIntegrations ? mcpSubPage : null
 
   const botNameById = useMemo(() => new Map(bots.map((bot) => [bot.id, bot.name])), [bots])
   const activeRuleCount = useMemo(
@@ -103,65 +110,38 @@ export default function ZtcDashboardPage(): React.JSX.Element {
       : 'all'
   const effectiveTagFilter = tagFilter && allTags.includes(tagFilter) ? tagFilter : null
 
-  const filteredCards = useMemo(() => {
-    const q = search.trim().toLowerCase()
-    return cards.filter((card) => {
-      if (effectiveOwnerFilter !== 'all' && card.ownerBotId !== effectiveOwnerFilter) {
-        return false
-      }
-      if (effectiveTagFilter && !card.tags.includes(effectiveTagFilter)) {
-        return false
-      }
-      if (!q) {
-        return true
-      }
-      return (
-        card.title.toLowerCase().includes(q) ||
-        (card.subtitle ?? '').toLowerCase().includes(q) ||
-        card.cardId.toLowerCase().includes(q) ||
-        card.tags.some((tag) => tag.toLowerCase().includes(q))
-      )
-    })
-  }, [cards, effectiveOwnerFilter, effectiveTagFilter, search])
+  const filteredCards = useMemo(
+    () => filterPelagoCards(cards, effectiveOwnerFilter, effectiveTagFilter, search),
+    [cards, effectiveOwnerFilter, effectiveTagFilter, search]
+  )
+  const liveDrillDown = useMemo(
+    () => resolveLivePelagoDrillDown(activeDrillDown, cards),
+    [activeDrillDown, cards]
+  )
 
-  const liveDrillDown = useMemo<ActiveDrillDown | null>(() => {
-    if (!activeDrillDown) {
-      return null
+  const handleDashboardEscape = useCallback(() => {
+    if (isIntegrations && mcpSubPage) {
+      setMcpSubPage(null)
+      return
     }
-    if (
-      activeDrillDown.card.cardId === 'live-tasks' ||
-      activeDrillDown.card.cardId === 'pelago-system-pulse'
-    ) {
-      return activeDrillDown
-    }
-    const matching = cards.find(
-      (entry) =>
-        entry.ownerBotId === activeDrillDown.card.ownerBotId &&
-        entry.cardId === activeDrillDown.card.cardId
-    )
-    return matching ? { card: matching, drillDown: activeDrillDown.drillDown } : null
-  }, [activeDrillDown, cards])
+    setSection('cards')
+  }, [isIntegrations, mcpSubPage, setSection])
 
-  useEffect(() => {
-    if (isHome) {
-      return undefined
-    }
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.defaultPrevented || welcomeOpen || liveDrillDown) {
-        return
-      }
-      const targetEl = event.target
-      if (
-        targetEl instanceof HTMLElement &&
-        targetEl.closest('input, textarea, select, [contenteditable="true"], [role="dialog"]')
-      ) {
-        return
-      }
-      setSection('cards')
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [isHome, liveDrillDown, setSection, welcomeOpen])
+  usePelagoDashboardEscape({
+    enabled: !isHome,
+    suppressed: welcomeOpen || liveDrillDown !== null,
+    onEscape: handleDashboardEscape
+  })
+
+  const handleSelectHost = (hostId: string) => {
+    setSelectedHostId(hostId as ExecutionHostId)
+    setOwnerFilter('all')
+    setTagFilter(null)
+    setSearch('')
+    setShowOverview(false)
+    setActiveDrillDown(null)
+    setMcpSubPage(null)
+  }
 
   const seedDemoCard = async () => {
     const hostIdAtCall = activeHost.hostId
@@ -199,7 +179,9 @@ export default function ZtcDashboardPage(): React.JSX.Element {
             ? t('ztc.home.title', 'Pelago Home')
             : isTeam
               ? t('ztc.team.title', 'Bot Team & Governance')
-              : t('ztc.hub.eventsTitle', 'Events & Local Webhook')
+              : isIntegrations
+                ? t('ztc.hub.integrationsTitle', 'Tools & Integrations')
+                : t('ztc.hub.eventsTitle', 'Events & Local Webhook')
         }
         count={isHome && cards.length > 0 ? filteredCards.length : undefined}
         close={{
@@ -216,14 +198,7 @@ export default function ZtcDashboardPage(): React.JSX.Element {
                 size="xs"
                 className="w-40"
                 ariaLabel={t('ztc.commandCenter.hostPickerAria', 'Select execution host')}
-                onChange={(hostId) => {
-                  setSelectedHostId(hostId as ExecutionHostId)
-                  setOwnerFilter('all')
-                  setTagFilter(null)
-                  setSearch('')
-                  setShowOverview(false)
-                  setActiveDrillDown(null)
-                }}
+                onChange={handleSelectHost}
               />
             ) : null}
             {isHome ? (
@@ -254,13 +229,15 @@ export default function ZtcDashboardPage(): React.JSX.Element {
                 <span>{t('ztc.home.askChief.browseTemplates', 'Bot Templates')}</span>
               </Button>
             ) : null}
-            <RailPageRefreshButton
-              label={t('ztc.commandCenter.refresh', 'Refresh dashboard')}
-              busy={
-                (isHome && (loading || eventsData.loading)) || ((isHome || isTeam) && org.loading)
-              }
-              onRefresh={handleRefresh}
-            />
+            {isHome || isTeam ? (
+              <RailPageRefreshButton
+                label={t('ztc.commandCenter.refresh', 'Refresh dashboard')}
+                busy={
+                  (isHome && (loading || eventsData.loading)) || ((isHome || isTeam) && org.loading)
+                }
+                onRefresh={handleRefresh}
+              />
+            ) : null}
           </div>
         }
       />
@@ -366,6 +343,14 @@ export default function ZtcDashboardPage(): React.JSX.Element {
               />
             ) : isEvents ? (
               <ZtcEventsPanel hostId={activeHost.hostId} target={activeTarget} bots={bots} />
+            ) : isIntegrations ? (
+              <PelagoHubIntegrationsPanel
+                key={activeHost.hostId}
+                target={activeTarget}
+                hasMultipleHosts={hosts.length > 1}
+                mcpSubPage={activeMcpSubPage}
+                onMcpSubPage={setMcpSubPage}
+              />
             ) : section === 'shared' ? (
               <ZtcSharedBotHubCard key={activeHost.hostId} target={activeTarget} />
             ) : (

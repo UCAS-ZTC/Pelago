@@ -6,10 +6,9 @@ import type { Translate } from '@/i18n/use-translate'
 import type { SettingsStoreModel } from './use-settings-store-model'
 import type { SettingsInteractionController } from './use-settings-interaction-controller'
 import type { SettingsNavigationModel } from '../navigation/use-settings-navigation-model'
-import {
-  cancelPendingSettingsDeepLinkTargetWatch,
-  getSettingsNavGroupDefinitionsForSearch
-} from '../navigation/settings-navigation-foundations'
+import { cancelPendingSettingsDeepLinkTargetWatch } from '../navigation/settings-navigation-foundations'
+import { buildPelagoSettingsNavGroups } from '../navigation/pelago-settings-groups'
+import { COMPUTER_USE_SETTINGS_TARGET_ID } from '../computer-use/computer-use-search'
 import { cancelPendingSettingsTargetFocus } from '../navigation/settings-target-focus'
 import type { SettingsSearchResult } from '../navigation/settings-search-results'
 
@@ -129,7 +128,7 @@ export function useSettingsNavigationActions(
     }
     cancelPendingSettingsTargetFocus({ pendingFocusTargetRef, pendingFocusWatchRef })
     pendingNavSectionRef.current = 'computer-use'
-    pendingScrollTargetRef.current = 'computer-use'
+    pendingScrollTargetRef.current = COMPUTER_USE_SETTINGS_TARGET_ID
     if (settingsSearchQuery !== '') {
       setSettingsSearchQuery('')
       return
@@ -157,20 +156,11 @@ export function buildSettingsViewModel(
   navigation: Pick<SettingsNavigationModel, 'visibleNavSections' | 'neededSectionIds'>,
   t: Translate = translate
 ) {
-  const generalNavSections = navigation.visibleNavSections.filter(
-    (section) => section.group !== 'repositories'
-  )
-  const generalNavGroupDefinitions = getSettingsNavGroupDefinitionsForSearch(
+  const generalNavGroups: SettingsNavGroup[] = buildPelagoSettingsNavGroups(
     navigation.visibleNavSections,
-    model.settingsSearchQuery
+    model.activeSectionId,
+    t
   )
-  const generalNavGroups: SettingsNavGroup[] = generalNavGroupDefinitions
-    .map((group) => ({
-      id: group.id,
-      title: t(group.titleKey, group.titleDefault),
-      sections: generalNavSections.filter((section) => section.group === group.id)
-    }))
-    .filter((group) => group.sections.length > 0 || group.id === 'setup')
   const repoNavSections = navigation.visibleNavSections
     .filter((section) => section.group === 'repositories')
     .map((section) => {

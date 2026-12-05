@@ -5,6 +5,32 @@
         "title": "Pelago 版本與更新",
         "version": "Pelago v{{version}}"
       }
+    },
+    "mcpServers": {
+      "refresh": "重新整理",
+      "found": {
+        "move": "移至 Pelago",
+        "copy": "複製到 Pelago",
+        "copied": "已將 {{name}} 複製到 Pelago",
+        "moved": "已將 {{name}} 移至 Pelago",
+        "movedMany": "已將 {{count}} 個伺服器移至 Pelago",
+        "movedPartial": "發生錯誤前已移動 {{moved}} / {{total}} 個伺服器：{{reason}}",
+        "moveAll": "全部移至 Pelago"
+      },
+      "move": {
+        "title": "要將 {{name}} 移至 Pelago 嗎？",
+        "allTitle": "要將 {{count}} 個伺服器移至 Pelago 嗎？",
+        "line": "Pelago 會將它從 {{agents}} 的設定中移除，並保留備份。",
+        "allLine": "Pelago 會將它們從 {{agents}} 的設定中移除，並保留備份。"
+      },
+      "fileAgent": {
+        "title": "要讓 Pelago 編輯 {{agent}} 的 MCP 檔案嗎？",
+        "line": "Pelago 會將你的 MCP 伺服器保存在 {{agent}} 的設定檔（{{file}}）中。你自己的項目會維持原狀。"
+      },
+      "toast": {
+        "staleTerminalsRestart_other": "重新啟動它們以重新連線 Pelago 的 MCP 伺服器。",
+        "staleTerminalsRestartManual_other": "請手動重新啟動它們以重新連線 Pelago 的 MCP 伺服器。"
+      }
     }
   },
   "updates": {
@@ -21,6 +47,14 @@
       "settings": {
         "GeneralUpdateSettingsSection": {
           "ceb579abaf": "檢查應用程式更新並安裝最新的 Pelago 版本。"
+        },
+        "IntegrationsPane": {
+          "1683acbac4": "連線 Pelago 可用於 PR、合併要求、檢查和審查狀態的原始碼主機。",
+          "3ba07f933b": "連線至議題追蹤器，讓 Pelago 能瀏覽任務，並使用關聯的上下文啟動工作區。"
+        },
+        "providerAccountScope": {
+          "localCredentialsDefaultHost": "此供應商的憑證與帳戶檢查由目前桌面端持有。如需改用遠端伺服器，請在「設定 → 遠端伺服器」中變更預設主機。",
+          "remoteServerCredentialsDefaultHost": "此供應商的憑證與帳戶檢查由該遠端伺服器持有。如需切換主機，請在「設定 → 遠端伺服器」中變更預設主機。"
         }
       },
       "sidebar": {
@@ -827,6 +861,7 @@
         "searchPlaceholder": "篩選 Bot 或群聊…",
         "emptyTitle": "尚未建立 Bot",
         "emptyDesc": "建立你的幕僚長，或從範本市場一鍵裝配專業角色。",
+        "newBot": "新增 Bot",
         "noMatches": "沒有符合的 Bot",
         "groupsHeading": "群聊",
         "newGroup": "新增群聊",
@@ -838,7 +873,8 @@
         "unhideBot": "恢復顯示到團隊清單",
         "unhideBotNamed": "將「{{name}}」恢復顯示到團隊清單",
         "hideActiveBot": "在側欄隱藏（保持背景執行）",
-        "hideActiveBotNamed": "在側欄隱藏「{{name}}」（保持背景執行）"
+        "hideActiveBotNamed": "在側欄隱藏「{{name}}」（保持背景執行）",
+        "closeConfig": "關閉設定"
       }
     },
     "code": {
@@ -867,13 +903,70 @@
     },
     "hub": {
       "eventsTitle": "事件聯動與本機 Webhook",
+      "integrationsTitle": "工具與外部整合",
       "tabs": {
         "events": "事件聯動",
         "schedules": "定時例程",
         "skills": "技能",
         "plugins": "外掛",
-        "mcpLink": "MCP 與外部整合"
+        "mcpLink": "工具與整合"
+      },
+      "integrations": {
+        "tabsAria": "工具與整合子頁",
+        "mcpTab": "MCP 伺服器",
+        "providersTab": "外部服務整合",
+        "taskSourcesBtn": "任務來源篩選",
+        "mcpDesc": "統一管理目前主機上供編碼 Agent 與 Bot 共享的 MCP 伺服器，可在右上角切換遠端主機。",
+        "providersDesc": "使用桌面工作區憑證一站式連線 GitHub、GitLab、Bitbucket、Azure DevOps、Gitea、Linear 與 Jira；已連線的平台會自動出現在「工程 → 外部任務」。",
+        "mcpDescSingleHost": "統一管理本機供編碼 Agent 與 Bot 共用的 MCP 伺服器。",
+        "linearSkillBtn": "Linear 技能"
       }
+    },
+    "settings": {
+      "sharedBrainLinkTitle": "團隊共享大腦與組織治理",
+      "sharedBrainLinkDesc": "全域 SOUL.md、共享記憶、預設 MCP 繼承與層級組織架構已收整至「團隊」工作域。",
+      "openTeamShared": "前往團隊檢視",
+      "jumpToWorkspace": "位於其他工作域",
+      "relocatedHint": "Bot、MCP、技能與外掛已收整至對應工作域",
+      "footerHub": "MCP 與擴充",
+      "footerDisk": "磁碟空間",
+      "groups": {
+        "generalAppearance": "通用與外觀",
+        "aiEngine": "AI 引擎與帳戶",
+        "workspaceTerminal": "工作區與終端機",
+        "notificationsShortcuts": "通知與快速鍵",
+        "remoteMobile": "遠端與行動裝置",
+        "privacySecurity": "隱私、安全與權限",
+        "statsAdvanced": "統計與進階"
+      },
+      "relocatedHintWeb": "MCP 與技能已收口至對應工作域"
+    },
+    "mode": {
+      "groupTitle": "體驗模式",
+      "groupDesc": "依需求調整介面資訊密度，底層功能 100% 保留不刪減。",
+      "recommended": "預設推薦",
+      "simpleTitle": "簡潔",
+      "simpleDesc": "「專案 → 工作階段」扁平側欄 + 3 膠囊精簡狀態列，開箱清爽無壓迫感。",
+      "proTitle": "專業",
+      "proDesc": "完整多 Worktree 樹、側欄排序篩選與全部可自訂狀態列監控項目。",
+      "zenTitle": "禪模式",
+      "zenDesc": "自動隱藏左導軌、側欄與狀態列；隨時可透過右下角懸浮膠囊或指令面板退出。",
+      "exitZen": "退出禪模式",
+      "exitZenAria": "退出禪專注模式"
+    },
+    "statusBar": {
+      "modeSimpleItem": "簡潔 · 3 膠囊精簡狀態列",
+      "modeProItem": "專業 · 全量監控與 Worktree 樹",
+      "modeZenItem": "禪模式 · 隱藏導軌與狀態列",
+      "moreAria": "體驗模式與更多狀態列指標",
+      "floatingTerminal": "開啟/收合浮動終端機",
+      "customizeAll": "自訂狀態列…",
+      "localHost": "本機",
+      "localHostTip": "目前執行於本機 · 點擊連線遠端主機",
+      "needsYouCount": "待處理 ({{count}})",
+      "allClear": "一切就緒",
+      "moreAriaWithMode": "{{mode}} — 體驗模式與更多狀態列指標",
+      "proBadge": "專業"
     },
     "cmdJ": {
       "openHomeTitle": "開啟 Pelago 總控台",
@@ -900,8 +993,23 @@
       "openMobileDesc": "配對並連線 Pelago 手機伴侶用戶端。",
       "toggleCodeModeTitle": "切換工程側欄模式（簡潔 / Worktree 樹）",
       "toggleCodeModeDesc": "在「專案 → 工作階段」扁平檢視與多 Worktree 專業樹之間一鍵切換。",
+      "openIntegrationsTitle": "開啟工具與外部整合（MCP）",
+      "openIntegrationsDesc": "在擴充中心統一管理主機 MCP 伺服器以及 GitHub、GitLab、Linear、Jira 連線。",
+      "modeSimpleTitle": "切換到簡潔模式（Simple）",
+      "modeSimpleDesc": "啟用「專案 → 工作階段」扁平側欄與 3 膠囊精簡狀態列。",
+      "modeProTitle": "切換到專業模式（Pro）",
+      "modeProDesc": "展開完整 Worktree 樹與全部可自訂狀態列監控項目。",
+      "modeZenTitle": "切換禪專注模式（Zen）",
+      "modeZenDesc": "隱藏或恢復左導軌、側欄與底部狀態列，進入無干擾專注態。",
       "openDiskSpaceTitle": "開啟工作區磁碟空間管理",
       "openDiskSpaceDesc": "檢視並清理工作區與 Git Worktree 佔用的磁碟空間。"
+    },
+    "domainSubBar": {
+      "shareSkillsSettings": "分享設定",
+      "sharedLinksSettings": "共用連結",
+      "taskSettings": "任務源設定",
+      "artifactSettings": "分享設定",
+      "mobileSettings": "行動端設定"
     }
   }
 }

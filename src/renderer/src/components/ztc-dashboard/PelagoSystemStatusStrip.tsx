@@ -5,11 +5,11 @@ import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useGoogleHost } from '@/components/bots/google/google-connect-client'
+import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import { useTranslate } from '@/i18n/use-translate'
 import { runWithFinally } from '@/lib/run-with-finally'
 import { useAppStore } from '@/store/index'
 import type { ZtcDashboardSection } from '@/store/slices/ui/ui-slice-contract-core'
-import { openMcpServersSettings } from '../settings/navigation/open-mcp-servers-settings'
 import { useMcpServers, useStableMcpTarget } from '../settings/mcp-servers/use-mcp-servers'
 import { emitZtcEvent } from '../ztc-events/ztc-events-client'
 import type { ZtcCardsRuntimeTarget } from './ztc-cards-client'
@@ -44,7 +44,12 @@ export function PelagoSystemStatusStrip({
   const googleLoading = google.status === 'loading'
   const googleReady = google.status === 'ready' && google.google.accounts.length > 0
 
+  const webClient = isWebClientLocation()
   const openBotSettings = () => {
+    if (webClient) {
+      onNavigateSection('shared')
+      return
+    }
     const { openSettingsTarget, openSettingsPage } = useAppStore.getState()
     openSettingsTarget({ pane: 'bots', repoId: null, hostScope: stableTarget })
     openSettingsPage()
@@ -102,7 +107,7 @@ export function PelagoSystemStatusStrip({
           </span>
         </Button>
 
-        <Button size="xs" variant="ghost" onClick={() => openMcpServersSettings(stableTarget)}>
+        <Button size="xs" variant="ghost" onClick={() => onNavigateSection('integrations')}>
           <Plug
             className={mcpLoading ? 'size-3.5 text-muted-foreground' : 'size-3.5 text-ztc-chart-2'}
           />

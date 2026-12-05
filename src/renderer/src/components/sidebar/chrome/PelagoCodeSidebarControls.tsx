@@ -3,7 +3,7 @@ import { Files, GitBranch, LayoutList, List } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { useAppStore } from '@/store/index'
-import { findRepoForHost } from '@/store/repos/repo-host-identity'
+import { repoMatchesHostIdentity } from '@/store/repos/repo-host-identity'
 import { isGitRepoKind } from '../../../../../shared/repository/repo-kind'
 import { getGitHubLandingQuery } from '../../../../../shared/work-items/task-github-search'
 import { PER_REPO_FETCH_LIMIT } from '../../../../../shared/work-items/work-item-pagination'
@@ -22,11 +22,12 @@ export function PelagoCodeSidebarControls(): React.JSX.Element {
   const prefetchTasks = () => {
     const s = useAppStore.getState()
     const activeRepo = s.activeRepoId
-      ? findRepoForHost(s.repos, s.activeRepoId, {
-          hostId: s.activeWorkspaceExecutionHostId,
-          settings: s.settings
-        })
-      : null
+      ? s.activeWorkspaceExecutionHostId
+        ? s.repos.find((r) =>
+            repoMatchesHostIdentity(r, s.activeRepoId!, s.activeWorkspaceExecutionHostId!)
+          )
+        : s.repos.find((r) => r.id === s.activeRepoId)
+      : undefined
     const targetRepo =
       (activeRepo && isGitRepoKind(activeRepo) ? activeRepo : null) ??
       s.repos.find((r) => isGitRepoKind(r))

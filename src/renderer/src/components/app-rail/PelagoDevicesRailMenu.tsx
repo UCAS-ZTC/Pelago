@@ -10,6 +10,8 @@ import {
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
+import { leaveSettingsThen } from '@/components/settings/page/settings-leave-guard'
 import { useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store/index'
 import { refocusTriggerIfFocusLost } from './app-rail-menu-focus'
@@ -24,6 +26,7 @@ export function PelagoDevicesRailMenu({
   tabStop: boolean
 }): React.JSX.Element {
   const t = useTranslate()
+  const webClient = isWebClientLocation()
   const label = t('ztc.rail.devicesFull', 'Devices & Remote Hosts')
   const shortLabel = t('ztc.rail.devices', 'Devices')
   const triggerRef = useRef<HTMLButtonElement | null>(null)
@@ -50,9 +53,16 @@ export function PelagoDevicesRailMenu({
   }
 
   const openSettingsPane = (pane: 'servers' | 'ssh') => {
-    const state = useAppStore.getState()
-    state.openSettingsTarget({ pane, repoId: null })
-    state.openSettingsPage()
+    void leaveSettingsThen(
+      () => useAppStore.getState().activeView === 'settings',
+      () => {
+        const state = useAppStore.getState()
+        state.openSettingsTarget({ pane, repoId: null })
+        if (state.activeView !== 'settings') {
+          state.openSettingsPage()
+        }
+      }
+    )
   }
 
   return (
@@ -105,10 +115,12 @@ export function PelagoDevicesRailMenu({
         }}
       >
         <DropdownMenuLabel variant="title">{label}</DropdownMenuLabel>
-        <DropdownMenuItem onSelect={() => openPage((s) => s.openMobilePage())}>
-          <Smartphone className="size-3.5" />
-          <span>{t('ztc.rail.devicesMenu.mobile', 'Mobile Companion Pairing')}</span>
-        </DropdownMenuItem>
+        {!webClient ? (
+          <DropdownMenuItem onSelect={() => openPage((s) => s.openMobilePage())}>
+            <Smartphone className="size-3.5" />
+            <span>{t('ztc.rail.devicesMenu.mobile', 'Mobile Companion Pairing')}</span>
+          </DropdownMenuItem>
+        ) : null}
         <DropdownMenuItem onSelect={openDiskSpace}>
           <HardDrive className="size-3.5" />
           <span>{t('ztc.rail.devicesMenu.diskSpace', 'Workspace Disk Space')}</span>
@@ -118,10 +130,12 @@ export function PelagoDevicesRailMenu({
           <Server className="size-3.5" />
           <span>{t('ztc.rail.devicesMenu.remoteServers', 'Remote Servers')}</span>
         </DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => openSettingsPane('ssh')}>
-          <Terminal className="size-3.5" />
-          <span>{t('ztc.rail.devicesMenu.sshHosts', 'SSH Hosts')}</span>
-        </DropdownMenuItem>
+        {!webClient ? (
+          <DropdownMenuItem onSelect={() => openSettingsPane('ssh')}>
+            <Terminal className="size-3.5" />
+            <span>{t('ztc.rail.devicesMenu.sshHosts', 'SSH Hosts')}</span>
+          </DropdownMenuItem>
+        ) : null}
       </DropdownMenuContent>
     </DropdownMenu>
   )

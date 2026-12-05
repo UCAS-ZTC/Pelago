@@ -12,8 +12,7 @@ import { getRepoRowIdentity, worktreeBelongsToHost } from '@/store/repos/repo-ho
 import { useAllWorktrees } from '@/store/slices/worktrees/listing/use-worktree-catalog'
 import { selectFolderWorkspaces } from '@/store/workspaces/catalog/workspace-record-fields'
 import {
-  getRepoExecutionHostIdOrDefault,
-  getSettingsFocusedExecutionHostId,
+  getRepoExecutionHostId,
   type ExecutionHostId
 } from '../../../../shared/execution-host/execution-host'
 import { getFolderWorkspaceHostId } from '../../../../shared/folder-workspaces/folder-workspace-host-id'
@@ -113,18 +112,12 @@ export function PelagoSimpleProjectsList({
   const t = useTranslate()
   const repos = useAppStore((s) => s.repos)
   const projectGroups = useAppStore((s) => s.projectGroups ?? EMPTY_PROJECT_GROUPS)
-  const activeRuntimeEnvironmentId = useAppStore((s) => s.settings?.activeRuntimeEnvironmentId)
   const openModal = useAppStore((s) => s.openModal)
   const allWorktrees = useAllWorktrees()
   const folderWorkspaces = useAppStore((s) => selectFolderWorkspaces(s))
   const botsEnabled = useBotsEnabled()
   const bots = useBots(botsEnabled)
   const groups = useBotGroups(botsEnabled)
-
-  const defaultHostId = useMemo(
-    () => getSettingsFocusedExecutionHostId({ activeRuntimeEnvironmentId }),
-    [activeRuntimeEnvironmentId]
-  )
 
   const botHomeKeys = useMemo(() => {
     const keys = new Set<string>()
@@ -145,7 +138,7 @@ export function PelagoSimpleProjectsList({
     )
     const map = new Map<string, Worktree[]>()
     for (const repo of visibleRepos) {
-      const hostId = getRepoExecutionHostIdOrDefault(repo, defaultHostId)
+      const hostId = getRepoExecutionHostId(repo)
       const rowId = getRepoRowIdentity(repo)
       const matching = liveWorktrees.filter(
         (wt) => wt.repoId === repo.id && worktreeBelongsToHost(wt, hostId)
@@ -155,7 +148,7 @@ export function PelagoSimpleProjectsList({
       }
     }
     return map
-  }, [allWorktrees, defaultHostId, visibleRepos])
+  }, [allWorktrees, visibleRepos])
 
   const standaloneFolders = useMemo(() => {
     // Mirrors WorktreeList's renderable folder lane so orphan or bot-owned folders never leak into Code.
@@ -200,7 +193,7 @@ export function PelagoSimpleProjectsList({
       className="scrollbar-sleek flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto px-2 pt-1 pb-2"
     >
       {visibleRepos.map((repo) => {
-        const hostId = getRepoExecutionHostIdOrDefault(repo, defaultHostId)
+        const hostId = getRepoExecutionHostId(repo)
         const rowId = getRepoRowIdentity(repo)
         const repoWorktrees = worktreesByRepoRowId.get(rowId) ?? EMPTY_WORKTREES
         return (
