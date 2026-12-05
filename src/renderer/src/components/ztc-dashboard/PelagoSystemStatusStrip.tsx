@@ -151,7 +151,7 @@ export function PelagoSystemStatusStrip({
         </Button>
         <Button size="xs" variant="ghost" onClick={onOpenWelcome}>
           <Sparkles className="size-3" />
-          <span>{t('ztc.commandCenter.guide.replayWelcome', 'Welcome Tour')}</span>
+          <span>{t('ztc.commandCenter.guide.replayWelcome', 'Replay Welcome Tour')}</span>
         </Button>
       </div>
     </div>

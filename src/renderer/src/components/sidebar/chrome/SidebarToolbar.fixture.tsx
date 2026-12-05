@@ -4,6 +4,7 @@ import SidebarToolbar from './SidebarToolbar'
 
 const HINT_SEEN_KEY = 'orca.workspaceBoardMovedHintSeen.v1'
 const ELIGIBLE_STORE = {
+  activeView: 'terminal' as const,
   persistedUIReady: true,
   featureInteractions: { 'workspace-board': { firstInteractedAt: 1, interactionCount: 1 } },
   workspaceBoardUsedBeforeLaunch: true

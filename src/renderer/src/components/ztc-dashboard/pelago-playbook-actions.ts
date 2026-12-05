@@ -134,7 +134,7 @@ export async function executePelagoPlaybook(
         name: t('ztc.events.editor.route.presetEvalName', 'Eval Return Router'),
         description: t(
           'ztc.events.editor.route.presetEvalDesc',
-          'Append score to live chart (0-token) and wake a bot when score < 90.'
+          'Append score to a live chart card (0-token) and wake a bot when score < 90.'
         ),
         eventTypes: ['automation.completed'],
         matchMode: 'all',

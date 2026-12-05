@@ -246,7 +246,7 @@ export const getGeneralDestinationSearchEntries = createLocalizedCatalog(() => [
 
 export const getGeneralUpdatesHeadingSearchEntries = createLocalizedCatalog(() => [
   {
-    title: translate('settings.general.about.title', 'Orca Updates'),
+    title: translate('settings.general.about.title', 'Pelago Updates'),
     keywords: [
       ...translateSearchKeyword('settings.general.search.keywords.about', 'about'),
       ...translateSearchKeyword('settings.general.search.keywords.aboutTitle', 'About'),

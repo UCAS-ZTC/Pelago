@@ -65,7 +65,9 @@ function describeCompoundCondition(when: ZtcEventCondition, t: Translate): strin
       count: when.any.length
     })
   }
-  return t('ztc.events.editor.route.compoundAll', 'Compound condition ({{count}})', { count: 1 })
+  return t('ztc.events.editor.route.compoundGeneric', 'Compound condition ({{count}})', {
+    count: 1
+  })
 }
 
 export function ZtcEventRouteConditionRow({

@@ -25,7 +25,7 @@ import {
   type RailNavigationStore
 } from './app-rail-navigation'
 
-function isBotOrGroupHomeWorkspace(
+export function isBotOrGroupHomeWorkspace(
   workspaceId: string | null,
   hostId: AppState['activeWorkspaceExecutionHostId']
 ): boolean {

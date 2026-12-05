@@ -89,7 +89,7 @@ export function OrcaAccountHeader({
       <div className="min-w-0 flex-1 space-y-1">
         <div className="flex flex-wrap items-center gap-2">
           <p className="text-sm font-medium">
-            {name?.trim() || t('auto.components.settings.orcaAccount.account', 'Orca account')}
+            {name?.trim() || t('auto.components.settings.orcaAccount.account', 'Pelago account')}
           </p>
           {connected ? (
             <Badge variant="outline" className="text-[11px] text-muted-foreground">

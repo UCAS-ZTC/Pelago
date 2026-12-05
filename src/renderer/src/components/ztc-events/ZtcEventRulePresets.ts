@@ -51,7 +51,7 @@ export function createEmptyRoute(defaultBotId: string, t: Translate): ZtcEventRo
       botId: defaultBotId,
       promptTemplate: t(
         'ztc.events.editor.route.defaultWakePrompt',
-        'Event {{event.type}} finished with result {{result}}. Please inspect and take action.'
+        'Event {{event.type}} triggered with result: {{result}}'
       )
     }
   }

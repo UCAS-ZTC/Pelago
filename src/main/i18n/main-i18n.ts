@@ -2,6 +2,7 @@ import { getSystemLanguageDetection } from './system-language'
 import type { i18n as I18nInstance } from 'i18next'
 
 import { createOrcaI18n } from '../../shared/i18n/orca-i18n-instance'
+import { applyPelagoLocaleOverlay } from '../../shared/i18n/pelago-locale-overlay'
 import {
   DEFAULT_UI_LOCALE,
   resolveUiLocale,
@@ -55,10 +56,13 @@ export async function setMainUiLanguage(language: UiLanguage): Promise<string> {
   )
   if (mainI18n.language !== locale) {
     await mainI18n.loadLanguages(locale)
+    applyPelagoLocaleOverlay(mainI18n, locale)
     if (request !== languageGeneration) {
       return mainI18n.language
     }
     await mainI18n.changeLanguage(locale)
+  } else {
+    applyPelagoLocaleOverlay(mainI18n, locale)
   }
   return locale
 }

@@ -1,7 +1,6 @@
 {
   "name": "orca",
-  "version": "0.0.1",
-  "pelagoUpstreamOrcaVersion": "1.4.290",
+  "version": "0.1.0",
   "description": "Pelago — Hierarchical multi-bot command center, shared brain, live SVG cards, and event-driven supervision (based on Orca v1.4.290)",
   "homepage": "https://github.com/UCAS-ZTC/Pelago",
   "author": "stablyai",
@@ -437,6 +436,7 @@
     "node": "24"
   },
   "packageManager": "pnpm@12.18.0+sha512.9d7882d5dc82147ecfc4e062aa34834e0ad0296710a1837a1115ae012127d36b7109e321ac1598a1dd0a65597681b1e99917e12ed0d749eae91187943363beb3",
+  "pelagoUpstreamOrcaVersion": "1.4.290",
   "reactDoctor": {
     "ignore": {
       "overrides": [

@@ -37,6 +37,7 @@ afterEach(() => {
 
 function seedEligible(): void {
   useAppStore.setState({
+    activeView: 'terminal',
     persistedUIReady: true,
     featureInteractions: BOARD_USED,
     workspaceBoardUsedBeforeLaunch: true
@@ -442,6 +443,7 @@ it('waits on a saved Tasks page and shows when Workspaces first becomes visible'
 
 it('never shows to a first-time user who opens the board and then remounts the sidebar', () => {
   useAppStore.setState({
+    activeView: 'terminal',
     persistedUIReady: true,
     featureInteractions: {},
     workspaceBoardUsedBeforeLaunch: false

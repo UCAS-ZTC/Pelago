@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag to build and publish (e.g. v0.0.1). Leave empty to use package.json version.'
+        description: 'Release tag to build and publish (e.g. v0.1.0). Leave empty to use package.json version.'
         required: false
         type: string
         default: ''
@@ -50,7 +50,7 @@ jobs:
           fi
 
           if [[ ! "${TAG}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::Invalid Pelago release tag '${TAG}'. Expected SemVer format: v<major>.<minor>.<patch> (e.g. v0.0.1)."
+            echo "::error::Invalid Pelago release tag '${TAG}'. Expected SemVer format: v<major>.<minor>.<patch> (e.g. v0.1.0)."
             exit 1
           fi
 
@@ -157,7 +157,7 @@ jobs:
               "- **Shared Bot Brain**: Host MCP & Google access inheritance with per-bot mute, live hot-reloading shared \`SOUL.md\` / \`MEMORY.md\` / skills pool." \
               "- **Hark-Style Live Interactive SVG Cards**: Real-time drill-down charts, KPI sparklines, and sortable tables updated directly by bots or zero-token event routes." \
               "- **Result-Driven Event Engine & Local Webhook**: Structured JSON return extraction, safe path-matching routes, \`\$manager\` / \`\$chief\` escalation, and \`127.0.0.1\` bearer-protected webhook." \
-              "- **5-in-1 Command Center & Full Chinese Localization**: Simplified & Traditional Chinese overlays with playbooks, building-block rule pickers, and quick prompt chips.")"
+              "- **4-Domain Minimal Rail, 7-Group Settings & Full Chinese Localization**: Home / Team / Code / Hub navigation rail, Simple / Pro / Zen progressive modes with 3-pill status bar, unified 3-step onboarding wizard, 7 one-click playbooks, and Simplified & Traditional Chinese overlays.")"
             gh release create "$TAG" --repo "${GITHUB_REPOSITORY}" --target "${GITHUB_SHA}" --title "Pelago ${TAG}" --notes "$NOTES"
           fi
 

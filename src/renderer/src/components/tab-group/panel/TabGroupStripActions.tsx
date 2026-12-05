@@ -4,6 +4,7 @@ import { getIndexedReposById } from '@/store/repos/repository-catalog-index'
 import { getRepoIdFromWorktreeId } from '../../../../../shared/worktree/id'
 import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../../../shared/workspace/identity/floating-workspace-id'
 import { cn } from '@/lib/class-names'
+import { usePelagoExperienceMode } from '@/app-shell/appearance/pelago-experience-mode-store'
 import { TabBarQuickCommandsButton } from '../../tab-bar/quick-commands/TabBarQuickCommandsButton'
 import { TabGroupPaneActionsMenu } from './TabGroupPaneActionsMenu'
 
@@ -30,6 +31,7 @@ export function TabGroupStripActions({
 }: TabGroupStripActionsProps): React.JSX.Element {
   const quickCommandsSlotRef = useRef<HTMLDivElement>(null)
   const [paneActionsOpen, setPaneActionsOpen] = useState(false)
+  const isSimpleMode = usePelagoExperienceMode() === 'simple'
   const repoCandidate =
     worktreeId === FLOATING_TERMINAL_WORKTREE_ID ? null : getRepoIdFromWorktreeId(worktreeId)
   const hasQuickCommandsTarget = useAppStore((state) =>
@@ -39,8 +41,12 @@ export function TabGroupStripActions({
   return (
     <div
       className={cn(
-        'group/strip-actions flex min-w-0 items-center gap-0.5 overflow-hidden pl-1.5 pr-0.5 transition-opacity duration-150',
-        !isFocused && 'opacity-50 hover:opacity-100 focus-within:opacity-100'
+        'group/strip-actions flex min-w-0 items-center gap-0.5 overflow-hidden pl-1.5 pr-0.5 transition-opacity duration-150 motion-reduce:transition-none',
+        !paneActionsOpen &&
+          (!isFocused
+            ? 'opacity-50 hover:opacity-100 focus-within:opacity-100 has-[[aria-expanded=true]]:opacity-100'
+            : isSimpleMode &&
+              'can-hover:opacity-75 can-hover:hover:opacity-100 can-hover:focus-within:opacity-100 can-hover:has-[[aria-expanded=true]]:opacity-100')
       )}
       style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
     >

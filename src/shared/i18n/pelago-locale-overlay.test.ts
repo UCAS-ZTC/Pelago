@@ -75,8 +75,31 @@ describe('applyPelagoLocaleOverlay', () => {
     )
   })
 
-  it('keeps plugin host compatibility anchored to upstream Orca base for v0.0.1 builds', () => {
+  it('keeps identical interpolation placeholders between Simplified and Traditional Chinese', () => {
+    const walk = (obj: Record<string, unknown>, prefix = '', out: Record<string, string> = {}) => {
+      for (const [k, v] of Object.entries(obj)) {
+        const full = prefix ? `${prefix}.${k}` : k
+        if (v && typeof v === 'object' && !Array.isArray(v)) {
+          walk(v as Record<string, unknown>, full, out)
+        } else {
+          out[full] = String(v)
+        }
+      }
+      return out
+    }
+    const placeholders = (text: string) =>
+      [...text.matchAll(/\{\{[^}]+\}\}/g)].map((m) => m[0]).toSorted()
+    const zhMap = walk(pelagoZh)
+    const zhtMap = walk(pelagoZhHant)
+    const mismatched = Object.keys(zhMap).filter(
+      (k) => placeholders(zhMap[k]).join(',') !== placeholders(zhtMap[k]).join(',')
+    )
+    expect(mismatched).toEqual([])
+  })
+
+  it('keeps plugin host compatibility anchored to upstream Orca base for 0.x Pelago builds', () => {
     expect(pluginHostVersion('0.0.1')).toBe(PELAGO_UPSTREAM_ORCA_VERSION)
+    expect(pluginHostVersion('0.1.0')).toBe(PELAGO_UPSTREAM_ORCA_VERSION)
   })
 
   it('is idempotent and ignores English locale', async () => {
