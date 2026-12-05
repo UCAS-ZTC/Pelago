@@ -46,7 +46,7 @@ function ShellWithHint({
 
 export const longLabelWithRail = defineFixture({
   width: 720,
-  render: () => <ShellWithHint railWidth={48} label={LONG_LABEL} />
+  render: () => <ShellWithHint railWidth={56} label={LONG_LABEL} />
 })
 
 export const longLabelNoRail = defineFixture({

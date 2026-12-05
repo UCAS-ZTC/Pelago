@@ -1,5 +1,5 @@
 // The one owner of "which computer runs this bot": bot code reaches a host only through these.
-import { useMemo } from 'react'
+import { useMemo, useSyncExternalStore } from 'react'
 import {
   LOCAL_EXECUTION_HOST_ID,
   parseRoutableExecutionHostId,
@@ -7,7 +7,7 @@ import {
 } from '../../../shared/execution-host/execution-host'
 import type { RuntimeClientTarget } from '../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
-import { readBotHostIds, readLiveBotHostIds } from './bot-catalog-snapshot'
+import { readBotHostIds, readLiveBotHostIds, subscribeToBotChanges } from './bot-catalog-snapshot'
 
 /** A bot as listed, stamped with the host that listed it. Ids are random per host, so never a bare id. */
 export type BotOnHost = { readonly hostId: ExecutionHostId }
@@ -91,6 +91,19 @@ export function isListedBotHost(hostId: ExecutionHostId): boolean {
 /** The listed bot hosts that can be called now, in sidebar order; a disconnected server is left out. */
 export function listBotHosts(): BotHost[] {
   return readLiveBotHostIds().map((hostId) => ({ hostId, target: botHostTarget(hostId) }))
+}
+
+/** Reactive hook subscribing to connected bot hosts so React Compiler never freezes host lists across connect/disconnect. */
+export function useLiveBotHosts(): BotHost[] {
+  const liveHostIds = useSyncExternalStore(
+    subscribeToBotChanges,
+    readLiveBotHostIds,
+    readLiveBotHostIds
+  )
+  return useMemo(
+    () => liveHostIds.map((hostId) => ({ hostId, target: botHostTarget(hostId) })),
+    [liveHostIds]
+  )
 }
 
 /**

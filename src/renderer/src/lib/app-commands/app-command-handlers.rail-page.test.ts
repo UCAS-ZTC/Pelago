@@ -98,15 +98,16 @@ it('on a rail page the list commands return to Workspaces with the list showing 
 })
 
 it('elsewhere the list commands keep their behavior', () => {
-  // Workspaces with the rail on, and a page with the rail off: Cmd+B toggles in place.
+  // Workspaces with Pelago's unified rail: Cmd+B toggles the workspace list in place.
   setUp(true, true)
   handlers().get('sidebar.left.toggle')?.()
   expect(useAppStore.getState()).toMatchObject({ activeView: 'terminal', sidebarOpen: false })
 
-  setUp(false, true)
+  // From a rail page (tasks), Cmd+B reveals the workspace list on terminal under the always-on rail.
+  setUp(true, true)
   useAppStore.getState().openTaskPage()
   handlers().get('sidebar.left.toggle')?.()
-  expect(useAppStore.getState()).toMatchObject({ activeView: 'tasks', sidebarOpen: false })
+  expect(useAppStore.getState()).toMatchObject({ activeView: 'terminal', sidebarOpen: true })
 
   // Settings: the board command is not claimed and fires nothing.
   setUp(true, true)

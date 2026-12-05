@@ -38,7 +38,7 @@ function RailShell({
   const help = useHelpMenuController(null, 'grouped')
   return (
     <div className="flex" style={{ height }}>
-      <div className="flex w-10 shrink-0 flex-col items-center justify-end border-r border-worktree-sidebar-border bg-worktree-sidebar pb-1">
+      <div className="flex w-14 shrink-0 flex-col items-center justify-end border-r border-worktree-sidebar-border bg-worktree-sidebar pb-1">
         <AppRailAccountMenu
           help={help}
           milestones={milestones}
@@ -136,7 +136,7 @@ function FullRail({ height }: { height: number }): React.JSX.Element {
   return (
     <div className="flex" style={{ height }}>
       {/* The app's left column is a fixed-width flex column; the rail fills its height. */}
-      <div className="flex w-10 shrink-0 flex-col">
+      <div className="flex w-14 shrink-0 flex-col">
         <AppRail listVisible />
       </div>
       <div className="flex-1 bg-background" />
@@ -161,7 +161,7 @@ function RailWithPage(): React.JSX.Element {
   const activeView = useAppStore((s) => s.activeView)
   return (
     <div className="flex" style={{ height: 640 }}>
-      <div className="flex w-10 shrink-0 flex-col">
+      <div className="flex w-14 shrink-0 flex-col">
         <AppRail listVisible />
       </div>
       <div data-fixture-active-view={activeView} className="flex min-w-0 flex-1 flex-col">

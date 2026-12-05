@@ -1,5 +1,5 @@
 // Typed renderer RPC client and live subscription hook for Hark-style bot dashboard cards.
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { Translate } from '@/i18n/use-translate'
 import { ownBotHost } from '@/lib/bot-hosts'
 import { onBotsChanged } from '@/lib/bots-changed-window-event'
@@ -90,13 +90,19 @@ export function useZtcCards(options?: {
   const [loading, setLoading] = useState(enabled)
   const [error, setError] = useState<string | null>(null)
   const seqRef = useRef(0)
+  const activeHostIdRef = useRef(hostId)
+  useLayoutEffect(() => {
+    activeHostIdRef.current = hostId
+  }, [hostId])
 
   const refresh = useCallback(async () => {
-    const seq = ++seqRef.current
-    if (!enabled) {
-      setLoading(false)
+    if (!enabled || activeHostIdRef.current !== hostId) {
+      if (!enabled) {
+        setLoading(false)
+      }
       return
     }
+    const seq = ++seqRef.current
     await runWithFinally(
       async () => {
         try {
@@ -108,25 +114,25 @@ export function useZtcCards(options?: {
             },
             target
           )
-          if (seq !== seqRef.current) {
+          if (seq !== seqRef.current || activeHostIdRef.current !== hostId) {
             return
           }
           setCards(result.cards)
           setError(null)
         } catch (err) {
-          if (seq !== seqRef.current) {
+          if (seq !== seqRef.current || activeHostIdRef.current !== hostId) {
             return
           }
           setError(err instanceof Error ? err.message : 'Failed to load dashboard cards.')
         }
       },
       () => {
-        if (seq === seqRef.current) {
+        if (seq === seqRef.current && activeHostIdRef.current === hostId) {
           setLoading(false)
         }
       }
     )
-  }, [botId, enabled, includeShared, tag, target])
+  }, [botId, enabled, hostId, includeShared, tag, target])
 
   useEffect(() => {
     void refresh()

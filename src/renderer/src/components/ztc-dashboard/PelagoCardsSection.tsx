@@ -1,5 +1,5 @@
-// Cards & Pulse tab content rendered inside the Pelago Command Center.
-import { Compass, LayoutDashboard, Sparkles } from 'lucide-react'
+// Prime-fold Live Cards & Starter Actions section for Pelago Home.
+import { Compass, Crown, LayoutDashboard, Sparkles, Zap } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import type { ZtcDashboardSection } from '@/store/slices/ui/ui-slice-contract-core'
@@ -8,8 +8,6 @@ import {
   ZTC_CARD_SHARED_OWNER_ID,
   type ZtcCardRecord
 } from '../../../../shared/ztc-cards/ztc-card-types'
-import type { ZtcEventEnvelope, ZtcEventRule } from '../../../../shared/ztc-events/ztc-event-types'
-import { PelagoSystemPulseCard } from './PelagoSystemPulseCard'
 import type { ActiveDrillDown } from './ZtcCardDrillDownView'
 import { ZtcCardItem } from './ZtcCardItem'
 import { ZtcLiveOverviewGrid } from './ZtcLiveSummaryBlocks'
@@ -22,7 +20,6 @@ function cardGridSpanClass(span: ZtcCardRecord['span']): string {
 export function PelagoCardsSection({
   hostId,
   target,
-  botCount,
   botNameById,
   ownerFilter,
   showOverview,
@@ -30,17 +27,13 @@ export function PelagoCardsSection({
   filteredCards,
   error,
   seedingDemo,
-  rules,
-  events,
   onNavigateSection,
   onRefreshCards,
-  onRefreshEvents,
   onSeedDemo,
   onSelectDrillDown
 }: {
   hostId: ExecutionHostId
   target: ZtcCardsRuntimeTarget
-  botCount: number
   botNameById: ReadonlyMap<string, string>
   ownerFilter: string
   showOverview: boolean
@@ -48,11 +41,8 @@ export function PelagoCardsSection({
   filteredCards: readonly ZtcCardRecord[]
   error: string | null
   seedingDemo: boolean
-  rules: readonly ZtcEventRule[]
-  events: readonly ZtcEventEnvelope[]
   onNavigateSection: (section: ZtcDashboardSection) => void
   onRefreshCards: () => Promise<void>
-  onRefreshEvents: () => Promise<void>
   onSeedDemo: () => void
   onSelectDrillDown: (active: ActiveDrillDown) => void
 }): React.JSX.Element {
@@ -72,24 +62,104 @@ export function PelagoCardsSection({
         </div>
       ) : null}
 
-      <PelagoSystemPulseCard
-        target={target}
-        botCount={botCount}
-        rules={rules}
-        events={events}
-        onNavigateSection={onNavigateSection}
-        onEventsChanged={onRefreshEvents}
-        onSelectDrillDown={(drillDown) =>
-          onSelectDrillDown({
-            card: {
-              cardId: 'pelago-system-pulse',
-              ownerBotId: ZTC_CARD_SHARED_OWNER_ID,
-              title: t('ztc.commandCenter.pulse.title', 'Live Host Pulse')
-            },
-            drillDown
-          })
-        }
-      />
+      {filteredCards.length === 0 ? (
+        cards.length === 0 ? (
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+            <div className="flex flex-col justify-between gap-3 rounded-xl border border-border bg-card p-4 shadow-xs">
+              <div className="flex flex-col gap-1.5">
+                <div className="flex items-center gap-2 text-sm font-medium text-foreground">
+                  <Sparkles className="size-4 text-primary" />
+                  <span>{t('ztc.home.starter.demoTitle', 'Try an Interactive Live Card')}</span>
+                </div>
+                <p className="text-xs leading-relaxed text-muted-foreground">
+                  {t(
+                    'ztc.home.starter.demoDesc',
+                    'Load a sample SVG chart & KPI card to experience click-to-drill-down reports right here.'
+                  )}
+                </p>
+              </div>
+              <Button size="sm" disabled={seedingDemo} onClick={onSeedDemo} className="w-fit">
+                <Sparkles className="size-3.5" />
+                <span>
+                  {t('ztc.commandCenter.loadInteractiveDemo', 'Load Interactive Demo Card')}
+                </span>
+              </Button>
+            </div>
+
+            <div className="flex flex-col justify-between gap-3 rounded-xl border border-border bg-card p-4 shadow-xs">
+              <div className="flex flex-col gap-1.5">
+                <div className="flex items-center gap-2 text-sm font-medium text-foreground">
+                  <Crown className="size-4 text-ztc-chart-3" />
+                  <span>{t('ztc.home.starter.orgTitle', 'Set Up Chief & Bot Hierarchy')}</span>
+                </div>
+                <p className="text-xs leading-relaxed text-muted-foreground">
+                  {t(
+                    'ztc.home.starter.orgDesc',
+                    'Assign a Chief of Staff, pick governance boundary Mode A/B/C, and enable zero-token supervision.'
+                  )}
+                </p>
+              </div>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => onNavigateSection('org')}
+                className="w-fit"
+              >
+                <Crown className="size-3.5" />
+                <span>{t('ztc.home.starter.orgBtn', 'Open Team & Org')}</span>
+              </Button>
+            </div>
+
+            <div className="flex flex-col justify-between gap-3 rounded-xl border border-border bg-card p-4 shadow-xs">
+              <div className="flex flex-col gap-1.5">
+                <div className="flex items-center gap-2 text-sm font-medium text-foreground">
+                  <Compass className="size-4 text-ztc-chart-2" />
+                  <span>
+                    {t('ztc.home.starter.playbooksTitle', '1-Click Automation Playbooks')}
+                  </span>
+                </div>
+                <p className="text-xs leading-relaxed text-muted-foreground">
+                  {t(
+                    'ztc.home.starter.playbooksDesc',
+                    'Install ready-made return-value routing, failure escalation, and shared memory workflows.'
+                  )}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <Button size="sm" variant="outline" onClick={() => onNavigateSection('guide')}>
+                  <Compass className="size-3.5" />
+                  <span>{t('ztc.commandCenter.goToGuide', 'Explore 7 Playbooks')}</span>
+                </Button>
+                <Button size="sm" variant="ghost" onClick={() => onNavigateSection('events')}>
+                  <Zap className="size-3.5" />
+                  <span>{t('ztc.home.starter.eventsBtn', 'Events')}</span>
+                </Button>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border py-10 text-center">
+            <LayoutDashboard className="size-7 text-muted-foreground/60" />
+            <div className="text-sm font-medium text-foreground">
+              {t('ztc.commandCenter.emptyFilteredTitle', 'No cards match your filter')}
+            </div>
+          </div>
+        )
+      ) : (
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+          {filteredCards.map((card) => (
+            <div key={`${card.ownerBotId}:${card.cardId}`} className={cardGridSpanClass(card.span)}>
+              <ZtcCardItem
+                card={card}
+                ownerLabel={botNameById.get(card.ownerBotId) ?? card.ownerBotId}
+                target={target}
+                onSelectDrillDown={(drillDown) => onSelectDrillDown({ card, drillDown })}
+                onChanged={() => void onRefreshCards()}
+              />
+            </div>
+          ))}
+        </div>
+      )}
 
       {showOverview ? (
         <ZtcLiveOverviewGrid
@@ -112,53 +182,6 @@ export function PelagoCardsSection({
           }
         />
       ) : null}
-
-      {filteredCards.length === 0 ? (
-        <div className="flex flex-col items-center justify-center gap-3 rounded-lg border border-dashed border-border py-10 text-center">
-          <LayoutDashboard className="size-8 text-muted-foreground/60" />
-          <div className="flex flex-col gap-1">
-            <div className="text-sm font-medium text-foreground">
-              {cards.length === 0
-                ? t('ztc.commandCenter.emptyTitle', 'No live bot cards yet')
-                : t('ztc.commandCenter.emptyFilteredTitle', 'No cards match your filter')}
-            </div>
-            <div className="max-w-md text-xs text-muted-foreground">
-              {t(
-                'ztc.commandCenter.emptyDesc',
-                'Load the interactive demo below or ask any bot to publish a live chart, metric, or table card.'
-              )}
-            </div>
-          </div>
-          {cards.length === 0 ? (
-            <div className="flex flex-wrap items-center justify-center gap-2">
-              <Button size="sm" disabled={seedingDemo} onClick={onSeedDemo}>
-                <Sparkles className="size-3.5" />
-                <span>
-                  {t('ztc.commandCenter.loadInteractiveDemo', 'Load Interactive Demo Card')}
-                </span>
-              </Button>
-              <Button size="sm" variant="outline" onClick={() => onNavigateSection('guide')}>
-                <Compass className="size-3.5" />
-                <span>{t('ztc.commandCenter.goToGuide', 'Explore 6 Playbooks')}</span>
-              </Button>
-            </div>
-          ) : null}
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {filteredCards.map((card) => (
-            <div key={`${card.ownerBotId}:${card.cardId}`} className={cardGridSpanClass(card.span)}>
-              <ZtcCardItem
-                card={card}
-                ownerLabel={botNameById.get(card.ownerBotId) ?? card.ownerBotId}
-                target={target}
-                onSelectDrillDown={(drillDown) => onSelectDrillDown({ card, drillDown })}
-                onChanged={() => void onRefreshCards()}
-              />
-            </div>
-          ))}
-        </div>
-      )}
     </>
   )
 }

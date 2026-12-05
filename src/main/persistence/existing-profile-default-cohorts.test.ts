@@ -52,15 +52,15 @@ describe('existing-profile default cohorts', () => {
     workspaceSession: {}
   })
 
-  it('starts App rail and the sidebar Mobile item off for a new profile, across restart, and keeps an opt-in', async () => {
+  it('starts App rail on and the sidebar Mobile item off for a new profile, across restart, and keeps saved choices', async () => {
     const store = createStore()
-    expect(store.getSettings().experimentalAppRail).toBe(false)
+    expect(store.getSettings().experimentalAppRail).toBe(true)
     expect(store.getSettings().showMobileButton).toBe(false)
     await store.flushAsync()
     await closeTestStores()
 
     const reopened = createStore()
-    expect(reopened.getSettings().experimentalAppRail).toBe(false)
+    expect(reopened.getSettings().experimentalAppRail).toBe(true)
     expect(reopened.getSettings().showMobileButton).toBe(false)
     reopened.updateSettings({ experimentalAppRail: true, showMobileButton: true })
     await reopened.flushAsync()
@@ -110,7 +110,7 @@ describe('existing-profile default cohorts', () => {
         }
       }
     })
-    expect(createStore().getSettings().experimentalAppRail).toBe(false)
+    expect(createStore().getSettings().experimentalAppRail).toBe(true)
   })
 
   it('keeps the sidebar Mobile item shown for an existing profile without a choice and keeps a saved choice', async () => {
