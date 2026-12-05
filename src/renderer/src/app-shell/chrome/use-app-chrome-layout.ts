@@ -73,9 +73,8 @@ export function useAppChromeLayout() {
   const creationLayoutActive = useAppStore(selectWorktreeCreationSurfaceShown)
   const workspaceChromeActive =
     activeView === 'terminal' && hasActiveWorktree && !creationLayoutActive
-  // Activity/Space own full pages and hide the workspace sidebar.
-  const showSidebar =
-    activeView !== 'settings' && activeView !== 'activity' && activeView !== 'space'
+  // Settings/Activity own full pages; Space uses selectRailPageHidesWorkspaceList so the sidebar stays mounted at w-0.
+  const showSidebar = activeView !== 'settings' && activeView !== 'activity'
   // Tasks/Landing keep sidebar-width chrome when open; creation suppresses stacked chrome.
   const stackedSidebarOpen =
     !workspaceChromeActive && !creationLayoutActive && showSidebar && sidebarOpen

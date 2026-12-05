@@ -1,31 +1,35 @@
-// Compact Pelago readiness bar surfacing live Bot, Chief/Org, Host MCP, Google, and Event Rule status at a glance.
-import { Bot as BotIcon, Compass, Crown, Globe, Plug, Sparkles, Zap } from 'lucide-react'
+// Single quiet horizontal status strip merging host readiness & live event counts on Pelago Home.
+import { useState } from 'react'
+import { Bot as BotIcon, Crown, Globe, Play, Plug, Sparkles, Zap } from 'lucide-react'
+import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useGoogleHost } from '@/components/bots/google/google-connect-client'
 import { useTranslate } from '@/i18n/use-translate'
+import { runWithFinally } from '@/lib/run-with-finally'
 import { useAppStore } from '@/store/index'
 import type { ZtcDashboardSection } from '@/store/slices/ui/ui-slice-contract-core'
 import { openMcpServersSettings } from '../settings/navigation/open-mcp-servers-settings'
 import { useMcpServers, useStableMcpTarget } from '../settings/mcp-servers/use-mcp-servers'
+import { emitZtcEvent } from '../ztc-events/ztc-events-client'
 import type { ZtcCardsRuntimeTarget } from './ztc-cards-client'
 
-export function PelagoReadinessBar({
+export function PelagoSystemStatusStrip({
   target,
-  activeSection,
   botCount,
   chiefName,
   pendingApprovalCount,
   activeRuleCount,
+  recentEventCount,
   onNavigateSection,
   onOpenWelcome
 }: {
   target: ZtcCardsRuntimeTarget
-  activeSection?: ZtcDashboardSection
   botCount: number
-  chiefName?: string | null
-  pendingApprovalCount?: number
+  chiefName: string | null
+  pendingApprovalCount: number
   activeRuleCount: number
+  recentEventCount: number
   onNavigateSection: (section: ZtcDashboardSection) => void
   onOpenWelcome: () => void
 }): React.JSX.Element {
@@ -33,6 +37,7 @@ export function PelagoReadinessBar({
   const stableTarget = useStableMcpTarget(target)
   const { list: mcpList } = useMcpServers(stableTarget)
   const google = useGoogleHost(stableTarget)
+  const [emitting, setEmitting] = useState(false)
 
   const mcpLoading = mcpList === null
   const mcpCount = mcpList?.servers.length ?? 0
@@ -45,9 +50,37 @@ export function PelagoReadinessBar({
     openSettingsPage()
   }
 
+  const sendTestEvent = async () => {
+    setEmitting(true)
+    await runWithFinally(
+      async () => {
+        try {
+          await emitZtcEvent(
+            {
+              type: 'custom.pelago.pulse_ping',
+              subject: 'pelago-home',
+              payload: { result: { ok: true, score: 96, source: 'home-status-strip' } }
+            },
+            stableTarget
+          )
+          toast.success(
+            t('ztc.commandCenter.pulse.testEmitted', 'Test event emitted to the live stream.')
+          )
+        } catch (err) {
+          toast.error(
+            err instanceof Error
+              ? err.message
+              : t('ztc.commandCenter.pulse.testEmitFailed', 'Failed to emit test event.')
+          )
+        }
+      },
+      () => setEmitting(false)
+    )
+  }
+
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-muted/25 px-3 py-2">
-      <div className="flex flex-wrap items-center gap-1.5">
+    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-muted/20 px-3 py-1.5">
+      <div className="flex flex-wrap items-center gap-1">
         <Button size="xs" variant="ghost" onClick={() => onNavigateSection('org')}>
           <Crown
             className={chiefName ? 'size-3.5 text-ztc-chart-3' : 'size-3.5 text-muted-foreground'}
@@ -57,16 +90,18 @@ export function PelagoReadinessBar({
               ? t('ztc.commandCenter.readiness.chiefReady', 'Chief: {{name}}', { name: chiefName })
               : t('ztc.commandCenter.readiness.assignChief', 'Assign Chief')}
           </span>
-          {pendingApprovalCount && pendingApprovalCount > 0 ? (
+          {pendingApprovalCount > 0 ? (
             <Badge variant="default">{pendingApprovalCount}</Badge>
           ) : null}
         </Button>
+
         <Button size="xs" variant="ghost" onClick={() => onNavigateSection('shared')}>
           <BotIcon className="size-3.5 text-primary" />
           <span>
             {t('ztc.commandCenter.readiness.bots', '{{count}} Bots', { count: botCount })}
           </span>
         </Button>
+
         <Button size="xs" variant="ghost" onClick={() => openMcpServersSettings(stableTarget)}>
           <Plug
             className={mcpLoading ? 'size-3.5 text-muted-foreground' : 'size-3.5 text-ztc-chart-2'}
@@ -79,6 +114,7 @@ export function PelagoReadinessBar({
                 })}
           </span>
         </Button>
+
         <Button size="xs" variant="ghost" onClick={openBotSettings}>
           <Globe
             className={googleReady ? 'size-3.5 text-ztc-chart-2' : 'size-3.5 text-muted-foreground'}
@@ -91,27 +127,27 @@ export function PelagoReadinessBar({
                 : t('ztc.commandCenter.readiness.googleUnconfigured', 'Google Not Connected')}
           </span>
         </Button>
+
         <Button size="xs" variant="ghost" onClick={() => onNavigateSection('events')}>
           <Zap className="size-3.5 text-ztc-chart-3" />
           <span>
-            {t('ztc.commandCenter.readiness.rulesActive', '{{count}} Active Rules', {
-              count: activeRuleCount
+            {t('ztc.home.status.rulesAndEvents', '{{rules}} Rules · {{events}} Recent Events', {
+              rules: activeRuleCount,
+              events: recentEventCount
             })}
           </span>
         </Button>
       </div>
 
-      <div className="flex items-center gap-1.5">
-        <Button size="xs" variant="outline" onClick={onOpenWelcome}>
-          <Sparkles className="size-3.5" />
+      <div className="flex items-center gap-1">
+        <Button size="xs" variant="ghost" disabled={emitting} onClick={() => void sendTestEvent()}>
+          <Play className="size-3" />
+          <span>{t('ztc.commandCenter.pulse.emitTest', 'Send Test Event')}</span>
+        </Button>
+        <Button size="xs" variant="ghost" onClick={onOpenWelcome}>
+          <Sparkles className="size-3" />
           <span>{t('ztc.commandCenter.guide.replayWelcome', 'Welcome Tour')}</span>
         </Button>
-        {activeSection !== 'guide' ? (
-          <Button size="xs" variant="secondary" onClick={() => onNavigateSection('guide')}>
-            <Compass className="size-3.5" />
-            <span>{t('ztc.commandCenter.readiness.openGuide', 'Quick Start')}</span>
-          </Button>
-        ) : null}
       </div>
     </div>
   )

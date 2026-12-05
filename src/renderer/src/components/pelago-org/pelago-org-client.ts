@@ -1,5 +1,5 @@
 // Typed renderer RPC client and live subscription hook for Pelago Org Tree, Governance, and Delegations.
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useTranslate } from '@/i18n/use-translate'
 import { ownBotHost } from '@/lib/bot-hosts'
 import { onBotsChanged } from '@/lib/bots-changed-window-event'
@@ -104,6 +104,7 @@ export function actOnPelagoDelegationRpc(
 export function usePelagoOrgState(options?: {
   hostId?: ExecutionHostId
   target?: PelagoOrgRpcTarget
+  enabled?: boolean
 }): {
   state: PelagoOrgStateSnapshot | null
   loading: boolean
@@ -112,6 +113,7 @@ export function usePelagoOrgState(options?: {
 } {
   const t = useTranslate()
   const hostId = options?.hostId ?? ownBotHost().hostId
+  const enabled = options?.enabled !== false
   const rawTarget = options?.target ?? defaultTarget()
   const envId = rawTarget.kind === 'environment' ? rawTarget.environmentId : null
   const target = useMemo<PelagoOrgRpcTarget>(
@@ -119,23 +121,33 @@ export function usePelagoOrgState(options?: {
     [envId]
   )
   const [state, setState] = useState<PelagoOrgStateSnapshot | null>(null)
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(enabled)
   const [error, setError] = useState<string | null>(null)
   const seqRef = useRef(0)
+  const activeHostIdRef = useRef(hostId)
+  useLayoutEffect(() => {
+    activeHostIdRef.current = hostId
+  }, [hostId])
 
   const refresh = useCallback(async () => {
+    if (!enabled || activeHostIdRef.current !== hostId) {
+      if (!enabled) {
+        setLoading(false)
+      }
+      return
+    }
     const seq = ++seqRef.current
     await runWithFinally(
       async () => {
         try {
           const next = await fetchPelagoOrgState(target)
-          if (seq !== seqRef.current) {
+          if (seq !== seqRef.current || activeHostIdRef.current !== hostId) {
             return
           }
           setState(next)
           setError(null)
         } catch (err) {
-          if (seq !== seqRef.current) {
+          if (seq !== seqRef.current || activeHostIdRef.current !== hostId) {
             return
           }
           const rawMsg = err instanceof Error ? err.message : ''
@@ -149,21 +161,26 @@ export function usePelagoOrgState(options?: {
         }
       },
       () => {
-        if (seq === seqRef.current) {
+        if (seq === seqRef.current && activeHostIdRef.current === hostId) {
           setLoading(false)
         }
       }
     )
-  }, [t, target])
+  }, [enabled, hostId, t, target])
 
   useEffect(() => {
+    if (!enabled) {
+      seqRef.current += 1
+      setLoading(false)
+      return undefined
+    }
     // Clear previous host's snapshot immediately when switching execution hosts.
     setState(null)
     setError(null)
     setLoading(true)
     void refresh()
     return onBotsChanged(() => void refresh(), hostId, { kinds: ['bot', 'org', 'events'] })
-  }, [hostId, refresh])
+  }, [enabled, hostId, refresh])
 
   return { state, loading, error, refresh }
 }

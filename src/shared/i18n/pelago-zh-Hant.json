@@ -14,6 +14,10 @@
   },
   "auto": {
     "components": {
+      "Landing": {
+        "520304a067": "Pelago 圖示",
+        "6ca6ff404e": "PELAGO"
+      },
       "settings": {
         "GeneralUpdateSettingsSection": {
           "ceb579abaf": "檢查應用程式更新並安裝最新的 Pelago 版本。"
@@ -101,6 +105,9 @@
         "chartUnit": "次",
         "noEventsYet": "目前還沒有歷史事件，點上方「發送一條測試事件」或前往「玩法與上手」一鍵裝配情境即可看到即時跳動。",
         "emitSample": "發送一條測試事件",
+        "emitTest": "發送測試事件",
+        "testEmitted": "測試事件已發送到即時事件流。",
+        "testEmitFailed": "發送測試事件失敗。",
         "openSharedHub": "開啟團隊共享中心",
         "openEventsTab": "設定事件聯動"
       },
@@ -696,6 +703,7 @@
         "autoCaptured": "靜默自動收割",
         "detailsToggle": "詳情",
         "accept": "驗收結單",
+        "acceptedToast": "委派任務已驗收結單。",
         "rework": "打回返工",
         "reworkTitle": "打回返工（第 {{next}}/{{max}} 輪）",
         "reworkPlaceholder": "寫明需要返工修改的要點或未通過的驗收條件…",
@@ -729,6 +737,128 @@
           "canceled": "已中止"
         }
       }
+    },
+    "rail": {
+      "home": "總控",
+      "homeFull": "Pelago 總控台與收件匣",
+      "team": "團隊",
+      "teamFull": "Bot 團隊、組織架構與共享大腦",
+      "code": "工程",
+      "codeFull": "程式碼工程與工作區",
+      "hub": "擴充",
+      "hubFull": "擴充 — 自動化、事件聯動、技能與外掛",
+      "devices": "裝置",
+      "devicesFull": "裝置與遠端主機",
+      "settings": "設定",
+      "devicesMenu": {
+        "mobile": "手機伴侶配對",
+        "diskSpace": "工作區磁碟空間",
+        "remoteServers": "遠端伺服器",
+        "sshHosts": "SSH 主機"
+      }
+    },
+    "home": {
+      "title": "總控台",
+      "askChief": {
+        "chipSummary": "彙總各 Bot 今日進展，並標出目前阻塞項目。",
+        "chipEventRule": "設定一條事件規則：任意下級任務失敗時立刻通知你。",
+        "chipSharedSoul": "檢查團隊共享指令並給出一致性最佳化建議。",
+        "defaultTaskTitle": "主人指令",
+        "dispatchSuccess": "已向幕僚長「{{name}}」派單，並開啟零 Token 事件驅動監管。",
+        "openChatFailed": "暫時無法開啟「{{name}}」的對話視窗。",
+        "submitFailed": "向幕僚長發送指令失敗。",
+        "noChiefTitle": "尚未指定幕僚長",
+        "noChiefDesc": "指定一位幕僚長後，可直接在此以自然語言統籌多 Bot、修改團隊共享設定並派發受監管任務。",
+        "assignChiefBtn": "去指定幕僚長",
+        "browseTemplates": "瀏覽 Bot 範本",
+        "quickJump": "快速跳轉",
+        "heading": "直連幕僚長 · {{name}}",
+        "modeChat": "對話",
+        "modeDispatch": "事件監管派單",
+        "dispatchPlaceholder": "向「{{name}}」派發正式目標（自動收割回報與異常冒泡）…",
+        "chatPlaceholder": "以自然語言吩咐「{{name}}」統籌 Bot、調整事件規則或修改共享中心…",
+        "inputAria": "向幕僚長下達自然語言指令",
+        "sendDispatch": "立即派單",
+        "sendChat": "發給幕僚長"
+      },
+      "inbox": {
+        "allClear": "全部暢通 · 目前沒有需要你審批、驗收或回覆的事項。",
+        "zeroPending": "0 項待處理",
+        "title": "待我處理",
+        "keyboardHint": "↑/↓ 選擇 · Enter 處理",
+        "filterAll": "全部",
+        "filterAllCount": "全部 ({{count}})",
+        "filterGov": "審批與委派",
+        "filterGovCount": "審批與委派 ({{count}})",
+        "filterBot": "Bot 提問",
+        "filterBotCount": "Bot 提問 ({{count}})",
+        "filterAgent": "編碼 Agent",
+        "filterAgentCount": "編碼 Agent ({{count}})",
+        "inspect": "檢視詳情",
+        "openSession": "切到會話",
+        "openSessionFailed": "無法跳轉到該編碼會話，可能已關閉。",
+        "openBot": "開啟 Bot",
+        "reviewAccess": "審核存取申請"
+      },
+      "status": {
+        "rulesAndEvents": "{{rules}} 條規則 · {{events}} 筆近期事件"
+      },
+      "starter": {
+        "demoTitle": "體驗即時互動態勢卡片",
+        "demoDesc": "一鍵載入可點擊下鑽的 SVG 折線圖、KPI 指標與表格範例卡，直觀感受 Bot 即時面板。",
+        "orgTitle": "建置層級 Bot 團隊",
+        "orgDesc": "指定幕僚長與回報層級，切換 Mode A/B/C 治理邊界，開啟零 Token 事件驅動監管。",
+        "orgBtn": "進入團隊與組織",
+        "playbooksTitle": "一鍵裝配常用玩法",
+        "playbooksDesc": "內建 7 套開箱即用的回傳值聯動、失敗自動升級、共享記憶與團隊協同場景。",
+        "eventsBtn": "事件聯動"
+      }
+    },
+    "team": {
+      "title": "團隊與組織治理"
+    },
+    "code": {
+      "tabs": {
+        "workbench": "返回工作台",
+        "externalTasks": "外部任務",
+        "artifacts": "產出物"
+      }
+    },
+    "hub": {
+      "eventsTitle": "事件聯動與本機 Webhook",
+      "tabs": {
+        "events": "事件聯動",
+        "schedules": "定時例程",
+        "skills": "技能",
+        "plugins": "外掛",
+        "mcpLink": "MCP 與外部整合"
+      }
+    },
+    "cmdJ": {
+      "openHomeTitle": "開啟 Pelago 總控台",
+      "openHomeDesc": "直連幕僚長、處理跨全站待辦收件匣並檢視即時態勢卡片。",
+      "openTeamOrgTitle": "開啟團隊架構與治理",
+      "openTeamOrgDesc": "管理組織樹、Mode A/B/C 策略、審批提案、回滾稽核與委派監管。",
+      "openSharedBrainTitle": "開啟團隊共享大腦",
+      "openSharedBrainDesc": "維護全域共享指令 SOUL.md、共享記憶、技能池與 MCP 預設繼承。",
+      "openPlaybooksTitle": "開啟團隊玩法與上手指南",
+      "openPlaybooksDesc": "一鍵裝配多 Bot 協同、事件路由與共享記憶等開箱玩法。",
+      "openEventsTitle": "開啟事件聯動與本機 Webhook",
+      "openEventsDesc": "設定回傳值路由規則、本機迴圈 Webhook 與事件因果追蹤。",
+      "openSchedulesTitle": "開啟定時例程",
+      "openSchedulesDesc": "建立並管理週期性定時執行的 Agent 自動化例程。",
+      "openSkillsTitle": "開啟技能庫",
+      "openSkillsDesc": "瀏覽、編輯並在 Agent 與 Bot 之間共享可重複使用技能。",
+      "openPluginsTitle": "開啟外掛管理",
+      "openPluginsDesc": "管理已安裝的外掛與宣告式擴充能力。",
+      "openTasksTitle": "開啟外部任務（Issues & PRs）",
+      "openTasksDesc": "檢視 GitHub、GitLab、Linear 與 Jira 議題及拉取請求。",
+      "openArtifactsTitle": "開啟產出物",
+      "openArtifactsDesc": "瀏覽各工作區產生的報告、檔案與交付物。",
+      "openMobileTitle": "開啟手機伴侶配對",
+      "openMobileDesc": "配對並連線 Pelago 手機伴侶用戶端。",
+      "openDiskSpaceTitle": "開啟工作區磁碟空間管理",
+      "openDiskSpaceDesc": "檢視並清理工作區與 Git Worktree 佔用的磁碟空間。"
     }
   }
 }

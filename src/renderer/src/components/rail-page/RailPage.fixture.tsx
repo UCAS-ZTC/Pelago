@@ -34,7 +34,7 @@ function TemplateFrame({ rows, notice }: { rows: number; notice?: boolean }): Re
   const inputRef = useRef<HTMLInputElement>(null)
   return (
     <div className="flex h-[560px] bg-worktree-sidebar">
-      <div className="w-10 shrink-0 border-r border-worktree-sidebar-border" />
+      <div className="w-14 shrink-0 border-r border-worktree-sidebar-border" />
       <RailPage>
         <RailPageHeader
           title="Example page"

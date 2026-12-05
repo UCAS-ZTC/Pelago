@@ -1,5 +1,5 @@
 // Typed renderer RPC client and live subscription hook for the ZTC Result-Driven Event Engine.
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useTranslate } from '@/i18n/use-translate'
 import { ownBotHost } from '@/lib/bot-hosts'
 import { onBotsChanged } from '@/lib/bots-changed-window-event'
@@ -94,6 +94,7 @@ export function configureZtcWebhook(
 export function useZtcEventsData(options?: {
   hostId?: ExecutionHostId
   target?: ZtcEventsRpcTarget
+  enabled?: boolean
 }): {
   rules: ZtcEventRule[]
   events: ZtcEventEnvelope[]
@@ -104,6 +105,7 @@ export function useZtcEventsData(options?: {
 } {
   const t = useTranslate()
   const hostId = options?.hostId ?? ownBotHost().hostId
+  const enabled = options?.enabled !== false
   const rawTarget = options?.target ?? defaultTarget()
   const envId = rawTarget.kind === 'environment' ? rawTarget.environmentId : null
   const target = useMemo<ZtcEventsRpcTarget>(
@@ -113,11 +115,21 @@ export function useZtcEventsData(options?: {
   const [rules, setRules] = useState<ZtcEventRule[]>([])
   const [events, setEvents] = useState<ZtcEventEnvelope[]>([])
   const [webhook, setWebhook] = useState<ZtcLocalWebhookStatus | null>(null)
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(enabled)
   const [error, setError] = useState<string | null>(null)
   const seqRef = useRef(0)
+  const activeHostIdRef = useRef(hostId)
+  useLayoutEffect(() => {
+    activeHostIdRef.current = hostId
+  }, [hostId])
 
   const refresh = useCallback(async () => {
+    if (!enabled || activeHostIdRef.current !== hostId) {
+      if (!enabled) {
+        setLoading(false)
+      }
+      return
+    }
     const seq = ++seqRef.current
     await runWithFinally(
       async () => {
@@ -127,7 +139,7 @@ export function useZtcEventsData(options?: {
             listZtcEventLog({ limit: 50 }, target),
             getZtcWebhookStatus(false, target)
           ])
-          if (seq !== seqRef.current) {
+          if (seq !== seqRef.current || activeHostIdRef.current !== hostId) {
             return
           }
           setRules(rulesRes.rules)
@@ -135,7 +147,7 @@ export function useZtcEventsData(options?: {
           setWebhook(webhookRes.webhook)
           setError(null)
         } catch (err) {
-          if (seq !== seqRef.current) {
+          if (seq !== seqRef.current || activeHostIdRef.current !== hostId) {
             return
           }
           setError(
@@ -146,17 +158,22 @@ export function useZtcEventsData(options?: {
         }
       },
       () => {
-        if (seq === seqRef.current) {
+        if (seq === seqRef.current && activeHostIdRef.current === hostId) {
           setLoading(false)
         }
       }
     )
-  }, [t, target])
+  }, [enabled, hostId, t, target])
 
   useEffect(() => {
+    if (!enabled) {
+      seqRef.current += 1
+      setLoading(false)
+      return undefined
+    }
     void refresh()
     return onBotsChanged(() => void refresh(), hostId, { kinds: ['events'] })
-  }, [hostId, refresh])
+  }, [enabled, hostId, refresh])
 
   return { rules, events, webhook, loading, error, refresh }
 }

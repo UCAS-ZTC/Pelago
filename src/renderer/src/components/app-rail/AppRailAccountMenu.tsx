@@ -70,7 +70,7 @@ export function AppRailAccountMenu({
   const signedIn = useAppStore((s) => s.orcaProfileAuthStatus?.state === 'connected')
   // A stable store reference, so the rail re-renders only when the auth status changes.
   const cloud = useAppStore((s) => s.orcaProfileAuthStatus?.cloud)
-  const fallbackName = t('auto.components.settings.orcaAccount.account', 'Orca account')
+  const fallbackName = t('auto.components.settings.orcaAccount.account', 'Pelago account')
   const account = useMemo(
     () => (signedIn ? appRailAccount(cloud, fallbackName) : null),
     [signedIn, cloud, fallbackName]
@@ -90,7 +90,9 @@ export function AppRailAccountMenu({
   const [signingOut, setSigningOut] = useState(false)
 
   const settingsLabel = t('auto.components.sidebar.SidebarSettingsHelpMenu.a428c25998', 'Settings')
-  const label = account ? t('appRail.account', 'Account') : settingsLabel
+  const accountLabel = t('appRail.account', 'Account')
+  const shortLabel = account ? accountLabel : t('ztc.rail.settings', 'Settings')
+  const label = account ? accountLabel : settingsLabel
 
   const confirmSignOut = async (): Promise<void> => {
     if (signingOut) {
@@ -141,9 +143,11 @@ export function AppRailAccountMenu({
                 ref={triggerRef}
                 itemId="account"
                 label={label}
+                shortLabel={shortLabel}
                 // Setup progress shows as the menu's Milestones row; screen readers also hear it on the button.
                 aria-describedby={milestones ? setupDescriptionId : undefined}
                 active={settingsActive}
+                isMenuTrigger
                 tile={!account}
                 className={account ? 'group' : undefined}
                 tabStop={tabStop}

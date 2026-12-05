@@ -1,5 +1,5 @@
-// Section navigation tabs bar for the Pelago Command Center.
-import { Compass, GitBranch, Layers, LayoutDashboard, Zap } from 'lucide-react'
+// Team domain 3-tab navigation bar (Org & Governance / Shared Brain / Playbooks & Templates).
+import { Compass, GitBranch, Layers } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
@@ -19,14 +19,6 @@ export function PelagoSectionTabsBar({
     <div className="flex flex-wrap items-center gap-1">
       <Button
         size="toolbar"
-        variant={section === 'cards' ? 'secondary' : 'ghost'}
-        onClick={() => onSelectSection('cards')}
-      >
-        <LayoutDashboard className="size-3.5" />
-        <span>{t('ztc.commandCenter.tabs.cards', 'Cards')}</span>
-      </Button>
-      <Button
-        size="toolbar"
         variant={section === 'org' ? 'secondary' : 'ghost'}
         onClick={() => onSelectSection('org')}
       >
@@ -44,14 +36,6 @@ export function PelagoSectionTabsBar({
             {pendingApprovalCount}
           </Badge>
         ) : null}
-      </Button>
-      <Button
-        size="toolbar"
-        variant={section === 'events' ? 'secondary' : 'ghost'}
-        onClick={() => onSelectSection('events')}
-      >
-        <Zap className="size-3.5" />
-        <span>{t('ztc.commandCenter.tabs.events', 'Event Rules & Stream')}</span>
       </Button>
       <Button
         size="toolbar"

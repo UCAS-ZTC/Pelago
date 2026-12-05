@@ -14,6 +14,10 @@
   },
   "auto": {
     "components": {
+      "Landing": {
+        "520304a067": "Pelago 图标",
+        "6ca6ff404e": "PELAGO"
+      },
       "settings": {
         "GeneralUpdateSettingsSection": {
           "ceb579abaf": "检查应用更新并安装最新的 Pelago 版本。"
@@ -65,7 +69,7 @@
       "emptyTitle": "还没有自定义实时卡片",
       "emptyFilteredTitle": "没有符合筛选条件的卡片",
       "emptyDesc": "你可以直接点击下方加载交互示例，或在任意 Bot 对话框点击「生成实时卡片」快捷胶囊，让 Bot 自动为你绘制折线图、表格与状态面板。",
-      "goToGuide": "查看 6 大玩法模板",
+      "goToGuide": "查看 7 大玩法模板",
       "retry": "重试",
       "loadDemoFailed": "加载示例卡片失败。",
       "hostPickerAria": "选择执行主机",
@@ -101,6 +105,9 @@
         "chartUnit": "次",
         "noEventsYet": "当前还没有历史事件，点上方「发送一条测试事件」或去「玩法与上手」一键装配场景即可看到实时跳动。",
         "emitSample": "发送一条测试事件",
+        "emitTest": "发送测试事件",
+        "testEmitted": "测试事件已发送到实时事件流。",
+        "testEmitFailed": "发送测试事件失败。",
         "openSharedHub": "打开团队共享中心",
         "openEventsTab": "配置事件联动"
       },
@@ -696,6 +703,7 @@
         "autoCaptured": "静默自动收割",
         "detailsToggle": "详情",
         "accept": "验收结单",
+        "acceptedToast": "委派任务已验收结单。",
         "rework": "打回返工",
         "reworkTitle": "打回返工（第 {{next}}/{{max}} 轮）",
         "reworkPlaceholder": "写明需要返工修改的要点或未通过的验收条件…",
@@ -729,6 +737,128 @@
           "canceled": "已中止"
         }
       }
+    },
+    "rail": {
+      "home": "总控",
+      "homeFull": "Pelago 总控台与收件箱",
+      "team": "团队",
+      "teamFull": "Bot 团队、组织架构与共享大脑",
+      "code": "工程",
+      "codeFull": "代码工程与工作区",
+      "hub": "扩展",
+      "hubFull": "扩展 — 自动化、事件联动、技能与插件",
+      "devices": "设备",
+      "devicesFull": "设备与远端主机",
+      "settings": "设置",
+      "devicesMenu": {
+        "mobile": "手机伴侣配对",
+        "diskSpace": "工作区磁盘空间",
+        "remoteServers": "远端服务器",
+        "sshHosts": "SSH 主机"
+      }
+    },
+    "home": {
+      "title": "总控台",
+      "askChief": {
+        "chipSummary": "汇总各 Bot 今日进展，并标出当前阻塞项。",
+        "chipEventRule": "配置一条事件规则：任意下级任务失败时立刻通知你。",
+        "chipSharedSoul": "检查团队共享指令并给出一致性优化建议。",
+        "defaultTaskTitle": "主人指令",
+        "dispatchSuccess": "已向幕僚长「{{name}}」派单，并开启零 Token 事件驱动监管。",
+        "openChatFailed": "暂时无法打开「{{name}}」的对话窗口。",
+        "submitFailed": "向幕僚长发送指令失败。",
+        "noChiefTitle": "尚未指定幕僚长",
+        "noChiefDesc": "指定一位幕僚长后，可直接在这里用自然语言统筹多 Bot、修改团队共享配置并派发受监管任务。",
+        "assignChiefBtn": "去指定幕僚长",
+        "browseTemplates": "浏览 Bot 模板",
+        "quickJump": "快速跳转",
+        "heading": "直连幕僚长 · {{name}}",
+        "modeChat": "对话",
+        "modeDispatch": "事件监管派单",
+        "dispatchPlaceholder": "向「{{name}}」派发正式目标（自动收割汇报与异常冒泡）…",
+        "chatPlaceholder": "用自然语言吩咐「{{name}}」统筹 Bot、调整事件规则或修改共享中心…",
+        "inputAria": "向幕僚长下达自然语言指令",
+        "sendDispatch": "立即派单",
+        "sendChat": "发给幕僚长"
+      },
+      "inbox": {
+        "allClear": "全部畅通 · 当前没有需要你审批、验收或回复的事项。",
+        "zeroPending": "0 项待处理",
+        "title": "待我处理",
+        "keyboardHint": "↑/↓ 选择 · Enter 处理",
+        "filterAll": "全部",
+        "filterAllCount": "全部 ({{count}})",
+        "filterGov": "审批与委派",
+        "filterGovCount": "审批与委派 ({{count}})",
+        "filterBot": "Bot 提问",
+        "filterBotCount": "Bot 提问 ({{count}})",
+        "filterAgent": "编码 Agent",
+        "filterAgentCount": "编码 Agent ({{count}})",
+        "inspect": "查看详情",
+        "openSession": "切到会话",
+        "openSessionFailed": "无法跳转到该编码会话，可能已关闭。",
+        "openBot": "打开 Bot",
+        "reviewAccess": "审核访问申请"
+      },
+      "status": {
+        "rulesAndEvents": "{{rules}} 条规则 · {{events}} 条近期事件"
+      },
+      "starter": {
+        "demoTitle": "体验实时交互态势卡片",
+        "demoDesc": "一键加载可点击下钻的 SVG 折线图、KPI 指标与表格示例卡，直观感受 Bot 实时面板。",
+        "orgTitle": "搭建层级 Bot 团队",
+        "orgDesc": "指定幕僚长与汇报层级，切换 Mode A/B/C 治理边界，开启零 Token 事件驱动监管。",
+        "orgBtn": "进入团队与组织",
+        "playbooksTitle": "一键装配常用玩法",
+        "playbooksDesc": "内置 7 套开箱即用的返回值联动、失败自动升级、共享记忆与团队协同场景。",
+        "eventsBtn": "事件联动"
+      }
+    },
+    "team": {
+      "title": "团队与组织治理"
+    },
+    "code": {
+      "tabs": {
+        "workbench": "返回工作台",
+        "externalTasks": "外部任务",
+        "artifacts": "产出物"
+      }
+    },
+    "hub": {
+      "eventsTitle": "事件联动与本地 Webhook",
+      "tabs": {
+        "events": "事件联动",
+        "schedules": "定时例程",
+        "skills": "技能",
+        "plugins": "插件",
+        "mcpLink": "MCP 与外部集成"
+      }
+    },
+    "cmdJ": {
+      "openHomeTitle": "打开 Pelago 总控台",
+      "openHomeDesc": "直连幕僚长、处理跨全站待办收件箱并查看实时态势卡片。",
+      "openTeamOrgTitle": "打开团队架构与治理",
+      "openTeamOrgDesc": "管理组织树、Mode A/B/C 策略、审批提案、回滚审计与委派监管。",
+      "openSharedBrainTitle": "打开团队共享大脑",
+      "openSharedBrainDesc": "维护全局共享指令 SOUL.md、共享记忆、技能池与 MCP 默认继承。",
+      "openPlaybooksTitle": "打开团队玩法与上手指南",
+      "openPlaybooksDesc": "一键装配多 Bot 协同、事件路由与共享记忆等开箱玩法。",
+      "openEventsTitle": "打开事件联动与本地 Webhook",
+      "openEventsDesc": "配置返回值路由规则、本地回环 Webhook 与事件因果追踪。",
+      "openSchedulesTitle": "打开定时例程",
+      "openSchedulesDesc": "创建并管理周期性定时执行的 Agent 自动化例程。",
+      "openSkillsTitle": "打开技能库",
+      "openSkillsDesc": "浏览、编辑并在 Agent 与 Bot 之间共享可复用技能。",
+      "openPluginsTitle": "打开插件管理",
+      "openPluginsDesc": "管理已安装的插件与声明式扩展能力。",
+      "openTasksTitle": "打开外部任务（Issues & PRs）",
+      "openTasksDesc": "查看 GitHub、GitLab、Linear 与 Jira 议题及拉取请求。",
+      "openArtifactsTitle": "打开产出物",
+      "openArtifactsDesc": "浏览各工作区生成的报告、文件与交付物。",
+      "openMobileTitle": "打开手机伴侣配对",
+      "openMobileDesc": "配对并连接 Pelago 手机伴侣客户端。",
+      "openDiskSpaceTitle": "打开工作区磁盘空间管理",
+      "openDiskSpaceDesc": "查看并清理工作区与 Git Worktree 占用的磁盘空间。"
     }
   }
 }

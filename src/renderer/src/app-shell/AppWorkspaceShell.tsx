@@ -10,6 +10,7 @@ import { showsFloatingRightSidebarToggle } from '@/components/right-sidebar/visi
 import Sidebar from '../components/sidebar/index'
 import { AppRail } from '../components/app-rail/AppRail'
 import { APP_RAIL_WIDTH } from '../components/app-rail/app-rail-layout'
+import { PelagoDomainSubBar } from '../components/app-rail/PelagoDomainSubBar'
 import RightSidebar from '../components/right-sidebar/RightSidebar'
 import { RecoverableRenderErrorBoundary } from '../components/error-boundaries/RecoverableRenderErrorBoundary'
 import { FloatingTerminalToggleButton } from '../components/floating-terminal/trigger/FloatingTerminalToggleButton'
@@ -307,10 +308,17 @@ export function AppWorkspaceShell(props: {
                       title={t('auto.App.b7a714db1e', 'This page hit an error.')}
                       description={t(
                         'auto.App.03a14f6b5b',
-                        'Retry the page or navigate to another Orca surface.'
+                        'Retry the page or navigate to another Pelago surface.'
                       )}
                     >
-                      <ActivePage layout={layout} />
+                      <PelagoDomainSubBar />
+                      {layout.activeView !== 'terminal' ? (
+                        <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+                          <ActivePage layout={layout} />
+                        </div>
+                      ) : (
+                        <ActivePage layout={layout} />
+                      )}
                     </RecoverableRenderErrorBoundary>
                   </Suspense>
                 </div>

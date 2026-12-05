@@ -15,6 +15,6 @@ it('keeps Plugins off the rail for new profiles and for profiles saved before th
 })
 
 it('never restores a paired web client onto the desktop-only Plugins page', () => {
-  expect(sanitizeHydratedActiveView('plugins', true)).toBe('terminal')
+  expect(sanitizeHydratedActiveView('plugins', true)).toBe('ztc-dashboard')
   expect(sanitizeHydratedActiveView('plugins', false)).toBe('plugins')
 })

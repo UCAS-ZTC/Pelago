@@ -1,13 +1,10 @@
-import { useAppStore } from '@/store/index'
+import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import { openPluginsSettings } from '@/components/settings/navigation/open-plugins-settings'
-import { selectAppRailVisible } from './app-rail-layout'
 import { activateRailDestination } from './app-rail-destinations'
-import { shouldShowPluginsRailPage } from './plugins-rail-page-visibility'
 
-/** The Plugins shortcut: the rail's Plugins page when it is shown, else Settings > Plugins. */
+/** Opens Hub's Plugins surface directly on desktop, falling back to Settings on paired web clients. */
 export function openPluginsFromShortcut(): void {
-  const state = useAppStore.getState()
-  if (selectAppRailVisible(state) && shouldShowPluginsRailPage(state.settings)) {
+  if (!isWebClientLocation()) {
     activateRailDestination('plugins')
     return
   }

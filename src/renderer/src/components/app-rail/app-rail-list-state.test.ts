@@ -20,24 +20,24 @@ function state(
 }
 
 describe('selectRailListState', () => {
-  it('marks Workspaces or Activity current only on the terminal view', () => {
+  it('keeps the legacy experimental Activity Center rail mode disabled under Pelago unified rail', () => {
     expect(decodeRailListState(selectRailListState(state('terminal', 'agents')))).toEqual({
       workspacesActive: false,
-      activityActive: true,
+      activityActive: false,
       listShowsWorkspaces: false,
-      activityInbox: true
+      activityInbox: false
     })
     expect(
       decodeRailListState(selectRailListState(state('automations', 'agents'))).activityActive
     ).toBe(false)
   })
 
-  it('marks Workspaces current when the list shows workspaces', () => {
+  it('marks Workspaces current when the list shows workspaces on terminal view', () => {
     expect(decodeRailListState(selectRailListState(state('terminal', 'workspaces')))).toEqual({
       workspacesActive: true,
       activityActive: false,
       listShowsWorkspaces: true,
-      activityInbox: true
+      activityInbox: false
     })
   })
 

@@ -137,13 +137,13 @@ export function sanitizeHydratedActiveView(
   value: PersistedUIState['activeView'],
   webClient = isWebClientLocation()
 ): TopLevelView {
-  // Why: older data (pre-activeView) or a view a different build doesn't have falls back to terminal rather than rendering nothing.
-  if (!isTopLevelView(value)) {
-    return 'terminal'
+  // Fresh profiles or retired prototype views land cleanly on Pelago Home.
+  if (!isTopLevelView(value) || value === 'activity') {
+    return 'ztc-dashboard'
   }
   // Why: a paired web client reads the desktop's last view, but plugins run only in the desktop app.
   if (value === 'plugins' && webClient) {
-    return 'terminal'
+    return 'ztc-dashboard'
   }
   return value
 }

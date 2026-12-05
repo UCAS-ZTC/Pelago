@@ -25,14 +25,14 @@ describe('web app rail default cohort', () => {
     window.localStorage.clear()
   })
 
-  it('starts App rail and the sidebar Mobile item off for a new browser and keeps them off when other settings save', () => {
+  it('starts App rail on and the sidebar Mobile item off for a new browser and preserves them when other settings save', () => {
     const fresh = getStoredSettings()
-    expect(fresh.experimentalAppRail).toBe(false)
+    expect(fresh.experimentalAppRail).toBe(true)
     expect(fresh.showMobileButton).toBe(false)
 
     writeStoredSettings({ ...fresh, theme: 'dark' })
     const reloaded = getStoredSettings()
-    expect(reloaded.experimentalAppRail).toBe(false)
+    expect(reloaded.experimentalAppRail).toBe(true)
     expect(reloaded.showMobileButton).toBe(false)
   })
 

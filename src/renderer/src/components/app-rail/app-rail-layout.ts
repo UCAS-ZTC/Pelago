@@ -1,16 +1,17 @@
 import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
 import type { UISlice } from '@/store/slices/ui/ui-slice-contract'
 
-/** Matches the right sidebar's side activity bar. */
-export const APP_RAIL_WIDTH = 40
+/** Width of Pelago's unified 4-pillar left rail (icon + short label). */
+export const APP_RAIL_WIDTH = 56
 
 /** The workspace list column; rail items that fill it point here with aria-controls. */
 export const WORKSPACE_LIST_REGION_ID = 'workspace-list-region'
 
 type AppRailSettingsState = { settings: Pick<GlobalSettings, 'experimentalAppRail'> | null }
 
-export function selectAppRailVisible(state: AppRailSettingsState): boolean {
-  return state.settings?.experimentalAppRail === true
+/** Pelago unifies top-level navigation onto the quiet 4-pillar left rail for all profiles. */
+export function selectAppRailVisible(_state: AppRailSettingsState): boolean {
+  return true
 }
 
 export function selectAppRailWidth(state: AppRailSettingsState): number {
@@ -34,7 +35,8 @@ type AppRailPageState = AppRailSettingsState & Pick<UISlice, 'activeView'>
 /** A rail destination is open with the rail on: the page fills the width and the workspace list body collapses. */
 export function selectRailPageHidesWorkspaceList(state: AppRailPageState): boolean {
   return (
-    selectAppRailVisible(state) && APP_RAIL_DESTINATION_IDS.some((id) => id === state.activeView)
+    selectAppRailVisible(state) &&
+    (state.activeView === 'space' || APP_RAIL_DESTINATION_IDS.some((id) => id === state.activeView))
   )
 }
 

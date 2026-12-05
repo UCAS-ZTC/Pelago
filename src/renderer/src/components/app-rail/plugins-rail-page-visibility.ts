@@ -1,5 +1,6 @@
 import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
+import { selectAppRailVisible } from './app-rail-layout'
 
 type PluginsEntrySettings = Partial<
   Pick<GlobalSettings, 'showPluginsButton' | 'experimentalAppRail'>
@@ -13,9 +14,9 @@ export function shouldShowPluginsRailPage(
   return settings?.showPluginsButton === true && !webClient
 }
 
-/** With the app rail on, Plugins lives on the rail (or Settings), so the status bar menu drops its entry. */
+/** With Pelago's unified app rail active, Plugins lives in Hub (and Settings), so the status bar omits a duplicate entry. */
 export function shouldShowPluginsStatusSegment(
-  settings: PluginsEntrySettings | undefined
+  _settings: PluginsEntrySettings | undefined
 ): boolean {
-  return settings?.experimentalAppRail !== true
+  return !selectAppRailVisible({ settings: null })
 }

@@ -2,6 +2,8 @@ import { X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
+import { selectAppRailVisible } from '@/components/app-rail/app-rail-layout'
+import { useAppStore } from '@/store/index'
 
 type MobilePageToolbarProps = {
   showMobileButton: boolean
@@ -15,6 +17,7 @@ export function MobilePageToolbar({
   onToggleMobileSidebarButton
 }: MobilePageToolbarProps): React.JSX.Element {
   const t = useTranslate()
+  const appRailVisible = useAppStore(selectAppRailVisible)
   const sidebarToggleLabel = showMobileButton
     ? t('auto.components.mobile.MobilePageToolbar.c669abcf8f', 'Hide from sidebar')
     : t('auto.components.mobile.MobilePageToolbar.fb5f28330e', 'Show in sidebar')
@@ -27,24 +30,28 @@ export function MobilePageToolbar({
 
   return (
     <div className="mp-page-toolbar">
-      <div className="mp-page-toolbar-primary">
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              variant={showMobileButton ? 'default' : 'secondary'}
-              size="sm"
-              className="mp-sidebar-toggle-btn"
-              onClick={onToggleMobileSidebarButton}
-              aria-label={sidebarToggleLabel}
-            >
-              {sidebarToggleLabel}
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent side="bottom" sideOffset={6}>
-            {sidebarToggleTooltip}
-          </TooltipContent>
-        </Tooltip>
-      </div>
+      {!appRailVisible ? (
+        <div className="mp-page-toolbar-primary">
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant={showMobileButton ? 'default' : 'secondary'}
+                size="sm"
+                className="mp-sidebar-toggle-btn"
+                onClick={onToggleMobileSidebarButton}
+                aria-label={sidebarToggleLabel}
+              >
+                {sidebarToggleLabel}
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="bottom" sideOffset={6}>
+              {sidebarToggleTooltip}
+            </TooltipContent>
+          </Tooltip>
+        </div>
+      ) : (
+        <div className="mp-page-toolbar-primary" />
+      )}
 
       <Tooltip>
         <TooltipTrigger asChild>
@@ -55,7 +62,7 @@ export function MobilePageToolbar({
             onClick={onClose}
             aria-label={t(
               'auto.components.mobile.MobilePageToolbar.9883b58693',
-              'Close Orca Mobile'
+              'Close Pelago Mobile'
             )}
           >
             <X className="size-4" />
