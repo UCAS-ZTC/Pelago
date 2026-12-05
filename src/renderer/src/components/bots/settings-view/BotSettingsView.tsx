@@ -50,7 +50,9 @@ function Crumb({
     ? t('bots.settingsView.backToSettings', 'Back to Settings')
     : host === 'panel'
       ? t('bots.settingsView.backToItems', 'Back to Home')
-      : t('bots.settingsView.backToBots', 'Back to Bots')
+      : host === 'sheet'
+        ? t('ztc.team.sidebar.closeConfig', 'Close')
+        : t('bots.settingsView.backToBots', 'Back to Bots')
   const sep = (
     <span aria-hidden className="shrink-0 text-muted-foreground">
       /
@@ -61,7 +63,7 @@ function Crumb({
       aria-label={t('bots.settingsView.crumb', 'Bot settings')}
       className={cn(
         'flex h-11 min-w-0 shrink-0 items-center gap-1 text-[13px]',
-        host === 'panel' ? 'border-b border-border pr-2.5 pl-1.5' : null
+        host === 'panel' || host === 'sheet' ? 'border-b border-border pr-3 pl-2' : null
       )}
     >
       <Button
@@ -114,7 +116,7 @@ function focusScreen(
 }
 
 function findScrollContainer(screen: HTMLElement, host: BotSettingsHost): HTMLElement | null {
-  if (host === 'panel') {
+  if (host === 'panel' || host === 'sheet') {
     return screen
   }
   let parent = screen.parentElement
@@ -128,17 +130,25 @@ function findScrollContainer(screen: HTMLElement, host: BotSettingsHost): HTMLEl
   return document.scrollingElement instanceof HTMLElement ? document.scrollingElement : null
 }
 
+/** Imperative bridge so slide-over Sheet hosts enforce unsaved leave guards and subpage Escape navigation. */
+export type BotSettingsSheetControl = {
+  askLeave: () => Promise<boolean>
+  handleEscape: () => Promise<void>
+}
+
 export function BotSettingsView({
   bot,
   host,
   onExit,
-  onDeleted
+  onDeleted,
+  sheetControlRef
 }: {
   bot: Bot
   host: BotSettingsHost
   /** Back from the root: to Activity in the panel, to the Bots list in Settings. */
   onExit: () => void
   onDeleted: () => void
+  sheetControlRef?: React.MutableRefObject<BotSettingsSheetControl | null>
 }): React.JSX.Element {
   useResetOtherBotConnectorPage(bot)
   const place = useBotSettingsPlace(host, bot.id)
@@ -183,6 +193,21 @@ export function BotSettingsView({
     [bot.id, guards, host, onExit, page]
   )
   const back = useCallback(() => go(page ? 'root' : 'exit'), [go, page])
+
+  useEffect(() => {
+    if (!sheetControlRef) {
+      return undefined
+    }
+    sheetControlRef.current = {
+      askLeave: async () => (page ? guards.ask() : true),
+      handleEscape: async () => {
+        await back()
+      }
+    }
+    return () => {
+      sheetControlRef.current = null
+    }
+  }, [back, guards, page, sheetControlRef])
 
   // Settings closes on a document-level Escape, so below the root this host takes it first.
   useEffect(() => {
@@ -247,7 +272,7 @@ export function BotSettingsView({
         }}
         className={cn(
           '@container/settings-view flex min-w-0 flex-col',
-          host === 'panel' ? 'min-h-0 flex-1' : 'mx-auto w-full max-w-[680px]'
+          host === 'panel' || host === 'sheet' ? 'min-h-0 flex-1' : 'mx-auto w-full max-w-[680px]'
         )}
       >
         <Crumb bot={bot} page={page} host={host} go={(to) => void go(to)} />
@@ -260,8 +285,8 @@ export function BotSettingsView({
           }
           className={cn(
             'flex min-w-0 flex-col gap-[18px] outline-none',
-            host === 'panel'
-              ? 'scrollbar-sleek min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-3 pt-3.5 pb-6'
+            host === 'panel' || host === 'sheet'
+              ? 'scrollbar-sleek min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-5 pt-4 pb-6'
               : 'pt-2 pb-6'
           )}
         >

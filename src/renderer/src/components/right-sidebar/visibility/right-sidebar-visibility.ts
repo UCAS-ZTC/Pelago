@@ -23,6 +23,35 @@ export function canShowRightSidebarForView(activeView: ActiveView): boolean {
   return !RIGHT_SIDEBAR_SUPPRESSED_VIEWS.has(activeView)
 }
 
+/** Suppresses the empty right sidebar on the empty Code landing screen until a workspace or creation flow opens. */
+export function canShowRightSidebarForState({
+  activeView,
+  hasActiveWorktree,
+  creationLayoutActive = false
+}: {
+  activeView: ActiveView
+  hasActiveWorktree: boolean
+  creationLayoutActive?: boolean
+}): boolean {
+  return (
+    canShowRightSidebarForView(activeView) &&
+    (activeView !== 'terminal' || hasActiveWorktree || creationLayoutActive)
+  )
+}
+
+/** Convenience guard for global shortcut handlers reading raw activeWorktreeId. */
+export function canShowRightSidebar(state: {
+  activeView: ActiveView
+  activeWorktreeId: string | null
+  creationLayoutActive?: boolean
+}): boolean {
+  return canShowRightSidebarForState({
+    activeView: state.activeView,
+    hasActiveWorktree: state.activeWorktreeId !== null,
+    creationLayoutActive: state.creationLayoutActive
+  })
+}
+
 /** Workspace and creation surfaces have no titlebar strip, so the closed sidebar needs its own toggle there. */
 export function showsFloatingRightSidebarToggle(layout: {
   activeView: ActiveView
