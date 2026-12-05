@@ -101,6 +101,7 @@ describe('applyPelagoLocaleOverlay', () => {
     expect(pluginHostVersion('0.0.1')).toBe(PELAGO_UPSTREAM_ORCA_VERSION)
     expect(pluginHostVersion('0.0.2')).toBe(PELAGO_UPSTREAM_ORCA_VERSION)
     expect(pluginHostVersion('0.0.3')).toBe(PELAGO_UPSTREAM_ORCA_VERSION)
+    expect(pluginHostVersion('0.0.4')).toBe(PELAGO_UPSTREAM_ORCA_VERSION)
     expect(pluginHostVersion('0.1.0')).toBe(PELAGO_UPSTREAM_ORCA_VERSION)
   })
 

@@ -2,7 +2,7 @@
 
 **Pelago** 是基于开源项目 [`stablyai/orca`](https://github.com/stablyai/orca)（MIT License）演进的多 Bot 协同与指挥中心桌面应用。
 
-- **当前公开版本（Public Version）**：`v0.0.3`
+- **当前公开版本（Public Version）**：`v0.0.4`
 - **当前上游基线（Upstream Base）**：`Orca v1.4.290`
 - **公开仓库**：`https://github.com/UCAS-ZTC/Pelago`
 
@@ -23,6 +23,7 @@
 
 | 能力模块 | 核心功能 | 主要新增/扩展目录 |
 | --- | --- | --- |
+| **模型无关员工与 FinOps** | 全 23 类 Agent 无损跨源切换、LRU-4 句柄池、Tier 1 Delta Resume / Tier 3 语义检查点、主人专属模型分级注册表（`ownerOnly`）、Bot 自主选模与并行子任务（`orca bot model`）、429 自动故障切换、SQLite WAL 账本与纯 SVG 预算看板 | `src/shared/ztc-bots/pelago-model-*`、`src/main/bots/pelago-model-routing/*`、`src/main/runtime/rpc/methods/pelago-model-*`、`src/cli/bots/pelago-model.ts`、`src/renderer/src/components/settings/bots/ztc-shared/PelagoModel*`、`src/renderer/src/components/pelago-org/PelagoModel*` |
 | **层级多 Bot 协同与自主治理** | `Owner → 幕僚长 → 主管 → 专员` 组织树、图不变量（无环/深度/孤儿晋升/权限衰减）、Mode A/B/C 治理门禁、提案审批与审计一键回滚、自然语言配置 CLI/RPC | `src/shared/ztc-bots/pelago-*`、`src/main/bots/pelago-org/*`、`src/main/runtime/rpc/methods/pelago-*`、`src/cli/bots/pelago-*`、`src/renderer/src/components/pelago-org/*` |
 | **零 Token 事件驱动监管** | 有向委派工单（`dispatch`/`report`/`escalate`/`accept`/`reject`/`cancel`）、反静默自动收割、失败/Worker 崩溃/暂停删除极速冒泡、`batch_all` 原子汇总屏障、纯代码看门狗与群聊幕僚长统筹 | `src/main/bots/pelago-org/pelago-delegation-*`、`pelago-event-hooks.ts`、`pelago-group-triage.ts` |
 | **团队共享大脑** | 宿主 MCP & Google 默认继承（单 Bot 按 Server 静音与中继拦截）、全局热更新 `SOUL.md`/`MEMORY.md`/主题笔记、共享技能池与新建 Bot 默认模板 | `src/shared/ztc-bots/ztc-*`、`src/main/bots/ztc-shared/*`、`src/renderer/src/components/settings/bots/ztc-shared/*` |
@@ -36,7 +37,7 @@
 ## 三、开源隐私与敏感信息护栏
 
 - **本地未脱敏测试安装包（`.ztc-local-builds/`，已 gitignore）**：
-  - `pnpm ztc:build:local`：本地构建 Windows 测试安装包并自动只保留最新 **2** 个版本（命名如 `0.0.3-local.<timestamp>`），绝不推送至线上仓库。
+  - `pnpm ztc:build:local`：本地构建 Windows 测试安装包并自动只保留最新 **2** 个版本（命名如 `0.0.4-local.<timestamp>`），绝不推送至线上仓库。
   - `pnpm ztc:local-builds:list`：查看当前本地保留的测试构建列表。
 - **线上推送与 CI 强制门禁**：
   - `.husky/pre-push` 与 `.github/workflows/pelago-privacy-check.yml` 强制执行 `pnpm ztc:check:privacy`，拦截 API Keys、私钥、URL 凭据、本机绝对路径、内网 IP 及敏感文件，同时放行公开作者署名与 `127.0.0.1` 回环地址。
@@ -48,12 +49,12 @@
 推送符合标准 SemVer 格式 `v<major>.<minor>.<patch>` 的 Tag 即可触发 `.github/workflows/pelago-release-windows.yml` 自动构建并发布到 [UCAS-ZTC/Pelago Releases](https://github.com/UCAS-ZTC/Pelago/releases)：
 
 ```powershell
-# 1. 更新 package.json 中的 version（如 0.0.3），本地完成测试与隐私扫描并提交到 main
+# 1. 更新 package.json 中的 version（如 0.0.4），本地完成测试与隐私扫描并提交到 main
 git push origin main
 
 # 2. 打上公开版本 Tag 并推送，自动触发 Windows 安装包构建与发布
-git tag v0.0.3
-git push origin v0.0.3
+git tag v0.0.4
+git push origin v0.0.4
 ```
 
 也可在 GitHub Actions 中手动触发 **Pelago Windows Release → Run workflow**。发布完成后会自动校验以下 3 个自动更新产物：
