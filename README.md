@@ -1,184 +1,158 @@
+<p align="center">
+  <img src="docs/assets/readme/pelago-hero-banner.jpg" alt="Pelago — The AI Company OS" width="100%" />
+</p>
+
 <div align="center">
-  <img src="resources/build/icon.png" alt="Pelago" width="76" />
   <h1>Pelago</h1>
-  <p>
-    <strong>把多个 AI Agent 真正当成一家公司来管</strong>
-  </p>
-  <p>
-    模型无关员工 · 金字塔组织架构 · 零 Token 确定性监管 · 团队共享大脑 · 实时 SVG 卡片 · FinOps 成本治理
-  </p>
-  <p>
-    <em>Model-Agnostic AI Company Command Center — Lossless 23-Provider Switching, Pyramid Org Chart, Zero-Token Supervision &amp; FinOps</em>
-  </p>
+  <p><strong>把你的 AI 团队，变成一家真正能运转的公司。</strong></p>
+  <p><em>Your AI agents shouldn't feel like a pile of disconnected chat tabs. Run them like a real organization.</em></p>
 
   <p>
     <a href="https://github.com/UCAS-ZTC/Pelago/releases/latest">
-      <img src="https://img.shields.io/badge/Pelago-v0.0.4-0ea5e9?style=flat-square" alt="Pelago v0.0.4" />
+      <img src="https://img.shields.io/badge/Download-v0.0.4-0d9488?style=for-the-badge" alt="Download Pelago v0.0.4" />
     </a>
     <a href="https://github.com/stablyai/orca/releases/tag/v1.4.290">
-      <img src="https://img.shields.io/badge/Upstream%20Base-Orca%20v1.4.290-6366f1?style=flat-square" alt="Upstream Base: Orca v1.4.290" />
+      <img src="https://img.shields.io/badge/Built%20on-Orca%20v1.4.290-334155?style=for-the-badge" alt="Built on Orca v1.4.290" />
     </a>
     <a href="LICENSE">
-      <img src="https://img.shields.io/badge/License-MIT-10b981?style=flat-square" alt="MIT License" />
+      <img src="https://img.shields.io/badge/License-MIT-475569?style=for-the-badge" alt="MIT License" />
     </a>
-    <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-475569?style=flat-square" alt="Windows | macOS | Linux" />
-    <img src="https://img.shields.io/badge/i18n-1537%2B%20zh%2Fzh--Hant%20keys-f59e0b?style=flat-square" alt="1537+ zh/zh-Hant overlay keys" />
+    <img src="https://img.shields.io/badge/Windows%20%7C%20macOS%20%7C%20Linux-0f172a?style=for-the-badge" alt="Cross-platform" />
   </p>
 
   <p>
-    <a href="https://github.com/UCAS-ZTC/Pelago/releases/latest"><strong>下载 Windows 安装包</strong></a>
-    &nbsp;·&nbsp;
-    <a href="#whats-new-in-v004">v0.0.4 亮点</a>
-    &nbsp;·&nbsp;
-    <a href="#系统架构">系统架构</a>
-    &nbsp;·&nbsp;
-    <a href="#核心能力">核心能力</a>
-    &nbsp;·&nbsp;
-    <a href="#快速开始">快速开始</a>
-    &nbsp;·&nbsp;
-    <a href="#cli-速查">CLI 速查</a>
-    &nbsp;·&nbsp;
-    <a href="docs/PELAGO.md">设计总览</a>
+    <a href="https://github.com/UCAS-ZTC/Pelago/releases/latest"><strong>立即下载 Windows 安装包</strong></a>
+    &nbsp;&nbsp;·&nbsp;&nbsp;
+    <a href="#模型是员工的工具不是墙">模型无关员工</a>
+    &nbsp;&nbsp;·&nbsp;&nbsp;
+    <a href="#像经营公司一样管理-ai">公司组织架构</a>
+    &nbsp;&nbsp;·&nbsp;&nbsp;
+    <a href="#派出去的活绝不石沉大海">零 Token 监管</a>
+    &nbsp;&nbsp;·&nbsp;&nbsp;
+    <a href="#3-分钟上手">快速开始</a>
+    &nbsp;&nbsp;·&nbsp;&nbsp;
+    <a href="#路线图road-to-v010">v0.1.0 路线图</a>
   </p>
 </div>
 
----
+<br />
 
-> [!IMPORTANT]
-> <a id="whats-new-in-v004"></a>
-> **What's New in `v0.0.4` — 模型无关员工（Model-Agnostic Employee）**
->
-> 模型只是员工手里的工具，而不是把对话切成孤岛的墙。在 `v0.0.4` 中，每个 Bot 都可以像真实员工一样：
-> - **23 种模型来源原地无损切换**（Gemini / OpenCode / Claude / Codex 等），完整保留主聊天与频道历史，内置 LRU-4 原生句柄池与三级交接（Delta Resume / Excerpt / Tier 3 语义检查点）。
-> - **按任务自主选模（Model-as-a-Tool）**：写汇报用便宜档、改核心代码调前沿档，支持不破坏主会话 KV Cache 的并行隔离子任务（`orca bot model run`）与单步失败升级。
-> - **主人可配模型分级与专长注册表**：自定义 `economy / balanced / frontier / excluded`、8 类专长标签、订阅配额权重 / API 单价 / 本地免费计费语义与防 ReDoS 通配符规则（严格 `ownerOnly`）。
-> - **限流自动跨源故障切换 + SQLite FinOps 看板**：遇到 429 / 配额耗尽自动切至健康备源，严格区分 **实测（Measured）/ 估算（Estimated）/ 免费（Free）** 成本，并支持部门/单 Bot 软硬预算护栏。
+## 当你只有 1 个 AI，你需要聊天框；当你有 10 个 AI，你需要一家公司。
 
----
+大多数多 Agent 工具依然停留在「多开几个终端或聊天窗口」的阶段。一旦真正投入日常工作，你会立刻撞上四堵墙：
 
-## 为什么选择 Pelago？
+- **换个模型就失忆**：从 Gemini 切到 OpenCode 或 Claude，聊了半天的上下文直接归零；写一句周报也在被迫烧最贵的旗舰模型。
+- **干完活悄无声息**：下级 Agent 停了、报错了、卡死了，你不去挨个点开窗口就完全不知道；专门养一个「监工 Bot」定时轮询又白白烧钱。
+- **平铺杂乱、不像团队**：十几个 Bot 挤在同一列，没有部门、没有主管、没有分工，你一个人要当所有 AI 的保姆。
+- **配置永远在做重复劳动**：每多雇一个新 Bot，工具授权、工作规范、团队记忆、技能插件全部要重新配一遍。
 
-**Pelago** 完整保留了上游 [Orca (`stablyai/orca`)](https://github.com/stablyai/orca) 的跨平台桌面端、多 Agent 会话、SSH/配对远端主机、文件夹工作区与移动端能力，并在此之上构建了面向真实团队协作的 **AI 公司运营层**：
+**Pelago** 是一套开源跨平台桌面端 **AI 公司操作系统**。你只需要像创始人一样，把目标交给你的「总裁助理」——部门与专项小组接力拆解，每位 AI 员工根据任务难易**自己挑选最合适的模型**，进度实时汇总在可视化看板上，异常秒级上报，你只在真正需要拍板时出手。
 
-| 传统多 Agent 工作台痛点 | Pelago 的解决方式 |
+| 你的日常痛点 | 在 Pelago 里如何发生 |
 | --- | --- |
-| **模型锁定，一换源就丢上下文** — 从 Gemini 切到 OpenCode 或 Claude 会新建空对话，且员工无法按任务成本自行选模 | **23 源原地无损切换 + Model-as-a-Tool**：LRU-4 句柄池 + 三级交接保留完整记录，支持 `仅下一轮 / 当前会话 / 设为默认` 切换与历史上下文一键找回（`bots.chat.mergeContext`） |
-| **下级静默停止、巡检空耗 Token** — 下级完工忘汇报或报错安静退出，主人反复催问或养定时监察 Bot 烧钱 | **零 Token 确定性监管引擎**：反静默自动收割、毫秒级故障冒泡、`batch_all` 扇出/扇入屏障与纯 Node 超时看门狗 |
-| **多 Bot 扁平无序、不像真实团队** — 所有 Bot 平级堆叠，缺少部门、主管汇报线与分工边界 | **公司金字塔架构图 + 部门/小组频道**：可视化 `创始人 → 总裁助理 → 部门/小组 → 成员` 画布，4 套大厂称谓预设、部门独立 `MEMORY.md` 与 Mode A/B/C 自治边界 |
-| **工具、指令与记忆重复配置** — 每建一个 Bot 都要重配 MCP、Google 授权、规范与技能 | **团队共享大脑（Shared Bot Hub）**：默认继承宿主 MCP & Google 服务（单 Bot 按需静音）、全局热更新 `SOUL.md` / `MEMORY.md` 与跨平台共享技能池 |
-| **界面臃肿、上手门槛高** — 11 个顶层视图与 40+ 设置页难以聚焦，英文界面与冲突引导劝退新手 | **4 域极简左导轨 + 渐进式三态模式**：总控 / 团队 / 工程 / 扩展四域收口、简洁/专业/禅三态、3 步向导与 **1,537+** 条零冲突简/繁中文覆盖层 |
+| **一换模型就丢记录，成本失控** | **23 种模型来源原地无损切换**，对话不断层；员工写汇报用便宜档，写核心代码自动切前沿档 |
+| **下级静默停止，反复催问** | **零 Token 事件驱动监管**：忘汇报自动收割、出错秒级冒泡、批量任务做完一次汇总 |
+| **Bot 太多管不过来** | **可视化金字塔架构图 + 部门/小组频道**：一键套用 AI 公司蓝图，支持 3 模式防漏侧栏 |
+| **重复配工具、配记忆** | **团队共享大脑**：新建员工自动继承宿主 MCP、Google 服务、全局规范、团队记忆与技能池 |
+| **进度藏在冗长日志里** | **可下钻实时交互卡片 + FinOps 看板**：交付效率、模型花费与待办审批首屏一目了然 |
 
 ---
 
-## 系统架构
+<br />
 
-```mermaid
-flowchart TD
-    L0["L0 创始人 Owner（最高决策权 · ownerOnly 模型/策略边界）"]
-    L1["L1 总裁助理 Chief（自然语言统筹 · 部门/小组首答分流）"]
-    Dept["L2+ 部门 / 事业部 / 专项小组（自动同步频道 · 独立 MEMORY.md）"]
-    Bot["模型无关员工 Bot（23 种 Provider · LRU-4 句柄池 · launchByAgent）"]
-    Router["3 层模型路由器（Company → Department → Bot · 软/硬预算护栏）"]
-    Handoff["三级上下文交接（Tier 1 Delta · Tier 2 Excerpt · Tier 3 语义检查点）"]
-    Ledger["FinOps 账本（SQLite WAL · Measured / Estimated / Free）"]
-    Sup["零 Token 确定性监管引擎（自动收割 · Fail-Fast · batch_all · 看门狗）"]
-    Hub["团队共享大脑 & 实时态势（MCP/Google 继承 · Live SVG Cards · Webhook）"]
+<a id="模型是员工的工具不是墙"></a>
+## 01 · 模型是员工的工具，不是把对话切碎的墙
 
-    L0 -->|目标下达 / Mode A·B·C 审批| L1
-    L1 -->|dispatch --tier/--specialty| Dept
-    Dept --> Bot
-    Bot <--> Router
-    Bot <--> Handoff
-    Router --> Ledger
-    Bot -.->|忘汇报 / 异常 / 429 / 超时| Sup
-    Sup ==>|0 额外监察 Token 唤醒 & 升级| L1
-    Bot <--> Hub
-```
+> **`v0.0.4` 核心特性** — 员工的身份与记忆是持久的，底层大模型只是随时可换的趁手工具。
+
+<p align="center">
+  <img src="docs/assets/readme/pelago-model-employee.jpg" alt="One Employee, Every Model — 23-provider lossless switching, autonomous tier routing, 3-tier handoff, and auto 429 failover" width="100%" />
+</p>
+
+- **跨 23 种来源原地无损切换**：在 Gemini、OpenCode、Claude、Codex 等 23 种引擎间自由切换，**主聊天与部门频道历史完整保留**，并自动记住每个来源的专属参数。输入框内联支持 **仅下一轮 / 当前会话 / 设为默认** 三档作用域，桌面端与移动端同步标注每条回复的实际来源与模型。
+- **像真人一样按任务自主选模**：同一个员工同时面对「向上汇报」和「重构核心代码」时，可用便宜档起草汇报，用前沿档攻克难题；还能拉起**不打断主对话缓存的并行隔离子任务**，并在遭遇 429 或配额耗尽时**自动跨源故障切换**。
+- **你来定义「什么是贵模型、什么是便宜模型」**：内置默认分级与专长启发式，同时开放主人专属的 **模型分级与路由面板**——自定义 *便宜 / 均衡 / 前沿 / 排除*、8 类专长标签、订阅配额权重、API 单价与本地免费规则（如 `ollama/*`）。所有规则严格仅限主人修改，搭配**公司 → 部门 → 员工**三层软硬预算护栏，触达硬上限自动锁至便宜档。
+- **旧对话一键找回**：早期因换源被拆开的旧聊天，右键即可将脱敏上下文无缝并入主聊天。
 
 ---
 
-## 核心能力
+<br />
 
-### 1. 模型无关员工与 FinOps 成本治理（`v0.0.4`）
+<a id="像经营公司一样管理-ai"></a>
+## 02 · 像经营一家真实公司一样管理 AI
 
-- **全 23 类 Provider 无损原地切换**：切换来源时保留同一条会话记录与每来源专属启动参数（`launchByAgent`）；支持 `next-turn`（仅下一轮并自动在回合结束后恢复）/ `session`（当前会话）/ `default`（设为默认）三档作用域，同步适配桌面端与移动端。
-- **三级上下文交接策略**：
+不再面对一长串毫无关系的 Bot 列表。Pelago 把真实企业的组织协作方式搬进桌面：
 
-| 交接层级 | 触发条件 | 机制与优势 |
-| --- | --- | --- |
-| **Tier 1 · Delta Resume（增量续接）** | 切回最近使用过的 4 个原生会话之一（LRU-4 `providerHandlePool` 命中，且目录/账号/清理边界一致） | 直接恢复原生句柄，仅补发切换期间新增的增量消息，保留上下文且极低 Token 开销 |
-| **Tier 2 · Structured Excerpt（结构化摘录）** | 首次切换至新来源、句柄过期或短/中长度对话 | 自动拼接脱敏对话摘录、最近改动文件清单（优先保留 `MEMORY.md` / `SOUL.md` 锚点） |
-| **Tier 3 · Rolling Semantic Checkpoint（语义检查点）** | 长对话触发摘录截断或消息量阈值 | 通过隔离无工具 CLI 生成结构化脱敏摘要并写入 SQLite WAL 缓存；12s 超时无缝回退 Tier 2 |
+- **可视化金字塔组织画布**：以 **创始人 → 总裁助理 → 部门 / 事业部 / 专项小组 → 成员** 呈现完整汇报线。支持拖拽编入部门、任命负责人、调整隶属关系、无裁切缩放平移与悬停高亮汇报链。
+- **说你习惯的公司语言**：内置 4 套称谓预设（**务实大厂风** / **现代企业风** / **阿里经典风** / **参谋幕僚风**），每个称谓都可自由重命名，并实时同步到界面与员工系统提示词。
+- **3 模式防漏团队侧栏**：在 **`部门`**（层级折叠与未读聚合）、**`总助`**（只看一号位 + 审批/异常防漏浮条）、**`全部`**（按待办与超时置顶）之间一键切换，既够专注，又绝不漏掉关键决策。
+- **部门频道 & 独立部门记忆**：正式部门满 2 人自动同步专属频道（支持主管首答分流）；临时跨部门「专项小组」支持一键转正为正式部门；每个部门拥有彼此隔离的 `MEMORY.md`。
+- **3 套一键 AI 公司蓝图**：**一人自媒体公司** · **独立软件工作室** · **科研实验团队** —— 选好模板，30 秒搭出完整岗位与汇报线。
+- **放多少权，随时你说了算**：
 
-- **逐条消息模型归属 & 历史救援**：每条 AI 回复持久化记录 `provider / model / tier / routingSource / routingReason`；点击切换分割线 Popover 可查看脱敏交接预览与改动文件；旧版本拆分出的历史聊天可通过右键菜单一键合并入主聊天（`bots.chat.mergeContext`）。
-- **主人可配模型分级与专长注册表**：位于 **共享中心 → 模型分级与路由**，内置 Layer 0 默认启发式表 + Layer 1 用户覆盖规则（`~/.orca/bots/_shared/model-catalog-overrides.json`）：
-  - **4 档分级**：`economy`（便宜）/ `balanced`（均衡）/ `frontier`（前沿）/ `excluded`（排除）。
-  - **8 类专长**：`coding` / `debugging` / `reasoning` / `writing` / `long_context` / `vision` / `speed` / `tool_use`。
-  - **3 种计费语义**：订阅配额权重（`quotaWeight`）、API 百万 Token 单价、本地免费（`local`，如 `ollama/*`）。
-  - **安全通配符与导入导出**：非回溯迭代 Glob（零 ReDoS 风险，如 `opencode::ollama/*`）、一键推荐主/备链、JSON `merge / replace` 导入导出。
-- **并行隔离子任务（Model-as-a-Tool）**：Bot 可通过 `orca bot model run` 在独立临时会话中调用其他模型执行子任务（不污染主会话 KV Prompt Cache），强制 `maxDepth = 2`、单 Bot 最大并发 `3`、可选单步 `--escalate`（需策略放行且未触发硬预算锁）、外部消息受 `externalMaxTier` 封顶。
-- **自动限流故障切换 & 纯 SVG FinOps 看板**：遭遇 HTTP 429 或配额耗尽自动跨源无损切换（15 分钟最多 2 次，串联历史失败源防乒乓）；`~/.orca/bots/_shared/pelago-model-ledger.sqlite` 驱动组织面板纯内联 `<svg>` 成本/层级分布/节省率卡片，支持公司 / 部门 / 单 Bot 三层软硬预算护栏（触达硬上限自动 fail-closed 锁至 `economy`）。
-
-### 2. 公司金字塔组织架构与部门/小组频道（`v0.0.3`）
-
-- **金字塔画布**：以 **L0 创始人 → L1 总裁助理 → L2+ 部门/事业部/小组** 呈现真实公司层级；支持拖拽 Bot 编入部门或任命负责人、拖拽调整部门隶属、超 4 个子部门自动纵排分支、`60%–140%` 缩放与双向平移、悬停高亮汇报链，以及右侧滑出属性 Inspector（保留列表视图切换）。
-- **4 套称谓预设 + 全字段自定义**：默认务实大厂风（`创始人 / 总裁助理 / Leader / 成员 · 部门 / 小组`），内置现代企业风、阿里经典风、参谋幕僚风，支持任意重命名并同步注入 Bot 系统提示词。
-- **3 模式团队侧栏 + 防漏机制**：持久化切换 **`部门`**（层级折叠 + 未读/待处理聚合）| **`总助`**（聚焦一号位 + 临时浮出「需你关注」防漏条，不漏审批与异常）| **`全部`**（按待办/超时/未读/层级排序）。
-- **部门 / 小组频道与独立记忆**：正式部门满 2 人自动激活并同步关联频道（支持主管首答分流）；跨部门专项小组支持自定义徽章与一键原子转正为部门；每个部门独立维护 `~/.orca/bots/_departments/<deptId>/MEMORY.md`。
-- **3 套一键 AI 公司蓝图**：内置 **一人自媒体公司 / 独立软件工作室 / 科研实验团队** 幂等模板，搭配纯 SVG 部门交付效率与自动收割率态势卡。
-
-### 3. 层级治理与零 Token 确定性监管
-
-| 治理模式 | 适用场景 | 自主权限与审批边界 |
-| --- | --- | --- |
-| **Mode A · 平衡治理（默认）** | 日常自主运转 + 关键操作把关 | 总裁助理可直接维护共享指令、默认设置、非 Shell 事件规则与下级配置（全量快照支持一键回滚）；涉及 `run_command` 规则或新建 Bot 自动进入主人审批队列 |
-| **Mode B · 全权信任** | 高度信任的自动化团队 | 放行总裁助理全部管理操作，仍受 `actsForOwner` 来源溯源、token/session 绑定与 `ownerOnly` 模型策略边界保护，保留审计回滚 |
-| **Mode C · 审批先行** | 严格变更审查环境 | Bot 发起的全部全局配置与规则变更均生成待审批提案，由主人检视 Payload 后一键批准生效 |
-
-**4 道零 Token 确定性监管机制**：
-1. **反静默自动收割**：下级回合结束忘调 `orca bot report` 且无活跃子工单时，自动提取最终回复提交并唤醒直属上级。
-2. **故障极速冒泡（Fail-Fast）**：下级报错、后台 Worker 失败或被暂停/删除，毫秒级向上冒泡唤醒活跃上级。
-3. **扇出/扇入屏障（`--notify batch_all`）**：并行派发 N 个子任务时中间 0 Token 静默暂存，全部完工一次打包汇总；任一失败立即熔断。
-4. **纯代码超时看门狗**：纯 Node 定时器检测停滞委派（自动豁免等待活跃子任务的主管），零 LLM 巡检消耗。
-
-### 4. 团队共享大脑、实时 SVG 卡片与事件引擎
-
-- **Shared Bot Hub**：宿主 MCP 服务器与 Google 服务（Gmail / 日历 / Drive）默认继承并支持单 Bot 静音；`~/.orca/bots/_shared/` 管理全局热更新 `SOUL.md` / `MEMORY.md` / `memory/` 主题笔记与跨平台共享技能池（macOS/Linux 软链、Windows Junction）。
-- **Hark 风格实时交互卡片**：基于独立 SQLite Worker（`bot-cards.sqlite`）支持乐观锁与 `patchPoint` 增量追加；内置 6 类纯 SVG 图表（折线/面积/柱状/堆叠柱/饼/环形）+ KPI 趋势图 + 可排序数据表，点击任意数据点侧滑下钻完整 Markdown 报告。
-- **返回值驱动事件引擎 & 本地 Webhook**：依次从 `orca bot return`、`` ```orca-result `` 代码块与任务元数据抽取结构化结果；支持 JSON 路径条件路由、链深度/冷却/环路/熔断保护、完整因果链路追踪 Replay，以及仅监听 `127.0.0.1` 的 Bearer Token HTTP Webhook。
-
-### 5. 4 域极简界面与完整中文化
-
-- **4 域左导轨**：将原有 11 个顶层视图收口为 **总控（Home）/ 团队（Team）/ 工程（Code）/ 扩展（Hub）** + 底部设备与设置；总控台集成自然语言总控栏（`Ctrl/Cmd+K`）、统一「待我处理」收件箱与实时卡片。
-- **7 组零重复设置 + 三态模式**：设置页精简为 7 大分组且支持跨工作域键盘搜索直达；内置 **简洁 / 专业 / 禅** 三态体验与默认 3 胶囊精简状态栏（`Ctrl/Cmd+B` 快速恢复）。
-- **零冲突中文化**：桌面端维护 **1,537+** 条 100% 键位与 `{{placeholder}}` 对齐的简/繁中文 Overlay（`pelago-zh.json` / `pelago-zh-Hant.json`），移动端直接内建对应词条以保持轻量包体。
+| 治理模式 | 你想要的体验 |
+| --- | --- |
+| **平衡治理（默认）** | 总裁助理可自主维护日常规范、记忆与下级配置（全程快照支持一键回滚）；涉及 Shell 命令或新建 Bot 时自动请你审批 |
+| **全权信任** | 放行总裁助理全部管理能力，同时守住主人身份溯源与模型预算边界，随时可回滚 |
+| **审批先行** | 所有由 Bot 发起的全局配置与规则变更，均先进入「待你拍板」队列，核对后一键放行 |
 
 ---
 
-## 版本演进与双层版本体系
+<br />
 
-Pelago 采用**双层版本标识**，同时标明自身公开版本与底层基于的 Orca 稳定基线；**每 10 个小版本自动进位一次次版本号**（`v0.0.1` → … → `v0.0.9` → `v0.1.0`）。
+<a id="派出去的活绝不石沉大海"></a>
+## 03 · 派出去的活，绝不石沉大海
 
-| Pelago 版本 | 上游基线 | 核心主题 |
-| --- | --- | --- |
-| **`v0.0.4`**（当前） | `Orca v1.4.290` | **模型无关员工**：23 源无损切换、LRU-4 句柄池、三级交接、自主选模 CLI & 并行子任务、可配模型分级注册表、自动限流故障切换、SQLite FinOps 看板 |
-| `v0.0.3` | `Orca v1.4.290` | **公司金字塔架构**：可视化组织画布、4 套称谓预设、3 模式防漏侧栏、部门/小组频道、部门独立记忆、3 套 AI 公司蓝图 |
-| `v0.0.2` | `Orca v1.4.290` | **4 域极简 IA 重构**：总控/团队/工程/扩展收口、7 组设置、简洁/专业/禅三态、3 步向导、7 套玩法 |
-| `v0.0.1` | `Orca v1.4.290` | **首发基线**：层级治理（Mode A/B/C）、零 Token 确定性监管引擎、共享大脑、Hark 实时 SVG 卡片、事件引擎与本地 Webhook |
+> 不写轮询脚本，不养「监工 Bot」，**零额外 Token** 实现确定性任务闭环。
+
+<p align="center">
+  <img src="docs/assets/readme/pelago-supervision.jpg" alt="Zero-Token Supervision — Auto-Harvest, Fail-Fast Bubble, batch_all Fan-In Barrier, and Code Watchdog" width="100%" />
+</p>
+
+1. **忘汇报自动收割**：下级干完活忘了正式提交报告？回合结束瞬间自动提取最终成果并唤醒直属上级。
+2. **故障秒级冒泡**：下级报错、后台 Worker 崩溃或员工被暂停，毫秒级向上升级至最近的活跃主管。
+3. **批量汇总屏障（`batch_all`）**：同时派发 N 个并行任务时，中间完工静默暂存，**全部完成只打包唤醒一次**；任一环节失败立即熔断。
+4. **纯代码超时看门狗**：基于纯定时器监控停滞任务，智能豁免正在等待下级的主管，**0 巡检 Token 消耗**。
 
 ---
 
-## 快速开始
+<br />
 
-### 方式一：直接安装桌面端（Windows 推荐）
+## 04 · 共享大脑、实时态势与极简指挥台
 
-1. 前往 [**Pelago Releases**](https://github.com/UCAS-ZTC/Pelago/releases/latest) 下载 `orca-windows-setup.exe`。
-2. 双击安装即可启动 **Pelago v0.0.4**（既有 `~/.orca` 本地数据与配置自动保留）。
-3. 后续新版本可在「设置 → 通用 → Pelago 版本与更新」中一键检测升级。
+- **入职即上手的「共享大脑」**：宿主已配好的 MCP 服务器与 Google 服务（Gmail / 日历 / Drive）默认自动继承（单 Bot 可按需静音）；全局规范 `SOUL.md`、团队记忆 `MEMORY.md` 与共享技能池一处更新，全员热生效。
+- **一眼看懂的实时交互卡片**：内置 6 类纯 SVG 交互图表（折线、面积、柱状、堆叠柱、饼图、环形图）、KPI 趋势卡与可排序数据表。点开任意数据点侧滑查看完整 Markdown 报告；配合**返回值驱动事件引擎**与**本地 Webhook**，训练脚本或本地 CI 一行 `curl` 就能实时刷新看板。
+- **4 域极简界面 & 完整中文化**：将复杂的 IDE 视图收口为 **总控 / 团队 / 工程 / 扩展** 四个工作域，提供 **简洁 / 专业 / 禅** 三态体验、7 组零重复设置与 **1,537+ 条** 100% 键位对齐的简/繁中文界面。
+- **原生继承强大底座**：完整保留多 Agent 会话、Git Worktree 工程模式、文件夹工作区、远端 SSH 主机，以及通过 **LAN / Tailscale** 或中继连接的移动端远程掌控能力。
 
-### 方式二：从源码运行
+---
 
-> 环境要求：Node.js `24+`、`pnpm`（可通过 `corepack enable` 启用）。
+<br />
+
+## 系统架构全景
+
+<p align="center">
+  <img src="docs/assets/readme/pelago-architecture.jpg" alt="Pelago 5-Layer Architecture — Founder, Chief of Staff, Departments, Model-Agnostic Employee Runtime, and 4 Foundation Pillars" width="100%" />
+</p>
+
+Pelago 采用清晰的五层解耦设计：上层是贴合人类直觉的 **公司治理与部门协作层**，中层是跨 23 种模型来源的 **模型无关员工运行时**，底层由 **零 Token 监管引擎、共享大脑、实时 SVG 卡片与 FinOps 成本账本** 四个确定性子系统协同支撑。
+
+---
+
+<br />
+
+<a id="3-分钟上手"></a>
+## 3 分钟上手
+
+### Windows 直接安装（推荐）
+
+1. 前往 [**GitHub Releases**](https://github.com/UCAS-ZTC/Pelago/releases/latest) 下载最新 `orca-windows-setup.exe`。
+2. 双击安装启动 **Pelago v0.0.4**（既有本地数据与配置自动保留）。
+3. 后续版本可在应用内 **「设置 → 通用 → Pelago 版本与更新」** 一键检测升级。
+
+### 从源码运行（Windows / macOS / Linux）
+
+> 需要 Node.js `24+` 与 `pnpm`（可通过 `corepack enable` 启用）。
 
 ```bash
 git clone https://github.com/UCAS-ZTC/Pelago.git
@@ -189,55 +163,103 @@ pnpm dev
 
 ---
 
-## CLI 速查
+<br />
 
-所有核心能力均可通过内置 `orca` CLI 调用（供人类或获授权 Bot 在对话中自主调用；所有命令均支持 `--json`）：
+<a id="路线图road-to-v010"></a>
+## 路线图（Road to `v0.1.0`）
+
+Pelago 采用双层版本体系（每 **10** 个小版本自动进位一次次版本号：`v0.0.1` → … → `v0.0.9` → `v0.1.0`）。在迈向 `v0.1.0` 的过程中，Pelago 正从「功能完整的 AI 公司层」演进为**视觉、交互与品牌全面独立的 AI Company OS**：
+
+- [x] **`v0.0.1` — 治理与监管底座**：层级组织（Mode A/B/C）、零 Token 确定性监管、共享大脑、Live SVG 卡片、事件引擎与本地 Webhook
+- [x] **`v0.0.2` — 4 域极简重构**：总控 / 团队 / 工程 / 扩展收口、7 组设置、简洁 / 专业 / 禅三态、3 步向导与 7 套玩法
+- [x] **`v0.0.3` — 公司金字塔架构**：可视化组织画布、4 套称谓预设、3 模式防漏侧栏、部门/小组频道、部门独立记忆与 3 套 AI 公司蓝图
+- [x] **`v0.0.4` — 模型无关员工（当前）**：23 源原地无损切换、自主选模与并行子任务、可配模型分级注册表、自动限流故障切换与 FinOps 看板
+- [ ] **`v0.0.5` — 独立品牌视觉系统**：全新 Pelago 徽标、暖纸白 / 深海岩板 + 群岛深青主题、中英双语零残留、统一公司创建向导
+- [ ] **`v0.0.6` — 全幅公司 OS 壳层**：高管总控台重塑、作战室视图栏、实时遥测条与命令面板重排
+- [ ] **`v0.0.7` — 拟人化员工对话**：常驻员工身份头栏、消息头像与模型语义卡片、可视化动作替换原始 CLI 芯片
+- [ ] **`v0.0.8` — 掌上指挥中心（Mobile OTA）**：优先兼容 iOS / Android，支持手机端 Ask Chief、一键审批、态势卡与无损切模
+- [ ] **`v0.0.9` — 公司运营节律**：自动晨报/周报简报、可视化事件链路画布与模型降本 ROI 建议
+- [ ] **`v0.1.0` — 独立身份正式版**：独立 OS 安装包与双轨无痛迁移、`pelago` / `orca` 双命令兼容、Android 独立 APK
+
+---
+
+<br />
+
+## 开发者与进阶参考
+
+<details>
+<summary><strong>📌 常用 CLI 速查（人类与获授权 Bot 均可直接调用）</strong></summary>
+
+<br />
+
+所有命令均支持 `--json` 输出：
 
 ```bash
-# 模型工具箱（v0.0.4 Model-as-a-Tool）
-orca bot model catalog [--bot <name|id>] [--all]           # 查看可用模型、分级、专长、计费权重与健康状态
+# 模型工具箱（Model-as-a-Tool）
+orca bot model catalog [--bot <name|id>] [--all]
 orca bot model run --prompt "总结本周进展" --tier economy --no-tools --reason "周报起草"
 orca bot model run --prompt-file ./spec.md --tier frontier --specialty coding --context summary --escalate --reason "核心重构"
 orca bot model switch --tier frontier --specialty debugging --scope next-turn --reason "排查并发竞态"
 
-# 公司部门与层级组织
-orca bot org tree                                          # 查看组织树与治理模式
-orca bot org assign --bot <name|id> --role chief           # 指定总裁助理 / 一号位
-orca bot dept list                                         # 列出全部部门与小组
+# 部门与层级组织
+orca bot org tree
+orca bot org assign --bot <name|id> --role chief
+orca bot dept list
 orca bot dept create --name "基础架构部" --kind department --head <bot> --members <b1,b2>
-orca bot dept assign --dept "基础架构部" --bots <b3>        # 调动成员（跨策略部门强制 ownerOnly）
-orca bot dept memory-get --dept "基础架构部"                # 读取部门独立 MEMORY.md
+orca bot dept assign --dept "基础架构部" --bots <b3>
+orca bot dept memory-get --dept "基础架构部"
 orca bot dept memory-set --dept "基础架构部" --append "发布规范：..."
-orca bot configure --bot <name|id> --inherit-memory true   # 配置继承或暂停状态
+orca bot configure --bot <name|id> --inherit-memory true
 
-# 零 Token 事件驱动委派闭环
+# 零 Token 委派闭环
 orca bot dispatch --to <subordinate> --title "接口压测" --body "..." --tier balanced --specialty debugging --notify batch_all --timeout-minutes 15
-orca bot delegation list --active                          # 查看活跃委派
-orca bot delegation accept --id <D-xxx>                    # 验收通过
+orca bot delegation list --active
+orca bot delegation accept --id <D-xxx>
 orca bot delegation reject --id <D-xxx> --feedback "补充弱网数据"
 
-# 共享大脑、实时 SVG 卡片与事件联动
-orca bot shared-soul get                                   # 查看全局共享指令
-orca bot shared-memory list                                # 查看全局共享记忆
-orca bot card list --shared                                # 查看共享态势卡
-orca bot return --data '{"ok":true,"score":96}'            # 上报结构化返回值
-orca event rules list                                      # 查看事件联动规则
-orca event webhook status                                  # 查看本地 127.0.0.1 Webhook 状态
+# 共享大脑、实时卡片与事件引擎
+orca bot shared-soul get
+orca bot shared-memory list
+orca bot card list --shared
+orca bot return --data '{"ok":true,"score":96}'
+orca event rules list
+orca event webhook status
 ```
 
+</details>
+
+<details>
+<summary><strong>⚙️ 三级无损上下文交接 & FinOps 技术细节</strong></summary>
+
+<br />
+
+| 交接层级 | 触发条件 | 机制 |
+| --- | --- | --- |
+| **Tier 1 · Delta Resume** | 切回最近 4 个原生会话之一（LRU-4 句柄池命中且目录/账号/清理边界一致） | 恢复原生会话句柄，仅补发增量消息，最低 Token 成本 |
+| **Tier 2 · Smart Excerpt** | 首次切换至新来源、句柄过期或中短对话 | 拼接脱敏对话摘录与最近改动文件（优先守护 `MEMORY.md` / `SOUL.md` 锚点） |
+| **Tier 3 · Semantic Checkpoint** | 长对话触发摘录截断或消息阈值 | 隔离无工具 CLI 生成脱敏结构化摘要并写入 SQLite WAL 缓存；12s 超时无缝降级 Tier 2 |
+
+- FinOps 账本落盘于 `~/.orca/bots/_shared/pelago-model-ledger.sqlite`，严格区分 **Measured（实测）/ Estimated（估算）/ Free（免费本地）** 成本与订阅配额权重。
+- 模型覆盖规则保存在 `~/.orca/bots/_shared/model-catalog-overrides.json`，使用非回溯迭代通配符（零 ReDoS 风险），支持 JSON `merge / replace` 导入导出。
+
+</details>
+
+<details>
+<summary><strong>🔒 安全边界与开源隐私护栏</strong></summary>
+
+<br />
+
+- **严格 `ownerOnly` 权限隔离**：模型分级覆盖、路由策略写入、以及跨受 `modelPolicy` 管控部门的人员调动/删改仅限主人执行，Bot 无法通过自我重分类或迁移部门绕过预算与档位封顶。
+- **会话级双因子鉴权**：敏感 Bot 模型动作强制校验 `botToken` 与 `ORCA_AGENT_SESSION_ID` 会话证据，结合 `actsForOwner` 防范外部提示注入越权。
+- **Fail-Closed 持久化保护**：策略文件或单 Bot 策略损坏时自动锁至 `fixed` + `economy`；合并导入与自动推荐应用前严格校验。
+- **仓库隐私门禁**：`.husky/pre-push` 与 GitHub Actions 自动运行 `pnpm ztc:check:privacy`，拦截 API Keys、私钥 PEM、URL 凭据、本机绝对路径与敏感产物；本地未脱敏构建归档于已忽略的 `.ztc-local-builds/` 并仅保留最新 2 份。
+
+</details>
+
 ---
 
-## 安全与隐私护栏
+## 致谢与协议
 
-- **严格 `ownerOnly` 策略边界**：模型分级覆盖、公司/部门/单 Bot 路由策略写入、以及跨受 `modelPolicy` 管控部门的人员调动/删改均仅限主人执行，Bot 无法通过自我重分类或迁移部门绕过成本与层级上限。
-- **双因子调用鉴权**：`pelago.models.botRun` / `pelago.models.botSwitch` 等高敏感 Bot 动作强制校验 `botToken` 与 `ORCA_AGENT_SESSION_ID` 会话证据，并结合 `actsForOwner` 防范外部提示注入越权。
-- **Fail-Closed 持久化校验**：`model-policy.json` 或单 Bot `modelPolicy` 损坏时自动降级锁定至 `routingMode: 'fixed'` + `economy`；合并导入与自动推荐应用前严格解析校验，拒绝静默覆盖。
-- **脱敏与仓库隐私门禁**：交接摘录、Tier 3 检查点与历史救援上下文在入模前自动脱敏凭据；`.husky/pre-push` 与 GitHub Actions（`Pelago Privacy & Secret Guard`）强制执行 `pnpm ztc:check:privacy`，拦截 API Keys、私钥 PEM、URL 凭据、本机绝对路径与敏感产物。本地未脱敏测试构建（`pnpm ztc:build:local`）统一归档至已忽略的 `.ztc-local-builds/` 并自动保留最新 **2** 份。
-
----
-
-## 致谢与开源协议
-
-- **上游致谢**：Pelago 基于开源项目 [**Orca (`stablyai/orca`)**](https://github.com/stablyai/orca) `v1.4.290` 构建，衷心感谢 Orca 团队打造了出色的多 Agent 基础设施。
-- **更多文档**：[docs/PELAGO.md](docs/PELAGO.md)（架构与设计总览）· [ZTC-MAINTENANCE.md](ZTC-MAINTENANCE.md)（同步、打包与发版指南）。
+- **上游致谢**：Pelago 基于开源项目 [**Orca (`stablyai/orca`)**](https://github.com/stablyai/orca) `v1.4.290` 构建，由衷感谢 Orca 团队打造了出色的多 Agent 基础设施。
+- **更多文档**：[架构与设计总览（docs/PELAGO.md）](docs/PELAGO.md) · [维护与发版指南（ZTC-MAINTENANCE.md）](ZTC-MAINTENANCE.md)
 - **开源协议**：本项目遵循 [MIT License](LICENSE)。
