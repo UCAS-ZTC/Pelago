@@ -281,7 +281,7 @@ export function PelagoModelCatalogRow({
           onChange={(event) => setNoteDraft(event.target.value)}
           onBlur={commitNote}
           onKeyDown={(event) => {
-            if (event.key === 'Enter') {
+            if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
               event.currentTarget.blur()
             }
           }}

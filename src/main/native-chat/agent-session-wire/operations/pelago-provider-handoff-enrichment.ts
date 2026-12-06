@@ -80,11 +80,12 @@ function extractPathsFromToolInput(input: unknown, target: string[], seen: Set<s
   }
 }
 
-/** Collects redacted, control-char-free file paths mutated in diff items or file-edit tool calls. */
+/** Collects redacted file paths mutated in diffs/file-edit tool calls (newest-first so recent/MEMORY.md edits survive capping). */
 export function collectHandoffModifiedFiles(items: readonly AgentJournalRenderItem[]): string[] {
   const result: string[] = []
   const seen = new Set<string>()
-  for (const item of items) {
+  for (let i = items.length - 1; i >= 0; i -= 1) {
+    const item = items[i]
     if (result.length >= MAX_MODIFIED_FILES) {
       break
     }

@@ -4,7 +4,6 @@ import {
   withEnglishPluralDefault
 } from '../../../src/shared/i18n/i18n-plural-family'
 import { pseudoLocalizeString } from '../../../src/shared/i18n/pseudo-localization'
-import { applyPelagoLocaleOverlay } from '../../../src/shared/i18n/pelago-locale-overlay'
 import { DEFAULT_UI_LOCALE, type SupportedUiLocale } from '../../../src/shared/i18n/ui-locale'
 import enRuntimeRequired from './en-runtime-required.json'
 import { importLocaleCatalog, onLocaleCatalogArrival } from './locale-catalog-imports'
@@ -101,7 +100,6 @@ export async function activateMobileUiLocale(locale: SupportedUiLocale): Promise
         })
       }
     }
-    applyPelagoLocaleOverlay(mobileI18n, locale)
     if (request !== activationRequest) {
       return
     }
@@ -126,7 +124,6 @@ export async function activateMobileUiLocale(locale: SupportedUiLocale): Promise
 onLocaleCatalogArrival((locale, catalog) => {
   mobileI18n.removeResourceBundle(locale, 'translation')
   mobileI18n.addResourceBundle(locale, 'translation', catalog, false, true, { skipCopy: true })
-  applyPelagoLocaleOverlay(mobileI18n, locale)
   if (locale === requestedLocale) {
     void activateMobileUiLocale(locale)
   }

@@ -31,27 +31,21 @@ type HealthRead = {
   resetsAt?: number
 }
 
-function rateLimitBucketForAgent(state: RateLimitState, agent: BotAgent): ProviderRateLimits | null {
-  switch (agent) {
-    case 'claude':
-      return state.claude
-    case 'codex':
-      return state.codex
-    case 'opencode2':
-      return state.opencodeGo
-    case 'kimi':
-      return state.kimi
-    case 'grok':
-      return state.grok
-    case 'antigravity':
-      return state.antigravity
-    case 'cursor':
-      return state.cursor
-    case 'copilot':
-      return state.copilot
-    default:
-      return null
+function rateLimitBucketForAgent(
+  state: RateLimitState,
+  agent: BotAgent
+): ProviderRateLimits | null {
+  const buckets: Partial<Record<BotAgent, ProviderRateLimits | null>> = {
+    claude: state.claude,
+    codex: state.codex,
+    opencode2: state.opencodeGo,
+    kimi: state.kimi,
+    grok: state.grok,
+    antigravity: state.antigravity,
+    cursor: state.cursor,
+    copilot: state.copilot
   }
+  return buckets[agent] ?? null
 }
 
 function readProviderHealthFromRateLimits(
@@ -161,6 +155,7 @@ export type AggregatedModelCatalog = {
   entries: PelagoModelCatalogEntry[]
   overrides: PelagoModelClassificationOverride[]
   installedAgents: BotAgent[]
+  newDiscoveryCount: number
   generatedAt: number
 }
 
@@ -307,6 +302,7 @@ export async function buildPelagoModelCatalog(
     entries,
     overrides,
     installedAgents: [...installedSet].toSorted(),
+    newDiscoveryCount: entries.filter((entry) => entry.isNewDiscovery).length,
     generatedAt: Date.now()
   }
 }

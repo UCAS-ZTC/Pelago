@@ -1556,7 +1556,8 @@
         "balanced": "均衡",
         "frontier": "前沿"
       },
-      "mergeContextOffline": "当前主机处于离线状态。"
+      "mergeContextOffline": "当前主机处于离线状态。",
+      "mergeUpgradeRequired": "该主机需要升级后才能合并历史聊天上下文。"
     },
     "modelRegistry": {
       "tier": {
@@ -1577,7 +1578,8 @@
         "moveDown": "下移优先级",
         "remove": "从链路移除",
         "add": "添加备选模型…",
-        "addAria": "向 {{slot}} 添加模型"
+        "addAria": "向 {{slot}} 添加模型",
+        "emptySearch": "没有匹配的模型。"
       },
       "specialty": {
         "coding": "编程",
@@ -1779,7 +1781,8 @@
       "errEmptyAgents": "请至少选择一个可用模型来源，或关闭“限制可用模型来源”。",
       "errInvalidNumber": "预算阈值必须为允许范围内的正数。",
       "errSoftGtHard": "日提醒阈值不能高于日锁定上限。",
-      "errDailyGtWeekly": "日锁定上限不能高于周锁定上限。"
+      "errDailyGtWeekly": "日锁定上限不能高于周锁定上限。",
+      "clearFailed": "无法清除模型策略覆盖。"
     }
   },
   "browser": {

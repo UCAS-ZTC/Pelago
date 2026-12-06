@@ -1556,7 +1556,8 @@
         "balanced": "均衡",
         "frontier": "前沿"
       },
-      "mergeContextOffline": "目前主機處於離線狀態。"
+      "mergeContextOffline": "目前主機處於離線狀態。",
+      "mergeUpgradeRequired": "該主機需要升級後才能合併歷史聊天上下文。"
     },
     "modelRegistry": {
       "tier": {
@@ -1577,7 +1578,8 @@
         "moveDown": "下移優先級",
         "remove": "從鏈路移除",
         "add": "新增備選模型…",
-        "addAria": "向 {{slot}} 新增模型"
+        "addAria": "向 {{slot}} 新增模型",
+        "emptySearch": "沒有符合的模型。"
       },
       "specialty": {
         "coding": "程式設計",
@@ -1779,7 +1781,8 @@
       "errEmptyAgents": "請至少選擇一個可用模型來源，或關閉「限制可用模型來源」。",
       "errInvalidNumber": "預算閾值必須為允許範圍內的正數。",
       "errSoftGtHard": "日提醒閾值不能高於日鎖定上限。",
-      "errDailyGtWeekly": "日鎖定上限不能高於週鎖定上限。"
+      "errDailyGtWeekly": "日鎖定上限不能高於週鎖定上限。",
+      "clearFailed": "無法清除模型策略覆蓋。"
     }
   },
   "browser": {

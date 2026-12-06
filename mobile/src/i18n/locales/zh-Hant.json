@@ -1974,7 +1974,10 @@
         "switch": "將此聊天張貼到 Slack",
         "delete": "從 Slack 刪除"
       },
-      "dismissDeliveryNotice": "關閉"
+      "dismissDeliveryNotice": "關閉",
+      "notices": {
+        "harnessSwitched": "已從 {{from}} 切換至 {{to}}"
+      }
     },
     "hostOfflineBanner": {
       "offline": "無法連線至 {{host}}",
@@ -7118,7 +7121,9 @@
       "notKept": "不保留：目前的對話",
       "threads": "已在進行的 Slack 討論串會繼續使用 {{agent}}，直到結束",
       "action": "切換到 {{agent}}",
-      "description": "{{name}} 的主聊天將在 {{agent}} 上重新開始。目前的對話會保留在歷史記錄中。"
+      "description": "{{name}} 的主聊天將在 {{agent}} 上重新開始。目前的對話會保留在歷史記錄中。",
+      "losslessDescription": "{{name}} 的主聊天將原地切換至 {{agent}}，完整保留對話紀錄與上下文。",
+      "losslessKept": "保留內容：對話歷史、各代理已儲存的模型設定、靈魂、記憶、自動化與連接器"
     },
     "tools": {
       "add": "新增工具",
@@ -8399,5 +8404,10 @@
     "hostUnavailable": "無法連線到那台電腦",
     "cloneAccessFailed": "找不到此儲存庫，或它是私人的。請在 {{host}} 上登入 {{service}} 後重試。",
     "cloneFailedLine": "無法複製 {{name}}。"
+  },
+  "ztc": {
+    "modelSwitch": {
+      "botToolsOffWarning": "{{agent}} 不支援依會話載入外部 MCP 工具，部分機器人工具將暫不可用。"
+    }
   }
 }

@@ -25,10 +25,7 @@ import {
 import { readZtcSharedSnapshot, writeZtcSharedSoul } from '../ztc-shared/ztc-shared-bot-store'
 import { syncAffectedPelagoDepartmentChannels } from './pelago-department-channel-sync'
 import { buildBotOrgRecord } from './pelago-department-mutations'
-import {
-  applyApprovedDepartmentProposal,
-  isDepartmentGovernanceAction
-} from './pelago-department-rollback'
+import { applyApprovedDepartmentProposal } from './pelago-department-rollback'
 export { rollbackPelagoAuditRecord } from './pelago-governance-rollback'
 
 function parsePayload(raw: string | null): Record<string, unknown> {
@@ -255,19 +252,24 @@ export async function applyApprovedPelagoProposal(
       afterJson = JSON.stringify({ botId: created.id, name: created.name })
       break
     }
-    default:
-      if (isDepartmentGovernanceAction(proposal.action)) {
-        const applied = await applyApprovedDepartmentProposal(
-          runtime,
-          proposal.action,
-          proposal.targetId,
-          payload
-        )
-        beforeJson = applied.beforeJson
-        afterJson = applied.afterJson
-        auditTargetId = applied.auditTargetId
-        break
-      }
+    case 'department.assign':
+    case 'department.delete':
+    case 'department.memory.set':
+    case 'department.upsert':
+    case 'group_meta.set': {
+      const applied = await applyApprovedDepartmentProposal(
+        runtime,
+        proposal.action,
+        proposal.targetId,
+        payload
+      )
+      beforeJson = applied.beforeJson
+      afterJson = applied.afterJson
+      auditTargetId = applied.auditTargetId
+      break
+    }
+    case 'shared_memory.edit':
+    case 'shared_memory.undo':
       throw new InvalidArgumentError(`Cannot execute proposal action: ${proposal.action}`)
   }
 

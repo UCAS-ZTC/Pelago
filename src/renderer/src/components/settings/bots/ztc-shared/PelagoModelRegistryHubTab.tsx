@@ -183,8 +183,8 @@ export function PelagoModelRegistryHubTab({
           policyRef.current = saved
           if (mountedRef.current) {
             setSnapshot((prev) => (prev ? { ...prev, companyPolicy: saved } : prev))
+            toast.success(t('ztc.modelRegistry.policySaved', 'Company routing policy saved'))
           }
-          toast.success(t('ztc.modelRegistry.policySaved', 'Company routing policy saved'))
         })
       })
   }
@@ -312,7 +312,7 @@ export function PelagoModelRegistryHubTab({
     return (
       <div
         role="alert"
-        className="flex items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-xs text-destructive"
+        className="flex items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-xs text-[color-mix(in_srgb,var(--destructive)_82%,var(--foreground))]"
       >
         <span>{error}</span>
         <Button type="button" size="xs" variant="outline" onClick={() => void load(false)}>

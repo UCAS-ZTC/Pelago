@@ -1,5 +1,6 @@
 // RPC methods for Pelago customizable model classification registry & 3-layer policy.
 // Invariant: ALL catalog override & policy write RPCs strictly enforce `ownerOnly` (bots can NEVER reclassify models).
+import { ancestorDepartmentsOf } from '../../../../shared/ztc-bots/pelago-department-tree'
 import {
   clampTier,
   compareRoutableTiers,
@@ -20,11 +21,13 @@ import {
   deleteModelCatalogOverride,
   importModelCatalogOverrides,
   readCompanyModelPolicy,
+  readCompanyModelPolicyStrict,
   resetModelCatalogOverrides,
   upsertModelCatalogOverride,
   writeCompanyModelPolicy
 } from '../../../bots/pelago-model-routing/pelago-model-registry-store'
 import { loadEffectiveModelPolicyForBot } from '../../../bots/pelago-model-routing/pelago-model-router-runtime'
+import { effectiveDepartmentIdForBot } from '../../../bots/pelago-org/pelago-department-policy-guard'
 import { resolveCallerBotFromRpc } from '../../../bots/pelago-org/pelago-governance-runtime-auth'
 import { defineMethod, InvalidArgumentError } from '../core'
 import { ownerOnly } from './bots-caller-gates'
@@ -60,9 +63,11 @@ export const PELAGO_MODEL_ROUTING_METHODS = [
             'Run `orca bot model catalog` from inside a bot session to inspect per-bot policies.'
           )
         }
+        const visible = catalog.entries.filter((entry) => entry.tier !== 'excluded')
         return {
           ...catalog,
-          entries: catalog.entries.filter((entry) => entry.tier !== 'excluded')
+          entries: visible,
+          newDiscoveryCount: visible.filter((entry) => entry.isNewDiscovery).length
         }
       }
       if (!targetBot) {
@@ -91,6 +96,7 @@ export const PELAGO_MODEL_ROUTING_METHODS = [
       return {
         ...catalog,
         entries: filteredEntries,
+        newDiscoveryCount: filteredEntries.filter((entry) => entry.isNewDiscovery).length,
         ...(isOwner ? { companyPolicy } : {}),
         botId: targetBot.id,
         botName: targetBot.name,
@@ -164,6 +170,19 @@ export const PELAGO_MODEL_ROUTING_METHODS = [
           throw new InvalidArgumentError('Missing deptId.')
         }
         const depts = await context.runtime.pelagoOrg.listDepartments()
+        if (!isOwner) {
+          const callerDeptId = effectiveDepartmentIdForBot(depts, resolved.callerBot ?? undefined)
+          const visibleDeptIds = new Set<string>(
+            callerDeptId
+              ? [callerDeptId, ...ancestorDepartmentsOf(depts, callerDeptId).map((d) => d.deptId)]
+              : []
+          )
+          if (!visibleDeptIds.has(params.deptId)) {
+            throw new InvalidArgumentError(
+              'Bots can only inspect model policies for their own department or ancestor departments.'
+            )
+          }
+        }
         const dept = depts.find((d) => d.deptId === params.deptId)
         if (!dept) {
           throw new InvalidArgumentError(`Department not found: ${params.deptId}`)
@@ -241,7 +260,7 @@ export const PELAGO_MODEL_ROUTING_METHODS = [
       const recommended = recommendModelPolicyFromCatalog(catalog.entries)
       let saved: Awaited<ReturnType<typeof writeCompanyModelPolicy>> = null
       if (params.apply) {
-        const existing = (await readCompanyModelPolicy()) ?? {}
+        const existing = (await readCompanyModelPolicyStrict()) ?? {}
         saved = await writeCompanyModelPolicy({
           ...existing,
           tierChains: recommended.tierChains,

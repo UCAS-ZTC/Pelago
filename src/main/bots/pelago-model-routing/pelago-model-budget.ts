@@ -4,7 +4,11 @@ import type {
   PelagoBotBudgetStatus,
   PelagoCostBasis
 } from '../../../shared/ztc-bots/pelago-model-finops-types'
-import { resolveModelClassification } from '../../../shared/ztc-bots/pelago-model-registry-defaults'
+import {
+  defaultEstimatedPricing,
+  defaultQuotaWeightForTier,
+  resolveModelClassification
+} from '../../../shared/ztc-bots/pelago-model-registry-defaults'
 import type {
   PelagoBillingKind,
   PelagoModelBudget,
@@ -129,6 +133,10 @@ export function computeUsageEventCost(input: {
   const cls = resolveModelClassification(input.agent, modelId, input.overrides)
   const tier: PelagoRoutableTier =
     input.tierOverride ?? (cls.tier === 'excluded' ? 'balanced' : cls.tier)
+  const useTierFallback = !input.model?.trim() && input.tierOverride !== undefined
+  const quotaWeight = useTierFallback
+    ? defaultQuotaWeightForTier(tier, cls.billingKind)
+    : cls.quotaWeight
 
   if (
     typeof input.reportedCostUsd === 'number' &&
@@ -138,7 +146,7 @@ export function computeUsageEventCost(input: {
     return {
       tier,
       billingKind: cls.billingKind,
-      quotaWeight: cls.quotaWeight,
+      quotaWeight,
       costUsd: input.reportedCostUsd,
       costBasis: cls.billingKind === 'local' && input.reportedCostUsd === 0 ? 'free' : 'measured'
     }
@@ -153,13 +161,17 @@ export function computeUsageEventCost(input: {
     Number.isFinite(input.cacheReadTokens) ? (input.cacheReadTokens ?? 0) : 0
   )
   const measured =
-    cls.pricingSource !== 'user' ? measuredPricingFor(input.agent, modelId) : undefined
-  const pricing = measured ?? cls.pricing
+    !useTierFallback && cls.pricingSource !== 'user'
+      ? measuredPricingFor(input.agent, modelId)
+      : undefined
+  const pricing =
+    measured ??
+    (useTierFallback ? defaultEstimatedPricing(tier, cls.billingKind).pricing : cls.pricing)
   if (!pricing) {
     return {
       tier,
       billingKind: cls.billingKind,
-      quotaWeight: cls.quotaWeight,
+      quotaWeight,
       costUsd: 0,
       costBasis: 'estimated'
     }
@@ -171,7 +183,7 @@ export function computeUsageEventCost(input: {
   return {
     tier,
     billingKind: cls.billingKind,
-    quotaWeight: cls.quotaWeight,
+    quotaWeight,
     costUsd: Math.round(usd * 100_000) / 100_000,
     costBasis: measured && !input.tokensEstimated ? 'measured' : 'estimated'
   }

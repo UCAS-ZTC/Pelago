@@ -18,6 +18,8 @@ const MAX_MODEL_LENGTH = 512
 type RememberedRouting = {
   provider: string
   meta: Omit<PelagoMessageRoutingMeta, 'effort'>
+  /** Pre-seeded founding turn routing (e.g. parallel subrun) kept across initial admission. */
+  stickyForTurn?: boolean
 }
 
 const activeTurnRouting = new Map<string, RememberedRouting>()
@@ -76,7 +78,8 @@ export function rememberSessionTurnRouting(
   handoff:
     | Pick<AgentSessionProviderHandoff, 'tier' | 'routingSource' | 'routingReason'>
     | undefined,
-  fence = 0
+  fence = 0,
+  options?: { stickyForTurn?: boolean; keepOtherFences?: boolean }
 ): void {
   const meta = extractHandoffRoutingMeta(handoff)
   const key = sessionFenceKey(sessionId, fence)
@@ -84,8 +87,14 @@ export function rememberSessionTurnRouting(
     activeTurnRouting.delete(key)
     return
   }
-  deleteSessionPrefix(activeTurnRouting, sessionId)
-  lruSet(activeTurnRouting, key, { provider, meta })
+  if (!options?.keepOtherFences) {
+    deleteSessionPrefix(activeTurnRouting, sessionId)
+  }
+  lruSet(activeTurnRouting, key, {
+    provider,
+    meta,
+    ...(options?.stickyForTurn ? { stickyForTurn: true } : {})
+  })
 }
 
 export function readRememberedTurnRouting(
@@ -138,13 +147,18 @@ export function takePendingLateHandoffPayload(
   return found
 }
 
-/** Clears cached switch/routing provenance for a session (or specific fence). */
+/** Clears cached switch/routing provenance (and optionally executed model) for a session/fence. */
 export function clearSessionTurnRouting(sessionId: string, fence?: number): void {
   if (fence === undefined) {
     deleteSessionPrefix(activeTurnRouting, sessionId)
+    deleteSessionPrefix(activeExecutedModel, sessionId)
     return
   }
   activeTurnRouting.delete(sessionFenceKey(sessionId, fence))
+}
+
+export function clearSessionExecutedModel(sessionId: string): void {
+  deleteSessionPrefix(activeExecutedModel, sessionId)
 }
 
 /** Settles attribution tracking, late-dispatch caching, and switch divider enrichment after handover. */
@@ -174,7 +188,16 @@ export async function settleHandoverAttributionAndDivider(args: {
       )
     }
   } else if (!args.providerHandoffPending) {
-    clearSessionTurnRouting(args.sessionId, args.fence)
+    const existing = activeTurnRouting.get(sessionFenceKey(args.sessionId, args.fence))
+    // Preserve sticky pre-seeded subrun routing through its founding admission; drop after one turn.
+    if (existing?.stickyForTurn) {
+      activeTurnRouting.set(sessionFenceKey(args.sessionId, args.fence), {
+        provider: existing.provider,
+        meta: existing.meta
+      })
+    } else {
+      clearSessionTurnRouting(args.sessionId, args.fence)
+    }
   }
   if (args.state === 'accepted' && args.providerHandoffPending) {
     if (args.providerHandoffPayload && args.record && handoff?.dividerItemId) {

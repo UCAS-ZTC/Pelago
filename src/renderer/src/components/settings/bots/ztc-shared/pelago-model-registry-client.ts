@@ -4,6 +4,8 @@ import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import type { EffectivePelagoModelPolicy } from '../../../../../../shared/ztc-bots/pelago-model-policy-resolution'
 import type { PelagoModelFinopsSummary } from '../../../../../../shared/ztc-bots/pelago-model-finops-types'
 import {
+  PELAGO_MAX_OVERRIDES,
+  PelagoModelClassificationOverrideSchema,
   PelagoModelPolicySchema,
   type PelagoBillingKind,
   type PelagoModelCatalogEntry,
@@ -142,13 +144,27 @@ export function parsePelagoModelImportJson(
   ) {
     throw new Error(invalidMessage)
   }
-  const raw = parsed as { overrides: Record<string, unknown>[]; policy?: unknown }
+  const raw = parsed as { overrides: unknown[]; policy?: unknown }
+  if (raw.overrides.length > PELAGO_MAX_OVERRIDES) {
+    throw new Error(invalidMessage)
+  }
   const now = Date.now()
-  const overrides = raw.overrides.map((item) => ({
-    ...item,
-    updatedAt:
-      typeof item?.updatedAt === 'number' && Number.isFinite(item.updatedAt) ? item.updatedAt : now
-  })) as PelagoModelClassificationOverride[]
+  const overrides: PelagoModelClassificationOverride[] = raw.overrides.map((item) => {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) {
+      throw new Error(invalidMessage)
+    }
+    const rec = item as Record<string, unknown>
+    const candidate = {
+      ...rec,
+      updatedAt:
+        typeof rec.updatedAt === 'number' && Number.isFinite(rec.updatedAt) ? rec.updatedAt : now
+    }
+    const check = PelagoModelClassificationOverrideSchema.safeParse(candidate)
+    if (!check.success) {
+      throw new Error(check.error.issues[0]?.message ?? invalidMessage)
+    }
+    return check.data
+  })
   if (raw.policy === undefined) {
     return { overrides }
   }

@@ -5,8 +5,11 @@ import {
   PelagoDepartmentSyncChannelParams,
   PelagoDepartmentUpsertParams
 } from '../../../../shared/ztc-bots/pelago-department-schema'
-import { ancestorDepartmentsOf } from '../../../../shared/ztc-bots/pelago-department-tree'
-import { normalizeBotOrg } from '../../../../shared/ztc-bots/pelago-org-tree'
+import {
+  assertBotDepartmentTransferPolicyGuard,
+  hasInheritBreakInDepartmentLineage,
+  hasPolicyInDepartmentLineage
+} from '../../../bots/pelago-org/pelago-department-policy-guard'
 import { syncPelagoDepartmentChannel } from '../../../bots/pelago-org/pelago-department-channel-sync'
 import { applyDepartmentUpsert } from '../../../bots/pelago-org/pelago-department-governance'
 import {
@@ -32,27 +35,45 @@ export const PELAGO_DEPARTMENT_METHODS = [
       if (params.modelPolicy !== undefined) {
         ownerOnly(context, 'Only the owner can modify department model routing policies.')
       }
-      if (params.deptId) {
-        const allDepts = await context.runtime.pelagoOrg.listDepartments()
-        const dept = allDepts.find((d) => d.deptId === params.deptId)
-        const hasPolicyInLineage = (id: string | null | undefined): boolean =>
-          Boolean(
-            id &&
-            (allDepts.find((d) => d.deptId === id)?.modelPolicy ||
-              ancestorDepartmentsOf(allDepts, id).some((a) => Boolean(a.modelPolicy)))
-          )
-        if (
-          dept &&
-          hasPolicyInLineage(dept.deptId) &&
-          ((params.parentDeptId !== undefined && params.parentDeptId !== dept.parentDeptId) ||
-            params.memberBotIds !== undefined ||
-            (params.headBotId !== undefined && params.headBotId !== dept.headBotId))
-        ) {
-          ownerOnly(
-            context,
-            'Only the owner can reparent or change membership of a department with a model routing policy.'
-          )
-        }
+      const allDepts = await context.runtime.pelagoOrg.listDepartments()
+      const existingDept = params.deptId
+        ? allDepts.find((d) => d.deptId === params.deptId)
+        : undefined
+      if (
+        existingDept &&
+        hasPolicyInDepartmentLineage(allDepts, existingDept.deptId) &&
+        ((params.parentDeptId !== undefined && params.parentDeptId !== existingDept.parentDeptId) ||
+          params.memberBotIds !== undefined ||
+          (params.headBotId !== undefined && params.headBotId !== existingDept.headBotId))
+      ) {
+        ownerOnly(
+          context,
+          'Only the owner can reparent or change membership of a department with a model routing policy.'
+        )
+      }
+      if (
+        params.parentDeptId &&
+        (!existingDept || params.parentDeptId !== existingDept.parentDeptId) &&
+        (hasPolicyInDepartmentLineage(allDepts, params.parentDeptId) ||
+          hasInheritBreakInDepartmentLineage(allDepts, params.parentDeptId))
+      ) {
+        ownerOnly(
+          context,
+          'Only the owner can attach a department under a lineage carrying a model routing policy.'
+        )
+      }
+      const movedIds = [
+        ...(params.memberBotIds ?? []),
+        ...(params.headBotId ? [params.headBotId] : [])
+      ]
+      if (movedIds.length > 0) {
+        assertBotDepartmentTransferPolicyGuard(
+          context,
+          allDepts,
+          context.runtime.bots.list(),
+          movedIds,
+          params.deptId ?? null
+        )
       }
       const gate = await authorizePelagoGovernance(context, params, {
         action: 'department.upsert',
@@ -97,10 +118,11 @@ export const PELAGO_DEPARTMENT_METHODS = [
       if (!existing) {
         throw new InvalidArgumentError(`Department not found: ${params.deptId}`)
       }
-      if (existing.modelPolicy) {
+      const allDepts = await context.runtime.pelagoOrg.listDepartments()
+      if (hasPolicyInDepartmentLineage(allDepts, existing.deptId)) {
         ownerOnly(
           context,
-          'Only the owner can delete a department that carries a model routing policy.'
+          'Only the owner can delete a department governed by a model routing policy.'
         )
       }
       const gate = await authorizePelagoGovernance(context, params, {
@@ -147,22 +169,13 @@ export const PELAGO_DEPARTMENT_METHODS = [
     params: PelagoDepartmentAssignParams,
     handler: async (params, context) => {
       const allDepts = await context.runtime.pelagoOrg.listDepartments()
-      const hasPolicyInLineage = (id: string | null | undefined): boolean =>
-        Boolean(
-          id &&
-          (allDepts.find((d) => d.deptId === id)?.modelPolicy ||
-            ancestorDepartmentsOf(allDepts, id).some((a) => Boolean(a.modelPolicy)))
-        )
-      const bots = context.runtime.bots.list()
-      for (const botId of params.botIds) {
-        const currentDept = normalizeBotOrg(bots.find((b) => b.id === botId) ?? {}).departmentId
-        if (currentDept && currentDept !== params.deptId && hasPolicyInLineage(currentDept)) {
-          ownerOnly(
-            context,
-            'Only the owner can move a bot out of a department governed by a model routing policy.'
-          )
-        }
-      }
+      assertBotDepartmentTransferPolicyGuard(
+        context,
+        allDepts,
+        context.runtime.bots.list(),
+        params.botIds,
+        params.deptId ?? null
+      )
       const gate = await authorizePelagoGovernance(context, params, {
         action: 'department.assign',
         targetDepartmentId: params.deptId ?? null,

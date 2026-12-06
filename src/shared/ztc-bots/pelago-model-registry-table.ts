@@ -155,6 +155,10 @@ export const BUILTIN_HEURISTIC_RULES: readonly BuiltinModelRule[] = [
     specialties: ['reasoning', 'coding', 'debugging', 'tool_use'],
     quotaWeight: 6
   },
+  // Compact variants of frontier/balanced families MUST precede broader parent globs.
+  { pattern: '*::*gpt-5.4-nano*', tier: 'economy', specialties: ['speed'] },
+  { pattern: '*::*gpt-5.4-mini*', tier: 'economy', specialties: ['speed', 'coding', 'tool_use'] },
+  { pattern: '*::*grok-4*-fast*', tier: 'economy', specialties: ['speed', 'coding'] },
   {
     pattern: '*::*gpt-5.4*',
     tier: 'frontier',

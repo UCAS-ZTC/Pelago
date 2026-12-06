@@ -11,6 +11,7 @@ import type {
 } from '../host/structured-agent-session-host-types'
 import { adapterSupportsCreateIfDeclared } from '../providers/structured-agent-session-provider-support'
 import { readHostStructuredAgentSessionWork } from '../observations/structured-agent-session-read-work'
+import { clearSessionExecutedModel } from '../journal-ingress/pelago-turn-routing-cache'
 import { structuredAgentSessionChildOwesWork } from '../recovery/structured-agent-session-outgrown-child'
 import type { StructuredAgentSessionMutationContext } from './structured-agent-session-mutation-context'
 
@@ -126,6 +127,7 @@ export async function applySameProviderSwitchOptions(
       kind: 'options',
       args: { sessionId, fence: cleared.lease.runtimeFence, options: nextOpts, now }
     })
+    clearSessionExecutedModel(sessionId)
     context.publishWorkChanged(sessionId)
     context.publishStatus?.(sessionId)
     return { agent: replaced.provider, applied: 'immediate', options: replaced.options ?? {} }
@@ -136,11 +138,15 @@ export async function applySameProviderSwitchOptions(
         now
       })
     : record
-  for (const [key, value] of Object.entries(cleanOptions ?? {})) {
+  const cleanEntries = Object.entries(cleanOptions ?? {})
+  for (const [key, value] of cleanEntries) {
     current = await context.deps.store.updateRecord(sessionId, {
       kind: 'pick-option',
       args: { sessionId, fence: current.lease.runtimeFence, key, value, models: undefined, now }
     })
+  }
+  if (cleanEntries.length > 0) {
+    clearSessionExecutedModel(sessionId)
   }
   if (hadPending || cleanOptions) {
     context.publishWorkChanged(sessionId)

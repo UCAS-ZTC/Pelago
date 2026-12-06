@@ -145,7 +145,11 @@ export async function holdProviderSwitchQueuedTurns(
   if (hadPendingSubmission) {
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: hold-unsent returns the settled newest sequence or writer failure.
     const result = (
-      await journal.write({ kind: 'hold-unsent', fence, hold: { cause: 'chatClosed' } })
+      await journal.write({
+        kind: 'hold-unsent',
+        fence,
+        hold: { cause: 'chatClosed', keepAllMessages: true }
+      })
     ).value as JournalWriterSettled<number | null>
     if ('failure' in result) {
       throw restoreJournalSqlFailure(result.failure)

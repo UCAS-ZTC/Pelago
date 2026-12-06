@@ -93,10 +93,14 @@ function BotChatMenuItems({
         )
       )
     } catch (error) {
+      const msg = error instanceof Error ? error.message : ''
       toast.error(
-        error instanceof Error && error.message
-          ? error.message
-          : t('ztc.modelSwitch.mergeContextFailed', 'Could not merge chat context')
+        /method_not_found|unknown method/i.test(msg)
+          ? t(
+              'ztc.modelSwitch.mergeUpgradeRequired',
+              'This host needs an update to merge historical chat context.'
+            )
+          : msg || t('ztc.modelSwitch.mergeContextFailed', 'Could not merge chat context')
       )
     } finally {
       inFlightContextMerges.delete(mergeKey)

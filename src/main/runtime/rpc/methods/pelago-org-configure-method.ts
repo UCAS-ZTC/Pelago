@@ -6,6 +6,7 @@ import { linkBotOwnSkills } from '../../../bots/bot-own-skills'
 import { syncBotActiveSessionsAfterModelUpdate } from '../../../bots/pelago-bot-provider-switch'
 import { syncZtcSharedSkillsForBot } from '../../../bots/ztc-shared/ztc-shared-defaults-and-skills'
 import { ztcBotSharedSkillsEnabled } from '../../../../shared/ztc-bots/ztc-shared-bot-contract'
+import { assertBotConfiguredModelAllowed } from '../../../bots/pelago-org/pelago-department-policy-guard'
 import { authorizePelagoGovernance } from '../../../bots/pelago-org/pelago-governance-runtime-auth'
 import { defineMethod, InvalidArgumentError } from '../core'
 import { dropUnreadBotRequests } from './orchestration/messaging/bot-request-outcome'
@@ -105,6 +106,17 @@ export const PELAGO_CONFIGURE_BOT_METHOD = defineMethod({
       return { pendingApproval: true, proposal }
     }
 
+    if (gate.actorKind === 'bot' && touchesDefaultModel) {
+      const nextAgent = params.agent ?? target.agent
+      const nextModel =
+        params.launch === null
+          ? undefined
+          : (params.launch?.model ??
+            (nextAgent === target.agent
+              ? target.launch?.model
+              : target.launchByAgent?.[nextAgent]?.model))
+      await assertBotConfiguredModelAllowed(context.runtime, target, nextAgent, nextModel)
+    }
     const updates = {
       ...(params.agent !== undefined ? { agent: params.agent } : {}),
       ...(params.launch !== undefined ? { launch: params.launch } : {}),

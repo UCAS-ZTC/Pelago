@@ -12,22 +12,25 @@ import { resolveCommitMessageSettings } from '../../text-generation/commit-messa
 import { prepareLocalCommitMessageAgentEnv } from '../../text-generation/execution/commit-message-agent-environment'
 import { spawnSourceControlAgent } from '../../text-generation/execution/source-control-agent-launch'
 import { cancelLocalGeneration } from '../../text-generation/execution/source-control-generation-lanes'
+import { resolveBotForZtcEventSession } from '../ztc-events/ztc-event-producers'
 import {
   registerHandoffCheckpointRunner,
   resolveSmartHandoffCheckpoint
 } from './pelago-handoff-checkpoint'
 import { readCompanyModelPolicy } from './pelago-model-registry-store'
+import { loadEffectiveModelPolicyForBot } from './pelago-model-router-runtime'
 
 export function registerDefaultHandoffCheckpointHooks(runtime: OrcaRuntimeService): void {
   registerPelagoHandoffCheckpointResolver(async (args) => {
-    const company = await readCompanyModelPolicy().catch(() => null)
-    if (company?.smartCheckpoint === false) {
+    const bot = resolveBotForZtcEventSession(runtime, args.sessionId, undefined)
+    const smartCheckpoint = bot
+      ? (await loadEffectiveModelPolicyForBot(runtime, bot).catch(() => null))?.effective
+          .smartCheckpoint
+      : (await readCompanyModelPolicy().catch(() => null))?.smartCheckpoint
+    if (smartCheckpoint === false) {
       return null
     }
-    const hit = await resolveSmartHandoffCheckpoint({
-      ...args,
-      smartCheckpoint: company?.smartCheckpoint
-    })
+    const hit = await resolveSmartHandoffCheckpoint({ ...args, smartCheckpoint })
     return hit ? { formattedText: hit.formattedText } : null
   })
   registerHandoffCheckpointRunner(async (prompt, signal) => {

@@ -259,7 +259,7 @@ export async function importModelCatalogOverrides(
   if (input.policy === undefined) {
     return { overrides, policy: await readCompanyModelPolicy(botsRoot) }
   }
-  const existing = mode === 'merge' ? ((await readCompanyModelPolicy(botsRoot)) ?? {}) : null
+  const existing = mode === 'merge' ? ((await readCompanyModelPolicyStrict(botsRoot)) ?? {}) : null
   const nextPolicy: PelagoModelPolicy = existing
     ? {
         ...existing,
@@ -278,27 +278,31 @@ export async function importModelCatalogOverrides(
   return { overrides, policy: await writeCompanyModelPolicy(nextPolicy, botsRoot) }
 }
 
-export async function readCompanyModelPolicy(
-  botsRoot: string = botsRootFolder()
+export async function readCompanyModelPolicyStrict(
+  botsRoot = botsRootFolder()
 ): Promise<PelagoModelPolicy | null> {
   const target = companyPolicyPath(botsRoot)
   return runKeyedSerializedOperation(fileQueues, target, async () => {
-    try {
-      const raw = await readBoundedText(target)
-      if (raw === null) {
-        return null
-      }
-      const checked = PelagoModelPolicySchema.safeParse(JSON.parse(raw))
-      if (!checked.success) {
-        console.warn('[pelago-models] Corrupt model-policy.json; failing closed to economy/fixed.')
-        return CORRUPT_POLICY_FAIL_CLOSED
-      }
-      return checked.data
-    } catch (error) {
-      console.warn('[pelago-models] Could not read model-policy.json; failing closed:', error)
-      return CORRUPT_POLICY_FAIL_CLOSED
+    const raw = await readBoundedText(target)
+    if (raw === null) {
+      return null
     }
+    return PelagoModelPolicySchema.parse(JSON.parse(raw))
   })
+}
+
+export async function readCompanyModelPolicy(
+  botsRoot: string = botsRootFolder()
+): Promise<PelagoModelPolicy | null> {
+  try {
+    return await readCompanyModelPolicyStrict(botsRoot)
+  } catch (error) {
+    console.warn(
+      '[pelago-models] Corrupt model-policy.json; failing closed to economy/fixed.',
+      error
+    )
+    return CORRUPT_POLICY_FAIL_CLOSED
+  }
 }
 
 export const writeCompanyModelPolicy = (

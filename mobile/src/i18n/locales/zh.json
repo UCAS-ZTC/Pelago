@@ -1974,6 +1974,9 @@
         "runningCount": "{{count}} 个运行中",
         "workersRegion": "工作者",
         "stopOnComputer": "请在工作者运行的电脑上停止或清除它们"
+      },
+      "notices": {
+        "harnessSwitched": "已从 {{from}} 切换至 {{to}}"
       }
     },
     "hostOfflineBanner": {
@@ -7520,7 +7523,9 @@
       "notKept": "不保留：当前对话",
       "threads": "已在运行的 Slack 话题会继续使用 {{agent}}，直到完成",
       "action": "切换到 {{agent}}",
-      "description": "{{name}} 的主聊天会在 {{agent}} 上重新开始。当前对话会保留在历史记录中"
+      "description": "{{name}} 的主聊天会在 {{agent}} 上重新开始。当前对话会保留在历史记录中",
+      "losslessDescription": "{{name}} 的主聊天将原地切换至 {{agent}}，完整保留对话记录与上下文。",
+      "losslessKept": "保留内容：对话历史、各代理已保存的模型配置、灵魂、记忆、自动化与连接器"
     },
     "tools": {
       "add": "添加工具",
@@ -8848,5 +8853,10 @@
     "hostUnavailable": "无法连接到那台电脑",
     "cloneAccessFailed": "找不到此仓库，或它是私有的。请在 {{host}} 上登录 {{service}} 后重试。",
     "cloneFailedLine": "无法克隆 {{name}}。"
+  },
+  "ztc": {
+    "modelSwitch": {
+      "botToolsOffWarning": "{{agent}} 不支持按会话加载外部 MCP 工具，部分机器人工具将暂不可用。"
+    }
   }
 }

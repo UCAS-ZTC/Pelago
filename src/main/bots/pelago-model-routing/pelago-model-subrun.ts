@@ -87,9 +87,15 @@ async function launchSingleSubrun(
     routingSource: (input.isOwner ? 'user' : 'bot-self') as 'user' | 'bot-self',
     routingReason: input.reason ?? `model run (${decision.tier})`
   }
-  // Pre-seed founding fence 1 and first spawn fence 2 before launch so attribution catches the first turn.
-  rememberSessionTurnRouting(childSessionId, decision.agent, routingMeta, 1)
-  rememberSessionTurnRouting(childSessionId, decision.agent, routingMeta, 2)
+  // Pre-seed founding fences 1 & 2 (sticky across initial admission, without deleting sibling fence).
+  rememberSessionTurnRouting(childSessionId, decision.agent, routingMeta, 1, {
+    stickyForTurn: true,
+    keepOtherFences: true
+  })
+  rememberSessionTurnRouting(childSessionId, decision.agent, routingMeta, 2, {
+    stickyForTurn: true,
+    keepOtherFences: true
+  })
   await startBotSession(runtime, syntheticBot, {
     sessionId: childSessionId,
     background: true,
@@ -100,7 +106,10 @@ async function launchSingleSubrun(
     childSessionId
   )?.lease.runtimeFence
   if (liveFence !== undefined && liveFence !== 1 && liveFence !== 2) {
-    rememberSessionTurnRouting(childSessionId, decision.agent, routingMeta, liveFence)
+    rememberSessionTurnRouting(childSessionId, decision.agent, routingMeta, liveFence, {
+      stickyForTurn: true,
+      keepOtherFences: true
+    })
   }
 }
 
@@ -131,8 +140,10 @@ async function settleSubrunWithOptionalEscalation(args: {
     isOwner: input.isOwner
   })
 
-  const shouldEscalate =
-    done.status === 'failed' && (input.escalateOnFailure ?? effective.escalateOnFailure) === true
+  const escalationPermitted = input.isOwner
+    ? (input.escalateOnFailure ?? effective.escalateOnFailure) === true
+    : effective.escalateOnFailure === true && input.escalateOnFailure !== false
+  const shouldEscalate = done.status === 'failed' && escalationPermitted && !decision.cappedByBudget
   if (shouldEscalate) {
     const nextRaw = stepUpTier(decision.tier)
     const ceiling = input.actsForOwner
@@ -243,21 +254,21 @@ export async function executeBotModelSubrun(
 
   try {
     await launchSingleSubrun(runtime, input, decision, contextBlock, childSessionId)
+    const settleBase = {
+      runtime,
+      input,
+      decision,
+      effective,
+      contextBlock,
+      childSessionId,
+      inputChars,
+      depth: slot.depth,
+      startedAt
+    }
     if (input.async) {
       asyncSlotHandedOff = true
       const modelTag = `${decision.agent}${decision.model ? `/${decision.model}` : ''}`
-      void settleSubrunWithOptionalEscalation({
-        runtime,
-        input,
-        decision,
-        effective,
-        contextBlock,
-        childSessionId,
-        inputChars,
-        depth: slot.depth,
-        startedAt,
-        timeoutMs: ASYNC_WAIT_TIMEOUT_MS
-      })
+      void settleSubrunWithOptionalEscalation({ ...settleBase, timeoutMs: ASYNC_WAIT_TIMEOUT_MS })
         .catch(async (err: unknown) => {
           const msg = err instanceof Error ? err.message : 'Unexpected subrun monitor error.'
           await recordSubrunModelUsageSafe({
@@ -287,17 +298,8 @@ export async function executeBotModelSubrun(
         botPermissionMode: input.bot.permissionMode
       })
     }
-
     return await settleSubrunWithOptionalEscalation({
-      runtime,
-      input,
-      decision,
-      effective,
-      contextBlock,
-      childSessionId,
-      inputChars,
-      depth: slot.depth,
-      startedAt,
+      ...settleBase,
       timeoutMs: SYNC_WAIT_TIMEOUT_MS
     })
   } finally {

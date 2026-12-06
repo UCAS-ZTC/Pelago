@@ -20,7 +20,7 @@ import {
 } from '../ztc-shared/ztc-shared-defaults-and-skills'
 import { writeZtcSharedSoul } from '../ztc-shared/ztc-shared-bot-store'
 import { syncAffectedPelagoDepartmentChannels } from './pelago-department-channel-sync'
-import { isDepartmentGovernanceAction, rollbackDepartmentAudit } from './pelago-department-rollback'
+import { rollbackDepartmentAudit } from './pelago-department-rollback'
 
 const inFlightRollbacks = new Set<string>()
 
@@ -209,11 +209,15 @@ export async function rollbackPelagoAuditRecord(
         }
         break
       }
-      default:
-        if (isDepartmentGovernanceAction(audit.action)) {
-          await rollbackDepartmentAudit(runtime, audit, before)
-          break
-        }
+      case 'department.assign':
+      case 'department.delete':
+      case 'department.memory.set':
+      case 'department.upsert':
+      case 'group_meta.set':
+        await rollbackDepartmentAudit(runtime, audit, before)
+        break
+      case 'shared_memory.edit':
+      case 'shared_memory.undo':
         throw new InvalidArgumentError(`Rollback is not supported for action "${audit.action}".`)
     }
 

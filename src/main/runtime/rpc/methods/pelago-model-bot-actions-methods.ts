@@ -108,6 +108,11 @@ export const PELAGO_MODEL_BOT_ACTION_METHODS = [
         params,
         'orca bot model run'
       )
+      if (!isOwner && !verifiedSessionId) {
+        throw new InvalidArgumentError(
+          'Run `orca bot model run` inside a verified active bot session (ORCA_AGENT_SESSION_ID required).'
+        )
+      }
       assertNotBackgroundReadOnlySession(context, verifiedSessionId)
       const actsForOwner = await resolvePelagoActsForOwner(context, isOwner, verifiedSessionId)
       return executeBotModelSubrun(context.runtime, {
@@ -193,11 +198,11 @@ export const PELAGO_MODEL_BOT_ACTION_METHODS = [
         const previous = bot
         const updated = await context.runtime.bots.update(bot.id, {
           agent: decision.agent,
-          ...(launch ? { launch } : {})
+          launch: launch ?? null
         })
         await syncBotAfterOwnerModelUpdate(context.runtime, previous, updated, {
           agent: true,
-          launch: Boolean(launch)
+          launch: true
         })
         await context.runtime.pelagoOrg
           .recordAudit({
@@ -243,7 +248,17 @@ export const PELAGO_MODEL_BOT_ACTION_METHODS = [
       const host = await requireStructuredHost(context.runtime).catch(() => null)
       const prevRecord = host?.deps.store.getRecord(targetSessionId)
       const prevAgent = (prevRecord?.provider as Bot['agent'] | undefined) ?? bot.agent
-      const prevLaunch = prevAgent === bot.agent ? bot.launch : bot.launchByAgent?.[prevAgent]
+      const fallbackPrevLaunch =
+        prevAgent === bot.agent ? bot.launch : bot.launchByAgent?.[prevAgent]
+      const prevOpts = prevRecord?.options
+      const { model: prevRecModel, ...prevRestOpts } = prevOpts ?? {}
+      const prevLaunch =
+        prevOpts && Object.keys(prevOpts).length > 0
+          ? {
+              ...(prevRecModel ? { model: prevRecModel } : {}),
+              ...(Object.keys(prevRestOpts).length > 0 ? { options: prevRestOpts } : {})
+            }
+          : fallbackPrevLaunch
 
       const switched = await switchBotSessionProviderInPlace(
         context.runtime,
@@ -276,7 +291,8 @@ export const PELAGO_MODEL_BOT_ACTION_METHODS = [
           bot,
           targetSessionId,
           { agent: prevAgent, launch: prevLaunch },
-          decision.agent
+          decision.agent,
+          { expectedModel: launch?.model, applied: switched.result.applied }
         )
       } else {
         cancelPendingNextTurnRestore(targetSessionId)

@@ -64,7 +64,11 @@ async function requestHarnessSwitch(args: {
     const cleanOptions =
       args.options && Object.keys(args.options).length > 0 ? args.options : undefined
     const v2Fields = args.supportsV2
-      ? { resumePooledHandle: true as const, routingSource: 'user' as const }
+      ? {
+          resumePooledHandle: true as const,
+          routingSource: 'user' as const,
+          replaceOptions: true as const
+        }
       : {}
     const fields: Record<string, unknown> = {
       agent: args.agent,
@@ -186,18 +190,32 @@ export function useNativeChatHarnessSwitch(args: {
       if (scope === 'default' && canSetBotDefault && bot && isBotAgent(agent)) {
         try {
           const launch = buildBotLaunchFromOptions(options)
-          await updateBot(bot, { agent, launch: launch ?? null })
-          // Always ensure the live Home Chat reflects the picked agent/options (handles reverting a session-only switch and surfaces failures).
-          ok = await requestHarnessSwitch({
-            sessionId,
-            target,
-            fence,
-            agent,
-            options,
-            permissionMode,
-            supportsV2,
-            fallbackError
-          })
+          const sameAgent = bot.agent === agent
+          const sameLaunch = JSON.stringify(launch ?? null) === JSON.stringify(bot.launch ?? null)
+          // Omit `launch` on cross-agent switches without explicit options so `launchByAgent[agent]` is restored.
+          if (!sameAgent || !sameLaunch) {
+            await updateBot(bot, {
+              agent,
+              ...(options !== undefined
+                ? { launch: launch ?? null }
+                : sameAgent
+                  ? { launch: null }
+                  : {})
+            })
+            ok = true
+          } else {
+            // Bot record unchanged (e.g. reverting a session-only pick back to bot default): sync session directly.
+            ok = await requestHarnessSwitch({
+              sessionId,
+              target,
+              fence,
+              agent,
+              options,
+              permissionMode,
+              supportsV2,
+              fallbackError
+            })
+          }
         } catch (error) {
           toast.error(error instanceof Error && error.message ? error.message : fallbackError)
           ok = false
