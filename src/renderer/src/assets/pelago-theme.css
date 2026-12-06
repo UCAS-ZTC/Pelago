@@ -44,14 +44,15 @@
 
   --chart-1: #0d9488;
   --chart-2: #4f46e5;
-  --chart-3: #d97706;
+  --chart-3: #c66a07;
   --chart-4: #059669;
-  --chart-5: #0284c7;
-  --ztc-chart-1: #0d9488;
-  --ztc-chart-2: #4f46e5;
-  --ztc-chart-3: #d97706;
-  --ztc-chart-4: #059669;
-  --ztc-chart-5: #e11d48;
+  --chart-5: #e11d48;
+  /* Inherit --chart-1..5 dynamically so inline plugin themes (e.g. Nebula Aura) harmonize Pelago SVGs. */
+  --ztc-chart-1: var(--chart-1);
+  --ztc-chart-2: var(--chart-2);
+  --ztc-chart-3: var(--chart-3);
+  --ztc-chart-4: var(--chart-4);
+  --ztc-chart-5: var(--chart-5);
   --ztc-chart-6: #0284c7;
 
   --worktree-sidebar: #f1efe8;
@@ -118,12 +119,12 @@
   --chart-2: #818cf8;
   --chart-3: #fbbf24;
   --chart-4: #34d399;
-  --chart-5: #38bdf8;
-  --ztc-chart-1: #2dd4bf;
-  --ztc-chart-2: #818cf8;
-  --ztc-chart-3: #fbbf24;
-  --ztc-chart-4: #34d399;
-  --ztc-chart-5: #fb7185;
+  --chart-5: #fb7185;
+  --ztc-chart-1: var(--chart-1);
+  --ztc-chart-2: var(--chart-2);
+  --ztc-chart-3: var(--chart-3);
+  --ztc-chart-4: var(--chart-4);
+  --ztc-chart-5: var(--chart-5);
   --ztc-chart-6: #38bdf8;
 
   --worktree-sidebar: #0f1720;
@@ -145,18 +146,34 @@
 
   --split-divider: #3b4f64;
   --split-divider-hover: #2dd4bf;
+  --tab-contrast-mix: 11%;
 }
 
-/* Soft elevated card finish & subtle selection tint aligned with Option A mockups */
+/* Soft elevated card finish & subtle selection tint aligned with active theme primary */
 :root:not([data-pelago-theme='classic']) ::selection {
-  background-color: color-mix(in srgb, var(--pelago-brand-accent) 22%, transparent);
+  background-color: color-mix(in srgb, var(--primary) 22%, transparent);
 }
 
 :root.dark:not([data-pelago-theme='classic']) ::selection {
-  background-color: color-mix(in srgb, var(--pelago-brand-accent) 30%, transparent);
+  background-color: color-mix(in srgb, var(--primary) 30%, transparent);
 }
 
 :root:not([data-pelago-theme='classic']) .titlebar-logo {
   height: 17px;
   opacity: 0.92;
+}
+
+[data-pelago-org-canvas] {
+  background-image: radial-gradient(
+    color-mix(in srgb, var(--border) 78%, transparent) 1px,
+    transparent 1px
+  );
+  background-size: 20px 20px;
+}
+
+:root.dark [data-pelago-org-canvas] {
+  background-image: radial-gradient(
+    color-mix(in srgb, var(--foreground) 13%, transparent) 1px,
+    transparent 1px
+  );
 }

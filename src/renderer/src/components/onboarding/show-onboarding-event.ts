@@ -1,17 +1,16 @@
 import type { OnboardingState } from '../../../../shared/onboarding/onboarding-state-types'
+import { openPelagoWelcomeWizard } from '../ztc-dashboard/pelago-onboarding-preferences'
 
 const ONBOARDING_REOPENED_EVENT = 'orca:onboarding-reopened'
 
-export async function showOnboardingFromRenderer(): Promise<void> {
-  const nextOnboarding = await window.api.onboarding.update({
-    closedAt: null,
-    outcome: null,
-    lastCompletedStep: -1,
-    // Manual reopening clears dismissal while preserving activation history.
-    checklist: { dismissed: false }
-  })
+export function showOnboardingFromRenderer(): void {
+  // Route all onboarding reopen triggers directly to Pelago's unified 4-step wizard.
+  openPelagoWelcomeWizard(1)
+}
+
+export function syncOnboardingState(state: OnboardingState): void {
   window.dispatchEvent(
-    new CustomEvent<OnboardingState>(ONBOARDING_REOPENED_EVENT, { detail: nextOnboarding })
+    new CustomEvent<OnboardingState>(ONBOARDING_REOPENED_EVENT, { detail: state })
   )
 }
 

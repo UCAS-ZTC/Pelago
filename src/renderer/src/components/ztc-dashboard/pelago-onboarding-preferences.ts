@@ -9,6 +9,7 @@ const QUICK_START_DISMISSED_KEY = 'pelago.quickStartDismissed.v1'
 const SETTINGS_CHECKLIST_DISMISSED_KEY = 'pelago.settingsChecklistDismissed.v1'
 
 export const PELAGO_OPEN_WELCOME_EVENT = 'pelago:open-welcome-wizard'
+export const PELAGO_ONBOARDING_VERSION = '2.0'
 
 const listeners = new Set<() => void>()
 let storageAttached = false
@@ -148,9 +149,9 @@ export function usePelagoOnboardingPreferences(): OnboardingPrefsSnapshot {
   return useSyncExternalStore(subscribe, getSnapshot, () => DEFAULT_SNAPSHOT)
 }
 
-/** Dispatches a global request to open the unified 3-step Pelago onboarding wizard from any view or Cmd+J. */
+/** Dispatches a global request to open the unified 4-step Pelago onboarding wizard from any view or Cmd+J. */
 export function openPelagoWelcomeWizard(
-  initialStep: 1 | 2 | 3 = 1,
+  initialStep: 1 | 2 | 3 | 4 = 1,
   target?: ZtcCardsRuntimeTarget
 ): void {
   if (typeof window !== 'undefined') {

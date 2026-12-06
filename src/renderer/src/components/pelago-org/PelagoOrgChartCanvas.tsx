@@ -1,5 +1,5 @@
 // Top-of-page Company Pyramid Organization Chart shell: header, tidy banner, stage, inspector & dialogs.
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { useTranslate } from '@/i18n/use-translate'
 import { openBotGroup } from '@/lib/bot-group-catalog'
@@ -33,19 +33,7 @@ import {
 
 type InspectorTarget = { kind: 'bot'; botId: string } | { kind: 'dept'; deptId: string } | null
 
-export function PelagoOrgChartCanvas({
-  hostId,
-  target,
-  bots,
-  tree,
-  departments,
-  delegations,
-  policy,
-  terms,
-  viewMode,
-  onViewModeChange,
-  onChanged
-}: {
+export function PelagoOrgChartCanvas(props: {
   hostId: string
   target: PelagoOrgRpcTarget
   bots: readonly Bot[]
@@ -55,9 +43,17 @@ export function PelagoOrgChartCanvas({
   policy: PelagoGovernancePolicy
   terms: ResolvedPelagoOrgTerminology
   viewMode: 'pyramid' | 'list'
+  zoom: number
+  autoFit: boolean
+  collapsedDeptIds: Set<string>
+  onZoomChange: (next: number | ((z: number) => number)) => void
+  onAutoFitChange: (next: boolean) => void
+  onCollapsedDeptIdsChange: (updater: (prev: Set<string>) => Set<string>) => void
   onViewModeChange: (mode: 'pyramid' | 'list') => void
   onChanged: () => Promise<void>
 }): React.JSX.Element {
+  const { hostId, target, bots, departments, delegations, terms, onChanged } = props
+  const { onAutoFitChange, onZoomChange } = props
   const t = useTranslate()
   const allGroups = useBotGroups()
   const hostIdRef = useRef(hostId)
@@ -65,8 +61,18 @@ export function PelagoOrgChartCanvas({
     hostIdRef.current = hostId
   }, [hostId])
 
-  const [zoom, setZoom] = useState(1)
-  const [collapsedDeptIds, setCollapsedDeptIds] = useState<Set<string>>(() => new Set())
+  const [fitSeq, setFitSeq] = useState(0)
+  const handleManualZoom = useCallback(
+    (next: number | ((z: number) => number)) => {
+      onAutoFitChange(false)
+      onZoomChange(next)
+    },
+    [onAutoFitChange, onZoomChange]
+  )
+  const handleEnableAutoFit = useCallback(() => {
+    onAutoFitChange(true)
+    setFitSeq((n) => n + 1)
+  }, [onAutoFitChange])
   const [hoveredBotId, setHoveredBotId] = useState<string | null>(null)
   const [inspector, setInspector] = useState<InspectorTarget>(null)
   const [createDeptParentId, setCreateDeptParentId] = useState<string | null | undefined>(undefined)
@@ -91,8 +97,8 @@ export function PelagoOrgChartCanvas({
     [bots, departments]
   )
   const directUnderChiefTree = useMemo(
-    () => computeDirectUnderChiefTree(chiefBot, bots, departments, tree),
-    [bots, chiefBot, departments, tree]
+    () => computeDirectUnderChiefTree(chiefBot, bots, departments, props.tree),
+    [bots, chiefBot, departments, props.tree]
   )
   const renderedDirectBotIds = useMemo(() => {
     const set = new Set<string>()
@@ -264,13 +270,15 @@ export function PelagoOrgChartCanvas({
           deptCount={departments.length}
           botCount={bots.length}
           activeDelegationCount={activeDelegationCount}
-          viewMode={viewMode}
-          zoom={zoom}
-          hasCollapsed={collapsedDeptIds.size > 0}
-          onViewModeChange={onViewModeChange}
-          onZoomChange={setZoom}
+          viewMode={props.viewMode}
+          zoom={props.zoom}
+          autoFit={props.autoFit}
+          hasCollapsed={props.collapsedDeptIds.size > 0}
+          onViewModeChange={props.onViewModeChange}
+          onZoomChange={handleManualZoom}
+          onAutoFit={handleEnableAutoFit}
           onToggleCollapseAll={() =>
-            setCollapsedDeptIds((prev) =>
+            props.onCollapsedDeptIdsChange((prev) =>
               prev.size > 0 ? new Set() : new Set(departments.map((d) => d.deptId))
             )
           }
@@ -295,8 +303,11 @@ export function PelagoOrgChartCanvas({
         ) : null}
 
         <PelagoOrgPyramidStage
-          zoom={zoom}
-          onZoomChange={setZoom}
+          zoom={props.zoom}
+          autoFit={props.autoFit}
+          fitSeq={fitSeq}
+          onZoomChange={handleManualZoom}
+          onAutoFitZoom={onZoomChange}
           terms={terms}
           chiefBot={chiefBot}
           deptRoots={deptTree.roots}
@@ -309,13 +320,13 @@ export function PelagoOrgChartCanvas({
           focusBotId={focusBotId}
           highlightedBotIds={highlightedBotIds}
           highlightedDeptIds={highlightedDeptIds}
-          collapsedDeptIds={collapsedDeptIds}
+          collapsedDeptIds={props.collapsedDeptIds}
           taskStatsByBotId={taskStatsByBotId}
           onSelectBot={(botId) => setInspector({ kind: 'bot', botId })}
           onSelectDept={(dept) => setInspector({ kind: 'dept', deptId: dept.deptId })}
           onHoverBot={setHoveredBotId}
           onToggleCollapse={(deptId) =>
-            setCollapsedDeptIds((prev) => {
+            props.onCollapsedDeptIdsChange((prev) => {
               const next = new Set(prev)
               if (next.has(deptId)) {
                 next.delete(deptId)
@@ -329,9 +340,8 @@ export function PelagoOrgChartCanvas({
           onAddSubDept={(parentId) => setCreateDeptParentId(parentId)}
           onAppointChief={(botId) =>
             runToast(
-              (async () => {
-                await clearSourceHeadAssignments(botId, null)
-                await assignPelagoBotOrg(
+              clearSourceHeadAssignments(botId, null).then(() =>
+                assignPelagoBotOrg(
                   {
                     botId,
                     role: 'chief',
@@ -341,7 +351,7 @@ export function PelagoOrgChartCanvas({
                   },
                   target
                 )
-              })(),
+              ),
               t('ztc.org.edit.saved', 'Organization profile updated.')
             )
           }
@@ -350,13 +360,9 @@ export function PelagoOrgChartCanvas({
               return
             }
             runToast(
-              (async () => {
-                await clearSourceHeadAssignments(botId, null)
-                await assignPelagoBotOrg(
-                  { botId, departmentId: null, managerBotId: chiefBot.id },
-                  target
-                )
-              })(),
+              clearSourceHeadAssignments(botId, null).then(() =>
+                assignPelagoBotOrg({ botId, departmentId: null, managerBotId: chiefBot.id }, target)
+              ),
               t('ztc.org.pyramid.movedUnderChief', 'Assigned directly under {{chief}}.', {
                 chief: chiefBot.name
               })
@@ -366,13 +372,12 @@ export function PelagoOrgChartCanvas({
           onDropDeptToDept={handleDropDeptToDept}
           onDropUnassign={(botId) =>
             runToast(
-              (async () => {
-                await clearSourceHeadAssignments(botId, null)
-                await assignPelagoDepartmentMembers(
+              clearSourceHeadAssignments(botId, null).then(() =>
+                assignPelagoDepartmentMembers(
                   { deptId: null, botIds: [botId], followDepartmentLine: false },
                   target
                 )
-              })(),
+              ),
               t('ztc.org.pyramid.unassignedDone', 'Removed from {{unit}}.', {
                 unit: terms.departmentLabel
               })
@@ -386,7 +391,7 @@ export function PelagoOrgChartCanvas({
         target={target}
         bots={bots}
         departments={departments}
-        policy={policy}
+        policy={props.policy}
         terms={terms}
         inspectedBot={inspectedBot}
         inspectedDept={inspectedDept}

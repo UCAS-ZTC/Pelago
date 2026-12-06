@@ -2,14 +2,8 @@
 import { useMemo, useState } from 'react'
 import {
   AlertCircle,
-  BarChart3,
   Building2,
-  ChevronDown,
-  ChevronRight,
-  Coins,
   GitBranch,
-  History,
-  ListChecks,
   Loader2,
   RefreshCw,
   ShieldCheck,
@@ -24,14 +18,11 @@ import {
   LOCAL_EXECUTION_HOST_ID,
   normalizeExecutionHostId
 } from '../../../../shared/execution-host/execution-host'
-import { PelagoDelegationsCard } from './PelagoDelegationsCard'
-import { PelagoDepartmentEfficiencyCard } from './PelagoDepartmentEfficiencyCard'
-import { PelagoModelFinopsCard } from './PelagoModelFinopsCard'
 import { PelagoGovernancePolicyCard } from './PelagoGovernancePolicyCard'
 import { PelagoOrgChartCanvas } from './PelagoOrgChartCanvas'
+import { PelagoOrgOpsDock } from './PelagoOrgOpsDock'
 import { PelagoOrgTerminologyDialog } from './PelagoOrgTerminologyDialog'
 import { PelagoOrgTreeCard } from './PelagoOrgTreeCard'
-import { PelagoProposalsAndAuditCard } from './PelagoProposalsAndAuditCard'
 import type { PelagoOrgRpcTarget, PelagoOrgStateSnapshot } from './pelago-org-client'
 import { usePelagoOrgTerminology } from './pelago-org-display'
 import { ACTIVE_DELEGATION_STATUSES } from './pelago-org-pyramid-metrics'
@@ -39,6 +30,7 @@ import { ACTIVE_DELEGATION_STATUSES } from './pelago-org-pyramid-metrics'
 export function PelagoOrgPanel({
   hostId,
   target,
+  refreshSeq = 0,
   bots,
   state,
   loading,
@@ -47,6 +39,7 @@ export function PelagoOrgPanel({
 }: {
   hostId: string
   target: PelagoOrgRpcTarget
+  refreshSeq?: number
   bots: readonly Bot[]
   state: PelagoOrgStateSnapshot | null
   loading: boolean
@@ -58,6 +51,9 @@ export function PelagoOrgPanel({
   const terms = usePelagoOrgTerminology(state?.orgTerminology, hostId)
   const botNameById = useMemo(() => new Map(bots.map((bot) => [bot.id, bot.name])), [bots])
   const [viewMode, setViewMode] = useState<'pyramid' | 'list'>('pyramid')
+  const [zoom, setZoom] = useState(1)
+  const [autoFit, setAutoFit] = useState(true)
+  const [collapsedDeptIds, setCollapsedDeptIds] = useState<Set<string>>(() => new Set())
   const [policyExpanded, setPolicyExpanded] = useState(false)
   const [termsOpen, setTermsOpen] = useState(false)
   const [auditOpenOverride, setAuditOpenOverride] = useState<boolean | null>(null)
@@ -68,7 +64,7 @@ export function PelagoOrgPanel({
   if (loading && !state) {
     return (
       <div className="flex items-center justify-center gap-2 rounded-lg border border-border bg-muted/20 py-10 text-xs text-muted-foreground">
-        <Loader2 className="size-4 animate-spin" />
+        <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />
         <span>{t('ztc.org.loading', 'Loading organization hierarchy…')}</span>
       </div>
     )
@@ -190,6 +186,12 @@ export function PelagoOrgPanel({
           policy={resolvedPolicy}
           terms={terms}
           viewMode={viewMode}
+          zoom={zoom}
+          autoFit={autoFit}
+          collapsedDeptIds={collapsedDeptIds}
+          onZoomChange={setZoom}
+          onAutoFitChange={setAutoFit}
+          onCollapsedDeptIdsChange={setCollapsedDeptIds}
           onViewModeChange={setViewMode}
           onChanged={onRefresh}
         />
@@ -213,145 +215,28 @@ export function PelagoOrgPanel({
         </div>
       )}
 
-      {/* Collapsible Governance Proposals & Audit Rollback (auto-expanded when pending > 0, always toggleable) */}
-      <div className="flex flex-col gap-2">
-        <button
-          type="button"
-          aria-expanded={showAudit}
-          onClick={() => setAuditOpenOverride(!showAudit)}
-          className="flex items-center justify-between rounded-lg border border-border/80 bg-card/70 px-3 py-2 text-left text-xs font-medium text-foreground transition-colors outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
-        >
-          <span className="flex items-center gap-2">
-            {showAudit ? (
-              <ChevronDown className="size-3.5" />
-            ) : (
-              <ChevronRight className="size-3.5" />
-            )}
-            <History className="size-3.5 text-muted-foreground" />
-            <span>{t('ztc.org.strip.auditSummary', 'Approvals & Audit Rollback')}</span>
-          </span>
-          <span className="flex items-center gap-1.5 text-3xs text-muted-foreground tabular-nums">
-            <Badge variant={pendingProposals.length > 0 ? 'default' : 'secondary'}>
-              {pendingProposals.length}
-            </Badge>
-            <span>
-              {t('ztc.org.strip.auditCount', '{{count}} logs', { count: recentAudits.length })}
-            </span>
-          </span>
-        </button>
-        {showAudit ? (
-          <PelagoProposalsAndAuditCard
-            target={target}
-            proposals={pendingProposals}
-            audits={recentAudits}
-            onChanged={onRefresh}
-          />
-        ) : null}
-      </div>
-
-      {/* Collapsible Delegations tracker (auto-expanded when active > 0, always toggleable) */}
-      <div className="flex flex-col gap-2">
-        <button
-          type="button"
-          aria-expanded={showDelegations}
-          onClick={() => setDelegationsOpenOverride(!showDelegations)}
-          className="flex items-center justify-between rounded-lg border border-border/80 bg-card/70 px-3 py-2 text-left text-xs font-medium text-foreground transition-colors outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
-        >
-          <span className="flex items-center gap-2">
-            {showDelegations ? (
-              <ChevronDown className="size-3.5" />
-            ) : (
-              <ChevronRight className="size-3.5" />
-            )}
-            <ListChecks className="size-3.5 text-muted-foreground" />
-            <span>{t('ztc.org.strip.delegationsSummary', 'Active & Recent Delegations')}</span>
-          </span>
-          <span className="flex items-center gap-1.5 text-3xs text-muted-foreground tabular-nums">
-            <Badge variant={activeDelegations > 0 ? 'default' : 'secondary'}>
-              {activeDelegations}
-            </Badge>
-            <span>
-              {t('ztc.org.strip.totalCount', '{{count}} total', { count: delegations.length })}
-            </span>
-          </span>
-        </button>
-        {showDelegations ? (
-          <PelagoDelegationsCard
-            target={target}
-            delegations={delegations}
-            botNameById={botNameById}
-            onChanged={onRefresh}
-          />
-        ) : null}
-      </div>
-
-      {departments.length > 0 || delegations.some((d) => d.status !== 'canceled') ? (
-        <div className="flex flex-col gap-2">
-          <button
-            type="button"
-            aria-expanded={efficiencyOpen}
-            onClick={() => setEfficiencyOpen((v) => !v)}
-            className="flex items-center justify-between rounded-lg border border-border/80 bg-card/70 px-3 py-2 text-left text-xs font-medium text-foreground transition-colors outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
-          >
-            <span className="flex items-center gap-2">
-              {efficiencyOpen ? (
-                <ChevronDown className="size-3.5" />
-              ) : (
-                <ChevronRight className="size-3.5" />
-              )}
-              <BarChart3 className="size-3.5 text-muted-foreground" />
-              <span>
-                {t('ztc.org.efficiency.title', '{{unit}} Delivery & Efficiency', {
-                  unit: terms.departmentLabel
-                })}
-              </span>
-            </span>
-            <span className="text-3xs text-muted-foreground tabular-nums">
-              {t('ztc.org.strip.totalCount', '{{count}} total', {
-                count: delegations.filter((d) => d.status !== 'canceled').length
-              })}
-            </span>
-          </button>
-          {efficiencyOpen ? (
-            <PelagoDepartmentEfficiencyCard
-              hostId={hostId}
-              departments={departments}
-              bots={bots}
-              delegations={delegations}
-            />
-          ) : null}
-        </div>
-      ) : null}
-
-      <div className="flex flex-col gap-2">
-        <button
-          type="button"
-          aria-expanded={finopsOpen}
-          onClick={() => setFinopsOpen((v) => !v)}
-          className="flex items-center justify-between rounded-lg border border-border/80 bg-card/70 px-3 py-2 text-left text-xs font-medium text-foreground transition-colors outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
-        >
-          <span className="flex items-center gap-2">
-            {finopsOpen ? (
-              <ChevronDown className="size-3.5" aria-hidden="true" />
-            ) : (
-              <ChevronRight className="size-3.5" aria-hidden="true" />
-            )}
-            <Coins className="size-3.5 text-muted-foreground" aria-hidden="true" />
-            <span>{t('ztc.finops.title', 'Multi-Model Cost & Routing FinOps')}</span>
-          </span>
-          <span className="text-3xs text-muted-foreground">
-            {t('ztc.finops.stripHint', 'Tier mix · savings · budgets')}
-          </span>
-        </button>
-        {finopsOpen ? (
-          <PelagoModelFinopsCard
-            key={hostId}
-            target={target}
-            botNameById={botNameById}
-            offline={hostOffline}
-          />
-        ) : null}
-      </div>
+      <PelagoOrgOpsDock
+        hostId={hostId}
+        target={target}
+        hostOffline={hostOffline}
+        refreshSeq={refreshSeq}
+        bots={bots}
+        botNameById={botNameById}
+        departments={departments}
+        pendingProposals={pendingProposals}
+        recentAudits={recentAudits}
+        delegations={delegations}
+        activeDelegations={activeDelegations}
+        showAudit={showAudit}
+        showDelegations={showDelegations}
+        efficiencyOpen={efficiencyOpen}
+        finopsOpen={finopsOpen}
+        onToggleAudit={() => setAuditOpenOverride(!showAudit)}
+        onToggleDelegations={() => setDelegationsOpenOverride(!showDelegations)}
+        onToggleEfficiency={() => setEfficiencyOpen((v) => !v)}
+        onToggleFinops={() => setFinopsOpen((v) => !v)}
+        onRefresh={onRefresh}
+      />
 
       <PelagoOrgTerminologyDialog
         open={termsOpen}

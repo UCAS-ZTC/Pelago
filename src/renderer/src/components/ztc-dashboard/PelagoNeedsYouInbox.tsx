@@ -38,6 +38,7 @@ export function PelagoNeedsYouInbox({
   orgState,
   target,
   refreshSeq,
+  bentoCompanion = false,
   onNavigateSection,
   onRefreshOrg
 }: {
@@ -46,6 +47,7 @@ export function PelagoNeedsYouInbox({
   orgState: PelagoOrgStateSnapshot | null
   target: PelagoOrgRpcTarget
   refreshSeq: number
+  bentoCompanion?: boolean
   onNavigateSection: (section: ZtcDashboardSection) => void
   onRefreshOrg: () => Promise<void>
 }): React.JSX.Element {
@@ -233,17 +235,23 @@ export function PelagoNeedsYouInbox({
 
   if (items.length === 0) {
     return (
-      <div className="flex items-center justify-between gap-2 rounded-lg border border-border bg-muted/20 px-3.5 py-2 text-xs text-muted-foreground">
-        <div className="flex items-center gap-2">
+      <div
+        className={
+          bentoCompanion
+            ? 'flex items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-2.5 text-xs text-muted-foreground shadow-xs'
+            : 'flex items-center justify-between gap-2 rounded-lg border border-border bg-muted/20 px-3.5 py-2 text-xs text-muted-foreground'
+        }
+      >
+        <div className="flex min-w-0 items-center gap-2">
           <CheckCircle2 className="size-3.5 shrink-0 text-ztc-chart-2" />
-          <span>
+          <span className="leading-snug">
             {t(
               'ztc.home.inbox.allClear',
               'All clear — no pending approvals, bot questions, or blocked coding agents.'
             )}
           </span>
         </div>
-        <span className="text-2xs tabular-nums">
+        <span className="shrink-0 text-2xs tabular-nums">
           {t('ztc.home.inbox.zeroPending', '0 pending')}
         </span>
       </div>
@@ -253,7 +261,11 @@ export function PelagoNeedsYouInbox({
   return (
     <section
       aria-label={t('ztc.home.inbox.title', 'Needs You')}
-      className="flex flex-col gap-2 rounded-xl border border-border bg-card p-3.5 shadow-xs"
+      className={
+        bentoCompanion
+          ? 'flex flex-1 flex-col gap-2 rounded-xl border border-border bg-card p-3.5 shadow-xs'
+          : 'flex flex-col gap-2 rounded-xl border border-border bg-card p-3.5 shadow-xs'
+      }
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
@@ -268,6 +280,7 @@ export function PelagoNeedsYouInbox({
         <div className="flex flex-wrap items-center gap-1">
           <Button
             size="xs"
+            aria-pressed={effectiveFilter === 'all'}
             variant={effectiveFilter === 'all' ? 'secondary' : 'ghost'}
             onClick={() => selectFilter('all')}
           >
@@ -276,6 +289,7 @@ export function PelagoNeedsYouInbox({
           {govCount > 0 ? (
             <Button
               size="xs"
+              aria-pressed={effectiveFilter === 'governance'}
               variant={effectiveFilter === 'governance' ? 'secondary' : 'ghost'}
               onClick={() => selectFilter('governance')}
             >
@@ -287,6 +301,7 @@ export function PelagoNeedsYouInbox({
           {botCount > 0 ? (
             <Button
               size="xs"
+              aria-pressed={effectiveFilter === 'bot'}
               variant={effectiveFilter === 'bot' ? 'secondary' : 'ghost'}
               onClick={() => selectFilter('bot')}
             >
@@ -296,6 +311,7 @@ export function PelagoNeedsYouInbox({
           {agentCount > 0 ? (
             <Button
               size="xs"
+              aria-pressed={effectiveFilter === 'agent'}
               variant={effectiveFilter === 'agent' ? 'secondary' : 'ghost'}
               onClick={() => selectFilter('agent')}
             >
@@ -311,7 +327,11 @@ export function PelagoNeedsYouInbox({
         tabIndex={0}
         aria-label={t('ztc.home.inbox.title', 'Needs You')}
         onKeyDown={handleKeyDown}
-        className="flex flex-col divide-y divide-border/60 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className={
+          bentoCompanion
+            ? 'scrollbar-sleek flex max-h-64 flex-col divide-y divide-border/60 overflow-y-auto rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring'
+            : 'flex flex-col divide-y divide-border/60 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring'
+        }
       >
         {filtered.map((item, idx) => (
           <PelagoNeedsYouRow

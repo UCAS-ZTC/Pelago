@@ -16,22 +16,17 @@ import { RailPageToolbar } from '../rail-page/RailPageToolbar'
 import { ZtcSharedBotHubCard } from '../settings/bots/ztc-shared/ZtcSharedBotHubCard'
 import { ZtcEventsPanel } from '../ztc-events/ZtcEventsPanel'
 import { useZtcEventsData } from '../ztc-events/ztc-events-client'
-import { PelagoDepartmentEfficiencyCard } from '../pelago-org/PelagoDepartmentEfficiencyCard'
 import { PelagoDepartmentMemoriesHubSection } from '../pelago-org/PelagoDepartmentMemoriesHubSection'
 import { PelagoOrgPanel } from '../pelago-org/PelagoOrgPanel'
 import { PelagoTeamOrgDrawerTrigger } from '../pelago-org/PelagoTeamOrgDrawerTrigger'
 import { PelagoTeamOrgSidebar } from '../pelago-org/PelagoTeamOrgSidebar'
 import { usePelagoOrgState } from '../pelago-org/pelago-org-client'
-import { PelagoAskChiefBar } from './PelagoAskChiefBar'
 import { PelagoCardsFilterToolbar } from './PelagoCardsFilterToolbar'
-import { PelagoCardsSection } from './PelagoCardsSection'
 import { PelagoDashboardPageHeader } from './PelagoDashboardPageHeader'
+import { PelagoHomeBentoView } from './PelagoHomeBentoView'
 import { PelagoHubIntegrationsPanel } from './PelagoHubIntegrationsPanel'
-import { PelagoNeedsYouInbox } from './PelagoNeedsYouInbox'
 import { PelagoPlaybookGuideTab } from './PelagoPlaybookGuideTab'
-import { PelagoQuickStartStrip } from './PelagoQuickStartStrip'
 import { PelagoSectionTabsBar } from './PelagoSectionTabsBar'
-import { PelagoSystemStatusStrip } from './PelagoSystemStatusStrip'
 import { openPelagoWelcomeWizard } from './pelago-onboarding-preferences'
 import type { McpServerSubPage } from '../settings/mcp-servers/mcp-server-sub-page'
 import { filterPelagoCards, resolveLivePelagoDrillDown } from './pelago-dashboard-card-filter'
@@ -171,6 +166,7 @@ export default function ZtcDashboardPage(): React.JSX.Element {
       setInboxRefreshSeq((n) => n + 1)
     } else if (isTeam) {
       void org.refresh()
+      setInboxRefreshSeq((n) => n + 1)
     }
   }
 
@@ -226,7 +222,9 @@ export default function ZtcDashboardPage(): React.JSX.Element {
             onNavigateTeamSection={setSection}
           />
         ) : null}
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <div
+          className={cn('flex min-h-0 min-w-0 flex-1 flex-col', isTeam && '@container/team-pane')}
+        >
           {isTeam ? (
             <>
               {pageHeader}
@@ -259,79 +257,42 @@ export default function ZtcDashboardPage(): React.JSX.Element {
           >
             <div className={cn('flex flex-col gap-3.5 py-4', RAIL_PAGE_GUTTER_X)}>
               {isHome ? (
-                <>
-                  <PelagoAskChiefBar
-                    key={`chief:${activeHost.hostId}`}
-                    hostId={activeHost.hostId}
-                    chiefBot={chiefBot}
-                    target={activeTarget}
-                    onNavigateSection={setSection}
-                    onDispatched={org.refresh}
-                  />
-                  <PelagoNeedsYouInbox
-                    key={`inbox:${activeHost.hostId}`}
-                    hostId={activeHost.hostId}
-                    bots={bots}
-                    orgState={org.state}
-                    target={activeTarget}
-                    refreshSeq={inboxRefreshSeq}
-                    onNavigateSection={setSection}
-                    onRefreshOrg={org.refresh}
-                  />
-                  <PelagoSystemStatusStrip
-                    key={`status:${activeHost.hostId}`}
-                    hostId={activeHost.hostId}
-                    target={activeTarget}
-                    botCount={bots.length}
-                    chiefName={chiefBot?.name ?? null}
-                    pendingApprovalCount={pendingApprovalCount}
-                    activeRuleCount={activeRuleCount}
-                    recentEventCount={eventsData.events.length}
-                    onNavigateSection={setSection}
-                    onOpenWelcome={() => openPelagoWelcomeWizard(1, activeTarget)}
-                  />
-                  <PelagoQuickStartStrip
-                    hostId={activeHost.hostId}
-                    hasChief={chiefBot !== null}
-                    hasCards={cards.length > 0}
-                    hasActiveRule={activeRuleCount > 0}
-                    seedingDemo={seedingDemo}
-                    onOpenChiefSetup={() => openPelagoWelcomeWizard(2, activeTarget)}
-                    onSeedDemoCard={() => void seedDemoCard()}
-                    onNavigateSection={setSection}
-                  />
-                  {(org.state?.delegations.some((d) => d.status !== 'canceled') ||
-                    (showOverview && (org.state?.departments?.length ?? 0) > 0)) &&
-                  org.state ? (
-                    <PelagoDepartmentEfficiencyCard
-                      hostId={activeHost.hostId}
-                      departments={org.state.departments ?? []}
-                      bots={bots}
-                      delegations={org.state.delegations}
-                      onOpenOrgChart={() => setSection('org')}
-                    />
-                  ) : null}
-                  <PelagoCardsSection
-                    hostId={activeHost.hostId}
-                    target={activeTarget}
-                    botNameById={botNameById}
-                    ownerFilter={effectiveOwnerFilter}
-                    showOverview={showOverview}
-                    cards={cards}
-                    filteredCards={filteredCards}
-                    error={error}
-                    seedingDemo={seedingDemo}
-                    onNavigateSection={setSection}
-                    onRefreshCards={refresh}
-                    onSeedDemo={() => void seedDemoCard()}
-                    onSelectDrillDown={setActiveDrillDown}
-                  />
-                </>
+                <PelagoHomeBentoView
+                  hostId={activeHost.hostId}
+                  target={activeTarget}
+                  offline={hostOffline}
+                  bots={bots}
+                  botNameById={botNameById}
+                  chiefBot={chiefBot}
+                  orgState={org.state}
+                  pendingApprovalCount={pendingApprovalCount}
+                  activeRuleCount={activeRuleCount}
+                  recentEventCount={eventsData.events.length}
+                  inboxRefreshSeq={inboxRefreshSeq}
+                  ownerFilter={effectiveOwnerFilter}
+                  showOverview={showOverview}
+                  cards={cards}
+                  filteredCards={filteredCards}
+                  error={error}
+                  seedingDemo={seedingDemo}
+                  onNavigateSection={setSection}
+                  onOpenModelRegistry={() => {
+                    setSharedHubTab('models')
+                    setSection('shared')
+                  }}
+                  onRefreshOrg={org.refresh}
+                  onRefreshCards={refresh}
+                  onSeedDemo={() => void seedDemoCard()}
+                  onOpenWelcome={() => openPelagoWelcomeWizard(1, activeTarget)}
+                  onOpenChiefSetup={() => openPelagoWelcomeWizard(4, activeTarget)}
+                  onSelectDrillDown={setActiveDrillDown}
+                />
               ) : section === 'org' ? (
                 <PelagoOrgPanel
                   key={activeHost.hostId}
                   hostId={activeHost.hostId}
                   target={activeTarget}
+                  refreshSeq={inboxRefreshSeq}
                   bots={bots}
                   state={org.state}
                   loading={org.loading}
@@ -339,7 +300,12 @@ export default function ZtcDashboardPage(): React.JSX.Element {
                   onRefresh={org.refresh}
                 />
               ) : isEvents ? (
-                <ZtcEventsPanel hostId={activeHost.hostId} target={activeTarget} bots={bots} />
+                <ZtcEventsPanel
+                  key={activeHost.hostId}
+                  hostId={activeHost.hostId}
+                  target={activeTarget}
+                  bots={bots}
+                />
               ) : isIntegrations ? (
                 <PelagoHubIntegrationsPanel
                   key={activeHost.hostId}

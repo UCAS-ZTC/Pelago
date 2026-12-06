@@ -310,7 +310,7 @@ export const AppRootSurfaces = memo(function AppRootSurfaces(props: {
       <StarNagAgentValueMomentObserver />
       <LanguagePackDiscoveryHost
         onboardingKnown={onboardingGate.onboarding !== null}
-        onboardingVisible={onboardingGate.shouldRender}
+        onboardingVisible={onboardingGate.onboardingActive}
       />
       <PluginInstallTrustDialogHost />
       {/* Mount once per session; the internal gate selects pre-telemetry users (telemetry-plan.md §First-launch experience). */}

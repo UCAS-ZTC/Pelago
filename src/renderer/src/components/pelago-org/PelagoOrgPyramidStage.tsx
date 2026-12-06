@@ -22,7 +22,10 @@ import { PelagoOrgPyramidNode } from './PelagoOrgPyramidNode'
 
 export type PyramidStageProps = {
   zoom: number
+  autoFit: boolean
+  fitSeq: number
   onZoomChange: (updater: (z: number) => number) => void
+  onAutoFitZoom: (next: number) => void
   terms: ResolvedPelagoOrgTerminology
   chiefBot: Bot | null
   deptRoots: readonly DepartmentTreeNode[]
@@ -53,20 +56,66 @@ export type PyramidStageProps = {
 export function PelagoOrgPyramidStage(props: PyramidStageProps): React.JSX.Element {
   const t = useTranslate()
   const viewportRef = useRef<HTMLDivElement>(null)
+  const contentRef = useRef<HTMLDivElement>(null)
+  const zoomRef = useRef(props.zoom)
+  useEffect(() => {
+    zoomRef.current = props.zoom
+  }, [props.zoom])
   const panRef = useRef<{ x: number; y: number; scrollLeft: number; scrollTop: number } | null>(
     null
   )
   const [panning, setPanning] = useState(false)
   const [chiefDropActive, setChiefDropActive] = useState(false)
-  const { onZoomChange } = props
+  const { autoFit, fitSeq, onAutoFitZoom, onZoomChange } = props
+  const hasBranches = props.deptRoots.length > 0 || props.directUnderChiefTree.length > 0
+
+  useEffect(() => {
+    if (!autoFit) {
+      return
+    }
+    const viewportEl = viewportRef.current
+    const contentEl = contentRef.current
+    if (!viewportEl || !contentEl) {
+      return
+    }
+    let rafId = 0
+    const measure = () => {
+      cancelAnimationFrame(rafId)
+      rafId = requestAnimationFrame(() => {
+        const naturalW = contentEl.offsetWidth
+        const naturalH = contentEl.offsetHeight
+        if (naturalW <= 0 || naturalH <= 0) {
+          return
+        }
+        const availW = Math.max(200, viewportEl.clientWidth - 64)
+        const availH = Math.max(200, viewportEl.clientHeight - 64)
+        const maxScale = hasBranches ? 1.18 : 1.12
+        const raw = Math.min(availW / naturalW, availH / naturalH)
+        const clamped = Math.min(maxScale, Math.max(0.6, raw))
+        const next = Math.floor(clamped * 100) / 100
+        if (Math.abs(next - zoomRef.current) >= 0.02) {
+          onAutoFitZoom(next)
+        }
+      })
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(viewportEl)
+    observer.observe(contentEl)
+    return () => {
+      cancelAnimationFrame(rafId)
+      observer.disconnect()
+    }
+  }, [autoFit, fitSeq, hasBranches, onAutoFitZoom])
 
   useEffect(() => {
     const el = viewportRef.current
     if (!el) {
       return
     }
+    const isMac = typeof navigator !== 'undefined' && navigator.userAgent.includes('Mac')
     const handleWheel = (event: WheelEvent) => {
-      if (event.ctrlKey || event.metaKey) {
+      if ((event.ctrlKey || (isMac && event.metaKey)) && event.deltaY !== 0) {
         event.preventDefault()
         onZoomChange((z) =>
           Math.min(1.4, Math.max(0.6, +(z + (event.deltaY < 0 ? 0.08 : -0.08)).toFixed(2)))
@@ -92,7 +141,7 @@ export function PelagoOrgPyramidStage(props: PyramidStageProps): React.JSX.Eleme
       .filter((entry): entry is NonNullable<typeof entry> => entry !== null)
     return (
       <div className="flex flex-col items-center">
-        <div className="w-48">
+        <div className="w-[clamp(200px,18vw,256px)]">
           <PyramidEmployeePill
             bot={bot}
             terms={props.terms}
@@ -156,15 +205,28 @@ export function PelagoOrgPyramidStage(props: PyramidStageProps): React.JSX.Eleme
     ...directItems
   ]
 
-  const stopPan = () => {
-    panRef.current = null
-    setPanning(false)
-  }
+  useEffect(() => {
+    if (!panning) {
+      return
+    }
+    const handleWindowMouseUp = () => {
+      panRef.current = null
+      setPanning(false)
+    }
+    window.addEventListener('mouseup', handleWindowMouseUp)
+    window.addEventListener('blur', handleWindowMouseUp)
+    return () => {
+      window.removeEventListener('mouseup', handleWindowMouseUp)
+      window.removeEventListener('blur', handleWindowMouseUp)
+    }
+  }, [panning])
 
   return (
     <div
       ref={viewportRef}
       role="region"
+      tabIndex={0}
+      data-pelago-org-canvas=""
       aria-label={t('ztc.org.pyramid.stageAria', 'Interactive organization chart canvas')}
       onMouseDown={(event) => {
         if (event.button !== 0 || !viewportRef.current) {
@@ -190,138 +252,140 @@ export function PelagoOrgPyramidStage(props: PyramidStageProps): React.JSX.Eleme
             panRef.current.scrollTop - (event.clientY - panRef.current.y)
         }
       }}
-      onMouseUp={stopPan}
-      onMouseLeave={stopPan}
+      onMouseUp={() => {
+        panRef.current = null
+        setPanning(false)
+      }}
       className={cn(
-        'scrollbar-sleek max-h-[72vh] min-h-72 overflow-auto bg-muted/15 px-6 py-6 select-none',
+        // Fixed responsive height decouples viewport clientHeight from zoomed content so Auto-Fit cannot ratchet down.
+        'scrollbar-sleek flex h-[clamp(380px,58vh,660px)] flex-col overflow-auto bg-muted/20 px-6 py-6 outline-none select-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
         panning ? 'cursor-grabbing' : 'cursor-grab'
       )}
     >
       {/* CSS zoom scales layout scroll bounds natively in Chromium so left/bottom edges never clip. */}
-      <div
-        className="mx-auto flex w-max min-w-full flex-col items-center"
-        style={{ zoom: props.zoom }}
-      >
-        <div className="flex items-center gap-2 rounded-full border border-border bg-card px-4 py-1.5 shadow-xs">
-          <Crown className="size-3.5 text-ztc-chart-3" />
-          <span className="text-xs font-semibold text-foreground">{props.terms.ownerLabel}</span>
-          <Badge variant="outline">L0</Badge>
-        </div>
-        <div className={cn('h-5 w-px', props.focusBotId ? 'bg-primary' : 'bg-border')} />
-
-        <div
-          onDragOver={(event) => {
-            if (
-              event.dataTransfer.types.includes(DRAG_MIME_BOT) ||
-              event.dataTransfer.types.includes(DRAG_MIME_DEPT)
-            ) {
-              event.preventDefault()
-              event.dataTransfer.dropEffect = 'move'
-              setChiefDropActive(true)
-            }
-          }}
-          onDragLeave={(event) => {
-            if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
-              setChiefDropActive(false)
-            }
-          }}
-          onDrop={(event) => {
-            event.preventDefault()
-            setChiefDropActive(false)
-            const botId = event.dataTransfer.getData(DRAG_MIME_BOT)
-            if (botId) {
-              if (!props.chiefBot) {
-                props.onAppointChief(botId)
-              } else if (botId !== props.chiefBot.id) {
-                props.onDropBotToChief(botId)
-              }
-              return
-            }
-            const deptId = event.dataTransfer.getData(DRAG_MIME_DEPT)
-            if (deptId) {
-              props.onDropDeptToDept(deptId, null)
-            }
-          }}
-          className={cn(
-            'w-64 rounded-xl border bg-card p-2.5 shadow-xs transition-all motion-reduce:transition-none',
-            chiefDropActive ? 'border-primary ring-2 ring-primary/40' : 'border-primary/40'
-          )}
-        >
-          <div className="mb-1.5 flex items-center justify-between px-0.5 text-3xs font-medium text-muted-foreground">
-            <span>{props.terms.chiefLabel}</span>
-            <Badge variant="default">L1</Badge>
+      <div className="mx-auto my-auto w-max" style={{ zoom: props.zoom }}>
+        <div ref={contentRef} className="flex w-max flex-col items-center">
+          <div className="flex items-center gap-2 rounded-full border border-border bg-card px-5 py-2 shadow-xs">
+            <Crown className="size-3.5 text-ztc-chart-3" />
+            <span className="text-xs font-semibold text-foreground">{props.terms.ownerLabel}</span>
+            <Badge variant="outline">L0</Badge>
           </div>
-          {props.chiefBot ? (
-            <PyramidEmployeePill
-              bot={props.chiefBot}
-              terms={props.terms}
-              isHead
-              selected={props.selectedBotId === props.chiefBot.id}
-              highlighted={props.highlightedBotIds.has(props.chiefBot.id)}
-              taskBadge={props.taskStatsByBotId.get(props.chiefBot.id)}
-              onClick={() => props.onSelectBot(props.chiefBot!.id)}
-              onHover={props.onHoverBot}
+          <div className={cn('h-6 w-px', props.focusBotId ? 'bg-primary' : 'bg-border')} />
+
+          <div
+            onDragOver={(event) => {
+              if (
+                event.dataTransfer.types.includes(DRAG_MIME_BOT) ||
+                event.dataTransfer.types.includes(DRAG_MIME_DEPT)
+              ) {
+                event.preventDefault()
+                event.dataTransfer.dropEffect = 'move'
+                setChiefDropActive(true)
+              }
+            }}
+            onDragLeave={(event) => {
+              if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+                setChiefDropActive(false)
+              }
+            }}
+            onDrop={(event) => {
+              event.preventDefault()
+              setChiefDropActive(false)
+              const botId = event.dataTransfer.getData(DRAG_MIME_BOT)
+              if (botId) {
+                if (!props.chiefBot) {
+                  props.onAppointChief(botId)
+                } else if (botId !== props.chiefBot.id) {
+                  props.onDropBotToChief(botId)
+                }
+                return
+              }
+              const deptId = event.dataTransfer.getData(DRAG_MIME_DEPT)
+              if (deptId) {
+                props.onDropDeptToDept(deptId, null)
+              }
+            }}
+            className={cn(
+              'w-[clamp(260px,24vw,340px)] rounded-xl border bg-card p-3.5 shadow-xs transition-all motion-reduce:transition-none',
+              chiefDropActive ? 'border-primary ring-2 ring-primary/40' : 'border-primary/40'
+            )}
+          >
+            <div className="mb-1.5 flex items-center justify-between px-0.5 text-3xs font-medium text-muted-foreground">
+              <span>{props.terms.chiefLabel}</span>
+              <Badge variant="default">L1</Badge>
+            </div>
+            {props.chiefBot ? (
+              <PyramidEmployeePill
+                bot={props.chiefBot}
+                terms={props.terms}
+                isHead
+                selected={props.selectedBotId === props.chiefBot.id}
+                highlighted={props.highlightedBotIds.has(props.chiefBot.id)}
+                taskBadge={props.taskStatsByBotId.get(props.chiefBot.id)}
+                onClick={() => props.onSelectBot(props.chiefBot!.id)}
+                onHover={props.onHoverBot}
+              />
+            ) : (
+              <div className="flex items-center justify-center gap-1.5 rounded-md border border-dashed border-border px-2 py-2 text-center text-2xs text-muted-foreground">
+                <UserPlus className="size-3.5 shrink-0" />
+                <span>
+                  {t('ztc.org.pyramid.noChief', 'Drag or click a bot to appoint {{label}}', {
+                    label: props.terms.chiefLabel
+                  })}
+                </span>
+              </div>
+            )}
+          </div>
+
+          {pyramidItems.length > 0 ? (
+            <PyramidChildrenRow
+              count={pyramidItems.length}
+              parentHighlighted={
+                props.highlightedBotIds.size > 0 || props.highlightedDeptIds.size > 0
+              }
+              items={pyramidItems}
             />
           ) : (
-            <div className="flex items-center justify-center gap-1.5 rounded-md border border-dashed border-border px-2 py-2 text-center text-2xs text-muted-foreground">
-              <UserPlus className="size-3.5 shrink-0" />
-              <span>
-                {t('ztc.org.pyramid.noChief', 'Drag or click a bot to appoint {{label}}', {
-                  label: props.terms.chiefLabel
+            <div className="mt-6 flex w-[clamp(300px,42vw,540px)] flex-col items-center gap-2 rounded-xl border border-dashed border-border/90 bg-card/75 px-8 py-6 text-center shadow-xs">
+              <p className="text-sm font-medium text-foreground">
+                {t('ztc.org.pyramid.noDeptsYet', 'No {{unit}} created yet', {
+                  unit: props.terms.departmentLabel
                 })}
-              </span>
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {t(
+                  'ztc.org.pyramid.noDeptsHint',
+                  'Create {{unit}} units to build a company pyramid with auto-synced channels.',
+                  { unit: props.terms.departmentLabel }
+                )}
+              </p>
+              <Button
+                size="sm"
+                variant="outline"
+                className="mt-1"
+                onClick={() => props.onAddSubDept(null)}
+              >
+                <Plus className="size-3.5" />
+                <span>
+                  {t('ztc.org.dept.newBtn', 'New {{unit}}', { unit: props.terms.departmentLabel })}
+                </span>
+              </Button>
             </div>
           )}
+
+          {props.poolBots.length > 0 || props.hasDepartments ? (
+            <PelagoOrgUnassignedPool
+              bots={props.poolBots}
+              terms={props.terms}
+              selectedBotId={props.selectedBotId}
+              highlightedBotIds={props.highlightedBotIds}
+              taskStatsByBotId={props.taskStatsByBotId}
+              onSelectBot={props.onSelectBot}
+              onHoverBot={props.onHoverBot}
+              onDropUnassign={props.onDropUnassign}
+            />
+          ) : null}
         </div>
-
-        {pyramidItems.length > 0 ? (
-          <PyramidChildrenRow
-            count={pyramidItems.length}
-            parentHighlighted={
-              props.highlightedBotIds.size > 0 || props.highlightedDeptIds.size > 0
-            }
-            items={pyramidItems}
-          />
-        ) : (
-          <div className="mt-5 flex flex-col items-center gap-1.5 rounded-lg border border-dashed border-border/90 bg-card/60 px-6 py-4 text-center">
-            <p className="text-xs font-medium text-foreground">
-              {t('ztc.org.pyramid.noDeptsYet', 'No {{unit}} created yet', {
-                unit: props.terms.departmentLabel
-              })}
-            </p>
-            <p className="text-2xs text-muted-foreground">
-              {t(
-                'ztc.org.pyramid.noDeptsHint',
-                'Create {{unit}} units to build a company pyramid with auto-synced channels.',
-                { unit: props.terms.departmentLabel }
-              )}
-            </p>
-            <Button
-              size="xs"
-              variant="outline"
-              className="mt-1"
-              onClick={() => props.onAddSubDept(null)}
-            >
-              <Plus className="size-3" />
-              <span>
-                {t('ztc.org.dept.newBtn', 'New {{unit}}', { unit: props.terms.departmentLabel })}
-              </span>
-            </Button>
-          </div>
-        )}
-
-        {props.poolBots.length > 0 || props.hasDepartments ? (
-          <PelagoOrgUnassignedPool
-            bots={props.poolBots}
-            terms={props.terms}
-            selectedBotId={props.selectedBotId}
-            highlightedBotIds={props.highlightedBotIds}
-            taskStatsByBotId={props.taskStatsByBotId}
-            onSelectBot={props.onSelectBot}
-            onHoverBot={props.onHoverBot}
-            onDropUnassign={props.onDropUnassign}
-          />
-        ) : null}
       </div>
     </div>
   )

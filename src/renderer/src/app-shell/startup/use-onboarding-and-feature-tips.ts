@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { onOnboardingReopened } from '../../components/onboarding/show-onboarding-event'
 import { shouldShowOnboarding } from '../../components/onboarding/should-show-onboarding'
+import { PELAGO_ONBOARDING_VERSION } from '../../components/ztc-dashboard/pelago-onboarding-preferences'
 import {
   getFeatureTipsAppOpenDecision,
   isCliFeatureTipCompleted
@@ -28,6 +29,7 @@ export function useOnboardingAndFeatureTips() {
   const [chatUiHereCornerCardOpen, setChatUiHereCornerCardOpen] = useState(false)
   const promptedThisSessionRef = useRef(false)
   const suppressedByOnboardingThisSessionRef = useRef(false)
+  const reconciledLegacyOnboardingRef = useRef(false)
 
   const activeModal = useAppStore((s) => s.activeModal)
   const settings = useAppStore((s) => s.settings)
@@ -190,16 +192,45 @@ export function useOnboardingAndFeatureTips() {
     settings
   ])
 
-  const shouldRender = onboarding !== null && shouldShowOnboarding(onboarding)
+  useEffect(() => {
+    // Reconcile upgraded profiles that already completed Pelago onboarding while upstream closedAt remained null.
+    if (
+      reconciledLegacyOnboardingRef.current ||
+      !onboardingLoaded ||
+      !settings ||
+      !shouldShowOnboarding(onboarding) ||
+      settings.pelagoOnboardingSeenVersion !== PELAGO_ONBOARDING_VERSION
+    ) {
+      return
+    }
+    reconciledLegacyOnboardingRef.current = true
+    void window.api?.onboarding
+      ?.update({ closedAt: Date.now(), outcome: 'completed', checklist: { dismissed: false } })
+      .then((next) => setOnboarding(next))
+      .catch(() => {
+        reconciledLegacyOnboardingRef.current = false
+      })
+  }, [onboarding, onboardingLoaded, settings])
+
+  // Pelago replaces the legacy 6-step Orca modal with the unified 4-step PelagoWelcomeDialog to prevent dual startup wizards.
+  const shouldRender = false
+  const onboardingActive = shouldShowOnboarding(onboarding)
   return useMemo(
     () => ({
       applyStartupOnboardingState,
       onboarding,
       setOnboarding,
       shouldRender,
+      onboardingActive,
       chatUiHereCornerCardOpen,
       setChatUiHereCornerCardOpen
     }),
-    [applyStartupOnboardingState, onboarding, shouldRender, chatUiHereCornerCardOpen]
+    [
+      applyStartupOnboardingState,
+      onboarding,
+      onboardingActive,
+      shouldRender,
+      chatUiHereCornerCardOpen
+    ]
   )
 }

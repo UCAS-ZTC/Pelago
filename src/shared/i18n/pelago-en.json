@@ -19,7 +19,9 @@
       },
       "sidebar": {
         "SidebarSettingsHelpMenu": {
-          "ad3d3ed7f1": "Restart Pelago"
+          "ad3d3ed7f1": "Restart Pelago",
+          "5161eef55d": "Restarting Pelago…",
+          "4e8f5710d3": "Couldn't restart Pelago."
         }
       },
       "settings": {
@@ -35,7 +37,91 @@
           "reportingDisclosure": "The Devices view shows your app version, release channel, device name, platform, update status, required plugins that couldn’t install, and when the device last reported.",
           "artifactsDescription": "Publish HTML and Markdown files, then manage every shared link from Pelago.",
           "relayTitle": "Cloud Relay",
-          "relayDescription": "Connect your mobile companion app (Orca Mobile compatible) to this desktop across cellular or any Wi-Fi."
+          "relayDescription": "Connect your mobile companion app (Orca Mobile compatible) to this desktop across cellular or any Wi-Fi.",
+          "title": "Cloud Account"
+        },
+        "IntegrationsPane": {
+          "1683acbac4": "Connect the source hosts Pelago can use for pull requests, merge requests, checks, and review status.",
+          "3ba07f933b": "Connect issue trackers Pelago can use to browse tasks and start workspaces with linked context."
+        },
+        "MobilePane": {
+          "1592afcc7a": "No devices paired yet. Scan the QR code with the Pelago mobile app.",
+          "310924ad2c": "Scan this code with the Pelago mobile app. Each code creates a unique device token.",
+          "5e2c7a1f84": "While you're using a terminal on your phone, Pelago shrinks it to fit your phone screen. When you close the app or switch away, this controls whether it stays at phone size (so interactive CLI tools don't reflow) or resizes back to your desktop. You can always use Restore or Restore all on the banner to resize manually.",
+          "legacyEncryption": "Uses older encryption. Update the Pelago app on this device."
+        },
+        "OrchestrationPane": {
+          "9bedd2a6e5": "Enables agents to hand off context and coordinate work through Pelago."
+        },
+        "Settings": {
+          "01f9d36292": "Configure mobile emulator support for Pelago and coding agents.",
+          "022effa46f": "Remote Pelago servers",
+          "21f09426ea": "Optional. Pelago works with your existing provider logins; add accounts only if you want Pelago to help switch between them.",
+          "475980f53d": "Coordinate multiple coding agents through Pelago.",
+          "6855b0f77d": "Finish the core workflows that make Pelago useful for parallel agent work.",
+          "7686cb5c36": "Connect to a saved Pelago server.",
+          "8acf3f22e0": "Pelago stats plus Claude, Codex, OpenCode, Muse token analytics and Grok subscription usage.",
+          "linearDescription": "How Linear works in Pelago, setup checklist, agent skill, and example prompts."
+        },
+        "TasksPane": {
+          "connectCodeHostDescription": "Install and authenticate the CLI under Integrations so Pelago can load issues.",
+          "connectionCheckUnavailable": "Pelago couldn't check this connection. Try again, or open Integrations for setup details."
+        },
+        "managedServers": {
+          "description": "Pelago installs itself on an empty SSH host and keeps itself up to date.",
+          "reassurance": "Runs on each host, reached over your own SSH connection. Your code and files stay where they are. Only Pelago’s list of projects, tabs and terminals moves to the host.",
+          "row": {
+            "forceUpdate": "Terminals are running on this host. They keep running through the update, and their panes reconnect when Pelago’s server restarts.",
+            "forceUpdateUncounted": "Pelago couldn’t count the terminals on this host. The update goes ahead only if no terminal daemon is running there, and any terminals Pelago’s server runs itself will end.",
+            "orcaVersion": "Pelago on this host: {{version}}",
+            "stopOrcaDescription": "Stops Pelago on the SSH host and removes it from this list.",
+            "updateOrcaOnHost": "Update Pelago on this host"
+          }
+        },
+        "providerAccountScope": {
+          "localCredentialsDefaultHost": "Credentials and account checks for this provider are owned by this desktop client. To use a server, change the default host in Settings > Remote Pelago Servers.",
+          "remoteServerCredentialsDefaultHost": "Credentials and account checks for this provider are owned by this remote server. To use another host, change the default host in Settings > Remote Pelago Servers."
+        },
+        "serverList": {
+          "installHostHelp": "Only hosts without an Pelago server.",
+          "installHostPlaceholder": "Choose an SSH host without Pelago",
+          "installNoHosts": "No SSH hosts without an Pelago server.",
+          "manualUpdate": "Update Pelago on the server host",
+          "setUpDone": "Pelago is set up on {{name}}.",
+          "setUpOnSshHost": "Set up Pelago on an SSH host",
+          "settingUpInBackground": "Setting up Pelago on {{name}} in the background. It appears in the list when it’s ready.",
+          "sshDialogDescription": "Use this when the server isn’t reachable directly. Pelago opens a tunnel through an SSH host.",
+          "unreachableHint": "Check that Pelago is running on the server and that this computer can reach its address.",
+          "unreachableLead": "Pelago couldn’t reach this server."
+        }
+      },
+      "setup": {
+        "guide": {
+          "SetupGuideModal": {
+            "3598a3ca0c": "Finish the core workflows that make Pelago useful for parallel agent work."
+          }
+        }
+      }
+    },
+    "hooks": {
+      "useSettingsNavigationMetadata": {
+        "0505d0df29": "get started with Pelago",
+        "3d65d3f1b9": "Configure mobile emulator support for Pelago and coding agents.",
+        "5f32ac08f3": "Finish the onboarding checklist for core Pelago workflows.",
+        "b351014180": "Pelago stats plus Claude, Codex, OpenCode, Muse token analytics and Grok subscription usage.",
+        "de0c2907a1": "Remote Pelago Servers",
+        "linearDescription": "How Linear works in Pelago, setup checklist, agent skill, and example prompts.",
+        "pluginsDescription": "Install and manage Pelago plugins (Alpha)."
+      }
+    },
+    "main": {
+      "window": {
+        "dashboard": {
+          "popout": {
+            "window": {
+              "title": "Pelago Agent Dashboard"
+            }
+          }
         }
       }
     }
@@ -45,6 +131,13 @@
       "flow": {
         "agentTerminal": {
           "subtitle": "Pelago works with every CLI agent. Choose the one your team will reach for most."
+        }
+      }
+    },
+    "settings": {
+      "orcaAccount": {
+        "server": {
+          "sectionDescription": "Connect to a cloud account for optional remote relay and sync across your Pelago hosts."
         }
       }
     }
@@ -59,10 +152,69 @@
       "menuBarIcon": {
         "description": "Keep a Pelago shortcut and activity indicator in the macOS menu bar."
       }
+    },
+    "mcpServers": {
+      "fileAgent": {
+        "line": "Pelago will keep your MCP servers in {{agent}}’s settings file ({{file}}). Your own entries stay as they are.",
+        "title": "Let Pelago edit {{agent}}’s MCP file?"
+      },
+      "found": {
+        "copied": "Copied {{name}} to Pelago",
+        "copy": "Copy to Pelago",
+        "move": "Move to Pelago",
+        "moveAll": "Move all to Pelago",
+        "moved": "Moved {{name}} to Pelago",
+        "movedMany_other": "Moved {{count}} servers to Pelago"
+      },
+      "move": {
+        "allLine": "Pelago moves servers one at a time, stopping if one fails. For each server it reaches, it uses a new or existing entry on this host’s MCP server list and tries to remove eligible copies from the settings for {{agents}}. Before removing entries from a settings file, Pelago backs up that file.",
+        "allTitle": "Move {{count}} servers to Pelago?",
+        "line": "Pelago uses a new or existing entry on this host’s MCP server list. It tries to remove eligible copies from the settings for {{agents}}. Before removing entries from a settings file, Pelago backs up that file.",
+        "title": "Move {{name}} to Pelago?"
+      },
+      "toast": {
+        "staleTerminalsRestartManual_other": "Restart them yourself to reconnect Pelago’s MCP servers.",
+        "staleTerminalsRestart_other": "Restart them to reconnect Pelago’s MCP servers."
+      }
     }
   },
   "tray": {
     "openOrca": "Open Pelago",
     "activityWaiting": "Pelago - activity waiting"
+  },
+  "bots": {
+    "groups": {
+      "renameThreadNeedsHostUpdate": "Update Pelago on {{host}} to rename threads."
+    }
+  },
+  "browser": {
+    "passkey": {
+      "notice": {
+        "macosDetail": "Touch ID and iCloud Keychain aren't available in Pelago's browser.",
+        "systemDetail": "System passkeys aren't available in Pelago's browser."
+      }
+    }
+  },
+  "menu": {
+    "about": "About Pelago",
+    "hide": "Hide Pelago",
+    "quitAndStopAllSessionsTooltip": "Quits Pelago and stops all running sessions (plain Quit keeps background sessions alive so Pelago reattaches on next launch)."
+  },
+  "app": {
+    "recoverableError": {
+      "rootTitle": "Pelago ran into an unexpected error.",
+      "rootDescription": "Reload the workspace to continue using Pelago.",
+      "webTitle": "Pelago Web ran into an unexpected error."
+    }
+  },
+  "dashboardPopout": {
+    "recoverableError": {
+      "title": "The Pelago dashboard window hit an error."
+    }
+  },
+  "updates": {
+    "installOnQuit": {
+      "quit": "Quit Pelago"
+    }
   }
 }

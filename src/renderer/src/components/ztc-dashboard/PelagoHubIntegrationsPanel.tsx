@@ -44,7 +44,7 @@ export function PelagoHubIntegrationsPanel({
         }
       }}
       data-pelago-hub-integrations=""
-      className="mx-auto w-full max-w-4xl"
+      className="w-full"
     >
       <div className="mb-5 flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
         <TabsList

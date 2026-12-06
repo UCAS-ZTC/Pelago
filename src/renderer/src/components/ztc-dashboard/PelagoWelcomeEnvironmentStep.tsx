@@ -31,6 +31,7 @@ export function PelagoWelcomeEnvironmentStep({
   onRetryDetect,
   uiLanguage,
   onSelectLanguage,
+  hideLanguageBar = false,
   focus,
   onSelectFocus
 }: {
@@ -40,6 +41,7 @@ export function PelagoWelcomeEnvironmentStep({
   onRetryDetect: () => void
   uiLanguage: string | undefined
   onSelectLanguage: (lang: BuiltInUiLanguage) => void
+  hideLanguageBar?: boolean
   focus: PelagoPrimaryFocus
   onSelectFocus: (next: PelagoPrimaryFocus) => void
 }): React.JSX.Element {
@@ -160,33 +162,35 @@ export function PelagoWelcomeEnvironmentStep({
         ) : null}
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-muted/20 px-3 py-2">
-        <div className="flex items-center gap-1.5 text-xs font-medium text-foreground">
-          <Globe className="size-3.5 text-muted-foreground" aria-hidden />
-          <span>{t('ztc.onboarding.step1.langLabel', 'Interface language')}</span>
+      {!hideLanguageBar ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-muted/20 px-3 py-2">
+          <div className="flex items-center gap-1.5 text-xs font-medium text-foreground">
+            <Globe className="size-3.5 text-muted-foreground" aria-hidden />
+            <span>{t('ztc.onboarding.step1.langLabel', 'Interface language')}</span>
+          </div>
+          <div
+            role="group"
+            aria-label={t('ztc.onboarding.step1.langLabel', 'Interface language')}
+            className="flex flex-wrap items-center gap-1"
+          >
+            {LANGUAGE_CHOICES.map((choice) => {
+              const active = activeLanguage === choice.id
+              return (
+                <Button
+                  key={choice.id}
+                  type="button"
+                  size="xs"
+                  variant={active ? 'secondary' : 'ghost'}
+                  aria-pressed={active}
+                  onClick={() => onSelectLanguage(choice.id)}
+                >
+                  {choice.label}
+                </Button>
+              )
+            })}
+          </div>
         </div>
-        <div
-          role="group"
-          aria-label={t('ztc.onboarding.step1.langLabel', 'Interface language')}
-          className="flex flex-wrap items-center gap-1"
-        >
-          {LANGUAGE_CHOICES.map((choice) => {
-            const active = activeLanguage === choice.id
-            return (
-              <Button
-                key={choice.id}
-                type="button"
-                size="xs"
-                variant={active ? 'secondary' : 'ghost'}
-                aria-pressed={active}
-                onClick={() => onSelectLanguage(choice.id)}
-              >
-                {choice.label}
-              </Button>
-            )
-          })}
-        </div>
-      </div>
+      ) : null}
 
       <div className="flex flex-col gap-2">
         <p className="text-xs font-medium text-foreground">
@@ -219,7 +223,7 @@ export function PelagoWelcomeEnvironmentStep({
                     : 'border-border bg-background text-foreground hover:bg-accent/50'
                 )}
               >
-                <div className="flex w-full flex-wrap items-center gap-1.5 text-xs font-semibold">
+                <span className="flex w-full flex-wrap items-center gap-1.5 text-xs font-semibold">
                   {meta.icon}
                   <span className="min-w-0 flex-1 leading-snug">{meta.title}</span>
                   {meta.badge ? (
@@ -227,15 +231,15 @@ export function PelagoWelcomeEnvironmentStep({
                       {meta.badge}
                     </span>
                   ) : null}
-                </div>
-                <p
+                </span>
+                <span
                   className={cn(
-                    'text-2xs leading-relaxed',
+                    'block text-2xs leading-relaxed',
                     selected ? 'text-accent-foreground/80' : 'text-muted-foreground'
                   )}
                 >
                   {meta.desc}
-                </p>
+                </span>
               </button>
             )
           })}

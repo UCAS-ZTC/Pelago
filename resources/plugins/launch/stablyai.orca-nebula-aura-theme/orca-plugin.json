@@ -1,0 +1,61 @@
+{
+  "manifestVersion": 2,
+  "id": "orca-nebula-aura-theme",
+  "publisher": "stablyai",
+  "name": "Nebula Aura Theme",
+  "version": "0.0.9",
+  "execution": "data",
+  "description": "Soft-contrast Light, Dark, Violet and Midnight themes adapted from Nebula Aura Theme (MIT, by nebula-themes / luismpenholato).",
+  "license": "MIT",
+  "repository": "https://github.com/luismpenholato/nebula-aura-theme",
+  "engines": {
+    "orca": ">=1.4.245"
+  },
+  "contributes": {
+    "themes": [
+      {
+        "id": "nebula-aura-light",
+        "title": "Nebula Aura Light",
+        "path": "themes/nebula-aura-light.json"
+      },
+      {
+        "id": "nebula-aura-dark",
+        "title": "Nebula Aura Dark",
+        "path": "themes/nebula-aura-dark.json"
+      },
+      {
+        "id": "nebula-aura-violet",
+        "title": "Nebula Aura Violet",
+        "path": "themes/nebula-aura-violet.json"
+      },
+      {
+        "id": "nebula-aura-midnight",
+        "title": "Nebula Aura Midnight",
+        "path": "themes/nebula-aura-midnight.json"
+      }
+    ],
+    "terminalThemes": [
+      {
+        "id": "nebula-aura-light",
+        "title": "Nebula Aura Light",
+        "path": "terminal/nebula-aura-light.json"
+      },
+      {
+        "id": "nebula-aura-dark",
+        "title": "Nebula Aura Dark",
+        "path": "terminal/nebula-aura-dark.json"
+      },
+      {
+        "id": "nebula-aura-violet",
+        "title": "Nebula Aura Violet",
+        "path": "terminal/nebula-aura-violet.json"
+      },
+      {
+        "id": "nebula-aura-midnight",
+        "title": "Nebula Aura Midnight",
+        "path": "terminal/nebula-aura-midnight.json"
+      }
+    ]
+  },
+  "capabilities": []
+}

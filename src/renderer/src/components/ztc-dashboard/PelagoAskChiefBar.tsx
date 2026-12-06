@@ -124,18 +124,18 @@ export function PelagoAskChiefBar({
 
   if (!chiefBot) {
     return (
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3 shadow-xs">
-        <div className="flex min-w-0 items-center gap-3">
-          <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
-            <Crown className="size-4" />
+      <div className="flex flex-col gap-4 rounded-xl border border-border bg-card p-4 shadow-xs sm:p-5">
+        <div className="flex min-w-0 items-start gap-3">
+          <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-foreground">
+            <Crown className="size-4" aria-hidden />
           </div>
-          <div className="min-w-0">
-            <div className="text-sm font-medium text-foreground">
+          <div className="min-w-0 space-y-1">
+            <div className="text-sm font-semibold text-foreground">
               {t('ztc.home.askChief.noChiefTitle', 'No {{label}} assigned yet', {
                 label: terms.chiefLabel
               })}
             </div>
-            <div className="text-xs text-muted-foreground">
+            <div className="max-w-2xl text-xs leading-relaxed text-muted-foreground">
               {t(
                 'ztc.home.askChief.noChiefDesc',
                 'Assign a {{label}} to orchestrate bots, update shared configs, and supervise tasks in natural language.',
@@ -144,9 +144,9 @@ export function PelagoAskChiefBar({
             </div>
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-2">
           <Button size="sm" onClick={() => onNavigateSection('org')}>
-            <Crown className="size-3.5" />
+            <Crown className="size-3.5" aria-hidden />
             <span>
               {t('ztc.home.askChief.assignChiefBtn', 'Assign {{label}}', {
                 label: terms.chiefLabel
@@ -154,11 +154,11 @@ export function PelagoAskChiefBar({
             </span>
           </Button>
           <Button size="sm" variant="outline" onClick={() => openModal('bot-templates')}>
-            <Sparkles className="size-3.5" />
+            <Sparkles className="size-3.5" aria-hidden />
             <span>{t('ztc.home.askChief.browseTemplates', 'Bot Templates')}</span>
           </Button>
           <Button size="sm" variant="ghost" onClick={() => openModal('worktree-palette')}>
-            <Search className="size-3.5" />
+            <Search className="size-3.5" aria-hidden />
             <span>{t('ztc.home.askChief.quickJump', 'Quick Jump')}</span>
           </Button>
         </div>
@@ -167,7 +167,7 @@ export function PelagoAskChiefBar({
   }
 
   return (
-    <div className="flex flex-col gap-2.5 rounded-xl border border-border bg-card px-4 py-3 shadow-xs">
+    <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4 shadow-xs sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 text-xs font-medium text-foreground">
           <Crown className="size-3.5 text-ztc-chart-3" />

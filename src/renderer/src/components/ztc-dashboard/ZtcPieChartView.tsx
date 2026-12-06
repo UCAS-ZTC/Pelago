@@ -47,8 +47,8 @@ export function ZtcPieChartView({
     <div className="flex flex-wrap items-center gap-4">
       <svg
         viewBox={`0 0 ${vbWidth} ${vbHeight}`}
-        className="w-full max-w-[360px] overflow-visible select-none"
-        role="img"
+        className="w-full max-w-[380px] overflow-visible select-none"
+        role="group"
         aria-label={title ?? 'Chart'}
       >
         {segments.map((seg) => {
@@ -61,7 +61,7 @@ export function ZtcPieChartView({
             stroke: 'var(--card)',
             strokeWidth: 1.5,
             className:
-              'cursor-pointer transition-opacity focus-visible:outline-2 focus-visible:outline-ring',
+              'cursor-pointer transition-opacity focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none',
             role: 'button' as const,
             tabIndex: 0,
             'aria-label': `${pt.x}: ${pt.y}${unit ? ` ${unit}` : ''}`,
