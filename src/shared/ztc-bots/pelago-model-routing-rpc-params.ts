@@ -135,6 +135,8 @@ export const PelagoModelBotRunParams = lazyZodSchema(() => {
   })
 })
 
+export const PelagoModelClearLedgerParams = lazyZodSchema(() => z.strictObject({}))
+
 export const PelagoModelFinopsSummaryParams = lazyZodSchema(() => {
   const { callerSessionId, botToken } = pelagoBotCallerFields()
   return z.strictObject({

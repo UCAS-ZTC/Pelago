@@ -36,7 +36,10 @@ import {
   PELAGO_MODEL_BOT_ACTION_METHODS,
   resolvePelagoActsForOwner
 } from './pelago-model-bot-actions-methods'
-import { PELAGO_MODEL_FINOPS_METHOD } from './pelago-model-finops-method'
+import {
+  PELAGO_MODEL_CLEAR_LEDGER_METHOD,
+  PELAGO_MODEL_FINOPS_METHOD
+} from './pelago-model-finops-method'
 
 export const PELAGO_MODEL_ROUTING_METHODS = [
   defineMethod({
@@ -272,5 +275,6 @@ export const PELAGO_MODEL_ROUTING_METHODS = [
   }),
 
   ...PELAGO_MODEL_BOT_ACTION_METHODS,
-  PELAGO_MODEL_FINOPS_METHOD
+  PELAGO_MODEL_FINOPS_METHOD,
+  PELAGO_MODEL_CLEAR_LEDGER_METHOD
 ]

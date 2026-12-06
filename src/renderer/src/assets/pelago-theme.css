@@ -177,3 +177,13 @@
     transparent 1px
   );
 }
+
+[data-pelago-topbar] {
+  -webkit-app-region: drag;
+}
+
+[data-pelago-nodrag],
+:root.tiling-window-mode [data-pelago-topbar],
+:root[data-window-drag-disabled] [data-pelago-topbar] {
+  -webkit-app-region: no-drag;
+}

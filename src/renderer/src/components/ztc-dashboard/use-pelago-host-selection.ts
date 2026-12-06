@@ -1,5 +1,5 @@
-// Reactive execution-host selector for Pelago Home/Team/Hub keeping host options synced via useSyncExternalStore.
-import { useMemo, useState } from 'react'
+// Reactive execution-host selector for Pelago shell, Home, Team, and Hub shared via useSyncExternalStore.
+import { useEffect, useMemo, useSyncExternalStore } from 'react'
 import { useTranslate } from '@/i18n/use-translate'
 import { ownBotHost, useLiveBotHosts, type BotHost } from '@/lib/bot-hosts'
 import { getTranslatedExecutionHostLabel } from '@/runtime/hosts/display/execution-host-label'
@@ -9,9 +9,34 @@ import {
   type ExecutionHostId
 } from '../../../../shared/execution-host/execution-host'
 import { getHostSettingOverride } from '../../../../shared/execution-host/host-setting-overrides'
+import type { RuntimeClientTarget } from '../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import type { HostComboboxOption } from '../host-picker/HostCombobox'
 import { useStableMcpTarget } from '../settings/mcp-servers/use-mcp-servers'
-import type { RuntimeClientTarget } from '../../../../shared/remote-runtime/host-catalog/runtime-client-target'
+
+let sharedSelectedHostId: ExecutionHostId | null = null
+const hostSelectionListeners = new Set<() => void>()
+
+function getSharedSelectedHostId(): ExecutionHostId {
+  if (sharedSelectedHostId === null) {
+    sharedSelectedHostId = ownBotHost().hostId
+  }
+  return sharedSelectedHostId
+}
+
+export function setSharedPelagoHostId(hostId: ExecutionHostId): void {
+  if (sharedSelectedHostId === hostId) {
+    return
+  }
+  sharedSelectedHostId = hostId
+  for (const listener of hostSelectionListeners) {
+    listener()
+  }
+}
+
+function subscribeHostSelection(listener: () => void): () => void {
+  hostSelectionListeners.add(listener)
+  return () => hostSelectionListeners.delete(listener)
+}
 
 export function usePelagoHostSelection(): {
   hosts: BotHost[]
@@ -24,12 +49,21 @@ export function usePelagoHostSelection(): {
   const hosts = useLiveBotHosts()
   const hostSettingOverrides = useAppStore((s) => s.settings?.hostSettingOverrides)
   const runtimeEnvironments = useAppStore((s) => s.runtimeEnvironments)
-  const [selectedHostId, setSelectedHostId] = useState<ExecutionHostId>(() => ownBotHost().hostId)
+  const selectedHostId = useSyncExternalStore(
+    subscribeHostSelection,
+    getSharedSelectedHostId,
+    () => ownBotHost().hostId
+  )
 
   const activeHost = useMemo(
     () => hosts.find((entry) => entry.hostId === selectedHostId) ?? hosts[0] ?? ownBotHost(),
     [hosts, selectedHostId]
   )
+  useEffect(() => {
+    if (hosts.length > 0 && !hosts.some((entry) => entry.hostId === selectedHostId)) {
+      setSharedPelagoHostId(hosts[0]!.hostId)
+    }
+  }, [hosts, selectedHostId])
   const activeTarget = useStableMcpTarget(activeHost.target)
 
   const hostOptions = useMemo<HostComboboxOption[]>(() => {
@@ -48,5 +82,11 @@ export function usePelagoHostSelection(): {
     })
   }, [hostSettingOverrides, hosts, runtimeEnvironments, t])
 
-  return { hosts, activeHost, activeTarget, hostOptions, setSelectedHostId }
+  return {
+    hosts,
+    activeHost,
+    activeTarget,
+    hostOptions,
+    setSelectedHostId: setSharedPelagoHostId
+  }
 }

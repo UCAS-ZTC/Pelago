@@ -12,6 +12,7 @@ import {
 } from '@/components/floating-terminal/workspace/floating-workspace-open-intent'
 import { createFloatingWorkspaceTourInteractionSnapshot } from '@/components/floating-terminal/workspace/floating-workspace-tour-interaction-snapshot'
 import { persistFloatingTerminalPanelOpen } from '../state/floating-terminal-panel-view-state'
+import { usePelagoStatusBarRendered } from '@/pelago-shell/PelagoStatusBarHost'
 import { useAppStore } from '../../../store/index'
 import { selectFloatingVisibleTabCount } from '../../../store/workspaces/floating/floating-workspace-panel-selector'
 
@@ -33,7 +34,7 @@ export function useFloatingWorkspacePanel() {
   const triggerLocation = useAppStore(
     (s) => s.settings?.floatingTerminalTriggerLocation ?? 'floating-button'
   )
-  const statusBarVisible = useAppStore((s) => s.statusBarVisible)
+  const statusBarVisible = usePelagoStatusBarRendered()
   const visibleTabCount = useAppStore(selectFloatingVisibleTabCount)
 
   // Return focus to the prior surface when hotkey-minimizing the overlay.

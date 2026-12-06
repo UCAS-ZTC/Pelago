@@ -54,20 +54,33 @@ export function PelagoHomeBentoSideStack({
       (orgState?.delegations ?? []).filter((d) => ACTIVE_DELEGATION_STATUSES.has(d.status)).length,
     [orgState?.delegations]
   )
-  const {
-    data: finops,
-    loading: finopsLoading,
-    error: finopsError
-  } = usePelagoFinopsPreview({ hostId, target, offline, refreshSeq, windowDays: 7 })
+  const { data: finops, error: finopsError } = usePelagoFinopsPreview({
+    hostId,
+    target,
+    offline,
+    refreshSeq,
+    windowDays: 7
+  })
 
   const visibleRoots = deptTree.roots.slice(0, MAX_VISIBLE_DEPTS)
   const overflowCount = Math.max(0, deptTree.roots.length - MAX_VISIBLE_DEPTS)
   const tierShares = useMemo(() => (finops ? computeFinopsTierShares(finops) : []), [finops])
   const barSegments = useMemo(() => computeNormalizedBarWidths(tierShares), [tierShares])
+  const hasRealFinops = Boolean(finops && finops.totalCalls > 0)
+  const showFinopsCard = offline || Boolean(finopsError) || hasRealFinops
   const totalSpend = finops ? finops.measuredCostUsd + finops.estimatedCostUsd : 0
-  const estimatedOnly = Boolean(
-    finops && finops.measuredCostUsd === 0 && finops.estimatedCostUsd > 0
-  )
+  const hasMeasured = Boolean(finops && finops.measuredCostUsd > 0)
+  const hasEstimated = Boolean(finops && finops.estimatedCostUsd > 0)
+  const quotaOnly = Boolean(finops && totalSpend === 0 && finops.totalQuotaUnits > 0)
+  const spendBasisLabel = quotaOnly
+    ? t('pelago.finops.basis.quotaOnly', 'Subscription quota')
+    : hasMeasured && hasEstimated
+      ? t('pelago.finops.basis.mixed', 'Measured + Estimated')
+      : hasEstimated
+        ? t('ztc.finops.basis.estimated', 'Estimated')
+        : hasMeasured
+          ? t('pelago.finops.basis.measured', 'Measured API')
+          : t('ztc.home.bento.spendLabel', '7d spend')
   const savingsPct =
     finops && Number.isFinite(finops.estimatedSavingsPercent) && finops.estimatedSavingsPercent > 0
       ? Math.round(finops.estimatedSavingsPercent)
@@ -91,7 +104,7 @@ export function PelagoHomeBentoSideStack({
     <div
       data-pelago-home-bento-side=""
       className={cn(
-        layout === 'stack'
+        layout === 'stack' || !showFinopsCard
           ? 'flex flex-col gap-3.5'
           : 'grid grid-cols-1 gap-3.5 @[48rem]/rail-page:grid-cols-2'
       )}
@@ -203,124 +216,103 @@ export function PelagoHomeBentoSideStack({
         </div>
       </section>
 
-      <section
-        aria-label={t('ztc.home.bento.finopsTitle', 'Model Mix & FinOps')}
-        className="flex flex-col justify-between gap-3 rounded-xl border border-border bg-card p-4 shadow-xs"
-      >
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
-            <Coins className="size-3.5 text-ztc-chart-3" aria-hidden />
-            <span>{t('ztc.home.bento.finopsTitle', 'Model Mix & FinOps')}</span>
+      {showFinopsCard ? (
+        <section
+          aria-label={t('ztc.home.bento.finopsTitle', 'Model Mix & FinOps')}
+          className="flex flex-col justify-between gap-3 rounded-xl border border-border bg-card p-4 shadow-xs"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
+              <Coins className="size-3.5 text-muted-foreground" aria-hidden />
+              <span>{t('ztc.home.bento.finopsTitle', 'Model Mix & FinOps')}</span>
+            </div>
+            <Badge variant="secondary">{t('ztc.home.bento.window7d', '7d')}</Badge>
           </div>
-          <Badge variant="secondary">{t('ztc.home.bento.window7d', '7d')}</Badge>
-        </div>
 
-        {offline ? (
-          <p className="rounded-lg border border-dashed border-border/80 bg-muted/20 px-3 py-3 text-center text-2xs text-muted-foreground">
-            {t('ztc.home.bento.finopsOffline', 'Connect host to view live 7-day routing spend.')}
-          </p>
-        ) : finops && finops.totalCalls > 0 ? (
-          <div className="flex flex-col gap-2.5">
-            <div className="flex items-baseline justify-between gap-2">
-              <div className="flex items-baseline gap-1.5">
-                <span className="text-lg font-semibold text-foreground tabular-nums">
-                  {formatFinopsUsd(totalSpend)}
-                </span>
-                <span className="text-3xs text-muted-foreground">
-                  {estimatedOnly
-                    ? t('ztc.finops.basis.estimated', 'Estimated')
-                    : t('ztc.home.bento.spendLabel', '7d spend')}
-                </span>
+          {offline ? (
+            <p className="rounded-lg border border-dashed border-border/80 bg-muted/20 px-3 py-3 text-center text-2xs text-muted-foreground">
+              {t('ztc.home.bento.finopsOffline', 'Connect host to view live 7-day routing spend.')}
+            </p>
+          ) : hasRealFinops && finops ? (
+            <div className="flex flex-col gap-2.5">
+              <div className="flex items-baseline justify-between gap-2">
+                <div className="flex items-baseline gap-1.5">
+                  <span className="text-lg font-semibold text-foreground tabular-nums">
+                    {quotaOnly
+                      ? finops.totalQuotaUnits < 0.05
+                        ? '<0.1×'
+                        : `${Number(finops.totalQuotaUnits.toFixed(1))}×`
+                      : formatFinopsUsd(totalSpend)}
+                  </span>
+                  <span className="text-3xs text-muted-foreground">{spendBasisLabel}</span>
+                </div>
+                {savingsPct > 0 ? (
+                  <Badge variant="secondary">
+                    {t('ztc.home.bento.savedBadge', '~{{pct}}% saved', { pct: savingsPct })}
+                  </Badge>
+                ) : null}
               </div>
-              {savingsPct > 0 ? (
-                <Badge variant="secondary">
-                  {t('ztc.home.bento.savedBadge', '~{{pct}}% saved', { pct: savingsPct })}
-                </Badge>
-              ) : null}
-            </div>
 
-            <div
-              className="flex h-2.5 w-full overflow-hidden rounded-full bg-muted"
-              role="img"
-              aria-label={mixAriaLabel}
-            >
-              {barSegments.map(({ share, widthPct }) => (
-                <div
-                  key={share.tier}
-                  style={{
-                    width: `${widthPct}%`,
-                    backgroundColor: FINOPS_TIER_FILL[share.tier]
-                  }}
-                  title={`${tierLabel(share.tier)}: ${share.label} (${share.calls})`}
-                />
-              ))}
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-3xs text-muted-foreground tabular-nums">
-              {tierShares.map((share) => (
-                <span key={share.tier} className="inline-flex items-center gap-1">
-                  <span
-                    className="size-1.5 rounded-full"
-                    style={{ backgroundColor: FINOPS_TIER_FILL[share.tier] }}
-                    aria-hidden
+              <div
+                className="flex h-2.5 w-full overflow-hidden rounded-full bg-muted"
+                role="img"
+                aria-label={mixAriaLabel}
+              >
+                {barSegments.map(({ share, widthPct }) => (
+                  <div
+                    key={share.tier}
+                    style={{
+                      width: `${widthPct}%`,
+                      backgroundColor: FINOPS_TIER_FILL[share.tier]
+                    }}
+                    title={`${tierLabel(share.tier)}: ${share.label} (${share.calls})`}
                   />
-                  <span>{tierLabel(share.tier)}</span>
-                  <span className="font-medium text-foreground">{share.label}</span>
-                </span>
-              ))}
+                ))}
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-3xs text-muted-foreground tabular-nums">
+                {tierShares.map((share) => (
+                  <span key={share.tier} className="inline-flex items-center gap-1">
+                    <span
+                      className="size-1.5 rounded-full"
+                      style={{ backgroundColor: FINOPS_TIER_FILL[share.tier] }}
+                      aria-hidden
+                    />
+                    <span>{tierLabel(share.tier)}</span>
+                    <span className="font-medium text-foreground">{share.label}</span>
+                  </span>
+                ))}
+              </div>
             </div>
-          </div>
-        ) : finopsError ? (
-          <p className="rounded-lg border border-dashed border-border/80 bg-muted/20 px-3 py-3 text-center text-2xs text-muted-foreground">
-            {finopsError === 'upgrade'
-              ? t(
-                  'ztc.finops.upgradeRequired',
-                  'This remote host needs Pelago v0.0.4 or newer to view model FinOps.'
-                )
-              : t(
-                  'ztc.home.bento.finopsUnavailable',
-                  'Could not load 7-day routing metrics right now.'
-                )}
-          </p>
-        ) : (
-          <div className="flex flex-col gap-2 rounded-lg border border-dashed border-border/80 bg-muted/20 px-3 py-3">
-            <div className="flex h-2 w-full overflow-hidden rounded-full bg-muted/80" aria-hidden>
-              <div
-                className="w-1/2 opacity-45"
-                style={{ backgroundColor: FINOPS_TIER_FILL.economy }}
-              />
-              <div
-                className="w-1/3 opacity-45"
-                style={{ backgroundColor: FINOPS_TIER_FILL.balanced }}
-              />
-              <div
-                className="w-1/6 opacity-45"
-                style={{ backgroundColor: FINOPS_TIER_FILL.frontier }}
-              />
-            </div>
-            <p className="text-2xs leading-relaxed text-muted-foreground">
-              {finopsLoading
-                ? t('ztc.home.bento.finopsLoading', 'Loading 7-day routing metrics…')
+          ) : (
+            <p className="rounded-lg border border-dashed border-border/80 bg-muted/20 px-3 py-3 text-center text-2xs text-muted-foreground">
+              {finopsError === 'upgrade'
+                ? t(
+                    'ztc.finops.upgradeRequired',
+                    'This remote host needs Pelago v0.0.4 or newer to view model FinOps.'
+                  )
                 : t(
-                    'ztc.home.bento.noUsageYet',
-                    'Usage appears here once bots route turns across Economy, Balanced, and Frontier tiers.'
+                    'ztc.home.bento.finopsUnavailable',
+                    'Could not load 7-day routing metrics right now.'
                   )}
             </p>
-          </div>
-        )}
+          )}
 
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-3xs text-muted-foreground tabular-nums">
-            {t('ztc.home.bento.callsCount', '{{count}} routed calls', {
-              count: finops?.totalCalls ?? 0
-            })}
-          </span>
-          <Button size="xs" variant="ghost" onClick={onOpenModelRegistry}>
-            <span>{t('ztc.home.bento.openModels', 'Model Registry')}</span>
-            <ArrowRight className="size-3" aria-hidden />
-          </Button>
-        </div>
-      </section>
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-3xs text-muted-foreground tabular-nums">
+              {hasRealFinops && finops
+                ? t('ztc.home.bento.callsCount', '{{count}} routed calls', {
+                    count: finops.totalCalls
+                  })
+                : null}
+            </span>
+            <Button size="xs" variant="ghost" onClick={onOpenModelRegistry}>
+              <span>{t('ztc.home.bento.openModels', 'Model Registry')}</span>
+              <ArrowRight className="size-3" aria-hidden />
+            </Button>
+          </div>
+        </section>
+      ) : null}
     </div>
   )
 }

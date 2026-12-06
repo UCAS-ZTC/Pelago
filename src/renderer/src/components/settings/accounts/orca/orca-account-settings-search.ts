@@ -16,7 +16,11 @@ export const getOrcaAccountSettingsSearchEntries = createLocalizedCatalog(() => 
       ...translateSearchKeyword('auto.components.settings.orcaAccount.keywordSignIn', 'sign in'),
       ...translateSearchKeyword('auto.components.settings.orcaAccount.keywordSignOut', 'sign out'),
       ...translateSearchKeyword('auto.components.settings.orcaAccount.keywordRelay', 'relay'),
-      ...translateSearchKeyword('auto.components.settings.orcaAccount.keywordCloud', 'cloud')
+      ...translateSearchKeyword('auto.components.settings.orcaAccount.keywordCloud', 'cloud'),
+      'onorca.dev',
+      ...translateSearchKeyword('pelago.account.keywordUpstream', 'upstream'),
+      ...translateSearchKeyword('pelago.account.keywordCompat', 'compat'),
+      ...translateSearchKeyword('pelago.account.keywordOptional', 'optional')
     ]
   }
 ])

@@ -159,6 +159,8 @@ const PRESET_TABLES: Record<LocaleBucket, Record<BuiltinPreset, PelagoOrgTermino
   }
 }
 
+export const PELAGO_OWNER_LABEL_MAX_LENGTH = 40
+
 const optLabel = (max: number) => z.string().trim().max(max).optional().catch(undefined)
 const strictOptLabel = (max: number) => z.string().trim().max(max).nullable().optional()
 
@@ -166,7 +168,7 @@ export const PelagoOrgTerminologySchema = lazyZodSchema(() =>
   z.object({
     preset: z.enum(PELAGO_ORG_TERMINOLOGY_PRESETS).optional().catch(undefined),
     companyName: optLabel(48),
-    ownerLabel: optLabel(24),
+    ownerLabel: optLabel(PELAGO_OWNER_LABEL_MAX_LENGTH),
     chiefLabel: optLabel(24),
     chiefShortLabel: optLabel(12),
     leadLabel: optLabel(24),
@@ -180,7 +182,7 @@ export const PelagoOrgTerminologyInputSchema = lazyZodSchema(() =>
   z.strictObject({
     preset: z.enum(PELAGO_ORG_TERMINOLOGY_PRESETS).optional(),
     companyName: strictOptLabel(48),
-    ownerLabel: strictOptLabel(24),
+    ownerLabel: strictOptLabel(PELAGO_OWNER_LABEL_MAX_LENGTH),
     chiefLabel: strictOptLabel(24),
     chiefShortLabel: strictOptLabel(12),
     leadLabel: strictOptLabel(24),
@@ -214,7 +216,7 @@ export function getPresetOrgTerminology(
 }
 
 function cleanOverride(value: string | null | undefined): string | undefined {
-  const trimmed = value?.trim()
+  const trimmed = value?.replace(/\p{Cc}+/gu, '').trim()
   return trimmed ? trimmed : undefined
 }
 

@@ -10,7 +10,10 @@ import type { PelagoDelegationRecord } from '../../../../shared/ztc-bots/pelago-
 import type { PelagoDepartmentRecord } from '../../../../shared/ztc-bots/pelago-department-schema'
 import { buildDepartmentTreeNodes } from '../../../../shared/ztc-bots/pelago-department-tree'
 import type { PelagoGovernancePolicy } from '../../../../shared/ztc-bots/pelago-org-schema'
-import type { ResolvedPelagoOrgTerminology } from '../../../../shared/ztc-bots/pelago-org-terminology'
+import type {
+  PelagoOrgTerminology,
+  ResolvedPelagoOrgTerminology
+} from '../../../../shared/ztc-bots/pelago-org-terminology'
 import { normalizeBotOrg, type OrgTreeNode } from '../../../../shared/ztc-bots/pelago-org-tree'
 import { PelagoOrgChartHeader, PelagoOrgTidyBanner } from './PelagoOrgChartChrome'
 import { PelagoOrgInspectorOverlays } from './PelagoOrgInspectorOverlays'
@@ -42,6 +45,7 @@ export function PelagoOrgChartCanvas(props: {
   delegations: readonly PelagoDelegationRecord[]
   policy: PelagoGovernancePolicy
   terms: ResolvedPelagoOrgTerminology
+  rawTerminology?: PelagoOrgTerminology | null
   viewMode: 'pyramid' | 'list'
   zoom: number
   autoFit: boolean
@@ -271,12 +275,8 @@ export function PelagoOrgChartCanvas(props: {
           botCount={bots.length}
           activeDelegationCount={activeDelegationCount}
           viewMode={props.viewMode}
-          zoom={props.zoom}
-          autoFit={props.autoFit}
           hasCollapsed={props.collapsedDeptIds.size > 0}
           onViewModeChange={props.onViewModeChange}
-          onZoomChange={handleManualZoom}
-          onAutoFit={handleEnableAutoFit}
           onToggleCollapseAll={() =>
             props.onCollapsedDeptIdsChange((prev) =>
               prev.size > 0 ? new Set() : new Set(departments.map((d) => d.deptId))
@@ -303,11 +303,16 @@ export function PelagoOrgChartCanvas(props: {
         ) : null}
 
         <PelagoOrgPyramidStage
+          hostId={hostId}
+          target={target}
+          rawTerminology={props.rawTerminology}
+          onChanged={onChanged}
           zoom={props.zoom}
           autoFit={props.autoFit}
           fitSeq={fitSeq}
           onZoomChange={handleManualZoom}
           onAutoFitZoom={onZoomChange}
+          onEnableAutoFit={handleEnableAutoFit}
           terms={terms}
           chiefBot={chiefBot}
           deptRoots={deptTree.roots}
@@ -328,12 +333,7 @@ export function PelagoOrgChartCanvas(props: {
           onToggleCollapse={(deptId) =>
             props.onCollapsedDeptIdsChange((prev) => {
               const next = new Set(prev)
-              if (next.has(deptId)) {
-                next.delete(deptId)
-              } else {
-                next.add(deptId)
-              }
-              return next
+              return next.delete(deptId) ? next : next.add(deptId)
             })
           }
           onOpenChannel={handleOpenChannel}

@@ -28,6 +28,10 @@ import { getStatusBarUsageFormatEntry } from './appearance-status-bar-usage-form
 import { StatusBarUsageFormatSetting } from './StatusBarUsageFormatSetting'
 import { AppearanceStatusBarToggles } from './AppearanceStatusBarToggles'
 import { WorktreeCardStyleSetting } from './WorktreeCardStyleSetting'
+import {
+  PelagoShellLayoutSetting,
+  PelagoStatusBarModeSetting
+} from '@/pelago-shell/PelagoAppearanceShellControls'
 
 import { useTranslate } from '@/i18n/use-translate'
 import { selectAppRailVisible } from '@/components/app-rail/app-rail-layout'
@@ -80,7 +84,15 @@ export function AppearanceWindowSidebarSection({
     'auto.components.settings.AppearancePane.statusBarDescription',
     'Choose which indicators appear in the status bar.'
   )
-  const statusBarKeywords = ['status bar', 'indicators']
+  const statusBarKeywords = [
+    'status bar',
+    'indicators',
+    'quota',
+    'remaining',
+    'projects only',
+    'always show',
+    'hidden'
+  ]
   const statusBarSectionMatches = matchesSettingsSearch(searchQuery, {
     title: statusBarTitle,
     description: statusBarDescription,
@@ -120,6 +132,8 @@ export function AppearanceWindowSidebarSection({
           />
         </SearchableSetting>
       )}
+      <PelagoShellLayoutSetting forceVisible={forceVisiblePrimary} />
+
       <SearchableSetting
         title={leftSidebarAppearanceEntry.title}
         description={leftSidebarAppearanceEntry.description}
@@ -147,6 +161,7 @@ export function AppearanceWindowSidebarSection({
         <SettingsRow label={statusBarTitle} description={statusBarDescription} control={null} />
         {showStatusBarControls ? (
           <SettingsGroupNestedRows>
+            <PelagoStatusBarModeSetting />
             <SearchableSetting
               id={USAGE_PERCENTAGE_DISPLAY_SETTING_ID}
               title={usagePercentageDisplayEntry.title}

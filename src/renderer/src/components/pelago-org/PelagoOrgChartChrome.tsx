@@ -1,17 +1,7 @@
 // Toolbar header, one-click tidy banner & unassigned talent pool tray for PelagoOrgChartCanvas.
 import { useState } from 'react'
-import {
-  Building2,
-  GitBranch,
-  LayoutList,
-  Maximize2,
-  Minus,
-  Plus,
-  Sparkles,
-  Users
-} from 'lucide-react'
+import { Building2, GitBranch, LayoutList, Plus, Sparkles, Users } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import type { Bot } from '../../../../shared/bot-types'
@@ -28,12 +18,8 @@ export function PelagoOrgChartHeader({
   botCount,
   activeDelegationCount,
   viewMode,
-  zoom,
-  autoFit,
   hasCollapsed,
   onViewModeChange,
-  onZoomChange,
-  onAutoFit,
   onToggleCollapseAll,
   onCreateDept
 }: {
@@ -42,20 +28,12 @@ export function PelagoOrgChartHeader({
   botCount: number
   activeDelegationCount: number
   viewMode: 'pyramid' | 'list'
-  zoom: number
-  autoFit: boolean
   hasCollapsed: boolean
   onViewModeChange: (mode: 'pyramid' | 'list') => void
-  onZoomChange: (next: number) => void
-  onAutoFit: () => void
   onToggleCollapseAll: () => void
   onCreateDept: () => void
 }): React.JSX.Element {
   const t = useTranslate()
-  const zoomOutLabel = t('ztc.org.pyramid.zoomOut', 'Zoom out')
-  const zoomInLabel = t('ztc.org.pyramid.zoomIn', 'Zoom in')
-  const autoFitLabel = t('ztc.org.pyramid.autoFit', 'Auto-Fit')
-  const autoFitTooltip = t('ztc.org.pyramid.autoFitTooltip', 'Automatically fit chart to viewport')
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/80 px-3.5 py-2.5">
       <div className="flex min-w-0 items-center gap-2">
@@ -105,57 +83,6 @@ export function PelagoOrgChartHeader({
             <span>{t('ztc.org.pyramid.viewList', 'List')}</span>
           </Button>
         </div>
-
-        {viewMode === 'pyramid' ? (
-          <div className="flex items-center gap-0.5 rounded-md border border-border bg-background px-1 py-0.5">
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  size="icon-xs"
-                  variant="ghost"
-                  disabled={zoom <= 0.6}
-                  aria-label={zoomOutLabel}
-                  onClick={() => onZoomChange(Math.max(0.6, +(zoom - 0.1).toFixed(2)))}
-                >
-                  <Minus className="size-3" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent side="bottom">{zoomOutLabel}</TooltipContent>
-            </Tooltip>
-            <span className="w-9 text-center text-3xs font-medium text-muted-foreground tabular-nums">
-              {Math.round(zoom * 100)}%
-            </span>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  size="icon-xs"
-                  variant="ghost"
-                  disabled={zoom >= 1.4}
-                  aria-label={zoomInLabel}
-                  onClick={() => onZoomChange(Math.min(1.4, +(zoom + 0.1).toFixed(2)))}
-                >
-                  <Plus className="size-3" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent side="bottom">{zoomInLabel}</TooltipContent>
-            </Tooltip>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  size="xs"
-                  variant={autoFit ? 'secondary' : 'ghost'}
-                  aria-pressed={autoFit}
-                  aria-label={autoFitTooltip}
-                  onClick={onAutoFit}
-                >
-                  <Maximize2 className="size-3" aria-hidden />
-                  <span className="hidden @[36rem]/team-pane:inline">{autoFitLabel}</span>
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent side="bottom">{autoFitTooltip}</TooltipContent>
-            </Tooltip>
-          </div>
-        ) : null}
 
         {viewMode === 'pyramid' && deptCount > 0 ? (
           <Button size="xs" variant="outline" onClick={onToggleCollapseAll}>

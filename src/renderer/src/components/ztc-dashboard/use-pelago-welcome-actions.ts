@@ -23,8 +23,7 @@ import {
 } from './pelago-welcome-setup-ops'
 import type { PelagoBuiltinTerminologyPreset } from './PelagoWelcomeBlueprintStep'
 import { navigateAfterPelagoWizard } from './PelagoWelcomeChrome'
-import { upsertZtcCard, type ZtcCardsRuntimeTarget } from './ztc-cards-client'
-import { buildZtcDemoCardPayload } from './ztc-sample-card'
+import type { ZtcCardsRuntimeTarget } from './ztc-cards-client'
 
 type WelcomeActionsParams = {
   t: Translate
@@ -179,7 +178,7 @@ export function usePelagoWelcomeActions(params: WelcomeActionsParams) {
       }
     })
 
-  const handleLaunch = (seedDemoCard: boolean) =>
+  const handleLaunch = () =>
     runExclusive(async () => {
       const startedHost = resolvedHostId
       const startedTarget = resolvedTarget
@@ -256,9 +255,6 @@ export function usePelagoWelcomeActions(params: WelcomeActionsParams) {
           }
           params.onClearBlueprint()
         }
-        if (seedDemoCard) {
-          await upsertZtcCard(buildZtcDemoCardPayload(t), startedTarget)
-        }
         if (!isSameHost()) {
           notifyHostChanged()
           return
@@ -268,7 +264,7 @@ export function usePelagoWelcomeActions(params: WelcomeActionsParams) {
         }
         setPelagoPrimaryFocus(params.primaryFocus)
         markSeenAndClose('completed')
-        navigateAfterPelagoWizard(seedDemoCard ? 'both' : params.primaryFocus)
+        navigateAfterPelagoWizard(params.primaryFocus)
       } catch (err) {
         if (mountedRef.current && isSameHost()) {
           reportError(err, t('ztc.onboarding.launch.failed', 'Failed to complete workspace setup.'))

@@ -88,6 +88,7 @@ export function PelagoPlaybookGuideTab({
     title: string
     desc: string
     action: string
+    isSample?: boolean
   }[] = [
     {
       id: 'demo-card',
@@ -100,7 +101,8 @@ export function PelagoPlaybookGuideTab({
         'ztc.commandCenter.guide.scenarios.demoCardDesc',
         'Create an interactive card with KPI sparklines, clickable multi-series charts, and a sortable table.'
       ),
-      action: t('ztc.commandCenter.guide.scenarios.demoCardAction', 'Generate Demo Card')
+      action: t('ztc.commandCenter.guide.scenarios.demoCardAction', 'Generate Demo Card'),
+      isSample: true
     },
     {
       id: 'failure-triage',
@@ -126,7 +128,8 @@ export function PelagoPlaybookGuideTab({
         'ztc.commandCenter.guide.scenarios.evalRouterDesc',
         'Append scores to a live chart at zero LLM cost and wake a bot only when result.score < 90.'
       ),
-      action: t('ztc.commandCenter.guide.scenarios.evalRouterAction', 'Apply Router + Card')
+      action: t('ztc.commandCenter.guide.scenarios.evalRouterAction', 'Apply Router + Card'),
+      isSample: true
     },
     {
       id: 'shared-brain',
@@ -223,9 +226,12 @@ export function PelagoPlaybookGuideTab({
             <Card key={item.id} size="sm">
               <CardHeader>
                 <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     {item.icon}
                     <CardTitle>{item.title}</CardTitle>
+                    {item.isSample ? (
+                      <Badge variant="outline">{t('pelago.playbooks.sampleBadge', 'Sample')}</Badge>
+                    ) : null}
                   </div>
                   {isApplied ? (
                     <Badge variant="secondary">

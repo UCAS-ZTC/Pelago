@@ -53,6 +53,24 @@ export function pruneLocalBuildDirs(rootDir, keep = DEFAULT_LOCAL_BUILD_RETENTIO
   return { kept, removed }
 }
 
+function resolveExpectedInstallerName(version, env = process.env) {
+  return env.ORCA_WINDOWS_ARM64_BUILD === '1'
+    ? `Pelago-${version}-windows-setup-arm64.exe`
+    : `Pelago-${version}-windows-setup.exe`
+}
+
+function findArchivedInstaller(dirPath) {
+  const entries = readdirSync(dirPath)
+  const pelagoExe = entries.find(
+    (file) => file.startsWith('Pelago-') && file.endsWith('.exe') && !file.endsWith('.blockmap')
+  )
+  if (pelagoExe) {
+    return join(dirPath, pelagoExe)
+  }
+  const legacyExe = join(dirPath, 'orca-windows-setup.exe')
+  return existsSync(legacyExe) ? legacyExe : null
+}
+
 function listLocalBuilds(rootDir) {
   if (!existsSync(rootDir)) {
     console.log('No local Pelago test builds found in .ztc-local-builds/.')
@@ -69,8 +87,8 @@ function listLocalBuilds(rootDir) {
   }
   console.log(`Retained local Pelago test builds (max ${DEFAULT_LOCAL_BUILD_RETENTION}):`)
   for (const name of dirs) {
-    const exePath = join(rootDir, name, 'orca-windows-setup.exe')
-    const sizeMb = existsSync(exePath)
+    const exePath = findArchivedInstaller(join(rootDir, name))
+    const sizeMb = exePath
       ? `${(statSync(exePath).size / (1024 * 1024)).toFixed(1)} MB`
       : 'no installer'
     console.log(`  - ${name} (${sizeMb})`)
@@ -102,31 +120,32 @@ function buildAndArchiveLocal(repoRoot, rootDir) {
 
   console.log(`[Pelago Local Build] Building unredacted local test installer (${buildVersion})…`)
   runStep('corepack', ['pnpm', 'run', 'build:release'], env)
-  runStep(
-    'corepack',
-    [
-      'pnpm',
-      'exec',
-      'electron-builder',
-      '--config',
-      'config/electron-builder.config.cjs',
-      '--win',
-      '--publish',
-      'never'
-    ],
-    env
-  )
+  const ebArgs = [
+    'pnpm',
+    'exec',
+    'electron-builder',
+    '--config',
+    'config/electron-builder.config.cjs',
+    '--win',
+    ...(env.ORCA_WINDOWS_ARM64_BUILD === '1' ? ['--arm64'] : []),
+    '--publish',
+    'never'
+  ]
+  runStep('corepack', ebArgs, env)
+
+  const distDir = resolve(repoRoot, 'dist')
+  const installerName = resolveExpectedInstallerName(buildVersion, env)
+  const expectedExe = join(distDir, installerName)
+  if (!existsSync(expectedExe)) {
+    console.error(`[Pelago Local Build] Expected installer missing: ${expectedExe}`)
+    process.exit(1)
+  }
 
   mkdirSync(rootDir, { recursive: true })
   const outDir = join(rootDir, `${stamp}-${buildVersion}`)
   mkdirSync(outDir, { recursive: true })
-
-  const distDir = resolve(repoRoot, 'dist')
-  for (const artifact of [
-    'orca-windows-setup.exe',
-    'orca-windows-setup.exe.blockmap',
-    'latest.yml'
-  ]) {
+  const metadataName = env.ORCA_WINDOWS_ARM64_BUILD === '1' ? 'latest-arm64.yml' : 'latest.yml'
+  for (const artifact of [installerName, `${installerName}.blockmap`, metadataName]) {
     const src = join(distDir, artifact)
     if (existsSync(src)) {
       copyFileSync(src, join(outDir, artifact))
@@ -134,7 +153,7 @@ function buildAndArchiveLocal(repoRoot, rootDir) {
   }
   writeFileSync(
     join(outDir, 'build-meta.json'),
-    `${JSON.stringify({ version: buildVersion, createdAt: new Date().toISOString() }, null, 2)}\n`,
+    `${JSON.stringify({ version: buildVersion, installerName, createdAt: new Date().toISOString() }, null, 2)}\n`,
     'utf8'
   )
 

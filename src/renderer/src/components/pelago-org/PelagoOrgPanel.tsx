@@ -9,7 +9,6 @@ import {
   ShieldCheck,
   SlidersHorizontal
 } from 'lucide-react'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { useBotHostOffline } from '@/lib/bot-host-views'
@@ -137,13 +136,6 @@ export function PelagoOrgPanel({
               ? t('ztc.org.strip.triageOn', 'Leader triage on')
               : t('ztc.org.strip.triageOff', 'All-member replies')}
           </span>
-          {pendingProposals.length > 0 ? (
-            <Badge variant="default">
-              {t('ztc.org.strip.pending', '{{count}} pending approval', {
-                count: pendingProposals.length
-              })}
-            </Badge>
-          ) : null}
         </div>
         <div className="flex items-center gap-1.5">
           <Button size="xs" variant="outline" onClick={() => setTermsOpen(true)}>
@@ -160,6 +152,15 @@ export function PelagoOrgPanel({
           >
             <SlidersHorizontal className="size-3" />
             <span>{t('ztc.org.strip.governanceBtn', 'Governance')}</span>
+          </Button>
+          <Button
+            size="icon-xs"
+            variant="ghost"
+            disabled={loading}
+            aria-label={t('ztc.commandCenter.refresh', 'Refresh dashboard')}
+            onClick={() => void onRefresh()}
+          >
+            <RefreshCw className={loading ? 'size-3 animate-spin' : 'size-3'} aria-hidden />
           </Button>
         </div>
       </div>
@@ -185,6 +186,7 @@ export function PelagoOrgPanel({
           delegations={delegations}
           policy={resolvedPolicy}
           terms={terms}
+          rawTerminology={state?.orgTerminology}
           viewMode={viewMode}
           zoom={zoom}
           autoFit={autoFit}

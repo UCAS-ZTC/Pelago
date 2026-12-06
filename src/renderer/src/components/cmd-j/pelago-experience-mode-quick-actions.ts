@@ -1,11 +1,18 @@
 // Cmd+J quick actions for switching Pelago's progressive-disclosure experience modes (Simple / Pro / Zen).
-import { Compass, Focus, Layers, Sparkles } from 'lucide-react'
+import { Compass, Focus, Gauge, Layers, PanelLeft, Sparkles } from 'lucide-react'
 import {
   setPelagoExperienceMode,
   togglePelagoZenMode
 } from '@/app-shell/appearance/pelago-experience-mode-store'
 import { openPelagoWelcomeWizard } from '@/components/ztc-dashboard/pelago-onboarding-preferences'
 import { translate } from '@/i18n/i18n'
+import {
+  getPelagoShellVariant,
+  openPelagoWhatsNewSheet,
+  setPelagoShellVariant,
+  setPelagoStatusBarMode
+} from '@/pelago-shell/pelago-shell-preferences'
+import { useAppStore } from '@/store/index'
 import type { CmdJQuickAction } from './quick-actions'
 
 export function getPelagoExperienceModeQuickActions(): CmdJQuickAction[] {
@@ -118,6 +125,128 @@ export function getPelagoExperienceModeQuickActions(): CmdJQuickAction[] {
       isAvailable: () => ({ available: true }),
       run: async () => {
         openPelagoWelcomeWizard(1)
+        return { status: 'ok' }
+      }
+    },
+    {
+      id: 'pelago-statusbar-always',
+      kind: 'action',
+      title: translate('pelago.cmdJ.statusBarAlwaysTitle', 'Status Bar: Always Show Model Quotas'),
+      description: translate(
+        'pelago.cmdJ.statusBarAlwaysDesc',
+        'Keep the 24px bottom bar visible across all views to monitor remaining quotas for 12 AI providers.'
+      ),
+      icon: Gauge,
+      verbKeywords: [
+        'status',
+        'bar',
+        'quota',
+        'usage',
+        'always',
+        '状态栏',
+        '额度',
+        '常驻',
+        '狀態列',
+        '額度'
+      ],
+      isAvailable: () => ({ available: true }),
+      run: async () => {
+        setPelagoStatusBarMode('always')
+        useAppStore.getState().setStatusBarVisible(true)
+        return { status: 'ok' }
+      }
+    },
+    {
+      id: 'pelago-statusbar-projects',
+      kind: 'action',
+      title: translate('pelago.cmdJ.statusBarProjectsTitle', 'Status Bar: Show in Projects Only'),
+      description: translate(
+        'pelago.cmdJ.statusBarProjectsDesc',
+        'Hide the bottom bar on Briefing, Employee Desk, and Org Chart; access quotas from the sidebar pill.'
+      ),
+      icon: Gauge,
+      verbKeywords: [
+        'status',
+        'bar',
+        'quota',
+        'projects',
+        '状态栏',
+        '额度',
+        '项目',
+        '狀態列',
+        '額度'
+      ],
+      isAvailable: () => ({ available: true }),
+      run: async () => {
+        setPelagoStatusBarMode('projects-only')
+        useAppStore.getState().setStatusBarVisible(true)
+        return { status: 'ok' }
+      }
+    },
+    {
+      id: 'pelago-statusbar-hidden',
+      kind: 'action',
+      title: translate(
+        'pelago.cmdJ.statusBarHiddenTitle',
+        'Status Bar: Hide (Use Sidebar Quotas Pill)'
+      ),
+      description: translate(
+        'pelago.cmdJ.statusBarHiddenDesc',
+        'Hide the bottom bar everywhere and keep a quiet Quotas pill at the bottom of the company sidebar.'
+      ),
+      icon: Gauge,
+      verbKeywords: ['status', 'bar', 'hide', 'quota', '隐藏', '状态栏', '额度', '隱藏', '狀態列'],
+      isAvailable: () => ({ available: true }),
+      run: async () => {
+        setPelagoStatusBarMode('hidden')
+        return { status: 'ok' }
+      }
+    },
+    {
+      id: 'pelago-toggle-shell-variant',
+      kind: 'action',
+      title: translate(
+        'pelago.cmdJ.toggleShellTitle',
+        'Toggle Shell Layout (Company Desk / Classic Rail)'
+      ),
+      description: translate(
+        'pelago.cmdJ.toggleShellDesc',
+        'Switch between the unified 240px Company Desk shell and the legacy 56px icon rail.'
+      ),
+      icon: PanelLeft,
+      verbKeywords: [
+        'shell',
+        'layout',
+        'company',
+        'desk',
+        'classic',
+        'rail',
+        '壳层',
+        '布局',
+        '殼層',
+        '版面'
+      ],
+      isAvailable: () => ({ available: true }),
+      run: async () => {
+        setPelagoShellVariant(
+          getPelagoShellVariant() === 'company-desk' ? 'classic-rail' : 'company-desk'
+        )
+        return { status: 'ok' }
+      }
+    },
+    {
+      id: 'pelago-open-whats-new',
+      kind: 'action',
+      title: translate('pelago.cmdJ.whatsNewTitle', "Open What's New (Release Highlights)"),
+      description: translate(
+        'pelago.cmdJ.whatsNewDesc',
+        'View bundled bilingual Pelago release notes offline.'
+      ),
+      icon: Sparkles,
+      verbKeywords: ['whats', 'new', 'release', 'changelog', '更新', '版本', '日志', '日誌'],
+      isAvailable: () => ({ available: true }),
+      run: async () => {
+        openPelagoWhatsNewSheet()
         return { status: 'ok' }
       }
     }

@@ -271,19 +271,22 @@ export class PelagoModelLedgerStore {
       ) as RawUsageEventRow[]
     return aggregateUsageEventRows(rows, windowDays, now)
   }
+
+  /** Deletes all recorded usage events (e.g. clearing historical test runs). */
+  clearUsageEvents(): number {
+    if (this.closed) {
+      return 0
+    }
+    const res = this.db.prepare('DELETE FROM pelago_model_usage_events').run()
+    return Number(res.changes ?? 0)
+  }
 }
 
 let hostLedgerSingleton: { path: string; store: PelagoModelLedgerStore } | null = null
 
-export function getHostModelLedgerStore(
-  botsRoot: string = botsRootFolder()
-): PelagoModelLedgerStore {
+export function getHostModelLedgerStore(botsRoot = botsRootFolder()): PelagoModelLedgerStore {
   const path = join(ztcSharedBotsFolder(botsRoot), 'pelago-model-ledger.sqlite')
-  if (
-    hostLedgerSingleton &&
-    hostLedgerSingleton.path === path &&
-    !hostLedgerSingleton.store.isClosed
-  ) {
+  if (hostLedgerSingleton?.path === path && !hostLedgerSingleton.store.isClosed) {
     return hostLedgerSingleton.store
   }
   const prev = hostLedgerSingleton

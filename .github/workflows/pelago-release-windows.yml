@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag to build and publish (e.g. v0.0.5). Leave empty to use package.json version.'
+        description: 'Release tag to build and publish (e.g. v0.0.6). Leave empty to use package.json version.'
         required: false
         type: string
         default: ''
@@ -50,7 +50,7 @@ jobs:
           fi
 
           if [[ ! "${TAG}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::Invalid Pelago release tag '${TAG}'. Expected SemVer format: v<major>.<minor>.<patch> (e.g. v0.0.5)."
+            echo "::error::Invalid Pelago release tag '${TAG}'. Expected SemVer format: v<major>.<minor>.<patch> (e.g. v0.0.6)."
             exit 1
           fi
 
@@ -120,11 +120,17 @@ jobs:
             const cfg = require('./config/electron-builder.config.cjs');
             const expectedVersion = process.env.ZTC_BUILD_VERSION;
             const [expectedOwner, expectedRepo] = (process.env.GITHUB_REPOSITORY || 'UCAS-ZTC/Pelago').split('/');
+            if (cfg.productName !== 'Pelago') throw new Error('Unexpected productName: ' + cfg.productName);
+            if (cfg.appId !== 'com.stablyai.orca') throw new Error('Expected in-place upgrade appId com.stablyai.orca, got: ' + cfg.appId);
+            if (cfg.win?.executableName !== 'Orca') throw new Error('Expected preserved win.executableName Orca, got: ' + cfg.win?.executableName);
+            if (cfg.extraMetadata?.productName) throw new Error('extraMetadata.productName must remain unset to preserve userData path');
             if (cfg.extraMetadata?.version !== expectedVersion) throw new Error('Unexpected version: ' + cfg.extraMetadata?.version);
+            if (cfg.nsis?.artifactName !== 'Pelago-\${version}-windows-setup.\${ext}') throw new Error('Unexpected nsis.artifactName: ' + cfg.nsis?.artifactName);
+            if (cfg.nsis?.shortcutName !== 'Pelago' || cfg.nsis?.uninstallDisplayName !== 'Pelago') throw new Error('Unexpected nsis brand names');
             if (cfg.publish?.owner !== expectedOwner || cfg.publish?.repo !== expectedRepo) throw new Error('Unexpected publish target: ' + JSON.stringify(cfg.publish));
             if (cfg.win?.signtoolOptions?.publisherName) throw new Error('publisherName must be omitted for unsigned Pelago builds');
             if (cfg.win?.verifyUpdateCodeSignature !== false) throw new Error('verifyUpdateCodeSignature must be false');
-            console.log('Verified Pelago packaging config:', { version: cfg.extraMetadata.version, publish: cfg.publish });
+            console.log('Verified Pelago packaging config:', { productName: cfg.productName, version: cfg.extraMetadata.version, artifactName: cfg.nsis.artifactName, publish: cfg.publish });
           "
 
       - name: Typecheck main process
@@ -140,34 +146,30 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ steps.release_meta.outputs.tag }}
+          VERSION: ${{ steps.release_meta.outputs.version }}
           BASE_VERSION: ${{ steps.release_meta.outputs.base_version }}
         run: |
           set -euo pipefail
           # Pre-create one release so parallel electron-builder asset uploads never race and spawn duplicate releases.
           if ! gh release view "$TAG" --repo "${GITHUB_REPOSITORY}" --json tagName >/dev/null 2>&1; then
-            NOTES="$(printf '%s\n' \
-              "## Pelago ${TAG}" \
-              "" \
-              "- **Public Version**: \`${TAG}\`" \
-              "- **Upstream Base**: \`Orca v${BASE_VERSION}\` (MIT License)" \
-              "- **Commit**: \`${GITHUB_SHA}\`" \
-              "" \
-              "### Highlights" \
-              "- **Fleet Sails Brand Identity & Archipelago Signature Theme (\`v0.0.5\`)**: New monochrome **Fleet Sails** icon suite across desktop/tray/installer (\`.svg\`/\`.png\`/\`.ico\`/\`.icns\`/\`.webp\`) and synced README hero banner; Warm Paper Ivory (\`#f8f7f3\`) / Deep Abyssal Slate (\`#0b1117\`) + Deep Teal signature theme with dynamic \`--ztc-chart-1..5\` plugin inheritance and trilingual zero-Orca brand overlays (\`pelago-en/zh/zh-Hant.json\`)." \
-              "- **Bundled Nebula Aura Theme Pack (\`v0.0.5\`)**: Official MIT-licensed port of \`nebula-themes.nebula-aura-theme\` \`v0.0.9\` (\`Light\`, \`Dark\`, \`Violet\`, \`Midnight\`) pairing app chrome, compacted TextMate syntax scopes, and WCAG-verified 16-color ANSI terminal palettes — zero dropped tokens or Monaco rules." \
-              "- **Adaptive Full-Bleed Bento Home & Auto-Fit Team War Room (\`v0.0.5\`)**: 12-column \`@container/rail-page\` Home layout with live 4-tile KPI grid, above-the-fold Org Pulse + 7-day Model Mix/FinOps companion cards, and dense orphan-filling card grid; fixed-height \`ResizeObserver\` \`Auto-Fit\` Pyramid Org Canvas with architectural dot-grid, preserved list/pyramid state, and responsive 3-column \`@container/team-pane\` bottom Ops Dock." \
-              "- **Unified 4-Step AI Company Onboarding Wizard (\`v0.0.5\`)**: Single startup wizard (\`1 Theme -> 2 Models -> 3 Blueprint & Terminology -> 4 Launch\`) eliminating the legacy dual-onboarding collision, with live theme preview (incl. all 4 Nebula Aura variants), duplicate-safe retry locks, legacy profile \`closedAt\` auto-reconciliation, and preserved \`v3\`/\`E2EE v2\` mobile compatibility." \
-              "- **Model-Agnostic Employee & Lossless Cross-Provider Switch (\`v0.0.4\`)**: Switch any bot in place across all 23 providers without losing Home Chat or department channel history, backed by LRU-4 \`providerHandlePool\`, Tier 1 Delta Resume, modified-file & \`MEMORY.md\`/\`SOUL.md\` anchors, per-provider \`launchByAgent\`, and legacy history rescue (\`bots.chat.mergeContext\`)." \
-              "- **Per-Message Attribution & Inline Scope Switcher (\`v0.0.4\`)**: Persistent provider/model/tier/routing metadata on assistant replies, interactive switch-divider popover showing redacted handoff details, inline composer switcher with \`next-turn\` / \`session\` / \`default\` scope, plus mobile attribution parity." \
-              "- **User-Configurable Model Tier & Specialty Registry + Autonomous Routing (\`v0.0.4\`)**: Owner-only \`Model Tiers & Routing\` tab in Shared Bot Hub with editable \`economy\` / \`balanced\` / \`frontier\` / \`excluded\` tiers, 8 specialty tags, subscription quotaWeight / API USD / local free billing, non-ReDoS wildcard globs, JSON import/export, and \`orca bot model catalog|run|switch\` parallel isolated child sessions (\`maxDepth=2\`, concurrency \`3\`, 1-step escalation)." \
-              "- **Tier 3 Smart Checkpoints, Quota Failover & Pure SVG FinOps (\`v0.0.4\`)**: Rolling semantic handoff checkpoints with secret redaction & 12s timeout fallback to Tier 2, automatic cross-provider rate-limit failover (max 2 per 15m with anti-ping-pong history), dedicated WAL SQLite ledger separating \`Measured\` vs \`Estimated\` USD and quota weight, inline SVG FinOps dashboard, and department/bot hard budget locks." \
-              "- **Company Pyramid Org Chart & First-Class Departments (\`v0.0.3\`)**: Interactive pyramid hierarchy (\`Founder L0 -> Executive Assistant L1 -> Multi-level Departments -> Members\`) with chart/list toggle, native \`zoom\` controls, drag-and-drop reassignment, right-side bot/department inspectors, and 4 customizable corporate terminology presets (default: **Pragmatic Tech**, \`总裁助理\` / \`Leader\` / \`部门\` / \`小组\`)." \
-              "- **3-Mode Bot Team Sidebar & Anti-Miss Focus (\`v0.0.3\`)**: Switch between **Department tree / Executive-only / All Bots** with cross-window sync; Executive-only mode automatically surfaces a \`Needs Attention (N)\` callout for any subordinate with pending replies, stalled/failed delegations, or governance proposals." \
-              "- **Department & Squad Channels + Isolated Memory (\`v0.0.3\`)**: Replaces generic group chat with **Departments & Squads** featuring auto-linked department channels (\`>= 2\` bots, leader-first triage), atomic one-click squad promotion to formal department, per-department isolated \`MEMORY.md\` hub, 3 one-click AI Company Blueprints, inline SVG department efficiency metrics, and \`orca bot dept\` CLI." \
-              "- **Hierarchical Multi-Bot Governance & Zero-Token Supervision**: Configurable **Mode A / B / C** governance boundary with approval queue & one-click audit rollback, anti-silence auto-harvest, fail-fast bubbling, \`batch_all\` fan-out/fan-in barrier, and zero-token stall watchdog." \
-              "- **Shared Bot Brain, Live Hark SVG Cards & Event Engine**: Host MCP & Google inheritance, live hot-reloading shared \`SOUL.md\` / \`MEMORY.md\` / skills pool, real-time drill-down SVG cards, structured result routes (\`\$manager\` / \`\$chief\` escalation), and \`127.0.0.1\` bearer-protected webhook." \
-              "- **4-Domain Minimal Rail, 7-Group Settings & Full Chinese Localization**: Home / Team / Code / Hub navigation rail, Simple / Pro / Zen progressive modes, unified onboarding wizard, playbooks, and complete Simplified & Traditional Chinese overlays.")"
-            gh release create "$TAG" --repo "${GITHUB_REPOSITORY}" --target "${GITHUB_SHA}" --title "Pelago ${TAG}" --notes "$NOTES"
+            NOTES_FILE="$(mktemp)"
+            trap 'rm -f "$NOTES_FILE"' EXIT
+            RELEASE_DOC="docs/releases/${TAG}.md"
+            if [[ -f "$RELEASE_DOC" ]]; then
+              cp "$RELEASE_DOC" "$NOTES_FILE"
+              printf '\n---\n- **Commit**: `%s`\n- **Installer**: `Pelago-%s-windows-setup.exe`\n' "${GITHUB_SHA}" "${VERSION}" >> "$NOTES_FILE"
+            else
+              printf '%s\n' \
+                "# Pelago ${TAG}" \
+                "" \
+                "- **Public Version / 发布版本**: \`${TAG}\`" \
+                "- **Windows Installer / 安装包**: \`Pelago-${VERSION}-windows-setup.exe\`" \
+                "- **Upstream Base / 上游基础**: \`Orca v${BASE_VERSION}\` (MIT License)" \
+                "- **Commit**: \`${GITHUB_SHA}\`" \
+                "" \
+                "See commit history for changes in \`${TAG}\` / 请查看提交记录了解 \`${TAG}\` 的具体更新内容。" > "$NOTES_FILE"
+            fi
+            gh release create "$TAG" --repo "${GITHUB_REPOSITORY}" --target "${GITHUB_SHA}" --title "Pelago ${TAG}" --notes-file "$NOTES_FILE"
           fi
 
       - name: Package and publish Windows installer
@@ -188,12 +190,14 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ steps.release_meta.outputs.tag }}
+          VERSION: ${{ steps.release_meta.outputs.version }}
         run: |
           set -euo pipefail
           assets="$(gh release view "$TAG" --repo "${GITHUB_REPOSITORY}" --json assets --jq '.assets[].name')"
           echo "Published assets on $TAG:"
           echo "$assets"
-          for required in latest.yml orca-windows-setup.exe orca-windows-setup.exe.blockmap; do
+          SETUP_EXE="Pelago-${VERSION}-windows-setup.exe"
+          for required in latest.yml "$SETUP_EXE" "${SETUP_EXE}.blockmap"; do
             if ! grep -qx "$required" <<<"$assets"; then
               echo "::error::Release $TAG is missing required asset: $required"
               exit 1
@@ -207,8 +211,8 @@ jobs:
         with:
           name: pelago-windows-${{ steps.release_meta.outputs.tag }}
           path: |
-            dist/orca-windows-setup.exe
-            dist/orca-windows-setup.exe.blockmap
+            dist/Pelago-${{ steps.release_meta.outputs.version }}-windows-setup.exe
+            dist/Pelago-${{ steps.release_meta.outputs.version }}-windows-setup.exe.blockmap
             dist/latest.yml
           if-no-files-found: warn
           retention-days: 7

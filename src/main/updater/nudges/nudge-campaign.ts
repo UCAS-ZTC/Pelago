@@ -9,6 +9,10 @@ export type NudgeConfig = {
 }
 
 export async function fetchNudge(): Promise<NudgeConfig | null> {
+  // Pelago disables upstream orca.dev campaign & remote rollout flag polling by default.
+  if (process.env.PELAGO_UPSTREAM_WHATS_NEW !== '1') {
+    return null
+  }
   try {
     const res = await net.fetch('https://orca.dev/whats-new/nudge.json', {
       signal: AbortSignal.timeout(5000)

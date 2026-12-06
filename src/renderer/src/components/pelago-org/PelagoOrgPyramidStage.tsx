@@ -1,6 +1,6 @@
 // Zoomable, pannable stage rendering L0 Owner, L1 Chief drop slot, L2+ departments & unassigned pool.
 import { useEffect, useRef, useState } from 'react'
-import { Crown, Plus, UserPlus } from 'lucide-react'
+import { Plus, UserPlus } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
@@ -8,9 +8,15 @@ import { cn } from '@/lib/class-names'
 import type { Bot } from '../../../../shared/bot-types'
 import type { PelagoDepartmentRecord } from '../../../../shared/ztc-bots/pelago-department-schema'
 import type { DepartmentTreeNode } from '../../../../shared/ztc-bots/pelago-department-tree'
-import type { ResolvedPelagoOrgTerminology } from '../../../../shared/ztc-bots/pelago-org-terminology'
+import type {
+  PelagoOrgTerminology,
+  ResolvedPelagoOrgTerminology
+} from '../../../../shared/ztc-bots/pelago-org-terminology'
 import type { OrgTreeNode } from '../../../../shared/ztc-bots/pelago-org-tree'
+import type { PelagoOrgRpcTarget } from './pelago-org-client'
 import { PelagoOrgUnassignedPool } from './PelagoOrgChartChrome'
+import { PelagoOrgFloatingZoomPill } from './PelagoOrgFloatingZoomPill'
+import { PelagoOrgFounderPill } from './PelagoOrgFounderPill'
 import {
   DRAG_MIME_BOT,
   DRAG_MIME_DEPT,
@@ -21,11 +27,16 @@ import {
 import { PelagoOrgPyramidNode } from './PelagoOrgPyramidNode'
 
 export type PyramidStageProps = {
+  hostId: string
+  target: PelagoOrgRpcTarget
+  rawTerminology?: PelagoOrgTerminology | null
+  onChanged: () => Promise<void>
   zoom: number
   autoFit: boolean
   fitSeq: number
   onZoomChange: (updater: (z: number) => number) => void
   onAutoFitZoom: (next: number) => void
+  onEnableAutoFit?: () => void
   terms: ResolvedPelagoOrgTerminology
   chiefBot: Bot | null
   deptRoots: readonly DepartmentTreeNode[]
@@ -222,171 +233,182 @@ export function PelagoOrgPyramidStage(props: PyramidStageProps): React.JSX.Eleme
   }, [panning])
 
   return (
-    <div
-      ref={viewportRef}
-      role="region"
-      tabIndex={0}
-      data-pelago-org-canvas=""
-      aria-label={t('ztc.org.pyramid.stageAria', 'Interactive organization chart canvas')}
-      onMouseDown={(event) => {
-        if (event.button !== 0 || !viewportRef.current) {
-          return
-        }
-        const targetEl = event.target as HTMLElement | null
-        if (targetEl?.closest('button, a, input, select, textarea, [draggable="true"]')) {
-          return
-        }
-        panRef.current = {
-          x: event.clientX,
-          y: event.clientY,
-          scrollLeft: viewportRef.current.scrollLeft,
-          scrollTop: viewportRef.current.scrollTop
-        }
-        setPanning(true)
-      }}
-      onMouseMove={(event) => {
-        if (panRef.current && viewportRef.current) {
-          viewportRef.current.scrollLeft =
-            panRef.current.scrollLeft - (event.clientX - panRef.current.x)
-          viewportRef.current.scrollTop =
-            panRef.current.scrollTop - (event.clientY - panRef.current.y)
-        }
-      }}
-      onMouseUp={() => {
-        panRef.current = null
-        setPanning(false)
-      }}
-      className={cn(
-        // Fixed responsive height decouples viewport clientHeight from zoomed content so Auto-Fit cannot ratchet down.
-        'scrollbar-sleek flex h-[clamp(380px,58vh,660px)] flex-col overflow-auto bg-muted/20 px-6 py-6 outline-none select-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
-        panning ? 'cursor-grabbing' : 'cursor-grab'
-      )}
-    >
-      {/* CSS zoom scales layout scroll bounds natively in Chromium so left/bottom edges never clip. */}
-      <div className="mx-auto my-auto w-max" style={{ zoom: props.zoom }}>
-        <div ref={contentRef} className="flex w-max flex-col items-center">
-          <div className="flex items-center gap-2 rounded-full border border-border bg-card px-5 py-2 shadow-xs">
-            <Crown className="size-3.5 text-ztc-chart-3" />
-            <span className="text-xs font-semibold text-foreground">{props.terms.ownerLabel}</span>
-            <Badge variant="outline">L0</Badge>
-          </div>
-          <div className={cn('h-6 w-px', props.focusBotId ? 'bg-primary' : 'bg-border')} />
+    <div className="relative">
+      <div
+        ref={viewportRef}
+        role="region"
+        tabIndex={0}
+        data-pelago-org-canvas=""
+        aria-label={t('ztc.org.pyramid.stageAria', 'Interactive organization chart canvas')}
+        onMouseDown={(event) => {
+          if (event.button !== 0 || !viewportRef.current) {
+            return
+          }
+          const targetEl = event.target as HTMLElement | null
+          if (targetEl?.closest('button, a, input, select, textarea, [draggable="true"]')) {
+            return
+          }
+          panRef.current = {
+            x: event.clientX,
+            y: event.clientY,
+            scrollLeft: viewportRef.current.scrollLeft,
+            scrollTop: viewportRef.current.scrollTop
+          }
+          setPanning(true)
+        }}
+        onMouseMove={(event) => {
+          if (panRef.current && viewportRef.current) {
+            viewportRef.current.scrollLeft =
+              panRef.current.scrollLeft - (event.clientX - panRef.current.x)
+            viewportRef.current.scrollTop =
+              panRef.current.scrollTop - (event.clientY - panRef.current.y)
+          }
+        }}
+        onMouseUp={() => {
+          panRef.current = null
+          setPanning(false)
+        }}
+        className={cn(
+          // Fixed responsive height decouples viewport clientHeight from zoomed content so Auto-Fit cannot ratchet down.
+          'scrollbar-sleek flex h-[clamp(380px,58vh,660px)] flex-col overflow-auto bg-muted/20 px-6 py-6 outline-none select-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
+          panning ? 'cursor-grabbing' : 'cursor-grab'
+        )}
+      >
+        {/* CSS zoom scales layout scroll bounds natively in Chromium so left/bottom edges never clip. */}
+        <div className="mx-auto my-auto w-max" style={{ zoom: props.zoom }}>
+          <div ref={contentRef} className="flex w-max flex-col items-center pb-14">
+            <PelagoOrgFounderPill
+              hostId={props.hostId}
+              target={props.target}
+              rawTerminology={props.rawTerminology}
+              onChanged={props.onChanged}
+            />
+            <div className={cn('h-6 w-px', props.focusBotId ? 'bg-primary' : 'bg-border')} />
 
-          <div
-            onDragOver={(event) => {
-              if (
-                event.dataTransfer.types.includes(DRAG_MIME_BOT) ||
-                event.dataTransfer.types.includes(DRAG_MIME_DEPT)
-              ) {
-                event.preventDefault()
-                event.dataTransfer.dropEffect = 'move'
-                setChiefDropActive(true)
-              }
-            }}
-            onDragLeave={(event) => {
-              if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
-                setChiefDropActive(false)
-              }
-            }}
-            onDrop={(event) => {
-              event.preventDefault()
-              setChiefDropActive(false)
-              const botId = event.dataTransfer.getData(DRAG_MIME_BOT)
-              if (botId) {
-                if (!props.chiefBot) {
-                  props.onAppointChief(botId)
-                } else if (botId !== props.chiefBot.id) {
-                  props.onDropBotToChief(botId)
+            <div
+              onDragOver={(event) => {
+                if (
+                  event.dataTransfer.types.includes(DRAG_MIME_BOT) ||
+                  event.dataTransfer.types.includes(DRAG_MIME_DEPT)
+                ) {
+                  event.preventDefault()
+                  event.dataTransfer.dropEffect = 'move'
+                  setChiefDropActive(true)
                 }
-                return
-              }
-              const deptId = event.dataTransfer.getData(DRAG_MIME_DEPT)
-              if (deptId) {
-                props.onDropDeptToDept(deptId, null)
-              }
-            }}
-            className={cn(
-              'w-[clamp(260px,24vw,340px)] rounded-xl border bg-card p-3.5 shadow-xs transition-all motion-reduce:transition-none',
-              chiefDropActive ? 'border-primary ring-2 ring-primary/40' : 'border-primary/40'
-            )}
-          >
-            <div className="mb-1.5 flex items-center justify-between px-0.5 text-3xs font-medium text-muted-foreground">
-              <span>{props.terms.chiefLabel}</span>
-              <Badge variant="default">L1</Badge>
+              }}
+              onDragLeave={(event) => {
+                if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+                  setChiefDropActive(false)
+                }
+              }}
+              onDrop={(event) => {
+                event.preventDefault()
+                setChiefDropActive(false)
+                const botId = event.dataTransfer.getData(DRAG_MIME_BOT)
+                if (botId) {
+                  if (!props.chiefBot) {
+                    props.onAppointChief(botId)
+                  } else if (botId !== props.chiefBot.id) {
+                    props.onDropBotToChief(botId)
+                  }
+                  return
+                }
+                const deptId = event.dataTransfer.getData(DRAG_MIME_DEPT)
+                if (deptId) {
+                  props.onDropDeptToDept(deptId, null)
+                }
+              }}
+              className={cn(
+                'w-[clamp(260px,24vw,340px)] rounded-xl border bg-card p-3.5 shadow-xs transition-all motion-reduce:transition-none',
+                chiefDropActive ? 'border-primary ring-2 ring-primary/40' : 'border-primary/40'
+              )}
+            >
+              <div className="mb-1.5 flex items-center justify-between px-0.5 text-3xs font-medium text-muted-foreground">
+                <span>{props.terms.chiefLabel}</span>
+                <Badge variant="default">L1</Badge>
+              </div>
+              {props.chiefBot ? (
+                <PyramidEmployeePill
+                  bot={props.chiefBot}
+                  terms={props.terms}
+                  isHead
+                  selected={props.selectedBotId === props.chiefBot.id}
+                  highlighted={props.highlightedBotIds.has(props.chiefBot.id)}
+                  taskBadge={props.taskStatsByBotId.get(props.chiefBot.id)}
+                  onClick={() => props.onSelectBot(props.chiefBot!.id)}
+                  onHover={props.onHoverBot}
+                />
+              ) : (
+                <div className="flex items-center justify-center gap-1.5 rounded-md border border-dashed border-border px-2 py-2 text-center text-2xs text-muted-foreground">
+                  <UserPlus className="size-3.5 shrink-0" />
+                  <span>
+                    {t('ztc.org.pyramid.noChief', 'Drag or click a bot to appoint {{label}}', {
+                      label: props.terms.chiefLabel
+                    })}
+                  </span>
+                </div>
+              )}
             </div>
-            {props.chiefBot ? (
-              <PyramidEmployeePill
-                bot={props.chiefBot}
-                terms={props.terms}
-                isHead
-                selected={props.selectedBotId === props.chiefBot.id}
-                highlighted={props.highlightedBotIds.has(props.chiefBot.id)}
-                taskBadge={props.taskStatsByBotId.get(props.chiefBot.id)}
-                onClick={() => props.onSelectBot(props.chiefBot!.id)}
-                onHover={props.onHoverBot}
+
+            {pyramidItems.length > 0 ? (
+              <PyramidChildrenRow
+                count={pyramidItems.length}
+                parentHighlighted={
+                  props.highlightedBotIds.size > 0 || props.highlightedDeptIds.size > 0
+                }
+                items={pyramidItems}
               />
             ) : (
-              <div className="flex items-center justify-center gap-1.5 rounded-md border border-dashed border-border px-2 py-2 text-center text-2xs text-muted-foreground">
-                <UserPlus className="size-3.5 shrink-0" />
-                <span>
-                  {t('ztc.org.pyramid.noChief', 'Drag or click a bot to appoint {{label}}', {
-                    label: props.terms.chiefLabel
+              <div className="mt-6 flex w-[clamp(300px,42vw,540px)] flex-col items-center gap-2 rounded-xl border border-dashed border-border/90 bg-card/75 px-8 py-6 text-center shadow-xs">
+                <p className="text-sm font-medium text-foreground">
+                  {t('ztc.org.pyramid.noDeptsYet', 'No {{unit}} created yet', {
+                    unit: props.terms.departmentLabel
                   })}
-                </span>
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {t(
+                    'ztc.org.pyramid.noDeptsHint',
+                    'Create {{unit}} units to build a company pyramid with auto-synced channels.',
+                    { unit: props.terms.departmentLabel }
+                  )}
+                </p>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="mt-1"
+                  onClick={() => props.onAddSubDept(null)}
+                >
+                  <Plus className="size-3.5" />
+                  <span>
+                    {t('ztc.org.dept.newBtn', 'New {{unit}}', {
+                      unit: props.terms.departmentLabel
+                    })}
+                  </span>
+                </Button>
               </div>
             )}
+
+            {props.poolBots.length > 0 || props.hasDepartments ? (
+              <PelagoOrgUnassignedPool
+                bots={props.poolBots}
+                terms={props.terms}
+                selectedBotId={props.selectedBotId}
+                highlightedBotIds={props.highlightedBotIds}
+                taskStatsByBotId={props.taskStatsByBotId}
+                onSelectBot={props.onSelectBot}
+                onHoverBot={props.onHoverBot}
+                onDropUnassign={props.onDropUnassign}
+              />
+            ) : null}
           </div>
-
-          {pyramidItems.length > 0 ? (
-            <PyramidChildrenRow
-              count={pyramidItems.length}
-              parentHighlighted={
-                props.highlightedBotIds.size > 0 || props.highlightedDeptIds.size > 0
-              }
-              items={pyramidItems}
-            />
-          ) : (
-            <div className="mt-6 flex w-[clamp(300px,42vw,540px)] flex-col items-center gap-2 rounded-xl border border-dashed border-border/90 bg-card/75 px-8 py-6 text-center shadow-xs">
-              <p className="text-sm font-medium text-foreground">
-                {t('ztc.org.pyramid.noDeptsYet', 'No {{unit}} created yet', {
-                  unit: props.terms.departmentLabel
-                })}
-              </p>
-              <p className="text-xs text-muted-foreground">
-                {t(
-                  'ztc.org.pyramid.noDeptsHint',
-                  'Create {{unit}} units to build a company pyramid with auto-synced channels.',
-                  { unit: props.terms.departmentLabel }
-                )}
-              </p>
-              <Button
-                size="sm"
-                variant="outline"
-                className="mt-1"
-                onClick={() => props.onAddSubDept(null)}
-              >
-                <Plus className="size-3.5" />
-                <span>
-                  {t('ztc.org.dept.newBtn', 'New {{unit}}', { unit: props.terms.departmentLabel })}
-                </span>
-              </Button>
-            </div>
-          )}
-
-          {props.poolBots.length > 0 || props.hasDepartments ? (
-            <PelagoOrgUnassignedPool
-              bots={props.poolBots}
-              terms={props.terms}
-              selectedBotId={props.selectedBotId}
-              highlightedBotIds={props.highlightedBotIds}
-              taskStatsByBotId={props.taskStatsByBotId}
-              onSelectBot={props.onSelectBot}
-              onHoverBot={props.onHoverBot}
-              onDropUnassign={props.onDropUnassign}
-            />
-          ) : null}
         </div>
       </div>
+      <PelagoOrgFloatingZoomPill
+        zoom={props.zoom}
+        autoFit={props.autoFit}
+        onZoomChange={props.onZoomChange}
+        onEnableAutoFit={props.onEnableAutoFit}
+      />
     </div>
   )
 }

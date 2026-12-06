@@ -91,16 +91,17 @@
         },
         "orcaAccount": {
           "title": "雲端帳戶",
-          "description": "即時分享工作成果，並隨時隨地透過手機伴侶連線桌面端",
-          "account": "Pelago 帳號",
+          "description": "可選第三方上游相容中繼（onorca.dev），用於公網雲端中繼、連接器與分享連結。",
+          "account": "上游相容雲端帳號",
           "unavailable": "目前建置未啟用雲端帳號登入。",
-          "signedOut": "登入雲端帳號以啟用可選的雲端服務，包括產出物分享與外網中繼（Cloud Relay）。",
+          "signedOut": "完全可選。短期相容上游中繼服務（login.onorca.dev），僅在需要公網雲端中繼、Webhook 連接器或公開分享連結時使用。",
           "signIn": "登入雲端帳號",
           "managed": "你的團隊正在統一管理部分工作區設定。",
           "reportingDisclosure": "「裝置」檢視會顯示應用版本、發佈通道、裝置名稱、平台、更新狀態、未能安裝的必要外掛及上次上報時間。",
           "artifactsDescription": "發佈 HTML 與 Markdown 檔案，並在 Pelago 中統一管理所有分享連結。",
           "relayTitle": "雲端中繼（Cloud Relay）",
-          "relayDescription": "透過行動網路或任意 Wi-Fi 將行動端 App（相容 Orca Mobile）連線至本機桌面端。"
+          "relayDescription": "透過行動網路或任意 Wi-Fi 將行動端 App（相容 Orca Mobile）連線至本機桌面端。",
+          "searchDescription": "登入或登出可選的上游相容雲端帳號（onorca.dev），用於分享產物與雲端中繼。"
         },
         "AppearancePane": {
           "d2b4ddbea0": "顯示手機伴侶按鈕",
@@ -2023,6 +2024,172 @@
   "dashboardPopout": {
     "recoverableError": {
       "title": "Pelago 看板視窗遇到了錯誤。"
+    }
+  },
+  "pelago": {
+    "account": {
+      "compatBadge": "相容 · 可選",
+      "compatTitle": "可選 · 第三方上游相容中繼（onorca.dev）",
+      "compatBody": "登入完全可選。所有本機 AI 員工、跨模型切換、組織治理與區域網路 / Tailscale 手機直連皆無需帳號。此處短期相容上游 Orca / Stably AI 驗證服務（login.onorca.dev，帳號資料存放於 Stably 伺服器），用於公網中繼、連接器與連結分享；v0.1.0 之後 Pelago 將決定採用純無帳號體系或獨立自建帳號平台。",
+      "keywordUpstream": "上游",
+      "keywordCompat": "相容",
+      "keywordOptional": "可選"
+    },
+    "feedback": {
+      "description": "回饋內容僅保留在本機，直到你在 UCAS-ZTC/Pelago 提交 GitHub Issue；不會向任何上游 orca.dev 伺服器傳送資料。",
+      "releases": "版本發佈",
+      "screenshotHint": "點擊下方按鈕會自動複製你的回饋與系統環境資訊，並在瀏覽器開啟 Pelago GitHub Issue，可在編輯器中核對並直接貼上截圖。",
+      "copyButton": "複製文字",
+      "openIssueButton": "開啟 GitHub Issue",
+      "copied": "已複製回饋與環境資訊到剪貼簿。",
+      "copyFailed": "無法複製到剪貼簿。",
+      "openedWithCopy": "已複製回饋內容並開啟 Pelago GitHub Issues，可直接貼上截圖。",
+      "opened": "已在瀏覽器中開啟 Pelago GitHub Issues。",
+      "openedKeepDraft": "已開啟 Pelago GitHub Issues。因剪貼簿複製失敗且內容過長未能預填，已為你保留草稿。"
+    },
+    "common": {
+      "cancel": "取消"
+    },
+    "finops": {
+      "basis": {
+        "quotaOnly": "訂閱配額次數",
+        "mixed": "實測 + 估算",
+        "measured": "實測 API",
+        "free": "本機 / 免費"
+      },
+      "clearBtn": "清空帳本",
+      "confirmClear": "確認清空",
+      "clearedToast": "已清空 {{count}} 筆模型呼叫帳本記錄。",
+      "clearFailed": "清空模型帳本失敗。",
+      "clearUpgradeRequired": "該遠端主機需要升級至 Pelago v0.0.6 或更高版本才能清空模型帳本。"
+    },
+    "home": {
+      "legacyDemoNotice": "偵測到舊版殘留範例卡片（靜態示範資料，非真實執行統計）。",
+      "removeLegacyDemo": "移除範例卡片",
+      "removeLegacyDemoDone": "已移除舊版範例卡片。",
+      "removeLegacyDemoFailed": "移除範例卡片失敗。"
+    },
+    "playbooks": {
+      "sampleBadge": "範例"
+    },
+    "nav": {
+      "briefing": "簡報",
+      "organization": "組織架構",
+      "projects": "專案工作區",
+      "sharedBrain": "共享大腦",
+      "automations": "自動化",
+      "schedules": "排程例行",
+      "skills": "技能庫",
+      "plugins": "外掛",
+      "tasks": "任務",
+      "artifacts": "產物",
+      "mobile": "行動端控制",
+      "diskSpace": "磁碟空間",
+      "settings": "設定",
+      "events": "事件聯動",
+      "integrations": "工具與整合",
+      "playbooks": "玩法範本"
+    },
+    "sidebar": {
+      "aria": "公司工作台導覽",
+      "primaryAria": "主導覽",
+      "employees": "AI 員工",
+      "hireEmployee": "聘用員工",
+      "hireFirst": "聘用首位員工",
+      "channels": "協作頻道",
+      "mobileShort": "手機端",
+      "moreAria": "說明與殼層選項",
+      "closeBackdrop": "關閉側邊欄"
+    },
+    "topbar": {
+      "toggleSidebar": "摺疊/展開公司側欄",
+      "toggleProjectsTree": "顯示/隱藏儲存庫與工作階段清單",
+      "search": "搜尋"
+    },
+    "desk": {
+      "toggleDrawer": "展開/收合員工上下文抽屜",
+      "copiedPath": "已複製工作區路徑。",
+      "drawerAria": "員工上下文",
+      "drawerTitle": "員工工位",
+      "closeDrawer": "關閉員工上下文抽屜",
+      "paused": "已暫停",
+      "modelToolkit": "模型工具箱",
+      "engine": "目前引擎",
+      "model": "指定模型",
+      "switchHint": "使用下方輸入框內聯切換器，即可在 23 家模型源之間原地無損切換且保留完整對話歷史。",
+      "workspace": "工作區與記憶",
+      "copyPathAria": "複製工作區路徑",
+      "spend7d": "近 7 天消耗",
+      "noCalls7d": "近 7 天暫無模型路由呼叫記錄。"
+    },
+    "whatsNew": {
+      "pill": "更新說明",
+      "dismiss": "關閉更新提示",
+      "langAria": "更新說明語言",
+      "browseThemes": "瀏覽主題",
+      "openWizard": "啟動精靈",
+      "openGitHub": "在 GitHub 查看完整雙語更新日誌"
+    },
+    "quotas": {
+      "pillLabel": "模型額度",
+      "showBar": "顯示狀態列",
+      "lowCount": "{{count}} 項偏低",
+      "activeCount": "{{count}} 家上線",
+      "check": "查看"
+    },
+    "statusBarMode": {
+      "title": "底部模型額度狀態列",
+      "description": "控制 12 家 AI 模型剩餘額度狀態列的顯示策略：全視圖常駐、僅專案工作區顯示，或隱藏並收進左欄底部「模型額度」膠囊。",
+      "menuAria": "模型額度狀態列顯示模式",
+      "always": "始終顯示",
+      "projectsOnly": "僅專案視圖",
+      "hidden": "隱藏"
+    },
+    "shell": {
+      "switchClassic": "切換回經典窄圖示軌"
+    },
+    "settings": {
+      "shellLayoutTitle": "工作台殼層版面",
+      "shellLayoutDesc": "Company Desk 提供統一 240px 員工名冊與單層 44px 頂列；經典圖示軌可隨時回退對照。",
+      "shellCompanyDesk": "Company Desk",
+      "shellClassicRail": "經典圖示軌"
+    },
+    "cmdJ": {
+      "statusBarAlwaysTitle": "狀態列：始終顯示模型剩餘額度",
+      "statusBarAlwaysDesc": "在所有視圖保留底部 24px 狀態列，即時查看 12 家 AI 模型配額。",
+      "statusBarProjectsTitle": "狀態列：僅在專案工作區顯示",
+      "statusBarProjectsDesc": "簡報、員工工位與組織圖隱藏狀態列，透過左欄底部膠囊隨時查看額度。",
+      "statusBarHiddenTitle": "狀態列：隱藏（改用左欄額度膠囊）",
+      "statusBarHiddenDesc": "全視圖隱藏底部狀態列，保留左欄底部「模型額度」膠囊一鍵展開。",
+      "toggleShellTitle": "切換殼層版面（Company Desk / 經典圖示軌）",
+      "toggleShellDesc": "在統一 240px 公司名冊殼層與舊版 56px 窄圖示軌之間切換。",
+      "whatsNewTitle": "查看本版更新說明（What’s New）",
+      "whatsNewDesc": "離線瀏覽內建的中英雙語 Pelago 版本變更摘要。"
+    },
+    "founder": {
+      "pendingApproval": "名稱修改已送出治理審批佇列。",
+      "resetDone": "已恢復自動顯示（跟隨登入帳號或預設名稱）。",
+      "savedDone": "已更新創辦人名稱，並同步至組織圖與全部 AI 員工提示詞。",
+      "saveFailed": "更新創辦人名稱失敗。",
+      "inputAria": "創辦人顯示名稱",
+      "saveAria": "儲存創辦人名稱",
+      "resetAutoTitle": "恢復自動（{{name}}）",
+      "resetAutoAria": "恢復自動創辦人名稱",
+      "tipCustom": "自訂名稱 · 點擊修改或恢復自動",
+      "tipAccount": "來自目前登入帳號 · 點擊自訂",
+      "tipDefault": "預設稱呼 · 點擊自訂"
+    },
+    "briefing": {
+      "emptyTitle": "組建你的 AI 團隊",
+      "emptyDesc": "聘用擁有持久記憶、可在 23 家模型源間無損切換的 AI 員工。真實的彙報卡片與待拍板事項將在此自動浮現。",
+      "ctaHire": "聘用總管 / 首位員工",
+      "ctaBlueprint": "選擇公司藍圖",
+      "ctaFolder": "開啟程式碼資料夾",
+      "greetMorning": "早安，{{name}}",
+      "greetAfternoon": "午安，{{name}}",
+      "greetEvening": "晚安，{{name}}",
+      "summaryActive": "{{bots}} 位員工 · {{pending}} 項待審批 · {{running}} 項進行中",
+      "summaryQuiet": "{{bots}} 位員工就緒 · 一切平穩"
     }
   }
 }

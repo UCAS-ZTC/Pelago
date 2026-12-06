@@ -85,12 +85,14 @@ export function usePelagoFinopsPreview({
   hostId,
   target,
   offline,
+  botId,
   refreshSeq = 0,
   windowDays = 7
 }: {
   hostId: string
   target: PelagoOrgRpcTarget
   offline: boolean
+  botId?: string
   refreshSeq?: number
   windowDays?: 7 | 30
 }): { data: PelagoModelFinopsSummary | null; loading: boolean; error: FinopsPreviewError } {
@@ -99,14 +101,15 @@ export function usePelagoFinopsPreview({
     () => (targetEnvId ? { kind: 'environment', environmentId: targetEnvId } : { kind: 'local' }),
     [targetEnvId]
   )
-  const requestKey = `${hostId}:${targetEnvId ?? 'local'}:${windowDays}:${refreshSeq}`
+  const requestKey = `${hostId}:${targetEnvId ?? 'local'}:${botId ?? '*'}:${windowDays}:${refreshSeq}`
   const [state, setState] = useState<{
-    hostId: string
+    scopeKey: string
     settledKey: string | null
     data: PelagoModelFinopsSummary | null
     error: FinopsPreviewError
-  }>({ hostId, settledKey: null, data: null, error: null })
+  }>({ scopeKey: `${hostId}:${botId ?? '*'}`, settledKey: null, data: null, error: null })
   const seqRef = useRef(0)
+  const scopeKey = `${hostId}:${botId ?? '*'}`
 
   useEffect(() => {
     if (offline) {
@@ -114,10 +117,10 @@ export function usePelagoFinopsPreview({
     }
     const seq = ++seqRef.current
     let canceled = false
-    void fetchPelagoModelFinopsSummary({ windowDays }, stableTarget)
+    void fetchPelagoModelFinopsSummary({ windowDays, ...(botId ? { botId } : {}) }, stableTarget)
       .then((res) => {
         if (!canceled && seqRef.current === seq) {
-          setState({ hostId, settledKey: requestKey, data: res, error: null })
+          setState({ scopeKey, settledKey: requestKey, data: res, error: null })
         }
       })
       .catch((err: unknown) => {
@@ -127,9 +130,9 @@ export function usePelagoFinopsPreview({
             ? 'upgrade'
             : 'error'
           setState((prev) => ({
-            hostId,
+            scopeKey,
             settledKey: requestKey,
-            data: prev.hostId === hostId ? prev.data : null,
+            data: prev.scopeKey === scopeKey ? prev.data : null,
             error: kind
           }))
         }
@@ -137,15 +140,15 @@ export function usePelagoFinopsPreview({
     return () => {
       canceled = true
     }
-  }, [hostId, offline, requestKey, stableTarget, windowDays])
+  }, [botId, offline, requestKey, scopeKey, stableTarget, windowDays])
 
   if (offline) {
     return { data: null, loading: false, error: null }
   }
-  const sameHost = state.hostId === hostId
+  const sameScope = state.scopeKey === scopeKey
   return {
-    data: sameHost ? state.data : null,
+    data: sameScope ? state.data : null,
     loading: state.settledKey !== requestKey,
-    error: sameHost ? state.error : null
+    error: sameScope ? state.error : null
   }
 }

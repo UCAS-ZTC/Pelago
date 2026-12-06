@@ -11,6 +11,10 @@ import { showWorkspaceListThen } from '../../components/app-rail/app-rail-naviga
 import { toggleAgentDashboardFromShortcut } from './agent-dashboard-command'
 import { openNewWorkspaceFromShortcut } from './new-workspace-command'
 import { canNavigateWorktreeHistory } from '../../app-shell/chrome/titlebar-worktree-history-controls'
+import {
+  getPelagoStatusBarMode,
+  setPelagoStatusBarMode
+} from '../../pelago-shell/pelago-shell-preferences'
 
 export function registerWorkspaceShortcutIpcBridge(unsubs: (() => void)[]): void {
   unsubs.push(
@@ -128,7 +132,16 @@ export function registerWorkspaceShortcutIpcBridge(unsubs: (() => void)[]): void
   unsubs.push(
     window.api.ui.onToggleStatusBar(() => {
       const store = useAppStore.getState()
-      store.setStatusBarVisible(!store.statusBarVisible)
+      const mode = getPelagoStatusBarMode()
+      if (store.statusBarVisible && mode === 'hidden') {
+        setPelagoStatusBarMode('always')
+        return
+      }
+      const next = !store.statusBarVisible
+      store.setStatusBarVisible(next)
+      if (next && mode === 'hidden') {
+        setPelagoStatusBarMode('always')
+      }
     })
   )
 }
