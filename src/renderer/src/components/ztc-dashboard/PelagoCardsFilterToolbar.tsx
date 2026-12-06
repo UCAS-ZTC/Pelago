@@ -32,9 +32,10 @@ export function PelagoCardsFilterToolbar({
   return (
     <RailPageToolbar
       start={
-        <div className="flex flex-wrap items-center gap-1">
+        <div className="flex w-max flex-nowrap items-center gap-1">
           <Button
             size="xs"
+            aria-pressed={ownerFilter === 'all'}
             variant={ownerFilter === 'all' ? 'secondary' : 'ghost'}
             onClick={() => onOwnerFilterChange('all')}
           >
@@ -42,6 +43,7 @@ export function PelagoCardsFilterToolbar({
           </Button>
           <Button
             size="xs"
+            aria-pressed={ownerFilter === ZTC_CARD_SHARED_OWNER_ID}
             variant={ownerFilter === ZTC_CARD_SHARED_OWNER_ID ? 'secondary' : 'ghost'}
             onClick={() => onOwnerFilterChange(ZTC_CARD_SHARED_OWNER_ID)}
           >
@@ -51,6 +53,7 @@ export function PelagoCardsFilterToolbar({
             <Button
               key={bot.id}
               size="xs"
+              aria-pressed={ownerFilter === bot.id}
               variant={ownerFilter === bot.id ? 'secondary' : 'ghost'}
               onClick={() => onOwnerFilterChange(bot.id)}
             >
@@ -61,6 +64,7 @@ export function PelagoCardsFilterToolbar({
             <Button
               key={tag}
               size="xs"
+              aria-pressed={tagFilter === tag}
               variant={tagFilter === tag ? 'secondary' : 'outline'}
               onClick={() => onToggleTag(tag)}
             >

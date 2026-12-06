@@ -29,9 +29,11 @@ export function PelagoOrgChartHeader({
   activeDelegationCount,
   viewMode,
   zoom,
+  autoFit,
   hasCollapsed,
   onViewModeChange,
   onZoomChange,
+  onAutoFit,
   onToggleCollapseAll,
   onCreateDept
 }: {
@@ -41,16 +43,19 @@ export function PelagoOrgChartHeader({
   activeDelegationCount: number
   viewMode: 'pyramid' | 'list'
   zoom: number
+  autoFit: boolean
   hasCollapsed: boolean
   onViewModeChange: (mode: 'pyramid' | 'list') => void
   onZoomChange: (next: number) => void
+  onAutoFit: () => void
   onToggleCollapseAll: () => void
   onCreateDept: () => void
 }): React.JSX.Element {
   const t = useTranslate()
   const zoomOutLabel = t('ztc.org.pyramid.zoomOut', 'Zoom out')
   const zoomInLabel = t('ztc.org.pyramid.zoomIn', 'Zoom in')
-  const zoomResetLabel = t('ztc.org.pyramid.zoomReset', 'Reset zoom')
+  const autoFitLabel = t('ztc.org.pyramid.autoFit', 'Auto-Fit')
+  const autoFitTooltip = t('ztc.org.pyramid.autoFitTooltip', 'Automatically fit chart to viewport')
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/80 px-3.5 py-2.5">
       <div className="flex min-w-0 items-center gap-2">
@@ -137,16 +142,17 @@ export function PelagoOrgChartHeader({
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button
-                  size="icon-xs"
-                  variant="ghost"
-                  disabled={zoom === 1}
-                  aria-label={zoomResetLabel}
-                  onClick={() => onZoomChange(1)}
+                  size="xs"
+                  variant={autoFit ? 'secondary' : 'ghost'}
+                  aria-pressed={autoFit}
+                  aria-label={autoFitTooltip}
+                  onClick={onAutoFit}
                 >
-                  <Maximize2 className="size-3" />
+                  <Maximize2 className="size-3" aria-hidden />
+                  <span className="hidden @[36rem]/team-pane:inline">{autoFitLabel}</span>
                 </Button>
               </TooltipTrigger>
-              <TooltipContent side="bottom">{zoomResetLabel}</TooltipContent>
+              <TooltipContent side="bottom">{autoFitTooltip}</TooltipContent>
             </Tooltip>
           </div>
         ) : null}
@@ -264,7 +270,7 @@ export function PelagoOrgUnassignedPool({
         }
       }}
       className={cn(
-        'mt-7 flex w-full max-w-3xl flex-col gap-2 rounded-lg border border-dashed bg-card/70 transition-colors motion-reduce:transition-none',
+        'mt-7 flex w-full max-w-5xl flex-col gap-2 rounded-lg border border-dashed bg-card/70 transition-colors motion-reduce:transition-none',
         bots.length > 0 ? 'p-3' : 'px-3 py-2',
         dropActive ? 'border-primary bg-primary/5 ring-2 ring-primary/30' : 'border-border'
       )}

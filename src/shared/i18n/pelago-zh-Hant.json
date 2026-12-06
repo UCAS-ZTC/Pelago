@@ -175,7 +175,8 @@
       "sidebar": {
         "SidebarSettingsHelpMenu": {
           "ad3d3ed7f1": "重新啟動 Pelago",
-          "5161eef55d": "正在重新啟動 Pelago…"
+          "5161eef55d": "正在重新啟動 Pelago…",
+          "4e8f5710d3": "無法重新啟動 Pelago。"
         },
         "SidebarWorkspaceOptionsMenu": {
           "folderPathOnly": "資料夾路徑",
@@ -231,6 +232,17 @@
         "linearDescription": "Linear 在 Pelago 中的用法、設定清單、技能與提示範例",
         "pluginsDescription": "安裝和管理 Pelago 外掛"
       }
+    },
+    "main": {
+      "window": {
+        "dashboard": {
+          "popout": {
+            "window": {
+              "title": "Pelago 代理看板"
+            }
+          }
+        }
+      }
     }
   },
   "menu": {
@@ -238,7 +250,8 @@
     "gettingStarted": "Pelago 快速上手",
     "about": "關於 Pelago",
     "hide": "隱藏 Pelago",
-    "showMobileButton": "顯示 Pelago 行動端按鈕"
+    "showMobileButton": "顯示 Pelago 行動端按鈕",
+    "quitAndStopAllSessionsTooltip": "結束 Pelago 並停止所有執行中的工作階段（一般結束會保留背景工作階段，以便 Pelago 下次啟動時自動重新連線）。"
   },
   "ztc": {
     "about": {
@@ -1109,7 +1122,9 @@
         "dottedHint": "已設定手動直連彙報覆蓋",
         "needsYouSr": " 項待你處理",
         "activeSr": " 項進行中任務",
-        "stalledSr": " 項進行中任務（含逾時停滯）"
+        "stalledSr": " 項進行中任務（含逾時停滯）",
+        "autoFit": "自適應",
+        "autoFitTooltip": "自動縮放組織圖以符合畫布視口"
       },
       "channelMeta": {
         "desc": "自訂此頻道的類型徽章、預設首答分流負責人與協作目標。",
@@ -1144,6 +1159,13 @@
         "legendStalled": "逾時停滯",
         "legendFailed": "失敗 / 已升級",
         "avgCycleShort": "{{min}} 分鐘"
+      },
+      "dock": {
+        "delegationsSubtitle": "{{active}} 進行中 · 共 {{total}} 項",
+        "efficiencyBtn": "效能 ({{count}})",
+        "finopsSubtitle": "{{spend}}（7 天）· {{calls}} 次呼叫",
+        "pendingSubtitle": "{{pending}} 待審批 · {{logs}} 筆稽核日誌",
+        "regionAria": "組織營運停靠列"
       }
     },
     "rail": {
@@ -1209,7 +1231,11 @@
         "reviewAccess": "審核存取申請"
       },
       "status": {
-        "rulesAndEvents": "{{rules}} 條規則 · {{events}} 筆近期事件"
+        "rulesAndEvents": "{{rules}} 條規則 · {{events}} 筆近期事件",
+        "tileBots": "機器人",
+        "tileEvents": "近期事件",
+        "tileMcp": "共享 MCP",
+        "tileRules": "生效規則"
       },
       "starter": {
         "demoTitle": "體驗即時互動態勢卡片",
@@ -1220,6 +1246,23 @@
         "playbooksTitle": "一鍵裝配常用玩法",
         "playbooksDesc": "內建 7 套開箱即用的回傳值聯動、失敗自動升級、共享記憶與團隊協同場景。",
         "eventsBtn": "事件聯動"
+      },
+      "bento": {
+        "activeCount": "{{count}} 執行中",
+        "callsCount": "{{count}} 次路由呼叫",
+        "finopsLoading": "正在載入近 7 天路由指標…",
+        "finopsOffline": "連線主機後即可檢視近 7 天即時路由花費。",
+        "finopsTitle": "模型配比與 FinOps",
+        "moreDepts": "+{{count}} 個更多",
+        "noDeptsYet": "尚無{{unit}} — 前往團隊與組織建構你的金字塔架構。",
+        "noUsageYet": "當機器人開始在經濟、均衡與前沿檔位間路由對話時，此處將顯示配比與節省統計。",
+        "openModels": "模型註冊表",
+        "openOrg": "開啟組織圖",
+        "orgPulseTitle": "組織脈動",
+        "savedBadge": "預估省 {{pct}}%",
+        "spendLabel": "近 7 天花費",
+        "window7d": "7 天",
+        "finopsUnavailable": "暫時無法載入近 7 天路由指標。"
       }
     },
     "team": {
@@ -1398,8 +1441,8 @@
       "modeZenDesc": "隱藏或恢復左導軌、側欄與底部狀態列，進入無干擾專注態。",
       "openDiskSpaceTitle": "開啟工作區磁碟空間管理",
       "openDiskSpaceDesc": "檢視並清理工作區與 Git Worktree 佔用的磁碟空間。",
-      "openWelcomeTitle": "開啟 Pelago 3 步快速上手導覽",
-      "openWelcomeDesc": "偵測本機編碼 CLI、選擇工作重心並一鍵建立第一位總裁助理 Bot。"
+      "openWelcomeTitle": "開啟 Pelago 4 步快速上手嚮導",
+      "openWelcomeDesc": "挑選主題、偵測 CLI 引擎、選擇 AI 公司藍圖並啟動總裁助理。"
     },
     "domainSubBar": {
       "shareSkillsSettings": "分享設定",
@@ -1414,7 +1457,11 @@
       "steps": {
         "s1": "環境與重心",
         "s2": "首次設定",
-        "s3": "準備就緒"
+        "s3": "準備就緒",
+        "blueprint": "藍圖",
+        "launch": "啟動",
+        "models": "模型",
+        "theme": "主題"
       },
       "backBtn": "上一步",
       "skipBtn": "稍後再說",
@@ -1457,7 +1504,8 @@
         "projectTitle": "開啟本機專案或資料夾",
         "projectCount": "已新增 {{count}} 個",
         "projectDesc": "同時支援 Git 儲存庫與一般本機資料夾工作區。",
-        "addProjectBtn": "新增專案"
+        "addProjectBtn": "新增專案",
+        "nameRequired": "請輸入總裁助理名稱。"
       },
       "step3": {
         "subtitle": "基礎設定已就緒。確認偏好的介面密度即可開始使用（隨時可在底部狀態列切換）。",
@@ -1474,7 +1522,36 @@
         "enterTeam": "進入團隊工作域",
         "enterCode": "進入工程工作台"
       },
-      "stepDoneSr": "第 {{id}} 步已完成："
+      "stepDoneSr": "第 {{id}} 步已完成：",
+      "badge4": "快速上手 · 4 步",
+      "blueprint": {
+        "blankOption": "或從空白起步，僅建立 1 位{{chief}}（稍後再新增{{unit}}）",
+        "groupAria": "AI 公司藍圖",
+        "subtitle": "選擇現成的 AI 公司層級藍圖與組織稱謂，或從單一總管空白起步。",
+        "terminologyLabel": "組織稱謂",
+        "unitCount": "{{count}} 個{{unit}}單元"
+      },
+      "launch": {
+        "blueprintBlank": "空白（1 位總管）",
+        "blueprintToast": "已部署「{{name}}」（建立 {{count}} 個單元）。",
+        "deployAndEnter": "啟動 AI 公司",
+        "engineAuto": "自動選擇",
+        "failed": "完成工作區初始化失敗。",
+        "summaryEngine": "主力引擎",
+        "hostChanged": "初始化期間活動主機已切換，請確認選項後重試。",
+        "termsPendingApproval": "組織稱謂變更已依目前治理策略提交審批佇列。"
+      },
+      "theme": {
+        "followSystem": "跟隨系統",
+        "heading": "選擇工作區主題",
+        "hint": "內建 Pelago 標誌主題（群島）與全部 4 套 Nebula Aura 變體，更多配色可隨時在「設定 → 外觀」切換。",
+        "modeDark": "深色",
+        "modeLight": "淺色",
+        "pelagoIvory": "Pelago 象牙白",
+        "pelagoSlate": "Pelago 深岩灰",
+        "sourceSignature": "Pelago 標誌主題",
+        "subtitle": "選擇介面語言與視覺配色，點擊卡片即可即時預覽全站效果。"
+      }
     },
     "quickStart": {
       "progress": "實戰上手 · {{done}}/3",
@@ -1923,10 +2000,29 @@
           "subtitle": "Pelago 支援多種主流 CLI 代理，請選擇你的團隊最常用的預設引擎。"
         }
       }
+    },
+    "settings": {
+      "orcaAccount": {
+        "server": {
+          "sectionDescription": "連線雲端帳戶，以便在你的多台 Pelago 主機間啟用可選的遠端中繼與同步。"
+        }
+      }
     }
   },
   "tray": {
     "openOrca": "開啟 Pelago",
     "activityWaiting": "Pelago - 有待處理動態"
+  },
+  "app": {
+    "recoverableError": {
+      "rootTitle": "Pelago 遇到了非預期錯誤。",
+      "rootDescription": "重新載入工作區以繼續使用 Pelago。",
+      "webTitle": "Pelago 網頁端遇到了非預期錯誤。"
+    }
+  },
+  "dashboardPopout": {
+    "recoverableError": {
+      "title": "Pelago 看板視窗遇到了錯誤。"
+    }
   }
 }

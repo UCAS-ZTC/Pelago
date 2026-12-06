@@ -1,4 +1,4 @@
-// Header step-progress pills and footer navigation controls for Pelago's 3-step onboarding wizard.
+// Header step-progress pills and footer navigation controls for Pelago's unified 4-step onboarding wizard.
 import { ArrowLeft, ArrowRight, Check, Loader2, Sparkles } from 'lucide-react'
 import { navigateFromRail, returnToTerminalView } from '@/components/app-rail/app-rail-navigation'
 import {
@@ -12,9 +12,9 @@ import { cn } from '@/lib/class-names'
 import { useAppStore } from '@/store/index'
 import type { PelagoPrimaryFocus } from './pelago-onboarding-preferences'
 
-export type PelagoWizardStep = 1 | 2 | 3
+export type PelagoWizardStep = 1 | 2 | 3 | 4
 
-/** Navigates after finishing the 3-step onboarding wizard without collapsing an already-open Code sidebar or bypassing Settings discard checks. */
+/** Navigates after finishing the 4-step onboarding wizard without collapsing an already-open Code sidebar or bypassing Settings discard checks. */
 export function navigateAfterPelagoWizard(selected: PelagoPrimaryFocus): void {
   navigateFromRail(() => {
     const state = useAppStore.getState()
@@ -50,9 +50,10 @@ export function PelagoWelcomeStepPills({
 }): React.JSX.Element {
   const t = useTranslate()
   const labels: { id: PelagoWizardStep; label: string }[] = [
-    { id: 1, label: t('ztc.onboarding.steps.s1', 'Environment') },
-    { id: 2, label: t('ztc.onboarding.steps.s2', 'First Setup') },
-    { id: 3, label: t('ztc.onboarding.steps.s3', 'Ready') }
+    { id: 1, label: t('ztc.onboarding.steps.theme', 'Theme') },
+    { id: 2, label: t('ztc.onboarding.steps.models', 'Models') },
+    { id: 3, label: t('ztc.onboarding.steps.blueprint', 'Blueprint') },
+    { id: 4, label: t('ztc.onboarding.steps.launch', 'Launch') }
   ]
   return (
     <nav
@@ -135,15 +136,15 @@ export function PelagoWelcomeWizardFooter({
         )}
       </div>
       <div className="flex flex-wrap items-center justify-end gap-2">
-        {step < 3 ? (
+        {step < 4 ? (
           <>
-            {step === 2 ? (
+            {step === 3 ? (
               <Button
                 type="button"
                 size="sm"
                 variant="ghost"
                 disabled={busy}
-                onClick={() => onGoToStep(3)}
+                onClick={() => onGoToStep(4)}
               >
                 {t('ztc.onboarding.skipStepBtn', 'Skip step')}
               </Button>
@@ -175,6 +176,9 @@ export function PelagoWelcomeWizardFooter({
               <span>{t('ztc.onboarding.step3.demoAndEnter', 'Load Demo Card & Enter')}</span>
             </Button>
             <Button type="button" size="sm" disabled={busy} onClick={onFinish}>
+              {busy ? (
+                <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden />
+              ) : null}
               <span>{primaryCtaLabel}</span>
             </Button>
           </>

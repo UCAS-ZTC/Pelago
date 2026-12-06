@@ -1,15 +1,12 @@
-// Unified 3-step contextual Pelago onboarding wizard (Environment & Focus -> Chief/Project -> Ready) with single global mount.
+// Unified 4-step Pelago AI Company onboarding wizard (Theme -> Models -> Blueprint -> Launch) replacing dual startup modals.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Sparkles } from 'lucide-react'
-import { toast } from 'sonner'
 import {
   setPelagoExperienceMode,
   usePelagoExperienceMode
 } from '@/app-shell/appearance/pelago-experience-mode-store'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import { useLatchedOpen } from '@/app-shell/root-surfaces/use-latched-open'
-import { botErrorMessage } from '@/components/bots/bot-presentation'
-import { assignPelagoBotOrg } from '@/components/pelago-org/pelago-org-client'
 import { Badge } from '@/components/ui/badge'
 import {
   Dialog,
@@ -18,39 +15,63 @@ import {
   DialogHeader,
   DialogTitle
 } from '@/components/ui/dialog'
+import { useSystemPrefersDark } from '@/hooks/theme/use-system-prefers-dark'
 import { useTranslate } from '@/i18n/use-translate'
 import { useDetectedAgents } from '@/lib/agent-session/launch/inventory/useDetectedAgents'
-import { createBot, useBots } from '@/lib/bot-catalog'
+import { useBots } from '@/lib/bot-catalog'
 import { ownBotHost, useLiveBotHosts } from '@/lib/bot-hosts'
-import { runWithFinally } from '@/lib/run-with-finally'
 import { useAppStore } from '@/store/index'
-import {
-  BOT_NEW_AGENT_PRIORITY,
-  NewBotNameSchema,
-  type BotAgent
-} from '../../../../shared/bot-types'
+import { usePluginThemes } from '@/store/plugins/appearance/plugin-themes'
+import { BOT_NEW_AGENT_PRIORITY, type BotAgent } from '../../../../shared/bot-types'
 import {
   getRepoExecutionHostId,
   toRuntimeExecutionHostId
 } from '../../../../shared/execution-host/execution-host'
+import { DEFAULT_PELAGO_ORG_TERMINOLOGY_PRESET } from '../../../../shared/ztc-bots/pelago-org-terminology'
 import { findChiefBot } from '../../../../shared/ztc-bots/pelago-org-tree'
+import { usePelagoOrgTerminology } from '../pelago-org/pelago-org-display'
 import {
+  captureThemeLookSettings,
+  type ThemeLookSettings
+} from '../onboarding/onboarding-theme-look-settings'
+import type { PelagoCompanyBlueprintId } from './pelago-company-blueprints'
+import {
+  PELAGO_ONBOARDING_VERSION,
   PELAGO_OPEN_WELCOME_EVENT,
   setPelagoPrimaryFocus,
   usePelagoOnboardingPreferences
 } from './pelago-onboarding-preferences'
 import {
-  navigateAfterPelagoWizard,
+  findBlueprintById,
+  PelagoWelcomeBlueprintStep,
+  type PelagoBuiltinTerminologyPreset
+} from './PelagoWelcomeBlueprintStep'
+import {
   PelagoWelcomeStepPills,
   PelagoWelcomeWizardFooter,
   type PelagoWizardStep
 } from './PelagoWelcomeChrome'
 import { PelagoWelcomeEnvironmentStep } from './PelagoWelcomeEnvironmentStep'
-import { PelagoWelcomeChiefStep, PelagoWelcomeReadyStep } from './PelagoWelcomeSetupSteps'
-import { upsertZtcCard, type ZtcCardsRuntimeTarget } from './ztc-cards-client'
-import { buildZtcDemoCardPayload } from './ztc-sample-card'
+import { PelagoWelcomeLaunchStep } from './PelagoWelcomeLaunchStep'
+import { PelagoWelcomeThemeStep, resolveActiveThemeSummaryLabel } from './PelagoWelcomeThemeStep'
+import { usePelagoWelcomeActions } from './use-pelago-welcome-actions'
+import type { ZtcCardsRuntimeTarget } from './ztc-cards-client'
 
-export const PELAGO_ONBOARDING_VERSION = '2.0'
+export { PELAGO_ONBOARDING_VERSION }
+
+const TERMINOLOGY_LABEL_KEY: Record<
+  PelagoBuiltinTerminologyPreset,
+  { key: string; fallback: string }
+> = {
+  pragmatic: { key: 'ztc.org.terms.presetPragmatic', fallback: 'Pragmatic Tech' },
+  corporate: { key: 'ztc.org.terms.presetCorporate', fallback: 'Modern Corporate' },
+  alibaba: { key: 'ztc.org.terms.presetAlibaba', fallback: 'Alibaba Classic' },
+  advisory: { key: 'ztc.org.terms.presetAdvisory', fallback: 'Advisory Council' }
+}
+
+function normalizeWizardStep(raw: unknown): PelagoWizardStep {
+  return raw === 2 || raw === 3 || raw === 4 ? raw : 1
+}
 
 export function PelagoWelcomeDialog({
   open,
@@ -58,6 +79,7 @@ export function PelagoWelcomeDialog({
   step,
   onStepChange,
   onBusyChange,
+  onSuspendForChildModal,
   onOpenChange
 }: {
   open: boolean
@@ -65,6 +87,7 @@ export function PelagoWelcomeDialog({
   step: PelagoWizardStep
   onStepChange: (next: PelagoWizardStep) => void
   onBusyChange?: (busy: boolean) => void
+  onSuspendForChildModal?: () => void
   onOpenChange: (next: boolean) => void
 }): React.JSX.Element {
   const t = useTranslate()
@@ -72,6 +95,8 @@ export function PelagoWelcomeDialog({
   const updateSettings = useAppStore((s) => s.updateSettings)
   const openModal = useAppStore((s) => s.openModal)
   const repos = useAppStore((s) => s.repos)
+  const pluginThemes = usePluginThemes()
+  const systemPrefersDark = useSystemPrefersDark()
   const { primaryFocus } = usePelagoOnboardingPreferences()
   const experienceMode = usePelagoExperienceMode()
 
@@ -87,6 +112,24 @@ export function PelagoWelcomeDialog({
       : fallbackHost.hostId
   const resolvedTarget: ZtcCardsRuntimeTarget = target ?? fallbackHost.target
 
+  const [themeBaseline, setThemeBaseline] = useState<{
+    sessionOpen: boolean
+    snapshot: ThemeLookSettings | null
+  }>(() => ({
+    sessionOpen: open,
+    snapshot: open && settings ? captureThemeLookSettings(settings) : null
+  }))
+  if (open && (!themeBaseline.sessionOpen || (themeBaseline.snapshot === null && settings))) {
+    setThemeBaseline({
+      sessionOpen: true,
+      snapshot: settings ? captureThemeLookSettings(settings) : null
+    })
+  } else if (!open && themeBaseline.sessionOpen) {
+    setThemeBaseline({ sessionOpen: false, snapshot: null })
+  }
+  const activeThemeBaseline =
+    themeBaseline.snapshot ?? (open && settings ? captureThemeLookSettings(settings) : null)
+
   const detectionTarget = useMemo(
     () =>
       open
@@ -97,12 +140,10 @@ export function PelagoWelcomeDialog({
     [open, resolvedTarget]
   )
   const detected = useDetectedAgents(detectionTarget, 'all')
-
   const repoCount = useMemo(
     () => repos.filter((repo) => getRepoExecutionHostId(repo) === resolvedHostId).length,
     [repos, resolvedHostId]
   )
-
   const allBots = useBots(open)
   const hostBots = useMemo(
     () => allBots.filter((bot) => bot.hostId === resolvedHostId && !bot.paused),
@@ -110,17 +151,19 @@ export function PelagoWelcomeDialog({
   )
   const chiefBot = useMemo(() => findChiefBot(hostBots, { activeOnly: true }), [hostBots])
 
+  const currentTerms = usePelagoOrgTerminology(undefined, resolvedHostId)
   const defaultChiefLabel = t('ztc.onboarding.step2.defaultChiefName', 'Chief of Staff')
   const [chiefNameOverride, setChiefNameOverride] = useState<string | null>(null)
   const chiefName = chiefNameOverride ?? defaultChiefLabel
-  const [busy, setBusy] = useState(false)
-  const [stepError, setStepError] = useState<string | null>(null)
-  const pendingCreatedBotRef = useRef<{ id: string; name: string } | null>(null)
-
-  const setBusyState = (next: boolean) => {
-    setBusy(next)
-    onBusyChange?.(next)
-  }
+  const [selectedBlueprintId, setSelectedBlueprintId] = useState<PelagoCompanyBlueprintId | null>(
+    null
+  )
+  const [terminologyPresetOverride, setTerminologyPresetOverride] =
+    useState<PelagoBuiltinTerminologyPreset | null>(null)
+  const terminologyPreset: PelagoBuiltinTerminologyPreset =
+    terminologyPresetOverride ??
+    (currentTerms.preset === 'custom' ? DEFAULT_PELAGO_ORG_TERMINOLOGY_PRESET : currentTerms.preset)
+  const terminologyDirty = terminologyPresetOverride !== null
 
   const defaultBotAgent = useMemo<BotAgent | undefined>(() => {
     if (!detected.detectedIds || detected.detectedIds.length === 0) {
@@ -130,141 +173,70 @@ export function PelagoWelcomeDialog({
     return BOT_NEW_AGENT_PRIORITY.find((agent) => installed.has(agent))
   }, [detected.detectedIds])
 
-  const markSeenAndClose = () => {
-    pendingCreatedBotRef.current = null
-    setStepError(null)
-    void updateSettings({ pelagoOnboardingSeenVersion: PELAGO_ONBOARDING_VERSION })
-    onOpenChange(false)
-  }
+  const selectedBlueprint = useMemo(
+    () => findBlueprintById(selectedBlueprintId),
+    [selectedBlueprintId]
+  )
+
+  const actions = usePelagoWelcomeActions({
+    t,
+    resolvedHostId,
+    resolvedTarget,
+    hostBots,
+    chiefBot,
+    chiefName,
+    defaultChiefName: defaultChiefLabel,
+    existingCompanyName: currentTerms.companyName,
+    defaultBotAgent,
+    primaryFocus,
+    selectedBlueprint,
+    terminologyPreset,
+    terminologyDirty,
+    onboardingVersion: PELAGO_ONBOARDING_VERSION,
+    onClearBlueprint: () => setSelectedBlueprintId(null),
+    onClearTerminologyDirty: () => setTerminologyPresetOverride(null),
+    onPersistSeenVersion: (version) =>
+      void updateSettings({ pelagoOnboardingSeenVersion: version }),
+    onBusyChange,
+    onOpenChange
+  })
 
   const goToStep = (next: PelagoWizardStep) => {
-    setStepError(null)
+    actions.setStepError(null)
     onStepChange(next)
-  }
-
-  const handleFinish = () => {
-    setPelagoPrimaryFocus(primaryFocus)
-    markSeenAndClose()
-    navigateAfterPelagoWizard(primaryFocus)
-  }
-
-  const handleCreateChief = async () => {
-    const parsed = NewBotNameSchema.safeParse(chiefName)
-    if (!parsed.success) {
-      setStepError(
-        parsed.error.issues[0]?.message ??
-          t('ztc.onboarding.step2.createFailed', 'Failed to create Chief of Staff bot.')
-      )
-      return
-    }
-    const chiefTitle = t('ztc.onboarding.step2.defaultChiefTitle', 'Chief of Staff')
-    setStepError(null)
-    setBusyState(true)
-    await runWithFinally(
-      async () => {
-        try {
-          let created = pendingCreatedBotRef.current
-          if (!created || created.name !== parsed.data) {
-            const bot = await createBot(resolvedHostId, {
-              name: parsed.data,
-              ...(defaultBotAgent ? { agent: defaultBotAgent } : {}),
-              org: { role: 'chief', title: chiefTitle }
-            })
-            created = { id: bot.id, name: bot.name }
-            if (bot.org?.role !== 'chief') {
-              pendingCreatedBotRef.current = created
-              await assignPelagoBotOrg(
-                { botId: created.id, role: 'chief', title: chiefTitle },
-                resolvedTarget
-              )
-            }
-          } else {
-            await assignPelagoBotOrg(
-              { botId: created.id, role: 'chief', title: chiefTitle },
-              resolvedTarget
-            )
-          }
-          pendingCreatedBotRef.current = null
-          toast.success(
-            t('ztc.onboarding.step2.createdToast', 'Created Chief of Staff “{{name}}”.', {
-              name: created.name
-            })
-          )
-        } catch (err) {
-          const msg =
-            botErrorMessage(err) ||
-            t('ztc.onboarding.step2.createFailed', 'Failed to create Chief of Staff bot.')
-          setStepError(msg)
-          toast.error(msg)
-        }
-      },
-      () => setBusyState(false)
-    )
-  }
-
-  const handlePromoteChief = async (botId: string) => {
-    setStepError(null)
-    setBusyState(true)
-    await runWithFinally(
-      async () => {
-        try {
-          await assignPelagoBotOrg({ botId, role: 'chief' }, resolvedTarget)
-          const picked = hostBots.find((b) => b.id === botId)
-          toast.success(
-            t('ztc.onboarding.step2.promotedToast', 'Assigned “{{name}}” as Chief of Staff.', {
-              name: picked?.name ?? botId
-            })
-          )
-        } catch (err) {
-          const msg =
-            botErrorMessage(err) ||
-            t('ztc.onboarding.step2.promoteFailed', 'Failed to assign Chief of Staff.')
-          setStepError(msg)
-          toast.error(msg)
-        }
-      },
-      () => setBusyState(false)
-    )
-  }
-
-  const handleSeedDemoAndEnter = async () => {
-    setBusyState(true)
-    await runWithFinally(
-      async () => {
-        try {
-          await upsertZtcCard(buildZtcDemoCardPayload(t), resolvedTarget)
-          markSeenAndClose()
-          navigateAfterPelagoWizard('both')
-        } catch (err) {
-          toast.error(
-            err instanceof Error
-              ? err.message
-              : t('ztc.commandCenter.loadDemoFailed', 'Failed to load demo card.')
-          )
-        }
-      },
-      () => setBusyState(false)
-    )
   }
 
   const subtitle =
     step === 1
       ? t(
-          'ztc.onboarding.step1.subtitle',
-          'Confirm your detected CLI engines, language, and workflow focus. Every feature stays available regardless of choice.'
+          'ztc.onboarding.theme.subtitle',
+          'Pick your interface language and visual palette. Changes preview live across the app.'
         )
       : step === 2
         ? t(
-            'ztc.onboarding.step2.subtitle',
-            'Spin up your first Chief of Staff bot in seconds, or open a project folder. You can skip and configure this later.'
+            'ztc.onboarding.step1.subtitle',
+            'Confirm your detected CLI engines, language, and workflow focus. Every feature stays available regardless of choice.'
           )
-        : t(
-            'ztc.onboarding.step3.subtitle',
-            'Everything is configured. Pick your starting visual density and jump right in.'
-          )
+        : step === 3
+          ? t(
+              'ztc.onboarding.blueprint.subtitle',
+              'Choose a starter AI company hierarchy and org terminology, or start blank with a single Chief.'
+            )
+          : t(
+              'ztc.onboarding.step3.subtitle',
+              'Everything is configured. Pick your starting visual density and jump right in.'
+            )
 
-  const primaryCtaLabel =
-    primaryFocus === 'code'
+  const themeLabel = resolveActiveThemeSummaryLabel(settings, t, pluginThemes, systemPrefersDark)
+  const blueprintLabel = selectedBlueprint
+    ? t(selectedBlueprint.titleKey, selectedBlueprint.titleFallback)
+    : t('ztc.onboarding.launch.blueprintBlank', 'Blank (1 Chief)')
+  const termMeta = TERMINOLOGY_LABEL_KEY[terminologyPreset]
+  const terminologyLabel = t(termMeta.key, termMeta.fallback)
+
+  const primaryCtaLabel = selectedBlueprint
+    ? t('ztc.onboarding.launch.deployAndEnter', 'Launch Company')
+    : primaryFocus === 'code'
       ? t('ztc.onboarding.step3.enterCode', 'Open Code Workbench')
       : primaryFocus === 'team'
         ? t('ztc.onboarding.step3.enterTeam', 'Open Team Space')
@@ -274,25 +246,38 @@ export function PelagoWelcomeDialog({
     <Dialog
       open={open}
       onOpenChange={(nextOpen) => {
-        if (!nextOpen && !busy) {
-          markSeenAndClose()
+        if (!nextOpen && !actions.busyLockRef.current) {
+          actions.markSeenAndClose('dismissed')
         }
       }}
     >
-      <DialogContent scrollable busy={busy} data-pelago-welcome-wizard="" className="sm:max-w-2xl">
+      <DialogContent
+        scrollable
+        busy={actions.busy}
+        data-pelago-welcome-wizard=""
+        className="sm:max-w-3xl"
+      >
         <DialogHeader className="text-left">
           <div className="flex flex-wrap items-center justify-between gap-2 pr-8">
             <Badge variant="secondary">
               <Sparkles className="size-3" />
-              <span>{t('ztc.onboarding.badge', 'Quick Start · 3 Steps')}</span>
+              <span>{t('ztc.onboarding.badge4', 'Quick Start · 4 Steps')}</span>
             </Badge>
-            <PelagoWelcomeStepPills step={step} busy={busy} onSelectStep={goToStep} />
+            <PelagoWelcomeStepPills step={step} busy={actions.busy} onSelectStep={goToStep} />
           </div>
           <DialogTitle>{t('ztc.commandCenter.onboarding.title', 'Welcome to Pelago')}</DialogTitle>
           <DialogDescription>{subtitle}</DialogDescription>
         </DialogHeader>
 
         {step === 1 ? (
+          <PelagoWelcomeThemeStep
+            settings={settings}
+            baseline={activeThemeBaseline}
+            busy={actions.busy}
+            onApplySettings={(patch) => void updateSettings(patch)}
+            onSelectLanguage={(uiLanguage) => void updateSettings({ uiLanguage })}
+          />
+        ) : step === 2 ? (
           <PelagoWelcomeEnvironmentStep
             detectedAgents={detected.detectedIds ?? []}
             detectingAgents={detected.isLoading || detected.isRefreshing}
@@ -300,12 +285,26 @@ export function PelagoWelcomeDialog({
             onRetryDetect={() => void detected.refresh()}
             uiLanguage={settings?.uiLanguage}
             onSelectLanguage={(uiLanguage) => void updateSettings({ uiLanguage })}
+            hideLanguageBar
             focus={primaryFocus}
             onSelectFocus={setPelagoPrimaryFocus}
           />
-        ) : step === 2 ? (
-          <PelagoWelcomeChiefStep
+        ) : step === 3 ? (
+          <PelagoWelcomeBlueprintStep
+            selectedBlueprintId={selectedBlueprintId}
+            onSelectBlueprint={setSelectedBlueprintId}
+            terminologyPreset={terminologyPreset}
+            onSelectTerminology={(preset) => setTerminologyPresetOverride(preset)}
+            busy={actions.busy}
+          />
+        ) : (
+          <PelagoWelcomeLaunchStep
             focus={primaryFocus}
+            mode={experienceMode}
+            onSelectMode={(next) => setPelagoExperienceMode(next)}
+            themeLabel={themeLabel}
+            blueprintLabel={blueprintLabel}
+            terminologyLabel={terminologyLabel}
             bots={hostBots}
             chiefBot={chiefBot}
             repoCount={repoCount}
@@ -313,40 +312,39 @@ export function PelagoWelcomeDialog({
             chiefName={chiefName}
             onChiefNameChange={(v) => {
               setChiefNameOverride(v)
-              pendingCreatedBotRef.current = null
-              setStepError(null)
+              actions.clearPendingAndError()
             }}
-            busy={busy}
-            error={stepError}
-            onCreateChief={() => void handleCreateChief()}
-            onPromoteChief={(id) => void handlePromoteChief(id)}
+            busy={actions.busy}
+            error={actions.stepError}
+            onCreateChief={() => void actions.handleCreateChief()}
+            onPromoteChief={(id) => void actions.handlePromoteChief(id)}
             onBrowseTemplates={() => {
-              onOpenChange(false)
+              if (onSuspendForChildModal) {
+                onSuspendForChildModal()
+              } else {
+                onOpenChange(false)
+              }
               openModal('bot-templates')
             }}
             onAddProject={() => {
-              onOpenChange(false)
+              if (onSuspendForChildModal) {
+                onSuspendForChildModal()
+              } else {
+                onOpenChange(false)
+              }
               openModal('add-repo', { entryRequest: { hostId: resolvedHostId, kind: 'pick' } })
             }}
-          />
-        ) : (
-          <PelagoWelcomeReadyStep
-            focus={primaryFocus}
-            mode={experienceMode}
-            onSelectMode={(next) => setPelagoExperienceMode(next)}
-            chiefName={chiefBot?.name ?? null}
-            repoCount={repoCount}
           />
         )}
 
         <PelagoWelcomeWizardFooter
           step={step}
-          busy={busy}
+          busy={actions.busy}
           primaryCtaLabel={primaryCtaLabel}
-          onSkipAll={markSeenAndClose}
+          onSkipAll={() => actions.markSeenAndClose('dismissed')}
           onGoToStep={goToStep}
-          onSeedDemoAndEnter={() => void handleSeedDemoAndEnter()}
-          onFinish={handleFinish}
+          onSeedDemoAndEnter={() => void actions.handleLaunch(true)}
+          onFinish={() => void actions.handleLaunch(false)}
         />
       </DialogContent>
     </Dialog>
@@ -356,37 +354,38 @@ export function PelagoWelcomeDialog({
 export function PelagoAutoWelcomeMount(): React.JSX.Element | null {
   const settings = useAppStore((s) => s.settings)
   const activeModal = useAppStore((s) => s.activeModal)
-  const onboardingVisible = useAppStore((s) => s.contextualToursOnboardingVisible)
   const [dismissedLocally, setDismissedLocally] = useState(false)
   const [step, setStep] = useState<PelagoWizardStep>(1)
   const [manual, setManual] = useState<{ open: boolean; target?: ZtcCardsRuntimeTarget }>({
     open: false
   })
+  const [suspendedForChild, setSuspendedForChild] = useState(false)
   const busyRef = useRef(false)
 
   useEffect(() => {
     const onOpen = (event: Event) => {
-      if (busyRef.current || useAppStore.getState().contextualToursOnboardingVisible) {
+      if (busyRef.current) {
         return
       }
       const detail = (
         event as CustomEvent<{ initialStep?: PelagoWizardStep; target?: ZtcCardsRuntimeTarget }>
       ).detail
-      setStep(detail?.initialStep === 2 || detail?.initialStep === 3 ? detail.initialStep : 1)
+      setStep(normalizeWizardStep(detail?.initialStep))
+      setSuspendedForChild(false)
       setManual({ open: true, target: detail?.target })
     }
     window.addEventListener(PELAGO_OPEN_WELCOME_EVENT, onOpen)
     return () => window.removeEventListener(PELAGO_OPEN_WELCOME_EVENT, onOpen)
   }, [])
 
+  const resumingFromChild = suspendedForChild && activeModal === 'none'
   const autoOpen =
     !dismissedLocally &&
     settings !== null &&
-    !onboardingVisible &&
     activeModal === 'none' &&
     settings.pelagoOnboardingSeenVersion !== PELAGO_ONBOARDING_VERSION
 
-  const isOpen = !onboardingVisible && (manual.open || autoOpen)
+  const isOpen = (!suspendedForChild && (manual.open || autoOpen)) || resumingFromChild
   const hasOpened = useLatchedOpen(isOpen)
   if (!hasOpened) {
     return null
@@ -400,8 +399,10 @@ export function PelagoAutoWelcomeMount(): React.JSX.Element | null {
       onBusyChange={(next) => {
         busyRef.current = next
       }}
+      onSuspendForChildModal={() => setSuspendedForChild(true)}
       onOpenChange={(next) => {
         if (!next) {
+          setSuspendedForChild(false)
           setManual((prev) => (prev.open ? { open: false } : prev))
           setDismissedLocally(true)
         }

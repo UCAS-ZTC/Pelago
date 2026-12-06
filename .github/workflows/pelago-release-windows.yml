@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag to build and publish (e.g. v0.0.4). Leave empty to use package.json version.'
+        description: 'Release tag to build and publish (e.g. v0.0.5). Leave empty to use package.json version.'
         required: false
         type: string
         default: ''
@@ -50,7 +50,7 @@ jobs:
           fi
 
           if [[ ! "${TAG}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::Invalid Pelago release tag '${TAG}'. Expected SemVer format: v<major>.<minor>.<patch> (e.g. v0.0.4)."
+            echo "::error::Invalid Pelago release tag '${TAG}'. Expected SemVer format: v<major>.<minor>.<patch> (e.g. v0.0.5)."
             exit 1
           fi
 
@@ -153,6 +153,10 @@ jobs:
               "- **Commit**: \`${GITHUB_SHA}\`" \
               "" \
               "### Highlights" \
+              "- **Fleet Sails Brand Identity & Archipelago Signature Theme (\`v0.0.5\`)**: New monochrome **Fleet Sails** icon suite across desktop/tray/installer (\`.svg\`/\`.png\`/\`.ico\`/\`.icns\`/\`.webp\`) and synced README hero banner; Warm Paper Ivory (\`#f8f7f3\`) / Deep Abyssal Slate (\`#0b1117\`) + Deep Teal signature theme with dynamic \`--ztc-chart-1..5\` plugin inheritance and trilingual zero-Orca brand overlays (\`pelago-en/zh/zh-Hant.json\`)." \
+              "- **Bundled Nebula Aura Theme Pack (\`v0.0.5\`)**: Official MIT-licensed port of \`nebula-themes.nebula-aura-theme\` \`v0.0.9\` (\`Light\`, \`Dark\`, \`Violet\`, \`Midnight\`) pairing app chrome, compacted TextMate syntax scopes, and WCAG-verified 16-color ANSI terminal palettes — zero dropped tokens or Monaco rules." \
+              "- **Adaptive Full-Bleed Bento Home & Auto-Fit Team War Room (\`v0.0.5\`)**: 12-column \`@container/rail-page\` Home layout with live 4-tile KPI grid, above-the-fold Org Pulse + 7-day Model Mix/FinOps companion cards, and dense orphan-filling card grid; fixed-height \`ResizeObserver\` \`Auto-Fit\` Pyramid Org Canvas with architectural dot-grid, preserved list/pyramid state, and responsive 3-column \`@container/team-pane\` bottom Ops Dock." \
+              "- **Unified 4-Step AI Company Onboarding Wizard (\`v0.0.5\`)**: Single startup wizard (\`1 Theme -> 2 Models -> 3 Blueprint & Terminology -> 4 Launch\`) eliminating the legacy dual-onboarding collision, with live theme preview (incl. all 4 Nebula Aura variants), duplicate-safe retry locks, legacy profile \`closedAt\` auto-reconciliation, and preserved \`v3\`/\`E2EE v2\` mobile compatibility." \
               "- **Model-Agnostic Employee & Lossless Cross-Provider Switch (\`v0.0.4\`)**: Switch any bot in place across all 23 providers without losing Home Chat or department channel history, backed by LRU-4 \`providerHandlePool\`, Tier 1 Delta Resume, modified-file & \`MEMORY.md\`/\`SOUL.md\` anchors, per-provider \`launchByAgent\`, and legacy history rescue (\`bots.chat.mergeContext\`)." \
               "- **Per-Message Attribution & Inline Scope Switcher (\`v0.0.4\`)**: Persistent provider/model/tier/routing metadata on assistant replies, interactive switch-divider popover showing redacted handoff details, inline composer switcher with \`next-turn\` / \`session\` / \`default\` scope, plus mobile attribution parity." \
               "- **User-Configurable Model Tier & Specialty Registry + Autonomous Routing (\`v0.0.4\`)**: Owner-only \`Model Tiers & Routing\` tab in Shared Bot Hub with editable \`economy\` / \`balanced\` / \`frontier\` / \`excluded\` tiers, 8 specialty tags, subscription quotaWeight / API USD / local free billing, non-ReDoS wildcard globs, JSON import/export, and \`orca bot model catalog|run|switch\` parallel isolated child sessions (\`maxDepth=2\`, concurrency \`3\`, 1-step escalation)." \

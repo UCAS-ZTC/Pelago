@@ -13,8 +13,62 @@ import { ZtcCardItem } from './ZtcCardItem'
 import { ZtcLiveOverviewGrid } from './ZtcLiveSummaryBlocks'
 import type { ZtcCardsRuntimeTarget } from './ztc-cards-client'
 
-function cardGridSpanClass(span: ZtcCardRecord['span']): string {
-  return span === 'full' ? 'col-span-full' : span === 2 ? 'md:col-span-2' : ''
+function resolveAdaptiveCardsGridClass(
+  cards: readonly ZtcCardRecord[],
+  companionSlotActive: boolean
+): string {
+  if (cards.length <= 1) {
+    return 'grid grid-cols-1 gap-3.5'
+  }
+  if (cards.length === 2) {
+    const stackTwo =
+      cards.some((c) => c.span === 'full') ||
+      (companionSlotActive && cards.some((c) => c.span === 2))
+    return stackTwo
+      ? 'grid grid-cols-1 gap-3.5'
+      : 'grid grid-cols-1 gap-3.5 @[46rem]/rail-page:grid-cols-2'
+  }
+  return 'grid grid-flow-dense grid-cols-1 gap-3.5 @[46rem]/rail-page:grid-cols-2 @[78rem]/rail-page:grid-cols-3'
+}
+
+/** Simulates grid-flow-dense remainder before the final card so trailing orphans fill dead tracks. */
+function trailingCardSpanForCols(cards: readonly ZtcCardRecord[], cols: 2 | 3): 1 | 2 | 3 {
+  let filled = 0
+  for (let i = 0; i < cards.length - 1; i++) {
+    const span = cards[i]!.span
+    const width = span === 'full' ? cols : Math.min(cols, span)
+    filled = width === cols ? 0 : (filled + width) % cols
+  }
+  const rem = cols - filled
+  return rem === 3 ? 3 : rem === 2 ? 2 : 1
+}
+
+function cardGridSpanClass(
+  card: ZtcCardRecord,
+  index: number,
+  cards: readonly ZtcCardRecord[]
+): string {
+  if (cards.length <= 1 || card.span === 'full') {
+    return 'col-span-full'
+  }
+  if (cards.length === 2) {
+    return ''
+  }
+  if (index === cards.length - 1) {
+    const s2 = trailingCardSpanForCols(cards, 2)
+    const s3 = trailingCardSpanForCols(cards, 3)
+    const c2 = s2 === 2 ? '@[46rem]/rail-page:col-span-2' : ''
+    const c3 =
+      s3 === 3
+        ? '@[78rem]/rail-page:col-span-3'
+        : s3 === 2
+          ? '@[78rem]/rail-page:col-span-2'
+          : s2 === 2
+            ? '@[78rem]/rail-page:col-span-1'
+            : ''
+    return [c2, c3].filter(Boolean).join(' ')
+  }
+  return card.span === 2 ? '@[46rem]/rail-page:col-span-2' : ''
 }
 
 export function PelagoCardsSection({
@@ -27,6 +81,7 @@ export function PelagoCardsSection({
   filteredCards,
   error,
   seedingDemo,
+  companionSlotActive = false,
   onNavigateSection,
   onRefreshCards,
   onSeedDemo,
@@ -41,6 +96,7 @@ export function PelagoCardsSection({
   filteredCards: readonly ZtcCardRecord[]
   error: string | null
   seedingDemo: boolean
+  companionSlotActive?: boolean
   onNavigateSection: (section: ZtcDashboardSection) => void
   onRefreshCards: () => Promise<void>
   onSeedDemo: () => void
@@ -64,8 +120,8 @@ export function PelagoCardsSection({
 
       {filteredCards.length === 0 ? (
         cards.length === 0 ? (
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-            <div className="flex flex-col justify-between gap-3 rounded-xl border border-border bg-card p-4 shadow-xs">
+          <div className="grid grid-cols-1 gap-3.5 @[52rem]/rail-page:grid-cols-3">
+            <div className="flex flex-col justify-between gap-3 rounded-xl border border-border bg-card p-5 shadow-xs">
               <div className="flex flex-col gap-1.5">
                 <div className="flex items-center gap-2 text-sm font-medium text-foreground">
                   <Sparkles className="size-4 text-primary" />
@@ -86,7 +142,7 @@ export function PelagoCardsSection({
               </Button>
             </div>
 
-            <div className="flex flex-col justify-between gap-3 rounded-xl border border-border bg-card p-4 shadow-xs">
+            <div className="flex flex-col justify-between gap-3 rounded-xl border border-border bg-card p-5 shadow-xs">
               <div className="flex flex-col gap-1.5">
                 <div className="flex items-center gap-2 text-sm font-medium text-foreground">
                   <Crown className="size-4 text-ztc-chart-3" />
@@ -110,7 +166,7 @@ export function PelagoCardsSection({
               </Button>
             </div>
 
-            <div className="flex flex-col justify-between gap-3 rounded-xl border border-border bg-card p-4 shadow-xs">
+            <div className="flex flex-col justify-between gap-3 rounded-xl border border-border bg-card p-5 shadow-xs">
               <div className="flex flex-col gap-1.5">
                 <div className="flex items-center gap-2 text-sm font-medium text-foreground">
                   <Compass className="size-4 text-ztc-chart-2" />
@@ -146,9 +202,12 @@ export function PelagoCardsSection({
           </div>
         )
       ) : (
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {filteredCards.map((card) => (
-            <div key={`${card.ownerBotId}:${card.cardId}`} className={cardGridSpanClass(card.span)}>
+        <div className={resolveAdaptiveCardsGridClass(filteredCards, companionSlotActive)}>
+          {filteredCards.map((card, index) => (
+            <div
+              key={`${card.ownerBotId}:${card.cardId}`}
+              className={cardGridSpanClass(card, index, filteredCards)}
+            >
               <ZtcCardItem
                 card={card}
                 ownerLabel={botNameById.get(card.ownerBotId) ?? card.ownerBotId}
@@ -163,6 +222,7 @@ export function PelagoCardsSection({
 
       {showOverview ? (
         <ZtcLiveOverviewGrid
+          key={hostId}
           hostId={hostId}
           target={target}
           botId={

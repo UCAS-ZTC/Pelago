@@ -9,7 +9,7 @@
 
   <p>
     <a href="https://github.com/UCAS-ZTC/Pelago/releases/latest">
-      <img src="https://img.shields.io/badge/Download-v0.0.4-0d9488?style=for-the-badge" alt="Download Pelago v0.0.4" />
+      <img src="https://img.shields.io/badge/Download-v0.0.5-0b766c?style=for-the-badge" alt="Download Pelago v0.0.5" />
     </a>
     <a href="https://github.com/stablyai/orca/releases/tag/v1.4.290">
       <img src="https://img.shields.io/badge/Built%20on-Orca%20v1.4.290-334155?style=for-the-badge" alt="Built on Orca v1.4.290" />
@@ -147,7 +147,7 @@ Pelago 采用清晰的五层解耦设计：上层是贴合人类直觉的 **公�
 ### Windows 直接安装（推荐）
 
 1. 前往 [**GitHub Releases**](https://github.com/UCAS-ZTC/Pelago/releases/latest) 下载最新 `orca-windows-setup.exe`。
-2. 双击安装启动 **Pelago v0.0.4**（既有本地数据与配置自动保留）。
+2. 双击安装启动 **Pelago v0.0.5**（既有本地数据与配置自动保留）。
 3. 后续版本可在应用内 **「设置 → 通用 → Pelago 版本与更新」** 一键检测升级。
 
 ### 从源码运行（Windows / macOS / Linux）
@@ -173,8 +173,8 @@ Pelago 采用双层版本体系（每 **10** 个小版本自动进位一次次�
 - [x] **`v0.0.1` — 治理与监管底座**：层级组织（Mode A/B/C）、零 Token 确定性监管、共享大脑、Live SVG 卡片、事件引擎与本地 Webhook
 - [x] **`v0.0.2` — 4 域极简重构**：总控 / 团队 / 工程 / 扩展收口、7 组设置、简洁 / 专业 / 禅三态、3 步向导与 7 套玩法
 - [x] **`v0.0.3` — 公司金字塔架构**：可视化组织画布、4 套称谓预设、3 模式防漏侧栏、部门/小组频道、部门独立记忆与 3 套 AI 公司蓝图
-- [x] **`v0.0.4` — 模型无关员工（当前）**：23 源原地无损切换、自主选模与并行子任务、可配模型分级注册表、自动限流故障切换与 FinOps 看板
-- [ ] **`v0.0.5` — 独立品牌视觉系统**：全新 Pelago 徽标、暖纸白 / 深海岩板 + 群岛深青主题、中英双语零残留、统一公司创建向导
+- [x] **`v0.0.4` — 模型无关员工**：23 源原地无损切换、自主选模与并行子任务、可配模型分级注册表、自动限流故障切换与 FinOps 看板
+- [x] **`v0.0.5` — 独立品牌视觉与自适应布局（当前）**：全新 **Fleet Sails（舰队三帆）** 徽标、Archipelago 暖纸白/深海岩板标志主题、内置 **Nebula Aura Theme** 4 套可选变体、三语品牌覆盖、自适应满幅 Bento 首页 / Auto-Fit 金字塔画布 / 三列 Ops Dock 与统一 4 步公司创建向导
 - [ ] **`v0.0.6` — 全幅公司 OS 壳层**：高管总控台重塑、作战室视图栏、实时遥测条与命令面板重排
 - [ ] **`v0.0.7` — 拟人化员工对话**：常驻员工身份头栏、消息头像与模型语义卡片、可视化动作替换原始 CLI 芯片
 - [ ] **`v0.0.8` — 掌上指挥中心（Mobile OTA）**：优先兼容 iOS / Android，支持手机端 Ask Chief、一键审批、态势卡与无损切模

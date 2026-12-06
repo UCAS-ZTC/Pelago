@@ -78,25 +78,25 @@ const TERMINAL_LOOKS: Record<ThemeLookBase, readonly string[]> = {
   ]
 }
 
-// Why literal colors: previews show main.css's built-in tokens while the other mode is painted.
+// Why literal colors: previews show Pelago's Option A built-in tokens while the other mode is painted.
 const BUILT_IN_CHROME: Record<ThemeLookBase, Omit<ThemeLookPalette, 'terminal'>> = {
   dark: {
-    background: '#0a0a0a',
-    sidebar: '#171717',
-    foreground: '#f0f0f0',
-    mutedForeground: '#acacac',
-    border: 'rgb(255 255 255 / 0.07)',
-    accent: '#2a2a2a',
-    primary: '#e5e5e5'
+    background: '#0b1117',
+    sidebar: '#0f1720',
+    foreground: '#ecf2f8',
+    mutedForeground: '#93a4b8',
+    border: 'rgb(148 184 214 / 0.12)',
+    accent: '#183038',
+    primary: '#2dd4bf'
   },
   light: {
-    background: '#ffffff',
-    sidebar: '#fafafa',
-    foreground: '#0a0a0a',
-    mutedForeground: '#696969',
-    border: '#e5e5e5',
-    accent: '#f0f0f0',
-    primary: '#171717'
+    background: '#f8f7f3',
+    sidebar: '#f1efe8',
+    foreground: '#0f172a',
+    mutedForeground: '#525e6f',
+    border: '#e4e0d5',
+    accent: '#e6f3f1',
+    primary: '#0b766c'
   }
 }
 

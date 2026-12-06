@@ -127,7 +127,7 @@ export function PelagoOrgPyramidNode({
         onDragLeave={clearIfLeft}
         onDrop={(e) => handleDrop(e, false)}
         className={cn(
-          'flex w-60 flex-col overflow-hidden rounded-lg border bg-card shadow-xs transition-all motion-reduce:transition-none',
+          'flex w-[clamp(248px,21vw,312px)] flex-col overflow-hidden rounded-xl border bg-card shadow-xs transition-all motion-reduce:transition-none',
           selected
             ? 'border-primary ring-2 ring-primary/30'
             : dropZone === 'card'
@@ -137,8 +137,8 @@ export function PelagoOrgPyramidNode({
                 : 'border-border'
         )}
       >
-        <div className={cn('h-1 w-full', departmentAccentBarClass(dept.accentToken))} />
-        <div className="flex items-center gap-1 border-b border-border/60 px-2.5 py-2">
+        <div className={cn('h-1.5 w-full', departmentAccentBarClass(dept.accentToken))} />
+        <div className="flex items-center gap-1 border-b border-border/60 px-3 py-2.5">
           <button
             type="button"
             onClick={() => cb.onSelectDept(dept)}
@@ -216,6 +216,8 @@ export function PelagoOrgPyramidNode({
         {collapsed ? (
           <button
             type="button"
+            aria-expanded={false}
+            aria-label={`${toggleLabel}: ${dept.name}`}
             onClick={() => cb.onToggleCollapse(dept.deptId)}
             className="flex items-center justify-between gap-2 px-2.5 py-1.5 text-left text-3xs text-muted-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
           >
@@ -235,7 +237,7 @@ export function PelagoOrgPyramidNode({
             </span>
           </button>
         ) : (
-          <div className="flex flex-col gap-1.5 p-2">
+          <div className="flex flex-col gap-2 p-2.5">
             <div
               onDragOver={(e) => acceptDrag(e, 'head')}
               onDragLeave={clearIfLeft}

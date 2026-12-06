@@ -10,6 +10,11 @@
       "pluginKey": "stablyai.orca-vscode-default-themes",
       "path": "stablyai.orca-vscode-default-themes",
       "contentHash": "ce11b29f4c21bedeaa3613e7ce9c4a6863f800e6945754ad1e36d04e24991139"
+    },
+    {
+      "pluginKey": "stablyai.orca-nebula-aura-theme",
+      "path": "stablyai.orca-nebula-aura-theme",
+      "contentHash": "b4aa8a2287991c4ff14edada3033d7baa4a3153ab6dec5956020880fa023f9c0"
     }
   ]
 }

@@ -74,6 +74,7 @@ export function PelagoDashboardPageHeader({
             <>
               <Button
                 size="toolbar"
+                aria-pressed={showOverview}
                 variant={showOverview ? 'secondary' : 'outline'}
                 onClick={onToggleOverview}
               >

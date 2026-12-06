@@ -1,7 +1,7 @@
 # Pelago
 
 > **层级多 Bot 协同 · 零 Token 事件驱动监管 · 团队共享大脑 · Hark 风格实时交互卡片 · 零门槛中文指挥中心**  
-> **公开版本：`v0.0.4`** · **上游基线：`Orca v1.4.290`**（Built openly on top of [`stablyai/orca`](https://github.com/stablyai/orca), MIT License）
+> **公开版本：`v0.0.5`** · **上游基线：`Orca v1.4.290`**（Built openly on top of [`stablyai/orca`](https://github.com/stablyai/orca), MIT License）
 
 ---
 
@@ -54,6 +54,7 @@
 
 ### 5. 零门槛易用性与全中文体验
 
+- **独立品牌视觉、Nebula Aura 主题包与自适应布局（`v0.0.5`）**：全新 **Fleet Sails（舰队三帆）** 全套桌面/托盘图标与 Hero 横幅；**Archipelago** 暖纸白 / 深海岩板 + 深青标志主题（`--ztc-chart-1..5` 动态继承插件主题）；内置 MIT 协议 **Nebula Aura Theme**（`v0.0.9`，`Light` / `Dark` / `Violet` / `Midnight` 全 4 套应用 + TextMate 语法 + ANSI 终端配色，全项 WCAG AA/AAA）；简/繁/英三语品牌覆盖（`1,618` 简繁对齐键 + `96` 条英文覆盖）；12 列 `@container` 自适应满幅 Bento 首页（8+4 首屏、实时 KPI 瓷砖、伴生组织脉搏与 7 日 FinOps 卡片、无留白智能跨列卡片网格）；定高 `ResizeObserver` `Auto-Fit` 金字塔画布与 `@container/team-pane` 三列底部 Ops Dock；统一 **4 步 AI 公司初始化向导**（主题 / 模型 / 蓝图与称谓 / 启动），彻底消除双引导弹窗冲突并自动和解升级用户旧引导状态。
 - **模型无关员工与 FinOps 成本治理（`v0.0.4`）**：全 23 类 Agent 无损跨源就地切换（`providerHandlePool` LRU-4、Tier 1 Delta Resume、Tier 3 脱敏滚动语义检查点与 12s 超时降级、`launchByAgent` 与旧历史上下文抢救）、逐条消息模型归属徽章与可展开切换详情 Popover、三档作用域内联切换器、共享中心「模型分级与路由」主人专属注册表（便宜/均衡/前沿/排除、8 类专长、订阅权重/API/本地免费、防 ReDoS 通配符）、`orca bot model` 自主按任务选模与并行隔离子任务、429/配额自动跨源故障切换、独立 SQLite WAL 账本与纯 SVG FinOps / 预算硬锁看板。
 - **公司金字塔组织架构与部门/小组协作（`v0.0.3`）**：一级 `Department` / `GroupMeta` 实体、可视化金字塔架构图（拖拽编组、缩放平移、纵排分支、右侧属性 Inspector）、4 套内置称谓体系（默认务实大厂风 `创始人 → 总裁助理 → Leader → 成员` + 全字段自定义）、3 模式团队侧栏（`部门 | 总助 | 全部` + 防漏「需你关注」条）、部门满 2 人自动同步频道与专项小组一键转正、部门级 `MEMORY.md` 快捷中心、3 套一键 AI 公司蓝图及纯 SVG 部门交付效率态势卡。
 - **4 域极简左导轨与 7 组精简设置（`v0.0.2`）**：总控 / 团队 / 工程 / 扩展四域收口，内置统一「待我处理」收件箱、3 步快速上手向导、简洁/专业/禅三态切换与 7 大一键装配玩法模板。

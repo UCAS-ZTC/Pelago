@@ -19,10 +19,11 @@ export function PelagoSectionTabsBar({
     <div className="flex w-max flex-nowrap items-center gap-1">
       <Button
         size="toolbar"
+        aria-current={section === 'org' ? 'page' : undefined}
         variant={section === 'org' ? 'secondary' : 'ghost'}
         onClick={() => onSelectSection('org')}
       >
-        <GitBranch className="size-3.5" />
+        <GitBranch className="size-3.5" aria-hidden />
         <span>{t('ztc.commandCenter.tabs.org', 'Org & Governance')}</span>
         {pendingApprovalCount > 0 ? (
           <Badge
@@ -39,18 +40,20 @@ export function PelagoSectionTabsBar({
       </Button>
       <Button
         size="toolbar"
+        aria-current={section === 'shared' ? 'page' : undefined}
         variant={section === 'shared' ? 'secondary' : 'ghost'}
         onClick={() => onSelectSection('shared')}
       >
-        <Layers className="size-3.5" />
+        <Layers className="size-3.5" aria-hidden />
         <span>{t('ztc.commandCenter.tabs.shared', 'Shared Hub')}</span>
       </Button>
       <Button
         size="toolbar"
+        aria-current={section === 'guide' ? 'page' : undefined}
         variant={section === 'guide' ? 'secondary' : 'ghost'}
         onClick={() => onSelectSection('guide')}
       >
-        <Compass className="size-3.5" />
+        <Compass className="size-3.5" aria-hidden />
         <span>{t('ztc.commandCenter.tabs.guide', 'Playbooks')}</span>
       </Button>
     </div>

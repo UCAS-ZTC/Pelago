@@ -175,7 +175,8 @@
       "sidebar": {
         "SidebarSettingsHelpMenu": {
           "ad3d3ed7f1": "重启 Pelago",
-          "5161eef55d": "正在重启 Pelago…"
+          "5161eef55d": "正在重启 Pelago…",
+          "4e8f5710d3": "无法重启 Pelago。"
         },
         "SidebarWorkspaceOptionsMenu": {
           "folderPathOnly": "文件夹路径",
@@ -231,6 +232,17 @@
         "linearDescription": "Linear 在 Pelago 中的用法、设置清单、技能与提示示例",
         "pluginsDescription": "安装和管理 Pelago 插件"
       }
+    },
+    "main": {
+      "window": {
+        "dashboard": {
+          "popout": {
+            "window": {
+              "title": "Pelago 代理看板"
+            }
+          }
+        }
+      }
     }
   },
   "menu": {
@@ -238,7 +250,8 @@
     "gettingStarted": "Pelago 快速上手",
     "about": "关于 Pelago",
     "hide": "隐藏 Pelago",
-    "showMobileButton": "显示 Pelago 移动端按钮"
+    "showMobileButton": "显示 Pelago 移动端按钮",
+    "quitAndStopAllSessionsTooltip": "退出 Pelago 并停止所有运行中的会话（普通退出会保留后台会话，以便 Pelago 下次启动时自动重连）。"
   },
   "ztc": {
     "about": {
@@ -1109,7 +1122,9 @@
         "dottedHint": "已设置手动直连汇报覆盖",
         "needsYouSr": " 项待你处理",
         "activeSr": " 项进行中任务",
-        "stalledSr": " 项进行中任务（含超时停滞）"
+        "stalledSr": " 项进行中任务（含超时停滞）",
+        "autoFit": "自适应",
+        "autoFitTooltip": "自动缩放组织图以适配画布视口"
       },
       "channelMeta": {
         "desc": "自定义该频道的类型徽章、默认首答分流负责人与协作目标。",
@@ -1144,6 +1159,13 @@
         "legendStalled": "超时停滞",
         "legendFailed": "失败 / 已升级",
         "avgCycleShort": "{{min}} 分钟"
+      },
+      "dock": {
+        "delegationsSubtitle": "{{active}} 进行中 · 共 {{total}} 项",
+        "efficiencyBtn": "效能 ({{count}})",
+        "finopsSubtitle": "{{spend}}（7 天）· {{calls}} 次调用",
+        "pendingSubtitle": "{{pending}} 待审批 · {{logs}} 条审计日志",
+        "regionAria": "组织运营停靠栏"
       }
     },
     "rail": {
@@ -1209,7 +1231,11 @@
         "reviewAccess": "审核访问申请"
       },
       "status": {
-        "rulesAndEvents": "{{rules}} 条规则 · {{events}} 条近期事件"
+        "rulesAndEvents": "{{rules}} 条规则 · {{events}} 条近期事件",
+        "tileBots": "机器人",
+        "tileEvents": "近期事件",
+        "tileMcp": "共享 MCP",
+        "tileRules": "生效规则"
       },
       "starter": {
         "demoTitle": "体验实时交互态势卡片",
@@ -1220,6 +1246,23 @@
         "playbooksTitle": "一键装配常用玩法",
         "playbooksDesc": "内置 7 套开箱即用的返回值联动、失败自动升级、共享记忆与团队协同场景。",
         "eventsBtn": "事件联动"
+      },
+      "bento": {
+        "activeCount": "{{count}} 运行中",
+        "callsCount": "{{count}} 次路由调用",
+        "finopsLoading": "正在加载近 7 天路由指标…",
+        "finopsOffline": "连接主机后可查看近 7 天实时路由花费。",
+        "finopsTitle": "模型配比与 FinOps",
+        "moreDepts": "+{{count}} 个更多",
+        "noDeptsYet": "尚无{{unit}} — 前往团队与组织构建你的金字塔架构。",
+        "noUsageYet": "当机器人开始在经济、均衡与前沿档位间路由对话时，此处将展示配比与节省统计。",
+        "openModels": "模型注册表",
+        "openOrg": "打开组织图",
+        "orgPulseTitle": "组织脉搏",
+        "savedBadge": "预计省 {{pct}}%",
+        "spendLabel": "近 7 天花费",
+        "window7d": "7 天",
+        "finopsUnavailable": "暂时无法加载近 7 天路由指标。"
       }
     },
     "team": {
@@ -1398,8 +1441,8 @@
       "modeZenDesc": "隐藏或恢复左导轨、侧栏与底部状态栏，进入无干扰专注态。",
       "openDiskSpaceTitle": "打开工作区磁盘空间管理",
       "openDiskSpaceDesc": "查看并清理工作区与 Git Worktree 占用的磁盘空间。",
-      "openWelcomeTitle": "打开 Pelago 3 步快速上手向导",
-      "openWelcomeDesc": "检测本机编码 CLI、选择工作重心并一键创建第一位总裁助理 Bot。"
+      "openWelcomeTitle": "打开 Pelago 4 步快速上手向导",
+      "openWelcomeDesc": "挑选主题、检测 CLI 引擎、选择 AI 公司蓝图并启动总裁助理。"
     },
     "domainSubBar": {
       "shareSkillsSettings": "分享设置",
@@ -1414,7 +1457,11 @@
       "steps": {
         "s1": "环境与重心",
         "s2": "首次配置",
-        "s3": "准备就绪"
+        "s3": "准备就绪",
+        "blueprint": "蓝图",
+        "launch": "启动",
+        "models": "模型",
+        "theme": "主题"
       },
       "backBtn": "上一步",
       "skipBtn": "稍后再说",
@@ -1457,7 +1504,8 @@
         "projectTitle": "打开本地项目或文件夹",
         "projectCount": "已添加 {{count}} 个",
         "projectDesc": "同时支持 Git 仓库与普通本地文件夹工作区。",
-        "addProjectBtn": "添加项目"
+        "addProjectBtn": "添加项目",
+        "nameRequired": "请输入总裁助理名称。"
       },
       "step3": {
         "subtitle": "基础设置已就绪。确认偏好的界面密度即可开始使用（随时可在底部状态栏切换）。",
@@ -1474,7 +1522,36 @@
         "enterTeam": "进入团队工作域",
         "enterCode": "进入工程工作台"
       },
-      "stepDoneSr": "第 {{id}} 步已完成："
+      "stepDoneSr": "第 {{id}} 步已完成：",
+      "badge4": "快速上手 · 4 步",
+      "blueprint": {
+        "blankOption": "或从空白起步，仅创建 1 位{{chief}}（稍后再添加{{unit}}）",
+        "groupAria": "AI 公司蓝图",
+        "subtitle": "选择一个现成的 AI 公司层级蓝图与组织称谓，或从单个总管空白起步。",
+        "terminologyLabel": "组织称谓",
+        "unitCount": "{{count}} 个{{unit}}单元"
+      },
+      "launch": {
+        "blueprintBlank": "空白（1 位总管）",
+        "blueprintToast": "已部署“{{name}}”（创建 {{count}} 个单元）。",
+        "deployAndEnter": "启动 AI 公司",
+        "engineAuto": "自动选择",
+        "failed": "完成工作区初始化失败。",
+        "summaryEngine": "主力引擎",
+        "hostChanged": "初始化期间活动主机已切换，请确认选项后重试。",
+        "termsPendingApproval": "组织称谓变更已按当前治理策略提交审批队列。"
+      },
+      "theme": {
+        "followSystem": "跟随系统",
+        "heading": "选择工作区主题",
+        "hint": "内置 Pelago 标志主题（群岛）与全部 4 套 Nebula Aura 变体，更多配色可随时在「设置 → 外观」切换。",
+        "modeDark": "深色",
+        "modeLight": "浅色",
+        "pelagoIvory": "Pelago 象牙白",
+        "pelagoSlate": "Pelago 深岩灰",
+        "sourceSignature": "Pelago 标志主题",
+        "subtitle": "选择界面语言与视觉配色，点击卡片即可实时预览全站效果。"
+      }
     },
     "quickStart": {
       "progress": "实战上手 · {{done}}/3",
@@ -1923,10 +2000,29 @@
           "subtitle": "Pelago 支持多种主流 CLI 代理，请选择你的团队最常用的默认引擎。"
         }
       }
+    },
+    "settings": {
+      "orcaAccount": {
+        "server": {
+          "sectionDescription": "连接云端账户，以便在你的多台 Pelago 主机间启用可选的远端中继与同步。"
+        }
+      }
     }
   },
   "tray": {
     "openOrca": "打开 Pelago",
     "activityWaiting": "Pelago - 有待处理动态"
+  },
+  "app": {
+    "recoverableError": {
+      "rootTitle": "Pelago 遇到了意外错误。",
+      "rootDescription": "重新加载工作区以继续使用 Pelago。",
+      "webTitle": "Pelago 网页端遇到了意外错误。"
+    }
+  },
+  "dashboardPopout": {
+    "recoverableError": {
+      "title": "Pelago 看板窗口遇到了错误。"
+    }
   }
 }

@@ -1,4 +1,4 @@
-// Steps 2 & 3 (Chief/Project setup and Ready summary) for Pelago's unified 3-step onboarding wizard.
+// Reusable Chief/Project setup and density controls for Pelago's unified 4-step onboarding wizard.
 import { useEffect, useRef, type KeyboardEvent } from 'react'
 import { CheckCircle2, Crown, FolderPlus, Layers, Loader2, Sparkles } from 'lucide-react'
 import type { PelagoExperienceMode } from '@/app-shell/appearance/pelago-experience-mode-store'
@@ -204,13 +204,15 @@ export function PelagoWelcomeReadyStep({
   mode,
   onSelectMode,
   chiefName,
-  repoCount
+  repoCount,
+  hideSummaryTiles = false
 }: {
   focus: PelagoPrimaryFocus
   mode: PelagoExperienceMode
   onSelectMode: (next: 'simple' | 'pro') => void
   chiefName: string | null
   repoCount: number
+  hideSummaryTiles?: boolean
 }): React.JSX.Element {
   const t = useTranslate()
   const radioRefs = useRef<(HTMLButtonElement | null)[]>([])
@@ -288,52 +290,54 @@ export function PelagoWelcomeReadyStep({
                     : 'border-border bg-background text-foreground hover:bg-accent/50'
                 )}
               >
-                <div className="flex items-center justify-between gap-1.5 text-xs font-medium">
+                <span className="flex w-full items-center justify-between gap-1.5 text-xs font-medium">
                   <span>{card.title}</span>
                   {card.badge ? (
                     <span className="shrink-0 rounded-full border border-border bg-background px-1.5 py-0.5 text-3xs text-foreground">
                       {card.badge}
                     </span>
                   ) : null}
-                </div>
-                <p
+                </span>
+                <span
                   className={cn(
-                    'text-2xs',
+                    'block text-2xs',
                     selected ? 'text-accent-foreground/80' : 'text-muted-foreground'
                   )}
                 >
                   {card.hint}
-                </p>
+                </span>
               </button>
             )
           })}
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-        <div className="min-w-0 rounded-lg border border-border bg-background px-3 py-2">
-          <div className="text-3xs text-muted-foreground">
-            {t('ztc.onboarding.step3.summaryStart', 'Starting space')}
+      {!hideSummaryTiles ? (
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+          <div className="min-w-0 rounded-lg border border-border bg-background px-3 py-2">
+            <div className="text-3xs text-muted-foreground">
+              {t('ztc.onboarding.step3.summaryStart', 'Starting space')}
+            </div>
+            <div className="mt-0.5 text-xs font-semibold break-words text-foreground">
+              {destinationLabel}
+            </div>
           </div>
-          <div className="mt-0.5 break-words text-xs font-semibold text-foreground">
-            {destinationLabel}
+          <div className="min-w-0 rounded-lg border border-border bg-background px-3 py-2">
+            <div className="text-3xs text-muted-foreground">
+              {t('ztc.onboarding.step3.summaryChief', 'Chief of Staff')}
+            </div>
+            <div className="mt-0.5 text-xs font-semibold break-words text-foreground">
+              {chiefName ?? t('ztc.onboarding.step3.notSetYet', 'Set up anytime')}
+            </div>
+          </div>
+          <div className="min-w-0 rounded-lg border border-border bg-background px-3 py-2">
+            <div className="text-3xs text-muted-foreground">
+              {t('ztc.onboarding.step3.summaryProjects', 'Projects')}
+            </div>
+            <div className="mt-0.5 text-xs font-semibold text-foreground">{repoCount}</div>
           </div>
         </div>
-        <div className="min-w-0 rounded-lg border border-border bg-background px-3 py-2">
-          <div className="text-3xs text-muted-foreground">
-            {t('ztc.onboarding.step3.summaryChief', 'Chief of Staff')}
-          </div>
-          <div className="mt-0.5 break-words text-xs font-semibold text-foreground">
-            {chiefName ?? t('ztc.onboarding.step3.notSetYet', 'Set up anytime')}
-          </div>
-        </div>
-        <div className="min-w-0 rounded-lg border border-border bg-background px-3 py-2">
-          <div className="text-3xs text-muted-foreground">
-            {t('ztc.onboarding.step3.summaryProjects', 'Projects')}
-          </div>
-          <div className="mt-0.5 text-xs font-semibold text-foreground">{repoCount}</div>
-        </div>
-      </div>
+      ) : null}
 
       <p className="text-2xs text-muted-foreground">
         {t(
