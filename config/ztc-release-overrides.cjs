@@ -1,8 +1,30 @@
 // Pelago (Built on Orca) packaging overrides for unsigned Windows self-builds published to UCAS-ZTC/Pelago.
 // Activated only when ZTC_ORCA_RELEASE=1 so upstream scripts and local dev builds stay unaffected.
 
+const { isWindowsArm64Build } = require('./windows-package-architecture.cjs')
+
 const ZTC_RELEASE_OWNER = process.env.ZTC_RELEASE_OWNER?.trim() || 'UCAS-ZTC'
 const ZTC_RELEASE_REPO = process.env.ZTC_RELEASE_REPO?.trim() || 'Pelago'
+
+function getPelagoWindowsInstallerArtifactName(env = process.env) {
+  return isWindowsArm64Build(env)
+    ? 'Pelago-${version}-windows-setup-arm64.${ext}'
+    : 'Pelago-${version}-windows-setup.${ext}'
+}
+
+function isWindowsReleaseBrandingTarget(argv = process.argv, platform = process.platform) {
+  const winFlags = new Set(['--win', '-w', '--windows'])
+  const nonWinFlags = new Set(['--mac', '-m', '-o', '--macos', '--linux', '-l'])
+  const hasWin = argv.some((arg) => winFlags.has(arg))
+  const hasNonWin = argv.some((arg) => nonWinFlags.has(arg))
+  if (hasNonWin) {
+    return false
+  }
+  if (hasWin) {
+    return true
+  }
+  return platform === 'win32'
+}
 
 function applyZtcElectronBuilderOverrides(config) {
   if (process.env.ZTC_ORCA_RELEASE !== '1') {
@@ -10,6 +32,7 @@ function applyZtcElectronBuilderOverrides(config) {
   }
 
   const ztcBuildVersion = process.env.ZTC_BUILD_VERSION?.trim() || undefined
+  const applyWinProductName = isWindowsReleaseBrandingTarget(process.argv, process.platform)
   const existingSigntoolOptions = config.win?.signtoolOptions
     ? { ...config.win.signtoolOptions }
     : {}
@@ -17,8 +40,11 @@ function applyZtcElectronBuilderOverrides(config) {
   // so subsequent ZTC fork releases can auto-update cleanly via electron-updater.
   delete existingSigntoolOptions.publisherName
 
+  // Keep appId, win.executableName ('Orca'), and omit extraMetadata.productName in v0.0.6 so
+  // existing installs upgrade in place without drifting %APPDATA%\Orca or breaking moved-dir updates.
   return {
     ...config,
+    ...(applyWinProductName ? { productName: 'Pelago' } : {}),
     ...(ztcBuildVersion
       ? {
           extraMetadata: {
@@ -31,6 +57,12 @@ function applyZtcElectronBuilderOverrides(config) {
       ...config.win,
       signtoolOptions: existingSigntoolOptions,
       verifyUpdateCodeSignature: false
+    },
+    nsis: {
+      ...config.nsis,
+      artifactName: getPelagoWindowsInstallerArtifactName(process.env),
+      shortcutName: 'Pelago',
+      uninstallDisplayName: 'Pelago'
     },
     publish: {
       ...(typeof config.publish === 'object' && !Array.isArray(config.publish)
@@ -47,5 +79,6 @@ function applyZtcElectronBuilderOverrides(config) {
 module.exports = {
   ZTC_RELEASE_OWNER,
   ZTC_RELEASE_REPO,
+  getPelagoWindowsInstallerArtifactName,
   applyZtcElectronBuilderOverrides
 }

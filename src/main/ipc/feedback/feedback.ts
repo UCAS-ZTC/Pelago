@@ -171,9 +171,24 @@ async function submitFeedbackWithDiagnosticBundle(
   }
 }
 
+export const PELAGO_UPSTREAM_FEEDBACK_DISABLED_ERROR =
+  'Upstream Orca feedback upload is disabled in Pelago. Please report issues at https://github.com/UCAS-ZTC/Pelago/issues.'
+
+export function isUpstreamFeedbackEnabled(): boolean {
+  return process.env.PELAGO_UPSTREAM_FEEDBACK_ENABLED === '1'
+}
+
 export async function submitFeedback(
   args: InternalFeedbackSubmitArgs
 ): Promise<FeedbackSubmitResult> {
+  // Never upload Pelago user feedback or crash bundles to upstream orca.dev by default.
+  if (!isUpstreamFeedbackEnabled()) {
+    return {
+      ok: false,
+      status: null,
+      error: PELAGO_UPSTREAM_FEEDBACK_DISABLED_ERROR
+    }
+  }
   // Ignore discarded crash-lane images instead of rejecting over unused attachments.
   if (args.submissionType !== 'crash' && args.images !== undefined) {
     const imageError = validateFeedbackImages(args.images)

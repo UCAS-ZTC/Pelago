@@ -343,8 +343,7 @@ export function PelagoWelcomeDialog({
           primaryCtaLabel={primaryCtaLabel}
           onSkipAll={() => actions.markSeenAndClose('dismissed')}
           onGoToStep={goToStep}
-          onSeedDemoAndEnter={() => void actions.handleLaunch(true)}
-          onFinish={() => void actions.handleLaunch(false)}
+          onFinish={() => void actions.handleLaunch()}
         />
       </DialogContent>
     </Dialog>

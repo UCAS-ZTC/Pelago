@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import { PelagoStatusBarHost } from '../pelago-shell/PelagoStatusBarHost'
 import { ModalBoundary, OverlayBoundary } from './root-surfaces/app-root-surface-boundaries'
 import { OnboardingLanguageLoading } from '../components/onboarding/OnboardingLanguageLoading'
 import { useLanguageReadiness } from '../i18n/language-readiness'
@@ -131,7 +132,6 @@ export const AppRootSurfaces = memo(function AppRootSurfaces(props: {
   const voiceEnabled = useAppStore(selectAppRootSurfaceVoiceEnabled)
   const petEnabled = useAppStore(selectAppRootSurfacePetEnabled)
   const telemetryOptedIn = useAppStore(selectAppRootSurfaceTelemetryOptedIn)
-  const statusBarVisible = useAppStore((s) => s.statusBarVisible)
   const persistedUIReady = useAppStore((s) => s.persistedUIReady)
   const petVisible = useAppStore((s) => s.petVisible)
   const dictationState = useAppStore((s) => s.dictationState)
@@ -163,22 +163,9 @@ export const AppRootSurfaces = memo(function AppRootSurfaces(props: {
           </OverlayBoundary>
         </Suspense>
       ) : null}
-      {statusBarVisible ? (
-        <Suspense
-          fallback={
-            <div className="h-6 min-h-[24px] shrink-0 border-t border-border bg-[var(--bg-titlebar,var(--card))]" />
-          }
-        >
-          <OverlayBoundary
-            boundaryId="overlay.status-bar"
-            resetKey={activeView}
-            title={t('auto.App.2e8ff36f94', 'The status bar hit an error.')}
-            description={t('auto.App.8a023cea1f', 'Retry the status bar to remount its controls.')}
-          >
-            <StatusBar floatingTerminalOpen={floatingWorkspace.open} />
-          </OverlayBoundary>
-        </Suspense>
-      ) : null}
+      <PelagoStatusBarHost activeView={activeView}>
+        <StatusBar floatingTerminalOpen={floatingWorkspace.open} />
+      </PelagoStatusBarHost>
       {/* Keep Create in the entry bundle so a stale lazy chunk cannot strand users. */}
       {activeModal === 'new-workspace-composer' ? (
         <ModalBoundary boundaryId="modal.new-workspace-composer" resetKey>

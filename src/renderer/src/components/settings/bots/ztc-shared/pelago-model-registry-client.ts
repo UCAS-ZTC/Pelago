@@ -115,6 +115,12 @@ export function fetchPelagoModelFinopsSummary(
   return callRuntimeRpc<PelagoModelFinopsSummary>(target, 'pelago.models.finopsSummary', params)
 }
 
+export function clearPelagoModelFinopsLedger(
+  target: ZtcSharedRuntimeTarget = defaultTarget()
+): Promise<{ ok: true; deleted: number }> {
+  return callRuntimeRpc<{ ok: true; deleted: number }>(target, 'pelago.models.clearLedger', {})
+}
+
 export function autoRecommendPelagoModels(
   apply = true,
   target: ZtcSharedRuntimeTarget = defaultTarget()

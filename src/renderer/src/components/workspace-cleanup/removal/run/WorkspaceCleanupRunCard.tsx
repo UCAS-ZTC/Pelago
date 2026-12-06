@@ -1,5 +1,6 @@
 import React, { Suspense } from 'react'
 import { lazyWithRetry } from '@/app-shell/startup/lazy-with-retry'
+import { usePelagoStatusBarRendered } from '@/pelago-shell/PelagoStatusBarHost'
 import { useAppStore } from '@/store'
 import { useWorkspaceCleanupRunStore } from './workspace-cleanup-run-store'
 
@@ -16,7 +17,7 @@ export function WorkspaceCleanupRunCard(): React.JSX.Element | null {
   const run = useWorkspaceCleanupRunStore((s) => s.run)
   const minimized = useWorkspaceCleanupRunStore((s) => s.minimized)
   const dialogOpen = useAppStore((s) => s.activeModal === 'workspace-cleanup')
-  const statusBarVisible = useAppStore((s) => s.statusBarVisible)
+  const statusBarVisible = usePelagoStatusBarRendered()
   const dismissRun = useWorkspaceCleanupRunStore((s) => s.dismissRun)
   const setMinimized = useWorkspaceCleanupRunStore((s) => s.setMinimized)
   // The dialog already shows this run, and minimizing moves it to the status bar only when the bar is visible.

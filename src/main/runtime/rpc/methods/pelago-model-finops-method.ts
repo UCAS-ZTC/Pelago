@@ -1,7 +1,10 @@
 // FinOps summary RPC method (`pelago.models.finopsSummary`) with caller scoping and single-pass policy loading.
 import type { PelagoDepartmentRecord } from '../../../../shared/ztc-bots/pelago-department-schema'
 import type { PelagoBotBudgetStatus } from '../../../../shared/ztc-bots/pelago-model-finops-types'
-import { PelagoModelFinopsSummaryParams } from '../../../../shared/ztc-bots/pelago-model-routing-rpc-params'
+import {
+  PelagoModelClearLedgerParams,
+  PelagoModelFinopsSummaryParams
+} from '../../../../shared/ztc-bots/pelago-model-routing-rpc-params'
 import { normalizeBotOrg } from '../../../../shared/ztc-bots/pelago-org-tree'
 import { evaluateBotBudgetStatus } from '../../../bots/pelago-model-routing/pelago-model-budget'
 import { getHostModelLedgerStore } from '../../../bots/pelago-model-routing/pelago-model-ledger-store'
@@ -9,7 +12,23 @@ import { readCompanyModelPolicy } from '../../../bots/pelago-model-routing/pelag
 import { resolveEffectiveModelPolicyFromLoaded } from '../../../bots/pelago-model-routing/pelago-model-router-runtime'
 import { resolveCallerBotFromRpc } from '../../../bots/pelago-org/pelago-governance-runtime-auth'
 import { defineMethod, InvalidArgumentError } from '../core'
+import { ownerOnly } from './bots-caller-gates'
 import { findPelagoBotBySelector } from './pelago-model-bot-actions-methods'
+
+export const PELAGO_MODEL_CLEAR_LEDGER_METHOD = defineMethod({
+  name: 'pelago.models.clearLedger',
+  permission: 'workspace',
+  params: PelagoModelClearLedgerParams,
+  handler: async (_params, context) => {
+    ownerOnly(context, 'Only the owner can clear the model FinOps ledger.')
+    try {
+      const deleted = getHostModelLedgerStore().clearUsageEvents()
+      return { ok: true as const, deleted }
+    } catch {
+      throw new InvalidArgumentError('Model FinOps ledger is temporarily unavailable.')
+    }
+  }
+})
 
 export const PELAGO_MODEL_FINOPS_METHOD = defineMethod({
   name: 'pelago.models.finopsSummary',

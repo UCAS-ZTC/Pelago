@@ -99,6 +99,7 @@ function TerminologyForm({
   const resolved = resolvePelagoOrgTerminology(initial, locale)
   const radioRefs = useRef<(HTMLButtonElement | null)[]>([])
 
+  const [ownerDirty, setOwnerDirty] = useState(Boolean(initial?.ownerLabel?.trim()))
   const [preset, setPreset] = useState<PelagoOrgTerminologyPreset>(resolved.preset)
   const [fields, setFields] = useState<PelagoOrgTerminologyFields>({
     companyName: resolved.companyName,
@@ -114,6 +115,7 @@ function TerminologyForm({
   const pickPreset = (next: BuiltinPreset) => {
     const table = getPresetOrgTerminology(next, locale)
     setPreset(next)
+    setOwnerDirty(false)
     setFields((prev) => ({ ...table, companyName: prev.companyName }))
   }
 
@@ -133,6 +135,9 @@ function TerminologyForm({
 
   const updateField = (key: keyof PelagoOrgTerminologyFields, value: string) => {
     setFields((prev) => ({ ...prev, [key]: value }))
+    if (key === 'ownerLabel') {
+      setOwnerDirty(true)
+    }
     if (key !== 'companyName') {
       setPreset('custom')
     }
@@ -140,6 +145,9 @@ function TerminologyForm({
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault()
+    if (saving) {
+      return
+    }
     onSavingChange(true)
     await runWithFinally(
       async () => {
@@ -152,10 +160,12 @@ function TerminologyForm({
             }
             return base && val === base[key] ? null : val
           }
+          // Preserve auto account-username fallback when user edited other roles without touching ownerLabel.
+          const nextOwnerLabel = ownerDirty ? diffOrNull('ownerLabel') : null
           const payload = {
             preset,
             companyName: fields.companyName.trim() || null,
-            ownerLabel: diffOrNull('ownerLabel'),
+            ownerLabel: nextOwnerLabel,
             chiefLabel: diffOrNull('chiefLabel'),
             chiefShortLabel: diffOrNull('chiefShortLabel'),
             leadLabel: diffOrNull('leadLabel'),
@@ -194,7 +204,7 @@ function TerminologyForm({
     {
       key: 'ownerLabel',
       label: t('ztc.org.terms.ownerLabel', 'Top Decision-Maker (You)'),
-      max: 24
+      max: 40
     },
     {
       key: 'chiefLabel',

@@ -29,16 +29,18 @@
           "b707773a0d": "When enabled, closing the window keeps Pelago running in the system tray instead of quitting."
         },
         "orcaAccount": {
-          "account": "Pelago account",
+          "account": "Upstream cloud account",
           "unavailable": "Cloud sign-in is unavailable in this build.",
-          "signedOut": "Sign in to extend Pelago with optional cloud features, including Artifacts and Cloud Relay.",
+          "signedOut": "Optional. Sign in with the temporary upstream compatibility relay (login.onorca.dev) for Cloud Relay, Connectors, and shared links.",
           "signIn": "Sign in to cloud",
           "managed": "Your team manages some workspace settings.",
           "reportingDisclosure": "The Devices view shows your app version, release channel, device name, platform, update status, required plugins that couldn’t install, and when the device last reported.",
           "artifactsDescription": "Publish HTML and Markdown files, then manage every shared link from Pelago.",
           "relayTitle": "Cloud Relay",
           "relayDescription": "Connect your mobile companion app (Orca Mobile compatible) to this desktop across cellular or any Wi-Fi.",
-          "title": "Cloud Account"
+          "title": "Cloud Account",
+          "description": "Optional upstream compatibility relay (onorca.dev) for Cloud Relay, Connectors, and shared links.",
+          "searchDescription": "Sign in or out of the optional upstream cloud account (onorca.dev) used by Artifacts and Cloud Relay."
         },
         "IntegrationsPane": {
           "1683acbac4": "Connect the source hosts Pelago can use for pull requests, merge requests, checks, and review status.",
@@ -215,6 +217,172 @@
   "updates": {
     "installOnQuit": {
       "quit": "Quit Pelago"
+    }
+  },
+  "pelago": {
+    "account": {
+      "compatBadge": "Compat · Optional",
+      "compatTitle": "Optional upstream compatibility relay (onorca.dev)",
+      "compatBody": "Sign-in is completely optional. All local AI employees, model switching, org governance, and LAN / Tailscale mobile pairing work without an account. Signing in temporarily uses the upstream Orca / Stably AI auth service (login.onorca.dev) for cloud relay, connectors, and link sharing; post-v0.1.0 Pelago will choose between pure account-less mode or a dedicated Pelago account backend.",
+      "keywordUpstream": "upstream",
+      "keywordCompat": "compat",
+      "keywordOptional": "optional"
+    },
+    "feedback": {
+      "description": "Feedback stays local until you submit an issue on UCAS-ZTC/Pelago. Nothing is sent to upstream orca.dev servers.",
+      "releases": "Releases",
+      "screenshotHint": "Clicking below copies your note (plus app version/OS footer) and opens a GitHub issue where you can review and paste screenshots directly.",
+      "copyButton": "Copy text",
+      "openIssueButton": "Open GitHub Issue",
+      "copied": "Copied feedback and environment info to clipboard.",
+      "copyFailed": "Could not copy to clipboard.",
+      "openedWithCopy": "Feedback copied to clipboard and Pelago GitHub Issues opened. Paste screenshots directly in the issue editor.",
+      "opened": "Opened Pelago GitHub Issues in your browser.",
+      "openedKeepDraft": "Opened Pelago GitHub Issues. Your draft was kept because clipboard copy failed and the text was too long to prefill."
+    },
+    "common": {
+      "cancel": "Cancel"
+    },
+    "finops": {
+      "basis": {
+        "quotaOnly": "Subscription quota",
+        "mixed": "Measured + Estimated",
+        "measured": "Measured API",
+        "free": "Local / Free"
+      },
+      "clearBtn": "Clear ledger",
+      "confirmClear": "Confirm clear",
+      "clearedToast": "Cleared {{count}} ledger record(s).",
+      "clearFailed": "Failed to clear model ledger.",
+      "clearUpgradeRequired": "This remote host needs Pelago v0.0.6 or newer to clear the model ledger."
+    },
+    "home": {
+      "legacyDemoNotice": "Showing a legacy sample card from an earlier version (sample metrics, not live usage).",
+      "removeLegacyDemo": "Remove sample card",
+      "removeLegacyDemoDone": "Removed legacy sample card.",
+      "removeLegacyDemoFailed": "Failed to remove sample card."
+    },
+    "playbooks": {
+      "sampleBadge": "Sample"
+    },
+    "nav": {
+      "briefing": "Briefing",
+      "organization": "Organization",
+      "projects": "Projects",
+      "sharedBrain": "Shared Brain",
+      "automations": "Automations",
+      "schedules": "Schedules",
+      "skills": "Skills",
+      "plugins": "Plugins",
+      "tasks": "Tasks",
+      "artifacts": "Artifacts",
+      "mobile": "Mobile Companion",
+      "diskSpace": "Disk Space",
+      "settings": "Settings",
+      "events": "Events",
+      "integrations": "Integrations",
+      "playbooks": "Playbooks"
+    },
+    "sidebar": {
+      "aria": "Company workspace navigation",
+      "primaryAria": "Main",
+      "employees": "Employees",
+      "hireEmployee": "Hire employee",
+      "hireFirst": "Hire first employee",
+      "channels": "Channels",
+      "mobileShort": "Mobile",
+      "moreAria": "Help and shell options",
+      "closeBackdrop": "Close sidebar"
+    },
+    "topbar": {
+      "toggleSidebar": "Toggle company sidebar",
+      "toggleProjectsTree": "Toggle repositories & sessions",
+      "search": "Search"
+    },
+    "desk": {
+      "toggleDrawer": "Toggle employee context drawer",
+      "copiedPath": "Copied workspace path.",
+      "drawerAria": "Employee context",
+      "drawerTitle": "Employee Desk",
+      "closeDrawer": "Close employee context",
+      "paused": "Paused",
+      "modelToolkit": "Model Toolkit",
+      "engine": "Engine",
+      "model": "Model",
+      "switchHint": "Use the inline composer switcher below to switch across 23 providers in place without losing chat history.",
+      "workspace": "Workspace & Memory",
+      "copyPathAria": "Copy workspace path",
+      "spend7d": "7-Day Spend",
+      "noCalls7d": "No routed calls recorded in the last 7 days."
+    },
+    "whatsNew": {
+      "pill": "What's new",
+      "dismiss": "Dismiss What's new",
+      "langAria": "Release notes language",
+      "browseThemes": "Explore Themes",
+      "openWizard": "Setup Wizard",
+      "openGitHub": "Full bilingual release notes on GitHub"
+    },
+    "quotas": {
+      "pillLabel": "Model Quotas",
+      "showBar": "Show bar",
+      "lowCount": "{{count}} low",
+      "activeCount": "{{count}} active",
+      "check": "Inspect"
+    },
+    "statusBarMode": {
+      "title": "Model quota status bar",
+      "description": "Show remaining quotas for all 12 AI model providers always, only in Projects, or hide behind the sidebar Quotas pill.",
+      "menuAria": "Model quota bar visibility",
+      "always": "Always show",
+      "projectsOnly": "Projects only",
+      "hidden": "Hidden"
+    },
+    "shell": {
+      "switchClassic": "Switch to Classic Rail"
+    },
+    "settings": {
+      "shellLayoutTitle": "Workspace shell layout",
+      "shellLayoutDesc": "Company Desk provides a unified 240px employee roster and single 44px top bar; Classic Rail restores the narrow icon rail.",
+      "shellCompanyDesk": "Company Desk",
+      "shellClassicRail": "Classic Rail"
+    },
+    "cmdJ": {
+      "statusBarAlwaysTitle": "Status Bar: Always Show Model Quotas",
+      "statusBarAlwaysDesc": "Keep the 24px bottom bar visible across all views to monitor remaining quotas for 12 AI providers.",
+      "statusBarProjectsTitle": "Status Bar: Show in Projects Only",
+      "statusBarProjectsDesc": "Hide the bottom bar on Briefing, Employee Desk, and Org Chart; access quotas from the sidebar pill.",
+      "statusBarHiddenTitle": "Status Bar: Hide (Use Sidebar Quotas Pill)",
+      "statusBarHiddenDesc": "Hide the bottom bar everywhere and keep a quiet Quotas pill at the bottom of the company sidebar.",
+      "toggleShellTitle": "Toggle Shell Layout (Company Desk / Classic Rail)",
+      "toggleShellDesc": "Switch between the unified 240px Company Desk shell and the legacy 56px icon rail.",
+      "whatsNewTitle": "Open What's New (Release Highlights)",
+      "whatsNewDesc": "View bundled bilingual Pelago release notes offline."
+    },
+    "founder": {
+      "pendingApproval": "Name change submitted for governance approval.",
+      "resetDone": "Reset to automatic founder name.",
+      "savedDone": "Updated founder name across org and bot prompts.",
+      "saveFailed": "Failed to update founder name.",
+      "inputAria": "Founder display name",
+      "saveAria": "Save founder name",
+      "resetAutoTitle": "Reset to auto ({{name}})",
+      "resetAutoAria": "Reset founder name to automatic",
+      "tipCustom": "Custom name · Click to edit or reset to automatic",
+      "tipAccount": "From signed-in account · Click to customize",
+      "tipDefault": "Default title · Click to customize"
+    },
+    "briefing": {
+      "emptyTitle": "Start your AI company",
+      "emptyDesc": "Hire persistent AI employees who share your team memory and switch losslessly across 23 models. Real reports and decisions will appear here automatically.",
+      "ctaHire": "Hire Chief / First Employee",
+      "ctaBlueprint": "Choose Blueprint",
+      "ctaFolder": "Open Code Folder",
+      "greetMorning": "Good morning, {{name}}",
+      "greetAfternoon": "Good afternoon, {{name}}",
+      "greetEvening": "Good evening, {{name}}",
+      "summaryActive": "{{bots}} employees · {{pending}} pending · {{running}} active",
+      "summaryQuiet": "{{bots}} employees ready · All clear"
     }
   }
 }

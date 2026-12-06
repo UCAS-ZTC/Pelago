@@ -68,6 +68,27 @@ function AccountBenefit({
   )
 }
 
+/** Discloses that cloud sign-in uses optional upstream onorca.dev compatibility relay. */
+export function PelagoCloudCompatNotice(): React.JSX.Element {
+  const t = useTranslate()
+  return (
+    <div className="flex items-start gap-2.5 rounded-lg border border-border/70 bg-muted/40 px-3.5 py-3 text-xs leading-5 text-muted-foreground">
+      <Info aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+      <div className="space-y-1">
+        <p className="font-medium text-foreground">
+          {t('pelago.account.compatTitle', 'Optional upstream compatibility relay (onorca.dev)')}
+        </p>
+        <p>
+          {t(
+            'pelago.account.compatBody',
+            'Sign-in is completely optional. All local AI employees, model switching, org governance, and LAN / Tailscale mobile pairing work without an account. Signing in temporarily uses the upstream Orca / Stably AI auth service (login.onorca.dev) for cloud relay, connectors, and link sharing; post-v0.1.0 Pelago will choose between pure account-less mode or a dedicated Pelago account backend.'
+          )}
+        </p>
+      </div>
+    </div>
+  )
+}
+
 /** An Orca account's row: who it is, Connected, its status line, then the row's actions. */
 export function OrcaAccountHeader({
   name,
@@ -91,8 +112,9 @@ export function OrcaAccountHeader({
           <p className="text-sm font-medium">
             {name?.trim() || t('auto.components.settings.orcaAccount.account', 'Pelago account')}
           </p>
+          <Badge variant="outline">{t('pelago.account.compatBadge', 'Compat · Optional')}</Badge>
           {connected ? (
-            <Badge variant="outline" className="text-[11px] text-muted-foreground">
+            <Badge variant="outline">
               <Check />
               {t('auto.components.settings.orcaAccount.connected', 'Connected')}
             </Badge>
@@ -144,6 +166,8 @@ export function OrcaAccountSettingsPane(): React.JSX.Element {
   return (
     <>
       <div className="space-y-6">
+        <PelagoCloudCompatNotice />
+
         <OrcaAccountHeader
           name={authStatus?.cloud?.displayName}
           connected={connected}

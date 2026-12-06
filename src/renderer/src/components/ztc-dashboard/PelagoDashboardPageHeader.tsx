@@ -14,11 +14,9 @@ export function PelagoDashboardPageHeader({
   activeHostId,
   hostOptions,
   showOverview,
-  seedingDemo,
   refreshBusy,
   onSelectHost,
   onToggleOverview,
-  onSeedDemo,
   onOpenTemplates,
   onRefresh,
   onClose
@@ -31,11 +29,9 @@ export function PelagoDashboardPageHeader({
   activeHostId: string
   hostOptions: readonly HostComboboxOption[]
   showOverview: boolean
-  seedingDemo: boolean
   refreshBusy: boolean
   onSelectHost: (hostId: string) => void
   onToggleOverview: () => void
-  onSeedDemo: () => void
   onOpenTemplates: () => void
   onRefresh: () => void
   onClose: () => void
@@ -71,27 +67,14 @@ export function PelagoDashboardPageHeader({
             />
           ) : null}
           {isHome ? (
-            <>
-              <Button
-                size="toolbar"
-                aria-pressed={showOverview}
-                variant={showOverview ? 'secondary' : 'outline'}
-                onClick={onToggleOverview}
-              >
-                {t('ztc.commandCenter.tasksAndRoutines', 'Tasks & Routines')}
-              </Button>
-              {cardCount === 0 ? (
-                <Button
-                  size="toolbar"
-                  variant="outline"
-                  disabled={seedingDemo}
-                  onClick={onSeedDemo}
-                >
-                  <Sparkles className="size-3.5" />
-                  <span>{t('ztc.commandCenter.loadDemoCard', 'Load Demo Card')}</span>
-                </Button>
-              ) : null}
-            </>
+            <Button
+              size="toolbar"
+              aria-pressed={showOverview}
+              variant={showOverview ? 'secondary' : 'outline'}
+              onClick={onToggleOverview}
+            >
+              {t('ztc.commandCenter.tasksAndRoutines', 'Tasks & Routines')}
+            </Button>
           ) : null}
           {isTeam ? (
             <Button size="toolbar" variant="outline" onClick={onOpenTemplates}>

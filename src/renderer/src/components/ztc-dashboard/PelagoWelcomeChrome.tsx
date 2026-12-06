@@ -1,5 +1,5 @@
 // Header step-progress pills and footer navigation controls for Pelago's unified 4-step onboarding wizard.
-import { ArrowLeft, ArrowRight, Check, Loader2, Sparkles } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, Loader2 } from 'lucide-react'
 import { navigateFromRail, returnToTerminalView } from '@/components/app-rail/app-rail-navigation'
 import {
   isBotOrGroupHomeWorkspace,
@@ -103,7 +103,6 @@ export function PelagoWelcomeWizardFooter({
   primaryCtaLabel,
   onSkipAll,
   onGoToStep,
-  onSeedDemoAndEnter,
   onFinish
 }: {
   step: PelagoWizardStep
@@ -111,78 +110,63 @@ export function PelagoWelcomeWizardFooter({
   primaryCtaLabel: string
   onSkipAll: () => void
   onGoToStep: (next: PelagoWizardStep) => void
-  onSeedDemoAndEnter: () => void
   onFinish: () => void
 }): React.JSX.Element {
   const t = useTranslate()
   return (
-    <DialogFooter className="sm:justify-between">
-      <div>
-        {step > 1 ? (
-          <Button
-            type="button"
-            size="sm"
-            variant="ghost"
-            disabled={busy}
-            onClick={() => onGoToStep((step - 1) as PelagoWizardStep)}
-          >
-            <ArrowLeft className="size-3.5" />
-            <span>{t('ztc.onboarding.backBtn', 'Back')}</span>
-          </Button>
-        ) : (
-          <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={onSkipAll}>
-            {t('ztc.onboarding.skipBtn', 'Skip for now')}
-          </Button>
-        )}
-      </div>
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        {step < 4 ? (
-          <>
-            {step === 3 ? (
+    <DialogFooter>
+      <div className="flex w-full flex-wrap items-center justify-between gap-2">
+        <div>
+          {step > 1 ? (
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              disabled={busy}
+              onClick={() => onGoToStep((step - 1) as PelagoWizardStep)}
+            >
+              <ArrowLeft className="size-3.5" />
+              <span>{t('ztc.onboarding.backBtn', 'Back')}</span>
+            </Button>
+          ) : (
+            <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={onSkipAll}>
+              {t('ztc.onboarding.skipBtn', 'Skip for now')}
+            </Button>
+          )}
+        </div>
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {step < 4 ? (
+            <>
+              {step === 3 ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  disabled={busy}
+                  onClick={() => onGoToStep(4)}
+                >
+                  {t('ztc.onboarding.skipStepBtn', 'Skip step')}
+                </Button>
+              ) : null}
               <Button
                 type="button"
                 size="sm"
-                variant="ghost"
                 disabled={busy}
-                onClick={() => onGoToStep(4)}
+                onClick={() => onGoToStep((step + 1) as PelagoWizardStep)}
               >
-                {t('ztc.onboarding.skipStepBtn', 'Skip step')}
+                <span>{t('ztc.onboarding.nextBtn', 'Next')}</span>
+                <ArrowRight className="size-3.5" />
               </Button>
-            ) : null}
-            <Button
-              type="button"
-              size="sm"
-              disabled={busy}
-              onClick={() => onGoToStep((step + 1) as PelagoWizardStep)}
-            >
-              <span>{t('ztc.onboarding.nextBtn', 'Next')}</span>
-              <ArrowRight className="size-3.5" />
-            </Button>
-          </>
-        ) : (
-          <>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={busy}
-              onClick={onSeedDemoAndEnter}
-            >
-              {busy ? (
-                <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden />
-              ) : (
-                <Sparkles className="size-3.5" />
-              )}
-              <span>{t('ztc.onboarding.step3.demoAndEnter', 'Load Demo Card & Enter')}</span>
-            </Button>
+            </>
+          ) : (
             <Button type="button" size="sm" disabled={busy} onClick={onFinish}>
               {busy ? (
                 <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden />
               ) : null}
               <span>{primaryCtaLabel}</span>
             </Button>
-          </>
-        )}
+          )}
+        </div>
       </div>
     </DialogFooter>
   )

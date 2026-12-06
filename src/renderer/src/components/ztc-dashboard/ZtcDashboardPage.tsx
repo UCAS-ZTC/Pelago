@@ -8,7 +8,6 @@ import { useBotHostOffline } from '@/lib/bot-host-views'
 import { cn } from '@/lib/class-names'
 import { runWithFinally } from '@/lib/run-with-finally'
 import { useAppStore } from '@/store/index'
-import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import { findChiefBot } from '../../../../shared/ztc-bots/pelago-org-tree'
 import { ZTC_CARD_SHARED_OWNER_ID } from '../../../../shared/ztc-cards/ztc-card-types'
 import { RailPage, RailPageBody, RailPageScroll, RAIL_PAGE_GUTTER_X } from '../rail-page/RailPage'
@@ -32,12 +31,14 @@ import type { McpServerSubPage } from '../settings/mcp-servers/mcp-server-sub-pa
 import { filterPelagoCards, resolveLivePelagoDrillDown } from './pelago-dashboard-card-filter'
 import { usePelagoDashboardEscape } from './use-pelago-dashboard-escape'
 import { usePelagoHostSelection } from './use-pelago-host-selection'
+import { usePelagoShellVariant } from '@/pelago-shell/pelago-shell-preferences'
+import { LEGACY_DEMO_CARD_ID } from './PelagoCardsSection'
 import { ZtcCardDrillDownView, type ActiveDrillDown } from './ZtcCardDrillDownView'
-import { buildZtcDemoCardPayload } from './ztc-sample-card'
-import { upsertZtcCard, useZtcCards } from './ztc-cards-client'
+import { removeZtcCard, useZtcCards } from './ztc-cards-client'
 
 export default function ZtcDashboardPage(): React.JSX.Element {
   const t = useTranslate()
+  const isCompanyDesk = usePelagoShellVariant() === 'company-desk'
   const allBots = useBots(true)
   const { hosts, activeHost, activeTarget, hostOptions, setSelectedHostId } =
     usePelagoHostSelection()
@@ -85,9 +86,20 @@ export default function ZtcDashboardPage(): React.JSX.Element {
   const [search, setSearch] = useState('')
   const [showOverview, setShowOverview] = useState(false)
   const [activeDrillDown, setActiveDrillDown] = useState<ActiveDrillDown | null>(null)
-  const [seedingDemo, setSeedingDemo] = useState(false)
+  const [removingDemoHostId, setRemovingDemoHostId] = useState<string | null>(null)
+  const removingDemo = removingDemoHostId === activeHost.hostId
   const [inboxRefreshSeq, setInboxRefreshSeq] = useState(0)
   const [mcpSubPage, setMcpSubPage] = useState<McpServerSubPage | null>(null)
+  const [prevHostId, setPrevHostId] = useState(activeHost.hostId)
+  if (prevHostId !== activeHost.hostId) {
+    setPrevHostId(activeHost.hostId)
+    setOwnerFilter('all')
+    setTagFilter(null)
+    setSearch('')
+    setShowOverview(false)
+    setActiveDrillDown(null)
+    setMcpSubPage(null)
+  }
   const activeMcpSubPage = isIntegrations ? mcpSubPage : null
 
   const botNameById = useMemo(() => new Map(bots.map((bot) => [bot.id, bot.name])), [bots])
@@ -132,31 +144,49 @@ export default function ZtcDashboardPage(): React.JSX.Element {
   })
 
   const handleSelectHost = (hostId: string) => {
-    setSelectedHostId(hostId as ExecutionHostId)
-    setOwnerFilter('all')
-    setTagFilter(null)
-    setSearch('')
-    setShowOverview(false)
-    setActiveDrillDown(null)
-    setMcpSubPage(null)
+    const matched = hosts.find((entry) => entry.hostId === hostId)
+    if (matched) {
+      setSelectedHostId(matched.hostId)
+    }
   }
 
-  const seedDemoCard = async () => {
+  const removeDemoCards = async () => {
+    if (loading || removingDemoHostId !== null) {
+      return
+    }
+    const demoCards = cards.filter((card) => card.cardId === LEGACY_DEMO_CARD_ID)
+    if (demoCards.length === 0) {
+      return
+    }
     const hostIdAtCall = activeHost.hostId
-    setSeedingDemo(true)
-    const fallbackErr = t('ztc.commandCenter.loadDemoFailed', 'Failed to load demo card.')
+    const targetAtCall = activeTarget
+    setRemovingDemoHostId(hostIdAtCall)
+    const fallbackErr = t('pelago.home.removeLegacyDemoFailed', 'Failed to remove sample card.')
+    let removedAny = false
     await runWithFinally(
       async () => {
         try {
-          await upsertZtcCard(buildZtcDemoCardPayload(t), activeTarget)
-          if (activeHostIdRef.current === hostIdAtCall) {
+          for (const card of demoCards) {
+            if (activeHostIdRef.current !== hostIdAtCall) {
+              break
+            }
+            await removeZtcCard({ cardId: card.cardId, ownerBotId: card.ownerBotId }, targetAtCall)
+            removedAny = true
+          }
+          if (activeHostIdRef.current === hostIdAtCall && removedAny) {
             await refresh()
+            toast.success(t('pelago.home.removeLegacyDemoDone', 'Removed legacy sample card.'))
           }
         } catch (err) {
-          toast.error(err instanceof Error ? err.message : fallbackErr)
+          if (activeHostIdRef.current === hostIdAtCall) {
+            if (removedAny) {
+              await refresh()
+            }
+            toast.error(err instanceof Error ? err.message : fallbackErr)
+          }
         }
       },
-      () => setSeedingDemo(false)
+      () => setRemovingDemoHostId((cur) => (cur === hostIdAtCall ? null : cur))
     )
   }
 
@@ -180,13 +210,11 @@ export default function ZtcDashboardPage(): React.JSX.Element {
       activeHostId={activeHost.hostId}
       hostOptions={hostOptions}
       showOverview={showOverview}
-      seedingDemo={seedingDemo}
       refreshBusy={
         (isHome && (loading || eventsData.loading)) || ((isHome || isTeam) && org.loading)
       }
       onSelectHost={handleSelectHost}
       onToggleOverview={() => setShowOverview((prev) => !prev)}
-      onSeedDemo={() => void seedDemoCard()}
       onOpenTemplates={() => openModal('bot-templates')}
       onRefresh={handleRefresh}
       onClose={closePage}
@@ -195,7 +223,7 @@ export default function ZtcDashboardPage(): React.JSX.Element {
 
   return (
     <RailPage>
-      {!isTeam ? pageHeader : null}
+      {!isCompanyDesk && !isTeam ? pageHeader : null}
       {isHome && cards.length > 0 ? (
         <PelagoCardsFilterToolbar
           bots={bots}
@@ -209,8 +237,8 @@ export default function ZtcDashboardPage(): React.JSX.Element {
         />
       ) : null}
 
-      <RailPageBody className={isTeam ? 'flex-row' : undefined}>
-        {isTeam ? (
+      <RailPageBody className={isTeam && !isCompanyDesk ? 'flex-row' : undefined}>
+        {isTeam && !isCompanyDesk ? (
           <PelagoTeamOrgSidebar
             key={activeHost.hostId}
             hostId={activeHost.hostId}
@@ -225,7 +253,7 @@ export default function ZtcDashboardPage(): React.JSX.Element {
         <div
           className={cn('flex min-h-0 min-w-0 flex-1 flex-col', isTeam && '@container/team-pane')}
         >
-          {isTeam ? (
+          {isTeam && !isCompanyDesk ? (
             <>
               {pageHeader}
               <RailPageToolbar
@@ -274,17 +302,27 @@ export default function ZtcDashboardPage(): React.JSX.Element {
                   cards={cards}
                   filteredCards={filteredCards}
                   error={error}
-                  seedingDemo={seedingDemo}
+                  removingDemo={removingDemo}
+                  initialLoading={
+                    (loading && cards.length === 0) || (org.loading && org.state === null)
+                  }
+                  refreshBusy={loading || eventsData.loading || org.loading}
                   onNavigateSection={setSection}
                   onOpenModelRegistry={() => {
                     setSharedHubTab('models')
                     setSection('shared')
                   }}
+                  onOpenTemplates={() => openModal('bot-templates')}
+                  onOpenFolder={() =>
+                    openModal('add-repo', {
+                      entryRequest: { hostId: activeHost.hostId, kind: 'pick' }
+                    })
+                  }
+                  onToggleOverview={() => setShowOverview((prev) => !prev)}
+                  onRefreshAll={handleRefresh}
                   onRefreshOrg={org.refresh}
                   onRefreshCards={refresh}
-                  onSeedDemo={() => void seedDemoCard()}
-                  onOpenWelcome={() => openPelagoWelcomeWizard(1, activeTarget)}
-                  onOpenChiefSetup={() => openPelagoWelcomeWizard(4, activeTarget)}
+                  onRemoveDemoCards={() => void removeDemoCards()}
                   onSelectDrillDown={setActiveDrillDown}
                 />
               ) : section === 'org' ? (

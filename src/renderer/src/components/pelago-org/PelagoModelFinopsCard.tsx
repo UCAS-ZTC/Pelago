@@ -1,10 +1,14 @@
 // Multi-Model FinOps & Budget Guardrail card container embedded inside PelagoOrgPanel.
 import React, { useCallback, useEffect, useRef, useState } from 'react'
-import { Coins, Loader2, RefreshCw } from 'lucide-react'
+import { Coins, Loader2, RefreshCw, Trash2 } from 'lucide-react'
+import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { fetchPelagoModelFinopsSummary } from '@/components/settings/bots/ztc-shared/pelago-model-registry-client'
+import {
+  clearPelagoModelFinopsLedger,
+  fetchPelagoModelFinopsSummary
+} from '@/components/settings/bots/ztc-shared/pelago-model-registry-client'
 import { useTranslate } from '@/i18n/use-translate'
 import { runWithFinally } from '@/lib/run-with-finally'
 import type { PelagoModelFinopsSummary } from '../../../../shared/ztc-bots/pelago-model-finops-types'
@@ -33,9 +37,68 @@ export function PelagoModelFinopsCard({
   const [windowDays, setWindowDays] = useState<7 | 30>(7)
   const [data, setData] = useState<PelagoModelFinopsSummary | null>(null)
   const [refreshing, setRefreshing] = useState(false)
+  const [confirmClear, setConfirmClear] = useState(false)
+  const [clearing, setClearing] = useState(false)
   const [errState, setErrState] = useState<FetchErr | null>(null)
   const mountedRef = useRef(true)
   const seqRef = useRef(0)
+  const targetKey = target.kind === 'environment' ? `env:${target.environmentId}` : 'local'
+  const targetKeyRef = useRef(targetKey)
+  useEffect(() => {
+    targetKeyRef.current = targetKey
+  }, [targetKey])
+  const [prevTargetKey, setPrevTargetKey] = useState(targetKey)
+  if (prevTargetKey !== targetKey) {
+    setPrevTargetKey(targetKey)
+    setConfirmClear(false)
+    setData(null)
+    setErrState(null)
+  }
+
+  const handleClearLedger = async (): Promise<void> => {
+    if (clearing || offline) {
+      return
+    }
+    const callTargetKey = targetKey
+    const callWindowDays = windowDays
+    setClearing(true)
+    await runWithFinally(
+      async () => {
+        try {
+          const res = await clearPelagoModelFinopsLedger(target)
+          if (!mountedRef.current || targetKeyRef.current !== callTargetKey) {
+            return
+          }
+          setConfirmClear(false)
+          toast.success(
+            t('pelago.finops.clearedToast', 'Cleared {{count}} ledger record(s).', {
+              count: res.deleted
+            })
+          )
+          await fetchSummary(callWindowDays, false)
+        } catch (err: unknown) {
+          if (mountedRef.current) {
+            setConfirmClear(false)
+            const classified = classifyErr(err)
+            toast.error(
+              classified.kind === 'upgrade'
+                ? t(
+                    'pelago.finops.clearUpgradeRequired',
+                    'This remote host needs Pelago v0.0.6 or newer to clear the model ledger.'
+                  )
+                : classified.message ||
+                    t('pelago.finops.clearFailed', 'Failed to clear model ledger.')
+            )
+          }
+        }
+      },
+      () => {
+        if (mountedRef.current) {
+          setClearing(false)
+        }
+      }
+    )
+  }
 
   useEffect(() => {
     mountedRef.current = true
@@ -149,10 +212,11 @@ export function PelagoModelFinopsCard({
                 <button
                   key={days}
                   type="button"
-                  disabled={Boolean(offline)}
+                  disabled={clearing || Boolean(offline)}
                   aria-pressed={windowDays === days}
                   onClick={() => {
                     if (days !== windowDays) {
+                      setConfirmClear(false)
                       setData(null)
                       setErrState(null)
                       setWindowDays(days)
@@ -168,6 +232,44 @@ export function PelagoModelFinopsCard({
                 </button>
               ))}
             </div>
+            {data && data.totalCalls > 0 ? (
+              confirmClear ? (
+                <div className="flex items-center gap-1">
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="destructive"
+                    disabled={clearing || Boolean(offline)}
+                    onClick={() => void handleClearLedger()}
+                  >
+                    {clearing ? (
+                      <Loader2 className="size-3 animate-spin" aria-hidden="true" />
+                    ) : null}
+                    <span>{t('pelago.finops.confirmClear', 'Confirm clear')}</span>
+                  </Button>
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="ghost"
+                    disabled={clearing}
+                    onClick={() => setConfirmClear(false)}
+                  >
+                    <span>{t('pelago.common.cancel', 'Cancel')}</span>
+                  </Button>
+                </div>
+              ) : (
+                <Button
+                  type="button"
+                  size="xs"
+                  variant="ghost"
+                  disabled={isLoading || clearing || Boolean(offline)}
+                  onClick={() => setConfirmClear(true)}
+                >
+                  <Trash2 className="size-3" aria-hidden="true" />
+                  <span>{t('pelago.finops.clearBtn', 'Clear ledger')}</span>
+                </Button>
+              )
+            ) : null}
             <Button
               type="button"
               size="icon-xs"

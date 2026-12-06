@@ -47,18 +47,24 @@ function subscribe(listener: () => void): () => void {
   return () => listeners.delete(listener)
 }
 
-export function usePelagoOrgTerminology(
-  explicit?: PelagoOrgTerminology | null,
+export function useRawPelagoOrgTerminology(
   hostKey?: string | null
-): ResolvedPelagoOrgTerminology {
-  const { i18n } = useTranslation()
+): PelagoOrgTerminology | undefined {
   const trimmedKey = hostKey?.trim() || null
-  const cached = useSyncExternalStore(
+  return useSyncExternalStore(
     subscribe,
     () =>
       trimmedKey ? terminologyByHost.get(trimmedKey) : terminologyByHost.get(DEFAULT_HOST_KEY),
     () => undefined
   )
+}
+
+export function usePelagoOrgTerminology(
+  explicit?: PelagoOrgTerminology | null,
+  hostKey?: string | null
+): ResolvedPelagoOrgTerminology {
+  const { i18n } = useTranslation()
+  const cached = useRawPelagoOrgTerminology(hostKey)
   return resolvePelagoOrgTerminology(explicit ?? cached, i18n.resolvedLanguage ?? i18n.language)
 }
 

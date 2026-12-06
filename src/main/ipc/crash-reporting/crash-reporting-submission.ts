@@ -44,7 +44,16 @@ export async function submitCrashReport(
   args: CrashReportSubmitArgs
 ): Promise<CrashReportSubmitResult> {
   // Keep feedback.ts out of the boot module graph; crash submission is the only eager importer.
-  const { submitFeedback } = await import('../feedback/feedback')
+  const { isUpstreamFeedbackEnabled, PELAGO_UPSTREAM_FEEDBACK_DISABLED_ERROR, submitFeedback } =
+    await import('../feedback/feedback')
+  if (!isUpstreamFeedbackEnabled()) {
+    return {
+      ok: false,
+      status: null,
+      error: PELAGO_UPSTREAM_FEEDBACK_DISABLED_ERROR,
+      report: null
+    }
+  }
   const report = await getRequestedCrashReport(store, args)
   if (!report) {
     const diagnosticUpload = await prepareCrashDiagnosticBundle(
