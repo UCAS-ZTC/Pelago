@@ -105,14 +105,19 @@ describe('applyPelagoLocaleOverlay', () => {
     expect(pluginHostVersion('0.1.0')).toBe(PELAGO_UPSTREAM_ORCA_VERSION)
   })
 
-  it('is idempotent and ignores English locale', async () => {
+  it('applies English brand overlay idempotently without clobbering upstream keys', async () => {
     const instance = i18next.createInstance()
     await instance.init({
       lng: 'en',
-      resources: { en: { translation: {} } }
+      resources: { en: { translation: { upstream: { keepMe: 'Keep upstream' } } } }
     })
 
     applyPelagoLocaleOverlay(instance, 'en')
+    applyPelagoLocaleOverlay(instance, 'en')
+    expect(instance.t('upstream.keepMe')).toBe('Keep upstream')
+    expect(instance.t('auto.App.5096cbbc86')).toBe('Pelago')
+    expect(instance.t('tray.openOrca')).toBe('Open Pelago')
+    expect(instance.t('settings.general.about.version', { version: '0.0.5' })).toBe('Pelago v0.0.5')
     expect(instance.getResource('en', 'translation', 'ztc.commandCenter.title')).toBeUndefined()
   })
 })

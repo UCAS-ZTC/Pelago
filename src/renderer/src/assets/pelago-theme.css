@@ -1,0 +1,157 @@
+/* Pelago v0.0.5 Signature Theme Overlay — Option A ("Archipelago")
+ * Warm Paper Ivory (Light) + Deep Abyssal Slate (Dark) with Archipelago Teal / Indigo / Amber accents.
+ * Loaded immediately after main.css so upstream main.css stays untouched; inline plugin theme variables
+ * still take highest specificity, and `[data-pelago-theme='classic']` cleanly reverts to monochrome.
+ */
+
+:root:not([data-pelago-theme='classic']) {
+  --pelago-brand-accent: #0b766c;
+  --pelago-brand-accent-soft: #e6f3f1;
+  --pelago-brand-indigo: #4f46e5;
+  --pelago-brand-amber: #d97706;
+
+  --background: #f8f7f3;
+  --editor-surface: #ffffff;
+  --foreground: #0f172a;
+  --card: #ffffff;
+  --card-foreground: #0f172a;
+  --popover: #ffffff;
+  --popover-foreground: #0f172a;
+  --floating-surface: rgba(255, 255, 255, 0.88);
+  --dialog-surface: rgba(255, 255, 255, 0.97);
+  --floating-border-default: rgb(15 23 42 / 0.11);
+  --menu-border-default: rgb(15 23 42 / 0.08);
+  --menu-separator-default: rgb(15 23 42 / 0.07);
+
+  /* WCAG AA verified: #ffffff on #0b766c = 5.49:1 */
+  --primary: #0b766c;
+  --primary-foreground: #ffffff;
+  --secondary: #efede6;
+  --secondary-foreground: #1e293b;
+  --muted: #f1efe8;
+  --muted-foreground: #525e6f;
+  --accent: #e6f3f1;
+  --accent-foreground: #0b5e56;
+  --border: #e4e0d5;
+  --input: #dcd7ca;
+  --ring: #0d9488;
+
+  --terminal-pane-locate: #0b766c;
+  --ai-action-accent: #4f46e5;
+  --unread: #0d9488;
+  --unread-inverse: #2dd4bf;
+  --activity-bell-dot: #0d9488;
+
+  --chart-1: #0d9488;
+  --chart-2: #4f46e5;
+  --chart-3: #d97706;
+  --chart-4: #059669;
+  --chart-5: #0284c7;
+  --ztc-chart-1: #0d9488;
+  --ztc-chart-2: #4f46e5;
+  --ztc-chart-3: #d97706;
+  --ztc-chart-4: #059669;
+  --ztc-chart-5: #e11d48;
+  --ztc-chart-6: #0284c7;
+
+  --worktree-sidebar: #f1efe8;
+  --worktree-sidebar-foreground: #0f172a;
+  --worktree-sidebar-accent: #dfeeea;
+  --worktree-sidebar-accent-foreground: #0b5e56;
+  --worktree-sidebar-border: #e2ddd1;
+  --worktree-sidebar-section-divider: #d3cdbf;
+  --worktree-sidebar-ring: #0d9488;
+
+  --sidebar: #f4f2ec;
+  --sidebar-foreground: #0f172a;
+  --sidebar-primary: #0b766c;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #e6f3f1;
+  --sidebar-accent-foreground: #0b5e56;
+  --sidebar-border: #e2ddd1;
+  --sidebar-ring: #0d9488;
+
+  --split-divider: #9aa3af;
+  --split-divider-hover: #0d9488;
+  --tab-contrast-mix: 6%;
+}
+
+:root.dark:not([data-pelago-theme='classic']) {
+  --pelago-brand-accent: #2dd4bf;
+  --pelago-brand-accent-soft: #162d35;
+  --pelago-brand-indigo: #818cf8;
+  --pelago-brand-amber: #fbbf24;
+
+  --background: #0b1117;
+  --editor-surface: #0f1720;
+  --foreground: #ecf2f8;
+  --card: #121c26;
+  --card-foreground: #ecf2f8;
+  --popover: #141f2b;
+  --popover-foreground: #ecf2f8;
+  --floating-surface: rgba(11, 17, 23, 0.86);
+  --dialog-surface: rgba(18, 28, 38, 0.96);
+  --floating-border-default: rgb(148 184 214 / 0.16);
+  --menu-border-default: rgb(148 184 214 / 0.12);
+  --menu-separator-default: rgb(148 184 214 / 0.12);
+
+  /* WCAG AAA verified: #052623 on #2dd4bf = 8.63:1 */
+  --primary: #2dd4bf;
+  --primary-foreground: #052623;
+  --secondary: #1a2634;
+  --secondary-foreground: #e2ebf3;
+  --muted: #17222e;
+  --muted-foreground: #93a4b8;
+  --accent: #183038;
+  --accent-foreground: #e6f9f6;
+  --border: rgb(148 184 214 / 0.12);
+  --input: rgb(148 184 214 / 0.2);
+  --ring: #2dd4bf;
+
+  --terminal-pane-locate: #2dd4bf;
+  --ai-action-accent: #818cf8;
+  --unread: #2dd4bf;
+  --unread-inverse: #2dd4bf;
+  --activity-bell-dot: #2dd4bf;
+
+  --chart-1: #2dd4bf;
+  --chart-2: #818cf8;
+  --chart-3: #fbbf24;
+  --chart-4: #34d399;
+  --chart-5: #38bdf8;
+  --ztc-chart-1: #2dd4bf;
+  --ztc-chart-2: #818cf8;
+  --ztc-chart-3: #fbbf24;
+  --ztc-chart-4: #34d399;
+  --ztc-chart-5: #fb7185;
+  --ztc-chart-6: #38bdf8;
+
+  --worktree-sidebar: #0f1720;
+  --worktree-sidebar-foreground: #e6eef6;
+  --worktree-sidebar-accent: #162d35;
+  --worktree-sidebar-accent-foreground: #99f6e4;
+  --worktree-sidebar-border: rgb(148 184 214 / 0.11);
+  --worktree-sidebar-section-divider: rgb(148 184 214 / 0.18);
+  --worktree-sidebar-ring: #2dd4bf;
+
+  --sidebar: #0f1720;
+  --sidebar-foreground: #e6eef6;
+  --sidebar-primary: #2dd4bf;
+  --sidebar-primary-foreground: #052623;
+  --sidebar-accent: #162d35;
+  --sidebar-accent-foreground: #99f6e4;
+  --sidebar-border: rgb(148 184 214 / 0.11);
+  --sidebar-ring: #2dd4bf;
+
+  --split-divider: #3b4f64;
+  --split-divider-hover: #2dd4bf;
+}
+
+/* Soft elevated card finish & subtle selection tint aligned with Option A mockups */
+:root:not([data-pelago-theme='classic']) ::selection {
+  background-color: color-mix(in srgb, var(--pelago-brand-accent) 22%, transparent);
+}
+
+:root.dark:not([data-pelago-theme='classic']) ::selection {
+  background-color: color-mix(in srgb, var(--pelago-brand-accent) 30%, transparent);
+}

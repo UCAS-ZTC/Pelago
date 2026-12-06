@@ -1,9 +1,11 @@
 // Merges standalone Pelago fork translations on top of upstream i18next bundles with zero upstream file conflicts.
 import type { i18n as I18nInstance } from 'i18next'
+import pelagoEn from './pelago-en.json'
 import pelagoZhHant from './pelago-zh-Hant.json'
 import pelagoZh from './pelago-zh.json'
 
 const PELAGO_LOCALE_OVERLAYS: Readonly<Record<string, Record<string, unknown>>> = {
+  en: pelagoEn,
   zh: pelagoZh,
   'zh-Hant': pelagoZhHant
 }

@@ -39,6 +39,7 @@ const orcaI18n = createOrcaI18n({
 })
 
 export const mainI18n: I18nInstance = orcaI18n.i18n
+applyPelagoLocaleOverlay(mainI18n, mainI18n.language || DEFAULT_UI_LOCALE)
 export const translateMain = orcaI18n.translate
 export const setMainPluginLanguagePacks = orcaI18n.setPluginLanguagePacks
 
