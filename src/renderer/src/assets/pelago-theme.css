@@ -155,3 +155,8 @@
 :root.dark:not([data-pelago-theme='classic']) ::selection {
   background-color: color-mix(in srgb, var(--pelago-brand-accent) 30%, transparent);
 }
+
+:root:not([data-pelago-theme='classic']) .titlebar-logo {
+  height: 17px;
+  opacity: 0.92;
+}
