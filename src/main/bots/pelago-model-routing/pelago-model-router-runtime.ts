@@ -120,9 +120,10 @@ export async function resolveBackgroundTaskBot(
   taskKind: Extract<PelagoTaskKind, 'tidy_up' | 'look_around'>,
   supportsAgent: (agent: BotAgent) => boolean
 ): Promise<Bot> {
+  let budgetHardLocked = false
   try {
     const { effective } = await loadEffectiveModelPolicyForBot(runtime, bot)
-    const budgetHardLocked = isBotBudgetHardLocked(bot.id, effective.budget)
+    budgetHardLocked = isBotBudgetHardLocked(bot.id, effective.budget)
     if (effective.routingMode === 'fixed' && !budgetHardLocked) {
       return bot
     }
@@ -141,6 +142,9 @@ export async function resolveBackgroundTaskBot(
     ])
     const supportedEntries = catalog.entries.filter((entry) => supportsAgent(entry.agent))
     if (supportedEntries.length === 0) {
+      if (budgetHardLocked) {
+        throw new Error(`Bot ${bot.name} is budget hard-locked and has no supported economy model.`)
+      }
       return bot
     }
     const fallbackModelTier = bot.launch?.model
@@ -162,6 +166,9 @@ export async function resolveBackgroundTaskBot(
       supportedEntries
     )
     if (!supportsAgent(decision.agent)) {
+      if (budgetHardLocked) {
+        throw new Error(`Bot ${bot.name} is budget hard-locked; routed agent is unsupported.`)
+      }
       return bot
     }
     const baseLaunch =
@@ -170,7 +177,8 @@ export async function resolveBackgroundTaskBot(
       decision.effort || baseLaunch?.options
         ? { ...baseLaunch?.options, ...(decision.effort ? { effort: decision.effort } : {}) }
         : undefined
-    const nextModel = decision.model ?? baseLaunch?.model
+    // Never fall back to a potentially Frontier `baseLaunch.model` when budget hard-lock omitted `decision.model`.
+    const nextModel = budgetHardLocked ? decision.model : (decision.model ?? baseLaunch?.model)
     const nextLaunch =
       nextModel || mergedOptions
         ? {
@@ -195,7 +203,10 @@ export async function resolveBackgroundTaskBot(
       launch: nextLaunch,
       permissionMode: nextPermission
     }
-  } catch {
+  } catch (err) {
+    if (budgetHardLocked) {
+      throw err
+    }
     return bot
   }
 }

@@ -177,7 +177,7 @@ export function PelagoModelPolicyOverrideForm({
             formatPolicyOverrideRpcError(
               err,
               t,
-              t('ztc.modelOverride.saveFailed', 'Could not clear model policy override.')
+              t('ztc.modelOverride.clearFailed', 'Could not clear model policy override.')
             )
           )
         }
@@ -188,7 +188,7 @@ export function PelagoModelPolicyOverrideForm({
 
   const busy = saving || Boolean(disabled)
   const onEnterApply = (e: React.KeyboardEvent): void => {
-    if (e.key === 'Enter') {
+    if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
       e.preventDefault()
       e.stopPropagation()
       if (!busy) {

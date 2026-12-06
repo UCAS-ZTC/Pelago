@@ -109,7 +109,8 @@ export function defaultEstimatedPricing(
         pricing: { inputPer1MUsd: 10, outputPer1MUsd: 35, cacheReadPer1MUsd: 1.5 },
         pricingSource: 'estimated'
       }
-    default:
+    case 'balanced':
+    case 'excluded':
       return {
         pricing: { inputPer1MUsd: 3, outputPer1MUsd: 12, cacheReadPer1MUsd: 0.3 },
         pricingSource: 'estimated'

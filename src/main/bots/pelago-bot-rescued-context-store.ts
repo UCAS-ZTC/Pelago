@@ -10,6 +10,7 @@ import { InvalidArgumentError } from '../runtime/rpc/core'
 
 const RESCUE_RELATIVE_PATH = join('.orca', 'pelago-rescued-context.json')
 export const MAX_PENDING_RESCUES = 3
+const MAX_GLOBAL_PENDING_RESCUES = 12
 const MAX_TOTAL_CHARS = 36_000
 const MAX_TITLE_CHARS = 120
 const MAX_CLAIMED_CACHE = 512
@@ -41,6 +42,8 @@ function rescueFilePath(folder: string): string {
 export function redactRescuedTokens(value: string): string {
   return redactSecretLike(value)
     .replace(/\bAIza[0-9A-Za-z_-]{35}\b/g, '[redacted-key]')
+    .replace(/\bASIA[0-9A-Z]{16}\b/g, '[redacted-key]')
+    .replace(/\bxapp-[0-9A-Za-z-]{16,}\b/g, '[redacted-token]')
     .replace(/\bnpm_[0-9A-Za-z]{20,}\b/g, '[redacted-token]')
     .replace(/\bBasic\s+[A-Za-z0-9+/=]{16,}\b/g, 'Basic [redacted]')
     .replace(/\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/g, '[redacted-jwt]')
@@ -138,7 +141,16 @@ export async function enqueuePendingRescuedContext(
         `At most ${MAX_PENDING_RESCUES} merged chats can wait in Home Chat at once. Send a message first to deliver them.`
       )
     }
-    await writeQueueFile(folder, [...deduped, entry])
+    const combined = [...deduped, entry]
+    let next = combined
+    if (combined.length > MAX_GLOBAL_PENDING_RESCUES) {
+      const others = deduped
+        .filter((item) => item.targetSessionId !== entry.targetSessionId)
+        .sort((a, b) => a.mergedAt - b.mergedAt)
+      const keepOthers = Math.max(0, MAX_GLOBAL_PENDING_RESCUES - (targetPending.length + 1))
+      next = [...others.slice(others.length - keepOthers), ...targetPending, entry]
+    }
+    await writeQueueFile(folder, next)
   })
 }
 

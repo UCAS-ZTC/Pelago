@@ -44,7 +44,7 @@ export function useHarnessSwitchLabels() {
         return t('ztc.modelSwitch.handoffMode.excerpt', 'Excerpt')
       case 'checkpoint':
         return t('ztc.modelSwitch.handoffMode.checkpoint', 'Smart summary')
-      default:
+      case undefined:
         return null
     }
   }
@@ -60,7 +60,7 @@ export function useHarnessSwitchLabels() {
         return t('ztc.modelSwitch.source.failover', 'Failover')
       case 'fallback':
         return t('ztc.modelSwitch.source.fallback', 'Fallback')
-      default:
+      case undefined:
         return null
     }
   }
@@ -72,7 +72,7 @@ export function useHarnessSwitchLabels() {
         return t('ztc.modelSwitch.tier.balanced', 'Balanced')
       case 'frontier':
         return t('ztc.modelSwitch.tier.frontier', 'Frontier')
-      default:
+      case undefined:
         return null
     }
   }

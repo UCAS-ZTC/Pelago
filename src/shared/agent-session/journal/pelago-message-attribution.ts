@@ -1,7 +1,7 @@
 import {
-  isPelagoRoutingSource,
-  isPelagoRoutingTier,
   normalizePelagoRoutingReason,
+  PELAGO_ROUTING_SOURCES,
+  PELAGO_ROUTING_TIERS,
   type PelagoRoutingSource,
   type PelagoRoutingTier
 } from '../lifecycle/provider-switch/pelago-provider-handle-pool'
@@ -36,8 +36,16 @@ export function readPelagoMessageRoutingMeta(raw: unknown): PelagoMessageRouting
     typeof entry.effort === 'string' && entry.effort.trim().length > 0
       ? sliceAtCodeUnitLimit(entry.effort.trim(), 64)
       : undefined
-  const tier = isPelagoRoutingTier(entry.tier) ? entry.tier : undefined
-  const source = isPelagoRoutingSource(entry.source) ? entry.source : undefined
+  const tier =
+    typeof entry.tier === 'string' &&
+    (PELAGO_ROUTING_TIERS as readonly string[]).includes(entry.tier)
+      ? (entry.tier as PelagoRoutingTier)
+      : undefined
+  const source =
+    typeof entry.source === 'string' &&
+    (PELAGO_ROUTING_SOURCES as readonly string[]).includes(entry.source)
+      ? (entry.source as PelagoRoutingSource)
+      : undefined
   const reason =
     typeof entry.reason === 'string' ? normalizePelagoRoutingReason(entry.reason) : undefined
   const estimatedCostUsd =

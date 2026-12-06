@@ -37,6 +37,8 @@ const SESSION_EVIDENCE_METHODS: ReadonlySet<string> = new Set([
   'agent.launchReplay',
   'automation.create',
   'automation.update',
+  'pelago.models.botRun',
+  'pelago.models.botSwitch',
   ...BOT_ITEM_WRITE_METHOD_NAMES,
   ...CONNECTOR_POST_METHOD_NAMES
 ])

@@ -114,9 +114,8 @@ export function departmentKindDisplayLabel(
       return t('ztc.org.deptKind.division', 'Division')
     case 'squad':
       return terms.squadLabel
+    case 'department':
     case 'custom':
-      return terms.departmentLabel
-    default:
       return terms.departmentLabel
   }
 }
@@ -135,9 +134,8 @@ export function groupKindDisplayLabel(
       return terms.departmentLabel
     case 'committee':
       return t('ztc.org.groupKind.committee', 'Committee')
+    case 'squad':
     case 'custom':
-      return terms.squadLabel
-    default:
       return terms.squadLabel
   }
 }
@@ -156,7 +154,7 @@ export function departmentAccentBarClass(token: PelagoDepartmentAccent): string 
       return 'bg-ztc-chart-5'
     case 'muted':
       return 'bg-muted-foreground/50'
-    default:
+    case 'primary':
       return 'bg-primary'
   }
 }

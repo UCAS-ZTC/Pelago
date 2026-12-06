@@ -34,6 +34,7 @@ import {
   type PelagoModelTier
 } from '../../../../../../shared/ztc-bots/pelago-model-registry-schema'
 import {
+  parsePelagoBillingPatch,
   pelagoBillingLabel,
   pelagoSpecialtyLabel,
   pelagoTierLabel
@@ -70,6 +71,7 @@ function CustomRuleForm({
   const [quotaWeight, setQuotaWeight] = useState('1')
   const [inputUsd, setInputUsd] = useState('')
   const [outputUsd, setOutputUsd] = useState('')
+  const [billingError, setBillingError] = useState<string | null>(null)
   const [note, setNote] = useState('')
 
   const trimmedModel = modelPattern.trim()
@@ -94,31 +96,28 @@ function CustomRuleForm({
     )
   }
 
+  const onBillingInput =
+    (setter: (v: string) => void) => (e: React.ChangeEvent<HTMLInputElement>) => {
+      setter(e.target.value)
+      setBillingError(null)
+    }
+
   const handleSave = async (): Promise<void> => {
     if (!isValid || busy) {
       return
     }
-    const parsedWeight = Number.parseFloat(quotaWeight)
-    const inNum = Number.parseFloat(inputUsd)
-    const outNum = Number.parseFloat(outputUsd)
+    const parsedBilling = parsePelagoBillingPatch(t, billingKind, quotaWeight, inputUsd, outputUsd)
+    if (!parsedBilling.ok) {
+      setBillingError(parsedBilling.error)
+      return
+    }
+    setBillingError(null)
     const ok = await onSubmit({
       pattern: fullPattern,
       matchKind,
       tier,
       specialties,
-      billingKind,
-      ...(billingKind === 'subscription' && Number.isFinite(parsedWeight)
-        ? { quotaWeight: Math.max(0, Math.min(50, parsedWeight)) }
-        : billingKind === 'local'
-          ? { quotaWeight: 0 }
-          : {}),
-      ...(billingKind === 'api' &&
-      Number.isFinite(inNum) &&
-      inNum >= 0 &&
-      Number.isFinite(outNum) &&
-      outNum >= 0
-        ? { pricingOverride: { inputPer1MUsd: inNum, outputPer1MUsd: outNum } }
-        : {}),
+      ...parsedBilling.patch,
       note: note.trim() || null
     })
     if (ok) {
@@ -238,7 +237,10 @@ function CustomRuleForm({
             <Select
               disabled={busy}
               value={billingKind}
-              onValueChange={(value) => setBillingKind(value as PelagoBillingKind)}
+              onValueChange={(value) => {
+                setBillingKind(value as PelagoBillingKind)
+                setBillingError(null)
+              }}
             >
               <SelectTrigger id={`${idPrefix}-billing`} size="sm" className="w-full">
                 <SelectValue />
@@ -267,7 +269,8 @@ function CustomRuleForm({
               max="50"
               step="0.25"
               value={quotaWeight}
-              onChange={(event) => setQuotaWeight(event.target.value)}
+              aria-invalid={billingError !== null}
+              onChange={onBillingInput(setQuotaWeight)}
             />
           </div>
         ) : null}
@@ -286,7 +289,8 @@ function CustomRuleForm({
                 max="10000"
                 step="0.01"
                 value={inputUsd}
-                onChange={(event) => setInputUsd(event.target.value)}
+                aria-invalid={billingError !== null}
+                onChange={onBillingInput(setInputUsd)}
               />
             </div>
             <div className="space-y-1">
@@ -301,10 +305,19 @@ function CustomRuleForm({
                 max="10000"
                 step="0.01"
                 value={outputUsd}
-                onChange={(event) => setOutputUsd(event.target.value)}
+                aria-invalid={billingError !== null}
+                onChange={onBillingInput(setOutputUsd)}
               />
             </div>
           </div>
+        ) : null}
+        {billingError ? (
+          <p
+            role="alert"
+            className="text-3xs text-[color-mix(in_srgb,var(--destructive)_82%,var(--foreground))]"
+          >
+            {billingError}
+          </p>
         ) : null}
 
         <div className="space-y-1.5">

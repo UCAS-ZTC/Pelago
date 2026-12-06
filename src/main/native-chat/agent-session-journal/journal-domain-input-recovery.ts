@@ -204,7 +204,8 @@ function holdUnsent(
               : { kind: attempt.admission.sourceKind }
         },
         attempt.admission.body ??
-          readJournalDomainSubmissionBody(db, target, submission.clientMessageId)
+          readJournalDomainSubmissionBody(db, target, submission.clientMessageId),
+        hold.cause === 'chatClosed' && hold.keepAllMessages === true
       )
       const step = journalDomainInputCommit(result.cursor, undefined)
       if (body && !journalDomainQueueRow(db, target, submission.clientMessageId)) {

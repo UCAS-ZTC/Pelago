@@ -19,7 +19,11 @@ import {
   type PelagoModelCatalogEntry,
   type PelagoModelPricing
 } from '../../../../../../shared/ztc-bots/pelago-model-registry-schema'
-import { formatBillingCompact, pelagoBillingLabel } from './pelago-model-registry-labels'
+import {
+  formatBillingCompact,
+  parsePelagoBillingPatch,
+  pelagoBillingLabel
+} from './pelago-model-registry-labels'
 
 type BillingPatch = {
   billingKind?: PelagoBillingKind
@@ -52,44 +56,12 @@ function BillingForm({
     if (readOnly) {
       return
     }
-    if (billingKind === 'subscription') {
-      const parsedWeight = Number.parseFloat(quotaWeight)
-      if (!Number.isFinite(parsedWeight) || parsedWeight < 0 || parsedWeight > 50) {
-        setBillingError(
-          t('ztc.modelRegistry.billing.invalidWeight', 'Enter a quota weight between 0 and 50.')
-        )
-        return
-      }
-      onSave({ billingKind, quotaWeight: parsedWeight })
-    } else if (billingKind === 'api') {
-      const inTrim = inputUsd.trim()
-      const outTrim = outputUsd.trim()
-      if (!inTrim && !outTrim) {
-        onSave({ billingKind, pricingOverride: null })
-      } else {
-        const inNum = Number.parseFloat(inTrim)
-        const outNum = Number.parseFloat(outTrim)
-        if (
-          !Number.isFinite(inNum) ||
-          inNum < 0 ||
-          inNum > 10_000 ||
-          !Number.isFinite(outNum) ||
-          outNum < 0 ||
-          outNum > 10_000
-        ) {
-          setBillingError(
-            t(
-              'ztc.modelRegistry.billing.invalidPrice',
-              'Enter both input & output prices (0–10000).'
-            )
-          )
-          return
-        }
-        onSave({ billingKind, pricingOverride: { inputPer1MUsd: inNum, outputPer1MUsd: outNum } })
-      }
-    } else {
-      onSave({ billingKind, quotaWeight: 0, pricingOverride: null })
+    const parsed = parsePelagoBillingPatch(t, billingKind, quotaWeight, inputUsd, outputUsd)
+    if (!parsed.ok) {
+      setBillingError(parsed.error)
+      return
     }
+    onSave(parsed.patch)
     onClose()
   }
 

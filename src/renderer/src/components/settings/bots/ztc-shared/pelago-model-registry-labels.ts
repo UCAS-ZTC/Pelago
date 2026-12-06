@@ -4,6 +4,7 @@ import type {
   PelagoBillingKind,
   PelagoModelCatalogEntry,
   PelagoModelHealthStatus,
+  PelagoModelPricing,
   PelagoModelSpecialty,
   PelagoModelTier,
   PelagoRoutingMode
@@ -157,4 +158,71 @@ export function pelagoTierActiveClass(tier: PelagoModelTier): string {
     case 'excluded':
       return 'bg-destructive/8 text-[color-mix(in_srgb,var(--destructive)_78%,var(--foreground))] border-destructive/30 font-medium'
   }
+}
+
+export type PelagoBillingPatchResult =
+  | {
+      ok: true
+      patch: {
+        billingKind: PelagoBillingKind
+        quotaWeight?: number
+        pricingOverride?: PelagoModelPricing | null
+      }
+    }
+  | { ok: false; error: string }
+
+/** Strictly validates subscription quotaWeight (0..50) or API pricing (both empty or both 0..10000). */
+export function parsePelagoBillingPatch(
+  t: Translate,
+  billingKind: PelagoBillingKind,
+  quotaWeight: string,
+  inputUsd: string,
+  outputUsd: string
+): PelagoBillingPatchResult {
+  if (billingKind === 'subscription') {
+    const trimmed = quotaWeight.trim()
+    const parsedWeight = Number(trimmed)
+    if (!trimmed || !Number.isFinite(parsedWeight) || parsedWeight < 0 || parsedWeight > 50) {
+      return {
+        ok: false,
+        error: t(
+          'ztc.modelRegistry.billing.invalidWeight',
+          'Enter a quota weight between 0 and 50.'
+        )
+      }
+    }
+    return { ok: true, patch: { billingKind, quotaWeight: parsedWeight } }
+  }
+  if (billingKind === 'api') {
+    const inTrim = inputUsd.trim()
+    const outTrim = outputUsd.trim()
+    if (!inTrim && !outTrim) {
+      return { ok: true, patch: { billingKind, pricingOverride: null } }
+    }
+    const inNum = Number(inTrim)
+    const outNum = Number(outTrim)
+    if (
+      !inTrim ||
+      !outTrim ||
+      !Number.isFinite(inNum) ||
+      inNum < 0 ||
+      inNum > 10_000 ||
+      !Number.isFinite(outNum) ||
+      outNum < 0 ||
+      outNum > 10_000
+    ) {
+      return {
+        ok: false,
+        error: t(
+          'ztc.modelRegistry.billing.invalidPrice',
+          'Enter both input & output prices (0–10000).'
+        )
+      }
+    }
+    return {
+      ok: true,
+      patch: { billingKind, pricingOverride: { inputPer1MUsd: inNum, outputPer1MUsd: outNum } }
+    }
+  }
+  return { ok: true, patch: { billingKind, quotaWeight: 0, pricingOverride: null } }
 }

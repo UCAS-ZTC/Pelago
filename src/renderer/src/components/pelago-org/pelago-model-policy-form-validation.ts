@@ -101,13 +101,23 @@ export function buildValidatedModelPolicyPayload(
     }
   }
   const prev = input.initialPolicy
+  const prevWeeklySoft = prev?.budget?.weeklySoftUsd
+  const preservedWeeklySoft =
+    prevWeeklySoft !== undefined && (wHard.value === undefined || prevWeeklySoft <= wHard.value)
+      ? prevWeeklySoft
+      : wHard.value !== undefined && prevWeeklySoft !== undefined
+        ? wHard.value
+        : undefined
+  const prevQuotaSoft = prev?.budget?.dailySoftQuotaUnits
+  const preservedQuotaSoft =
+    prevQuotaSoft !== undefined && (qHard.value === undefined || prevQuotaSoft <= qHard.value)
+      ? prevQuotaSoft
+      : qHard.value !== undefined && prevQuotaSoft !== undefined
+        ? qHard.value
+        : undefined
   const budget: PelagoModelBudget = {
-    ...(prev?.budget?.weeklySoftUsd !== undefined
-      ? { weeklySoftUsd: prev.budget.weeklySoftUsd }
-      : {}),
-    ...(prev?.budget?.dailySoftQuotaUnits !== undefined
-      ? { dailySoftQuotaUnits: prev.budget.dailySoftQuotaUnits }
-      : {}),
+    ...(preservedWeeklySoft !== undefined ? { weeklySoftUsd: preservedWeeklySoft } : {}),
+    ...(preservedQuotaSoft !== undefined ? { dailySoftQuotaUnits: preservedQuotaSoft } : {}),
     ...(dSoft.value !== undefined ? { dailySoftUsd: dSoft.value } : {}),
     ...(dHard.value !== undefined ? { dailyHardUsd: dHard.value } : {}),
     ...(wHard.value !== undefined ? { weeklyHardUsd: wHard.value } : {}),

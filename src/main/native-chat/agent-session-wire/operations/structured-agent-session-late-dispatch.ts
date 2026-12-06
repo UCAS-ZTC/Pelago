@@ -108,12 +108,13 @@ export async function settleStructuredAgentSessionLateDispatch(
                 fence: record.lease.runtimeFence
               }).catch(() => undefined)
             }
+            // Clear handoff ONLY on accepted settlement so rejected/unrun sends keep context for retry.
+            await context.deps.store.updateRecord(input.sessionId, {
+              kind: 'clear-provider-handoff',
+              expectedSwitchFence: record.providerSwitchedAtFence ?? null,
+              now: context.now()
+            })
           }
-          await context.deps.store.updateRecord(input.sessionId, {
-            kind: 'clear-provider-handoff',
-            expectedSwitchFence: record.providerSwitchedAtFence ?? null,
-            now: context.now()
-          })
         }
       }
     )

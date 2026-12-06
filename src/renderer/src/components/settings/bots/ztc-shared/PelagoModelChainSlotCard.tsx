@@ -230,7 +230,7 @@ export function PelagoModelChainSlotCard({
               <div className="scrollbar-sleek max-h-52 overflow-y-auto">
                 {filteredAvailable.length === 0 ? (
                   <p className="px-2 py-3 text-center text-3xs text-muted-foreground">
-                    {t('ztc.modelRegistry.emptyTable', 'No models match.')}
+                    {t('ztc.modelRegistry.slot.emptySearch', 'No models match.')}
                   </p>
                 ) : (
                   filteredAvailable.map((entry) => (

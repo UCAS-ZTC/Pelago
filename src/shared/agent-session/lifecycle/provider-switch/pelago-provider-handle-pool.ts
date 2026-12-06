@@ -79,16 +79,28 @@ export type AgentSessionPooledProviderHandle = {
 const MAX_DIR_LENGTH = 4096
 const MAX_EPOCH_LENGTH = 256
 
+const MAX_ROUTING_TOKEN_LEN = 64
+
+// Open bounded string checks prevent newer future values from quarantining records into `unreadableRecords`.
+function isBoundedRoutingToken(value: unknown): boolean {
+  return (
+    typeof value === 'string' &&
+    value.length > 0 &&
+    value.length <= MAX_ROUTING_TOKEN_LEN &&
+    !/\p{Cc}/u.test(value)
+  )
+}
+
 export function isPelagoRoutingSource(value: unknown): value is PelagoRoutingSource {
-  return typeof value === 'string' && (PELAGO_ROUTING_SOURCES as readonly string[]).includes(value)
+  return isBoundedRoutingToken(value)
 }
 
 export function isPelagoRoutingTier(value: unknown): value is PelagoRoutingTier {
-  return typeof value === 'string' && (PELAGO_ROUTING_TIERS as readonly string[]).includes(value)
+  return isBoundedRoutingToken(value)
 }
 
 export function isPelagoHandoffMode(value: unknown): value is PelagoHandoffMode {
-  return typeof value === 'string' && (PELAGO_HANDOFF_MODES as readonly string[]).includes(value)
+  return isBoundedRoutingToken(value)
 }
 
 export function isAgentSessionPooledProviderHandle(
@@ -131,12 +143,19 @@ export function isAgentSessionPooledProviderHandle(
   )
 }
 
+const MAX_READABLE_POOL_ENTRIES = 16
+
+function normalizeLaunchDirForCompare(dir: string | undefined): string {
+  const raw = (dir ?? '').trim().replaceAll('\\', '/').replace(/\/+$/, '')
+  return /^[a-z]:/i.test(raw) ? raw.toLowerCase() : raw
+}
+
 export function isAgentSessionProviderHandlePool(
   value: unknown
 ): value is AgentSessionPooledProviderHandle[] {
   return (
     Array.isArray(value) &&
-    value.length <= PELAGO_PROVIDER_HANDLE_POOL_MAX &&
+    value.length <= MAX_READABLE_POOL_ENTRIES &&
     value.every((entry) => isAgentSessionPooledProviderHandle(entry))
   )
 }
@@ -179,7 +198,8 @@ export function takeMatchingPooledProviderHandle(
     (entry) =>
       entry.provider === target.provider &&
       entry.lastSyncedAt.epoch === target.epoch &&
-      (entry.launchDirectory ?? '') === (target.launchDirectory ?? '') &&
+      normalizeLaunchDirForCompare(entry.launchDirectory) ===
+        normalizeLaunchDirForCompare(target.launchDirectory) &&
       agentSessionAccountHomesEqual(entry.accountHome, target.accountHome) &&
       !isPooledHandleInvalidatedByClear(entry, target.activeBoundary) &&
       (target.minClearedSequence === undefined ||

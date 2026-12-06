@@ -1,8 +1,5 @@
 // RPC methods for Pelago Org Tree, Bot self-configuration of subordinates, Approval Proposals, and Audit Rollback.
-import {
-  ancestorDepartmentsOf,
-  buildDepartmentTreeNodes
-} from '../../../../shared/ztc-bots/pelago-department-tree'
+import { buildDepartmentTreeNodes } from '../../../../shared/ztc-bots/pelago-department-tree'
 import {
   PelagoAuditRollbackParams,
   PelagoOrgAssignParams,
@@ -18,6 +15,11 @@ import {
 import { validateBotOrgAssignment } from '../../../../shared/ztc-bots/pelago-org-tree-validation'
 import { syncAffectedPelagoDepartmentChannels } from '../../../bots/pelago-org/pelago-department-channel-sync'
 import { buildBotOrgRecord } from '../../../bots/pelago-org/pelago-department-mutations'
+import {
+  effectiveDepartmentIdForBot,
+  hasInheritBreakInDepartmentLineage,
+  hasPolicyInDepartmentLineage
+} from '../../../bots/pelago-org/pelago-department-policy-guard'
 import {
   applyApprovedPelagoProposal,
   rollbackPelagoAuditRecord
@@ -110,17 +112,14 @@ export const PELAGO_ORG_METHODS = [
         throw new InvalidArgumentError(check.message)
       }
 
-      // Promoting to chief, altering explicit authority, or leaving a department with a modelPolicy is Owner-only.
-      const prevDeptHasPolicy = Boolean(
-        prevOrg.departmentId &&
-        prevOrg.departmentId !== nextOrg.departmentId &&
-        (departments.find((d) => d.deptId === prevOrg.departmentId)?.modelPolicy ||
-          ancestorDepartmentsOf(departments, prevOrg.departmentId).some((a) =>
-            Boolean(a.modelPolicy)
-          ))
-      )
+      // Promoting to chief, altering explicit authority, or crossing a policy-governed dept boundary is Owner-only.
+      const currentEffectiveDept = effectiveDepartmentIdForBot(departments, target)
+      const deptPolicyBoundaryCrossed =
+        currentEffectiveDept !== nextOrg.departmentId &&
+        (hasPolicyInDepartmentLineage(departments, currentEffectiveDept) ||
+          hasInheritBreakInDepartmentLineage(departments, nextOrg.departmentId))
       const touchesPrivilegePolicy =
-        params.role === 'chief' || params.authority !== undefined || prevDeptHasPolicy
+        params.role === 'chief' || params.authority !== undefined || deptPolicyBoundaryCrossed
       const touchesDepartment =
         (params.departmentId !== undefined && params.departmentId !== prevOrg.departmentId) ||
         (params.department !== undefined && (params.department || null) !== prevOrg.department)

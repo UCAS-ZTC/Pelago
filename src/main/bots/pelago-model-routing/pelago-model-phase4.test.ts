@@ -1,11 +1,22 @@
 // Invariant tests for Pelago Phase 4: SQLite ledger, FinOps aggregation, budget guardrails,
 // Tier 3 rolling semantic checkpoints (12s timeout fallback + redaction + cache), and quota failover.
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import {
+  isPelagoRoutingSource,
+  takeMatchingPooledProviderHandle
+} from '../../../shared/agent-session/lifecycle/provider-switch/pelago-provider-handle-pool'
+import { encodePersistedAgentSessionProviderHandleChain } from '../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
+import { BotSchema } from '../../../shared/bots/bot-record-schemas'
 import {
   CORRUPT_MODEL_POLICY_FAIL_CLOSED,
   resolveEffectiveModelPolicy
 } from '../../../shared/ztc-bots/pelago-model-policy-resolution'
+import { classifyModelBuiltin } from '../../../shared/ztc-bots/pelago-model-registry-defaults'
 import { PelagoModelBudgetSchema } from '../../../shared/ztc-bots/pelago-model-registry-schema'
+import { redactRescuedTokens } from '../pelago-bot-rescued-context-store'
 import {
   formatCheckpointForHandoff,
   parseCheckpointSummaryJson,
@@ -18,7 +29,9 @@ import {
   isBotBudgetHardLocked
 } from './pelago-model-budget'
 import { PelagoModelLedgerStore } from './pelago-model-ledger-store'
+import { MODEL_POLICY_FILENAME, readCompanyModelPolicyStrict } from './pelago-model-registry-store'
 import { resolveModelRoute } from './pelago-model-router'
+import { ztcSharedBotsFolder } from '../ztc-shared/ztc-shared-bot-store'
 import {
   canTriggerQuotaFailover,
   isRateLimitFailureText,
@@ -473,5 +486,91 @@ describe('Phase 4 Pro-audit security & FinOps invariants', () => {
       ledger
     })
     expect(res?.summary.modifiedFiles.slice(0, 2)).toEqual(['MEMORY.md', 'src/real.ts'])
+  })
+
+  it('enforces final audit classification, fail-closed schema, handle pool & strict policy invariants', async () => {
+    expect(classifyModelBuiltin('codex', 'gpt-5.4-mini').tier).toBe('economy')
+    expect(classifyModelBuiltin('codex', 'gpt-5.4-nano').tier).toBe('economy')
+    expect(classifyModelBuiltin('grok', 'grok-4-fast').tier).toBe('economy')
+    expect(classifyModelBuiltin('codex', 'gpt-5.4').tier).toBe('frontier')
+
+    const parsedBot = BotSchema.parse({
+      id: 'b-corrupt',
+      hostId: 'local',
+      name: 'Bot',
+      slug: 'bot',
+      agent: 'claude',
+      folder: 'bot-home',
+      folderWorkspaceId: 'ws-1',
+      avatar: 'bot',
+      paused: false,
+      notifications: { needsPermission: true, taskComplete: true, couldNotFinish: true },
+      members: [],
+      slack: { appId: 'A1', teamId: 'T1' },
+      homeSessionId: 's-1',
+      createdAt: 1,
+      updatedAt: 1,
+      modelPolicy: { routingMode: 'invalid-mode' }
+    })
+    expect(parsedBot.modelPolicy).toEqual(CORRUPT_MODEL_POLICY_FAIL_CLOSED)
+
+    const economyDefault = computeUsageEventCost({
+      agent: 'claude',
+      overrides: [],
+      inputTokens: 1_000_000,
+      outputTokens: 0,
+      tierOverride: 'economy'
+    })
+    expect(economyDefault.tier).toBe('economy')
+    expect(economyDefault.quotaWeight).toBe(0.5)
+    expect(economyDefault.costUsd).toBeLessThan(1)
+
+    expect(isPelagoRoutingSource('future-source-v2')).toBe(true)
+    expect(isPelagoRoutingSource('bad\nctrl')).toBe(false)
+
+    const ocHome = { variable: 'CLAUDE_CONFIG_DIR' as const, path: '/home/a/.claude' }
+    const pooledHit = takeMatchingPooledProviderHandle(
+      [
+        {
+          provider: 'opencode',
+          accountHome: ocHome,
+          handleChain: encodePersistedAgentSessionProviderHandleChain([
+            {
+              linkId: 'lnk-1',
+              origin: 'created',
+              handle: { transport: 'acp', agent: 'opencode', nativeId: 'oc-1' },
+              mintedAtFence: 1,
+              observedAt: 1
+            }
+          ]),
+          lastSyncedAt: { epoch: 'root', sequence: 10 },
+          launchDirectory: 'D:\\Repo\\App\\',
+          savedAt: 1
+        }
+      ],
+      {
+        provider: 'opencode',
+        accountHome: ocHome,
+        epoch: 'root',
+        launchDirectory: 'd:/Repo/App'
+      }
+    )
+    expect(pooledHit?.matched.lastSyncedAt.sequence).toBe(10)
+
+    const fakeAws = ['ASIA', '1234567890ABCDEF'].join('')
+    const fakeSlackApp = ['xapp', '1', 'A0123456789', 'abcdef1234567890'].join('-')
+    const redacted = redactRescuedTokens(`aws=${fakeAws} slack=${fakeSlackApp}`)
+    expect(redacted).not.toContain(fakeAws)
+    expect(redacted).not.toContain(fakeSlackApp)
+
+    const tempRoot = mkdtempSync(join(tmpdir(), 'pelago-policy-strict-'))
+    try {
+      const sharedDir = ztcSharedBotsFolder(tempRoot)
+      mkdirSync(sharedDir, { recursive: true })
+      writeFileSync(join(sharedDir, MODEL_POLICY_FILENAME), '{corrupt json', 'utf8')
+      await expect(readCompanyModelPolicyStrict(tempRoot)).rejects.toThrow()
+    } finally {
+      rmSync(tempRoot, { recursive: true, force: true })
+    }
   })
 })

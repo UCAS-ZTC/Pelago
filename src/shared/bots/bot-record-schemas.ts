@@ -14,6 +14,7 @@ import { BotStoredOutfitSchema } from './bot-avatar-outfit'
 import { BOT_AGENT_SUCCESSORS, BOT_RETIRED_AGENTS, isBotRetiredAgent } from './bot-retired-agents'
 import { ZtcBotDisabledHostMcpIdsSchema } from '../ztc-bots/ztc-bot-shared-defaults'
 import { PelagoBotOrgSchema } from '../ztc-bots/pelago-org-schema'
+import { CORRUPT_MODEL_POLICY_FAIL_CLOSED } from '../ztc-bots/pelago-model-policy-resolution'
 import { PelagoModelPolicySchema } from '../ztc-bots/pelago-model-registry-schema'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
 
@@ -148,8 +149,8 @@ export const BotSchema = lazyZodSchema(() =>
     launch: BotLaunchSchema.optional().catch(undefined),
     /** Per-agent saved model/options so switching away and back restores prior choices seamlessly. */
     launchByAgent: z.partialRecord(z.enum(BOT_AGENTS), BotLaunchSchema).optional().catch(undefined),
-    /** Optional per-bot model toolbox & autonomous routing policy override (inherits dept -> company). */
-    modelPolicy: PelagoModelPolicySchema.optional().catch(undefined),
+    /** Optional per-bot model toolbox & autonomous routing policy override (fails closed if corrupt). */
+    modelPolicy: PelagoModelPolicySchema.optional().catch(() => CORRUPT_MODEL_POLICY_FAIL_CLOSED),
     notifications: BotNotificationsSchema,
     members: z.array(BotMemberSchema).max(BOT_MAX_MEMBERS),
     /** The first of slackApps, kept for readers that know one workspace (older Orcas, the phone). */

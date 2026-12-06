@@ -15,7 +15,11 @@ export type UnsentSendHold =
   /** Accepted by an earlier process. */
   | { cause: 'hostRestarted' }
   /** Restrict settlement when only part of a close completed. */
-  | { cause: 'chatClosed'; which?: (submission: AgentJournalSubmission) => boolean }
+  | {
+      cause: 'chatClosed'
+      which?: (submission: AgentJournalSubmission) => boolean
+      keepAllMessages?: boolean
+    }
 
 type UnsentSendSelection = {
   hold: UnsentSendHold
@@ -45,18 +49,23 @@ export function journalUnsentSendBatch(
       submission,
       body: unsentSendKeptAsCard(
         submission,
-        journal.itemBody(agentJournalSubmissionKey(submission.clientMessageId))
+        journal.itemBody(agentJournalSubmissionKey(submission.clientMessageId)),
+        input.hold.cause === 'chatClosed' && input.hold.keepAllMessages === true
       )
     }))
 }
 
-/** A linked attempt returns its own row; host-derived work is not replayed after restart. */
+/** A linked attempt returns its own row; host-derived work is not replayed after restart unless `keepAllMessages`. */
 export function unsentSendKeptAsCard(
   submission: Pick<AgentJournalSubmission, 'queuedMessageId' | 'source' | 'origin'>,
-  body: AgentJournalItemBody | null
+  body: AgentJournalItemBody | null,
+  keepAllMessages = false
 ): AgentJournalMessageItem | null {
   if (submission.queuedMessageId !== undefined || body?.kind !== 'message') {
     return null
+  }
+  if (keepAllMessages) {
+    return body
   }
   const { source } = submission
   // Unknown source kinds must never default to personal sends.

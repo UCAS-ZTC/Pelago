@@ -15,7 +15,10 @@ import { isBotAgent } from '../../../shared/bot-types'
 import type { PelagoRoutableTier } from '../../../shared/ztc-bots/pelago-model-registry-schema'
 import { readJournalTurnOpenerRows } from '../../native-chat/agent-session-journal/journal-turn-opener-rows'
 import { isSubagentProducerLinkage } from '../../native-chat/agent-session-wire/journal-ingress/pelago-assistant-message-attribution'
-import { readRememberedTurnRouting } from '../../native-chat/agent-session-wire/journal-ingress/pelago-turn-routing-cache'
+import {
+  clearSessionTurnRouting,
+  readRememberedTurnRouting
+} from '../../native-chat/agent-session-wire/journal-ingress/pelago-turn-routing-cache'
 import type { StructuredAgentSessionRequestFailure } from '../../native-chat/agent-session-wire/observations/structured-agent-session-request-failures'
 import type { TurnEndedVerdict } from '../../native-chat/agent-session-wire/structured-agent-session-turn-context'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
@@ -166,6 +169,7 @@ export function recordAndHandleBotTurnEnd(
       const resolvedModel = stats.model ?? record?.options?.model
       const fence = record?.lease?.runtimeFence ?? 0
       const cachedTier = readRememberedTurnRouting(sessionId, fence, resolvedAgent)?.tier
+      clearSessionTurnRouting(sessionId, fence)
       const resolvedTier = stats.tier ?? (isRoutableTier(cachedTier) ? cachedTier : undefined)
 
       if (
