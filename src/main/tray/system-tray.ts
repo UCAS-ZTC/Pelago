@@ -59,9 +59,9 @@ let nativeThemeUpdatedListener: (() => void) | null = null
 // Per-worktree tooltips distinguish concurrent dev instances.
 function baseTooltip(): string {
   if (!devIndicator) {
-    return 'Orca'
+    return 'Pelago'
   }
-  return devIndicator.label ? `Orca DEV (${devIndicator.label})` : 'Orca DEV'
+  return devIndicator.label ? `Pelago DEV (${devIndicator.label})` : 'Pelago DEV'
 }
 
 // Downscale the app image for Windows' 16px notification-area slot.
@@ -95,7 +95,7 @@ function applyTrayImage(): void {
         tray.setToolTip(
           devIndicator
             ? `${baseTooltip()} - ${translateMain('tray.activityWaitingSuffix', 'activity waiting')}`
-            : translateMain('tray.activityWaiting', 'Orca - activity waiting')
+            : translateMain('tray.activityWaiting', 'Pelago - activity waiting')
         )
         return
       } catch (error) {
@@ -273,7 +273,7 @@ function buildTrayMenu(opts: SystemTrayOptions): TrayMenuItem[] {
       : []),
     {
       id: 'open',
-      label: translateMain('tray.openOrca', 'Open Orca'),
+      label: translateMain('tray.openOrca', 'Open Pelago'),
       click: safeMenuAction(() => opts.onOpen())
     },
     { type: 'separator' },

@@ -1,4 +1,5 @@
 import '../assets/main.css'
+import '../assets/pelago-theme.css'
 
 import ReactDOM from 'react-dom/client'
 import { getDefaultSettings } from '../../../shared/orca-profiles/constants'

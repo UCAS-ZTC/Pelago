@@ -1,0 +1,68 @@
+{
+  "ztc": {
+    "brand": {
+      "name": "Pelago"
+    }
+  },
+  "auto": {
+    "App": {
+      "5096cbbc86": "Pelago"
+    },
+    "components": {
+      "onboarding": {
+        "OnboardingFlow": {
+          "277ba45540": "Pelago onboarding",
+          "a249f81538": "Pelago",
+          "1b5e182e9f": "Welcome to Pelago",
+          "ff92d15436": "Pelago will notify you when AI employees finish or need help."
+        }
+      },
+      "sidebar": {
+        "SidebarSettingsHelpMenu": {
+          "ad3d3ed7f1": "Restart Pelago"
+        }
+      },
+      "settings": {
+        "AppearancePane": {
+          "b707773a0d": "When enabled, closing the window keeps Pelago running in the system tray instead of quitting."
+        },
+        "orcaAccount": {
+          "account": "Pelago account",
+          "unavailable": "Cloud sign-in is unavailable in this build.",
+          "signedOut": "Sign in to extend Pelago with optional cloud features, including Artifacts and Cloud Relay.",
+          "signIn": "Sign in to cloud",
+          "managed": "Your team manages some workspace settings.",
+          "reportingDisclosure": "The Devices view shows your app version, release channel, device name, platform, update status, required plugins that couldn’t install, and when the device last reported.",
+          "artifactsDescription": "Publish HTML and Markdown files, then manage every shared link from Pelago.",
+          "relayTitle": "Cloud Relay",
+          "relayDescription": "Connect your mobile companion app (Orca Mobile compatible) to this desktop across cellular or any Wi-Fi."
+        }
+      }
+    }
+  },
+  "components": {
+    "onboarding": {
+      "flow": {
+        "agentTerminal": {
+          "subtitle": "Pelago works with every CLI agent. Choose the one your team will reach for most."
+        }
+      }
+    }
+  },
+  "settings": {
+    "general": {
+      "about": {
+        "version": "Pelago v{{version}}"
+      }
+    },
+    "appearance": {
+      "menuBarIcon": {
+        "description": "Keep a Pelago shortcut and activity indicator in the macOS menu bar."
+      }
+    }
+  },
+  "tray": {
+    "openOrca": "Open Pelago",
+    "activityWaiting": "Pelago - activity waiting"
+  }
+}

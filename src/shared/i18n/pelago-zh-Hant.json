@@ -36,6 +36,9 @@
       "worktreeCardStyle": {
         "prFocused": "PR 聚焦",
         "minimal": "極簡"
+      },
+      "menuBarIcon": {
+        "description": "在 macOS 選單列保留 Pelago 快捷入口與活動狀態指示。"
       }
     },
     "browser": {
@@ -89,11 +92,20 @@
         "orcaAccount": {
           "title": "雲端帳戶",
           "description": "即時分享工作成果，並隨時隨地透過手機伴侶連線桌面端",
-          "account": "Pelago 帳戶"
+          "account": "Pelago 帳號",
+          "unavailable": "目前建置未啟用雲端帳號登入。",
+          "signedOut": "登入雲端帳號以啟用可選的雲端服務，包括產出物分享與外網中繼（Cloud Relay）。",
+          "signIn": "登入雲端帳號",
+          "managed": "你的團隊正在統一管理部分工作區設定。",
+          "reportingDisclosure": "「裝置」檢視會顯示應用版本、發佈通道、裝置名稱、平台、更新狀態、未能安裝的必要外掛及上次上報時間。",
+          "artifactsDescription": "發佈 HTML 與 Markdown 檔案，並在 Pelago 中統一管理所有分享連結。",
+          "relayTitle": "雲端中繼（Cloud Relay）",
+          "relayDescription": "透過行動網路或任意 Wi-Fi 將行動端 App（相容 Orca Mobile）連線至本機桌面端。"
         },
         "AppearancePane": {
           "d2b4ddbea0": "顯示手機伴侶按鈕",
-          "61d842eca0": "在側欄顯示手機伴侶快捷入口（也可隨時從底部「裝置與遠端」開啟）"
+          "61d842eca0": "在側欄顯示手機伴侶快捷入口（也可隨時從底部「裝置與遠端」開啟）",
+          "b707773a0d": "啟用後，關閉視窗會讓 Pelago 保持在系統匣背景執行，而不會直接結束。"
         },
         "Settings": {
           "7686cb5c36": "將此瀏覽器連線到已儲存的 Pelago 伺服器",
@@ -190,6 +202,14 @@
       "artifacts": {
         "ArtifactsPage": {
           "deleted_other": "已刪除 {{count}} 個產出物"
+        }
+      },
+      "onboarding": {
+        "OnboardingFlow": {
+          "277ba45540": "Pelago 新手引導",
+          "a249f81538": "Pelago",
+          "1b5e182e9f": "歡迎使用 Pelago",
+          "ff92d15436": "當 AI 員工完成任務或需要你拍板時，Pelago 會及時通知你。"
         }
       }
     },
@@ -1783,6 +1803,10 @@
       "errSoftGtHard": "日提醒閾值不能高於日鎖定上限。",
       "errDailyGtWeekly": "日鎖定上限不能高於週鎖定上限。",
       "clearFailed": "無法清除模型策略覆蓋。"
+    },
+    "landing": {
+      "openCommandCenter": "前往總控台",
+      "githubLink": "在 GitHub 檢視 Pelago"
     }
   },
   "browser": {
@@ -1892,6 +1916,17 @@
         "pendingNextTurn": "下一則訊息將切換至 {{agent}}",
         "failed": "無法切換模型代理"
       }
+    },
+    "onboarding": {
+      "flow": {
+        "agentTerminal": {
+          "subtitle": "Pelago 支援多種主流 CLI 代理，請選擇你的團隊最常用的預設引擎。"
+        }
+      }
     }
+  },
+  "tray": {
+    "openOrca": "開啟 Pelago",
+    "activityWaiting": "Pelago - 有待處理動態"
   }
 }

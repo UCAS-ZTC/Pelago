@@ -78,6 +78,7 @@ const orcaI18n = createOrcaI18n({
 })
 
 export const i18n = orcaI18n.i18n
+applyPelagoLocaleOverlay(i18n, i18n.language || 'en')
 
 // Plugin packs can replace translations without changing the active language.
 i18n.store.on('added', advanceTranslationResourceVersion)
