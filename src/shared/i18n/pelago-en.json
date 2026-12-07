@@ -166,7 +166,8 @@
         "move": "Move to Pelago",
         "moveAll": "Move all to Pelago",
         "moved": "Moved {{name}} to Pelago",
-        "movedMany_other": "Moved {{count}} servers to Pelago"
+        "movedMany_other": "Moved {{count}} servers to Pelago",
+        "movedMany_one": "Moved {{count}} server into Pelago"
       },
       "move": {
         "allLine": "Pelago moves servers one at a time, stopping if one fails. For each server it reaches, it uses a new or existing entry on this host’s MCP server list and tries to remove eligible copies from the settings for {{agents}}. Before removing entries from a settings file, Pelago backs up that file.",
@@ -176,7 +177,9 @@
       },
       "toast": {
         "staleTerminalsRestartManual_other": "Restart them yourself to reconnect Pelago’s MCP servers.",
-        "staleTerminalsRestart_other": "Restart them to reconnect Pelago’s MCP servers."
+        "staleTerminalsRestart_other": "Restart them to reconnect Pelago’s MCP servers.",
+        "staleTerminalsRestartManual_one": "{{count}} open terminal still uses earlier settings; restart it so changes take effect.",
+        "staleTerminalsRestart_one": "Restart {{count}} open terminal so changes take effect."
       }
     }
   },
@@ -186,7 +189,15 @@
   },
   "bots": {
     "groups": {
-      "renameThreadNeedsHostUpdate": "Update Pelago on {{host}} to rename threads."
+      "renameThreadNeedsHostUpdate": "Update Pelago on {{host}} to rename threads.",
+      "composerPlaceholder": "Message channel, @ to mention teammates",
+      "startAConversationWithThisGroupMentionBots": "Start collaborating in this channel. Mention teammates with @name or @everyone",
+      "panel": {
+        "noMembers": "No members in this channel yet."
+      }
+    },
+    "chat": {
+      "mentionPlaceholder": "Message or instruct, @ to mention teammates or files, / for commands"
     }
   },
   "browser": {
@@ -292,7 +303,13 @@
       "channels": "Channels",
       "mobileShort": "Mobile",
       "moreAria": "Help and shell options",
-      "closeBackdrop": "Close sidebar"
+      "closeBackdrop": "Close sidebar",
+      "groupLeadership": "Leadership",
+      "groupUnassigned": "Unassigned",
+      "expandRail": "Expand company sidebar",
+      "collapseToRail": "Collapse to avatar rail",
+      "hideSidebar": "Hide sidebar",
+      "needsAttentionSr": "needs attention"
     },
     "topbar": {
       "toggleSidebar": "Toggle company sidebar",
@@ -313,7 +330,51 @@
       "workspace": "Workspace & Memory",
       "copyPathAria": "Copy workspace path",
       "spend7d": "7-Day Spend",
-      "noCalls7d": "No routed calls recorded in the last 7 days."
+      "noCalls7d": "No routed calls recorded in the last 7 days.",
+      "sessionMenuLabel": "Desk conversations",
+      "newSideChat": "New side chat",
+      "openTerminal": "Open terminal",
+      "newNote": "New Markdown note",
+      "channelMain": "Main channel",
+      "quickActions": "Quick actions",
+      "quickActionsTitle": "Capabilities",
+      "emptyCharterFallback": "Give {{name}} an instruction. Important context is remembered across conversations.",
+      "directTeam": "Direct reports:",
+      "mentionHint": "Insert @{{name}} in composer",
+      "starter": {
+        "delegateTitle": "Delegate team task",
+        "delegateDesc": "Break down a goal and coordinate the right teammates.",
+        "delegatePrompt": "Break down the following objective into clear subtasks, recommend owners from the team, and wait for my confirmation before dispatching: ",
+        "reviewMemoryTitle": "Review shared memory",
+        "reviewMemoryDesc": "Summarize recent decisions and open items to confirm.",
+        "reviewMemoryPrompt": "Review our recent shared memory and ongoing work, then summarize key conclusions, risks, and decisions waiting for me.",
+        "liveCardTitle": "Publish live card",
+        "liveCardDesc": "Turn verified progress into a visual briefing card.",
+        "planTitle": "Plan a task",
+        "planDesc": "Clarify scope, milestones, and deliverables first.",
+        "planPrompt": "Help me scope the following task into concrete steps, risks, and expected deliverables before we start executing: ",
+        "saveMemoryTitle": "Record convention",
+        "saveMemoryDesc": "Save a durable rule to team shared memory.",
+        "handoffTitle": "Team handoff",
+        "handoffDesc": "Package current context and @mention a teammate."
+      },
+      "tabOverview": "Profile",
+      "tabMemory": "Memory",
+      "tabWorkspace": "Files",
+      "reportingLine": "Reporting Line",
+      "reportsTo": "Reports to",
+      "department": "Department",
+      "managesLabel": "Direct reports",
+      "charterLabel": "Role Charter (SOUL.md)",
+      "noCharterYet": "No custom SOUL.md summary yet. Give instructions in chat or add a charter in Shared Brain.",
+      "memoryScope": "Shared Context",
+      "memoryScopeDept": "Inherits company-wide conventions and {{dept}} shared memory automatically across sessions.",
+      "memoryScopeCompany": "Inherits company-wide conventions and shared memory automatically across sessions.",
+      "sharedInstructions": "Instructions",
+      "workspaceDir": "Workspace Directory",
+      "hostLabel": "Host",
+      "relatedViews": "Related Views",
+      "channelThread": "Thread"
     },
     "whatsNew": {
       "pill": "What's new",
@@ -343,21 +404,35 @@
     },
     "settings": {
       "shellLayoutTitle": "Workspace shell layout",
-      "shellLayoutDesc": "Company Desk provides a unified 240px employee roster and single 44px top bar; Classic Rail restores the narrow icon rail.",
+      "shellLayoutDesc": "Company Desk provides a unified 256px employee roster (collapsible to a 64px avatar rail) and single 44px top bar; Classic Rail restores the narrow icon rail.",
       "shellCompanyDesk": "Company Desk",
-      "shellClassicRail": "Classic Rail"
+      "shellClassicRail": "Classic Rail",
+      "avatarStyleTitle": "Employee avatar style",
+      "avatarStyleDesc": "Show geometric theme-matched monograms or cartoon mascots. Custom uploaded photos always take priority.",
+      "avatarMonogram": "Monogram",
+      "avatarMascot": "Mascot",
+      "paletteTitle": "Built-in surface palette",
+      "paletteDesc": "Choose warm Archipelago surfaces or neutral Classic monochrome when no plugin theme is active.",
+      "paletteArchipelago": "Archipelago",
+      "paletteClassic": "Classic"
     },
     "cmdJ": {
       "statusBarAlwaysTitle": "Status Bar: Always Show Model Quotas",
-      "statusBarAlwaysDesc": "Keep the 24px bottom bar visible across all views to monitor remaining quotas for 12 AI providers.",
+      "statusBarAlwaysDesc": "Keep the configurable model quota bar (Dock, Floating Pill, or Compact Bar) visible across all views for 12 AI providers.",
       "statusBarProjectsTitle": "Status Bar: Show in Projects Only",
       "statusBarProjectsDesc": "Hide the bottom bar on Briefing, Employee Desk, and Org Chart; access quotas from the sidebar pill.",
       "statusBarHiddenTitle": "Status Bar: Hide (Use Sidebar Quotas Pill)",
       "statusBarHiddenDesc": "Hide the bottom bar everywhere and keep a quiet Quotas pill at the bottom of the company sidebar.",
       "toggleShellTitle": "Toggle Shell Layout (Company Desk / Classic Rail)",
-      "toggleShellDesc": "Switch between the unified 240px Company Desk shell and the legacy 56px icon rail.",
+      "toggleShellDesc": "Switch between the unified 256px Company Desk shell (collapsible to a 64px avatar rail) and the legacy 56px icon rail.",
       "whatsNewTitle": "Open What's New (Release Highlights)",
-      "whatsNewDesc": "View bundled bilingual Pelago release notes offline."
+      "whatsNewDesc": "View bundled bilingual Pelago release notes offline.",
+      "quotaStyleDockTitle": "Quota Bar Style: Capsule Dock",
+      "quotaStyleDockDesc": "Render 12-provider quotas as elevated rounded pills along the bottom tray.",
+      "quotaStyleFloatingTitle": "Quota Bar Style: Floating Pill",
+      "quotaStyleFloatingDesc": "Float a compact frosted quota capsule at the bottom-left with zero bottom bar height.",
+      "quotaStyleCompactTitle": "Quota Bar Style: Compact Bar",
+      "quotaStyleCompactDesc": "Use the classic high-density 24px full-width model quota status bar."
     },
     "founder": {
       "pendingApproval": "Name change submitted for governance approval.",
@@ -383,6 +458,54 @@
       "greetEvening": "Good evening, {{name}}",
       "summaryActive": "{{bots}} employees · {{pending}} pending · {{running}} active",
       "summaryQuiet": "{{bots}} employees ready · All clear"
+    },
+    "warroom": {
+      "rosterAria": "Channel members",
+      "addMember": "Members",
+      "memberCount": "{{count}} members",
+      "emptyMembersHint": "Add AI employees to this channel to start multi-agent collaboration.",
+      "toggleDrawer": "Toggle channel context drawer",
+      "drawerAria": "Channel context",
+      "closeDrawer": "Close channel context",
+      "tabDept": "Team",
+      "tabArtifacts": "Files",
+      "replyAll": "Everyone replies",
+      "replyLead": "Lead: {{name}}",
+      "replyAssigned": "Assigned responder",
+      "charterTitle": "Department Charter",
+      "noCharter": "No charter recorded yet. Configure responsibilities in Organization.",
+      "membersTitle": "Channel Members",
+      "memoryHint": "Every member in this channel shares company-wide conventions and team memory entries managed in Shared Brain.",
+      "newThreadShort": "New thread",
+      "starter": {
+        "alignTitle": "Align the room",
+        "alignDesc": "Broadcast a goal and align every teammate on priorities.",
+        "alignPrompt": "@everyone Let us align on our next objective, key constraints, and what each person owns: ",
+        "splitTitle": "Split parallel work",
+        "splitDesc": "Divide deliverables by specialty and flag dependencies.",
+        "splitPrompt": "@everyone Break down the task below into parallel workstreams by role and highlight any handoff dependencies: ",
+        "roundupTitle": "Status round-up",
+        "roundupDesc": "Collect concise updates, results, and blockers.",
+        "roundupPrompt": "@everyone Please share a brief update covering completed progress, current blockers, and next concrete step."
+      },
+      "tabsAria": "Channel context sections",
+      "unavailableMember": "Unavailable employee"
+    },
+    "quotaBar": {
+      "styleTitle": "Quota bar style",
+      "styleDesc": "Choose how the 12-provider model quota strip sits inside Company Desk (dock tray, floating capsule, or compact bar).",
+      "styleDock": "Capsule Dock",
+      "styleFloating": "Floating Pill",
+      "styleCompact": "Compact Bar",
+      "badgeRecommended": "Default",
+      "badgeCompactHeight": "0px bar",
+      "badgeDense": "Dense",
+      "quietTitle": "Collapse idle status items",
+      "quietDesc": "Hide local host and idle all-clear badges in Dock mode when nothing needs your attention.",
+      "unitToggleAria": "Quota percentage display: {{label}}",
+      "unitRemaining": "Show remaining %",
+      "unitUsed": "Show used %",
+      "inactiveHint": "Selecting a style activates Company Desk & Simple mode so changes appear immediately."
     }
   }
 }

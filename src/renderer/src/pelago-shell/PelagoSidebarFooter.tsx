@@ -1,5 +1,9 @@
-// Compact bottom footer inside PelagoCompanySidebar: conditional Quotas pill, Mobile link, 3-mode status bar popover, Settings, and Help menu.
-import { Check, Gauge, MoreHorizontal, Settings, Smartphone, Sparkles } from 'lucide-react'
+// Compact bottom footer inside PelagoCompanySidebar: conditional Quotas pill, Mobile link, status bar mode/style popover, Settings, and Help menu.
+import { Gauge, MoreHorizontal, Settings, Smartphone, Sparkles } from 'lucide-react'
+import {
+  setPelagoExperienceMode,
+  usePelagoExperienceMode
+} from '@/app-shell/appearance/pelago-experience-mode-store'
 import { navigateFromRail } from '@/components/app-rail/app-rail-navigation'
 import { openPelagoWelcomeWizard } from '@/components/ztc-dashboard/pelago-onboarding-preferences'
 import {
@@ -7,6 +11,8 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
@@ -14,6 +20,11 @@ import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { useAppStore } from '@/store/index'
 import { PelagoSidebarQuotasPill } from './PelagoSidebarQuotasPill'
+import {
+  setPelagoStatusBarStyle,
+  usePelagoStatusBarStyle,
+  type PelagoStatusBarStyle
+} from './pelago-atelier-preferences'
 import {
   setPelagoShellVariant,
   setPelagoStatusBarMode,
@@ -25,6 +36,8 @@ export function PelagoSidebarFooter({
   activeView,
   appVersion,
   statusBarRendered,
+  showRailOptions = false,
+  onChangeSidebarMode,
   onAfterNavigate,
   onOpenWhatsNew,
   onOpenFeedback
@@ -32,12 +45,16 @@ export function PelagoSidebarFooter({
   activeView: string
   appVersion: string
   statusBarRendered: boolean
+  showRailOptions?: boolean
+  onChangeSidebarMode?: (next: 'expanded' | 'rail' | 'hidden') => void
   onAfterNavigate?: () => void
   onOpenWhatsNew: () => void
   onOpenFeedback: () => void
 }): React.JSX.Element {
   const t = useTranslate()
+  const experienceMode = usePelagoExperienceMode()
   const statusBarMode = usePelagoStatusBarMode()
+  const statusBarStyle = usePelagoStatusBarStyle()
 
   const modeChoices: { value: PelagoStatusBarMode; label: string }[] = [
     { value: 'always', label: t('pelago.statusBarMode.always', 'Always show') },
@@ -45,9 +62,33 @@ export function PelagoSidebarFooter({
     { value: 'hidden', label: t('pelago.statusBarMode.hidden', 'Hidden') }
   ]
 
+  const styleChoices: { value: PelagoStatusBarStyle; label: string }[] = [
+    { value: 'dock', label: t('pelago.quotaBar.styleDock', 'Capsule Dock') },
+    { value: 'floating', label: t('pelago.quotaBar.styleFloating', 'Floating Pill') },
+    { value: 'compact', label: t('pelago.quotaBar.styleCompact', 'Compact Bar') }
+  ]
+
   const chooseStatusBarMode = (mode: PelagoStatusBarMode) => {
     setPelagoStatusBarMode(mode)
-    if (mode !== 'hidden' && !useAppStore.getState().statusBarVisible) {
+    if (mode !== 'hidden') {
+      if (experienceMode === 'zen') {
+        setPelagoExperienceMode('simple')
+      }
+      if (!useAppStore.getState().statusBarVisible) {
+        useAppStore.getState().setStatusBarVisible(true)
+      }
+    }
+  }
+
+  const chooseStatusBarStyle = (next: PelagoStatusBarStyle) => {
+    setPelagoStatusBarStyle(next)
+    if (experienceMode !== 'simple') {
+      setPelagoExperienceMode('simple')
+    }
+    if (statusBarMode === 'hidden') {
+      setPelagoStatusBarMode('always')
+    }
+    if (!useAppStore.getState().statusBarVisible) {
       useAppStore.getState().setStatusBarVisible(true)
     }
   }
@@ -69,13 +110,14 @@ export function PelagoSidebarFooter({
       <div className="flex items-center justify-between gap-1">
         <button
           type="button"
+          aria-current={activeView === 'mobile' ? 'page' : undefined}
           onClick={openMobile}
           title={t('pelago.nav.mobile', 'Mobile Companion')}
           className={cn(
-            'inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-2xs font-medium transition-colors',
+            'inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-2xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring',
             activeView === 'mobile'
-              ? 'bg-sidebar-accent text-sidebar-accent-foreground'
-              : 'text-muted-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-foreground'
+              ? 'bg-sidebar-accent text-sidebar-accent-foreground ring-1 ring-border/75'
+              : 'text-sidebar-foreground/75 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground'
           )}
         >
           <Smartphone className="size-3.5" aria-hidden />
@@ -83,14 +125,14 @@ export function PelagoSidebarFooter({
         </button>
 
         <div className="flex items-center gap-0.5">
-          <DropdownMenu>
+          <DropdownMenu modal={false}>
             <DropdownMenuTrigger asChild>
               <button
                 type="button"
                 data-pelago-statusbar-menu=""
                 aria-label={t('pelago.statusBarMode.menuAria', 'Model quota bar visibility')}
                 title={t('pelago.statusBarMode.menuAria', 'Model quota bar visibility')}
-                className="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-sidebar-accent/60 hover:text-sidebar-foreground"
+                className="inline-flex size-7 items-center justify-center rounded-md text-sidebar-foreground/75 transition-colors hover:bg-sidebar-accent/60 hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
               >
                 <Gauge className="size-3.5" aria-hidden />
               </button>
@@ -99,57 +141,74 @@ export function PelagoSidebarFooter({
               <DropdownMenuLabel>
                 {t('pelago.statusBarMode.title', 'Model quota status bar')}
               </DropdownMenuLabel>
+              <DropdownMenuRadioGroup
+                value={statusBarMode}
+                onValueChange={(value) => {
+                  if (value === 'always' || value === 'projects-only' || value === 'hidden') {
+                    chooseStatusBarMode(value)
+                  }
+                }}
+              >
+                {modeChoices.map((choice) => (
+                  <DropdownMenuRadioItem key={choice.value} value={choice.value} indicator="check">
+                    <span>{choice.label}</span>
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuRadioGroup>
               <DropdownMenuSeparator />
-              {modeChoices.map((choice) => (
-                <DropdownMenuItem
-                  key={choice.value}
-                  onClick={() => chooseStatusBarMode(choice.value)}
-                >
-                  <Check
-                    className={cn(
-                      'size-3.5',
-                      statusBarMode === choice.value ? 'opacity-100' : 'opacity-0'
-                    )}
-                    aria-hidden
-                  />
-                  <span>{choice.label}</span>
-                </DropdownMenuItem>
-              ))}
+              <DropdownMenuLabel>
+                {t('pelago.quotaBar.styleTitle', 'Quota bar style')}
+              </DropdownMenuLabel>
+              <DropdownMenuRadioGroup
+                value={statusBarStyle}
+                onValueChange={(value) => {
+                  if (value === 'dock' || value === 'floating' || value === 'compact') {
+                    chooseStatusBarStyle(value)
+                  }
+                }}
+              >
+                {styleChoices.map((choice) => (
+                  <DropdownMenuRadioItem key={choice.value} value={choice.value} indicator="check">
+                    <span>{choice.label}</span>
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuRadioGroup>
             </DropdownMenuContent>
           </DropdownMenu>
 
           <button
             type="button"
             aria-label={t('pelago.nav.settings', 'Settings')}
+            aria-current={activeView === 'settings' ? 'page' : undefined}
             title={t('pelago.nav.settings', 'Settings')}
             onClick={() => {
               useAppStore.getState().openSettingsPage()
               onAfterNavigate?.()
             }}
             className={cn(
-              'inline-flex size-7 items-center justify-center rounded-md transition-colors',
+              'inline-flex size-7 items-center justify-center rounded-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring',
               activeView === 'settings'
-                ? 'bg-sidebar-accent text-sidebar-accent-foreground'
-                : 'text-muted-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-foreground'
+                ? 'bg-sidebar-accent text-sidebar-accent-foreground ring-1 ring-border/75'
+                : 'text-sidebar-foreground/75 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground'
             )}
           >
             <Settings className="size-3.5" aria-hidden />
           </button>
 
-          <DropdownMenu>
+          <DropdownMenu modal={false}>
             <DropdownMenuTrigger asChild>
               <button
                 type="button"
                 aria-label={t('pelago.sidebar.moreAria', 'Help and shell options')}
                 title={t('pelago.sidebar.moreAria', 'Help and shell options')}
-                className="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-sidebar-accent/60 hover:text-sidebar-foreground"
+                className="inline-flex size-7 items-center justify-center rounded-md text-sidebar-foreground/75 transition-colors hover:bg-sidebar-accent/60 hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
               >
                 <MoreHorizontal className="size-3.5" aria-hidden />
               </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent side="top" align="end">
               <DropdownMenuItem
-                onClick={() => {
+                onSelect={() => {
                   onAfterNavigate?.()
                   onOpenWhatsNew()
                 }}
@@ -158,7 +217,7 @@ export function PelagoSidebarFooter({
                 <span>{`v${appVersion} · ${t('pelago.whatsNew.pill', "What's new")}`}</span>
               </DropdownMenuItem>
               <DropdownMenuItem
-                onClick={() => {
+                onSelect={() => {
                   onAfterNavigate?.()
                   openPelagoWelcomeWizard(1)
                 }}
@@ -166,7 +225,7 @@ export function PelagoSidebarFooter({
                 <span>{t('ztc.commandCenter.guide.replayWelcome', 'Replay Welcome Tour')}</span>
               </DropdownMenuItem>
               <DropdownMenuItem
-                onClick={() => {
+                onSelect={() => {
                   onAfterNavigate?.()
                   onOpenFeedback()
                 }}
@@ -175,9 +234,20 @@ export function PelagoSidebarFooter({
                   {t('auto.components.sidebar.SidebarFeedbackDialog.0eb643f07f', 'Send Feedback')}
                 </span>
               </DropdownMenuItem>
+              {showRailOptions && onChangeSidebarMode ? (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onSelect={() => onChangeSidebarMode('rail')}>
+                    <span>{t('pelago.sidebar.collapseToRail', 'Collapse to avatar rail')}</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => onChangeSidebarMode('hidden')}>
+                    <span>{t('pelago.sidebar.hideSidebar', 'Hide sidebar')}</span>
+                  </DropdownMenuItem>
+                </>
+              ) : null}
               <DropdownMenuSeparator />
               <DropdownMenuItem
-                onClick={() => {
+                onSelect={() => {
                   onAfterNavigate?.()
                   setPelagoShellVariant('classic-rail')
                 }}

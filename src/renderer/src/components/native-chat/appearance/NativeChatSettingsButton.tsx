@@ -14,7 +14,11 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '../../ui/tooltip'
 import { getChatWidthOptions } from '../../settings/appearance/chat/chat-appearance-search'
 import { writeNativeChatAppearance } from './native-chat-appearance-write'
 
-export function NativeChatSettingsButton(): React.JSX.Element {
+export function NativeChatSettingsButton({
+  variant = 'pane-title'
+}: {
+  variant?: 'pane-title' | 'ghost'
+} = {}): React.JSX.Element {
   const t = useTranslate()
   const width = useAppStore((state) => state.settings?.nativeChatAppearance?.width ?? 'comfortable')
   const label = t('components.native-chat.settings', 'Chat settings')
@@ -26,12 +30,12 @@ export function NativeChatSettingsButton(): React.JSX.Element {
           <DropdownMenuTrigger asChild>
             <Button
               type="button"
-              variant="pane-title"
+              variant={variant}
               size="icon-xs"
               aria-label={label}
               onClick={(event) => event.stopPropagation()}
             >
-              <Settings className="size-3" />
+              <Settings className={variant === 'ghost' ? 'size-3.5' : 'size-3'} />
             </Button>
           </DropdownMenuTrigger>
         </TooltipTrigger>

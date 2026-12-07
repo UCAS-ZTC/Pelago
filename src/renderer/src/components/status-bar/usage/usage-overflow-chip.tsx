@@ -23,6 +23,7 @@ export function UsageOverflowChip({
     .join(', ')
   return (
     <span
+      data-usage-overflow=""
       title={[
         t('auto.components.status.bar.StatusBar.hiddenUsageProviders', 'Also: {{value0}}', {
           value0: names

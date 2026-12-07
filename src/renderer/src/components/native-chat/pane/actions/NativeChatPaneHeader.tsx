@@ -17,6 +17,8 @@ import { isHostedBotChatTab } from '../../../../../../shared/bots/bot-home-tab'
 import { hostlessChatsAreLocal } from '@/lib/workspace/ownership/recorded-workspace-owner'
 import { useBotHomeRuleApplies } from '@/lib/bot-host-status'
 import { NativeChatSettingsButton } from '../../appearance/NativeChatSettingsButton'
+import { usePelagoTopBarMounted } from '@/pelago-shell/pelago-topbar-context'
+import { useIsSingleLeafBotDesk } from '@/pelago-shell/use-pelago-desk-tab-strip'
 import type { NativeChatStructuredViewProps } from '../../native-chat-view-types'
 import type { NativeChatHandOff } from './use-native-chat-hand-off'
 
@@ -42,8 +44,10 @@ export function NativeChatPaneHeader({
   focused: boolean
   colorScheme: React.CSSProperties['colorScheme']
   handOff?: NativeChatHeaderHandOff
-}): React.JSX.Element {
+}): React.JSX.Element | null {
   const t = useTranslate()
+  const topbarMounted = usePelagoTopBarMounted()
+  const singleLeafDesk = useIsSingleLeafBotDesk(topbarMounted ? worktreeId : null)
   const actions = useStructuredChatPaneActions(tabId, worktreeId, groupId)
   const tabHostId = useAppStore(
     (state) =>
@@ -70,7 +74,14 @@ export function NativeChatPaneHeader({
     'components.agentSessionContinuation.handOffToAnotherAgent',
     'Hand off to agent'
   )
-  const homeBot = hostedChat && homeRule && bot?.chatSessionId === nativeChat.sessionId ? bot : null
+  const homeBot =
+    !topbarMounted && hostedChat && homeRule && bot?.chatSessionId === nativeChat.sessionId
+      ? bot
+      : null
+  const relocatedToTopBar = topbarMounted && onBotPage && singleLeafDesk
+  if (relocatedToTopBar && !(handOff && focused)) {
+    return null
+  }
   return (
     <div
       className="pane-title-bar z-20"
@@ -110,44 +121,48 @@ export function NativeChatPaneHeader({
             nativeChat={nativeChat}
           />
         ) : null}
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              type="button"
-              variant="pane-title"
-              size="icon-xs"
-              aria-label={split}
-              data-contextual-tour-target={focused ? 'chat-pane-split-target' : undefined}
-              onClick={(event) => {
-                event.stopPropagation()
-                actions.onSplitRight()
-              }}
-            >
-              <SquareSplitVertical className="size-3" />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent side="bottom" sideOffset={4}>
-            <span className="inline-flex items-center gap-1.5">
-              <span>
-                {split}
-                {splitShortcutCombos.length > 0 ? ': ' : null}
-              </span>
-              {splitShortcutCombos.map((shortcut, index) => (
-                <Fragment key={JSON.stringify([shortcut.keys, shortcut.doubleTap])}>
-                  {index > 0 ? <span>{', '}</span> : null}
-                  <ShortcutKeyCombo
-                    keys={shortcut.keys}
-                    doubleTap={shortcut.doubleTap}
-                    className="gap-0.5"
-                    keyCapClassName="min-w-0 border-background/30 bg-background/10 px-1 py-0 text-3xs text-background shadow-none"
-                    separatorClassName="mx-0 text-3xs text-background/70"
-                  />
-                </Fragment>
-              ))}
-            </span>
-          </TooltipContent>
-        </Tooltip>
-        <NativeChatSettingsButton />
+        {!relocatedToTopBar ? (
+          <>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  variant="pane-title"
+                  size="icon-xs"
+                  aria-label={split}
+                  data-contextual-tour-target={focused ? 'chat-pane-split-target' : undefined}
+                  onClick={(event) => {
+                    event.stopPropagation()
+                    actions.onSplitRight()
+                  }}
+                >
+                  <SquareSplitVertical className="size-3" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="bottom" sideOffset={4}>
+                <span className="inline-flex items-center gap-1.5">
+                  <span>
+                    {split}
+                    {splitShortcutCombos.length > 0 ? ': ' : null}
+                  </span>
+                  {splitShortcutCombos.map((shortcut, index) => (
+                    <Fragment key={JSON.stringify([shortcut.keys, shortcut.doubleTap])}>
+                      {index > 0 ? <span>{', '}</span> : null}
+                      <ShortcutKeyCombo
+                        keys={shortcut.keys}
+                        doubleTap={shortcut.doubleTap}
+                        className="gap-0.5"
+                        keyCapClassName="min-w-0 border-background/30 bg-background/10 px-1 py-0 text-3xs text-background shadow-none"
+                        separatorClassName="mx-0 text-3xs text-background/70"
+                      />
+                    </Fragment>
+                  ))}
+                </span>
+              </TooltipContent>
+            </Tooltip>
+            <NativeChatSettingsButton />
+          </>
+        ) : null}
       </div>
     </div>
   )

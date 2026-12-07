@@ -1958,15 +1958,15 @@
       "deleteGroupMenu": "刪除頻道…",
       "attachmentsHostTooOld": "{{host}} 需要更新才能在頻道聊天中附加檔案",
       "loadingGroup": "正在載入頻道…",
-      "composerPlaceholder": "在頻道中發訊息，@ 提及 bot",
-      "startAConversationWithThisGroupMentionBots": "開始在此頻道協作。使用 @名稱 或 @everyone 提及 bots",
+      "composerPlaceholder": "在頻道中發訊息，@ 提及同事",
+      "startAConversationWithThisGroupMentionBots": "開始在此頻道協作。使用 @名稱 或 @everyone 提及同事",
       "deleteConfirm": "刪除頻道",
       "deleteGroup": "刪除頻道",
-      "dialogDescription": "部門或小組內的 bots 共用一個協作頻道",
+      "dialogDescription": "部門或小組內的 AI 員工共用一個協作頻道",
       "namePlaceholder": "為部門或小組命名",
-      "sameComputer": "頻道中的 bots 必須位於同一台電腦上",
-      "pairedComputersOnly": "頻道只能新增來自已配對電腦的 bots",
-      "needsLocalBot": "此頻道至少需要一個位於這台電腦上的 bot",
+      "sameComputer": "頻道中的 AI 員工必須位於同一台電腦上",
+      "pairedComputersOnly": "頻道只能加入來自已配對電腦的 AI 員工",
+      "needsLocalBot": "此頻道至少需要一個位於這台電腦上的 AI 員工",
       "remoteNeedsChat": "請先與 {{name}} 開啟一次私訊，然後再將其加入頻道",
       "nameIt": "請為頻道命名",
       "items": {
@@ -1974,7 +1974,7 @@
       },
       "panel": {
         "settings": "頻道成員設定…",
-        "noMembers": "此頻道中還沒有 bots"
+        "noMembers": "此頻道中還沒有 AI 員工"
       },
       "renameThreadNeedsHostUpdate": "需要先更新 {{host}} 上的 Pelago，才能重新命名話題"
     },
@@ -1982,6 +1982,9 @@
       "losslessDescription": "{{name}} 的主聊天將原地切換至 {{agent}}，完整保留對話紀錄與上下文。",
       "losslessKept": "保留內容：對話歷史、各代理已儲存的模型設定、靈魂、記憶、自動化與連接器",
       "threads": "已有 Pelago 聊天的 Slack 話題將保留原有代理"
+    },
+    "chat": {
+      "mentionPlaceholder": "下達指令，@ 提及同事或檔案，/ 使用命令"
     }
   },
   "components": {
@@ -2099,7 +2102,13 @@
       "channels": "協作頻道",
       "mobileShort": "手機端",
       "moreAria": "說明與殼層選項",
-      "closeBackdrop": "關閉側邊欄"
+      "closeBackdrop": "關閉側邊欄",
+      "groupLeadership": "管理層",
+      "groupUnassigned": "待編組",
+      "expandRail": "展開公司花名冊",
+      "collapseToRail": "摺疊為頭像軌",
+      "hideSidebar": "隱藏側欄",
+      "needsAttentionSr": "項待處理"
     },
     "topbar": {
       "toggleSidebar": "摺疊/展開公司側欄",
@@ -2120,7 +2129,51 @@
       "workspace": "工作區與記憶",
       "copyPathAria": "複製工作區路徑",
       "spend7d": "近 7 天消耗",
-      "noCalls7d": "近 7 天暫無模型路由呼叫記錄。"
+      "noCalls7d": "近 7 天暫無模型路由呼叫記錄。",
+      "sessionMenuLabel": "工位對話",
+      "newSideChat": "新增側邊對話",
+      "openTerminal": "開啟終端機",
+      "newNote": "新增 Markdown 筆記",
+      "channelMain": "主頻道",
+      "quickActions": "快捷能力",
+      "quickActionsTitle": "快捷能力",
+      "emptyCharterFallback": "向 {{name}} 下達指令，它會跨對話記住關鍵上下文與約定。",
+      "directTeam": "直屬團隊：",
+      "mentionHint": "點擊在輸入框中插入 @{{name}}",
+      "starter": {
+        "delegateTitle": "派發團隊任務",
+        "delegateDesc": "將目標拆解為子任務並協調對應同事執行。",
+        "delegatePrompt": "請將以下目標拆解為清晰的子任務，結合團隊成員推薦負責人，待我確認後再開始派發：",
+        "reviewMemoryTitle": "彙總共享記憶",
+        "reviewMemoryDesc": "梳理近期專案結論、風險與待確認事項。",
+        "reviewMemoryPrompt": "請回顧近期的共享記憶與推進中的事項，幫我彙總關鍵結論、潛在風險以及待我拍板的決定。",
+        "liveCardTitle": "生成即時看板",
+        "liveCardDesc": "將真實執行進展整理為視覺化彙報卡片。",
+        "planTitle": "梳理當前任務",
+        "planDesc": "先明確範圍、關鍵步驟與預期交付物。",
+        "planPrompt": "在開始執行前，請先幫我把以下任務梳理為具體步驟、風險點與預期交付物：",
+        "saveMemoryTitle": "記錄團隊約定",
+        "saveMemoryDesc": "將可複用的規則寫入團隊共享記憶。",
+        "handoffTitle": "協作交接隊友",
+        "handoffDesc": "整理當前上下文並 @對應同事接手。"
+      },
+      "tabOverview": "簡介",
+      "tabMemory": "記憶",
+      "tabWorkspace": "檔案",
+      "reportingLine": "彙報關係",
+      "reportsTo": "向上彙報",
+      "department": "所屬部門",
+      "managesLabel": "直屬下級",
+      "charterLabel": "角色憲章 (SOUL.md)",
+      "noCharterYet": "尚未編寫自訂 SOUL.md 簡介，可在對話中直接約定或前往共享大腦補充。",
+      "memoryScope": "共享上下文",
+      "memoryScopeDept": "跨工作階段自動繼承公司級約定與「{{dept}}」共享記憶。",
+      "memoryScopeCompany": "跨工作階段自動繼承公司級約定與團隊共享記憶。",
+      "sharedInstructions": "全域指令",
+      "workspaceDir": "工作目錄",
+      "hostLabel": "執行主機",
+      "relatedViews": "相關檢視",
+      "channelThread": "話題"
     },
     "whatsNew": {
       "pill": "更新說明",
@@ -2150,21 +2203,35 @@
     },
     "settings": {
       "shellLayoutTitle": "工作台殼層版面",
-      "shellLayoutDesc": "Company Desk 提供統一 240px 員工名冊與單層 44px 頂列；經典圖示軌可隨時回退對照。",
+      "shellLayoutDesc": "Company Desk 提供統一 256px 員工花名冊（可摺疊為 64px 頭像軌）與單層 44px 頂欄；Classic Rail 恢復窄圖示軌。",
       "shellCompanyDesk": "Company Desk",
-      "shellClassicRail": "經典圖示軌"
+      "shellClassicRail": "經典圖示軌",
+      "avatarStyleTitle": "員工頭像風格",
+      "avatarStyleDesc": "預設使用隨主題自適應的幾何 Monogram 徽章，或一鍵切回卡通形象；自訂上傳頭像始終優先。",
+      "avatarMonogram": "幾何徽章",
+      "avatarMascot": "卡通形象",
+      "paletteTitle": "內建介面配色",
+      "paletteDesc": "未啟用外掛主題時，可在溫暖 Archipelago 與中性 Classic 黑白之間切換。",
+      "paletteArchipelago": "Archipelago",
+      "paletteClassic": "經典黑白"
     },
     "cmdJ": {
       "statusBarAlwaysTitle": "狀態列：始終顯示模型剩餘額度",
-      "statusBarAlwaysDesc": "在所有視圖保留底部 24px 狀態列，即時查看 12 家 AI 模型配額。",
+      "statusBarAlwaysDesc": "在所有視圖保留底部模型額度狀態列（膠囊 Dock / 懸浮膠囊 / 緊湊列），即時查看 12 家 AI 模型配額。",
       "statusBarProjectsTitle": "狀態列：僅在專案工作區顯示",
       "statusBarProjectsDesc": "簡報、員工工位與組織圖隱藏狀態列，透過左欄底部膠囊隨時查看額度。",
       "statusBarHiddenTitle": "狀態列：隱藏（改用左欄額度膠囊）",
       "statusBarHiddenDesc": "全視圖隱藏底部狀態列，保留左欄底部「模型額度」膠囊一鍵展開。",
       "toggleShellTitle": "切換殼層版面（Company Desk / 經典圖示軌）",
-      "toggleShellDesc": "在統一 240px 公司名冊殼層與舊版 56px 窄圖示軌之間切換。",
+      "toggleShellDesc": "在統一 256px 公司花名冊殼層（可摺疊為 64px 頭像軌）與舊版 56px 窄圖示軌之間切換。",
       "whatsNewTitle": "查看本版更新說明（What’s New）",
-      "whatsNewDesc": "離線瀏覽內建的中英雙語 Pelago 版本變更摘要。"
+      "whatsNewDesc": "離線瀏覽內建的中英雙語 Pelago 版本變更摘要。",
+      "quotaStyleDockTitle": "額度列形態：圓角膠囊 Dock",
+      "quotaStyleDockDesc": "在底部外托盤以圓角懸浮膠囊呈現 12 家 AI 模型配額。",
+      "quotaStyleFloatingTitle": "額度列形態：懸浮磨砂膠囊",
+      "quotaStyleFloatingDesc": "左下角懸浮毛玻璃額度膠囊，不佔用底部縱向高度。",
+      "quotaStyleCompactTitle": "額度列形態：經典緊湊列",
+      "quotaStyleCompactDesc": "使用高密度 24px 經典通欄模型額度狀態列。"
     },
     "founder": {
       "pendingApproval": "名稱修改已送出治理審批佇列。",
@@ -2190,6 +2257,54 @@
       "greetEvening": "晚安，{{name}}",
       "summaryActive": "{{bots}} 位員工 · {{pending}} 項待審批 · {{running}} 項進行中",
       "summaryQuiet": "{{bots}} 位員工就緒 · 一切平穩"
+    },
+    "warroom": {
+      "rosterAria": "頻道成員",
+      "addMember": "管理成員",
+      "memberCount": "{{count}} 位成員",
+      "emptyMembersHint": "邀請 AI 員工加入此頻道，即可展開多員工協同作戰。",
+      "toggleDrawer": "展開/收起頻道上下文抽屜",
+      "drawerAria": "頻道上下文",
+      "closeDrawer": "關閉頻道上下文抽屜",
+      "tabDept": "部門",
+      "tabArtifacts": "產物",
+      "replyAll": "全員回應",
+      "replyLead": "主責：{{name}}",
+      "replyAssigned": "指定回應",
+      "charterTitle": "部門職責",
+      "noCharter": "尚未填寫部門或頻道職責，可前往「組織架構」補充說明。",
+      "membersTitle": "頻道成員",
+      "memoryHint": "本頻道內所有成員自動共享「共享大腦」中的公司級約定與團隊記憶條目。",
+      "newThreadShort": "新增話題",
+      "starter": {
+        "alignTitle": "同步頻道目標",
+        "alignDesc": "向全員廣播當前目標，對齊優先順序與分工邊界。",
+        "alignPrompt": "@everyone 我們先對齊下一階段目標、關鍵約束以及各自負責的部分：",
+        "splitTitle": "拆分並行任務",
+        "splitDesc": "按各自專長拆分交付物，並標出交接依賴。",
+        "splitPrompt": "@everyone 請按角色專長把以下任務拆分為可並行的工作流，並標明上下游交接依賴：",
+        "roundupTitle": "複盤近期進展",
+        "roundupDesc": "快速收集每位同事的進展、結果與阻塞項。",
+        "roundupPrompt": "@everyone 請簡要同步各自已完成進展、當前阻塞點以及下一步具體動作。"
+      },
+      "tabsAria": "頻道上下文分區",
+      "unavailableMember": "暫不可用的員工"
+    },
+    "quotaBar": {
+      "styleTitle": "額度狀態列形態",
+      "styleDesc": "自由選擇 12 家模型額度列在 Company Desk 中的展示形態（圓角膠囊 Dock、懸浮磨砂膠囊或經典緊湊列）。",
+      "styleDock": "圓角膠囊 Dock",
+      "styleFloating": "懸浮磨砂膠囊",
+      "styleCompact": "經典緊湊列",
+      "badgeRecommended": "預設推薦",
+      "badgeCompactHeight": "省縱向高度",
+      "badgeDense": "高密度",
+      "quietTitle": "摺疊閒置噪點項",
+      "quietDesc": "在 Dock 模式下，無待辦或未連線遠端主機時自動隱藏「本機」與「一切就緒」標籤。",
+      "unitToggleAria": "額度百分比口徑：{{label}}",
+      "unitRemaining": "顯示剩餘 %",
+      "unitUsed": "顯示已用 %",
+      "inactiveHint": "選擇形態後將自動啟用 Company Desk 與簡潔模式以即時生效。"
     }
   }
 }

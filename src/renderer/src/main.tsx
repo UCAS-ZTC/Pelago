@@ -3,6 +3,7 @@ import './diagnostics/react-commits/react-devtools-commit-hook-shim'
 import './diagnostics/react-commits/react-commit-cascade-observer'
 import './assets/main.css'
 import './assets/pelago-theme.css'
+import './pelago-shell/pelago-atelier-preferences'
 
 import { StrictMode } from 'react'
 import { useTranslation } from 'react-i18next'

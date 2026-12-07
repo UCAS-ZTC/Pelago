@@ -1,5 +1,6 @@
 import type { TabSplitTarget } from '../../../slices/tabs/tabs-slice-contract'
 import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../../../../shared/workspace/identity/floating-workspace-id'
+import { parseExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
 import { parseWorkspaceKey } from '../../../../../../shared/workspace/identity/workspace-scope'
 import { focusTerminalTabSurface } from '@/components/terminal-pane/input/focus/focus-terminal-tab-surface'
 import { runtimeEnvironmentIdOrLocalUnlessTwin } from '@/lib/workspace/ownership/worktree-runtime-owner'
@@ -38,12 +39,22 @@ export async function openNewTerminalTabInWorkspace(
   if (worktreeRoute && worktreeRoute.kind !== 'resolved') {
     return
   }
+  const activeFolderHost =
+    workspaceScope?.type === 'folder' &&
+    state.activeWorktreeId === worktreeId &&
+    state.activeWorkspaceExecutionHostId
+      ? parseExecutionHostId(state.activeWorkspaceExecutionHostId)
+      : null
   const runtimeEnvironmentId =
     worktreeId === FLOATING_TERMINAL_WORKTREE_ID
       ? null
       : worktreeRoute
         ? worktreeRoute.route.runtimeEnvironmentId
-        : runtimeEnvironmentIdOrLocalUnlessTwin(state, worktreeId)
+        : activeFolderHost?.kind === 'runtime'
+          ? activeFolderHost.environmentId
+          : activeFolderHost?.kind === 'local' && !isWebClientLocation()
+            ? null
+            : runtimeEnvironmentIdOrLocalUnlessTwin(state, worktreeId)
   if (runtimeEnvironmentId) {
     const splitGroupId = split
       ? state.createEmptySplitGroup(worktreeId, split.sourceGroupId, split.splitDirection)

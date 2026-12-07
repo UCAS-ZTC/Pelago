@@ -13,6 +13,7 @@ import {
   setPelagoStatusBarMode
 } from '@/pelago-shell/pelago-shell-preferences'
 import { useAppStore } from '@/store/index'
+import { getPelagoQuotaStyleQuickActions } from './pelago-quota-quick-actions'
 import type { CmdJQuickAction } from './quick-actions'
 
 export function getPelagoExperienceModeQuickActions(): CmdJQuickAction[] {
@@ -134,7 +135,7 @@ export function getPelagoExperienceModeQuickActions(): CmdJQuickAction[] {
       title: translate('pelago.cmdJ.statusBarAlwaysTitle', 'Status Bar: Always Show Model Quotas'),
       description: translate(
         'pelago.cmdJ.statusBarAlwaysDesc',
-        'Keep the 24px bottom bar visible across all views to monitor remaining quotas for 12 AI providers.'
+        'Keep the configurable model quota bar (Dock, Floating Pill, or Compact Bar) visible across all views for 12 AI providers.'
       ),
       icon: Gauge,
       verbKeywords: [
@@ -202,6 +203,7 @@ export function getPelagoExperienceModeQuickActions(): CmdJQuickAction[] {
         return { status: 'ok' }
       }
     },
+    ...getPelagoQuotaStyleQuickActions(),
     {
       id: 'pelago-toggle-shell-variant',
       kind: 'action',
@@ -211,7 +213,7 @@ export function getPelagoExperienceModeQuickActions(): CmdJQuickAction[] {
       ),
       description: translate(
         'pelago.cmdJ.toggleShellDesc',
-        'Switch between the unified 240px Company Desk shell and the legacy 56px icon rail.'
+        'Switch between the unified 256px Company Desk shell (collapsible to a 64px avatar rail) and the legacy 56px icon rail.'
       ),
       icon: PanelLeft,
       verbKeywords: [

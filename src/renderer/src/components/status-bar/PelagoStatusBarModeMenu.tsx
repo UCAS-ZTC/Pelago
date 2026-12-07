@@ -28,6 +28,11 @@ import {
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
 import { useTranslate } from '@/i18n/use-translate'
+import {
+  setPelagoStatusBarStyle,
+  usePelagoStatusBarStyle
+} from '@/pelago-shell/pelago-atelier-preferences'
+import { usePelagoShellVariant } from '@/pelago-shell/pelago-shell-preferences'
 import { useAppStore } from '@/store/index'
 import { STATUS_BAR_CONTEXT_MENU_EXEMPT_PROPS } from './composition/status-bar-context-menu-policy'
 
@@ -40,6 +45,8 @@ export function PelagoStatusBarModeMenu({
 }): React.JSX.Element {
   const t = useTranslate()
   const mode = usePelagoExperienceMode()
+  const shellVariant = usePelagoShellVariant()
+  const quotaStyle = usePelagoStatusBarStyle()
 
   const modeLabel =
     mode === 'pro'
@@ -142,6 +149,32 @@ export function PelagoStatusBarModeMenu({
             </DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>
+        {shellVariant === 'company-desk' && mode === 'simple' ? (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuLabel variant="title">
+              {t('pelago.quotaBar.styleTitle', 'Quota bar style')}
+            </DropdownMenuLabel>
+            <DropdownMenuRadioGroup
+              value={quotaStyle}
+              onValueChange={(value) => {
+                if (value === 'dock' || value === 'floating' || value === 'compact') {
+                  setPelagoStatusBarStyle(value)
+                }
+              }}
+            >
+              <DropdownMenuRadioItem value="dock" indicator="check">
+                {t('pelago.quotaBar.styleDock', 'Capsule Dock')}
+              </DropdownMenuRadioItem>
+              <DropdownMenuRadioItem value="floating" indicator="check">
+                {t('pelago.quotaBar.styleFloating', 'Floating Pill')}
+              </DropdownMenuRadioItem>
+              <DropdownMenuRadioItem value="compact" indicator="check">
+                {t('pelago.quotaBar.styleCompact', 'Compact Bar')}
+              </DropdownMenuRadioItem>
+            </DropdownMenuRadioGroup>
+          </>
+        ) : null}
         <DropdownMenuSeparator />
         {showFloatingTerminalToggle ? (
           <DropdownMenuItem

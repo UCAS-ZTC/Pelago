@@ -9,26 +9,44 @@ import { BOT_MASCOT_URLS } from './bot-mascots'
 import type { BotOutfitArt, BotPictureSize } from './bot-mascot-look'
 import type { BotOutfitSprite } from './bot-outfit-art'
 import { useBotPictureGenerating } from './avatar-generation-requests'
+import {
+  hashPelagoMonogramSlot,
+  usePelagoAvatarStyle
+} from '@/pelago-shell/pelago-atelier-preferences'
+import { usePelagoCompanyDeskMounted } from '@/pelago-shell/pelago-topbar-context'
 
 /** The bot's picture, else its emoji, else its initial; veiled with a spinner while a new one is being
  *  made for it, from a picker open or closed. */
 export function BotAvatar({
   bot,
   size,
+  preserveMascot = false,
   className,
   style
 }: {
   bot: Pick<Bot, 'id' | 'name' | 'avatar' | 'avatarColor' | 'avatarOutfit'> & BotOnHost
   /** 'large' for a picture over about 48 px, so an outfit draws its large art. */
   size?: BotPictureSize
+  /** Keep the underlying mascot preview visible (e.g. inside the editable picture picker button). */
+  preserveMascot?: boolean
   className?: string
   style?: React.CSSProperties
 }): React.JSX.Element {
   const look = useBotAvatarLook(bot, size)
+  const inCompanyDesk = usePelagoCompanyDeskMounted()
+  const avatarStyle = usePelagoAvatarStyle()
+  const parsed = parseBotAvatar(bot.avatar)
+  const useMonogram =
+    !preserveMascot &&
+    inCompanyDesk &&
+    avatarStyle === 'monogram' &&
+    parsed?.kind !== 'upload' &&
+    parsed?.kind !== 'emoji'
   return (
     <BotAvatarTile
-      src={look.src}
-      outfit={look.outfit}
+      src={useMonogram ? null : look.src}
+      outfit={useMonogram ? null : look.outfit}
+      monogramSlot={useMonogram ? hashPelagoMonogramSlot(bot.id || bot.name) : undefined}
       fallback={botFallback(bot)}
       className={className}
       style={style}
@@ -49,9 +67,17 @@ export function CarriedBotAvatar({
   className?: string
 }): React.JSX.Element {
   const parsed = parseBotAvatar(avatar)
+  const inCompanyDesk = usePelagoCompanyDeskMounted()
+  const avatarStyle = usePelagoAvatarStyle()
+  const useMonogram =
+    inCompanyDesk &&
+    avatarStyle === 'monogram' &&
+    parsed?.kind !== 'upload' &&
+    parsed?.kind !== 'emoji'
   return (
     <BotAvatarTile
-      src={parsed?.kind === 'mascot' ? BOT_MASCOT_URLS[parsed.id] : null}
+      src={!useMonogram && parsed?.kind === 'mascot' ? BOT_MASCOT_URLS[parsed.id] : null}
+      monogramSlot={useMonogram ? hashPelagoMonogramSlot(name) : undefined}
       fallback={botFallback({ name, avatar })}
       className={className}
     />
@@ -63,6 +89,7 @@ export function BotAvatarTile({
   src,
   fallback,
   outfit,
+  monogramSlot,
   className,
   style,
   generating = false
@@ -70,6 +97,7 @@ export function BotAvatarTile({
   src: string | null
   fallback: React.ReactNode
   outfit?: BotOutfitArt | null
+  monogramSlot?: number
   className?: string
   style?: React.CSSProperties
   /** A new picture is being made: a light veil with a spinner, the current face still showing. */
@@ -78,10 +106,12 @@ export function BotAvatarTile({
   return (
     <span
       aria-hidden
+      data-pelago-monogram={src === null && monogramSlot !== undefined ? monogramSlot : undefined}
       style={style}
       className={cn(
         'relative flex size-6 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border bg-muted text-xs font-semibold text-foreground',
         src && 'border-0 bg-transparent',
+        src === null && monogramSlot !== undefined && 'border-0',
         className
       )}
     >

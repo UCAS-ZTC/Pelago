@@ -20,6 +20,9 @@ import { StatusBarVisibilityMenu } from './composition/StatusBarVisibilityMenu'
 import { isPairedWebClientWindow } from '@/app-shell/chrome/desktop-window-chrome'
 import { usePelagoExperienceMode } from '@/app-shell/appearance/pelago-experience-mode-store'
 import { GitBlameStatusSegment } from './GitBlameStatusSegment'
+import { usePelagoStatusBarStyle } from '@/pelago-shell/pelago-atelier-preferences'
+import { usePelagoShellVariant } from '@/pelago-shell/pelago-shell-preferences'
+import { PelagoFloatingQuotaCapsule, PelagoQuotaDock } from '@/pelago-shell/PelagoQuotaDock'
 import { PelagoCompactStatusBar } from './PelagoCompactStatusBar'
 import { PelagoStatusBarModeMenu } from './PelagoStatusBarModeMenu'
 
@@ -65,6 +68,8 @@ export function StatusBarSurface({
   // Memoized labels still need to follow language changes.
   useTranslation()
   const experienceMode = usePelagoExperienceMode()
+  const shellVariant = usePelagoShellVariant()
+  const statusBarStyle = usePelagoStatusBarStyle()
   const controller = useStatusBarController(floatingTerminalOpen)
   if (!controller) {
     return null
@@ -81,6 +86,19 @@ export function StatusBarSurface({
     controller.setMenuOpen(true)
   }
   if (experienceMode === 'simple') {
+    if (shellVariant === 'company-desk' && statusBarStyle === 'dock') {
+      return (
+        <PelagoQuotaDock controller={controller} onContextMenuCapture={handleContextMenuCapture} />
+      )
+    }
+    if (shellVariant === 'company-desk' && statusBarStyle === 'floating') {
+      return (
+        <PelagoFloatingQuotaCapsule
+          controller={controller}
+          onContextMenuCapture={handleContextMenuCapture}
+        />
+      )
+    }
     return (
       <PelagoCompactStatusBar
         controller={controller}

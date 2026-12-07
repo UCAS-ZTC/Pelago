@@ -66,31 +66,33 @@ function newestTicket(): {
  *  focus (the bot or another app may have changed it), and when the host comes back. */
 export function useBotSoulDescription(listedHome: BotHome | null): string | null {
   const t = useTranslate()
-  const [description, setDescription] = useState<string | null>(null)
+  const [loaded, setLoaded] = useState<{ key: string; text: string | null } | null>(null)
   const home = useStableBotHome(listedHome)
+  const currentKey = home ? botHomeKey(home) : null
   // A disconnected host can't be read; coming back reads again, so a read that failed while it was down recovers.
   const offline = useBotHostOffline(listedHome?.bot.hostId ?? 'local')
   useEffect(() => {
-    if (!home || offline) {
+    if (!home || !currentKey || offline) {
       return
     }
     // Every read and save takes a ticket, so only the newest one sets the text.
     const tickets = newestTicket()
     const show = (content: string): void => {
       tickets.take()
-      setDescription(soulDescription(content))
+      setLoaded({ key: currentKey, text: soulDescription(content) })
     }
     const read = (): void => {
       const ticket = tickets.take()
       readBotHomeFile(home, 'SOUL.md').then(
         (content) =>
-          tickets.isNewest(ticket) ? setDescription(soulDescription(content)) : undefined,
-        () => undefined
+          tickets.isNewest(ticket)
+            ? setLoaded({ key: currentKey, text: soulDescription(content) })
+            : undefined,
+        () => (tickets.isNewest(ticket) ? setLoaded({ key: currentKey, text: null }) : undefined)
       )
     }
-    const key = botHomeKey(home)
     const stopSaves = subscribeToBotHomeFileSaves((save) => {
-      if (save.relativePath === 'SOUL.md' && botHomeKey(save.home) === key) {
+      if (save.relativePath === 'SOUL.md' && botHomeKey(save.home) === currentKey) {
         show(save.content)
       }
     })
@@ -109,7 +111,8 @@ export function useBotSoulDescription(listedHome: BotHome | null): string | null
       window.removeEventListener(ORCA_EDITOR_FILE_SAVED_EVENT, onEditorSaved)
       window.removeEventListener('focus', read)
     }
-  }, [home, offline])
+  }, [currentKey, home, offline])
+  const description = !currentKey || offline || loaded?.key !== currentKey ? null : loaded.text
   // Why: a template's purpose is saved in English; it reads in the UI language until the owner rewrites it.
   return description === null ? null : botTemplateText(description, t)
 }

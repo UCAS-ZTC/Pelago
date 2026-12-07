@@ -1,83 +1,83 @@
-// Collapsible right-hand context drawer for an AI employee's desk (identity, model toolkit, workspace, real 7d spend).
-import { Brain, Coins, Copy, Cpu, FolderOpen, Network, X } from 'lucide-react'
-import { toast } from 'sonner'
+// Collapsible 3-tab right-hand dossier drawer (Overview | Memory | Workspace) for an AI employee's desk.
+import { useId, useMemo, useRef, useState } from 'react'
+import { X } from 'lucide-react'
 import { navigateFromRail } from '@/components/app-rail/app-rail-navigation'
-import { BotAvatar } from '@/components/bots/BotAvatar'
 import type { PelagoOrgRpcTarget } from '@/components/pelago-org/pelago-org-client'
 import {
   deduplicatedBotMeta,
   usePelagoOrgTerminology
 } from '@/components/pelago-org/pelago-org-display'
-import {
-  computeFinopsTierShares,
-  computeNormalizedBarWidths,
-  FINOPS_TIER_FILL,
-  formatFinopsUsd,
-  usePelagoFinopsPreview
-} from '@/components/pelago-org/use-pelago-finops-preview'
 import { setSharedPelagoHostId } from '@/components/ztc-dashboard/use-pelago-host-selection'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
-import { getAgentLabel } from '@/lib/agent-catalog/agent-catalog'
 import { useBotHostOffline } from '@/lib/bot-host-views'
+import { cn } from '@/lib/class-names'
 import { useAppStore } from '@/store/index'
 import type { Bot } from '../../../shared/bot-types'
-import { normalizeBotOrg } from '../../../shared/ztc-bots/pelago-org-tree'
-import type { PelagoRoutableTier } from '../../../shared/ztc-bots/pelago-model-registry-schema'
+import { resolveEffectiveManager } from '../../../shared/ztc-bots/pelago-department-manager-resolution'
+import type { PelagoDepartmentRecord } from '../../../shared/ztc-bots/pelago-department-schema'
+import { listDirectReports, normalizeBotOrg } from '../../../shared/ztc-bots/pelago-org-tree'
+import { PelagoEmployeeOverviewTab } from './PelagoEmployeeOverviewTab'
+import { PelagoEmployeeMemoryTab, PelagoEmployeeWorkspaceTab } from './PelagoEmployeeSecondaryTabs'
+
+type DrawerTabId = 'overview' | 'memory' | 'workspace'
+
+const TAB_ORDER: readonly DrawerTabId[] = ['overview', 'memory', 'workspace']
 
 export function PelagoEmployeeContextDrawer({
   bot,
+  sameHostBots,
+  departments,
+  hostLabel,
+  worktreeId,
   target,
-  onClose
+  onClose,
+  onAfterNavigate
 }: {
   bot: Bot
+  sameHostBots: readonly Bot[]
+  departments: readonly PelagoDepartmentRecord[]
+  hostLabel: string | null
+  worktreeId: string | null
   target: PelagoOrgRpcTarget
   onClose: () => void
+  onAfterNavigate?: () => void
 }): React.JSX.Element {
   const t = useTranslate()
+  const baseId = useId()
+  const tabRefs = useRef<(HTMLButtonElement | null)[]>([])
+  const [activeTab, setActiveTab] = useState<DrawerTabId>('overview')
   const offline = useBotHostOffline(bot.hostId)
   const terms = usePelagoOrgTerminology(undefined, bot.hostId)
-  const meta = deduplicatedBotMeta(bot, terms)
   const org = normalizeBotOrg(bot)
-  const {
-    data: finops,
-    loading: finopsLoading,
-    error: finopsError
-  } = usePelagoFinopsPreview({
-    hostId: bot.hostId,
-    target,
-    offline,
-    botId: bot.id,
-    windowDays: 7
-  })
 
-  const hasCalls = Boolean(finops && finops.totalCalls > 0)
-  const tierShares = finops ? computeFinopsTierShares(finops) : []
-  const barSegments = computeNormalizedBarWidths(tierShares)
-  const totalSpend = finops ? finops.measuredCostUsd + finops.estimatedCostUsd : 0
-  const quotaOnly = Boolean(finops && totalSpend === 0 && finops.totalQuotaUnits > 0)
-  const freeOnly = Boolean(finops && totalSpend === 0 && finops.totalQuotaUnits === 0)
-  const folder = bot.folder?.trim() ?? ''
-
-  const tierLabel = (tier: PelagoRoutableTier): string =>
-    tier === 'economy'
-      ? t('ztc.modelRegistry.tier.economy', 'Economy')
-      : tier === 'frontier'
-        ? t('ztc.modelRegistry.tier.frontier', 'Frontier')
-        : t('ztc.modelRegistry.tier.balanced', 'Balanced')
-
-  const copyFolder = async () => {
-    if (!folder) {
-      return
+  const departmentName = useMemo(() => {
+    if (org.department) {
+      return org.department
     }
-    try {
-      await window.api.ui.writeClipboardText(folder)
-      toast.success(t('pelago.desk.copiedPath', 'Copied workspace path.'))
-    } catch {
-      toast.error(t('pelago.feedback.copyFailed', 'Could not copy to clipboard.'))
+    if (!org.departmentId) {
+      return null
     }
-  }
+    return departments.find((entry) => entry.deptId === org.departmentId)?.name ?? null
+  }, [departments, org.department, org.departmentId])
+
+  const meta = deduplicatedBotMeta(bot, terms, { departmentName })
+
+  const managerBot = useMemo(() => {
+    const resolved =
+      departments.length > 0
+        ? resolveEffectiveManager(bot, sameHostBots, departments).managerBotId
+        : org.managerBotId
+    if (!resolved || resolved === bot.id) {
+      return null
+    }
+    return sameHostBots.find((entry) => entry.id === resolved) ?? null
+  }, [bot, departments, org.managerBotId, sameHostBots])
+
+  const directReports = useMemo(
+    () => listDirectReports(sameHostBots, bot.id, departments.length > 0 ? departments : undefined),
+    [bot.id, departments, sameHostBots]
+  )
 
   const jumpTo = (fn: (s: ReturnType<typeof useAppStore.getState>) => void) => {
     navigateFromRail(() => {
@@ -87,10 +87,35 @@ export function PelagoEmployeeContextDrawer({
         s.closeSettingsPage()
       }
       fn(useAppStore.getState())
+      onAfterNavigate?.()
     })
   }
 
-  const primaryModel = bot.launch?.model?.trim() || null
+  const tabs: { id: DrawerTabId; label: string }[] = [
+    { id: 'overview', label: t('pelago.desk.tabOverview', 'Profile') },
+    { id: 'memory', label: t('pelago.desk.tabMemory', 'Memory') },
+    { id: 'workspace', label: t('pelago.desk.tabWorkspace', 'Files') }
+  ]
+
+  const onTabKeyDown = (event: React.KeyboardEvent, index: number) => {
+    if (
+      event.key !== 'ArrowLeft' &&
+      event.key !== 'ArrowRight' &&
+      event.key !== 'Home' &&
+      event.key !== 'End'
+    ) {
+      return
+    }
+    event.preventDefault()
+    const nextIndex =
+      event.key === 'Home'
+        ? 0
+        : event.key === 'End'
+          ? TAB_ORDER.length - 1
+          : (index + (event.key === 'ArrowRight' ? 1 : -1) + TAB_ORDER.length) % TAB_ORDER.length
+    setActiveTab(TAB_ORDER[nextIndex])
+    tabRefs.current[nextIndex]?.focus()
+  }
 
   return (
     <aside
@@ -98,10 +123,40 @@ export function PelagoEmployeeContextDrawer({
       aria-label={t('pelago.desk.drawerAria', 'Employee context')}
       className="flex h-full w-72 shrink-0 flex-col border-l border-border bg-card text-card-foreground"
     >
-      <div className="flex items-center justify-between gap-2 border-b border-border px-3.5 py-2.5">
-        <span className="text-xs font-semibold text-foreground">
-          {t('pelago.desk.drawerTitle', 'Employee Desk')}
-        </span>
+      <div className="flex items-center justify-between gap-2 border-b border-border px-3 py-2">
+        <div
+          role="tablist"
+          aria-label={t('pelago.desk.drawerTitle', 'Employee Desk')}
+          className="grid min-w-0 flex-1 grid-cols-3 gap-0.5 rounded-lg bg-muted/60 p-0.5"
+        >
+          {tabs.map((tab, index) => {
+            const selected = activeTab === tab.id
+            return (
+              <button
+                key={tab.id}
+                ref={(el) => {
+                  tabRefs.current[index] = el
+                }}
+                id={`${baseId}-tab-${tab.id}`}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                aria-controls={selected ? `${baseId}-panel` : undefined}
+                tabIndex={selected ? 0 : -1}
+                onClick={() => setActiveTab(tab.id)}
+                onKeyDown={(event) => onTabKeyDown(event, index)}
+                className={cn(
+                  'truncate rounded-md px-2 py-1 text-2xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                  selected
+                    ? 'bg-card text-foreground shadow-2xs'
+                    : 'text-muted-foreground hover:text-foreground'
+                )}
+              >
+                {tab.label}
+              </button>
+            )
+          })}
+        </div>
         <Button
           type="button"
           size="icon-xs"
@@ -113,189 +168,38 @@ export function PelagoEmployeeContextDrawer({
         </Button>
       </div>
 
-      <div className="scrollbar-sleek flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-3.5">
-        <section className="flex items-start gap-3 rounded-xl border border-border/80 bg-muted/20 p-3">
-          <BotAvatar bot={bot} className="size-10 shrink-0 rounded-full text-sm" />
-          <div className="min-w-0 flex-1 space-y-1">
-            <div className="truncate text-sm font-semibold text-foreground">{bot.name}</div>
-            {meta.subtitle ? (
-              <div className="truncate text-2xs text-muted-foreground">{meta.subtitle}</div>
-            ) : null}
-            <div className="flex flex-wrap items-center gap-1 pt-0.5">
-              {meta.roleBadge ? <Badge variant="secondary">{meta.roleBadge}</Badge> : null}
-              {org.role === 'chief' ? <Badge variant="outline">L1</Badge> : null}
-              {bot.paused ? (
-                <Badge variant="outline">{t('pelago.desk.paused', 'Paused')}</Badge>
-              ) : null}
-            </div>
-          </div>
-        </section>
-
-        <section className="space-y-2">
-          <div className="flex items-center gap-1.5 text-3xs font-semibold uppercase tracking-wider text-muted-foreground">
-            <Cpu className="size-3" aria-hidden />
-            <span>{t('pelago.desk.modelToolkit', 'Model Toolkit')}</span>
-          </div>
-          <div className="space-y-2 rounded-xl border border-border/80 bg-background/60 p-3">
-            <div className="flex items-center justify-between gap-2 text-xs">
-              <span className="text-muted-foreground">{t('pelago.desk.engine', 'Engine')}</span>
-              <span className="truncate font-medium text-foreground">
-                {getAgentLabel(bot.agent)}
-              </span>
-            </div>
-            {primaryModel ? (
-              <div className="flex items-center justify-between gap-2 text-xs">
-                <span className="text-muted-foreground">{t('pelago.desk.model', 'Model')}</span>
-                <span className="max-w-36 truncate font-mono text-2xs text-foreground">
-                  {primaryModel}
-                </span>
-              </div>
-            ) : null}
-            <p className="text-3xs leading-relaxed text-muted-foreground">
-              {t(
-                'pelago.desk.switchHint',
-                'Use the inline composer switcher below to switch across 23 providers in place without losing chat history.'
-              )}
-            </p>
-            <Button
-              type="button"
-              size="xs"
-              variant="outline"
-              onClick={() =>
-                jumpTo((s) => {
-                  s.setZtcSharedHubTab('models')
-                  s.openZtcDashboardPage('shared')
-                })
-              }
-            >
-              <span>{t('ztc.home.bento.openModels', 'Model Registry')}</span>
-            </Button>
-          </div>
-        </section>
-
-        <section className="space-y-2">
-          <div className="flex items-center gap-1.5 text-3xs font-semibold uppercase tracking-wider text-muted-foreground">
-            <FolderOpen className="size-3" aria-hidden />
-            <span>{t('pelago.desk.workspace', 'Workspace & Memory')}</span>
-          </div>
-          <div className="space-y-2 rounded-xl border border-border/80 bg-background/60 p-3">
-            <div className="flex items-center justify-between gap-2">
-              <span className="min-w-0 flex-1 truncate font-mono text-3xs text-muted-foreground">
-                {folder || '—'}
-              </span>
-              <Button
-                type="button"
-                size="icon-xs"
-                variant="ghost"
-                disabled={!folder}
-                aria-label={t('pelago.desk.copyPathAria', 'Copy workspace path')}
-                onClick={() => void copyFolder()}
-              >
-                <Copy className="size-3" aria-hidden />
-              </Button>
-            </div>
-            <div className="flex flex-wrap gap-1.5">
-              <Button
-                type="button"
-                size="xs"
-                variant="ghost"
-                onClick={() => jumpTo((s) => s.openZtcDashboardPage('shared'))}
-              >
-                <Brain className="size-3" aria-hidden />
-                <span>{t('pelago.nav.sharedBrain', 'Shared Brain')}</span>
-              </Button>
-              <Button
-                type="button"
-                size="xs"
-                variant="ghost"
-                onClick={() => jumpTo((s) => s.openZtcDashboardPage('org'))}
-              >
-                <Network className="size-3" aria-hidden />
-                <span>{t('pelago.nav.organization', 'Organization')}</span>
-              </Button>
-            </div>
-          </div>
-        </section>
-
-        <section className="space-y-2">
-          <div className="flex items-center justify-between gap-2 text-3xs font-semibold uppercase tracking-wider text-muted-foreground">
-            <span className="inline-flex items-center gap-1.5">
-              <Coins className="size-3" aria-hidden />
-              <span>{t('pelago.desk.spend7d', '7-Day Spend')}</span>
-            </span>
-            {hasCalls && finops ? (
-              <span className="font-normal normal-case tabular-nums">
-                {t('ztc.home.bento.callsCount', '{{count}} routed calls', {
-                  count: finops.totalCalls
-                })}
-              </span>
-            ) : null}
-          </div>
-          {hasCalls && finops ? (
-            <div className="space-y-2 rounded-xl border border-border/80 bg-background/60 p-3">
-              <div className="flex items-baseline gap-1.5">
-                <span className="text-base font-semibold text-foreground tabular-nums">
-                  {quotaOnly
-                    ? finops.totalQuotaUnits < 0.05
-                      ? '<0.1×'
-                      : `${Number(finops.totalQuotaUnits.toFixed(1))}×`
-                    : formatFinopsUsd(totalSpend)}
-                </span>
-                <span className="text-3xs text-muted-foreground">
-                  {quotaOnly
-                    ? t('pelago.finops.basis.quotaOnly', 'Subscription quota')
-                    : freeOnly
-                      ? t('pelago.finops.basis.free', 'Local / Free')
-                      : finops.measuredCostUsd === 0 && finops.estimatedCostUsd > 0
-                        ? t('ztc.finops.basis.estimated', 'Estimated')
-                        : finops.measuredCostUsd > 0 && finops.estimatedCostUsd > 0
-                          ? t('pelago.finops.basis.mixed', 'Measured + Estimated')
-                          : t('pelago.finops.basis.measured', 'Measured API')}
-                </span>
-              </div>
-              <div className="flex h-2 w-full overflow-hidden rounded-full bg-muted">
-                {barSegments.map(({ share, widthPct }) => (
-                  <div
-                    key={share.tier}
-                    style={{ width: `${widthPct}%`, backgroundColor: FINOPS_TIER_FILL[share.tier] }}
-                    title={`${tierLabel(share.tier)}: ${share.label} (${share.calls})`}
-                  />
-                ))}
-              </div>
-              <div className="flex flex-wrap gap-x-2.5 gap-y-1 text-3xs text-muted-foreground tabular-nums">
-                {tierShares
-                  .filter((s) => s.calls > 0)
-                  .map((s) => (
-                    <span key={s.tier}>
-                      {`${tierLabel(s.tier)} `}
-                      <strong className="font-medium text-foreground">{s.label}</strong>
-                    </span>
-                  ))}
-              </div>
-            </div>
-          ) : (
-            <p className="text-2xs text-muted-foreground">
-              {offline
-                ? t(
-                    'ztc.home.bento.finopsOffline',
-                    'Connect host to view live 7-day routing spend.'
-                  )
-                : finopsError === 'upgrade'
-                  ? t(
-                      'ztc.finops.upgradeRequired',
-                      'This remote host needs Pelago v0.0.4 or newer to view model FinOps.'
-                    )
-                  : finopsError
-                    ? t(
-                        'ztc.home.bento.finopsUnavailable',
-                        'Could not load 7-day routing metrics right now.'
-                      )
-                    : finopsLoading
-                      ? t('ztc.home.bento.finopsLoading', 'Loading 7-day routing metrics…')
-                      : t('pelago.desk.noCalls7d', 'No routed calls recorded in the last 7 days.')}
-            </p>
-          )}
-        </section>
+      <div
+        id={`${baseId}-panel`}
+        role="tabpanel"
+        aria-labelledby={`${baseId}-tab-${activeTab}`}
+        tabIndex={0}
+        className="scrollbar-sleek flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto p-3.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+      >
+        {activeTab === 'overview' ? (
+          <PelagoEmployeeOverviewTab
+            bot={bot}
+            org={org}
+            meta={meta}
+            departmentName={departmentName}
+            managerBot={managerBot}
+            directReports={directReports}
+            target={target}
+            offline={offline}
+            onJump={jumpTo}
+            onAfterNavigate={onAfterNavigate}
+          />
+        ) : activeTab === 'memory' ? (
+          <PelagoEmployeeMemoryTab bot={bot} departmentName={departmentName} onJump={jumpTo} />
+        ) : (
+          <PelagoEmployeeWorkspaceTab
+            bot={bot}
+            hostLabel={hostLabel}
+            worktreeId={worktreeId}
+            offline={offline}
+            onJump={jumpTo}
+            onAfterNavigate={onAfterNavigate}
+          />
+        )}
       </div>
     </aside>
   )

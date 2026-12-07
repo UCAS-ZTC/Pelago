@@ -7,6 +7,7 @@ import { useAppStore } from '../../store'
 import { usePluginThemeStore, usePluginThemes } from '../../store/plugins/appearance/plugin-themes'
 import { useDocumentDarkTheme, useSettingsDarkTheme } from '@/hooks/theme/use-document-dark-theme'
 import { useSystemPrefersDark } from '@/hooks/theme/use-system-prefers-dark'
+import { usePelagoBuiltInPalette } from '@/pelago-shell/pelago-atelier-preferences'
 import {
   applyCachedPluginAppTheme,
   applyDocumentTheme,
@@ -61,6 +62,7 @@ export type AppThemePaintState = {
   ready: boolean
   /** The tokens the app theme painted, after its contrast check. */
   appPainted: RefObject<Readonly<Record<string, string>>>
+  builtInPalette: 'archipelago' | 'classic'
 }
 
 /** Paints the document in the selected app theme (a plugin's or Match Terminal's) and its mode.
@@ -69,6 +71,7 @@ export function useAppThemePaint(): AppThemePaintState {
   const theme = useAppStore((s) => s.settings?.theme)
   const requestedDark = useSettingsDarkTheme()
   const dark = useDocumentDarkTheme()
+  const builtInPalette = usePelagoBuiltInPalette()
   const selected = useAppStore((s) =>
     requestedDark ? s.settings?.pluginAppThemeDark : s.settings?.pluginAppThemeLight
   )
@@ -93,11 +96,11 @@ export function useAppThemePaint(): AppThemePaintState {
 
   useEffect(() => {
     // Why wait for the list: until it loads, the startup cache is still the right paint.
-    // Why theme too: contrast is checked against the built-ins of the current mode.
+    // Why theme & builtInPalette too: contrast is checked against the active built-in palette snapshot.
     if (ready && theme) {
       appPainted.current = applyPluginAppTheme(appTheme)
     }
-  }, [appTheme, ready, theme, dark])
+  }, [appTheme, builtInPalette, ready, theme, dark])
 
   return {
     theme,
@@ -108,7 +111,8 @@ export function useAppThemePaint(): AppThemePaintState {
     pluginThemes,
     pluginThemesLoaded,
     ready,
-    appPainted
+    appPainted,
+    builtInPalette
   }
 }
 
