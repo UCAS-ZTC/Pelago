@@ -90,7 +90,7 @@ export function BotPictureButton({
               )}
               aria-label={t('settings.bots.editPicture', 'Edit bot picture')}
             >
-              <BotAvatar bot={bot} className={avatarClassName} />
+              <BotAvatar bot={bot} preserveMascot className={avatarClassName} />
               {/* While a picture is being made the avatar's own veil and spinner stay instead. */}
               {generating ? null : (
                 <span

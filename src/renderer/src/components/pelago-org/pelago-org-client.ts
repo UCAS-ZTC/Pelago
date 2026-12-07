@@ -49,6 +49,16 @@ export type PelagoOrgStateSnapshot = {
   delegations: PelagoDelegationRecord[]
 }
 
+const orgSnapshotByHost = new Map<string, PelagoOrgStateSnapshot>()
+const orgSnapshotListeners = new Set<() => void>()
+
+function publishOrgSnapshot(hostId: string, snapshot: PelagoOrgStateSnapshot): void {
+  orgSnapshotByHost.set(hostId, snapshot)
+  for (const listener of orgSnapshotListeners) {
+    listener()
+  }
+}
+
 export function fetchPelagoOrgState(
   target: PelagoOrgRpcTarget = defaultTarget()
 ): Promise<PelagoOrgStateSnapshot> {
@@ -216,7 +226,9 @@ export function usePelagoOrgState(options?: {
     () => (envId === null ? { kind: 'local' } : { kind: 'environment', environmentId: envId }),
     [envId]
   )
-  const [state, setState] = useState<PelagoOrgStateSnapshot | null>(null)
+  const [state, setState] = useState<PelagoOrgStateSnapshot | null>(
+    () => orgSnapshotByHost.get(hostId) ?? null
+  )
   const [loading, setLoading] = useState(enabled)
   const [error, setError] = useState<string | null>(null)
   const seqRef = useRef(0)
@@ -240,6 +252,7 @@ export function usePelagoOrgState(options?: {
           if (seq !== seqRef.current || activeHostIdRef.current !== hostId) {
             return
           }
+          publishOrgSnapshot(hostId, next)
           setState(next)
           if (next.orgTerminology) {
             publishPelagoOrgTerminology(hostId, next.orgTerminology)
@@ -268,17 +281,28 @@ export function usePelagoOrgState(options?: {
   }, [enabled, hostId, t, target])
 
   useEffect(() => {
+    const syncCached = () => setState(orgSnapshotByHost.get(hostId) ?? null)
+    orgSnapshotListeners.add(syncCached)
     if (!enabled) {
       seqRef.current += 1
+      syncCached()
       setLoading(false)
-      return undefined
+      return () => {
+        orgSnapshotListeners.delete(syncCached)
+      }
     }
-    // Clear previous host's snapshot immediately when switching execution hosts.
-    setState(null)
+    const cached = orgSnapshotByHost.get(hostId) ?? null
+    setState(cached)
     setError(null)
-    setLoading(true)
+    setLoading(cached === null)
     void refresh()
-    return onBotsChanged(() => void refresh(), hostId, { kinds: ['bot', 'org', 'events'] })
+    const stopBots = onBotsChanged(() => void refresh(), hostId, {
+      kinds: ['bot', 'org', 'events']
+    })
+    return () => {
+      orgSnapshotListeners.delete(syncCached)
+      stopBots()
+    }
   }, [enabled, hostId, refresh])
 
   return { state, loading, error, refresh }

@@ -42,7 +42,8 @@ export function useDocumentAppearance(): void {
     pluginThemes,
     pluginThemesLoaded,
     ready,
-    appPainted
+    appPainted,
+    builtInPalette
   } = useAppThemePaint()
   const editorTheme = findCodeEditorTheme(
     useAppStore((s) => (dark ? s.settings?.editorThemeDark : s.settings?.editorThemeLight)),
@@ -113,7 +114,7 @@ export function useDocumentAppearance(): void {
     } else {
       root.style.setProperty(TINTED_HOST_PILL_OUTLINE_MIX_TOKEN, `${outlineMix}%`)
     }
-  }, [appTheme, ready, theme, dark, sidebarTint])
+  }, [appTheme, builtInPalette, ready, theme, dark, sidebarTint])
 
   // Why gated: the image only shows through translucent terminals and chats, so otherwise it would
   // cost decode and switch terminals to transparent rendering for nothing.
@@ -152,7 +153,7 @@ export function useDocumentAppearance(): void {
     })
     paintCodeEditorColors(codeEditorTheme.override)
     useCodeEditorThemeStore.setState(codeEditorTheme)
-  }, [appTheme, appPainted, editorTheme, pluginThemesLoaded, theme, dark])
+  }, [appTheme, appPainted, builtInPalette, editorTheme, pluginThemesLoaded, theme, dark])
 
   useEffect(() => {
     document.documentElement.style.setProperty(

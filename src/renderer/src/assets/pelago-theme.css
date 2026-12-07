@@ -183,7 +183,292 @@
 }
 
 [data-pelago-nodrag],
-:root.tiling-window-mode [data-pelago-topbar],
-:root[data-window-drag-disabled] [data-pelago-topbar] {
+[data-pelago-web-client] [data-pelago-topbar],
+:root[data-regular-terminal-input-focused] [data-pelago-topbar],
+.app-layout[data-linux-tiling-window-mode] [data-pelago-topbar] {
   -webkit-app-region: no-drag;
+}
+
+[data-pelago-mac-inset] {
+  padding-left: calc(76px / var(--ui-zoom-factor, 1));
+}
+
+[data-pelago-mac-rail-inset] {
+  padding-left: max(12px, calc(76px / var(--ui-zoom-factor, 1) - 64px));
+}
+
+/* Strip nested RailPage & workspace seam borders inside Company Desk so the floating stage owns one crisp border. */
+[data-pelago-shell='company-desk'] .rail-page-container {
+  background-color: var(--background);
+}
+
+[data-pelago-shell='company-desk'] [data-rail-page] {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+[data-pelago-shell='company-desk'] .workspace-sidebar-seam {
+  border-left: 0;
+}
+
+:root:is([data-window-material], [data-theme-background])
+  [data-pelago-shell='company-desk']
+  .workspace-sidebar-seam {
+  background: none;
+}
+
+/* Soften multi-tab strips inside the floating stage only while PelagoTopBar owns window drag (keeps Zen Mode draggable). */
+[data-pelago-shell='company-desk'][data-pelago-has-topbar] [data-tab-group-strip-id],
+[data-pelago-shell='company-desk'][data-pelago-has-topbar]
+  [data-tab-group-strip-id]
+  [data-terminal-focus-release-surface] {
+  -webkit-app-region: no-drag;
+}
+
+[data-pelago-shell='company-desk'][data-pelago-has-topbar] [data-tab-group-strip-id] {
+  background-color: var(--background);
+  padding-inline: 6px;
+}
+
+[data-pelago-shell='company-desk'][data-pelago-has-topbar]
+  [data-tab-group-strip-id]
+  :is([data-tab-id], [data-client-hosted-browser-row-id]) {
+  border-top-left-radius: var(--radius-md);
+  border-top-right-radius: var(--radius-md);
+}
+
+/* Clamp nested sidebars without overflow-hidden clipping their drag handles or RightSidebar close buttons. */
+[data-pelago-shell='company-desk'] [data-pelago-projects-tree-slot] > *,
+[data-pelago-shell='company-desk'] [data-pelago-right-sidebar-slot] > * {
+  max-width: 100%;
+  min-width: 0;
+  height: 100%;
+}
+
+/* RightSidebar sits below PelagoTopBar (y >= 44px), so zero out top-edge window caption insets inside the slot. */
+[data-pelago-shell='company-desk'] [data-pelago-right-sidebar-slot] {
+  --window-controls-width: 0px;
+}
+
+[data-pelago-shell='company-desk'] [data-pelago-right-sidebar-slot] .right-sidebar-header-drag {
+  -webkit-app-region: no-drag;
+}
+
+[data-pelago-shell='company-desk']
+  [data-pelago-right-sidebar-slot]
+  .side-activity-bar-windows-inset {
+  padding-top: 0;
+}
+
+/* Theme-harmonized geometric Monogram tiles (<= 44% light / <= 38% dark mix over #090d16 ensures >= 4.8:1 white contrast even for #ffffff tokens). */
+[data-pelago-monogram] {
+  color: #ffffff;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.22);
+  --pelago-mono-a: 44%;
+  --pelago-mono-b: 30%;
+}
+
+:root.dark [data-pelago-monogram] {
+  --pelago-mono-a: 38%;
+  --pelago-mono-b: 25%;
+}
+
+[data-pelago-monogram='0'] {
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--primary) var(--pelago-mono-a), #090d16),
+    color-mix(in srgb, var(--primary) var(--pelago-mono-b), #070a12)
+  );
+}
+
+[data-pelago-monogram='1'] {
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--chart-1) var(--pelago-mono-a), #08121b),
+    color-mix(in srgb, var(--chart-1) var(--pelago-mono-b), #060d14)
+  );
+}
+
+[data-pelago-monogram='2'] {
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--chart-2) var(--pelago-mono-a), #0c0d1f),
+    color-mix(in srgb, var(--chart-2) var(--pelago-mono-b), #080916)
+  );
+}
+
+[data-pelago-monogram='3'] {
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--chart-5) var(--pelago-mono-a), #160910),
+    color-mix(in srgb, var(--chart-5) var(--pelago-mono-b), #0f060b)
+  );
+}
+
+[data-pelago-monogram='4'] {
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--chart-3) var(--pelago-mono-a), #170f06),
+    color-mix(in srgb, var(--chart-3) var(--pelago-mono-b), #100a04)
+  );
+}
+
+[data-pelago-monogram='5'] {
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--chart-4) var(--pelago-mono-a), #071510),
+    color-mix(in srgb, var(--chart-4) var(--pelago-mono-b), #050f0b)
+  );
+}
+
+/* High-contrast roster & War Room presence dots (>= 3:1 UI contrast across Archipelago, Classic Dark, Nebula Aura Light & mixed terminal schemes). */
+[data-pelago-status-dot='active'] {
+  background-color: #047857;
+}
+
+:root.dark [data-pelago-status-dot='active']:not([data-native-chat-scheme='light'] *),
+[data-native-chat-scheme='dark'] [data-pelago-status-dot='active'] {
+  background-color: #34d399;
+}
+
+[data-pelago-status-dot='working'] {
+  background-color: var(--primary);
+}
+
+[data-pelago-status-dot='permission'] {
+  background-color: var(--destructive);
+}
+
+[data-pelago-status-dot='inactive'] {
+  background-color: color-mix(in srgb, var(--foreground) 58%, transparent);
+}
+
+:root.dark [data-pelago-status-dot='inactive']:not([data-native-chat-scheme='light'] *),
+[data-native-chat-scheme='dark'] [data-pelago-status-dot='inactive'] {
+  background-color: color-mix(in srgb, var(--foreground) 55%, transparent);
+}
+
+/* Elevate docked native chat composers inside Company Desk for crisp light/dark separation (skip inline editSession .rounded-lg). */
+[data-pelago-shell='company-desk'] .native-chat-composer-card:not(.rounded-lg) {
+  background-color: var(--card);
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 0.05),
+    0 10px 24px -14px rgb(0 0 0 / 0.14);
+}
+
+[data-pelago-shell='company-desk']
+  .native-chat-composer-card:not(.rounded-t-none):not(.rounded-lg) {
+  border-color: color-mix(in srgb, var(--border) 90%, var(--foreground) 10%);
+}
+
+:root.dark
+  [data-pelago-shell='company-desk']
+  .native-chat-composer-card:not(.rounded-lg):not([data-native-chat-scheme='light'] *),
+[data-pelago-shell='company-desk']
+  [data-native-chat-scheme='dark']
+  .native-chat-composer-card:not(.rounded-lg) {
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 0.35),
+    0 12px 28px -14px rgb(0 0 0 / 0.55);
+}
+
+:root:is([data-window-material], [data-theme-background])
+  [data-pelago-shell='company-desk']
+  .native-chat-composer-card:not(.rounded-lg) {
+  background-color: color-mix(in srgb, var(--card) 88%, transparent);
+}
+
+/* Rounded capsule chip styling for Company Desk's default Model Quota Dock (mirrors rules onto off-layout measuring spans for exact collapse math). */
+[data-pelago-status-bar='dock'] [data-usage-unit],
+[data-pelago-status-bar='dock'] [data-measure-unit] {
+  display: none;
+}
+
+[data-pelago-status-bar='dock'] [data-usage-row] {
+  gap: 6px;
+}
+
+[data-pelago-status-bar='dock'] [data-usage-trigger] {
+  gap: 6px;
+  padding: 0;
+}
+
+[data-pelago-status-bar='dock']
+  :is(
+    [data-usage-trigger] > :not(.sr-only):not([data-usage-unit]):not([data-usage-overflow]),
+    [data-measure-chip]
+  ) {
+  display: inline-flex;
+  height: 24px;
+  align-items: center;
+  border-radius: 9999px;
+  border: 1px solid var(--border);
+  background-color: var(--card);
+  padding-inline: 10px;
+  box-shadow: 0 1px 1px rgb(0 0 0 / 0.03);
+}
+
+[data-pelago-status-bar='dock']
+  :is([data-usage-trigger] > [data-usage-overflow], [data-measure-more] > [data-usage-overflow]) {
+  display: inline-grid;
+  height: 24px;
+  border-radius: 9999px;
+  border: 1px solid var(--border);
+  background-color: var(--card);
+  padding-inline: 10px;
+  box-shadow: 0 1px 1px rgb(0 0 0 / 0.03);
+}
+
+[data-pelago-status-bar='dock'] [data-usage-trigger]:hover > :not(.sr-only):not([data-usage-unit]) {
+  background-color: color-mix(in srgb, var(--card) 80%, var(--accent));
+}
+
+[data-pelago-status-bar='dock'] [data-usage-refresh] {
+  display: inline-flex;
+  width: 24px;
+  height: 24px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  border: 1px solid var(--border);
+  background-color: var(--card);
+}
+
+[data-pelago-status-bar='dock'] [data-usage-refresh]:hover:not(:disabled) {
+  background-color: var(--accent);
+}
+
+[data-pelago-status-bar='dock']
+  [data-usage-row]
+  > button:not([data-usage-trigger]):not([data-usage-refresh]) {
+  height: 24px;
+  border-radius: 9999px;
+  border: 1px solid var(--border);
+  background-color: var(--card);
+  padding-inline: 10px;
+}
+
+:is([data-pelago-status-bar='dock'], [data-pelago-status-bar='floating'])
+  :is([data-workspace-cleanup-chip], [data-status-bar-attention]) {
+  margin-inline-start: 0;
+}
+
+/* Keep bottom composer footer clear of the optional bottom-left floating quota capsule on narrow stages. */
+[data-pelago-shell='company-desk'][data-pelago-floating-bar] .native-chat-composer-gutter {
+  padding-bottom: 2.75rem;
+}
+
+/* Preserve transparency when OS window materials or custom background images are active (keep narrow drawer opaque). */
+:root:is([data-window-material], [data-theme-background]) [data-pelago-status-bar='dock'],
+:root:is([data-window-material], [data-theme-background]) [data-pelago-shell='company-desk'],
+:root:is([data-window-material], [data-theme-background]) [data-pelago-stage],
+:root:is([data-window-material], [data-theme-background]) [data-pelago-topbar],
+:root:is([data-window-material], [data-theme-background]) [data-pelago-topbar-sub],
+:root:is([data-window-material], [data-theme-background])
+  [data-pelago-company-sidebar]:not([data-pelago-in-drawer]) {
+  background-color: transparent;
 }

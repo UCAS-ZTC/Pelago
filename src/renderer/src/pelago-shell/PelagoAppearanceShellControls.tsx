@@ -5,14 +5,19 @@ import {
 } from '@/components/settings/form-controls/SettingsFormControls'
 import { SearchableSetting } from '@/components/settings/section-layout/SearchableSetting'
 import { useTranslate } from '@/i18n/use-translate'
-import { useAppStore } from '@/store/index'
+import {
+  setPelagoAvatarStyle,
+  setPelagoBuiltInPalette,
+  usePelagoAvatarStyle,
+  usePelagoBuiltInPalette,
+  type PelagoAvatarStyle,
+  type PelagoBuiltInPalette
+} from './pelago-atelier-preferences'
+import { PelagoQuotaBarConfigurator } from './PelagoQuotaBarConfigurator'
 import {
   setPelagoShellVariant,
-  setPelagoStatusBarMode,
   usePelagoShellVariant,
-  usePelagoStatusBarMode,
-  type PelagoShellVariant,
-  type PelagoStatusBarMode
+  type PelagoShellVariant
 } from './pelago-shell-preferences'
 
 export function PelagoShellLayoutSetting({
@@ -22,82 +27,113 @@ export function PelagoShellLayoutSetting({
 }): React.JSX.Element {
   const t = useTranslate()
   const variant = usePelagoShellVariant()
+  const avatarStyle = usePelagoAvatarStyle()
+  const palette = usePelagoBuiltInPalette()
   const title = t('pelago.settings.shellLayoutTitle', 'Workspace shell layout')
   const description = t(
     'pelago.settings.shellLayoutDesc',
-    'Company Desk provides a unified 240px employee roster and single 44px top bar; Classic Rail restores the narrow icon rail.'
+    'Company Desk provides a unified 256px employee roster (collapsible to a 64px avatar rail) and single 44px top bar; Classic Rail restores the narrow icon rail.'
+  )
+  const avatarTitle = t('pelago.settings.avatarStyleTitle', 'Employee avatar style')
+  const avatarDesc = t(
+    'pelago.settings.avatarStyleDesc',
+    'Show geometric theme-matched monograms or cartoon mascots. Custom uploaded photos always take priority.'
+  )
+  const paletteTitle = t('pelago.settings.paletteTitle', 'Built-in surface palette')
+  const paletteDesc = t(
+    'pelago.settings.paletteDesc',
+    'Choose warm Archipelago surfaces or neutral Classic monochrome when no plugin theme is active.'
   )
   return (
-    <SearchableSetting
-      title={title}
-      description={description}
-      keywords={['pelago', 'shell', 'company desk', 'classic rail', 'layout', 'sidebar']}
-      forceVisible={forceVisible}
-    >
-      <SettingsRow
-        label={title}
+    <>
+      <SearchableSetting
+        title={title}
         description={description}
-        control={
-          <SettingsSegmentedControl<PelagoShellVariant>
-            ariaLabel={title}
-            value={variant}
-            onChange={setPelagoShellVariant}
-            options={[
-              {
-                value: 'company-desk',
-                label: t('pelago.settings.shellCompanyDesk', 'Company Desk')
-              },
-              {
-                value: 'classic-rail',
-                label: t('pelago.settings.shellClassicRail', 'Classic Rail')
-              }
-            ]}
-          />
-        }
-      />
-    </SearchableSetting>
+        keywords={['pelago', 'shell', 'company desk', 'classic rail', 'layout', 'sidebar']}
+        forceVisible={forceVisible}
+      >
+        <SettingsRow
+          label={title}
+          description={description}
+          control={
+            <SettingsSegmentedControl<PelagoShellVariant>
+              ariaLabel={title}
+              value={variant}
+              onChange={setPelagoShellVariant}
+              options={[
+                {
+                  value: 'company-desk',
+                  label: t('pelago.settings.shellCompanyDesk', 'Company Desk')
+                },
+                {
+                  value: 'classic-rail',
+                  label: t('pelago.settings.shellClassicRail', 'Classic Rail')
+                }
+              ]}
+            />
+          }
+        />
+      </SearchableSetting>
+      <SearchableSetting
+        title={avatarTitle}
+        description={avatarDesc}
+        keywords={['avatar', 'monogram', 'mascot', 'octopus', 'employee', 'badge', 'pelago']}
+        forceVisible={forceVisible}
+      >
+        <SettingsRow
+          label={avatarTitle}
+          description={avatarDesc}
+          control={
+            <SettingsSegmentedControl<PelagoAvatarStyle>
+              ariaLabel={avatarTitle}
+              value={avatarStyle}
+              onChange={setPelagoAvatarStyle}
+              options={[
+                {
+                  value: 'monogram',
+                  label: t('pelago.settings.avatarMonogram', 'Monogram')
+                },
+                {
+                  value: 'mascot',
+                  label: t('pelago.settings.avatarMascot', 'Mascot')
+                }
+              ]}
+            />
+          }
+        />
+      </SearchableSetting>
+      <SearchableSetting
+        title={paletteTitle}
+        description={paletteDesc}
+        keywords={['palette', 'archipelago', 'classic', 'monochrome', 'theme', 'pelago']}
+        forceVisible={forceVisible}
+      >
+        <SettingsRow
+          label={paletteTitle}
+          description={paletteDesc}
+          control={
+            <SettingsSegmentedControl<PelagoBuiltInPalette>
+              ariaLabel={paletteTitle}
+              value={palette}
+              onChange={setPelagoBuiltInPalette}
+              options={[
+                {
+                  value: 'archipelago',
+                  label: t('pelago.settings.paletteArchipelago', 'Archipelago')
+                },
+                {
+                  value: 'classic',
+                  label: t('pelago.settings.paletteClassic', 'Classic')
+                }
+              ]}
+            />
+          }
+        />
+      </SearchableSetting>
+    </>
   )
 }
 
 export function PelagoStatusBarModeSetting(): React.JSX.Element {
-  const t = useTranslate()
-  const mode = usePelagoStatusBarMode()
-  const title = t('pelago.statusBarMode.title', 'Model quota status bar')
-  const description = t(
-    'pelago.statusBarMode.description',
-    'Show remaining quotas for all 12 AI model providers always, only in Projects, or hide behind the sidebar Quotas pill.'
-  )
-  const handleChange = (next: PelagoStatusBarMode) => {
-    setPelagoStatusBarMode(next)
-    if (next !== 'hidden' && !useAppStore.getState().statusBarVisible) {
-      useAppStore.getState().setStatusBarVisible(true)
-    }
-  }
-  return (
-    <SearchableSetting
-      title={title}
-      description={description}
-      keywords={['status bar', 'quota', 'usage', 'remaining', 'always', 'projects', 'hidden']}
-    >
-      <SettingsRow
-        label={title}
-        description={description}
-        control={
-          <SettingsSegmentedControl<PelagoStatusBarMode>
-            ariaLabel={title}
-            value={mode}
-            onChange={handleChange}
-            options={[
-              { value: 'always', label: t('pelago.statusBarMode.always', 'Always show') },
-              {
-                value: 'projects-only',
-                label: t('pelago.statusBarMode.projectsOnly', 'Projects only')
-              },
-              { value: 'hidden', label: t('pelago.statusBarMode.hidden', 'Hidden') }
-            ]}
-          />
-        }
-      />
-    </SearchableSetting>
-  )
+  return <PelagoQuotaBarConfigurator />
 }

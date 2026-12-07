@@ -43,6 +43,12 @@ import {
   readNativeChatDraftCache,
   writeNativeChatDraftCache
 } from '../native-chat/drafts/native-chat-draft-views'
+import { usePelagoCompanyDeskMounted } from '@/pelago-shell/pelago-topbar-context'
+import {
+  PelagoWarRoomEmptyState,
+  PelagoWarRoomRosterStrip,
+  resolveLatestWarRoomGroups
+} from '@/pelago-shell/PelagoWarRoomChrome'
 import type { NativeChatComposerHandle } from '../native-chat/composer/native-chat-composer-types'
 
 const EMPTY_MESSAGES: BotGroupMessage[] = []
@@ -60,6 +66,7 @@ export function BotGroupChat({
   isFocusedGroup: boolean
 }): React.JSX.Element {
   const t = useTranslate()
+  const companyDesk = usePelagoCompanyDeskMounted()
   const groups = useBotGroups()
   const place = findBotGroupRoom(groups, roomId)
   const placeGroup = place?.group
@@ -101,7 +108,12 @@ export function BotGroupChat({
     isVisible,
     setError
   )
-  const group = data?.group ?? found
+  const { group, manageGroup } = resolveLatestWarRoomGroups(data?.group, found, placeGroup)
+  const roomDraftScope = `bot-group:${roomId}`
+  const warRoomProps =
+    companyDesk && group && manageGroup
+      ? { group, manageGroup, bots, tabId, draftScopeKey: roomDraftScope }
+      : null
   const fileContexts = useBotGroupFileContexts(bots, group, tabId)
   const roomContext = (group && fileContexts.get(group.id)) ?? null
   useBotGroupRoomRead(group?.folderWorkspaceId, isVisible)
@@ -280,6 +292,7 @@ export function BotGroupChat({
               />
             ))
           : null}
+        {warRoomProps ? <PelagoWarRoomRosterStrip {...warRoomProps} /> : null}
         <NativeChatMentionNamesContext.Provider value={mentionNames}>
           <NativeChatTranscriptViewport
             scrollRef={follow.scrollRef}
@@ -310,15 +323,19 @@ export function BotGroupChat({
                     {t('bots.groups.loadingGroup', 'Loading group…')}
                   </p>
                 ) : messages.length === 0 ? (
-                  <div className="py-12 text-center">
-                    <h2 className="text-sm font-medium text-chat-foreground">{group?.name}</h2>
-                    <p className="mt-2 text-sm text-chat-foreground-faint">
-                      {t(
-                        'bots.groups.startAConversationWithThisGroupMentionBots',
-                        'Start a conversation with this group. Mention bots with @Name or @everyone.'
-                      )}
-                    </p>
-                  </div>
+                  warRoomProps ? (
+                    <PelagoWarRoomEmptyState {...warRoomProps} roomTitle={roomName} />
+                  ) : (
+                    <div className="py-12 text-center">
+                      <h2 className="text-sm font-medium text-chat-foreground">{group?.name}</h2>
+                      <p className="mt-2 text-sm text-chat-foreground-faint">
+                        {t(
+                          'bots.groups.startAConversationWithThisGroupMentionBots',
+                          'Start a conversation with this group. Mention bots with @Name or @everyone.'
+                        )}
+                      </p>
+                    </div>
+                  )
                 ) : (
                   messages.map((message) => (
                     <div key={message.id} className="space-y-5">

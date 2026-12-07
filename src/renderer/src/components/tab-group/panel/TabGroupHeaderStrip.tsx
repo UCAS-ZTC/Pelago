@@ -15,6 +15,7 @@ import { useClientHostedBrowserRows } from '@/runtime/browser/client-hosting/cli
 import { resolveClientHostedBrowserRowStripGroupId } from '../../tab-bar/browser-tabs/client-hosted-browser-row-strip-placement'
 import { holdTabStripPointerGestureUntilRelease } from '../../tab-bar/strip/tab-strip-pointer-gesture'
 import { usePelagoExperienceMode } from '@/app-shell/appearance/pelago-experience-mode-store'
+import { usePelagoTopBarMounted } from '@/pelago-shell/pelago-topbar-context'
 
 const EMPTY_GROUPS: readonly TabGroup[] = []
 const EMPTY_CLIENT_HOSTED_ROWS: readonly ClientHostedBrowserRow[] = []
@@ -39,10 +40,12 @@ export function TabGroupHeaderStrip({
   reserveCollapsedSidebarHeaderSpace,
   hoveredTabInsertion
 }: TabGroupHeaderStripProps): React.JSX.Element {
+  const topbarMounted = usePelagoTopBarMounted()
   const rightSidebarOpen = useAppStore((state) => state.rightSidebarOpen)
   const zenMode = usePelagoExperienceMode() === 'zen'
   const sidebarOpen = useAppStore((state) => state.sidebarOpen) && !zenMode
-  const reserveRightTitlebarSpace = reserveClosedExplorerToggleSpace && !rightSidebarOpen
+  const reserveRightTitlebarSpace =
+    !topbarMounted && reserveClosedExplorerToggleSpace && !rightSidebarOpen
   const model = useTabGroupWorkspaceModel({ groupId, worktreeId })
   const {
     activeTab,
@@ -85,7 +88,7 @@ export function TabGroupHeaderStrip({
     >
       {/* Why: app regions apply in DOM order, ignoring z-index, so the floating header's drag area and no-drag
           buttons only survive when this strip's drag surface starts after the spacer. */}
-      {reserveCollapsedSidebarHeaderSpace && !sidebarOpen ? (
+      {!topbarMounted && reserveCollapsedSidebarHeaderSpace && !sidebarOpen ? (
         <div className="shrink-0" style={{ width: 'var(--collapsed-sidebar-header-width)' }} />
       ) : null}
       <div

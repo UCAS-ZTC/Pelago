@@ -2,6 +2,8 @@ import type { TabGroupLayoutNode } from '../../../../shared/workspace-layout/tab
 import { TabGroupSplitNodeTree } from './TabGroupSplitNodeTree'
 import { WorkspaceTabDragLayer } from './WorkspaceTabDragLayer'
 import { BotHomeChat } from '../bots/BotHomeChat'
+import { usePelagoTopBarMounted } from '@/pelago-shell/pelago-topbar-context'
+import { usePelagoSuppressDeskTabStrip } from '@/pelago-shell/use-pelago-desk-tab-strip'
 
 /** Compose main-window chrome around the shared drag scope/tree; other hosts supply their own chrome. */
 export default function TabGroupSplitLayout({
@@ -15,6 +17,8 @@ export default function TabGroupSplitLayout({
   focusedGroupId?: string
   isWorktreeActive: boolean
 }): React.JSX.Element {
+  const topbarMounted = usePelagoTopBarMounted()
+  const suppressDeskStrip = usePelagoSuppressDeskTabStrip(worktreeId, layout)
   return (
     <WorkspaceTabDragLayer worktreeId={worktreeId} enabled={isWorktreeActive}>
       {({ isTabDragActive, hoveredTabInsertion, setDragRootNode }) => (
@@ -23,10 +27,12 @@ export default function TabGroupSplitLayout({
           ref={setDragRootNode}
           className="workspace-sidebar-seam flex flex-col flex-1 min-w-0 min-h-0 overflow-hidden border-l border-worktree-sidebar-border"
         >
-          <div
-            className="workspace-tab-drag-strip h-[4px] shrink-0 bg-tab-bar"
-            data-terminal-focus-release-surface="true"
-          />
+          {!topbarMounted ? (
+            <div
+              className="workspace-tab-drag-strip h-[4px] shrink-0 bg-tab-bar"
+              data-terminal-focus-release-surface="true"
+            />
+          ) : null}
           <div className="flex flex-1 min-w-0 min-h-0 overflow-hidden">
             <TabGroupSplitNodeTree
               layout={layout}
@@ -35,6 +41,7 @@ export default function TabGroupSplitLayout({
               isWorktreeActive={isWorktreeActive}
               isTabDragActive={isTabDragActive}
               hoveredTabInsertion={hoveredTabInsertion}
+              tabStrip={suppressDeskStrip ? 'external' : 'attached'}
             />
           </div>
           {isWorktreeActive ? <BotHomeChat workspaceId={worktreeId} /> : null}

@@ -31,14 +31,14 @@ import type { McpServerSubPage } from '../settings/mcp-servers/mcp-server-sub-pa
 import { filterPelagoCards, resolveLivePelagoDrillDown } from './pelago-dashboard-card-filter'
 import { usePelagoDashboardEscape } from './use-pelago-dashboard-escape'
 import { usePelagoHostSelection } from './use-pelago-host-selection'
-import { usePelagoShellVariant } from '@/pelago-shell/pelago-shell-preferences'
+import { usePelagoTopBarMounted } from '@/pelago-shell/pelago-topbar-context'
 import { LEGACY_DEMO_CARD_ID } from './PelagoCardsSection'
 import { ZtcCardDrillDownView, type ActiveDrillDown } from './ZtcCardDrillDownView'
 import { removeZtcCard, useZtcCards } from './ztc-cards-client'
 
 export default function ZtcDashboardPage(): React.JSX.Element {
   const t = useTranslate()
-  const isCompanyDesk = usePelagoShellVariant() === 'company-desk'
+  const isCompanyDesk = usePelagoTopBarMounted()
   const allBots = useBots(true)
   const { hosts, activeHost, activeTarget, hostOptions, setSelectedHostId } =
     usePelagoHostSelection()
@@ -49,6 +49,7 @@ export default function ZtcDashboardPage(): React.JSX.Element {
   const setSharedHubTab = useAppStore((s) => s.setZtcSharedHubTab)
   const closePage = useAppStore((s) => s.closeZtcDashboardPage)
   const openModal = useAppStore((s) => s.openModal)
+  const detailsFallback = t('ztc.cards.detailsFallback', 'Card Details')
   const activeHostIdRef = useRef(activeHost.hostId)
   useLayoutEffect(() => {
     activeHostIdRef.current = activeHost.hostId
@@ -398,11 +399,9 @@ export default function ZtcDashboardPage(): React.JSX.Element {
       >
         <SheetContent side="right">
           <SheetTitle className="sr-only">
-            {liveDrillDown?.drillDown.title ?? t('ztc.cards.detailsFallback', 'Card Details')}
+            {liveDrillDown?.drillDown.title ?? detailsFallback}
           </SheetTitle>
-          <SheetDescription className="sr-only">
-            {t('ztc.cards.detailsFallback', 'Card Details')}
-          </SheetDescription>
+          <SheetDescription className="sr-only">{detailsFallback}</SheetDescription>
           {liveDrillDown ? (
             <ZtcCardDrillDownView
               active={liveDrillDown}

@@ -11,6 +11,7 @@ import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { useAppStore } from '@/store/index'
 import { selectAppRailVisible } from '@/components/app-rail/app-rail-layout'
+import { usePelagoTopBarMounted } from '@/pelago-shell/pelago-topbar-context'
 import { RAIL_PAGE_GUTTER_X } from './RailPage'
 
 /** Hidden when the page is narrow; the control keeps its accessible name through `aria-label`. */
@@ -68,12 +69,22 @@ export function RailPageHeader({
   metaTitle?: string
   actions?: React.ReactNode
   className?: string
-}): React.JSX.Element {
+}): React.JSX.Element | null {
   const railVisible = useAppStore(selectAppRailVisible)
+  const topbarMounted = usePelagoTopBarMounted()
+  const hasSecondaryControls =
+    typeof count === 'number' ||
+    Boolean(badge) ||
+    Boolean(scope) ||
+    Boolean(meta) ||
+    Boolean(actions)
+  if (topbarMounted && !hasSecondaryControls && !headingProps) {
+    return null
+  }
   return (
-    <RailPageBand className={className}>
+    <RailPageBand className={cn(topbarMounted && 'h-11', className)}>
       <div className="flex min-w-0 flex-1 items-center gap-2.5">
-        {close && !railVisible ? (
+        {close && !railVisible && !topbarMounted ? (
           <Tooltip>
             <TooltipTrigger asChild>
               <Button
@@ -91,15 +102,21 @@ export function RailPageHeader({
             </TooltipContent>
           </Tooltip>
         ) : null}
-        <h1
-          {...headingProps}
-          className={cn(
-            'min-w-0 truncate text-[15px] font-semibold tracking-tight outline-none',
-            headingProps?.className
-          )}
-        >
-          {title}
-        </h1>
+        {!topbarMounted ? (
+          <h1
+            {...headingProps}
+            className={cn(
+              'min-w-0 truncate text-[15px] font-semibold tracking-tight outline-none',
+              headingProps?.className
+            )}
+          >
+            {title}
+          </h1>
+        ) : headingProps ? (
+          <h1 {...headingProps} className={cn('sr-only', headingProps.className)}>
+            {title}
+          </h1>
+        ) : null}
         {typeof count === 'number' || badge ? (
           <div className="flex shrink-0 items-center gap-1.5">
             {typeof count === 'number' ? <RailPageCount value={count} /> : null}
