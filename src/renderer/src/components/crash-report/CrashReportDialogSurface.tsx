@@ -1,7 +1,7 @@
-import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
+import { useDeferredValue, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Copy, ExternalLink, Github, ShieldCheck } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
 import {
   Dialog,
   DialogContent,
@@ -11,29 +11,73 @@ import {
   DialogTitle
 } from '@/components/ui/dialog'
 import { DialogCancel, DialogDisclosure } from '@/components/ui/dialog-parts'
-import { Label } from '@/components/ui/label'
+import { openHelpLink } from '@/components/sidebar/chrome/help-link-open'
 import { useMountedRef } from '@/hooks/useMountedRef'
+import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
+import { runWithFinally } from '@/lib/run-with-finally'
+import { sanitizeCrashReportString } from '../../../../shared/crash-reporting/crash-report-redaction'
 import {
   formatCrashReportText,
+  isReactErrorBoundaryReport,
   MAX_USER_NOTES_LENGTH,
   type CrashReportRecord
 } from '../../../../shared/crash-reporting/crash-reporting'
-import type { CrashReportDiagnosticBundle } from '../../../../shared/crash-reporting/crash-reporting-diagnostic-bundle'
-import type { GitHubViewer } from '../../../../shared/github/pull-requests/pull-request-types'
-import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
-import {
-  CRASH_REPORT_SUBMIT_FAILURE_TOAST_ID,
-  getCrashReportCopySubmissionFailure,
-  getCrashReportSubmitFailureNotice,
-  getCrashReportSubmitWarningNotice
-} from './crash-report-submit-notice'
-import { useCrashReportCopy } from './use-crash-report-copy'
+import { sliceAtCodeUnitLimit } from '../../../../shared/text/surrogate-safe-text-slice'
+import { PELAGO_NEW_ISSUE_URL } from '../../../../shared/ztc-bots/pelago-release-notes'
 import {
   formatSummary,
-  getDialogTitle,
   getDialogDescription,
+  getDialogTitle,
   getNotesPlaceholder
 } from './crash-report-dialog-copy'
+import { CRASH_REPORT_COPY_FAILURE_TOAST_ID, useCrashReportCopy } from './use-crash-report-copy'
+
+const MAX_ISSUE_TITLE_CHARS = 120
+const MAX_ENCODED_ISSUE_URL_CHARS = 2000
+
+function sanitizeSingleLine(value: string, maxLength: number): string {
+  return sanitizeCrashReportString(value, maxLength)
+    .replaceAll(/[\r\n]+/g, ' ')
+    .trim()
+}
+
+// Keep raw notes, stack traces, and breadcrumbs out of URL query parameters; clipboard carries the full redacted text.
+function buildPelagoCrashIssueUrl(
+  report: CrashReportRecord | null,
+  isFreezeReport: boolean
+): string {
+  const prefix = isFreezeReport ? '[Freeze]' : '[Crash]'
+  let rawDetail = 'Manual crash report'
+  if (report) {
+    if (isFreezeReport) {
+      rawDetail = 'Main thread hang'
+    } else if (isReactErrorBoundaryReport(report)) {
+      const surface =
+        typeof report.details.surface === 'string'
+          ? sanitizeSingleLine(report.details.surface, 48)
+          : ''
+      rawDetail = surface ? `React render error in ${surface}` : 'React render error'
+    } else {
+      rawDetail = `${report.processType} ${report.reason}${
+        report.exitCode === null ? '' : ` (exit ${report.exitCode})`
+      }`
+    }
+  }
+  const safeDetail = sanitizeSingleLine(rawDetail, MAX_ISSUE_TITLE_CHARS) || 'Unexpected error'
+  const title = sliceAtCodeUnitLimit(`${prefix} ${safeDetail}`, MAX_ISSUE_TITLE_CHARS)
+  const versionLine = report
+    ? `Pelago ${sanitizeSingleLine(report.appVersion, 32)} · ${sanitizeSingleLine(report.platform, 24)} ${sanitizeSingleLine(report.arch, 24)}`
+    : ''
+  const body = [
+    ...(versionLine ? [`**Environment:** ${versionLine}`, ''] : []),
+    '<!-- Paste the copied redacted diagnostics below (Ctrl+V / Cmd+V) -->',
+    '```text',
+    '',
+    '```'
+  ].join('\n')
+  const candidate = `${PELAGO_NEW_ISSUE_URL}?${new URLSearchParams({ title, body }).toString()}`
+  return candidate.length > MAX_ENCODED_ISSUE_URL_CHARS ? PELAGO_NEW_ISSUE_URL : candidate
+}
 
 type CrashReportDialogSurfaceProps = {
   open: boolean
@@ -54,11 +98,15 @@ export function CrashReportDialogSurface({
   const intlLocale = useIntlLocale()
   const mountedRef = useMountedRef()
   const [notes, setNotes] = useState('')
-  const [includeDiagnosticLogs, setIncludeDiagnosticLogs] = useState(true)
-  const [submitting, setSubmitting] = useState(false)
-  const [viewer, setViewer] = useState<GitHubViewer | null>(null)
-  // Sequence viewer lookups so late close/reopen results cannot supply a stale submission identity.
-  const viewerRequestIdRef = useRef(0)
+  const [opening, setOpening] = useState(false)
+  const openingRef = useRef(false)
+  const openRef = useRef(open)
+  const reportIdRef = useRef<string | null>(report?.id ?? null)
+  useLayoutEffect(() => {
+    openRef.current = open
+    reportIdRef.current = report?.id ?? null
+  }, [open, report?.id])
+
   const deferredNotes = useDeferredValue(notes)
   const diagnosticText = useMemo(
     // Defer full-payload redaction/truncation so notes typing stays responsive.
@@ -68,127 +116,114 @@ export function CrashReportDialogSurface({
   const copyCrashReportDetails = useCrashReportCopy(report, notes)
   const isFreezeReport = report?.reason === 'main-thread-hang'
 
-  const clearViewer = useCallback((): void => {
-    viewerRequestIdRef.current += 1
-    setViewer(null)
-  }, [])
-
-  const loadViewerForOpenDialog = useCallback((): void => {
-    const requestId = ++viewerRequestIdRef.current
-    setViewer(null)
-    void window.api.gh
-      .viewer()
-      .then((nextViewer) => {
-        if (mountedRef.current && requestId === viewerRequestIdRef.current) {
-          setViewer(nextViewer)
-        }
-      })
-      .catch((error) => {
-        if (mountedRef.current && requestId === viewerRequestIdRef.current) {
-          setViewer(null)
-          console.error('Failed to load GitHub viewer for crash report:', error)
-        }
-      })
-  }, [mountedRef])
-
-  useEffect(() => {
-    if (!open) {
-      clearViewer()
+  const dismissReportIfNeeded = async (targetReport: CrashReportRecord | null): Promise<void> => {
+    if (targetReport?.status !== 'pending') {
       return
     }
-    setIncludeDiagnosticLogs(true)
-    loadViewerForOpenDialog()
-  }, [clearViewer, loadViewerForOpenDialog, open])
+    try {
+      await window.api.crashReports.dismiss({ reportId: targetReport.id })
+      if (mountedRef.current && reportIdRef.current === targetReport.id) {
+        onReportChange({ ...targetReport, status: 'dismissed' })
+      }
+    } catch (error) {
+      console.error('Failed to dismiss crash report:', error)
+    }
+  }
 
-  const showSubmitFailure = (
-    error: unknown,
-    diagnosticBundle?: CrashReportDiagnosticBundle
-  ): void => {
-    const failure = { error, ...(diagnosticBundle ? { diagnosticBundle } : {}) }
-    const notice = getCrashReportSubmitFailureNotice(failure, includeDiagnosticLogs, isFreezeReport)
-    const copyFailure = getCrashReportCopySubmissionFailure(failure)
-    toast.error(notice.title, {
-      id: CRASH_REPORT_SUBMIT_FAILURE_TOAST_ID,
-      description: notice.description,
-      duration: Infinity,
-      dismissible: true,
-      action: {
-        label: notice.actionLabel,
-        onClick: () => {
-          void copyCrashReportDetails(copyFailure)
+  const handleOpenGitHubIssue = async (
+    event: React.MouseEvent<HTMLButtonElement>
+  ): Promise<void> => {
+    if (openingRef.current) {
+      return
+    }
+    const targetReport = report
+    const targetReportId = targetReport?.id ?? null
+    const targetIsFreeze = targetReport?.reason === 'main-thread-hang'
+    const capturedNotes = notes
+    openingRef.current = true
+    setOpening(true)
+    await runWithFinally(
+      async () => {
+        let copied = false
+        let copyError: string | undefined
+        try {
+          const result = await window.api.crashReports.copyLatestDiagnostics({
+            ...(targetReport ? { reportId: targetReport.id } : {}),
+            notes: capturedNotes
+          })
+          copied = result.ok
+          if (!result.ok && result.error) {
+            copyError = sanitizeSingleLine(result.error, 200)
+          }
+        } catch (error) {
+          console.error('Failed to copy crash report diagnostics:', error)
+          copied = false
+        }
+        if (!mountedRef.current || !openRef.current || reportIdRef.current !== targetReportId) {
+          return
+        }
+        const issueUrl = buildPelagoCrashIssueUrl(targetReport, targetIsFreeze)
+        openHelpLink(issueUrl, { event, destination: 'system' })
+        if (copied) {
+          toast.dismiss(CRASH_REPORT_COPY_FAILURE_TOAST_ID)
+          toast.success(
+            t(
+              'pelago.crashReport.openedWithCopy',
+              'Redacted diagnostics copied and Pelago GitHub Issues opened. Paste them into the issue editor before submitting.'
+            )
+          )
+          await dismissReportIfNeeded(targetReport)
+          if (mountedRef.current && openRef.current && reportIdRef.current === targetReportId) {
+            setNotes('')
+            onOpenChange(false)
+          }
+        } else {
+          toast.warning(
+            t(
+              'pelago.crashReport.openedCopyFailedTitle',
+              'Opened Pelago GitHub Issues without copying diagnostics'
+            ),
+            {
+              id: CRASH_REPORT_COPY_FAILURE_TOAST_ID,
+              description:
+                copyError ||
+                t(
+                  'pelago.crashReport.openedCopyFailedDesc',
+                  'Your notes were kept open. Copy the redacted diagnostics manually and paste them into the issue.'
+                ),
+              duration: Infinity,
+              dismissible: true,
+              action: {
+                label: t('crashReport.copyDetails', 'Copy details'),
+                onClick: () => {
+                  void copyCrashReportDetails()
+                }
+              }
+            }
+          )
+        }
+      },
+      () => {
+        openingRef.current = false
+        if (mountedRef.current) {
+          setOpening(false)
         }
       }
-    })
-  }
-
-  const dismissReportIfNeeded = async (): Promise<void> => {
-    if (report?.status === 'pending') {
-      await window.api.crashReports.dismiss({ reportId: report.id })
-      if (mountedRef.current) {
-        onReportChange({ ...report, status: 'dismissed' })
-      }
-    }
-  }
-
-  const handleSubmit = async (): Promise<void> => {
-    setSubmitting(true)
-    try {
-      const result = await window.api.crashReports.submit({
-        ...(report ? { reportId: report.id } : {}),
-        notes,
-        includeDiagnosticLogs,
-        // Identity lookup is best-effort; allow anonymous reports when gh is unavailable.
-        submitAnonymously: !viewer,
-        githubLogin: viewer?.login ?? null,
-        githubEmail: null
-      })
-      if (!result.ok) {
-        showSubmitFailure(result.error, result.diagnosticBundle)
-        console.error('Failed to submit crash report:', result.error)
-        return
-      }
-      if (!mountedRef.current) {
-        return
-      }
-      onReportChange(result.report)
-      setNotes('')
-      toast.dismiss(CRASH_REPORT_SUBMIT_FAILURE_TOAST_ID)
-      const warningNotice = getCrashReportSubmitWarningNotice(
-        result,
-        includeDiagnosticLogs,
-        isFreezeReport
-      )
-      if (warningNotice) {
-        toast.warning(warningNotice.title, { description: warningNotice.description })
-      } else {
-        toast.success(
-          isFreezeReport
-            ? t('crashReport.freeze.sent', 'Freeze report sent.')
-            : t('auto.components.crash.report.CrashReportDialog.8e24fe4f75', 'Crash report sent.')
-        )
-      }
-      onOpenChange(false)
-    } catch (error) {
-      showSubmitFailure(error)
-      console.error('Failed to submit crash report:', error)
-    } finally {
-      if (mountedRef.current) {
-        setSubmitting(false)
-      }
-    }
+    )
   }
 
   return (
     <Dialog
       open={open}
       onOpenChange={(nextOpen) => {
-        if (submitting && !nextOpen) {
+        if (opening && !nextOpen) {
           return
         }
         if (!nextOpen) {
-          clearViewer()
-          void dismissReportIfNeeded().finally(() => {
-            if (mountedRef.current) {
+          const closingReport = report
+          const closingReportId = closingReport?.id ?? null
+          void dismissReportIfNeeded(closingReport).finally(() => {
+            if (mountedRef.current && reportIdRef.current === closingReportId) {
               onOpenChange(false)
             }
           })
@@ -197,7 +232,7 @@ export function CrashReportDialogSurface({
         onOpenChange(true)
       }}
     >
-      <DialogContent size="form" busy={submitting}>
+      <DialogContent size="form" busy={opening}>
         <DialogHeader>
           <DialogTitle>{getDialogTitle(report, t)}</DialogTitle>
           <DialogDescription>{getDialogDescription(report, t)}</DialogDescription>
@@ -221,6 +256,7 @@ export function CrashReportDialogSurface({
             value={notes}
             onChange={(event) => setNotes(event.target.value)}
             rows={3}
+            disabled={opening}
             // Keep the UI and formatter on the same input budget.
             maxLength={MAX_USER_NOTES_LENGTH}
             aria-label={getNotesPlaceholder(report, t)}
@@ -238,22 +274,14 @@ export function CrashReportDialogSurface({
             </div>
           ) : null}
         </div>
-        <div className="flex items-start gap-2">
-          <Checkbox
-            id="crash-report-attach-diagnostics"
-            checked={includeDiagnosticLogs}
-            onCheckedChange={(checked) => setIncludeDiagnosticLogs(checked === true)}
-            disabled={submitting}
-            className="mt-0.5"
-          />
-          <Label htmlFor="crash-report-attach-diagnostics" variant="dialog">
-            {isFreezeReport
-              ? t(
-                  'crashReport.freeze.includeRedacted',
-                  'Include the saved freeze report and recent logs (redacted)'
-                )
-              : t('crashReport.includeRecentLogsRedacted', 'Include recent logs (redacted)')}
-          </Label>
+        <div className="flex items-start gap-2 rounded-lg border border-border/80 bg-muted/35 px-3 py-2.5 text-xs text-muted-foreground">
+          <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-foreground/75" aria-hidden="true" />
+          <span>
+            {t(
+              'pelago.crashReport.localOnlyNote',
+              'Diagnostics are redacted locally and never uploaded to upstream orca.dev servers. Opening an issue copies the summary so you can review and paste it on UCAS-ZTC/Pelago.'
+            )}
+          </span>
         </div>
         {report ? (
           <DialogDisclosure label={t('crashReport.details', 'Details')} variant="code">
@@ -281,17 +309,25 @@ export function CrashReportDialogSurface({
               variant="ghost"
               size="sm"
               onClick={() => void copyCrashReportDetails()}
-              disabled={loading}
+              disabled={loading || opening}
             >
+              <Copy className="size-3.5" aria-hidden="true" />
               {t('crashReport.copyDetails', 'Copy details')}
             </Button>
           }
         >
-          <DialogCancel>{t('crashReport.dontSend', 'Don’t send')}</DialogCancel>
-          <Button type="button" size="sm" onClick={handleSubmit} disabled={loading || submitting}>
-            {submitting
-              ? t('crashReport.sending', 'Sending…')
-              : t('crashReport.sendReport', 'Send report')}
+          <DialogCancel disabled={opening}>{t('pelago.crashReport.close', 'Close')}</DialogCancel>
+          <Button
+            type="button"
+            size="sm"
+            onClick={(event) => void handleOpenGitHubIssue(event)}
+            disabled={loading || opening}
+          >
+            <Github className="size-3.5" aria-hidden="true" />
+            {opening
+              ? t('pelago.crashReport.openingIssue', 'Copying…')
+              : t('pelago.crashReport.openIssue', 'Copy & open GitHub Issue')}
+            <ExternalLink className="size-3.5" aria-hidden="true" />
           </Button>
         </DialogFooter>
       </DialogContent>

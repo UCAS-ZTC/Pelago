@@ -146,12 +146,12 @@ export function PelagoCompanyBlueprintsSection({
           </p>
         </div>
         <Button type="button" size="xs" variant="outline" onClick={onOpenOrgChart}>
-          <GitBranch className="size-3" />
+          <GitBranch className="size-3" aria-hidden />
           <span>{t('ztc.blueprints.viewOrgBtn', 'Open Org Chart')}</span>
         </Button>
       </div>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 @xl:grid-cols-2 @4xl:grid-cols-3">
         {PELAGO_COMPANY_BLUEPRINTS.map((bp) => {
           const { matched, total } = orgReady
             ? countBlueprintDeployedUnits(bp, departments, t)
@@ -215,7 +215,7 @@ export function PelagoCompanyBlueprintsSection({
                   <Button
                     type="button"
                     size="xs"
-                    variant={deployed ? 'outline' : 'default'}
+                    variant={deployed ? 'ghost' : 'secondary'}
                     disabled={offline || !orgReady || busyId !== null}
                     onClick={() => void handleDeploy(bp)}
                   >

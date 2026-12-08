@@ -1,4 +1,4 @@
-// Curates Pelago's 7 zero-duplicate Settings sidebar groups while preserving every upstream pane for deep-links and search.
+// Curates Pelago's 5 semantic Settings sidebar groups with collapsible low-frequency IDE items while keeping all 40 panes deep-linkable & searchable.
 import type {
   SettingsNavGroup,
   SettingsNavSection
@@ -15,35 +15,28 @@ export type PelagoSettingsGroupDef = {
 
 export const PELAGO_SETTINGS_NAV_GROUPS: readonly PelagoSettingsGroupDef[] = [
   {
-    id: 'general-appearance',
-    titleKey: 'ztc.settings.groups.generalAppearance',
-    titleDefault: 'General & Appearance',
-    sectionIds: ['general', 'appearance']
+    id: 'company-appearance',
+    titleKey: 'pelago.settings.groups.companyAppearance',
+    titleDefault: 'Company & Appearance',
+    sectionIds: ['general', 'appearance', 'notifications', 'shortcuts']
   },
   {
-    id: 'ai-engine',
-    titleKey: 'ztc.settings.groups.aiEngine',
-    titleDefault: 'AI Engine & Accounts',
+    id: 'models-quotas',
+    titleKey: 'pelago.settings.groups.modelsQuotas',
+    titleDefault: 'Models & Quotas',
+    sectionIds: ['accounts', 'agents', 'stats', 'orchestration', 'bots']
+  },
+  {
+    id: 'chat-workspace',
+    titleKey: 'pelago.settings.groups.chatWorkspace',
+    titleDefault: 'Chat & Workspace',
     sectionIds: [
-      'agents',
       'chat',
-      'accounts',
-      'bots',
-      'computer-use',
-      'voice',
-      'orchestration',
-      'session-history'
-    ]
-  },
-  {
-    id: 'workspace-terminal',
-    titleKey: 'ztc.settings.groups.workspaceTerminal',
-    titleDefault: 'Workspace & Terminal',
-    sectionIds: [
       'terminal',
-      'quick-commands',
       'git',
+      'session-history',
       'input',
+      'quick-commands',
       'browser',
       'mobile-emulator',
       'floating-workspace',
@@ -51,30 +44,34 @@ export const PELAGO_SETTINGS_NAV_GROUPS: readonly PelagoSettingsGroupDef[] = [
     ]
   },
   {
-    id: 'notifications-shortcuts',
-    titleKey: 'ztc.settings.groups.notificationsShortcuts',
-    titleDefault: 'Notifications & Shortcuts',
-    sectionIds: ['notifications', 'shortcuts']
+    id: 'connections-remote',
+    titleKey: 'pelago.settings.groups.connectionsRemote',
+    titleDefault: 'Connections & Remote',
+    sectionIds: ['servers', 'ssh', 'orca-account', 'voice', 'computer-use']
   },
   {
-    id: 'remote-mobile',
-    titleKey: 'ztc.settings.groups.remoteMobile',
-    titleDefault: 'Remote & Mobile',
-    sectionIds: ['servers', 'ssh']
-  },
-  {
-    id: 'privacy-security',
-    titleKey: 'ztc.settings.groups.privacySecurity',
-    titleDefault: 'Privacy, Security & Permissions',
-    sectionIds: ['developer-permissions', 'privacy', 'orca-account']
-  },
-  {
-    id: 'stats-advanced',
-    titleKey: 'ztc.settings.groups.statsAdvanced',
-    titleDefault: 'Stats & Advanced',
-    sectionIds: ['stats', 'advanced', 'experimental', 'dev']
+    id: 'privacy-advanced',
+    titleKey: 'pelago.settings.groups.privacyAdvanced',
+    titleDefault: 'Privacy & Advanced',
+    sectionIds: ['developer-permissions', 'privacy', 'advanced', 'experimental', 'dev']
   }
 ] as const
+
+/** Low-frequency / IDE-centric panes collapsed behind the sidebar "Advanced options" toggle until expanded, searched, or deep-linked. */
+export const PELAGO_SECONDARY_SETTINGS_SECTION_IDS: ReadonlySet<string> = new Set([
+  'orchestration',
+  'bots',
+  'input',
+  'quick-commands',
+  'browser',
+  'mobile-emulator',
+  'floating-workspace',
+  'workspace-cleanup',
+  'voice',
+  'computer-use',
+  'experimental',
+  'dev'
+])
 
 /** Panes relocated to their canonical top-level Pelago domain (still deep-linkable and indexed in search). */
 const RELOCATED_SETTINGS_SECTION_IDS = new Set([
@@ -91,18 +88,17 @@ const RELOCATED_SETTINGS_SECTION_IDS = new Set([
 ])
 
 const RELOCATED_FALLBACK_GROUP: Record<string, string> = {
-  'setup-guide': 'general-appearance',
-  'mcp-servers': 'ai-engine',
-  integrations: 'workspace-terminal',
-  tasks: 'workspace-terminal',
-  linear: 'ai-engine',
-  automations: 'ai-engine',
-  artifacts: 'workspace-terminal',
-  'share-skills': 'ai-engine',
-  'shared-links': 'ai-engine',
-  plugins: 'stats-advanced',
-  mobile: 'remote-mobile',
-  'computer-use': 'ai-engine'
+  'setup-guide': 'company-appearance',
+  'mcp-servers': 'connections-remote',
+  integrations: 'connections-remote',
+  tasks: 'chat-workspace',
+  linear: 'connections-remote',
+  automations: 'models-quotas',
+  artifacts: 'chat-workspace',
+  'share-skills': 'models-quotas',
+  'shared-links': 'connections-remote',
+  plugins: 'privacy-advanced',
+  mobile: 'connections-remote'
 }
 
 const SECTION_TO_GROUP_DEF = new Map<string, PelagoSettingsGroupDef>()
@@ -116,18 +112,57 @@ export function isRelocatedSettingsSection(sectionId: string): boolean {
   return RELOCATED_SETTINGS_SECTION_IDS.has(sectionId) || sectionId.startsWith('bot-')
 }
 
+export function isPelagoSecondarySettingsSection(sectionId: string): boolean {
+  return PELAGO_SECONDARY_SETTINGS_SECTION_IDS.has(sectionId)
+}
+
+export function filterPelagoSettingsSidebarGroups<
+  TSection extends { id: string; installStatus?: string },
+  TGroup extends { id: string; title: string; sections: TSection[] }
+>(
+  groups: readonly TGroup[],
+  activeSectionId: string,
+  showAdvanced: boolean
+): { visibleGroups: TGroup[]; hiddenSecondaryCount: number } {
+  let hiddenSecondaryCount = 0
+  const visibleGroups: TGroup[] = []
+  const needsAttention = (status?: string) =>
+    status === 'update-available' || status === 'needs-attention'
+  for (const group of groups) {
+    const sections: TSection[] = []
+    for (const section of group.sections) {
+      if (section.id === 'setup-guide') {
+        continue
+      }
+      const isHiddenSecondary =
+        section.id !== activeSectionId &&
+        !needsAttention(section.installStatus) &&
+        PELAGO_SECONDARY_SETTINGS_SECTION_IDS.has(section.id)
+      if (isHiddenSecondary && !showAdvanced) {
+        hiddenSecondaryCount += 1
+        continue
+      }
+      sections.push(section)
+    }
+    if (sections.length > 0) {
+      visibleGroups.push({ ...group, sections })
+    }
+  }
+  return { visibleGroups, hiddenSecondaryCount }
+}
+
 export function getPelagoGroupIdForSection(sectionId: string): string {
   const direct = SECTION_TO_GROUP_DEF.get(sectionId)
   if (direct) {
     return direct.id
   }
   if (sectionId.startsWith('bot-')) {
-    return 'ai-engine'
+    return 'models-quotas'
   }
-  return RELOCATED_FALLBACK_GROUP[sectionId] ?? 'stats-advanced'
+  return RELOCATED_FALLBACK_GROUP[sectionId] ?? 'privacy-advanced'
 }
 
-/** Returns localized titles for all 7 canonical groups so relocated panes keep accurate search subtitles even if a group is empty. */
+/** Returns localized titles for all 5 canonical groups so relocated panes keep accurate search subtitles even if a group is empty. */
 export function getPelagoSettingsGroupTitleById(t: Translate = translate): Map<string, string> {
   return new Map(
     PELAGO_SETTINGS_NAV_GROUPS.map((group) => [group.id, t(group.titleKey, group.titleDefault)])

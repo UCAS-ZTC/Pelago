@@ -28,6 +28,7 @@ import { getStatusBarUsageFormatEntry } from './appearance-status-bar-usage-form
 import { StatusBarUsageFormatSetting } from './StatusBarUsageFormatSetting'
 import { AppearanceStatusBarToggles } from './AppearanceStatusBarToggles'
 import { WorktreeCardStyleSetting } from './WorktreeCardStyleSetting'
+import { getPelagoQuotaBarSearchEntries } from './pelago-appearance-search'
 import {
   PelagoShellLayoutSetting,
   PelagoStatusBarModeSetting
@@ -99,6 +100,7 @@ export function AppearanceWindowSidebarSection({
     keywords: statusBarKeywords
   })
   const statusBarControlMatches =
+    matchesSettingsSearch(searchQuery, getPelagoQuotaBarSearchEntries()) ||
     matchesSettingsSearch(searchQuery, usagePercentageDisplayEntry) ||
     matchesSettingsSearch(searchQuery, statusBarUsageFormatEntry) ||
     visibleStatusBarToggles.some((toggle) =>

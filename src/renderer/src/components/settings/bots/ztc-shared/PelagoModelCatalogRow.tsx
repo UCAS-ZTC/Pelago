@@ -232,7 +232,7 @@ export function PelagoModelCatalogRow({
             </Button>
           </PopoverTrigger>
           <PopoverContent align="start" collisionPadding={8} className="w-56">
-            <div className="space-y-2">
+            <div className="space-y-2 p-3">
               <p className="text-2xs font-medium text-foreground">
                 {t('ztc.modelRegistry.specialty.pickTitle', 'Specialty tags')}
               </p>

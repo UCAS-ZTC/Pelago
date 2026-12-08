@@ -74,7 +74,7 @@ export function PelagoWhatsNewSheet({
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent side="right" showCloseButton={false}>
-        <div className="scrollbar-sleek flex h-full flex-col gap-4 overflow-y-auto px-5 pt-11 pb-5">
+        <div className="scrollbar-sleek flex h-full flex-col gap-2 overflow-y-auto pt-3 pb-4">
           <SheetHeader>
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
@@ -125,7 +125,7 @@ export function PelagoWhatsNewSheet({
             <SheetDescription>{description}</SheetDescription>
           </SheetHeader>
 
-          <div className="flex flex-col gap-2.5">
+          <div className="flex flex-col gap-2.5 px-4">
             {entry.highlights.map((item) => {
               const itemTitle =
                 lang === 'zh-Hans'
@@ -153,7 +153,7 @@ export function PelagoWhatsNewSheet({
             })}
           </div>
 
-          <div className="mt-auto flex flex-col gap-2 border-t border-border pt-4">
+          <div className="mt-auto flex flex-col gap-2 border-t border-border px-4 pt-4">
             <div className="flex flex-wrap gap-2">
               <Button type="button" size="sm" variant="outline" onClick={openThemes}>
                 <Palette className="size-3.5" aria-hidden />

@@ -48,7 +48,7 @@ export function TaskPageLinearContent({
       <LoaderCircle className="size-5 animate-spin text-muted-foreground" />
     </div>
   ) : !linearConnected ? (
-    <div className="mt-4 flex flex-col items-center justify-center rounded-md border border-border/50 bg-muted/50 px-6 py-14 text-center shadow-sm">
+    <div className="mx-auto mt-8 flex w-full max-w-md flex-col items-center justify-center rounded-2xl border border-border bg-card px-7 py-10 text-center shadow-xs">
       <LinearIcon className="mb-4 size-8 text-muted-foreground/60" />
       <p className="text-base font-medium text-foreground">
         {t('auto.components.TaskPage.6d56559467', 'Connect your Linear account')}

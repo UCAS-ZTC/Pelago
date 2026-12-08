@@ -55,13 +55,11 @@ jobs:
           fi
 
           VERSION="${TAG#v}"
-          BASE_VERSION="$(node -p "require('./package.json').pelagoUpstreamOrcaVersion || '1.4.290'")"
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
-          echo "base_version=${BASE_VERSION}" >> "$GITHUB_OUTPUT"
           echo "ZTC_ORCA_RELEASE=1" >> "$GITHUB_ENV"
           echo "ZTC_BUILD_VERSION=${VERSION}" >> "$GITHUB_ENV"
-          echo "Resolved release tag=${TAG} version=${VERSION} upstream_base=Orca v${BASE_VERSION}"
+          echo "Resolved release tag=${TAG} version=${VERSION}"
 
       - name: Setup pnpm
         uses: pnpm/setup@v2
@@ -147,7 +145,6 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ steps.release_meta.outputs.tag }}
           VERSION: ${{ steps.release_meta.outputs.version }}
-          BASE_VERSION: ${{ steps.release_meta.outputs.base_version }}
         run: |
           set -euo pipefail
           # Pre-create one release so parallel electron-builder asset uploads never race and spawn duplicate releases.
@@ -164,7 +161,6 @@ jobs:
                 "" \
                 "- **Public Version / 发布版本**: \`${TAG}\`" \
                 "- **Windows Installer / 安装包**: \`Pelago-${VERSION}-windows-setup.exe\`" \
-                "- **Upstream Base / 上游基础**: \`Orca v${BASE_VERSION}\` (MIT License)" \
                 "- **Commit**: \`${GITHUB_SHA}\`" \
                 "" \
                 "See commit history for changes in \`${TAG}\` / 请查看提交记录了解 \`${TAG}\` 的具体更新内容。" > "$NOTES_FILE"

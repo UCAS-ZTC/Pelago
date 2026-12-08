@@ -85,13 +85,13 @@ export function PelagoCompanySidebarRail({
               data-pelago-version-pill=""
               aria-label={t('pelago.whatsNew.pill', "What's new")}
               onClick={onOpenWhatsNew}
-              className="flex size-8 items-center justify-center rounded-lg bg-foreground text-background transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+              className="flex size-8 items-center justify-center rounded-xl bg-foreground text-background transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
             >
               <img src={logo} alt="" aria-hidden className="size-4.5 dark:invert" />
             </button>
           </TooltipTrigger>
           <TooltipContent side="right" sideOffset={8}>
-            Pelago
+            {`Pelago · ${t('pelago.whatsNew.pill', "What's new")}`}
           </TooltipContent>
         </Tooltip>
       </div>

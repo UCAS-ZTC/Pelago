@@ -72,7 +72,7 @@ export function PelagoNewBotInheritanceBanner({
 
   const handleCustomize = () => {
     onDismissDialog?.()
-    useAppStore.getState().openZtcDashboardPage('shared')
+    useAppStore.getState().openZtcDashboardPage('shared', { sharedTab: 'defaults' })
   }
 
   return (

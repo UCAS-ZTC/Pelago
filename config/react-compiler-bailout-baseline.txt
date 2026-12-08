@@ -67,7 +67,6 @@
 1 src/renderer/src/components/comment-markdown/chat-markdown-math-rendering.ts
 2 src/renderer/src/components/comment-markdown/comment-markdown-block-pipeline.tsx
 1 src/renderer/src/components/crash-report/CrashReportDialog.tsx
-1 src/renderer/src/components/crash-report/CrashReportDialogSurface.tsx
 3 src/renderer/src/components/crash-report/use-crash-report-copy.ts
 1 src/renderer/src/components/dashboard/board/use-agent-kanban-lane-virtualizer.ts
 1 src/renderer/src/components/dashboard/snapshot/useLiveDashboardSnapshot.ts

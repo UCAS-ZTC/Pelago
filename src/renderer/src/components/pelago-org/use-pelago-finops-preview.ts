@@ -8,7 +8,7 @@ import type { PelagoOrgRpcTarget } from './pelago-org-client'
 export const FINOPS_TIER_FILL: Record<PelagoRoutableTier, string> = {
   economy: 'var(--status-success)',
   balanced: 'var(--ztc-chart-1)',
-  frontier: 'var(--ztc-chart-3)'
+  frontier: 'var(--status-warning-text)'
 }
 
 export type FinopsPreviewError = 'upgrade' | 'error' | null

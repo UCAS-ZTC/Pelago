@@ -33,6 +33,7 @@ export function TaskPageListBands({
     <>
       <RailPageHeader
         title={t('worktreeJumpPalette.tasksHeader', 'Tasks')}
+        portalToTopBar={!model.taskPageListChromeHidden}
         close={{
           label: t('auto.components.TaskPage.1a06219d5c', 'Close tasks'),
           tooltip: t('auto.components.TaskPage.4826fd1ad8', 'Close · Esc'),

@@ -1,4 +1,8 @@
 import { getAppearancePaneSearchEntries } from '@/components/settings/appearance/appearance-search'
+import {
+  getPelagoQuotaBarSearchEntries,
+  getPelagoShellAppearanceSearchEntries
+} from '@/components/settings/appearance/pelago-appearance-search'
 import { getPelagoExperienceModeSearchEntry } from '@/components/settings/appearance/PelagoExperienceModeControl'
 import { getWorktreeCardStyleEntry } from '@/components/settings/appearance/appearance-worktree-card-style-search'
 import { getChatAppearanceSearchEntries } from '@/components/settings/appearance/chat/chat-appearance-search'
@@ -45,6 +49,8 @@ export function buildInterfaceSettingsSections(
       icon: Palette,
       searchEntries: [
         getPelagoExperienceModeSearchEntry(t),
+        ...getPelagoShellAppearanceSearchEntries(),
+        ...getPelagoQuotaBarSearchEntries(),
         ...getAppearancePaneSearchEntries({
           showDesktopThemeImports: showDesktopOnlySettings,
           showSystemTray: showDesktopOnlySettings && isWindows,

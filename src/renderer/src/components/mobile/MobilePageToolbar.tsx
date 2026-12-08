@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
 import { selectAppRailVisible } from '@/components/app-rail/app-rail-layout'
+import { usePelagoTopBarMounted } from '@/pelago-shell/pelago-topbar-context'
 import { useAppStore } from '@/store/index'
 
 type MobilePageToolbarProps = {
@@ -15,9 +16,13 @@ export function MobilePageToolbar({
   showMobileButton,
   onClose,
   onToggleMobileSidebarButton
-}: MobilePageToolbarProps): React.JSX.Element {
+}: MobilePageToolbarProps): React.JSX.Element | null {
   const t = useTranslate()
   const appRailVisible = useAppStore(selectAppRailVisible)
+  const topBarMounted = usePelagoTopBarMounted()
+  if (appRailVisible && topBarMounted) {
+    return null
+  }
   const sidebarToggleLabel = showMobileButton
     ? t('auto.components.mobile.MobilePageToolbar.c669abcf8f', 'Hide from sidebar')
     : t('auto.components.mobile.MobilePageToolbar.fb5f28330e', 'Show in sidebar')
@@ -37,7 +42,6 @@ export function MobilePageToolbar({
               <Button
                 variant={showMobileButton ? 'default' : 'secondary'}
                 size="sm"
-                className="mp-sidebar-toggle-btn"
                 onClick={onToggleMobileSidebarButton}
                 aria-label={sidebarToggleLabel}
               >
@@ -53,25 +57,26 @@ export function MobilePageToolbar({
         <div className="mp-page-toolbar-primary" />
       )}
 
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="mp-page-toolbar-close size-7 shrink-0 rounded-full"
-            onClick={onClose}
-            aria-label={t(
-              'auto.components.mobile.MobilePageToolbar.9883b58693',
-              'Close Pelago Mobile'
-            )}
-          >
-            <X className="size-4" />
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent side="bottom" sideOffset={6}>
-          {t('auto.components.mobile.MobilePageToolbar.ad2284a9e2', 'Close · Esc')}
-        </TooltipContent>
-      </Tooltip>
+      {!topBarMounted ? (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              variant="ghost"
+              size="icon-round"
+              onClick={onClose}
+              aria-label={t(
+                'auto.components.mobile.MobilePageToolbar.9883b58693',
+                'Close Orca Mobile'
+              )}
+            >
+              <X className="size-4" />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent side="bottom" sideOffset={6}>
+            {t('auto.components.mobile.MobilePageToolbar.ad2284a9e2', 'Close · Esc')}
+          </TooltipContent>
+        </Tooltip>
+      ) : null}
     </div>
   )
 }

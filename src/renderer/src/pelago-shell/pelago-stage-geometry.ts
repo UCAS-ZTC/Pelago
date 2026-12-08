@@ -1,6 +1,9 @@
 // Workspace-stage geometry & responsive breakpoint hooks for PelagoWorkspaceShell.
-import { useEffect, useState } from 'react'
+import type React from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { hasVisibleOverlay } from '@/lib/overlay-interaction/visible-overlay'
 import { selectActiveTabForWorktree } from '@/store/slices/tabs/active-tab-selection'
+import { setPelagoProjectsTreeOpen } from './pelago-shell-preferences'
 import { useAppStore } from '@/store/index'
 import type { AppState } from '@/store/types'
 
@@ -74,4 +77,143 @@ export function useActiveWorktreeHasVisibleBrowserPane(
   enabled: boolean
 ): boolean {
   return useAppStore((state) => selectWorktreeHasVisibleBrowserPane(state, worktreeId, enabled))
+}
+
+const POPOVER_OPEN_SELECTOR = '[data-slot="popover-content"][data-state="open"]'
+
+export function useNarrowShellEscape({
+  enabled,
+  onEscape
+}: {
+  enabled: boolean
+  onEscape: () => void
+}): void {
+  const onEscapeRef = useRef(onEscape)
+  useLayoutEffect(() => {
+    onEscapeRef.current = onEscape
+  }, [onEscape])
+  useEffect(() => {
+    if (!enabled) {
+      return undefined
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) {
+        return
+      }
+      const target = event.target
+      if (
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLTextAreaElement ||
+        target instanceof HTMLSelectElement ||
+        (target instanceof HTMLElement && target.isContentEditable)
+      ) {
+        return
+      }
+      if (
+        hasVisibleOverlay({ ignoreMatches: '[data-pelago-narrow-drawer]' }) ||
+        Array.from(document.querySelectorAll(POPOVER_OPEN_SELECTOR)).some(
+          (el) => el instanceof HTMLElement && el.getClientRects().length > 0
+        )
+      ) {
+        return
+      }
+      event.preventDefault()
+      event.stopPropagation()
+      onEscapeRef.current()
+    }
+    document.addEventListener('keydown', onKeyDown, true)
+    return () => document.removeEventListener('keydown', onKeyDown, true)
+  }, [enabled])
+}
+
+function readElementInnerWidth(el: HTMLElement): number {
+  const style = window.getComputedStyle(el)
+  const padX =
+    (Number.parseFloat(style.paddingLeft) || 0) + (Number.parseFloat(style.paddingRight) || 0)
+  return Math.round(Math.max(0, el.clientWidth - padX))
+}
+
+/** Manages narrow-viewport sidebar and context drawers with automatic reset on resize, Zen Mode, and navigation. */
+export function useNarrowShellDrawers({
+  narrowMode,
+  zenMode,
+  activeEntityKey,
+  activeWorktreeId
+}: {
+  narrowMode: boolean
+  zenMode: boolean
+  activeEntityKey: string
+  activeWorktreeId?: string | null
+}): {
+  drawerOpen: boolean
+  setDrawerOpen: React.Dispatch<React.SetStateAction<boolean>>
+  narrowContextDrawerOpen: boolean
+  setNarrowContextDrawerOpen: React.Dispatch<React.SetStateAction<boolean>>
+  closeAllNarrowDrawers: () => void
+} {
+  const [drawerOpen, setDrawerOpen] = useState(false)
+  const [narrowContextDrawerOpen, setNarrowContextDrawerOpen] = useState(false)
+  const prevNarrowRef = useRef(narrowMode)
+  useEffect(() => {
+    if (prevNarrowRef.current && !narrowMode) {
+      setDrawerOpen(false)
+      setNarrowContextDrawerOpen(false)
+    }
+    prevNarrowRef.current = narrowMode
+  }, [narrowMode])
+
+  const prevEntityRef = useRef(activeEntityKey)
+  useEffect(() => {
+    if (prevEntityRef.current !== activeEntityKey) {
+      prevEntityRef.current = activeEntityKey
+      setNarrowContextDrawerOpen(false)
+    }
+  }, [activeEntityKey])
+
+  const prevWorktreeRef = useRef(activeWorktreeId)
+  useEffect(() => {
+    if (narrowMode && prevWorktreeRef.current !== activeWorktreeId && activeWorktreeId) {
+      setPelagoProjectsTreeOpen(false)
+    }
+    prevWorktreeRef.current = activeWorktreeId
+  }, [activeWorktreeId, narrowMode])
+
+  useEffect(() => {
+    if (zenMode) {
+      setDrawerOpen(false)
+      setNarrowContextDrawerOpen(false)
+    }
+  }, [zenMode])
+
+  const closeAllNarrowDrawers = () => {
+    setDrawerOpen(false)
+    setNarrowContextDrawerOpen(false)
+  }
+
+  return {
+    drawerOpen,
+    setDrawerOpen,
+    narrowContextDrawerOpen,
+    setNarrowContextDrawerOpen,
+    closeAllNarrowDrawers
+  }
+}
+
+export function useElementInnerWidth(el: HTMLElement | null): number | null {
+  const [width, setWidth] = useState<number | null>(() => (el ? readElementInnerWidth(el) : null))
+  useLayoutEffect(() => {
+    if (!el) {
+      setWidth(null)
+      return undefined
+    }
+    const measure = () => {
+      const next = readElementInnerWidth(el)
+      setWidth((prev) => (prev === next ? prev : next))
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [el])
+  return width
 }

@@ -78,7 +78,7 @@ export function getPelagoNavigationQuickActions(): CmdJQuickAction[] {
     makeAction(
       'pelago-open-team-org',
       'ztc.cmdJ.openTeamOrgTitle',
-      'Open Bot Team & Org Governance',
+      'Open Organization',
       'ztc.cmdJ.openTeamOrgDesc',
       'Manage org hierarchy, Mode A/B/C boundaries, approvals, audit rollback, and delegations.',
       Bot,

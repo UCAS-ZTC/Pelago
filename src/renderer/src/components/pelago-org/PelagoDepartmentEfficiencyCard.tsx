@@ -133,7 +133,7 @@ export function PelagoDepartmentEfficiencyCard({
           </div>
           {onOpenOrgChart ? (
             <Button type="button" size="xs" variant="outline" onClick={onOpenOrgChart}>
-              <GitBranch className="size-3" />
+              <GitBranch className="size-3" aria-hidden />
               <span>{t('ztc.blueprints.viewOrgBtn', 'Open Org Chart')}</span>
             </Button>
           ) : null}
@@ -141,8 +141,8 @@ export function PelagoDepartmentEfficiencyCard({
       </CardHeader>
 
       <CardContent>
-        <div className="flex flex-col gap-3">
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+        <div className="@container flex flex-col gap-3">
+          <div className="grid grid-cols-2 gap-2 @md:grid-cols-3 @2xl:grid-cols-5">
             {kpis.map((kpi) => (
               <div
                 key={kpi.label}
@@ -186,7 +186,7 @@ export function PelagoDepartmentEfficiencyCard({
                   return (
                     <div
                       key={row.id}
-                      className="grid grid-cols-1 items-center gap-1.5 lg:grid-cols-[minmax(8rem,12rem)_minmax(5rem,1fr)_auto]"
+                      className="grid grid-cols-1 items-center gap-1.5 @2xl:grid-cols-[minmax(8rem,12rem)_minmax(5rem,1fr)_auto]"
                     >
                       <div className="flex min-w-0 items-center gap-1.5">
                         <span

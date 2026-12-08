@@ -214,7 +214,7 @@ export function PelagoModelChainSlotCard({
             </Button>
           </PopoverTrigger>
           <PopoverContent align="start" collisionPadding={8} className="w-72">
-            <div className="space-y-2">
+            <div className="space-y-2 p-3">
               <Input
                 value={query}
                 placeholder={t(

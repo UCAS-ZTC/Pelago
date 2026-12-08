@@ -172,7 +172,7 @@ export function PelagoHarnessSwitchDetailsPopover({
         collisionPadding={8}
         className="w-80 max-w-(--radix-popover-content-available-width)"
       >
-        <div className="space-y-2.5 text-left">
+        <div className="space-y-2.5 p-3 text-left">
           <div className="space-y-1">
             <div className="text-xs font-medium text-foreground">
               {t('ztc.modelSwitch.detailsTitle', 'Context handoff details')}

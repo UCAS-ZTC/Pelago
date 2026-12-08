@@ -13,6 +13,10 @@ import {
   isWorktreeCardStyleInSettings,
   selectDrawsNewWorktreeCards
 } from '@/store/appearance/worktree-card-style'
+import {
+  getPelagoQuotaBarSearchEntries,
+  getPelagoShellAppearanceSearchEntries
+} from './pelago-appearance-search'
 import { getWorktreeCardStyleEntry } from './appearance-worktree-card-style-search'
 import { USAGE_PERCENTAGE_DISPLAY_SETTING_ID } from './appearance-usage-percentage-search'
 import { getAppIconEntries } from './appearance-app-icon-search'
@@ -146,6 +150,8 @@ export function AppearancePane({
       description: windowSidebarSummary
     },
     ...getStatusBarEntries(),
+    ...getPelagoQuotaBarSearchEntries(),
+    ...getPelagoShellAppearanceSearchEntries(),
     ...getSidebarEntries(),
     ...getLayoutEntries(),
     ...(tilingWindowModeEntry ? [tilingWindowModeEntry] : []),

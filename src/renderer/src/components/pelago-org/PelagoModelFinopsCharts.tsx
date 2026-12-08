@@ -176,7 +176,7 @@ export function PelagoModelFinopsBody({
   const hiddenProviders = Math.max(0, data.byAgent.length - 6)
 
   return (
-    <div className="space-y-4">
+    <div className="@container space-y-4">
       {data.budgetAlerts.length > 0 ? (
         <div className="space-y-1.5">
           {data.budgetAlerts.map((alert) => {
@@ -222,7 +222,7 @@ export function PelagoModelFinopsBody({
         </div>
       ) : null}
 
-      <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-2 @xs:grid-cols-2 @2xl:grid-cols-4">
         <div className="rounded-lg border border-border/80 bg-background p-2.5">
           <p className="text-3xs text-muted-foreground">
             {t('ztc.finops.kpi.callsTokens', 'Calls / Tokens')}
@@ -235,7 +235,7 @@ export function PelagoModelFinopsBody({
           </p>
         </div>
         <div className="rounded-lg border border-border/80 bg-background p-2.5">
-          <div className="flex items-center gap-1">
+          <div className="flex flex-wrap items-center gap-1">
             <p className="text-3xs text-muted-foreground">
               {t('ztc.finops.kpi.measuredCost', 'API Cost')}
             </p>
@@ -270,7 +270,7 @@ export function PelagoModelFinopsBody({
           </p>
         </div>
         <div className="rounded-lg border border-border/80 bg-background p-2.5">
-          <div className="flex items-center gap-1">
+          <div className="flex flex-wrap items-center gap-1">
             <p className="text-3xs text-muted-foreground">
               {t('ztc.finops.kpi.savings', 'vs All-Frontier')}
             </p>
@@ -303,7 +303,7 @@ export function PelagoModelFinopsBody({
           )}
         </p>
       ) : (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 @2xl:grid-cols-2">
           <div className="space-y-2">
             <h4 className="text-2xs font-medium text-foreground">
               {t('ztc.finops.tierShare', 'Calls by Tier')}
@@ -354,7 +354,7 @@ export function PelagoModelFinopsBody({
                 return (
                   <div
                     key={row.agent}
-                    className="grid grid-cols-[6rem_1fr_3.5rem] items-center gap-2 text-3xs"
+                    className="grid grid-cols-[minmax(4.25rem,5.5rem)_1fr_2.5rem] items-center gap-2 text-3xs"
                   >
                     <span className="truncate font-medium text-foreground" title={label}>
                       {label}

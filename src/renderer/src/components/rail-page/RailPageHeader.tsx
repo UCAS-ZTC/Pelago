@@ -1,4 +1,5 @@
 import React from 'react'
+import { createPortal } from 'react-dom'
 import { LoaderCircle, MoreHorizontal, RefreshCw, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
@@ -11,11 +12,11 @@ import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { useAppStore } from '@/store/index'
 import { selectAppRailVisible } from '@/components/app-rail/app-rail-layout'
-import { usePelagoTopBarMounted } from '@/pelago-shell/pelago-topbar-context'
+import { usePelagoTopBarMounted, usePelagoTopBarSlots } from '@/pelago-shell/pelago-topbar-context'
 import { RAIL_PAGE_GUTTER_X } from './RailPage'
 
-/** Hidden when the page is narrow; the control keeps its accessible name through `aria-label`. */
-export const RAIL_PAGE_HIDE_NARROW = '@max-[40rem]/rail-page:hidden'
+/** Hidden when the page or portaled TopBar is narrow; the control keeps its accessible name through `aria-label`. */
+export const RAIL_PAGE_HIDE_NARROW = '@max-[40rem]/rail-page:hidden @max-[48rem]/topbar:hidden'
 
 type HeadingProps = React.HTMLAttributes<HTMLHeadingElement> & Record<`data-${string}`, string>
 
@@ -53,7 +54,8 @@ export function RailPageHeader({
   meta,
   metaTitle,
   actions,
-  className
+  className,
+  portalToTopBar = true
 }: {
   title: React.ReactNode
   headingProps?: HeadingProps
@@ -69,20 +71,68 @@ export function RailPageHeader({
   metaTitle?: string
   actions?: React.ReactNode
   className?: string
+  /** Set false when the view already owns its own PelagoTopBar slot portals. */
+  portalToTopBar?: boolean
 }): React.JSX.Element | null {
   const railVisible = useAppStore(selectAppRailVisible)
   const topbarMounted = usePelagoTopBarMounted()
-  const hasSecondaryControls =
-    typeof count === 'number' ||
-    Boolean(badge) ||
-    Boolean(scope) ||
-    Boolean(meta) ||
-    Boolean(actions)
+  const topBarSlots = usePelagoTopBarSlots()
+  const { availableWidth, hasInlineSubNav } = topBarSlots
+  const hasCountOrBadge = typeof count === 'number' || Boolean(badge)
+  const hasStartControls = hasCountOrBadge || Boolean(scope)
+  const hasSecondaryControls = hasStartControls || Boolean(meta) || Boolean(actions)
+
   if (topbarMounted && !hasSecondaryControls && !headingProps) {
     return null
   }
+
+  const srHeading = headingProps ? (
+    <h2 {...headingProps} className={cn('sr-only', headingProps.className)}>
+      {title}
+    </h2>
+  ) : null
+
+  if (topbarMounted && !hasSecondaryControls) {
+    return srHeading
+  }
+
+  const minPortalWidth = scope ? (hasInlineSubNav ? 1060 : 820) : hasInlineSubNav ? 720 : 480
+  const waitingTopBarSlot =
+    topbarMounted &&
+    portalToTopBar &&
+    !meta &&
+    (!topBarSlots.startEl || !topBarSlots.endEl || availableWidth === null)
+  if (waitingTopBarSlot) {
+    return srHeading
+  }
+
+  const canPortal =
+    topbarMounted &&
+    portalToTopBar &&
+    !meta &&
+    Boolean(topBarSlots.startEl && topBarSlots.endEl) &&
+    availableWidth !== null &&
+    availableWidth >= minPortalWidth
+
+  if (canPortal && topBarSlots.startEl && topBarSlots.endEl) {
+    const startContent = hasStartControls ? (
+      <>
+        {typeof count === 'number' ? <RailPageCount value={count} /> : null}
+        {badge}
+        {scope ? <div className="flex min-w-0 items-center gap-1.5">{scope}</div> : null}
+      </>
+    ) : null
+    return (
+      <>
+        {srHeading}
+        {startContent ? createPortal(startContent, topBarSlots.startEl) : null}
+        {actions ? createPortal(actions, topBarSlots.endEl) : null}
+      </>
+    )
+  }
+
   return (
-    <RailPageBand className={cn(topbarMounted && 'h-11', className)}>
+    <RailPageBand className={cn(topbarMounted && 'h-10', className)}>
       <div className="flex min-w-0 flex-1 items-center gap-2.5">
         {close && !railVisible && !topbarMounted ? (
           <Tooltip>
@@ -113,9 +163,9 @@ export function RailPageHeader({
             {title}
           </h1>
         ) : headingProps ? (
-          <h1 {...headingProps} className={cn('sr-only', headingProps.className)}>
+          <h2 {...headingProps} className={cn('sr-only', headingProps.className)}>
             {title}
-          </h1>
+          </h2>
         ) : null}
         {typeof count === 'number' || badge ? (
           <div className="flex shrink-0 items-center gap-1.5">

@@ -44,16 +44,23 @@ export function ZtcSharedDefaultsTab({
   defaults,
   sharedSkills,
   target,
+  offline = false,
+  frameless = false,
+  hideInheritanceToggles = false,
   onUpdated
 }: {
   folder: string
   defaults: ZtcSharedBotDefaults
   sharedSkills: readonly ZtcSharedSkillSummary[]
   target?: ZtcSharedRuntimeTarget
+  offline?: boolean
+  frameless?: boolean
+  hideInheritanceToggles?: boolean
   onUpdated: (next: ZtcSharedBotDefaults) => void
 }): React.JSX.Element {
   const t = useTranslate()
   const [saving, setSaving] = useState(false)
+  const controlsDisabled = saving || offline
   const repos = useAppStore((s) => s.repos)
   const localRepos = repos.filter((repo) => !getRepoRoutingConnectionId(repo))
   const selectedProjects = new Set(defaults.defaultSkillProjects ?? [])
@@ -73,12 +80,11 @@ export function ZtcSharedDefaultsTab({
   }
 
   const patch = async (updates: Partial<ZtcSharedBotDefaults>): Promise<void> => {
-    const next = { ...defaults, ...updates }
     setSaving(true)
     await runWithFinally(
       async () => {
         try {
-          const saved = await saveZtcSharedDefaults(next, target)
+          const saved = await saveZtcSharedDefaults(updates, target)
           onUpdated(saved.defaults)
           toast.success(t('ztc.shared.defaults.saved', 'Shared bot defaults saved'))
         } catch (error: unknown) {
@@ -134,7 +140,13 @@ export function ZtcSharedDefaultsTab({
         )}
       </div>
 
-      <div className="divide-y divide-border rounded-lg border border-border bg-background px-3">
+      <div
+        className={
+          frameless
+            ? 'divide-y divide-border border-t border-border pt-1'
+            : 'divide-y divide-border rounded-lg border border-border bg-background px-3'
+        }
+      >
         <SettingsRow
           label={t('ztc.shared.defaults.defaultAgent', 'Default agent for new bots')}
           description={t(
@@ -143,7 +155,7 @@ export function ZtcSharedDefaultsTab({
           )}
           control={
             <Select
-              disabled={saving}
+              disabled={controlsDisabled}
               value={defaults.defaultAgent ?? FOLLOW_HOST_VALUE}
               onValueChange={(value) => {
                 const nextAgent =
@@ -181,7 +193,7 @@ export function ZtcSharedDefaultsTab({
           )}
           control={
             <Select
-              disabled={saving}
+              disabled={controlsDisabled}
               value={defaults.defaultPermissionMode ?? SAME_AS_CHATS_VALUE}
               onValueChange={(value) => {
                 const nextMode =
@@ -221,7 +233,7 @@ export function ZtcSharedDefaultsTab({
             'Automatically attach every local repo’s .agents/skills and .claude/skills to newly created bots.'
           )}
           checked={defaults.linkAllLocalProjects === true}
-          disabled={saving}
+          disabled={controlsDisabled}
           onChange={() =>
             void patch({ linkAllLocalProjects: defaults.linkAllLocalProjects !== true })
           }
@@ -246,11 +258,15 @@ export function ZtcSharedDefaultsTab({
                 return (
                   <label
                     key={repo.id}
-                    className="flex cursor-pointer items-center gap-1.5 rounded-md border border-border px-2.5 py-1 text-xs text-foreground"
+                    className={
+                      checked
+                        ? 'flex cursor-pointer items-center gap-2 rounded-lg border border-primary/50 bg-accent/60 px-2.5 py-1.5 text-xs font-medium text-accent-foreground transition-colors'
+                        : 'flex cursor-pointer items-center gap-2 rounded-lg border border-input bg-muted/30 px-2.5 py-1.5 text-xs text-foreground transition-colors hover:bg-muted/55'
+                    }
                   >
                     <Checkbox
                       checked={checked}
-                      disabled={saving}
+                      disabled={controlsDisabled}
                       onCheckedChange={(value) => toggleProject(repo.id, value === true)}
                     />
                     <span>{repo.displayName}</span>
@@ -268,7 +284,7 @@ export function ZtcSharedDefaultsTab({
             'Includes active teammate names and specialties in each bot’s prompt for effortless @mention & handoff collaboration.'
           )}
           checked={defaults.injectTeamRoster !== false}
-          disabled={saving}
+          disabled={controlsDisabled}
           onChange={() => void patch({ injectTeamRoster: defaults.injectTeamRoster === false })}
         />
 
@@ -279,7 +295,7 @@ export function ZtcSharedDefaultsTab({
             'Newly created bots inherit all enabled Settings -> MCP Servers (can still mute per bot).'
           )}
           checked={defaults.defaultHostMcpEnabled !== false}
-          disabled={saving}
+          disabled={controlsDisabled}
           onChange={() =>
             void patch({ defaultHostMcpEnabled: defaults.defaultHostMcpEnabled === false })
           }
@@ -292,52 +308,59 @@ export function ZtcSharedDefaultsTab({
             'Newly created bots inherit signed-in host Google accounts (Gmail, Calendar, Drive).'
           )}
           checked={defaults.defaultGoogleEnabled !== false}
-          disabled={saving}
+          disabled={controlsDisabled}
           onChange={() =>
             void patch({ defaultGoogleEnabled: defaults.defaultGoogleEnabled === false })
           }
         />
 
-        <SettingsSwitchRow
-          label={t(
-            'ztc.shared.defaults.inheritSoulMemory',
-            'Inherit Shared Global Instructions & Memory by default'
-          )}
-          description={t(
-            'ztc.shared.defaults.inheritSoulMemoryDesc',
-            'Newly created bots automatically load shared SOUL.md and MEMORY.md.'
-          )}
-          checked={
-            defaults.defaultInheritSharedSoul !== false &&
-            defaults.defaultInheritSharedMemory !== false
-          }
-          disabled={saving}
-          onChange={() => {
-            const next = !(
-              defaults.defaultInheritSharedSoul !== false &&
-              defaults.defaultInheritSharedMemory !== false
-            )
-            void patch({
-              defaultInheritSharedSoul: next,
-              defaultInheritSharedMemory: next
-            })
-          }}
-        />
+        {!hideInheritanceToggles ? (
+          <>
+            <SettingsSwitchRow
+              label={t(
+                'ztc.shared.defaults.inheritSoulMemory',
+                'Inherit Shared Global Instructions & Memory by default'
+              )}
+              description={t(
+                'ztc.shared.defaults.inheritSoulMemoryDesc',
+                'Newly created bots automatically load shared SOUL.md and MEMORY.md.'
+              )}
+              checked={
+                defaults.defaultInheritSharedSoul !== false &&
+                defaults.defaultInheritSharedMemory !== false
+              }
+              disabled={controlsDisabled}
+              onChange={() => {
+                const next = !(
+                  defaults.defaultInheritSharedSoul !== false &&
+                  defaults.defaultInheritSharedMemory !== false
+                )
+                void patch({
+                  defaultInheritSharedSoul: next,
+                  defaultInheritSharedMemory: next
+                })
+              }}
+            />
 
-        <SettingsSwitchRow
-          label={t('ztc.shared.defaults.inheritSkills', 'Inherit Shared Global Skills by default')}
-          description={t(
-            'ztc.shared.defaults.inheritSkillsDesc',
-            'Newly created bots automatically link skills placed in the shared skills pool.'
-          )}
-          checked={defaults.defaultInheritSharedSkills !== false}
-          disabled={saving}
-          onChange={() =>
-            void patch({
-              defaultInheritSharedSkills: defaults.defaultInheritSharedSkills === false
-            })
-          }
-        />
+            <SettingsSwitchRow
+              label={t(
+                'ztc.shared.defaults.inheritSkills',
+                'Inherit Shared Global Skills by default'
+              )}
+              description={t(
+                'ztc.shared.defaults.inheritSkillsDesc',
+                'Newly created bots automatically link skills placed in the shared skills pool.'
+              )}
+              checked={defaults.defaultInheritSharedSkills !== false}
+              disabled={controlsDisabled}
+              onChange={() =>
+                void patch({
+                  defaultInheritSharedSkills: defaults.defaultInheritSharedSkills === false
+                })
+              }
+            />
+          </>
+        ) : null}
       </div>
     </div>
   )

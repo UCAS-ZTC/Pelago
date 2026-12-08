@@ -193,7 +193,7 @@ export function PelagoHomeBentoSideStack({
             <p className="px-1 pt-0.5 text-center text-2xs text-muted-foreground">
               {t(
                 'ztc.home.bento.noDeptsYet',
-                'No {{unit}} units yet — build your pyramid in Team & Org.',
+                'No {{unit}} units yet — build your pyramid in Organization.',
                 { unit: terms.departmentLabel }
               )}
             </p>

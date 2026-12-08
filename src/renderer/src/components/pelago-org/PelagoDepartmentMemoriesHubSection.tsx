@@ -22,6 +22,7 @@ export function PelagoDepartmentMemoriesHubSection({
   loading,
   error,
   offline,
+  frame = 'divider',
   onOpenOrg
 }: {
   hostId: string
@@ -30,6 +31,7 @@ export function PelagoDepartmentMemoriesHubSection({
   loading?: boolean
   error?: string | null
   offline?: boolean
+  frame?: 'card' | 'bare' | 'divider'
   onOpenOrg: () => void
 }): React.JSX.Element {
   const t = useTranslate()
@@ -48,7 +50,16 @@ export function PelagoDepartmentMemoriesHubSection({
       : null
 
   return (
-    <div className="mt-4 flex flex-col gap-2.5 border-t border-border pt-4">
+    <div
+      className={cn(
+        '@container flex flex-col gap-2.5',
+        frame === 'card'
+          ? 'rounded-xl border border-border bg-card p-4 shadow-xs'
+          : frame === 'divider'
+            ? 'mt-4 border-t border-border pt-4'
+            : undefined
+      )}
+    >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-col gap-0.5">
           <div className="flex flex-wrap items-center gap-1.5 text-xs font-semibold text-foreground">
@@ -69,7 +80,7 @@ export function PelagoDepartmentMemoriesHubSection({
           </p>
         </div>
         <Button type="button" size="xs" variant="outline" onClick={onOpenOrg}>
-          <GitBranch className="size-3" />
+          <GitBranch className="size-3" aria-hidden />
           <span>{t('ztc.shared.openOrgChartBtn', 'Manage in Org Chart')}</span>
         </Button>
       </div>
@@ -98,7 +109,7 @@ export function PelagoDepartmentMemoriesHubSection({
           </span>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-2 @md:grid-cols-2 @2xl:grid-cols-3">
           {departments.map((dept) => (
             <button
               key={dept.deptId}

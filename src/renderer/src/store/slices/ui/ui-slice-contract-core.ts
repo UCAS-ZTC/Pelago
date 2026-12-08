@@ -154,7 +154,7 @@ export type DiffNotesSendMenuOpenRequest = {
 }
 
 export type ZtcDashboardSection = 'cards' | 'org' | 'events' | 'integrations' | 'shared' | 'guide'
-export type ZtcSharedHubTab = 'instructions' | 'memory' | 'defaults' | 'models'
+export type ZtcSharedHubTab = 'instructions' | 'memory' | 'departments' | 'defaults' | 'models'
 
 export type UISliceCore = {
   sidebarOpen: boolean

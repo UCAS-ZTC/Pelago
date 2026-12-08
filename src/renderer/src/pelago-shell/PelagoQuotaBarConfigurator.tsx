@@ -9,6 +9,11 @@ import {
   SettingsRow,
   SettingsSegmentedControl
 } from '@/components/settings/form-controls/SettingsFormControls'
+import {
+  PELAGO_QUOTA_MODE_KEYWORDS,
+  PELAGO_QUOTA_QUIET_KEYWORDS,
+  PELAGO_QUOTA_STYLE_KEYWORDS
+} from '@/components/settings/appearance/pelago-appearance-search'
 import { SearchableSetting } from '@/components/settings/section-layout/SearchableSetting'
 import { Switch } from '@/components/ui/switch'
 import { useTranslate } from '@/i18n/use-translate'
@@ -168,21 +173,7 @@ export function PelagoQuotaBarConfigurator(): React.JSX.Element {
       <SearchableSetting
         title={styleTitle}
         description={styleDesc}
-        keywords={[
-          'quota',
-          'dock',
-          'floating',
-          'capsule',
-          'compact',
-          'style',
-          'status bar',
-          '额度',
-          '形态',
-          '胶囊',
-          '悬浮',
-          '紧凑',
-          '状态栏'
-        ]}
+        keywords={PELAGO_QUOTA_STYLE_KEYWORDS}
       >
         <div className="@container space-y-2.5 py-2">
           <div className="space-y-0.5">
@@ -264,19 +255,7 @@ export function PelagoQuotaBarConfigurator(): React.JSX.Element {
       <SearchableSetting
         title={modeTitle}
         description={modeDesc}
-        keywords={[
-          'status bar',
-          'quota',
-          'usage',
-          'remaining',
-          'always',
-          'projects',
-          'hidden',
-          '状态栏',
-          '额度',
-          '隐藏',
-          '始终显示'
-        ]}
+        keywords={PELAGO_QUOTA_MODE_KEYWORDS}
       >
         <SettingsRow
           label={modeTitle}
@@ -302,17 +281,7 @@ export function PelagoQuotaBarConfigurator(): React.JSX.Element {
       <SearchableSetting
         title={quietTitle}
         description={quietDesc}
-        keywords={[
-          'quiet',
-          'ssh',
-          'all clear',
-          'noise',
-          'dock',
-          'status bar',
-          '折叠',
-          '噪点',
-          '空闲'
-        ]}
+        keywords={PELAGO_QUOTA_QUIET_KEYWORDS}
       >
         <SettingsRow
           label={quietTitle}

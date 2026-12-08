@@ -2,6 +2,142 @@
   "ztc": {
     "brand": {
       "name": "Pelago"
+    },
+    "commandCenter": {
+      "guide": {
+        "heroTitle": "Welcome to Pelago Playbooks",
+        "heroDesc": "Combine hierarchical AI teams, Shared Brain, live metric cards, and zero-token event-driven automation in minutes. Every playbook below can be applied in one click.",
+        "scenarios": {
+          "sharedBrainDesc": "Write your reply language, coding conventions, and frequent directories into shared instructions and memory. Existing and new employees pick up updates automatically on their next turn.",
+          "failureRuleDesc": "When any schedule or background worker fails, wake the selected employee to analyze root cause.",
+          "failureRouteName": "Wake triage employee on failure",
+          "prRuleDesc": "When a local PR CI check fails, wake the selected employee to inspect logs and propose a fix.",
+          "prRouteName": "Wake reviewer employee on CI failure",
+          "failureTriageTitle": "2. Wake triage employee on failure",
+          "failureTriageDesc": "When any scheduled routine or background worker fails, pass the error summary to your selected employee for immediate root-cause triage.",
+          "evalRouterDesc": "Zero-token event routing: append scores to a chart card after each run, and wake an employee only when result.score < 90.",
+          "evalRouterDoneNoBot": "Metric card and zero-token curve route created (add an employee later for regression triage).",
+          "sharedBrainTitle": "4. Initialize team Shared Brain (SOUL + memory)",
+          "gitPrDesc": "No cloud webhook needed: watch local Git changes or PR CI results and alert your selected employee automatically.",
+          "needBotHint": "Create at least one employee first, or create the rule and assign a target employee in the editor."
+        }
+      },
+      "tabs": {
+        "org": "Organization",
+        "guide": "Playbooks"
+      },
+      "pulse": {
+        "noEventsYet": "No recorded events yet. Click \"Send test event\" above or open Playbooks to assemble a workflow."
+      },
+      "readiness": {
+        "bots": "{{count}} employees"
+      }
+    },
+    "mode": {
+      "simpleDesc": "Company Desk focused layout with the 12-provider model quota dock — clean and ready out of the box."
+    },
+    "statusBar": {
+      "modeSimpleItem": "Focused · Company Desk + quota dock"
+    },
+    "cmdJ": {
+      "modeSimpleDesc": "Switch to Company Desk focused sidebar with the 12-provider quota dock.",
+      "openTeamOrgTitle": "Open Organization",
+      "openPlaybooksTitle": "Open Playbooks",
+      "openMobileTitle": "Open Mobile Companion",
+      "openMobileDesc": "Pair and connect a compatible mobile companion app.",
+      "openHomeTitle": "Open Pelago Briefing",
+      "openPlaybooksDesc": "One-click multi-employee workflow recipes & company blueprints.",
+      "openSkillsDesc": "Manage reusable skills across coding agents and employees.",
+      "openAutomationsTitle": "Open Schedules",
+      "openIntegrationsDesc": "Configure MCP servers, local tools, and outbound integrations."
+    },
+    "onboarding": {
+      "step3": {
+        "simpleHint": "Company Desk sidebar + 12-provider model quota dock."
+      }
+    },
+    "home": {
+      "status": {
+        "tileBots": "Employees"
+      },
+      "bento": {
+        "noUsageYet": "When employees begin routing conversations across Economy, Balanced, and Frontier tiers, the mix and savings appear here.",
+        "noDeptsYet": "No {{unit}} units yet — build your pyramid in Organization.",
+        "openOrg": "Open Organization"
+      },
+      "askChief": {
+        "defaultTaskTitle": "Founder directive",
+        "chipSummary": "Summarize today’s progress across employees and highlight active blockers.",
+        "noChiefDesc": "Assign a {{label}} to coordinate departments and employees in natural language, update shared setup, and dispatch supervised tasks right here.",
+        "browseTemplates": "Browse employee templates",
+        "chatPlaceholder": "Ask \"{{name}}\" to coordinate employees, tune event rules, or update Shared Brain…"
+      }
+    },
+    "landing": {
+      "openCommandCenter": "Open Briefing"
+    },
+    "cards": {
+      "liveRoutines": {
+        "openAutomations": "Open Schedules"
+      }
+    },
+    "events": {
+      "editor": {
+        "route": {
+          "noChiefWarning": "No Chief of Staff assigned yet. Appoint one in Organization before routing to $chief."
+        }
+      }
+    },
+    "shared": {
+      "defaults": {
+        "hostMcpDesc": "New employees automatically inherit enabled tools from Automations → Integrations (individual tools can still be muted per employee).",
+        "saved": "Default settings for new employees saved",
+        "skillsPoolEmpty": "Place any <skill-name>/SKILL.md folder inside {{path}} and every employee links it automatically on startup.",
+        "defaultAgent": "Default coding agent for new employees",
+        "defaultAgentDesc": "Default agent selected when creating an employee via dialog, template, suggestion card, or CLI.",
+        "defaultPermissionDesc": "Applied automatically when a new employee has no custom permission override.",
+        "linkAllProjectsDesc": "Automatically link .agents/skills and .claude/skills from all local repositories for new employees.",
+        "defaultSkillProjectsDesc": "Checked repositories have their skills linked automatically for every new employee.",
+        "teamRoster": "Auto-inject compact team roster for each employee",
+        "teamRosterDesc": "Helps every employee know teammate names and specialties for @mentions and handoffs.",
+        "googleDefaultDesc": "New employees automatically share signed-in local Google services (Gmail / Calendar / Drive).",
+        "inheritSoulMemoryDesc": "New employees automatically load shared SOUL.md and MEMORY.md.",
+        "inheritSkillsDesc": "New employees automatically link all skills from the shared skills pool."
+      },
+      "deptMemoriesEmpty": "No {{unit}} created yet. Add one in Organization, or deploy a company blueprint in Playbooks to enable isolated memory.",
+      "memory": {
+        "placeholder": "Add a global preference or convention for all employees (e.g., respond concisely)…",
+        "added": "Saved to Shared Memory (synced to all employees on next turn)",
+        "empty": "No global shared memories yet. Add one here or ask any employee to remember a convention — every employee picks it up on their next turn."
+      }
+    },
+    "org": {
+      "loadFailed": "Failed to load organization status.",
+      "remoteUnsupported": "This remote host runs an older version without Pelago organization support. Update the remote host to manage it here.",
+      "policy": {
+        "ownerOnlyBadge": "Founder only"
+      },
+      "tree": {
+        "ownerRoot": "Founder (top authority)",
+        "empty": "Create at least one employee to build your organization hierarchy."
+      },
+      "edit": {
+        "desc": "Configure this employee’s title, department, and founder-only governance authority overrides."
+      },
+      "proposals": {
+        "title": "Governance proposals awaiting founder review"
+      }
+    },
+    "modelRegistry": {
+      "ownerOnlyFootnote": "Founder editable only. Employees can only inspect permitted models and cannot alter tiers."
+    },
+    "modelSwitch": {
+      "botToolsOffWarning": "{{agent}} does not support loading external MCP tools per session; some employee tools are temporarily unavailable."
+    },
+    "rail": {
+      "devicesMenu": {
+        "mobile": "Mobile Companion pairing"
+      }
     }
   },
   "auto": {
@@ -22,11 +158,17 @@
           "ad3d3ed7f1": "Restart Pelago",
           "5161eef55d": "Restarting Pelago…",
           "4e8f5710d3": "Couldn't restart Pelago."
+        },
+        "WorktreeCardMeta": {
+          "cliCreated": "Created by CLI"
         }
       },
       "settings": {
         "AppearancePane": {
-          "b707773a0d": "When enabled, closing the window keeps Pelago running in the system tray instead of quitting."
+          "b707773a0d": "When enabled, closing the window keeps Pelago running in the system tray instead of quitting.",
+          "d2b4ddbea0": "Show Mobile Companion button",
+          "61d842eca0": "Show the Mobile Companion shortcut in the sidebar.",
+          "657a7230a2": "IDE font"
         },
         "orcaAccount": {
           "account": "Upstream cloud account",
@@ -47,10 +189,10 @@
           "3ba07f933b": "Connect issue trackers Pelago can use to browse tasks and start workspaces with linked context."
         },
         "MobilePane": {
-          "1592afcc7a": "No devices paired yet. Scan the QR code with the Pelago mobile app.",
-          "310924ad2c": "Scan this code with the Pelago mobile app. Each code creates a unique device token.",
+          "1592afcc7a": "No devices paired yet. Scan the QR code with the compatible Orca Mobile app.",
+          "310924ad2c": "Scan this code with the compatible Orca Mobile app. Each code creates a unique device token.",
           "5e2c7a1f84": "While you're using a terminal on your phone, Pelago shrinks it to fit your phone screen. When you close the app or switch away, this controls whether it stays at phone size (so interactive CLI tools don't reflow) or resizes back to your desktop. You can always use Restore or Restore all on the banner to resize manually.",
-          "legacyEncryption": "Uses older encryption. Update the Pelago app on this device."
+          "legacyEncryption": "Uses older encryption. Update the compatible Orca Mobile app on this device."
         },
         "OrchestrationPane": {
           "9bedd2a6e5": "Enables agents to hand off context and coordinate work through Pelago."
@@ -78,16 +220,20 @@
             "orcaVersion": "Pelago on this host: {{version}}",
             "stopOrcaDescription": "Stops Pelago on the SSH host and removes it from this list.",
             "updateOrcaOnHost": "Update Pelago on this host"
-          }
+          },
+          "search": {
+            "title": "Pelago on your SSH hosts"
+          },
+          "loadFailed": "Pelago couldn’t load SSH hosts and unfinished moves. Reopen Settings to try again."
         },
         "providerAccountScope": {
           "localCredentialsDefaultHost": "Credentials and account checks for this provider are owned by this desktop client. To use a server, change the default host in Settings > Remote Pelago Servers.",
           "remoteServerCredentialsDefaultHost": "Credentials and account checks for this provider are owned by this remote server. To use another host, change the default host in Settings > Remote Pelago Servers."
         },
         "serverList": {
-          "installHostHelp": "Only hosts without an Pelago server.",
+          "installHostHelp": "Only hosts without a Pelago server.",
           "installHostPlaceholder": "Choose an SSH host without Pelago",
-          "installNoHosts": "No SSH hosts without an Pelago server.",
+          "installNoHosts": "No SSH hosts without a Pelago server.",
           "manualUpdate": "Update Pelago on the server host",
           "setUpDone": "Pelago is set up on {{name}}.",
           "setUpOnSshHost": "Set up Pelago on an SSH host",
@@ -95,12 +241,304 @@
           "sshDialogDescription": "Use this when the server isn’t reachable directly. Pelago opens a tunnel through an SSH host.",
           "unreachableHint": "Check that Pelago is running on the server and that this computer can reach its address.",
           "unreachableLead": "Pelago couldn’t reach this server."
+        },
+        "PluginManagerRows": {
+          "needsOrca": "Needs runtime ≥ {{value0}}"
+        },
+        "PluginDetailPage": {
+          "needsOrcaTitle": "Needs Pelago (Orca base {{value0}} or later)",
+          "needsOrcaBody": "Current Pelago compatibility runtime is {{value0}}."
+        },
+        "PluginUpdateAllDialog": {
+          "needsOrca": "Needs runtime ≥ {{value0}}"
+        },
+        "AgentSkillSetupPanel": {
+          "replaceWithOrcaCopy": "Replace with Pelago’s"
+        },
+        "bitbucket": {
+          "integration": {
+            "card": {
+              "envManaged": "Configured via environment variables. Unset the ORCA_BITBUCKET_* variables to manage this credential in Pelago.",
+              "storedCredentialRemote": "Saved in Pelago on the selected server. ORCA_BITBUCKET_* environment variables there take precedence when set.",
+              "storedCredential": "Saved in Pelago on this machine. ORCA_BITBUCKET_* environment variables take precedence when set."
+            }
+          }
+        },
+        "token": {
+          "source": {
+            "control": {
+              "integration": {
+                "cards": {
+                  "6154b02093": "Bitbucket credentials are configured but could not authenticate. Check the token and repository permissions, then restart Pelago if environment variables changed.",
+                  "7bd345e3f6": "only when Pelago cannot derive the API base URL from the git remote.",
+                  "40f678df73": "Azure DevOps credentials are configured but could not authenticate. Check the token, API base URL, and repository permissions, then restart Pelago if environment variables changed.",
+                  "19fb419c12": "Gitea credentials are configured but could not authenticate. Check the token, API base URL, and repository permissions, then restart Pelago if environment variables changed."
+                }
+              }
+            }
+          }
+        },
+        "StatusBarUsageFormatSetting": {
+          "previewBuiltin": "Leave empty to use Pelago’s built-in format."
+        },
+        "appearance": {
+          "search": {
+            "aff6e6afdf": "IDE font"
+          }
+        },
+        "GeneralEditorSettingsSection": {
+          "8112cd6dcf": "How long Pelago waits after your last edit before saving automatically. First launch defaults to",
+          "1bec6d8318": "How long Pelago waits after your last edit before saving automatically."
+        },
+        "GeneralSupportSection": {
+          "6922c1fa2b": "Star Pelago on GitHub"
+        },
+        "general": {
+          "search": {
+            "36a72f0d9e": "Star Pelago on GitHub"
+          }
+        },
+        "GeneralUpdateSettingsSection": {
+          "ceb579abaf": "Check for app updates and install a newer Pelago version.",
+          "externallyManagedVersionAvailable": "Version {{version}} is available. Update Pelago through your system package manager — Pelago cannot install this release itself."
+        },
+        "GeneralWorkspaceSettingsSection": {
+          "externalWorktreesDescription": "Choose which worktrees created outside Pelago appear by default on this host."
+        },
+        "GeneralRemoteServerUpdates": {
+          "description": "Check and update paired remote servers from this client.",
+          "fdd271abf0": "Remote Pelago servers"
+        },
+        "PrivacyPane": {
+          "8bfdd23a88": "Optional anonymous usage counts (feature use and error rates). Community Pelago builds without a telemetry key never transmit data.",
+          "77410e0566": "Upstream telemetry docs"
+        },
+        "PrivacyDiagnosticBundleControls": {
+          "19ec5e29b3": "Collects recent app activity and errors into a redacted file you can review before sending. Nothing is uploaded until you choose to send it."
+        },
+        "AccountsPane": {
+          "b4c9450319": "No managed Codex accounts for {{value0}}. Pelago will use that environment's system default Codex login until you add one here.",
+          "d0d53b7eb0": "Manage which Codex account Pelago uses for live rate limit fetching.",
+          "340d6f7a85": "Each account keeps its own local sign-in context in Pelago. Account auth stays on this device.",
+          "cedfab35ab": "Optional. Pelago can use your normal Codex login; add accounts only if you want quick switching in Pelago.",
+          "3fe7862418": "No managed Claude accounts for {{value0}}. Pelago will use that environment's system default Claude login until you add one here.",
+          "72b36ea174": "Optional. Pelago can use your normal Claude login; add accounts only if you want quick switching without moving chat sessions.",
+          "codexConfigSyncManagedHomeUnavailable": "Pelago could not read this account’s Codex files just now, so settings may not be syncing. This usually clears on its own — antivirus or a backup tool briefly locks them.",
+          "opencodeGo": {
+            "apiKey": {
+              "description": "Optional override. Pelago otherwise uses the key OpenCode saved when you ran /connect, then OPENCODE_API_KEY."
+            }
+          }
+        },
+        "GrokAccountsSection": {
+          "b36fa2c908": "Signed in. Pelago reads the Grok CLI session stored on disk.",
+          "f08c41de73": "Session expired — run grok on the computer running Pelago and wait for it to start. If prompted, complete sign-in, then click Refresh usage. No chat message is needed."
+        },
+        "CursorAccountsSection": {
+          "subtitle": "Shows your Cursor plan usage from the sign-in already on this computer. Pelago only reads it — it never changes your Cursor login.",
+          "signedInFrom": "Signed in. Pelago reads the session stored in {{source}}.",
+          "signedInGeneric": "Signed in. Pelago reads the Cursor session stored on this computer.",
+          "expired": "Sign-in expired — run cursor-agent login on the computer running Pelago, then click Refresh usage."
+        },
+        "ZcodePlanAccountsSection": {
+          "usingCliHelp": "Pelago reads the selected Coding Plan from the ZCode CLI credential store on this computer. Save an API key below to link the plan here instead.",
+          "hostOnly": "Change the plan site and API key in the desktop app on the computer running Pelago.",
+          "detailsUnavailable": "Plan credential details are only readable on the computer running Pelago.",
+          "usingCliOnHostHelp": "Pelago reads the selected Coding Plan from the ZCode CLI credential store on {{host}}. Save an API key below to link the plan there instead."
+        },
+        "DeepSeekAccountsSection": {
+          "detailsUnavailable": "DeepSeek API key details are only readable on the computer running Pelago.",
+          "usingEnvHelp": "Pelago reads DEEPSEEK_API_KEY from this computer’s environment. Save a key below to override it.",
+          "usingEnvOnHostHelp": "Pelago reads DEEPSEEK_API_KEY from {{host}}’s environment. Save a key below to override it.",
+          "hostOnly": "Change the DeepSeek API key in the desktop app on the computer running Pelago."
+        },
+        "CopilotAccountsSection": {
+          "subtitle": "Shows AI credit usage for your Copilot CLI sign-in on this computer. Pelago never uses or stores your GitHub token.",
+          "signedInFrom": "Signed in. Pelago reads AI credits from {{source}}."
+        },
+        "ShortcutTerminalPolicyControl": {
+          "0f55c6f15c": "Choose whether Pelago or the focused terminal wins when shortcuts overlap."
+        },
+        "shortcuts": {
+          "search": {
+            "ebd7d81e1d": "Choose whether Pelago or the focused terminal wins when shortcuts overlap."
+          }
+        },
+        "automations": {
+          "howItWorksDescription": "Schedule agent work once, then let Pelago create each run and keep its results together."
+        },
+        "RepositoryGitHubAccountSection": {
+          "longDescription": "Pelago injects a short-lived token from the selected keyring login into each gh call for this project. Project View stays on the ambient login."
+        },
+        "claudeSubagentNavigation": {
+          "description": "Open Claude subagents from the sidebar. Adds a shortcut to Claude’s keybindings.json and loads a navigation helper in new Pelago panes. Requires Claude 2.1.300+ and status hooks. Turning off removes Pelago’s shortcut; shortcuts you delete stay deleted."
+        },
+        "PluginAuthor": {
+          "gitClaim": "Publisher derived by Pelago from the repository URL. Authorship is not verified."
+        },
+        "agent-awake-copy": {
+          "modeDescriptionMac": "Choose On, Agent, or Off. Agent mode prevents idle sleep while agents work, so long runs finish with the lid open. Closing the lid still puts this Mac to sleep."
+        },
+        "QuickCommandsPane": {
+          "9b3e338d62": "Enter"
+        },
+        "AgentsPane": {
+          "codexSessionSourceTooltip": "While history is shared across accounts, Pelago copies this Codex home's conversations into ~/.codex so /resume lists them. Turns added in this folder after a conversation is copied don't reach the copy."
         }
       },
       "setup": {
         "guide": {
           "SetupGuideModal": {
             "3598a3ca0c": "Finish the core workflows that make Pelago useful for parallel agent work."
+          }
+        }
+      },
+      "mobile": {
+        "MobilePageToolbar": {
+          "9883b58693": "Close Pelago Mobile"
+        },
+        "MobileHero": {
+          "5410d55d79": "Pelago Mobile (Orca Mobile compatible)",
+          "b4ccce5cb7": "Control Pelago from your phone using the compatible Orca Mobile app. Check on employees, review changes, and kick off tasks while away from your desk.",
+          "e75647ace0": "Scan this download QR with your phone’s camera. Already have the compatible Orca Mobile app? Continue to step 2 for the pairing QR.",
+          "266c18c105": "Open the compatible Orca Mobile app to pick up where you left off, or pair another device.",
+          "openAppAndScan": "Open the compatible Orca Mobile app, tap <strong>Pair Desktop</strong>, and scan the code.",
+          "pairingQrError": "This pairing code couldn’t be rendered as a QR code. Copy it into the compatible Orca Mobile app instead.",
+          "e59a252eca": "Regenerate code"
+        },
+        "WindowsFirewallNotice": {
+          "repair-success": "Windows Firewall now allows Pelago mobile pairing (Orca Mobile compatible) on private networks",
+          "public-description": "Change this trusted Wi-Fi network to Private before allowing mobile companion connections.",
+          "missing-description": "Windows may block the pairing server. Add a rule for this Pelago app and TCP port {{port}} on Private networks.",
+          "blocked-title": "Windows may be blocking Pelago mobile pairing",
+          "blocked-description": "An existing inbound Block rule can override the pairing exception. Repair removes conflicting TCP rules for this Pelago app, then allows port {{port}} on Private networks.",
+          "relay-note": "Pairing still works over optional Orca Relay — allowing this only adds the faster local LAN connection."
+        }
+      },
+      "crash": {
+        "report": {
+          "CrashReportDialog": {
+            "835037edc9": "Pelago",
+            "ead6fc0510": "No automatic crash report was captured. You can still add context, copy the local environment summary, and open a Pelago GitHub Issue."
+          },
+          "CrashReportDialogSurface": {
+            "uiErrorTitle": "Pelago hit a recoverable UI error",
+            "closedTitle": "Pelago closed unexpectedly",
+            "reportDescription": "Copy a locally redacted crash summary and open a Pelago GitHub Issue. Nothing is uploaded automatically.",
+            "uiErrorDescription": "Copy a locally redacted diagnostic summary and open a Pelago GitHub Issue so we can investigate the failed UI surface."
+          }
+        }
+      },
+      "skills": {
+        "SkillShareReviewContent": {
+          "c15d90c10b": "An optional Orca Cloud compatibility account is required to publish shared skills."
+        },
+        "SkillShareDialog": {
+          "unconfigured": "Connect an optional Orca Cloud compatibility account before sharing publicly.",
+          "reconnect": "Reconnect your optional Orca Cloud compatibility account before sharing."
+        },
+        "install": {
+          "reconnectBeforeInstalling": "Reconnect your optional Orca Cloud compatibility account before installing cloud-hosted skills.",
+          "reconnectForVersionHistory": "Reconnect your optional Orca Cloud compatibility account to load cloud version history.",
+          "reconnectBeforeVersionChange": "Reconnect your optional Orca Cloud compatibility account before changing cloud skill versions."
+        },
+        "SkillInstallManagementDialog": {
+          "44d118a8f7": "Installed by Pelago"
+        }
+      },
+      "artifacts": {
+        "ArtifactsPage": {
+          "reconnectHeading": "Reconnect optional cloud account",
+          "shareSignInHeading": "Sign in to share artifacts online",
+          "reconnectCopy": "Reconnect your optional Orca Cloud compatibility account to view and manage public artifact links. Local files work without an account.",
+          "shareSignInCopy": "Pelago temporarily supports optional Orca Cloud accounts for hosting public artifact links. All core local features stay account-free.",
+          "signIn": "Sign in with Orca (optional)",
+          "unconfiguredCopy": "Optional Orca Cloud compatibility sign-in is not configured on this machine. Local workspace artifacts remain available without an account.",
+          "signInAgain": "Reconnect your optional Orca Cloud compatibility account to load online artifacts."
+        },
+        "ArtifactPublishButton": {
+          "accountTitle": "Cloud compatibility account (Orca)"
+        },
+        "artifact-publish-flow": {
+          "bba20daa6d": "Sign in with an optional Orca Cloud compatibility account and try again.",
+          "e2ed5acd8c": "Pelago couldn’t read this file. Open it from a workspace and try again."
+        }
+      },
+      "linear": {
+        "api": {
+          "key": {
+            "dialog": {
+              "d56d3629f4": "Prefer full access when Pelago should show every team the account can access in that workspace. Restricted keys only expose permitted teams, and private teams require the key owner to have access."
+            }
+          }
+        }
+      },
+      "StarNagCard": {
+        "30c36231c1": "Pelago is open source. If it helped today, a GitHub star helps other developers find it.",
+        "5f6df21046": "Enjoying Pelago?"
+      },
+      "star": {
+        "nag": {
+          "StarNagToastHost": {
+            "body": "If you’re enjoying Pelago so far, a GitHub star helps other developers discover it."
+          }
+        }
+      },
+      "status": {
+        "bar": {
+          "CaffeinateStatusSegment": {
+            "autoDescription": "Stay awake while an agent is working"
+          }
+        }
+      },
+      "github": {
+        "project": {
+          "ProjectViewWrapper": {
+            "1850fceac8": "{{value0}}/{{value1}} isn't added to Pelago. Add it to start work, or open in GitHub."
+          }
+        }
+      },
+      "stats": {
+        "ClaudeUsagePane": {
+          "4f8368c272": "Pelago worktrees only"
+        },
+        "CodexUsagePane": {
+          "201766b754": "Pelago worktrees only"
+        },
+        "OpenCodeUsagePane": {
+          "e04c58327c": "Pelago worktrees only"
+        },
+        "ShareUsageCard": {
+          "0eb31e79ee": "Pelago"
+        },
+        "share": {
+          "card": {
+            "utils": {
+              "19f4b4dc75": "github.com/UCAS-ZTC/Pelago"
+            }
+          }
+        },
+        "stats": {
+          "search": {
+            "26bb901fcd": "Pelago stats plus Claude, Codex, OpenCode, Muse token analytics and Grok subscription usage."
+          }
+        },
+        "StatsHostScope": {
+          "tooOldBody": "It runs an older runtime version. Update the remote server on {{value0}} to see its token usage here."
+        },
+        "MuseUsagePane": {
+          "disabledDescription": "Reads local Muse session logs to show token, model, and session stats.",
+          "noCostNote": "Muse session logs record tokens but not cost, so no cost estimate is shown."
+        }
+      },
+      "WorktreeJumpPalette": {
+        "f65d992a11": "Enter",
+        "f7fda8d562": "Create a worktree or open a tab in Pelago to get started."
+      },
+      "right": {
+        "sidebar": {
+          "FileExplorerRow": {
+            "a06551beee": "Enter"
           }
         }
       }
@@ -113,7 +551,8 @@
         "b351014180": "Pelago stats plus Claude, Codex, OpenCode, Muse token analytics and Grok subscription usage.",
         "de0c2907a1": "Remote Pelago Servers",
         "linearDescription": "How Linear works in Pelago, setup checklist, agent skill, and example prompts.",
-        "pluginsDescription": "Install and manage Pelago plugins (Alpha)."
+        "pluginsDescription": "Install and manage Pelago plugins (Alpha).",
+        "cd50cec5d7": "Coordinate multiple coding agents through Pelago."
       }
     },
     "main": {
@@ -139,20 +578,46 @@
     "settings": {
       "orcaAccount": {
         "server": {
-          "sectionDescription": "Connect to a cloud account for optional remote relay and sync across your Pelago hosts."
+          "sectionDescription": "Optional Orca Cloud compatibility account that {{host}} uses for Slack, GitHub, Linear, and cloud webhooks."
+        }
+      },
+      "terminal": {
+        "claudeCodeThemeSync": {
+          "description": "Claude Code on this computer uses your terminal colors and follows theme changes live, including outside Pelago. Turning this off restores your previous Claude Code theme. Picking a theme in Claude Code stops the sync."
         }
       }
+    },
+    "crash": {
+      "report": {
+        "CrashReportDialogSurface": {
+          "closedSummary": "Copy a locally redacted diagnostic summary and open a Pelago GitHub Issue so we can fix it."
+        }
+      }
+    },
+    "managed-runtime": {
+      "installedByOrca": "Installed by Pelago · {{version}}"
     }
   },
   "settings": {
     "general": {
       "about": {
-        "version": "Pelago v{{version}}"
+        "version": "Pelago v{{version}}",
+        "title": "Pelago Updates"
+      },
+      "cli": {
+        "skillTitle": "Pelago CLI skill for agents",
+        "description": "Pelago’s own terminals already have it."
       }
     },
     "appearance": {
       "menuBarIcon": {
         "description": "Keep a Pelago shortcut and activity indicator in the macOS menu bar."
+      },
+      "language": {
+        "description": "Choose the language used by the Pelago interface."
+      },
+      "statusBar": {
+        "sshToggleDescription": "Show configured SSH and remote Pelago hosts when any are available."
       }
     },
     "mcpServers": {
@@ -167,7 +632,7 @@
         "moveAll": "Move all to Pelago",
         "moved": "Moved {{name}} to Pelago",
         "movedMany_other": "Moved {{count}} servers to Pelago",
-        "movedMany_one": "Moved {{count}} server into Pelago"
+        "movedMany_one": "Moved {{count}} server to Pelago"
       },
       "move": {
         "allLine": "Pelago moves servers one at a time, stopping if one fails. For each server it reaches, it uses a new or existing entry on this host’s MCP server list and tries to remove eligible copies from the settings for {{agents}}. Before removing entries from a settings file, Pelago backs up that file.",
@@ -178,9 +643,35 @@
       "toast": {
         "staleTerminalsRestartManual_other": "Restart them yourself to reconnect Pelago’s MCP servers.",
         "staleTerminalsRestart_other": "Restart them to reconnect Pelago’s MCP servers.",
-        "staleTerminalsRestartManual_one": "{{count}} open terminal still uses earlier settings; restart it so changes take effect.",
-        "staleTerminalsRestart_one": "Restart {{count}} open terminal so changes take effect."
+        "staleTerminalsRestartManual_one": "Restart it yourself to reconnect Pelago’s MCP servers.",
+        "staleTerminalsRestart_one": "Restart it to reconnect Pelago’s MCP servers.",
+        "staleTerminalsAllBusy_one": "{{count}} running session is still working. Restart it when idle to reconnect Pelago’s MCP servers.",
+        "staleTerminalsAllBusy_other": "{{count}} running sessions are still working. Restart them when idle to reconnect Pelago’s MCP servers."
       }
+    },
+    "integrations": {
+      "gitea": {
+        "tokenNeedsServerUrlMessage": "<tokenEnv>{{tokenEnv}}</tokenEnv> is set. Enter your Gitea server URL below (or set <baseUrlEnv>{{baseUrlEnv}}</baseUrlEnv>) so Pelago only sends your token to your Gitea host."
+      }
+    },
+    "windowMaterial": {
+      "restartDescription": "Restart Pelago to apply the window material change."
+    },
+    "agents": {
+      "codexTerminalServerIsolation": {
+        "description": "Keeps Pelago's status and closing tabs working correctly. Turn off to use Codex's shared server and its agents overview. Applies to new terminals."
+      },
+      "autoUnsupported": "Approve for me needs a newer Pelago on this host.",
+      "permissionArgsTerminalOnly": "These arguments may control {{agent}}’s terminal permissions, so Pelago adds no flag. Chats use the Permissions choice above.",
+      "permissionOwnLegacyDescription": "Pelago adds no permission flag in terminals; chats use Settings → Chat.",
+      "codexHistorySharing": {
+        "unsupported": "Update Pelago on {{host}} to change this setting there."
+      },
+      "modelListFallback": "Built-in list. Pelago could not get a model list from this host."
+    },
+    "accounts": {
+      "codexRemoveHome": "Pelago deletes this account's Codex folder on {{host}}, including its sign-in and MCP logins. This cannot be undone. If it is selected, the next Codex you start uses System default.",
+      "claudeRemoveProfile": "Pelago deletes this account's own Claude folder and the sign-in saved in it on {{host}}. Your System default login and chat history shared with it stay. If it is selected, the next Claude you start uses System default."
     }
   },
   "tray": {
@@ -198,6 +689,48 @@
     },
     "chat": {
       "mentionPlaceholder": "Message or instruct, @ to mention teammates or files, / for commands"
+    },
+    "cloudSignIn": {
+      "automationScheduledOnly": "Runs on schedule only: cloud events are paused while no optional Orca Cloud account is signed in",
+      "automationPaused": "Paused while no optional Orca Cloud account is signed in"
+    },
+    "webhooks": {
+      "secret": {
+        "generateNote": "Pelago makes this secret. You copy it into {{sender}} next.",
+        "modeGenerate": "Pelago generates one"
+      }
+    },
+    "failures": {
+      "toolSignInManaged": "Pelago manages sign-in for this tool. Sign it in or out instead.",
+      "toolSourceManaged": "Pelago manages this tool. Change it where you set it up."
+    },
+    "palette": {
+      "section": "Employees",
+      "placeholder": "Search employees, chats, terminals, workspaces, tasks, settings, and actions...",
+      "description": "Search employees, chats, terminals, workspaces, tasks, settings, and actions",
+      "scopedPlaceholder": "Search employees...",
+      "scopedLabel": "Search employees",
+      "scopeHint": "Type @ to show only employees",
+      "chip": "Employees",
+      "chipLabel": "Employees, show everything",
+      "noMatch": "No employees match \"{{text}}\"",
+      "noBotsYet": "No employees yet",
+      "filtersPaused": "Filters apply to workspaces, not employees",
+      "footerBots": "Employees",
+      "scopedStatus_one": "Showing only employees. {{count}} result found.",
+      "scopedStatus_other": "Showing only employees. {{count}} results found.",
+      "sidebarSearchLabel": "Search employees, workspaces, and browser tabs"
+    },
+    "templates": {
+      "title": "Employee templates",
+      "blank": "Blank employee",
+      "publisher": "Built-in template",
+      "noMatchLine": "Start a blank employee and tell them their role in the first chat.",
+      "blankFor": "Blank employee for “{{query}}”",
+      "paletteLine": "Employee template",
+      "pr-review": {
+        "line": "Reviews pull requests you’re asked to review and lists risky changes."
+      }
     }
   },
   "browser": {
@@ -211,7 +744,8 @@
   "menu": {
     "about": "About Pelago",
     "hide": "Hide Pelago",
-    "quitAndStopAllSessionsTooltip": "Quits Pelago and stops all running sessions (plain Quit keeps background sessions alive so Pelago reattaches on next launch)."
+    "quitAndStopAllSessionsTooltip": "Quits Pelago and stops all running sessions (plain Quit keeps background sessions alive so Pelago reattaches on next launch).",
+    "showMobileButton": "Show Pelago Mobile Button"
   },
   "app": {
     "recoverableError": {
@@ -252,7 +786,8 @@
       "openedKeepDraft": "Opened Pelago GitHub Issues. Your draft was kept because clipboard copy failed and the text was too long to prefill."
     },
     "common": {
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "dismiss": "Dismiss"
     },
     "finops": {
       "basis": {
@@ -414,7 +949,16 @@
       "paletteTitle": "Built-in surface palette",
       "paletteDesc": "Choose warm Archipelago surfaces or neutral Classic monochrome when no plugin theme is active.",
       "paletteArchipelago": "Archipelago",
-      "paletteClassic": "Classic"
+      "paletteClassic": "Classic",
+      "groups": {
+        "companyAppearance": "Company & Appearance",
+        "modelsQuotas": "Models & Quotas",
+        "chatWorkspace": "Chat & Workspace",
+        "connectionsRemote": "Connections & Remote",
+        "privacyAdvanced": "Privacy & Advanced"
+      },
+      "showAdvanced": "Advanced options ({{count}})",
+      "hideAdvanced": "Hide advanced options"
     },
     "cmdJ": {
       "statusBarAlwaysTitle": "Status Bar: Always Show Model Quotas",
@@ -457,7 +1001,14 @@
       "greetAfternoon": "Good afternoon, {{name}}",
       "greetEvening": "Good evening, {{name}}",
       "summaryActive": "{{bots}} employees · {{pending}} pending · {{running}} active",
-      "summaryQuiet": "{{bots}} employees ready · All clear"
+      "summaryQuiet": "{{bots}} employees ready · All clear",
+      "filterAllPill": "Filter · All",
+      "filterAria": "Filter briefing cards",
+      "filterClearSearch": "Clear search",
+      "filterOwnerGroup": "Scope & employee",
+      "filterReset": "Reset",
+      "filterTagGroup": "Tags",
+      "filterTitle": "Filter cards"
     },
     "warroom": {
       "rosterAria": "Channel members",
@@ -506,6 +1057,127 @@
       "unitRemaining": "Show remaining %",
       "unitUsed": "Show used %",
       "inactiveHint": "Selecting a style activates Company Desk & Simple mode so changes appear immediately."
+    },
+    "org": {
+      "viewModeAria": "Organization view mode",
+      "termsShort": "Terminology",
+      "rail": {
+        "aria": "Organization governance and FinOps panel",
+        "tabsAria": "Governance rail sections",
+        "overview": "Overview",
+        "approvals": "Approvals",
+        "finops": "FinOps",
+        "finopsShortTitle": "7-day Model FinOps",
+        "callsShort": "· {{calls}} calls",
+        "manageLedger": "Open ledger →"
+      }
+    },
+    "shared": {
+      "tabSoulShort": "Company SOUL",
+      "tabDeptMemory": "Dept Memory",
+      "tabModelsShort": "Model Routing",
+      "soulDesc": "Company-wide SOUL.md guidelines automatically inherited on every employee’s next turn.",
+      "writeMemoryBtn": "Add memory",
+      "memory": {
+        "searchPlaceholder": "Search memory…",
+        "searchAria": "Search shared memory",
+        "sourceFilterAria": "Filter by source",
+        "noMatches": "No shared facts match your filter."
+      },
+      "rail": {
+        "aria": "Shared Brain status overview",
+        "inheritanceTitle": "Default Inheritance",
+        "inheritanceHint": "Applies to new employees; badges show active coverage.",
+        "soulRow": "Company SOUL.md",
+        "skillsRow": "Shared Skills",
+        "tiersTitle": "Model Routing Tiers",
+        "offline": "Offline",
+        "unavailable": "Unavailable",
+        "tierNone": "None",
+        "ledgerTitle": "7-day Routing Ledger",
+        "ledgerEmpty": "No routed calls recorded in the last 7 days.",
+        "manageRoutingBtn": "Manage routing",
+        "itemsCount_one": "{{count}} item",
+        "itemsCount_other": "{{count}} items",
+        "tierModelsCount_one": "{{count}} model",
+        "tierModelsCount_other": "{{count}} models"
+      }
+    },
+    "events": {
+      "timelineHint": "Click any event to inspect JSON return data and replay in 1 click.",
+      "flow": {
+        "alwaysMatch": "Any payload",
+        "neverMatch": "Never matches",
+        "wakeBot": "Wake {{name}}",
+        "wakeMissing": "Missing employee · {{id}}",
+        "patchCard": "Update card · {{id}}",
+        "upsertCard": "Upsert card · {{id}}",
+        "runRoutine": "Run routine · {{id}}",
+        "runCommand": "Run · {{cmd}}",
+        "emitEvent": "Emit · {{type}}",
+        "statusEnabled": "Enabled",
+        "statusPaused": "Paused",
+        "noRoutes": "No action routes configured",
+        "moreRoutes": "+{{count}} more",
+        "showLessRoutes": "Show fewer",
+        "cancelDeleteAria": "Cancel deleting {{name}}"
+      }
+    },
+    "mobile": {
+      "statusStripAria": "Mobile connection overview",
+      "badgeE2ee": "End-to-end encrypted (E2EE v2)",
+      "badgeDirect": "Account-free LAN / Tailscale direct",
+      "badgeCompat": "Compatible with Orca Mobile",
+      "badgePairedCount": "{{count}} paired"
+    },
+    "crashReport": {
+      "close": "Close",
+      "openIssue": "Copy & open GitHub Issue",
+      "openingIssue": "Copying…",
+      "localOnlyNote": "Diagnostics are redacted locally and never uploaded to upstream orca.dev servers. Opening an issue copies the summary so you can review and paste it on UCAS-ZTC/Pelago.",
+      "openedWithCopy": "Redacted diagnostics copied and Pelago GitHub Issues opened. Paste them into the issue editor before submitting.",
+      "openedCopyFailedTitle": "Opened Pelago GitHub Issues without copying diagnostics",
+      "openedCopyFailedDesc": "Your notes were kept open. Copy the redacted diagnostics manually and paste them into the issue."
+    },
+    "landing": {
+      "openProjectsTree": "Browse projects"
+    }
+  },
+  "crashReport": {
+    "freeze": {
+      "summary": "Pelago stopped responding",
+      "description": "Copy the locally redacted freeze summary and open a Pelago GitHub Issue to help us investigate.",
+      "notes": "Optional: what were you doing before Pelago froze?"
+    }
+  },
+  "automations": {
+    "botTarget": {
+      "resultsToThreadUnsupported": "The event’s thread (not yet supported by optional Orca Cloud relay)"
+    },
+    "webhooksOffScheduled": "Runs on schedule only: cloud webhooks aren’t supported by the optional Orca Cloud relay yet (use Pelago Local Webhook instead)",
+    "webhooksOff": "Won’t run: cloud webhooks aren’t supported by the optional Orca Cloud relay yet (use Pelago Local Webhook instead)"
+  },
+  "taskProviders": {
+    "linear": {
+      "apiKeyHint": "Paste a Personal API key for the Linear workspace you want Pelago to use. If that workspace is already connected, Pelago replaces its stored key.",
+      "workspaceApiKeyHint": "Paste a Personal API key for {{workspace}}. If this workspace is already connected, Pelago replaces its stored key."
+    }
+  },
+  "workspaceSpace": {
+    "delete": {
+      "unmanaged": "This workspace is no longer managed by Pelago."
+    }
+  },
+  "accounts": {
+    "antigravity": {
+      "settingsLoadFailed": "Pelago couldn't load your Antigravity sign-in settings. Try again.",
+      "settingsSaveFailed": "Pelago couldn't save your Antigravity sign-in settings. Try again."
+    }
+  },
+  "terminal": {
+    "codexSharedSettingsNotice": {
+      "title": "Codex in Pelago now uses ~/.codex",
+      "description": "Codex may ask again to trust folders or approve commands. Re-add any MCP servers you added only in Pelago."
     }
   }
 }

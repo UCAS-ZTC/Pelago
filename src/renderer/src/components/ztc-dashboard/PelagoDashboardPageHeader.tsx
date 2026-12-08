@@ -39,6 +39,7 @@ export function PelagoDashboardPageHeader({
   const t = useTranslate()
   return (
     <RailPageHeader
+      portalToTopBar={false}
       title={
         isHome
           ? t('ztc.home.title', 'Pelago Home')

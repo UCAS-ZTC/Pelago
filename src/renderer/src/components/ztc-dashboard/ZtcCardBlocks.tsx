@@ -60,7 +60,7 @@ function SortableTableBlock({
   return (
     <div className="flex flex-col gap-1.5">
       {title ? <div className="text-xs font-medium text-foreground">{title}</div> : null}
-      <div className="overflow-x-auto rounded-md border border-border/70">
+      <div className="scrollbar-sleek overflow-x-auto rounded-xl border border-border/70">
         <table className="w-full border-collapse text-xs">
           <thead>
             <tr className="border-b border-border/70 bg-muted/40 text-2xs text-muted-foreground">

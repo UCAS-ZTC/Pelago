@@ -227,7 +227,7 @@ export function PelagoDelegationsCard({
                             </Button>
                           </PopoverTrigger>
                           <PopoverContent align="end" className="w-80">
-                            <div className="flex flex-col gap-2">
+                            <div className="flex flex-col gap-2 p-3">
                               <div className="text-xs font-semibold text-foreground">
                                 {t(
                                   'ztc.org.delegation.reworkTitle',

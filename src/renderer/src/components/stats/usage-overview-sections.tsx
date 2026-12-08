@@ -103,7 +103,7 @@ export function TokenMixBar({ overview }: { overview: UsageOverviewModel }): Rea
   const mixTotal = segments.reduce((sum, segment) => sum + segment.value, 0)
 
   return (
-    <section className="rounded-lg border border-border/60 bg-card/40 p-4">
+    <section className="rounded-xl border border-border bg-card p-4 shadow-xs">
       <div className="mb-3 flex items-start justify-between gap-3">
         <div>
           <h4 className="text-sm font-semibold text-foreground">
@@ -178,7 +178,7 @@ export function DailyIntensityGrid({
   const t = useTranslate()
   const intlLocale = useIntlLocale()
   return (
-    <section className="rounded-lg border border-border/60 bg-card/40 p-4">
+    <section className="rounded-xl border border-border bg-card p-4 shadow-xs">
       <div className="mb-3 flex items-start justify-between gap-3">
         <div>
           <h4 className="text-sm font-semibold text-foreground">
@@ -259,7 +259,7 @@ export function ProviderUsageRow({
   const statusVariant = provider.enabled ? 'secondary' : 'outline'
 
   return (
-    <div className="rounded-lg border border-border/60 bg-card/40 p-3">
+    <div className="rounded-xl border border-border bg-card p-3 shadow-xs">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex min-w-0 items-center gap-2">
@@ -279,18 +279,20 @@ export function ProviderUsageRow({
         ) : null}
       </div>
 
-      <div className="mt-3 grid gap-2 text-xs text-muted-foreground sm:grid-cols-3">
-        <span>
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs tabular-nums text-muted-foreground">
+        <span className="whitespace-nowrap">
           {t('auto.components.stats.usage.overview.sections.tokenTotal', '{{tokens}} tokens', {
             tokens: formatUsageTokens(provider.totalTokens, intlLocale)
           })}
         </span>
-        <span>{providerSessionsSummary(provider, t, intlLocale)}</span>
-        <span>{formatUsageCost(provider.estimatedCostUsd)}</span>
+        <span className="whitespace-nowrap">
+          {providerSessionsSummary(provider, t, intlLocale)}
+        </span>
+        <span className="whitespace-nowrap">{formatUsageCost(provider.estimatedCostUsd)}</span>
       </div>
       <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-muted">
         <div
-          className="h-full rounded-full bg-foreground/75"
+          className="h-full rounded-full bg-primary/80"
           style={{
             width: `${Math.max(share * 100, provider.totalTokens > 0 ? 2 : 0)}%`
           }}

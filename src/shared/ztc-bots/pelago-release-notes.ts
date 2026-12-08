@@ -26,6 +26,88 @@ export const PELAGO_NEW_ISSUE_URL = 'https://github.com/UCAS-ZTC/Pelago/issues/n
 
 export const PELAGO_RELEASE_NOTES: readonly PelagoReleaseNoteEntry[] = [
   {
+    version: '0.0.8',
+    tag: 'v0.0.8',
+    titleEn: 'Deep Sub-Page Overhaul: Org Rail, Shared Brain OS & Flow Cards',
+    titleZh: '内部子页全面换骨：组织治理侧栏、共享大脑双栏与自动化规则流',
+    titleZhHant: '內部子頁全面換骨：組織治理側欄、共享大腦雙欄與自動化規則流',
+    descriptionEn:
+      'Completes the Executive Atelier wave across internal sub-pages: Briefing topbar filter popover, Organization right 3-tab governance rail, Shared Brain topbar tabs & 2-column Knowledge OS, Automations visual rule flow cards & live timeline, 5-group Settings with collapsible advanced options, Mobile Companion floating-stage polish, and local-only GitHub Issue crash reporting.',
+    descriptionZh:
+      '完成 Executive Atelier 第二阶段内部子页深度重构：简报顶栏筛选浮层、组织架构单顶栏与右侧三标签治理栏、共享大脑顶栏五标签与双栏知识库、自动化可视化规则流与实时事件时间线、设置页 5 语义分组与可折叠高级选项、手机端协同浮岛重构，以及本地脱敏 GitHub Issue 崩溃上报。',
+    descriptionZhHant:
+      '完成 Executive Atelier 第二階段內部子頁深度重構：簡報頂列篩選浮層、組織架構單頂列與右側三分頁治理欄、共享大腦頂列五分頁與雙欄知識庫、自動化視覺化規則流與即時事件時間線、設定頁 5 語意分組與可摺疊進階選項、手機端協同浮島重構，以及本地脫敏 GitHub Issue 當機回報。',
+    releaseNotesUrl: `${PELAGO_RELEASES_URL}/tag/v0.0.8`,
+    highlights: [
+      {
+        titleEn: 'Briefing TopBar Filter & Organization Right Governance Rail',
+        titleZh: '简报顶栏筛选浮层与组织架构右侧治理栏',
+        titleZhHant: '簡報頂列篩選浮層與組織架構右側治理欄',
+        summaryEn:
+          'Moves Briefing card search, owner, and tag filters into a Ctrl/Cmd+F popover inside the 44px top bar and removes duplicate Quick Jump triggers. Consolidates Organization controls into a single top bar and pairs the org chart with a lazy-sticky 3-tab right rail (Overview / Approvals / FinOps) above 940px.',
+        summaryZh:
+          '将简报卡片搜索、归属与标签筛选收拢至 44px 顶栏弹出浮层（支持 Ctrl/⌘+F）并去除重复快速跳转按钮；组织架构操作统一收敛至单顶栏，宽屏下右侧并排呈现「概览 / 审批 / 成本」三标签治理侧栏（无假数据，切换零重复请求）。',
+        summaryZhHant:
+          '將簡報卡片搜尋、歸屬與標籤篩選收攏至 44px 頂列彈出浮層（支援 Ctrl/⌘+F）並移除重複快速跳轉按鈕；組織架構操作統一收斂至單頂列，寬螢幕下右側並排呈現「概覽 / 審批 / 成本」三分頁治理側欄（無假資料，切換零重複請求）。'
+      },
+      {
+        titleEn: 'Shared Brain TopBar Tabs & 2-Column Knowledge OS',
+        titleZh: '共享大脑顶栏 5 标签与双栏知识库布局',
+        titleZhHant: '共享大腦頂列 5 分頁與雙欄知識庫版面',
+        summaryEn:
+          'Promotes all 5 Shared Brain views (Memory, Company SOUL, Dept Memory, Defaults, Model Routing) into the unified top bar with a frameless 2-column layout, source/keyword memory filter pills, and a sticky real-data side rail for sparse inheritance switches, 3-tier model status, and 7-day routing ledger.',
+        summaryZh:
+          '将共享记忆、公司宪章、部门记忆、默认继承与模型路由 5 个标签提升至统一顶栏，正文采用去框双栏知识库布局；记忆页支持关键词搜索与来源胶囊筛选，右侧粘性栏实时展示默认继承开关、三级模型路由状态与 7 天路由账本。',
+        summaryZhHant:
+          '將共享記憶、公司憲章、部門記憶、預設繼承與模型路由 5 個分頁提升至統一頂列，主體採用無框雙欄知識庫版面；記憶頁支援關鍵字搜尋與來源膠囊篩選，右側黏性欄即時顯示預設繼承開關、三級模型路由狀態與 7 天路由帳本。'
+      },
+      {
+        titleEn: 'Automations Visual Rule Flow Cards & Live Event Timeline',
+        titleZh: '自动化可视化规则流卡片与实时事件时间线',
+        titleZhHant: '自動化視覺化規則流卡片與即時事件時間線',
+        summaryEn:
+          'Redesigns event routing rules as Trigger -> Condition -> Action flow cards covering all 6 route actions, dynamic org selectors, and missing-employee warnings, paired with a sticky live event stream timeline for 1-click JSON inspection and replay.',
+        summaryZh:
+          '将事件路由规则重塑为「触发器 → 条件 → 动作」可视化流程卡片（完整覆盖 6 类路由动作、动态组织选择器与缺失员工告警），宽屏右侧配备粘性实时事件时间线，点击即可展开 JSON 返回值并一键重放。',
+        summaryZhHant:
+          '將事件路由規則重塑為「觸發器 → 條件 → 動作」視覺化流程卡片（完整涵蓋 6 類路由動作、動態組織選擇器與缺失員工告警），寬螢幕右側配備黏性即時事件時間線，點擊即可展開 JSON 回傳值並一鍵重放。'
+      },
+      {
+        titleEn: '5-Group Settings Consolidation & Full Quota Search',
+        titleZh: '设置页 5 语义分组与额度条全链路搜索',
+        titleZhHant: '設定頁 5 語意分組與額度列全鏈路搜尋',
+        summaryEn:
+          'Maps all 40 static panes cleanly into 5 groups (29 shown, 10 relocated to their workspaces, 1 omitted), collapses 12 low-frequency IDE items behind a toggle while keeping deep links, warnings, and search visible, and indexes Quota Bar and shell appearance keywords across English, Simplified Chinese, and Traditional Chinese.',
+        summaryZh:
+          '梳理全部 40 个静态设置面板（29 项归入 5 个语义分组、10 项迁入对应工作区、1 项隐藏），默认折叠 12 项低频 IDE 选项（搜索、深链与告警自动显露），并打通额度条与壳层外观的中英繁端到端搜索。',
+        summaryZhHant:
+          '梳理全部 40 個靜態設定面板（29 項歸入 5 個語意分組、10 項遷入對應工作區、1 項隱藏），預設摺疊 12 項低頻 IDE 選項（搜尋、深層連結與告警自動顯露），並打通額度列與殼層外觀的中英繁端到端搜尋。'
+      },
+      {
+        titleEn: 'Mobile Companion Polish & GitHub Issue Crash Reports',
+        titleZh: '手机端协同浮岛美化与 GitHub Issue 崩溃上报',
+        titleZhHant: '手機端協同浮島美化與 GitHub Issue 當機回報',
+        summaryEn:
+          'Frames desktop Mobile Companion inside an Atelier 2-column card with an E2EE v2 / direct-LAN status strip and pure-white QR quiet zone (zero changes to mobile/ or pairing protocol v3). Redirects crash reports to copy locally redacted diagnostics and open UCAS-ZTC/Pelago Issues with zero background telemetry.',
+        summaryZh:
+          '桌面端手机协同页升级为 Atelier 双栏卡片与 E2EE v2 / 免账号直连状态条，严格保留纯白 QR 留白、mobile/ 与配对协议 v3 零改动；崩溃弹窗改为一键复制本地脱敏诊断并跳转 Pelago GitHub Issue，继续保持主进程零外呼。',
+        summaryZhHant:
+          '桌面端手機協同頁升級為 Atelier 雙欄卡片與 E2EE v2 / 免帳號直連狀態列，嚴格保留純白 QR 留白、mobile/ 與配對協定 v3 零改動；當機彈窗改為一鍵複製本地脫敏診斷並跳轉 Pelago GitHub Issue，繼續保持主程序零外呼。'
+      },
+      {
+        titleEn: 'Secondary Sub-Pages, Popover Polish & Trilingual Copy Sweep',
+        titleZh: '其余子页统一、浮层细节打磨与三语术语收口',
+        titleZhHant: '其餘子頁統一、浮層細節打磨與三語術語收口',
+        summaryEn:
+          'Collapses RailPage headers into the single 44px top bar across Schedules, Skills, Plugins, Tasks, and Artifacts; refreshes Stats (with Pelago Fleet Sails share card), Disk Space, Projects landing, Org list view, and 9 unpadded popovers; removes duplicate Settings/Defaults chrome, harmonizes Nebula Aura accent tokens, aligns GitHub Star to UCAS-ZTC/Pelago, and cleans up 170+ residual labels and mistranslations.',
+        summaryZh:
+          '将定时例程、技能库、插件、任务与产物的操作栏收拢至单层顶栏；升级统计（含 Pelago 帆标分享卡）、磁盘空间、项目空态（支持一键展开项目树）、组织列表视图与 9 处无内边距浮层；清除重复关闭按钮与嵌套边框、统一主题语义令牌与 GitHub Star 指向，并修复 Enter 键误译、AI 账户残留与 170+ 条三语覆盖。',
+        summaryZhHant:
+          '將排程例行、技能庫、外掛、任務與產物的操作列收攏至單層頂列；升級統計（含 Pelago 帆標分享卡）、磁碟空間、專案空態（支援一鍵展開專案樹）、組織清單檢視與 9 處無內邊距浮層；清除重複關閉按鈕與巢狀邊框、統一主題語意權杖與 GitHub Star 指向，並修正 Enter 鍵誤譯、AI 帳戶殘留與 170+ 條三語覆寫。'
+      }
+    ]
+  },
+  {
     version: '0.0.7',
     tag: 'v0.0.7',
     titleEn: 'Executive Atelier Inner Canvas, War Room Channels & Configurable Quota Dock',
