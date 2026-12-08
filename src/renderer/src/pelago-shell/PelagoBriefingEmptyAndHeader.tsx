@@ -75,6 +75,7 @@ export function PelagoBriefingHeader({
   showOverview,
   refreshBusy,
   centered = false,
+  digestSlot,
   onToggleOverview,
   onRefresh
 }: {
@@ -86,6 +87,7 @@ export function PelagoBriefingHeader({
   showOverview: boolean
   refreshBusy: boolean
   centered?: boolean
+  digestSlot?: React.ReactNode
   onToggleOverview: () => void
   onRefresh: () => void
 }): React.JSX.Element {
@@ -125,6 +127,7 @@ export function PelagoBriefingHeader({
         <p className="text-xs text-muted-foreground tabular-nums">{summary}</p>
       </div>
       <div className="flex items-center gap-1.5">
+        {digestSlot}
         <Button
           type="button"
           size="xs"

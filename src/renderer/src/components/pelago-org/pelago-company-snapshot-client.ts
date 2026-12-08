@@ -1,0 +1,193 @@
+// RPC exporter and browser download helper for sanitized `.pelago.json` company snapshots.
+import {
+  PELAGO_SNAPSHOT_SCHEMA_VERSION,
+  PelagoCompanySnapshotSchema,
+  SnapshotEventRuleSchema,
+  redactPelagoCompanySnapshot,
+  scanPelagoSnapshotSecrets,
+  serializePelagoCompanySnapshot,
+  type PelagoCompanySnapshot,
+  type PelagoSnapshotDepartment,
+  type PelagoSnapshotEventRule,
+  type PelagoSnapshotSecretFinding
+} from '../../../../shared/ztc-bots/pelago-company-snapshot-schema'
+import type { ZtcEventRule } from '../../../../shared/ztc-events/ztc-event-types'
+import { fetchPelagoModelCatalog } from '@/components/settings/bots/ztc-shared/pelago-model-registry-client'
+import { readZtcSharedHub } from '@/components/settings/bots/ztc-shared/ztc-shared-bot-client'
+import { listZtcEventRules } from '@/components/ztc-events/ztc-events-client'
+import {
+  fetchPelagoDepartmentMemory,
+  fetchPelagoOrgState,
+  type PelagoOrgRpcTarget
+} from './pelago-org-client'
+
+export {
+  applyPelagoSnapshotImport,
+  isLegacySnapshotRpcError,
+  previewPelagoSnapshotImport
+} from './pelago-company-snapshot-import'
+
+const DOWNLOAD_URL_REVOKE_MS = 30_000
+
+function isLegacyMethodError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err)
+  return /method_not_found|unknown method|not implemented/i.test(msg)
+}
+
+function trySanitizeEventRuleForExport(rule: ZtcEventRule): PelagoSnapshotEventRule | null {
+  const checked = SnapshotEventRuleSchema.safeParse({
+    id: rule.id,
+    name: rule.name,
+    ...(rule.description !== undefined ? { description: rule.description } : {}),
+    enabled: rule.enabled,
+    eventTypes: [...rule.eventTypes],
+    matchMode: rule.matchMode,
+    maxDepth: rule.maxDepth,
+    cooldownMs: rule.cooldownMs,
+    routes: rule.routes.map((route) => ({
+      id: route.id,
+      name: route.name,
+      ...(route.when !== undefined ? { when: route.when } : {}),
+      action:
+        route.action.kind === 'run_command'
+          ? {
+              kind: 'run_command' as const,
+              command: route.action.command,
+              // Strip machine-local `cwd` absolute paths during export.
+              ...(route.action.timeoutMs !== undefined
+                ? { timeoutMs: route.action.timeoutMs }
+                : {}),
+              ...(route.action.emitResultEventType !== undefined
+                ? { emitResultEventType: route.action.emitResultEventType }
+                : {})
+            }
+          : route.action
+    }))
+  })
+  return checked.success ? checked.data : null
+}
+
+export async function exportPelagoCompanySnapshotFromHost(target: PelagoOrgRpcTarget): Promise<{
+  snapshot: PelagoCompanySnapshot
+  findings: PelagoSnapshotSecretFinding[]
+  skippedRuleCount: number
+}> {
+  const [orgState, sharedHub, modelCatalog, rulesRes] = await Promise.all([
+    fetchPelagoOrgState(target),
+    readZtcSharedHub(target),
+    fetchPelagoModelCatalog({ includeExcluded: true }, target).catch((err: unknown) => {
+      if (isLegacyMethodError(err)) {
+        return null
+      }
+      throw err
+    }),
+    listZtcEventRules(target).catch((err: unknown): { rules: ZtcEventRule[] } => {
+      if (isLegacyMethodError(err)) {
+        return { rules: [] }
+      }
+      throw err
+    })
+  ])
+
+  const liveDepts = orgState.departments ?? []
+  const deptMemories = await Promise.all(
+    liveDepts.map(async (dept) => {
+      try {
+        const res = await fetchPelagoDepartmentMemory(dept.deptId, target)
+        return res.text.trim() ? res.text : undefined
+      } catch (err) {
+        if (isLegacyMethodError(err)) {
+          return undefined
+        }
+        throw err
+      }
+    })
+  )
+
+  const departments: PelagoSnapshotDepartment[] = liveDepts.map((dept, idx) => ({
+    deptId: dept.deptId,
+    name: dept.name,
+    kind: dept.kind,
+    ...(dept.kindLabel !== null ? { kindLabel: dept.kindLabel } : {}),
+    parentDeptId: dept.parentDeptId,
+    accentToken: dept.accentToken,
+    sortOrder: dept.sortOrder,
+    autoSyncChannel: dept.autoSyncChannel,
+    ...(dept.charter !== null ? { charter: dept.charter } : {}),
+    ...(dept.modelPolicy !== undefined ? { modelPolicy: dept.modelPolicy } : {}),
+    ...(deptMemories[idx] !== undefined ? { memory: deptMemories[idx] } : {})
+  }))
+
+  const eventRules: PelagoSnapshotEventRule[] = []
+  let skippedRuleCount = 0
+  for (const rule of rulesRes.rules) {
+    const clean = trySanitizeEventRuleForExport(rule)
+    if (clean) {
+      eventRules.push(clean)
+    } else {
+      skippedRuleCount += 1
+    }
+  }
+
+  const d = sharedHub.defaults
+  const rawSnapshot: PelagoCompanySnapshot = {
+    schemaVersion: PELAGO_SNAPSHOT_SCHEMA_VERSION,
+    exportedAt: Date.now(),
+    ...(orgState.orgTerminology ? { orgTerminology: orgState.orgTerminology } : {}),
+    governancePolicy: orgState.governancePolicy,
+    defaultDelegationTimeoutMinutes: orgState.defaultDelegationTimeoutMinutes,
+    chiefGroupTriage: orgState.chiefGroupTriage,
+    departments,
+    ...(modelCatalog ? { modelCatalogOverrides: modelCatalog.overrides } : {}),
+    ...(modelCatalog?.companyPolicy !== undefined
+      ? { companyModelPolicy: modelCatalog.companyPolicy }
+      : {}),
+    sharedSoul: sharedHub.soul,
+    sharedMemory: sharedHub.memory,
+    // Omit machine-local `defaultSkillProjects` repo IDs/paths.
+    sharedDefaults: {
+      ...(d.defaultAgent !== undefined ? { defaultAgent: d.defaultAgent } : {}),
+      ...(d.defaultPermissionMode !== undefined
+        ? { defaultPermissionMode: d.defaultPermissionMode }
+        : {}),
+      ...(d.linkAllLocalProjects !== undefined
+        ? { linkAllLocalProjects: d.linkAllLocalProjects }
+        : {}),
+      ...(d.defaultGoogleEnabled !== undefined
+        ? { defaultGoogleEnabled: d.defaultGoogleEnabled }
+        : {}),
+      ...(d.defaultHostMcpEnabled !== undefined
+        ? { defaultHostMcpEnabled: d.defaultHostMcpEnabled }
+        : {}),
+      ...(d.defaultInheritSharedSoul !== undefined
+        ? { defaultInheritSharedSoul: d.defaultInheritSharedSoul }
+        : {}),
+      ...(d.defaultInheritSharedMemory !== undefined
+        ? { defaultInheritSharedMemory: d.defaultInheritSharedMemory }
+        : {}),
+      ...(d.defaultInheritSharedSkills !== undefined
+        ? { defaultInheritSharedSkills: d.defaultInheritSharedSkills }
+        : {}),
+      ...(d.injectTeamRoster !== undefined ? { injectTeamRoster: d.injectTeamRoster } : {})
+    },
+    eventRules
+  }
+
+  const snapshot = PelagoCompanySnapshotSchema.parse(rawSnapshot)
+  return { snapshot, findings: scanPelagoSnapshotSecrets(snapshot), skippedRuleCount }
+}
+
+export function triggerSnapshotDownload(snapshot: PelagoCompanySnapshot, redact: boolean): void {
+  const finalSnap = redact ? redactPelagoCompanySnapshot(snapshot) : snapshot
+  const json = serializePelagoCompanySnapshot(finalSnap)
+  const stamp = new Date(finalSnap.exportedAt).toISOString().slice(0, 10)
+  const blob = new Blob([json], { type: 'application/json;charset=utf-8' })
+  const url = URL.createObjectURL(blob)
+  const anchor = document.createElement('a')
+  anchor.href = url
+  anchor.download = `company-snapshot-${stamp}.pelago.json`
+  document.body.append(anchor)
+  anchor.click()
+  anchor.remove()
+  setTimeout(() => URL.revokeObjectURL(url), DOWNLOAD_URL_REVOKE_MS)
+}

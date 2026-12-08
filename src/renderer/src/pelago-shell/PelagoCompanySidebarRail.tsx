@@ -7,6 +7,7 @@ import { botRefKey } from '@/lib/bot-hosts'
 import { cn } from '@/lib/class-names'
 import type { Bot } from '../../../shared/bot-types'
 import type { BotGroup } from '../../../shared/bots/bot-group'
+import type { ExecutionHostId } from '../../../shared/execution-host/execution-host'
 import type { ResolvedPelagoOrgTerminology } from '../../../shared/ztc-bots/pelago-org-terminology'
 import logo from '../../../../resources/logo.svg'
 import { PelagoSidebarQuotasPill } from './PelagoSidebarQuotasPill'
@@ -23,6 +24,8 @@ export type PelagoPrimaryNavItem = {
 }
 
 export function PelagoCompanySidebarRail({
+  hostId,
+  appVersion,
   primaryItems,
   bots,
   groups,
@@ -42,6 +45,8 @@ export function PelagoCompanySidebarRail({
   onOpenWhatsNew,
   onExpand
 }: {
+  hostId: ExecutionHostId
+  appVersion: string
   primaryItems: readonly PelagoPrimaryNavItem[]
   bots: readonly Bot[]
   groups: readonly BotGroup[]
@@ -62,6 +67,10 @@ export function PelagoCompanySidebarRail({
   onExpand: () => void
 }): React.JSX.Element {
   const t = useTranslate()
+  const cleanVersion = appVersion.replace(/^v/i, '').trim()
+  const brandTooltip = cleanVersion
+    ? `Pelago v${cleanVersion} · ${t('pelago.whatsNew.pill', "What's new")}`
+    : `Pelago · ${t('pelago.whatsNew.pill', "What's new")}`
 
   return (
     <aside
@@ -91,7 +100,7 @@ export function PelagoCompanySidebarRail({
             </button>
           </TooltipTrigger>
           <TooltipContent side="right" sideOffset={8}>
-            {`Pelago · ${t('pelago.whatsNew.pill', "What's new")}`}
+            {brandTooltip}
           </TooltipContent>
         </Tooltip>
       </div>
@@ -195,14 +204,14 @@ export function PelagoCompanySidebarRail({
       </div>
 
       <div className="flex w-full shrink-0 flex-col items-center gap-1 border-t border-sidebar-border/70 py-2">
-        {!statusBarRendered ? <PelagoSidebarQuotasPill compact /> : null}
+        {!statusBarRendered ? <PelagoSidebarQuotasPill hostId={hostId} compact /> : null}
         <Tooltip>
           <TooltipTrigger asChild>
             <button
               type="button"
               aria-label={t('pelago.sidebar.expandRail', 'Expand company sidebar')}
               onClick={onExpand}
-              className="flex size-8 items-center justify-center rounded-lg text-sidebar-foreground/75 transition-colors hover:bg-sidebar-accent/65 hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+              className="flex size-8 items-center justify-center rounded-xl text-sidebar-foreground/75 transition-colors hover:bg-sidebar-accent/65 hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
             >
               <PanelLeftOpen className="size-3.5" aria-hidden />
             </button>
@@ -219,7 +228,7 @@ export function PelagoCompanySidebarRail({
               aria-current={activeView === 'mobile' ? 'page' : undefined}
               onClick={onOpenMobile}
               className={cn(
-                'flex size-8 items-center justify-center rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring',
+                'flex size-8 items-center justify-center rounded-xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring',
                 activeView === 'mobile'
                   ? 'bg-sidebar-accent text-sidebar-accent-foreground shadow-2xs ring-1 ring-border/80'
                   : 'text-sidebar-foreground/75 hover:bg-sidebar-accent/65 hover:text-sidebar-foreground'
@@ -240,7 +249,7 @@ export function PelagoCompanySidebarRail({
               aria-current={activeView === 'settings' ? 'page' : undefined}
               onClick={onOpenSettings}
               className={cn(
-                'flex size-8 items-center justify-center rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring',
+                'flex size-8 items-center justify-center rounded-xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring',
                 activeView === 'settings'
                   ? 'bg-sidebar-accent text-sidebar-accent-foreground shadow-2xs ring-1 ring-border/80'
                   : 'text-sidebar-foreground/75 hover:bg-sidebar-accent/65 hover:text-sidebar-foreground'

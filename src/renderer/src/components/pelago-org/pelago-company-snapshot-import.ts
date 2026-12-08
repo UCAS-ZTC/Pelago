@@ -1,0 +1,275 @@
+// Dry-run diff preview and fail-closed ownerOnly RPC applier for `.pelago.json` company snapshots.
+import { parseBotMemoryFacts } from '../../../../shared/bot-memory-lines'
+import {
+  computePelagoSnapshotDiff,
+  type PelagoCompanySnapshot,
+  type PelagoSnapshotDiffSummary,
+  type PelagoSnapshotImportMode
+} from '../../../../shared/ztc-bots/pelago-company-snapshot-schema'
+import {
+  PELAGO_MAX_DEPARTMENT_DEPTH,
+  type PelagoDepartmentRecord
+} from '../../../../shared/ztc-bots/pelago-department-schema'
+import { departmentDepthOf } from '../../../../shared/ztc-bots/pelago-department-tree'
+import {
+  isDefaultZtcSharedMemory,
+  isDefaultZtcSharedSoul
+} from '../../../../shared/ztc-bots/ztc-shared-bot-contract'
+import type { ZtcEventRule } from '../../../../shared/ztc-events/ztc-event-types'
+import {
+  fetchPelagoModelCatalog,
+  importPelagoModelOverrides,
+  savePelagoModelPolicy
+} from '@/components/settings/bots/ztc-shared/pelago-model-registry-client'
+import {
+  readZtcSharedHub,
+  saveZtcSharedDefaults,
+  saveZtcSharedSoul
+} from '@/components/settings/bots/ztc-shared/ztc-shared-bot-client'
+import { listZtcEventRules, upsertZtcEventRule } from '@/components/ztc-events/ztc-events-client'
+import {
+  applySharedMemoryImport,
+  isLegacySnapshotRpcError,
+  pickDefaultsPatch,
+  readDefinedDefaultKeys,
+  topologicallySortDepartments
+} from './pelago-company-snapshot-patch'
+import {
+  fetchPelagoDepartmentMemory,
+  fetchPelagoOrgState,
+  savePelagoDepartmentMemory,
+  savePelagoGovernanceSettings,
+  upsertPelagoDepartment,
+  type PelagoOrgRpcTarget
+} from './pelago-org-client'
+
+export { isLegacySnapshotRpcError } from './pelago-company-snapshot-patch'
+
+async function fetchLiveSnapshotState(target: PelagoOrgRpcTarget) {
+  const [orgState, sharedHub, modelCatalog, rulesRes] = await Promise.all([
+    fetchPelagoOrgState(target),
+    readZtcSharedHub(target),
+    fetchPelagoModelCatalog({ includeExcluded: true }, target).catch((err: unknown) => {
+      if (isLegacySnapshotRpcError(err)) {
+        return null
+      }
+      throw err
+    }),
+    listZtcEventRules(target).catch((err: unknown): { rules: ZtcEventRule[] } => {
+      if (isLegacySnapshotRpcError(err)) {
+        return { rules: [] }
+      }
+      throw err
+    })
+  ])
+  return { orgState, sharedHub, modelCatalog, rulesRes }
+}
+
+export async function previewPelagoSnapshotImport(
+  incoming: PelagoCompanySnapshot,
+  target: PelagoOrgRpcTarget,
+  mode: PelagoSnapshotImportMode,
+  includeShellRules: boolean
+): Promise<PelagoSnapshotDiffSummary> {
+  const { orgState, sharedHub, modelCatalog, rulesRes } = await fetchLiveSnapshotState(target)
+  const liveDepts = orgState.departments ?? []
+  const existingFacts = parseBotMemoryFacts(sharedHub.memory).map((f) => f.text.trim())
+  return computePelagoSnapshotDiff(
+    incoming,
+    {
+      departmentIds: new Set(liveDepts.map((d) => d.deptId)),
+      departmentNamesLower: new Set(liveDepts.map((d) => d.name.trim().toLowerCase())),
+      ruleIds: new Set(rulesRes.rules.map((r) => r.id)),
+      ruleNamesLower: new Set(rulesRes.rules.map((r) => r.name.trim().toLowerCase())),
+      hasCustomSoul: !isDefaultZtcSharedSoul(sharedHub.soul),
+      hasMemoryFacts: existingFacts.length > 0 && !isDefaultZtcSharedMemory(sharedHub.memory),
+      liveMemoryFacts: new Set(existingFacts),
+      hasCompanyPolicy: Boolean(modelCatalog?.companyPolicy),
+      hasCustomTerminology: Boolean(orgState.orgTerminology),
+      definedDefaultKeys: readDefinedDefaultKeys(sharedHub.defaults)
+    },
+    mode,
+    includeShellRules
+  )
+}
+
+async function syncDepartmentMemory(
+  deptId: string,
+  memory: string | undefined,
+  mode: PelagoSnapshotImportMode,
+  target: PelagoOrgRpcTarget
+): Promise<void> {
+  if (typeof memory !== 'string' || !memory.trim()) {
+    return
+  }
+  const currentMem = await fetchPelagoDepartmentMemory(deptId, target).catch((err: unknown) => {
+    if (isLegacySnapshotRpcError(err)) {
+      return { deptId, text: '' }
+    }
+    throw err
+  })
+  if (mode === 'replace' || !currentMem.text.trim()) {
+    await savePelagoDepartmentMemory({ deptId, text: memory }, target)
+  }
+}
+
+export async function applyPelagoSnapshotImport(params: {
+  incoming: PelagoCompanySnapshot
+  target: PelagoOrgRpcTarget
+  mode: PelagoSnapshotImportMode
+  includeShellRules: boolean
+}): Promise<{ departmentsApplied: number; rulesApplied: number; factsAdded: number }> {
+  const { incoming, target, mode, includeShellRules } = params
+  const { orgState, sharedHub, modelCatalog, rulesRes } = await fetchLiveSnapshotState(target)
+
+  const defaultsPatch = pickDefaultsPatch(incoming.sharedDefaults, sharedHub.defaults, mode)
+  if (Object.keys(defaultsPatch).length > 0) {
+    await saveZtcSharedDefaults(defaultsPatch, target)
+  }
+
+  const governancePatch =
+    mode === 'replace'
+      ? {
+          ...(incoming.governancePolicy !== undefined
+            ? { governancePolicy: incoming.governancePolicy }
+            : {}),
+          ...(incoming.defaultDelegationTimeoutMinutes !== undefined
+            ? { defaultDelegationTimeoutMinutes: incoming.defaultDelegationTimeoutMinutes }
+            : {}),
+          ...(incoming.chiefGroupTriage !== undefined
+            ? { chiefGroupTriage: incoming.chiefGroupTriage }
+            : {}),
+          ...(incoming.orgTerminology !== undefined
+            ? { orgTerminology: incoming.orgTerminology }
+            : {})
+        }
+      : incoming.orgTerminology !== undefined && !orgState.orgTerminology
+        ? { orgTerminology: incoming.orgTerminology }
+        : {}
+  if (Object.keys(governancePatch).length > 0) {
+    await savePelagoGovernanceSettings(governancePatch, target)
+  }
+
+  if (
+    typeof incoming.sharedSoul === 'string' &&
+    incoming.sharedSoul.trim().length > 0 &&
+    (mode === 'replace' || isDefaultZtcSharedSoul(sharedHub.soul))
+  ) {
+    await saveZtcSharedSoul(incoming.sharedSoul, undefined, target)
+  }
+
+  const factsAdded =
+    typeof incoming.sharedMemory === 'string'
+      ? await applySharedMemoryImport(incoming.sharedMemory, sharedHub.memory, mode, target)
+      : 0
+
+  const liveDepts: PelagoDepartmentRecord[] = [...(orgState.departments ?? [])]
+  const liveById = new Map(liveDepts.map((d) => [d.deptId, d]))
+  const liveByName = new Map<string, PelagoDepartmentRecord>()
+  for (const d of liveDepts) {
+    const key = d.name.trim().toLowerCase()
+    const prev = liveByName.get(key)
+    if (
+      !prev ||
+      departmentDepthOf(liveDepts, d.deptId) < departmentDepthOf(liveDepts, prev.deptId)
+    ) {
+      liveByName.set(key, d)
+    }
+  }
+  const snapshotIdToLiveId = new Map<string, string>()
+  let departmentsApplied = 0
+  for (const dept of topologicallySortDepartments(incoming.departments ?? [])) {
+    const match =
+      liveById.get(dept.deptId) ?? liveByName.get(dept.name.trim().toLowerCase()) ?? null
+    if (match && mode === 'merge') {
+      snapshotIdToLiveId.set(dept.deptId, match.deptId)
+      await syncDepartmentMemory(match.deptId, dept.memory, 'merge', target)
+      continue
+    }
+    const targetDeptId = match ? match.deptId : dept.deptId
+    const mappedParent = dept.parentDeptId
+      ? (snapshotIdToLiveId.get(dept.parentDeptId) ?? null)
+      : null
+    const safeParentId =
+      mappedParent &&
+      mappedParent !== targetDeptId &&
+      departmentDepthOf(liveDepts, mappedParent) < PELAGO_MAX_DEPARTMENT_DEPTH
+        ? mappedParent
+        : null
+    const baseDeptPayload = {
+      deptId: targetDeptId,
+      name: dept.name,
+      kind: dept.kind,
+      kindLabel: mode === 'replace' ? (dept.kindLabel ?? null) : dept.kindLabel,
+      parentDeptId: safeParentId,
+      accentToken: dept.accentToken,
+      sortOrder: dept.sortOrder,
+      ...(dept.autoSyncChannel !== undefined ? { autoSyncChannel: dept.autoSyncChannel } : {}),
+      charter: mode === 'replace' ? (dept.charter ?? null) : dept.charter
+    }
+    const wantsModelPolicyField =
+      dept.modelPolicy !== undefined || (mode === 'replace' && modelCatalog !== null)
+    const deptPayload = wantsModelPolicyField
+      ? { ...baseDeptPayload, modelPolicy: dept.modelPolicy ?? null }
+      : baseDeptPayload
+    const res = await upsertPelagoDepartment(deptPayload, target).catch((err: unknown) => {
+      const msg = err instanceof Error ? err.message : String(err)
+      const legacyFieldErr =
+        isLegacySnapshotRpcError(err) || /(?:unrecognized|unknown)\s+key.*modelPolicy/i.test(msg)
+      if (wantsModelPolicyField && dept.modelPolicy === undefined && legacyFieldErr) {
+        return upsertPelagoDepartment(baseDeptPayload, target)
+      }
+      throw err
+    })
+    const savedId = res.department?.deptId ?? targetDeptId
+    snapshotIdToLiveId.set(dept.deptId, savedId)
+    if (res.department) {
+      liveById.set(savedId, res.department)
+      const existingIdx = liveDepts.findIndex((item) => item.deptId === savedId)
+      if (existingIdx !== -1) {
+        liveDepts[existingIdx] = res.department
+      } else {
+        liveDepts.push(res.department)
+      }
+    }
+    departmentsApplied += 1
+    await syncDepartmentMemory(savedId, dept.memory, mode, target)
+  }
+
+  if (
+    incoming.modelCatalogOverrides !== undefined &&
+    (modelCatalog !== null || incoming.modelCatalogOverrides.length > 0)
+  ) {
+    await importPelagoModelOverrides({ mode, overrides: incoming.modelCatalogOverrides }, target)
+  }
+  const hasLivePolicy = Boolean(modelCatalog?.companyPolicy)
+  if (incoming.companyModelPolicy !== undefined) {
+    const shouldWritePolicy =
+      mode === 'replace'
+        ? incoming.companyModelPolicy !== null || hasLivePolicy
+        : incoming.companyModelPolicy !== null && !hasLivePolicy
+    if (shouldWritePolicy) {
+      await savePelagoModelPolicy({ scope: 'company', policy: incoming.companyModelPolicy }, target)
+    }
+  }
+
+  const liveRuleById = new Map(rulesRes.rules.map((r) => [r.id, r]))
+  const liveRuleByName = new Map(rulesRes.rules.map((r) => [r.name.trim().toLowerCase(), r]))
+  let rulesApplied = 0
+  for (const rule of incoming.eventRules ?? []) {
+    const hasShell = rule.routes.some((route) => route.action.kind === 'run_command')
+    if (hasShell && !includeShellRules) {
+      continue
+    }
+    const match =
+      (rule.id !== undefined ? liveRuleById.get(rule.id) : undefined) ??
+      liveRuleByName.get(rule.name.trim().toLowerCase())
+    if (match && mode === 'merge') {
+      continue
+    }
+    await upsertZtcEventRule(match ? { ...rule, id: match.id } : rule, target)
+    rulesApplied += 1
+  }
+
+  return { departmentsApplied, rulesApplied, factsAdded }
+}

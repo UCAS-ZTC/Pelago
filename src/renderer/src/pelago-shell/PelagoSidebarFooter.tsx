@@ -19,6 +19,7 @@ import {
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { useAppStore } from '@/store/index'
+import type { ExecutionHostId } from '../../../shared/execution-host/execution-host'
 import { PelagoSidebarQuotasPill } from './PelagoSidebarQuotasPill'
 import {
   setPelagoStatusBarStyle,
@@ -33,6 +34,7 @@ import {
 } from './pelago-shell-preferences'
 
 export function PelagoSidebarFooter({
+  hostId,
   activeView,
   appVersion,
   statusBarRendered,
@@ -42,6 +44,7 @@ export function PelagoSidebarFooter({
   onOpenWhatsNew,
   onOpenFeedback
 }: {
+  hostId: ExecutionHostId
   activeView: string
   appVersion: string
   statusBarRendered: boolean
@@ -106,7 +109,7 @@ export function PelagoSidebarFooter({
 
   return (
     <div className="flex shrink-0 flex-col gap-2 border-t border-sidebar-border/80 p-2">
-      {!statusBarRendered ? <PelagoSidebarQuotasPill /> : null}
+      {!statusBarRendered ? <PelagoSidebarQuotasPill hostId={hostId} /> : null}
       <div className="flex items-center justify-between gap-1">
         <button
           type="button"

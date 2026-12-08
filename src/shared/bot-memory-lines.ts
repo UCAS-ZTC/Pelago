@@ -3,6 +3,7 @@
 
 import { botMemoryPutBack } from './bot-memory-anchors'
 import { BOT_MEMORY_FENCE, botMemoryFenceOpeners } from './bot-memory-fences'
+import { ZTC_SHARED_MEMORY_SEED_INTROS } from './ztc-bots/ztc-shared-bot-contract'
 
 /** Lines of MEMORY.md a session loads at start; the rest stays on disk for the bot to read. */
 export const BOT_MEMORY_INDEX_LINE_CAP = 200
@@ -74,7 +75,12 @@ export function parseBotMemoryFacts(text: string): BotMemoryFact[] {
 function factParts(raw: string): FactParts | null {
   // A list line, or any other line with words in it: every line of MEMORY.md is one fact.
   const plain = raw.trim()
-  if (plain === BOT_MEMORY_SEED_INTRO || NOT_A_FACT.test(plain) || BOT_MEMORY_FENCE.test(plain)) {
+  if (
+    plain === BOT_MEMORY_SEED_INTRO ||
+    ZTC_SHARED_MEMORY_SEED_INTROS.includes(plain) ||
+    NOT_A_FACT.test(plain) ||
+    BOT_MEMORY_FENCE.test(plain)
+  ) {
     return null
   }
   const listed = FACT_LINE.exec(raw)

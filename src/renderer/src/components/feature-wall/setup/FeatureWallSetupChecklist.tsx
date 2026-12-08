@@ -328,7 +328,9 @@ export function FeatureWallSetupChecklist(
       <div
         className={cn(
           'scrollbar-sleek min-h-0 space-y-5 overflow-y-auto',
-          isEmbedded ? 'pr-4' : 'max-h-[min(18rem,40vh)] pr-1 md:max-h-none'
+          isEmbedded
+            ? 'max-h-[min(16rem,38vh)] pr-4 lg:max-h-none'
+            : 'max-h-[min(18rem,40vh)] pr-1 md:max-h-none'
         )}
       >
         <SetupSection

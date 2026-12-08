@@ -1,4 +1,8 @@
-// Idempotent topological deployment runner for Pelago 1-click AI Company Blueprints.
+// Idempotent topological deployment runner for Pelago 1-click AI Company Blueprints (+ optional starter roles).
+import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
+import type { Bot } from '../../../../shared/bot-types'
+import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
+import { sliceAtCodeUnitLimit } from '../../../../shared/text/surrogate-safe-text-slice'
 import {
   PELAGO_MAX_DEPARTMENT_DEPTH,
   type PelagoDepartmentRecord
@@ -11,18 +15,28 @@ import {
   upsertPelagoDepartment,
   type PelagoOrgRpcTarget
 } from '../pelago-org/pelago-org-client'
+import {
+  deployBlueprintStarterRoles,
+  type BlueprintTranslateFn
+} from './pelago-blueprint-role-deployer'
 import type { PelagoCompanyBlueprint } from './pelago-company-blueprints'
 
-type TranslateFn = (
-  key: string,
-  fallback: string,
-  params?: Record<string, string | number>
-) => string
+export {
+  findMatchingStarterBot,
+  isStarterRoleAlreadyPresent
+} from './pelago-blueprint-role-deployer'
+
+export type BlueprintDeployResult = {
+  createdCount: number
+  skippedCount: number
+  createdBotsCount: number
+  skippedBotsCount: number
+}
 
 export function countBlueprintDeployedUnits(
   blueprint: PelagoCompanyBlueprint,
   existingDepartments: readonly PelagoDepartmentRecord[],
-  t: TranslateFn
+  t: BlueprintTranslateFn
 ): { matched: number; total: number } {
   const existingIds = new Set(existingDepartments.map((d) => d.deptId))
   const existingNames = new Set(existingDepartments.map((d) => d.name.trim().toLowerCase()))
@@ -42,17 +56,26 @@ export function countBlueprintDeployedUnits(
 export async function applyPelagoCompanyBlueprint(
   blueprint: PelagoCompanyBlueprint,
   target: PelagoOrgRpcTarget,
-  t: TranslateFn,
-  isSameHost: () => boolean
-): Promise<{ createdCount: number; skippedCount: number }> {
-  // Always read authoritative server state so a null/stale renderer snapshot cannot clobber user edits.
-  const freshState = await fetchPelagoOrgState(target)
+  t: BlueprintTranslateFn,
+  isSameHost: () => boolean,
+  options?: { createStarterRoles?: boolean; hostId?: ExecutionHostId }
+): Promise<BlueprintDeployResult> {
+  const [freshState, botsRes] = await Promise.all([
+    fetchPelagoOrgState(target),
+    options?.createStarterRoles && options.hostId
+      ? callRuntimeRpc<{ bots: Bot[]; botsEnabled?: boolean }>(target, 'bots.list', {})
+      : Promise.resolve(null)
+  ])
+  if (botsRes?.botsEnabled === false) {
+    throw new Error(
+      t('pelago.blueprints.botsDisabledError', 'AI employees are disabled on this host.')
+    )
+  }
   const liveDepartments: PelagoDepartmentRecord[] = [...(freshState.departments ?? [])]
   const idBySpecId = new Map<string, string>()
   const existingById = new Map(liveDepartments.map((d) => [d.deptId, d]))
   const existingByName = new Map<string, PelagoDepartmentRecord>()
 
-  // Prefer the shallowest existing department on duplicate localized names to preserve headroom for children.
   for (const dept of liveDepartments) {
     const key = dept.name.trim().toLowerCase()
     const prev = existingByName.get(key)
@@ -67,12 +90,11 @@ export async function applyPelagoCompanyBlueprint(
 
   let createdCount = 0
   let skippedCount = 0
-
   for (const spec of blueprint.departments) {
     if (!isSameHost()) {
       break
     }
-    const localizedName = t(spec.nameKey, spec.nameFallback).trim()
+    const localizedName = sliceAtCodeUnitLimit(t(spec.nameKey, spec.nameFallback).trim(), 48)
     const match =
       existingById.get(spec.deptId) ?? existingByName.get(localizedName.toLowerCase()) ?? null
     if (match) {
@@ -104,7 +126,6 @@ export async function applyPelagoCompanyBlueprint(
       )
     } catch (error) {
       const msg = error instanceof Error ? error.message : String(error)
-      // Retry without `modelPolicy` for paired pre-v0.0.4 remote hosts whose strict Zod schema lacks the field.
       if (spec.modelPolicy && /modelPolicy|unrecognized_key|invalid_argument/i.test(msg)) {
         res = await upsertPelagoDepartment(basePayload, target)
       } else {
@@ -118,9 +139,7 @@ export async function applyPelagoCompanyBlueprint(
     }
     idBySpecId.set(spec.deptId, createdId)
     createdCount += 1
-
     if (spec.memorySeedKey && spec.memorySeedFallback) {
-      // Complete best-effort MEMORY.md seeding for a newly created unit even if user navigates tabs mid-deploy.
       try {
         const current = await fetchPelagoDepartmentMemory(createdId, target)
         if (!current.text.trim()) {
@@ -135,5 +154,22 @@ export async function applyPelagoCompanyBlueprint(
     }
   }
 
-  return { createdCount, skippedCount }
+  let createdBotsCount = 0
+  let skippedBotsCount = 0
+  if (botsRes && options?.createStarterRoles && options.hostId && isSameHost()) {
+    const botRes = await deployBlueprintStarterRoles({
+      blueprint,
+      hostId: options.hostId,
+      target,
+      serverBots: botsRes.bots,
+      idBySpecId,
+      existingById,
+      t,
+      isSameHost
+    })
+    createdBotsCount = botRes.createdBotsCount
+    skippedBotsCount = botRes.skippedBotsCount
+  }
+
+  return { createdCount, skippedCount, createdBotsCount, skippedBotsCount }
 }

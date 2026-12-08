@@ -1,0 +1,147 @@
+// Shared patch, topological sort, and add-before-forget memory sync primitives for `.pelago.json` import.
+import { parseBotMemoryFacts } from '../../../../shared/bot-memory-lines'
+import type {
+  PelagoSnapshotDepartment,
+  PelagoSnapshotImportMode,
+  PelagoSnapshotSharedDefaults
+} from '../../../../shared/ztc-bots/pelago-company-snapshot-schema'
+import type { ZtcSharedBotDefaults } from '../../../../shared/ztc-bots/ztc-shared-defaults-schema'
+import {
+  addZtcSharedMemory,
+  forgetZtcSharedMemory
+} from '@/components/settings/bots/ztc-shared/ztc-shared-bot-client'
+import type { PelagoOrgRpcTarget } from './pelago-org-client'
+
+export function isLegacySnapshotRpcError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err)
+  return /method_not_found|unknown method|not implemented/i.test(msg)
+}
+
+export function readDefinedDefaultKeys(defaults: ZtcSharedBotDefaults): Set<string> {
+  const defined = new Set<string>()
+  for (const [key, val] of Object.entries(defaults)) {
+    if (val !== undefined && val !== null) {
+      defined.add(key)
+    }
+  }
+  return defined
+}
+
+export function pickDefaultsPatch(
+  incoming: PelagoSnapshotSharedDefaults | undefined,
+  live: ZtcSharedBotDefaults,
+  mode: PelagoSnapshotImportMode
+): PelagoSnapshotSharedDefaults {
+  if (!incoming) {
+    return {}
+  }
+  if (mode === 'replace') {
+    return incoming
+  }
+  const defined = readDefinedDefaultKeys(live)
+  return {
+    ...(incoming.defaultAgent !== undefined && !defined.has('defaultAgent')
+      ? { defaultAgent: incoming.defaultAgent }
+      : {}),
+    ...(incoming.defaultPermissionMode !== undefined && !defined.has('defaultPermissionMode')
+      ? { defaultPermissionMode: incoming.defaultPermissionMode }
+      : {}),
+    ...(incoming.linkAllLocalProjects !== undefined && !defined.has('linkAllLocalProjects')
+      ? { linkAllLocalProjects: incoming.linkAllLocalProjects }
+      : {}),
+    ...(incoming.defaultGoogleEnabled !== undefined && !defined.has('defaultGoogleEnabled')
+      ? { defaultGoogleEnabled: incoming.defaultGoogleEnabled }
+      : {}),
+    ...(incoming.defaultHostMcpEnabled !== undefined && !defined.has('defaultHostMcpEnabled')
+      ? { defaultHostMcpEnabled: incoming.defaultHostMcpEnabled }
+      : {}),
+    ...(incoming.defaultInheritSharedSoul !== undefined && !defined.has('defaultInheritSharedSoul')
+      ? { defaultInheritSharedSoul: incoming.defaultInheritSharedSoul }
+      : {}),
+    ...(incoming.defaultInheritSharedMemory !== undefined &&
+    !defined.has('defaultInheritSharedMemory')
+      ? { defaultInheritSharedMemory: incoming.defaultInheritSharedMemory }
+      : {}),
+    ...(incoming.defaultInheritSharedSkills !== undefined &&
+    !defined.has('defaultInheritSharedSkills')
+      ? { defaultInheritSharedSkills: incoming.defaultInheritSharedSkills }
+      : {}),
+    ...(incoming.injectTeamRoster !== undefined && !defined.has('injectTeamRoster')
+      ? { injectTeamRoster: incoming.injectTeamRoster }
+      : {})
+  }
+}
+
+export function topologicallySortDepartments(
+  departments: readonly PelagoSnapshotDepartment[]
+): PelagoSnapshotDepartment[] {
+  const byId = new Map(departments.map((d) => [d.deptId, d]))
+  const depthCache = new Map<string, number>()
+  const depthOf = (id: string, guard = 0): number => {
+    const cached = depthCache.get(id)
+    if (cached !== undefined) {
+      return cached
+    }
+    const dept = byId.get(id)
+    if (!dept || !dept.parentDeptId || guard > 16) {
+      depthCache.set(id, 0)
+      return 0
+    }
+    const d = 1 + depthOf(dept.parentDeptId, guard + 1)
+    depthCache.set(id, d)
+    return d
+  }
+  return [...departments].toSorted((a, b) => {
+    const diff = depthOf(a.deptId) - depthOf(b.deptId)
+    return diff !== 0 ? diff : a.sortOrder - b.sortOrder
+  })
+}
+
+function normalizeMemoryFactKey(text: string): string {
+  // Match `addZtcSharedMemoryFact` + `factKey` normalization so replace never deletes an unchanged fact.
+  return text
+    .replace(/\s*·\s*from:/gi, ' - from:')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+export async function applySharedMemoryImport(
+  incomingMemory: string,
+  liveMemory: string,
+  mode: PelagoSnapshotImportMode,
+  target: PelagoOrgRpcTarget
+): Promise<number> {
+  const existingFacts = parseBotMemoryFacts(liveMemory)
+    .map((f) => f.text.trim())
+    .filter((text) => text.length > 0)
+  const existingKeys = new Set(existingFacts.map(normalizeMemoryFactKey))
+  const uniqueIncoming: { text: string; key: string }[] = []
+  const incomingKeys = new Set<string>()
+  for (const fact of parseBotMemoryFacts(incomingMemory)) {
+    const text = fact.text.trim()
+    if (text.length === 0 || text.length > 2_000) {
+      continue
+    }
+    const key = normalizeMemoryFactKey(text)
+    if (incomingKeys.has(key)) {
+      continue
+    }
+    incomingKeys.add(key)
+    uniqueIncoming.push({ text, key })
+  }
+  const toAdd = uniqueIncoming.filter((item) => !existingKeys.has(item.key))
+  // Add first (oldest-to-newest because `addBotMemoryFact` prepends) so a failure never wipes live memory.
+  let factsAdded = 0
+  for (const item of [...toAdd].toReversed()) {
+    await addZtcSharedMemory(item.text, target)
+    factsAdded += 1
+  }
+  if (mode === 'replace') {
+    for (const oldText of existingFacts) {
+      if (oldText.length <= 2_000 && !incomingKeys.has(normalizeMemoryFactKey(oldText))) {
+        await forgetZtcSharedMemory(oldText, target)
+      }
+    }
+  }
+  return factsAdded
+}

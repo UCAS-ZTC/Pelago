@@ -32,6 +32,14 @@ export type PelagoModelBotUsageRow = {
   estimatedCostUsd: number
   quotaUnits: number
   failoverCalls: number
+  /** Per-tier call breakdown (absent on older remote hosts before v0.0.9). */
+  tierCalls?: Partial<Record<PelagoRoutableTier, number>>
+  /** Per-tier measured USD breakdown (kept strictly separate from estimated USD). */
+  tierMeasuredCostUsd?: Partial<Record<PelagoRoutableTier, number>>
+  /** Per-tier estimated USD breakdown (kept strictly separate from measured USD). */
+  tierEstimatedCostUsd?: Partial<Record<PelagoRoutableTier, number>>
+  /** Per-tier subscription quota units breakdown. */
+  tierQuotaUnits?: Partial<Record<PelagoRoutableTier, number>>
 }
 
 export type PelagoBotBudgetLevel = 'ok' | 'soft_warn' | 'hard_locked'

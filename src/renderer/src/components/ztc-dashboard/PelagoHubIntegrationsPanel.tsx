@@ -46,9 +46,10 @@ export function PelagoHubIntegrationsPanel({
       data-pelago-hub-integrations=""
       className="w-full"
     >
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
+      <div className="mb-5 flex min-h-9 flex-wrap items-stretch justify-between gap-x-2 border-b border-border">
         <TabsList
-          size="sm"
+          variant="line"
+          size="header"
           aria-label={t('ztc.hub.integrations.tabsAria', 'Tools and integrations sections')}
         >
           <TabsTrigger value="mcp">
@@ -61,7 +62,7 @@ export function PelagoHubIntegrationsPanel({
           </TabsTrigger>
         </TabsList>
 
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5 py-1">
           {subTab === 'mcp' && mcpSubPage ? (
             <Button type="button" size="xs" variant="ghost" onClick={() => onMcpSubPage(null)}>
               <ChevronLeft className="size-3.5" aria-hidden />

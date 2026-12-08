@@ -1,10 +1,14 @@
 // Typed renderer RPC client for ~/.orca/bots/_shared (global shared instructions, memory, skills, defaults).
 import { useEffect, useState } from 'react'
+import { i18n } from '@/i18n/i18n'
 import { botHostTarget, ownBotHost } from '@/lib/bot-hosts'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import type { ExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
 import type { BotMemoryHistoryRow } from '../../../../../../shared/bots/bot-memory-history'
-import type { ZtcSharedBotSnapshot } from '../../../../../../shared/ztc-bots/ztc-shared-bot-contract'
+import {
+  normalizeSharedSeedLocale,
+  type ZtcSharedBotSnapshot
+} from '../../../../../../shared/ztc-bots/ztc-shared-bot-contract'
 import type {
   ZtcSharedBotDefaults,
   ZtcSharedSkillSummary
@@ -22,7 +26,9 @@ const defaultTarget = (): ZtcSharedRuntimeTarget => ownBotHost().target
 export function readZtcSharedHub(
   target: ZtcSharedRuntimeTarget = defaultTarget()
 ): Promise<ZtcSharedHubData> {
-  return callRuntimeRpc<ZtcSharedHubData>(target, 'bots.shared.get', {})
+  const rawLocale = i18n.resolvedLanguage || i18n.language
+  const locale = rawLocale ? normalizeSharedSeedLocale(rawLocale) : undefined
+  return callRuntimeRpc<ZtcSharedHubData>(target, 'bots.shared.get', locale ? { locale } : {})
 }
 
 export function saveZtcSharedSoul(

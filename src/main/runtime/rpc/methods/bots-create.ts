@@ -55,8 +55,8 @@ export const BOT_CREATE_METHOD = defineMethod({
     } else {
       bot = await runtime.bots.create(params)
     }
-    // Made in Hand to bot: its first turn is the hand-over, once the workspace is under its home.
-    if (takingOver) {
+    // Made in Hand to bot or blueprint starter scaffolding: skip automatic first-turn greeting.
+    if (takingOver || params.skipFirstRun) {
       return { bot }
     }
     // The bot speaks first: its first-run rules turn this into a greeting. Made for workspaces, it then

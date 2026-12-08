@@ -377,7 +377,8 @@ export function PelagoFloatingQuotaCapsule({
           <RefreshCw
             className={cn(
               'size-3',
-              (controller.isRefreshing || controller.anyFetching) && 'animate-spin'
+              (controller.isRefreshing || controller.anyFetching) &&
+                'animate-spin motion-reduce:animate-none'
             )}
             aria-hidden
           />

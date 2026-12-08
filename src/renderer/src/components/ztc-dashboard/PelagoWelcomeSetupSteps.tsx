@@ -284,10 +284,10 @@ export function PelagoWelcomeReadyStep({
                 onKeyDown={(e) => handleDensityKeyDown(e, index)}
                 onClick={() => onSelectMode(card.id)}
                 className={cn(
-                  'flex flex-col gap-1 rounded-lg border p-2.5 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none',
+                  'flex flex-col gap-1 rounded-xl border p-2.5 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none',
                   selected
-                    ? 'border-foreground/45 bg-accent text-accent-foreground shadow-xs ring-1 ring-foreground/15'
-                    : 'border-border bg-background text-foreground hover:bg-accent/50'
+                    ? 'border-primary bg-primary/8 text-foreground shadow-xs ring-1 ring-primary/20'
+                    : 'border-border bg-card text-foreground hover:bg-accent/50'
                 )}
               >
                 <span className="flex w-full items-center justify-between gap-1.5 text-xs font-medium">
@@ -301,7 +301,7 @@ export function PelagoWelcomeReadyStep({
                 <span
                   className={cn(
                     'block text-2xs',
-                    selected ? 'text-accent-foreground/80' : 'text-muted-foreground'
+                    selected ? 'text-foreground/80' : 'text-muted-foreground'
                   )}
                 >
                   {card.hint}

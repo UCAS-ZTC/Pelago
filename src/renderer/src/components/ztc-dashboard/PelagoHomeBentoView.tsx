@@ -8,15 +8,18 @@ import type { ZtcDashboardSection } from '@/store/slices/ui/ui-slice-contract-co
 import type { Bot } from '../../../../shared/bot-types'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import type { ZtcCardRecord } from '../../../../shared/ztc-cards/ztc-card-types'
+import type { ZtcEventRule } from '../../../../shared/ztc-events/ztc-event-types'
 import { PelagoDepartmentEfficiencyCard } from '../pelago-org/PelagoDepartmentEfficiencyCard'
 import type { PelagoOrgStateSnapshot } from '../pelago-org/pelago-org-client'
 import { ACTIVE_DELEGATION_STATUSES } from '../pelago-org/pelago-org-pyramid-metrics'
 import { PelagoAskChiefBar } from './PelagoAskChiefBar'
 import { PelagoCardsSection } from './PelagoCardsSection'
+import { PelagoBriefingDigestMenu } from './PelagoDigestControls'
 import { PelagoHomeBentoSideStack } from './PelagoHomeBentoSideStack'
 import { PelagoNeedsYouInbox } from './PelagoNeedsYouInbox'
 import { PelagoSystemStatusStrip } from './PelagoSystemStatusStrip'
 import type { ActiveDrillDown } from './ZtcCardDrillDownView'
+import { usePelagoDigestRunner } from './use-pelago-digest-runner'
 import type { ZtcCardsRuntimeTarget } from './ztc-cards-client'
 
 export function PelagoHomeBentoView({
@@ -30,6 +33,9 @@ export function PelagoHomeBentoView({
   pendingApprovalCount,
   activeRuleCount,
   recentEventCount,
+  eventRules,
+  eventsError = null,
+  filtersActive = false,
   inboxRefreshSeq,
   ownerFilter,
   showOverview,
@@ -60,6 +66,9 @@ export function PelagoHomeBentoView({
   pendingApprovalCount: number
   activeRuleCount: number
   recentEventCount: number
+  eventRules: readonly ZtcEventRule[]
+  eventsError?: string | null
+  filtersActive?: boolean
   inboxRefreshSeq: number
   ownerFilter: string
   showOverview: boolean
@@ -81,6 +90,33 @@ export function PelagoHomeBentoView({
   onSelectDrillDown: (active: ActiveDrillDown) => void
 }): React.JSX.Element {
   const isCompanyDesk = usePelagoTopBarMounted()
+  const {
+    digestBusy,
+    digestUnavailable,
+    handleGenerateDigest,
+    handleAskChiefDigest,
+    handleScheduleDigestRoutine
+  } = usePelagoDigestRunner({
+    hostId,
+    target,
+    offline,
+    orgReady: orgState !== null,
+    eventsError,
+    cards,
+    bots,
+    chiefBot,
+    delegations: orgState?.delegations ?? [],
+    pendingProposalCount: pendingApprovalCount,
+    rules: eventRules,
+    onRefreshCards
+  })
+  const digestMenu = (
+    <PelagoBriefingDigestMenu
+      busy={digestBusy}
+      offline={digestUnavailable}
+      onGenerate={handleGenerateDigest}
+    />
+  )
   const activeDelegations = (orgState?.delegations ?? []).filter((d) =>
     ACTIVE_DELEGATION_STATUSES.has(d.status)
   ).length
@@ -131,6 +167,7 @@ export function PelagoHomeBentoView({
           showOverview={showOverview}
           refreshBusy={refreshBusy}
           centered
+          digestSlot={digestMenu}
           onToggleOverview={onToggleOverview}
           onRefresh={onRefreshAll}
         />
@@ -175,6 +212,11 @@ export function PelagoHomeBentoView({
     <PelagoCardsSection
       hostId={hostId}
       target={target}
+      offline={offline}
+      hasChief={chiefBot !== null}
+      digestBusy={digestBusy}
+      digestUnavailable={digestUnavailable}
+      filtersActive={filtersActive}
       botNameById={botNameById}
       ownerFilter={ownerFilter}
       showOverview={showOverview}
@@ -185,6 +227,9 @@ export function PelagoHomeBentoView({
       companionSlotActive={pairSideStackWithCards}
       onRefreshCards={onRefreshCards}
       onRemoveDemoCards={onRemoveDemoCards}
+      onRegenerateDigest={handleGenerateDigest}
+      onAskChiefDigest={handleAskChiefDigest}
+      onScheduleDigestRoutine={handleScheduleDigestRoutine}
       onSelectDrillDown={onSelectDrillDown}
     />
   )
@@ -200,10 +245,13 @@ export function PelagoHomeBentoView({
           activeDelegationCount={activeDelegations}
           showOverview={showOverview}
           refreshBusy={refreshBusy}
+          digestSlot={digestMenu}
           onToggleOverview={onToggleOverview}
           onRefresh={onRefreshAll}
         />
-      ) : null}
+      ) : (
+        <div className="flex justify-end">{digestMenu}</div>
+      )}
 
       <div className="grid grid-cols-1 items-start gap-3.5 @[68rem]/rail-page:grid-cols-12">
         <div

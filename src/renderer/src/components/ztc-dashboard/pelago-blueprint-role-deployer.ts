@@ -1,0 +1,219 @@
+// Optional idempotent starter-employee deployer for Company Blueprints (zero auto-greeting token burn).
+import { createBot } from '@/lib/bot-catalog'
+import type { Bot } from '../../../../shared/bot-types'
+import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
+import { sliceAtCodeUnitLimit } from '../../../../shared/text/surrogate-safe-text-slice'
+import type { PelagoDepartmentRecord } from '../../../../shared/ztc-bots/pelago-department-schema'
+import { findChiefBot } from '../../../../shared/ztc-bots/pelago-org-tree'
+import {
+  assignPelagoBotOrg,
+  upsertPelagoDepartment,
+  type PelagoOrgRpcTarget
+} from '../pelago-org/pelago-org-client'
+import {
+  BLUEPRINT_STARTER_ROLES,
+  type BlueprintStarterRoleSpec
+} from './pelago-blueprint-starter-roles'
+import type { PelagoCompanyBlueprint } from './pelago-company-blueprints'
+
+export type BlueprintTranslateFn = (
+  key: string,
+  fallback: string,
+  params?: Record<string, string | number>
+) => string
+
+const STARTER_NAME_MAX = 60
+const STARTER_TITLE_MAX = 48
+
+function formatStarterName(raw: string): string {
+  return sliceAtCodeUnitLimit(raw.trim(), STARTER_NAME_MAX).trim()
+}
+
+function formatStarterTitle(raw: string): string {
+  return sliceAtCodeUnitLimit(raw.trim(), STARTER_TITLE_MAX).trim()
+}
+
+export function findMatchingStarterBot(
+  spec: BlueprintStarterRoleSpec,
+  resolvedDeptId: string | null,
+  existingBots: readonly Bot[],
+  t: BlueprintTranslateFn
+): Bot | null {
+  const localizedName = formatStarterName(t(spec.nameKey, spec.nameFallback)).toLowerCase()
+  const fallbackName = formatStarterName(spec.nameFallback).toLowerCase()
+  const localizedTitle = formatStarterTitle(t(spec.titleKey, spec.titleFallback)).toLowerCase()
+  const fallbackTitle = formatStarterTitle(spec.titleFallback).toLowerCase()
+  return (
+    existingBots.find((bot) => {
+      const botName = bot.name.trim().toLowerCase()
+      if (botName === localizedName || botName === fallbackName) {
+        return true
+      }
+      if (resolvedDeptId && bot.org?.departmentId === resolvedDeptId) {
+        const botTitle = bot.org.title?.trim().toLowerCase()
+        if (botTitle && (botTitle === localizedTitle || botTitle === fallbackTitle)) {
+          return true
+        }
+      }
+      return false
+    }) ?? null
+  )
+}
+
+export function isStarterRoleAlreadyPresent(
+  spec: BlueprintStarterRoleSpec,
+  resolvedDeptId: string | null,
+  existingBots: readonly Bot[],
+  t: BlueprintTranslateFn
+): boolean {
+  return findMatchingStarterBot(spec, resolvedDeptId, existingBots, t) !== null
+}
+
+async function backfillDepartmentHead(
+  deptId: string,
+  botId: string,
+  existingById: Map<string, PelagoDepartmentRecord>,
+  target: PelagoOrgRpcTarget
+): Promise<void> {
+  const dept = existingById.get(deptId)
+  if (!dept || dept.headBotId) {
+    return
+  }
+  try {
+    const updated = await upsertPelagoDepartment(
+      { deptId: dept.deptId, name: dept.name, headBotId: botId },
+      target
+    )
+    if (updated.department) {
+      existingById.set(dept.deptId, updated.department)
+    }
+  } catch {
+    // Non-fatal: employee creation already succeeded.
+  }
+}
+
+async function createStarterBotWithFallback(params: {
+  hostId: ExecutionHostId
+  target: PelagoOrgRpcTarget
+  name: string
+  role: 'chief' | 'lead' | 'member'
+  title: string
+  resolvedDeptId: string | null
+  seed: { purpose: string; does: string; reports: string }
+}): Promise<{ bot: Bot; acceptedChief: boolean }> {
+  const org = {
+    role: params.role,
+    title: params.title,
+    ...(params.resolvedDeptId ? { departmentId: params.resolvedDeptId } : {})
+  }
+  let created: Bot
+  try {
+    created = await createBot(params.hostId, {
+      name: params.name,
+      takingOver: true,
+      skipFirstRun: true,
+      seed: params.seed,
+      org
+    })
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : String(error)
+    if (/org|skipFirstRun|unrecognized_key|invalid_argument/i.test(msg)) {
+      created = await createBot(params.hostId, {
+        name: params.name,
+        takingOver: true,
+        seed: params.seed
+      })
+    } else {
+      throw error
+    }
+  }
+
+  const orgMissing =
+    created.org?.role !== params.role ||
+    (params.title.length > 0 && created.org?.title !== params.title) ||
+    (params.resolvedDeptId !== null && created.org?.departmentId !== params.resolvedDeptId)
+  let acceptedChief = created.org?.role === 'chief'
+  if (orgMissing) {
+    try {
+      await assignPelagoBotOrg(
+        {
+          botId: created.id,
+          role: params.role,
+          title: params.title,
+          ...(params.resolvedDeptId ? { departmentId: params.resolvedDeptId } : {})
+        },
+        params.target
+      )
+      acceptedChief = params.role === 'chief'
+    } catch {
+      // Older remote host may omit departmentId; avoid falsely assuming Chief was accepted.
+    }
+  }
+  return { bot: created, acceptedChief }
+}
+
+export async function deployBlueprintStarterRoles(params: {
+  blueprint: PelagoCompanyBlueprint
+  hostId: ExecutionHostId
+  target: PelagoOrgRpcTarget
+  serverBots: readonly Bot[]
+  idBySpecId: ReadonlyMap<string, string>
+  existingById: Map<string, PelagoDepartmentRecord>
+  t: BlueprintTranslateFn
+  isSameHost: () => boolean
+}): Promise<{ createdBotsCount: number; skippedBotsCount: number }> {
+  const specs = BLUEPRINT_STARTER_ROLES[params.blueprint.id] ?? []
+  if (specs.length === 0) {
+    return { createdBotsCount: 0, skippedBotsCount: 0 }
+  }
+  const liveBots: Bot[] = [...params.serverBots]
+  let hasChief = findChiefBot(liveBots, { activeOnly: false }) !== null
+  let createdBotsCount = 0
+  let skippedBotsCount = 0
+
+  for (const spec of specs) {
+    if (!params.isSameHost()) {
+      break
+    }
+    const resolvedDeptId = params.idBySpecId.get(spec.deptId) ?? null
+    const existing = findMatchingStarterBot(spec, resolvedDeptId, liveBots, params.t)
+    if (existing) {
+      if (spec.setAsDeptHead && resolvedDeptId) {
+        await backfillDepartmentHead(
+          resolvedDeptId,
+          existing.id,
+          params.existingById,
+          params.target
+        )
+      }
+      skippedBotsCount += 1
+      continue
+    }
+    const role = spec.role === 'chief' && hasChief ? 'lead' : spec.role
+    const name = formatStarterName(params.t(spec.nameKey, spec.nameFallback))
+    const title = formatStarterTitle(params.t(spec.titleKey, spec.titleFallback))
+    const seed = {
+      purpose: sliceAtCodeUnitLimit(params.t(spec.purposeKey, spec.purposeFallback).trim(), 195),
+      does: sliceAtCodeUnitLimit(params.t(spec.doesKey, spec.doesFallback).trim(), 480),
+      reports: sliceAtCodeUnitLimit(params.t(spec.reportsKey, spec.reportsFallback).trim(), 195)
+    }
+    const { bot: created, acceptedChief } = await createStarterBotWithFallback({
+      hostId: params.hostId,
+      target: params.target,
+      name,
+      role,
+      title,
+      resolvedDeptId,
+      seed
+    })
+    liveBots.push(created)
+    if (acceptedChief) {
+      hasChief = true
+    }
+    createdBotsCount += 1
+    if (spec.setAsDeptHead && resolvedDeptId) {
+      await backfillDepartmentHead(resolvedDeptId, created.id, params.existingById, params.target)
+    }
+  }
+  return { createdBotsCount, skippedBotsCount }
+}

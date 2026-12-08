@@ -20,6 +20,7 @@ import { useTranslate } from '@/i18n/use-translate'
 import { runWithFinally } from '@/lib/run-with-finally'
 import type { ZtcDashboardSection } from '@/store/slices/ui/ui-slice-contract-core'
 import type { Bot } from '../../../../shared/bot-types'
+import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import type { PelagoDepartmentRecord } from '../../../../shared/ztc-bots/pelago-department-schema'
 import { PelagoCompanyBlueprintsSection } from './PelagoCompanyBlueprintsSection'
 import { executePelagoPlaybook, type PelagoPlaybookId } from './pelago-playbook-actions'
@@ -38,7 +39,7 @@ export function PelagoPlaybookGuideTab({
   onOrgChanged,
   onOpenWelcome
 }: {
-  hostId: string
+  hostId: ExecutionHostId
   target: ZtcCardsRuntimeTarget
   bots: readonly Bot[]
   departments: readonly PelagoDepartmentRecord[]
@@ -212,6 +213,7 @@ export function PelagoPlaybookGuideTab({
       <PelagoCompanyBlueprintsSection
         hostId={hostId}
         target={target}
+        bots={bots}
         departments={departments}
         orgReady={orgReady}
         offline={offline}

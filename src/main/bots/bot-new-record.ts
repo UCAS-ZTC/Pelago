@@ -33,7 +33,7 @@ export function newBotRecord(
     members: [],
     slack: null,
     chatSessionId: null,
-    firstRun: true,
+    ...(input.skipFirstRun ? {} : { firstRun: true }),
     ...(input.importFrom ? { importedFrom: importedFrom(input.importFrom) } : {}),
     linear: null,
     github: null,

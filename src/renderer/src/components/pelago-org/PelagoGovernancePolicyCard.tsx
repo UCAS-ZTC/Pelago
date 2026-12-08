@@ -1,8 +1,9 @@
 // Configurable Chief-of-Staff governance boundary selector (Mode A/B/C) & event-driven supervision settings.
 import { useRef, useState } from 'react'
-import { Shield, ShieldAlert, ShieldCheck, Timer, Users } from 'lucide-react'
+import { FileJson, Shield, ShieldAlert, ShieldCheck, Timer, Users } from 'lucide-react'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -11,6 +12,7 @@ import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { runWithFinally } from '@/lib/run-with-finally'
 import type { PelagoGovernancePolicy } from '../../../../shared/ztc-bots/pelago-org-schema'
+import { PelagoCompanySnapshotDialog } from './PelagoCompanySnapshotDialog'
 import { savePelagoGovernanceSettings, type PelagoOrgRpcTarget } from './pelago-org-client'
 import { usePelagoOrgTerminology } from './pelago-org-display'
 
@@ -82,6 +84,7 @@ export function PelagoGovernancePolicyCard({
   const [saving, setSaving] = useState(false)
   const [timeoutDraft, setTimeoutDraft] = useState<string | null>(null)
   const [timeoutInvalid, setTimeoutInvalid] = useState(false)
+  const [snapshotOpen, setSnapshotOpen] = useState(false)
 
   const updateSettings = async (
     patch: Parameters<typeof savePelagoGovernanceSettings>[0],
@@ -312,9 +315,41 @@ export function PelagoGovernancePolicyCard({
                 onBlur={commitTimeout}
               />
             </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/70 pt-3 md:col-span-2">
+              <div className="flex min-w-0 items-start gap-2.5">
+                <FileJson className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
+                <div>
+                  <div className="text-xs font-medium text-foreground">
+                    {t('pelago.snapshot.sectionTitle', 'Redacted Company Snapshot (.pelago.json)')}
+                  </div>
+                  <div className="text-2xs text-muted-foreground">
+                    {t(
+                      'pelago.snapshot.sectionDesc',
+                      'Export or import departments, governance, model overrides, shared SOUL/MEMORY, and event rules without secrets.'
+                    )}
+                  </div>
+                </div>
+              </div>
+              <Button
+                type="button"
+                size="xs"
+                variant="outline"
+                onClick={() => setSnapshotOpen(true)}
+              >
+                <FileJson className="size-3.5" aria-hidden />
+                <span>{t('pelago.snapshot.openBtn', 'Export / Import')}</span>
+              </Button>
+            </div>
           </div>
         </div>
       </CardContent>
+      <PelagoCompanySnapshotDialog
+        open={snapshotOpen}
+        target={target}
+        onOpenChange={setSnapshotOpen}
+        onImported={onSaved}
+      />
     </Card>
   )
 }

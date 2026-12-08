@@ -367,6 +367,7 @@ export function PelagoOrgGovernanceRail({
               key={hostId}
               target={target}
               botNameById={botNameById}
+              bots={bots}
               offline={hostOffline}
               refreshSeq={refreshSeq}
               onMutated={onFinopsMutated}

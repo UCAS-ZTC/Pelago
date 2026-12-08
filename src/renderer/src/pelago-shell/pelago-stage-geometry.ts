@@ -154,10 +154,21 @@ export function useNarrowShellDrawers({
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [narrowContextDrawerOpen, setNarrowContextDrawerOpen] = useState(false)
   const prevNarrowRef = useRef(narrowMode)
-  useEffect(() => {
+  const initializedNarrowRef = useRef(false)
+  useLayoutEffect(() => {
+    if (!initializedNarrowRef.current) {
+      initializedNarrowRef.current = true
+      prevNarrowRef.current = narrowMode
+      if (narrowMode) {
+        setPelagoProjectsTreeOpen(false)
+      }
+      return
+    }
     if (prevNarrowRef.current && !narrowMode) {
       setDrawerOpen(false)
       setNarrowContextDrawerOpen(false)
+    } else if (!prevNarrowRef.current && narrowMode) {
+      setPelagoProjectsTreeOpen(false)
     }
     prevNarrowRef.current = narrowMode
   }, [narrowMode])
@@ -182,8 +193,11 @@ export function useNarrowShellDrawers({
     if (zenMode) {
       setDrawerOpen(false)
       setNarrowContextDrawerOpen(false)
+      if (narrowMode) {
+        setPelagoProjectsTreeOpen(false)
+      }
     }
-  }, [zenMode])
+  }, [narrowMode, zenMode])
 
   const closeAllNarrowDrawers = () => {
     setDrawerOpen(false)

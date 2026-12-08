@@ -32,6 +32,7 @@ export function ZtcEventGovernanceSection({
   return (
     <div className="flex flex-col gap-2 border-t border-border/60 pt-2">
       <Button
+        type="button"
         size="xs"
         variant="ghost"
         className="self-start"
@@ -48,56 +49,58 @@ export function ZtcEventGovernanceSection({
       </Button>
 
       {expanded ? (
-        <div className="grid grid-cols-3 gap-2">
-          <div className="flex flex-col gap-1">
-            <label className="text-2xs font-medium text-muted-foreground">
-              {t('ztc.events.editor.matchMode', 'Match Mode')}
-            </label>
-            <Select
-              value={matchMode}
-              onValueChange={(value) =>
-                onChange({ matchMode: value === 'first' ? 'first' : 'all' })
-              }
-            >
-              <SelectTrigger size="sm" density="compact" className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">
-                  {t('ztc.events.editor.matchAll', 'Run all matching routes')}
-                </SelectItem>
-                <SelectItem value="first">
-                  {t('ztc.events.editor.matchFirst', 'Stop after first match')}
-                </SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="flex flex-col gap-1">
-            <label className="text-2xs font-medium text-muted-foreground">
-              {t('ztc.events.editor.maxDepth', 'Max Chain Depth')}
-            </label>
-            <Input
-              density="compact"
-              type="number"
-              min={1}
-              max={12}
-              value={String(maxDepth)}
-              onChange={(e) =>
-                onChange({ maxDepth: Math.max(1, Math.min(12, Number(e.target.value) || 6)) })
-              }
-            />
-          </div>
-          <div className="flex flex-col gap-1">
-            <label className="text-2xs font-medium text-muted-foreground">
-              {t('ztc.events.editor.cooldownMs', 'Cooldown (ms)')}
-            </label>
-            <Input
-              density="compact"
-              type="number"
-              min={0}
-              value={String(cooldownMs)}
-              onChange={(e) => onChange({ cooldownMs: Math.max(0, Number(e.target.value) || 0) })}
-            />
+        <div className="@container">
+          <div className="grid grid-cols-1 gap-2 @sm:grid-cols-3">
+            <div className="flex flex-col gap-1">
+              <label className="text-2xs font-medium text-muted-foreground">
+                {t('ztc.events.editor.matchMode', 'Match Mode')}
+              </label>
+              <Select
+                value={matchMode}
+                onValueChange={(value) =>
+                  onChange({ matchMode: value === 'first' ? 'first' : 'all' })
+                }
+              >
+                <SelectTrigger size="xs" density="compact" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">
+                    {t('ztc.events.editor.matchAll', 'Run all matching routes')}
+                  </SelectItem>
+                  <SelectItem value="first">
+                    {t('ztc.events.editor.matchFirst', 'Stop after first match')}
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="flex flex-col gap-1">
+              <label className="text-2xs font-medium text-muted-foreground">
+                {t('ztc.events.editor.maxDepth', 'Max Chain Depth')}
+              </label>
+              <Input
+                density="compact"
+                type="number"
+                min={1}
+                max={12}
+                value={String(maxDepth)}
+                onChange={(e) =>
+                  onChange({ maxDepth: Math.max(1, Math.min(12, Number(e.target.value) || 6)) })
+                }
+              />
+            </div>
+            <div className="flex flex-col gap-1">
+              <label className="text-2xs font-medium text-muted-foreground">
+                {t('ztc.events.editor.cooldownMs', 'Cooldown (ms)')}
+              </label>
+              <Input
+                density="compact"
+                type="number"
+                min={0}
+                value={String(cooldownMs)}
+                onChange={(e) => onChange({ cooldownMs: Math.max(0, Number(e.target.value) || 0) })}
+              />
+            </div>
           </div>
         </div>
       ) : null}

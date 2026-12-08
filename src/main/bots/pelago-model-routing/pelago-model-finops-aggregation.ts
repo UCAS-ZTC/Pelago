@@ -50,6 +50,20 @@ export function roundQuota(value: number): number {
   return Math.round(value * 100) / 100
 }
 
+function roundTierRecord(
+  record: Partial<Record<PelagoRoutableTier, number>> | undefined,
+  roundFn: (value: number) => number
+): Partial<Record<PelagoRoutableTier, number>> {
+  const out: Partial<Record<PelagoRoutableTier, number>> = {}
+  for (const tier of PELAGO_ROUTABLE_TIERS) {
+    const val = record?.[tier]
+    if (typeof val === 'number' && val > 0) {
+      out[tier] = roundFn(val)
+    }
+  }
+  return out
+}
+
 export function aggregateUsageEventRows(
   rows: readonly RawUsageEventRow[],
   windowDays: number,
@@ -158,12 +172,28 @@ export function aggregateUsageEventRows(
       measuredCostUsd: 0,
       estimatedCostUsd: 0,
       quotaUnits: 0,
-      failoverCalls: 0
+      failoverCalls: 0,
+      tierCalls: {},
+      tierMeasuredCostUsd: {},
+      tierEstimatedCostUsd: {},
+      tierQuotaUnits: {}
     }
     bb.calls += callCount
     bb.measuredCostUsd += measured
     bb.estimatedCostUsd += estimated
     bb.quotaUnits += quota
+    if (bb.tierCalls) {
+      bb.tierCalls[tier] = (bb.tierCalls[tier] ?? 0) + callCount
+    }
+    if (measured > 0 && bb.tierMeasuredCostUsd) {
+      bb.tierMeasuredCostUsd[tier] = (bb.tierMeasuredCostUsd[tier] ?? 0) + measured
+    }
+    if (estimated > 0 && bb.tierEstimatedCostUsd) {
+      bb.tierEstimatedCostUsd[tier] = (bb.tierEstimatedCostUsd[tier] ?? 0) + estimated
+    }
+    if (quota > 0 && bb.tierQuotaUnits) {
+      bb.tierQuotaUnits[tier] = (bb.tierQuotaUnits[tier] ?? 0) + quota
+    }
     if (isFailover) {
       bb.failoverCalls += callCount
     }
@@ -216,7 +246,11 @@ export function aggregateUsageEventRows(
         ...b,
         measuredCostUsd: roundUsd(b.measuredCostUsd),
         estimatedCostUsd: roundUsd(b.estimatedCostUsd),
-        quotaUnits: roundQuota(b.quotaUnits)
+        quotaUnits: roundQuota(b.quotaUnits),
+        tierCalls: roundTierRecord(b.tierCalls, (v) => Math.floor(v)),
+        tierMeasuredCostUsd: roundTierRecord(b.tierMeasuredCostUsd, roundUsd),
+        tierEstimatedCostUsd: roundTierRecord(b.tierEstimatedCostUsd, roundUsd),
+        tierQuotaUnits: roundTierRecord(b.tierQuotaUnits, roundQuota)
       }))
   }
 }

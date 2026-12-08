@@ -32,6 +32,8 @@ import {
   PelagoModelPolicyDefaultsBar,
   PelagoModelResetConfirmDialog
 } from './PelagoModelRegistryDialogs'
+import { PelagoModelRoutingRoiStrip } from '@/components/pelago-org/PelagoModelRoutingRoiStrip'
+import { ownBotHost } from '@/lib/bot-hosts'
 import { PelagoModelTierSlotsSection } from './PelagoModelTierSlotsSection'
 import type { ZtcSharedRuntimeTarget } from './ztc-shared-bot-client'
 
@@ -333,6 +335,12 @@ export function PelagoModelRegistryHubTab({
         accept="application/json,.json"
         className="hidden"
         onChange={handleFileChange}
+      />
+      <PelagoModelRoutingRoiStrip
+        target={target ?? ownBotHost().target}
+        companyPolicy={policy}
+        offline={offline}
+        refreshSignal={refreshSignal}
       />
       <PelagoModelPolicyDefaultsBar
         policy={policy}

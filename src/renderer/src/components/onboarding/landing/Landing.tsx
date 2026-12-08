@@ -26,6 +26,7 @@ import type { PreflightIssue } from './landing-preflight-issues'
 import { useLandingPreflightRuntime } from './landing-preflight-runtime'
 import { openAppHttpLink } from '@/lib/browser/navigation/app-http-link-open'
 import { LandingBrand, LandingShortcutList, type LandingShortcutItem } from './landing-layout'
+import { LandingRecentWorkspaces } from './LandingRecentWorkspaces'
 
 const PELAGO_GITHUB_URL = 'https://github.com/UCAS-ZTC/Pelago'
 
@@ -162,9 +163,9 @@ export default function Landing(): React.JSX.Element {
   ])
 
   return (
-    <div className="absolute inset-0 flex items-center justify-center bg-background">
-      <div className="w-full max-w-lg px-6">
-        <div className="flex flex-col items-center gap-4 py-8">
+    <div className="scrollbar-sleek absolute inset-0 flex flex-col items-center justify-between overflow-y-auto bg-background px-6 py-8">
+      <div className="my-auto w-full max-w-2xl">
+        <div className="flex flex-col items-center gap-4 py-4">
           <LandingBrand />
 
           {preflightIssues.length > 0 && <PreflightBanner issues={preflightIssues} repos={repos} />}
@@ -217,11 +218,13 @@ export default function Landing(): React.JSX.Element {
             ) : null}
           </div>
 
+          <LandingRecentWorkspaces repos={repos} />
+
           <LandingShortcutList shortcuts={shortcuts} />
         </div>
       </div>
 
-      <div className="absolute bottom-6 left-0 right-0 flex justify-center">
+      <div className="flex shrink-0 justify-center pt-4">
         <PelagoGitHubFooterLink />
       </div>
     </div>

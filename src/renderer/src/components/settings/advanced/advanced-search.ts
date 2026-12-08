@@ -64,6 +64,20 @@ export const getAdvancedSearchEntry = createLocalizedCatalog(
           )
         ]
       },
+      companySnapshot: {
+        title: translate('pelago.snapshot.settingsGroupTitle', 'Company Snapshot'),
+        description: translate(
+          'pelago.snapshot.settingsGroupDesc',
+          'Back up or migrate redacted Pelago company configurations (.pelago.json) without keys, tokens, or private chat history.'
+        ),
+        keywords: [
+          ...translateSearchKeyword('pelago.snapshot.keywords.snapshot', 'snapshot'),
+          ...translateSearchKeyword('pelago.snapshot.keywords.export', 'export'),
+          ...translateSearchKeyword('pelago.snapshot.keywords.import', 'import'),
+          ...translateSearchKeyword('pelago.snapshot.keywords.backup', 'backup'),
+          ...translateSearchKeyword('pelago.snapshot.keywords.pelagoJson', '.pelago.json')
+        ]
+      },
       uninstall: {
         title: translate('settings.uninstall.title', 'Uninstall Orca'),
         description: translate(
@@ -110,6 +124,7 @@ export function getAdvancedPaneSearchEntries(
   return [
     ...getAdvancedNetworkSearchEntries(),
     getAdvancedSearchEntry().http1Compatibility,
+    getAdvancedSearchEntry().companySnapshot,
     getAdvancedSearchEntry().uninstall,
     ...(options.includeDeleteAccount ? [getAdvancedSearchEntry().deleteAccount] : [])
   ]

@@ -1,4 +1,9 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
+import {
+  consumePendingPelagoAutomationTemplate,
+  OPEN_PELAGO_AUTOMATION_TEMPLATE_EVENT
+} from '@/components/ztc-dashboard/pelago-digest-actions'
+import { parseRoutableExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import { createAutomationManagementActions } from './authoring/automation-management-actions'
 import { createAutomationRunActions } from './runs/automation-run-actions'
 import { createAutomationRunWorkspaceAction } from './runs/automation-run-workspace-action'
@@ -141,6 +146,53 @@ export function useAutomationsPageController() {
     navigation,
     selectHost
   })
+
+  const openCreateRef = useRef(editorActions.openCreateDialog)
+  const selectHostRef = useRef(selectHost)
+  useEffect(() => {
+    openCreateRef.current = editorActions.openCreateDialog
+    selectHostRef.current = selectHost
+  }, [editorActions.openCreateDialog, selectHost])
+  useEffect(() => {
+    let rafId: number | null = null
+    const consume = (): void => {
+      const pending = consumePendingPelagoAutomationTemplate()
+      if (!pending) {
+        return
+      }
+      const parsed = parseRoutableExecutionHostId(pending.hostId)
+      if (parsed?.kind === 'runtime') {
+        selectHostRef.current({
+          kind: 'host',
+          host: {
+            authority: { kind: 'runtime', environmentId: parsed.environmentId },
+            selector: { kind: 'self' }
+          }
+        })
+      } else if (parsed?.kind === 'local') {
+        selectHostRef.current({
+          kind: 'host',
+          host: {
+            authority: { kind: 'desktop' },
+            selector: { kind: 'self' }
+          }
+        })
+      }
+      // Open on the next animation frame so default create destination picks up the switched host filter.
+      rafId = requestAnimationFrame(() => {
+        rafId = null
+        openCreateRef.current(pending.template)
+      })
+    }
+    consume()
+    window.addEventListener(OPEN_PELAGO_AUTOMATION_TEMPLATE_EVENT, consume)
+    return () => {
+      window.removeEventListener(OPEN_PELAGO_AUTOMATION_TEMPLATE_EVENT, consume)
+      if (rafId !== null) {
+        cancelAnimationFrame(rafId)
+      }
+    }
+  }, [])
 
   return {
     store,

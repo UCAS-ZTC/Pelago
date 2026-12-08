@@ -194,8 +194,8 @@ export function PelagoOrgDepartmentInspector({
           </TabsList>
 
           <TabsContent value="info">
-            <form onSubmit={handleSave} className="flex flex-col gap-3 pt-3">
-              <div className="grid grid-cols-2 gap-2">
+            <form onSubmit={handleSave} className="@container flex flex-col gap-3 pt-3">
+              <div className="grid grid-cols-1 gap-2 @sm:grid-cols-2">
                 <div className="flex flex-col gap-1">
                   <Label htmlFor="pelago-di-name">{t('ztc.org.dept.nameLabel', 'Name')}</Label>
                   <Input
@@ -227,7 +227,7 @@ export function PelagoOrgDepartmentInspector({
                     <SelectTrigger
                       id="pelago-di-kind"
                       className="w-full"
-                      size="sm"
+                      size="xs"
                       density="compact"
                     >
                       <SelectValue />
@@ -258,7 +258,7 @@ export function PelagoOrgDepartmentInspector({
                 </div>
               ) : null}
 
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 gap-2 @sm:grid-cols-2">
                 <div className="flex flex-col gap-1">
                   <Label htmlFor="pelago-di-parent">
                     {t('ztc.org.dept.parentLabel', 'Reports To')}
@@ -270,7 +270,7 @@ export function PelagoOrgDepartmentInspector({
                     <SelectTrigger
                       id="pelago-di-parent"
                       className="w-full"
-                      size="sm"
+                      size="xs"
                       density="compact"
                     >
                       <SelectValue />

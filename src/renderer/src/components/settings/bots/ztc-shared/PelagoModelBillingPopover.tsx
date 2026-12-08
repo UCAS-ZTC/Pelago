@@ -78,7 +78,9 @@ function BillingForm({
         }}
       >
         <SelectTrigger
-          size="sm"
+          size="xs"
+          density="compact"
+          className="w-full"
           aria-label={t('ztc.modelRegistry.customDialog.billing', 'Billing')}
         >
           <SelectValue />
@@ -98,6 +100,7 @@ function BillingForm({
           </Label>
           <Input
             id={`${rowId}-weight`}
+            density="compact"
             type="number"
             min="0"
             max="50"
@@ -119,6 +122,7 @@ function BillingForm({
             </Label>
             <Input
               id={`${rowId}-in`}
+              density="compact"
               type="number"
               min="0"
               max="10000"
@@ -137,6 +141,7 @@ function BillingForm({
             </Label>
             <Input
               id={`${rowId}-out`}
+              density="compact"
               type="number"
               min="0"
               max="10000"
@@ -153,10 +158,10 @@ function BillingForm({
       ) : null}
       {billingError ? <p className="text-3xs text-destructive">{billingError}</p> : null}
       <div className="flex justify-end gap-1.5">
-        <Button type="button" size="xs" variant="ghost" onClick={onClose}>
+        <Button type="button" size="toolbar" variant="ghost" onClick={onClose}>
           {t('ztc.modelRegistry.cancel', 'Cancel')}
         </Button>
-        <Button type="button" size="xs" disabled={readOnly} onClick={handleSave}>
+        <Button type="button" size="toolbar" disabled={readOnly} onClick={handleSave}>
           {t('ztc.modelRegistry.billing.apply', 'Apply')}
         </Button>
       </div>
