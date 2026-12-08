@@ -34,6 +34,7 @@ import {
 } from './PelagoModelRegistryDialogs'
 import { PelagoModelRoutingRoiStrip } from '@/components/pelago-org/PelagoModelRoutingRoiStrip'
 import { ownBotHost } from '@/lib/bot-hosts'
+import { PelagoModelFabricSection } from './PelagoModelFabricSection'
 import { PelagoModelTierSlotsSection } from './PelagoModelTierSlotsSection'
 import type { ZtcSharedRuntimeTarget } from './ztc-shared-bot-client'
 
@@ -336,6 +337,7 @@ export function PelagoModelRegistryHubTab({
         className="hidden"
         onChange={handleFileChange}
       />
+      <PelagoModelFabricSection target={target} offline={offline} refreshSignal={refreshSignal} />
       <PelagoModelRoutingRoiStrip
         target={target ?? ownBotHost().target}
         companyPolicy={policy}

@@ -14,6 +14,7 @@ import type { BackendServiceCleanup } from '../../backend/service-composition'
 import type { AgentHookServer } from '../../agent-hooks/server/agent-hook-server'
 import { installLocalHookRootEvidence } from '../../agent-hooks/observations/local-hook-root-evidence'
 import { botToolRelay } from '../../bots/tool-relay/bot-tool-relay'
+import { closeHostModelFabricService } from '../../model-fabric/model-fabric-runtime-service'
 import { startMcpAgentFileSync } from '../../mcp-servers/agent-files/mcp-agent-file-sync'
 
 /** SSH and WSL-host panes run beside this host, so it proves which agent owns each pane, from the
@@ -30,6 +31,7 @@ export function startOrcadAgentHookServer(
 export function stopOrcadAgentListeners(server: AgentHookServer): void {
   server.stop()
   botToolRelay.close()
+  closeHostModelFabricService()
 }
 
 /**

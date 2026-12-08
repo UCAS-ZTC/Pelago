@@ -10,6 +10,12 @@ import {
   PELAGO_MAX_DEPARTMENT_DEPTH,
   isValidPelagoDepartmentId
 } from './pelago-department-schema'
+import { MODEL_FABRIC_MAX_PROVIDERS } from '../model-fabric/model-fabric-schemas'
+import { SnapshotModelFabricProviderSchema } from '../model-fabric/model-fabric-snapshot-schema'
+export {
+  SnapshotModelFabricProviderSchema,
+  type PelagoSnapshotModelFabricProvider
+} from '../model-fabric/model-fabric-snapshot-schema'
 import {
   PELAGO_MAX_OVERRIDES,
   PelagoModelClassificationOverrideSchema,
@@ -173,6 +179,10 @@ export const PelagoCompanySnapshotSchema = lazyZodSchema(() =>
         .max(PELAGO_MAX_OVERRIDES)
         .optional(),
       companyModelPolicy: PelagoModelPolicySchema.nullable().optional(),
+      modelFabricProviders: z
+        .array(SnapshotModelFabricProviderSchema)
+        .max(MODEL_FABRIC_MAX_PROVIDERS)
+        .optional(),
       sharedSoul: z.string().max(100_000).optional(),
       sharedMemory: z.string().max(100_000).optional(),
       sharedDefaults: SnapshotSharedDefaultsSchema.optional(),
@@ -181,6 +191,21 @@ export const PelagoCompanySnapshotSchema = lazyZodSchema(() =>
     .superRefine((snapshot, ctx) => {
       if (snapshot.departments) {
         validateDepartmentTreeInvariants(snapshot.departments, ctx)
+      }
+      if (snapshot.modelFabricProviders) {
+        const seen = new Set<string>()
+        for (let i = 0; i < snapshot.modelFabricProviders.length; i += 1) {
+          const id = snapshot.modelFabricProviders[i]!.id
+          if (seen.has(id)) {
+            ctx.addIssue({
+              code: 'custom',
+              path: ['modelFabricProviders', i, 'id'],
+              message: `Duplicate Model Fabric provider id "${id}".`
+            })
+            return
+          }
+          seen.add(id)
+        }
       }
     })
 )

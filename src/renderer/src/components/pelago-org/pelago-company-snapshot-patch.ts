@@ -1,11 +1,22 @@
 // Shared patch, topological sort, and add-before-forget memory sync primitives for `.pelago.json` import.
+import type { Translate } from '@/i18n/use-translate'
 import { parseBotMemoryFacts } from '../../../../shared/bot-memory-lines'
 import type {
   PelagoSnapshotDepartment,
   PelagoSnapshotImportMode,
+  PelagoSnapshotModelFabricProvider,
   PelagoSnapshotSharedDefaults
 } from '../../../../shared/ztc-bots/pelago-company-snapshot-schema'
 import type { ZtcSharedBotDefaults } from '../../../../shared/ztc-bots/ztc-shared-defaults-schema'
+import {
+  importPelagoModelOverrides,
+  savePelagoModelPolicy
+} from '@/components/settings/bots/ztc-shared/pelago-model-registry-client'
+import type {
+  PelagoModelClassificationOverride,
+  PelagoModelPolicy
+} from '../../../../shared/ztc-bots/pelago-model-registry-schema'
+import { upsertModelFabricProvider } from '@/components/settings/bots/ztc-shared/pelago-model-fabric-client'
 import {
   addZtcSharedMemory,
   forgetZtcSharedMemory
@@ -13,6 +24,11 @@ import {
 import type { PelagoOrgRpcTarget } from './pelago-org-client'
 
 export function isLegacySnapshotRpcError(err: unknown): boolean {
+  if (err && typeof err === 'object' && 'code' in err) {
+    if (err.code === 'method_not_found' || err.code === -32601) {
+      return true
+    }
+  }
   const msg = err instanceof Error ? err.message : String(err)
   return /method_not_found|unknown method|not implemented/i.test(msg)
 }
@@ -144,4 +160,133 @@ export async function applySharedMemoryImport(
     }
   }
   return factsAdded
+}
+
+/** Imports zero-key Model Fabric provider metadata placeholders, gracefully skipping legacy hosts. */
+export async function importSnapshotModelFabricProviders(
+  providers: readonly PelagoSnapshotModelFabricProvider[] | undefined,
+  liveProviderIds: ReadonlySet<string> | null,
+  mode: PelagoSnapshotImportMode,
+  target: PelagoOrgRpcTarget
+): Promise<{ applied: number; skippedLegacy: number }> {
+  if (!providers || providers.length === 0) {
+    return { applied: 0, skippedLegacy: 0 }
+  }
+  if (liveProviderIds === null) {
+    return { applied: 0, skippedLegacy: providers.length }
+  }
+  let applied = 0
+  let skippedLegacy = 0
+  for (const provider of providers) {
+    if (liveProviderIds.has(provider.id) && mode === 'merge') {
+      continue
+    }
+    const ok = await upsertModelFabricProvider(
+      {
+        id: provider.id,
+        label: provider.label,
+        presetId: provider.presetId,
+        protocol: provider.protocol,
+        baseUrl: provider.baseUrl,
+        authHeaderMode: provider.authHeaderMode,
+        enabled: provider.enabled,
+        models: provider.models,
+        failover: provider.failover,
+        allowPrivateNetwork:
+          mode === 'replace'
+            ? (provider.allowPrivateNetwork ?? false)
+            : provider.allowPrivateNetwork
+      },
+      target
+    ).then(
+      () => true,
+      (err: unknown) => {
+        if (isLegacySnapshotRpcError(err)) {
+          return false
+        }
+        throw err
+      }
+    )
+    if (ok) {
+      applied += 1
+    } else {
+      skippedLegacy += 1
+    }
+  }
+  return { applied, skippedLegacy }
+}
+
+/** Applies snapshot model overrides & company policy, skipping legacy hosts without `pelago.models.*`. */
+export async function importSnapshotModelRegistry(
+  incoming: {
+    modelCatalogOverrides?: PelagoModelClassificationOverride[]
+    companyModelPolicy?: PelagoModelPolicy | null
+  },
+  liveCatalog: { companyPolicy?: PelagoModelPolicy | null } | null,
+  mode: PelagoSnapshotImportMode,
+  target: PelagoOrgRpcTarget
+): Promise<void> {
+  if (liveCatalog === null) {
+    return
+  }
+  const ignoreLegacy = (err: unknown) => {
+    if (!isLegacySnapshotRpcError(err)) {
+      throw err
+    }
+  }
+  if (incoming.modelCatalogOverrides !== undefined) {
+    await importPelagoModelOverrides(
+      { mode, overrides: incoming.modelCatalogOverrides },
+      target
+    ).catch(ignoreLegacy)
+  }
+  const hasLivePolicy = Boolean(liveCatalog.companyPolicy)
+  if (incoming.companyModelPolicy !== undefined) {
+    const shouldWrite =
+      mode === 'replace'
+        ? incoming.companyModelPolicy !== null || hasLivePolicy
+        : incoming.companyModelPolicy !== null && !hasLivePolicy
+    if (shouldWrite) {
+      await savePelagoModelPolicy(
+        { scope: 'company', policy: incoming.companyModelPolicy },
+        target
+      ).catch(ignoreLegacy)
+    }
+  }
+}
+
+export function formatSnapshotImportedToast(
+  t: Translate,
+  summary: {
+    departmentsApplied: number
+    rulesApplied: number
+    factsAdded: number
+    providersApplied: number
+    providersSkippedLegacy: number
+  }
+): string {
+  const counts = {
+    depts: summary.departmentsApplied,
+    rules: summary.rulesApplied,
+    facts: summary.factsAdded
+  }
+  if (summary.providersApplied > 0) {
+    return t(
+      'pelago.snapshot.importedWithProvidersToast',
+      'Imported snapshot ({{depts}} departments, {{rules}} rules, {{facts}} shared facts, {{providers}} providers).',
+      { ...counts, providers: summary.providersApplied }
+    )
+  }
+  if (summary.providersSkippedLegacy > 0) {
+    return t(
+      'pelago.snapshot.importedWithLegacyProvidersToast',
+      'Imported snapshot ({{depts}} departments, {{rules}} rules, {{facts}} shared facts; {{providers}} providers skipped on older host).',
+      { ...counts, providers: summary.providersSkippedLegacy }
+    )
+  }
+  return t(
+    'pelago.snapshot.importedToast',
+    'Imported snapshot ({{depts}} departments, {{rules}} rules, {{facts}} shared facts).',
+    counts
+  )
 }

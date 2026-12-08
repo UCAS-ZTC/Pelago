@@ -142,8 +142,9 @@ export function formatBillingCompact(t: Translate, entry: PelagoModelCatalogEntr
   return t('ztc.modelRegistry.billing.apiShort', 'API')
 }
 
-export function modelRefKey(agent: string, model?: string): string {
-  return model ? `${agent}::${model}` : `${agent}::default`
+export function modelRefKey(agent: string, model?: string, providerId?: string): string {
+  const scope = providerId ? `${agent}@${providerId}` : agent
+  return model ? `${scope}::${model}` : `${scope}::default`
 }
 
 export function pelagoTierActiveClass(tier: PelagoModelTier): string {

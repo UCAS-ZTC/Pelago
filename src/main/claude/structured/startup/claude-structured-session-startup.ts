@@ -10,6 +10,7 @@ import type { AgentSessionAccountKind } from '../../../../shared/agent-session/f
 import type { StructuredAgentSessionProviderOpenResult } from '../../../native-chat/agent-session-wire/startup/structured-agent-session-provider-open-contract'
 import type { ClaudeStreamJsonConnection } from '../../claude-stream-json-connection'
 import { ClaudeSlashCommandCatalog } from '../../command-catalog/claude-slash-command-catalog'
+import { isSessionModelFabricManaged } from '../../../model-fabric/model-fabric-runtime-service'
 import {
   claudeAuthDiagnostic,
   claudeInitializationAuthError,
@@ -76,9 +77,11 @@ export async function readClaudeStartupFacts(input: {
   emit: (event: ClaudeStructuredSessionEvent) => void
 }): Promise<ClaudeInitializeFacts> {
   const control = input.connection.initializationResult().then((result) => {
-    const authError = claudeInitializationAuthError(result, input.account)
-    if (authError) {
-      throw authError
+    if (!isSessionModelFabricManaged(input.sessionId)) {
+      const authError = claudeInitializationAuthError(result, input.account)
+      if (authError) {
+        throw authError
+      }
     }
     return result
   })

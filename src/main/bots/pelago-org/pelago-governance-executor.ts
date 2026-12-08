@@ -194,6 +194,7 @@ export async function applyApprovedPelagoProposal(
       const saved = await runtime.bots.update(botId, {
         ...(parsedAgent !== undefined ? { agent: parsedAgent } : {}),
         ...(parsedLaunch !== undefined ? { launch: parsedLaunch } : {}),
+        ...(parsedAgent !== undefined || parsedLaunch !== undefined ? { modelFabric: null } : {}),
         ...(typeof payload.paused === 'boolean' ? { paused: payload.paused } : {}),
         ...(typeof payload.inheritSharedSoul === 'boolean'
           ? { inheritSharedSoul: payload.inheritSharedSoul }
@@ -222,7 +223,8 @@ export async function applyApprovedPelagoProposal(
           routingSource: 'user',
           routingReason: proposal.reason ?? undefined,
           preservePermissionMode: true,
-          syncGroups: true
+          syncGroups: true,
+          ...(prev.modelFabric ? { forceRestart: true } : {})
         }).catch(() => undefined)
       }
       if (typeof payload.soulText === 'string') {

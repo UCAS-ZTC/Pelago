@@ -27,6 +27,7 @@ import { BotLaunchSchema } from '../bots/bot-launch'
 import { BOT_OFFER_ALREADY_ANSWERED, BotOfferAnswerUpdateSchema } from '../bots/bot-offer-answers'
 import { OptionalBoolean, requiredString } from './rpc-param-primitives'
 import { ACCESS_REQUEST_TOKEN_PATTERN } from '../connector-bot-access-contract'
+import { ModelFabricSelectionSchema } from '../model-fabric/model-fabric-schemas'
 import { PelagoBotOrgSchema } from '../ztc-bots/pelago-org-schema'
 import { PelagoModelPolicySchema } from '../ztc-bots/pelago-model-registry-schema'
 
@@ -101,7 +102,9 @@ export const BotCreate = lazyZodSchema(() =>
       reply: z.string().max(BOT_IMPORT_REPLY_MAX).optional()
     }).optional(),
     /** Optional Pelago hierarchy assignment when creating a subordinate bot. */
-    org: PelagoBotOrgSchema.optional()
+    org: PelagoBotOrgSchema.optional(),
+    /** Optional Model Fabric BYOK provider/model selection (ownerOnly). */
+    modelFabric: ModelFabricSelectionSchema.optional()
   })
 )
 
@@ -166,6 +169,8 @@ export const BotUpdate = lazyZodSchema(() =>
         launchByAgent: z.partialRecord(z.enum(BOT_AGENTS), BotLaunchSchema.nullable()).optional(),
         /** Optional per-bot model toolbox & autonomous routing policy override (ownerOnly). */
         modelPolicy: PelagoModelPolicySchema.nullable().optional(),
+        /** Optional per-bot Model Fabric BYOK provider/model selection; null clears back to native CLI. */
+        modelFabric: ModelFabricSelectionSchema.nullable().optional(),
         notifications: BotNotificationsSchema.optional(),
         members: z.array(BotMemberSchema).max(BOT_MAX_MEMBERS).optional(),
         /** Takes one person off Who can ask, on the host, so a concurrent edit is kept. */

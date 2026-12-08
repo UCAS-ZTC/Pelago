@@ -13,7 +13,12 @@ import {
   SelectValue
 } from '@/components/ui/select'
 import { useTranslate } from '@/i18n/use-translate'
-import { updateBot } from '@/lib/bot-catalog'
+import { useConfirmBotAgentSwitch } from '@/components/bots/bot-home-chat-confirm'
+import { useBotAgentMenu } from '@/components/bots/use-bot-agent-choices'
+import { openBotChat, updateBot } from '@/lib/bot-catalog'
+import { useBotHostOffline } from '@/lib/bot-host-views'
+import { isAgentSessionProviderSwitchReleased } from '../../../../shared/agent-session/lifecycle/provider-switch/agent-session-provider-switch-release'
+import { isBotToolsOffAgent } from '../../../../shared/bots/pelago-bot-agent-capabilities'
 import { runWithFinally } from '@/lib/run-with-finally'
 import type { Bot } from '../../../../shared/bot-types'
 import { resolveEffectiveManager } from '../../../../shared/ztc-bots/pelago-department-manager-resolution'
@@ -28,6 +33,7 @@ import type { ResolvedPelagoOrgTerminology } from '../../../../shared/ztc-bots/p
 import { listSubtreeBotIds, normalizeBotOrg } from '../../../../shared/ztc-bots/pelago-org-tree'
 import { validateBotOrgAssignment } from '../../../../shared/ztc-bots/pelago-org-tree-validation'
 import { cleanBotAuthorityOverrides, PelagoOrgBotAuthorityList } from './PelagoOrgBotAuthorityList'
+import { PelagoBotModelFabricPicker } from '@/components/bots/PelagoBotModelFabricPicker'
 import { PelagoOrgBotInspectorHeader } from './PelagoOrgBotInspectorHeader'
 import { PelagoModelPolicyOverrideSection } from './PelagoModelPolicyOverrideSection'
 import {
@@ -61,6 +67,9 @@ export function PelagoOrgBotInspector({
   onClose: () => void
 }): React.JSX.Element {
   const t = useTranslate()
+  const menu = useBotAgentMenu(bot.hostId, true, bot.agent)
+  const hostOffline = useBotHostOffline(bot.hostId)
+  const confirmAgentSwitch = useConfirmBotAgentSwitch()
   const org = normalizeBotOrg(bot)
   const [role, setRole] = useState<PelagoOrgRole>(org.role)
   const [title, setTitle] = useState(org.title ?? '')
@@ -327,6 +336,35 @@ export function PelagoOrgBotInspector({
             onChange={(key, value) => setAuthority((prev) => ({ ...prev, [key]: value }))}
           />
         </form>
+        <PelagoBotModelFabricPicker
+          hostId={bot.hostId}
+          target={target}
+          agent={bot.agent}
+          installedAgents={menu.choices}
+          value={bot.modelFabric}
+          disabled={saving || hostOffline}
+          compact
+          onChange={({ agent: nextAgent, modelFabric }) =>
+            void runOp(async () => {
+              const switching = nextAgent !== bot.agent
+              const needConfirm =
+                switching &&
+                (!isAgentSessionProviderSwitchReleased() || isBotToolsOffAgent(nextAgent))
+              if (needConfirm && !(await confirmAgentSwitch(bot, nextAgent))) {
+                return
+              }
+              const updated = await updateBot(bot, {
+                ...(switching ? { agent: nextAgent } : {}),
+                modelFabric
+              })
+              if (switching && updated) {
+                await openBotChat(updated).catch(() => {})
+              }
+              toast.success(t('pelago.modelFabric.picker.saved', 'Employee model source updated.'))
+              await onChanged()
+            })
+          }
+        />
         <PelagoModelPolicyOverrideSection
           scope="bot"
           botId={bot.id}

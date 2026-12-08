@@ -1,3 +1,4 @@
+import { revokeHostModelFabricSpawnToken } from '../../../model-fabric/model-fabric-runtime-service'
 import { readForkMarker, withForkMarker } from '../publication/history/agent-session-fork-marker'
 import { refuse } from '../../../../shared/agent-session/failures/agent-session-wire-refusals'
 import {
@@ -227,6 +228,9 @@ export async function performAttach(
         newSession: !params.providerHandle
       }
       const spawnToken = reservedRecord?.lease.reservedSpawnToken
+      if (spawnToken) {
+        revokeHostModelFabricSpawnToken(sessionId, spawnToken)
+      }
       if (reservedRecord && spawnToken && !unsupportedReservationSettlementAttempted) {
         try {
           await store.settleFailedAcquisition({

@@ -123,6 +123,7 @@ export type {
 } from './acp-launch-invocation'
 import {
   resolveAcpLaunchUserOverrides,
+  resolveModelFabricAcpLaunchSpec,
   type AcpLaunchInvocation,
   type AcpLaunchInvocationDeps
 } from './acp-launch-invocation'
@@ -195,13 +196,16 @@ export function acpStructuredLaunchPart(
 ): StructuredAgentLaunchPartResolver<AcpStructuredLaunch> {
   return withAcpToolFreeFolder(deps, async (basis, identity) => {
     const { record } = basis
-    const movedHome = await homeBeforeFirstTurn(agentSpec, record, basis, deps.dataDirectory)
+    const byok = resolveModelFabricAcpLaunchSpec(agentSpec, basis)
+    const movedHome = byok.isolated
+      ? null
+      : await homeBeforeFirstTurn(agentSpec, record, basis, deps.dataDirectory)
     const accountHome = movedHome ?? record.accountHome
-    const invocation = await resolveAcpLaunchInvocation(agentSpec, accountHome, {
+    const invocation = await resolveAcpLaunchInvocation(byok.spec, accountHome, {
       chat: identity.sessionId,
       resolveEnvironment: basis.baseEnvironment,
       resolveLaunchEnv: () => basis.launchEnv(),
-      resolveCommandSettings: basis.commandSettings,
+      resolveCommandSettings: byok.resolveCommandSettings,
       refreshEnvironmentAfterMiss: basis.refreshAfterMissingProgram,
       resolveWorkingDirectory: basis.launchDirectory,
       ...(deps.resolveCommand ? { resolveCommand: deps.resolveCommand } : {}),

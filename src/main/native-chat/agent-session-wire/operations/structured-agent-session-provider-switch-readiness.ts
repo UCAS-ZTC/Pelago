@@ -90,11 +90,15 @@ export async function applySameProviderSwitchOptions(
   record: AgentSessionRecord,
   cleanOptions: Record<string, string> | undefined,
   replaceOptions: boolean,
-  now: number
+  now: number,
+  forceRestart = false
 ): Promise<AgentSessionSwitchProviderResult> {
   const hadPending = Boolean(record.pendingProviderSwitch)
   const nextOpts = cleanOptions ?? {}
-  if (replaceOptions && JSON.stringify(record.options ?? {}) !== JSON.stringify(nextOpts)) {
+  if (
+    replaceOptions &&
+    (forceRestart || JSON.stringify(record.options ?? {}) !== JSON.stringify(nextOpts))
+  ) {
     if (await sessionOwesWorkForProviderSwitch(context, sessionId, session)) {
       const pending: AgentSessionPendingProviderSwitch = {
         provider: record.provider,

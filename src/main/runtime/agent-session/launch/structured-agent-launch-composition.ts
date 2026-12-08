@@ -9,9 +9,7 @@ import {
 import type { AgentSessionJournalIdentity } from '../../../../shared/agent-session/journal/agent-session-journal-identity'
 import type { AgentChatPermissionChoice } from '../../../../shared/agent-launch/permissions/agent-chat-permission-mode'
 import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-record'
-import { isNativeLocalLocation } from '../../../../shared/execution-host/execution-host'
 import type { StructuredAgentDefinition } from '../../../native-chat/agent-session-wire/providers/structured-agent-definition'
-import { agentDrivesSession } from '../../../native-chat/agent-session-wire/providers/structured-agent-session-provider-support'
 import type { StructuredAgentCommandSettings } from '../../../native-chat/agent-launch/structured-agent-command-resolution'
 import {
   createNativeChatVisualsDelivery,
@@ -19,20 +17,24 @@ import {
   type PrepareNativeChatVisuals
 } from '../../../native-chat/conversation-files/native-chat-visuals-delivery'
 import { resolveAgentSessionLaunchDirectory } from './agent-session-launch-directory'
-import type { AgentSessionRecordStore } from '../records/agent-session-record-store'
+import {
+  admitStructuredLaunchRecord as admittedRecord,
+  type StructuredLaunchAdmissionStore
+} from './structured-agent-launch-admission'
 import type { StructuredAgentAdapterContext } from '../installation/structured-agent-runtime-registration-types'
 import {
   sealStructuredSessionChildAsync,
   STRUCTURED_CHILD_ENV_TO_DELETE
 } from '../environment/structured-session-child-env'
 import { type LinkedSkills, NO_LINKED_SKILLS } from '../../../native-chat/native-chat-skill-roots'
+import {
+  runWithModelFabricOverlay,
+  type SessionModelFabricLaunchEnv
+} from '../../../model-fabric/model-fabric-harness-env'
 
 /** Where a launch's shared inputs come from. */
 export type StructuredAgentLaunchSources = {
-  store: Pick<
-    AgentSessionRecordStore,
-    'selectWritableRecord' | 'requireWritableRecord' | 'pinLaunchDirectory'
-  >
+  store: StructuredLaunchAdmissionStore
   resolveWorkspacePath: (workspaceId: string) => Promise<string>
   resolveBaseEnvironment: () => Promise<Record<string, string>>
   /** The base environment with the user's overlay for `agent` laid over it. */
@@ -57,6 +59,13 @@ export type StructuredAgentLaunchSources = {
   readOnlySession?: (sessionId: string) => ReadOnlySessionMode | null
   /** Work every launch of this session waits for, read-only ones too; a rejection stops the launch. */
   prepareLaunch?: (record: AgentSessionRecord, launchDirectory: string) => Promise<void>
+  /** Optional per-session Model Fabric loopback env overlay applied right before child sealing. */
+  resolveSessionModelFabricEnv?: (
+    record: AgentSessionRecord,
+    spawnToken?: string
+  ) => Promise<SessionModelFabricLaunchEnv | null>
+  /** Pure pre-seal check for Model Fabric sessions (sets CLI auth flags without minting a token). */
+  isSessionModelFabricEnabled?: (record: AgentSessionRecord) => boolean
   /** The MCP servers Orca adds to the session: a bot's own, and the host's list; absent adds none. */
   resolveToolServers?: (
     record: AgentSessionRecord,
@@ -102,6 +111,8 @@ export type StructuredAgentLaunchBasis = {
   /** The run needs no tools (`toolFreeSession`): it gets no skills either, and a part that can't
    *  turn tools off refuses every request and stops the run at its first tool call. */
   toolFree: boolean
+  /** True when Model Fabric will supply a loopback endpoint/token for this session launch. */
+  modelFabricManaged?: boolean
 }
 
 export type StructuredLaunchRequest = {
@@ -154,35 +165,6 @@ export type StructuredAgentLaunchReader<L> = (
 function once<A extends unknown[], T>(read: (...args: A) => T): (...args: A) => T {
   let result: { value: T } | null = null
   return (...args) => (result ??= { value: read(...args) }).value
-}
-
-function admittedRecord(
-  definition: StructuredAgentDefinition,
-  store: StructuredAgentLaunchSources['store'],
-  sessionId: string
-): AgentSessionRecord {
-  if (store.selectWritableRecord(sessionId).kind === 'missing') {
-    throw new Error(`no durable agent-session record for ${sessionId}`)
-  }
-  const record = store.requireWritableRecord(sessionId)
-  if (record.provider !== definition.agent) {
-    throw new Error(`session ${sessionId} is a ${record.provider} session`)
-  }
-  const { location } = record
-  // A session pinned elsewhere belongs to that host; local launch would create a second provider-session writer.
-  if (!isNativeLocalLocation(location)) {
-    throw new Error(
-      `${definition.agent} structured sessions run on the local host, not ${location.executionHostId}`
-    )
-  }
-  const agents = { definition: (agent: string) => (agent === definition.agent ? definition : null) }
-  if (!agentDrivesSession(agents, record)) {
-    const pin = definition.accountHomeVariable ?? definition.accountLocatorKind
-    throw new Error(
-      `session ${sessionId}'s account home or handles are not ${definition.agent}'s: its sessions pin ${pin} and hold ${definition.handleTransport} handles`
-    )
-  }
-  return record
 }
 
 async function composedPart<L>(
@@ -265,7 +247,8 @@ async function composedPart<L>(
     // Ask, whatever the chat chose: the agent's part answers its asks from the read-only allow-list.
     ...(readOnly ? { permissionMode: 'ask' as const } : permissionMode ? { permissionMode } : {}),
     readOnly,
-    toolFree
+    toolFree,
+    modelFabricManaged: !read && sources.isSessionModelFabricEnabled?.(record) === true
   }
   // A launch that resolves no tools leaves no earlier launch's pin behind.
   pin(null)
@@ -287,21 +270,33 @@ export function composeStructuredLaunch<L>(
   return async ({ identity, spawnToken, permissionMode }) => {
     const { launch, cwd, env, inheritedEnvToDelete, cliRuntimeCommand, commandEnv } =
       await composedPart(definition, sources, part, identity, permissionMode, spawnToken)
-    const child = await sealStructuredSessionChildAsync({
-      sessionId: identity.sessionId,
-      spawnToken,
+    const resolveFabric = sources.resolveSessionModelFabricEnv
+    return runWithModelFabricOverlay(
       env,
       inheritedEnvToDelete,
-      ...(cliRuntimeCommand ? { cliRuntimeCommand } : {})
-    })
-    admittedRecord(definition, sources.store, identity.sessionId)
-    return {
-      ...launch,
-      cwd,
-      env: child.env,
-      envToDelete: child.envToDelete,
-      commandEnv: { ...commandEnv, ...child.commandEnv }
-    }
+      resolveFabric
+        ? () =>
+            resolveFabric(admittedRecord(definition, sources.store, identity.sessionId), spawnToken)
+        : undefined,
+      async (merged, managed) => {
+        const child = await sealStructuredSessionChildAsync({
+          sessionId: identity.sessionId,
+          spawnToken,
+          env: merged.env,
+          inheritedEnvToDelete: merged.inheritedEnvToDelete,
+          ...(cliRuntimeCommand ? { cliRuntimeCommand } : {})
+        })
+        admittedRecord(definition, sources.store, identity.sessionId)
+        return {
+          ...launch,
+          ...(managed ? { appBoundGrants: true as const } : {}),
+          cwd,
+          env: child.env,
+          envToDelete: child.envToDelete,
+          commandEnv: { ...commandEnv, ...child.commandEnv }
+        }
+      }
+    )
   }
 }
 
@@ -347,6 +342,12 @@ export function structuredAgentLaunchSources(
       ? { resolveToolServers: deps.resolveSessionToolServers }
       : {}),
     ...(deps.prepareSessionLaunch ? { prepareLaunch: deps.prepareSessionLaunch } : {}),
+    ...(deps.resolveSessionModelFabricEnv
+      ? { resolveSessionModelFabricEnv: deps.resolveSessionModelFabricEnv }
+      : {}),
+    ...(deps.isSessionModelFabricEnabled
+      ? { isSessionModelFabricEnabled: deps.isSessionModelFabricEnabled }
+      : {}),
     ...(deps.resolveSessionLinkedSkills
       ? { resolveLinkedSkills: deps.resolveSessionLinkedSkills }
       : {}),

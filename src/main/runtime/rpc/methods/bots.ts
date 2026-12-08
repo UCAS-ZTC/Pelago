@@ -63,6 +63,7 @@ async function updateBot(params: BotUpdateParams, context: RpcContext) {
     launch:
       u.launch !== undefined ||
       (u.launchByAgent !== undefined && Object.hasOwn(u.launchByAgent, bot.agent)),
+    modelFabric: u.modelFabric !== undefined,
     inheritSharedSkills: u.inheritSharedSkills !== undefined
   })
   if (params.updates.paused === true) {

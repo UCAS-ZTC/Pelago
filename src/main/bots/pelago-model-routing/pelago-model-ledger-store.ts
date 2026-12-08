@@ -61,6 +61,13 @@ export class PelagoModelLedgerStore {
       db.pragma('busy_timeout = 5000')
       db.pragma('journal_mode = WAL')
       db.exec(MODEL_LEDGER_SCHEMA_SQL)
+      try {
+        db.exec(
+          'ALTER TABLE pelago_model_usage_events ADD COLUMN cache_creation_tokens INTEGER NOT NULL DEFAULT 0'
+        )
+      } catch {
+        // Column already exists on fresh or previously migrated databases.
+      }
       if (path !== ':memory:') {
         hardenSqliteDatabaseFiles(path)
       }
@@ -187,8 +194,8 @@ export class PelagoModelLedgerStore {
       .prepare(
         `INSERT OR IGNORE INTO pelago_model_usage_events
          (id, bot_id, dept_id, session_id, agent, model, tier, billing_kind, quota_weight,
-          input_tokens, output_tokens, cache_read_tokens, cost_usd, cost_basis, routing_source, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          input_tokens, output_tokens, cache_read_tokens, cache_creation_tokens, cost_usd, cost_basis, routing_source, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         event.id.slice(0, 200),
@@ -203,6 +210,7 @@ export class PelagoModelLedgerStore {
         safeNonNegInt(event.inputTokens),
         safeNonNegInt(event.outputTokens),
         safeNonNegInt(event.cacheReadTokens),
+        safeNonNegInt(event.cacheCreationTokens),
         safeNonNegNumber(event.costUsd),
         event.costBasis,
         event.routingSource.slice(0, 48),

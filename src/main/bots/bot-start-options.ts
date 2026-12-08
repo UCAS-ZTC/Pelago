@@ -14,10 +14,18 @@ type LaunchSettings = Parameters<typeof explicitStructuredLaunchSeedOptions>[0]
  */
 export function botStartOptions(
   settings: () => LaunchSettings,
-  bot: Pick<Bot, 'agent' | 'launch'>,
+  bot: Pick<Bot, 'agent' | 'launch' | 'modelFabric'>,
   background: boolean
 ): Record<string, string> {
   const own = botLaunchSeedOptions(bot.launch)
+  if (bot.modelFabric) {
+    // Let Model Fabric's loopback gateway rewrite the model ID instead of leaking stale native seeds.
+    if (!own) {
+      return {}
+    }
+    const { model: _staleModel, ...rest } = own
+    return rest
+  }
   if (!background || own?.model) {
     return own ?? {}
   }

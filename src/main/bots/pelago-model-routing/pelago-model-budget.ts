@@ -114,11 +114,16 @@ function measuredPricingFor(agent: BotAgent, modelId: string): PelagoModelPricin
 export function computeUsageEventCost(input: {
   agent: BotAgent
   model?: string
+  overrideLookupModel?: string
   tierOverride?: PelagoRoutableTier
+  billingKindOverride?: PelagoBillingKind
+  isModelFabric?: boolean
   overrides: readonly PelagoModelClassificationOverride[]
   inputTokens: number
   outputTokens: number
   cacheReadTokens?: number
+  cacheCreationTokens?: number
+  cacheCreationMultiplier?: number
   reportedCostUsd?: number
   /** True when token counts came from char-length heuristics rather than API telemetry. */
   tokensEstimated?: boolean
@@ -129,14 +134,18 @@ export function computeUsageEventCost(input: {
   costUsd: number
   costBasis: PelagoCostBasis
 } {
-  const modelId = input.model?.trim() || 'default'
+  const modelId = input.overrideLookupModel?.trim() || input.model?.trim() || 'default'
   const cls = resolveModelClassification(input.agent, modelId, input.overrides)
+  const billingKind: PelagoBillingKind = input.billingKindOverride ?? cls.billingKind
   const tier: PelagoRoutableTier =
     input.tierOverride ?? (cls.tier === 'excluded' ? 'balanced' : cls.tier)
   const useTierFallback = !input.model?.trim() && input.tierOverride !== undefined
-  const quotaWeight = useTierFallback
-    ? defaultQuotaWeightForTier(tier, cls.billingKind)
-    : cls.quotaWeight
+  const quotaWeight =
+    billingKind === 'local'
+      ? 0
+      : billingKind !== cls.billingKind || useTierFallback
+        ? defaultQuotaWeightForTier(tier, billingKind)
+        : cls.quotaWeight
 
   if (
     typeof input.reportedCostUsd === 'number' &&
@@ -145,13 +154,13 @@ export function computeUsageEventCost(input: {
   ) {
     return {
       tier,
-      billingKind: cls.billingKind,
+      billingKind,
       quotaWeight,
       costUsd: input.reportedCostUsd,
-      costBasis: cls.billingKind === 'local' && input.reportedCostUsd === 0 ? 'free' : 'measured'
+      costBasis: billingKind === 'local' && input.reportedCostUsd === 0 ? 'free' : 'measured'
     }
   }
-  if (cls.billingKind === 'local') {
+  if (billingKind === 'local') {
     return { tier, billingKind: 'local', quotaWeight: 0, costUsd: 0, costBasis: 'free' }
   }
   const inTok = Math.max(0, Number.isFinite(input.inputTokens) ? input.inputTokens : 0)
@@ -160,17 +169,26 @@ export function computeUsageEventCost(input: {
     0,
     Number.isFinite(input.cacheReadTokens) ? (input.cacheReadTokens ?? 0) : 0
   )
+  const cacheCreateTok = Math.max(
+    0,
+    Number.isFinite(input.cacheCreationTokens) ? (input.cacheCreationTokens ?? 0) : 0
+  )
+  const cacheCreateMult =
+    typeof input.cacheCreationMultiplier === 'number' &&
+    Number.isFinite(input.cacheCreationMultiplier) &&
+    input.cacheCreationMultiplier > 0
+      ? input.cacheCreationMultiplier
+      : 1
   const measured =
-    !useTierFallback && cls.pricingSource !== 'user'
+    !input.isModelFabric && !useTierFallback && cls.pricingSource !== 'user'
       ? measuredPricingFor(input.agent, modelId)
       : undefined
   const pricing =
-    measured ??
-    (useTierFallback ? defaultEstimatedPricing(tier, cls.billingKind).pricing : cls.pricing)
+    measured ?? (useTierFallback ? defaultEstimatedPricing(tier, billingKind).pricing : cls.pricing)
   if (!pricing) {
     return {
       tier,
-      billingKind: cls.billingKind,
+      billingKind,
       quotaWeight,
       costUsd: 0,
       costBasis: 'estimated'
@@ -179,10 +197,11 @@ export function computeUsageEventCost(input: {
   const usd =
     (inTok / 1_000_000) * pricing.inputPer1MUsd +
     (outTok / 1_000_000) * pricing.outputPer1MUsd +
-    (cacheTok / 1_000_000) * (pricing.cacheReadPer1MUsd ?? pricing.inputPer1MUsd * 0.2)
+    (cacheTok / 1_000_000) * (pricing.cacheReadPer1MUsd ?? pricing.inputPer1MUsd * 0.2) +
+    (cacheCreateTok / 1_000_000) * pricing.inputPer1MUsd * cacheCreateMult
   return {
     tier,
-    billingKind: cls.billingKind,
+    billingKind,
     quotaWeight,
     costUsd: Math.round(usd * 100_000) / 100_000,
     costBasis: measured && !input.tokensEstimated ? 'measured' : 'estimated'

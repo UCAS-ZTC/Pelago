@@ -13,12 +13,32 @@ export type ProviderProcessLaunch = {
 
 export function resolveProviderChildEnv(
   launch: Pick<ProviderProcessLaunch, 'env' | 'envToDelete'>,
-  baseEnv: NodeJS.ProcessEnv
+  baseEnv: NodeJS.ProcessEnv,
+  platform: NodeJS.Platform = process.platform
 ): NodeJS.ProcessEnv {
-  const childEnv: NodeJS.ProcessEnv = { ...baseEnv, ...launch.env }
+  const childEnv: NodeJS.ProcessEnv = { ...baseEnv }
+  if (platform === 'win32' && launch.env) {
+    const shadowed = new Set(Object.keys(launch.env).map((k) => k.toUpperCase()))
+    for (const existingKey of Object.keys(childEnv)) {
+      if (shadowed.has(existingKey.toUpperCase())) {
+        delete childEnv[existingKey]
+      }
+    }
+  }
+  Object.assign(childEnv, launch.env)
   removeAppImageRuntimeEnv(childEnv)
-  for (const key of launch.envToDelete ?? []) {
-    delete childEnv[key]
+  const toDelete = launch.envToDelete ?? []
+  if (platform === 'win32' && toDelete.length > 0) {
+    const delSet = new Set(toDelete.map((k) => k.toUpperCase()))
+    for (const existingKey of Object.keys(childEnv)) {
+      if (delSet.has(existingKey.toUpperCase())) {
+        delete childEnv[existingKey]
+      }
+    }
+  } else {
+    for (const key of toDelete) {
+      delete childEnv[key]
+    }
   }
   return childEnv
 }

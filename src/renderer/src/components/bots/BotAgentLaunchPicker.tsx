@@ -23,12 +23,15 @@ import {
 import { isBotAgent, type BotAgent } from '../../../../shared/bot-types'
 import { keptSetupCatalog } from '../../../../shared/agent-launch/picker/agent-launch-kept-setup-catalog'
 import { botLaunchFromChoices, type BotLaunch } from '../../../../shared/bots/bot-launch'
+import { getHarnessByokCapability } from '../../../../shared/model-fabric/model-fabric-harness-capabilities'
+import type { ModelFabricSelection } from '../../../../shared/model-fabric/model-fabric-schemas'
 import type { BotPermissionIntent } from './use-bot-agent-setup'
 
 export type BotAgentSetup = {
   agent: BotAgent
   launch?: BotLaunch
   permissionMode?: AgentChatPermissionMode
+  modelFabric?: ModelFabricSelection
 }
 
 type Projection = { signature: string; entry: AgentPickerEntry; draft: AgentPickerDraft }
@@ -230,14 +233,20 @@ export function BotAgentLaunchPicker({
         return
       }
       if (draft) {
-        onChange(botAgentSetupFromDraft(agent, draft), permissionPicked)
+        const next = botAgentSetupFromDraft(agent, draft)
+        const keepFabric =
+          value.modelFabric !== undefined &&
+          next.launch?.model === undefined &&
+          getHarnessByokCapability(agent).byokMode === 'managed' &&
+          agent === value.agent
+        onChange(keepFabric ? { ...next, modelFabric: value.modelFabric } : next, permissionPicked)
       } else if (agent !== value.agent) {
         // Another agent's row: its own defaults, and the bot's permission where it offers it.
         const permissionMode = permissionOn(agent, carried)
         onChange({ agent, ...(permissionMode ? { permissionMode } : {}) })
       }
     },
-    [onChange, value.agent, carried]
+    [onChange, value.agent, value.modelFabric, carried]
   )
   const resetLabel = t('bots.new.useChatDefaults', 'Use chat defaults')
   const defaults =
@@ -291,7 +300,7 @@ export function BotAgentLaunchPicker({
             : undefined
         }
       />
-      {showChatDefaultHint && !inherit && !value.launch?.model ? (
+      {showChatDefaultHint && !inherit && !value.launch?.model && !value.modelFabric ? (
         // Without its own model the picker shows the owner's chat default, which the bot didn't choose.
         <p className="text-xs text-muted-foreground">
           {t(

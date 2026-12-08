@@ -1177,7 +1177,9 @@
     "common": {
       "cancel": "Cancel",
       "dismiss": "Dismiss",
-      "close": "Close"
+      "close": "Close",
+      "save": "Save",
+      "retry": "Retry"
     },
     "finops": {
       "basis": {
@@ -1752,7 +1754,206 @@
       "sectionTitle": "Redacted Company Snapshot (.pelago.json)",
       "settingsGroupDesc": "Back up or migrate redacted local host company configurations (.pelago.json) without keys, tokens, or private chat history. For remote servers, open Org Chart → Governance.",
       "settingsGroupTitle": "Company Snapshot",
-      "skippedLegacyRulesToast": "Skipped {{count}} incompatible legacy event rule(s) during export."
+      "skippedLegacyRulesToast": "Skipped {{count}} incompatible legacy event rule(s) during export.",
+      "diffProviders": "Providers: +{{add}} / ~{{update}}",
+      "providersMissingKeysWarn": "{{count}} imported provider(s) require API keys after import (zero keys are stored in snapshots).",
+      "providersLegacySkipHint": "Target host does not support Model Fabric yet — custom providers in this snapshot will be skipped.",
+      "importedWithProvidersToast": "Imported snapshot ({{depts}} departments, {{rules}} rules, {{facts}} shared facts, {{providers}} providers).",
+      "importedWithLegacyProvidersToast": "Imported snapshot ({{depts}} departments, {{rules}} rules, {{facts}} shared facts; {{providers}} providers skipped on older host)."
+    },
+    "modelFabric": {
+      "title": "Custom Providers & Local Magpie (Model Fabric)",
+      "desc": "Custom endpoints & encrypted multi-key pool with lazy loopback protocol bridging (Anthropic ↔ OpenAI Chat) and reported token ledger.",
+      "detectMagpieBtn": "Detect Magpie",
+      "addProviderBtn": "Add provider",
+      "loadFailed": "Failed to load custom providers.",
+      "loading": "Loading custom providers…",
+      "empty": "No custom providers configured. Connect a local Magpie gateway (127.0.0.1:3425) or add your own API key.",
+      "upgradeRequired": "This remote host needs Pelago v0.1.0 or newer to manage custom BYOK providers and local Magpie gateways.",
+      "backupRecovered": "Provider configuration was automatically restored from its last-good backup after a torn write.",
+      "toggleAria": "Enable {{label}}",
+      "syncShortBtn": "Sync",
+      "configureBtn": "Configure",
+      "gateway": {
+        "active": "Loopback active (127.0.0.1)",
+        "standby": "Standby · 0 ports bound"
+      },
+      "stats": {
+        "enabled": "{{enabled}}/{{total}} providers enabled",
+        "inUse": "{{count}} employee(s) routed"
+      },
+      "state": {
+        "enabled": "Enabled",
+        "disabled": "Disabled"
+      },
+      "badge": {
+        "local": "Local",
+        "keyRequired": "Key required",
+        "inUse": "{{count}} in use"
+      },
+      "protocol": {
+        "openaiChat": "OpenAI Chat",
+        "anthropic": "Anthropic Messages",
+        "openaiResponses": "OpenAI Responses",
+        "gemini": "Gemini"
+      },
+      "auth": {
+        "auto": "Auto (detect header)",
+        "bearer": "Authorization: Bearer",
+        "xApiKey": "x-api-key",
+        "xGoogApiKey": "x-goog-api-key",
+        "none": "None (no API key)"
+      },
+      "vault": {
+        "sealed": "OS Keyring Encrypted",
+        "plaintext": "Local File (Unsealed)",
+        "empty": "Vault Empty"
+      },
+      "field": {
+        "label": "Name",
+        "protocol": "Wire Protocol",
+        "baseUrl": "Base URL",
+        "normalizedHint": "Normalized → {{url}}",
+        "authMode": "Auth Header",
+        "apiKeyOptionalNow": "API Key (encrypted)",
+        "apiKeyOptional": "Token (optional)",
+        "cooldownSec": "Cooldown (s)",
+        "maxAttempts": "Max attempts",
+        "allowPrivate": "Allow private LAN addresses",
+        "allowPrivateHint": "Enable only for self-hosted RFC1918/Tailscale gateways. Cloud IMDS stays blocked."
+      },
+      "magpie": {
+        "port": "Port",
+        "probeBtn": "Detect & scan /v1/models",
+        "found": "Connected ({{ms}} ms) · {{models}} models ({{groups}} route groups)",
+        "notFound": "Local Magpie not responding on this port. You can still save and sync later.",
+        "readOnlyHint": "Read-only HTTP bridge: Pelago never modifies Magpie config or manages its process.",
+        "detectFailed": "Detection failed."
+      },
+      "add": {
+        "title": "Add Model Provider",
+        "desc": "Connect a local Magpie gateway or add an encrypted BYOK endpoint.",
+        "submitBtn": "Add provider",
+        "createdToast": "Provider \"{{label}}\" added.",
+        "createFailed": "Could not add provider."
+      },
+      "sheet": {
+        "endpointTitle": "Endpoint & Failover",
+        "saved": "Provider settings saved.",
+        "saveFailed": "Could not save provider settings.",
+        "testBtn": "Test connection",
+        "syncBtn": "Sync /v1/models",
+        "saveBeforeProbe": "Save endpoint changes before testing or syncing with stored keys.",
+        "probeOk": "Connected in {{ms}} ms ({{count}} models).",
+        "probeFail": "Connection test failed.",
+        "probeSummary": "HTTP {{code}} · {{ms}} ms · {{count}} models discovered",
+        "syncOk": "Synced {{count}} model(s) from endpoint.",
+        "syncFail": "Model sync failed.",
+        "deleteTitle": "Remove provider",
+        "deleteInUseWarn": "Currently assigned to {{count}} employee(s). Active gateway tokens will be revoked.",
+        "deleteHint": "Permanently removes this endpoint and its encrypted API keys.",
+        "deleteBtn": "Delete",
+        "confirmDeleteBtn": "Confirm delete",
+        "deleted": "Provider removed.",
+        "deleteFailed": "Could not delete provider."
+      },
+      "keys": {
+        "title": "API Keys (Order Failover)",
+        "optionalHint": "Auth mode is set to None. Add a token only if your local endpoint requires one.",
+        "failoverHint": "Tried top-to-bottom. On 429/5xx before the first byte, the next enabled key takes over automatically.",
+        "empty": "No API keys stored yet.",
+        "toggleAria": "Toggle key {{label}}",
+        "moveUp": "Move key up",
+        "moveDown": "Move key down",
+        "replaceBtn": "Rotate",
+        "confirmDelete": "Delete",
+        "removeAria": "Remove key",
+        "newSecretPlaceholder": "Paste replacement API key",
+        "labelField": "Key label",
+        "labelPlaceholder": "Label (e.g. Primary)",
+        "secretField": "API key",
+        "secretPlaceholder": "sk-... (encrypted at rest)",
+        "addBtn": "Add key",
+        "added": "API key encrypted and added.",
+        "rotated": "API key rotated.",
+        "removed": "API key removed.",
+        "actionFailed": "Could not update API key.",
+        "defaultPrimaryLabel": "Primary",
+        "defaultNumberedLabel": "Key #{{index}}",
+        "rotateInputAria": "Replacement API key for {{label}}"
+      },
+      "models": {
+        "title": "Models & Pricing",
+        "routeGroupCount": "{{count}} route groups",
+        "routeGroupBadge": "Route group",
+        "countShort": "{{count}} models",
+        "groupShort": "{{count}} groups",
+        "saveBtn": "Save models",
+        "saved": "Model list saved.",
+        "saveFailed": "Could not save model list.",
+        "addPlaceholder": "Add model ID (e.g. deepseek-chat)",
+        "addBtn": "Add",
+        "filterPlaceholder": "Filter…",
+        "empty": "No models yet. Click Sync /v1/models above or add a model ID manually.",
+        "noMatch": "No models match your filter.",
+        "limitReached": "Maximum model count ({{max}}) reached.",
+        "duplicate": "Model ID already exists.",
+        "tierAuto": "Auto tier",
+        "priceBtn": "Price",
+        "removeAria": "Remove model",
+        "pricingCnyUnit": "CNY ¥ / 1M tokens (stored as USD)",
+        "pricingUsdUnit": "USD $ / 1M tokens",
+        "fxRateAria": "USD to CNY rate",
+        "inputPrice": "Input",
+        "outputPrice": "Output",
+        "cachePrice": "Cache read",
+        "applyPrice": "Apply",
+        "addInputAria": "New model ID",
+        "filterInputAria": "Filter models",
+        "tierSelectAria": "Tier for {{model}}",
+        "invalidPrice": "Enter valid non-negative prices (0 to 10,000 USD per 1M tokens).",
+        "currencyCnyToUsd": "CNY → USD",
+        "currencyUsd": "USD",
+        "usdApprox": "≈ ${{in}} / ${{out}} USD"
+      },
+      "picker": {
+        "title": "Model Source (BYOK / Magpie)",
+        "nativeBadge": "Native CLI",
+        "nativeOption": "Use native CLI model (default)",
+        "customModelId": "Enter custom model ID…",
+        "saved": "Employee model source updated.",
+        "warnMissing": "Selected provider was deleted. Pick another model or revert to Native CLI.",
+        "warnDisabled": "Selected provider is disabled in Model Fabric.",
+        "warnNoKey": "Selected provider has no active API keys. Add a key in Shared Brain → Model Routing.",
+        "harnessTitle": "Execution Harness",
+        "incompatibleShort": "incompatible",
+        "nativeOnly": "Native only",
+        "v011Note": "This harness cannot bridge \"{{proto}}\" in v0.1.0 (full 4-dialect cross-protocol translation arrives in v0.1.1). Choose a compatible harness below.",
+        "manualModelAria": "Custom model ID"
+      },
+      "toggleFailed": "Failed to toggle provider.",
+      "validation": {
+        "urlControlChars": "Base URL cannot contain control characters.",
+        "urlRequired": "Base URL is required.",
+        "urlTooLong": "Base URL exceeds maximum length.",
+        "urlInvalid": "Base URL must be a valid http:// or https:// URL.",
+        "urlScheme": "Only http:// and https:// base URLs are supported.",
+        "urlCredentials": "Base URL must not contain embedded credentials.",
+        "urlQueryOrFragment": "Base URL must not include query parameters or fragments.",
+        "urlForbiddenHost": "Base URL hostname is not permitted.",
+        "keyControlChars": "API key cannot contain control characters or newlines.",
+        "keyEmpty": "API key cannot be empty.",
+        "keyWhitespace": "API key cannot contain whitespace.",
+        "keyTooLong": "API key exceeds maximum length."
+      },
+      "preset": {
+        "magpie-local": "Magpie (Local)",
+        "dashscope": "Alibaba Qwen (DashScope)",
+        "zhipu": "Zhipu GLM",
+        "moonshot": "Moonshot Kimi",
+        "volcengine": "Volcengine Ark",
+        "custom": "Custom Endpoint"
+      }
     }
   },
   "crashReport": {

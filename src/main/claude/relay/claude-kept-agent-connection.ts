@@ -1,4 +1,5 @@
 import { finished } from 'node:stream/promises'
+import { isModelFabricLaunchEnv } from '../../model-fabric/model-fabric-harness-env'
 import type { StructuredAgentSessionEventSink } from '../../native-chat/agent-session-wire/journal-ingress/structured-agent-session-event-sink'
 import {
   openClaudeStreamJsonConnection,
@@ -113,10 +114,16 @@ export function claudeChatConnectionOpener(
   if (appBoundGrants) {
     traceRelayFallback('its tools are bound to this app')
   }
-  return async (launch, handlers) =>
+  return async (launch, handlers) => {
+    if (isModelFabricLaunchEnv(launch.env)) {
+      return open(launch, handlers)
+    }
     // A kept agent is reattached whatever this launch's grants: it carries the ones it started with.
-    (await openKeptClaudeAgentConnection(chatKey, launch, handlers, appBoundGrants)) ??
-    open(appBoundGrants ? launch : { ...launch, relayChatKey: chatKey }, handlers)
+    return (
+      (await openKeptClaudeAgentConnection(chatKey, launch, handlers, appBoundGrants)) ??
+      open(appBoundGrants ? launch : { ...launch, relayChatKey: chatKey }, handlers)
+    )
+  }
 }
 
 /** The agent had already ended, or the daemon answered with a refusal; a lost reply proves nothing. */

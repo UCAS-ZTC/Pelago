@@ -195,14 +195,15 @@ export const PELAGO_MODEL_BOT_ACTION_METHODS = [
           })
           return { ok: true as const, scope, pendingApproval: true as const, proposal, decision }
         }
-        const previous = bot
         const updated = await context.runtime.bots.update(bot.id, {
           agent: decision.agent,
-          launch: launch ?? null
+          launch: launch ?? null,
+          modelFabric: null
         })
-        await syncBotAfterOwnerModelUpdate(context.runtime, previous, updated, {
+        await syncBotAfterOwnerModelUpdate(context.runtime, bot, updated, {
           agent: true,
-          launch: true
+          launch: true,
+          modelFabric: true
         })
         await context.runtime.pelagoOrg
           .recordAudit({
@@ -215,7 +216,7 @@ export const PELAGO_MODEL_BOT_ACTION_METHODS = [
             targetId: bot.id,
             summary: `Switched default model of ${bot.name} to ${decision.agent}${decision.model ? ` (${decision.model})` : ''}`,
             reason: params.reason,
-            beforeJson: JSON.stringify({ agent: previous.agent, launch: previous.launch ?? null }),
+            beforeJson: JSON.stringify({ agent: bot.agent, launch: bot.launch ?? null }),
             afterJson: JSON.stringify({ agent: updated.agent, launch: updated.launch ?? null })
           })
           .catch(() => undefined)

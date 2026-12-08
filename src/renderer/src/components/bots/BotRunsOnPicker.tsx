@@ -23,6 +23,7 @@ import type { BotPermissionIntent } from './use-bot-agent-setup'
 import { useWslHostDistro } from '@/components/wsl-host-mark/WslHostMark'
 import { BotWslSetupCard } from './BotWslSetupCard'
 import { BotWslNoAgentHint } from './BotWslNoAgentHint'
+import { PelagoBotModelFabricPicker } from './PelagoBotModelFabricPicker'
 import { PelagoNewBotInheritanceBanner } from './PelagoNewBotInheritanceBanner'
 
 function computerErrorLabel(blocked: BotCreateHostBlock, updatable: boolean, t: Translate): string {
@@ -225,6 +226,24 @@ export function BotRunsOnPicker({
       />
       {wslNoAgent && wslDistro && host.environmentId ? (
         <BotWslNoAgentHint distro={wslDistro} environmentId={host.environmentId} />
+      ) : null}
+      {!host.blocked && keptPermission === undefined ? (
+        <PelagoBotModelFabricPicker
+          hostId={host.hostId}
+          agent={setup.agent}
+          installedAgents={choices}
+          value={setup.modelFabric}
+          compact
+          onChange={({ agent: nextAgent, modelFabric }) => {
+            const { modelFabric: _prev, launch: oldLaunch, ...rest } = setup
+            onSetupChange({
+              ...rest,
+              agent: nextAgent,
+              ...(nextAgent === setup.agent && oldLaunch ? { launch: oldLaunch } : {}),
+              ...(modelFabric ? { modelFabric } : {})
+            })
+          }}
+        />
       ) : null}
       {!host.blocked ? (
         <PelagoNewBotInheritanceBanner hostId={host.hostId} onDismissDialog={onDismissDialog} />

@@ -11,6 +11,7 @@ import {
   type PelagoSnapshotImportMode,
   type PelagoSnapshotSecretFinding
 } from '../../../../shared/ztc-bots/pelago-company-snapshot-schema'
+import { formatSnapshotImportedToast } from './pelago-company-snapshot-patch'
 import {
   applyPelagoSnapshotImport,
   exportPelagoCompanySnapshotFromHost,
@@ -76,6 +77,10 @@ export function usePelagoCompanySnapshotDialog({
     setImportMode('merge')
     setIncludeShellRules(false)
   }
+
+  useEffect(() => {
+    opSeqRef.current += 1
+  }, [targetKey])
 
   const busy = busyAction !== null
   const isCurrent = (seq: number, key: string): boolean =>
@@ -248,17 +253,7 @@ export function usePelagoCompanySnapshotDialog({
         if (!stillCurrent()) {
           return
         }
-        toast.success(
-          t(
-            'pelago.snapshot.importedToast',
-            'Imported snapshot ({{depts}} departments, {{rules}} rules, {{facts}} shared facts).',
-            {
-              depts: summary.departmentsApplied,
-              rules: summary.rulesApplied,
-              facts: summary.factsAdded
-            }
-          )
-        )
+        toast.success(formatSnapshotImportedToast(t, summary))
         resetState()
         onOpenChange(false)
         await Promise.resolve(onImported?.()).catch(() => {})

@@ -25,6 +25,7 @@ export type RawUsageEventRow = {
   input_tokens: number
   output_tokens: number
   cache_read_tokens: number
+  cache_creation_tokens?: number
   cost_usd: number
   cost_basis: string
   routing_source: string
@@ -104,6 +105,7 @@ export function aggregateUsageEventRows(
     const inTok = safeNonNegInt(r.input_tokens)
     const outTok = safeNonNegInt(r.output_tokens)
     const cacheTok = safeNonNegInt(r.cache_read_tokens)
+    const cacheCreateTok = safeNonNegInt(r.cache_creation_tokens)
     const cost = safeNonNegNumber(r.cost_usd)
     const measured = r.cost_basis === 'measured' ? cost : 0
     const estimated = r.cost_basis === 'estimated' ? cost : 0
@@ -115,7 +117,7 @@ export function aggregateUsageEventRows(
       continue
     }
     totalCalls += callCount
-    totalInputTokens += inTok
+    totalInputTokens += inTok + cacheCreateTok
     totalOutputTokens += outTok
     totalCacheReadTokens += cacheTok
     measuredCostUsd += measured
@@ -134,7 +136,7 @@ export function aggregateUsageEventRows(
       frontierBaselineUsd += cost
     } else {
       const tokenBaseline =
-        (inTok / 1_000_000) * FRONTIER_REF_INPUT_PER_1M +
+        ((inTok + cacheCreateTok) / 1_000_000) * FRONTIER_REF_INPUT_PER_1M +
         (outTok / 1_000_000) * FRONTIER_REF_OUTPUT_PER_1M +
         (cacheTok / 1_000_000) * FRONTIER_REF_CACHE_READ_PER_1M
       frontierBaselineUsd += Math.max(cost, tokenBaseline)
@@ -142,7 +144,7 @@ export function aggregateUsageEventRows(
 
     const tb = tierMap.get(tier)!
     tb.calls += callCount
-    tb.inputTokens += inTok
+    tb.inputTokens += inTok + cacheCreateTok
     tb.outputTokens += outTok
     tb.cacheReadTokens += cacheTok
     tb.measuredCostUsd += measured
@@ -159,7 +161,7 @@ export function aggregateUsageEventRows(
       quotaUnits: 0
     }
     ab.calls += callCount
-    ab.inputTokens += inTok
+    ab.inputTokens += inTok + cacheCreateTok
     ab.outputTokens += outTok
     ab.measuredCostUsd += measured
     ab.estimatedCostUsd += estimated

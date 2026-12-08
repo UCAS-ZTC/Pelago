@@ -1,4 +1,5 @@
 import { botTidyUp, patchTidyUp } from '../bots/bot-tidy-up'
+import { getHarnessByokCapability } from '../model-fabric/model-fabric-harness-capabilities'
 import * as z from 'zod'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
 import {
@@ -198,6 +199,7 @@ export function applyBotUpdates(bot: Bot, updates: BotHostUpdates): Bot {
     launch,
     launchByAgent,
     modelPolicy,
+    modelFabric,
     org,
     removeMember,
     removeMembers,
@@ -312,6 +314,17 @@ export function applyBotUpdates(bot: Bot, updates: BotHostUpdates): Bot {
     delete next.modelPolicy
   } else if (modelPolicy !== undefined) {
     next.modelPolicy = modelPolicy
+  }
+  if (modelFabric === null) {
+    delete next.modelFabric
+  } else if (modelFabric !== undefined) {
+    next.modelFabric = modelFabric
+  } else if (
+    next.modelFabric !== undefined &&
+    next.agent !== bot.agent &&
+    getHarnessByokCapability(next.agent).byokMode === 'native-only'
+  ) {
+    delete next.modelFabric
   }
   if (org === null) {
     delete next.org

@@ -1,0 +1,227 @@
+// Pure immutable state builders and validation transitions for Model Fabric provider records.
+import {
+  getModelFabricPreset,
+  resolvePresetProtocolDefaults
+} from '../../shared/model-fabric/model-fabric-presets'
+import {
+  MODEL_FABRIC_DEFAULT_COOLDOWN_MS,
+  MODEL_FABRIC_DEFAULT_MAX_ATTEMPTS,
+  MODEL_FABRIC_MAX_KEYS_PER_PROVIDER,
+  MODEL_FABRIC_MAX_MODELS_PER_PROVIDER,
+  MODEL_FABRIC_MAX_PROVIDERS,
+  ModelFabricKeyMetaSchema,
+  ModelFabricModelEntrySchema,
+  ModelFabricProviderSchema,
+  ModelFabricProvidersFileSchema,
+  maskApiKeyTail,
+  type ModelFabricKeyMeta,
+  type ModelFabricModelEntry,
+  type ModelFabricProvider,
+  type ModelFabricProvidersFile,
+  type ModelFabricUpsertProviderInput
+} from '../../shared/model-fabric/model-fabric-schemas'
+import { normalizeProviderBaseUrl } from '../../shared/model-fabric/model-fabric-url-normalization'
+
+export function normalizeKeyOrder(keys: readonly ModelFabricKeyMeta[]): ModelFabricKeyMeta[] {
+  return [...keys]
+    .sort((a, b) => a.order - b.order || a.addedAt - b.addedAt)
+    .map((entry, idx) => ({ ...entry, order: idx }))
+}
+
+export function requireProviderIndex(
+  providers: readonly ModelFabricProvider[],
+  id: string
+): number {
+  const idx = providers.findIndex((entry) => entry.id === id)
+  if (idx === -1) {
+    throw new Error(`Provider "${id}" not found.`)
+  }
+  return idx
+}
+
+export function buildUpsertedProviderList(
+  providers: readonly ModelFabricProvider[],
+  input: ModelFabricUpsertProviderInput,
+  now: number = Date.now()
+): { next: ModelFabricProvider[]; record: ModelFabricProvider } {
+  const normalized = normalizeProviderBaseUrl(input.baseUrl, input.protocol)
+  if (!normalized.ok) {
+    throw new Error(normalized.reason)
+  }
+  const existingIdx = providers.findIndex((entry) => entry.id === input.id)
+  const existing = existingIdx !== -1 ? providers[existingIdx]! : null
+  if (!existing && providers.length >= MODEL_FABRIC_MAX_PROVIDERS) {
+    throw new Error(`At most ${MODEL_FABRIC_MAX_PROVIDERS} providers are supported.`)
+  }
+  const preset = getModelFabricPreset(input.presetId)
+  const presetDefaults = resolvePresetProtocolDefaults(preset, input.protocol)
+  const authHeaderMode =
+    input.authHeaderMode ?? existing?.authHeaderMode ?? presetDefaults.authHeaderMode
+  const keepLearned =
+    existing?.learnedAuthHeader !== undefined &&
+    authHeaderMode === 'auto' &&
+    existing.baseUrl === normalized.normalized &&
+    existing.protocol === input.protocol
+
+  const candidate: ModelFabricProvider = {
+    id: input.id,
+    label: input.label.trim(),
+    presetId: input.presetId,
+    protocol: input.protocol,
+    baseUrl: normalized.normalized,
+    authHeaderMode,
+    ...(keepLearned ? { learnedAuthHeader: existing.learnedAuthHeader } : {}),
+    enabled: input.enabled ?? existing?.enabled ?? true,
+    keys: existing ? normalizeKeyOrder(existing.keys) : [],
+    models: input.models ?? existing?.models ?? [],
+    failover: {
+      cooldownMs:
+        input.failover?.cooldownMs ??
+        existing?.failover.cooldownMs ??
+        MODEL_FABRIC_DEFAULT_COOLDOWN_MS,
+      maxAttempts:
+        input.failover?.maxAttempts ??
+        existing?.failover.maxAttempts ??
+        MODEL_FABRIC_DEFAULT_MAX_ATTEMPTS
+    },
+    ...(input.allowPrivateNetwork !== undefined
+      ? { allowPrivateNetwork: input.allowPrivateNetwork }
+      : existing?.allowPrivateNetwork !== undefined
+        ? { allowPrivateNetwork: existing.allowPrivateNetwork }
+        : {}),
+    createdAt: existing?.createdAt ?? now,
+    updatedAt: now,
+    ...(existing?.lastSyncedAt !== undefined ? { lastSyncedAt: existing.lastSyncedAt } : {})
+  }
+
+  const checked = ModelFabricProviderSchema.safeParse(candidate)
+  if (!checked.success) {
+    throw new Error(checked.error.issues[0]?.message ?? 'Invalid provider configuration.')
+  }
+  const next = [...providers]
+  if (existingIdx !== -1) {
+    next[existingIdx] = checked.data
+  } else {
+    next.push(checked.data)
+  }
+  return { next, record: checked.data }
+}
+
+export function reorderKeyMetadata(
+  keys: readonly ModelFabricKeyMeta[],
+  orderedKeyIds: readonly string[]
+): ModelFabricKeyMeta[] {
+  const byId = new Map(keys.map((entry) => [entry.keyId, entry]))
+  const reordered: ModelFabricKeyMeta[] = []
+  const seen = new Set<string>()
+  for (const id of orderedKeyIds) {
+    const entry = byId.get(id)
+    if (entry && !seen.has(id)) {
+      seen.add(id)
+      reordered.push({ ...entry, order: reordered.length })
+    }
+  }
+  for (const entry of normalizeKeyOrder(keys)) {
+    if (!seen.has(entry.keyId)) {
+      reordered.push({ ...entry, order: reordered.length })
+    }
+  }
+  return reordered
+}
+
+export function validateUniqueModelEntries(
+  models: readonly ModelFabricModelEntry[]
+): ModelFabricModelEntry[] {
+  if (models.length > MODEL_FABRIC_MAX_MODELS_PER_PROVIDER) {
+    throw new Error(`At most ${MODEL_FABRIC_MAX_MODELS_PER_PROVIDER} models per provider.`)
+  }
+  const validated: ModelFabricModelEntry[] = []
+  const seen = new Set<string>()
+  for (const entry of models) {
+    const checked = ModelFabricModelEntrySchema.safeParse(entry)
+    if (!checked.success) {
+      throw new Error(checked.error.issues[0]?.message ?? 'Invalid model entry.')
+    }
+    const folded = checked.data.id.trim().toLowerCase()
+    if (seen.has(folded)) {
+      throw new Error(`Duplicate model ID "${checked.data.id}" (case-insensitive).`)
+    }
+    seen.add(folded)
+    validated.push(checked.data)
+  }
+  return validated
+}
+
+export function parseProvidersFileList(providers: ModelFabricProvider[]): ModelFabricProvidersFile {
+  const checked = ModelFabricProvidersFileSchema.safeParse({ version: 1, providers })
+  if (!checked.success) {
+    throw new Error(checked.error.issues[0]?.message ?? 'Invalid Model Fabric providers file.')
+  }
+  return checked.data
+}
+
+export function buildAddedKeyList(
+  providers: readonly ModelFabricProvider[],
+  providerId: string,
+  keyId: string,
+  input: { label: string; secret: string; enabled?: boolean },
+  now: number = Date.now()
+): { next: ModelFabricProvider[]; updated: ModelFabricProvider } {
+  const idx = requireProviderIndex(providers, providerId)
+  const current = providers[idx]!
+  if (current.keys.length >= MODEL_FABRIC_MAX_KEYS_PER_PROVIDER) {
+    throw new Error(`At most ${MODEL_FABRIC_MAX_KEYS_PER_PROVIDER} keys per provider.`)
+  }
+  const metaCheck = ModelFabricKeyMetaSchema.safeParse({
+    keyId,
+    label: input.label.trim() ? input.label : `Key ${current.keys.length + 1}`,
+    maskedTail: maskApiKeyTail(input.secret),
+    enabled: input.enabled ?? true,
+    order: current.keys.length,
+    addedAt: now
+  })
+  if (!metaCheck.success) {
+    throw new Error(metaCheck.error.issues[0]?.message ?? 'Invalid key metadata.')
+  }
+  const updated: ModelFabricProvider = {
+    ...current,
+    keys: normalizeKeyOrder([...current.keys, metaCheck.data]),
+    updatedAt: now
+  }
+  const next = [...providers]
+  next[idx] = updated
+  parseProvidersFileList(next)
+  return { next, updated }
+}
+
+export function buildUpdatedKeyList(
+  providers: readonly ModelFabricProvider[],
+  providerId: string,
+  keyId: string,
+  patch: { label?: string; secret?: string; enabled?: boolean },
+  now: number = Date.now()
+): { next: ModelFabricProvider[]; updated: ModelFabricProvider } {
+  const idx = requireProviderIndex(providers, providerId)
+  const current = providers[idx]!
+  const keyIdx = current.keys.findIndex((entry) => entry.keyId === keyId)
+  if (keyIdx === -1) {
+    throw new Error(`Key "${keyId}" not found on provider "${providerId}".`)
+  }
+  const existingKey = current.keys[keyIdx]!
+  const metaCheck = ModelFabricKeyMetaSchema.safeParse({
+    ...existingKey,
+    label: patch.label !== undefined ? patch.label : existingKey.label,
+    maskedTail: patch.secret !== undefined ? maskApiKeyTail(patch.secret) : existingKey.maskedTail,
+    enabled: patch.enabled !== undefined ? patch.enabled : existingKey.enabled
+  })
+  if (!metaCheck.success) {
+    throw new Error(metaCheck.error.issues[0]?.message ?? 'Invalid key metadata.')
+  }
+  const keys = [...current.keys]
+  keys[keyIdx] = metaCheck.data
+  const updated: ModelFabricProvider = { ...current, keys, updatedAt: now }
+  const next = [...providers]
+  next[idx] = updated
+  parseProvidersFileList(next)
+  return { next, updated }
+}

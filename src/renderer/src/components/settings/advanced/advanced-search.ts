@@ -68,7 +68,7 @@ export const getAdvancedSearchEntry = createLocalizedCatalog(
         title: translate('pelago.snapshot.settingsGroupTitle', 'Company Snapshot'),
         description: translate(
           'pelago.snapshot.settingsGroupDesc',
-          'Back up or migrate redacted Pelago company configurations (.pelago.json) without keys, tokens, or private chat history.'
+          'Back up or migrate redacted local host company configurations (.pelago.json) without keys, tokens, or private chat history. For remote servers, open Org Chart → Governance.'
         ),
         keywords: [
           ...translateSearchKeyword('pelago.snapshot.keywords.snapshot', 'snapshot'),

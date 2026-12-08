@@ -1,6 +1,7 @@
 // First-hand writer death evidence ends the child record in finally. Attempt/report every bookkeeping step;
 // expected changes presentation, never whether the dead child remains recorded.
 
+import { revokeHostModelFabricSessionFence } from '../../../model-fabric/model-fabric-runtime-service'
 import { takeProviderRelayHandedBack } from '../../../provider-relay/app-provider-relays'
 import { agentSessionFailureFact } from '../../../../shared/agent-session/failures/agent-session-failure'
 import { PROVIDER_EXIT_ROW_PREFIX } from '../../../../shared/agent-session/lifecycle/stopping/agent-session-stop-row-identity'
@@ -197,6 +198,7 @@ export async function endExitedStructuredAgentSessionChildUnderSerialize<
   const record = context.store.getRecord(sessionId)
   // A kept agent handed back to the daemon unopened runs on: nothing of it ended or is settled.
   if (!record || record.lease.handoffStage !== null || takeProviderRelayHandedBack(sessionId)) {
+    revokeHostModelFabricSessionFence(sessionId, child.fence)
     endChild()
     await wakeQueuedDelivery()
     return
@@ -308,6 +310,7 @@ export async function endExitedStructuredAgentSessionChildUnderSerialize<
       observedAt,
       exitedDuringStartup ? undefined : session.journal
     )
+    revokeHostModelFabricSessionFence(sessionId, child.fence)
     endChild()
     // Unexpected death rebaselines fences; requested close preserves outstanding Stop replies.
     // Always publish generation end and wake delivery, even when cleanup writes failed.

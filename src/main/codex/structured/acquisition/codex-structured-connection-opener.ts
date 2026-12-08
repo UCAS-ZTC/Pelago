@@ -1,3 +1,4 @@
+import { isModelFabricLaunchEnv } from '../../../model-fabric/model-fabric-harness-env'
 import {
   spawnCodexAppServerConnection,
   spawnRelayedCodexAppServerConnection
@@ -45,6 +46,7 @@ export function codexConnectionOpener(
     | 'customCommand'
     | 'appBoundGrants'
     | 'threadConfig'
+    | 'env'
   >,
   /** The chat's start: cancelled or superseded, or its Stop aborted the signal. */
   startup: { attempt?: { readonly cancelled: boolean }; signal?: AbortSignal | undefined } = {},
@@ -53,6 +55,9 @@ export function codexConnectionOpener(
 ): CodexConnectionOpen {
   if (deps.openConnection) {
     return deps.openConnection
+  }
+  if (isModelFabricLaunchEnv(launch.env)) {
+    return (connectionLaunch, handlers) => spawnCodexAppServerConnection(connectionLaunch, handlers)
   }
   // One whose tool grants end with this app starts its own too, but first reattaches the chat's
   // kept agent, so no second one ever runs beside it.

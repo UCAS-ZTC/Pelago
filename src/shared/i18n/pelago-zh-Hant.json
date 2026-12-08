@@ -2734,7 +2734,9 @@
     "common": {
       "cancel": "取消",
       "dismiss": "關閉",
-      "close": "關閉"
+      "close": "關閉",
+      "save": "儲存",
+      "retry": "重試"
     },
     "finops": {
       "basis": {
@@ -3305,7 +3307,206 @@
       "sectionTitle": "遮蔽敏感資訊的公司快照（.pelago.json）",
       "settingsGroupDesc": "備份或遷移本機已遮蔽敏感資訊的 Pelago 公司設定（.pelago.json），不含金鑰、權杖或私訊記錄。遠端伺服器請前往「組織架構 → 治理」操作。",
       "settingsGroupTitle": "公司快照",
-      "skippedLegacyRulesToast": "匯出時已略過 {{count}} 條不相容的舊版事件規則。"
+      "skippedLegacyRulesToast": "匯出時已略過 {{count}} 條不相容的舊版事件規則。",
+      "diffProviders": "自訂供應商：+{{add}} / ~{{update}}",
+      "providersMissingKeysWarn": "{{count}} 個匯入的供應商需要補上 API 金鑰後方可使用（快照不儲存任何金鑰）。",
+      "providersLegacySkipHint": "目標主機尚未支援 Model Fabric，本次將略過快照中的自訂供應商。",
+      "importedWithProvidersToast": "快照匯入完成（{{depts}} 個部門、{{rules}} 條規則、{{facts}} 筆共享記憶、{{providers}} 個供應商）。",
+      "importedWithLegacyProvidersToast": "快照匯入完成（{{depts}} 個部門、{{rules}} 條規則、{{facts}} 筆共享記憶；舊版主機已略過 {{providers}} 個供應商）。"
+    },
+    "modelFabric": {
+      "title": "自訂供應商與本機 Magpie（Model Fabric）",
+      "desc": "自訂端點與加密多金鑰池，按需啟動本機迴路協定橋接（Anthropic ↔ OpenAI Chat）與精確 Token 帳本。",
+      "detectMagpieBtn": "偵測 Magpie",
+      "addProviderBtn": "新增供應商",
+      "loadFailed": "載入自訂供應商失敗。",
+      "loading": "正在載入自訂供應商…",
+      "empty": "尚未設定自訂供應商。可一鍵連線本機 Magpie（127.0.0.1:3425）或新增自有 API 金鑰。",
+      "upgradeRequired": "此遠端主機需升級至 Pelago v0.1.0 或更新版本，方可管理自訂供應商與本機 Magpie。",
+      "backupRecovered": "偵測到設定檔寫入中斷，已自動從上次可用備份還原。",
+      "toggleAria": "啟用 {{label}}",
+      "syncShortBtn": "同步",
+      "configureBtn": "設定",
+      "gateway": {
+        "active": "迴路閘道執行中（127.0.0.1）",
+        "standby": "待命 · 0 連接埠佔用"
+      },
+      "stats": {
+        "enabled": "已啟用 {{enabled}}/{{total}} 個供應商",
+        "inUse": "{{count}} 名員工使用中"
+      },
+      "state": {
+        "enabled": "已啟用",
+        "disabled": "已停用"
+      },
+      "badge": {
+        "local": "本機",
+        "keyRequired": "缺少金鑰",
+        "inUse": "{{count}} 使用中"
+      },
+      "protocol": {
+        "openaiChat": "OpenAI Chat",
+        "anthropic": "Anthropic Messages",
+        "openaiResponses": "OpenAI Responses",
+        "gemini": "Gemini"
+      },
+      "auth": {
+        "auto": "自動（偵測驗證標頭）",
+        "bearer": "Authorization: Bearer",
+        "xApiKey": "x-api-key",
+        "xGoogApiKey": "x-goog-api-key",
+        "none": "無（免金鑰）"
+      },
+      "vault": {
+        "sealed": "系統鑰匙圈加密",
+        "plaintext": "本機檔案（未加密封裝）",
+        "empty": "金鑰庫為空"
+      },
+      "field": {
+        "label": "名稱",
+        "protocol": "通訊協定",
+        "baseUrl": "Base URL",
+        "normalizedHint": "已正規化 → {{url}}",
+        "authMode": "驗證標頭模式",
+        "apiKeyOptionalNow": "API 金鑰（加密儲存）",
+        "apiKeyOptional": "存取權杖（選填）",
+        "cooldownSec": "冷卻時間（秒）",
+        "maxAttempts": "最大重試次數",
+        "allowPrivate": "允許私有區域網路位址",
+        "allowPrivateHint": "僅在存取自架 RFC1918 / Tailscale 閘道時開啟；雲端中繼資料位址一律封鎖。"
+      },
+      "magpie": {
+        "port": "連接埠",
+        "probeBtn": "偵測並掃描 /v1/models",
+        "found": "已連線（{{ms}} ms）· {{models}} 個模型（{{groups}} 個路由群組）",
+        "notFound": "此連接埠未偵測到本機 Magpie 回應，仍可先儲存並稍後同步。",
+        "readOnlyHint": "唯讀 HTTP 橋接：Pelago 絕不修改 Magpie 設定，亦不接管其行程。",
+        "detectFailed": "偵測失敗。"
+      },
+      "add": {
+        "title": "新增模型供應商",
+        "desc": "連線本機 Magpie 閘道，或新增加密儲存的自有 API 端點。",
+        "submitBtn": "新增供應商",
+        "createdToast": "已新增供應商「{{label}}」。",
+        "createFailed": "新增供應商失敗。"
+      },
+      "sheet": {
+        "endpointTitle": "端點與容錯移轉",
+        "saved": "供應商設定已儲存。",
+        "saveFailed": "儲存供應商設定失敗。",
+        "testBtn": "測試連線",
+        "syncBtn": "同步 /v1/models",
+        "saveBeforeProbe": "請先儲存修改後的端點設定，再使用已存金鑰測試或同步。",
+        "probeOk": "連線成功，耗時 {{ms}} ms（找到 {{count}} 個模型）。",
+        "probeFail": "連線測試失敗。",
+        "probeSummary": "HTTP {{code}} · {{ms}} ms · 找到 {{count}} 個模型",
+        "syncOk": "已從端點同步 {{count}} 個模型。",
+        "syncFail": "模型同步失敗。",
+        "deleteTitle": "移除供應商",
+        "deleteInUseWarn": "目前有 {{count}} 名員工正在使用，刪除後將立即撤銷其作用中閘道權杖。",
+        "deleteHint": "將永久移除此端點及其所有加密 API 金鑰。",
+        "deleteBtn": "刪除",
+        "confirmDeleteBtn": "確認刪除",
+        "deleted": "已移除供應商。",
+        "deleteFailed": "刪除供應商失敗。"
+      },
+      "keys": {
+        "title": "API 金鑰池（順序容錯移轉）",
+        "optionalHint": "目前驗證模式為「無」，僅當本機閘道啟用權杖驗證時才需新增。",
+        "failoverHint": "依由上到下順序呼叫；首個位元組前遇到 429/5xx 時自動冷卻並切換至下一個啟用金鑰。",
+        "empty": "尚未儲存 API 金鑰。",
+        "toggleAria": "啟用或停用金鑰 {{label}}",
+        "moveUp": "上移金鑰",
+        "moveDown": "下移金鑰",
+        "replaceBtn": "輪換",
+        "confirmDelete": "刪除",
+        "removeAria": "刪除金鑰",
+        "newSecretPlaceholder": "貼上替換的新 API 金鑰",
+        "labelField": "金鑰標籤",
+        "labelPlaceholder": "標籤（如 主金鑰）",
+        "secretField": "API 金鑰",
+        "secretPlaceholder": "sk-...（靜態加密）",
+        "addBtn": "新增金鑰",
+        "added": "API 金鑰已加密儲存。",
+        "rotated": "API 金鑰已輪換。",
+        "removed": "已刪除 API 金鑰。",
+        "actionFailed": "更新 API 金鑰失敗。",
+        "defaultPrimaryLabel": "主金鑰",
+        "defaultNumberedLabel": "金鑰 #{{index}}",
+        "rotateInputAria": "{{label}} 的替換 API 金鑰"
+      },
+      "models": {
+        "title": "模型與定價",
+        "routeGroupCount": "{{count}} 個路由群組",
+        "routeGroupBadge": "路由群組",
+        "countShort": "{{count}} 個模型",
+        "groupShort": "{{count}} 個群組",
+        "saveBtn": "儲存模型",
+        "saved": "模型清單已儲存。",
+        "saveFailed": "儲存模型清單失敗。",
+        "addPlaceholder": "輸入模型 ID（如 deepseek-chat）",
+        "addBtn": "新增",
+        "filterPlaceholder": "篩選…",
+        "empty": "尚無模型。請點選上方「同步 /v1/models」或手動新增模型 ID。",
+        "noMatch": "沒有符合條件的模型。",
+        "limitReached": "已達模型數量上限（{{max}}）。",
+        "duplicate": "此模型 ID 已存在。",
+        "tierAuto": "自動層級",
+        "priceBtn": "定價",
+        "removeAria": "移除模型",
+        "pricingCnyUnit": "人民幣 ¥ / 百萬 Token（儲存為美元）",
+        "pricingUsdUnit": "美元 $ / 百萬 Token",
+        "fxRateAria": "美元兌人民幣匯率",
+        "inputPrice": "輸入",
+        "outputPrice": "輸出",
+        "cachePrice": "快取命中",
+        "applyPrice": "套用",
+        "addInputAria": "新模型 ID",
+        "filterInputAria": "篩選模型",
+        "tierSelectAria": "{{model}} 的模型層級",
+        "invalidPrice": "請輸入有效的非負定價（0 至 10,000 美元 / 百萬 Token）。",
+        "currencyCnyToUsd": "人民幣 → 美元",
+        "currencyUsd": "美元",
+        "usdApprox": "≈ ${{in}} / ${{out}} 美元"
+      },
+      "picker": {
+        "title": "模型來源（BYOK / Magpie）",
+        "nativeBadge": "原生 CLI",
+        "nativeOption": "使用原生 CLI 模型（預設）",
+        "customModelId": "手動輸入自訂模型 ID…",
+        "saved": "已更新員工模型來源。",
+        "warnMissing": "所選供應商已被刪除，請改選其他模型或切回原生 CLI。",
+        "warnDisabled": "所選供應商已在 Model Fabric 中停用。",
+        "warnNoKey": "所選供應商缺少可用 API 金鑰，請前往共享大腦 → 模型路由新增。",
+        "harnessTitle": "執行底座（Harness）",
+        "incompatibleShort": "不相容",
+        "nativeOnly": "僅原生",
+        "v011Note": "目前底座在 v0.1.0 暫不支援橋接「{{proto}}」（完整四協定互轉將於 v0.1.1 提供），請在下方選擇相容底座。",
+        "manualModelAria": "自訂模型 ID"
+      },
+      "toggleFailed": "切換供應商狀態失敗。",
+      "validation": {
+        "urlControlChars": "Base URL 不可包含控制字元。",
+        "urlRequired": "Base URL 不可為空。",
+        "urlTooLong": "Base URL 超出最大長度限制。",
+        "urlInvalid": "Base URL 必須為有效的 http:// 或 https:// 位址。",
+        "urlScheme": "僅支援 http:// 與 https:// 協定。",
+        "urlCredentials": "Base URL 不可內嵌使用者名稱或密碼。",
+        "urlQueryOrFragment": "Base URL 不可包含查詢參數或錨點。",
+        "urlForbiddenHost": "不允許使用此主機名稱。",
+        "keyControlChars": "API 金鑰不可包含控制字元或換行符號。",
+        "keyEmpty": "API 金鑰不可為空。",
+        "keyWhitespace": "API 金鑰不可包含空白字元。",
+        "keyTooLong": "API 金鑰超出最大長度限制。"
+      },
+      "preset": {
+        "magpie-local": "Magpie（本機）",
+        "dashscope": "阿里雲通義千問（DashScope）",
+        "zhipu": "智譜 GLM",
+        "moonshot": "Moonshot Kimi",
+        "volcengine": "火山方舟",
+        "custom": "自訂端點"
+      }
     }
   },
   "crashReport": {

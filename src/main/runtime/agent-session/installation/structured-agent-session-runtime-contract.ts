@@ -1,5 +1,6 @@
 import type { ReadOnlySessionMode } from '../../../bots/bot-look-around-policy'
 import type { SessionMcpTools } from '../../../mcp-servers/session-mcp-tools'
+import type { SessionModelFabricLaunchEnv } from '../../../model-fabric/model-fabric-harness-env'
 import type { StructuredAgentSessionHostDeps } from '../../../native-chat/agent-session-wire/host/structured-agent-session-host-types'
 import type { AgentSessionAccountKind } from '../../../../shared/agent-session/failures/agent-session-availability'
 import type { StructuredAgentSessionTransportOverrides } from './structured-agent-session-transport-overrides'
@@ -84,6 +85,13 @@ export type StructuredAgentSessionRuntimeDeps = StructuredAgentSessionTransportO
   readOnlySession?: (sessionId: string) => ReadOnlySessionMode | null
   /** See `StructuredAgentLaunchSources.prepareLaunch`. */
   prepareSessionLaunch?: (record: AgentSessionRecord, launchDirectory: string) => Promise<void>
+  /** Optional per-session Model Fabric loopback env overlay (desktop & remote `orcad`). */
+  resolveSessionModelFabricEnv?: (
+    record: AgentSessionRecord,
+    spawnToken?: string
+  ) => Promise<SessionModelFabricLaunchEnv | null>
+  /** Pure eligibility check used before child sealing (Codex/Antigravity CLI auth flags). */
+  isSessionModelFabricEnabled?: (record: AgentSessionRecord) => boolean
   /** See `StructuredAgentLaunchSources.resolveToolServers`. */
   resolveSessionToolServers?: (
     record: AgentSessionRecord,
