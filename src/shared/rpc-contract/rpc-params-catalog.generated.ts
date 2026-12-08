@@ -48,6 +48,20 @@ import {
 } from '../browser/client-hosting/desktop-browser-bridge-protocol'
 import { MobileWebBundleChunkParamsSchema } from '../mobile-web-bundle/bundle-rpc-contract'
 import { MobileWebBundleLocaleCatalogParamsSchema } from '../mobile-web-bundle/locale-catalog-contract'
+import {
+  PelagoModelFabricAddKeyParams,
+  PelagoModelFabricDeleteProviderParams,
+  PelagoModelFabricDetectLocalMagpieParams,
+  PelagoModelFabricListParams,
+  PelagoModelFabricProbeProviderParams,
+  PelagoModelFabricRemoveKeyParams,
+  PelagoModelFabricReorderKeysParams,
+  PelagoModelFabricReplaceModelsParams,
+  PelagoModelFabricStatusParams,
+  PelagoModelFabricSyncModelsParams,
+  PelagoModelFabricUpdateKeyParams,
+  PelagoModelFabricUpsertProviderParams
+} from '../model-fabric/model-fabric-rpc-params'
 import { OrcadMigrationBlobChunkRequestSchema } from '../orcad-migration/orcad-migration-blob-transfer'
 import { OrcadMigrationSnapshotChunkRequestSchema } from '../orcad-migration/orcad-migration-scrollback'
 import {
@@ -2287,6 +2301,18 @@ export const RPC_PARAMS_BY_METHOD = {
   'pairing.provisionRelay': PairingProvisionRelayParamsSchema,
   'pairing.registerDeviceKey': RegisterDeviceKeyParamsSchema,
   'pairing.revokeDevice': PairingRevokeDeviceParamsSchema,
+  'pelago.modelFabric.addKey': PelagoModelFabricAddKeyParams,
+  'pelago.modelFabric.deleteProvider': PelagoModelFabricDeleteProviderParams,
+  'pelago.modelFabric.detectLocalMagpie': PelagoModelFabricDetectLocalMagpieParams,
+  'pelago.modelFabric.list': PelagoModelFabricListParams,
+  'pelago.modelFabric.probeProvider': PelagoModelFabricProbeProviderParams,
+  'pelago.modelFabric.removeKey': PelagoModelFabricRemoveKeyParams,
+  'pelago.modelFabric.reorderKeys': PelagoModelFabricReorderKeysParams,
+  'pelago.modelFabric.replaceModels': PelagoModelFabricReplaceModelsParams,
+  'pelago.modelFabric.status': PelagoModelFabricStatusParams,
+  'pelago.modelFabric.syncModels': PelagoModelFabricSyncModelsParams,
+  'pelago.modelFabric.updateKey': PelagoModelFabricUpdateKeyParams,
+  'pelago.modelFabric.upsertProvider': PelagoModelFabricUpsertProviderParams,
   'pelago.models.autoRecommend': PelagoModelAutoRecommendParams,
   'pelago.models.botRun': PelagoModelBotRunParams,
   'pelago.models.botSwitch': PelagoModelBotSwitchParams,

@@ -9,6 +9,7 @@ import { useBotHostOffline } from '@/lib/bot-host-views'
 import { isBotToolsOffAgent } from '../../../../../shared/bots/pelago-bot-agent-capabilities'
 import { useBotAgentMenu } from '@/components/bots/use-bot-agent-choices'
 import { BotAgentLaunchPicker, type BotAgentSetup } from '@/components/bots/BotAgentLaunchPicker'
+import { PelagoBotModelFabricPicker } from '@/components/bots/PelagoBotModelFabricPicker'
 import { botErrorMessage } from '@/components/bots/bot-presentation'
 import {
   NATIVE_CHAT_PERMISSION_MODE_ICONS,
@@ -49,9 +50,12 @@ export function BotAgentSettings({ bot, update }: { bot: Bot; update: Update }):
   const hostOffline = useBotHostOffline(bot.hostId)
   // The permission has its own subpage; the picker sets the agent and what it runs on.
   const setAgentSetup = async ({ agent, launch }: BotAgentSetup): Promise<void> => {
+    const clearFabric = Boolean(
+      bot.modelFabric && (agent !== bot.agent || launch?.model !== undefined)
+    )
     if (agent === bot.agent) {
-      if (JSON.stringify(launch) !== JSON.stringify(bot.launch)) {
-        await update({ launch: launch ?? null })
+      if (JSON.stringify(launch) !== JSON.stringify(bot.launch) || clearFabric) {
+        await update({ launch: launch ?? null, ...(clearFabric ? { modelFabric: null } : {}) })
       }
       return
     }
@@ -62,7 +66,8 @@ export function BotAgentSettings({ bot, update }: { bot: Bot; update: Update }):
       // Omit `launch` when undefined so the host atomically restores `launchByAgent[agent]`.
       const updated = await update({
         agent,
-        ...(launch !== undefined ? { launch } : {})
+        ...(launch !== undefined ? { launch } : {}),
+        ...(clearFabric ? { modelFabric: null } : {})
       })
       if (!updated) {
         return
@@ -72,12 +77,33 @@ export function BotAgentSettings({ bot, update }: { bot: Bot; update: Update }):
     }
     if (
       !(await confirmAgentSwitch(bot, agent)) ||
-      !(await update({ agent, launch: launch ?? null }))
+      !(await update({
+        agent,
+        launch: launch ?? null,
+        ...(clearFabric ? { modelFabric: null } : {})
+      }))
     ) {
       return
     }
     // Legacy fallback when in-place provider switching is disabled.
     await openBotChat(bot).catch((error: unknown) => toast.error(botErrorMessage(error)))
+  }
+  const setModelFabricSetup = async (
+    nextAgent: Bot['agent'],
+    modelFabric: Bot['modelFabric'] | null
+  ): Promise<void> => {
+    if (nextAgent === bot.agent) {
+      await update({ modelFabric })
+      return
+    }
+    const needConfirm = !isAgentSessionProviderSwitchReleased() || isBotToolsOffAgent(nextAgent)
+    if (needConfirm && !(await confirmAgentSwitch(bot, nextAgent))) {
+      return
+    }
+    const updated = await update({ agent: nextAgent, modelFabric })
+    if (updated) {
+      await openBotChat(updated).catch((error: unknown) => toast.error(botErrorMessage(error)))
+    }
   }
   return (
     <div className="flex flex-col gap-3">
@@ -100,11 +126,27 @@ export function BotAgentSettings({ bot, update }: { bot: Bot; update: Update }):
           <BotAgentLaunchPicker
             model={menu.model}
             choices={menu.choices}
-            value={{ agent: bot.agent, launch: bot.launch, permissionMode: bot.permissionMode }}
+            value={{
+              agent: bot.agent,
+              launch: bot.launch,
+              permissionMode: bot.permissionMode,
+              ...(bot.modelFabric ? { modelFabric: bot.modelFabric } : {})
+            }}
             worktreeId={worktreeId}
             defaultModelHint={defaultModelHint}
             withPermission={false}
             onChange={(setup) => void setAgentSetup(setup)}
+          />
+          <PelagoBotModelFabricPicker
+            hostId={bot.hostId}
+            target={hostTarget}
+            agent={bot.agent}
+            installedAgents={menu.choices}
+            value={bot.modelFabric}
+            disabled={hostOffline}
+            onChange={({ agent: nextAgent, modelFabric }) =>
+              void setModelFabricSetup(nextAgent, modelFabric)
+            }
           />
         </div>
       </SettingsInsetGroup>

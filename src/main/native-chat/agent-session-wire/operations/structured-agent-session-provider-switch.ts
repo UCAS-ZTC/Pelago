@@ -50,6 +50,7 @@ export type SwitchStructuredAgentSessionProviderParams = {
   permissionMode?: string
   resumePooledHandle?: boolean
   replaceOptions?: boolean
+  forceRestart?: boolean
   routingSource?: PelagoRoutingSource
   routingReason?: string
   tier?: PelagoRoutingTier
@@ -91,6 +92,7 @@ function switchProviderFields(params: SwitchStructuredAgentSessionProviderParams
       ? { resumePooledHandle: params.resumePooledHandle }
       : {}),
     ...(params.replaceOptions !== undefined ? { replaceOptions: params.replaceOptions } : {}),
+    ...(params.forceRestart ? { forceRestart: true } : {}),
     ...(params.routingSource ? { routingSource: params.routingSource } : {}),
     ...(params.routingReason ? { routingReason: params.routingReason } : {}),
     ...(params.tier ? { tier: params.tier } : {})
@@ -197,7 +199,8 @@ export async function switchStructuredAgentSessionProvider(
             record,
             cleanOptions,
             params.replaceOptions === true,
-            now
+            now,
+            params.forceRestart === true
           )
           return { ok: true, value }
         }

@@ -31,12 +31,18 @@ export {
   promotePelagoOrphanSubordinates
 } from './pelago-org-controller-hooks'
 import {
+  revokeHostModelFabricBotIfActive,
+  revokeHostModelFabricIfBotChanged
+} from '../../model-fabric/model-fabric-runtime-service'
+import {
   assertPelagoBotOrgUpdate,
   promotePelagoOrphanSubordinates
 } from './pelago-org-controller-hooks'
 export const pelagoOrgHooks = {
   assertUpdate: assertPelagoBotOrgUpdate,
-  promoteOrphans: promotePelagoOrphanSubordinates
+  promoteOrphans: promotePelagoOrphanSubordinates,
+  onBotUpdated: revokeHostModelFabricIfBotChanged,
+  onBotDeleting: revokeHostModelFabricBotIfActive
 }
 
 export function normalizeZtcSharedDefaults(
@@ -246,4 +252,24 @@ export async function buildZtcTeamRosterSection(
     fs,
     botsRoot
   })
+}
+
+export async function appendZtcTeamRoster(
+  base: string | null,
+  bot: Bot | null,
+  allBots: readonly Bot[],
+  listDepartments?: () => Promise<readonly PelagoDepartmentRecord[]>
+): Promise<string | null> {
+  if (!base || !bot) {
+    return base
+  }
+  const departments = listDepartments ? await listDepartments().catch(() => []) : undefined
+  const roster = await buildZtcTeamRosterSection(
+    bot.id,
+    allBots,
+    undefined,
+    undefined,
+    departments
+  ).catch(() => null)
+  return roster ? `${base}\n\n${roster}` : base
 }

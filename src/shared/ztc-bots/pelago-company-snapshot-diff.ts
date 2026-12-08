@@ -23,6 +23,10 @@ export type PelagoSnapshotDiffSummary = {
   willUpdateGovernance: boolean
   willUpdateCompanyPolicy: boolean
   willUpdateDefaults: boolean
+  modelFabricProvidersToAdd: number
+  modelFabricProvidersToUpdate: number
+  modelFabricProvidersMissingKeys: number
+  modelFabricUnsupported: boolean
 }
 
 export function countShellCommandRules(
@@ -63,6 +67,9 @@ export function computePelagoSnapshotDiff(
     hasCompanyPolicy: boolean
     hasCustomTerminology?: boolean
     definedDefaultKeys?: ReadonlySet<string>
+    supportsModelFabric?: boolean
+    liveProviderIds?: ReadonlySet<string>
+    liveProviderIdsWithKeys?: ReadonlySet<string>
   },
   mode: PelagoSnapshotImportMode,
   includeShellRules = false
@@ -147,6 +154,27 @@ export function computePelagoSnapshotDiff(
       ? incoming.companyModelPolicy !== null || live.hasCompanyPolicy
       : incoming.companyModelPolicy !== null && !live.hasCompanyPolicy)
 
+  const incomingProviders = incoming.modelFabricProviders ?? []
+  const modelFabricUnsupported = live.supportsModelFabric === false && incomingProviders.length > 0
+  let modelFabricProvidersToAdd = 0
+  let modelFabricProvidersToUpdate = 0
+  let modelFabricProvidersMissingKeys = 0
+  if (!modelFabricUnsupported) {
+    for (const provider of incomingProviders) {
+      const exists = live.liveProviderIds?.has(provider.id) ?? false
+      const willApply = !exists || mode === 'replace'
+      if (!exists) {
+        modelFabricProvidersToAdd += 1
+      } else if (mode === 'replace') {
+        modelFabricProvidersToUpdate += 1
+      }
+      const hasKey = live.liveProviderIdsWithKeys?.has(provider.id) ?? false
+      if (willApply && provider.enabled && provider.authHeaderMode !== 'none' && !hasKey) {
+        modelFabricProvidersMissingKeys += 1
+      }
+    }
+  }
+
   return {
     mode,
     departmentsToAdd,
@@ -166,6 +194,10 @@ export function computePelagoSnapshotDiff(
     memoryFactsToAdd,
     willUpdateGovernance,
     willUpdateCompanyPolicy,
-    willUpdateDefaults
+    willUpdateDefaults,
+    modelFabricProvidersToAdd,
+    modelFabricProvidersToUpdate,
+    modelFabricProvidersMissingKeys,
+    modelFabricUnsupported
   }
 }

@@ -37,6 +37,8 @@ export type SwitchBotSessionOptions = {
   preservePermissionMode?: boolean
   resumePooledHandle?: boolean
   replaceOptions?: boolean
+  forceRestart?: boolean
+  preserveModelFabric?: boolean
   callerKey?: string
 }
 
@@ -51,14 +53,19 @@ function resolveSeedOptions(
   bot: Bot,
   targetAgent: BotAgent,
   launchOverride: BotLaunch | undefined,
-  background: boolean
+  background: boolean,
+  preserveModelFabric = false
 ): Record<string, string> {
   const effectiveLaunch =
     launchOverride ?? (targetAgent === bot.agent ? bot.launch : bot.launchByAgent?.[targetAgent])
-  const synthetic = botOnSetup(
+  const baseSynthetic = botOnSetup(
     bot,
     effectiveLaunch ? { agent: targetAgent, launch: effectiveLaunch } : { agent: targetAgent }
   )
+  const synthetic =
+    preserveModelFabric && targetAgent === bot.agent && bot.modelFabric
+      ? { ...baseSynthetic, modelFabric: bot.modelFabric }
+      : baseSynthetic
   const saved = botStartOptions(() => runtime.requireStore().getSettings(), synthetic, background)
   return supportedStructuredSeedOptions(targetAgent, saved)
 }
@@ -76,7 +83,8 @@ export async function switchBotSessionProviderInPlace(
     bot,
     input.targetAgent,
     input.launch,
-    input.background === true
+    input.background === true,
+    input.preserveModelFabric === true
   )
   const preservePermission = input.preservePermissionMode ?? input.routingSource === 'user'
   const explicitPermission =
@@ -100,6 +108,7 @@ export async function switchBotSessionProviderInPlace(
       ...(explicitPermission ? { permissionMode: explicitPermission } : {}),
       resumePooledHandle,
       replaceOptions,
+      ...(input.forceRestart ? { forceRestart: true } : {}),
       ...(input.routingSource ? { routingSource: input.routingSource } : {}),
       ...(safeReason ? { routingReason: safeReason } : {}),
       ...(input.tier ? { tier: input.tier } : {})
@@ -123,6 +132,7 @@ export async function switchBotSessionProviderInPlace(
         ...(explicitPermission ? { permissionMode: explicitPermission } : {}),
         resumePooledHandle,
         replaceOptions,
+        ...(input.forceRestart ? { forceRestart: true } : {}),
         ...(input.routingSource ? { routingSource: input.routingSource } : {}),
         ...(safeReason ? { routingReason: safeReason } : {}),
         ...(input.tier ? { tier: input.tier } : {}),
@@ -187,6 +197,7 @@ export async function syncBotActiveSessionsAfterModelUpdate(
     routingReason?: string
     preservePermissionMode?: boolean
     syncGroups?: boolean
+    forceRestart?: boolean
   } = {}
 ): Promise<BotSessionSyncSummary> {
   return runKeyedSerializedOperation(syncQueues, botSnapshot.id, async () => {
@@ -207,7 +218,9 @@ export async function syncBotActiveSessionsAfterModelUpdate(
         routingSource: source,
         routingReason: options.routingReason,
         preservePermissionMode,
-        replaceOptions: true
+        replaceOptions: true,
+        preserveModelFabric: true,
+        ...(options.forceRestart ? { forceRestart: true } : {})
       }).catch((error: unknown) => ({
         ok: false as const,
         error: error instanceof Error ? error.message : String(error)
@@ -235,7 +248,9 @@ export async function syncBotActiveSessionsAfterModelUpdate(
           routingSource: source,
           routingReason: options.routingReason,
           preservePermissionMode,
-          replaceOptions: true
+          replaceOptions: true,
+          preserveModelFabric: true,
+          ...(options.forceRestart ? { forceRestart: true } : {})
         }).catch((error: unknown) => ({
           ok: false as const,
           error: error instanceof Error ? error.message : String(error)
@@ -259,7 +274,7 @@ export async function syncBotAfterOwnerModelUpdate(
   runtime: OrcaRuntimeService,
   previous: Bot | undefined,
   updated: Bot,
-  flags: { agent?: boolean; launch?: boolean; inheritSharedSkills?: boolean }
+  flags: { agent?: boolean; launch?: boolean; modelFabric?: boolean; inheritSharedSkills?: boolean }
 ): Promise<void> {
   if (flags.agent) {
     void linkBotOwnSkills(botHomeFolder(updated)).catch(() => {})
@@ -270,7 +285,11 @@ export async function syncBotAfterOwnerModelUpdate(
       ztcBotSharedSkillsEnabled(updated)
     ).catch(() => {})
   }
+  const modelFabricChanged =
+    Boolean(flags.modelFabric) &&
+    JSON.stringify(previous?.modelFabric ?? null) !== JSON.stringify(updated.modelFabric ?? null)
   const modelChanged =
+    modelFabricChanged ||
     (previous !== undefined && previous.agent !== updated.agent) ||
     (Boolean(flags.launch) &&
       JSON.stringify(previous?.launch ?? null) !== JSON.stringify(updated.launch ?? null))
@@ -280,7 +299,8 @@ export async function syncBotAfterOwnerModelUpdate(
   await syncBotActiveSessionsAfterModelUpdate(runtime, updated, {
     routingSource: 'user',
     preservePermissionMode: true,
-    syncGroups: true
+    syncGroups: true,
+    ...(modelFabricChanged ? { forceRestart: true } : {})
   }).catch((error: unknown) => {
     console.warn('[bots] lossless session sync after update failed:', error)
   })

@@ -80,3 +80,29 @@ export async function resolveAcpLaunchUserOverrides(
         (await spec.ownPermissionGrantsFullAccess?.(env)) === true))
   return { userArgs, kept, fullAccess }
 }
+
+/** Keeps Antigravity Model Fabric launches off shared disk auth files (`antigravity-agy-chat`). */
+export function resolveModelFabricAcpLaunchSpec(
+  agentSpec: AcpLaunchSpec,
+  basis: Pick<StructuredAgentLaunchBasis, 'modelFabricManaged' | 'commandSettings'>
+): { spec: AcpLaunchSpec; isolated: boolean; resolveCommandSettings: () => AcpLaunchSettings } {
+  const resolveCommandSettings = basis.modelFabricManaged
+    ? () => ({
+        ...basis.commandSettings(),
+        antigravityChatAuth: { method: 'gemini-api-key' as const }
+      })
+    : basis.commandSettings
+  if (
+    !basis.modelFabricManaged ||
+    agentSpec.agent !== 'antigravity' ||
+    !agentSpec.hostBackend?.spec
+  ) {
+    return { spec: agentSpec, isolated: false, resolveCommandSettings }
+  }
+  const hostSpec = agentSpec.hostBackend.spec
+  return {
+    isolated: true,
+    resolveCommandSettings,
+    spec: { ...hostSpec, account: { ...hostSpec.account, environment: (_home, env) => env } }
+  }
+}

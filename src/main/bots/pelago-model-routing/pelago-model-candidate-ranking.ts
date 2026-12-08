@@ -21,7 +21,10 @@ export function isAgentAllowedByPolicy(
 }
 
 export function entryMatchesRef(entry: PelagoModelCatalogEntry, ref: PelagoModelRef): boolean {
-  if (entry.agent !== ref.agent) {
+  if (
+    entry.agent !== ref.agent ||
+    (entry.providerId ?? undefined) !== (ref.providerId ?? undefined)
+  ) {
     return false
   }
   return !ref.model || entry.modelId.toLowerCase() === ref.model.toLowerCase()

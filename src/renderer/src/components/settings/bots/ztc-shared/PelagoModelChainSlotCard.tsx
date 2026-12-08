@@ -41,7 +41,9 @@ export function PelagoModelChainSlotCard({
   const t = useTranslate()
   const [pickerOpen, setPickerOpen] = useState(false)
   const [query, setQuery] = useState('')
-  const existingKeys = new Set(chain.map((ref) => modelRefKey(ref.agent, ref.model)))
+  const existingKeys = new Set(
+    chain.map((ref) => modelRefKey(ref.agent, ref.model, ref.providerId))
+  )
   const available = candidates.filter((entry) => !existingKeys.has(entry.key))
 
   const filteredAvailable = useMemo(() => {
@@ -60,10 +62,11 @@ export function PelagoModelChainSlotCard({
   const keyedChain = useMemo(() => {
     const seen = new Map<string, number>()
     return chain.map((ref) => {
-      const base = `${modelRefKey(ref.agent, ref.model)}:${ref.effort ?? ''}`
+      const key = modelRefKey(ref.agent, ref.model, ref.providerId)
+      const base = `${key}:${ref.effort ?? ''}`
       const occ = (seen.get(base) ?? 0) + 1
       seen.set(base, occ)
-      return { ref, rowKey: `${base}#${occ}`, refKey: modelRefKey(ref.agent, ref.model) }
+      return { ref, rowKey: `${base}#${occ}`, refKey: key }
     })
   }, [chain])
 

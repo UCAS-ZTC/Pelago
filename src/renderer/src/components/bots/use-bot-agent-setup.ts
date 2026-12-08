@@ -122,6 +122,7 @@ export function useBotAgentSetup(
         initial !== 'kept' &&
         setup.agent === chatDefaultAgent &&
         !setup.launch &&
+        !setup.modelFabric &&
         !setup.permissionMode &&
         (intent === undefined || intent === 'inherit'),
       /** Drops the owner's agent, model, options and permission choices, a kept one included. */

@@ -177,7 +177,7 @@ describe('pelago-company-snapshot-schema', () => {
   it('detects and redacts API keys, PEM headers, bearer tokens, credentialed URLs, and home paths', () => {
     const leaky = validSnapshot({
       sharedSoul: [
-        'key=sk-proj-abc1234567890XYZ987654',
+        'key=sk-proj-abc1234567890XYZ987654', // ztc-privacy-allow
         'gh=ghp_1234567890abcdefghij123456',
         'auth=Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9',
         'url=https://alice:supersecret@example.com/hook',
@@ -185,11 +185,11 @@ describe('pelago-company-snapshot-schema', () => {
         'mac=/Users/alice/private',
         'winfwd=C:/Users/Alice/work',
         'wsl=/mnt/c/Users/Alice/repo',
-        'slack=https://hooks.slack.com/services/T000/B000/secret123456',
+        'slack=https://hooks.slack.com/services/T000/B000/secret123456', // ztc-privacy-allow
         'stripe=sk_live_abcdefghijklmnopqrstuv',
         'header=x-api-key: supersecretvalue123',
         'query=https://example.com/cb?token=abcdef123456',
-        '-----BEGIN RSA PRIVATE KEY-----\nabc\n-----END RSA PRIVATE KEY-----'
+        '-----BEGIN RSA PRIVATE KEY-----\nabc\n-----END RSA PRIVATE KEY-----' // ztc-privacy-allow
       ].join('\n'),
       // Short length-capped fields stay valid after redaction (no ZodError overflow).
       departments: [

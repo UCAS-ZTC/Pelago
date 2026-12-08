@@ -27,6 +27,10 @@ import { botTurnFor } from '../bot-turn-for'
 import { resolveBotForZtcEventSession } from '../ztc-events/ztc-event-producers'
 import { registerDefaultHandoffCheckpointHooks } from './pelago-handoff-checkpoint-runner'
 import {
+  consumeSessionModelFabricMeasuredUsage,
+  setHostModelFabricBotResolver
+} from '../../model-fabric/model-fabric-runtime-service'
+import {
   estimateTokensFromChars,
   isTrackedModelSubrunSession,
   recordBotModelUsageSafe
@@ -66,6 +70,7 @@ export function ensurePelagoModelRuntimeHooks(runtime: OrcaRuntimeService): void
     return
   }
   registeredRuntimes.add(runtime)
+  setHostModelFabricBotResolver((botId) => runtime.bots.list().find((b) => b.id === botId))
   registerDefaultHandoffCheckpointHooks(runtime)
 }
 
@@ -172,7 +177,9 @@ export function recordAndHandleBotTurnEnd(
       clearSessionTurnRouting(sessionId, fence)
       const resolvedTier = stats.tier ?? (isRoutableTier(cachedTier) ? cachedTier : undefined)
 
+      const hadMeasuredFabricUsage = await consumeSessionModelFabricMeasuredUsage(sessionId)
       if (
+        !hadMeasuredFabricUsage &&
         !isTrackedModelSubrunSession(sessionId) &&
         (stats.inputChars > 0 || stats.outputChars > 0)
       ) {

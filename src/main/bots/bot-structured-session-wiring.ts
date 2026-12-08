@@ -1,5 +1,9 @@
 // A host's structured-session wiring for bots: preambles, own tools, the turn context, and look-around turns.
 import type { Bot } from '../../shared/bot-types'
+import {
+  isBotRecordEligibleForModelFabric,
+  resolveBotSessionModelFabricEnv
+} from '../model-fabric/model-fabric-runtime-service'
 import { BoundedMap } from '../../shared/collections/bounded-map'
 import type { KnownPairedBotRoster } from './paired-bot-rosters'
 import type { StructuredAgentSessionRuntimeDeps } from '../runtime/agent-session/installation/structured-agent-session-runtime-contract'
@@ -20,7 +24,7 @@ import { sessionHostMcpDelivered } from '../mcp-servers/session-host-mcp-deliver
 import { createBotTurnContext } from './bot-turn-context'
 import { withZtcSharedTurnContext } from './ztc-shared/ztc-shared-turn-sync'
 import {
-  buildZtcTeamRosterSection,
+  appendZtcTeamRoster,
   syncZtcSharedSkillsForBot
 } from './ztc-shared/ztc-shared-defaults-and-skills'
 import { ztcBotSharedSkillsEnabled } from '../../shared/ztc-bots/ztc-shared-bot-contract'
@@ -93,6 +97,8 @@ export function botStructuredSessionWiring(deps: {
     | 'prepareSessionLinkedSkills'
     | 'reportSessionLinkedSkills'
     | 'prepareSessionLaunch'
+    | 'resolveSessionModelFabricEnv'
+    | 'isSessionModelFabricEnabled'
     | 'turnContext'
     | 'readOnlySession'
     | 'quietTurnEnd'
@@ -192,20 +198,7 @@ export function botStructuredSessionWiring(deps: {
         launchDirectory,
         linkedSkills
       )
-      if (!base || !bot) {
-        return base
-      }
-      const departments = deps.listDepartments
-        ? await deps.listDepartments().catch(() => [])
-        : undefined
-      const roster = await buildZtcTeamRosterSection(
-        bot.id,
-        deps.store().getBots?.() ?? [],
-        undefined,
-        undefined,
-        departments
-      ).catch(() => null)
-      return roster ? `${base}\n\n${roster}` : base
+      return appendZtcTeamRoster(base, bot, deps.store().getBots?.() ?? [], deps.listDepartments)
     },
     // The agent turned its roots down after launch: its next turn gets the list.
     reportSessionLinkedSkills: (sessionId, linkedSkills) => {
@@ -230,6 +223,10 @@ export function botStructuredSessionWiring(deps: {
         )
       }
     },
+    resolveSessionModelFabricEnv: (record, spawnToken) =>
+      resolveBotSessionModelFabricEnv(botOfRecord(record), record, botById, spawnToken),
+    isSessionModelFabricEnabled: (record) =>
+      isBotRecordEligibleForModelFabric(botOfRecord(record), record),
     // Every session: a bot's own tools in its home, and the host's MCP servers where they're on.
     resolveSessionToolServers: async (record, launchDirectory, relays, spawnToken) => {
       const bot = botOfRecord(record)

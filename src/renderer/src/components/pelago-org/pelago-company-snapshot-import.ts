@@ -16,11 +16,8 @@ import {
   isDefaultZtcSharedSoul
 } from '../../../../shared/ztc-bots/ztc-shared-bot-contract'
 import type { ZtcEventRule } from '../../../../shared/ztc-events/ztc-event-types'
-import {
-  fetchPelagoModelCatalog,
-  importPelagoModelOverrides,
-  savePelagoModelPolicy
-} from '@/components/settings/bots/ztc-shared/pelago-model-registry-client'
+import { listModelFabricProviders } from '@/components/settings/bots/ztc-shared/pelago-model-fabric-client'
+import { fetchPelagoModelCatalog } from '@/components/settings/bots/ztc-shared/pelago-model-registry-client'
 import {
   readZtcSharedHub,
   saveZtcSharedDefaults,
@@ -29,6 +26,8 @@ import {
 import { listZtcEventRules, upsertZtcEventRule } from '@/components/ztc-events/ztc-events-client'
 import {
   applySharedMemoryImport,
+  importSnapshotModelFabricProviders,
+  importSnapshotModelRegistry,
   isLegacySnapshotRpcError,
   pickDefaultsPatch,
   readDefinedDefaultKeys,
@@ -46,7 +45,7 @@ import {
 export { isLegacySnapshotRpcError } from './pelago-company-snapshot-patch'
 
 async function fetchLiveSnapshotState(target: PelagoOrgRpcTarget) {
-  const [orgState, sharedHub, modelCatalog, rulesRes] = await Promise.all([
+  const [orgState, sharedHub, modelCatalog, rulesRes, modelFabricRes] = await Promise.all([
     fetchPelagoOrgState(target),
     readZtcSharedHub(target),
     fetchPelagoModelCatalog({ includeExcluded: true }, target).catch((err: unknown) => {
@@ -60,9 +59,15 @@ async function fetchLiveSnapshotState(target: PelagoOrgRpcTarget) {
         return { rules: [] }
       }
       throw err
+    }),
+    listModelFabricProviders(target).catch((err: unknown) => {
+      if (isLegacySnapshotRpcError(err)) {
+        return null
+      }
+      throw err
     })
   ])
-  return { orgState, sharedHub, modelCatalog, rulesRes }
+  return { orgState, sharedHub, modelCatalog, rulesRes, modelFabricRes }
 }
 
 export async function previewPelagoSnapshotImport(
@@ -71,8 +76,10 @@ export async function previewPelagoSnapshotImport(
   mode: PelagoSnapshotImportMode,
   includeShellRules: boolean
 ): Promise<PelagoSnapshotDiffSummary> {
-  const { orgState, sharedHub, modelCatalog, rulesRes } = await fetchLiveSnapshotState(target)
+  const { orgState, sharedHub, modelCatalog, rulesRes, modelFabricRes } =
+    await fetchLiveSnapshotState(target)
   const liveDepts = orgState.departments ?? []
+  const liveProviders = modelFabricRes?.providers ?? []
   const existingFacts = parseBotMemoryFacts(sharedHub.memory).map((f) => f.text.trim())
   return computePelagoSnapshotDiff(
     incoming,
@@ -86,7 +93,12 @@ export async function previewPelagoSnapshotImport(
       liveMemoryFacts: new Set(existingFacts),
       hasCompanyPolicy: Boolean(modelCatalog?.companyPolicy),
       hasCustomTerminology: Boolean(orgState.orgTerminology),
-      definedDefaultKeys: readDefinedDefaultKeys(sharedHub.defaults)
+      definedDefaultKeys: readDefinedDefaultKeys(sharedHub.defaults),
+      supportsModelFabric: modelFabricRes !== null,
+      liveProviderIds: new Set(liveProviders.map((p) => p.id)),
+      liveProviderIdsWithKeys: new Set(
+        liveProviders.filter((p) => p.keys.some((k) => k.enabled)).map((p) => p.id)
+      )
     },
     mode,
     includeShellRules
@@ -118,9 +130,25 @@ export async function applyPelagoSnapshotImport(params: {
   target: PelagoOrgRpcTarget
   mode: PelagoSnapshotImportMode
   includeShellRules: boolean
-}): Promise<{ departmentsApplied: number; rulesApplied: number; factsAdded: number }> {
+}): Promise<{
+  departmentsApplied: number
+  rulesApplied: number
+  factsAdded: number
+  providersApplied: number
+  providersSkippedLegacy: number
+}> {
   const { incoming, target, mode, includeShellRules } = params
-  const { orgState, sharedHub, modelCatalog, rulesRes } = await fetchLiveSnapshotState(target)
+  const { orgState, sharedHub, modelCatalog, rulesRes, modelFabricRes } =
+    await fetchLiveSnapshotState(target)
+
+  const liveProviderIds =
+    modelFabricRes === null ? null : new Set(modelFabricRes.providers.map((p) => p.id))
+  const providerImport = await importSnapshotModelFabricProviders(
+    incoming.modelFabricProviders,
+    liveProviderIds,
+    mode,
+    target
+  )
 
   const defaultsPatch = pickDefaultsPatch(incoming.sharedDefaults, sharedHub.defaults, mode)
   if (Object.keys(defaultsPatch).length > 0) {
@@ -216,7 +244,7 @@ export async function applyPelagoSnapshotImport(params: {
       const msg = err instanceof Error ? err.message : String(err)
       const legacyFieldErr =
         isLegacySnapshotRpcError(err) || /(?:unrecognized|unknown)\s+key.*modelPolicy/i.test(msg)
-      if (wantsModelPolicyField && dept.modelPolicy === undefined && legacyFieldErr) {
+      if (wantsModelPolicyField && dept.modelPolicy == null && legacyFieldErr) {
         return upsertPelagoDepartment(baseDeptPayload, target)
       }
       throw err
@@ -236,22 +264,7 @@ export async function applyPelagoSnapshotImport(params: {
     await syncDepartmentMemory(savedId, dept.memory, mode, target)
   }
 
-  if (
-    incoming.modelCatalogOverrides !== undefined &&
-    (modelCatalog !== null || incoming.modelCatalogOverrides.length > 0)
-  ) {
-    await importPelagoModelOverrides({ mode, overrides: incoming.modelCatalogOverrides }, target)
-  }
-  const hasLivePolicy = Boolean(modelCatalog?.companyPolicy)
-  if (incoming.companyModelPolicy !== undefined) {
-    const shouldWritePolicy =
-      mode === 'replace'
-        ? incoming.companyModelPolicy !== null || hasLivePolicy
-        : incoming.companyModelPolicy !== null && !hasLivePolicy
-    if (shouldWritePolicy) {
-      await savePelagoModelPolicy({ scope: 'company', policy: incoming.companyModelPolicy }, target)
-    }
-  }
+  await importSnapshotModelRegistry(incoming, modelCatalog, mode, target)
 
   const liveRuleById = new Map(rulesRes.rules.map((r) => [r.id, r]))
   const liveRuleByName = new Map(rulesRes.rules.map((r) => [r.name.trim().toLowerCase(), r]))
@@ -271,5 +284,11 @@ export async function applyPelagoSnapshotImport(params: {
     rulesApplied += 1
   }
 
-  return { departmentsApplied, rulesApplied, factsAdded }
+  return {
+    departmentsApplied,
+    rulesApplied,
+    factsAdded,
+    providersApplied: providerImport.applied,
+    providersSkippedLegacy: providerImport.skippedLegacy
+  }
 }

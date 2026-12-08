@@ -1,3 +1,4 @@
+import { isModelFabricLaunchEnv } from '../../model-fabric/model-fabric-harness-env'
 import { takeAcpKeptVersionSkip } from '../launch/acp-launch-version'
 import { acpKeptToolsDiffer, acpLaunchNote } from './acp-kept-launch-permission'
 import {
@@ -66,7 +67,7 @@ export async function launchRelayedAcpAgent(
 ): Promise<AcpRelayedProcess | null> {
   const { spec } = input.deps
   const versionSkipped = takeAcpKeptVersionSkip(input.acquire.identity.sessionId)
-  if (!acpSpecRelays(spec)) {
+  if (!acpSpecRelays(spec) || isModelFabricLaunchEnv(processLaunch.env)) {
     return null
   }
   // Grants no daemon start holds end with this app and a tool-free run's folder goes with its launch,

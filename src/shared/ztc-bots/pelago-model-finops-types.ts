@@ -96,6 +96,7 @@ export type PelagoModelUsageEventInput = {
   inputTokens: number
   outputTokens: number
   cacheReadTokens?: number
+  cacheCreationTokens?: number
   costUsd: number
   costBasis: PelagoCostBasis
   routingSource: string

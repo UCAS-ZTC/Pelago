@@ -246,6 +246,7 @@ export class BotController {
       if (next.agent !== bot.agent) {
         this.deps.botAgentChanged?.(next)
       }
+      pelagoOrgHooks.onBotUpdated(bot, next)
       return next
     })
   }
@@ -290,11 +291,8 @@ export class BotController {
   /** Not a user edit: the Chat module names which session is the bot's Chat. */
   setChatSession(botId: string, chatSessionId: string): Promise<Bot> {
     return this.serialize(async () => {
-      const next = await saveBotChatSession(
-        requireBotStore(this.deps.getStore()),
-        botId,
-        chatSessionId
-      )
+      const store = requireBotStore(this.deps.getStore())
+      const next = await saveBotChatSession(store, botId, chatSessionId)
       this.deps.notifyBotsWritten(false)
       return next
     })
@@ -325,6 +323,7 @@ export class BotController {
         await assertBotOwnsHome(this.deps.filesystem, folderPath, botId)
       }
       // First, so none starts a run in a workspace being torn down; a failure leaves the bot to retry.
+      pelagoOrgHooks.onBotDeleting(botId)
       await this.deps.deleteBotAutomations(botId)
       // Before its workspace goes, so its group turns freeze and a room it anchored moves.
       await this.deps.leaveBotGroups?.(botId)

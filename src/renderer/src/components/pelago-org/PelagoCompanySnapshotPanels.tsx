@@ -169,7 +169,45 @@ export function PelagoSnapshotImportPreviewPanel({
             {t('pelago.snapshot.diffCompanyPolicy', 'Routing policy')}
           </Badge>
         ) : null}
+        {diff.modelFabricProvidersToAdd > 0 || diff.modelFabricProvidersToUpdate > 0 ? (
+          <Badge variant="outline">
+            <span className="tabular-nums">
+              {t('pelago.snapshot.diffProviders', 'Providers: +{{add}} / ~{{update}}', {
+                add: diff.modelFabricProvidersToAdd,
+                update: diff.modelFabricProvidersToUpdate
+              })}
+            </span>
+          </Badge>
+        ) : null}
       </div>
+
+      {diff.modelFabricProvidersMissingKeys > 0 ? (
+        <div
+          role="alert"
+          className="flex items-start gap-1.5 text-3xs text-[color-mix(in_srgb,var(--destructive)_82%,var(--foreground))]"
+        >
+          <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+          <span>
+            {t(
+              'pelago.snapshot.providersMissingKeysWarn',
+              '{{count}} imported provider(s) require API keys after import (zero keys are stored in snapshots).',
+              { count: diff.modelFabricProvidersMissingKeys }
+            )}
+          </span>
+        </div>
+      ) : null}
+
+      {diff.modelFabricUnsupported ? (
+        <div className="flex items-start gap-1.5 text-3xs text-muted-foreground">
+          <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+          <span>
+            {t(
+              'pelago.snapshot.providersLegacySkipHint',
+              'Target host does not support Model Fabric yet — custom providers in this snapshot will be skipped.'
+            )}
+          </span>
+        </div>
+      ) : null}
 
       {diff.crossHostRuleCount > 0 ? (
         <div className="flex items-start gap-1.5 text-3xs text-muted-foreground">
@@ -185,7 +223,7 @@ export function PelagoSnapshotImportPreviewPanel({
       ) : null}
 
       {secretFindings.length > 0 ? (
-        <div className="flex items-center gap-1.5 text-3xs text-destructive">
+        <div className="flex items-center gap-1.5 text-3xs text-[color-mix(in_srgb,var(--destructive)_82%,var(--foreground))]">
           <AlertTriangle className="size-3.5 shrink-0" aria-hidden />
           <span>
             {t(

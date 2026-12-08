@@ -15,6 +15,7 @@ import { BOT_AGENT_SUCCESSORS, BOT_RETIRED_AGENTS, isBotRetiredAgent } from './b
 import { ZtcBotDisabledHostMcpIdsSchema } from '../ztc-bots/ztc-bot-shared-defaults'
 import { PelagoBotOrgSchema } from '../ztc-bots/pelago-org-schema'
 import { CORRUPT_MODEL_POLICY_FAIL_CLOSED } from '../ztc-bots/pelago-model-policy-resolution'
+import { ModelFabricSelectionSchema } from '../model-fabric/model-fabric-schemas'
 import { PelagoModelPolicySchema } from '../ztc-bots/pelago-model-registry-schema'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
 
@@ -151,6 +152,8 @@ export const BotSchema = lazyZodSchema(() =>
     launchByAgent: z.partialRecord(z.enum(BOT_AGENTS), BotLaunchSchema).optional().catch(undefined),
     /** Optional per-bot model toolbox & autonomous routing policy override (fails closed if corrupt). */
     modelPolicy: PelagoModelPolicySchema.optional().catch(() => CORRUPT_MODEL_POLICY_FAIL_CLOSED),
+    /** Optional per-bot Model Fabric BYOK provider/model selection (ownerOnly; ignored by older hosts). */
+    modelFabric: ModelFabricSelectionSchema.optional().catch(undefined),
     notifications: BotNotificationsSchema,
     members: z.array(BotMemberSchema).max(BOT_MAX_MEMBERS),
     /** The first of slackApps, kept for readers that know one workspace (older Orcas, the phone). */

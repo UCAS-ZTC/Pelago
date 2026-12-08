@@ -12,6 +12,77 @@ export const PELAGO_NEW_ISSUE_URL = 'https://github.com/UCAS-ZTC/Pelago/issues/n
 
 export const PELAGO_RELEASE_NOTES: readonly PelagoReleaseNoteEntry[] = [
   {
+    version: '0.1.0',
+    tag: 'v0.1.0',
+    titleEn: 'Model Fabric v1: Encrypted BYOK Pool, Loopback Bridge & Local Magpie',
+    titleZh: 'Model Fabric v1：自有密钥池、回环协议桥与本地 Magpie',
+    titleZhHant: 'Model Fabric v1：自有金鑰池、迴路協定橋與本機 Magpie',
+    descriptionEn:
+      'Introduces a pure-TypeScript encrypted BYOK endpoint & multi-key pool, lazy 127.0.0.1 loopback gateway (0 ports on standby), bidirectional Anthropic Messages <-> OpenAI Chat IR translation, OpenAI Responses and Gemini pass-through, Order failover with 429/5xx cooldown, model-first two-axis employee picker, reported uncached token & cache-creation ledger, first-class read-only local Magpie preset, and zero-key .pelago.json provider snapshots.',
+    descriptionZh:
+      '原生内置纯 TypeScript 加密自有端点与多密钥池、按需监听 127.0.0.1 的回环网关（待机零端口占用）、Anthropic Messages ↔ OpenAI Chat 双向规范 IR 互转、OpenAI Responses / Gemini 同协议透传、首字节前 Order 顺序故障转移、AI 员工模型优先双轴选择器、精确未缓存 Token/缓存创建账本、只读本地 Magpie 互联预设，以及 .pelago.json 零密钥供应商元数据快照。',
+    descriptionZhHant:
+      '原生內建純 TypeScript 加密自有端點與多金鑰池、按需監聽 127.0.0.1 的迴路閘道（待命零連接埠佔用）、Anthropic Messages ↔ OpenAI Chat 雙向規範 IR 互轉、OpenAI Responses / Gemini 同協定透傳、首個位元組前 Order 順序容錯移轉、AI 員工模型優先雙軸選擇器、精確未快取 Token/快取建立帳本、唯讀本機 Magpie 互連預設，以及 .pelago.json 零金鑰供應商中繼資料快照。',
+    releaseNotesUrl: `${PELAGO_RELEASES_URL}/tag/v0.1.0`,
+    highlights: [
+      {
+        titleEn: 'Custom Endpoints, 14 Presets & Encrypted Multi-Key Vault',
+        titleZh: '自定义端点、14 套预设与静态加密多密钥库',
+        titleZhHant: '自訂端點、14 套預設與靜態加密多金鑰庫',
+        summaryEn:
+          'Manage BYOK URLs and ordered API key pools inside Shared Brain -> Model Routing with crash-safe backup recovery, OS keyring encryption isolated outside employee homes, live canonical URL normalization preview, FakeIP-aware SSRF protection (blocking cloud IMDS unconditionally), and DNS-pinned direct dialing.',
+        summaryZh:
+          '在共享大脑 → 模型路由中统一管理自定义端点与顺序密钥池：支持崩溃安全备份恢复、独立于员工目录的系统钥匙串静态加密、Base URL 规范化实时预览、FakeIP 感知 SSRF 防护（无条件拦截云元数据地址）与 DNS 固定直连。',
+        summaryZhHant:
+          '於共享大腦 → 模型路由統一管理自訂端點與順序金鑰池：支援當機安全備份還原、獨立於員工目錄的系統鑰匙圈靜態加密、Base URL 正規化即時預覽、FakeIP 感知 SSRF 防護（一律封鎖雲端中繼資料位址）與 DNS 固定直連。'
+      },
+      {
+        titleEn: 'First-Class Read-Only Local Magpie Preset',
+        titleZh: '一等公民本地 Magpie 只读互联预设',
+        titleZhHant: '一等公民本機 Magpie 唯讀互連預設',
+        summaryEn:
+          'One-click detection for local Magpie on 127.0.0.1:3425 (configurable port & optional bearer token), /v1/models scanning (up to 500 models), and automatic Route group badges for group/* entries without touching Magpie configuration or process lifecycle.',
+        summaryZh:
+          '一键探测本地 127.0.0.1:3425 Magpie 网关（支持自定义端口与可选令牌），自动扫描 /v1/models（单次最多 500 个模型）并将 group/* 标记为路由组徽章；严格只读 HTTP 桥接，绝不修改 Magpie 配置或接管其进程。',
+        summaryZhHant:
+          '一鍵偵測本機 127.0.0.1:3425 Magpie 閘道（支援自訂連接埠與選填權杖），自動掃描 /v1/models（單次最多 500 個模型）並將 group/* 標記為路由群組徽章；嚴格唯讀 HTTP 橋接，絕不修改 Magpie 設定或接管其行程。'
+      },
+      {
+        titleEn: 'Lazy Loopback Gateway, Bidirectional IR & Order Failover',
+        titleZh: '按需回环网关、双向协议互转与顺序故障转移',
+        titleZhHant: '按需迴路閘道、雙向協定互轉與順序容錯移轉',
+        summaryEn:
+          'Starts only for managed sessions on 127.0.0.1:0 with 4 security locks (loopback-only, reject any Origin, single exact Host, timing-safe ephemeral token). Translates Anthropic Messages <-> OpenAI Chat streaming SSE & tool calls (including DeepSeek R1 reasoning_content and thinking signatures), passes through OpenAI Responses & Gemini, learns auth headers safely, and fails over keys before the first byte on 429/5xx.',
+        summaryZh:
+          '仅在托管会话启动时按需监听 127.0.0.1:0，强制 4 道安全锁（仅回环、拒收 Origin、精确 Host、常量时间临时令牌）；完整支持 Anthropic ↔ OpenAI Chat 流式 SSE 与并行工具调用互转（含 DeepSeek R1 reasoning_content 与思考签名）、Responses/Gemini 同协议透传、鉴权头自动学习与首字节前 429/5xx 顺序冷却切换。',
+        summaryZhHant:
+          '僅於託管工作階段啟動時按需監聽 127.0.0.1:0，強制 4 道安全鎖（僅迴路、拒收 Origin、精確 Host、常數時間暫時權杖）；完整支援 Anthropic ↔ OpenAI Chat 串流 SSE 與並行工具呼叫互轉（含 DeepSeek R1 reasoning_content 與思考簽章）、Responses/Gemini 同協定透傳、驗證標頭自動學習與首個位元組前 429/5xx 順序冷卻切換。'
+      },
+      {
+        titleEn: 'Model-First Two-Axis Employee Picker & Isolated Launch',
+        titleZh: 'AI 员工模型优先双轴选择器与隔离启动接线',
+        titleZhHant: 'AI 員工模型優先雙軸選擇器與隔離啟動接線',
+        summaryEn:
+          'Select custom provider or Magpie models first across New Employee, Employee Settings, and the Org Chart Inspector, with a collapsible Execution Harness selector that auto-matches compatible CLIs (claude, codex, antigravity) and honestly labels closed-subscription or unverified CLIs as Native only. Injects per-child env variables with zero dotfile mutation and revokes tokens deterministically by spawn token and fence.',
+        summaryZh:
+          '在新建员工、员工设置与组织架构检查器中统一采用模型优先双轴选择，次级可收合执行底座自动匹配兼容 CLI（claude、codex、antigravity），对闭源订阅及未验证 CLI 诚实标注仅原生；仅向单次子进程注入隔离环境变量（零全局 dotfile 修改），并按 spawnToken 与 fence 确定性吊销令牌。',
+        summaryZhHant:
+          '於新增員工、員工設定與組織架構檢查器統一採用模型優先雙軸選擇，次級可收合執行底座自動配對相容 CLI（claude、codex、antigravity），對閉源訂閱及未驗證 CLI 誠實標註僅原生；僅向單次子行程注入隔離環境變數（零全域 dotfile 修改），並依 spawnToken 與 fence 確定性撤銷權杖。'
+      },
+      {
+        titleEn: 'Reported Token Ledger, CNY->USD Converter & Zero-Key Snapshots',
+        titleZh: '精确 Token 账本、人民币/美元换算与零密钥快照',
+        titleZhHant: '精確 Token 帳本、人民幣/美元換算與零金鑰快照',
+        summaryEn:
+          'Records uncached input tokens and cache_creation_tokens without draining native subscription quota, suppresses duplicate chars/4 estimates after proxy telemetry settles, adds an inline CNY -> USD pricing converter, and exports/imports zero-key .pelago.json provider metadata while preserving existing local keys on replace.',
+        summaryZh:
+          '严格记录未缓存输入 Token 与 cache_creation_tokens，绝不扣减原生订阅配额，实测落盘后自动抑制 chars/4 估算重复记账；内置人民币 → 美元实时定价换算器；.pelago.json 快照仅导出零密钥供应商元数据并在 replace 模式下保留本地既有加密密钥。',
+        summaryZhHant:
+          '嚴格記錄未快取輸入 Token 與 cache_creation_tokens，絕不扣減原生訂閱配額，實測落盤後自動抑制 chars/4 估算重複記帳；內建人民幣 → 美元即時定價換算器；.pelago.json 快照僅匯出零金鑰供應商中繼資料，並於 replace 模式下保留本機既有加密金鑰。'
+      }
+    ]
+  },
+  {
     version: '0.0.9',
     tag: 'v0.0.9',
     titleEn: 'Operating Cadence, Redacted Snapshots & Batch C Polish',
@@ -101,88 +172,6 @@ export const PELAGO_RELEASE_NOTES: readonly PelagoReleaseNoteEntry[] = [
           '拆分壳层、组织画布与简报 3 个大文件为职责清晰的子模块，将侧栏额度操作改为显式主机归属路由，修复宽→窄缩放与窄屏禅模式项目树覆层残留，统一共享大脑顶栏宽度计算，并输出 v0.1.0 账号与云服务解耦技术审计文档。',
         summaryZhHant:
           '拆分殼層、組織畫布與簡報 3 個大檔案為職責清晰的子模組，將側欄額度操作改為明確主機歸屬路由，修正寬→窄縮放與窄螢幕禪模式專案樹覆層殘留，統一共享大腦頂列寬度計算，並產出 v0.1.0 帳號與雲端服務解耦技術稽核文件。'
-      }
-    ]
-  },
-  {
-    version: '0.0.8',
-    tag: 'v0.0.8',
-    titleEn: 'Deep Sub-Page Overhaul: Org Rail, Shared Brain OS & Flow Cards',
-    titleZh: '内部子页全面换骨：组织治理侧栏、共享大脑双栏与自动化规则流',
-    titleZhHant: '內部子頁全面換骨：組織治理側欄、共享大腦雙欄與自動化規則流',
-    descriptionEn:
-      'Completes the Executive Atelier wave across internal sub-pages: Briefing topbar filter popover, Organization right 3-tab governance rail, Shared Brain topbar tabs & 2-column Knowledge OS, Automations visual rule flow cards & live timeline, 5-group Settings with collapsible advanced options, Mobile Companion floating-stage polish, and local-only GitHub Issue crash reporting.',
-    descriptionZh:
-      '完成 Executive Atelier 第二阶段内部子页深度重构：简报顶栏筛选浮层、组织架构单顶栏与右侧三标签治理栏、共享大脑顶栏五标签与双栏知识库、自动化可视化规则流与实时事件时间线、设置页 5 语义分组与可折叠高级选项、手机端协同浮岛重构，以及本地脱敏 GitHub Issue 崩溃上报。',
-    descriptionZhHant:
-      '完成 Executive Atelier 第二階段內部子頁深度重構：簡報頂列篩選浮層、組織架構單頂列與右側三分頁治理欄、共享大腦頂列五分頁與雙欄知識庫、自動化視覺化規則流與即時事件時間線、設定頁 5 語意分組與可摺疊進階選項、手機端協同浮島重構，以及本地脫敏 GitHub Issue 當機回報。',
-    releaseNotesUrl: `${PELAGO_RELEASES_URL}/tag/v0.0.8`,
-    highlights: [
-      {
-        titleEn: 'Briefing TopBar Filter & Organization Right Governance Rail',
-        titleZh: '简报顶栏筛选浮层与组织架构右侧治理栏',
-        titleZhHant: '簡報頂列篩選浮層與組織架構右側治理欄',
-        summaryEn:
-          'Moves Briefing card search, owner, and tag filters into a Ctrl/Cmd+F popover inside the 44px top bar and removes duplicate Quick Jump triggers. Consolidates Organization controls into a single top bar and pairs the org chart with a lazy-sticky 3-tab right rail (Overview / Approvals / FinOps) above 940px.',
-        summaryZh:
-          '将简报卡片搜索、归属与标签筛选收拢至 44px 顶栏弹出浮层（支持 Ctrl/⌘+F）并去除重复快速跳转按钮；组织架构操作统一收敛至单顶栏，宽屏下右侧并排呈现「概览 / 审批 / 成本」三标签治理侧栏（无假数据，切换零重复请求）。',
-        summaryZhHant:
-          '將簡報卡片搜尋、歸屬與標籤篩選收攏至 44px 頂列彈出浮層（支援 Ctrl/⌘+F）並移除重複快速跳轉按鈕；組織架構操作統一收斂至單頂列，寬螢幕下右側並排呈現「概覽 / 審批 / 成本」三分頁治理側欄（無假資料，切換零重複請求）。'
-      },
-      {
-        titleEn: 'Shared Brain TopBar Tabs & 2-Column Knowledge OS',
-        titleZh: '共享大脑顶栏 5 标签与双栏知识库布局',
-        titleZhHant: '共享大腦頂列 5 分頁與雙欄知識庫版面',
-        summaryEn:
-          'Promotes all 5 Shared Brain views (Memory, Company SOUL, Dept Memory, Defaults, Model Routing) into the unified top bar with a frameless 2-column layout, source/keyword memory filter pills, and a sticky real-data side rail for sparse inheritance switches, 3-tier model status, and 7-day routing ledger.',
-        summaryZh:
-          '将共享记忆、公司宪章、部门记忆、默认继承与模型路由 5 个标签提升至统一顶栏，正文采用去框双栏知识库布局；记忆页支持关键词搜索与来源胶囊筛选，右侧粘性栏实时展示默认继承开关、三级模型路由状态与 7 天路由账本。',
-        summaryZhHant:
-          '將共享記憶、公司憲章、部門記憶、預設繼承與模型路由 5 個分頁提升至統一頂列，主體採用無框雙欄知識庫版面；記憶頁支援關鍵字搜尋與來源膠囊篩選，右側黏性欄即時顯示預設繼承開關、三級模型路由狀態與 7 天路由帳本。'
-      },
-      {
-        titleEn: 'Automations Visual Rule Flow Cards & Live Event Timeline',
-        titleZh: '自动化可视化规则流卡片与实时事件时间线',
-        titleZhHant: '自動化視覺化規則流卡片與即時事件時間線',
-        summaryEn:
-          'Redesigns event routing rules as Trigger -> Condition -> Action flow cards covering all 6 route actions, dynamic org selectors, and missing-employee warnings, paired with a sticky live event stream timeline for 1-click JSON inspection and replay.',
-        summaryZh:
-          '将事件路由规则重塑为「触发器 → 条件 → 动作」可视化流程卡片（完整覆盖 6 类路由动作、动态组织选择器与缺失员工告警），宽屏右侧配备粘性实时事件时间线，点击即可展开 JSON 返回值并一键重放。',
-        summaryZhHant:
-          '將事件路由規則重塑為「觸發器 → 條件 → 動作」視覺化流程卡片（完整涵蓋 6 類路由動作、動態組織選擇器與缺失員工告警），寬螢幕右側配備黏性即時事件時間線，點擊即可展開 JSON 回傳值並一鍵重放。'
-      },
-      {
-        titleEn: '5-Group Settings Consolidation & Full Quota Search',
-        titleZh: '设置页 5 语义分组与额度条全链路搜索',
-        titleZhHant: '設定頁 5 語意分組與額度列全鏈路搜尋',
-        summaryEn:
-          'Maps all 40 static panes cleanly into 5 groups (29 shown, 10 relocated to their workspaces, 1 omitted), collapses 12 low-frequency IDE items behind a toggle while keeping deep links, warnings, and search visible, and indexes Quota Bar and shell appearance keywords across English, Simplified Chinese, and Traditional Chinese.',
-        summaryZh:
-          '梳理全部 40 个静态设置面板（29 项归入 5 个语义分组、10 项迁入对应工作区、1 项隐藏），默认折叠 12 项低频 IDE 选项（搜索、深链与告警自动显露），并打通额度条与壳层外观的中英繁端到端搜索。',
-        summaryZhHant:
-          '梳理全部 40 個靜態設定面板（29 項歸入 5 個語意分組、10 項遷入對應工作區、1 項隱藏），預設摺疊 12 項低頻 IDE 選項（搜尋、深層連結與告警自動顯露），並打通額度列與殼層外觀的中英繁端到端搜尋。'
-      },
-      {
-        titleEn: 'Mobile Companion Polish & GitHub Issue Crash Reports',
-        titleZh: '手机端协同浮岛美化与 GitHub Issue 崩溃上报',
-        titleZhHant: '手機端協同浮島美化與 GitHub Issue 當機回報',
-        summaryEn:
-          'Frames desktop Mobile Companion inside an Atelier 2-column card with an E2EE v2 / direct-LAN status strip and pure-white QR quiet zone (zero changes to mobile/ or pairing protocol v3). Redirects crash reports to copy locally redacted diagnostics and open UCAS-ZTC/Pelago Issues with zero background telemetry.',
-        summaryZh:
-          '桌面端手机协同页升级为 Atelier 双栏卡片与 E2EE v2 / 免账号直连状态条，严格保留纯白 QR 留白、mobile/ 与配对协议 v3 零改动；崩溃弹窗改为一键复制本地脱敏诊断并跳转 Pelago GitHub Issue，继续保持主进程零外呼。',
-        summaryZhHant:
-          '桌面端手機協同頁升級為 Atelier 雙欄卡片與 E2EE v2 / 免帳號直連狀態列，嚴格保留純白 QR 留白、mobile/ 與配對協定 v3 零改動；當機彈窗改為一鍵複製本地脫敏診斷並跳轉 Pelago GitHub Issue，繼續保持主程序零外呼。'
-      },
-      {
-        titleEn: 'Secondary Sub-Pages, Popover Polish & Trilingual Copy Sweep',
-        titleZh: '其余子页统一、浮层细节打磨与三语术语收口',
-        titleZhHant: '其餘子頁統一、浮層細節打磨與三語術語收口',
-        summaryEn:
-          'Collapses RailPage headers into the single 44px top bar across Schedules, Skills, Plugins, Tasks, and Artifacts; refreshes Stats (with Pelago Fleet Sails share card), Disk Space, Projects landing, Org list view, and 9 unpadded popovers; removes duplicate Settings/Defaults chrome, harmonizes Nebula Aura accent tokens, aligns GitHub Star to UCAS-ZTC/Pelago, and cleans up 170+ residual labels and mistranslations.',
-        summaryZh:
-          '将定时例程、技能库、插件、任务与产物的操作栏收拢至单层顶栏；升级统计（含 Pelago 帆标分享卡）、磁盘空间、项目空态（支持一键展开项目树）、组织列表视图与 9 处无内边距浮层；清除重复关闭按钮与嵌套边框、统一主题语义令牌与 GitHub Star 指向，并修复 Enter 键误译、AI 账户残留与 170+ 条三语覆盖。',
-        summaryZhHant:
-          '將排程例行、技能庫、外掛、任務與產物的操作列收攏至單層頂列；升級統計（含 Pelago 帆標分享卡）、磁碟空間、專案空態（支援一鍵展開專案樹）、組織清單檢視與 9 處無內邊距浮層；清除重複關閉按鈕與巢狀邊框、統一主題語意權杖與 GitHub Star 指向，並修正 Enter 鍵誤譯、AI 帳戶殘留與 170+ 條三語覆寫。'
       }
     ]
   },

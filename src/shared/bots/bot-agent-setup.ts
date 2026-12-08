@@ -47,7 +47,11 @@ export function botOnSetup<B extends Pick<Bot, 'agent' | 'launch'>>(
   bot: B,
   setup: BotAgentSetup
 ): B {
-  return { ...bot, agent: setup.agent, launch: setup.launch }
+  const next = { ...bot, agent: setup.agent, launch: setup.launch } as B & {
+    modelFabric?: unknown
+  }
+  delete next.modelFabric
+  return next
 }
 
 export function chatRunAgentSetupRefusal(): string {

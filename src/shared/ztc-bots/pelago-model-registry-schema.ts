@@ -1,6 +1,7 @@
 // Schemas & RPC parameter contracts for Pelago customizable model tiers, specialties, billing, and 3-layer routing policy.
 import * as z from 'zod'
 import { BOT_AGENTS, type BotAgent } from '../bots/bot-agent-ids'
+import { isSafeModelFabricProviderId } from '../model-fabric/model-fabric-identifiers'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
 import { sliceAtCodeUnitLimit } from '../text/surrogate-safe-text-slice'
 
@@ -137,6 +138,10 @@ export type PelagoModelOverridesFile = z.infer<typeof PelagoModelOverridesFileSc
 export const PelagoModelRefSchema = lazyZodSchema(() =>
   z.strictObject({
     agent: z.enum(BOT_AGENTS),
+    providerId: z
+      .string()
+      .refine(isSafeModelFabricProviderId, 'Invalid Model Fabric provider ID.')
+      .optional(),
     model: z
       .string()
       .trim()
@@ -243,6 +248,7 @@ export type PelagoModelHealthStatus =
 export type PelagoModelCatalogEntry = {
   key: string
   agent: BotAgent
+  providerId?: string
   modelId: string
   displayName: string
   tier: PelagoModelTier

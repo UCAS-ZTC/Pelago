@@ -174,7 +174,7 @@ export async function spawnAcpStructuredConnection(input: {
             // The last wait before the spawn.
             const spawning = await currentAcpLaunchAccount(launch, closedBeforeSpawn)
             let opened: AcpStructuredConnection
-            if (input.sharedServers && !relayed) {
+            if (input.sharedServers && !relayed && !launch.appBoundGrants) {
               const accountKey = sharedLaunchAccountKey(spawning)
               const readDirectLoginRevision =
                 accountKey === '' ? spawning.spec.launchAccount?.directLoginRevision : undefined

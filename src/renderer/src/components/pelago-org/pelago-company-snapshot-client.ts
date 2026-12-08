@@ -9,9 +9,11 @@ import {
   type PelagoCompanySnapshot,
   type PelagoSnapshotDepartment,
   type PelagoSnapshotEventRule,
+  type PelagoSnapshotModelFabricProvider,
   type PelagoSnapshotSecretFinding
 } from '../../../../shared/ztc-bots/pelago-company-snapshot-schema'
 import type { ZtcEventRule } from '../../../../shared/ztc-events/ztc-event-types'
+import { listModelFabricProviders } from '@/components/settings/bots/ztc-shared/pelago-model-fabric-client'
 import { fetchPelagoModelCatalog } from '@/components/settings/bots/ztc-shared/pelago-model-registry-client'
 import { readZtcSharedHub } from '@/components/settings/bots/ztc-shared/ztc-shared-bot-client'
 import { listZtcEventRules } from '@/components/ztc-events/ztc-events-client'
@@ -72,7 +74,7 @@ export async function exportPelagoCompanySnapshotFromHost(target: PelagoOrgRpcTa
   findings: PelagoSnapshotSecretFinding[]
   skippedRuleCount: number
 }> {
-  const [orgState, sharedHub, modelCatalog, rulesRes] = await Promise.all([
+  const [orgState, sharedHub, modelCatalog, rulesRes, modelFabricRes] = await Promise.all([
     fetchPelagoOrgState(target),
     readZtcSharedHub(target),
     fetchPelagoModelCatalog({ includeExcluded: true }, target).catch((err: unknown) => {
@@ -84,6 +86,12 @@ export async function exportPelagoCompanySnapshotFromHost(target: PelagoOrgRpcTa
     listZtcEventRules(target).catch((err: unknown): { rules: ZtcEventRule[] } => {
       if (isLegacyMethodError(err)) {
         return { rules: [] }
+      }
+      throw err
+    }),
+    listModelFabricProviders(target).catch((err: unknown) => {
+      if (isLegacyMethodError(err)) {
+        return null
       }
       throw err
     })
@@ -114,7 +122,7 @@ export async function exportPelagoCompanySnapshotFromHost(target: PelagoOrgRpcTa
     sortOrder: dept.sortOrder,
     autoSyncChannel: dept.autoSyncChannel,
     ...(dept.charter !== null ? { charter: dept.charter } : {}),
-    ...(dept.modelPolicy !== undefined ? { modelPolicy: dept.modelPolicy } : {}),
+    ...(dept.modelPolicy != null ? { modelPolicy: dept.modelPolicy } : {}),
     ...(deptMemories[idx] !== undefined ? { memory: deptMemories[idx] } : {})
   }))
 
@@ -129,6 +137,26 @@ export async function exportPelagoCompanySnapshotFromHost(target: PelagoOrgRpcTa
     }
   }
 
+  // Export metadata-only Model Fabric provider placeholders; API keys are NEVER exported.
+  const modelFabricProviders: PelagoSnapshotModelFabricProvider[] | undefined =
+    modelFabricRes && modelFabricRes.providers.length > 0
+      ? modelFabricRes.providers.map((p) => ({
+          id: p.id,
+          label: p.label,
+          presetId: p.presetId,
+          protocol: p.protocol,
+          baseUrl: p.baseUrl,
+          authHeaderMode: p.authHeaderMode,
+          enabled: p.enabled,
+          requiresApiKey: p.authHeaderMode !== 'none',
+          models: p.models,
+          failover: p.failover,
+          ...(p.allowPrivateNetwork !== undefined
+            ? { allowPrivateNetwork: p.allowPrivateNetwork }
+            : {})
+        }))
+      : undefined
+
   const d = sharedHub.defaults
   const rawSnapshot: PelagoCompanySnapshot = {
     schemaVersion: PELAGO_SNAPSHOT_SCHEMA_VERSION,
@@ -142,6 +170,7 @@ export async function exportPelagoCompanySnapshotFromHost(target: PelagoOrgRpcTa
     ...(modelCatalog?.companyPolicy !== undefined
       ? { companyModelPolicy: modelCatalog.companyPolicy }
       : {}),
+    ...(modelFabricProviders ? { modelFabricProviders } : {}),
     sharedSoul: sharedHub.soul,
     sharedMemory: sharedHub.memory,
     // Omit machine-local `defaultSkillProjects` repo IDs/paths.

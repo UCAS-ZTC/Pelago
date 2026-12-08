@@ -25,6 +25,7 @@ CREATE TABLE IF NOT EXISTS pelago_model_usage_events (
   input_tokens INTEGER NOT NULL,
   output_tokens INTEGER NOT NULL,
   cache_read_tokens INTEGER NOT NULL,
+  cache_creation_tokens INTEGER NOT NULL DEFAULT 0,
   cost_usd REAL NOT NULL,
   cost_basis TEXT NOT NULL,
   routing_source TEXT NOT NULL,
@@ -41,9 +42,10 @@ export function buildSummarizeUsageSql(whereClause: string): string {
                  COALESCE(SUM(input_tokens), 0) AS input_tokens,
                  COALESCE(SUM(output_tokens), 0) AS output_tokens,
                  COALESCE(SUM(cache_read_tokens), 0) AS cache_read_tokens,
+                 COALESCE(SUM(cache_creation_tokens), 0) AS cache_creation_tokens,
                  COALESCE(SUM(cost_usd), 0) AS cost_usd,
                  COALESCE(SUM(CASE WHEN tier = 'frontier' THEN cost_usd ELSE MAX(cost_usd,
-                   (input_tokens / 1000000.0) * ? + (output_tokens / 1000000.0) * ? + (cache_read_tokens / 1000000.0) * ?
+                   ((input_tokens + cache_creation_tokens) / 1000000.0) * ? + (output_tokens / 1000000.0) * ? + (cache_read_tokens / 1000000.0) * ?
                  ) END), 0) AS baseline_usd
           FROM pelago_model_usage_events
           WHERE ${whereClause}

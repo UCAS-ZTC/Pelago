@@ -175,7 +175,7 @@ export function redactStringSnapshotSecrets(value: string): string {
 }
 
 const STRICT_IDENTIFIER_PATH =
-  /(?:^departments\[\d+\]\.(?:deptId|parentDeptId)$|^eventRules\[\d+\]\.(?:id|eventTypes\[\d+\]|routes\[\d+\]\.id|routes\[\d+\]\.action\.(?:eventType|emitResultEventType))$)/
+  /(?:^departments\[\d+\]\.(?:deptId|parentDeptId)$|^eventRules\[\d+\]\.(?:id|eventTypes\[\d+\]|routes\[\d+\]\.id|routes\[\d+\]\.action\.(?:eventType|emitResultEventType))$|^modelFabricProviders\[\d+\]\.(?:id|baseUrl)$|^(?:companyModelPolicy|departments\[\d+\]\.modelPolicy)\.(?:tierChains|specialtyChains)\.[^.[]+\[\d+\]\.providerId$)/
 
 const MAX_LEN_RULES: readonly [RegExp, number][] = [
   [/^orgTerminology\.chiefShortLabel$/, 12],
@@ -189,14 +189,20 @@ const MAX_LEN_RULES: readonly [RegExp, number][] = [
   ],
   [/^(?:orgTerminology\.companyName|departments\[\d+\]\.name)$/, 48],
   [/\.effort$/, 64],
-  [/^eventRules\[\d+\]\.routes\[\d+\]\.action\.(?:cardId|seriesName)$/, 80],
+  [
+    /^(?:eventRules\[\d+\]\.routes\[\d+\]\.action\.(?:cardId|seriesName)|modelFabricProviders\[\d+\]\.(?:label|models\[\d+\]\.displayName))$/,
+    80
+  ],
   [
     /^(?:modelCatalogOverrides\[\d+\]\.note|eventRules\[\d+\]\.name|eventRules\[\d+\]\.routes\[\d+\]\.(?:name|action\.(?:botId|ownerBotId|automationId)))$/,
     120
   ],
   [/^eventRules\[\d+\]\.routes\[\d+\]\.action\.titleTemplate$/, 160],
   [/^eventRules\[\d+\]\.routes\[\d+\]\.action\.(?:subtitleTemplate|subjectTemplate)$/, 240],
-  [/^modelCatalogOverrides\[\d+\]\.pattern$/, 256],
+  [
+    /^(?:modelCatalogOverrides\[\d+\]\.pattern|modelFabricProviders\[\d+\]\.models\[\d+\]\.id)$/,
+    256
+  ],
   [/^eventRules\[\d+\]\.(?:description|routes\[\d+\]\.action\.cwd)$/, 500],
   [/\.model$/, 512],
   [/^eventRules\[\d+\]\.routes\[\d+\]\.action\.command$/, 2_000],
@@ -306,16 +312,11 @@ export function hasForbiddenJsonKey(node: unknown, depth = 0): boolean {
   if (node === null || typeof node !== 'object') {
     return false
   }
-  if (Array.isArray(node)) {
-    return node.some((item) => hasForbiddenJsonKey(item, depth + 1))
-  }
-  for (const key of Object.getOwnPropertyNames(node)) {
-    if (POISONED_KEYS.has(key)) {
-      return true
-    }
-    if (hasForbiddenJsonKey(Object.getOwnPropertyDescriptor(node, key)?.value, depth + 1)) {
-      return true
-    }
-  }
-  return false
+  return Array.isArray(node)
+    ? node.some((item) => hasForbiddenJsonKey(item, depth + 1))
+    : Object.getOwnPropertyNames(node).some(
+        (k) =>
+          POISONED_KEYS.has(k) ||
+          hasForbiddenJsonKey(Object.getOwnPropertyDescriptor(node, k)?.value, depth + 1)
+      )
 }

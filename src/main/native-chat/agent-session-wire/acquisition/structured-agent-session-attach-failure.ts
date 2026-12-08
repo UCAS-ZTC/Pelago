@@ -10,12 +10,20 @@ import { agentSessionFailureFact } from '../../../../shared/agent-session/failur
 import type { StructuredAgentSessionAttachContext } from './structured-agent-session-attach-context'
 import type { StructuredAgentSessionStopVerdict } from '../host/structured-agent-session-host-types'
 import { endProviderChild } from '../host/structured-agent-session-provider-child'
+import {
+  revokeHostModelFabricSessionFence,
+  revokeHostModelFabricSpawnToken
+} from '../../../model-fabric/model-fabric-runtime-service'
 
 export async function settlePostAcquisitionAttachFailure(
   input: AttachFlowInput,
   record: AgentSessionRecord,
   cause: unknown
 ): Promise<never> {
+  if (record.lease.reservedSpawnToken) {
+    revokeHostModelFabricSpawnToken(record.sessionId, record.lease.reservedSpawnToken)
+  }
+  revokeHostModelFabricSessionFence(record.sessionId, record.lease.runtimeFence)
   let cleanupError: unknown = cause
   let exitProof: 'exit-proven' | 'root-exit-observed' | 'kill-delivered' | 'unproven' = 'unproven'
   try {
