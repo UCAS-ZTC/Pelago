@@ -4,7 +4,6 @@ import { Plus, RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
-import { useElementInnerWidth } from '@/pelago-shell/pelago-stage-geometry'
 import { usePelagoTopBarSlots } from '@/pelago-shell/pelago-topbar-context'
 
 export function PelagoSharedBrainTopBarActions({
@@ -23,9 +22,7 @@ export function PelagoSharedBrainTopBarActions({
   onRefresh: () => void
 }): React.JSX.Element | null {
   const t = useTranslate()
-  const { endEl } = usePelagoTopBarSlots()
-  const headerEl = endEl?.closest<HTMLElement>('[data-pelago-topbar]') ?? null
-  const topBarInnerWidth = useElementInnerWidth(headerEl)
+  const { endEl, availableWidth, hasInlineSubNav } = usePelagoTopBarSlots()
 
   if (!enabled || !endEl) {
     return null
@@ -33,8 +30,9 @@ export function PelagoSharedBrainTopBarActions({
 
   const refreshLabel = t('ztc.shared.refreshAria', 'Refresh shared bot config')
   const writeMemoryLabel = t('pelago.shared.writeMemoryBtn', 'Add memory')
-  const canShowWrite = showAddMemory && topBarInnerWidth !== null && topBarInnerWidth >= 560
-  const canShowWriteText = topBarInnerWidth !== null && topBarInnerWidth >= 1060
+  const canShowWrite = showAddMemory && (availableWidth === null || availableWidth >= 240)
+  const canShowWriteText =
+    availableWidth !== null && availableWidth >= (hasInlineSubNav ? 860 : 420)
 
   return createPortal(
     <div className="flex shrink-0 items-center gap-1">

@@ -1,0 +1,174 @@
+// Declarative optional starter employee role specs for the 3 Pelago 1-click AI Company Blueprints.
+import type { PelagoOrgRole } from '../../../../shared/ztc-bots/pelago-org-schema'
+import type { PelagoCompanyBlueprintId } from './pelago-company-blueprints'
+
+export type BlueprintStarterRoleSpec = {
+  roleId: string
+  deptId: string
+  role: PelagoOrgRole
+  setAsDeptHead?: boolean
+  nameKey: string
+  nameFallback: string
+  titleKey: string
+  titleFallback: string
+  /** Kept <= 180 chars so older remote hosts accepting 200-char purpose limits succeed cleanly. */
+  purposeKey: string
+  purposeFallback: string
+  doesKey: string
+  doesFallback: string
+  reportsKey: string
+  reportsFallback: string
+}
+
+export const BLUEPRINT_STARTER_ROLES: Record<
+  PelagoCompanyBlueprintId,
+  readonly BlueprintStarterRoleSpec[]
+> = {
+  'solo-media': [
+    {
+      roleId: 'media-chief-editor',
+      deptId: 'bp-media-growth',
+      role: 'chief',
+      setAsDeptHead: true,
+      nameKey: 'pelago.blueprints.roles.mediaChief.name',
+      nameFallback: 'Chief Editor',
+      titleKey: 'pelago.blueprints.roles.mediaChief.title',
+      titleFallback: 'Growth & Editorial Lead',
+      purposeKey: 'pelago.blueprints.roles.mediaChief.purpose',
+      purposeFallback: 'Coordinate weekly flagship cadence, brand voice, and content review.',
+      doesKey: 'pelago.blueprints.roles.mediaChief.does',
+      doesFallback:
+        'Assign topics, approve scripts, and summarize channel metrics for the founder.',
+      reportsKey: 'pelago.blueprints.roles.mediaChief.reports',
+      reportsFallback: 'Weekly summary in Briefing cards and direct chat.'
+    },
+    {
+      roleId: 'media-social-ops',
+      deptId: 'bp-media-ops',
+      role: 'lead',
+      setAsDeptHead: true,
+      nameKey: 'pelago.blueprints.roles.mediaOps.name',
+      nameFallback: 'Social Ops Lead',
+      titleKey: 'pelago.blueprints.roles.mediaOps.title',
+      titleFallback: 'Distribution Coordinator',
+      purposeKey: 'pelago.blueprints.roles.mediaOps.purpose',
+      purposeFallback: 'Manage multi-platform scheduling, release threads, and audience replies.',
+      doesKey: 'pelago.blueprints.roles.mediaOps.does',
+      doesFallback: 'Adapt drafts per platform and flag high-signal community feedback.',
+      reportsKey: 'pelago.blueprints.roles.mediaOps.reports',
+      reportsFallback: 'Daily check-in in Content Growth channel.'
+    },
+    {
+      roleId: 'media-script-writer',
+      deptId: 'bp-media-editorial',
+      role: 'member',
+      nameKey: 'pelago.blueprints.roles.mediaWriter.name',
+      nameFallback: 'Hook & Script Writer',
+      titleKey: 'pelago.blueprints.roles.mediaWriter.title',
+      titleFallback: 'Editorial Specialist',
+      purposeKey: 'pelago.blueprints.roles.mediaWriter.purpose',
+      purposeFallback: 'Research trends, draft crisp headlines/scripts, and verify all claims.',
+      doesKey: 'pelago.blueprints.roles.mediaWriter.does',
+      doesFallback: 'Deliver outlines, A/B hooks, and visual briefs ready for review.',
+      reportsKey: 'pelago.blueprints.roles.mediaWriter.reports',
+      reportsFallback: 'Submit completed drafts to Chief Editor.'
+    }
+  ],
+  'indie-studio': [
+    {
+      roleId: 'studio-eng-chief',
+      deptId: 'bp-studio-eng',
+      role: 'chief',
+      setAsDeptHead: true,
+      nameKey: 'pelago.blueprints.roles.studioChief.name',
+      nameFallback: 'Engineering Chief',
+      titleKey: 'pelago.blueprints.roles.studioChief.title',
+      titleFallback: 'Chief of Staff · Eng',
+      purposeKey: 'pelago.blueprints.roles.studioChief.purpose',
+      purposeFallback: 'Keep main releasable, break down specs, and coordinate build & QA.',
+      doesKey: 'pelago.blueprints.roles.studioChief.does',
+      doesFallback: 'Triage tasks, delegate scoped PRs, and escalate risky migrations.',
+      reportsKey: 'pelago.blueprints.roles.studioChief.reports',
+      reportsFallback: 'Morning digest card and escalation alerts.'
+    },
+    {
+      roleId: 'studio-builder',
+      deptId: 'bp-studio-fe',
+      role: 'member',
+      nameKey: 'pelago.blueprints.roles.studioBuilder.name',
+      nameFallback: 'Product Builder',
+      titleKey: 'pelago.blueprints.roles.studioBuilder.title',
+      titleFallback: 'Full-Stack Engineer',
+      purposeKey: 'pelago.blueprints.roles.studioBuilder.purpose',
+      purposeFallback: 'Implement minimal, well-typed features following design-system tokens.',
+      doesKey: 'pelago.blueprints.roles.studioBuilder.does',
+      doesFallback: 'Ship scoped UI/API changes and run targeted lint and typechecks.',
+      reportsKey: 'pelago.blueprints.roles.studioBuilder.reports',
+      reportsFallback: 'Report verification outputs on every delegation.'
+    },
+    {
+      roleId: 'studio-qa',
+      deptId: 'bp-studio-qa',
+      role: 'member',
+      nameKey: 'pelago.blueprints.roles.studioQa.name',
+      nameFallback: 'QA Verifier',
+      titleKey: 'pelago.blueprints.roles.studioQa.title',
+      titleFallback: 'Release Quality Engineer',
+      purposeKey: 'pelago.blueprints.roles.studioQa.purpose',
+      purposeFallback: 'Audit diffs for regressions, edge cases, and cross-platform defects.',
+      doesKey: 'pelago.blueprints.roles.studioQa.does',
+      doesFallback: 'Run focused repros, invariant tests, and release readiness checks.',
+      reportsKey: 'pelago.blueprints.roles.studioQa.reports',
+      reportsFallback: 'Escalate P0/P1 findings before every release.'
+    }
+  ],
+  'research-lab': [
+    {
+      roleId: 'lab-pi',
+      deptId: 'bp-lab-core',
+      role: 'chief',
+      setAsDeptHead: true,
+      nameKey: 'pelago.blueprints.roles.labLead.name',
+      nameFallback: 'Research Lead',
+      titleKey: 'pelago.blueprints.roles.labLead.title',
+      titleFallback: 'Principal Coordinator',
+      purposeKey: 'pelago.blueprints.roles.labLead.purpose',
+      purposeFallback: 'Maintain scientific rigor, experiment prioritization, and review gates.',
+      doesKey: 'pelago.blueprints.roles.labLead.does',
+      doesFallback: 'Separate hypotheses from verified ablations and guide paper structure.',
+      reportsKey: 'pelago.blueprints.roles.labLead.reports',
+      reportsFallback: 'Weekly research review digest.'
+    },
+    {
+      roleId: 'lab-lit-scout',
+      deptId: 'bp-lab-lit',
+      role: 'member',
+      nameKey: 'pelago.blueprints.roles.labLit.name',
+      nameFallback: 'Literature Scout',
+      titleKey: 'pelago.blueprints.roles.labLit.title',
+      titleFallback: 'Citation & Survey Analyst',
+      purposeKey: 'pelago.blueprints.roles.labLit.purpose',
+      purposeFallback:
+        'Survey relevant papers and verify bibliographic metadata against primary sources.',
+      doesKey: 'pelago.blueprints.roles.labLit.does',
+      doesFallback: 'Summarize baselines, extract structured notes, and flag claim mismatches.',
+      reportsKey: 'pelago.blueprints.roles.labLit.reports',
+      reportsFallback: 'Shared memory updates and survey briefs.'
+    },
+    {
+      roleId: 'lab-exp-eng',
+      deptId: 'bp-lab-exp',
+      role: 'member',
+      nameKey: 'pelago.blueprints.roles.labExp.name',
+      nameFallback: 'Experiment Engineer',
+      titleKey: 'pelago.blueprints.roles.labExp.title',
+      titleFallback: 'Reproducibility Specialist',
+      purposeKey: 'pelago.blueprints.roles.labExp.purpose',
+      purposeFallback: 'Build deterministic training/eval scripts and log exact seeds and splits.',
+      doesKey: 'pelago.blueprints.roles.labExp.does',
+      doesFallback: 'Run controlled ablations and publish real metrics to live cards.',
+      reportsKey: 'pelago.blueprints.roles.labExp.reports',
+      reportsFallback: 'Publish verified run tables to Research Lead.'
+    }
+  ]
+}

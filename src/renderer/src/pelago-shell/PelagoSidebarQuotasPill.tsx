@@ -1,68 +1,114 @@
 // Quiet sidebar-footer Quotas pill reusing the real 12-provider UsageRosterPanel when the bottom status bar is hidden.
+import { useEffect, useMemo, useRef } from 'react'
 import { Gauge } from 'lucide-react'
+import {
+  getPelagoExperienceMode,
+  setPelagoExperienceMode
+} from '@/app-shell/appearance/pelago-experience-mode-store'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
 import { STATUS_BAR_CONTEXT_MENU_EXEMPT_PROPS } from '@/components/status-bar/composition/status-bar-context-menu-policy'
-import { useStatusBarController } from '@/components/status-bar/composition/use-status-bar-controller'
-import { isOwnerNotSetUpPlaceholder } from '@/components/status-bar/usage/owner-usage-rate-limits'
+import { useStatusBarControllerWithOwner } from '@/components/status-bar/composition/use-status-bar-controller'
+import {
+  isOwnerNotSetUpPlaceholder,
+  isOwnerReturnToLocal
+} from '@/components/status-bar/usage/owner-usage-rate-limits'
 import { isUsageUrgent } from '@/components/status-bar/usage/StatusBarProviderSegment'
+import { useAccountOwnerUsage } from '@/components/status-bar/usage/use-owner-usage-rate-limits'
 import { useTranslate } from '@/i18n/use-translate'
+import { selectExecutionHostDisplayLabel } from '@/runtime/hosts/display/execution-host-display-label'
+import {
+  accountOwnerFor,
+  wslHostDistroForTarget
+} from '@/runtime/provider-accounts/ownership/wsl-host-account-owner'
+import { runtimeRpcTargetForAuthorityKey } from '@/runtime/rpc/targets/runtime-client-target'
 import { useAppStore } from '@/store/index'
+import type { ExecutionHostId } from '../../../shared/execution-host/execution-host'
 import { setPelagoStatusBarMode } from './pelago-shell-preferences'
 import { PelagoUsageRosterPanelContent } from './PelagoUsageRosterPanelContent'
 
-export function PelagoSidebarQuotasPill({
-  compact = false
-}: {
-  compact?: boolean
-} = {}): React.JSX.Element {
+function PelagoShowStatusBarButton({ compact }: { compact: boolean }): React.JSX.Element {
   const t = useTranslate()
-  const controller = useStatusBarController(false)
-
-  if (!controller) {
-    const label = t('pelago.quotas.pillLabel', 'Model Quotas')
-    if (compact) {
-      return (
-        <button
-          type="button"
-          data-pelago-sidebar-quotas=""
-          aria-label={label}
-          title={label}
-          onClick={() => {
-            useAppStore.getState().setStatusBarVisible(true)
-            setPelagoStatusBarMode('always')
-          }}
-          className="flex size-8 items-center justify-center rounded-lg text-sidebar-foreground/75 transition-colors hover:bg-sidebar-accent/65 hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
-        >
-          <Gauge className="size-3.5" aria-hidden />
-        </button>
-      )
+  const label = t('pelago.quotas.pillLabel', 'Model Quotas')
+  const handleShowBar = () => {
+    if (getPelagoExperienceMode() === 'zen') {
+      setPelagoExperienceMode('simple')
     }
+    useAppStore.getState().setStatusBarVisible(true)
+    setPelagoStatusBarMode('always')
+  }
+  if (compact) {
     return (
       <button
         type="button"
         data-pelago-sidebar-quotas=""
-        onClick={() => {
-          useAppStore.getState().setStatusBarVisible(true)
-          setPelagoStatusBarMode('always')
-        }}
-        className="flex w-full items-center justify-between gap-2 rounded-lg border border-sidebar-border bg-card/60 px-2.5 py-1.5 text-2xs text-sidebar-foreground/80 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+        aria-label={label}
+        title={label}
+        onClick={handleShowBar}
+        className="flex size-8 items-center justify-center rounded-lg text-sidebar-foreground/75 transition-colors hover:bg-sidebar-accent/65 hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
       >
-        <span className="inline-flex items-center gap-1.5 font-medium">
-          <Gauge className="size-3.5 shrink-0" aria-hidden />
-          <span>{label}</span>
-        </span>
-        <span className="text-3xs">{t('pelago.quotas.showBar', 'Show bar')}</span>
+        <Gauge className="size-3.5" aria-hidden />
       </button>
     )
+  }
+  return (
+    <button
+      type="button"
+      data-pelago-sidebar-quotas=""
+      onClick={handleShowBar}
+      className="flex w-full items-center justify-between gap-2 rounded-lg border border-sidebar-border bg-card/60 px-2.5 py-1.5 text-2xs text-sidebar-foreground/80 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+    >
+      <span className="inline-flex items-center gap-1.5 font-medium">
+        <Gauge className="size-3.5 shrink-0" aria-hidden />
+        <span>{label}</span>
+      </span>
+      <span className="text-3xs">{t('pelago.quotas.showBar', 'Show bar')}</span>
+    </button>
+  )
+}
+
+function PelagoSidebarQuotasPillLive({
+  hostId,
+  compact
+}: {
+  hostId: ExecutionHostId
+  compact: boolean
+}): React.JSX.Element {
+  const t = useTranslate()
+  const localRateLimits = useAppStore((s) => s.rateLimits)
+  const ownerTarget = useMemo(() => runtimeRpcTargetForAuthorityKey(hostId), [hostId])
+  const wslHostDistro = useAppStore((s) =>
+    ownerTarget ? wslHostDistroForTarget(ownerTarget, s.runtimeEnvironments) : null
+  )
+  const owner = useMemo(
+    () => (ownerTarget ? accountOwnerFor(ownerTarget, wslHostDistro) : null),
+    [ownerTarget, wslHostDistro]
+  )
+  const previousOwnerRef = useRef(owner)
+  useEffect(() => {
+    const returnedToLocal = isOwnerReturnToLocal(previousOwnerRef.current, owner)
+    previousOwnerRef.current = owner
+    if (returnedToLocal) {
+      void window.api.rateLimits
+        .refreshOnOwnerReturn()
+        .catch((error) => console.warn('[usage] owner-return refresh failed', error))
+    }
+  }, [owner])
+
+  const hostLabel = useAppStore((s) => selectExecutionHostDisplayLabel(s, hostId))
+  const ownerUsage = useAccountOwnerUsage(owner, localRateLimits, hostLabel)
+  const controller = useStatusBarControllerWithOwner(false, ownerUsage)
+
+  if (!controller) {
+    return <PelagoShowStatusBarButton compact={compact} />
   }
 
   const urgentCount = controller.rosterProviders.filter(isUsageUrgent).length
   const connectedCount = controller.rosterProviders.filter(
-    (p) => !isOwnerNotSetUpPlaceholder(p)
+    (p) => !isOwnerNotSetUpPlaceholder(p) && !p.usageMetadata?.unverifiableOwner
   ).length
 
   return (
@@ -130,4 +176,19 @@ export function PelagoSidebarQuotasPill({
       </DropdownMenuContent>
     </DropdownMenu>
   )
+}
+
+export function PelagoSidebarQuotasPill({
+  hostId,
+  compact = false
+}: {
+  hostId: ExecutionHostId
+  compact?: boolean
+}): React.JSX.Element {
+  // Skip live remote account/WSL subscriptions when the status bar is turned off in store.
+  const statusBarVisible = useAppStore((s) => s.statusBarVisible)
+  if (!statusBarVisible) {
+    return <PelagoShowStatusBarButton compact={compact} />
+  }
+  return <PelagoSidebarQuotasPillLive hostId={hostId} compact={compact} />
 }

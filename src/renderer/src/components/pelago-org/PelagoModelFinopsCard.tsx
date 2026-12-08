@@ -11,7 +11,9 @@ import {
 } from '@/components/settings/bots/ztc-shared/pelago-model-registry-client'
 import { useTranslate } from '@/i18n/use-translate'
 import { runWithFinally } from '@/lib/run-with-finally'
+import type { Bot } from '../../../../shared/bot-types'
 import type { PelagoModelFinopsSummary } from '../../../../shared/ztc-bots/pelago-model-finops-types'
+import { PelagoFinopsRoiCard } from './PelagoFinopsRoiCard'
 import { PelagoModelFinopsBody } from './PelagoModelFinopsCharts'
 import type { PelagoOrgRpcTarget } from './pelago-org-client'
 
@@ -27,12 +29,14 @@ function classifyErr(err: unknown): FetchErr {
 export function PelagoModelFinopsCard({
   target,
   botNameById,
+  bots,
   offline,
   refreshSeq = 0,
   onMutated
 }: {
   target: PelagoOrgRpcTarget
   botNameById: ReadonlyMap<string, string>
+  bots?: readonly Bot[]
   offline?: boolean
   refreshSeq?: number
   onMutated?: () => void
@@ -348,6 +352,17 @@ export function PelagoModelFinopsCard({
                 </Button>
               </div>
             ) : null}
+            <PelagoFinopsRoiCard
+              summary={data}
+              target={target}
+              botNameById={botNameById}
+              bots={bots}
+              offline={Boolean(offline)}
+              onPolicyApplied={() => {
+                void fetchSummary(windowDays, false)
+                onMutated?.()
+              }}
+            />
             <PelagoModelFinopsBody data={data} botNameById={botNameById} />
           </div>
         ) : null}

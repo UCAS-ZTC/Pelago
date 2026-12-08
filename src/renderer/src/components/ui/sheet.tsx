@@ -88,6 +88,7 @@ function SheetContent({
       <OverlayFocusScope value={scope}>
         <SheetPrimitive.Content
           data-slot="sheet-content"
+          data-side={side ?? 'right'}
           className={cn(sheetContentVariants({ side }), className)}
           // Disable native dragging where portaled sheet headers overlap the titlebar.
           style={{ ...style, WebkitAppRegion: 'no-drag' } as React.CSSProperties}

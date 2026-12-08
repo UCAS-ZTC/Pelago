@@ -71,9 +71,9 @@ export function PelagoWelcomeStepPills({
             aria-current={active ? 'step' : undefined}
             onClick={() => onSelectStep(item.id)}
             className={cn(
-              'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-3xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none',
+              'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-3xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-none',
               active
-                ? 'border-foreground/45 bg-accent text-accent-foreground ring-1 ring-foreground/15'
+                ? 'border-primary bg-primary/10 text-foreground ring-1 ring-primary/25'
                 : done
                   ? 'border-border bg-muted/40 text-foreground'
                   : 'border-border bg-background text-muted-foreground hover:text-foreground'
@@ -114,60 +114,57 @@ export function PelagoWelcomeWizardFooter({
 }): React.JSX.Element {
   const t = useTranslate()
   return (
-    <DialogFooter>
-      <div className="flex w-full flex-wrap items-center justify-between gap-2">
-        <div>
-          {step > 1 ? (
+    <DialogFooter
+      start={
+        step > 1 ? (
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            disabled={busy}
+            onClick={() => onGoToStep((step - 1) as PelagoWizardStep)}
+          >
+            <ArrowLeft className="size-3.5" />
+            <span>{t('ztc.onboarding.backBtn', 'Back')}</span>
+          </Button>
+        ) : (
+          <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={onSkipAll}>
+            {t('ztc.onboarding.skipBtn', 'Skip for now')}
+          </Button>
+        )
+      }
+    >
+      {step < 4 ? (
+        <>
+          {step === 3 ? (
             <Button
               type="button"
               size="sm"
               variant="ghost"
               disabled={busy}
-              onClick={() => onGoToStep((step - 1) as PelagoWizardStep)}
+              onClick={() => onGoToStep(4)}
             >
-              <ArrowLeft className="size-3.5" />
-              <span>{t('ztc.onboarding.backBtn', 'Back')}</span>
+              {t('ztc.onboarding.skipStepBtn', 'Skip step')}
             </Button>
-          ) : (
-            <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={onSkipAll}>
-              {t('ztc.onboarding.skipBtn', 'Skip for now')}
-            </Button>
-          )}
-        </div>
-        <div className="flex flex-wrap items-center justify-end gap-2">
-          {step < 4 ? (
-            <>
-              {step === 3 ? (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  disabled={busy}
-                  onClick={() => onGoToStep(4)}
-                >
-                  {t('ztc.onboarding.skipStepBtn', 'Skip step')}
-                </Button>
-              ) : null}
-              <Button
-                type="button"
-                size="sm"
-                disabled={busy}
-                onClick={() => onGoToStep((step + 1) as PelagoWizardStep)}
-              >
-                <span>{t('ztc.onboarding.nextBtn', 'Next')}</span>
-                <ArrowRight className="size-3.5" />
-              </Button>
-            </>
-          ) : (
-            <Button type="button" size="sm" disabled={busy} onClick={onFinish}>
-              {busy ? (
-                <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden />
-              ) : null}
-              <span>{primaryCtaLabel}</span>
-            </Button>
-          )}
-        </div>
-      </div>
+          ) : null}
+          <Button
+            type="button"
+            size="sm"
+            disabled={busy}
+            onClick={() => onGoToStep((step + 1) as PelagoWizardStep)}
+          >
+            <span>{t('ztc.onboarding.nextBtn', 'Next')}</span>
+            <ArrowRight className="size-3.5" />
+          </Button>
+        </>
+      ) : (
+        <Button type="button" size="sm" disabled={busy} onClick={onFinish}>
+          {busy ? (
+            <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden />
+          ) : null}
+          <span>{primaryCtaLabel}</span>
+        </Button>
+      )}
     </DialogFooter>
   )
 }

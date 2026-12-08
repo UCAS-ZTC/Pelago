@@ -1,0 +1,171 @@
+// Pure dry-run diff preview comparing a validated `.pelago.json` snapshot against live host state.
+import { parseBotMemoryFacts } from '../bot-memory-lines'
+import type {
+  PelagoCompanySnapshot,
+  PelagoSnapshotEventRule,
+  PelagoSnapshotImportMode
+} from './pelago-company-snapshot-schema'
+
+export type PelagoSnapshotDiffSummary = {
+  mode: PelagoSnapshotImportMode
+  departmentsToAdd: number
+  departmentsToUpdate: number
+  departmentsToSkip: number
+  modelOverridesCount: number
+  rulesToAdd: number
+  rulesToUpdate: number
+  rulesToSkip: number
+  shellCommandRuleCount: number
+  crossHostRuleCount: number
+  willUpdateSoul: boolean
+  willUpdateMemory: boolean
+  memoryFactsToAdd: number
+  willUpdateGovernance: boolean
+  willUpdateCompanyPolicy: boolean
+  willUpdateDefaults: boolean
+}
+
+export function countShellCommandRules(
+  rules: readonly PelagoSnapshotEventRule[] | undefined
+): number {
+  if (!rules) {
+    return 0
+  }
+  return rules.filter((rule) => rule.routes.some((route) => route.action.kind === 'run_command'))
+    .length
+}
+
+/** Counts event rules referencing machine-local bot or automation IDs that may require re-binding on another host. */
+export function countCrossHostRules(rules: readonly PelagoSnapshotEventRule[] | undefined): number {
+  if (!rules) {
+    return 0
+  }
+  return rules.filter((rule) =>
+    rule.routes.some(
+      (route) =>
+        route.action.kind === 'wake_bot' ||
+        route.action.kind === 'run_automation' ||
+        (route.action.kind === 'upsert_card' && Boolean(route.action.ownerBotId))
+    )
+  ).length
+}
+
+export function computePelagoSnapshotDiff(
+  incoming: PelagoCompanySnapshot,
+  live: {
+    departmentIds: ReadonlySet<string>
+    departmentNamesLower: ReadonlySet<string>
+    ruleIds: ReadonlySet<string>
+    ruleNamesLower: ReadonlySet<string>
+    hasCustomSoul: boolean
+    hasMemoryFacts: boolean
+    liveMemoryFacts?: ReadonlySet<string>
+    hasCompanyPolicy: boolean
+    hasCustomTerminology?: boolean
+    definedDefaultKeys?: ReadonlySet<string>
+  },
+  mode: PelagoSnapshotImportMode,
+  includeShellRules = false
+): PelagoSnapshotDiffSummary {
+  let departmentsToAdd = 0
+  let departmentsToUpdate = 0
+  let departmentsToSkip = 0
+  for (const dept of incoming.departments ?? []) {
+    const exists =
+      live.departmentIds.has(dept.deptId) ||
+      live.departmentNamesLower.has(dept.name.trim().toLowerCase())
+    if (!exists) {
+      departmentsToAdd += 1
+    } else if (mode === 'replace') {
+      departmentsToUpdate += 1
+    } else {
+      departmentsToSkip += 1
+    }
+  }
+
+  const shellCommandRuleCount = countShellCommandRules(incoming.eventRules)
+  const crossHostRuleCount = countCrossHostRules(incoming.eventRules)
+  let rulesToAdd = 0
+  let rulesToUpdate = 0
+  let rulesToSkip = 0
+  for (const rule of incoming.eventRules ?? []) {
+    const hasShell = rule.routes.some((route) => route.action.kind === 'run_command')
+    if (hasShell && !includeShellRules) {
+      rulesToSkip += 1
+      continue
+    }
+    const exists =
+      (rule.id !== undefined && live.ruleIds.has(rule.id)) ||
+      live.ruleNamesLower.has(rule.name.trim().toLowerCase())
+    if (!exists) {
+      rulesToAdd += 1
+    } else if (mode === 'replace') {
+      rulesToUpdate += 1
+    } else {
+      rulesToSkip += 1
+    }
+  }
+
+  const incomingFacts =
+    typeof incoming.sharedMemory === 'string'
+      ? parseBotMemoryFacts(incoming.sharedMemory)
+          .map((f) => f.text.trim())
+          .filter((text) => text.length > 0 && text.length <= 2_000)
+      : []
+  const uniqueIncomingFacts = [...new Set(incomingFacts)]
+  const existingFactSet = live.liveMemoryFacts ?? new Set<string>()
+  const memoryFactsToAdd = uniqueIncomingFacts.filter((f) => !existingFactSet.has(f)).length
+  const incomingFactSet = new Set(uniqueIncomingFacts)
+  const willUpdateMemory =
+    typeof incoming.sharedMemory === 'string' &&
+    (mode === 'replace'
+      ? memoryFactsToAdd > 0 ||
+        (live.hasMemoryFacts && [...existingFactSet].some((old) => !incomingFactSet.has(old)))
+      : memoryFactsToAdd > 0)
+
+  const defaultEntries = incoming.sharedDefaults
+    ? Object.entries(incoming.sharedDefaults).filter(([, val]) => val !== undefined)
+    : []
+  const willUpdateDefaults =
+    defaultEntries.length > 0 &&
+    (mode === 'replace' ||
+      defaultEntries.some(([key]) => !(live.definedDefaultKeys?.has(key) ?? false)))
+
+  const hasAnyGovernance =
+    incoming.governancePolicy !== undefined ||
+    incoming.defaultDelegationTimeoutMinutes !== undefined ||
+    incoming.chiefGroupTriage !== undefined ||
+    incoming.orgTerminology !== undefined
+  const willUpdateGovernance =
+    mode === 'replace'
+      ? hasAnyGovernance
+      : incoming.orgTerminology !== undefined && !live.hasCustomTerminology
+
+  const willUpdateCompanyPolicy =
+    incoming.companyModelPolicy !== undefined &&
+    (mode === 'replace'
+      ? incoming.companyModelPolicy !== null || live.hasCompanyPolicy
+      : incoming.companyModelPolicy !== null && !live.hasCompanyPolicy)
+
+  return {
+    mode,
+    departmentsToAdd,
+    departmentsToUpdate,
+    departmentsToSkip,
+    modelOverridesCount: incoming.modelCatalogOverrides?.length ?? 0,
+    rulesToAdd,
+    rulesToUpdate,
+    rulesToSkip,
+    shellCommandRuleCount,
+    crossHostRuleCount,
+    willUpdateSoul:
+      typeof incoming.sharedSoul === 'string' &&
+      incoming.sharedSoul.trim().length > 0 &&
+      (mode === 'replace' || !live.hasCustomSoul),
+    willUpdateMemory,
+    memoryFactsToAdd,
+    willUpdateGovernance,
+    willUpdateCompanyPolicy,
+    willUpdateDefaults
+  }
+}

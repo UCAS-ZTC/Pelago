@@ -3,8 +3,8 @@ import { BoundedMap } from '../../../shared/collections/bounded-map'
 import { fenceQuotedText } from '../../../shared/quoted-text-fence'
 import {
   ZTC_SHARED_MEMORY_LINE_CAP,
-  ZTC_SHARED_MEMORY_SEED,
-  ZTC_SHARED_SOUL_SEED,
+  isDefaultZtcSharedMemory,
+  isDefaultZtcSharedSoul,
   ztcBotSharedMemoryEnabled,
   ztcBotSharedSoulEnabled
 } from '../../../shared/ztc-bots/ztc-shared-bot-contract'
@@ -49,9 +49,12 @@ export const ZTC_SHARED_BOT_RULE_LINES: readonly string[] = [
   `- Smart model selection: models are your tools, not your identity. Prefer \`--tier\` (\`economy\` for upward reporting/summaries/drafts, \`balanced\` for daily work, \`frontier\` for hard coding/debugging/architecture) or \`--specialty\` over raw model IDs. Use \`${BOT_ORCA_CLI} bot model run\` for parallel or standalone subtasks to preserve your main conversation KV cache; use \`${BOT_ORCA_CLI} bot model switch\` only when a multi-turn discussion stays on the new model (\`--scope default\` requires owner approval under governance).`
 ]
 
-function isMeaningfulSharedText(text: string | null | undefined, seed: string): boolean {
-  const trimmed = text?.trim()
-  return Boolean(trimmed && trimmed !== seed.trim())
+function hasMeaningfulSharedSoul(text: string | null | undefined): boolean {
+  return !isDefaultZtcSharedSoul(text)
+}
+
+function hasMeaningfulSharedMemory(text: string | null | undefined): boolean {
+  return !isDefaultZtcSharedMemory(text)
 }
 
 export function quotedZtcSharedMemory(memory: string | null): string {
@@ -73,12 +76,11 @@ export function buildZtcSharedPreambleParts(
     return { sharedSoulSection: null, sharedMemorySection: null }
   }
   const sharedSoulSection =
-    ztcBotSharedSoulEnabled(flags) && isMeaningfulSharedText(shared.soul, ZTC_SHARED_SOUL_SEED)
+    ztcBotSharedSoulEnabled(flags) && hasMeaningfulSharedSoul(shared.soul)
       ? `## Shared Instructions (Global)\n\n${shared.soul!.trim()}`
       : null
   const sharedMemorySection =
-    ztcBotSharedMemoryEnabled(flags) &&
-    isMeaningfulSharedText(shared.memory, ZTC_SHARED_MEMORY_SEED)
+    ztcBotSharedMemoryEnabled(flags) && hasMeaningfulSharedMemory(shared.memory)
       ? `## Shared Memory (Global)\n\n${quotedZtcSharedMemory(shared.memory)}`
       : null
   return { sharedSoulSection, sharedMemorySection }
@@ -122,8 +124,8 @@ export function createZtcSharedTurnTracker(
       const flags = getFlags(botId)
       const useSoul = ztcBotSharedSoulEnabled(flags)
       const useMem = ztcBotSharedMemoryEnabled(flags)
-      const hasMeaningfulSoul = isMeaningfulSharedText(shared?.soul, ZTC_SHARED_SOUL_SEED)
-      const hasMeaningfulMem = isMeaningfulSharedText(shared?.memory, ZTC_SHARED_MEMORY_SEED)
+      const hasMeaningfulSoul = hasMeaningfulSharedSoul(shared?.soul)
+      const hasMeaningfulMem = hasMeaningfulSharedMemory(shared?.memory)
       const topicsPromise = useMem
         ? readTopics().then((topics) => {
             const entry = sessions.get(sessionId)
@@ -166,12 +168,8 @@ export function createZtcSharedTurnTracker(
         readZtcSharedRawFiles(fs, botsRoot),
         useMem ? readTopics() : Promise.resolve(null)
       ])
-      const soulFp = isMeaningfulSharedText(files.soul, ZTC_SHARED_SOUL_SEED)
-        ? fingerprint(files.soul)
-        : null
-      const memFp = isMeaningfulSharedText(files.memory, ZTC_SHARED_MEMORY_SEED)
-        ? fingerprint(files.memory)
-        : null
+      const soulFp = hasMeaningfulSharedSoul(files.soul) ? fingerprint(files.soul) : null
+      const memFp = hasMeaningfulSharedMemory(files.memory) ? fingerprint(files.memory) : null
       const parts: string[] = []
 
       const soulChanged =

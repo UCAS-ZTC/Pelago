@@ -126,6 +126,9 @@
       },
       "proposals": {
         "title": "Governance proposals awaiting founder review"
+      },
+      "role": {
+        "member": "Member"
       }
     },
     "modelRegistry": {
@@ -161,6 +164,39 @@
         },
         "WorktreeCardMeta": {
           "cliCreated": "Created by CLI"
+        },
+        "SidebarWorkspaceOptionsMenu": {
+          "folderPathOnly": "Folder path",
+          "clearProjectFilter": "Clear project filter"
+        },
+        "RemoveFolderDialog": {
+          "removeDescriptionSsh": "This only removes {{name}} from Pelago. Its files stay on {{host}} — re-add that SSH host to recover it.",
+          "removeDescriptionLocal": "This only removes {{name}} from Pelago. It is still on your disk.",
+          "removeDescriptionVmRecipe": "This removes {{name}} from Pelago. Its VM recipe determines whether the environment and its files are permanently deleted.",
+          "linkedWorkspaceWarning_other": "{{count}} workspaces in this project will also be removed from Pelago."
+        },
+        "HostRemoveDialog": {
+          "4d5e6f7a8b": "This opens the Pelago servers settings where you can remove this server.",
+          "alsoForgetLocalHint": "Clears them from Pelago only. Remote files, worktrees, and branches are left untouched.",
+          "wslHostEndsTerminalsUnlessShared": "Removes {{value0}} from Pelago. Unless another Pelago that’s open on this computer is using it, this also ends its open terminals and stops Pelago’s server in that distro. Files in the distro are untouched.",
+          "hostKeepsWorkspaces_other": "Removes {{host}} and its credentials from this computer. Its {{count}} workspaces stay in Pelago — remote files are not touched.",
+          "alsoRemoveWorkspaces_other": "Also remove these {{count}} workspaces from Pelago"
+        },
+        "AddRemoteHostDialog": {
+          "serverDescription": "Pair with Pelago on another computer on the same network.",
+          "nameInOrca": "Name in Pelago",
+          "sshAlreadyExists": "That SSH host is already in Pelago.",
+          "sshConfigPickerRestartRequired": "Restart Pelago to finish applying the SSH config picker update.",
+          "sshConfigPickerImportDescription": "Pick a host to fill the form, or add every new host to Pelago’s host list.",
+          "sshConfigPickerInOrca": "In Pelago",
+          "sshConfigPickerPreviouslyRemoved": "Removed from Pelago",
+          "sshConfigPickerAddAllEmpty": "Add all to Pelago",
+          "identityFileFromConfigHint": "Left empty on purpose: Pelago uses every key ~/.ssh/config resolves for {{value0}}. Type a path to use just that key.",
+          "pairingHelpShareComputer": "Create this under Settings → Remote Pelago Servers → Share this computer on the other computer.",
+          "sshImportSynced_other": "Added {{count}} hosts to Pelago."
+        },
+        "ForgetSshWorkspaceDialog": {
+          "forget": "Remove from Pelago"
         }
       },
       "settings": {
@@ -192,7 +228,10 @@
           "1592afcc7a": "No devices paired yet. Scan the QR code with the compatible Orca Mobile app.",
           "310924ad2c": "Scan this code with the compatible Orca Mobile app. Each code creates a unique device token.",
           "5e2c7a1f84": "While you're using a terminal on your phone, Pelago shrinks it to fit your phone screen. When you close the app or switch away, this controls whether it stays at phone size (so interactive CLI tools don't reflow) or resizes back to your desktop. You can always use Restore or Restore all on the banner to resize manually.",
-          "legacyEncryption": "Uses older encryption. Update the compatible Orca Mobile app on this device."
+          "legacyEncryption": "Uses older encryption. Update the compatible Orca Mobile app on this device.",
+          "dd3cd78d04": "Scan with companion app (Orca Mobile)",
+          "pairingQrError": "This pairing code couldn’t be rendered as a QR code. Copy it into the companion app instead.",
+          "olderPairingMethod": "Uses an older pairing method. Update the companion app on this phone."
         },
         "OrchestrationPane": {
           "9bedd2a6e5": "Enables agents to hand off context and coordinate work through Pelago."
@@ -205,7 +244,8 @@
           "6855b0f77d": "Finish the core workflows that make Pelago useful for parallel agent work.",
           "7686cb5c36": "Connect to a saved Pelago server.",
           "8acf3f22e0": "Pelago stats plus Claude, Codex, OpenCode, Muse token analytics and Grok subscription usage.",
-          "linearDescription": "How Linear works in Pelago, setup checklist, agent skill, and example prompts."
+          "linearDescription": "How Linear works in Pelago, setup checklist, agent skill, and example prompts.",
+          "remoteServersDescription": "Run Pelago server on another machine and work from here."
         },
         "TasksPane": {
           "connectCodeHostDescription": "Install and authenticate the CLI under Integrations so Pelago can load issues.",
@@ -224,7 +264,24 @@
           "search": {
             "title": "Pelago on your SSH hosts"
           },
-          "loadFailed": "Pelago couldn’t load SSH hosts and unfinished moves. Reopen Settings to try again."
+          "loadFailed": "Pelago couldn’t load SSH hosts and unfinished moves. Reopen Settings to try again.",
+          "outcome": {
+            "defaultServerRowMenu": "Not done: this server is the default host for new projects. Change the default from a server’s ⋯ menu before stopping it.",
+            "unverifiable": "Not done: Pelago couldn’t confirm what is running on this server. Try again when the host is reachable.",
+            "stopIncomplete": "Not done: Pelago couldn’t confirm the current server exited, so it did not start the update. Check orcad.log in the server’s install folder under ~/.orca-remote on the host before trying again.",
+            "rollbackStopIncomplete": "Not done: Pelago couldn’t confirm the current server exited, so it did not roll back. Check orcad.log in the server’s install folder under ~/.orca-remote on the host before trying again.",
+            "failed": "Pelago couldn’t finish this on the server. Try again.",
+            "wslMoveRunning": "Not done: a project is moving onto this server. Pelago updates it once the move finishes.",
+            "recoveryRequired": "Not done: an interrupted update or stop holds this host. Use Recover or Cancel stop if Pelago offers it, then try again.",
+            "snapshotSpace": "Not done: this host has no room for the copy Pelago takes before updating. Free space on the host, then try again.",
+            "policyRefused": "Not done: Pelago won’t activate this build on this host. Check the host and update again, or update Pelago first if a newer Pelago last ran it.",
+            "hostNewer": "Not done: a newer Pelago last ran this host’s server. Update Pelago, then try again.",
+            "preflightFailed": "Not done: the new Pelago server failed its startup check on this host, so Pelago left the host as it was."
+          },
+          "blocker": {
+            "owned": "Pelago already runs on this SSH host.",
+            "unverifiable": "Pelago could not read its saved {{sources}}, so it cannot tell what would move."
+          }
         },
         "providerAccountScope": {
           "localCredentialsDefaultHost": "Credentials and account checks for this provider are owned by this desktop client. To use a server, change the default host in Settings > Remote Pelago Servers.",
@@ -240,7 +297,15 @@
           "settingUpInBackground": "Setting up Pelago on {{name}} in the background. It appears in the list when it’s ready.",
           "sshDialogDescription": "Use this when the server isn’t reachable directly. Pelago opens a tunnel through an SSH host.",
           "unreachableHint": "Check that Pelago is running on the server and that this computer can reach its address.",
-          "unreachableLead": "Pelago couldn’t reach this server."
+          "unreachableLead": "Pelago couldn’t reach this server.",
+          "defaultHostFallback": "New projects open on {{name}}",
+          "useThisComputer": "Use this computer",
+          "notShared": "Not shared",
+          "sharedLinks_other": "Shared · {{count}} links",
+          "add": "Add",
+          "noServers": "No servers",
+          "makeLocalDefault": "Open new projects on this computer",
+          "updateArrow": "→ {{version}}"
         },
         "PluginManagerRows": {
           "needsOrca": "Needs runtime ≥ {{value0}}"
@@ -253,7 +318,8 @@
           "needsOrca": "Needs runtime ≥ {{value0}}"
         },
         "AgentSkillSetupPanel": {
-          "replaceWithOrcaCopy": "Replace with Pelago’s"
+          "replaceWithOrcaCopy": "Replace with Pelago’s",
+          "hostUnavailable": "Pelago can't install skills on this workspace's machine yet."
         },
         "bitbucket": {
           "integration": {
@@ -357,11 +423,13 @@
           "signedInFrom": "Signed in. Pelago reads AI credits from {{source}}."
         },
         "ShortcutTerminalPolicyControl": {
-          "0f55c6f15c": "Choose whether Pelago or the focused terminal wins when shortcuts overlap."
+          "0f55c6f15c": "Choose whether Pelago or the focused terminal wins when shortcuts overlap.",
+          "63308571d8": "Pelago first"
         },
         "shortcuts": {
           "search": {
-            "ebd7d81e1d": "Choose whether Pelago or the focused terminal wins when shortcuts overlap."
+            "ebd7d81e1d": "Choose whether Pelago or the focused terminal wins when shortcuts overlap.",
+            "afda131738": "pelago first"
           }
         },
         "automations": {
@@ -384,6 +452,156 @@
         },
         "AgentsPane": {
           "codexSessionSourceTooltip": "While history is shared across accounts, Pelago copies this Codex home's conversations into ~/.codex so /resume lists them. Turns added in this folder after a conversation is copied don't reach the copy."
+        },
+        "KeybindingsFileActions": {
+          "dd532a01ce": "Failed to open keybindings in Pelago.",
+          "ad58206841": "Edit file in Pelago"
+        },
+        "NotificationsPane": {
+          "2a2033c388": "Choose the alert Pelago plays when a desktop notification is delivered.",
+          "4676a95bc3": "Check your desktop notification settings for Pelago.",
+          "115437bc35": "If no macOS banner appeared, enable Allow notifications for Pelago."
+        },
+        "ShortcutsPane": {
+          "2a0e8aeccf": "Pelago first"
+        },
+        "SshTargetCard": {
+          "orcaServer": "Pelago server"
+        },
+        "SshTargetForm": {
+          "reconnectOnLaunchHelp": "When off, Pelago leaves this host, and any Pelago server reached through it, disconnected at launch until you connect it.",
+          "allowRemoteCliControl": "Allow this host to control Pelago browser tabs in its workspaces",
+          "allowRemoteCliControlHelp": "On by default for new hosts. Agents and orca commands on this host can open, read and use Pelago browser tabs on this desktop, only in this host's workspaces and only while it is connected. Tabs it controls show its name. Terminals started on this host by an older Pelago also need this on to run orca orchestration commands. It cannot read your files, clipboard or cookies."
+        },
+        "TerminalAppearanceSection": {
+          "d455f2ef4f": "Default cursor appearance for Pelago terminal panes."
+        },
+        "TerminalPane": {
+          "59573d0b33": "Enter a shell name on PATH or an executable path. Pelago starts it as a login shell.",
+          "69724e8f0c": "Choose what Pelago opens for new local terminal panes."
+        },
+        "TerminalThemeSections": {
+          "d56af60e6f": "Choose the theme used when Pelago is in light mode."
+        },
+        "notifications": {
+          "search": {
+            "c718793e95": "Choose the built-in, system, or local audio file Pelago plays for desktop notifications.",
+            "7247b97a31": "Avoid notifying when Pelago is focused on the active worktree.",
+            "0534c76311": "Master switch for Pelago desktop notifications."
+          }
+        },
+        "terminal": {
+          "search": {
+            "1dee533bd9": "Choose the theme used when Pelago is in light mode.",
+            "275a9d6395": "Default cursor appearance for Pelago terminal panes.",
+            "warp_import": {
+              "description": "Import Warp themes as Pelago terminal themes."
+            },
+            "yaml_import": {
+              "description": "Import theme YAML files as Pelago terminal themes."
+            }
+          }
+        },
+        "LinearAgentSkillPane": {
+          "description": "How Linear works in Pelago: browse issues, start linked workspaces, and let agents update tickets with /orca-linear."
+        },
+        "LinearAgentSkillGuide": {
+          "setupConnectBody": "Personal API key so Pelago can list issues and open linked workspaces."
+        },
+        "RuntimeHostAccessForm": {
+          "accessLinkHelp": "Pelago shows the destination before connecting. Credentials stay hidden.",
+          "identityMismatch": "The reached Pelago host does not match this access link",
+          "identityMismatchHelp": "Pelago reached {{endpoint}}, but that host does not match this link. Generate a new link on the other host.",
+          "incompatible": "Pelago versions are not compatible",
+          "incompatibleHelp": "Update Pelago on this device and the other host, then try again.",
+          "unavailableHelp": "Make sure Pelago is running on the other host and that the network or SSH tunnel can reach {{endpoint}}.",
+          "saveFailedHelp": "The host was verified, but Pelago could not save it. Check the name and local settings storage, then try again.",
+          "headlessHelpPrefix": "Running Pelago without a window? On that computer, run"
+        },
+        "TerminalTccAttributionNotice": {
+          "body": "The terminal daemon was started by a Pelago install that no longer exists, so macOS can’t attribute its commands to Pelago — Accessibility and Automation grants are silently ignored (osascript fails with error -25211). Restarting the daemon fixes this; running terminal sessions will close."
+        },
+        "sshManagedHostRemove": {
+          "descriptionServerHost": "Pelago runs on {{label}}. In Remote Pelago Servers, open the ⋯ menu on {{label}} and choose Stop… to remove Pelago from the host, or Forget… if the host is gone. Then you can remove this SSH host."
+        },
+        "sshHostServer": {
+          "sourceChanged": "This computer has projects or folders for this host that its Pelago server doesn’t have yet, often added by an older version of Pelago. Move them to this host’s Pelago server, or keep the server’s version, to connect again.",
+          "deploying": "Setting up Pelago on {{host}}…",
+          "converting": "Moving to Pelago on {{host}}…",
+          "connecting": "Connecting to Pelago on {{host}}…",
+          "updating": "Updating Pelago on {{host}}…",
+          "starting": "Starting Pelago on {{host}}…",
+          "notServing": "Pelago couldn’t confirm that its server on {{host}} is answering.",
+          "hostNewer": "Runs a newer version of Pelago’s server than this app; it keeps that version.",
+          "cause": {
+            "unsupportedHost": "Pelago has no server build for this system",
+            "artifactsUnavailable": "this Pelago build doesn’t include the server",
+            "libcUnidentified": "Pelago couldn’t identify the host’s system libraries"
+          },
+          "updateDeferredLater": "Runs Pelago’s server; it updates on a later connect.",
+          "updateFailedPrevious": "Runs Pelago’s server on its previous version; updating it failed.",
+          "refusedBlocked": "Pelago isn’t set up on this host yet: something on the host stops the move.",
+          "unsupported": "This host isn’t supported by this version of Pelago ({{reason}}). To keep using it, install an older version of Pelago.",
+          "unsupportedUnknown": "This host isn’t supported by this version of Pelago. To keep using it, install an older version of Pelago.",
+          "tunnelUnsupported": "This host isn’t supported by this version of Pelago: its SSH server doesn’t allow port forwarding, and Pelago couldn’t reach its server through the SSH session either. To keep using it, install an older version of Pelago.",
+          "setupRetry": "Pelago couldn’t start its server on this host. Try connecting again.",
+          "moveHeld": "Pelago paused moving this host’s projects to its Pelago server because it couldn’t confirm the server’s copy. Nothing is lost: the host keeps its projects and stays locked until the move finishes. Connect again to resume. If the server can’t come back, stop or forget it in Settings > Pelago on your SSH hosts.",
+          "olderTerminalsBridged": "Pelago isn’t set up on this host yet: terminals started by an older version of Pelago are still running in this host’s projects. They keep working here. Close them or end them on the host, then reconnect.",
+          "olderTerminalsUncounted": "Terminals started by an older version of Pelago are still running on this host, and they don’t stop on their own. Close them in that version of Pelago or end them on the host, then reconnect.",
+          "olderTerminalsUnverifiable": "Pelago couldn’t confirm that terminals started by an older version of Pelago have exited. Reconnect to try again.",
+          "olderTerminals_one": "{{count}} terminal started by an older version of Pelago is still running on this host, and it doesn’t stop on its own. Close it in that version of Pelago or end it on the host, then reconnect.",
+          "olderTerminals_other": "{{count}} terminals started by an older version of Pelago are still running on this host, and they don’t stop on their own. Close them in that version of Pelago or end them on the host, then reconnect.",
+          "linkedProjects_one": "This host’s Pelago server already had {{paths}}, so this desktop now uses the server’s copy. This desktop’s tabs and {{count}} automation there were not moved, and worktrees it created there show as external worktrees.",
+          "linkedProjects_other": "This host’s Pelago server already had {{paths}}, so this desktop now uses the server’s copy. This desktop’s tabs and {{count}} automations there were not moved, and worktrees it created there show as external worktrees.",
+          "linkedProjectsNoAutomations": "This host’s Pelago server already had {{paths}}, so this desktop now uses the server’s copy. This desktop’s tabs there were not moved, and worktrees it created there show as external worktrees.",
+          "automationsLeftDisabled_one": "This host’s Pelago server took over {{count}} automation but couldn’t turn it back on. Turn it on in Automations.",
+          "automationsLeftDisabled_other": "This host’s Pelago server took over {{count}} automations but couldn’t turn them back on. Turn them on in Automations.",
+          "nodeDownloadBlocked": "Neither this computer nor this host could download Node.js, which Pelago’s server needs. Use a Node.js mirror, or check the network on both machines.",
+          "nodeDownloadBlockedNoMirror": "Neither this computer nor this host could download Node.js, which Pelago’s server needs. Check the network or proxy on both machines, then connect again.",
+          "reassurance": "Runs on {{host}}, reached over your own SSH connection. Your code and files stay where they are. Only Pelago’s list of projects, tabs and terminals moves to {{host}}.",
+          "launchSessionEnded": "Terminals on this Mac may have lost local network access because the SSH session that started this host’s Pelago server ended. Restart Pelago’s server to restore it.",
+          "behindRolledBack": "Runs an older version of Pelago’s server than this app; the last update was rolled back. Use Update server to try again.",
+          "behindNoTemplate": "Runs a version of Pelago’s server this app can’t update; this build has no server for this host.",
+          "behindMigrating": "Runs Pelago’s server, which updates after its project move finishes.",
+          "behindCheckFailed": "Runs Pelago’s server; Pelago couldn’t check whether it is behind this app.",
+          "refusedBlockedReason": "Pelago isn’t set up on this host yet. {{reason}}",
+          "refusedLeaveBehind": "Some saved items for this host can’t move to its Pelago server: {{items}}. Move anyway connects the host and keeps them on this computer.",
+          "refusedLeaveBehindUnnamed": "Some saved items for this host can’t move to its Pelago server. Move anyway connects the host and keeps them on this computer.",
+          "windowsBuildUnsupported": "This host runs a version of Windows older than Windows 10 and Windows Server 2016, so it can’t run Pelago’s server. Use a host with a newer version of Windows, or a Linux or macOS host.",
+          "windowsNoExtractor": "This Windows host has neither tar.exe nor PowerShell’s Expand-Archive, so Pelago can’t unpack its server there. Install Windows PowerShell 5.1 on the host, then connect again.",
+          "runtimeNoexec": "This host doesn’t allow running programs from ~/.orca-remote, so Pelago can’t start its server there. This usually means the home folder is mounted with noexec. Ask the host’s administrator to allow running programs there, then connect again.",
+          "setupContactLost": "Pelago lost contact with this host while setting up its server. Nothing on the host was stopped. Connect again to continue.",
+          "linkedProjects": "This host’s Pelago server already had {{paths}}, so this desktop now uses the server’s copy. This desktop’s tabs and {{count}} automations there were not moved, and worktrees it created there show as external worktrees.",
+          "olderTerminals": "{{count}} terminals started by an older version of Pelago are still running on this host, and they don’t stop on their own. Close them in that version of Pelago or end them on the host, then reconnect.",
+          "setupFreeHostSpace": "This host doesn’t have enough free disk space for Pelago to keep a backup of its server data while starting it. Free up space on the host, then connect again.",
+          "setupStopUnmanagedRuntime": "A Pelago server this app didn’t start still appears to be using this host’s Pelago data. Stop it on the host, then connect again. This host’s Details, in Settings > SSH Hosts, names its process.",
+          "setupSeeDetails": "Pelago couldn’t start its server on this host. The cause is in this host’s Details, in Settings > SSH Hosts."
+        },
+        "wslHostsExperimental": {
+          "description": "Run Pelago’s server inside a WSL 2 distro, so git, files and terminals run natively in Linux."
+        },
+        "wslHosts": {
+          "description": "Pelago runs a server inside each distro. To start a stopped distro, click Start, open a terminal, or connect it here.",
+          "restartAsWslHost": {
+            "description": "Ends every terminal and agent on {{host}}, including ones an SSH host opened, then restarts Pelago’s server as a WSL host."
+          }
+        },
+        "restartServer": {
+          "action": "Restart Pelago’s server…",
+          "title": "Restart Pelago’s server",
+          "description": "Pelago restarts its server on this host from your current connection. It restarts only when no terminals are running on the host, because terminals that are still open stay cut off. Close them first.",
+          "terminalsUnknown": "Pelago couldn’t confirm whether terminals are running on this host, so it didn’t restart Pelago’s server.",
+          "terminalsRunning_other": "{{count}} terminals are still running on this host. Close them, then restart Pelago’s server."
+        },
+        "SshRestoreRemovedHosts": {
+          "description": "Hosts from ~/.ssh/config that you removed in Pelago come back in Settings and in every host picker."
+        },
+        "SshTargetList": {
+          "addedInOrca": "Added in Pelago",
+          "selectManualGroup": "Select all hosts added in Pelago"
+        },
+        "sshBulkRemove": {
+          "skippedManaged": "{{label}} has a Pelago server."
         }
       },
       "setup": {
@@ -454,7 +672,8 @@
           "shareSignInCopy": "Pelago temporarily supports optional Orca Cloud accounts for hosting public artifact links. All core local features stay account-free.",
           "signIn": "Sign in with Orca (optional)",
           "unconfiguredCopy": "Optional Orca Cloud compatibility sign-in is not configured on this machine. Local workspace artifacts remain available without an account.",
-          "signInAgain": "Reconnect your optional Orca Cloud compatibility account to load online artifacts."
+          "signInAgain": "Reconnect your optional Orca Cloud compatibility account to load online artifacts.",
+          "deleted_other": "{{count}} artifacts deleted"
         },
         "ArtifactPublishButton": {
           "accountTitle": "Cloud compatibility account (Orca)"
@@ -487,7 +706,14 @@
       "status": {
         "bar": {
           "CaffeinateStatusSegment": {
-            "autoDescription": "Stay awake while an agent is working"
+            "autoDescription": "Stay awake while an agent is working",
+            "tooltipOn": "Keep computer awake: On",
+            "tooltipAutoActive": "Keep computer awake: Active",
+            "tooltipAutoIdle": "Keep computer awake: Idle",
+            "tooltipOff": "Keep computer awake: Off"
+          },
+          "SshStatusSegment": {
+            "runtime_unavailable_transport_up": "Pelago unavailable"
           }
         }
       },
@@ -541,6 +767,51 @@
             "a06551beee": "Enter"
           }
         }
+      },
+      "Landing": {
+        "520304a067": "Pelago logo",
+        "6ca6ff404e": "PELAGO"
+      },
+      "terminal": {
+        "pane": {
+          "TerminalErrorToast": {
+            "ownerUnknown": "Pelago couldn't verify this terminal's owner.",
+            "42b283ecfc": "Pelago couldn't safely reconnect this terminal because the host couldn't verify its saved session. Pelago left the saved session unchanged. Click Retry to try reconnecting now. If it still cannot reconnect, open a new terminal.",
+            "sessionUnavailable": "Pelago couldn't reattach to this pane's terminal session on the host. Open a new terminal to continue.",
+            "ptyAllocationLimit": "Your system cannot allocate any more pty devices. Close some terminals you are not using, in Pelago or another program, then try again.",
+            "hostTerminalCap": "The host is already running as many terminals as Pelago allows. Close a terminal you no longer need, then try again.",
+            "ownerHostMismatch": "This terminal's saved session belongs to another host connection, so Pelago can't reattach it here. Open a new terminal to continue."
+          },
+          "TerminalRemoteRuntimeReconnectBanner": {
+            "pairingRefusedBody": "Pelago couldn't pair with it again over SSH. Nothing on the host was stopped. Reconnect to try again.",
+            "serverRestartingBody": "Pelago reconnects when the server is back, and terminals resume then.",
+            "streamStalledBody": "{{server}} stopped sending this terminal's output. Pelago is reattaching it automatically.",
+            "sessionEndedBody": "{{server}} closed this terminal's stream. Pelago is reattaching it automatically.",
+            "waitingBody": "Pelago reattaches this terminal when the server offers it again or the connection changes. Reconnect to try now.",
+            "connectionLostBody": "The connection to the server dropped. Pelago is retrying automatically, and terminals resume when it returns.",
+            "reattachingBody": "Pelago is reattaching this terminal to {{server}} automatically.",
+            "serverReplacedTitle": "This host runs a different Pelago server",
+            "serverReplacedBody": "Pelago connects to the host as a different SSH user, or its server was reinstalled, so reconnecting can’t restore this terminal. Forget this server in Settings, then connect the SSH host to pair with its current server."
+          },
+          "TerminalLinkActionPopover": {
+            "orcaBrowser": "Pelago Browser"
+          }
+        }
+      },
+      "floating": {
+        "terminal": {
+          "FloatingTerminalPanel": {
+            "8cf80db43b": "Set up the Orca CLI and agent skill so agents can coordinate through Pelago."
+          }
+        }
+      },
+      "plainSshTerminal": {
+        "unmanaged": "Plain SSH — unmanaged. Not a Pelago workspace: agents and tabs here aren’t tracked, and this terminal isn’t restored. Closing it ends the SSH session.",
+        "unknownTarget": "This SSH host is no longer saved in Pelago.",
+        "notBlocked": "Pelago can reach this host again, so use its terminals instead. Plain SSH is only for while Pelago can’t set up on the host.",
+        "alreadyOpen": "Another Pelago window already has a plain SSH terminal open to this host.",
+        "terminalUnavailable": "Pelago couldn’t open a terminal here.",
+        "openHint": "Keeps you working on the host while Pelago can’t set up there."
       }
     },
     "hooks": {
@@ -552,7 +823,11 @@
         "de0c2907a1": "Remote Pelago Servers",
         "linearDescription": "How Linear works in Pelago, setup checklist, agent skill, and example prompts.",
         "pluginsDescription": "Install and manage Pelago plugins (Alpha).",
-        "cd50cec5d7": "Coordinate multiple coding agents through Pelago."
+        "cd50cec5d7": "Coordinate multiple coding agents through Pelago.",
+        "58a868e8e4": "Orchestration",
+        "1cd25673df": "Mobile",
+        "1e761cff2b": "Mobile Emulator",
+        "automationsTitle": "Automations"
       }
     },
     "main": {
@@ -585,6 +860,23 @@
         "claudeCodeThemeSync": {
           "description": "Claude Code on this computer uses your terminal colors and follows theme changes live, including outside Pelago. Turning this off restores your previous Claude Code theme. Picking a theme in Claude Code stops the sync."
         }
+      },
+      "agents": {
+        "deleteHistoryWithWorkspace": {
+          "unsupported": "Update Pelago on {{host}} to use this setting there.",
+          "orcaConfirmTitle": "Delete Pelago chats from deleted workspaces?",
+          "orcaConfirmDescription": "Pelago will delete its chats from workspaces that no longer exist, including ones deleted before today. Chats from workspaces you still have are kept. Deleted chats can't be recovered.",
+          "cliConfirmDescription": "Pelago will delete Claude Code and Codex chats from workspaces that no longer exist, including ones deleted before today. Chats from workspaces you still have are kept. Deleted chats can't be recovered.",
+          "orcaTitle": "Delete Pelago chats when a workspace is deleted",
+          "orcaDescription": "Pelago chats from deleted workspaces are removed automatically to free disk space. They can't be recovered.",
+          "legacyDescription": "Pelago, Claude Code and Codex chats from deleted workspaces are removed automatically to free disk space. They can't be recovered.",
+          "legacyConfirmDescription": "Pelago will delete Pelago, Claude Code and Codex chats from workspaces that no longer exist, including ones deleted before today. Chats from workspaces you still have are kept. Deleted chats can't be recovered."
+        }
+      },
+      "notifications": {
+        "server": {
+          "unsupported": "Update Pelago on {{host}} to change its notifications here."
+        }
       }
     },
     "crash": {
@@ -596,6 +888,29 @@
     },
     "managed-runtime": {
       "installedByOrca": "Installed by Pelago · {{version}}"
+    },
+    "native-chat": {
+      "notices": {
+        "harnessSwitched": "Switched from {{from}} to {{to}}"
+      },
+      "harnessSwitch": {
+        "switchTo": "Switch to {{agent}}",
+        "pendingNextTurn": "Switches to {{agent}} for your next message",
+        "failed": "Could not switch agent"
+      }
+    },
+    "terminalPane": {
+      "TerminalContextMenu": {
+        "copyOrcaSessionId": "Copy Pelago Session ID",
+        "orcaSessionIdTooltip": "Pelago's ID for this agent, separate from the agent CLI's own session ID. Agents use it to refer to each other through Pelago.",
+        "orcaSessionIdCopied": "Pelago session ID copied",
+        "orcaSessionIdCopyFailed": "Unable to copy Pelago session ID"
+      }
+    },
+    "sidebar": {
+      "ForgetSshWorkspaceDialog": {
+        "removeFromOrcaTitle": "Remove {{name}} from Pelago?"
+      }
     }
   },
   "settings": {
@@ -618,6 +933,10 @@
       },
       "statusBar": {
         "sshToggleDescription": "Show configured SSH and remote Pelago hosts when any are available."
+      },
+      "worktreeCardStyle": {
+        "prFocused": "PR focused",
+        "minimal": "Minimal"
       }
     },
     "mcpServers": {
@@ -632,7 +951,8 @@
         "moveAll": "Move all to Pelago",
         "moved": "Moved {{name}} to Pelago",
         "movedMany_other": "Moved {{count}} servers to Pelago",
-        "movedMany_one": "Moved {{count}} server to Pelago"
+        "movedMany_one": "Moved {{count}} server to Pelago",
+        "movedPartial": "Moved {{moved}} of {{total}} servers before an error: {{reason}}"
       },
       "move": {
         "allLine": "Pelago moves servers one at a time, stopping if one fails. For each server it reaches, it uses a new or existing entry on this host’s MCP server list and tries to remove eligible copies from the settings for {{agents}}. Before removing entries from a settings file, Pelago backs up that file.",
@@ -647,7 +967,8 @@
         "staleTerminalsRestart_one": "Restart it to reconnect Pelago’s MCP servers.",
         "staleTerminalsAllBusy_one": "{{count}} running session is still working. Restart it when idle to reconnect Pelago’s MCP servers.",
         "staleTerminalsAllBusy_other": "{{count}} running sessions are still working. Restart them when idle to reconnect Pelago’s MCP servers."
-      }
+      },
+      "refresh": "Refresh"
     },
     "integrations": {
       "gitea": {
@@ -667,11 +988,47 @@
       "codexHistorySharing": {
         "unsupported": "Update Pelago on {{host}} to change this setting there."
       },
-      "modelListFallback": "Built-in list. Pelago could not get a model list from this host."
+      "modelListFallback": "Built-in list. Pelago could not get a model list from this host.",
+      "cliUpdateCheck": {
+        "title": "Check for agent CLI updates",
+        "description": "Periodically check whether installed coding agent CLIs have newer releases available."
+      },
+      "defaultAgentTitle": "Default agent",
+      "defaultAgentAuto": "Auto"
     },
     "accounts": {
       "codexRemoveHome": "Pelago deletes this account's Codex folder on {{host}}, including its sign-in and MCP logins. This cannot be undone. If it is selected, the next Codex you start uses System default.",
       "claudeRemoveProfile": "Pelago deletes this account's own Claude folder and the sign-in saved in it on {{host}}. Your System default login and chat history shared with it stay. If it is selected, the next Claude you start uses System default."
+    },
+    "browser": {
+      "passwords": {
+        "deleteAllFailed": "Could not delete password data"
+      }
+    },
+    "shortcuts": {
+      "dashboardOff": "Dashboard is off"
+    },
+    "mcp": {
+      "connectSshToInspect": "Connect this SSH repo to inspect or add MCP configs.",
+      "workspacePathUnavailable": "This workspace path is not available from this host.",
+      "workspacePathMissing": "This workspace path is not available on disk."
+    },
+    "bots": {
+      "agentModelLosslessDescription": "Default model provider and options for this employee. Switching keeps conversation context in place, remembers the last model per provider, and syncs joined channels."
+    },
+    "terminal": {
+      "windows": {
+        "administratorScope": "Permissions for the Pelago app. Existing terminals may differ.",
+        "administratorSearchDescription": "See Pelago’s Windows permissions or restart with administrator approval.",
+        "closeLocalSessions": "Save your work, close all local terminal sessions, then exit Pelago.",
+        "launchAdministrator": "In the Windows Start menu, right-click Pelago and choose Run as administrator. Approve the Windows prompt using your usual account.",
+        "launchStandard": "Open Pelago normally from the Windows Start menu.",
+        "confirmOrcaAdministratorRestart": "Restart Pelago as administrator?",
+        "orcaCouldNotRestart": "Pelago couldn’t restart."
+      },
+      "limit": {
+        "environment": "This Pelago instance has a terminal limit set by its environment. Remove the override on this host to edit it here."
+      }
     }
   },
   "tray": {
@@ -684,7 +1041,25 @@
       "composerPlaceholder": "Message channel, @ to mention teammates",
       "startAConversationWithThisGroupMentionBots": "Start collaborating in this channel. Mention teammates with @name or @everyone",
       "panel": {
-        "noMembers": "No members in this channel yet."
+        "noMembers": "No members in this channel yet.",
+        "settings": "Channel settings…"
+      },
+      "newGroup": "New channel",
+      "manageMembersMenu": "Manage members…",
+      "deleteGroupMenu": "Delete channel…",
+      "attachmentsHostTooOld": "{{host}} needs an update to attach files in group chats.",
+      "loadingGroup": "Loading channel…",
+      "deleteConfirm": "Delete channel",
+      "deleteGroup": "Delete channel",
+      "dialogDescription": "AI employees in a channel share one room.",
+      "namePlaceholder": "Name your channel",
+      "sameComputer": "Employees in a channel must be on the same computer.",
+      "pairedComputersOnly": "Channels can add employees only from paired computers.",
+      "needsLocalBot": "This channel needs at least one employee on this computer.",
+      "remoteNeedsChat": "Open a chat with {{name}} once, then add them to the channel.",
+      "nameIt": "Name the channel",
+      "items": {
+        "emptyTitle": "No items from this channel yet"
       }
     },
     "chat": {
@@ -731,13 +1106,25 @@
       "pr-review": {
         "line": "Reviews pull requests you’re asked to review and lists risky changes."
       }
+    },
+    "section": {
+      "new": "New employee or channel"
+    },
+    "agentSwitch": {
+      "losslessDescription": "{{name}}'s main chat switches in place to {{agent}}, keeping full conversation history and context.",
+      "losslessKept": "Preserved: chat history, saved model settings per agent, SOUL, memory, automations, and connectors",
+      "threads": "Slack threads with an existing Pelago chat keep that chat's agent"
     }
   },
   "browser": {
     "passkey": {
       "notice": {
         "macosDetail": "Touch ID and iCloud Keychain aren't available in Pelago's browser.",
-        "systemDetail": "System passkeys aren't available in Pelago's browser."
+        "systemDetail": "System passkeys aren't available in Pelago's browser.",
+        "titleWithHost": "{{host}} is waiting for a passkey",
+        "title": "This page is waiting for a passkey",
+        "cancel": "Cancel passkey",
+        "openInBrowser": "Open in browser"
       }
     }
   },
@@ -745,7 +1132,9 @@
     "about": "About Pelago",
     "hide": "Hide Pelago",
     "quitAndStopAllSessionsTooltip": "Quits Pelago and stops all running sessions (plain Quit keeps background sessions alive so Pelago reattaches on next launch).",
-    "showMobileButton": "Show Pelago Mobile Button"
+    "showMobileButton": "Show Pelago Mobile Button",
+    "exploreOrca": "Explore Pelago",
+    "gettingStarted": "Getting Started with Pelago"
   },
   "app": {
     "recoverableError": {
@@ -787,7 +1176,8 @@
     },
     "common": {
       "cancel": "Cancel",
-      "dismiss": "Dismiss"
+      "dismiss": "Dismiss",
+      "close": "Close"
     },
     "finops": {
       "basis": {
@@ -800,7 +1190,32 @@
       "confirmClear": "Confirm clear",
       "clearedToast": "Cleared {{count}} ledger record(s).",
       "clearFailed": "Failed to clear model ledger.",
-      "clearUpgradeRequired": "This remote host needs Pelago v0.0.6 or newer to clear the model ledger."
+      "clearUpgradeRequired": "This remote host needs Pelago v0.0.6 or newer to clear the model ledger.",
+      "roi": {
+        "alreadyStricter": "{{name}} already has a stricter tier cap ({{tier}}). No changes made.",
+        "appliedToast": "Updated routing policy for {{name}}.",
+        "applyBtn": "Apply (Owner)",
+        "applyFailed": "Failed to apply routing recommendation.",
+        "basisEstimated": "Estimated: {{value}}",
+        "basisMeasured": "Measured: {{value}}",
+        "basisQuota": "Quota: {{value}}u",
+        "checkAccounts": "Accounts",
+        "confirmBtn": "Confirm & Apply",
+        "confirmDesc": "Owner-only action. Tightens {{name}}’s maxTier cap while preserving existing budgets and custom task rules (never widens a stricter cap).",
+        "confirmTitle": "Apply routing tier cap?",
+        "directChatNote": "Note: if this employee’s default direct-chat model is manually set to Frontier, update it separately in employee settings.",
+        "failoverBadge": "{{pct}}% failover",
+        "failoverDesc": "{{failovers}} of {{total}} calls failed over in {{days}}d. Check rate-limited provider accounts or reorder fallback chains.",
+        "frontierBadge": "{{pct}}% Frontier",
+        "frontierDesc": "{{frontier}} of {{total}} calls in {{days}}d ran on Frontier. Capping routed turns at Balanced helps contain routine spend.",
+        "legacyHostHint": "Upgrade this remote host to Pelago v0.0.9 or newer to inspect per-employee tier ROI recommendations.",
+        "modeCapBalanced": "Cap max tier at Balanced (Recommended)",
+        "modeCapBalancedDesc": "Sets routingMode = policy and maxTier = balanced for routed background turns, subruns, and failover switches.",
+        "modeCapEconomy": "Cap max tier at Economy (Strictest)",
+        "modeCapEconomyDesc": "Sets routingMode = policy and maxTier = economy to keep routed tasks on lowest-cost models.",
+        "title": "Cost & Routing ROI Insights",
+        "unrecognizedPolicy": "Cannot update automatically: policy contains fields from a newer host version."
+      }
     },
     "home": {
       "legacyDemoNotice": "Showing a legacy sample card from an earlier version (sample metrics, not live usage).",
@@ -1100,7 +1515,9 @@
         "itemsCount_one": "{{count}} item",
         "itemsCount_other": "{{count}} items",
         "tierModelsCount_one": "{{count}} model",
-        "tierModelsCount_other": "{{count}} models"
+        "tierModelsCount_other": "{{count}} models",
+        "itemsCount": "{{count}} items",
+        "tierModelsCount": "{{count}} models"
       }
     },
     "events": {
@@ -1140,7 +1557,202 @@
       "openedCopyFailedDesc": "Your notes were kept open. Copy the redacted diagnostics manually and paste them into the issue."
     },
     "landing": {
-      "openProjectsTree": "Browse projects"
+      "openProjectsTree": "Browse projects",
+      "folderWorkspace": "Folder",
+      "gitWorkspace": "Workspace",
+      "recentWorkspaces": "Recent workspaces"
+    },
+    "blueprints": {
+      "appliedRolesOnly": "Created {{bots}} starter employee(s) ({{unit}} already existed).",
+      "appliedWithRoles": "Deployed {{depts}} {{unit}}(s) and {{bots}} starter employee(s).",
+      "botsDisabledError": "AI employees are disabled on this host.",
+      "confirmDeploy": "Deploy now",
+      "deployDialogDesc": "Creates missing departments, charters, and starter MEMORY.md idempotently. Existing units are never overwritten.",
+      "deployDialogTitle": "Deploy “{{name}}”",
+      "includeRolesHint": "Optional. Seeds SOUL.md charters with zero auto-greeting tokens and skips already-matching employees.",
+      "includeRolesLabel": "Also create starter employee roles (using default agent)",
+      "roleExists": "Exists",
+      "roles": {
+        "labExp": {
+          "does": "Run controlled ablations and publish real metrics to live cards.",
+          "name": "Experiment Engineer",
+          "purpose": "Build deterministic training/eval scripts and log exact seeds and splits.",
+          "reports": "Publish verified run tables to Research Lead.",
+          "title": "Reproducibility Specialist"
+        },
+        "labLead": {
+          "does": "Separate hypotheses from verified ablations and guide paper structure.",
+          "name": "Research Lead",
+          "purpose": "Maintain scientific rigor, experiment prioritization, and review gates.",
+          "reports": "Weekly research review digest.",
+          "title": "Principal Coordinator"
+        },
+        "labLit": {
+          "does": "Summarize baselines, extract structured notes, and flag claim mismatches.",
+          "name": "Literature Scout",
+          "purpose": "Survey relevant papers and verify bibliographic metadata against primary sources.",
+          "reports": "Shared memory updates and survey briefs.",
+          "title": "Citation & Survey Analyst"
+        },
+        "mediaChief": {
+          "does": "Assign topics, approve scripts, and summarize channel metrics for the founder.",
+          "name": "Chief Editor",
+          "purpose": "Coordinate weekly flagship cadence, brand voice, and content review.",
+          "reports": "Weekly summary in Briefing cards and direct chat.",
+          "title": "Growth & Editorial Lead"
+        },
+        "mediaOps": {
+          "does": "Adapt drafts per platform and flag high-signal community feedback.",
+          "name": "Social Ops Lead",
+          "purpose": "Manage multi-platform scheduling, release threads, and audience replies.",
+          "reports": "Daily check-in in Content Growth channel.",
+          "title": "Distribution Coordinator"
+        },
+        "mediaWriter": {
+          "does": "Deliver outlines, A/B hooks, and visual briefs ready for review.",
+          "name": "Hook & Script Writer",
+          "purpose": "Research trends, draft crisp headlines/scripts, and verify all claims.",
+          "reports": "Submit completed drafts to Chief Editor.",
+          "title": "Editorial Specialist"
+        },
+        "studioBuilder": {
+          "does": "Ship scoped UI/API changes and run targeted lint and typechecks.",
+          "name": "Product Builder",
+          "purpose": "Implement minimal, well-typed features following design-system tokens.",
+          "reports": "Report verification outputs on every delegation.",
+          "title": "Full-Stack Engineer"
+        },
+        "studioChief": {
+          "does": "Triage tasks, delegate scoped PRs, and escalate risky migrations.",
+          "name": "Engineering Chief",
+          "purpose": "Keep main releasable, break down specs, and coordinate build & QA.",
+          "reports": "Morning digest card and escalation alerts.",
+          "title": "Chief of Staff · Eng"
+        },
+        "studioQa": {
+          "does": "Run focused repros, invariant tests, and release readiness checks.",
+          "name": "QA Verifier",
+          "purpose": "Audit diffs for regressions, edge cases, and cross-platform defects.",
+          "reports": "Escalate P0/P1 findings before every release.",
+          "title": "Release Quality Engineer"
+        }
+      }
+    },
+    "cards": {
+      "dragHandleAria": "Reorder card (drag or press Alt+Arrow keys)",
+      "dragHandleTitle": "Drag to reorder (Alt+Arrows)",
+      "moveEarlier": "Move earlier",
+      "moveLater": "Move later",
+      "pinnedHeading": "Pinned ({{count}})",
+      "pinnedSectionAria": "Pinned cards",
+      "regularHeading": "Cards ({{count}})",
+      "regularSectionAria": "Briefing cards",
+      "reorderDisabled": "Reordering is disabled while filtering",
+      "reorderFailed": "Failed to save card order.",
+      "reorderFiltered": "Clear search or filters to reorder cards",
+      "reorderOffline": "Host is offline",
+      "resetOrder": "Reset order",
+      "savingOrder": "Saving card order…"
+    },
+    "digest": {
+      "askChiefBtn": "Ask Chief to review",
+      "askChiefFailed": "Failed to prepare Chief digest review.",
+      "askChiefHint": "Open Chief chat with this summary as a draft",
+      "askChiefNoChief": "Appoint a Chief first to request a review",
+      "chiefPromptLead": "Please review this real operating digest and highlight concrete next actions:",
+      "colEventType": "Event",
+      "colSubject": "Subject",
+      "colTime": "Time (UTC)",
+      "dailyTitle": "Morning Operating Digest",
+      "dailyWindow": "Last 24h",
+      "emptyWindowNote": "No operating activity was recorded in this window. Metrics stay at zero until real delegations, events, or model calls occur.",
+      "eventsTruncatedNote": "Note: inspected the latest {{limit}} host events; older events in this window are not included.",
+      "failuresTableTitle": "Top Recent Anomalies",
+      "finopsEstimated": "Estimated",
+      "finopsFailovers": "Failovers",
+      "finopsMeasured": "Measured",
+      "finopsQuota": "Quota units",
+      "generateDaily": "Morning digest (24h)",
+      "generateFailed": "Failed to generate operating digest.",
+      "generateMenu": "Digest",
+      "generateWeekly": "Weekly review (7d)",
+      "generatedDailyToast": "Morning operating digest updated.",
+      "generatedWeeklyToast": "Weekly operating review updated.",
+      "menuHeading": "Zero-token snapshot",
+      "metricApprovals": "Pending Approvals",
+      "metricApprovalsClear": "Clear",
+      "metricApprovalsPending": "Needs founder",
+      "metricDelegations": "Delegations Done",
+      "metricDelegationsActive": "{{active}} active",
+      "metricDelegationsStalled": "{{active}} active · {{stalled}} stalled",
+      "metricEvents": "Events Logged",
+      "metricEventsClean": "0 failures",
+      "metricEventsFailures": "{{count}} failures",
+      "metricFinopsCalls": "Model Calls",
+      "metricRules": "Active Rules",
+      "metricRulesBroken": "{{count}} circuit-broken",
+      "metricRulesHealthy": "Healthy",
+      "metricTeam": "Active Employees",
+      "metricTeamPaused": "{{count}} paused",
+      "metricTeamReady": "All ready",
+      "pinGenerated": "Pin generated digest",
+      "refreshSnapshot": "Refresh data",
+      "routineCategory": "Operating Rhythm",
+      "routineDailyDesc": "Summarize the past 24 hours of delegations, event anomalies, pending approvals, and model usage.",
+      "routineDailyName": "Morning Operating Digest",
+      "routineDailyPrompt": "Compile our 24-hour operating digest from real delegations, pending approvals, event stream anomalies, and model ledger metrics, then update the shared pelago-digest-daily briefing card. Keep empty metrics at zero without inventing data.",
+      "routineWeeklyDesc": "Compile the past 7 days of team delivery, incident patterns, and model FinOps trends.",
+      "routineWeeklyName": "Weekly Operating Review",
+      "routineWeeklyPrompt": "Compile our 7-day weekly operating review from real delegations, resolved approvals, event anomalies, and model FinOps metrics, then update the shared pelago-digest-weekly briefing card. Keep empty metrics at zero without inventing data.",
+      "scheduleDaily": "Schedule daily routine",
+      "scheduleWeekly": "Schedule weekly routine",
+      "subtitlePrefix": "Snapshot",
+      "weeklyTitle": "Weekly Operating Review",
+      "weeklyWindow": "Last 7d"
+    },
+    "snapshot": {
+      "chooseImportBtn": "Import .pelago.json…",
+      "confirmImportBtn": "Apply snapshot",
+      "crossHostRulesHint": "{{count}} event rule(s) reference specific employee or automation IDs — re-select targets after importing onto a different host.",
+      "dialogDesc": "Owner-only export & import for org structure, governance, model overrides, shared SOUL/MEMORY, and event rules. Scans and redacts keys, webhook tokens, and local paths before download.",
+      "dialogTitle": "Company Snapshot (.pelago.json)",
+      "diffCompanyPolicy": "Routing policy",
+      "diffDefaults": "Shared defaults",
+      "diffDepts": "Departments",
+      "diffGovernance": "Governance settings",
+      "diffOverrides": "{{count}} model override(s)",
+      "diffRules": "Event Rules",
+      "exportBtn": "Export snapshot",
+      "exportFailed": "Failed to export company snapshot.",
+      "exportedRedactedToast": "Exported redacted .pelago.json snapshot.",
+      "exportedToast": "Exported clean .pelago.json snapshot.",
+      "fileTooLarge": "Snapshot file exceeds the 2 MB size limit.",
+      "importFailed": "Failed to import company snapshot.",
+      "importModeAria": "Snapshot import mode",
+      "importedToast": "Imported snapshot ({{depts}} departments, {{rules}} rules, {{facts}} shared facts).",
+      "includeShellRules": "Include {{count}} shell command rule(s) (skipped by default for safety)",
+      "incomingSecretsWarn": "Warning: incoming file contains {{count}} secret-like pattern(s). Verify before importing.",
+      "keywords": {
+        "backup": "backup",
+        "export": "export",
+        "import": "import",
+        "pelagoJson": ".pelago.json",
+        "snapshot": "snapshot"
+      },
+      "modeMerge": "Merge (fill missing)",
+      "modeReplace": "Replace (overwrite)",
+      "moreFindings": "+{{count}} more finding(s) will also be redacted",
+      "openBtn": "Export / Import",
+      "previewFailed": "Failed to compute snapshot diff preview.",
+      "redactAndExportBtn": "Redact & export",
+      "secretsBlockedDesc": "API keys, webhook tokens, bearer tokens, private keys, credentialed URLs, or local home paths were found. Redact before downloading or cancel.",
+      "secretsBlockedTitle": "Export paused: {{count}} sensitive pattern(s) detected",
+      "sectionDesc": "Export or import departments, governance, model overrides, shared SOUL/MEMORY, and event rules without secrets.",
+      "sectionDescLocal": "Export or import local host departments, governance, model overrides, shared SOUL/MEMORY, and event rules without secrets.",
+      "sectionTitle": "Redacted Company Snapshot (.pelago.json)",
+      "settingsGroupDesc": "Back up or migrate redacted local host company configurations (.pelago.json) without keys, tokens, or private chat history. For remote servers, open Org Chart → Governance.",
+      "settingsGroupTitle": "Company Snapshot",
+      "skippedLegacyRulesToast": "Skipped {{count}} incompatible legacy event rule(s) during export."
     }
   },
   "crashReport": {
@@ -1178,6 +1790,138 @@
     "codexSharedSettingsNotice": {
       "title": "Codex in Pelago now uses ~/.codex",
       "description": "Codex may ask again to trust folders or approve commands. Re-add any MCP servers you added only in Pelago."
+    },
+    "codexTerminalServerIsolationNotice": {
+      "title": "Pelago now runs Codex without its shared server"
+    },
+    "codexSharedServerBanner": {
+      "openedBeforeUpdateBody": "This terminal was opened before Pelago started giving each Codex its own server.",
+      "dialogSummary": "Turns off Codex server sharing, also outside Pelago.",
+      "alsoStop": "Also stop the running server (closes all Codex sessions using it, including outside Pelago)"
+    },
+    "claudeOldTerminalBanner": {
+      "title": "This terminal was opened before Pelago's Claude account update, so claude here uses System default's login.",
+      "dialogDescription": "Pelago now keeps each Claude account in its own folder, and claude in a new terminal follows the account you select."
+    },
+    "newerDaemonBanner": {
+      "title": "This terminal was opened in a newer version of Pelago"
+    },
+    "severedDaemonBanner": {
+      "unverifiable": "Pelago could not verify the terminal service process, so nothing was stopped.",
+      "body": "The terminal service on this computer started from an AppImage that is no longer mounted. It still runs {{sessions}}, but it can crash at any moment. Until you restart it, new terminals are not kept when Pelago quits."
+    },
+    "claudeDiffPanelNotice": {
+      "title": "Claude Code can open its own diff panel beside the chat in wide terminals. That panel is Claude's, not Pelago's."
+    },
+    "claudeThemeSyncOffer": {
+      "title": "Match Claude Code to your Pelago theme?",
+      "description": "Claude Code on this computer would use your terminal colors and follow theme changes, including outside Pelago. You can change this in Settings.",
+      "acceptedDescription": "New Claude Code sessions on this computer use your Pelago theme."
     }
+  },
+  "queueBatch": {
+    "changed": "The queue changed. Check the latest messages and try again.",
+    "stopping": "Wait for the agent to stop before sending the queue.",
+    "working": "Wait for the agent to finish before sending the queue.",
+    "unavailable": "Wait for the conversation to be ready before sending the queue.",
+    "prompt": "Answer the pending request before sending the queue.",
+    "editing": "Finish editing the queued message before sending the queue.",
+    "held": "A queued message is held and must be sent on its own.",
+    "command": "Queued slash commands must be sent on their own.",
+    "separate": "A queued message must be delivered separately.",
+    "settings": "Queued messages use different settings.",
+    "limits": "The queued messages exceed the limits for one message.",
+    "incomplete": "The full queue must be loaded to send all messages."
+  },
+  "sidebar": {
+    "worktreeCardsIntroNotice": {
+      "classicTitle": "Try Minimal cards",
+      "v1Title": "Meet Minimal cards",
+      "minimalTitle": "Customize your cards",
+      "classicBody": "Previewing live in your sidebar. Compare with Classic, or pick what each card shows.",
+      "v1Body": "A lighter take on PR focused, previewing live. Compare styles or tailor card details.",
+      "minimalBodyGit": "Pick which details show on your workspace cards — like agent statuses, PRs, or branch names.",
+      "minimalBodyFolder": "Pick which details show on your workspace cards — like agent statuses, folder paths, ports, or notes.",
+      "minimalBodyMixed": "Pick which details show on your workspace cards — like agent statuses, PRs, or paths.",
+      "showOnCards": "Show on cards",
+      "elements": {
+        "agents": "Agent statuses",
+        "pr": "PR / MR",
+        "branch": "Branch",
+        "folderPath": "Folder path",
+        "branchOrPath": "Branch / path",
+        "issues": "Issues",
+        "ports": "Ports",
+        "notes": "Notes"
+      },
+      "keepMinimal": "Keep Minimal",
+      "keepClassic": "Keep Classic",
+      "keepPrFocused": "Keep PR focused",
+      "gotIt": "Got it",
+      "minimalLaterToast": "Customize cards any time from Workspace options › Card display",
+      "keptTitleMinimal": "Minimal cards are on",
+      "keptTitleDisplay": "Customize cards anytime",
+      "keptBodyWithStyle": "Change Card style or Card display here anytime.",
+      "keptBodyDisplayOnly": "Choose what appears under Card display here."
+    },
+    "agentMarkStack": {
+      "summary": "{{agents}} · {{status}}"
+    },
+    "wslHosts": {
+      "addErrors": {
+        "wsl1": "{{distro}} runs WSL 1, which Pelago no longer supports. Convert it to WSL 2 in a Windows terminal with: {{command}}",
+        "sshManaged": "{{distro}} already runs the Pelago server for “{{server}}”, which this computer reaches over SSH. Remove that server first; moving it to a WSL host isn’t supported yet."
+      },
+      "statusDetails": {
+        "guestUnanswered": "The distro is running but didn’t answer Pelago’s check.",
+        "orcadUnanswered": "Pelago’s server in the distro didn’t answer.",
+        "restartGaveUp_other": "Could not restart the Pelago server in {{distro}} after {{count}} attempts",
+        "peerCheckFailed": "Pelago couldn’t ask the WSL host whether another Pelago on this computer still uses it: {{detail}}",
+        "removalUnrecorded": "Pelago couldn’t record what this Remove left running: {{detail}}",
+        "installLockWait_other": "Waiting for another Pelago install in this distro to finish. If it doesn’t, Pelago takes over in about {{count}} minutes.",
+        "installLockWaitGivesUp_other": "Waiting for another Pelago install in this distro to finish. If it doesn’t, Pelago stops waiting in about {{count}} minutes.",
+        "installLockWaitHolderGone": "The other Pelago install in this distro stopped. Pelago takes over in a few seconds."
+      }
+    }
+  },
+  "notifications": {
+    "test": {
+      "title": "Pelago notifications are on",
+      "body": "This is a test notification from Pelago."
+    },
+    "permissionProbe": {
+      "body": "Pelago will alert you when agents finish or terminals need attention."
+    },
+    "startupRegistration": {
+      "title": "Pelago is ready to notify you",
+      "body": "Allow notifications so Pelago can alert you when agents finish or terminals need attention."
+    }
+  },
+  "sessionHistory": {
+    "settings": {
+      "remoteServers": "Pelago remote servers"
+    }
+  },
+  "runtime": {
+    "remoteServerPairingErrors": {
+      "selfPairingCode": "This pairing code is for this Pelago itself. Generate the code on the other computer instead.",
+      "managedDeployment": "Pelago runs this server on an SSH host for you; its pairing cannot be replaced or removed here. To decommission it, run `orca environment stop --environment <name> --yes` or use Settings > Pelago on your SSH hosts; for a host that is gone, run `orca environment forget --environment <name> --yes`.",
+      "wslHostDeployment": "Pelago runs this server in a WSL distro for you; its pairing cannot be replaced or removed here. Remove the WSL host in Pelago, or run `orca environment forget --environment <name> --yes` to remove it without contacting its distro.",
+      "sshAccessChangePending": "This server's SSH access change didn't finish. Retry or cancel it under Settings > Remote Pelago Servers > SSH access for paired servers before replacing its pairing or removing it.",
+      "sshAccessLinked": "Unlink this server's SSH access under Settings > Remote Pelago Servers > SSH access for paired servers before replacing its pairing or removing it.",
+      "alreadyPairedWslHost": "This server is already paired as \"{{name}}\". Pelago manages it as a WSL host, so its pairing cannot be replaced here.",
+      "alreadyPairedManagedDeployment": "This server is already paired as \"{{name}}\". Pelago runs this server on an SSH host for you; its pairing cannot be replaced or removed here. To decommission it, run `orca environment stop --environment <name> --yes` or use Settings > Pelago on your SSH hosts; for a host that is gone, run `orca environment forget --environment <name> --yes`.",
+      "alreadyPairedSshAccessChangePending": "This server is already paired as \"{{name}}\". This server's SSH access change didn't finish. Retry or cancel it under Settings > Remote Pelago Servers > SSH access for paired servers before replacing its pairing or removing it.",
+      "alreadyPairedSshAccessLinked": "This server is already paired as \"{{name}}\". Unlink this server's SSH access under Settings > Remote Pelago Servers > SSH access for paired servers before replacing its pairing or removing it.",
+      "alreadyPairedAddAgain": "This server is already paired as \"{{name}}\". To update its connection, add it again under Settings > Remote Pelago Servers.",
+      "alreadyPairedUnreadable": "This server is already paired as \"{{name}}\", whose saved settings this version of Pelago cannot read.",
+      "idNeedsNewerOrca": "A server with this id already exists in a format that needs a newer version of Pelago.",
+      "hostSaveFailed": "Pelago verified the host but could not save it. Check local settings storage and try again.",
+      "repairSaveFailed": "Pelago verified the server but could not save the new pairing. Check local settings storage and try again."
+    }
+  },
+  "wslDistroHold": {
+    "terminalStopped": "The WSL distro {{distro}} is stopped, so Pelago didn't start this terminal. Start the distro, then try again.",
+    "terminalUnverifiable": "Pelago couldn't check whether the WSL distro {{distro}} is running, so it didn't start this terminal. Start the distro, then try again."
   }
 }

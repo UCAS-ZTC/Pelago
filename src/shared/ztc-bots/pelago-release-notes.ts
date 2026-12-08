@@ -1,30 +1,109 @@
-export type PelagoReleaseHighlight = {
-  titleEn: string
-  titleZh: string
-  titleZhHant: string
-  summaryEn: string
-  summaryZh: string
-  summaryZhHant: string
-}
+import {
+  PELAGO_ARCHIVED_RELEASE_NOTES,
+  PELAGO_RELEASES_URL,
+  type PelagoReleaseHighlight,
+  type PelagoReleaseNoteEntry
+} from './pelago-release-notes-archive'
 
-export type PelagoReleaseNoteEntry = {
-  version: string
-  tag: string
-  titleEn: string
-  titleZh: string
-  titleZhHant: string
-  descriptionEn: string
-  descriptionZh: string
-  descriptionZhHant: string
-  releaseNotesUrl: string
-  highlights: readonly PelagoReleaseHighlight[]
-}
+export { PELAGO_RELEASES_URL, type PelagoReleaseHighlight, type PelagoReleaseNoteEntry }
 
-export const PELAGO_RELEASES_URL = 'https://github.com/UCAS-ZTC/Pelago/releases'
 export const PELAGO_ISSUES_URL = 'https://github.com/UCAS-ZTC/Pelago/issues'
 export const PELAGO_NEW_ISSUE_URL = 'https://github.com/UCAS-ZTC/Pelago/issues/new'
 
 export const PELAGO_RELEASE_NOTES: readonly PelagoReleaseNoteEntry[] = [
+  {
+    version: '0.0.9',
+    tag: 'v0.0.9',
+    titleEn: 'Operating Cadence, Redacted Snapshots & Batch C Polish',
+    titleZh: '公司运营节律、脱敏快照与批次 C 精品收口',
+    titleZhHant: '公司營運節律、去識別化快照與批次 C 精品收口',
+    descriptionEn:
+      'Adds zero-token 24h morning and 7d weekly operating digests, pinned and reorderable Briefing cards, owner-only FinOps tier-cap ROI insights, optional starter roles across all 3 company blueprints, localized first-run shared seeds, redacted .pelago.json company snapshot export/import, Batch C dialog & dark-theme polish, recent workspace quick cards, trilingual i18n completion, and the v0.1.0 account isolation audit.',
+    descriptionZh:
+      '新增零 Token 24 小时晨报/7 天周报生成器、简报卡片置顶分区与自定义排序、仅创始人可执行的 FinOps 降本 ROI 建议、3 套公司蓝图可选起步员工岗位、三语首次共享宪章/记忆种子、.pelago.json 脱敏公司快照导入导出、批次 C 弹窗与暗色浮层打磨、项目空态最近工作区快捷卡、三语词条收尾及 v0.1.0 账号解耦审计文档。',
+    descriptionZhHant:
+      '新增零 Token 24 小時晨報/7 天週報產生器、簡報卡片釘選分區與自訂排序、僅創辦人可執行的 FinOps 降本 ROI 建議、3 套公司藍圖可選起步員工崗位、三語首次共享憲章/記憶種子、.pelago.json 去識別化公司快照匯入匯出、批次 C 彈窗與暗色浮層打磨、專案空態最近工作區快捷卡、三語詞條收尾及 v0.1.0 帳號解耦稽核文件。',
+    releaseNotesUrl: `${PELAGO_RELEASES_URL}/tag/v0.0.9`,
+    highlights: [
+      {
+        titleEn: 'Zero-Token Operating Digests (24h Morning & 7d Weekly)',
+        titleZh: '零 Token 晨报 / 周报生成器（24h / 7d）',
+        titleZhHant: '零 Token 晨報 / 週報產生器（24h / 7d）',
+        summaryEn:
+          'Aggregates real team status, delegations, pending approvals, event failures (flagging log page limits), and FinOps spend into persistent Briefing cards with zero background LLM tokens. Includes manual Ask Chief commentary and 1-click Schedule routine actions, plus an honest empty state when all counts are zero.',
+        summaryZh:
+          '基于真实在岗状态、委派进度、待审批提案、事件异常（超页截断主动提示）与 FinOps 账本零 Token 即时生成持久简报卡片；全零时诚实提示暂无记录，支持手动点击请幕僚长解读或一键预填每日/每周定时例程。',
+        summaryZhHant:
+          '依據真實值勤狀態、委派進度、待審批提案、事件異常（超頁截斷主動提示）與 FinOps 帳本零 Token 即時產生持久簡報卡片；全零時誠實提示尚無執行記錄，支援手動點擊請幕僚長解讀或一鍵預填每日/每週排程例行。'
+      },
+      {
+        titleEn: 'Pinned Briefing Zones & Custom Card Reordering',
+        titleZh: '简报卡片置顶分区与自定义排序',
+        titleZhHant: '簡報卡片釘選分區與自訂排序',
+        summaryEn:
+          'Separates Briefing cards into Pinned and Cards zones with drag-and-drop handles, move buttons, Alt+Arrow keyboard reordering, optimistic rollback, and Reset order. Automatically locks drag reorder while search or tag filters are active.',
+        summaryZh:
+          '将简报卡片清晰划分为已置顶与常规双分区，支持拖拽手柄、前移/后移按钮与 Alt+方向键重排、乐观更新失败回滚及一键恢复默认排序；筛选激活时自动锁定拖拽防乱序，兼容本地与远端主机。',
+        summaryZhHant:
+          '將簡報卡片清晰劃分為已釘選與簡報卡片雙分區，支援拖曳手把、前移/後移按鈕與 Alt+方向鍵重排、樂觀更新失敗回滾及一鍵重設預設排序；篩選啟用時自動鎖定拖曳防亂序，相容本機與遠端主機。'
+      },
+      {
+        titleEn: 'Owner-Only FinOps ROI & Safe Tier-Cap Actions',
+        titleZh: '仅创始人 FinOps 降本 ROI 洞察与安全封顶',
+        titleZhHant: '僅創辦人 FinOps 降本 ROI 洞察與安全封頂',
+        summaryEn:
+          'Surfaces frontier overload (>= 70% share) and high failover (>= 25% rate) opportunities once an employee has >= 5 calls, keeping measured USD, estimated USD, and quota units strictly separate. 1-click Balanced/Economy tier-cap confirmation never widens a stricter cap and aborts on unknown policy fields.',
+        summaryZh:
+          '在满足 >= 5 次最小样本后识别前沿档位过载（>= 70%）与高频故障切换（>= 25%），严格区分实测 USD、估算 USD 与订阅配额权重；确认弹窗仅收紧至均衡或经济档封顶，绝不放宽既有更严限制，遇到未知策略字段安全中止。',
+        summaryZhHant:
+          '在滿足 >= 5 次最小樣本後識別前沿檔位過載（>= 70%）與高頻故障切換（>= 25%），嚴格區分實測 USD、估算 USD 與訂閱配額權重；確認彈窗僅收緊至均衡或經濟檔封頂，絕不放寬既有更嚴限制，遇到未知策略欄位安全中止。'
+      },
+      {
+        titleEn: 'Blueprint Starter Roles & Localized Shared Seeds',
+        titleZh: '公司蓝图可选起步岗位与三语共享种子',
+        titleZhHant: '公司藍圖可選起步崗位與三語共享種子',
+        summaryEn:
+          'Adds 3 optional starter employee roles to each of the 3 company blueprints (unchecked by default, previewable, idempotent by name/title, preserving seeded SOUL.md on the first prompt). Localizes first-run shared SOUL.md and MEMORY.md seeds into English, Simplified Chinese, and Traditional Chinese without touching existing files.',
+        summaryZh:
+          '为 3 套一键公司蓝图各新增 3 个可选起步员工岗位（默认不勾选，可勾选预览、按名称/头衔幂等去重，首轮对话不覆盖已写入的 SOUL.md）；首次创建共享大脑 SOUL.md 与 MEMORY.md 时按界面语言写入中/繁/英种子，绝不覆盖已有内容。',
+        summaryZhHant:
+          '為 3 套一鍵公司藍圖各新增 3 個可選起步員工崗位（預設不勾選，可勾選預覽、依名稱/職稱冪等去重，首輪對話不覆寫已寫入的 SOUL.md）；首次建立共享大腦 SOUL.md 與 MEMORY.md 時依介面語言寫入中/繁/英種子，絕不覆寫既有內容。'
+      },
+      {
+        titleEn: 'Redacted .pelago.json Company Snapshot Export / Import',
+        titleZh: '脱敏 .pelago.json 公司快照导出 / 导入',
+        titleZhHant: '去識別化 .pelago.json 公司快照匯出 / 匯入',
+        summaryEn:
+          'Strict schemaVersion 1 allowlist for org structure, governance, model overrides, shared SOUL/MEMORY, defaults (excluding local repo paths), and event rules. Scans and redacts API keys, PEM keys, bearer tokens, webhook URLs, and local/WSL paths before download; import provides dry-run merge/replace diffs and an explicit security gate for shell rules.',
+        summaryZh:
+          '采用严格 schemaVersion 1 白名单（含部门架构、治理策略、模型覆盖、共享宪章/记忆、默认配置与事件规则，自动剔除本机仓库路径与凭据），导出前扫描并支持一键脱敏 API Key、PEM 私钥、Webhook URL 与本机/WSL 路径；导入支持 merge/replace 差异预览与 Shell 规则显式安全门。',
+        summaryZhHant:
+          '採用嚴格 schemaVersion 1 白名單（含部門架構、治理策略、模型覆寫、共享憲章/記憶、預設設定與事件規則，自動剔除本機儲存庫路徑與憑證），匯出前掃描並支援一鍵去識別化 API Key、PEM 私鑰、Webhook URL 與本機/WSL 路徑；匯入支援 merge/replace 差異預覽與 Shell 規則明確安全閘門。'
+      },
+      {
+        titleEn: 'Batch C Dialogs, Landing Cards, Dark Contrast & i18n',
+        titleZh: '批次 C 弹窗统一、最近工作区卡、暗色对比与三语收尾',
+        titleZhHant: '批次 C 彈窗統一、最近工作區卡、暗色對比與三語收尾',
+        summaryEn:
+          'Standardizes legacy dialogs, adds a pinned footer in the employee inspector, fixes short-screen setup guide clipping, adds up to 6 recent workspace quick-open cards on Projects Landing, improves dark popover elevation & input borders, replaces raw amber/emerald tokens, and expands trilingual localization to 2,517 aligned zh/zh-Hant and 1,189 en overrides.',
+        summaryZh:
+          '规范 Feedback/欢迎向导/频道成员/事件规则/模型规则等旧弹窗尺寸与底栏、员工检查器改为吸底操作栏、修复引导清单矮屏裁切；项目空态新增最多 6 张最近工作区快捷卡；校准暗色浮层抬升与输入框边框并替换裸色令牌；三语覆盖扩至 2,517 条 100% 对齐简/繁词条与 1,189 条英文覆盖。',
+        summaryZhHant:
+          '規範回饋/歡迎精靈/頻道成員/事件規則/模型規則等舊彈窗尺寸與底列、員工檢查器改為吸底操作列、修正引導清單矮螢幕裁切；專案空態新增最多 6 張最近工作區快捷卡；校準暗色浮層抬升與輸入框邊框並替換裸色權杖；三語覆寫擴至 2,517 條 100% 對齊簡/繁詞條與 1,189 條英文覆寫。'
+      },
+      {
+        titleEn: 'Shell Slimming, Ratchet Fixes & v0.1.0 Account Audit',
+        titleZh: '壳层瘦身、响应式修复与 v0.1.0 账号解耦审计',
+        titleZhHant: '殼層瘦身、響應式修正與 v0.1.0 帳號解耦稽核',
+        summaryEn:
+          'Splits three large shell, org canvas, and briefing files into focused modules, routes sidebar quota actions explicitly by host owner, auto-collapses the projects tree on narrow resize/Zen, shares topbar width metrics in Shared Brain, and adds the read-only v0.1.0 account isolation technical audit document.',
+        summaryZh:
+          '拆分壳层、组织画布与简报 3 个大文件为职责清晰的子模块，将侧栏额度操作改为显式主机归属路由，修复宽→窄缩放与窄屏禅模式项目树覆层残留，统一共享大脑顶栏宽度计算，并输出 v0.1.0 账号与云服务解耦技术审计文档。',
+        summaryZhHant:
+          '拆分殼層、組織畫布與簡報 3 個大檔案為職責清晰的子模組，將側欄額度操作改為明確主機歸屬路由，修正寬→窄縮放與窄螢幕禪模式專案樹覆層殘留，統一共享大腦頂列寬度計算，並產出 v0.1.0 帳號與雲端服務解耦技術稽核文件。'
+      }
+    ]
+  },
   {
     version: '0.0.8',
     tag: 'v0.0.8',
@@ -107,163 +186,7 @@ export const PELAGO_RELEASE_NOTES: readonly PelagoReleaseNoteEntry[] = [
       }
     ]
   },
-  {
-    version: '0.0.7',
-    tag: 'v0.0.7',
-    titleEn: 'Executive Atelier Inner Canvas, War Room Channels & Configurable Quota Dock',
-    titleZh: 'Executive Atelier 浮岛工位、部门作战室与可配置模型额度 Dock',
-    titleZhHant: 'Executive Atelier 浮島工位、部門作戰室與可設定模型額度 Dock',
-    descriptionEn:
-      'Floating inset stage with zero nested IDE chrome, 256px/64px collapsible roster & monogram avatars, redesigned Employee Desk & 3-tab dossier, War Room group channels, and 3-style configurable 12-provider Model Quota Dock.',
-    descriptionZh:
-      '浮岛圆角舞台与单标签栏隐藏、256px 部门分组花名册与 64px 智能头像轨、几何 Monogram 徽章、重塑员工工位与三标签右侧档案抽屉、部门作战室频道，以及 4 维度可配置 12 家模型额度状态条。',
-    descriptionZhHant:
-      '浮島圓角舞台與單分頁列隱藏、256px 部門分組名冊與 64px 智慧頭像軌、幾何 Monogram 徽章、重塑員工工位與三分頁右側檔案抽屜、部門作戰室頻道，以及 4 維度可設定 12 家模型額度狀態列。',
-    releaseNotesUrl: `${PELAGO_RELEASES_URL}/tag/v0.0.7`,
-    highlights: [
-      {
-        titleEn: 'Floating Inset Stage & Single-Tab Suppression',
-        titleZh: '浮岛舞台与去除单标签 IDE 条',
-        titleZhHant: '浮島舞台與移除單分頁 IDE 列',
-        summaryEn:
-          'Wraps the active workspace in a single crisp rounded card over the sidebar tray, removes duplicate RailPage headers, and moves desk session/split actions into the 44px top bar when only one tab is open.',
-        summaryZh:
-          '主内容区以单层圆角浮岛卡片嵌入外托盘，消除嵌套边框与重复标题栏；员工工位与频道仅开单标签时自动隐藏 IDE 标签条，将新建会话、分屏与外观设置收拢至 44px 顶栏。',
-        summaryZhHant:
-          '主內容區以單層圓角浮島卡片嵌入外托盤，消除巢狀邊框與重複標題列；員工工位與頻道僅開單分頁時自動隱藏 IDE 分頁列，將新增對話、分割與外觀設定收攏至 44px 頂列。'
-      },
-      {
-        titleEn: '256px Grouped Roster, 64px Avatar Rail & Monogram Badges',
-        titleZh: '256px 分组花名册、64px 头像轨与几何 Monogram 徽章',
-        titleZhHant: '256px 分組名冊、64px 頭像軌與幾何 Monogram 徽章',
-        summaryEn:
-          'Groups employees by Leadership / Department / Unassigned with full two-line names and live presence dots, auto-collapses to a 64px avatar rail when browsing Code Projects, and adds theme-matched Monogram badges plus Classic monochrome toggle.',
-        summaryZh:
-          '按管理层 / 部门 / 待编组呈现双行员工卡片（不再截断中文名与引擎名），展开代码仓库树时自动折叠为 64px 头像轨并支持关闭恢复；默认启用随主题自适应的几何 Monogram 徽章（自定义上传头像始终优先，支持一键切回卡通形象与经典黑白配色）。',
-        summaryZhHant:
-          '按管理層 / 部門 / 待編組呈現雙行員工卡片（不再截斷中文名與引擎名），展開程式碼倉庫樹時自動摺疊為 64px 頭像軌並支援關閉恢復；預設啟用隨主題自適應的幾何 Monogram 徽章（自訂上傳頭像始終優先，支援一鍵切回卡通形象與經典黑白配色）。'
-      },
-      {
-        titleEn: 'Employee Desk, Slim Elevated Composer & 3-Tab Dossier',
-        titleZh: '员工工位、精简抬升输入器与三标签档案抽屉',
-        titleZhHant: '員工工位、精簡抬升輸入器與三分頁檔案抽屜',
-        summaryEn:
-          'Adds role-aware starter cards, real SOUL.md charter & direct-report @mention chips, folds 4 external prompt chips into a sleek Quick Actions menu, lifts light-mode composer contrast, and opens a 3-tab dossier (Profile / Memory / Files) by default at >= 1280px.',
-        summaryZh:
-          '全新员工工位空状态呈现真实 SOUL.md 职责、直属下级真实 @提及胶囊与 3 张角色启动卡；输入器折叠冗余路径与 4 枚外置按钮为单行「快捷能力」菜单并增强浅色主题卡片层次；>=1280px 宽屏默认展开「档案 / 记忆 / 文件」三标签抽屉。',
-        summaryZhHant:
-          '全新員工工位空狀態呈現真實 SOUL.md 職責、直屬下級真實 @提及膠囊與 3 張角色啟動卡；輸入器摺疊冗餘路徑與 4 枚外置按鈕為單行「快捷能力」選單並增強淺色主題卡片層次；>=1280px 寬螢幕預設展開「簡介 / 記憶 / 檔案」三分頁抽屜。'
-      },
-      {
-        titleEn: 'Department War Room Channels',
-        titleZh: '协作频道升级为部门作战室（War Room）',
-        titleZhHant: '協作頻道升級為部門作戰室（War Room）',
-        summaryEn:
-          'Pins a clickable member @mention strip with live status dots at the top of group channels, adds collaborative empty-state starters, supports threads & in-channel terminals, and adds a 3-tab channel context drawer (Team / Memory / Files).',
-        summaryZh:
-          '频道顶部新增可横向滚轮滑动的成员 @提及快捷条与 @everyone 广播按钮，重做空态协作启动卡，支持话题线程态与频道内打开终端，并配备「部门 / 记忆 / 产物」三标签右侧抽屉。',
-        summaryZhHant:
-          '頻道頂部新增可橫向滾輪滑動的成員 @提及快捷列與 @everyone 廣播按鈕，重做空態協作啟動卡，支援話題執行緒態與頻道內開啟終端機，並配備「部門 / 記憶 / 產物」三分頁右側抽屜。'
-      },
-      {
-        titleEn: '4-Dimension Configurable Model Quota Dock',
-        titleZh: '4 维度可配置底部模型额度状态条',
-        titleZhHant: '4 維度可設定底部模型額度狀態列',
-        summaryEn:
-          'Switch live between Capsule Dock (default 34px tray pills), Floating Frosted Pill (0px bar height), and Compact Bar (24px), plus visibility timing, remaining/used percentage toggle, idle-badge folding, and per-provider toggles in Settings -> Appearance, sidebar footer, and Ctrl/Cmd+J.',
-        summaryZh:
-          '支持「圆角胶囊 Dock（默认）/ 悬浮磨砂胶囊（省纵向高度）/ 经典紧凑条」3 种外观形态可视化切换，配合显示时机、剩余/已用百分比口径、折叠空闲噪点项与 12 家提供商独立开关，并在设置页、左栏菜单、底栏菜单与 Ctrl/Cmd+J 均可一键切换。',
-        summaryZhHant:
-          '支援「圓角膠囊 Dock（預設）/ 懸浮磨砂膠囊（省縱向高度）/ 經典緊湊列」3 種外觀形態視覺化切換，配合顯示時機、剩餘/已用百分比口徑、摺疊閒置噪點項與 12 家供應商獨立開關，並在設定頁、左欄選單、底列選單與 Ctrl/Cmd+J 均可一鍵切換。'
-      }
-    ]
-  },
-  {
-    version: '0.0.6',
-    tag: 'v0.0.6',
-    titleEn: 'Company Desk Shell, Zero Fake Data & Versioned Installer',
-    titleZh: '全新 Company Desk 壳层、零假数据与 Pelago Setup 安装器',
-    titleZhHant: '全新 Company Desk 殼層、零假資料與 Pelago Setup 安裝程式',
-    descriptionEn:
-      'Native 240px company roster shell, single 44px top bar, optional 3-mode model quota bar, inline L0 founder naming, zero synthetic data, and Pelago Setup.',
-    descriptionZh:
-      '全新 240px 公司花名册壳层与单层 44px 顶栏、可选 3 档 12 家模型额度状态条、L0 创始人名回退与原地编辑、全量去假数据，以及 Pelago Setup 带版本号安装包。',
-    descriptionZhHant:
-      '全新 240px 公司名冊殼層與單層 44px 頂列、可選 3 檔 12 家模型額度狀態列、L0 創辦人名稱回退與原地編輯、全量去假資料，以及 Pelago Setup 帶版本號安裝包。',
-    releaseNotesUrl: `${PELAGO_RELEASES_URL}/tag/v0.0.6`,
-    highlights: [
-      {
-        titleEn: 'Company Desk Shell',
-        titleZh: 'Company Desk 原生壳层',
-        titleZhHant: 'Company Desk 原生殼層',
-        summaryEn:
-          'Unified 240px sidebar with live employee roster and active model pills, single 44px top bar, and zero-drop live terminals.',
-        summaryZh:
-          '取消窄图标轨与多层堆叠顶栏，改为统一 240px 公司花名册 + 单层 44px 顶栏；切换视图时活终端 0 中断。',
-        summaryZhHant:
-          '取消窄圖示軌與多層堆疊頂列，改為統一 240px 公司名冊 + 單層 44px 頂列；切換視圖時活終端 0 中斷。'
-      },
-      {
-        titleEn: 'Zero Fake Data',
-        titleZh: '彻底清除假数据与冗余控件',
-        titleZhHant: '徹底清除假資料與冗餘控制項',
-        summaryEn:
-          'Removed the fake 3-color FinOps bar, duplicate demo buttons, and empty KPI tiles; three-state briefing reveals cards only from real activity.',
-        summaryZh:
-          '移除假 3 色 FinOps 条、重复示例入口与空 0 瓷砖；简报页按空态 / 安静态 / 活跃态渐进呈现真实数据。',
-        summaryZhHant:
-          '移除假 3 色 FinOps 條、重複範例入口與空 0 磚塊；簡報頁依空態 / 安靜態 / 活躍態漸進呈現真實資料。'
-      },
-      {
-        titleEn: 'Optional Model Quota Status Bar',
-        titleZh: '可选 3 档模型额度状态条（默认常驻）',
-        titleZhHant: '可選 3 檔模型額度狀態列（預設常駐）',
-        summaryEn:
-          'Switch between always, projects-only, or hidden; keep live quota tracking for all 12 providers via the status bar or sidebar Quotas pill.',
-        summaryZh:
-          '支持常驻 / 仅代码工作区 / 隐藏 3 档切换；随时查看 12 家模型剩余额度，隐藏时可通过左栏底部 Quotas 胶囊展开。',
-        summaryZhHant:
-          '支援常駐 / 僅程式碼工作區 / 隱藏 3 檔切換；隨時查看 12 家模型剩餘額度，隱藏時可透過左欄底部 Quotas 膠囊展開。'
-      },
-      {
-        titleEn: 'L0 Founder Inline Name & Account Fallback',
-        titleZh: 'L0 创始人账号名回退与原地编辑',
-        titleZhHant: 'L0 創辦人帳號名回退與原地編輯',
-        summaryEn:
-          'Resolves custom name -> signed-in account name -> preset default, persisted to defaults.json for both remote hosts and bot system prompts.',
-        summaryZh:
-          '优先级为自定义名 → 登录账号名 → 预设默认名；点击 L0 胶囊即可原地改名并同步至所有 AI 员工与远端主机。',
-        summaryZhHant:
-          '優先順序為自訂名 → 登入帳號名 → 預設名稱；點擊 L0 膠囊即可原地改名並同步至所有 AI 員工與遠端主機。'
-      },
-      {
-        titleEn: 'Pelago Setup & Local-First Privacy',
-        titleZh: 'Pelago Setup 安装器与非必要外呼切断',
-        titleZhHant: 'Pelago Setup 安裝程式與非必要外呼切斷',
-        summaryEn:
-          'Branded versioned Windows installer with in-place zero-data-loss upgrade, local bilingual release notes, GitHub Issues feedback, and clear cloud relay disclosure.',
-        summaryZh:
-          '安装包升级为 Pelago-0.0.6-windows-setup.exe 并保留旧数据原位升级；What’s New 与反馈不再外呼 orca.dev，云账号透明标注为可选上游兼容中继。',
-        summaryZhHant:
-          '安裝包升級為 Pelago-0.0.6-windows-setup.exe 並保留舊資料原位升級；What’s New 與回饋不再外呼 orca.dev，雲端帳號透明標註為可選上游相容中繼。'
-      }
-    ]
-  },
-  {
-    version: '0.0.5',
-    tag: 'v0.0.5',
-    titleEn: 'Fleet Sails Brand, Nebula Aura Themes & Adaptive Bento',
-    titleZh: '舰队三帆图标、Nebula Aura 主题与自适应布局',
-    titleZhHant: '艦隊三帆圖示、Nebula Aura 主題與自適應版面',
-    descriptionEn:
-      'Introduced Fleet Sails icon suite, Archipelago signature theme, bundled Nebula Aura 4-variant theme pack, adaptive Bento home, and unified 4-step wizard.',
-    descriptionZh:
-      '上线舰队三帆图标体系、Archipelago 标志主题、内置 Nebula Aura 四套主题、自适应 Bento 首页与统一 4 步引导向导。',
-    descriptionZhHant:
-      '上線艦隊三帆圖示體系、Archipelago 標誌主題、內建 Nebula Aura 四套主題、自適應 Bento 首頁與統一 4 步引導精靈。',
-    releaseNotesUrl: `${PELAGO_RELEASES_URL}/tag/v0.0.5`,
-    highlights: []
-  }
+  ...PELAGO_ARCHIVED_RELEASE_NOTES
 ] as const
 
 export function getPelagoReleaseNote(version: string): PelagoReleaseNoteEntry | null {

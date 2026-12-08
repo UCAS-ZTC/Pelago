@@ -9,13 +9,13 @@ import {
 import { quickAddBotMemoryChange } from '../../../shared/bot-memory-quick-add'
 import { getDiskBaselineSignature } from '../../../shared/file-write/disk-baseline-signature'
 import {
+  buildLocalizedSharedMemorySeed,
+  buildLocalizedSharedSoulSeed,
   isValidZtcSharedTopicName,
   ZTC_SHARED_FOLDER_NAME,
   ZTC_SHARED_MEMORY_BOT_ID,
   ZTC_SHARED_MEMORY_FILE,
-  ZTC_SHARED_MEMORY_SEED,
   ZTC_SHARED_SOUL_FILE,
-  ZTC_SHARED_SOUL_SEED,
   type ZtcSharedBotSnapshot
 } from '../../../shared/ztc-bots/ztc-shared-bot-contract'
 import { botsRootFolder, localBotHomeFilesystem, type BotHomeFilesystem } from '../bot-home'
@@ -32,13 +32,17 @@ export function ztcSharedSkillsFolder(botsRoot: string = botsRootFolder()): stri
 /** Idempotently initializes ~/.orca/bots/_shared without overwriting user-edited files. */
 export async function ensureZtcSharedBotFolder(
   fs: Pick<BotHomeFilesystem, 'makeDirectory' | 'writeText'> = localBotHomeFilesystem,
-  botsRoot: string = botsRootFolder()
+  botsRoot: string = botsRootFolder(),
+  locale?: string
 ): Promise<string> {
   const folder = ztcSharedBotsFolder(botsRoot)
   await fs.makeDirectory(join(folder, 'memory'))
   await fs.makeDirectory(join(folder, 'skills'))
-  await fs.writeText(join(folder, ZTC_SHARED_SOUL_FILE), ZTC_SHARED_SOUL_SEED, { exclusive: true })
-  await fs.writeText(join(folder, ZTC_SHARED_MEMORY_FILE), ZTC_SHARED_MEMORY_SEED, {
+  // `exclusive: true` guarantees existing user-edited SOUL.md / MEMORY.md are never overwritten.
+  await fs.writeText(join(folder, ZTC_SHARED_SOUL_FILE), buildLocalizedSharedSoulSeed(locale), {
+    exclusive: true
+  })
+  await fs.writeText(join(folder, ZTC_SHARED_MEMORY_FILE), buildLocalizedSharedMemorySeed(locale), {
     exclusive: true
   })
   return folder
@@ -69,16 +73,17 @@ export async function readZtcSharedSnapshot(
     BotHomeFilesystem,
     'readText' | 'listNames' | 'makeDirectory' | 'writeText'
   > = localBotHomeFilesystem,
-  botsRoot: string = botsRootFolder()
+  botsRoot: string = botsRootFolder(),
+  locale?: string
 ): Promise<ZtcSharedBotSnapshot> {
-  const folder = await ensureZtcSharedBotFolder(fs, botsRoot)
+  const folder = await ensureZtcSharedBotFolder(fs, botsRoot, locale)
   const [soulRaw, memoryRaw, topicNames] = await Promise.all([
     fs.readText(join(folder, ZTC_SHARED_SOUL_FILE)),
     fs.readText(join(folder, ZTC_SHARED_MEMORY_FILE)),
     fs.listNames(join(folder, 'memory'))
   ])
-  const soul = soulRaw ?? ZTC_SHARED_SOUL_SEED
-  const memory = memoryRaw ?? ZTC_SHARED_MEMORY_SEED
+  const soul = soulRaw ?? buildLocalizedSharedSoulSeed(locale)
+  const memory = memoryRaw ?? buildLocalizedSharedMemorySeed(locale)
   return {
     folder,
     soul,

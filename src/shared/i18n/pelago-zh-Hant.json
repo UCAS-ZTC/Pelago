@@ -100,6 +100,20 @@
     "accounts": {
       "codexRemoveHome": "Pelago 會刪除此帳戶在 {{host}} 上的 Codex 資料夾，包含其中的登入資訊與 MCP 登入。此操作無法復原；若目前已選取，下次啟動 Codex 將使用系統預設登入。",
       "claudeRemoveProfile": "Pelago 會刪除此帳戶在 {{host}} 上獨立的 Claude 資料夾及其中儲存的登入資訊；系統預設登入及共用的對話記錄會保留。若目前已選取，下次啟動 Claude 將使用系統預設登入。"
+    },
+    "terminal": {
+      "windows": {
+        "administratorScope": "Pelago 應用程式的權限。現有終端機的權限可能有所不同。",
+        "administratorSearchDescription": "檢視 Pelago 的 Windows 權限，或經系統管理員核准後重新啟動。",
+        "closeLocalSessions": "請儲存你的工作，關閉所有本機終端機工作階段，然後結束 Pelago。",
+        "launchAdministrator": "在 Windows 開始選單中，以滑鼠右鍵按一下 Pelago，然後選擇「以系統管理員身分執行」。使用你常用的帳戶核准 Windows 提示。",
+        "launchStandard": "從 Windows 開始選單正常開啟 Pelago。",
+        "confirmOrcaAdministratorRestart": "以系統管理員身分重新啟動 Pelago？",
+        "orcaCouldNotRestart": "Pelago 無法重新啟動。"
+      },
+      "limit": {
+        "environment": "此 Pelago 執行個體的終端機上限由其執行環境設定。請在此主機上移除該覆寫設定，才能在這裡編輯。"
+      }
     }
   },
   "updates": {
@@ -165,7 +179,7 @@
           "connectionCheckUnavailable": "Pelago 無法檢查此連線；請重試，或開啟「擴充 → 工具與整合」查看詳情"
         },
         "MobilePane": {
-          "dd3cd78d04": "使用手機伴侶掃描",
+          "dd3cd78d04": "使用手機伴侶（Orca Mobile）掃描",
           "310924ad2c": "請使用相容的 Orca Mobile 用戶端掃描此 QR 碼。每個配對碼都會產生唯一的裝置權杖。",
           "1592afcc7a": "尚未配對任何裝置。請使用相容的 Orca Mobile 用戶端掃描 QR 碼。",
           "pairingQrError": "無法將此配對碼產生 QR Code，請改為複製並貼上到手機伴侶應用",
@@ -195,7 +209,17 @@
         },
         "managedServers": {
           "outcome": {
-            "defaultServerRowMenu": "未完成：該伺服器目前是新專案的預設主機。停止前請先從其他伺服器的 ⋯ 選單變更預設主機。"
+            "defaultServerRowMenu": "未完成：該伺服器目前是新專案的預設主機。停止前請先從其他伺服器的 ⋯ 選單變更預設主機。",
+            "unverifiable": "未完成：Pelago 無法確認此伺服器上正在執行什麼。請在可連線至主機時重試。",
+            "stopIncomplete": "未完成：Pelago 無法確認目前的伺服器已結束，因此沒有開始更新。請先檢查主機上 ~/.orca-remote 中伺服器安裝資料夾內的 orcad.log，再重試。",
+            "rollbackStopIncomplete": "未完成：Pelago 無法確認目前的伺服器已結束，因此沒有回復舊版。請先檢查主機上 ~/.orca-remote 中伺服器安裝資料夾內的 orcad.log，再重試。",
+            "failed": "Pelago 無法在伺服器上完成此操作。請重試。",
+            "wslMoveRunning": "未完成：有專案正在移至此伺服器。移動完成後，Pelago 會更新它。",
+            "recoveryRequired": "未完成：中斷的更新或停止作業正佔用此主機。如果 Pelago 提供「恢復」或「取消停止」，請使用後再重試。",
+            "snapshotSpace": "未完成：此主機沒有足夠空間存放 Pelago 在更新前建立的副本。請釋放主機空間後重試。",
+            "policyRefused": "未完成：Pelago 不會在此主機上啟用此建置版本。請檢查主機後再次更新；如果上次執行它的是較新版本的 Pelago，請先更新 Pelago。",
+            "hostNewer": "未完成：上次執行此主機伺服器的是較新版本的 Pelago。請更新 Pelago 後重試。",
+            "preflightFailed": "未完成：新的 Pelago 伺服器未通過此主機上的啟動檢查，因此 Pelago 沒有變更此主機。"
           },
           "row": {
             "orcaVersion": "此主機上的 Pelago：{{version}}",
@@ -209,7 +233,11 @@
             "title": "SSH 主機上的 Pelago"
           },
           "reassurance": "在各臺主機上執行，並透過自己的 SSH 連線存取。程式碼與檔案會留在原處，只有 Pelago 的專案、分頁與終端機清單會遷移至主機。",
-          "loadFailed": "Pelago 無法載入 SSH 主機與未完成的移轉，請重新開啟設定重試。"
+          "loadFailed": "Pelago 無法載入 SSH 主機與未完成的移轉，請重新開啟設定重試。",
+          "blocker": {
+            "owned": "Pelago 已在此 SSH 主機上執行。",
+            "unverifiable": "Pelago 無法讀取其儲存的 {{sources}}，因此無法確定將遷移哪些內容。"
+          }
         },
         "PluginManagerRows": {
           "needsOrca": "需相容基線 ≥ {{value0}}"
@@ -222,7 +250,8 @@
           "needsOrca": "需相容基線 ≥ {{value0}}"
         },
         "AgentSkillSetupPanel": {
-          "replaceWithOrcaCopy": "替換為 Pelago 版本"
+          "replaceWithOrcaCopy": "替換為 Pelago 版本",
+          "hostUnavailable": "Pelago 目前還無法在此工作區所在的機器上安裝技能。"
         },
         "bitbucket": {
           "integration": {
@@ -322,11 +351,13 @@
           "signedInFrom": "已登入。Pelago 從 {{source}} 讀取 AI 額度。"
         },
         "ShortcutTerminalPolicyControl": {
-          "0f55c6f15c": "快捷鍵衝突時，選擇由 Pelago 或目前焦點終端機優先處理。"
+          "0f55c6f15c": "快捷鍵衝突時，選擇由 Pelago 或目前焦點終端機優先處理。",
+          "63308571d8": "Pelago 優先"
         },
         "shortcuts": {
           "search": {
-            "ebd7d81e1d": "快捷鍵衝突時，選擇由 Pelago 或目前焦點終端機優先處理。"
+            "ebd7d81e1d": "快捷鍵衝突時，選擇由 Pelago 或目前焦點終端機優先處理。",
+            "afda131738": "Pelago 優先"
           }
         },
         "automations": {
@@ -349,6 +380,156 @@
         },
         "AgentsPane": {
           "codexSessionSourceTooltip": "在帳戶之間共用歷史記錄時，Pelago 會將此 Codex 目錄中的對話複製到 ~/.codex，以便 /resume 列出；複製後新增的輪次不會同步到副本。"
+        },
+        "KeybindingsFileActions": {
+          "dd532a01ce": "無法在 Pelago 中開啟鍵繫結。",
+          "ad58206841": "在 Pelago 中編輯檔案"
+        },
+        "NotificationsPane": {
+          "2a2033c388": "選擇傳送桌面通知時 Pelago 播放的警報。",
+          "4676a95bc3": "檢查 Pelago 的桌面通知設定。",
+          "115437bc35": "如果沒有出現 macOS 橫幅，請啟用 Pelago 的允許通知。"
+        },
+        "ShortcutsPane": {
+          "2a0e8aeccf": "Pelago 優先"
+        },
+        "SshTargetCard": {
+          "orcaServer": "Pelago 伺服器"
+        },
+        "SshTargetForm": {
+          "reconnectOnLaunchHelp": "關閉時，Pelago 啟動後不會連線至此主機或透過此主機存取的任何 Pelago 伺服器，直到手動連線為止。",
+          "allowRemoteCliControl": "允許此主機控制其工作區中的 Pelago 瀏覽器分頁",
+          "allowRemoteCliControlHelp": "新主機預設開啟。此主機上的代理程式和 orca 命令可以開啟、讀取和使用這臺電腦上的 Pelago 瀏覽器分頁，僅限此主機的工作區，且僅在主機連線期間有效。它控制的分頁會顯示其名稱。此主機上由舊版 Pelago 啟動的終端機也需要開啟此項，才能執行 orca 編排命令。它無法讀取你的檔案、剪貼簿或 Cookie。"
+        },
+        "TerminalAppearanceSection": {
+          "d455f2ef4f": "Pelago 終端機窗格的預設游標外觀。"
+        },
+        "TerminalPane": {
+          "59573d0b33": "輸入 PATH 中的 shell 名稱或執行檔路徑。Pelago 會將其作為登入 shell 啟動。",
+          "69724e8f0c": "選擇 Pelago 為新的本機終端機窗格開啟的 shell。"
+        },
+        "TerminalThemeSections": {
+          "d56af60e6f": "選擇 Pelago 處於淺色模式時使用的主題。"
+        },
+        "notifications": {
+          "search": {
+            "c718793e95": "選擇 Pelago 為桌面通知播放的內建、系統或本機音訊檔案。",
+            "7247b97a31": "當 Pelago 聚焦於作用中的工作樹時，避免發出通知。",
+            "0534c76311": "Pelago 桌面通知的主開關。"
+          }
+        },
+        "terminal": {
+          "search": {
+            "1dee533bd9": "選擇 Pelago 處於淺色模式時使用的主題。",
+            "275a9d6395": "Pelago 終端機窗格的預設游標外觀。",
+            "warp_import": {
+              "description": "將 Warp 主題匯入為 Pelago 終端機主題。"
+            },
+            "yaml_import": {
+              "description": "將主題 YAML 檔案匯入為 Pelago 終端機主題。"
+            }
+          }
+        },
+        "LinearAgentSkillPane": {
+          "description": "在 Pelago 中瀏覽 Linear 議題、啟動關聯工作區，並讓代理程式透過 /orca-linear 更新議題。"
+        },
+        "LinearAgentSkillGuide": {
+          "setupConnectBody": "用於讓 Pelago 列出議題並開啟關聯工作區的個人 API 金鑰。"
+        },
+        "RuntimeHostAccessForm": {
+          "accessLinkHelp": "Pelago 會在連線前顯示目標。憑證保持隱藏。",
+          "identityMismatch": "所連線的 Pelago 主機與此存取連結不相符",
+          "identityMismatchHelp": "已連線到 {{endpoint}} 上的 Pelago，但該主機與此連結不相符。請在另一台主機上產生新連結。",
+          "incompatible": "Pelago 版本不相容",
+          "incompatibleHelp": "請更新此裝置和另一台主機上的 Pelago，然後重試。",
+          "unavailableHelp": "請確保 Pelago 正在另一台主機上執行，並且網路或 SSH 隧道可以連線到 {{endpoint}}。",
+          "saveFailedHelp": "主機已驗證，但 Pelago 無法儲存。檢查名稱和本機設定的儲存狀況，然後重試。",
+          "headlessHelpPrefix": "以無視窗模式執行 Pelago？請在該電腦上執行"
+        },
+        "TerminalTccAttributionNotice": {
+          "body": "終端機常駐程式是由已不存在的 Pelago 安裝副本啟動的，因此 macOS 無法將其命令歸屬於 Pelago —「輔助使用」和「自動化」的授權會被忽略，且不會顯示提示（osascript 執行失敗，錯誤碼為 -25211）。重新啟動常駐程式即可解決此問題；正在執行的終端機工作階段將會關閉。"
+        },
+        "sshManagedHostRemove": {
+          "descriptionServerHost": "Pelago 正在 {{label}} 上執行。在「遠端 Pelago 伺服器」中開啟 {{label}} 的 ⋯ 選單，選擇「停止…」以從主機移除 Pelago；若主機已不存在，則選擇「忘記…」。完成後即可移除此 SSH 主機。"
+        },
+        "sshHostServer": {
+          "sourceChanged": "這臺電腦有此主機的專案或資料夾尚未加入該主機的 Pelago 伺服器，通常是由舊版 Pelago 新增。將這些內容遷移至該主機的 Pelago 伺服器，或保留伺服器的版本，即可重新連線。",
+          "deploying": "正在 {{host}} 上設定 Pelago…",
+          "converting": "正在遷移至 {{host}} 上的 Pelago…",
+          "connecting": "正在連線至 {{host}} 上的 Pelago…",
+          "updating": "正在更新 {{host}} 上的 Pelago…",
+          "starting": "正在 {{host}} 上啟動 Pelago…",
+          "notServing": "Pelago 無法確認 {{host}} 上的 Pelago 伺服器是否有回應。",
+          "hostNewer": "正在執行的 Pelago 伺服器版本比此應用程式新，會保留該版本。",
+          "cause": {
+            "unsupportedHost": "Pelago 沒有適用於此系統的伺服器建置版本",
+            "artifactsUnavailable": "此 Pelago 建置版本不包含該伺服器",
+            "libcUnidentified": "Pelago 無法辨識主機的系統函式庫"
+          },
+          "updateDeferredLater": "正在執行 Pelago 伺服器，將於之後連線時更新。",
+          "updateFailedPrevious": "正在執行先前版本的 Pelago 伺服器；更新失敗。",
+          "refusedBlocked": "尚未在此主機上設定 Pelago：主機上的某些因素阻止了遷移。",
+          "unsupported": "此版本的 Pelago 不支援此主機（{{reason}}）。如需繼續使用，請安裝舊版本的 Pelago。",
+          "unsupportedUnknown": "此版本的 Pelago 不支援此主機。如需繼續使用，請安裝舊版本的 Pelago。",
+          "tunnelUnsupported": "此版本的 Pelago 不支援此主機：其 SSH 伺服器不允許連接埠轉送，Pelago 也無法透過 SSH 工作階段連線到其伺服器。如需繼續使用，請安裝舊版本的 Pelago。",
+          "setupRetry": "Pelago 無法在此主機上啟動其伺服器。請重新連線。",
+          "moveHeld": "Pelago 無法確認伺服器上的副本，因此已暫停將此主機的專案遷移至其 Pelago 伺服器。資料沒有遺失：專案仍保留在主機上，主機會保持鎖定，直到遷移完成。請重新連線以繼續。若伺服器無法恢復連線，請在「設定 > SSH 主機上的 Pelago」中停止或忘記該伺服器。",
+          "olderTerminalsBridged": "尚未在此主機上設定 Pelago：由舊版 Pelago 啟動的終端機仍在此主機的專案中執行，且仍可在這裡正常使用。請關閉這些終端機，或在主機上結束它們，再重新連線。",
+          "olderTerminalsUncounted": "由舊版本 Pelago 啟動的終端機仍在此主機上執行，且不會自行停止。請在該版本的 Pelago 中關閉它們，或在主機上結束它們，然後重新連線。",
+          "olderTerminalsUnverifiable": "Pelago 無法確認由舊版本 Pelago 啟動的終端機是否已結束執行。請重新連線後重試。",
+          "olderTerminals_one": "由舊版本 Pelago 啟動的 {{count}} 個終端機仍在此主機上執行，且不會自行停止。請在該版本的 Pelago 中關閉它，或在主機上結束它，然後重新連線。",
+          "olderTerminals_other": "由舊版本 Pelago 啟動的 {{count}} 個終端機仍在此主機上執行，且不會自行停止。請在該版本的 Pelago 中關閉它們，或在主機上結束它們，然後重新連線。",
+          "linkedProjects_one": "此主機的 Pelago 伺服器已有 {{paths}}，因此此桌面現在使用伺服器的副本。此桌面在那裡的分頁和 {{count}} 個自動化未被遷移，它在那裡建立的工作樹會顯示為外部工作樹。",
+          "linkedProjects_other": "此主機的 Pelago 伺服器已有 {{paths}}，因此此桌面現在使用伺服器的副本。此桌面在那裡的分頁和 {{count}} 個自動化未被遷移，它在那裡建立的工作樹會顯示為外部工作樹。",
+          "linkedProjectsNoAutomations": "此主機的 Pelago 伺服器已有 {{paths}}，因此此桌面現在使用伺服器的副本。此桌面在那裡的分頁未被遷移，它在那裡建立的工作樹會顯示為外部工作樹。",
+          "automationsLeftDisabled_one": "此主機的 Pelago 伺服器已接管 {{count}} 項自動化，但無法重新啟用。請在「自動化」中啟用。",
+          "automationsLeftDisabled_other": "此主機的 Pelago 伺服器已接管 {{count}} 項自動化，但無法重新啟用。請在「自動化」中啟用。",
+          "nodeDownloadBlocked": "這臺電腦與此主機都無法下載 Pelago 伺服器所需的 Node.js。請使用 Node.js 鏡像站，或檢查兩臺電腦的網路。",
+          "nodeDownloadBlockedNoMirror": "這臺電腦與此主機都無法下載 Pelago 伺服器所需的 Node.js。請檢查兩臺電腦的網路或代理伺服器設定，再重新連線。",
+          "reassurance": "在 {{host}} 上執行，並透過自己的 SSH 連線存取。程式碼與檔案會留在原處，只有 Pelago 的專案、分頁與終端機清單會遷移至 {{host}}。",
+          "launchSessionEnded": "啟動此主機上 Pelago 伺服器的 SSH 工作階段已結束，因此這臺 Mac 上的終端機可能已無法存取區域網路。請重新啟動 Pelago 伺服器以恢復存取。",
+          "behindRolledBack": "正在執行的 Pelago 伺服器版本比此應用程式舊；上次更新已回復舊版。請使用「更新伺服器」再試一次。",
+          "behindNoTemplate": "正在執行的 Pelago 伺服器版本無法由此應用程式更新；此建置版本未提供適用於此主機的伺服器。",
+          "behindMigrating": "正在執行 Pelago 伺服器，將在專案遷移完成後更新。",
+          "behindCheckFailed": "正在執行 Pelago 伺服器，但 Pelago 無法檢查其版本是否比此應用程式舊。",
+          "refusedBlockedReason": "尚未在此主機上設定 Pelago。{{reason}}",
+          "refusedLeaveBehind": "此主機的部分已儲存內容無法遷移至其 Pelago 伺服器：{{items}}。選擇「仍要遷移」會連線至主機，並將這些內容保留在這臺電腦上。",
+          "refusedLeaveBehindUnnamed": "此主機的部分已儲存內容無法遷移至其 Pelago 伺服器。選擇「仍要遷移」會連線至主機，並將這些內容保留在這臺電腦上。",
+          "windowsBuildUnsupported": "此主機的 Windows 版本早於 Windows 10 與 Windows Server 2016，因此無法執行 Pelago 伺服器。請使用 Windows 版本較新的主機，或改用 Linux 或 macOS 主機。",
+          "windowsNoExtractor": "此 Windows 主機既沒有 tar.exe，也沒有 PowerShell 的 Expand-Archive，因此 Pelago 無法在該處解壓縮伺服器。請在主機上安裝 Windows PowerShell 5.1，再重新連線。",
+          "runtimeNoexec": "此主機不允許執行 ~/.orca-remote 中的程式，因此 Pelago 無法在該處啟動伺服器。通常是因為家目錄以 noexec 選項掛載。請洽主機管理員，允許在該處執行程式後再重新連線。",
+          "setupContactLost": "Pelago 在設定伺服器時與此主機失去連線。主機上的程式均未停止。請重新連線以繼續。",
+          "linkedProjects": "此主機的 Pelago 伺服器已有 {{paths}}，因此此桌面現在使用伺服器的副本。此桌面在那裡的分頁和 {{count}} 個自動化未被遷移，它在那裡建立的工作樹會顯示為外部工作樹。",
+          "olderTerminals": "由舊版本 Pelago 啟動的 {{count}} 個終端機仍在此主機上執行，且不會自行停止。請在該版本的 Pelago 中關閉它們，或在主機上結束它們，然後重新連線。",
+          "setupFreeHostSpace": "此主機的可用磁碟空間不足，Pelago 無法在啟動伺服器時備份其伺服器資料。請釋放主機上的空間，再重新連線。",
+          "setupStopUnmanagedRuntime": "有一個不是由此應用程式啟動的 Pelago 伺服器，似乎仍在使用此主機的 Pelago 資料。請在主機上停止它，再重新連線。「設定 > SSH 主機」中此主機的「詳情」會列出它的行程。",
+          "setupSeeDetails": "Pelago 無法在此主機上啟動其伺服器。原因請見「設定 > SSH 主機」中此主機的「詳情」。"
+        },
+        "wslHostsExperimental": {
+          "description": "將 WSL 2 發行版新增為主機。Pelago 在發行版內執行其伺服器，因此其中新專案裡的 git、檔案和終端機都在 Linux 中原生執行。"
+        },
+        "wslHosts": {
+          "description": "Pelago 在每個發行版內執行一個伺服器。開啟專案不會啟動已停止的發行版：請按一下「啟動」、開啟新終端機，或在此連線它。",
+          "restartAsWslHost": {
+            "description": "結束 {{host}} 上的所有終端機和代理程式（包括 SSH 主機開啟的），然後以 WSL 主機身分重新啟動 Pelago 的伺服器。"
+          }
+        },
+        "restartServer": {
+          "action": "重新啟動 Pelago 伺服器…",
+          "title": "重新啟動 Pelago 伺服器",
+          "description": "Pelago 會透過目前的連線，重新啟動此主機上的伺服器。只有主機上沒有終端機正在執行時，才能重新啟動，因為仍開啟的終端機會持續處於斷線狀態。請先關閉終端機。",
+          "terminalsUnknown": "Pelago 無法確認此主機上是否有終端機正在執行，因此未重新啟動 Pelago 伺服器。",
+          "terminalsRunning_other": "此主機上仍有 {{count}} 個終端機正在執行。請先關閉，再重新啟動 Pelago 伺服器。"
+        },
+        "SshRestoreRemovedHosts": {
+          "description": "在 Pelago 中移除的 ~/.ssh/config 主機，將重新出現在「設定」與所有主機選取器中。"
+        },
+        "SshTargetList": {
+          "addedInOrca": "在 Pelago 中新增",
+          "selectManualGroup": "選取所有在 Pelago 中新增的主機"
+        },
+        "sshBulkRemove": {
+          "skippedManaged": "{{label}} 上有 Pelago 伺服器。"
         }
       },
       "sidebar": {
@@ -363,12 +544,41 @@
         },
         "WorktreeCardMeta": {
           "cliCreated": "由 CLI 建立"
+        },
+        "RemoveFolderDialog": {
+          "removeDescriptionSsh": "此操作僅將 {{name}} 從 Pelago 中移除。檔案仍保留在 {{host}} 上 — 重新新增該 SSH 主機即可恢復。",
+          "removeDescriptionLocal": "此操作僅將 {{name}} 從 Pelago 中移除。檔案仍保留在你的磁碟上。",
+          "removeDescriptionVmRecipe": "這會從 Pelago 中移除 {{name}}。其虛擬機器環境範本決定是否永久刪除環境及其檔案。",
+          "linkedWorkspaceWarning_other": "此專案中的 {{count}} 個工作區也會從 Pelago 中移除。"
+        },
+        "HostRemoveDialog": {
+          "4d5e6f7a8b": "這會開啟 Pelago 伺服器設定，你可以在那裡移除此伺服器。",
+          "alsoForgetLocalHint": "僅從 Pelago 中清除。遠端檔案、工作樹和分支不受影響。",
+          "wslHostEndsTerminalsUnlessShared": "從 Pelago 移除 {{value0}}。除非此電腦上開啟的另一個 Pelago 正在使用它，否則也會結束其開啟的終端機，並停止該發行版中的 Pelago 伺服器。發行版中的檔案不受影響。",
+          "hostKeepsWorkspaces_other": "從這部電腦移除 {{host}} 及其憑證。其 {{count}} 個工作區會保留在 Pelago 中，遠端檔案不會受到影響。",
+          "alsoRemoveWorkspaces_other": "同時從 Pelago 移除這 {{count}} 個工作區"
+        },
+        "AddRemoteHostDialog": {
+          "serverDescription": "與同一網路中另一台電腦上的 Pelago 配對。",
+          "nameInOrca": "Pelago 中的名稱",
+          "sshAlreadyExists": "該 SSH 主機已在 Pelago 中。",
+          "sshConfigPickerRestartRequired": "重新啟動 Pelago 以完成套用 SSH 設定檔選擇器更新。",
+          "sshConfigPickerImportDescription": "選擇主機以填入表單，或將所有新主機加入 Pelago 的主機清單。",
+          "sshConfigPickerInOrca": "在 Pelago",
+          "sshConfigPickerPreviouslyRemoved": "從 Pelago 移除",
+          "sshConfigPickerAddAllEmpty": "全部新增到 Pelago",
+          "identityFileFromConfigHint": "刻意留空：Pelago 會使用 ~/.ssh/config 為 {{value0}} 解析出的所有金鑰。輸入路徑即可只使用該金鑰。",
+          "pairingHelpShareComputer": "在另一台電腦的「設定 → 遠端 Pelago 伺服器 → 共用此電腦」中建立。",
+          "sshImportSynced_other": "已將 {{count}} 個主機新增至 Pelago。"
+        },
+        "ForgetSshWorkspaceDialog": {
+          "forget": "從 Pelago 中移除"
         }
       },
       "setup": {
         "guide": {
           "SetupGuideModal": {
-            "3598a3ca0c": "完成讓 Pelago 高效支援並行代理工作的核心步驟"
+            "3598a3ca0c": "完成核心工作流程設定，充分發揮 Pelago 的多代理程式並行協同能力。"
           }
         }
       },
@@ -380,6 +590,9 @@
             "tooltipAutoIdle": "防止電腦休眠：待機（自動）",
             "tooltipOff": "防止電腦休眠：已關閉",
             "autoDescription": "代理程式工作時防止電腦進入睡眠狀態"
+          },
+          "SshStatusSegment": {
+            "runtime_unavailable_transport_up": "Pelago 不可用"
           }
         }
       },
@@ -533,6 +746,47 @@
             "a06551beee": "Enter 鍵"
           }
         }
+      },
+      "terminal": {
+        "pane": {
+          "TerminalErrorToast": {
+            "ownerUnknown": "Pelago 無法驗證該終端機的擁有者。",
+            "42b283ecfc": "Pelago 無法安全地重新連線此終端機，因為主機無法驗證其已儲存的工作階段。Pelago 保持儲存的工作階段不變。按一下「重試」以立即嘗試重新連線。如果仍然無法重新連線，請開啟一個新終端機。",
+            "sessionUnavailable": "Pelago 無法重新連線到主機上此窗格的終端機工作階段。請開啟新的終端機以繼續。",
+            "ptyAllocationLimit": "系統無法再分配 pty 裝置。請在 Pelago 或其他程式中關閉一些不用的終端機，然後重試。",
+            "hostTerminalCap": "主機上執行的終端機數量已達到 Pelago 允許的上限。請關閉一個不再需要的終端機，然後重試。",
+            "ownerHostMismatch": "此終端機儲存的工作階段屬於另一個主機連線，因此 Pelago 無法在此重新附加它。請開啟新終端機以繼續。"
+          },
+          "TerminalRemoteRuntimeReconnectBanner": {
+            "pairingRefusedBody": "Pelago 無法透過 SSH 與此主機重新配對。主機上的工作皆未停止。請重新連線以重試。",
+            "serverRestartingBody": "伺服器恢復後，Pelago 會重新連線，終端機也會恢復執行。",
+            "streamStalledBody": "{{server}} 已停止傳送此終端機的輸出。Pelago 正在自動重新連接此終端機。",
+            "sessionEndedBody": "{{server}} 已關閉此終端機的串流。Pelago 正在自動重新連接此終端機。",
+            "waitingBody": "伺服器再次提供此終端機或連線狀態變更時，Pelago 會重新連接此終端機。點選「重新連線」可立即重試。",
+            "connectionLostBody": "與伺服器的連線已中斷。Pelago 正在自動重試，連線恢復後終端機會繼續執行。",
+            "reattachingBody": "Pelago 正在自動將此終端機重新連接至 {{server}}。",
+            "serverReplacedTitle": "此主機執行的是另一個 Pelago 伺服器",
+            "serverReplacedBody": "Pelago 正以其他 SSH 使用者連線至主機，或其伺服器已重新安裝，因此重新連線無法還原此終端機。請在設定中忘記此伺服器，然後連線至 SSH 主機以配對目前的伺服器。"
+          },
+          "TerminalLinkActionPopover": {
+            "orcaBrowser": "Pelago 瀏覽器"
+          }
+        }
+      },
+      "floating": {
+        "terminal": {
+          "FloatingTerminalPanel": {
+            "8cf80db43b": "設定 Orca CLI 和代理程式技能，以便代理程式可以透過 Pelago 進行協調。"
+          }
+        }
+      },
+      "plainSshTerminal": {
+        "unmanaged": "一般 SSH，未受管理。這不是 Pelago 工作區：不會追蹤此處的代理程式和分頁，也不會還原此終端機。關閉後即會結束 SSH 工作階段。",
+        "unknownTarget": "此 SSH 主機已不再儲存於 Pelago 中。",
+        "notBlocked": "Pelago 已可重新連線到此主機，請改用 Pelago 的終端機。一般 SSH 僅供 Pelago 無法在主機上完成設定時使用。",
+        "alreadyOpen": "另一個 Pelago 視窗已開啟連線至此主機的一般 SSH 終端機。",
+        "terminalUnavailable": "Pelago 無法在此處開啟終端機。",
+        "openHint": "在 Pelago 無法於主機上完成設定時，仍可繼續在主機上工作。"
       }
     },
     "App": {
@@ -580,7 +834,7 @@
     },
     "brand": {
       "name": "Pelago",
-      "tagline": "層級多 Bot 協同指揮台 · 共享大腦、即時卡片與事件驅動"
+      "tagline": "層級多員工協同指揮台 · 共享大腦、即時卡片與事件驅動"
     },
     "commandCenter": {
       "title": "指揮中心",
@@ -600,11 +854,11 @@
       "filterShared": "全域共享",
       "searchPlaceholder": "篩選卡片…",
       "searchAria": "篩選指揮中心卡片",
-      "liveTasksTitle": "即時 Bot 任務",
+      "liveTasksTitle": "即時員工任務",
       "liveRoutinesTitle": "即時例程與自動化",
       "emptyTitle": "還沒有自訂即時卡片",
       "emptyFilteredTitle": "沒有符合篩選條件的卡片",
-      "emptyDesc": "你可以直接點擊下方載入互動範例，或在任意 Bot 對話框點擊「產生即時卡片」快捷膠囊，讓 Bot 自動為你繪製折線圖、表格與狀態面板。",
+      "emptyDesc": "你可以直接點擊下方載入互動範例，或在任意員工對話框點擊「產生即時卡片」快捷膠囊，讓員工自動為你繪製折線圖、表格與狀態面板。",
       "goToGuide": "查看 7 大玩法範本",
       "retry": "重試",
       "loadDemoFailed": "載入範例卡片失敗。",
@@ -627,12 +881,12 @@
       },
       "pulse": {
         "title": "本機系統即時態勢（零設定自動彙總）",
-        "subtitle": "自動彙總目前主機上的 Bot 團隊、共享能力、例程與近期事件流，點擊任意項目可查看詳情",
+        "subtitle": "自動彙總目前主機上的員工團隊、共享能力、例程與近期事件流，點擊任意項目可查看詳情",
         "badge": "內建態勢",
-        "metricBots": "活躍 Bot",
+        "metricBots": "活躍員工",
         "metricBotsSub": "已共享全域指令與記憶",
         "metricMcp": "宿主共享 MCP",
-        "metricMcpSub": "預設放行，可單 Bot 屏蔽",
+        "metricMcpSub": "預設放行，可單員工屏蔽",
         "metricRules": "啟用事件規則",
         "metricRulesSub": "依回傳值自動路由動作",
         "metricEvents": "近期事件紀錄",
@@ -700,15 +954,15 @@
       "onboarding": {
         "badge": "Pelago 歡迎導覽",
         "title": "你好，歡迎來到 Pelago",
-        "subtitle": "把層級多 Bot 協同、團隊共享大腦、即時互動卡片與零 Token 事件驅動整合進同一個「指揮中心」，讓你像指揮真實團隊一樣協作。",
+        "subtitle": "把層級多員工協同、團隊共享大腦、即時互動卡片與零 Token 事件驅動整合進同一個「指揮中心」，讓你像指揮真實團隊一樣協作。",
         "card4Title": "公司組織架構與治理",
         "card4Desc": "自由編排總裁助理、多級部門與小組彙報線（支援模式 A/B/C 放權與審計回滾），下級靜默完成自動收割、異常零 Token 極速冒泡。",
-        "card1Title": "全 Bot 共享大腦與工具",
-        "card1Desc": "全域指令、共享記憶、共享技能、宿主 MCP 與 Google 授權全部預設共享，新建 Bot 開箱即用且支援單 Bot 按需靜音。",
+        "card1Title": "全員工共享大腦與工具",
+        "card1Desc": "全域指令、共享記憶、共享技能、宿主 MCP 與 Google 授權全部預設共享，新建員工開箱即用且支援單員工按需靜音。",
         "card2Title": "Hark 風格即時互動卡片",
-        "card2Desc": "Bot 可隨時刷新折線/面積/柱狀/圓餅圖與可排序表格，點擊任意資料點即可側滑下鑽詳情與觸發操作。",
+        "card2Desc": "員工可隨時刷新折線/面積/柱狀/圓餅圖與可排序表格，點擊任意資料點即可側滑下鑽詳情與觸發操作。",
         "card3Title": "回傳值驅動事件引擎",
-        "card3Desc": "任務結束後依 JSON 回傳值自動喚醒指定 Bot 或零 Token 更新圖表，支援積木式設定與本機 Webhook。",
+        "card3Desc": "任務結束後依 JSON 回傳值自動喚醒指定員工或零 Token 更新圖表，支援積木式設定與本機 Webhook。",
         "primaryAction": "進入指揮中心 & 玩法指南",
         "demoAction": "一鍵載入範例卡片看看",
         "laterAction": "稍後再看"
@@ -721,13 +975,13 @@
       "refresh": "重新整理卡片",
       "openCommandCenter": "開啟指揮中心",
       "openFullCommandCenter": "開啟完整指揮中心",
-      "hostOfflineTitle": "Bot 所在主機已離線",
+      "hostOfflineTitle": "員工所在主機已離線",
       "hostOfflineDesc": "重新連線主機後即可檢視並重新整理 {{name}} 的即時卡片。",
-      "thisBot": "該 Bot",
+      "thisBot": "該員工",
       "retry": "重試",
       "noCardsTitle": "還沒有即時卡片",
       "noCardsDesc": "你可以直接對 {{name}} 說「幫我建一張即時進度/圖表卡片」，或點擊對話列快捷膠囊一鍵產生。",
-      "aBot": "Bot",
+      "aBot": "員工",
       "shared": "全域共享",
       "remove": "刪除",
       "cancel": "取消",
@@ -738,15 +992,15 @@
       "unpin": "取消釘選",
       "removeCard": "刪除卡片",
       "backToCards": "返回卡片清單",
-      "sentToBotChat": "已發送至 Bot 對話。",
+      "sentToBotChat": "已發送至員工對話。",
       "automationStarted": "已啟動自動化例程。",
       "eventDispatched": "已派發事件「{{type}}」。",
       "actionFailed": "執行操作失敗。",
       "pinFailed": "更新釘選狀態失敗。",
       "resizeFailed": "調整卡片寬度失敗。",
       "removeFailed": "刪除卡片失敗。",
-      "locateItemFailed": "無法定位目標 Bot 任務項目。",
-      "locateChatFailed": "無法定位目標 Bot 對話。",
+      "locateItemFailed": "無法定位目標員工任務項目。",
+      "locateChatFailed": "無法定位目標員工對話。",
       "loadCardsFailed": "載入儀表板卡片失敗。",
       "detailsFallback": "卡片詳情",
       "chart": {
@@ -756,9 +1010,9 @@
         "valueAt": "`{{x}}` 對應數值：**{{value}}**"
       },
       "liveTasks": {
-        "loading": "正在載入即時 Bot 任務…",
-        "empty": "目前沒有待處理的 Bot 任務。",
-        "loadFailed": "載入 Bot 任務失敗。",
+        "loading": "正在載入即時員工任務…",
+        "empty": "目前沒有待處理的員工任務。",
+        "loadFailed": "載入員工任務失敗。",
         "openBot": "開啟 {{name}}",
         "statusLabel": "狀態：**{{status}}**"
       },
@@ -781,12 +1035,12 @@
         "daysAgo": "{{count}} 天前"
       },
       "demo": {
-        "title": "Bot 協作與模型指標看板",
+        "title": "員工協作與模型指標看板",
         "subtitle": "互動範例卡片 — 點擊任意折線點、KPI 磁貼或表格列即可下鑽檢視詳情",
         "kpiCompleted": "本週完成任務",
         "kpiCompletedDelta": "較上週 +14%",
         "kpiCompletedTitle": "每週任務吞吐詳情",
-        "kpiCompletedSub": "活躍 Bot 共完成 28 項任務",
+        "kpiCompletedSub": "活躍員工共完成 28 項任務",
         "kpiCompletedMd": "- **19** 項由事件聯動規則自動完成\n- **9** 項於互動對話中完成\n- 平均回應耗時：**2 分 14 秒**",
         "kpiAccuracy": "評測準確率",
         "kpiRoutines": "執行中例程",
@@ -801,10 +1055,10 @@
         "p1Md": "啟用全域共享記憶與統一 MCP 之前的初始基線表現。",
         "p3Title": "節點 v1.2 — 開啟全域共享記憶",
         "p3Sub": "準確率 91.7% (+2.6%)",
-        "p3Md": "啟用 `~/.orca/bots/_shared/MEMORY.md` 後，多個 Bot 之間不再出現上下文漂移。",
+        "p3Md": "啟用 `~/.orca/bots/_shared/MEMORY.md` 後，多個員工之間不再出現上下文漂移。",
         "p5Title": "節點 v1.4 — 接入事件驅動自動複核",
         "p5Sub": "準確率 94.2%（目前最佳）",
-        "p5Md": "當 `result.score < 93` 時自動喚醒審查 Bot 定位邊緣回歸問題。",
+        "p5Md": "當 `result.score < 93` 時自動喚醒審查員工定位邊緣回歸問題。",
         "recheckAction": "觸發複核事件",
         "tableTitle": "近期執行紀錄（點擊表頭排序，點擊列下鑽）",
         "colRun": "執行批次",
@@ -820,11 +1074,11 @@
     "events": {
       "manageRules": "事件聯動規則",
       "rulesTitle": "事件聯動規則",
-      "rulesDesc": "在排程例程、Bot 對話、Worker、卡片點擊或本機腳本執行完畢後，依結構化回傳值自動喚醒指定 Bot 或零 Token 更新卡片。",
+      "rulesDesc": "在排程例程、員工對話、Worker、卡片點擊或本機腳本執行完畢後，依結構化回傳值自動喚醒指定員工或零 Token 更新卡片。",
       "emitTest": "發送測試事件",
       "newRule": "新增規則",
       "noRulesTitle": "還沒有設定事件聯動規則",
-      "noRulesDesc": "新增一條規則，即可於任務完成或異常時自動將結果派發給指定 Bot，或零成本更新即時圖表卡片。",
+      "noRulesDesc": "新增一條規則，即可於任務完成或異常時自動將結果派發給指定員工，或零成本更新即時圖表卡片。",
       "createFirstRule": "建立第一條規則",
       "circuitBroken": "已熔斷",
       "routesCount": "{{count}} 條動作路由",
@@ -884,12 +1138,12 @@
         "editTitle": "編輯事件聯動規則",
         "newTitle": "新增事件聯動規則",
         "presetsLabel": "快捷情境範本：",
-        "presetEval": "評測回歸 → 記圖表 + 喚醒 Bot",
-        "presetWorker": "Worker 失敗 → 喚醒排查 Bot",
+        "presetEval": "評測回歸 → 記圖表 + 喚醒員工",
+        "presetWorker": "Worker 失敗 → 喚醒排查員工",
         "presetWebhook": "本機 Webhook → 即時更新卡片",
         "presetHierarchy": "下級失敗/逾時 → 自動喚醒直屬上級 $manager",
         "ruleName": "規則名稱",
-        "ruleNamePlaceholder": "例如：評測低於 90 分自動喚醒除錯 Bot",
+        "ruleNamePlaceholder": "例如：評測低於 90 分自動喚醒除錯員工",
         "description": "規則說明（選填）",
         "descriptionPlaceholder": "用一句話描述這條聯動負責什麼",
         "whenTrigger": "1. 什麼時候觸發？（可複選）",
@@ -912,11 +1166,11 @@
         "triggerLabels": {
           "automation.completed": "例程執行完成",
           "automation.failed": "例程執行失敗",
-          "bot.turn.completed": "Bot 回覆完成",
-          "bot.turn.failed": "Bot 回覆失敗",
+          "bot.turn.completed": "員工回覆完成",
+          "bot.turn.failed": "員工回覆失敗",
           "worker.done": "Worker 任務完成",
           "worker.failed": "Worker 任務失敗",
-          "bot.item.changed": "Bot 任務狀態更新",
+          "bot.item.changed": "員工任務狀態更新",
           "card.action": "卡片按鈕被點擊",
           "local.webhook": "本機 Webhook 推送",
           "local.git.changed": "本機 Git 發生變動",
@@ -933,7 +1187,7 @@
           "delegation.batch.completed": "平行批次全部彙總完成"
         },
         "route": {
-          "namePlaceholder": "動作名稱（例如：分數偏低時喚醒除錯 Bot）",
+          "namePlaceholder": "動作名稱（例如：分數偏低時喚醒除錯員工）",
           "removeAria": "刪除此動作",
           "ifLabel": "條件：",
           "always": "總是執行",
@@ -949,18 +1203,18 @@
           "replaceSimple": "改為簡單條件",
           "clear": "清除",
           "thenLabel": "動作：",
-          "actionWakeBot": "喚醒指定 Bot 執行指令",
+          "actionWakeBot": "喚醒指定員工執行指令",
           "actionPatchCard": "追加圖表資料點（零 Token）",
           "actionUpsertCard": "建立/更新狀態卡片（零 Token）",
           "actionRunAutomation": "觸發排程例程",
           "actionRunCommand": "執行本機 Shell 指令",
           "actionEmitEvent": "發出下游鏈式事件",
-          "selectBot": "選擇目標 Bot（支援動態上級）…",
+          "selectBot": "選擇目標員工（支援動態上級）…",
           "dynamicManager": "$manager — 觸發者的直屬活躍上級（自動沿彙報鏈上溯）",
           "dynamicChief": "$chief — 一號位協調官（預設總裁助理）",
-          "missingBotWarning": "原目標 Bot（{{id}}）已不存在，請重新選擇目標。",
+          "missingBotWarning": "原目標員工（{{id}}）已不存在，請重新選擇目標。",
           "noChiefWarning": "尚未指定一號位協調官（預設幕僚長），請先在「組織架構」中任命後再使用 $chief。",
-          "promptPlaceholder": "發送給目標 Bot 的指令（支援 {{result.*}}、{{payload.*}}，點下方膠囊快速插入）",
+          "promptPlaceholder": "發送給目標員工的指令（支援 {{result.*}}、{{payload.*}}，點下方膠囊快速插入）",
           "insertVar": "插入變數：",
           "selectCard": "選擇既有卡片…",
           "cardIdPlaceholder": "目標卡片 ID（cardId）",
@@ -978,16 +1232,16 @@
           "defaultWakePrompt": "事件 {{event.type}} 已觸發，回傳結果：{{result}}。請檢查並採取相應措施。",
           "defaultUpsertTitle": "{{event.type}} 即時狀態",
           "defaultUpsertMd": "最新回傳結果：`{{result}}`",
-          "emptyRouteName": "命中條件時喚醒 Bot",
+          "emptyRouteName": "命中條件時喚醒員工",
           "presetEvalName": "評測回傳值分級路由",
-          "presetEvalDesc": "零 Token 將分數追加至即時曲線卡片；當得分低於 90 分時自動喚醒 Bot 排查回歸。",
+          "presetEvalDesc": "零 Token 將分數追加至即時曲線卡片；當得分低於 90 分時自動喚醒員工排查回歸。",
           "presetEvalRoute1": "追加得分至即時圖表卡片（零 Token）",
-          "presetEvalRoute2": "當 result.score < 90 時喚醒 Bot",
+          "presetEvalRoute2": "當 result.score < 90 時喚醒員工",
           "presetEvalDetail": "批次 `{{payload.runId}}` 完成，得分 **{{result.score}}**。",
           "presetEvalPrompt": "偵測到評測分數回歸（score={{result.score}}），請分析原因並提出修復方案。",
           "presetWorkerName": "Worker 失敗自動排查",
-          "presetWorkerDesc": "任意背景 Worker 任務異常失敗時，立即喚醒指定 Bot 定位排查。",
-          "presetWorkerRoute": "喚醒排查 Bot",
+          "presetWorkerDesc": "任意背景 Worker 任務異常失敗時，立即喚醒指定員工定位排查。",
+          "presetWorkerRoute": "喚醒排查員工",
           "presetWorkerPrompt": "背景 Worker {{payload.fromHandle}} 執行失敗（dispatch {{payload.dispatchId}}）。摘要：{{result.summary}}",
           "presetWebhookName": "本機訓練 Webhook → 即時卡片",
           "presetWebhookDesc": "本機腳本透過 HTTP 推送 JSON 指標時，零大模型成本即時刷新圖表卡片。",
@@ -1003,8 +1257,8 @@
     },
     "shared": {
       "hubTitle": "團隊共享中心",
-      "allBotsBadge": "全 Bot 共享",
-      "hubDesc": "全域共享指令、共享記憶、共享技能與新建 Bot 預設設定，本主機所有 Bot（含新建 Bot）自動即時繼承。",
+      "allBotsBadge": "全員工共享",
+      "hubDesc": "全域共享指令、共享記憶、共享技能與新建員工預設設定，本主機所有員工（含新建員工）自動即時繼承。",
       "refreshAria": "重新整理共享設定",
       "loading": "正在載入團隊共享設定…",
       "loadFailed": "載入團隊共享設定失敗。",
@@ -1012,12 +1266,12 @@
       "tabInstructions": "全域共享指令",
       "tabMemory": "全域共享記憶",
       "tabDefaults": "共享技能與新建預設",
-      "instructionsAria": "全域共享 Bot 指令",
+      "instructionsAria": "全域共享員工指令",
       "discard": "放棄變更",
       "saving": "儲存中…",
       "saveInstructions": "儲存全域指令",
       "soulConflict": "磁碟上的共享 SOUL.md 已被其他地方修改，已自動重新整理為最新版本。",
-      "soulSaved": "全域共享指令已儲存（所有活躍 Bot 下一輪對話自動熱更新生效）",
+      "soulSaved": "全域共享指令已儲存（所有活躍員工下一輪對話自動熱更新生效）",
       "soulSaveFailed": "無法儲存全域共享指令",
       "memory": {
         "inputAria": "新增全域共享記憶",
@@ -1107,14 +1361,14 @@
       "showServers": "展開檢視共享 MCP 清單",
       "hideServers": "收合共享 MCP 清單",
       "mutedInline": "{{names}}（已靜音 {{count}} 個）",
-      "allMutedOnBot": "本 Bot 已靜音 {{count}} 個共享 MCP"
+      "allMutedOnBot": "本員工已靜音 {{count}} 個共享 MCP"
     },
     "promptChips": {
       "label": "Pelago 快捷能力：",
       "createCard": "產生即時卡片",
-      "createCardPrompt": "請將目前任務進展整理為一張包含關鍵指標、圖表與可點擊詳情的即時卡片，並透過 orca bot card upsert 發佈到指揮中心。",
+      "createCardPrompt": "請將目前任務進展整理為一張包含關鍵指標、圖表與可點擊詳情的即時卡片，並透過 orca bot card upsert 發布到指揮中心。",
       "saveMemory": "寫入共享記憶",
-      "saveMemoryPrompt": "請把以下團隊約定寫入所有 Bot 共享的全域記憶（使用 orca bot shared-memory add）：",
+      "saveMemoryPrompt": "請把以下團隊約定寫入所有員工共享的全域記憶（使用 orca bot shared-memory add）：",
       "returnJson": "輸出結構化結果",
       "returnJsonPrompt": "完成本次任務後，請使用 orca bot return 輸出包含 status、ok 與關鍵指標的 JSON，方便下游事件聯動規則自動處理。",
       "teamHandoff": "呼叫隊友協作",
@@ -1142,15 +1396,15 @@
       },
       "policy": {
         "cardTitle": "{{label}}治理能力邊界與事件驅動監管（可隨時切換）",
-        "cardDesc": "決定{{label}}自主修改團隊共享中心、部門架構、事件聯動規則與下級設定的放權級別，所有 Bot 變更均支援一鍵回滾。",
+        "cardDesc": "決定{{label}}自主修改團隊共享中心、部門架構、事件聯動規則與下級設定的放權級別，所有員工變更均支援一鍵回滾。",
         "ownerOnlyBadge": "僅創辦人可改",
         "updated": "組織治理模式已更新。",
         "balancedBadge": "模式 A · 預設推薦",
         "balancedTitle": "平衡治理模式",
-        "balancedDesc": "共享指令、預設設定、非 Shell 事件規則與下級設定由{{label}}直接生效並記審計可回滾；高危 Shell 命令規則與自動新建下級 Bot 進入待審批佇列。",
+        "balancedDesc": "共享指令、預設設定、非 Shell 事件規則與下級設定由{{label}}直接生效並記審計可回滾；高危 Shell 命令規則與自動新建下級員工進入待審批佇列。",
         "autonomousBadge": "模式 B · 完全信任",
         "autonomousTitle": "全權{{label}}模式",
-        "autonomousDesc": "{{label}}預設放行全部治理能力（含本機 Shell 規則與直接建立下級 Bot），仍受來源溯源攔截外部注入並保留全量一鍵回滾審計。",
+        "autonomousDesc": "{{label}}預設放行全部治理能力（含本機 Shell 規則與直接建立下級員工），仍受來源溯源攔截外部注入並保留全量一鍵回滾審計。",
         "approvalBadge": "模式 C · 嚴格審批",
         "approvalTitle": "審批先行模式",
         "approvalDesc": "{{label}}發起的任何全域共享指令、共享預設設定、事件規則或組織變更，均先進入待審批提案，經你一鍵批准後生效。",
@@ -1162,7 +1416,7 @@
         "saved": "事件監管設定已儲存。",
         "timeoutInvalid": "逾時看門狗時間必須是 1 到 1440 之間的整數（分鐘）。",
         "groupTriageTitle": "{{unit}} / {{squad}}頻道預設由{{lead}}首答分流",
-        "groupTriageDesc": "在{{unit}}或{{squad}}頻道中未顯式 @某位 Bot 時，優先喚醒頻道{{lead}}或{{label}}接單拆解，避免全員同時搶答。",
+        "groupTriageDesc": "在{{unit}}或{{squad}}頻道中未顯式 @某位員工時，優先喚醒頻道{{lead}}或{{label}}接單拆解，避免全員同時搶答。",
         "timeoutTitle": "零 Token 逾時看門狗（分鐘）",
         "timeoutDesc": "純本機程式碼計時器偵測，下級任務逾時無進展時自動單次喚醒上級介入，不消耗任何監察 LLM Token。"
       },
@@ -1183,12 +1437,12 @@
         "departmentLabel": "部門（選填）",
         "departmentPlaceholder": "例如：研發部 / 維運組",
         "authorityTitle": "細粒度治理權限覆寫",
-        "authorityDesc": "預設依角色與模式 A/B/C 自動繼承；切換開關可為目前 Bot 單獨放行或收緊。",
+        "authorityDesc": "預設依角色與模式 A/B/C 自動繼承；切換開關可為目前員工單獨放行或收緊。",
         "authManageSharedHub": "管理團隊共享中心（共享指令 / 預設設定 / 記憶）",
         "authManageEventRules": "管理全域事件聯動規則",
-        "authManageSubordinates": "設定並向下級 Bot 派發指令",
+        "authManageSubordinates": "設定並向下級員工派發指令",
         "authAllowShell": "允許直接建立本機 Shell 指令事件規則",
-        "authAllowAutoCreate": "允許自動建立下級 Bot",
+        "authAllowAutoCreate": "允許自動建立下級員工",
         "save": "儲存設定",
         "saved": "已更新組織資料與權限設定。",
         "overrideBadge": "{{count}} 項自訂權限"
@@ -1214,8 +1468,8 @@
         "event_rule.toggle": "啟停事件聯動規則",
         "event_rule.delete": "刪除事件聯動規則",
         "bot.org.assign": "調整組織架構",
-        "bot.configure": "設定下級 Bot",
-        "bot.create": "建立下級 Bot",
+        "bot.configure": "設定下級員工",
+        "bot.create": "建立下級員工",
         "department": {
           "upsert": "建立或更新部門",
           "delete": "刪除部門",
@@ -1230,7 +1484,7 @@
       },
       "proposals": {
         "title": "待創辦人審批的治理提案",
-        "desc": "模式 A 的高危變更或模式 C 的所有 Bot 治理修改會彙總於此，支援檢視完整載荷後一鍵核准生效或駁回。",
+        "desc": "模式 A 的高危變更或模式 C 的所有員工治理修改會彙總於此，支援檢視完整載荷後一鍵核准生效或駁回。",
         "empty": "目前沒有等待審批的治理提案。",
         "inspect": "檢視詳情",
         "hideDetails": "收合詳情",
@@ -1242,9 +1496,9 @@
         "rejectedToast": "已駁回該治理提案。"
       },
       "audit": {
-        "title": "Bot 設定變更稽核與一鍵回滾",
-        "desc": "紀錄每次由 Bot（或上級委託下級）自動執行的設定變更，隨時可比對快照並一鍵復原。",
-        "empty": "暫無 Bot 執行的治理設定變更紀錄。",
+        "title": "員工設定變更稽核與一鍵回滾",
+        "desc": "紀錄每次由員工（或上級委託下級）自動執行的設定變更，隨時可比對快照並一鍵復原。",
+        "empty": "暫無員工執行的治理設定變更紀錄。",
         "showDiff": "檢視快照",
         "hideDiff": "收合快照",
         "beforeLabel": "變更前快照",
@@ -1253,12 +1507,12 @@
         "rolledBack": "已回滾",
         "rolledBackToast": "已回滾至變更前設定。",
         "rollbackFailed": "回滾失敗。",
-        "botActorFallback": "Bot"
+        "botActorFallback": "員工"
       },
       "delegation": {
         "title": "零 Token 事件驅動委派監管流",
-        "desc": "即時追蹤每條自上而下的指令。下級忘調回報時自動收割輸出，發生故障或暫停立即 Fail-Fast 冒泡給直屬上級，告別燒 Token 的排程監察 Bot。",
-        "empty": "暫無委派紀錄。點擊上方任意 Bot 的「派發指令」，或透過 `orca bot dispatch` 下發任務即可即時追蹤。",
+        "desc": "即時追蹤每條自上而下的指令。下級忘調回報時自動收割輸出，發生故障或暫停立即 Fail-Fast 冒泡給直屬上級，告別燒 Token 的排程監察員工。",
+        "empty": "暫無委派紀錄。點擊上方任意員工的「派發指令」，或透過 `orca bot dispatch` 下發任務即可即時追蹤。",
         "autoCaptured": "靜默自動收割",
         "detailsToggle": "詳情",
         "accept": "驗收結單",
@@ -1320,7 +1574,7 @@
       "terms": {
         "btnLabel": "稱謂體系（{{chief}}）",
         "title": "公司名稱與角色稱謂體系",
-        "desc": "選擇內建組織稱謂風格，或自由重新命名任意角色與組織單元。儲存後立即同步至介面與 Bot 彙報指令提示詞。",
+        "desc": "選擇內建組織稱謂風格，或自由重新命名任意角色與組織單元。儲存後立即同步至介面與員工彙報指令提示詞。",
         "companyName": "公司 / 工作室名稱（選填）",
         "companyPlaceholder": "例如：Pelago 工作室",
         "presetsAria": "稱謂風格預設",
@@ -1378,10 +1632,10 @@
         "namePlaceholder": "例如：成長與新媒體部",
         "nameRequired": "請輸入部門名稱。",
         "newBtn": "新增{{unit}}",
-        "newDesc": "將 Bot 編入正式組織單元。成員預設向負責人彙報，滿 2 人自動同步部門協作頻道。",
+        "newDesc": "將員工編入正式組織單元。成員預設向負責人彙報，滿 2 人自動同步部門協作頻道。",
         "newSubTitle": "新增下級{{unit}}",
         "newTitle": "新增{{unit}}",
-        "noAssignableBots": "暫無可分配的 Bot。",
+        "noAssignableBots": "暫無可分配的員工。",
         "parentLabel": "上級部門",
         "promoteHead": "同時將負責人晉升為{{lead}}",
         "saveMemory": "儲存部門記憶",
@@ -1422,7 +1676,7 @@
         "expandAll": "全部展開",
         "collapseAll": "全部摺疊",
         "stageAria": "可互動公司組織架構圖畫布",
-        "noChief": "拖曳或點擊下方 Bot 任命{{label}}",
+        "noChief": "拖曳或點擊下方員工任命{{label}}",
         "noDeptsYet": "尚未建立{{unit}}",
         "noDeptsHint": "建立{{unit}}以建構金字塔層級，並自動同步部門協作頻道。",
         "activeSummary": "{{count}} 項執行中",
@@ -1487,13 +1741,16 @@
         "finopsSubtitle": "{{spend}}（7 天）· {{calls}} 次呼叫",
         "pendingSubtitle": "{{pending}} 待審批 · {{logs}} 筆稽核日誌",
         "regionAria": "組織營運停靠列"
+      },
+      "role": {
+        "member": "成員"
       }
     },
     "rail": {
       "home": "總控",
       "homeFull": "Pelago 總控台與收件匣",
       "team": "團隊",
-      "teamFull": "Bot 團隊、組織架構與共享大腦",
+      "teamFull": "員工團隊、組織架構與共享大腦",
       "code": "工程",
       "codeFull": "程式碼工程與工作區",
       "hub": "擴充",
@@ -1541,14 +1798,14 @@
         "filterAllCount": "全部 ({{count}})",
         "filterGov": "審批與委派",
         "filterGovCount": "審批與委派 ({{count}})",
-        "filterBot": "Bot 提問",
-        "filterBotCount": "Bot 提問 ({{count}})",
+        "filterBot": "員工提問",
+        "filterBotCount": "員工提問 ({{count}})",
         "filterAgent": "編碼 Agent",
         "filterAgentCount": "編碼 Agent ({{count}})",
         "inspect": "檢視詳情",
         "openSession": "切到工作階段",
         "openSessionFailed": "無法跳轉到該編碼工作階段，可能已關閉。",
-        "openBot": "開啟 Bot",
+        "openBot": "開啟員工",
         "reviewAccess": "審核存取申請"
       },
       "status": {
@@ -1560,8 +1817,8 @@
       },
       "starter": {
         "demoTitle": "體驗即時互動態勢卡片",
-        "demoDesc": "一鍵載入可點擊下鑽的 SVG 折線圖、KPI 指標與表格範例卡，直觀感受 Bot 即時面板。",
-        "orgTitle": "建置層級 Bot 團隊",
+        "demoDesc": "一鍵載入可點擊下鑽的 SVG 折線圖、KPI 指標與表格範例卡，直觀感受員工即時面板。",
+        "orgTitle": "建置層級員工團隊",
         "orgDesc": "編排公司金字塔架構、部門與小組頻道，切換 Mode A/B/C 治理邊界與稱謂體系。",
         "orgBtn": "進入團隊與組織",
         "playbooksTitle": "一鍵裝配常用玩法",
@@ -1589,24 +1846,24 @@
     "team": {
       "title": "團隊與組織治理",
       "sidebar": {
-        "aria": "Bot 團隊組織樹側欄",
-        "title": "Bot 團隊",
+        "aria": "員工團隊組織樹側欄",
+        "title": "員工團隊",
         "viewTree": "組織樹檢視",
         "viewList": "清單檢視",
         "quickOrg": "組織",
         "quickShared": "共享",
         "quickPlaybooks": "玩法",
-        "searchPlaceholder": "篩選 Bot、部門或小組…",
-        "emptyTitle": "尚未建立 Bot",
+        "searchPlaceholder": "篩選員工、部門或小組…",
+        "emptyTitle": "尚未建立員工",
         "emptyDesc": "建立你的總裁助理，或從範本市集一鍵裝配專業角色。",
-        "newBot": "新增 Bot",
-        "noMatches": "沒有符合的 Bot",
+        "newBot": "新增員工",
+        "noMatches": "沒有符合的員工",
         "groupsHeading": "部門與小組",
         "newGroup": "新增小組",
         "noGroups": "暫無部門或小組頻道",
         "openGroupFailed": "暫時無法開啟此頻道。",
         "hiddenActive": "背景靜默執行中 ({{count}})",
-        "configureBot": "設定此 Bot",
+        "configureBot": "設定此員工",
         "configureBotNamed": "設定「{{name}}」",
         "unhideBot": "恢復顯示到團隊清單",
         "unhideBotNamed": "將「{{name}}」恢復顯示到團隊清單",
@@ -1615,7 +1872,7 @@
         "closeConfig": "關閉設定",
         "modeGroupAria": "團隊側欄檢視模式",
         "modeAll": "全部",
-        "searchPlaceholderNamed": "篩選 Bot、{{unit}}或{{squad}}…",
+        "searchPlaceholderNamed": "篩選員工、{{unit}}或{{squad}}…",
         "emptyDescNamed": "建立你的{{label}}，或從範本市集一鍵裝配專業角色。",
         "squadsHeading": "專案{{squad}}",
         "channelsHeading": "{{unit}}與{{squad}}",
@@ -1674,9 +1931,9 @@
         "mcpTab": "MCP 伺服器",
         "providersTab": "外部服務整合",
         "taskSourcesBtn": "任務來源篩選",
-        "mcpDesc": "統一管理目前主機上供編碼 Agent 與 Bot 共享的 MCP 伺服器，可在右上角切換遠端主機。",
+        "mcpDesc": "統一管理目前主機上供編碼 Agent 與員工共享的 MCP 伺服器，可在右上角切換遠端主機。",
         "providersDesc": "使用桌面工作區憑證一站式連線 GitHub、GitLab、Bitbucket、Azure DevOps、Gitea、Linear 與 Jira；已連線的平台會自動出現在「工程 → 外部任務」。",
-        "mcpDescSingleHost": "統一管理本機供編碼 Agent 與 Bot 共用的 MCP 伺服器。",
+        "mcpDescSingleHost": "統一管理本機供編碼 Agent 與員工共用的 MCP 伺服器。",
         "linearSkillBtn": "Linear 技能"
       }
     },
@@ -1685,7 +1942,7 @@
       "sharedBrainLinkDesc": "全域 SOUL.md、共享記憶、預設 MCP 繼承與層級組織架構已收整至「團隊」工作域。",
       "openTeamShared": "前往團隊檢視",
       "jumpToWorkspace": "位於其他工作域",
-      "relocatedHint": "Bot、MCP、技能與外掛已收整至對應工作域",
+      "relocatedHint": "員工、MCP、技能與外掛已收整至對應工作域",
       "footerHub": "MCP 與擴充",
       "footerDisk": "磁碟空間",
       "groups": {
@@ -1802,25 +2059,25 @@
       "focus": {
         "bothTitle": "兩者都要",
         "bothDesc": "預設進入總控台：頂部總控欄 + 統一待辦收件匣 + 即時卡片，隨時一鍵切到工程程式碼。",
-        "teamTitle": "指揮多 Bot 團隊",
+        "teamTitle": "指揮多員工團隊",
         "teamDesc": "聚焦公司金字塔架構（總裁助理 → 部門 Leader → 成員）、團隊共享大腦與零 Token 事件驅動監管。",
         "codeTitle": "AI 並行寫程式",
         "codeDesc": "直達清爽的「專案 → 工作階段」扁平工作台，需要時一鍵切換完整多 Worktree 樹。"
       },
       "step2": {
-        "subtitle": "30 秒生成你的第一位總裁助理 Bot，或開啟第一個本機專案；也可以先略過，隨時在主介面設定。",
-        "chiefTitle": "建立或指定第一位總裁助理 Bot",
+        "subtitle": "30 秒生成你的第一位總裁助理員工，或開啟第一個本機專案；也可以先略過，隨時在主介面設定。",
+        "chiefTitle": "建立或指定第一位總裁助理員工",
         "engineBadge": "預設引擎：{{name}}",
         "chiefDesc": "自動繼承宿主 MCP 伺服器、Google 授權與團隊共享記憶。之後只需用自然語言下令，即可統籌下級專員。",
         "chiefReady": "已就緒 — 目前總裁助理：{{name}}",
-        "promoteExisting": "或將已有 Bot 設為總裁助理：",
+        "promoteExisting": "或將已有員工設為總裁助理：",
         "nameLabel": "總裁助理名稱",
         "namePlaceholder": "例如：總裁助理",
         "defaultChiefName": "總裁助理",
         "defaultChiefTitle": "總裁助理",
         "createBtn": "一鍵建立",
         "createdToast": "已建立並任命總裁助理「{{name}}」。",
-        "createFailed": "建立總裁助理 Bot 失敗。",
+        "createFailed": "建立總裁助理員工失敗。",
         "promotedToast": "已將「{{name}}」任命為總裁助理。",
         "promoteFailed": "任命總裁助理失敗。",
         "projectTitle": "開啟本機專案或資料夾",
@@ -1896,7 +2153,7 @@
       "deployBtn": "一鍵搭建架構",
       "syncMissingBtn": "補齊缺失單元",
       "assignBotsBtn": "去分配成員",
-      "appliedAll": "已部署「{{name}}」（新增 {{created}} 個{{unit}}），可前往組織架構圖拖曳分配 Bot。",
+      "appliedAll": "已部署「{{name}}」（新增 {{created}} 個{{unit}}），可前往組織架構圖拖曳分配員工。",
       "appliedPartial": "已新增 {{created}} 個{{unit}}（略過 {{skipped}} 個已存在單元）。",
       "alreadyDeployedToast": "此藍圖的全部組織單元均已存在，無需重複建立。",
       "applyFailed": "部署公司藍圖失敗。",
@@ -2051,14 +2308,14 @@
         "noMcp": "無 MCP"
       },
       "slotsHeading": "檔位首選與跨來源備援鏈路",
-      "slotsSubheading": "Bot 按任務選擇檔位；遇到限流時 Pelago 自動跨來源順延切換。",
+      "slotsSubheading": "員工按任務選擇檔位；遇到限流時 Pelago 自動跨來源順延切換。",
       "autoRecommend": "一鍵自動推薦",
       "import": "匯入",
       "export": "匯出",
       "resetAll": "全部恢復預設",
       "specialtiesHeading": "專長優先鏈路（選填）",
       "tierAria": "{{model}} 的模型檔位",
-      "notePlaceholder": "顯示給 Bot 的簡短選型提示…",
+      "notePlaceholder": "顯示給員工的簡短選型提示…",
       "noteAria": "{{model}} 的選型提示",
       "deleteCustom": "刪除自訂模型",
       "resetRow": "恢復預設分級",
@@ -2081,7 +2338,7 @@
         "tier": "檔位",
         "specialties": "專長",
         "billing": "計費",
-        "note": "給 Bot 的備註",
+        "note": "給員工的備註",
         "actions": "操作"
       },
       "emptyTable": "沒有符合篩選條件的模型，可重新整理發現或新增自訂規則。",
@@ -2112,7 +2369,7 @@
         "preview": "比對鍵：{{pattern}}",
         "tier": "檔位",
         "billing": "計費方式",
-        "note": "簡短選型提示（顯示給 Bot）",
+        "note": "簡短選型提示（顯示給員工）",
         "notePlaceholder": "例如：本地免費 Ollama，適合草稿與分流",
         "save": "儲存規則",
         "errWildcardInExact": "包含萬用字元（* / ?）時，請將規則類型切換為「萬用字元規則」。",
@@ -2146,7 +2403,7 @@
       "loading": "正在載入模型用量指標…",
       "offline": "主機已離線，重新連線後可檢視模型 FinOps 指標。",
       "upgradeRequired": "該遠端主機需要升級至 Pelago v0.0.4 或更新版本才能檢視模型 FinOps。",
-      "empty": "目前時間視窗內暫無路由模型用量記錄。Bot 完成對話或子任務後將自動彙總。",
+      "empty": "目前時間視窗內暫無路由模型用量記錄。員工完成對話或子任務後將自動彙總。",
       "failoversBadge": "{{count}} 次限流切換",
       "failoverNotice": "{{from}} 觸發配額限流，已自動無損切換至 {{to}}（{{tier}}）。",
       "hardLockedBanner": "{{bot}} 已達硬預算上限（自動路由已鎖定為便宜檔）。",
@@ -2267,11 +2524,27 @@
     },
     "agentMarkStack": {
       "summary": "{{agents}} · {{status}}"
+    },
+    "wslHosts": {
+      "addErrors": {
+        "wsl1": "{{distro}} 使用 WSL 1，Pelago 已不再支援。請在 Windows 終端機中使用以下命令將其轉換為 WSL 2：{{command}}",
+        "sshManaged": "{{distro}} 已在為「{{server}}」執行 Pelago 伺服器，此電腦透過 SSH 存取該伺服器。請先移除該伺服器；目前尚不支援將其移轉為 WSL 主機。"
+      },
+      "statusDetails": {
+        "guestUnanswered": "發行版正在執行，但未回應 Pelago 的檢查。",
+        "orcadUnanswered": "發行版中的 Pelago 伺服器未回應。",
+        "restartGaveUp_other": "嘗試 {{count}} 次後仍無法重新啟動 {{distro}} 中的 Pelago 伺服器",
+        "peerCheckFailed": "Pelago 無法向 WSL 主機詢問此電腦上的另一個 Pelago 是否仍在使用該主機：{{detail}}",
+        "removalUnrecorded": "Pelago 無法記錄此次移除後仍在執行的項目：{{detail}}",
+        "installLockWait_other": "正在等待此發行版中的另一個 Pelago 安裝完成。若未完成，Pelago 將在約 {{count}} 分鐘後接手。",
+        "installLockWaitGivesUp_other": "正在等待此發行版中的另一個 Pelago 安裝完成。若未完成，Pelago 將在約 {{count}} 分鐘後停止等待。",
+        "installLockWaitHolderGone": "此發行版中的另一個 Pelago 安裝已停止。Pelago 將在幾秒內接手。"
+      }
     }
   },
   "bots": {
     "section": {
-      "new": "新增 Bot 或小組"
+      "new": "新增員工或頻道"
     },
     "groups": {
       "newGroup": "新增協作小組",
@@ -2378,6 +2651,23 @@
         "claudeCodeThemeSync": {
           "description": "此電腦上的 Claude Code 會使用你的終端機配色並即時跟隨主題變更（包含在 Pelago 之外）。關閉後恢復原有主題；在 Claude Code 內手動選擇主題會停止同步。"
         }
+      },
+      "agents": {
+        "deleteHistoryWithWorkspace": {
+          "unsupported": "請更新 {{host}} 上的 Pelago，才能在該主機使用此設定。",
+          "orcaConfirmTitle": "刪除已刪除工作區的 Pelago 聊天？",
+          "orcaConfirmDescription": "Pelago 會刪除已不存在的工作區中的 Pelago 聊天，今天以前刪除的工作區也包括在內。現有工作區中的聊天會保留。刪除的聊天無法復原。",
+          "cliConfirmDescription": "Pelago 會刪除已不存在的工作區中的 Claude Code 和 Codex 聊天，今天以前刪除的工作區也包括在內。現有工作區中的聊天會保留。刪除的聊天無法復原。",
+          "orcaTitle": "刪除工作區時一併刪除 Pelago 聊天",
+          "orcaDescription": "已刪除工作區中的 Pelago 聊天會自動移除，以釋放磁碟空間。移除後無法復原。",
+          "legacyDescription": "已刪除工作區中的 Pelago、Claude Code 和 Codex 聊天會自動移除，以釋放磁碟空間。移除後無法復原。",
+          "legacyConfirmDescription": "Pelago 會刪除已不存在的工作區中的 Pelago、Claude Code 和 Codex 聊天，今天以前刪除的工作區也包括在內。現有工作區中的聊天會保留。刪除的聊天無法復原。"
+        }
+      },
+      "notifications": {
+        "server": {
+          "unsupported": "請更新 {{host}} 上的 Pelago，才能在這裡變更其通知。"
+        }
       }
     },
     "crash": {
@@ -2389,6 +2679,19 @@
     },
     "managed-runtime": {
       "installedByOrca": "由 Pelago 安裝 · {{version}}"
+    },
+    "terminalPane": {
+      "TerminalContextMenu": {
+        "copyOrcaSessionId": "複製 Pelago 工作階段 ID",
+        "orcaSessionIdTooltip": "Pelago 為此代理程式指定的 ID，與代理程式 CLI 自己的工作階段 ID 不同。代理程式透過 Pelago 互相指稱時會使用它。",
+        "orcaSessionIdCopied": "已複製 Pelago 工作階段 ID",
+        "orcaSessionIdCopyFailed": "無法複製 Pelago 工作階段 ID"
+      }
+    },
+    "sidebar": {
+      "ForgetSshWorkspaceDialog": {
+        "removeFromOrcaTitle": "要從 Pelago 中移除 {{name}}？"
+      }
     }
   },
   "tray": {
@@ -2430,7 +2733,8 @@
     },
     "common": {
       "cancel": "取消",
-      "dismiss": "關閉"
+      "dismiss": "關閉",
+      "close": "關閉"
     },
     "finops": {
       "basis": {
@@ -2443,7 +2747,32 @@
       "confirmClear": "確認清空",
       "clearedToast": "已清空 {{count}} 筆模型呼叫帳本記錄。",
       "clearFailed": "清空模型帳本失敗。",
-      "clearUpgradeRequired": "該遠端主機需要升級至 Pelago v0.0.6 或更高版本才能清空模型帳本。"
+      "clearUpgradeRequired": "該遠端主機需要升級至 Pelago v0.0.6 或更高版本才能清空模型帳本。",
+      "roi": {
+        "alreadyStricter": "{{name}} 目前已設定更嚴格的檔位上限（{{tier}}），未做變更。",
+        "appliedToast": "已更新 {{name}} 的模型路由策略。",
+        "applyBtn": "一鍵套用（僅創辦人）",
+        "applyFailed": "套用路由最佳化建議失敗。",
+        "basisEstimated": "估算：{{value}}",
+        "basisMeasured": "實測：{{value}}",
+        "basisQuota": "配額權重：{{value}}u",
+        "checkAccounts": "檢查帳戶",
+        "confirmBtn": "確認套用",
+        "confirmDesc": "僅創辦人可執行。收緊 {{name}} 的路由檔位上限（maxTier），同時保留現有預算與自訂任務規則，絕不會放寬更嚴格的上限。",
+        "confirmTitle": "套用路由檔位上限？",
+        "directChatNote": "註：若該員工的私訊預設模型已手動固定為前沿檔，請在員工設定中另行調整。",
+        "failoverBadge": "{{pct}}% 容錯切換",
+        "failoverDesc": "近 {{days}} 天內 {{total}} 次呼叫中有 {{failovers}} 次觸發容錯切換，建議檢查限流帳戶或調整備援鏈順序。",
+        "frontierBadge": "{{pct}}% 前沿檔",
+        "frontierDesc": "近 {{days}} 天內 {{total}} 次呼叫中有 {{frontier}} 次走前沿檔。將路由上限設為均衡檔可有效控制日常成本。",
+        "legacyHostHint": "將此遠端主機升級至 Pelago v0.0.9 或更新版本後，可檢視依員工細分的檔位降本建議。",
+        "modeCapBalanced": "將最高檔位限制為均衡檔（建議）",
+        "modeCapBalancedDesc": "為路由背景輪次、子任務與容錯切換設定策略模式，並將最高檔位鎖定在均衡檔。",
+        "modeCapEconomy": "將最高檔位限制為經濟檔（最省）",
+        "modeCapEconomyDesc": "將路由任務嚴格鎖定在最低成本的經濟檔模型。",
+        "title": "FinOps 降本與路由洞察",
+        "unrecognizedPolicy": "無法自動更新：目前策略包含來自更新版本主機的未知欄位，已安全中止以免覆蓋。"
+      }
     },
     "home": {
       "legacyDemoNotice": "偵測到舊版殘留範例卡片（靜態示範資料，非真實執行統計）。",
@@ -2781,7 +3110,202 @@
       "openedCopyFailedDesc": "已保留目前彈窗與備註內容，請手動複製脫敏診斷資訊後貼上至 Issue 中。"
     },
     "landing": {
-      "openProjectsTree": "瀏覽專案樹"
+      "openProjectsTree": "瀏覽專案樹",
+      "folderWorkspace": "資料夾工作區",
+      "gitWorkspace": "工作區",
+      "recentWorkspaces": "最近工作區"
+    },
+    "blueprints": {
+      "appliedRolesOnly": "已建立 {{bots}} 位起步員工（{{unit}}皆已存在）。",
+      "appliedWithRoles": "已部署 {{depts}} 個{{unit}}並建立 {{bots}} 位起步員工。",
+      "botsDisabledError": "目前主機未啟用 AI 員工功能。",
+      "confirmDeploy": "立即部署",
+      "deployDialogDesc": "冪等補齊缺失的部門、職責章程與起步 MEMORY.md，絕不覆蓋現有架構與編輯內容。",
+      "deployDialogTitle": "部署「{{name}}」",
+      "includeRolesHint": "可選項。自動寫入 SOUL.md 職務章程，不傳送開場白（零 Token 消耗），並自動略過已存在的同名或同職員工。",
+      "includeRolesLabel": "同時建立起步員工職務（使用預設代理程式）",
+      "roleExists": "已存在",
+      "roles": {
+        "labExp": {
+          "does": "執行受控消融實驗，並將真實評測指標發布至即時簡報卡片。",
+          "name": "實驗工程師",
+          "purpose": "撰寫可重現的訓練與評測腳本，精確記錄隨機種子與資料切分。",
+          "reports": "向研究負責人提交已驗證的實驗結果表。",
+          "title": "可重現性專員"
+        },
+        "labLead": {
+          "does": "嚴格區分待驗證假設與已驗證消融結論，把控論文結構與節奏。",
+          "name": "研究負責人",
+          "purpose": "守住科研嚴謹度、實驗優先順序與審查門檻。",
+          "reports": "每週產出科研進展復盤週報。",
+          "title": "首席研究協調人"
+        },
+        "labLit": {
+          "does": "整理基線方法、擷取結構化筆記，並標註引文或論斷不一致處。",
+          "name": "文獻調研員",
+          "purpose": "檢索相關論文，並對照原始出處核驗參考文獻中繼資料。",
+          "reports": "沉澱共享記憶更新與文獻綜述簡報。",
+          "title": "引文與綜述分析師"
+        },
+        "mediaChief": {
+          "does": "派發選題、審核腳本，並向創辦人彙總各管道核心資料。",
+          "name": "主編幕僚長",
+          "purpose": "統籌每週重點內容排程、品牌語調與終審把關。",
+          "reports": "在簡報卡片與私訊中提交每週內容總結。",
+          "title": "成長與內容負責人"
+        },
+        "mediaOps": {
+          "does": "依平台調性改寫發布稿件，並提煉高價值讀者回饋。",
+          "name": "社群營運專員",
+          "purpose": "負責多平台排程發布、串聯貼文與留言區互動跟進。",
+          "reports": "每日在內容成長頻道同步發布進展。",
+          "title": "分發營運協調員"
+        },
+        "mediaWriter": {
+          "does": "交付可直接審核的大綱、A/B 開頭鉤子與配圖腳本說明。",
+          "name": "選題與腳本寫手",
+          "purpose": "追蹤熱門趨勢，撰寫凝練標題與腳本，並逐條核實事實依據。",
+          "reports": "將完成稿件提交給主編幕僚長審核。",
+          "title": "內容企劃與編輯"
+        },
+        "studioBuilder": {
+          "does": "交付聚焦的 UI/API 變更，並執行針對性的 lint 與型別檢查。",
+          "name": "產品研發工程師",
+          "purpose": "遵循設計系統權杖，以最小變更實作強型別功能。",
+          "reports": "每次委派交付時附帶實際驗證輸出。",
+          "title": "全端工程師"
+        },
+        "studioChief": {
+          "does": "分揀需求、拆解並委派小範圍變更，對高風險遷移及時升級審批。",
+          "name": "工程幕僚長",
+          "purpose": "保持主分支隨時可發布，拆解技術方案並協同研發與測試驗證。",
+          "reports": "輸出每日晨報卡片與異常升級提醒。",
+          "title": "工程幕僚長"
+        },
+        "studioQa": {
+          "does": "執行定向重現、不變量測試與發布就緒核驗。",
+          "name": "品質驗證工程師",
+          "purpose": "審查程式碼差異，排查回歸風險、邊界條件與跨平台缺陷。",
+          "reports": "每次發布前升級彙總 P0/P1 問題清單。",
+          "title": "發布品質工程師"
+        }
+      }
+    },
+    "cards": {
+      "dragHandleAria": "調整卡片順序（拖曳或按 Alt+方向鍵）",
+      "dragHandleTitle": "拖曳排序（支援 Alt+方向鍵）",
+      "moveEarlier": "前移",
+      "moveLater": "後移",
+      "pinnedHeading": "已釘選（{{count}}）",
+      "pinnedSectionAria": "已釘選卡片",
+      "regularHeading": "簡報卡片（{{count}}）",
+      "regularSectionAria": "簡報卡片",
+      "reorderDisabled": "篩選啟用時暫不支援拖曳排序",
+      "reorderFailed": "儲存卡片順序失敗。",
+      "reorderFiltered": "請先清除搜尋或標籤篩選再排序",
+      "reorderOffline": "主機已離線",
+      "resetOrder": "重設預設排序",
+      "savingOrder": "正在儲存排序…"
+    },
+    "digest": {
+      "askChiefBtn": "請幕僚長解讀",
+      "askChiefFailed": "準備幕僚長解讀草稿失敗。",
+      "askChiefHint": "在幕僚長私訊中預填此真實彙總摘要作為草稿（手動確認後再傳送）",
+      "askChiefNoChief": "請先在組織架構中任命幕僚長",
+      "chiefPromptLead": "請解讀以下依據真實執行資料彙總的營運簡報，並提出具體可執行的下一步建議：",
+      "colEventType": "事件類型",
+      "colSubject": "摘要對象",
+      "colTime": "時間 (UTC)",
+      "dailyTitle": "每日營運晨報",
+      "dailyWindow": "近 24 小時",
+      "emptyWindowNote": "目前統計視窗內尚無執行記錄。在產生真實委派、事件或模型呼叫前，各項指標將維持為 0。",
+      "eventsTruncatedNote": "註：本次統計依據主機最近 {{limit}} 筆事件；視窗內更早的事件未計入。",
+      "failuresTableTitle": "近期異常事件 Top 3",
+      "finopsEstimated": "估算費用",
+      "finopsFailovers": "容錯切換",
+      "finopsMeasured": "實測費用",
+      "finopsQuota": "訂閱配額權重",
+      "generateDaily": "產生晨報（24h）",
+      "generateFailed": "產生營運簡報失敗。",
+      "generateMenu": "晨報 / 週報",
+      "generateWeekly": "產生週報（7d）",
+      "generatedDailyToast": "每日營運晨報已更新（零 Token 彙整）。",
+      "generatedWeeklyToast": "每週營運復盤已更新（零 Token 彙整）。",
+      "menuHeading": "零 Token 即時彙整",
+      "metricApprovals": "待創辦人審批",
+      "metricApprovalsClear": "已清空",
+      "metricApprovalsPending": "待確認",
+      "metricDelegations": "已完成委派",
+      "metricDelegationsActive": "{{active}} 進行中",
+      "metricDelegationsStalled": "{{active}} 進行中 · {{stalled}} 逾時",
+      "metricEvents": "視窗內事件數",
+      "metricEventsClean": "0 異常",
+      "metricEventsFailures": "{{count}} 異常",
+      "metricFinopsCalls": "模型呼叫次數",
+      "metricRules": "啟用連動規則",
+      "metricRulesBroken": "{{count}} 已熔斷",
+      "metricRulesHealthy": "運作正常",
+      "metricTeam": "在崗 AI 員工",
+      "metricTeamPaused": "{{count}} 已暫停",
+      "metricTeamReady": "全員就緒",
+      "pinGenerated": "產生後自動釘選",
+      "refreshSnapshot": "重新整理資料",
+      "routineCategory": "公司營運節律",
+      "routineDailyDesc": "彙總過去 24 小時的委派交付、異常事件、待審批提案與模型用量。",
+      "routineDailyName": "每日營運晨報",
+      "routineDailyPrompt": "請依據過去 24 小時的真實委派記錄、待審批提案、事件流異常與模型帳本用量彙總每日營運晨報，並更新共享簡報卡片 pelago-digest-daily。無資料項請維持為 0，切勿編造數字。",
+      "routineWeeklyDesc": "復盤過去 7 天的團隊交付、異常趨勢與模型 FinOps 成本結構。",
+      "routineWeeklyName": "每週營運復盤",
+      "routineWeeklyPrompt": "請依據過去 7 天的真實委派記錄、審批處理、事件異常與模型 FinOps 指標產生每週營運復盤，並更新共享簡報卡片 pelago-digest-weekly。無資料項請維持為 0，切勿編造數字。",
+      "scheduleDaily": "設為每日例程",
+      "scheduleWeekly": "設為每週例程",
+      "subtitlePrefix": "快照時間",
+      "weeklyTitle": "每週營運復盤",
+      "weeklyWindow": "近 7 天"
+    },
+    "snapshot": {
+      "chooseImportBtn": "匯入 .pelago.json…",
+      "confirmImportBtn": "確認套用快照",
+      "crossHostRulesHint": "有 {{count}} 條事件規則引用了特定員工或例程 ID，跨主機匯入後請重新繫結目標對象。",
+      "dialogDesc": "僅創辦人可用的匯出/匯入工具，涵蓋組織架構、治理策略、模型覆蓋、共享 SOUL/MEMORY 與事件規則。下載前自動掃描並遮蔽敏感資訊、Webhook 權杖與本機路徑。",
+      "dialogTitle": "遮蔽敏感資訊的公司快照（.pelago.json）",
+      "diffCompanyPolicy": "公司路由策略",
+      "diffDefaults": "共享預設設定",
+      "diffDepts": "部門架構",
+      "diffGovernance": "治理與稱謂設定",
+      "diffOverrides": "{{count}} 筆模型覆蓋",
+      "diffRules": "事件連動規則",
+      "exportBtn": "匯出快照",
+      "exportFailed": "匯出公司快照失敗。",
+      "exportedRedactedToast": "已匯出遮蔽敏感資訊後的 .pelago.json 快照。",
+      "exportedToast": "已匯出乾淨的 .pelago.json 快照。",
+      "fileTooLarge": "快照檔案超出 2 MB 大小上限。",
+      "importFailed": "匯入公司快照失敗。",
+      "importModeAria": "快照匯入模式",
+      "importedToast": "快照匯入完成（{{depts}} 個部門、{{rules}} 條規則、{{facts}} 筆共享記憶）。",
+      "includeShellRules": "包含 {{count}} 條本機 Shell 命令規則（基於安全預設略過）",
+      "incomingSecretsWarn": "警告：待匯入檔案包含 {{count}} 處疑似敏感金鑰片段，請核對後再匯入。",
+      "keywords": {
+        "backup": "備份",
+        "export": "匯出",
+        "import": "匯入",
+        "pelagoJson": ".pelago.json",
+        "snapshot": "快照"
+      },
+      "modeMerge": "合併（僅補缺）",
+      "modeReplace": "覆蓋（取代現有）",
+      "moreFindings": "另有 {{count}} 處命中項也將一併遮蔽敏感資訊",
+      "openBtn": "匯出 / 匯入",
+      "previewFailed": "計算快照差異預覽失敗。",
+      "redactAndExportBtn": "一鍵遮蔽並匯出",
+      "secretsBlockedDesc": "偵測到 API 金鑰、Webhook 權杖、Bearer Token、私鑰、含憑證 URL 或本機使用者目錄路徑。請遮蔽敏感資訊後下載或取消匯出。",
+      "secretsBlockedTitle": "匯出已暫停：偵測到 {{count}} 處敏感片段",
+      "sectionDesc": "匯出或匯入部門架構、治理策略、模型覆蓋、共享 SOUL/MEMORY 與事件規則（零金鑰、零聊天隱私）。",
+      "sectionDescLocal": "匯出或匯入本機主機的部門架構、治理策略、模型覆蓋、共享 SOUL/MEMORY 與事件規則（零金鑰）。",
+      "sectionTitle": "遮蔽敏感資訊的公司快照（.pelago.json）",
+      "settingsGroupDesc": "備份或遷移本機已遮蔽敏感資訊的 Pelago 公司設定（.pelago.json），不含金鑰、權杖或私訊記錄。遠端伺服器請前往「組織架構 → 治理」操作。",
+      "settingsGroupTitle": "公司快照",
+      "skippedLegacyRulesToast": "匯出時已略過 {{count}} 條不相容的舊版事件規則。"
     }
   },
   "crashReport": {
@@ -2819,6 +3343,73 @@
     "codexSharedSettingsNotice": {
       "title": "Pelago 中的 Codex 現已使用 ~/.codex",
       "description": "Codex 可能會再次要求信任資料夾或核准命令，請重新新增僅在 Pelago 中設定過的 MCP 伺服器。"
+    },
+    "codexTerminalServerIsolationNotice": {
+      "title": "Pelago 現在執行 Codex 時不再使用其共享伺服器"
+    },
+    "codexSharedServerBanner": {
+      "openedBeforeUpdateBody": "這個終端機是在 Pelago 開始為每個 Codex 提供自己的伺服器之前開啟的。",
+      "dialogSummary": "關閉 Codex 伺服器共用，在 Pelago 以外也會生效。",
+      "alsoStop": "同時停止執行中的伺服器（會關閉所有使用它的 Codex 工作階段，包括 Pelago 以外的）"
+    },
+    "claudeOldTerminalBanner": {
+      "title": "此終端機是在 Pelago 的 Claude 帳戶更新之前開啟的，因此這裡的 claude 使用系統預設的登入資訊。",
+      "dialogDescription": "Pelago 現在將每個 Claude 帳戶儲存在各自的資料夾中，新終端機中的 claude 會使用你選擇的帳戶。"
+    },
+    "newerDaemonBanner": {
+      "title": "此終端機是在較新版本的 Pelago 中開啟的"
+    },
+    "severedDaemonBanner": {
+      "unverifiable": "Pelago 無法驗證終端機服務行程，因此未停止任何行程。",
+      "body": "此電腦上的終端機服務是從一個已不再掛載的 AppImage 啟動的。它仍在執行 {{sessions}}，但隨時可能當機。在你重新啟動它之前，Pelago 結束時不會保留新終端機。"
+    },
+    "claudeDiffPanelNotice": {
+      "title": "終端機較寬時，Claude Code 可在聊天旁開啟自己的差異面板。此面板屬於 Claude，並非 Pelago。"
+    },
+    "claudeThemeSyncOffer": {
+      "title": "要讓 Claude Code 配合你的 Pelago 主題嗎？",
+      "description": "這台電腦上的 Claude Code 會使用你的終端機顏色並跟隨主題變更，包括在 Pelago 之外。你可以在「設定」中變更此項。",
+      "acceptedDescription": "這台電腦上新的 Claude Code 工作階段會使用你的 Pelago 主題。"
     }
+  },
+  "notifications": {
+    "test": {
+      "title": "Pelago 通知已開啟",
+      "body": "這是來自 Pelago 的測試通知。"
+    },
+    "permissionProbe": {
+      "body": "代理程式完成工作或終端機有待處理的狀況時，Pelago 會發出提醒。"
+    },
+    "startupRegistration": {
+      "title": "Pelago 已準備好傳送通知",
+      "body": "允許通知後，Pelago 就能在代理程式完成工作或終端機有待處理的狀況時發出提醒。"
+    }
+  },
+  "sessionHistory": {
+    "settings": {
+      "remoteServers": "Pelago 遠端伺服器"
+    }
+  },
+  "runtime": {
+    "remoteServerPairingErrors": {
+      "selfPairingCode": "此配對碼是給目前這個 Pelago 用的。請改在另一臺電腦上產生配對碼。",
+      "managedDeployment": "Pelago 會在 SSH 主機上為你執行此伺服器；無法在此取代或移除其配對。若要停用，請執行 `orca environment stop --environment <name> --yes`，或使用設定 > SSH 主機上的 Pelago；若主機已不存在，請執行 `orca environment forget --environment <name> --yes`。",
+      "wslHostDeployment": "Pelago 會在 WSL 發行版中為你執行此伺服器；無法在此取代或移除其配對。請在 Pelago 中移除該 WSL 主機，或執行 `orca environment forget --environment <name> --yes`，在不連線至其發行版的情況下將其移除。",
+      "sshAccessChangePending": "此伺服器的 SSH 存取變更未完成。取代配對或移除此伺服器前，請在設定 > 遠端 Pelago 伺服器 > 已配對伺服器的 SSH 存取中重試或取消變更。",
+      "sshAccessLinked": "取代配對或移除此伺服器前，請在設定 > 遠端 Pelago 伺服器 > 已配對伺服器的 SSH 存取中解除此伺服器的 SSH 存取連結。",
+      "alreadyPairedWslHost": "此伺服器已配對為「{{name}}」。Pelago 將其作為 WSL 主機管理，因此無法在此取代其配對。",
+      "alreadyPairedManagedDeployment": "此伺服器已配對為「{{name}}」。Pelago 會在 SSH 主機上為你執行此伺服器；無法在此取代或移除其配對。若要停用，請執行 `orca environment stop --environment <name> --yes`，或使用設定 > SSH 主機上的 Pelago；若主機已不存在，請執行 `orca environment forget --environment <name> --yes`。",
+      "alreadyPairedSshAccessChangePending": "此伺服器已配對為「{{name}}」。此伺服器的 SSH 存取變更未完成。取代配對或移除此伺服器前，請在設定 > 遠端 Pelago 伺服器 > 已配對伺服器的 SSH 存取中重試或取消變更。",
+      "alreadyPairedSshAccessLinked": "此伺服器已配對為「{{name}}」。取代配對或移除此伺服器前，請在設定 > 遠端 Pelago 伺服器 > 已配對伺服器的 SSH 存取中解除此伺服器的 SSH 存取連結。",
+      "alreadyPairedAddAgain": "此伺服器已配對為「{{name}}」。若要更新其連線，請在設定 > 遠端 Pelago 伺服器中重新新增。",
+      "alreadyPairedUnreadable": "此伺服器已配對為「{{name}}」，但此版本的 Pelago 無法讀取其已儲存的設定。",
+      "idNeedsNewerOrca": "具有此 ID 的伺服器已存在，其格式需要較新版本的 Pelago。",
+      "hostSaveFailed": "Pelago 已驗證主機，但無法儲存。請檢查本機設定儲存區後再試一次。",
+      "repairSaveFailed": "Pelago 已驗證伺服器，但無法儲存新的配對。請檢查本機設定儲存區後再試一次。"
+    }
+  },
+  "wslDistroHold": {
+    "terminalStopped": "WSL 發行版 {{distro}} 已停止，因此 Pelago 沒有啟動此終端機。請啟動該發行版後重試。",
+    "terminalUnverifiable": "Pelago 無法確認 WSL 發行版 {{distro}} 是否正在執行，因此沒有啟動此終端機。請啟動該發行版後重試。"
   }
 }

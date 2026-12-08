@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { Info, Loader2, RotateCw } from 'lucide-react'
+import { FileJson, Info, Loader2, RotateCw } from 'lucide-react'
 import { isOrcaAccountSelfDeleteAvailable } from '../../../../../shared/orca-profiles/account-deletion'
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
@@ -17,6 +17,9 @@ import { SettingsGroup } from '../section-layout/SettingsGroup'
 import { matchesSettingsSearch } from '../search/settings-search'
 import { useAppStore } from '../../../store/index'
 import { OrcaUninstallSection } from './uninstall/OrcaUninstallSection'
+import { PelagoCompanySnapshotDialog } from '@/components/pelago-org/PelagoCompanySnapshotDialog'
+import { ownBotHost } from '@/lib/bot-hosts'
+import { emitBotsChangedWindowEvent } from '@/lib/bots-changed-window-event'
 import { DeleteAccountSection } from './account-deletion/DeleteAccountSection'
 
 type AdvancedPaneProps = {
@@ -33,6 +36,7 @@ export function AdvancedPane({ settings, updateSettings }: AdvancedPaneProps): R
   const mountedRef = useMountedRef()
   const http1CompatibilityInitialRef = useRef(Boolean(settings.electronHttp1CompatibilityMode))
   const [http1CompatibilityRelaunching, setHttp1CompatibilityRelaunching] = useState(false)
+  const [snapshotOpen, setSnapshotOpen] = useState(false)
   const http1CompatibilityEnabled = Boolean(settings.electronHttp1CompatibilityMode)
   const http1CompatibilityRestartRequired =
     http1CompatibilityEnabled !== http1CompatibilityInitialRef.current
@@ -139,6 +143,43 @@ export function AdvancedPane({ settings, updateSettings }: AdvancedPaneProps): R
           ) : null}
         </SearchableSetting>
       </SettingsGroup>
+
+      <SettingsGroup
+        title={t('pelago.snapshot.settingsGroupTitle', 'Company Snapshot')}
+        description={t(
+          'pelago.snapshot.settingsGroupDesc',
+          'Back up or migrate redacted local host company configurations (.pelago.json) without keys, tokens, or private chat history. For remote servers, open Org Chart → Governance.'
+        )}
+      >
+        <SearchableSetting {...getAdvancedSearchEntry().companySnapshot}>
+          <div
+            data-settings-row=""
+            className="flex flex-wrap items-center justify-between gap-4 py-2"
+          >
+            <div className="min-w-0 space-y-0.5">
+              <div className="text-sm font-medium text-foreground">
+                {t('pelago.snapshot.sectionTitle', 'Redacted Company Snapshot (.pelago.json)')}
+              </div>
+              <p className="text-xs text-muted-foreground">
+                {t(
+                  'pelago.snapshot.sectionDescLocal',
+                  'Export or import local host departments, governance, model overrides, shared SOUL/MEMORY, and event rules without secrets.'
+                )}
+              </p>
+            </div>
+            <Button type="button" size="sm" variant="outline" onClick={() => setSnapshotOpen(true)}>
+              <FileJson className="size-3.5" aria-hidden />
+              <span>{t('pelago.snapshot.openBtn', 'Export / Import')}</span>
+            </Button>
+          </div>
+        </SearchableSetting>
+      </SettingsGroup>
+      <PelagoCompanySnapshotDialog
+        open={snapshotOpen}
+        target={ownBotHost().target}
+        onOpenChange={setSnapshotOpen}
+        onImported={() => emitBotsChangedWindowEvent(ownBotHost().hostId)}
+      />
 
       <SettingsGroup
         title={t('auto.components.settings.AdvancedPane.network', 'Network')}

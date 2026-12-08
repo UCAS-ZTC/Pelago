@@ -151,7 +151,7 @@ export function PelagoModelImportConfirmDialog({
         }
       }}
     >
-      <DialogContent className="sm:max-w-sm">
+      <DialogContent size="confirm" busy={busy}>
         <DialogHeader>
           <DialogTitle>
             {t('ztc.modelRegistry.importDialog.title', 'Import model overrides')}
@@ -207,7 +207,7 @@ export function PelagoModelResetConfirmDialog({
         }
       }}
     >
-      <DialogContent className="sm:max-w-sm">
+      <DialogContent size="confirm" busy={busy}>
         <DialogHeader>
           <DialogTitle>
             {t('ztc.modelRegistry.resetDialog.title', 'Reset all model overrides?')}

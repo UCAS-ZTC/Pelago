@@ -20,17 +20,25 @@ import { useStatusBarMenuFocusHandoff } from '../usage/ProviderDetailsMenu'
 import { CLOSE_ALL_CONTEXT_MENUS_EVENT } from '@/lib/overlay-interaction/close-all-context-menus'
 import {
   getUsageOwnerHostScope,
-  useOwnerUsageRateLimits
+  useOwnerUsageRateLimits,
+  type OwnerUsageRateLimits
 } from '../usage/use-owner-usage-rate-limits'
 import { isOwnerNotSetUpPlaceholder } from '../usage/owner-usage-rate-limits'
 import { useTranslate } from '@/i18n/use-translate'
 
 export function useStatusBarController(floatingTerminalOpen: boolean) {
-  const t = useTranslate()
-  const floatingTerminalShortcut = useFloatingWorkspaceShortcutLabel('floatingTerminal.toggle')
   const localRateLimits = useAppStore((s) => s.rateLimits)
   // Why: with a remote account owner the agents run there, so its usage is the one to show.
   const ownerUsage = useOwnerUsageRateLimits(localRateLimits)
+  return useStatusBarControllerWithOwner(floatingTerminalOpen, ownerUsage)
+}
+
+export function useStatusBarControllerWithOwner(
+  floatingTerminalOpen: boolean,
+  ownerUsage: OwnerUsageRateLimits
+) {
+  const t = useTranslate()
+  const floatingTerminalShortcut = useFloatingWorkspaceShortcutLabel('floatingTerminal.toggle')
   const { rateLimits, remoteOwner, refreshRemote } = ownerUsage
   const remoteOwned = remoteOwner !== null
   const settings = useAppStore((s) => s.settings)
@@ -233,8 +241,10 @@ export function useStatusBarController(floatingTerminalOpen: boolean) {
     })
     openSettingsPage()
   }
+  // Desktop manages WSL-via-orcad Claude rosters locally, so only non-WSL remote owners redirect sign-in to Settings.
   const canSignInFromUsageRow = (provider: ProviderRateLimits['provider']): boolean =>
-    hostScope !== null && usageRowSignInOpensSettings(provider, settings)
+    hostScope !== null &&
+    usageRowSignInOpensSettings(provider, settings, remoteOwner !== null && !remoteOwner.wslDistro)
   const handleUsageMenuOpenChange = (nextOpen: boolean): void => {
     if (nextOpen) {
       usageMenuFocusHandoff.reset()

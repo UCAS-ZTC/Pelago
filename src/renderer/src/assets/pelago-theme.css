@@ -701,6 +701,90 @@
   background-color: color-mix(in srgb, var(--card) 93%, transparent);
 }
 
+/* Keep right-edge Sheet drawers and their close button clear of fixed Windows/Linux OS caption buttons (z-index: 9999). */
+[data-slot='sheet-content'][data-side='right'] {
+  padding-top: var(--window-controls-height, 0px);
+}
+
+[data-slot='sheet-content'][data-side='right'] > [data-slot='sheet-close'] {
+  top: calc(var(--window-controls-height, 0px) + 1rem);
+}
+
+/* Calibrate dark floating surface elevation & input contrast on non-classic themes (e.g. Nebula Aura Midnight/Dark where --popover sits darker than --card). */
+:root.dark:not([data-pelago-theme='classic'])
+  :is(
+    [data-slot='popover-content']:not(.bg-foreground):not(.bg-floating-surface),
+    [data-slot='dropdown-menu-content'],
+    [data-slot='dropdown-menu-sub-content'],
+    [data-slot='context-menu-content'],
+    [data-slot='context-menu-sub-content']
+  ):not([data-native-chat-scheme='light'] *) {
+  background-color: color-mix(in srgb, var(--card) 93%, var(--foreground) 7%);
+  border-color: color-mix(in srgb, var(--border) 78%, var(--foreground) 22%);
+}
+
+:root.dark:not([data-pelago-theme='classic']):not([data-reduce-effects])
+  :is(
+    [data-slot='popover-content'].bg-floating-surface,
+    [data-slot='select-content'],
+    [data-slot='hover-card-content']
+  ):not([data-native-chat-scheme='light'] *) {
+  background-color: color-mix(
+    in srgb,
+    color-mix(in srgb, var(--card) 93%, var(--foreground) 7%) 90%,
+    transparent
+  );
+  border-color: color-mix(in srgb, var(--border) 78%, var(--foreground) 22%);
+}
+
+:root.dark:not([data-pelago-theme='classic'])[data-reduce-effects]
+  :is(
+    [data-slot='popover-content'].bg-floating-surface,
+    [data-slot='select-content'],
+    [data-slot='hover-card-content']
+  ):not([data-native-chat-scheme='light'] *) {
+  background-color: color-mix(in srgb, var(--card) 93%, var(--foreground) 7%);
+  border-color: color-mix(in srgb, var(--border) 78%, var(--foreground) 22%);
+}
+
+:root.dark:not([data-pelago-theme='classic']):not([data-reduce-effects]):is(
+    [data-window-material],
+    [data-theme-background]
+  )
+  :is(
+    [data-slot='popover-content']:not(.bg-foreground),
+    [data-slot='select-content'],
+    [data-slot='dropdown-menu-content'],
+    [data-slot='dropdown-menu-sub-content'],
+    [data-slot='context-menu-content'],
+    [data-slot='context-menu-sub-content'],
+    [data-slot='hover-card-content']
+  ):not([data-native-chat-scheme='light'] *) {
+  background-color: color-mix(
+    in srgb,
+    color-mix(in srgb, var(--card) 93%, var(--foreground) 7%) 86%,
+    transparent
+  );
+}
+
+:root.dark:not([data-pelago-theme='classic'])
+  [data-slot='popover-content']:not(.bg-foreground)
+  .fill-popover {
+  fill: color-mix(in srgb, var(--card) 93%, var(--foreground) 7%);
+}
+
+:root.dark:not([data-pelago-theme='classic'])
+  :is(
+    [data-slot='popover-content'],
+    [data-slot='dropdown-menu-content'],
+    [data-slot='dropdown-menu-sub-content']
+  ):not([data-native-chat-scheme='light'] *)
+  :is(input, textarea, [data-slot='select-trigger']):not([aria-invalid='true']):not(
+    .border-destructive
+  ):not(:focus-visible):not(:focus):not(.border-0) {
+  border-color: color-mix(in srgb, var(--input) 72%, var(--foreground) 28%);
+}
+
 /* Preserve transparency when OS window materials or custom background images are active (keep narrow drawer opaque). */
 :root:is([data-window-material], [data-theme-background]) [data-pelago-status-bar='dock'],
 :root:is([data-window-material], [data-theme-background]) [data-pelago-shell='company-desk'],

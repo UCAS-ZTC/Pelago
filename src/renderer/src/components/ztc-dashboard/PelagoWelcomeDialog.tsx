@@ -252,6 +252,8 @@ export function PelagoWelcomeDialog({
       }}
     >
       <DialogContent
+        size="form"
+        showCloseButton
         scrollable
         busy={actions.busy}
         data-pelago-welcome-wizard=""

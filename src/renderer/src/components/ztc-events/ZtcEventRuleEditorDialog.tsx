@@ -2,7 +2,13 @@
 import { useEffect, useState } from 'react'
 import { Plus, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle
+} from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { useTranslate } from '@/i18n/use-translate'
 import { useBots } from '@/lib/bot-catalog'
@@ -36,6 +42,8 @@ function ZtcEventRuleEditorForm({
   cards,
   automations,
   target,
+  saving,
+  onSavingChange,
   onClose,
   onSaved
 }: {
@@ -44,6 +52,8 @@ function ZtcEventRuleEditorForm({
   cards: readonly ZtcCardRecord[]
   automations: readonly Automation[]
   target?: ZtcEventsRpcTarget
+  saving: boolean
+  onSavingChange: (next: boolean) => void
   onClose: () => void
   onSaved: () => void
 }): React.JSX.Element {
@@ -58,7 +68,6 @@ function ZtcEventRuleEditorForm({
       (editing.matchMode !== 'all' || editing.maxDepth !== 6 || editing.cooldownMs > 0)
   )
   const [customTopic, setCustomTopic] = useState('')
-  const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const presets = buildZtcEventPresets(firstBotId, t)
@@ -100,7 +109,7 @@ function ZtcEventRuleEditorForm({
       setError(t('ztc.events.editor.nameRequired', 'Rule name is required.'))
       return
     }
-    setSaving(true)
+    onSavingChange(true)
     setError(null)
     await runWithFinally(
       async () => {
@@ -128,7 +137,7 @@ function ZtcEventRuleEditorForm({
           )
         }
       },
-      () => setSaving(false)
+      () => onSavingChange(false)
     )
   }
 
@@ -230,7 +239,7 @@ function ZtcEventRuleEditorForm({
               'Custom topic or wildcard (e.g. deploy.*)'
             )}
           />
-          <Button size="xs" variant="outline" onClick={addCustomTopic}>
+          <Button type="button" size="toolbar" variant="outline" onClick={addCustomTopic}>
             {t('ztc.events.editor.addTopic', 'Add Topic')}
           </Button>
         </div>
@@ -289,16 +298,16 @@ function ZtcEventRuleEditorForm({
         </div>
       ) : null}
 
-      <div className="flex justify-end gap-2 pt-2">
-        <Button size="sm" variant="outline" onClick={onClose}>
+      <DialogFooter>
+        <Button type="button" size="sm" variant="ghost" disabled={saving} onClick={onClose}>
           {t('ztc.events.editor.cancel', 'Cancel')}
         </Button>
-        <Button size="sm" disabled={saving} onClick={() => void handleSave()}>
+        <Button type="button" size="sm" disabled={saving} onClick={() => void handleSave()}>
           {saving
             ? t('ztc.events.editor.saving', 'Saving…')
             : t('ztc.events.editor.save', 'Save Rule')}
         </Button>
-      </div>
+      </DialogFooter>
     </div>
   )
 }
@@ -323,6 +332,7 @@ export function ZtcEventRuleEditorDialog({
   const bots = hostBots ?? fallbackBots
   const [cards, setCards] = useState<ZtcCardRecord[]>([])
   const [automations, setAutomations] = useState<Automation[]>([])
+  const [saving, setSaving] = useState(false)
 
   useEffect(() => {
     if (!open) {
@@ -350,12 +360,19 @@ export function ZtcEventRuleEditorDialog({
     <Dialog
       open={open}
       onOpenChange={(nextOpen) => {
-        if (!nextOpen) {
+        if (!nextOpen && !saving) {
           onClose()
         }
       }}
     >
-      <DialogContent className="sm:max-w-2xl">
+      <DialogContent
+        size="form"
+        showCloseButton
+        scrollable
+        busy={saving}
+        aria-describedby={undefined}
+        className="sm:max-w-2xl"
+      >
         <DialogHeader>
           <DialogTitle>
             {editing
@@ -364,18 +381,18 @@ export function ZtcEventRuleEditorDialog({
           </DialogTitle>
         </DialogHeader>
         {open ? (
-          <div className="scrollbar-sleek max-h-[74vh] overflow-y-auto pr-1">
-            <ZtcEventRuleEditorForm
-              key={editing ? `${editing.id}:${editing.updatedAt}` : 'new'}
-              editing={editing}
-              bots={bots}
-              cards={cards}
-              automations={automations}
-              target={target}
-              onClose={onClose}
-              onSaved={onSaved}
-            />
-          </div>
+          <ZtcEventRuleEditorForm
+            key={editing ? `${editing.id}:${editing.updatedAt}` : 'new'}
+            editing={editing}
+            bots={bots}
+            cards={cards}
+            automations={automations}
+            target={target}
+            saving={saving}
+            onSavingChange={setSaving}
+            onClose={onClose}
+            onSaved={onSaved}
+          />
         ) : null}
       </DialogContent>
     </Dialog>

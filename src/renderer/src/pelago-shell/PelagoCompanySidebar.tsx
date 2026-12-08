@@ -17,6 +17,7 @@ import { useAppStore } from '@/store/index'
 import type { Bot } from '../../../shared/bot-types'
 import { isBotHome } from '../../../shared/bots/bot-homes'
 import type { BotGroup } from '../../../shared/bots/bot-group'
+import type { ExecutionHostId } from '../../../shared/execution-host/execution-host'
 import logo from '../../../../resources/logo.svg'
 import { PelagoCompanySidebarRail, type PelagoPrimaryNavItem } from './PelagoCompanySidebarRail'
 import { PelagoSidebarFooter } from './PelagoSidebarFooter'
@@ -54,7 +55,7 @@ export function PelagoCompanySidebar({
   onOpenWhatsNew,
   onOpenFeedback
 }: {
-  hostId: string
+  hostId: ExecutionHostId
   bots: readonly Bot[]
   groups: readonly BotGroup[]
   deptNameById?: ReadonlyMap<string, string>
@@ -171,6 +172,8 @@ export function PelagoCompanySidebar({
   if (mode === 'rail' && !inDrawer) {
     return (
       <PelagoCompanySidebarRail
+        hostId={hostId}
+        appVersion={appVersion}
         primaryItems={primaryItems}
         bots={flatSortedBots}
         groups={groups}
@@ -381,6 +384,7 @@ export function PelagoCompanySidebar({
       </div>
 
       <PelagoSidebarFooter
+        hostId={hostId}
         activeView={activeView}
         appVersion={appVersion}
         statusBarRendered={statusBarRendered}

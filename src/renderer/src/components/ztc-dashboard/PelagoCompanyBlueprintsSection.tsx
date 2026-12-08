@@ -2,14 +2,18 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Building2, Check, Code2, FlaskConical, GitBranch, Loader2, Megaphone } from 'lucide-react'
 import { toast } from 'sonner'
+import { botErrorMessage } from '@/components/bots/bot-presentation'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { runWithFinally } from '@/lib/run-with-finally'
+import type { Bot } from '../../../../shared/bot-types'
+import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import type { PelagoDepartmentRecord } from '../../../../shared/ztc-bots/pelago-department-schema'
 import type { PelagoOrgRpcTarget } from '../pelago-org/pelago-org-client'
 import { departmentAccentBarClass, usePelagoOrgTerminology } from '../pelago-org/pelago-org-display'
+import { PelagoBlueprintDeployDialog } from './PelagoBlueprintDeployDialog'
 import {
   applyPelagoCompanyBlueprint,
   countBlueprintDeployedUnits
@@ -19,6 +23,16 @@ import {
   type PelagoCompanyBlueprint,
   type PelagoCompanyBlueprintId
 } from './pelago-company-blueprints'
+
+const EMPTY_BOTS: readonly Bot[] = []
+const activeDeployByHost = new Map<string, PelagoCompanyBlueprintId>()
+const activeDeployListeners = new Set<() => void>()
+
+function notifyActiveDeploys(): void {
+  for (const listener of activeDeployListeners) {
+    listener()
+  }
+}
 
 function blueprintIcon(id: PelagoCompanyBlueprintId): React.JSX.Element {
   if (id === 'solo-media') {
@@ -33,14 +47,16 @@ function blueprintIcon(id: PelagoCompanyBlueprintId): React.JSX.Element {
 export function PelagoCompanyBlueprintsSection({
   hostId,
   target,
+  bots = EMPTY_BOTS,
   departments,
   orgReady,
   offline,
   onOrgChanged,
   onOpenOrgChart
 }: {
-  hostId: string
+  hostId: ExecutionHostId
   target: PelagoOrgRpcTarget
+  bots?: readonly Bot[]
   departments: readonly PelagoDepartmentRecord[]
   orgReady: boolean
   offline?: boolean
@@ -49,8 +65,18 @@ export function PelagoCompanyBlueprintsSection({
 }): React.JSX.Element {
   const t = useTranslate()
   const terms = usePelagoOrgTerminology(undefined, hostId)
-  const [busyId, setBusyId] = useState<PelagoCompanyBlueprintId | null>(null)
-  const busyLockRef = useRef(false)
+  const [busyId, setBusyId] = useState<PelagoCompanyBlueprintId | null>(
+    () => activeDeployByHost.get(hostId) ?? null
+  )
+  const [confirmBp, setConfirmBp] = useState<PelagoCompanyBlueprint | null>(null)
+  const [includeStarterRoles, setIncludeStarterRoles] = useState(false)
+  const [prevHostId, setPrevHostId] = useState(hostId)
+  if (prevHostId !== hostId) {
+    setPrevHostId(hostId)
+    setBusyId(activeDeployByHost.get(hostId) ?? null)
+    setConfirmBp(null)
+    setIncludeStarterRoles(false)
+  }
   const hostIdRef = useRef(hostId)
   const mountedRef = useRef(true)
 
@@ -59,49 +85,77 @@ export function PelagoCompanyBlueprintsSection({
   }, [hostId])
   useEffect(() => {
     mountedRef.current = true
+    const sync = (): void => {
+      if (mountedRef.current) {
+        setBusyId(activeDeployByHost.get(hostIdRef.current) ?? null)
+      }
+    }
+    activeDeployListeners.add(sync)
     return () => {
       mountedRef.current = false
+      activeDeployListeners.delete(sync)
     }
   }, [])
 
-  const handleDeploy = async (bp: PelagoCompanyBlueprint) => {
-    if (busyLockRef.current || !orgReady || offline) {
+  const handleDeploy = async (bp: PelagoCompanyBlueprint, createStarterRoles: boolean) => {
+    const startedHost = hostId
+    if (activeDeployByHost.has(startedHost) || !orgReady || offline) {
       return
     }
-    busyLockRef.current = true
-    const startedHost = hostId
-    const isSameHost = () => hostIdRef.current === startedHost
-    setBusyId(bp.id)
+    activeDeployByHost.set(startedHost, bp.id)
+    notifyActiveDeploys()
+    const isSameHost = () => mountedRef.current && hostIdRef.current === startedHost
     await runWithFinally(
       async () => {
         try {
-          const { createdCount, skippedCount } = await applyPelagoCompanyBlueprint(
-            bp,
-            target,
-            t,
-            isSameHost
-          )
-          if (!mountedRef.current || !isSameHost()) {
+          const { createdCount, skippedCount, createdBotsCount } =
+            await applyPelagoCompanyBlueprint(bp, target, t, isSameHost, {
+              createStarterRoles,
+              hostId: startedHost
+            })
+          if (!isSameHost()) {
             return
           }
-          if (createdCount > 0) {
+          setConfirmBp(null)
+          setIncludeStarterRoles(false)
+          if (createdCount > 0 || createdBotsCount > 0) {
             await onOrgChanged()
             toast.success(
-              skippedCount > 0
+              createdBotsCount > 0 && createdCount === 0
                 ? t(
-                    'ztc.blueprints.appliedPartial',
-                    'Created {{created}} {{unit}}(s) ({{skipped}} already existed).',
-                    { created: createdCount, skipped: skippedCount, unit: terms.departmentLabel }
+                    'pelago.blueprints.appliedRolesOnly',
+                    'Created {{bots}} starter employee(s) ({{unit}} already existed).',
+                    { bots: createdBotsCount, unit: terms.departmentLabel }
                   )
-                : t(
-                    'ztc.blueprints.appliedAll',
-                    'Deployed "{{name}}" ({{created}} {{unit}} created). Assign bots on the Org Chart.',
-                    {
-                      name: t(bp.titleKey, bp.titleFallback),
-                      created: createdCount,
-                      unit: terms.departmentLabel
-                    }
-                  )
+                : createdBotsCount > 0
+                  ? t(
+                      'pelago.blueprints.appliedWithRoles',
+                      'Deployed {{depts}} {{unit}}(s) and {{bots}} starter employee(s).',
+                      {
+                        depts: createdCount,
+                        bots: createdBotsCount,
+                        unit: terms.departmentLabel
+                      }
+                    )
+                  : skippedCount > 0
+                    ? t(
+                        'ztc.blueprints.appliedPartial',
+                        'Created {{created}} {{unit}}(s) ({{skipped}} already existed).',
+                        {
+                          created: createdCount,
+                          skipped: skippedCount,
+                          unit: terms.departmentLabel
+                        }
+                      )
+                    : t(
+                        'ztc.blueprints.appliedAll',
+                        'Deployed "{{name}}" ({{created}} {{unit}} created). Assign bots on the Org Chart.',
+                        {
+                          name: t(bp.titleKey, bp.titleFallback),
+                          created: createdCount,
+                          unit: terms.departmentLabel
+                        }
+                      )
             )
           } else {
             toast.success(
@@ -109,21 +163,18 @@ export function PelagoCompanyBlueprintsSection({
             )
           }
         } catch (err) {
-          if (mountedRef.current && isSameHost()) {
+          if (isSameHost()) {
             await onOrgChanged().catch(() => {})
             toast.error(
-              err instanceof Error
-                ? err.message
-                : t('ztc.blueprints.applyFailed', 'Failed to deploy company blueprint.')
+              botErrorMessage(err) ||
+                t('ztc.blueprints.applyFailed', 'Failed to deploy company blueprint.')
             )
           }
         }
       },
       () => {
-        busyLockRef.current = false
-        if (mountedRef.current && isSameHost()) {
-          setBusyId(null)
-        }
+        activeDeployByHost.delete(startedHost)
+        notifyActiveDeploys()
       }
     )
   }
@@ -217,7 +268,10 @@ export function PelagoCompanyBlueprintsSection({
                     size="xs"
                     variant={deployed ? 'ghost' : 'secondary'}
                     disabled={offline || !orgReady || busyId !== null}
-                    onClick={() => void handleDeploy(bp)}
+                    onClick={() => {
+                      setIncludeStarterRoles(false)
+                      setConfirmBp(bp)
+                    }}
                   >
                     {busyId === bp.id ? (
                       <Loader2 className="size-3 animate-spin motion-reduce:animate-none" />
@@ -241,6 +295,27 @@ export function PelagoCompanyBlueprintsSection({
           )
         })}
       </div>
+
+      <PelagoBlueprintDeployDialog
+        blueprint={confirmBp}
+        departments={departments}
+        bots={bots}
+        includeStarterRoles={includeStarterRoles}
+        busy={busyId !== null}
+        offline={offline}
+        chiefLabel={terms.chiefLabel}
+        leadLabel={terms.leadLabel}
+        onIncludeStarterRolesChange={setIncludeStarterRoles}
+        onClose={() => {
+          setConfirmBp(null)
+          setIncludeStarterRoles(false)
+        }}
+        onConfirm={() => {
+          if (confirmBp) {
+            void handleDeploy(confirmBp, includeStarterRoles)
+          }
+        }}
+      />
     </section>
   )
 }

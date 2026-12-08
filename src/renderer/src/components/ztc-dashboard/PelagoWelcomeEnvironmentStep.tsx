@@ -217,10 +217,10 @@ export function PelagoWelcomeEnvironmentStep({
                 onKeyDown={(e) => handleRadioKeyDown(e, index)}
                 onClick={() => onSelectFocus(item)}
                 className={cn(
-                  'flex flex-col items-start gap-1.5 rounded-lg border p-3 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none',
+                  'flex flex-col items-start gap-1.5 rounded-xl border p-3 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none',
                   selected
-                    ? 'border-foreground/45 bg-accent text-accent-foreground shadow-xs ring-1 ring-foreground/15'
-                    : 'border-border bg-background text-foreground hover:bg-accent/50'
+                    ? 'border-primary bg-primary/8 text-foreground shadow-xs ring-1 ring-primary/20'
+                    : 'border-border bg-card text-foreground hover:bg-accent/50'
                 )}
               >
                 <span className="flex w-full flex-wrap items-center gap-1.5 text-xs font-semibold">
@@ -235,7 +235,7 @@ export function PelagoWelcomeEnvironmentStep({
                 <span
                   className={cn(
                     'block text-2xs leading-relaxed',
-                    selected ? 'text-accent-foreground/80' : 'text-muted-foreground'
+                    selected ? 'text-foreground/80' : 'text-muted-foreground'
                   )}
                 >
                   {meta.desc}

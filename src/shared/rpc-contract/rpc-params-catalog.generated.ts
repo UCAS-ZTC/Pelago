@@ -1228,6 +1228,7 @@ import {
   PelagoModelsCatalogParams
 } from '../ztc-bots/pelago-model-routing-rpc-params'
 import {
+  ZtcSharedEmptyParams,
   ZtcSharedGetParams,
   ZtcSharedMemoryAddParams,
   ZtcSharedMemoryEditParams,
@@ -1574,7 +1575,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.shared.memory.add': ZtcSharedMemoryAddParams,
   'bots.shared.memory.edit': ZtcSharedMemoryEditParams,
   'bots.shared.memory.forget': ZtcSharedMemoryForgetParams,
-  'bots.shared.memory.history': ZtcSharedGetParams,
+  'bots.shared.memory.history': ZtcSharedEmptyParams,
   'bots.shared.memory.search': ZtcSharedMemorySearchParams,
   'bots.shared.memory.undo': ZtcSharedMemoryUndoParams,
   'bots.shared.saveDefaults': ZtcSharedSaveDefaultsParams,

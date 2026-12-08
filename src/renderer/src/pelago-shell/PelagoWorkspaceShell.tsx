@@ -1,15 +1,18 @@
 // Pelago v0.0.7 native Executive Atelier shell framing always-mounted TerminalWorkbenchContainer & active pages in an inset floating stage.
-import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { usePelagoExperienceMode } from '@/app-shell/appearance/pelago-experience-mode-store'
 import { isPairedWebClientWindow } from '@/app-shell/chrome/desktop-window-chrome'
 import type { AppChromeLayout } from '@/app-shell/chrome/use-app-chrome-layout'
-import { lazyWithRetry } from '@/app-shell/startup/lazy-with-retry'
 import { usePelagoRailAttention } from '@/components/app-rail/use-pelago-rail-attention'
 import { SYNC_FIT_PANES_EVENT } from '@/constants/terminal'
-import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { PelagoCompanySidebar } from './PelagoCompanySidebar'
 import { PelagoContextDrawerSlot } from './PelagoContextDrawerSlot'
+import {
+  PelagoNarrowProjectsTreeOverlay,
+  PelagoNarrowSidebarDrawer,
+  PelagoShellDialogs
+} from './PelagoNarrowOverlays'
 import { usePelagoStatusBarRendered } from './PelagoStatusBarHost'
 import {
   useActiveWorktreeHasVisibleBrowserPane,
@@ -26,7 +29,6 @@ import {
   usePelagoTopBarSlotState
 } from './pelago-topbar-context'
 import { PelagoTopBar } from './PelagoTopBar'
-import { PelagoWhatsNewSheet } from './PelagoWhatsNewSheet'
 import {
   setPelagoDrawerOverride,
   setPelagoSidebarMode,
@@ -45,12 +47,6 @@ import {
 } from './pelago-shell-preferences'
 import { usePelagoShellContext } from './use-pelago-shell-context'
 
-const SidebarFeedbackDialog = lazyWithRetry(() =>
-  import('@/components/sidebar/sidebar-feedback/SidebarFeedbackDialog').then((mod) => ({
-    default: mod.SidebarFeedbackDialog
-  }))
-)
-
 export function PelagoWorkspaceShell({
   layout,
   pageColumnRef,
@@ -68,7 +64,6 @@ export function PelagoWorkspaceShell({
   floatingToggle: React.ReactNode
   rightSidebar: React.ReactNode
 }): React.JSX.Element {
-  const t = useTranslate()
   const narrowMode = useNarrowShellViewport()
   const wideDrawerViewport = useWideDrawerViewport()
   const sidebarMode = usePelagoSidebarMode()
@@ -280,16 +275,9 @@ export function PelagoWorkspaceShell({
               {showDesktopSidebar ? renderSidebar(false) : null}
 
               {narrowMode && drawerOpen && !layout.zenMode ? (
-                <div className="fixed inset-0 z-40 flex">
-                  <button
-                    type="button"
-                    data-pelago-nodrag=""
-                    aria-label={t('pelago.sidebar.closeBackdrop', 'Close sidebar')}
-                    onClick={() => setDrawerOpen(false)}
-                    className="fixed inset-0 bg-foreground/20 backdrop-blur-[1px]"
-                  />
-                  <div className="relative z-10 flex h-full shadow-lg">{renderSidebar(true)}</div>
-                </div>
+                <PelagoNarrowSidebarDrawer onClose={() => setDrawerOpen(false)}>
+                  {renderSidebar(true)}
+                </PelagoNarrowSidebarDrawer>
               ) : null}
 
               <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
@@ -342,20 +330,11 @@ export function PelagoWorkspaceShell({
                   ) : null}
 
                   {showNarrowProjectsTree ? (
-                    <div className="absolute inset-0 z-30 flex">
-                      <button
-                        type="button"
-                        aria-label={t('pelago.sidebar.closeBackdrop', 'Close sidebar')}
-                        onClick={() => setPelagoProjectsTreeOpen(false)}
-                        className="absolute inset-0 bg-foreground/20"
-                      />
-                      <div
-                        data-pelago-projects-tree-slot=""
-                        className="relative z-10 flex h-full max-w-[85vw] flex-row overflow-hidden border-r border-border bg-worktree-sidebar shadow-lg"
-                      >
-                        {worktreeSidebar}
-                      </div>
-                    </div>
+                    <PelagoNarrowProjectsTreeOverlay
+                      onClose={() => setPelagoProjectsTreeOpen(false)}
+                    >
+                      {worktreeSidebar}
+                    </PelagoNarrowProjectsTreeOverlay>
                   ) : null}
 
                   <div
@@ -407,16 +386,13 @@ export function PelagoWorkspaceShell({
                 </div>
               </div>
 
-              <PelagoWhatsNewSheet
-                open={whatsNewOpen}
-                version={appVersion}
-                onOpenChange={setWhatsNewOpen}
+              <PelagoShellDialogs
+                appVersion={appVersion}
+                whatsNewOpen={whatsNewOpen}
+                feedbackOpen={feedbackOpen}
+                onWhatsNewOpenChange={setWhatsNewOpen}
+                onFeedbackOpenChange={setFeedbackOpen}
               />
-              {feedbackOpen ? (
-                <Suspense fallback={null}>
-                  <SidebarFeedbackDialog open={feedbackOpen} onOpenChange={setFeedbackOpen} />
-                </Suspense>
-              ) : null}
             </div>
           </PelagoHostOrgContext.Provider>
         </PelagoTopBarSlotsContext.Provider>

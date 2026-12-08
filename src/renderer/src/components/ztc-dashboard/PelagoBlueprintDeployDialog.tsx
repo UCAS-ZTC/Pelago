@@ -1,0 +1,203 @@
+// Confirmation & preview dialog for deploying a Company Blueprint with unchecked-by-default starter roles.
+import { useId } from 'react'
+import { Check, Loader2, Users } from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle
+} from '@/components/ui/dialog'
+import { Label } from '@/components/ui/label'
+import { useTranslate } from '@/i18n/use-translate'
+import type { Bot } from '../../../../shared/bot-types'
+import type { PelagoDepartmentRecord } from '../../../../shared/ztc-bots/pelago-department-schema'
+import { findChiefBot } from '../../../../shared/ztc-bots/pelago-org-tree'
+import { BLUEPRINT_STARTER_ROLES } from './pelago-blueprint-starter-roles'
+import { isStarterRoleAlreadyPresent } from './pelago-company-blueprint-runner'
+import type { PelagoCompanyBlueprint } from './pelago-company-blueprints'
+
+export function PelagoBlueprintDeployDialog({
+  blueprint,
+  departments,
+  bots,
+  includeStarterRoles,
+  busy,
+  offline,
+  chiefLabel,
+  leadLabel,
+  onIncludeStarterRolesChange,
+  onClose,
+  onConfirm
+}: {
+  blueprint: PelagoCompanyBlueprint | null
+  departments: readonly PelagoDepartmentRecord[]
+  bots: readonly Bot[]
+  includeStarterRoles: boolean
+  busy: boolean
+  offline?: boolean
+  chiefLabel: string
+  leadLabel: string
+  onIncludeStarterRolesChange: (checked: boolean) => void
+  onClose: () => void
+  onConfirm: () => void
+}): React.JSX.Element {
+  const t = useTranslate()
+  const checkboxId = useId()
+  const roles = blueprint ? (BLUEPRINT_STARTER_ROLES[blueprint.id] ?? []) : []
+  const deptNameById = new Map(
+    blueprint?.departments.map((d) => [d.deptId, t(d.nameKey, d.nameFallback)]) ?? []
+  )
+  const existingById = new Map(departments.map((d) => [d.deptId, d]))
+  const existingDeptIdBySpec = new Map<string, string>()
+  if (blueprint) {
+    for (const spec of blueprint.departments) {
+      const localName = t(spec.nameKey, spec.nameFallback).trim().toLowerCase()
+      const match =
+        existingById.get(spec.deptId) ??
+        departments.find((d) => d.name.trim().toLowerCase() === localName)
+      if (match) {
+        existingDeptIdBySpec.set(spec.deptId, match.deptId)
+      }
+    }
+  }
+  const hasExistingChief = findChiefBot(bots, { activeOnly: false }) !== null
+  const roleLabel = (role: 'chief' | 'lead' | 'member'): string =>
+    role === 'chief' ? chiefLabel : role === 'lead' ? leadLabel : t('ztc.org.role.member', 'Member')
+
+  return (
+    <Dialog
+      open={blueprint !== null}
+      onOpenChange={(open) => {
+        if (!open && !busy) {
+          onClose()
+        }
+      }}
+    >
+      <DialogContent size="form" busy={busy}>
+        <DialogHeader>
+          <DialogTitle>
+            {blueprint
+              ? t('pelago.blueprints.deployDialogTitle', 'Deploy “{{name}}”', {
+                  name: t(blueprint.titleKey, blueprint.titleFallback)
+                })
+              : null}
+          </DialogTitle>
+          <DialogDescription>
+            {t(
+              'pelago.blueprints.deployDialogDesc',
+              'Creates missing departments, charters, and starter MEMORY.md idempotently. Existing units are never overwritten.'
+            )}
+          </DialogDescription>
+        </DialogHeader>
+
+        {blueprint ? (
+          <div className="space-y-3 py-1">
+            <div className="flex flex-wrap gap-1.5">
+              {blueprint.departments.map((spec) => {
+                const exists = existingDeptIdBySpec.has(spec.deptId)
+                return (
+                  <Badge key={spec.deptId} variant={exists ? 'secondary' : 'outline'}>
+                    {exists ? <Check className="size-3" aria-hidden /> : null}
+                    <span>{t(spec.nameKey, spec.nameFallback)}</span>
+                  </Badge>
+                )
+              })}
+            </div>
+
+            <div className="rounded-lg border border-border bg-muted/20 p-3">
+              <div className="flex items-start gap-2.5">
+                <Checkbox
+                  id={checkboxId}
+                  className="mt-0.5"
+                  checked={includeStarterRoles}
+                  disabled={busy}
+                  onCheckedChange={(checked) => onIncludeStarterRolesChange(checked === true)}
+                />
+                <div className="space-y-0.5">
+                  <Label htmlFor={checkboxId} variant="control">
+                    <span className="inline-flex items-center gap-1.5">
+                      <Users className="size-3.5 text-muted-foreground" aria-hidden />
+                      <span>
+                        {t(
+                          'pelago.blueprints.includeRolesLabel',
+                          'Also create starter employee roles (using default agent)'
+                        )}
+                      </span>
+                    </span>
+                  </Label>
+                  <p className="text-2xs text-muted-foreground">
+                    {t(
+                      'pelago.blueprints.includeRolesHint',
+                      'Optional. Seeds SOUL.md charters with zero auto-greeting tokens and skips already-matching employees.'
+                    )}
+                  </p>
+                </div>
+              </div>
+
+              {includeStarterRoles ? (
+                <div className="mt-2.5 space-y-1.5 border-t border-border/70 pt-2.5">
+                  {roles.map((spec) => {
+                    const resolvedDeptId = existingDeptIdBySpec.get(spec.deptId) ?? null
+                    const present = isStarterRoleAlreadyPresent(spec, resolvedDeptId, bots, t)
+                    const effectiveRole =
+                      spec.role === 'chief' && hasExistingChief ? 'lead' : spec.role
+                    return (
+                      <div
+                        key={spec.roleId}
+                        className="flex items-start justify-between gap-2 rounded-md border border-border/70 bg-background/80 px-2.5 py-1.5 text-2xs"
+                      >
+                        <div className="min-w-0 space-y-0.5">
+                          <div className="flex flex-wrap items-center gap-1.5 font-medium text-foreground">
+                            <span>{t(spec.nameKey, spec.nameFallback)}</span>
+                            <Badge variant="outline">
+                              <span className="text-3xs">{roleLabel(effectiveRole)}</span>
+                            </Badge>
+                            <span className="text-3xs font-normal text-muted-foreground">
+                              {deptNameById.get(spec.deptId) ?? spec.deptId}
+                            </span>
+                          </div>
+                          <p className="text-3xs text-muted-foreground">
+                            {t(spec.purposeKey, spec.purposeFallback)}
+                          </p>
+                        </div>
+                        {present ? (
+                          <Badge variant="secondary">
+                            <span className="text-3xs">
+                              {t('pelago.blueprints.roleExists', 'Exists')}
+                            </span>
+                          </Badge>
+                        ) : null}
+                      </div>
+                    )
+                  })}
+                </div>
+              ) : null}
+            </div>
+          </div>
+        ) : null}
+
+        <DialogFooter>
+          <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={onClose}>
+            {t('pelago.common.cancel', 'Cancel')}
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            disabled={busy || offline || !blueprint}
+            onClick={onConfirm}
+          >
+            {busy ? (
+              <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden />
+            ) : null}
+            <span>{t('pelago.blueprints.confirmDeploy', 'Deploy now')}</span>
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}

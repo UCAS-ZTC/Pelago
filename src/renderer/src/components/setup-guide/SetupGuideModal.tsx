@@ -138,27 +138,24 @@ function SetupGuideModalContent({
         className="grid h-[min(780px,calc(100vh-2rem))] w-[min(1080px,calc(100vw-2rem))] max-w-none grid-rows-[auto_minmax(0,1fr)] gap-0 p-0 sm:max-w-none"
         tabIndex={-1}
       >
-        {/* Label Hide separately from Close; small layouts retain the sidebar’s hide control. */}
-        <Button
-          type="button"
-          variant="ghost"
-          size="xs"
-          onClick={handleHideFromSidebar}
-          className="absolute right-11 top-3.5 hidden sm:inline-flex"
-        >
-          {t('auto.components.setup.guide.SetupGuideModal.f3b5ffb2a6', 'Hide checklist')}
-        </Button>
-        <DialogHeader className="gap-1 border-b border-border px-7 py-4">
-          <DialogTitle className="text-lg">
-            {t('auto.components.setup.guide.SetupGuideModal.48a9e5ef2d', 'Getting started')}
-          </DialogTitle>
-          <DialogDescription className="text-sm text-muted-foreground">
-            {t(
-              'auto.components.setup.guide.SetupGuideModal.3598a3ca0c',
-              'Finish the core workflows that make Orca useful for parallel agent work.'
-            )}
-          </DialogDescription>
-        </DialogHeader>
+        <div className="border-b border-border px-7 py-4 pr-14">
+          <DialogHeader>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <DialogTitle className="text-lg">
+                {t('auto.components.setup.guide.SetupGuideModal.48a9e5ef2d', 'Getting started')}
+              </DialogTitle>
+              <Button type="button" variant="ghost" size="xs" onClick={handleHideFromSidebar}>
+                {t('auto.components.setup.guide.SetupGuideModal.f3b5ffb2a6', 'Hide checklist')}
+              </Button>
+            </div>
+            <DialogDescription className="text-sm text-muted-foreground">
+              {t(
+                'auto.components.setup.guide.SetupGuideModal.3598a3ca0c',
+                'Finish the core workflows that make Orca useful for parallel agent work.'
+              )}
+            </DialogDescription>
+          </DialogHeader>
+        </div>
         <div className="min-h-0 overflow-hidden px-7 py-6">
           <FeatureWallSetupChecklist
             activeStep={activeStep}

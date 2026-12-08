@@ -305,19 +305,21 @@ function TerminologyForm({
         })}
       </div>
 
-      <div className="grid grid-cols-2 gap-2">
-        {fieldSpecs.map((spec) => (
-          <div key={spec.key} className="flex flex-col gap-1">
-            <Label htmlFor={`pelago-term-${spec.key}`}>{spec.label}</Label>
-            <Input
-              id={`pelago-term-${spec.key}`}
-              density="compact"
-              maxLength={spec.max}
-              value={fields[spec.key]}
-              onChange={(e) => updateField(spec.key, e.target.value)}
-            />
-          </div>
-        ))}
+      <div className="@container">
+        <div className="grid grid-cols-1 gap-2 @sm:grid-cols-2">
+          {fieldSpecs.map((spec) => (
+            <div key={spec.key} className="flex flex-col gap-1">
+              <Label htmlFor={`pelago-term-${spec.key}`}>{spec.label}</Label>
+              <Input
+                id={`pelago-term-${spec.key}`}
+                density="compact"
+                maxLength={spec.max}
+                value={fields[spec.key]}
+                onChange={(e) => updateField(spec.key, e.target.value)}
+              />
+            </div>
+          ))}
+        </div>
       </div>
 
       <DialogFooter>
@@ -325,7 +327,7 @@ function TerminologyForm({
           {t('ztc.cards.cancel', 'Cancel')}
         </Button>
         <Button type="submit" disabled={saving}>
-          {saving ? <Loader2 className="size-3.5 animate-spin" /> : null}
+          {saving ? <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" /> : null}
           <span>{t('ztc.org.edit.save', 'Save')}</span>
         </Button>
       </DialogFooter>

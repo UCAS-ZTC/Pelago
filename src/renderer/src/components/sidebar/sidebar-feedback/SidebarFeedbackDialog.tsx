@@ -151,7 +151,9 @@ export function SidebarFeedbackDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
+        size="form"
         scrollable
+        busy={isOpening}
         onOpenAutoFocus={(event) => {
           event.preventDefault()
           feedbackTextareaRef.current?.focus()
@@ -211,8 +213,8 @@ export function SidebarFeedbackDialog({
           )}
         </p>
 
-        <DialogFooter>
-          <div className="flex w-full flex-wrap items-center justify-between gap-2">
+        <DialogFooter
+          start={
             <Button
               type="button"
               variant="ghost"
@@ -223,20 +225,27 @@ export function SidebarFeedbackDialog({
               <Copy className="size-3.5" />
               {t('pelago.feedback.copyButton', 'Copy text')}
             </Button>
-            <div className="flex items-center gap-2">
-              <Button variant="outline" onClick={() => onOpenChange(false)} disabled={isOpening}>
-                {t('auto.components.sidebar.SidebarFeedbackDialog.8bf619e4cf', 'Cancel')}
-              </Button>
-              <Button
-                onClick={(event) => void handleOpenGitHubIssue(event)}
-                disabled={isOpening || userText === ''}
-              >
-                <Github className="size-3.5" />
-                {t('pelago.feedback.openIssueButton', 'Open GitHub Issue')}
-                <ExternalLink className="size-3.5" />
-              </Button>
-            </div>
-          </div>
+          }
+        >
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            onClick={() => onOpenChange(false)}
+            disabled={isOpening}
+          >
+            {t('auto.components.sidebar.SidebarFeedbackDialog.8bf619e4cf', 'Cancel')}
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            onClick={(event) => void handleOpenGitHubIssue(event)}
+            disabled={isOpening || userText === ''}
+          >
+            <Github className="size-3.5" />
+            {t('pelago.feedback.openIssueButton', 'Open GitHub Issue')}
+            <ExternalLink className="size-3.5" />
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

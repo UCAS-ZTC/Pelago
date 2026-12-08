@@ -394,7 +394,7 @@ export function PelagoModelCustomRuleDialog({
         }
       }}
     >
-      <DialogContent className="sm:max-w-md">
+      <DialogContent size="form" scrollable busy={busy}>
         <DialogHeader>
           <DialogTitle>
             {t('ztc.modelRegistry.customDialog.title', 'Add Custom Model or Wildcard Rule')}

@@ -207,17 +207,13 @@ export function BotGroupMembersDialog({
       }}
     >
       <DialogContent
+        size="list"
         scrollable
-        density={group ? 'default' : 'compact'}
-        className={
-          group
-            ? 'sm:max-w-md'
-            : 'w-[calc(100%-2rem)] max-w-md grid-rows-[auto_auto_auto_minmax(3.5rem,1fr)] sm:max-w-md'
-        }
+        busy={saving}
         {...(!group && { 'aria-describedby': undefined })}
       >
         <DialogHeader className={group ? undefined : 'shrink-0 text-left'}>
-          <DialogTitle size={group ? 'default' : 'compact'} className={group ? undefined : 'mr-6'}>
+          <DialogTitle size={group ? 'default' : 'compact'}>
             {group
               ? t('bots.groups.manageMembers', 'Manage members')
               : t('bots.groups.newGroup', 'New group')}
@@ -335,35 +331,32 @@ export function BotGroupMembersDialog({
           </p>
         ) : null}
         <DialogFooter
-          className={
-            group ? 'items-center' : 'shrink-0 flex-row flex-wrap items-center justify-end'
+          start={
+            group || missing ? (
+              <div className="flex flex-wrap items-center gap-2">
+                {group ? (
+                  <Button
+                    type="button"
+                    variant="ghost-destructive"
+                    size="sm"
+                    disabled={saving}
+                    onClick={() =>
+                      void deleteGroup(group).then((deleted) => {
+                        if (deleted) {
+                          onClose()
+                        }
+                      })
+                    }
+                  >
+                    {t('bots.groups.deleteGroup', 'Delete group')}
+                  </Button>
+                ) : null}
+                {missing ? <span className="text-xs text-muted-foreground">{missing}</span> : null}
+              </div>
+            ) : undefined
           }
         >
-          {group ? (
-            <Button
-              variant="ghost-destructive"
-              size="sm"
-              className="mr-auto"
-              disabled={saving}
-              onClick={() =>
-                void deleteGroup(group).then((deleted) => {
-                  if (deleted) {
-                    onClose()
-                  }
-                })
-              }
-            >
-              {t('bots.groups.deleteGroup', 'Delete group')}
-            </Button>
-          ) : null}
-          {missing ? (
-            <span className="mr-auto text-xs text-muted-foreground">{missing}</span>
-          ) : null}
-          {group ? (
-            actions
-          ) : (
-            <div className="ml-auto flex max-w-full items-center gap-2">{actions}</div>
-          )}
+          {actions}
         </DialogFooter>
       </DialogContent>
     </Dialog>

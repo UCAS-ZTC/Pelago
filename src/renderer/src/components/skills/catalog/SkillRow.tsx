@@ -202,16 +202,16 @@ export function SkillRow({
                 {skill.name}
               </span>
               {!skill.installed ? (
-                <Badge variant="outline" className="h-4 shrink-0 px-1 text-[10px]">
-                  {t('auto.components.skills.SkillsPage.35b9a724a0', 'Available')}
+                <Badge variant="outline" className="shrink-0">
+                  <span className="text-3xs">
+                    {t('auto.components.skills.SkillsPage.35b9a724a0', 'Available')}
+                  </span>
                 </Badge>
               ) : null}
               {showReason ? (
                 <Tooltip>
                   <TooltipTrigger asChild>
-                    <span className="shrink-0 text-[11px] text-muted-foreground">
-                      {disabledLabel}
-                    </span>
+                    <span className="shrink-0 text-3xs text-muted-foreground">{disabledLabel}</span>
                   </TooltipTrigger>
                   <TooltipContent side="top" sideOffset={4}>
                     {disabledReason}
@@ -219,7 +219,7 @@ export function SkillRow({
                 </Tooltip>
               ) : null}
             </div>
-            <span className="flex shrink-0 items-center gap-2 text-[11px] text-muted-foreground">
+            <span className="flex shrink-0 items-center gap-2 text-3xs text-muted-foreground">
               <span>{sourceKindLabel(skill.sourceKind, t)}</span>
               <span className="hidden sm:inline" aria-hidden>
                 ·

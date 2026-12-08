@@ -1,6 +1,7 @@
 // RPC methods for ~/.orca/bots/_shared (global shared instructions, shared memory, and topics).
 import {
   ZTC_SHARED_MEMORY_BOT_ID,
+  ZtcSharedEmptyParams,
   ZtcSharedGetParams,
   ZtcSharedMemoryAddParams,
   ZtcSharedMemoryEditParams,
@@ -56,9 +57,9 @@ export const ZTC_BOTS_SHARED_METHODS = [
     name: 'bots.shared.get',
     permission: 'workspace',
     params: ZtcSharedGetParams,
-    handler: async () => {
+    handler: async (params) => {
       const [snapshot, defaults, sharedSkills] = await Promise.all([
-        readZtcSharedSnapshot(),
+        readZtcSharedSnapshot(undefined, undefined, params.locale),
         readZtcSharedDefaults(),
         listZtcSharedSkills()
       ])
@@ -245,7 +246,7 @@ export const ZTC_BOTS_SHARED_METHODS = [
   defineMethod({
     name: 'bots.shared.memory.history',
     permission: 'workspace',
-    params: ZtcSharedGetParams,
+    params: ZtcSharedEmptyParams,
     handler: async (_params, context) => {
       context.runtime.bots.assertEnabled()
       return { rows: await context.runtime.bots.memory.history(ZTC_SHARED_MEMORY_BOT_ID) }
