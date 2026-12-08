@@ -18,7 +18,9 @@ function isTaskPageEscapeTarget(target: HTMLElement): boolean {
   return (
     target === document.body ||
     target === document.documentElement ||
-    target.closest('[data-task-page]') !== null
+    target.closest(
+      '[data-task-page], [data-pelago-topbar-start-slot], [data-pelago-topbar-end-slot]'
+    ) !== null
   )
 }
 

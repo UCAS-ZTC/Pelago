@@ -2,6 +2,7 @@ import { ShortcutKeyCombo } from '../../ui/ShortcutKeyCombo'
 import type { ShortcutKeyComboDetails } from '@/lib/keyboard/useShortcutLabel'
 import logo from '../../../../../../resources/logo.svg'
 import { useTranslate } from '@/i18n/use-translate'
+import { usePelagoTopBarMounted } from '@/pelago-shell/pelago-topbar-context'
 
 export type LandingShortcutItem = {
   id: string
@@ -9,26 +10,24 @@ export type LandingShortcutItem = {
   action: string
 }
 
-export const LANDING_ACTION_BUTTON_CLASS =
-  'inline-flex items-center gap-1.5 bg-secondary/70 border border-border/80 text-foreground font-medium text-sm px-4 py-2 rounded-md cursor-pointer hover:bg-accent transition-colors'
-
 export function LandingBrand(): React.JSX.Element {
   const t = useTranslate()
+  const topbarMounted = usePelagoTopBarMounted()
+  const titleText = t('auto.components.Landing.6ca6ff404e', 'PELAGO')
   return (
     <>
-      <div
-        className="flex items-center justify-center size-20 rounded-2xl border border-border/80 shadow-lg shadow-black/40"
-        style={{ backgroundColor: '#12181e' }}
-      >
+      <div className="flex size-18 items-center justify-center rounded-2xl border border-border/80 bg-foreground text-background shadow-sm">
         <img
           src={logo}
           alt={t('auto.components.Landing.520304a067', 'Pelago logo')}
-          className="size-12"
+          className="size-11 dark:invert"
         />
       </div>
-      <h1 className="text-4xl font-bold text-foreground tracking-tight">
-        {t('auto.components.Landing.6ca6ff404e', 'PELAGO')}
-      </h1>
+      {topbarMounted ? (
+        <h2 className="text-3xl font-semibold tracking-tight text-foreground">{titleText}</h2>
+      ) : (
+        <h1 className="text-4xl font-bold tracking-tight text-foreground">{titleText}</h1>
+      )}
     </>
   )
 }
@@ -39,15 +38,11 @@ export function LandingShortcutList({
   shortcuts: readonly LandingShortcutItem[]
 }): React.JSX.Element {
   return (
-    <div className="mt-6 w-full max-w-xs space-y-2">
+    <div className="mt-4 w-full max-w-xs space-y-2 rounded-xl border border-border bg-card/90 px-4 py-3 shadow-xs">
       {shortcuts.map((shortcut) => (
         <div key={shortcut.id} className="grid grid-cols-[1fr_auto] items-center gap-3">
-          <span className="text-sm text-muted-foreground">{shortcut.action}</span>
-          <ShortcutKeyCombo
-            keys={shortcut.shortcut.keys}
-            doubleTap={shortcut.shortcut.doubleTap}
-            separatorClassName="mx-0.5 text-[10px] text-muted-foreground"
-          />
+          <span className="text-xs text-muted-foreground">{shortcut.action}</span>
+          <ShortcutKeyCombo keys={shortcut.shortcut.keys} doubleTap={shortcut.shortcut.doubleTap} />
         </div>
       ))}
     </div>

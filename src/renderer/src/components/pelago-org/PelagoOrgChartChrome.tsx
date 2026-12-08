@@ -19,6 +19,8 @@ export function PelagoOrgChartHeader({
   activeDelegationCount,
   viewMode,
   hasCollapsed,
+  compact = false,
+  statusMeta,
   onViewModeChange,
   onToggleCollapseAll,
   onCreateDept
@@ -29,11 +31,53 @@ export function PelagoOrgChartHeader({
   activeDelegationCount: number
   viewMode: 'pyramid' | 'list'
   hasCollapsed: boolean
+  compact?: boolean
+  statusMeta?: string
   onViewModeChange: (mode: 'pyramid' | 'list') => void
   onToggleCollapseAll: () => void
   onCreateDept: () => void
 }): React.JSX.Element {
   const t = useTranslate()
+  const countsText = `${t('ztc.org.pyramid.counts', '{{unit}}: {{depts}} · {{member}}: {{bots}}', {
+    depts: deptCount,
+    unit: terms.departmentLabel,
+    bots: botCount,
+    member: terms.memberLabel
+  })}${
+    activeDelegationCount > 0
+      ? ` · ${t('ztc.org.pyramid.activeSummary', '{{count}} active', {
+          count: activeDelegationCount
+        })}`
+      : ''
+  }`
+
+  if (compact) {
+    return (
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 bg-card/70 px-3 py-1.5 text-3xs text-muted-foreground tabular-nums">
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+          <span>{countsText}</span>
+          {statusMeta ? (
+            <>
+              <span aria-hidden>·</span>
+              <span className="text-foreground/80">{statusMeta}</span>
+            </>
+          ) : null}
+        </span>
+        {deptCount > 0 ? (
+          <button
+            type="button"
+            onClick={onToggleCollapseAll}
+            className="rounded px-1.5 py-0.5 font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          >
+            {hasCollapsed
+              ? t('ztc.org.pyramid.expandAll', 'Expand All')
+              : t('ztc.org.pyramid.collapseAll', 'Collapse All')}
+          </button>
+        ) : null}
+      </div>
+    )
+  }
+
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/80 px-3.5 py-2.5">
       <div className="flex min-w-0 items-center gap-2">
@@ -46,19 +90,7 @@ export function PelagoOrgChartHeader({
                 })
               : t('ztc.org.pyramid.title', 'Organization Chart')}
           </h2>
-          <span className="text-3xs text-muted-foreground tabular-nums">
-            {t('ztc.org.pyramid.counts', '{{unit}}: {{depts}} · {{member}}: {{bots}}', {
-              depts: deptCount,
-              unit: terms.departmentLabel,
-              bots: botCount,
-              member: terms.memberLabel
-            })}
-            {activeDelegationCount > 0
-              ? ` · ${t('ztc.org.pyramid.activeSummary', '{{count}} active', {
-                  count: activeDelegationCount
-                })}`
-              : ''}
-          </span>
+          <span className="text-3xs text-muted-foreground tabular-nums">{countsText}</span>
         </div>
       </div>
 

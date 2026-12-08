@@ -92,7 +92,7 @@ export function PelagoPlaybookGuideTab({
   }[] = [
     {
       id: 'demo-card',
-      icon: <BarChart3 className="size-4 text-primary" />,
+      icon: <BarChart3 className="size-4 shrink-0 text-primary" aria-hidden />,
       title: t(
         'ztc.commandCenter.guide.scenarios.demoCardTitle',
         '1. Interactive Hark Metric Card'
@@ -106,7 +106,7 @@ export function PelagoPlaybookGuideTab({
     },
     {
       id: 'failure-triage',
-      icon: <AlertTriangle className="size-4 text-ztc-chart-3" />,
+      icon: <AlertTriangle className="size-4 shrink-0 text-ztc-chart-3" aria-hidden />,
       title: t(
         'ztc.commandCenter.guide.scenarios.failureTriageTitle',
         '2. Auto-Triage Routine/Worker Failures'
@@ -119,7 +119,7 @@ export function PelagoPlaybookGuideTab({
     },
     {
       id: 'eval-router',
-      icon: <Zap className="size-4 text-ztc-chart-1" />,
+      icon: <Zap className="size-4 shrink-0 text-ztc-chart-1" aria-hidden />,
       title: t(
         'ztc.commandCenter.guide.scenarios.evalRouterTitle',
         '3. Return-Value Routing (0-Token Chart + Escalation)'
@@ -133,7 +133,7 @@ export function PelagoPlaybookGuideTab({
     },
     {
       id: 'shared-brain',
-      icon: <Brain className="size-4 text-ztc-chart-2" />,
+      icon: <Brain className="size-4 shrink-0 text-ztc-chart-2" aria-hidden />,
       title: t(
         'ztc.commandCenter.guide.scenarios.sharedBrainTitle',
         '4. Initialize Shared Team Brain'
@@ -146,7 +146,7 @@ export function PelagoPlaybookGuideTab({
     },
     {
       id: 'git-pr',
-      icon: <GitPullRequest className="size-4 text-primary" />,
+      icon: <GitPullRequest className="size-4 shrink-0 text-primary" aria-hidden />,
       title: t('ztc.commandCenter.guide.scenarios.gitPrTitle', '5. Local Git & PR Check Alerts'),
       desc: t(
         'ztc.commandCenter.guide.scenarios.gitPrDesc',
@@ -156,7 +156,7 @@ export function PelagoPlaybookGuideTab({
     },
     {
       id: 'local-webhook',
-      icon: <Webhook className="size-4 text-ztc-chart-4" />,
+      icon: <Webhook className="size-4 shrink-0 text-ztc-chart-4" aria-hidden />,
       title: t(
         'ztc.commandCenter.guide.scenarios.localWebhookTitle',
         '6. Cloud-Free Local Webhook'
@@ -169,7 +169,7 @@ export function PelagoPlaybookGuideTab({
     },
     {
       id: 'hierarchy-escalation',
-      icon: <GitBranch className="size-4 text-ztc-chart-3" />,
+      icon: <GitBranch className="size-4 shrink-0 text-ztc-chart-3" aria-hidden />,
       title: t(
         'ztc.commandCenter.guide.scenarios.hierarchyTitle',
         '7. Hierarchy Failure & Stall Auto-Escalation ($manager)'
@@ -183,13 +183,13 @@ export function PelagoPlaybookGuideTab({
   ]
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="@container flex flex-col gap-4">
       <Card size="sm">
         <CardHeader>
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="space-y-1">
               <div className="flex items-center gap-2">
-                <Sparkles className="size-4 text-primary" />
+                <Sparkles className="size-4 text-primary" aria-hidden />
                 <CardTitle>
                   {t('ztc.commandCenter.guide.heroTitle', 'Welcome to Pelago Command Center')}
                 </CardTitle>
@@ -219,41 +219,51 @@ export function PelagoPlaybookGuideTab({
         onOpenOrgChart={() => onNavigateSection('org')}
       />
 
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-        {items.map((item) => {
+      <div className="grid grid-cols-1 gap-3 @2xl:grid-cols-2">
+        {items.map((item, idx) => {
           const isApplied = appliedIds.includes(item.id)
+          const spanFull = items.length % 2 === 1 && idx === items.length - 1
           return (
-            <Card key={item.id} size="sm">
-              <CardHeader>
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    {item.icon}
-                    <CardTitle>{item.title}</CardTitle>
-                    {item.isSample ? (
-                      <Badge variant="outline">{t('pelago.playbooks.sampleBadge', 'Sample')}</Badge>
+            <div key={item.id} className={spanFull ? '@2xl:col-span-2' : undefined}>
+              <Card size="sm" className="h-full">
+                <CardHeader>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      {item.icon}
+                      <CardTitle>{item.title}</CardTitle>
+                      {item.isSample ? (
+                        <Badge variant="outline">
+                          {t('pelago.playbooks.sampleBadge', 'Sample')}
+                        </Badge>
+                      ) : null}
+                    </div>
+                    {isApplied ? (
+                      <Badge variant="secondary">
+                        <Check className="size-3" aria-hidden />
+                        <span>{t('ztc.commandCenter.guide.applied', 'Applied')}</span>
+                      </Badge>
                     ) : null}
                   </div>
-                  {isApplied ? (
-                    <Badge variant="secondary">
-                      <Check className="size-3" />
-                      <span>{t('ztc.commandCenter.guide.applied', 'Applied')}</span>
-                    </Badge>
-                  ) : null}
-                </div>
-                <CardDescription>{item.desc}</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <Button
-                  size="xs"
-                  variant={isApplied ? 'outline' : 'default'}
-                  disabled={offline || busyId !== null}
-                  onClick={() => void runScenario(item.id)}
-                >
-                  {busyId === item.id ? <Loader2 className="size-3 animate-spin" /> : null}
-                  <span>{item.action}</span>
-                </Button>
-              </CardContent>
-            </Card>
+                  <CardDescription>{item.desc}</CardDescription>
+                </CardHeader>
+                <CardContent className="mt-auto">
+                  <Button
+                    size="xs"
+                    variant={isApplied ? 'ghost' : 'outline'}
+                    disabled={offline || busyId !== null}
+                    onClick={() => void runScenario(item.id)}
+                  >
+                    {busyId === item.id ? (
+                      <Loader2
+                        className="size-3 animate-spin motion-reduce:animate-none"
+                        aria-hidden
+                      />
+                    ) : null}
+                    <span>{item.action}</span>
+                  </Button>
+                </CardContent>
+              </Card>
+            </div>
           )
         })}
       </div>

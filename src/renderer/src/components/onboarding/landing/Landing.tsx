@@ -3,11 +3,15 @@ import {
   AlertTriangle,
   ExternalLink,
   FolderPlus,
+  FolderTree,
   GitBranchPlus,
   Github,
   Home,
   X
 } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { setPelagoProjectsTreeOpen } from '@/pelago-shell/pelago-shell-preferences'
+import { usePelagoTopBarMounted } from '@/pelago-shell/pelago-topbar-context'
 import { useAppStore } from '../../../store/index'
 import { isGitRepoKind } from '../../../../../shared/repository/repo-kind'
 import type { Repo } from '../../../../../shared/repository/repo-types'
@@ -21,12 +25,7 @@ import { useTranslate } from '@/i18n/use-translate'
 import type { PreflightIssue } from './landing-preflight-issues'
 import { useLandingPreflightRuntime } from './landing-preflight-runtime'
 import { openAppHttpLink } from '@/lib/browser/navigation/app-http-link-open'
-import {
-  LANDING_ACTION_BUTTON_CLASS,
-  LandingBrand,
-  LandingShortcutList,
-  type LandingShortcutItem
-} from './landing-layout'
+import { LandingBrand, LandingShortcutList, type LandingShortcutItem } from './landing-layout'
 
 const PELAGO_GITHUB_URL = 'https://github.com/UCAS-ZTC/Pelago'
 
@@ -125,6 +124,13 @@ export default function Landing(): React.JSX.Element {
   const repos = useAppStore((s) => s.repos)
   const openModal = useAppStore((s) => s.openModal)
   const setActiveView = useAppStore((s) => s.setActiveView)
+  const setSidebarOpen = useAppStore((s) => s.setSidebarOpen)
+  const topbarMounted = usePelagoTopBarMounted()
+
+  const handleOpenProjectsTree = (): void => {
+    setSidebarOpen(true)
+    setPelagoProjectsTreeOpen(true)
+  }
 
   const createActionLabel =
     repos.length > 0 && repos.every((repo) => isGitRepoKind(repo))
@@ -172,33 +178,43 @@ export default function Landing(): React.JSX.Element {
               : t('auto.components.Landing.cd21242762', 'Add a project to get started.')}
           </p>
 
-          <div className="flex items-center justify-center gap-2.5 flex-wrap">
-            <button
-              type="button"
-              className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground shadow-xs transition-opacity hover:opacity-90"
-              onClick={() => setActiveView('ztc-dashboard')}
-            >
-              <Home className="size-3.5" />
-              {t('ztc.landing.openCommandCenter', 'Command Center')}
-            </button>
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            {topbarMounted && hasProjects ? (
+              <Button size="sm" onClick={handleOpenProjectsTree}>
+                <FolderTree className="size-3.5" />
+                {t('pelago.landing.openProjectsTree', 'Browse projects')}
+              </Button>
+            ) : (
+              <Button size="sm" onClick={() => setActiveView('ztc-dashboard')}>
+                <Home className="size-3.5" />
+                {t('ztc.landing.openCommandCenter', 'Command Center')}
+              </Button>
+            )}
 
-            <button
-              type="button"
-              className={LANDING_ACTION_BUTTON_CLASS}
+            <Button
+              size="sm"
+              variant={topbarMounted && !hasProjects ? 'secondary' : 'outline'}
               onClick={() => openModal('add-repo')}
             >
               <FolderPlus className="size-3.5" />
               {t('auto.components.Landing.f9eaa9e12d', 'Add project')}
-            </button>
+            </Button>
 
-            <button
-              type="button"
-              className={LANDING_ACTION_BUTTON_CLASS}
+            <Button
+              size="sm"
+              variant={topbarMounted && hasProjects ? 'secondary' : 'outline'}
               onClick={() => openModal('new-workspace-composer', { telemetrySource: 'unknown' })}
             >
               <GitBranchPlus className="size-3.5" />
               {createActionLabel}
-            </button>
+            </Button>
+
+            {topbarMounted && hasProjects ? (
+              <Button size="sm" variant="ghost" onClick={() => setActiveView('ztc-dashboard')}>
+                <Home className="size-3.5" />
+                {t('ztc.landing.openCommandCenter', 'Command Center')}
+              </Button>
+            ) : null}
           </div>
 
           <LandingShortcutList shortcuts={shortcuts} />

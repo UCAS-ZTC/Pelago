@@ -157,7 +157,7 @@ export function ActivityInboxBotItemPopoverFrame({
             event.preventDefault()
           }
         }}
-        className="flex h-[min(860px,calc(100vh-24px),var(--radix-popover-content-available-height,860px))] w-[min(460px,var(--radix-popover-content-available-width,460px))] min-w-[280px] flex-col [--bot-item-gutter:16px] [--bot-item-surface:#ffffff] dark:[--bot-item-surface:rgb(31,31,35)]"
+        className="flex h-[min(860px,calc(100vh-24px),var(--radix-popover-content-available-height,860px))] w-[min(460px,var(--radix-popover-content-available-width,460px))] min-w-[280px] flex-col [--bot-item-gutter:16px] [--bot-item-surface:var(--popover)]"
       >
         <ActivityInboxBotItemPopoverPane
           bot={bot}

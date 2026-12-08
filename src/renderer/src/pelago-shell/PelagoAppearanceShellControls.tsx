@@ -3,6 +3,11 @@ import {
   SettingsRow,
   SettingsSegmentedControl
 } from '@/components/settings/form-controls/SettingsFormControls'
+import {
+  PELAGO_AVATAR_STYLE_KEYWORDS,
+  PELAGO_PALETTE_KEYWORDS,
+  PELAGO_SHELL_LAYOUT_KEYWORDS
+} from '@/components/settings/appearance/pelago-appearance-search'
 import { SearchableSetting } from '@/components/settings/section-layout/SearchableSetting'
 import { useTranslate } from '@/i18n/use-translate'
 import {
@@ -49,7 +54,7 @@ export function PelagoShellLayoutSetting({
       <SearchableSetting
         title={title}
         description={description}
-        keywords={['pelago', 'shell', 'company desk', 'classic rail', 'layout', 'sidebar']}
+        keywords={PELAGO_SHELL_LAYOUT_KEYWORDS}
         forceVisible={forceVisible}
       >
         <SettingsRow
@@ -77,7 +82,7 @@ export function PelagoShellLayoutSetting({
       <SearchableSetting
         title={avatarTitle}
         description={avatarDesc}
-        keywords={['avatar', 'monogram', 'mascot', 'octopus', 'employee', 'badge', 'pelago']}
+        keywords={PELAGO_AVATAR_STYLE_KEYWORDS}
         forceVisible={forceVisible}
       >
         <SettingsRow
@@ -105,7 +110,7 @@ export function PelagoShellLayoutSetting({
       <SearchableSetting
         title={paletteTitle}
         description={paletteDesc}
-        keywords={['palette', 'archipelago', 'classic', 'monochrome', 'theme', 'pelago']}
+        keywords={PELAGO_PALETTE_KEYWORDS}
         forceVisible={forceVisible}
       >
         <SettingsRow

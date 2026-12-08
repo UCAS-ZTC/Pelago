@@ -4,7 +4,6 @@ import { FolderTree, PanelLeft, PanelRight, Search, Sparkles, X } from 'lucide-r
 import { hasMacTrafficLights } from '@/app-shell/chrome/app-window-chrome'
 import { RightSidebarToggle } from '@/app-shell/chrome/RightSidebarToggle'
 import type { AppChromeLayout } from '@/app-shell/chrome/use-app-chrome-layout'
-import { navigateFromRail } from '@/components/app-rail/app-rail-navigation'
 import { HostCombobox, type HostComboboxOption } from '@/components/host-picker/HostCombobox'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -17,23 +16,8 @@ import type { Bot } from '../../../shared/bot-types'
 import type { BotGroup } from '../../../shared/bots/bot-group'
 import { PelagoDeskPaneActions, PelagoDeskSessionPill } from './PelagoDeskTopBarControls'
 import { setPelagoProjectsTreeOpen, usePelagoProjectsTreeOpen } from './pelago-shell-preferences'
-
-type SubNavTab = {
-  id: string
-  label: string
-  active: boolean
-  onClick: () => void
-}
-
-function runNav(fn: (s: ReturnType<typeof useAppStore.getState>) => void): void {
-  navigateFromRail(() => {
-    const s = useAppStore.getState()
-    if (s.activeView === 'settings') {
-      s.closeSettingsPage()
-    }
-    fn(useAppStore.getState())
-  })
-}
+import type { PelagoTopBarBudget } from './pelago-topbar-context'
+import { buildPelagoTopBarSubNav } from './use-pelago-topbar-tabs'
 
 export function PelagoTopBar({
   layout,
@@ -56,7 +40,11 @@ export function PelagoTopBar({
   onToggleSidebar,
   onToggleProjectsTree,
   onOpenWhatsNew,
-  onDismissWhatsNew
+  onDismissWhatsNew,
+  budget,
+  onHeaderRef,
+  onStartSlotRef,
+  onEndSlotRef
 }: {
   layout: AppChromeLayout
   sidebarVisible: boolean
@@ -79,10 +67,15 @@ export function PelagoTopBar({
   onToggleProjectsTree?: (next: boolean) => void
   onOpenWhatsNew: () => void
   onDismissWhatsNew: () => void
+  budget: PelagoTopBarBudget
+  onHeaderRef?: (el: HTMLElement | null) => void
+  onStartSlotRef?: (el: HTMLDivElement | null) => void
+  onEndSlotRef?: (el: HTMLDivElement | null) => void
 }): React.JSX.Element {
   const t = useTranslate()
   const activeView = layout.activeView
   const ztcSection = useAppStore((s) => s.ztcDashboardSection)
+  const sharedHubTab = useAppStore((s) => s.ztcSharedHubTab)
   const projectsTreeOpen = usePelagoProjectsTreeOpen()
   const projectsTreeActive = projectsTreeOpen && layout.sidebarOpen
   const isMac = typeof navigator !== 'undefined' && navigator.userAgent.includes('Mac')
@@ -91,12 +84,6 @@ export function PelagoTopBar({
   const needsMacRailInset =
     !isWebClient && hasMacTrafficLights && !layout.isFullScreen && !narrowMode && sidebarInRailMode
   const isCodeProjectView = activeView === 'terminal' && activeBot === null && activeGroup === null
-  const isHubView =
-    (activeView === 'ztc-dashboard' &&
-      (ztcSection === 'events' || ztcSection === 'integrations' || ztcSection === 'guide')) ||
-    activeView === 'automations' ||
-    activeView === 'skills' ||
-    activeView === 'plugins'
 
   let pageTitle = t('pelago.nav.briefing', 'Briefing')
   if (activeBot) {
@@ -135,50 +122,15 @@ export function PelagoTopBar({
     pageTitle = t('pelago.nav.settings', 'Settings')
   }
 
-  const hubTabs: SubNavTab[] = isHubView
-    ? [
-        {
-          id: 'events',
-          label: t('pelago.nav.events', 'Events'),
-          active: activeView === 'ztc-dashboard' && ztcSection === 'events',
-          onClick: () => runNav((s) => s.openZtcDashboardPage('events'))
-        },
-        {
-          id: 'integrations',
-          label: t('pelago.nav.integrations', 'Integrations'),
-          active: activeView === 'ztc-dashboard' && ztcSection === 'integrations',
-          onClick: () => runNav((s) => s.openZtcDashboardPage('integrations'))
-        },
-        {
-          id: 'automations',
-          label: t('pelago.nav.schedules', 'Schedules'),
-          active: activeView === 'automations',
-          onClick: () => runNav((s) => s.openAutomationsPage())
-        },
-        {
-          id: 'skills',
-          label: t('pelago.nav.skills', 'Skills'),
-          active: activeView === 'skills',
-          onClick: () => runNav((s) => s.openSkillsPage())
-        },
-        ...(isWebClient
-          ? []
-          : [
-              {
-                id: 'plugins',
-                label: t('pelago.nav.plugins', 'Plugins'),
-                active: activeView === 'plugins',
-                onClick: () => runNav((s) => s.openPluginsPage())
-              }
-            ]),
-        {
-          id: 'guide',
-          label: t('pelago.nav.playbooks', 'Playbooks'),
-          active: activeView === 'ztc-dashboard' && ztcSection === 'guide',
-          onClick: () => runNav((s) => s.openZtcDashboardPage('guide'))
-        }
-      ]
-    : []
+  const subNav = buildPelagoTopBarSubNav({
+    activeView,
+    ztcSection,
+    sharedHubTab,
+    isWebClient,
+    t
+  })
+  const { showFullWhatsNew, showFullSearch, showWideHost, extraRightReserve, showInlineSubNav } =
+    budget
 
   const toggleProjectsTree = () => {
     const next = !projectsTreeActive
@@ -193,9 +145,12 @@ export function PelagoTopBar({
   }
 
   return (
-    <div className="flex shrink-0 flex-col">
+    <div className="@container/topbar flex shrink-0 flex-col">
       <header
+        ref={onHeaderRef}
         data-pelago-topbar=""
+        data-pelago-topbar-right-extra={extraRightReserve}
+        data-pelago-topbar-subnav-inline={showInlineSubNav ? '1' : undefined}
         data-pelago-mac-inset={needsMacInset ? '' : undefined}
         data-pelago-mac-rail-inset={needsMacRailInset ? '' : undefined}
         className="flex h-11 min-h-11 shrink-0 items-center justify-between gap-2 overflow-hidden border-b border-border bg-sidebar px-3 select-none sm:border-b-0"
@@ -207,7 +162,7 @@ export function PelagoTopBar({
               }
         }
       >
-        <div className="flex min-w-0 items-center gap-2" data-pelago-nodrag="">
+        <div className="flex min-w-0 items-center gap-2 overflow-hidden" data-pelago-nodrag="">
           <Button
             type="button"
             size="icon-xs"
@@ -231,7 +186,12 @@ export function PelagoTopBar({
             </Button>
           ) : null}
 
-          <h1 className="truncate text-sm font-semibold tracking-tight text-foreground">
+          <h1
+            className={cn(
+              'truncate text-sm font-semibold tracking-tight text-foreground',
+              showInlineSubNav && 'max-w-44 shrink-0'
+            )}
+          >
             {pageTitle}
           </h1>
 
@@ -255,12 +215,18 @@ export function PelagoTopBar({
             />
           ) : null}
 
-          {hubTabs.length > 0 ? (
+          <div
+            ref={onStartSlotRef}
+            data-pelago-topbar-start-slot=""
+            className="flex min-w-0 items-center gap-1.5 empty:hidden"
+          />
+
+          {showInlineSubNav && subNav.tabs.length > 0 ? (
             <nav
-              aria-label={t('pelago.nav.automations', 'Automations')}
-              className="scrollbar-none ml-1 hidden items-center gap-0.5 overflow-x-auto rounded-lg border border-border/70 bg-muted/40 p-0.5 md:flex"
+              aria-label={subNav.ariaLabel}
+              className="scrollbar-none ml-1 flex shrink-0 items-center gap-0.5 overflow-x-auto rounded-lg border border-border/70 bg-muted/40 p-0.5"
             >
-              {hubTabs.map((tab) => (
+              {subNav.tabs.map((tab) => (
                 <button
                   key={tab.id}
                   type="button"
@@ -281,12 +247,18 @@ export function PelagoTopBar({
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5" data-pelago-nodrag="">
+          <div
+            ref={onEndSlotRef}
+            data-pelago-topbar-end-slot=""
+            className="flex shrink-0 items-center gap-1.5 empty:hidden"
+          />
+
           {hostOptions.length > 1 ? (
             <HostCombobox
               value={activeHostId}
               options={[...hostOptions]}
               size="xs"
-              className="w-28 sm:w-36"
+              className={showWideHost ? 'w-36' : 'w-24'}
               ariaLabel={t('ztc.commandCenter.hostPickerAria', 'Select execution host')}
               onChange={onSelectHost}
             />
@@ -301,8 +273,11 @@ export function PelagoTopBar({
                 className="inline-flex items-center gap-1 rounded-l-full py-0.5 pr-1.5 pl-2.5 text-3xs font-medium whitespace-nowrap transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <Sparkles className="size-3 shrink-0" aria-hidden />
-                <span className="hidden md:inline">{`v${appVersion} · ${t('pelago.whatsNew.pill', "What's new")}`}</span>
-                <span className="md:hidden">{`v${appVersion}`}</span>
+                {showFullWhatsNew ? (
+                  <span>{`v${appVersion} · ${t('pelago.whatsNew.pill', "What's new")}`}</span>
+                ) : (
+                  <span>{`v${appVersion}`}</span>
+                )}
               </button>
               <button
                 type="button"
@@ -319,13 +294,20 @@ export function PelagoTopBar({
             type="button"
             onClick={() => useAppStore.getState().openModal('worktree-palette')}
             aria-label={t('pelago.topbar.search', 'Search')}
-            className="hidden h-7 items-center gap-2 rounded-md border border-border/80 bg-card/85 px-2 text-2xs text-foreground/80 transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:inline-flex md:px-2.5"
+            className={cn(
+              'inline-flex h-7 items-center gap-2 rounded-md border border-border/80 bg-card/85 text-2xs text-foreground/80 transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+              showFullSearch ? 'px-2.5' : 'px-2'
+            )}
           >
             <Search className="size-3.5" aria-hidden />
-            <span className="hidden md:inline">{t('pelago.topbar.search', 'Search')}</span>
-            <kbd className="hidden rounded bg-background/80 px-1 py-0.5 font-mono text-3xs text-muted-foreground md:inline">
-              {isMac ? '⌘J' : 'Ctrl+J'}
-            </kbd>
+            {showFullSearch ? (
+              <>
+                <span>{t('pelago.topbar.search', 'Search')}</span>
+                <kbd className="rounded bg-background/80 px-1 py-0.5 font-mono text-3xs text-muted-foreground">
+                  {isMac ? '⌘J' : 'Ctrl+J'}
+                </kbd>
+              </>
+            ) : null}
           </button>
 
           {activeBot ? (
@@ -359,13 +341,13 @@ export function PelagoTopBar({
         </div>
       </header>
 
-      {hubTabs.length > 0 ? (
+      {subNav.tabs.length > 0 && !showInlineSubNav ? (
         <nav
           data-pelago-topbar-sub=""
-          aria-label={t('pelago.nav.automations', 'Automations')}
-          className="scrollbar-none flex items-center gap-1 overflow-x-auto border-b border-border bg-sidebar px-3 py-1.5 sm:border-b-0 md:hidden"
+          aria-label={subNav.ariaLabel}
+          className="scrollbar-none flex items-center gap-1 overflow-x-auto border-b border-border bg-sidebar px-3 py-1.5 sm:border-b-0"
         >
-          {hubTabs.map((tab) => (
+          {subNav.tabs.map((tab) => (
             <button
               key={tab.id}
               type="button"
@@ -374,7 +356,7 @@ export function PelagoTopBar({
               className={cn(
                 'rounded-md px-2.5 py-1 text-2xs font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                 tab.active
-                  ? 'bg-accent text-accent-foreground'
+                  ? 'bg-card text-foreground shadow-2xs'
                   : 'text-muted-foreground hover:text-foreground'
               )}
             >

@@ -1,4 +1,6 @@
+import { ShieldCheck, Smartphone, Wifi } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
+import { usePelagoTopBarMounted } from '@/pelago-shell/pelago-topbar-context'
 import type { PairingNetworkInterface } from '../../../../shared/remote-runtime/pairing/pairing-address-auto-selection'
 import { HeroFlow, type Platform, type StepIndex } from './MobileHero'
 import { HeroIntro } from './MobileHeroIntro'
@@ -103,6 +105,7 @@ export function MobilePageContent({
   toggleMobileSidebarButton
 }: MobilePageContentProps): React.JSX.Element {
   const t = useTranslate()
+  const topBarMounted = usePelagoTopBarMounted()
   return (
     <div className="mobile-page-root scrollbar-sleek">
       <MobilePageToolbar
@@ -110,6 +113,27 @@ export function MobilePageContent({
         onClose={closeMobilePage}
         onToggleMobileSidebarButton={toggleMobileSidebarButton}
       />
+      {topBarMounted ? (
+        <ul
+          data-pelago-mobile-status-strip=""
+          aria-label={t('pelago.mobile.statusStripAria', 'Mobile connection overview')}
+        >
+          <li data-pelago-mobile-status-chip="">
+            <ShieldCheck className="size-3.5 shrink-0" aria-hidden="true" />
+            {t('pelago.mobile.badgeE2ee', 'End-to-end encrypted (E2EE v2)')}
+          </li>
+          <li data-pelago-mobile-status-chip="">
+            <Wifi className="size-3.5 shrink-0" aria-hidden="true" />
+            {t('pelago.mobile.badgeDirect', 'Account-free LAN / Tailscale direct')}
+          </li>
+          <li data-pelago-mobile-status-chip="">
+            <Smartphone className="size-3.5 shrink-0" aria-hidden="true" />
+            {devices.length > 0
+              ? t('pelago.mobile.badgePairedCount', '{{count}} paired', { count: devices.length })
+              : t('pelago.mobile.badgeCompat', 'Compatible with Orca Mobile')}
+          </li>
+        </ul>
+      ) : null}
       <section className="mp-hero">
         <div className="mp-hero-copy">
           {stage === null ? null : stage === 'intro' ? (

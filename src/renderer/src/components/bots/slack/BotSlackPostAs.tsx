@@ -168,7 +168,7 @@ export function BotSlackPostAs({
           <div
             role="radiogroup"
             aria-label={t('bots.slack.postAs.caption', 'In this bot’s Slack threads')}
-            className="flex flex-col gap-1"
+            className="flex flex-col gap-1 p-2"
           >
             {(['person', 'computer'] as const).map((choice) => (
               <SlackPostPreview

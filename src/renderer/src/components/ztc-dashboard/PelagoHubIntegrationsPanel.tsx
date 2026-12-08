@@ -64,7 +64,7 @@ export function PelagoHubIntegrationsPanel({
         <div className="flex flex-wrap items-center gap-1.5">
           {subTab === 'mcp' && mcpSubPage ? (
             <Button type="button" size="xs" variant="ghost" onClick={() => onMcpSubPage(null)}>
-              <ChevronLeft className="size-3.5" />
+              <ChevronLeft className="size-3.5" aria-hidden />
               <span>{t('settings.mcpServers.backToList', 'Back to MCP servers')}</span>
             </Button>
           ) : null}
@@ -76,7 +76,7 @@ export function PelagoHubIntegrationsPanel({
                 variant="outline"
                 onClick={() => openSettingsPane('tasks')}
               >
-                <ListChecks className="size-3.5" />
+                <ListChecks className="size-3.5" aria-hidden />
                 <span>{t('ztc.hub.integrations.taskSourcesBtn', 'Task source filters')}</span>
               </Button>
               <Button
@@ -85,7 +85,7 @@ export function PelagoHubIntegrationsPanel({
                 variant="ghost"
                 onClick={() => openSettingsPane('linear')}
               >
-                <BookOpen className="size-3.5" />
+                <BookOpen className="size-3.5" aria-hidden />
                 <span>{t('ztc.hub.integrations.linearSkillBtn', 'Linear skill')}</span>
               </Button>
             </>

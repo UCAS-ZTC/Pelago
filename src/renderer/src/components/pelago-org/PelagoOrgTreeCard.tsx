@@ -4,7 +4,6 @@ import { Crown, GitBranch, Send, Shield, SlidersHorizontal, User } from 'lucide-
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import {
   Select,
   SelectContent,
@@ -110,7 +109,7 @@ export function PelagoOrgTreeCard({
 
     return (
       <div key={node.botId} className="flex flex-col gap-2">
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 py-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-muted/25 px-3 py-2 transition-colors hover:bg-muted/45">
           <div className="flex min-w-0 items-center gap-2">
             {roleIcon(node.org.role)}
             <div className="min-w-0">
@@ -251,44 +250,44 @@ export function PelagoOrgTreeCard({
 
   return (
     <>
-      <Card size="sm">
-        <CardHeader>
-          <div className="flex items-center gap-2">
-            <GitBranch className="size-4 text-primary" />
-            <div>
-              <CardTitle>{t('ztc.org.tree.title', 'Organization Hierarchy')}</CardTitle>
-              <CardDescription>
-                {t(
-                  'ztc.org.tree.desc',
-                  'Define who leads and who reports to whom. Directives flow downward; completions, silent stops, and crashes bubble upward automatically.'
-                )}
-              </CardDescription>
+      <section className="rounded-xl border border-border bg-card shadow-xs">
+        <div className="flex items-start gap-2.5 border-b border-border/70 px-4 py-3.5">
+          <div className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-lg bg-muted/60 text-primary">
+            <GitBranch className="size-3.5" aria-hidden />
+          </div>
+          <div className="min-w-0">
+            <h2 className="text-sm font-semibold tracking-tight text-foreground">
+              {t('ztc.org.tree.title', 'Organization Hierarchy')}
+            </h2>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              {t(
+                'ztc.org.tree.desc',
+                'Define who leads and who reports to whom. Directives flow downward; completions, silent stops, and crashes bubble upward automatically.'
+              )}
+            </p>
+          </div>
+        </div>
+        <div className="px-4 py-3.5">
+          {tree.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-border bg-muted/20 px-4 py-8 text-center text-xs text-muted-foreground">
+              {t('ztc.org.tree.empty', 'Create at least one bot to build your team hierarchy.')}
             </div>
-          </div>
-        </CardHeader>
-        <CardContent>
-          <div className="flex flex-col gap-2.5">
-            {tree.length === 0 ? (
-              <p className="py-4 text-center text-xs text-muted-foreground">
-                {t('ztc.org.tree.empty', 'Create at least one bot to build your team hierarchy.')}
-              </p>
-            ) : (
-              <div className="flex flex-col gap-2">
-                <div className="flex items-center gap-1.5 text-2xs font-medium text-muted-foreground">
-                  <Badge variant="outline">
-                    {terms.companyName
-                      ? `${terms.companyName} · ${terms.ownerLabel}`
-                      : terms.ownerLabel}
-                  </Badge>
-                </div>
-                <div className="ml-3 flex flex-col gap-2 border-l border-border/80 pl-3">
-                  {tree.map((node) => renderNode(node))}
-                </div>
+          ) : (
+            <div className="flex flex-col gap-2.5">
+              <div className="flex items-center gap-1.5 text-2xs font-medium text-muted-foreground">
+                <Badge variant="outline">
+                  {terms.companyName
+                    ? `${terms.companyName} · ${terms.ownerLabel}`
+                    : terms.ownerLabel}
+                </Badge>
               </div>
-            )}
-          </div>
-        </CardContent>
-      </Card>
+              <div className="ml-3 flex flex-col gap-2 border-l border-border/80 pl-3">
+                {tree.map((node) => renderNode(node))}
+              </div>
+            </div>
+          )}
+        </div>
+      </section>
 
       <PelagoOrgNodeEditDialog
         node={editingNode}

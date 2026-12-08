@@ -173,7 +173,9 @@ export function TerminalErrorToast({
               'If this persists, please'
             )}{' '}
             <a
-              href="https://github.com/stablyai/orca/issues"
+              href="https://github.com/UCAS-ZTC/Pelago/issues"
+              target="_blank"
+              rel="noopener noreferrer"
               className="underline underline-offset-2"
             >
               {t('auto.components.terminal.pane.TerminalErrorToast.a7e2fd2699', 'file an issue')}

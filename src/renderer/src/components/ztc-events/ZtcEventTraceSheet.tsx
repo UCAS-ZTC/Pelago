@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Play, RefreshCw } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { runWithFinally } from '@/lib/run-with-finally'
 import type { ZtcEventTrace } from '../../../../shared/ztc-events/ztc-event-types'
@@ -99,8 +99,11 @@ export function ZtcEventTraceSheet({
         <SheetTitle className="sr-only">
           {t('ztc.events.trace.srTitle', 'Event Causal Trace')}
         </SheetTitle>
+        <SheetDescription className="sr-only">
+          {correlationId ?? t('ztc.events.trace.title', 'Causal Event Trace')}
+        </SheetDescription>
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-          <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border px-4 py-3 pr-10">
+          <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border px-4 py-3 pr-12">
             <div className="min-w-0">
               <div className="text-sm font-semibold text-foreground">
                 {t('ztc.events.trace.title', 'Causal Event Trace')}

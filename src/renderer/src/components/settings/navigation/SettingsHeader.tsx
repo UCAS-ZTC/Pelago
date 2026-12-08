@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { X } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
+import { usePelagoTopBarMounted } from '@/pelago-shell/pelago-topbar-context'
 import { BreadcrumbButton } from '../../ui/breadcrumb-button'
 import { Button } from '../../ui/button'
 
@@ -21,6 +22,7 @@ export function SettingsHeader({
   onClose
 }: SettingsHeaderProps): React.JSX.Element {
   const t = useTranslate()
+  const topBarMounted = usePelagoTopBarMounted()
   return (
     <header className="flex h-12 shrink-0 items-center gap-3 border-b border-border px-5 text-sm">
       <nav
@@ -49,15 +51,17 @@ export function SettingsHeader({
           </span>
         )}
       </nav>
-      <div className="ml-auto min-w-0">{hostPicker}</div>
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        onClick={onClose}
-        aria-label={t('settings.breadcrumb.close', 'Close settings')}
-      >
-        <X className="size-4" />
-      </Button>
+      {hostPicker ? <div className="ml-auto min-w-0">{hostPicker}</div> : null}
+      {!topBarMounted ? (
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          onClick={onClose}
+          aria-label={t('settings.breadcrumb.close', 'Close settings')}
+        >
+          <X className="size-4" />
+        </Button>
+      ) : null}
     </header>
   )
 }

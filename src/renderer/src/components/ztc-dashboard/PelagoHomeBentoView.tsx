@@ -1,5 +1,5 @@
 // Three-state adaptive Briefing view for Pelago Home: empty (0 bots), serene idle (greeting + Ask Chief), and active Bento.
-import { usePelagoShellVariant } from '@/pelago-shell/pelago-shell-preferences'
+import { usePelagoTopBarMounted } from '@/pelago-shell/pelago-topbar-context'
 import {
   PelagoBriefingEmptyState,
   PelagoBriefingHeader
@@ -80,7 +80,7 @@ export function PelagoHomeBentoView({
   onRemoveDemoCards: () => void
   onSelectDrillDown: (active: ActiveDrillDown) => void
 }): React.JSX.Element {
-  const isCompanyDesk = usePelagoShellVariant() === 'company-desk'
+  const isCompanyDesk = usePelagoTopBarMounted()
   const activeDelegations = (orgState?.delegations ?? []).filter((d) =>
     ACTIVE_DELEGATION_STATUSES.has(d.status)
   ).length

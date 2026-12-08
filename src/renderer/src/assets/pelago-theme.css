@@ -5,11 +5,6 @@
  */
 
 :root:not([data-pelago-theme='classic']) {
-  --pelago-brand-accent: #0b766c;
-  --pelago-brand-accent-soft: #e6f3f1;
-  --pelago-brand-indigo: #4f46e5;
-  --pelago-brand-amber: #d97706;
-
   --background: #f8f7f3;
   --editor-surface: #ffffff;
   --foreground: #0f172a;
@@ -36,11 +31,11 @@
   --input: #dcd7ca;
   --ring: #0d9488;
 
-  --terminal-pane-locate: #0b766c;
-  --ai-action-accent: #4f46e5;
-  --unread: #0d9488;
-  --unread-inverse: #2dd4bf;
-  --activity-bell-dot: #0d9488;
+  --terminal-pane-locate: var(--primary);
+  --ai-action-accent: var(--chart-2);
+  --unread: var(--primary);
+  --unread-inverse: color-mix(in srgb, var(--primary) 75%, white);
+  --activity-bell-dot: var(--primary);
 
   --chart-1: #0d9488;
   --chart-2: #4f46e5;
@@ -53,7 +48,7 @@
   --ztc-chart-3: var(--chart-3);
   --ztc-chart-4: var(--chart-4);
   --ztc-chart-5: var(--chart-5);
-  --ztc-chart-6: #0284c7;
+  --ztc-chart-6: color-mix(in srgb, var(--chart-1) 55%, var(--chart-2));
 
   --worktree-sidebar: #f1efe8;
   --worktree-sidebar-foreground: #0f172a;
@@ -73,16 +68,11 @@
   --sidebar-ring: #0d9488;
 
   --split-divider: #9aa3af;
-  --split-divider-hover: #0d9488;
+  --split-divider-hover: var(--primary);
   --tab-contrast-mix: 6%;
 }
 
 :root.dark:not([data-pelago-theme='classic']) {
-  --pelago-brand-accent: #2dd4bf;
-  --pelago-brand-accent-soft: #162d35;
-  --pelago-brand-indigo: #818cf8;
-  --pelago-brand-amber: #fbbf24;
-
   --background: #0b1117;
   --editor-surface: #0f1720;
   --foreground: #ecf2f8;
@@ -109,11 +99,11 @@
   --input: rgb(148 184 214 / 0.2);
   --ring: #2dd4bf;
 
-  --terminal-pane-locate: #2dd4bf;
-  --ai-action-accent: #818cf8;
-  --unread: #2dd4bf;
-  --unread-inverse: #2dd4bf;
-  --activity-bell-dot: #2dd4bf;
+  --terminal-pane-locate: var(--primary);
+  --ai-action-accent: var(--chart-2);
+  --unread: var(--primary);
+  --unread-inverse: var(--primary);
+  --activity-bell-dot: var(--primary);
 
   --chart-1: #2dd4bf;
   --chart-2: #818cf8;
@@ -125,7 +115,7 @@
   --ztc-chart-3: var(--chart-3);
   --ztc-chart-4: var(--chart-4);
   --ztc-chart-5: var(--chart-5);
-  --ztc-chart-6: #38bdf8;
+  --ztc-chart-6: color-mix(in srgb, var(--chart-1) 55%, var(--chart-2));
 
   --worktree-sidebar: #0f1720;
   --worktree-sidebar-foreground: #e6eef6;
@@ -145,7 +135,7 @@
   --sidebar-ring: #2dd4bf;
 
   --split-divider: #3b4f64;
-  --split-divider-hover: #2dd4bf;
+  --split-divider-hover: var(--primary);
   --tab-contrast-mix: 11%;
 }
 
@@ -241,10 +231,20 @@
 
 /* Clamp nested sidebars without overflow-hidden clipping their drag handles or RightSidebar close buttons. */
 [data-pelago-shell='company-desk'] [data-pelago-projects-tree-slot] > *,
+[data-pelago-shell='company-desk'] [data-pelago-projects-tree-slot] [data-sidebar-content-shell],
 [data-pelago-shell='company-desk'] [data-pelago-right-sidebar-slot] > * {
   max-width: 100%;
   min-width: 0;
   height: 100%;
+}
+
+/* Lift light-mode diff line-count contrast above 4.5:1 AA on tinted canvases (e.g. Nebula Aura Light & Archipelago Light). */
+:root:not(.dark) .diff-section-header-counts .text-destructive {
+  color: color-mix(in srgb, var(--destructive) 80%, #000000);
+}
+
+:root:not(.dark) .diff-section-header-counts .text-status-success {
+  color: color-mix(in srgb, var(--status-success) 86%, #000000);
 }
 
 /* RightSidebar sits below PelagoTopBar (y >= 44px), so zero out top-edge window caption insets inside the slot. */
@@ -460,6 +460,245 @@
 /* Keep bottom composer footer clear of the optional bottom-left floating quota capsule on narrow stages. */
 [data-pelago-shell='company-desk'][data-pelago-floating-bar] .native-chat-composer-gutter {
   padding-bottom: 2.75rem;
+}
+
+/* Atelier floating-stage framing for Mobile Companion (preserves pairing flow, white QR quiet-zone, and Classic Rail styles). */
+[data-pelago-shell='company-desk'] .mobile-page-root {
+  display: flex;
+  flex-direction: column;
+  --mp-flow-card-padding: 24px;
+}
+
+/* Keep Zen Mode close button clear of fixed Windows/Linux OS window caption controls. */
+[data-pelago-shell='company-desk']:not([data-pelago-has-topbar])
+  .mobile-page-root
+  .mp-page-toolbar {
+  right: calc(var(--window-controls-width, 0px) + 12px);
+}
+
+[data-pelago-shell='company-desk'] .mobile-page-root [data-pelago-mobile-status-strip] {
+  list-style: none;
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 20px 28px 0;
+}
+
+[data-pelago-shell='company-desk'] .mobile-page-root [data-pelago-mobile-status-chip] {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 2px 11px;
+  border: 1px solid var(--border);
+  border-radius: 9999px;
+  background-color: var(--card);
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.3;
+  box-shadow: 0 1px 1px rgb(0 0 0 / 0.03);
+}
+
+[data-pelago-shell='company-desk'] .mobile-page-root .mp-hero {
+  --mp-flow-card-padding: 24px;
+  flex: 1 0 auto;
+  min-height: auto;
+  grid-template-columns: minmax(420px, 560px) minmax(270px, 380px);
+  grid-template-rows: none;
+  align-items: center;
+  gap: clamp(28px, 4.5vw, 68px);
+  padding: 56px 40px 44px;
+  background-image: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--foreground) 5%, transparent) 1px,
+    transparent 1.25px
+  );
+  background-size: 18px 18px;
+}
+
+[data-pelago-shell='company-desk'][data-pelago-has-topbar] .mobile-page-root .mp-hero {
+  padding-top: 24px;
+}
+
+[data-pelago-shell='company-desk'][data-pelago-floating-bar] .mobile-page-root .mp-hero {
+  padding-bottom: 4.75rem;
+}
+
+[data-pelago-shell='company-desk'] .mobile-page-root .mp-hero-copy {
+  width: 100%;
+  max-width: 560px;
+  min-height: var(--mp-flow-shell-height);
+}
+
+[data-pelago-shell='company-desk'] .mobile-page-root .mp-flow-card,
+[data-pelago-shell='company-desk'] .mobile-page-root .mp-hero-copy > .mp-intro-shell,
+[data-pelago-shell='company-desk'] .mobile-page-root .mp-hero-copy > div:not(.mp-flow-card) {
+  padding: var(--mp-flow-card-padding);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-2xl, 1rem);
+  background-color: var(--card);
+  color: var(--card-foreground);
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 0.04),
+    0 12px 28px -20px rgb(0 0 0 / 0.16);
+}
+
+:root.dark [data-pelago-shell='company-desk'] .mobile-page-root .mp-flow-card,
+:root.dark [data-pelago-shell='company-desk'] .mobile-page-root .mp-hero-copy > .mp-intro-shell,
+:root.dark
+  [data-pelago-shell='company-desk']
+  .mobile-page-root
+  .mp-hero-copy
+  > div:not(.mp-flow-card) {
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 0.35),
+    0 14px 32px -20px rgb(0 0 0 / 0.6);
+}
+
+[data-pelago-shell='company-desk'] .mobile-page-root .mp-intro-shell .mp-cta-row {
+  padding-bottom: 0;
+}
+
+[data-pelago-shell='company-desk'] .mobile-page-root .mp-eyebrow-row {
+  margin-bottom: 16px;
+}
+
+[data-pelago-shell='company-desk'] .mobile-page-root .mp-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 2px 10px;
+  border: 1px solid var(--border);
+  border-radius: 9999px;
+  background-color: var(--accent);
+  color: var(--accent-foreground);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  text-transform: none;
+}
+
+[data-pelago-shell='company-desk'] .mobile-page-root .mp-h1 {
+  font-size: clamp(28px, 3vw, 40px);
+  line-height: 1.16;
+  letter-spacing: -0.02em;
+}
+
+[data-pelago-shell='company-desk'] .mobile-page-root .mp-lead {
+  margin: 14px 0 20px;
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+/* Keep an un-tinted pure-white QR quiet-zone across every theme for reliable camera scanning. */
+[data-pelago-shell='company-desk'] .mobile-page-root .mp-qr {
+  background-color: #ffffff;
+  border: 1px solid rgb(0 0 0 / 0.12);
+}
+
+[data-pelago-shell='company-desk'] .mobile-page-root .mp-qr .mp-qr-empty {
+  color: #3f3f46;
+}
+
+[data-pelago-shell='company-desk'] .mobile-page-root .mp-qr .mp-qr-loading {
+  background-color: rgb(255 255 255 / 0.88);
+  color: #18181b;
+}
+
+/* Explicit 2-col phone scaling avoids mobile-page.css @container(<=1080px) shrinking .mp-stage while still 2-column (961-1080px). */
+[data-pelago-shell='company-desk'] .mobile-page-root .mp-stage {
+  border-radius: var(--radius-2xl, 1rem);
+  height: min(100%, calc(100vh - 196px));
+}
+
+[data-pelago-shell='company-desk'] .mobile-page-root .mp-phone-frame {
+  width: min(100%, 380px, calc(max(320px, 100vh - 196px) * 9 / 19.5));
+}
+
+@container (max-width: 960px) {
+  [data-pelago-shell='company-desk'] .mobile-page-root {
+    --mp-flow-card-padding: 20px;
+  }
+
+  [data-pelago-shell='company-desk'] .mobile-page-root [data-pelago-mobile-status-strip] {
+    justify-content: flex-start;
+    padding: 16px 20px 0;
+  }
+
+  [data-pelago-shell='company-desk'] .mobile-page-root .mp-hero {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto auto;
+    justify-items: center;
+    align-items: start;
+    gap: 24px;
+    padding: 56px 20px 28px;
+  }
+
+  [data-pelago-shell='company-desk'][data-pelago-has-topbar] .mobile-page-root .mp-hero {
+    padding-top: 16px;
+  }
+
+  [data-pelago-shell='company-desk'][data-pelago-floating-bar] .mobile-page-root .mp-hero {
+    padding-bottom: 4.75rem;
+  }
+
+  [data-pelago-shell='company-desk'] .mobile-page-root .mp-hero-copy {
+    max-width: 600px;
+    min-height: 0;
+  }
+
+  [data-pelago-shell='company-desk'] .mobile-page-root .mp-intro-shell,
+  [data-pelago-shell='company-desk'] .mobile-page-root .mp-flow-card {
+    min-height: 0;
+  }
+
+  [data-pelago-shell='company-desk'] .mobile-page-root .mp-stage {
+    height: auto;
+    width: 100%;
+    padding-bottom: 8px;
+  }
+
+  [data-pelago-shell='company-desk'] .mobile-page-root .mp-phone-frame {
+    width: min(290px, 100%);
+  }
+
+  [data-pelago-shell='company-desk'] .mobile-page-root .mp-h1 {
+    font-size: clamp(24px, 5vw, 32px);
+  }
+}
+
+:root:is([data-window-material], [data-theme-background])
+  [data-pelago-shell='company-desk']
+  .mobile-page-root
+  .mp-hero {
+  background-image: none;
+}
+
+:root:is([data-window-material], [data-theme-background])
+  [data-pelago-shell='company-desk']
+  .mobile-page-root
+  :is(
+    .mp-flow-card,
+    .mp-hero-copy > .mp-intro-shell,
+    .mp-hero-copy > div:not(.mp-flow-card),
+    [data-pelago-mobile-status-chip]
+  ) {
+  background-color: color-mix(in srgb, var(--card) 93%, transparent);
+}
+
+/* Solid crisp SettingsGroup cards inside Company Desk instead of washed bg-card/50. */
+[data-pelago-shell='company-desk'] [data-settings-group-card] {
+  background-color: var(--card);
+}
+
+:root:is([data-window-material], [data-theme-background])
+  [data-pelago-shell='company-desk']
+  [data-settings-group-card] {
+  background-color: color-mix(in srgb, var(--card) 93%, transparent);
 }
 
 /* Preserve transparency when OS window materials or custom background images are active (keep narrow drawer opaque). */

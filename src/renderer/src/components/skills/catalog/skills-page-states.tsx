@@ -41,19 +41,21 @@ export function SkillsNoMatchesState({
 }): React.JSX.Element {
   const t = useTranslate()
   return (
-    <div className="flex flex-col items-center gap-2 px-2 py-12 text-center">
-      <p className="text-sm font-semibold">
-        {t('auto.components.skills.SkillsPage.6a62a0168c', 'No matches')}
-      </p>
-      <p className="max-w-sm text-xs leading-5 text-muted-foreground">
-        {t(
-          'auto.components.skills.SkillsPage.08a321a984',
-          'No skill matches the current search and filters.'
-        )}
-      </p>
-      <Button variant="outline" size="sm" className="mt-1" onClick={onClearFilters}>
-        {t('auto.components.skills.SkillsPage.clearFilters', 'Clear filters')}
-      </Button>
+    <div className="flex items-center justify-center px-4 py-12">
+      <div className="flex w-full max-w-sm flex-col items-center gap-2 rounded-2xl border border-border bg-card p-6 text-center shadow-xs">
+        <p className="text-sm font-semibold text-foreground">
+          {t('auto.components.skills.SkillsPage.6a62a0168c', 'No matches')}
+        </p>
+        <p className="max-w-sm text-xs leading-5 text-muted-foreground">
+          {t(
+            'auto.components.skills.SkillsPage.08a321a984',
+            'No skill matches the current search and filters.'
+          )}
+        </p>
+        <Button variant="outline" size="sm" className="mt-1" onClick={onClearFilters}>
+          {t('auto.components.skills.SkillsPage.clearFilters', 'Clear filters')}
+        </Button>
+      </div>
     </div>
   )
 }
@@ -67,28 +69,32 @@ export function SkillsEmptyState({
 }): React.JSX.Element {
   const t = useTranslate()
   return (
-    <div className="flex flex-col items-center gap-3 px-2 py-12 text-center">
-      <BookOpen className="size-7 text-muted-foreground" />
-      <div className="space-y-1">
-        <h2 className="text-sm font-semibold">
-          {t('auto.components.skills.SkillsPage.4acd6d68ec', 'No skills found')}
-        </h2>
-        <p className="max-w-sm text-xs leading-5 text-muted-foreground">
-          {t(
-            'auto.components.skills.SkillsPage.emptyCopy',
-            'The scanned skill folders are empty. Install a shared bundle, or refresh after adding a skill.'
-          )}
-        </p>
-      </div>
-      <div className="flex items-center gap-2">
-        <Button variant="outline" size="sm" onClick={onInstallFromLink}>
-          <Download className="size-4" />
-          {t('auto.components.skills.SkillsPage.aee7b99cc6', 'Install from link')}
-        </Button>
-        <Button variant="ghost" size="sm" onClick={onRefresh}>
-          <RefreshCw className="size-4" />
-          {t('auto.components.skills.SkillsPage.cb142070b4', 'Refresh')}
-        </Button>
+    <div className="flex items-center justify-center px-4 py-12">
+      <div className="flex w-full max-w-md flex-col items-center gap-3 rounded-2xl border border-border bg-card p-7 text-center shadow-xs">
+        <div className="flex size-11 items-center justify-center rounded-xl border border-border/80 bg-muted/45 text-muted-foreground">
+          <BookOpen className="size-5" aria-hidden="true" />
+        </div>
+        <div className="space-y-1">
+          <h2 className="text-sm font-semibold text-foreground">
+            {t('auto.components.skills.SkillsPage.4acd6d68ec', 'No skills found')}
+          </h2>
+          <p className="max-w-sm text-xs leading-5 text-muted-foreground">
+            {t(
+              'auto.components.skills.SkillsPage.emptyCopy',
+              'The scanned skill folders are empty. Install a shared bundle, or refresh after adding a skill.'
+            )}
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" size="sm" onClick={onInstallFromLink}>
+            <Download className="size-4" aria-hidden="true" />
+            {t('auto.components.skills.SkillsPage.aee7b99cc6', 'Install from link')}
+          </Button>
+          <Button variant="ghost" size="sm" onClick={onRefresh}>
+            <RefreshCw className="size-4" aria-hidden="true" />
+            {t('auto.components.skills.SkillsPage.cb142070b4', 'Refresh')}
+          </Button>
+        </div>
       </div>
     </div>
   )

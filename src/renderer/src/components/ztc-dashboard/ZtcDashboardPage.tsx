@@ -20,7 +20,7 @@ import { PelagoOrgPanel } from '../pelago-org/PelagoOrgPanel'
 import { PelagoTeamOrgDrawerTrigger } from '../pelago-org/PelagoTeamOrgDrawerTrigger'
 import { PelagoTeamOrgSidebar } from '../pelago-org/PelagoTeamOrgSidebar'
 import { usePelagoOrgState } from '../pelago-org/pelago-org-client'
-import { PelagoCardsFilterToolbar } from './PelagoCardsFilterToolbar'
+import { PelagoBriefingFilterSlot } from './PelagoCardsFilterPopover'
 import { PelagoDashboardPageHeader } from './PelagoDashboardPageHeader'
 import { PelagoHomeBentoView } from './PelagoHomeBentoView'
 import { PelagoHubIntegrationsPanel } from './PelagoHubIntegrationsPanel'
@@ -67,17 +67,17 @@ export default function ZtcDashboardPage(): React.JSX.Element {
   const { cards, loading, error, refresh } = useZtcCards({
     hostId: activeHost.hostId,
     target: activeTarget,
-    enabled: isHome
+    enabled: isHome && !hostOffline
   })
   const eventsData = useZtcEventsData({
     hostId: activeHost.hostId,
     target: activeTarget,
-    enabled: isHome
+    enabled: isHome && !hostOffline
   })
   const org = usePelagoOrgState({
     hostId: activeHost.hostId,
     target: activeTarget,
-    enabled: isHome || isTeam
+    enabled: (isHome || isTeam) && !hostOffline
   })
 
   const pendingApprovalCount = org.state?.pendingProposals.length ?? 0
@@ -92,11 +92,14 @@ export default function ZtcDashboardPage(): React.JSX.Element {
   const [inboxRefreshSeq, setInboxRefreshSeq] = useState(0)
   const [mcpSubPage, setMcpSubPage] = useState<McpServerSubPage | null>(null)
   const [prevHostId, setPrevHostId] = useState(activeHost.hostId)
-  if (prevHostId !== activeHost.hostId) {
-    setPrevHostId(activeHost.hostId)
+  const resetCardFilters = () => {
     setOwnerFilter('all')
     setTagFilter(null)
     setSearch('')
+  }
+  if (prevHostId !== activeHost.hostId) {
+    setPrevHostId(activeHost.hostId)
+    resetCardFilters()
     setShowOverview(false)
     setActiveDrillDown(null)
     setMcpSubPage(null)
@@ -104,14 +107,8 @@ export default function ZtcDashboardPage(): React.JSX.Element {
   const activeMcpSubPage = isIntegrations ? mcpSubPage : null
 
   const botNameById = useMemo(() => new Map(bots.map((bot) => [bot.id, bot.name])), [bots])
-  const activeRuleCount = useMemo(
-    () => eventsData.rules.filter((r) => r.enabled && !r.circuitBroken).length,
-    [eventsData.rules]
-  )
-  const allTags = useMemo(
-    () => [...new Set(cards.flatMap((c) => c.tags))].toSorted((a, b) => a.localeCompare(b)),
-    [cards]
-  )
+  const activeRuleCount = eventsData.rules.filter((r) => r.enabled && !r.circuitBroken).length
+  const allTags = [...new Set(cards.flatMap((c) => c.tags))].toSorted((a, b) => a.localeCompare(b))
 
   const effectiveOwnerFilter =
     ownerFilter === 'all' ||
@@ -120,15 +117,8 @@ export default function ZtcDashboardPage(): React.JSX.Element {
       ? ownerFilter
       : 'all'
   const effectiveTagFilter = tagFilter && allTags.includes(tagFilter) ? tagFilter : null
-
-  const filteredCards = useMemo(
-    () => filterPelagoCards(cards, effectiveOwnerFilter, effectiveTagFilter, search),
-    [cards, effectiveOwnerFilter, effectiveTagFilter, search]
-  )
-  const liveDrillDown = useMemo(
-    () => resolveLivePelagoDrillDown(activeDrillDown, cards),
-    [activeDrillDown, cards]
-  )
+  const filteredCards = filterPelagoCards(cards, effectiveOwnerFilter, effectiveTagFilter, search)
+  const liveDrillDown = resolveLivePelagoDrillDown(activeDrillDown, cards)
 
   const handleDashboardEscape = useCallback(() => {
     if (isIntegrations && mcpSubPage) {
@@ -144,6 +134,10 @@ export default function ZtcDashboardPage(): React.JSX.Element {
     onEscape: handleDashboardEscape
   })
 
+  const openModelRegistry = () => {
+    setSharedHubTab('models')
+    setSection('shared')
+  }
   const handleSelectHost = (hostId: string) => {
     const matched = hosts.find((entry) => entry.hostId === hostId)
     if (matched) {
@@ -226,15 +220,19 @@ export default function ZtcDashboardPage(): React.JSX.Element {
     <RailPage>
       {!isCompanyDesk && !isTeam ? pageHeader : null}
       {isHome && cards.length > 0 ? (
-        <PelagoCardsFilterToolbar
+        <PelagoBriefingFilterSlot
+          inTopBar={isCompanyDesk}
           bots={bots}
           allTags={allTags}
           ownerFilter={effectiveOwnerFilter}
           tagFilter={effectiveTagFilter}
           search={search}
+          totalCount={cards.length}
+          filteredCount={filteredCards.length}
           onOwnerFilterChange={setOwnerFilter}
           onToggleTag={(tag) => setTagFilter((prev) => (prev === tag ? null : tag))}
           onSearchChange={setSearch}
+          onReset={resetCardFilters}
         />
       ) : null}
 
@@ -309,10 +307,7 @@ export default function ZtcDashboardPage(): React.JSX.Element {
                   }
                   refreshBusy={loading || eventsData.loading || org.loading}
                   onNavigateSection={setSection}
-                  onOpenModelRegistry={() => {
-                    setSharedHubTab('models')
-                    setSection('shared')
-                  }}
+                  onOpenModelRegistry={openModelRegistry}
                   onOpenTemplates={() => openModal('bot-templates')}
                   onOpenFolder={() =>
                     openModal('add-repo', {
@@ -344,6 +339,7 @@ export default function ZtcDashboardPage(): React.JSX.Element {
                   hostId={activeHost.hostId}
                   target={activeTarget}
                   bots={bots}
+                  offline={hostOffline}
                 />
               ) : isIntegrations ? (
                 <PelagoHubIntegrationsPanel
@@ -356,9 +352,12 @@ export default function ZtcDashboardPage(): React.JSX.Element {
               ) : section === 'shared' ? (
                 <ZtcSharedBotHubCard
                   key={activeHost.hostId}
+                  hostId={activeHost.hostId}
+                  bots={bots}
                   target={activeTarget}
                   activeTab={sharedHubTab}
                   onTabChange={setSharedHubTab}
+                  frameless={isCompanyDesk}
                   offline={hostOffline}
                   departmentMemoriesSlot={
                     <PelagoDepartmentMemoriesHubSection
@@ -368,6 +367,7 @@ export default function ZtcDashboardPage(): React.JSX.Element {
                       loading={org.loading}
                       error={org.error}
                       offline={hostOffline}
+                      frame={isCompanyDesk ? 'card' : 'bare'}
                       onOpenOrg={() => setSection('org')}
                     />
                   }
@@ -393,10 +393,7 @@ export default function ZtcDashboardPage(): React.JSX.Element {
         </div>
       </RailPageBody>
 
-      <Sheet
-        open={liveDrillDown !== null}
-        onOpenChange={(open) => !open && setActiveDrillDown(null)}
-      >
+      <Sheet open={liveDrillDown !== null} onOpenChange={(o) => !o && setActiveDrillDown(null)}>
         <SheetContent side="right">
           <SheetTitle className="sr-only">
             {liveDrillDown?.drillDown.title ?? detailsFallback}

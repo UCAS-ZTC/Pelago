@@ -4,6 +4,10 @@
       "about": {
         "title": "Pelago 版本與更新",
         "version": "Pelago v{{version}}"
+      },
+      "cli": {
+        "skillTitle": "供代理程式使用的 Pelago 技能",
+        "description": "Pelago 內建終端機已提供該命令。"
       }
     },
     "mcpServers": {
@@ -29,7 +33,11 @@
       },
       "toast": {
         "staleTerminalsRestart_other": "重新啟動它們以重新連線 Pelago 的 MCP 伺服器。",
-        "staleTerminalsRestartManual_other": "請手動重新啟動它們以重新連線 Pelago 的 MCP 伺服器。"
+        "staleTerminalsRestartManual_other": "請手動重新啟動它們以重新連線 Pelago 的 MCP 伺服器。",
+        "staleTerminalsRestartManual_one": "請自行重新啟動該終端機以重新連線 Pelago 的 MCP 伺服器。",
+        "staleTerminalsRestart_one": "重新啟動該終端機以重新連線 Pelago 的 MCP 伺服器。",
+        "staleTerminalsAllBusy_one": "仍有 {{count}} 個執行中的工作階段正在運作，請在閒置時重新啟動以重新連線 Pelago 的 MCP 伺服器。",
+        "staleTerminalsAllBusy_other": "仍有 {{count}} 個執行中的工作階段正在運作，請在閒置時重新啟動以重新連線 Pelago 的 MCP 伺服器。"
       }
     },
     "appearance": {
@@ -39,6 +47,12 @@
       },
       "menuBarIcon": {
         "description": "在 macOS 選單列保留 Pelago 快捷入口與活動狀態指示。"
+      },
+      "language": {
+        "description": "選擇 Pelago 介面使用的語言。"
+      },
+      "statusBar": {
+        "sshToggleDescription": "當有可用的 SSH 和遠端 Pelago 主機時顯示它們。"
       }
     },
     "browser": {
@@ -52,7 +66,17 @@
         "description": "定期檢查已安裝的編碼 Agent CLI 是否有新版本可用。"
       },
       "defaultAgentTitle": "預設代理",
-      "defaultAgentAuto": "自動"
+      "defaultAgentAuto": "自動",
+      "codexTerminalServerIsolation": {
+        "description": "確保 Pelago 的狀態顯示與關閉分頁正常運作；關閉後將使用 Codex 共用伺服器及其代理程式概覽（僅對新終端機生效）。"
+      },
+      "autoUnsupported": "「替我核准」需要此主機上的 Pelago 更新至較新版本。",
+      "permissionArgsTerminalOnly": "這些參數可能控制 {{agent}} 的終端機權限，因此 Pelago 不會新增額外旗標。對話將使用上方的權限設定。",
+      "permissionOwnLegacyDescription": "Pelago 不在終端機中新增權限旗標；對話請前往「設定 → 對話」。",
+      "codexHistorySharing": {
+        "unsupported": "請更新 {{host}} 上的 Pelago 以變更此設定。"
+      },
+      "modelListFallback": "內建清單。Pelago 無法從此主機取得模型清單。"
     },
     "shortcuts": {
       "dashboardOff": "看板已關閉"
@@ -64,6 +88,18 @@
     },
     "bots": {
       "agentModelLosslessDescription": "該員工的預設模型來源與參數。切換後會原地保留目前對話上下文，並為每個來源記住上次所選模型，同時同步已加入的小組會話。"
+    },
+    "integrations": {
+      "gitea": {
+        "tokenNeedsServerUrlMessage": "已設定 <tokenEnv>{{tokenEnv}}</tokenEnv>。請在下方輸入 Gitea 伺服器位址（或設定 <baseUrlEnv>{{baseUrlEnv}}</baseUrlEnv>），確保 Pelago 僅向你的 Gitea 主機傳送權杖。"
+      }
+    },
+    "windowMaterial": {
+      "restartDescription": "重新啟動 Pelago 以套用視窗材質變更。"
+    },
+    "accounts": {
+      "codexRemoveHome": "Pelago 會刪除此帳戶在 {{host}} 上的 Codex 資料夾，包含其中的登入資訊與 MCP 登入。此操作無法復原；若目前已選取，下次啟動 Codex 將使用系統預設登入。",
+      "claudeRemoveProfile": "Pelago 會刪除此帳戶在 {{host}} 上獨立的 Claude 資料夾及其中儲存的登入資訊；系統預設登入及共用的對話記錄會保留。若目前已選取，下次啟動 Claude 將使用系統預設登入。"
     }
   },
   "updates": {
@@ -79,7 +115,8 @@
       },
       "settings": {
         "GeneralUpdateSettingsSection": {
-          "ceb579abaf": "檢查應用程式更新並安裝最新的 Pelago 版本。"
+          "ceb579abaf": "檢查應用程式更新並安裝最新的 Pelago 版本。",
+          "externallyManagedVersionAvailable": "版本 {{version}} 已可用。Pelago 無法自行安裝此版本，請透過系統套件管理程式更新。"
         },
         "IntegrationsPane": {
           "1683acbac4": "連線 Pelago 可用於 PR、合併要求、檢查和審查狀態的原始碼主機。",
@@ -104,9 +141,10 @@
           "searchDescription": "登入或登出可選的上游相容雲端帳號（onorca.dev），用於分享產物與雲端中繼。"
         },
         "AppearancePane": {
-          "d2b4ddbea0": "顯示手機伴侶按鈕",
-          "61d842eca0": "在側欄顯示手機伴侶快捷入口（也可隨時從底部「裝置與遠端」開啟）",
-          "b707773a0d": "啟用後，關閉視窗會讓 Pelago 保持在系統匣背景執行，而不會直接結束。"
+          "d2b4ddbea0": "顯示行動端協同按鈕",
+          "61d842eca0": "在側欄顯示行動端協同快速入口。",
+          "b707773a0d": "啟用後，關閉視窗會讓 Pelago 保持在系統匣背景執行，而不會直接結束。",
+          "657a7230a2": "IDE 字型"
         },
         "Settings": {
           "7686cb5c36": "將此瀏覽器連線到已儲存的 Pelago 伺服器",
@@ -128,11 +166,11 @@
         },
         "MobilePane": {
           "dd3cd78d04": "使用手機伴侶掃描",
-          "310924ad2c": "使用配套手機應用掃描此 QR Code，每次配對都會產生唯一的裝置 Token",
-          "1592afcc7a": "尚未配對任何裝置，請使用配套手機應用掃描 QR Code",
+          "310924ad2c": "請使用相容的 Orca Mobile 用戶端掃描此 QR 碼。每個配對碼都會產生唯一的裝置權杖。",
+          "1592afcc7a": "尚未配對任何裝置。請使用相容的 Orca Mobile 用戶端掃描 QR 碼。",
           "pairingQrError": "無法將此配對碼產生 QR Code，請改為複製並貼上到手機伴侶應用",
           "5e2c7a1f84": "在手機上使用終端機時，Pelago 會自動縮小以配合手機螢幕。關閉或切換出應用程式時，可在此控制保持手機尺寸（避免互動式 CLI 重排）或自動恢復桌面寬度；也可隨時透過橫幅上的「還原」手動調整。",
-          "legacyEncryption": "正在使用舊版加密，請在此裝置上更新配套手機應用",
+          "legacyEncryption": "目前使用舊版加密協定，請更新此裝置上的 Orca Mobile 用戶端。",
           "olderPairingMethod": "正在使用較舊的配對方式，請更新此手機上的配套應用"
         },
         "serverList": {
@@ -170,7 +208,147 @@
           "search": {
             "title": "SSH 主機上的 Pelago"
           },
-          "reassurance": "在各臺主機上執行，並透過自己的 SSH 連線存取。程式碼與檔案會留在原處，只有 Pelago 的專案、分頁與終端機清單會遷移至主機。"
+          "reassurance": "在各臺主機上執行，並透過自己的 SSH 連線存取。程式碼與檔案會留在原處，只有 Pelago 的專案、分頁與終端機清單會遷移至主機。",
+          "loadFailed": "Pelago 無法載入 SSH 主機與未完成的移轉，請重新開啟設定重試。"
+        },
+        "PluginManagerRows": {
+          "needsOrca": "需相容基線 ≥ {{value0}}"
+        },
+        "PluginDetailPage": {
+          "needsOrcaTitle": "需要 Pelago（Orca 相容基線 {{value0}} 或更高）",
+          "needsOrcaBody": "目前 Pelago 的上游相容基線版本為 {{value0}}。"
+        },
+        "PluginUpdateAllDialog": {
+          "needsOrca": "需相容基線 ≥ {{value0}}"
+        },
+        "AgentSkillSetupPanel": {
+          "replaceWithOrcaCopy": "替換為 Pelago 版本"
+        },
+        "bitbucket": {
+          "integration": {
+            "card": {
+              "envManaged": "目前透過環境變數設定。取消設定 ORCA_BITBUCKET_* 變數後，即可在 Pelago 中管理該憑證。",
+              "storedCredentialRemote": "已儲存在所選伺服器的 Pelago 中。若該伺服器設定了 ORCA_BITBUCKET_* 環境變數，將優先使用環境變數。",
+              "storedCredential": "已儲存在本機的 Pelago 中。若設定了 ORCA_BITBUCKET_* 環境變數，將優先使用環境變數。"
+            }
+          }
+        },
+        "token": {
+          "source": {
+            "control": {
+              "integration": {
+                "cards": {
+                  "6154b02093": "已設定 Bitbucket 憑證但驗證失敗。請檢查權杖與存放庫權限；如修改了環境變數，請重新啟動 Pelago。",
+                  "7bd345e3f6": "僅當 Pelago 無法從 Git 遠端位址推導 API 基礎 URL 時才需設定。",
+                  "40f678df73": "已設定 Azure DevOps 憑證但驗證失敗。請檢查權杖、API 基礎 URL 與存放庫權限；如修改了環境變數，請重新啟動 Pelago。",
+                  "19fb419c12": "已設定 Gitea 憑證但驗證失敗。請檢查權杖、API 基礎 URL 與存放庫權限；如修改了環境變數，請重新啟動 Pelago。"
+                }
+              }
+            }
+          }
+        },
+        "StatusBarUsageFormatSetting": {
+          "previewBuiltin": "留空以使用 Pelago 的內建格式。"
+        },
+        "appearance": {
+          "search": {
+            "aff6e6afdf": "IDE 字型"
+          }
+        },
+        "GeneralEditorSettingsSection": {
+          "8112cd6dcf": "上次編輯後等待多久再自動儲存，首次啟動預設為",
+          "1bec6d8318": "Pelago 在你上次編輯後等待多久才會自動儲存。"
+        },
+        "GeneralSupportSection": {
+          "6922c1fa2b": "在 GitHub 上為 Pelago 加星"
+        },
+        "general": {
+          "search": {
+            "36a72f0d9e": "在 GitHub 上 Star Pelago"
+          }
+        },
+        "GeneralWorkspaceSettingsSection": {
+          "externalWorktreesDescription": "選擇此主機上預設顯示哪些在 Pelago 外部建立的工作樹。"
+        },
+        "GeneralRemoteServerUpdates": {
+          "description": "從此用戶端檢查並更新已配對的遠端主機服務。",
+          "fdd271abf0": "遠端 Pelago 伺服器"
+        },
+        "PrivacyPane": {
+          "8bfdd23a88": "可選的匿名功能計數與故障統計。未內建遙測金鑰的 Pelago 建置不會向外部傳送任何資料。",
+          "77410e0566": "上游遙測說明"
+        },
+        "PrivacyDiagnosticBundleControls": {
+          "19ec5e29b3": "將最近的應用程式活動與錯誤收集到一個已遮蔽敏感資訊的檔案中，供你在分享前審閱；不會自動上傳。"
+        },
+        "AccountsPane": {
+          "b4c9450319": "{{value0}} 沒有受管理的 Codex 帳戶，Pelago 將使用該環境的系統預設 Codex 登入，直到你在此處新增。",
+          "d0d53b7eb0": "管理 Pelago 用於即時速率限制擷取的 Codex 帳戶。",
+          "340d6f7a85": "每個帳戶在 Pelago 中都保留獨立的本機登入上下文，身分憑證僅留存於本機。",
+          "cedfab35ab": "可選。Pelago 可直接使用系統預設 Codex 登入，僅在需要快速切換帳戶時新增。",
+          "3fe7862418": "{{value0}} 沒有受管理的 Claude 帳戶，Pelago 將使用該環境的系統預設 Claude 登入，直到你在此處新增。",
+          "72b36ea174": "可選。Pelago 可直接使用系統預設 Claude 登入，僅在需要快速切換且不想遷移對話時新增。",
+          "codexConfigSyncManagedHomeUnavailable": "Pelago 暫時無法讀取此帳戶的 Codex 檔案，設定可能尚未同步；這通常會自行恢復（防毒軟體或備份工具可能短暫鎖定了檔案）。",
+          "opencodeGo": {
+            "apiKey": {
+              "description": "可選覆寫設定。留空時 Pelago 將使用執行 /connect 後 OpenCode 儲存的金鑰，其次使用 OPENCODE_API_KEY。"
+            }
+          }
+        },
+        "GrokAccountsSection": {
+          "b36fa2c908": "已登入。Pelago 讀取儲存在磁碟上的 Grok CLI 工作階段。",
+          "f08c41de73": "工作階段已過期 — 請在執行 Pelago 的電腦上執行 grok 並等待啟動；若提示登入請完成後點選「重新整理用量」，無需傳送訊息。"
+        },
+        "CursorAccountsSection": {
+          "subtitle": "顯示此電腦上已有登入的 Cursor 方案用量。Pelago 僅讀取，不會變更你的 Cursor 登入。",
+          "signedInFrom": "已登入。Pelago 讀取儲存在 {{source}} 中的工作階段。",
+          "signedInGeneric": "已登入。Pelago 讀取儲存在此電腦上的 Cursor 工作階段。",
+          "expired": "登入已過期 — 請在執行 Pelago 的電腦上執行 cursor-agent login，然後點選「重新整理用量」。"
+        },
+        "ZcodePlanAccountsSection": {
+          "usingCliHelp": "Pelago 會從此電腦上的 ZCode CLI 憑證儲存中讀取所選程式設計方案，你也可以在下方儲存 API 金鑰直接關聯。",
+          "hostOnly": "請在執行 Pelago 的電腦上的桌面應用程式中變更方案網站與 API 金鑰。",
+          "detailsUnavailable": "方案憑證詳情僅可在執行 Pelago 的電腦上讀取。",
+          "usingCliOnHostHelp": "Pelago 從 {{host}} 上的 ZCode CLI 憑證儲存讀取所選 Coding Plan，也可以在下方儲存 API 金鑰直接關聯。"
+        },
+        "DeepSeekAccountsSection": {
+          "detailsUnavailable": "DeepSeek API 金鑰詳情僅可在執行 Pelago 的電腦上讀取。",
+          "usingEnvHelp": "Pelago 從此電腦的環境變數讀取 DEEPSEEK_API_KEY。在下方儲存金鑰即可覆寫。",
+          "usingEnvOnHostHelp": "Pelago 從 {{host}} 的環境變數讀取 DEEPSEEK_API_KEY。在下方儲存金鑰即可覆寫。",
+          "hostOnly": "請在執行 Pelago 的電腦上的桌面應用程式中變更 DeepSeek API 金鑰。"
+        },
+        "CopilotAccountsSection": {
+          "subtitle": "顯示此電腦上 Copilot CLI 登入帳戶的 AI 額度用量。Pelago 絕不會使用或儲存你的 GitHub 權杖。",
+          "signedInFrom": "已登入。Pelago 從 {{source}} 讀取 AI 額度。"
+        },
+        "ShortcutTerminalPolicyControl": {
+          "0f55c6f15c": "快捷鍵衝突時，選擇由 Pelago 或目前焦點終端機優先處理。"
+        },
+        "shortcuts": {
+          "search": {
+            "ebd7d81e1d": "快捷鍵衝突時，選擇由 Pelago 或目前焦點終端機優先處理。"
+          }
+        },
+        "automations": {
+          "howItWorksDescription": "設定一次代理程式例行任務，後續由 Pelago 自動觸發每次執行並集中歸檔結果。"
+        },
+        "RepositoryGitHubAccountSection": {
+          "longDescription": "Pelago 會將所選金鑰圈登入的短期權杖注入此專案的每次 gh 呼叫；專案檢視維持目前預設登入。"
+        },
+        "claudeSubagentNavigation": {
+          "description": "從側邊欄開啟 Claude 子代理程式。會在 Claude 的 keybindings.json 中新增快捷鍵，並在新的 Pelago 窗格中載入相容擴充。需要 Claude 2.1.300+ 與狀態勾點；關閉時會自動移除。"
+        },
+        "PluginAuthor": {
+          "gitClaim": "發布者由 Pelago 依存放庫 URL 推斷，作者身分未經驗證。"
+        },
+        "agent-awake-copy": {
+          "modeDescriptionMac": "選擇「開啟」、「代理程式」或「關閉」。代理程式模式會在執行期間防止閒置睡眠，開蓋即可完成長時間任務；合蓋仍會使此 Mac 進入睡眠。"
+        },
+        "QuickCommandsPane": {
+          "9b3e338d62": "Enter 鍵"
+        },
+        "AgentsPane": {
+          "codexSessionSourceTooltip": "在帳戶之間共用歷史記錄時，Pelago 會將此 Codex 目錄中的對話複製到 ~/.codex，以便 /resume 列出；複製後新增的輪次不會同步到副本。"
         }
       },
       "sidebar": {
@@ -182,6 +360,9 @@
         "SidebarWorkspaceOptionsMenu": {
           "folderPathOnly": "資料夾路徑",
           "clearProjectFilter": "清除專案篩選"
+        },
+        "WorktreeCardMeta": {
+          "cliCreated": "由 CLI 建立"
         }
       },
       "setup": {
@@ -197,13 +378,28 @@
             "tooltipOn": "防止電腦休眠：已開啟",
             "tooltipAutoActive": "防止電腦休眠：執行中（自動）",
             "tooltipAutoIdle": "防止電腦休眠：待機（自動）",
-            "tooltipOff": "防止電腦休眠：已關閉"
+            "tooltipOff": "防止電腦休眠：已關閉",
+            "autoDescription": "代理程式工作時防止電腦進入睡眠狀態"
           }
         }
       },
       "artifacts": {
         "ArtifactsPage": {
-          "deleted_other": "已刪除 {{count}} 個產出物"
+          "deleted_other": "已刪除 {{count}} 個產出物",
+          "reconnectHeading": "重新連線可選相容帳戶",
+          "shareSignInHeading": "登入可選相容帳戶以線上分享產物",
+          "reconnectCopy": "重新連線可選的 Orca Cloud 相容帳戶以管理公開產物連結；本機檔案與工作區無需帳戶。",
+          "shareSignInCopy": "Pelago 短期相容可選的 Orca Cloud 帳戶用於託管公開產物連結；全部本機核心功能均免帳戶使用。",
+          "signIn": "使用 Orca 帳戶登入（可選）",
+          "unconfiguredCopy": "本機尚未設定可選的 Orca Cloud 相容登入；本機工作區產物無需帳戶即可正常使用。",
+          "signInAgain": "請重新登入可選的 Orca Cloud 相容帳戶以載入線上產物。"
+        },
+        "ArtifactPublishButton": {
+          "accountTitle": "雲端相容帳戶（Orca）"
+        },
+        "artifact-publish-flow": {
+          "bba20daa6d": "請先登入可選的 Orca Cloud 相容帳戶後再試。",
+          "e2ed5acd8c": "Pelago 無法讀取此檔案，請從工作區重新開啟後再試。"
         }
       },
       "onboarding": {
@@ -212,6 +408,130 @@
           "a249f81538": "Pelago",
           "1b5e182e9f": "歡迎使用 Pelago",
           "ff92d15436": "當 AI 員工完成任務或需要你拍板時，Pelago 會及時通知你。"
+        }
+      },
+      "mobile": {
+        "MobilePageToolbar": {
+          "9883b58693": "關閉 Pelago 手機端"
+        },
+        "MobileHero": {
+          "5410d55d79": "Pelago 手機端（相容 Orca Mobile 用戶端）",
+          "b4ccce5cb7": "透過相容的 Orca Mobile 用戶端在手機上遙控 Pelago。離開工位時也能檢視 AI 員工進展、審閱變更並啟動任務。",
+          "e75647ace0": "用手機相機掃描此 QR 碼下載相容的 Orca Mobile 用戶端。若已安裝，請直接繼續第 2 步掃描配對 QR 碼。",
+          "266c18c105": "開啟相容的 Orca Mobile 用戶端即可繼續協作，或配對其他裝置。",
+          "openAppAndScan": "開啟相容的 Orca Mobile 用戶端，點按 <strong>配對桌面</strong>，然後掃描 QR 碼。",
+          "pairingQrError": "無法將此配對碼繪製為 QR 碼，請改為複製並貼上至相容的 Orca Mobile 用戶端。",
+          "e59a252eca": "重新產生配對碼"
+        },
+        "WindowsFirewallNotice": {
+          "repair-success": "Windows 防火牆現已允許私人網路上的 Pelago 手機端配對連線（相容 Orca Mobile）",
+          "public-description": "請先將此受信任的 Wi-Fi 網路設為「私人」，再允許手機端配對連線。",
+          "missing-description": "Windows 可能會攔截配對服務。請在私人網路上為此 Pelago 應用程式與 TCP 連接埠 {{port}} 新增放行規則。",
+          "blocked-title": "Windows 可能正在攔截 Pelago 手機端配對",
+          "blocked-description": "現有的連入封鎖規則可能會覆蓋配對例外。點擊修復將移除此 Pelago 應用程式衝突的 TCP 規則，並在私人網路上放行連接埠 {{port}}。",
+          "relay-note": "仍可透過可選的 Orca Relay 中繼配對；放行此規則僅用於啟用更快的本機區域網路直連。"
+        }
+      },
+      "crash": {
+        "report": {
+          "CrashReportDialog": {
+            "835037edc9": "Pelago",
+            "ead6fc0510": "未擷取到自動當機報告。你仍可補充經過、複製本地脫敏環境摘要並開啟 Pelago GitHub Issue。"
+          },
+          "CrashReportDialogSurface": {
+            "uiErrorTitle": "Pelago 遇到了可恢復的介面錯誤",
+            "closedTitle": "Pelago 意外關閉",
+            "reportDescription": "複製本地脫敏的當機摘要並開啟 Pelago GitHub Issue，不會自動上傳任何資料。",
+            "uiErrorDescription": "複製本地脫敏的診斷摘要並開啟 Pelago GitHub Issue，幫助我們排查出錯的介面模組。"
+          }
+        }
+      },
+      "skills": {
+        "SkillShareReviewContent": {
+          "c15d90c10b": "線上分享技能需連線可選的 Orca Cloud 相容帳戶（本機技能無需帳戶）。"
+        },
+        "SkillShareDialog": {
+          "unconfigured": "公開分享前請先連線可選的 Orca Cloud 相容帳戶。",
+          "reconnect": "分享前請重新登入可選的 Orca Cloud 相容帳戶。"
+        },
+        "install": {
+          "reconnectBeforeInstalling": "安裝雲端託管技能前，請重新連線可選的 Orca Cloud 相容帳戶。",
+          "reconnectForVersionHistory": "請重新連線可選的 Orca Cloud 相容帳戶以載入雲端版本歷史。",
+          "reconnectBeforeVersionChange": "切換雲端技能版本前，請重新連線可選的 Orca Cloud 相容帳戶。"
+        },
+        "SkillInstallManagementDialog": {
+          "44d118a8f7": "由 Pelago 安裝"
+        }
+      },
+      "linear": {
+        "api": {
+          "key": {
+            "dialog": {
+              "d56d3629f4": "若希望 Pelago 顯示該帳號在該工作區可存取的全部團隊，建議使用完整存取權限。受限金鑰僅暴露已授權團隊，私密團隊需金鑰擁有者具備權限。"
+            }
+          }
+        }
+      },
+      "StarNagCard": {
+        "30c36231c1": "Pelago 是開源專案，如果它今天幫到了你，GitHub 星標能幫助更多開發者發現它。",
+        "5f6df21046": "喜歡 Pelago 嗎？"
+      },
+      "star": {
+        "nag": {
+          "StarNagToastHost": {
+            "body": "如果你喜歡 Pelago，在 GitHub 上點選 Star 可以幫助更多開發者發現它。"
+          }
+        }
+      },
+      "github": {
+        "project": {
+          "ProjectViewWrapper": {
+            "1850fceac8": "{{value0}}/{{value1}} 尚未新增至 Pelago。新增即可開始工作，或在 GitHub 中開啟。"
+          }
+        }
+      },
+      "stats": {
+        "ClaudeUsagePane": {
+          "4f8368c272": "僅 Pelago 工作樹"
+        },
+        "CodexUsagePane": {
+          "201766b754": "僅 Pelago 工作樹"
+        },
+        "OpenCodeUsagePane": {
+          "e04c58327c": "僅 Pelago 工作樹"
+        },
+        "ShareUsageCard": {
+          "0eb31e79ee": "Pelago"
+        },
+        "share": {
+          "card": {
+            "utils": {
+              "19f4b4dc75": "github.com/UCAS-ZTC/Pelago"
+            }
+          }
+        },
+        "stats": {
+          "search": {
+            "26bb901fcd": "Pelago 統計，以及 Claude、Codex、OpenCode、Muse Token 分析與 Grok 訂閱用量。"
+          }
+        },
+        "StatsHostScope": {
+          "tooOldBody": "{{value0}} 執行的遠端服務版本過舊，請更新後在此檢視其 Token 用量。"
+        },
+        "MuseUsagePane": {
+          "disabledDescription": "讀取本機 Muse 工作階段日誌以顯示 Token、模型與工作階段統計資訊。",
+          "noCostNote": "Muse 工作階段日誌僅記錄 Token 而不記錄費用，因此不顯示費用估算。"
+        }
+      },
+      "WorktreeJumpPalette": {
+        "f65d992a11": "Enter",
+        "f7fda8d562": "在 Pelago 中建立工作樹或開啟分頁即可開始。"
+      },
+      "right": {
+        "sidebar": {
+          "FileExplorerRow": {
+            "a06551beee": "Enter 鍵"
+          }
         }
       }
     },
@@ -222,10 +542,10 @@
       "useSettingsNavigationMetadata": {
         "58a868e8e4": "CLI 編碼編排",
         "cd50cec5d7": "協調臨時編碼 Agent Worker 的底層 CLI 編排參數（團隊層級治理請前往「團隊」工作域）",
-        "1cd25673df": "手機伴侶配對",
+        "1cd25673df": "行動端協同配對",
         "1e761cff2b": "行動裝置模擬器",
         "3d65d3f1b9": "為 Pelago 與編碼 Agent 設定 Android / iOS 模擬器支援",
-        "automationsTitle": "定時例程",
+        "automationsTitle": "排程例行",
         "de0c2907a1": "遠端伺服器",
         "b351014180": "Pelago 統計、Claude／Codex／OpenCode／Muse Token 分析及 Grok 訂閱用量",
         "0505d0df29": "開始使用 Pelago",
@@ -251,7 +571,7 @@
     "gettingStarted": "Pelago 快速上手",
     "about": "關於 Pelago",
     "hide": "隱藏 Pelago",
-    "showMobileButton": "顯示 Pelago 行動端按鈕",
+    "showMobileButton": "顯示 Pelago 手機端按鈕",
     "quitAndStopAllSessionsTooltip": "結束 Pelago 並停止所有執行中的工作階段（一般結束會保留背景工作階段，以便 Pelago 下次啟動時自動重新連線）。"
   },
   "ztc": {
@@ -268,10 +588,10 @@
       "refresh": "重新整理指揮中心",
       "tabs": {
         "cards": "總覽與卡片",
-        "org": "團隊架構與治理",
+        "org": "組織架構",
         "events": "事件聯動",
         "shared": "團隊共享中心",
-        "guide": "玩法與上手"
+        "guide": "玩法範本"
       },
       "tasksAndRoutines": "任務與例程",
       "loadDemoCard": "載入範例卡片",
@@ -293,7 +613,7 @@
         "chiefReady": "{{label}}：{{name}}",
         "assignChief": "指定{{label}}",
         "pendingApprovals": "{{count}} 筆待審批",
-        "bots": "{{count}} 個 Bot",
+        "bots": "{{count}} 名員工",
         "loadingMcp": "正在偵測 MCP…",
         "sharedMcp": "{{count}} 個共享 MCP",
         "loadingGoogle": "正在偵測 Google…",
@@ -319,7 +639,7 @@
         "metricEventsSub": "點擊上方「事件聯動」可追蹤重播",
         "chartTitle": "近 7 批事件流分布（點擊柱體下鑽）",
         "chartUnit": "次",
-        "noEventsYet": "目前還沒有歷史事件，點上方「發送一條測試事件」或前往「玩法與上手」一鍵裝配情境即可看到即時跳動。",
+        "noEventsYet": "目前還沒有歷史事件，點上方「傳送一條測試事件」或前往「玩法範本」一鍵裝配情境即可看到即時動態。",
         "emitSample": "發送一條測試事件",
         "emitTest": "發送測試事件",
         "testEmitted": "測試事件已發送到即時事件流。",
@@ -328,8 +648,8 @@
         "openEventsTab": "設定事件聯動"
       },
       "guide": {
-        "heroTitle": "歡迎使用 Pelago 團隊指揮中心",
-        "heroDesc": "融合層級多 Bot 協同、團隊共享大腦、Hark 即時卡片與零 Token 事件驅動監管，讓你 5 分鐘跑通多 Bot 自動化團隊。下方每個情境皆支援一鍵裝配。",
+        "heroTitle": "歡迎使用 Pelago 團隊玩法指南",
+        "heroDesc": "融合層級多員工協同、團隊共享大腦、即時指標卡片與零 Token 事件驅動監管，5 分鐘跑通多員工自動化團隊。下方每個場景都支援一鍵裝配。",
         "replayWelcome": "重新檢視歡迎導覽",
         "oneClickApply": "一鍵裝配",
         "applied": "已裝配",
@@ -337,33 +657,33 @@
         "scenarios": {
           "starterMemoryLine": "預設使用簡潔清晰的繁體中文回覆，重要結論優先以條列或表格呈現。",
           "failureRuleName": "例程與 Worker 故障自動排查",
-          "failureRuleDesc": "當任意例程或背景 Worker 失敗時，自動喚醒指定 Bot 分析根因。",
-          "failureRouteName": "失敗後立即喚醒排查 Bot",
+          "failureRuleDesc": "當任意例行任務或背景 Worker 失敗時，自動喚醒指定員工分析根因。",
+          "failureRouteName": "失敗後立即喚醒排查員工",
           "failurePrompt": "例程或背景 Worker 執行失敗（{{event.type}}），回傳值：{{result}}。請快速定位原因並提供修復建議。",
           "prRuleName": "PR CI 檢查失敗自動提醒",
-          "prRuleDesc": "當本機監控到 PR CI 檢查未通過時，自動喚醒指定 Bot 檢視日誌並提供修復思路。",
-          "prRouteName": "CI 失敗時喚醒審查 Bot",
+          "prRuleDesc": "當本機監控到 PR CI 檢查未通過時，自動喚醒指定員工檢視日誌並提出修復思路。",
+          "prRouteName": "CI 失敗時喚醒審閱員工",
           "prPrompt": "偵測到 PR 檢查失敗（{{subject}}），詳情：{{result}}。請分析失敗日誌並協助修復。",
           "applyFailed": "裝配該玩法失敗。",
           "demoCardTitle": "1. 體驗 Hark 互動式指標卡片",
           "demoCardDesc": "一鍵建立包含 KPI 迷你折線、可點擊下鑽多序列曲線與可排序表格的即時卡片，立即體驗點擊任意資料點檢視詳情與觸發動作。",
           "demoCardAction": "一鍵產生範例卡片",
           "demoCardDone": "已產生範例卡片，正在切換至「總覽與卡片」檢視。",
-          "failureTriageTitle": "2. 例程/Worker 失敗自動喚醒排查 Bot",
-          "failureTriageDesc": "當任意排程例程或背景 Worker 異常失敗時，自動攜帶錯誤摘要喚醒你指定的 Bot 立刻分析定位，告別人工盯日誌。",
+          "failureTriageTitle": "2. 例行任務/Worker 失敗自動喚醒排查員工",
+          "failureTriageDesc": "當任意排程例行任務或背景 Worker 異常失敗時，自動攜帶錯誤摘要喚醒你指定的員工立刻分析定位，告別人工盯日誌。",
           "failureTriageAction": "一鍵啟用故障排查聯動",
           "failureTriageDone": "已建立「例程與 Worker 故障自動排查」聯動規則。",
           "evalRouterTitle": "3. 回傳值分級路由（零 Token 記曲線 + 異常派單）",
-          "evalRouterDesc": "示範核心事件驅動機制：任務完成後自動將分數零成本追加至圖表卡片；僅當 result.score < 90 時才自動喚醒 Bot 排查回歸。",
+          "evalRouterDesc": "示範核心事件驅動機制：任務完成後自動將分數零成本追加至圖表卡片；僅當 result.score < 90 時才自動喚醒員工排查回歸。",
           "evalRouterAction": "一鍵裝配分級路由 + 卡片",
           "evalRouterDone": "已同時建立指標卡片與分級路由規則。",
-          "evalRouterDoneNoBot": "已建立指標卡片與零 Token 曲線路由（建立 Bot 後可再補齊異常喚醒）。",
-          "sharedBrainTitle": "4. 初始化全 Bot 共享大腦（SOUL + 記憶）",
-          "sharedBrainDesc": "像 Grok Bot 一樣，把你的回覆語言、程式碼規範、常用目錄寫入全域共享指令與記憶，既有與新建 Bot 下一輪對話即自動熱更新生效。",
+          "evalRouterDoneNoBot": "已建立指標卡片與零 Token 曲線路由（建立員工後可再補齊異常喚醒）。",
+          "sharedBrainTitle": "4. 初始化全員共享大腦（SOUL + 記憶）",
+          "sharedBrainDesc": "將回覆語言、程式碼規範與常用目錄寫入全域共享指令與記憶，現有與新建員工下一輪對話即自動熱更新生效。",
           "sharedBrainAction": "一鍵寫入中文預設共享偏好",
           "sharedBrainDone": "已向全域共享記憶寫入基礎協作偏好，前往「團隊共享中心」可隨時編輯。",
           "gitPrTitle": "5. 本機 Git 變動 / PR 檢查聯動",
-          "gitPrDesc": "無需雲端 Webhook：監聽本機 Git 倉庫變動或 PR CI 檢查完成後，自動提醒指定 Bot 總結變更或排查 CI 失敗。",
+          "gitPrDesc": "無需雲端 Webhook：監聽本機 Git 存放庫變動或 PR CI 檢查完成後，自動提醒指定員工總結變更或排查 CI 失敗。",
           "gitPrAction": "一鍵啟用 PR 檢查失敗提醒",
           "gitPrDone": "已建立「PR CI 檢查失敗自動提醒」聯動規則。",
           "localWebhookTitle": "6. 本機腳本 / 訓練監控免雲 Webhook",
@@ -374,7 +694,7 @@
           "hierarchyDesc": "當任意下級委派失敗、看門狗逾時或阻塞升級時，自動沿組織彙報樹零 Token 喚醒其直屬活躍上級（$manager）介入接管。",
           "hierarchyAction": "一鍵啟用 $manager 上報聯動",
           "hierarchyDone": "已建立「下級故障/逾時自動喚醒直屬上級」聯動規則。",
-          "needBotHint": "請先至少建立一個 Bot，或先建立規則後再於編輯頁選擇目標 Bot。"
+          "needBotHint": "請先至少建立一名員工，或先建立規則後再於編輯頁選擇目標員工。"
         }
       },
       "onboarding": {
@@ -445,7 +765,7 @@
       "liveRoutines": {
         "loading": "正在載入例程與自動化…",
         "empty": "暫未設定排程例程。",
-        "openAutomations": "前往自動化",
+        "openAutomations": "前往排程例行",
         "enabled": "已啟用",
         "paused": "已暫停",
         "started": "已啟動「{{name}}」",
@@ -639,7 +959,7 @@
           "dynamicManager": "$manager — 觸發者的直屬活躍上級（自動沿彙報鏈上溯）",
           "dynamicChief": "$chief — 一號位協調官（預設總裁助理）",
           "missingBotWarning": "原目標 Bot（{{id}}）已不存在，請重新選擇目標。",
-          "noChiefWarning": "尚未指定一號位協調官（預設總裁助理），請先在「團隊架構與治理」中任命後再使用 $chief。",
+          "noChiefWarning": "尚未指定一號位協調官（預設幕僚長），請先在「組織架構」中任命後再使用 $chief。",
           "promptPlaceholder": "發送給目標 Bot 的指令（支援 {{result.*}}、{{payload.*}}，點下方膠囊快速插入）",
           "insertVar": "插入變數：",
           "selectCard": "選擇既有卡片…",
@@ -701,12 +1021,12 @@
       "soulSaveFailed": "無法儲存全域共享指令",
       "memory": {
         "inputAria": "新增全域共享記憶",
-        "placeholder": "輸入一條所有 Bot 都要記住的全域偏好或約定（如：預設使用簡潔中文回覆）",
+        "placeholder": "輸入一條所有員工都要記住的全域偏好或約定（如：預設使用簡潔繁體中文回覆）",
         "add": "新增",
         "history": "變更紀錄",
         "hideHistory": "收合紀錄",
         "alreadyExists": "該項目已存在於全域共享記憶中",
-        "added": "已寫入全域共享記憶（所有 Bot 下一輪自動同步）",
+        "added": "已寫入全域共享記憶（所有員工下一輪自動同步）",
         "addFailed": "寫入共享記憶失敗",
         "removed": "已從全域共享記憶移除",
         "alreadyRemoved": "該項目已被移除，已重新整理清單",
@@ -715,7 +1035,7 @@
         "undone": "已復原該次變更",
         "nothingToUndo": "該紀錄無可復原內容",
         "undoFailed": "復原變更失敗",
-        "empty": "還沒有全域共享記憶。在這裡新增或讓任意 Bot 記住團隊約定後，所有 Bot 都會在下一輪對話中自動熱更新生效。",
+        "empty": "還沒有全域共享記憶。在此新增或讓任意員工記住團隊約定後，所有員工都會在下一輪對話中自動熱更新生效。",
         "removeAria": "移除該筆共享記憶",
         "historyTitle": "共享記憶變更紀錄（支援一鍵復原）",
         "historyEmpty": "暫無歷史變更紀錄。",
@@ -729,34 +1049,34 @@
         "topicSaveFailed": "無法儲存主題檔案"
       },
       "defaults": {
-        "saved": "新建 Bot 共享預設設定已儲存",
+        "saved": "新建員工共享預設設定已儲存",
         "saveFailed": "無法儲存預設設定",
         "skillsPoolTitle": "全域共享技能池",
-        "skillsPoolEmpty": "把任意 <skill-name>/SKILL.md 目錄放到 {{path}}，所有 Bot 啟動時都會自動連結使用。",
-        "defaultAgent": "新建 Bot 預設代理",
-        "defaultAgentDesc": "透過視窗、範本、建議卡片或 CLI 新建 Bot 時預設選用的代理。",
+        "skillsPoolEmpty": "將任意 <skill-name>/SKILL.md 目錄放到 {{path}}，所有員工啟動時都會自動連結使用。",
+        "defaultAgent": "新建員工預設代理程式",
+        "defaultAgentDesc": "透過對話框、範本、建議卡片或 CLI 新建員工時預設選用的代理程式。",
         "followHost": "跟隨主機預設",
         "defaultPermission": "預設權限模式",
-        "defaultPermissionDesc": "新建 Bot 未單獨指定權限時自動套用。",
+        "defaultPermissionDesc": "新建員工未單獨指定權限時自動套用。",
         "sameAsChats": "與一般對話一致",
         "permAsk": "操作前詢問",
         "permAcceptEdits": "自動接受編輯",
         "permAuto": "自動模式",
         "permFullAccess": "完全存取",
         "linkAllProjects": "自動連結本機所有專案的技能",
-        "linkAllProjectsDesc": "新建 Bot 自動掛載本機全部倉庫的 .agents/skills 與 .claude/skills。",
+        "linkAllProjectsDesc": "新建員工自動掛載本機全部存放庫的 .agents/skills 與 .claude/skills。",
         "defaultSkillProjects": "預設掛載技能的專案",
-        "defaultSkillProjectsDesc": "勾選後，每次新建 Bot 都會自動連結這些專案的技能。",
-        "teamRoster": "向每個 Bot 自動注入精簡團隊名冊",
-        "teamRosterDesc": "讓每個 Bot 都知道團隊裡其他成員的名字與專長，方便 @ 協作與任務交接。",
+        "defaultSkillProjectsDesc": "勾選後，每次新建員工都會自動連結這些專案的技能。",
+        "teamRoster": "向每位員工自動注入精簡團隊名冊",
+        "teamRosterDesc": "讓每位員工都知道團隊裡其他成員的名字與專長，方便 @ 協作與任務交接。",
         "hostMcp": "預設共享宿主全部 MCP 伺服器",
-        "hostMcpDesc": "新建 Bot 自動繼承「設定 → MCP 伺服器」中所有已啟用的工具（仍可於單一 Bot 設定中按項靜音）。",
+        "hostMcpDesc": "新建員工自動繼承「自動化 → 工具與整合」中所有已啟用的工具（仍可在單一員工設定中逐項靜音）。",
         "googleDefault": "預設授權宿主 Google 帳號",
-        "googleDefaultDesc": "新建 Bot 自動共享本機已登入的 Google 服務（Gmail / 日曆 / 雲端硬碟）。",
+        "googleDefaultDesc": "新建員工自動共用本機已登入的 Google 服務（Gmail / 行事曆 / 雲端硬碟）。",
         "inheritSoulMemory": "預設繼承全域共享指令與共享記憶",
-        "inheritSoulMemoryDesc": "新建 Bot 自動載入共享 SOUL.md 與 MEMORY.md。",
+        "inheritSoulMemoryDesc": "新建員工自動載入共享 SOUL.md 與 MEMORY.md。",
         "inheritSkills": "預設繼承全域共享技能池",
-        "inheritSkillsDesc": "新建 Bot 自動連結共享技能池中的全部技能。"
+        "inheritSkillsDesc": "新建員工自動連結共享技能池中的全部技能。"
       },
       "perBot": {
         "groupTitle": "團隊共享層（Pelago）",
@@ -779,7 +1099,7 @@
       "deptMemoriesTitle": "{{unit}}級獨立記憶（MEMORY.md）",
       "deptMemoriesDesc": "每個{{unit}}擁有隔離的 MEMORY.md，僅注入該{{unit}}成員的上下文，節省 Token 並避免跨部門雜訊。",
       "openOrgChartBtn": "去架構圖管理",
-      "deptMemoriesEmpty": "尚未建立{{unit}}。可在「團隊架構與治理」新增，或在「玩法與上手」一鍵部署公司藍圖後啟用獨立記憶。",
+      "deptMemoriesEmpty": "尚未建立{{unit}}。可在「組織架構」新增，或在「玩法範本」一鍵部署公司藍圖後啟用獨立記憶。",
       "deptMemoriesSheetDesc": "編輯{{unit}}級獨立 MEMORY.md 檔案",
       "tabModels": "模型分級與路由"
     },
@@ -801,8 +1121,8 @@
       "teamHandoffPrompt": "請結合團隊名冊，將本任務中最適合交接的部分整理清楚並 @對應隊友協助處理。"
     },
     "org": {
-      "loadFailed": "載入團隊架構與治理狀態失敗。",
-      "remoteUnsupported": "目前遠端主機版本過舊，暫不支援 Pelago 團隊架構與治理功能，請更新遠端主機。",
+      "loadFailed": "載入組織架構與治理狀態失敗。",
+      "remoteUnsupported": "目前遠端主機版本過舊，暫不支援 Pelago 組織架構功能，請更新遠端主機。",
       "saveFailed": "儲存治理設定失敗。",
       "assignFailed": "更新組織架構失敗。",
       "dispatchSent": "已派發受事件監管的指令，下級完成、靜默停止或故障都會自動回報。",
@@ -823,7 +1143,7 @@
       "policy": {
         "cardTitle": "{{label}}治理能力邊界與事件驅動監管（可隨時切換）",
         "cardDesc": "決定{{label}}自主修改團隊共享中心、部門架構、事件聯動規則與下級設定的放權級別，所有 Bot 變更均支援一鍵回滾。",
-        "ownerOnlyBadge": "僅主人可改",
+        "ownerOnlyBadge": "僅創辦人可改",
         "updated": "組織治理模式已更新。",
         "balancedBadge": "模式 A · 預設推薦",
         "balancedTitle": "平衡治理模式",
@@ -849,15 +1169,15 @@
       "tree": {
         "title": "層級組織架構樹",
         "desc": "建立清晰的領導與被領導彙報線。指令自上而下派發；交付回報、靜默結束自動收割、異常崩潰全部自下而上零 Token 事件驅動冒泡。",
-        "empty": "請先至少建立一個 Bot，即可在此編排公司金字塔架構與部門彙報線。",
-        "ownerRoot": "人類主人（最高決策層）",
+        "empty": "請先至少建立一名員工，即可在此編排公司金字塔架構與部門回報線。",
+        "ownerRoot": "創辦人（最高決策層）",
         "roleAria": "{{name}} 的組織角色",
         "managerAria": "{{name}} 的彙報上級"
       },
       "edit": {
         "button": "頭銜與權限",
         "title": "組織資料與權限 · {{name}}",
-        "desc": "設定該 Bot 的頭銜、部門以及僅主人可調的治理權限覆寫。",
+        "desc": "設定該員工的頭銜、部門以及僅創辦人可調的治理權限覆寫。",
         "titleLabel": "頭銜（選填）",
         "titlePlaceholder": "例如：成長負責人 / 前端架構",
         "departmentLabel": "部門（選填）",
@@ -909,7 +1229,7 @@
         }
       },
       "proposals": {
-        "title": "待主人審批的治理提案",
+        "title": "待創辦人審批的治理提案",
         "desc": "模式 A 的高危變更或模式 C 的所有 Bot 治理修改會彙總於此，支援檢視完整載荷後一鍵核准生效或駁回。",
         "empty": "目前沒有等待審批的治理提案。",
         "inspect": "檢視詳情",
@@ -1182,7 +1502,7 @@
       "devicesFull": "裝置與遠端主機",
       "settings": "設定",
       "devicesMenu": {
-        "mobile": "手機伴侶配對",
+        "mobile": "行動端協同配對",
         "diskSpace": "工作區磁碟空間",
         "remoteServers": "遠端伺服器",
         "sshHosts": "SSH 主機"
@@ -1191,23 +1511,23 @@
     "home": {
       "title": "總控台",
       "askChief": {
-        "chipSummary": "彙總各 Bot 今日進展，並標出目前阻塞項目。",
+        "chipSummary": "彙整各位員工今日進度，並標出目前阻塞項。",
         "chipEventRule": "設定一條事件規則：任意下級任務失敗時立刻通知你。",
         "chipSharedSoul": "檢查團隊共享指令並給出一致性最佳化建議。",
-        "defaultTaskTitle": "主人指令",
+        "defaultTaskTitle": "創辦人指令",
         "dispatchSuccess": "已向{{label}}「{{name}}」派單，並開啟零 Token 事件驅動監管。",
         "openChatFailed": "暫時無法開啟「{{name}}」的對話視窗。",
         "submitFailed": "向{{label}}發送指令失敗。",
         "noChiefTitle": "尚未指定{{label}}",
-        "noChiefDesc": "指定一位{{label}}後，可直接在此用自然語言統籌各部門與 Bot、修改團隊共享設定並派發受監管任務。",
+        "noChiefDesc": "指定一位{{label}}後，可直接在此以自然語言統籌各部門與員工、修改團隊共享設定並派發受監管任務。",
         "assignChiefBtn": "去指定{{label}}",
-        "browseTemplates": "瀏覽 Bot 範本",
+        "browseTemplates": "瀏覽員工範本",
         "quickJump": "快速跳轉",
         "heading": "直連{{label}} · {{name}}",
         "modeChat": "對話",
         "modeDispatch": "事件監管派單",
         "dispatchPlaceholder": "向「{{name}}」派發正式目標（自動收割回報與異常冒泡）…",
-        "chatPlaceholder": "以自然語言吩咐「{{name}}」統籌 Bot、調整事件規則或修改共享中心…",
+        "chatPlaceholder": "以自然語言指示「{{name}}」統籌員工、調整事件規則或修改共享大腦…",
         "inputAria": "向{{label}}下達自然語言指令",
         "sendDispatch": "立即派單",
         "sendChat": "發給{{label}}"
@@ -1233,7 +1553,7 @@
       },
       "status": {
         "rulesAndEvents": "{{rules}} 條規則 · {{events}} 筆近期事件",
-        "tileBots": "機器人",
+        "tileBots": "AI 員工",
         "tileEvents": "近期事件",
         "tileMcp": "共享 MCP",
         "tileRules": "生效規則"
@@ -1255,10 +1575,10 @@
         "finopsOffline": "連線主機後即可檢視近 7 天即時路由花費。",
         "finopsTitle": "模型配比與 FinOps",
         "moreDepts": "+{{count}} 個更多",
-        "noDeptsYet": "尚無{{unit}} — 前往團隊與組織建構你的金字塔架構。",
-        "noUsageYet": "當機器人開始在經濟、均衡與前沿檔位間路由對話時，此處將顯示配比與節省統計。",
+        "noDeptsYet": "尚無{{unit}} — 前往「組織架構」建構你的金字塔架構。",
+        "noUsageYet": "當 AI 員工開始在經濟、均衡與前沿檔位間路由對話時，此處將顯示配比與節省統計。",
         "openModels": "模型註冊表",
-        "openOrg": "開啟組織圖",
+        "openOrg": "開啟組織架構",
         "orgPulseTitle": "組織脈動",
         "savedBadge": "預估省 {{pct}}%",
         "spendLabel": "近 7 天花費",
@@ -1385,7 +1705,7 @@
       "groupDesc": "依需求調整介面資訊密度，底層功能 100% 保留不刪減。",
       "recommended": "預設推薦",
       "simpleTitle": "簡潔",
-      "simpleDesc": "「專案 → 工作階段」扁平側欄 + 3 膠囊精簡狀態列，開箱清爽無壓迫感。",
+      "simpleDesc": "Company Desk 聚焦佈局 + 12 家模型額度 Dock，開箱清爽無壓迫感。",
       "proTitle": "專業",
       "proDesc": "完整多 Worktree 樹、側欄排序篩選與全部可自訂狀態列監控項目。",
       "zenTitle": "禪模式",
@@ -1394,7 +1714,7 @@
       "exitZenAria": "退出禪專注模式"
     },
     "statusBar": {
-      "modeSimpleItem": "簡潔 · 3 膠囊精簡狀態列",
+      "modeSimpleItem": "簡潔 · Company Desk + 額度 Dock",
       "modeProItem": "專業 · 全量監控與 Worktree 樹",
       "modeZenItem": "禪模式 · 隱藏導軌與狀態列",
       "moreAria": "體驗模式與更多狀態列指標",
@@ -1408,34 +1728,34 @@
       "proBadge": "專業"
     },
     "cmdJ": {
-      "openHomeTitle": "開啟 Pelago 總控台",
+      "openHomeTitle": "開啟 Pelago 簡報",
       "openHomeDesc": "直連總裁助理、處理跨全站待辦收件匣並檢視即時態勢卡片。",
-      "openTeamOrgTitle": "開啟團隊架構與治理",
+      "openTeamOrgTitle": "開啟組織架構",
       "openTeamOrgDesc": "管理組織樹、Mode A/B/C 策略、審批提案、回滾稽核與委派監管。",
       "openSharedBrainTitle": "開啟團隊共享大腦",
       "openSharedBrainDesc": "維護全域共享指令 SOUL.md、共享記憶、技能池與 MCP 預設繼承。",
-      "openPlaybooksTitle": "開啟團隊玩法與上手指南",
-      "openPlaybooksDesc": "一鍵裝配多 Bot 協同、事件路由與共享記憶等開箱玩法。",
+      "openPlaybooksTitle": "開啟玩法範本",
+      "openPlaybooksDesc": "一鍵裝配多員工協同情境與公司藍圖範本。",
       "openEventsTitle": "開啟事件聯動與本機 Webhook",
       "openEventsDesc": "設定回傳值路由規則、本機迴圈 Webhook 與事件因果追蹤。",
       "openSchedulesTitle": "開啟定時例程",
       "openSchedulesDesc": "建立並管理週期性定時執行的 Agent 自動化例程。",
       "openSkillsTitle": "開啟技能庫",
-      "openSkillsDesc": "瀏覽、編輯並在 Agent 與 Bot 之間共享可重複使用技能。",
+      "openSkillsDesc": "在程式代理程式與 AI 員工之間管理可重複使用的技能。",
       "openPluginsTitle": "開啟外掛管理",
       "openPluginsDesc": "管理已安裝的外掛與宣告式擴充能力。",
       "openTasksTitle": "開啟外部任務（Issues & PRs）",
       "openTasksDesc": "檢視 GitHub、GitLab、Linear 與 Jira 議題及拉取請求。",
       "openArtifactsTitle": "開啟產出物",
       "openArtifactsDesc": "瀏覽各工作區產生的報告、檔案與交付物。",
-      "openMobileTitle": "開啟手機伴侶配對",
-      "openMobileDesc": "配對並連線 Pelago 手機伴侶用戶端。",
+      "openMobileTitle": "開啟行動端協同",
+      "openMobileDesc": "配對並連線相容的行動端協同用戶端。",
       "toggleCodeModeTitle": "切換工程側欄模式（簡潔 / Worktree 樹）",
       "toggleCodeModeDesc": "在「專案 → 工作階段」扁平檢視與多 Worktree 專業樹之間一鍵切換。",
       "openIntegrationsTitle": "開啟工具與外部整合（MCP）",
-      "openIntegrationsDesc": "在擴充中心統一管理主機 MCP 伺服器以及 GitHub、GitLab、Linear、Jira 連線。",
+      "openIntegrationsDesc": "設定 MCP 伺服器、本機工具與外部整合。",
       "modeSimpleTitle": "切換到簡潔模式（Simple）",
-      "modeSimpleDesc": "啟用「專案 → 工作階段」扁平側欄與 3 膠囊精簡狀態列。",
+      "modeSimpleDesc": "啟用 Company Desk 聚焦側欄與 12 家模型額度 Dock。",
       "modeProTitle": "切換到專業模式（Pro）",
       "modeProDesc": "展開完整 Worktree 樹與全部可自訂狀態列監控項目。",
       "modeZenTitle": "切換禪專注模式（Zen）",
@@ -1443,7 +1763,8 @@
       "openDiskSpaceTitle": "開啟工作區磁碟空間管理",
       "openDiskSpaceDesc": "檢視並清理工作區與 Git Worktree 佔用的磁碟空間。",
       "openWelcomeTitle": "開啟 Pelago 4 步快速上手嚮導",
-      "openWelcomeDesc": "挑選主題、偵測 CLI 引擎、選擇 AI 公司藍圖並啟動總裁助理。"
+      "openWelcomeDesc": "挑選主題、偵測 CLI 引擎、選擇 AI 公司藍圖並啟動總裁助理。",
+      "openAutomationsTitle": "開啟排程例行"
     },
     "domainSubBar": {
       "shareSkillsSettings": "分享設定",
@@ -1511,7 +1832,7 @@
       "step3": {
         "subtitle": "基礎設定已就緒。確認偏好的介面密度即可開始使用（隨時可在底部狀態列切換）。",
         "densityTitle": "選擇介面密度",
-        "simpleHint": "扁平「專案 → 工作階段」側欄 + 精簡 3 膠囊狀態列。",
+        "simpleHint": "Company Desk 側欄 + 12 家模型額度 Dock。",
         "proHint": "完整多 Worktree 樹 + 全量 16 項自訂狀態列。",
         "summaryStart": "預設入口",
         "summaryChief": "總裁助理",
@@ -1630,7 +1951,7 @@
       "anchorTag": "記憶錨點",
       "previewLabel": "攜帶上下文預覽（已去敏）",
       "effortDetail": "推理強度：{{effort}}",
-      "botToolsOffWarning": "{{agent}} 不支援依會話載入外部 MCP 工具，部分機器人工具將暫不可用。",
+      "botToolsOffWarning": "{{agent}} 不支援依工作階段載入外部 MCP 工具，部分員工工具將暫時無法使用。",
       "scopeLabel": "切換生效範圍",
       "scopeSession": "僅本次會話",
       "scopeDefault": "同時設為預設",
@@ -1764,7 +2085,7 @@
         "actions": "操作"
       },
       "emptyTable": "沒有符合篩選條件的模型，可重新整理發現或新增自訂規則。",
-      "ownerOnlyFootnote": "僅主人可編輯。Bot 僅可檢視允許使用的模型，無法竄改分級。",
+      "ownerOnlyFootnote": "僅創辦人可編輯。員工僅可檢視允許使用的模型，無法竄改分級。",
       "loading": "正在載入模型目錄…",
       "loadFailed": "載入模型目錄失敗",
       "saveFailed": "更新模型目錄失敗",
@@ -1883,7 +2204,7 @@
       "clearFailed": "無法清除模型策略覆蓋。"
     },
     "landing": {
-      "openCommandCenter": "前往總控台",
+      "openCommandCenter": "前往簡報",
       "githubLink": "在 GitHub 檢視 Pelago"
     }
   },
@@ -1985,6 +2306,48 @@
     },
     "chat": {
       "mentionPlaceholder": "下達指令，@ 提及同事或檔案，/ 使用命令"
+    },
+    "cloudSignIn": {
+      "automationScheduledOnly": "僅按排程執行：未登入可選的 Orca Cloud 相容帳戶期間，雲端事件已暫停",
+      "automationPaused": "未登入可選的 Orca Cloud 相容帳戶期間已暫停"
+    },
+    "webhooks": {
+      "secret": {
+        "generateNote": "此金鑰由 Pelago 產生。接下來請將其複製到 {{sender}} 中。",
+        "modeGenerate": "由 Pelago 產生"
+      }
+    },
+    "failures": {
+      "toolSignInManaged": "該工具的登入由 Pelago 管理，請在此重新登入或登出。",
+      "toolSourceManaged": "該工具由 Pelago 管理，請前往對應設定處修改。"
+    },
+    "palette": {
+      "section": "AI 員工",
+      "placeholder": "搜尋員工、聊天、終端機、工作區、任務、設定與操作…",
+      "description": "搜尋員工、聊天、終端機、工作區、任務、設定與操作",
+      "scopedPlaceholder": "搜尋員工…",
+      "scopedLabel": "搜尋員工",
+      "scopeHint": "輸入 @ 僅顯示員工",
+      "chip": "員工",
+      "chipLabel": "員工，顯示全部",
+      "noMatch": "沒有與「{{text}}」相符的員工",
+      "noBotsYet": "還沒有 AI 員工",
+      "filtersPaused": "篩選僅適用於工作區，不適用於員工",
+      "footerBots": "員工",
+      "scopedStatus_one": "僅顯示員工，找到 {{count}} 個結果。",
+      "scopedStatus_other": "僅顯示員工，找到 {{count}} 個結果。",
+      "sidebarSearchLabel": "搜尋員工、工作區與瀏覽器分頁"
+    },
+    "templates": {
+      "title": "員工範本",
+      "blank": "空白員工",
+      "publisher": "內建範本",
+      "noMatchLine": "新增一名空白員工，在首次對話中說明崗位職責。",
+      "blankFor": "為「{{query}}」建立空白員工",
+      "paletteLine": "員工範本",
+      "pr-review": {
+        "line": "審閱待你檢視的 PR，並列出有風險的變更。"
+      }
     }
   },
   "components": {
@@ -2008,9 +2371,24 @@
     "settings": {
       "orcaAccount": {
         "server": {
-          "sectionDescription": "連線雲端帳戶，以便在你的多台 Pelago 主機間啟用可選的遠端中繼與同步。"
+          "sectionDescription": "{{host}} 可選使用的 Orca Cloud 相容帳戶，用於 Slack、GitHub、Linear 與雲端 Webhook。"
+        }
+      },
+      "terminal": {
+        "claudeCodeThemeSync": {
+          "description": "此電腦上的 Claude Code 會使用你的終端機配色並即時跟隨主題變更（包含在 Pelago 之外）。關閉後恢復原有主題；在 Claude Code 內手動選擇主題會停止同步。"
         }
       }
+    },
+    "crash": {
+      "report": {
+        "CrashReportDialogSurface": {
+          "closedSummary": "複製本地脫敏的診斷摘要並開啟 Pelago GitHub Issue，幫助我們修復問題。"
+        }
+      }
+    },
+    "managed-runtime": {
+      "installedByOrca": "由 Pelago 安裝 · {{version}}"
     }
   },
   "tray": {
@@ -2051,7 +2429,8 @@
       "openedKeepDraft": "已開啟 Pelago GitHub Issues。因剪貼簿複製失敗且內容過長未能預填，已為你保留草稿。"
     },
     "common": {
-      "cancel": "取消"
+      "cancel": "取消",
+      "dismiss": "關閉"
     },
     "finops": {
       "basis": {
@@ -2086,7 +2465,7 @@
       "plugins": "外掛",
       "tasks": "任務",
       "artifacts": "產物",
-      "mobile": "行動端控制",
+      "mobile": "行動端協同",
       "diskSpace": "磁碟空間",
       "settings": "設定",
       "events": "事件聯動",
@@ -2213,7 +2592,16 @@
       "paletteTitle": "內建介面配色",
       "paletteDesc": "未啟用外掛主題時，可在溫暖 Archipelago 與中性 Classic 黑白之間切換。",
       "paletteArchipelago": "Archipelago",
-      "paletteClassic": "經典黑白"
+      "paletteClassic": "經典黑白",
+      "groups": {
+        "companyAppearance": "公司與外觀",
+        "modelsQuotas": "模型與額度",
+        "chatWorkspace": "對話與工作區",
+        "connectionsRemote": "連線與遠端",
+        "privacyAdvanced": "隱私與進階"
+      },
+      "showAdvanced": "進階選項（{{count}}）",
+      "hideAdvanced": "收合進階選項"
     },
     "cmdJ": {
       "statusBarAlwaysTitle": "狀態列：始終顯示模型剩餘額度",
@@ -2256,7 +2644,14 @@
       "greetAfternoon": "午安，{{name}}",
       "greetEvening": "晚安，{{name}}",
       "summaryActive": "{{bots}} 位員工 · {{pending}} 項待審批 · {{running}} 項進行中",
-      "summaryQuiet": "{{bots}} 位員工就緒 · 一切平穩"
+      "summaryQuiet": "{{bots}} 位員工就緒 · 一切平穩",
+      "filterAllPill": "篩選 · 全部",
+      "filterAria": "篩選簡報卡片",
+      "filterClearSearch": "清除搜尋",
+      "filterOwnerGroup": "範圍與員工",
+      "filterReset": "重設",
+      "filterTagGroup": "標籤",
+      "filterTitle": "篩選卡片"
     },
     "warroom": {
       "rosterAria": "頻道成員",
@@ -2305,6 +2700,125 @@
       "unitRemaining": "顯示剩餘 %",
       "unitUsed": "顯示已用 %",
       "inactiveHint": "選擇形態後將自動啟用 Company Desk 與簡潔模式以即時生效。"
+    },
+    "org": {
+      "viewModeAria": "組織架構檢視模式",
+      "termsShort": "稱謂",
+      "rail": {
+        "aria": "組織治理與 FinOps 側欄",
+        "tabsAria": "治理側欄分區",
+        "overview": "概覽",
+        "approvals": "審批",
+        "finops": "成本",
+        "finopsShortTitle": "7 天模型成本",
+        "callsShort": "· {{calls}} 次呼叫",
+        "manageLedger": "檢視帳本 →"
+      }
+    },
+    "shared": {
+      "tabSoulShort": "公司憲章",
+      "tabDeptMemory": "部門記憶",
+      "tabModelsShort": "模型路由",
+      "soulDesc": "全公司通用的 SOUL.md 行為準則，所有員工在下一輪對話中自動繼承生效。",
+      "writeMemoryBtn": "寫入記憶",
+      "memory": {
+        "searchPlaceholder": "搜尋共享記憶…",
+        "searchAria": "搜尋共享記憶",
+        "sourceFilterAria": "按來源篩選",
+        "noMatches": "沒有符合目前篩選條件的共享記憶。"
+      },
+      "rail": {
+        "aria": "共享大腦狀態概覽",
+        "inheritanceTitle": "預設繼承策略",
+        "inheritanceHint": "對新入職員工生效；徽章顯示目前在崗員工覆蓋率。",
+        "soulRow": "公司 SOUL.md",
+        "skillsRow": "共享技能",
+        "itemsCount": "{{count}} 條",
+        "tiersTitle": "模型分級路由",
+        "offline": "離線",
+        "unavailable": "無法使用",
+        "tierModelsCount": "{{count}} 個模型",
+        "tierNone": "暫無",
+        "ledgerTitle": "7 天路由帳本",
+        "ledgerEmpty": "過去 7 天暫無路由呼叫記錄。",
+        "manageRoutingBtn": "管理路由"
+      }
+    },
+    "events": {
+      "timelineHint": "點擊任意事件檢視 JSON 回傳資料，並支援一鍵重放。",
+      "flow": {
+        "alwaysMatch": "任意載荷",
+        "neverMatch": "永不匹配",
+        "wakeBot": "喚醒 {{name}}",
+        "wakeMissing": "員工不存在 · {{id}}",
+        "patchCard": "更新卡片 · {{id}}",
+        "upsertCard": "寫入卡片 · {{id}}",
+        "runRoutine": "執行例程 · {{id}}",
+        "runCommand": "執行 · {{cmd}}",
+        "emitEvent": "派發 · {{type}}",
+        "statusEnabled": "已啟用",
+        "statusPaused": "已暫停",
+        "noRoutes": "尚未設定動作路由",
+        "moreRoutes": "展開其餘 {{count}} 條",
+        "showLessRoutes": "收合",
+        "cancelDeleteAria": "取消刪除 {{name}}"
+      }
+    },
+    "mobile": {
+      "statusStripAria": "手機端連線概覽",
+      "badgeE2ee": "端對端加密（E2EE v2）",
+      "badgeDirect": "免帳號區域網路 / Tailscale 直連",
+      "badgeCompat": "相容 Orca Mobile 用戶端",
+      "badgePairedCount": "已配對 {{count}} 台"
+    },
+    "crashReport": {
+      "close": "關閉",
+      "openIssue": "複製診斷並提交 GitHub Issue",
+      "openingIssue": "正在複製…",
+      "localOnlyNote": "診斷資訊僅在本地脫敏，絕不會自動上傳至上游 orca.dev 伺服器。點擊下方按鈕將複製摘要，方便你在 UCAS-ZTC/Pelago 審核並貼上提交。",
+      "openedWithCopy": "已複製脫敏診斷資訊並開啟 Pelago GitHub Issues，請檢查後貼上至內文並提交。",
+      "openedCopyFailedTitle": "已開啟 Pelago GitHub Issues，但診斷資訊未能自動複製",
+      "openedCopyFailedDesc": "已保留目前彈窗與備註內容，請手動複製脫敏診斷資訊後貼上至 Issue 中。"
+    },
+    "landing": {
+      "openProjectsTree": "瀏覽專案樹"
+    }
+  },
+  "crashReport": {
+    "freeze": {
+      "summary": "Pelago 停止回應",
+      "description": "複製本地脫敏的當機停頓摘要並前往 Pelago GitHub Issue 提交，幫助我們定位問題。",
+      "notes": "選填：Pelago 無回應前你在做什麼？"
+    }
+  },
+  "automations": {
+    "botTarget": {
+      "resultsToThreadUnsupported": "事件所在的話題（可選 Orca Cloud 雲端中繼暫不支援）"
+    },
+    "webhooksOffScheduled": "僅按排程執行：可選 Orca Cloud 暫不支援雲端 Webhook（可改用 Pelago 本地 Webhook）",
+    "webhooksOff": "無法執行：可選 Orca Cloud 暫不支援雲端 Webhook（可改用 Pelago 本地 Webhook）"
+  },
+  "taskProviders": {
+    "linear": {
+      "apiKeyHint": "貼上你希望 Pelago 使用的 Linear 工作區個人 API 金鑰。若該工作區已連線，Pelago 將替換已儲存的金鑰。",
+      "workspaceApiKeyHint": "貼上 {{workspace}} 的個人 API 金鑰。若此工作區已連線，Pelago 將替換已儲存的金鑰。"
+    }
+  },
+  "workspaceSpace": {
+    "delete": {
+      "unmanaged": "此工作區已不再由 Pelago 管理。"
+    }
+  },
+  "accounts": {
+    "antigravity": {
+      "settingsLoadFailed": "Pelago 無法載入 Antigravity 登入設定，請重試。",
+      "settingsSaveFailed": "Pelago 無法儲存 Antigravity 登入設定，請重試。"
+    }
+  },
+  "terminal": {
+    "codexSharedSettingsNotice": {
+      "title": "Pelago 中的 Codex 現已使用 ~/.codex",
+      "description": "Codex 可能會再次要求信任資料夾或核准命令，請重新新增僅在 Pelago 中設定過的 MCP 伺服器。"
     }
   }
 }

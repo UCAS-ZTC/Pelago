@@ -13,35 +13,34 @@ export function AutomationTemplateEmptyState({
 }: AutomationTemplateEmptyStateProps): React.JSX.Element {
   const t = useTranslate()
   return (
-    <div className="mx-auto grid max-w-2xl gap-2 p-4">
-      <div className="px-1 pb-1 text-sm font-medium">
-        {t('auto.components.automations.AutomationsPage.d207ab4c25', 'Start from a template')}
+    <div className="@container mx-auto w-full max-w-4xl px-5 py-6">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <div className="text-sm font-semibold text-foreground">
+          {t('auto.components.automations.AutomationsPage.d207ab4c25', 'Start from a template')}
+        </div>
+        <Button type="button" variant="outline" size="xs" onClick={() => onOpenCreate()}>
+          <Plus className="size-3.5" aria-hidden="true" />
+          {t('auto.components.automations.AutomationsPage.25060635c6', 'Add new')}
+        </Button>
       </div>
-      {getAutomationTemplates().map((template) => (
-        <button
-          key={template.id}
-          type="button"
-          onClick={() => onOpenCreate(template)}
-          className="rounded-md border border-border/70 bg-background px-3 py-2 text-left shadow-xs transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-        >
-          <div className="text-[11px] font-medium uppercase text-muted-foreground">
-            {template.category}
-          </div>
-          <div className="mt-1 text-sm font-medium">{template.label}</div>
-          <div className="mt-1 line-clamp-2 text-xs text-muted-foreground">
-            {template.description}
-          </div>
-        </button>
-      ))}
-      <Button
-        type="button"
-        variant="outline"
-        className="mt-1 w-full justify-start"
-        onClick={() => onOpenCreate()}
-      >
-        <Plus className="size-4" />
-        {t('auto.components.automations.AutomationsPage.25060635c6', 'Add new')}
-      </Button>
+      <div className="grid grid-cols-1 gap-3 @xl:grid-cols-2">
+        {getAutomationTemplates().map((template) => (
+          <button
+            key={template.id}
+            type="button"
+            onClick={() => onOpenCreate(template)}
+            className="flex flex-col gap-1.5 rounded-xl border border-border bg-card p-4 text-left shadow-xs transition-colors hover:border-primary/40 hover:bg-accent/55 hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <div className="text-3xs font-semibold uppercase tracking-wide text-muted-foreground">
+              {template.category}
+            </div>
+            <div className="text-sm font-semibold text-foreground">{template.label}</div>
+            <div className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">
+              {template.description}
+            </div>
+          </button>
+        ))}
+      </div>
     </div>
   )
 }

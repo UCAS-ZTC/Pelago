@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input'
 import { useTranslate } from '@/i18n/use-translate'
 import { openBotHomeTab } from '@/lib/bot-catalog'
 import { runWithFinally } from '@/lib/run-with-finally'
+import { usePelagoTopBarMounted } from '@/pelago-shell/pelago-topbar-context'
 import { useAppStore } from '@/store/index'
 import type { ZtcDashboardSection } from '@/store/slices/ui/ui-slice-contract-core'
 import type { Bot } from '../../../../shared/bot-types'
@@ -29,6 +30,7 @@ export function PelagoAskChiefBar({
   onDispatched: () => Promise<void>
 }): React.JSX.Element {
   const t = useTranslate()
+  const topBarMounted = usePelagoTopBarMounted()
   const terms = usePelagoOrgTerminology(undefined, hostId)
   const openModal = useAppStore((s) => s.openModal)
   const [prompt, setPrompt] = useState('')
@@ -157,10 +159,12 @@ export function PelagoAskChiefBar({
             <Sparkles className="size-3.5" aria-hidden />
             <span>{t('ztc.home.askChief.browseTemplates', 'Bot Templates')}</span>
           </Button>
-          <Button size="sm" variant="ghost" onClick={() => openModal('worktree-palette')}>
-            <Search className="size-3.5" aria-hidden />
-            <span>{t('ztc.home.askChief.quickJump', 'Quick Jump')}</span>
-          </Button>
+          {!topBarMounted ? (
+            <Button size="sm" variant="ghost" onClick={() => openModal('worktree-palette')}>
+              <Search className="size-3.5" aria-hidden />
+              <span>{t('ztc.home.askChief.quickJump', 'Quick Jump')}</span>
+            </Button>
+          ) : null}
         </div>
       </div>
     )
@@ -195,10 +199,12 @@ export function PelagoAskChiefBar({
           >
             {t('ztc.home.askChief.modeDispatch', 'Supervised Dispatch')}
           </Button>
-          <Button size="xs" variant="ghost" onClick={() => openModal('worktree-palette')}>
-            <Search className="size-3" />
-            <span>{t('ztc.home.askChief.quickJump', 'Quick Jump')}</span>
-          </Button>
+          {!topBarMounted ? (
+            <Button size="xs" variant="ghost" onClick={() => openModal('worktree-palette')}>
+              <Search className="size-3" />
+              <span>{t('ztc.home.askChief.quickJump', 'Quick Jump')}</span>
+            </Button>
+          ) : null}
         </div>
       </div>
 

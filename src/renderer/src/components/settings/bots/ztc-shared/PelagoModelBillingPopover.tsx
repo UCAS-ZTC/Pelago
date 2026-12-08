@@ -195,12 +195,14 @@ export function PelagoModelBillingPopover({
       </PopoverTrigger>
       <PopoverContent align="end" collisionPadding={8} className="w-60">
         {open ? (
-          <BillingForm
-            entry={entry}
-            readOnly={readOnly}
-            onSave={onSave}
-            onClose={() => setOpen(false)}
-          />
+          <div className="p-3">
+            <BillingForm
+              entry={entry}
+              readOnly={readOnly}
+              onSave={onSave}
+              onClose={() => setOpen(false)}
+            />
+          </div>
         ) : null}
       </PopoverContent>
     </Popover>

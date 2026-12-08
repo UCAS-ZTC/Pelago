@@ -46,7 +46,7 @@ export function WorkspaceSpaceManagerTable({
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       {hasRows || isInitialScan ? (
-        <div className="flex min-h-0 flex-1 flex-col overflow-x-auto rounded-lg border border-border/70 bg-background/30">
+        <div className="flex min-h-0 flex-1 flex-col overflow-x-auto scrollbar-sleek rounded-xl border border-border bg-card shadow-xs">
           <div className="flex min-h-0 min-w-[54rem] flex-1 flex-col">
             <div
               className={cn(
@@ -181,7 +181,7 @@ export function WorkspaceSpaceManagerTable({
           </div>
         </div>
       ) : !analysis && !scanError ? null : (
-        <div className="rounded-lg border border-border/70 bg-background/30 px-4 py-10 text-center text-sm text-muted-foreground">
+        <div className="rounded-xl border border-border bg-card px-4 py-10 text-center text-sm text-muted-foreground shadow-xs">
           {scanError
             ? t(
                 'auto.components.status.bar.WorkspaceSpaceManagerPanel.8194a4fb29',

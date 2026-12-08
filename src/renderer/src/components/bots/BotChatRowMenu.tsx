@@ -5,6 +5,7 @@ import type React from 'react'
 import { ArrowUpRight, Ellipsis, GitMerge, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { useBotHostOffline } from '@/lib/bot-host-views'
+import { runWithFinally } from '@/lib/run-with-finally'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import { ipcOrRuntimeTargetForHostId } from '@/runtime/rpc/targets/runtime-client-target'
 import { isBotGroupMemberSession } from '../../../../shared/bots/bot-group'
@@ -79,32 +80,37 @@ function BotChatMenuItems({
       return
     }
     inFlightContextMerges.add(mergeKey)
-    try {
-      const res = await callRuntimeRpc<{ messageCount: number; sourceTitle: string }>(
-        target,
-        'bots.chat.mergeContext',
-        { botId: bot.id, sourceSessionId }
-      )
-      toast.success(
-        t(
-          'ztc.modelSwitch.mergeContextSuccess',
-          'Merged {{count}} messages from "{{title}}" into Home Chat. They will be included on your next message.',
-          { count: res.messageCount, title: res.sourceTitle }
-        )
-      )
-    } catch (error) {
-      const msg = error instanceof Error ? error.message : ''
-      toast.error(
-        /method_not_found|unknown method/i.test(msg)
-          ? t(
-              'ztc.modelSwitch.mergeUpgradeRequired',
-              'This host needs an update to merge historical chat context.'
+    await runWithFinally(
+      async () => {
+        try {
+          const res = await callRuntimeRpc<{ messageCount: number; sourceTitle: string }>(
+            target,
+            'bots.chat.mergeContext',
+            { botId: bot.id, sourceSessionId }
+          )
+          toast.success(
+            t(
+              'ztc.modelSwitch.mergeContextSuccess',
+              'Merged {{count}} messages from "{{title}}" into Home Chat. They will be included on your next message.',
+              { count: res.messageCount, title: res.sourceTitle }
             )
-          : msg || t('ztc.modelSwitch.mergeContextFailed', 'Could not merge chat context')
-      )
-    } finally {
-      inFlightContextMerges.delete(mergeKey)
-    }
+          )
+        } catch (error) {
+          const msg = error instanceof Error ? error.message : ''
+          toast.error(
+            /method_not_found|unknown method/i.test(msg)
+              ? t(
+                  'ztc.modelSwitch.mergeUpgradeRequired',
+                  'This host needs an update to merge historical chat context.'
+                )
+              : msg || t('ztc.modelSwitch.mergeContextFailed', 'Could not merge chat context')
+          )
+        }
+      },
+      () => {
+        inFlightContextMerges.delete(mergeKey)
+      }
+    )
   }
   return (
     <>

@@ -87,7 +87,7 @@ export function TaskPageJiraContent({
         <LoaderCircle className="size-5 animate-spin text-muted-foreground" />
       </div>
     ) : !jiraConnected ? (
-      <div className="mt-4 flex flex-col items-center justify-center rounded-md border border-border/50 bg-muted/50 px-6 py-14 text-center shadow-sm">
+      <div className="mx-auto mt-8 flex w-full max-w-md flex-col items-center justify-center rounded-2xl border border-border bg-card px-7 py-10 text-center shadow-xs">
         <JiraIcon className="mb-4 size-8 text-muted-foreground/60" />
         <p className="text-base font-medium text-foreground">
           {t('auto.components.TaskPage.a150c59da7', 'Connect your Jira site')}
@@ -113,7 +113,7 @@ export function TaskPageJiraContent({
         className="@container flex min-h-0 max-h-full flex-col overflow-hidden bg-background"
       >
         <div className="flex min-h-10 flex-none flex-wrap items-center justify-between gap-3 border-b border-border/50 bg-muted/35 px-(--rail-page-gutter) py-1">
-          <div className="min-w-0 text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
+          <div className="min-w-0 text-3xs font-medium uppercase tracking-wider text-muted-foreground">
             {t('auto.components.TaskPage.63b2abd3aa', 'Jira issues')}
           </div>
           <TaskPageJiraViewControls

@@ -32,7 +32,7 @@ export function WorkspaceSpaceSizeBar({
   const pct = max > 0 ? Math.max(2, Math.min(100, (value / max) * 100)) : 0
   return (
     <div className="h-1.5 overflow-hidden rounded-full bg-muted">
-      <div className="h-full rounded-full bg-foreground/65" style={{ width: `${pct}%` }} />
+      <div className="h-full rounded-full bg-primary/80" style={{ width: `${pct}%` }} />
     </div>
   )
 }
@@ -47,7 +47,7 @@ export function WorkspaceSpaceBreakdownList({
   const t = useTranslate()
   if (!worktree) {
     return (
-      <div className="flex h-full min-h-0 items-center justify-center rounded-lg border border-dashed border-border/70 bg-muted/15 px-3 text-center text-sm text-muted-foreground">
+      <div className="flex h-full min-h-0 items-center justify-center rounded-xl border border-dashed border-border bg-muted/20 px-3 text-center text-sm text-muted-foreground">
         <span className="flex items-center gap-2">
           {isScanning ? <Loader2 className="size-4 animate-spin" /> : null}
           {isScanning
@@ -86,7 +86,7 @@ export function WorkspaceSpaceBreakdownList({
     ? [...worktree.topLevelItems, omittedItem]
     : worktree.topLevelItems
   return (
-    <div className="h-full min-h-0 overflow-hidden rounded-lg border border-border/70 bg-background/35">
+    <div className="h-full min-h-0 overflow-hidden rounded-xl border border-border bg-card shadow-xs">
       <div className="border-b border-border/60 px-3 py-2">
         <div className="flex min-w-0 items-center justify-between gap-3">
           <div className="min-w-0">
@@ -99,7 +99,7 @@ export function WorkspaceSpaceBreakdownList({
             <div className="text-sm font-semibold tabular-nums">
               {formatBytes(worktree.sizeBytes)}
             </div>
-            <div className="text-[11px] text-muted-foreground">
+            <div className="text-3xs text-muted-foreground">
               {t(
                 'auto.components.status.bar.WorkspaceSpaceManagerPanel.topLevelItems',
                 '{{formattedCount}} top-level items',
@@ -168,7 +168,7 @@ export function WorkspaceSpaceBreakdownList({
                   </Button>
                 </PopoverTrigger>
                 <PopoverContent align="end" className="w-80">
-                  <div className="max-h-[min(70vh,28rem)] space-y-0.5 overflow-y-auto scrollbar-sleek">
+                  <div className="max-h-[min(70vh,28rem)] space-y-0.5 overflow-y-auto p-2 scrollbar-sleek">
                     {breakdownItems.map((item) => (
                       <BreakdownRow
                         key={`${item.path}:${item.name}`}

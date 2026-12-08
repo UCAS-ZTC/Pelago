@@ -47,6 +47,11 @@ export function PelagoOrgChartCanvas(props: {
   terms: ResolvedPelagoOrgTerminology
   rawTerminology?: PelagoOrgTerminology | null
   viewMode: 'pyramid' | 'list'
+  hideHeader?: boolean
+  statusMeta?: string
+  suppressCreateDeptDialog?: boolean
+  createDeptParentId?: string | null
+  onCreateDeptParentIdChange?: (parentId: string | null | undefined) => void
   zoom: number
   autoFit: boolean
   collapsedDeptIds: Set<string>
@@ -79,7 +84,12 @@ export function PelagoOrgChartCanvas(props: {
   }, [onAutoFitChange])
   const [hoveredBotId, setHoveredBotId] = useState<string | null>(null)
   const [inspector, setInspector] = useState<InspectorTarget>(null)
-  const [createDeptParentId, setCreateDeptParentId] = useState<string | null | undefined>(undefined)
+  const [internalCreateDeptParentId, setInternalCreateDeptParentId] = useState<string | null>()
+  const createDeptParentId = props.onCreateDeptParentIdChange
+    ? props.createDeptParentId
+    : internalCreateDeptParentId
+  const setCreateDeptParentId = props.onCreateDeptParentIdChange ?? setInternalCreateDeptParentId
+  const openRootCreateDept = () => setCreateDeptParentId(null)
   const [dispatchBot, setDispatchBot] = useState<{ id: string; name: string } | null>(null)
   const [tidying, setTidying] = useState(false)
   const [tidyDismissed, setTidyDismissed] = useState(false)
@@ -110,7 +120,12 @@ export function PelagoOrgChartCanvas(props: {
     return set
   }, [directUnderChiefTree])
 
-  const focusBotId = hoveredBotId ?? (inspector?.kind === 'bot' ? inspector.botId : null)
+  const inspectedBot = inspector?.kind === 'bot' ? (botById.get(inspector.botId) ?? null) : null
+  const inspectedDept =
+    inspector?.kind === 'dept'
+      ? (departments.find((d) => d.deptId === inspector.deptId) ?? null)
+      : null
+  const focusBotId = hoveredBotId ?? inspectedBot?.id ?? null
   const { highlightedBotIds, highlightedDeptIds } = useMemo(
     () => computeReportingHighlight(focusBotId, botById, bots, departments),
     [botById, bots, departments, focusBotId]
@@ -257,11 +272,6 @@ export function PelagoOrgChartCanvas(props: {
     )
   }
 
-  const inspectedBot = inspector?.kind === 'bot' ? (botById.get(inspector.botId) ?? null) : null
-  const inspectedDept =
-    inspector?.kind === 'dept'
-      ? (departments.find((d) => d.deptId === inspector.deptId) ?? null)
-      : null
   const poolBots = deptTree.unassignedBotIds
     .map((id) => botById.get(id))
     .filter((entry): entry is Bot => entry !== undefined && !renderedDirectBotIds.has(entry.id))
@@ -276,18 +286,15 @@ export function PelagoOrgChartCanvas(props: {
           activeDelegationCount={activeDelegationCount}
           viewMode={props.viewMode}
           hasCollapsed={props.collapsedDeptIds.size > 0}
+          compact={props.hideHeader}
+          statusMeta={props.statusMeta}
           onViewModeChange={props.onViewModeChange}
           onToggleCollapseAll={() =>
             props.onCollapsedDeptIdsChange((prev) =>
               prev.size > 0 ? new Set() : new Set(departments.map((d) => d.deptId))
             )
           }
-          onCreateDept={() => {
-            if (inspector && !inspectedBot && !inspectedDept) {
-              setInspector(null)
-            }
-            setCreateDeptParentId(null)
-          }}
+          onCreateDept={openRootCreateDept}
         />
 
         {chiefBot && detachedOwnerBots.length > 0 && !tidyDismissed ? (
@@ -297,7 +304,7 @@ export function PelagoOrgChartCanvas(props: {
             terms={terms}
             busy={tidying}
             onAttachAll={() => void handleAttachAllToChief()}
-            onCreateDept={() => setCreateDeptParentId(null)}
+            onCreateDept={openRootCreateDept}
             onDismiss={() => setTidyDismissed(true)}
           />
         ) : null}
@@ -395,7 +402,7 @@ export function PelagoOrgChartCanvas(props: {
         terms={terms}
         inspectedBot={inspectedBot}
         inspectedDept={inspectedDept}
-        createDeptParentId={createDeptParentId}
+        createDeptParentId={props.suppressCreateDeptDialog ? undefined : createDeptParentId}
         dispatchBot={dispatchBot}
         onCloseInspector={() => setInspector(null)}
         onOpenChannel={handleOpenChannel}

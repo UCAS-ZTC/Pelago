@@ -37,8 +37,8 @@ export function WorkspaceSpaceManagerOverview({
   } = model
   if (!analysis && !isScanning) {
     return (
-      <div className="flex min-h-80 flex-col items-center justify-center rounded-lg border border-border bg-card px-6 py-10 text-center">
-        <div className="mb-5 flex size-12 items-center justify-center rounded-lg border border-border bg-muted/40">
+      <div className="flex min-h-80 flex-col items-center justify-center rounded-2xl border border-border bg-card px-7 py-10 text-center shadow-xs">
+        <div className="mb-5 flex size-12 items-center justify-center rounded-xl border border-border bg-muted/40">
           <HardDrive className="size-6 text-muted-foreground" />
         </div>
         <h2 className="text-lg font-semibold text-foreground">
@@ -59,8 +59,8 @@ export function WorkspaceSpaceManagerOverview({
     )
   }
   return (
-    <div className="shrink-0 space-y-2.5">
-      <div className="flex min-w-0 items-center rounded-lg border border-border/65 bg-background/35">
+    <div className="@container shrink-0 space-y-2.5">
+      <div className="flex min-w-0 items-center rounded-xl border border-border bg-card shadow-xs">
         <div className="grid min-w-0 flex-1 grid-cols-4 divide-x divide-border/60">
           <Metric
             label={t('auto.components.status.bar.WorkspaceSpaceManagerPanel.09960d86bd', 'Scanned')}
@@ -174,7 +174,7 @@ export function WorkspaceSpaceManagerOverview({
                     </Button>
                   </PopoverTrigger>
                   <PopoverContent align="end" className="w-80">
-                    <div className="max-h-56 space-y-2 overflow-y-auto scrollbar-sleek text-xs">
+                    <div className="max-h-56 space-y-2 overflow-y-auto p-3 scrollbar-sleek text-xs">
                       {repoErrors.map((entry) => (
                         <div key={entry.repoId} className="break-words">
                           <span className="font-medium">{entry.displayName}:</span> {entry.error}
@@ -190,7 +190,7 @@ export function WorkspaceSpaceManagerOverview({
       ) : null}
 
       {hasRows || isInitialScan ? (
-        <div className="grid min-h-0 grid-cols-[minmax(0,1.4fr)_minmax(16rem,0.6fr)] gap-2.5">
+        <div className="grid min-h-0 grid-cols-1 gap-2.5 @[52rem]:grid-cols-[minmax(0,1.4fr)_minmax(16rem,0.6fr)]">
           <WorkspaceSpaceTreemap
             rows={sourceRows}
             isScanning={isInitialScan}

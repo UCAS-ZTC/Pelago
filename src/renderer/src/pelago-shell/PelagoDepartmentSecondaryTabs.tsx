@@ -16,6 +16,7 @@ import { botErrorMessage, botFolderDisplay } from '@/components/bots/bot-present
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { startBotGroupThread } from '@/lib/bot-group-catalog'
+import { runWithFinally } from '@/lib/run-with-finally'
 import { selectFolderWorkspaceOnHost } from '@/store/folder-workspaces/folder-workspace-record-index'
 import { useAppStore } from '@/store/index'
 import type { BotGroup } from '../../../shared/bots/bot-group'
@@ -137,14 +138,19 @@ export function PelagoDepartmentWorkspaceTab({
       return
     }
     setStartingThread(true)
-    try {
-      await startBotGroupThread(group)
-      onAfterNavigate?.()
-    } catch (error: unknown) {
-      toast.error(botErrorMessage(error))
-    } finally {
-      setStartingThread(false)
-    }
+    await runWithFinally(
+      async () => {
+        try {
+          await startBotGroupThread(group)
+          onAfterNavigate?.()
+        } catch (error: unknown) {
+          toast.error(botErrorMessage(error))
+        }
+      },
+      () => {
+        setStartingThread(false)
+      }
+    )
   }
 
   const handleOpenTerminal = async () => {

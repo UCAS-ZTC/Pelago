@@ -27,11 +27,15 @@ function classifyErr(err: unknown): FetchErr {
 export function PelagoModelFinopsCard({
   target,
   botNameById,
-  offline
+  offline,
+  refreshSeq = 0,
+  onMutated
 }: {
   target: PelagoOrgRpcTarget
   botNameById: ReadonlyMap<string, string>
   offline?: boolean
+  refreshSeq?: number
+  onMutated?: () => void
 }): React.JSX.Element {
   const t = useTranslate()
   const [windowDays, setWindowDays] = useState<7 | 30>(7)
@@ -76,8 +80,9 @@ export function PelagoModelFinopsCard({
             })
           )
           await fetchSummary(callWindowDays, false)
+          onMutated?.()
         } catch (err: unknown) {
-          if (mountedRef.current) {
+          if (mountedRef.current && targetKeyRef.current === callTargetKey) {
             setConfirmClear(false)
             const classified = classifyErr(err)
             toast.error(
@@ -143,11 +148,16 @@ export function PelagoModelFinopsCard({
   )
 
   useEffect(() => {
+    const seq = ++seqRef.current
     if (offline) {
+      setRefreshing(false)
+      setData(null)
+      setErrState(null)
       return
     }
-    const seq = ++seqRef.current
     let canceled = false
+    setRefreshing(true)
+    setErrState(null)
     void fetchPelagoModelFinopsSummary({ windowDays }, target)
       .then((res) => {
         if (!canceled && mountedRef.current && seqRef.current === seq) {
@@ -165,7 +175,7 @@ export function PelagoModelFinopsCard({
     return () => {
       canceled = true
     }
-  }, [offline, target, windowDays])
+  }, [offline, refreshSeq, target, windowDays])
 
   const isLoading = !offline && (refreshing || (!data && !errState))
   const errorText = errState
@@ -182,8 +192,8 @@ export function PelagoModelFinopsCard({
       <CardHeader>
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="space-y-0.5">
-            <div className="flex items-center gap-2">
-              <Coins className="size-4 text-muted-foreground" aria-hidden="true" />
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Coins className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
               <CardTitle>{t('ztc.finops.title', 'Multi-Model Cost & Routing FinOps')}</CardTitle>
               {data && data.failoverCalls > 0 ? (
                 <Badge variant="outline">
@@ -202,7 +212,7 @@ export function PelagoModelFinopsCard({
               )}
             </CardDescription>
           </div>
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
             <div
               role="group"
               aria-label={t('ztc.finops.windowAria', 'Time window')}
@@ -276,7 +286,10 @@ export function PelagoModelFinopsCard({
               variant="ghost"
               disabled={isLoading || Boolean(offline)}
               aria-label={t('ztc.finops.refreshAria', 'Refresh FinOps summary')}
-              onClick={() => void fetchSummary(windowDays, false)}
+              onClick={() => {
+                void fetchSummary(windowDays, false)
+                onMutated?.()
+              }}
             >
               <RefreshCw
                 className={isLoading ? 'size-3.5 animate-spin' : 'size-3.5'}
@@ -326,7 +339,10 @@ export function PelagoModelFinopsCard({
                   size="xs"
                   variant="outline"
                   disabled={Boolean(offline)}
-                  onClick={() => void fetchSummary(windowDays, false)}
+                  onClick={() => {
+                    void fetchSummary(windowDays, false)
+                    onMutated?.()
+                  }}
                 >
                   {t('ztc.shared.retry', 'Retry')}
                 </Button>

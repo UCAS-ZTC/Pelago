@@ -8,6 +8,7 @@ import { cn } from '@/lib/class-names'
 import type { Bot } from '../../../../shared/bot-types'
 import type { PelagoDelegationRecord } from '../../../../shared/ztc-bots/pelago-delegation-contract'
 import type { PelagoDepartmentRecord } from '../../../../shared/ztc-bots/pelago-department-schema'
+import type { PelagoModelFinopsSummary } from '../../../../shared/ztc-bots/pelago-model-finops-types'
 import { PelagoDelegationsCard } from './PelagoDelegationsCard'
 import { PelagoDepartmentEfficiencyCard } from './PelagoDepartmentEfficiencyCard'
 import { PelagoModelFinopsCard } from './PelagoModelFinopsCard'
@@ -26,6 +27,7 @@ export function PelagoOrgOpsDock({
   target,
   hostOffline,
   refreshSeq,
+  finops: providedFinops,
   bots,
   botNameById,
   departments,
@@ -41,12 +43,14 @@ export function PelagoOrgOpsDock({
   onToggleDelegations,
   onToggleEfficiency,
   onToggleFinops,
-  onRefresh
+  onRefresh,
+  onFinopsMutated
 }: {
   hostId: string
   target: PelagoOrgRpcTarget
   hostOffline: boolean
   refreshSeq: number
+  finops?: PelagoModelFinopsSummary | null
   bots: readonly Bot[]
   botNameById: ReadonlyMap<string, string>
   departments: readonly PelagoDepartmentRecord[]
@@ -63,6 +67,7 @@ export function PelagoOrgOpsDock({
   onToggleEfficiency: () => void
   onToggleFinops: () => void
   onRefresh: () => Promise<void>
+  onFinopsMutated?: () => void
 }): React.JSX.Element {
   const t = useTranslate()
   const nonCanceledCount = useMemo(
@@ -70,13 +75,14 @@ export function PelagoOrgOpsDock({
     [delegations]
   )
   const hasEfficiency = departments.length > 0 || nonCanceledCount > 0
-  const { data: finops } = usePelagoFinopsPreview({
+  const { data: fetchedFinops } = usePelagoFinopsPreview({
     hostId,
     target,
-    offline: hostOffline,
+    offline: hostOffline || providedFinops !== undefined,
     refreshSeq,
     windowDays: 7
   })
+  const finops = providedFinops !== undefined ? providedFinops : fetchedFinops
   const tierShares = useMemo(() => (finops ? computeFinopsTierShares(finops) : []), [finops])
   const barSegments = useMemo(() => computeNormalizedBarWidths(tierShares), [tierShares])
   const totalSpend = finops ? finops.measuredCostUsd + finops.estimatedCostUsd : 0
@@ -283,6 +289,8 @@ export function PelagoOrgOpsDock({
           target={target}
           botNameById={botNameById}
           offline={hostOffline}
+          refreshSeq={refreshSeq}
+          onMutated={onFinopsMutated}
         />
       ) : null}
     </section>
