@@ -122,7 +122,8 @@ export function filterPelagoSettingsSidebarGroups<
 >(
   groups: readonly TGroup[],
   activeSectionId: string,
-  showAdvanced: boolean
+  showAdvanced: boolean,
+  cloudCompatEnabled = false
 ): { visibleGroups: TGroup[]; hiddenSecondaryCount: number } {
   let hiddenSecondaryCount = 0
   const visibleGroups: TGroup[] = []
@@ -132,6 +133,13 @@ export function filterPelagoSettingsSidebarGroups<
     const sections: TSection[] = []
     for (const section of group.sections) {
       if (section.id === 'setup-guide') {
+        continue
+      }
+      if (
+        section.id === 'orca-account' &&
+        !cloudCompatEnabled &&
+        activeSectionId !== 'orca-account'
+      ) {
         continue
       }
       const isHiddenSecondary =

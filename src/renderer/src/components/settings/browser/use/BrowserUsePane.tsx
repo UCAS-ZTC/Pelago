@@ -66,7 +66,7 @@ function BrowserUseSetupContent({
 
   const skillRuntime = useActiveProjectSkillRuntime(hostId)
 
-  const browserUseEnabled = settings?.agentBrowserUseEnabled !== false
+  const browserUseEnabled = settings?.agentBrowserUseEnabled === true
 
   const toggleBrowserUse = (value: boolean): void => {
     void updateSettings({ agentBrowserUseEnabled: value })
@@ -116,25 +116,33 @@ function BrowserUseSetupContent({
 
   if (!browserUseEnabled) {
     return (
-      <div
-        id={BROWSER_USE_SETTINGS_TARGET_ID}
-        className="flex items-center justify-between gap-4 py-3"
-      >
-        <div className="space-y-0.5">
-          <p className="text-sm font-medium">
-            {t('auto.components.settings.BrowserUsePane.507fdae102', 'Agent browser use')}
-          </p>
-          <p className="text-xs text-muted-foreground">
-            {t(
-              'auto.components.settings.BrowserUsePane.96b91c6349',
-              'Let coding agents drive this browser with your logins.'
-            )}
-          </p>
+      <div id={BROWSER_USE_SETTINGS_TARGET_ID} className="space-y-2.5 py-3">
+        <div className="flex items-center justify-between gap-4">
+          <div className="space-y-0.5">
+            <p className="text-sm font-medium">
+              {t('auto.components.settings.BrowserUsePane.507fdae102', 'Agent browser use')}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              {t(
+                'auto.components.settings.BrowserUsePane.96b91c6349',
+                'Let coding agents drive this browser with your logins.'
+              )}
+            </p>
+          </div>
+          <BrowserUseEnableSwitch
+            enabled={browserUseEnabled}
+            onToggle={() => toggleBrowserUse(!browserUseEnabled)}
+          />
         </div>
-        <BrowserUseEnableSwitch
-          enabled={browserUseEnabled}
-          onToggle={() => toggleBrowserUse(!browserUseEnabled)}
-        />
+        <p
+          data-pelago-unbundled-browser-notice=""
+          className="rounded-lg border border-border/70 bg-muted/25 px-3 py-2 text-2xs leading-relaxed text-muted-foreground"
+        >
+          {t(
+            'pelago.browserUse.unbundledCliNote',
+            'Built-in browser tabs work natively without this toggle. To keep the slim package lightweight, the external agent-browser CLI is not bundled by default — install agent-browser on PATH or build with PELAGO_BUNDLE_AGENT_BROWSER=1 before enabling.'
+          )}
+        </p>
       </div>
     )
   }
@@ -157,7 +165,7 @@ function BrowserUseSetupContent({
           <span
             className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
               completedCount === steps.length
-                ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
+                ? 'bg-status-success-background text-status-success'
                 : 'bg-muted text-muted-foreground'
             }`}
           >
@@ -173,6 +181,16 @@ function BrowserUseSetupContent({
       {onOpenComputerUse && !computerUseBlocked ? (
         <BrowserUseComputerUseNotice onOpenComputerUse={onOpenComputerUse} />
       ) : null}
+
+      <p
+        data-pelago-unbundled-browser-notice=""
+        className="rounded-lg border border-border/70 bg-muted/25 px-3 py-2 text-2xs leading-relaxed text-muted-foreground"
+      >
+        {t(
+          'pelago.browserUse.unbundledCliNote',
+          'Built-in browser tabs work natively without this toggle. To keep the slim package lightweight, the external agent-browser CLI is not bundled by default — install agent-browser on PATH or build with PELAGO_BUNDLE_AGENT_BROWSER=1 before enabling.'
+        )}
+      </p>
 
       {showSkillStep ? (
         <SearchableSetting

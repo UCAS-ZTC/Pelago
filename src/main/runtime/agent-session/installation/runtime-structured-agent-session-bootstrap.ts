@@ -50,6 +50,7 @@ type PrWatchSourcesRuntime = Parameters<typeof prWatchWorkspaceSources>[0]
 
 export type RuntimePullRequestWatchBootstrapContext = PrWatchSourcesRuntime & {
   legacySessionTabIds: readonly string[]
+  hasGitRepos?: () => boolean
   onChecksFinished?: (event: {
     prKey: string
     headSha: string
@@ -68,6 +69,7 @@ export function startRuntimePullRequestWatches(
       legacySessionTabIds: context.legacySessionTabIds,
       hostId: LOCAL_EXECUTION_HOST_ID,
       logger: neverThrowingStructuredAgentSessionLogger(createStructuredAgentSessionLogger()),
+      hasGitRepos: context.hasGitRepos,
       onChecksFinished: context.onChecksFinished,
       ...prWatchWorkspaceSources({
         resolveRuntimeFileTarget: context.resolveRuntimeFileTarget,

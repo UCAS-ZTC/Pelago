@@ -1,4 +1,4 @@
-// Unified Shared Bot Hub (~/.orca/bots/_shared): frameless 2-col knowledge OS in Company Desk, classic Card fallback elsewhere.
+// Unified Shared Bot Hub (~/.orca/bots/_shared): frameless 2-col knowledge OS in Pelago Company Desk.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
@@ -11,8 +11,10 @@ import { parseBotMemoryFacts } from '../../../../../../shared/bot-memory-lines'
 import type { Bot } from '../../../../../../shared/bot-types'
 import { PelagoModelRegistryHubTab } from './PelagoModelRegistryHubTab'
 import { PelagoSharedBrainSideRail } from './PelagoSharedBrainSideRail'
-import { PelagoSharedBrainTopBarActions } from './PelagoSharedBrainTopBarActions'
-import { ZtcSharedBotHubClassicCard } from './ZtcSharedBotHubClassicCard'
+import {
+  PelagoSharedBrainInlineTabs,
+  PelagoSharedBrainTopBarActions
+} from './PelagoSharedBrainTopBarActions'
 import { ZtcSharedDefaultsTab } from './ZtcSharedDefaultsTab'
 import { ZtcSharedMemoryTab } from './ZtcSharedMemoryTab'
 import { ZtcSharedSoulEditor } from './ZtcSharedSoulEditor'
@@ -302,7 +304,7 @@ export function ZtcSharedBotHubCard({
       target={stableTarget}
       offline={offline}
       frameless={frameless}
-      hideInheritanceToggles={frameless}
+      hideInheritanceToggles
       onUpdated={(next) => setData((prev) => (prev ? { ...prev, defaults: next } : prev))}
     />
   ) : null
@@ -315,20 +317,31 @@ export function ZtcSharedBotHubCard({
     />
   ) : null
 
-  if (frameless) {
-    return (
-      <div data-pelago-shared-brain="frameless" className="space-y-4">
-        <PelagoSharedBrainTopBarActions
-          enabled={frameless}
-          showAddMemory={Boolean(data) && currentTab !== 'models'}
+  return (
+    <div data-pelago-shared-brain={frameless ? 'frameless' : 'inline'} className="space-y-4">
+      <PelagoSharedBrainTopBarActions
+        enabled={frameless}
+        showAddMemory={Boolean(data) && currentTab !== 'models'}
+        loading={loading}
+        offline={offline}
+        onAddMemory={focusAddMemory}
+        onRefresh={handleRefresh}
+      />
+      {!frameless ? (
+        <PelagoSharedBrainInlineTabs
+          currentTab={currentTab}
+          hasDepartments={Boolean(departmentMemoriesSlot)}
+          hostPicker={hostPicker}
           loading={loading}
           offline={offline}
-          onAddMemory={focusAddMemory}
+          onSelectTab={selectTab}
           onRefresh={handleRefresh}
         />
-        {statusFallback}
-        {data ? (
-          currentTab === 'models' ? (
+      ) : null}
+      {statusFallback}
+      {data ? (
+        <div role="tabpanel">
+          {currentTab === 'models' ? (
             modelsNode
           ) : (
             <div className="grid grid-cols-1 gap-4 @[58rem]/team-pane:grid-cols-[minmax(0,1fr)_18.5rem] @[58rem]/team-pane:items-start">
@@ -361,28 +374,9 @@ export function ZtcSharedBotHubCard({
                 onOpenModels={() => selectTab('models')}
               />
             </div>
-          )
-        ) : null}
-      </div>
-    )
-  }
-
-  return (
-    <ZtcSharedBotHubClassicCard
-      hostPicker={hostPicker}
-      loading={loading}
-      offline={offline}
-      statusFallback={statusFallback}
-      hasData={data !== null}
-      currentTab={currentTab}
-      hasDepartmentSlot={Boolean(departmentMemoriesSlot)}
-      memoryContent={memoryNode}
-      soulContent={soulEditor}
-      departmentsContent={departmentMemoriesSlot}
-      defaultsContent={defaultsNode}
-      modelsContent={modelsNode}
-      onSelectTab={selectTab}
-      onRefresh={handleRefresh}
-    />
+          )}
+        </div>
+      ) : null}
+    </div>
   )
 }

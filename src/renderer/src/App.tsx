@@ -1,6 +1,7 @@
 import { PluginUpdateReviewHost } from './components/plugins/dialogs/PluginUpdateReviewHost'
-import { useCallback, useEffect, useLayoutEffect } from 'react'
+import { Suspense, useCallback, useEffect, useLayoutEffect } from 'react'
 import { createPortal } from 'react-dom'
+import { lazyWithRetry as lazy } from './app-shell/startup/lazy-with-retry'
 import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { ConfirmationDialogProvider } from './components/dismiss/confirmation/confirmation-dialog'
@@ -25,6 +26,7 @@ import {
   WINDOW_CONTROLS_HEIGHT,
   WINDOW_CONTROLS_WIDTH,
   hasCustomTitleBar,
+  hasMacTrafficLights,
   isMac,
   supportsLinuxTilingWindowMode
 } from './app-shell/chrome/app-window-chrome'
@@ -48,8 +50,13 @@ import { PluginShotReplayMount } from './components/plugins/view/PluginShotRepla
 import { AddToChatPointMenuHost } from './components/native-chat/selection-quotes/AddToChatPointMenuHost'
 import { installActiveWorktreeRemovalSuccessor } from './lib/workspace/activation/active-worktree-removal-successor'
 import { isManagedAuthBlocked } from '../../shared/orca-profiles/orca-managed-auth-gate'
-import { ManagedSignInGate } from './components/orca-profiles/ManagedSignInGate'
 import { useAppStore } from './store'
+
+const ManagedSignInGate = lazy(() =>
+  import('./components/orca-profiles/ManagedSignInGate').then((module) => ({
+    default: module.ManagedSignInGate
+  }))
+)
 
 // Only the macOS desktop app has a Dock badge.
 const showsDockBadge = isMac && !isWebClientLocation()
@@ -59,18 +66,28 @@ function App(): React.JSX.Element {
   const tilingWindowMode = useAppStore(
     (s) => supportsLinuxTilingWindowMode && s.settings?.linuxTilingWindowMode === true
   )
-  const managedAuthBlocked = useAppStore(
-    (s) =>
-      isManagedAuthBlocked(s.orcaProfileAuthStatus) ||
-      (window.api.orcaProfiles?.initialManagedDevice === true && s.orcaProfileAuthStatus === null)
-  )
+  const managedAuthBlocked = useAppStore((s) => {
+    const initialManaged = window.api.orcaProfiles?.initialManagedDevice === true
+    if (initialManaged) {
+      return s.orcaProfileAuthStatus === null || isManagedAuthBlocked(s.orcaProfileAuthStatus)
+    }
+    return (
+      s.settings?.pelagoCloudCompatEnabled === true && isManagedAuthBlocked(s.orcaProfileAuthStatus)
+    )
+  })
   const windowControlsWidth = tilingWindowMode ? '46px' : WINDOW_CONTROLS_WIDTH
   const compactWorkspaceChrome = tilingWindowMode && layout.workspaceChromeActive
   const windowControlsHeight = compactWorkspaceChrome
     ? 'var(--workspace-tab-row-height)'
     : WINDOW_CONTROLS_HEIGHT
+  const collapsedSidebarHeaderWidth =
+    layout.collapsedSidebarHeaderWidth > 0
+      ? `${layout.collapsedSidebarHeaderWidth}px`
+      : hasMacTrafficLights && !layout.isFullScreen
+        ? MAC_TRAFFIC_LIGHTS_WIDTH
+        : '0px'
   const layoutStyle: React.CSSProperties & Record<`--${string}`, string> = {
-    '--collapsed-sidebar-header-width': `${layout.collapsedSidebarHeaderWidth}px`,
+    '--collapsed-sidebar-header-width': collapsedSidebarHeaderWidth,
     ...(compactWorkspaceChrome && { '--app-header-height': windowControlsHeight })
   }
   const floatingWorkspace = useFloatingWorkspacePanel()
@@ -121,7 +138,16 @@ function App(): React.JSX.Element {
     >
       <TooltipProvider>
         {managedAuthBlocked ? (
-          <ManagedSignInGate />
+          <Suspense
+            fallback={
+              <div
+                data-testid="managed-signin-gate-loading"
+                className="fixed inset-0 z-[120] bg-background"
+              />
+            }
+          >
+            <ManagedSignInGate />
+          </Suspense>
         ) : (
           <>
             <ConfirmationDialogProvider>

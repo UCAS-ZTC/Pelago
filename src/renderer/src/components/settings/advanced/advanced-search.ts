@@ -7,6 +7,31 @@ import { translateSearchKeyword } from '../search/settings-search-keywords'
 export const getAdvancedSearchEntry = createLocalizedCatalog(
   () =>
     ({
+      cloudCompatibility: {
+        title: translate('pelago.settings.cloudCompatTitle', 'Cloud Compatibility'),
+        description: translate(
+          'pelago.settings.cloudCompatDesc',
+          'Off by default for zero background cloud connections. Enable only if you need legacy cloud relay, connector, push gateway, or plugin marketplace sync. Applies immediately without restart.'
+        ),
+        keywords: [
+          'cloud',
+          'compatibility',
+          'relay',
+          'connector',
+          'push',
+          'marketplace',
+          'offline',
+          'slim',
+          '云端兼容',
+          '中继',
+          '推送',
+          '插件市场',
+          '雲端相容',
+          '中繼',
+          '推播',
+          '外掛市集'
+        ]
+      },
       http1Compatibility: {
         title: translate(
           'auto.components.settings.advanced.search.11eea3da72',
@@ -123,6 +148,7 @@ export function getAdvancedPaneSearchEntries(
 ): SettingsSearchEntry[] {
   return [
     ...getAdvancedNetworkSearchEntries(),
+    getAdvancedSearchEntry().cloudCompatibility,
     getAdvancedSearchEntry().http1Compatibility,
     getAdvancedSearchEntry().companySnapshot,
     getAdvancedSearchEntry().uninstall,

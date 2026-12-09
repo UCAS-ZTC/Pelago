@@ -44,6 +44,7 @@ function applyZtcElectronBuilderOverrides(config) {
   // existing installs upgrade in place without drifting %APPDATA%\Orca or breaking moved-dir updates.
   return {
     ...config,
+    compression: 'maximum',
     ...(applyWinProductName ? { productName: 'Pelago' } : {}),
     ...(ztcBuildVersion
       ? {

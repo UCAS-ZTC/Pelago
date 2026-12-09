@@ -2,8 +2,8 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { Gauge } from 'lucide-react'
 import {
-  getPelagoExperienceMode,
-  setPelagoExperienceMode
+  exitPelagoZenMode,
+  getPelagoExperienceMode
 } from '@/app-shell/appearance/pelago-experience-mode-store'
 import {
   DropdownMenu,
@@ -35,7 +35,7 @@ function PelagoShowStatusBarButton({ compact }: { compact: boolean }): React.JSX
   const label = t('pelago.quotas.pillLabel', 'Model Quotas')
   const handleShowBar = () => {
     if (getPelagoExperienceMode() === 'zen') {
-      setPelagoExperienceMode('simple')
+      exitPelagoZenMode()
     }
     useAppStore.getState().setStatusBarVisible(true)
     setPelagoStatusBarMode('always')

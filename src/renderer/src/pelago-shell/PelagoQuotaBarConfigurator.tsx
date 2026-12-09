@@ -2,8 +2,10 @@
 import { useRef } from 'react'
 import { Check } from 'lucide-react'
 import {
-  setPelagoExperienceMode,
-  usePelagoExperienceMode
+  exitPelagoZenMode,
+  setPelagoWorkspaceTier,
+  usePelagoExperienceMode,
+  usePelagoWorkspaceTier
 } from '@/app-shell/appearance/pelago-experience-mode-store'
 import {
   SettingsRow,
@@ -27,9 +29,7 @@ import {
   type PelagoStatusBarStyle
 } from './pelago-atelier-preferences'
 import {
-  setPelagoShellVariant,
   setPelagoStatusBarMode,
-  usePelagoShellVariant,
   usePelagoStatusBarMode,
   type PelagoStatusBarMode
 } from './pelago-shell-preferences'
@@ -79,9 +79,9 @@ export function PelagoQuotaBarConfigurator(): React.JSX.Element {
   const style = usePelagoStatusBarStyle()
   const mode = usePelagoStatusBarMode()
   const quietMeta = usePelagoStatusBarQuietMeta()
-  const shellVariant = usePelagoShellVariant()
   const experienceMode = usePelagoExperienceMode()
-  const styleAppliesLive = shellVariant === 'company-desk' && experienceMode === 'simple'
+  const workspaceTier = usePelagoWorkspaceTier()
+  const styleAppliesLive = workspaceTier === 'simple'
 
   const styleTitle = t('pelago.quotaBar.styleTitle', 'Quota bar style')
   const styleDesc = t(
@@ -103,7 +103,7 @@ export function PelagoQuotaBarConfigurator(): React.JSX.Element {
     setPelagoStatusBarMode(next)
     if (next !== 'hidden') {
       if (experienceMode === 'zen') {
-        setPelagoExperienceMode('simple')
+        exitPelagoZenMode()
       }
       if (!useAppStore.getState().statusBarVisible) {
         useAppStore.getState().setStatusBarVisible(true)
@@ -113,11 +113,8 @@ export function PelagoQuotaBarConfigurator(): React.JSX.Element {
 
   const handleStyleChange = (next: PelagoStatusBarStyle) => {
     setPelagoStatusBarStyle(next)
-    if (shellVariant !== 'company-desk') {
-      setPelagoShellVariant('company-desk')
-    }
-    if (experienceMode !== 'simple') {
-      setPelagoExperienceMode('simple')
+    if (workspaceTier !== 'simple') {
+      setPelagoWorkspaceTier('simple')
     }
     if (mode === 'hidden') {
       setPelagoStatusBarMode('always')
@@ -183,7 +180,7 @@ export function PelagoQuotaBarConfigurator(): React.JSX.Element {
               <p className="pt-0.5 text-2xs text-muted-foreground">
                 {t(
                   'pelago.quotaBar.inactiveHint',
-                  'Selecting a style activates Company Desk & Simple mode so changes appear immediately.'
+                  'Selecting a style activates Company Mode so changes appear immediately.'
                 )}
               </p>
             ) : null}

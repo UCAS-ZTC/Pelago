@@ -219,6 +219,15 @@ export class BotAvatarSync {
     this.retry.unref?.()
   }
 
+  /** Stops any queued retry timer when the connector host tears down. */
+  stop(): void {
+    if (this.retry) {
+      clearTimeout(this.retry)
+      this.retry = null
+    }
+    this.queued.clear()
+  }
+
   private async send(bot: SyncedBot, avatar: string): Promise<void> {
     const parsed = parseBotAvatar(bot.avatar)
     // An emoji or the initial leaves the app's icon as it is.

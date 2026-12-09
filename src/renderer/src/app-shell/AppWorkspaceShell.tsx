@@ -6,25 +6,15 @@ import { usePluginViewCaptureStore } from '@/store/plugins/capture/plugin-view-c
 import { useBotShareReceiveRequest } from '@/components/bots/sharing/bot-share-receive-open'
 import { useHandToBotRequest } from '@/components/bots/hand-to-bot/hand-to-bot-open'
 import { pendingCreationOpensNativeChat } from '@/lib/workspace/creation/pending-worktree-creation'
-import { showsFloatingRightSidebarToggle } from '@/components/right-sidebar/visibility/right-sidebar-visibility'
 import Sidebar from '../components/sidebar/index'
-import { AppRail } from '../components/app-rail/AppRail'
-import { APP_RAIL_WIDTH } from '../components/app-rail/app-rail-layout'
-import { PelagoDomainSubBar } from '../components/app-rail/PelagoDomainSubBar'
-import RightSidebar from '../components/right-sidebar/RightSidebar'
 import { RecoverableRenderErrorBoundary } from '../components/error-boundaries/RecoverableRenderErrorBoundary'
 import { FloatingTerminalToggleButton } from '../components/floating-terminal/trigger/FloatingTerminalToggleButton'
 import { TerminalWorkbenchContainer } from '../components/terminal/workbench/TerminalWorkbenchContainer'
 import type { VirtualizedScrollAnchor } from '../lib/list-interaction/virtualized-scrolling/useVirtualizedScrollAnchor'
-import { TitlebarLeftControls } from './chrome/TitlebarLeftControls'
-import { AppShellLeftColumn } from './chrome/AppShellLeftColumn'
 import { useRailPageFocusRecovery } from './chrome/use-rail-page-focus-recovery'
-import { RightSidebarToggle } from './chrome/RightSidebarToggle'
-import { TitlebarMainStrip } from './chrome/TitlebarMainStrip'
 import type { AppChromeLayout } from './chrome/use-app-chrome-layout'
 import type { FloatingWorkspacePanelState } from '../components/floating-terminal/workspace/use-floating-workspace-panel'
 import { PelagoWorkspaceShell } from '../pelago-shell/PelagoWorkspaceShell'
-import { usePelagoShellVariant } from '../pelago-shell/pelago-shell-preferences'
 
 // Skips the shell render each workspace switch causes; its props only change on toggle.
 const MemoFloatingTerminalToggleButton = memo(FloatingTerminalToggleButton)
@@ -68,6 +58,7 @@ const GitHubInstallMount = lazy(() =>
   }))
 )
 const Terminal = lazy(() => import('../components/terminal/workbench/Terminal'))
+const RightSidebar = lazy(() => import('../components/right-sidebar/RightSidebar'))
 
 type WorktreeSidebarScrollRefs = {
   scrollOffsetRef: React.MutableRefObject<number>
@@ -187,11 +178,8 @@ export function AppWorkspaceShell(props: {
 }): React.JSX.Element {
   const t = useTranslate()
   const { layout, floatingWorkspace } = props
-  const shellVariant = usePelagoShellVariant()
-  const titlebarLeftControls = <TitlebarLeftControls layout={layout} />
   const pageColumnRef = useRef<HTMLDivElement | null>(null)
   useRailPageFocusRecovery(pageColumnRef)
-  const titlebarMainStrip = <TitlebarMainStrip layout={layout} />
   // Keep scroll memory above sidebar view remounts to preserve list position.
   const scrollOffsetRef = useRef(0)
   const scrollAnchorRef = useRef<VirtualizedScrollAnchor>(null)
@@ -231,6 +219,15 @@ export function AppWorkspaceShell(props: {
       />
     ) : null
 
+  const rightSidebarWidth = useAppStore((s) => s.rightSidebarWidth)
+  const rightSidebarFallback = layout.rightSidebarOpen ? (
+    <div
+      aria-hidden="true"
+      className="shrink-0 border-l border-border bg-sidebar"
+      style={{ width: rightSidebarWidth }}
+    />
+  ) : null
+
   const rightSidebarNode = layout.showRightSidebarControls ? (
     <RecoverableRenderErrorBoundary
       boundaryId="right-sidebar"
@@ -246,11 +243,13 @@ export function AppWorkspaceShell(props: {
         'Retry the sidebar or switch tabs to reload this surface.'
       )}
     >
-      <RightSidebar />
+      <Suspense fallback={rightSidebarFallback}>
+        <RightSidebar />
+      </Suspense>
     </RecoverableRenderErrorBoundary>
   ) : null
 
-  const renderActivePageNode = (showDomainSubBar: boolean) => (
+  const activePageNode = (
     <Suspense fallback={null}>
       <RecoverableRenderErrorBoundary
         boundaryId={`page.${layout.activeView}`}
@@ -262,7 +261,6 @@ export function AppWorkspaceShell(props: {
           'Retry the page or navigate to another Pelago surface.'
         )}
       >
-        {showDomainSubBar ? <PelagoDomainSubBar /> : null}
         {layout.activeView !== 'terminal' ? (
           <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
             <ActivePage layout={layout} />
@@ -286,94 +284,15 @@ export function AppWorkspaceShell(props: {
         'The app is still running. Retry the shell or use the menu to report the crash details.'
       )}
     >
-      {shellVariant === 'company-desk' ? (
-        <PelagoWorkspaceShell
-          layout={layout}
-          pageColumnRef={pageColumnRef}
-          worktreeSidebar={<WorktreeSidebar layout={layout} scrollRefs={sidebarScrollRefs} />}
-          terminalWorkbench={terminalWorkbenchNode}
-          activePage={renderActivePageNode(false)}
-          floatingToggle={floatingToggleNode}
-          rightSidebar={rightSidebarNode}
-        />
-      ) : (
-        <div
-          className="flex flex-row flex-1 min-h-0 overflow-hidden"
-          data-rail-page-active={layout.listHiddenByRailPage ? '' : undefined}
-        >
-          {/* Keep the non-workspace titlebar from spanning the right sidebar. */}
-          <div className="flex flex-col flex-1 min-w-0 min-h-0">
-            {/* Workspace tab groups reach the top; other pages retain the titlebar. */}
-            {!layout.leftTitlebarChromeLayout.shouldMount ? (
-              <div className="titlebar">
-                <div
-                  className="flex items-center shrink-0 mr-2"
-                  style={
-                    layout.listHiddenByRailPage && layout.savedSidebarOpen && !layout.zenMode
-                      ? {
-                          width: APP_RAIL_WIDTH + layout.sidebarWidth,
-                          alignSelf: 'stretch',
-                          marginRight: 0
-                        }
-                      : undefined
-                  }
-                >
-                  {titlebarLeftControls}
-                </div>
-                {titlebarMainStrip}
-              </div>
-            ) : null}
-            <div className="flex flex-row flex-1 min-h-0 overflow-hidden">
-              <AppShellLeftColumn
-                layout={layout}
-                titlebarLeftControls={titlebarLeftControls}
-                rail={
-                  <AppRail
-                    listVisible={layout.showSidebar && layout.sidebarOpen}
-                    style={layout.leftSidebarStyle}
-                  />
-                }
-                list={<WorktreeSidebar layout={layout} scrollRefs={sidebarScrollRefs} />}
-              />
-              <div
-                className="flex flex-col flex-1 min-w-0 min-h-0 overflow-hidden"
-                data-workspace-shell-content=""
-              >
-                {/* Every page sits under the top bar; window controls and board sheets rely on it. */}
-                {layout.stackedSidebarOpen ? (
-                  <div className="titlebar">{titlebarMainStrip}</div>
-                ) : null}
-                <div className="relative flex flex-1 min-w-0 min-h-0 overflow-hidden">
-                  {/* Match the open sidebar header’s alignment to prevent toggle jitter. */}
-                  {showsFloatingRightSidebarToggle(layout) && (
-                    <div
-                      className="absolute top-0 z-10 flex h-(--app-header-height) items-center"
-                      style={
-                        {
-                          right: 'var(--window-controls-width)',
-                          WebkitAppRegion: 'no-drag'
-                        } as React.CSSProperties
-                      }
-                    >
-                      <RightSidebarToggle />
-                    </div>
-                  )}
-                  <div
-                    ref={pageColumnRef}
-                    data-app-page-column=""
-                    className="flex flex-1 min-w-0 min-h-0 flex-col"
-                  >
-                    {terminalWorkbenchNode}
-                    {renderActivePageNode(true)}
-                  </div>
-                  {floatingToggleNode}
-                </div>
-              </div>
-            </div>
-          </div>
-          {rightSidebarNode}
-        </div>
-      )}
+      <PelagoWorkspaceShell
+        layout={layout}
+        pageColumnRef={pageColumnRef}
+        worktreeSidebar={<WorktreeSidebar layout={layout} scrollRefs={sidebarScrollRefs} />}
+        terminalWorkbench={terminalWorkbenchNode}
+        activePage={activePageNode}
+        floatingToggle={floatingToggleNode}
+        rightSidebar={rightSidebarNode}
+      />
     </RecoverableRenderErrorBoundary>
   )
 }

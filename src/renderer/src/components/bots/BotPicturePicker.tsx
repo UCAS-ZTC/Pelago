@@ -27,7 +27,7 @@ import {
   type GenerateFaceDraft
 } from './AvatarGenerateFace'
 import { BotPictureRowFold } from './BotPictureRowFold'
-import { readAvatarCapability } from './avatar-generation-capability-store'
+import { useAvatarCapability } from './avatar-generation-capability-store'
 import {
   CUSTOM_FACE,
   GENERATE_FACE,
@@ -157,9 +157,9 @@ export function BotPicturePicker({
   })
   const intake = sharedIntake ?? ownIntake
   const outlinePicker = useBotAvatarIntakeHost(rootRef, intake)
-  // Read once, at mount: the face list is final from the first paint. A check still unanswered
-  // at the very first open (just after launch) means no Generate face for that open only.
-  const [withGenerate] = useState(() => (readAvatarCapability()?.length ?? 0) > 0)
+  // Reactive so lazy capability probes reveal the Generate face as soon as the first answer lands.
+  const avatarCapability = useAvatarCapability()
+  const withGenerate = (avatarCapability?.length ?? 0) > 0
   // With Generate, the user's own picture lives in its slot: one tile, never two. An older
   // picture with no image (an emoji) keeps its own face.
   const customInSlot = withGenerate && Boolean(custom?.src) && !custom?.mascot

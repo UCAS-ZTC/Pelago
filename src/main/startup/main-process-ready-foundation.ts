@@ -173,6 +173,8 @@ export async function initializeReadyFoundation(): Promise<void> {
     onboardingAgentSurfaceLaunch: activation.isBackgroundLaunch() ? 'background' : 'interactive',
     initializeHomeWorkspace: !state.isServeMode,
     storageAuthority: state.isServeMode ? 'runtime' : 'desktop',
+    // Stop the idle SQLite write worker after 60s of quiet; it respawns transparently on the next write.
+    writerIdleStopMs: 60_000,
     onPersistenceFailure: reportProfileStateWriteFailure,
     onPersistenceSaveDelayChanged: reportProfileStateSaveDelay
   })
@@ -239,11 +241,7 @@ export async function initializeReadyFoundation(): Promise<void> {
       return
     }
     const { terminalWindowsShell: shell, terminalWindowsPowerShellImplementation: ps } = settings
-    if (app.isPackaged) {
-      void hydration.hydrate(shell, ps)
-    } else {
-      hydration.configure(shell, ps)
-    }
+    void (app.isPackaged ? hydration.hydrate(shell, ps) : hydration.configure(shell, ps))
   }
   if (process.platform === 'win32') {
     const { createWindowsShellPathHydration } =

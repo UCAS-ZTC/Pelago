@@ -9,7 +9,8 @@ const {
   readSync,
   readdirSync,
   realpathSync,
-  rmSync
+  rmSync,
+  writeFileSync
 } = require('node:fs')
 const { basename, dirname, join, resolve } = require('node:path')
 const { createRequire } = require('node:module')
@@ -674,6 +675,45 @@ function prunePackagedBuildOnlyArtifacts(resourcesDir) {
       rmSync(join(serveSimDir, entry), { recursive: true, force: true })
     }
   }
+  // jschardet Node entry requires ./src; browserify dist bundles and workflow scripts are unused in desktop Node.
+  const jschardetDir = join(nodeModulesDir, 'jschardet')
+  if (existsSync(jschardetDir)) {
+    for (const entry of ['dist', '.github', 'scripts']) {
+      rmSync(join(jschardetDir, entry), { recursive: true, force: true })
+    }
+  }
+  // Keep only Pelago's maintained Zod v4 error locales (en, zh-CN, zh-TW) and rewrite barrel exports to stay import-clean.
+  const zodLocalesDir = join(nodeModulesDir, 'zod', 'v4', 'locales')
+  if (existsSync(zodLocalesDir)) {
+    const keepFiles = new Set([
+      'package.json',
+      'en.js',
+      'en.cjs',
+      'zh-CN.js',
+      'zh-CN.cjs',
+      'zh-TW.js',
+      'zh-TW.cjs',
+      'index.js',
+      'index.cjs'
+    ])
+    for (const entry of readdirSync(zodLocalesDir)) {
+      if (!keepFiles.has(entry)) {
+        rmSync(join(zodLocalesDir, entry), { recursive: true, force: true })
+      }
+    }
+    if (existsSync(join(zodLocalesDir, 'index.js'))) {
+      writeFileSync(
+        join(zodLocalesDir, 'index.js'),
+        'export { default as en } from "./en.js";\nexport { default as zhCN } from "./zh-CN.js";\nexport { default as zhTW } from "./zh-TW.js";\n'
+      )
+    }
+    if (existsSync(join(zodLocalesDir, 'index.cjs'))) {
+      writeFileSync(
+        join(zodLocalesDir, 'index.cjs'),
+        '"use strict";\nObject.defineProperty(exports, "__esModule", { value: true });\nexports.en = require("./en.cjs");\nexports.zhCN = require("./zh-CN.cjs");\nexports.zhTW = require("./zh-TW.cjs");\n'
+      )
+    }
+  }
 }
 
 const RELATIVE_MODULE_LOAD_RE = /\b(?:require|import)\(\s*['"](\.[^'"]+)['"]\s*\)/g
@@ -753,13 +793,17 @@ function prunePackagedUnusedSharedFiles(resourcesDir) {
 }
 
 // Fail missing target natives: electron-builder only warns for absent extraResources and could ship host-only installs as foreign slices.
-function assertPackagedNativeVariantsInstalled(electronPlatformName, electronArch) {
+function assertPackagedNativeVariantsInstalled(electronPlatformName, electronArch, options = {}) {
   const architecture = normalizeElectronArchitecture(electronArch)
   const nodeModulesDir = join(projectDir, 'node_modules')
   const isInstalled = (name) => existsSync(join(nodeModulesDir, name, 'package.json'))
   const missing = []
+  const includeTranscribeCpp =
+    options.includeTranscribeCpp ?? process.env.PELAGO_BUNDLE_SPEECH === '1'
 
-  missing.push(...missingTranscribeCppPackages(readPackage, electronPlatformName, architecture))
+  if (includeTranscribeCpp) {
+    missing.push(...missingTranscribeCppPackages(readPackage, electronPlatformName, architecture))
+  }
 
   // Why prefix, not equality: linux variants carry a libc suffix (watcher-linux-x64-glibc),
   // mirroring what prunePackagedParcelWatcher keeps.

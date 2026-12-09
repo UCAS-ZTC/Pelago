@@ -45,6 +45,7 @@ import {
   findTeamPluginBlock,
   getRequiredTeamPlugins
 } from '../../plugins/installation/plugin-team-install-policy'
+import { isPelagoCloudCompatEnabled } from '../cloud-startup/pelago-cloud-compat-gate'
 
 const PLUGIN_AUTO_UPDATE_STARTUP_DELAY_MS = 60_000
 // Why: the official catalog fetch must not compete with first paint; opening the marketplace seeds sooner.
@@ -61,11 +62,14 @@ export async function initializeMainProcessPlugins(core: DesktopCore, store: Sto
   await core.pluginKillListService.initialize()
   const getPluginBlock = (key: string) =>
     core.pluginKillListService?.find(key) ?? findTeamPluginBlock(key)
+  const isCloudMarketplaceEnabled = (): boolean =>
+    store.getSettings().pluginSystemEnabled === true &&
+    isPelagoCloudCompatEnabled(store.getSettings())
   core.pluginInstallStatsService = new PluginInstallStatsService({
     pluginsDataDir,
     // Why packaged only (like the safety list): dev and e2e runs must not reach the network unasked.
     isFetchAllowed: () =>
-      store.getSettings().pluginSystemEnabled === true &&
+      isCloudMarketplaceEnabled() &&
       (app.isPackaged || process.env.ORCA_PLUGIN_INSTALL_STATS === '1')
   })
   core.pluginInstallStatsService.onChanged(() => {
@@ -88,14 +92,17 @@ export async function initializeMainProcessPlugins(core: DesktopCore, store: Sto
   core.ensurePluginMarketplaceServices = ensureMarketplaceServices
   const requestOfficialMarketplaceSeed = (): void => {
     if (
-      store.getSettings().pluginSystemEnabled !== true ||
+      !isCloudMarketplaceEnabled() ||
       core.ensurePluginMarketplaceServices !== ensureMarketplaceServices
     ) {
       return
     }
     void ensureMarketplaceServices()
       .then(({ marketplace }) => {
-        if (core.ensurePluginMarketplaceServices !== ensureMarketplaceServices) {
+        if (
+          !isCloudMarketplaceEnabled() ||
+          core.ensurePluginMarketplaceServices !== ensureMarketplaceServices
+        ) {
           return
         }
         void marketplace
@@ -162,8 +169,7 @@ export async function initializeMainProcessPlugins(core: DesktopCore, store: Sto
     if (!autoUpdateScheduled) {
       return
     }
-    const enabled =
-      store.getSettings().pluginSystemEnabled === true && isPluginAutoUpdateOn(store.getSettings())
+    const enabled = isCloudMarketplaceEnabled() && isPluginAutoUpdateOn(store.getSettings())
     pluginAutoUpdater.sync(enabled, runNow)
   }
   let pluginImageHandler: ((request: Request) => Promise<Response>) | null = null
@@ -194,21 +200,38 @@ export async function initializeMainProcessPlugins(core: DesktopCore, store: Sto
       )
   })
   store.onSettingsChanged((updates) => {
+    const cloudMarketplaceActive = isCloudMarketplaceEnabled()
     if (updates.pluginSystemEnabled === true) {
       requestBundledPluginBootstrap()
+    }
+    if (
+      (updates.pluginSystemEnabled === true || updates.pelagoCloudCompatEnabled === true) &&
+      cloudMarketplaceActive
+    ) {
       requestOfficialMarketplaceSeed()
     }
-    if (app.isPackaged && updates.pluginSystemEnabled === true) {
+    if (
+      app.isPackaged &&
+      (updates.pluginSystemEnabled === true || updates.pelagoCloudCompatEnabled === true) &&
+      cloudMarketplaceActive
+    ) {
       void core.pluginKillListService
         ?.refresh()
         .catch((error) =>
           console.warn('[plugins] failed to refresh plugin safety list; using cached state:', error)
         )
     }
-    if (app.isPackaged && updates.pluginSystemEnabled !== undefined) {
-      core.pluginKillListService?.syncPeriodicRefresh(updates.pluginSystemEnabled === true)
+    if (
+      app.isPackaged &&
+      (updates.pluginSystemEnabled !== undefined || updates.pelagoCloudCompatEnabled !== undefined)
+    ) {
+      core.pluginKillListService?.syncPeriodicRefresh(cloudMarketplaceActive)
     }
-    if (updates.pluginSystemEnabled !== undefined || updates.pluginUpdatePolicy !== undefined) {
+    if (
+      updates.pluginSystemEnabled !== undefined ||
+      updates.pluginUpdatePolicy !== undefined ||
+      updates.pelagoCloudCompatEnabled !== undefined
+    ) {
       syncPluginAutoUpdate(true)
     }
     if ('pluginSystemEnabled' in updates || 'devPluginPaths' in updates) {
@@ -231,10 +254,12 @@ export async function initializeMainProcessPlugins(core: DesktopCore, store: Sto
         installedPlugins: core.pluginService?.getDiscovered().length ?? 0
       })
       // Why delayed: catalog fetches and git checkouts must not compete with startup.
-      setTimeout(() => syncPluginAutoUpdate(true), PLUGIN_AUTO_UPDATE_STARTUP_DELAY_MS).unref?.()
+      if (isCloudMarketplaceEnabled()) {
+        setTimeout(() => syncPluginAutoUpdate(true), PLUGIN_AUTO_UPDATE_STARTUP_DELAY_MS).unref?.()
+      }
     })
     .catch((error) => console.warn('[plugins] failed to initialize plugin service:', error))
-  if (app.isPackaged && store.getSettings().pluginSystemEnabled === true) {
+  if (app.isPackaged && isCloudMarketplaceEnabled()) {
     void core.pluginKillListService
       .refresh()
       .catch((error) =>
@@ -243,12 +268,16 @@ export async function initializeMainProcessPlugins(core: DesktopCore, store: Sto
     core.pluginKillListService.syncPeriodicRefresh(true)
   }
   bindDesktopPluginNotices(pluginService, store)
-  requestBundledPluginBootstrap()
-  setTimeout(() => {
-    if (net.isOnline()) {
-      requestOfficialMarketplaceSeed()
-    }
-  }, PLUGIN_MARKETPLACE_SEED_STARTUP_DELAY_MS).unref?.()
+  if (store.getSettings().pluginSystemEnabled === true) {
+    requestBundledPluginBootstrap()
+  }
+  if (isCloudMarketplaceEnabled()) {
+    setTimeout(() => {
+      if (isCloudMarketplaceEnabled() && net.isOnline()) {
+        requestOfficialMarketplaceSeed()
+      }
+    }, PLUGIN_MARKETPLACE_SEED_STARTUP_DELAY_MS).unref?.()
+  }
   // Filter hook/worktree events server-side by each plugin subscription.
   const forwardAgentStatus = createPluginAgentStatusForwarder(pluginDelegate, pluginService)
   agentHookServer.subscribeEnrichedStatus((enriched) => {

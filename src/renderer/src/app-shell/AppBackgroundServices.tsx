@@ -25,6 +25,16 @@ const AgentListVerdictPublisher = lazy(
 /** Isolate high-churn subscriptions from App rendering; services outlive their consuming surfaces. */
 export function AppBackgroundServices(): React.JSX.Element {
   const workspaceSessionReady = useAppStore((s) => s.workspaceSessionReady)
+  const hasOpenTerminals = useAppStore(
+    (s) =>
+      Object.values(s.unifiedTabsByWorktree).some((tabs) =>
+        tabs.some((tab) => tab.contentType === 'terminal')
+      ) || Object.values(s.tabsByWorktree).some((tabs) => tabs.length > 0)
+  )
+  const isViewingPortsPanel = useAppStore(
+    (s) => s.rightSidebarOpen && s.rightSidebarTab === 'ports'
+  )
+  const portScannerEnabled = workspaceSessionReady && (hasOpenTerminals || isViewingPortsPanel)
   const dashboardPopoutEnabled = useAppStore(
     (s) => s.settings?.experimentalAgentDashboardPopout === true
   )
@@ -37,7 +47,7 @@ export function AppBackgroundServices(): React.JSX.Element {
   return (
     <>
       <NativeChatVisualGuestThemePublisher />
-      <WorkspacePortScanner enabled={workspaceSessionReady} />
+      <WorkspacePortScanner enabled={portScannerEnabled} />
       <ActiveWorkspaceSyncGate />
       {/* Keep permission notices available across app surfaces. */}
       <MacosTccPromptNoticeHost />

@@ -17,7 +17,6 @@ import { TaskPageJiraViewControls } from '@/components/task-page/jira/task-page-
 import { formatRelativeTime } from '../task-page-source-context'
 import { getJiraStatusTone } from '@/components/task-page/jira/listing/task-page-jira-status-tone'
 import JiraIssueWorkspace from '@/components/task-page/jira/issue-workspace/JiraIssueWorkspace'
-import { TaskPageLinearContent } from '../linear/Content'
 import {
   ipcOrRuntimeTargetForHostId,
   runtimeTargetEnvironmentId
@@ -256,7 +255,5 @@ export function TaskPageJiraContent({
         />
       </div>
     )
-  ) : (
-    <TaskPageLinearContent model={model} />
-  )
+  ) : null
 }

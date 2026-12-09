@@ -53,7 +53,6 @@ function buildAndApplyMenu(options: RegisterAppMenuOptions): void {
     onOpenSettings,
     onOpenWorktreePalette,
     onOpenSetupGuide,
-    onOpenFeatureTour,
     onOpenCrashReport,
     onCheckForUpdates,
     onBeforeReload,
@@ -112,11 +111,6 @@ function buildAndApplyMenu(options: RegisterAppMenuOptions): void {
   const settingsItem: Electron.MenuItemConstructorOptions = {
     label: `${translateMain('menu.settings', 'Settings')}${settingsShortcut}`,
     click: () => onOpenSettings()
-  }
-
-  const featureTourItem: Electron.MenuItemConstructorOptions = {
-    label: translateMain('menu.exploreOrca', 'Explore Pelago'),
-    click: (_menuItem, window) => onOpenFeatureTour(window)
   }
 
   const setupGuideItem: Electron.MenuItemConstructorOptions = {
@@ -285,7 +279,6 @@ function buildAndApplyMenu(options: RegisterAppMenuOptions): void {
     submenu: [
       crashReportItem,
       { type: 'separator' },
-      featureTourItem,
       setupGuideItem,
       ...(isMac
         ? []

@@ -12,6 +12,7 @@ import { toast } from 'sonner'
 import { useAppStore } from '../../store/index'
 import { runLeftSidebarToggle } from '../../components/app-rail/app-rail-navigation'
 import { openPluginInstallLink } from '../../store/plugins/navigation/plugin-preview-request'
+import { openPelagoWelcomeWizard } from '../../components/ztc-dashboard/pelago-onboarding-preferences'
 
 function getShortcutPlatform(): NodeJS.Platform {
   if (navigator.userAgent.includes('Mac')) {
@@ -72,7 +73,7 @@ export function registerSettingsAndSidebarIpcBridge(unsubs: (() => void)[]): voi
 
   unsubs.push(
     window.api.ui.onOpenSetupGuide?.(() => {
-      useAppStore.getState().openModal('setup-guide', { telemetrySource: 'help_menu' })
+      openPelagoWelcomeWizard(1)
     }) ?? (() => {})
   )
 
@@ -119,7 +120,7 @@ export function registerSettingsAndSidebarIpcBridge(unsubs: (() => void)[]): voi
 
   unsubs.push(
     window.api.ui.onOpenFeatureTour(() => {
-      useAppStore.getState().openModal('feature-wall', { source: 'help_menu' })
+      openPelagoWelcomeWizard(1)
     })
   )
 

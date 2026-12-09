@@ -1,5 +1,9 @@
 import { CdpWsProxy } from '../../cdp/transport/cdp-ws-proxy'
 import { BrowserError } from '../../browser-error'
+import {
+  AGENT_BROWSER_UNAVAILABLE_MESSAGE,
+  isAgentBrowserExecutableAvailable
+} from '../helper-process/agent-browser-binary'
 import { ORCA_TAB_SESSION_PREFIX } from './agent-browser-session-name'
 import { AgentBrowserBridgeRawProcess } from '../helper-process/agent-browser-bridge-raw-process'
 import type { AgentBrowserCleanupOptions } from './agent-browser-cleanup-options'
@@ -133,6 +137,9 @@ export abstract class AgentBrowserBridgeLifecycle extends AgentBrowserBridgeRawP
           'browser_tab_not_found',
           `Browser page ${browserPageId} is no longer available`
         )
+      }
+      if (!isAgentBrowserExecutableAvailable(this.agentBrowserBin, this.agentBrowserEnv.PATH)) {
+        throw new BrowserError('browser_unavailable', AGENT_BROWSER_UNAVAILABLE_MESSAGE)
       }
 
       // Reset daemon sessions that may retain a CDP port from an earlier Orca process.

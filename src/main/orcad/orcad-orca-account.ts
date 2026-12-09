@@ -11,15 +11,18 @@ import type { BackendServiceCleanup } from '../backend/service-composition'
 import { orcadServedProfileId } from './orcad-served-profile'
 import type * as OrcadConnector from './orcad-connector'
 import { scheduleTeamPolicyRefresh } from '../orca-profiles/cloud-auth/team-policy-refresh'
+import type { Store } from '../persistence/loading-store/store'
+import { isPelagoCloudCompatEnabled } from '../startup/cloud-startup/pelago-cloud-compat-gate'
 
 /** The daemon's relay host and its Orca account, which signs the relay in and out. */
 export async function installOrcadRelayAndAccount(
   runtime: Parameters<typeof installOrcadOrcaAccount>[0],
-  registerCleanup: (cleanup: BackendServiceCleanup) => void
+  registerCleanup: (cleanup: BackendServiceCleanup) => void,
+  store?: Pick<Store, 'getSettings' | 'onSettingsChanged'>
 ): Promise<OrcadRelay> {
   const { createOrcadRelay } = await import('./orcad-relay')
-  const relay = createOrcadRelay(registerCleanup)
-  installOrcadOrcaAccount(runtime, relay, registerCleanup)
+  const relay = createOrcadRelay(registerCleanup, undefined, store)
+  installOrcadOrcaAccount(runtime, relay, registerCleanup, undefined, store)
   return relay
 }
 
@@ -44,7 +47,8 @@ export function installOrcadOrcaAccount(
   relay: Pick<OrcadRelay, 'accountChanged' | 'signOutStarted'>,
   registerCleanup: (cleanup: BackendServiceCleanup) => void,
   /** The profile orcad serves, chosen at startup. */
-  profileId = orcadServedProfileId()
+  profileId = orcadServedProfileId(),
+  store?: Pick<Store, 'getSettings' | 'onSettingsChanged'>
 ): void {
   if (profileId) {
     runtime.serveOrcaProfile(profileId)
@@ -75,8 +79,33 @@ export function installOrcadOrcaAccount(
   })
   const server = new OrcaServerSignIn({ account })
   installOrcaServerSignIn(server)
-  server.startDailyRefresh()
-  registerCleanup(scheduleTeamPolicyRefresh(account))
+  const cloudCompatOn = (): boolean => isPelagoCloudCompatEnabled(store?.getSettings())
+  if (cloudCompatOn()) {
+    server.startDailyRefresh()
+  }
+  const unsubscribeDailyRefresh = store?.onSettingsChanged((updates) => {
+    if ('pelagoCloudCompatEnabled' in updates) {
+      if (cloudCompatOn()) {
+        server.startDailyRefresh()
+      } else {
+        server.stopDailyRefresh()
+      }
+    }
+  })
+  if (unsubscribeDailyRefresh) {
+    registerCleanup(unsubscribeDailyRefresh)
+  }
+  registerCleanup(
+    scheduleTeamPolicyRefresh(account, {
+      isEnabled: cloudCompatOn,
+      subscribeEnabledChanged: (listener) =>
+        store?.onSettingsChanged((updates) => {
+          if ('pelagoCloudCompatEnabled' in updates) {
+            listener()
+          }
+        }) ?? (() => {})
+    })
+  )
   // A rotation saved only in memory would be replayed after restart and end the session family.
   getAppEnvironment().onWillQuit(flushUnsavedCloudSessions)
   registerCleanup(() => installOrcaServerSignIn(null))

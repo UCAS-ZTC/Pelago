@@ -1,40 +1,93 @@
 import { ipcMain, powerMonitor } from 'electron'
 import { join } from 'node:path'
 import type { ConnectorCloud } from '../../connector-cloud/connector-cloud'
-import { installConnectorHost } from '../../connector-cloud/connector-host-install'
+import {
+  installConnectorHost,
+  type ConnectorHost
+} from '../../connector-cloud/connector-host-install'
 import { registerLazyIpcHandleGroup } from '../../ipc/lazy-ipc-handle-group'
 import { browserManager } from '../../browser/guest-lifecycle/manager/browser-manager'
 import { installGoogleSetupHostWatch } from '../../google/google-setup-host-watch'
 import { getProfileUserDataPath } from '../../orca-profiles/profile-storage-paths'
+import { isPelagoCloudCompatEnabled } from './pelago-cloud-compat-gate'
 import { mainProcessState as state } from '../main-process-state'
 
+let activeConnectorHost: ConnectorHost | null = null
+let connectorResumeListenerInstalled = false
+let connectorSettingsUnsubscribe: (() => void) | null = null
+let connectorServeMode = false
+
+function syncConnectorHost(connectOnEnable: boolean): void {
+  const runtime = state.core.runtime
+  const store = state.store
+  if (!runtime || !store) {
+    return
+  }
+  const enabled = isPelagoCloudCompatEnabled(store.getSettings())
+  if (!enabled) {
+    if (activeConnectorHost) {
+      const previous = activeConnectorHost
+      activeConnectorHost = null
+      mainProcessConnectorCloud()?.fence()
+      previous.stop()
+    }
+    return
+  }
+  if (activeConnectorHost) {
+    return
+  }
+  let installed: ConnectorHost | null = null
+  installed = installConnectorHost({
+    runtime,
+    store,
+    userDataPath: getProfileUserDataPath(),
+    kind: connectorServeMode ? 'serve' : 'desktop',
+    isFenced: () =>
+      state.isQuitting ||
+      !isPelagoCloudCompatEnabled(store.getSettings()) ||
+      activeConnectorHost !== installed
+  })
+  activeConnectorHost = installed
+  if (connectOnEnable) {
+    connectMainProcessConnectorCloud()
+  }
+}
+
 /**
- * The desktop's or Electron `orca serve`'s connector, as this process's own Orca account.
- * Created before the window exists, so its sign-in and sign-out hooks always find it.
+ * Registers local setup/avatar IPC handlers immediately and quarantines upstream cloud connector
+ * startup behind opt-in Cloud Compatibility (with live toggle reactivity).
  */
 export function installMainProcessConnectorCloud(serve: boolean): void {
   if (!state.core.runtime || !state.store) {
     return
   }
+  connectorServeMode = serve
   const runtime = state.core.runtime
   const userDataPath = getProfileUserDataPath()
-  const host = installConnectorHost({
-    runtime,
-    store: state.store,
-    userDataPath,
-    kind: serve ? 'serve' : 'desktop',
-    isFenced: () => state.isQuitting
-  })
+  syncConnectorHost(false)
   // `orca serve` runs agents too, with its own offscreen browser or a paired desktop's.
   installGoogleSetupHostWatch(runtime, {
     setStandingDownloadClaim: (resolver) => browserManager.setStandingDownloadClaim(resolver),
     getWorktreeIdForTab: (id) => browserManager.getWorktreeIdForTab(id),
     keyStagingDir: join(userDataPath, 'google-setup-keys')
   })
+  connectorSettingsUnsubscribe?.()
+  connectorSettingsUnsubscribe = state.store.onSettingsChanged((updates) => {
+    if ('pelagoCloudCompatEnabled' in updates) {
+      syncConnectorHost(true)
+    }
+  })
   if (serve) {
     return
   }
-  powerMonitor.on('resume', host.refreshLinearLogins)
+  if (!connectorResumeListenerInstalled) {
+    connectorResumeListenerInstalled = true
+    powerMonitor.on('resume', () => {
+      if (isPelagoCloudCompatEnabled(state.store?.getSettings())) {
+        activeConnectorHost?.refreshLinearLogins()
+      }
+    })
+  }
   const googleSetupChannels = [
     'googleSetup:pickClientFile',
     'googleSetup:saveAppFile',
@@ -82,5 +135,12 @@ export function fenceMainProcessCloudOnQuit(): void {
 
 // Registered with the relay; like it, the first request waits for the persisted proxy.
 export function connectMainProcessConnectorCloud(): void {
-  void state.initialProxyApplicationReady.then(() => mainProcessConnectorCloud()?.connect())
+  if (!isPelagoCloudCompatEnabled(state.store?.getSettings())) {
+    return
+  }
+  void state.initialProxyApplicationReady.then(() => {
+    if (isPelagoCloudCompatEnabled(state.store?.getSettings())) {
+      mainProcessConnectorCloud()?.connect()
+    }
+  })
 }

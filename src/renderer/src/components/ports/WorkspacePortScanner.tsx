@@ -191,7 +191,12 @@ export function WorkspacePortScanner({ enabled = true }: { enabled?: boolean }):
 
   useEffect(() => {
     if (!enabled) {
-      wasEnabledRef.current = false
+      if (wasEnabledRef.current) {
+        wasEnabledRef.current = false
+        portScanDebounceRef.current.clear()
+        lastRefreshStartedAtByKeyRef.current.clear()
+        replaceWorkspacePortScans({}, null)
+      }
       return
     }
     if (!hasWorktrees) {

@@ -277,7 +277,7 @@ describe('ImBridgeCommandRouter & ImBridgeChatRouter', () => {
     })
     expect(parseImModelSpec('deepseek/')).toBeNull()
 
-    const secretVal = 'sk-command-leak-should-be-scrubbed-9999'
+    const secretVal = 'sk-command-leak-should-be-scrubbed-9999' // ztc-privacy-allow
     const chief = makeBot({
       id: 'bot-chief',
       name: 'Chief',
@@ -436,7 +436,7 @@ describe('ImBridgeCommandRouter & ImBridgeChatRouter', () => {
     } = { emit: null }
     const sentBodies: Record<string, unknown>[] = []
     const delivered: { text: string; botName: string }[] = []
-    const fakeSecret = 'sk-pelago-super-secret-value-123456'
+    const fakeSecret = 'sk-pelago-super-secret-value-123456' // ztc-privacy-allow
     let failJournalReadOnce = true
 
     const mockHost: ImChatRouterHost = {

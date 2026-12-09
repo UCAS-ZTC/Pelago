@@ -1,14 +1,20 @@
+import { Suspense } from 'react'
+import { lazyWithRetry as lazy } from '@/app-shell/startup/lazy-with-retry'
 import { BrowserPane } from '../browser/BrowserPane'
 import { FloatingWorkspacePane } from '../floating-workspaces/FloatingWorkspacePane'
 import { isFloatingWorkspaceInSettings } from '../../../../../shared/settings/floating-workspace-cohort'
 import { MobileEmulatorSettingsPane } from '../mobile/emulator/MobileEmulatorSettingsPane'
 import { QuickCommandsPane } from '../quick-commands/QuickCommandsPane'
-import { TerminalPane } from '../terminal/TerminalPane'
 import { SettingsSection } from '../section-layout/SettingsSection'
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
 import type { SettingsRenderContext } from './settings-render-context'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
+
+// Keep the ~890 KB TerminalPane (themes/fonts/preview) isolated from Browser and Quick Commands settings.
+const TerminalPane = lazy(() =>
+  import('../terminal/TerminalPane').then((module) => ({ default: module.TerminalPane }))
+)
 
 export function renderTerminalSettingsSection(
   context: SettingsRenderContext,
@@ -26,19 +32,21 @@ export function renderTerminalSettingsSection(
       searchEntries={navigation.getSectionSearchEntries('terminal')}
     >
       {view.isSectionMounted('terminal') ? (
-        <TerminalPane
-          hostScope={model.settingsHostScope}
-          settings={model.settings}
-          updateSettings={model.updateSettings}
-          scrollbackMode={model.scrollbackMode}
-          setScrollbackMode={model.setScrollbackMode}
-          wslAvailable={terminal.windowsTerminalCapabilities.wslAvailable}
-          wslDistros={terminal.windowsTerminalCapabilities.wslDistros}
-          wslCapabilitiesLoading={terminal.windowsTerminalCapabilities.isLoading}
-          pwshAvailable={terminal.windowsTerminalCapabilities.pwshAvailable}
-          gitBashAvailable={terminal.windowsTerminalCapabilities.gitBashAvailable}
-          isWindowsTerminalHost={terminal.isWindowsTerminalHost}
-        />
+        <Suspense fallback={null}>
+          <TerminalPane
+            hostScope={model.settingsHostScope}
+            settings={model.settings}
+            updateSettings={model.updateSettings}
+            scrollbackMode={model.scrollbackMode}
+            setScrollbackMode={model.setScrollbackMode}
+            wslAvailable={terminal.windowsTerminalCapabilities.wslAvailable}
+            wslDistros={terminal.windowsTerminalCapabilities.wslDistros}
+            wslCapabilitiesLoading={terminal.windowsTerminalCapabilities.isLoading}
+            pwshAvailable={terminal.windowsTerminalCapabilities.pwshAvailable}
+            gitBashAvailable={terminal.windowsTerminalCapabilities.gitBashAvailable}
+            isWindowsTerminalHost={terminal.isWindowsTerminalHost}
+          />
+        </Suspense>
       ) : null}
     </SettingsSection>
   )

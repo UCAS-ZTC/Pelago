@@ -90,6 +90,7 @@ export function installConnectorHost({
     runForEvent: (automationId, event, gate) =>
       runtime.runAutomationForEvent(automationId, event, gate)
   })
+  const stops: (() => void)[] = []
   runtime.setConnectorCloud(
     createConnectorCloud({
       runtime,
@@ -98,40 +99,46 @@ export function installConnectorHost({
       kind,
       isFenced,
       gitHubInstallations,
-      webhooks
+      webhooks,
+      registerStop: (stop) => stops.push(stop)
     })
   )
-  const stops: (() => void)[] = []
   // Only a host with Orca Cloud makes webhooks, as it alone hosts the connector.
   const connector = runtime.getConnectorCloud()
   if (connector) {
     runtime.setWebhooks(webhooks)
     const composio = installComposioUpkeep(runtime, webhooks)
     stops.push(
+      () => connector.stop(),
+      () => runtime.setConnectorCloud(null),
+      () => runtime.setWebhooks(null),
       () => webhooks.stop(),
       () => composio.stop(),
       onTeamFeatureBlockChanged(ORCA_CLOUD_TEAM_POLICY_FLAGS.bots, () => {
         connector.helloInputsChanged()
         runtime.notifyBotsChanged({ kinds: ['settings', 'bot'] })
-      })
+      }),
+      runtime.onClientEvent(
+        (event) => {
+          if (event.type === 'automationsChanged' || event.type === 'reposChanged') {
+            webhooks.changed()
+          }
+          // A deleted bot, hook or automation leaves Composio triggers to remove.
+          if (event.type === 'automationsChanged') {
+            composio.soon()
+          }
+        },
+        { consumesTerminalSideEffects: false }
+      ),
+      runtime.onBotsWritten(() => webhooks.botsWritten())
     )
-    runtime.onClientEvent(
-      (event) => {
-        if (event.type === 'automationsChanged' || event.type === 'reposChanged') {
-          webhooks.changed()
-        }
-        // A deleted bot, hook or automation leaves Composio triggers to remove.
-        if (event.type === 'automationsChanged') {
-          composio.soon()
-        }
-      },
-      { consumesTerminalSideEffects: false }
-    )
-    runtime.onBotsWritten(() => webhooks.botsWritten())
     void webhooks.start()
   }
   // Once the account's orgs are known, people saved before orgs had rows go in each of them.
   gitHubInstallations.onChange(() => {
+    if (isFenced()) {
+      return
+    }
     const ids = gitHubInstallations.ids()
     for (const bot of store.getBots()) {
       if (withGitHubMembersTagged(bot, ids) !== bot) {
@@ -145,8 +152,11 @@ export function installConnectorHost({
     bots: runtime.bots,
     cloud: () => runtime.getConnectorCloud()
   })
-  runtime.onBotsWritten(() => avatars.changed())
-  stops.push(runtime.bots.slackIcons.onStored((botId) => avatars.iconStored(botId)))
+  stops.push(
+    () => avatars.stop(),
+    runtime.onBotsWritten(() => avatars.changed()),
+    runtime.bots.slackIcons.onStored((botId) => avatars.iconStored(botId))
+  )
   // Turning bots on or off runs a pass of the pictures.
   stops.push(
     store.onSettingsChanged((updates) => {
@@ -176,14 +186,26 @@ export function installConnectorHost({
   })
   runtime.botAccessWatch = accessWatch
   runtime.connectorGitHubInstallations = gitHubInstallations
-  stops.push(accessWatch.start())
+  stops.push(accessWatch.start(), () => {
+    if (runtime.botAccessWatch === accessWatch) {
+      runtime.botAccessWatch = null
+    }
+    if (runtime.connectorGitHubInstallations === gitHubInstallations) {
+      runtime.connectorGitHubInstallations = null
+    }
+  })
   // Connect Linear's login lasts a day: refresh it after startup's rush, and on wake where the host says.
   const refreshLinearLogins = () => {
+    if (isFenced()) {
+      return
+    }
     void import('../linear/accounts/linear-login-refresh')
       .then(({ refreshDueLinearLogins }) => refreshDueLinearLogins())
       .catch((error: unknown) => console.warn('[linear] login refresh failed', error))
   }
-  setTimeout(refreshLinearLogins, LINEAR_LOGIN_REFRESH_DELAY_MS).unref?.()
+  const linearRefreshTimer = setTimeout(refreshLinearLogins, LINEAR_LOGIN_REFRESH_DELAY_MS)
+  linearRefreshTimer.unref?.()
+  stops.push(() => clearTimeout(linearRefreshTimer))
   return {
     gitHubInstallations,
     refreshLinearLogins,

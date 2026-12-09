@@ -5,6 +5,7 @@ export function deriveNeededSectionIds(args: {
   mountedSectionIds: Set<string>
   activeSectionId: string | null
   pendingSectionId: string | null
+  protectedSectionIds?: Iterable<string>
   query: string
   visibleSectionIds: Set<string>
 }): Set<string> {
@@ -25,6 +26,11 @@ export function deriveNeededSectionIds(args: {
   }
   if (args.pendingSectionId) {
     next.add(args.pendingSectionId)
+  }
+  if (args.protectedSectionIds) {
+    for (const sectionId of args.protectedSectionIds) {
+      next.add(sectionId)
+    }
   }
   return next
 }

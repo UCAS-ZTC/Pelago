@@ -1,6 +1,9 @@
 import { readBrowserTabLiveRowFields } from '../browser/guest-lifecycle/manager/browser-tab-live-row-fields'
 import { ORCA_LAYOUT_OWNER_IS_MAIN } from '../../shared/workspace-layout/layout-owner-switch'
 import { app, nativeTheme, shell, webContents } from 'electron'
+import { existsSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
 import { performance } from 'node:perf_hooks'
 import { initializeSharedCodexServerRollout } from '../codex/app-server/shared-servers/codex-shared-server-rollout'
 import type { AgentBrowserBridge } from '../browser/agent-browser/agent-browser-bridge'
@@ -12,6 +15,7 @@ import {
   readLiveProcessMetricDetails,
   startPreGoneCrashSampling
 } from '../crash-reporting/process-exits/process-gone-diagnostics'
+import { startPreGoneSystemMemorySampling } from '../crash-reporting/memory/pre-gone-host-memory'
 import {
   setMainMemorySpikeCounts,
   setMainMemorySpikeProcessMetrics
@@ -55,8 +59,17 @@ function startProcessCrashObservers(): void {
     terminals: registeredPtyCount()
   }))
   setMainMemorySpikeProcessMetrics(readLiveProcessMetricDetails)
-  // Sample live processes: gone-time metrics omit dead children and already-released memory.
-  startPreGoneCrashSampling()
+  // Always keep lightweight os.freemem() pressure sampling active for urgent browser OOM discard;
+  // gate heavy app.getAppMetrics() child-process enumeration behind diagnostics/E2E.
+  if (
+    process.env.PELAGO_DIAGNOSTICS === '1' ||
+    state.startupDiagnosticsEnabled ||
+    Boolean(process.env.ORCA_E2E_USER_DATA_DIR)
+  ) {
+    startPreGoneCrashSampling()
+  } else {
+    startPreGoneSystemMemorySampling()
+  }
   app.on('child-process-gone', (_event, details) => {
     recordProcessGoneCrash('child', details.type, details.reason, details.exitCode ?? null, {
       name: details.name,
@@ -117,20 +130,40 @@ function startThemeAndSpeech(store: Store, fallbackMs: number): void {
     startWarmupOnce()
   }, fallbackMs)
   runAfterFirstWindowShown(() => {
-    void import('../claude/theme-sync/claude-code-theme-sync-schedule')
-      .then(({ startClaudeCodeThemeSync }) => {
-        startClaudeCodeThemeSync({
-          getSettings: () => store.getSettings(),
-          onSettingsChanged: (listener) => store.onSettingsChanged(listener),
-          systemPrefersDark: () => nativeTheme.shouldUseDarkColors,
-          onSystemThemeChanged: (listener) => nativeTheme.on('updated', listener),
-          onAppFocused: (listener) => app.on('browser-window-focus', listener),
-          userDataPath: app.getPath('userData')
+    let claudeThemeSyncStarted = false
+    const startClaudeThemeSyncOnce = (): void => {
+      if (claudeThemeSyncStarted) {
+        return
+      }
+      const needsSync =
+        store.getSettings().claudeCodeThemeSync === true ||
+        existsSync(join(homedir(), '.orca', 'claude-theme-sync.json'))
+      if (!needsSync) {
+        return
+      }
+      claudeThemeSyncStarted = true
+      void import('../claude/theme-sync/claude-code-theme-sync-schedule')
+        .then(({ startClaudeCodeThemeSync }) => {
+          startClaudeCodeThemeSync({
+            getSettings: () => store.getSettings(),
+            onSettingsChanged: (listener) => store.onSettingsChanged(listener),
+            systemPrefersDark: () => nativeTheme.shouldUseDarkColors,
+            onSystemThemeChanged: (listener) => nativeTheme.on('updated', listener),
+            onAppFocused: (listener) => app.on('browser-window-focus', listener),
+            userDataPath: app.getPath('userData')
+          })
         })
-      })
-      .catch((error: unknown) =>
-        console.warn('[claude] Could not load Claude Code theme sync:', error)
-      )
+        .catch((error: unknown) => {
+          claudeThemeSyncStarted = false
+          console.warn('[claude] Could not load Claude Code theme sync:', error)
+        })
+    }
+    store.onSettingsChanged((updates) => {
+      if ('claudeCodeThemeSync' in updates) {
+        startClaudeThemeSyncOnce()
+      }
+    })
+    startClaudeThemeSyncOnce()
   }, fallbackMs)
   nativeTheme.themeSource = store.getSettings().theme ?? 'system'
 }

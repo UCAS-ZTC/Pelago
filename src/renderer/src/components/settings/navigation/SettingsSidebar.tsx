@@ -12,17 +12,10 @@ import { cn } from '@/lib/class-names'
 import { RepoIconGlyph } from '../../repo/repo-icon'
 import { RepoForkIndicator } from '../../repo/repo-fork-indicator'
 import { Button } from '../../ui/button'
-import { useSettingsSetupGuideProgress } from '../setup-guide/settings-setup-guide-progress'
-import { SettingsSetupGuideNavRow } from './SettingsSetupGuideNavRow'
-import {
-  setPelagoSettingsChecklistDismissed,
-  usePelagoOnboardingPreferences
-} from '../../ztc-dashboard/pelago-onboarding-preferences'
 
 import { useTranslate } from '@/i18n/use-translate'
-import { usePelagoExperienceMode } from '@/app-shell/appearance/pelago-experience-mode-store'
+import { usePelagoWorkspaceTier } from '@/app-shell/appearance/pelago-experience-mode-store'
 import { resolveLeftSidebarStyleVariables } from '@/app-shell/appearance/left-sidebar-appearance'
-import { usePelagoShellVariant } from '@/pelago-shell/pelago-shell-preferences'
 import { useAppStore } from '@/store/index'
 import { BotAvatar } from '../../bots/BotAvatar'
 import type { Bot } from '../../../../../shared/bot-types'
@@ -181,24 +174,21 @@ export function SettingsSidebar({
       }
     }
   }
-  const experienceMode = usePelagoExperienceMode()
-  const shellVariant = usePelagoShellVariant()
+  const workspaceTier = usePelagoWorkspaceTier()
+  const cloudCompatEnabled = settings?.pelagoCloudCompatEnabled === true
   const [advancedOverride, setAdvancedOverride] = useState<boolean | null>(null)
-  const showAdvancedSections =
-    advancedOverride ?? (experienceMode === 'pro' || shellVariant === 'classic-rail')
+  const showAdvancedSections = advancedOverride ?? workspaceTier === 'pro'
   const { visibleGroups, hiddenSecondaryCount } = useMemo(
-    () => filterPelagoSettingsSidebarGroups(generalGroups, activeSectionId, showAdvancedSections),
-    [activeSectionId, generalGroups, showAdvancedSections]
+    () =>
+      filterPelagoSettingsSidebarGroups(
+        generalGroups,
+        activeSectionId,
+        showAdvancedSections,
+        cloudCompatEnabled
+      ),
+    [activeSectionId, cloudCompatEnabled, generalGroups, showAdvancedSections]
   )
-  const setupGuideProgress = useSettingsSetupGuideProgress(true)
-  const { settingsChecklistDismissed } = usePelagoOnboardingPreferences()
   const leftSidebarStyle = useMemo(() => resolveLeftSidebarStyleVariables(settings), [settings])
-  const setupActive = activeSectionId === 'setup-guide'
-  // Dismissing only hides the pinned top row; the setup-guide pane remains reachable via Settings search.
-  const showSetupGuideTopRow =
-    setupGuideProgress.ready &&
-    setupGuideProgress.doneCount < setupGuideProgress.total &&
-    (!settingsChecklistDismissed || setupActive)
   useEffect(() => {
     if (isSearching) {
       return
@@ -208,10 +198,10 @@ export function SettingsSidebar({
       scrollActiveSettingsNavItemIntoView(navScrollRef.current)
     )
     return () => cancelAnimationFrame(frameId)
-  }, [activeSectionId, isSearching, showSetupGuideTopRow, repoSections.length])
+  }, [activeSectionId, isSearching, repoSections.length])
   const navItemClassName = (isActive: boolean): string =>
     cn(
-      'flex w-full items-center gap-2 rounded-lg px-3 py-1.5 text-left text-[13px] outline-none transition-colors duration-150 focus-visible:ring-[3px] focus-visible:ring-worktree-sidebar-ring/50',
+      'flex w-full items-center gap-2 rounded-lg px-3 py-1.5 text-left text-[13px] outline-none transition-colors duration-150 focus-visible:ring-[3px] focus-visible:ring-worktree-sidebar-ring/50 motion-reduce:transition-none',
       isActive
         ? 'bg-worktree-sidebar-accent font-medium text-worktree-sidebar-accent-foreground ring-1 ring-worktree-sidebar-ring/25'
         : 'text-worktree-sidebar-foreground/75 hover:bg-worktree-sidebar-accent/60 hover:text-worktree-sidebar-foreground'
@@ -238,12 +228,7 @@ export function SettingsSidebar({
     >
       {/* Same 48px height as SettingsHeader so both bottom borders meet in one line. */}
       <div className="box-border flex h-12 shrink-0 items-center border-b border-worktree-sidebar-divider px-3">
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={onBack}
-          className="w-full justify-start gap-2 text-[13px] text-muted-foreground"
-        >
+        <Button variant="ghost-muted" size="sm" onClick={onBack} className="w-full justify-start">
           <ArrowLeft className="size-4" />
           {t('auto.components.settings.SettingsSidebar.60f8a673a7', 'Back to app')}
         </Button>
@@ -275,23 +260,6 @@ export function SettingsSidebar({
           pending={deferredSearchQuery !== searchQuery}
           onSelect={pickResult}
         />
-      ) : null}
-
-      {!isSearching && showSetupGuideTopRow ? (
-        <div className="border-b border-worktree-sidebar-divider px-3 py-3">
-          <SettingsSetupGuideNavRow
-            progress={setupGuideProgress}
-            setupActive={setupActive}
-            onSelect={() => onSelectSection('setup-guide')}
-            onDismiss={() => {
-              const fallbackTarget =
-                navScrollRef.current?.querySelector<HTMLButtonElement>('button:not(:disabled)') ??
-                searchInputRef?.current
-              fallbackTarget?.focus({ preventScroll: true })
-              setPelagoSettingsChecklistDismissed(true)
-            }}
-          />
-        </div>
       ) : null}
 
       {/* Not rendered while searching so typing never re-renders every project row. */}

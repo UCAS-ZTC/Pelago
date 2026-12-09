@@ -9,10 +9,7 @@ import {
   setPelagoStatusBarStyle,
   type PelagoStatusBarStyle
 } from '@/pelago-shell/pelago-atelier-preferences'
-import {
-  setPelagoShellVariant,
-  setPelagoStatusBarMode
-} from '@/pelago-shell/pelago-shell-preferences'
+import { setPelagoStatusBarMode } from '@/pelago-shell/pelago-shell-preferences'
 import { useAppStore } from '@/store/index'
 import type { CmdJQuickAction } from './quick-actions'
 
@@ -32,7 +29,6 @@ function quotaStyleAction(
     isAvailable: () => ({ available: true }),
     run: async () => {
       setPelagoStatusBarStyle(style)
-      setPelagoShellVariant('company-desk')
       if (getPelagoExperienceMode() !== 'simple') {
         setPelagoExperienceMode('simple')
       }

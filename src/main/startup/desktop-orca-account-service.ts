@@ -5,6 +5,7 @@ import { mainProcessState as state } from './main-process-state'
 import { redeclarePairedDesktopAccounts } from '../ipc/runtime-environments/connections/runtime-environment-request-connections'
 import { broadcastOrcaProfileAuthStatusChanged } from '../ipc/profiles/orca-profile-auth-status-broadcast'
 import { scheduleTeamPolicyRefresh } from '../orca-profiles/cloud-auth/team-policy-refresh'
+import { isPelagoCloudCompatEnabled } from './cloud-startup/pelago-cloud-compat-gate'
 
 export function createDesktopOrcaAccountService(
   openBrowser: (url: string) => Promise<void>
@@ -36,6 +37,14 @@ export function createDesktopOrcaAccountService(
     }
   })
   state.core.stopTeamPolicyRefresh?.()
-  state.core.stopTeamPolicyRefresh = scheduleTeamPolicyRefresh(account)
+  state.core.stopTeamPolicyRefresh = scheduleTeamPolicyRefresh(account, {
+    isEnabled: () => isPelagoCloudCompatEnabled(state.store?.getSettings()),
+    subscribeEnabledChanged: (listener) =>
+      state.store?.onSettingsChanged((updates) => {
+        if ('pelagoCloudCompatEnabled' in updates) {
+          listener()
+        }
+      }) ?? (() => {})
+  })
   return account
 }

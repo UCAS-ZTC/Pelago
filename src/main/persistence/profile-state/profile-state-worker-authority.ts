@@ -2,6 +2,9 @@ import type {
   AsyncProfileStateAuthority,
   ProfileStateMaintenance
 } from '../loading-store/profile-writing/profile-state-authority'
+type WriteArgs<K extends keyof AsyncProfileStateAuthority> = Parameters<
+  Extract<AsyncProfileStateAuthority[K], (...args: never[]) => unknown>
+>
 import { ProfileStateBackupRotation } from './backup/profile-state-backup-rotation'
 import { runProfileStateBackupWorker } from './backup/profile-state-backup-worker'
 import { quarantineProfileStateDatabase } from './recovery/profile-state-database-quarantine'
@@ -15,10 +18,7 @@ import {
   closeIndeterminateProfileStateWriter,
   createProfileStateWriter
 } from './writer/profile-state-writer-failure-recovery'
-import {
-  closeIdleProfileStateWriter,
-  ProfileStateIdleWriterStop
-} from './writer/profile-state-idle-writer-stop'
+import { ProfileStateIdleWriterStop } from './writer/profile-state-idle-writer-stop'
 import {
   ProfileStateWriterReopenPolicy,
   reportTerminalReopenFailure
@@ -70,12 +70,15 @@ export class ProfileStateWorkerAuthority implements AsyncProfileStateAuthority {
   }
 
   assertWritable(): void {
-    if (this.writer) {
-      this.writer.assertWritable()
-    } else if (this.stoppedFailure) {
+    if (this.stoppedFailure) {
       throw this.stoppedFailure
-    } else if (this.closing) {
+    }
+    if (this.closing) {
       throw closedProfileStateWriterError()
+    }
+    // During an intentional idle stop (`this.stopping`), `run()` awaits `reopen()` transparently.
+    if (this.writer && !this.stopping) {
+      this.writer.assertWritable()
     }
   }
 
@@ -87,44 +90,36 @@ export class ProfileStateWorkerAuthority implements AsyncProfileStateAuthority {
       'Profile state writer was aborted',
       'known-failure'
     )
-    if (this.stopping) {
-      await this.stopping
-    }
-    if (this.writer) {
-      return this.writer.abort()
-    }
+    await this.stopping
+    await this.writer?.abort()
   }
 
   assertCurrentRevision(): Promise<void> {
-    return this.run((writer) => writer.assertCurrentRevision()).then(() => {})
+    return this.runVoid((writer) => writer.assertCurrentRevision())
   }
 
-  writeSerializedDomains(
-    ...args: Parameters<AsyncProfileStateAuthority['writeSerializedDomains']>
-  ): Promise<void> {
-    return this.run((writer) => writer.writeSerializedDomains(...args)).then(() => {})
+  writeSerializedDomains(...args: WriteArgs<'writeSerializedDomains'>): Promise<void> {
+    return this.runVoid((writer) => writer.writeSerializedDomains(...args))
   }
 
   writeSerializedAutomationRuns(
-    ...args: Parameters<AsyncProfileStateAuthority['writeSerializedAutomationRuns']>
+    ...args: WriteArgs<'writeSerializedAutomationRuns'>
   ): Promise<void> {
-    return this.run((writer) => writer.writeSerializedAutomationRuns(...args)).then(() => {})
+    return this.runVoid((writer) => writer.writeSerializedAutomationRuns(...args))
   }
 
-  writeAutomationRunsPatch(
-    ...args: Parameters<AsyncProfileStateAuthority['writeAutomationRunsPatch']>
-  ): Promise<void> {
-    return this.run((writer) => writer.writeAutomationRunsPatch(...args)).then(() => {})
+  writeAutomationRunsPatch(...args: WriteArgs<'writeAutomationRunsPatch'>): Promise<void> {
+    return this.runVoid((writer) => writer.writeAutomationRunsPatch(...args))
   }
 
   writeCompleteSerializedDomains(
-    ...args: Parameters<AsyncProfileStateAuthority['writeCompleteSerializedDomains']>
+    ...args: WriteArgs<'writeCompleteSerializedDomains'>
   ): Promise<void> {
-    return this.run((writer) => writer.writeCompleteSerializedDomains(...args)).then(() => {})
+    return this.runVoid((writer) => writer.writeCompleteSerializedDomains(...args))
   }
 
   writeSerializedState(payload: Buffer): Promise<void> {
-    return this.run((writer) => writer.writeSerializedState(payload)).then(() => {})
+    return this.runVoid((writer) => writer.writeSerializedState(payload))
   }
 
   writeJsonExport(targetPath: string): Promise<number> {
@@ -222,6 +217,12 @@ export class ProfileStateWorkerAuthority implements AsyncProfileStateAuthority {
     )
   }
 
+  private runVoid(
+    command: (writer: ProfileStateWriteWorkerClient) => Promise<unknown>
+  ): Promise<void> {
+    return this.run(command).then(() => {})
+  }
+
   private run<T>(command: (writer: ProfileStateWriteWorkerClient) => Promise<T>): Promise<T> {
     this.idleStop.cancel()
     this.inFlight += 1
@@ -282,7 +283,8 @@ export class ProfileStateWorkerAuthority implements AsyncProfileStateAuthority {
       initialization,
       this.options,
       reportInitializationFailure,
-      (writer, error) => this.handleIndeterminateWriterFailure(writer, error)
+      (writer, error) => this.handleIndeterminateWriterFailure(writer, error),
+      (writer) => this.idleStop.isStoppingWriter(writer)
     )
   }
 
@@ -310,7 +312,7 @@ export class ProfileStateWorkerAuthority implements AsyncProfileStateAuthority {
   }
 
   private stopIdleWriter(writer: ProfileStateWriteWorkerClient): void {
-    const stopping = closeIdleProfileStateWriter(
+    const stopping = this.idleStop.beginStop(
       writer,
       () => this.writer === writer && !this.closing && this.inFlight === 0 && !this.stopping,
       (revision) => {

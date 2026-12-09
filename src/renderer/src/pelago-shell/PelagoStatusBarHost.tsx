@@ -1,16 +1,15 @@
 // Conditional host and single-source visibility hook for Pelago's configurable bottom Model Quota bar.
 import { Suspense } from 'react'
-import { usePelagoExperienceMode } from '@/app-shell/appearance/pelago-experience-mode-store'
+import {
+  usePelagoExperienceMode,
+  usePelagoWorkspaceTier
+} from '@/app-shell/appearance/pelago-experience-mode-store'
 import { OverlayBoundary } from '@/app-shell/root-surfaces/app-root-surface-boundaries'
 import { useActiveTeamChatHostId } from '@/components/pelago-org/PelagoTeamChatSidebarSlot'
 import { useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store/index'
 import { usePelagoStatusBarStyle } from './pelago-atelier-preferences'
-import {
-  shouldRenderPelagoStatusBar,
-  usePelagoShellVariant,
-  usePelagoStatusBarMode
-} from './pelago-shell-preferences'
+import { shouldRenderPelagoStatusBar, usePelagoStatusBarMode } from './pelago-shell-preferences'
 
 export function usePelagoStatusBarRendered(): boolean {
   const storeVisible = useAppStore((s) => s.statusBarVisible)
@@ -33,17 +32,16 @@ export function PelagoStatusBarHost({
 }): React.JSX.Element | null {
   const t = useTranslate()
   const rendered = usePelagoStatusBarRendered()
-  const shellVariant = usePelagoShellVariant()
-  const experienceMode = usePelagoExperienceMode()
+  const workspaceTier = usePelagoWorkspaceTier()
   const style = usePelagoStatusBarStyle()
 
   if (!rendered) {
     return null
   }
 
-  const isCompanySimple = shellVariant === 'company-desk' && experienceMode === 'simple'
+  const isCompanyLean = workspaceTier === 'simple'
   const fallback =
-    isCompanySimple && style === 'floating' ? null : isCompanySimple && style === 'dock' ? (
+    isCompanyLean && style === 'floating' ? null : isCompanyLean && style === 'dock' ? (
       <div className="h-[34px] min-h-[34px] shrink-0 bg-sidebar" />
     ) : (
       <div className="h-6 min-h-[24px] shrink-0 border-t border-border bg-[var(--bg-titlebar,var(--card))]" />

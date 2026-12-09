@@ -1,68 +1,56 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { i18n, setRendererUiLanguage } from '@/i18n/i18n'
+import { i18n, setRendererPluginLanguagePacks, setRendererUiLanguage } from '@/i18n/i18n'
 import { scoreSettingsSearch } from '../search/settings-search'
 import { getChatBehaviorEntriesByKey } from './chat-behavior-search'
 
 const QUERIES = ['промпт', 'следующий промпт', 'следующий запрос', 'next prompt']
+const ZH_QUERIES = ['提示', 'next prompt']
+const RU_PLUGIN_PACK_ID = 'plugin:test.russian/ru' as const
 
-// Declared first: runs before the pinned-glossary block below mutates the Russian bundle.
-describe('Suggested prompts settings search with the shipped Russian catalog', () => {
+describe('Suggested prompts settings search with bundled Chinese catalog and aliases', () => {
   beforeAll(async () => {
-    await setRendererUiLanguage('ru')
+    await setRendererUiLanguage('zh')
   })
 
   afterAll(async () => {
     await setRendererUiLanguage('en')
   })
 
-  it.each(QUERIES)('finds the setting for %s', (query) => {
+  it.each([...QUERIES, ...ZH_QUERIES])('finds the setting for %s', (query) => {
     const entry = getChatBehaviorEntriesByKey().promptSuggestions
     expect(scoreSettingsSearch(query, entry, { firstEntryIsPane: false })).toBeGreaterThan(0)
   })
 })
 
-describe('Suggested prompts settings search with the «запрос» glossary wording', () => {
-  const NATIVE_CHAT_KEYS = ['promptSuggestionsTitle', 'promptSuggestionsSearchNext'] as const
-  const originals: Record<string, unknown> = {}
-
+describe('Suggested prompts settings search with a Russian plugin language pack', () => {
   beforeAll(async () => {
-    await setRendererUiLanguage('ru')
-    for (const key of NATIVE_CHAT_KEYS) {
-      originals[key] = i18n.getResource(
-        'ru',
-        'translation',
-        `components.settings.nativeChat.${key}`
-      )
-    }
-    // Pin the glossary wording («запрос») so the legacy «промпт» wording only matches via aliases.
-    i18n.addResourceBundle(
-      'ru',
-      'translation',
+    setRendererPluginLanguagePacks([
       {
-        components: {
-          settings: {
-            nativeChat: {
-              promptSuggestionsTitle: 'Предлагаемые запросы',
-              promptSuggestionsSearchNext: 'следующий запрос'
+        id: RU_PLUGIN_PACK_ID,
+        pluginKey: 'test.russian',
+        locale: 'ru',
+        displayName: 'Русский',
+        resourceLanguage: 'ru-x-test',
+        coverage: 100,
+        catalog: {
+          components: {
+            settings: {
+              nativeChat: {
+                promptSuggestionsTitle: 'Предлагаемые запросы',
+                promptSuggestionsSearchNext: 'следующий запрос'
+              }
             }
           }
         }
-      },
-      true,
-      true
-    )
+      }
+    ])
+    await setRendererUiLanguage(RU_PLUGIN_PACK_ID)
   })
 
   afterAll(async () => {
-    // Restore the shipped strings so test order cannot leak the pinned wording.
-    i18n.addResourceBundle(
-      'ru',
-      'translation',
-      { components: { settings: { nativeChat: originals } } },
-      true,
-      true
-    )
+    setRendererPluginLanguagePacks([])
     await setRendererUiLanguage('en')
+    expect(i18n.language).toBe('en')
   })
 
   it.each(QUERIES)('finds the setting for %s', (query) => {

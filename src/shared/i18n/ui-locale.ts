@@ -15,6 +15,14 @@ export const SUPPORTED_UI_LOCALES = [
 ] as const
 export type SupportedUiLocale = (typeof SUPPORTED_UI_LOCALES)[number]
 
+// Desktop ships Pelago's three actively maintained built-in languages; other languages remain supported via plugin language packs.
+export const PELAGO_BUNDLED_UI_LOCALES = ['en', 'zh', 'zh-Hant'] as const
+export type PelagoBundledUiLocale = (typeof PELAGO_BUNDLED_UI_LOCALES)[number]
+
+export function isPelagoBundledUiLocale(locale: string): locale is PelagoBundledUiLocale {
+  return PELAGO_BUNDLED_UI_LOCALES.some((candidate) => candidate === locale)
+}
+
 export const DEFAULT_UI_LOCALE: SupportedUiLocale = 'en'
 
 export type UiLanguageDetection = {
@@ -93,6 +101,22 @@ export function detectUiLanguage(
   }
 }
 
+/** Desktop OS detection matched only against Pelago's bundled built-in locales so community pack offers fire for others. */
+export function detectBundledUiLanguage(
+  preferences: readonly string[],
+  source: UiLanguageDetection['source']
+): UiLanguageDetection {
+  const detected = detectUiLanguage(preferences, source)
+  if (detected.status === 'supported' && !isPelagoBundledUiLocale(detected.locale)) {
+    return {
+      ...detected,
+      status: 'unsupported',
+      locale: DEFAULT_UI_LOCALE
+    }
+  }
+  return detected
+}
+
 export function normalizeSupportedUiLocale(locale: string | undefined): SupportedUiLocale {
   return detectUiLanguage(locale ? [locale] : [], 'browser').locale
 }
@@ -106,7 +130,7 @@ export function setRendererLanguageDetection(detection: UiLanguageDetection): vo
 export function getBrowserLanguageDetection(
   source: UiLanguageDetection['source'] = 'browser'
 ): UiLanguageDetection {
-  return detectUiLanguage(
+  return detectBundledUiLanguage(
     typeof navigator === 'undefined' ? [] : [...(navigator.languages ?? []), navigator.language],
     source
   )
@@ -136,6 +160,18 @@ export function resolveUiLocale(
     SUPPORTED_UI_LOCALES.find((locale) => locale === language) ??
     normalizeSupportedUiLocale(systemLocale)
   )
+}
+
+/** Maps a built-in language choice to one of Pelago's bundled desktop locales, preserving plugin language packs. */
+export function resolveBundledUiLocale(
+  language: UiLanguage,
+  systemLocale: string | undefined = DEFAULT_UI_LOCALE
+): string {
+  if (isPluginUiLanguage(language)) {
+    return language
+  }
+  const resolved = resolveUiLocale(language, systemLocale)
+  return isPelagoBundledUiLocale(resolved) ? resolved : DEFAULT_UI_LOCALE
 }
 
 export function getRendererSystemLocale(): string {

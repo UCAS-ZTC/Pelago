@@ -1,6 +1,6 @@
 // Pelago v0.0.7 native Executive Atelier shell framing always-mounted TerminalWorkbenchContainer & active pages in an inset floating stage.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { usePelagoExperienceMode } from '@/app-shell/appearance/pelago-experience-mode-store'
+import { usePelagoWorkspaceTier } from '@/app-shell/appearance/pelago-experience-mode-store'
 import { isPairedWebClientWindow } from '@/app-shell/chrome/desktop-window-chrome'
 import type { AppChromeLayout } from '@/app-shell/chrome/use-app-chrome-layout'
 import { usePelagoRailAttention } from '@/components/app-rail/use-pelago-rail-attention'
@@ -79,7 +79,7 @@ export function PelagoWorkspaceShell({
 
   const statusBarRendered = usePelagoStatusBarRendered()
   const statusBarStyle = usePelagoStatusBarStyle()
-  const experienceMode = usePelagoExperienceMode()
+  const workspaceTier = usePelagoWorkspaceTier()
   usePelagoRailAttention()
   const isWebClient = isPairedWebClientWindow()
   const shell = usePelagoShellContext(layout.activeView)
@@ -146,7 +146,7 @@ export function PelagoWorkspaceShell({
 
   const showDesktopSidebar = !layout.zenMode && !narrowMode && sidebarMode !== 'hidden'
 
-  const barKey = statusBarRendered ? (experienceMode === 'simple' ? statusBarStyle : 'bar') : 'none'
+  const barKey = statusBarRendered ? (workspaceTier === 'simple' ? statusBarStyle : 'bar') : 'none'
   const fitGeometryKey = `${showDesktopSidebar ? sidebarMode : 'hidden'}|${showInlineProjectsTree}|${showInlineContextDrawer}|${showDesktopRightSidebar}|${layout.zenMode}|${barKey}`
   const prevFitGeometryKeyRef = useRef(fitGeometryKey)
   useLayoutEffect(() => {
@@ -243,7 +243,7 @@ export function PelagoWorkspaceShell({
   )
 
   const showFloatingBar =
-    statusBarRendered && experienceMode === 'simple' && statusBarStyle === 'floating'
+    statusBarRendered && workspaceTier === 'simple' && statusBarStyle === 'floating'
   const contextDrawerProps = {
     activeBot,
     activeGroup,

@@ -79,8 +79,8 @@ const {
 } = require('./scripts/desktop-distribution/runtime-verification/verify-packaged-serve-payload.cjs')
 const {
   assertBundledRipgrepInstalled,
-  bundledRipgrepExtraResources,
   bundledRipgrepMacSignIgnore,
+  createTargetArchRipgrepExtraResources,
   finalizePackagedRipgrep
 } = require('./bundled-ripgrep-resources.cjs')
 const {
@@ -140,6 +140,13 @@ const isWinAdhoc = process.env.ORCA_WIN_ADHOC === '1'
 const isWinDevChannel = isWinHourly || isWinAdhoc
 const isMacRelease = process.env.ORCA_MAC_RELEASE === '1' || isMacHourly || isMacAdhoc
 const isLinuxArm64Release = process.env.ORCA_LINUX_ARM64_RELEASE === '1'
+// Pelago slim packaging excludes heavy optional native/media payloads by default; opt-in via env vars for full builds.
+const includeBundledSpeech = process.env.PELAGO_BUNDLE_SPEECH === '1'
+const includeBundledAgentBrowser = process.env.PELAGO_BUNDLE_AGENT_BROWSER === '1'
+const includeFeatureWallMedia = process.env.PELAGO_BUNDLE_FEATURE_WALL === '1'
+const includePluginTestHarness = process.env.PELAGO_BUNDLE_PLUGIN_TEST_HARNESS === '1'
+// Include both BCP-47 hyphen tags (Windows/Linux .pak) and underscore tags (macOS .lproj).
+const PELAGO_ELECTRON_LANGUAGES = ['en-US', 'en', 'zh-CN', 'zh-TW', 'zh_CN', 'zh_TW']
 const localBuildVersion =
   isMacRelease || isWinDevChannel ? undefined : process.env.ORCA_LOCAL_BUILD_VERSION
 const isHourlyChannel = isMacHourly || isWinHourly
@@ -222,11 +229,10 @@ const commonExtraResources = [
   relayExtraResource,
   orcadTemplateExtraResource,
   orcadTemplateNodeModulesExtraResource,
-  ...bundledRipgrepExtraResources,
   bundledPluginResources,
   pluginAuthorTypingsResources,
   skillFreshnessResources,
-  ...agentBrowserSkillResources,
+  ...(includeBundledAgentBrowser ? agentBrowserSkillResources : []),
   nativeChatVisualsResource,
   emojiShortcodeDatasetResource
 ]
@@ -311,6 +317,8 @@ const ORCA_MAC_TEAM_ID = '6CX3WHS9HZ'
 module.exports = applyZtcElectronBuilderOverrides({
   appId,
   productName: 'Orca',
+  // Ship only Chromium locale .pak files matching Pelago's maintained languages (~47 MB saved).
+  electronLanguages: PELAGO_ELECTRON_LANGUAGES,
   protocols: [{ name: 'Orca', schemes: ['orca'] }],
   releaseInfo: createUpdateManifestReleaseInfo(),
   toolsets: { appimage: '1.0.3' },
@@ -401,7 +409,8 @@ module.exports = applyZtcElectronBuilderOverrides({
     '!resources/{gremlin,opencode,claude}.webp',
     '!resources/ghostty.svg',
     '!resources/openclaude-logo.png',
-    '!resources/icon-source{,/**/*}'
+    '!resources/icon-source{,/**/*}',
+    ...(includePluginTestHarness ? [] : ['!resources/plugins/declarative/orca-test*.mjs'])
   ],
   // Node-mode CLI/daemon/foreign SQLite reader/serve entries cannot read asar; unpack their shared/main dependencies too.
   // Keep out/package.json’s CommonJS boundary and remote CLI WebSocket/E2EE deps. Electron-only workers may stay packed.
@@ -483,8 +492,14 @@ module.exports = applyZtcElectronBuilderOverrides({
   ) => {
     // The template is the server every SSH host gets, so a dark test template must never ship.
     assertNotDarkBuild([join(__dirname, '..', 'out', 'main'), mobileWebBundleDir, orcadTemplateDir])
-    assertPackagedNativeVariantsInstalled(context.electronPlatformName, context.arch)
-    assertBundledRipgrepInstalled()
+    assertPackagedNativeVariantsInstalled(context.electronPlatformName, context.arch, {
+      includeTranscribeCpp: includeBundledSpeech
+    })
+    assertBundledRipgrepInstalled(
+      join(__dirname, '..'),
+      context.electronPlatformName,
+      normalizeElectronArchitecture(context.arch)
+    )
     assertProcessHostOutputBuilt()
     assertOrcadTemplateBuilt()
     assertMobileWebBundleBuilt(mobileWebBundleDir)
@@ -613,13 +628,15 @@ module.exports = applyZtcElectronBuilderOverrides({
       writeMacBuildCompatibility(resourcesDir, { version, commit, architecture })
     }
     stampPackagedCliVersion(resourcesDir, context.packager.appInfo.version)
-    // Before the prune, which drops the copied packages' type declarations too.
-    copyPackagedTranscribeCpp(
-      readPackage,
-      resourcesDir,
-      context.electronPlatformName,
-      normalizeElectronArchitecture(context.arch)
-    )
+    if (includeBundledSpeech) {
+      // Before the prune, which drops the copied packages' type declarations too.
+      copyPackagedTranscribeCpp(
+        readPackage,
+        resourcesDir,
+        context.electronPlatformName,
+        normalizeElectronArchitecture(context.arch)
+      )
+    }
     prunePackagedRuntimeNodeModules(resourcesDir, context.electronPlatformName, context.arch)
     minifyPackagedRuntimeNodeModules(resourcesDir)
     prunePackagedUnusedSharedFiles(resourcesDir)
@@ -684,12 +701,16 @@ module.exports = applyZtcElectronBuilderOverrides({
     verifyPackagedPluginTypings(resourcesDir)
     assertPackagedWebClient(resourcesDir)
     assertPackagedServeSelectionEntry(resourcesDir)
-    finalizePackagedRipgrep(resourcesDir)
+    finalizePackagedRipgrep(
+      resourcesDir,
+      context.electronPlatformName,
+      normalizeElectronArchitecture(context.arch)
+    )
     const agentBrowserDrivers = readdirSync(resourcesDir).filter((filename) =>
       filename.startsWith('agent-browser-')
     )
     // Each driver now comes from its own optional package, which a host-only install skips.
-    if (agentBrowserDrivers.length === 0) {
+    if (includeBundledAgentBrowser && agentBrowserDrivers.length === 0) {
       throw new Error(
         `No agent-browser driver in ${resourcesDir}; install with --cpu/--os for the target`
       )
@@ -801,6 +822,7 @@ module.exports = applyZtcElectronBuilderOverrides({
     ...(isWinDevChannel ? { verifyUpdateCodeSignature: false } : {}),
     extraResources: [
       ...commonExtraResources,
+      ...createTargetArchRipgrepExtraResources('win32'),
       ...createPlatformRustHelperResources('win32'),
       ...windowsRuntimeResources,
       {
@@ -821,15 +843,19 @@ module.exports = applyZtcElectronBuilderOverrides({
         from: 'native/windows-agent-hook/.build/orca-agent-hook.exe',
         to: 'bin/orca-agent-hook.exe'
       },
-      {
-        from: 'node_modules/@agent-browser/cli-win32-x64-msvc/bin/agent-browser.exe',
-        to: 'agent-browser-win32-x64.exe'
-      },
+      ...(includeBundledAgentBrowser
+        ? [
+            {
+              from: 'node_modules/@agent-browser/cli-win32-x64-msvc/bin/agent-browser.exe',
+              to: 'agent-browser-win32-x64.exe'
+            }
+          ]
+        : []),
       {
         from: 'native/computer-use-windows/runtime.ps1',
         to: 'computer-use-windows/runtime.ps1'
       },
-      featureWallResources
+      ...(includeFeatureWallMedia ? [featureWallResources] : [])
     ]
   },
   nsis: {
@@ -887,16 +913,21 @@ module.exports = applyZtcElectronBuilderOverrides({
     notarize: isMacRelease,
     extraResources: [
       ...commonExtraResources,
+      ...createTargetArchRipgrepExtraResources('darwin'),
       ...createPlatformRustHelperResources('darwin'),
       ...createPackagedRuntimeNodeModuleResources('darwin'),
       {
         from: 'resources/darwin/bin/orca',
         to: 'bin/orca'
       },
-      {
-        from: 'node_modules/@agent-browser/cli-darwin-${arch}/bin/agent-browser',
-        to: 'agent-browser-darwin-${arch}'
-      },
+      ...(includeBundledAgentBrowser
+        ? [
+            {
+              from: 'node_modules/@agent-browser/cli-darwin-${arch}/bin/agent-browser',
+              to: 'agent-browser-darwin-${arch}'
+            }
+          ]
+        : []),
       {
         from: 'native/computer-use-macos/.build/release/Orca Computer Use.app',
         to: 'Orca Computer Use.app'
@@ -905,7 +936,7 @@ module.exports = applyZtcElectronBuilderOverrides({
         from: 'native/menu-bar-macos/.build/release/Orca Menu Bar.app',
         to: 'Orca Menu Bar.app'
       },
-      featureWallResources
+      ...(includeFeatureWallMedia ? [featureWallResources] : [])
     ],
     // macOS 26 UNUserNotificationCenter aborts helpers launched from Resources; execute from Contents/MacOS (#7929).
     extraFiles: [
@@ -971,6 +1002,7 @@ module.exports = applyZtcElectronBuilderOverrides({
     },
     extraResources: [
       ...commonExtraResources,
+      ...createTargetArchRipgrepExtraResources('linux'),
       ...createPlatformRustHelperResources('linux'),
       ...createPackagedRuntimeNodeModuleResources('linux'),
       {
@@ -985,15 +1017,19 @@ module.exports = applyZtcElectronBuilderOverrides({
         from: 'resources/linux/bin/orca-ide',
         to: 'bin/orca-ide'
       },
-      {
-        from: 'node_modules/@agent-browser/cli-linux-${arch}-gnu/bin/agent-browser',
-        to: 'agent-browser-linux-${arch}'
-      },
+      ...(includeBundledAgentBrowser
+        ? [
+            {
+              from: 'node_modules/@agent-browser/cli-linux-${arch}-gnu/bin/agent-browser',
+              to: 'agent-browser-linux-${arch}'
+            }
+          ]
+        : []),
       {
         from: 'native/computer-use-linux/runtime.py',
         to: 'computer-use-linux/runtime.py'
       },
-      featureWallResources
+      ...(includeFeatureWallMedia ? [featureWallResources] : [])
     ],
     // Keep local artifacts aligned with the release pipeline.
     target: ['AppImage', 'deb', 'rpm'],

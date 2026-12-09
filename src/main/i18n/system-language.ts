@@ -1,5 +1,5 @@
 import { app } from 'electron'
-import { detectUiLanguage, type UiLanguageDetection } from '../../shared/i18n/ui-locale'
+import { detectBundledUiLanguage, type UiLanguageDetection } from '../../shared/i18n/ui-locale'
 
 let snapshot: UiLanguageDetection | null | undefined
 
@@ -18,7 +18,7 @@ export function getSystemLanguageDetection(
     }
   }
   if (snapshot === null && browserPreferences) {
-    snapshot = detectUiLanguage(browserPreferences, 'browser-fallback')
+    snapshot = detectBundledUiLanguage(browserPreferences, 'browser-fallback')
   }
   return snapshot
 }
@@ -26,7 +26,7 @@ export function getSystemLanguageDetection(
 function readNativeLanguageDetection(): UiLanguageDetection | null {
   try {
     const preferences = app.getPreferredSystemLanguages()
-    return preferences.length ? detectUiLanguage(preferences, 'native') : null
+    return preferences.length ? detectBundledUiLanguage(preferences, 'native') : null
   } catch {
     return null
   }

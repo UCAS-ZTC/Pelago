@@ -5,6 +5,7 @@ import type { Plugin } from 'rolldown'
 
 // Main only localizes menus, dialogs and notifications; whole renderer catalogs cost ~1 MB per locale.
 const LOCALES_DIR = resolve('src/renderer/src/i18n/locales')
+const PELAGO_OVERLAYS_DIR = resolve('src/shared/i18n')
 const KEY_SOURCE_ROOTS = ['src/main', 'src/shared']
 const SOURCE_EXTENSIONS = new Set(['.ts', '.tsx', '.js', '.jsx', '.mts', '.cts'])
 const PLURAL_SUFFIX_RE = /_(?:zero|one|two|few|many|other)$/
@@ -21,8 +22,17 @@ function scriptUrl(name: string): string {
 }
 
 function isLocaleCatalog(id: string): boolean {
-  const relativePath = relative(LOCALES_DIR, id)
-  return !relativePath.startsWith('..') && !relativePath.includes(sep) && id.endsWith('.json')
+  const relativeLocale = relative(LOCALES_DIR, id)
+  if (!relativeLocale.startsWith('..') && !relativeLocale.includes(sep) && id.endsWith('.json')) {
+    return true
+  }
+  const relativeOverlay = relative(PELAGO_OVERLAYS_DIR, id)
+  return (
+    !relativeOverlay.startsWith('..') &&
+    !relativeOverlay.includes(sep) &&
+    relativeOverlay.startsWith('pelago-') &&
+    id.endsWith('.json')
+  )
 }
 
 function isNamed(key: string, evidence: KeyEvidence): boolean {

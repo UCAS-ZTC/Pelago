@@ -1,8 +1,12 @@
 // Single 44px unified top bar for Pelago's Company Desk shell (replaces multi-row stacked Orca toolbars).
-import type React from 'react'
+import { useEffect, useRef } from 'react'
 import { FolderTree, PanelLeft, PanelRight, Search, Sparkles, X } from 'lucide-react'
 import { hasMacTrafficLights } from '@/app-shell/chrome/app-window-chrome'
 import { RightSidebarToggle } from '@/app-shell/chrome/RightSidebarToggle'
+import {
+  registerTitlebarSidebarToggle,
+  unregisterTitlebarSidebarToggle
+} from '@/app-shell/chrome/titlebar-sidebar-toggle-ref'
 import type { AppChromeLayout } from '@/app-shell/chrome/use-app-chrome-layout'
 import { HostCombobox, type HostComboboxOption } from '@/components/host-picker/HostCombobox'
 import { Badge } from '@/components/ui/badge'
@@ -73,6 +77,15 @@ export function PelagoTopBar({
   onEndSlotRef?: (el: HTMLDivElement | null) => void
 }): React.JSX.Element {
   const t = useTranslate()
+  const sidebarToggleRef = useRef<HTMLButtonElement | null>(null)
+  useEffect(() => {
+    const node = sidebarToggleRef.current
+    if (!node) {
+      return
+    }
+    registerTitlebarSidebarToggle(node)
+    return () => unregisterTitlebarSidebarToggle(node)
+  }, [])
   const activeView = layout.activeView
   const ztcSection = useAppStore((s) => s.ztcDashboardSection)
   const sharedHubTab = useAppStore((s) => s.ztcSharedHubTab)
@@ -164,6 +177,7 @@ export function PelagoTopBar({
       >
         <div className="flex min-w-0 items-center gap-2 overflow-hidden" data-pelago-nodrag="">
           <Button
+            ref={sidebarToggleRef}
             type="button"
             size="icon-xs"
             variant="ghost"
@@ -335,7 +349,7 @@ export function PelagoTopBar({
             >
               <PanelRight className="size-3.5" aria-hidden />
             </Button>
-          ) : isCodeProjectView && !narrowMode && layout.hasActiveWorktree ? (
+          ) : isCodeProjectView && !narrowMode && layout.showRightSidebarControls ? (
             <RightSidebarToggle />
           ) : null}
         </div>

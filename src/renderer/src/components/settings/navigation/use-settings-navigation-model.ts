@@ -33,12 +33,9 @@ export function useSettingsNavigationModel(
   if (model.settings?.terminalScrollbackRows !== model.prevScrollbackRows) {
     model.setPrevScrollbackRows(model.settings?.terminalScrollbackRows)
     if (model.settings) {
+      const currentRows = model.settings.terminalScrollbackRows
       model.setScrollbackMode(
-        SCROLLBACK_PRESETS_ROWS.includes(
-          model.settings.terminalScrollbackRows as (typeof SCROLLBACK_PRESETS_ROWS)[number]
-        )
-          ? 'preset'
-          : 'custom'
+        SCROLLBACK_PRESETS_ROWS.some((preset) => preset === currentRows) ? 'preset' : 'custom'
       )
     }
   }
@@ -139,6 +136,7 @@ export function useSettingsNavigationModel(
     () => new Map(navSections.map((section) => [section.id, section] as const)),
     [navSections]
   )
+  const cloudCompatEnabled = model.settings?.pelagoCloudCompatEnabled === true
   const searchCandidates = useMemo(() => {
     // General sub-page rows carry anchors in descriptors, not in their search entries.
     const generalAnchorByTitle = new Map<string, string>([
@@ -149,10 +147,13 @@ export function useSettingsNavigationModel(
         ([page, anchor]) => [getGeneralSubPageTitle(page, translate), anchor] as const
       )
     ])
-    return buildSettingsSearchResults(navSections, (section, entry) =>
+    const searchableSections = cloudCompatEnabled
+      ? navSections
+      : navSections.filter((section) => section.id !== 'orca-account')
+    return buildSettingsSearchResults(searchableSections, (section, entry) =>
       section.id === 'general' ? generalAnchorByTitle.get(entry.title) : undefined
     )
-  }, [navSections])
+  }, [cloudCompatEnabled, navSections])
   const getSectionSearchEntries = (sectionId: string) => {
     const section = navSectionById.get(sectionId)
     return section ? getSettingsSectionSearchEntries(section) : []
@@ -203,25 +204,34 @@ export function useSettingsNavigationModel(
     }
     return nextProjectByRepoId
   }, [model.projectHostSetups, model.projects, model.repos])
-  const neededSectionIds = useMemo(
-    () =>
-      deriveNeededSectionIds({
-        navSectionIds: navSections.map((section) => section.id),
-        mountedSectionIds: model.mountedSectionIds,
-        activeSectionId: model.activeSectionId,
-        pendingSectionId: interactions.pendingNavSectionRef.current,
-        query: model.settingsSearchQuery,
-        visibleSectionIds
-      }),
-    [
-      model.activeSectionId,
-      model.mountedSectionIds,
-      interactions.pendingNavSectionRef,
-      navSections,
-      model.settingsSearchQuery,
+  const neededSectionIds = useMemo(() => {
+    const protectedSectionIds: string[] = []
+    if (model.hasUnsavedCommitPromptChanges || model.hasUnsavedBranchPromptChanges) {
+      protectedSectionIds.push('git')
+    }
+    if (model.hasUnsavedChatPromptChanges) {
+      protectedSectionIds.push('chat')
+    }
+    return deriveNeededSectionIds({
+      navSectionIds: navSections.map((section) => section.id),
+      mountedSectionIds: model.mountedSectionIds,
+      activeSectionId: model.activeSectionId,
+      pendingSectionId: interactions.pendingNavSectionRef.current,
+      protectedSectionIds,
+      query: model.settingsSearchQuery,
       visibleSectionIds
-    ]
-  )
+    })
+  }, [
+    model.activeSectionId,
+    model.hasUnsavedBranchPromptChanges,
+    model.hasUnsavedChatPromptChanges,
+    model.hasUnsavedCommitPromptChanges,
+    model.mountedSectionIds,
+    interactions.pendingNavSectionRef,
+    navSections,
+    model.settingsSearchQuery,
+    visibleSectionIds
+  ])
 
   return {
     applyTheme,

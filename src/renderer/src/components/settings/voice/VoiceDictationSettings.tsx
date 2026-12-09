@@ -24,6 +24,7 @@ type VoiceDictationSettingsProps = {
   voiceSettings: VoiceSettings
   /** False until main sends the catalog; the status waits so it never claims there is no model. */
   catalogLoaded: boolean
+  hasLocalModels?: boolean
   selectedModel: SpeechModelManifest | undefined
   selectedState: SpeechModelState | undefined
   permissionPending: boolean
@@ -33,7 +34,12 @@ type VoiceDictationSettingsProps = {
 
 /** What the Dictation switch row says: what to do next, or how to dictate. */
 function dictationStatus(
-  { voiceSettings, selectedModel, selectedState }: VoiceDictationSettingsProps,
+  {
+    voiceSettings,
+    hasLocalModels = true,
+    selectedModel,
+    selectedState
+  }: VoiceDictationSettingsProps,
   shortcut: string,
   t: Translate
 ): string {
@@ -55,6 +61,12 @@ function dictationStatus(
     )
   }
   if (!selectedModel || selectedState?.status !== 'ready') {
+    if (!hasLocalModels) {
+      return t(
+        'pelago.voice.slimSetupDesc',
+        'Configure a cloud speech provider below to start dictating.'
+      )
+    }
     return t(
       'components.settings.voice.dictation.noModel',
       'Download a speech model below to start. It runs on this computer, so your audio stays here.'
@@ -110,7 +122,7 @@ export function VoiceDictationSettings(props: VoiceDictationSettingsProps): Reac
             aria-busy={permissionPending}
             disabled={permissionPending}
             onCheckedChange={onToggleVoiceDictation}
-            className="disabled:cursor-wait disabled:opacity-70"
+            className="disabled:cursor-wait"
           />
         }
       />

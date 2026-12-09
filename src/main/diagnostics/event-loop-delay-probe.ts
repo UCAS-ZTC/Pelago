@@ -273,66 +273,71 @@ function createDelayReport(
     if (ticks % REPORT_EVERY_TICKS !== 0) {
       return
     }
-    const windowMs = Math.round(now - lastReport)
-    lastReport = now
     const report: EventLoopDelayWindow = {
       process: processKind,
       pid: process.pid,
       t: Date.now(),
-      windowMs,
+      windowMs: Math.round(now - lastReport),
       p50: delayMs(histogram.percentile(50)),
       p99: delayMs(histogram.percentile(99)),
       max: delayMs(histogram.max),
       samples: histogram.count
     }
+    lastReport = now
     histogram.reset()
-    appendFile(file, `${JSON.stringify(report)}\n`).catch((error: unknown) => {
+    appendFile(file, `${JSON.stringify(report)}\n`).catch((error: unknown) =>
       console.warn('[event-loop-delay] could not append the report', error)
-    })
+    )
   }
 }
 
-/**
- * Main always traces a once-a-minute stall summary so a support capture shows main stalls;
- * the per-second histogram file stays opt-in for perf runs and keeps a fixed tick.
- */
+let startedEventLoopDelayProbe = false
+
+/** Traces a once-a-minute stall summary when diagnostics/tracing is active; per-second histogram stays opt-in. */
 export function startEventLoopDelayProbe(
   processKind: EventLoopDelayWindow['process'],
   userDataPath: string,
   env: NodeJS.ProcessEnv = process.env
 ): void {
+  if (startedEventLoopDelayProbe) {
+    return
+  }
   const startedAt = performance.now()
   const delayReport = isEventLoopDelayProbeEnabled(env)
     ? createDelayReport(processKind, userDataPath, startedAt)
     : null
-  const stallSummary =
-    processKind === 'main'
-      ? createEventLoopStallSummary(
-          startedAt,
-          {
-            ...MAIN_STALL_SUMMARY,
-            ...(delayReport ? {} : { idle: MAIN_IDLE_TICKS }),
-            syncCalls: { longest: longestSyncCall, reset: resetSyncCalls }
-          },
-          traceStallWindow(processKind)
-        )
-      : null
-  if (!delayReport && !stallSummary) {
+  const wantsStall =
+    processKind === 'main' &&
+    Boolean(
+      delayReport ||
+      env.PELAGO_DIAGNOSTICS === '1' ||
+      env.ORCA_STARTUP_DIAGNOSTICS === '1' ||
+      hasActiveTraceSink()
+    )
+  if (!delayReport && !wantsStall) {
     return
   }
-  if (stallSummary) {
+  startedEventLoopDelayProbe = true
+  let stallSummary: ReturnType<typeof createEventLoopStallSummary> | null = null
+  if (wantsStall) {
+    const syncCalls = { longest: longestSyncCall, reset: resetSyncCalls }
+    const idle = delayReport ? {} : { idle: MAIN_IDLE_TICKS }
+    stallSummary = createEventLoopStallSummary(
+      startedAt,
+      { ...MAIN_STALL_SUMMARY, ...idle, syncCalls },
+      traceStallWindow(processKind)
+    )
     recordSyncCallsOnThisThread(true)
     subscribeSystemPowerLifecycle({
       onSuspend: stallSummary.pause,
-      onResume: () => stallSummary.resume(performance.now(), mainThreadCpuMs())
+      onResume: () => stallSummary?.resume(performance.now(), mainThreadCpuMs())
     })
   }
   const schedule = (delayMs: number): void => {
     setTimeout(() => {
       const now = performance.now()
-      const nextDelayMs = stallSummary?.tick(now, mainThreadCpuMs()) ?? TICK_MS
       delayReport?.(now)
-      schedule(nextDelayMs)
+      schedule(stallSummary?.tick(now, mainThreadCpuMs()) ?? TICK_MS)
     }, delayMs).unref?.()
   }
   schedule(TICK_MS)

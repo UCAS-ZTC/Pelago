@@ -33,9 +33,8 @@ export function normalizePluginSystemEnabledDefaultOn(
   settings: Partial<PluginSystemDefaultOnSettings> | undefined
 ): Required<PluginSystemDefaultOnSettings> {
   return {
-    // Pre-rollout false was the old default, not an opt-out.
-    pluginSystemEnabled:
-      settings?.pluginSystemDefaultedOn === true ? settings.pluginSystemEnabled !== false : true,
+    // Pelago keeps plugins opt-in for new/unconfigured profiles while preserving explicit opt-ins.
+    pluginSystemEnabled: settings?.pluginSystemEnabled === true,
     pluginSystemDefaultedOn: true
   }
 }

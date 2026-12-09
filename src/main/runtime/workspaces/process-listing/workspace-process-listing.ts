@@ -22,6 +22,7 @@ import {
 } from '../catalog/runtime-visible-catalog'
 import { isWorkspaceNotificationMuted } from '../../push/notifications/workspace-notification-mute'
 import { WorkerAutoReleaseActivity } from '../../orchestration/terminal-authority/release/worker-auto-release-activity'
+import { isFolderRepo } from '../../../../shared/repository/repo-kind'
 import { emitLocalPrChecksFinishedToZtcEvents } from '../../../bots/ztc-events/ztc-event-producers'
 
 export abstract class OrcaRuntimeWithGetWorktreePs extends RuntimeChatWorkerEvents {
@@ -206,6 +207,10 @@ export abstract class OrcaRuntimeWithGetWorktreePs extends RuntimeChatWorkerEven
         startRuntimePullRequestWatches(
           {
             legacySessionTabIds: this.legacyStructuredSessionTabIds,
+            hasGitRepos: () =>
+              this.requireStore()
+                .getRepos()
+                .some((repo) => !isFolderRepo(repo)),
             resolveRuntimeFileTarget: (selector) => this.resolveRuntimeFileTarget(selector),
             store: () => this.requireStore(),
             onChecksFinished: (event) => emitLocalPrChecksFinishedToZtcEvents(this.ztcEvents, event)

@@ -274,11 +274,13 @@ export function VoicePane({
       ? undefined
       : suggestedModel?.id
 
+  const hasLocalModels = catalog.some((m) => m.provider === 'local')
   return (
     <div ref={handlePaneRef} className="flex flex-col gap-8">
       <VoiceDictationSettings
         voiceSettings={voiceSettings}
         catalogLoaded={loadedCatalog !== null}
+        hasLocalModels={hasLocalModels}
         selectedModel={selectedModel}
         selectedState={selectedState}
         permissionPending={permissionPending}
@@ -351,17 +353,19 @@ export function VoicePane({
         writeSourceControlAiSettings={writeSourceControlAiSettings}
       />
 
-      <SettingsGroup title={t('components.settings.voice.advanced.title', 'Advanced')}>
-        <VoiceSpeechGpuSetting
-          voiceSettings={voiceSettings}
-          onUpdateVoiceSettings={updateVoiceSettings}
-        />
-        <VoiceModelUnloadSetting
-          voiceSettings={voiceSettings}
-          selectedModel={selectedModel}
-          onUpdateVoiceSettings={updateVoiceSettings}
-        />
-      </SettingsGroup>
+      {hasLocalModels ? (
+        <SettingsGroup title={t('components.settings.voice.advanced.title', 'Advanced')}>
+          <VoiceSpeechGpuSetting
+            voiceSettings={voiceSettings}
+            onUpdateVoiceSettings={updateVoiceSettings}
+          />
+          <VoiceModelUnloadSetting
+            voiceSettings={voiceSettings}
+            selectedModel={selectedModel}
+            onUpdateVoiceSettings={updateVoiceSettings}
+          />
+        </SettingsGroup>
+      ) : null}
 
       <OpenAiCompatibleProviderDialog
         open={compatibleDialogOpen}

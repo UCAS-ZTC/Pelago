@@ -2,44 +2,47 @@ import type { TOptions } from 'i18next'
 import { initReactI18next } from 'react-i18next'
 
 import enRuntimeRequired from './en-runtime-required.json'
-import deCatalogUrl from './locales/de.json?url'
-import esCatalogUrl from './locales/es.json?url'
-import frCatalogUrl from './locales/fr.json?url'
-import jaCatalogUrl from './locales/ja.json?url'
-import koCatalogUrl from './locales/ko.json?url'
-import ptCatalogUrl from './locales/pt.json?url'
-import ruCatalogUrl from './locales/ru.json?url'
-import trCatalogUrl from './locales/tr.json?url'
 import zhCatalogUrl from './locales/zh.json?url'
 import zhHantCatalogUrl from './locales/zh-Hant.json?url'
+import pelagoEnOverlayUrl from '../../../shared/i18n/pelago-en.json?url'
+import pelagoZhOverlayUrl from '../../../shared/i18n/pelago-zh.json?url'
+import pelagoZhHantOverlayUrl from '../../../shared/i18n/pelago-zh-Hant.json?url'
 import {
   advanceTranslationResourceVersion,
   getTranslationResourceVersion
 } from './translation-resource-version'
 import { resolveUiLocale } from './supported-languages'
-import { DEFAULT_UI_LOCALE, type SupportedUiLocale } from '../../../shared/i18n/ui-locale'
+import { DEFAULT_UI_LOCALE, type PelagoBundledUiLocale } from '../../../shared/i18n/ui-locale'
 import type { UiLanguage } from '../../../shared/i18n/ui-language'
 import type { PluginLanguagePackRegistration } from '../../../shared/plugins/artifacts/plugin-language-pack-artifact'
 import { withTimeout } from '../../../shared/concurrency/promise-timeout-fallback'
 import { supportedIntlLocale } from './intl-locale-support'
 import { createOrcaI18n } from '../../../shared/i18n/orca-i18n-instance'
-import { applyPelagoLocaleOverlay } from '../../../shared/i18n/pelago-locale-overlay'
+import {
+  applyPelagoLocaleOverlayData,
+  hasPelagoLocaleOverlayApplied
+} from '../../../shared/i18n/pelago-locale-overlay-apply'
 
 // Fetch catalogs as data: Chromium caches rejected module imports for the document's lifetime.
-const NON_DEFAULT_LOCALE_URLS: Record<Exclude<SupportedUiLocale, 'en'>, string> = {
-  de: deCatalogUrl,
-  es: esCatalogUrl,
-  fr: frCatalogUrl,
-  ja: jaCatalogUrl,
-  ko: koCatalogUrl,
-  pt: ptCatalogUrl,
-  ru: ruCatalogUrl,
-  tr: trCatalogUrl,
+const NON_DEFAULT_LOCALE_URLS: Record<Exclude<PelagoBundledUiLocale, 'en'>, string> = {
   zh: zhCatalogUrl,
   'zh-Hant': zhHantCatalogUrl
 }
 
+const PELAGO_OVERLAY_URLS: Record<PelagoBundledUiLocale, string> = {
+  en: pelagoEnOverlayUrl,
+  zh: pelagoZhOverlayUrl,
+  'zh-Hant': pelagoZhHantOverlayUrl
+}
+
 const LOCALE_CATALOG_URLS = new Map<string, string>(Object.entries(NON_DEFAULT_LOCALE_URLS))
+const PELAGO_OVERLAY_URL_MAP = new Map<string, string>(Object.entries(PELAGO_OVERLAY_URLS))
+
+// Minimal English boot brand strings so frame 0 renders Pelago while the full overlay JSON loads asynchronously.
+const PELAGO_EN_BOOT_RESOURCES: Record<string, unknown> = {
+  auto: { App: { '5096cbbc86': 'Pelago' } },
+  ztc: { brand: { name: 'Pelago' } }
+}
 
 // Built-in catalogs ship every CLDR plural form (sync:localization-catalog), so they load as-is.
 async function fetchLocaleCatalog(url: string): Promise<Record<string, unknown>> {
@@ -52,6 +55,9 @@ async function fetchLocaleCatalog(url: string): Promise<Record<string, unknown>>
 
 // The provider, onboarding switcher and backend can ask for one locale at once; share the fetch.
 const catalogRequests = new Map<string, Promise<Record<string, unknown>>>()
+const overlayRequests = new Map<string, Promise<Record<string, unknown>>>()
+// Track base catalogs explicitly so a partial overlay can never masquerade as a loaded base bundle.
+const loadedBaseLocales = new Set<string>([DEFAULT_UI_LOCALE])
 
 /** Undefined for English and unknown locales, which need no catalog load. */
 function loadLocaleCatalog(language: string): Promise<Record<string, unknown>> | undefined {
@@ -69,6 +75,24 @@ function loadLocaleCatalog(language: string): Promise<Record<string, unknown>> |
   return request
 }
 
+function fetchPelagoOverlayCatalog(language: string): Promise<Record<string, unknown>> | undefined {
+  if (hasPelagoLocaleOverlayApplied(i18n, language)) {
+    return undefined
+  }
+  const pending = overlayRequests.get(language)
+  const url = PELAGO_OVERLAY_URL_MAP.get(language)
+  if (pending || !url) {
+    return pending
+  }
+  const request = fetchLocaleCatalog(url).finally(() => {
+    if (overlayRequests.get(language) === request) {
+      overlayRequests.delete(language)
+    }
+  })
+  overlayRequests.set(language, request)
+  return request
+}
+
 const orcaI18n = createOrcaI18n({
   loadCatalog: loadLocaleCatalog,
   // Inline defaults cover most English; sync:localization-runtime-catalog retains plural/dynamic/edited entries. en.json remains the translator source for lazy catalogs.
@@ -78,7 +102,7 @@ const orcaI18n = createOrcaI18n({
 })
 
 export const i18n = orcaI18n.i18n
-applyPelagoLocaleOverlay(i18n, i18n.language || 'en')
+i18n.addResourceBundle(DEFAULT_UI_LOCALE, 'translation', PELAGO_EN_BOOT_RESOURCES, true, true)
 
 // Plugin packs can replace translations without changing the active language.
 i18n.store.on('added', advanceTranslationResourceVersion)
@@ -109,7 +133,12 @@ i18n.store.on('added', onBundleChange)
 i18n.store.on('removed', onBundleChange)
 // The language is part of the scope itself, so re-selecting the same one changes nothing.
 i18n.on('languageChanged', (lng: string) => {
-  applyPelagoLocaleOverlay(i18n, lng)
+  // Never install an overlay on top of an unloaded base catalog; loadRendererUiLanguage owns base+overlay pairing.
+  if (loadedBaseLocales.has(lng)) {
+    void fetchPelagoOverlayCatalog(lng)
+      ?.then((overlay) => applyPelagoLocaleOverlayData(i18n, lng, overlay))
+      .catch(() => {})
+  }
   notifyTranslationScope()
 })
 
@@ -155,28 +184,60 @@ export class RendererLanguageLoadError extends Error {
 
 export async function loadRendererUiLanguage(language: UiLanguage): Promise<string> {
   const locale = orcaI18n.resolveResourceLanguage(resolveUiLocale(language))
-  const request = i18n.hasResourceBundle(locale, 'translation')
-    ? undefined
-    : loadLocaleCatalog(locale)
+  // Warm English Pelago brand overrides in the background so fallback keys never show unbranded copy.
+  if (locale !== DEFAULT_UI_LOCALE && !hasPelagoLocaleOverlayApplied(i18n, DEFAULT_UI_LOCALE)) {
+    void fetchPelagoOverlayCatalog(DEFAULT_UI_LOCALE)
+      ?.then((enOverlay) => applyPelagoLocaleOverlayData(i18n, DEFAULT_UI_LOCALE, enOverlay))
+      .catch(() => {})
+  }
+  const request = loadedBaseLocales.has(locale) ? undefined : loadLocaleCatalog(locale)
+  // Fetch overlay JSON in parallel without mutating i18n until the base catalog is installed.
+  const rawOverlayRequest = fetchPelagoOverlayCatalog(locale)
+  const overlayRequest = rawOverlayRequest?.catch(() => undefined)
   if (request) {
-    const completion = request.then((catalog) => {
-      if (!i18n.hasResourceBundle(locale, 'translation')) {
+    const completion = Promise.all([request, overlayRequest]).then(([catalog, overlay]) => {
+      if (!loadedBaseLocales.has(locale)) {
         // Freshly parsed and never mutated, so skip i18next's defensive deep copy.
         i18n.addResourceBundle(locale, 'translation', catalog, false, false, { skipCopy: true })
+        loadedBaseLocales.add(locale)
       }
-      applyPelagoLocaleOverlay(i18n, locale)
+      if (overlay) {
+        applyPelagoLocaleOverlayData(i18n, locale, overlay)
+      }
       return locale
     })
     const loadedLocale = await withTimeout<string | null>(completion, 5000, null)
     if (loadedLocale === null) {
-      // A retry after a timeout must start a fresh request instead of joining the stalled one.
+      // A retry after a timeout must start fresh requests instead of joining stalled ones.
       if (catalogRequests.get(locale) === request) {
         catalogRequests.delete(locale)
       }
+      if (rawOverlayRequest && overlayRequests.get(locale) === rawOverlayRequest) {
+        overlayRequests.delete(locale)
+      }
       throw new RendererLanguageLoadError(completion)
     }
+  } else if (overlayRequest) {
+    // Always apply the overlay once resolved, even if it completes after the initial 5s wait.
+    const applyOverlay = overlayRequest.then((overlay) => {
+      if (overlay) {
+        applyPelagoLocaleOverlayData(i18n, locale, overlay)
+      }
+      return overlay
+    })
+    const resolved = await withTimeout<Record<string, unknown> | undefined | null>(
+      applyOverlay,
+      5000,
+      null
+    )
+    if (
+      resolved === null &&
+      rawOverlayRequest &&
+      overlayRequests.get(locale) === rawOverlayRequest
+    ) {
+      overlayRequests.delete(locale)
+    }
   }
-  applyPelagoLocaleOverlay(i18n, locale)
   return locale
 }
 

@@ -620,16 +620,13 @@
 }
 
 @container (max-width: 960px) {
-  [data-pelago-shell='company-desk'] .mobile-page-root {
-    --mp-flow-card-padding: 20px;
-  }
-
   [data-pelago-shell='company-desk'] .mobile-page-root [data-pelago-mobile-status-strip] {
     justify-content: flex-start;
     padding: 16px 20px 0;
   }
 
   [data-pelago-shell='company-desk'] .mobile-page-root .mp-hero {
+    --mp-flow-card-padding: 20px;
     grid-template-columns: 1fr;
     grid-template-rows: auto auto;
     justify-items: center;
@@ -685,7 +682,8 @@
     .mp-flow-card,
     .mp-hero-copy > .mp-intro-shell,
     .mp-hero-copy > div:not(.mp-flow-card),
-    [data-pelago-mobile-status-chip]
+    [data-pelago-mobile-status-chip],
+    [data-pelago-mobile-im-card]
   ) {
   background-color: color-mix(in srgb, var(--card) 93%, transparent);
 }
