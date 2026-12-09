@@ -111,6 +111,9 @@ export function buildAgentOpensAs({
   /** Keep the choice for a turned-off agent so its row can show it grayed out. */
   includeDisabled?: boolean
 }): AgentOpensAs | undefined {
+  if (agent === 'pelago-direct') {
+    return undefined
+  }
   const offered =
     chatProviderAgents(LOCAL_EXECUTION_HOST_ID, undefined).includes(agent) &&
     (includeDisabled || isTuiAgentEnabled(agent, settings.disabledTuiAgents))

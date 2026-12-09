@@ -160,7 +160,7 @@ export function resolveEffectiveRecordModelFabric(
   bot: Bot | null,
   record: ModelFabricSessionRecordRef
 ): EffectiveRecordModelFabric | null {
-  if (isTrackedModelSubrunSession(record.sessionId) || record.modelFabric === null) {
+  if (record.modelFabric === null) {
     return null
   }
   if (record.modelFabric) {
@@ -173,6 +173,9 @@ export function resolveEffectiveRecordModelFabric(
       explicit: true,
       ...(bot ? { botId: bot.id } : {})
     }
+  }
+  if (isTrackedModelSubrunSession(record.sessionId)) {
+    return null
   }
   if (!isBotRecordEligibleForModelFabric(bot, record)) {
     return null

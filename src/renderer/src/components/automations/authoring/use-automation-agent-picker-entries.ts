@@ -53,7 +53,14 @@ export function useAutomationAgentPickerEntries(
       ...entry,
       catalog: keptSetupCatalog(entry.agent, entry.catalog),
       label,
-      surfaces: chat ? ['chat', 'terminal'] : ['terminal'],
+      surfaces:
+        entry.agent === 'pelago-direct'
+          ? chat
+            ? ['chat']
+            : []
+          : chat
+            ? ['chat', 'terminal']
+            : ['terminal'],
       defaultSurface,
       arguments: args
     }

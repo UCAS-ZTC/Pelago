@@ -81,6 +81,7 @@ export type BotModelSubrunInput = {
   tier?: PelagoRoutableTier
   specialty?: PelagoModelSpecialty
   agent?: BotAgent
+  providerId?: string
   model?: string
   effort?: string
   cwd?: string
@@ -95,6 +96,7 @@ export type BotModelSubrunInput = {
 export type BotModelSubrunResult = {
   sessionId: string
   agent: BotAgent
+  providerId?: string
   model?: string
   effort?: string
   tier: PelagoRoutableTier
@@ -127,6 +129,7 @@ export function formatSubrunResult(args: {
   return {
     sessionId: args.sessionId,
     agent: decision.agent,
+    ...(decision.providerId ? { providerId: decision.providerId } : {}),
     ...(decision.model ? { model: decision.model } : {}),
     ...(decision.effort ? { effort: decision.effort } : {}),
     tier: decision.tier,

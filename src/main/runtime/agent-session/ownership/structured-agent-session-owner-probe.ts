@@ -40,11 +40,40 @@ export function createStructuredAgentSessionOwnerProbe(
   findSpawnTokenProcesses = findAgentSessionSpawnTokenProcesses
 ): (record: AgentSessionRecord) => Promise<AgentSessionOwnerProbe> {
   return async (record) => {
+    const owner = record.lease.ownerProcess
+    if (owner && owner.hostId !== hostId) {
+      // A remote pid has no meaning in this machine's process table (even for in-process agents).
+      return {
+        outcome: 'indeterminate',
+        reason: `owner runs on ${owner.hostId}, which this host cannot probe`
+      }
+    }
+    if (record.provider === 'pelago-direct') {
+      if (!owner) {
+        return { outcome: 'reservation-unused' }
+      }
+      const liveInCurrentHost =
+        !record.lease.unreconciled &&
+        record.lease.claimStatus === 'live' &&
+        record.lease.handoffStage !== 'recovering' &&
+        owner.pid === process.pid
+      return liveInCurrentHost
+        ? { outcome: 'identity-matched', matchedOn: ['held-child'] }
+        : { outcome: 'exit-observed' }
+    }
+    if (owner && owner.pid === process.pid) {
+      const liveInCurrentHost =
+        !record.lease.unreconciled &&
+        record.lease.claimStatus === 'live' &&
+        record.lease.handoffStage !== 'recovering'
+      return liveInCurrentHost
+        ? { outcome: 'identity-matched', matchedOn: ['held-child'] }
+        : { outcome: 'exit-observed' }
+    }
     const kept = await keptRunningProbe(record)
     if (kept) {
       return kept
     }
-    const owner = record.lease.ownerProcess
     if (!owner) {
       const spawnToken = record.lease.reservedSpawnToken
       if (spawnToken === null) {
@@ -96,7 +125,14 @@ export function createStructuredAgentSessionOwnerProbes(
     for (const [index, record] of records.entries()) {
       const owner = record.lease.ownerProcess
       const kept = keptProbes[index]
-      if (kept) {
+      if (owner && owner.hostId !== hostId) {
+        results.set(record.sessionId, {
+          outcome: 'indeterminate',
+          reason: `owner runs on ${owner.hostId}, which this host cannot probe`
+        })
+      } else if (record.provider === 'pelago-direct' || owner?.pid === process.pid) {
+        results.set(record.sessionId, await probeOne(record))
+      } else if (kept) {
         results.set(record.sessionId, kept)
       } else if (owner?.hostId === hostId) {
         localOwners.push({ record, owner })

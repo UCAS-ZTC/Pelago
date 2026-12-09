@@ -54,7 +54,10 @@ export async function resolveStructuredSessionRecovery(
     if (owner.hostId !== deps.store.hostId) {
       return 'unresolved'
     }
-    if ((deps.platform ?? process.platform) !== 'win32') {
+    // Never signal our own host process on POSIX (in-process agents cannot survive host restarts).
+    if (owner.pid === process.pid) {
+      probe = { outcome: 'exit-observed' }
+    } else if ((deps.platform ?? process.platform) !== 'win32') {
       probe = await stopOwnerAndReprobe(deps, record, owner.pid)
     }
   }

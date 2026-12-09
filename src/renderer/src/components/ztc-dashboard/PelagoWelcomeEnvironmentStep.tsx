@@ -153,12 +153,18 @@ export function PelagoWelcomeEnvironmentStep({
             )}
           </p>
         ) : !detectingAgents ? (
-          <p className="text-2xs text-muted-foreground">
-            {t(
-              'ztc.onboarding.step1.cliEmpty',
-              'No coding CLI detected on PATH yet. You can install or connect Claude Code, Codex, OpenCode, or Grok anytime in Settings → AI Engine.'
-            )}
-          </p>
+          <div className="space-y-2">
+            <p className="text-2xs text-muted-foreground">
+              {t(
+                'ztc.onboarding.step1.cliEmpty',
+                'No coding CLI detected on PATH yet. You can install or connect Claude Code, Codex, OpenCode, or Grok anytime in Settings → AI Engine.'
+              )}{' '}
+              {t(
+                'pelago.direct.noCliHint',
+                'No CLI installed? Add an API key, Ollama, or local Magpie gateway in Model Fabric to chat right away with Pelago Direct.'
+              )}
+            </p>
+          </div>
         ) : null}
       </div>
 

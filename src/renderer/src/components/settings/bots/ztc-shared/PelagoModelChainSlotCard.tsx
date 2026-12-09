@@ -8,6 +8,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { tuiAgentDisplayName } from '../../../../../../shared/agent-launch/catalog/tui-agent-display-names'
+import { PELAGO_ROUTE_GROUP_PROVIDER_ID } from '../../../../../../shared/model-fabric/model-fabric-routing-schemas'
 import {
   PELAGO_MAX_CHAIN_LENGTH,
   type PelagoModelCatalogEntry,
@@ -44,7 +45,7 @@ export function PelagoModelChainSlotCard({
   const existingKeys = new Set(
     chain.map((ref) => modelRefKey(ref.agent, ref.model, ref.providerId))
   )
-  const available = candidates.filter((entry) => !existingKeys.has(entry.key))
+  const available = candidates.filter((entry) => !existingKeys.has(entry.key.toLowerCase()))
 
   const filteredAvailable = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -55,6 +56,7 @@ export function PelagoModelChainSlotCard({
       (entry) =>
         entry.displayName.toLowerCase().includes(q) ||
         entry.key.toLowerCase().includes(q) ||
+        (entry.providerId ?? '').toLowerCase().includes(q) ||
         (tuiAgentDisplayName(entry.agent) ?? entry.agent).toLowerCase().includes(q)
     )
   }, [available, query])
@@ -89,7 +91,14 @@ export function PelagoModelChainSlotCard({
     if (chain.length >= PELAGO_MAX_CHAIN_LENGTH) {
       return
     }
-    onChange([...chain, { agent: hit.agent, model: hit.modelId }])
+    onChange([
+      ...chain,
+      {
+        agent: hit.agent,
+        ...(hit.providerId ? { providerId: hit.providerId } : {}),
+        model: hit.modelId
+      }
+    ])
     setQuery('')
     setPickerOpen(false)
   }
@@ -145,6 +154,15 @@ export function PelagoModelChainSlotCard({
                 <span className="min-w-0 flex-1 truncate font-medium text-foreground">
                   {modelLabel}
                 </span>
+                {ref.providerId ? (
+                  <Badge variant="outline">
+                    <span className="max-w-24 truncate font-mono text-3xs">
+                      {ref.providerId === PELAGO_ROUTE_GROUP_PROVIDER_ID
+                        ? t('pelago.modelFabric.groupBadge', 'Group')
+                        : ref.providerId}
+                    </span>
+                  </Badge>
+                ) : null}
                 <span className="hidden shrink-0 text-3xs text-muted-foreground sm:inline">
                   {agentLabel}
                 </span>
@@ -253,6 +271,15 @@ export function PelagoModelChainSlotCard({
                       <span className="min-w-0 flex-1 truncate font-medium">
                         {entry.displayName}
                       </span>
+                      {entry.providerId ? (
+                        <Badge variant="outline">
+                          <span className="max-w-20 truncate font-mono text-3xs">
+                            {entry.providerId === PELAGO_ROUTE_GROUP_PROVIDER_ID
+                              ? t('pelago.modelFabric.groupBadge', 'Group')
+                              : entry.providerId}
+                          </span>
+                        </Badge>
+                      ) : null}
                       <span className="shrink-0 text-3xs text-muted-foreground">
                         {tuiAgentDisplayName(entry.agent) ?? entry.agent}
                       </span>

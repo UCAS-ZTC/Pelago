@@ -26,6 +26,7 @@ export type PelagoSnapshotDiffSummary = {
   modelFabricProvidersToAdd: number
   modelFabricProvidersToUpdate: number
   modelFabricProvidersMissingKeys: number
+  modelFabricPrivateNetworkCount: number
   modelFabricRouteGroupsToAdd: number
   modelFabricRouteGroupsToUpdate: number
   modelFabricUnsupported: boolean
@@ -165,6 +166,7 @@ export function computePelagoSnapshotDiff(
   let modelFabricProvidersToAdd = 0
   let modelFabricProvidersToUpdate = 0
   let modelFabricProvidersMissingKeys = 0
+  let modelFabricPrivateNetworkCount = 0
   let modelFabricRouteGroupsToAdd = 0
   let modelFabricRouteGroupsToUpdate = 0
   if (!modelFabricUnsupported) {
@@ -179,6 +181,9 @@ export function computePelagoSnapshotDiff(
       const hasKey = live.liveProviderIdsWithKeys?.has(provider.id) ?? false
       if (willApply && provider.enabled && provider.authHeaderMode !== 'none' && !hasKey) {
         modelFabricProvidersMissingKeys += 1
+      }
+      if (willApply && provider.allowPrivateNetwork === true) {
+        modelFabricPrivateNetworkCount += 1
       }
     }
     const knownProviderIds =
@@ -221,6 +226,7 @@ export function computePelagoSnapshotDiff(
     modelFabricProvidersToAdd,
     modelFabricProvidersToUpdate,
     modelFabricProvidersMissingKeys,
+    modelFabricPrivateNetworkCount,
     modelFabricRouteGroupsToAdd,
     modelFabricRouteGroupsToUpdate,
     modelFabricUnsupported

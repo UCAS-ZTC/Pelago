@@ -1,14 +1,13 @@
 // Encodes canonical IR requests into OpenAI Chat Completions JSON payloads.
+import type { ModelFabricIrImagePart, ModelFabricIrRequest } from './model-fabric-ir-types'
 import {
   assertStatelessCrossProtocol,
   filterToolChoiceForNames,
   imagePartToUri,
   normalizeIrTurnPairs,
   thinkingBudgetToEffort,
-  wrapCustomToolSchema,
-  type ModelFabricIrImagePart,
-  type ModelFabricIrRequest
-} from './model-fabric-ir-types'
+  wrapCustomToolSchema
+} from './model-fabric-ir-normalization'
 
 function encodeImagePart(img: ModelFabricIrImagePart): Record<string, unknown> | null {
   const url = imagePartToUri(img.mediaType, img.data, img.url)

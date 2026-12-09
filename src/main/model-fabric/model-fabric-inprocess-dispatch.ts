@@ -1,0 +1,253 @@
+// Direct in-process 4-dialect IR execution (`completeIrInProcess` & `streamIrInProcess`).
+import type { ModelFabricProtocol } from '../../shared/model-fabric/model-fabric-identifiers'
+import {
+  emptyCacheSignal,
+  extractAnthropicCacheSignal,
+  mergeCacheSignalMax,
+  resolveMeasuredCacheTtlMs,
+  type ModelFabricCacheSignal
+} from './model-fabric-cache-signal'
+import {
+  guardUnstartedAsyncGenerator,
+  ModelFabricInProcessError,
+  parseJsonObjectResponse,
+  readSafeInProcessBody,
+  type InProcessModelFabricDispatchDeps,
+  type ModelFabricInProcessRequestMeta,
+  type OpenedInProcessResponse
+} from './model-fabric-inprocess-body'
+import { openInProcessUpstream } from './model-fabric-inprocess-upstream'
+import {
+  emptyIrUsage,
+  type ModelFabricIrRequest,
+  type ModelFabricIrResponse,
+  type ModelFabricIrUsage
+} from './model-fabric-ir-types'
+import {
+  getStreamParser,
+  irResponseToStreamEvents,
+  parseResponseToIr,
+  recordResponseThoughtSignatures,
+  redactStreamErrors
+} from './model-fabric-protocol-bridge'
+import {
+  isCumulativePromptProtocol,
+  mergeStreamUsage,
+  type ModelFabricStreamEvent
+} from './model-fabric-stream-ir-types'
+
+export {
+  ModelFabricInProcessError,
+  type GatewayInflightMeta,
+  type InProcessModelFabricDispatchDeps,
+  type ModelFabricInProcessRequestMeta
+} from './model-fabric-inprocess-upstream'
+
+export type ModelFabricInProcessStreamResult = {
+  providerId: string
+  modelId: string
+  protocol: ModelFabricProtocol
+  events: AsyncGenerator<ModelFabricStreamEvent>
+  getUsage: () => ModelFabricIrUsage
+}
+
+export type ModelFabricInProcessTextResult = {
+  providerId: string
+  modelId: string
+  protocol: ModelFabricProtocol
+  text: string
+  response: ModelFabricIrResponse
+  usage: ModelFabricIrUsage
+}
+
+function recordInProcessAffinityAndUsage(
+  deps: InProcessModelFabricDispatchDeps,
+  meta: ModelFabricInProcessRequestMeta,
+  opened: OpenedInProcessResponse,
+  usage: ModelFabricIrUsage | null,
+  cacheAcc: ModelFabricCacheSignal
+): void {
+  const { provider, modelId } = opened.target
+  const hasSig = cacheAcc.ephemeral5mTokens > 0 || cacheAcc.ephemeral1hTokens > 0
+  const cacheSignal = hasSig ? { ...cacheAcc } : undefined
+  const ttlMs = resolveMeasuredCacheTtlMs({
+    protocol: provider.protocol,
+    baseUrl: provider.baseUrl,
+    usage,
+    cacheSignal,
+    approxInputTokens: opened.approxInputTokens
+  })
+  if (ttlMs !== null && opened.scopeKey) {
+    deps.affinity.record({
+      scopeKey: opened.scopeKey,
+      providerId: provider.id,
+      modelId,
+      keyId: opened.usedKeyId ?? '__keyless__',
+      ttlMs
+    })
+  }
+  deps.emitUsage(meta, {
+    providerId: provider.id,
+    modelId,
+    protocol: provider.protocol,
+    usage,
+    ...(cacheSignal ? { cacheSignal } : {})
+  })
+}
+
+/** Executes a single non-streaming canonical IR request in-process with failover, affinity & usage. */
+export async function completeIrInProcess(
+  deps: InProcessModelFabricDispatchDeps,
+  meta: ModelFabricInProcessRequestMeta,
+  ir: ModelFabricIrRequest
+): Promise<ModelFabricInProcessTextResult> {
+  const opened = await openInProcessUpstream(deps, meta, ir, false)
+  try {
+    const { provider, modelId } = opened.target
+    const buf = await readSafeInProcessBody(deps, opened)
+    const json = parseJsonObjectResponse(
+      buf,
+      provider.protocol,
+      opened.plan.allSecrets,
+      provider.id
+    )
+    const response = parseResponseToIr(provider.protocol, json, modelId)
+    const isAlive = () => !deps.isClosed() && !opened.controller.signal.aborted
+    if (!isAlive()) {
+      throw new ModelFabricInProcessError('Model Fabric request aborted.', 499, provider.id)
+    }
+    if (opened.sigKey) {
+      recordResponseThoughtSignatures(response, (callId, sig) => {
+        if (isAlive()) {
+          deps.thoughtSignatures.set(opened.sigKey, callId, sig)
+        }
+      })
+    }
+    const cacheAcc = emptyCacheSignal()
+    if (provider.protocol === 'anthropic-messages') {
+      mergeCacheSignalMax(cacheAcc, extractAnthropicCacheSignal(json.usage))
+    }
+    if (isAlive()) {
+      recordInProcessAffinityAndUsage(deps, meta, opened, response.usage, cacheAcc)
+    }
+    const text = response.parts
+      .filter((p) => p.kind === 'text')
+      .map((p) => p.text)
+      .join('')
+    return {
+      providerId: provider.id,
+      modelId,
+      protocol: provider.protocol,
+      text,
+      response,
+      usage: response.usage
+    }
+  } finally {
+    opened.release()
+  }
+}
+
+/** Opens a streaming canonical IR request in-process (SSE or JSON-for-stream synthesis). */
+export async function streamIrInProcess(
+  deps: InProcessModelFabricDispatchDeps,
+  meta: ModelFabricInProcessRequestMeta,
+  ir: ModelFabricIrRequest
+): Promise<ModelFabricInProcessStreamResult> {
+  const opened = await openInProcessUpstream(deps, meta, ir, true)
+  const { provider, modelId } = opened.target
+  const cumulative = isCumulativePromptProtocol(provider.protocol)
+  const accUsage = emptyIrUsage()
+  const cacheAcc = emptyCacheSignal()
+  const contentType = (opened.response.headers.get('content-type') ?? '').toLowerCase()
+  const isSse = contentType.includes('text/event-stream') && opened.response.body !== null
+
+  let disposed = false
+  let clearPreStartAbort = (): void => undefined
+  const isAlive = () => !deps.isClosed() && !opened.controller.signal.aborted
+  const dispose = (finishedCleanly: boolean): void => {
+    if (disposed) {
+      return
+    }
+    disposed = true
+    clearPreStartAbort()
+    if (finishedCleanly && isAlive()) {
+      recordInProcessAffinityAndUsage(deps, meta, opened, accUsage, cacheAcc)
+    } else if (!finishedCleanly) {
+      void opened.response.body?.cancel().catch(() => undefined)
+    }
+    opened.release()
+  }
+
+  const inner = (async function* (): AsyncGenerator<ModelFabricStreamEvent> {
+    const blockCallIds = new Map<string, string>()
+    let finishedCleanly = false
+    try {
+      if (!isAlive()) {
+        throw new ModelFabricInProcessError('Model Fabric request aborted.', 499, provider.id)
+      }
+      let source: AsyncIterable<ModelFabricStreamEvent>
+      if (isSse && opened.response.body) {
+        const parser = getStreamParser(provider.protocol)
+        source = redactStreamErrors(
+          parser(opened.response.body, {
+            model: modelId,
+            signal: opened.controller.signal,
+            stallMs: deps.stallMs,
+            onCacheSignal: (sig) => mergeCacheSignalMax(cacheAcc, sig)
+          }),
+          opened.plan.allSecrets
+        )
+      } else {
+        const buf = await readSafeInProcessBody(deps, opened)
+        const json = parseJsonObjectResponse(
+          buf,
+          provider.protocol,
+          opened.plan.allSecrets,
+          provider.id
+        )
+        if (provider.protocol === 'anthropic-messages') {
+          mergeCacheSignalMax(cacheAcc, extractAnthropicCacheSignal(json.usage))
+        }
+        source = irResponseToStreamEvents(parseResponseToIr(provider.protocol, json, modelId))
+      }
+      for await (const ev of source) {
+        if (!isSse && !isAlive()) {
+          throw new ModelFabricInProcessError('Model Fabric request aborted.', 499, provider.id)
+        }
+        if (ev.kind === 'block_start' && ev.blockKind === 'tool_call' && ev.callId) {
+          blockCallIds.set(ev.blockKey, ev.callId)
+        } else if (ev.kind === 'block_stop' && ev.thoughtSignature && opened.sigKey) {
+          const callId = blockCallIds.get(ev.blockKey)
+          if (callId && isAlive()) {
+            deps.thoughtSignatures.set(opened.sigKey, callId, ev.thoughtSignature)
+          }
+        }
+        if (
+          (ev.kind === 'stream_start' || ev.kind === 'usage_delta' || ev.kind === 'stream_end') &&
+          ev.usage
+        ) {
+          mergeStreamUsage(accUsage, ev.usage, cumulative)
+        }
+        if (ev.kind === 'stream_end') {
+          finishedCleanly = true
+        }
+        yield ev
+      }
+    } finally {
+      dispose(finishedCleanly)
+    }
+  })()
+
+  const guarded = guardUnstartedAsyncGenerator(inner, opened.controller.signal, () =>
+    dispose(false)
+  )
+  clearPreStartAbort = guarded.clearPreStartAbort
+
+  return {
+    providerId: provider.id,
+    modelId,
+    protocol: provider.protocol,
+    events: guarded.events,
+    getUsage: () => ({ ...accUsage })
+  }
+}

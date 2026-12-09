@@ -337,7 +337,10 @@ const TUI_AGENT_CONFIG_SOURCE: Record<TuiAgent, TuiAgentConfigSource> = {
   jcode: { detectCmd: 'jcode', launchCmd: 'jcode', expectedProcess: 'jcode', promptInjectionMode: 'stdin-after-start', suppressOscColorQueryReplies: true },
   // Bare `reasonix` opens its interactive TUI; `-p`/`run` are headless one-shots.
   // prettier-ignore
-  reasonix: { detectCmd: 'reasonix', promptInjectionMode: 'stdin-after-start' }
+  reasonix: { detectCmd: 'reasonix', promptInjectionMode: 'stdin-after-start' },
+  // Built-in chat-only HTTP agent; never probes PATH or opens a PTY terminal.
+  // prettier-ignore
+  'pelago-direct': { detectCmd: 'pelago-direct', detectUnsupportedRuntimes: ['darwin', 'linux', 'win32', 'wsl'], chatOnly: true, promptInjectionMode: 'stdin-after-start' }
 }
 
 export const TUI_AGENT_CONFIG: Record<TuiAgent, TuiAgentConfig> = Object.fromEntries(
@@ -347,9 +350,11 @@ export const TUI_AGENT_CONFIG: Record<TuiAgent, TuiAgentConfig> = Object.fromEnt
   ])
 ) as Record<TuiAgent, TuiAgentConfig>
 
-export function isTuiAgent(value: unknown): value is TuiAgent {
-  return typeof value === 'string' && Object.hasOwn(TUI_AGENT_CONFIG, value)
-}
+// prettier-ignore
+export function isTuiAgent(value: unknown): value is TuiAgent { return typeof value === 'string' && Object.hasOwn(TUI_AGENT_CONFIG, value) }
+
+// prettier-ignore
+export function isChatOnlyTuiAgent(value: unknown): boolean { return isTuiAgent(value) && TUI_AGENT_CONFIG[value].chatOnly === true }
 
 export function agentSuppressesOscColorQueryReplies(agent: unknown): boolean {
   return isTuiAgent(agent) && TUI_AGENT_CONFIG[agent].suppressOscColorQueryReplies === true

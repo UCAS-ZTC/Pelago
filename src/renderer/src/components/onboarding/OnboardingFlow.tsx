@@ -294,6 +294,7 @@ export default function OnboardingFlow({
                   isDetecting={flow.isDetectingAgents}
                   yoloPermissions={flow.yoloPermissions}
                   onYoloPermissionsChange={flow.setYoloPermissions}
+                  onBeforeOpenModelFabric={() => void flow.setUpLater()}
                 />
               )}
               {currentStep.id === 'theme' && (

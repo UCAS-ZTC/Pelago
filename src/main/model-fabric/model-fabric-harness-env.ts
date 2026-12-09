@@ -60,6 +60,16 @@ export function isModelFabricLaunchEnv(env: Readonly<Record<string, string>> | u
   return env?.[PELAGO_MODEL_FABRIC_MANAGED_ENV] === '1'
 }
 
+export function assertHarnessSupportsManagedProtocol(
+  agent: BotAgent,
+  protocol: ModelFabricProtocol
+): void {
+  const cap = getHarnessByokCapability(agent)
+  if (cap.byokMode !== 'managed' || !isHarnessCompatibleWithProtocol(agent, protocol)) {
+    throw new Error(`Harness "${agent}" does not support protocol "${protocol}".`)
+  }
+}
+
 /** Builds isolated loopback env variables for a single child session without touching user dotfiles. */
 export function buildHarnessModelFabricEnv(params: {
   agent: BotAgent

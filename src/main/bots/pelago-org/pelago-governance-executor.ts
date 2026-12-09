@@ -13,6 +13,8 @@ import { InvalidArgumentError } from '../../runtime/rpc/core'
 import { dropUnreadBotRequests } from '../../runtime/rpc/methods/orchestration/messaging/bot-request-outcome'
 import { BotLaunchSchema } from '../../../shared/bots/bot-launch'
 import { BOT_AGENTS, type BotAgent } from '../../../shared/bots/bot-record-schemas'
+import { isManagedModelFabricAgent } from '../../../shared/model-fabric/model-fabric-harness-capabilities'
+import { ModelFabricSelectionSchema } from '../../../shared/model-fabric/model-fabric-schemas'
 import { ztcBotSharedSkillsEnabled } from '../../../shared/ztc-bots/ztc-shared-bot-contract'
 import { botHomeFolder, localBotHomeFilesystem } from '../bot-home'
 import { linkBotOwnSkills } from '../bot-own-skills'
@@ -181,20 +183,37 @@ export async function applyApprovedPelagoProposal(
           : payload.launch !== undefined
             ? BotLaunchSchema.parse(payload.launch)
             : undefined
-      beforeJson = JSON.stringify({
-        agent: prev.agent,
-        launch: prev.launch ?? null,
-        launchByAgent: prev.launchByAgent ?? null,
-        soulText: prevSoul,
-        paused: prev.paused ?? false,
-        inheritSharedSoul: prev.inheritSharedSoul,
-        inheritSharedMemory: prev.inheritSharedMemory,
-        inheritSharedSkills: prev.inheritSharedSkills
-      })
+      const parsedFabric =
+        payload.modelFabric === null
+          ? null
+          : payload.modelFabric !== undefined
+            ? ModelFabricSelectionSchema.parse(payload.modelFabric)
+            : parsedAgent !== undefined || parsedLaunch !== undefined
+              ? null
+              : undefined
+      const effectiveAgent = parsedAgent ?? prev.agent
+      if (parsedFabric && !isManagedModelFabricAgent(effectiveAgent)) {
+        throw new InvalidArgumentError(
+          `Agent "${effectiveAgent}" is native-only and cannot use Model Fabric routing.`
+        )
+      }
+      const snapBot = (b: typeof prev, soul: string | null) =>
+        JSON.stringify({
+          agent: b.agent,
+          launch: b.launch ?? null,
+          launchByAgent: b.launchByAgent ?? null,
+          modelFabric: b.modelFabric ?? null,
+          soulText: soul,
+          paused: b.paused ?? false,
+          inheritSharedSoul: b.inheritSharedSoul,
+          inheritSharedMemory: b.inheritSharedMemory,
+          inheritSharedSkills: b.inheritSharedSkills
+        })
+      beforeJson = snapBot(prev, prevSoul)
       const saved = await runtime.bots.update(botId, {
         ...(parsedAgent !== undefined ? { agent: parsedAgent } : {}),
         ...(parsedLaunch !== undefined ? { launch: parsedLaunch } : {}),
-        ...(parsedAgent !== undefined || parsedLaunch !== undefined ? { modelFabric: null } : {}),
+        ...(parsedFabric !== undefined ? { modelFabric: parsedFabric } : {}),
         ...(typeof payload.paused === 'boolean' ? { paused: payload.paused } : {}),
         ...(typeof payload.inheritSharedSoul === 'boolean'
           ? { inheritSharedSoul: payload.inheritSharedSoul }
@@ -218,13 +237,14 @@ export async function applyApprovedPelagoProposal(
           ztcBotSharedSkillsEnabled(saved)
         ).catch(() => {})
       }
-      if (parsedAgent !== undefined || parsedLaunch !== undefined) {
+      if (parsedAgent !== undefined || parsedLaunch !== undefined || parsedFabric !== undefined) {
         await syncBotActiveSessionsAfterModelUpdate(runtime, saved, {
           routingSource: 'user',
           routingReason: proposal.reason ?? undefined,
           preservePermissionMode: true,
           syncGroups: true,
-          ...(prev.modelFabric ? { forceRestart: true } : {})
+          ...(prev.modelFabric ? { outgoingModelFabricActive: true } : {}),
+          ...(prev.modelFabric || parsedFabric ? { forceRestart: true } : {})
         }).catch(() => undefined)
       }
       if (typeof payload.soulText === 'string') {
@@ -234,16 +254,7 @@ export async function applyApprovedPelagoProposal(
         await dropUnreadBotRequests(runtime, botId, 'paused')
         await runtime.pelagoOrg.onBotUnavailable(botId, `Subordinate ${prev.name} was paused.`)
       }
-      afterJson = JSON.stringify({
-        agent: saved.agent,
-        launch: saved.launch ?? null,
-        launchByAgent: saved.launchByAgent ?? null,
-        soulText: typeof payload.soulText === 'string' ? payload.soulText : prevSoul,
-        paused: saved.paused ?? false,
-        inheritSharedSoul: saved.inheritSharedSoul,
-        inheritSharedMemory: saved.inheritSharedMemory,
-        inheritSharedSkills: saved.inheritSharedSkills
-      })
+      afterJson = snapBot(saved, typeof payload.soulText === 'string' ? payload.soulText : prevSoul)
       break
     }
     case 'bot.create': {

@@ -1,14 +1,13 @@
 // Encodes canonical IR requests into Gemini API (`/v1beta/models/*`) JSON payloads.
+import { isJsonRecord, type ModelFabricIrRequest } from './model-fabric-ir-types'
 import {
   assertStatelessCrossProtocol,
   effortToThinkingBudget,
   filterToolChoiceForNames,
-  isJsonRecord,
   normalizeIrTurnPairs,
   parseToolArgsObject,
-  wrapCustomToolSchema,
-  type ModelFabricIrRequest
-} from './model-fabric-ir-types'
+  wrapCustomToolSchema
+} from './model-fabric-ir-normalization'
 
 /** Official Gemini sentinel accepted when replaying tool calls lacking a signed Gemini thought. */
 export const GEMINI_SKIP_THOUGHT_SIGNATURE = 'skip_thought_signature_validator'

@@ -132,6 +132,7 @@ export async function applyPelagoSnapshotImport(params: {
   target: PelagoOrgRpcTarget
   mode: PelagoSnapshotImportMode
   includeShellRules: boolean
+  includePrivateNetwork?: boolean
 }): Promise<{
   departmentsApplied: number
   rulesApplied: number
@@ -141,7 +142,7 @@ export async function applyPelagoSnapshotImport(params: {
   routeGroupsApplied: number
   routeGroupsSkippedLegacy: number
 }> {
-  const { incoming, target, mode, includeShellRules } = params
+  const { incoming, target, mode, includeShellRules, includePrivateNetwork = false } = params
   const { orgState, sharedHub, modelCatalog, rulesRes, modelFabricRes } =
     await fetchLiveSnapshotState(target)
 
@@ -151,7 +152,8 @@ export async function applyPelagoSnapshotImport(params: {
     incoming.modelFabricProviders,
     liveProviderIds,
     mode,
-    target
+    target,
+    includePrivateNetwork
   )
   const knownProviderIds = new Set([...(liveProviderIds ?? []), ...providerImport.appliedIds])
   const routeGroupImport = await importSnapshotModelFabricRouteGroups(

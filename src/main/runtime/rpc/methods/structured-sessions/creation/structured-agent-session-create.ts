@@ -71,7 +71,7 @@ export async function prepareStructuredAgentSessionCreateForWorktree(args: {
   /** Explicit picks override seed keys at rest; acquired in-process launches replace the seed. */
   optionsMode?: 'replace-model-selection'
   options?: Readonly<Record<string, string>>
-  modelFabric?: ModelFabricSelectionRef
+  modelFabric?: ModelFabricSelectionRef | null
   /** Use the caller-reserved tab id at publication; absent, derive the legacy id. Keep it outside launch fingerprints. */
   tabId?: string
   firstMessage?: StructuredAgentSessionFirstMessage
@@ -115,7 +115,7 @@ export async function prepareStructuredAgentSessionCreateForWorktree(args: {
   const legacyReplay =
     !args.firstMessage &&
     !args.options &&
-    !args.modelFabric &&
+    args.modelFabric === undefined &&
     priorOperation?.fingerprint === attachFingerprint
   const atRest =
     args.atRest !== undefined &&
@@ -143,7 +143,7 @@ export async function prepareStructuredAgentSessionCreateForWorktree(args: {
     attachParams: {
       ...resolvedAttach,
       ...(picked ? { options: picked } : {}),
-      ...(args.modelFabric ? { modelFabric: args.modelFabric } : {}),
+      ...(args.modelFabric !== undefined ? { modelFabric: args.modelFabric } : {}),
       ...(args.tabId ? { surfaceTabId: args.tabId } : {}),
       provider: resolved.provider,
       agent: resolved.agent,
@@ -276,7 +276,7 @@ export async function createStructuredAgentSessionForWorktree(args: {
   activate: boolean
   optionsMode?: 'replace-model-selection'
   options?: Readonly<Record<string, string>>
-  modelFabric?: ModelFabricSelectionRef
+  modelFabric?: ModelFabricSelectionRef | null
   tabId?: string
   /** Create without starting the agent; its first message starts it. */
   atRest?: true

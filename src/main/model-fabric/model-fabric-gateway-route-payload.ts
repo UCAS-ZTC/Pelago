@@ -10,7 +10,8 @@ import {
   parseGeminiModelPath,
   rewriteGeminiScopedPath
 } from './model-fabric-gateway-http'
-import { collectCustomToolNames, isJsonRecord } from './model-fabric-ir-types'
+import { isJsonRecord } from './model-fabric-ir-types'
+import { collectCustomToolNames } from './model-fabric-ir-normalization'
 import {
   encodeIrForProtocol,
   parseRequestToIr,

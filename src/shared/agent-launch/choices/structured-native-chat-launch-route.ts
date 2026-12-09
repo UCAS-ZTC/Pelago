@@ -59,6 +59,9 @@ export function nativeChatPreferenceFor(
   settings: NativeChatDefaultSettings | null | undefined,
   agent: string
 ): boolean {
+  if (agent === 'pelago-direct') {
+    return true
+  }
   const override = settings?.nativeChatProviders?.[agent]
   return typeof override === 'boolean' ? override : settings?.agentDefaultSurface === 'chat'
 }

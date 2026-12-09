@@ -143,8 +143,10 @@ export function formatBillingCompact(t: Translate, entry: PelagoModelCatalogEntr
 }
 
 export function modelRefKey(agent: string, model?: string, providerId?: string): string {
-  const scope = providerId ? `${agent}@${providerId}` : agent
-  return model ? `${scope}::${model}` : `${scope}::default`
+  const normProvider = providerId?.trim() || undefined
+  const scope = normProvider ? `${agent}@${normProvider}` : agent
+  const normModel = model?.trim().toLowerCase()
+  return (normModel ? `${scope}::${normModel}` : `${scope}::default`).toLowerCase()
 }
 
 export function pelagoTierActiveClass(tier: PelagoModelTier): string {

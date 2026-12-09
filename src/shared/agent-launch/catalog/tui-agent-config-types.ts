@@ -31,6 +31,8 @@ export type TuiAgentConfig = {
   detectRequiredCommands?: readonly string[]
   /** Detection runtimes where this launch mode is not available as a detected agent. */
   detectUnsupportedRuntimes?: readonly TuiAgentDetectionRuntime[]
+  /** True for built-in in-process agents that run solely in structured chat (never a PTY terminal). */
+  chatOnly?: true
   launchCmd: string
   /** Platform-specific launch command when the public binary name differs. */
   launchCmdByPlatform?: Partial<Record<NodeJS.Platform, string>>

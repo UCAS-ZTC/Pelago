@@ -8,6 +8,7 @@ import { LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host/execu
 import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
 import { onManagedRuntimeReleasesChanged } from '../../../node-runtime/managed-runtime-installation'
 import { onAgentsRefreshedOnHost } from '../../../preflight/agents-refreshed-on-host'
+import { onModelFabricProvidersChanged } from '../../../model-fabric/model-fabric-change-events'
 import { ACP_LAUNCH_SPECS } from '../../../acp/launch/acp-launch-registry'
 import {
   observeStructuredAgentLaunch,
@@ -57,6 +58,13 @@ async function observeHostAgent(
   { definition: { agent }, supportsLocation, chatProgram }: StructuredAgentRuntimeMetadata,
   runtime: HealthRuntime
 ): Promise<AgentSessionAgentAvailability> {
+  if (chatProgram?.builtinReady) {
+    if (!supportsLocation(HOST_LOCATION)) {
+      return { agent, state: 'refused', reason: 'agent' }
+    }
+    const ready = await chatProgram.builtinReady().catch(() => false)
+    return ready ? { agent, state: 'available' } : { agent, state: 'refused', reason: 'agent' }
+  }
   if (chatProgram?.onlyHostAlternative?.() && supportsLocation(HOST_LOCATION)) {
     const ready = await structuredAgentHostAlternativeReady(agent, runtime).catch(() => null)
     if (ready !== false) {
@@ -91,6 +99,13 @@ async function observeChatProgram(
 ): Promise<NonNullable<AgentSessionAgentAvailability['chatProgram']>> {
   if (!chatProgram) {
     return 'unknown'
+  }
+  if (chatProgram.builtinReady) {
+    try {
+      return (await chatProgram.builtinReady()) ? 'available' : 'missing'
+    } catch {
+      return 'missing'
+    }
   }
   let shellEnv: Record<string, string>
   let settings: LaunchEnvironmentSettings
@@ -146,6 +161,8 @@ export function installStructuredAgentAvailability(
   const readers = new Set<StructuredAgentAvailabilityReader>()
   let latest: readonly AgentSessionAgentAvailability[] | undefined
   let pass = 0
+  let builtinSeq = 0
+  let builtinDirty = false
   const derive = (capture = true): void => {
     const mine = ++pass
     // Explicit Refresh already captured; first use and settings changes need fresh facts.
@@ -168,6 +185,10 @@ export function installStructuredAgentAvailability(
         if (mine === pass) {
           latest = agents
           readers.forEach((read) => read(agents))
+          if (builtinDirty) {
+            builtinDirty = false
+            refreshBuiltinAgents()
+          }
         }
       })
   }
@@ -176,7 +197,38 @@ export function installStructuredAgentAvailability(
       derive()
     }
   })
+  const refreshBuiltinAgents = (): void => {
+    if (!latest) {
+      builtinDirty = true
+      return
+    }
+    const base = latest
+    const snapPass = pass
+    const mySeq = ++builtinSeq
+    void Promise.all(
+      STRUCTURED_AGENT_RUNTIME_METADATA.map(async (meta, idx) => {
+        if (!meta.chatProgram?.builtinReady) {
+          return base[idx]!
+        }
+        const ready =
+          meta.supportsLocation(HOST_LOCATION) &&
+          (await meta.chatProgram.builtinReady().catch(() => false))
+        return {
+          agent: meta.definition.agent,
+          state: ready ? ('available' as const) : ('refused' as const),
+          ...(ready ? {} : { reason: 'agent' as const }),
+          chatProgram: ready ? ('available' as const) : ('missing' as const)
+        }
+      })
+    ).then((agents) => {
+      if (snapPass === pass && mySeq === builtinSeq) {
+        latest = agents
+        readers.forEach((read) => read(agents))
+      }
+    })
+  }
   onAgentsRefreshedOnHost(() => derive(false))
+  onModelFabricProvidersChanged(refreshBuiltinAgents)
   onManagedRuntimeReleasesChanged(() => derive(false))
   // A host program's new answer (e.g. agy found incompatible at a chat start) changes its chat program.
   ACP_LAUNCH_SPECS.forEach((spec) => spec.hostBackend?.onSelectionChanged?.(() => derive(false)))

@@ -26,7 +26,10 @@ import { isFailoverStatusCode, type KeyCooldownTracker } from './model-fabric-ke
 import { waitCancellable, type KeyHealthTracker } from './model-fabric-key-health'
 import type { UpstreamFetchFn } from './model-fabric-pinned-fetch'
 import type { ActiveKeySecret, ModelFabricProviderStore } from './model-fabric-provider-store'
-import { selectRouteGroupCandidates } from './model-fabric-route-group-selector'
+import {
+  resolveTargetKeyDispatchOptions,
+  selectRouteGroupCandidates
+} from './model-fabric-route-group-selector'
 import { dispatchWithKeyFailover } from './model-fabric-upstream-dispatch'
 
 export type GatewayGrantTarget = {
@@ -63,6 +66,11 @@ export async function resolveGatewayGrantPlan(
     if (!provider || !provider.enabled) {
       return { kind: 'error', status: 503, message: `Provider "${grant.providerId}" is disabled.` }
     }
+    const modelLower = grant.modelId.trim().toLowerCase()
+    const modelEntry = provider.models.find((m) => m.id.trim().toLowerCase() === modelLower)
+    if (modelEntry && modelEntry.enabled === false) {
+      return { kind: 'error', status: 503, message: `Model "${grant.modelId}" is disabled.` }
+    }
     const keys = await store.resolveActiveKeySecrets(provider.id)
     if (provider.authHeaderMode !== 'none' && keys.length === 0) {
       return {
@@ -95,6 +103,13 @@ export async function resolveGatewayGrantPlan(
     }
     const provider = byId.get(t.providerId)
     if (!provider || !provider.enabled) {
+      continue
+    }
+    const targetModelLower = t.modelId.trim().toLowerCase()
+    const targetModelEntry = provider.models.find(
+      (m) => m.id.trim().toLowerCase() === targetModelLower
+    )
+    if (targetModelEntry && targetModelEntry.enabled === false) {
       continue
     }
     let keys = keysByProvider.get(provider.id)
@@ -164,19 +179,21 @@ export async function dispatchAcrossGrantTargets(params: {
     prefixHash
   })
   let sticky: CacheAffinityEntry | null = affinity.lookup(scopeKey)
-  let ordered: GatewayGrantTarget[]
+  let ordered: (GatewayGrantTarget & { primaryKeyId?: string | null })[]
   let waitedForPace = false
   if (plan.kind === 'single') {
     ordered = [plan.target]
   } else {
-    let selected = selectRouteGroupCandidates({
-      group: plan.group,
-      resolvedProviders: plan.targets,
-      sticky,
-      cooldowns,
-      health,
-      approxInputTokens: params.approxInputTokens
-    })
+    const pick = () =>
+      selectRouteGroupCandidates({
+        group: plan.group,
+        resolvedProviders: plan.targets,
+        sticky,
+        cooldowns,
+        health,
+        approxInputTokens: params.approxInputTokens
+      })
+    let selected = pick()
     if (selected.paceWaitMs > 0) {
       waitedForPace = true
       const ok = await waitCancellable(selected.paceWaitMs, params.signal)
@@ -186,14 +203,7 @@ export async function dispatchAcrossGrantTargets(params: {
           : new Error('Request aborted during pace backoff.')
       }
       sticky = affinity.lookup(scopeKey)
-      selected = selectRouteGroupCandidates({
-        group: plan.group,
-        resolvedProviders: plan.targets,
-        sticky,
-        cooldowns,
-        health,
-        approxInputTokens: params.approxInputTokens
-      })
+      selected = pick()
     }
     ordered = selected.ordered
   }
@@ -203,12 +213,14 @@ export async function dispatchAcrossGrantTargets(params: {
   for (let i = 0; i < ordered.length; i += 1) {
     const target = ordered[i]!
     const hasMoreTargets = i + 1 < ordered.length
-    const stickyKeyId =
-      sticky &&
-      sticky.providerId === target.provider.id &&
-      sticky.modelId.toLowerCase() === target.modelId.toLowerCase()
-        ? sticky.keyId
-        : null
+    const keyOpts = resolveTargetKeyDispatchOptions({
+      isGroup: plan.kind === 'group',
+      groupStrategy: plan.kind === 'group' ? plan.group.strategy : undefined,
+      providerId: target.provider.id,
+      modelId: target.modelId,
+      primaryKeyId: target.primaryKeyId,
+      sticky
+    })
     try {
       const built = buildGatewayUpstreamPayload({
         method: params.method,
@@ -242,7 +254,7 @@ export async function dispatchAcrossGrantTargets(params: {
         anthropicBeta: firstIncomingHeader(params.req, 'anthropic-beta'),
         cooldowns,
         health,
-        stickyKeyId,
+        ...keyOpts,
         approxInputTokens: params.approxInputTokens,
         skipPaceWait: waitedForPace || hasMoreTargets,
         fetchUpstream: params.fetchUpstream,

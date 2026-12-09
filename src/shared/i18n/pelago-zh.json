@@ -2835,7 +2835,7 @@
       "modelToolkit": "模型工具箱",
       "engine": "当前引擎",
       "model": "指定模型",
-      "switchHint": "使用下方输入框内联切换器，即可在 23 家模型源之间原地无损切换且保留完整对话历史。",
+      "switchHint": "使用下方输入框内联切换器，即可在 24 家模型源之间原地无损切换且保留完整对话历史。",
       "workspace": "工作区与记忆",
       "copyPathAria": "复制工作区路径",
       "spend7d": "近 7 天消耗",
@@ -2967,7 +2967,7 @@
     },
     "briefing": {
       "emptyTitle": "组建你的 AI 团队",
-      "emptyDesc": "聘用拥有持久记忆、可在 23 家模型源间无损切换的 AI 员工。真实的汇报卡片与待拍板事项将在此自动浮现。",
+      "emptyDesc": "聘用拥有持久记忆、可在 24 家模型源间无损切换的 AI 员工。真实的汇报卡片与待拍板事项将在此自动浮现。",
       "ctaHire": "聘用总管 / 首位员工",
       "ctaBlueprint": "选择公司蓝图",
       "ctaFolder": "打开代码文件夹",
@@ -3286,6 +3286,7 @@
       "importModeAria": "快照导入模式",
       "importedToast": "快照导入完成（{{depts}} 个部门、{{rules}} 条规则、{{facts}} 条共享记忆）。",
       "includeShellRules": "包含 {{count}} 条本地 Shell 命令规则（为安全起见默认跳过）",
+      "includePrivateNetwork": "允许 {{count}} 个导入的供应商访问私网局域网地址（为安全起见默认关闭）",
       "incomingSecretsWarn": "警告：待导入文件包含 {{count}} 处疑似敏感密钥片段，请核对后再导入。",
       "keywords": {
         "backup": "备份",
@@ -3315,6 +3316,11 @@
       "importedWithProvidersToast": "快照导入完成（{{depts}} 个部门、{{rules}} 条规则、{{facts}} 条共享记忆、{{providers}} 个供应商）。",
       "importedWithLegacyProvidersToast": "快照导入完成（{{depts}} 个部门、{{rules}} 条规则、{{facts}} 条共享记忆；旧版主机已跳过 {{providers}} 个供应商）。"
     },
+    "direct": {
+      "agentName": "Pelago Direct",
+      "noCliHint": "尚未安装外部 CLI？可在 Model Fabric 中添加自有 API 密钥、Ollama 或本地 Magpie 网关，直接通过内置 Pelago Direct 开始对话。",
+      "openModelFabric": "配置 API 密钥 / Ollama…"
+    },
     "modelFabric": {
       "title": "自定义供应商与本地 Magpie（Model Fabric）",
       "desc": "自定义端点、加密多密钥路由（顺序 / 轮询 / 智能 / 限流控速）、跨供应商路由组、缓存亲和与四协议回环互转（Anthropic · OpenAI · Responses · Gemini）。",
@@ -3324,6 +3330,8 @@
       "loading": "正在加载自定义供应商…",
       "empty": "尚未配置自定义供应商。可一键连接本地 Magpie（127.0.0.1:3425）或添加自有 API 密钥。",
       "upgradeRequired": "该远程主机需升级至 Pelago v0.1.0 或更高版本，方可管理自定义供应商与本地 Magpie。",
+      "requiresChatSurface": "自定义 Model Fabric 路由需要当前主机启用原生对话模式。",
+      "groupBadge": "路由组",
       "backupRecovered": "检测到配置文件写入中断，已自动从上次可用备份恢复。",
       "toggleAria": "启用 {{label}}",
       "syncShortBtn": "同步",

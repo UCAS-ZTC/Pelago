@@ -51,8 +51,13 @@ export type ResolvedModelClassification = {
   defaults: BuiltinClassification
 }
 
-export function formatModelRegistryKey(agent: BotAgent, modelId: string): string {
-  return `${agent}::${modelId.trim()}`
+export function formatModelRegistryKey(
+  agent: BotAgent,
+  modelId: string,
+  providerId?: string
+): string {
+  const scope = providerId ? `${agent}@${providerId}` : agent
+  return `${scope}::${modelId.trim()}`
 }
 
 export function defaultBillingKindForAgent(agent: BotAgent, modelId: string): PelagoBillingKind {
@@ -118,53 +123,8 @@ export function defaultEstimatedPricing(
   }
 }
 
-/**
- * Iterative case-insensitive wildcard matcher supporting `*` and `?` with zero regex backtracking (non-ReDoS).
- */
-export function matchModelGlob(pattern: string, candidate: string): boolean {
-  const p = pattern.trim().toLowerCase()
-  const s = candidate.trim().toLowerCase()
-  let pi = 0
-  let si = 0
-  let starIdx = -1
-  let matchIdx = 0
-  while (si < s.length) {
-    if (pi < p.length && (p[pi] === '?' || p[pi] === s[si])) {
-      pi += 1
-      si += 1
-    } else if (pi < p.length && p[pi] === '*') {
-      starIdx = pi
-      matchIdx = si
-      pi += 1
-    } else if (starIdx !== -1) {
-      pi = starIdx + 1
-      matchIdx += 1
-      si = matchIdx
-    } else {
-      return false
-    }
-  }
-  while (pi < p.length && p[pi] === '*') {
-    pi += 1
-  }
-  return pi === p.length
-}
-
-function globSpecificity(pattern: string): number {
-  const trimmed = pattern.trim()
-  const sep = trimmed.indexOf('::')
-  const agentPart = sep === -1 ? '*' : trimmed.slice(0, sep)
-  const modelPart = sep === -1 ? trimmed : trimmed.slice(sep + 2)
-  let modelLiterals = 0
-  for (const ch of modelPart) {
-    if (ch !== '*' && ch !== '?') {
-      modelLiterals += 1
-    }
-  }
-  // Model-pattern literals dominate specificity; an explicit agent breaks ties over `*`.
-  return modelLiterals * 10 + (agentPart !== '*' ? 1 : 0)
-}
-
+import { matchModelGlob, selectMatchingModelOverride } from './pelago-model-override-matching'
+export { matchModelGlob } from './pelago-model-override-matching'
 import { BUILTIN_EXACT_RULES, BUILTIN_HEURISTIC_RULES } from './pelago-model-registry-table'
 
 export function classifyModelBuiltin(agent: BotAgent, modelId: string): BuiltinClassification {
@@ -199,63 +159,87 @@ export function classifyModelBuiltin(agent: BotAgent, modelId: string): BuiltinC
   }
 }
 
+export type ModelClassificationDefaultOverrides = {
+  tier?: PelagoModelTier
+  specialties?: readonly PelagoModelSpecialty[]
+  billingKind?: PelagoBillingKind
+  pricing?: PelagoModelPricing
+  pricingSource?: 'user' | 'estimated' | 'free'
+}
+
 /**
- * Precedence: exact user override > most-specific user glob rule > built-in exact > built-in heuristic > default `balanced` (`isNewDiscovery: true`).
+ * Precedence: exact scoped (`agent@provider::model`) > scoped `@` glob > exact unscoped (`agent::model`)
+ * > unscoped glob > provider/built-in defaults. Partial overrides preserve caller `defaultOverrides`.
  */
 export function resolveModelClassification(
   agent: BotAgent,
   modelId: string,
-  overrides: readonly PelagoModelClassificationOverride[]
+  overrides: readonly PelagoModelClassificationOverride[],
+  providerId?: string,
+  defaultOverrides?: ModelClassificationDefaultOverrides
 ): ResolvedModelClassification {
-  const key = formatModelRegistryKey(agent, modelId)
+  const key = formatModelRegistryKey(agent, modelId, providerId)
   const lowerKey = key.toLowerCase()
-  const defaults = classifyModelBuiltin(agent, modelId)
+  const baseLowerKey = formatModelRegistryKey(agent, modelId).toLowerCase()
+  const builtin = classifyModelBuiltin(agent, modelId)
+  const baseTier = defaultOverrides?.tier ?? builtin.tier
+  const baseBilling = defaultOverrides?.billingKind ?? builtin.billingKind
+  const baseSpecialties =
+    defaultOverrides?.specialties && defaultOverrides.specialties.length > 0
+      ? [...defaultOverrides.specialties]
+      : builtin.specialties
+  const baseQuotaWeight =
+    defaultOverrides?.tier !== undefined || defaultOverrides?.billingKind !== undefined
+      ? defaultQuotaWeightForTier(baseTier, baseBilling)
+      : builtin.quotaWeight
+  const basePricing =
+    baseBilling === 'local'
+      ? { inputPer1MUsd: 0, outputPer1MUsd: 0, cacheReadPer1MUsd: 0 }
+      : (defaultOverrides?.pricing ?? builtin.pricing)
+  const basePricingSource: 'user' | 'estimated' | 'free' =
+    baseBilling === 'local' ? 'free' : (defaultOverrides?.pricingSource ?? builtin.pricingSource)
+  const defaults: BuiltinClassification = {
+    ...builtin,
+    tier: baseTier,
+    specialties: baseSpecialties,
+    billingKind: baseBilling,
+    quotaWeight: baseQuotaWeight,
+    pricing: basePricing,
+    pricingSource: basePricingSource === 'free' ? 'free' : 'estimated'
+  }
 
-  const exactOverride = overrides.find(
-    (entry) => entry.matchKind === 'exact' && entry.pattern.trim().toLowerCase() === lowerKey
-  )
-  const globOverride = exactOverride
-    ? undefined
-    : overrides
-        .filter((entry) => entry.matchKind === 'glob' && matchModelGlob(entry.pattern, lowerKey))
-        .toSorted((a, b) => {
-          const diff = globSpecificity(b.pattern) - globSpecificity(a.pattern)
-          return diff !== 0 ? diff : a.pattern.localeCompare(b.pattern)
-        })[0]
-
-  const applied = exactOverride ?? globOverride
+  const applied = selectMatchingModelOverride(overrides, lowerKey, baseLowerKey, providerId)
   if (!applied) {
     return {
       key,
-      tier: defaults.tier,
-      specialties: defaults.specialties,
-      billingKind: defaults.billingKind,
-      quotaWeight: defaults.quotaWeight,
-      pricing: defaults.pricing,
-      pricingSource: defaults.pricingSource,
+      tier: baseTier,
+      specialties: baseSpecialties,
+      billingKind: baseBilling,
+      quotaWeight: baseQuotaWeight,
+      pricing: basePricing,
+      pricingSource: basePricingSource,
       source: 'default',
-      isNewDiscovery: !defaults.matchedBuiltin,
+      isNewDiscovery: !builtin.matchedBuiltin && !providerId,
       defaults
     }
   }
-  const tier = applied.tier ?? defaults.tier
-  const billingKind = applied.billingKind ?? defaults.billingKind
-  const specialties = applied.specialties ? [...new Set(applied.specialties)] : defaults.specialties
+  const { entry: matched, isExact } = applied
+  const tier = matched.tier ?? baseTier
+  const billingKind = matched.billingKind ?? baseBilling
+  const specialties = matched.specialties ? [...new Set(matched.specialties)] : baseSpecialties
   const quotaWeight =
-    applied.quotaWeight ??
-    (applied.tier !== undefined || applied.billingKind !== undefined
+    matched.quotaWeight ??
+    (matched.tier !== undefined || matched.billingKind !== undefined
       ? defaultQuotaWeightForTier(tier, billingKind)
-      : defaults.quotaWeight)
+      : baseQuotaWeight)
   const pricing =
-    applied.pricingOverride === null
-      ? defaults.pricing
-      : (applied.pricingOverride ?? defaults.pricing)
-  const pricingSource = applied.pricingOverride
+    matched.pricingOverride === null ? basePricing : (matched.pricingOverride ?? basePricing)
+  const pricingSource: 'user' | 'estimated' | 'free' = matched.pricingOverride
     ? 'user'
     : billingKind === 'local'
       ? 'free'
-      : 'estimated'
-  const note = applied.note ? sanitizeModelNote(applied.note) : undefined
+      : basePricingSource
+  const note = matched.note ? sanitizeModelNote(matched.note) : undefined
   return {
     key,
     tier,
@@ -265,8 +249,8 @@ export function resolveModelClassification(
     pricing,
     pricingSource,
     ...(note ? { note } : {}),
-    source: exactOverride ? 'user' : 'pattern',
-    matchedPattern: applied.pattern,
+    source: isExact ? 'user' : 'pattern',
+    matchedPattern: matched.pattern,
     isNewDiscovery: false,
     defaults
   }

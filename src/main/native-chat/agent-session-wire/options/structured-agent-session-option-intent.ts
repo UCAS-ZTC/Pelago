@@ -90,6 +90,7 @@ export async function recordStructuredAgentSessionOptionIntent(
     input.key === 'model' &&
     input.value &&
     record &&
+    record.provider !== 'pelago-direct' &&
     (record.modelFabric || deps.isSessionModelFabricEnabled?.(record) === true)
   ) {
     return {

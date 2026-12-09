@@ -2835,7 +2835,7 @@
       "modelToolkit": "模型工具箱",
       "engine": "目前引擎",
       "model": "指定模型",
-      "switchHint": "使用下方輸入框內聯切換器，即可在 23 家模型源之間原地無損切換且保留完整對話歷史。",
+      "switchHint": "使用下方輸入框內聯切換器，即可在 24 家模型源之間原地無損切換且保留完整對話歷史。",
       "workspace": "工作區與記憶",
       "copyPathAria": "複製工作區路徑",
       "spend7d": "近 7 天消耗",
@@ -2967,7 +2967,7 @@
     },
     "briefing": {
       "emptyTitle": "組建你的 AI 團隊",
-      "emptyDesc": "聘用擁有持久記憶、可在 23 家模型源間無損切換的 AI 員工。真實的彙報卡片與待拍板事項將在此自動浮現。",
+      "emptyDesc": "聘用擁有持久記憶、可在 24 家模型源間無損切換的 AI 員工。真實的彙報卡片與待拍板事項將在此自動浮現。",
       "ctaHire": "聘用總管 / 首位員工",
       "ctaBlueprint": "選擇公司藍圖",
       "ctaFolder": "開啟程式碼資料夾",
@@ -3286,6 +3286,7 @@
       "importModeAria": "快照匯入模式",
       "importedToast": "快照匯入完成（{{depts}} 個部門、{{rules}} 條規則、{{facts}} 筆共享記憶）。",
       "includeShellRules": "包含 {{count}} 條本機 Shell 命令規則（基於安全考量預設略過）",
+      "includePrivateNetwork": "允許 {{count}} 個匯入的供應商存取私人區域網路位址（基於安全考量預設關閉）",
       "incomingSecretsWarn": "警告：待匯入檔案包含 {{count}} 處疑似敏感金鑰片段，請核對後再匯入。",
       "keywords": {
         "backup": "備份",
@@ -3315,6 +3316,11 @@
       "importedWithProvidersToast": "快照匯入完成（{{depts}} 個部門、{{rules}} 條規則、{{facts}} 筆共享記憶、{{providers}} 個供應商）。",
       "importedWithLegacyProvidersToast": "快照匯入完成（{{depts}} 個部門、{{rules}} 條規則、{{facts}} 筆共享記憶；舊版主機已略過 {{providers}} 個供應商）。"
     },
+    "direct": {
+      "agentName": "Pelago Direct",
+      "noCliHint": "尚未安裝外部 CLI？可在 Model Fabric 中新增自有 API 金鑰、Ollama 或本機 Magpie 閘道，直接透過內建 Pelago Direct 開始對話。",
+      "openModelFabric": "設定 API 金鑰 / Ollama…"
+    },
     "modelFabric": {
       "title": "自訂供應商與本機 Magpie（Model Fabric）",
       "desc": "自訂端點、加密多金鑰路由（順序 / 輪詢 / 智慧 / 限流控速）、跨供應商路由群組、快取親和與四協定本機迴路互轉（Anthropic · OpenAI · Responses · Gemini）。",
@@ -3324,6 +3330,8 @@
       "loading": "正在載入自訂供應商…",
       "empty": "尚未設定自訂供應商。可一鍵連線本機 Magpie（127.0.0.1:3425）或新增自有 API 金鑰。",
       "upgradeRequired": "此遠端主機需升級至 Pelago v0.1.0 或更新版本，方可管理自訂供應商與本機 Magpie。",
+      "requiresChatSurface": "自訂 Model Fabric 路由需要目前主機啟用原生對話模式。",
+      "groupBadge": "路由群組",
       "backupRecovered": "偵測到設定檔寫入中斷，已自動從上次可用備份還原。",
       "toggleAria": "啟用 {{label}}",
       "syncShortBtn": "同步",

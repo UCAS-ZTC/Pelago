@@ -1,14 +1,22 @@
 // Subrun I/O helpers: parent context extraction, completion polling, ANSI/control stripping, and fenced notices.
 import { randomUUID } from 'node:crypto'
+import type { Bot } from '../../../shared/bot-types'
+import { OWNER_ACTS_FOR } from '../../../shared/bots/bot-acts-for'
+import { botOnSetup } from '../../../shared/bots/bot-agent-setup'
 import { AGENT_JOURNAL_THREAD_SCOPE } from '../../../shared/agent-session/journal/agent-session-journal-types'
 import { redactSecretLike } from '../../../shared/crash-reporting/crash-report-redaction'
 import { fenceQuotedText, inlineUntrusted } from '../../../shared/quoted-text-fence'
 import { sliceAtCodeUnitLimit } from '../../../shared/text/surrogate-safe-text-slice'
 import { chatIsIdle, stopChat } from '../../external-conversations/external-conversation-chat'
+import { rememberSessionTurnRouting } from '../../native-chat/agent-session-wire/journal-ingress/pelago-turn-routing-cache'
 import { collectHandoffModifiedFiles } from '../../native-chat/agent-session-wire/operations/pelago-provider-handoff-enrichment'
 import { buildStructuredAgentSessionProviderHandoffPayload } from '../../native-chat/agent-session-wire/operations/structured-agent-session-provider-handoff'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
+import type { BotConversationActsFor } from '../../runtime/orchestration/db/bot-requests/bot-conversation-acts-for-store'
+import { startBotSession } from '../bot-chat-session'
 import { requireStructuredHost } from '../bot-structured-host'
+import type { ModelRouteResolution } from './pelago-model-router'
+import type { BotModelSubrunInput } from './pelago-model-subrun-slots'
 
 const SYNC_POLL_INTERVAL_MS = 750
 const MAX_SUMMARY_CHARS = 3_500
@@ -215,4 +223,69 @@ export async function appendCallerSubrunNotice(
       { fence, turnScope: AGENT_JOURNAL_THREAD_SCOPE }
     )
     .catch(() => undefined)
+}
+
+export async function launchSingleSubrun(
+  runtime: OrcaRuntimeService,
+  input: BotModelSubrunInput,
+  decision: ModelRouteResolution,
+  contextBlock: string | null,
+  childSessionId: string
+): Promise<void> {
+  const launchOpts = {
+    ...(decision.model ? { model: decision.model } : {}),
+    ...(decision.effort ? { options: { effort: decision.effort } } : {})
+  }
+  const baseBot = botOnSetup(
+    input.bot,
+    Object.keys(launchOpts).length > 0
+      ? { agent: decision.agent, launch: launchOpts }
+      : { agent: decision.agent }
+  )
+  const syntheticBot: Bot =
+    decision.permissionStepDownRequired && baseBot.permissionMode === 'full-access'
+      ? { ...baseBot, permissionMode: 'ask' }
+      : baseBot
+  const safeCwd = input.cwd?.trim()
+  const parts = [
+    contextBlock,
+    safeCwd ? `[Requested working directory: ${inlineUntrusted(safeCwd, 300)}]` : null,
+    input.prompt
+  ].filter(Boolean)
+  const actsFor: BotConversationActsFor = input.actsForOwner
+    ? { actsFor: [...OWNER_ACTS_FOR] }
+    : { actsFor: [{ kind: 'unknown' }] }
+  const routingMeta = {
+    tier: decision.tier,
+    routingSource: (input.isOwner ? 'user' : 'bot-self') as 'user' | 'bot-self',
+    routingReason: input.reason ?? `model run (${decision.tier})`
+  }
+  for (const fence of [1, 2]) {
+    rememberSessionTurnRouting(childSessionId, decision.agent, routingMeta, fence, {
+      stickyForTurn: true,
+      keepOtherFences: true
+    })
+  }
+  const explicitFabric =
+    decision.providerId && decision.model
+      ? { providerId: decision.providerId, modelId: decision.model }
+      : input.bot.modelFabric
+        ? null
+        : undefined
+  await startBotSession(runtime, syntheticBot, {
+    sessionId: childSessionId,
+    background: true,
+    actsFor,
+    ...(explicitFabric !== undefined ? { modelFabric: explicitFabric } : {}),
+    message: { text: parts.join('\n\n'), clientMessageId: `pelago-subrun-msg:${randomUUID()}` }
+  })
+  const liveFence = (await requireStructuredHost(runtime).catch(() => null))?.deps.store.getRecord(
+    childSessionId
+  )?.lease.runtimeFence
+  if (liveFence !== undefined && liveFence !== 1 && liveFence !== 2) {
+    rememberSessionTurnRouting(childSessionId, decision.agent, routingMeta, liveFence, {
+      stickyForTurn: true,
+      keepOtherFences: true
+    })
+  }
 }

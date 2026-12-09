@@ -2,7 +2,6 @@
 import {
   isJsonRecord,
   isNonNegativeInt,
-  parseReasoningEffort,
   type ModelFabricIrMessage,
   type ModelFabricIrPart,
   type ModelFabricIrReasoningSummary,
@@ -11,6 +10,7 @@ import {
   type ModelFabricIrTool,
   type ModelFabricIrToolChoice
 } from './model-fabric-ir-types'
+import { parseReasoningEffort } from './model-fabric-ir-normalization'
 import {
   parseResponsesMessageParts,
   parseResponsesToolOutput

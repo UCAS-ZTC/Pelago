@@ -1,6 +1,7 @@
 import { useId } from 'react'
 import { ExternalLink, MoreHorizontal } from 'lucide-react'
 import type { TuiAgent } from '../../../../../../shared/agent-launch/catalog/tui-agent'
+import { isChatOnlyTuiAgent } from '../../../../../../shared/agent-launch/catalog/tui-agent-config'
 import { AgentIcon } from '@/components/agent/icons/AgentIcon'
 import { cn } from '@/lib/class-names'
 import { useTranslate } from '@/i18n/use-translate'
@@ -115,6 +116,7 @@ export function AgentCatalogRow({
   const envSummary = environmentNames?.join(' ') ?? stringifyAgentDefaultEnvDraft(envOverride)
   const { rowRef, panelRef, permissionRef, openPermission, toggleOpen } =
     useAgentCatalogRowExpansion(cmdOpen, setCmdOpen)
+  const chatOnlyBuiltIn = isChatOnlyTuiAgent(agentId)
   const panelId = useId()
   return (
     <div
@@ -248,7 +250,7 @@ export function AgentCatalogRow({
                   onClick={openAppHttpLinkFromAnchor}
                   rel="noopener noreferrer"
                 >
-                  {isDetected
+                  {isDetected || chatOnlyBuiltIn
                     ? t('auto.components.settings.AgentsPane.fe4d630c94', 'Docs')
                     : t('auto.components.settings.AgentsPane.f95b5c79b8', 'Install')}
                   <ExternalLink className="ml-auto size-3" />
@@ -280,7 +282,7 @@ export function AgentCatalogRow({
             />
           )}
           {!isDetected && launchChoiceEditor?.(permissionRef)}
-          {!isDetected && (
+          {!chatOnlyBuiltIn && !isDetected && (
             <div>
               <AgentCommandOverrideInput
                 key={cmdOverride ?? defaultCmd}
@@ -297,7 +299,7 @@ export function AgentCatalogRow({
               </p>
             </div>
           )}
-          {isDetected && (
+          {!chatOnlyBuiltIn && isDetected && (
             <div>
               <AgentCommandOverrideInput
                 key={cmdOverride ?? defaultCmd}

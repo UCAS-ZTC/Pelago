@@ -1,6 +1,8 @@
 // Optional idempotent starter-employee deployer for Company Blueprints (zero auto-greeting token burn).
 import { createBot } from '@/lib/bot-catalog'
-import type { Bot } from '../../../../shared/bot-types'
+import { botHostTarget } from '@/lib/bot-hosts'
+import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
+import { isBotAgent, type Bot, type BotAgent } from '../../../../shared/bot-types'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import { sliceAtCodeUnitLimit } from '../../../../shared/text/surrogate-safe-text-slice'
 import type { PelagoDepartmentRecord } from '../../../../shared/ztc-bots/pelago-department-schema'
@@ -92,9 +94,24 @@ async function backfillDepartmentHead(
   }
 }
 
+async function resolveStarterDefaultAgent(hostId: ExecutionHostId): Promise<BotAgent | undefined> {
+  try {
+    const res = await callRuntimeRpc<{ defaultAgent?: unknown }>(
+      botHostTarget(hostId),
+      'bots.agentChoices'
+    )
+    return typeof res.defaultAgent === 'string' && isBotAgent(res.defaultAgent)
+      ? res.defaultAgent
+      : undefined
+  } catch {
+    return undefined
+  }
+}
+
 async function createStarterBotWithFallback(params: {
   hostId: ExecutionHostId
   target: PelagoOrgRpcTarget
+  agent?: BotAgent
   name: string
   role: 'chief' | 'lead' | 'member'
   title: string
@@ -106,9 +123,11 @@ async function createStarterBotWithFallback(params: {
     title: params.title,
     ...(params.resolvedDeptId ? { departmentId: params.resolvedDeptId } : {})
   }
+  const agentField = params.agent ? { agent: params.agent } : {}
   let created: Bot
   try {
     created = await createBot(params.hostId, {
+      ...agentField,
       name: params.name,
       takingOver: true,
       skipFirstRun: true,
@@ -119,6 +138,7 @@ async function createStarterBotWithFallback(params: {
     const msg = error instanceof Error ? error.message : String(error)
     if (/org|skipFirstRun|unrecognized_key|invalid_argument/i.test(msg)) {
       created = await createBot(params.hostId, {
+        ...agentField,
         name: params.name,
         takingOver: true,
         seed: params.seed
@@ -167,6 +187,7 @@ export async function deployBlueprintStarterRoles(params: {
     return { createdBotsCount: 0, skippedBotsCount: 0 }
   }
   const liveBots: Bot[] = [...params.serverBots]
+  const defaultAgent = await resolveStarterDefaultAgent(params.hostId)
   let hasChief = findChiefBot(liveBots, { activeOnly: false }) !== null
   let createdBotsCount = 0
   let skippedBotsCount = 0
@@ -200,6 +221,7 @@ export async function deployBlueprintStarterRoles(params: {
     const { bot: created, acceptedChief } = await createStarterBotWithFallback({
       hostId: params.hostId,
       target: params.target,
+      ...(defaultAgent ? { agent: defaultAgent } : {}),
       name,
       role,
       title,

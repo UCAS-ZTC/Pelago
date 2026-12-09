@@ -3,6 +3,8 @@ import { useAppStateValue } from '@/store/retained-views/app-state-view'
 import { SubscribedAgentLaunchPickerMenu } from '@/components/agent/AgentLaunchPickerMenu'
 import React from 'react'
 import { TabAgentSurfaceChoiceRow } from './TabAgentSurfaceChoiceRow'
+import { Zap } from 'lucide-react'
+import { useAppStore } from '@/store/index'
 import { OpenAgentSettingsMenuItem } from './OpenAgentSettingsMenuItem'
 import {
   DropdownMenuItem,
@@ -94,9 +96,21 @@ export function ProjectedAgentMenuItems({
     detection: { detectedIds, detectionFailed, needsServerUpdate }
   } = model
   const defaultAgent = 'defaultTuiAgent' in model ? model.defaultTuiAgent : desktopDefaultAgent
+  const isRemoteHost =
+    ('pickerContext' in model &&
+      model.pickerContext !== undefined &&
+      model.pickerContext.executionHostId !== 'local') ||
+    rows.some((r) => r.executionHostId !== 'local')
+  const showZeroCliCta =
+    !isRemoteHost &&
+    !detectionFailed &&
+    !needsServerUpdate &&
+    !(detectedIds && detectedIds.length > 0) &&
+    rows.every((r) => r.kind === 'chat-unavailable' || (r.kind === 'chat' && Boolean(r.setup)))
   return (
     <>
-      {(detectedIds === null && (detectionFailed || needsServerUpdate)) || rows.length === 0 ? (
+      {(detectedIds === null && (detectionFailed || needsServerUpdate)) ||
+      (rows.length === 0 && !showZeroCliCta) ? (
         <DropdownMenuItem variant="launch" disabled>
           <span className="font-normal text-muted-foreground">
             {needsServerUpdate
@@ -112,6 +126,23 @@ export function ProjectedAgentMenuItems({
                 : detectedIds && detectedIds.length > 0
                   ? t('auto.components.tab.bar.QuickLaunchButton.8dea9b5cdf', 'No enabled agents')
                   : t('auto.components.tab.bar.QuickLaunchButton.e518f544b1', 'No agents detected')}
+          </span>
+        </DropdownMenuItem>
+      ) : null}
+      {showZeroCliCta ? (
+        <DropdownMenuItem
+          variant="launch"
+          onSelect={() => {
+            const store = useAppStore.getState()
+            if (store.activeView === 'settings') {
+              store.closeSettingsPage()
+            }
+            store.openZtcDashboardPage('shared', { sharedTab: 'models' })
+          }}
+        >
+          <Zap size={14} strokeWidth={2} aria-hidden />
+          <span className="min-w-0 flex-1 truncate">
+            {t('pelago.direct.openModelFabric', 'Connect API key / Ollama…')}
           </span>
         </DropdownMenuItem>
       ) : null}

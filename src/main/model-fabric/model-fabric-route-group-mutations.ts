@@ -58,6 +58,7 @@ export type ModelFabricProviderStore = {
     syncedAt?: number
   ) => Promise<ModelFabricProvider>
   resolveActiveKeySecrets: (providerId: string) => Promise<ActiveKeySecret[]>
+  listAllVaultSecrets?: () => Promise<string[]>
   protectionStatus: () => Promise<SecretAtRestProtection | null>
 }
 

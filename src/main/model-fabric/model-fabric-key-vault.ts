@@ -77,6 +77,7 @@ async function readHeadString(filePath: string): Promise<string> {
 }
 
 export type ModelFabricKeyVault = {
+  listAllSecrets?: () => Promise<string[]>
   getKey: (providerId: string, keyId: string) => Promise<string | null>
   setKey: (providerId: string, keyId: string, rawSecret: string) => Promise<void>
   deleteKey: (providerId: string, keyId: string) => Promise<void>
@@ -186,6 +187,19 @@ export function createModelFabricKeyVault(
   }
 
   return {
+    listAllSecrets: () =>
+      inCredentialFileOrder(vaultPath, async () => {
+        const { payload } = await readState()
+        const out = new Set<string>()
+        for (const val of Object.values(payload.keys)) {
+          const trimmed = typeof val === 'string' ? val.trim() : ''
+          if (trimmed.length >= 3) {
+            out.add(trimmed)
+          }
+        }
+        return [...out]
+      }),
+
     getKey: (providerId, keyId) =>
       inCredentialFileOrder(vaultPath, async () => {
         const slot = vaultSlotOf(providerId, keyId)

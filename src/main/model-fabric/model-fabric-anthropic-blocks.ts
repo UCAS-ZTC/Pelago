@@ -1,11 +1,11 @@
 // Anthropic Messages content-block parsing and encoding helpers for canonical IR.
 import {
   isJsonRecord,
-  parseToolArgsObject,
   type ModelFabricIrDocumentPart,
   type ModelFabricIrImagePart,
   type ModelFabricIrPart
 } from './model-fabric-ir-types'
+import { parseToolArgsObject } from './model-fabric-ir-normalization'
 
 function parseAnthropicImage(source: unknown): ModelFabricIrImagePart | null {
   if (!isJsonRecord(source)) {

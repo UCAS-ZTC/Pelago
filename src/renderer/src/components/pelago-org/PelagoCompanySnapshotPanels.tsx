@@ -81,21 +81,26 @@ export function PelagoSnapshotImportPreviewPanel({
   secretFindings,
   importMode,
   includeShellRules,
+  includePrivateNetwork,
   busy,
   onModeChange,
-  onIncludeShellRulesChange
+  onIncludeShellRulesChange,
+  onIncludePrivateNetworkChange
 }: {
   fileName: string
   diff: PelagoSnapshotDiffSummary
   secretFindings: readonly PelagoSnapshotSecretFinding[]
   importMode: PelagoSnapshotImportMode
   includeShellRules: boolean
+  includePrivateNetwork: boolean
   busy: boolean
   onModeChange: (mode: PelagoSnapshotImportMode) => void
   onIncludeShellRulesChange: (checked: boolean) => void
+  onIncludePrivateNetworkChange: (checked: boolean) => void
 }): React.JSX.Element {
   const t = useTranslate()
   const shellCheckboxId = useId()
+  const privateNetCheckboxId = useId()
   return (
     <div className="space-y-3 rounded-lg border border-border bg-muted/20 p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -263,6 +268,27 @@ export function PelagoSnapshotImportPreviewPanel({
                 'pelago.snapshot.includeShellRules',
                 'Include {{count}} shell command rule(s) (skipped by default for safety)',
                 { count: diff.shellCommandRuleCount }
+              )}
+            </span>
+          </Label>
+        </div>
+      ) : null}
+
+      {diff.modelFabricPrivateNetworkCount > 0 ? (
+        <div className="flex items-start gap-2 rounded-md border border-border bg-background/80 p-2">
+          <Checkbox
+            id={privateNetCheckboxId}
+            className="mt-0.5"
+            checked={includePrivateNetwork}
+            disabled={busy}
+            onCheckedChange={(checked) => onIncludePrivateNetworkChange(checked === true)}
+          />
+          <Label htmlFor={privateNetCheckboxId} variant="control">
+            <span className="text-2xs">
+              {t(
+                'pelago.snapshot.includePrivateNetwork',
+                'Allow private LAN access for {{count}} imported provider(s) (disabled by default for safety)',
+                { count: diff.modelFabricPrivateNetworkCount }
               )}
             </span>
           </Label>

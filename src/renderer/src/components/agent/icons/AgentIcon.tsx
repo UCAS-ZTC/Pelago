@@ -11,6 +11,7 @@ import {
   OpenCodeIcon,
   PiIcon
 } from './agent-icon-glyphs'
+import { Zap } from 'lucide-react'
 import { AGENT_FAVICON_ASSETS } from './agent-favicon-assets'
 
 export function AgentIcon({
@@ -25,6 +26,17 @@ export function AgentIcon({
   // Unknown identity gets a neutral glyph so Codex panes cannot briefly display Claude’s icon before hooks arrive.
   if (!agent) {
     return <AgentLetterIcon letter="?" size={size} className={className} />
+  }
+  if (agent === 'pelago-direct') {
+    return (
+      <Zap
+        size={size}
+        className={className}
+        strokeWidth={2}
+        aria-hidden
+        style={{ flexShrink: 0 }}
+      />
+    )
   }
   if (agent === 'claude' || agent === 'claude-agent-teams') {
     return <ClaudeIcon size={size} className={className} />

@@ -90,10 +90,8 @@ export const AgentLaunchPicker = memo(
     onSetDefault,
     launchDefaults,
     launchDefaultsContainer,
-    modelFabricTarget,
-    modelFabric,
-    onPickModelFabric,
-    onPick
+    onPick,
+    ...modelFabricProps
   }: {
     model: NewTabAgentMenuModel
     entries?: AgentPickerEntry[]
@@ -377,9 +375,7 @@ export const AgentLaunchPicker = memo(
                 onClose={close}
                 choices={choices?.map(closing)}
                 blankTerminal={blankTerminal ? closing(blankTerminal) : undefined}
-                modelFabricTarget={modelFabricTarget}
-                modelFabric={modelFabric}
-                onPickModelFabric={onPickModelFabric}
+                {...modelFabricProps}
               />
             ) : model.state === 'settled' ? (
               <AgentLaunchPickerMenu

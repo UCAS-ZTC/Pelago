@@ -8,6 +8,8 @@ import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { InvalidArgumentError } from '../../runtime/rpc/core'
 import { BotLaunchSchema, type BotLaunch } from '../../../shared/bots/bot-launch'
 import { BOT_AGENTS, type BotAgent } from '../../../shared/bots/bot-record-schemas'
+import { modelFabricSelectionsEqual } from '../../../shared/model-fabric/model-fabric-identifiers'
+import { ModelFabricSelectionSchema } from '../../../shared/model-fabric/model-fabric-schemas'
 import { ztcBotSharedSkillsEnabled } from '../../../shared/ztc-bots/ztc-shared-bot-contract'
 import { dropUnreadBotRequests } from '../../runtime/rpc/methods/orchestration/messaging/bot-request-outcome'
 import { botHomeFolder, localBotHomeFilesystem } from '../bot-home'
@@ -153,9 +155,22 @@ export async function rollbackPelagoAuditRecord(
                 return patch
               })()
             : undefined
+        const parsedPrevFabric =
+          before.modelFabric === null
+            ? null
+            : before.modelFabric !== undefined
+              ? ModelFabricSelectionSchema.safeParse(before.modelFabric)
+              : undefined
+        const prevFabric =
+          parsedPrevFabric === null
+            ? null
+            : parsedPrevFabric?.success
+              ? parsedPrevFabric.data
+              : undefined
         const restored = await runtime.bots.update(audit.targetId, {
           ...(prevAgent !== undefined ? { agent: prevAgent } : {}),
           ...(prevLaunch !== undefined ? { launch: prevLaunch } : {}),
+          ...(prevFabric !== undefined ? { modelFabric: prevFabric } : {}),
           ...(launchByAgentPatch !== undefined ? { launchByAgent: launchByAgentPatch } : {}),
           ...(typeof before.paused === 'boolean' ? { paused: before.paused } : {}),
           ...(typeof before.inheritSharedSoul === 'boolean'
@@ -186,12 +201,22 @@ export async function rollbackPelagoAuditRecord(
         } else if (before.paused === false && target.paused && !restored.paused) {
           releaseHeldBotMail(runtime, restored)
         }
-        if (prevAgent !== undefined || prevLaunch !== undefined) {
+        const modelOrFabricChanged =
+          restored.agent !== target.agent ||
+          JSON.stringify(restored.launch ?? null) !== JSON.stringify(target.launch ?? null) ||
+          !modelFabricSelectionsEqual(restored.modelFabric, target.modelFabric)
+        if (modelOrFabricChanged) {
+          const fabricChanged = !modelFabricSelectionsEqual(
+            restored.modelFabric,
+            target.modelFabric
+          )
           await syncBotActiveSessionsAfterModelUpdate(runtime, restored, {
             routingSource: 'user',
             routingReason: `Rollback audit ${audit.auditId}`,
             preservePermissionMode: true,
-            syncGroups: true
+            syncGroups: true,
+            ...(target.modelFabric ? { outgoingModelFabricActive: true } : {}),
+            ...(fabricChanged ? { forceRestart: true } : {})
           }).catch(() => undefined)
         }
         if (typeof before.soulText === 'string') {

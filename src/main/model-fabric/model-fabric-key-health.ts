@@ -214,15 +214,26 @@ export class KeyHealthTracker {
         tight.push(idx)
       }
     }
-    const sortByHeadroom = (a: number, b: number): number => {
+    const sortByHeadroom = (a: number, b: number, preferSoonestReset = false): number => {
       const ra = idOf(items[a]!)
       const rb = idOf(items[b]!)
-      const ua = utilizationOf(this.snapshot(ra.providerId, ra.keyId)?.rateLimit ?? null, now)
-      const ub = utilizationOf(this.snapshot(rb.providerId, rb.keyId)?.rateLimit ?? null, now)
-      return ua - ub || a - b
+      const sa = this.snapshot(ra.providerId, ra.keyId)
+      const sb = this.snapshot(rb.providerId, rb.keyId)
+      const rla = sa?.rateLimit ?? null
+      const rlb = sb?.rateLimit ?? null
+      if (preferSoonestReset) {
+        const da = blockingResetDelayMs(rla, approxIn, now) ?? Number.POSITIVE_INFINITY
+        const db = blockingResetDelayMs(rlb, approxIn, now) ?? Number.POSITIVE_INFINITY
+        if (da !== db) {
+          return da - db
+        }
+      }
+      const ua = utilizationOf(rla, now)
+      const ub = utilizationOf(rlb, now)
+      return ua - ub || (sa?.inflight ?? 0) - (sb?.inflight ?? 0) || a - b
     }
-    paced.sort(sortByHeadroom)
-    tight.sort(sortByHeadroom)
+    paced.sort((a, b) => sortByHeadroom(a, b, false))
+    tight.sort((a, b) => sortByHeadroom(a, b, true))
     if (paced.length === 0) {
       let soonest: number | null = null
       for (const idx of tight) {

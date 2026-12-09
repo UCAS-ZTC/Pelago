@@ -97,6 +97,7 @@ export function sendGatewayJsonError(
     'content-type': 'application/json; charset=utf-8',
     'content-length': String(bytes.byteLength),
     'cache-control': 'no-store',
+    ...(status === 429 ? { 'x-should-retry': 'false' } : {}),
     ...(closeConnection ? { connection: 'close' } : {})
   })
   if (closeConnection) {
@@ -234,7 +235,8 @@ export function sendRedactedUpstreamError(params: {
   const safe = Buffer.from(redacted, 'utf8')
   params.res.writeHead(params.status, {
     'content-type': params.contentType || 'application/json; charset=utf-8',
-    'content-length': String(safe.byteLength)
+    'content-length': String(safe.byteLength),
+    ...(params.status === 429 ? { 'x-should-retry': 'false' } : {})
   })
   params.res.end(safe)
 }

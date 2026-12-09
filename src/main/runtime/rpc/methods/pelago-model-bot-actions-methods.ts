@@ -13,6 +13,7 @@ import {
 } from '../../../bots/pelago-bot-provider-switch'
 import {
   cancelPendingNextTurnRestore,
+  computeSessionModelSwitchPlan,
   scheduleNextTurnModelRestore
 } from '../../../bots/pelago-model-routing/pelago-model-next-turn-restore'
 import {
@@ -29,10 +30,10 @@ import { defineMethod, InvalidArgumentError, type RpcContext } from '../core'
 
 export function findPelagoBotBySelector(context: RpcContext, selector: string): Bot {
   context.runtime.bots.assertEnabled()
-  const key = selector.trim().toLowerCase()
-  const bot =
-    context.runtime.bots.list().find((entry) => entry.id === selector.trim()) ??
-    context.runtime.bots.list().find((entry) => entry.name.toLowerCase() === key)
+  const raw = selector.trim()
+  const key = raw.toLowerCase()
+  const bots = context.runtime.bots.list()
+  const bot = bots.find((e) => e.id === raw) ?? bots.find((e) => e.name.toLowerCase() === key)
   if (!bot) {
     throw new InvalidArgumentError(`Bot not found: ${selector}`)
   }
@@ -115,23 +116,13 @@ export const PELAGO_MODEL_BOT_ACTION_METHODS = [
       }
       assertNotBackgroundReadOnlySession(context, verifiedSessionId)
       const actsForOwner = await resolvePelagoActsForOwner(context, isOwner, verifiedSessionId)
+      const { botToken: _tok, botId: _bid, callerSessionId: _csid, ...runOpts } = params
       return executeBotModelSubrun(context.runtime, {
+        ...runOpts,
         bot,
         isOwner,
         callerSessionId: verifiedSessionId,
-        actsForOwner,
-        tier: params.tier,
-        specialty: params.specialty,
-        agent: params.agent,
-        model: params.model,
-        effort: params.effort,
-        cwd: params.cwd,
-        async: params.async,
-        context: params.context,
-        requiresTools: params.requiresTools,
-        escalateOnFailure: params.escalateOnFailure,
-        reason: params.reason,
-        prompt: params.prompt
+        actsForOwner
       })
     }
   }),
@@ -148,15 +139,22 @@ export const PELAGO_MODEL_BOT_ACTION_METHODS = [
       )
       const scope = params.scope ?? 'session'
       const actsForOwner = await resolvePelagoActsForOwner(context, isOwner, verifiedSessionId)
+      const { tier, specialty, agent, providerId, model, effort, requiresTools } = params
       const { decision, effective } = await resolveBotModelRouteRuntime(context.runtime, bot, {
-        tier: params.tier,
-        specialty: params.specialty,
-        agent: params.agent,
-        model: params.model,
-        effort: params.effort,
-        requiresTools: params.requiresTools,
+        tier,
+        specialty,
+        agent,
+        providerId,
+        model,
+        effort,
+        requiresTools,
+        allowHttpDirect: false,
         actsForOwner
       })
+      const decisionFabric =
+        decision.providerId && decision.model
+          ? { providerId: decision.providerId, modelId: decision.model }
+          : null
       const launch =
         decision.model || decision.effort
           ? {
@@ -184,12 +182,13 @@ export const PELAGO_MODEL_BOT_ACTION_METHODS = [
             delegationId: gate.delegationId,
             action: 'bot.configure',
             targetId: bot.id,
-            summary: `Switch default model of ${bot.name} to ${decision.agent}${decision.model ? ` (${decision.model})` : ''}${bot.permissionMode === 'full-access' ? ' [keeps full-access]' : ''}`,
+            summary: `Switch default model of ${bot.name} to ${decision.agent}${decision.providerId ? `@${decision.providerId}` : ''}${decision.model ? ` (${decision.model})` : ''}${bot.permissionMode === 'full-access' ? ' [keeps full-access]' : ''}`,
             reason: params.reason,
             payloadJson: JSON.stringify({
               botId: bot.id,
               agent: decision.agent,
-              ...(launch ? { launch } : {}),
+              launch: launch ?? null,
+              modelFabric: decisionFabric,
               reason: params.reason
             })
           })
@@ -198,13 +197,20 @@ export const PELAGO_MODEL_BOT_ACTION_METHODS = [
         const updated = await context.runtime.bots.update(bot.id, {
           agent: decision.agent,
           launch: launch ?? null,
-          modelFabric: null
+          modelFabric: decisionFabric
         })
         await syncBotAfterOwnerModelUpdate(context.runtime, bot, updated, {
           agent: true,
           launch: true,
           modelFabric: true
         })
+        const snap = (b: Bot) =>
+          JSON.stringify({
+            agent: b.agent,
+            launch: b.launch ?? null,
+            modelFabric: b.modelFabric ?? null
+          })
+        const label = `${decision.agent}${decision.providerId ? `@${decision.providerId}` : ''}${decision.model ? ` (${decision.model})` : ''}`
         await context.runtime.pelagoOrg
           .recordAudit({
             actorKind: gate.actorKind,
@@ -214,10 +220,10 @@ export const PELAGO_MODEL_BOT_ACTION_METHODS = [
             delegationId: gate.delegationId,
             action: 'bot.configure',
             targetId: bot.id,
-            summary: `Switched default model of ${bot.name} to ${decision.agent}${decision.model ? ` (${decision.model})` : ''}`,
+            summary: `Switched default model of ${bot.name} to ${label}`,
             reason: params.reason,
-            beforeJson: JSON.stringify({ agent: bot.agent, launch: bot.launch ?? null }),
-            afterJson: JSON.stringify({ agent: updated.agent, launch: updated.launch ?? null })
+            beforeJson: snap(bot),
+            afterJson: snap(updated)
           })
           .catch(() => undefined)
         return { ok: true as const, scope, applied: 'immediate' as const, decision }
@@ -247,19 +253,13 @@ export const PELAGO_MODEL_BOT_ACTION_METHODS = [
         }
       }
       const host = await requireStructuredHost(context.runtime).catch(() => null)
-      const prevRecord = host?.deps.store.getRecord(targetSessionId)
-      const prevAgent = (prevRecord?.provider as Bot['agent'] | undefined) ?? bot.agent
-      const fallbackPrevLaunch =
-        prevAgent === bot.agent ? bot.launch : bot.launchByAgent?.[prevAgent]
-      const prevOpts = prevRecord?.options
-      const { model: prevRecModel, ...prevRestOpts } = prevOpts ?? {}
-      const prevLaunch =
-        prevOpts && Object.keys(prevOpts).length > 0
-          ? {
-              ...(prevRecModel ? { model: prevRecModel } : {}),
-              ...(Object.keys(prevRestOpts).length > 0 ? { options: prevRestOpts } : {})
-            }
-          : fallbackPrevLaunch
+      const plan = computeSessionModelSwitchPlan({
+        bot,
+        prevRecord: host?.deps.store.getRecord(targetSessionId),
+        targetAgent: decision.agent,
+        launch,
+        decisionFabric
+      })
       const switched = await switchBotSessionProviderInPlace(
         context.runtime,
         bot,
@@ -273,7 +273,7 @@ export const PELAGO_MODEL_BOT_ACTION_METHODS = [
           preservePermissionMode: isOwner || !decision.permissionStepDownRequired,
           resumePooledHandle: true,
           replaceOptions: true,
-          modelFabric: null
+          ...(plan.targetFabric !== undefined ? { modelFabric: plan.targetFabric } : {})
         }
       )
       if (!switched.ok) {
@@ -283,18 +283,14 @@ export const PELAGO_MODEL_BOT_ACTION_METHODS = [
       if (!isOwner && applied !== 'unchanged') {
         recordAutoSwitch(targetSessionId)
       }
-      const changedTarget =
-        prevAgent !== decision.agent ||
-        prevLaunch?.model !== launch?.model ||
-        prevLaunch?.options?.effort !== launch?.options?.effort
-      if (scope === 'next-turn' && changedTarget) {
+      if (scope === 'next-turn' && plan.changedTarget) {
         scheduleNextTurnModelRestore(
           context.runtime,
           bot,
           targetSessionId,
-          { agent: prevAgent, launch: prevLaunch },
+          { agent: plan.prevAgent, launch: plan.prevLaunch, modelFabric: plan.prevModelFabric },
           decision.agent,
-          { expectedModel: launch?.model, applied }
+          { expectedModel: launch?.model, expectedModelFabric: plan.targetFabric, applied }
         )
       } else {
         cancelPendingNextTurnRestore(targetSessionId)

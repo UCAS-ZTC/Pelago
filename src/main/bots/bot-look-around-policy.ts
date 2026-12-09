@@ -83,12 +83,22 @@ const REFUSED_ARGUMENTS: Record<string, (word: string) => boolean> = {
     CLI_GLOBAL_VALUE_FLAGS.some((flag) => word === `--${flag}` || word.startsWith(`--${flag}=`)),
   // Bundled short flags (`-iXPOST`, `-if`) count: any single-dash word naming X, f or F.
   gh: (word) => /^--(method|input|field|raw-field)/.test(word) || /^-[^-]*[XfF]/.test(word),
-  // Output files, external programs, and pathspec magic.
+  // Output files, external programs, repo redirection, outside-workspace paths, and pathspec magic.
   git: (word) =>
     word.startsWith('-c') ||
+    word.startsWith('-C') ||
     /^-[^-]*o/.test(word) ||
-    /^--(output|exec|ext-diff|textconv|upload-pack|receive-pack)/.test(word) ||
-    word.startsWith(':')
+    /^--(output|exec|ext-diff|textconv|upload-pack|receive-pack|no-index|git-dir|work-tree)(?:=|$)/.test(
+      word
+    ) ||
+    word.startsWith(':') ||
+    word.startsWith('/') ||
+    word.startsWith('\\\\') ||
+    /^[A-Za-z]:/.test(word) ||
+    word === '~' ||
+    word.startsWith('~/') ||
+    word.startsWith('~\\') ||
+    /(?:^|[\\/]|:[\\/]?)\.\.(?:$|[\\/])/.test(word)
 }
 
 /** The only repo values gh may take: `owner/repo`, or `github.com/owner/repo`. */

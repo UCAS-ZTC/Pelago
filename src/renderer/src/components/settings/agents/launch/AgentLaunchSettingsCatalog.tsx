@@ -17,6 +17,7 @@ import type {
 import type { GlobalSettings } from '../../../../../../shared/settings/global-settings-types'
 import { AUTO_TUI_AGENT_ARGS } from '../../../../../../shared/agent-launch/permissions/tui-agent-permissions'
 import type { TuiAgent } from '../../../../../../shared/agent-launch/catalog/tui-agent'
+import { isChatOnlyTuiAgent } from '../../../../../../shared/agent-launch/catalog/tui-agent-config'
 import {
   agentPermissionArgs,
   agentPermissionHasTerminalChoice,
@@ -150,6 +151,7 @@ export function AgentLaunchSettingsCatalog({
   )
   const undetectedAgents = catalog.filter(
     (agent) =>
+      !isChatOnlyTuiAgent(agent.id) &&
       !detectedIds?.has(agent.id) &&
       !chatOnly.has(agent.id) &&
       (detectedIds !== null || chatAgents.includes(agent.id))
@@ -300,7 +302,10 @@ export function AgentLaunchSettingsCatalog({
     agent: (typeof catalog)[number],
     listedInstalled: boolean
   ): AgentCatalogRowProps => {
-    const isDetected = listedInstalled && detectedIds?.has(agent.id) === true
+    const isDetected =
+      listedInstalled &&
+      (detectedIds?.has(agent.id) === true ||
+        (isChatOnlyTuiAgent(agent.id) && chatOnly.has(agent.id)))
     return {
       ...cliRowProps(agent, isDetected),
       opensAs: local

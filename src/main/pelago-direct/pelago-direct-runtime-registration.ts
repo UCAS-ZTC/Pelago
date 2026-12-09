@@ -1,0 +1,33 @@
+// Full structured-agent runtime registration pairing metadata with `PelagoDirectSessionAdapter`.
+import { journalSqlReads } from '../native-chat/agent-session-journal/journal-sql-reads'
+import type {
+  StructuredAgentAdapterContext,
+  StructuredAgentRuntimeAdapter,
+  StructuredAgentRuntimeRegistration
+} from '../runtime/agent-session/installation/structured-agent-runtime-registration-types'
+import { structuredAgentLaunchSources } from '../runtime/agent-session/launch/structured-agent-launch-composition'
+import { PELAGO_DIRECT_RUNTIME_METADATA } from './pelago-direct-runtime-metadata'
+import { PelagoDirectSessionAdapter } from './pelago-direct-session-adapter'
+
+function createPelagoDirectAdapter(
+  context: StructuredAgentAdapterContext
+): StructuredAgentRuntimeAdapter {
+  const sources = structuredAgentLaunchSources(context)
+  return new PelagoDirectSessionAdapter({
+    sources,
+    reads: (sessionId) => journalSqlReads(context.journalDatabase.readers, sessionId),
+    readRecord: (sessionId) => context.store.getRecord(sessionId),
+    readBotForSession: (_sessionId, record) =>
+      record ? (context.deps.resolveSessionBot?.(record) ?? null) : null,
+    resolveBotBudget: (bot) =>
+      context.deps.resolveEffectiveBotBudget
+        ? context.deps.resolveEffectiveBotBudget(bot)
+        : Promise.resolve(bot.modelPolicy?.budget),
+    onLifecycle: context.deliverLifecycle
+  })
+}
+
+export const PELAGO_DIRECT_RUNTIME_REGISTRATION: StructuredAgentRuntimeRegistration = Object.assign(
+  PELAGO_DIRECT_RUNTIME_METADATA,
+  { createAdapter: createPelagoDirectAdapter }
+)

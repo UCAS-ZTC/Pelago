@@ -243,7 +243,12 @@ function AddProviderFormBody({
             } catch (keyError: unknown) {
               // Surface the partially created keyless provider immediately and keep its ID for retry.
               onPartialSave(created.provider)
-              throw keyError
+              toast.error(
+                keyError instanceof Error
+                  ? keyError.message
+                  : t('pelago.modelFabric.add.createFailed', 'Could not add provider.')
+              )
+              return
             }
           }
           setApiKey('')

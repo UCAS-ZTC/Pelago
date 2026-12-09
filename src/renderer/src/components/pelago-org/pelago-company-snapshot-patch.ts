@@ -230,3 +230,22 @@ export function formatSnapshotImportedToast(
     counts
   )
 }
+
+export function formatSnapshotExportToasts(
+  t: (key: string, fallback: string, vars?: Record<string, string | number>) => string,
+  redacted: boolean,
+  skippedRuleCount: number
+): { success: string; warning?: string } {
+  const success = redacted
+    ? t('pelago.snapshot.exportedRedactedToast', 'Exported redacted .pelago.json snapshot.')
+    : t('pelago.snapshot.exportedToast', 'Exported clean .pelago.json snapshot.')
+  const warning =
+    skippedRuleCount > 0
+      ? t(
+          'pelago.snapshot.skippedLegacyRulesToast',
+          'Skipped {{count}} incompatible legacy event rule(s) during export.',
+          { count: skippedRuleCount }
+        )
+      : undefined
+  return { success, ...(warning ? { warning } : {}) }
+}

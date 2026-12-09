@@ -165,7 +165,7 @@ export function recordResponseThoughtSignatures(
   }
 }
 
-function getStreamParser(protocol: ModelFabricProtocol): ModelFabricStreamParserFn {
+export function getStreamParser(protocol: ModelFabricProtocol): ModelFabricStreamParserFn {
   switch (protocol) {
     case 'anthropic-messages':
       return parseAnthropicSseStream
@@ -191,18 +191,30 @@ function getStreamEmitter(protocol: ModelFabricProtocol): ModelFabricStreamEmitt
   }
 }
 
-async function* redactStreamErrors(
+export async function* redactStreamErrors(
   events: AsyncIterable<ModelFabricStreamEvent>,
   secrets: readonly string[]
 ): AsyncGenerator<ModelFabricStreamEvent> {
-  for await (const ev of events) {
-    yield ev.kind === 'stream_error' && secrets.length > 0
-      ? { ...ev, message: redactSecretsFromText(ev.message, secrets) }
-      : ev
+  try {
+    for await (const ev of events) {
+      yield ev.kind === 'stream_error'
+        ? { ...ev, message: redactSecretsFromText(ev.message, secrets) }
+        : ev
+    }
+  } catch (error) {
+    if (error instanceof Error) {
+      const safeMsg = redactSecretsFromText(error.message, secrets)
+      if (safeMsg !== error.message) {
+        const wrapped = new Error(safeMsg)
+        wrapped.name = error.name
+        throw wrapped
+      }
+    }
+    throw error
   }
 }
 
-async function* irResponseToStreamEvents(
+export async function* irResponseToStreamEvents(
   ir: ModelFabricIrResponse
 ): AsyncGenerator<ModelFabricStreamEvent> {
   yield { kind: 'stream_start', id: ir.id, model: ir.model, usage: ir.usage }
@@ -293,10 +305,7 @@ export async function streamCrossProtocolSse(params: {
     stallMs: params.stallMs,
     onCacheSignal: params.onCacheSignal
   })
-  const events =
-    params.redactSecrets && params.redactSecrets.length > 0
-      ? redactStreamErrors(rawEvents, params.redactSecrets)
-      : rawEvents
+  const events = redactStreamErrors(rawEvents, params.redactSecrets ?? [])
   return emitter(events, params.writeText, {
     model: params.model,
     customToolNames: params.customToolNames,

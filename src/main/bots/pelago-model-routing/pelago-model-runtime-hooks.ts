@@ -28,6 +28,7 @@ import { resolveBotForZtcEventSession } from '../ztc-events/ztc-event-producers'
 import { registerDefaultHandoffCheckpointHooks } from './pelago-handoff-checkpoint-runner'
 import {
   consumeSessionModelFabricMeasuredUsage,
+  resolveEffectiveRecordModelFabric,
   setHostModelFabricBotResolver
 } from '../../model-fabric/model-fabric-runtime-service'
 import {
@@ -210,8 +211,13 @@ export function recordAndHandleBotTurnEnd(
             ? record.provider
             : null
         if (isQuota && candidateAgent) {
+          const failedProviderId = record
+            ? resolveEffectiveRecordModelFabric(bot, record)?.selection.providerId
+            : undefined
           await attemptBotQuotaFailover(runtime, bot, sessionId, candidateAgent, {
             failedModel: resolvedModel,
+            failedProviderId,
+            ...(record ? { expectedFence: record.lease.runtimeFence } : {}),
             tier: resolvedTier,
             actsForOwner: await resolveTurnActsForOwner(runtime, sessionId),
             requestKey: `turn:${turnId}`,
@@ -272,9 +278,14 @@ export function handleBotRequestFailureFailover(
       const host = await requireStructuredHost(runtime).catch(() => null)
       const record = host?.deps.store.getRecord(failure.sessionId)
       const fence = record?.lease?.runtimeFence ?? 0
+      const failedProviderId = record
+        ? resolveEffectiveRecordModelFabric(bot, record)?.selection.providerId
+        : undefined
       const cachedTier = readRememberedTurnRouting(failure.sessionId, fence, failedAgent)?.tier
       await attemptBotQuotaFailover(runtime, bot, failure.sessionId, failedAgent, {
         failedModel: record?.options?.model,
+        failedProviderId,
+        ...(record ? { expectedFence: record.lease.runtimeFence } : {}),
         tier: turnTier ?? (isRoutableTier(cachedTier) ? cachedTier : undefined),
         actsForOwner: await resolveTurnActsForOwner(runtime, failure.sessionId),
         requestKey,
