@@ -20,10 +20,8 @@ import {
   hasInheritBreakInDepartmentLineage,
   hasPolicyInDepartmentLineage
 } from '../../../bots/pelago-org/pelago-department-policy-guard'
-import {
-  applyApprovedPelagoProposal,
-  rollbackPelagoAuditRecord
-} from '../../../bots/pelago-org/pelago-governance-executor'
+import { rollbackPelagoAuditRecord } from '../../../bots/pelago-org/pelago-governance-executor'
+import { decideAndApplyPelagoProposal } from '../../../bots/pelago-org/pelago-proposal-decision'
 import { authorizePelagoGovernance } from '../../../bots/pelago-org/pelago-governance-runtime-auth'
 import { readZtcSharedDefaults } from '../../../bots/ztc-shared/ztc-shared-defaults-and-skills'
 import { ownerOnly } from './bots-caller-gates'
@@ -202,33 +200,15 @@ export const PELAGO_ORG_METHODS = [
     params: PelagoProposalDecideParams,
     handler: async (params, context) => {
       ownerOnly(context, 'Only the human owner can approve or reject governance proposals.')
-      const existing = await context.runtime.pelagoOrg.getProposal(params.proposalId)
-      if (!existing) {
-        throw new InvalidArgumentError(`Governance proposal not found: ${params.proposalId}`)
+      const outcome = await decideAndApplyPelagoProposal(context.runtime, {
+        proposalId: params.proposalId,
+        decision: params.decision,
+        note: params.note ?? null
+      })
+      if (!outcome.ok) {
+        throw new InvalidArgumentError(outcome.message)
       }
-      if (existing.status !== 'pending') {
-        throw new InvalidArgumentError(
-          `Proposal ${params.proposalId} was already ${existing.status}.`
-        )
-      }
-      const decided = await context.runtime.pelagoOrg.decideProposal(
-        params.proposalId,
-        params.decision,
-        params.note ?? null
-      )
-      if (!decided) {
-        throw new InvalidArgumentError(`Proposal ${params.proposalId} is no longer pending.`)
-      }
-      if (params.decision === 'approved') {
-        try {
-          const audit = await applyApprovedPelagoProposal(context.runtime, decided)
-          return { proposal: decided, audit }
-        } catch (error) {
-          await context.runtime.pelagoOrg.revertProposalToPending(params.proposalId)
-          throw error
-        }
-      }
-      return { proposal: decided, audit: null }
+      return { proposal: outcome.proposal, audit: outcome.audit }
     }
   }),
 

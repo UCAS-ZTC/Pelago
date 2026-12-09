@@ -1,6 +1,8 @@
-import { ShieldCheck, Smartphone, Wifi } from 'lucide-react'
+import { ArrowRight, MessageSquare, ShieldCheck, Smartphone, Wifi } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { usePelagoTopBarMounted } from '@/pelago-shell/pelago-topbar-context'
+import { useAppStore } from '@/store/index'
 import type { PairingNetworkInterface } from '../../../../shared/remote-runtime/pairing/pairing-address-auto-selection'
 import { HeroFlow, type Platform, type StepIndex } from './MobileHero'
 import { HeroIntro } from './MobileHeroIntro'
@@ -193,6 +195,46 @@ export function MobilePageContent({
           <PhoneCarousel />
         </div>
       </section>
+
+      <div className="w-full px-5 pb-14">
+        <section
+          data-pelago-mobile-im-card=""
+          className="mx-auto mt-4 flex w-full max-w-4xl flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3.5 shadow-xs"
+        >
+          <div className="flex min-w-0 flex-1 items-start gap-3">
+            <div className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-border bg-muted/40">
+              <MessageSquare className="size-4 text-foreground" aria-hidden />
+            </div>
+            <div className="min-w-0 space-y-0.5">
+              <h3 className="text-xs font-semibold text-foreground">
+                {t(
+                  'pelago.mobile.imCardTitle',
+                  'Or control Pelago directly from Feishu / Telegram'
+                )}
+              </h3>
+              <p className="text-2xs text-muted-foreground">
+                {t(
+                  'pelago.mobile.imCardDesc',
+                  'Connect official Feishu Long Connection or Telegram Bot polling with zero public IP — chat with employees, run 0-token commands, and approve governance or tool requests from your phone.'
+                )}
+              </p>
+            </div>
+          </div>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() =>
+              useAppStore
+                .getState()
+                .openZtcDashboardPage('integrations', { integrationsTab: 'im-bridge' })
+            }
+          >
+            <span>{t('pelago.mobile.imCardAction', 'Configure IM Channels')}</span>
+            <ArrowRight className="size-3.5" aria-hidden />
+          </Button>
+        </section>
+      </div>
     </div>
   )
 }

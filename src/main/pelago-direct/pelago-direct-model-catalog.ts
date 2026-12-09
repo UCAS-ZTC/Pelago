@@ -11,6 +11,7 @@ import {
   type ModelFabricRouteGroup
 } from '../../shared/model-fabric/model-fabric-schemas'
 import { getHostModelFabricProviderStore } from '../model-fabric/model-fabric-provider-store'
+import { collectAllImBridgeVaultSecrets } from '../im-bridge/im-bridge-vault'
 import type { AgentModelCatalogProbe } from '../native-chat/agent-model-catalog/agent-model-catalog-discovery'
 
 function isModelExplicitlyDisabled(provider: ModelFabricProvider, modelId: string): boolean {
@@ -209,29 +210,43 @@ export async function resolvePelagoDirectSelection(input: {
   return defaultSelection ? { selection: defaultSelection, explicit: false } : null
 }
 
-/** Single-pass read of ALL stored API keys (enabled & disabled) for shell env sealing & log scrubbing. */
+/** Single-pass read of ALL stored Model Fabric & IM Bridge secrets for shell sealing & scrubbing. */
 export async function collectActiveModelFabricVaultSecrets(): Promise<string[]> {
+  const combined = new Set<string>()
+  for (const secret of await collectAllImBridgeVaultSecrets()) {
+    const trimmed = secret.trim()
+    if (trimmed.length >= 3) {
+      combined.add(trimmed)
+    }
+  }
   try {
     const store = getHostModelFabricProviderStore()
     if (store.listAllVaultSecrets) {
-      return await store.listAllVaultSecrets()
+      for (const secret of await store.listAllVaultSecrets()) {
+        const trimmed = secret.trim()
+        if (trimmed.length >= 3) {
+          combined.add(trimmed)
+        }
+      }
+      return [...combined]
     }
     const snapshot = await store.listProviders()
-    const secrets = new Set<string>()
-    for (const provider of snapshot.providers) {
-      if (provider.authHeaderMode === 'none' || provider.keys.length === 0) {
-        continue
-      }
-      const keys = await store.resolveActiveKeySecrets(provider.id).catch(() => [])
+    const activeProviders = snapshot.providers.filter(
+      (provider) => provider.authHeaderMode !== 'none' && provider.keys.length > 0
+    )
+    const allKeyGroups = await Promise.all(
+      activeProviders.map((provider) => store.resolveActiveKeySecrets(provider.id).catch(() => []))
+    )
+    for (const keys of allKeyGroups) {
       for (const k of keys) {
         const trimmed = k.secret.trim()
         if (trimmed.length >= 3) {
-          secrets.add(trimmed)
+          combined.add(trimmed)
         }
       }
     }
-    return [...secrets]
   } catch {
-    return []
+    // Return any already-collected secrets on partial failure.
   }
+  return [...combined]
 }

@@ -29,6 +29,7 @@ export function createUiTaskActions(set: UISliceSet, get: UISliceGet): Partial<U
     previousViewBeforeZtcDashboard: 'terminal',
     ztcDashboardSection: 'cards',
     ztcSharedHubTab: 'memory',
+    ztcIntegrationsSubTab: 'mcp',
     setActiveView: (view) => set({ activeView: view }),
     taskPageData: {},
     taskResumeState: undefined,

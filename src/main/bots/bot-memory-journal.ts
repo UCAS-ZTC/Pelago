@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { botMemoryDate } from '../../shared/bot-memory-lines'
 import { actsForOwner, type BotRequestAsker, distinctAskers } from '../../shared/bots/bot-acts-for'
 import type { BotItem } from '../../shared/bots/bot-items'
-import { CONNECTOR_SOURCE_NAMES } from '../../shared/connectors/external-conversation-link'
+import { CONNECTOR_MESSAGE_SOURCE_NAMES } from '../../shared/connectors/external-conversation-link'
 import type { BotHomeFilesystem } from './bot-home'
 import type { BotItemClose } from './bot-items-reads'
 import { cleanBotWorkText } from './bot-work-turn-note'
@@ -29,7 +29,7 @@ function journalCloserLabel(askers: readonly BotRequestAsker[] | null): string |
       if (asker.kind !== 'person' || asker.role === 'owner') {
         return []
       }
-      const source = CONNECTOR_SOURCE_NAMES[asker.source]
+      const source = CONNECTOR_MESSAGE_SOURCE_NAMES[asker.source]
       const name = clean(asker.name ?? '') || `${source} user ${clean(asker.userId)}`
       return [`${name} via ${source}`]
     })

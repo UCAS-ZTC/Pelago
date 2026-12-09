@@ -32,13 +32,20 @@ export class BotChangeNotices {
   private pending: PendingBotChanges | null = null
   /** The last notice still waiting on its count: notices leave in order behind it. */
   private sending: Promise<void> | null = null
+  private disposed = false
 
   constructor(private readonly deps: BotChangeNoticeDeps) {}
 
   /** A bot, its automations or the work that feeds its Activity may have changed: these bots (all
    *  when unnamed), and this kind of change (any when unnamed). */
   changed(scope: BotChangeScope = {}): void {
-    const isZtcGlobal = scope.kinds?.some((kind) => kind === 'cards' || kind === 'events') ?? false
+    if (this.disposed) {
+      return
+    }
+    const isZtcGlobal =
+      scope.kinds?.some(
+        (kind) => kind === 'cards' || kind === 'events' || kind === 'org' || kind === 'imBridge'
+      ) ?? false
     if (!this.deps.hasBots() && !isZtcGlobal) {
       return
     }
@@ -85,6 +92,7 @@ export class BotChangeNotices {
   }
 
   dispose(): void {
+    this.disposed = true
     if (this.timer) {
       clearTimeout(this.timer)
       this.timer = null

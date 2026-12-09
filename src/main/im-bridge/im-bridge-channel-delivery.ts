@@ -1,0 +1,246 @@
+// Outbound message/card delivery & Feishu/Telegram callback decoders for IM Bridge transports.
+import { redactSecretLike } from '../../shared/crash-reporting/crash-report-redaction'
+import type { ImBridgeChannelId } from '../../shared/im-bridge/im-bridge-schemas'
+import { sliceAtCodeUnitLimit } from '../../shared/text/surrogate-safe-text-slice'
+import { buildFeishuCard20, type FeishuCardTemplate } from './feishu-card-builder'
+import type { FeishuRestClient } from './feishu-rest-client'
+import type { FeishuCardActionResponse } from './feishu-ws-client'
+import { toJsonRecord } from './feishu-ws-frame-reassembler'
+import type { ImCallbackTapOutcome } from './im-bridge-approval-sync'
+import {
+  renderFeishuApprovalCard,
+  renderTelegramApprovalMessage,
+  type ImRenderedCardPayload
+} from './im-bridge-prompt-cards'
+import type {
+  TelegramBotClient,
+  TelegramBotCommand,
+  TelegramCallbackQuery
+} from './telegram-bot-client'
+
+export const TELEGRAM_IM_BOT_COMMANDS: readonly TelegramBotCommand[] = [
+  { command: 'status', description: 'Show company employees & pending approvals' },
+  { command: 'briefing', description: 'Zero-token 24h or 7d operating briefing' },
+  { command: 'approvals', description: 'List & re-send pending approval cards' },
+  { command: 'to', description: 'Switch default target employee' },
+  { command: 'stop', description: 'Cancel active turn on target employee' },
+  { command: 'model', description: 'Inspect or switch employee model' },
+  { command: 'help', description: 'Show Pelago remote control commands' }
+]
+
+export type ActiveImClients = {
+  feishuRest: FeishuRestClient | null
+  telegram: TelegramBotClient | null
+  markOutbound: (channel: ImBridgeChannelId) => void
+}
+
+const URL_CRED_OR_QUERY_RE =
+  /\b(https?|wss?):\/\/(?:[^/\s@]+@)?([^/\s?#]+(?:\/[^\s?#]*)?)(\?[^\s#]*)?/gi
+
+export function scrubImTransportError(raw: string): string {
+  const withoutUrlSecrets = raw.replace(
+    URL_CRED_OR_QUERY_RE,
+    (_m, scheme: string, hostPath: string, query?: string) =>
+      `${scheme}://${hostPath}${query ? '?[REDACTED]' : ''}`
+  )
+  return sliceAtCodeUnitLimit(redactSecretLike(withoutUrlSecrets), 300)
+}
+
+export function feishuTemplateForSeverity(
+  severity: 'info' | 'warning' | 'critical'
+): FeishuCardTemplate {
+  return severity === 'critical' ? 'red' : severity === 'warning' ? 'orange' : 'blue'
+}
+
+export async function dispatchFeishuCardCallback(
+  payload: Record<string, unknown>,
+  onCallbackTap: (input: {
+    channel: ImBridgeChannelId
+    senderUserId: string
+    chatId?: string
+    messageId?: string
+    token: string
+  }) => Promise<ImCallbackTapOutcome>,
+  markInbound: () => void
+): Promise<FeishuCardActionResponse> {
+  const event = toJsonRecord(payload.event) ?? payload
+  const operator = toJsonRecord(event.operator)
+  const action = toJsonRecord(event.action)
+  const actionVal = toJsonRecord(action?.value)
+  const context = toJsonRecord(event.context)
+  const openId = typeof operator?.open_id === 'string' ? operator.open_id.trim() : ''
+  const chatId = typeof context?.open_chat_id === 'string' ? context.open_chat_id.trim() : undefined
+  const messageId =
+    typeof context?.open_message_id === 'string' ? context.open_message_id.trim() : undefined
+  const token = typeof actionVal?.t === 'string' ? actionVal.t.trim() : ''
+  if (!openId || !token) {
+    return { toast: { type: 'warning', content: 'Invalid action payload.' } }
+  }
+  markInbound()
+  const outcome = await onCallbackTap({
+    channel: 'feishu',
+    senderUserId: openId,
+    ...(chatId ? { chatId } : {}),
+    ...(messageId ? { messageId } : {}),
+    token
+  })
+  return {
+    toast: { type: outcome.toastType, content: outcome.toastText },
+    ...(outcome.updatedCard
+      ? { card: { type: 'raw', data: renderFeishuApprovalCard(outcome.updatedCard) } }
+      : {})
+  }
+}
+
+export async function dispatchTelegramCallbackQuery(
+  tg: TelegramBotClient | null,
+  cq: TelegramCallbackQuery,
+  onCallbackTap: (input: {
+    channel: ImBridgeChannelId
+    senderUserId: string
+    chatId?: string
+    messageId?: string
+    token: string
+  }) => Promise<ImCallbackTapOutcome>,
+  markInbound: () => void
+): Promise<void> {
+  if (!tg) {
+    return
+  }
+  const token = (cq.data ?? '').trim()
+  const chatId = cq.message?.chat.id !== undefined ? String(cq.message.chat.id) : undefined
+  const messageId = cq.message?.message_id !== undefined ? String(cq.message.message_id) : undefined
+  markInbound()
+  if (!token) {
+    await tg.answerCallbackQuery(cq.id, 'Invalid action.').catch(() => undefined)
+    return
+  }
+  const outcome = await onCallbackTap({
+    channel: 'telegram',
+    senderUserId: String(cq.from.id),
+    ...(chatId ? { chatId } : {}),
+    ...(messageId ? { messageId } : {}),
+    token
+  })
+  await tg.answerCallbackQuery(cq.id, outcome.toastText).catch(() => undefined)
+  if (outcome.updatedCard && cq.message) {
+    const rendered = renderTelegramApprovalMessage(outcome.updatedCard)
+    await tg
+      .editMessageText(cq.message.chat.id, cq.message.message_id, rendered.text, {
+        markdown: true,
+        buttons: rendered.buttons
+      })
+      .catch(() => undefined)
+  }
+}
+
+export async function deliverImTextOrMarkdown(
+  clients: ActiveImClients,
+  input: {
+    channel: ImBridgeChannelId
+    dmChatId: string
+    replyToMessageId?: string
+    title?: string
+    text: string
+    markdown?: boolean
+    template?: FeishuCardTemplate
+  }
+): Promise<string | null> {
+  if (input.channel === 'feishu') {
+    const rest = clients.feishuRest
+    if (!rest) {
+      return null
+    }
+    let res: { messageId: string }
+    if (input.markdown || input.title) {
+      const card = buildFeishuCard20({
+        title: input.title ?? 'Pelago',
+        markdown: input.text,
+        template: input.template ?? 'blue'
+      })
+      res = input.replyToMessageId
+        ? await rest
+            .replyMessage(input.replyToMessageId, 'interactive', card)
+            .catch(() => rest.sendInteractiveCard(input.dmChatId, card))
+        : await rest.sendInteractiveCard(input.dmChatId, card)
+    } else {
+      res = await rest.sendTextMessage(input.dmChatId, input.text)
+    }
+    clients.markOutbound('feishu')
+    return res.messageId || null
+  }
+  if (!clients.telegram) {
+    return null
+  }
+  const body = input.title ? `**${input.title}**\n\n${input.text}` : input.text
+  const replyNum =
+    input.replyToMessageId && /^\d+$/.test(input.replyToMessageId)
+      ? Number.parseInt(input.replyToMessageId, 10)
+      : undefined
+  const res = await clients.telegram.sendMessage(input.dmChatId, body, {
+    markdown: Boolean(input.markdown || input.title),
+    ...(replyNum ? { replyToMessageId: replyNum } : {})
+  })
+  clients.markOutbound('telegram')
+  return res.messageId ? String(res.messageId) : null
+}
+
+export async function deliverImApprovalCard(
+  clients: ActiveImClients,
+  input: { channel: ImBridgeChannelId; dmChatId: string; card: ImRenderedCardPayload }
+): Promise<string | null> {
+  if (input.channel === 'feishu') {
+    if (!clients.feishuRest) {
+      return null
+    }
+    const res = await clients.feishuRest.sendInteractiveCard(
+      input.dmChatId,
+      renderFeishuApprovalCard(input.card)
+    )
+    clients.markOutbound('feishu')
+    return res.messageId || null
+  }
+  if (!clients.telegram) {
+    return null
+  }
+  const rendered = renderTelegramApprovalMessage(input.card)
+  const res = await clients.telegram.sendMessage(input.dmChatId, rendered.text, {
+    markdown: true,
+    buttons: rendered.buttons
+  })
+  clients.markOutbound('telegram')
+  return res.messageId ? String(res.messageId) : null
+}
+
+export async function patchImApprovalCard(
+  clients: ActiveImClients,
+  input: {
+    channel: ImBridgeChannelId
+    dmChatId: string
+    messageId: string
+    card: ImRenderedCardPayload
+  }
+): Promise<void> {
+  if (input.channel === 'feishu') {
+    if (!clients.feishuRest) {
+      return
+    }
+    await clients.feishuRest.patchInteractiveCard(
+      input.messageId,
+      renderFeishuApprovalCard(input.card)
+    )
+    clients.markOutbound('feishu')
+    return
+  }
+  if (!clients.telegram || !/^\d+$/.test(input.messageId)) {
+    return
+  }
+  const rendered = renderTelegramApprovalMessage(input.card)
+  await clients.telegram.editMessageText(
+    input.dmChatId,
+    Number.parseInt(input.messageId, 10),
+    rendered.text,
+    { markdown: true, buttons: rendered.buttons }
+  )
+  clients.markOutbound('telegram')
+}

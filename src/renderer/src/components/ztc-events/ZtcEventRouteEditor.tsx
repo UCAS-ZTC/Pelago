@@ -20,6 +20,18 @@ import type {
 import { ZtcEventRouteActionFields } from './ZtcEventRouteActionFields'
 import { ZtcEventRouteConditionRow } from './ZtcEventRouteConditionRow'
 
+function isRouteActionKind(value: string): value is ZtcEventRouteAction['kind'] {
+  return (
+    value === 'wake_bot' ||
+    value === 'patch_card' ||
+    value === 'upsert_card' ||
+    value === 'run_automation' ||
+    value === 'run_command' ||
+    value === 'emit_event' ||
+    value === 'notify_im'
+  )
+}
+
 function defaultActionForKind(
   kind: ZtcEventRouteAction['kind'],
   botId: string,
@@ -65,6 +77,17 @@ function defaultActionForKind(
       }
     case 'emit_event':
       return { kind: 'emit_event', eventType: 'bot.custom' }
+    case 'notify_im':
+      return {
+        kind: 'notify_im',
+        target: 'owner_dm',
+        titleTemplate: t('ztc.events.editor.route.defaultNotifyImTitle', 'Event · {{event.type}}'),
+        messageTemplate: t(
+          'ztc.events.editor.route.defaultNotifyImMessage',
+          'Event {{event.type}} ({{subject}}) finished with status: {{result.status}}'
+        ),
+        severity: 'info'
+      }
   }
 }
 
@@ -121,12 +144,15 @@ export function ZtcEventRouteEditor({
           </span>
           <Select
             value={route.action.kind}
-            onValueChange={(value) =>
+            onValueChange={(value) => {
+              if (!isRouteActionKind(value)) {
+                return
+              }
               onChange({
                 ...route,
-                action: defaultActionForKind(value as ZtcEventRouteAction['kind'], firstBotId, t)
+                action: defaultActionForKind(value, firstBotId, t)
               })
-            }
+            }}
           >
             <SelectTrigger size="sm" density="compact" className="w-60">
               <SelectValue />
@@ -149,6 +175,9 @@ export function ZtcEventRouteEditor({
               </SelectItem>
               <SelectItem value="emit_event">
                 {t('ztc.events.editor.route.actionEmitEvent', 'Emit Chained Event')}
+              </SelectItem>
+              <SelectItem value="notify_im">
+                {t('ztc.events.editor.route.actionNotifyIm', 'Notify Owner via IM (0-token)')}
               </SelectItem>
             </SelectContent>
           </Select>

@@ -194,7 +194,7 @@ describe('pelago-direct sanitizer, sealed shell env & policy matrix', () => {
       'NODE_ENV=production',
       `raw=${vaultSecret}`,
       'url=https://api.example.com/v1?key=AIzaSySecretKeyValue123456789012345',
-      'auth=Bearer sk-proj-abcdefghijklmnopqrstuv123456'
+      'auth=Bearer sk-proj-abcdefghijklmnopqrstuv123456' // ztc-privacy-allow
     ].join('\n')
     const scrubbed = scrubDirectToolText(input, ['pelago-vault', vaultSecret])
     expect(scrubbed).toContain('APP_PORT=3000')

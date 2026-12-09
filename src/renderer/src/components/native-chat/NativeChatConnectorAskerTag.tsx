@@ -1,4 +1,5 @@
 import type { ComponentType } from 'react'
+import { MessageSquare, Send } from 'lucide-react'
 import { ConnectorAvatar } from '@/components/ConnectorAvatar'
 import { Badge } from '@/components/ui/badge'
 import { useTranslate } from '@/i18n/use-translate'
@@ -12,7 +13,14 @@ import type { ConnectorMessageAsker } from '../../../../shared/connector-message
 
 export const CONNECTOR_SOURCE_ICONS: Partial<
   Record<ConnectorMessageAsker['source'], ComponentType<{ className?: string }>>
-> = { slack: SlackIcon, github: GitHubIcon, linear: LinearIcon, discord: DiscordIcon }
+> = {
+  slack: SlackIcon,
+  github: GitHubIcon,
+  linear: LinearIcon,
+  discord: DiscordIcon,
+  feishu: MessageSquare,
+  telegram: Send
+}
 
 /** "Sam Lee · Slack" over a message Orca delivered from a connector; opens where it was written. */
 export function NativeChatConnectorAskerTag({

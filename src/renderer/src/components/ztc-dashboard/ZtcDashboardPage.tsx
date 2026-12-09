@@ -58,7 +58,7 @@ export default function ZtcDashboardPage(): React.JSX.Element {
   } = state
 
   const handleDashboardEscape = useCallback(() => {
-    if (isIntegrations && mcpSubPage) {
+    if (isIntegrations && mcpSubPage && useAppStore.getState().ztcIntegrationsSubTab === 'mcp') {
       setMcpSubPage(null)
       return
     }
@@ -232,8 +232,10 @@ export default function ZtcDashboardPage(): React.JSX.Element {
               ) : isIntegrations ? (
                 <PelagoHubIntegrationsPanel
                   key={activeHost.hostId}
+                  hostId={activeHost.hostId}
                   target={activeTarget}
                   hasMultipleHosts={hosts.length > 1}
+                  offline={hostOffline}
                   mcpSubPage={state.activeMcpSubPage}
                   onMcpSubPage={setMcpSubPage}
                 />

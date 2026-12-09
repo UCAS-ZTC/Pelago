@@ -83,6 +83,18 @@ function buildActionSchema() {
       eventType: z.string().trim().regex(EventTypePattern),
       subjectTemplate: z.string().max(240).optional(),
       payloadTemplate: z.record(z.string(), z.unknown()).optional()
+    }),
+    z.strictObject({
+      kind: z.literal('notify_im'),
+      target: z.literal('owner_dm'),
+      channels: z
+        .array(z.enum(['feishu', 'telegram']))
+        .min(1)
+        .max(2)
+        .optional(),
+      titleTemplate: z.string().max(160).optional(),
+      messageTemplate: z.string().trim().min(1).max(4_000),
+      severity: z.enum(['info', 'warning', 'critical']).optional()
     })
   ])
 }

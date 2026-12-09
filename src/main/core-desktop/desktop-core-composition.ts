@@ -261,6 +261,7 @@ export async function composeDesktopCore(
     isPackaged: paths.isPackaged
   })
   runtime.ztcEvents.startWebhookIfEnabled()
+  runtime.imBridge.startIfEnabled()
   installFirstWorkRenameHookSubscription(firstWorkRenameDeps(store, runtime))
   installAgentTurnWorktreeActivity()
   await initializeMainProcessPlugins(core, store)

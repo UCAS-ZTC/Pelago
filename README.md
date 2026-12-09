@@ -9,7 +9,7 @@
 
   <p>
     <a href="https://github.com/UCAS-ZTC/Pelago/releases/latest">
-      <img src="https://img.shields.io/badge/Download-v0.1.2-0b766c?style=for-the-badge" alt="Download Pelago v0.1.2" />
+      <img src="https://img.shields.io/badge/Download-v0.1.3-0b766c?style=for-the-badge" alt="Download Pelago v0.1.3" />
     </a>
     <a href="https://github.com/stablyai/orca/releases/tag/v1.4.290">
       <img src="https://img.shields.io/badge/Built%20on-Orca%20v1.4.290-334155?style=for-the-badge" alt="Built on Orca v1.4.290" />
@@ -24,6 +24,8 @@
     <a href="https://github.com/UCAS-ZTC/Pelago/releases/latest"><strong>立即下载 Windows 安装包</strong></a>
     &nbsp;&nbsp;·&nbsp;&nbsp;
     <a href="#实机界面一览v009">实机界面</a>
+    &nbsp;&nbsp;·&nbsp;&nbsp;
+    <a href="#im-remote-bridge">IM 远程指挥桥</a>
     &nbsp;&nbsp;·&nbsp;&nbsp;
     <a href="#pelago-direct">Pelago Direct</a>
     &nbsp;&nbsp;·&nbsp;&nbsp;
@@ -61,6 +63,7 @@
 | **Bot 太多管不过来**           | **可视化金字塔架构图 + 部门/小组频道**：一键套用 AI 公司蓝图，支持 3 模式防漏侧栏     |
 | **重复配工具、配记忆**         | **团队共享大脑**：新建员工自动继承宿主 MCP、Google 服务、全局规范、团队记忆与技能池   |
 | **进度藏在冗长日志里**         | **可下钻实时交互卡片 + FinOps 看板**：交付效率、模型花费与待办审批首屏一目了然        |
+| **离开电脑就无法远程指挥审批** | **官方双向 IM 远程指挥桥**：飞书长连接 + Telegram 长轮询，零公网 IP 手机聊天、执行 0-Token 指令与实时双向审批 |
 
 ---
 
@@ -80,6 +83,17 @@
 - **像真人一样按任务自主选模**：同一个员工同时面对「向上汇报」和「重构核心代码」时，可用便宜档起草汇报，用前沿档攻克难题；还能拉起**不打断主对话缓存的并行隔离子任务**，并在遭遇 429 或配额耗尽时**自动跨源故障切换**。
 - **你来定义「什么是贵模型、什么是便宜模型」**：内置默认分级与专长启发式，同时开放主人专属的 **模型分级与路由面板**——自定义 _便宜 / 均衡 / 前沿 / 排除_、8 类专长标签、订阅配额权重、API 单价与本地免费规则（如 `ollama/*`）。所有规则严格仅限主人修改，搭配**公司 → 部门 → 员工**三层软硬预算护栏，触达硬上限自动锁至便宜档。
 - **旧对话一键找回**：早期因换源被拆开的旧聊天，右键即可将脱敏上下文无缝并入主聊天。
+
+<a id="im-remote-bridge"></a>
+
+### 官方双向 IM 远程指挥桥（`v0.1.3`）：飞书长连接 + Telegram 长轮询
+
+> 纯 TypeScript、零新增外部依赖、仅采用官方合规出站协议 —— 无需公网 IP、域名、反向代理或第三方中转，打开飞书 / Telegram 私聊即可全权指挥你的 AI 公司。
+
+- **双官方零公网协议栈**：内置纯 TypeScript 飞书 / Lark `pbbp2` Protobuf WebSocket 长连接（Card JSON 2.0 交互卡片 + `PATCH` 就地刷新，支持中国区/国际版）与 Telegram Bot API 长轮询（`deleteWebhook`、`setMyCommands`、`getUpdates`、HTML 卡片与内联按钮回调）；Telegram 原生支持 **复用桌面系统代理（Clash / v2rayN / Surge）** 与受 SSRF 保护的反代镜像地址，通道关闭时零后台网络与定时器开销。
+- **6 位随机私聊配对与严格安全边界**：一次性 6 位 CSPRNG 配对码（`/pair <配对码>`，5 分钟有效、5 次失败全局作废、常量时间校验）仅绑定唯一 **1 对 1 所有者私聊**，群聊静默忽略；密钥存入 OS 系统钥匙串并在 Shell / 快照 / 日志中全面剥离，所有 `pelago.im.*` 管理 RPC 仅限桌面主人调用。
+- **7 条零 Token 指挥指令 & 精确对话回执**：支持 `/status`、`/briefing [daily|weekly]`、`/approvals`、`/to <员工>`、`/stop [员工]`、`/model [员工] [模型]`、`/help` 全程零 LLM Token 消耗，普通文本自动路由至当前员工主聊天并按日志 opener ID 精确关联回执。
+- **桌面 ↔ IM 实时双向双轨审批 & `notify_im` 事件动作**：统一打通 **公司治理提案** 与 **Agent 内联工具权限 / 单选提问** 双向同步审批（任一端决策后另一端与所有通道卡片实时刷新防重触）；内置 5 项分通道零 Token 主动推送开关及事件引擎第 7 类动作 **`notify_im`**，配置统一收纳于 **「自动化 → 工具与集成 → IM 通道」**。
 
 <a id="pelago-direct"></a>
 
@@ -258,8 +272,8 @@ Pelago 采用双层版本体系（每 **10** 个小版本自动进位一次次�
 - [x] **[`v0.0.9`](docs/releases/v0.0.9.md) — 公司运营节律、脱敏快照与批次 C 收口**：零 Token 24h 晨报 / 7d 周报生成器、简报卡片置顶分区与自定义排序、仅创始人 FinOps 降本 ROI 洞察、蓝图可选起步员工岗位与三语共享种子、`.pelago.json` 脱敏公司快照导出/导入、批次 C 弹窗/暗色对比/最近工作区快捷卡与 [`v0.1.0` 账号与云服务解耦技术审计](docs/pelago-v0.1.0-account-audit.md)
 - [x] **[`v0.1.0`](docs/releases/v0.1.0.md) — Model Fabric v1**：纯 TypeScript 加密 BYOK 端点与多密钥池、14 套预设、一等公民只读本地 Magpie 互联、按需 `127.0.0.1:0` 四锁回环网关、Anthropic ↔ OpenAI Chat 双向 IR、模型优先双轴员工选择器、实测 Token 账本 + CNY→USD 换算器与零密钥供应商快照
 - [x] **[`v0.1.1`](docs/releases/v0.1.1.md) — Model Fabric v2**：四协议全 4×4 星型规范 IR 与 SSE 流式互转（解锁 `Claude / Codex / Antigravity` 任意组合）、官方限流头解析、SQLite WAL `5m / 1h` 缓存亲和与 `2×` Anthropic 1h 计费、`Order / Rotate / Smart / Pace` 调度、跨供应商 **路由组（含 `Cheapest`）**、以及普通工作区与员工主对话内联切换器及新建标签菜单
-- [x] **[`v0.1.2`](docs/releases/v0.1.2.md) — Pelago Direct 零 CLI 内置智能体（当前）**：纯 TypeScript 进程内 `pelago-direct`（`0` 端口占用、8 个 Tier-B 沙箱工具、日志回放恢复、CAS 审批、三层预算护栏、免 CLI 命名）、5 层 `providerId` 路由与 `--no-tools` HTTP 快通道，以及 6 项 Model Fabric v2 安全与稳定性加固
-- [ ] **`v0.1.3` — 双向 IM 远程控制桥**：飞书长连接（`wss`）+ Telegram `getUpdates` 双向指令/审批与主动通知桥接
+- [x] **[`v0.1.2`](docs/releases/v0.1.2.md) — Pelago Direct 零 CLI 内置智能体**：纯 TypeScript 进程内 `pelago-direct`（`0` 端口占用、8 个 Tier-B 沙箱工具、日志回放恢复、CAS 审批、三层预算护栏、免 CLI 命名）、5 层 `providerId` 路由与 `--no-tools` HTTP 快通道，以及 6 项 Model Fabric v2 安全与稳定性加固
+- [x] **[`v0.1.3`](docs/releases/v0.1.3.md) — 官方双向 IM 远程指挥桥（当前）**：纯 TypeScript 零新增依赖飞书长连接（`wss` + Card JSON 2.0）+ Telegram 长轮询（系统代理 + 反代镜像）、6 位随机私聊配对与钥匙串隔离加密、7 条零 Token 指令、自然语言精确回执、桌面 ↔ IM 治理与工具双向审批同步、5 项内置推送开关及事件引擎第 7 类动作 `notify_im`
 - [ ] **`v0.1.4` — 免账号模式与更多 IM 渠道**：本地免账号独立运行模式，以及企业微信 / WhatsApp Webhook 接入
 
 ---
@@ -342,5 +356,5 @@ orca event webhook status
 ## 致谢与协议
 
 - **上游致谢**：Pelago 基于开源项目 [**Orca (`stablyai/orca`)**](https://github.com/stablyai/orca) `v1.4.290` 构建，由衷感谢 Orca 团队打造了出色的多 Agent 基础设施。
-- **更多文档**：[v0.1.2 发布说明（docs/releases/v0.1.2.md）](docs/releases/v0.1.2.md) · [v0.1.1 发布说明（docs/releases/v0.1.1.md）](docs/releases/v0.1.1.md) · [v0.1.0 发布说明（docs/releases/v0.1.0.md）](docs/releases/v0.1.0.md) · [v0.0.9 发布说明（docs/releases/v0.0.9.md）](docs/releases/v0.0.9.md) · [架构与设计总览（docs/PELAGO.md）](docs/PELAGO.md) · [维护与发版指南（ZTC-MAINTENANCE.md）](ZTC-MAINTENANCE.md)
+- **更多文档**：[v0.1.3 发布说明（docs/releases/v0.1.3.md）](docs/releases/v0.1.3.md) · [v0.1.2 发布说明（docs/releases/v0.1.2.md）](docs/releases/v0.1.2.md) · [v0.1.1 发布说明（docs/releases/v0.1.1.md）](docs/releases/v0.1.1.md) · [v0.1.0 发布说明（docs/releases/v0.1.0.md）](docs/releases/v0.1.0.md) · [v0.0.9 发布说明（docs/releases/v0.0.9.md）](docs/releases/v0.0.9.md) · [架构与设计总览（docs/PELAGO.md）](docs/PELAGO.md) · [维护与发版指南（ZTC-MAINTENANCE.md）](ZTC-MAINTENANCE.md)
 - **开源协议**：本项目遵循 [MIT License](LICENSE)。

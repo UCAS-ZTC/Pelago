@@ -35,6 +35,8 @@ const badgeVariants = cva(
         /** An account card's sign-in to fix, such as Needs re-auth. */
         accountAttentionTag:
           'h-4 rounded bg-destructive px-1.5 text-3xs leading-none text-white dark:bg-destructive/60',
+        /** A healthy or connected status pill. */
+        success: 'border-status-success-border bg-status-success-background text-status-success',
         /** A caution next to a name, such as a community plugin asking for trust. */
         warning:
           'border-status-warning-border bg-status-warning-background text-status-warning-text',

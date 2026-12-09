@@ -40,6 +40,7 @@ import { PELAGO_ORG_METHODS } from './pelago-org-methods'
 import { PELAGO_DELEGATION_METHODS } from './pelago-delegation-methods'
 import { PELAGO_MODEL_FABRIC_METHODS } from './pelago-model-fabric-methods'
 import { PELAGO_MODEL_ROUTING_METHODS } from './pelago-model-routing-methods'
+import { PELAGO_IM_BRIDGE_METHODS } from './pelago-im-bridge-methods'
 
 export const BOT_RPC_METHODS = [
   ...BOT_METHODS,
@@ -83,5 +84,6 @@ export const BOT_RPC_METHODS = [
   ...PELAGO_ORG_METHODS,
   ...PELAGO_DELEGATION_METHODS,
   ...PELAGO_MODEL_ROUTING_METHODS,
-  ...PELAGO_MODEL_FABRIC_METHODS
+  ...PELAGO_MODEL_FABRIC_METHODS,
+  ...PELAGO_IM_BRIDGE_METHODS
 ] as const

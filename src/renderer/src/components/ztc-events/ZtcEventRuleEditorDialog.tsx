@@ -109,6 +109,18 @@ function ZtcEventRuleEditorForm({
       setError(t('ztc.events.editor.nameRequired', 'Rule name is required.'))
       return
     }
+    const emptyImRoute = draft.routes.find(
+      (route) => route.action.kind === 'notify_im' && !route.action.messageTemplate.trim()
+    )
+    if (emptyImRoute) {
+      setError(
+        t(
+          'ztc.events.editor.notifyImMessageRequired',
+          'IM notification message template cannot be empty.'
+        )
+      )
+      return
+    }
     onSavingChange(true)
     setError(null)
     await runWithFinally(
@@ -343,8 +355,8 @@ export function ZtcEventRuleEditorDialog({
     void Promise.all([
       listZtcCards({}, effectiveTarget)
         .then((res) => res.cards)
-        .catch(() => [] as ZtcCardRecord[]),
-      listAutomationsForTarget(effectiveTarget).catch(() => [] as Automation[])
+        .catch((): ZtcCardRecord[] => []),
+      listAutomationsForTarget(effectiveTarget).catch((): Automation[] => [])
     ]).then(([loadedCards, loadedAutos]) => {
       if (live) {
         setCards(loadedCards)

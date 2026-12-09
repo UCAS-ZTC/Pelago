@@ -1,7 +1,7 @@
 # Pelago
 
 > **层级多 Bot 协同 · 零 Token 事件驱动监管 · 团队共享大脑 · Hark 风格实时交互卡片 · 零门槛中文指挥中心**  
-> **公开版本：`v0.1.2`** · **上游基线：`Orca v1.4.290`**（Built openly on top of [`stablyai/orca`](https://github.com/stablyai/orca), MIT License）
+> **公开版本：`v0.1.3`** · **上游基线：`Orca v1.4.290`**（Built openly on top of [`stablyai/orca`](https://github.com/stablyai/orca), MIT License）
 
 ---
 
@@ -34,7 +34,7 @@
 ### 3. 返回值驱动事件引擎（Result-Driven Event Engine）
 
 - **三级结构化返回值抽取**：支持 `orca bot return <json>`、回答末尾 ` ```orca-result ` 代码块与任务元数据自动抽取。
-- **安全 JSON 路径条件路由 + 6 种联动动作**：支持根据 `result.score < 90`、`result.ok = false` 等任意返回值条件，自动唤醒指定 Bot、**零 Token 直接更新图表卡片**、触发定时例程、安全执行本地命令或发出下游链式事件。
+- **安全 JSON 路径条件路由 + 7 种联动动作**：支持根据 `result.score < 90`、`result.ok = false` 等任意返回值条件，自动唤醒指定 Bot、**零 Token 直接更新图表卡片**、触发定时例程、安全执行本地命令、发出下游链式事件，或通过 `notify_im` 向已配对的所有者 IM 私聊发送零 Token 告警卡片。
 - **工程级治理与免云本地 Webhook**：内置链式最大深度、冷却防抖、环路检测与熔断保护；提供仅绑定 `127.0.0.1` 的 Bearer Token 本地 HTTP Webhook，方便 Python 训练脚本与本地 CI 一行 `curl` 实时推送指标；事件流面板支持完整因果链路追踪与一键 Replay。
 
 ### 4. 层级多 Bot 协同、Bot 自主治理与零 Token 事件驱动监管（V1.2）
@@ -54,6 +54,7 @@
 
 ### 5. 零门槛易用性与全中文体验
 
+- **官方双向 IM 远程指挥桥：飞书长连接、Telegram 长轮询与实时双向审批（`v0.1.3`）**：以纯 TypeScript、零新增外部依赖内置飞书/Lark 官方 `pbbp2` WebSocket 长连接（Card JSON 2.0 + `PATCH` 就地刷新）与 Telegram 官方 Bot API 长轮询（`deleteWebhook`、`setMyCommands`、`getUpdates`、桌面系统代理复用与受 SSRF 保护的反代镜像），零公网 IP 即可在 1 对 1 私聊中完成 6 位随机配对、执行 7 条零 Token 指令（`/status` `/briefing` `/approvals` `/to` `/stop` `/model` `/help`）、自然语言派活与精确回执、以及桌面 ↔ IM 实时双向治理提案与 Agent 工具权限/单选审批；提供 5 项分通道零 Token 主动推送、第 7 类事件引擎动作 `notify_im` 及「自动化 → 工具与集成 → IM 通道」一体化配置界面。详见 [v0.1.3 发布说明](releases/v0.1.3.md)。
 - **Pelago Direct 零 CLI 内置 HTTP 智能体与 5 层 `providerId` 路由（`v0.1.2`）**：新增第 24 类纯聊天内置执行底座 `pelago-direct`，通过进程内 `streamIr()` / `completeIrText()` 直连 Model Fabric（零回环端口占用、不扫描 `PATH`、不启动 PTY、支持 `generateText` 自动对话命名）；内置 8 个受 `launchDirectory` 沙箱保护的 Tier-B 工具（`read_file`、`list_files`、`grep`、`write_file`、`edit_file` 统一 Diff、`delete_file`、`run_shell` `terminationBarrier` 隔离环境与双层密钥脱敏、`ask_user_question`）、CAS 审批/问答注册表、公司→部门→员工三层合并预算护栏与基于会话日志回放的无句柄崩溃恢复；同步打通 5 层 `providerId` 路由（`providerId@model` 覆盖、CLI `--provider`、同底座跨供应商 429 故障切换、策略槽位徽章）、零 CLI `--no-tools` HTTP 子任务与摘要快通道，以及 `.pelago.json` 私有网络默认关闭安全门等 6 项 Model Fabric v2 加固。详见 [v0.1.2 发布说明](releases/v0.1.2.md)。
 - **Model Fabric v2：四协议全矩阵互转、智能限流路由与全场景内联切换（`v0.1.1`）**：以纯 TypeScript、零新增依赖构建 `Anthropic Messages ↔ OpenAI Chat ↔ OpenAI Responses ↔ Gemini` 4×4 星型规范 IR 与流式 SSE 桥（解锁 `Claude` / `Codex` / `Antigravity` 全协议组合）；内置防 ReDoS 官方限流响应头解析、SQLite WAL `pelago_cache_affinity` 表持久化 `5m / 1h` 提示词缓存亲和（`prefix` 仅存 24 位 SHA-256 哈希，Anthropic `1h` 临时缓存按 `2×` 计费）、`Order / Rotate / Smart / Pace`（至多 1 次 `<= 5s` 可取消等待）多密钥调度与跨供应商无密钥 **路由组（`pelago-group`，含 `Cheapest` 最省成本）**；通过 `AgentSessionRecord.modelFabric` 三态字段与 `agent-session.model-fabric.v1` 能力位，在普通工作区对话、员工主对话输入框切换弹窗与工作区 `+` 新建标签菜单中提供专属 **「Model Fabric / 自定义模型」** 折叠分区（工作区会话不带 `botId`，零 FinOps 账本污染）。详见 [v0.1.1 发布说明](releases/v0.1.1.md)。
 - **Model Fabric v1：加密 BYOK 密钥池、按需回环网关与只读 Magpie（`v0.1.0`）**：在「共享大脑 → 模型路由」内置 14 套主流预设与崩溃安全加密多密钥库（FakeIP 感知 SSRF 防护 + DNS 固定直连）、一等公民本地只读 Magpie 探测（`127.0.0.1:3425` `/v1/models` 扫描与 `group/*` 徽章）、待机零端口占用的四锁 `127.0.0.1:0` 回环网关、模型优先双轴员工选择器、实测未缓存 Token 与 `cache_creation_tokens` 账本 + CNY→USD 换算器，以及 `.pelago.json` 零密钥供应商元数据快照。详见 [v0.1.0 发布说明](releases/v0.1.0.md)。

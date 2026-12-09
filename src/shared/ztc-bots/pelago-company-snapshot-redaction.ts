@@ -54,24 +54,28 @@ function redactPemBlocks(value: string): string {
   if (ranges.length === 0) {
     return value
   }
-  let out = ''
   let prev = 0
-  for (const r of ranges) {
-    out += `${value.slice(prev, r.start)}[REDACTED_PRIVATE_KEY]`
+  const parts = ranges.map((r) => {
+    const seg = `${value.slice(prev, r.start)}[REDACTED_PRIVATE_KEY]`
     prev = r.end
-  }
-  return `${out}${value.slice(prev)}`
+    return seg
+  })
+  return `${parts.join('')}${value.slice(prev)}`
 }
 
-const REGEX_SECRET_RULES: readonly {
-  kind: PelagoSnapshotSecretKind
-  pattern: RegExp
-  redact: (match: string) => string
-}[] = [
+type SecretRule = { kind: PelagoSnapshotSecretKind; pattern: RegExp; redact: (m: string) => string }
+const REGEX_SECRET_RULES: readonly SecretRule[] = [
   {
     kind: 'api_key',
     pattern:
-      /\b(?:sk-(?:ant-|proj-)?[A-Za-z0-9_-]{16,}|sk_(?:live|test)_[A-Za-z0-9]{16,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|glpat-[A-Za-z0-9_-]{16,}|npm_[A-Za-z0-9]{20,}|hf_[A-Za-z0-9]{20,}|xox[baprs]-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z_-]{20,}|AKIA[0-9A-Z]{16})\b/g,
+      /\b(?:sk-(?:ant-|proj-)?[A-Za-z0-9_-]{16,}|sk_(?:live|test)_[A-Za-z0-9]{16,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|glpat-[A-Za-z0-9_-]{16,}|npm_[A-Za-z0-9]{20,}|hf_[A-Za-z0-9]{20,}|xox[baprs]-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z_-]{20,}|AKIA[0-9A-Z]{16}|cli_(?=[A-Za-z0-9]*\d)[A-Za-z0-9]{16,})\b/g,
+    redact: () => '[REDACTED_SECRET]'
+  },
+  {
+    kind: 'api_key',
+    // Catches bare Telegram tokens AND `/bot<token>/` Bot API URLs, including `-`-terminated and 35+ char tokens.
+    pattern:
+      /(?<=^|[^A-Za-z0-9_]|(?<![A-Za-z0-9_])bot)\d{6,15}:[A-Za-z0-9_-]{35,}(?![A-Za-z0-9_-])/g,
     redact: () => '[REDACTED_SECRET]'
   },
   {
@@ -206,7 +210,7 @@ const MAX_LEN_RULES: readonly [RegExp, number][] = [
   [/^eventRules\[\d+\]\.(?:description|routes\[\d+\]\.action\.cwd)$/, 500],
   [/\.model$/, 512],
   [/^eventRules\[\d+\]\.routes\[\d+\]\.action\.command$/, 2_000],
-  [/^departments\[\d+\]\.charter$/, 4_000],
+  [/^(?:departments\[\d+\]\.charter|eventRules\[\d+\]\.routes\[\d+\]\.action\.messageTemplate)$/, 4_000],
   [/^eventRules\[\d+\]\.routes\[\d+\]\.action\.promptTemplate$/, 8_000],
   [/^eventRules\[\d+\]\.routes\[\d+\]\.action\.markdownTemplate$/, 20_000],
   [/^shared(?:Soul|Memory)$/, 100_000],
@@ -300,9 +304,7 @@ function walkRedact(node: unknown, path: string, depth = 0): unknown {
   return node
 }
 
-export function redactUnknownSnapshotTree(node: unknown): unknown {
-  return walkRedact(node, '')
-}
+export const redactUnknownSnapshotTree = (node: unknown): unknown => walkRedact(node, '')
 
 /** Fail-closed guard rejecting prototype-pollution keys and JSON trees nested past PELAGO_SNAPSHOT_MAX_JSON_DEPTH. */
 export function hasForbiddenJsonKey(node: unknown, depth = 0): boolean {

@@ -71,6 +71,20 @@ export function fetchWithProxyLogin(request: Request, proxySession: Session): Pr
         callback()
       }
     })
+    if (request.redirect === 'manual') {
+      native.on('redirect', (statusCode) => {
+        if (aborted) {
+          return
+        }
+        aborted = true
+        native.abort()
+        resolve(
+          new Response(null, {
+            status: statusCode >= 300 && statusCode < 400 ? statusCode : 302
+          })
+        )
+      })
+    }
     native.on('response', (response) => {
       if (aborted) {
         return

@@ -21,6 +21,8 @@ export type PelagoGovernanceRequest = {
   targetDepartmentId?: string | null
   /** Event routes inspected for shell `run_command` or cross-subtree targets. */
   eventRoutes?: readonly ZtcEventRoute[]
+  /** Existing routes on a rule being mutated via upsert, preventing subordinate overwrites of privileged routes. */
+  existingEventRoutes?: readonly ZtcEventRoute[]
   /** True when the request tries to modify `governancePolicy` or elevate high-risk authority. */
   touchesPrivilegePolicy?: boolean
   /** True when `bot.org.assign` alters a bot's department assignment. */
@@ -159,7 +161,9 @@ export function evaluatePelagoGovernanceAccess(
     action === 'event_rule.toggle' ||
     action === 'event_rule.delete'
   ) {
-    const hasShell = routesContainShellCommand(eventRoutes)
+    const existingRoutes = input.request.existingEventRoutes
+    const hasShell =
+      routesContainShellCommand(eventRoutes) || routesContainShellCommand(existingRoutes)
     if (auth.manageEventRules) {
       return hasShell && auth.requiresOwnerApprovalForShellRules
         ? { verdict: 'propose', ...authMeta, authorizedByBotId: null, delegationId: null }
@@ -172,14 +176,17 @@ export function evaluatePelagoGovernanceAccess(
     }
     if (auth.manageScopedEventRules) {
       const subtree = new Set([bot.id, ...listSubtreeBotIds(input.bots, bot.id, input.departments)])
-      return routesStayWithinBotIds(eventRoutes, subtree, input.bots)
+      return routesStayWithinBotIds(eventRoutes, subtree, input.bots) &&
+        routesStayWithinBotIds(existingRoutes, subtree, input.bots)
         ? direct()
         : deny(
             'Team Leads may only manage non-shell event rules targeting themselves or their subordinate subtree.'
           )
     }
     if (hasDelegationGrant(delegation, 'manage_own_rules')) {
-      return routesStayWithinBotIds(eventRoutes, new Set([bot.id]), input.bots)
+      const selfOnly = new Set([bot.id])
+      return routesStayWithinBotIds(eventRoutes, selfOnly, input.bots) &&
+        routesStayWithinBotIds(existingRoutes, selfOnly, input.bots)
         ? { verdict: auth.requiresOwnerApprovalForGlobalConfig ? 'propose' : 'allow', ...authMeta }
         : deny(
             'Your delegated `manage_own_rules` grant only permits non-shell rules targeting yourself or `$manager`.'

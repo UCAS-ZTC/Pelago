@@ -120,6 +120,14 @@ export type ZtcEventRouteAction =
       subjectTemplate?: string
       payloadTemplate?: Record<string, unknown>
     }
+  | {
+      kind: 'notify_im'
+      target: 'owner_dm'
+      channels?: ('feishu' | 'telegram')[]
+      titleTemplate?: string
+      messageTemplate: string
+      severity?: 'info' | 'warning' | 'critical'
+    }
 
 export type ZtcEventRoute = {
   id: string

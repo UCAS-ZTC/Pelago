@@ -41,6 +41,7 @@ import { ZtcCardsHost } from '../bots/ztc-cards/ztc-cards-host'
 import { createRuntimeZtcEvents } from '../bots/ztc-events/ztc-event-runtime-wiring'
 import { createRuntimePelagoOrg } from '../bots/pelago-org/pelago-org-host'
 import { emitWorkerDispatchSettledToZtcEvents } from '../bots/ztc-events/ztc-event-producers'
+import { createRuntimeImBridge } from '../im-bridge/im-bridge-runtime-service'
 
 export abstract class OrcaRuntimeWithBots extends OrcaRuntimeWithLinearCommands {
   /** Set at construction (orcad: as its account installs); a profile switch publishes another
@@ -217,6 +218,13 @@ export abstract class OrcaRuntimeWithBots extends OrcaRuntimeWithLinearCommands 
     () => this.botChangeNotices.changed({ kinds: ['org'] })
   )
 
+  /** Bidirectional Feishu & Telegram IM Remote Control Bridge (zero-bloat official protocols). */
+  readonly imBridge = createRuntimeImBridge(
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: OrcaRuntimeWithBots is only instantiated as OrcaRuntimeService; ImBridgeRuntimeService reads runtime lazily.
+    this as unknown as Parameters<typeof createRuntimeImBridge>[0],
+    () => this.botChangeNotices.changed({ kinds: ['imBridge'] })
+  )
+
   private readonly botJournal = journaledItemsNotice(this, (scope) =>
     this.botChangeNotices.changed(scope)
   )
@@ -317,6 +325,7 @@ export abstract class OrcaRuntimeWithBots extends OrcaRuntimeWithLinearCommands 
     for (const stop of this.stopSettingsChangeSources) {
       stop()
     }
+    this.imBridge.dispose()
     this.botChangeNotices.dispose()
     this.botCards.dispose()
     this.pelagoOrg.dispose()

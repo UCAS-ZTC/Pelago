@@ -46,6 +46,15 @@ import {
   DesktopBrowserBridgeResultChunkParams,
   DesktopBrowserBridgeResultParams
 } from '../browser/client-hosting/desktop-browser-bridge-protocol'
+import {
+  PelagoImReconnectParams,
+  PelagoImRevokePairingParams,
+  PelagoImStartPairingParams,
+  PelagoImStatusParams,
+  PelagoImTestSendParams,
+  PelagoImUpdateFeishuParams,
+  PelagoImUpdateTelegramParams
+} from '../im-bridge/im-bridge-rpc-params'
 import { MobileWebBundleChunkParamsSchema } from '../mobile-web-bundle/bundle-rpc-contract'
 import { MobileWebBundleLocaleCatalogParamsSchema } from '../mobile-web-bundle/locale-catalog-contract'
 import {
@@ -2303,6 +2312,13 @@ export const RPC_PARAMS_BY_METHOD = {
   'pairing.provisionRelay': PairingProvisionRelayParamsSchema,
   'pairing.registerDeviceKey': RegisterDeviceKeyParamsSchema,
   'pairing.revokeDevice': PairingRevokeDeviceParamsSchema,
+  'pelago.im.reconnect': PelagoImReconnectParams,
+  'pelago.im.revokePairing': PelagoImRevokePairingParams,
+  'pelago.im.startPairing': PelagoImStartPairingParams,
+  'pelago.im.status': PelagoImStatusParams,
+  'pelago.im.testSend': PelagoImTestSendParams,
+  'pelago.im.updateFeishu': PelagoImUpdateFeishuParams,
+  'pelago.im.updateTelegram': PelagoImUpdateTelegramParams,
   'pelago.modelFabric.addKey': PelagoModelFabricAddKeyParams,
   'pelago.modelFabric.deleteProvider': PelagoModelFabricDeleteProviderParams,
   'pelago.modelFabric.deleteRouteGroup': PelagoModelFabricDeleteRouteGroupParams,
