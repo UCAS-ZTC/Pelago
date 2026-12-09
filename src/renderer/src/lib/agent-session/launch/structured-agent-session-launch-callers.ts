@@ -11,6 +11,7 @@ import type {
 } from '../../../../../shared/agent-session/lifecycle/operations/structured-agent-session-create'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import type { ExecutionHostId } from '../../../../../shared/execution-host/execution-host'
+import type { ModelFabricSelectionRef } from '../../../../../shared/model-fabric/model-fabric-identifiers'
 import type { StructuredLaunchAttempt } from './structured-agent-session-launch-request'
 
 import type { StructuredAgentSessionCreateGate } from './structured-agent-session-launch-errors'
@@ -35,6 +36,8 @@ export type StructuredAgentLaunchOptions = StructuredLaunchPromptOptions & {
   hostSeedOptions?: Readonly<Record<string, string>>
   /** Explicit encoded action input, captured durably before any asynchronous preparation. */
   launchOptions?: Readonly<Record<string, string>>
+  /** Initial session-scoped Model Fabric route for new structured workspace chats. */
+  modelFabric?: ModelFabricSelectionRef
   /** Final admission of a source-bound action, immediately before its first create is sent. */
   beforeCreate?: () => boolean
   /** The create waits for this (a source that must stop before the chat writes). */

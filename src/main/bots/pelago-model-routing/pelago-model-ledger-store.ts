@@ -22,6 +22,7 @@ import {
   safeNonNegNumber,
   type RawUsageEventRow
 } from './pelago-model-finops-aggregation'
+import { createSqliteCacheAffinityStore } from './pelago-model-cache-affinity-store'
 import {
   buildSummarizeUsageSql,
   isValidCheckpointSummary,
@@ -100,6 +101,11 @@ export class PelagoModelLedgerStore {
     this.db
       .prepare('DELETE FROM pelago_model_usage_events WHERE created_at < ?')
       .run(now - USAGE_RETENTION_MS)
+    this.db.prepare('DELETE FROM pelago_cache_affinity WHERE expires_at <= ?').run(now)
+  }
+
+  getCacheAffinityStore() {
+    return createSqliteCacheAffinityStore(() => (this.closed ? null : this.db))
   }
 
   getHandoffCheckpoint(

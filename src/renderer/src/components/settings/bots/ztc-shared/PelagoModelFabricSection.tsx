@@ -10,7 +10,8 @@ import { runWithFinally } from '@/lib/run-with-finally'
 import type {
   ModelFabricGatewayStatus,
   ModelFabricPresetId,
-  ModelFabricProvider
+  ModelFabricProvider,
+  ModelFabricRouteGroup
 } from '../../../../../../shared/model-fabric/model-fabric-schemas'
 import {
   listModelFabricProviders,
@@ -28,6 +29,7 @@ import {
   PelagoModelFabricStatusStrip
 } from './PelagoModelFabricProviderRow'
 import { PelagoModelFabricProviderSheet } from './PelagoModelFabricProviderSheet'
+import { PelagoModelFabricRouteGroupsBlock } from './PelagoModelFabricRouteGroupsBlock'
 import type { ZtcSharedRuntimeTarget } from './ztc-shared-bot-client'
 
 function ModelFabricSectionBody({
@@ -43,6 +45,7 @@ function ModelFabricSectionBody({
 }): React.JSX.Element {
   const t = useTranslate()
   const [providers, setProviders] = useState<ModelFabricProvider[]>([])
+  const [routeGroups, setRouteGroups] = useState<ModelFabricRouteGroup[]>([])
   const [status, setStatus] = useState<ModelFabricGatewayStatus | null>(null)
   const [loading, setLoading] = useState(true)
   const [unsupported, setUnsupported] = useState(false)
@@ -81,6 +84,7 @@ function ModelFabricSectionBody({
           const res = await listModelFabricProviders(target)
           if (mountedRef.current && seqRef.current === seq && targetKeyRef.current === opTarget) {
             setProviders(res.providers)
+            setRouteGroups(res.routeGroups ?? [])
             setStatus(res.status)
             setUnsupported(false)
           }
@@ -269,7 +273,7 @@ function ModelFabricSectionBody({
           <p className="text-2xs text-muted-foreground">
             {t(
               'pelago.modelFabric.desc',
-              'Custom endpoints & encrypted multi-key pool with lazy loopback protocol bridging (Anthropic ↔ OpenAI Chat) and reported token ledger.'
+              'Custom endpoints, encrypted multi-key routing (Order/Rotate/Smart/Pace), cross-provider route groups, cache affinity, and 4-dialect loopback bridging (Anthropic · OpenAI · Responses · Gemini).'
             )}
           </p>
         </div>
@@ -342,6 +346,15 @@ function ModelFabricSectionBody({
           ))}
         </div>
       )}
+
+      <PelagoModelFabricRouteGroupsBlock
+        providers={providers}
+        routeGroups={routeGroups}
+        targetKey={targetKey}
+        target={target}
+        offline={offline}
+        onChanged={() => void loadRef.current()}
+      />
 
       <PelagoModelFabricAddDialog
         open={addDialog.open}

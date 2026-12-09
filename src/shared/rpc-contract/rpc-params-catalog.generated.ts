@@ -51,6 +51,7 @@ import { MobileWebBundleLocaleCatalogParamsSchema } from '../mobile-web-bundle/l
 import {
   PelagoModelFabricAddKeyParams,
   PelagoModelFabricDeleteProviderParams,
+  PelagoModelFabricDeleteRouteGroupParams,
   PelagoModelFabricDetectLocalMagpieParams,
   PelagoModelFabricListParams,
   PelagoModelFabricProbeProviderParams,
@@ -60,7 +61,8 @@ import {
   PelagoModelFabricStatusParams,
   PelagoModelFabricSyncModelsParams,
   PelagoModelFabricUpdateKeyParams,
-  PelagoModelFabricUpsertProviderParams
+  PelagoModelFabricUpsertProviderParams,
+  PelagoModelFabricUpsertRouteGroupParams
 } from '../model-fabric/model-fabric-rpc-params'
 import { OrcadMigrationBlobChunkRequestSchema } from '../orcad-migration/orcad-migration-blob-transfer'
 import { OrcadMigrationSnapshotChunkRequestSchema } from '../orcad-migration/orcad-migration-scrollback'
@@ -2303,6 +2305,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'pairing.revokeDevice': PairingRevokeDeviceParamsSchema,
   'pelago.modelFabric.addKey': PelagoModelFabricAddKeyParams,
   'pelago.modelFabric.deleteProvider': PelagoModelFabricDeleteProviderParams,
+  'pelago.modelFabric.deleteRouteGroup': PelagoModelFabricDeleteRouteGroupParams,
   'pelago.modelFabric.detectLocalMagpie': PelagoModelFabricDetectLocalMagpieParams,
   'pelago.modelFabric.list': PelagoModelFabricListParams,
   'pelago.modelFabric.probeProvider': PelagoModelFabricProbeProviderParams,
@@ -2313,6 +2316,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'pelago.modelFabric.syncModels': PelagoModelFabricSyncModelsParams,
   'pelago.modelFabric.updateKey': PelagoModelFabricUpdateKeyParams,
   'pelago.modelFabric.upsertProvider': PelagoModelFabricUpsertProviderParams,
+  'pelago.modelFabric.upsertRouteGroup': PelagoModelFabricUpsertRouteGroupParams,
   'pelago.models.autoRecommend': PelagoModelAutoRecommendParams,
   'pelago.models.botRun': PelagoModelBotRunParams,
   'pelago.models.botSwitch': PelagoModelBotSwitchParams,

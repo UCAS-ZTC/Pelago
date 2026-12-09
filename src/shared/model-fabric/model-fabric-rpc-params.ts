@@ -3,14 +3,20 @@ import * as z from 'zod'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
 import {
   MODEL_FABRIC_AUTH_MODES,
+  MODEL_FABRIC_CACHE_AFFINITY_MODES,
+  MODEL_FABRIC_KEY_STRATEGIES,
   MODEL_FABRIC_MAX_COOLDOWN_MS,
+  MODEL_FABRIC_MAX_GROUP_TARGETS,
   MODEL_FABRIC_MAX_KEYS_PER_PROVIDER,
   MODEL_FABRIC_MAX_KEY_LENGTH,
   MODEL_FABRIC_MAX_LABEL_LENGTH,
   MODEL_FABRIC_MAX_MODELS_PER_PROVIDER,
   MODEL_FABRIC_PRESET_IDS,
   MODEL_FABRIC_PROTOCOLS,
+  MODEL_FABRIC_ROUTE_STRATEGIES,
   ModelFabricModelEntrySchema,
+  ModelFabricRouteGroupTargetSchema,
+  isReservedRouteGroupProviderId,
   isSafeModelFabricKeyId,
   isSafeModelFabricProviderId,
   validateRawApiKey
@@ -51,7 +57,10 @@ export const PelagoModelFabricStatusParams = lazyZodSchema(() => z.strictObject(
 
 export const PelagoModelFabricUpsertProviderParams = lazyZodSchema(() =>
   z.strictObject({
-    id: ProviderIdParam(),
+    id: ProviderIdParam().refine(
+      (id) => !isReservedRouteGroupProviderId(id),
+      'Provider ID cannot use reserved identifier "pelago-group".'
+    ),
     label: SafeLabelParam(),
     presetId: z.enum(MODEL_FABRIC_PRESET_IDS),
     protocol: z.enum(MODEL_FABRIC_PROTOCOLS),
@@ -72,6 +81,8 @@ export const PelagoModelFabricUpsertProviderParams = lazyZodSchema(() =>
         maxAttempts: z.number().int().min(1).max(MODEL_FABRIC_MAX_KEYS_PER_PROVIDER).optional()
       })
       .optional(),
+    keyStrategy: z.enum(MODEL_FABRIC_KEY_STRATEGIES).nullable().optional(),
+    cacheAffinity: z.enum(MODEL_FABRIC_CACHE_AFFINITY_MODES).nullable().optional(),
     allowPrivateNetwork: z.boolean().optional()
   })
 )
@@ -150,4 +161,37 @@ export const PelagoModelFabricDetectLocalMagpieParams = lazyZodSchema(() =>
     port: z.number().int().min(1).max(65_535).optional(),
     apiKey: RawSecretParam().optional()
   })
+)
+
+export const PelagoModelFabricUpsertRouteGroupParams = lazyZodSchema(() =>
+  z
+    .strictObject({
+      id: ProviderIdParam().refine(
+        (id) => !isReservedRouteGroupProviderId(id),
+        'Route group ID cannot use reserved identifier "pelago-group".'
+      ),
+      label: SafeLabelParam(),
+      strategy: z.enum(MODEL_FABRIC_ROUTE_STRATEGIES),
+      cacheAffinity: z.enum(MODEL_FABRIC_CACHE_AFFINITY_MODES).nullable().optional(),
+      targets: z
+        .array(ModelFabricRouteGroupTargetSchema)
+        .min(1)
+        .max(MODEL_FABRIC_MAX_GROUP_TARGETS),
+      enabled: z.boolean().optional()
+    })
+    .refine((group) => {
+      const seen = new Set<string>()
+      for (const t of group.targets) {
+        const key = `${t.providerId}\0${t.modelId.trim().toLowerCase()}`
+        if (seen.has(key)) {
+          return false
+        }
+        seen.add(key)
+      }
+      return true
+    }, 'Route group targets must be unique (providerId + modelId).')
+)
+
+export const PelagoModelFabricDeleteRouteGroupParams = lazyZodSchema(() =>
+  z.strictObject({ groupId: ProviderIdParam() })
 )

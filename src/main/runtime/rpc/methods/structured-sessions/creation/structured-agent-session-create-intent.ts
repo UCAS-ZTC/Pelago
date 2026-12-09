@@ -4,6 +4,57 @@ import type {
   StructuredAgentSessionResumeSource,
   StructuredAgentSessionFirstMessage
 } from '../../../../../../shared/agent-session/lifecycle/operations/structured-agent-session-create'
+import { agentSessionRefusalError } from '../../../../../../shared/agent-session/failures/agent-session-wire-refusals'
+import { isManagedModelFabricAgent } from '../../../../../../shared/model-fabric/model-fabric-harness-capabilities'
+import type { ModelFabricSelectionRef } from '../../../../../../shared/model-fabric/model-fabric-identifiers'
+import { AGENT_CHAT_PERMISSION_MODE_OPTION_ID } from '../../../../../../shared/agent-launch/permissions/agent-chat-permission-mode-option-id'
+import { seededPermissionMode } from '../../../../../../shared/native-chat/input/session-options/native-chat-session-option-defaults'
+
+export function assertValidStructuredCreateIntentArgs(args: {
+  agent: string
+  forkFrom?: unknown
+  resumeFrom?: unknown
+  options?: unknown
+  optionsMode?: unknown
+  modelFabric?: ModelFabricSelectionRef
+  atRest?: boolean
+}): void {
+  if (
+    (args.forkFrom &&
+      (args.resumeFrom ||
+        args.options ||
+        args.optionsMode ||
+        args.modelFabric ||
+        args.atRest !== true)) ||
+    (args.modelFabric && !isManagedModelFabricAgent(args.agent))
+  ) {
+    throw agentSessionRefusalError('agent_session_operation_invalid', {
+      reason: 'requestMalformed'
+    })
+  }
+}
+
+export function resolveCreatePickedOptions(args: {
+  atRest: boolean
+  options?: Readonly<Record<string, string>>
+  optionsMode?: 'replace-model-selection'
+  modelFabric?: ModelFabricSelectionRef
+  resolvedOptions?: Readonly<Record<string, string>>
+}): Readonly<Record<string, string>> | undefined {
+  const overlays = args.atRest
+    ? args.optionsMode !== 'replace-model-selection'
+    : Object.keys(args.options ?? {}).every((id) => id === AGENT_CHAT_PERMISSION_MODE_OPTION_ID)
+  const raw = args.options
+    ? overlays
+      ? { ...args.resolvedOptions, ...args.options }
+      : { ...seededPermissionMode(args.resolvedOptions), ...args.options }
+    : args.resolvedOptions
+  if (!args.modelFabric || !raw || !('model' in raw)) {
+    return raw
+  }
+  const { model: _dropModel, ...rest } = raw
+  return Object.keys(rest).length > 0 ? rest : undefined
+}
 
 /** New creates keep the immutable client intent in the ledger; legacy creates keep attach identity. */
 export function structuredAgentSessionCreateIntentFingerprint(params: {
@@ -16,6 +67,7 @@ export function structuredAgentSessionCreateIntentFingerprint(params: {
   firstMessage?: StructuredAgentSessionFirstMessage
   optionsMode?: 'replace-model-selection'
   options?: Readonly<Record<string, string>>
+  modelFabric?: ModelFabricSelectionRef
   userConversationName?: string
 }): string {
   return computeAgentSessionPayloadFingerprint({
@@ -30,6 +82,7 @@ export function structuredAgentSessionCreateIntentFingerprint(params: {
       firstMessage: params.firstMessage,
       optionsMode: params.optionsMode,
       options: params.options,
+      ...(params.modelFabric !== undefined ? { modelFabric: params.modelFabric } : {}),
       userConversationName: params.userConversationName
     }
   })

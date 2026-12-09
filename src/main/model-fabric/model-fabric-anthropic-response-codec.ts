@@ -12,6 +12,22 @@ import {
   parseAnthropicContentBlocks
 } from './model-fabric-anthropic-request-codec'
 
+export function mapIrStopToAnthropicStop(reason: ModelFabricIrStopReason): string {
+  switch (reason) {
+    case 'max_tokens':
+    case 'incomplete':
+      return 'max_tokens'
+    case 'tool_use':
+      return 'tool_use'
+    case 'stop_sequence':
+      return 'stop_sequence'
+    case 'content_filter':
+      return 'refusal'
+    case 'end_turn':
+      return 'end_turn'
+  }
+}
+
 export function mapAnthropicStopReason(reason: unknown): ModelFabricIrStopReason {
   switch (reason) {
     case 'max_tokens':
@@ -20,6 +36,8 @@ export function mapAnthropicStopReason(reason: unknown): ModelFabricIrStopReason
       return 'tool_use'
     case 'stop_sequence':
       return 'stop_sequence'
+    case 'refusal':
+      return 'content_filter'
     default:
       return 'end_turn'
   }
@@ -75,7 +93,7 @@ export function encodeIrToAnthropicResponse(ir: ModelFabricIrResponse): Record<s
     role: 'assistant',
     model: ir.model,
     content,
-    stop_reason: ir.stopReason,
+    stop_reason: mapIrStopToAnthropicStop(ir.stopReason),
     stop_sequence: null,
     usage: {
       input_tokens: ir.usage.inputTokens,

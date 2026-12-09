@@ -6,6 +6,7 @@ import { refuse } from '../../../../shared/agent-session/failures/agent-session-
 import type { AgentSessionOptionResult } from '../../../../shared/agent-session/agent-session-wire'
 import { AGENT_CHAT_PERMISSION_MODE_OPTION_ID } from '../../../../shared/agent-launch/permissions/agent-chat-permission-mode'
 import { agentChatPermissionModes } from '../../../../shared/agent-launch/permissions/agent-chat-permission-support'
+import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-record'
 import type { AgentSessionRecordStore } from '../../../runtime/agent-session/records/agent-session-record-store'
 import type { StructuredAgentRegistry } from '../providers/structured-agent-registry'
 import type {
@@ -58,6 +59,7 @@ export async function recordStructuredAgentSessionOptionIntent(
     store: Pick<AgentSessionRecordStore, 'getRecord' | 'replaceSessionOptions' | 'updateRecord'>
     agents: Pick<StructuredAgentRegistry, 'definition'>
     adapter?: Pick<StructuredAgentSessionAdapter, 'projectOptions'>
+    isSessionModelFabricEnabled?: (record: AgentSessionRecord) => boolean
   } & Parameters<typeof savedAgentSessionCatalogModels>[0],
   ctx: Pick<AgentSessionTurnContext, 'sessionId' | 'fence' | 'publish' | 'now'>,
   input: {
@@ -81,6 +83,21 @@ export async function recordStructuredAgentSessionOptionIntent(
         'agent_session_checkpoint_stale',
         { reason: 'fenceStale', currentFence: record.lease.runtimeFence },
         'The chat switched agents; pick an option for the current agent.'
+      )
+    }
+  }
+  if (
+    input.key === 'model' &&
+    input.value &&
+    record &&
+    (record.modelFabric || deps.isSessionModelFabricEnabled?.(record) === true)
+  ) {
+    return {
+      ok: false,
+      refusal: refuse(
+        'agent_session_operation_invalid',
+        { reason: 'agentCommandNotRunnable' },
+        'Switch model via agentSession.switchProvider (modelFabric: null) while Model Fabric is active.'
       )
     }
   }

@@ -10,11 +10,19 @@ import {
   PELAGO_MAX_DEPARTMENT_DEPTH,
   isValidPelagoDepartmentId
 } from './pelago-department-schema'
-import { MODEL_FABRIC_MAX_PROVIDERS } from '../model-fabric/model-fabric-schemas'
-import { SnapshotModelFabricProviderSchema } from '../model-fabric/model-fabric-snapshot-schema'
+import {
+  MODEL_FABRIC_MAX_PROVIDERS,
+  MODEL_FABRIC_MAX_ROUTE_GROUPS
+} from '../model-fabric/model-fabric-schemas'
+import {
+  SnapshotModelFabricProviderSchema,
+  SnapshotModelFabricRouteGroupSchema
+} from '../model-fabric/model-fabric-snapshot-schema'
 export {
   SnapshotModelFabricProviderSchema,
-  type PelagoSnapshotModelFabricProvider
+  SnapshotModelFabricRouteGroupSchema,
+  type PelagoSnapshotModelFabricProvider,
+  type PelagoSnapshotModelFabricRouteGroup
 } from '../model-fabric/model-fabric-snapshot-schema'
 import {
   PELAGO_MAX_OVERRIDES,
@@ -183,6 +191,10 @@ export const PelagoCompanySnapshotSchema = lazyZodSchema(() =>
         .array(SnapshotModelFabricProviderSchema)
         .max(MODEL_FABRIC_MAX_PROVIDERS)
         .optional(),
+      modelFabricRouteGroups: z
+        .array(SnapshotModelFabricRouteGroupSchema)
+        .max(MODEL_FABRIC_MAX_ROUTE_GROUPS)
+        .optional(),
       sharedSoul: z.string().max(100_000).optional(),
       sharedMemory: z.string().max(100_000).optional(),
       sharedDefaults: SnapshotSharedDefaultsSchema.optional(),
@@ -205,6 +217,21 @@ export const PelagoCompanySnapshotSchema = lazyZodSchema(() =>
             return
           }
           seen.add(id)
+        }
+      }
+      if (snapshot.modelFabricRouteGroups) {
+        const seenGroups = new Set<string>()
+        for (let i = 0; i < snapshot.modelFabricRouteGroups.length; i += 1) {
+          const id = snapshot.modelFabricRouteGroups[i]!.id
+          if (seenGroups.has(id)) {
+            ctx.addIssue({
+              code: 'custom',
+              path: ['modelFabricRouteGroups', i, 'id'],
+              message: `Duplicate Model Fabric route group id "${id}".`
+            })
+            return
+          }
+          seenGroups.add(id)
         }
       }
     })

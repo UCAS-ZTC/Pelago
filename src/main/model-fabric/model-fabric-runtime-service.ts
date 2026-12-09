@@ -1,20 +1,37 @@
 // Lazy Electron-free host coordinator tying provider store, loopback gateway, grants & ledger together.
 import type { Bot, BotAgent } from '../../shared/bot-types'
-import { isHarnessCompatibleWithProtocol } from '../../shared/model-fabric/model-fabric-harness-capabilities'
-import type {
-  ModelFabricGatewayStatus,
-  ModelFabricSelection
+import {
+  getHarnessByokCapability,
+  isHarnessCompatibleWithProtocol
+} from '../../shared/model-fabric/model-fabric-harness-capabilities'
+import {
+  isRouteGroupSelection,
+  PELAGO_ROUTE_GROUP_PROVIDER_ID,
+  type ModelFabricGatewayStatus,
+  type ModelFabricSelection
 } from '../../shared/model-fabric/model-fabric-schemas'
+import { createLazyCacheAffinityStore } from '../bots/pelago-model-routing/pelago-model-cache-affinity-store'
+import { getHostModelLedgerStore } from '../bots/pelago-model-routing/pelago-model-ledger-store'
+import type { CacheAffinityPersistenceStore } from './model-fabric-cache-affinity'
+import {
+  extractGrantPlanLaunchMeta,
+  resolveGatewayGrantPlan
+} from './model-fabric-gateway-target-resolution'
 import {
   clearTrackedModelFabricUsage,
   consumePendingModelFabricUsage,
   trackPendingModelFabricUsage
 } from '../bots/pelago-model-routing/pelago-model-usage-recorder'
 import {
-  isBotRecordEligibleForModelFabric,
-  persistModelFabricUsageRecord
+  countBotsUsingModelFabric,
+  persistModelFabricUsageRecord,
+  resolveEffectiveRecordModelFabric,
+  type ModelFabricSessionRecordRef
 } from './model-fabric-usage-costing'
-export { isBotRecordEligibleForModelFabric } from './model-fabric-usage-costing'
+export {
+  isBotRecordEligibleForModelFabric,
+  resolveEffectiveRecordModelFabric
+} from './model-fabric-usage-costing'
 import {
   buildHarnessModelFabricEnv,
   type SessionModelFabricLaunchEnv
@@ -32,7 +49,10 @@ import {
 type ActiveSessionGrant = {
   token: string
   providerId: string
+  modelId: string
+  memberProviderIds?: ReadonlySet<string>
   botId?: string
+  explicit?: true
   spawnToken?: string
   fence?: number
 }
@@ -45,23 +65,20 @@ export class ModelFabricRuntimeService {
 
   constructor(
     readonly store: ModelFabricProviderStore,
-    options: { fetchUpstream?: UpstreamFetchFn } = {}
+    options: {
+      fetchUpstream?: UpstreamFetchFn
+      affinityStore?: CacheAffinityPersistenceStore | null
+    } = {}
   ) {
-    const fetchUpstream = options.fetchUpstream ?? createGuardedUpstreamFetch()
     this.gateway = new ModelFabricLoopbackGateway(store, {
-      fetchUpstream,
-      onUsage: (record) => {
-        void this.handleUsage(record)
-      }
+      fetchUpstream: options.fetchUpstream ?? createGuardedUpstreamFetch(),
+      affinityStore: options.affinityStore ?? null,
+      onUsage: (record) => void this.handleUsage(record)
     })
   }
 
   private bumpEpoch(key: string): void {
     this.revokeEpochs.set(key, (this.revokeEpochs.get(key) ?? 0) + 1)
-  }
-
-  private epochOf(key: string): number {
-    return this.revokeEpochs.get(key) ?? 0
   }
 
   setBotResolver(resolver: (botId: string) => Bot | undefined): void {
@@ -76,72 +93,68 @@ export class ModelFabricRuntimeService {
   async prepareSessionLaunchEnv(params: {
     sessionId: string
     botId?: string
+    explicit?: true
     agent: BotAgent
     selection: ModelFabricSelection
     spawnToken?: string
     fence?: number
     routingSource?: string
   }): Promise<SessionModelFabricLaunchEnv> {
-    const sessKey = `s:${params.sessionId}`
-    const botKey = params.botId ? `b:${params.botId}` : null
-    const provKey = `p:${params.selection.providerId}`
-    const snapSess = this.epochOf(sessKey)
-    const snapBot = botKey ? this.epochOf(botKey) : 0
-    const snapProv = this.epochOf(provKey)
-    const isStale = () =>
-      this.epochOf(sessKey) !== snapSess ||
-      (botKey !== null && this.epochOf(botKey) !== snapBot) ||
-      this.epochOf(provKey) !== snapProv
-
-    const provider = await this.store.getProvider(params.selection.providerId)
-    if (!provider) {
-      throw new Error(`Model Fabric provider "${params.selection.providerId}" was not found.`)
-    }
-    if (!provider.enabled) {
-      throw new Error(`Model Fabric provider "${provider.label}" is disabled.`)
-    }
-    if (!isHarnessCompatibleWithProtocol(params.agent, provider.protocol)) {
-      throw new Error(
-        `Harness "${params.agent}" is not compatible with "${provider.protocol}" in v0.1.0 (cross-protocol translation arrives in v0.1.1).`
-      )
-    }
-    if (provider.authHeaderMode !== 'none') {
-      const keys = await this.store.resolveActiveKeySecrets(provider.id)
-      if (keys.length === 0) {
-        throw new Error(`Model Fabric provider "${provider.label}" has no active API keys.`)
+    const entryEpochs = new Map(this.revokeEpochs)
+    const epochKeys = [
+      `s:${params.sessionId}`,
+      ...(params.botId ? [`b:${params.botId}`] : []),
+      isRouteGroupSelection(params.selection)
+        ? `g:${params.selection.modelId}`
+        : `p:${params.selection.providerId}`
+    ]
+    const assertFresh = () => {
+      if (epochKeys.some((k) => (this.revokeEpochs.get(k) ?? 0) !== (entryEpochs.get(k) ?? 0))) {
+        throw new Error('Model Fabric session launch was invalidated by a concurrent update.')
       }
     }
-    if (isStale()) {
-      throw new Error('Model Fabric session launch was invalidated by a concurrent update.')
-    }
 
-    const prev = this.grantsBySession.get(params.sessionId)
-    if (prev) {
-      this.grantsBySession.delete(params.sessionId)
-      this.gateway.revokeSession(prev.token)
+    const plan = await resolveGatewayGrantPlan(this.store, params.selection)
+    if (plan.kind === 'error') {
+      throw new Error(plan.message)
     }
-    const modelMeta = provider.models.find(
-      (m) => m.id.toLowerCase() === params.selection.modelId.toLowerCase()
-    )
-    const tier = modelMeta?.tier && modelMeta.tier !== 'excluded' ? modelMeta.tier : undefined
+    const { primaryTarget, memberProviderIds, tier } = extractGrantPlanLaunchMeta(plan)
+    if (memberProviderIds) {
+      epochKeys.push(...[...memberProviderIds].map((pid) => `p:${pid}`))
+    }
+    const cap = getHarnessByokCapability(params.agent)
+    if (
+      cap.byokMode !== 'managed' ||
+      !isHarnessCompatibleWithProtocol(params.agent, primaryTarget.provider.protocol)
+    ) {
+      const msg = `Harness "${params.agent}" is native-only or does not support upstream protocol "${primaryTarget.provider.protocol}".`
+      throw new Error(msg)
+    }
+    assertFresh()
+    this.revokeSessionWhere(params.sessionId, () => true)
 
     const grant = await this.gateway.grantSession({
       sessionId: params.sessionId,
       botId: params.botId,
       agent: params.agent,
-      providerId: provider.id,
+      providerId: params.selection.providerId,
       modelId: params.selection.modelId,
       tier,
       routingSource: params.routingSource ?? 'model-fabric'
     })
-    if (isStale()) {
+    try {
+      assertFresh()
+    } catch (error) {
       this.gateway.revokeSession(grant.token)
-      throw new Error('Model Fabric session launch was invalidated by a concurrent update.')
+      throw error
     }
     this.grantsBySession.set(params.sessionId, {
       token: grant.token,
-      providerId: provider.id,
+      providerId: params.selection.providerId,
+      modelId: params.selection.modelId,
+      ...(memberProviderIds ? { memberProviderIds } : {}),
       botId: params.botId,
+      ...(params.explicit ? { explicit: true } : {}),
       spawnToken: params.spawnToken,
       fence: params.fence
     })
@@ -149,7 +162,7 @@ export class ModelFabricRuntimeService {
     try {
       return buildHarnessModelFabricEnv({
         agent: params.agent,
-        upstreamProtocol: provider.protocol,
+        upstreamProtocol: primaryTarget.provider.protocol,
         gatewayBaseUrl: grant.baseUrl,
         token: grant.token,
         onRejected: () => this.revokeIfTokenMatches(params.sessionId, grant.token)
@@ -160,58 +173,66 @@ export class ModelFabricRuntimeService {
     }
   }
 
-  private revokeIfTokenMatches(sessionId: string, token: string): void {
+  private revokeSessionWhere(
+    sessionId: string,
+    predicate: (cur: ActiveSessionGrant) => boolean
+  ): void {
     const cur = this.grantsBySession.get(sessionId)
-    if (cur?.token === token) {
+    if (cur && predicate(cur)) {
       this.grantsBySession.delete(sessionId)
-      this.gateway.revokeSession(token)
+      this.gateway.revokeSession(cur.token)
     }
+  }
+
+  private revokeIfTokenMatches(sessionId: string, token: string): void {
+    this.revokeSessionWhere(sessionId, (cur) => cur.token === token)
   }
 
   revokeSession(sessionId: string): void {
     this.bumpEpoch(`s:${sessionId}`)
-    const cur = this.grantsBySession.get(sessionId)
-    if (cur) {
-      this.grantsBySession.delete(sessionId)
-      this.gateway.revokeSession(cur.token)
-    }
+    this.revokeSessionWhere(sessionId, () => true)
   }
 
   revokeSessionBySpawnToken(sessionId: string, spawnToken: string): void {
-    const cur = this.grantsBySession.get(sessionId)
-    if (cur?.spawnToken === spawnToken) {
-      this.grantsBySession.delete(sessionId)
-      this.gateway.revokeSession(cur.token)
-    }
+    this.revokeSessionWhere(sessionId, (cur) => cur.spawnToken === spawnToken)
   }
 
   revokeSessionByFence(sessionId: string, fence: number): void {
-    const cur = this.grantsBySession.get(sessionId)
-    if (cur && cur.fence === fence) {
-      this.grantsBySession.delete(sessionId)
-      this.gateway.revokeSession(cur.token)
+    this.revokeSessionWhere(sessionId, (cur) => cur.fence === fence)
+  }
+
+  revokeBot(botId: string, inheritedOnly = false): void {
+    this.bumpAndRevoke(`b:${botId}`, (e) => e.botId === botId && (!inheritedOnly || !e.explicit))
+    if (!inheritedOnly) {
+      this.gateway.revokeBot(botId)
     }
   }
 
-  revokeBot(botId: string): void {
-    this.bumpEpoch(`b:${botId}`)
+  private bumpAndRevoke(key: string, pred: (e: ActiveSessionGrant) => boolean): void {
+    this.bumpEpoch(key)
     for (const [sessionId, entry] of this.grantsBySession) {
-      if (entry.botId === botId) {
-        this.grantsBySession.delete(sessionId)
-      }
-    }
-    this.gateway.revokeBot(botId)
-  }
-
-  revokeProvider(providerId: string): void {
-    this.bumpEpoch(`p:${providerId}`)
-    this.gateway.clearProviderCooldowns(providerId)
-    for (const [sessionId, entry] of this.grantsBySession) {
-      if (entry.providerId === providerId) {
+      if (pred(entry)) {
         this.grantsBySession.delete(sessionId)
         this.gateway.revokeSession(entry.token)
       }
     }
+  }
+
+  revokeProvider(providerId: string): void {
+    this.gateway.clearProviderCooldowns(providerId)
+    this.gateway.invalidateProviderAffinity(providerId)
+    this.bumpAndRevoke(
+      `p:${providerId}`,
+      (e) => e.providerId === providerId || Boolean(e.memberProviderIds?.has(providerId))
+    )
+  }
+
+  revokeRouteGroup(groupId: string): void {
+    this.gateway.invalidateRouteGroupAffinity(groupId)
+    this.bumpAndRevoke(
+      `g:${groupId}`,
+      (e) => e.providerId === PELAGO_ROUTE_GROUP_PROVIDER_ID && e.modelId === groupId
+    )
   }
 
   async status(configuredBots: readonly Bot[]): Promise<ModelFabricGatewayStatus> {
@@ -219,21 +240,11 @@ export class ModelFabricRuntimeService {
       this.store.listProviders(),
       this.store.protectionStatus()
     ])
-    const inUseByProvider = Object.create(null) as Record<string, number>
-    let inUseBotCount = 0
-    for (const bot of configuredBots) {
-      const pid = bot.modelFabric?.providerId
-      if (pid) {
-        inUseBotCount += 1
-        inUseByProvider[pid] = (inUseByProvider[pid] ?? 0) + 1
-      }
-    }
     return {
       listening: this.gateway.isListening(),
       enabledProviderCount: snapshot.providers.filter((p) => p.enabled).length,
       totalProviderCount: snapshot.providers.length,
-      inUseBotCount,
-      inUseByProvider: { ...inUseByProvider },
+      ...countBotsUsingModelFabric(configuredBots, snapshot.routeGroups),
       recoveredFromBackup: snapshot.recoveredFromBackup,
       ...(snapshot.recoveryReason ? { recoveryReason: snapshot.recoveryReason } : {}),
       keyVaultProtection: protection
@@ -258,25 +269,26 @@ export class ModelFabricRuntimeService {
 let sharedService: ModelFabricRuntimeService | null = null
 
 export function getHostModelFabricService(): ModelFabricRuntimeService {
-  sharedService ??= new ModelFabricRuntimeService(getHostModelFabricProviderStore())
+  sharedService ??= new ModelFabricRuntimeService(getHostModelFabricProviderStore(), {
+    affinityStore: createLazyCacheAffinityStore(() =>
+      getHostModelLedgerStore().getCacheAffinityStore()
+    )
+  })
   return sharedService
 }
 
-export function setHostModelFabricBotResolver(resolver: (botId: string) => Bot | undefined): void {
+export const setHostModelFabricBotResolver = (resolver: (botId: string) => Bot | undefined): void =>
   sharedService?.setBotResolver(resolver)
-}
-
-export function isSessionModelFabricManaged(sessionId: string): boolean {
-  return sharedService?.isSessionManaged(sessionId) === true
-}
-
-export function consumeSessionModelFabricMeasuredUsage(sessionId: string): Promise<boolean> {
-  return consumePendingModelFabricUsage(sessionId)
-}
-
-export function revokeHostModelFabricBotIfActive(botId: string): void {
+export const isSessionModelFabricManaged = (sessionId: string): boolean =>
+  sharedService?.isSessionManaged(sessionId) === true
+export const consumeSessionModelFabricMeasuredUsage = (sessionId: string): Promise<boolean> =>
+  consumePendingModelFabricUsage(sessionId)
+export const revokeHostModelFabricBotIfActive = (botId: string): void =>
   sharedService?.revokeBot(botId)
-}
+export const revokeHostModelFabricSpawnToken = (sessionId: string, spawnToken: string): void =>
+  sharedService?.revokeSessionBySpawnToken(sessionId, spawnToken)
+export const revokeHostModelFabricSessionFence = (sessionId: string, fence: number): void =>
+  sharedService?.revokeSessionByFence(sessionId, fence)
 
 export function revokeHostModelFabricIfBotChanged(prev: Bot, next: Bot): void {
   if (
@@ -284,16 +296,8 @@ export function revokeHostModelFabricIfBotChanged(prev: Bot, next: Bot): void {
     next.modelFabric?.providerId !== prev.modelFabric?.providerId ||
     next.modelFabric?.modelId !== prev.modelFabric?.modelId
   ) {
-    sharedService?.revokeBot(prev.id)
+    sharedService?.revokeBot(prev.id, true)
   }
-}
-
-export function revokeHostModelFabricSpawnToken(sessionId: string, spawnToken: string): void {
-  sharedService?.revokeSessionBySpawnToken(sessionId, spawnToken)
-}
-
-export function revokeHostModelFabricSessionFence(sessionId: string, fence: number): void {
-  sharedService?.revokeSessionByFence(sessionId, fence)
 }
 
 export function closeHostModelFabricService(): void {
@@ -301,27 +305,24 @@ export function closeHostModelFabricService(): void {
   sharedService = null
 }
 
-export async function resolveBotSessionModelFabricEnv(
+export function resolveBotSessionModelFabricEnv(
   bot: Bot | null,
-  record: {
-    sessionId: string
-    provider: string
-    options?: { model?: string }
-    lease?: { runtimeFence?: number }
-  },
+  record: ModelFabricSessionRecordRef,
   botById: (botId: string) => Bot | undefined,
   spawnToken?: string
 ): Promise<SessionModelFabricLaunchEnv | null> {
-  if (!isBotRecordEligibleForModelFabric(bot, record)) {
-    return null
+  const effective = resolveEffectiveRecordModelFabric(bot, record)
+  if (!effective) {
+    return Promise.resolve(null)
   }
   const svc = getHostModelFabricService()
   svc.setBotResolver(botById)
   return svc.prepareSessionLaunchEnv({
     sessionId: record.sessionId,
-    botId: bot.id,
-    agent: bot.agent,
-    selection: bot.modelFabric,
+    ...(effective.botId ? { botId: effective.botId } : {}),
+    ...(effective.explicit ? { explicit: true } : {}),
+    agent: effective.agent,
+    selection: effective.selection,
     spawnToken,
     fence: record.lease?.runtimeFence
   })

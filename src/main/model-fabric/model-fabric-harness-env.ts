@@ -77,7 +77,7 @@ export function buildHarnessModelFabricEnv(params: {
   }
   if (!isHarnessCompatibleWithProtocol(agent, upstreamProtocol)) {
     throw new Error(
-      `Harness "${agent}" (${cap.wireProtocol}) cannot bridge to "${upstreamProtocol}" in v0.1.0; cross-protocol translation for this protocol arrives in v0.1.1.`
+      `Harness "${agent}" (${cap.wireProtocol}) cannot bridge to upstream protocol "${upstreamProtocol}".`
     )
   }
 
@@ -123,7 +123,7 @@ export function buildHarnessModelFabricEnv(params: {
       }
     }
     default: {
-      throw new Error(`Harness "${agent}" is not managed by Model Fabric v1.`)
+      throw new Error(`Harness "${agent}" is not managed by Model Fabric.`)
     }
   }
 }

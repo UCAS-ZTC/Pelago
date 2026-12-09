@@ -29,6 +29,8 @@ export function mapOpenAiFinishReason(reason: unknown): ModelFabricIrStopReason 
     case 'tool_calls':
     case 'function_call':
       return 'tool_use'
+    case 'content_filter':
+      return 'content_filter'
     default:
       return 'end_turn'
   }
@@ -37,10 +39,14 @@ export function mapOpenAiFinishReason(reason: unknown): ModelFabricIrStopReason 
 export function mapIrStopToOpenAiFinish(reason: ModelFabricIrStopReason): string {
   switch (reason) {
     case 'max_tokens':
+    case 'incomplete':
       return 'length'
     case 'tool_use':
       return 'tool_calls'
-    default:
+    case 'content_filter':
+      return 'content_filter'
+    case 'end_turn':
+    case 'stop_sequence':
       return 'stop'
   }
 }

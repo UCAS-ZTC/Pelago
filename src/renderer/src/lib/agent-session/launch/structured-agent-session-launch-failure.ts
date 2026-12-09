@@ -112,6 +112,14 @@ export function structuredLaunchFailure(error: unknown): StructuredLaunchFailure
       hostReason: error.hostReason
     }
   }
+  if (
+    error instanceof StructuredAgentSessionCreateRefusalError &&
+    error.code === 'structured_agent_session_unsupported' &&
+    error.message &&
+    error.message !== error.code
+  ) {
+    return { kind: 'refused', code: error.code, causeText: error.message }
+  }
   const refusal = launchRefusal(error)
   if (!refusal) {
     return undefined

@@ -218,7 +218,36 @@ export function joinGeminiPassThroughUrl(
   if (rootPath && resolved.pathname !== rootPath && !resolved.pathname.startsWith(`${rootPath}/`)) {
     throw new Error('Gemini request path escaped provider base path.')
   }
+  if (suffix.startsWith('/v1beta/models')) {
+    const modelsPrefix = `${rootPath}/v1beta/models`
+    if (resolved.pathname !== modelsPrefix && !resolved.pathname.startsWith(`${modelsPrefix}/`)) {
+      throw new Error('Gemini request path escaped /v1beta/models scope.')
+    }
+  }
   return resolved.toString()
+}
+
+/** Builds a canonical Gemini action URL (`/v1beta/models/<model>:<action>`) safely. */
+export function joinGeminiActionEndpoint(
+  normalizedBaseUrl: string,
+  targetModel: string,
+  action: 'generateContent' | 'streamGenerateContent' | 'countTokens'
+): string {
+  if (CONTROL_CHAR_RE.test(targetModel)) {
+    throw new Error('Invalid Gemini model identifier.')
+  }
+  const bare = targetModel
+    .trim()
+    .replace(/^models\//i, '')
+    .trim()
+  if (!bare) {
+    throw new Error('Invalid Gemini model identifier.')
+  }
+  const query = action === 'streamGenerateContent' ? '?alt=sse' : ''
+  return joinGeminiPassThroughUrl(
+    normalizedBaseUrl,
+    `/v1beta/models/${encodeURIComponent(bare)}:${action}${query}`
+  )
 }
 
 /** Scrubs API keys/tokens from URLs (including malformed/punctuated URLs) and auth headers. */

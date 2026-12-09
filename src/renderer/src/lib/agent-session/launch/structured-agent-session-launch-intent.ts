@@ -28,6 +28,7 @@ import type { StructuredLaunchSurfaceAddress } from './structured-agent-session-
 import type { TuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import type { ExecutionHostId } from '../../../../../shared/execution-host/execution-host'
+import type { ModelFabricSelectionRef } from '../../../../../shared/model-fabric/model-fabric-identifiers'
 
 export type StructuredAgentSessionLaunchIntent = {
   sessionId: string
@@ -93,7 +94,8 @@ export function createStructuredAgentSessionLaunchIntent(
   resumeFrom?: StructuredAgentSessionResumeSource,
   hostSeedOptions?: LaunchSeed,
   activate = true,
-  forkFrom?: StructuredAgentSessionForkSource
+  forkFrom?: StructuredAgentSessionForkSource,
+  modelFabric?: ModelFabricSelectionRef
 ): StructuredAgentSessionLaunchIntent {
   const owner = structuredAgentSessionOwnerTarget(
     worktreeId,
@@ -118,7 +120,8 @@ export function createStructuredAgentSessionLaunchIntent(
     hostSeedOptions,
     forkFrom,
     // New chats keep the legacy id until pane keys address the tab by its own id.
-    undefined
+    undefined,
+    modelFabric
   )
 }
 
@@ -130,7 +133,8 @@ function buildStructuredAgentSessionLaunchIntent(
   resumeFrom: StructuredAgentSessionResumeSource | undefined,
   hostSeedOptions: LaunchSeed,
   forkFrom: StructuredAgentSessionForkSource | undefined,
-  tabId: string | undefined
+  tabId: string | undefined,
+  modelFabric: ModelFabricSelectionRef | undefined
 ): StructuredAgentSessionLaunchIntent {
   const state = useAppStore.getState()
   return {
@@ -146,6 +150,7 @@ function buildStructuredAgentSessionLaunchIntent(
       ...(resumeFrom ? { resumeFrom } : {}),
       ...(forkFrom ? { forkFrom } : {}),
       ...(tabId ? { tabId } : {}),
+      ...(modelFabric ? { modelFabric } : {}),
       randomUuid: createNonSecureContextUuid
     }),
     ...(forkFrom ? {} : launchSeedOptions(state, owner, agent, hostSeedOptions, resumeFrom))
@@ -181,7 +186,8 @@ export function retryStructuredAgentSessionLaunchIntent(
       fresh ? undefined : intent.params.resumeFrom,
       intent.seedOptions,
       intent.params.forkFrom,
-      intent.params.tabId
+      intent.params.tabId,
+      intent.params.modelFabric
     ),
     forkRequiresInheritedOriginal: intent.forkRequiresInheritedOriginal,
     explicitLaunchOptions: intent.explicitLaunchOptions
@@ -206,6 +212,7 @@ export function restoreStructuredAgentSessionLaunchIntent(args: {
   firstMessage?: StructuredAgentSessionFirstMessage
   optionsMode?: 'replace-model-selection'
   options?: Readonly<Record<string, string>>
+  modelFabric?: ModelFabricSelectionRef
   sendSelectionSupport?: boolean
   createMessageSupport?: boolean
 }): StructuredAgentSessionLaunchIntent {
@@ -231,7 +238,8 @@ export function restoreStructuredAgentSessionLaunchIntent(args: {
       ...(args.tabId ? { tabId: args.tabId } : {}),
       ...(args.firstMessage ? { firstMessage: args.firstMessage } : {}),
       ...(args.optionsMode ? { optionsMode: args.optionsMode } : {}),
-      ...(args.options ? { options: args.options } : {})
+      ...(args.options ? { options: args.options } : {}),
+      ...(args.modelFabric ? { modelFabric: args.modelFabric } : {})
     },
     ...(args.createMessageSupport === undefined
       ? {}

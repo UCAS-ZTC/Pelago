@@ -1,0 +1,211 @@
+// Cross-provider Route Group candidate ordering (`Order`/`Rotate`/`Smart`/`Pace`/`Cheapest`).
+import type { ModelFabricRouteGroup } from '../../shared/model-fabric/model-fabric-routing-schemas'
+import type { ModelFabricProvider } from '../../shared/model-fabric/model-fabric-schemas'
+import type { CacheAffinityEntry } from './model-fabric-cache-affinity'
+import type { KeyCooldownTracker } from './model-fabric-key-cooldown'
+import { canPaceCandidate, utilizationOf, type KeyHealthTracker } from './model-fabric-key-health'
+import type { ActiveKeySecret } from './model-fabric-provider-store'
+import { isLocalModelFabricProvider } from './model-fabric-usage-costing'
+
+export type ResolvedRouteGroupTarget = {
+  provider: ModelFabricProvider
+  modelId: string
+  keys: readonly ActiveKeySecret[]
+  primaryKeyId: string
+  ready: boolean
+  soonestCooldownMs: number
+}
+
+const WARM_CACHE_HIT_RATIO = 0.7
+const OUTPUT_TO_INPUT_WEIGHT = 0.25
+
+/** Estimates effective USD per 1M prompt-equivalent tokens; local = 0, unpriced cloud = +Infinity. */
+export function estimateTargetEffectiveCostPer1M(
+  provider: ModelFabricProvider,
+  modelId: string,
+  isWarmSticky: boolean
+): number {
+  if (isLocalModelFabricProvider(provider)) {
+    return 0
+  }
+  const entry = provider.models.find((m) => m.id.toLowerCase() === modelId.toLowerCase())
+  const pricing = entry?.pricing
+  if (!pricing) {
+    return Number.POSITIVE_INFINITY
+  }
+  const inputRate = pricing.inputPer1MUsd
+  const outputRate = pricing.outputPer1MUsd
+  const cacheReadRate = pricing.cacheReadPer1MUsd ?? inputRate * 0.2
+  const coldWriteMult = provider.protocol === 'anthropic-messages' ? 1.25 : 1
+  const effectiveInput = isWarmSticky
+    ? inputRate * (1 - WARM_CACHE_HIT_RATIO) + cacheReadRate * WARM_CACHE_HIT_RATIO
+    : inputRate * coldWriteMult
+  return effectiveInput + outputRate * OUTPUT_TO_INPUT_WEIGHT
+}
+
+function summarizeReadiness(
+  provider: ModelFabricProvider,
+  keys: readonly ActiveKeySecret[],
+  cooldowns: KeyCooldownTracker,
+  health: KeyHealthTracker,
+  strategy: ModelFabricRouteGroup['strategy'],
+  stickyKeyId: string | null,
+  approxInputTokens: number,
+  now: number
+): { ready: boolean; soonestCooldownMs: number; primaryKeyId: string } {
+  if (provider.authHeaderMode === 'none') {
+    const rem = cooldowns.cooldownRemainingMs(provider.id, '__keyless__', now)
+    return { ready: rem === 0, soonestCooldownMs: rem, primaryKeyId: '__keyless__' }
+  }
+  if (keys.length === 0) {
+    return { ready: false, soonestCooldownMs: Number.POSITIVE_INFINITY, primaryKeyId: '' }
+  }
+  let soonest = Number.POSITIVE_INFINITY
+  let soonestKey = keys[0]!.keyId
+  const readyKeys: string[] = []
+  let stickyReady = false
+  for (const key of keys) {
+    const rem = cooldowns.cooldownRemainingMs(provider.id, key.keyId, now)
+    if (rem === 0) {
+      readyKeys.push(key.keyId)
+      if (stickyKeyId && key.keyId === stickyKeyId) {
+        stickyReady = true
+      }
+    } else if (rem < soonest) {
+      soonest = rem
+      soonestKey = key.keyId
+    }
+  }
+  if (readyKeys.length === 0) {
+    return { ready: false, soonestCooldownMs: soonest, primaryKeyId: soonestKey }
+  }
+  if (stickyReady && stickyKeyId) {
+    return { ready: true, soonestCooldownMs: 0, primaryKeyId: stickyKeyId }
+  }
+  let bestKey = readyKeys[0]!
+  if (readyKeys.length > 1 && strategy === 'smart') {
+    let bestScore = health.smartScore(provider.id, bestKey, now)
+    for (let i = 1; i < readyKeys.length; i += 1) {
+      const score = health.smartScore(provider.id, readyKeys[i]!, now)
+      if (score < bestScore) {
+        bestScore = score
+        bestKey = readyKeys[i]!
+      }
+    }
+  } else if (readyKeys.length > 1 && strategy === 'pace') {
+    const rank = (keyId: string) => {
+      const snap = health.snapshot(provider.id, keyId)?.rateLimit ?? null
+      return (canPaceCandidate(snap, approxInputTokens, now) ? 0 : 2) + utilizationOf(snap, now)
+    }
+    let bestRank = rank(bestKey)
+    for (let i = 1; i < readyKeys.length; i += 1) {
+      const r = rank(readyKeys[i]!)
+      if (r < bestRank) {
+        bestRank = r
+        bestKey = readyKeys[i]!
+      }
+    }
+  }
+  return { ready: true, soonestCooldownMs: 0, primaryKeyId: bestKey }
+}
+
+/** Orders enabled, key-available targets of a Route Group with warm cache affinity & `Cheapest`. */
+export function selectRouteGroupCandidates(params: {
+  group: ModelFabricRouteGroup
+  resolvedProviders: readonly {
+    provider: ModelFabricProvider
+    modelId: string
+    keys: readonly ActiveKeySecret[]
+  }[]
+  sticky: CacheAffinityEntry | null
+  cooldowns: KeyCooldownTracker
+  health: KeyHealthTracker
+  approxInputTokens?: number
+  now?: number
+}): { ordered: ResolvedRouteGroupTarget[]; paceWaitMs: number } {
+  const { group, resolvedProviders, sticky, cooldowns, health } = params
+  const now = params.now ?? Date.now()
+  const ready: ResolvedRouteGroupTarget[] = []
+  const cooled: ResolvedRouteGroupTarget[] = []
+
+  for (const item of resolvedProviders) {
+    if (!item.provider.enabled) {
+      continue
+    }
+    if (item.provider.authHeaderMode !== 'none' && item.keys.length === 0) {
+      continue
+    }
+    const isStickyTarget =
+      sticky !== null &&
+      sticky.providerId === item.provider.id &&
+      sticky.modelId.toLowerCase() === item.modelId.toLowerCase()
+    const status = summarizeReadiness(
+      item.provider,
+      item.keys,
+      cooldowns,
+      health,
+      group.strategy,
+      isStickyTarget ? sticky.keyId : null,
+      params.approxInputTokens ?? 0,
+      now
+    )
+    const entry: ResolvedRouteGroupTarget = {
+      provider: item.provider,
+      modelId: item.modelId,
+      keys: item.keys,
+      primaryKeyId: status.primaryKeyId,
+      ready: status.ready,
+      soonestCooldownMs: status.soonestCooldownMs
+    }
+    if (entry.ready) {
+      ready.push(entry)
+    } else {
+      cooled.push(entry)
+    }
+  }
+
+  cooled.sort((a, b) => a.soonestCooldownMs - b.soonestCooldownMs)
+  if (ready.length === 0) {
+    return { ordered: cooled, paceWaitMs: 0 }
+  }
+
+  const stickyIndex = sticky
+    ? ready.findIndex(
+        (t) =>
+          t.provider.id === sticky.providerId &&
+          t.modelId.toLowerCase() === sticky.modelId.toLowerCase()
+      )
+    : -1
+
+  if (group.strategy === 'cheapest') {
+    const scored = ready.map((target, idx) => ({
+      target,
+      idx,
+      cost: estimateTargetEffectiveCostPer1M(target.provider, target.modelId, idx === stickyIndex)
+    }))
+    scored.sort((a, b) => {
+      if (a.cost !== b.cost) {
+        return a.cost - b.cost
+      }
+      if (a.idx === stickyIndex) {
+        return -1
+      }
+      if (b.idx === stickyIndex) {
+        return 1
+      }
+      return a.idx - b.idx
+    })
+    return { ordered: [...scored.map((s) => s.target), ...cooled], paceWaitMs: 0 }
+  }
+
+  const permuted = health.orderCandidates({
+    scopeId: `group:${group.id}`,
+    strategy: group.strategy,
+    items: ready,
+    idOf: (t) => ({ providerId: t.provider.id, keyId: t.primaryKeyId }),
+    stickyIndex,
+    approxInputTokens: params.approxInputTokens,
+    now
+  })
+  return { ordered: [...permuted.ordered, ...cooled], paceWaitMs: permuted.paceWaitMs }
+}

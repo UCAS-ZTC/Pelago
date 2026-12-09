@@ -27,7 +27,10 @@ import { rowLabel } from './launch-menu/agent-menu-row-presentation'
 import type { NewTabAgentMenuModel } from './launch-menu/new-tab-agent-menu-model'
 import { useAgentPickerDraftScope } from './AgentLaunchSetupButton'
 import { AgentLaunchPickerMenu } from './AgentLaunchPickerMenu'
-import { AgentLaunchPickerDropdown } from './AgentLaunchPickerDropdown'
+import {
+  AgentLaunchPickerDropdown,
+  type AgentLaunchPickerModelFabricProps
+} from './AgentLaunchPickerDropdown'
 import { AgentLaunchPickerTriggerLabel } from './AgentLaunchPickerTriggerLabel'
 import { AgentLaunchDefaultsFields } from './AgentLaunchDefaultsFields'
 import type { AgentPickerChoice } from './agent-picker-search-rows'
@@ -87,6 +90,9 @@ export const AgentLaunchPicker = memo(
     onSetDefault,
     launchDefaults,
     launchDefaultsContainer,
+    modelFabricTarget,
+    modelFabric,
+    onPickModelFabric,
     onPick
   }: {
     model: NewTabAgentMenuModel
@@ -137,7 +143,7 @@ export const AgentLaunchPicker = memo(
       /** The user chose the draft's permission, even one it already showed. */
       permissionPicked?: boolean
     ) => void
-  }) {
+  } & AgentLaunchPickerModelFabricProps) {
     const t = useTranslate()
     const languageRevision = useUiLanguageRevision()
     const ownDraftScope = useAgentPickerDraftScope()
@@ -270,12 +276,9 @@ export const AgentLaunchPicker = memo(
         }
       : null
     // A search result or rail tile does not close the menu as a menu item does.
-    const closing = (choice: AgentPickerChoice): AgentPickerChoice => ({
-      ...choice,
-      onSelect: () => {
-        choice.onSelect()
-        setOpen(false)
-      }
+    const closing = (c: AgentPickerChoice): AgentPickerChoice => ({
+      ...c,
+      onSelect: () => (c.onSelect(), setOpen(false))
     })
     return (
       <div className={inline ? 'min-w-0 max-w-full' : 'space-y-2'}>
@@ -374,6 +377,9 @@ export const AgentLaunchPicker = memo(
                 onClose={close}
                 choices={choices?.map(closing)}
                 blankTerminal={blankTerminal ? closing(blankTerminal) : undefined}
+                modelFabricTarget={modelFabricTarget}
+                modelFabric={modelFabric}
+                onPickModelFabric={onPickModelFabric}
               />
             ) : model.state === 'settled' ? (
               <AgentLaunchPickerMenu

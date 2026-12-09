@@ -1,11 +1,10 @@
 // Encrypted multi-key failover pool editor (`Order` priority, masked tails only, zero raw secrets shown).
 import React, { useState } from 'react'
-import { ArrowDown, ArrowUp, KeyRound, Plus, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, KeyRound, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
@@ -14,15 +13,22 @@ import {
   MODEL_FABRIC_MAX_KEYS_PER_PROVIDER,
   validateRawApiKey,
   type ModelFabricKeyMeta,
+  type ModelFabricKeyStrategy,
   type ModelFabricProvider
 } from '../../../../../../shared/model-fabric/model-fabric-schemas'
 import {
-  addModelFabricKey,
   removeModelFabricKey,
   reorderModelFabricKeys,
-  updateModelFabricKey
+  updateModelFabricKey,
+  upsertModelFabricProvider
 } from './pelago-model-fabric-client'
-import { DESTRUCTIVE_TEXT_CLASS, localizeKeyValidationError } from './pelago-model-fabric-labels'
+import {
+  DESTRUCTIVE_TEXT_CLASS,
+  localizeKeyValidationError,
+  modelFabricKeyStrategyHint
+} from './pelago-model-fabric-labels'
+import { PelagoModelFabricKeyAddForm } from './PelagoModelFabricKeyAddForm'
+import { PelagoModelFabricKeyStrategySelect } from './PelagoModelFabricRoutingSelects'
 import type { ZtcSharedRuntimeTarget } from './ztc-shared-bot-client'
 
 export function PelagoModelFabricKeyList({
@@ -37,16 +43,12 @@ export function PelagoModelFabricKeyList({
   onUpdated: (next: ModelFabricProvider) => void
 }): React.JSX.Element {
   const t = useTranslate()
-  const [label, setLabel] = useState('')
-  const [secret, setSecret] = useState('')
   const [busy, setBusy] = useState(false)
   const [confirmRemoveId, setConfirmRemoveId] = useState<string | null>(null)
   const [editingKeyId, setEditingKeyId] = useState<string | null>(null)
   const [editSecret, setEditSecret] = useState('')
 
   const sortedKeys = [...provider.keys].toSorted((a, b) => a.order - b.order)
-  const rawAddErr = secret.length > 0 ? validateRawApiKey(secret) : null
-  const addErr = rawAddErr ? localizeKeyValidationError(t, rawAddErr) : null
   const rawEditErr = editSecret.length > 0 ? validateRawApiKey(editSecret) : null
   const editErr = rawEditErr ? localizeKeyValidationError(t, rawEditErr) : null
   const canAddMore = provider.keys.length < MODEL_FABRIC_MAX_KEYS_PER_PROVIDER
@@ -69,34 +71,6 @@ export function PelagoModelFabricKeyList({
       },
       () => setBusy(false)
     )
-  }
-
-  const handleAddKey = (event: React.FormEvent) => {
-    event.preventDefault()
-    const validationErr = validateRawApiKey(secret)
-    if (validationErr) {
-      toast.error(localizeKeyValidationError(t, validationErr))
-      return
-    }
-    void runAction(async () => {
-      const res = await addModelFabricKey(
-        {
-          providerId: provider.id,
-          label:
-            label.trim() ||
-            t('pelago.modelFabric.keys.defaultNumberedLabel', 'Key #{{index}}', {
-              index: provider.keys.length + 1
-            }),
-          secret: secret.trim(),
-          enabled: true
-        },
-        target
-      )
-      setLabel('')
-      setSecret('')
-      onUpdated(res.provider)
-      toast.success(t('pelago.modelFabric.keys.added', 'API key encrypted and added.'))
-    })
   }
 
   const handleMove = (index: number, delta: -1 | 1) => {
@@ -156,18 +130,46 @@ export function PelagoModelFabricKeyList({
     })
   }
 
+  const handleStrategyChange = (keyStrategy: ModelFabricKeyStrategy) => {
+    void runAction(async () => {
+      const res = await upsertModelFabricProvider(
+        {
+          id: provider.id,
+          label: provider.label,
+          presetId: provider.presetId,
+          protocol: provider.protocol,
+          baseUrl: provider.baseUrl,
+          authHeaderMode: provider.authHeaderMode,
+          enabled: provider.enabled,
+          keyStrategy
+        },
+        target
+      )
+      onUpdated(res.provider)
+    })
+  }
+
+  const activeStrategy: ModelFabricKeyStrategy = provider.keyStrategy ?? 'order'
+
   return (
     <section className="space-y-2.5 rounded-xl border border-border bg-card/50 p-3">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
           <KeyRound className="size-3.5 text-muted-foreground" aria-hidden />
-          <span>{t('pelago.modelFabric.keys.title', 'API Keys (Order Failover)')}</span>
+          <span>{t('pelago.modelFabric.keys.titleV2', 'API Keys & Routing')}</span>
         </div>
-        <Badge variant="outline">
-          <span className="text-3xs tabular-nums">
-            {sortedKeys.filter((k) => k.enabled).length} / {sortedKeys.length}
-          </span>
-        </Badge>
+        <div className="flex items-center gap-1.5">
+          <PelagoModelFabricKeyStrategySelect
+            value={activeStrategy}
+            disabled={isLocked}
+            onChange={handleStrategyChange}
+          />
+          <Badge variant="outline">
+            <span className="text-3xs tabular-nums">
+              {sortedKeys.filter((k) => k.enabled).length} / {sortedKeys.length}
+            </span>
+          </Badge>
+        </div>
       </div>
       <p className="text-2xs text-muted-foreground">
         {provider.authHeaderMode === 'none'
@@ -175,10 +177,7 @@ export function PelagoModelFabricKeyList({
               'pelago.modelFabric.keys.optionalHint',
               'Auth mode is set to None. Add a token only if your local endpoint requires one.'
             )
-          : t(
-              'pelago.modelFabric.keys.failoverHint',
-              'Tried top-to-bottom. On 429/5xx before the first byte, the next enabled key takes over automatically.'
-            )}
+          : modelFabricKeyStrategyHint(t, activeStrategy)}
       </p>
 
       {sortedKeys.length === 0 ? (
@@ -336,58 +335,13 @@ export function PelagoModelFabricKeyList({
       )}
 
       {canAddMore ? (
-        <form onSubmit={handleAddKey} className="space-y-1.5 pt-1">
-          <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-[8.5rem_minmax(0,1fr)_auto]">
-            <div className="min-w-0">
-              <Label htmlFor={`pmf-key-label-${provider.id}`} className="sr-only">
-                {t('pelago.modelFabric.keys.labelField', 'Key label')}
-              </Label>
-              <Input
-                id={`pmf-key-label-${provider.id}`}
-                density="compact"
-                maxLength={80}
-                disabled={isLocked}
-                value={label}
-                placeholder={t('pelago.modelFabric.keys.labelPlaceholder', 'Label (e.g. Primary)')}
-                onChange={(e) => setLabel(e.target.value)}
-              />
-            </div>
-            <div className="min-w-0">
-              <Label htmlFor={`pmf-key-secret-${provider.id}`} className="sr-only">
-                {t('pelago.modelFabric.keys.secretField', 'API key')}
-              </Label>
-              <Input
-                id={`pmf-key-secret-${provider.id}`}
-                type="password"
-                density="compact"
-                autoComplete="new-password"
-                spellCheck={false}
-                disabled={isLocked}
-                aria-invalid={Boolean(addErr) || undefined}
-                value={secret}
-                placeholder={t(
-                  'pelago.modelFabric.keys.secretPlaceholder',
-                  'sk-... (encrypted at rest)'
-                )}
-                onChange={(e) => setSecret(e.target.value)}
-              />
-            </div>
-            <Button
-              type="submit"
-              size="xs"
-              variant="secondary"
-              disabled={isLocked || !secret.trim() || Boolean(rawAddErr)}
-            >
-              <Plus className="size-3.5" aria-hidden />
-              <span>{t('pelago.modelFabric.keys.addBtn', 'Add key')}</span>
-            </Button>
-          </div>
-          {addErr ? (
-            <p role="alert" className={cn('text-3xs', DESTRUCTIVE_TEXT_CLASS)}>
-              {addErr}
-            </p>
-          ) : null}
-        </form>
+        <PelagoModelFabricKeyAddForm
+          provider={provider}
+          target={target}
+          locked={isLocked}
+          runAction={runAction}
+          onUpdated={onUpdated}
+        />
       ) : null}
     </section>
   )

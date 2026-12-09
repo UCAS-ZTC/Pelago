@@ -1,16 +1,20 @@
 // Pure eligibility, billing-kind classification, and USD costing helpers for Model Fabric sessions.
-import type { Bot } from '../../shared/bot-types'
-import type {
-  ModelFabricModelEntry,
-  ModelFabricProvider,
-  ModelFabricSelection
+import type { Bot, BotAgent } from '../../shared/bot-types'
+import { isManagedModelFabricAgent } from '../../shared/model-fabric/model-fabric-harness-capabilities'
+import {
+  isRouteGroupSelection,
+  type ModelFabricModelEntry,
+  type ModelFabricProvider,
+  type ModelFabricRouteGroup,
+  type ModelFabricSelection
 } from '../../shared/model-fabric/model-fabric-schemas'
 import { isExplicitLoopbackHost } from '../../shared/model-fabric/model-fabric-url-normalization'
 import {
   isTrackedModelSubrunSession,
   recordBotModelUsageSafe
 } from '../bots/pelago-model-routing/pelago-model-usage-recorder'
-import type { ModelFabricUsageRecord } from './model-fabric-loopback-gateway'
+import type { ModelFabricCacheSignal } from './model-fabric-cache-signal'
+import type { ModelFabricUsageRecord } from './model-fabric-gateway-http'
 import type { ModelFabricProviderStore } from './model-fabric-provider-store'
 
 export function isLocalModelFabricProvider(provider: ModelFabricProvider | null): boolean {
@@ -27,31 +31,107 @@ export function isLocalModelFabricProvider(provider: ModelFabricProvider | null)
   }
 }
 
+function safePosTokenCount(value: number | undefined): number {
+  return value !== undefined && Number.isFinite(value) && value > 0 ? value : 0
+}
+
 export function computeProviderModelCostUsd(
   entry: ModelFabricModelEntry | undefined,
   protocol: ModelFabricProvider['protocol'] | undefined,
-  usage: ModelFabricUsageRecord['usage']
+  usage: ModelFabricUsageRecord['usage'],
+  cacheSignal?: ModelFabricCacheSignal | null
 ): number | undefined {
   const pricing = entry?.pricing
   if (!pricing) {
     return undefined
   }
   const cacheRate = pricing.cacheReadPer1MUsd ?? pricing.inputPer1MUsd * 0.2
-  const cacheCreateMult = protocol === 'anthropic-messages' ? 1.25 : 1
+  const totalCreate = safePosTokenCount(usage.cacheCreationTokens)
+  let cacheCreateUsd = 0
+  if (protocol === 'anthropic-messages') {
+    const e1h = Math.min(safePosTokenCount(cacheSignal?.ephemeral1hTokens), totalCreate)
+    const e5m = Math.max(0, totalCreate - e1h)
+    // Anthropic bills 5m ephemeral writes at 1.25x and 1h ephemeral writes at 2.0x input rate.
+    cacheCreateUsd =
+      (e5m / 1_000_000) * pricing.inputPer1MUsd * 1.25 +
+      (e1h / 1_000_000) * pricing.inputPer1MUsd * 2
+  } else {
+    cacheCreateUsd = (totalCreate / 1_000_000) * pricing.inputPer1MUsd
+  }
   const usd =
     (usage.inputTokens / 1_000_000) * pricing.inputPer1MUsd +
     (usage.outputTokens / 1_000_000) * pricing.outputPer1MUsd +
     (usage.cacheReadTokens / 1_000_000) * cacheRate +
-    (usage.cacheCreationTokens / 1_000_000) * pricing.inputPer1MUsd * cacheCreateMult
+    cacheCreateUsd
   return Number.isFinite(usd) && usd >= 0 ? Math.round(usd * 100_000) / 100_000 : undefined
 }
 
-/** True when `record` should inherit `bot.modelFabric` (skips subruns, failover & model overrides). */
+export function effectiveAnthropicCacheCreateMultiplier(
+  protocol: ModelFabricProvider['protocol'] | undefined,
+  usage: ModelFabricUsageRecord['usage'],
+  cacheSignal?: ModelFabricCacheSignal | null
+): number {
+  if (protocol !== 'anthropic-messages') {
+    return 1
+  }
+  const totalCreate = safePosTokenCount(usage.cacheCreationTokens)
+  const raw1h = safePosTokenCount(cacheSignal?.ephemeral1hTokens)
+  if (totalCreate <= 0 || raw1h <= 0) {
+    return 1.25
+  }
+  const e1h = Math.min(raw1h, totalCreate)
+  const e5m = Math.max(0, totalCreate - e1h)
+  return (e5m * 1.25 + e1h * 2) / totalCreate
+}
+
+export function countBotsUsingModelFabric(
+  configuredBots: readonly Bot[],
+  routeGroups: readonly ModelFabricRouteGroup[] = []
+): {
+  inUseBotCount: number
+  inUseByProvider: Record<string, number>
+} {
+  const counts = new Map<string, number>()
+  const groupById = new Map(routeGroups.map((g) => [g.id, g]))
+  let inUseBotCount = 0
+  for (const bot of configuredBots) {
+    const sel = bot.modelFabric
+    if (!sel) {
+      continue
+    }
+    inUseBotCount += 1
+    if (isRouteGroupSelection(sel)) {
+      const group = groupById.get(sel.modelId)
+      const members = new Set(group?.targets.map((t) => t.providerId) ?? [])
+      for (const pid of members) {
+        counts.set(pid, (counts.get(pid) ?? 0) + 1)
+      }
+      counts.set(sel.providerId, (counts.get(sel.providerId) ?? 0) + 1)
+    } else {
+      counts.set(sel.providerId, (counts.get(sel.providerId) ?? 0) + 1)
+    }
+  }
+  return { inUseBotCount, inUseByProvider: Object.fromEntries(counts) }
+}
+
+export type ModelFabricSessionRecordRef = {
+  sessionId: string
+  provider: string
+  options?: { model?: string }
+  modelFabric?: ModelFabricSelection | null
+  lease?: { runtimeFence?: number }
+}
+
+/** True when `record` should inherit `bot.modelFabric` (skips subruns, opt-out, failover & model overrides). */
 export function isBotRecordEligibleForModelFabric(
   bot: Bot | null,
-  record: { sessionId: string; provider: string; options?: { model?: string } }
+  record: ModelFabricSessionRecordRef
 ): bot is Bot & { modelFabric: ModelFabricSelection } {
-  if (!bot?.modelFabric || isTrackedModelSubrunSession(record.sessionId)) {
+  if (
+    !bot?.modelFabric ||
+    record.modelFabric === null ||
+    isTrackedModelSubrunSession(record.sessionId)
+  ) {
     return false
   }
   if (record.provider !== bot.agent) {
@@ -68,6 +148,38 @@ export function isBotRecordEligibleForModelFabric(
   return true
 }
 
+export type EffectiveRecordModelFabric = {
+  selection: ModelFabricSelection
+  agent: BotAgent
+  botId?: string
+  explicit?: true
+}
+
+/** Resolves session-scoped `record.modelFabric` (workspace or bot) before falling back to `bot.modelFabric`. */
+export function resolveEffectiveRecordModelFabric(
+  bot: Bot | null,
+  record: ModelFabricSessionRecordRef
+): EffectiveRecordModelFabric | null {
+  if (isTrackedModelSubrunSession(record.sessionId) || record.modelFabric === null) {
+    return null
+  }
+  if (record.modelFabric) {
+    if (!isManagedModelFabricAgent(record.provider)) {
+      return null
+    }
+    return {
+      selection: record.modelFabric,
+      agent: record.provider,
+      explicit: true,
+      ...(bot ? { botId: bot.id } : {})
+    }
+  }
+  if (!isBotRecordEligibleForModelFabric(bot, record)) {
+    return null
+  }
+  return { selection: bot.modelFabric, agent: bot.agent, botId: bot.id }
+}
+
 export async function persistModelFabricUsageRecord(
   store: ModelFabricProviderStore,
   botResolver: ((botId: string) => Bot | undefined) | null,
@@ -81,8 +193,15 @@ export async function persistModelFabricUsageRecord(
     return false
   }
   const provider = await store.getProvider(record.providerId).catch(() => null)
+  const protocol = provider?.protocol ?? record.protocol
   const entry = provider?.models.find((m) => m.id.toLowerCase() === record.modelId.toLowerCase())
-  const reportedCostUsd = computeProviderModelCostUsd(entry, provider?.protocol, record.usage)
+  const resolvedTier = entry?.tier && entry.tier !== 'excluded' ? entry.tier : record.tier
+  const reportedCostUsd = computeProviderModelCostUsd(
+    entry,
+    protocol,
+    record.usage,
+    record.cacheSignal
+  )
   return recordBotModelUsageSafe({
     id: record.requestId,
     bot,
@@ -90,14 +209,18 @@ export async function persistModelFabricUsageRecord(
     agent: record.agent,
     model: `${record.providerId}/${record.modelId}`,
     overrideLookupModel: record.modelId,
-    tier: record.tier,
+    tier: resolvedTier,
     billingKindOverride: isLocalModelFabricProvider(provider) ? 'local' : 'api',
     isModelFabric: true,
     inputTokens: record.usage.inputTokens,
     outputTokens: record.usage.outputTokens,
     cacheReadTokens: record.usage.cacheReadTokens,
     cacheCreationTokens: record.usage.cacheCreationTokens,
-    cacheCreationMultiplier: provider?.protocol === 'anthropic-messages' ? 1.25 : 1,
+    cacheCreationMultiplier: effectiveAnthropicCacheCreateMultiplier(
+      protocol,
+      record.usage,
+      record.cacheSignal
+    ),
     reportedCostUsd,
     tokensEstimated: false,
     routingSource: record.routingSource

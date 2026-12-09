@@ -9,7 +9,9 @@ import type {
   ModelFabricProbeResult,
   ModelFabricProtocol,
   ModelFabricProvider,
-  ModelFabricUpsertProviderInput
+  ModelFabricRouteGroup,
+  ModelFabricUpsertProviderInput,
+  ModelFabricUpsertRouteGroupInput
 } from '../../../../../../shared/model-fabric/model-fabric-schemas'
 import type { ZtcSharedRuntimeTarget } from './ztc-shared-bot-client'
 
@@ -17,6 +19,7 @@ const defaultTarget = (): ZtcSharedRuntimeTarget => ownBotHost().target
 
 export type ModelFabricListResponse = {
   providers: ModelFabricProvider[]
+  routeGroups?: ModelFabricRouteGroup[]
   status: ModelFabricGatewayStatus
 }
 
@@ -159,4 +162,24 @@ export function detectLocalMagpieProvider(
     'pelago.modelFabric.detectLocalMagpie',
     input
   )
+}
+
+export function upsertModelFabricRouteGroup(
+  input: ModelFabricUpsertRouteGroupInput,
+  target: ZtcSharedRuntimeTarget = defaultTarget()
+): Promise<{ routeGroup: ModelFabricRouteGroup }> {
+  return callRuntimeRpc<{ routeGroup: ModelFabricRouteGroup }>(
+    target,
+    'pelago.modelFabric.upsertRouteGroup',
+    input
+  )
+}
+
+export function deleteModelFabricRouteGroup(
+  groupId: string,
+  target: ZtcSharedRuntimeTarget = defaultTarget()
+): Promise<{ deleted: boolean }> {
+  return callRuntimeRpc<{ deleted: boolean }>(target, 'pelago.modelFabric.deleteRouteGroup', {
+    groupId
+  })
 }

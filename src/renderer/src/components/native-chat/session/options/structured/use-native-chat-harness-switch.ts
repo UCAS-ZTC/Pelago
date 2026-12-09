@@ -1,27 +1,28 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
-import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import { useStructuredAgentSessionHostCapabilityState } from '@/runtime/native-chat/host-capabilities/structured-agent-session-host-capability'
 import { useTranslate } from '@/i18n/use-translate'
-import { structuredSessionOperationId } from '../../structured/writes/structured-agent-session-operation-id'
-import { structuredAgentSessionPayloadFingerprint } from '../../../../../../../shared/agent-session/lifecycle/operations/structured-agent-session-mutation'
 import { isAgentSessionProviderSwitchReleased } from '../../../../../../../shared/agent-session/lifecycle/provider-switch/agent-session-provider-switch-release'
 import {
+  AGENT_SESSION_MODEL_FABRIC_CAPABILITY,
   AGENT_SESSION_SWITCH_PROVIDER_CAPABILITY,
   AGENT_SESSION_SWITCH_PROVIDER_V2_CAPABILITY
 } from '../../../../../../../shared/agent-session/capabilities/agent-session-runtime-capabilities'
+import {
+  modelFabricSelectionsEqual,
+  type ModelFabricSelectionRef
+} from '../../../../../../../shared/model-fabric/model-fabric-identifiers'
 import { newChatPermissionMode } from '../../../../../../../shared/agent-launch/permissions/agent-chat-permission-mode'
 import { isBotAgent, type Bot } from '../../../../../../../shared/bot-types'
-import { botLaunchFromChoices } from '../../../../../../../shared/bots/bot-launch'
 import { updateBot } from '@/lib/bot-catalog'
 import type { PelagoHarnessSwitchScope } from '../controls/PelagoBotHarnessSwitchExtras'
-import type {
-  AgentSessionMutationResult,
-  AgentSessionPendingProviderSwitchSummary,
-  AgentSessionSwitchProviderResult
-} from '../../../../../../../shared/agent-session/agent-session-wire'
+import type { AgentSessionPendingProviderSwitchSummary } from '../../../../../../../shared/agent-session/agent-session-wire'
 import type { RuntimeClientTarget } from '../../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import type { AgentPickerEntry } from '../../../../../../../shared/agent-launch/picker/agent-launch-picker'
+import {
+  buildBotLaunchFromOptions,
+  requestHarnessSwitch
+} from './request-native-chat-harness-switch'
 
 export type NativeChatHarnessSwitchControl = {
   /** Currently active harness of this chat on the host. */
@@ -42,85 +43,27 @@ export type NativeChatHarnessSwitchControl = {
   isBotChat?: boolean
   /** True strictly on a bot's live Home Chat, where switching can promote the bot's default agent. */
   canSetBotDefault?: boolean
+  /** True when the executing host advertises session-scoped `agent-session.model-fabric.v1`. */
+  supportsModelFabric?: boolean
+  /** Effective Model Fabric route shown in the pill & inline switcher (null = native). */
+  effectiveModelFabric?: ModelFabricSelectionRef | null
+  /** True when a bot chat opted out (`record.modelFabric === null`) of `bot.modelFabric`. */
+  canRestoreBotFabricDefault?: boolean
   /** Requests an in-chat harness switch (immediate if idle, staged if a turn is running). */
   switchTo: (
     agent: string,
     options?: Readonly<Record<string, string>>,
-    scope?: PelagoHarnessSwitchScope
+    scope?: PelagoHarnessSwitchScope,
+    modelFabric?: ModelFabricSelectionRef | null | 'inherit' | 'cancel'
   ) => Promise<boolean>
-}
-
-async function requestHarnessSwitch(args: {
-  sessionId: string
-  target: RuntimeClientTarget
-  fence: number | null
-  agent: string
-  options?: Readonly<Record<string, string>>
-  permissionMode?: string
-  supportsV2: boolean
-  fallbackError: string
-}): Promise<boolean> {
-  try {
-    const cleanOptions =
-      args.options && Object.keys(args.options).length > 0 ? args.options : undefined
-    const v2Fields = args.supportsV2
-      ? {
-          resumePooledHandle: true as const,
-          routingSource: 'user' as const,
-          replaceOptions: true as const
-        }
-      : {}
-    const fields: Record<string, unknown> = {
-      agent: args.agent,
-      ...(cleanOptions ? { options: cleanOptions } : {}),
-      ...(args.permissionMode ? { permissionMode: args.permissionMode } : {}),
-      ...v2Fields
-    }
-    const payloadFingerprint = structuredAgentSessionPayloadFingerprint({
-      method: 'agentSession.switchProvider',
-      sessionId: args.sessionId,
-      fields
-    })
-    const result = await callRuntimeRpc<
-      AgentSessionMutationResult<AgentSessionSwitchProviderResult>
-    >(args.target, 'agentSession.switchProvider', {
-      envelope: {
-        sessionId: args.sessionId,
-        clientOperationId: structuredSessionOperationId(),
-        expectedRuntimeFence: args.fence,
-        payloadFingerprint
-      },
-      agent: args.agent,
-      ...(cleanOptions ? { options: cleanOptions } : {}),
-      ...(args.permissionMode ? { permissionMode: args.permissionMode } : {}),
-      ...v2Fields
-    })
-    if (!result.ok) {
-      toast.error(result.refusal.message || args.fallbackError)
-      return false
-    }
-    return true
-  } catch (error) {
-    toast.error(error instanceof Error && error.message ? error.message : args.fallbackError)
-    return false
-  }
-}
-
-function buildBotLaunchFromOptions(options?: Readonly<Record<string, string>>) {
-  if (!options || Object.keys(options).length === 0) {
-    return undefined
-  }
-  const { model, ...rest } = options
-  return botLaunchFromChoices({
-    ...(model ? { model } : {}),
-    ...(Object.keys(rest).length > 0 ? { options: rest } : {})
-  })
 }
 
 export function useNativeChatHarnessSwitch(args: {
   sessionId: string
   target: RuntimeClientTarget
   activeAgent: string
+  activeModel?: string | null
+  activeModelFabric?: ModelFabricSelectionRef | null
   pendingSwitch: AgentSessionPendingProviderSwitchSummary | null
   fence: number | null
   worktreeId?: string
@@ -136,6 +79,8 @@ export function useNativeChatHarnessSwitch(args: {
     sessionId,
     target,
     activeAgent,
+    activeModel,
+    activeModelFabric,
     pendingSwitch,
     fence,
     worktreeId,
@@ -160,10 +105,35 @@ export function useNativeChatHarnessSwitch(args: {
       AGENT_SESSION_SWITCH_PROVIDER_V2_CAPABILITY,
       true
     ) === 'supported'
+  const remoteModelFabricSupported =
+    useStructuredAgentSessionHostCapabilityState(
+      remoteTarget,
+      AGENT_SESSION_MODEL_FABRIC_CAPABILITY,
+      true
+    ) === 'supported'
   const supported = !disabled && (target.kind === 'local' || remoteSupported)
   const supportsV2 = target.kind === 'local' || remoteV2Supported
+  const supportsModelFabric = target.kind === 'local' || remoteModelFabricSupported
   const effectiveBot = bot ?? workspaceBot
   const canSetBotDefault = bot !== null && bot.chatSessionId === sessionId
+  const trimmedModel = activeModel?.trim() ?? ''
+  const inheritsBotFabric =
+    effectiveBot?.modelFabric !== undefined &&
+    activeAgent === effectiveBot.agent &&
+    (!trimmedModel ||
+      trimmedModel === effectiveBot.modelFabric.modelId ||
+      trimmedModel === effectiveBot.launch?.model)
+  const effectiveModelFabric: ModelFabricSelectionRef | null =
+    pendingSwitch?.modelFabric !== undefined
+      ? pendingSwitch.modelFabric
+      : activeModelFabric !== undefined
+        ? activeModelFabric
+        : inheritsBotFabric
+          ? (effectiveBot?.modelFabric ?? null)
+          : null
+  const canRestoreBotFabricDefault = Boolean(
+    effectiveBot?.modelFabric && activeModelFabric === null && !pendingSwitch
+  )
   const [switching, setSwitching] = useState(false)
   const inFlightRef = useRef(0)
 
@@ -171,9 +141,24 @@ export function useNativeChatHarnessSwitch(args: {
     async (
       agent: string,
       options?: Readonly<Record<string, string>>,
-      scope: PelagoHarnessSwitchScope = 'session'
+      scope: PelagoHarnessSwitchScope = 'session',
+      modelFabric?: ModelFabricSelectionRef | null | 'inherit' | 'cancel'
     ): Promise<boolean> => {
       if (!transportEnabled || disabled || !isAgentSessionProviderSwitchReleased()) {
+        return false
+      }
+      if (
+        modelFabric &&
+        modelFabric !== 'inherit' &&
+        modelFabric !== 'cancel' &&
+        !supportsModelFabric
+      ) {
+        toast.error(
+          t(
+            'pelago.modelFabric.inline.remoteUnsupported',
+            'This remote host needs Pelago v0.1.1 or newer for per-chat Model Fabric routing.'
+          )
+        )
         return false
       }
       const token = ++inFlightRef.current
@@ -187,32 +172,63 @@ export function useNativeChatHarnessSwitch(args: {
           ? (newChatPermissionMode(agent, effectiveBot.permissionMode) ?? undefined)
           : undefined
       let ok = false
-      if (scope === 'default' && canSetBotDefault && bot && isBotAgent(agent)) {
+      if (modelFabric === 'cancel') {
+        ok = await requestHarnessSwitch({
+          sessionId,
+          target,
+          fence,
+          agent,
+          replaceOptions: false,
+          supportsV2,
+          supportsModelFabric,
+          fallbackError
+        })
+      } else if (modelFabric === 'inherit') {
+        // Clear session-scoped `record.modelFabric` override/opt-out (`replaceOptions: true`, omitted `modelFabric`).
+        ok = effectiveBot
+          ? await requestHarnessSwitch({
+              sessionId,
+              target,
+              fence,
+              agent: effectiveBot.agent,
+              permissionMode,
+              supportsV2,
+              supportsModelFabric,
+              fallbackError
+            })
+          : false
+      } else if (scope === 'default' && canSetBotDefault && bot && isBotAgent(agent)) {
         try {
-          const launch = buildBotLaunchFromOptions(options)
+          const nextBotFabric = modelFabric !== undefined ? modelFabric : null
+          const launch = nextBotFabric ? undefined : buildBotLaunchFromOptions(options)
           const sameAgent = bot.agent === agent
-          const sameLaunch = JSON.stringify(launch ?? null) === JSON.stringify(bot.launch ?? null)
-          // Omit `launch` on cross-agent switches without explicit options so `launchByAgent[agent]` is restored.
-          if (!sameAgent || !sameLaunch) {
+          const sameLaunch =
+            options === undefined && !nextBotFabric
+              ? true
+              : JSON.stringify(launch ?? null) === JSON.stringify(bot.launch ?? null)
+          const sameFabric = modelFabricSelectionsEqual(bot.modelFabric ?? null, nextBotFabric)
+          if (!sameAgent || !sameLaunch || !sameFabric) {
+            // `updateBot` triggers host `syncBotAfterOwnerModelUpdate`, clearing Home Chat `record.modelFabric` atomically.
             await updateBot(bot, {
               agent,
-              ...(options !== undefined
-                ? { launch: launch ?? null }
-                : sameAgent
-                  ? { launch: null }
+              modelFabric: nextBotFabric,
+              ...(nextBotFabric
+                ? { launch: null }
+                : options !== undefined
+                  ? { launch: launch ?? null }
                   : {})
             })
             ok = true
           } else {
-            // Bot record unchanged (e.g. reverting a session-only pick back to bot default): sync session directly.
             ok = await requestHarnessSwitch({
               sessionId,
               target,
               fence,
               agent,
-              options,
+              options: nextBotFabric ? undefined : options,
               permissionMode,
               supportsV2,
+              supportsModelFabric,
               fallbackError
             })
           }
@@ -221,14 +237,22 @@ export function useNativeChatHarnessSwitch(args: {
           ok = false
         }
       } else {
+        const sessionFabric =
+          modelFabric !== undefined
+            ? modelFabric
+            : effectiveBot?.modelFabric && agent === effectiveBot.agent
+              ? null
+              : undefined
         ok = await requestHarnessSwitch({
           sessionId,
           target,
           fence,
           agent,
-          options,
+          options: sessionFabric ? undefined : options,
           permissionMode,
+          modelFabric: sessionFabric,
           supportsV2,
+          supportsModelFabric,
           fallbackError
         })
       }
@@ -250,6 +274,7 @@ export function useNativeChatHarnessSwitch(args: {
       effectiveBot,
       canSetBotDefault,
       supportsV2,
+      supportsModelFabric,
       onSwitched,
       t
     ]
@@ -268,6 +293,9 @@ export function useNativeChatHarnessSwitch(args: {
       ...(worktreeId ? { worktreeId } : {}),
       isBotChat: effectiveBot !== null,
       canSetBotDefault,
+      supportsModelFabric,
+      effectiveModelFabric,
+      canRestoreBotFabricDefault,
       switchTo
     }
   }, [
@@ -279,6 +307,9 @@ export function useNativeChatHarnessSwitch(args: {
     worktreeId,
     effectiveBot,
     canSetBotDefault,
+    supportsModelFabric,
+    effectiveModelFabric,
+    canRestoreBotFabricDefault,
     switchTo
   ])
 }

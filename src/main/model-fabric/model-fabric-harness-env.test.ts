@@ -86,7 +86,7 @@ describe('model-fabric harness env isolation, eligibility & compatibility', () =
     expect(mergedAgy.env.GEMINI_API_KEY).toBe('pmf_tok_2')
   })
 
-  it('rejects native-only CLIs (incl. unverified pi/dsh) and unsupported v0.1.0 cross-protocol bridges', () => {
+  it('rejects native-only CLIs (incl. unverified pi/dsh) and allows full 4x4 managed cross-protocol bridges', () => {
     for (const agent of ['cursor', 'copilot', 'pi', 'opencode', 'dsh'] as const) {
       expect(() =>
         buildHarnessModelFabricEnv({
@@ -99,15 +99,23 @@ describe('model-fabric harness env isolation, eligibility & compatibility', () =
       ).toThrow(/native-only/i)
     }
 
-    expect(() =>
-      buildHarnessModelFabricEnv({
-        agent: 'codex',
-        upstreamProtocol: 'anthropic-messages',
+    for (const [agent, upstreamProtocol] of [
+      ['codex', 'anthropic-messages'],
+      ['codex', 'gemini'],
+      ['claude', 'openai-responses'],
+      ['claude', 'gemini'],
+      ['antigravity', 'openai-responses'],
+      ['antigravity', 'anthropic-messages']
+    ] as const) {
+      const built = buildHarnessModelFabricEnv({
+        agent,
+        upstreamProtocol,
         gatewayBaseUrl: 'http://127.0.0.1:1',
         token: 't',
         onRejected: noop
       })
-    ).toThrow(/v0\.1\.1/i)
+      expect(built.env.PELAGO_MODEL_FABRIC_MANAGED).toBe('1')
+    }
   })
 
   it('skips Model Fabric inheritance for subruns, failover cross-agent records, and explicit model overrides', () => {

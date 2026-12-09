@@ -175,7 +175,7 @@ export function redactStringSnapshotSecrets(value: string): string {
 }
 
 const STRICT_IDENTIFIER_PATH =
-  /(?:^departments\[\d+\]\.(?:deptId|parentDeptId)$|^eventRules\[\d+\]\.(?:id|eventTypes\[\d+\]|routes\[\d+\]\.id|routes\[\d+\]\.action\.(?:eventType|emitResultEventType))$|^modelFabricProviders\[\d+\]\.(?:id|baseUrl)$|^(?:companyModelPolicy|departments\[\d+\]\.modelPolicy)\.(?:tierChains|specialtyChains)\.[^.[]+\[\d+\]\.providerId$)/
+  /(?:^departments\[\d+\]\.(?:deptId|parentDeptId)$|^eventRules\[\d+\]\.(?:id|eventTypes\[\d+\]|routes\[\d+\]\.id|routes\[\d+\]\.action\.(?:eventType|emitResultEventType))$|^modelFabricProviders\[\d+\]\.(?:id|baseUrl)$|^modelFabricRouteGroups\[\d+\]\.(?:id|targets\[\d+\]\.providerId)$|^(?:companyModelPolicy|departments\[\d+\]\.modelPolicy)\.(?:tierChains|specialtyChains)\.[^.[]+\[\d+\]\.providerId$)/
 
 const MAX_LEN_RULES: readonly [RegExp, number][] = [
   [/^orgTerminology\.chiefShortLabel$/, 12],
@@ -190,7 +190,7 @@ const MAX_LEN_RULES: readonly [RegExp, number][] = [
   [/^(?:orgTerminology\.companyName|departments\[\d+\]\.name)$/, 48],
   [/\.effort$/, 64],
   [
-    /^(?:eventRules\[\d+\]\.routes\[\d+\]\.action\.(?:cardId|seriesName)|modelFabricProviders\[\d+\]\.(?:label|models\[\d+\]\.displayName))$/,
+    /^(?:eventRules\[\d+\]\.routes\[\d+\]\.action\.(?:cardId|seriesName)|modelFabricProviders\[\d+\]\.(?:label|models\[\d+\]\.displayName)|modelFabricRouteGroups\[\d+\]\.label)$/,
     80
   ],
   [
@@ -200,7 +200,7 @@ const MAX_LEN_RULES: readonly [RegExp, number][] = [
   [/^eventRules\[\d+\]\.routes\[\d+\]\.action\.titleTemplate$/, 160],
   [/^eventRules\[\d+\]\.routes\[\d+\]\.action\.(?:subtitleTemplate|subjectTemplate)$/, 240],
   [
-    /^(?:modelCatalogOverrides\[\d+\]\.pattern|modelFabricProviders\[\d+\]\.models\[\d+\]\.id)$/,
+    /^(?:modelCatalogOverrides\[\d+\]\.pattern|modelFabricProviders\[\d+\]\.models\[\d+\]\.id|modelFabricRouteGroups\[\d+\]\.targets\[\d+\]\.modelId)$/,
     256
   ],
   [/^eventRules\[\d+\]\.(?:description|routes\[\d+\]\.action\.cwd)$/, 500],

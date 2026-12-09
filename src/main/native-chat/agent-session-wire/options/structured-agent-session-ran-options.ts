@@ -8,10 +8,14 @@ import type {
   StructuredAgentSessionHostSession,
   StructuredAgentSessionProviderChild
 } from '../host/structured-agent-session-host-types'
+import { isSessionModelFabricManaged } from '../../../model-fabric/model-fabric-runtime-service'
 import { structuredAgentSessionOptionOverridesRefusal } from './structured-agent-session-option-intent'
 
 type RanOptionsContext = {
-  deps: Pick<StructuredAgentSessionHostDeps, 'store' | 'logger' | 'agents' | 'modelCatalog'>
+  deps: Pick<
+    StructuredAgentSessionHostDeps,
+    'store' | 'logger' | 'agents' | 'modelCatalog' | 'isSessionModelFabricEnabled'
+  >
   sessions: ReadonlyMap<string, StructuredAgentSessionHostSession>
   now: () => number
 }
@@ -173,7 +177,12 @@ export async function recordStructuredAgentSessionRanOptions(
   const newerModel = checkpoint && reported !== checkpoint.reported ? reported?.model : undefined
   const model = executed ? (executed.model ?? newerModel) : message?.model
   childRuns.set(child, { ...childRuns.get(child), owed: executed && !model ? handed : undefined })
-  if (!model) {
+  if (
+    !model ||
+    record.modelFabric ||
+    isSessionModelFabricManaged(sessionId) ||
+    context.deps.isSessionModelFabricEnabled?.(record) === true
+  ) {
     return
   }
   // Prefer dispatch proof, else the message's effort; its tier or Fast may not have run.

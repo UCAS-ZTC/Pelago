@@ -9,7 +9,7 @@
 
   <p>
     <a href="https://github.com/UCAS-ZTC/Pelago/releases/latest">
-      <img src="https://img.shields.io/badge/Download-v0.0.9-0b766c?style=for-the-badge" alt="Download Pelago v0.0.9" />
+      <img src="https://img.shields.io/badge/Download-v0.1.1-0b766c?style=for-the-badge" alt="Download Pelago v0.1.1" />
     </a>
     <a href="https://github.com/stablyai/orca/releases/tag/v1.4.290">
       <img src="https://img.shields.io/badge/Built%20on-Orca%20v1.4.290-334155?style=for-the-badge" alt="Built on Orca v1.4.290" />
@@ -25,6 +25,8 @@
     &nbsp;&nbsp;·&nbsp;&nbsp;
     <a href="#实机界面一览v009">实机界面</a>
     &nbsp;&nbsp;·&nbsp;&nbsp;
+    <a href="#model-fabric-v2">Model Fabric v2</a>
+    &nbsp;&nbsp;·&nbsp;&nbsp;
     <a href="#模型是员工的工具不是墙">模型无关员工</a>
     &nbsp;&nbsp;·&nbsp;&nbsp;
     <a href="#像经营公司一样管理-ai">公司组织架构</a>
@@ -33,7 +35,7 @@
     &nbsp;&nbsp;·&nbsp;&nbsp;
     <a href="#3-分钟上手">快速开始</a>
     &nbsp;&nbsp;·&nbsp;&nbsp;
-    <a href="#路线图road-to-v010">v0.1.0 路线图</a>
+    <a href="#路线图roadmap">路线图</a>
   </p>
 </div>
 
@@ -52,7 +54,7 @@
 
 | 你的日常痛点                   | 在 Pelago 里如何发生                                                                  |
 | ------------------------------ | ------------------------------------------------------------------------------------- |
-| **一换模型就丢记录，成本失控** | **23 种模型来源原地无损切换**，对话不断层；员工写汇报用便宜档，写核心代码自动切前沿档 |
+| **一换模型就丢记录，成本失控** | **23 种模型来源原地无损切换** + **Model Fabric v2**（自带 URL/Key、4×4 协议互转与 `Cheapest` 路由组） |
 | **下级静默停止，反复催问**     | **零 Token 事件驱动监管**：忘汇报自动收割、出错秒级冒泡、批量任务做完一次汇总         |
 | **Bot 太多管不过来**           | **可视化金字塔架构图 + 部门/小组频道**：一键套用 AI 公司蓝图，支持 3 模式防漏侧栏     |
 | **重复配工具、配记忆**         | **团队共享大脑**：新建员工自动继承宿主 MCP、Google 服务、全局规范、团队记忆与技能池   |
@@ -76,6 +78,18 @@
 - **像真人一样按任务自主选模**：同一个员工同时面对「向上汇报」和「重构核心代码」时，可用便宜档起草汇报，用前沿档攻克难题；还能拉起**不打断主对话缓存的并行隔离子任务**，并在遭遇 429 或配额耗尽时**自动跨源故障切换**。
 - **你来定义「什么是贵模型、什么是便宜模型」**：内置默认分级与专长启发式，同时开放主人专属的 **模型分级与路由面板**——自定义 _便宜 / 均衡 / 前沿 / 排除_、8 类专长标签、订阅配额权重、API 单价与本地免费规则（如 `ollama/*`）。所有规则严格仅限主人修改，搭配**公司 → 部门 → 员工**三层软硬预算护栏，触达硬上限自动锁至便宜档。
 - **旧对话一键找回**：早期因换源被拆开的旧聊天，右键即可将脱敏上下文无缝并入主聊天。
+
+<a id="model-fabric-v2"></a>
+
+### Model Fabric v2（`v0.1.0` – `v0.1.1`）：自有密钥池、四协议全矩阵互转与智能路由
+
+> 纯 TypeScript、零新增外部依赖、仅内置官方合规协议、零全局 dotfile 修改、零服务端外链抓取。
+
+- **加密自有端点、14 套预设与只读本地 Magpie**：在 **「共享大脑 → 模型路由」** 直接填写任意合规 API URL 与多条密钥（系统钥匙串静态加密、崩溃安全备份恢复、DNS 固定直连 + FakeIP 感知 SSRF 防护），内置 14 套主流预设及 **只读本地 Magpie（`127.0.0.1:3425`）** 一键探测与 `/v1/models` 扫描（自动识别 `group/*` 路由组）。
+- **按需回环网关 & 全 4×4 SSE 流式互转**：待机零端口占用，仅在托管会话启动时按需监听 `127.0.0.1:0`（4 道安全锁 + 按 `spawnToken` / `runtimeFence` 确定性吊销）；通过星型规范 IR 实现 **`Anthropic Messages ↔ OpenAI Chat ↔ OpenAI Responses ↔ Gemini`** 双向全矩阵互转，解锁 `Claude`、`Codex`、`Antigravity` 与四大官方协议的任意组合。
+- **官方限流头解析 & SQLite `5m / 1h` 缓存亲和**：防 ReDoS 解析 `Retry-After`、Anthropic 配对 / `unified 5h/7d` 与 OpenAI Go 时长头；复用 `pelago-model-ledger.sqlite` 的 `pelago_cache_affinity` 表持久化绑定会话/前缀哈希（不存任何提示词明文），Anthropic `1h` 临时缓存精确按 `2×` 输入计费（`5m` 为 `1.25×`）。
+- **多密钥调度与跨供应商路由组（`Cheapest`）**：支持 **`Order`（顺序） / `Rotate`（轮询） / `Smart`（限流余量 + EWMA TTFB + 并发 + 衰减错误率） / `Pace`（余量平滑 + 至多 1 次 `<= 5s` 可取消等待）**；支持无密钥跨供应商 **路由组（`pelago-group`）** 与 **`Cheapest`（最省成本）** 策略（本地计 `$0`、计入热缓存折扣、首字节前跨供应商自动故障转移），并完整纳入 `.pelago.json` 零密钥快照。
+- **全场景内联切换器**：不仅支持新建员工 / 员工设置 / 组织检查器的模型优先双轴选择，更内置于 **普通工作区对话、员工主对话输入框切换弹窗与工作区 `+` 新建标签菜单** 的专属 **「Model Fabric / 自定义模型」** 分区；普通工作区会话不带 `botId`，绝不污染公司 FinOps 账本。`pi` / `opencode` / `opencode2` / `dsh` 当前诚实标注为 **仅原生**。
 
 ---
 
@@ -127,7 +141,7 @@
 
 - **入职即上手的「共享大脑」**：宿主已配好的 MCP 服务器与 Google 服务（Gmail / 日历 / Drive）默认自动继承（单员工可按需静音）；全局规范 `SOUL.md`、团队记忆 `MEMORY.md`（首次初始化支持中/繁/英三语种子）与共享技能池一处更新，全员热生效；采用顶栏 5 标签与去框双栏知识库布局。
 - **一眼看懂的实时交互卡片 & 零 Token 运营节律**：内置 6 类纯 SVG 交互图表（折线、面积、柱状、堆叠柱、饼图、环形图）、KPI 趋势卡与可排序数据表，支持 **已置顶 / 常规双分区** 与 **拖拽 / `Alt+↑/↓` 自定义排序**。新增 **零 Token 24h 晨报 / 7d 周报生成器** 与 **仅创始人 FinOps 降本 ROI 洞察**（严格区分实测 USD、估算 USD 与订阅配额权重，安全收紧档位封顶）。配合 **可视化规则流卡片（`触发器 → 条件 → 动作`）**、粘性实时事件时间线与 **本地 Webhook**，训练脚本或本地 CI 一行 `curl` 就能实时刷新看板。
-- **Executive Atelier 极简壳层 & 完整三语本地化**：单层 `44px` 顶栏与浮岛圆角舞台、可折叠 `256px` 分组花名册 / `64px` 头像轨、几何 Monogram 徽章、**4 维度可配置 12 家模型额度 Dock**（圆角胶囊 / 悬浮磨砂 / 经典紧凑）、5 组零重复设置（支持可折叠高级选项），以及 **`2,517 条`** 100% 键位与占位符对齐的简/繁中文词条（与 **`1,189 条`** 英文品牌覆盖）。
+- **Executive Atelier 极简壳层 & 完整三语本地化**：单层 `44px` 顶栏与浮岛圆角舞台、可折叠 `256px` 分组花名册 / `64px` 头像轨、几何 Monogram 徽章、**4 维度可配置 12 家模型额度 Dock**（圆角胶囊 / 悬浮磨砂 / 经典紧凑）、5 组零重复设置（支持可折叠高级选项），以及 **`2,738 条`** 100% 键位与占位符对齐的简/繁中文词条（与 **`1,410 条`** 英文品牌覆盖）。
 - **原生继承强大底座**：完整保留多 Agent 会话、Git Worktree 工程模式、文件夹工作区、项目空态最近工作区快捷卡、远端 SSH 主机，以及通过 **LAN / Tailscale** 或可选中继连接的 E2EE v2 移动端远程掌控能力。
 
 ---
@@ -195,8 +209,8 @@ Pelago 采用清晰的五层解耦设计：上层是贴合人类直觉的 **公�
 
 ### Windows 直接安装（推荐）
 
-1. 前往 [**GitHub Releases**](https://github.com/UCAS-ZTC/Pelago/releases/latest) 下载最新 `Pelago-0.0.9-windows-setup.exe`。
-2. 双击安装启动 **Pelago v0.0.9**（原位覆盖升级，既有本地数据、工作区与 AI 员工记忆自动保留）。
+1. 前往 [**GitHub Releases**](https://github.com/UCAS-ZTC/Pelago/releases/latest) 下载最新 `Pelago-0.1.1-windows-setup.exe`。
+2. 双击安装启动 **Pelago v0.1.1**（原位覆盖升级，既有本地数据、工作区、加密密钥库与 AI 员工记忆自动保留）。
 3. 后续版本可在应用内 **「设置 → 通用 → Pelago 版本与更新」** 一键检测升级。
 
 ### 从源码运行（Windows / macOS / Linux）
@@ -214,11 +228,11 @@ pnpm dev
 
 <br />
 
-<a id="路线图road-to-v010"></a>
+<a id="路线图roadmap"></a>
 
-## 路线图（Road to `v0.1.0`）
+## 路线图（Roadmap）
 
-Pelago 采用双层版本体系（每 **10** 个小版本自动进位一次次版本号：`v0.0.1` → … → `v0.0.9` → `v0.1.0`）。在迈向 `v0.1.0` 的过程中，Pelago 正从「功能完整的 AI 公司层」演进为**视觉、交互与品牌全面独立的 AI Company OS**：
+Pelago 采用双层版本体系（每 **10** 个小版本自动进位一次次版本号：`v0.0.1` → … → `v0.0.9` → `v0.1.0`）。在完成 `v0.0.x` 公司 OS 基础建设后，`v0.1.x` 系列聚焦 **自带密钥与多协议 Model Fabric、零 CLI 内置智能体与轻量化远程控制桥**：
 
 - [x] **`v0.0.1` — 治理与监管底座**：层级组织（Mode A/B/C）、零 Token 确定性监管、共享大脑、Live SVG 卡片、事件引擎与本地 Webhook
 - [x] **`v0.0.2` — 4 域极简重构**：总控 / 团队 / 工程 / 扩展收口、7 组设置、简洁 / 专业 / 禅三态、3 步向导与 7 套玩法
@@ -228,8 +242,10 @@ Pelago 采用双层版本体系（每 **10** 个小版本自动进位一次次�
 - [x] **[`v0.0.6`](docs/releases/v0.0.6.md) — Company Desk 壳层与零假数据**：统一 `240px` 公司花名册与单层 `44px` 顶栏、可选 3 档 12 家模型额度状态条、L0 创始人名原地编辑、全量去假数据与 `Pelago Setup` 带版本号安装器
 - [x] **[`v0.0.7`](docs/releases/v0.0.7.md) — Executive Atelier 浮岛工位与额度 Dock**：浮岛圆角舞台与单标签栏隐藏、`256px / 64px` 折叠花名册与几何 Monogram 徽章、员工工位与三标签档案抽屉、部门作战室频道（War Room）与 4 维度可配置底部模型额度 Dock
 - [x] **[`v0.0.8`](docs/releases/v0.0.8.md) — 内部子页全面换骨**：简报顶栏筛选浮层、组织架构单顶栏与右侧三标签治理栏、共享大脑顶栏 5 标签与双栏知识库、自动化可视化规则流卡片与粘性时间线、5 语义分组设置与可折叠高级选项、手机端协同浮岛美化及本地脱敏 GitHub Issue 崩溃上报
-- [x] **[`v0.0.9`](docs/releases/v0.0.9.md) — 公司运营节律、脱敏快照与批次 C 收口（当前）**：零 Token 24h 晨报 / 7d 周报生成器、简报卡片置顶分区与自定义排序、仅创始人 FinOps 降本 ROI 洞察、蓝图可选起步员工岗位与三语共享种子、`.pelago.json` 脱敏公司快照导出/导入、批次 C 弹窗/暗色对比/最近工作区快捷卡、`2,517` 条三语收尾，以及 [`v0.1.0` 账号与云服务解耦技术审计](docs/pelago-v0.1.0-account-audit.md)
-- [ ] **`v0.1.0` — 独立身份与账号路线落地**：基于 [账号解耦审计报告](docs/pelago-v0.1.0-account-audit.md) 拍板并实施纯无账号本地模式或自建轻量中继/账号服务、独立安装包与平滑迁移、CLI 命令兼容与移动端协同演进
+- [x] **[`v0.0.9`](docs/releases/v0.0.9.md) — 公司运营节律、脱敏快照与批次 C 收口**：零 Token 24h 晨报 / 7d 周报生成器、简报卡片置顶分区与自定义排序、仅创始人 FinOps 降本 ROI 洞察、蓝图可选起步员工岗位与三语共享种子、`.pelago.json` 脱敏公司快照导出/导入、批次 C 弹窗/暗色对比/最近工作区快捷卡与 [`v0.1.0` 账号与云服务解耦技术审计](docs/pelago-v0.1.0-account-audit.md)
+- [x] **[`v0.1.0`](docs/releases/v0.1.0.md) — Model Fabric v1**：纯 TypeScript 加密 BYOK 端点与多密钥池、14 套预设、一等公民只读本地 Magpie 互联、按需 `127.0.0.1:0` 四锁回环网关、Anthropic ↔ OpenAI Chat 双向 IR、模型优先双轴员工选择器、实测 Token 账本 + CNY→USD 换算器与零密钥供应商快照
+- [x] **[`v0.1.1`](docs/releases/v0.1.1.md) — Model Fabric v2（当前）**：四协议全 4×4 星型规范 IR 与 SSE 流式互转（解锁 `Claude / Codex / Antigravity` 任意组合）、官方限流头解析、SQLite WAL `5m / 1h` 缓存亲和与 `2×` Anthropic 1h 计费、`Order / Rotate / Smart / Pace` 调度、跨供应商 **路由组（含 `Cheapest`）**、以及普通工作区与员工主对话内联切换器及新建标签菜单
+- [ ] **`v0.1.2` — 内置零 CLI HTTP 智能体与深度路由**：内置轻量合规 HTTP Agent（不依赖外部 CLI 即可直连 Model Fabric 与路由组），结合 IM 轻量化远程控制桥（飞书 / 企业微信 / Telegram / WhatsApp）持续推进独立协同体验
 
 ---
 
@@ -311,5 +327,5 @@ orca event webhook status
 ## 致谢与协议
 
 - **上游致谢**：Pelago 基于开源项目 [**Orca (`stablyai/orca`)**](https://github.com/stablyai/orca) `v1.4.290` 构建，由衷感谢 Orca 团队打造了出色的多 Agent 基础设施。
-- **更多文档**：[v0.0.9 发布说明（docs/releases/v0.0.9.md）](docs/releases/v0.0.9.md) · [v0.1.0 账号解耦审计（docs/pelago-v0.1.0-account-audit.md）](docs/pelago-v0.1.0-account-audit.md) · [架构与设计总览（docs/PELAGO.md）](docs/PELAGO.md) · [维护与发版指南（ZTC-MAINTENANCE.md）](ZTC-MAINTENANCE.md)
+- **更多文档**：[v0.1.1 发布说明（docs/releases/v0.1.1.md）](docs/releases/v0.1.1.md) · [v0.1.0 发布说明（docs/releases/v0.1.0.md）](docs/releases/v0.1.0.md) · [v0.0.9 发布说明（docs/releases/v0.0.9.md）](docs/releases/v0.0.9.md) · [架构与设计总览（docs/PELAGO.md）](docs/PELAGO.md) · [维护与发版指南（ZTC-MAINTENANCE.md）](ZTC-MAINTENANCE.md)
 - **开源协议**：本项目遵循 [MIT License](LICENSE)。

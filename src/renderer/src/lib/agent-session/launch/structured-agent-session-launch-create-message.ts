@@ -70,11 +70,20 @@ export function prepareStructuredLaunchCreateMessage(
     intent.beforeCreate = () =>
       beforeCreate?.() !== false && issueStructuredLaunchPromptForCreate(intent.sessionId)
   }
-  const { options: requested, selection } = structuredLaunchCreateOptions(state)
-  const options =
+  const { options: requested, selection: rawSelection } = structuredLaunchCreateOptions(state)
+  const rawOptions =
     requested && state.selection.explicit && !optionsMode
       ? structuredLaunchCompatibleOptions(intent.agent, requested)
       : requested
+  const stripModel = (map: Readonly<Record<string, string>> | undefined) => {
+    if (!map || !intent.params.modelFabric || !('model' in map)) {
+      return map
+    }
+    const { model: _dropModel, ...rest } = map
+    return Object.keys(rest).length > 0 ? rest : undefined
+  }
+  const options = stripModel(rawOptions)
+  const selection = stripModel(rawSelection)
   const params = {
     ...intent.params,
     ...(firstMessage

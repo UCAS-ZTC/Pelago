@@ -48,6 +48,7 @@ import {
   type AgentSessionAccountHome
 } from '../../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
 import { assertReservedTabUnheld } from '../records/agent-session-tab-table'
+import { isOptionalModelFabricSelection } from '../../../../shared/model-fabric/model-fabric-identifiers'
 
 export type AgentSessionReserveRequest = {
   forkedFrom?: AgentSessionRecord['forkedFrom']
@@ -63,6 +64,8 @@ export type AgentSessionReserveRequest = {
   launchEnv?: AgentSessionLaunchEnv
   /** Initial provider options persisted before the first process is acquired. */
   options?: Readonly<Record<string, string>>
+  /** Initial session-scoped Model Fabric route override (`null` = explicit native opt-out). */
+  modelFabric?: AgentSessionRecord['modelFabric']
   /** Saved catalog rows those options are admitted against; transient, never written. */
   models?: AgentSessionAdmissionModels
   /** Reserved tab ids are checked before spawn and claimed only when the tab publishes. */
@@ -154,6 +157,9 @@ export function validateAgentSessionReservationInput(request: AgentSessionReserv
   }
   if (request.options && !isAgentSessionOptions(request.options)) {
     throw new Error('agent_session_options_invalid')
+  }
+  if (!isOptionalModelFabricSelection(request.modelFabric)) {
+    throw new Error('agent_session_model_fabric_invalid')
   }
 }
 

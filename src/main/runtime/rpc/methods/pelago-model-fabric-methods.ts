@@ -2,6 +2,7 @@
 import {
   PelagoModelFabricAddKeyParams,
   PelagoModelFabricDeleteProviderParams,
+  PelagoModelFabricDeleteRouteGroupParams,
   PelagoModelFabricDetectLocalMagpieParams,
   PelagoModelFabricListParams,
   PelagoModelFabricProbeProviderParams,
@@ -11,7 +12,8 @@ import {
   PelagoModelFabricStatusParams,
   PelagoModelFabricSyncModelsParams,
   PelagoModelFabricUpdateKeyParams,
-  PelagoModelFabricUpsertProviderParams
+  PelagoModelFabricUpsertProviderParams,
+  PelagoModelFabricUpsertRouteGroupParams
 } from '../../../../shared/model-fabric/model-fabric-rpc-params'
 import type { ModelFabricProvider } from '../../../../shared/model-fabric/model-fabric-schemas'
 import {
@@ -83,7 +85,7 @@ export const PELAGO_MODEL_FABRIC_METHODS = [
         svc.store.listProviders().catch(mapStoreError),
         svc.status(bots).catch(mapStoreError)
       ])
-      return { providers: snapshot.providers, status }
+      return { providers: snapshot.providers, routeGroups: snapshot.routeGroups, status }
     }
   }),
 
@@ -110,6 +112,7 @@ export const PELAGO_MODEL_FABRIC_METHODS = [
         svc.revokeProvider(provider.id)
       } else {
         svc.gateway.clearProviderCooldowns(provider.id)
+        svc.gateway.invalidateProviderAffinity(provider.id)
       }
       return { provider }
     }
@@ -122,8 +125,15 @@ export const PELAGO_MODEL_FABRIC_METHODS = [
     handler: async (params, context) => {
       requireModelFabricOwner(context)
       const svc = getHostModelFabricService()
+      const before = await svc.store.listProviders().catch(() => null)
+      const affectedGroupIds = (before?.routeGroups ?? [])
+        .filter((g) => g.targets.some((t) => t.providerId === params.providerId))
+        .map((g) => g.id)
       const deleted = await svc.store.deleteProvider(params.providerId).catch(mapStoreError)
       svc.revokeProvider(params.providerId)
+      for (const gid of affectedGroupIds) {
+        svc.revokeRouteGroup(gid)
+      }
       return { deleted }
     }
   }),
@@ -153,13 +163,17 @@ export const PELAGO_MODEL_FABRIC_METHODS = [
     params: PelagoModelFabricUpdateKeyParams,
     handler: async (params, context) => {
       requireModelFabricOwner(context)
-      const provider = await getHostModelFabricService()
-        .store.updateProviderKey(params.providerId, params.keyId, {
+      const svc = getHostModelFabricService()
+      const provider = await svc.store
+        .updateProviderKey(params.providerId, params.keyId, {
           label: params.label,
           secret: params.secret,
           enabled: params.enabled
         })
         .catch(mapStoreError)
+      if (params.enabled === false || params.secret !== undefined) {
+        svc.gateway.invalidateKeyAffinity(params.providerId, params.keyId)
+      }
       await revokeIfNoActiveKeys(provider)
       return { provider }
     }
@@ -184,9 +198,11 @@ export const PELAGO_MODEL_FABRIC_METHODS = [
     params: PelagoModelFabricRemoveKeyParams,
     handler: async (params, context) => {
       requireModelFabricOwner(context)
-      const provider = await getHostModelFabricService()
-        .store.removeProviderKey(params.providerId, params.keyId)
+      const svc = getHostModelFabricService()
+      const provider = await svc.store
+        .removeProviderKey(params.providerId, params.keyId)
         .catch(mapStoreError)
+      svc.gateway.invalidateKeyAffinity(params.providerId, params.keyId)
       await revokeIfNoActiveKeys(provider)
       return { provider }
     }
@@ -248,6 +264,36 @@ export const PELAGO_MODEL_FABRIC_METHODS = [
     handler: async (params, context) => {
       requireModelFabricOwner(context)
       return runLocalMagpieDetection(params).catch(mapStoreError)
+    }
+  }),
+
+  defineMethod({
+    name: 'pelago.modelFabric.upsertRouteGroup',
+    permission: 'accounts-admin',
+    params: PelagoModelFabricUpsertRouteGroupParams,
+    handler: async (params, context) => {
+      requireModelFabricOwner(context)
+      const svc = getHostModelFabricService()
+      const routeGroup = await svc.store.upsertRouteGroup(params).catch(mapStoreError)
+      if (!routeGroup.enabled) {
+        svc.revokeRouteGroup(routeGroup.id)
+      } else {
+        svc.gateway.invalidateRouteGroupAffinity(routeGroup.id)
+      }
+      return { routeGroup }
+    }
+  }),
+
+  defineMethod({
+    name: 'pelago.modelFabric.deleteRouteGroup',
+    permission: 'accounts-admin',
+    params: PelagoModelFabricDeleteRouteGroupParams,
+    handler: async (params, context) => {
+      requireModelFabricOwner(context)
+      const svc = getHostModelFabricService()
+      const deleted = await svc.store.deleteRouteGroup(params.groupId).catch(mapStoreError)
+      svc.revokeRouteGroup(params.groupId)
+      return { deleted }
     }
   })
 ] as const

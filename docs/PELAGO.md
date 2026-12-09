@@ -1,7 +1,7 @@
 # Pelago
 
 > **层级多 Bot 协同 · 零 Token 事件驱动监管 · 团队共享大脑 · Hark 风格实时交互卡片 · 零门槛中文指挥中心**  
-> **公开版本：`v0.0.5`** · **上游基线：`Orca v1.4.290`**（Built openly on top of [`stablyai/orca`](https://github.com/stablyai/orca), MIT License）
+> **公开版本：`v0.1.1`** · **上游基线：`Orca v1.4.290`**（Built openly on top of [`stablyai/orca`](https://github.com/stablyai/orca), MIT License）
 
 ---
 
@@ -54,6 +54,9 @@
 
 ### 5. 零门槛易用性与全中文体验
 
+- **Model Fabric v2：四协议全矩阵互转、智能限流路由与全场景内联切换（`v0.1.1`）**：以纯 TypeScript、零新增依赖构建 `Anthropic Messages ↔ OpenAI Chat ↔ OpenAI Responses ↔ Gemini` 4×4 星型规范 IR 与流式 SSE 桥（解锁 `Claude` / `Codex` / `Antigravity` 全协议组合）；内置防 ReDoS 官方限流响应头解析、SQLite WAL `pelago_cache_affinity` 表持久化 `5m / 1h` 提示词缓存亲和（`prefix` 仅存 24 位 SHA-256 哈希，Anthropic `1h` 临时缓存按 `2×` 计费）、`Order / Rotate / Smart / Pace`（至多 1 次 `<= 5s` 可取消等待）多密钥调度与跨供应商无密钥 **路由组（`pelago-group`，含 `Cheapest` 最省成本）**；通过 `AgentSessionRecord.modelFabric` 三态字段与 `agent-session.model-fabric.v1` 能力位，在普通工作区对话、员工主对话输入框切换弹窗与工作区 `+` 新建标签菜单中提供专属 **「Model Fabric / 自定义模型」** 折叠分区（工作区会话不带 `botId`，零 FinOps 账本污染）。详见 [v0.1.1 发布说明](releases/v0.1.1.md)。
+- **Model Fabric v1：加密 BYOK 密钥池、按需回环网关与只读 Magpie（`v0.1.0`）**：在「共享大脑 → 模型路由」内置 14 套主流预设与崩溃安全加密多密钥库（FakeIP 感知 SSRF 防护 + DNS 固定直连）、一等公民本地只读 Magpie 探测（`127.0.0.1:3425` `/v1/models` 扫描与 `group/*` 徽章）、待机零端口占用的四锁 `127.0.0.1:0` 回环网关、模型优先双轴员工选择器、实测未缓存 Token 与 `cache_creation_tokens` 账本 + CNY→USD 换算器，以及 `.pelago.json` 零密钥供应商元数据快照。详见 [v0.1.0 发布说明](releases/v0.1.0.md)。
+- **Company Desk 壳层、Executive Atelier 与运营节律（`v0.0.6` – `v0.0.9`）**：单层 `44px` 顶栏与浮岛圆角舞台、`256px / 64px` 可折叠花名册与几何 Monogram 徽章、4 维度 12 家模型额度 Dock、部门作战室频道（War Room）、可视化规则流卡片、5 语义分组设置、零 Token 24h 晨报 / 7d 周报、简报置顶分区与自定义排序、仅创始人 FinOps 降本 ROI 建议、蓝图可选起步岗位与三语共享种子、以及脱敏 `.pelago.json` 公司快照导入导出。详见 [v0.0.9 发布说明](releases/v0.0.9.md)。
 - **独立品牌视觉、Nebula Aura 主题包与自适应布局（`v0.0.5`）**：全新 **Fleet Sails（舰队三帆）** 全套桌面/托盘图标与 Hero 横幅；**Archipelago** 暖纸白 / 深海岩板 + 深青标志主题（`--ztc-chart-1..5` 动态继承插件主题）；内置 MIT 协议 **Nebula Aura Theme**（`v0.0.9`，`Light` / `Dark` / `Violet` / `Midnight` 全 4 套应用 + TextMate 语法 + ANSI 终端配色，全项 WCAG AA/AAA）；简/繁/英三语品牌覆盖（`1,618` 简繁对齐键 + `96` 条英文覆盖）；12 列 `@container` 自适应满幅 Bento 首页（8+4 首屏、实时 KPI 瓷砖、伴生组织脉搏与 7 日 FinOps 卡片、无留白智能跨列卡片网格）；定高 `ResizeObserver` `Auto-Fit` 金字塔画布与 `@container/team-pane` 三列底部 Ops Dock；统一 **4 步 AI 公司初始化向导**（主题 / 模型 / 蓝图与称谓 / 启动），彻底消除双引导弹窗冲突并自动和解升级用户旧引导状态。
 - **模型无关员工与 FinOps 成本治理（`v0.0.4`）**：全 23 类 Agent 无损跨源就地切换（`providerHandlePool` LRU-4、Tier 1 Delta Resume、Tier 3 脱敏滚动语义检查点与 12s 超时降级、`launchByAgent` 与旧历史上下文抢救）、逐条消息模型归属徽章与可展开切换详情 Popover、三档作用域内联切换器、共享中心「模型分级与路由」主人专属注册表（便宜/均衡/前沿/排除、8 类专长、订阅权重/API/本地免费、防 ReDoS 通配符）、`orca bot model` 自主按任务选模与并行隔离子任务、429/配额自动跨源故障切换、独立 SQLite WAL 账本与纯 SVG FinOps / 预算硬锁看板。
 - **公司金字塔组织架构与部门/小组协作（`v0.0.3`）**：一级 `Department` / `GroupMeta` 实体、可视化金字塔架构图（拖拽编组、缩放平移、纵排分支、右侧属性 Inspector）、4 套内置称谓体系（默认务实大厂风 `创始人 → 总裁助理 → Leader → 成员` + 全字段自定义）、3 模式团队侧栏（`部门 | 总助 | 全部` + 防漏「需你关注」条）、部门满 2 人自动同步频道与专项小组一键转正、部门级 `MEMORY.md` 快捷中心、3 套一键 AI 公司蓝图及纯 SVG 部门交付效率态势卡。

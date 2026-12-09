@@ -103,7 +103,9 @@ export async function settleStructuredAgentSessionLateDispatch(
               await enrichHarnessSwitchDividerWithPayload(session.journal, {
                 handoff: record.providerHandoff,
                 toProvider: record.provider,
-                toModel: record.options?.model,
+                toModel: record.modelFabric
+                  ? `${record.modelFabric.providerId}/${record.modelFabric.modelId}`
+                  : record.options?.model,
                 payload: cachedPayload,
                 fence: record.lease.runtimeFence
               }).catch(() => undefined)

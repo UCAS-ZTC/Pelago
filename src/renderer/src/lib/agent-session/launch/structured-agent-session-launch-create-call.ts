@@ -3,6 +3,8 @@ import {
   AGENT_SESSION_SEND_SELECTION_RUNTIME_CAPABILITY,
   AGENT_SESSION_SEND_SKILLS_RUNTIME_CAPABILITY
 } from '../../../../../shared/agent-session/lifecycle/operations/agent-session-create-capabilities'
+import { AGENT_SESSION_MODEL_FABRIC_CAPABILITY } from '../../../../../shared/agent-session/capabilities/agent-session-runtime-capabilities'
+import { translate } from '@/i18n/i18n'
 import { hasRuntimeRpcErrorCode } from '../../../../../shared/remote-runtime/rpc/runtime-rpc-error-code'
 import {
   isAgentSessionCreateAdmissionRefusal,
@@ -158,6 +160,23 @@ export async function launchStructuredAgentSession(
     onHostSeed?.(hostSeed)
   }
   await requireHostPermission(intent)
+  if (
+    intent.params.modelFabric &&
+    intent.target.kind !== 'local' &&
+    !(await structuredAgentSessionHostSupports(
+      intent.target,
+      AGENT_SESSION_MODEL_FABRIC_CAPABILITY
+    ).catch(() => false))
+  ) {
+    abandonStructuredAgentSessionLaunchIntent(intent)
+    throw new StructuredAgentSessionCreateRefusalError(
+      translate(
+        'pelago.modelFabric.inline.remoteUnsupported',
+        'This remote host needs Pelago v0.1.1 or newer for per-chat Model Fabric routing.'
+      ),
+      'structured_agent_session_unsupported'
+    )
+  }
   if (!intent.createPrepared) {
     let supported = false
     let takesExplicitOptions = false

@@ -197,8 +197,9 @@ export async function resolveBackgroundTaskBot(
     ) {
       return bot
     }
+    const { modelFabric: _clearedFabric, ...botWithoutFabric } = bot
     return {
-      ...bot,
+      ...botWithoutFabric,
       agent: decision.agent,
       launch: nextLaunch,
       permissionMode: nextPermission

@@ -9,14 +9,21 @@ import type {
 } from '../../../../shared/agent-session/lifecycle/provider-switch/agent-session-provider-switch'
 import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-record'
 import type { StructuredAgentId } from '../../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
-import {
-  attachParamsForRecord,
-  resettleOpenStructuredAgentSessionConversation
-} from '../host/structured-agent-session-conversation-open'
+import type { ModelFabricSelectionRef } from '../../../../shared/model-fabric/model-fabric-identifiers'
+import { resettleOpenStructuredAgentSessionConversation } from '../host/structured-agent-session-conversation-open'
 import type { StructuredAgentSessionHostSession } from '../host/structured-agent-session-host-types'
+import { revokeHostModelFabricSessionFence } from '../../../model-fabric/model-fabric-runtime-service'
 import {
+  formatSwitchModelLabel,
+  isRecordModelFabricActive,
+  resolveSwitchModelFabricFlags,
+  syncSessionParamsFence
+} from './structured-agent-session-model-fabric-switch'
+import {
+  commitPendingSameProviderSwitch,
   hostSupportsTargetAgent,
   sessionOwesWorkForProviderSwitch,
+  tryEvictSessionChild,
   type ProviderSwitchHostContext
 } from './structured-agent-session-provider-switch-readiness'
 export {
@@ -46,6 +53,8 @@ type CommitTarget = {
   routingSource?: PelagoRoutingSource
   routingReason?: string
   tier?: PelagoRoutingTier
+  modelFabric?: ModelFabricSelectionRef | null
+  outgoingModelFabricActive?: boolean
 }
 
 export async function commitProviderSwitchOnRecord(
@@ -64,12 +73,19 @@ export async function commitProviderSwitchOnRecord(
     ? record.providerHandoff
     : undefined
   const fromProvider = previousHandoff?.fromProvider ?? record.provider
-  const fromModel = previousHandoff ? previousHandoff.fromModel : record.options?.model
-  const restorePrevious = canRestorePreviousProviderHandleChain(
+  const fromModel = previousHandoff
+    ? previousHandoff.fromModel
+    : formatSwitchModelLabel(record.modelFabric, record.options)
+  const { outgoingFabricActive, incomingFabricActive } = resolveSwitchModelFabricFlags(
+    context.deps,
+    sessionId,
     record,
-    target.provider,
-    target.accountHome
+    target
   )
+  const restorePrevious =
+    !outgoingFabricActive &&
+    !incomingFabricActive &&
+    canRestorePreviousProviderHandleChain(record, target.provider, target.accountHome)
   const hadDividerId = previousHandoff?.dividerItemId
   const dividerItemId =
     hasHistory && fromProvider !== target.provider
@@ -105,6 +121,9 @@ export async function commitProviderSwitchOnRecord(
       provider: target.provider,
       accountHome: target.accountHome,
       options: target.options,
+      modelFabric: target.modelFabric,
+      ...(outgoingFabricActive ? { outgoingModelFabricActive: true } : {}),
+      ...(incomingFabricActive ? { incomingModelFabricActive: true } : {}),
       permissionMode: target.permissionMode,
       handoff: baseHandoff,
       ...(restorePrevious
@@ -117,13 +136,8 @@ export async function commitProviderSwitchOnRecord(
       now
     }
   })
-  const conversation = context.deps.store.getConversation(sessionId)
-  if (conversation) {
-    session.params = attachParamsForRecord(conversation, {
-      clientOperationId: session.params.envelope.clientOperationId,
-      expectedRuntimeFence: updated.lease.runtimeFence
-    })
-  }
+  revokeHostModelFabricSessionFence(sessionId, record.lease.runtimeFence)
+  syncSessionParamsFence(context.deps.store, session, sessionId, updated.lease.runtimeFence)
   let publishedJournal = heldQueuedTurns
   if (hasHistory && dividerItemId) {
     await appendHarnessSwitchDivider(session.journal, {
@@ -131,7 +145,7 @@ export async function commitProviderSwitchOnRecord(
       fromProvider,
       fromModel,
       toProvider: target.provider,
-      toModel: target.options?.model,
+      toModel: formatSwitchModelLabel(target.modelFabric, target.options),
       ...routing,
       handoffMode: updated.providerHandoff?.mode,
       fence: updated.lease.runtimeFence
@@ -196,8 +210,9 @@ export async function commitPendingStructuredAgentSessionProviderSwitch(
   if (await sessionOwesWorkForProviderSwitch(context, sessionId, session)) {
     return false
   }
-  if (session.child) {
-    await context.stopAgent(sessionId, { cause: 'evict', resting: true })
+  const preEvictFabric = isRecordModelFabricActive(context.deps, sessionId, record)
+  if (session.child && !(await tryEvictSessionChild(context, sessionId))) {
+    return false
   }
   const latest = context.deps.store.getRecord(sessionId)
   const pending = latest?.pendingProviderSwitch
@@ -213,28 +228,27 @@ export async function commitPendingStructuredAgentSessionProviderSwitch(
   ) {
     return false
   }
-  if (pending.provider === latest.provider && pending.replaceOptions) {
-    const cleared = await context.deps.store.updateRecord(sessionId, {
-      kind: 'clear-pending-provider-switch',
-      now: context.now()
-    })
-    await context.deps.store.updateRecord(sessionId, {
-      kind: 'options',
-      args: {
-        sessionId,
-        fence: cleared.lease.runtimeFence,
-        options: pending.options ?? {},
-        now: context.now()
-      }
-    })
-    context.publishWorkChanged(sessionId)
-    context.publishStatus?.(sessionId)
-    return true
+  if (
+    pending.provider === latest.provider &&
+    (pending.replaceOptions || pending.modelFabric !== undefined)
+  ) {
+    await commitPendingSameProviderSwitch(
+      context,
+      sessionId,
+      session,
+      latest,
+      pending,
+      preEvictFabric
+    )
+    // Same-provider switches do not hold queued turns, so let delivery continue immediately.
+    return false
   }
   await commitProviderSwitchOnRecord(context, sessionId, session, latest, {
     provider: pending.provider,
     accountHome: pending.accountHome,
     options: pending.options,
+    modelFabric: pending.modelFabric,
+    ...(preEvictFabric ? { outgoingModelFabricActive: true } : {}),
     permissionMode: pending.permissionMode,
     resumePooledHandle: pending.resumePooledHandle,
     routingSource: pending.routingSource,

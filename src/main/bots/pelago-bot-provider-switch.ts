@@ -39,6 +39,9 @@ export type SwitchBotSessionOptions = {
   replaceOptions?: boolean
   forceRestart?: boolean
   preserveModelFabric?: boolean
+  /** Explicit override (`null` = opt out to native, `'preserve'` = retain `record.modelFabric`, absent = clear to inherit). */
+  modelFabric?: { providerId: string; modelId: string } | null | 'preserve'
+  outgoingModelFabricActive?: boolean
   callerKey?: string
 }
 
@@ -102,12 +105,15 @@ export async function switchBotSessionProviderInPlace(
     if (!record) {
       return { ok: false, error: 'session_not_found' }
     }
+    const nextFabric = input.modelFabric === 'preserve' ? record.modelFabric : input.modelFabric
+    const fabricField = nextFabric !== undefined ? { modelFabric: nextFabric } : {}
     const fields: Record<string, unknown> = {
       agent: input.targetAgent,
       ...(Object.keys(options).length > 0 ? { options } : {}),
       ...(explicitPermission ? { permissionMode: explicitPermission } : {}),
       resumePooledHandle,
       replaceOptions,
+      ...fabricField,
       ...(input.forceRestart ? { forceRestart: true } : {}),
       ...(input.routingSource ? { routingSource: input.routingSource } : {}),
       ...(safeReason ? { routingReason: safeReason } : {}),
@@ -132,6 +138,8 @@ export async function switchBotSessionProviderInPlace(
         ...(explicitPermission ? { permissionMode: explicitPermission } : {}),
         resumePooledHandle,
         replaceOptions,
+        ...fabricField,
+        ...(input.outgoingModelFabricActive ? { outgoingModelFabricActive: true } : {}),
         ...(input.forceRestart ? { forceRestart: true } : {}),
         ...(input.routingSource ? { routingSource: input.routingSource } : {}),
         ...(safeReason ? { routingReason: safeReason } : {}),
@@ -169,16 +177,10 @@ export async function switchBotSessionProviderInPlace(
 function collectBotGroupMemberSessionIds(runtime: OrcaRuntimeService, botId: string): string[] {
   const sessionIds = new Set<string>()
   for (const group of runtimeBotGroups(runtime).store.list()) {
-    for (const member of group.members) {
+    const allMembers = [...group.members, ...(group.threads ?? []).flatMap((t) => t.members)]
+    for (const member of allMembers) {
       if (member.botId === botId) {
         sessionIds.add(member.sessionId)
-      }
-    }
-    for (const thread of group.threads ?? []) {
-      for (const member of thread.members) {
-        if (member.botId === botId) {
-          sessionIds.add(member.sessionId)
-        }
       }
     }
   }
@@ -198,6 +200,8 @@ export async function syncBotActiveSessionsAfterModelUpdate(
     preservePermissionMode?: boolean
     syncGroups?: boolean
     forceRestart?: boolean
+    preserveHomeModelFabric?: boolean
+    outgoingModelFabricActive?: boolean
   } = {}
 ): Promise<BotSessionSyncSummary> {
   return runKeyedSerializedOperation(syncQueues, botSnapshot.id, async () => {
@@ -220,6 +224,8 @@ export async function syncBotActiveSessionsAfterModelUpdate(
         preservePermissionMode,
         replaceOptions: true,
         preserveModelFabric: true,
+        ...(options.preserveHomeModelFabric ? { modelFabric: 'preserve' as const } : {}),
+        ...(options.outgoingModelFabricActive ? { outgoingModelFabricActive: true } : {}),
         ...(options.forceRestart ? { forceRestart: true } : {})
       }).catch((error: unknown) => ({
         ok: false as const,
@@ -250,6 +256,7 @@ export async function syncBotActiveSessionsAfterModelUpdate(
           preservePermissionMode,
           replaceOptions: true,
           preserveModelFabric: true,
+          modelFabric: 'preserve',
           ...(options.forceRestart ? { forceRestart: true } : {})
         }).catch((error: unknown) => ({
           ok: false as const,
@@ -300,6 +307,8 @@ export async function syncBotAfterOwnerModelUpdate(
     routingSource: 'user',
     preservePermissionMode: true,
     syncGroups: true,
+    ...(!flags.modelFabric && !flags.agent ? { preserveHomeModelFabric: true } : {}),
+    ...(previous?.modelFabric ? { outgoingModelFabricActive: true } : {}),
     ...(modelFabricChanged ? { forceRestart: true } : {})
   }).catch((error: unknown) => {
     console.warn('[bots] lossless session sync after update failed:', error)

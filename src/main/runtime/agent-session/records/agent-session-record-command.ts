@@ -47,8 +47,10 @@ import {
   clearAgentSessionPendingProviderSwitch,
   clearAgentSessionProviderHandoff,
   commitAgentSessionProviderSwitch,
+  commitAgentSessionSameProviderSwitch,
   stageAgentSessionPendingProviderSwitch,
-  type AgentSessionProviderSwitchCommit
+  type AgentSessionProviderSwitchCommit,
+  type AgentSessionSameProviderSwitchCommit
 } from './agent-session-record-provider-switch'
 import type { AgentSessionPendingProviderSwitch } from '../../../../shared/agent-session/lifecycle/provider-switch/agent-session-provider-switch'
 
@@ -105,6 +107,7 @@ export type AgentSessionRecordCommand =
   | { kind: 'stage-provider-switch'; pending: AgentSessionPendingProviderSwitch; now: number }
   | { kind: 'clear-pending-provider-switch'; now: number }
   | { kind: 'commit-provider-switch'; commit: AgentSessionProviderSwitchCommit }
+  | { kind: 'commit-same-provider-switch'; commit: AgentSessionSameProviderSwitchCommit }
   | { kind: 'clear-provider-handoff'; now: number; expectedSwitchFence?: number | null }
 
 export type AgentSessionRecordCommandResult<C extends AgentSessionRecordCommand> = C extends {
@@ -238,6 +241,9 @@ export function applyAgentSessionRecordCommand(
       break
     case 'commit-provider-switch':
       next = commitAgentSessionProviderSwitch(record, command.commit)
+      break
+    case 'commit-same-provider-switch':
+      next = commitAgentSessionSameProviderSwitch(record, command.commit)
       break
     case 'clear-provider-handoff':
       next =

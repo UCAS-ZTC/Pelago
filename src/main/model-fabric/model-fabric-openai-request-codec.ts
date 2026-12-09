@@ -1,12 +1,14 @@
-// OpenAI Chat Completions request <-> canonical IR codec.
+// OpenAI Chat Completions request parser (and re-exported encoder) <-> canonical IR.
 import {
   isJsonRecord,
   isNonNegativeInt,
-  normalizeIrTurnPairs,
+  parseBase64DataUri,
+  parseReasoningEffort,
   type ModelFabricIrImagePart,
   type ModelFabricIrMessage,
   type ModelFabricIrPart,
   type ModelFabricIrRequest,
+  type ModelFabricIrResponseFormat,
   type ModelFabricIrTool,
   type ModelFabricIrToolChoice
 } from './model-fabric-ir-types'
@@ -15,7 +17,7 @@ import {
   parseOpenAiAssistantParts
 } from './model-fabric-openai-response-codec'
 
-const DATA_URI_RE = /^data:([^;,]+);base64,([A-Za-z0-9+/=\s]+)$/i
+export { encodeIrToOpenAiChatRequest } from './model-fabric-openai-request-encoder'
 
 function parseImageUrlPart(raw: unknown): ModelFabricIrImagePart | null {
   const obj = isJsonRecord(raw) ? raw : null
@@ -24,14 +26,9 @@ function parseImageUrlPart(raw: unknown): ModelFabricIrImagePart | null {
     return null
   }
   const detail = typeof obj?.detail === 'string' ? obj.detail : undefined
-  const match = DATA_URI_RE.exec(url)
-  return match
-    ? {
-        kind: 'image',
-        mediaType: match[1]!,
-        data: match[2]!.replace(/\s+/g, ''),
-        ...(detail ? { detail } : {})
-      }
+  const parsed = parseBase64DataUri(url)
+  return parsed
+    ? { kind: 'image', ...parsed, ...(detail ? { detail } : {}) }
     : { kind: 'image', mediaType: 'image/*', url, ...(detail ? { detail } : {}) }
 }
 
@@ -120,6 +117,7 @@ export function parseOpenAiChatRequestToIr(body: Record<string, unknown>): Model
       }
       tools.push({
         name,
+        kind: 'function',
         ...(typeof item.function.description === 'string'
           ? { description: item.function.description }
           : {}),
@@ -140,6 +138,20 @@ export function parseOpenAiChatRequestToIr(body: Record<string, unknown>): Model
       : Array.isArray(body.stop)
         ? body.stop.filter((s): s is string => typeof s === 'string')
         : undefined
+  const reasoningEffort = parseReasoningEffort(body.reasoning_effort)
+  const rawFmt = isJsonRecord(body.response_format) ? body.response_format : null
+  const jsFmt = rawFmt && isJsonRecord(rawFmt.json_schema) ? rawFmt.json_schema : null
+  const responseFormat: ModelFabricIrResponseFormat | undefined =
+    rawFmt?.type === 'json_object' || rawFmt?.type === 'text'
+      ? { kind: rawFmt.type }
+      : rawFmt?.type === 'json_schema' && jsFmt && isJsonRecord(jsFmt.schema)
+        ? {
+            kind: 'json_schema',
+            ...(typeof jsFmt.name === 'string' ? { name: jsFmt.name } : {}),
+            schema: jsFmt.schema,
+            ...(typeof jsFmt.strict === 'boolean' ? { strict: jsFmt.strict } : {})
+          }
+        : undefined
   return {
     model: typeof body.model === 'string' ? body.model : '',
     system,
@@ -151,124 +163,12 @@ export function parseOpenAiChatRequestToIr(body: Record<string, unknown>): Model
       ? { temperature: body.temperature }
       : {}),
     ...(typeof body.top_p === 'number' && Number.isFinite(body.top_p) ? { topP: body.top_p } : {}),
+    ...(typeof body.parallel_tool_calls === 'boolean'
+      ? { parallelToolCalls: body.parallel_tool_calls }
+      : {}),
     ...(stopSequences && stopSequences.length > 0 ? { stopSequences } : {}),
+    ...(reasoningEffort ? { reasoningEffort } : {}),
+    ...(responseFormat ? { responseFormat } : {}),
     stream: body.stream === true
   }
-}
-
-function encodeImagePart(img: ModelFabricIrImagePart): Record<string, unknown> | null {
-  const url = img.data !== undefined ? `data:${img.mediaType};base64,${img.data}` : img.url
-  return url
-    ? { type: 'image_url', image_url: { url, ...(img.detail ? { detail: img.detail } : {}) } }
-    : null
-}
-
-export function encodeIrToOpenAiChatRequest(
-  ir: ModelFabricIrRequest,
-  targetModel: string
-): Record<string, unknown> {
-  const messages: Record<string, unknown>[] = []
-  if (ir.system.length > 0) {
-    messages.push({ role: 'system', content: ir.system.join('\n\n') })
-  }
-  for (const msg of normalizeIrTurnPairs(ir.messages)) {
-    if (msg.role === 'user') {
-      const trailing: Record<string, unknown>[] = []
-      for (const part of msg.parts) {
-        if (part.kind === 'tool_result') {
-          messages.push({
-            role: 'tool',
-            tool_call_id: part.callId,
-            content: part.isError ? `[error] ${part.text}` : part.text
-          })
-          for (const img of part.images ?? []) {
-            const encoded = encodeImagePart(img)
-            if (encoded) {
-              trailing.push(encoded)
-            }
-          }
-        } else if (part.kind === 'text') {
-          trailing.push({ type: 'text', text: part.text })
-        } else if (part.kind === 'image') {
-          const encoded = encodeImagePart(part)
-          if (encoded) {
-            trailing.push(encoded)
-          }
-        }
-      }
-      if (trailing.length > 0) {
-        const allText = trailing.every((p) => p.type === 'text')
-        messages.push({
-          role: 'user',
-          content: allText ? trailing.map((p) => String(p.text)).join('\n') : trailing
-        })
-      }
-    } else {
-      const texts: string[] = []
-      const thoughts: string[] = []
-      const toolCalls: Record<string, unknown>[] = []
-      for (const part of msg.parts) {
-        if (part.kind === 'text' && part.text) {
-          texts.push(part.text)
-        } else if (part.kind === 'thinking' && part.text && !part.sealed && !part.signedBy) {
-          thoughts.push(part.text)
-        } else if (part.kind === 'tool_call') {
-          toolCalls.push({
-            id: part.id,
-            type: 'function',
-            function: { name: part.name, arguments: part.argsJson || '{}' }
-          })
-        }
-      }
-      const entry: Record<string, unknown> = {
-        role: 'assistant',
-        content: texts.length > 0 ? texts.join('') : toolCalls.length > 0 ? null : ''
-      }
-      // DeepSeek R1 (`deepseek-reasoner`) requires `reasoning_content` on assistant tool-call turns.
-      if (toolCalls.length > 0 && thoughts.length > 0) {
-        entry.reasoning_content = thoughts.join('')
-      }
-      if (toolCalls.length > 0) {
-        entry.tool_calls = toolCalls
-      }
-      messages.push(entry)
-    }
-  }
-  const out: Record<string, unknown> = {
-    model: targetModel || ir.model,
-    messages,
-    stream: ir.stream,
-    ...(ir.stream ? { stream_options: { include_usage: true } } : {})
-  }
-  if (ir.maxTokens !== undefined && ir.maxTokens > 0) {
-    out.max_tokens = ir.maxTokens
-  }
-  if (ir.temperature !== undefined) {
-    out.temperature = ir.temperature
-  }
-  if (ir.topP !== undefined) {
-    out.top_p = ir.topP
-  }
-  if (ir.stopSequences && ir.stopSequences.length > 0) {
-    out.stop = ir.stopSequences
-  }
-  if (ir.tools.length > 0) {
-    out.tools = ir.tools.map((tool) => ({
-      type: 'function',
-      function: {
-        name: tool.name,
-        ...(tool.description ? { description: tool.description } : {}),
-        parameters: tool.inputSchema
-      }
-    }))
-  }
-  if (ir.toolChoice) {
-    out.tool_choice =
-      ir.toolChoice.kind === 'any'
-        ? 'required'
-        : ir.toolChoice.kind === 'tool'
-          ? { type: 'function', function: { name: ir.toolChoice.name } }
-          : ir.toolChoice.kind
-  }
-  return out
 }

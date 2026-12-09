@@ -22,11 +22,21 @@ import {
   upsertPooledProviderHandle
 } from '../../../../shared/agent-session/lifecycle/provider-switch/pelago-provider-handle-pool'
 import { withoutAgentSessionInstructionsKey } from './agent-session-instructions-receipt'
+import type { ModelFabricSelectionRef } from '../../../../shared/model-fabric/model-fabric-identifiers'
+export {
+  commitAgentSessionSameProviderSwitch,
+  type AgentSessionSameProviderSwitchCommit
+} from './agent-session-record-same-provider-switch'
 
 export type AgentSessionProviderSwitchCommit = {
   provider: StructuredAgentId
   accountHome: AgentSessionAccountHome
   options?: Record<string, string>
+  modelFabric?: ModelFabricSelectionRef | null
+  /** True when outgoing session ran via inherited `bot.modelFabric` (blocks native handle pooling/restore). */
+  outgoingModelFabricActive?: boolean
+  /** True when incoming target inherits `bot.modelFabric` (blocks native handle restore). */
+  incomingModelFabricActive?: boolean
   permissionMode?: string
   handoff?: AgentSessionProviderHandoff
   /** Restore the original provider's native handle chain when switching back before sending. */
@@ -121,11 +131,17 @@ export function commitAgentSessionProviderSwitch(
     acquiredAccount: _acquiredAccount,
     launchArgs: _launchArgs,
     options: _previousOptions,
+    modelFabric: _previousModelFabric,
     permissionMode: _previousPermissionMode,
     ...kept
   } = withoutAgentSessionInstructionsKey(record)
   const cleanOptions =
     commit.options && Object.keys(commit.options).length > 0 ? { ...commit.options } : undefined
+  const modelFabricField =
+    commit.modelFabric === undefined ? {} : { modelFabric: commit.modelFabric }
+  const outgoingFabric = Boolean(record.modelFabric) || Boolean(commit.outgoingModelFabricActive)
+  const allowHandleReuse =
+    !outgoingFabric && !commit.modelFabric && !commit.incomingModelFabricActive
   const switchedAtField = commit.switchedAtPosition
     ? { providerSwitchedAt: commit.switchedAtPosition }
     : record.providerSwitchedAt
@@ -147,7 +163,10 @@ export function commitAgentSessionProviderSwitch(
         ? commit.switchedAtPosition
         : undefined
   const poolWithOutgoing =
-    record.provider !== commit.provider && record.providerHandleChain.length > 0 && outgoingSyncedAt
+    !outgoingFabric &&
+    record.provider !== commit.provider &&
+    record.providerHandleChain.length > 0 &&
+    outgoingSyncedAt
       ? upsertPooledProviderHandle(intactPool, {
           provider: record.provider,
           accountHome: record.accountHome,
@@ -164,6 +183,7 @@ export function commitAgentSessionProviderSwitch(
     pool.length > 0 ? { providerHandlePool: pool } : {}
 
   if (
+    allowHandleReuse &&
     commit.restorePrevious &&
     previousHandoff &&
     canRestorePreviousProviderHandleChain(record, commit.provider, commit.accountHome)
@@ -184,11 +204,12 @@ export function commitAgentSessionProviderSwitch(
       ...(restoredBoundary ? { providerContextBoundary: restoredBoundary } : {}),
       lease: nextLease,
       ...(cleanOptions ? { options: cleanOptions } : {}),
+      ...modelFabricField,
       ...(commit.permissionMode ? { permissionMode: commit.permissionMode } : {}),
       updatedAt: commit.now
     }
   }
-  if (commit.restorePooledHandle && commit.switchedAtPosition) {
+  if (allowHandleReuse && commit.restorePooledHandle && commit.switchedAtPosition) {
     const pooled = takeMatchingPooledProviderHandle(poolWithOutgoing, {
       provider: commit.provider,
       accountHome: commit.accountHome,
@@ -224,6 +245,7 @@ export function commitAgentSessionProviderSwitch(
           : {}),
         lease: nextLease,
         ...(cleanOptions ? { options: cleanOptions } : {}),
+        ...modelFabricField,
         ...(commit.permissionMode ? { permissionMode: commit.permissionMode } : {}),
         ...(deltaHandoff ? { providerHandoff: deltaHandoff } : {}),
         updatedAt: commit.now
@@ -248,6 +270,7 @@ export function commitAgentSessionProviderSwitch(
     providerContextBoundary: nextBoundary,
     lease: nextLease,
     ...(cleanOptions ? { options: cleanOptions } : {}),
+    ...modelFabricField,
     ...(commit.permissionMode ? { permissionMode: commit.permissionMode } : {}),
     ...(commit.handoff ? { providerHandoff: commit.handoff } : {}),
     updatedAt: commit.now

@@ -90,7 +90,6 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
     useNativeChatSessionSwapState(props.sessionId, controller.epoch, controller.contextClear.clears)
   const historyPhase = structuredChatHistoryPhase(provisionalLaunch, controller.status)
   const hostOutage = useNativeChatHostOutage(props.target)
-  const hostNotice = useNativeChatHostOutageNotice(hostOutage)
   const session = useStructuredChatLiveSession(
     controller,
     historyPhase,
@@ -98,11 +97,11 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
     activeAgent,
     hostOutage === null
   )
+  const hostNotice = useNativeChatHostOutageNotice(hostOutage)
   const agentLabel = structuredAgentLabel(activeAgent)
   const hostSendGate = useNativeChatHostSendGate(props.target, activeAgent, hostOutage)
   const hostHeld = hostSendGate.sendBlockedReason !== null
   const submits = useSubmitReveal(controller, provisionalLaunch.retry, hostHeld, focusComposer)
-  const workerApprovalParty = nativeChatWorkerApprovalParty(activeProps)
   const promptResponse = useStructuredPromptResponseHold(submits.respond)
   const needsFailureFacts =
     submits.queuedMessages.cards.some((card) => card.state === 'returned') ||
@@ -153,15 +152,19 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
   const subagents = useStructuredNativeChatSubagents({ ...activeProps, paneKey, controller })
   const composerShown =
     (prompt === null || promptsUnanswerable) && readFailure?.final !== true && !botServerDown
-  // An owned prompt keeps its card; otherwise a missing program leaves the composer disabled.
   const sessionActive = hostExecution.phase === 'ready' || controller.turnId !== null
-  const installLayout = viewState.kind === 'empty' ? 'hero' : 'strip'
-  const install = useNativeChatInstallSlot(activeProps, agentLabel, installLayout, sessionActive)
+  const install = useNativeChatInstallSlot(
+    activeProps,
+    agentLabel,
+    viewState.kind === 'empty' ? 'hero' : 'strip',
+    sessionActive
+  )
+  const { isVisible, isFocusedGroup } = props
   const surface = useNativeChatSurface({
     tabId: props.tabId,
     sessionId: props.sessionId,
-    isVisible: props.isVisible,
-    isFocusedGroup: props.isFocusedGroup,
+    isVisible,
+    isFocusedGroup,
     composerRef,
     questionAnswerInputRef,
     transcriptRef: submits.messageListRef,
@@ -177,6 +180,8 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
     sessionId: props.sessionId,
     target: props.target,
     activeAgent,
+    activeModel: hostExecution.model,
+    activeModelFabric: hostExecution.modelFabric,
     pendingSwitch: hostExecution.pendingSwitch,
     fence: controller.fence,
     worktreeId: ownerWorktreeId ?? undefined,
@@ -294,7 +299,7 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
                       <NativeChatOrcaStopContext.Provider value={continuation.view}>
                         <NativeChatHostSetupContext.Provider value={setup}>
                           <NativeChatWorkerApprovalTimeline
-                            party={workerApprovalParty}
+                            party={nativeChatWorkerApprovalParty(activeProps)}
                             target={props.target}
                           >
                             {(timedRows) => (
@@ -311,8 +316,6 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
                                 journalHostWork={controller.hostWork}
                                 subagentRoster={controller.subagentRoster}
                                 railOutline={controller.railOutline}
-                                isVisible={props.isVisible}
-                                isWorking={controller.isWorking}
                                 expandSignal={false}
                                 workingStartedAt={controller.workingStartedAt}
                                 settledTurns={controller.settledTurns}
@@ -323,6 +326,8 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
                                 runtimeContext={imageRuntimeContext}
                                 deliveryNotices={deliveryNotices}
                                 {...{ turnBot, botHome: bot.kickoff, timedRows }}
+                                isVisible={props.isVisible}
+                                isWorking={controller.isWorking}
                                 workerChip={<NativeChatWorkerChipSlot />}
                               />
                             )}
@@ -381,13 +386,8 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
               />
               <NativeChatStructuredDockFooter
                 pane={activeProps}
-                paneKey={paneKey}
-                composerRef={composerRef}
-                composerShown={composerShown}
-                botServerDown={botServerDown}
-                hostOutage={hostOutage}
-                install={install}
-                agentLabel={agentLabel}
+                {...{ paneKey, composerRef, composerShown, botServerDown, hostOutage }}
+                {...{ install, agentLabel, transport, notices }}
                 setupFailedInCard={viewState.kind === 'ready' && bot.setupFailed}
                 composerStopControls={bot.stopControls.composer}
                 steerHead={
@@ -395,8 +395,6 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
                     ? undefined
                     : submits.queuedMessages.steerHead
                 }
-                transport={transport}
-                notices={notices}
                 messages={session.messages}
               />
             </NativeChatUsageLimitActionsProvider>

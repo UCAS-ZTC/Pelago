@@ -169,8 +169,11 @@ export async function ensureCommittedProviderSwitchDivider(
   await appendHarnessSwitchDivider(journal, {
     dividerItemId: handoff.dividerItemId,
     fromProvider: handoff.fromProvider,
+    ...(handoff.fromModel ? { fromModel: handoff.fromModel } : {}),
     toProvider: record.provider,
-    toModel: record.options?.model,
+    toModel: record.modelFabric
+      ? `${record.modelFabric.providerId}/${record.modelFabric.modelId}`
+      : record.options?.model,
     routingSource: handoff.routingSource,
     routingReason: handoff.routingReason,
     tier: handoff.tier,

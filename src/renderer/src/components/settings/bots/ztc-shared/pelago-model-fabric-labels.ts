@@ -6,11 +6,19 @@ import {
   MODEL_FABRIC_PROTOCOLS
 } from '../../../../../../shared/model-fabric/model-fabric-identifiers'
 import type { ModelFabricPreset } from '../../../../../../shared/model-fabric/model-fabric-presets'
-import type {
-  ModelFabricAuthMode,
-  ModelFabricLearnedAuthMode,
-  ModelFabricProtocol,
-  ModelFabricProvider
+import {
+  MODEL_FABRIC_CACHE_AFFINITY_MODES,
+  MODEL_FABRIC_KEY_STRATEGIES,
+  MODEL_FABRIC_ROUTE_STRATEGIES,
+  isReservedRouteGroupProviderId,
+  resolveDefaultCacheAffinity,
+  type ModelFabricAuthMode,
+  type ModelFabricCacheAffinityMode,
+  type ModelFabricKeyStrategy,
+  type ModelFabricLearnedAuthMode,
+  type ModelFabricProtocol,
+  type ModelFabricProvider,
+  type ModelFabricRouteStrategy
 } from '../../../../../../shared/model-fabric/model-fabric-schemas'
 import type { SecretAtRestProtection } from '../../../../../../shared/secure-storage/secret-at-rest-protection'
 
@@ -34,6 +42,102 @@ export function parseModelFabricProtocol(value: string): ModelFabricProtocol | u
 
 export function parseModelFabricAuthMode(value: string): ModelFabricAuthMode | undefined {
   return MODEL_FABRIC_AUTH_MODES.find((item) => item === value)
+}
+
+export function parseModelFabricKeyStrategy(value: string): ModelFabricKeyStrategy | undefined {
+  return MODEL_FABRIC_KEY_STRATEGIES.find((item) => item === value)
+}
+
+export function parseModelFabricRouteStrategy(value: string): ModelFabricRouteStrategy | undefined {
+  return MODEL_FABRIC_ROUTE_STRATEGIES.find((item) => item === value)
+}
+
+export function parseModelFabricCacheAffinity(
+  value: string
+): ModelFabricCacheAffinityMode | 'auto' | undefined {
+  if (value === 'auto') {
+    return 'auto'
+  }
+  return MODEL_FABRIC_CACHE_AFFINITY_MODES.find((item) => item === value)
+}
+
+export function modelFabricKeyStrategyLabel(
+  t: Translate,
+  strategy: ModelFabricKeyStrategy
+): string {
+  switch (strategy) {
+    case 'order':
+      return t('pelago.modelFabric.strategy.order', 'Order')
+    case 'rotate':
+      return t('pelago.modelFabric.strategy.rotate', 'Rotate')
+    case 'smart':
+      return t('pelago.modelFabric.strategy.smart', 'Smart')
+    case 'pace':
+      return t('pelago.modelFabric.strategy.pace', 'Pace')
+  }
+}
+
+export function modelFabricRouteStrategyLabel(
+  t: Translate,
+  strategy: ModelFabricRouteStrategy
+): string {
+  if (strategy === 'cheapest') {
+    return t('pelago.modelFabric.strategy.cheapest', 'Cheapest')
+  }
+  return modelFabricKeyStrategyLabel(t, strategy)
+}
+
+export function modelFabricKeyStrategyHint(t: Translate, strategy: ModelFabricKeyStrategy): string {
+  switch (strategy) {
+    case 'order':
+      return t(
+        'pelago.modelFabric.keys.failoverHint',
+        'Tried top-to-bottom. On 429/5xx before the first byte, the next enabled key takes over automatically.'
+      )
+    case 'rotate':
+      return t(
+        'pelago.modelFabric.keys.rotateHint',
+        'Round-robin across healthy keys while keeping active sessions sticky when cache affinity is on.'
+      )
+    case 'smart':
+      return t(
+        'pelago.modelFabric.keys.smartHint',
+        'Ranks healthy keys by rate-limit headroom, EWMA TTFB latency, in-flight load, and recent errors.'
+      )
+    case 'pace':
+      return t(
+        'pelago.modelFabric.keys.paceHint',
+        'Uses official rate-limit headers to spread load and waits up to 5s when all keys are near reset.'
+      )
+  }
+}
+
+export function modelFabricCacheAffinityLabel(
+  t: Translate,
+  mode: ModelFabricCacheAffinityMode | 'auto',
+  strategy: ModelFabricRouteStrategy = 'order'
+): string {
+  switch (mode) {
+    case 'auto': {
+      const def = resolveDefaultCacheAffinity(strategy)
+      const defLabel = modelFabricCacheAffinityLabel(t, def, strategy)
+      return t('pelago.modelFabric.affinity.auto', 'Auto ({{mode}})', { mode: defLabel })
+    }
+    case 'off':
+      return t('pelago.modelFabric.affinity.off', 'Off')
+    case 'session':
+      return t('pelago.modelFabric.affinity.session', 'Session (5m / 1h TTL)')
+    case 'prefix':
+      return t('pelago.modelFabric.affinity.prefix', 'Prompt prefix hash')
+  }
+}
+
+export function buildUniqueRouteGroupId(seed: string, existingIds: ReadonlySet<string>): string {
+  const base = buildUniqueProviderId(seed || 'group', existingIds)
+  if (!isReservedRouteGroupProviderId(base)) {
+    return base
+  }
+  return buildUniqueProviderId('route-group', existingIds)
 }
 
 export function modelFabricPresetLabel(t: Translate, preset: ModelFabricPreset): string {

@@ -1,5 +1,17 @@
 import React from 'react'
 import { DropdownMenuSeparator } from '@/components/ui/dropdown-menu'
+import { AGENT_SESSION_MODEL_FABRIC_CAPABILITY } from '../../../../../shared/agent-session/capabilities/agent-session-runtime-capabilities'
+import { useStructuredAgentSessionHostCapabilityState } from '@/runtime/native-chat/host-capabilities/structured-agent-session-host-capability'
+import { PelagoModelFabricInlineSection } from '../../native-chat/session/options/controls/PelagoModelFabricInlineSection'
+import { launchAgentInNewTabWithOutcome } from '@/lib/agent-session/launch/new-tab/launch-agent-in-new-tab'
+import { captureNativeChatComposerFocusIntent } from '@/components/native-chat/composer/focus/native-chat-composer-focus-intent'
+import { createNonSecureContextUuid } from '../../../../../shared/identifiers/non-secure-context-uuid'
+import {
+  resolveStructuredAgentSessionOwner,
+  structuredAgentSessionTargetForHost
+} from '@/runtime/native-chat/session-ownership/structured-agent-session-owner'
+import { isManagedModelFabricAgent } from '../../../../../shared/model-fabric/model-fabric-harness-capabilities'
+import { useAppStateValue } from '@/store/retained-views/app-state-view'
 import { ProjectedAgentMenuItems } from '../../agent/launch-menu/AgentMenuItems'
 import { OpenAgentSettingsMenuItem } from '../../agent/launch-menu/OpenAgentSettingsMenuItem'
 import { TabBarAgentPickerEntry } from '../create-entry/TabBarAgentPickerEntry'
@@ -141,6 +153,24 @@ const TabBarNewTabMenuBody = React.memo(function TabBarNewTabMenuBody({
     onOpenFileTab
   }
 
+  const ownerHostId = useAppStateValue((state) =>
+    resolveStructuredAgentSessionOwner(state, worktreeId)
+  )
+  const ownerTarget = structuredAgentSessionTargetForHost(ownerHostId)
+  const installedManagedAgents =
+    agentMenu.state === 'settled' && agentMenu.detection.detectedIds
+      ? agentMenu.detection.detectedIds.filter(isManagedModelFabricAgent)
+      : undefined
+  const remoteOwnerTarget = ownerTarget && ownerTarget.kind !== 'local' ? ownerTarget : null
+  const remoteFabricSupported =
+    useStructuredAgentSessionHostCapabilityState(
+      remoteOwnerTarget,
+      AGENT_SESSION_MODEL_FABRIC_CAPABILITY,
+      true
+    ) === 'supported'
+  const canUseModelFabric =
+    ownerTarget !== null && (ownerTarget.kind === 'local' || remoteFabricSupported)
+
   return (
     <>
       {!terminalOnly && onOpenEntry ? (
@@ -205,13 +235,34 @@ const TabBarNewTabMenuBody = React.memo(function TabBarNewTabMenuBody({
           {bot ? (
             <OpenAgentSettingsMenuItem variant="create" />
           ) : (
-            <ProjectedAgentMenuItems
-              model={agentMenu}
-              pickerInventory={agentPickerInventory}
-              onSelectPickerAgent={selectPickerAgent}
-              hidePickerSearch={!terminalOnly && Boolean(onOpenEntry)}
-              runLaunch={launchAgentRow}
-            />
+            <>
+              <ProjectedAgentMenuItems
+                model={agentMenu}
+                pickerInventory={agentPickerInventory}
+                onSelectPickerAgent={selectPickerAgent}
+                hidePickerSearch={!terminalOnly && Boolean(onOpenEntry)}
+                runLaunch={launchAgentRow}
+              />
+              {!terminalOnly && ownerTarget && canUseModelFabric ? (
+                <PelagoModelFabricInlineSection
+                  target={ownerTarget}
+                  supportsModelFabric={canUseModelFabric}
+                  installedAgents={installedManagedAgents}
+                  onSelect={(agent, selection) => {
+                    launchAgentInNewTabWithOutcome({
+                      requestId: createNonSecureContextUuid(),
+                      focusIntent: captureNativeChatComposerFocusIntent(),
+                      requestedSurface: 'chat',
+                      agent,
+                      modelFabric: selection,
+                      worktreeId,
+                      groupId: resolvedGroupId
+                    })
+                    setNewTabMenuOpen(false)
+                  }}
+                />
+              ) : null}
+            </>
           )}
         </>
       ) : null}
