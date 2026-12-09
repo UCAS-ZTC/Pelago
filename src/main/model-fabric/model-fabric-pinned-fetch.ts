@@ -10,7 +10,7 @@ import { assertUpstreamUrlAllowed } from './model-fabric-address-guard'
 
 export type UpstreamFetchInput = {
   url: string
-  method: 'GET' | 'POST'
+  method: 'GET' | 'POST' | 'PATCH'
   headers: Record<string, string>
   body?: Uint8Array
   signal?: AbortSignal
@@ -169,9 +169,35 @@ function sendPinnedNodeRequest(
         clearTimeout(connectTimer)
         input.signal?.removeEventListener('abort', onAbort)
         const webHeaders = incomingHeadersToWeb(res.headers)
-        const webBody = NULL_BODY_STATUSES.has(status)
-          ? (res.resume(), null)
-          : (Readable.toWeb(maybeDecompressResponse(res, webHeaders)) as ReadableStream<Uint8Array>)
+        if (NULL_BODY_STATUSES.has(status)) {
+          res.resume()
+          resolve(
+            new Response(null, {
+              status,
+              statusText: res.statusMessage ?? '',
+              headers: webHeaders
+            })
+          )
+          return
+        }
+        const bodyStream = maybeDecompressResponse(res, webHeaders)
+        const onBodyAbort = () => {
+          const err = abortReasonOf(input.signal!)
+          bodyStream.destroy(err)
+          res.destroy(err)
+          req.destroy(err)
+        }
+        if (input.signal) {
+          if (input.signal.aborted) {
+            onBodyAbort()
+          } else {
+            input.signal.addEventListener('abort', onBodyAbort, { once: true })
+            const detachBodyAbort = () => input.signal?.removeEventListener('abort', onBodyAbort)
+            bodyStream.once('close', detachBodyAbort)
+            res.once('close', detachBodyAbort)
+          }
+        }
+        const webBody = Readable.toWeb(bodyStream) as ReadableStream<Uint8Array>
         resolve(
           new Response(webBody, {
             status,
@@ -225,14 +251,36 @@ export function createGuardedUpstreamFetch(
       resolve: options.resolveDns
     })
     if (!checked.isLoopback && options.proxyFetch && shouldUseProxyEnv(checked.url)) {
-      const response = await options.proxyFetch(checked.url.toString(), {
-        method: input.method,
-        headers: input.headers,
-        body: input.body ? Buffer.from(input.body) : undefined,
-        redirect: 'manual',
-        signal: input.signal
-      })
-      if (response.status >= 300 && response.status < 400) {
+      const timeoutMs = input.connectTimeoutMs ?? DEFAULT_CONNECT_TIMEOUT_MS
+      const timeoutCtrl = new AbortController()
+      const timer = setTimeout(() => {
+        timeoutCtrl.abort(new Error(`Upstream connection timed out after ${timeoutMs}ms.`))
+      }, timeoutMs)
+      timer.unref?.()
+      const signal = input.signal
+        ? AbortSignal.any([input.signal, timeoutCtrl.signal])
+        : timeoutCtrl.signal
+      let response: Response
+      try {
+        response = await options.proxyFetch(checked.url.toString(), {
+          method: input.method,
+          headers: input.headers,
+          body: input.body ? Buffer.from(input.body) : undefined,
+          redirect: 'manual',
+          signal
+        })
+      } finally {
+        clearTimeout(timer)
+      }
+      if (input.signal?.aborted || timeoutCtrl.signal.aborted) {
+        await response.body?.cancel().catch(() => undefined)
+        throw abortReasonOf(input.signal?.aborted ? input.signal : timeoutCtrl.signal)
+      }
+      if (
+        response.type === 'opaqueredirect' ||
+        response.status === 0 ||
+        (response.status >= 300 && response.status < 400)
+      ) {
         await response.body?.cancel().catch(() => undefined)
         throw new Error(`Upstream redirect (${response.status}) blocked for security.`)
       }

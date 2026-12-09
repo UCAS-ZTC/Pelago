@@ -1,6 +1,9 @@
 import type { ReactNode } from 'react'
 import Svg, { Path } from 'react-native-svg'
-import type { ConnectorSource } from '../../../src/shared/connectors/external-conversation-link'
+import type {
+  ConnectorMessageSource,
+  ConnectorSource
+} from '../../../src/shared/connectors/external-conversation-link'
 import { useMobileColors } from '../theme/use-mobile-color-scheme'
 
 // Slack's mark in its four colours; joined, its one-colour mark.
@@ -42,6 +45,10 @@ export const SOURCE_ICON_VIEW_BOX: Record<ConnectorSource, number> = {
   discord: 20
 }
 
+function isSvgConnectorSource(source: ConnectorMessageSource): source is ConnectorSource {
+  return Object.hasOwn(SOURCE_PATHS, source)
+}
+
 /** `mask` and `children` (its defs) let a row cut a badge's gap out of the mark. */
 export function MobileConnectorSourceIcon({
   source,
@@ -49,12 +56,15 @@ export function MobileConnectorSourceIcon({
   mask,
   children
 }: {
-  source: ConnectorSource
+  source: ConnectorMessageSource
   size?: number
   mask?: string
   children?: ReactNode
 }) {
   const colors = useMobileColors()
+  if (!isSvgConnectorSource(source)) {
+    return null
+  }
   const side = SOURCE_ICON_VIEW_BOX[source]
   return (
     <Svg width={size} height={size} viewBox={`0 0 ${side} ${side}`} fill={colors.textSecondary}>

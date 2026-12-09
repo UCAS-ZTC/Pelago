@@ -37,6 +37,15 @@ export const STRUCTURED_CHILD_ENV_TO_DELETE: readonly string[] = [
   'ORCA_WORKSPACE_ID',
   'ORCA_TERMINAL_HANDLE',
   'ORCA_AGENT_LAUNCH_TOKEN',
+  'FEISHU_APP_SECRET',
+  'FEISHU_APP_ID',
+  'FEISHU_ENCRYPT_KEY',
+  'FEISHU_VERIFICATION_TOKEN',
+  'LARK_APP_SECRET',
+  'LARK_APP_ID',
+  'LARK_ENCRYPT_KEY',
+  'LARK_VERIFICATION_TOKEN',
+  'TELEGRAM_BOT_TOKEN',
   ORCA_SCRUB_SAFE_PANE_ENV,
   ORCA_SCRUB_SAFE_LAUNCH_ENV,
   ...AGENT_HOOK_RUNTIME_ENV_KEYS,
@@ -55,6 +64,28 @@ export type SealedStructuredSessionChild = {
   commandEnv: Record<string, string>
 }
 
+function collectDynamicImEnvKeys(env: Readonly<Record<string, string | undefined>>): string[] {
+  const out: string[] = []
+  for (const key of Object.keys(env)) {
+    const upper = key.toUpperCase()
+    if (upper.startsWith('PELAGO_IM_') || upper.startsWith('ORCA_IM_')) {
+      out.push(key)
+    }
+  }
+  return out
+}
+
+function stripPrefixedImEnv(env: Readonly<Record<string, string>>): Record<string, string> {
+  const out: Record<string, string> = {}
+  for (const [key, value] of Object.entries(env)) {
+    const upper = key.toUpperCase()
+    if (!upper.startsWith('PELAGO_IM_') && !upper.startsWith('ORCA_IM_')) {
+      out[key] = value
+    }
+  }
+  return out
+}
+
 /** Strip the inherited keys composition names; sealed identity keys survive. Put cliRuntimeCommand's directory behind this app's CLI so the Node launcher finds its runtime. */
 export function sealStructuredSessionChild(input: {
   sessionId: string
@@ -64,14 +95,18 @@ export function sealStructuredSessionChild(input: {
   cliRuntimeCommand?: string
 }): SealedStructuredSessionChild {
   // Why: pair before naming the child so this app's CLI dir stays ahead of a runtime dir holding another `orca`.
+  const cleanInput = stripPrefixedImEnv(input.env)
   const paired = input.cliRuntimeCommand
-    ? withCliRuntimeOnPath(input.cliRuntimeCommand, input.env, { platform: process.platform })
-    : input.env
+    ? withCliRuntimeOnPath(input.cliRuntimeCommand, cleanInput, { platform: process.platform })
+    : cleanInput
   const identity = childIdentity(input.sessionId, paired)
   const named = new Set([...Object.keys(identity.commandEnv), ORCA_AGENT_SESSION_SPAWN_TOKEN_ENV])
+  const deleteList = [
+    ...new Set([...input.inheritedEnvToDelete, ...collectDynamicImEnvKeys(process.env)])
+  ]
   return {
     env: { ...identity.env, [ORCA_AGENT_SESSION_SPAWN_TOKEN_ENV]: input.spawnToken },
-    envToDelete: input.inheritedEnvToDelete.filter((key) => !named.has(key)),
+    envToDelete: deleteList.filter((key) => !named.has(key)),
     commandEnv: identity.commandEnv
   }
 }
@@ -84,16 +119,20 @@ export async function sealStructuredSessionChildAsync(input: {
   inheritedEnvToDelete: readonly string[]
   cliRuntimeCommand?: string
 }): Promise<SealedStructuredSessionChild> {
+  const cleanInput = stripPrefixedImEnv(input.env)
   const paired = input.cliRuntimeCommand
-    ? await withCliRuntimeOnPathAsync(input.cliRuntimeCommand, input.env, {
+    ? await withCliRuntimeOnPathAsync(input.cliRuntimeCommand, cleanInput, {
         platform: process.platform
       })
-    : input.env
+    : cleanInput
   const identity = childIdentity(input.sessionId, paired)
   const named = new Set([...Object.keys(identity.commandEnv), ORCA_AGENT_SESSION_SPAWN_TOKEN_ENV])
+  const deleteList = [
+    ...new Set([...input.inheritedEnvToDelete, ...collectDynamicImEnvKeys(process.env)])
+  ]
   return {
     env: { ...identity.env, [ORCA_AGENT_SESSION_SPAWN_TOKEN_ENV]: input.spawnToken },
-    envToDelete: input.inheritedEnvToDelete.filter((key) => !named.has(key)),
+    envToDelete: deleteList.filter((key) => !named.has(key)),
     commandEnv: identity.commandEnv
   }
 }
@@ -160,7 +199,14 @@ export function sealSharedToolProcessChild(
   env: Readonly<Record<string, string>>,
   envToDelete: readonly string[]
 ): { env: Record<string, string>; envToDelete: string[] } {
-  const sealed: Record<string, string> = { ...env, [ORCA_STRUCTURED_SESSION_ENV]: '1' }
+  const sealed: Record<string, string> = {
+    ...stripPrefixedImEnv(env),
+    [ORCA_STRUCTURED_SESSION_ENV]: '1'
+  }
   applyThisAppCli(sealed)
-  return withoutCallerIdentity(sealed, [...envToDelete, ...STRUCTURED_CHILD_ENV_TO_DELETE])
+  return withoutCallerIdentity(sealed, [
+    ...envToDelete,
+    ...STRUCTURED_CHILD_ENV_TO_DELETE,
+    ...collectDynamicImEnvKeys(process.env)
+  ])
 }

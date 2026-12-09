@@ -77,6 +77,7 @@ export type BotChatSender =
   | AgentMessageSource
   | 'bot-created'
   | 'card-answer'
+  | 'connector'
   | { kind: 'took-over'; tookOver: TookOverNotice }
 
 type Delivered = { sessionId: string; outcome: StructuredSessionTurnOutcome; fingerprint: string }
@@ -155,7 +156,7 @@ export function botChatSessions(deps: BotChatDependencies) {
     run?: BotRunFields
   ): Promise<Delivered> => {
     const sender =
-      from === 'bot-created' || from === 'card-answer'
+      from === 'bot-created' || from === 'card-answer' || from === 'connector'
         ? { origin: from }
         : from?.kind === 'took-over'
           ? { origin: 'took-over' as const, tookOver: from.tookOver }

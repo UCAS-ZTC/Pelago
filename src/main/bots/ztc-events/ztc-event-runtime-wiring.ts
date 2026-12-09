@@ -1,8 +1,6 @@
 // Runtime assembly and producer hooks connecting Orca subsystems to ZtcEventEngine.
-import { randomUUID } from 'node:crypto'
 import { access } from 'node:fs/promises'
 import { homedir } from 'node:os'
-import type { AgentMessageSource } from '../../../shared/agent-session/journal/agent-session-message-source'
 import type { Automation } from '../../../shared/automations/automation-definition'
 import type { AutomationRun } from '../../../shared/automations/history/automation-run'
 import type { BotChangeScope } from '../../../shared/bots/bot-change-scope'
@@ -16,9 +14,9 @@ import {
 } from '../pelago-org/pelago-event-hooks'
 import { getProfileUserDataPath } from '../../orca-profiles/profile-storage-paths'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
-import { runtimeBotChats, startBotSession } from '../bot-chat-session'
 import type { BotsDbWorkerClient } from '../db-worker/bots-db-worker-client'
 import type { ZtcCardsHost } from '../ztc-cards/ztc-cards-host'
+import { wakeBotFromZtcEvent } from './ztc-event-bot-wake'
 import { ZtcEventEngine } from './ztc-event-engine'
 import { ztcEventsStoreFile, type ZtcEventsRemote } from './ztc-events-ops'
 import { ZtcLocalWebhookServer } from './ztc-local-webhook'
@@ -46,58 +44,20 @@ export class ZtcEventsHost {
         const departments = runtime.pelagoOrg.listDepartmentsCached()
         return resolveDynamicOrgBotTarget(bots, selector, actorBotId, departments)?.id ?? selector
       },
-      wakeBot: async ({ botId, prompt, target, event }) => {
-        const runtime = deps.runtime()
-        const departments = await runtime.pelagoOrg.listDepartments()
-        const bot = resolveDynamicOrgBotTarget(
-          runtime.bots.list(),
-          botId,
-          event.actorBotId,
-          departments
-        )
-        if (!bot) {
-          throw new Error(`Target bot not found: ${botId}`)
-        }
-        if (bot.paused) {
-          throw new Error(`Target bot "${bot.name}" is paused.`)
-        }
-        if (target === 'new_chat') {
-          const sessionId = await startBotSession(runtime, bot, {
-            message: { text: prompt, clientMessageId: `ztc-evt-${randomUUID()}` }
-          })
-          return `Started chat ${sessionId} for bot ${bot.name}`
-        }
-        // Tag event-driven wakes as non-human agent source so external events never acquire Owner authority.
-        const eventSource: AgentMessageSource = {
-          kind: 'agent',
-          senders: [
-            {
-              party: { address: `event:${event.type}`, terminalHandle: null, orcaSessionId: null },
-              name: `Pelago Event (${event.type})`
-            }
-          ],
-          orchestration: null
-        }
-        const delivered = await runtimeBotChats(runtime).sendToChat(bot.id, prompt, eventSource)
-        return `Sent to ${bot.name} chat (${delivered.sessionId})`
-      },
+      wakeBot: (input) => wakeBotFromZtcEvent(deps.runtime(), input),
       runAutomation: async (automationId) => {
         const run = await deps.runtime().runAutomationNow(automationId)
         return `Triggered automation ${automationId} (run ${run.id})`
       },
       runCommand: async ({ command, cwd, timeoutMs, env }) => {
         const timeoutSeconds = Math.max(1, Math.min(120, Math.ceil((timeoutMs ?? 30_000) / 1000)))
-        const outcome = await runAutomationPrecheck({
+        const { exitCode, stdout, stderr, timedOut } = await runAutomationPrecheck({
           precheck: { command, timeoutSeconds },
           target: { type: 'local', cwd: cwd || homedir(), ...(env ? { env } : {}) }
         })
-        return {
-          exitCode: outcome.exitCode,
-          stdout: outcome.stdout,
-          stderr: outcome.stderr,
-          timedOut: outcome.timedOut
-        }
+        return { exitCode, stdout, stderr, timedOut }
       },
+      notifyIm: async (input) => deps.runtime().imBridge.notifyOwnerIm(input),
       notifyChanged: deps.notify
     })
 
@@ -162,9 +122,18 @@ export class ZtcEventsHost {
 
   emitPassiveEvent(label: string, build: () => Parameters<ZtcEventEngine['emit']>[0]): void {
     void this.hasActiveStore()
-      .then((active) =>
-        active ? this.engine.emit(enrichPelagoEventActor(this.deps.runtime(), build())) : undefined
-      )
+      .then((active) => {
+        if (this.disposed) {
+          return undefined
+        }
+        if (active) {
+          return this.engine.emit(enrichPelagoEventActor(this.deps.runtime(), build()))
+        }
+        if (this.engine.hasEventListeners()) {
+          this.engine.emitListenersOnly(enrichPelagoEventActor(this.deps.runtime(), build()))
+        }
+        return undefined
+      })
       .catch((error: unknown) => console.warn(`[ztc-events] ${label} emit failed`, error))
   }
 
@@ -183,6 +152,7 @@ export class ZtcEventsHost {
       return
     }
     this.disposed = true
+    this.engine.dispose()
     this.stores.clear()
     this.deps.botCards.setActionEventListener(null)
     await this.webhook.dispose().catch(() => {})
@@ -195,12 +165,14 @@ export class ZtcEventsHost {
     const explicit = this.engine.takeExplicitReturn([run.chatSessionId, run.id], 'automation')
     const fenced = explicit ? null : extractZtcStructuredResult(outputText)
     const durationMs = run.startedAt ? Math.max(0, Date.now() - run.startedAt) : null
-    const baseResult: Record<string, unknown> = {
+    const mergedResult = {
       status: run.status,
       ok: !failed,
       durationMs,
       error: run.error ?? null,
-      outputPreview: outputText.slice(0, 500)
+      outputPreview: outputText.slice(0, 500),
+      ...fenced,
+      ...explicit
     }
     this.emitPassiveEvent('automation', () => ({
       type: failed ? 'automation.failed' : 'automation.completed',
@@ -214,7 +186,7 @@ export class ZtcEventsHost {
         status: run.status,
         chatSessionId: run.chatSessionId ?? null
       },
-      result: { ...baseResult, ...fenced, ...explicit }
+      result: mergedResult
     }))
   }
 
@@ -226,31 +198,40 @@ export class ZtcEventsHost {
     outcome: string
     assistantText?: string
   }): void {
-    const failed = input.outcome !== 'success'
+    // Only true failures emit `bot.turn.failed` (never owner `/stop` cancellation or superseded turns).
+    const failed = input.outcome === 'failure'
     const explicit = this.engine.takeExplicitReturn(input.sessionId, 'turn')
     const fenced = explicit ? null : extractZtcStructuredResult(input.assistantText)
-    const baseResult: Record<string, unknown> = {
+    const mergedResult = {
       outcome: input.outcome,
       ok: !failed,
-      outputPreview: (input.assistantText ?? '').slice(0, 500)
+      outputPreview: (input.assistantText ?? '').slice(0, 500),
+      ...fenced,
+      ...explicit
     }
-    const mergedResult = { ...baseResult, ...fenced, ...explicit }
-    // Deterministic zero-token delegation supervision: auto-harvest silent stops & fail-fast crashes.
-    void this.deps.runtime().pelagoOrg.onBotTurnFinished({
-      botId: input.botId,
-      sessionId: input.sessionId,
-      outcome: input.outcome,
-      assistantText: input.assistantText,
-      structuredResult: explicit ?? fenced
-    })
-    this.emitPassiveEvent('bot turn', () => ({
-      type: failed ? 'bot.turn.failed' : 'bot.turn.completed',
-      source: `bot:${input.botId}`,
-      subject: input.sessionId,
-      actorBotId: input.botId,
-      payload: { botId: input.botId, sessionId: input.sessionId, turnId: input.turnId },
-      result: mergedResult
-    }))
+    const runtime = this.deps.runtime()
+    void runtime.pelagoOrg
+      .findActiveDelegationForSession(input.sessionId)
+      .catch(() => null)
+      .then((activeDel) => {
+        void runtime.pelagoOrg.onBotTurnFinished({
+          ...input,
+          structuredResult: explicit ?? fenced
+        })
+        this.emitPassiveEvent('bot turn', () => ({
+          type: failed ? 'bot.turn.failed' : 'bot.turn.completed',
+          source: `bot:${input.botId}`,
+          subject: input.sessionId,
+          actorBotId: input.botId,
+          payload: {
+            botId: input.botId,
+            sessionId: input.sessionId,
+            turnId: input.turnId,
+            ...(failed && activeDel ? { delegationHandled: true } : {})
+          },
+          result: mergedResult
+        }))
+      })
   }
 
   /** Emits `worker.done` or `worker.failed` when an orchestration worker reports completion. */
@@ -301,27 +282,21 @@ export class ZtcEventsHost {
       result: { count: items.length, firstItemUid: first.uid, ownerBotId: first.ownerBotId }
     }))
   }
-
-  /** Intercepts `BotItemsHost` change scopes to emit `bot.item.changed` events. */
   onBotChangeScope(scope: BotChangeScope): void {
     if (!scope.kinds?.includes('items') || !scope.itemUids) {
       return
     }
-    const items: { uid: string; ownerBotId: string }[] = []
-    for (const [ownerBotId, uids] of Object.entries(scope.itemUids)) {
-      for (const uid of uids) {
-        items.push({ uid, ownerBotId })
-      }
-    }
-    this.onBotItemsChanged(items)
+    this.onBotItemsChanged(
+      Object.entries(scope.itemUids).flatMap(([ownerBotId, uids]) =>
+        uids.map((uid) => ({ uid, ownerBotId }))
+      )
+    )
   }
 }
 
-export function createRuntimeZtcEvents(
+export const createRuntimeZtcEvents = (
   runtime: OrcaRuntimeService,
   db: Pick<BotsDbWorkerClient, 'events'>,
   botCards: ZtcCardsHost,
   notify: () => void
-): ZtcEventsHost {
-  return new ZtcEventsHost({ db, botCards, runtime: () => runtime, notify })
-}
+): ZtcEventsHost => new ZtcEventsHost({ db, botCards, runtime: () => runtime, notify })

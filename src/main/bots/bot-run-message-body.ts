@@ -11,6 +11,8 @@ export type BotRunFields = {
   memorySource?: string
   triggeredBy?: AutomationTriggeredBy
   automationRun?: AutomationRunMessage
+  /** Marks non-human external/event wakes so `actsForOwner` fails closed. */
+  origin?: 'connector'
   images?: readonly { path: string }[]
   /** The prompt's message id; an automation run's is derived from the run so a restart finds its turn. */
   messageId?: string
@@ -57,7 +59,7 @@ export function botRunAdmission(
 /** A message to a bot's session, as native chat sends it. */
 export function botMessageBody(
   text: string,
-  { memorySource, triggeredBy, automationRun, images = [] }: BotRunFields = {}
+  { memorySource, triggeredBy, automationRun, origin, images = [] }: BotRunFields = {}
 ): StructuredAgentSessionFirstMessage['body'] {
   const imageBlocks = images.map(({ path }) => ({ type: 'image-ref' as const, path }))
   return {
@@ -66,6 +68,10 @@ export function botMessageBody(
     blocks: [{ type: 'text', text }, ...imageBlocks],
     ...(memorySource ? { memorySource } : {}),
     ...(memorySource && triggeredBy ? { triggeredBy } : {}),
-    ...(automationRun ? { origin: 'automation-run' as const, automationRun } : {})
+    ...(automationRun
+      ? { origin: 'automation-run' as const, automationRun }
+      : origin
+        ? { origin }
+        : {})
   }
 }

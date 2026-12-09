@@ -8,7 +8,10 @@ import type {
   PelagoDepartmentRecord,
   PelagoGroupMetaRecord
 } from '../../../shared/ztc-bots/pelago-department-schema'
-import type { PelagoProposalStatus } from '../../../shared/ztc-bots/pelago-governance-contract'
+import type {
+  PelagoGovernanceProposalRecord,
+  PelagoProposalStatus
+} from '../../../shared/ztc-bots/pelago-governance-contract'
 import type { StructuredAgentSessionRequestFailure } from '../../native-chat/agent-session-wire/observations/structured-agent-session-request-failures'
 import { getProfileUserDataPath } from '../../orca-profiles/profile-storage-paths'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
@@ -28,10 +31,15 @@ import type { PelagoAuditAppendInput, PelagoProposalCreateInput } from './pelago
 
 const STALL_SWEEP_INTERVAL_MS = 30_000
 
+export type PelagoProposalLifecycleEvent =
+  | { kind: 'created'; proposal: PelagoGovernanceProposalRecord }
+  | { kind: 'decided'; proposal: PelagoGovernanceProposalRecord }
+
 export class PelagoOrgHost {
   private readonly stores = new Map<string, PelagoOrgRemote>()
   private readonly departmentsByPath = new Map<string, PelagoDepartmentRecord[]>()
   private readonly departmentsGenByPath = new Map<string, number>()
+  private readonly proposalListeners = new Set<(event: PelagoProposalLifecycleEvent) => void>()
   private disposed = false
   private stallTimer: ReturnType<typeof setTimeout> | null = null
   readonly supervisor: PelagoDelegationSupervisor
@@ -230,14 +238,43 @@ export class PelagoOrgHost {
   getAudit = async (id: string) =>
     (await this.hasActiveStore()) ? this.store().getAudit(id) : null
   markAuditRolledBack = (id: string) => this.notifySaved(() => this.store().markAuditRolledBack(id))
-  createProposal = (input: PelagoProposalCreateInput) =>
-    this.notifySaved(() => this.store().createProposal(input))
+  onProposalEvent(listener: (event: PelagoProposalLifecycleEvent) => void): () => void {
+    this.proposalListeners.add(listener)
+    return () => this.proposalListeners.delete(listener)
+  }
+  private emitProposalEvent(event: PelagoProposalLifecycleEvent): void {
+    for (const listener of this.proposalListeners) {
+      try {
+        listener(event)
+      } catch (err) {
+        console.warn('[pelago-org] proposal listener threw', err)
+      }
+    }
+  }
+  createProposal = async (input: PelagoProposalCreateInput) => {
+    const saved = await this.notifySaved(() => this.store().createProposal(input))
+    this.emitProposalEvent({ kind: 'created', proposal: saved })
+    return saved
+  }
   listProposals = async (status?: PelagoProposalStatus, limit = 50) =>
     (await this.hasActiveStore()) ? this.store().listProposals(status, limit) : []
   getProposal = async (id: string) =>
     (await this.hasActiveStore()) ? this.store().getProposal(id) : null
-  decideProposal = (id: string, decision: 'approved' | 'rejected', note?: string | null) =>
-    this.notifySaved(() => this.store().decideProposal(id, decision, note))
+  notifyProposalDecided(proposal: PelagoGovernanceProposalRecord): void {
+    this.emitProposalEvent({ kind: 'decided', proposal })
+  }
+  decideProposal = async (
+    id: string,
+    decision: 'approved' | 'rejected',
+    note?: string | null,
+    options?: { silent?: boolean }
+  ) => {
+    const saved = await this.notifySaved(() => this.store().decideProposal(id, decision, note))
+    if (saved && !options?.silent) {
+      this.emitProposalEvent({ kind: 'decided', proposal: saved })
+    }
+    return saved
+  }
   revertProposalToPending = (id: string) =>
     this.notifySaved(() => this.store().revertProposalToPending(id))
   listDelegations = async (
@@ -303,6 +340,7 @@ export class PelagoOrgHost {
       clearTimeout(this.stallTimer)
       this.stallTimer = null
     }
+    this.proposalListeners.clear()
     this.departmentsByPath.clear()
     this.departmentsGenByPath.clear()
     this.stores.clear()

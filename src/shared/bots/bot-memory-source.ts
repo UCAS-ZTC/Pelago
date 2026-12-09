@@ -2,7 +2,7 @@
 // the bot's say-so. A label is what MEMORY.md and Settings show after "from"; null is the owner.
 import type { AgentJournalItemBody } from '../agent-session/journal/agent-session-journal-types'
 import type { ConnectorMessageAsker } from '../connector-message-asker'
-import { CONNECTOR_SOURCE_NAMES } from '../connectors/external-conversation-link'
+import { CONNECTOR_MESSAGE_SOURCE_NAMES } from '../connectors/external-conversation-link'
 
 const MAX_LABEL_LENGTH = 200
 const MAX_URL_LENGTH = 300
@@ -50,7 +50,7 @@ function shown(raw: string): string {
 const shownUrl = (url: string): string => url.slice(0, MAX_URL_LENGTH + 1)
 
 function askerSource(asker: ConnectorMessageAsker): OutsideSource {
-  const app = CONNECTOR_SOURCE_NAMES[asker.source]
+  const app = CONNECTOR_MESSAGE_SOURCE_NAMES[asker.source]
   // A Slack channel id reads as noise; the link names the place.
   const place = asker.source === 'slack' ? app : `${app} ${asker.place.id}`
   return { place, person: asker.name ?? asker.userId, ...(asker.url ? { url: asker.url } : {}) }

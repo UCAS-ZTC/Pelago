@@ -44,8 +44,17 @@ export async function sweepStalledPelagoDelegations(
       source: `bot:${candidate.assigneeBotId}`,
       subject: candidate.delegationId,
       actorBotId: candidate.assigneeBotId,
-      payload: { delegationId: candidate.delegationId, elapsedMinutes: elapsedMin },
-      result: { ok: false, status: 'stalled', elapsedMinutes: elapsedMin }
+      payload: {
+        delegationId: candidate.delegationId,
+        elapsedMinutes: elapsedMin,
+        reason: stalled.lastError ?? 'Timed out'
+      },
+      result: {
+        ok: false,
+        status: 'stalled',
+        elapsedMinutes: elapsedMin,
+        reason: stalled.lastError ?? 'Timed out'
+      }
     })
     await wakeDelegationSuperior(deps, stalled, 'stalled', stalled.lastError ?? 'Timed out')
     await notifyBatchBarrierIfComplete(deps, stalled, now)

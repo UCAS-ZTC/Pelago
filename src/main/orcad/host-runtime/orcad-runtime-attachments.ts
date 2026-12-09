@@ -57,6 +57,7 @@ export async function attachOrcadRuntimeServices(args: {
   const { installGoogleSetupHostWatch } = await import('../../google/google-setup-host-watch')
   registerCleanup(installGoogleSetupHostWatch(runtime))
   runtime.ztcEvents.startWebhookIfEnabled()
+  runtime.imBridge.startIfEnabled()
   return relay
 }
 

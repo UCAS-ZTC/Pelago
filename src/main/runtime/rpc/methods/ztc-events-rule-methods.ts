@@ -5,12 +5,41 @@ import {
   ZtcEventRuleUpsertParams,
   ZtcEventRulesListParams
 } from '../../../../shared/ztc-events/ztc-event-schema'
+import type { ZtcEventRoute } from '../../../../shared/ztc-events/ztc-event-types'
 import { authorizePelagoGovernance } from '../../../bots/pelago-org/pelago-governance-runtime-auth'
 import { defineMethod, InvalidArgumentError } from '../core'
 
 type RuleAction = 'event_rule.upsert' | 'event_rule.toggle' | 'event_rule.delete'
 type RpcCtx = Parameters<Parameters<typeof defineMethod>[0]['handler']>[1]
 type BotGate = Extract<Awaited<ReturnType<typeof authorizePelagoGovernance>>, { actorKind: 'bot' }>
+
+function hasNotifyImRoute(routes: readonly ZtcEventRoute[] | undefined): boolean {
+  return routes?.some((route) => route.action.kind === 'notify_im') ?? false
+}
+
+function assertCallerCanMutateNotifyImRoutes(
+  context: RpcCtx,
+  authParams: { callerSessionId?: string; botToken?: string },
+  routes: readonly ZtcEventRoute[] | undefined,
+  existingRoutes?: readonly ZtcEventRoute[]
+): void {
+  if (!hasNotifyImRoute(routes) && !hasNotifyImRoute(existingRoutes)) {
+    return
+  }
+  if (
+    context.callerScope?.kind === 'mobile' ||
+    (context.callerScope?.kind === 'runtime-paired' && context.callerScope.browser === true)
+  ) {
+    throw new InvalidArgumentError(
+      'Event rules using notify_im can only be managed from the desktop host.'
+    )
+  }
+  if (context.caller?.kind === 'local-cli' && !authParams.callerSessionId && !authParams.botToken) {
+    throw new InvalidArgumentError(
+      'Event rules using notify_im require desktop owner access or an authenticated Chief session.'
+    )
+  }
+}
 
 async function queueOrAuditRule(
   context: RpcCtx,
@@ -69,16 +98,26 @@ export const ZTC_EVENT_RULE_METHODS = [
     params: ZtcEventRuleUpsertParams,
     handler: async (params, context) => {
       const { callerSessionId, botToken, reason, ...ruleInput } = params
-      const gate = await authorizePelagoGovernance(
-        context,
-        { callerSessionId, botToken },
-        { action: 'event_rule.upsert', eventRoutes: ruleInput.routes }
-      )
       const prev = ruleInput.id
         ? ((await context.runtime.ztcEvents.engine.listRules()).find(
             (r) => r.id === ruleInput.id
           ) ?? null)
         : null
+      assertCallerCanMutateNotifyImRoutes(
+        context,
+        { callerSessionId, botToken },
+        ruleInput.routes,
+        prev?.routes
+      )
+      const gate = await authorizePelagoGovernance(
+        context,
+        { callerSessionId, botToken },
+        {
+          action: 'event_rule.upsert',
+          eventRoutes: ruleInput.routes,
+          ...(prev ? { existingEventRoutes: prev.routes } : {})
+        }
+      )
       if (gate.verdict === 'propose') {
         const proposal = await queueOrAuditRule(context, gate, 'event_rule.upsert', {
           targetId: ruleInput.id ?? ruleInput.name,
@@ -108,6 +147,7 @@ export const ZTC_EVENT_RULE_METHODS = [
     handler: async (params, context) => {
       const prev =
         (await context.runtime.ztcEvents.engine.listRules()).find((r) => r.id === params.id) ?? null
+      assertCallerCanMutateNotifyImRoutes(context, params, prev?.routes)
       const gate = await authorizePelagoGovernance(context, params, {
         action: 'event_rule.toggle',
         eventRoutes: prev?.routes
@@ -152,6 +192,7 @@ export const ZTC_EVENT_RULE_METHODS = [
     handler: async (params, context) => {
       const prev =
         (await context.runtime.ztcEvents.engine.listRules()).find((r) => r.id === params.id) ?? null
+      assertCallerCanMutateNotifyImRoutes(context, params, prev?.routes)
       const gate = await authorizePelagoGovernance(context, params, {
         action: 'event_rule.delete',
         eventRoutes: prev?.routes

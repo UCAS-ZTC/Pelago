@@ -1,0 +1,156 @@
+// CSPRNG opaque short callback token registry (<= 64 UTF-8 bytes, owner-bound, single-use per target).
+import { randomBytes } from 'node:crypto'
+import { BoundedMap } from '../../shared/collections/bounded-map'
+import type { ImBridgeChannelId } from '../../shared/im-bridge/im-bridge-schemas'
+
+const MAX_CALLBACK_TOKENS = 2048
+export const GOVERNANCE_CALLBACK_TTL_MS = 48 * 60 * 60_000
+export const INLINE_PROMPT_CALLBACK_TTL_MS = 30 * 60_000
+
+export type ImCallbackPayload =
+  | {
+      targetKind: 'governance'
+      targetKey: string
+      proposalId: string
+      decision: 'approved' | 'rejected'
+    }
+  | {
+      targetKind: 'inline_approval'
+      targetKey: string
+      sessionId: string
+      itemId: string
+      optionId?: string
+      fallbackCancel?: true
+      actionLabel: string
+    }
+  | {
+      targetKind: 'inline_question'
+      targetKey: string
+      sessionId: string
+      itemId: string
+      questionId: string
+      optionId: string
+      actionLabel: string
+    }
+
+export type StoredImCallbackEntry = ImCallbackPayload & {
+  token: string
+  channel: ImBridgeChannelId
+  ownerUserId: string
+  expiresAt: number
+}
+
+export type ImCallbackConsumeResult =
+  | { ok: true; entry: StoredImCallbackEntry }
+  | { ok: false; reason: 'unknown' | 'expired' | 'unauthorized' }
+
+export class ImBridgeCallbackRegistry {
+  private readonly tokensByTarget = new Map<string, Set<string>>()
+  private readonly byToken = new BoundedMap<string, StoredImCallbackEntry>({
+    maxEntries: MAX_CALLBACK_TOKENS,
+    onEvict: (entry, token) => {
+      const set = this.tokensByTarget.get(entry.targetKey)
+      if (set) {
+        set.delete(token)
+        if (set.size === 0) {
+          this.tokensByTarget.delete(entry.targetKey)
+        }
+      }
+    }
+  })
+  private readonly now: () => number
+
+  constructor(options?: { now?: () => number }) {
+    this.now = options?.now ?? Date.now
+  }
+
+  /** Mints an opaque CSPRNG `im:<12-char-base64url>` token (15 bytes, well below Telegram's 64-byte limit). */
+  issue(
+    channel: ImBridgeChannelId,
+    ownerUserId: string,
+    payload: ImCallbackPayload,
+    ttlMs?: number
+  ): string {
+    const token = `im:${randomBytes(9).toString('base64url')}`
+    const defaultTtl =
+      payload.targetKind === 'governance'
+        ? GOVERNANCE_CALLBACK_TTL_MS
+        : INLINE_PROMPT_CALLBACK_TTL_MS
+    const entry: StoredImCallbackEntry = {
+      ...payload,
+      token,
+      channel,
+      ownerUserId,
+      expiresAt: this.now() + (ttlMs ?? defaultTtl)
+    }
+    this.byToken.set(token, entry)
+    let set = this.tokensByTarget.get(payload.targetKey)
+    if (!set) {
+      set = new Set()
+      this.tokensByTarget.set(payload.targetKey, set)
+    }
+    set.add(token)
+    return token
+  }
+
+  /** Atomically validates owner+channel+TTL and consumes ALL sibling tokens for the same target. */
+  consume(
+    token: string,
+    channel: ImBridgeChannelId,
+    senderUserId: string
+  ): ImCallbackConsumeResult {
+    const entry = this.byToken.get(token)
+    if (!entry) {
+      return { ok: false, reason: 'unknown' }
+    }
+    if (entry.channel !== channel || entry.ownerUserId !== senderUserId) {
+      return { ok: false, reason: 'unauthorized' }
+    }
+    if (this.now() >= entry.expiresAt) {
+      this.invalidateTarget(entry.targetKey)
+      return { ok: false, reason: 'expired' }
+    }
+    this.invalidateTarget(entry.targetKey)
+    return { ok: true, entry }
+  }
+
+  /** Invalidates every issued token associated with `targetKey` (e.g. after Desktop resolution). */
+  invalidateTarget(targetKey: string): void {
+    const set = this.tokensByTarget.get(targetKey)
+    if (!set) {
+      return
+    }
+    for (const tok of set) {
+      this.byToken.delete(tok)
+    }
+    this.tokensByTarget.delete(targetKey)
+  }
+
+  /** Invalidates every issued token bound to a specific channel (e.g. on revokePairing / re-pair). */
+  invalidateChannel(channel: ImBridgeChannelId): void {
+    const tokensToRemove: string[] = []
+    for (const [token, entry] of this.byToken.entries()) {
+      if (entry.channel === channel) {
+        tokensToRemove.push(token)
+      }
+    }
+    for (const token of tokensToRemove) {
+      const entry = this.byToken.get(token)
+      this.byToken.delete(token)
+      if (entry) {
+        const set = this.tokensByTarget.get(entry.targetKey)
+        if (set) {
+          set.delete(token)
+          if (set.size === 0) {
+            this.tokensByTarget.delete(entry.targetKey)
+          }
+        }
+      }
+    }
+  }
+
+  clear(): void {
+    this.byToken.clear()
+    this.tokensByTarget.clear()
+  }
+}

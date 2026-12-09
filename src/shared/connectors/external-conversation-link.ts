@@ -4,12 +4,22 @@ import type { NativeChatAgent } from '../agent-launch/permissions/agent-chat-per
 export const CONNECTOR_SOURCES = ['slack', 'github', 'linear', 'discord'] as const
 export type ConnectorSource = (typeof CONNECTOR_SOURCES)[number]
 
+/** Sources that may stamp a verified `ConnectorMessageAsker` on journal messages (includes local IM Bridge). */
+export const CONNECTOR_MESSAGE_SOURCES = [...CONNECTOR_SOURCES, 'feishu', 'telegram'] as const
+export type ConnectorMessageSource = (typeof CONNECTOR_MESSAGE_SOURCES)[number]
+
 /** How agent-facing text names where a conversation comes from. */
 export const CONNECTOR_SOURCE_NAMES: Record<ConnectorSource, string> = {
   slack: 'Slack',
   github: 'GitHub',
   linear: 'Linear',
   discord: 'Discord'
+}
+
+export const CONNECTOR_MESSAGE_SOURCE_NAMES: Record<ConnectorMessageSource, string> = {
+  ...CONNECTOR_SOURCE_NAMES,
+  feishu: 'Feishu',
+  telegram: 'Telegram'
 }
 
 /** Where a conversation's replies land, as a bot reads it: "the Slack thread in #orca", "ENG-42 on Linear". */

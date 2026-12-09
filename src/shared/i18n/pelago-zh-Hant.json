@@ -1251,8 +1251,22 @@
           "presetHierarchyDesc": "當任意下級委派失敗、看門狗逾時或阻塞升級時，自動沿組織彙報鏈喚醒 $manager 介入處理。",
           "presetHierarchyRoute": "喚醒直屬活躍上級 ($manager)",
           "presetHierarchyPrompt": "下級 {{payload.actor.name}} 於委派 {{payload.delegationId}} 上觸發了 {{event.type}}，詳情：{{result}}。請及時排查、重試或改派。",
-          "compoundGeneric": "複合條件 ({{count}})"
-        }
+          "compoundGeneric": "複合條件 ({{count}})",
+          "actionNotifyIm": "推播 IM 通知給擁有者（0 Token）",
+          "defaultNotifyImTitle": "事件 · {{event.type}}",
+          "defaultNotifyImMessage": "事件 {{event.type}}（{{subject}}）已觸發，狀態：{{result.status}}",
+          "imChannelsLabel": "IM 通道",
+          "imChannelsAll": "所有已配對 IM 通道",
+          "imChannelsFeishu": "僅飛書 / Lark",
+          "imChannelsTelegram": "僅 Telegram",
+          "imSeverityLabel": "告警等級",
+          "imSeverityInfo": "一般（藍色）",
+          "imSeverityWarning": "提醒（橙色）",
+          "imSeverityCritical": "嚴重（紅色）",
+          "imTitlePlaceholder": "卡片標題範本（選填）",
+          "imMessagePlaceholder": "傳送至擁有者私訊的訊息範本（支援 {{result.*}}、{{payload.*}}）"
+        },
+        "notifyImMessageRequired": "IM 通知訊息範本不可為空。"
       }
     },
     "shared": {
@@ -1934,7 +1948,8 @@
         "mcpDesc": "統一管理目前主機上供編碼 Agent 與員工共享的 MCP 伺服器，可在右上角切換遠端主機。",
         "providersDesc": "使用桌面工作區憑證一站式連線 GitHub、GitLab、Bitbucket、Azure DevOps、Gitea、Linear 與 Jira；已連線的平台會自動出現在「工程 → 外部任務」。",
         "mcpDescSingleHost": "統一管理本機供編碼 Agent 與員工共用的 MCP 伺服器。",
-        "linearSkillBtn": "Linear 技能"
+        "linearSkillBtn": "Linear 技能",
+        "imBridgeTab": "IM 通道"
       }
     },
     "settings": {
@@ -3092,7 +3107,11 @@
         "noRoutes": "尚未設定動作路由",
         "moreRoutes": "展開其餘 {{count}} 條",
         "showLessRoutes": "收合",
-        "cancelDeleteAria": "取消刪除 {{name}}"
+        "cancelDeleteAria": "取消刪除 {{name}}",
+        "notifyIm": "IM 通知 · {{target}}",
+        "notifyImAll": "擁有者私訊",
+        "notifyImFeishu": "飛書",
+        "notifyImTelegram": "Telegram"
       }
     },
     "mobile": {
@@ -3100,7 +3119,10 @@
       "badgeE2ee": "端對端加密（E2EE v2）",
       "badgeDirect": "免帳號區域網路 / Tailscale 直連",
       "badgeCompat": "相容 Orca Mobile 用戶端",
-      "badgePairedCount": "已配對 {{count}} 台"
+      "badgePairedCount": "已配對 {{count}} 台",
+      "imCardTitle": "或直接透過飛書 / Telegram 遠端指揮 Pelago",
+      "imCardDesc": "串接官方飛書長連線或 Telegram Bot 長輪詢，免公網 IP 與網域 — 隨時在手機私訊指揮員工、執行 0-Token 指令並一鍵審批治理提案與工具權限。",
+      "imCardAction": "設定 IM 通道"
     },
     "crashReport": {
       "close": "關閉",
@@ -3577,6 +3599,93 @@
         "volcengine": "火山方舟",
         "custom": "自訂端點"
       }
+    },
+    "imBridge": {
+      "loading": "正在載入 IM 通道設定…",
+      "secretSavedPlaceholder": "已儲存（••••{{tail}}）— 留空則維持不變",
+      "overview": {
+        "title": "官方 IM 雙向遠端指揮橋",
+        "desc": "透過飛書官方長連線或 Telegram 官方長輪詢，在 1 對 1 私訊中直接遠端操控桌面 Pelago 團隊 — 無需公網 IP、反向代理或第三方中繼。",
+        "vaultSealed": "系統鑰匙圈加密保管",
+        "vaultPlaintext": "此主機未啟用鑰匙圈加密",
+        "commandsLabel": "0-Token 指令："
+      },
+      "status": {
+        "connected": "已連線",
+        "connecting": "連線中",
+        "disconnected": "已中斷",
+        "error": "異常",
+        "disabled": "未啟用"
+      },
+      "common": {
+        "refresh": "重新整理",
+        "reconnect": "重新連線",
+        "cancel": "取消",
+        "saveConfig": "儲存設定",
+        "defaultBotLabel": "預設對話員工",
+        "defaultBotAuto": "$chief / 第一位活躍員工",
+        "advancedNetwork": "進階端點選項",
+        "customBaseUrlLabel": "自訂 API 基礎網址（選填）",
+        "allowPrivateNetLabel": "允許區域網路 / 本機私有位址",
+        "vaultStored": "金鑰已存於系統保險庫"
+      },
+      "feishu": {
+        "title": "飛書 / Lark",
+        "subtitle": "官方 WebSocket 長連線模式（免公網 IP、免網域，原生支援 Card 2.0 審批）。",
+        "enableAria": "啟用飛書通道",
+        "regionLabel": "服務區域",
+        "regionCn": "飛書中國區（open.feishu.cn）",
+        "regionGlobal": "Lark 國際版（open.larksuite.com）",
+        "appIdLabel": "App ID",
+        "appSecretLabel": "App Secret",
+        "secretPlaceholder": "輸入飛書應用 App Secret"
+      },
+      "telegram": {
+        "title": "Telegram 機器人",
+        "subtitle": "官方 Bot API 長輪詢模式（無需 Webhook 公網位址，支援系統代理與鏡像站）。",
+        "enableAria": "啟用 Telegram 通道",
+        "tokenLabel": "Bot Token（@BotFather）",
+        "tokenPlaceholder": "貼上 @BotFather 權杖（123456:ABC...）",
+        "useSystemProxyTitle": "沿用桌面系統代理",
+        "useSystemProxyDesc": "自動透過系統 / Clash / v2rayN / Surge 代理連線。",
+        "customBaseUrlLabel": "自訂 Bot API 基礎網址 / 鏡像位址（選填）"
+      },
+      "pairing": {
+        "pairedTitle": "已綁定擁有者私訊",
+        "unpairedTitle": "配對您的 1 對 1 私訊",
+        "testSend": "傳送測試訊息",
+        "confirmUnpair": "確認解除綁定",
+        "unpair": "解除綁定",
+        "regenerateCode": "重新產生配對碼",
+        "generateCode": "產生 6 位配對碼",
+        "p2pOnlyBadge": "僅限私訊",
+        "copied": "已複製",
+        "copyCommand": "複製 /pair 指令",
+        "codeInstructions": "請於 5 分鐘內在機器人 1 對 1 私訊傳送 {{cmd}} 完成綁定。群組訊息將被靜默忽略。",
+        "readyHint": "產生一次性 6 位隨機配對碼，並在機器人私訊傳送 /pair <配對碼> 綁定擁有者身分。",
+        "saveFirstHint": "請先儲存有效憑證並啟用此通道，再產生配對碼。",
+        "activeHiddenHint": "目前已有有效配對碼（剩餘 {{remaining}}）。如需重新檢視請點擊「重新產生配對碼」。",
+        "copyFailed": "無法複製配對指令"
+      },
+      "push": {
+        "sectionTitle": "內建 0-Token 即時推送",
+        "governanceTitle": "公司治理提案審批",
+        "governanceDesc": "遠端一鍵核准或駁回員工提交的組織架構與事件規則提案",
+        "inlineTitle": "Agent 工具權限與單選提問",
+        "inlineDesc": "即時同步檔案編輯、終端執行審批與單選互動卡片",
+        "failFastTitle": "失敗快速熔斷與停滯告警",
+        "failFastDesc": "委派任務或員工對話失敗／逾時停滯時立即告警",
+        "delegationsTitle": "委派任務完成彙報",
+        "delegationsDesc": "下屬委派任務完成時推送 0-Token 摘要卡片",
+        "briefingTitle": "排程例行執行簡報",
+        "briefingDesc": "將已完成的排程自動化結果推送至您的私訊"
+      },
+      "toast": {
+        "saved": "IM 通道設定已儲存",
+        "unpaired": "已解除擁有者私訊綁定",
+        "testSent": "測試訊息已送達您的私訊"
+      },
+      "hostOffline": "目前主機處於離線狀態，請重新連線主機後再管理 IM 通道設定。"
     }
   },
   "crashReport": {

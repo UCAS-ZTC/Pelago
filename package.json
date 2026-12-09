@@ -1,6 +1,6 @@
 {
   "name": "orca",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Pelago — Hierarchical multi-bot command center, shared brain, live SVG cards, and event-driven supervision (based on Orca v1.4.290)",
   "homepage": "https://github.com/UCAS-ZTC/Pelago",
   "author": "stablyai",

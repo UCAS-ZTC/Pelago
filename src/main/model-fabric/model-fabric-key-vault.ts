@@ -176,8 +176,8 @@ export function createModelFabricKeyVault(
       }
     }
     if (nextEmpty) {
-      await rm(bakPath, { force: true })
       await rm(vaultPath, { force: true })
+      await rm(bakPath, { force: true })
       return
     }
     await stageCredentialFile(vaultPath, encodeVaultEnvelope(next), {

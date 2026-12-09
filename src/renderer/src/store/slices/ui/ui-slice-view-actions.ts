@@ -161,6 +161,11 @@ export function createUiViewActions(set: UISliceSet, get: UISliceGet): Partial<U
         activeView: 'ztc-dashboard',
         ...(section ? { ztcDashboardSection: section } : {}),
         ...(options?.sharedTab ? { ztcSharedHubTab: options.sharedTab } : {}),
+        ...(section === 'integrations'
+          ? { ztcIntegrationsSubTab: options?.integrationsTab ?? 'mcp' }
+          : options?.integrationsTab
+            ? { ztcIntegrationsSubTab: options.integrationsTab }
+            : {}),
         previousViewBeforeZtcDashboard:
           state.activeView === 'ztc-dashboard'
             ? state.previousViewBeforeZtcDashboard
@@ -169,6 +174,7 @@ export function createUiViewActions(set: UISliceSet, get: UISliceGet): Partial<U
     },
     setZtcDashboardSection: (section) => set({ ztcDashboardSection: section }),
     setZtcSharedHubTab: (tab) => set({ ztcSharedHubTab: tab }),
+    setZtcIntegrationsSubTab: (tab) => set({ ztcIntegrationsSubTab: tab }),
     closeZtcDashboardPage: () =>
       set((state) => ({
         activeView: state.previousViewBeforeZtcDashboard,

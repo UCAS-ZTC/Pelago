@@ -42,9 +42,62 @@ export class ZtcEventEngine {
     string,
     { result: Record<string, unknown>; recordedAt: number; consumedBy: Set<string> }
   >({ maxEntries: 512 })
+  private readonly eventListeners = new Set<(event: ZtcEventEnvelope) => void>()
   private emitCount = 0
 
   constructor(private readonly deps: ZtcEventEngineDeps) {}
+
+  onEventEmitted(listener: (event: ZtcEventEnvelope) => void): () => void {
+    this.eventListeners.add(listener)
+    return () => this.eventListeners.delete(listener)
+  }
+
+  hasEventListeners(): boolean {
+    return this.eventListeners.size > 0
+  }
+
+  dispose(): void {
+    this.eventListeners.clear()
+    this.cooldowns.clear()
+    this.seenCorrelationKeys.clear()
+    this.explicitReturns.clear()
+  }
+
+  private buildEnvelope(input: ZtcEventEmitInput): ZtcEventEnvelope {
+    const now = input.occurredAt ?? Date.now()
+    const eventId = `evt-${randomUUID()}`
+    return {
+      eventId,
+      type: input.type,
+      source: input.source,
+      occurredAt: now,
+      correlationId: input.correlationId ?? eventId,
+      ...(input.parentEventId ? { parentEventId: input.parentEventId } : {}),
+      rootKey: input.rootKey ?? `${input.type}:${input.subject ?? eventId}`,
+      depth: Math.max(0, input.depth ?? 0),
+      ...(input.actorBotId ? { actorBotId: input.actorBotId } : {}),
+      ...(input.subject ? { subject: input.subject } : {}),
+      payload: input.payload ?? {},
+      result: input.result ?? {}
+    }
+  }
+
+  private notifyEventListeners(envelope: ZtcEventEnvelope): void {
+    for (const listener of Array.from(this.eventListeners)) {
+      try {
+        listener(envelope)
+      } catch (err) {
+        console.warn('[ztc-events] event listener threw', err)
+      }
+    }
+  }
+
+  /** Emits an event exclusively to in-process listeners (e.g. IM built-in pushes) without opening SQLite. */
+  emitListenersOnly(input: ZtcEventEmitInput): ZtcEventEnvelope {
+    const envelope = this.buildEnvelope(input)
+    this.notifyEventListeners(envelope)
+    return envelope
+  }
 
   setExplicitReturn(sessionId: string, result: Record<string, unknown>): void {
     this.explicitReturns.set(sessionId, {
@@ -151,27 +204,11 @@ export class ZtcEventEngine {
   async emit(
     input: ZtcEventEmitInput
   ): Promise<{ event: ZtcEventEnvelope; dispatches: ZtcEventDispatchRecord[] }> {
-    const now = input.occurredAt ?? Date.now()
-    const eventId = `evt-${randomUUID()}`
-    const depth = Math.max(0, input.depth ?? 0)
-    const correlationId = input.correlationId ?? eventId
-    const envelope: ZtcEventEnvelope = {
-      eventId,
-      type: input.type,
-      source: input.source,
-      occurredAt: now,
-      correlationId,
-      ...(input.parentEventId ? { parentEventId: input.parentEventId } : {}),
-      rootKey: input.rootKey ?? `${input.type}:${input.subject ?? eventId}`,
-      depth,
-      ...(input.actorBotId ? { actorBotId: input.actorBotId } : {}),
-      ...(input.subject ? { subject: input.subject } : {}),
-      payload: input.payload ?? {},
-      result: input.result ?? {}
-    }
-
+    const envelope = this.buildEnvelope(input)
+    const { occurredAt: now, depth } = envelope
     const store = this.deps.store()
     await store.appendEvent(envelope)
+    this.notifyEventListeners(envelope)
     const dispatches: ZtcEventDispatchRecord[] = []
 
     if (depth >= ZTC_EVENT_HARD_MAX_DEPTH) {
@@ -188,7 +225,8 @@ export class ZtcEventEngine {
       wakeBot: this.deps.wakeBot,
       runAutomation: this.deps.runAutomation,
       runCommand: this.deps.runCommand,
-      emitChained: (chained) => this.emit(chained)
+      emitChained: (chained) => this.emit(chained),
+      ...(this.deps.notifyIm ? { notifyIm: this.deps.notifyIm } : {})
     }
 
     const rules = await store.listRules()

@@ -5,7 +5,10 @@ import {
   ConnectorAskerVia,
   type ConnectorAsker
 } from './connector-asker-contract'
-import { CONNECTOR_SOURCES, type ConnectorSource } from './connectors/external-conversation-link'
+import {
+  CONNECTOR_MESSAGE_SOURCES,
+  type ConnectorMessageSource
+} from './connectors/external-conversation-link'
 
 /** A message someone without access wrote in the thread, held until this one carried it. */
 export type ConnectorNoAccessLine = { name?: string; text: string }
@@ -16,11 +19,11 @@ export type ConnectorNoAccessLine = { name?: string; text: string }
 export type ConnectorMessageAsker = Pick<
   ConnectorAsker,
   'userId' | 'name' | 'role' | 'place' | 'url' | 'avatarUrl' | 'messageRef' | 'via' | 'app'
-> & { source: ConnectorSource; noAccess?: ConnectorNoAccessLine[] }
+> & { source: ConnectorMessageSource; noAccess?: ConnectorNoAccessLine[] }
 
 /** The part of a delivered asker the journal keeps, with only links a tag may open or fetch. */
 export function storedConnectorAsker(
-  source: ConnectorSource,
+  source: ConnectorMessageSource,
   { userId, name, role, place, url, avatarUrl, messageRef, context, via, app }: ConnectorAsker
 ): ConnectorMessageAsker | undefined {
   const noAccess = context.flatMap((item) =>
@@ -42,7 +45,7 @@ export function storedConnectorAsker(
 }
 
 // Where each source's own links and avatars live; anything else is dropped, never opened or fetched.
-const LINK_HOSTS: Partial<Record<ConnectorSource, readonly string[]>> = {
+const LINK_HOSTS: Partial<Record<ConnectorMessageSource, readonly string[]>> = {
   slack: ['app.slack.com'],
   github: ['github.com'],
   linear: ['linear.app']
@@ -68,7 +71,7 @@ function httpsHostIn(value: string, hosts: readonly string[]): boolean {
   )
 }
 
-export function isConnectorAskerLink(source: ConnectorSource, value: string): boolean {
+export function isConnectorAskerLink(source: ConnectorMessageSource, value: string): boolean {
   const hosts = LINK_HOSTS[source]
   return hosts !== undefined && httpsHostIn(value, hosts)
 }
@@ -105,7 +108,7 @@ const noAccessLine = lazyZodSchema(() =>
 const askerSchema = lazyZodSchema(() =>
   z
     .object({
-      source: z.enum(CONNECTOR_SOURCES),
+      source: z.enum(CONNECTOR_MESSAGE_SOURCES),
       userId: z.string().min(1).max(128),
       name: z.string().min(1).max(200).optional().catch(undefined),
       role: z.enum(['owner', 'member']),

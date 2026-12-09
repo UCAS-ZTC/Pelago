@@ -84,8 +84,22 @@
     "events": {
       "editor": {
         "route": {
-          "noChiefWarning": "No Chief of Staff assigned yet. Appoint one in Organization before routing to $chief."
-        }
+          "noChiefWarning": "No Chief of Staff assigned yet. Appoint one in Organization before routing to $chief.",
+          "actionNotifyIm": "Notify Owner via IM (0-token)",
+          "defaultNotifyImTitle": "Event · {{event.type}}",
+          "defaultNotifyImMessage": "Event {{event.type}} ({{subject}}) finished with status: {{result.status}}",
+          "imChannelsLabel": "IM channels",
+          "imChannelsAll": "All paired IM channels",
+          "imChannelsFeishu": "Feishu / Lark only",
+          "imChannelsTelegram": "Telegram only",
+          "imSeverityLabel": "Severity",
+          "imSeverityInfo": "Info (blue)",
+          "imSeverityWarning": "Warning (orange)",
+          "imSeverityCritical": "Critical (red)",
+          "imTitlePlaceholder": "Card title template (optional)",
+          "imMessagePlaceholder": "Message template sent to owner DM (supports {{result.*}}, {{payload.*}})"
+        },
+        "notifyImMessageRequired": "IM notification message template cannot be empty."
       }
     },
     "shared": {
@@ -140,6 +154,11 @@
     "rail": {
       "devicesMenu": {
         "mobile": "Mobile Companion pairing"
+      }
+    },
+    "hub": {
+      "integrations": {
+        "imBridgeTab": "IM Channels"
       }
     }
   },
@@ -1539,7 +1558,11 @@
         "noRoutes": "No action routes configured",
         "moreRoutes": "+{{count}} more",
         "showLessRoutes": "Show fewer",
-        "cancelDeleteAria": "Cancel deleting {{name}}"
+        "cancelDeleteAria": "Cancel deleting {{name}}",
+        "notifyIm": "Notify · {{target}}",
+        "notifyImAll": "IM Owner DM",
+        "notifyImFeishu": "Feishu",
+        "notifyImTelegram": "Telegram"
       }
     },
     "mobile": {
@@ -1547,7 +1570,10 @@
       "badgeE2ee": "End-to-end encrypted (E2EE v2)",
       "badgeDirect": "Account-free LAN / Tailscale direct",
       "badgeCompat": "Compatible with Orca Mobile",
-      "badgePairedCount": "{{count}} paired"
+      "badgePairedCount": "{{count}} paired",
+      "imCardTitle": "Or control Pelago directly from Feishu / Telegram",
+      "imCardDesc": "Connect official Feishu Long Connection or Telegram Bot polling with zero public IP — chat with employees, run 0-token commands, and approve governance or tool requests from your phone.",
+      "imCardAction": "Configure IM Channels"
     },
     "crashReport": {
       "close": "Close",
@@ -2024,6 +2050,93 @@
         "volcengine": "Volcengine Ark",
         "custom": "Custom Endpoint"
       }
+    },
+    "imBridge": {
+      "loading": "Loading IM channel configuration…",
+      "secretSavedPlaceholder": "Saved (••••{{tail}}) — leave blank to keep",
+      "overview": {
+        "title": "Official IM Remote Control",
+        "desc": "Control your Pelago company directly from Feishu or Telegram 1-on-1 DMs using official outbound connections — no public IP, reverse proxy, or cloud relay needed.",
+        "vaultSealed": "OS Keyring Vault",
+        "vaultPlaintext": "Vault unsealed on host",
+        "commandsLabel": "0-token commands:"
+      },
+      "status": {
+        "connected": "Connected",
+        "connecting": "Connecting",
+        "disconnected": "Disconnected",
+        "error": "Error",
+        "disabled": "Disabled"
+      },
+      "common": {
+        "refresh": "Refresh",
+        "reconnect": "Reconnect",
+        "cancel": "Cancel",
+        "saveConfig": "Save settings",
+        "defaultBotLabel": "Default employee",
+        "defaultBotAuto": "$chief / First active employee",
+        "advancedNetwork": "Advanced endpoint options",
+        "customBaseUrlLabel": "Custom API Base URL (optional)",
+        "allowPrivateNetLabel": "Allow private LAN / localhost endpoint",
+        "vaultStored": "Secret in OS vault"
+      },
+      "feishu": {
+        "title": "Feishu / Lark",
+        "subtitle": "Official WebSocket Long Connection (zero public IP or domain required).",
+        "enableAria": "Enable Feishu channel",
+        "regionLabel": "Platform region",
+        "regionCn": "Feishu China (open.feishu.cn)",
+        "regionGlobal": "Lark Global (open.larksuite.com)",
+        "appIdLabel": "App ID",
+        "appSecretLabel": "App Secret",
+        "secretPlaceholder": "Enter Feishu App Secret"
+      },
+      "telegram": {
+        "title": "Telegram Bot",
+        "subtitle": "Official Bot API long polling (zero webhook or public IP; supports system proxy & mirror).",
+        "enableAria": "Enable Telegram channel",
+        "tokenLabel": "Bot Token (@BotFather)",
+        "tokenPlaceholder": "Paste BotFather token (123456:ABC...)",
+        "useSystemProxyTitle": "Route via system proxy",
+        "useSystemProxyDesc": "Automatically reuses OS / Clash / v2rayN / Surge proxy settings on desktop.",
+        "customBaseUrlLabel": "Custom Bot API Base URL / Mirror (optional)"
+      },
+      "pairing": {
+        "pairedTitle": "Owner DM paired",
+        "unpairedTitle": "Pair your 1-on-1 DM",
+        "testSend": "Send test",
+        "confirmUnpair": "Confirm unpair",
+        "unpair": "Unpair",
+        "regenerateCode": "Regenerate code",
+        "generateCode": "Generate 6-digit code",
+        "p2pOnlyBadge": "P2P DM only",
+        "copied": "Copied",
+        "copyCommand": "Copy /pair",
+        "codeInstructions": "Send {{cmd}} in a 1-on-1 direct message to your bot within 5 minutes. Group chats are silently ignored.",
+        "readyHint": "Generate a one-time 6-digit code and send /pair <code> directly to your bot to bind your owner DM.",
+        "saveFirstHint": "Save valid credentials and enable this channel before generating a pairing code.",
+        "activeHiddenHint": "A pairing code is active ({{remaining}} left). Click Regenerate code if you need to view a fresh code.",
+        "copyFailed": "Could not copy pairing command"
+      },
+      "push": {
+        "sectionTitle": "Built-in pushes (0-token)",
+        "governanceTitle": "Governance proposals",
+        "governanceDesc": "Approve or reject team org and rule proposals remotely",
+        "inlineTitle": "Agent tool approvals & questions",
+        "inlineDesc": "Real-time file edit, shell approval & single-choice cards",
+        "failFastTitle": "Fail-fast & stall alerts",
+        "failFastDesc": "Instant alerts when a delegation or agent turn fails or stalls",
+        "delegationsTitle": "Delegation completion summaries",
+        "delegationsDesc": "Zero-token summary cards when delegated work finishes",
+        "briefingTitle": "Scheduled routine digests",
+        "briefingDesc": "Push completed scheduled automation outputs to your DM"
+      },
+      "toast": {
+        "saved": "IM channel settings saved",
+        "unpaired": "Owner DM unpaired",
+        "testSent": "Test message delivered to your DM"
+      },
+      "hostOffline": "This host is currently offline. Reconnect the host to manage IM channel settings."
     }
   },
   "crashReport": {

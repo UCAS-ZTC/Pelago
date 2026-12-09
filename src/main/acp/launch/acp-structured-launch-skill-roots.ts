@@ -22,8 +22,17 @@ export function childEnvironmentView(
     }
   }
   Object.assign(view, env)
-  for (const key of envToDelete) {
-    delete view[key]
+  if (process.platform === 'win32') {
+    const deleteUpper = new Set(envToDelete.map((key) => key.toUpperCase()))
+    for (const key of Object.keys(view)) {
+      if (deleteUpper.has(key.toUpperCase())) {
+        delete view[key]
+      }
+    }
+  } else {
+    for (const key of envToDelete) {
+      delete view[key]
+    }
   }
   return view
 }

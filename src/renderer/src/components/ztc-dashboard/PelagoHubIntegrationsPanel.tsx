@@ -1,30 +1,34 @@
-// Unified inline Hub tab consolidating host-scoped MCP Servers and external Source/Task Integrations in one place.
-import { useState } from 'react'
-import { Blocks, BookOpen, ChevronLeft, ListChecks, Plug } from 'lucide-react'
+// Unified inline Hub tab consolidating host-scoped MCP Servers, External Services, and IM Channels.
+import { Blocks, BookOpen, ChevronLeft, ListChecks, MessageSquare, Plug } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store/index'
+import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import type { RuntimeClientTarget } from '../../../../shared/remote-runtime/host-catalog/runtime-client-target'
+import { PelagoImBridgePanel } from '../pelago-im-bridge/PelagoImBridgePanel'
 import { IntegrationsPane } from '../settings/integrations/IntegrationsPane'
 import type { McpServerSubPage } from '../settings/mcp-servers/mcp-server-sub-page'
 import { McpServersSettings } from '../settings/mcp-servers/McpServersSettings'
 
-type HubIntegrationsSubTab = 'mcp' | 'providers'
-
 export function PelagoHubIntegrationsPanel({
+  hostId,
   target,
   hasMultipleHosts,
+  offline = false,
   mcpSubPage,
   onMcpSubPage
 }: {
+  hostId: ExecutionHostId
   target: RuntimeClientTarget
   hasMultipleHosts: boolean
+  offline?: boolean
   mcpSubPage: McpServerSubPage | null
   onMcpSubPage: (next: McpServerSubPage | null) => void
 }): React.JSX.Element {
   const t = useTranslate()
-  const [subTab, setSubTab] = useState<HubIntegrationsSubTab>('mcp')
+  const subTab = useAppStore((s) => s.ztcIntegrationsSubTab)
+  const setSubTab = useAppStore((s) => s.setZtcIntegrationsSubTab)
 
   const openSettingsPane = (pane: 'tasks' | 'linear') => {
     const state = useAppStore.getState()
@@ -36,8 +40,8 @@ export function PelagoHubIntegrationsPanel({
     <Tabs
       value={subTab}
       onValueChange={(value) => {
-        if (value === 'mcp' || value === 'providers') {
-          if (value === 'providers') {
+        if (value === 'mcp' || value === 'providers' || value === 'im-bridge') {
+          if (value !== 'mcp') {
             onMcpSubPage(null)
           }
           setSubTab(value)
@@ -59,6 +63,10 @@ export function PelagoHubIntegrationsPanel({
           <TabsTrigger value="providers">
             <Blocks className="size-3.5" aria-hidden />
             <span>{t('ztc.hub.integrations.providersTab', 'External Services')}</span>
+          </TabsTrigger>
+          <TabsTrigger value="im-bridge" data-pelago-tab-im-bridge="">
+            <MessageSquare className="size-3.5" aria-hidden />
+            <span>{t('ztc.hub.integrations.imBridgeTab', 'IM Channels')}</span>
           </TabsTrigger>
         </TabsList>
 
@@ -123,6 +131,10 @@ export function PelagoHubIntegrationsPanel({
           </p>
           <IntegrationsPane />
         </div>
+      </TabsContent>
+
+      <TabsContent value="im-bridge">
+        <PelagoImBridgePanel hostId={hostId} target={target} offline={offline} />
       </TabsContent>
     </Tabs>
   )

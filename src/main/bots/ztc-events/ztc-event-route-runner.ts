@@ -49,6 +49,13 @@ export type ZtcEventActionExecutorDeps = {
     rootKey: string
     depth: number
   }) => Promise<unknown>
+  notifyIm?: (input: {
+    channels?: readonly ('feishu' | 'telegram')[]
+    title?: string
+    message: string
+    severity?: 'info' | 'warning' | 'critical'
+    event: ZtcEventEnvelope
+  }) => Promise<string>
 }
 
 function asCardStatus(raw: string | undefined): ZtcCardStatus | undefined {
@@ -72,6 +79,19 @@ function parseStrictFiniteNumber(raw: unknown): number | null {
     return Number.isFinite(num) ? num : null
   }
   return null
+}
+
+function resolveCardOwnerBotId(
+  deps: ZtcEventActionExecutorDeps,
+  action: { shared?: boolean; ownerBotId?: string },
+  event: ZtcEventEnvelope
+): string {
+  const raw = action.shared
+    ? ZTC_CARD_SHARED_OWNER_ID
+    : (action.ownerBotId ?? ZTC_CARD_SHARED_OWNER_ID)
+  return raw === ZTC_CARD_SHARED_OWNER_ID
+    ? ZTC_CARD_SHARED_OWNER_ID
+    : (deps.resolveBotId?.(raw, event.actorBotId) ?? raw)
 }
 
 function eventEnvVars(event: ZtcEventEnvelope): Record<string, string> {
@@ -124,13 +144,7 @@ export async function executeZtcEventRoute(
       const detailMd = action.detailMarkdownTemplate
         ? renderZtcTemplate(action.detailMarkdownTemplate, event)
         : undefined
-      const rawOwner = action.shared
-        ? ZTC_CARD_SHARED_OWNER_ID
-        : (action.ownerBotId ?? ZTC_CARD_SHARED_OWNER_ID)
-      const ownerBotId =
-        rawOwner === ZTC_CARD_SHARED_OWNER_ID
-          ? ZTC_CARD_SHARED_OWNER_ID
-          : (deps.resolveBotId?.(rawOwner, event.actorBotId) ?? rawOwner)
+      const ownerBotId = resolveCardOwnerBotId(deps, action, event)
       const card = await deps.botCards.patchPoint({
         cardId: action.cardId,
         ownerBotId,
@@ -157,13 +171,7 @@ export async function executeZtcEventRoute(
       })
       summary = `Patched card "${card.cardId}" (${action.seriesId} @ ${x} = ${y}) -> v${card.version}`
     } else if (action.kind === 'upsert_card') {
-      const rawOwner = action.shared
-        ? ZTC_CARD_SHARED_OWNER_ID
-        : (action.ownerBotId ?? ZTC_CARD_SHARED_OWNER_ID)
-      const ownerBotId =
-        rawOwner === ZTC_CARD_SHARED_OWNER_ID
-          ? ZTC_CARD_SHARED_OWNER_ID
-          : (deps.resolveBotId?.(rawOwner, event.actorBotId) ?? rawOwner)
+      const ownerBotId = resolveCardOwnerBotId(deps, action, event)
       const card = await deps.botCards.upsert({
         cardId: action.cardId,
         ownerBotId,
@@ -246,6 +254,24 @@ export async function executeZtcEventRoute(
         depth: event.depth + 1
       })
       summary = `Emitted chained event "${action.eventType}"`
+    } else if (action.kind === 'notify_im') {
+      if (!deps.notifyIm) {
+        throw new Error('IM Bridge notification handler is unavailable on this host.')
+      }
+      const title = action.titleTemplate
+        ? renderZtcTemplate(action.titleTemplate, event).trim()
+        : undefined
+      const message = renderZtcTemplate(action.messageTemplate, event).trim()
+      if (!message) {
+        throw new Error('notify_im messageTemplate rendered to empty text.')
+      }
+      summary = await deps.notifyIm({
+        ...(action.channels ? { channels: action.channels } : {}),
+        ...(title ? { title } : {}),
+        message,
+        ...(action.severity ? { severity: action.severity } : {}),
+        event
+      })
     }
     return {
       dispatchId: `dsp-${randomUUID()}`,

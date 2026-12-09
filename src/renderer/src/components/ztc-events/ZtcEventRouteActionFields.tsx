@@ -16,6 +16,7 @@ import type { Bot } from '../../../../shared/bot-types'
 import { findChiefBot } from '../../../../shared/ztc-bots/pelago-org-tree'
 import type { ZtcCardRecord } from '../../../../shared/ztc-cards/ztc-card-types'
 import type { ZtcEventRouteAction } from '../../../../shared/ztc-events/ztc-event-types'
+import { ZtcEventNotifyImActionFields } from './ZtcEventNotifyImActionFields'
 
 const TEMPLATE_VAR_CHIPS = [
   '{{result.status}}',
@@ -387,6 +388,10 @@ export function ZtcEventRouteActionFields({
         />
       </div>
     )
+  }
+
+  if (action.kind === 'notify_im') {
+    return <ZtcEventNotifyImActionFields action={action} onChange={onChange} />
   }
 
   const chainedPlaceholder = t(

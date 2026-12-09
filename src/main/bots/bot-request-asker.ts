@@ -6,7 +6,10 @@ import type {
   AgentJournalRenderItem,
   AgentJournalSubmission
 } from '../../shared/agent-session/journal/agent-session-journal-types'
-import type { ConnectorSource } from '../../shared/connectors/external-conversation-link'
+import type {
+  ConnectorMessageSource,
+  ConnectorSource
+} from '../../shared/connectors/external-conversation-link'
 import {
   actsForOwner,
   distinctAskers,
@@ -27,7 +30,7 @@ export type BotRequestConversation = { source: ConnectorSource; externalId: stri
 /** Where the turn's message was asked: an issue key, owner/repo#N or Slack channel id, with a link
  *  to the message when the source gave one. */
 export type BotWakingPlace = {
-  source: ConnectorSource
+  source: ConnectorMessageSource
   placeId: string
   url?: string
   /** The message itself as an action ref, from the cloud; a reaction goes on it. */

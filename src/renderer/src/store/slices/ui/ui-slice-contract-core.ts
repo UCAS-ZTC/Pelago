@@ -155,6 +155,7 @@ export type DiffNotesSendMenuOpenRequest = {
 
 export type ZtcDashboardSection = 'cards' | 'org' | 'events' | 'integrations' | 'shared' | 'guide'
 export type ZtcSharedHubTab = 'instructions' | 'memory' | 'departments' | 'defaults' | 'models'
+export type ZtcIntegrationsSubTab = 'mcp' | 'providers' | 'im-bridge'
 
 export type UISliceCore = {
   sidebarOpen: boolean
@@ -199,6 +200,7 @@ export type UISliceCore = {
   previousViewBeforeZtcDashboard: Exclude<UiViewHistory, 'ztc-dashboard'>
   ztcDashboardSection: ZtcDashboardSection
   ztcSharedHubTab: ZtcSharedHubTab
+  ztcIntegrationsSubTab: ZtcIntegrationsSubTab
   setActiveView: (view: UISliceCore['activeView']) => void
   taskPageData: TaskPageData
   taskResumeState: TaskResumeState | undefined
@@ -260,10 +262,11 @@ export type UISliceCore = {
   closePluginsPage: () => void
   openZtcDashboardPage: (
     section?: ZtcDashboardSection,
-    options?: { sharedTab?: ZtcSharedHubTab }
+    options?: { sharedTab?: ZtcSharedHubTab; integrationsTab?: ZtcIntegrationsSubTab }
   ) => void
   setZtcDashboardSection: (section: ZtcDashboardSection) => void
   setZtcSharedHubTab: (tab: ZtcSharedHubTab) => void
+  setZtcIntegrationsSubTab: (tab: ZtcIntegrationsSubTab) => void
   closeZtcDashboardPage: () => void
   setNewWorkspaceDraft: (draft: NonNullable<UISliceCore['newWorkspaceDraft']>) => void
   clearNewWorkspaceDraft: () => void

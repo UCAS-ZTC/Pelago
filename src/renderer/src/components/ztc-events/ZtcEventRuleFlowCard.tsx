@@ -4,6 +4,7 @@ import {
   AlertTriangle,
   ArrowRight,
   BarChart3,
+  Bell,
   Clock,
   Edit2,
   FilePlus2,
@@ -114,6 +115,21 @@ function RouteActionPill({
     return (
       <span className={baseClass} title={label}>
         <Send className="size-3 shrink-0 text-primary" aria-hidden />
+        <span className="truncate">{label}</span>
+      </span>
+    )
+  }
+  if (action.kind === 'notify_im') {
+    const targetText =
+      action.channels && action.channels.length === 1
+        ? action.channels[0] === 'feishu'
+          ? t('pelago.events.flow.notifyImFeishu', 'Feishu')
+          : t('pelago.events.flow.notifyImTelegram', 'Telegram')
+        : t('pelago.events.flow.notifyImAll', 'IM Owner DM')
+    const label = t('pelago.events.flow.notifyIm', 'Notify · {{target}}', { target: targetText })
+    return (
+      <span className={baseClass} title={label}>
+        <Bell className="size-3 shrink-0 text-primary" aria-hidden />
         <span className="truncate">{label}</span>
       </span>
     )
