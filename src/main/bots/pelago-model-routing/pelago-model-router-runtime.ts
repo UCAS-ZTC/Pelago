@@ -1,5 +1,6 @@
 // Runtime wrappers for Pelago model routing (3-layer policy load, live catalog routing, background task routing).
 import type { Bot, BotAgent } from '../../../shared/bot-types'
+import { modelFabricSelectionsEqual } from '../../../shared/model-fabric/model-fabric-identifiers'
 import type { PelagoDepartmentRecord } from '../../../shared/ztc-bots/pelago-department-schema'
 import { ancestorDepartmentsOf } from '../../../shared/ztc-bots/pelago-department-tree'
 import {
@@ -9,6 +10,7 @@ import {
 } from '../../../shared/ztc-bots/pelago-model-policy-resolution'
 import { resolveModelClassification } from '../../../shared/ztc-bots/pelago-model-registry-defaults'
 import type {
+  PelagoModelCatalogEntry,
   PelagoModelPolicy,
   PelagoTaskKind
 } from '../../../shared/ztc-bots/pelago-model-registry-schema'
@@ -80,32 +82,63 @@ export async function loadEffectiveModelPolicyForBot(
   }
 }
 
+function resolveFallbackTier(
+  bot: Bot,
+  allEntries: readonly PelagoModelCatalogEntry[],
+  overrides: Awaited<ReturnType<typeof readModelCatalogOverrides>>
+) {
+  const fallbackModel = bot.modelFabric?.modelId ?? bot.launch?.model
+  const fallbackProviderId = bot.modelFabric?.providerId
+  if (!fallbackModel) {
+    return { fallbackModel, fallbackProviderId, fallbackModelTier: undefined }
+  }
+  const needle = fallbackModel.toLowerCase()
+  const hit = allEntries.find(
+    (e) =>
+      (e.providerId ?? undefined) === (fallbackProviderId ?? undefined) &&
+      (e.agent === bot.agent || Boolean(e.compatibleAgents?.includes(bot.agent))) &&
+      e.modelId.toLowerCase() === needle
+  )
+  const fallbackModelTier =
+    hit?.tier ??
+    resolveModelClassification(bot.agent, fallbackModel, overrides, fallbackProviderId).tier
+  return { fallbackModel, fallbackProviderId, fallbackModelTier }
+}
+
 /** Convenience runtime resolver aggregating catalog + effective policy for a bot. */
 export async function resolveBotModelRouteRuntime(
   runtime: OrcaRuntimeService,
   bot: Bot,
-  request: Omit<ModelRouteRequest, 'fallbackAgent' | 'fallbackModel' | 'fallbackModelTier'>
+  request: Omit<
+    ModelRouteRequest,
+    'fallbackAgent' | 'fallbackProviderId' | 'fallbackModel' | 'fallbackModelTier'
+  >
 ) {
-  const [{ effective }, catalog, overrides] = await Promise.all([
+  const [{ effective }, fullCatalog, overrides] = await Promise.all([
     loadEffectiveModelPolicyForBot(runtime, bot),
-    buildPelagoModelCatalog(runtime, { includeExcluded: false }),
+    buildPelagoModelCatalog(runtime, { includeExcluded: true }),
     readModelCatalogOverrides().catch(() => [])
   ])
+  const entries = fullCatalog.entries.filter((e) => e.tier !== 'excluded')
+  const catalog = { ...fullCatalog, entries }
   const budgetHardLocked =
     request.budgetHardLocked ?? isBotBudgetHardLocked(bot.id, effective.budget)
-  const fallbackModelTier = bot.launch?.model
-    ? resolveModelClassification(bot.agent, bot.launch.model, overrides).tier
-    : undefined
+  const { fallbackModel, fallbackProviderId, fallbackModelTier } = resolveFallbackTier(
+    bot,
+    fullCatalog.entries,
+    overrides
+  )
   const decision = resolveModelRoute(
     {
       ...request,
       budgetHardLocked,
       fallbackAgent: bot.agent,
-      fallbackModel: bot.launch?.model,
+      ...(fallbackProviderId ? { fallbackProviderId } : {}),
+      fallbackModel,
       fallbackModelTier
     },
     effective,
-    catalog.entries
+    entries
   )
   return { decision, effective, catalog }
 }
@@ -136,30 +169,39 @@ export async function resolveBackgroundTaskBot(
     if (!budgetHardLocked && !hasTierChain && !hasSpecialtyChain) {
       return bot
     }
-    const [catalog, overrides] = await Promise.all([
-      buildPelagoModelCatalog(runtime, { includeExcluded: false }),
+    const [fullCatalog, overrides] = await Promise.all([
+      buildPelagoModelCatalog(runtime, { includeExcluded: true }),
       readModelCatalogOverrides().catch(() => [])
     ])
-    const supportedEntries = catalog.entries.filter((entry) => supportsAgent(entry.agent))
+    const supportedEntries = fullCatalog.entries.filter(
+      (entry) =>
+        entry.tier !== 'excluded' &&
+        entry.installed &&
+        (supportsAgent(entry.agent) || Boolean(entry.compatibleAgents?.some(supportsAgent)))
+    )
     if (supportedEntries.length === 0) {
       if (budgetHardLocked) {
         throw new Error(`Bot ${bot.name} is budget hard-locked and has no supported economy model.`)
       }
       return bot
     }
-    const fallbackModelTier = bot.launch?.model
-      ? resolveModelClassification(bot.agent, bot.launch.model, overrides).tier
-      : undefined
+    const { fallbackModel, fallbackProviderId, fallbackModelTier } = resolveFallbackTier(
+      bot,
+      fullCatalog.entries,
+      overrides
+    )
     const decision = resolveModelRoute(
       {
         taskKind,
         tier: targetTier,
         ...(rule?.specialty ? { specialty: rule.specialty } : {}),
         requiresTools: taskKind === 'look_around',
+        allowHttpDirect: false,
         actsForOwner: true,
         budgetHardLocked,
         fallbackAgent: bot.agent,
-        fallbackModel: bot.launch?.model,
+        ...(fallbackProviderId ? { fallbackProviderId } : {}),
+        fallbackModel,
         fallbackModelTier
       },
       effective,
@@ -190,9 +232,14 @@ export async function resolveBackgroundTaskBot(
       decision.permissionStepDownRequired && bot.permissionMode === 'full-access'
         ? 'ask'
         : bot.permissionMode
+    const nextFabric =
+      decision.providerId && nextModel
+        ? { providerId: decision.providerId, modelId: nextModel }
+        : undefined
     if (
       decision.agent === bot.agent &&
       nextPermission === bot.permissionMode &&
+      modelFabricSelectionsEqual(nextFabric, bot.modelFabric) &&
       JSON.stringify(nextLaunch ?? null) === JSON.stringify(bot.launch ?? null)
     ) {
       return bot
@@ -200,6 +247,7 @@ export async function resolveBackgroundTaskBot(
     const { modelFabric: _clearedFabric, ...botWithoutFabric } = bot
     return {
       ...botWithoutFabric,
+      ...(nextFabric ? { modelFabric: nextFabric } : {}),
       agent: decision.agent,
       launch: nextLaunch,
       permissionMode: nextPermission

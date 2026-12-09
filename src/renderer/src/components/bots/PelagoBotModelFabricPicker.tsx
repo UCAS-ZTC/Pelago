@@ -42,7 +42,13 @@ import { useModelFabricProviders } from './use-model-fabric-providers'
 
 const NATIVE_VALUE = '__native__'
 const CUSTOM_PREFIX = '__custom__:'
-const CORE_MANAGED_HARNESSES: readonly BotAgent[] = ['claude', 'codex', 'antigravity']
+const CORE_MANAGED_HARNESSES: readonly BotAgent[] = [
+  'claude',
+  'codex',
+  'antigravity',
+  'pelago-direct'
+]
+const REMOTE_MANAGED_HARNESSES: readonly BotAgent[] = ['claude', 'codex', 'antigravity']
 
 function encodeSelection(providerId: string, modelId: string): string {
   return `m:${providerId}\u0000${modelId}`
@@ -210,9 +216,11 @@ function PickerBody({
     setManualProviderId(null)
   }
 
+  const coreHarnesses =
+    !target || target.kind === 'local' ? CORE_MANAGED_HARNESSES : REMOTE_MANAGED_HARNESSES
   const harnessCandidates: readonly BotAgent[] =
     installedAgents && installedAgents.length > 0
-      ? [...new Set<BotAgent>([...installedAgents, agent, ...CORE_MANAGED_HARNESSES])]
+      ? [...new Set<BotAgent>([...installedAgents, agent, ...coreHarnesses])]
       : BOT_AGENTS
 
   return (

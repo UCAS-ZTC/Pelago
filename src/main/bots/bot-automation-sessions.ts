@@ -5,6 +5,7 @@ import type { BotConversationActsFor } from '../runtime/orchestration/db/bot-req
 import { agentSessionSendBodyFingerprint } from '../../shared/agent-session/requests/structured-agent-session-send-mutation'
 import type { BotAutomationSessions } from '../automations/bot-automation-launch'
 import type { BotRunSend } from './bot-run-turn-watch'
+import { modelFabricSelectionsEqual } from '../../shared/model-fabric/model-fabric-identifiers'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import type { StructuredSessionTurnOutcome } from '../runtime/orchestration/turn-delivery/send-agent-turn'
 import { runtimeBotChats, startBotSession, type botChatSessions } from './bot-chat-session'
@@ -127,16 +128,27 @@ export function runtimeBotAutomationSessions(
   const sessions = botAutomationSessions({
     chats: runtimeBotChats(runtime),
     chatTakingMail: (bot, chatId) => botChatTakingMail(runtime, bot, chatId),
-    startSession: (bot, title, message, actsFor, sessionId, gates) =>
-      startBotSession(runtime, bot, {
+    startSession: (bot, title, message, actsFor, sessionId, gates) => {
+      const stored = runtime.bots.list().find((b) => b.id === bot.id)
+      const fabricOverride = bot.modelFabric
+        ? !modelFabricSelectionsEqual(bot.modelFabric, stored?.modelFabric) ||
+          bot.agent !== stored?.agent
+          ? bot.modelFabric
+          : undefined
+        : stored?.modelFabric
+          ? null
+          : undefined
+      return startBotSession(runtime, bot, {
         message,
         background: true,
         userConversationName: title,
         actsFor,
         ...gates,
+        ...(fabricOverride !== undefined ? { modelFabric: fabricOverride } : {}),
         ...(sessionId ? { sessionId } : {}),
         ...options
-      }),
+      })
+    },
     sendToGroupRoom: (bot, sessionId, text, run) =>
       sendBotGroupAutomationRun(runtimeBotGroups(runtime), bot, sessionId, text, run)
   })

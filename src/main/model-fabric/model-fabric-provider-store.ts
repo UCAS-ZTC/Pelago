@@ -9,6 +9,7 @@ import {
   type ModelFabricProvidersFile,
   type ModelFabricRouteGroup
 } from '../../shared/model-fabric/model-fabric-schemas'
+import { notifyModelFabricProvidersChanged } from './model-fabric-change-events'
 import { normalizeFileQueueKey, readLastGoodJson, writeLastGoodJson } from './lastgood-json-file'
 import {
   createModelFabricKeyVault,
@@ -92,6 +93,7 @@ export function createModelFabricProviderStore(
       validateProvidersFile,
       { ownerTag: OWNER_TAG, protectHandEdits: true }
     )
+    notifyModelFabricProvidersChanged()
   }
 
   function mutateProvider(
@@ -280,6 +282,7 @@ export function createModelFabricProviderStore(
         }
         return out
       }),
+    listAllVaultSecrets: () => vault.listAllSecrets?.() ?? Promise.resolve([]),
     protectionStatus: () => vault.protection()
   }
 }

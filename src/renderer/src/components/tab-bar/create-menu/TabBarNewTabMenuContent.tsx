@@ -10,6 +10,7 @@ import {
   resolveStructuredAgentSessionOwner,
   structuredAgentSessionTargetForHost
 } from '@/runtime/native-chat/session-ownership/structured-agent-session-owner'
+import type { BotAgent } from '../../../../../shared/bot-types'
 import { isManagedModelFabricAgent } from '../../../../../shared/model-fabric/model-fabric-harness-capabilities'
 import { useAppStateValue } from '@/store/retained-views/app-state-view'
 import { ProjectedAgentMenuItems } from '../../agent/launch-menu/AgentMenuItems'
@@ -158,8 +159,17 @@ const TabBarNewTabMenuBody = React.memo(function TabBarNewTabMenuBody({
   )
   const ownerTarget = structuredAgentSessionTargetForHost(ownerHostId)
   const installedManagedAgents =
-    agentMenu.state === 'settled' && agentMenu.detection.detectedIds
-      ? agentMenu.detection.detectedIds.filter(isManagedModelFabricAgent)
+    agentMenu.state === 'settled'
+      ? [
+          ...new Set<BotAgent>([
+            ...(agentMenu.detection.detectedIds?.filter(isManagedModelFabricAgent) ?? []),
+            ...(agentMenu.rows.some(
+              (r) => r.kind === 'chat' && !r.setup && r.agent === 'pelago-direct'
+            )
+              ? (['pelago-direct'] as const)
+              : [])
+          ])
+        ]
       : undefined
   const remoteOwnerTarget = ownerTarget && ownerTarget.kind !== 'local' ? ownerTarget : null
   const remoteFabricSupported =

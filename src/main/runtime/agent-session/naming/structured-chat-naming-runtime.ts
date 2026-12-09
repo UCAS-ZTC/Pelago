@@ -102,7 +102,12 @@ export function structuredChatNamingDeps(
       if (useChatAgent && record.provider === 'antigravity' && !agyNamingAllowed()) {
         return null
       }
-      if (useChatAgent && (record.provider === 'grok' || record.provider === 'antigravity')) {
+      if (
+        useChatAgent &&
+        (record.provider === 'grok' ||
+          record.provider === 'antigravity' ||
+          record.provider === 'pelago-direct')
+      ) {
         const generateText = getStructuredAgentSessionHost()?.deps.adapter.generateText
         try {
           if (!generateText) {

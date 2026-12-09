@@ -1,3 +1,4 @@
+import type { Bot } from '../../../../shared/bot-types'
 import type { ReadOnlySessionMode } from '../../../bots/bot-look-around-policy'
 import type { SessionMcpTools } from '../../../mcp-servers/session-mcp-tools'
 import type { SessionModelFabricLaunchEnv } from '../../../model-fabric/model-fabric-harness-env'
@@ -92,6 +93,10 @@ export type StructuredAgentSessionRuntimeDeps = StructuredAgentSessionTransportO
   ) => Promise<SessionModelFabricLaunchEnv | null>
   /** Pure eligibility check used before child sealing (Codex/Antigravity CLI auth flags). */
   isSessionModelFabricEnabled?: (record: AgentSessionRecord) => boolean
+  /** Resolves the owning Bot for a session (used by in-process Pelago Direct for budget & modelFabric). */
+  resolveSessionBot?: (record: AgentSessionRecord) => Bot | null
+  /** Resolves the merged Company -> Department -> Bot spend budget for a bot. */
+  resolveEffectiveBotBudget?: (bot: Bot) => Promise<NonNullable<Bot['modelPolicy']>['budget']>
   /** See `StructuredAgentLaunchSources.resolveToolServers`. */
   resolveSessionToolServers?: (
     record: AgentSessionRecord,

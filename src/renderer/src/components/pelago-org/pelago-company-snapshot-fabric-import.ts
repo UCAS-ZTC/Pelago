@@ -25,7 +25,8 @@ export async function importSnapshotModelFabricProviders(
   providers: readonly PelagoSnapshotModelFabricProvider[] | undefined,
   liveProviderIds: ReadonlySet<string> | null,
   mode: PelagoSnapshotImportMode,
-  target: PelagoOrgRpcTarget
+  target: PelagoOrgRpcTarget,
+  includePrivateNetwork = false
 ): Promise<{ applied: number; skippedLegacy: number; appliedIds: Set<string> }> {
   const appliedIds = new Set<string>()
   if (!providers || providers.length === 0) {
@@ -54,10 +55,7 @@ export async function importSnapshotModelFabricProviders(
         keyStrategy: mode === 'replace' ? (provider.keyStrategy ?? null) : provider.keyStrategy,
         cacheAffinity:
           mode === 'replace' ? (provider.cacheAffinity ?? null) : provider.cacheAffinity,
-        allowPrivateNetwork:
-          mode === 'replace'
-            ? (provider.allowPrivateNetwork ?? false)
-            : provider.allowPrivateNetwork
+        allowPrivateNetwork: includePrivateNetwork && provider.allowPrivateNetwork === true
       },
       target
     ).then(

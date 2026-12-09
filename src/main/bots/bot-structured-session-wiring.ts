@@ -1,9 +1,6 @@
 // A host's structured-session wiring for bots: preambles, own tools, the turn context, and look-around turns.
 import type { Bot } from '../../shared/bot-types'
-import {
-  resolveBotSessionModelFabricEnv,
-  resolveEffectiveRecordModelFabric
-} from '../model-fabric/model-fabric-runtime-service'
+import { createBotModelFabricSessionWiring } from './bot-model-fabric-wiring'
 import { BoundedMap } from '../../shared/collections/bounded-map'
 import type { KnownPairedBotRoster } from './paired-bot-rosters'
 import type { StructuredAgentSessionRuntimeDeps } from '../runtime/agent-session/installation/structured-agent-session-runtime-contract'
@@ -99,6 +96,8 @@ export function botStructuredSessionWiring(deps: {
     | 'prepareSessionLaunch'
     | 'resolveSessionModelFabricEnv'
     | 'isSessionModelFabricEnabled'
+    | 'resolveSessionBot'
+    | 'resolveEffectiveBotBudget'
     | 'turnContext'
     | 'readOnlySession'
     | 'quietTurnEnd'
@@ -223,10 +222,11 @@ export function botStructuredSessionWiring(deps: {
         )
       }
     },
-    resolveSessionModelFabricEnv: (record, spawnToken) =>
-      resolveBotSessionModelFabricEnv(botOfRecord(record), record, botById, spawnToken),
-    isSessionModelFabricEnabled: (record) =>
-      resolveEffectiveRecordModelFabric(botOfRecord(record), record) !== null,
+    ...createBotModelFabricSessionWiring({
+      botById,
+      botOfRecord,
+      listDepartments: deps.listDepartments
+    }),
     // Every session: a bot's own tools in its home, and the host's MCP servers where they're on.
     resolveSessionToolServers: async (record, launchDirectory, relays, spawnToken) => {
       const bot = botOfRecord(record)

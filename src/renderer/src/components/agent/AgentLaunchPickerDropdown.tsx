@@ -44,6 +44,7 @@ export type AgentLaunchPickerDropdownPick = (
 export type AgentLaunchPickerModelFabricProps = {
   modelFabricTarget?: RuntimeClientTarget
   modelFabric?: ModelFabricSelectionRef | null
+  modelFabricAllowedAgents?: readonly BotAgent[]
   onPickModelFabric?: (agent: BotAgent | null, selection: ModelFabricSelectionRef | null) => void
 }
 
@@ -75,17 +76,14 @@ export function AgentLaunchPickerDropdown(props: AgentLaunchPickerDropdownProps)
   const t = useTranslate()
   const { entries, agent, draftScope, onPaneChange, blankTerminal } = props
   const remoteFabricTarget =
-    props.modelFabricTarget && props.modelFabricTarget.kind !== 'local'
-      ? props.modelFabricTarget
-      : null
+    props.modelFabricTarget?.kind !== 'local' ? (props.modelFabricTarget ?? null) : null
   const remoteFabricSupported =
     useStructuredAgentSessionHostCapabilityState(
       remoteFabricTarget,
       AGENT_SESSION_MODEL_FABRIC_CAPABILITY,
       true
     ) === 'supported'
-  const supportsModelFabric =
-    !props.modelFabricTarget || props.modelFabricTarget.kind === 'local' || remoteFabricSupported
+  const supportsModelFabric = !remoteFabricTarget || remoteFabricSupported
   const leadingChoices = props.choices?.filter((choice) => choice.leading)
   const underChoices = props.choices?.filter((choice) => !choice.leading)
   const leadingRows = useRef<HTMLDivElement>(null)
@@ -207,6 +205,7 @@ export function AgentLaunchPickerDropdown(props: AgentLaunchPickerDropdownProps)
           supportsModelFabric={supportsModelFabric}
           activeAgent={agent}
           activeSelection={props.modelFabric ?? null}
+          installedAgents={props.modelFabricAllowedAgents}
           disabled={props.disabled}
           onSelect={(nextAgent, selection) => {
             props.onPickModelFabric?.(nextAgent, selection)

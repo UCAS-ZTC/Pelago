@@ -17,6 +17,7 @@ import type {
   AgentModelCatalogReadParams
 } from './agent-model-catalog-service-contract'
 export type { AgentModelCatalogServiceDeps, AgentModelCatalogService }
+import { onModelFabricProvidersChanged } from '../../model-fabric/model-fabric-change-events'
 import { onAtRestCommandContextRetired } from '../agent-session-wire/options/at-rest-command-context'
 import {
   createAgentModelCatalogSnapshot,
@@ -41,6 +42,7 @@ export function createAgentModelCatalogService(
   )
   // A listing that failed because the agent was missing must rerun once Orca installs it.
   const unbindReleases = onManagedRuntimeReleasesChanged(() => deps.store.refreshInputs(false))
+  const unbindFabric = onModelFabricProvidersChanged(() => deps.store.expireScopes('pelago-direct'))
   const tasks = new Set<Promise<unknown>>()
   const lifetime = new AbortController()
   const admission = new AgentModelCatalogAdmission()
@@ -159,6 +161,7 @@ export function createAgentModelCatalogService(
       unbindRetirement()
       unbindRefresh()
       unbindReleases()
+      unbindFabric()
       retireContext()
       deps.store.clearPartialAttempts()
       await Promise.allSettled(tasks)

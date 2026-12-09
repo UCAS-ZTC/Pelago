@@ -3,13 +3,13 @@ import {
   emptyIrUsage,
   isJsonRecord,
   isNonNegativeInt,
-  parseToolArgsObject,
   type ModelFabricIrPart,
   type ModelFabricIrResponse,
   type ModelFabricIrStopReason,
   type ModelFabricIrToolChoice,
   type ModelFabricIrUsage
 } from './model-fabric-ir-types'
+import { parseToolArgsObject } from './model-fabric-ir-normalization'
 
 export function unwrapGeminiFunctionResponse(resp: unknown): { text: string; isError: boolean } {
   if (!isJsonRecord(resp)) {

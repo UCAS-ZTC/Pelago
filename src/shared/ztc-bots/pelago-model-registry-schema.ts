@@ -41,7 +41,7 @@ export const PELAGO_ROUTING_MODES = ['fixed', 'policy', 'autonomous'] as const
 export type PelagoRoutingMode = (typeof PELAGO_ROUTING_MODES)[number]
 
 export const PELAGO_MAX_MODEL_NOTE_LENGTH = 120
-export const PELAGO_MAX_MODEL_PATTERN_LENGTH = 256
+export const PELAGO_MAX_MODEL_PATTERN_LENGTH = 512
 export const PELAGO_MAX_OVERRIDES = 500
 export const PELAGO_MAX_CHAIN_LENGTH = 8
 
@@ -79,9 +79,17 @@ export function isValidModelOverridePattern(raw: string, matchKind: 'exact' | 'g
   if (!modelPart || modelPart !== modelPart.trim()) {
     return false
   }
+  const atIdx = agentPart.indexOf('@')
+  const baseAgent = atIdx === -1 ? agentPart : agentPart.slice(0, atIdx)
+  const scopedProvider = atIdx === -1 ? undefined : agentPart.slice(atIdx + 1)
+  const validProvider =
+    scopedProvider === undefined ||
+    isSafeModelFabricProviderId(scopedProvider) ||
+    (matchKind === 'glob' && scopedProvider === '*')
   const validAgent =
-    (BOT_AGENTS as readonly string[]).includes(agentPart) ||
-    (matchKind === 'glob' && agentPart === '*')
+    validProvider &&
+    ((BOT_AGENTS as readonly string[]).includes(baseAgent) ||
+      (matchKind === 'glob' && baseAgent === '*'))
   if (!validAgent) {
     return false
   }
@@ -140,6 +148,7 @@ export const PelagoModelRefSchema = lazyZodSchema(() =>
     agent: z.enum(BOT_AGENTS),
     providerId: z
       .string()
+      .trim()
       .refine(isSafeModelFabricProviderId, 'Invalid Model Fabric provider ID.')
       .optional(),
     model: z
@@ -248,6 +257,7 @@ export type PelagoModelHealthStatus =
 export type PelagoModelCatalogEntry = {
   key: string
   agent: BotAgent
+  compatibleAgents?: BotAgent[]
   providerId?: string
   modelId: string
   displayName: string

@@ -1278,7 +1278,7 @@
       "modelToolkit": "Model Toolkit",
       "engine": "Engine",
       "model": "Model",
-      "switchHint": "Use the inline composer switcher below to switch across 23 providers in place without losing chat history.",
+      "switchHint": "Use the inline composer switcher below to switch across 24 providers in place without losing chat history.",
       "workspace": "Workspace & Memory",
       "copyPathAria": "Copy workspace path",
       "spend7d": "7-Day Spend",
@@ -1410,7 +1410,7 @@
     },
     "briefing": {
       "emptyTitle": "Start your AI company",
-      "emptyDesc": "Hire persistent AI employees who share your team memory and switch losslessly across 23 models. Real reports and decisions will appear here automatically.",
+      "emptyDesc": "Hire persistent AI employees who share your team memory and switch losslessly across 24 models. Real reports and decisions will appear here automatically.",
       "ctaHire": "Hire Chief / First Employee",
       "ctaBlueprint": "Choose Blueprint",
       "ctaFolder": "Open Code Folder",
@@ -1733,6 +1733,7 @@
       "importModeAria": "Snapshot import mode",
       "importedToast": "Imported snapshot ({{depts}} departments, {{rules}} rules, {{facts}} shared facts).",
       "includeShellRules": "Include {{count}} shell command rule(s) (skipped by default for safety)",
+      "includePrivateNetwork": "Allow private LAN access for {{count}} imported provider(s) (disabled by default for safety)",
       "incomingSecretsWarn": "Warning: incoming file contains {{count}} secret-like pattern(s). Verify before importing.",
       "keywords": {
         "backup": "backup",
@@ -1762,6 +1763,11 @@
       "importedWithProvidersToast": "Imported snapshot ({{depts}} departments, {{rules}} rules, {{facts}} shared facts, {{providers}} providers).",
       "importedWithLegacyProvidersToast": "Imported snapshot ({{depts}} departments, {{rules}} rules, {{facts}} shared facts; {{providers}} providers skipped on older host)."
     },
+    "direct": {
+      "agentName": "Pelago Direct",
+      "noCliHint": "No CLI installed? Add an API key, Ollama, or local Magpie gateway in Model Fabric to chat right away with Pelago Direct.",
+      "openModelFabric": "Connect API key / Ollama…"
+    },
     "modelFabric": {
       "title": "Custom Providers & Local Magpie (Model Fabric)",
       "desc": "Custom endpoints, encrypted multi-key routing (Order/Rotate/Smart/Pace), cross-provider route groups, cache affinity, and 4-dialect loopback bridging (Anthropic · OpenAI · Responses · Gemini).",
@@ -1771,6 +1777,8 @@
       "loading": "Loading custom providers…",
       "empty": "No custom providers configured. Connect a local Magpie gateway (127.0.0.1:3425) or add your own API key.",
       "upgradeRequired": "This remote host needs Pelago v0.1.0 or newer to manage custom BYOK providers and local Magpie gateways.",
+      "requiresChatSurface": "Custom Model Fabric routing requires native chat mode on this host.",
+      "groupBadge": "Group",
       "backupRecovered": "Provider configuration was automatically restored from its last-good backup after a torn write.",
       "toggleAria": "Enable {{label}}",
       "syncShortBtn": "Sync",

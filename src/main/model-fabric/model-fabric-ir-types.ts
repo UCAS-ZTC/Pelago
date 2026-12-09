@@ -192,19 +192,3 @@ export function isNonNegativeInt(value: unknown): value is number {
 export function isJsonRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
-
-export {
-  assertStatelessCrossProtocol,
-  collectCustomToolNames,
-  effortToThinkingBudget,
-  filterToolChoiceForNames,
-  imagePartToUri,
-  joinSplitAssistantCalls,
-  normalizeIrTurnPairs,
-  parseBase64DataUri,
-  parseReasoningEffort,
-  parseToolArgsObject,
-  thinkingBudgetToEffort,
-  unwrapCustomToolInput,
-  wrapCustomToolSchema
-} from './model-fabric-ir-normalization'

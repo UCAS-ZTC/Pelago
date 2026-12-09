@@ -4,20 +4,22 @@ import {
   parseAnthropicContentBlocks
 } from './model-fabric-anthropic-blocks'
 import {
-  assertStatelessCrossProtocol,
-  effortToThinkingBudget,
-  filterToolChoiceForNames,
   isJsonRecord,
   isNonNegativeInt,
-  normalizeIrTurnPairs,
-  parseReasoningEffort,
-  wrapCustomToolSchema,
   type ModelFabricIrMessage,
   type ModelFabricIrRequest,
   type ModelFabricIrResponseFormat,
   type ModelFabricIrTool,
   type ModelFabricIrToolChoice
 } from './model-fabric-ir-types'
+import {
+  assertStatelessCrossProtocol,
+  effortToThinkingBudget,
+  filterToolChoiceForNames,
+  normalizeIrTurnPairs,
+  parseReasoningEffort,
+  wrapCustomToolSchema
+} from './model-fabric-ir-normalization'
 
 export {
   encodePartToAnthropicBlock,

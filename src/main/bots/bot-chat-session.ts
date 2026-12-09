@@ -269,6 +269,8 @@ export async function startBotSession(
     actsFor?: BotConversationActsFor
     /** Background work that cancels instead of installing the host once it is shutting down. */
     refuseDuringShutdown?: true
+    /** Explicit session-level Model Fabric override (`null` opts out of `bot.modelFabric`). */
+    modelFabric?: Bot['modelFabric'] | null
   } & InProcessCreateOptions = {}
 ): Promise<string> {
   const sessionId = input.sessionId ?? randomUUID()
@@ -276,23 +278,16 @@ export async function startBotSession(
     runtime.getOrchestrationDb().recordBotConversationActsFor(sessionId, input.actsFor)
   }
   const permissionMode = bot.permissionMode && newChatPermissionMode(bot.agent, bot.permissionMode)
-  // A model the agent no longer lists still goes through: the agent's own failure names it, as for any chat.
-  const saved = botStartOptions(
-    () => runtime.requireStore().getSettings(),
-    bot,
-    input.background === true
-  )
+  const readSettings = () => runtime.requireStore().getSettings()
+  const saved = botStartOptions(readSettings, bot, Boolean(input.background))
   const launch = supportedStructuredSeedOptions(bot.agent, saved)
   const dropped = Object.keys(saved).filter((key) => !(key in launch))
   if (dropped.length) {
-    console.warn(
-      `[bots] ${bot.agent} no longer offers ${dropped.join(', ')}; starting without them`
-    )
+    console.warn(`[bots] ${bot.agent} no longer offers ${dropped.join(', ')}`)
   }
-  const options = {
-    ...launch,
-    ...(permissionMode ? { [AGENT_CHAT_PERMISSION_MODE_OPTION_ID]: permissionMode } : {})
-  }
+  const options = permissionMode
+    ? { ...launch, [AGENT_CHAT_PERMISSION_MODE_OPTION_ID]: permissionMode }
+    : launch
   const host = botStructuredHost(runtime, input.refuseDuringShutdown)
   const create = input.background
     ? createBackgroundStructuredAgentSession
@@ -309,12 +304,11 @@ export async function startBotSession(
     },
     worktree: botWorkspaceSelector(bot),
     agent: bot.agent,
-    // A picked model replaces the default selection, so a default effort for another model never rides along.
-    // Background work always replaces it: the chat defaults hold the owner's last pick in any chat.
     ...(launch.model || input.background
       ? { optionsMode: 'replace-model-selection' as const }
       : {}),
     ...(Object.keys(options).length || input.background ? { options } : {}),
+    ...(input.modelFabric !== undefined ? { modelFabric: input.modelFabric } : {}),
     ...(input.message
       ? {
           firstMessage: {

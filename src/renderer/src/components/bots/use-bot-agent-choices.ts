@@ -8,7 +8,11 @@ import type {
   AgentMenuRowsTarget,
   NewTabAgentMenuModel
 } from '../agent/launch-menu/new-tab-agent-menu-model'
-import { botAgentChoices, readyBotDefaultAgent } from '../../../../shared/bots/bot-agent-choices'
+import {
+  botAgentChoices,
+  newBotAgent,
+  readyBotDefaultAgent
+} from '../../../../shared/bots/bot-agent-choices'
 import { useWslHostDistro } from '@/components/wsl-host-mark/WslHostMark'
 
 export type BotAgentMenu = {
@@ -46,7 +50,8 @@ export function useBotAgentMenu(
     choices: botAgentChoices(model, current, installedOnly),
     defaultAgent:
       model.state === 'settled'
-        ? readyBotDefaultAgent(model, model.defaultTuiAgent)
+        ? (readyBotDefaultAgent(model, model.defaultTuiAgent) ??
+          newBotAgent(botAgentChoices(model, undefined, true), undefined))
         : hostDefault && isBotAgent(hostDefault)
           ? hostDefault
           : undefined

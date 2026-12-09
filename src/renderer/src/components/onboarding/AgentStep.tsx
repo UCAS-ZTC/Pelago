@@ -43,6 +43,7 @@ type AgentStepProps = {
   nativeChatProviders?: GlobalSettings['nativeChatProviders']
   yoloPermissions?: boolean
   onYoloPermissionsChange?: (enabled: boolean) => void
+  onBeforeOpenModelFabric?: () => void
 }
 
 export function AgentStep({
@@ -57,7 +58,8 @@ export function AgentStep({
   chatDetected = null,
   nativeChatProviders,
   yoloPermissions = true,
-  onYoloPermissionsChange
+  onYoloPermissionsChange,
+  onBeforeOpenModelFabric
 }: AgentStepProps) {
   const t = useTranslate()
   const agentCatalog = getAgentCatalog()
@@ -82,7 +84,10 @@ export function AgentStep({
   // Without a chat-capable agent installed, Chat UI users see which ones to install.
   const worksInChat = noChatAgents
     ? agentCatalog.filter(
-        (agent) => chatAgents.includes(agent.id) && !availableDetected.has(agent.id)
+        (agent) =>
+          agent.id !== 'pelago-direct' &&
+          chatAgents.includes(agent.id) &&
+          !availableDetected.has(agent.id)
       )
     : []
   // Chat UI mode groups agents by where they open instead of labeling every tile.
@@ -100,6 +105,7 @@ export function AgentStep({
   const showSkeleton = agentSurface !== undefined && isDetecting && !hasDetected
   const selectedEntry =
     selectedAgent &&
+    selectedAgent !== 'pelago-direct' &&
     !availableDetected.has(selectedAgent) &&
     (!chatMode || !chatAgents.includes(selectedAgent) || chatDetected !== null)
       ? agentCatalog.find((a) => a.id === selectedAgent)
@@ -159,9 +165,10 @@ export function AgentStep({
         <NoChatAgentsNotice
           anyDetected={hasDetected}
           chatAgentLabels={agentCatalog
-            .filter((agent) => chatAgents.includes(agent.id))
+            .filter((agent) => agent.id !== 'pelago-direct' && chatAgents.includes(agent.id))
             .map((agent) => agent.label)}
           onUseTerminal={useTerminal}
+          onBeforeOpenModelFabric={onBeforeOpenModelFabric}
         />
       )}
       {selectedTerminalOnly && (

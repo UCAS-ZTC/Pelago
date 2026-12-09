@@ -1,12 +1,12 @@
 // OpenAI Responses API (`/v1/responses`) response <-> canonical IR codec.
 import {
   isJsonRecord,
-  unwrapCustomToolInput,
   type ModelFabricIrPart,
   type ModelFabricIrResponse,
   type ModelFabricIrStopReason,
   type ModelFabricIrUsage
 } from './model-fabric-ir-types'
+import { unwrapCustomToolInput } from './model-fabric-ir-normalization'
 import { extractOpenAiUsage } from './model-fabric-openai-response-codec'
 
 export function extractResponsesTextContent(content: unknown): string {

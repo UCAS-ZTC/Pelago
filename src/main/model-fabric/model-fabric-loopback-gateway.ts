@@ -1,6 +1,6 @@
 // Lazy `127.0.0.1:0` Model Fabric loopback gateway enforcing 4 security locks & session grants.
-import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto'
-import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
+import { randomBytes, randomUUID } from 'node:crypto'
+import type { IncomingMessage, Server, ServerResponse } from 'node:http'
 import {
   CacheAffinityCoordinator,
   type CacheAffinityPersistenceStore
@@ -14,6 +14,7 @@ import {
   validateGatewayHttpLocks
 } from './model-fabric-gateway-errors'
 import {
+  bindLoopbackGatewayServer,
   normalizeGatewayPathname,
   sendGatewayJsonOk,
   type ModelFabricSessionGrant,
@@ -28,11 +29,16 @@ import {
   resolveGatewayGrantPlan,
   singleProtocolOrNull
 } from './model-fabric-gateway-target-resolution'
+import type {
+  GatewayInflightMeta,
+  InProcessModelFabricDispatchDeps
+} from './model-fabric-inprocess-upstream'
 import { hasAnyIrUsage } from './model-fabric-ir-types'
 import { KeyCooldownTracker } from './model-fabric-key-cooldown'
 import { KeyHealthTracker } from './model-fabric-key-health'
 import { createGuardedUpstreamFetch, type UpstreamFetchFn } from './model-fabric-pinned-fetch'
 import type { ModelFabricProviderStore } from './model-fabric-provider-store'
+import { countGrantsByProvider, matchStoredGrantToken } from './model-fabric-session-grants'
 import { DEFAULT_STREAM_STALL_MS } from './model-fabric-sse-usage'
 import { SessionThoughtSignatureStore } from './model-fabric-stream-ir-types'
 
@@ -49,9 +55,10 @@ export class ModelFabricLoopbackGateway {
   private port = 0
   private listening: Promise<number> | null = null
   private listenEpoch = 0
+  private inProcessRevokeSeq = 0
   private closed = false
   private readonly grants = new Map<string, StoredGrant>()
-  private readonly inflight = new Map<AbortController, { token: string; botId?: string }>()
+  private readonly inflight = new Map<AbortController, GatewayInflightMeta>()
   private readonly cooldowns = new KeyCooldownTracker()
   private readonly health = new KeyHealthTracker()
   private readonly affinity: CacheAffinityCoordinator
@@ -75,42 +82,25 @@ export class ModelFabricLoopbackGateway {
     this.onUsage = options.onUsage
   }
 
-  isListening(): boolean {
-    return this.server !== null && this.port > 0
-  }
-
-  inUseCounts(): { activeGrants: number; byProvider: Record<string, number> } {
-    const counts = new Map<string, number>()
-    for (const grant of this.grants.values()) {
-      counts.set(grant.providerId, (counts.get(grant.providerId) ?? 0) + 1)
-    }
-    return { activeGrants: this.grants.size, byProvider: Object.fromEntries(counts) }
-  }
-
-  clearProviderCooldowns(providerId: string): void {
+  isListening = (): boolean => this.server !== null && this.port > 0
+  inUseCounts = () => countGrantsByProvider(this.grants)
+  clearProviderCooldowns = (providerId: string): void => {
     this.cooldowns.clearProvider(providerId)
     this.health.clearProvider(providerId)
   }
-
-  invalidateProviderAffinity(providerId: string): void {
+  invalidateProviderAffinity = (providerId: string): void =>
     this.affinity.invalidateProvider(providerId)
-  }
-
-  invalidateKeyAffinity(providerId: string, keyId: string): void {
+  invalidateKeyAffinity = (providerId: string, keyId: string): void =>
     this.affinity.invalidateKey(providerId, keyId)
-  }
-
-  invalidateRouteGroupAffinity(groupId: string): void {
+  invalidateRouteGroupAffinity = (groupId: string): void =>
     this.affinity.invalidateScopeId(`group:${groupId}`)
-  }
-
-  flushAffinity(): void {
-    this.affinity.flush()
-  }
+  flushAffinity = (): void => this.affinity.flush()
 
   /** Lazily binds `127.0.0.1:0` on first grant and returns an isolated ephemeral session token. */
   async grantSession(input: ModelFabricSessionGrantInput): Promise<ModelFabricSessionGrant> {
-    this.closed = false
+    if (this.closed) {
+      throw new Error('Model Fabric gateway is closed.')
+    }
     const port = await this.listen()
     const token = `pmf_${randomBytes(24).toString('base64url')}`
     this.grants.set(token, { ...input, tokenBuf: Buffer.from(token, 'utf8') })
@@ -122,14 +112,46 @@ export class ModelFabricLoopbackGateway {
     }
   }
 
-  private abortWhere(
-    predicate: (meta: { token: string; botId?: string }) => boolean,
-    reason: string
-  ): void {
+  private abortWhere(predicate: (meta: GatewayInflightMeta) => boolean, reason: string): void {
     for (const [controller, meta] of this.inflight) {
       if (predicate(meta)) {
         controller.abort(new Error(reason))
       }
+    }
+  }
+
+  abortInProcessWhere(
+    predicate: (meta: GatewayInflightMeta) => boolean,
+    reason: string,
+    clearSigSessionId?: string,
+    bumpRouteSeq = true
+  ): void {
+    if (bumpRouteSeq) {
+      this.inProcessRevokeSeq += 1
+    }
+    if (clearSigSessionId) {
+      this.thoughtSignatures.deleteSession(`inproc:${clearSigSessionId}`)
+    }
+    this.abortWhere((meta) => meta.token.startsWith('inproc:') && predicate(meta), reason)
+  }
+
+  inProcessDeps(): InProcessModelFabricDispatchDeps {
+    return {
+      store: this.store,
+      cooldowns: this.cooldowns,
+      health: this.health,
+      affinity: this.affinity,
+      thoughtSignatures: this.thoughtSignatures,
+      fetchUpstream: this.fetchUpstream,
+      stallMs: this.stallMs,
+      isClosed: () => this.closed,
+      revokeVersion: () => this.inProcessRevokeSeq,
+      trackInflight: (controller, meta) => {
+        this.inflight.set(controller, meta)
+        return () => this.inflight.delete(controller)
+      },
+      emitUsage: (meta, report) =>
+        this.emitUsage({ ...meta, ...meta.selection, tokenBuf: Buffer.alloc(0) }, report)
     }
   }
 
@@ -140,6 +162,7 @@ export class ModelFabricLoopbackGateway {
   }
 
   revokeBot(botId: string): void {
+    this.inProcessRevokeSeq += 1
     for (const [token, grant] of this.grants) {
       if (grant.botId === botId) {
         this.grants.delete(token)
@@ -175,57 +198,28 @@ export class ModelFabricLoopbackGateway {
       return this.listening
     }
     const epoch = ++this.listenEpoch
-    this.listening = new Promise<number>((resolve, reject) => {
-      const server = createServer((req, res) => void this.handleRequest(req, res))
-      server.on('upgrade', (req, socket) => {
-        socket.on('error', () => socket.destroy())
-        rejectGatewayUpgradeWithLocks(req, socket, this.port, (t) => this.authenticate(t) !== null)
-      })
-      server.requestTimeout = 0
-      server.headersTimeout = 10_000
-      let bound = false
-      server.on('error', (error) => {
-        if (!bound) {
-          this.clearPendingListen(epoch)
-          reject(error)
-        } else {
-          console.warn('[model-fabric] loopback gateway server error:', error.message)
-        }
-      })
-      server.listen(0, '127.0.0.1', () => {
-        bound = true
-        if (this.closed || this.listenEpoch !== epoch) {
-          server.closeAllConnections()
-          server.close()
-          this.clearPendingListen(epoch)
-          reject(new Error('Model Fabric gateway closed during startup.'))
-          return
-        }
-        const addr = server.address()
-        server.unref()
-        this.server = server
-        this.port = addr && typeof addr === 'object' ? addr.port : 0
-        resolve(this.port)
-      })
+    this.listening = bindLoopbackGatewayServer({
+      onRequest: (req, res) => void this.handleRequest(req, res),
+      onUpgrade: (req, socket, port) =>
+        rejectGatewayUpgradeWithLocks(req, socket, port, (t) => this.authenticate(t) !== null),
+      isStale: () => this.closed || this.listenEpoch !== epoch,
+      onStartupError: () => this.clearPendingListen(epoch)
+    }).then(({ server, port }) => {
+      if (this.closed || this.listenEpoch !== epoch) {
+        server.closeAllConnections()
+        server.close()
+        this.clearPendingListen(epoch)
+        throw new Error('Model Fabric gateway closed during startup.')
+      }
+      this.server = server
+      this.port = port
+      return port
     })
     return this.listening
   }
 
   private authenticate(token: string | null): { token: string; grant: StoredGrant } | null {
-    if (!token) {
-      return null
-    }
-    const candidateBuf = Buffer.from(token, 'utf8')
-    let matched: { token: string; grant: StoredGrant } | null = null
-    for (const [key, grant] of this.grants) {
-      if (
-        candidateBuf.length === grant.tokenBuf.length &&
-        timingSafeEqual(candidateBuf, grant.tokenBuf)
-      ) {
-        matched = { token: key, grant }
-      }
-    }
-    return matched
+    return matchStoredGrantToken(this.grants, token)
   }
 
   private emitUsage(grant: StoredGrant, report: ProxyUsageReport): void {

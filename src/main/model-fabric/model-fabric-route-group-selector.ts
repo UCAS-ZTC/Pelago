@@ -3,7 +3,12 @@ import type { ModelFabricRouteGroup } from '../../shared/model-fabric/model-fabr
 import type { ModelFabricProvider } from '../../shared/model-fabric/model-fabric-schemas'
 import type { CacheAffinityEntry } from './model-fabric-cache-affinity'
 import type { KeyCooldownTracker } from './model-fabric-key-cooldown'
-import { canPaceCandidate, utilizationOf, type KeyHealthTracker } from './model-fabric-key-health'
+import {
+  blockingResetDelayMs,
+  canPaceCandidate,
+  utilizationOf,
+  type KeyHealthTracker
+} from './model-fabric-key-health'
 import type { ActiveKeySecret } from './model-fabric-provider-store'
 import { isLocalModelFabricProvider } from './model-fabric-usage-costing'
 
@@ -80,7 +85,16 @@ function summarizeReadiness(
     return { ready: false, soonestCooldownMs: soonest, primaryKeyId: soonestKey }
   }
   if (stickyReady && stickyKeyId) {
-    return { ready: true, soonestCooldownMs: 0, primaryKeyId: stickyKeyId }
+    const stickySnap = health.snapshot(provider.id, stickyKeyId)?.rateLimit ?? null
+    const stickyAllowed =
+      strategy === 'pace'
+        ? canPaceCandidate(stickySnap, approxInputTokens, now)
+        : strategy === 'smart'
+          ? utilizationOf(stickySnap, now) < 0.95
+          : true
+    if (stickyAllowed) {
+      return { ready: true, soonestCooldownMs: 0, primaryKeyId: stickyKeyId }
+    }
   }
   let bestKey = readyKeys[0]!
   if (readyKeys.length > 1 && strategy === 'smart') {
@@ -93,15 +107,28 @@ function summarizeReadiness(
       }
     }
   } else if (readyKeys.length > 1 && strategy === 'pace') {
-    const rank = (keyId: string) => {
-      const snap = health.snapshot(provider.id, keyId)?.rateLimit ?? null
-      return (canPaceCandidate(snap, approxInputTokens, now) ? 0 : 2) + utilizationOf(snap, now)
+    const comparePaceKey = (a: string, b: string): number => {
+      const sa = health.snapshot(provider.id, a)
+      const sb = health.snapshot(provider.id, b)
+      const rla = sa?.rateLimit ?? null
+      const rlb = sb?.rateLimit ?? null
+      const pa = canPaceCandidate(rla, approxInputTokens, now) ? 0 : 1
+      const pb = canPaceCandidate(rlb, approxInputTokens, now) ? 0 : 1
+      if (pa !== pb) {
+        return pa - pb
+      }
+      if (pa === 1) {
+        const da = blockingResetDelayMs(rla, approxInputTokens, now) ?? Number.POSITIVE_INFINITY
+        const db = blockingResetDelayMs(rlb, approxInputTokens, now) ?? Number.POSITIVE_INFINITY
+        if (da !== db) {
+          return da - db
+        }
+      }
+      const ud = utilizationOf(rla, now) - utilizationOf(rlb, now)
+      return ud !== 0 ? ud : (sa?.inflight ?? 0) - (sb?.inflight ?? 0)
     }
-    let bestRank = rank(bestKey)
     for (let i = 1; i < readyKeys.length; i += 1) {
-      const r = rank(readyKeys[i]!)
-      if (r < bestRank) {
-        bestRank = r
+      if (comparePaceKey(readyKeys[i]!, bestKey) < 0) {
         bestKey = readyKeys[i]!
       }
     }
@@ -208,4 +235,31 @@ export function selectRouteGroupCandidates(params: {
     now
   })
   return { ordered: [...permuted.ordered, ...cooled], paceWaitMs: permuted.paceWaitMs }
+}
+
+/** Projects Route Group key selection & strategy override into per-provider failover options without re-pinning bypassed sticky keys. */
+export function resolveTargetKeyDispatchOptions(params: {
+  isGroup: boolean
+  groupStrategy?: ModelFabricRouteGroup['strategy']
+  providerId: string
+  modelId: string
+  primaryKeyId?: string | null
+  sticky: { providerId: string; modelId: string; keyId: string } | null
+}): {
+  stickyKeyId: string | null
+  preferredKeyId: string | null
+  strategyOverride?: Exclude<ModelFabricRouteGroup['strategy'], 'cheapest'>
+} {
+  const { isGroup, groupStrategy, providerId, modelId, primaryKeyId, sticky } = params
+  const rawSticky =
+    sticky &&
+    sticky.providerId === providerId &&
+    sticky.modelId.toLowerCase() === modelId.toLowerCase()
+      ? sticky.keyId
+      : null
+  const preferredKeyId = isGroup ? (primaryKeyId ?? null) : null
+  const stickyKeyId = isGroup && preferredKeyId && preferredKeyId !== rawSticky ? null : rawSticky
+  const strategyOverride =
+    isGroup && groupStrategy && groupStrategy !== 'cheapest' ? groupStrategy : undefined
+  return { stickyKeyId, preferredKeyId, ...(strategyOverride ? { strategyOverride } : {}) }
 }

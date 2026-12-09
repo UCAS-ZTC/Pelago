@@ -33,7 +33,13 @@ import {
   type PelagoHarnessSwitchScope
 } from './PelagoBotHarnessSwitchExtras'
 
-const MANAGED_HARNESSES: readonly BotAgent[] = ['claude', 'codex', 'antigravity']
+const LOCAL_MANAGED_HARNESSES: readonly BotAgent[] = [
+  'claude',
+  'codex',
+  'antigravity',
+  'pelago-direct'
+]
+const REMOTE_MANAGED_HARNESSES: readonly BotAgent[] = ['claude', 'codex', 'antigravity']
 
 export function formatModelFabricPillLabel(selection: ModelFabricSelectionRef): string {
   return isRouteGroupSelection(selection)
@@ -161,10 +167,22 @@ export function PelagoModelFabricInlineSection({
     }))
     .filter((entry) => entry.models.length > 0)
 
-  const installedSet =
-    installedAgents && installedAgents.length > 0 ? new Set(installedAgents) : undefined
+  const isLocalHost = !target || target.kind === 'local'
+  const managedHarnesses = isLocalHost ? LOCAL_MANAGED_HARNESSES : REMOTE_MANAGED_HARNESSES
+  let installedSet: Set<BotAgent> | undefined
+  if (installedAgents) {
+    const next = new Set<BotAgent>(installedAgents)
+    if (isLocalHost && (enabledProviders.length > 0 || enabledGroups.length > 0)) {
+      next.add('pelago-direct')
+    }
+    if (next.size > 0) {
+      installedSet = next
+    }
+  }
+  const effectivePicked =
+    pickedHarness && (!installedSet || installedSet.has(pickedHarness)) ? pickedHarness : null
   const resolveHarness = (proto: ModelFabricProtocol): BotAgent =>
-    pickedHarness ??
+    effectivePicked ??
     pickDefaultHarnessForProtocol(proto, installedSet) ??
     pickDefaultHarnessForProtocol(proto) ??
     'claude'
@@ -256,8 +274,8 @@ export function PelagoModelFabricInlineSection({
               <span className="text-3xs text-muted-foreground">
                 {t('pelago.modelFabric.inline.harnessLabel', 'Harness:')}
               </span>
-              {MANAGED_HARNESSES.map((harness) => {
-                const selected = pickedHarness === harness
+              {managedHarnesses.map((harness) => {
+                const selected = effectivePicked === harness
                 return (
                   <button
                     key={harness}

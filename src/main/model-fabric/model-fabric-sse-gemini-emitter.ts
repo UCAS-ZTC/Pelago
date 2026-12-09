@@ -5,10 +5,10 @@ import {
 } from './model-fabric-gemini-response-codec'
 import {
   emptyIrUsage,
-  parseToolArgsObject,
   type ModelFabricIrStopReason,
   type ModelFabricIrUsage
 } from './model-fabric-ir-types'
+import { parseToolArgsObject } from './model-fabric-ir-normalization'
 import {
   formatDataSse,
   mergeStreamUsage,

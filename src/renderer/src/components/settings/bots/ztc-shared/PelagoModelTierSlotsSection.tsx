@@ -44,7 +44,10 @@ export function PelagoModelTierSlotsSection({
   const t = useTranslate()
   const [showSpecialties, setShowSpecialties] = useState(false)
 
-  const entryByKey = useMemo(() => new Map(entries.map((entry) => [entry.key, entry])), [entries])
+  const entryByKey = useMemo(
+    () => new Map(entries.map((entry) => [entry.key.toLowerCase(), entry])),
+    [entries]
+  )
   const routableEntries = useMemo(
     () => entries.filter((entry) => entry.tier !== 'excluded'),
     [entries]

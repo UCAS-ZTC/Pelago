@@ -13,6 +13,8 @@ import type {
 import type { StructuredAgentId } from '../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
 import type { StructuredAgentSessionFirstMessage } from '../../shared/agent-session/lifecycle/operations/structured-agent-session-create'
 import type { TuiAgent } from '../../shared/agent-launch/catalog/tui-agent'
+import { isChatOnlyTuiAgent } from '../../shared/agent-launch/catalog/tui-agent-config'
+import { formatAgentTypeLabel } from '../../shared/agent-status/presentation/agent-type-label'
 import type { SetupTrustMismatch } from '../../shared/worktree/create-types'
 import type { AgentLaunchParams } from '../../shared/rpc-contract/agent-launch/agent-launch-params'
 import { toAgentLaunchPreferences } from '../../shared/agent-launch/choices/agent-launch-preferences'
@@ -155,6 +157,12 @@ export function assertTerminalLaunchAdmissible(
   intent: AgentLaunchIntent | AgentLaunchParams,
   mode: AgentLaunchMode
 ): void {
+  if (mode === 'terminal' && isChatOnlyTuiAgent(intent.agent)) {
+    throw new OrchestrationError(
+      'capability_unsupported',
+      `${formatAgentTypeLabel(intent.agent)} is a built-in chat-only agent and cannot open in a terminal.`
+    )
+  }
   if (
     mode === 'terminal' &&
     isStructuredOnlyWorkerLaunchPreferences(intent.agent) &&

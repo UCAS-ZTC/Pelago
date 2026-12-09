@@ -191,7 +191,7 @@ export async function proxyAuthenticatedGatewayRequest(params: {
   }
 
   const readSafeBuf = async (): Promise<Buffer | null> => {
-    const buf = await readBoundedResponseBuffer(upRes, MAX_NON_STREAM_RESPONSE_BYTES)
+    const buf = await readBoundedResponseBuffer(upRes, MAX_NON_STREAM_RESPONSE_BYTES, params.signal)
     return params.signal.aborted ? null : buf
   }
 

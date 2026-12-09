@@ -7,6 +7,7 @@ import { cn } from '@/lib/class-names'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import { i18n, translate } from '@/i18n/i18n'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
+import { useAppStore } from '@/store/index'
 import type { AgentSurface } from './use-onboarding-flow-types'
 import { TerminalLaunchDemo } from './TerminalLaunchDemo'
 
@@ -118,16 +119,29 @@ export function AgentStepNotice({
 export function NoChatAgentsNotice({
   anyDetected,
   chatAgentLabels,
-  onUseTerminal
+  onUseTerminal,
+  onBeforeOpenModelFabric
 }: {
   anyDetected: boolean
   chatAgentLabels: readonly string[]
   onUseTerminal: () => void
+  onBeforeOpenModelFabric?: () => void
 }) {
   const t = useTranslate()
   if (!anyDetected) {
     return (
-      <AgentStepNotice>
+      <AgentStepNotice
+        actionLabel={t('pelago.direct.openModelFabric', 'Connect API key / Ollama…')}
+        onAction={() => {
+          onBeforeOpenModelFabric?.()
+          const store = useAppStore.getState()
+          store.closeModal()
+          if (store.activeView === 'settings') {
+            store.closeSettingsPage()
+          }
+          store.openZtcDashboardPage('shared', { sharedTab: 'models' })
+        }}
+      >
         <Trans
           i18n={i18n}
           defaults={t(
@@ -140,7 +154,11 @@ export function NoChatAgentsNotice({
             }
           )}
           components={emphasis}
-        />
+        />{' '}
+        {t(
+          'pelago.direct.noCliHint',
+          'No CLI installed? Add an API key, Ollama, or local Magpie gateway in Model Fabric to chat right away with Pelago Direct.'
+        )}
       </AgentStepNotice>
     )
   }

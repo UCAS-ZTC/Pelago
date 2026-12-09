@@ -1,5 +1,6 @@
 // Low-level HTTP frame I/O, strict Host/token checks, header filtering, and scrubbed error replies.
-import type { IncomingMessage, ServerResponse } from 'node:http'
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
+import type { Duplex } from 'node:stream'
 import type { BotAgent } from '../../shared/bots/bot-agent-ids'
 import type { ModelFabricProtocol } from '../../shared/model-fabric/model-fabric-identifiers'
 import type { PelagoRoutableTier } from '../../shared/ztc-bots/pelago-model-registry-schema'
@@ -37,6 +38,48 @@ export type ModelFabricUsageRecord = {
 }
 
 export const MAX_GATEWAY_REQUEST_BODY_BYTES = 16 * 1024 * 1024
+
+/** Binds an ephemeral `127.0.0.1:0` HTTP server with unref and cancellation check on startup. */
+export function bindLoopbackGatewayServer(params: {
+  onRequest: (req: IncomingMessage, res: ServerResponse) => void
+  onUpgrade: (req: IncomingMessage, socket: Duplex, port: number) => void
+  isStale: () => boolean
+  onStartupError: () => void
+}): Promise<{ server: Server; port: number }> {
+  return new Promise((resolve, reject) => {
+    let port = 0
+    let bound = false
+    const server = createServer(params.onRequest)
+    server.on('upgrade', (req, socket) => {
+      socket.on('error', () => socket.destroy())
+      params.onUpgrade(req, socket, port)
+    })
+    server.requestTimeout = 0
+    server.headersTimeout = 10_000
+    server.on('error', (error) => {
+      if (!bound) {
+        params.onStartupError()
+        reject(error)
+      } else {
+        console.warn('[model-fabric] loopback gateway server error:', error.message)
+      }
+    })
+    server.listen(0, '127.0.0.1', () => {
+      bound = true
+      if (params.isStale()) {
+        server.closeAllConnections()
+        server.close()
+        params.onStartupError()
+        reject(new Error('Model Fabric gateway closed during startup.'))
+        return
+      }
+      const addr = server.address()
+      server.unref()
+      port = addr && typeof addr === 'object' ? addr.port : 0
+      resolve({ server, port })
+    })
+  })
+}
 
 const HOP_BY_HOP_HEADERS = new Set([
   'connection',
@@ -213,17 +256,34 @@ export function copySafeUpstreamHeaders(upstream: Response, target: Record<strin
 
 export async function readBoundedResponseBuffer(
   response: Response,
-  limitBytes: number
+  limitBytes: number,
+  signal?: AbortSignal
 ): Promise<Buffer> {
+  if (signal?.aborted) {
+    await response.body?.cancel().catch(() => undefined)
+    throw signal.reason instanceof Error ? signal.reason : new Error('Request aborted.')
+  }
   if (!response.body) {
     return Buffer.alloc(0)
   }
   const reader = response.body.getReader()
   const chunks: Buffer[] = []
   let total = 0
+  let onAbort: (() => void) | undefined
+  const abortPromise = signal
+    ? new Promise<never>((_resolve, reject) => {
+        onAbort = () => {
+          void reader.cancel().catch(() => undefined)
+          reject(signal.reason instanceof Error ? signal.reason : new Error('Request aborted.'))
+        }
+        signal.addEventListener('abort', onAbort, { once: true })
+      })
+    : null
   try {
     while (true) {
-      const { value, done } = await reader.read()
+      const { value, done } = abortPromise
+        ? await Promise.race([reader.read(), abortPromise])
+        : await reader.read()
       if (done) {
         break
       }
@@ -236,6 +296,9 @@ export async function readBoundedResponseBuffer(
       }
     }
   } finally {
+    if (signal && onAbort) {
+      signal.removeEventListener('abort', onAbort)
+    }
     await reader.cancel().catch(() => undefined)
     reader.releaseLock()
   }

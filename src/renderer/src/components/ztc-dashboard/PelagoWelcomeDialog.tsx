@@ -19,6 +19,8 @@ import { useSystemPrefersDark } from '@/hooks/theme/use-system-prefers-dark'
 import { useTranslate } from '@/i18n/use-translate'
 import { useDetectedAgents } from '@/lib/agent-session/launch/inventory/useDetectedAgents'
 import { useBots } from '@/lib/bot-catalog'
+import { useModelFabricProviders } from '@/components/bots/use-model-fabric-providers'
+import { providerNeedsApiKey } from '@/components/settings/bots/ztc-shared/pelago-model-fabric-labels'
 import { ownBotHost, useLiveBotHosts } from '@/lib/bot-hosts'
 import { useAppStore } from '@/store/index'
 import { usePluginThemes } from '@/store/plugins/appearance/plugin-themes'
@@ -165,13 +167,18 @@ export function PelagoWelcomeDialog({
     (currentTerms.preset === 'custom' ? DEFAULT_PELAGO_ORG_TERMINOLOGY_PRESET : currentTerms.preset)
   const terminologyDirty = terminologyPresetOverride !== null
 
+  const { providers: fabricProviders } = useModelFabricProviders({
+    hostId: resolvedHostId,
+    enabled: open && resolvedTarget.kind !== 'environment'
+  })
+  const hasReadyFabric = fabricProviders.some((p) => p.enabled && !providerNeedsApiKey(p))
   const defaultBotAgent = useMemo<BotAgent | undefined>(() => {
-    if (!detected.detectedIds || detected.detectedIds.length === 0) {
-      return undefined
+    if (detected.detectedIds && detected.detectedIds.length > 0) {
+      const installed = new Set<string>(detected.detectedIds)
+      return BOT_NEW_AGENT_PRIORITY.find((agent) => installed.has(agent))
     }
-    const installed = new Set<string>(detected.detectedIds)
-    return BOT_NEW_AGENT_PRIORITY.find((agent) => installed.has(agent))
-  }, [detected.detectedIds])
+    return hasReadyFabric ? 'pelago-direct' : undefined
+  }, [detected.detectedIds, hasReadyFabric])
 
   const selectedBlueprint = useMemo(
     () => findBlueprintById(selectedBlueprintId),

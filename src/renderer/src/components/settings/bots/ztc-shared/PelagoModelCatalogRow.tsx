@@ -9,6 +9,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { tuiAgentDisplayName } from '../../../../../../shared/agent-launch/catalog/tui-agent-display-names'
+import { PELAGO_ROUTE_GROUP_PROVIDER_ID } from '../../../../../../shared/model-fabric/model-fabric-routing-schemas'
 import {
   PELAGO_MAX_MODEL_NOTE_LENGTH,
   PELAGO_MODEL_SPECIALTIES,
@@ -128,6 +129,15 @@ export function PelagoModelCatalogRow({
               >
                 {entry.displayName}
               </span>
+              {entry.providerId ? (
+                <Badge variant="outline">
+                  <span className="max-w-24 truncate font-mono text-3xs">
+                    {entry.providerId === PELAGO_ROUTE_GROUP_PROVIDER_ID
+                      ? t('pelago.modelFabric.groupBadge', 'Group')
+                      : entry.providerId}
+                  </span>
+                </Badge>
+              ) : null}
               {entry.source === 'user' ? (
                 <Badge variant="secondary">
                   <span className="text-3xs">{t('ztc.modelRegistry.badge.custom', 'Custom')}</span>

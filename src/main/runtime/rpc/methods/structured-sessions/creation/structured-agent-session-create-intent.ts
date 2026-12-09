@@ -16,7 +16,7 @@ export function assertValidStructuredCreateIntentArgs(args: {
   resumeFrom?: unknown
   options?: unknown
   optionsMode?: unknown
-  modelFabric?: ModelFabricSelectionRef
+  modelFabric?: ModelFabricSelectionRef | null
   atRest?: boolean
 }): void {
   if (
@@ -24,7 +24,7 @@ export function assertValidStructuredCreateIntentArgs(args: {
       (args.resumeFrom ||
         args.options ||
         args.optionsMode ||
-        args.modelFabric ||
+        args.modelFabric !== undefined ||
         args.atRest !== true)) ||
     (args.modelFabric && !isManagedModelFabricAgent(args.agent))
   ) {
@@ -38,7 +38,7 @@ export function resolveCreatePickedOptions(args: {
   atRest: boolean
   options?: Readonly<Record<string, string>>
   optionsMode?: 'replace-model-selection'
-  modelFabric?: ModelFabricSelectionRef
+  modelFabric?: ModelFabricSelectionRef | null
   resolvedOptions?: Readonly<Record<string, string>>
 }): Readonly<Record<string, string>> | undefined {
   const overlays = args.atRest
@@ -67,7 +67,7 @@ export function structuredAgentSessionCreateIntentFingerprint(params: {
   firstMessage?: StructuredAgentSessionFirstMessage
   optionsMode?: 'replace-model-selection'
   options?: Readonly<Record<string, string>>
-  modelFabric?: ModelFabricSelectionRef
+  modelFabric?: ModelFabricSelectionRef | null
   userConversationName?: string
 }): string {
   return computeAgentSessionPayloadFingerprint({

@@ -1,0 +1,260 @@
+// Projects enabled Model Fabric BYOK providers & cross-provider Route Groups into PelagoModelCatalogEntry[].
+import { BOT_AGENTS, type BotAgent } from '../../../shared/bot-types'
+import { isBotToolsOffAgent } from '../../../shared/bots/pelago-bot-agent-capabilities'
+import {
+  isHarnessCompatibleWithProtocol,
+  isManagedModelFabricAgent,
+  pickDefaultHarnessForProtocol
+} from '../../../shared/model-fabric/model-fabric-harness-capabilities'
+import {
+  PELAGO_ROUTE_GROUP_PROVIDER_ID,
+  type ModelFabricProvider
+} from '../../../shared/model-fabric/model-fabric-schemas'
+import { compareRoutableTiers } from '../../../shared/ztc-bots/pelago-model-policy-resolution'
+import { resolveModelClassification } from '../../../shared/ztc-bots/pelago-model-registry-defaults'
+import type {
+  PelagoModelCatalogEntry,
+  PelagoModelClassificationOverride,
+  PelagoModelHealthStatus,
+  PelagoModelTier,
+  PelagoRoutableTier
+} from '../../../shared/ztc-bots/pelago-model-registry-schema'
+import { getHostModelFabricProviderStore } from '../../model-fabric/model-fabric-provider-store'
+import { isLocalModelFabricProvider } from '../../model-fabric/model-fabric-usage-costing'
+
+function providerHealth(provider: ModelFabricProvider): PelagoModelHealthStatus {
+  if (provider.authHeaderMode === 'none') {
+    return 'healthy'
+  }
+  return provider.keys.some((k) => k.enabled) ? 'healthy' : 'unauthenticated'
+}
+
+function compatibleHarnessesForProtocol(
+  protocol: ModelFabricProvider['protocol'],
+  installedManaged: ReadonlySet<BotAgent>
+): BotAgent[] {
+  const all = BOT_AGENTS.filter(
+    (a) => isManagedModelFabricAgent(a) && isHarnessCompatibleWithProtocol(a, protocol)
+  )
+  const installed = all.filter((a) => installedManaged.has(a))
+  return installed.length > 0 ? installed : all
+}
+
+function highestRoutableTier(tiers: readonly PelagoModelTier[]): PelagoModelTier {
+  let max: PelagoRoutableTier | null = null
+  for (const tier of tiers) {
+    if (tier === 'excluded') {
+      continue
+    }
+    if (max === null || compareRoutableTiers(tier, max) > 0) {
+      max = tier
+    }
+  }
+  return max ?? 'excluded'
+}
+
+/** Converts enabled Model Fabric providers & Route Groups into normalized 5-layer catalog entries. */
+export async function buildModelFabricCatalogEntries(
+  overrides: readonly PelagoModelClassificationOverride[],
+  installedSet: ReadonlySet<BotAgent>,
+  options: { includeExcluded?: boolean } = {}
+): Promise<PelagoModelCatalogEntry[]> {
+  let snapshot: Awaited<
+    ReturnType<ReturnType<typeof getHostModelFabricProviderStore>['listProviders']>
+  >
+  try {
+    snapshot = await getHostModelFabricProviderStore().listProviders()
+  } catch {
+    return []
+  }
+  const hasReadyProvider = snapshot.providers.some(
+    (p) =>
+      p.enabled &&
+      providerHealth(p) === 'healthy' &&
+      p.models.some((m) => m.id.trim().length > 0 && m.enabled !== false)
+  )
+  const effectiveInstalled = new Set(installedSet)
+  if (hasReadyProvider) {
+    effectiveInstalled.add('pelago-direct')
+  }
+  const installedManaged = new Set([...effectiveInstalled].filter(isManagedModelFabricAgent))
+  const pickHarness = (protocol: ModelFabricProvider['protocol']): BotAgent =>
+    pickDefaultHarnessForProtocol(protocol, installedManaged) ??
+    pickDefaultHarnessForProtocol(protocol) ??
+    'pelago-direct'
+  const providerById = new Map<string, ModelFabricProvider>()
+  const entries: PelagoModelCatalogEntry[] = []
+
+  for (const provider of snapshot.providers) {
+    if (!provider.enabled) {
+      continue
+    }
+    providerById.set(provider.id, provider)
+    const agent = pickHarness(provider.protocol)
+    const compatibleAgents = compatibleHarnessesForProtocol(provider.protocol, installedManaged)
+    const installed = effectiveInstalled.has(agent)
+    const isLocal = isLocalModelFabricProvider(provider)
+    const health = providerHealth(provider)
+
+    for (const model of provider.models) {
+      const modelId = model.id.trim()
+      if (!modelId || model.enabled === false) {
+        continue
+      }
+      const resolved = resolveModelClassification(agent, modelId, overrides, provider.id, {
+        ...(model.tier ? { tier: model.tier } : {}),
+        ...(model.specialties && model.specialties.length > 0
+          ? { specialties: model.specialties }
+          : {}),
+        billingKind: isLocal ? 'local' : 'api',
+        ...(model.pricing ? { pricing: model.pricing, pricingSource: 'user' as const } : {})
+      })
+      if (options.includeExcluded === false && resolved.tier === 'excluded') {
+        continue
+      }
+      entries.push({
+        key: resolved.key,
+        agent,
+        compatibleAgents,
+        providerId: provider.id,
+        modelId,
+        displayName: model.displayName?.trim() || modelId,
+        tier: resolved.tier,
+        specialties: resolved.specialties,
+        billingKind: resolved.billingKind,
+        quotaWeight: resolved.quotaWeight,
+        pricing: resolved.pricing,
+        pricingSource: resolved.pricingSource,
+        ...(resolved.note ? { note: resolved.note } : {}),
+        source: resolved.source,
+        ...(resolved.matchedPattern ? { matchedPattern: resolved.matchedPattern } : {}),
+        isNewDiscovery: false,
+        isCustomOnly: false,
+        defaultTier: resolved.defaults.tier,
+        defaultSpecialties: resolved.defaults.specialties,
+        defaultBillingKind: resolved.defaults.billingKind,
+        defaultQuotaWeight: resolved.defaults.quotaWeight,
+        botToolsOff: isBotToolsOffAgent(agent),
+        installed,
+        health
+      })
+    }
+  }
+
+  for (const group of snapshot.routeGroups) {
+    if (!group.enabled || group.targets.length === 0) {
+      continue
+    }
+    const activeTargets = group.targets
+      .filter((t) => t.enabled !== false)
+      .map((t) => {
+        const provider = providerById.get(t.providerId)
+        if (!provider) {
+          return null
+        }
+        const modelEntry = provider.models.find(
+          (m) => m.id.trim().toLowerCase() === t.modelId.trim().toLowerCase()
+        )
+        if (modelEntry?.enabled === false) {
+          return null
+        }
+        return { provider, modelId: t.modelId, modelEntry }
+      })
+      .filter((item): item is NonNullable<typeof item> => item !== null)
+    if (activeTargets.length === 0) {
+      continue
+    }
+    const primary =
+      activeTargets.find((t) => providerHealth(t.provider) === 'healthy') ?? activeTargets[0]!
+    const agent = pickHarness(primary.provider.protocol)
+    const compatibleAgents = compatibleHarnessesForProtocol(
+      primary.provider.protocol,
+      installedManaged
+    )
+    const installed = effectiveInstalled.has(agent)
+    const allLocal = activeTargets.every((t) => isLocalModelFabricProvider(t.provider))
+    const anyHealthy = activeTargets.some((t) => providerHealth(t.provider) === 'healthy')
+    const healthyTargets = activeTargets.filter((t) => providerHealth(t.provider) === 'healthy')
+    const tierTargets = healthyTargets.length > 0 ? healthyTargets : activeTargets
+    // Take MAX effective tier across routable targets so a mixed group never bypasses ceilings.
+    const memberTiers = tierTargets.map((t) => {
+      const memberAgent = pickHarness(t.provider.protocol)
+      return resolveModelClassification(memberAgent, t.modelId, overrides, t.provider.id, {
+        ...(t.modelEntry?.tier ? { tier: t.modelEntry.tier } : {}),
+        billingKind: isLocalModelFabricProvider(t.provider) ? 'local' : 'api'
+      }).tier
+    })
+    const defaultTier = highestRoutableTier(memberTiers)
+    const resolved = resolveModelClassification(
+      agent,
+      group.id,
+      overrides,
+      PELAGO_ROUTE_GROUP_PROVIDER_ID,
+      {
+        tier: defaultTier,
+        specialties:
+          primary.modelEntry?.specialties && primary.modelEntry.specialties.length > 0
+            ? primary.modelEntry.specialties
+            : ['tool_use'],
+        billingKind: allLocal ? 'local' : 'api',
+        ...(primary.modelEntry?.pricing && !allLocal
+          ? { pricing: primary.modelEntry.pricing, pricingSource: 'user' as const }
+          : {})
+      }
+    )
+    if (options.includeExcluded === false && resolved.tier === 'excluded') {
+      continue
+    }
+    entries.push({
+      key: resolved.key,
+      agent,
+      compatibleAgents,
+      providerId: PELAGO_ROUTE_GROUP_PROVIDER_ID,
+      modelId: group.id,
+      displayName: `${group.label} (${group.strategy})`,
+      tier: resolved.tier,
+      specialties: resolved.specialties,
+      billingKind: resolved.billingKind,
+      quotaWeight: resolved.quotaWeight,
+      pricing: resolved.pricing,
+      pricingSource: resolved.pricingSource,
+      ...(resolved.note ? { note: resolved.note } : {}),
+      source: resolved.source,
+      ...(resolved.matchedPattern ? { matchedPattern: resolved.matchedPattern } : {}),
+      isNewDiscovery: false,
+      isCustomOnly: false,
+      defaultTier: resolved.defaults.tier,
+      defaultSpecialties: resolved.defaults.specialties,
+      defaultBillingKind: resolved.defaults.billingKind,
+      defaultQuotaWeight: resolved.defaults.quotaWeight,
+      botToolsOff: isBotToolsOffAgent(agent),
+      installed,
+      health: anyHealthy ? 'healthy' : 'unauthenticated'
+    })
+  }
+
+  return entries
+}
+
+export async function appendModelFabricCatalogEntries(
+  entries: PelagoModelCatalogEntry[],
+  overrides: readonly PelagoModelClassificationOverride[],
+  installedSet: ReadonlySet<BotAgent>,
+  options: { includeExcluded?: boolean } = {}
+): Promise<void> {
+  const fabricEntries = await buildModelFabricCatalogEntries(overrides, installedSet, options)
+  const seenKeys = new Set(entries.map((e) => e.key.toLowerCase()))
+  for (const entry of fabricEntries) {
+    const key = entry.key.toLowerCase()
+    if (!seenKeys.has(key)) {
+      entries.push(entry)
+      seenKeys.add(key)
+    }
+  }
+  entries.sort(
+    (a, b) =>
+      a.agent.localeCompare(b.agent) ||
+      (a.providerId ?? '').localeCompare(b.providerId ?? '') ||
+      a.modelId.localeCompare(b.modelId)
+  )
+}

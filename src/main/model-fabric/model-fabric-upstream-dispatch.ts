@@ -1,5 +1,6 @@
 // Pre-first-byte multi-key failover, rate-limit header ingestion, and strategy-aware dispatching.
 import type {
+  ModelFabricKeyStrategy,
   ModelFabricLearnedAuthMode,
   ModelFabricProvider
 } from '../../shared/model-fabric/model-fabric-schemas'
@@ -61,18 +62,37 @@ export type DispatchResult = {
   attempts: number
 }
 
+function pinPreferredKey(
+  candidates: ActiveKeySecret[],
+  preferredKeyId: string | null | undefined,
+  limit: number
+): ActiveKeySecret[] {
+  const idx = preferredKeyId ? candidates.findIndex((k) => k.keyId === preferredKeyId) : -1
+  if (idx <= 0) {
+    return candidates.slice(0, limit)
+  }
+  const copy = [...candidates]
+  const [picked] = copy.splice(idx, 1)
+  copy.unshift(picked!)
+  return copy.slice(0, limit)
+}
+
 function selectCandidates(params: {
   provider: ModelFabricProvider
   keys: readonly ActiveKeySecret[]
   cooldowns: KeyCooldownTracker
   health?: KeyHealthTracker
   stickyKeyId?: string | null
+  preferredKeyId?: string | null
+  strategyOverride?: ModelFabricKeyStrategy
   approxInputTokens?: number
 }): { candidates: (ActiveKeySecret | null)[]; paceWaitMs: number } {
-  const { provider, keys, cooldowns, health, stickyKeyId, approxInputTokens } = params
+  const { provider, keys, cooldowns, health, stickyKeyId, preferredKeyId, approxInputTokens } =
+    params
+  const strategy = params.strategyOverride ?? provider.keyStrategy ?? 'order'
   const now = Date.now()
   if (provider.authHeaderMode === 'none') {
-    if (health && (provider.keyStrategy ?? 'order') === 'pace') {
+    if (health && strategy === 'pace') {
       const ordered = health.orderCandidates({
         scopeId: provider.id,
         strategy: 'pace',
@@ -105,24 +125,24 @@ function selectCandidates(params: {
   }
   const stickyIndex = stickyKeyId ? ready.findIndex((k) => k.keyId === stickyKeyId) : -1
   if (!health) {
-    if (stickyIndex > 0) {
-      const copy = [...ready]
-      const [pinned] = copy.splice(stickyIndex, 1)
-      copy.unshift(pinned!)
-      return { candidates: copy.slice(0, limit), paceWaitMs: 0 }
+    return {
+      candidates: pinPreferredKey(ready, preferredKeyId ?? stickyKeyId, limit),
+      paceWaitMs: 0
     }
-    return { candidates: ready.slice(0, limit), paceWaitMs: 0 }
   }
   const ordered = health.orderCandidates({
     scopeId: provider.id,
-    strategy: provider.keyStrategy ?? 'order',
+    strategy,
     items: ready,
     idOf: (k) => ({ providerId: provider.id, keyId: k.keyId }),
     stickyIndex,
     approxInputTokens,
     now
   })
-  return { candidates: ordered.ordered.slice(0, limit), paceWaitMs: ordered.paceWaitMs }
+  return {
+    candidates: pinPreferredKey(ordered.ordered, preferredKeyId, limit),
+    paceWaitMs: ordered.paceWaitMs
+  }
 }
 
 /** Dispatches upstream calls with strategy-ordered keys, header ingestion, and dual-auth learning. */
@@ -139,6 +159,8 @@ export async function dispatchWithKeyFailover(params: {
   cooldowns: KeyCooldownTracker
   health?: KeyHealthTracker
   stickyKeyId?: string | null
+  preferredKeyId?: string | null
+  strategyOverride?: ModelFabricKeyStrategy
   approxInputTokens?: number
   skipPaceWait?: boolean
   fetchUpstream: UpstreamFetchFn

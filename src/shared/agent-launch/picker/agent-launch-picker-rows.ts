@@ -122,6 +122,9 @@ export function buildNewTabAgentMenuRows(args: {
     const program = args.chatProgram(agent)
     if (answer === 'yes' && (canOpen(agent) || needsSetup(agent))) {
       runnable.push(agent)
+    } else if (agent === 'pelago-direct' && (program === 'missing' || answer !== 'yes')) {
+      // Omit unconfigured built-in HTTP agent rather than rendering a misleading "Not installed" CLI row.
+      continue
     } else {
       unavailable.set(
         agent,

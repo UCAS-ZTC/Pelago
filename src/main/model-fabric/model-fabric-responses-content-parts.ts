@@ -1,10 +1,10 @@
 // OpenAI Responses message content & tool-output item parsers for canonical IR.
 import {
   isJsonRecord,
-  parseBase64DataUri,
   type ModelFabricIrImagePart,
   type ModelFabricIrPart
 } from './model-fabric-ir-types'
+import { parseBase64DataUri } from './model-fabric-ir-normalization'
 
 export function parseResponsesImage(item: Record<string, unknown>): ModelFabricIrImagePart | null {
   const rawUrl = typeof item.image_url === 'string' ? item.image_url : ''

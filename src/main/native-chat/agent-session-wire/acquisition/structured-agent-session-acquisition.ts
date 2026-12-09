@@ -108,10 +108,11 @@ export async function acquireOwner(
     } else if (!sameOwnerProcess(record.lease.ownerProcess, acquired.process)) {
       throw new Error('agent_session_ownership_unknown')
     }
-    // Only a provider on this machine's own process table can be sampled for its chat's row.
+    // Only a separate child provider on this machine's process table can be sampled (never in-process self).
     if (
       record.location.executionHostId === LOCAL_EXECUTION_HOST_ID &&
-      record.location.wslDistro === null
+      record.location.wslDistro === null &&
+      acquired.process.pid !== process.pid
     ) {
       noteAgentProcessChat(acquired.process.pid, record.sessionId)
     }

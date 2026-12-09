@@ -169,11 +169,11 @@ export function useAgentMenuObservation(
     ...new Set([
       'claude',
       'codex',
-      ...(localCatalog ?? []),
+      ...(localCatalog ?? []).filter((agent) => local || agent !== 'pelago-direct'),
       ...(hostCatalog ?? []),
-      ...Object.keys(settings?.nativeChatProviders ?? {})
-        .filter(isTuiAgent)
-        .filter((agent) => nativeChatPreferenceFor(settings, agent))
+      ...Object.keys(settings?.nativeChatProviders ?? {}).filter(
+        (agent) => isTuiAgent(agent) && nativeChatPreferenceFor(settings, agent)
+      )
     ])
   ].filter(isTuiAgent)
   const inventoryFailed =

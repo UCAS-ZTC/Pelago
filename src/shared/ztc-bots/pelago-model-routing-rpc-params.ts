@@ -1,6 +1,7 @@
 // RPC parameter schemas for `pelago.models.*` registry, policy, and autonomous bot model routing.
 import * as z from 'zod'
 import { BOT_AGENTS } from '../bot-types'
+import { isSafeModelFabricProviderId } from '../model-fabric/model-fabric-identifiers'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
 import { pelagoBotCallerFields } from './pelago-governance-contract'
 import {
@@ -98,6 +99,11 @@ export const PelagoModelBotRunParams = lazyZodSchema(() => {
     tier: z.enum(PELAGO_ROUTABLE_TIERS).optional(),
     specialty: z.enum(PELAGO_MODEL_SPECIALTIES).optional(),
     agent: z.enum(BOT_AGENTS).optional(),
+    providerId: z
+      .string()
+      .trim()
+      .refine(isSafeModelFabricProviderId, 'Invalid Model Fabric provider ID.')
+      .optional(),
     model: z
       .string()
       .trim()
@@ -167,6 +173,11 @@ export const PelagoModelBotSwitchParams = lazyZodSchema(() => {
     tier: z.enum(PELAGO_ROUTABLE_TIERS).optional(),
     specialty: z.enum(PELAGO_MODEL_SPECIALTIES).optional(),
     agent: z.enum(BOT_AGENTS).optional(),
+    providerId: z
+      .string()
+      .trim()
+      .refine(isSafeModelFabricProviderId, 'Invalid Model Fabric provider ID.')
+      .optional(),
     model: z
       .string()
       .trim()

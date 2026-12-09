@@ -11,7 +11,10 @@ import {
   type PelagoSnapshotImportMode,
   type PelagoSnapshotSecretFinding
 } from '../../../../shared/ztc-bots/pelago-company-snapshot-schema'
-import { formatSnapshotImportedToast } from './pelago-company-snapshot-patch'
+import {
+  formatSnapshotExportToasts,
+  formatSnapshotImportedToast
+} from './pelago-company-snapshot-patch'
 import {
   applyPelagoSnapshotImport,
   exportPelagoCompanySnapshotFromHost,
@@ -21,13 +24,11 @@ import {
 import type { PelagoOrgRpcTarget } from './pelago-org-client'
 
 export type SnapshotBusyAction = 'export' | 'preview' | 'apply' | null
-
 export type PendingSnapshotExport = {
   snapshot: PelagoCompanySnapshot
   findings: PelagoSnapshotSecretFinding[]
   skippedRuleCount: number
 }
-
 export type PendingSnapshotImport = {
   fileName: string
   snapshot: PelagoCompanySnapshot
@@ -36,10 +37,12 @@ export type PendingSnapshotImport = {
 }
 
 export function usePelagoCompanySnapshotDialog({
+  open,
   target,
   onOpenChange,
   onImported
 }: {
+  open: boolean
   target: PelagoOrgRpcTarget
   onOpenChange: (open: boolean) => void
   onImported?: () => Promise<void> | void
@@ -67,32 +70,37 @@ export function usePelagoCompanySnapshotDialog({
   const [pendingImport, setPendingImport] = useState<PendingSnapshotImport | null>(null)
   const [importMode, setImportMode] = useState<PelagoSnapshotImportMode>('merge')
   const [includeShellRules, setIncludeShellRules] = useState(false)
-  const [prevTargetKey, setPrevTargetKey] = useState(targetKey)
-  if (prevTargetKey !== targetKey) {
-    setPrevTargetKey(targetKey)
-    setBusyAction(null)
+  const [includePrivateNetwork, setIncludePrivateNetwork] = useState(false)
+  const clearFlags = (): void => {
+    setPendingImport(null)
+    setIncludeShellRules(false)
+    setIncludePrivateNetwork(false)
+  }
+  const resetTransientFields = (): void => {
     setError(null)
     setPendingExport(null)
-    setPendingImport(null)
     setImportMode('merge')
-    setIncludeShellRules(false)
+    clearFlags()
   }
-
+  const [prevTargetKey, setPrevTargetKey] = useState(targetKey)
+  const [prevOpen, setPrevOpen] = useState(open)
+  if (prevTargetKey !== targetKey || prevOpen !== open) {
+    setPrevTargetKey(targetKey)
+    setPrevOpen(open)
+    if (prevTargetKey !== targetKey || !open) {
+      setBusyAction(null)
+      resetTransientFields()
+    }
+  }
   useEffect(() => {
     opSeqRef.current += 1
-  }, [targetKey])
-
+  }, [targetKey, open])
   const busy = busyAction !== null
   const isCurrent = (seq: number, key: string): boolean =>
     mountedRef.current && opSeqRef.current === seq && targetKeyRef.current === key
-
   const resetState = (): void => {
     opSeqRef.current += 1
-    setError(null)
-    setPendingExport(null)
-    setPendingImport(null)
-    setImportMode('merge')
-    setIncludeShellRules(false)
+    resetTransientFields()
     if (fileInputRef.current) {
       fileInputRef.current.value = ''
     }
@@ -132,19 +140,10 @@ export function usePelagoCompanySnapshotDialog({
   }
 
   const notifyExportSuccess = (redacted: boolean, skippedRuleCount: number): void => {
-    toast.success(
-      redacted
-        ? t('pelago.snapshot.exportedRedactedToast', 'Exported redacted .pelago.json snapshot.')
-        : t('pelago.snapshot.exportedToast', 'Exported clean .pelago.json snapshot.')
-    )
-    if (skippedRuleCount > 0) {
-      toast.warning(
-        t(
-          'pelago.snapshot.skippedLegacyRulesToast',
-          'Skipped {{count}} incompatible legacy event rule(s) during export.',
-          { count: skippedRuleCount }
-        )
-      )
+    const msgs = formatSnapshotExportToasts(t, redacted, skippedRuleCount)
+    toast.success(msgs.success)
+    if (msgs.warning) {
+      toast.warning(msgs.warning)
     }
   }
 
@@ -152,23 +151,20 @@ export function usePelagoCompanySnapshotDialog({
     if (busy) {
       return
     }
-    setPendingImport(null)
-    await runBusyOp(
-      'export',
-      t('pelago.snapshot.exportFailed', 'Failed to export company snapshot.'),
-      async (stillCurrent) => {
-        const result = await exportPelagoCompanySnapshotFromHost(target)
-        if (!stillCurrent()) {
-          return
-        }
-        if (result.findings.length > 0) {
-          setPendingExport(result)
-        } else {
-          triggerSnapshotDownload(result.snapshot, false)
-          notifyExportSuccess(false, result.skippedRuleCount)
-        }
+    clearFlags()
+    const errText = t('pelago.snapshot.exportFailed', 'Failed to export company snapshot.')
+    await runBusyOp('export', errText, async (stillCurrent) => {
+      const result = await exportPelagoCompanySnapshotFromHost(target)
+      if (!stillCurrent()) {
+        return
       }
-    )
+      if (result.findings.length > 0) {
+        setPendingExport(result)
+      } else {
+        triggerSnapshotDownload(result.snapshot, false)
+        notifyExportSuccess(false, result.skippedRuleCount)
+      }
+    })
   }
 
   const refreshImportDiff = async (
@@ -179,16 +175,21 @@ export function usePelagoCompanySnapshotDialog({
     nextShell: boolean,
     seqOverride?: number
   ): Promise<void> => {
+    const errText = t('pelago.snapshot.previewFailed', 'Failed to compute snapshot diff preview.')
     await runBusyOp(
       'preview',
-      t('pelago.snapshot.previewFailed', 'Failed to compute snapshot diff preview.'),
+      errText,
       async (stillCurrent) => {
         const diff = await previewPelagoSnapshotImport(snapshot, target, nextMode, nextShell)
-        if (stillCurrent()) {
-          setImportMode(nextMode)
-          setIncludeShellRules(nextShell)
-          setPendingImport({ fileName, snapshot, secretFindings, diff })
+        if (!stillCurrent()) {
+          return
         }
+        setImportMode(nextMode)
+        setIncludeShellRules(nextShell)
+        if (nextMode !== importMode || diff.modelFabricPrivateNetworkCount === 0) {
+          setIncludePrivateNetwork(false)
+        }
+        setPendingImport({ fileName, snapshot, secretFindings, diff })
       },
       seqOverride
     )
@@ -201,36 +202,32 @@ export function usePelagoCompanySnapshotDialog({
       return
     }
     setPendingExport(null)
-    setPendingImport(null)
+    clearFlags()
     if (file.size > PELAGO_SNAPSHOT_MAX_BYTES) {
       setError(t('pelago.snapshot.fileTooLarge', 'Snapshot file exceeds the 2 MB size limit.'))
       return
     }
-    await runBusyOp(
-      'preview',
-      t('pelago.snapshot.previewFailed', 'Failed to compute snapshot diff preview.'),
-      async (stillCurrent) => {
-        const text = await file.text()
-        if (!stillCurrent()) {
-          return
-        }
-        const parsed = parsePelagoCompanySnapshot(text)
-        if (!parsed.ok) {
-          setError(parsed.error)
-          return
-        }
-        const diff = await previewPelagoSnapshotImport(parsed.snapshot, target, importMode, false)
-        if (stillCurrent()) {
-          setIncludeShellRules(false)
-          setPendingImport({
-            fileName: file.name,
-            snapshot: parsed.snapshot,
-            secretFindings: parsed.secretFindings,
-            diff
-          })
-        }
+    const errText = t('pelago.snapshot.previewFailed', 'Failed to compute snapshot diff preview.')
+    await runBusyOp('preview', errText, async (stillCurrent) => {
+      const text = await file.text()
+      if (!stillCurrent()) {
+        return
       }
-    )
+      const parsed = parsePelagoCompanySnapshot(text)
+      if (!parsed.ok) {
+        setError(parsed.error)
+        return
+      }
+      const diff = await previewPelagoSnapshotImport(parsed.snapshot, target, importMode, false)
+      if (stillCurrent()) {
+        setPendingImport({
+          fileName: file.name,
+          snapshot: parsed.snapshot,
+          secretFindings: parsed.secretFindings,
+          diff
+        })
+      }
+    })
   }
 
   const handleApplyImport = async (): Promise<void> => {
@@ -238,18 +235,19 @@ export function usePelagoCompanySnapshotDialog({
       return
     }
     const { snapshot } = pendingImport
-    const appliedMode = importMode
-    const appliedShell = includeShellRules
+    const args = {
+      incoming: snapshot,
+      target,
+      mode: importMode,
+      includeShellRules,
+      includePrivateNetwork
+    }
+    const errText = t('pelago.snapshot.importFailed', 'Failed to import company snapshot.')
     await runBusyOp(
       'apply',
-      t('pelago.snapshot.importFailed', 'Failed to import company snapshot.'),
+      errText,
       async (stillCurrent) => {
-        const summary = await applyPelagoSnapshotImport({
-          incoming: snapshot,
-          target,
-          mode: appliedMode,
-          includeShellRules: appliedShell
-        })
+        const summary = await applyPelagoSnapshotImport(args)
         if (!stillCurrent()) {
           return
         }
@@ -283,7 +281,10 @@ export function usePelagoCompanySnapshotDialog({
   }
 
   return {
-    fileInputRef,
+    bindFileInput: (el: HTMLInputElement | null) => {
+      fileInputRef.current = el
+    },
+    openFilePicker: () => fileInputRef.current?.click(),
     busyAction,
     busy,
     error,
@@ -292,6 +293,8 @@ export function usePelagoCompanySnapshotDialog({
     pendingImport,
     importMode,
     includeShellRules,
+    includePrivateNetwork,
+    setIncludePrivateNetwork,
     closeDialog: () => {
       if (!busy) {
         resetState()

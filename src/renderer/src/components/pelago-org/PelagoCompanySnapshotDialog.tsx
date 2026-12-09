@@ -29,7 +29,12 @@ export function PelagoCompanySnapshotDialog({
   onImported?: () => Promise<void> | void
 }): React.JSX.Element {
   const t = useTranslate()
-  const ctrl = usePelagoCompanySnapshotDialog({ target, onOpenChange, onImported })
+  const { bindFileInput, ...ctrl } = usePelagoCompanySnapshotDialog({
+    open,
+    target,
+    onOpenChange,
+    onImported
+  })
 
   return (
     <Dialog open={open} onOpenChange={(next) => (next ? onOpenChange(true) : ctrl.closeDialog())}>
@@ -37,7 +42,7 @@ export function PelagoCompanySnapshotDialog({
         size="list"
         scrollable
         busy={ctrl.busy}
-        surface={ctrl.includeShellRules ? 'security' : undefined}
+        surface={ctrl.includeShellRules || ctrl.includePrivateNetwork ? 'security' : undefined}
       >
         <DialogHeader>
           <DialogTitle>
@@ -55,7 +60,7 @@ export function PelagoCompanySnapshotDialog({
         </DialogHeader>
 
         <input
-          ref={ctrl.fileInputRef}
+          ref={bindFileInput}
           type="file"
           accept=".json,.pelago.json,application/json"
           className="hidden"
@@ -83,7 +88,7 @@ export function PelagoCompanySnapshotDialog({
               size="sm"
               variant="outline"
               disabled={ctrl.busy}
-              onClick={() => ctrl.fileInputRef.current?.click()}
+              onClick={ctrl.openFilePicker}
             >
               {ctrl.busyAction === 'preview' && !ctrl.pendingImport ? (
                 <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden />
@@ -118,6 +123,7 @@ export function PelagoCompanySnapshotDialog({
               secretFindings={ctrl.pendingImport.secretFindings}
               importMode={ctrl.importMode}
               includeShellRules={ctrl.includeShellRules}
+              includePrivateNetwork={ctrl.includePrivateNetwork}
               busy={ctrl.busy}
               onModeChange={(mode) => {
                 if (mode !== ctrl.importMode && !ctrl.busy && ctrl.pendingImport) {
@@ -141,6 +147,7 @@ export function PelagoCompanySnapshotDialog({
                   )
                 }
               }}
+              onIncludePrivateNetworkChange={ctrl.setIncludePrivateNetwork}
             />
           ) : null}
         </div>

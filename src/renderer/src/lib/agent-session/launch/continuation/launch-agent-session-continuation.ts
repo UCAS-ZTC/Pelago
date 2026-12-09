@@ -20,6 +20,7 @@ import {
 } from '@/lib/agent-session/launch/routing/agent-session-launch-plan'
 import type { AgentLaunchChoice } from '@/lib/agent-session/launch/routing/agent-menu-selection'
 import type { AgentLaunchRoute } from '@/lib/agent-session/launch/routing/agent-launch-routing'
+import type { ModelFabricSelectionRef } from '../../../../../../shared/model-fabric/model-fabric-identifiers'
 import { translate } from '@/i18n/i18n'
 import { resolveWorktreeDisplayName } from '@/lib/workspace/display/worktree-default-display-name'
 import { getResolvedExecutionHostIdForWorktree } from '@/lib/workspace/ownership/resolved-worktree-execution-host'
@@ -37,6 +38,7 @@ type LaunchAgentSessionContinuationArgs = {
   sessionOptions?: Readonly<Record<string, string>>
   chatSessionOptions?: Readonly<Record<string, string>>
   agentArgs?: string | null
+  modelFabric?: ModelFabricSelectionRef
 }
 
 /** Detected agents, then those that open as a chat on the workspace's host without their CLI. */
@@ -108,7 +110,8 @@ export async function launchAgentSessionContinuation({
   signal,
   sessionOptions,
   chatSessionOptions,
-  agentArgs
+  agentArgs,
+  modelFabric
 }: LaunchAgentSessionContinuationArgs): Promise<boolean> {
   const label = getAgentLabel(agent)
   // Blind PTY writes do not prove prompt delivery; claiming success can hide a lost handoff (#22479).
@@ -119,6 +122,7 @@ export async function launchAgentSessionContinuation({
     ...(sessionOptions ? { sessionOptions: { ...sessionOptions } } : {}),
     ...(chatSessionOptions !== undefined ? { chatSessionOptions: { ...chatSessionOptions } } : {}),
     ...(agentArgs !== undefined ? { agentArgs } : {}),
+    ...(modelFabric ? { modelFabric, requestedSurface: 'chat' as const } : {}),
     ...(groupId ? { groupId } : {}),
     prompt,
     promptDelivery: agent === 'claude' ? ('draft' as const) : ('submit-after-ready' as const),
@@ -164,6 +168,15 @@ export async function launchAgentSessionContinuation({
   const plan = launchChoice
     ? adoptAgentSessionLaunchVerdict({ ...request, ...launchChoice, worktreeId })
     : planAgentSessionLaunch(useAppStore.getState(), request)
+  if (modelFabric && plan.route !== 'structured-native-chat') {
+    toast.error(
+      translate(
+        'pelago.modelFabric.requiresChatSurface',
+        'Custom Model Fabric routing requires native chat mode on this host.'
+      )
+    )
+    return false
+  }
   // A dialog closed while detection ran must not start the session the user just left.
   if (!(await ensureAgentAvailable(agent, worktreeId, plan.route, signal)) || signal?.aborted) {
     return false

@@ -1,0 +1,148 @@
+// Canonical 8 Tier-B tool schemas (4-dialect JSON Schema safe: Anthropic / OpenAI / Responses / Gemini).
+import type { AgentSessionExecutionOptions } from '../../shared/agent-session/options/protocol/agent-session-execution-options'
+import type { ModelFabricIrTool } from '../model-fabric/model-fabric-ir-types'
+
+export type PelagoDirectInteractionMode = NonNullable<
+  AgentSessionExecutionOptions['interactionMode']
+>
+export type PelagoDirectPermissionMode = 'ask' | 'accept-edits' | 'full-access'
+
+export const PELAGO_DIRECT_TOOL_NAMES = [
+  'read_file',
+  'list_files',
+  'grep',
+  'write_file',
+  'edit_file',
+  'delete_file',
+  'run_shell',
+  'ask_user_question'
+] as const
+export type PelagoDirectToolName = (typeof PELAGO_DIRECT_TOOL_NAMES)[number]
+
+const PELAGO_DIRECT_TOOL_NAME_SET: ReadonlySet<string> = new Set(PELAGO_DIRECT_TOOL_NAMES)
+
+export function isPelagoDirectToolName(name: string): name is PelagoDirectToolName {
+  return PELAGO_DIRECT_TOOL_NAME_SET.has(name)
+}
+
+/** 8 sandboxed workspace tools with flat JSON Schemas compatible with all 4 Model Fabric dialects. */
+export const PELAGO_DIRECT_TOOLS: readonly ModelFabricIrTool[] = [
+  {
+    name: 'read_file',
+    description: 'Read a UTF-8 text file inside the workspace with optional 1-based line range.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        path: { type: 'string', description: 'Workspace-relative file path.' },
+        start_line: { type: 'integer', description: '1-based inclusive start line.' },
+        end_line: { type: 'integer', description: '1-based inclusive end line.' }
+      },
+      required: ['path']
+    }
+  },
+  {
+    name: 'list_files',
+    description: 'List files inside the workspace (or subdirectory) respecting ignore rules.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        path: { type: 'string', description: 'Optional relative subdirectory (default ".").' },
+        query: { type: 'string', description: 'Optional case-insensitive path substring filter.' },
+        max_results: { type: 'integer', description: 'Maximum files to return (default 200).' }
+      }
+    }
+  },
+  {
+    name: 'grep',
+    description: 'Search text or regex matches across files inside the workspace.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        pattern: { type: 'string', description: 'Search text or regular expression pattern.' },
+        path: { type: 'string', description: 'Optional relative subdirectory (default ".").' },
+        glob: { type: 'string', description: 'Optional file glob filter (e.g. "*.ts").' },
+        case_sensitive: { type: 'boolean', description: 'Match case strictly (default false).' },
+        regex: { type: 'boolean', description: 'Treat pattern as regex (default false).' },
+        max_results: { type: 'integer', description: 'Maximum matches (default 100).' }
+      },
+      required: ['pattern']
+    }
+  },
+  {
+    name: 'write_file',
+    description: 'Create or overwrite a UTF-8 text file inside the workspace.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        path: { type: 'string', description: 'Workspace-relative destination path.' },
+        content: { type: 'string', description: 'Full UTF-8 file contents to write.' }
+      },
+      required: ['path', 'content']
+    }
+  },
+  {
+    name: 'edit_file',
+    description: 'Replace an exact text snippet inside an existing workspace file and emit a diff.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        path: { type: 'string', description: 'Workspace-relative file path.' },
+        old_text: { type: 'string', description: 'Exact text to find and replace.' },
+        new_text: { type: 'string', description: 'Replacement text.' },
+        replace_all: { type: 'boolean', description: 'Replace every occurrence (default false).' }
+      },
+      required: ['path', 'old_text', 'new_text']
+    }
+  },
+  {
+    name: 'delete_file',
+    description: 'Delete a regular file inside the workspace (never directories or symlinks).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        path: { type: 'string', description: 'Workspace-relative file path to delete.' }
+      },
+      required: ['path']
+    }
+  },
+  {
+    name: 'run_shell',
+    description: 'Run a shell command inside the workspace directory with a bounded timeout.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        command: { type: 'string', description: 'Shell command string to execute.' },
+        cwd: { type: 'string', description: 'Optional relative working subdirectory.' },
+        timeout_ms: { type: 'integer', description: 'Timeout in ms (default 30000, max 300000).' }
+      },
+      required: ['command']
+    }
+  },
+  {
+    name: 'ask_user_question',
+    description: 'Ask the user a structured clarifying question and wait for their answer.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        question: { type: 'string', description: 'Clear question prompt for the user.' },
+        header: { type: 'string', description: 'Short card header.' },
+        multi_select: { type: 'boolean', description: 'Allow selecting multiple options.' },
+        allow_free_text: { type: 'boolean', description: 'Allow free-text reply (default true).' },
+        options: {
+          type: 'array',
+          description: 'Optional selectable answer choices.',
+          items: {
+            type: 'object',
+            properties: {
+              id: { type: 'string', description: 'Stable option identifier.' },
+              label: { type: 'string', description: 'Short option label.' },
+              description: { type: 'string', description: 'Optional explanation.' }
+            },
+            required: ['label']
+          }
+        }
+      },
+      required: ['question']
+    }
+  }
+]

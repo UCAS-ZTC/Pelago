@@ -1,13 +1,13 @@
 // Encodes canonical IR requests into OpenAI Responses API (`/v1/responses`) JSON payloads.
+import type { ModelFabricIrRequest } from './model-fabric-ir-types'
 import {
   assertStatelessCrossProtocol,
   filterToolChoiceForNames,
   imagePartToUri,
   normalizeIrTurnPairs,
   thinkingBudgetToEffort,
-  unwrapCustomToolInput,
-  type ModelFabricIrRequest
-} from './model-fabric-ir-types'
+  unwrapCustomToolInput
+} from './model-fabric-ir-normalization'
 
 function defaultDocumentFilename(mediaType: string): string {
   const sub = mediaType

@@ -1,5 +1,6 @@
 // CLI handlers for `orca bot model catalog | run | switch`.
 import { readFile } from 'node:fs/promises'
+import { isSafeModelFabricProviderId } from '../../shared/model-fabric/model-fabric-identifiers'
 import type { PelagoModelCatalogEntry } from '../../shared/ztc-bots/pelago-model-registry-schema'
 import {
   PELAGO_MODEL_SPECIALTIES,
@@ -22,6 +23,7 @@ type CatalogResponse = {
 type RunResponse = {
   sessionId: string
   agent: string
+  providerId?: string
   model?: string
   effort?: string
   tier: string
@@ -47,10 +49,25 @@ type SwitchResponse = {
   proposal?: { proposalId: string }
   decision: {
     agent: string
+    providerId?: string
     model?: string
     tier: string
     reason: string
   }
+}
+
+function readProviderFlag(flags: Map<string, string | boolean>): string | undefined {
+  if (!flags.has('provider')) {
+    return undefined
+  }
+  const value = getOptionalStringFlag(flags, 'provider')?.trim() ?? ''
+  if (!value || !isSafeModelFabricProviderId(value)) {
+    throw new RuntimeClientError(
+      'invalid_argument',
+      `Invalid --provider "${value}". Expected a Model Fabric provider ID or "pelago-group".`
+    )
+  }
+  return value
 }
 
 function validateEnumFlag(
@@ -144,6 +161,7 @@ export const PELAGO_MODEL_HANDLERS: Record<string, CommandHandler> = {
       '--specialty'
     )
     const agent = getOptionalStringFlag(flags, 'agent')?.trim()
+    const providerId = readProviderFlag(flags)
     const model = getOptionalStringFlag(flags, 'model')?.trim()
     const effort = getOptionalStringFlag(flags, 'effort')?.trim()
     const cwd = getOptionalStringFlag(flags, 'cwd')?.trim()
@@ -162,6 +180,7 @@ export const PELAGO_MODEL_HANDLERS: Record<string, CommandHandler> = {
       ...(tier ? { tier } : {}),
       ...(specialty ? { specialty } : {}),
       ...(agent ? { agent } : {}),
+      ...(providerId ? { providerId } : {}),
       ...(model ? { model } : {}),
       ...(effort ? { effort } : {}),
       ...(cwd ? { cwd } : {}),
@@ -173,7 +192,8 @@ export const PELAGO_MODEL_HANDLERS: Record<string, CommandHandler> = {
       ...pelagoCliBotCaller()
     })
     printResult(res, json, (out) => {
-      const target = `${out.agent}${out.model ? `::${out.model}` : ''} [${out.tier}]`
+      const scope = out.providerId ? `${out.agent}@${out.providerId}` : out.agent
+      const target = `${scope}${out.model ? `::${out.model}` : ''} [${out.tier}]`
       if (out.status === 'started') {
         return `Started async model subtask ${out.sessionId} on ${target}.`
       }
@@ -207,6 +227,7 @@ export const PELAGO_MODEL_HANDLERS: Record<string, CommandHandler> = {
       '--scope'
     )
     const agent = getOptionalStringFlag(flags, 'agent')?.trim()
+    const providerId = readProviderFlag(flags)
     const model = getOptionalStringFlag(flags, 'model')?.trim()
     const effort = getOptionalStringFlag(flags, 'effort')?.trim()
     const noTools = getBooleanFlag(flags, 'no-tools')
@@ -217,13 +238,17 @@ export const PELAGO_MODEL_HANDLERS: Record<string, CommandHandler> = {
       ...(specialty ? { specialty } : {}),
       ...(scope ? { scope } : {}),
       ...(agent ? { agent } : {}),
+      ...(providerId ? { providerId } : {}),
       ...(model ? { model } : {}),
       ...(effort ? { effort } : {}),
       ...(noTools ? { requiresTools: false } : {}),
       ...pelagoCliBotCaller()
     })
     printResult(res, json, (out) => {
-      const target = `${out.decision.agent}${out.decision.model ? `::${out.decision.model}` : ''} [${out.decision.tier}]`
+      const scope = out.decision.providerId
+        ? `${out.decision.agent}@${out.decision.providerId}`
+        : out.decision.agent
+      const target = `${scope}${out.decision.model ? `::${out.decision.model}` : ''} [${out.decision.tier}]`
       if (out.pendingApproval && out.proposal) {
         return `Queued default model change proposal ${out.proposal.proposalId} -> ${target} (awaiting owner approval).`
       }

@@ -1,0 +1,273 @@
+// Per-call policy gate, CAS approval/question prompts, journal revision, and diff emission.
+import { randomUUID } from 'node:crypto'
+import { agentJournalItemKey } from '../../shared/agent-session/journal/agent-session-journal-item-key'
+import type { AgentJournalTurnScope } from '../../shared/agent-session/journal/agent-session-journal-turn-scope'
+import type {
+  AgentJournalItemBody,
+  AgentJournalToolCallItem
+} from '../../shared/agent-session/journal/agent-session-journal-types'
+import type { BotAgent } from '../../shared/bot-types'
+import type { ReadOnlySessionMode } from '../bots/bot-look-around-policy'
+import type { ModelFabricIrPart } from '../model-fabric/model-fabric-ir-types'
+import {
+  buildDirectJournalIdentity,
+  formatDirectQuestionAnswersText,
+  normalizeDirectQuestionOptions,
+  parseDirectToolArgsJson,
+  scrubAndBoundDirectInput
+} from './pelago-direct-journal-input'
+import {
+  buildDirectJournalPayload,
+  buildDirectLlmToolText,
+  scrubDirectToolText
+} from './pelago-direct-output-sanitizer'
+import {
+  buildDirectApprovalItem,
+  buildDirectQuestionItem,
+  type PelagoDirectPromptRegistry
+} from './pelago-direct-prompt-registry'
+import type { PelagoDirectEventSink, PendingDirectToolCall } from './pelago-direct-stream-iteration'
+import {
+  isPelagoDirectToolName,
+  type PelagoDirectInteractionMode,
+  type PelagoDirectPermissionMode
+} from './pelago-direct-tool-definitions'
+import { classifyDirectToolPolicy } from './pelago-direct-tool-policy'
+import { executeDirectSandboxedTool } from './pelago-direct-tool-runner'
+
+export type DirectToolDispatchContext = {
+  sessionId: string
+  agent: BotAgent
+  spawnToken?: string
+  launchDirectory: string
+  turnScope: AgentJournalTurnScope
+  permissionMode: PelagoDirectPermissionMode
+  interactionMode: PelagoDirectInteractionMode
+  readOnlyMode: ReadOnlySessionMode | null
+  alwaysAllowed: Set<string>
+  prompts: PelagoDirectPromptRegistry
+  sink: PelagoDirectEventSink
+  signal: AbortSignal
+  secrets: readonly string[]
+  baseEnv?: Readonly<Record<string, string | undefined>>
+}
+
+export type DirectToolDispatchOutcome =
+  | { kind: 'result'; part: ModelFabricIrPart }
+  | { kind: 'interrupted' }
+
+function makeToolResult(
+  call: PendingDirectToolCall,
+  text: string,
+  isError: boolean,
+  secrets: readonly string[]
+): DirectToolDispatchOutcome {
+  return {
+    kind: 'result',
+    part: {
+      kind: 'tool_result',
+      callId: call.callId,
+      name: call.name,
+      callKind: 'function',
+      text: buildDirectLlmToolText(text, secrets),
+      isError
+    }
+  }
+}
+
+function admitPromptCard(
+  ctx: DirectToolDispatchContext,
+  requestId: string,
+  body: AgentJournalItemBody
+): boolean {
+  const identity = buildDirectJournalIdentity(ctx.agent, ctx.sessionId, requestId)
+  // Bind synchronously before append so readers reacting to the SQLite listener never race `onCommit`.
+  ctx.prompts.bindItem(requestId, agentJournalItemKey(identity))
+  const onCommit = (item: { itemId: string }): void => ctx.prompts.bindItem(requestId, item.itemId)
+  if (ctx.sink.tryAppendItem) {
+    const admission = ctx.sink.tryAppendItem(identity, body, { turnScope: ctx.turnScope }, onCommit)
+    if (!admission.accepted) {
+      ctx.prompts.cancelRequest(requestId)
+      return false
+    }
+  } else {
+    ctx.sink.appendItem(identity, body, { turnScope: ctx.turnScope }, onCommit)
+  }
+  ctx.sink.publish()
+  return true
+}
+
+/** Validates, authorizes, runs, and journals one Pelago Direct tool call. */
+export async function dispatchDirectToolCall(
+  call: PendingDirectToolCall,
+  ctx: DirectToolDispatchContext
+): Promise<DirectToolDispatchOutcome> {
+  const parsed = parseDirectToolArgsJson(call.argsJson)
+  // Unique recordId per invocation prevents repeating `call_0` IDs from overwriting prior journal rows.
+  const toolIdentity = buildDirectJournalIdentity(
+    ctx.agent,
+    ctx.sessionId,
+    `pd-tool:${randomUUID()}`
+  )
+  const safeInput = scrubAndBoundDirectInput(parsed.ok ? parsed.value : call.argsJson, ctx.secrets)
+
+  const emitToolRow = (
+    state: AgentJournalToolCallItem['state'],
+    rawOutput?: string,
+    endedAs?: AgentJournalToolCallItem['endedAs']
+  ): void => {
+    ctx.sink.appendItem(
+      toolIdentity,
+      {
+        kind: 'tool-call',
+        name: call.name,
+        callId: call.callId,
+        input: safeInput,
+        state,
+        ...(endedAs ? { endedAs } : {}),
+        ...(rawOutput !== undefined
+          ? { output: buildDirectJournalPayload(rawOutput, ctx.secrets) }
+          : {})
+      },
+      { turnScope: ctx.turnScope }
+    )
+    ctx.sink.publish()
+  }
+
+  if (!parsed.ok) {
+    const errText = `Invalid tool arguments: ${parsed.error}`
+    emitToolRow('failed', errText)
+    return makeToolResult(call, errText, true, ctx.secrets)
+  }
+
+  const verdict = classifyDirectToolPolicy(call.name, parsed.value, {
+    permissionMode: ctx.permissionMode,
+    interactionMode: ctx.interactionMode,
+    readOnlyMode: ctx.readOnlyMode,
+    alwaysAllowed: ctx.alwaysAllowed
+  })
+  if (verdict.decision === 'deny') {
+    emitToolRow('failed', verdict.reason)
+    return makeToolResult(call, verdict.reason, true, ctx.secrets)
+  }
+
+  emitToolRow('running')
+  try {
+    if (verdict.decision === 'ask') {
+      const waiter = ctx.prompts.createApproval(ctx.signal)
+      const admitted = admitPromptCard(
+        ctx,
+        waiter.requestId,
+        buildDirectApprovalItem({
+          toolName: call.name,
+          title: scrubDirectToolText(verdict.title, ctx.secrets),
+          detail: scrubDirectToolText(verdict.detail, ctx.secrets),
+          ...(verdict.blockedPath
+            ? { blockedPath: scrubDirectToolText(verdict.blockedPath, ctx.secrets) }
+            : {})
+        })
+      )
+      if (!admitted) {
+        const msg = 'Unable to present approval prompt (session output closed).'
+        emitToolRow('failed', msg)
+        return makeToolResult(call, msg, true, ctx.secrets)
+      }
+      const outcome = await waiter.promise
+      if (outcome.kind === 'cancelled' || ctx.signal.aborted) {
+        emitToolRow('failed', 'Cancelled before approval.', 'interrupted')
+        return { kind: 'interrupted' }
+      }
+      if (outcome.kind === 'reject') {
+        const denied = 'User denied permission for this tool call.'
+        emitToolRow('failed', denied)
+        return makeToolResult(call, denied, true, ctx.secrets)
+      }
+      if (outcome.kind === 'allow_always') {
+        ctx.alwaysAllowed.add(verdict.approvalKey)
+      }
+    }
+
+    if (call.name === 'ask_user_question') {
+      const questionText =
+        typeof parsed.value.question === 'string' ? parsed.value.question.trim() : ''
+      if (!questionText) {
+        const msg = 'ask_user_question requires a non-empty "question" string.'
+        emitToolRow('failed', msg)
+        return makeToolResult(call, msg, true, ctx.secrets)
+      }
+      const built = buildDirectQuestionItem({
+        question: scrubDirectToolText(questionText, ctx.secrets),
+        header:
+          typeof parsed.value.header === 'string'
+            ? scrubDirectToolText(parsed.value.header, ctx.secrets)
+            : undefined,
+        options: normalizeDirectQuestionOptions(parsed.value.options, ctx.secrets),
+        multiSelect: parsed.value.multi_select === true,
+        allowFreeText: parsed.value.allow_free_text !== false
+      })
+      const waiter = ctx.prompts.createQuestion(ctx.signal, {
+        allowFreeText: built.allowFreeText,
+        optionLabels: built.optionLabels
+      })
+      if (!admitPromptCard(ctx, waiter.requestId, built.body)) {
+        const msg = 'Unable to present question prompt (session output closed).'
+        emitToolRow('failed', msg)
+        return makeToolResult(call, msg, true, ctx.secrets)
+      }
+      const qOutcome = await waiter.promise
+      if (qOutcome.kind === 'cancelled' || ctx.signal.aborted) {
+        emitToolRow('failed', 'Question cancelled.', 'interrupted')
+        return { kind: 'interrupted' }
+      }
+      const answerText = formatDirectQuestionAnswersText(
+        qOutcome.answers,
+        qOutcome.selectedOptionId,
+        qOutcome.optionLabels
+      )
+      emitToolRow('completed', answerText)
+      return makeToolResult(call, answerText, false, ctx.secrets)
+    }
+
+    if (!isPelagoDirectToolName(call.name) || call.name === 'ask_user_question') {
+      const unknownMsg = `Unknown tool "${call.name}".`
+      emitToolRow('failed', unknownMsg)
+      return makeToolResult(call, unknownMsg, true, ctx.secrets)
+    }
+
+    const executed = await executeDirectSandboxedTool(call.name, parsed.value, {
+      launchDirectory: ctx.launchDirectory,
+      sessionId: ctx.sessionId,
+      spawnToken: ctx.spawnToken,
+      signal: ctx.signal,
+      baseEnv: ctx.baseEnv,
+      vaultSecrets: ctx.secrets
+    })
+    if (ctx.signal.aborted) {
+      emitToolRow('failed', executed.text || 'Tool call interrupted.', 'interrupted')
+      return { kind: 'interrupted' }
+    }
+    emitToolRow(executed.isError ? 'failed' : 'completed', executed.text)
+    if (executed.diff) {
+      const safeDiffPath = scrubDirectToolText(executed.diff.path, ctx.secrets)
+      ctx.sink.appendItem(
+        buildDirectJournalIdentity(ctx.agent, ctx.sessionId, `pd-diff:${randomUUID()}`),
+        {
+          kind: 'diff',
+          path: safeDiffPath,
+          paths: [safeDiffPath],
+          patch: buildDirectJournalPayload(executed.diff.patch, ctx.secrets)
+        },
+        { turnScope: ctx.turnScope }
+      )
+      ctx.sink.publish()
+    }
+    return makeToolResult(call, executed.text, executed.isError, ctx.secrets)
+  } catch (error) {
+    const errMsg = scrubDirectToolText(
+      error instanceof Error ? error.message : 'Unexpected tool dispatch error.',
+      ctx.secrets
+    )
+    emitToolRow('failed', errMsg)
+    return makeToolResult(call, errMsg, true, ctx.secrets)
+  }
+}

@@ -19,6 +19,7 @@ import {
 } from './pelago-handoff-checkpoint'
 import { readCompanyModelPolicy } from './pelago-model-registry-store'
 import { loadEffectiveModelPolicyForBot } from './pelago-model-router-runtime'
+import { tryRunHandoffCheckpointViaModelFabric } from './pelago-model-subrun-http'
 
 export function registerDefaultHandoffCheckpointHooks(runtime: OrcaRuntimeService): void {
   registerPelagoHandoffCheckpointResolver(async (args) => {
@@ -36,6 +37,10 @@ export function registerDefaultHandoffCheckpointHooks(runtime: OrcaRuntimeServic
   registerHandoffCheckpointRunner(async (prompt, signal) => {
     if (signal.aborted) {
       return null
+    }
+    const directHit = await tryRunHandoffCheckpointViaModelFabric(prompt, signal)
+    if (directHit || signal.aborted) {
+      return directHit
     }
     const settings = runtime.requireStore?.().getSettings()
     if (!settings) {

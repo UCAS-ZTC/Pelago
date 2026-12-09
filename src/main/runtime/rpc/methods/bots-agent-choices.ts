@@ -97,9 +97,14 @@ export async function hostBotAgentChoices(runtime: OrcaRuntimeService) {
   })
   const model = { state: 'settled' as const, rows, detection: { detectedIds } }
   const agents = botAgentChoices(model)
+  const readyAgents = botAgentChoices(model, undefined, true)
+  const preferredDefault = readyBotDefaultAgent(model, settings.defaultTuiAgent)
   return {
     agents,
-    defaultAgent: newBotAgent(agents, readyBotDefaultAgent(model, settings.defaultTuiAgent)),
+    defaultAgent:
+      readyAgents.length > 0
+        ? newBotAgent(readyAgents, preferredDefault)
+        : newBotAgent(agents, preferredDefault),
     // Why each bot agent a card asks for can't run here as it is now, for that card; one New bot
     // only offers to install first counts as not installed. Older hosts omit it.
     unavailable: botAgentsNotRunnable(model)

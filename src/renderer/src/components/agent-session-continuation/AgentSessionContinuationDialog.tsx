@@ -4,10 +4,9 @@ import { worktreeLaunchWorkspace } from '@/lib/agent-session/launch/routing/agen
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import { AgentLaunchPicker } from '@/components/agent/AgentLaunchPicker'
-import {
-  agentPickerFreshLaunchInputs,
-  type AgentPickerDraft,
-  type AgentPickerEntry
+import type {
+  AgentPickerDraft,
+  AgentPickerEntry
 } from '../../../../shared/agent-launch/picker/agent-launch-picker'
 import { useAgentMenuObservation } from '@/components/agent/launch-menu/use-new-tab-agent-menu-rows'
 import { useAgentDetectionTargetForWorktree } from '@/lib/agent-session/launch/inventory/useAgentDetectionTarget'
@@ -32,6 +31,13 @@ import {
 import { useTranslate } from '@/i18n/use-translate'
 import { getAgentCatalog, getAgentLabel } from '@/lib/agent-catalog/agent-catalog'
 import {
+  resolveStructuredAgentSessionOwner,
+  structuredAgentSessionTargetForHost
+} from '@/runtime/native-chat/session-ownership/structured-agent-session-owner'
+import { useAppStateValue } from '@/store/retained-views/app-state-view'
+import type { ModelFabricSelectionRef } from '../../../../shared/model-fabric/model-fabric-identifiers'
+import { formatModelFabricPillLabel } from '@/components/native-chat/session/options/controls/PelagoModelFabricInlineSection'
+import {
   buildAgentSessionContinuationPrompt,
   hasFullAgentSessionContext,
   type AgentSessionContinuationContextMode,
@@ -42,7 +48,12 @@ import { useAppStore } from '@/store'
 import { isTuiAgentEnabled } from '../../../../shared/agent-launch/catalog/tui-agent-selection'
 import type { TuiAgent } from '../../../../shared/agent-launch/catalog/tui-agent'
 import {
+  buildContinuationFabricPick,
+  buildContinuationFreshLaunchProps,
   chooseInitialContinuationAgent,
+  filterPickableManagedFabricAgents,
+  formatContinuationAgentStatus,
+  formatContinuationDialogMeta,
   isContinuationAgentAllowed
 } from './agent-session-continuation-selection'
 
@@ -68,12 +79,17 @@ export function AgentSessionContinuationDialog({
   const agentFieldRef = useRef<HTMLDivElement>(null)
   const contextLabelId = useId()
   const settings = useAppStore((state) => state.settings)
+  const ownerHostId = useAppStateValue((s) =>
+    request ? resolveStructuredAgentSessionOwner(s, request.worktreeId) : null
+  )
+  const modelFabricTarget = structuredAgentSessionTargetForHost(ownerHostId)
   const [pick, setPick] = useState<{
     request: AgentSessionContinuationRequest | null
     agent: TuiAgent
     surface?: AgentLaunchSurface
     draft?: AgentPickerDraft
     entry?: AgentPickerEntry
+    modelFabric?: ModelFabricSelectionRef
   } | null>(null)
   const detectionTarget = useAgentDetectionTargetForWorktree(request?.worktreeId ?? null)
   const [contextPick, setContextPick] = useState<{
@@ -177,7 +193,33 @@ export function AgentSessionContinuationDialog({
       sourceAgent: request?.avoidSourceAgent ? null : (request?.source.sourceAgent ?? null),
       defaultAgent: settings?.defaultTuiAgent
     })
+  const pickableManaged = filterPickableManagedFabricAgents(pickable)
   const selection = observation.selectionFor(selectedAgent, currentPick?.surface)
+  const mf = currentPick?.modelFabric
+  const modelFabricBlocked = Boolean(mf && selection.choice?.route !== 'structured-native-chat')
+  const onPickModelFabric =
+    modelFabricTarget && pickableManaged.length > 0
+      ? (
+          nextAgent: Parameters<typeof buildContinuationFabricPick>[0]['nextAgent'],
+          nextFabric: ModelFabricSelectionRef | null
+        ) => {
+          const next = buildContinuationFabricPick({
+            nextAgent,
+            nextFabric,
+            selectedAgent,
+            pickable,
+            pickableManaged,
+            currentSurface: currentPick?.surface
+          })
+          if (next) {
+            setPick({ request, ...next })
+          }
+        }
+      : undefined
+  const triggerLabel =
+    mf && selectedAgent
+      ? `${getAgentLabel(selectedAgent)} ${t('agentPicker.chatTag', '(Chat)')}`
+      : undefined
 
   useEffect(() => {
     if (!starting) {
@@ -196,7 +238,8 @@ export function AgentSessionContinuationDialog({
       !selectedAgent ||
       starting ||
       !selection.ready ||
-      !selection.choice
+      !selection.choice ||
+      modelFabricBlocked
     ) {
       return
     }
@@ -215,16 +258,13 @@ export function AgentSessionContinuationDialog({
       groupId: request.groupId,
       initialCwd: request.initialCwd,
       launchChoice: selection.choice,
-      ...(currentPick?.draft
-        ? agentPickerFreshLaunchInputs(
-            currentPick.draft,
-            {
-              surface: selection.choice.route === 'terminal-tui' ? 'terminal' : 'chat',
-              executionHostId: selection.choice.executionHostId
-            },
-            currentPick.entry
-          )
-        : {}),
+      ...buildContinuationFreshLaunchProps({
+        draft: currentPick?.draft,
+        entry: currentPick?.entry,
+        modelFabric: currentPick?.modelFabric,
+        route: selection.choice.route,
+        executionHostId: selection.choice.executionHostId
+      }),
       launchSource: request.launchSource,
       signal
     })
@@ -241,29 +281,18 @@ export function AgentSessionContinuationDialog({
     ? getAgentLabel(request.source.sourceAgent)
     : null
   const startDisabled =
-    controlsDisabled || agents.length === 0 || !selectedAgent || !selection.ready
+    controlsDisabled || !agents.length || !selectedAgent || !selection.ready || modelFabricBlocked
   const sourceLabel =
     sourceName || t('components.agentSessionContinuation.untitledSession', 'Current session')
-
-  const agentStatus = preparing
-    ? t('components.agentSessionContinuation.preparingContext', 'Preparing saved chat context…')
-    : detecting
-      ? t(
-          'components.agentSessionContinuation.detectingAgents',
-          'Detecting Agents on this workspace host…'
-        )
-      : destinationModel.state === 'settled' && rows.length === 0 && !detectionFailed
-        ? onlySourceFamilyOffered && sourceAgentLabel
-          ? t(
-              'components.agentSessionContinuation.onlySourceFamilyDetected',
-              'Only Agents sharing the usage limit with {{agent}} are available on this workspace host. Enable or install a different Agent.',
-              { agent: sourceAgentLabel }
-            )
-          : t(
-              'components.agentSessionContinuation.noAgents',
-              'No enabled agents were detected on this workspace host.'
-            )
-        : null
+  const agentStatus = formatContinuationAgentStatus({
+    t,
+    preparing,
+    detecting,
+    settledEmpty: destinationModel.state === 'settled' && rows.length === 0,
+    detectionFailed,
+    onlySourceFamilyOffered,
+    sourceAgentLabel
+  })
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -283,17 +312,7 @@ export function AgentSessionContinuationDialog({
             )}
           </DialogTitle>
           <DialogDescription size="compact">
-            {sourceAgentLabel
-              ? t(
-                  'components.agentSessionContinuation.metaWithAgent',
-                  'From {{agent}} · {{session}} · original stays unchanged',
-                  { agent: sourceAgentLabel, session: sourceLabel }
-                )
-              : t(
-                  'components.agentSessionContinuation.meta',
-                  '{{session}} · original stays unchanged',
-                  { session: sourceLabel }
-                )}
+            {formatContinuationDialogMeta(t, sourceAgentLabel, sourceLabel)}
           </DialogDescription>
         </DialogHeader>
 
@@ -315,10 +334,24 @@ export function AgentSessionContinuationDialog({
             agent={selectedAgent}
             cli={selection.cli}
             value={currentPick?.draft}
+            triggerLabel={triggerLabel}
+            triggerDetail={mf ? formatModelFabricPillLabel(mf) : undefined}
+            modelFabricTarget={modelFabricTarget ?? undefined}
+            modelFabric={mf ?? null}
+            modelFabricAllowedAgents={pickableManaged}
             onPick={(agent, draft, entry) =>
               setPick({ request, agent, surface: draft?.surface, draft, entry })
             }
+            onPickModelFabric={onPickModelFabric}
           />
+          {modelFabricBlocked ? (
+            <DialogError>
+              {t(
+                'pelago.modelFabric.requiresChatSurface',
+                'Custom Model Fabric routing requires native chat mode on this host.'
+              )}
+            </DialogError>
+          ) : null}
           {agentStatus ? <p className="text-xs text-muted-foreground">{agentStatus}</p> : null}
           {detectionFailed && !preparing && !detecting ? (
             <DialogError>

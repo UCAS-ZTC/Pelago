@@ -2,8 +2,6 @@
 import {
   isJsonRecord,
   isNonNegativeInt,
-  parseBase64DataUri,
-  parseReasoningEffort,
   type ModelFabricIrImagePart,
   type ModelFabricIrMessage,
   type ModelFabricIrPart,
@@ -12,6 +10,7 @@ import {
   type ModelFabricIrTool,
   type ModelFabricIrToolChoice
 } from './model-fabric-ir-types'
+import { parseBase64DataUri, parseReasoningEffort } from './model-fabric-ir-normalization'
 import {
   flattenOpenAiContentText,
   parseOpenAiAssistantParts

@@ -35,6 +35,11 @@ const MANAGED_HARNESS_MAP: Partial<Record<BotAgent, HarnessByokCapability>> = {
     byokMode: 'managed',
     wireProtocol: 'gemini',
     compatibleUpstreams: ALL_MANAGED_UPSTREAMS
+  },
+  'pelago-direct': {
+    byokMode: 'managed',
+    wireProtocol: 'openai-chat',
+    compatibleUpstreams: ALL_MANAGED_UPSTREAMS
   }
 }
 
@@ -61,10 +66,10 @@ export function isHarnessCompatibleWithProtocol(
 }
 
 const HARNESS_PRIORITY_BY_PROTOCOL: Record<ModelFabricProtocol, readonly BotAgent[]> = {
-  'anthropic-messages': ['claude', 'codex', 'antigravity'],
-  'openai-chat': ['claude', 'codex', 'antigravity'],
-  'openai-responses': ['codex', 'claude', 'antigravity'],
-  gemini: ['antigravity', 'claude', 'codex']
+  'anthropic-messages': ['claude', 'codex', 'antigravity', 'pelago-direct'],
+  'openai-chat': ['claude', 'codex', 'antigravity', 'pelago-direct'],
+  'openai-responses': ['codex', 'claude', 'antigravity', 'pelago-direct'],
+  gemini: ['antigravity', 'claude', 'codex', 'pelago-direct']
 }
 
 /** Picks the preferred compatible harness for `protocol`; returns `null` if `installedAgents` has no match. */

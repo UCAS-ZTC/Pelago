@@ -137,6 +137,13 @@ export function primaryAgentCatalogEntries(): AgentCatalogEntry[] {
       cmd: 'agy',
       searchAliases: ['agy'],
       homepageUrl: 'https://antigravity.google/docs/getting-started?tab=cli'
+    },
+    {
+      id: 'pelago-direct',
+      label: translate('pelago.direct.agentName', 'Pelago Direct'),
+      cmd: 'pelago-direct',
+      searchAliases: ['pelago', 'direct', 'byok', 'http', 'ollama', 'magpie'],
+      homepageUrl: 'https://github.com/UCAS-ZTC/Pelago'
     }
   ]
 }

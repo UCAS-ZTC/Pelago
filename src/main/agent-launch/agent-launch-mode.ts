@@ -16,6 +16,7 @@ import {
   type NativeChatDefaultSettings,
   type StructuredNativeChatBlocker
 } from '../../shared/agent-launch/choices/structured-native-chat-launch-route'
+import { isChatOnlyTuiAgent } from '../../shared/agent-launch/catalog/tui-agent-config'
 import type { TuiAgent } from '../../shared/agent-launch/catalog/tui-agent'
 import type { StructuredAgentCreateSupportReason } from '../../shared/agent-session/lifecycle/operations/structured-agent-create-support-reply'
 import type { WorkspaceLaunchKind } from '../../shared/agent-launch/contracts/workspace-launch-kind'
@@ -97,6 +98,10 @@ export function decideAgentLaunchMode(args: {
   const vocabulary = args.vocabulary ?? DEFAULT_LAUNCH_VOCABULARY
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: an unrecognized agent name is handled rather than trusted; the registered-agent check rejects it and the launch downgrades to a terminal.
   const agent = placement.agent as TuiAgent
+  if (isChatOnlyTuiAgent(agent) && (surface === 'terminal' || args.terminalOnly)) {
+    // prettier-ignore
+    throw new AgentLaunchSurfaceUnavailableError(`${formatAgentTypeLabel(agent)} is a built-in chat-only agent and cannot open in a terminal.`, 'structured_unsupported_on_host')
+  }
   if (surface === 'terminal' && !args.terminalOnly) {
     return {
       mode: 'terminal',
@@ -217,7 +222,8 @@ export function downgradeAgentLaunchModeForHost(
   }
   const preference = chatPreferenceOf(receipt)
   if (support === null) {
-    return downgraded(BLOCKER_REASON['runtime-capability-unknown'], vocabulary, preference)
+    // prettier-ignore
+    return unavailableLaunchMode(BLOCKER_REASON['runtime-capability-unknown'], vocabulary, preference, context, false)
   }
   if (support.installation) {
     const { agent, installedVersion, minimumVersion } = support.installation
@@ -282,6 +288,10 @@ function unavailableLaunchMode(
   conclusive = true,
   detailOverride?: string
 ): AgentLaunchModeReceipt {
+  if (isChatOnlyTuiAgent(context?.agent)) {
+    // prettier-ignore
+    throw new AgentLaunchSurfaceUnavailableError(`${formatAgentTypeLabel(context?.agent)} is a built-in chat-only agent and cannot open here because ${detailOverride ?? DOWNGRADE_DETAIL[reason]}.`, reason)
+  }
   if (preference === 'requested' && conclusive && context?.phase === 'before-effects') {
     throw new AgentLaunchSurfaceUnavailableError(
       `${formatAgentTypeLabel(context.agent)} can't open as a chat here because ${detailOverride ?? DOWNGRADE_DETAIL[reason]}. Start it in a terminal instead.`,

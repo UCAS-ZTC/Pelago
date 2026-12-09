@@ -172,23 +172,32 @@ export function resolveEffectiveModelPolicy(input: {
   return mergeTwoPolicies(acc, input.bot)
 }
 
+/** Canonical provider scope key separating native harness quotas from Model Fabric providers. */
+export function modelRouteProviderScope(agent: BotAgent, providerId?: string): string {
+  return providerId ? `mf:${providerId}` : `native:${agent}`
+}
+
 export function isCatalogEntryHealthyForRouting(
   entry: Pick<
     PelagoModelCatalogEntry,
-    'tier' | 'installed' | 'health' | 'usedPercent' | 'botToolsOff'
-  >,
-  options: { requiresTools?: boolean; allowWarning?: boolean } = {}
+    'tier' | 'installed' | 'health' | 'usedPercent' | 'botToolsOff' | 'providerId'
+  > & { agent?: BotAgent },
+  options: { requiresTools?: boolean; allowWarning?: boolean; allowHttpDirect?: boolean } = {}
 ): boolean {
-  if (entry.tier === 'excluded' || !entry.installed) {
-    return false
-  }
-  if (options.requiresTools && entry.botToolsOff) {
+  const requiresTools = options.requiresTools !== false
+  const httpDirectOk = (options.allowHttpDirect ?? !requiresTools) && Boolean(entry.providerId)
+  if (
+    entry.tier === 'excluded' ||
+    (entry.agent === 'pelago-direct' && options.allowHttpDirect === false) ||
+    (!entry.installed && !httpDirectOk) ||
+    (requiresTools && entry.botToolsOff)
+  ) {
     return false
   }
   if (
     entry.health === 'unauthenticated' ||
     entry.health === 'rate_limited' ||
-    entry.health === 'not_installed'
+    (entry.health === 'not_installed' && !httpDirectOk)
   ) {
     return false
   }
@@ -215,32 +224,45 @@ export function recommendModelPolicyFromCatalog(
       if (hs !== 0) {
         return hs
       }
-      const usageA = a.usedPercent ?? 50
-      const usageB = b.usedPercent ?? 50
-      if (Math.abs(usageA - usageB) >= 15) {
-        return usageA - usageB
+      const bucketA = Math.floor((a.usedPercent ?? 50) / 15)
+      const bucketB = Math.floor((b.usedPercent ?? 50) / 15)
+      if (bucketA !== bucketB) {
+        return bucketA - bucketB
       }
       return a.quotaWeight - b.quotaWeight || a.key.localeCompare(b.key)
     })
 
   const pickCrossProvider = (candidates: readonly PelagoModelCatalogEntry[]): PelagoModelRef[] => {
     const out: PelagoModelRef[] = []
-    const usedAgents = new Set<BotAgent>()
+    const used = new Set<string>()
+    const toRef = (c: PelagoModelCatalogEntry): PelagoModelRef => ({
+      agent: c.agent,
+      ...(c.providerId ? { providerId: c.providerId } : {}),
+      model: c.modelId
+    })
     for (const c of candidates) {
       if (out.length >= maxPerChain) {
         break
       }
-      if (!usedAgents.has(c.agent)) {
-        usedAgents.add(c.agent)
-        out.push({ agent: c.agent, model: c.modelId })
+      const scope = modelRouteProviderScope(c.agent, c.providerId)
+      if (!used.has(scope)) {
+        used.add(scope)
+        out.push(toRef(c))
       }
     }
     for (const c of candidates) {
       if (out.length >= maxPerChain) {
         break
       }
-      if (!out.some((item) => item.agent === c.agent && item.model === c.modelId)) {
-        out.push({ agent: c.agent, model: c.modelId })
+      const cModel = c.modelId.toLowerCase()
+      const dup = out.some(
+        (i) =>
+          i.agent === c.agent &&
+          (i.providerId ?? undefined) === (c.providerId || undefined) &&
+          i.model?.toLowerCase() === cModel
+      )
+      if (!dup) {
+        out.push(toRef(c))
       }
     }
     return out
@@ -296,17 +318,13 @@ export function inferLocalTaskHint(input: {
     const tier = slash[1].toLowerCase() as PelagoRoutableTier
     return { tier, reason: `explicit /tier ${tier}` }
   }
-  if (input.hasImages) {
-    return { specialty: 'vision', reason: 'image attachment detected' }
-  }
-  if (input.hasPdf || text.length > 24_000) {
-    return { specialty: 'long_context', reason: 'long document / PDF detected' }
-  }
-  if (DEBUG_SIGNAL_RE.test(text)) {
-    return { specialty: 'debugging', reason: 'error / stack-trace signal' }
-  }
-  if (CODE_SIGNAL_RE.test(text)) {
-    return { specialty: 'coding', reason: 'code signal' }
-  }
-  return null
+  return input.hasImages
+    ? { specialty: 'vision', reason: 'image attachment detected' }
+    : input.hasPdf || text.length > 24_000
+      ? { specialty: 'long_context', reason: 'long document / PDF detected' }
+      : DEBUG_SIGNAL_RE.test(text)
+        ? { specialty: 'debugging', reason: 'error / stack-trace signal' }
+        : CODE_SIGNAL_RE.test(text)
+          ? { specialty: 'coding', reason: 'code signal' }
+          : null
 }

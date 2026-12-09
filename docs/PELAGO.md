@@ -1,7 +1,7 @@
 # Pelago
 
 > **层级多 Bot 协同 · 零 Token 事件驱动监管 · 团队共享大脑 · Hark 风格实时交互卡片 · 零门槛中文指挥中心**  
-> **公开版本：`v0.1.1`** · **上游基线：`Orca v1.4.290`**（Built openly on top of [`stablyai/orca`](https://github.com/stablyai/orca), MIT License）
+> **公开版本：`v0.1.2`** · **上游基线：`Orca v1.4.290`**（Built openly on top of [`stablyai/orca`](https://github.com/stablyai/orca), MIT License）
 
 ---
 
@@ -54,6 +54,7 @@
 
 ### 5. 零门槛易用性与全中文体验
 
+- **Pelago Direct 零 CLI 内置 HTTP 智能体与 5 层 `providerId` 路由（`v0.1.2`）**：新增第 24 类纯聊天内置执行底座 `pelago-direct`，通过进程内 `streamIr()` / `completeIrText()` 直连 Model Fabric（零回环端口占用、不扫描 `PATH`、不启动 PTY、支持 `generateText` 自动对话命名）；内置 8 个受 `launchDirectory` 沙箱保护的 Tier-B 工具（`read_file`、`list_files`、`grep`、`write_file`、`edit_file` 统一 Diff、`delete_file`、`run_shell` `terminationBarrier` 隔离环境与双层密钥脱敏、`ask_user_question`）、CAS 审批/问答注册表、公司→部门→员工三层合并预算护栏与基于会话日志回放的无句柄崩溃恢复；同步打通 5 层 `providerId` 路由（`providerId@model` 覆盖、CLI `--provider`、同底座跨供应商 429 故障切换、策略槽位徽章）、零 CLI `--no-tools` HTTP 子任务与摘要快通道，以及 `.pelago.json` 私有网络默认关闭安全门等 6 项 Model Fabric v2 加固。详见 [v0.1.2 发布说明](releases/v0.1.2.md)。
 - **Model Fabric v2：四协议全矩阵互转、智能限流路由与全场景内联切换（`v0.1.1`）**：以纯 TypeScript、零新增依赖构建 `Anthropic Messages ↔ OpenAI Chat ↔ OpenAI Responses ↔ Gemini` 4×4 星型规范 IR 与流式 SSE 桥（解锁 `Claude` / `Codex` / `Antigravity` 全协议组合）；内置防 ReDoS 官方限流响应头解析、SQLite WAL `pelago_cache_affinity` 表持久化 `5m / 1h` 提示词缓存亲和（`prefix` 仅存 24 位 SHA-256 哈希，Anthropic `1h` 临时缓存按 `2×` 计费）、`Order / Rotate / Smart / Pace`（至多 1 次 `<= 5s` 可取消等待）多密钥调度与跨供应商无密钥 **路由组（`pelago-group`，含 `Cheapest` 最省成本）**；通过 `AgentSessionRecord.modelFabric` 三态字段与 `agent-session.model-fabric.v1` 能力位，在普通工作区对话、员工主对话输入框切换弹窗与工作区 `+` 新建标签菜单中提供专属 **「Model Fabric / 自定义模型」** 折叠分区（工作区会话不带 `botId`，零 FinOps 账本污染）。详见 [v0.1.1 发布说明](releases/v0.1.1.md)。
 - **Model Fabric v1：加密 BYOK 密钥池、按需回环网关与只读 Magpie（`v0.1.0`）**：在「共享大脑 → 模型路由」内置 14 套主流预设与崩溃安全加密多密钥库（FakeIP 感知 SSRF 防护 + DNS 固定直连）、一等公民本地只读 Magpie 探测（`127.0.0.1:3425` `/v1/models` 扫描与 `group/*` 徽章）、待机零端口占用的四锁 `127.0.0.1:0` 回环网关、模型优先双轴员工选择器、实测未缓存 Token 与 `cache_creation_tokens` 账本 + CNY→USD 换算器，以及 `.pelago.json` 零密钥供应商元数据快照。详见 [v0.1.0 发布说明](releases/v0.1.0.md)。
 - **Company Desk 壳层、Executive Atelier 与运营节律（`v0.0.6` – `v0.0.9`）**：单层 `44px` 顶栏与浮岛圆角舞台、`256px / 64px` 可折叠花名册与几何 Monogram 徽章、4 维度 12 家模型额度 Dock、部门作战室频道（War Room）、可视化规则流卡片、5 语义分组设置、零 Token 24h 晨报 / 7d 周报、简报置顶分区与自定义排序、仅创始人 FinOps 降本 ROI 建议、蓝图可选起步岗位与三语共享种子、以及脱敏 `.pelago.json` 公司快照导入导出。详见 [v0.0.9 发布说明](releases/v0.0.9.md)。

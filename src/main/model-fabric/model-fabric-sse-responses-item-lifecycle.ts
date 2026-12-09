@@ -1,5 +1,5 @@
 // Item open/close frame transitions for the OpenAI Responses API SSE emitter.
-import { unwrapCustomToolInput } from './model-fabric-ir-types'
+import { unwrapCustomToolInput } from './model-fabric-ir-normalization'
 import type {
   ModelFabricStreamBlockKind,
   ModelFabricStreamEvent

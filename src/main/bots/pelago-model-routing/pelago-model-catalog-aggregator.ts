@@ -23,6 +23,7 @@ import {
 import { detectInstalledAgents } from '../../preflight/installed-agent-detection'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { requireStructuredHost } from '../bot-structured-host'
+import { appendModelFabricCatalogEntries } from './pelago-model-catalog-fabric'
 import { readModelCatalogOverrides } from './pelago-model-registry-store'
 
 type HealthRead = {
@@ -297,7 +298,7 @@ export async function buildPelagoModelCatalog(
     })
   }
 
-  entries.sort((a, b) => a.agent.localeCompare(b.agent) || a.modelId.localeCompare(b.modelId))
+  await appendModelFabricCatalogEntries(entries, overrides, installedSet, options)
   return {
     entries,
     overrides,

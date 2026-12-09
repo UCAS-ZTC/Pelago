@@ -2,7 +2,6 @@
 import {
   isJsonRecord,
   isNonNegativeInt,
-  parseReasoningEffort,
   type ModelFabricIrImagePart,
   type ModelFabricIrMessage,
   type ModelFabricIrPart,
@@ -10,6 +9,7 @@ import {
   type ModelFabricIrResponseFormat,
   type ModelFabricIrTool
 } from './model-fabric-ir-types'
+import { parseReasoningEffort } from './model-fabric-ir-normalization'
 import {
   parseGeminiSystem,
   parseGeminiToolChoice,
