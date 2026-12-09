@@ -13,6 +13,7 @@ export function useMobilePairingConnectionMode(): [
   React.Dispatch<React.SetStateAction<MobilePairingConnectionMode>>
 ] {
   const savedConnectionMode = useAppStore((s) => s.settings?.mobilePairingConnectionMode)
+  const cloudCompatEnabled = useAppStore((s) => s.settings?.pelagoCloudCompatEnabled === true)
   const signedIn = useAppStore((s) => s.orcaProfileAuthStatus?.state === 'connected')
   const relayBlocked = useOrcaTeamFeatureBlocked(ORCA_CLOUD_TEAM_POLICY_FLAGS.mobileRelay)
   const [connectionMode, setConnectionMode] = useState<MobilePairingConnectionMode>(() =>
@@ -26,5 +27,5 @@ export function useMobilePairingConnectionMode(): [
     setResolvedFrom({ savedConnectionMode, signedIn })
     setConnectionMode(resolveMobilePairingConnectionMode(savedConnectionMode, { signedIn }))
   }
-  return [relayBlocked ? 'local-only' : connectionMode, setConnectionMode]
+  return [relayBlocked || !cloudCompatEnabled ? 'local-only' : connectionMode, setConnectionMode]
 }

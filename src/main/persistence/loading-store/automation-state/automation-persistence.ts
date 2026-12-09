@@ -77,6 +77,7 @@ type AutomationPersistenceRuntime = Pick<
   | 'automationRunsChanges'
   | 'dirtyProfileStateDomains'
   | 'state'
+  | 'stateWriteListeners'
   | 'storageAuthority'
 >
 
@@ -226,27 +227,23 @@ export class AutomationPersistence {
   }
 
   advanceAutomationNextRun(id: string, now = Date.now()): Automation {
+    const { runtime } = this[automationPersistenceContext]
     return advanceAutomationNextRunOperation(
-      this[automationPersistenceContext].runtime.state,
-      () => {
-        markAutomationDefinitionDomain(this)
-        this[automationPersistenceContext].flushBarriers.flushTracked()
-      },
+      runtime.state,
+      () => flushAutomationDefinitions(this),
       id,
-      this[automationPersistenceContext].runtime.storageAuthority,
+      runtime.storageAuthority,
       now
     )
   }
 
   advanceAutomationNextRuns(ids: ReadonlySet<string>, now = Date.now()): number {
+    const { runtime } = this[automationPersistenceContext]
     return advanceAutomationNextRunsOperation(
-      this[automationPersistenceContext].runtime.state,
-      () => {
-        markAutomationDefinitionDomain(this)
-        this[automationPersistenceContext].flushBarriers.flushTracked()
-      },
+      runtime.state,
+      () => flushAutomationDefinitions(this),
       ids,
-      this[automationPersistenceContext].runtime.storageAuthority,
+      runtime.storageAuthority,
       now
     )
   }
@@ -254,10 +251,7 @@ export class AutomationPersistence {
   disableAutomations(ids: ReadonlySet<string>): number {
     return disableAutomationsOperation(
       this[automationPersistenceContext].runtime.state,
-      () => {
-        markAutomationDefinitionDomain(this)
-        this[automationPersistenceContext].flushBarriers.flushTracked()
-      },
+      () => flushAutomationDefinitions(this),
       ids
     )
   }
@@ -276,14 +270,11 @@ export class AutomationPersistence {
 export function getAutomationDefinitionOperations(
   owner: AutomationPersistence
 ): AutomationDefinitionOperations {
-  const { runtime, flushBarriers, preferences } = owner[automationPersistenceContext]
+  const { runtime, preferences } = owner[automationPersistenceContext]
   return {
     state: runtime.state,
     storageAuthority: runtime.storageAuthority,
-    flush: () => {
-      markAutomationDefinitionDomain(owner)
-      flushBarriers.flushTracked()
-    },
+    flush: () => flushAutomationDefinitions(owner),
     recordCreated: () => preferences.recordFeatureInteraction('automation-created'),
     recordAutomationRunsDelta: (delta, prev, next) =>
       runtime.automationRunsChanges.recordDeltaOrReplace(
@@ -332,6 +323,15 @@ function markAutomationDomains(owner: AutomationPersistence): void {
   }
 }
 
-function markAutomationDefinitionDomain(owner: AutomationPersistence): void {
-  owner[automationPersistenceContext].runtime.dirtyProfileStateDomains?.add('automations')
+function flushAutomationDefinitions(owner: AutomationPersistence): void {
+  const { runtime, flushBarriers } = owner[automationPersistenceContext]
+  runtime.dirtyProfileStateDomains?.add('automations')
+  flushBarriers.flushTracked()
+  for (const listener of runtime.stateWriteListeners) {
+    try {
+      listener(['automations'])
+    } catch (error) {
+      console.error('[store] state write listener failed:', error)
+    }
+  }
 }

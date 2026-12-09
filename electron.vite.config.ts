@@ -22,6 +22,8 @@ import { createMainLocaleSubsetPlugin } from './config/build-plugins/main-locale
 import { createSucraseUnusedTransformersPlugin } from './config/build-plugins/sucrase-unused-transformers'
 import { createKatexWoff2OnlyPlugin } from './config/build-plugins/katex-woff2-only'
 import { createMinifyLocaleJsonPlugin } from './config/build-plugins/minify-locale-json'
+import { createMonacoDropTsWorkerPlugin } from './config/build-plugins/monaco-drop-ts-worker'
+import { createRendererBootChunkGrouping } from './config/build-plugins/renderer-boot-chunk-groups'
 import { createPdfjsViewerAssetsPlugin } from './config/build-plugins/pdfjs-viewer-assets'
 import { createProcessHostDevRebuildPlugin } from './config/build-plugins/process-host-dev-rebuild'
 import { createViteCacheRetentionPlugin } from './config/build-plugins/vite-cache-retention'
@@ -175,6 +177,7 @@ function createStartupDiagnosticsBanner(chunkName: string): string {
 // Dev-only unminified main bundle exposes function names in V8 profiles; releases and pnpm build never read this flag.
 const MAIN_MINIFY: 'oxc' | false = process.env.ORCA_UNMINIFIED_MAIN === '1' ? false : 'oxc'
 const mainChunkGrouping = createMainChunkGrouping()
+const rendererBootChunkGrouping = createRendererBootChunkGrouping()
 
 export const electronViteConfig: UserConfig = {
   main: {
@@ -273,8 +276,10 @@ export const electronViteConfig: UserConfig = {
       tailwindcss(),
       createKatexWoff2OnlyPlugin(),
       createMinifyLocaleJsonPlugin(),
+      createMonacoDropTsWorkerPlugin(),
       createPdfjsViewerAssetsPlugin(),
-      createViteCacheRetentionPlugin()
+      createViteCacheRetentionPlugin(),
+      rendererBootChunkGrouping.plugin
     ],
     worker: {
       format: 'es',
@@ -294,7 +299,10 @@ export const electronViteConfig: UserConfig = {
         // Shared chunks must not import HTML entries that mount another React root.
         preserveEntrySignatures: 'strict',
         onwarn: ignoreIneffectiveDynamicImport,
-        output: { charset: 'ascii' },
+        output: {
+          charset: 'ascii',
+          codeSplitting: rendererBootChunkGrouping.codeSplitting
+        },
         input: {
           index: resolve('src/renderer/index.html'),
           popout: resolve('src/renderer/popout.html'),

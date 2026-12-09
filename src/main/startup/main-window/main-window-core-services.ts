@@ -5,6 +5,8 @@ import { initTccPromptNotice } from '../../macos-permissions/macos-tcc-prompt-no
 import { fenceMainProcessCloudOnQuit } from '../cloud-startup/main-process-connector-startup'
 import { mainProcessState as state } from '../main-process-state'
 import {
+  awaitActiveLocalPtyProviderStartup,
+  awaitOrStartLocalPtyStartup,
   emitPluginWorktreeLifecycle,
   handleCodexHomePtySpawned,
   handlePtyExit
@@ -161,8 +163,8 @@ async function installMainWindowCoreServices(
       },
       deferSshInitialization: true,
       hostInitialization: deps.hostInitialization,
-      awaitLocalPtyStartup: () => state.localPtyStartupReady,
-      awaitLocalPtyProviderStartup: () => state.localPtyProviderStartupReady,
+      awaitLocalPtyStartup: () => awaitOrStartLocalPtyStartup(),
+      awaitLocalPtyProviderStartup: () => awaitActiveLocalPtyProviderStartup(),
       onBeforeRendererReload: ({ ignoreCache, webContentsId }) => {
         if (window.webContents.id === webContentsId) {
           deps.markExpectedRendererReload(webContentsId)

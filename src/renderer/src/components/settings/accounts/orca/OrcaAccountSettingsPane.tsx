@@ -149,7 +149,8 @@ export function OrcaAccountSettingsPane(): React.JSX.Element {
     'Device reporting details'
   )
 
-  useOrcaProfileAuthStatusRefresh()
+  const cloudCompatEnabled = useAppStore((s) => s.settings?.pelagoCloudCompatEnabled === true)
+  useOrcaProfileAuthStatusRefresh(cloudCompatEnabled)
 
   const confirmSignOut = async (): Promise<void> => {
     if (signingOut) {

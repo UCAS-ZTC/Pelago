@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process'
 import type { WebContents } from 'electron'
 import { BrowserError } from '../../browser-error'
+import { AGENT_BROWSER_UNAVAILABLE_MESSAGE } from './agent-browser-binary'
 import { assertTeamAllowsBrowserUse } from '../../browser-team-policy'
 import { getActiveRpcCaller } from '../../../runtime/rpc/callers/active-call'
 import { isAgentRpcCaller } from '../../../runtime/rpc/callers/rpc-caller-identity'
@@ -241,22 +242,32 @@ export abstract class AgentBrowserBridgeExecution extends AgentBrowserBridgeTabs
             timeout: STALE_SESSION_CLOSE_TIMEOUT_MS,
             windowsHide: true
           },
-          (error) =>
+          (error) => {
+            if (!error) {
+              finish(undefined)
+              return
+            }
+            const errCode = 'code' in error ? error.code : undefined
             finish(
-              error
-                ? new BrowserError(
+              errCode === 'ENOENT'
+                ? new BrowserError('browser_unavailable', AGENT_BROWSER_UNAVAILABLE_MESSAGE)
+                : new BrowserError(
                     'browser_owner_unavailable',
                     `Could not reset stale helper session ${sessionName}: ${error.message}`
                   )
-                : undefined
             )
+          }
         )
       } catch (error) {
+        const errCode =
+          typeof error === 'object' && error !== null && 'code' in error ? error.code : undefined
         finish(
-          new BrowserError(
-            'browser_owner_unavailable',
-            `Could not reset stale helper session ${sessionName}: ${error instanceof Error ? error.message : String(error)}`
-          )
+          errCode === 'ENOENT'
+            ? new BrowserError('browser_unavailable', AGENT_BROWSER_UNAVAILABLE_MESSAGE)
+            : new BrowserError(
+                'browser_owner_unavailable',
+                `Could not reset stale helper session ${sessionName}: ${error instanceof Error ? error.message : String(error)}`
+              )
         )
       }
     })

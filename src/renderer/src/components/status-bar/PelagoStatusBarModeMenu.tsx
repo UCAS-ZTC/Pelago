@@ -1,4 +1,4 @@
-// Compact status-bar overflow & experience-mode switcher (Simple / Pro / Zen + floating terminal, disk space & status-bar config).
+// Compact status-bar overflow & Two-Tier experience switcher (Company / Engineering + Zen Focus, floating terminal & disk space).
 import {
   ChevronUp,
   Focus,
@@ -12,6 +12,7 @@ import {
 import {
   setPelagoExperienceMode,
   usePelagoExperienceMode,
+  usePelagoWorkspaceTier,
   type PelagoExperienceMode
 } from '@/app-shell/appearance/pelago-experience-mode-store'
 import { navigateFromRail } from '@/components/app-rail/app-rail-navigation'
@@ -32,7 +33,6 @@ import {
   setPelagoStatusBarStyle,
   usePelagoStatusBarStyle
 } from '@/pelago-shell/pelago-atelier-preferences'
-import { usePelagoShellVariant } from '@/pelago-shell/pelago-shell-preferences'
 import { useAppStore } from '@/store/index'
 import { STATUS_BAR_CONTEXT_MENU_EXEMPT_PROPS } from './composition/status-bar-context-menu-policy'
 
@@ -45,15 +45,15 @@ export function PelagoStatusBarModeMenu({
 }): React.JSX.Element {
   const t = useTranslate()
   const mode = usePelagoExperienceMode()
-  const shellVariant = usePelagoShellVariant()
+  const workspaceTier = usePelagoWorkspaceTier()
   const quotaStyle = usePelagoStatusBarStyle()
 
   const modeLabel =
     mode === 'pro'
-      ? t('ztc.mode.proTitle', 'Pro')
+      ? t('ztc.mode.proTitle', 'Engineering Mode')
       : mode === 'zen'
         ? t('ztc.mode.zenTitle', 'Zen Focus')
-        : t('ztc.mode.simpleTitle', 'Simple')
+        : t('ztc.mode.simpleTitle', 'Company Mode')
 
   const openDiskSpace = () => {
     if (window.api?.workspaceSpace?.openWindow) {
@@ -89,17 +89,17 @@ export function PelagoStatusBarModeMenu({
   }[] = [
     {
       id: 'simple',
-      label: t('ztc.statusBar.modeSimpleItem', 'Simple · 3-pill status bar'),
+      label: t('ztc.statusBar.modeSimpleItem', 'Company · lean desk & quota dock'),
       icon: <Sparkles className="size-3.5" />
     },
     {
       id: 'pro',
-      label: t('ztc.statusBar.modeProItem', 'Pro · all monitors & Worktree tree'),
+      label: t('ztc.statusBar.modeProItem', 'Engineering · all monitors & Worktree tree'),
       icon: <Layers className="size-3.5" />
     },
     {
       id: 'zen',
-      label: t('ztc.statusBar.modeZenItem', 'Zen · hide rail & status bar'),
+      label: t('ztc.statusBar.modeZenItem', 'Zen Focus · hide sidebar & status bar'),
       icon: <Focus className="size-3.5" />
     }
   ]
@@ -119,7 +119,7 @@ export function PelagoStatusBarModeMenu({
         >
           <span>{modeLabel}</span>
           <ChevronUp className="size-2.5 opacity-70" aria-hidden />
-          {mode === 'simple' && showFloatingWorkspaceAttentionDot ? (
+          {workspaceTier === 'simple' && showFloatingWorkspaceAttentionDot ? (
             <span aria-hidden className="size-1.5 rounded-full bg-status-warning-text" />
           ) : null}
         </button>
@@ -149,7 +149,7 @@ export function PelagoStatusBarModeMenu({
             </DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>
-        {shellVariant === 'company-desk' && mode === 'simple' ? (
+        {workspaceTier === 'simple' ? (
           <>
             <DropdownMenuSeparator />
             <DropdownMenuLabel variant="title">

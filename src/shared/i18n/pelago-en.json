@@ -34,13 +34,22 @@
       }
     },
     "mode": {
-      "simpleDesc": "Company Desk focused layout with the 12-provider model quota dock — clean and ready out of the box."
+      "simpleDesc": "Focused Company Desk for Employees, Briefing, Shared Brain, and IM Bridge with a clean 3-pill quota dock.",
+      "groupTitle": "Experience mode",
+      "groupDesc": "Switch between lean Company Mode and full Engineering Mode without losing any capability.",
+      "simpleTitle": "Company Mode",
+      "proTitle": "Engineering Mode",
+      "proDesc": "Full Git & Worktree sidebar tree, all IDE Settings sections, right sidebar tools, and all status bar monitors.",
+      "zenTitle": "Zen Focus",
+      "zenDesc": "Viewport focus only: hides the sidebar and status bar without changing your Company or Engineering tier."
     },
     "statusBar": {
-      "modeSimpleItem": "Focused · Company Desk + quota dock"
+      "modeSimpleItem": "Company · lean desk & quota dock",
+      "modeProItem": "Engineering · all monitors & Worktree tree",
+      "modeZenItem": "Zen Focus · hide sidebar & status bar"
     },
     "cmdJ": {
-      "modeSimpleDesc": "Switch to Company Desk focused sidebar with the 12-provider quota dock.",
+      "modeSimpleDesc": "Lean Company Desk layout with the 12-provider quota dock.",
       "openTeamOrgTitle": "Open Organization",
       "openPlaybooksTitle": "Open Playbooks",
       "openMobileTitle": "Open Mobile Companion",
@@ -49,7 +58,10 @@
       "openPlaybooksDesc": "One-click multi-employee workflow recipes & company blueprints.",
       "openSkillsDesc": "Manage reusable skills across coding agents and employees.",
       "openAutomationsTitle": "Open Schedules",
-      "openIntegrationsDesc": "Configure MCP servers, local tools, and outbound integrations."
+      "openIntegrationsDesc": "Configure MCP servers, local tools, and outbound integrations.",
+      "modeSimpleTitle": "Switch to Company Mode",
+      "modeProTitle": "Switch to Engineering Mode",
+      "modeProDesc": "Full Worktree tree sidebar, all IDE settings sections, and all status bar monitors."
     },
     "onboarding": {
       "step3": {
@@ -1371,7 +1383,9 @@
       "hidden": "Hidden"
     },
     "shell": {
-      "switchClassic": "Switch to Classic Rail"
+      "switchClassic": "Switch to Classic Rail",
+      "switchCompanyMode": "Switch to Company Mode",
+      "switchEngineeringMode": "Switch to Engineering Mode"
     },
     "settings": {
       "shellLayoutTitle": "Workspace shell layout",
@@ -1394,7 +1408,9 @@
         "privacyAdvanced": "Privacy & Advanced"
       },
       "showAdvanced": "Advanced options ({{count}})",
-      "hideAdvanced": "Hide advanced options"
+      "hideAdvanced": "Hide advanced options",
+      "cloudCompatTitle": "Cloud Compatibility",
+      "cloudCompatDesc": "Off by default for zero background cloud connections. Enable only if you need legacy cloud relay, connector, push gateway, or plugin marketplace sync. Applies immediately without restart."
     },
     "cmdJ": {
       "statusBarAlwaysTitle": "Status Bar: Always Show Model Quotas",
@@ -1492,7 +1508,7 @@
       "unitToggleAria": "Quota percentage display: {{label}}",
       "unitRemaining": "Show remaining %",
       "unitUsed": "Show used %",
-      "inactiveHint": "Selecting a style activates Company Desk & Simple mode so changes appear immediately."
+      "inactiveHint": "Selecting a style activates Company Mode so changes appear immediately."
     },
     "org": {
       "viewModeAria": "Organization view mode",
@@ -1571,9 +1587,17 @@
       "badgeDirect": "Account-free LAN / Tailscale direct",
       "badgeCompat": "Compatible with Orca Mobile",
       "badgePairedCount": "{{count}} paired",
-      "imCardTitle": "Or control Pelago directly from Feishu / Telegram",
+      "imCardTitle": "Control Pelago from Feishu / Telegram",
       "imCardDesc": "Connect official Feishu Long Connection or Telegram Bot polling with zero public IP — chat with employees, run 0-token commands, and approve governance or tool requests from your phone.",
-      "imCardAction": "Configure IM Channels"
+      "imCardAction": "Configure IM Channels",
+      "badgeImReady": "LAN QR & Feishu / Telegram IM Bridge",
+      "localPathTitle": "LAN / Tailscale Direct",
+      "cloudRelayDisabledHint": "Cloud relay is turned off in slim mode.",
+      "openCloudCompatAction": "Enable in Settings → Advanced",
+      "imCardEyebrow": "Zero Public IP · Official Protocols",
+      "imBulletProtocol": "Outbound Feishu WebSocket & Telegram Bot polling — no webhook or port forwarding.",
+      "imBulletPairing": "One-time 6-digit pairing code and strict chat allowlist stored locally.",
+      "imBulletNotify": "Push alerts for task completions, errors, and approval cards."
     },
     "crashReport": {
       "close": "Close",
@@ -2137,6 +2161,16 @@
         "testSent": "Test message delivered to your DM"
       },
       "hostOffline": "This host is currently offline. Reconnect the host to manage IM channel settings."
+    },
+    "voice": {
+      "unbundledLocalTitle": "Offline speech runtime is excluded in this slim build",
+      "unbundledLocalDesc": "To keep Pelago lightweight, the local native transcription engine is not bundled by default. Cloud speech providers (OpenAI, Groq, Deepgram, ElevenLabs) work out of the box, or rebuild with PELAGO_BUNDLE_SPEECH=1.",
+      "switchToCloudBtn": "Use Cloud speech providers",
+      "cloudDefaultSlimNote": "Offline local speech models are excluded in the slim build; cloud providers are selected by default.",
+      "slimSetupDesc": "Configure a cloud speech provider below to start dictating."
+    },
+    "browserUse": {
+      "unbundledCliNote": "Built-in browser tabs work natively without this toggle. To keep the slim package lightweight, the external agent-browser CLI is not bundled by default — install agent-browser on PATH or build with PELAGO_BUNDLE_AGENT_BROWSER=1 before enabling."
     }
   },
   "crashReport": {

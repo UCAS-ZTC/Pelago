@@ -33,6 +33,12 @@ export function sanitizeRendererSettingsUpdate(
   ) {
     delete sanitizedArgs.browserPasswordsFillRequiresReauth
   }
+  if (
+    'pelagoCloudCompatEnabled' in sanitizedArgs &&
+    typeof sanitizedArgs.pelagoCloudCompatEnabled !== 'boolean'
+  ) {
+    delete sanitizedArgs.pelagoCloudCompatEnabled
+  }
   for (const key of Object.values(NEW_TAB_MENU_LAYOUT_SETTING)) {
     if (key in sanitizedArgs) {
       sanitizedArgs[key] = normalizeNewTabMenuLayout(sanitizedArgs[key])

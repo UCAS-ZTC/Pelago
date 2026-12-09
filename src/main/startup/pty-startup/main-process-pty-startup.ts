@@ -1,13 +1,5 @@
-import { installProviderProcessHost } from '../../provider-process/provider-process-spawn'
-import { configureKeptToolGrants } from '../../bots/tool-relay/kept-tool-grants'
-import {
-  adoptExistingLazyRelayClients,
-  ensureLazyRelayClient
-} from '../../daemon/provider-relay/lazy-relay-daemon-host'
-import { installProviderRelayRoute } from '../../provider-relay/app-provider-relays'
-import { nativeChatIdleStopMs } from '../../../shared/native-chat/settings/native-chat-idle-stop'
-import { recordCodexMigrationPtySpawn } from '../../codex/history/backfill/desktop-codex-session-migration'
 import { app } from 'electron'
+import { recordCodexMigrationPtySpawn } from '../../codex/history/backfill/desktop-codex-session-migration'
 import { parseWorkspaceKey } from '../../../shared/workspace/identity/workspace-scope'
 import { isLocalExecutionHost } from '../../../shared/execution-host/execution-host'
 import { classifyError } from '../../telemetry/classify-error'
@@ -15,15 +7,9 @@ import { track } from '../../telemetry/client'
 import { getPtyIdForPaneKey } from '../../ipc/pty/pane/key-state'
 import {
   getDaemonProvider,
-  getDaemonEndpointFacts,
-  getProviderProcessHostClient,
-  getProviderRelayHostClient,
-  getProviderRelayHostClients,
   listLiveDaemonPtyIds
 } from '../../daemon/providers/lifecycle/daemon-provider-state'
-import { reportDaemonPtyCwdVerdict } from '../../daemon/observability/daemon-adoption-telemetry-event'
 import { initDaemonPtyProvider } from '../../daemon/providers/lifecycle/daemon-provider-init'
-import { newerDaemonUnreachable } from '../../daemon/providers/routing/daemon-newer-protocol-relay-clients'
 import { resolveTerminalSpawnAdmissionMode } from '../../daemon/admission/terminal-spawn-admission-mode'
 import {
   hasAnyRecordedLegacyWslCodexPane,
@@ -48,6 +34,11 @@ import { logStartupMilestone } from '../diagnostics/startup-diagnostics'
 import type { WindowsDesktopStartupServices } from '../shell-environment/windows-desktop-shell-path-startup'
 import type { RuntimeWorktreeLifecycleEvent } from '../../runtime/workspaces/lifecycle/worktree-lifecycle-event'
 import { mainProcessState as state } from '../main-process-state'
+import {
+  hasEagerLocalTerminalDemand,
+  hydrateLocalPtyRegistryAfterProviderReady,
+  installDesktopProviderRoutes
+} from './lazy-pty-startup-demand'
 import { shortPluginBranchName } from '../../../shared/plugins/events/plugin-events'
 import { notifyWorkspaceCreatedPluginHook } from '../../plugins/hooks/workspace-create-plugin-hook'
 import { pluginListedWorkspaceId } from '../../plugins/workers/host-api/plugin-workspace-projection'
@@ -220,61 +211,63 @@ export function startTerminalRuntimeStartupServices(): WindowsDesktopStartupServ
   return startupServices
 }
 
+let activeTerminalRuntimeServices: WindowsDesktopStartupServices | null = null
+let localPtyStartupDeferred = false
+
+export function isLocalPtyStartupDeferred(): boolean {
+  return localPtyStartupDeferred
+}
+
+export function ensureTerminalRuntimeStartupServices(): WindowsDesktopStartupServices {
+  if (activeTerminalRuntimeServices) {
+    return activeTerminalRuntimeServices
+  }
+  localPtyStartupDeferred = false
+  const started = startTerminalRuntimeStartupServices()
+  activeTerminalRuntimeServices = started
+  state.firstWindowStartupServicesReady = started.firstWindowReady
+  state.localPtyStartupReady = started.localPtyReady
+  state.localPtyProviderStartupReady = started.localPtyProviderReady
+  hydrateLocalPtyRegistryAfterProviderReady(started.localPtyProviderReady, () => state.store)
+  return started
+}
+
+/** Boots daemon + hook server eagerly only when terminals/daemons exist; otherwise defers to first demand. */
+export function startTerminalRuntimeStartupServicesIfNeeded(): WindowsDesktopStartupServices {
+  if (activeTerminalRuntimeServices) {
+    return activeTerminalRuntimeServices
+  }
+  if (hasEagerLocalTerminalDemand(state.store, state.isServeMode)) {
+    return ensureTerminalRuntimeStartupServices()
+  }
+  localPtyStartupDeferred = true
+  logStartupMilestone('first-window-startup-services-deferred')
+  return {
+    firstWindowReady: Promise.resolve(),
+    localPtyReady: Promise.resolve(),
+    localPtyProviderReady: Promise.resolve()
+  }
+}
+
+export function awaitOrStartLocalPtyStartup(): Promise<void> {
+  return ensureTerminalRuntimeStartupServices().localPtyReady
+}
+
+export function awaitActiveLocalPtyProviderStartup(): Promise<void> {
+  return activeTerminalRuntimeServices
+    ? activeTerminalRuntimeServices.localPtyProviderReady
+    : state.localPtyProviderStartupReady
+}
+
 export function bindTerminalRuntimeStartupServices(
   services: Promise<WindowsDesktopStartupServices>
 ): void {
-  if (process.platform === 'darwin' && !state.isServeMode) {
-    installProviderProcessHost(
-      async () => {
-        await state.localPtyProviderStartupReady
-        const primary = getProviderProcessHostClient()
-        if (!primary) {
-          return null
-        }
-        if (primary.getDaemonIdentity()?.providerSpawn) {
-          return primary
-        }
-        return ensureLazyRelayClient(getDaemonEndpointFacts()?.runtimeDir ?? null)
-      },
-      (verdict) => {
-        void reportDaemonPtyCwdVerdict({
-          ...verdict,
-          pidPath: getDaemonEndpointFacts()?.pidPath ?? null
-        })
-      }
-    )
-  }
-  // Chat agents run under the terminal daemon so they outlive a restart.
-  if (!state.isServeMode) {
-    installProviderRelayRoute({
-      current: async () => {
-        await state.localPtyProviderStartupReady
-        const primary = getProviderRelayHostClient()
-        if (!primary) {
-          return null
-        }
-        if (primary.getDaemonIdentity()?.providerRelay) {
-          return primary
-        }
-        return ensureLazyRelayClient(getDaemonEndpointFacts()?.runtimeDir ?? null)
-      },
-      all: async () => {
-        await state.localPtyProviderStartupReady
-        const clients = getProviderRelayHostClients().filter(
-          (client) => client.getDaemonIdentity()?.providerRelay
-        )
-        const lazyClients = await adoptExistingLazyRelayClients(
-          getDaemonEndpointFacts()?.runtimeDir ?? null
-        )
-        return [...lazyClients.filter((client) => !clients.includes(client)), ...clients]
-      },
-      appVersion: app.getVersion(),
-      idleStopMs: () => nativeChatIdleStopMs(state.store?.getSettings()),
-      heldByNewerOrca: (instance) => newerDaemonUnreachable(instance)
-    })
-    // Bots' tool grants kept by the daemon for agents that outlive the app; deleted bots' are dropped.
-    configureKeptToolGrants({ bots: () => state.store?.getBots() ?? null })
-  }
+  installDesktopProviderRoutes({
+    ensureServices: ensureTerminalRuntimeStartupServices,
+    awaitActiveProviderReady: awaitActiveLocalPtyProviderStartup,
+    getStore: () => state.store,
+    isServeMode: state.isServeMode
+  })
   state.firstWindowStartupServicesReady = services.then((value) => value.firstWindowReady)
   state.localPtyStartupReady = services.then((value) => value.localPtyReady)
   state.localPtyProviderStartupReady = services.then((value) => value.localPtyProviderReady)

@@ -1,5 +1,6 @@
 import { execFile, type ChildProcess } from 'node:child_process'
 import { BrowserError } from '../../browser-error'
+import { resolveAgentBrowserExecutableOnPath } from './agent-browser-binary'
 import { classifyErrorCode } from './agent-browser-command-errors'
 import { parseAgentBrowserJsonOutput } from '../protocol/agent-browser-batch-command'
 import { AgentBrowserBridgeElementCalls } from '../commands/agent-browser-bridge-element-calls'
@@ -20,17 +21,22 @@ export abstract class AgentBrowserBridgeRawProcess extends AgentBrowserBridgeEle
       const session = this.sessions.get(sessionName)
       let child: ChildProcess | null = null
       let exitDrainTimer: ReturnType<typeof setTimeout> | undefined
+      const env = execOptions?.envOverrides
+        ? { ...this.agentBrowserEnv, ...execOptions.envOverrides }
+        : this.agentBrowserEnv
+      const executable =
+        resolveAgentBrowserExecutableOnPath(this.agentBrowserBin, env.PATH) ?? this.agentBrowserBin
+      const needsWindowsShell = process.platform === 'win32' && /\.(cmd|bat)$/i.test(executable)
       child = execFile(
-        this.agentBrowserBin,
+        executable,
         args,
         {
           timeout: execOptions?.timeoutMs ?? EXEC_TIMEOUT_MS,
           maxBuffer: 50 * 1024 * 1024,
           // Hide Windows helper consoles so they cannot take keyboard focus.
           windowsHide: true,
-          env: execOptions?.envOverrides
-            ? { ...this.agentBrowserEnv, ...execOptions.envOverrides }
-            : this.agentBrowserEnv
+          ...(needsWindowsShell ? { shell: true } : {}),
+          env
         },
         (error, stdout, stderr) => {
           clearTimeout(exitDrainTimer)
@@ -47,7 +53,7 @@ export abstract class AgentBrowserBridgeRawProcess extends AgentBrowserBridgeEle
 
           const liveSession = this.sessions.get(sessionName)
 
-          if (error && (error as NodeJS.ErrnoException & { killed?: boolean }).killed) {
+          if (error && 'killed' in error && error.killed === true) {
             if (execOptions?.timeoutError) {
               reject(execOptions.timeoutError)
               return

@@ -18,6 +18,7 @@ let loadedModule: typeof FolderRepoGitUpgradeModule | null = null
 let pendingLoad: Promise<typeof FolderRepoGitUpgradeModule> | null = null
 let activeContext: { store: Store; mainWindow: BrowserWindow } | null = null
 let probeTimer: ReturnType<typeof setTimeout> | null = null
+let unsubscribeStateWritten: (() => void) | null = null
 
 // Local stat cannot observe SSH roots; WSL UNC roots follow their existing runtime watch policy.
 export function isFolderRepoGitUpgradeCandidate(repo: Repo): boolean {
@@ -54,7 +55,7 @@ function probeForCandidates(): void {
     return
   }
   if (!activeContext.store.getRepos().some(isFolderRepoGitUpgradeCandidate)) {
-    scheduleProbe(IDLE_BACKSTOP_MS)
+    // Stay completely idle when no local folder repos exist; wake via store writes or wakeFolderRepoGitUpgradeWatch.
     return
   }
   pendingLoad = import('./folder-repo-git-upgrade')
@@ -88,6 +89,12 @@ export function startLazyFolderRepoGitUpgradeWatch(store: Store, mainWindow: Bro
   setFolderRepoGitUpgradeWakeListener(() => {
     probeForCandidates()
   })
+  unsubscribeStateWritten?.()
+  unsubscribeStateWritten = store.onStateWritten(() => {
+    if (!loadedModule && !pendingLoad) {
+      probeForCandidates()
+    }
+  })
   if (!pendingLoad) {
     // Avoid store reads on attach; defer the initial candidate check to match the eager poller.
     scheduleProbe(INITIAL_PROBE_DELAY_MS)
@@ -97,6 +104,8 @@ export function startLazyFolderRepoGitUpgradeWatch(store: Store, mainWindow: Bro
 export function stopLazyFolderRepoGitUpgradeWatch(): void {
   activeContext = null
   clearProbeTimer()
+  unsubscribeStateWritten?.()
+  unsubscribeStateWritten = null
   if (loadedModule) {
     loadedModule.stopFolderRepoGitUpgradeWatch()
     return

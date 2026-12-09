@@ -1,8 +1,10 @@
 // Compact bottom footer inside PelagoCompanySidebar: conditional Quotas pill, Mobile link, status bar mode/style popover, Settings, and Help menu.
-import { Gauge, MoreHorizontal, Settings, Smartphone, Sparkles } from 'lucide-react'
+import { Gauge, Layers, MoreHorizontal, Settings, Smartphone, Sparkles } from 'lucide-react'
 import {
-  setPelagoExperienceMode,
-  usePelagoExperienceMode
+  exitPelagoZenMode,
+  setPelagoWorkspaceTier,
+  usePelagoExperienceMode,
+  usePelagoWorkspaceTier
 } from '@/app-shell/appearance/pelago-experience-mode-store'
 import { navigateFromRail } from '@/components/app-rail/app-rail-navigation'
 import { openPelagoWelcomeWizard } from '@/components/ztc-dashboard/pelago-onboarding-preferences'
@@ -27,7 +29,6 @@ import {
   type PelagoStatusBarStyle
 } from './pelago-atelier-preferences'
 import {
-  setPelagoShellVariant,
   setPelagoStatusBarMode,
   usePelagoStatusBarMode,
   type PelagoStatusBarMode
@@ -56,6 +57,7 @@ export function PelagoSidebarFooter({
 }): React.JSX.Element {
   const t = useTranslate()
   const experienceMode = usePelagoExperienceMode()
+  const workspaceTier = usePelagoWorkspaceTier()
   const statusBarMode = usePelagoStatusBarMode()
   const statusBarStyle = usePelagoStatusBarStyle()
 
@@ -75,7 +77,7 @@ export function PelagoSidebarFooter({
     setPelagoStatusBarMode(mode)
     if (mode !== 'hidden') {
       if (experienceMode === 'zen') {
-        setPelagoExperienceMode('simple')
+        exitPelagoZenMode()
       }
       if (!useAppStore.getState().statusBarVisible) {
         useAppStore.getState().setStatusBarVisible(true)
@@ -85,8 +87,8 @@ export function PelagoSidebarFooter({
 
   const chooseStatusBarStyle = (next: PelagoStatusBarStyle) => {
     setPelagoStatusBarStyle(next)
-    if (experienceMode !== 'simple') {
-      setPelagoExperienceMode('simple')
+    if (workspaceTier !== 'simple') {
+      setPelagoWorkspaceTier('simple')
     }
     if (statusBarMode === 'hidden') {
       setPelagoStatusBarMode('always')
@@ -250,12 +252,25 @@ export function PelagoSidebarFooter({
               ) : null}
               <DropdownMenuSeparator />
               <DropdownMenuItem
+                data-pelago-toggle-tier-menu=""
                 onSelect={() => {
                   onAfterNavigate?.()
-                  setPelagoShellVariant('classic-rail')
+                  setPelagoWorkspaceTier(workspaceTier === 'pro' ? 'simple' : 'pro')
                 }}
               >
-                <span>{t('pelago.shell.switchClassic', 'Switch to Classic Rail')}</span>
+                {workspaceTier === 'pro' ? (
+                  <>
+                    <Sparkles className="size-3.5" aria-hidden />
+                    <span>{t('pelago.shell.switchCompanyMode', 'Switch to Company Mode')}</span>
+                  </>
+                ) : (
+                  <>
+                    <Layers className="size-3.5" aria-hidden />
+                    <span>
+                      {t('pelago.shell.switchEngineeringMode', 'Switch to Engineering Mode')}
+                    </span>
+                  </>
+                )}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>

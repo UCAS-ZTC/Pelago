@@ -9,7 +9,7 @@
 
   <p>
     <a href="https://github.com/UCAS-ZTC/Pelago/releases/latest">
-      <img src="https://img.shields.io/badge/Download-v0.1.3-0b766c?style=for-the-badge" alt="Download Pelago v0.1.3" />
+      <img src="https://img.shields.io/badge/Download-v0.1.4-0b766c?style=for-the-badge" alt="Download Pelago v0.1.4" />
     </a>
     <a href="https://github.com/stablyai/orca/releases/tag/v1.4.290">
       <img src="https://img.shields.io/badge/Built%20on-Orca%20v1.4.290-334155?style=for-the-badge" alt="Built on Orca v1.4.290" />
@@ -24,6 +24,8 @@
     <a href="https://github.com/UCAS-ZTC/Pelago/releases/latest"><strong>立即下载 Windows 安装包</strong></a>
     &nbsp;&nbsp;·&nbsp;&nbsp;
     <a href="#实机界面一览v009">实机界面</a>
+    &nbsp;&nbsp;·&nbsp;&nbsp;
+    <a href="#slim-and-fast">极速瘦身 v0.1.4</a>
     &nbsp;&nbsp;·&nbsp;&nbsp;
     <a href="#im-remote-bridge">IM 远程指挥桥</a>
     &nbsp;&nbsp;·&nbsp;&nbsp;
@@ -83,6 +85,17 @@
 - **像真人一样按任务自主选模**：同一个员工同时面对「向上汇报」和「重构核心代码」时，可用便宜档起草汇报，用前沿档攻克难题；还能拉起**不打断主对话缓存的并行隔离子任务**，并在遭遇 429 或配额耗尽时**自动跨源故障切换**。
 - **你来定义「什么是贵模型、什么是便宜模型」**：内置默认分级与专长启发式，同时开放主人专属的 **模型分级与路由面板**——自定义 _便宜 / 均衡 / 前沿 / 排除_、8 类专长标签、订阅配额权重、API 单价与本地免费规则（如 `ollama/*`）。所有规则严格仅限主人修改，搭配**公司 → 部门 → 员工**三层软硬预算护栏，触达硬上限自动锁至便宜档。
 - **旧对话一键找回**：早期因换源被拆开的旧聊天，右键即可将脱敏上下文无缝并入主聊天。
+
+<a id="slim-and-fast"></a>
+
+### 极速瘦身版（`v0.1.4`）：减重 `183 MB` · 零闲置运行时 · 统一公司工作台
+
+> 零新增依赖、核心能力 100% 保留 —— 全面解决安装包臃肿、启动碎片化、闲置占内存、后台偷跑云端请求与双壳层冗余五大痛点。
+
+- **包体直降 `183 MB` 未压缩 + 极限压缩安装包**：默认移出本地原生语音组件（`-55.5 MB`，`PELAGO_BUNDLE_SPEECH=1` 按需打入）与 `agent-browser` CLI（`-19.4 MB`，`PELAGO_BUNDLE_AGENT_BROWSER=1` 按需打入）；Chromium 语言包 `55 → 3`（`-47.1 MB`）、前端语种收敛至英/简/繁三语（`-12.0 MB`，保留语言包插件扩展）；移除跨平台冗余 `ripgrep`（`-23.5 MB`）、Shiki 精选 55 门主流语言（`-7.3 MB` / `-204` 分块）、剥离无用 Monaco `ts.worker`（`-6.6 MB`）及旧营销动图/测试桩（`-11.6 MB`），发布包默认启用 `compression: 'maximum'`。
+- **启动分块直降 `95.5%` & 重型页懒分块**：精确 4 入口可达性图将主渲染入口从 `556` 块（`10,673.6 KB`）收敛至 **`25` 块（`8,833.1 KB`）** 且 0 静态循环；`Settings` 拆分为 9 组独立懒分块（`2,090 KB → 89.6 KB`，`-95.7%`），`TaskPage` 拆分为按需弹窗（`1,310 KB → 340.8 KB`，`-74.0%`）。
+- **零闲置运行时 & 云端默认隔离**：SQLite 写线程闲置 `60s` 自动回收，本地 PTY 守护进程按首次终端/会话需求懒启动（开机 `0` 常驻守护进程），消灭开机 CLI 探测风暴与全部空转定时器；旧版云端中继/连接器/推送/插件市场/遥测全部收归 **「设置 → 高级 → 云端兼容模式」**（默认关闭、免重启热切换，启动与闲置外连云端主机数 = **`0`**）。
+- **统一 Company Desk 与两档清晰模式**：退役重复的 Classic Rail 旧壳层与打扰弹窗，收口为 **公司模式（默认精简） / 工程模式（完整 Git 与 IDE 工具）** 两档切换 + 正交 **禅专注** 视口开关；移动端协同页默认并排呈现局域网 / Tailscale 直连与飞书 / Telegram 官方 IM 桥。详见 [v0.1.4 发布说明](docs/releases/v0.1.4.md)。
 
 <a id="im-remote-bridge"></a>
 

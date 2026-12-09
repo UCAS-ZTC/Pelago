@@ -6,7 +6,7 @@ import type {
   PluginEditorStaticCheck
 } from '../../../main/plugins/testing/plugin-editor-static-check'
 import { parsePluginManifest } from '../../../shared/plugins/manifest/plugin-manifest'
-import { pluginTestingFiles } from './plugin-test-runner'
+import { assertPluginTestingHarnessInstalled, pluginTestingFiles } from './plugin-test-runner'
 
 export type PluginEditorCheck = {
   editor: string
@@ -35,9 +35,9 @@ export async function checkPluginEditors(
     return []
   }
   // The check ships in the hooks bundle, which carries the frame's transpiler in plain Node.
-  const loaded: Partial<EditorCheckModule> = await import(
-    pathToFileURL(pluginTestingFiles(appRoot).hooks).href
-  )
+  const testing = pluginTestingFiles(appRoot)
+  assertPluginTestingHarnessInstalled(testing)
+  const loaded: Partial<EditorCheckModule> = await import(pathToFileURL(testing.hooks).href)
   const check = loaded.checkPluginEditorEntry
   if (!check) {
     throw new Error('this Orca build has no custom editor check')

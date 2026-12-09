@@ -2,6 +2,7 @@ import { getDefaultVoiceSettings } from '../../shared/orca-profiles/constants'
 import type { Store } from '../persistence/loading-store/store'
 import { SPEECH_MODEL_CATALOG } from './model-catalog'
 import { getSupportedSpeechModelSelection } from './speech-platform-support'
+import { hasLocalSpeechRecognizer } from './stt-worker-paths'
 
 export function reconcileUnsupportedSpeechSettings(
   store: Store,
@@ -9,11 +10,16 @@ export function reconcileUnsupportedSpeechSettings(
   architecture: string = process.arch
 ): boolean {
   const currentVoice = store.getSettings().voice ?? getDefaultVoiceSettings()
+  const localAvailable =
+    platform === process.platform && architecture === process.arch
+      ? hasLocalSpeechRecognizer()
+      : true
   const selectedModelId = getSupportedSpeechModelSelection(
     currentVoice.sttModel,
     SPEECH_MODEL_CATALOG,
     platform,
-    architecture
+    architecture,
+    localAvailable
   )
   if (selectedModelId === currentVoice.sttModel) {
     return false

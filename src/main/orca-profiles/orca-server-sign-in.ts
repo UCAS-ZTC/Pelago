@@ -137,6 +137,14 @@ export class OrcaServerSignIn {
     this.dailyRefresh.unref?.()
   }
 
+  stopDailyRefresh(): void {
+    if (!this.dailyRefresh) {
+      return
+    }
+    clearInterval(this.dailyRefresh)
+    this.dailyRefresh = null
+  }
+
   async refreshIfSignedIn(): Promise<void> {
     if (this.deps.account.getAuthStatus().state !== 'connected') {
       return

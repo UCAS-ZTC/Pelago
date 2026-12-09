@@ -1974,21 +1974,21 @@
     },
     "mode": {
       "groupTitle": "體驗模式",
-      "groupDesc": "依需求調整介面資訊密度，底層功能 100% 保留不刪減。",
+      "groupDesc": "在精簡公司模式與完整工程模式間隨時切換，不刪減任何底層能力。",
       "recommended": "預設推薦",
-      "simpleTitle": "簡潔",
-      "simpleDesc": "Company Desk 聚焦佈局 + 12 家模型額度 Dock，開箱清爽無壓迫感。",
-      "proTitle": "專業",
-      "proDesc": "完整多 Worktree 樹、側欄排序篩選與全部可自訂狀態列監控項目。",
-      "zenTitle": "禪模式",
-      "zenDesc": "自動隱藏左導軌、側欄與狀態列；隨時可透過右下角懸浮膠囊或指令面板退出。",
+      "simpleTitle": "公司模式",
+      "simpleDesc": "聚焦員工工作台、經營簡報、共享大腦與 IM 遠端橋，搭配清爽 3 膠囊額度底座。",
+      "proTitle": "工程模式",
+      "proDesc": "顯示完整 Git / Worktree 側邊樹、全部 IDE 設定分組、右側工具列與全量狀態列監控。",
+      "zenTitle": "禪專注",
+      "zenDesc": "純視口專注：隱藏側邊欄與狀態列，不改變目前公司/工程模式偏好。",
       "exitZen": "退出禪模式",
       "exitZenAria": "退出禪專注模式"
     },
     "statusBar": {
-      "modeSimpleItem": "簡潔 · Company Desk + 額度 Dock",
-      "modeProItem": "專業 · 全量監控與 Worktree 樹",
-      "modeZenItem": "禪模式 · 隱藏導軌與狀態列",
+      "modeSimpleItem": "公司模式 · 精簡工作台與額度底座",
+      "modeProItem": "工程模式 · 全量監控與 Worktree 樹",
+      "modeZenItem": "禪專注 · 隱藏側邊欄與狀態列",
       "moreAria": "體驗模式與更多狀態列指標",
       "floatingTerminal": "開啟/收合浮動終端機",
       "customizeAll": "自訂狀態列…",
@@ -2026,10 +2026,10 @@
       "toggleCodeModeDesc": "在「專案 → 工作階段」扁平檢視與多 Worktree 專業樹之間一鍵切換。",
       "openIntegrationsTitle": "開啟工具與外部整合（MCP）",
       "openIntegrationsDesc": "設定 MCP 伺服器、本機工具與外部整合。",
-      "modeSimpleTitle": "切換到簡潔模式（Simple）",
-      "modeSimpleDesc": "啟用 Company Desk 聚焦側欄與 12 家模型額度 Dock。",
-      "modeProTitle": "切換到專業模式（Pro）",
-      "modeProDesc": "展開完整 Worktree 樹與全部可自訂狀態列監控項目。",
+      "modeSimpleTitle": "切換至公司模式",
+      "modeSimpleDesc": "精簡公司工作台版面與 12 模型供應商額度底座。",
+      "modeProTitle": "切換至工程模式",
+      "modeProDesc": "展開完整 Worktree 樹、全部 IDE 設定項與全量狀態列監控段。",
       "modeZenTitle": "切換禪專注模式（Zen）",
       "modeZenDesc": "隱藏或恢復左導軌、側欄與底部狀態列，進入無干擾專注態。",
       "openDiskSpaceTitle": "開啟工作區磁碟空間管理",
@@ -2924,7 +2924,9 @@
       "hidden": "隱藏"
     },
     "shell": {
-      "switchClassic": "切換回經典窄圖示軌"
+      "switchClassic": "切換回經典窄圖示軌",
+      "switchCompanyMode": "切換至公司模式",
+      "switchEngineeringMode": "切換至工程模式"
     },
     "settings": {
       "shellLayoutTitle": "工作台殼層版面",
@@ -2947,7 +2949,9 @@
         "privacyAdvanced": "隱私與進階"
       },
       "showAdvanced": "進階選項（{{count}}）",
-      "hideAdvanced": "收合進階選項"
+      "hideAdvanced": "收合進階選項",
+      "cloudCompatTitle": "雲端相容模式",
+      "cloudCompatDesc": "預設關閉以保持啟動與閒置零雲端外連。僅在需要舊版雲端中繼、連接器、推播閘道或外掛市集同步時按需開啟，即時生效無需重啟。"
     },
     "cmdJ": {
       "statusBarAlwaysTitle": "狀態列：始終顯示模型剩餘額度",
@@ -3045,7 +3049,7 @@
       "unitToggleAria": "額度百分比口徑：{{label}}",
       "unitRemaining": "顯示剩餘 %",
       "unitUsed": "顯示已用 %",
-      "inactiveHint": "選擇形態後將自動啟用 Company Desk 與簡潔模式以即時生效。"
+      "inactiveHint": "選擇任一形態將切換至公司模式，變更立即生效。"
     },
     "org": {
       "viewModeAria": "組織架構檢視模式",
@@ -3120,9 +3124,17 @@
       "badgeDirect": "免帳號區域網路 / Tailscale 直連",
       "badgeCompat": "相容 Orca Mobile 用戶端",
       "badgePairedCount": "已配對 {{count}} 台",
-      "imCardTitle": "或直接透過飛書 / Telegram 遠端指揮 Pelago",
-      "imCardDesc": "串接官方飛書長連線或 Telegram Bot 長輪詢，免公網 IP 與網域 — 隨時在手機私訊指揮員工、執行 0-Token 指令並一鍵審批治理提案與工具權限。",
-      "imCardAction": "設定 IM 通道"
+      "imCardTitle": "透過飛書 / Telegram 遠端控制 Pelago",
+      "imCardDesc": "連線官方飛書長連線或 Telegram Bot 長輪詢，無需公網 IP — 在手機上與員工對話、執行零 Token 指令並核准治理或工具請求。",
+      "imCardAction": "設定 IM 通道",
+      "badgeImReady": "區域網路掃碼 & 飛書 / Telegram IM 橋",
+      "localPathTitle": "區域網路 / Tailscale 直連",
+      "cloudRelayDisabledHint": "精簡模式下已預設關閉雲端中繼。",
+      "openCloudCompatAction": "前往「設定 → 進階」按需開啟",
+      "imCardEyebrow": "零公網 IP · 官方合規協定",
+      "imBulletProtocol": "飛書官方長連線與 Telegram Bot 輪詢 — 無需設定公網 Webhook 或連接埠轉送。",
+      "imBulletPairing": "本機一次性 6 位配對碼與嚴格對話白名單驗證。",
+      "imBulletNotify": "任務完成、異常告警與治理/工具核准卡片即時推播。"
     },
     "crashReport": {
       "close": "關閉",
@@ -3686,6 +3698,16 @@
         "testSent": "測試訊息已送達您的私訊"
       },
       "hostOffline": "目前主機處於離線狀態，請重新連線主機後再管理 IM 通道設定。"
+    },
+    "voice": {
+      "unbundledLocalTitle": "目前精簡版未內建離線語音引擎",
+      "unbundledLocalDesc": "為保持 Pelago 輕量，預設不打包本機原生語音辨識元件。OpenAI、Groq、Deepgram、ElevenLabs 等雲端語音辨識可開箱即用；如需離線模型可使用 PELAGO_BUNDLE_SPEECH=1 重新打包。",
+      "switchToCloudBtn": "切換至雲端語音辨識",
+      "cloudDefaultSlimNote": "精簡版未內建離線本機語音引擎，預設優先使用雲端語音辨識供應商。",
+      "slimSetupDesc": "請在下方設定雲端語音辨識供應商以啟用語音聽寫。"
+    },
+    "browserUse": {
+      "unbundledCliNote": "內建瀏覽器分頁無需開啟此項即可正常使用。為保持精簡包輕量，外部 agent-browser CLI 預設不隨包內建——開啟前請先於 PATH 安裝 agent-browser 或使用 PELAGO_BUNDLE_AGENT_BROWSER=1 重新打包。"
     }
   },
   "crashReport": {

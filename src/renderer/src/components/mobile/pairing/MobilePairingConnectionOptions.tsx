@@ -54,6 +54,9 @@ export function MobilePairingConnectionOptions({
   relayMintRetrying?: boolean
 }): React.JSX.Element {
   const t = useTranslate()
+  const cloudCompatEnabled = useAppStore(
+    (state) => state.settings?.pelagoCloudCompatEnabled === true
+  )
   const authStatus = useAppStore((state) => state.orcaProfileAuthStatus)
   const relayBlocked = useOrcaTeamFeatureBlocked(ORCA_CLOUD_TEAM_POLICY_FLAGS.mobileRelay)
   const relayStatus = useMobileRelayStatus()
@@ -102,7 +105,57 @@ export function MobilePairingConnectionOptions({
           'Phone can be on cellular or any Wi‑Fi. Sign-in required for Relay only.'
         )
 
-  useOrcaProfileAuthStatusRefresh()
+  useOrcaProfileAuthStatusRefresh(cloudCompatEnabled)
+
+  if (!cloudCompatEnabled) {
+    const openAdvancedCloudCompat = (): void => {
+      const store = useAppStore.getState()
+      store.openSettingsTarget({
+        pane: 'advanced',
+        repoId: null,
+        sectionId: 'advanced-cloud-compatibility'
+      })
+      store.openSettingsPage()
+    }
+    return (
+      <div className={cn('space-y-2', compact && 'space-y-1.5')}>
+        <div
+          role="radiogroup"
+          aria-label={t(
+            'auto.components.settings.MobilePairingConnectionOptions.pathGroup',
+            'How the phone reaches this computer'
+          )}
+          className="overflow-hidden rounded-md border border-border"
+        >
+          <MobilePairingPathOption
+            selected
+            tabIndex={0}
+            positionInSet={1}
+            setSize={1}
+            optionRef={(el) => {
+              optionRefs.current['local-only'] = el
+            }}
+            onSelect={() => onChange('local-only')}
+            title={t('pelago.mobile.localPathTitle', 'LAN / Tailscale Direct')}
+            description={t(
+              'auto.components.settings.MobilePairingConnectionOptions.localDescription',
+              'Phone must be on this Wi‑Fi or connected through Tailscale. No account needed.'
+            )}
+          />
+        </div>
+        <p className="text-2xs text-muted-foreground">
+          {t('pelago.mobile.cloudRelayDisabledHint', 'Cloud relay is turned off in slim mode.')}{' '}
+          <button
+            type="button"
+            onClick={openAdvancedCloudCompat}
+            className="rounded-xs underline underline-offset-2 outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
+          >
+            {t('pelago.mobile.openCloudCompatAction', 'Enable in Settings → Advanced')}
+          </button>
+        </p>
+      </div>
+    )
+  }
 
   return (
     <div className={cn('space-y-2', compact && 'space-y-1.5')}>
@@ -132,14 +185,14 @@ export function MobilePairingConnectionOptions({
           description={relayDescription}
           trailing={
             relayUnavailable ? (
-              <Badge variant="outline" className="text-[11px]">
+              <Badge variant="outline">
                 {t(
                   'auto.components.settings.MobilePairingConnectionOptions.unavailable',
                   'Unavailable'
                 )}
               </Badge>
             ) : signedIn && value === 'automatic' ? (
-              <Badge variant="outline" className="text-[11px]">
+              <Badge variant="outline">
                 {relayMintRetrying
                   ? t(
                       'auto.components.settings.MobilePairingConnectionOptions.retrying',

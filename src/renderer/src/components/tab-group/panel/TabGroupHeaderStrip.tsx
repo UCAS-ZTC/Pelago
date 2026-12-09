@@ -216,16 +216,11 @@ export function TabGroupHeaderStrip({
             onCloseGroup={commands.closeGroup}
           />
         </div>
-        {/* Why: this no-drag spacer keeps right-sidebar controls clickable. */}
+        {/* Reserve space for native window controls when the top bar is hidden (e.g. Zen Focus). */}
         {reserveRightTitlebarSpace ? (
           <div
-            className="shrink-0"
-            style={
-              {
-                width: 'calc(40px + var(--window-controls-width, 0px))',
-                WebkitAppRegion: 'no-drag'
-              } as React.CSSProperties
-            }
+            className="shrink-0 [-webkit-app-region:no-drag]"
+            style={{ width: 'var(--window-controls-width, 0px)' }}
           />
         ) : null}
       </div>

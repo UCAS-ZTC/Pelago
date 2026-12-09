@@ -46,6 +46,7 @@ import {
   type EventRunOptions
 } from './automation-trigger-runs'
 import { runDueAutomations } from './automation-due-runs'
+import { createAutomationIdleSchedule } from './automation-idle-schedule'
 import type { AutomationServiceOptions } from './automation-service-options'
 
 const DEFAULT_TICK_MS = 60 * 1000
@@ -53,7 +54,7 @@ const DEFAULT_TICK_MS = 60 * 1000
 export class AutomationService {
   private readonly store: Store
   private readonly tickMs: number
-  private timer: ReturnType<typeof setInterval> | null = null
+  private schedule: ReturnType<typeof createAutomationIdleSchedule> | null = null
   private readonly duePasses = createCoalescingKeyedRunner<void>()
   private stopped = false
   private dispatchGeneration = 0
@@ -107,25 +108,25 @@ export class AutomationService {
   }
 
   publishAutomationsChanged(payload: AutomationsChangedPayload = {}): void {
+    this.schedule?.sync()
     this.publish?.(payload)
   }
 
   start(): void {
-    if (this.timer) {
+    if (this.schedule) {
       return
     }
     this.stopped = false
-    this.timer = setInterval(() => {
+    this.schedule = createAutomationIdleSchedule(this.store, this.tickMs, () => {
       this.onTick?.()
       void this.evaluateDueRuns()
       void this.runTerminalRetention?.sweep()
-    }, this.tickMs)
+    })
     const { reconciled, catchUp } = holdRestartCatchUp(this.store, Boolean(this.completionWatcher))
     this.restartCatchUp = catchUp
-    // Settles unclaimed pending rows before catch-up could claim one again.
     this.completionWatcher?.reconcileRetainedRuns(reconciled)
     reportAutomationScheduleDrift(this.store.listAutomations())
-    if (this.availableLauncher()) {
+    if (this.availableLauncher() && this.store.listAutomations().length > 0) {
       void this.evaluateDueRuns()
     }
   }
@@ -134,8 +135,8 @@ export class AutomationService {
     this.stopped = true
     this.dispatchGeneration += 1
     this.completionWatcher?.dispose()
-    clearInterval(this.timer ?? undefined)
-    this.timer = null
+    this.schedule?.stop()
+    this.schedule = null
   }
 
   async runNow(automationId: string): Promise<AutomationRun> {

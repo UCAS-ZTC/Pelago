@@ -1,6 +1,6 @@
 import type * as Monaco from 'monaco-editor'
 import type { IToken } from 'shiki/textmate'
-import type { BundledLanguageInfo } from 'shiki/types'
+import type { CuratedShikiLanguageInfo } from '../syntax-highlighting/curated-shiki-languages'
 import {
   MARKDOWN_THEMABLE_SCOPES,
   MARKDOWN_TOKEN_PREFIX
@@ -34,11 +34,11 @@ function createScopeMapper(selectors: ReadonlySet<string>): (scopes: readonly st
 }
 
 function fenceLanguagesByLabel(
-  bundledLanguagesInfo: readonly BundledLanguageInfo[],
+  bundledLanguagesInfo: readonly CuratedShikiLanguageInfo[],
   embeddedLanguageIds: readonly string[]
-): Map<string, BundledLanguageInfo> {
+): Map<string, CuratedShikiLanguageInfo> {
   const embedded = new Set(embeddedLanguageIds)
-  const byLabel = new Map<string, BundledLanguageInfo>()
+  const byLabel = new Map<string, CuratedShikiLanguageInfo>()
   for (const info of bundledLanguagesInfo) {
     if (embedded.has(info.id)) {
       for (const label of [info.id, ...(info.aliases ?? [])]) {
@@ -57,14 +57,14 @@ export async function createMarkdownTokensProvider(
     editorCore,
     { default: markdownGrammars },
     { default: yamlGrammars },
-    { bundledLanguagesInfo },
+    { CURATED_SHIKI_LANGUAGES },
     { rules: darkRules },
     { rules: lightRules }
   ] = await Promise.all([
     loadEditorCore(),
     import('shiki/langs/markdown.mjs'),
     import('shiki/langs/yaml.mjs'),
-    import('shiki/langs'),
+    import('../syntax-highlighting/curated-shiki-languages'),
     loadBuiltInMarkdownRules('dark'),
     loadBuiltInMarkdownRules('light')
   ])
@@ -89,7 +89,7 @@ export async function createMarkdownTokensProvider(
   )
 
   const fenceLanguages = fenceLanguagesByLabel(
-    bundledLanguagesInfo,
+    CURATED_SHIKI_LANGUAGES,
     markdownGrammars[0]?.embeddedLangsLazy ?? []
   )
   const requestedFenceLanguages = new Set<string>()

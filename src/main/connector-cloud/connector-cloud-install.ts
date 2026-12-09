@@ -48,6 +48,7 @@ export type ConnectorCloudHost = {
     WebhookHostService,
     'receive' | 'notice' | 'helloAnswered' | 'pausing' | 'onConfirmed'
   >
+  registerStop?: (stop: () => void) => void
 }
 
 /** The connector acts as this host's own signed-in Orca account; null without Orca Cloud auth config. */
@@ -58,7 +59,8 @@ export function createConnectorCloud({
   kind,
   isFenced,
   gitHubInstallations,
-  webhooks
+  webhooks,
+  registerStop
 }: ConnectorCloudHost): ConnectorCloud | null {
   const auth = getOrcaCloudAuthConfig()
   if (!auth.configured) {
@@ -182,18 +184,25 @@ export function createConnectorCloud({
           connectorTriggers(store.listAutomations(), (hookId) => webhooks.pausing(hookId))
         ),
       onHelloInputsChanged: (listener) => {
-        runtime.onBotsWritten(listener)
-        runtime.onClientEvent(
-          (event) => {
-            if (event.type === 'reposChanged' || event.type === 'automationsChanged') {
-              listener()
-            }
-          },
-          { consumesTerminalSideEffects: false }
-        )
-        store.onSettingsChanged?.(() => listener())
-        gitHubInstallations.onChange(listener)
-        webhooks.onConfirmed(listener)
+        const unsubscribes = [
+          runtime.onBotsWritten(listener),
+          runtime.onClientEvent(
+            (event) => {
+              if (event.type === 'reposChanged' || event.type === 'automationsChanged') {
+                listener()
+              }
+            },
+            { consumesTerminalSideEffects: false }
+          ),
+          store.onSettingsChanged?.(() => listener()),
+          gitHubInstallations.onChange(listener),
+          webhooks.onConfirmed(listener)
+        ]
+        registerStop?.(() => {
+          for (const unsub of unsubscribes) {
+            unsub?.()
+          }
+        })
       }
     }
   })

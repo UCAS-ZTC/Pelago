@@ -1,5 +1,5 @@
-// Cmd+J quick actions for switching Pelago's progressive-disclosure experience modes (Simple / Pro / Zen).
-import { Compass, Focus, Gauge, Layers, PanelLeft, Sparkles } from 'lucide-react'
+// Cmd+J quick actions for switching Pelago's Two-Tier Experience Modes (Company / Engineering + Zen Focus).
+import { Compass, Focus, Gauge, Layers, Sparkles } from 'lucide-react'
 import {
   setPelagoExperienceMode,
   togglePelagoZenMode
@@ -7,9 +7,7 @@ import {
 import { openPelagoWelcomeWizard } from '@/components/ztc-dashboard/pelago-onboarding-preferences'
 import { translate } from '@/i18n/i18n'
 import {
-  getPelagoShellVariant,
   openPelagoWhatsNewSheet,
-  setPelagoShellVariant,
   setPelagoStatusBarMode
 } from '@/pelago-shell/pelago-shell-preferences'
 import { useAppStore } from '@/store/index'
@@ -21,19 +19,25 @@ export function getPelagoExperienceModeQuickActions(): CmdJQuickAction[] {
     {
       id: 'pelago-mode-simple',
       kind: 'action',
-      title: translate('ztc.cmdJ.modeSimpleTitle', 'Switch to Simple Mode'),
+      title: translate('ztc.cmdJ.modeSimpleTitle', 'Switch to Company Mode'),
       description: translate(
         'ztc.cmdJ.modeSimpleDesc',
-        'Flat Projects -> Sessions sidebar and compact 3-pill status bar.'
+        'Lean Company Desk layout with the 12-provider quota dock.'
       ),
       icon: Sparkles,
       verbKeywords: [
+        'company',
+        'lean',
         'simple',
         'mode',
         'minimal',
+        '公司模式',
+        '精简模式',
         '简洁模式',
         '体验模式',
         '状态栏',
+        '公司模式',
+        '精簡模式',
         '簡潔模式',
         '體驗模式',
         '狀態列'
@@ -47,20 +51,23 @@ export function getPelagoExperienceModeQuickActions(): CmdJQuickAction[] {
     {
       id: 'pelago-mode-pro',
       kind: 'action',
-      title: translate('ztc.cmdJ.modeProTitle', 'Switch to Pro Mode'),
+      title: translate('ztc.cmdJ.modeProTitle', 'Switch to Engineering Mode'),
       description: translate(
         'ztc.cmdJ.modeProDesc',
-        'Full Worktree tree sidebar and all customizable status bar segments.'
+        'Full Worktree tree sidebar, all IDE settings sections, and all status bar monitors.'
       ),
       icon: Layers,
       verbKeywords: [
+        'engineering',
         'pro',
         'developer',
         'mode',
         'worktree',
+        '工程模式',
         '专业模式',
         '体验模式',
         '状态栏',
+        '工程模式',
         '專業模式',
         '體驗模式',
         '狀態列'
@@ -204,38 +211,6 @@ export function getPelagoExperienceModeQuickActions(): CmdJQuickAction[] {
       }
     },
     ...getPelagoQuotaStyleQuickActions(),
-    {
-      id: 'pelago-toggle-shell-variant',
-      kind: 'action',
-      title: translate(
-        'pelago.cmdJ.toggleShellTitle',
-        'Toggle Shell Layout (Company Desk / Classic Rail)'
-      ),
-      description: translate(
-        'pelago.cmdJ.toggleShellDesc',
-        'Switch between the unified 256px Company Desk shell (collapsible to a 64px avatar rail) and the legacy 56px icon rail.'
-      ),
-      icon: PanelLeft,
-      verbKeywords: [
-        'shell',
-        'layout',
-        'company',
-        'desk',
-        'classic',
-        'rail',
-        '壳层',
-        '布局',
-        '殼層',
-        '版面'
-      ],
-      isAvailable: () => ({ available: true }),
-      run: async () => {
-        setPelagoShellVariant(
-          getPelagoShellVariant() === 'company-desk' ? 'classic-rail' : 'company-desk'
-        )
-        return { status: 'ok' }
-      }
-    },
     {
       id: 'pelago-open-whats-new',
       kind: 'action',

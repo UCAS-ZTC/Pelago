@@ -10,6 +10,7 @@ import {
   type PluginUpdateReviewNotice
 } from '../../../shared/plugins/catalog/plugin-update-policy'
 import { applyPluginConsent } from '../../plugins/activation/plugin-enablement'
+import { isPelagoCloudCompatEnabled } from '../cloud-startup/pelago-cloud-compat-gate'
 
 const EMPTY_AUTO_UPDATE_STATE: PluginAutoUpdateState = { updated: {}, needsReview: {} }
 
@@ -113,7 +114,11 @@ export class LazyPluginAutoUpdater {
               firstSeen: new PluginReleaseFirstSeenStore(pluginsDataDir),
               isEnabled: () => {
                 const settings = store.getSettings()
-                return settings.pluginSystemEnabled === true && isPluginAutoUpdateOn(settings)
+                return (
+                  settings.pluginSystemEnabled === true &&
+                  isPelagoCloudCompatEnabled(settings) &&
+                  isPluginAutoUpdateOn(settings)
+                )
               },
               refreshCatalogs: () => marketplace.refreshAll(),
               refreshKillList: () => core.pluginKillListService?.refresh() ?? Promise.resolve(),

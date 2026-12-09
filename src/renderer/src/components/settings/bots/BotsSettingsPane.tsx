@@ -126,9 +126,11 @@ export function BotsSettingsPane({
               <ArrowUpRight className="size-3.5" />
             </Button>
           </div>
-          {accounts.map((account) => (
-            <BotAccountGroup key={account.email ?? ''} account={account} />
-          ))}
+          {settings.pelagoCloudCompatEnabled === true
+            ? accounts.map((account) => (
+                <BotAccountGroup key={account.email ?? ''} account={account} />
+              ))
+            : null}
           {computers.map((computer) => (
             <BotComputerGroup key={computer.hostId} computer={computer} />
           ))}

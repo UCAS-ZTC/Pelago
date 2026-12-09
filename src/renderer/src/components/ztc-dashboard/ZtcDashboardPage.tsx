@@ -3,7 +3,10 @@ import { useCallback } from 'react'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
-import { usePelagoTopBarMounted } from '@/pelago-shell/pelago-topbar-context'
+import {
+  usePelagoCompanyDeskMounted,
+  usePelagoTopBarMounted
+} from '@/pelago-shell/pelago-topbar-context'
 import { useAppStore } from '@/store/index'
 import { PelagoDepartmentMemoriesHubSection } from '../pelago-org/PelagoDepartmentMemoriesHubSection'
 import { PelagoOrgPanel } from '../pelago-org/PelagoOrgPanel'
@@ -26,7 +29,8 @@ import { usePelagoDashboardEscape } from './use-pelago-dashboard-escape'
 
 export default function ZtcDashboardPage(): React.JSX.Element {
   const t = useTranslate()
-  const isCompanyDesk = usePelagoTopBarMounted()
+  const isTopBarMounted = usePelagoTopBarMounted()
+  const isCompanyDesk = usePelagoCompanyDeskMounted()
   const section = useAppStore((s) => s.ztcDashboardSection)
   const setSection = useAppStore((s) => s.setZtcDashboardSection)
   const sharedHubTab = useAppStore((s) => s.ztcSharedHubTab)
@@ -99,10 +103,10 @@ export default function ZtcDashboardPage(): React.JSX.Element {
 
   return (
     <RailPage>
-      {!isCompanyDesk && !isTeam ? pageHeader : null}
+      {!isTopBarMounted && !isTeam ? pageHeader : null}
       {isHome && cards.length > 0 ? (
         <PelagoBriefingFilterSlot
-          inTopBar={isCompanyDesk}
+          inTopBar={isTopBarMounted}
           bots={bots}
           allTags={state.allTags}
           ownerFilter={state.effectiveOwnerFilter}
@@ -133,7 +137,7 @@ export default function ZtcDashboardPage(): React.JSX.Element {
         <div
           className={cn('flex min-h-0 min-w-0 flex-1 flex-col', isTeam && '@container/team-pane')}
         >
-          {isTeam && !isCompanyDesk ? (
+          {isTeam && !isTopBarMounted ? (
             <>
               {pageHeader}
               <RailPageToolbar
@@ -247,7 +251,7 @@ export default function ZtcDashboardPage(): React.JSX.Element {
                   target={activeTarget}
                   activeTab={sharedHubTab}
                   onTabChange={setSharedHubTab}
-                  frameless={isCompanyDesk}
+                  frameless={isTopBarMounted}
                   offline={hostOffline}
                   departmentMemoriesSlot={
                     <PelagoDepartmentMemoriesHubSection
@@ -257,7 +261,7 @@ export default function ZtcDashboardPage(): React.JSX.Element {
                       loading={org.loading}
                       error={org.error}
                       offline={hostOffline}
-                      frame={isCompanyDesk ? 'card' : 'bare'}
+                      frame="card"
                       onOpenOrg={() => setSection('org')}
                     />
                   }

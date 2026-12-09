@@ -28,6 +28,7 @@ import type { StatsCollector } from '../../stats/collector'
 import type { DesktopCore } from '../../core-desktop/desktop-core'
 import { agentHookRuntimeDeps } from '../../agent-hooks/runtime/agent-hook-runtime-deps'
 import { getDaemonProvider } from '../../daemon/providers/lifecycle/daemon-provider-state'
+import { isLocalPtyStartupDeferred } from '../pty-startup/main-process-pty-startup'
 import type { TerminalSideEffectBatch } from '../../../shared/terminal/output/terminal-side-effect-facts'
 import { resolveTuiAgentLaunchEnv } from '../../../shared/agent-launch/choices/tui-agent-launch-defaults'
 import { createOrchestrationEnvironmentTransport } from '../../ipc/runtime-environments/requests/orchestration-environment-transport'
@@ -88,7 +89,8 @@ export function initializeMainProcessRuntime(
     servedOrcaProfileId: deps.servedOrcaProfileId,
     attestAgentHookCompatibilityAuthority: (candidate) =>
       agentHookServer.attestCompatibilityAuthority(candidate),
-    canRecoverPersistentLocalPtys: () => getDaemonProvider() !== null,
+    canRecoverPersistentLocalPtys: () =>
+      getDaemonProvider() !== null || isLocalPtyStartupDeferred(),
     // Resolve per call: the RPC server/device registry is constructed later with this runtime.
     getPairedDeviceName: (pairedDeviceId) =>
       core.runtimeRpc?.getDeviceRegistry()?.getDevice(pairedDeviceId)?.name ?? null,
@@ -147,6 +149,13 @@ export function initializeMainProcessRuntime(
   // Each host titles its own workspaces' untitled GitHub issue links once, when they are linked.
   const disposeIssueLinkTitleFill = wireGitHubIssueLinkTitleFill(store, runtime)
   deps.registerCleanup(disposeIssueLinkTitleFill)
+  deps.registerCleanup(
+    store.onStateWritten((domains) => {
+      if (!domains || domains.includes('repos')) {
+        runtime.startPullRequestWatches()
+      }
+    })
+  )
   bindTerminalPaneStatusLifecycle(runtime, store)
   core.runtime = runtime
   providePairedDesktopComputerName(() => runtime.readMachineName())

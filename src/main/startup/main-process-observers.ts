@@ -27,6 +27,7 @@ import {
   setCodexServerLaunchTelemetry,
   type CodexServerMode
 } from '../codex/app-server/codex-server-launch-telemetry'
+import { startEventLoopDelayProbe } from '../diagnostics/event-loop-delay-probe'
 import { initObservability } from '../observability/index'
 import { recordDurableCrashBreadcrumb } from '../crash-reporting/breadcrumbs/durable-crash-breadcrumb'
 import { reportPreviousHangDetection } from '../hang-watchdog/previous-hang-detection'
@@ -158,6 +159,8 @@ export function initializeMainProcessObservers(store: Store): void {
   })
   // Initialize the independent error-tracking sink before any IPC/runtime span; it enforces diagnostics/privacy gates internally.
   initObservability()
+  // Attach stall tracing once observability opens a trace sink (no-op when disabled or already started at preflight).
+  startEventLoopDelayProbe('main', getCanonicalUserDataPath())
   recordDurableCrashBreadcrumb('main_process_lifecycle_started', {
     packaged: app.isPackaged,
     platform: process.platform

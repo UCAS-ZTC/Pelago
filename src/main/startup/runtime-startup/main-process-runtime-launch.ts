@@ -15,7 +15,7 @@ import { startMainProcessRelayService } from '../cloud-startup/main-process-rela
 import type { ServeOptions } from '../serve-launch/serve-options'
 import {
   bindTerminalRuntimeStartupServices,
-  startTerminalRuntimeStartupServices
+  startTerminalRuntimeStartupServicesIfNeeded
 } from '../pty-startup/main-process-pty-startup'
 import { installCloudSessionShutdownFlush } from '../cloud-startup/cloud-session-shutdown-flush'
 import { triggerStartupNotificationRegistration } from '../../ipc/notifications/startup-notification-registration'
@@ -263,7 +263,7 @@ export async function initializeMainProcessRuntimeLaunch(
           loadObserver: { onLoaded: onLoadSettled, onError: onLoadSettled }
         }),
       shellPathReady,
-      startServices: startTerminalRuntimeStartupServices
+      startServices: startTerminalRuntimeStartupServicesIfNeeded
     })
     desktopWindow = await desktopStartup.window
   } else {
@@ -274,7 +274,9 @@ export async function initializeMainProcessRuntimeLaunch(
       )
     }
     await shellPathReady
-    bindTerminalRuntimeStartupServices(Promise.resolve(startTerminalRuntimeStartupServices()))
+    bindTerminalRuntimeStartupServices(
+      Promise.resolve(startTerminalRuntimeStartupServicesIfNeeded())
+    )
   }
   beginChatJournalStartup(runtime, serveOptions !== null)
   app.on('activate', options.handleMacAppActivation)

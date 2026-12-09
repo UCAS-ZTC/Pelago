@@ -11,7 +11,7 @@ import { parsePluginManifest } from '../../../shared/plugins/manifest/plugin-man
 import { parseJsonWithoutByteOrderMark } from '../../../shared/text/byte-order-mark'
 import { PLUGIN_PANEL_CHECK_SCRIPT } from './plugin-panel-check-script'
 import { selectPluginTestNode } from './plugin-test-node'
-import { pluginTestingFiles } from './plugin-test-runner'
+import { assertPluginTestingHarnessInstalled, pluginTestingFiles } from './plugin-test-runner'
 
 export type PluginPanelCheckIssue = {
   kind: 'plugin' | 'refused'
@@ -162,6 +162,7 @@ type CheckChildInput = {
 
 async function runCheckChild(dir: string, input: CheckChildInput, appRoot?: string) {
   const testing = pluginTestingFiles(appRoot)
+  assertPluginTestingHarnessInstalled(testing)
   const node = await selectPluginTestNode()
   return runProcess({
     program: node.program,

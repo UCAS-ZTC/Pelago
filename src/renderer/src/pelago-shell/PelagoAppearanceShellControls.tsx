@@ -1,12 +1,11 @@
-// Settings -> Appearance controls for Pelago's shell layout (Company Desk / Classic Rail) and 3-mode model quota status bar.
+// Settings -> Appearance controls for Pelago's avatar style, built-in palette, and 3-mode model quota status bar.
 import {
   SettingsRow,
   SettingsSegmentedControl
 } from '@/components/settings/form-controls/SettingsFormControls'
 import {
   PELAGO_AVATAR_STYLE_KEYWORDS,
-  PELAGO_PALETTE_KEYWORDS,
-  PELAGO_SHELL_LAYOUT_KEYWORDS
+  PELAGO_PALETTE_KEYWORDS
 } from '@/components/settings/appearance/pelago-appearance-search'
 import { SearchableSetting } from '@/components/settings/section-layout/SearchableSetting'
 import { useTranslate } from '@/i18n/use-translate'
@@ -19,11 +18,6 @@ import {
   type PelagoBuiltInPalette
 } from './pelago-atelier-preferences'
 import { PelagoQuotaBarConfigurator } from './PelagoQuotaBarConfigurator'
-import {
-  setPelagoShellVariant,
-  usePelagoShellVariant,
-  type PelagoShellVariant
-} from './pelago-shell-preferences'
 
 export function PelagoShellLayoutSetting({
   forceVisible
@@ -31,14 +25,8 @@ export function PelagoShellLayoutSetting({
   forceVisible?: boolean
 }): React.JSX.Element {
   const t = useTranslate()
-  const variant = usePelagoShellVariant()
   const avatarStyle = usePelagoAvatarStyle()
   const palette = usePelagoBuiltInPalette()
-  const title = t('pelago.settings.shellLayoutTitle', 'Workspace shell layout')
-  const description = t(
-    'pelago.settings.shellLayoutDesc',
-    'Company Desk provides a unified 256px employee roster (collapsible to a 64px avatar rail) and single 44px top bar; Classic Rail restores the narrow icon rail.'
-  )
   const avatarTitle = t('pelago.settings.avatarStyleTitle', 'Employee avatar style')
   const avatarDesc = t(
     'pelago.settings.avatarStyleDesc',
@@ -51,34 +39,6 @@ export function PelagoShellLayoutSetting({
   )
   return (
     <>
-      <SearchableSetting
-        title={title}
-        description={description}
-        keywords={PELAGO_SHELL_LAYOUT_KEYWORDS}
-        forceVisible={forceVisible}
-      >
-        <SettingsRow
-          label={title}
-          description={description}
-          control={
-            <SettingsSegmentedControl<PelagoShellVariant>
-              ariaLabel={title}
-              value={variant}
-              onChange={setPelagoShellVariant}
-              options={[
-                {
-                  value: 'company-desk',
-                  label: t('pelago.settings.shellCompanyDesk', 'Company Desk')
-                },
-                {
-                  value: 'classic-rail',
-                  label: t('pelago.settings.shellClassicRail', 'Classic Rail')
-                }
-              ]}
-            />
-          }
-        />
-      </SearchableSetting>
       <SearchableSetting
         title={avatarTitle}
         description={avatarDesc}

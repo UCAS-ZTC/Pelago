@@ -20,6 +20,7 @@ export type PRWatchRuntimeDeps = {
   legacySessionTabIds: readonly string[]
   hostId: string
   logger: StructuredAgentSessionLogger
+  hasGitRepos?: () => boolean
   resolveWorkspace: (workspaceId: string) => Promise<PRWatchWorkspace | 'not-git' | null>
   onChecksFinished?: (event: {
     prKey: string
@@ -58,10 +59,11 @@ export function startPRWatchRuntime(
   admittedDeps = deps
   const startedIn = generation
   starting ??= (async () => {
-    // Skip opening the chat journal writer/reader workers when no structured chat DB exists yet.
+    // Skip opening PR watches and chat journal workers when no git repos or structured chat DB exist.
     if (
-      !peekOpenedAgentSessionRecordStore() &&
-      !(await hasPersistedStructuredAgentSessionDatabaseFile(deps.stateDirectory))
+      (deps.hasGitRepos && !deps.hasGitRepos()) ||
+      (!peekOpenedAgentSessionRecordStore() &&
+        !(await hasPersistedStructuredAgentSessionDatabaseFile(deps.stateDirectory)))
     ) {
       if (startedIn === generation) {
         starting = null

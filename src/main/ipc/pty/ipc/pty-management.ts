@@ -7,6 +7,11 @@ import {
 } from '../../../daemon/providers/lifecycle/daemon-provider-state'
 import { restartDaemon } from '../../../daemon/providers/lifecycle/daemon-provider-restart'
 import {
+  ensureTerminalRuntimeStartupServices,
+  isLocalPtyStartupDeferred
+} from '../../../startup/pty-startup/main-process-pty-startup'
+import { hasLiveLocalDaemonProcess } from '../../../startup/pty-startup/lazy-pty-startup-demand'
+import {
   readSeveredDaemonStatus,
   restartSeveredDaemon,
   type SeveredDaemonIncarnation,
@@ -99,7 +104,14 @@ async function collectSessions(adapters: DaemonPtyAdapter[]): Promise<DaemonSess
 // Kill all counts only its first listing; a session started since (CLI, automation) would outlive the quit.
 // Polls so the tab sweep's exact kills can settle.
 export async function confirmNoDaemonSessionsRemain(): Promise<boolean> {
-  const adapters = getDaemonAdapters()
+  let adapters = getDaemonAdapters()
+  if (adapters.length === 0 && isLocalPtyStartupDeferred() && !isHoldingForNewerProtocolDaemon()) {
+    if (!hasLiveLocalDaemonProcess()) {
+      return true
+    }
+    await ensureTerminalRuntimeStartupServices().localPtyProviderReady
+    adapters = getDaemonAdapters()
+  }
   // Why: neither can change within the poll window, so waiting it out only delays the refusal.
   if (!listedEveryGeneration(adapters, new Set())) {
     return false
@@ -119,15 +131,11 @@ export function registerDaemonManagementHandlers(
   ipc: Pick<typeof ipcMain, 'handle'> = ipcMain
 ): void {
   if (ipc === ipcMain) {
-    ipcMain.removeHandler('pty:management:listSessions')
-    ipcMain.removeHandler('pty:management:killAll')
-    ipcMain.removeHandler('pty:management:killOne')
-    ipcMain.removeHandler('pty:management:restart')
-    ipcMain.removeHandler('pty:management:macTccAttribution')
-    ipcMain.removeHandler('pty:management:resetFolderAccess')
-    ipcMain.removeHandler('pty:management:severedDaemon')
-    ipcMain.removeHandler('pty:management:restartSeveredDaemon')
-    ipcMain.removeHandler('pty:management:asyncIoHealth')
+    const suffixes =
+      'listSessions killAll killOne restart macTccAttribution resetFolderAccess severedDaemon restartSeveredDaemon asyncIoHealth'
+    for (const suffix of suffixes.split(' ')) {
+      ipcMain.removeHandler(`pty:management:${suffix}`)
+    }
   }
 
   ipc.handle('pty:management:asyncIoHealth', async (): Promise<DaemonAsyncIoStatus> => {
@@ -211,6 +219,9 @@ export function registerDaemonManagementHandlers(
       listingIncomplete?: boolean
     }> => {
       const adapters = getDaemonAdapters()
+      if (adapters.length === 0 && isLocalPtyStartupDeferred()) {
+        return { killedCount: 0, remainingCount: 0, killedSessionIds: [] }
+      }
       // Exclude panes respawned after the user requested killAll.
       const { sessions: initial, unlistedVersions } = await listSessionsOfEveryAdapter(adapters)
       const initialIds = new Set(initial.map((s) => s.sessionId))
@@ -298,6 +309,10 @@ export function registerDaemonManagementHandlers(
 
   ipc.handle('pty:management:restart', async (): Promise<{ success: boolean }> => {
     try {
+      if (isLocalPtyStartupDeferred()) {
+        await ensureTerminalRuntimeStartupServices().localPtyProviderReady
+        return { success: getDaemonProvider() !== null }
+      }
       await restartDaemon()
       return { success: true }
     } catch (err) {

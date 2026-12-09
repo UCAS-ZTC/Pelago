@@ -8,16 +8,23 @@ const FIRST_REFRESH_MS = 15_000
 const TEAM_REFRESH_INTERVAL_MS = 15 * 60_000
 const DISCOVERY_INTERVAL_MS = 60 * 60_000
 
+export type TeamPolicyRefreshOptions = {
+  isEnabled?: () => boolean
+  subscribeEnabledChanged?: (listener: () => void) => () => void
+}
+
 export function scheduleTeamPolicyRefresh(
-  account: Pick<OrcaAccountService, 'refreshAuth'>
+  account: Pick<OrcaAccountService, 'refreshAuth'>,
+  options?: TeamPolicyRefreshOptions
 ): () => void {
   let stopped = false
   let refreshing = false
   let hasRefreshed = false
   let timer: ReturnType<typeof setTimeout> | undefined
   let scheduledDelay: number | undefined
+  const enabled = (): boolean => options?.isEnabled?.() ?? true
   const schedule = (): void => {
-    const state = getActivePolicyRefreshState()
+    const state = enabled() ? getActivePolicyRefreshState() : null
     const delay =
       !state || stopped
         ? undefined
@@ -39,7 +46,7 @@ export function scheduleTeamPolicyRefresh(
   const refresh = async (): Promise<void> => {
     refreshing = true
     try {
-      if (!stopped && getActivePolicyRefreshState()) {
+      if (!stopped && enabled() && getActivePolicyRefreshState()) {
         hasRefreshed = true
         await account.refreshAuth({ notifyUnchanged: false })
       }
@@ -53,10 +60,12 @@ export function scheduleTeamPolicyRefresh(
     void refresh().catch((error) => console.warn('[orca-account] Team refresh failed:', error))
   }
   const unsubscribe = onTeamCapabilitiesInvalidated(schedule)
+  const unsubscribeEnabled = options?.subscribeEnabledChanged?.(schedule)
   schedule()
   return () => {
     stopped = true
     unsubscribe()
+    unsubscribeEnabled?.()
     clearTimeout(timer)
   }
 }

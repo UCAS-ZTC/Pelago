@@ -93,7 +93,7 @@ export function registerMobileHandlers(
         rpcServer,
         {
           address: args?.address,
-          connectionMode: args?.connectionMode,
+          connectionMode: args?.connectionMode ?? 'local-only',
           rotate: args?.rotate,
           offerTtlMs: MOBILE_PAIRING_OFFER_TTL_MS
         },

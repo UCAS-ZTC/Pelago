@@ -7,13 +7,17 @@ export function createProfileStateWriter(
   initialization: ProfileStateWriterInitialization,
   options: ProfileStateWorkerAuthorityOptions,
   reportInitializationFailure: boolean,
-  onIndeterminateFailure: (writer: ProfileStateWriteWorkerClient, error: Error) => void
+  onIndeterminateFailure: (writer: ProfileStateWriteWorkerClient, error: Error) => void,
+  isIdleStopping?: (writer: ProfileStateWriteWorkerClient) => boolean
 ): ProfileStateWriteWorkerClient {
   let writer: ProfileStateWriteWorkerClient
   writer = new ProfileStateWriteWorkerClient(initialization, {
     ...options,
     reportInitializationFailure,
     onFailure: (error) => {
+      if (isIdleStopping?.(writer)) {
+        return
+      }
       if (profileStateWriterFailureOutcome(error) === 'indeterminate') {
         onIndeterminateFailure(writer, error)
       } else {

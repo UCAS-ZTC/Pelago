@@ -87,6 +87,7 @@ export function installRelayHost(options: RelayHostOptions): RelayHost {
     fence: () => service?.fenceAndCloseNow(),
     ensureLive: () => service?.ensureLive(),
     stop: () => {
+      installer.suspend()
       stopWatchingPolicy()
       options.runtimeRpc.setMobileRelayPairingProviderInstaller(null)
       options.runtimeRpc.setMobileRelayPairingProvider(null)

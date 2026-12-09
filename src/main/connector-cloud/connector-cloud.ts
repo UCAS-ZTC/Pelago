@@ -196,6 +196,14 @@ export class ConnectorCloud {
     this.reconcile()
   }
 
+  /** Stops polling and wake sockets when disabling Cloud Compatibility without exiting the process. */
+  stop(): void {
+    this.connected = false
+    this.stopClient()
+    this.events?.clear()
+    this.events = null
+  }
+
   /** The sign-out ended, either way; a sign-in that finished meanwhile resumes here. */
   signOutFinished(): void {
     this.signingOut = false

@@ -18,17 +18,13 @@ import { StatusBarUsageArea } from './StatusBarUsageArea'
 import { scrollStripSidewaysOnWheel } from '../tab-bar/strip/tab-strip-scroll-metrics'
 import { StatusBarVisibilityMenu } from './composition/StatusBarVisibilityMenu'
 import { isPairedWebClientWindow } from '@/app-shell/chrome/desktop-window-chrome'
-import { usePelagoExperienceMode } from '@/app-shell/appearance/pelago-experience-mode-store'
+import { usePelagoWorkspaceTier } from '@/app-shell/appearance/pelago-experience-mode-store'
 import { GitBlameStatusSegment } from './GitBlameStatusSegment'
 import { usePelagoStatusBarStyle } from '@/pelago-shell/pelago-atelier-preferences'
-import { usePelagoShellVariant } from '@/pelago-shell/pelago-shell-preferences'
 import { PelagoFloatingQuotaCapsule, PelagoQuotaDock } from '@/pelago-shell/PelagoQuotaDock'
 import { PelagoCompactStatusBar } from './PelagoCompactStatusBar'
 import { PelagoStatusBarModeMenu } from './PelagoStatusBarModeMenu'
 
-const PetStatusSegment = lazyWithRetry(() =>
-  import('./PetStatusSegment').then((module) => ({ default: module.PetStatusSegment }))
-)
 const ResourceUsageStatusSegment = lazyWithRetry(() =>
   import('./resources/ResourceUsageStatusSegment').then((module) => ({
     default: module.ResourceUsageStatusSegment
@@ -67,8 +63,7 @@ export function StatusBarSurface({
   const t = useTranslate()
   // Memoized labels still need to follow language changes.
   useTranslation()
-  const experienceMode = usePelagoExperienceMode()
-  const shellVariant = usePelagoShellVariant()
+  const workspaceTier = usePelagoWorkspaceTier()
   const statusBarStyle = usePelagoStatusBarStyle()
   const controller = useStatusBarController(floatingTerminalOpen)
   if (!controller) {
@@ -85,13 +80,13 @@ export function StatusBarSurface({
     controller.setMenuPoint({ x: event.clientX - bounds.left, y: event.clientY - bounds.top })
     controller.setMenuOpen(true)
   }
-  if (experienceMode === 'simple') {
-    if (shellVariant === 'company-desk' && statusBarStyle === 'dock') {
+  if (workspaceTier === 'simple') {
+    if (statusBarStyle === 'dock') {
       return (
         <PelagoQuotaDock controller={controller} onContextMenuCapture={handleContextMenuCapture} />
       )
     }
-    if (shellVariant === 'company-desk' && statusBarStyle === 'floating') {
+    if (statusBarStyle === 'floating') {
       return (
         <PelagoFloatingQuotaCapsule
           controller={controller}
@@ -109,7 +104,6 @@ export function StatusBarSurface({
   const {
     floatingTerminalActionLabel,
     floatingTerminalShortcut,
-    petEnabled,
     showFloatingTerminalToggle,
     showFloatingWorkspaceAttentionDot,
     showGitBlame,
@@ -142,7 +136,6 @@ export function StatusBarSurface({
           ) : null}
           {showGitBlame ? <GitBlameStatusSegment /> : null}
           <React.Suspense fallback={null}>
-            {petEnabled ? <PetStatusSegment /> : null}
             {showResourceUsage ? <ResourceUsageStatusSegment /> : null}
             {showPorts ? <PortsStatusSegment /> : null}
             {showSsh ? <SshStatusSegment /> : null}

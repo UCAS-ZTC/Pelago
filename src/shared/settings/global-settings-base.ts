@@ -101,4 +101,6 @@ export type GlobalSettingsBase = AntigravityChatAuthSettings &
     providerAccountOrder?: ProviderAccountOrder
     /** Tracks which Pelago welcome/onboarding guide version the user has already seen. */
     pelagoOnboardingSeenVersion?: string
+    /** Opt-in switch for legacy cloud relay, connector, push, and marketplace network compatibility; off by default. */
+    pelagoCloudCompatEnabled?: boolean
   }

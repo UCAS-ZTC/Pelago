@@ -64,7 +64,8 @@ export function ExperimentalPane({
     updateLocalSettings: updateSettingsOrThrow,
     updateFailedMessage: getHostSettingUpdateFailedMessage(hostLabel, t)
   })
-  const showPet = matchesSettingsSearch(searchQuery, [getExperimentalSearchEntry().pet])
+  // PetOverlay is retired in v0.1.4 slim mode.
+  const showPet = false
   const showAgentDashboard =
     optInOnlyExperimentRows.agentDashboard &&
     matchesSettingsSearch(searchQuery, [getExperimentalSearchEntry().agentDashboard])

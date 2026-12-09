@@ -1,7 +1,7 @@
 const { chmodSync, existsSync } = require('node:fs')
 const { join } = require('node:path')
 
-// Ship every relay platform: SSH uploads remote-host rg from local bundle; WSL uses Linux rg from Windows installs.
+// Keep all relay platforms when PELAGO_BUNDLE_ALL_RIPGREP=1; slim builds ship only host (+ linux-x64 on Windows for WSL).
 const BUNDLED_RIPGREP_PLATFORMS = [
   'linux-x64',
   'linux-arm64',
@@ -17,22 +17,86 @@ function ripgrepBinaryName(platform) {
   return platform.startsWith('win32-') ? 'rg.exe' : 'rg'
 }
 
-const bundledRipgrepExtraResources = [
-  {
-    from: RIPGREP_PACKAGE_BIN_DIR,
-    to: RIPGREP_RESOURCE_DIR,
-    filter: BUNDLED_RIPGREP_PLATFORMS.map((platform) => `${platform}/**`)
-  },
-  // Static PCRE2/musl/jemalloc/LLVM libunwind require redistribution notices; copy the whole directory to include future notices.
-  { from: 'resources/licenses/ripgrep', to: `${RIPGREP_RESOURCE_DIR}/licenses` }
-]
+function getBundledRipgrepPlatforms(
+  targetPlatform = process.platform,
+  targetArch = process.arch,
+  env = process.env
+) {
+  if (env.PELAGO_BUNDLE_ALL_RIPGREP === '1') {
+    return [...BUNDLED_RIPGREP_PLATFORMS]
+  }
+  const arch = targetArch === 'arm64' || targetArch === 3 ? 'arm64' : 'x64'
+  if (targetPlatform === 'win32') {
+    return [`win32-${arch}`, `linux-${arch}`]
+  }
+  if (targetPlatform === 'darwin') {
+    return [`darwin-${arch}`]
+  }
+  if (targetPlatform === 'linux') {
+    return [`linux-${arch}`]
+  }
+  return [...BUNDLED_RIPGREP_PLATFORMS]
+}
+
+// Uses electron-builder's ${arch} macro so multi-arch and CLI-selected arch builds always match context.arch in beforePack/afterPack.
+function createTargetArchRipgrepExtraResources(targetPlatform, env = process.env) {
+  if (env.PELAGO_BUNDLE_ALL_RIPGREP === '1') {
+    return [
+      {
+        from: RIPGREP_PACKAGE_BIN_DIR,
+        to: RIPGREP_RESOURCE_DIR,
+        filter: BUNDLED_RIPGREP_PLATFORMS.map((platform) => `${platform}/**`)
+      },
+      { from: 'resources/licenses/ripgrep', to: `${RIPGREP_RESOURCE_DIR}/licenses` }
+    ]
+  }
+  const entries = [
+    {
+      from: `${RIPGREP_PACKAGE_BIN_DIR}/${targetPlatform}-\${arch}`,
+      to: `${RIPGREP_RESOURCE_DIR}/${targetPlatform}-\${arch}`
+    }
+  ]
+  if (targetPlatform === 'win32') {
+    entries.push({
+      from: `${RIPGREP_PACKAGE_BIN_DIR}/linux-\${arch}`,
+      to: `${RIPGREP_RESOURCE_DIR}/linux-\${arch}`
+    })
+  }
+  entries.push({ from: 'resources/licenses/ripgrep', to: `${RIPGREP_RESOURCE_DIR}/licenses` })
+  return entries
+}
+
+function createBundledRipgrepExtraResources(
+  targetPlatform = process.platform,
+  targetArch = process.arch,
+  env = process.env
+) {
+  const platforms = getBundledRipgrepPlatforms(targetPlatform, targetArch, env)
+  return [
+    {
+      from: RIPGREP_PACKAGE_BIN_DIR,
+      to: RIPGREP_RESOURCE_DIR,
+      filter: platforms.map((platform) => `${platform}/**`)
+    },
+    // Static PCRE2/musl/jemalloc/LLVM libunwind require redistribution notices; copy the whole directory to include future notices.
+    { from: 'resources/licenses/ripgrep', to: `${RIPGREP_RESOURCE_DIR}/licenses` }
+  ]
+}
+
+const bundledRipgrepExtraResources = createBundledRipgrepExtraResources()
 
 // Why: afterPack signs Resources/ripgrep/darwin-* before orcad reseal, and linux/win32 binaries are inert data on macOS.
 const bundledRipgrepMacSignIgnore = ['/Contents/Resources/ripgrep/', '/ripgrep/(linux|win32)-']
 
 // Why: electron-builder only warns on a missing extraResources source.
-function assertBundledRipgrepInstalled(projectDir = join(__dirname, '..')) {
-  const missing = BUNDLED_RIPGREP_PLATFORMS.filter(
+function assertBundledRipgrepInstalled(
+  projectDir = join(__dirname, '..'),
+  targetPlatform = process.platform,
+  targetArch = process.arch,
+  env = process.env
+) {
+  const platforms = getBundledRipgrepPlatforms(targetPlatform, targetArch, env)
+  const missing = platforms.filter(
     (platform) =>
       !existsSync(join(projectDir, RIPGREP_PACKAGE_BIN_DIR, platform, ripgrepBinaryName(platform)))
   )
@@ -43,8 +107,14 @@ function assertBundledRipgrepInstalled(projectDir = join(__dirname, '..')) {
   }
 }
 
-function finalizePackagedRipgrep(resourcesDir) {
-  for (const platform of BUNDLED_RIPGREP_PLATFORMS) {
+function finalizePackagedRipgrep(
+  resourcesDir,
+  targetPlatform = process.platform,
+  targetArch = process.arch,
+  env = process.env
+) {
+  const platforms = getBundledRipgrepPlatforms(targetPlatform, targetArch, env)
+  for (const platform of platforms) {
     const binaryPath = join(
       resourcesDir,
       RIPGREP_RESOURCE_DIR,
@@ -64,6 +134,9 @@ module.exports = {
   RIPGREP_PACKAGE_BIN_DIR,
   RIPGREP_RESOURCE_DIR,
   ripgrepBinaryName,
+  getBundledRipgrepPlatforms,
+  createBundledRipgrepExtraResources,
+  createTargetArchRipgrepExtraResources,
   assertBundledRipgrepInstalled,
   bundledRipgrepExtraResources,
   bundledRipgrepMacSignIgnore,

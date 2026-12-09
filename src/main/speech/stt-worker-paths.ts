@@ -17,6 +17,9 @@ export function getSttWorkerPath(): string {
 }
 
 function speechNodeModulesDirCandidates(): string[] {
+  if (process.env.PELAGO_BUNDLE_SPEECH === '0') {
+    return []
+  }
   const resourcesPath =
     'resourcesPath' in process && typeof process.resourcesPath === 'string'
       ? process.resourcesPath

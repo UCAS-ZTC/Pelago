@@ -18,6 +18,7 @@ import {
   type PluginAutoUpdater
 } from '../../plugins/catalog/plugin-auto-updater'
 import { createStaleMarketplaceRefresh } from '../../plugins/catalog/plugin-marketplace-stale-refresh'
+import { isPelagoCloudCompatEnabled } from '../../startup/cloud-startup/pelago-cloud-compat-gate'
 import type { PluginInstallStatsService } from '../../plugins/catalog/plugin-install-stats-service'
 import type { PluginUpdateReviewNotices } from '../../plugins/catalog/plugin-update-review-notices'
 import type {
@@ -99,7 +100,11 @@ export function registerPluginMarketplaceHandlers(
   const refreshStaleCatalogs = createStaleMarketplaceRefresh(services.marketplace)
   // Startup defers the official seed; a marketplace view must not wait for that timer.
   const ensureOfficialSeed = async (waitForRefresh: boolean): Promise<void> => {
-    if (getSettings().pluginSystemEnabled !== true) {
+    const currentSettings = getSettings()
+    if (
+      currentSettings.pluginSystemEnabled !== true ||
+      !isPelagoCloudCompatEnabled(currentSettings)
+    ) {
       return
     }
     void services.marketplace.seedOfficialSource().catch(() => undefined)
@@ -137,6 +142,9 @@ export function registerPluginMarketplaceHandlers(
     return services.marketplace.listSources()
   })
   ipc.handle('plugins:refreshMarketplaces', async (_event, args: unknown) => {
+    if (!isPelagoCloudCompatEnabled(getSettings())) {
+      return services.marketplace.listSources()
+    }
     const { sourceId } = refreshMarketplaceSchema.parse(args ?? {})
     return sourceId
       ? [await services.marketplace.refreshSource(sourceId)]
@@ -168,7 +176,9 @@ export function registerPluginMarketplaceHandlers(
     const { pluginKey } = installedPluginSchema.parse(args)
     // Why refresh: the review is the user checking for updates, so a stale cached catalog would
     // offer the installed version back ("2.3.1 → 2.3.1, already installed").
-    await refreshInstalledPluginCatalog(services, pluginKey)
+    if (isPelagoCloudCompatEnabled(getSettings())) {
+      await refreshInstalledPluginCatalog(services, pluginKey)
+    }
     const preview = await services.installer.previewInstalledUpdate(pluginKey)
     const installed = pluginService.findValidPlugin(pluginKey)
     if (!installed) {

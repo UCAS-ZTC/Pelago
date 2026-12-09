@@ -1,11 +1,10 @@
-// Persisted Pelago v0.0.6 shell layout, optional 3-mode model quota status bar, and What's New state.
+// Persisted Pelago shell preferences (unified Company Desk), 3-mode model quota status bar, and What's New state.
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { getLatestPelagoReleaseNote } from '../../../shared/ztc-bots/pelago-release-notes'
 
-export type PelagoShellVariant = 'company-desk' | 'classic-rail'
+export type PelagoShellVariant = 'company-desk'
 export type PelagoStatusBarMode = 'always' | 'projects-only' | 'hidden'
 
-const SHELL_VARIANT_KEY = 'pelago.shellVariant.v1'
 const STATUS_BAR_MODE_KEY = 'pelago.statusBarMode.v1'
 const WHATS_NEW_SEEN_KEY = 'pelago.whatsNewSeenVersion.v1'
 const COMPANY_SIDEBAR_OPEN_KEY = 'pelago.companySidebarOpen.v1'
@@ -17,7 +16,6 @@ type Listener = () => void
 const listeners = new Set<Listener>()
 let storageBound = false
 
-let cachedVariant: PelagoShellVariant | null = null
 let cachedStatusBarMode: PelagoStatusBarMode | null = null
 let cachedWhatsNewSeen: string | null | undefined
 let cachedSidebarOpen: boolean | null = null
@@ -49,10 +47,6 @@ function notify(): void {
   }
 }
 
-function parseShellVariant(raw: string | null): PelagoShellVariant {
-  return raw === 'classic-rail' ? 'classic-rail' : 'company-desk'
-}
-
 function parseStatusBarMode(raw: string | null): PelagoStatusBarMode {
   if (raw === 'projects-only' || raw === 'hidden') {
     return raw
@@ -63,7 +57,6 @@ function parseStatusBarMode(raw: string | null): PelagoStatusBarMode {
 function onStorage(event: StorageEvent): void {
   if (
     event.key !== null &&
-    event.key !== SHELL_VARIANT_KEY &&
     event.key !== STATUS_BAR_MODE_KEY &&
     event.key !== WHATS_NEW_SEEN_KEY &&
     event.key !== COMPANY_SIDEBAR_OPEN_KEY &&
@@ -72,7 +65,6 @@ function onStorage(event: StorageEvent): void {
   ) {
     return
   }
-  cachedVariant = parseShellVariant(readStorage(SHELL_VARIANT_KEY))
   cachedStatusBarMode = parseStatusBarMode(readStorage(STATUS_BAR_MODE_KEY))
   cachedWhatsNewSeen = readStorage(WHATS_NEW_SEEN_KEY)
   cachedSidebarOpen = readStorage(COMPANY_SIDEBAR_OPEN_KEY) !== '0'
@@ -96,24 +88,17 @@ function subscribe(listener: Listener): () => void {
   }
 }
 
+/** Company Desk is Pelago's single unified primary shell. */
 export function getPelagoShellVariant(): PelagoShellVariant {
-  if (cachedVariant === null) {
-    cachedVariant = parseShellVariant(readStorage(SHELL_VARIANT_KEY))
-  }
-  return cachedVariant
+  return 'company-desk'
 }
 
-export function setPelagoShellVariant(next: PelagoShellVariant): void {
-  if (getPelagoShellVariant() === next) {
-    return
-  }
-  cachedVariant = next
-  writeStorage(SHELL_VARIANT_KEY, next)
-  notify()
+export function setPelagoShellVariant(_next: PelagoShellVariant): void {
+  // Classic Rail was retired in v0.1.4; kept as a compatibility no-op.
 }
 
 export function usePelagoShellVariant(): PelagoShellVariant {
-  return useSyncExternalStore(subscribe, getPelagoShellVariant, () => 'company-desk')
+  return 'company-desk'
 }
 
 export function getPelagoStatusBarMode(): PelagoStatusBarMode {

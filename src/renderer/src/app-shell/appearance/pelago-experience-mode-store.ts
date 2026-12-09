@@ -4,7 +4,7 @@ import { setPelagoCodeSidebarMode } from '@/components/sidebar/pelago-code-sideb
 import { useAppStore } from '@/store/index'
 
 export type PelagoExperienceMode = 'simple' | 'pro' | 'zen'
-type NonZenExperienceMode = 'simple' | 'pro'
+export type PelagoWorkspaceTier = 'simple' | 'pro'
 
 const MODE_STORAGE_KEY = 'pelago.experienceMode.v1'
 const LAST_NON_ZEN_STORAGE_KEY = 'pelago.lastNonZenExperienceMode.v1'
@@ -25,7 +25,7 @@ function readStoredMode(): PelagoExperienceMode {
   }
 }
 
-function readStoredNonZenMode(): NonZenExperienceMode {
+function readStoredNonZenMode(): PelagoWorkspaceTier {
   try {
     const raw = window.localStorage.getItem(LAST_NON_ZEN_STORAGE_KEY)
     return raw === 'pro' ? 'pro' : 'simple'
@@ -35,7 +35,7 @@ function readStoredNonZenMode(): NonZenExperienceMode {
 }
 
 let cachedMode: PelagoExperienceMode | null = null
-let cachedLastNonZen: NonZenExperienceMode | null = null
+let cachedLastNonZen: PelagoWorkspaceTier | null = null
 
 function syncDocumentModeAttribute(mode: PelagoExperienceMode): void {
   if (typeof document !== 'undefined' && document.documentElement) {
@@ -51,7 +51,11 @@ function notify(): void {
 
 function handleStorageEvent(event: StorageEvent): void {
   if (event.key === LAST_NON_ZEN_STORAGE_KEY) {
-    cachedLastNonZen = event.newValue === 'pro' ? 'pro' : 'simple'
+    const nextNonZen: PelagoWorkspaceTier = event.newValue === 'pro' ? 'pro' : 'simple'
+    if (nextNonZen !== cachedLastNonZen) {
+      cachedLastNonZen = nextNonZen
+      notify()
+    }
     return
   }
   if (event.key !== MODE_STORAGE_KEY && event.key !== null) {
@@ -73,11 +77,41 @@ export function getPelagoExperienceMode(): PelagoExperienceMode {
   return cachedMode
 }
 
-export function getLastNonZenExperienceMode(): NonZenExperienceMode {
+export function getLastNonZenExperienceMode(): PelagoWorkspaceTier {
   if (cachedLastNonZen === null) {
     cachedLastNonZen = typeof window === 'undefined' ? 'simple' : readStoredNonZenMode()
   }
   return cachedLastNonZen
+}
+
+export function getEffectivePelagoWorkspaceTier(): PelagoWorkspaceTier {
+  const mode = getPelagoExperienceMode()
+  return mode === 'zen' ? getLastNonZenExperienceMode() : mode
+}
+
+/** Updates Company ('simple') vs Engineering ('pro') without disabling Zen Focus when Zen is active. */
+export function setPelagoWorkspaceTier(
+  tier: PelagoWorkspaceTier,
+  options?: { syncCodeSidebar?: boolean }
+): void {
+  const currentMode = getPelagoExperienceMode()
+  if (currentMode !== 'zen') {
+    setPelagoExperienceMode(tier, options)
+    return
+  }
+  const prevTier = getLastNonZenExperienceMode()
+  cachedLastNonZen = tier
+  try {
+    window.localStorage.setItem(LAST_NON_ZEN_STORAGE_KEY, tier)
+  } catch {
+    // Ignore storage quota or sandbox denials.
+  }
+  if (options?.syncCodeSidebar !== false) {
+    setPelagoCodeSidebarMode(tier)
+  }
+  if (prevTier !== tier) {
+    notify()
+  }
 }
 
 export function setPelagoExperienceMode(
@@ -166,6 +200,10 @@ function subscribe(listener: () => void): () => void {
 
 export function usePelagoExperienceMode(): PelagoExperienceMode {
   return useSyncExternalStore(subscribe, getPelagoExperienceMode, () => 'simple')
+}
+
+export function usePelagoWorkspaceTier(): PelagoWorkspaceTier {
+  return useSyncExternalStore(subscribe, getEffectivePelagoWorkspaceTier, () => 'simple')
 }
 
 /** True when Zen mode actively hides workspace chrome (rail, sidebar, status bar) outside Settings. */

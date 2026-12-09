@@ -18,7 +18,10 @@ import { useAppStore } from '@/store/index'
 import { AgentIcon } from '@/components/agent/icons/AgentIcon'
 import { ClaudeIcon, MiniMaxIcon, OpenAIIcon, OpenCodeGoIcon } from '../accounts/provider-icons'
 import { useTranslate } from '@/i18n/use-translate'
-import { usePelagoExperienceMode } from '@/app-shell/appearance/pelago-experience-mode-store'
+import {
+  setPelagoWorkspaceTier,
+  usePelagoWorkspaceTier
+} from '@/app-shell/appearance/pelago-experience-mode-store'
 import { isStatusBarItemAvailable, isZcodeStatusBarItemAvailable } from './status-bar-agent-gating'
 import type { StatusBarController } from './use-status-bar-controller'
 
@@ -28,7 +31,7 @@ export function StatusBarVisibilityMenu({
   controller: StatusBarController
 }): React.JSX.Element {
   const t = useTranslate()
-  const isSimpleMode = usePelagoExperienceMode() === 'simple'
+  const isSimpleMode = usePelagoWorkspaceTier() === 'simple'
   const proBadgeLabel = t('ztc.statusBar.proBadge', 'Pro')
   const {
     detectedAgentIds,
@@ -44,6 +47,19 @@ export function StatusBarVisibilityMenu({
   const showPlugins =
     useAppStore((s) => shouldShowPluginsStatusSegment(s.settings)) && !isPairedWebClientWindow()
   const pluginsShortcut = useShortcutKeyComboDetails('view.plugins')
+  const toggleProStatusBarItem = (
+    item: 'resource-usage' | 'ports' | 'git-blame',
+    feature?: 'resource-manager' | 'ports'
+  ): void => {
+    if (feature) {
+      recordFeatureInteraction(feature)
+    }
+    const willEnable = !statusBarItems.includes(item)
+    toggleStatusBarItem(item)
+    if (isSimpleMode && willEnable) {
+      setPelagoWorkspaceTier('pro')
+    }
+  }
 
   return (
     <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen} modal={false}>
@@ -205,10 +221,7 @@ export function StatusBarVisibilityMenu({
         </DropdownMenuCheckboxItem>
         <DropdownMenuCheckboxItem
           checked={statusBarItems.includes('resource-usage')}
-          onCheckedChange={() => {
-            recordFeatureInteraction('resource-manager')
-            toggleStatusBarItem('resource-usage')
-          }}
+          onCheckedChange={() => toggleProStatusBarItem('resource-usage', 'resource-manager')}
         >
           <Activity className="size-3.5" />
           {t('auto.components.status.bar.StatusBar.d1e1a7a6bf', 'Resource Manager')}
@@ -218,10 +231,7 @@ export function StatusBarVisibilityMenu({
         </DropdownMenuCheckboxItem>
         <DropdownMenuCheckboxItem
           checked={statusBarItems.includes('ports')}
-          onCheckedChange={() => {
-            recordFeatureInteraction('ports')
-            toggleStatusBarItem('ports')
-          }}
+          onCheckedChange={() => toggleProStatusBarItem('ports', 'ports')}
         >
           <Plug className="size-3.5" />
           {t('auto.components.status.bar.StatusBar.9659e38343', 'Ports')}
@@ -231,7 +241,7 @@ export function StatusBarVisibilityMenu({
         </DropdownMenuCheckboxItem>
         <DropdownMenuCheckboxItem
           checked={statusBarItems.includes('git-blame')}
-          onCheckedChange={() => toggleStatusBarItem('git-blame')}
+          onCheckedChange={() => toggleProStatusBarItem('git-blame')}
         >
           <GitCommitHorizontal className="size-3.5" />
           {t('editor.gitBlame.statusBarItem', 'Git Blame')}

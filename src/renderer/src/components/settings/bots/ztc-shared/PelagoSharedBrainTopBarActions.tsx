@@ -1,10 +1,112 @@
-// Portaled PelagoTopBar action buttons (+ Add memory, Refresh) for frameless Shared Brain view.
+// Portaled PelagoTopBar action buttons and accessible inline fallback tab strip (for Zen Focus) for Shared Brain.
+import { useRef, type KeyboardEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Plus, RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { usePelagoTopBarSlots } from '@/pelago-shell/pelago-topbar-context'
+import type { ZtcSharedHubTab } from '@/store/slices/ui/ui-slice-contract-core'
+
+export function PelagoSharedBrainInlineTabs({
+  currentTab,
+  hasDepartments,
+  hostPicker,
+  loading,
+  offline = false,
+  onSelectTab,
+  onRefresh
+}: {
+  currentTab: ZtcSharedHubTab
+  hasDepartments: boolean
+  hostPicker?: ReactNode
+  loading: boolean
+  offline?: boolean
+  onSelectTab: (tab: ZtcSharedHubTab) => void
+  onRefresh: () => void
+}): React.JSX.Element {
+  const t = useTranslate()
+  const tabRefs = useRef<(HTMLButtonElement | null)[]>([])
+  const deptTabs: { id: ZtcSharedHubTab; label: string }[] = hasDepartments
+    ? [{ id: 'departments', label: t('pelago.shared.tabDeptMemory', 'Dept Memory') }]
+    : []
+  const tabs: { id: ZtcSharedHubTab; label: string }[] = [
+    { id: 'memory', label: t('ztc.shared.tabMemory', 'Shared Memory') },
+    { id: 'instructions', label: t('ztc.shared.tabInstructions', 'Shared Instructions') },
+    ...deptTabs,
+    { id: 'defaults', label: t('ztc.shared.tabDefaults', 'Skills & Defaults') },
+    { id: 'models', label: t('ztc.shared.tabModels', 'Model Tiers & Routing') }
+  ]
+  const handleKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number): void => {
+    let next: number | null = null
+    if (event.key === 'ArrowRight') {
+      next = (index + 1) % tabs.length
+    } else if (event.key === 'ArrowLeft') {
+      next = (index - 1 + tabs.length) % tabs.length
+    } else if (event.key === 'Home') {
+      next = 0
+    } else if (event.key === 'End') {
+      next = tabs.length - 1
+    }
+    if (next === null) {
+      return
+    }
+    event.preventDefault()
+    onSelectTab(tabs[next].id)
+    tabRefs.current[next]?.focus()
+  }
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <div
+        className="flex flex-wrap items-center gap-1"
+        role="tablist"
+        aria-label={t('ztc.shared.title', 'Shared Brain')}
+      >
+        {tabs.map((tab, index) => {
+          const selected = currentTab === tab.id
+          return (
+            <button
+              key={tab.id}
+              ref={(el) => {
+                tabRefs.current[index] = el
+              }}
+              type="button"
+              role="tab"
+              aria-selected={selected}
+              tabIndex={selected ? 0 : -1}
+              onKeyDown={(event) => handleKeyDown(event, index)}
+              onClick={() => onSelectTab(tab.id)}
+              className={cn(
+                'rounded-md px-2.5 py-1 text-xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none',
+                selected
+                  ? 'bg-accent text-accent-foreground'
+                  : 'text-muted-foreground hover:bg-accent/50 hover:text-foreground'
+              )}
+            >
+              {tab.label}
+            </button>
+          )
+        })}
+      </div>
+      <div className="flex items-center gap-1.5">
+        {hostPicker}
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-xs"
+          aria-label={t('ztc.shared.refreshAria', 'Refresh shared bot config')}
+          disabled={loading || offline}
+          onClick={onRefresh}
+        >
+          <RefreshCw
+            className={cn('size-3.5', loading && 'animate-spin motion-reduce:animate-none')}
+            aria-hidden
+          />
+        </Button>
+      </div>
+    </div>
+  )
+}
 
 export function PelagoSharedBrainTopBarActions({
   enabled,

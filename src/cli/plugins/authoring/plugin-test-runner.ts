@@ -23,6 +23,16 @@ export function pluginTestingFiles(appRoot = defaultAppRoot()) {
   }
 }
 
+export function assertPluginTestingHarnessInstalled(
+  files: ReturnType<typeof pluginTestingFiles>
+): void {
+  if (!existsSync(files.testing) || !existsSync(files.hooks) || !existsSync(files.register)) {
+    throw new Error(
+      'Plugin test harness is omitted in this slim build; rebuild with PELAGO_BUNDLE_PLUGIN_TEST_HARNESS=1.'
+    )
+  }
+}
+
 /** Test files under `dir`, plugin-relative with `/`, sorted. */
 export async function findPluginTestFiles(dir: string): Promise<string[]> {
   const found: string[] = []
@@ -99,6 +109,7 @@ export async function runPluginTests(options: {
   node?: PluginTestNode
 }): Promise<{ runner: PluginTestRunner; code: number; node: PluginTestNode['source'] }> {
   const testing = pluginTestingFiles(options.appRoot)
+  assertPluginTestingHarnessInstalled(testing)
   const selected = pluginTestRunner(options.dir)
   const node = options.node ?? (await selectPluginTestNode())
   const env = { ...process.env, ...node.env, ORCA_PLUGIN_TEST_ROOT: options.dir }

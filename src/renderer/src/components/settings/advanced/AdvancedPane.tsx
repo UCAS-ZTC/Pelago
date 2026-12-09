@@ -31,8 +31,10 @@ export function AdvancedPane({ settings, updateSettings }: AdvancedPaneProps): R
   const t = useTranslate()
   const searchQuery = useAppStore((s) => s.settingsSearchQuery)
   const authStatus = useAppStore((s) => s.orcaProfileAuthStatus)
-  const showAccountDeletion = !isWebClientLocation() && isOrcaAccountSelfDeleteAvailable(authStatus)
-  useOrcaProfileAuthStatusRefresh()
+  const cloudCompatEnabled = settings.pelagoCloudCompatEnabled === true
+  const showAccountDeletion =
+    cloudCompatEnabled && !isWebClientLocation() && isOrcaAccountSelfDeleteAvailable(authStatus)
+  useOrcaProfileAuthStatusRefresh(cloudCompatEnabled)
   const mountedRef = useMountedRef()
   const http1CompatibilityInitialRef = useRef(Boolean(settings.electronHttp1CompatibilityMode))
   const [http1CompatibilityRelaunching, setHttp1CompatibilityRelaunching] = useState(false)
@@ -40,6 +42,10 @@ export function AdvancedPane({ settings, updateSettings }: AdvancedPaneProps): R
   const http1CompatibilityEnabled = Boolean(settings.electronHttp1CompatibilityMode)
   const http1CompatibilityRestartRequired =
     http1CompatibilityEnabled !== http1CompatibilityInitialRef.current
+
+  const toggleCloudCompat = (checked: boolean): void => {
+    updateSettings({ pelagoCloudCompatEnabled: checked })
+  }
 
   const toggleHttp1CompatibilityMode = (): void => {
     updateSettings({ electronHttp1CompatibilityMode: !http1CompatibilityEnabled })
@@ -64,6 +70,34 @@ export function AdvancedPane({ settings, updateSettings }: AdvancedPaneProps): R
           'Low-level workarounds for support troubleshooting.'
         )}
       >
+        <SearchableSetting
+          title={getAdvancedSearchEntry().cloudCompatibility.title}
+          description={getAdvancedSearchEntry().cloudCompatibility.description}
+          keywords={getAdvancedSearchEntry().cloudCompatibility.keywords}
+          className="space-y-1.5 py-2.5"
+          id="advanced-cloud-compatibility"
+        >
+          <div className="flex items-start justify-between gap-4">
+            <div className="min-w-0 space-y-0.5">
+              <Label id="advanced-cloud-compatibility-label">
+                {t('pelago.settings.cloudCompatTitle', 'Cloud Compatibility')}
+              </Label>
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                {t(
+                  'pelago.settings.cloudCompatDesc',
+                  'Off by default for zero background cloud connections. Enable only if you need legacy cloud relay, connector, push gateway, or plugin marketplace sync. Applies immediately without restart.'
+                )}
+              </p>
+            </div>
+            <Switch
+              data-pelago-cloud-compat-switch=""
+              checked={cloudCompatEnabled}
+              onCheckedChange={toggleCloudCompat}
+              aria-labelledby="advanced-cloud-compatibility-label"
+            />
+          </div>
+        </SearchableSetting>
+
         <SearchableSetting
           title={getAdvancedSearchEntry().http1Compatibility.title}
           description={getAdvancedSearchEntry().http1Compatibility.description}
@@ -91,11 +125,7 @@ export function AdvancedPane({ settings, updateSettings }: AdvancedPaneProps): R
                         <Info className="size-3.5" />
                       </button>
                     </TooltipTrigger>
-                    <TooltipContent
-                      side="top"
-                      sideOffset={6}
-                      className="max-w-[280px] leading-relaxed"
-                    >
+                    <TooltipContent side="top" sideOffset={6} className="max-w-[280px]">
                       {t(
                         'auto.components.settings.AdvancedPane.b3ad629640',
                         'Use only when a corporate VPN or proxy breaks update downloads with HTTP/2 protocol errors. It affects all Electron networking after restart.'
@@ -130,10 +160,10 @@ export function AdvancedPane({ settings, updateSettings }: AdvancedPaneProps): R
                 size="sm"
                 onClick={handleHttp1CompatibilityRelaunch}
                 disabled={http1CompatibilityRelaunching}
-                className="shrink-0 gap-1.5"
+                className="shrink-0"
               >
                 {http1CompatibilityRelaunching ? (
-                  <Loader2 className="size-3.5 animate-spin" />
+                  <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" />
                 ) : (
                   <RotateCw className="size-3.5" />
                 )}

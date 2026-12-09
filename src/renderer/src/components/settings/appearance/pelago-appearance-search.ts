@@ -1,4 +1,4 @@
-// Single-source Settings search entries & keywords for Pelago's Quota Bar configurator, shell layout, avatar style & built-in palette.
+// Single-source Settings search entries & keywords for Pelago's Quota Bar configurator, avatar style & built-in palette.
 import { translate } from '@/i18n/i18n'
 import { createLocalizedCatalog } from '@/i18n/localized-catalog'
 import type { SettingsSearchEntry } from '../search/settings-search'
@@ -65,20 +65,6 @@ export const PELAGO_QUOTA_QUIET_KEYWORDS: string[] = [
   '噪點'
 ]
 
-export const PELAGO_SHELL_LAYOUT_KEYWORDS: string[] = [
-  'pelago',
-  'company desk',
-  'classic rail',
-  'shell',
-  'layout',
-  'sidebar',
-  'rail',
-  '壳层',
-  '殼層',
-  '布局',
-  '佈局'
-]
-
 export const PELAGO_AVATAR_STYLE_KEYWORDS: string[] = [
   'pelago',
   'avatar',
@@ -136,14 +122,6 @@ export const getPelagoQuotaBarSearchEntries = createLocalizedCatalog((): Setting
 
 export const getPelagoShellAppearanceSearchEntries = createLocalizedCatalog(
   (): SettingsSearchEntry[] => [
-    {
-      title: translate('pelago.settings.shellLayoutTitle', 'Workspace shell layout'),
-      description: translate(
-        'pelago.settings.shellLayoutDesc',
-        'Company Desk provides a unified 256px employee roster (collapsible to a 64px avatar rail) and single 44px top bar; Classic Rail restores the narrow icon rail.'
-      ),
-      keywords: [...PELAGO_SHELL_LAYOUT_KEYWORDS]
-    },
     {
       title: translate('pelago.settings.avatarStyleTitle', 'Employee avatar style'),
       description: translate(

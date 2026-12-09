@@ -9,6 +9,7 @@ import { recordRequiredPluginFailures } from '../../plugins/catalog/required-plu
 import type { Store } from '../../persistence/loading-store/store'
 import { ORCA_CLOUD_TEAM_POLICY_FLAGS as flags } from '../../../shared/orca-profiles/orca-cloud-team-policy'
 import type { PluginMarketplaceServicesPair } from './lazy-plugin-marketplace-services'
+import { isPelagoCloudCompatEnabled } from '../cloud-startup/pelago-cloud-compat-gate'
 
 export function watchTeamPluginPolicy(
   plugins: PluginService,
@@ -39,6 +40,10 @@ export function watchTeamPluginPolicy(
   }
 
   const reconcile = (): void => {
+    const settings = store.getSettings()
+    if (!isPelagoCloudCompatEnabled(settings) || settings.pluginSystemEnabled !== true) {
+      return
+    }
     const team = getActiveTeamCapabilities()
     const policy = team?.teamPolicy
     const scope = getActiveTeamProfileScope()
@@ -121,12 +126,18 @@ export function watchTeamPluginPolicy(
   }
 
   const unsubscribe = onTeamCapabilitiesInvalidated(reconcile)
+  const unsubscribeSettings = store.onSettingsChanged((updates) => {
+    if ('pelagoCloudCompatEnabled' in updates || 'pluginSystemEnabled' in updates) {
+      reconcile()
+    }
+  })
   const initial = setTimeout(reconcile, scheduleDelayMs)
   initial.unref?.()
   return () => {
     disposed = true
     clearTimeout(initial)
     unsubscribe()
+    unsubscribeSettings()
     publish(undefined)
   }
 }

@@ -245,13 +245,16 @@ export function PelagoWelcomeReadyStep({
   const cards: { id: 'simple' | 'pro'; title: string; badge?: string; hint: string }[] = [
     {
       id: 'simple',
-      title: t('ztc.mode.simpleTitle', 'Simple'),
+      title: t('ztc.mode.simpleTitle', 'Company Mode'),
       badge: t('ztc.mode.recommended', 'Default'),
-      hint: t('ztc.onboarding.step3.simpleHint', 'Flat Projects → Sessions & 3-pill status bar.')
+      hint: t(
+        'ztc.onboarding.step3.simpleHint',
+        'Company Desk sidebar + 12-provider model quota dock.'
+      )
     },
     {
       id: 'pro',
-      title: t('ztc.mode.proTitle', 'Pro'),
+      title: t('ztc.mode.proTitle', 'Engineering Mode'),
       hint: t('ztc.onboarding.step3.proHint', 'Multi-Worktree tree & full 16-item status bar.')
     }
   ]

@@ -251,10 +251,8 @@ function createSyntaxHighlighter(
 
 async function loadLanguage(key: string, attempts: number): Promise<SyntaxLanguageStatus> {
   try {
-    const { bundledLanguagesInfo } = await import('shiki/langs')
-    const info = bundledLanguagesInfo.find(
-      (language) => language.id === key || language.aliases?.includes(key)
-    )
+    const { findCuratedShikiLanguage } = await import('./curated-shiki-languages')
+    const info = findCuratedShikiLanguage(key)
     if (!info) {
       pendingLanguages.set(key, { status: 'unsupported' })
       return 'unsupported'
