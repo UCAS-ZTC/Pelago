@@ -1,5 +1,6 @@
 import { isTuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent-config'
 import { isAgentSessionOptions } from '../../../../../shared/agent-session/lifecycle/agent-session-record'
+import { isValidModelFabricSelection } from '../../../../../shared/model-fabric/model-fabric-identifiers'
 import { SendBodyStructure } from '../../../../../shared/rpc-contract/structured-agent-session/structured-agent-session-message-params'
 import { parseExecutionHostId } from '../../../../../shared/execution-host/execution-host'
 import { isAgentSessionSurfaceTabId } from '../../../../../shared/agent-session/view/agent-session-surface-tab-id'
@@ -63,6 +64,7 @@ export type StructuredAgentLaunchPersistedRecord = {
   explicitLaunchOptions?: Readonly<Record<string, string>>
   optionsMode?: 'replace-model-selection'
   options?: Readonly<Record<string, string>>
+  modelFabric?: { providerId: string; modelId: string }
   createMessageSupport?: boolean
   /** A paired server's reported seed, which this machine cannot re-derive after a reload. */
   seedOptions?: Readonly<Record<string, string>>
@@ -74,7 +76,7 @@ export function structuredAgentLaunchRecordFor(
   intent: StructuredAgentSessionLaunchIntent,
   lifecycle: StructuredAgentLaunchPersistedLifecycle
 ): StructuredAgentLaunchPersistedRecord {
-  const { envelope, resumeFrom, forkFrom, tabId, firstMessage, optionsMode, options } =
+  const { envelope, resumeFrom, forkFrom, tabId, firstMessage, optionsMode, options, modelFabric } =
     intent.params
   // A local launch re-reads this machine's settings on reload; only a paired server's seed is kept.
   const pairedSeed = intent.target.kind === 'local' ? undefined : intent.seedOptions
@@ -93,6 +95,7 @@ export function structuredAgentLaunchRecordFor(
     ...(firstMessage ? { firstMessage } : {}),
     ...(optionsMode ? { optionsMode } : {}),
     ...(options ? { options } : {}),
+    ...(modelFabric ? { modelFabric } : {}),
     ...(intent.explicitLaunchOptions
       ? { explicitLaunchOptions: intent.explicitLaunchOptions }
       : {}),
@@ -138,6 +141,7 @@ export function validRecord(value: unknown): value is Omit<
   const firstMessage = 'firstMessage' in value ? value.firstMessage : undefined
   const optionsMode = 'optionsMode' in value ? value.optionsMode : undefined
   const options = 'options' in value ? value.options : undefined
+  const modelFabric = 'modelFabric' in value ? value.modelFabric : undefined
   const createMessageSupport =
     'createMessageSupport' in value ? value.createMessageSupport : undefined
   return (
@@ -155,6 +159,7 @@ export function validRecord(value: unknown): value is Omit<
     (firstMessage === undefined || validFirstMessage(firstMessage)) &&
     (optionsMode === undefined || optionsMode === 'replace-model-selection') &&
     (options === undefined || isAgentSessionOptions(options)) &&
+    (modelFabric === undefined || isValidModelFabricSelection(modelFabric)) &&
     (!('explicitLaunchOptions' in value) ||
       value.explicitLaunchOptions === undefined ||
       isAgentSessionOptions(value.explicitLaunchOptions)) &&
@@ -163,7 +168,8 @@ export function validRecord(value: unknown): value is Omit<
       (validForkSource(forkFrom) &&
         resumeFrom === undefined &&
         options === undefined &&
-        optionsMode === undefined)) &&
+        optionsMode === undefined &&
+        modelFabric === undefined)) &&
     (resumeFrom === undefined ||
       (typeof resumeFrom === 'object' &&
         resumeFrom !== null &&

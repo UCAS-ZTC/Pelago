@@ -165,6 +165,8 @@ export const AGENT_SESSION_SWITCH_PROVIDER_CAPABILITY = 'agent-session.switch-pr
 // v2 accepts optional Pelago routing/handle-pool parameters (`resumePooledHandle`, `routingSource`, `routingReason`, `tier`, `replaceOptions`).
 export const AGENT_SESSION_SWITCH_PROVIDER_V2_CAPABILITY =
   'agent-session.switch-provider.v2' as const
+// The host accepts session-scoped `modelFabric` on `agentSession.create` and `agentSession.switchProvider`.
+export const AGENT_SESSION_MODEL_FABRIC_CAPABILITY = 'agent-session.model-fabric.v1' as const
 
 // Individual client flags must not retain the unused host capability aggregate.
 export const AGENT_SESSION_RUNTIME_CAPABILITIES = /* @__PURE__ */ (() =>
@@ -231,5 +233,6 @@ export const AGENT_SESSION_RUNTIME_CAPABILITIES = /* @__PURE__ */ (() =>
     ...(isAgentSessionProviderSwitchReleased()
       ? [AGENT_SESSION_SWITCH_PROVIDER_CAPABILITY, AGENT_SESSION_SWITCH_PROVIDER_V2_CAPABILITY]
       : []),
+    AGENT_SESSION_MODEL_FABRIC_CAPABILITY,
     ...AGENT_SESSION_RESUME_RUNTIME_CAPABILITIES
   ] as const)()

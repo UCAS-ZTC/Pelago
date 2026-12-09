@@ -27,6 +27,7 @@ import type {
 } from './journal/agent-session-journal-types'
 import type { AgentTurnOutcome } from '../agent-status/lifecycle/agent-turn-outcome'
 import type { AgentSessionRecord } from './lifecycle/agent-session-record'
+import type { ModelFabricSelectionRef } from '../model-fabric/model-fabric-identifiers'
 import type {
   AgentSessionPendingProviderSwitchSummary,
   AgentSessionSwitchProviderResult
@@ -237,6 +238,8 @@ export type AgentSessionStatusSummary = {
   latestPrompt: string
   /** Provider model in force for the next turn; absent until the host has read the options. */
   model?: string
+  /** Session-scoped Model Fabric route override (`null` = explicit native opt-out). */
+  modelFabric?: ModelFabricSelectionRef | null
   /** Legacy host execution report; clients use the saved model for option invalidation. */
   reportedModel?: string
   /** The current child's provider fallback model; moving it makes clients re-read options. */

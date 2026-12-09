@@ -60,3 +60,62 @@ export function isSafeModelFabricProviderId(value: string): boolean {
 export function isSafeModelFabricKeyId(value: string): boolean {
   return MODEL_FABRIC_KEY_ID_RE.test(value) && !FORBIDDEN_OBJECT_KEYS.has(value.toLowerCase())
 }
+
+export type ModelFabricSelectionRef = {
+  providerId: string
+  modelId: string
+}
+
+const SELECTION_CONTROL_CHAR_RE = /\p{Cc}/u
+const SELECTION_MAX_MODEL_ID_LENGTH = 256
+
+export function isSafeModelFabricModelId(value: string): boolean {
+  return (
+    value.length > 0 &&
+    value.length <= SELECTION_MAX_MODEL_ID_LENGTH &&
+    value === value.trim() &&
+    !SELECTION_CONTROL_CHAR_RE.test(value) &&
+    !FORBIDDEN_OBJECT_KEYS.has(value.toLowerCase())
+  )
+}
+
+export function isValidModelFabricSelection(value: unknown): value is ModelFabricSelectionRef {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return false
+  }
+  const keys = Object.keys(value)
+  if (
+    keys.length !== 2 ||
+    !Object.hasOwn(value, 'providerId') ||
+    !Object.hasOwn(value, 'modelId')
+  ) {
+    return false
+  }
+  const providerId: unknown = Reflect.get(value, 'providerId')
+  const modelId: unknown = Reflect.get(value, 'modelId')
+  return (
+    typeof providerId === 'string' &&
+    isSafeModelFabricProviderId(providerId) &&
+    typeof modelId === 'string' &&
+    isSafeModelFabricModelId(modelId)
+  )
+}
+
+export function isOptionalModelFabricSelection(
+  value: unknown
+): value is ModelFabricSelectionRef | null | undefined {
+  return value === undefined || value === null || isValidModelFabricSelection(value)
+}
+
+export function modelFabricSelectionsEqual(
+  a: ModelFabricSelectionRef | null | undefined,
+  b: ModelFabricSelectionRef | null | undefined
+): boolean {
+  if (a === b) {
+    return true
+  }
+  if (!a || !b) {
+    return false
+  }
+  return a.providerId === b.providerId && a.modelId === b.modelId
+}

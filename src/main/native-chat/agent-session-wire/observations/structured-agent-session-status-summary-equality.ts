@@ -6,6 +6,7 @@ import { structuredAgentSessionAgentStatus } from '../../../../shared/agent-sess
 import { structuredStatusChildrenEqual } from './structured-agent-session-status-child-work'
 import { agentSessionForkNamingEqual } from '../../../../shared/agent-session/conversation-naming/agent-session-fork-name'
 import { agentSessionPendingProviderSwitchEqual } from '../../../../shared/agent-session/lifecycle/provider-switch/agent-session-provider-switch'
+import { modelFabricSelectionsEqual } from '../../../../shared/model-fabric/model-fabric-identifiers'
 
 export function structuredStatusSummariesEqual(
   a: AgentSessionStatusSummary,
@@ -32,6 +33,7 @@ export function structuredStatusSummariesEqual(
       (a.statusStartedAt !== undefined && !isIdleHeldOpenByChildWork(b))) &&
     a.latestPrompt === b.latestPrompt &&
     a.model === b.model &&
+    modelFabricSelectionsEqual(a.modelFabric, b.modelFabric) &&
     a.fallbackModel === b.fallbackModel &&
     a.permissionMode === b.permissionMode &&
     a.launchPermissionMode === b.launchPermissionMode &&

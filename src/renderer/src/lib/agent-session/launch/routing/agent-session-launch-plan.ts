@@ -7,6 +7,7 @@ import {
   parseExecutionHostId
 } from '../../../../../../shared/execution-host/execution-host'
 import type { ExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
+import type { ModelFabricSelectionRef } from '../../../../../../shared/model-fabric/model-fabric-identifiers'
 import { STRUCTURED_AGENT_SESSION_REGISTERED_AGENTS_RUNTIME_CAPABILITY } from '../../../../../../shared/agent-session/capabilities/structured-agent-session-surface-capabilities'
 import '../structured-agent-session-launch-intent'
 import { StructuredAgentSessionOwnerUnresolvedError } from '../structured-agent-session-launch-errors'
@@ -53,6 +54,7 @@ export type AgentSessionLaunchRequest = AgentLaunchRouteArgs & {
   /** Options this launch asks for over the saved chat defaults, e.g. an action's model. */
   launchOptions?: Readonly<Record<string, string>>
   chatLaunchOptions?: Readonly<Record<string, string>>
+  modelFabric?: ModelFabricSelectionRef
 }
 
 /** Carry the decided route and delivery fields in memory so post-create launches and same-session retries reuse them without re-resolving. */
@@ -75,6 +77,7 @@ export type AgentSessionLaunchVerdict = Pick<
   draftFromScope?: string
   launchOptions?: Readonly<Record<string, string>>
   chatLaunchOptions?: Readonly<Record<string, string>>
+  modelFabric?: ModelFabricSelectionRef
 }
 
 export type AgentSessionStructuredFeasibilityRequest = AgentLaunchRouteArgs & {
@@ -119,7 +122,8 @@ function structuredLaunchOptions(verdict: AgentSessionLaunchVerdict): Structured
     ...(verdict.executionHostId ? { executionHostId: verdict.executionHostId } : {}),
     ...(verdict.chatLaunchOptions !== undefined || verdict.launchOptions !== undefined
       ? { launchOptions: verdict.chatLaunchOptions ?? verdict.launchOptions }
-      : {})
+      : {}),
+    ...(verdict.modelFabric ? { modelFabric: verdict.modelFabric } : {})
   }
 }
 
@@ -313,6 +317,7 @@ export function planAgentSessionLaunch(
     ...(request.launchOptions ? { launchOptions: request.launchOptions } : {}),
     ...(request.chatLaunchOptions !== undefined
       ? { chatLaunchOptions: request.chatLaunchOptions }
-      : {})
+      : {}),
+    ...(request.modelFabric ? { modelFabric: request.modelFabric } : {})
   })
 }

@@ -10,6 +10,7 @@ import {
 import { AGENT_SESSION_THREAD_GOAL_OBJECTIVE_MAX_LENGTH } from '../../agent-session/thread-goals/agent-session-thread-goal-wire'
 import { MutationEnvelope } from './structured-agent-session-mutation-envelope'
 import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { ModelFabricSelectionSchema } from '../../model-fabric/model-fabric-schemas'
 import { isTextSearchQueryTooLarge } from '../../text-search/text-match-ranges'
 import {
   CreateIntentParams,
@@ -284,7 +285,8 @@ export const SwitchProviderParams = lazyZodSchema(() =>
         .max(320)
         .refine((v) => !/[\p{Cc}]/u.test(v), 'Control characters are not allowed in routingReason')
         .optional(),
-      tier: z.enum(['economy', 'balanced', 'frontier']).optional()
+      tier: z.enum(['economy', 'balanced', 'frontier']).optional(),
+      modelFabric: ModelFabricSelectionSchema.nullable().optional()
     })
     .strict()
 )

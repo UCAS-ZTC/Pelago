@@ -5,6 +5,10 @@ import type {
   AgentSessionSwitchProviderResult
 } from '../../../../shared/agent-session/lifecycle/provider-switch/agent-session-provider-switch'
 import type { StructuredAgentId } from '../../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
+import {
+  modelFabricSelectionsEqual,
+  type ModelFabricSelectionRef
+} from '../../../../shared/model-fabric/model-fabric-identifiers'
 import type {
   StructuredAgentSessionHostDeps,
   StructuredAgentSessionHostSession
@@ -13,7 +17,54 @@ import { adapterSupportsCreateIfDeclared } from '../providers/structured-agent-s
 import { readHostStructuredAgentSessionWork } from '../observations/structured-agent-session-read-work'
 import { clearSessionExecutedModel } from '../journal-ingress/pelago-turn-routing-cache'
 import { structuredAgentSessionChildOwesWork } from '../recovery/structured-agent-session-outgrown-child'
+import { StructuredAgentSessionEvictionError } from '../termination/structured-agent-session-eviction'
+import { revokeHostModelFabricSessionFence } from '../../../model-fabric/model-fabric-runtime-service'
+import {
+  isRecordModelFabricActive,
+  isTargetModelFabricActive,
+  syncSessionParamsFence
+} from './structured-agent-session-model-fabric-switch'
 import type { StructuredAgentSessionMutationContext } from './structured-agent-session-mutation-context'
+
+function isReplayedSwitchResult(value: unknown): value is AgentSessionSwitchProviderResult {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'agent' in value &&
+    typeof value.agent === 'string' &&
+    'applied' in value &&
+    (value.applied === 'immediate' ||
+      value.applied === 'pending' ||
+      value.applied === 'unchanged') &&
+    'options' in value &&
+    typeof value.options === 'object' &&
+    value.options !== null
+  )
+}
+
+export function readReplayedSwitchResult(
+  value: unknown,
+  fallbackAgent: StructuredAgentId
+): AgentSessionSwitchProviderResult {
+  return isReplayedSwitchResult(value)
+    ? value
+    : { agent: fallbackAgent, applied: 'unchanged', options: {} }
+}
+
+export async function tryEvictSessionChild(
+  context: ProviderSwitchHostContext,
+  sessionId: string
+): Promise<boolean> {
+  try {
+    await context.stopAgent(sessionId, { cause: 'evict', resting: true })
+    return true
+  } catch (error) {
+    if (error instanceof StructuredAgentSessionEvictionError) {
+      return false
+    }
+    throw error
+  }
+}
 
 export type ProviderSwitchHostContext = Pick<
   StructuredAgentSessionMutationContext,
@@ -91,20 +142,25 @@ export async function applySameProviderSwitchOptions(
   cleanOptions: Record<string, string> | undefined,
   replaceOptions: boolean,
   now: number,
-  forceRestart = false
+  forceRestart = false,
+  modelFabric?: ModelFabricSelectionRef | null,
+  outgoingModelFabricActive = false
 ): Promise<AgentSessionSwitchProviderResult> {
   const hadPending = Boolean(record.pendingProviderSwitch)
   const nextOpts = cleanOptions ?? {}
-  if (
-    replaceOptions &&
-    (forceRestart || JSON.stringify(record.options ?? {}) !== JSON.stringify(nextOpts))
-  ) {
-    if (await sessionOwesWorkForProviderSwitch(context, sessionId, session)) {
+  const nextModelFabric =
+    modelFabric !== undefined ? modelFabric : replaceOptions ? undefined : record.modelFabric
+  const modelFabricChanged = !modelFabricSelectionsEqual(record.modelFabric, nextModelFabric)
+  const optionsChanged =
+    replaceOptions && JSON.stringify(record.options ?? {}) !== JSON.stringify(nextOpts)
+  if ((replaceOptions && (forceRestart || optionsChanged)) || modelFabricChanged) {
+    const stageSameProvider = async () => {
       const pending: AgentSessionPendingProviderSwitch = {
         provider: record.provider,
         accountHome: record.accountHome,
         ...(cleanOptions ? { options: cleanOptions } : {}),
-        replaceOptions: true,
+        ...(modelFabric !== undefined ? { modelFabric } : {}),
+        ...(replaceOptions ? { replaceOptions: true } : {}),
         fromProvider: record.provider,
         requestedAt: now
       }
@@ -115,26 +171,54 @@ export async function applySameProviderSwitchOptions(
       })
       context.publishWorkChanged(sessionId)
       context.publishStatus?.(sessionId)
-      return { agent: record.provider, applied: 'pending', options: nextOpts }
+      return { agent: record.provider, applied: 'pending' as const, options: nextOpts }
     }
-    if (session.child) {
-      await context.stopAgent(sessionId, { cause: 'evict', resting: true })
+    if (await sessionOwesWorkForProviderSwitch(context, sessionId, session)) {
+      return stageSameProvider()
+    }
+    const wasFabric =
+      (outgoingModelFabricActive && record.modelFabric !== null) ||
+      isRecordModelFabricActive(context.deps, sessionId, record)
+    if (session.child && !(await tryEvictSessionChild(context, sessionId))) {
+      return stageSameProvider()
     }
     const latest = context.deps.store.getRecord(sessionId) ?? record
-    const cleared = latest.pendingProviderSwitch
-      ? await context.deps.store.updateRecord(sessionId, {
-          kind: 'clear-pending-provider-switch',
-          now
-        })
-      : latest
-    const replaced = await context.deps.store.updateRecord(sessionId, {
-      kind: 'options',
-      args: { sessionId, fence: cleared.lease.runtimeFence, options: nextOpts, now }
+    if (
+      session.child !== null ||
+      latest.lease.ownerProcess !== null ||
+      latest.lease.claimStatus !== 'released'
+    ) {
+      return stageSameProvider()
+    }
+    const prevFence = latest.lease.runtimeFence
+    const nextFabricActive = isTargetModelFabricActive(
+      context.deps,
+      latest,
+      latest.provider,
+      cleanOptions,
+      nextModelFabric
+    )
+    const updated = await context.deps.store.updateRecord(sessionId, {
+      kind: 'commit-same-provider-switch',
+      commit: {
+        options: cleanOptions,
+        replaceOptions,
+        modelFabric: nextModelFabric,
+        updateModelFabric: modelFabric !== undefined || replaceOptions,
+        ...(forceRestart && (wasFabric || nextFabricActive) ? { forceIsolateHandle: true } : {}),
+        now
+      }
     })
+    if (modelFabricChanged || forceRestart) {
+      revokeHostModelFabricSessionFence(sessionId, prevFence)
+    }
+    if (updated.lease.runtimeFence !== prevFence) {
+      syncSessionParamsFence(context.deps.store, session, sessionId, updated.lease.runtimeFence)
+    }
     clearSessionExecutedModel(sessionId)
     context.publishWorkChanged(sessionId)
     context.publishStatus?.(sessionId)
-    return { agent: replaced.provider, applied: 'immediate', options: replaced.options ?? {} }
+    return { agent: updated.provider, applied: 'immediate', options: updated.options ?? {} }
   }
   let current = hadPending
     ? await context.deps.store.updateRecord(sessionId, {
@@ -161,4 +245,46 @@ export async function applySameProviderSwitchOptions(
     applied: hadPending ? 'immediate' : 'unchanged',
     options: current.options ?? {}
   }
+}
+
+/** Applies a staged same-provider switch (options replace and/or session `modelFabric` change). */
+export async function commitPendingSameProviderSwitch(
+  context: ProviderSwitchHostContext,
+  sessionId: string,
+  session: StructuredAgentSessionHostSession,
+  latest: AgentSessionRecord,
+  pending: AgentSessionPendingProviderSwitch,
+  preEvictFabric = false
+): Promise<void> {
+  const now = context.now()
+  const prevFence = latest.lease.runtimeFence
+  const updateModelFabric = pending.modelFabric !== undefined || Boolean(pending.replaceOptions)
+  const nextFabric = pending.modelFabric !== undefined ? pending.modelFabric : undefined
+  const nextFabricActive = isTargetModelFabricActive(
+    context.deps,
+    latest,
+    latest.provider,
+    pending.options,
+    nextFabric
+  )
+  const updated = await context.deps.store.updateRecord(sessionId, {
+    kind: 'commit-same-provider-switch',
+    commit: {
+      options: pending.options,
+      replaceOptions: Boolean(pending.replaceOptions),
+      modelFabric: nextFabric,
+      updateModelFabric,
+      ...(pending.replaceOptions && (preEvictFabric || nextFabricActive)
+        ? { forceIsolateHandle: true }
+        : {}),
+      now
+    }
+  })
+  revokeHostModelFabricSessionFence(sessionId, prevFence)
+  if (updated.lease.runtimeFence !== prevFence) {
+    syncSessionParamsFence(context.deps.store, session, sessionId, updated.lease.runtimeFence)
+  }
+  clearSessionExecutedModel(sessionId)
+  context.publishWorkChanged(sessionId)
+  context.publishStatus?.(sessionId)
 }

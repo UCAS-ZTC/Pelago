@@ -11,6 +11,11 @@ import {
   type AgentSessionProviderContextBoundary
 } from '../../conversation-context/agent-session-provider-context'
 import {
+  isValidModelFabricSelection,
+  modelFabricSelectionsEqual,
+  type ModelFabricSelectionRef
+} from '../../../model-fabric/model-fabric-identifiers'
+import {
   isAgentSessionProviderHandlePool,
   isPelagoHandoffMode,
   isPelagoRoutingSource,
@@ -43,6 +48,7 @@ export type AgentSessionPendingProviderSwitch = {
   provider: StructuredAgentId
   accountHome: AgentSessionAccountHome
   options?: Record<string, string>
+  modelFabric?: ModelFabricSelectionRef | null
   permissionMode?: string
   fromProvider: StructuredAgentId
   requestedAt: number
@@ -93,6 +99,7 @@ export type AgentSessionPendingProviderSwitchSummary = {
   effort?: string
   fastMode?: string
   serviceTier?: string
+  modelFabric?: ModelFabricSelectionRef | null
 }
 
 /** Structured metadata on an inline harness-switched status row in the journal and transcript. */
@@ -173,6 +180,9 @@ export function isAgentSessionPendingProviderSwitch(
     isStructuredAgentId(pending.fromProvider) &&
     Number.isSafeInteger(pending.requestedAt) &&
     (pending.options === undefined || isAgentSessionOptions(pending.options)) &&
+    (pending.modelFabric === undefined ||
+      pending.modelFabric === null ||
+      isValidModelFabricSelection(pending.modelFabric)) &&
     isOptionalText(pending.permissionMode, MAX_OPTION_KEY_OR_VALUE) &&
     (pending.resumePooledHandle === undefined || typeof pending.resumePooledHandle === 'boolean') &&
     (pending.replaceOptions === undefined || typeof pending.replaceOptions === 'boolean') &&
@@ -253,7 +263,8 @@ export function pendingProviderSwitchSummary(
     ...(pending.options?.model ? { model: pending.options.model } : {}),
     ...(pending.options?.effort ? { effort: pending.options.effort } : {}),
     ...(pending.options?.fastMode ? { fastMode: pending.options.fastMode } : {}),
-    ...(pending.options?.serviceTier ? { serviceTier: pending.options.serviceTier } : {})
+    ...(pending.options?.serviceTier ? { serviceTier: pending.options.serviceTier } : {}),
+    ...(pending.modelFabric !== undefined ? { modelFabric: pending.modelFabric } : {})
   }
 }
 
@@ -272,7 +283,8 @@ export function agentSessionPendingProviderSwitchEqual(
     a.model === b.model &&
     a.effort === b.effort &&
     a.fastMode === b.fastMode &&
-    a.serviceTier === b.serviceTier
+    a.serviceTier === b.serviceTier &&
+    modelFabricSelectionsEqual(a.modelFabric, b.modelFabric)
   )
 }
 

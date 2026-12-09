@@ -23,6 +23,7 @@ import { NativeChatSessionOptionRows } from './NativeChatSessionOptionRows'
 import { NativeChatSessionOptionWriteGroup } from './NativeChatSessionOptionWriteGroup'
 import type { NativeChatHarnessSwitchControl } from '../structured/use-native-chat-harness-switch'
 import { NativeChatHarnessOtherAgentPane } from './NativeChatHarnessOtherAgentPane'
+import { PelagoModelFabricInlineSection } from './PelagoModelFabricInlineSection'
 import {
   buildHarnessSwitcherChatEntries,
   isInlineHarnessOptionRow
@@ -126,11 +127,28 @@ function HarnessSwitcherBody({
           {model.kind.type === 'select' && !model.action ? (
             <NativeChatModelCombobox
               choices={model.kind.choices}
-              currentValue={model.fallbackModel ?? model.kind.currentValue}
+              currentValue={
+                harnessSwitch.effectiveModelFabric
+                  ? undefined
+                  : (model.fallbackModel ?? model.kind.currentValue)
+              }
               readOnly={!model.settable}
               readOnlyReason={modelReason}
               busy={pendingIds.has(model.id) || harnessSwitch.switching}
-              onSelect={(value) => onSetOption(model, value)}
+              onSelect={(value) => {
+                if (harnessSwitch.effectiveModelFabric) {
+                  onNotePick()
+                  void harnessSwitch.switchTo(
+                    harnessSwitch.activeAgent,
+                    { model: value },
+                    'session',
+                    null
+                  )
+                  onClose()
+                  return
+                }
+                onSetOption(model, value)
+              }}
               cliUpdate={cliUpdate}
               placeholder={t('agentPicker.searchAgentModels', 'Search {{agent}} models…', {
                 agent: activeAgentLabel
@@ -201,6 +219,40 @@ function HarnessSwitcherBody({
           onClose={onClose}
         />
       )}
+      {harnessSwitch.supportsModelFabric !== false ? (
+        <PelagoModelFabricInlineSection
+          target={harnessSwitch.target}
+          supportsModelFabric={harnessSwitch.supportsModelFabric}
+          activeAgent={harnessSwitch.selectedAgent}
+          activeSelection={harnessSwitch.effectiveModelFabric}
+          disabled={harnessSwitch.switching}
+          canSetBotDefault={harnessSwitch.canSetBotDefault}
+          onSelect={(agent, selection, scope) => {
+            onNotePick()
+            void harnessSwitch.switchTo(agent, undefined, scope, selection)
+            onClose()
+          }}
+          onClear={(scope) => {
+            onNotePick()
+            void harnessSwitch.switchTo(harnessSwitch.activeAgent, undefined, scope, null)
+            onClose()
+          }}
+          onInheritBotDefault={
+            harnessSwitch.canRestoreBotFabricDefault
+              ? () => {
+                  onNotePick()
+                  void harnessSwitch.switchTo(
+                    harnessSwitch.activeAgent,
+                    undefined,
+                    'session',
+                    'inherit'
+                  )
+                  onClose()
+                }
+              : undefined
+          }
+        />
+      ) : null}
       {harnessSwitch.pendingSwitch ? (
         <div
           role="status"
@@ -220,7 +272,7 @@ function HarnessSwitcherBody({
             disabled={harnessSwitch.switching}
             onClick={() => {
               onNotePick()
-              void harnessSwitch.switchTo(harnessSwitch.activeAgent)
+              void harnessSwitch.switchTo(harnessSwitch.activeAgent, undefined, 'session', 'cancel')
             }}
           >
             {t('common.cancel', 'Cancel')}

@@ -1,6 +1,13 @@
-// Static BYOK capability matrix mapping every BotAgent harness to its Model Fabric v1 compatibility.
+// Static BYOK capability matrix mapping every BotAgent harness to its Model Fabric v2 compatibility.
 import { BOT_AGENTS, type BotAgent } from '../bots/bot-agent-ids'
 import type { ModelFabricProtocol } from './model-fabric-identifiers'
+
+const ALL_MANAGED_UPSTREAMS: readonly ModelFabricProtocol[] = [
+  'anthropic-messages',
+  'openai-chat',
+  'openai-responses',
+  'gemini'
+]
 
 export type HarnessByokCapability =
   | {
@@ -17,17 +24,17 @@ const MANAGED_HARNESS_MAP: Partial<Record<BotAgent, HarnessByokCapability>> = {
   claude: {
     byokMode: 'managed',
     wireProtocol: 'anthropic-messages',
-    compatibleUpstreams: ['anthropic-messages', 'openai-chat']
+    compatibleUpstreams: ALL_MANAGED_UPSTREAMS
   },
   codex: {
     byokMode: 'managed',
     wireProtocol: 'openai-responses',
-    compatibleUpstreams: ['openai-responses']
+    compatibleUpstreams: ALL_MANAGED_UPSTREAMS
   },
   antigravity: {
     byokMode: 'managed',
     wireProtocol: 'gemini',
-    compatibleUpstreams: ['gemini']
+    compatibleUpstreams: ALL_MANAGED_UPSTREAMS
   }
 }
 
@@ -44,7 +51,7 @@ export function getHarnessByokCapability(agent: BotAgent): HarnessByokCapability
   }
 }
 
-/** True when `agent` can route through Model Fabric v1 to an upstream speaking `protocol`. */
+/** True when `agent` can route through Model Fabric to an upstream speaking `protocol`. */
 export function isHarnessCompatibleWithProtocol(
   agent: BotAgent,
   protocol: ModelFabricProtocol
@@ -54,10 +61,10 @@ export function isHarnessCompatibleWithProtocol(
 }
 
 const HARNESS_PRIORITY_BY_PROTOCOL: Record<ModelFabricProtocol, readonly BotAgent[]> = {
-  'anthropic-messages': ['claude'],
-  'openai-chat': ['claude'],
-  'openai-responses': ['codex'],
-  gemini: ['antigravity']
+  'anthropic-messages': ['claude', 'codex', 'antigravity'],
+  'openai-chat': ['claude', 'codex', 'antigravity'],
+  'openai-responses': ['codex', 'claude', 'antigravity'],
+  gemini: ['antigravity', 'claude', 'codex']
 }
 
 /** Picks the preferred compatible harness for `protocol`; returns `null` if `installedAgents` has no match. */
@@ -72,7 +79,13 @@ export function pickDefaultHarnessForProtocol(
   return order[0] ?? null
 }
 
-/** Lists all `BOT_AGENTS` compatible with `protocol` in Model Fabric v1. */
+/** Lists all `BOT_AGENTS` compatible with `protocol` in Model Fabric. */
 export function listCompatibleHarnesses(protocol: ModelFabricProtocol): BotAgent[] {
   return BOT_AGENTS.filter((agent) => isHarnessCompatibleWithProtocol(agent, protocol))
+}
+
+/** True when `agent` is a registered harness with managed Model Fabric gateway routing. */
+export function isManagedModelFabricAgent(agent: string): agent is BotAgent {
+  const matched = BOT_AGENTS.find((candidate) => candidate === agent)
+  return matched !== undefined && MANAGED_HARNESS_MAP[matched]?.byokMode === 'managed'
 }

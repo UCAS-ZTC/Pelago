@@ -1,119 +1,30 @@
-// Anthropic Messages request & content-block <-> canonical IR codec.
+// Anthropic Messages request <-> canonical IR codec.
 import {
+  encodePartToAnthropicBlock,
+  parseAnthropicContentBlocks
+} from './model-fabric-anthropic-blocks'
+import {
+  assertStatelessCrossProtocol,
+  effortToThinkingBudget,
+  filterToolChoiceForNames,
   isJsonRecord,
   isNonNegativeInt,
   normalizeIrTurnPairs,
-  parseToolArgsObject,
-  type ModelFabricIrImagePart,
+  parseReasoningEffort,
+  wrapCustomToolSchema,
   type ModelFabricIrMessage,
-  type ModelFabricIrPart,
   type ModelFabricIrRequest,
+  type ModelFabricIrResponseFormat,
   type ModelFabricIrTool,
   type ModelFabricIrToolChoice
 } from './model-fabric-ir-types'
 
+export {
+  encodePartToAnthropicBlock,
+  parseAnthropicContentBlocks
+} from './model-fabric-anthropic-blocks'
+
 const MIN_ANTHROPIC_THINKING_BUDGET = 1024
-
-function parseAnthropicImage(source: unknown): ModelFabricIrImagePart | null {
-  if (!isJsonRecord(source)) {
-    return null
-  }
-  if (source.type === 'base64' && typeof source.data === 'string') {
-    return {
-      kind: 'image',
-      mediaType: typeof source.media_type === 'string' ? source.media_type : 'image/png',
-      data: source.data
-    }
-  }
-  if (source.type === 'url' && typeof source.url === 'string') {
-    return {
-      kind: 'image',
-      mediaType: typeof source.media_type === 'string' ? source.media_type : 'image/*',
-      url: source.url
-    }
-  }
-  return null
-}
-
-function parseAnthropicToolResultContent(content: unknown): {
-  text: string
-  images: ModelFabricIrImagePart[]
-} {
-  if (typeof content === 'string') {
-    return { text: content, images: [] }
-  }
-  if (!Array.isArray(content)) {
-    return { text: content == null ? '' : JSON.stringify(content), images: [] }
-  }
-  const texts: string[] = []
-  const images: ModelFabricIrImagePart[] = []
-  for (const item of content) {
-    if (!isJsonRecord(item)) {
-      continue
-    }
-    if (item.type === 'text' && typeof item.text === 'string') {
-      texts.push(item.text)
-    } else if (item.type === 'image') {
-      const img = parseAnthropicImage(item.source)
-      if (img) {
-        images.push(img)
-      }
-    }
-  }
-  return { text: texts.join('\n'), images }
-}
-
-export function parseAnthropicContentBlocks(content: unknown): ModelFabricIrPart[] {
-  if (typeof content === 'string') {
-    return content ? [{ kind: 'text', text: content }] : []
-  }
-  if (!Array.isArray(content)) {
-    return []
-  }
-  const parts: ModelFabricIrPart[] = []
-  for (const block of content) {
-    if (!isJsonRecord(block) || typeof block.type !== 'string') {
-      continue
-    }
-    if (block.type === 'text' && typeof block.text === 'string') {
-      parts.push({ kind: 'text', text: block.text })
-    } else if (block.type === 'image') {
-      const img = parseAnthropicImage(block.source)
-      if (img) {
-        parts.push(img)
-      }
-    } else if (block.type === 'thinking') {
-      const sig =
-        typeof block.signature === 'string' && block.signature.length > 0
-          ? block.signature
-          : undefined
-      parts.push({
-        kind: 'thinking',
-        text: typeof block.thinking === 'string' ? block.thinking : '',
-        ...(sig !== undefined ? { signature: sig, signedBy: 'anthropic' as const } : {})
-      })
-    } else if (block.type === 'redacted_thinking') {
-      parts.push({ kind: 'thinking', text: '', sealed: { ...block }, sealedBy: 'anthropic' })
-    } else if (block.type === 'tool_use' && typeof block.name === 'string') {
-      parts.push({
-        kind: 'tool_call',
-        id: typeof block.id === 'string' && block.id ? block.id : `toolu_${parts.length}`,
-        name: block.name,
-        argsJson: JSON.stringify(isJsonRecord(block.input) ? block.input : {})
-      })
-    } else if (block.type === 'tool_result' && typeof block.tool_use_id === 'string') {
-      const parsed = parseAnthropicToolResultContent(block.content)
-      parts.push({
-        kind: 'tool_result',
-        callId: block.tool_use_id,
-        text: parsed.text,
-        isError: block.is_error === true,
-        ...(parsed.images.length > 0 ? { images: parsed.images } : {})
-      })
-    }
-  }
-  return parts
-}
 
 function parseAnthropicToolChoice(raw: unknown): ModelFabricIrToolChoice | undefined {
   if (!isJsonRecord(raw) || typeof raw.type !== 'string') {
@@ -153,8 +64,23 @@ export function parseAnthropicRequestToIr(body: Record<string, unknown>): ModelF
       if (!isJsonRecord(tool) || typeof tool.name !== 'string' || !tool.name) {
         continue
       }
+      const toolType = typeof tool.type === 'string' ? tool.type : ''
+      if (toolType.startsWith('web_search')) {
+        tools.push({
+          name: 'web_search',
+          kind: 'builtin',
+          builtinKind: 'web_search',
+          inputSchema: {}
+        })
+        continue
+      }
+      if (toolType && toolType !== 'custom') {
+        tools.push({ name: tool.name, kind: 'builtin', builtinKind: 'other', inputSchema: {} })
+        continue
+      }
       tools.push({
         name: tool.name,
+        kind: 'function',
         ...(typeof tool.description === 'string' ? { description: tool.description } : {}),
         inputSchema: isJsonRecord(tool.input_schema)
           ? tool.input_schema
@@ -163,10 +89,25 @@ export function parseAnthropicRequestToIr(body: Record<string, unknown>): ModelF
     }
   }
   const thinkingCfg = isJsonRecord(body.thinking) ? body.thinking : null
-  const thinkingBudgetTokens =
-    thinkingCfg?.type === 'enabled' && isNonNegativeInt(thinkingCfg.budget_tokens)
-      ? Math.round(thinkingCfg.budget_tokens)
+  const outCfg = isJsonRecord(body.output_config) ? body.output_config : null
+  const reasoningEffort = parseReasoningEffort(outCfg?.effort)
+  const rawFmt = isJsonRecord(outCfg?.format)
+    ? outCfg.format
+    : isJsonRecord(body.output_format)
+      ? body.output_format
+      : null
+  const responseFormat: ModelFabricIrResponseFormat | undefined =
+    rawFmt?.type === 'json_schema' && isJsonRecord(rawFmt.schema)
+      ? { kind: 'json_schema', schema: rawFmt.schema }
       : undefined
+  const thinkingBudgetTokens =
+    thinkingCfg?.type === 'enabled' &&
+    isNonNegativeInt(thinkingCfg.budget_tokens) &&
+    thinkingCfg.budget_tokens > 0
+      ? Math.round(thinkingCfg.budget_tokens)
+      : thinkingCfg?.type === 'adaptive'
+        ? effortToThinkingBudget(reasoningEffort ?? 'medium')
+        : undefined
   return {
     model: typeof body.model === 'string' ? body.model : '',
     system,
@@ -182,52 +123,9 @@ export function parseAnthropicRequestToIr(body: Record<string, unknown>): ModelF
       ? { stopSequences: body.stop_sequences.filter((s): s is string => typeof s === 'string') }
       : {}),
     stream: body.stream === true,
-    ...(thinkingBudgetTokens !== undefined ? { thinkingBudgetTokens } : {})
-  }
-}
-
-export function encodePartToAnthropicBlock(
-  part: ModelFabricIrPart
-): Record<string, unknown> | null {
-  switch (part.kind) {
-    case 'text':
-      return part.text.length > 0 ? { type: 'text', text: part.text } : null
-    case 'image':
-      return part.data !== undefined
-        ? { type: 'image', source: { type: 'base64', media_type: part.mediaType, data: part.data } }
-        : part.url !== undefined
-          ? { type: 'image', source: { type: 'url', url: part.url } }
-          : null
-    case 'thinking':
-      if (part.sealed && part.sealedBy === 'anthropic') {
-        return { ...part.sealed }
-      }
-      // Require non-empty signature to satisfy Anthropic strict validation; always serialize both keys.
-      return part.signedBy === 'anthropic' && part.signature && part.signature.length > 0
-        ? { type: 'thinking', thinking: part.text ?? '', signature: part.signature }
-        : null
-    case 'tool_call':
-      return {
-        type: 'tool_use',
-        id: part.id,
-        name: part.name,
-        input: parseToolArgsObject(part.argsJson)
-      }
-    case 'tool_result': {
-      const blocks: Record<string, unknown>[] = part.text ? [{ type: 'text', text: part.text }] : []
-      for (const img of part.images ?? []) {
-        const encoded = encodePartToAnthropicBlock(img)
-        if (encoded) {
-          blocks.push(encoded)
-        }
-      }
-      return {
-        type: 'tool_result',
-        tool_use_id: part.callId,
-        content: blocks.length === 0 ? '' : blocks.length === 1 && part.text ? part.text : blocks,
-        ...(part.isError ? { is_error: true } : {})
-      }
-    }
+    ...(thinkingBudgetTokens !== undefined ? { thinkingBudgetTokens } : {}),
+    ...(reasoningEffort ? { reasoningEffort } : {}),
+    ...(responseFormat ? { responseFormat } : {})
   }
 }
 
@@ -235,6 +133,7 @@ export function encodeIrToAnthropicRequest(
   ir: ModelFabricIrRequest,
   targetModel: string
 ): Record<string, unknown> {
+  assertStatelessCrossProtocol(ir)
   const messages: Record<string, unknown>[] = []
   for (const msg of normalizeIrTurnPairs(ir.messages)) {
     const blocks = msg.parts
@@ -252,9 +151,10 @@ export function encodeIrToAnthropicRequest(
   }
 
   let maxTokens = ir.maxTokens && ir.maxTokens > 0 ? ir.maxTokens : 8192
+  const requestedBudget = ir.thinkingBudgetTokens ?? effortToThinkingBudget(ir.reasoningEffort)
   let thinkingBudget: number | undefined
-  if (ir.thinkingBudgetTokens !== undefined) {
-    const desired = Math.max(MIN_ANTHROPIC_THINKING_BUDGET, ir.thinkingBudgetTokens)
+  if (requestedBudget !== undefined) {
+    const desired = Math.max(MIN_ANTHROPIC_THINKING_BUDGET, requestedBudget)
     if (ir.maxTokens === undefined || ir.maxTokens <= 0) {
       maxTokens = Math.max(8192, desired + 4096)
       thinkingBudget = desired
@@ -272,18 +172,24 @@ export function encodeIrToAnthropicRequest(
   if (ir.system.length > 0) {
     out.system = ir.system.join('\n\n')
   }
-  if (ir.tools.length > 0) {
-    out.tools = ir.tools.map((tool) => ({
+  const fnTools = ir.tools
+    .filter((tool) => tool.kind !== 'builtin')
+    .map((tool) => ({
       name: tool.name,
       ...(tool.description ? { description: tool.description } : {}),
-      input_schema: tool.inputSchema
+      input_schema: wrapCustomToolSchema(tool)
     }))
+  if (fnTools.length > 0) {
+    out.tools = fnTools
   }
-  if (ir.toolChoice) {
+  const choice = filterToolChoiceForNames(ir.toolChoice, new Set(fnTools.map((tool) => tool.name)))
+  if (choice) {
     out.tool_choice =
-      ir.toolChoice.kind === 'tool'
-        ? { type: 'tool', name: ir.toolChoice.name }
-        : { type: ir.toolChoice.kind }
+      choice.kind === 'tool'
+        ? { type: 'tool', name: choice.name }
+        : choice.kind === 'allowed_tools'
+          ? { type: choice.mode }
+          : { type: choice.kind }
   }
   if (ir.temperature !== undefined && (thinkingBudget === undefined || ir.temperature === 1)) {
     out.temperature = ir.temperature
@@ -296,6 +202,9 @@ export function encodeIrToAnthropicRequest(
   }
   if (thinkingBudget !== undefined) {
     out.thinking = { type: 'enabled', budget_tokens: thinkingBudget }
+  }
+  if (ir.responseFormat?.kind === 'json_schema') {
+    out.output_config = { format: { type: 'json_schema', schema: ir.responseFormat.schema } }
   }
   return out
 }

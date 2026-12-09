@@ -1,6 +1,6 @@
 // Model-first two-axis selector: pick a custom BYOK / Local Magpie model first, optionally tune Execution Harness.
 import React, { useId, useMemo, useState } from 'react'
-import { AlertTriangle, ChevronDown, ChevronRight, Cpu, Layers } from 'lucide-react'
+import { AlertTriangle, Layers } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -18,21 +18,26 @@ import {
 import {
   DESTRUCTIVE_TEXT_CLASS,
   modelFabricProtocolLabel,
+  modelFabricRouteStrategyLabel,
   modelFabricTargetKey,
   providerNeedsApiKey
 } from '@/components/settings/bots/ztc-shared/pelago-model-fabric-labels'
 import type { ZtcSharedRuntimeTarget } from '@/components/settings/bots/ztc-shared/ztc-shared-bot-client'
 import { useTranslate } from '@/i18n/use-translate'
-import { getAgentLabel } from '@/lib/agent-catalog/agent-catalog'
 import { cn } from '@/lib/class-names'
 import { BOT_AGENTS, type BotAgent } from '../../../../shared/bot-types'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import {
-  getHarnessByokCapability,
   isHarnessCompatibleWithProtocol,
   pickDefaultHarnessForProtocol
 } from '../../../../shared/model-fabric/model-fabric-harness-capabilities'
-import type { ModelFabricSelection } from '../../../../shared/model-fabric/model-fabric-schemas'
+import {
+  PELAGO_ROUTE_GROUP_PROVIDER_ID,
+  isRouteGroupSelection,
+  type ModelFabricProtocol,
+  type ModelFabricSelection
+} from '../../../../shared/model-fabric/model-fabric-schemas'
+import { PelagoBotHarnessSelector } from './PelagoBotHarnessSelector'
 import { useModelFabricProviders } from './use-model-fabric-providers'
 
 const NATIVE_VALUE = '__native__'
@@ -86,55 +91,90 @@ function PickerBody({
 }): React.JSX.Element | null {
   const t = useTranslate()
   const selectId = useId()
-  const { providers, loading, unsupported } = useModelFabricProviders({ hostId, target })
+  const { providers, routeGroups, loading, unsupported } = useModelFabricProviders({
+    hostId,
+    target
+  })
   const [harnessOpen, setHarnessOpen] = useState(false)
   const [manualProviderId, setManualProviderId] = useState<string | null>(null)
   const [manualModelId, setManualModelId] = useState('')
 
   const enabledProviders = useMemo(() => providers.filter((p) => p.enabled), [providers])
+  const enabledGroups = useMemo(
+    () => routeGroups.filter((g) => g.enabled && g.targets.length > 0),
+    [routeGroups]
+  )
   const installedSet = useMemo(
     () => (installedAgents && installedAgents.length > 0 ? new Set(installedAgents) : undefined),
     [installedAgents]
   )
+  const isGroup = Boolean(value && isRouteGroupSelection(value))
+  const activeGroup = useMemo(
+    () => (isGroup && value ? (routeGroups.find((g) => g.id === value.modelId) ?? null) : null),
+    [isGroup, routeGroups, value]
+  )
   const activeProvider = useMemo(
-    () => (value ? (providers.find((p) => p.id === value.providerId) ?? null) : null),
-    [providers, value]
+    () => (!isGroup && value ? (providers.find((p) => p.id === value.providerId) ?? null) : null),
+    [isGroup, providers, value]
   )
 
-  if (unsupported || (!loading && providers.length === 0 && !value)) {
-    return null
-  }
-  if (loading && providers.length === 0 && !value) {
+  if (unsupported || (enabledProviders.length === 0 && enabledGroups.length === 0 && !value)) {
     return null
   }
 
+  const matchedGroup = isGroup && activeGroup?.enabled ? activeGroup : undefined
   const matchedModel =
-    value && activeProvider?.enabled
+    !isGroup && value && activeProvider?.enabled
       ? activeProvider.models.find((m) => m.id.toLowerCase() === value.modelId.toLowerCase())
       : undefined
-  const knownSelected = matchedModel !== undefined
+  const knownSelected = isGroup ? matchedGroup !== undefined : matchedModel !== undefined
   const selectValue = value
     ? encodeSelection(value.providerId, matchedModel?.id ?? value.modelId)
     : NATIVE_VALUE
 
-  const currentCompatible = activeProvider
-    ? isHarnessCompatibleWithProtocol(agent, activeProvider.protocol)
-    : true
-  const missingKey = activeProvider ? providerNeedsApiKey(activeProvider) : false
-  const providerMissing = Boolean(!loading && value && !activeProvider)
-  const providerDisabled = Boolean(!loading && activeProvider && !activeProvider.enabled)
+  const resolveGroupProtocol = (groupId: string): ModelFabricProtocol => {
+    const grp = routeGroups.find((g) => g.id === groupId)
+    const firstProvider = grp?.targets
+      .map((item) => providers.find((p) => p.id === item.providerId && p.enabled))
+      .find((p) => p !== undefined)
+    return firstProvider?.protocol ?? 'openai-chat'
+  }
+  const activeProtocol: ModelFabricProtocol | null = isGroup
+    ? activeGroup
+      ? resolveGroupProtocol(activeGroup.id)
+      : null
+    : (activeProvider?.protocol ?? null)
+  const groupHasReadyTarget = activeGroup
+    ? activeGroup.targets.some((item) => {
+        const p = providers.find((candidate) => candidate.id === item.providerId)
+        return p !== undefined && p.enabled && !providerNeedsApiKey(p)
+      })
+    : false
+  const missingKey = isGroup
+    ? Boolean(activeGroup?.enabled && !groupHasReadyTarget)
+    : activeProvider
+      ? providerNeedsApiKey(activeProvider)
+      : false
+  const providerMissing = Boolean(!loading && value && (isGroup ? !activeGroup : !activeProvider))
+  const providerDisabled = Boolean(
+    !loading &&
+    (isGroup ? activeGroup && !activeGroup.enabled : activeProvider && !activeProvider.enabled)
+  )
 
-  const pickBestAgent = (providerId: string): BotAgent => {
-    const provider = providers.find((p) => p.id === providerId)
-    if (!provider) {
+  const pickBestAgent = (providerId: string, modelId?: string): BotAgent => {
+    const proto =
+      providerId === PELAGO_ROUTE_GROUP_PROVIDER_ID
+        ? resolveGroupProtocol(modelId ?? '')
+        : providers.find((p) => p.id === providerId)?.protocol
+    if (!proto) {
       return agent
     }
-    if (isHarnessCompatibleWithProtocol(agent, provider.protocol)) {
+    if (isHarnessCompatibleWithProtocol(agent, proto)) {
       return agent
     }
     return (
-      pickDefaultHarnessForProtocol(provider.protocol, installedSet) ??
-      pickDefaultHarnessForProtocol(provider.protocol) ??
+      pickDefaultHarnessForProtocol(proto, installedSet) ??
+      pickDefaultHarnessForProtocol(proto) ??
       agent
     )
   }
@@ -153,7 +193,7 @@ function PickerBody({
     }
     setManualProviderId(null)
     onChange({
-      agent: pickBestAgent(decoded.providerId),
+      agent: pickBestAgent(decoded.providerId, decoded.modelId),
       modelFabric: { providerId: decoded.providerId, modelId: decoded.modelId }
     })
   }
@@ -194,7 +234,9 @@ function PickerBody({
         {value ? (
           <Badge variant="secondary">
             <span className="max-w-44 truncate font-mono text-3xs">
-              {activeProvider?.label ?? value.providerId} / {value.modelId}
+              {isGroup
+                ? `${t('pelago.modelFabric.groups.badgePrefix', 'Group')} / ${activeGroup?.label ?? value.modelId}`
+                : `${activeProvider?.label ?? value.providerId} / ${value.modelId}`}
             </span>
           </Badge>
         ) : (
@@ -217,8 +259,30 @@ function PickerBody({
             </SelectItem>
             {value && !knownSelected ? (
               <SelectItem value={encodeSelection(value.providerId, value.modelId)}>
-                {`${activeProvider?.label ?? value.providerId} / ${value.modelId}`}
+                {isGroup
+                  ? `${t('pelago.modelFabric.groups.badgePrefix', 'Group')} / ${activeGroup?.label ?? value.modelId}`
+                  : `${activeProvider?.label ?? value.providerId} / ${value.modelId}`}
               </SelectItem>
+            ) : null}
+            {enabledGroups.length > 0 ? (
+              <>
+                <SelectSeparator />
+                <SelectGroup>
+                  <SelectLabel>
+                    <span className="text-3xs">
+                      {t('pelago.modelFabric.groups.pickerHeading', 'Route Groups')}
+                    </span>
+                  </SelectLabel>
+                  {enabledGroups.map((group) => (
+                    <SelectItem
+                      key={group.id}
+                      value={encodeSelection(PELAGO_ROUTE_GROUP_PROVIDER_ID, group.id)}
+                    >
+                      {`${group.label} · ${modelFabricRouteStrategyLabel(t, group.strategy)}`}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              </>
             ) : null}
             {enabledProviders.map((provider) => {
               const groups = provider.models.filter((m) => m.isRouteGroup)
@@ -256,7 +320,7 @@ function PickerBody({
         </Select>
       </div>
 
-      {manualProviderId ? (
+      {manualProviderId && enabledProviders.some((p) => p.id === manualProviderId) ? (
         <div className="flex flex-wrap items-center gap-1.5">
           <Input
             variant="code"
@@ -284,7 +348,7 @@ function PickerBody({
             disabled={disabled || !manualModelId.trim()}
             onClick={handleApplyManual}
           >
-            {t('pelago.modelFabric.models.applyPrice', 'Apply')}
+            {t('pelago.modelFabric.picker.applyCustomModelBtn', 'Apply')}
           </Button>
           <Button type="button" size="xs" variant="ghost" onClick={() => setManualProviderId(null)}>
             {t('pelago.common.cancel', 'Cancel')}
@@ -317,77 +381,16 @@ function PickerBody({
         </div>
       ) : null}
 
-      {value && activeProvider ? (
-        <div className="space-y-1.5 border-t border-border/60 pt-1.5">
-          <button
-            type="button"
-            aria-expanded={harnessOpen}
-            onClick={() => setHarnessOpen((prev) => !prev)}
-            className="flex w-full items-center justify-between gap-2 rounded-sm text-left text-3xs font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <span className="flex min-w-0 items-center gap-1">
-              {harnessOpen ? (
-                <ChevronDown className="size-3 shrink-0" aria-hidden />
-              ) : (
-                <ChevronRight className="size-3 shrink-0" aria-hidden />
-              )}
-              <Cpu className="size-3 shrink-0" aria-hidden />
-              <span className="truncate">
-                {t('pelago.modelFabric.picker.harnessTitle', 'Execution Harness')}
-              </span>
-            </span>
-            <span
-              className={cn(
-                'shrink-0',
-                currentCompatible ? 'text-foreground' : DESTRUCTIVE_TEXT_CLASS
-              )}
-            >
-              {getAgentLabel(agent)}
-              {!currentCompatible
-                ? ` · ${t('pelago.modelFabric.picker.incompatibleShort', 'incompatible')}`
-                : ''}
-            </span>
-          </button>
-          {!currentCompatible ? (
-            <p role="alert" className={cn('text-3xs', DESTRUCTIVE_TEXT_CLASS)}>
-              {t(
-                'pelago.modelFabric.picker.v011Note',
-                'This harness cannot bridge "{{proto}}" in v0.1.0 (full 4-dialect cross-protocol translation arrives in v0.1.1). Choose a compatible harness below.',
-                { proto: modelFabricProtocolLabel(t, activeProvider.protocol) }
-              )}
-            </p>
-          ) : null}
-          {harnessOpen ? (
-            <div className="flex flex-wrap gap-1 pt-0.5">
-              {harnessCandidates.map((candidate) => {
-                const cap = getHarnessByokCapability(candidate)
-                const ok = isHarnessCompatibleWithProtocol(candidate, activeProvider.protocol)
-                const isSelected = candidate === agent
-                const suffix =
-                  cap.byokMode === 'native-only'
-                    ? t('pelago.modelFabric.picker.nativeOnly', 'Native only')
-                    : !ok
-                      ? 'v0.1.1'
-                      : null
-                return (
-                  <Button
-                    key={candidate}
-                    type="button"
-                    size="xs"
-                    variant={isSelected ? 'secondary' : 'outline'}
-                    disabled={Boolean(disabled) || !ok}
-                    onClick={() => onChange({ agent: candidate, modelFabric: value })}
-                  >
-                    <span className="inline-flex items-center gap-1 text-3xs">
-                      <span>{getAgentLabel(candidate)}</span>
-                      {suffix ? <span className="text-muted-foreground">({suffix})</span> : null}
-                    </span>
-                  </Button>
-                )
-              })}
-            </div>
-          ) : null}
-        </div>
+      {value && activeProtocol ? (
+        <PelagoBotHarnessSelector
+          agent={agent}
+          protocol={activeProtocol}
+          candidates={harnessCandidates}
+          open={harnessOpen}
+          disabled={disabled}
+          onToggleOpen={() => setHarnessOpen((prev) => !prev)}
+          onSelect={(candidate) => onChange({ agent: candidate, modelFabric: value })}
+        />
       ) : null}
     </div>
   )

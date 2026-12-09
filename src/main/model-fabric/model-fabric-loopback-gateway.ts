@@ -1,23 +1,40 @@
 // Lazy `127.0.0.1:0` Model Fabric loopback gateway enforcing 4 security locks & session grants.
 import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto'
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
-import type { ModelFabricProtocol } from '../../shared/model-fabric/model-fabric-identifiers'
 import {
-  GatewayBodyTooLargeError,
-  extractGatewayCallerToken,
-  hasSingleExactHostHeader,
+  CacheAffinityCoordinator,
+  type CacheAffinityPersistenceStore
+} from './model-fabric-cache-affinity'
+import {
+  rejectGatewayUpgradeWithLocks,
+  resolveGatewayErrorStyle,
+  sendGatewayCaughtError,
   sendGatewayJsonError,
+  tryBuildSyntheticModelListResponse,
+  validateGatewayHttpLocks
+} from './model-fabric-gateway-errors'
+import {
+  normalizeGatewayPathname,
   sendGatewayJsonOk,
   type ModelFabricSessionGrant,
   type ModelFabricSessionGrantInput,
   type ModelFabricUsageRecord
 } from './model-fabric-gateway-http'
-import { proxyAuthenticatedGatewayRequest } from './model-fabric-gateway-proxy-handler'
-import { hasAnyIrUsage, type ModelFabricIrUsage } from './model-fabric-ir-types'
+import {
+  proxyAuthenticatedGatewayRequest,
+  type ProxyUsageReport
+} from './model-fabric-gateway-proxy-handler'
+import {
+  resolveGatewayGrantPlan,
+  singleProtocolOrNull
+} from './model-fabric-gateway-target-resolution'
+import { hasAnyIrUsage } from './model-fabric-ir-types'
 import { KeyCooldownTracker } from './model-fabric-key-cooldown'
+import { KeyHealthTracker } from './model-fabric-key-health'
 import { createGuardedUpstreamFetch, type UpstreamFetchFn } from './model-fabric-pinned-fetch'
 import type { ModelFabricProviderStore } from './model-fabric-provider-store'
 import { DEFAULT_STREAM_STALL_MS } from './model-fabric-sse-usage'
+import { SessionThoughtSignatureStore } from './model-fabric-stream-ir-types'
 
 export type {
   ModelFabricSessionGrant,
@@ -31,10 +48,14 @@ export class ModelFabricLoopbackGateway {
   private server: Server | null = null
   private port = 0
   private listening: Promise<number> | null = null
+  private listenEpoch = 0
   private closed = false
   private readonly grants = new Map<string, StoredGrant>()
   private readonly inflight = new Map<AbortController, { token: string; botId?: string }>()
   private readonly cooldowns = new KeyCooldownTracker()
+  private readonly health = new KeyHealthTracker()
+  private readonly affinity: CacheAffinityCoordinator
+  private readonly thoughtSignatures = new SessionThoughtSignatureStore()
   private readonly fetchUpstream: UpstreamFetchFn
   private readonly stallMs: number
   private readonly onUsage?: (record: ModelFabricUsageRecord) => void | Promise<void>
@@ -44,11 +65,13 @@ export class ModelFabricLoopbackGateway {
     options: {
       fetchUpstream?: UpstreamFetchFn
       stallMs?: number
+      affinityStore?: CacheAffinityPersistenceStore | null
       onUsage?: (record: ModelFabricUsageRecord) => void | Promise<void>
     } = {}
   ) {
     this.fetchUpstream = options.fetchUpstream ?? createGuardedUpstreamFetch()
     this.stallMs = options.stallMs ?? DEFAULT_STREAM_STALL_MS
+    this.affinity = new CacheAffinityCoordinator(options.affinityStore ?? null)
     this.onUsage = options.onUsage
   }
 
@@ -57,15 +80,32 @@ export class ModelFabricLoopbackGateway {
   }
 
   inUseCounts(): { activeGrants: number; byProvider: Record<string, number> } {
-    const byProvider = Object.create(null) as Record<string, number>
+    const counts = new Map<string, number>()
     for (const grant of this.grants.values()) {
-      byProvider[grant.providerId] = (byProvider[grant.providerId] ?? 0) + 1
+      counts.set(grant.providerId, (counts.get(grant.providerId) ?? 0) + 1)
     }
-    return { activeGrants: this.grants.size, byProvider: { ...byProvider } }
+    return { activeGrants: this.grants.size, byProvider: Object.fromEntries(counts) }
   }
 
   clearProviderCooldowns(providerId: string): void {
     this.cooldowns.clearProvider(providerId)
+    this.health.clearProvider(providerId)
+  }
+
+  invalidateProviderAffinity(providerId: string): void {
+    this.affinity.invalidateProvider(providerId)
+  }
+
+  invalidateKeyAffinity(providerId: string, keyId: string): void {
+    this.affinity.invalidateKey(providerId, keyId)
+  }
+
+  invalidateRouteGroupAffinity(groupId: string): void {
+    this.affinity.invalidateScopeId(`group:${groupId}`)
+  }
+
+  flushAffinity(): void {
+    this.affinity.flush()
   }
 
   /** Lazily binds `127.0.0.1:0` on first grant and returns an isolated ephemeral session token. */
@@ -95,6 +135,7 @@ export class ModelFabricLoopbackGateway {
 
   revokeSession(token: string): void {
     this.grants.delete(token)
+    this.thoughtSignatures.deleteSession(token)
     this.abortWhere((meta) => meta.token === token, 'Model Fabric session revoked.')
   }
 
@@ -102,6 +143,7 @@ export class ModelFabricLoopbackGateway {
     for (const [token, grant] of this.grants) {
       if (grant.botId === botId) {
         this.grants.delete(token)
+        this.thoughtSignatures.deleteSession(token)
       }
     }
     this.abortWhere((meta) => meta.botId === botId, 'Bot revoked from Model Fabric.')
@@ -109,9 +151,12 @@ export class ModelFabricLoopbackGateway {
 
   close(): void {
     this.closed = true
+    this.listenEpoch += 1
+    this.affinity.flush()
     this.abortWhere(() => true, 'Model Fabric gateway closed.')
     this.inflight.clear()
     this.grants.clear()
+    this.thoughtSignatures.clear()
     this.server?.closeAllConnections()
     this.server?.close()
     this.server = null
@@ -119,17 +164,29 @@ export class ModelFabricLoopbackGateway {
     this.listening = null
   }
 
+  private clearPendingListen(epoch: number): void {
+    if (this.listenEpoch === epoch) {
+      this.listening = null
+    }
+  }
+
   private listen(): Promise<number> {
-    this.listening ??= new Promise<number>((resolve, reject) => {
-      const server = createServer((req, res) => {
-        void this.handleRequest(req, res)
+    if (this.listening) {
+      return this.listening
+    }
+    const epoch = ++this.listenEpoch
+    this.listening = new Promise<number>((resolve, reject) => {
+      const server = createServer((req, res) => void this.handleRequest(req, res))
+      server.on('upgrade', (req, socket) => {
+        socket.on('error', () => socket.destroy())
+        rejectGatewayUpgradeWithLocks(req, socket, this.port, (t) => this.authenticate(t) !== null)
       })
       server.requestTimeout = 0
       server.headersTimeout = 10_000
       let bound = false
       server.on('error', (error) => {
         if (!bound) {
-          this.listening = null
+          this.clearPendingListen(epoch)
           reject(error)
         } else {
           console.warn('[model-fabric] loopback gateway server error:', error.message)
@@ -137,10 +194,10 @@ export class ModelFabricLoopbackGateway {
       })
       server.listen(0, '127.0.0.1', () => {
         bound = true
-        if (this.closed) {
+        if (this.closed || this.listenEpoch !== epoch) {
           server.closeAllConnections()
           server.close()
-          this.listening = null
+          this.clearPendingListen(epoch)
           reject(new Error('Model Fabric gateway closed during startup.'))
           return
         }
@@ -171,68 +228,42 @@ export class ModelFabricLoopbackGateway {
     return matched
   }
 
-  private emitUsage(
-    grant: StoredGrant,
-    protocol: ModelFabricProtocol,
-    usage: ModelFabricIrUsage | null
-  ): void {
-    if (!this.onUsage || !usage || !hasAnyIrUsage(usage)) {
+  private emitUsage(grant: StoredGrant, report: ProxyUsageReport): void {
+    if (!this.onUsage || !report.usage || !hasAnyIrUsage(report.usage)) {
       return
     }
-    const { sessionId, botId, agent, providerId, modelId, tier, routingSource } = grant
-    void Promise.resolve(
-      this.onUsage({
-        requestId: `fabric:${randomUUID()}`,
-        sessionId,
-        botId,
-        agent,
-        providerId,
-        modelId,
-        protocol,
-        tier,
-        routingSource: routingSource ?? 'model-fabric',
-        usage
-      })
-    ).catch(() => undefined)
+    const rec: ModelFabricUsageRecord = {
+      requestId: `fabric:${randomUUID()}`,
+      sessionId: grant.sessionId,
+      botId: grant.botId,
+      agent: grant.agent,
+      providerId: report.providerId,
+      modelId: report.modelId,
+      protocol: report.protocol,
+      tier: grant.tier,
+      routingSource: grant.routingSource ?? 'model-fabric',
+      usage: report.usage,
+      ...(report.cacheSignal ? { cacheSignal: report.cacheSignal } : {})
+    }
+    void Promise.resolve(this.onUsage(rec)).catch(() => undefined)
   }
 
   private async handleRequest(req: IncomingMessage, res: ServerResponse): Promise<void> {
-    const rawUrl = req.url ?? '/'
-    const isAnthropicPath = rawUrl.startsWith('/v1/messages')
-    // Lock 2: reject ANY request with an Origin header (blocks cross-site POSTs & `Origin: null`).
-    if ('origin' in req.headers) {
-      sendGatewayJsonError(res, 403, 'Browser Origin requests are forbidden.', isAnthropicPath)
+    const errStyle = resolveGatewayErrorStyle(req.url ?? '/')
+    const locked = validateGatewayHttpLocks(req, res, this.port, errStyle, (t) =>
+      this.authenticate(t)
+    )
+    if (!locked) {
       return
     }
-    // Lock 3: reject missing, mismatched, or duplicate Host headers (blocks DNS rebinding & *.localhost).
-    if (this.port <= 0 || !hasSingleExactHostHeader(req, `127.0.0.1:${this.port}`)) {
-      sendGatewayJsonError(res, 403, 'Invalid Host header for loopback gateway.', isAnthropicPath)
-      return
-    }
-    let parsedUrl: URL
-    try {
-      parsedUrl = new URL(rawUrl, `http://127.0.0.1:${this.port}`)
-    } catch {
-      sendGatewayJsonError(res, 400, 'Malformed request URL.', isAnthropicPath)
-      return
-    }
-    // Lock 4: constant-time ephemeral session token authentication.
-    const auth = this.authenticate(extractGatewayCallerToken(req, parsedUrl))
-    if (!auth) {
-      sendGatewayJsonError(res, 401, 'Missing or invalid session token.', isAnthropicPath)
-      return
-    }
+    const { parsedUrl, auth } = locked
     const { token, grant } = auth
     const method = (req.method ?? 'GET').toUpperCase()
-    if (method === 'GET' && parsedUrl.pathname === '/v1/models') {
-      sendGatewayJsonOk(res, {
-        object: 'list',
-        data: [{ id: grant.modelId, object: 'model', owned_by: grant.providerId }]
-      })
-      return
+    const cleanPath = normalizeGatewayPathname(parsedUrl.pathname)
+    if (method === 'GET' && cleanPath === '/v1/models') {
+      return sendGatewayJsonOk(res, tryBuildSyntheticModelListResponse(method, cleanPath, grant))
     }
 
-    // Register abort tracking immediately before async store reads so revocation closes TOCTOU gaps.
     const controller = new AbortController()
     this.inflight.set(controller, { token, botId: grant.botId })
     res.once('close', () => {
@@ -240,61 +271,49 @@ export class ModelFabricLoopbackGateway {
         controller.abort(new Error('Client disconnected.'))
       }
     })
+    let activeSecrets: string[] = []
     try {
-      const isRevoked = () => this.closed || controller.signal.aborted || !this.grants.has(token)
-      const provider = await this.store.getProvider(grant.providerId)
-      if (isRevoked()) {
-        return sendGatewayJsonError(res, 401, 'Session token revoked.', isAnthropicPath)
+      const plan = await resolveGatewayGrantPlan(this.store, grant)
+      if (this.closed || controller.signal.aborted || !this.grants.has(token)) {
+        return sendGatewayJsonError(res, 401, 'Session token revoked.', errStyle)
       }
-      if (!provider || !provider.enabled) {
-        return sendGatewayJsonError(
-          res,
-          503,
-          `Provider "${grant.providerId}" is disabled.`,
-          isAnthropicPath
-        )
+      if (plan.kind === 'error') {
+        return sendGatewayJsonError(res, plan.status, plan.message, errStyle)
       }
-      const keys = await this.store.resolveActiveKeySecrets(provider.id)
-      if (isRevoked()) {
-        return sendGatewayJsonError(res, 401, 'Session token revoked.', isAnthropicPath)
+      activeSecrets = plan.allSecrets
+      if (singleProtocolOrNull(plan) !== 'gemini') {
+        const synthetic = tryBuildSyntheticModelListResponse(method, parsedUrl.pathname, grant)
+        if (synthetic !== null) {
+          return sendGatewayJsonOk(res, synthetic)
+        }
       }
-      if (provider.authHeaderMode !== 'none' && keys.length === 0) {
-        return sendGatewayJsonError(
-          res,
-          503,
-          `Provider "${provider.label}" has no active API keys.`,
-          isAnthropicPath
-        )
-      }
-
       await proxyAuthenticatedGatewayRequest({
         req,
         res,
         method,
         parsedUrl,
-        isAnthropicPath,
-        provider,
-        keys,
-        targetModel: grant.modelId,
+        sessionId: grant.sessionId,
+        plan,
         signal: controller.signal,
         stallMs: this.stallMs,
         cooldowns: this.cooldowns,
+        health: this.health,
+        affinity: this.affinity,
         fetchUpstream: this.fetchUpstream,
         store: this.store,
-        onUsage: (usage) => this.emitUsage(grant, provider.protocol, usage)
+        resolveThoughtSignature: (callId) => this.thoughtSignatures.get(token, callId),
+        saveThoughtSignature: (callId, sig) => {
+          if (!this.closed && this.grants.has(token)) {
+            this.thoughtSignatures.set(token, callId, sig)
+          }
+        },
+        onUsage: (report) => this.emitUsage(grant, report)
       })
     } catch (error) {
-      if (error instanceof GatewayBodyTooLargeError) {
-        sendGatewayJsonError(res, 413, error.message, isAnthropicPath, true)
-      } else if (!res.headersSent) {
-        sendGatewayJsonError(
-          res,
-          502,
-          error instanceof Error ? error.message : 'Model Fabric gateway error.',
-          isAnthropicPath
-        )
-      } else if (!res.writableEnded) {
-        res.destroy()
+      if ((this.closed || !this.grants.has(token)) && !res.headersSent) {
+        sendGatewayJsonError(res, 401, 'Session token revoked.', errStyle)
+      } else {
+        sendGatewayCaughtError(res, error, errStyle, activeSecrets)
       }
     } finally {
       this.inflight.delete(controller)

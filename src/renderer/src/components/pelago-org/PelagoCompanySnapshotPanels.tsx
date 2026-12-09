@@ -179,6 +179,16 @@ export function PelagoSnapshotImportPreviewPanel({
             </span>
           </Badge>
         ) : null}
+        {diff.modelFabricRouteGroupsToAdd > 0 || diff.modelFabricRouteGroupsToUpdate > 0 ? (
+          <Badge variant="outline">
+            <span className="tabular-nums">
+              {t('pelago.snapshot.diffRouteGroups', 'Route groups: +{{add}} / ~{{update}}', {
+                add: diff.modelFabricRouteGroupsToAdd,
+                update: diff.modelFabricRouteGroupsToUpdate
+              })}
+            </span>
+          </Badge>
+        ) : null}
       </div>
 
       {diff.modelFabricProvidersMissingKeys > 0 ? (
@@ -223,7 +233,10 @@ export function PelagoSnapshotImportPreviewPanel({
       ) : null}
 
       {secretFindings.length > 0 ? (
-        <div className="flex items-center gap-1.5 text-3xs text-[color-mix(in_srgb,var(--destructive)_82%,var(--foreground))]">
+        <div
+          role="alert"
+          className="flex items-center gap-1.5 text-3xs text-[color-mix(in_srgb,var(--destructive)_82%,var(--foreground))]"
+        >
           <AlertTriangle className="size-3.5 shrink-0" aria-hidden />
           <span>
             {t(

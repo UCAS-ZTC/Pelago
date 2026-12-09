@@ -26,6 +26,8 @@ export type PelagoSnapshotDiffSummary = {
   modelFabricProvidersToAdd: number
   modelFabricProvidersToUpdate: number
   modelFabricProvidersMissingKeys: number
+  modelFabricRouteGroupsToAdd: number
+  modelFabricRouteGroupsToUpdate: number
   modelFabricUnsupported: boolean
 }
 
@@ -70,6 +72,7 @@ export function computePelagoSnapshotDiff(
     supportsModelFabric?: boolean
     liveProviderIds?: ReadonlySet<string>
     liveProviderIdsWithKeys?: ReadonlySet<string>
+    liveRouteGroupIds?: ReadonlySet<string>
   },
   mode: PelagoSnapshotImportMode,
   includeShellRules = false
@@ -155,10 +158,15 @@ export function computePelagoSnapshotDiff(
       : incoming.companyModelPolicy !== null && !live.hasCompanyPolicy)
 
   const incomingProviders = incoming.modelFabricProviders ?? []
-  const modelFabricUnsupported = live.supportsModelFabric === false && incomingProviders.length > 0
+  const incomingGroups = incoming.modelFabricRouteGroups ?? []
+  const modelFabricUnsupported =
+    live.supportsModelFabric === false &&
+    (incomingProviders.length > 0 || incomingGroups.length > 0)
   let modelFabricProvidersToAdd = 0
   let modelFabricProvidersToUpdate = 0
   let modelFabricProvidersMissingKeys = 0
+  let modelFabricRouteGroupsToAdd = 0
+  let modelFabricRouteGroupsToUpdate = 0
   if (!modelFabricUnsupported) {
     for (const provider of incomingProviders) {
       const exists = live.liveProviderIds?.has(provider.id) ?? false
@@ -171,6 +179,21 @@ export function computePelagoSnapshotDiff(
       const hasKey = live.liveProviderIdsWithKeys?.has(provider.id) ?? false
       if (willApply && provider.enabled && provider.authHeaderMode !== 'none' && !hasKey) {
         modelFabricProvidersMissingKeys += 1
+      }
+    }
+    const knownProviderIds =
+      live.liveProviderIds !== undefined
+        ? new Set([...live.liveProviderIds, ...incomingProviders.map((p) => p.id)])
+        : null
+    for (const group of incomingGroups) {
+      if (knownProviderIds && !group.targets.some((t) => knownProviderIds.has(t.providerId))) {
+        continue
+      }
+      const exists = live.liveRouteGroupIds?.has(group.id) ?? false
+      if (!exists) {
+        modelFabricRouteGroupsToAdd += 1
+      } else if (mode === 'replace') {
+        modelFabricRouteGroupsToUpdate += 1
       }
     }
   }
@@ -198,6 +221,8 @@ export function computePelagoSnapshotDiff(
     modelFabricProvidersToAdd,
     modelFabricProvidersToUpdate,
     modelFabricProvidersMissingKeys,
+    modelFabricRouteGroupsToAdd,
+    modelFabricRouteGroupsToUpdate,
     modelFabricUnsupported
   }
 }

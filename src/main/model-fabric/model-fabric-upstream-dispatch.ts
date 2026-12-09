@@ -1,4 +1,4 @@
-// Pre-first-byte multi-key failover and Anthropic 401 dual-auth header auto-learning dispatcher.
+// Pre-first-byte multi-key failover, rate-limit header ingestion, and strategy-aware dispatching.
 import type {
   ModelFabricLearnedAuthMode,
   ModelFabricProvider
@@ -9,13 +9,11 @@ import {
   isBothAuthRefused,
   mergeUpstreamHeaders
 } from './model-fabric-auth-headers'
-import {
-  isFailoverStatusCode,
-  parseRetryAfterMs,
-  type KeyCooldownTracker
-} from './model-fabric-key-cooldown'
+import { isFailoverStatusCode, type KeyCooldownTracker } from './model-fabric-key-cooldown'
+import { waitCancellable, type KeyHealthTracker } from './model-fabric-key-health'
 import type { UpstreamFetchFn } from './model-fabric-pinned-fetch'
 import type { ActiveKeySecret } from './model-fabric-provider-store'
+import { parseOfficialRateLimitHeaders } from './model-fabric-ratelimit-headers'
 
 const MAX_ERROR_SNIFF_BYTES = 64 * 1024
 
@@ -63,7 +61,71 @@ export type DispatchResult = {
   attempts: number
 }
 
-/** Dispatches an upstream call with `Order` pre-first-byte failover and Anthropic dual-auth learning. */
+function selectCandidates(params: {
+  provider: ModelFabricProvider
+  keys: readonly ActiveKeySecret[]
+  cooldowns: KeyCooldownTracker
+  health?: KeyHealthTracker
+  stickyKeyId?: string | null
+  approxInputTokens?: number
+}): { candidates: (ActiveKeySecret | null)[]; paceWaitMs: number } {
+  const { provider, keys, cooldowns, health, stickyKeyId, approxInputTokens } = params
+  const now = Date.now()
+  if (provider.authHeaderMode === 'none') {
+    if (health && (provider.keyStrategy ?? 'order') === 'pace') {
+      const ordered = health.orderCandidates({
+        scopeId: provider.id,
+        strategy: 'pace',
+        items: [null],
+        idOf: () => ({ providerId: provider.id, keyId: '__keyless__' }),
+        stickyIndex: -1,
+        approxInputTokens,
+        now
+      })
+      return { candidates: ordered.ordered, paceWaitMs: ordered.paceWaitMs }
+    }
+    return { candidates: [null], paceWaitMs: 0 }
+  }
+  const ready: ActiveKeySecret[] = []
+  let soonest: { entry: ActiveKeySecret; remaining: number } | null = null
+  for (const entry of keys) {
+    const remaining = cooldowns.cooldownRemainingMs(provider.id, entry.keyId, now)
+    if (remaining === 0) {
+      ready.push(entry)
+    } else if (!soonest || remaining < soonest.remaining) {
+      soonest = { entry, remaining }
+    }
+  }
+  const safeMax = Number.isFinite(provider.failover.maxAttempts)
+    ? Math.floor(provider.failover.maxAttempts)
+    : 1
+  const limit = Math.max(1, Math.min(safeMax, keys.length))
+  if (ready.length === 0) {
+    return { candidates: soonest ? [soonest.entry] : [], paceWaitMs: 0 }
+  }
+  const stickyIndex = stickyKeyId ? ready.findIndex((k) => k.keyId === stickyKeyId) : -1
+  if (!health) {
+    if (stickyIndex > 0) {
+      const copy = [...ready]
+      const [pinned] = copy.splice(stickyIndex, 1)
+      copy.unshift(pinned!)
+      return { candidates: copy.slice(0, limit), paceWaitMs: 0 }
+    }
+    return { candidates: ready.slice(0, limit), paceWaitMs: 0 }
+  }
+  const ordered = health.orderCandidates({
+    scopeId: provider.id,
+    strategy: provider.keyStrategy ?? 'order',
+    items: ready,
+    idOf: (k) => ({ providerId: provider.id, keyId: k.keyId }),
+    stickyIndex,
+    approxInputTokens,
+    now
+  })
+  return { candidates: ordered.ordered.slice(0, limit), paceWaitMs: ordered.paceWaitMs }
+}
+
+/** Dispatches upstream calls with strategy-ordered keys, header ingestion, and dual-auth learning. */
 export async function dispatchWithKeyFailover(params: {
   provider: ModelFabricProvider
   keys: readonly ActiveKeySecret[]
@@ -75,17 +137,29 @@ export async function dispatchWithKeyFailover(params: {
   anthropicVersion?: string
   anthropicBeta?: string
   cooldowns: KeyCooldownTracker
+  health?: KeyHealthTracker
+  stickyKeyId?: string | null
+  approxInputTokens?: number
+  skipPaceWait?: boolean
   fetchUpstream: UpstreamFetchFn
   onLearnedAuthHeader?: (mode: ModelFabricLearnedAuthMode) => Promise<void> | void
+  onAuthFailureKey?: (keyId: string) => void
 }): Promise<DispatchResult> {
-  const { provider, cooldowns, fetchUpstream } = params
-  const isKeyless = provider.authHeaderMode === 'none'
-  if (!isKeyless && params.keys.length === 0) {
+  const { provider, cooldowns, health, fetchUpstream } = params
+  if (provider.authHeaderMode !== 'none' && params.keys.length === 0) {
     throw new Error(`Provider "${provider.label}" has no active API keys configured.`)
   }
-  const candidates: (ActiveKeySecret | null)[] = isKeyless
-    ? [null]
-    : cooldowns.selectOrderedKeys(provider.id, params.keys, provider.failover.maxAttempts)
+  let selection = selectCandidates(params)
+  if (!params.skipPaceWait && selection.paceWaitMs > 0) {
+    const ok = await waitCancellable(selection.paceWaitMs, params.signal)
+    if (!ok || params.signal?.aborted) {
+      throw params.signal?.reason instanceof Error
+        ? params.signal.reason
+        : new Error('Request aborted during pace backoff.')
+    }
+    selection = selectCandidates(params)
+  }
+  const { candidates } = selection
 
   let lastError: unknown = null
   let learnedAuthHeader: ModelFabricLearnedAuthMode | undefined
@@ -93,8 +167,11 @@ export async function dispatchWithKeyFailover(params: {
 
   for (let i = 0; i < candidates.length; i += 1) {
     const candidate = candidates[i]!
+    const metricKeyId = candidate?.keyId ?? '__keyless__'
     const hasMore = i + 1 < candidates.length
     attempts += 1
+    const startedAt = Date.now()
+    health?.beginInflight(provider.id, metricKeyId, startedAt)
 
     const sendOnce = async (overrideSingleAuth?: ModelFabricLearnedAuthMode) => {
       const auth = buildUpstreamAuthHeaders({
@@ -126,7 +203,6 @@ export async function dispatchWithKeyFailover(params: {
           let chosen: Response | null = null
           for (const single of ONE_AUTH_RETRY_ORDER) {
             const { res: retryRes } = await sendOnce(single)
-            // Only learn when the server definitively authenticated the key (`2xx` or `429`).
             if (retryRes.ok || retryRes.status === 429) {
               await chosen?.body?.cancel().catch(() => undefined)
               chosen = retryRes
@@ -134,7 +210,7 @@ export async function dispatchWithKeyFailover(params: {
               try {
                 await params.onLearnedAuthHeader?.(single)
               } catch {
-                // Persistence errors (e.g. hand-edited file) must never discard a live 200 response.
+                // Persistence errors must never discard a live 200 response.
               }
               break
             }
@@ -157,19 +233,32 @@ export async function dispatchWithKeyFailover(params: {
         }
       }
 
-      if (candidate && isFailoverStatusCode(res.status)) {
-        const retryAfter = parseRetryAfterMs(res.headers.get('retry-after'))
-        cooldowns.markCooldown(
-          provider.id,
-          candidate.keyId,
-          retryAfter ?? provider.failover.cooldownMs
-        )
+      const now = Date.now()
+      const rlSnap = parseOfficialRateLimitHeaders(res.headers, now)
+      if (rlSnap) {
+        health?.recordRateLimit(provider.id, metricKeyId, rlSnap)
+      }
+
+      if (isFailoverStatusCode(res.status)) {
+        const cooldownMs =
+          rlSnap?.retryAfterMs ?? rlSnap?.preemptiveCooldownMs ?? provider.failover.cooldownMs
+        cooldowns.markCooldown(provider.id, metricKeyId, cooldownMs, now)
+        health?.recordFailure(provider.id, metricKeyId, res.status === 429 ? 1.5 : 1, now)
         if (hasMore) {
           await res.body?.cancel().catch(() => undefined)
           continue
         }
-      } else if (candidate && res.ok) {
-        cooldowns.clearKey(provider.id, candidate.keyId)
+      } else if (res.status === 401 || res.status === 403) {
+        cooldowns.markCooldown(provider.id, metricKeyId, provider.failover.cooldownMs, now)
+        health?.recordFailure(provider.id, metricKeyId, 2, now)
+        params.onAuthFailureKey?.(metricKeyId)
+      } else if (res.ok) {
+        health?.recordSuccess(provider.id, metricKeyId, now - startedAt, now)
+        if (rlSnap?.preemptiveCooldownMs !== undefined) {
+          cooldowns.markCooldown(provider.id, metricKeyId, rlSnap.preemptiveCooldownMs, now)
+        } else {
+          cooldowns.clearKey(provider.id, metricKeyId)
+        }
       }
 
       return { response: res, usedKeyId: candidate?.keyId ?? null, learnedAuthHeader, attempts }
@@ -178,12 +267,13 @@ export async function dispatchWithKeyFailover(params: {
         throw error
       }
       lastError = error
-      if (candidate) {
-        cooldowns.markCooldown(provider.id, candidate.keyId, provider.failover.cooldownMs)
-      }
+      cooldowns.markCooldown(provider.id, metricKeyId, provider.failover.cooldownMs)
+      health?.recordFailure(provider.id, metricKeyId, 1.5)
       if (!hasMore) {
         throw error
       }
+    } finally {
+      health?.endInflight(provider.id, metricKeyId)
     }
   }
 

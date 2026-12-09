@@ -14,6 +14,7 @@ import { AGENT_SESSION_RESPONSE_OPTION_ID_MAX_LENGTH as MAX_RESPONSE_OPTION_ID_L
 import { MutationEnvelope } from './structured-agent-session-mutation-envelope'
 import { SOURCE_FIELDS, ResumeWriterAdmission } from './structured-agent-session-resume-params'
 import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { ModelFabricSelectionSchema } from '../../model-fabric/model-fabric-schemas'
 
 export const ProviderHandle = lazyZodSchema(() =>
   z.discriminatedUnion('kind', [
@@ -138,7 +139,8 @@ export const CreateIntentParams = lazyZodSchema(() =>
         .strict()
         .optional(),
       options: AgentSessionOptions.optional(),
-      optionsMode: z.literal('replace-model-selection').optional()
+      optionsMode: z.literal('replace-model-selection').optional(),
+      modelFabric: ModelFabricSelectionSchema.optional()
     })
     .strict()
 )

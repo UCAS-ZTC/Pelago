@@ -27,6 +27,7 @@ import { listZtcEventRules, upsertZtcEventRule } from '@/components/ztc-events/z
 import {
   applySharedMemoryImport,
   importSnapshotModelFabricProviders,
+  importSnapshotModelFabricRouteGroups,
   importSnapshotModelRegistry,
   isLegacySnapshotRpcError,
   pickDefaultsPatch,
@@ -98,7 +99,8 @@ export async function previewPelagoSnapshotImport(
       liveProviderIds: new Set(liveProviders.map((p) => p.id)),
       liveProviderIdsWithKeys: new Set(
         liveProviders.filter((p) => p.keys.some((k) => k.enabled)).map((p) => p.id)
-      )
+      ),
+      liveRouteGroupIds: new Set((modelFabricRes?.routeGroups ?? []).map((g) => g.id))
     },
     mode,
     includeShellRules
@@ -136,6 +138,8 @@ export async function applyPelagoSnapshotImport(params: {
   factsAdded: number
   providersApplied: number
   providersSkippedLegacy: number
+  routeGroupsApplied: number
+  routeGroupsSkippedLegacy: number
 }> {
   const { incoming, target, mode, includeShellRules } = params
   const { orgState, sharedHub, modelCatalog, rulesRes, modelFabricRes } =
@@ -146,6 +150,14 @@ export async function applyPelagoSnapshotImport(params: {
   const providerImport = await importSnapshotModelFabricProviders(
     incoming.modelFabricProviders,
     liveProviderIds,
+    mode,
+    target
+  )
+  const knownProviderIds = new Set([...(liveProviderIds ?? []), ...providerImport.appliedIds])
+  const routeGroupImport = await importSnapshotModelFabricRouteGroups(
+    incoming.modelFabricRouteGroups,
+    modelFabricRes === null ? null : new Set((modelFabricRes.routeGroups ?? []).map((g) => g.id)),
+    knownProviderIds,
     mode,
     target
   )
@@ -289,6 +301,8 @@ export async function applyPelagoSnapshotImport(params: {
     rulesApplied,
     factsAdded,
     providersApplied: providerImport.applied,
-    providersSkippedLegacy: providerImport.skippedLegacy
+    providersSkippedLegacy: providerImport.skippedLegacy,
+    routeGroupsApplied: routeGroupImport.applied,
+    routeGroupsSkippedLegacy: routeGroupImport.skippedLegacy
   }
 }

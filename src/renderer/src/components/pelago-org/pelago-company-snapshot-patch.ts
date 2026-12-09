@@ -4,7 +4,6 @@ import { parseBotMemoryFacts } from '../../../../shared/bot-memory-lines'
 import type {
   PelagoSnapshotDepartment,
   PelagoSnapshotImportMode,
-  PelagoSnapshotModelFabricProvider,
   PelagoSnapshotSharedDefaults
 } from '../../../../shared/ztc-bots/pelago-company-snapshot-schema'
 import type { ZtcSharedBotDefaults } from '../../../../shared/ztc-bots/ztc-shared-defaults-schema'
@@ -16,22 +15,17 @@ import type {
   PelagoModelClassificationOverride,
   PelagoModelPolicy
 } from '../../../../shared/ztc-bots/pelago-model-registry-schema'
-import { upsertModelFabricProvider } from '@/components/settings/bots/ztc-shared/pelago-model-fabric-client'
 import {
   addZtcSharedMemory,
   forgetZtcSharedMemory
 } from '@/components/settings/bots/ztc-shared/ztc-shared-bot-client'
+import { isLegacySnapshotRpcError } from './pelago-company-snapshot-fabric-import'
+export {
+  importSnapshotModelFabricProviders,
+  importSnapshotModelFabricRouteGroups,
+  isLegacySnapshotRpcError
+} from './pelago-company-snapshot-fabric-import'
 import type { PelagoOrgRpcTarget } from './pelago-org-client'
-
-export function isLegacySnapshotRpcError(err: unknown): boolean {
-  if (err && typeof err === 'object' && 'code' in err) {
-    if (err.code === 'method_not_found' || err.code === -32601) {
-      return true
-    }
-  }
-  const msg = err instanceof Error ? err.message : String(err)
-  return /method_not_found|unknown method|not implemented/i.test(msg)
-}
 
 export function readDefinedDefaultKeys(defaults: ZtcSharedBotDefaults): Set<string> {
   const defined = new Set<string>()
@@ -160,60 +154,6 @@ export async function applySharedMemoryImport(
     }
   }
   return factsAdded
-}
-
-/** Imports zero-key Model Fabric provider metadata placeholders, gracefully skipping legacy hosts. */
-export async function importSnapshotModelFabricProviders(
-  providers: readonly PelagoSnapshotModelFabricProvider[] | undefined,
-  liveProviderIds: ReadonlySet<string> | null,
-  mode: PelagoSnapshotImportMode,
-  target: PelagoOrgRpcTarget
-): Promise<{ applied: number; skippedLegacy: number }> {
-  if (!providers || providers.length === 0) {
-    return { applied: 0, skippedLegacy: 0 }
-  }
-  if (liveProviderIds === null) {
-    return { applied: 0, skippedLegacy: providers.length }
-  }
-  let applied = 0
-  let skippedLegacy = 0
-  for (const provider of providers) {
-    if (liveProviderIds.has(provider.id) && mode === 'merge') {
-      continue
-    }
-    const ok = await upsertModelFabricProvider(
-      {
-        id: provider.id,
-        label: provider.label,
-        presetId: provider.presetId,
-        protocol: provider.protocol,
-        baseUrl: provider.baseUrl,
-        authHeaderMode: provider.authHeaderMode,
-        enabled: provider.enabled,
-        models: provider.models,
-        failover: provider.failover,
-        allowPrivateNetwork:
-          mode === 'replace'
-            ? (provider.allowPrivateNetwork ?? false)
-            : provider.allowPrivateNetwork
-      },
-      target
-    ).then(
-      () => true,
-      (err: unknown) => {
-        if (isLegacySnapshotRpcError(err)) {
-          return false
-        }
-        throw err
-      }
-    )
-    if (ok) {
-      applied += 1
-    } else {
-      skippedLegacy += 1
-    }
-  }
-  return { applied, skippedLegacy }
 }
 
 /** Applies snapshot model overrides & company policy, skipping legacy hosts without `pelago.models.*`. */

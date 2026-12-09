@@ -1,18 +1,14 @@
-// Serialized CRUD store for `pelago-model-providers.json` coordinated with the encrypted key vault.
+// Serialized CRUD store for `pelago-model-providers.json` (providers + routeGroups) and encrypted vault.
 import { randomBytes } from 'node:crypto'
 import { join, resolve } from 'node:path'
 import { runKeyedSerializedOperation } from '../../shared/concurrency/keyed-serialized-operations'
 import {
   ModelFabricProvidersFileSchema,
   validateRawApiKey,
-  type ModelFabricLearnedAuthMode,
-  type ModelFabricModelEntry,
-  type ModelFabricProtocol,
   type ModelFabricProvider,
   type ModelFabricProvidersFile,
-  type ModelFabricUpsertProviderInput
+  type ModelFabricRouteGroup
 } from '../../shared/model-fabric/model-fabric-schemas'
-import type { SecretAtRestProtection } from '../../shared/secure-storage/secret-at-rest-protection'
 import { normalizeFileQueueKey, readLastGoodJson, writeLastGoodJson } from './lastgood-json-file'
 import {
   createModelFabricKeyVault,
@@ -30,6 +26,19 @@ import {
   requireProviderIndex,
   validateUniqueModelEntries
 } from './model-fabric-provider-mutations'
+import {
+  buildUpsertedRouteGroupList,
+  pruneDeletedProviderFromRouteGroups,
+  type ActiveKeySecret,
+  type ModelFabricProviderStore,
+  type ProvidersListSnapshot
+} from './model-fabric-route-group-mutations'
+
+export type {
+  ActiveKeySecret,
+  ModelFabricProviderStore,
+  ProvidersListSnapshot
+} from './model-fabric-route-group-mutations'
 
 export const MODEL_FABRIC_PROVIDERS_FILENAME = 'pelago-model-providers.json'
 const OWNER_TAG = 'pelago-model-fabric'
@@ -47,48 +56,6 @@ function assertValidSecret(secret: string): void {
   }
 }
 
-export type ActiveKeySecret = { keyId: string; label: string; secret: string }
-export type ProvidersListSnapshot = {
-  providers: ModelFabricProvider[]
-  recoveredFromBackup: boolean
-  recoveryReason?: string
-}
-
-export type ModelFabricProviderStore = {
-  readonly filePath: string
-  listProviders: () => Promise<ProvidersListSnapshot>
-  getProvider: (providerId: string) => Promise<ModelFabricProvider | null>
-  hasAnyEnabledProvider: () => Promise<boolean>
-  upsertProvider: (input: ModelFabricUpsertProviderInput) => Promise<ModelFabricProvider>
-  deleteProvider: (providerId: string) => Promise<boolean>
-  addProviderKey: (
-    providerId: string,
-    input: { label: string; secret: string; enabled?: boolean }
-  ) => Promise<ModelFabricProvider>
-  updateProviderKey: (
-    providerId: string,
-    keyId: string,
-    patch: { label?: string; secret?: string; enabled?: boolean }
-  ) => Promise<ModelFabricProvider>
-  reorderProviderKeys: (
-    providerId: string,
-    orderedKeyIds: readonly string[]
-  ) => Promise<ModelFabricProvider>
-  removeProviderKey: (providerId: string, keyId: string) => Promise<ModelFabricProvider>
-  recordLearnedAuthHeader: (
-    providerId: string,
-    mode: ModelFabricLearnedAuthMode,
-    expected?: { baseUrl?: string; protocol?: ModelFabricProtocol }
-  ) => Promise<void>
-  replaceProviderModels: (
-    providerId: string,
-    models: readonly ModelFabricModelEntry[],
-    syncedAt?: number
-  ) => Promise<ModelFabricProvider>
-  resolveActiveKeySecrets: (providerId: string) => Promise<ActiveKeySecret[]>
-  protectionStatus: () => Promise<SecretAtRestProtection | null>
-}
-
 export function createModelFabricProviderStore(
   options: { dataDir?: string; vault?: ModelFabricKeyVault } = {}
 ): ModelFabricProviderStore {
@@ -102,22 +69,29 @@ export function createModelFabricProviderStore(
   async function readSnapshot(): Promise<ProvidersListSnapshot> {
     const result = await readLastGoodJson(filePath, validateProvidersFile)
     if (result.status === 'missing') {
-      return { providers: [], recoveredFromBackup: false }
+      return { providers: [], routeGroups: [], recoveredFromBackup: false }
     }
+    const routeGroups = result.value.routeGroups ?? []
     return result.status === 'recovered'
       ? {
           providers: result.value.providers,
+          routeGroups,
           recoveredFromBackup: true,
           recoveryReason: result.reason
         }
-      : { providers: result.value.providers, recoveredFromBackup: false }
+      : { providers: result.value.providers, routeGroups, recoveredFromBackup: false }
   }
 
-  async function writeProviders(providers: ModelFabricProvider[]): Promise<void> {
-    await writeLastGoodJson(filePath, parseProvidersFileList(providers), validateProvidersFile, {
-      ownerTag: OWNER_TAG,
-      protectHandEdits: true
-    })
+  async function writeFileState(
+    providers: ModelFabricProvider[],
+    routeGroups: ModelFabricRouteGroup[]
+  ): Promise<void> {
+    await writeLastGoodJson(
+      filePath,
+      parseProvidersFileList(providers, routeGroups),
+      validateProvidersFile,
+      { ownerTag: OWNER_TAG, protectHandEdits: true }
+    )
   }
 
   function mutateProvider(
@@ -125,12 +99,12 @@ export function createModelFabricProviderStore(
     transform: (current: ModelFabricProvider) => ModelFabricProvider
   ): Promise<ModelFabricProvider> {
     return serialized(async () => {
-      const { providers } = await readSnapshot()
+      const { providers, routeGroups } = await readSnapshot()
       const idx = requireProviderIndex(providers, providerId)
       const updated = transform(providers[idx]!)
       const next = [...providers]
       next[idx] = updated
-      await writeProviders(next)
+      await writeFileState(next, routeGroups)
       return updated
     })
   }
@@ -140,59 +114,76 @@ export function createModelFabricProviderStore(
     listProviders: () => serialized(() => readSnapshot()),
     getProvider: (providerId) =>
       serialized(
-        async () =>
-          (await readSnapshot()).providers.find((entry) => entry.id === providerId) ?? null
+        async () => (await readSnapshot()).providers.find((e) => e.id === providerId) ?? null
+      ),
+    getRouteGroup: (groupId) =>
+      serialized(
+        async () => (await readSnapshot()).routeGroups.find((g) => g.id === groupId) ?? null
       ),
     hasAnyEnabledProvider: () =>
       serialized(async () => (await readSnapshot()).providers.some((entry) => entry.enabled)),
-
     upsertProvider: (input) =>
       serialized(async () => {
-        const { providers } = await readSnapshot()
+        const { providers, routeGroups } = await readSnapshot()
         const { next, record } = buildUpsertedProviderList(providers, input)
-        await writeProviders(next)
+        await writeFileState(next, routeGroups)
         return record
       }),
-
     deleteProvider: (providerId) =>
       serialized(async () => {
-        const { providers } = await readSnapshot()
+        const { providers, routeGroups } = await readSnapshot()
         const next = providers.filter((entry) => entry.id !== providerId)
         if (next.length === providers.length) {
           return false
         }
-        await writeProviders(next)
+        const nextGroups = pruneDeletedProviderFromRouteGroups(routeGroups, providerId)
+        await writeFileState(next, nextGroups)
         try {
           await vault.deleteProviderKeys(providerId)
         } catch (error) {
-          await writeProviders(providers).catch(() => undefined)
+          await writeFileState(providers, routeGroups).catch(() => undefined)
           throw error
         }
         return true
       }),
-
+    upsertRouteGroup: (input) =>
+      serialized(async () => {
+        const { providers, routeGroups } = await readSnapshot()
+        const { next, record } = buildUpsertedRouteGroupList(routeGroups, providers, input)
+        await writeFileState(providers, next)
+        return record
+      }),
+    deleteRouteGroup: (groupId) =>
+      serialized(async () => {
+        const { providers, routeGroups } = await readSnapshot()
+        const next = routeGroups.filter((g) => g.id !== groupId)
+        if (next.length === routeGroups.length) {
+          return false
+        }
+        await writeFileState(providers, next)
+        return true
+      }),
     addProviderKey: (providerId, input) =>
       serialized(async () => {
         assertValidSecret(input.secret)
-        const { providers } = await readSnapshot()
+        const { providers, routeGroups } = await readSnapshot()
         const keyId = `k_${randomBytes(6).toString('hex')}`
         const { next, updated } = buildAddedKeyList(providers, providerId, keyId, input)
         await vault.setKey(providerId, keyId, input.secret)
         try {
-          await writeProviders(next)
+          await writeFileState(next, routeGroups)
           return updated
         } catch (error) {
           await vault.deleteKey(providerId, keyId).catch(() => undefined)
           throw error
         }
       }),
-
     updateProviderKey: (providerId, keyId, patch) =>
       serialized(async () => {
         if (patch.secret !== undefined) {
           assertValidSecret(patch.secret)
         }
-        const { providers } = await readSnapshot()
+        const { providers, routeGroups } = await readSnapshot()
         const { next, updated } = buildUpdatedKeyList(providers, providerId, keyId, patch)
         const previousSecret =
           patch.secret !== undefined ? await vault.getKey(providerId, keyId) : null
@@ -200,7 +191,7 @@ export function createModelFabricProviderStore(
           await vault.setKey(providerId, keyId, patch.secret)
         }
         try {
-          await writeProviders(next)
+          await writeFileState(next, routeGroups)
           return updated
         } catch (error) {
           if (patch.secret !== undefined) {
@@ -213,17 +204,15 @@ export function createModelFabricProviderStore(
           throw error
         }
       }),
-
     reorderProviderKeys: (providerId, orderedKeyIds) =>
       mutateProvider(providerId, (current) => ({
         ...current,
         keys: reorderKeyMetadata(current.keys, orderedKeyIds),
         updatedAt: Date.now()
       })),
-
     removeProviderKey: (providerId, keyId) =>
       serialized(async () => {
-        const { providers } = await readSnapshot()
+        const { providers, routeGroups } = await readSnapshot()
         const idx = requireProviderIndex(providers, providerId)
         const current = providers[idx]!
         const filtered = current.keys.filter((entry) => entry.keyId !== keyId)
@@ -237,19 +226,18 @@ export function createModelFabricProviderStore(
         }
         const next = [...providers]
         next[idx] = updated
-        await writeProviders(next)
+        await writeFileState(next, routeGroups)
         try {
           await vault.deleteKey(providerId, keyId)
         } catch (error) {
-          await writeProviders(providers).catch(() => undefined)
+          await writeFileState(providers, routeGroups).catch(() => undefined)
           throw error
         }
         return updated
       }),
-
     recordLearnedAuthHeader: (providerId, mode, expected) =>
       serialized(async () => {
-        const { providers } = await readSnapshot()
+        const { providers, routeGroups } = await readSnapshot()
         const idx = providers.findIndex((entry) => entry.id === providerId)
         if (idx === -1) {
           return
@@ -265,9 +253,8 @@ export function createModelFabricProviderStore(
         }
         const next = [...providers]
         next[idx] = { ...current, learnedAuthHeader: mode, updatedAt: Date.now() }
-        await writeProviders(next)
+        await writeFileState(next, routeGroups)
       }),
-
     replaceProviderModels: (providerId, models, syncedAt) =>
       mutateProvider(providerId, (current) => ({
         ...current,
@@ -275,7 +262,6 @@ export function createModelFabricProviderStore(
         updatedAt: Date.now(),
         ...(syncedAt !== undefined ? { lastSyncedAt: syncedAt } : {})
       })),
-
     resolveActiveKeySecrets: (providerId) =>
       serialized(async () => {
         const current = (await readSnapshot()).providers.find((entry) => entry.id === providerId)
@@ -294,7 +280,6 @@ export function createModelFabricProviderStore(
         }
         return out
       }),
-
     protectionStatus: () => vault.protection()
   }
 }

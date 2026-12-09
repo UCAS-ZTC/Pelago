@@ -153,16 +153,7 @@ export function useStructuredAgentSessionActiveAgent(
 }
 
 function pendingSwitchKey(pending: AgentSessionPendingProviderSwitchSummary | undefined): string {
-  if (!pending) {
-    return ''
-  }
-  return [
-    pending.agent,
-    pending.model ?? '',
-    pending.effort ?? '',
-    pending.fastMode ?? '',
-    pending.serviceTier ?? ''
-  ].join('\u0000')
+  return pending ? JSON.stringify(pending) : ''
 }
 
 export function useStructuredAgentSessionPendingSwitch(
@@ -179,14 +170,8 @@ export function useStructuredAgentSessionPendingSwitch(
     if (!key) {
       return null
     }
-    const [agent, model, effort, fastMode, serviceTier] = key.split('\u0000')
-    return {
-      agent,
-      ...(model ? { model } : {}),
-      ...(effort ? { effort } : {}),
-      ...(fastMode ? { fastMode } : {}),
-      ...(serviceTier ? { serviceTier } : {})
-    }
+    const parsed: AgentSessionPendingProviderSwitchSummary = JSON.parse(key)
+    return parsed
   }, [key])
 }
 
@@ -199,11 +184,13 @@ function hostExecutionKey(summary: AgentSessionStatusSummary | undefined): strin
     summary.stopping ? 1 : 0,
     structuredAgentSessionOptionStamp(summary),
     summary.agent ?? null,
-    summary.pendingProviderSwitch ?? null
+    summary.pendingProviderSwitch ?? null,
+    summary.modelFabric === undefined ? '__unset__' : summary.modelFabric,
+    summary.model ?? null
   ])
 }
 
-/** One feed subscription per chat covering startup phase, stopping, options, active agent and pending switch. */
+/** One feed subscription per chat covering startup phase, stopping, options, active agent, pending switch and modelFabric. */
 export function useStructuredAgentSessionHostExecution(
   sessionId: string,
   target: RuntimeClientTarget
@@ -212,7 +199,9 @@ export function useStructuredAgentSessionHostExecution(
   stopping: boolean
   optionStamp: string
   agent: string | null
+  model: string | null
   pendingSwitch: AgentSessionPendingProviderSwitchSummary | null
+  modelFabric: AgentSessionStatusSummary['modelFabric']
 } {
   const { feed, subscribe } = useSessionFeed(sessionId, target)
   const key = useSyncExternalStore(
@@ -222,21 +211,33 @@ export function useStructuredAgentSessionHostExecution(
   )
   return useMemo(() => {
     if (!key) {
-      return { phase: null, stopping: false, optionStamp: '', agent: null, pendingSwitch: null }
+      return {
+        phase: null,
+        stopping: false,
+        optionStamp: '',
+        agent: null,
+        model: null,
+        pendingSwitch: null,
+        modelFabric: undefined
+      }
     }
-    const [phaseRaw, stoppingRaw, optionStamp, agentRaw, pendingSwitch]: [
+    const [phaseRaw, stoppingRaw, optionStamp, agentRaw, pendingSwitch, rawFabric, modelRaw]: [
       string | null,
       number,
       string,
       string | null,
-      AgentSessionPendingProviderSwitchSummary | null
+      AgentSessionPendingProviderSwitchSummary | null,
+      AgentSessionStatusSummary['modelFabric'] | '__unset__',
+      string | null
     ] = JSON.parse(key)
     return {
       phase: phaseRaw === 'starting' || phaseRaw === 'ready' ? phaseRaw : null,
       stopping: stoppingRaw === 1,
       optionStamp: optionStamp ?? '',
       agent: agentRaw || null,
-      pendingSwitch: pendingSwitch ?? null
+      model: modelRaw || null,
+      pendingSwitch: pendingSwitch ?? null,
+      modelFabric: rawFabric === '__unset__' ? undefined : rawFabric
     }
   }, [key])
 }

@@ -234,7 +234,8 @@ async function executeQuotaFailover(
     tier: route.decision.tier,
     preservePermissionMode: !route.decision.permissionStepDownRequired,
     resumePooledHandle: true,
-    replaceOptions: true
+    replaceOptions: true,
+    modelFabric: null
   })
   if (!switched.ok) {
     return { switched: false, reason: switched.error }

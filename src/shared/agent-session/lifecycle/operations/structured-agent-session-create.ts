@@ -1,4 +1,5 @@
 import type { StructuredAgentId } from '../provider-handles/agent-session-provider-handle'
+import type { ModelFabricSelectionRef } from '../../../model-fabric/model-fabric-identifiers'
 import type { AgentJournalMessageItem } from '../../journal/agent-session-journal-types'
 import type { AgentSessionMutationEnvelope } from '../../agent-session-wire'
 import type { z } from 'zod'
@@ -31,6 +32,8 @@ export type StructuredAgentSessionCreateParams = {
   firstMessage?: StructuredAgentSessionFirstMessage
   optionsMode?: 'replace-model-selection'
   options?: Readonly<Record<string, string>>
+  /** Sent only to a host advertising `AGENT_SESSION_MODEL_FABRIC_CAPABILITY`. */
+  modelFabric?: ModelFabricSelectionRef
   /** Sent only to a host advertising `AGENT_SESSION_CREATE_TAB_PLACEMENT_RUNTIME_CAPABILITY`. */
   tabPlacement?: { groupId?: string; afterTabId?: string }
 }
@@ -54,12 +57,13 @@ export function structuredAgentSessionCreateParams(args: {
   firstMessage?: StructuredAgentSessionFirstMessage
   optionsMode?: 'replace-model-selection'
   options?: Readonly<Record<string, string>>
+  modelFabric?: ModelFabricSelectionRef
   /** A display hint, outside the fingerprint: a retry may name a place that moved. */
   tabPlacement?: StructuredAgentSessionCreateParams['tabPlacement']
   randomUuid: () => string
   now?: number
 }): StructuredAgentSessionCreateParams {
-  if (args.forkFrom && (args.resumeFrom || args.options || args.optionsMode)) {
+  if (args.forkFrom && (args.resumeFrom || args.options || args.optionsMode || args.modelFabric)) {
     throw new Error('A fork inherits its source options and cannot also resume a conversation.')
   }
   const fields = {
@@ -70,7 +74,8 @@ export function structuredAgentSessionCreateParams(args: {
     ...(args.tabId ? { tabId: args.tabId } : {}),
     ...(args.firstMessage ? { firstMessage: args.firstMessage } : {}),
     ...(args.optionsMode ? { optionsMode: args.optionsMode } : {}),
-    ...(args.options ? { options: args.options } : {})
+    ...(args.options ? { options: args.options } : {}),
+    ...(args.modelFabric ? { modelFabric: args.modelFabric } : {})
   }
   return {
     envelope: {

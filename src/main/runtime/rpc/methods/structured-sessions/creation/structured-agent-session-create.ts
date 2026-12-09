@@ -1,14 +1,11 @@
 import { computeAgentSessionPayloadFingerprint } from '../../../../../../shared/agent-session/lifecycle/operations/agent-session-mutation-envelope'
 import type { StructuredSessionSurface } from '../../../../agent-session/lifecycle/structured-agent-session-close'
 import { structuredAgentSessionTabId } from '../../../../../../shared/agent-session/view/structured-agent-session-projection'
-import { seededPermissionMode } from '../../../../../../shared/native-chat/input/session-options/native-chat-session-option-defaults'
 // Resolve the host launch identity, then commit an at-rest create or the compatible acquired path.
 
 import { assertAgentPromptRequestActive } from '../../../../terminal/input/agent-prompt-signals'
-import { AGENT_CHAT_PERMISSION_MODE_OPTION_ID } from '../../../../../../shared/agent-launch/permissions/agent-chat-permission-mode-option-id'
 import {
   refuse,
-  agentSessionRefusalError,
   AgentSessionRefusalError
 } from '../../../../../../shared/agent-session/failures/agent-session-wire-refusals'
 import type {
@@ -39,6 +36,7 @@ import { resolveUncommittedStructuredCreate } from './structured-agent-session-p
 import { ORCA_LAYOUT_OWNER_IS_MAIN } from '../../../../../../shared/workspace-layout/layout-owner-switch'
 import { structuredAgentSessionClosedBeforeCreate } from './structured-agent-session-close-before-create'
 import type { ChatTabPlacement } from '../../../../session-tabs/chat/agent-session-tab-layout'
+import type { ModelFabricSelectionRef } from '../../../../../../shared/model-fabric/model-fabric-identifiers'
 
 export type PreparedStructuredAgentSessionCreate = {
   host: StructuredAgentSessionHost
@@ -52,7 +50,11 @@ export type PreparedStructuredAgentSessionCreate = {
 }
 
 export { structuredAgentSessionCreateIntentFingerprint } from './structured-agent-session-create-intent'
-import { structuredAgentSessionCreateIntentFingerprint } from './structured-agent-session-create-intent'
+import {
+  assertValidStructuredCreateIntentArgs,
+  resolveCreatePickedOptions,
+  structuredAgentSessionCreateIntentFingerprint
+} from './structured-agent-session-create-intent'
 
 /** Run throwing pre-commit work inside resolveUncommittedStructuredCreate so clients receive a no-effects refusal. */
 export async function prepareStructuredAgentSessionCreateForWorktree(args: {
@@ -69,6 +71,7 @@ export async function prepareStructuredAgentSessionCreateForWorktree(args: {
   /** Explicit picks override seed keys at rest; acquired in-process launches replace the seed. */
   optionsMode?: 'replace-model-selection'
   options?: Readonly<Record<string, string>>
+  modelFabric?: ModelFabricSelectionRef
   /** Use the caller-reserved tab id at publication; absent, derive the legacy id. Keep it outside launch fingerprints. */
   tabId?: string
   firstMessage?: StructuredAgentSessionFirstMessage
@@ -77,12 +80,7 @@ export async function prepareStructuredAgentSessionCreateForWorktree(args: {
   beforeFirstMessage?: () => void | Promise<void>
   beforeDelivery?: () => boolean
 }): Promise<PreparedStructuredAgentSessionCreate> {
-  const fork = args.forkFrom
-  if (fork && (args.resumeFrom || args.options || args.optionsMode || args.atRest !== true)) {
-    throw agentSessionRefusalError('agent_session_operation_invalid', {
-      reason: 'requestMalformed'
-    })
-  }
+  assertValidStructuredCreateIntentArgs(args)
   const structuredAgentCliSourceEvidence =
     args.structuredAgentCliSourceEvidence ??
     (args.resumeFrom?.cliSource
@@ -115,40 +113,37 @@ export async function prepareStructuredAgentSessionCreateForWorktree(args: {
       : host.deps.store.getOperationRow(args.caller.callerKey, args.envelope.clientOperationId)
   // A capability update cannot change the contract of an already-recorded create.
   const legacyReplay =
-    args.firstMessage === undefined &&
-    args.options === undefined &&
+    !args.firstMessage &&
+    !args.options &&
+    !args.modelFabric &&
     priorOperation?.fingerprint === attachFingerprint
   const atRest =
     args.atRest !== undefined &&
     (priorOperation?.fingerprint === args.envelope.payloadFingerprint ||
-      (args.atRest === true && !legacyReplay))
+      (args.atRest && !legacyReplay))
   const hostFingerprint = atRest ? args.envelope.payloadFingerprint : attachFingerprint
-  if (atRest && args.options) {
-    const refusal = structuredAgentSessionOptionOverridesRefusal(
-      host.deps.agents,
-      args.agent,
-      args.options
-    )
-    if (refusal) {
-      throw new AgentSessionRefusalError(refusal)
-    }
+  const refusal =
+    atRest &&
+    args.options &&
+    structuredAgentSessionOptionOverridesRefusal(host.deps.agents, args.agent, args.options)
+  if (refusal) {
+    throw new AgentSessionRefusalError(refusal)
   }
   const { agent: _agent, provider: _provider, hostLaunchDirectory, ...resolvedAttach } = resolved
-  // Fingerprint explicit picks, never replay-varying defaults; explicit options replace saved seeds, while permission default stays chat-owned.
-  const overlays = atRest
-    ? args.optionsMode !== 'replace-model-selection'
-    : Object.keys(args.options ?? {}).every((id) => id === AGENT_CHAT_PERMISSION_MODE_OPTION_ID)
-  const picked = args.options
-    ? overlays
-      ? { ...resolved.options, ...args.options }
-      : { ...seededPermissionMode(resolved.options), ...args.options }
-    : resolved.options
+  const picked = resolveCreatePickedOptions({
+    atRest,
+    options: args.options,
+    optionsMode: args.optionsMode,
+    modelFabric: args.modelFabric,
+    resolvedOptions: resolved.options
+  })
   return {
     host,
     ...(hostLaunchDirectory ? { hostLaunchDirectory } : {}),
     attachParams: {
       ...resolvedAttach,
       ...(picked ? { options: picked } : {}),
+      ...(args.modelFabric ? { modelFabric: args.modelFabric } : {}),
       ...(args.tabId ? { surfaceTabId: args.tabId } : {}),
       provider: resolved.provider,
       agent: resolved.agent,
@@ -281,6 +276,7 @@ export async function createStructuredAgentSessionForWorktree(args: {
   activate: boolean
   optionsMode?: 'replace-model-selection'
   options?: Readonly<Record<string, string>>
+  modelFabric?: ModelFabricSelectionRef
   tabId?: string
   /** Create without starting the agent; its first message starts it. */
   atRest?: true

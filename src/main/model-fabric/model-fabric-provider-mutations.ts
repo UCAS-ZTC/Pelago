@@ -13,11 +13,13 @@ import {
   ModelFabricModelEntrySchema,
   ModelFabricProviderSchema,
   ModelFabricProvidersFileSchema,
+  isReservedRouteGroupProviderId,
   maskApiKeyTail,
   type ModelFabricKeyMeta,
   type ModelFabricModelEntry,
   type ModelFabricProvider,
   type ModelFabricProvidersFile,
+  type ModelFabricRouteGroup,
   type ModelFabricUpsertProviderInput
 } from '../../shared/model-fabric/model-fabric-schemas'
 import { normalizeProviderBaseUrl } from '../../shared/model-fabric/model-fabric-url-normalization'
@@ -44,6 +46,9 @@ export function buildUpsertedProviderList(
   input: ModelFabricUpsertProviderInput,
   now: number = Date.now()
 ): { next: ModelFabricProvider[]; record: ModelFabricProvider } {
+  if (isReservedRouteGroupProviderId(input.id)) {
+    throw new Error('Provider ID cannot use reserved identifier "pelago-group".')
+  }
   const normalized = normalizeProviderBaseUrl(input.baseUrl, input.protocol)
   if (!normalized.ok) {
     throw new Error(normalized.reason)
@@ -84,6 +89,20 @@ export function buildUpsertedProviderList(
         existing?.failover.maxAttempts ??
         MODEL_FABRIC_DEFAULT_MAX_ATTEMPTS
     },
+    ...(input.keyStrategy === null
+      ? {}
+      : input.keyStrategy !== undefined
+        ? { keyStrategy: input.keyStrategy }
+        : existing?.keyStrategy !== undefined
+          ? { keyStrategy: existing.keyStrategy }
+          : {}),
+    ...(input.cacheAffinity === null
+      ? {}
+      : input.cacheAffinity !== undefined
+        ? { cacheAffinity: input.cacheAffinity }
+        : existing?.cacheAffinity !== undefined
+          ? { cacheAffinity: existing.cacheAffinity }
+          : {}),
     ...(input.allowPrivateNetwork !== undefined
       ? { allowPrivateNetwork: input.allowPrivateNetwork }
       : existing?.allowPrivateNetwork !== undefined
@@ -152,8 +171,15 @@ export function validateUniqueModelEntries(
   return validated
 }
 
-export function parseProvidersFileList(providers: ModelFabricProvider[]): ModelFabricProvidersFile {
-  const checked = ModelFabricProvidersFileSchema.safeParse({ version: 1, providers })
+export function parseProvidersFileList(
+  providers: ModelFabricProvider[],
+  routeGroups?: ModelFabricRouteGroup[]
+): ModelFabricProvidersFile {
+  const payload =
+    routeGroups && routeGroups.length > 0
+      ? { version: 1 as const, providers, routeGroups }
+      : { version: 1 as const, providers }
+  const checked = ModelFabricProvidersFileSchema.safeParse(payload)
   if (!checked.success) {
     throw new Error(checked.error.issues[0]?.message ?? 'Invalid Model Fabric providers file.')
   }

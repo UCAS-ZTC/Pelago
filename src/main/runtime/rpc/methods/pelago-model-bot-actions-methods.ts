@@ -260,7 +260,6 @@ export const PELAGO_MODEL_BOT_ACTION_METHODS = [
               ...(Object.keys(prevRestOpts).length > 0 ? { options: prevRestOpts } : {})
             }
           : fallbackPrevLaunch
-
       const switched = await switchBotSessionProviderInPlace(
         context.runtime,
         bot,
@@ -273,19 +272,21 @@ export const PELAGO_MODEL_BOT_ACTION_METHODS = [
           tier: decision.tier,
           preservePermissionMode: isOwner || !decision.permissionStepDownRequired,
           resumePooledHandle: true,
-          replaceOptions: true
+          replaceOptions: true,
+          modelFabric: null
         }
       )
       if (!switched.ok) {
         throw new InvalidArgumentError(switched.error)
       }
-      if (!isOwner && switched.result.applied !== 'unchanged') {
+      const { applied } = switched.result
+      if (!isOwner && applied !== 'unchanged') {
         recordAutoSwitch(targetSessionId)
       }
       const changedTarget =
         prevAgent !== decision.agent ||
-        (prevLaunch?.model ?? undefined) !== (launch?.model ?? undefined) ||
-        (prevLaunch?.options?.effort ?? undefined) !== (launch?.options?.effort ?? undefined)
+        prevLaunch?.model !== launch?.model ||
+        prevLaunch?.options?.effort !== launch?.options?.effort
       if (scope === 'next-turn' && changedTarget) {
         scheduleNextTurnModelRestore(
           context.runtime,
@@ -293,18 +294,12 @@ export const PELAGO_MODEL_BOT_ACTION_METHODS = [
           targetSessionId,
           { agent: prevAgent, launch: prevLaunch },
           decision.agent,
-          { expectedModel: launch?.model, applied: switched.result.applied }
+          { expectedModel: launch?.model, applied }
         )
       } else {
         cancelPendingNextTurnRestore(targetSessionId)
       }
-      return {
-        ok: true as const,
-        scope,
-        sessionId: targetSessionId,
-        applied: switched.result.applied,
-        decision
-      }
+      return { ok: true as const, scope, sessionId: targetSessionId, applied, decision }
     }
   })
 ]

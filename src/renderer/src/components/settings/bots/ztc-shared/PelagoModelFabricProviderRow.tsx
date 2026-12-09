@@ -11,6 +11,7 @@ import type {
 } from '../../../../../../shared/model-fabric/model-fabric-schemas'
 import {
   countActiveProviderKeys,
+  modelFabricKeyStrategyLabel,
   modelFabricLearnedHeaderLabel,
   modelFabricProtocolLabel,
   providerNeedsApiKey,
@@ -93,6 +94,13 @@ export function PelagoModelFabricProviderRow({
           <Badge variant="outline">
             <span className="text-3xs">{modelFabricProtocolLabel(t, provider.protocol)}</span>
           </Badge>
+          {provider.keyStrategy && provider.keyStrategy !== 'order' ? (
+            <Badge variant="outline">
+              <span className="text-3xs">
+                {modelFabricKeyStrategyLabel(t, provider.keyStrategy)}
+              </span>
+            </Badge>
+          ) : null}
           {provider.authHeaderMode === 'auto' && provider.learnedAuthHeader ? (
             <Badge variant="secondary">
               <span className="text-3xs">

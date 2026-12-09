@@ -13,9 +13,40 @@ import {
   MODEL_FABRIC_PRESET_IDS,
   MODEL_FABRIC_PROTOCOLS,
   isSafeModelFabricKeyId,
+  isSafeModelFabricModelId,
   isSafeModelFabricProviderId
 } from './model-fabric-identifiers'
+import {
+  MODEL_FABRIC_CACHE_AFFINITY_MODES,
+  MODEL_FABRIC_KEY_STRATEGIES,
+  MODEL_FABRIC_MAX_ROUTE_GROUPS,
+  ModelFabricRouteGroupSchema,
+  isReservedRouteGroupProviderId,
+  type ModelFabricCacheAffinityMode,
+  type ModelFabricKeyStrategy
+} from './model-fabric-routing-schemas'
 import { normalizeProviderBaseUrl } from './model-fabric-url-normalization'
+
+export {
+  MODEL_FABRIC_CACHE_AFFINITY_MODES,
+  MODEL_FABRIC_KEY_STRATEGIES,
+  MODEL_FABRIC_MAX_GROUP_TARGETS,
+  MODEL_FABRIC_MAX_ROUTE_GROUPS,
+  MODEL_FABRIC_ROUTE_STRATEGIES,
+  ModelFabricRouteGroupSchema,
+  ModelFabricRouteGroupTargetSchema,
+  PELAGO_ROUTE_GROUP_PROVIDER_ID,
+  isReservedRouteGroupProviderId,
+  isRouteGroupSelection,
+  resolveDefaultCacheAffinity,
+  resolveEffectiveCacheAffinity,
+  type ModelFabricCacheAffinityMode,
+  type ModelFabricKeyStrategy,
+  type ModelFabricRouteGroup,
+  type ModelFabricRouteGroupTarget,
+  type ModelFabricRouteStrategy,
+  type ModelFabricUpsertRouteGroupInput
+} from './model-fabric-routing-schemas'
 
 export {
   MODEL_FABRIC_AUTH_MODES,
@@ -76,7 +107,10 @@ export type ModelFabricKeyMeta = z.infer<typeof ModelFabricKeyMetaSchema>
 
 export const ModelFabricModelEntrySchema = lazyZodSchema(() =>
   z.strictObject({
-    id: SafeText(1, MODEL_FABRIC_MAX_MODEL_ID_LENGTH),
+    id: SafeText(1, MODEL_FABRIC_MAX_MODEL_ID_LENGTH).refine(
+      isSafeModelFabricModelId,
+      'Invalid model ID.'
+    ),
     displayName: SafeText(1, MODEL_FABRIC_MAX_LABEL_LENGTH).optional(),
     tier: z.enum(PELAGO_MODEL_TIERS).optional(),
     specialties: z.array(z.enum(PELAGO_MODEL_SPECIALTIES)).max(8).optional(),
@@ -111,11 +145,17 @@ export const ModelFabricProviderSchema = lazyZodSchema(() =>
       keys: z.array(ModelFabricKeyMetaSchema).max(MODEL_FABRIC_MAX_KEYS_PER_PROVIDER),
       models: z.array(ModelFabricModelEntrySchema).max(MODEL_FABRIC_MAX_MODELS_PER_PROVIDER),
       failover: ModelFabricFailoverSchema,
+      keyStrategy: z.enum(MODEL_FABRIC_KEY_STRATEGIES).optional(),
+      cacheAffinity: z.enum(MODEL_FABRIC_CACHE_AFFINITY_MODES).optional(),
       allowPrivateNetwork: z.boolean().optional(),
       createdAt: z.number().finite().nonnegative(),
       updatedAt: z.number().finite().nonnegative(),
       lastSyncedAt: z.number().finite().nonnegative().optional()
     })
+    .refine(
+      (provider) => !isReservedRouteGroupProviderId(provider.id),
+      'Provider ID cannot use reserved identifier "pelago-group".'
+    )
     .refine((provider) => {
       const res = normalizeProviderBaseUrl(provider.baseUrl, provider.protocol)
       return res.ok && res.normalized === provider.baseUrl
@@ -152,7 +192,11 @@ export const ModelFabricProvidersFileSchema = lazyZodSchema(() =>
   z
     .strictObject({
       version: z.literal(1),
-      providers: z.array(ModelFabricProviderSchema).max(MODEL_FABRIC_MAX_PROVIDERS)
+      providers: z.array(ModelFabricProviderSchema).max(MODEL_FABRIC_MAX_PROVIDERS),
+      routeGroups: z
+        .array(ModelFabricRouteGroupSchema)
+        .max(MODEL_FABRIC_MAX_ROUTE_GROUPS)
+        .optional()
     })
     .refine((file) => {
       const seen = new Set<string>()
@@ -164,13 +208,23 @@ export const ModelFabricProvidersFileSchema = lazyZodSchema(() =>
       }
       return true
     }, 'Provider IDs must be unique.')
+    .refine((file) => {
+      const seen = new Set<string>()
+      for (const group of file.routeGroups ?? []) {
+        if (seen.has(group.id)) {
+          return false
+        }
+        seen.add(group.id)
+      }
+      return true
+    }, 'Route group IDs must be unique.')
 )
 export type ModelFabricProvidersFile = z.infer<typeof ModelFabricProvidersFileSchema>
 
 export const ModelFabricSelectionSchema = lazyZodSchema(() =>
   z.strictObject({
     providerId: ProviderIdField(),
-    modelId: SafeText(1, MODEL_FABRIC_MAX_MODEL_ID_LENGTH)
+    modelId: z.string().refine(isSafeModelFabricModelId, 'Invalid model ID.')
   })
 )
 export type ModelFabricSelection = z.infer<typeof ModelFabricSelectionSchema>
@@ -185,6 +239,8 @@ export type ModelFabricUpsertProviderInput = {
   enabled?: boolean
   models?: ModelFabricModelEntry[]
   failover?: Partial<ModelFabricFailover>
+  keyStrategy?: ModelFabricKeyStrategy | null
+  cacheAffinity?: ModelFabricCacheAffinityMode | null
   allowPrivateNetwork?: boolean
 }
 

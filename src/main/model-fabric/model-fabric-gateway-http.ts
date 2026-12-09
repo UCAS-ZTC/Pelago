@@ -2,8 +2,8 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { BotAgent } from '../../shared/bots/bot-agent-ids'
 import type { ModelFabricProtocol } from '../../shared/model-fabric/model-fabric-identifiers'
-import { scrubUrlSecrets } from '../../shared/model-fabric/model-fabric-url-normalization'
 import type { PelagoRoutableTier } from '../../shared/ztc-bots/pelago-model-registry-schema'
+import type { ModelFabricCacheSignal } from './model-fabric-cache-signal'
 import type { ModelFabricIrUsage } from './model-fabric-ir-types'
 
 export type ModelFabricSessionGrantInput = {
@@ -33,6 +33,7 @@ export type ModelFabricUsageRecord = {
   tier?: PelagoRoutableTier
   routingSource: string
   usage: ModelFabricIrUsage
+  cacheSignal?: ModelFabricCacheSignal
 }
 
 export const MAX_GATEWAY_REQUEST_BODY_BYTES = 16 * 1024 * 1024
@@ -102,33 +103,6 @@ export function extractGatewayCallerToken(req: IncomingMessage, url: URL): strin
     }
   }
   return null
-}
-
-export function sendGatewayJsonError(
-  res: ServerResponse,
-  status: number,
-  message: string,
-  anthropicStyle: boolean,
-  closeConnection = false
-): void {
-  if (res.headersSent || res.writableEnded || res.destroyed) {
-    return
-  }
-  const safe = scrubUrlSecrets(message)
-  const payload = anthropicStyle
-    ? { type: 'error', error: { type: 'api_error', message: safe } }
-    : { error: { message: safe, type: 'api_error' } }
-  const bytes = Buffer.from(JSON.stringify(payload), 'utf8')
-  res.writeHead(status, {
-    'content-type': 'application/json; charset=utf-8',
-    'content-length': String(bytes.byteLength),
-    'cache-control': 'no-store',
-    ...(closeConnection ? { connection: 'close' } : {})
-  })
-  if (closeConnection) {
-    res.once('finish', () => res.socket?.destroy())
-  }
-  res.end(bytes)
 }
 
 export function writeGatewayChunk(
@@ -212,20 +186,12 @@ export function readGatewayRequestBody(
   })
 }
 
-const GEMINI_MODEL_PATH_RE = /^\/v1beta\/models\/[^/:]+(:[a-zA-Z0-9_-]+)?$/
-
-/** Restricts Gemini routes to `/v1beta/models` and rewrites `<callerModel>` to `targetModel`. */
-export function rewriteGeminiScopedPath(pathname: string, targetModel: string): string | null {
-  if (pathname === '/v1beta/models') {
-    return '/v1beta/models'
-  }
-  const match = GEMINI_MODEL_PATH_RE.exec(pathname)
-  if (!match) {
-    return null
-  }
-  const bareModel = targetModel.replace(/^models\//i, '')
-  return `/v1beta/models/${encodeURIComponent(bareModel)}${match[1] ?? ''}`
-}
+export {
+  normalizeGatewayPathname,
+  parseGeminiModelPath,
+  rewriteGeminiScopedPath,
+  type ParsedGeminiModelPath
+} from './model-fabric-gateway-path-scope'
 
 export function sendGatewayJsonOk(res: ServerResponse, payload: unknown): void {
   const bytes = Buffer.from(JSON.stringify(payload), 'utf8')

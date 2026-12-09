@@ -1,14 +1,10 @@
 // Idle-byte stall watchdog, SSE event iterator, and pass-through usage sniffing for all 4 dialects.
 import type { ModelFabricProtocol } from '../../shared/model-fabric/model-fabric-identifiers'
-import { extractAnthropicUsage } from './model-fabric-anthropic-response-codec'
-import {
-  emptyIrUsage,
-  hasAnyIrUsage,
-  isJsonRecord,
-  isNonNegativeInt,
-  type ModelFabricIrUsage
-} from './model-fabric-ir-types'
-import { extractOpenAiUsage } from './model-fabric-openai-response-codec'
+import type { ModelFabricCacheSignal } from './model-fabric-cache-signal'
+import { emptyIrUsage, hasAnyIrUsage, type ModelFabricIrUsage } from './model-fabric-ir-types'
+import { sniffSseDataUsage } from './model-fabric-usage-sniffer'
+
+export { extractJsonBodyUsage, extractJsonCacheSignal } from './model-fabric-usage-sniffer'
 
 export const DEFAULT_STREAM_STALL_MS = 120_000
 const MAX_TIMEOUT_MS = 2_147_483_647
@@ -163,94 +159,16 @@ export async function* iterateSseEvents(
   }
 }
 
-function extractGeminiUsage(raw: unknown): ModelFabricIrUsage {
-  const usage = emptyIrUsage()
-  if (!isJsonRecord(raw)) {
-    return usage
-  }
-  const totalPrompt = isNonNegativeInt(raw.promptTokenCount) ? Math.round(raw.promptTokenCount) : 0
-  const cached = isNonNegativeInt(raw.cachedContentTokenCount)
-    ? Math.round(raw.cachedContentTokenCount)
-    : 0
-  // Gemini `promptTokenCount` includes `cachedContentTokenCount`; keep canonical `inputTokens` uncached.
-  usage.inputTokens = Math.max(0, totalPrompt - cached)
-  usage.outputTokens = isNonNegativeInt(raw.candidatesTokenCount)
-    ? Math.round(raw.candidatesTokenCount)
-    : 0
-  usage.cacheReadTokens = cached
-  return usage
-}
-
-function mergeUsageMax(target: ModelFabricIrUsage, sample: ModelFabricIrUsage): void {
-  target.inputTokens = Math.max(target.inputTokens, sample.inputTokens)
-  target.outputTokens = Math.max(target.outputTokens, sample.outputTokens)
-  target.cacheReadTokens = Math.max(target.cacheReadTokens, sample.cacheReadTokens)
-  target.cacheCreationTokens = Math.max(target.cacheCreationTokens, sample.cacheCreationTokens)
-}
-
-/** Extracts exact token usage from a non-streaming JSON body of any of the 4 supported dialects. */
-export function extractJsonBodyUsage(
-  body: unknown,
-  protocol: ModelFabricProtocol
-): ModelFabricIrUsage | null {
-  if (!isJsonRecord(body)) {
-    return null
-  }
-  const usage =
-    protocol === 'anthropic-messages'
-      ? extractAnthropicUsage(body.usage)
-      : protocol === 'gemini'
-        ? extractGeminiUsage(body.usageMetadata)
-        : extractOpenAiUsage(body.usage)
-  return hasAnyIrUsage(usage) ? usage : null
-}
-
-function sniffSseDataUsage(
-  data: string,
-  protocol: ModelFabricProtocol,
-  acc: ModelFabricIrUsage
-): void {
-  const trimmed = data.trim()
-  if (!trimmed || trimmed === '[DONE]') {
-    return
-  }
-  try {
-    const parsed: unknown = JSON.parse(trimmed)
-    if (!isJsonRecord(parsed)) {
-      return
-    }
-    if (protocol === 'anthropic-messages') {
-      if (isJsonRecord(parsed.message) && parsed.message.usage) {
-        mergeUsageMax(acc, extractAnthropicUsage(parsed.message.usage))
-      }
-      if (parsed.usage) {
-        mergeUsageMax(acc, extractAnthropicUsage(parsed.usage))
-      }
-    } else if (protocol === 'openai-responses') {
-      if (isJsonRecord(parsed.response) && parsed.response.usage) {
-        mergeUsageMax(acc, extractOpenAiUsage(parsed.response.usage))
-      }
-      if (parsed.usage) {
-        mergeUsageMax(acc, extractOpenAiUsage(parsed.usage))
-      }
-    } else if (protocol === 'gemini') {
-      if (parsed.usageMetadata) {
-        mergeUsageMax(acc, extractGeminiUsage(parsed.usageMetadata))
-      }
-    } else if (parsed.usage) {
-      mergeUsageMax(acc, extractOpenAiUsage(parsed.usage))
-    }
-  } catch {
-    // Non-JSON SSE frame ignored during passive telemetry sniffing.
-  }
-}
-
 /** Streams raw SSE bytes unmodified to `writeChunk` while passively sniffing bounded token usage. */
 export async function tapPassThroughSseUsage(
   body: ReadableStream<Uint8Array>,
   protocol: ModelFabricProtocol,
   writeChunk: (chunk: Uint8Array) => void | Promise<void>,
-  options: { signal?: AbortSignal; stallMs?: number } = {}
+  options: {
+    signal?: AbortSignal
+    stallMs?: number
+    onCacheSignal?: (sig: ModelFabricCacheSignal) => void
+  } = {}
 ): Promise<ModelFabricIrUsage | null> {
   const acc = emptyIrUsage()
   const decoder = new TextDecoder('utf-8')
@@ -261,7 +179,7 @@ export async function tapPassThroughSseUsage(
 
   const flushData = () => {
     if (dataLines.length > 0) {
-      sniffSseDataUsage(dataLines.join('\n'), protocol, acc)
+      sniffSseDataUsage(dataLines.join('\n'), protocol, acc, options.onCacheSignal)
       dataLines = []
       dataBytes = 0
     }

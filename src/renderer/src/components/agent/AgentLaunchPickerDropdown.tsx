@@ -4,6 +4,12 @@ import { useTranslate } from '@/i18n/use-translate'
 import { AgentLaunchSetupPanel } from './AgentLaunchSetupPanel'
 import { AgentLaunchSurfaceButtons } from './AgentLaunchSetupFooter'
 import { AgentPickerAgentTabs, AgentPickerBlankTerminalPane } from './AgentPickerAgentRail'
+import { isBotAgent, type BotAgent } from '../../../../shared/bot-types'
+import { AGENT_SESSION_MODEL_FABRIC_CAPABILITY } from '../../../../shared/agent-session/capabilities/agent-session-runtime-capabilities'
+import { useStructuredAgentSessionHostCapabilityState } from '@/runtime/native-chat/host-capabilities/structured-agent-session-host-capability'
+import type { ModelFabricSelectionRef } from '../../../../shared/model-fabric/model-fabric-identifiers'
+import type { RuntimeClientTarget } from '../../../../shared/remote-runtime/host-catalog/runtime-client-target'
+import { PelagoModelFabricInlineSection } from '../native-chat/session/options/controls/PelagoModelFabricInlineSection'
 import { AgentPickerChoiceRows, type AgentPickerChoice } from './agent-picker-search-rows'
 import { useAgentPickerSetup } from './agent-launch-picker-drafts'
 import { useRetiredAgentPickerDrafts } from './AgentLaunchPickerMenu'
@@ -35,7 +41,13 @@ export type AgentLaunchPickerDropdownPick = (
   permissionPicked?: boolean
 ) => void
 
-type AgentLaunchPickerDropdownProps = {
+export type AgentLaunchPickerModelFabricProps = {
+  modelFabricTarget?: RuntimeClientTarget
+  modelFabric?: ModelFabricSelectionRef | null
+  onPickModelFabric?: (agent: BotAgent | null, selection: ModelFabricSelectionRef | null) => void
+}
+
+type AgentLaunchPickerDropdownProps = AgentLaunchPickerModelFabricProps & {
   entries: AgentPickerEntry[]
   /** The agent the form holds now. */
   agent: Agent | null
@@ -62,6 +74,18 @@ type AgentLaunchPickerDropdownProps = {
 export function AgentLaunchPickerDropdown(props: AgentLaunchPickerDropdownProps) {
   const t = useTranslate()
   const { entries, agent, draftScope, onPaneChange, blankTerminal } = props
+  const remoteFabricTarget =
+    props.modelFabricTarget && props.modelFabricTarget.kind !== 'local'
+      ? props.modelFabricTarget
+      : null
+  const remoteFabricSupported =
+    useStructuredAgentSessionHostCapabilityState(
+      remoteFabricTarget,
+      AGENT_SESSION_MODEL_FABRIC_CAPABILITY,
+      true
+    ) === 'supported'
+  const supportsModelFabric =
+    !props.modelFabricTarget || props.modelFabricTarget.kind === 'local' || remoteFabricSupported
   const leadingChoices = props.choices?.filter((choice) => choice.leading)
   const underChoices = props.choices?.filter((choice) => !choice.leading)
   const leadingRows = useRef<HTMLDivElement>(null)
@@ -177,6 +201,23 @@ export function AgentLaunchPickerDropdown(props: AgentLaunchPickerDropdownProps)
           onShowAgent={showPane}
         />
       )}
+      {props.onPickModelFabric && supportsModelFabric ? (
+        <PelagoModelFabricInlineSection
+          target={props.modelFabricTarget}
+          supportsModelFabric={supportsModelFabric}
+          activeAgent={agent}
+          activeSelection={props.modelFabric ?? null}
+          disabled={props.disabled}
+          onSelect={(nextAgent, selection) => {
+            props.onPickModelFabric?.(nextAgent, selection)
+            props.onClose()
+          }}
+          onClear={() => {
+            props.onPickModelFabric?.(agent && isBotAgent(agent) ? agent : null, null)
+            props.onClose()
+          }}
+        />
+      ) : null}
     </div>
   )
 }

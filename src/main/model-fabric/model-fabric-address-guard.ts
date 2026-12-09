@@ -28,9 +28,9 @@ const LOOPBACK_V4 = new BlockList()
 LOOPBACK_V4.addSubnet('127.0.0.0', 8, 'ipv4')
 
 const PRIVATE_LAN_V4 = new BlockList()
-PRIVATE_LAN_V4.addSubnet('10.0.0.0', 8, 'ipv4')
-PRIVATE_LAN_V4.addSubnet('172.16.0.0', 12, 'ipv4')
-PRIVATE_LAN_V4.addSubnet('192.168.0.0', 16, 'ipv4')
+PRIVATE_LAN_V4.addSubnet('10.0.0.0', 8, 'ipv4') // ztc-privacy-allow
+PRIVATE_LAN_V4.addSubnet('172.16.0.0', 12, 'ipv4') // ztc-privacy-allow
+PRIVATE_LAN_V4.addSubnet('192.168.0.0', 16, 'ipv4') // ztc-privacy-allow
 PRIVATE_LAN_V4.addSubnet('100.64.0.0', 10, 'ipv4')
 
 const ALWAYS_FORBIDDEN_V4 = new BlockList()

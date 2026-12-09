@@ -231,7 +231,16 @@ export function codexStructuredLaunchPart(
           ...codexOrcaHooksOffArgs(codexHome),
           ...args,
           ...(basis.modelFabricManaged
-            ? ['-c', 'model_provider=openai', '-c', 'forced_login_method=api']
+            ? [
+                '-c',
+                'model_provider=openai',
+                '-c',
+                'forced_login_method=api',
+                '--disable',
+                'responses_websockets',
+                '--disable',
+                'responses_websockets_v2'
+              ]
             : []),
           'app-server'
         ],

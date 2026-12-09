@@ -5,12 +5,15 @@ import { isLegacyModelFabricRpcError } from '@/components/settings/bots/ztc-shar
 import type { ZtcSharedRuntimeTarget } from '@/components/settings/bots/ztc-shared/ztc-shared-bot-client'
 import { botHostTarget, ownBotHost } from '@/lib/bot-hosts'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
-import type { ModelFabricProvider } from '../../../../shared/model-fabric/model-fabric-schemas'
+import type {
+  ModelFabricProvider,
+  ModelFabricRouteGroup
+} from '../../../../shared/model-fabric/model-fabric-schemas'
 
 type FetchState = {
-  scopeKey: string
+  settledKey: string | null
   providers: ModelFabricProvider[]
-  loading: boolean
+  routeGroups: ModelFabricRouteGroup[]
   unsupported: boolean
 }
 
@@ -20,6 +23,7 @@ export function useModelFabricProviders(options: {
   enabled?: boolean
 }): {
   providers: readonly ModelFabricProvider[]
+  routeGroups: readonly ModelFabricRouteGroup[]
   loading: boolean
   unsupported: boolean
 } {
@@ -34,10 +38,20 @@ export function useModelFabricProviders(options: {
           })()
         : null
   const scopeKey = envId ? `env:${envId}` : 'local'
+  const [fetchEpoch, setFetchEpoch] = useState(0)
+  const [prevKey, setPrevKey] = useState(`${enabled ? '1' : '0'}:${scopeKey}`)
+  const requestKey = `${enabled ? '1' : '0'}:${scopeKey}`
+  if (requestKey !== prevKey) {
+    setPrevKey(requestKey)
+    if (enabled) {
+      setFetchEpoch((n) => n + 1)
+    }
+  }
+  const activeRunKey = `${scopeKey}#${fetchEpoch}`
   const [state, setState] = useState<FetchState>({
-    scopeKey,
+    settledKey: null,
     providers: [],
-    loading: enabled,
+    routeGroups: [],
     unsupported: false
   })
   const seqRef = useRef(0)
@@ -53,15 +67,20 @@ export function useModelFabricProviders(options: {
     void listModelFabricProviders(resolvedTarget)
       .then((res) => {
         if (seqRef.current === seq) {
-          setState({ scopeKey, providers: res.providers, loading: false, unsupported: false })
+          setState({
+            settledKey: activeRunKey,
+            providers: res.providers,
+            routeGroups: res.routeGroups ?? [],
+            unsupported: false
+          })
         }
       })
       .catch((err: unknown) => {
         if (seqRef.current === seq) {
           setState({
-            scopeKey,
+            settledKey: activeRunKey,
             providers: [],
-            loading: false,
+            routeGroups: [],
             unsupported: isLegacyModelFabricRpcError(err)
           })
         }
@@ -69,17 +88,18 @@ export function useModelFabricProviders(options: {
     return () => {
       seqRef.current += 1
     }
-  }, [enabled, envId, scopeKey])
+  }, [activeRunKey, enabled, envId])
 
   if (!enabled) {
-    return { providers: [], loading: false, unsupported: false }
+    return { providers: [], routeGroups: [], loading: false, unsupported: false }
   }
-  if (state.scopeKey !== scopeKey) {
-    return { providers: [], loading: true, unsupported: false }
+  if (state.settledKey !== activeRunKey) {
+    return { providers: [], routeGroups: [], loading: true, unsupported: false }
   }
   return {
     providers: state.providers,
-    loading: state.loading,
+    routeGroups: state.routeGroups,
+    loading: false,
     unsupported: state.unsupported
   }
 }

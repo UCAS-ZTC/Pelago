@@ -204,7 +204,9 @@ export async function settleHandoverAttributionAndDivider(args: {
       await enrichHarnessSwitchDividerWithPayload(args.journal, {
         handoff,
         toProvider: args.record.provider,
-        toModel: args.record.options?.model,
+        toModel: args.record.modelFabric
+          ? `${args.record.modelFabric.providerId}/${args.record.modelFabric.modelId}`
+          : args.record.options?.model,
         payload: args.providerHandoffPayload,
         fence: args.record.lease.runtimeFence
       }).catch(() => undefined)

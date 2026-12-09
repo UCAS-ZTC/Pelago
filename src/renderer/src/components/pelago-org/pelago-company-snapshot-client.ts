@@ -10,6 +10,7 @@ import {
   type PelagoSnapshotDepartment,
   type PelagoSnapshotEventRule,
   type PelagoSnapshotModelFabricProvider,
+  type PelagoSnapshotModelFabricRouteGroup,
   type PelagoSnapshotSecretFinding
 } from '../../../../shared/ztc-bots/pelago-company-snapshot-schema'
 import type { ZtcEventRule } from '../../../../shared/ztc-events/ztc-event-types'
@@ -151,9 +152,22 @@ export async function exportPelagoCompanySnapshotFromHost(target: PelagoOrgRpcTa
           requiresApiKey: p.authHeaderMode !== 'none',
           models: p.models,
           failover: p.failover,
+          ...(p.keyStrategy !== undefined ? { keyStrategy: p.keyStrategy } : {}),
+          ...(p.cacheAffinity !== undefined ? { cacheAffinity: p.cacheAffinity } : {}),
           ...(p.allowPrivateNetwork !== undefined
             ? { allowPrivateNetwork: p.allowPrivateNetwork }
             : {})
+        }))
+      : undefined
+  const modelFabricRouteGroups: PelagoSnapshotModelFabricRouteGroup[] | undefined =
+    modelFabricRes?.routeGroups && modelFabricRes.routeGroups.length > 0
+      ? modelFabricRes.routeGroups.map((g) => ({
+          id: g.id,
+          label: g.label,
+          strategy: g.strategy,
+          ...(g.cacheAffinity !== undefined ? { cacheAffinity: g.cacheAffinity } : {}),
+          targets: g.targets,
+          enabled: g.enabled
         }))
       : undefined
 
@@ -171,6 +185,7 @@ export async function exportPelagoCompanySnapshotFromHost(target: PelagoOrgRpcTa
       ? { companyModelPolicy: modelCatalog.companyPolicy }
       : {}),
     ...(modelFabricProviders ? { modelFabricProviders } : {}),
+    ...(modelFabricRouteGroups ? { modelFabricRouteGroups } : {}),
     sharedSoul: sharedHub.soul,
     sharedMemory: sharedHub.memory,
     // Omit machine-local `defaultSkillProjects` repo IDs/paths.

@@ -10,6 +10,8 @@ import type {
 import type { AgentSessionAccountHome } from '../../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
 import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-record'
 import type { StructuredAgentId } from '../../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
+import type { ModelFabricSelectionRef } from '../../../../shared/model-fabric/model-fabric-identifiers'
+import { isManagedModelFabricAgent } from '../../../../shared/model-fabric/model-fabric-harness-capabilities'
 import type {
   AgentSessionMutationEnvelope,
   AgentSessionMutationResult
@@ -29,7 +31,12 @@ import {
   filterSupportedSwitchOptions,
   resolveCompatiblePermissionMode
 } from './structured-agent-session-provider-handoff'
-import { applySameProviderSwitchOptions } from './structured-agent-session-provider-switch-readiness'
+import { isRecordModelFabricActive } from './structured-agent-session-model-fabric-switch'
+import {
+  applySameProviderSwitchOptions,
+  readReplayedSwitchResult,
+  tryEvictSessionChild
+} from './structured-agent-session-provider-switch-readiness'
 import {
   commitProviderSwitchOnRecord,
   hostSupportsTargetAgent,
@@ -54,31 +61,9 @@ export type SwitchStructuredAgentSessionProviderParams = {
   routingSource?: PelagoRoutingSource
   routingReason?: string
   tier?: PelagoRoutingTier
-}
-
-function isReplayedSwitchResult(value: unknown): value is AgentSessionSwitchProviderResult {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    'agent' in value &&
-    typeof value.agent === 'string' &&
-    'applied' in value &&
-    (value.applied === 'immediate' ||
-      value.applied === 'pending' ||
-      value.applied === 'unchanged') &&
-    'options' in value &&
-    typeof value.options === 'object' &&
-    value.options !== null
-  )
-}
-
-function readReplayedSwitchResult(
-  value: unknown,
-  fallbackAgent: StructuredAgentId
-): AgentSessionSwitchProviderResult {
-  return isReplayedSwitchResult(value)
-    ? value
-    : { agent: fallbackAgent, applied: 'unchanged', options: {} }
+  modelFabric?: ModelFabricSelectionRef | null
+  /** Host-only hint when `bots.update` already cleared `bot.modelFabric` before switching. */
+  outgoingModelFabricActive?: boolean
 }
 
 function switchProviderFields(params: SwitchStructuredAgentSessionProviderParams) {
@@ -95,7 +80,8 @@ function switchProviderFields(params: SwitchStructuredAgentSessionProviderParams
     ...(params.forceRestart ? { forceRestart: true } : {}),
     ...(params.routingSource ? { routingSource: params.routingSource } : {}),
     ...(params.routingReason ? { routingReason: params.routingReason } : {}),
-    ...(params.tier ? { tier: params.tier } : {})
+    ...(params.tier ? { tier: params.tier } : {}),
+    ...(params.modelFabric !== undefined ? { modelFabric: params.modelFabric } : {})
   }
 }
 
@@ -141,6 +127,16 @@ export async function switchStructuredAgentSessionProvider(
               'structured_agent_session_unsupported',
               { reason: 'hostUnsupported' },
               `This execution host cannot run ${params.agent} in native chat.`
+            )
+          }
+        }
+        if (params.modelFabric && !isManagedModelFabricAgent(params.agent)) {
+          return {
+            ok: false,
+            refusal: refuse(
+              'agent_session_operation_invalid',
+              { reason: 'requestMalformed' },
+              `${params.agent} does not support managed Model Fabric routing.`
             )
           }
         }
@@ -192,17 +188,21 @@ export async function switchStructuredAgentSessionProvider(
         const now = context.now()
         const safeReason = sanitizeRoutingReason(params.routingReason)
         if (params.agent === record.provider) {
-          const value = await applySameProviderSwitchOptions(
-            context,
-            sessionId,
-            session,
-            record,
-            cleanOptions,
-            params.replaceOptions === true,
-            now,
-            params.forceRestart === true
-          )
-          return { ok: true, value }
+          return {
+            ok: true,
+            value: await applySameProviderSwitchOptions(
+              context,
+              sessionId,
+              session,
+              record,
+              cleanOptions,
+              params.replaceOptions === true,
+              now,
+              params.forceRestart === true,
+              params.modelFabric,
+              params.outgoingModelFabricActive === true
+            )
+          }
         }
         let accountHome: AgentSessionAccountHome
         try {
@@ -226,6 +226,7 @@ export async function switchStructuredAgentSessionProvider(
             ...(params.routingSource ? { routingSource: params.routingSource } : {}),
             ...(safeReason ? { routingReason: safeReason } : {}),
             ...(params.tier ? { tier: params.tier } : {}),
+            ...(params.modelFabric !== undefined ? { modelFabric: params.modelFabric } : {}),
             fromProvider: latest.provider,
             requestedAt: now
           }
@@ -243,8 +244,11 @@ export async function switchStructuredAgentSessionProvider(
         if (await sessionOwesWorkForProviderSwitch(context, sessionId, session)) {
           return stagePending(record)
         }
-        if (session.child) {
-          await context.stopAgent(sessionId, { cause: 'evict', resting: true })
+        const preEvictFabric =
+          Boolean(params.outgoingModelFabricActive && record.modelFabric !== null) ||
+          isRecordModelFabricActive(context.deps, sessionId, record)
+        if (session.child && !(await tryEvictSessionChild(context, sessionId))) {
+          return stagePending(context.deps.store.getRecord(sessionId) ?? record)
         }
         const latest = context.deps.store.getRecord(sessionId)
         if (!latest) {
@@ -273,7 +277,9 @@ export async function switchStructuredAgentSessionProvider(
           resumePooledHandle: params.resumePooledHandle,
           routingSource: params.routingSource,
           routingReason: safeReason,
-          tier: params.tier
+          tier: params.tier,
+          modelFabric: params.modelFabric,
+          ...(preEvictFabric ? { outgoingModelFabricActive: true } : {})
         })
         return {
           ok: true,

@@ -83,14 +83,16 @@ export function PelagoBotSwitchScopeToggle({
             onKeyDown={(event) => {
               if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
                 event.preventDefault()
+                event.stopPropagation()
                 moveSelection(value, 1)
               } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
                 event.preventDefault()
+                event.stopPropagation()
                 moveSelection(value, -1)
               }
             }}
             className={cn(
-              'rounded px-1.5 py-0.5 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
+              'rounded px-1.5 py-0.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
               active
                 ? 'bg-background font-medium text-foreground shadow-xs'
                 : 'text-muted-foreground hover:text-foreground'

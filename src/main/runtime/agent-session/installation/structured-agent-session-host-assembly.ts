@@ -118,6 +118,9 @@ export async function installOnJournal(
     ...(deps.launchTools ? { launchTools: deps.launchTools } : {}),
     toolFreeSession: (sessionId) => toolFreeSession(deps.readOnlySession?.(sessionId) ?? null),
     ...(deps.assertNoTerminalWriter ? { assertNoTerminalWriter: deps.assertNoTerminalWriter } : {}),
+    ...(deps.isSessionModelFabricEnabled
+      ? { isSessionModelFabricEnabled: deps.isSessionModelFabricEnabled }
+      : {}),
     ...(catalogOwner.modelCatalog ? { modelCatalog: catalogOwner.modelCatalog } : {})
   })
   // Relayed output is acked once the writes covering it landed; streamed text is flushed only on

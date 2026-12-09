@@ -33,6 +33,17 @@ CREATE TABLE IF NOT EXISTS pelago_model_usage_events (
 );
 CREATE INDEX IF NOT EXISTS idx_pelago_usage_bot_time ON pelago_model_usage_events(bot_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_pelago_usage_time ON pelago_model_usage_events(created_at DESC);
+CREATE TABLE IF NOT EXISTS pelago_cache_affinity (
+  scope_key TEXT PRIMARY KEY,
+  provider_id TEXT NOT NULL,
+  model_id TEXT NOT NULL,
+  key_id TEXT NOT NULL,
+  ttl_ms INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL,
+  last_hit_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_pelago_affinity_expires ON pelago_cache_affinity(expires_at);
+CREATE INDEX IF NOT EXISTS idx_pelago_affinity_provider ON pelago_cache_affinity(provider_id, key_id);
 `
 
 export function buildSummarizeUsageSql(whereClause: string): string {

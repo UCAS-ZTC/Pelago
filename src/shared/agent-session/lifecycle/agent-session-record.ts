@@ -43,6 +43,10 @@ import {
 
 import type { AgentSessionRunPlacement } from './agent-session-run-placement'
 import {
+  isOptionalModelFabricSelection,
+  type ModelFabricSelectionRef
+} from '../../model-fabric/model-fabric-identifiers'
+import {
   hasValidOptionalProviderSwitchFields,
   isAgentSessionOptions,
   type AgentSessionProviderSwitchFields
@@ -137,6 +141,8 @@ export type AgentSessionRecord = AgentSessionProviderSwitchFields & {
   launchDirectory?: string
   /** Provider options the user chose, replayed whenever a new owner starts the session. */
   options?: Record<string, string>
+  /** Session-scoped Model Fabric route: object = explicit BYOK/group, null = native opt-out, absent = inherit. */
+  modelFabric?: ModelFabricSelectionRef | null
   /** The permission mode the user chose; Orca's, so a provider's options answer never replaces it. */
   permissionMode?: string
   usageLimitContinueCancel?: { turnItemId: string; resetsAt: number }
@@ -319,6 +325,7 @@ export function isPersistedAgentSessionObservationRecord(
       (record.launchDirectory === undefined ||
         isBoundedString(record.launchDirectory, MAX_PATH_LENGTH)) &&
       (record.options === undefined || isAgentSessionOptions(record.options)) &&
+      isOptionalModelFabricSelection(record.modelFabric) &&
       (record.permissionMode === undefined ||
         isBoundedString(record.permissionMode, MAX_ID_LENGTH)) &&
       isOptionalUsageLimitContinueCancel(record.usageLimitContinueCancel) &&
@@ -360,14 +367,9 @@ export function isPersistedAgentSessionObservationRecord(
 }
 
 /** Writable records require the complete observation and a safe next-grant floor. */
-export function isPersistedAgentSessionRecord(
+export const isPersistedAgentSessionRecord = (
   value: unknown
-): value is PersistedAgentSessionRecord {
-  if (!isPersistedAgentSessionObservationRecord(value)) {
-    return false
-  }
-  const floor = value.lease.minimumNextFence
-  return (
-    floor === undefined || (typeof floor === 'number' && Number.isSafeInteger(floor) && floor >= 0)
-  )
-}
+): value is PersistedAgentSessionRecord =>
+  isPersistedAgentSessionObservationRecord(value) &&
+  (value.lease.minimumNextFence === undefined ||
+    isNonNegativeSafeInteger(value.lease.minimumNextFence))

@@ -23,6 +23,7 @@ import {
   MODEL_FABRIC_AUTH_MODES,
   MODEL_FABRIC_PROTOCOLS,
   type ModelFabricAuthMode,
+  type ModelFabricCacheAffinityMode,
   type ModelFabricProbeResult,
   type ModelFabricProtocol,
   type ModelFabricProvider
@@ -43,6 +44,7 @@ import {
   parseModelFabricProtocol
 } from './pelago-model-fabric-labels'
 import { PelagoModelFabricEndpointActions } from './PelagoModelFabricMagpieProbeBox'
+import { PelagoModelFabricCacheAffinitySelect } from './PelagoModelFabricRoutingSelects'
 import type { ZtcSharedRuntimeTarget } from './ztc-shared-bot-client'
 
 export function PelagoModelFabricEndpointForm({
@@ -68,6 +70,9 @@ export function PelagoModelFabricEndpointForm({
     String(Math.round(provider.failover.cooldownMs / 1000))
   )
   const [maxAttempts, setMaxAttempts] = useState(String(provider.failover.maxAttempts))
+  const [cacheAffinity, setCacheAffinity] = useState<ModelFabricCacheAffinityMode | 'auto'>(
+    provider.cacheAffinity ?? 'auto'
+  )
   const [saving, setSaving] = useState(false)
   const [probing, setProbing] = useState(false)
   const [syncing, setSyncing] = useState(false)
@@ -87,7 +92,8 @@ export function PelagoModelFabricEndpointForm({
     isEndpointDirty ||
     enabled !== provider.enabled ||
     Number(cooldownSec) * 1000 !== provider.failover.cooldownMs ||
-    Number(maxAttempts) !== provider.failover.maxAttempts
+    Number(maxAttempts) !== provider.failover.maxAttempts ||
+    (cacheAffinity === 'auto' ? undefined : cacheAffinity) !== provider.cacheAffinity
   const busy = saving || probing || syncing || Boolean(offline)
 
   const handleProtocolChange = (raw: string) => {
@@ -147,6 +153,7 @@ export function PelagoModelFabricEndpointForm({
             authHeaderMode: authMode,
             enabled,
             allowPrivateNetwork: allowPrivate,
+            cacheAffinity: cacheAffinity === 'auto' ? null : cacheAffinity,
             failover: { cooldownMs: cdMs, maxAttempts: attempts }
           },
           target
@@ -154,6 +161,7 @@ export function PelagoModelFabricEndpointForm({
         setBaseUrl(res.provider.baseUrl)
         setCooldownSec(String(Math.round(res.provider.failover.cooldownMs / 1000)))
         setMaxAttempts(String(res.provider.failover.maxAttempts))
+        setCacheAffinity(res.provider.cacheAffinity ?? 'auto')
         onUpdated(res.provider)
         toast.success(t('pelago.modelFabric.sheet.saved', 'Provider settings saved.'))
       }
@@ -353,6 +361,14 @@ export function PelagoModelFabricEndpointForm({
           />
         </div>
       </div>
+
+      <PelagoModelFabricCacheAffinitySelect
+        id="pmf-sheet-affinity"
+        value={cacheAffinity}
+        strategy={provider.keyStrategy ?? 'order'}
+        disabled={busy}
+        onChange={setCacheAffinity}
+      />
 
       <div className="flex items-center justify-between gap-2 rounded-md border border-border/70 bg-background/60 px-2.5 py-2">
         <div className="min-w-0 space-y-0.5">
