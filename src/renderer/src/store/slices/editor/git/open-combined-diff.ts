@@ -1,3 +1,4 @@
+import { isPelagoIdeDedicatedEditorActive } from '@/pelago-shell/pelago-ide-layout-store'
 import { editorPlacementIntent } from '../tabs/editor-placement-intent'
 import {
   buildEditorActiveResult,
@@ -67,7 +68,9 @@ export function createOpenCombinedDiff(
           ? 'Uncommitted Changes'
           : 'All Changes'
       const placementId = options?.placementWorkspaceId ?? worktreeId
-      const intent = editorPlacementIntent(get, placementId)
+      const intent = isPelagoIdeDedicatedEditorActive(placementId)
+        ? null
+        : editorPlacementIntent(get, placementId)
       const groupId = resolveEditorOpenTargetGroupId(get(), placementId, options?.targetGroupId)
       set((s) => {
         const branchSummary = s.gitBranchCompareSummaryByWorktree[worktreeId]
@@ -88,7 +91,7 @@ export function createOpenCombinedDiff(
           .map((entry) => ({ path: entry.path, conflictKind: entry.conflictKind! }))
         // Why: snapshot entries at open time so a later commit can't yank them and force a rebuild that loses loaded content + scroll position.
         const uncommittedEntriesSnapshot = relevantEntries
-        intent.register(id)
+        intent?.register(id)
         const existing = s.openFiles.find((f) => f.id === id)
         if (existing) {
           return {
@@ -136,7 +139,7 @@ export function createOpenCombinedDiff(
           ...buildEditorActiveResult(s, placementId, id)
         }
       })
-      intent.finish(() =>
+      intent?.finish(() =>
         openWorkspaceEditorItem(get(), id, placementId, label, 'diff', false, groupId)
       )
     },
@@ -149,11 +152,13 @@ export function createOpenCombinedDiff(
         contentOwner.operationProvenance?.generation.route.executionHostId ?? undefined
       )
       const placementId = options?.placementWorkspaceId ?? worktreeId
-      const intent = editorPlacementIntent(get, placementId)
+      const intent = isPelagoIdeDedicatedEditorActive(placementId)
+        ? null
+        : editorPlacementIntent(get, placementId)
       const groupId = resolveEditorOpenTargetGroupId(get(), placementId, options?.targetGroupId)
       set((s) => {
         const branchEntriesSnapshot = s.gitBranchChangesByWorktree[worktreeId] ?? []
-        intent.register(id)
+        intent?.register(id)
         const existing = s.openFiles.find((f) => f.id === id)
         if (existing) {
           return {
@@ -196,7 +201,7 @@ export function createOpenCombinedDiff(
           ...buildEditorActiveResult(s, placementId, id)
         }
       })
-      intent.finish(() =>
+      intent?.finish(() =>
         openWorkspaceEditorItem(
           get(),
           id,
@@ -221,10 +226,12 @@ export function createOpenCombinedDiff(
         ? `Commit ${commitCompare.compareRef}: ${subject}`
         : `Commit ${commitCompare.compareRef}`
       const placementId = options?.placementWorkspaceId ?? worktreeId
-      const intent = editorPlacementIntent(get, placementId)
+      const intent = isPelagoIdeDedicatedEditorActive(placementId)
+        ? null
+        : editorPlacementIntent(get, placementId)
       const groupId = resolveEditorOpenTargetGroupId(get(), placementId, options?.targetGroupId)
       set((s) => {
-        intent.register(id)
+        intent?.register(id)
         const existing = s.openFiles.find((f) => f.id === id)
         if (existing) {
           return {
@@ -267,7 +274,7 @@ export function createOpenCombinedDiff(
           ...buildEditorActiveResult(s, placementId, id)
         }
       })
-      intent.finish(() =>
+      intent?.finish(() =>
         openWorkspaceEditorItem(get(), id, placementId, label, 'diff', false, groupId)
       )
     }

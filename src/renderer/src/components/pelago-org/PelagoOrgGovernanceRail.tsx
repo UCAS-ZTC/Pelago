@@ -1,6 +1,6 @@
 // Wide-viewport right governance & FinOps rail (Overview | Approvals | FinOps) for PelagoOrgPanel.
 import { useId, useMemo, useRef, useState } from 'react'
-import { BarChart3, ChevronRight, Coins, History, ListChecks } from 'lucide-react'
+import { BarChart3, ChevronRight, Coins, History, ListChecks, ShieldCheck } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
@@ -29,6 +29,9 @@ export function PelagoOrgGovernanceRail({
   target,
   hostOffline,
   isCompanyDesk,
+  fillHeight = false,
+  policyBadgeText,
+  timeoutText,
   refreshSeq,
   finops,
   bots,
@@ -45,6 +48,9 @@ export function PelagoOrgGovernanceRail({
   target: PelagoOrgRpcTarget
   hostOffline: boolean
   isCompanyDesk: boolean
+  fillHeight?: boolean
+  policyBadgeText?: string
+  timeoutText?: string
   refreshSeq: number
   finops: PelagoModelFinopsSummary | null
   bots: readonly Bot[]
@@ -144,8 +150,13 @@ export function PelagoOrgGovernanceRail({
       data-pelago-org-governance-rail=""
       aria-label={t('pelago.org.rail.aria', 'Organization governance and FinOps panel')}
       className={cn(
-        'sticky top-0 flex flex-col overflow-hidden rounded-xl border border-border bg-card shadow-xs',
-        isCompanyDesk ? 'max-h-[calc(100vh-6.25rem)]' : 'max-h-[calc(100vh-11.5rem)]'
+        'flex flex-col overflow-hidden rounded-xl border border-border bg-card shadow-xs',
+        fillHeight
+          ? 'h-full min-h-0'
+          : cn(
+              'sticky top-0',
+              isCompanyDesk ? 'max-h-[calc(100dvh-8.5rem)]' : 'max-h-[calc(100dvh-11.5rem)]'
+            )
       )}
     >
       <div
@@ -195,7 +206,7 @@ export function PelagoOrgGovernanceRail({
         aria-labelledby={`${baseId}-tab-${activeTab}`}
         className="scrollbar-sleek @container min-h-0 flex-1 overflow-y-auto p-2.5 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset [&_[data-slot=card]]:border-border [&_[data-slot=card]]:bg-background/70 [&_[data-slot=card-content]]:px-3 [&_[data-slot=card-header]]:px-3"
       >
-        <div className={activeTab === 'overview' ? 'flex flex-col gap-2.5' : 'hidden'}>
+        <div className={activeTab === 'overview' ? 'flex min-h-full flex-col gap-2.5' : 'hidden'}>
           <button
             type="button"
             onClick={() => selectTab('approvals', true)}
@@ -333,6 +344,16 @@ export function PelagoOrgGovernanceRail({
               </span>
             )}
           </button>
+
+          {policyBadgeText ? (
+            <div className="mt-auto flex items-center justify-between gap-2 rounded-lg border border-border/70 bg-muted/25 px-3 py-2 text-3xs text-muted-foreground tabular-nums">
+              <span className="flex min-w-0 items-center gap-1.5 font-medium text-foreground/85">
+                <ShieldCheck className="size-3.5 shrink-0 text-primary" aria-hidden />
+                <span className="truncate">{policyBadgeText}</span>
+              </span>
+              {timeoutText ? <span className="shrink-0">{timeoutText}</span> : null}
+            </div>
+          ) : null}
         </div>
 
         {visited.approvals ? (

@@ -1,3 +1,4 @@
+import { isPelagoIdeDedicatedEditorActive } from '@/pelago-shell/pelago-ide-layout-store'
 import { closedEditorFileSnapshot } from './closed-editor-file-snapshot'
 import { workspaceEditorFiles } from '../tabs/workspace-editor-files'
 import type { EditorGet, EditorSet } from '../types/editor-set-get'
@@ -172,9 +173,13 @@ export function createRecentlyClosedEditorTabs(
               s.unifiedTabsByWorktree?.[activeWorktreeId],
               closedTabOrderIds
             )
-          const capturedFiles = workspaceEditorFiles(
-            records.openFiles,
-            records.unifiedTabsByWorktree[activeWorktreeId]
+          const capturedFiles = (
+            isPelagoIdeDedicatedEditorActive(activeWorktreeId)
+              ? records.openFiles.filter((file) => file.worktreeId === activeWorktreeId)
+              : workspaceEditorFiles(
+                  records.openFiles,
+                  records.unifiedTabsByWorktree[activeWorktreeId]
+                )
           ).filter((file) => !kept.has(file.id))
           let nextRecentClosed = s.recentlyClosedEditorTabsByWorktree[activeWorktreeId] ?? []
           let capturedCloseCount = 0

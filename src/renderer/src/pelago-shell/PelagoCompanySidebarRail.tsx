@@ -1,6 +1,6 @@
 // Compact 64px monogram avatar rail rendered when PelagoCompanySidebar is collapsed to 'rail' mode.
 import type { LucideIcon } from 'lucide-react'
-import { Hash, PanelLeftOpen, Plus, Settings, Smartphone } from 'lucide-react'
+import { Code2, Hash, PanelLeftOpen, Plus, Settings, Smartphone } from 'lucide-react'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
 import { botRefKey } from '@/lib/bot-hosts'
@@ -36,6 +36,7 @@ export function PelagoCompanySidebarRail({
   needsYouByBotId,
   unreadByBotKey,
   statusBarRendered,
+  isEngineeringMode = false,
   macTrafficLightClearance,
   onOpenBot,
   onOpenGroup,
@@ -43,6 +44,7 @@ export function PelagoCompanySidebarRail({
   onOpenMobile,
   onOpenSettings,
   onOpenWhatsNew,
+  onSwitchEngineering,
   onExpand
 }: {
   hostId: ExecutionHostId
@@ -57,6 +59,7 @@ export function PelagoCompanySidebarRail({
   needsYouByBotId: ReadonlyMap<string, number>
   unreadByBotKey: ReadonlyMap<string, boolean>
   statusBarRendered: boolean
+  isEngineeringMode?: boolean
   macTrafficLightClearance: boolean
   onOpenBot: (bot: Bot) => void
   onOpenGroup: (group: BotGroup) => void
@@ -64,6 +67,7 @@ export function PelagoCompanySidebarRail({
   onOpenMobile: () => void
   onOpenSettings: () => void
   onOpenWhatsNew: () => void
+  onSwitchEngineering: () => void
   onExpand: () => void
 }): React.JSX.Element {
   const t = useTranslate()
@@ -79,6 +83,7 @@ export function PelagoCompanySidebarRail({
       aria-label={t('pelago.sidebar.aria', 'Company workspace navigation')}
       className={cn(
         'flex h-full w-16 shrink-0 flex-col items-center bg-sidebar text-sidebar-foreground select-none',
+        isEngineeringMode && 'border-r border-sidebar-border',
         macTrafficLightClearance && 'pt-9'
       )}
     >
@@ -205,6 +210,30 @@ export function PelagoCompanySidebarRail({
 
       <div className="flex w-full shrink-0 flex-col items-center gap-1 border-t border-sidebar-border/70 py-2">
         {!statusBarRendered ? <PelagoSidebarQuotasPill hostId={hostId} compact /> : null}
+        {!isEngineeringMode ? (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button
+                type="button"
+                data-pelago-rail-ide-switch=""
+                aria-label={t(
+                  'pelago.shell.switchEngineeringTip',
+                  'Switch to Coding IDE (Company tasks keep running in background)'
+                )}
+                onClick={onSwitchEngineering}
+                className="flex size-8 cursor-pointer items-center justify-center rounded-xl text-sidebar-foreground/75 transition-colors hover:bg-sidebar-accent/65 hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+              >
+                <Code2 className="size-3.5" aria-hidden />
+              </button>
+            </TooltipTrigger>
+            <TooltipContent side="right" sideOffset={8}>
+              {t(
+                'pelago.shell.switchEngineeringTip',
+                'Switch to Coding IDE (Company tasks keep running in background)'
+              )}
+            </TooltipContent>
+          </Tooltip>
+        ) : null}
         <Tooltip>
           <TooltipTrigger asChild>
             <button

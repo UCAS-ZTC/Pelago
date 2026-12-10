@@ -1,4 +1,5 @@
 import { useCallback, useRef } from 'react'
+import { isPelagoIdeDedicatedEditorActive } from '@/pelago-shell/pelago-ide-layout-store'
 import { useAppStore } from '../../../store/index'
 import { needsSavePromptOnClose } from '@/store/slices/editor/buffers/editor-buffer-close-rule'
 import { runAfterEditorFramesFlush } from '../../editor/save/flush/editor-pending-flush'
@@ -125,7 +126,9 @@ export function useTerminalEditorCloseQueue(controller: TerminalEditorCloseFound
         state.activateTab(tab.id, { preservePreview: true })
       }
       setActiveFile(nextFileId, workspaceId ?? undefined)
-      setActiveTabType('editor', workspaceId)
+      if (!isPelagoIdeDedicatedEditorActive(workspaceId)) {
+        setActiveTabType('editor', workspaceId)
+      }
       setSaveDialogFileId(nextFileId)
       return
     }

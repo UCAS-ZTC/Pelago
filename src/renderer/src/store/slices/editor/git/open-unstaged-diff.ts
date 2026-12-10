@@ -1,3 +1,4 @@
+import { isPelagoIdeDedicatedEditorActive } from '@/pelago-shell/pelago-ide-layout-store'
 import { editorPlacementIntent } from '../tabs/editor-placement-intent'
 import type { EditorGet, EditorSet } from '../types/editor-set-get'
 import type { EditorSlice } from '../types/editor-slice'
@@ -23,7 +24,8 @@ export function createOpenUnstagedDiff(
   return {
     openDiff: (worktreeId, filePath, relativePath, language, staged, options) => {
       const placementId = options?.placementWorkspaceId ?? worktreeId
-      const intent = editorPlacementIntent(get, placementId)
+      const dedicatedIdeEditor = isPelagoIdeDedicatedEditorActive(placementId)
+      const intent = dedicatedIdeEditor ? null : editorPlacementIntent(get, placementId)
       const isPreview = resolveEditorPreviewIntent(get(), options?.preview)
       const selection = options?.selection
       let editorItemTargetGroupId = options?.targetGroupId
@@ -37,7 +39,7 @@ export function createOpenUnstagedDiff(
           undefined,
           contentOwner.operationProvenance?.generation.route.executionHostId ?? undefined
         )
-        intent.register(id)
+        intent?.register(id)
         editorItemFileId = id
         const targetGroupId =
           resolveEditorOpenTargetGroupId(s, placementId, options?.targetGroupId) ?? undefined
@@ -98,7 +100,7 @@ export function createOpenUnstagedDiff(
           ...activeResult
         }
       })
-      intent.finish(() =>
+      intent?.finish(() =>
         openWorkspaceEditorItem(
           get(),
           editorItemFileId,

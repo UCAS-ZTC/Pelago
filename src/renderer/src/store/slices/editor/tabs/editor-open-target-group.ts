@@ -1,3 +1,4 @@
+import { isPelagoIdeDedicatedEditorActive } from '@/pelago-shell/pelago-ide-layout-store'
 import { editorTabContentTypeForMode, isEditorTabContentType } from './editor-tab-content-type'
 import { ownsGlobalSelection } from '../../../workspaces/selection/global-selection-owner'
 import { pickAdjacentEditorOpenGroupId } from './editor-open-adjacent-group'
@@ -190,14 +191,17 @@ export function buildEditorActiveResult(
   activeFileId?: string
   activeTabType?: 'editor'
   activeFileIdByWorktree: Record<string, string | null>
-  activeTabTypeByWorktree: Record<string, WorkspaceVisibleTabType>
+  activeTabTypeByWorktree?: Record<string, WorkspaceVisibleTabType>
 } {
+  const dedicatedIde = isPelagoIdeDedicatedEditorActive(worktreeId)
+  const activeGlobalSelection = ownsGlobalSelection(state, worktreeId)
   return {
     // Why: only the on-screen worktree owns the main editor; a background or floating open updates only the per-worktree maps.
-    ...(ownsGlobalSelection(state, worktreeId)
-      ? { activeFileId: fileId, activeTabType: 'editor' as const }
-      : {}),
+    ...(activeGlobalSelection ? { activeFileId: fileId } : {}),
+    ...(activeGlobalSelection && !dedicatedIde ? { activeTabType: 'editor' } : {}),
     activeFileIdByWorktree: { ...state.activeFileIdByWorktree, [worktreeId]: fileId },
-    activeTabTypeByWorktree: { ...state.activeTabTypeByWorktree, [worktreeId]: 'editor' }
+    ...(dedicatedIde
+      ? {}
+      : { activeTabTypeByWorktree: { ...state.activeTabTypeByWorktree, [worktreeId]: 'editor' } })
   }
 }

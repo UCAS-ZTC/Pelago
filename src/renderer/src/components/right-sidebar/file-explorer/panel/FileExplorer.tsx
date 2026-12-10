@@ -44,6 +44,7 @@ import { useWslHostUnavailableReason } from '../../../../runtime/hosts/wsl/wsl-h
 import { useWslHostReadOutage } from '../../../wsl-host-stopped/use-stopped-wsl-host'
 import { useTranslate } from '@/i18n/use-translate'
 import { useUiLanguageRevision } from '@/i18n/use-ui-language-revision'
+import { usePelagoIdeExplorerVisible } from '@/pelago-shell/pelago-ide-layout-store'
 
 /** Coordinates scoped navigation while retaining the actual worktree root for file operations and runtime routing. */
 function FileExplorerFiles(): React.JSX.Element {
@@ -74,6 +75,8 @@ function FileExplorerFiles(): React.JSX.Element {
   const activeFileId = useAppStore((s) => s.activeFileId)
   const openFiles = useAppStore((s) => s.openFiles)
   const rightSidebarOpen = useAppStore((s) => s.rightSidebarOpen)
+  const ideExplorerVisible = usePelagoIdeExplorerVisible()
+  const explorerSurfaceOpen = rightSidebarOpen || ideExplorerVisible
   const showDotfiles = useAppStore((s) =>
     activeWorktreeId ? (s.showDotfilesByWorktree[activeWorktreeId] ?? true) : true
   )
@@ -91,7 +94,7 @@ function FileExplorerFiles(): React.JSX.Element {
   const isFilesViewActive = explorerView === 'files'
   const visibleFilesWorktreePath = getVisibleFileExplorerWorktreePath({
     explorerView,
-    rightSidebarOpen,
+    rightSidebarOpen: explorerSurfaceOpen,
     worktreePath
   })
   const repoName = activeRepo?.displayName ?? (worktreePath ? basename(worktreePath) : '')
@@ -292,7 +295,11 @@ function FileExplorerFiles(): React.JSX.Element {
             sparse={!!activeWorktree?.isSparse}
           />
         )}
-        <FileExplorerQueryStrip view={explorerView} onSelectView={setRightSidebarExplorerView}>
+        <FileExplorerQueryStrip
+          view={explorerView}
+          onSelectView={setRightSidebarExplorerView}
+          hideViewSwitch={ideExplorerVisible}
+        >
           {/* Keep query rows mounted to preserve input selection when switching modes. */}
           <div className="relative min-h-8">
             <div hidden={explorerView !== 'files'}>

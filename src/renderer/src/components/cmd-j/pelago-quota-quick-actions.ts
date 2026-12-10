@@ -1,14 +1,12 @@
 // Cmd+J quick actions for switching Pelago's configurable Model Quota status bar style (Dock / Floating / Compact).
 import { Gauge } from 'lucide-react'
-import {
-  getPelagoExperienceMode,
-  setPelagoExperienceMode
-} from '@/app-shell/appearance/pelago-experience-mode-store'
+import { getPelagoExperienceMode } from '@/app-shell/appearance/pelago-experience-mode-store'
 import { translate } from '@/i18n/i18n'
 import {
   setPelagoStatusBarStyle,
   type PelagoStatusBarStyle
 } from '@/pelago-shell/pelago-atelier-preferences'
+import { switchPelagoExperienceModeWithContinuity } from '@/pelago-shell/pelago-mode-workspace-memory'
 import { setPelagoStatusBarMode } from '@/pelago-shell/pelago-shell-preferences'
 import { useAppStore } from '@/store/index'
 import type { CmdJQuickAction } from './quick-actions'
@@ -30,7 +28,7 @@ function quotaStyleAction(
     run: async () => {
       setPelagoStatusBarStyle(style)
       if (getPelagoExperienceMode() !== 'simple') {
-        setPelagoExperienceMode('simple')
+        switchPelagoExperienceModeWithContinuity('simple')
       }
       setPelagoStatusBarMode('always')
       useAppStore.getState().setStatusBarVisible(true)

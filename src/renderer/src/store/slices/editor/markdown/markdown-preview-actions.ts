@@ -1,3 +1,4 @@
+import { isPelagoIdeDedicatedEditorActive } from '@/pelago-shell/pelago-ide-layout-store'
 import { editorPlacementIntent } from '../tabs/editor-placement-intent'
 import type { EditorGet, EditorSet } from '../types/editor-set-get'
 import type { EditorSlice } from '../types/editor-slice'
@@ -79,7 +80,9 @@ export function createMarkdownPreviewActions(
     openMarkdownPreview: (file, options) => {
       const initialState = get()
       const placementWorkspaceId = options?.placementWorkspaceId ?? file.worktreeId
-      const intent = editorPlacementIntent(get, placementWorkspaceId)
+      const intent = isPelagoIdeDedicatedEditorActive(placementWorkspaceId)
+        ? null
+        : editorPlacementIntent(get, placementWorkspaceId)
       const resolvedRuntimeEnvironmentId =
         file.runtimeEnvironmentId === null
           ? null
@@ -124,7 +127,7 @@ export function createMarkdownPreviewActions(
       if (placement?.kind === 'split' && !targetGroupId) {
         return false
       }
-      intent.register(id)
+      intent?.register(id)
       const anchor = options?.anchor || undefined
       set((s) => {
         const existing = s.openFiles.find((openFile) => openFile.id === id)
@@ -217,10 +220,10 @@ export function createMarkdownPreviewActions(
         targetGroupId &&
         !isLiveLinkOpenGroup(get(), placementWorkspaceId, targetGroupId)
       ) {
-        intent.finish(null)
+        intent?.finish(null)
         return false
       }
-      intent.finish(() =>
+      intent?.finish(() =>
         openWorkspaceEditorItem(
           get(),
           id,

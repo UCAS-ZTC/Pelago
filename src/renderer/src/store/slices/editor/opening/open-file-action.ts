@@ -6,6 +6,7 @@ import { EDITOR_FOCUS_REQUEST_TTL_MS } from '../types/pending-editor-reveal'
 import { takeNextEditorFocusRequestToken } from '../focus/editor-focus-reveal'
 import { applyOpenFileToState } from './open-file-apply'
 import type { OpenFileApplyScratch } from './open-file-apply'
+import { isPelagoIdeDedicatedEditorActive } from '@/pelago-shell/pelago-ide-layout-store'
 import {
   afterPendingTab,
   pendingTabGroupId
@@ -28,7 +29,8 @@ export function createOpenFileAction(
     onShown?: (result: EditorOpenResult | null) => void
   ): { fileId: string; result: EditorOpenResult | null } => {
     const editorItemWorktreeId = options?.placementWorkspaceId ?? file.worktreeId
-    const intent = editorPlacementIntent(get, editorItemWorktreeId)
+    const dedicatedIdeEditor = isPelagoIdeDedicatedEditorActive(editorItemWorktreeId)
+    const intent = dedicatedIdeEditor ? null : editorPlacementIntent(get, editorItemWorktreeId)
     const scratch: OpenFileApplyScratch = {
       editorItemFileId: file.filePath,
       editorItemTargetGroupId: options?.targetGroupId,
@@ -38,12 +40,12 @@ export function createOpenFileAction(
     set((s) => {
       const patch = applyOpenFileToState(s, file, options, scratch, linkIntent)
       if (!scratch.refused) {
-        intent.register(scratch.editorItemFileId)
+        intent?.register(scratch.editorItemFileId)
       }
       return patch
     })
     if (scratch.refused) {
-      intent.finish(null)
+      intent?.finish(null)
       return { fileId: scratch.editorItemFileId, result: null }
     }
     // Why: a reentrant update may remove the chosen group after selection; never recreate it.
@@ -52,8 +54,32 @@ export function createOpenFileAction(
       scratch.editorItemTargetGroupId &&
       !isLiveEditorOpenGroup(get(), editorItemWorktreeId, scratch.editorItemTargetGroupId)
     ) {
-      intent.finish(null)
+      intent?.finish(null)
       return { fileId: scratch.editorItemFileId, result: null }
+    }
+    if (dedicatedIdeEditor || !intent) {
+      if (options?.focusEditor) {
+        set({
+          pendingEditorFocusRequest: {
+            fileId: scratch.editorItemFileId,
+            worktreeId: editorItemWorktreeId,
+            viewStateId: scratch.editorItemFileId,
+            focusedAtOpen:
+              typeof document === 'undefined' || !document.activeElement
+                ? null
+                : new WeakRef(document.activeElement),
+            expiresAt: Date.now() + EDITOR_FOCUS_REQUEST_TTL_MS,
+            token: takeNextEditorFocusRequestToken()
+          }
+        })
+      }
+      const ideResult: EditorOpenResult = {
+        fileId: scratch.editorItemFileId,
+        viewStateId: scratch.editorItemFileId,
+        groupId: scratch.editorItemTargetGroupId ?? editorItemWorktreeId
+      }
+      onShown?.(ideResult)
+      return { fileId: scratch.editorItemFileId, result: ideResult }
     }
     const editorItemViewStateId =
       intent.finish(() =>

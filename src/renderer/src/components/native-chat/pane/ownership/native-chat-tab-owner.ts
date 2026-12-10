@@ -1,3 +1,4 @@
+import { findPelagoIdeAgentTabOwnerWorktreeId } from '@/pelago-shell/pelago-ide-agent-session-registry'
 import {
   chatWorkspaceByTabId,
   chatWorkspaceByTabId as findTerminalTabWorktreeId
@@ -15,7 +16,8 @@ export function findNativeChatTabOwnerWorktreeId(
 ): string | null {
   return (
     findTerminalTabWorktreeId(state.tabsByWorktree, tabId) ??
-    chatWorkspaceByTabId(state.unifiedTabsByWorktree, tabId)
+    chatWorkspaceByTabId(state.unifiedTabsByWorktree, tabId) ??
+    findPelagoIdeAgentTabOwnerWorktreeId(tabId)
   )
 }
 

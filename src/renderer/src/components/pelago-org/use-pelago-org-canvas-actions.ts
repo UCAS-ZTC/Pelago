@@ -36,16 +36,7 @@ export function usePelagoOrgCanvasActions({
   hostGroups: readonly BotGroup[]
   terms: ResolvedPelagoOrgTerminology
   onChanged: () => Promise<void>
-}): {
-  tidying: boolean
-  handleOpenChannel: (groupId: string) => void
-  handleDropBotToDept: (botId: string, deptId: string, asHead: boolean) => void
-  handleDropDeptToDept: (childDeptId: string, parentDeptId: string | null) => void
-  handleAttachAllToChief: () => Promise<void>
-  handleAppointChief: (botId: string) => void
-  handleDropBotToChief: (botId: string) => void
-  handleDropUnassign: (botId: string) => void
-} {
+}) {
   const t = useTranslate()
   const mountedRef = useRef(true)
   const hostIdRef = useRef(hostId)
@@ -243,13 +234,24 @@ export function usePelagoOrgCanvasActions({
     )
   }
 
+  const runDetachedBotMutation = (
+    botId: string,
+    mutate: () => Promise<unknown>,
+    toastMsg: string
+  ) =>
+    runOrgMutation(async (startedHost) => {
+      if (!(await clearSourceHeadAssignments(botId, null, startedHost))) {
+        return false
+      }
+      await mutate()
+      return true
+    }, toastMsg)
+
   const handleAppointChief = (botId: string) =>
-    runOrgMutation(
-      async (startedHost) => {
-        if (!(await clearSourceHeadAssignments(botId, null, startedHost))) {
-          return false
-        }
-        await assignPelagoBotOrg(
+    runDetachedBotMutation(
+      botId,
+      () =>
+        assignPelagoBotOrg(
           {
             botId,
             role: 'chief',
@@ -258,46 +260,43 @@ export function usePelagoOrgCanvasActions({
             demoteExistingChief: true
           },
           target
-        )
-        return true
-      },
+        ),
       t('ztc.org.edit.saved', 'Organization profile updated.')
     )
 
   const handleDropBotToChief = (botId: string) => {
-    if (!chiefBot) {
-      return
+    if (chiefBot) {
+      runDetachedBotMutation(
+        botId,
+        () => assignPelagoBotOrg({ botId, departmentId: null, managerBotId: chiefBot.id }, target),
+        t('ztc.org.pyramid.movedUnderChief', 'Assigned directly under {{chief}}.', {
+          chief: chiefBot.name
+        })
+      )
     }
-    runOrgMutation(
-      async (startedHost) => {
-        if (!(await clearSourceHeadAssignments(botId, null, startedHost))) {
-          return false
-        }
-        await assignPelagoBotOrg({ botId, departmentId: null, managerBotId: chiefBot.id }, target)
-        return true
-      },
-      t('ztc.org.pyramid.movedUnderChief', 'Assigned directly under {{chief}}.', {
-        chief: chiefBot.name
-      })
-    )
   }
 
-  const handleDropUnassign = (botId: string) =>
-    runOrgMutation(
-      async (startedHost) => {
-        if (!(await clearSourceHeadAssignments(botId, null, startedHost))) {
-          return false
-        }
-        await assignPelagoDepartmentMembers(
-          { deptId: null, botIds: [botId], followDepartmentLine: false },
-          target
-        )
-        return true
-      },
+  const handleDropUnassign = (botId: string) => {
+    const bot = botById.get(botId)
+    const org = bot ? normalizeBotOrg(bot) : null
+    const detached = Boolean(org && !org.departmentId && !org.managerBotId)
+    if (detached && !departments.some((d) => d.headBotId === botId)) {
+      return
+    }
+    return runDetachedBotMutation(
+      botId,
+      () =>
+        org && !org.departmentId && org.managerBotId
+          ? assignPelagoBotOrg({ botId, departmentId: null, managerBotId: null }, target)
+          : assignPelagoDepartmentMembers(
+              { deptId: null, botIds: [botId], followDepartmentLine: false },
+              target
+            ),
       t('ztc.org.pyramid.unassignedDone', 'Removed from {{unit}}.', {
         unit: terms.departmentLabel
       })
     )
+  }
 
   return {
     tidying,

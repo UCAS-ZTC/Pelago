@@ -165,9 +165,18 @@ export default function ZtcDashboardPage(): React.JSX.Element {
           ) : null}
           <RailPageScroll
             containerGutter
-            className="scrollbar-sleek min-w-0 flex-1 overflow-y-auto"
+            className={cn(
+              'scrollbar-sleek min-w-0 flex-1 overflow-y-auto',
+              section === 'org' && 'flex flex-col'
+            )}
           >
-            <div className={cn('flex flex-col gap-3.5 py-4', RAIL_PAGE_GUTTER_X)}>
+            <div
+              className={cn(
+                'flex flex-col gap-3.5 py-4',
+                section === 'org' && 'min-h-0 flex-1 gap-3 py-3',
+                RAIL_PAGE_GUTTER_X
+              )}
+            >
               {isHome ? (
                 <PelagoHomeBentoView
                   hostId={activeHost.hostId}

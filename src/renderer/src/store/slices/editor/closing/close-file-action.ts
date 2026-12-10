@@ -4,7 +4,7 @@ import { findAdjacentOpenFileId } from '../tabs/editor-tab-close-target'
 import {
   editorContentIsReferenced,
   editorPlacementIndex,
-  workspaceEditorFiles
+  scopedWorkspaceEditorFiles
 } from '../tabs/workspace-editor-files'
 import type { EditorGet, EditorSet } from '../types/editor-set-get'
 import type { EditorSlice } from '../types/editor-slice'
@@ -155,16 +155,17 @@ export function createCloseFileAction(
           if (s.activeFileId && fileIdsToClose.has(s.activeFileId)) {
             const worktreeId = placementId ?? closedFile?.worktreeId ?? s.activeWorktreeId
             const worktreeFiles = worktreeId
-              ? workspaceEditorFiles(s.openFiles, s.unifiedTabsByWorktree[worktreeId])
+              ? scopedWorkspaceEditorFiles(s.openFiles, s.unifiedTabsByWorktree, worktreeId)
               : s.openFiles
             newActiveId = findAdjacentOpenFileId(worktreeFiles, fileIdsToClose, s.activeFileId)
           }
 
           const closedWorktreeId = placementId ?? closedFile?.worktreeId
           if (closedWorktreeId) {
-            const worktreeFiles = workspaceEditorFiles(
+            const worktreeFiles = scopedWorkspaceEditorFiles(
               s.openFiles,
-              s.unifiedTabsByWorktree[closedWorktreeId]
+              s.unifiedTabsByWorktree,
+              closedWorktreeId
             )
             const worktreeActiveFileId = s.activeFileIdByWorktree[closedWorktreeId]
             if (worktreeActiveFileId && fileIdsToClose.has(worktreeActiveFileId)) {
@@ -181,7 +182,7 @@ export function createCloseFileAction(
           // Why: editors share a mixed tab strip with browser tabs; closing the last editor should reveal a browser tab before falling back to a terminal.
           const activeWorktreeId = s.activeWorktreeId
           const remainingForWorktree = activeWorktreeId
-            ? workspaceEditorFiles(newFiles, s.unifiedTabsByWorktree[activeWorktreeId])
+            ? scopedWorkspaceEditorFiles(newFiles, s.unifiedTabsByWorktree, activeWorktreeId)
             : newFiles
           const browserTabsForWorktree = activeWorktreeId
             ? (s.browserTabsByWorktree[activeWorktreeId] ?? [])

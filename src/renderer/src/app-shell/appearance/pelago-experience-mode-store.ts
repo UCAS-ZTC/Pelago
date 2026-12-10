@@ -1,6 +1,12 @@
 // Persisted Pelago progressive-disclosure experience mode ('simple' default | 'pro' | 'zen') via useSyncExternalStore.
 import { useEffect, useSyncExternalStore } from 'react'
 import { setPelagoCodeSidebarMode } from '@/components/sidebar/pelago-code-sidebar-mode-store'
+import {
+  getPelagoSidebarMode,
+  setPelagoSidebarMode
+} from '@/pelago-shell/pelago-atelier-preferences'
+import { setPelagoIdeLeftOpen } from '@/pelago-shell/pelago-ide-layout-store'
+import { setPelagoProjectsTreeOpen } from '@/pelago-shell/pelago-shell-preferences'
 import { useAppStore } from '@/store/index'
 
 export type PelagoExperienceMode = 'simple' | 'pro' | 'zen'
@@ -37,10 +43,17 @@ function readStoredNonZenMode(): PelagoWorkspaceTier {
 let cachedMode: PelagoExperienceMode | null = null
 let cachedLastNonZen: PelagoWorkspaceTier | null = null
 
-function syncDocumentModeAttribute(mode: PelagoExperienceMode): void {
+function syncDocumentModeAttribute(mode: PelagoExperienceMode, tier: PelagoWorkspaceTier): void {
   if (typeof document !== 'undefined' && document.documentElement) {
     document.documentElement.setAttribute('data-pelago-mode', mode)
+    document.documentElement.setAttribute('data-pelago-tier', tier)
   }
+}
+
+function applyTierShellPreset(tier: PelagoWorkspaceTier): void {
+  setPelagoCodeSidebarMode(tier)
+  setPelagoSidebarMode(tier === 'pro' ? 'rail' : 'expanded')
+  setPelagoProjectsTreeOpen(tier === 'pro')
 }
 
 function notify(): void {
@@ -54,6 +67,10 @@ function handleStorageEvent(event: StorageEvent): void {
     const nextNonZen: PelagoWorkspaceTier = event.newValue === 'pro' ? 'pro' : 'simple'
     if (nextNonZen !== cachedLastNonZen) {
       cachedLastNonZen = nextNonZen
+      syncDocumentModeAttribute(
+        getPelagoExperienceMode(),
+        getPelagoExperienceMode() === 'zen' ? nextNonZen : getEffectivePelagoWorkspaceTier()
+      )
       notify()
     }
     return
@@ -62,9 +79,14 @@ function handleStorageEvent(event: StorageEvent): void {
     return
   }
   const next = readStoredMode()
-  if (next !== cachedMode) {
+  const nextNonZen = event.key === null ? readStoredNonZenMode() : cachedLastNonZen
+  const changed = next !== cachedMode || (event.key === null && nextNonZen !== cachedLastNonZen)
+  if (changed) {
     cachedMode = next
-    syncDocumentModeAttribute(next)
+    if (event.key === null) {
+      cachedLastNonZen = nextNonZen
+    }
+    syncDocumentModeAttribute(next, next === 'zen' ? getLastNonZenExperienceMode() : next)
     notify()
   }
 }
@@ -72,7 +94,10 @@ function handleStorageEvent(event: StorageEvent): void {
 export function getPelagoExperienceMode(): PelagoExperienceMode {
   if (cachedMode === null) {
     cachedMode = typeof window === 'undefined' ? 'simple' : readStoredMode()
-    syncDocumentModeAttribute(cachedMode)
+    syncDocumentModeAttribute(
+      cachedMode,
+      cachedMode === 'zen' ? getLastNonZenExperienceMode() : cachedMode
+    )
   }
   return cachedMode
 }
@@ -107,8 +132,9 @@ export function setPelagoWorkspaceTier(
     // Ignore storage quota or sandbox denials.
   }
   if (options?.syncCodeSidebar !== false) {
-    setPelagoCodeSidebarMode(tier)
+    applyTierShellPreset(tier)
   }
+  syncDocumentModeAttribute('zen', tier)
   if (prevTier !== tier) {
     notify()
   }
@@ -141,10 +167,10 @@ export function setPelagoExperienceMode(
   } catch {
     // Ignore storage quota or sandbox denials.
   }
-  syncDocumentModeAttribute(mode)
+  syncDocumentModeAttribute(mode, mode === 'zen' ? getLastNonZenExperienceMode() : mode)
 
   if (options?.syncCodeSidebar !== false && mode !== 'zen') {
-    setPelagoCodeSidebarMode(mode)
+    applyTierShellPreset(mode)
   }
 
   if (prev !== mode) {
@@ -177,6 +203,11 @@ export function exitZenOnLeftSidebarToggle(): boolean {
     return false
   }
   exitPelagoZenMode()
+  if (getLastNonZenExperienceMode() === 'pro') {
+    setPelagoIdeLeftOpen(true)
+  } else if (getPelagoSidebarMode() === 'hidden') {
+    setPelagoSidebarMode('expanded')
+  }
   if (!state.sidebarOpen) {
     state.setSidebarOpen(true)
   }
@@ -213,11 +244,12 @@ export function usePelagoZenHidesChrome(): boolean {
   return isZen && !isSettings
 }
 
-/** Keeps `<html data-pelago-mode>` aligned across startup and mode switches. */
+/** Keeps `<html data-pelago-mode>` and `<html data-pelago-tier>` aligned across startup and mode switches. */
 export function useSyncPelagoExperienceModeAttribute(): PelagoExperienceMode {
   const mode = usePelagoExperienceMode()
+  const tier = usePelagoWorkspaceTier()
   useEffect(() => {
-    syncDocumentModeAttribute(mode)
-  }, [mode])
+    syncDocumentModeAttribute(mode, tier)
+  }, [mode, tier])
   return mode
 }

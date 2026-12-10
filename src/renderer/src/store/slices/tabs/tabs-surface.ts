@@ -1,3 +1,4 @@
+import { isPelagoIdeDedicatedEditorActive } from '@/pelago-shell/pelago-ide-layout-store'
 import { workspaceEditorFiles } from '@/store/slices/editor/tabs/workspace-editor-files'
 import type { AppState } from '../../types'
 import { toVisibleTabType } from '../../../../../shared/workspace-layout/tab-groups/tab-types'
@@ -48,9 +49,11 @@ export function deriveActiveSurfaceForWorktree(
   const browserTabs = state.browserTabsByWorktree[worktreeId] ?? []
   const terminalTabs = state.tabsByWorktree[worktreeId] ?? []
   const fileStillOpen = restoredFileId
-    ? workspaceEditorFiles(state.openFiles, state.unifiedTabsByWorktree[worktreeId]).some(
-        (file) => file.id === restoredFileId
-      )
+    ? isPelagoIdeDedicatedEditorActive(worktreeId)
+      ? state.openFiles.some((file) => file.id === restoredFileId && file.worktreeId === worktreeId)
+      : workspaceEditorFiles(state.openFiles, state.unifiedTabsByWorktree[worktreeId]).some(
+          (file) => file.id === restoredFileId
+        )
     : false
   const browserTabStillOpen = restoredBrowserTabId
     ? browserTabs.some((tab) => tab.id === restoredBrowserTabId)

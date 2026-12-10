@@ -3,6 +3,7 @@ import type { AppState } from '../../../types'
 import type { EditorSlice } from '../types/editor-slice'
 import type { EditorTabSelection, OpenFile } from '../types/open-file'
 import { resolveEditorOpenTargetGroupId } from './editor-open-target-group'
+import { isPelagoIdeDedicatedEditorActive } from '@/pelago-shell/pelago-ide-layout-store'
 import { areEditorPreviewTabsEnabled } from './editor-preview-tab-setting'
 import { isEditorTabContentType, type EditorTabContentType } from './editor-tab-content-type'
 import { getOpenFileExecutionHostId } from '@/lib/workspace/ownership/unified-tab-host-ownership'
@@ -109,6 +110,17 @@ export function getReplaceablePreviewFileId(
   // Why: callers resolve intent first, but this helper is shared by five open paths — keep it correct for a caller that doesn't.
   if (!areEditorPreviewTabsEnabled(state)) {
     return null
+  }
+  if (isPelagoIdeDedicatedEditorActive(worktreeId)) {
+    return (
+      state.openFiles.find(
+        (file) =>
+          file.worktreeId === worktreeId &&
+          file.isPreview &&
+          !file.isDirty &&
+          !editorContentIsReferenced(state, file.id)
+      )?.id ?? null
+    )
   }
   const tabsForWorktree = state.unifiedTabsByWorktree?.[worktreeId] ?? []
   const previewTab = tabsForWorktree.find(

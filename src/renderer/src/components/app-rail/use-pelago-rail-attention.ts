@@ -1,11 +1,16 @@
-// Always-mounted lightweight hook keeping left-rail Home and Team attention badges live across every view.
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+// Always-mounted lightweight hook keeping left-rail Home, Team, and Engineering Company-Pulse counts live across every view & host.
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useLiveAccessRequests } from '@/components/activity/inbox/use-live-access-requests'
 import { useAgentBucketCounts } from '@/components/dashboard/bucket-counts/useAgentBucketCounts'
 import { fetchPelagoOrgState } from '@/components/pelago-org/pelago-org-client'
 import { useBots } from '@/lib/bot-catalog'
-import { readBotItemsNeedingOwner } from '@/lib/bot-catalog-snapshot'
-import { ownBotHost } from '@/lib/bot-hosts'
+import {
+  readBotHostState,
+  readBotItemsNeedingOwner,
+  readBots,
+  subscribeToBotChanges
+} from '@/lib/bot-catalog-snapshot'
+import { useLiveBotHosts } from '@/lib/bot-hosts'
 import { onBotsChanged } from '@/lib/bots-changed-window-event'
 import type { PelagoDelegationRecord } from '../../../../shared/ztc-bots/pelago-delegation-contract'
 
@@ -16,14 +21,25 @@ const ATTENTION_DELEGATION_STATUSES = new Set<PelagoDelegationRecord['status']>(
   'submitted'
 ])
 
+const ACTIVE_DELEGATION_STATUSES = new Set<PelagoDelegationRecord['status']>([
+  'assigned',
+  'in_progress',
+  'escalated',
+  'stalled'
+])
+
 export type PelagoRailAttentionCounts = {
   homeNeedsYou: number
   teamPendingApprovals: number
+  activeDelegations: number
+  workingAgents: number
 }
 
 const DEFAULT_ATTENTION: PelagoRailAttentionCounts = {
   homeNeedsYou: 0,
-  teamPendingApprovals: 0
+  teamPendingApprovals: 0,
+  activeDelegations: 0,
+  workingAgents: 0
 }
 let publishedAttention: PelagoRailAttentionCounts = DEFAULT_ATTENTION
 let activePublishers = 0
@@ -32,7 +48,9 @@ const attentionListeners = new Set<() => void>()
 function publishAttentionSnapshot(next: PelagoRailAttentionCounts): void {
   if (
     publishedAttention.homeNeedsYou === next.homeNeedsYou &&
-    publishedAttention.teamPendingApprovals === next.teamPendingApprovals
+    publishedAttention.teamPendingApprovals === next.teamPendingApprovals &&
+    publishedAttention.activeDelegations === next.activeDelegations &&
+    publishedAttention.workingAgents === next.workingAgents
   ) {
     return
   }
@@ -49,7 +67,18 @@ function subscribePublishedAttention(listener: () => void): () => void {
   }
 }
 
-/** Read-only subscriber sharing AppRail's computed attention counts without duplicating org RPC fetches. */
+function readLiveBotNeedsYouCount(): number {
+  let total = 0
+  for (const bot of readBots()) {
+    if (bot.paused || readBotHostState(bot.hostId) !== 'live') {
+      continue
+    }
+    total += readBotItemsNeedingOwner(bot) ?? 0
+  }
+  return total
+}
+
+/** Read-only subscriber sharing computed attention counts without duplicating org RPC fetches. */
 export function usePelagoPublishedAttention(): PelagoRailAttentionCounts {
   return useSyncExternalStore(
     subscribePublishedAttention,
@@ -61,67 +90,107 @@ export function usePelagoPublishedAttention(): PelagoRailAttentionCounts {
 export function usePelagoRailAttention(): PelagoRailAttentionCounts {
   const agentCounts = useAgentBucketCounts()
   const allBots = useBots(true)
+  const liveHosts = useLiveBotHosts()
   const accessRequests = useLiveAccessRequests()
-  const localHost = ownBotHost()
 
-  const localBotCount = useMemo(
-    () => allBots.filter((bot) => bot.hostId === localHost.hostId).length,
-    [allBots, localHost.hostId]
+  // Reactive zero-RPC bot needs_you count synced even when publishBotNeedsYou updates in place.
+  const botNeedsYouCount = useSyncExternalStore(
+    subscribeToBotChanges,
+    readLiveBotNeedsYouCount,
+    () => 0
   )
 
-  // Zero-RPC bot needs_you count straight from BotChangeNotices snapshot.
-  const botNeedsYouCount = useMemo(
-    () => allBots.reduce((sum, bot) => sum + (readBotItemsNeedingOwner(bot) ?? 0), 0),
-    [allBots]
-  )
+  const hostsWithBotsKey = useMemo(() => {
+    const botHosts = new Set<string>(allBots.map((bot) => bot.hostId))
+    return liveHosts
+      .filter((host) => botHosts.has(host.hostId))
+      .map((host) => host.hostId)
+      .sort()
+      .join('|')
+  }, [allBots, liveHosts])
 
-  const [orgCounts, setOrgCounts] = useState<{ approvals: number; delegations: number }>({
+  const liveHostsRef = useRef(liveHosts)
+  useLayoutEffect(() => {
+    liveHostsRef.current = liveHosts
+  }, [liveHosts])
+
+  const [orgCounts, setOrgCounts] = useState<{
+    approvals: number
+    delegations: number
+    activeDelegations: number
+  }>({
     approvals: 0,
-    delegations: 0
+    delegations: 0,
+    activeDelegations: 0
   })
   const seqRef = useRef(0)
 
   useEffect(() => {
     let active = true
-    if (localBotCount === 0) {
+    if (!hostsWithBotsKey) {
       seqRef.current += 1
       setOrgCounts((prev) =>
-        prev.approvals === 0 && prev.delegations === 0 ? prev : { approvals: 0, delegations: 0 }
+        prev.approvals === 0 && prev.delegations === 0 && prev.activeDelegations === 0
+          ? prev
+          : { approvals: 0, delegations: 0, activeDelegations: 0 }
       )
       return () => {
         active = false
       }
     }
 
+    const hostIdSet = new Set(hostsWithBotsKey.split('|'))
+    const targetHosts = liveHostsRef.current.filter((host) => hostIdSet.has(host.hostId))
+
     const load = () => {
       const seq = ++seqRef.current
-      void fetchPelagoOrgState(localHost.target)
-        .then((snapshot) => {
+      void Promise.allSettled(targetHosts.map((host) => fetchPelagoOrgState(host.target))).then(
+        (results) => {
           if (!active || seq !== seqRef.current) {
             return
           }
-          const approvals = snapshot.pendingProposals.length
-          const delegations = snapshot.delegations.filter((d) =>
-            ATTENTION_DELEGATION_STATUSES.has(d.status)
-          ).length
+          let approvals = 0
+          let delegations = 0
+          let activeDelegations = 0
+          let anyFulfilled = false
+          for (const result of results) {
+            if (result.status !== 'fulfilled') {
+              continue
+            }
+            anyFulfilled = true
+            approvals += result.value.pendingProposals.length
+            delegations += result.value.delegations.filter((d) =>
+              ATTENTION_DELEGATION_STATUSES.has(d.status)
+            ).length
+            activeDelegations += result.value.delegations.filter((d) =>
+              ACTIVE_DELEGATION_STATUSES.has(d.status)
+            ).length
+          }
+          if (!anyFulfilled) {
+            return
+          }
           setOrgCounts((prev) =>
-            prev.approvals === approvals && prev.delegations === delegations
+            prev.approvals === approvals &&
+            prev.delegations === delegations &&
+            prev.activeDelegations === activeDelegations
               ? prev
-              : { approvals, delegations }
+              : { approvals, delegations, activeDelegations }
           )
-        })
-        .catch(() => {
-          // Keep last known counts on transient transport glitches.
-        })
+        }
+      )
     }
 
     load()
-    const unsubscribe = onBotsChanged(load, localHost.hostId, { kinds: ['org', 'bot'] })
+    const unsubscribers = targetHosts.map((host) =>
+      onBotsChanged(load, host.hostId, { kinds: ['org', 'bot', 'events'] })
+    )
     return () => {
       active = false
-      unsubscribe()
+      for (const unsub of unsubscribers) {
+        unsub()
+      }
     }
-  }, [localBotCount, localHost.hostId, localHost.target])
+  }, [hostsWithBotsKey])
 
   const counts = useMemo(
     () => ({
@@ -131,12 +200,16 @@ export function usePelagoRailAttention(): PelagoRailAttentionCounts {
         botNeedsYouCount +
         accessRequests.length +
         agentCounts.attention,
-      teamPendingApprovals: orgCounts.approvals
+      teamPendingApprovals: orgCounts.approvals,
+      activeDelegations: orgCounts.activeDelegations,
+      workingAgents: agentCounts.working
     }),
     [
       accessRequests.length,
       agentCounts.attention,
+      agentCounts.working,
       botNeedsYouCount,
+      orgCounts.activeDelegations,
       orgCounts.approvals,
       orgCounts.delegations
     ]
@@ -157,4 +230,10 @@ export function usePelagoRailAttention(): PelagoRailAttentionCounts {
   }, [counts])
 
   return counts
+}
+
+/** Zero-UI leaf publisher isolating attention re-renders from PelagoWorkspaceShell. */
+export function PelagoRailAttentionPublisher(): null {
+  usePelagoRailAttention()
+  return null
 }

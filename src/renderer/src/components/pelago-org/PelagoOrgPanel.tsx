@@ -4,7 +4,6 @@ import {
   AlertCircle,
   Building2,
   GitBranch,
-  LayoutList,
   Loader2,
   Plus,
   RefreshCw,
@@ -159,11 +158,12 @@ export function PelagoOrgPanel({
   const policyInTopBar =
     portalControls && topBarInnerWidth !== null && topBarInnerWidth >= ORG_TOPBAR_POLICY_PILL_WIDTH
   const isWideRail = panelWidth !== null && panelWidth >= WIDE_RAIL_MIN_WIDTH
+  const fillViewport = isWideRail && viewMode === 'pyramid'
   const statusMeta =
     portalControls && !policyInTopBar ? `${policyBadgeText} · ${timeoutText}` : undefined
 
   return (
-    <div ref={setPanelEl} className="flex flex-col gap-3">
+    <div ref={setPanelEl} className={cn('flex flex-col gap-3', fillViewport && 'min-h-0 flex-1')}>
       <PelagoOrgTopBarControls
         enabled={portalControls}
         topBarInnerWidth={topBarInnerWidth ?? 0}
@@ -224,11 +224,6 @@ export function PelagoOrgPanel({
                   </span>
                 </Button>
               </>
-            ) : isCompanyDesk ? (
-              <Button size="xs" variant="outline" onClick={() => setViewMode('list')}>
-                <LayoutList className="size-3" aria-hidden />
-                <span>{t('ztc.org.pyramid.viewList', 'List')}</span>
-              </Button>
             ) : null}
             <Button size="xs" variant="outline" onClick={() => setTermsOpen(true)}>
               <Building2 className="size-3" aria-hidden />
@@ -277,10 +272,13 @@ export function PelagoOrgPanel({
       <div
         className={cn(
           'grid grid-cols-1 gap-3',
-          isWideRail && 'grid-cols-[minmax(0,1fr)_21rem] items-start'
+          isWideRail &&
+            (fillViewport
+              ? 'min-h-0 flex-1 grid-cols-[minmax(0,1fr)_21rem] grid-rows-[minmax(0,1fr)] items-stretch'
+              : 'grid-cols-[minmax(0,1fr)_21rem] items-start')
         )}
       >
-        <div className="flex min-w-0 flex-col gap-3">
+        <div className={cn('flex min-w-0 flex-col gap-3', fillViewport && 'min-h-0')}>
           {viewMode === 'pyramid' ? (
             <PelagoOrgChartCanvas
               hostId={hostId}
@@ -293,6 +291,7 @@ export function PelagoOrgPanel({
               terms={terms}
               rawTerminology={state?.orgTerminology}
               viewMode={viewMode}
+              fillHeight={fillViewport}
               hideHeader={portalControls || waitingTopBarSlot}
               statusMeta={statusMeta}
               suppressCreateDeptDialog
@@ -361,6 +360,9 @@ export function PelagoOrgPanel({
             target={target}
             hostOffline={hostOffline}
             isCompanyDesk={isCompanyDesk}
+            fillHeight={fillViewport}
+            policyBadgeText={policyBadgeText}
+            timeoutText={timeoutText}
             refreshSeq={combinedCardSeq}
             finops={finops}
             bots={bots}

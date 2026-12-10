@@ -1,6 +1,7 @@
 // Top-of-page Company Pyramid Organization Chart shell: header, tidy banner, stage, inspector & dialogs.
 import { useCallback, useMemo, useState } from 'react'
 import { useBotGroups } from '@/lib/bot-group-list'
+import { cn } from '@/lib/class-names'
 import type { Bot } from '../../../../shared/bot-types'
 import type { PelagoDelegationRecord } from '../../../../shared/ztc-bots/pelago-delegation-contract'
 import type { PelagoDepartmentRecord } from '../../../../shared/ztc-bots/pelago-department-schema'
@@ -11,7 +12,11 @@ import type {
   ResolvedPelagoOrgTerminology
 } from '../../../../shared/ztc-bots/pelago-org-terminology'
 import type { OrgTreeNode } from '../../../../shared/ztc-bots/pelago-org-tree'
-import { PelagoOrgChartHeader, PelagoOrgTidyBanner } from './PelagoOrgChartChrome'
+import {
+  PelagoOrgChartHeader,
+  PelagoOrgTidyBanner,
+  PelagoOrgUnassignedPool
+} from './PelagoOrgChartChrome'
 import { PelagoOrgInspectorOverlays } from './PelagoOrgInspectorOverlays'
 import { PelagoOrgPyramidStage } from './PelagoOrgPyramidStage'
 import type { PelagoOrgRpcTarget } from './pelago-org-client'
@@ -39,6 +44,7 @@ export function PelagoOrgChartCanvas(props: {
   terms: ResolvedPelagoOrgTerminology
   rawTerminology?: PelagoOrgTerminology | null
   viewMode: 'pyramid' | 'list'
+  fillHeight?: boolean
   hideHeader?: boolean
   statusMeta?: string
   suppressCreateDeptDialog?: boolean
@@ -135,7 +141,13 @@ export function PelagoOrgChartCanvas(props: {
 
   return (
     <>
-      <section className="flex flex-col overflow-hidden rounded-xl border border-border bg-card shadow-xs">
+      <section
+        data-pelago-org-card=""
+        className={cn(
+          'flex flex-col overflow-hidden rounded-xl border border-border bg-card shadow-xs',
+          props.fillHeight && 'min-h-0 flex-1'
+        )}
+      >
         <PelagoOrgChartHeader
           terms={terms}
           deptCount={departments.length}
@@ -170,6 +182,7 @@ export function PelagoOrgChartCanvas(props: {
           hostId={hostId}
           target={target}
           rawTerminology={props.rawTerminology}
+          fillHeight={props.fillHeight}
           onChanged={onChanged}
           zoom={props.zoom}
           autoFit={props.autoFit}
@@ -181,8 +194,6 @@ export function PelagoOrgChartCanvas(props: {
           chiefBot={chiefBot}
           deptRoots={deptTree.roots}
           directUnderChiefTree={directUnderChiefTree}
-          poolBots={poolBots}
-          hasDepartments={departments.length > 0}
           botById={botById}
           selectedBotId={inspectedBot?.id ?? null}
           selectedDeptId={inspectedDept?.deptId ?? null}
@@ -206,8 +217,20 @@ export function PelagoOrgChartCanvas(props: {
           onDropBotToChief={actions.handleDropBotToChief}
           onDropBotToDept={actions.handleDropBotToDept}
           onDropDeptToDept={actions.handleDropDeptToDept}
-          onDropUnassign={actions.handleDropUnassign}
         />
+
+        {poolBots.length > 0 || departments.length > 0 ? (
+          <PelagoOrgUnassignedPool
+            bots={poolBots}
+            terms={terms}
+            selectedBotId={inspectedBot?.id ?? null}
+            highlightedBotIds={highlightedBotIds}
+            taskStatsByBotId={taskStatsByBotId}
+            onSelectBot={(botId) => setInspector({ kind: 'bot', botId })}
+            onHoverBot={setHoveredBotId}
+            onDropUnassign={actions.handleDropUnassign}
+          />
+        ) : null}
       </section>
 
       <PelagoOrgInspectorOverlays

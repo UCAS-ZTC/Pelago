@@ -13,6 +13,8 @@ import type { OpenCheckRunDetailsState } from '../../../../../../shared/editor/v
 import { loadGitLabJobLogDetails } from '@/runtime/repository-gitlab/gitlab-job-trace-client'
 import { forgeOwnerHostIdForWorkspace } from '@/runtime/source-control/forge/forge-credential-target'
 import type { OpenFile } from '../types/open-file'
+import { isPelagoIdeDedicatedEditorActive } from '@/pelago-shell/pelago-ide-layout-store'
+import { buildEditorActiveResult } from '../tabs/editor-open-target-group'
 import { openWorkspaceEditorItem } from '../tabs/workspace-editor-item'
 import { reconcileCheckDetailsReadingCache } from '@/components/editor/check-details/reading/check-details-reading-cache'
 import {
@@ -159,16 +161,7 @@ export function createCheckRunDetailsActions(
                   }
                 : f
             ),
-            activeFileId: id,
-            activeTabType: 'editor',
-            activeFileIdByWorktree: {
-              ...s.activeFileIdByWorktree,
-              [worktreeId]: id
-            },
-            activeTabTypeByWorktree: {
-              ...s.activeTabTypeByWorktree,
-              [worktreeId]: 'editor'
-            }
+            ...buildEditorActiveResult(s, worktreeId, id)
           }
         }
 
@@ -187,16 +180,7 @@ export function createCheckRunDetailsActions(
 
         return {
           openFiles: [...s.openFiles, newFile],
-          activeFileId: id,
-          activeTabType: 'editor',
-          activeFileIdByWorktree: {
-            ...s.activeFileIdByWorktree,
-            [worktreeId]: id
-          },
-          activeTabTypeByWorktree: {
-            ...s.activeTabTypeByWorktree,
-            [worktreeId]: 'editor'
-          }
+          ...buildEditorActiveResult(s, worktreeId, id)
         }
       })
       if (accepted) {
@@ -207,7 +191,9 @@ export function createCheckRunDetailsActions(
           return live?.mode === 'check-details' && live.checkRunDetails === next
         })
       }
-      void openWorkspaceEditorItem(get(), id, worktreeId, label, 'check-details')
+      if (!isPelagoIdeDedicatedEditorActive(worktreeId)) {
+        void openWorkspaceEditorItem(get(), id, worktreeId, label, 'check-details')
+      }
     },
 
     // Why: sidebar detail fetches can finish after the full-details tab is open; update the snapshot without stealing focus.

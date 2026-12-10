@@ -1,3 +1,4 @@
+import { isPelagoIdeDedicatedEditorActive } from '@/pelago-shell/pelago-ide-layout-store'
 import { annotateBrowserPageHandles } from '@/store/slices/browser/hosts/browser-initialization-presentation-ownership'
 import {
   isEntityOpenPending,
@@ -126,9 +127,21 @@ export function buildLayoutFrameStorePatch(
     const fileId = state.activeFileIdByWorktree[key]
     return fileId && isEntityOpenPending(key, fileId) ? fileId : null
   }
+  const dedicatedIdeFileId = (key: string): string | null => {
+    if (!isPelagoIdeDedicatedEditorActive(key)) {
+      return null
+    }
+    const fileId = state.activeFileIdByWorktree[key]
+    return fileId && state.openFiles.some((file) => file.id === fileId && file.worktreeId === key)
+      ? fileId
+      : null
+  }
   keyed(
     'activeFileIdByWorktree',
-    (key) => openingFileId(key) ?? heldOr(key, 'file', built.activeFileIdByWorktree[key])
+    (key) =>
+      dedicatedIdeFileId(key) ??
+      openingFileId(key) ??
+      heldOr(key, 'file', built.activeFileIdByWorktree[key])
   )
   keyed('activeBrowserTabIdByWorktree', (key) =>
     heldOr(key, 'browser', built.activeBrowserTabIdByWorktree[key])

@@ -22,6 +22,7 @@ import { BotPausedBanner } from '../bots/BotPausedBanner'
 import { useWindowBackdropActive } from '@/app-shell/appearance/window-backdrop'
 import { SplitPaneLanding } from './landing/SplitPaneLanding'
 import { isSplitLandingGroup } from '@/store/slices/tabs/split-landing-groups'
+import { usePelagoIdeDedicatedEditorActive } from '@/pelago-shell/pelago-ide-layout-store'
 import { TabGroupEditorSlot } from './TabGroupEditorSlot'
 import { useIsQuickCommandEditorOpen } from '../tab-bar/quick-commands/quick-command-editor-presence'
 import { captureWorkspaceEmptiedReaction } from '../../lib/workspace/tabs/close/workspace-emptied-reaction'
@@ -152,6 +153,7 @@ export default function TabGroupPanel({
   const mountAttachedStrip = tabStrip === 'attached' && (isVisible || quickCommandEditorOpen)
   // A bot's page chrome sits in the top-right strip, the one that spacing flag marks, so splits show it once.
   const bot = useBotForWorkspace(reserveClosedExplorerToggleSpace ? worktreeId : null)
+  const ideDedicatedEditorActive = usePelagoIdeDedicatedEditorActive(worktreeId)
 
   const focusGroup = useCallback(() => {
     useAppStore.getState().focusGroup(worktreeId, groupId)
@@ -270,7 +272,8 @@ export default function TabGroupPanel({
         {activeTabId &&
           activeTabEntityId &&
           activeTabContentType &&
-          toVisibleTabType(activeTabContentType) === 'editor' && (
+          toVisibleTabType(activeTabContentType) === 'editor' &&
+          !ideDedicatedEditorActive && (
             <TabGroupEditorSlot
               activeFileId={activeTabEntityId}
               activeViewStateId={activeTabId}

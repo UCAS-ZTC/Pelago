@@ -1,8 +1,14 @@
 // Lightweight contexts exposing Company Desk shell mount, PelagoTopBar mount, reactive slot metrics, and per-host org snapshots.
 import { createContext, useContext, useMemo, useState } from 'react'
 import { useAppStore } from '@/store/index'
+import { repoMatchesHostIdentity } from '@/store/repos/repo-host-identity'
+import { selectFolderWorkspaces } from '@/store/workspaces/catalog/workspace-record-fields'
+import { findKnownWorktreeById } from '@/store/slices/worktrees/listing/detected-worktree-meta'
+import { LOCAL_EXECUTION_HOST_ID } from '../../../shared/execution-host/execution-host'
+import { getFolderWorkspaceHostId } from '../../../shared/folder-workspaces/folder-workspace-host-id'
 import type { ZtcDashboardSection } from '@/store/slices/ui/ui-slice-contract-core'
 import type { TopLevelView } from '../../../shared/ui-chrome/ui-chrome-types'
+import { parseWorkspaceKey } from '../../../shared/workspace/identity/workspace-scope'
 import type {
   PelagoDepartmentRecord,
   PelagoGroupMetaRecord
@@ -27,6 +33,7 @@ export type PelagoTopBarBudget = {
   showFullWhatsNew: boolean
   showFullSearch: boolean
   showWideHost: boolean
+  showEngineeringLabel: boolean
   extraRightReserve: number
   showInlineSubNav: boolean
 }
@@ -67,21 +74,36 @@ export function computePelagoTopBarBudget({
   activeView,
   ztcSection,
   multiHost,
-  showWhatsNewPill
+  showWhatsNewPill,
+  isEngineeringMode = false
 }: {
   headerInnerWidth: number | null
   activeView: TopLevelView
   ztcSection: ZtcDashboardSection
   multiHost: boolean
   showWhatsNewPill: boolean
+  isEngineeringMode?: boolean
 }): PelagoTopBarBudget {
   const isSharedBrain = activeView === 'ztc-dashboard' && ztcSection === 'shared'
-  const showFullWhatsNew = headerInnerWidth !== null && headerInnerWidth >= 700
-  const showFullSearch = headerInnerWidth !== null && headerInnerWidth >= 560
-  const showWideHost = headerInnerWidth !== null && headerInnerWidth >= 620
+  const showEngineeringLabel =
+    isEngineeringMode && headerInnerWidth !== null && headerInnerWidth >= 780
+  const engineeringStripReserve = isEngineeringMode ? (showEngineeringLabel ? 228 : 132) : 0
+  const postStripWidth =
+    headerInnerWidth === null ? null : Math.max(0, headerInnerWidth - engineeringStripReserve)
+  const showFullWhatsNew = postStripWidth !== null && postStripWidth >= 700
+  const showFullSearch = postStripWidth !== null && postStripWidth >= 560
+  const showWideHost = postStripWidth !== null && postStripWidth >= 620
   const extraRightReserve =
     (multiHost ? (showWideHost ? 150 : 104) : 0) +
-    (showWhatsNewPill ? (showFullWhatsNew ? 162 : 82) : 0)
+    (showWhatsNewPill ? (showFullWhatsNew ? 162 : 82) : 0) +
+    engineeringStripReserve
+  const availableWidth =
+    headerInnerWidth === null ? null : Math.max(0, headerInnerWidth - extraRightReserve)
+  const sharedBrainReserve = isSharedBrain
+    ? availableWidth !== null && availableWidth >= 860
+      ? 132
+      : 64
+    : 0
   const railActionsReserve =
     activeView === 'skills'
       ? 400
@@ -99,19 +121,18 @@ export function computePelagoTopBarBudget({
           ? 56
           : 0
   const rightBudget =
-    (showFullSearch ? 132 : 36) + extraRightReserve + (isSharedBrain ? 64 : 0) + railActionsReserve
+    (showFullSearch ? 132 : 36) + extraRightReserve + sharedBrainReserve + railActionsReserve
   const inlineSubNavMinWidth = (isSharedBrain ? 610 : 530) + railStartReserve + rightBudget
   const hasSubNav = viewHasPelagoSubNav(activeView, ztcSection)
   const showInlineSubNav =
     hasSubNav && headerInnerWidth !== null && headerInnerWidth >= inlineSubNavMinWidth
-  const availableWidth =
-    headerInnerWidth === null ? null : Math.max(0, headerInnerWidth - extraRightReserve)
   return {
     headerInnerWidth,
     availableWidth,
     showFullWhatsNew,
     showFullSearch,
     showWideHost,
+    showEngineeringLabel,
     extraRightReserve,
     showInlineSubNav
   }
@@ -121,12 +142,14 @@ export function usePelagoTopBarSlotState({
   zenMode,
   activeView,
   multiHost,
-  showWhatsNewPill
+  showWhatsNewPill,
+  isEngineeringMode = false
 }: {
   zenMode: boolean
   activeView: TopLevelView
   multiHost: boolean
   showWhatsNewPill: boolean
+  isEngineeringMode?: boolean
 }): {
   slots: PelagoTopBarSlots
   budget: PelagoTopBarBudget
@@ -146,9 +169,10 @@ export function usePelagoTopBarSlotState({
         activeView,
         ztcSection,
         multiHost,
-        showWhatsNewPill
+        showWhatsNewPill,
+        isEngineeringMode
       }),
-    [activeView, headerInnerWidth, multiHost, showWhatsNewPill, ztcSection]
+    [activeView, headerInnerWidth, isEngineeringMode, multiHost, showWhatsNewPill, ztcSection]
   )
   const slots = useMemo<PelagoTopBarSlots>(
     () =>
@@ -202,4 +226,39 @@ export function usePelagoHostDepartments(hostId: string): readonly PelagoDepartm
 
 export function usePelagoHostGroupMeta(hostId: string): readonly PelagoGroupMetaRecord[] {
   return useContext(PelagoHostOrgContext).groupMetaByHost.get(hostId) ?? EMPTY_GROUP_META
+}
+
+/** Resolves a concise Repo · Branch or Folder breadcrumb for the Coding IDE titlebar. */
+export function useActiveIdeWorkspaceLabel(
+  isEngineeringMode: boolean,
+  activeWorktreeId: string | null
+): string | null {
+  return useAppStore((s) => {
+    if (!isEngineeringMode || !activeWorktreeId) {
+      return null
+    }
+    const activeHostId = s.activeWorkspaceExecutionHostId ?? undefined
+    const wt = findKnownWorktreeById(s, activeWorktreeId, activeHostId)
+    if (wt) {
+      const wtHost = wt.hostId ?? LOCAL_EXECUTION_HOST_ID
+      const repo = s.repos.find((r) => repoMatchesHostIdentity(r, wt.repoId, wtHost))
+      const repoName = repo?.displayName?.trim() ?? ''
+      const branch = (wt.branch || wt.displayName || '').replace(/^refs\/heads\//, '').trim()
+      if (repoName && branch && repoName !== branch) {
+        return `${repoName} · ${branch}`
+      }
+      return repoName || branch || null
+    }
+    const parsed = parseWorkspaceKey(activeWorktreeId)
+    if (parsed?.type === 'folder') {
+      const groups = s.projectGroups ?? []
+      const folder = selectFolderWorkspaces(s).find(
+        (entry) =>
+          entry.id === parsed.folderWorkspaceId &&
+          (!activeHostId || getFolderWorkspaceHostId(entry, groups) === activeHostId)
+      )
+      return folder?.name?.trim() || null
+    }
+    return null
+  })
 }

@@ -3,10 +3,10 @@ import { useRef } from 'react'
 import { Check } from 'lucide-react'
 import {
   exitPelagoZenMode,
-  setPelagoWorkspaceTier,
   usePelagoExperienceMode,
   usePelagoWorkspaceTier
 } from '@/app-shell/appearance/pelago-experience-mode-store'
+import { switchPelagoWorkspaceTier } from './pelago-mode-workspace-memory'
 import {
   SettingsRow,
   SettingsSegmentedControl
@@ -114,7 +114,7 @@ export function PelagoQuotaBarConfigurator(): React.JSX.Element {
   const handleStyleChange = (next: PelagoStatusBarStyle) => {
     setPelagoStatusBarStyle(next)
     if (workspaceTier !== 'simple') {
-      setPelagoWorkspaceTier('simple')
+      switchPelagoWorkspaceTier('simple')
     }
     if (mode === 'hidden') {
       setPelagoStatusBarMode('always')

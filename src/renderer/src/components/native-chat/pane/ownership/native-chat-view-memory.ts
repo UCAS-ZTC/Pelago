@@ -9,6 +9,7 @@ import {
   useSyncExternalStore,
   type SetStateAction
 } from 'react'
+import { isPelagoIdeAgentTabLive } from '@/pelago-shell/pelago-ide-agent-session-registry'
 import { useAppStore } from '@/store'
 
 /** The chat tab a releasable view belongs to; null on surfaces that never release their view. */
@@ -102,7 +103,8 @@ export function isNativeChatViewTabLive(tab: NativeChatViewTab): boolean {
   return (
     useAppStore
       .getState()
-      .unifiedTabsByWorktree[tab.worktreeId]?.some((entry) => entry.id === tab.tabId) === true
+      .unifiedTabsByWorktree[tab.worktreeId]?.some((entry) => entry.id === tab.tabId) === true ||
+    isPelagoIdeAgentTabLive(tab.tabId)
   )
 }
 

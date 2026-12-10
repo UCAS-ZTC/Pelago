@@ -10,11 +10,11 @@ import {
   Sparkles
 } from 'lucide-react'
 import {
-  setPelagoExperienceMode,
   usePelagoExperienceMode,
   usePelagoWorkspaceTier,
   type PelagoExperienceMode
 } from '@/app-shell/appearance/pelago-experience-mode-store'
+import { switchPelagoExperienceModeWithContinuity } from '@/pelago-shell/pelago-mode-workspace-memory'
 import { navigateFromRail } from '@/components/app-rail/app-rail-navigation'
 import { TOGGLE_FLOATING_TERMINAL_EVENT } from '@/components/floating-terminal/workspace/floating-workspace-open-intent'
 import { leaveSettingsThen } from '@/components/settings/page/settings-leave-guard'
@@ -89,18 +89,18 @@ export function PelagoStatusBarModeMenu({
   }[] = [
     {
       id: 'simple',
-      label: t('ztc.statusBar.modeSimpleItem', 'Company · lean desk & quota dock'),
-      icon: <Sparkles className="size-3.5" />
+      label: t('ztc.statusBar.modeSimpleItem', 'Company · AI team OS & roster'),
+      icon: <Sparkles className="size-3.5 shrink-0" aria-hidden />
     },
     {
       id: 'pro',
-      label: t('ztc.statusBar.modeProItem', 'Engineering · all monitors & Worktree tree'),
-      icon: <Layers className="size-3.5" />
+      label: t('ztc.statusBar.modeProItem', 'Engineering · 4-pane coding IDE'),
+      icon: <Layers className="size-3.5 shrink-0" aria-hidden />
     },
     {
       id: 'zen',
       label: t('ztc.statusBar.modeZenItem', 'Zen Focus · hide sidebar & status bar'),
-      icon: <Focus className="size-3.5" />
+      icon: <Focus className="size-3.5 shrink-0" aria-hidden />
     }
   ]
 
@@ -110,11 +110,25 @@ export function PelagoStatusBarModeMenu({
         <button
           type="button"
           data-pelago-statusbar-mode-trigger=""
-          aria-label={t(
-            'ztc.statusBar.moreAriaWithMode',
-            '{{mode}} — experience mode and more status indicators',
-            { mode: modeLabel }
-          )}
+          aria-label={
+            workspaceTier === 'simple' && showFloatingWorkspaceAttentionDot
+              ? t(
+                  'auto.components.status.bar.StatusBar.floatingTerminalNewActivity',
+                  '{{label}}, new activity',
+                  {
+                    label: t(
+                      'ztc.statusBar.moreAriaWithMode',
+                      '{{mode}} — experience mode and more status indicators',
+                      { mode: modeLabel }
+                    )
+                  }
+                )
+              : t(
+                  'ztc.statusBar.moreAriaWithMode',
+                  '{{mode}} — experience mode and more status indicators',
+                  { mode: modeLabel }
+                )
+          }
           className="relative inline-flex h-[18px] shrink-0 cursor-pointer items-center gap-1 rounded px-1.5 text-3xs font-medium text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring"
         >
           <span>{modeLabel}</span>
@@ -129,16 +143,14 @@ export function PelagoStatusBarModeMenu({
         side="top"
         align="end"
         sideOffset={6}
-        className="w-60 max-w-[calc(100vw-1rem)]"
+        className="w-max min-w-64 max-w-[min(26rem,calc(100vw-1rem))]"
       >
-        <DropdownMenuLabel variant="title">
-          {t('ztc.mode.groupTitle', 'Experience mode')}
-        </DropdownMenuLabel>
+        <DropdownMenuLabel>{t('ztc.mode.groupTitle', 'Experience mode')}</DropdownMenuLabel>
         <DropdownMenuRadioGroup
           value={mode}
           onValueChange={(value) => {
             if (value === 'simple' || value === 'pro' || value === 'zen') {
-              setPelagoExperienceMode(value)
+              switchPelagoExperienceModeWithContinuity(value)
             }
           }}
         >
@@ -152,7 +164,7 @@ export function PelagoStatusBarModeMenu({
         {workspaceTier === 'simple' ? (
           <>
             <DropdownMenuSeparator />
-            <DropdownMenuLabel variant="title">
+            <DropdownMenuLabel>
               {t('pelago.quotaBar.styleTitle', 'Quota bar style')}
             </DropdownMenuLabel>
             <DropdownMenuRadioGroup
@@ -180,7 +192,7 @@ export function PelagoStatusBarModeMenu({
           <DropdownMenuItem
             onSelect={() => window.dispatchEvent(new CustomEvent(TOGGLE_FLOATING_TERMINAL_EVENT))}
           >
-            <PanelsTopLeft className="size-3.5" />
+            <PanelsTopLeft className="size-3.5 shrink-0" aria-hidden />
             <span className="min-w-0 flex-1 truncate">
               {t('ztc.statusBar.floatingTerminal', 'Toggle Floating Terminal')}
             </span>
@@ -190,16 +202,22 @@ export function PelagoStatusBarModeMenu({
           </DropdownMenuItem>
         ) : null}
         <DropdownMenuItem onSelect={openDiskSpace}>
-          <HardDrive className="size-3.5" />
-          <span>{t('ztc.rail.devicesMenu.diskSpace', 'Workspace Disk Space')}</span>
+          <HardDrive className="size-3.5 shrink-0" aria-hidden />
+          <span className="min-w-0 flex-1 truncate">
+            {t('ztc.rail.devicesMenu.diskSpace', 'Workspace Disk Space')}
+          </span>
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={() => openSettingsPane('servers')}>
-          <Server className="size-3.5" />
-          <span>{t('ztc.rail.devicesMenu.remoteServers', 'Remote Servers')}</span>
+          <Server className="size-3.5 shrink-0" aria-hidden />
+          <span className="min-w-0 flex-1 truncate">
+            {t('ztc.rail.devicesMenu.remoteServers', 'Remote Servers')}
+          </span>
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={() => openSettingsPane('appearance')}>
-          <SlidersHorizontal className="size-3.5" />
-          <span>{t('ztc.statusBar.customizeAll', 'Customize status bar…')}</span>
+          <SlidersHorizontal className="size-3.5 shrink-0" aria-hidden />
+          <span className="min-w-0 flex-1 truncate">
+            {t('ztc.statusBar.customizeAll', 'Customize status bar…')}
+          </span>
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
