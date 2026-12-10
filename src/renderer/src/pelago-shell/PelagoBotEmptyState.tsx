@@ -169,7 +169,7 @@ export function PelagoBotEmptyState({
           ),
           prompt: t(
             'ztc.promptChips.createCardPrompt',
-            'Summarize progress into an interactive chart and metrics card via orca bot card upsert.'
+            'Summarize progress into an interactive chart and metrics card via bot card upsert.'
           )
         }
       ]
@@ -197,7 +197,7 @@ export function PelagoBotEmptyState({
           ),
           prompt: t(
             'ztc.promptChips.saveMemoryPrompt',
-            'Save this team convention into shared memory for all teammates (via orca bot shared-memory add): '
+            'Save this team convention into shared memory for all teammates (via bot shared-memory add): '
           )
         },
         {

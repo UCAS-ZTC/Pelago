@@ -1,6 +1,6 @@
 // Sleek Pelago capability quick-prompt chips (expanded row for Classic Rail, compact dropdown pill for Company Desk).
 import { useRef } from 'react'
-import { BarChart3, Brain, ChevronDown, Sparkles, Users, Zap } from 'lucide-react'
+import { BarChart3, Brain, ChevronDown, FileSearch2, Sparkles, Users, Zap } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -73,7 +73,7 @@ export function PelagoBotPromptChips({
       label: t('ztc.promptChips.createCard', 'Live Card'),
       prompt: t(
         'ztc.promptChips.createCardPrompt',
-        'Summarize progress into an interactive chart and metrics card via orca bot card upsert.'
+        'Summarize progress into an interactive chart and metrics card via bot card upsert.'
       )
     },
     {
@@ -82,7 +82,7 @@ export function PelagoBotPromptChips({
       label: t('ztc.promptChips.saveMemory', 'Shared Memory'),
       prompt: t(
         'ztc.promptChips.saveMemoryPrompt',
-        'Save this team convention into shared memory for all teammates (via orca bot shared-memory add): '
+        'Save this team convention into shared memory for all teammates (via bot shared-memory add): '
       )
     },
     {
@@ -91,7 +91,16 @@ export function PelagoBotPromptChips({
       label: t('ztc.promptChips.returnJson', 'Return JSON'),
       prompt: t(
         'ztc.promptChips.returnJsonPrompt',
-        'After finishing, output structured JSON via orca bot return (including status, ok, and key metrics) for downstream event rules.'
+        'After finishing, output structured JSON via bot return (including status, ok, and key metrics) for downstream event rules.'
+      )
+    },
+    {
+      id: 'grounded-extract',
+      icon: <FileSearch2 className="size-3.5 text-status-success" aria-hidden />,
+      label: t('ztc.promptChips.groundedExtract', 'Grounded Extract'),
+      prompt: t(
+        'ztc.promptChips.groundedExtractPrompt',
+        'Extract key facts grounded to exact source character offsets (use extract_grounded or bot artifact verify), flag any ungrounded claims, and link the artifact ID to your card or shared memory: '
       )
     },
     {

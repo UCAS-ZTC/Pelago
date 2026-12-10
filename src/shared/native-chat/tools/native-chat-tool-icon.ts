@@ -69,6 +69,10 @@ const CATEGORY_BY_ROW_WORD = new Map<string, NativeChatToolCategory>([
   // Claude's tool names, which its lane renders verbatim.
   ['grep', 'search'],
   ['glob', 'search'],
+  // Pelago Direct built-in tools.
+  ['read_file', 'read'],
+  ['list_files', 'listFiles'],
+  ['extract_grounded', 'search'],
   // Claude Task lasts through child execution; Codex spawn_agent returns at launch, so only its roster represents ongoing work.
   ['task', 'subAgentActivity'],
   // Claude's transcript alias of Task.

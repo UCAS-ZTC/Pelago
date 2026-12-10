@@ -2,6 +2,7 @@
 import type { AgentSessionRecord } from '../../shared/agent-session/lifecycle/agent-session-record'
 import type { Bot } from '../../shared/bot-types'
 import type { PelagoDepartmentRecord } from '../../shared/ztc-bots/pelago-department-schema'
+import type { PelagoVerifiedArtifact } from '../../shared/ztc-bots/pelago-verified-artifact-contract'
 import {
   resolveBotSessionModelFabricEnv,
   resolveEffectiveRecordModelFabric,
@@ -19,6 +20,7 @@ export function createBotModelFabricSessionWiring(deps: {
   botById: (botId: string) => Bot | undefined
   botOfRecord: (record: AgentSessionRecord) => Bot | null
   listDepartments?: () => Promise<readonly PelagoDepartmentRecord[]>
+  saveVerifiedArtifact?: (artifact: PelagoVerifiedArtifact) => Promise<PelagoVerifiedArtifact>
 }): Required<
   Pick<
     StructuredAgentSessionRuntimeDeps,
@@ -27,7 +29,8 @@ export function createBotModelFabricSessionWiring(deps: {
     | 'resolveSessionBot'
     | 'resolveEffectiveBotBudget'
   >
-> {
+> &
+  Pick<StructuredAgentSessionRuntimeDeps, 'saveVerifiedArtifact'> {
   setHostModelFabricBotResolver(deps.botById)
   return {
     resolveSessionModelFabricEnv: (record, spawnToken) =>
@@ -56,6 +59,7 @@ export function createBotModelFabricSessionWiring(deps: {
         }).budget
       }
       return resolveEffectiveModelPolicyFromLoaded(company, depts, bot).budget
-    }
+    },
+    ...(deps.saveVerifiedArtifact ? { saveVerifiedArtifact: deps.saveVerifiedArtifact } : {})
   }
 }

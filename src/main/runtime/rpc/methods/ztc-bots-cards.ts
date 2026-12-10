@@ -158,6 +158,7 @@ export const ZTC_BOTS_CARDS_METHODS = [
         sortOrder: params.sortOrder,
         blocks: params.blocks,
         actions: params.actions,
+        evidence: params.evidence,
         expiresAt: params.expiresAt,
         expectedVersion: params.expectedVersion,
         updatedByBotId: callerBotId

@@ -1,4 +1,8 @@
 // Shared domain types and constants for Hark-style live interactive bot dashboard cards.
+import type { ZtcEvidenceRef } from '../ztc-bots/pelago-verified-artifact-contract'
+
+export type { ZtcEvidenceRef }
+
 export const ZTC_CARD_SHARED_OWNER_ID = 'shared'
 
 export const ZTC_CARD_STATUSES = ['neutral', 'info', 'ok', 'warn', 'error', 'running'] as const
@@ -104,6 +108,7 @@ export type ZtcDrillDown = {
   blocks?: ZtcDrillDownBlock[]
   links?: ZtcDrillDownLink[]
   actions?: ZtcCardAction[]
+  evidence?: ZtcEvidenceRef
 }
 
 export type ZtcChartPoint = ZtcLeafChartPoint & { drillDown?: ZtcDrillDown }
@@ -157,6 +162,7 @@ export type ZtcCardRecord = {
   version: number
   blocks: ZtcCardBlock[]
   actions: ZtcCardAction[]
+  evidence?: ZtcEvidenceRef | null
   updatedByBotId: string | null
   createdAt: number
   updatedAt: number

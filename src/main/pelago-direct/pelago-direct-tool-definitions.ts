@@ -1,4 +1,4 @@
-// Canonical 8 Tier-B tool schemas (4-dialect JSON Schema safe: Anthropic / OpenAI / Responses / Gemini).
+// Canonical 9 Tier-B tool schemas (4-dialect JSON Schema safe: Anthropic / OpenAI / Responses / Gemini).
 import type { AgentSessionExecutionOptions } from '../../shared/agent-session/options/protocol/agent-session-execution-options'
 import type { ModelFabricIrTool } from '../model-fabric/model-fabric-ir-types'
 
@@ -15,7 +15,8 @@ export const PELAGO_DIRECT_TOOL_NAMES = [
   'edit_file',
   'delete_file',
   'run_shell',
-  'ask_user_question'
+  'ask_user_question',
+  'extract_grounded'
 ] as const
 export type PelagoDirectToolName = (typeof PELAGO_DIRECT_TOOL_NAMES)[number]
 
@@ -25,7 +26,7 @@ export function isPelagoDirectToolName(name: string): name is PelagoDirectToolNa
   return PELAGO_DIRECT_TOOL_NAME_SET.has(name)
 }
 
-/** 8 sandboxed workspace tools with flat JSON Schemas compatible with all 4 Model Fabric dialects. */
+/** 9 sandboxed workspace tools with flat JSON Schemas compatible with all 4 Model Fabric dialects. */
 export const PELAGO_DIRECT_TOOLS: readonly ModelFabricIrTool[] = [
   {
     name: 'read_file',
@@ -143,6 +144,48 @@ export const PELAGO_DIRECT_TOOLS: readonly ModelFabricIrTool[] = [
         }
       },
       required: ['question']
+    }
+  },
+  {
+    name: 'extract_grounded',
+    description:
+      'Extract or deterministically verify structured facts grounded to exact UTF-16 character offsets and line numbers in a workspace file or text, persisting a VerifiedArtifact.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        file_path: { type: 'string', description: 'Workspace-relative source file path.' },
+        text: { type: 'string', description: 'Inline source text (alternative to file_path).' },
+        source_label: { type: 'string', description: 'Optional display label for the source.' },
+        title: { type: 'string', description: 'Short artifact title.' },
+        instructions: {
+          type: 'string',
+          description: 'What structured facts to extract from the source.'
+        },
+        classes: {
+          type: 'array',
+          description: 'Optional list of target extractionClass names (e.g. ["metric","risk"]).',
+          items: { type: 'string' }
+        },
+        claims: {
+          type: 'array',
+          description:
+            'Optional pre-extracted claims for 0-token deterministic alignment (skips extra LLM call).',
+          items: {
+            type: 'object',
+            properties: {
+              extractionClass: { type: 'string' },
+              extractionText: { type: 'string' }
+            },
+            required: ['extractionText']
+          }
+        },
+        strict_grounding: {
+          type: 'boolean',
+          description: 'Drop ungrounded claims instead of annotating them (default false).'
+        },
+        passes: { type: 'integer', description: 'Extraction passes: 1 (default) or 2.' },
+        model_spec: { type: 'string', description: 'Optional providerId@model override.' }
+      }
     }
   }
 ]

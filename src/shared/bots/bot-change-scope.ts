@@ -21,7 +21,8 @@ export const BOT_CHANGE_KINDS = [
   'cards',
   'events',
   'org',
-  'imBridge'
+  'imBridge',
+  'artifacts'
 ] as const
 
 export type BotChangeKind = (typeof BOT_CHANGE_KINDS)[number]

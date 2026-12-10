@@ -1,0 +1,240 @@
+// Async confined source-file reader for Pelago Verified Artifacts (zero sync fs, UNC/ADS/symlink/TOCTOU safe).
+import { basename, isAbsolute, relative, resolve, sep } from 'node:path'
+import { PELAGO_ARTIFACT_MAX_SOURCE_BYTES } from '../../../shared/ztc-bots/pelago-verified-artifact-contract'
+import { parseWorkspaceKey } from '../../../shared/workspace/identity/workspace-scope'
+import { ZTC_SHARED_FOLDER_NAME } from '../../../shared/ztc-bots/ztc-shared-bot-contract'
+import { assertWindowsUsableEntryName } from '../../filesystem/windows-entry-name'
+import { readDirectRegularTextFile } from '../../pelago-direct/pelago-direct-file-io'
+import type { GroundingSourceInput } from '../../pelago-grounding/pelago-grounded-artifact-builder'
+import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
+import {
+  realpathAcrossWslDriveMount,
+  windowsFsPath
+} from '../../wsl/filesystem/wsl-unc-drive-fs-path'
+import { botHomeFolder, botsRootFolder } from '../bot-home'
+
+const CONTROL_CHAR_RE = /\p{Cc}/u
+const UNC_OR_DEVICE_RE = /^(?:\\\\|\/\/)/
+const WIN_DRIVE_RELATIVE_RE = /^[A-Za-z]:(?![\\/])/
+
+function assertSafeSourceFilePath(rawPath: string): void {
+  if (!rawPath || rawPath.trim().length === 0) {
+    throw new Error('File path must be non-empty.')
+  }
+  if (rawPath !== rawPath.trim()) {
+    throw new Error('File path cannot have leading or trailing whitespace.')
+  }
+  if (rawPath.includes('\0') || CONTROL_CHAR_RE.test(rawPath)) {
+    throw new Error('File path contains a NUL or control character.')
+  }
+  // Reject UNC/SMB (`\\host\share`, `//host/share`) and Windows device/verbatim paths (`\\.\`, `\\?\`) before any fs call.
+  if (UNC_OR_DEVICE_RE.test(rawPath)) {
+    throw new Error('UNC, SMB, or Windows device paths are not allowed.')
+  }
+  if (process.platform === 'win32' && WIN_DRIVE_RELATIVE_RE.test(rawPath)) {
+    throw new Error('Drive-relative Windows paths are not allowed.')
+  }
+  const normalized = rawPath.replace(/\\/g, '/')
+  const segments = normalized.split('/').filter(Boolean)
+  for (let i = 0; i < segments.length; i += 1) {
+    const seg = segments[i]!
+    const isDrivePrefix = i === 0 && /^[A-Za-z]:$/.test(seg)
+    if (seg.includes(':') && !isDrivePrefix) {
+      throw new Error('Alternate data stream syntax is not allowed in file paths.')
+    }
+    if (!isDrivePrefix && seg !== '.' && seg !== '..') {
+      assertWindowsUsableEntryName(seg)
+    }
+  }
+}
+
+function isInsideRoot(rootReal: string, candidateReal: string): boolean {
+  const normRoot = process.platform === 'win32' ? rootReal.toLowerCase() : rootReal
+  const normCand = process.platform === 'win32' ? candidateReal.toLowerCase() : candidateReal
+  if (normCand === normRoot) {
+    return true
+  }
+  const prefix = normRoot.endsWith(sep) ? normRoot : `${normRoot}${sep}`
+  return normCand.startsWith(prefix)
+}
+
+async function resolveWorktreeRootPath(
+  runtime: OrcaRuntimeService,
+  worktreeId: string | null | undefined,
+  isAgentCaller: boolean,
+  callerBotId: string | null | undefined
+): Promise<string | null> {
+  if (!worktreeId) {
+    return null
+  }
+  const parsed = parseWorkspaceKey(worktreeId)
+  if (parsed?.type === 'folder') {
+    if (isAgentCaller) {
+      const bots = runtime.bots?.list?.() ?? []
+      const otherBotHome = bots.some(
+        (b) => b.folderWorkspaceId === parsed.folderWorkspaceId && b.id !== callerBotId
+      )
+      if (otherBotHome) {
+        throw new Error('Agents cannot read files from another bot home folder workspace.')
+      }
+    }
+    const folders = runtime.listFolderWorkspaces?.() ?? []
+    const folder = folders.find((entry) => entry.id === parsed.folderWorkspaceId)
+    return folder?.folderPath ?? null
+  }
+
+  const targetWorktreeId = parsed?.type === 'worktree' ? parsed.worktreeId : worktreeId
+  try {
+    const { worktrees } = await runtime.listManagedWorktrees(undefined, Number.MAX_SAFE_INTEGER)
+    const hit = worktrees.find((wt) => wt.id === targetWorktreeId || wt.id === worktreeId)
+    if (hit?.path) {
+      return hit.path
+    }
+  } catch {
+    // Worktree catalog unavailable; fall through.
+  }
+  return null
+}
+
+async function resolveAllowedRoots(args: {
+  runtime: OrcaRuntimeService
+  worktreeId: string | null | undefined
+  isAgentCaller: boolean
+  callerBotId: string | null | undefined
+  botFolder: string | null
+}): Promise<{ worktreeRoot: string | null; allowedRoots: string[] }> {
+  const { runtime, worktreeId, isAgentCaller, callerBotId, botFolder } = args
+  const rawWtRoot = await resolveWorktreeRootPath(runtime, worktreeId, isAgentCaller, callerBotId)
+  if (worktreeId && !rawWtRoot) {
+    throw new Error(`Workspace "${worktreeId}" could not be resolved.`)
+  }
+  const candidates: string[] = []
+  if (rawWtRoot) {
+    candidates.push(rawWtRoot)
+  }
+  const botsRoot = botsRootFolder()
+  if (botFolder) {
+    candidates.push(botHomeFolder({ folder: botFolder }, botsRoot))
+  }
+  candidates.push(resolve(botsRoot, ZTC_SHARED_FOLDER_NAME))
+
+  const settled = await Promise.all(
+    candidates.map(async (dir) => {
+      try {
+        return resolve(await realpathAcrossWslDriveMount(windowsFsPath(dir)))
+      } catch {
+        return null
+      }
+    })
+  )
+  const allowedRoots = settled.filter((root): root is string => root !== null)
+  const worktreeRoot = rawWtRoot ? (settled[0] ?? null) : null
+  if (worktreeId && !worktreeRoot) {
+    throw new Error(`Workspace root directory for "${worktreeId}" does not exist.`)
+  }
+  return { worktreeRoot, allowedRoots }
+}
+
+/**
+ * Resolves either inline text or a confined local file into a `GroundingSourceInput`.
+ * Agent callers are strictly confined to their bot home, shared brain, or registered worktree root.
+ */
+export async function resolveArtifactSourceInput(args: {
+  runtime: OrcaRuntimeService
+  filePath?: string
+  text?: string
+  sourceLabel?: string
+  worktreeId?: string
+  isAgentCaller: boolean
+  callerBotId?: string | null
+  callerBotFolder: string | null
+}): Promise<GroundingSourceInput> {
+  const {
+    runtime,
+    filePath,
+    text,
+    sourceLabel,
+    worktreeId,
+    isAgentCaller,
+    callerBotId,
+    callerBotFolder
+  } = args
+  if (filePath && text) {
+    throw new Error('Pass either `filePath` or `text`, not both.')
+  }
+  if (!filePath && !text) {
+    throw new Error('Either `filePath` or `text` is required.')
+  }
+
+  if (text !== undefined) {
+    const byteLength = Buffer.byteLength(text, 'utf8')
+    if (byteLength > PELAGO_ARTIFACT_MAX_SOURCE_BYTES) {
+      throw new Error(
+        `Source text exceeds ${PELAGO_ARTIFACT_MAX_SOURCE_BYTES} bytes (${byteLength} bytes).`
+      )
+    }
+    return {
+      kind: 'inline_text',
+      label: sourceLabel?.trim() || 'inline-text',
+      text,
+      ...(worktreeId ? { worktreeId } : {})
+    }
+  }
+
+  const requestedPath = filePath!
+  assertSafeSourceFilePath(requestedPath)
+
+  const { worktreeRoot, allowedRoots } = await resolveAllowedRoots({
+    runtime,
+    worktreeId,
+    isAgentCaller,
+    callerBotId,
+    botFolder: callerBotFolder
+  })
+  const primaryRoot = worktreeRoot ?? allowedRoots[0] ?? null
+  let resolvedCandidate: string
+  if (isAbsolute(requestedPath)) {
+    resolvedCandidate = resolve(windowsFsPath(requestedPath))
+  } else {
+    if (!primaryRoot) {
+      throw new Error(
+        'Relative `filePath` requires a valid `worktreeId` or active bot workspace root.'
+      )
+    }
+    resolvedCandidate = resolve(primaryRoot, requestedPath)
+  }
+
+  // Enforce lexical containment BEFORE any filesystem stat/realpath call to prevent existence oracle / SMB probing.
+  if (isAgentCaller && !allowedRoots.some((root) => isInsideRoot(root, resolvedCandidate))) {
+    throw new Error(
+      'Agent file reads are confined to the active workspace, bot home, or shared brain.'
+    )
+  }
+
+  const realCandidate = resolve(await realpathAcrossWslDriveMount(windowsFsPath(resolvedCandidate)))
+  const matchedRoot = allowedRoots.find((root) => isInsideRoot(root, realCandidate)) ?? null
+  if (isAgentCaller && !matchedRoot) {
+    throw new Error(
+      'Agent file reads are confined to the active workspace, bot home, or shared brain.'
+    )
+  }
+
+  const workspacePath = matchedRoot
+    ? relative(matchedRoot, realCandidate).replace(/\\/g, '/')
+    : undefined
+  const displayLabel = sourceLabel?.trim() || workspacePath || basename(realCandidate)
+  const content = await readDirectRegularTextFile(
+    realCandidate,
+    displayLabel,
+    PELAGO_ARTIFACT_MAX_SOURCE_BYTES
+  )
+
+  return {
+    kind: 'file',
+    label: displayLabel,
+    text: content,
+    ...(workspacePath ? { workspacePath } : {}),
+    absolutePath: realCandidate,
+    ...(worktreeId ? { worktreeId } : {})
+  }
+}

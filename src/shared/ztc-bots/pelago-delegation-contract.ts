@@ -7,6 +7,7 @@ import {
   type PelagoDelegationGrantScope
 } from './pelago-org-schema'
 import { PELAGO_MODEL_SPECIALTIES, PELAGO_ROUTABLE_TIERS } from './pelago-model-registry-schema'
+import { PELAGO_ARTIFACT_ID_PATTERN } from './pelago-verified-artifact-contract'
 
 export const PELAGO_DELEGATION_STATUSES = [
   'assigned',
@@ -88,6 +89,7 @@ export const PelagoDelegationReportParams = lazyZodSchema(() =>
     delegationId: z.string().min(1).optional(),
     summary: z.string().trim().min(1).max(16_000),
     result: z.record(z.string(), z.unknown()).optional(),
+    artifactIds: z.array(z.string().regex(PELAGO_ARTIFACT_ID_PATTERN)).max(20).optional(),
     ...pelagoBotCallerFields()
   })
 )

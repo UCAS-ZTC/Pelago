@@ -2,6 +2,7 @@
 import * as z from 'zod'
 import { OptionalString } from '../rpc-contract/rpc-param-primitives'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
+import { ZtcEvidenceRefSchema } from '../ztc-bots/pelago-verified-artifact-rpc-params'
 import {
   ZTC_CARD_ID_PATTERN,
   ZTC_CARD_STATUSES,
@@ -121,6 +122,10 @@ function buildVisualBlockOptions<TExtra extends z.ZodRawShape>(extraItemShape: T
   ] as const
 }
 
+function buildEvidenceRefSchema() {
+  return ZtcEvidenceRefSchema
+}
+
 function buildDrillDownSchema() {
   return z.strictObject({
     title: z.string().trim().min(1).max(160),
@@ -140,7 +145,8 @@ function buildDrillDownSchema() {
       )
       .max(10)
       .optional(),
-    actions: z.array(buildActionSchema()).max(8).optional()
+    actions: z.array(buildActionSchema()).max(8).optional(),
+    evidence: buildEvidenceRefSchema().optional()
   })
 }
 
@@ -200,6 +206,7 @@ export const ZtcCardUpsertParams = lazyZodSchema(() =>
     sortOrder: z.number().int().min(-1000).max(10_000).optional(),
     blocks: z.array(buildCardBlockSchema()).max(16),
     actions: z.array(buildActionSchema()).max(8).optional(),
+    evidence: buildEvidenceRefSchema().nullable().optional(),
     expiresAt: z.number().int().positive().nullable().optional(),
     expectedVersion: z.number().int().positive().optional(),
     callerSessionId: OptionalString

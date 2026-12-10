@@ -23,6 +23,7 @@ function createPelagoDirectAdapter(
       context.deps.resolveEffectiveBotBudget
         ? context.deps.resolveEffectiveBotBudget(bot)
         : Promise.resolve(bot.modelPolicy?.budget),
+    saveVerifiedArtifact: context.deps.saveVerifiedArtifact,
     onLifecycle: context.deliverLifecycle
   })
 }

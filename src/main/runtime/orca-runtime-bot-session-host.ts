@@ -62,7 +62,10 @@ export abstract class OrcaRuntimeWithBotSessionHost extends OrcaRuntimeWithBots 
         scrubToolSecrets: (bot) => this.scrubBotToolSecrets(bot),
         listDepartments: () =>
           // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: concrete runtime subclass owns pelagoOrg.
-          (this as unknown as OrcaRuntimeService).pelagoOrg.listDepartments()
+          (this as unknown as OrcaRuntimeService).pelagoOrg.listDepartments(),
+        saveVerifiedArtifact: (artifact) =>
+          // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: concrete runtime subclass owns pelagoArtifacts.
+          (this as unknown as OrcaRuntimeService).pelagoArtifacts.save(artifact)
       }),
       assertQueuedMessageAllowed: (sessionId: string, messageId: string) =>
         this.assertStructuredQueuedMessageAllowed(sessionId, messageId),

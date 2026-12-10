@@ -8,6 +8,7 @@ import type {
 } from '../../shared/agent-session/lifecycle/agent-session-record'
 import type { Bot } from '../../shared/bot-types'
 import type { PelagoModelBudget } from '../../shared/ztc-bots/pelago-model-registry-schema'
+import type { PelagoVerifiedArtifact } from '../../shared/ztc-bots/pelago-verified-artifact-contract'
 import { toolFreeSession } from '../bots/bot-look-around-policy'
 import { getHostModelFabricService } from '../model-fabric/model-fabric-runtime-service'
 import type { AgentSessionJournalReads } from '../native-chat/agent-session-journal/journal-reads'
@@ -41,6 +42,7 @@ export type PelagoDirectAdapterDeps = {
   readRecord: (sessionId: string) => AgentSessionRecord | null
   readBotForSession?: (sessionId: string, record: AgentSessionRecord | null) => Bot | null
   resolveBotBudget?: (bot: Bot) => Promise<PelagoModelBudget | undefined>
+  saveVerifiedArtifact?: (artifact: PelagoVerifiedArtifact) => Promise<PelagoVerifiedArtifact>
   onLifecycle: (event: StructuredAgentSessionLifecycleEvent) => void
 }
 
@@ -123,6 +125,7 @@ export class PelagoDirectSessionAdapter implements StructuredAgentRuntimeAdapter
         readRecord: () => this.deps.readRecord(id),
         readBot: () => this.deps.readBotForSession?.(id, this.deps.readRecord(id)) ?? null,
         resolveBotBudget: this.deps.resolveBotBudget,
+        saveVerifiedArtifact: this.deps.saveVerifiedArtifact,
         readOnlyMode,
         standingInstructions,
         initialOptions: input.options ?? {},

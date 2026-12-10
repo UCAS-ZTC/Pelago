@@ -6,6 +6,15 @@ import {
 import type { BotLookAroundStore } from '../../bots/bot-look-around-store'
 import { InvalidArgumentError } from './core'
 
+const LOOK_AROUND_BLOCKED_PELAGO_METHODS = new Set([
+  'pelago.models.botRun',
+  'pelago.models.botSwitch',
+  'pelago.artifacts.extract',
+  'pelago.artifacts.verify',
+  'pelago.artifacts.remove',
+  'pelago.artifacts.linkMemory'
+])
+
 /** An orchestration call from a look-around run may only read: no workers, runs or messages. A
  *  tidy-up run calls nothing: its inputs are all in its prompt. */
 export function assertLookAroundMayCall(
@@ -35,8 +44,7 @@ export function assertLookAroundMayCall(
     lookSession &&
     ((request.method.startsWith('orchestration.') &&
       !lookAroundOrchestrationAllowed(request.method)) ||
-      request.method === 'pelago.models.botRun' ||
-      request.method === 'pelago.models.botSwitch')
+      LOOK_AROUND_BLOCKED_PELAGO_METHODS.has(request.method))
   ) {
     throw new InvalidArgumentError(LOOK_AROUND_REFUSAL)
   }

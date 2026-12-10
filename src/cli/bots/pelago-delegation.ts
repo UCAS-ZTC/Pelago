@@ -127,6 +127,20 @@ export const PELAGO_DELEGATION_HANDLERS: Record<string, CommandHandler> = {
     }
     const delegationId = getOptionalStringFlag(flags, 'delegation')?.trim()
     const result = parseJsonObject(getOptionalStringFlag(flags, 'result-json'), '--result-json')
+    const artifactsRaw = getOptionalStringFlag(flags, 'artifacts')
+    let artifactIds: string[] | undefined
+    if (artifactsRaw !== undefined) {
+      artifactIds = artifactsRaw
+        .split(',')
+        .map((id) => id.trim())
+        .filter(Boolean)
+      if (artifactIds.length === 0) {
+        throw new RuntimeClientError(
+          'invalid_argument',
+          '--artifacts must contain at least one comma-separated artifact ID.'
+        )
+      }
+    }
     const res = await callBots<{ delegation: PelagoDelegationRecord }>(
       client,
       'bots.delegation.report',
@@ -134,6 +148,7 @@ export const PELAGO_DELEGATION_HANDLERS: Record<string, CommandHandler> = {
         ...(delegationId ? { delegationId } : {}),
         summary,
         ...(result ? { result } : {}),
+        ...(artifactIds?.length ? { artifactIds } : {}),
         ...pelagoCliBotCaller()
       }
     )

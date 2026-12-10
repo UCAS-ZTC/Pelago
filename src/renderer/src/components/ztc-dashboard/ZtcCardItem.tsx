@@ -1,9 +1,8 @@
 // Single Hark-style live dashboard card item using shadcn Card primitives (zero restyle violations).
 import { useState } from 'react'
-import { ArrowDown, ArrowUp, Columns2, GripVertical, Pin, PinOff, Trash2 } from 'lucide-react'
+import { GripVertical } from 'lucide-react'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
@@ -14,8 +13,10 @@ import {
   type ZtcCardSpan,
   type ZtcDrillDown
 } from '../../../../shared/ztc-cards/ztc-card-types'
+import { PelagoVerificationBadge } from '../pelago-evidence/PelagoEvidenceDrawer'
 import { ZtcCardBlocks } from './ZtcCardBlocks'
 import { ZtcCardActionButtons } from './ZtcCardDrillDownView'
+import { ZtcCardHeaderActions } from './ZtcCardHeaderActions'
 import { DEFAULT_PELAGO_CARD_SORT_ORDER, pelagoCardKey } from './pelago-card-ordering'
 import { PELAGO_CARD_DRAG_MIME } from './use-pelago-card-reorder'
 import {
@@ -202,7 +203,7 @@ export function ZtcCardItem({
       <Card size="sm">
         <CardHeader>
           <div className="flex items-start justify-between gap-2">
-            <div className="flex min-w-0 items-center gap-1.5">
+            <div className="flex min-w-0 flex-wrap items-center gap-1.5">
               {showReorderControls && reorder ? (
                 <button
                   type="button"
@@ -240,128 +241,40 @@ export function ZtcCardItem({
                 aria-hidden
               />
               <CardTitle>{card.title}</CardTitle>
+              {card.evidence ? (
+                <PelagoVerificationBadge
+                  verdict={card.evidence.verdict ?? 'unverified'}
+                  label={
+                    card.evidence.label ??
+                    (card.evidence.verdict === 'verified'
+                      ? t('pelago.evidence.cardProvenance', 'Source verified')
+                      : t('pelago.evidence.cardEvidenceLinked', 'Evidence'))
+                  }
+                  onClick={() =>
+                    onSelectDrillDown({
+                      title: card.title,
+                      subtitle: card.subtitle ?? undefined,
+                      evidence: card.evidence ?? undefined
+                    })
+                  }
+                />
+              ) : null}
             </div>
-            <div className="flex shrink-0 items-center gap-0.5">
-              {confirmRemove ? (
-                <>
-                  <Button
-                    size="xs"
-                    variant="destructive"
-                    disabled={actionBlocked}
-                    onClick={() => void remove()}
-                  >
-                    {t('ztc.cards.remove', 'Remove')}
-                  </Button>
-                  <Button
-                    size="xs"
-                    variant="ghost"
-                    disabled={actionBlocked}
-                    onClick={() => setConfirmRemove(false)}
-                  >
-                    {t('ztc.cards.cancel', 'Cancel')}
-                  </Button>
-                </>
-              ) : (
-                <>
-                  {showReorderControls && reorder ? (
-                    <>
-                      <Button
-                        size="icon-xs"
-                        variant="ghost"
-                        aria-disabled={reorderBlocked || !reorder.canMoveEarlier || undefined}
-                        onClick={() => {
-                          if (!reorderBlocked && reorder.canMoveEarlier) {
-                            reorder.onMoveEarlier()
-                          }
-                        }}
-                        title={
-                          reorder.disabled || reorder.busy
-                            ? reorderTitle
-                            : t('pelago.cards.moveEarlier', 'Move earlier')
-                        }
-                        aria-label={t('pelago.cards.moveEarlier', 'Move earlier')}
-                      >
-                        <ArrowUp
-                          className={cn(
-                            'size-3',
-                            (reorderBlocked || !reorder.canMoveEarlier) && 'opacity-35'
-                          )}
-                        />
-                      </Button>
-                      <Button
-                        size="icon-xs"
-                        variant="ghost"
-                        aria-disabled={reorderBlocked || !reorder.canMoveLater || undefined}
-                        onClick={() => {
-                          if (!reorderBlocked && reorder.canMoveLater) {
-                            reorder.onMoveLater()
-                          }
-                        }}
-                        title={
-                          reorder.disabled || reorder.busy
-                            ? reorderTitle
-                            : t('pelago.cards.moveLater', 'Move later')
-                        }
-                        aria-label={t('pelago.cards.moveLater', 'Move later')}
-                      >
-                        <ArrowDown
-                          className={cn(
-                            'size-3',
-                            (reorderBlocked || !reorder.canMoveLater) && 'opacity-35'
-                          )}
-                        />
-                      </Button>
-                    </>
-                  ) : null}
-                  {!compact ? (
-                    <Button
-                      size="icon-xs"
-                      variant="ghost"
-                      disabled={actionBlocked}
-                      onClick={() => void cycleSpan()}
-                      title={t(
-                        'ztc.cards.cycleWidthTitle',
-                        'Card width: {{span}} (click to cycle)',
-                        {
-                          span: String(card.span)
-                        }
-                      )}
-                      aria-label={t('ztc.cards.cycleWidth', 'Cycle card width')}
-                    >
-                      <Columns2 className="size-3.5" />
-                    </Button>
-                  ) : null}
-                  <Button
-                    size="icon-xs"
-                    variant="ghost"
-                    disabled={actionBlocked}
-                    onClick={() => void togglePin()}
-                    title={
-                      card.pinned
-                        ? t('ztc.cards.unpin', 'Unpin card')
-                        : t('ztc.cards.pin', 'Pin card')
-                    }
-                    aria-label={
-                      card.pinned
-                        ? t('ztc.cards.unpin', 'Unpin card')
-                        : t('ztc.cards.pin', 'Pin card')
-                    }
-                  >
-                    {card.pinned ? <PinOff className="size-3.5" /> : <Pin className="size-3.5" />}
-                  </Button>
-                  <Button
-                    size="icon-xs"
-                    variant="ghost"
-                    disabled={actionBlocked}
-                    onClick={() => void remove()}
-                    title={t('ztc.cards.removeCard', 'Remove card')}
-                    aria-label={t('ztc.cards.removeCard', 'Remove card')}
-                  >
-                    <Trash2 className="size-3.5" />
-                  </Button>
-                </>
-              )}
-            </div>
+            <ZtcCardHeaderActions
+              pinned={card.pinned}
+              span={card.span}
+              compact={compact}
+              confirmRemove={confirmRemove}
+              actionBlocked={actionBlocked}
+              showReorderControls={showReorderControls}
+              reorder={reorder}
+              reorderBlocked={reorderBlocked}
+              reorderTitle={reorderTitle}
+              onCycleSpan={() => void cycleSpan()}
+              onTogglePin={() => void togglePin()}
+              onRemove={() => void remove()}
+              onCancelRemove={() => setConfirmRemove(false)}
+            />
           </div>
           {card.subtitle ? <CardDescription>{card.subtitle}</CardDescription> : null}
           <div className="flex flex-wrap items-center gap-1.5 pt-0.5">

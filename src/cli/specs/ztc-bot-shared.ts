@@ -13,8 +13,8 @@ export const ZTC_BOT_SHARED_COMMAND_SPECS: CommandSpec[] = [
     path: ['bot', 'shared-memory', 'add'],
     summary: 'Add a shared fact to global MEMORY.md so every bot inherits it immediately',
     usage:
-      'orca bot shared-memory add (--text <fact> | --text-file <path>) [--bot <name>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'text', 'text-file', 'bot']
+      'orca bot shared-memory add (--text <fact> | --text-file <path>) [--bot <name>] [--artifact <art_xxx>] [--spans <sp_1,sp_2>] [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'text', 'text-file', 'bot', 'artifact', 'spans']
   },
   {
     path: ['bot', 'shared-memory', 'forget'],
