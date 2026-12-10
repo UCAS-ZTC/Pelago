@@ -1,3 +1,4 @@
+import { isPelagoIdeDedicatedEditorActive } from '@/pelago-shell/pelago-ide-layout-store'
 import { editorPlacementIntent } from '../tabs/editor-placement-intent'
 import {
   buildEditorActiveResult,
@@ -31,11 +32,13 @@ export function createOpenHistoryDiff(
         contentOwner.operationProvenance?.generation.route.executionHostId ?? undefined
       )
       const placementId = options?.placementWorkspaceId ?? worktreeId
-      const intent = editorPlacementIntent(get, placementId)
+      const intent = isPelagoIdeDedicatedEditorActive(placementId)
+        ? null
+        : editorPlacementIntent(get, placementId)
       const isPreview = resolveEditorPreviewIntent(get(), options?.preview)
       let editorItemTargetGroupId = options?.targetGroupId
       set((s) => {
-        intent.register(id)
+        intent?.register(id)
         const targetGroupId =
           resolveEditorOpenTargetGroupId(s, placementId, options?.targetGroupId) ?? undefined
         editorItemTargetGroupId = targetGroupId
@@ -97,7 +100,7 @@ export function createOpenHistoryDiff(
           ...buildEditorActiveResult(s, placementId, id)
         }
       })
-      intent.finish(() =>
+      intent?.finish(() =>
         openWorkspaceEditorItem(
           get(),
           id,
@@ -119,11 +122,13 @@ export function createOpenHistoryDiff(
         contentOwner.operationProvenance?.generation.route.executionHostId ?? undefined
       )
       const placementId = options?.placementWorkspaceId ?? worktreeId
-      const intent = editorPlacementIntent(get, placementId)
+      const intent = isPelagoIdeDedicatedEditorActive(placementId)
+        ? null
+        : editorPlacementIntent(get, placementId)
       const isPreview = resolveEditorPreviewIntent(get(), options?.preview)
       let editorItemTargetGroupId = options?.targetGroupId
       set((s) => {
-        intent.register(id)
+        intent?.register(id)
         const targetGroupId =
           resolveEditorOpenTargetGroupId(s, placementId, options?.targetGroupId) ?? undefined
         editorItemTargetGroupId = targetGroupId
@@ -185,7 +190,7 @@ export function createOpenHistoryDiff(
           ...buildEditorActiveResult(s, placementId, id)
         }
       })
-      intent.finish(() =>
+      intent?.finish(() =>
         openWorkspaceEditorItem(
           get(),
           id,

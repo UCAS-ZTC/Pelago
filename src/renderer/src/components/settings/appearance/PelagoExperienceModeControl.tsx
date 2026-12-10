@@ -1,16 +1,17 @@
 // Settings selector for Pelago's Two-Tier Experience Switch (Company Mode vs Engineering Mode) plus independent Zen Focus.
-import { useRef, type KeyboardEvent } from 'react'
+import { useId, useRef, type KeyboardEvent } from 'react'
 import { Focus, Layers, Sparkles } from 'lucide-react'
+import { Label } from '@/components/ui/label'
 import { translate } from '@/i18n/i18n'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import {
-  setPelagoWorkspaceTier,
   togglePelagoZenMode,
   usePelagoExperienceMode,
   usePelagoWorkspaceTier,
   type PelagoWorkspaceTier
 } from '@/app-shell/appearance/pelago-experience-mode-store'
+import { switchPelagoWorkspaceTier } from '@/pelago-shell/pelago-mode-workspace-memory'
 import { Switch } from '@/components/ui/switch'
 import { SearchableSetting } from '../section-layout/SearchableSetting'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
@@ -22,11 +23,13 @@ export function getPelagoExperienceModeSearchEntry(t: Translate = translate) {
     title: t('ztc.mode.groupTitle', 'Experience mode'),
     description: t(
       'ztc.mode.groupDesc',
-      'Switch between lean Company Mode and full Engineering Mode without losing any capability.'
+      'Switch seamlessly between AI Company Mode and Coding IDE Mode — active tasks keep running uninterrupted in the background.'
     ),
     keywords: [
       'company',
       'engineering',
+      'cursor',
+      'coding',
       'lean',
       'simple',
       'pro',
@@ -35,28 +38,62 @@ export function getPelagoExperienceModeSearchEntry(t: Translate = translate) {
       'focus',
       'status bar',
       'worktree',
+      'roster',
+      'briefing',
+      'explorer',
+      'diff',
+      'atelier',
+      'activity rail',
+      '48px',
+      '256px',
+      'rail',
+      'ide',
+      'sidebar',
+      'quota dock',
+      'floating',
+      'zen focus',
       '公司模式',
       '工程模式',
       '精简模式',
       '简洁模式',
       '专业模式',
       '禅模式',
+      '禅专注',
       '专注模式',
       '状态栏',
       '体验模式',
+      '花名册',
+      '简报',
+      '编码',
+      '开发',
+      '活动栏',
+      '浮岛',
+      '图标轨',
+      '侧栏',
+      '分支树',
       '精簡模式',
       '簡潔模式',
       '專業模式',
       '禪模式',
+      '禪專注',
       '專注模式',
       '狀態列',
-      '體驗模式'
+      '體驗模式',
+      '花名冊',
+      '簡報',
+      '開發',
+      '活動列',
+      '浮島',
+      '圖示軌',
+      '側欄',
+      '分支樹'
     ]
   }
 }
 
 export function PelagoExperienceModeControl(): React.JSX.Element {
   const t = useTranslate()
+  const baseId = useId()
   const isZen = usePelagoExperienceMode() === 'zen'
   const activeTier = usePelagoWorkspaceTier()
   const radioRefs = useRef<(HTMLButtonElement | null)[]>([])
@@ -70,7 +107,7 @@ export function PelagoExperienceModeControl(): React.JSX.Element {
       badge: t('ztc.mode.recommended', 'Default'),
       desc: t(
         'ztc.mode.simpleDesc',
-        'Focused Company Desk for Employees, Briefing, Shared Brain, and IM Bridge with a clean 3-pill quota dock.'
+        'Full AI company OS with 256px employee roster, Briefing, Org Chart, Shared Brain & IM Bridge. Switching keeps all coding terminals running in background.'
       ),
       icon: <Sparkles className="size-3.5 shrink-0" aria-hidden />
     },
@@ -78,7 +115,7 @@ export function PelagoExperienceModeControl(): React.JSX.Element {
       label: t('ztc.mode.proTitle', 'Engineering Mode'),
       desc: t(
         'ztc.mode.proDesc',
-        'Full Git & Worktree sidebar tree, all IDE Settings sections, right sidebar tools, and all status bar monitors.'
+        '4-pane coding IDE: Left File Explorer & Git, Center Code Editor, Bottom Integrated Terminal & Right AI Coding Agent.'
       ),
       icon: <Layers className="size-3.5 shrink-0" aria-hidden />
     }
@@ -101,7 +138,7 @@ export function PelagoExperienceModeControl(): React.JSX.Element {
     event.preventDefault()
     const nextTier = TIER_ORDER[nextIndex]
     if (nextTier !== activeTier) {
-      setPelagoWorkspaceTier(nextTier)
+      switchPelagoWorkspaceTier(nextTier)
     }
     radioRefs.current[nextIndex]?.focus()
   }
@@ -109,7 +146,7 @@ export function PelagoExperienceModeControl(): React.JSX.Element {
   const groupTitle = t('ztc.mode.groupTitle', 'Experience mode')
   const groupDesc = t(
     'ztc.mode.groupDesc',
-    'Switch between lean Company Mode and full Engineering Mode without losing any capability.'
+    'Switch seamlessly between AI Company Mode and Coding IDE Mode — active tasks keep running uninterrupted in the background.'
   )
 
   return (
@@ -129,6 +166,9 @@ export function PelagoExperienceModeControl(): React.JSX.Element {
           {TIER_ORDER.map((tier, index) => {
             const opt = options[tier]
             const selected = activeTier === tier
+            const titleId = `${baseId}-tier-${tier}-title`
+            const badgeId = opt.badge ? `${baseId}-tier-${tier}-badge` : null
+            const descId = `${baseId}-tier-${tier}-desc`
             return (
               <button
                 key={tier}
@@ -139,33 +179,41 @@ export function PelagoExperienceModeControl(): React.JSX.Element {
                 role="radio"
                 tabIndex={selected ? 0 : -1}
                 aria-checked={selected}
+                aria-labelledby={badgeId ? `${titleId} ${badgeId}` : titleId}
+                aria-describedby={descId}
                 data-pelago-mode-option={tier}
                 onKeyDown={(event) => handleRadioKeyDown(event, index)}
                 onClick={() => {
                   if (tier !== activeTier) {
-                    setPelagoWorkspaceTier(tier)
+                    switchPelagoWorkspaceTier(tier)
                   }
                 }}
                 className={cn(
-                  'flex flex-col items-start gap-1.5 rounded-lg border px-3 py-2.5 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none',
+                  'flex cursor-pointer flex-col items-start gap-1.5 rounded-xl border px-3 py-2.5 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none',
                   selected
-                    ? 'border-foreground/45 bg-accent text-accent-foreground shadow-xs ring-1 ring-foreground/15'
-                    : 'border-border bg-background text-foreground hover:bg-accent/50'
+                    ? 'border-primary bg-accent/75 text-accent-foreground shadow-2xs ring-1 ring-primary/35'
+                    : 'border-border bg-background text-foreground hover:bg-accent/50 hover:text-accent-foreground'
                 )}
               >
                 <div className="flex w-full items-center gap-1.5 text-sm font-medium">
                   {opt.icon}
-                  <span className="truncate">{opt.label}</span>
+                  <span id={titleId} title={opt.label} className="truncate">
+                    {opt.label}
+                  </span>
                   {opt.badge ? (
-                    <span className="ml-auto shrink-0 rounded-full border border-border bg-background px-1.5 py-0.5 text-2xs font-medium text-foreground">
+                    <span
+                      id={badgeId ?? undefined}
+                      className="ml-auto shrink-0 rounded-full border border-border bg-background px-1.5 py-0.5 text-2xs font-medium text-foreground"
+                    >
                       {opt.badge}
                     </span>
                   ) : null}
                 </div>
                 <p
+                  id={descId}
                   className={cn(
                     'text-xs leading-relaxed',
-                    selected ? 'text-accent-foreground/80' : 'text-muted-foreground'
+                    selected ? 'text-accent-foreground/85' : 'text-muted-foreground'
                   )}
                 >
                   {opt.desc}
@@ -177,15 +225,18 @@ export function PelagoExperienceModeControl(): React.JSX.Element {
 
         <div
           data-pelago-zen-focus-row=""
-          className="flex items-center justify-between gap-4 rounded-lg border border-border/80 bg-muted/20 px-3 py-2.5"
+          className="flex items-center justify-between gap-4 rounded-xl border border-border/80 bg-muted/20 px-3 py-2.5"
         >
           <div className="flex min-w-0 items-start gap-2.5">
             <Focus className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
             <div className="min-w-0 space-y-0.5">
-              <div className="text-sm font-medium text-foreground">
+              <Label variant="settings" htmlFor={`${baseId}-zen-switch`} className="cursor-pointer">
                 {t('ztc.mode.zenTitle', 'Zen Focus')}
-              </div>
-              <p className="text-xs leading-relaxed text-muted-foreground">
+              </Label>
+              <p
+                id={`${baseId}-zen-desc`}
+                className="text-xs leading-relaxed text-muted-foreground"
+              >
                 {t(
                   'ztc.mode.zenDesc',
                   'Viewport focus only: hides the sidebar and status bar without changing your Company or Engineering tier.'
@@ -194,9 +245,10 @@ export function PelagoExperienceModeControl(): React.JSX.Element {
             </div>
           </div>
           <Switch
+            id={`${baseId}-zen-switch`}
             checked={isZen}
             onCheckedChange={() => togglePelagoZenMode()}
-            aria-label={t('ztc.mode.zenTitle', 'Zen Focus')}
+            aria-describedby={`${baseId}-zen-desc`}
           />
         </div>
       </SearchableSetting>

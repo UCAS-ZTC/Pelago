@@ -18,10 +18,8 @@ import { useAppStore } from '@/store/index'
 import { AgentIcon } from '@/components/agent/icons/AgentIcon'
 import { ClaudeIcon, MiniMaxIcon, OpenAIIcon, OpenCodeGoIcon } from '../accounts/provider-icons'
 import { useTranslate } from '@/i18n/use-translate'
-import {
-  setPelagoWorkspaceTier,
-  usePelagoWorkspaceTier
-} from '@/app-shell/appearance/pelago-experience-mode-store'
+import { usePelagoWorkspaceTier } from '@/app-shell/appearance/pelago-experience-mode-store'
+import { switchPelagoWorkspaceTier } from '@/pelago-shell/pelago-mode-workspace-memory'
 import { isStatusBarItemAvailable, isZcodeStatusBarItemAvailable } from './status-bar-agent-gating'
 import type { StatusBarController } from './use-status-bar-controller'
 
@@ -57,7 +55,7 @@ export function StatusBarVisibilityMenu({
     const willEnable = !statusBarItems.includes(item)
     toggleStatusBarItem(item)
     if (isSimpleMode && willEnable) {
-      setPelagoWorkspaceTier('pro')
+      switchPelagoWorkspaceTier('pro')
     }
   }
 

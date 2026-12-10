@@ -1,7 +1,9 @@
+import { isPelagoIdeDedicatedEditorActive } from '@/pelago-shell/pelago-ide-layout-store'
 import type { KeybindingActionId } from '../../../../../shared/keybindings/types'
 import { useAppStore } from '../../../store/index'
 import {
   ORCA_EDITOR_REQUEST_CMD_SAVE_EVENT,
+  requestEditorFileClose,
   type EditorRequestCmdSaveDetail
 } from '../../editor/autosave/editor-autosave'
 import { getEditorCmdSaveFileId } from '../../editor/save/commands/editor-cmd-save-target'
@@ -24,7 +26,7 @@ export function handleTerminalWorkspaceEditorShortcut({
 }: EditorShortcutContext): boolean {
   // Save fallback for focus outside the editor; editor-local handlers own focused saves.
   if (!event.repeat && matchShortcut('editor.save')) {
-    const target = event.target as HTMLElement | null
+    const target = event.target instanceof HTMLElement ? event.target : null
     const inEditor =
       target?.closest('.monaco-editor, [contenteditable]') !== null ||
       target?.closest('textarea:not(.xterm-helper-textarea), input') !== null
@@ -46,11 +48,12 @@ export function handleTerminalWorkspaceEditorShortcut({
   // Why: long/structured files need a discoverable unwrap path without Settings (#9974).
   if (!event.repeat && matchShortcut('editor.toggleWordWrap')) {
     const state = useAppStore.getState()
-    if (state.activeTabType === 'editor' && state.activeFileId) {
+    const targetFileId = getEditorCmdSaveFileId(state, floatingWorkspaceFocused)
+    if (targetFileId) {
       event.preventDefault()
       notifyTerminalCapture('editor.toggleWordWrap')
       // Why: diff surfaces use diffWordWrap; plain editors use editorWordWrap (#10086).
-      const activeFile = state.openFiles.find((file) => file.id === state.activeFileId)
+      const activeFile = state.openFiles.find((file) => file.id === targetFileId)
       if (activeFile?.mode === 'diff') {
         const wrapOn = state.settings?.diffWordWrap === true
         void state.updateSettings({ diffWordWrap: !wrapOn })
@@ -81,5 +84,30 @@ export function handleTerminalWorkspaceEditorShortcut({
       return true
     }
   }
+  if (!event.repeat && matchShortcut('tab.close') && !floatingWorkspaceFocused) {
+    if (tryClosePelagoIdeFocusedEditorTab(event.target)) {
+      event.preventDefault()
+      notifyTerminalCapture('tab.close')
+      return true
+    }
+  }
   return false
+}
+
+/** Routes Cmd/Ctrl+W to the dedicated top Code Editor when focus is inside the editor stage. */
+export function tryClosePelagoIdeFocusedEditorTab(target: EventTarget | null): boolean {
+  if (!(target instanceof Element) || !target.closest('[data-pelago-ide-editor-stage]')) {
+    return false
+  }
+  const s = useAppStore.getState()
+  const wt = s.activeWorktreeId
+  if (!wt || !isPelagoIdeDedicatedEditorActive(wt)) {
+    return false
+  }
+  const ideFileId = s.activeFileIdByWorktree[wt] ?? s.activeFileId
+  if (!ideFileId) {
+    return false
+  }
+  requestEditorFileClose(ideFileId)
+  return true
 }

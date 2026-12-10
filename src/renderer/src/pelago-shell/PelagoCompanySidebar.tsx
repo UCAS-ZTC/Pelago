@@ -4,7 +4,7 @@ import { Brain, Code2, Hash, Home, Network, Plus, Zap } from 'lucide-react'
 import { hasMacTrafficLights } from '@/app-shell/chrome/app-window-chrome'
 import { navigateFromRail } from '@/components/app-rail/app-rail-navigation'
 import { openCodeWorkspaceFromRail } from '@/components/app-rail/pelago-code-workspace-switch'
-import { usePelagoRailAttention } from '@/components/app-rail/use-pelago-rail-attention'
+import { usePelagoPublishedAttention } from '@/components/app-rail/use-pelago-rail-attention'
 import { usePelagoOrgTerminology } from '@/components/pelago-org/pelago-org-display'
 import { useHostBotNeedsYouMap } from '@/components/pelago-org/pelago-team-sidebar-sorting'
 import { Badge } from '@/components/ui/badge'
@@ -20,6 +20,7 @@ import type { BotGroup } from '../../../shared/bots/bot-group'
 import type { ExecutionHostId } from '../../../shared/execution-host/execution-host'
 import logo from '../../../../resources/logo.svg'
 import { PelagoCompanySidebarRail, type PelagoPrimaryNavItem } from './PelagoCompanySidebarRail'
+import { switchPelagoWorkspaceTier } from './pelago-mode-workspace-memory'
 import { PelagoSidebarFooter } from './PelagoSidebarFooter'
 import { groupPelagoRosterBots, PelagoSidebarBotRow } from './PelagoSidebarRosterRows'
 
@@ -47,6 +48,7 @@ export function PelagoCompanySidebar({
   appVersion,
   statusBarRendered,
   mode = 'expanded',
+  isEngineeringMode = false,
   isFullScreen = false,
   inDrawer = false,
   isWebClient = false,
@@ -64,6 +66,7 @@ export function PelagoCompanySidebar({
   appVersion: string
   statusBarRendered: boolean
   mode?: 'expanded' | 'rail'
+  isEngineeringMode?: boolean
   isFullScreen?: boolean
   inDrawer?: boolean
   isWebClient?: boolean
@@ -79,7 +82,7 @@ export function PelagoCompanySidebar({
   const fallbackGroupRoomId = useAppStore(selectActiveBotGroupRoomId)
   const resolvedActiveGroupId = activeGroupId !== undefined ? activeGroupId : fallbackGroupRoomId
   const terms = usePelagoOrgTerminology(undefined, hostId)
-  const attention = usePelagoRailAttention()
+  const attention = usePelagoPublishedAttention()
   const needsYouByBotId = useHostBotNeedsYouMap(bots)
   const homeWorkspaces = useBotHomeWorkspaces(bots, groups)
   const unreadByBotKey = useMemo(() => {
@@ -184,6 +187,7 @@ export function PelagoCompanySidebar({
         needsYouByBotId={needsYouByBotId}
         unreadByBotKey={unreadByBotKey}
         statusBarRendered={statusBarRendered}
+        isEngineeringMode={isEngineeringMode}
         macTrafficLightClearance={macInset}
         onOpenBot={(bot) =>
           runNav(() => {
@@ -199,6 +203,7 @@ export function PelagoCompanySidebar({
         onOpenMobile={() => runNav((s) => s.openMobilePage())}
         onOpenSettings={() => useAppStore.getState().openSettingsPage()}
         onOpenWhatsNew={onOpenWhatsNew}
+        onSwitchEngineering={() => switchPelagoWorkspaceTier('pro')}
         onExpand={() => onChangeMode?.('expanded')}
       />
     )
@@ -212,7 +217,7 @@ export function PelagoCompanySidebar({
       aria-label={t('pelago.sidebar.aria', 'Company workspace navigation')}
       className={cn(
         'flex h-full w-64 shrink-0 flex-col bg-sidebar text-sidebar-foreground select-none',
-        inDrawer && 'border-r border-sidebar-border'
+        (inDrawer || isEngineeringMode) && 'border-r border-sidebar-border'
       )}
     >
       <div

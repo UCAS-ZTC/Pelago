@@ -1,8 +1,10 @@
 // Workspace-stage geometry & responsive breakpoint hooks for PelagoWorkspaceShell.
 import type React from 'react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { SYNC_FIT_PANES_EVENT } from '@/constants/terminal'
 import { hasVisibleOverlay } from '@/lib/overlay-interaction/visible-overlay'
 import { selectActiveTabForWorktree } from '@/store/slices/tabs/active-tab-selection'
+import { setPelagoSidebarMode, type PelagoSidebarMode } from './pelago-atelier-preferences'
 import { setPelagoProjectsTreeOpen } from './pelago-shell-preferences'
 import { useAppStore } from '@/store/index'
 import type { AppState } from '@/store/types'
@@ -230,4 +232,53 @@ export function useElementInnerWidth(el: HTMLElement | null): number | null {
     return () => observer.disconnect()
   }, [el])
   return width
+}
+
+/** Fires SYNC_FIT_PANES_EVENT whenever shell chrome geometry changes while the terminal workbench is visible. */
+export function useSyncFitPanesOnGeometryChange(
+  fitGeometryKey: string,
+  terminalWorkbenchVisible: boolean
+): void {
+  const prevKeyRef = useRef(fitGeometryKey)
+  useLayoutEffect(() => {
+    if (prevKeyRef.current === fitGeometryKey) {
+      return
+    }
+    prevKeyRef.current = fitGeometryKey
+    if (terminalWorkbenchVisible) {
+      window.dispatchEvent(new CustomEvent(SYNC_FIT_PANES_EVENT))
+    }
+  }, [fitGeometryKey, terminalWorkbenchVisible])
+}
+
+/** Auto-collapses the Company Mode sidebar to 'rail' while inline Projects Tree is open, restoring it on close. */
+export function useCompanySidebarTreeAutoCollapse({
+  isEngineeringMode,
+  showInlineProjectsTree,
+  sidebarMode,
+  autoCollapsedForTreeRef
+}: {
+  isEngineeringMode: boolean
+  showInlineProjectsTree: boolean
+  sidebarMode: PelagoSidebarMode
+  autoCollapsedForTreeRef: React.MutableRefObject<boolean>
+}): void {
+  const prevInlineTreeRef = useRef(showInlineProjectsTree)
+  useEffect(() => {
+    const wasOpen = prevInlineTreeRef.current
+    prevInlineTreeRef.current = showInlineProjectsTree
+    if (isEngineeringMode) {
+      autoCollapsedForTreeRef.current = false
+      return
+    }
+    if (!wasOpen && showInlineProjectsTree && sidebarMode === 'expanded') {
+      autoCollapsedForTreeRef.current = true
+      setPelagoSidebarMode('rail')
+    } else if (wasOpen && !showInlineProjectsTree && autoCollapsedForTreeRef.current) {
+      autoCollapsedForTreeRef.current = false
+      if (sidebarMode === 'rail') {
+        setPelagoSidebarMode('expanded')
+      }
+    }
+  }, [autoCollapsedForTreeRef, isEngineeringMode, showInlineProjectsTree, sidebarMode])
 }

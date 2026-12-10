@@ -1,7 +1,7 @@
 # Pelago
 
 > **层级多 Bot 协同 · 零 Token 事件驱动监管 · 团队共享大脑 · Hark 风格实时交互卡片 · 零门槛中文指挥中心**  
-> **公开版本：`v0.1.4`** · **上游基线：`Orca v1.4.290`**（Built openly on top of [`stablyai/orca`](https://github.com/stablyai/orca), MIT License）
+> **公开版本：`v0.1.5`** · **上游基线：`Orca v1.4.290`**（Built openly on top of [`stablyai/orca`](https://github.com/stablyai/orca), MIT License）
 
 ---
 
@@ -54,6 +54,7 @@
 
 ### 5. 零门槛易用性与全中文体验
 
+- **双模式架构重塑与 4 栏编码 IDE（`v0.1.5`）**：将工程模式重构为无外侧 `48px` 竖条的专属 **4 栏编码 IDE**（`38px` 顶栏含仓库/分支切换器与三栏开关 + 左 `252px` 文件/搜索/Git/Worktree 资源管理器 + 中上独立多标签 Monaco 编辑器与 8 条文件/Diff 隔离路由 + 中下 `236px` 常驻集成终端 + 右 `376px` 原生 AI 编程 Agent 与实时 Diff 审查条）；通过常量 React 槽位实现 **公司模式 ↔ 工程模式 往返零中断**（同一 xterm DOM 实例、存活 PTY 进程与已打开源码标签 100% 保留），补齐 `< 900px` 无障碍模态抽屉与动态宽度预算，并修复公司模式组织架构 `0px` 齐平与底部未编组响应式网格托盘。详见 [v0.1.5 发布说明](releases/v0.1.5.md)。
 - **极速瘦身与零闲置运行时（`v0.1.4`）**：零新增外部依赖削减 `183 MB` 未压缩桌面包体积（本地语音 `-55.5 MB` 与 `agent-browser` `-19.4 MB` 转为按需打包，Chromium 语言 `.pak` `55 → 3` 省 `47.1 MB`，前端三语收敛省 `12.0 MB`，跨平台 `ripgrep` 裁剪省 `23.5 MB`，Shiki 精选 55 门主流语言省 `7.3 MB`，剥离 Monaco `ts.worker` 省 `6.6 MB`，移除旧营销功能墙与测试桩省 `11.6 MB`，发布构建开启 `compression: 'maximum'`）；主入口启动图从 `556` 块收敛至 `25` 块（`-95.5%`）、`Settings` 入口 `-95.7%`、`TaskPage` 入口 `-74.0%`；桌面 SQLite 写线程 60s 闲置自动回收、本地 PTY 守护进程按需懒启动（开机 0 常驻守护进程）、默认零云端外连（云端兼容模式按需热切换）；退役 Classic Rail 旧壳层与打扰弹窗，统一收口为 Company Desk + **公司模式 / 工程模式**两档切换 + 正交禅专注与精简局域网/IM 双栏移动协同页。详见 [v0.1.4 发布说明](releases/v0.1.4.md)。
 - **官方双向 IM 远程指挥桥：飞书长连接、Telegram 长轮询与实时双向审批（`v0.1.3`）**：以纯 TypeScript、零新增外部依赖内置飞书/Lark 官方 `pbbp2` WebSocket 长连接（Card JSON 2.0 + `PATCH` 就地刷新）与 Telegram 官方 Bot API 长轮询（`deleteWebhook`、`setMyCommands`、`getUpdates`、桌面系统代理复用与受 SSRF 保护的反代镜像），零公网 IP 即可在 1 对 1 私聊中完成 6 位随机配对、执行 7 条零 Token 指令（`/status` `/briefing` `/approvals` `/to` `/stop` `/model` `/help`）、自然语言派活与精确回执、以及桌面 ↔ IM 实时双向治理提案与 Agent 工具权限/单选审批；提供 5 项分通道零 Token 主动推送、第 7 类事件引擎动作 `notify_im` 及「自动化 → 工具与集成 → IM 通道」一体化配置界面。详见 [v0.1.3 发布说明](releases/v0.1.3.md)。
 - **Pelago Direct 零 CLI 内置 HTTP 智能体与 5 层 `providerId` 路由（`v0.1.2`）**：新增第 24 类纯聊天内置执行底座 `pelago-direct`，通过进程内 `streamIr()` / `completeIrText()` 直连 Model Fabric（零回环端口占用、不扫描 `PATH`、不启动 PTY、支持 `generateText` 自动对话命名）；内置 8 个受 `launchDirectory` 沙箱保护的 Tier-B 工具（`read_file`、`list_files`、`grep`、`write_file`、`edit_file` 统一 Diff、`delete_file`、`run_shell` `terminationBarrier` 隔离环境与双层密钥脱敏、`ask_user_question`）、CAS 审批/问答注册表、公司→部门→员工三层合并预算护栏与基于会话日志回放的无句柄崩溃恢复；同步打通 5 层 `providerId` 路由（`providerId@model` 覆盖、CLI `--provider`、同底座跨供应商 429 故障切换、策略槽位徽章）、零 CLI `--no-tools` HTTP 子任务与摘要快通道，以及 `.pelago.json` 私有网络默认关闭安全门等 6 项 Model Fabric v2 加固。详见 [v0.1.2 发布说明](releases/v0.1.2.md)。

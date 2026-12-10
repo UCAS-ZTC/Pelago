@@ -14,7 +14,6 @@ import type {
 } from '../../../../shared/ztc-bots/pelago-org-terminology'
 import type { OrgTreeNode } from '../../../../shared/ztc-bots/pelago-org-tree'
 import type { PelagoOrgRpcTarget } from './pelago-org-client'
-import { PelagoOrgUnassignedPool } from './PelagoOrgChartChrome'
 import { PelagoOrgFloatingZoomPill } from './PelagoOrgFloatingZoomPill'
 import { PelagoOrgFounderPill } from './PelagoOrgFounderPill'
 import {
@@ -30,6 +29,7 @@ export type PyramidStageProps = {
   hostId: string
   target: PelagoOrgRpcTarget
   rawTerminology?: PelagoOrgTerminology | null
+  fillHeight?: boolean
   onChanged: () => Promise<void>
   zoom: number
   autoFit: boolean
@@ -41,8 +41,6 @@ export type PyramidStageProps = {
   chiefBot: Bot | null
   deptRoots: readonly DepartmentTreeNode[]
   directUnderChiefTree: readonly OrgTreeNode[]
-  poolBots: readonly Bot[]
-  hasDepartments: boolean
   botById: ReadonlyMap<string, Bot>
   selectedBotId: string | null
   selectedDeptId: string | null
@@ -61,7 +59,6 @@ export type PyramidStageProps = {
   onDropBotToChief: (botId: string) => void
   onDropBotToDept: (botId: string, deptId: string, asHead: boolean) => void
   onDropDeptToDept: (childDeptId: string, parentDeptId: string | null) => void
-  onDropUnassign: (botId: string) => void
 }
 
 export function PelagoOrgPyramidStage(props: PyramidStageProps): React.JSX.Element {
@@ -98,11 +95,11 @@ export function PelagoOrgPyramidStage(props: PyramidStageProps): React.JSX.Eleme
         if (naturalW <= 0 || naturalH <= 0) {
           return
         }
-        const availW = Math.max(200, viewportEl.clientWidth - 64)
-        const availH = Math.max(200, viewportEl.clientHeight - 64)
-        const maxScale = hasBranches ? 1.18 : 1.12
+        const availW = Math.max(200, viewportEl.clientWidth - 48)
+        const availH = Math.max(200, viewportEl.clientHeight - 56)
+        const maxScale = hasBranches ? 1.08 : 1.04
         const raw = Math.min(availW / naturalW, availH / naturalH)
-        const clamped = Math.min(maxScale, Math.max(0.6, raw))
+        const clamped = Math.min(maxScale, Math.max(0.35, raw))
         const next = Math.floor(clamped * 100) / 100
         if (Math.abs(next - zoomRef.current) >= 0.02) {
           onAutoFitZoom(next)
@@ -129,7 +126,7 @@ export function PelagoOrgPyramidStage(props: PyramidStageProps): React.JSX.Eleme
       if ((event.ctrlKey || (isMac && event.metaKey)) && event.deltaY !== 0) {
         event.preventDefault()
         onZoomChange((z) =>
-          Math.min(1.4, Math.max(0.6, +(z + (event.deltaY < 0 ? 0.08 : -0.08)).toFixed(2)))
+          Math.min(1.4, Math.max(0.35, +(z + (event.deltaY < 0 ? 0.08 : -0.08)).toFixed(2)))
         )
       }
     }
@@ -220,20 +217,35 @@ export function PelagoOrgPyramidStage(props: PyramidStageProps): React.JSX.Eleme
     if (!panning) {
       return
     }
+    const handleWindowMouseMove = (event: MouseEvent) => {
+      if (panRef.current && viewportRef.current) {
+        viewportRef.current.scrollLeft =
+          panRef.current.scrollLeft - (event.clientX - panRef.current.x)
+        viewportRef.current.scrollTop =
+          panRef.current.scrollTop - (event.clientY - panRef.current.y)
+      }
+    }
     const handleWindowMouseUp = () => {
       panRef.current = null
       setPanning(false)
     }
+    window.addEventListener('mousemove', handleWindowMouseMove)
     window.addEventListener('mouseup', handleWindowMouseUp)
     window.addEventListener('blur', handleWindowMouseUp)
     return () => {
+      window.removeEventListener('mousemove', handleWindowMouseMove)
       window.removeEventListener('mouseup', handleWindowMouseUp)
       window.removeEventListener('blur', handleWindowMouseUp)
     }
   }, [panning])
 
   return (
-    <div className="relative">
+    <div
+      className={cn(
+        'relative',
+        props.fillHeight ? 'min-h-[240px] flex-1' : 'h-[clamp(420px,62vh,720px)] shrink-0'
+      )}
+    >
       <div
         ref={viewportRef}
         role="region"
@@ -244,7 +256,7 @@ export function PelagoOrgPyramidStage(props: PyramidStageProps): React.JSX.Eleme
           if (event.button !== 0 || !viewportRef.current) {
             return
           }
-          const targetEl = event.target as HTMLElement | null
+          const targetEl = event.target instanceof HTMLElement ? event.target : null
           if (targetEl?.closest('button, a, input, select, textarea, [draggable="true"]')) {
             return
           }
@@ -256,27 +268,15 @@ export function PelagoOrgPyramidStage(props: PyramidStageProps): React.JSX.Eleme
           }
           setPanning(true)
         }}
-        onMouseMove={(event) => {
-          if (panRef.current && viewportRef.current) {
-            viewportRef.current.scrollLeft =
-              panRef.current.scrollLeft - (event.clientX - panRef.current.x)
-            viewportRef.current.scrollTop =
-              panRef.current.scrollTop - (event.clientY - panRef.current.y)
-          }
-        }}
-        onMouseUp={() => {
-          panRef.current = null
-          setPanning(false)
-        }}
         className={cn(
-          // Fixed responsive height decouples viewport clientHeight from zoomed content so Auto-Fit cannot ratchet down.
-          'scrollbar-sleek flex h-[clamp(380px,58vh,660px)] flex-col overflow-auto bg-muted/20 px-6 py-6 outline-none select-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
+          // Inset-0 decouples viewport clientHeight from zoomed content so Auto-Fit fills the stage without ratcheting.
+          'scrollbar-sleek absolute inset-0 flex flex-col overflow-auto bg-muted/20 px-6 pt-6 pb-14 outline-none select-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
           panning ? 'cursor-grabbing' : 'cursor-grab'
         )}
       >
         {/* CSS zoom scales layout scroll bounds natively in Chromium so left/bottom edges never clip. */}
         <div className="mx-auto my-auto w-max" style={{ zoom: props.zoom }}>
-          <div ref={contentRef} className="flex w-max flex-col items-center pb-14">
+          <div ref={contentRef} className="flex w-max flex-col items-center pb-2">
             <PelagoOrgFounderPill
               hostId={props.hostId}
               target={props.target}
@@ -297,7 +297,12 @@ export function PelagoOrgPyramidStage(props: PyramidStageProps): React.JSX.Eleme
                 }
               }}
               onDragLeave={(event) => {
-                if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+                if (
+                  !(
+                    event.relatedTarget instanceof Node &&
+                    event.currentTarget.contains(event.relatedTarget)
+                  )
+                ) {
                   setChiefDropActive(false)
                 }
               }}
@@ -387,19 +392,6 @@ export function PelagoOrgPyramidStage(props: PyramidStageProps): React.JSX.Eleme
                 </Button>
               </div>
             )}
-
-            {props.poolBots.length > 0 || props.hasDepartments ? (
-              <PelagoOrgUnassignedPool
-                bots={props.poolBots}
-                terms={props.terms}
-                selectedBotId={props.selectedBotId}
-                highlightedBotIds={props.highlightedBotIds}
-                taskStatsByBotId={props.taskStatsByBotId}
-                onSelectBot={props.onSelectBot}
-                onHoverBot={props.onHoverBot}
-                onDropUnassign={props.onDropUnassign}
-              />
-            ) : null}
           </div>
         </div>
       </div>

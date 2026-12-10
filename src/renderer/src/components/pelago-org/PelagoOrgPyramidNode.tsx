@@ -81,7 +81,7 @@ export function PelagoOrgPyramidNode({
   }
 
   const clearIfLeft = (e: React.DragEvent) => {
-    if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+    if (!(e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget))) {
       setDropZone('none')
     }
   }
@@ -144,11 +144,16 @@ export function PelagoOrgPyramidNode({
             onClick={() => cb.onSelectDept(dept)}
             className="flex min-w-0 flex-1 items-center gap-1.5 rounded-xs text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
           >
-            <span className="min-w-0 flex-1 truncate text-xs font-semibold text-foreground">
+            <span
+              title={dept.name}
+              className="min-w-0 flex-1 truncate text-xs font-semibold text-foreground"
+            >
               {dept.name}
             </span>
-            <Badge variant="secondary" className="max-w-16 shrink-0">
-              <span className="truncate">{departmentKindDisplayLabel(dept, cb.terms, t)}</span>
+            <Badge variant="secondary">
+              <span className="max-w-20 truncate">
+                {departmentKindDisplayLabel(dept, cb.terms, t)}
+              </span>
             </Badge>
           </button>
           <span className="shrink-0 text-3xs font-medium text-muted-foreground tabular-nums">

@@ -1,11 +1,11 @@
 // Compact bottom footer inside PelagoCompanySidebar: conditional Quotas pill, Mobile link, status bar mode/style popover, Settings, and Help menu.
-import { Gauge, Layers, MoreHorizontal, Settings, Smartphone, Sparkles } from 'lucide-react'
+import { Code2, Gauge, Layers, MoreHorizontal, Settings, Smartphone, Sparkles } from 'lucide-react'
 import {
   exitPelagoZenMode,
-  setPelagoWorkspaceTier,
   usePelagoExperienceMode,
   usePelagoWorkspaceTier
 } from '@/app-shell/appearance/pelago-experience-mode-store'
+import { switchPelagoWorkspaceTier } from './pelago-mode-workspace-memory'
 import { navigateFromRail } from '@/components/app-rail/app-rail-navigation'
 import { openPelagoWelcomeWizard } from '@/components/ztc-dashboard/pelago-onboarding-preferences'
 import {
@@ -18,6 +18,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { useAppStore } from '@/store/index'
@@ -88,7 +89,7 @@ export function PelagoSidebarFooter({
   const chooseStatusBarStyle = (next: PelagoStatusBarStyle) => {
     setPelagoStatusBarStyle(next)
     if (workspaceTier !== 'simple') {
-      setPelagoWorkspaceTier('simple')
+      switchPelagoWorkspaceTier('simple')
     }
     if (statusBarMode === 'hidden') {
       setPelagoStatusBarMode('always')
@@ -113,21 +114,52 @@ export function PelagoSidebarFooter({
     <div className="flex shrink-0 flex-col gap-2 border-t border-sidebar-border/80 p-2">
       {!statusBarRendered ? <PelagoSidebarQuotasPill hostId={hostId} /> : null}
       <div className="flex items-center justify-between gap-1">
-        <button
-          type="button"
-          aria-current={activeView === 'mobile' ? 'page' : undefined}
-          onClick={openMobile}
-          title={t('pelago.nav.mobile', 'Mobile Companion')}
-          className={cn(
-            'inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-2xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring',
-            activeView === 'mobile'
-              ? 'bg-sidebar-accent text-sidebar-accent-foreground ring-1 ring-border/75'
-              : 'text-sidebar-foreground/75 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground'
-          )}
-        >
-          <Smartphone className="size-3.5" aria-hidden />
-          <span>{t('pelago.sidebar.mobileShort', 'Mobile')}</span>
-        </button>
+        <div className="flex min-w-0 items-center gap-1">
+          <button
+            type="button"
+            aria-current={activeView === 'mobile' ? 'page' : undefined}
+            onClick={openMobile}
+            title={t('pelago.nav.mobile', 'Mobile Companion')}
+            className={cn(
+              'inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md px-2 text-2xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring',
+              activeView === 'mobile'
+                ? 'bg-sidebar-accent text-sidebar-accent-foreground ring-1 ring-border/75'
+                : 'text-sidebar-foreground/75 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground'
+            )}
+          >
+            <Smartphone className="size-3.5 shrink-0" aria-hidden />
+            <span className="truncate">{t('pelago.sidebar.mobileShort', 'Mobile')}</span>
+          </button>
+
+          {workspaceTier === 'simple' ? (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <button
+                  type="button"
+                  data-pelago-sidebar-ide-switch=""
+                  aria-label={t(
+                    'pelago.shell.switchEngineeringTip',
+                    'Switch to Coding IDE (Company tasks keep running in background)'
+                  )}
+                  onClick={() => {
+                    onAfterNavigate?.()
+                    switchPelagoWorkspaceTier('pro')
+                  }}
+                  className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-md border border-sidebar-border/80 bg-card/70 px-2 text-2xs font-medium text-sidebar-foreground/85 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+                >
+                  <Code2 className="size-3.5 shrink-0" aria-hidden />
+                  <span>{t('pelago.topbar.engineeringBadge', 'IDE')}</span>
+                </button>
+              </TooltipTrigger>
+              <TooltipContent side="top" sideOffset={6}>
+                {t(
+                  'pelago.shell.switchEngineeringTip',
+                  'Switch to Coding IDE (Company tasks keep running in background)'
+                )}
+              </TooltipContent>
+            </Tooltip>
+          ) : null}
+        </div>
 
         <div className="flex items-center gap-0.5">
           <DropdownMenu modal={false}>
@@ -255,7 +287,7 @@ export function PelagoSidebarFooter({
                 data-pelago-toggle-tier-menu=""
                 onSelect={() => {
                   onAfterNavigate?.()
-                  setPelagoWorkspaceTier(workspaceTier === 'pro' ? 'simple' : 'pro')
+                  switchPelagoWorkspaceTier(workspaceTier === 'pro' ? 'simple' : 'pro')
                 }}
               >
                 {workspaceTier === 'pro' ? (

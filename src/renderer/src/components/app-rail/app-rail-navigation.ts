@@ -3,7 +3,12 @@ import type { AppState } from '@/store/types'
 import { useAppStore } from '@/store/index'
 import { leaveSettingsThen } from '@/components/settings/page/settings-leave-guard'
 import { isLiveEntry, isViewEntry } from '@/store/slices/ui/workspace-navigation-history'
-import { exitZenOnLeftSidebarToggle } from '@/app-shell/appearance/pelago-experience-mode-store'
+import {
+  exitZenOnLeftSidebarToggle,
+  getEffectivePelagoWorkspaceTier
+} from '@/app-shell/appearance/pelago-experience-mode-store'
+import { invokePelagoLeftSidebarToggle } from '@/pelago-shell/pelago-ide-pane-budget'
+import { togglePelagoIdeLeftOpen } from '@/pelago-shell/pelago-ide-layout-store'
 import { selectRailPageHidesWorkspaceList } from './app-rail-layout'
 
 type PageCloseActions = Pick<
@@ -142,6 +147,13 @@ export function showWorkspaceListThen(store: RailNavigationStore, action?: () =>
 /** Handles left-sidebar toggle across Cmd/Ctrl+B, app menu, and titlebar so Zen mode exits instead of toggling unseen state. */
 export function runLeftSidebarToggle(store: RailNavigationStore, toggleSidebar: () => void): void {
   if (exitZenOnLeftSidebarToggle()) {
+    return
+  }
+  if (invokePelagoLeftSidebarToggle()) {
+    return
+  }
+  if (getEffectivePelagoWorkspaceTier() === 'pro' && store.getState().activeView === 'terminal') {
+    togglePelagoIdeLeftOpen()
     return
   }
   if (!showWorkspaceListThen(store)) {

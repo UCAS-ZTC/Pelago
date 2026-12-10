@@ -53,7 +53,7 @@ export function PelagoOrgChartHeader({
 
   if (compact) {
     return (
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 bg-card/70 px-3 py-1.5 text-3xs text-muted-foreground tabular-nums">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border/60 bg-card/70 px-3 py-1.5 text-3xs text-muted-foreground tabular-nums">
         <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
           <span>{countsText}</span>
           {statusMeta ? (
@@ -79,7 +79,7 @@ export function PelagoOrgChartHeader({
   }
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/80 px-3.5 py-2.5">
+    <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border/80 px-3.5 py-2.5">
       <div className="flex min-w-0 items-center gap-2">
         <Building2 className="size-4 shrink-0 text-primary" />
         <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -152,7 +152,7 @@ export function PelagoOrgTidyBanner({
 }): React.JSX.Element {
   const t = useTranslate()
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 bg-primary/5 px-3.5 py-2 text-xs">
+    <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border/70 bg-primary/5 px-3 py-1.5 text-2xs">
       <div className="flex items-center gap-2 text-foreground">
         <Sparkles className="size-3.5 shrink-0 text-primary" />
         <span>
@@ -208,6 +208,7 @@ export function PelagoOrgUnassignedPool({
   const [dropActive, setDropActive] = useState(false)
   return (
     <div
+      data-pelago-org-unassigned-dock=""
       onDragOver={(e) => {
         if (e.dataTransfer.types.includes(DRAG_MIME_BOT)) {
           e.preventDefault()
@@ -216,7 +217,7 @@ export function PelagoOrgUnassignedPool({
         }
       }}
       onDragLeave={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+        if (!(e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget))) {
           setDropActive(false)
         }
       }}
@@ -229,14 +230,19 @@ export function PelagoOrgUnassignedPool({
         }
       }}
       className={cn(
-        'mt-7 flex w-full max-w-5xl flex-col gap-2 rounded-lg border border-dashed bg-card/70 transition-colors motion-reduce:transition-none',
-        bots.length > 0 ? 'p-3' : 'px-3 py-2',
-        dropActive ? 'border-primary bg-primary/5 ring-2 ring-primary/30' : 'border-border'
+        'flex shrink-0 flex-col gap-2 border-t border-border/70 bg-card/95 transition-colors motion-reduce:transition-none',
+        bots.length > 0 ? 'px-3.5 py-2.5' : 'min-h-10 justify-center px-3.5 py-2',
+        dropActive && 'border-primary bg-primary/5 ring-2 ring-inset ring-primary/30'
       )}
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 text-2xs text-muted-foreground">
-        <span className="flex items-center gap-1.5 font-medium">
-          <Users className="size-3.5" />
+      <div
+        className={cn(
+          'flex flex-wrap items-center justify-between gap-2 text-2xs text-muted-foreground',
+          bots.length === 0 && 'rounded-md border border-dashed border-border/75 px-2.5 py-1'
+        )}
+      >
+        <span className="flex items-center gap-1.5 font-medium text-foreground/85">
+          <Users className="size-3.5 text-muted-foreground" aria-hidden />
           <span>
             {t('ztc.org.pyramid.unassignedPool', 'Unassigned Pool ({{count}})', {
               count: bots.length
@@ -258,18 +264,19 @@ export function PelagoOrgUnassignedPool({
         </span>
       </div>
       {bots.length > 0 ? (
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-3">
+        <div className="scrollbar-sleek grid max-h-32 grid-cols-[repeat(auto-fill,minmax(216px,1fr))] gap-2 overflow-y-auto pr-0.5">
           {bots.map((bot) => (
-            <PyramidEmployeePill
-              key={bot.id}
-              bot={bot}
-              terms={terms}
-              selected={selectedBotId === bot.id}
-              highlighted={highlightedBotIds.has(bot.id)}
-              taskBadge={taskStatsByBotId.get(bot.id)}
-              onClick={() => onSelectBot(bot.id)}
-              onHover={onHoverBot}
-            />
+            <div key={bot.id} className="min-w-0">
+              <PyramidEmployeePill
+                bot={bot}
+                terms={terms}
+                selected={selectedBotId === bot.id}
+                highlighted={highlightedBotIds.has(bot.id)}
+                taskBadge={taskStatsByBotId.get(bot.id)}
+                onClick={() => onSelectBot(bot.id)}
+                onHover={onHoverBot}
+              />
+            </div>
           ))}
         </div>
       ) : null}

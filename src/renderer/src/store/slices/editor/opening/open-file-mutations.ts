@@ -1,5 +1,6 @@
 import type { EditorGet, EditorSet } from '../types/editor-set-get'
 import type { EditorSlice } from '../types/editor-slice'
+import { isPelagoIdeDedicatedEditorActive } from '@/pelago-shell/pelago-ide-layout-store'
 import { isEditorTabContentType } from '../tabs/editor-tab-content-type'
 import type { Tab } from '../../../../../../shared/workspace-layout/tab-groups/tab-types'
 import { ORCA_LAYOUT_OWNER_IS_MAIN } from '../../../../../../shared/workspace-layout/layout-owner-switch'
@@ -123,7 +124,7 @@ export function createOpenFileMutations(
         targetWorktreeId ??
         state.openFiles.find((file) => file.id === fileId)?.worktreeId ??
         state.activeWorktreeId
-      if (!worktreeId) {
+      if (!worktreeId || isPelagoIdeDedicatedEditorActive(worktreeId)) {
         return
       }
       const groupId =

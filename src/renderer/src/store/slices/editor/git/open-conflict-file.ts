@@ -1,3 +1,4 @@
+import { isPelagoIdeDedicatedEditorActive } from '@/pelago-shell/pelago-ide-layout-store'
 import { editorPlacementIntent } from '../tabs/editor-placement-intent'
 import {
   buildEditorActiveResult,
@@ -25,7 +26,9 @@ export function createOpenConflictFile(
     openConflictFile: (worktreeId, worktreePath, entry, language, options) => {
       const absolutePath = joinPath(worktreePath, entry.path)
       const placementId = options?.placementWorkspaceId ?? worktreeId
-      const intent = editorPlacementIntent(get, placementId)
+      const intent = isPelagoIdeDedicatedEditorActive(placementId)
+        ? null
+        : editorPlacementIntent(get, placementId)
       const isPreview = resolveEditorPreviewIntent(get(), options?.preview)
       let editorItemTargetGroupId = options?.targetGroupId
       let openedConflictFile = true
@@ -37,7 +40,7 @@ export function createOpenConflictFile(
           'edit'
         ])
         conflictFileId = id
-        intent.register(id)
+        intent?.register(id)
         const conflict = toOpenConflictMetadata(entry)
         const targetGroupId =
           resolveEditorOpenTargetGroupId(s, placementId, options?.targetGroupId) ?? undefined
@@ -128,10 +131,10 @@ export function createOpenConflictFile(
       })
       // Why: no conflict metadata means no OpenFile was added, so a workspace tab would point at nothing.
       if (!openedConflictFile) {
-        intent.finish(null)
+        intent?.finish(null)
         return
       }
-      intent.finish(() =>
+      intent?.finish(() =>
         openWorkspaceEditorItem(
           get(),
           conflictFileId,

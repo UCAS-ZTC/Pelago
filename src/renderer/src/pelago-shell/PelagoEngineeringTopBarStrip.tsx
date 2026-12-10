@@ -1,0 +1,243 @@
+// Engineering IDE titlebar right controls: 3-Pane Layout toggles (Left / Bottom / Right), Settings gear, and "Company Mode ↗" pill.
+import { ArrowUpRight, PanelBottom, PanelLeft, PanelRight, Settings } from 'lucide-react'
+import { usePelagoPublishedAttention } from '@/components/app-rail/use-pelago-rail-attention'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { useTranslate } from '@/i18n/use-translate'
+import { cn } from '@/lib/class-names'
+import { keepPaneFocusPressProps } from '@/lib/overlay-interaction/focus-keeping-press'
+import { useAppStore } from '@/store/index'
+import {
+  setPelagoIdeBottomOpen,
+  setPelagoIdeLeftOpen,
+  setPelagoIdeRightAgentOpen,
+  togglePelagoIdeBottomOpen,
+  togglePelagoIdeLeftOpen,
+  togglePelagoIdeRightAgentOpen,
+  usePelagoIdeLayout
+} from './pelago-ide-layout-store'
+import { switchPelagoWorkspaceTier } from './pelago-mode-workspace-memory'
+
+export function PelagoEngineeringTopBarStrip({
+  isCodeProjectView,
+  showLabel,
+  narrowMode = false,
+  narrowIdeSheet = null,
+  leftPaneButtonRef,
+  onOpenCodeWorkspace,
+  onToggleNarrowIdeSheet
+}: {
+  isCodeProjectView: boolean
+  showLabel: boolean
+  narrowMode?: boolean
+  narrowIdeSheet?: 'left' | 'right' | null
+  leftPaneButtonRef?: (node: HTMLButtonElement | null) => void
+  onOpenCodeWorkspace: () => void
+  onToggleNarrowIdeSheet?: (side: 'left' | 'right') => void
+}): React.JSX.Element {
+  const t = useTranslate()
+  const attention = usePelagoPublishedAttention()
+  const ideLayout = usePelagoIdeLayout()
+  const runningCount = attention.activeDelegations + attention.workingAgents
+  const needsCount = attention.homeNeedsYou
+
+  const handleLeftPaneClick = (): void => {
+    if (!isCodeProjectView) {
+      onOpenCodeWorkspace()
+      if (narrowMode && onToggleNarrowIdeSheet) {
+        onToggleNarrowIdeSheet('left')
+      } else {
+        setPelagoIdeLeftOpen(true)
+      }
+      return
+    }
+    if (narrowMode && onToggleNarrowIdeSheet) {
+      onToggleNarrowIdeSheet('left')
+      return
+    }
+    togglePelagoIdeLeftOpen()
+  }
+
+  const handleBottomPaneClick = (): void => {
+    if (!isCodeProjectView) {
+      onOpenCodeWorkspace()
+      setPelagoIdeBottomOpen(true)
+      return
+    }
+    togglePelagoIdeBottomOpen()
+  }
+
+  const handleRightAgentClick = (): void => {
+    if (!isCodeProjectView) {
+      onOpenCodeWorkspace()
+      if (narrowMode && onToggleNarrowIdeSheet) {
+        onToggleNarrowIdeSheet('right')
+      } else {
+        setPelagoIdeRightAgentOpen(true)
+      }
+      return
+    }
+    if (narrowMode && onToggleNarrowIdeSheet) {
+      onToggleNarrowIdeSheet('right')
+      return
+    }
+    togglePelagoIdeRightAgentOpen()
+  }
+
+  const companyLabel =
+    needsCount > 0
+      ? t('pelago.ide.companyPulseNeeds', 'Company · {{count}} needs you', { count: needsCount })
+      : runningCount > 0
+        ? t('pelago.ide.companyPulseRunning', 'Company · {{count}} running', {
+            count: runningCount
+          })
+        : t('ztc.mode.simpleTitle', 'Company Mode')
+
+  const companyTip =
+    needsCount > 0
+      ? t(
+          'pelago.ide.companySwitchNeedsTip',
+          'Switch to Company Mode ({{count}} awaiting attention · coding keeps running)',
+          { count: needsCount }
+        )
+      : runningCount > 0
+        ? t(
+            'pelago.ide.companySwitchRunningTip',
+            'Switch to Company Mode ({{count}} running in background · coding keeps running)',
+            { count: runningCount }
+          )
+        : t(
+            'pelago.ide.companySwitchIdleTip',
+            'Switch to Company Mode (coding terminals keep running in background)'
+          )
+
+  const layoutBtnClass = (active: boolean): string =>
+    cn(
+      'inline-flex size-6 cursor-pointer items-center justify-center rounded transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring',
+      active
+        ? 'bg-sidebar-accent text-sidebar-accent-foreground shadow-2xs'
+        : 'text-sidebar-foreground/65 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground'
+    )
+
+  const leftActive =
+    isCodeProjectView && (narrowMode ? narrowIdeSheet === 'left' : ideLayout.leftOpen)
+  const bottomActive = isCodeProjectView && ideLayout.bottomOpen
+  const rightActive =
+    isCodeProjectView && (narrowMode ? narrowIdeSheet === 'right' : ideLayout.rightAgentOpen)
+
+  const companyPill = (
+    <button
+      type="button"
+      data-pelago-company-pulse=""
+      aria-label={companyTip}
+      title={showLabel ? companyTip : undefined}
+      onClick={() => switchPelagoWorkspaceTier('simple')}
+      className="inline-flex h-6 cursor-pointer items-center gap-1 rounded-full border border-sidebar-border bg-sidebar-accent/75 px-2.5 text-3xs font-medium text-sidebar-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+    >
+      {needsCount > 0 ? (
+        <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-primary" />
+      ) : runningCount > 0 ? (
+        <span
+          aria-hidden
+          className="size-1.5 shrink-0 animate-pulse rounded-full bg-agent-working motion-reduce:animate-none"
+        />
+      ) : null}
+      {showLabel ? <span className="whitespace-nowrap tabular-nums">{companyLabel}</span> : null}
+      <ArrowUpRight className="size-3 shrink-0 text-sidebar-foreground/75" aria-hidden />
+    </button>
+  )
+
+  return (
+    <div data-pelago-engineering-strip="" className="flex shrink-0 items-center gap-1.5">
+      <div
+        data-pelago-ide-layout-toggles=""
+        className="flex shrink-0 items-center gap-0.5 rounded-md border border-sidebar-border bg-sidebar-foreground/5 p-0.5"
+      >
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <button
+              ref={leftPaneButtonRef}
+              type="button"
+              data-pelago-eng-action="left-explorer"
+              aria-pressed={leftActive}
+              aria-label={t('pelago.ide.toggleLeftPane', 'Toggle Left Explorer Sidebar')}
+              {...keepPaneFocusPressProps}
+              onClick={handleLeftPaneClick}
+              className={layoutBtnClass(leftActive)}
+            >
+              <PanelLeft className="size-3.5" aria-hidden />
+            </button>
+          </TooltipTrigger>
+          <TooltipContent side="bottom" sideOffset={4}>
+            {t('pelago.ide.toggleLeftPane', 'Toggle Left Explorer Sidebar')}
+          </TooltipContent>
+        </Tooltip>
+
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <button
+              type="button"
+              data-pelago-eng-action="bottom-terminal"
+              aria-pressed={bottomActive}
+              aria-label={t('pelago.ide.toggleBottomPane', 'Toggle Bottom Terminal Panel')}
+              {...keepPaneFocusPressProps}
+              onClick={handleBottomPaneClick}
+              className={layoutBtnClass(bottomActive)}
+            >
+              <PanelBottom className="size-3.5" aria-hidden />
+            </button>
+          </TooltipTrigger>
+          <TooltipContent side="bottom" sideOffset={4}>
+            {t('pelago.ide.toggleBottomPane', 'Toggle Bottom Terminal Panel')}
+          </TooltipContent>
+        </Tooltip>
+
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <button
+              type="button"
+              data-pelago-eng-action="right-agent"
+              aria-pressed={rightActive}
+              aria-label={t('pelago.ide.toggleRightAgent', 'Toggle Right AI Agent Panel')}
+              {...keepPaneFocusPressProps}
+              onClick={handleRightAgentClick}
+              className={layoutBtnClass(rightActive)}
+            >
+              <PanelRight className="size-3.5" aria-hidden />
+            </button>
+          </TooltipTrigger>
+          <TooltipContent side="bottom" sideOffset={4}>
+            {t('pelago.ide.toggleRightAgent', 'Toggle Right AI Agent Panel')}
+          </TooltipContent>
+        </Tooltip>
+      </div>
+
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <button
+            type="button"
+            data-pelago-ide-settings=""
+            aria-label={t('pelago.nav.settings', 'Settings')}
+            onClick={() => useAppStore.getState().openSettingsPage()}
+            className="inline-flex size-6 cursor-pointer items-center justify-center rounded-md text-sidebar-foreground/70 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+          >
+            <Settings className="size-3.5" aria-hidden />
+          </button>
+        </TooltipTrigger>
+        <TooltipContent side="bottom" sideOffset={4}>
+          {t('pelago.nav.settings', 'Settings')}
+        </TooltipContent>
+      </Tooltip>
+
+      {showLabel ? (
+        companyPill
+      ) : (
+        <Tooltip>
+          <TooltipTrigger asChild>{companyPill}</TooltipTrigger>
+          <TooltipContent side="bottom" sideOffset={4}>
+            {companyTip}
+          </TooltipContent>
+        </Tooltip>
+      )}
+    </div>
+  )
+}

@@ -1,3 +1,4 @@
+import { isPelagoIdeDedicatedEditorActive } from '@/pelago-shell/pelago-ide-layout-store'
 import { editorPlacementIntent } from '../tabs/editor-placement-intent'
 import { buildEditorActiveResult } from '../tabs/editor-open-target-group'
 import type { EditorGet, EditorSet } from '../types/editor-set-get'
@@ -21,7 +22,9 @@ export function createOpenConflictReview(
         .flat()
         .find((tab) => tab.entityId === reviewFileId && tab.contentType === 'conflict-review')
       const placementId = reviewTab?.worktreeId ?? worktreeId
-      const intent = editorPlacementIntent(get, placementId)
+      const intent = isPelagoIdeDedicatedEditorActive(placementId)
+        ? null
+        : editorPlacementIntent(get, placementId)
       let openedConflictFile = true
       let conflictFileId = absolutePath
       set((s) => {
@@ -44,7 +47,7 @@ export function createOpenConflictReview(
           ['edit']
         )
         conflictFileId = fileId
-        intent.register(fileId)
+        intent?.register(fileId)
         const existing = s.openFiles.find((f) => f.id === fileId)
         const nextTracked =
           entry.conflictStatus === 'unresolved' && entry.conflictKind
@@ -110,10 +113,7 @@ export function createOpenConflictReview(
 
         return {
           openFiles: nextOpenFiles,
-          activeFileId: reviewFileId,
-          activeTabType: 'editor',
-          activeFileIdByWorktree: { ...s.activeFileIdByWorktree, [placementId]: reviewFileId },
-          activeTabTypeByWorktree: { ...s.activeTabTypeByWorktree, [placementId]: 'editor' },
+          ...buildEditorActiveResult(s, placementId, reviewFileId),
           trackedConflictPathsByWorktree:
             nextTracked === s.trackedConflictPathsByWorktree[worktreeId]
               ? s.trackedConflictPathsByWorktree
@@ -123,11 +123,11 @@ export function createOpenConflictReview(
 
       // Why: no conflict metadata means no OpenFile was added, so a workspace tab would point at nothing.
       if (!openedConflictFile) {
-        intent.finish(null)
+        intent?.finish(null)
         return
       }
       // Conflict files need backing editor tabs for save/close; restore review focus after opening them.
-      intent.finish(() =>
+      intent?.finish(() =>
         openWorkspaceEditorItem(
           get(),
           conflictFileId,
@@ -146,7 +146,9 @@ export function createOpenConflictReview(
     // Snapshot entries/time keeps conflict review stable across status polls.
     openConflictReview: (worktreeId, worktreePath, entries, source, options) => {
       const placementId = options?.placementWorkspaceId ?? worktreeId
-      const intent = editorPlacementIntent(get, placementId)
+      const intent = isPelagoIdeDedicatedEditorActive(placementId)
+        ? null
+        : editorPlacementIntent(get, placementId)
       const contentOwner = editorOpenOwner(get(), worktreeId, options)
       const id = qualifyEditorContentId(
         `${worktreeId}::conflict-review`,
@@ -154,7 +156,7 @@ export function createOpenConflictReview(
         contentOwner.operationProvenance?.generation.route.executionHostId ?? undefined
       )
       set((s) => {
-        intent.register(id)
+        intent?.register(id)
         const conflictReview: ConflictReviewState = {
           source,
           snapshotTimestamp: Date.now(),
@@ -199,7 +201,7 @@ export function createOpenConflictReview(
           ...buildEditorActiveResult(s, placementId, id)
         }
       })
-      intent.finish(() =>
+      intent?.finish(() =>
         openWorkspaceEditorItem(
           get(),
           id,

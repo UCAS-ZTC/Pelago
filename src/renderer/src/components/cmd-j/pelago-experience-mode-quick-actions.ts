@@ -1,9 +1,7 @@
 // Cmd+J quick actions for switching Pelago's Two-Tier Experience Modes (Company / Engineering + Zen Focus).
 import { Compass, Focus, Gauge, Layers, Sparkles } from 'lucide-react'
-import {
-  setPelagoExperienceMode,
-  togglePelagoZenMode
-} from '@/app-shell/appearance/pelago-experience-mode-store'
+import { togglePelagoZenMode } from '@/app-shell/appearance/pelago-experience-mode-store'
+import { switchPelagoExperienceModeWithContinuity } from '@/pelago-shell/pelago-mode-workspace-memory'
 import { openPelagoWelcomeWizard } from '@/components/ztc-dashboard/pelago-onboarding-preferences'
 import { translate } from '@/i18n/i18n'
 import {
@@ -22,21 +20,27 @@ export function getPelagoExperienceModeQuickActions(): CmdJQuickAction[] {
       title: translate('ztc.cmdJ.modeSimpleTitle', 'Switch to Company Mode'),
       description: translate(
         'ztc.cmdJ.modeSimpleDesc',
-        'Lean Company Desk layout with the 12-provider quota dock.'
+        'Full AI company OS with 256px employee roster & Briefing (coding terminals keep running in background).'
       ),
       icon: Sparkles,
       verbKeywords: [
         'company',
+        'roster',
+        'briefing',
+        '256px',
         'lean',
         'simple',
         'mode',
         'minimal',
         '公司模式',
+        '花名册',
+        '简报',
         '精简模式',
         '简洁模式',
         '体验模式',
         '状态栏',
-        '公司模式',
+        '花名冊',
+        '簡報',
         '精簡模式',
         '簡潔模式',
         '體驗模式',
@@ -44,7 +48,7 @@ export function getPelagoExperienceModeQuickActions(): CmdJQuickAction[] {
       ],
       isAvailable: () => ({ available: true }),
       run: async () => {
-        setPelagoExperienceMode('simple')
+        switchPelagoExperienceModeWithContinuity('simple')
         return { status: 'ok' }
       }
     },
@@ -54,27 +58,38 @@ export function getPelagoExperienceModeQuickActions(): CmdJQuickAction[] {
       title: translate('ztc.cmdJ.modeProTitle', 'Switch to Engineering Mode'),
       description: translate(
         'ztc.cmdJ.modeProDesc',
-        'Full Worktree tree sidebar, all IDE settings sections, and all status bar monitors.'
+        '4-pane coding IDE with Left Explorer, Center Code Editor, Bottom Terminal & Right AI Agent (company tasks keep running).'
       ),
       icon: Layers,
       verbKeywords: [
         'engineering',
+        'cursor',
+        'ide',
+        'coding',
+        '48px',
+        'activity',
+        'explorer',
+        'diff',
         'pro',
         'developer',
         'mode',
         'worktree',
         '工程模式',
+        '编码',
+        '开发',
+        '活动栏',
         '专业模式',
         '体验模式',
         '状态栏',
-        '工程模式',
+        '開發',
+        '活動列',
         '專業模式',
         '體驗模式',
         '狀態列'
       ],
       isAvailable: () => ({ available: true }),
       run: async () => {
-        setPelagoExperienceMode('pro')
+        switchPelagoExperienceModeWithContinuity('pro')
         return { status: 'ok' }
       }
     },

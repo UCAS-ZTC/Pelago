@@ -1,3 +1,4 @@
+import { isPelagoIdeDedicatedEditorActive } from '@/pelago-shell/pelago-ide-layout-store'
 import type { Tab } from '../../../../../../shared/workspace-layout/tab-groups/tab-types'
 import type { AppState } from '../../../types'
 import type { OpenFile } from '../types/open-file'
@@ -27,6 +28,16 @@ export function workspaceEditorFiles(
     return file ? [file] : []
   })
 }
+export function scopedWorkspaceEditorFiles(
+  files: readonly OpenFile[],
+  unifiedTabsByWorktree: Readonly<Record<string, readonly Tab[] | undefined>>,
+  worktreeId: string
+): OpenFile[] {
+  return isPelagoIdeDedicatedEditorActive(worktreeId)
+    ? files.filter((file) => file.worktreeId === worktreeId)
+    : workspaceEditorFiles(files, unifiedTabsByWorktree[worktreeId])
+}
+
 export function editorContentIsReferenced(
   state: Pick<AppState, 'unifiedTabsByWorktree'>,
   entityId: string,

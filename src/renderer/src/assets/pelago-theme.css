@@ -180,11 +180,11 @@
 }
 
 [data-pelago-mac-inset] {
-  padding-left: calc(76px / var(--ui-zoom-factor, 1));
+  padding-left: calc(80px / var(--ui-zoom-factor, 1));
 }
 
 [data-pelago-mac-rail-inset] {
-  padding-left: max(12px, calc(76px / var(--ui-zoom-factor, 1) - 64px));
+  padding-left: max(12px, calc(80px / var(--ui-zoom-factor, 1) - 64px));
 }
 
 /* Strip nested RailPage & workspace seam borders inside Company Desk so the floating stage owns one crisp border. */
@@ -236,6 +236,18 @@
   max-width: 100%;
   min-width: 0;
   height: 100%;
+}
+
+/* Fill embedded Worktrees Sidebar cleanly inside Engineering IDE's Left Explorer and suppress its duplicate resize handle. */
+[data-pelago-ide-left-sidebar] [data-sidebar-content-shell] {
+  width: 100% !important;
+  min-width: 0;
+  max-width: 100%;
+  height: 100%;
+}
+
+[data-pelago-ide-left-sidebar] [data-sidebar-resize-handle] {
+  display: none;
 }
 
 /* Lift light-mode diff line-count contrast above 4.5:1 AA on tinted canvases (e.g. Nebula Aura Light & Archipelago Light). */
@@ -325,14 +337,14 @@
   );
 }
 
-/* High-contrast roster & War Room presence dots (>= 3:1 UI contrast across Archipelago, Classic Dark, Nebula Aura Light & mixed terminal schemes). */
+/* High-contrast roster & War Room presence dots derived from active theme status tokens. */
 [data-pelago-status-dot='active'] {
-  background-color: #047857;
+  background-color: color-mix(in srgb, var(--status-success) 86%, var(--foreground));
 }
 
 :root.dark [data-pelago-status-dot='active']:not([data-native-chat-scheme='light'] *),
 [data-native-chat-scheme='dark'] [data-pelago-status-dot='active'] {
-  background-color: #34d399;
+  background-color: color-mix(in srgb, var(--status-success) 92%, var(--background));
 }
 
 [data-pelago-status-dot='working'] {
@@ -781,6 +793,22 @@
     .border-destructive
   ):not(:focus-visible):not(:focus):not(.border-0) {
   border-color: color-mix(in srgb, var(--input) 72%, var(--foreground) 28%);
+}
+
+/* Engineering Mode (pro tier) maps sidebar chrome onto the paired --worktree-sidebar-* token set for guaranteed contrast. */
+[data-pelago-shell='company-desk'][data-pelago-tier='pro'] {
+  --sidebar: var(--worktree-sidebar);
+  --sidebar-foreground: var(--worktree-sidebar-foreground);
+  --sidebar-accent: var(--worktree-sidebar-accent);
+  --sidebar-accent-foreground: var(--worktree-sidebar-accent-foreground);
+  --sidebar-border: var(--worktree-sidebar-border);
+  --sidebar-ring: var(--worktree-sidebar-ring);
+}
+
+[data-pelago-shell='company-desk'][data-pelago-tier='pro']
+  :is([data-pelago-org-card], [data-pelago-org-governance-rail]) {
+  border-radius: var(--radius-md);
+  box-shadow: none;
 }
 
 /* Preserve transparency when OS window materials or custom background images are active (keep narrow drawer opaque). */

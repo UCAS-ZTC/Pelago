@@ -34,22 +34,24 @@
       }
     },
     "mode": {
-      "simpleDesc": "Focused Company Desk for Employees, Briefing, Shared Brain, and IM Bridge with a clean 3-pill quota dock.",
+      "simpleDesc": "Full AI company OS with 256px employee roster, Briefing, Org Chart, Shared Brain & IM Bridge. Switching keeps all coding terminals running in background.",
       "groupTitle": "Experience mode",
-      "groupDesc": "Switch between lean Company Mode and full Engineering Mode without losing any capability.",
+      "groupDesc": "Switch seamlessly between AI Company Mode and Coding IDE Mode — active tasks keep running uninterrupted in the background.",
+      "recommended": "Default",
       "simpleTitle": "Company Mode",
       "proTitle": "Engineering Mode",
-      "proDesc": "Full Git & Worktree sidebar tree, all IDE Settings sections, right sidebar tools, and all status bar monitors.",
+      "proDesc": "4-pane coding IDE: Left File Explorer & Git, Center Code Editor, Bottom Integrated Terminal & Right AI Coding Agent.",
       "zenTitle": "Zen Focus",
       "zenDesc": "Viewport focus only: hides the sidebar and status bar without changing your Company or Engineering tier."
     },
     "statusBar": {
-      "modeSimpleItem": "Company · lean desk & quota dock",
-      "modeProItem": "Engineering · all monitors & Worktree tree",
-      "modeZenItem": "Zen Focus · hide sidebar & status bar"
+      "modeSimpleItem": "Company · AI team OS & roster",
+      "modeProItem": "Engineering · 4-pane coding IDE",
+      "modeZenItem": "Zen Focus · hide sidebar & status bar",
+      "moreAriaWithMode": "{{mode}} — experience mode and more status indicators"
     },
     "cmdJ": {
-      "modeSimpleDesc": "Lean Company Desk layout with the 12-provider quota dock.",
+      "modeSimpleDesc": "Full AI company OS with 256px employee roster & Briefing (coding terminals keep running in background).",
       "openTeamOrgTitle": "Open Organization",
       "openPlaybooksTitle": "Open Playbooks",
       "openMobileTitle": "Open Mobile Companion",
@@ -61,7 +63,7 @@
       "openIntegrationsDesc": "Configure MCP servers, local tools, and outbound integrations.",
       "modeSimpleTitle": "Switch to Company Mode",
       "modeProTitle": "Switch to Engineering Mode",
-      "modeProDesc": "Full Worktree tree sidebar, all IDE settings sections, and all status bar monitors."
+      "modeProDesc": "4-pane coding IDE with Left Explorer, Center Code Editor, Bottom Terminal & Right AI Agent (company tasks keep running)."
     },
     "onboarding": {
       "step3": {
@@ -1297,6 +1299,8 @@
     "topbar": {
       "toggleSidebar": "Toggle company sidebar",
       "toggleProjectsTree": "Toggle repositories & sessions",
+      "engineeringBadge": "IDE",
+      "openWorktreeTree": "Git & Worktree tree",
       "search": "Search"
     },
     "desk": {
@@ -1385,7 +1389,65 @@
     "shell": {
       "switchClassic": "Switch to Classic Rail",
       "switchCompanyMode": "Switch to Company Mode",
-      "switchEngineeringMode": "Switch to Engineering Mode"
+      "switchEngineeringMode": "Switch to Engineering Mode",
+      "switchEngineeringTip": "Switch to Coding IDE (Company tasks keep running in background)"
+    },
+    "ide": {
+      "activityBarAria": "Engineering IDE navigation",
+      "codingNavAria": "Coding workspace views",
+      "companySwitchNeedsTip": "Switch to Company Mode ({{count}} awaiting attention · coding keeps running)",
+      "companySwitchRunningTip": "Switch to Company Mode ({{count}} running in background · coding keeps running)",
+      "companySwitchIdleTip": "Switch to Company Mode (coding terminals keep running in background)",
+      "openNavDrawer": "Open IDE navigation",
+      "companyPulseNeeds": "Company · {{count}} needs you",
+      "companyPulseRunning": "Company · {{count}} running",
+      "toggleLeftPane": "Toggle Left Explorer Sidebar",
+      "toggleBottomPane": "Toggle Bottom Terminal Panel",
+      "toggleRightAgent": "Toggle Right AI Agent Panel",
+      "tabExplorer": "Explorer",
+      "tabSourceControl": "Source Control",
+      "moreViews": "More IDE views",
+      "explorerSidebarAria": "IDE Explorer sidebar",
+      "resizeLeftSidebar": "Resize Explorer sidebar",
+      "editorStageAria": "Code editor",
+      "openFileTabsAria": "Open code files",
+      "unsavedChanges": "Unsaved changes",
+      "closeFileTab": "Close {{name}}",
+      "newFile": "New file",
+      "emptyEditorTitle": "Select a file to start coding",
+      "emptyEditorDesc": "Pick any file from the Explorer on the left, press {{shortcut}} to jump, or ask the AI Agent on the right.",
+      "quickOpenFile": "Quick Open File",
+      "tabTerminal": "Terminal",
+      "tabPorts": "Ports",
+      "tabChecks": "Checks",
+      "resizeBottomPanel": "Resize bottom terminal panel",
+      "bottomPanelTabsAria": "Integrated panel tabs",
+      "newTerminal": "New terminal",
+      "maximizeBottomPanel": "Maximize panel height",
+      "restoreBottomPanel": "Restore panel height",
+      "closeBottomPanel": "Hide bottom panel",
+      "agentPanelAria": "AI Coding Agent panel",
+      "resizeAgentPanel": "Resize AI Agent panel",
+      "agentTitle": "AI Coding Agent",
+      "newAgentChat": "New agent chat",
+      "closeAgentPanel": "Hide AI Agent panel",
+      "agentWelcomeTitle": "Build, edit & review in this workspace",
+      "agentWelcomeDesc": "Ask the coding agent to edit files, run checks, or review diffs. Switching to Company Mode keeps tasks running uninterrupted.",
+      "promptExplainFile": "Explain {{file}} and its key flow",
+      "promptRepoOverview": "Summarize this repository structure",
+      "promptReviewDiff": "Review current Git changes for bugs",
+      "promptWriteTests": "Write focused unit tests for this module",
+      "changedFilesCount": "{{count}} files changed",
+      "changedFilesCount_one": "{{count}} file changed",
+      "changedFilesCount_other": "{{count}} files changed",
+      "reviewChanges": "Review",
+      "agentComposerPlaceholder": "Plan, Build, / for skills, or describe a code change…",
+      "agentModeAria": "Agent interaction mode",
+      "agentPickerAria": "Select coding agent",
+      "modeAgent": "Agent",
+      "modePlan": "Plan",
+      "modeAsk": "Ask",
+      "sendPrompt": "Send to AI Agent"
     },
     "settings": {
       "shellLayoutTitle": "Workspace shell layout",

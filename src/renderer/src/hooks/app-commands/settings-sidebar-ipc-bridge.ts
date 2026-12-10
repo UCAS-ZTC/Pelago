@@ -10,6 +10,10 @@ import { showDesktopPairingNotificationToast } from '../../components/mobile/pai
 import { translate } from '@/i18n/i18n'
 import { toast } from 'sonner'
 import { useAppStore } from '../../store/index'
+import {
+  isPelagoIdeDedicatedEditorActive,
+  togglePelagoIdeRightAgentOpen
+} from '@/pelago-shell/pelago-ide-layout-store'
 import { runLeftSidebarToggle } from '../../components/app-rail/app-rail-navigation'
 import { openPluginInstallLink } from '../../store/plugins/navigation/plugin-preview-request'
 import { openPelagoWelcomeWizard } from '../../components/ztc-dashboard/pelago-onboarding-preferences'
@@ -197,7 +201,13 @@ export function registerSettingsAndSidebarIpcBridge(unsubs: (() => void)[]): voi
       ) {
         return
       }
-      runBuiltInOrReplacement('sidebar.right.toggle', () => store.toggleRightSidebar())
+      runBuiltInOrReplacement('sidebar.right.toggle', () => {
+        if (isPelagoIdeDedicatedEditorActive(store.activeWorktreeId)) {
+          togglePelagoIdeRightAgentOpen()
+          return
+        }
+        store.toggleRightSidebar()
+      })
     })
   )
 

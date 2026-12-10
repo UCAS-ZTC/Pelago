@@ -6,12 +6,14 @@ import type { RightSidebarExplorerView } from '../../../../../../shared/ui-chrom
 type FileExplorerQueryStripProps = {
   view: RightSidebarExplorerView
   onSelectView: (view: RightSidebarExplorerView) => void
+  hideViewSwitch?: boolean
   children: React.ReactNode
 }
 
 export function FileExplorerQueryStrip({
   view,
   onSelectView,
+  hideViewSwitch = false,
   children
 }: FileExplorerQueryStripProps): React.JSX.Element {
   const stripRef = useRef<HTMLDivElement>(null)
@@ -47,7 +49,9 @@ export function FileExplorerQueryStrip({
       }}
     >
       <div className="flex flex-col gap-2">
-        <FileExplorerViewSwitch view={view} onSelectView={handleSelectView} />
+        {!hideViewSwitch ? (
+          <FileExplorerViewSwitch view={view} onSelectView={handleSelectView} />
+        ) : null}
         {children}
       </div>
     </div>

@@ -1,6 +1,6 @@
-// Single 44px unified top bar for Pelago's Company Desk shell (replaces multi-row stacked Orca toolbars).
-import { useEffect, useRef } from 'react'
-import { FolderTree, PanelLeft, PanelRight, Search, Sparkles, X } from 'lucide-react'
+// Unified single-row top bar for Pelago's Company Desk and Engineering IDE shells.
+import { useCallback, useRef } from 'react'
+import { FolderTree, Menu, PanelLeft, PanelRight } from 'lucide-react'
 import { hasMacTrafficLights } from '@/app-shell/chrome/app-window-chrome'
 import { RightSidebarToggle } from '@/app-shell/chrome/RightSidebarToggle'
 import {
@@ -8,23 +8,30 @@ import {
   unregisterTitlebarSidebarToggle
 } from '@/app-shell/chrome/titlebar-sidebar-toggle-ref'
 import type { AppChromeLayout } from '@/app-shell/chrome/use-app-chrome-layout'
+import { navigateFromRail } from '@/components/app-rail/app-rail-navigation'
+import { openCodeWorkspaceFromRail } from '@/components/app-rail/pelago-code-workspace-switch'
 import { HostCombobox, type HostComboboxOption } from '@/components/host-picker/HostCombobox'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { getAgentLabel } from '@/lib/agent-catalog/agent-catalog'
-import { botGroupRoomLabel } from '@/lib/bot-group-room-label'
 import { cn } from '@/lib/class-names'
 import { useAppStore } from '@/store/index'
 import type { Bot } from '../../../shared/bot-types'
 import type { BotGroup } from '../../../shared/bots/bot-group'
+import logo from '../../../../resources/logo.svg'
 import { PelagoDeskPaneActions, PelagoDeskSessionPill } from './PelagoDeskTopBarControls'
+import { PelagoEngineeringTopBarStrip } from './PelagoEngineeringTopBarStrip'
+import { PelagoIdeWorkspaceSwitcher } from './PelagoIdeWorkspaceSwitcher'
+import { PelagoTopBarSearchAndReleaseControls } from './PelagoTopBarSearchAndReleaseControls'
+import { PelagoTopBarSubNav } from './PelagoTopBarSubNav'
 import { setPelagoProjectsTreeOpen, usePelagoProjectsTreeOpen } from './pelago-shell-preferences'
-import type { PelagoTopBarBudget } from './pelago-topbar-context'
-import { buildPelagoTopBarSubNav } from './use-pelago-topbar-tabs'
+import { useActiveIdeWorkspaceLabel, type PelagoTopBarBudget } from './pelago-topbar-context'
+import { buildPelagoTopBarSubNav, resolvePelagoTopBarTitle } from './use-pelago-topbar-tabs'
 
 export function PelagoTopBar({
   layout,
+  isEngineeringMode = false,
   sidebarVisible,
   sidebarInRailMode = false,
   narrowMode,
@@ -43,6 +50,8 @@ export function PelagoTopBar({
   onSelectHost,
   onToggleSidebar,
   onToggleProjectsTree,
+  narrowIdeSheet = null,
+  onToggleNarrowIdeSheet,
   onOpenWhatsNew,
   onDismissWhatsNew,
   budget,
@@ -51,6 +60,7 @@ export function PelagoTopBar({
   onEndSlotRef
 }: {
   layout: AppChromeLayout
+  isEngineeringMode?: boolean
   sidebarVisible: boolean
   sidebarInRailMode?: boolean
   narrowMode: boolean
@@ -69,6 +79,8 @@ export function PelagoTopBar({
   onSelectHost: (hostId: string) => void
   onToggleSidebar: () => void
   onToggleProjectsTree?: (next: boolean) => void
+  narrowIdeSheet?: 'left' | 'right' | null
+  onToggleNarrowIdeSheet?: (side: 'left' | 'right') => void
   onOpenWhatsNew: () => void
   onDismissWhatsNew: () => void
   budget: PelagoTopBarBudget
@@ -77,63 +89,47 @@ export function PelagoTopBar({
   onEndSlotRef?: (el: HTMLDivElement | null) => void
 }): React.JSX.Element {
   const t = useTranslate()
-  const sidebarToggleRef = useRef<HTMLButtonElement | null>(null)
-  useEffect(() => {
-    const node = sidebarToggleRef.current
-    if (!node) {
-      return
+  const registeredSidebarToggleRef = useRef<HTMLButtonElement | null>(null)
+  const sidebarToggleRef = useCallback((node: HTMLButtonElement | null) => {
+    if (node) {
+      if (registeredSidebarToggleRef.current && registeredSidebarToggleRef.current !== node) {
+        unregisterTitlebarSidebarToggle(registeredSidebarToggleRef.current)
+      }
+      registeredSidebarToggleRef.current = node
+      registerTitlebarSidebarToggle(node)
+    } else if (registeredSidebarToggleRef.current) {
+      unregisterTitlebarSidebarToggle(registeredSidebarToggleRef.current)
+      registeredSidebarToggleRef.current = null
     }
-    registerTitlebarSidebarToggle(node)
-    return () => unregisterTitlebarSidebarToggle(node)
   }, [])
   const activeView = layout.activeView
   const ztcSection = useAppStore((s) => s.ztcDashboardSection)
   const sharedHubTab = useAppStore((s) => s.ztcSharedHubTab)
+  const activeIdeWorkspaceLabel = useActiveIdeWorkspaceLabel(isEngineeringMode, activeWorktreeId)
   const projectsTreeOpen = usePelagoProjectsTreeOpen()
   const projectsTreeActive = projectsTreeOpen && layout.sidebarOpen
-  const isMac = typeof navigator !== 'undefined' && navigator.userAgent.includes('Mac')
   const needsMacInset =
-    !isWebClient && hasMacTrafficLights && !layout.isFullScreen && (!sidebarVisible || narrowMode)
+    !isWebClient &&
+    hasMacTrafficLights &&
+    !layout.isFullScreen &&
+    (!sidebarVisible || narrowMode || isEngineeringMode)
   const needsMacRailInset =
-    !isWebClient && hasMacTrafficLights && !layout.isFullScreen && !narrowMode && sidebarInRailMode
+    !isWebClient &&
+    hasMacTrafficLights &&
+    !layout.isFullScreen &&
+    !narrowMode &&
+    !isEngineeringMode &&
+    sidebarInRailMode
   const isCodeProjectView = activeView === 'terminal' && activeBot === null && activeGroup === null
-
-  let pageTitle = t('pelago.nav.briefing', 'Briefing')
-  if (activeBot) {
-    pageTitle = activeBot.name
-  } else if (activeGroup) {
-    pageTitle = `# ${botGroupRoomLabel(activeGroup, activeGroupThreadId ?? undefined)}`
-  } else if (activeView === 'ztc-dashboard') {
-    if (ztcSection === 'org') {
-      pageTitle = t('pelago.nav.organization', 'Organization')
-    } else if (ztcSection === 'shared') {
-      pageTitle = t('pelago.nav.sharedBrain', 'Shared Brain')
-    } else if (ztcSection === 'events') {
-      pageTitle = t('pelago.nav.events', 'Events')
-    } else if (ztcSection === 'integrations') {
-      pageTitle = t('pelago.nav.integrations', 'Integrations')
-    } else if (ztcSection === 'guide') {
-      pageTitle = t('pelago.nav.playbooks', 'Playbooks')
-    }
-  } else if (activeView === 'terminal') {
-    pageTitle = t('pelago.nav.projects', 'Projects')
-  } else if (activeView === 'automations') {
-    pageTitle = t('pelago.nav.schedules', 'Schedules')
-  } else if (activeView === 'skills') {
-    pageTitle = t('pelago.nav.skills', 'Skills')
-  } else if (activeView === 'plugins') {
-    pageTitle = t('pelago.nav.plugins', 'Plugins')
-  } else if (activeView === 'tasks') {
-    pageTitle = t('pelago.nav.tasks', 'Tasks')
-  } else if (activeView === 'artifacts') {
-    pageTitle = t('pelago.nav.artifacts', 'Artifacts')
-  } else if (activeView === 'mobile') {
-    pageTitle = t('pelago.nav.mobile', 'Mobile Companion')
-  } else if (activeView === 'space') {
-    pageTitle = t('pelago.nav.diskSpace', 'Disk Space')
-  } else if (activeView === 'settings') {
-    pageTitle = t('pelago.nav.settings', 'Settings')
-  }
+  const pageTitle = resolvePelagoTopBarTitle({
+    activeView,
+    ztcSection,
+    activeBot,
+    activeGroup,
+    activeGroupThreadId,
+    activeIdeWorkspaceLabel,
+    t
+  })
 
   const subNav = buildPelagoTopBarSubNav({
     activeView,
@@ -142,11 +138,16 @@ export function PelagoTopBar({
     isWebClient,
     t
   })
-  const { showFullWhatsNew, showFullSearch, showWideHost, extraRightReserve, showInlineSubNav } =
-    budget
+  const {
+    showFullWhatsNew,
+    showFullSearch,
+    showWideHost,
+    showEngineeringLabel,
+    extraRightReserve,
+    showInlineSubNav
+  } = budget
 
-  const toggleProjectsTree = () => {
-    const next = !projectsTreeActive
+  const setProjectsTree = (next: boolean) => {
     if (next && !useAppStore.getState().sidebarOpen) {
       useAppStore.getState().setSidebarOpen(true)
     }
@@ -156,228 +157,234 @@ export function PelagoTopBar({
       setPelagoProjectsTreeOpen(next)
     }
   }
+  const toggleProjectsTree = () => setProjectsTree(!projectsTreeActive)
+  const openCodeWorkspace = () => {
+    if (isCodeProjectView) {
+      return
+    }
+    navigateFromRail(() => {
+      const state = useAppStore.getState()
+      if (state.activeView === 'settings') {
+        state.closeSettingsPage()
+      }
+      void openCodeWorkspaceFromRail(useAppStore, { ensureOpen: true })
+    })
+  }
 
   return (
     <div className="@container/topbar flex shrink-0 flex-col">
       <header
-        ref={onHeaderRef}
         data-pelago-topbar=""
         data-pelago-topbar-right-extra={extraRightReserve}
         data-pelago-topbar-subnav-inline={showInlineSubNav ? '1' : undefined}
         data-pelago-mac-inset={needsMacInset ? '' : undefined}
         data-pelago-mac-rail-inset={needsMacRailInset ? '' : undefined}
-        className="flex h-11 min-h-11 shrink-0 items-center justify-between gap-2 overflow-hidden border-b border-border bg-sidebar px-3 select-none sm:border-b-0"
-        style={
-          isWebClient
-            ? undefined
-            : {
-                paddingRight: 'calc(var(--window-controls-width, 0px) + 12px)'
-              }
-        }
+        className={cn(
+          'flex shrink-0 items-center overflow-hidden border-b border-border bg-sidebar pl-3 text-sidebar-foreground select-none',
+          isWebClient && 'pr-3',
+          isEngineeringMode ? 'h-9.5 min-h-9.5' : 'h-11 min-h-11 sm:border-b-0'
+        )}
       >
-        <div className="flex min-w-0 items-center gap-2 overflow-hidden" data-pelago-nodrag="">
-          <Button
-            ref={sidebarToggleRef}
-            type="button"
-            size="icon-xs"
-            variant="ghost"
-            aria-label={t('pelago.topbar.toggleSidebar', 'Toggle company sidebar')}
-            onClick={onToggleSidebar}
-          >
-            <PanelLeft className="size-4" aria-hidden />
-          </Button>
-
-          {isCodeProjectView ? (
-            <Button
-              type="button"
-              size="icon-xs"
-              variant={projectsTreeActive ? 'secondary' : 'ghost'}
-              aria-pressed={projectsTreeActive}
-              aria-label={t('pelago.topbar.toggleProjectsTree', 'Toggle repositories & sessions')}
-              onClick={toggleProjectsTree}
-            >
-              <FolderTree className="size-3.5" aria-hidden />
-            </Button>
-          ) : null}
-
-          <h1
-            className={cn(
-              'truncate text-sm font-semibold tracking-tight text-foreground',
-              showInlineSubNav && 'max-w-44 shrink-0'
-            )}
-          >
-            {pageTitle}
-          </h1>
-
-          {activeBot ? <Badge variant="outline">{getAgentLabel(activeBot.agent)}</Badge> : null}
-          {!activeBot && activeGroup ? (
-            <Badge variant="outline">
-              {t('pelago.warroom.memberCount', '{{count}} members', {
-                count:
-                  (activeGroupRoom ?? activeGroup).members.length +
-                  ((activeGroupRoom ?? activeGroup).remoteMembers?.length ?? 0)
-              })}
-            </Badge>
-          ) : null}
-
-          {activeBot || activeGroup ? (
-            <PelagoDeskSessionPill
-              activeBot={activeBot}
-              activeGroup={activeGroup}
-              activeGroupThreadId={activeGroupThreadId}
-              worktreeId={activeWorktreeId}
-            />
-          ) : null}
-
-          <div
-            ref={onStartSlotRef}
-            data-pelago-topbar-start-slot=""
-            className="flex min-w-0 items-center gap-1.5 empty:hidden"
-          />
-
-          {showInlineSubNav && subNav.tabs.length > 0 ? (
-            <nav
-              aria-label={subNav.ariaLabel}
-              className="scrollbar-none ml-1 flex shrink-0 items-center gap-0.5 overflow-x-auto rounded-lg border border-border/70 bg-muted/40 p-0.5"
-            >
-              {subNav.tabs.map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  aria-current={tab.active ? 'page' : undefined}
-                  onClick={tab.onClick}
-                  className={cn(
-                    'rounded-md px-2 py-0.5 text-2xs font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                    tab.active
-                      ? 'bg-card text-foreground shadow-2xs'
-                      : 'text-muted-foreground hover:text-foreground'
-                  )}
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </nav>
-          ) : null}
-        </div>
-
-        <div className="flex shrink-0 items-center gap-1.5" data-pelago-nodrag="">
-          <div
-            ref={onEndSlotRef}
-            data-pelago-topbar-end-slot=""
-            className="flex shrink-0 items-center gap-1.5 empty:hidden"
-          />
-
-          {hostOptions.length > 1 ? (
-            <HostCombobox
-              value={activeHostId}
-              options={[...hostOptions]}
-              size="xs"
-              className={showWideHost ? 'w-36' : 'w-24'}
-              ariaLabel={t('ztc.commandCenter.hostPickerAria', 'Select execution host')}
-              onChange={onSelectHost}
-            />
-          ) : null}
-
-          {showWhatsNewPill ? (
-            <div className="inline-flex items-center rounded-full border border-border bg-accent/70 text-accent-foreground">
-              <button
+        <div
+          ref={onHeaderRef}
+          className={cn(
+            'relative flex min-w-0 flex-1 items-center justify-between gap-2 overflow-hidden',
+            !isWebClient && 'pr-3'
+          )}
+        >
+          <div className="flex min-w-0 items-center gap-2 overflow-hidden">
+            {!isEngineeringMode || narrowMode ? (
+              <Button
+                ref={sidebarToggleRef}
                 type="button"
-                data-pelago-whats-new-pill=""
-                onClick={onOpenWhatsNew}
-                className="inline-flex items-center gap-1 rounded-l-full py-0.5 pr-1.5 pl-2.5 text-3xs font-medium whitespace-nowrap transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                size="icon-xs"
+                variant="ghost"
+                data-pelago-nodrag=""
+                aria-label={
+                  isEngineeringMode && narrowMode
+                    ? t('pelago.ide.openNavDrawer', 'Open IDE navigation')
+                    : t('pelago.topbar.toggleSidebar', 'Toggle company sidebar')
+                }
+                onClick={onToggleSidebar}
               >
-                <Sparkles className="size-3 shrink-0" aria-hidden />
-                {showFullWhatsNew ? (
-                  <span>{`v${appVersion} · ${t('pelago.whatsNew.pill', "What's new")}`}</span>
+                {isEngineeringMode && narrowMode ? (
+                  <Menu className="size-4" aria-hidden />
                 ) : (
-                  <span>{`v${appVersion}`}</span>
+                  <PanelLeft className="size-4" aria-hidden />
                 )}
-              </button>
+              </Button>
+            ) : (
               <button
                 type="button"
-                aria-label={t('pelago.whatsNew.dismiss', "Dismiss What's new")}
-                onClick={onDismissWhatsNew}
-                className="inline-flex items-center rounded-r-full py-0.5 pr-1.5 pl-0.5 text-accent-foreground/75 hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                data-pelago-nodrag=""
+                aria-label={t('pelago.whatsNew.pill', "What's new")}
+                onClick={onOpenWhatsNew}
+                className="flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md bg-foreground text-background transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
               >
-                <X className="size-3" aria-hidden />
+                <img src={logo} alt="" aria-hidden className="size-3.5 dark:invert" />
               </button>
-            </div>
+            )}
+
+            {isCodeProjectView && !isEngineeringMode ? (
+              <Button
+                type="button"
+                size="icon-xs"
+                variant={projectsTreeActive ? 'secondary' : 'ghost'}
+                data-pelago-nodrag=""
+                aria-pressed={projectsTreeActive}
+                aria-label={t('pelago.topbar.toggleProjectsTree', 'Toggle repositories & sessions')}
+                onClick={toggleProjectsTree}
+              >
+                <FolderTree className="size-3.5" aria-hidden />
+              </Button>
+            ) : null}
+
+            {isEngineeringMode && isCodeProjectView ? (
+              <PelagoIdeWorkspaceSwitcher activeWorktreeId={activeWorktreeId} label={pageTitle} />
+            ) : (
+              <h1
+                className={cn(
+                  'truncate text-sm font-semibold tracking-tight text-sidebar-foreground',
+                  showInlineSubNav && 'max-w-44 shrink-0'
+                )}
+              >
+                {pageTitle}
+              </h1>
+            )}
+
+            {activeBot ? <Badge variant="outline">{getAgentLabel(activeBot.agent)}</Badge> : null}
+            {!activeBot && activeGroup ? (
+              <Badge variant="outline">
+                {t('pelago.warroom.memberCount', '{{count}} members', {
+                  count:
+                    (activeGroupRoom ?? activeGroup).members.length +
+                    ((activeGroupRoom ?? activeGroup).remoteMembers?.length ?? 0)
+                })}
+              </Badge>
+            ) : null}
+
+            {activeBot || activeGroup ? (
+              <div data-pelago-nodrag="">
+                <PelagoDeskSessionPill
+                  activeBot={activeBot}
+                  activeGroup={activeGroup}
+                  activeGroupThreadId={activeGroupThreadId}
+                  worktreeId={activeWorktreeId}
+                />
+              </div>
+            ) : null}
+
+            <div
+              ref={onStartSlotRef}
+              data-pelago-nodrag=""
+              data-pelago-topbar-start-slot=""
+              className="flex min-w-0 items-center gap-1.5 empty:hidden"
+            />
+
+            {showInlineSubNav ? (
+              <PelagoTopBarSubNav
+                ariaLabel={subNav.ariaLabel}
+                tabs={subNav.tabs}
+                variant="inline"
+              />
+            ) : null}
+          </div>
+
+          {isEngineeringMode && isCodeProjectView && !narrowMode ? (
+            <h1 className="pointer-events-none hidden max-w-64 truncate text-xs font-medium text-sidebar-foreground/80 lg:block">
+              {pageTitle.split(' · ')[0] || pageTitle}
+            </h1>
           ) : null}
 
-          <button
-            type="button"
-            onClick={() => useAppStore.getState().openModal('worktree-palette')}
-            aria-label={t('pelago.topbar.search', 'Search')}
-            className={cn(
-              'inline-flex h-7 items-center gap-2 rounded-md border border-border/80 bg-card/85 text-2xs text-foreground/80 transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-              showFullSearch ? 'px-2.5' : 'px-2'
-            )}
-          >
-            <Search className="size-3.5" aria-hidden />
-            {showFullSearch ? (
-              <>
-                <span>{t('pelago.topbar.search', 'Search')}</span>
-                <kbd className="rounded bg-background/80 px-1 py-0.5 font-mono text-3xs text-muted-foreground">
-                  {isMac ? '⌘J' : 'Ctrl+J'}
-                </kbd>
-              </>
-            ) : null}
-          </button>
+          <div className="flex shrink-0 items-center gap-1.5" data-pelago-nodrag="">
+            <div
+              ref={onEndSlotRef}
+              data-pelago-topbar-end-slot=""
+              className="flex shrink-0 items-center gap-1.5 empty:hidden"
+            />
 
-          {activeBot ? (
-            <>
-              <PelagoDeskPaneActions activeBot={activeBot} worktreeId={activeWorktreeId} />
+            {isEngineeringMode ? (
+              <PelagoEngineeringTopBarStrip
+                isCodeProjectView={isCodeProjectView}
+                showLabel={showEngineeringLabel}
+                narrowMode={narrowMode}
+                narrowIdeSheet={narrowIdeSheet}
+                leftPaneButtonRef={narrowMode ? undefined : sidebarToggleRef}
+                onOpenCodeWorkspace={openCodeWorkspace}
+                onToggleNarrowIdeSheet={onToggleNarrowIdeSheet}
+              />
+            ) : null}
+
+            {hostOptions.length > 1 ? (
+              <HostCombobox
+                value={activeHostId}
+                options={[...hostOptions]}
+                size="xs"
+                className={showWideHost ? 'w-36' : 'w-24'}
+                ariaLabel={t('ztc.commandCenter.hostPickerAria', 'Select execution host')}
+                onChange={onSelectHost}
+              />
+            ) : null}
+
+            <PelagoTopBarSearchAndReleaseControls
+              appVersion={appVersion}
+              showWhatsNewPill={showWhatsNewPill && !isEngineeringMode}
+              showFullWhatsNew={showFullWhatsNew}
+              showFullSearch={showFullSearch && !isEngineeringMode}
+              onOpenWhatsNew={onOpenWhatsNew}
+              onDismissWhatsNew={onDismissWhatsNew}
+            />
+
+            {activeBot ? (
+              <>
+                <PelagoDeskPaneActions activeBot={activeBot} worktreeId={activeWorktreeId} />
+                <Button
+                  type="button"
+                  size="icon-xs"
+                  variant={contextDrawerOpen ? 'secondary' : 'ghost'}
+                  aria-pressed={contextDrawerOpen}
+                  aria-label={t('pelago.desk.toggleDrawer', 'Toggle employee context drawer')}
+                  onClick={onToggleContextDrawer}
+                >
+                  <PanelRight className="size-3.5" aria-hidden />
+                </Button>
+              </>
+            ) : activeGroup ? (
               <Button
                 type="button"
                 size="icon-xs"
                 variant={contextDrawerOpen ? 'secondary' : 'ghost'}
                 aria-pressed={contextDrawerOpen}
-                aria-label={t('pelago.desk.toggleDrawer', 'Toggle employee context drawer')}
+                aria-label={t('pelago.warroom.toggleDrawer', 'Toggle channel context drawer')}
                 onClick={onToggleContextDrawer}
               >
                 <PanelRight className="size-3.5" aria-hidden />
               </Button>
-            </>
-          ) : activeGroup ? (
-            <Button
-              type="button"
-              size="icon-xs"
-              variant={contextDrawerOpen ? 'secondary' : 'ghost'}
-              aria-pressed={contextDrawerOpen}
-              aria-label={t('pelago.warroom.toggleDrawer', 'Toggle channel context drawer')}
-              onClick={onToggleContextDrawer}
-            >
-              <PanelRight className="size-3.5" aria-hidden />
-            </Button>
-          ) : isCodeProjectView && !narrowMode && layout.showRightSidebarControls ? (
-            <RightSidebarToggle />
-          ) : null}
+            ) : isCodeProjectView &&
+              !isEngineeringMode &&
+              !narrowMode &&
+              layout.showRightSidebarControls ? (
+              <RightSidebarToggle />
+            ) : null}
+          </div>
         </div>
+        {!isWebClient ? (
+          <div
+            aria-hidden
+            data-pelago-nodrag=""
+            className="h-full shrink-0"
+            style={{ width: 'var(--window-controls-width, 0px)' }}
+          />
+        ) : null}
       </header>
 
-      {subNav.tabs.length > 0 && !showInlineSubNav ? (
-        <nav
-          data-pelago-topbar-sub=""
-          aria-label={subNav.ariaLabel}
-          className="scrollbar-none flex items-center gap-1 overflow-x-auto border-b border-border bg-sidebar px-3 py-1.5 sm:border-b-0"
-        >
-          {subNav.tabs.map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              aria-current={tab.active ? 'page' : undefined}
-              onClick={tab.onClick}
-              className={cn(
-                'rounded-md px-2.5 py-1 text-2xs font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                tab.active
-                  ? 'bg-card text-foreground shadow-2xs'
-                  : 'text-muted-foreground hover:text-foreground'
-              )}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </nav>
+      {!showInlineSubNav ? (
+        <PelagoTopBarSubNav
+          ariaLabel={subNav.ariaLabel}
+          tabs={subNav.tabs}
+          variant="stacked"
+          isEngineeringMode={isEngineeringMode}
+        />
       ) : null}
     </div>
   )

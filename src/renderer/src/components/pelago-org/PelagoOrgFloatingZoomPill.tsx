@@ -18,15 +18,15 @@ export function PelagoOrgFloatingZoomPill({
   return (
     <div
       data-pelago-org-zoom-pill=""
-      className="pointer-events-auto absolute bottom-5 left-1/2 z-10 flex -translate-x-1/2 items-center gap-0.5 rounded-full border border-border bg-card/90 px-1.5 py-0.5 shadow-sm backdrop-blur-sm"
+      className="pointer-events-auto absolute bottom-3 left-1/2 z-10 flex -translate-x-1/2 items-center gap-0.5 rounded-full border border-border bg-card/90 px-1.5 py-0.5 shadow-sm backdrop-blur-sm"
     >
       <Button
         type="button"
         size="icon-xs"
         variant="ghost"
-        disabled={zoom <= 0.6}
+        disabled={zoom <= 0.35}
         aria-label={t('ztc.org.pyramid.zoomOut', 'Zoom out')}
-        onClick={() => onZoomChange((z) => Math.max(0.6, Math.round((z - 0.1) * 100) / 100))}
+        onClick={() => onZoomChange((z) => Math.max(0.35, Math.round((z - 0.1) * 100) / 100))}
       >
         <Minus className="size-3" aria-hidden />
       </Button>

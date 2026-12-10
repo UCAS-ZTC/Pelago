@@ -7,6 +7,7 @@ import {
 import { PELAGO_V009_RELEASE_NOTE } from './pelago-release-notes-v009'
 import { PELAGO_V010_RELEASE_NOTE } from './pelago-release-notes-v010'
 import { PELAGO_V011_RELEASE_NOTE } from './pelago-release-notes-v011'
+import { PELAGO_V012_RELEASE_NOTE } from './pelago-release-notes-v012'
 
 export { PELAGO_RELEASES_URL, type PelagoReleaseHighlight, type PelagoReleaseNoteEntry }
 
@@ -14,6 +15,55 @@ export const PELAGO_ISSUES_URL = 'https://github.com/UCAS-ZTC/Pelago/issues'
 export const PELAGO_NEW_ISSUE_URL = 'https://github.com/UCAS-ZTC/Pelago/issues/new'
 
 export const PELAGO_RELEASE_NOTES: readonly PelagoReleaseNoteEntry[] = [
+  {
+    version: '0.1.5',
+    tag: 'v0.1.5',
+    titleEn: 'Dual-Mode Redesign: 4-Pane Coding IDE, Zero-Interruption Continuity & Org Chart Fix',
+    titleZh: '双模式架构重塑：4 栏编码 IDE、跨模式零中断与组织架构修复',
+    titleZhHant: '雙模式架構重塑：4 欄編碼 IDE、跨模式零中斷與組織架構修復',
+    descriptionEn:
+      'Redesigns Engineering Mode into a dedicated 4-pane Coding IDE (38px titlebar with zero outer 48px rail, left Explorer/Search/Git/Worktrees, center-top multi-tab Monaco editor, always-mounted bottom Terminal dock, and right AI Coding Agent with live Diff review) while keeping Company Mode focused on multi-bot organization workflows. Switching between modes keeps live PTY terminals, open editor tabs, and background company tasks 100% uninterrupted, and fixes Org Chart full-height alignment and unassigned-pool docking.',
+    descriptionZh:
+      '将工程模式彻底重塑为专属 4 栏编码 IDE（38px 紧凑顶栏无外侧 48px 竖条、左文件树/搜索/Git/Worktree、中上独立多标签 Monaco 代码编辑器、中下常驻集成终端、右 AI 编程 Agent 与实时 Diff 审查栏），与专注多 Bot 协作的公司模式形成清晰架构分界；跨模式切换时终端进程、源码标签与后台公司任务 100% 持续运行零中断，并全面修复组织架构满高齐平与底部未编组托盘。',
+    descriptionZhHant:
+      '將工程模式徹底重塑為專屬 4 欄編碼 IDE（38px 精簡頂欄無外側 48px 豎條、左檔案樹/搜尋/Git/Worktree、中上獨立多分頁 Monaco 程式碼編輯器、中下常駐整合終端、右 AI 編碼 Agent 與即時 Diff 審查欄），與專注多 Bot 協作的公司模式形成清晰架構分界；跨模式切換時終端行程、原始碼分頁與背景公司任務 100% 持續運行零中斷，並全面修復組織架構滿高齊平與底部未編組托盤。',
+    releaseNotesUrl: `${PELAGO_RELEASES_URL}/tag/v0.1.5`,
+    highlights: [
+      {
+        titleEn: 'Dedicated 4-Pane Coding IDE Engineering Mode',
+        titleZh: '全新 4 栏编码 IDE 工程模式（零外侧竖轨）',
+        titleZhHant: '全新 4 欄編碼 IDE 工程模式（零外側豎軌）',
+        summaryEn:
+          'Ships a compact 38px titlebar with Repo/Worktree/Folder switcher, 3-pane layout toggles, and live Company Mode pulse pill; resizable left Explorer/Search/Git/Worktrees sidebar; isolated center-top Monaco multi-tab code editor with preview tabs, unsaved-change close guard, and smart entry-file auto-open; always-mounted bottom Terminal/Ports/Checks dock; and right AI Coding Agent panel with persistent changed-files Diff review and CJK-IME-safe composer.',
+        summaryZh:
+          '38px 极简顶栏集成仓库/分支切换器、三栏开关与实时公司脉搏胶囊；可拖拽左侧资源管理器（文件/搜索/Git/Worktree）；中上独立多标签 Monaco 代码编辑器（预览标签、未保存关闭拦截、自动打开入口源码、全 8 条 Diff/文件路由隔离）；中下可最大化常驻集成终端；右侧原生 AI 编程 Agent 面板（常驻变更文件审查条 + 输入法安全圆角输入器）。',
+        summaryZhHant:
+          '38px 極簡頂欄整合儲存庫/分支切換器、三欄開關與即時公司脈搏膠囊；可拖曳左側資源管理器（檔案/搜尋/Git/Worktree）；中上獨立多分頁 Monaco 程式碼編輯器（預覽分頁、未儲存關閉攔截、自動開啟入口原始碼、全 8 條 Diff/檔案路由隔離）；中下可最大化常駐整合終端；右側原生 AI 編碼 Agent 面板（常駐變更檔案審查條 + 輸入法安全圓角輸入器）。'
+      },
+      {
+        titleEn: 'Zero-Interruption Round-Trip Continuity & Narrow Accessible Sheets',
+        titleZh: '跨模式往返零中断与窄屏无障碍抽屉',
+        titleZhHant: '跨模式往返零中斷與窄螢幕無障礙抽屜',
+        summaryEn:
+          'Keeps the bottom terminal workbench anchored at a constant React Fiber slot so toggling Company Mode <-> Engineering Mode preserves the exact same xterm DOM instance, running PTY processes, and all open editor tabs. Adds dynamic viewport width budgeting (>= 320px center guarantee), narrow < 900px modal overlay sheets with Escape and focus restoration, unified Cmd/Ctrl+B & pane commands, and ErrorBoundary isolation for all 4 IDE panes.',
+        summaryZh:
+          '底部终端工作台常驻同一 React Fiber 槽位，在公司模式与工程模式间反复切换时完整保留同一 xterm DOM 实例、存活 PTY 进程与全部已打开源码标签；新增动态宽度预算（保障中区 >= 320px）、< 900px 窄屏无障碍模态抽屉、统一 Cmd/Ctrl+B 与命令路由及 4 栏错误边界保护。',
+        summaryZhHant:
+          '底部終端工作台常駐同一 React Fiber 槽位，在公司模式與工程模式間反覆切換時完整保留同一 xterm DOM 實例、存活 PTY 行程與全部已開啟原始碼分頁；新增動態寬度預算（保障中區 >= 320px）、< 900px 窄螢幕無障礙模態抽屜、統一 Cmd/Ctrl+B 與指令路由及 4 欄錯誤邊界保護。'
+      },
+      {
+        titleEn: 'Company Mode Org Chart Full-Height Alignment & Unassigned Tray',
+        titleZh: '公司模式组织架构满高齐平与底部未编组托盘',
+        titleZhHant: '公司模式組織架構滿高齊平與底部未編組托盤',
+        summaryEn:
+          'Fixes the Org Chart flex height chain so the pyramid canvas and Governance Rail align flush (0px height delta), docks the Unassigned Personnel Pool in a responsive CSS Grid bottom tray outside canvas zoom, raises panning reliability with window-level pointer tracking, and lowers the minimum zoom floor to 0.35.',
+        summaryZh:
+          '修复组织架构满高弹性布局链，使金字塔画布与右侧治理栏 0px 高度差完全齐平；将待分配人员池独立停靠于底部非缩放响应式网格托盘，升级窗口级平移拖拽并支持 0.35 下限缩放。',
+        summaryZhHant:
+          '修復組織架構滿高彈性佈局鏈，使金字塔畫布與右側治理欄 0px 高度差完全齊平；將待分配人員池獨立停靠於底部非縮放響應式網格托盤，升級視窗級平移拖曳並支援 0.35 下限縮放。'
+      }
+    ]
+  },
   {
     version: '0.1.4',
     tag: 'v0.1.4',
@@ -134,66 +184,7 @@ export const PELAGO_RELEASE_NOTES: readonly PelagoReleaseNoteEntry[] = [
       }
     ]
   },
-  {
-    version: '0.1.2',
-    tag: 'v0.1.2',
-    titleEn: 'Pelago Direct: Zero-CLI Built-In HTTP Agent & 5-Layer Provider Routing',
-    titleZh: 'Pelago Direct：零 CLI 内置 HTTP 智能体与 5 层供应商路由',
-    titleZhHant: 'Pelago Direct：零 CLI 內建 HTTP 智慧體與 5 層供應商路由',
-    descriptionEn:
-      'Introduces Pelago Direct (pelago-direct), a pure-TypeScript zero-CLI built-in HTTP agent backed by in-process streamIr/completeIrText with zero loopback ports bound, 8 sandboxed Tier-B tools, journal-replay crash recovery, and unblocked zero-CLI onboarding. Adds first-class 5-layer providerId routing, a zero-CLI --no-tools HTTP subrun & handoff fast path, and 6 Model Fabric v2 hardening fixes.',
-    descriptionZh:
-      '正式推出纯 TypeScript、零外部 CLI 依赖的内置 HTTP 智能体 Pelago Direct（pelago-direct）：进程内直连 streamIr/completeIrText（零回环端口占用）、内置 8 个沙箱 Tier-B 工具、基于会话日志回放的零句柄恢复与零 CLI 新装畅通体验；同步升级 5 层 providerId 模型路由、零 CLI --no-tools HTTP 子任务与摘要快通道，并完成 6 项 Model Fabric v2 加固。',
-    descriptionZhHant:
-      '正式推出純 TypeScript、零外部 CLI 相依的內建 HTTP 智慧體 Pelago Direct（pelago-direct）：行程內直連 streamIr/completeIrText（零迴路連接埠佔用）、內建 8 個沙箱 Tier-B 工具、基於工作階段日誌回放的零控制代碼還原與零 CLI 新裝暢通體驗；同步升級 5 層 providerId 模型路由、零 CLI --no-tools HTTP 子任務與摘要快通道，並完成 6 項 Model Fabric v2 加固。',
-    releaseNotesUrl: `${PELAGO_RELEASES_URL}/tag/v0.1.2`,
-    highlights: [
-      {
-        titleEn: 'Pelago Direct Zero-CLI Built-In HTTP Agent (0 Ports Bound)',
-        titleZh: 'Pelago Direct 零 CLI 内置 HTTP 智能体（零端口占用）',
-        titleZhHant: 'Pelago Direct 零 CLI 內建 HTTP 智慧體（零連接埠佔用）',
-        summaryEn:
-          'Chat-only 24th agent running directly over in-process streamIr/completeIrText without scanning PATH, launching PTYs, or binding loopback ports. Shares Model Fabric 4x4 IR, rate-limit cooldowns, cache affinity, Gemini thought signatures, DNS-pinned SSRF protection, and CLI-free generateText chat naming.',
-        summaryZh:
-          '第 24 类纯聊天内置执行底座，不扫描 PATH、不启动 PTY、不监听回环端口；进程内共享 Model Fabric 4×4 协议 IR、限流冷却、缓存亲和、Gemini 思考签名、DNS 固定 SSRF 防护与免 CLI 自动对话命名，新装只需填入 API Key 或连接 Ollama 即可开箱使用。',
-        summaryZhHant:
-          '第 24 類純聊天內建執行底座，不掃描 PATH、不啟動 PTY、不監聽迴路連接埠；行程內共享 Model Fabric 4×4 協定 IR、限流冷卻、快取親和、Gemini 思考簽章、DNS 固定 SSRF 防護與免 CLI 自動對話命名，新裝只需填入 API Key 或連線 Ollama 即可開箱使用。'
-      },
-      {
-        titleEn: '8 Sandboxed Tier-B Tools, CAS Approvals & Journal-Replay Recovery',
-        titleZh: '8 个 Tier-B 沙箱工具、CAS 审批与日志回放恢复',
-        titleZhHant: '8 個 Tier-B 沙箱工具、CAS 審批與日誌回放還原',
-        summaryEn:
-          'Ships read_file, list_files, grep, write_file, edit_file (with unified diff cards), delete_file, run_shell (with terminationBarrier and sealed env stripping all vendor and vault keys including disabled keys), and ask_user_question. Strict launchDirectory confinement (O_NOFOLLOW, Windows ADS/reserved name guards), dual-layer secret scrubbing, merged Company/Dept/Bot budget caps, and zero-handle journal replay recovery.',
-        summaryZh:
-          '内置 read_file、list_files、grep、write_file、edit_file（生成统一 Diff 卡片）、delete_file、run_shell（进程树回收 + 剥离全部供应商及密钥库明文含已禁用密钥）与 ask_user_question；严格限制 launchDirectory 路径边界与双层密钥脱敏，支持 ask/accept-edits/full-access/plan 与只读模式、三层合并预算硬锁及无外部句柄日志回放恢复。',
-        summaryZhHant:
-          '內建 read_file、list_files、grep、write_file、edit_file（產生統一 Diff 卡片）、delete_file、run_shell（行程樹回收 + 剝離全部供應商及金鑰庫明文含已停用金鑰）與 ask_user_question；嚴格限制 launchDirectory 路徑邊界與雙層金鑰去識別化，支援 ask/accept-edits/full-access/plan 與唯讀模式、三層合併預算硬鎖及無外部控制代碼日誌回放還原。'
-      },
-      {
-        titleEn: '5-Layer providerId Routing & Zero-CLI --no-tools HTTP Fast Path',
-        titleZh: '5 层 providerId 路由与零 CLI --no-tools HTTP 快通道',
-        titleZhHant: '5 層 providerId 路由與零 CLI --no-tools HTTP 快通道',
-        summaryEn:
-          'Projects ready Model Fabric providers and Route Groups (max effective tier across healthy targets) into the routing catalog, supports providerId@model scoped overrides, CLI --provider, same-harness cross-provider 429 failover, diff-gated governance rollbacks, BYOK/Group badges on policy slots, and in-process completeIrText execution for --no-tools subruns and handoff checkpoints.',
-        summaryZh:
-          '将就绪的供应商与路由组（按健康目标取最高档位）投影进路由目录，支持 providerId@model 作用域覆盖、CLI --provider、同底座跨供应商 429 故障切换、治理回滚 diff 门控与策略槽位徽章；无工具隔离子任务与 Tier 3 语义检查点摘要直走进程内 HTTP 快通道。',
-        summaryZhHant:
-          '將就緒的供應商與路由群組（依健康目標取最高檔位）投影進路由目錄，支援 providerId@model 作用域覆寫、CLI --provider、同底座跨供應商 429 容錯移轉、治理回滾 diff 閘門與策略槽位徽章；無工具隔離子任務與 Tier 3 語意檢查點摘要直走行程內 HTTP 快通道。'
-      },
-      {
-        titleEn: 'Six Model Fabric v2 Hardening & Stability Fixes',
-        titleZh: '六项 Model Fabric v2 安全与稳定性加固',
-        titleZhHant: '六項 Model Fabric v2 安全與穩定性加固',
-        summaryEn:
-          'Defaults .pelago.json private-network provider import to opt-in off, preserves modelFabric on next-turn restore, keeps zero circular imports, replaces CRUD CLI version probe storms with targeted provider-change events, refines Route Group Pace tie-breaking with X-Should-Retry: false on exhausted 429, blocks disabled models, and wires Model Fabric into the continuation picker.',
-        summaryZh:
-          '.pelago.json 导入私有网络端点默认关闭并需显式勾选；next-turn 恢复保留 modelFabric；保持零循环导入并以定向事件刷新目录避免外部 CLI 探测风暴；优化路由组 Pace 决胜并在耗尽 429 附带 X-Should-Retry: false；严格拦截禁用模型并补全续聊弹窗 Model Fabric 接线。',
-        summaryZhHant:
-          '.pelago.json 匯入私人網路端點預設關閉並需明確勾選；next-turn 還原保留 modelFabric；保持零循環匯入並以定向事件重新整理目錄避免外部 CLI 探測風暴；最佳化路由群組 Pace 決勝並於耗盡 429 附帶 X-Should-Retry: false；嚴格攔截停用模型並補全續聊彈窗 Model Fabric 接線。'
-      }
-    ]
-  },
+  PELAGO_V012_RELEASE_NOTE,
   PELAGO_V011_RELEASE_NOTE,
   PELAGO_V010_RELEASE_NOTE,
   PELAGO_V009_RELEASE_NOTE,

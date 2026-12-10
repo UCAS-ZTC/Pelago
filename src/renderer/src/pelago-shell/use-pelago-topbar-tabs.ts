@@ -1,9 +1,83 @@
-// Top-bar sub-navigation tab lists for Pelago Automations Hub and Shared Brain views.
+// Top-bar page title resolution and sub-navigation tab lists for Pelago shell views.
 import { navigateFromRail } from '@/components/app-rail/app-rail-navigation'
 import type { Translate } from '@/i18n/use-translate'
+import { botGroupRoomLabel } from '@/lib/bot-group-room-label'
 import { useAppStore } from '@/store/index'
 import type { ZtcDashboardSection, ZtcSharedHubTab } from '@/store/slices/ui/ui-slice-contract-core'
+import type { Bot } from '../../../shared/bot-types'
+import type { BotGroup } from '../../../shared/bots/bot-group'
 import type { TopLevelView } from '../../../shared/ui-chrome/ui-chrome-types'
+
+export function resolvePelagoTopBarTitle({
+  activeView,
+  ztcSection,
+  activeBot,
+  activeGroup,
+  activeGroupThreadId,
+  activeIdeWorkspaceLabel,
+  t
+}: {
+  activeView: TopLevelView
+  ztcSection: ZtcDashboardSection
+  activeBot: Bot | null
+  activeGroup: BotGroup | null
+  activeGroupThreadId: string | null
+  activeIdeWorkspaceLabel: string | null
+  t: Translate
+}): string {
+  if (activeBot) {
+    return activeBot.name
+  }
+  if (activeGroup) {
+    return `# ${botGroupRoomLabel(activeGroup, activeGroupThreadId ?? undefined)}`
+  }
+  if (activeView === 'ztc-dashboard') {
+    if (ztcSection === 'org') {
+      return t('pelago.nav.organization', 'Organization')
+    }
+    if (ztcSection === 'shared') {
+      return t('pelago.nav.sharedBrain', 'Shared Brain')
+    }
+    if (ztcSection === 'events') {
+      return t('pelago.nav.events', 'Events')
+    }
+    if (ztcSection === 'integrations') {
+      return t('pelago.nav.integrations', 'Integrations')
+    }
+    if (ztcSection === 'guide') {
+      return t('pelago.nav.playbooks', 'Playbooks')
+    }
+    return t('pelago.nav.briefing', 'Briefing')
+  }
+  if (activeView === 'terminal') {
+    return activeIdeWorkspaceLabel ?? t('pelago.nav.projects', 'Projects')
+  }
+  if (activeView === 'automations') {
+    return t('pelago.nav.schedules', 'Schedules')
+  }
+  if (activeView === 'skills') {
+    return t('pelago.nav.skills', 'Skills')
+  }
+  if (activeView === 'plugins') {
+    return t('pelago.nav.plugins', 'Plugins')
+  }
+  if (activeView === 'tasks') {
+    return t('pelago.nav.tasks', 'Tasks')
+  }
+  if (activeView === 'artifacts') {
+    return t('pelago.nav.artifacts', 'Artifacts')
+  }
+  if (activeView === 'mobile') {
+    return t('pelago.nav.mobile', 'Mobile Companion')
+  }
+  if (activeView === 'space') {
+    return t('pelago.nav.diskSpace', 'Disk Space')
+  }
+  if (activeView === 'settings') {
+    return t('pelago.nav.settings', 'Settings')
+  }
+  return t('pelago.nav.briefing', 'Briefing')
+}
 
 export type PelagoTopBarSubTab = {
   id: string
