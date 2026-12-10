@@ -1,4 +1,5 @@
 import type { Bot } from '../../../../shared/bot-types'
+import type { PelagoVerifiedArtifact } from '../../../../shared/ztc-bots/pelago-verified-artifact-contract'
 import type { ReadOnlySessionMode } from '../../../bots/bot-look-around-policy'
 import type { SessionMcpTools } from '../../../mcp-servers/session-mcp-tools'
 import type { SessionModelFabricLaunchEnv } from '../../../model-fabric/model-fabric-harness-env'
@@ -97,6 +98,8 @@ export type StructuredAgentSessionRuntimeDeps = StructuredAgentSessionTransportO
   resolveSessionBot?: (record: AgentSessionRecord) => Bot | null
   /** Resolves the merged Company -> Department -> Bot spend budget for a bot. */
   resolveEffectiveBotBudget?: (bot: Bot) => Promise<NonNullable<Bot['modelPolicy']>['budget']>
+  /** Persists a source-grounded VerifiedArtifact produced by Pelago Direct tools. */
+  saveVerifiedArtifact?: (artifact: PelagoVerifiedArtifact) => Promise<PelagoVerifiedArtifact>
   /** See `StructuredAgentLaunchSources.resolveToolServers`. */
   resolveSessionToolServers?: (
     record: AgentSessionRecord,

@@ -8,6 +8,7 @@ import { ownBotHost } from '@/lib/bot-hosts'
 import { runWithFinally } from '@/lib/run-with-finally'
 import type { ZtcSharedHubTab } from '@/store/slices/ui/ui-slice-contract-core'
 import { parseBotMemoryFacts } from '../../../../../../shared/bot-memory-lines'
+import { normalizeExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
 import type { Bot } from '../../../../../../shared/bot-types'
 import { PelagoModelRegistryHubTab } from './PelagoModelRegistryHubTab'
 import { PelagoSharedBrainSideRail } from './PelagoSharedBrainSideRail'
@@ -290,6 +291,8 @@ export function ZtcSharedBotHubCard({
       memory={data.memory}
       topics={data.topics}
       bots={bots}
+      provenanceByFact={data.memoryProvenanceByFact}
+      hostId={hostId ? (normalizeExecutionHostId(hostId) ?? undefined) : undefined}
       target={stableTarget}
       offline={offline}
       inputRef={memoryInputRef}
@@ -359,7 +362,7 @@ export function ZtcSharedBotHubCard({
                 )}
               </div>
               <PelagoSharedBrainSideRail
-                hostId={hostId}
+                hostId={hostId ? (normalizeExecutionHostId(hostId) ?? undefined) : undefined}
                 target={stableTarget}
                 bots={bots}
                 defaults={data.defaults}

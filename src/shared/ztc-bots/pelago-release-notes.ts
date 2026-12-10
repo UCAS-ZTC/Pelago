@@ -8,6 +8,7 @@ import { PELAGO_V009_RELEASE_NOTE } from './pelago-release-notes-v009'
 import { PELAGO_V010_RELEASE_NOTE } from './pelago-release-notes-v010'
 import { PELAGO_V011_RELEASE_NOTE } from './pelago-release-notes-v011'
 import { PELAGO_V012_RELEASE_NOTE } from './pelago-release-notes-v012'
+import { PELAGO_V013_RELEASE_NOTE } from './pelago-release-notes-v013'
 
 export { PELAGO_RELEASES_URL, type PelagoReleaseHighlight, type PelagoReleaseNoteEntry }
 
@@ -15,6 +16,56 @@ export const PELAGO_ISSUES_URL = 'https://github.com/UCAS-ZTC/Pelago/issues'
 export const PELAGO_NEW_ISSUE_URL = 'https://github.com/UCAS-ZTC/Pelago/issues/new'
 
 export const PELAGO_RELEASE_NOTES: readonly PelagoReleaseNoteEntry[] = [
+  {
+    version: '0.1.6',
+    tag: 'v0.1.6',
+    titleEn:
+      'Verified Agent Pipeline (Phase 1): Character-Offset Source Grounding & Evidence Drawer',
+    titleZh: '可信产物与字符级原文溯源引擎（Verified Agent Pipeline · Phase 1）',
+    titleZhHant: '可信產物與字元級原文溯源引擎（Verified Agent Pipeline · Phase 1）',
+    descriptionEn:
+      'Introduces Pelago Verified Artifacts and a pure-TypeScript CJK-aware Source Grounding Engine with zero new dependencies and zero Python runtime. Every claim extracted from project files or documents is deterministically aligned to exact UTF-16 character offsets and line numbers with a built-in Numeric Integrity Gate that blocks hallucinated numbers, sign flips, and unit swaps — wired end-to-end into Pelago Direct, Live Cards, Shared Brain memory provenance, delegation reports, CLI, and an interactive Evidence Drawer with one-click jump to Engineering Mode Monaco.',
+    descriptionZh:
+      '上线 Pelago 可信产物体系（VerifiedArtifact）与纯 TypeScript 中英文原生溯源引擎，零新增外部依赖、零 Python 运行时。每一条从文档或代码抽取的结论均可确定性对齐至精确 UTF-16 字符偏移与行号，内置数值完整性守门实时拦截数字幻觉、正负号翻转与单位篡改；全链路贯通 Pelago Direct 内置工具、简报实时卡片、共享大脑记忆溯源、委派汇报、CLI 与交互式原文高亮抽屉，支持一键跨模式跳转工程 IDE 精准定位行号。',
+    descriptionZhHant:
+      '上線 Pelago 可信產物體系（VerifiedArtifact）與純 TypeScript 中英文原生溯源引擎，零新增外部相依、零 Python 執行環境。每一條從文件或程式碼抽取的結論均可確定性對齊至精確 UTF-16 字元偏移與行號，內建數值完整性守門即時攔截數字幻覺、正負號翻轉與單位竄改；全鏈路貫通 Pelago Direct 內建工具、簡報即時卡片、共享大腦記憶溯源、委派彙報、CLI 與互動式原文高亮抽屜，支援一鍵跨模式跳轉工程 IDE 精準定位行號。',
+    releaseNotesUrl: `${PELAGO_RELEASES_URL}/tag/v0.1.6`,
+    highlights: [
+      {
+        titleEn: 'Pure-TS CJK Source Grounding Engine & Numeric Integrity Gate',
+        titleZh: '纯 TS 中英文原生溯源引擎与数值完整性守门',
+        titleZhHant: '純 TS 中英文原生溯源引擎與數值完整性守門',
+        summaryEn:
+          'Features a boundary-aware dynamic document chunker, NFKC + CJK tokenizer preserving exact CRLF/UTF-16 offsets, and a 4-tier WordAligner (exact -> boundary -> inverted-index windowed LCS fuzzy -> ungrounded). Rejects numeric hallucinations (18.5% -> 81.5%), sign inversions (-18.5 -> 18.5), Chinese numeral tampering, and currency/unit swaps. Supports both Model Fabric LLM extraction and a 0-Token deterministic verification path usable by all 24 harnesses.',
+        summaryZh:
+          '内置边界感知动态分块器、保留原始 CRLF/UTF-16 偏移的 CJK+NFKC 分词器与 4 级瀑布式对齐引擎（精确 → 边界 → 倒排窗口 LCS 模糊 → 未落地），严格拦截数字换位、正负号翻转、子串截断、中文数字篡改与单位替换；同时支持 Model Fabric 抽取与全 24 种引擎通用的 0-Token 确定性核验通路。',
+        summaryZhHant:
+          '內建邊界感知動態分塊器、保留原始 CRLF/UTF-16 偏移的 CJK+NFKC 分詞器與 4 級瀑布式對齊引擎（精確 → 邊界 → 倒排視窗 LCS 模糊 → 未落地），嚴格攔截數字換位、正負號翻轉、子字串截斷、中文數字竄改與單位替換；同時支援 Model Fabric 抽取與全 24 種引擎通用的 0-Token 確定性核驗通路。'
+      },
+      {
+        titleEn: 'Off-Main-Thread VerifiedArtifact Store, Pelago Direct Tool & CLI',
+        titleZh: '离主线程可信产物库、Pelago Direct 第 9 工具与完整 CLI',
+        titleZhHant: '離主執行緒可信產物庫、Pelago Direct 第 9 工具與完整 CLI',
+        summaryEn:
+          'Stores verified artifacts and memory provenance in an off-main-thread SQLite worker (bot-artifacts.sqlite) with 90-day retention, secret scrubbing, and confined fd-safe file reading. Adds extract_grounded as Pelago Direct’s 9th built-in sandboxed tool with inline chat cards, plus bot artifact extract|verify|list|show|remove|rm CLI commands and delegation report --artifacts aggregation.',
+        summaryZh:
+          '在离主线程 SQLite Worker（bot-artifacts.sqlite）中持久化可信产物与共享记忆溯源索引，具备 90 天保留清理、全字段密钥脱敏与安全文件沙箱读取；新增 Pelago Direct 第 9 个内置工具 extract_grounded 及对话内结构化卡片，提供完整 bot artifact CLI 与 bot report --artifacts 委派核验聚合。',
+        summaryZhHant:
+          '於離主執行緒 SQLite Worker（bot-artifacts.sqlite）中持久化可信產物與共享記憶溯源索引，具備 90 天保留清理、全欄位金鑰脫敏與安全檔案沙箱讀取；新增 Pelago Direct 第 9 個內建工具 extract_grounded 及對話內結構化卡片，提供完整 bot artifact CLI 與 bot report --artifacts 委派核驗聚合。'
+      },
+      {
+        titleEn: 'Interactive Evidence Highlight Drawer & One-Click IDE Line Jump',
+        titleZh: '交互式原文高亮抽屉、卡片/共享大脑联动与一键跳入工程 IDE',
+        titleZhHant: '互動式原文高亮抽屜、卡片/共享大腦聯動與一鍵跳入工程 IDE',
+        summaryEn:
+          'Live Cards and Shared Brain MEMORY.md entries now display clickable provenance badges and filter pills that open a slide-over Evidence Drawer with excerpt/full-source toggle, multi-span highlight stepping, freshness/truncation banners, and ungrounded alerts. Clicking "Locate in editor" switches seamlessly into Engineering Mode 4-Pane IDE and jumps Monaco straight to the verified line across Git worktrees, folder workspaces, and remote hosts.',
+        summaryZh:
+          '简报实时卡片与共享大脑 MEMORY.md 全面支持可点击溯源徽章与「已溯源/未溯源」筛选胶囊；侧滑抽屉提供片段/全文双视图、多处高亮步进、源文件新鲜度提示与未落地告警，点击「在编辑器中定位」可从公司模式一键切入工程模式 4 栏 IDE 并在 Monaco 源码中精准定位验证行号。',
+        summaryZhHant:
+          '簡報即時卡片與共享大腦 MEMORY.md 全面支援可點擊溯源徽章與「已溯源/未溯源」篩選膠囊；側滑抽屜提供片段/全文雙檢視、多處高亮步進、來源檔案新鮮度提示與未落地告警，點擊「於編輯器中定位」可由公司模式一鍵切入工程模式 4 欄 IDE 並於 Monaco 原始碼中精準定位驗證行號。'
+      }
+    ]
+  },
   {
     version: '0.1.5',
     tag: 'v0.1.5',
@@ -124,66 +175,7 @@ export const PELAGO_RELEASE_NOTES: readonly PelagoReleaseNoteEntry[] = [
       }
     ]
   },
-  {
-    version: '0.1.3',
-    tag: 'v0.1.3',
-    titleEn: 'Bidirectional IM Remote Control Bridge (Feishu & Telegram)',
-    titleZh: '官方双向 IM 远程指挥桥（飞书长连接与 Telegram 长轮询）',
-    titleZhHant: '官方雙向 IM 遠端指揮橋（飛書長連線與 Telegram 長輪詢）',
-    descriptionEn:
-      'Control your desktop Pelago company directly from Feishu/Lark and Telegram 1-on-1 DMs using pure-TypeScript official outbound protocols with zero public IP, zero reverse proxy, and zero new npm dependencies. Ships CSPRNG 6-digit P2P pairing, 7 zero-token slash commands, natural-language employee chat with exact reply correlation, real-time bidirectional Desktop <-> IM approvals for both company governance proposals and inline agent tool prompts, 5 built-in zero-token push notifications, the 7th Event Engine action notify_im, and China-friendly Telegram system proxy & mirror support.',
-    descriptionZh:
-      '内置纯 TypeScript、零新增外部依赖的官方双向 IM 远程指挥桥：支持飞书/Lark 官方 WebSocket 长连接与 Telegram 官方 Bot API 长轮询，无需公网 IP、域名或第三方中转。涵盖 6 位随机一次性私聊配对、7 条零 Token 指挥指令、自然语言对话与精确回执关联、公司治理提案与 Agent 工具权限的桌面 ↔ 手机实时双向审批同步、5 项内置零 Token 推送开关、事件引擎第 7 类动作 notify_im，以及国内网络友好的 Telegram 系统代理复用与反代镜像支持。',
-    descriptionZhHant:
-      '內建純 TypeScript、零新增外部相依的官方雙向 IM 遠端指揮橋：支援飛書/Lark 官方 WebSocket 長連線與 Telegram 官方 Bot API 長輪詢，無需公網 IP、網域或第三方中繼。涵蓋 6 位隨機一次性私訊配對、7 條零 Token 指揮指令、自然語言對話與精確回執關聯、公司治理提案與 Agent 工具權限的桌面 ↔ 手機即時雙向審批同步、5 項內建零 Token 推播開關、事件引擎第 7 類動作 notify_im，以及支援系統代理沿用與鏡像站的 Telegram 連線。',
-    releaseNotesUrl: `${PELAGO_RELEASES_URL}/tag/v0.1.3`,
-    highlights: [
-      {
-        titleEn: 'Zero-Dependency Official Feishu Long Connection & Telegram Long Polling',
-        titleZh: '零依赖官方飞书长连接与 Telegram 长轮询',
-        titleZhHant: '零相依官方飛書長連線與 Telegram 長輪詢',
-        summaryEn:
-          'Pure-TypeScript Feishu/Lark pbbp2 Protobuf WebSocket long connection (Card JSON 2.0 + card.action.trigger + PATCH in-place updates) and Telegram Bot API long polling (getMe, deleteWebhook, setMyCommands, getUpdates, HTML cards, editMessageText, answerCallbackQuery). Zero network overhead when disabled, automatic power-resume wake reconnect, and desktop system proxy plus SSRF-guarded custom mirror support for Telegram.',
-        summaryZh:
-          '纯 TypeScript 实现飞书/Lark 官方 pbbp2 Protobuf 长连接（Card JSON 2.0 卡片与就地 PATCH 刷新）及 Telegram 官方长轮询（自动 deleteWebhook、注册命令菜单、HTML 卡片与回调应答）；默认关闭零后台开销，支持休眠唤醒自动重连及 Telegram 桌面系统代理（Clash/v2rayN/Surge）与受 SSRF 保护的自定义镜像地址。',
-        summaryZhHant:
-          '純 TypeScript 實作飛書/Lark 官方 pbbp2 Protobuf 長連線（Card JSON 2.0 卡片與就地 PATCH 更新）及 Telegram 官方長輪詢（自動 deleteWebhook、註冊指令選單、HTML 卡片與回呼回應）；預設關閉零背景開銷，支援休眠喚醒自動重連及 Telegram 桌面系統代理與受 SSRF 保護的自訂鏡像位址。'
-      },
-      {
-        titleEn: '6-Digit P2P Owner Pairing, OS Vault Sealing & 7 Zero-Token Commands',
-        titleZh: '6 位随机私聊配对、钥匙串隔离加密与 7 条零 Token 指令',
-        titleZhHant: '6 位隨機私訊配對、鑰匙圈隔離加密與 7 條零 Token 指令',
-        summaryEn:
-          'Single-use 6-digit CSPRNG pairing codes (/pair <code>, 5-minute TTL, global lockout after 5 failures, timingSafeEqual) bind exclusively to 1-on-1 owner DMs while silently ignoring group chats. Secrets stay sealed in the OS keyring outside employee homes and scrubbed from all shells, snapshots, and replies. Run /status, /briefing [daily|weekly], /approvals, /to <bot>, /stop [bot], /model [bot] [spec], and /help with zero LLM tokens, or chat naturally with exact opener-correlated replies.',
-        summaryZh:
-          '通过 5 分钟有效的一次性 6 位随机配对码（/pair，5 次失败全局作废、常量时间比对）绑定唯一所有者 1 对 1 私聊，群聊静默忽略；密钥存入系统钥匙串并与员工目录隔离，在 Shell、快照与错误回传中全面脱敏。支持 /status、/briefing、/approvals、/to、/stop、/model、/help 七条零 Token 指令与精确会话回执关联的自然语言指挥。',
-        summaryZhHant:
-          '透過 5 分鐘有效的一次性 6 位隨機配對碼（/pair，5 次失敗全域作廢、常數時間比對）綁定唯一擁有者 1 對 1 私訊，群組靜默忽略；金鑰存於系統鑰匙圈並與員工目錄隔離，於 Shell、快照與錯誤回傳全面去識別化。支援 /status、/briefing、/approvals、/to、/stop、/model、/help 七條零 Token 指令與精確回執關聯的自然語言指揮。'
-      },
-      {
-        titleEn: 'Real-Time Bidirectional Desktop <-> IM Dual Approvals',
-        titleZh: '治理提案与工具权限实时双向同步审批（桌面 ↔ IM）',
-        titleZhHant: '治理提案與工具權限即時雙向同步審批（桌面 ↔ IM）',
-        summaryEn:
-          'Unifies both Company Governance Proposals and Inline Agent Tool Approvals / Single-Choice Questions over one bounded short-token callback registry. Approving or rejecting from Feishu Card 2.0 or Telegram inline buttons immediately resolves the live desktop prompt and updates all mirrored IM cards in place; resolving on desktop updates IM cards in real time so stale buttons never double-execute.',
-        summaryZh:
-          '统一接管公司治理提案与 Agent 工具权限/单选提问两类审批：在飞书卡片或 Telegram 内联按钮一键批准/拒绝后，桌面端实时放行并就地刷新多端卡片为已决状态；在桌面端处理后 IM 卡片同步变为已处理，杜绝重复触发。',
-        summaryZhHant:
-          '統一接管公司治理提案與 Agent 工具權限/單選提問兩類審批：於飛書卡片或 Telegram 內嵌按鈕一鍵核准/駁回後，桌面端即時放行並就地更新多端卡片為已決狀態；於桌面端處理後 IM 卡片同步更新為已處理，杜絕重複觸發。'
-      },
-      {
-        titleEn: '5 Built-In Zero-Token Pushes, Event Action notify_im & IM Channels UI',
-        titleZh: '5 项零 Token 主动推送、notify_im 事件动作与 IM 通道工作台',
-        titleZhHant: '5 項零 Token 主動推播、notify_im 事件動作與 IM 通道工作台',
-        summaryEn:
-          'Configure Feishu and Telegram directly under Automations -> Integrations -> IM Channels (with a quick discovery card on Mobile Companion). Includes 5 per-channel zero-token push toggles (governance, inline tools, fail-fast/stall alerts, delegation summaries, scheduled digests) plus the 7th Event Engine action notify_im (zero schema migration, logical owner_dm target, subordinate-route governance guard, and zero-secret .pelago.json snapshots).',
-        summaryZh:
-          '在自动化 → 工具与集成 → IM 通道中一站式配置飞书与 Telegram（手机端协同页面附带快捷跳转入口），内置 5 项分通道零 Token 主动推送开关（治理提案、工具审批、失败/停滞告警、委派汇总、定时简报）与事件引擎第 7 类动作 notify_im（零数据库迁移、逻辑目标 owner_dm、受下级规则治理护栏保护且零密钥快照同步）。',
-        summaryZhHant:
-          '於自動化 → 工具與整合 → IM 通道一站式設定飛書與 Telegram（行動端協同頁面附帶快捷跳轉入口），內建 5 項分通道零 Token 主動推播開關（治理提案、工具審批、失敗/停滯告警、委派彙報、排程簡報）與事件引擎第 7 類動作 notify_im（零資料庫遷移、邏輯目標 owner_dm、受下屬規則治理護欄保護且零金鑰快照同步）。'
-      }
-    ]
-  },
+  PELAGO_V013_RELEASE_NOTE,
   PELAGO_V012_RELEASE_NOTE,
   PELAGO_V011_RELEASE_NOTE,
   PELAGO_V010_RELEASE_NOTE,

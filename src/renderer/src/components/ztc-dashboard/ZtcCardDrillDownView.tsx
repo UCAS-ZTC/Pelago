@@ -23,11 +23,12 @@ import { openBotAutomation } from '../bots/bot-automation-open'
 import { openBotSession } from '../bots/bot-session-open'
 import { BotItemMarkdown } from '../bots/items/BotItemMarkdown'
 import { openBotItem } from '../bots/items/bot-item-open'
+import { PelagoEvidenceSection } from '../pelago-evidence/PelagoEvidenceDrawer'
 import { ZtcCardBlocks } from './ZtcCardBlocks'
 import { executeZtcCardAction, type ZtcCardsRuntimeTarget } from './ztc-cards-client'
 
 export type ActiveDrillDown = {
-  card: Pick<ZtcCardRecord, 'cardId' | 'ownerBotId' | 'title'>
+  card: Pick<ZtcCardRecord, 'cardId' | 'ownerBotId' | 'title' | 'evidence'>
   drillDown: ZtcDrillDown
 }
 
@@ -233,6 +234,7 @@ export function ZtcCardDrillDownView({
   }
 
   const { drillDown, card } = active
+  const activeEvidence = drillDown.evidence ?? card.evidence ?? null
 
   return (
     <div ref={rootRef} className="flex min-h-0 flex-1 flex-col overflow-hidden">
@@ -264,6 +266,15 @@ export function ZtcCardDrillDownView({
         {drillDown.markdown ? <BotItemMarkdown text={drillDown.markdown} /> : null}
         {drillDown.blocks && drillDown.blocks.length > 0 ? (
           <ZtcCardBlocks blocks={drillDown.blocks} compact={mode === 'inline'} target={target} />
+        ) : null}
+        {activeEvidence ? (
+          <PelagoEvidenceSection
+            key={activeEvidence.artifactId}
+            evidence={activeEvidence}
+            hostId={hostId}
+            target={target}
+            onJumpedToEditor={mode === 'sheet' ? onBack : undefined}
+          />
         ) : null}
         {drillDown.links && drillDown.links.length > 0 ? (
           <div className="flex flex-wrap gap-1.5">

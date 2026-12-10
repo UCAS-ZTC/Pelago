@@ -32,7 +32,8 @@ function buildReadFlags(): number {
 
 export async function readDirectRegularTextFile(
   targetPath: string,
-  displayPath: string
+  displayPath: string,
+  maxBytes: number = MAX_DIRECT_READ_FILE_BYTES
 ): Promise<string> {
   const fsTarget = windowsFsPath(targetPath)
   const handle = await open(fsTarget, buildReadFlags())
@@ -41,7 +42,7 @@ export async function readDirectRegularTextFile(
     if (!stats.isFile()) {
       throw new PathSandboxError(`Path "${displayPath}" is not a regular file.`)
     }
-    const buf = await readLocalFileBounded(handle, MAX_DIRECT_READ_FILE_BYTES, stats.size)
+    const buf = await readLocalFileBounded(handle, maxBytes, stats.size)
     if (buf.includes(0)) {
       throw new Error(`File "${displayPath}" appears to be binary (${buf.byteLength} bytes).`)
     }

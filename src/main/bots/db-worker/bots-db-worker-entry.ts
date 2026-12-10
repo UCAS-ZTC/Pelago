@@ -12,6 +12,11 @@ import { callZtcEventsOp, isZtcEventsOp } from '../ztc-events/ztc-events-ops'
 import { ZtcEventsStore } from '../ztc-events/ztc-events-store'
 import { callPelagoOrgOp, isPelagoOrgOp } from '../pelago-org/pelago-org-ops'
 import { PelagoOrgStore } from '../pelago-org/pelago-org-store'
+import {
+  callPelagoArtifactsOp,
+  isPelagoArtifactsOp
+} from '../pelago-artifacts/pelago-artifacts-ops'
+import { PelagoArtifactsStore } from '../pelago-artifacts/pelago-artifacts-store'
 import type {
   BotsDbStoreName,
   BotsDbWorkerRequest,
@@ -85,13 +90,26 @@ function openOrg(path: string): OpenStore {
   }
 }
 
+function openArtifacts(path: string): OpenStore {
+  const store = PelagoArtifactsStore.open(path)
+  return {
+    call: (op, args) =>
+      isPelagoArtifactsOp(op)
+        ? { found: true, value: callPelagoArtifactsOp(store, op, args) }
+        : { found: false },
+    shrinkMemory: () => store.shrinkMemory(),
+    dispose: () => store.dispose()
+  }
+}
+
 /** Each store this worker hosts, by the name requests carry. */
 const STORES: Record<BotsDbStoreName, (path: string) => OpenStore> = {
   items: openItems,
   work: openWork,
   cards: openCards,
   events: openEvents,
-  org: openOrg
+  org: openOrg,
+  artifacts: openArtifacts
 }
 
 const opened = new Map<string, OpenStore>()

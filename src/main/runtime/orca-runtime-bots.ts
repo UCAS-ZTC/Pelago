@@ -38,6 +38,7 @@ import { botItemOfReport } from '../bots/bot-item-report-fact'
 import { botItemOwnerOfMail } from '../bots/bot-item-owner-admission'
 import { UnsettledBotSessions } from '../bots/bot-unsettled-sessions'
 import { ZtcCardsHost } from '../bots/ztc-cards/ztc-cards-host'
+import { PelagoArtifactsHost } from '../bots/pelago-artifacts/pelago-artifacts-host'
 import { createRuntimeZtcEvents } from '../bots/ztc-events/ztc-event-runtime-wiring'
 import { createRuntimePelagoOrg } from '../bots/pelago-org/pelago-org-host'
 import { emitWorkerDispatchSettledToZtcEvents } from '../bots/ztc-events/ztc-event-producers'
@@ -109,6 +110,7 @@ export abstract class OrcaRuntimeWithBots extends OrcaRuntimeWithLinearCommands 
       this.unsettledBotSessions.forget(botId)
       void this.botWork.forgetBot(botId)
       void this.botCards.removeByBot(botId)
+      void this.pelagoArtifacts.removeByBot(botId)
       this.bots.memory.removed(botId)
       void this.bots.slackIcons.forget(botId).catch(() => undefined)
     }
@@ -197,6 +199,12 @@ export abstract class OrcaRuntimeWithBots extends OrcaRuntimeWithLinearCommands 
 
   /** Hark-style live interactive cards updated by bots and displayed in the Command Center. */
   readonly botCards = new ZtcCardsHost({
+    db: this.botsDb,
+    notify: (scope) => this.botChangeNotices.changed(scope)
+  })
+
+  /** Pelago verified artifacts & source-grounding provenance store (off-main-thread DB worker). */
+  readonly pelagoArtifacts = new PelagoArtifactsHost({
     db: this.botsDb,
     notify: (scope) => this.botChangeNotices.changed(scope)
   })
@@ -328,6 +336,7 @@ export abstract class OrcaRuntimeWithBots extends OrcaRuntimeWithLinearCommands 
     this.imBridge.dispose()
     this.botChangeNotices.dispose()
     this.botCards.dispose()
+    this.pelagoArtifacts.dispose()
     this.pelagoOrg.dispose()
     await this.ztcEvents.dispose()
     this.botsDb.dispose()

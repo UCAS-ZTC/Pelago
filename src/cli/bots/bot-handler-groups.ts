@@ -104,6 +104,17 @@ export const BOT_HANDLER_GROUPS: HandlerGroup[] = [
     load: async () => (await import('./pelago-model.js')).PELAGO_MODEL_HANDLERS
   },
   {
+    name: 'pelago-artifacts',
+    keys: [
+      'bot artifact extract',
+      'bot artifact verify',
+      'bot artifact list',
+      'bot artifact show',
+      'bot artifact remove'
+    ],
+    load: async () => (await import('./pelago-artifacts.js')).PELAGO_ARTIFACT_HANDLERS
+  },
+  {
     name: 'bot-cards',
     keys: [
       'bot card list',

@@ -3,13 +3,13 @@ import { mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 import {
   ZTC_CARD_SHARED_OWNER_ID,
-  type ZtcCardBlock,
   type ZtcCardRecord
 } from '../../../shared/ztc-cards/ztc-card-types'
 import { hardenSqliteDatabaseFiles } from '../../sqlite/harden-database-files'
 import SyncDatabase from '../../sqlite/sync-database'
 import {
   ZTC_CARDS_SCHEMA,
+  applyCardPointPatch,
   cardRowToRecord,
   type ZtcCardMetaUpdates,
   type ZtcCardPatchPointInput,
@@ -37,6 +37,10 @@ export class ZtcCardsStore {
     db.pragma('journal_mode = WAL')
     db.pragma('busy_timeout = 5000')
     db.exec(ZTC_CARDS_SCHEMA)
+    const columns = db.prepare('PRAGMA table_info(bot_cards)').all()
+    if (!columns.some((col) => col.name === 'evidence_json')) {
+      db.exec('ALTER TABLE bot_cards ADD COLUMN evidence_json TEXT')
+    }
     hardenSqliteDatabaseFiles(path)
     return new ZtcCardsStore(db)
   }
@@ -129,8 +133,8 @@ export class ZtcCardsStore {
         .prepare(
           `INSERT INTO bot_cards (
              owner_bot_id, card_id, title, subtitle, status, span, tags_json, pinned, sort_order,
-             version, payload_json, actions_json, updated_by_bot_id, created_at, updated_at, expires_at
-           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+             version, payload_json, actions_json, evidence_json, updated_by_bot_id, created_at, updated_at, expires_at
+           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
            ON CONFLICT(owner_bot_id, card_id) DO UPDATE SET
              title = excluded.title,
              subtitle = excluded.subtitle,
@@ -142,6 +146,7 @@ export class ZtcCardsStore {
              version = excluded.version,
              payload_json = excluded.payload_json,
              actions_json = excluded.actions_json,
+             evidence_json = excluded.evidence_json,
              updated_by_bot_id = excluded.updated_by_bot_id,
              created_at = excluded.created_at,
              updated_at = excluded.updated_at,
@@ -160,6 +165,13 @@ export class ZtcCardsStore {
           existing ? existing.version + 1 : 1,
           JSON.stringify(input.blocks),
           JSON.stringify(input.actions ?? existing?.actions ?? []),
+          input.evidence !== undefined
+            ? input.evidence
+              ? JSON.stringify(input.evidence)
+              : null
+            : existing?.evidence
+              ? JSON.stringify(existing.evidence)
+              : null,
           input.updatedByBotId ?? null,
           existing?.createdAt ?? now,
           now,
@@ -182,56 +194,7 @@ export class ZtcCardsStore {
       if (!existing) {
         throw new Error(`Card not found: ${input.ownerBotId}/${input.cardId}`)
       }
-      const blocks = structuredClone(existing.blocks)
-      const chart = blocks.find(
-        (block): block is Extract<ZtcCardBlock, { type: 'chart' }> =>
-          block.type === 'chart' && (!input.blockId || block.id === input.blockId)
-      )
-      if (!chart) {
-        throw new Error(
-          input.blockId
-            ? `Chart block "${input.blockId}" not found on card "${input.cardId}"`
-            : `No chart block found on card "${input.cardId}"`
-        )
-      }
-      let series = chart.series.find((entry) => entry.id === input.seriesId)
-      if (!series) {
-        if (chart.series.length >= 8) {
-          throw new Error(
-            `Chart block "${chart.id ?? 'chart'}" already has the maximum of 8 series`
-          )
-        }
-        series = {
-          id: input.seriesId,
-          name: input.seriesName ?? input.seriesId,
-          ...(input.colorToken ? { colorToken: input.colorToken } : {}),
-          points: []
-        }
-        chart.series.push(series)
-      } else {
-        if (input.seriesName) {
-          series.name = input.seriesName
-        }
-        if (input.colorToken) {
-          series.colorToken = input.colorToken
-        }
-      }
-      const nextPoint = {
-        x: input.x,
-        y: input.y,
-        ...(input.label !== undefined ? { label: input.label } : {}),
-        ...(input.drillDown !== undefined ? { drillDown: input.drillDown } : {})
-      }
-      const idx = series.points.findIndex((point) => point.x === input.x)
-      if (idx !== -1) {
-        series.points[idx] = nextPoint
-      } else {
-        series.points.push(nextPoint)
-      }
-      const maxPoints = input.maxPoints ?? 300
-      if (series.points.length > maxPoints) {
-        series.points = series.points.slice(series.points.length - maxPoints)
-      }
+      const blocks = applyCardPointPatch(existing.blocks, input)
       this.db
         .prepare(
           `UPDATE bot_cards

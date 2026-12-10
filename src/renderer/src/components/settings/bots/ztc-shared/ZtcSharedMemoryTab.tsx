@@ -1,16 +1,25 @@
 // Shared Memory tab (quick-add, search & source filter, editorial fact cards, topics, undoable history).
 import React, { useEffect, useMemo, useRef, useState } from 'react'
-import { History, Plus, Search, X } from 'lucide-react'
+import { History, Plus } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useTranslate } from '@/i18n/use-translate'
-import { cn } from '@/lib/class-names'
 import { runWithFinally } from '@/lib/run-with-finally'
 import { parseBotMemoryFacts } from '../../../../../../shared/bot-memory-lines'
 import type { Bot } from '../../../../../../shared/bot-types'
 import type { BotMemoryHistoryRow } from '../../../../../../shared/bots/bot-memory-history'
+import type { ExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
+import type {
+  PelagoMemoryProvenanceRecord,
+  ZtcEvidenceRef
+} from '../../../../../../shared/ztc-bots/pelago-verified-artifact-contract'
+import { PelagoEvidenceDrawer } from '@/components/pelago-evidence/PelagoEvidenceDrawer'
 import { ZtcSharedMemoryFactList, ZtcSharedMemoryHistoryList } from './ZtcSharedMemoryFactList'
+import {
+  ZtcSharedMemoryFilterBar,
+  type SharedMemoryProvenanceFilter
+} from './ZtcSharedMemoryFilterBar'
 import {
   addZtcSharedMemory,
   forgetZtcSharedMemory,
@@ -26,6 +35,8 @@ export function ZtcSharedMemoryTab({
   memory,
   topics,
   bots = EMPTY_BOTS,
+  provenanceByFact,
+  hostId,
   target,
   offline = false,
   inputRef,
@@ -34,6 +45,8 @@ export function ZtcSharedMemoryTab({
   memory: string
   topics: readonly string[]
   bots?: readonly Bot[]
+  provenanceByFact?: Readonly<Record<string, PelagoMemoryProvenanceRecord>>
+  hostId?: ExecutionHostId
   target?: ZtcSharedRuntimeTarget
   offline?: boolean
   inputRef?: React.RefObject<HTMLInputElement | null>
@@ -43,10 +56,14 @@ export function ZtcSharedMemoryTab({
   const [draft, setDraft] = useState('')
   const [query, setQuery] = useState('')
   const [sourceFilter, setSourceFilter] = useState<string>('all')
+  const [provenanceFilter, setProvenanceFilter] = useState<SharedMemoryProvenanceFilter>('all')
+  const [activeEvidence, setActiveEvidence] = useState<{
+    title: string
+    evidence: ZtcEvidenceRef
+  } | null>(null)
   const [busyToken, setBusyToken] = useState<string | null>(null)
   const [showHistory, setShowHistory] = useState(false)
   const [historyRows, setHistoryRows] = useState<BotMemoryHistoryRow[]>([])
-  const searchInputRef = useRef<HTMLInputElement>(null)
   const mountedRef = useRef(true)
   const targetKey =
     target && target.kind === 'environment' ? `env:${target.environmentId}` : 'local'
@@ -65,6 +82,8 @@ export function ZtcSharedMemoryTab({
     setPrevTargetKey(targetKey)
     setQuery('')
     setSourceFilter('all')
+    setProvenanceFilter('all')
+    setActiveEvidence(null)
     setShowHistory(false)
     setHistoryRows([])
   }
@@ -80,10 +99,22 @@ export function ZtcSharedMemoryTab({
   )
   const activeSource =
     sourceFilter === 'all' || sources.includes(sourceFilter) ? sourceFilter : 'all'
+  const groundedFactCount = useMemo(
+    () => (provenanceByFact ? facts.filter((f) => Boolean(provenanceByFact[f.text])).length : 0),
+    [facts, provenanceByFact]
+  )
+  const activeProvenance = groundedFactCount > 0 ? provenanceFilter : 'all'
   const filteredFacts = useMemo(() => {
     const q = query.trim().toLowerCase()
     return facts.filter((fact) => {
       if (activeSource !== 'all' && fact.source !== activeSource) {
+        return false
+      }
+      const hasProv = Boolean(provenanceByFact?.[fact.text])
+      if (activeProvenance === 'grounded' && !hasProv) {
+        return false
+      }
+      if (activeProvenance === 'manual' && hasProv) {
         return false
       }
       if (!q) {
@@ -95,7 +126,7 @@ export function ZtcSharedMemoryTab({
         (fact.date?.toLowerCase().includes(q) ?? false)
       )
     })
-  }, [activeSource, facts, query])
+  }, [activeProvenance, activeSource, facts, provenanceByFact, query])
 
   const { botById, botByName } = useMemo(() => {
     const byId = new Map<string, Bot>()
@@ -290,79 +321,17 @@ export function ZtcSharedMemoryTab({
       </form>
 
       {facts.length > 0 ? (
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative flex h-7 min-w-44 flex-1 items-center rounded-md border border-border bg-card px-2.5 focus-within:ring-2 focus-within:ring-ring sm:max-w-xs">
-            <Search
-              className="pointer-events-none mr-1.5 size-3.5 shrink-0 text-muted-foreground"
-              aria-hidden
-            />
-            <input
-              ref={searchInputRef}
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === 'Escape' && query.length > 0) {
-                  event.stopPropagation()
-                  setQuery('')
-                }
-              }}
-              placeholder={t('pelago.shared.memory.searchPlaceholder', 'Search memory…')}
-              aria-label={t('pelago.shared.memory.searchAria', 'Search shared memory')}
-              className="min-w-0 flex-1 bg-transparent text-xs text-foreground placeholder:text-muted-foreground focus:outline-none"
-            />
-            {query.length > 0 ? (
-              <button
-                type="button"
-                aria-label={t('pelago.briefing.filterClearSearch', 'Clear search')}
-                onClick={() => {
-                  setQuery('')
-                  searchInputRef.current?.focus()
-                }}
-                className="ml-1 rounded p-0.5 text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-              >
-                <X className="size-3" aria-hidden />
-              </button>
-            ) : null}
-          </div>
-          {sources.length > 0 ? (
-            <div
-              role="group"
-              aria-label={t('pelago.shared.memory.sourceFilterAria', 'Filter by source')}
-              className="flex flex-wrap items-center gap-1"
-            >
-              <button
-                type="button"
-                aria-pressed={activeSource === 'all'}
-                onClick={() => setSourceFilter('all')}
-                className={cn(
-                  'rounded-full border px-2.5 py-1 text-3xs font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
-                  activeSource === 'all'
-                    ? 'border-primary/60 bg-accent text-accent-foreground'
-                    : 'border-border bg-card text-muted-foreground hover:text-foreground'
-                )}
-              >
-                {t('ztc.commandCenter.filterAll', 'All')} ({facts.length})
-              </button>
-              {sources.map((src) => (
-                <button
-                  key={src}
-                  type="button"
-                  title={src}
-                  aria-pressed={activeSource === src}
-                  onClick={() => setSourceFilter(src)}
-                  className={cn(
-                    'max-w-36 truncate rounded-full border px-2.5 py-1 text-3xs font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
-                    activeSource === src
-                      ? 'border-primary/60 bg-accent text-accent-foreground'
-                      : 'border-border bg-card text-muted-foreground hover:text-foreground'
-                  )}
-                >
-                  {src}
-                </button>
-              ))}
-            </div>
-          ) : null}
-        </div>
+        <ZtcSharedMemoryFilterBar
+          totalCount={facts.length}
+          query={query}
+          sources={sources}
+          activeSource={activeSource}
+          groundedFactCount={groundedFactCount}
+          activeProvenance={activeProvenance}
+          onQueryChange={setQuery}
+          onSourceChange={setSourceFilter}
+          onProvenanceChange={setProvenanceFilter}
+        />
       ) : null}
 
       <ZtcSharedMemoryFactList
@@ -370,12 +339,31 @@ export function ZtcSharedMemoryTab({
         facts={filteredFacts}
         botById={botById}
         botByName={botByName}
+        provenanceByFact={provenanceByFact}
         disabled={busy || offline}
+        onInspectProvenance={(factText, prov) =>
+          setActiveEvidence({
+            title: factText,
+            evidence: {
+              artifactId: prov.artifactId,
+              ...(prov.spanIds.length > 0 ? { spanIds: prov.spanIds } : {})
+            }
+          })
+        }
         onForget={(factText) => void handleForget(factText)}
         onResetFilters={() => {
           setQuery('')
           setSourceFilter('all')
+          setProvenanceFilter('all')
         }}
+      />
+
+      <PelagoEvidenceDrawer
+        evidence={activeEvidence?.evidence ?? null}
+        title={activeEvidence?.title}
+        hostId={hostId}
+        target={target}
+        onClose={() => setActiveEvidence(null)}
       />
 
       <ZtcSharedTopicEditor topics={topics} target={target} onSaved={onReload} />

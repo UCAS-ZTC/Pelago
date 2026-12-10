@@ -7,8 +7,10 @@ import type {
   AgentJournalToolCallItem
 } from '../../shared/agent-session/journal/agent-session-journal-types'
 import type { BotAgent } from '../../shared/bot-types'
+import type { PelagoVerifiedArtifact } from '../../shared/ztc-bots/pelago-verified-artifact-contract'
 import type { ReadOnlySessionMode } from '../bots/bot-look-around-policy'
 import type { ModelFabricIrPart } from '../model-fabric/model-fabric-ir-types'
+import type { ModelFabricRuntimeService } from '../model-fabric/model-fabric-runtime-service'
 import {
   buildDirectJournalIdentity,
   formatDirectQuestionAnswersText,
@@ -38,6 +40,8 @@ import { executeDirectSandboxedTool } from './pelago-direct-tool-runner'
 export type DirectToolDispatchContext = {
   sessionId: string
   agent: BotAgent
+  botId?: string
+  worktreeId?: string | null
   spawnToken?: string
   launchDirectory: string
   turnScope: AgentJournalTurnScope
@@ -50,6 +54,9 @@ export type DirectToolDispatchContext = {
   signal: AbortSignal
   secrets: readonly string[]
   baseEnv?: Readonly<Record<string, string | undefined>>
+  modelFabricService?: Pick<ModelFabricRuntimeService, 'streamIr' | 'completeIrText' | 'store'>
+  checkBudgetHardLocked?: () => Promise<string | null> | string | null
+  saveVerifiedArtifact?: (artifact: PelagoVerifiedArtifact) => Promise<PelagoVerifiedArtifact>
 }
 
 export type DirectToolDispatchOutcome =
@@ -237,10 +244,15 @@ export async function dispatchDirectToolCall(
     const executed = await executeDirectSandboxedTool(call.name, parsed.value, {
       launchDirectory: ctx.launchDirectory,
       sessionId: ctx.sessionId,
+      botId: ctx.botId,
+      worktreeId: ctx.worktreeId,
       spawnToken: ctx.spawnToken,
       signal: ctx.signal,
       baseEnv: ctx.baseEnv,
-      vaultSecrets: ctx.secrets
+      vaultSecrets: ctx.secrets,
+      modelFabricService: ctx.modelFabricService,
+      checkBudgetHardLocked: ctx.checkBudgetHardLocked,
+      saveVerifiedArtifact: ctx.saveVerifiedArtifact
     })
     if (ctx.signal.aborted) {
       emitToolRow('failed', executed.text || 'Tool call interrupted.', 'interrupted')

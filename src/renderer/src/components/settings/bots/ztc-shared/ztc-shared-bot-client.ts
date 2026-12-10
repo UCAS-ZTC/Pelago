@@ -9,6 +9,7 @@ import {
   normalizeSharedSeedLocale,
   type ZtcSharedBotSnapshot
 } from '../../../../../../shared/ztc-bots/ztc-shared-bot-contract'
+import type { PelagoMemoryProvenanceRecord } from '../../../../../../shared/ztc-bots/pelago-verified-artifact-contract'
 import type {
   ZtcSharedBotDefaults,
   ZtcSharedSkillSummary
@@ -19,6 +20,8 @@ export type ZtcSharedRuntimeTarget = Parameters<typeof callRuntimeRpc>[0]
 export type ZtcSharedHubData = ZtcSharedBotSnapshot & {
   defaults: ZtcSharedBotDefaults
   sharedSkills: ZtcSharedSkillSummary[]
+  memoryProvenance?: PelagoMemoryProvenanceRecord[]
+  memoryProvenanceByFact?: Record<string, PelagoMemoryProvenanceRecord>
 }
 
 const defaultTarget = (): ZtcSharedRuntimeTarget => ownBotHost().target

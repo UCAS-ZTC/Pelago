@@ -162,6 +162,8 @@ export const MOBILE_BOT_RPC_METHODS = [
   'bots.delegation.escalate',
   'bots.delegation.action',
   'bots.delegation.list',
+  'pelago.artifacts.get',
+  'pelago.artifacts.list',
   'bots.tools.signIn.cancel',
   'bots.tools.signIn.finish',
   'bots.tools.signIn.start',

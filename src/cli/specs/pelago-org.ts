@@ -184,8 +184,8 @@ export const PELAGO_ORG_COMMAND_SPECS: CommandSpec[] = [
     path: ['bot', 'report'],
     summary: 'Report structured completion of an assigned delegation upward to your superior',
     usage:
-      'orca bot report [--delegation <D-xxx>] --summary <deliverable> [--result-json <json>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'delegation', 'summary', 'result-json']
+      'orca bot report [--delegation <D-xxx>] --summary <deliverable> [--result-json <json>] [--artifacts <art_1,art_2>] [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'delegation', 'summary', 'result-json', 'artifacts']
   },
   {
     path: ['bot', 'escalate'],

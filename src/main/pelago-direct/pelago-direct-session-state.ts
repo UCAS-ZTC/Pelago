@@ -6,6 +6,7 @@ import type { AgentSessionRecord } from '../../shared/agent-session/lifecycle/ag
 import type { AgentSessionPromptResponse } from '../../shared/agent-session/requests/prompts/agent-session-question-answer'
 import type { Bot } from '../../shared/bot-types'
 import type { PelagoModelBudget } from '../../shared/ztc-bots/pelago-model-registry-schema'
+import type { PelagoVerifiedArtifact } from '../../shared/ztc-bots/pelago-verified-artifact-contract'
 import type { ReadOnlySessionMode } from '../bots/bot-look-around-policy'
 import { getHostModelFabricService } from '../model-fabric/model-fabric-runtime-service'
 import type { AgentSessionJournalReads } from '../native-chat/agent-session-journal/journal-reads'
@@ -46,6 +47,7 @@ export type PelagoDirectSessionDeps = {
   readRecord: () => AgentSessionRecord | null
   readBot: () => Bot | null
   resolveBotBudget?: (bot: Bot) => Promise<PelagoModelBudget | undefined>
+  saveVerifiedArtifact?: (artifact: PelagoVerifiedArtifact) => Promise<PelagoVerifiedArtifact>
   readOnlyMode: ReadOnlySessionMode | null
   standingInstructions: string | null
   initialOptions: Readonly<Record<string, string>>
@@ -206,7 +208,9 @@ export class PelagoDirectSession {
         interactionMode,
         skipIds: new Set([userItemId]),
         bot,
+        worktreeId: this.deps.readRecord()?.location.workspaceId ?? null,
         resolveBotBudget: this.deps.resolveBotBudget,
+        saveVerifiedArtifact: this.deps.saveVerifiedArtifact,
         isEnded: () => this.endedEmitted,
         controller,
         onDone: () => {

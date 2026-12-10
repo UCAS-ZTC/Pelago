@@ -3,6 +3,19 @@
     "brand": {
       "name": "Pelago"
     },
+    "promptChips": {
+      "label": "Pelago:",
+      "createCard": "Live Card",
+      "createCardPrompt": "Summarize progress into an interactive chart and metrics card via bot card upsert.",
+      "saveMemory": "Shared Memory",
+      "saveMemoryPrompt": "Save this team convention into shared memory for all teammates (via bot shared-memory add): ",
+      "returnJson": "Return JSON",
+      "returnJsonPrompt": "After finishing, output structured JSON via bot return (including status, ok, and key metrics) for downstream event rules.",
+      "groundedExtract": "Grounded Extract",
+      "groundedExtractPrompt": "Extract key facts grounded to exact source character offsets (use extract_grounded or bot artifact verify), flag any ungrounded claims, and link the artifact ID to your card or shared memory: ",
+      "teamHandoff": "Team Handoff",
+      "teamHandoffPrompt": "Check the team roster, summarize the next handoff cleanly, and @mention the best teammate."
+    },
     "commandCenter": {
       "guide": {
         "heroTitle": "Welcome to Pelago Playbooks",
@@ -1391,6 +1404,36 @@
       "switchCompanyMode": "Switch to Company Mode",
       "switchEngineeringMode": "Switch to Engineering Mode",
       "switchEngineeringTip": "Switch to Coding IDE (Company tasks keep running in background)"
+    },
+    "evidence": {
+      "badgeVerified": "Verified{{ratio}}",
+      "badgePartial": "Partial{{ratio}}",
+      "badgeUngrounded": "Ungrounded{{ratio}}",
+      "badgeUnverified": "Unverified",
+      "cardProvenance": "Source verified",
+      "cardEvidenceLinked": "Evidence",
+      "drawerTitle": "Source Provenance Inspector",
+      "sectionTitle": "Source Grounding Evidence",
+      "loading": "Loading source grounding evidence…",
+      "notFound": "Verified artifact could not be found.",
+      "filterGrounded": "Grounded",
+      "filterUngrounded": "Ungrounded",
+      "noMatchingSpans": "No spans match this filter.",
+      "notInSource": "Not found in source",
+      "prevSpan": "Previous match",
+      "nextSpan": "Next match",
+      "showExcerpt": "Excerpt",
+      "showFullDoc": "Full source",
+      "openInEditor": "Locate in editor",
+      "editorJumpFailed": "Could not locate the source file in an active workspace.",
+      "sourceStale": "Source file has changed since extraction; showing the verified snapshot.",
+      "sourceMissing": "Original file is no longer on disk; showing the verified snapshot.",
+      "snapshotTruncated": "Inline snapshot shows the first 256 KiB. Use \"Locate in editor\" for spans further down the file.",
+      "noGroundedPassage": "No grounded passage available for this selection.",
+      "inspectSource": "Inspect highlights",
+      "memoryFilterAria": "Filter by provenance",
+      "memoryGrounded": "Source verified",
+      "memoryUnverified": "Manual"
     },
     "ide": {
       "activityBarAria": "Engineering IDE navigation",

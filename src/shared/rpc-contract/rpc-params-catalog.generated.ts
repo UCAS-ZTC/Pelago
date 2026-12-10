@@ -1253,6 +1253,14 @@ import {
   PelagoModelsCatalogParams
 } from '../ztc-bots/pelago-model-routing-rpc-params'
 import {
+  PelagoArtifactExtractParams,
+  PelagoArtifactGetParams,
+  PelagoArtifactListParams,
+  PelagoArtifactMemoryLinkParams,
+  PelagoArtifactRemoveParams,
+  PelagoArtifactVerifyParams
+} from '../ztc-bots/pelago-verified-artifact-rpc-params'
+import {
   ZtcSharedEmptyParams,
   ZtcSharedGetParams,
   ZtcSharedMemoryAddParams,
@@ -2312,6 +2320,12 @@ export const RPC_PARAMS_BY_METHOD = {
   'pairing.provisionRelay': PairingProvisionRelayParamsSchema,
   'pairing.registerDeviceKey': RegisterDeviceKeyParamsSchema,
   'pairing.revokeDevice': PairingRevokeDeviceParamsSchema,
+  'pelago.artifacts.extract': PelagoArtifactExtractParams,
+  'pelago.artifacts.get': PelagoArtifactGetParams,
+  'pelago.artifacts.linkMemory': PelagoArtifactMemoryLinkParams,
+  'pelago.artifacts.list': PelagoArtifactListParams,
+  'pelago.artifacts.remove': PelagoArtifactRemoveParams,
+  'pelago.artifacts.verify': PelagoArtifactVerifyParams,
   'pelago.im.reconnect': PelagoImReconnectParams,
   'pelago.im.revokePairing': PelagoImRevokePairingParams,
   'pelago.im.startPairing': PelagoImStartPairingParams,

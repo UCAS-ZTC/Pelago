@@ -7,13 +7,17 @@ import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import type { BotMemoryFact } from '../../../../../../shared/bot-memory-lines'
 import type { Bot } from '../../../../../../shared/bot-types'
 import type { BotMemoryHistoryRow } from '../../../../../../shared/bots/bot-memory-history'
+import type { PelagoMemoryProvenanceRecord } from '../../../../../../shared/ztc-bots/pelago-verified-artifact-contract'
+import { PelagoVerificationBadge } from '@/components/pelago-evidence/PelagoEvidenceDrawer'
 
 export function ZtcSharedMemoryFactList({
   totalCount,
   facts,
   botById,
   botByName,
+  provenanceByFact,
   disabled,
+  onInspectProvenance,
   onForget,
   onResetFilters
 }: {
@@ -21,7 +25,9 @@ export function ZtcSharedMemoryFactList({
   facts: readonly BotMemoryFact[]
   botById: ReadonlyMap<string, Bot>
   botByName: ReadonlyMap<string, Bot>
+  provenanceByFact?: Readonly<Record<string, PelagoMemoryProvenanceRecord>>
   disabled: boolean
+  onInspectProvenance?: (factText: string, prov: PelagoMemoryProvenanceRecord) => void
   onForget: (factText: string) => void
   onResetFilters: () => void
 }): React.JSX.Element {
@@ -51,6 +57,7 @@ export function ZtcSharedMemoryFactList({
       {facts.map((fact) => {
         const key = fact.source?.toLowerCase()
         const matchedBot = key ? (botById.get(key) ?? botByName.get(key)) : undefined
+        const prov = provenanceByFact?.[fact.text]
         return (
           <li
             key={fact.line}
@@ -79,6 +86,14 @@ export function ZtcSharedMemoryFactList({
                   </span>
                 ) : null}
                 {fact.date ? <span className="font-mono tabular-nums">{fact.date}</span> : null}
+                {prov ? (
+                  <PelagoVerificationBadge
+                    verdict={prov.verdict}
+                    groundedCount={prov.groundedCount}
+                    totalClaims={prov.totalClaims}
+                    onClick={() => onInspectProvenance?.(fact.text, prov)}
+                  />
+                ) : null}
               </div>
             </div>
             <Button

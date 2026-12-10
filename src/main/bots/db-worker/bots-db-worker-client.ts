@@ -17,6 +17,10 @@ import { BOT_WORK_OPS, type BotWorkRemote } from '../bot-work-ops'
 import { ZTC_CARDS_OPS, type ZtcCardsRemote } from '../ztc-cards/ztc-cards-ops'
 import { ZTC_EVENTS_OPS, type ZtcEventsRemote } from '../ztc-events/ztc-events-ops'
 import { PELAGO_ORG_OPS, type PelagoOrgRemote } from '../pelago-org/pelago-org-ops'
+import {
+  PELAGO_ARTIFACTS_OPS,
+  type PelagoArtifactsRemote
+} from '../pelago-artifacts/pelago-artifacts-ops'
 import type {
   BotsDbStoreName,
   BotsDbWorkerRequest,
@@ -141,6 +145,18 @@ export class BotsDbWorkerClient {
     )
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: each op forwards its own arguments to the store method of that name.
     return remote as unknown as PelagoOrgRemote
+  }
+
+  /** The Pelago verified artifacts and shared memory provenance store in `path`. */
+  artifacts(path: string): PelagoArtifactsRemote {
+    const remote = Object.fromEntries(
+      PELAGO_ARTIFACTS_OPS.map((op) => [
+        op,
+        (...args: unknown[]) => this.call('artifacts', path, op, args)
+      ])
+    )
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: each op forwards its own arguments to the store method of that name.
+    return remote as unknown as PelagoArtifactsRemote
   }
 
   dispose(): void {

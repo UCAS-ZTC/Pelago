@@ -6,6 +6,12 @@ import type {
 import { NativeChatDiffCard } from '../diffs/NativeChatDiffCard'
 import { NativeChatTaskList } from '../tasks/NativeChatTaskList'
 import { NativeChatToolLine } from '../lines/NativeChatToolLine'
+import { useNativeChatVisualOwner } from '../../media/visuals/native-chat-visual-owner'
+import {
+  PelagoGroundedExtractToolCard,
+  parsePelagoGroundedExtractOutput
+} from '../../../pelago-evidence/PelagoGroundedExtractToolCard'
+import { resolveArtifactsTargetHostId } from '../../../pelago-evidence/pelago-artifacts-client'
 import type { NativeChatDiffReveal } from '../../../../../../shared/native-chat/tools/native-chat-turn-diffs'
 import type { NativeChatToolRunAsides } from './NativeChatToolRun'
 import { buildNativeChatToolRunRows, type NativeChatToolRunRow } from './native-chat-tool-run-rows'
@@ -34,6 +40,7 @@ export function NativeChatToolRunMemberList({
   disclosureId?: string
 }): React.JSX.Element {
   // One flat keyed row list with or without asides, so a row gaining its first never remounts a line.
+  const visualOwner = useNativeChatVisualOwner()
   const rows = useMemo(
     () =>
       buildNativeChatToolRunRows({
@@ -78,7 +85,24 @@ export function NativeChatToolRunMemberList({
               }
             />
           ))
-        case 'line':
+        case 'line': {
+          if (
+            row.block.type === 'tool-call' &&
+            row.block.name === 'extract_grounded' &&
+            row.block.state !== 'running' &&
+            !row.result?.isError
+          ) {
+            const grounded = parsePelagoGroundedExtractOutput(row.result?.output)
+            if (grounded) {
+              return (
+                <PelagoGroundedExtractToolCard
+                  payload={grounded}
+                  hostId={resolveArtifactsTargetHostId(visualOwner?.target)}
+                  target={visualOwner?.target}
+                />
+              )
+            }
+          }
           return (
             <NativeChatToolLine
               block={row.block}
@@ -88,9 +112,10 @@ export function NativeChatToolRunMemberList({
               }
             />
           )
+        }
       }
     },
-    [disclosureId, onRevealDiff, revealedDiff]
+    [disclosureId, onRevealDiff, revealedDiff, visualOwner?.target]
   )
 
   return (

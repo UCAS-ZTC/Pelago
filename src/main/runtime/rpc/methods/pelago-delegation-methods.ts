@@ -99,12 +99,73 @@ export const PELAGO_DELEGATION_METHODS = [
         'bots.delegation.report'
       )
       try {
+        let enrichedResult = params.result
+        if (params.artifactIds && params.artifactIds.length > 0) {
+          if (callerBot && params.delegationId) {
+            const targetDelegation = await context.runtime.pelagoOrg
+              .store()
+              .getDelegation(params.delegationId)
+            if (!targetDelegation) {
+              throw new InvalidArgumentError(`Delegation not found: ${params.delegationId}`)
+            }
+            if (targetDelegation.assigneeBotId !== callerBot.id) {
+              throw new InvalidArgumentError('Only the assigned bot can report on this delegation.')
+            }
+          }
+          const uniqueIds = [...new Set(params.artifactIds.map((id) => id.trim()).filter(Boolean))]
+          const summaries = await context.runtime.pelagoArtifacts.getManySummaries(uniqueIds)
+          const foundIds = new Set(summaries.map((s) => s.artifactId))
+          const missing = uniqueIds.filter((id) => !foundIds.has(id))
+          if (missing.length > 0) {
+            throw new InvalidArgumentError(
+              `Verified artifact(s) not found or expired: ${missing.join(', ')}`
+            )
+          }
+          if (callerBot) {
+            const foreign = summaries.filter((s) => s.producerBotId !== callerBot.id)
+            if (foreign.length > 0) {
+              throw new InvalidArgumentError(
+                'Bots can only attach artifacts they produced to a delegation report.'
+              )
+            }
+          }
+          const totalClaims = summaries.reduce((acc, a) => acc + a.verification.totalClaims, 0)
+          const groundedCount = summaries.reduce((acc, a) => acc + a.verification.groundedCount, 0)
+          const ungroundedCount = summaries.reduce(
+            (acc, a) => acc + a.verification.ungroundedCount,
+            0
+          )
+          const allSchemaValid = summaries.every((a) => a.verification.schemaValid)
+          const groundingRate =
+            totalClaims > 0 ? Number((groundedCount / totalClaims).toFixed(4)) : 0
+          const verdict =
+            totalClaims === 0
+              ? 'unverified'
+              : ungroundedCount === 0 && allSchemaValid
+                ? 'verified'
+                : groundedCount > 0
+                  ? 'partial'
+                  : 'ungrounded'
+          enrichedResult = {
+            ...params.result,
+            artifactIds: uniqueIds,
+            verification: {
+              artifactCount: summaries.length,
+              totalClaims,
+              groundedCount,
+              ungroundedCount,
+              groundingRate,
+              schemaValid: allSchemaValid,
+              verdict
+            }
+          }
+        }
         const delegation = await context.runtime.pelagoOrg.supervisor.report({
           callerBot,
           callerSessionId: verifiedSessionId,
           delegationId: params.delegationId,
           summary: params.summary,
-          result: params.result
+          result: enrichedResult
         })
         return { delegation }
       } catch (error) {

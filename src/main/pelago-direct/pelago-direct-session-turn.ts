@@ -8,6 +8,7 @@ import type { AgentSessionRecord } from '../../shared/agent-session/lifecycle/ag
 import type { AgentSessionProviderHandleLink } from '../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
 import type { Bot } from '../../shared/bot-types'
 import type { PelagoModelBudget } from '../../shared/ztc-bots/pelago-model-registry-schema'
+import type { PelagoVerifiedArtifact } from '../../shared/ztc-bots/pelago-verified-artifact-contract'
 import type { ReadOnlySessionMode } from '../bots/bot-look-around-policy'
 import { evaluateBotBudgetStatus } from '../bots/pelago-model-routing/pelago-model-budget'
 import { getHostModelLedgerStore } from '../bots/pelago-model-routing/pelago-model-ledger-store'
@@ -27,7 +28,7 @@ import { runPelagoDirectTurnLoop } from './pelago-direct-turn-loop'
 const BASE_SYSTEM_PROMPT =
   'You are Pelago Direct, a built-in coding assistant running in-process over Model Fabric. ' +
   'All file and shell tools are strictly confined to the current workspace directory. ' +
-  'Prefer read_file, list_files, grep, edit_file, and write_file over shell commands when possible. ' +
+  'Prefer read_file, list_files, grep, edit_file, write_file, and extract_grounded (for source-verified facts with character offsets) over shell commands when possible. ' +
   'Never invent file contents or command outputs; inspect files before editing and give concise, accurate answers.'
 
 export function buildDirectProviderHandleLink(
@@ -102,7 +103,9 @@ export type RunPelagoDirectSessionTurnParams = {
   interactionMode: PelagoDirectInteractionMode
   skipIds: ReadonlySet<string>
   bot: Bot | null
+  worktreeId?: string | null
   resolveBotBudget?: (bot: Bot) => Promise<PelagoModelBudget | undefined>
+  saveVerifiedArtifact?: (artifact: PelagoVerifiedArtifact) => Promise<PelagoVerifiedArtifact>
   isEnded: () => boolean
   controller: AbortController
   onDone: () => void
@@ -189,6 +192,7 @@ export async function executePelagoDirectSessionTurn(
       sessionId: args.sessionId,
       agent: 'pelago-direct',
       ...(args.bot ? { botId: args.bot.id } : {}),
+      worktreeId: args.worktreeId ?? null,
       fence: args.fence,
       spawnToken: args.spawnToken,
       launchDirectory: args.launchDirectory,
@@ -207,7 +211,8 @@ export async function executePelagoDirectSessionTurn(
       modelFabricService: getHostModelFabricService(),
       signal: args.controller.signal,
       vaultSecrets,
-      ...(checkBudgetHardLocked ? { checkBudgetHardLocked } : {})
+      ...(checkBudgetHardLocked ? { checkBudgetHardLocked } : {}),
+      ...(args.saveVerifiedArtifact ? { saveVerifiedArtifact: args.saveVerifiedArtifact } : {})
     })
     outcome = res.outcome
     errorMessage = res.errorMessage

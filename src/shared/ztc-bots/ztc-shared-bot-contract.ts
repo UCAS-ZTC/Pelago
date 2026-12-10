@@ -3,6 +3,7 @@ import * as z from 'zod'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
 import { OptionalString } from '../rpc-contract/rpc-param-primitives'
 import { pelagoBotCallerFields } from './pelago-governance-contract'
+import { ZtcEvidenceRefSchema } from './pelago-verified-artifact-rpc-params'
 
 /** Underscore-prefixed directory under ~/.orca/bots/, guaranteed never to collide with BotSchema.folder. */
 export const ZTC_SHARED_FOLDER_NAME = '_shared'
@@ -171,6 +172,7 @@ export const ZtcSharedMemoryAddParams = lazyZodSchema(() =>
   z.strictObject({
     text: z.string().trim().min(1, 'Missing memory text').max(2_000),
     botId: OptionalString,
+    evidence: ZtcEvidenceRefSchema.optional(),
     ...pelagoBotCallerFields()
   })
 )

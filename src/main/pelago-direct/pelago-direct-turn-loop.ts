@@ -1,6 +1,7 @@
 // Multi-iteration streaming IR agent loop for Pelago Direct (`streamIr` + live text + sandboxed tools).
 import type { AgentJournalTurnScope } from '../../shared/agent-session/journal/agent-session-journal-turn-scope'
 import type { BotAgent } from '../../shared/bot-types'
+import type { PelagoVerifiedArtifact } from '../../shared/ztc-bots/pelago-verified-artifact-contract'
 import type { ModelFabricSelectionRef } from '../../shared/model-fabric/model-fabric-identifiers'
 import type { ReadOnlySessionMode } from '../bots/bot-look-around-policy'
 import type { ModelFabricInProcessStreamResult } from '../model-fabric/model-fabric-inprocess-dispatch'
@@ -33,6 +34,7 @@ export type PelagoDirectTurnParams = {
   sessionId: string
   agent: BotAgent
   botId?: string
+  worktreeId?: string | null
   fence?: number
   spawnToken?: string
   launchDirectory: string
@@ -48,12 +50,14 @@ export type PelagoDirectTurnParams = {
   alwaysAllowed: Set<string>
   prompts: PelagoDirectPromptRegistry
   sink: PelagoDirectEventSink
-  modelFabricService: Pick<ModelFabricRuntimeService, 'streamIr'>
+  modelFabricService: Pick<ModelFabricRuntimeService, 'streamIr'> &
+    Partial<Pick<ModelFabricRuntimeService, 'completeIrText' | 'store'>>
   signal: AbortSignal
   maxIterations?: number
   vaultSecrets?: readonly string[]
   baseEnv?: Readonly<Record<string, string | undefined>>
   checkBudgetHardLocked?: () => Promise<string | null> | string | null
+  saveVerifiedArtifact?: (artifact: PelagoVerifiedArtifact) => Promise<PelagoVerifiedArtifact>
 }
 
 export type PelagoDirectTurnResult = {
@@ -264,6 +268,8 @@ export async function runPelagoDirectTurnLoop(
       const dispatched = await dispatchDirectToolCall(call, {
         sessionId: params.sessionId,
         agent: params.agent,
+        botId: params.botId,
+        worktreeId: params.worktreeId,
         spawnToken: params.spawnToken,
         launchDirectory: params.launchDirectory,
         turnScope: params.turnScope,
@@ -275,7 +281,17 @@ export async function runPelagoDirectTurnLoop(
         sink: params.sink,
         signal: params.signal,
         secrets,
-        baseEnv: params.baseEnv
+        baseEnv: params.baseEnv,
+        modelFabricService:
+          params.modelFabricService.completeIrText && params.modelFabricService.store
+            ? {
+                streamIr: params.modelFabricService.streamIr,
+                completeIrText: params.modelFabricService.completeIrText,
+                store: params.modelFabricService.store
+              }
+            : undefined,
+        checkBudgetHardLocked: params.checkBudgetHardLocked,
+        saveVerifiedArtifact: params.saveVerifiedArtifact
       })
       if (dispatched.kind === 'interrupted') {
         return { outcome: 'interrupted', iterations: iteration, executedModel, usage: totalUsage }

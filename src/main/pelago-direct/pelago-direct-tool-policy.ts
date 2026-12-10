@@ -14,7 +14,8 @@ import {
   type PelagoDirectPermissionMode
 } from './pelago-direct-tool-definitions'
 
-const READ_ONLY_TOOLS = new Set(['read_file', 'list_files', 'grep'])
+const STRICT_READ_ONLY_TOOLS = new Set(['read_file', 'list_files', 'grep'])
+const READ_ONLY_TOOLS = new Set(['read_file', 'list_files', 'grep', 'extract_grounded'])
 const EDIT_TOOLS = new Set(['write_file', 'edit_file'])
 
 export type DirectToolPolicyVerdict =
@@ -40,7 +41,9 @@ export function toolsForDirectMode(
     return []
   }
   if (readOnlyMode === 'look-around') {
-    return PELAGO_DIRECT_TOOLS.filter((t) => READ_ONLY_TOOLS.has(t.name) || t.name === 'run_shell')
+    return PELAGO_DIRECT_TOOLS.filter(
+      (t) => STRICT_READ_ONLY_TOOLS.has(t.name) || t.name === 'run_shell'
+    )
   }
   if (interactionMode === 'plan') {
     return PELAGO_DIRECT_TOOLS.filter(
@@ -79,7 +82,7 @@ export function classifyDirectToolPolicy(
     return { decision: 'deny', reason: REPLY_ONLY_REFUSAL }
   }
   if (ctx.readOnlyMode === 'look-around') {
-    if (READ_ONLY_TOOLS.has(toolName)) {
+    if (STRICT_READ_ONLY_TOOLS.has(toolName)) {
       return { decision: 'allow' }
     }
     if (toolName === 'run_shell') {

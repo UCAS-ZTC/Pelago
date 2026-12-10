@@ -2,11 +2,22 @@
 import { readFileSync } from 'node:fs'
 import type { ZtcSharedBotSnapshot } from '../../shared/ztc-bots/ztc-shared-bot-contract'
 import { getOptionalStringFlag } from '../arguments/flags'
-import { callerChat } from '../automations/automation-caller-chat'
 import type { CommandHandler } from '../dispatch/dispatch'
 import { printResult } from '../output/command-result-output'
 import { RuntimeClientError } from '../runtime/connection/types'
 import { callBots, findBot } from './bot'
+import { pelagoCliBotCaller } from './pelago-governance'
+
+function readTextFileFlag(path: string): string {
+  try {
+    return readFileSync(path, 'utf8')
+  } catch (error) {
+    throw new RuntimeClientError(
+      'invalid_argument',
+      `Could not read --text-file "${path}": ${error instanceof Error ? error.message : String(error)}`
+    )
+  }
+}
 
 export const ZTC_BOT_SHARED_MEMORY_HANDLERS: Record<string, CommandHandler> = {
   'bot shared-memory list': async ({ client, json }) => {
@@ -21,20 +32,42 @@ export const ZTC_BOT_SHARED_MEMORY_HANDLERS: Record<string, CommandHandler> = {
   },
   'bot shared-memory add': async ({ flags, client, json }) => {
     const textFile = getOptionalStringFlag(flags, 'text-file')
-    const text = textFile
-      ? readFileSync(textFile, 'utf8').trim()
-      : getOptionalStringFlag(flags, 'text')?.trim()
+    const inlineText = getOptionalStringFlag(flags, 'text')
+    if (textFile && inlineText !== undefined) {
+      throw new RuntimeClientError(
+        'invalid_argument',
+        'Pass either --text or --text-file, not both.'
+      )
+    }
+    const text = textFile ? readTextFileFlag(textFile).trim() : inlineText?.trim()
     if (!text) {
       throw new RuntimeClientError('invalid_argument', 'Missing --text or --text-file')
     }
     const selector = getOptionalStringFlag(flags, 'bot')
     const botId = selector ? (await findBot(client, selector)).id : undefined
+    const artifactId = getOptionalStringFlag(flags, 'artifact')?.trim()
+    const spansRaw = getOptionalStringFlag(flags, 'spans')?.trim()
+    if (spansRaw && !artifactId) {
+      throw new RuntimeClientError('invalid_argument', '--spans requires --artifact <artifact-id>.')
+    }
+    const spanIds = spansRaw
+      ? spansRaw
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean)
+      : undefined
+    if (spansRaw && (!spanIds || spanIds.length === 0)) {
+      throw new RuntimeClientError('invalid_argument', '--spans must list at least one span ID.')
+    }
     const result = await callBots<{ alreadyInMemory: boolean; line: string }>(
       client,
       'bots.shared.memory.add',
       {
-        ...callerChat(),
+        ...pelagoCliBotCaller(),
         ...(botId ? { botId } : {}),
+        ...(artifactId
+          ? { evidence: { artifactId, ...(spanIds?.length ? { spanIds } : {}) } }
+          : {}),
         text
       }
     )
@@ -50,7 +83,7 @@ export const ZTC_BOT_SHARED_MEMORY_HANDLERS: Record<string, CommandHandler> = {
     const selector = getOptionalStringFlag(flags, 'bot')
     const botId = selector ? (await findBot(client, selector)).id : undefined
     const result = await callBots<{ forgot: boolean }>(client, 'bots.shared.memory.forget', {
-      ...callerChat(),
+      ...pelagoCliBotCaller(),
       ...(botId ? { botId } : {}),
       fact
     })
@@ -96,11 +129,19 @@ export const ZTC_BOT_SHARED_MEMORY_HANDLERS: Record<string, CommandHandler> = {
       throw new RuntimeClientError('invalid_argument', 'Missing <name>')
     }
     const textFile = getOptionalStringFlag(flags, 'text-file')
-    const content = textFile ? readFileSync(textFile, 'utf8') : getOptionalStringFlag(flags, 'text')
+    const inlineText = getOptionalStringFlag(flags, 'text')
+    if (textFile && inlineText !== undefined) {
+      throw new RuntimeClientError(
+        'invalid_argument',
+        'Pass either --text or --text-file, not both.'
+      )
+    }
+    const content = textFile ? readTextFileFlag(textFile) : inlineText
     if (content === undefined) {
       throw new RuntimeClientError('invalid_argument', 'Missing --text or --text-file')
     }
     const result = await callBots<{ saved: string }>(client, 'bots.shared.topic.write', {
+      ...pelagoCliBotCaller(),
       name,
       content
     })

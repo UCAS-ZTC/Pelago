@@ -19,6 +19,9 @@ import {
   resolveSandboxedReadPath,
   resolveSandboxedWritePath
 } from './pelago-direct-path-sandbox'
+import type { PelagoVerifiedArtifact } from '../../shared/ztc-bots/pelago-verified-artifact-contract'
+import type { ModelFabricRuntimeService } from '../model-fabric/model-fabric-runtime-service'
+import { execDirectExtractGrounded } from './pelago-direct-extract-tool'
 import { execDirectGrep, execDirectListFiles } from './pelago-direct-search-tools'
 import { runDirectSandboxedShell } from './pelago-direct-shell-runner'
 import type { PelagoDirectToolName } from './pelago-direct-tool-definitions'
@@ -34,10 +37,15 @@ export type DirectToolExecutionOutput = {
 export type DirectToolRunContext = {
   launchDirectory: string
   sessionId: string
+  botId?: string
+  worktreeId?: string | null
   spawnToken?: string
   signal?: AbortSignal
   baseEnv?: Readonly<Record<string, string | undefined>>
   vaultSecrets?: readonly string[]
+  modelFabricService?: Pick<ModelFabricRuntimeService, 'streamIr' | 'completeIrText' | 'store'>
+  checkBudgetHardLocked?: () => Promise<string | null> | string | null
+  saveVerifiedArtifact?: (artifact: PelagoVerifiedArtifact) => Promise<PelagoVerifiedArtifact>
 }
 
 function requiredString(args: Record<string, unknown>, key: string): string {
@@ -249,6 +257,8 @@ export async function executeDirectSandboxedTool(
         return scrubOut(await execEditFile(args, ctx))
       case 'delete_file':
         return scrubOut(await execDeleteFile(args, ctx))
+      case 'extract_grounded':
+        return scrubOut(await execDirectExtractGrounded(args, ctx))
       case 'run_shell': {
         const res = await runDirectSandboxedShell({
           launchDirectory: ctx.launchDirectory,

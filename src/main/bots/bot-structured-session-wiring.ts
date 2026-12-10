@@ -46,6 +46,7 @@ import {
 } from '../native-chat/native-chat-skill-roots'
 import type { Repo } from '../../shared/repository/repo-types'
 import type { PelagoDepartmentRecord } from '../../shared/ztc-bots/pelago-department-schema'
+import type { PelagoVerifiedArtifact } from '../../shared/ztc-bots/pelago-verified-artifact-contract'
 import type { AgentSessionRecord } from '../../shared/agent-session/lifecycle/agent-session-record'
 
 /** The agents that reload a watched skills folder mid-chat (checked on Claude 2.1.319, Codex 0.163). */
@@ -84,6 +85,8 @@ export function botStructuredSessionWiring(deps: {
   scrubToolSecrets?: (bot: Bot) => Promise<void>
   /** Pelago company departments for effective reporting line & department charter/memory injection. */
   listDepartments?: () => Promise<readonly PelagoDepartmentRecord[]>
+  /** Persists a VerifiedArtifact produced inside Pelago Direct turns. */
+  saveVerifiedArtifact?: (artifact: PelagoVerifiedArtifact) => Promise<PelagoVerifiedArtifact>
 }): Required<
   Pick<
     StructuredAgentSessionRuntimeDeps,
@@ -103,7 +106,8 @@ export function botStructuredSessionWiring(deps: {
     | 'quietTurnEnd'
     | 'isBotHome'
   >
-> {
+> &
+  Pick<StructuredAgentSessionRuntimeDeps, 'saveVerifiedArtifact'> {
   const lookup = createBotLookupIndex(() => deps.store().getBots?.() ?? [])
   const botById = (botId: string): Bot | undefined => lookup.byId(botId)
   /** Only a new bot's Chat runs first run; its automations and threads run in the same home without. */
@@ -225,7 +229,8 @@ export function botStructuredSessionWiring(deps: {
     ...createBotModelFabricSessionWiring({
       botById,
       botOfRecord,
-      listDepartments: deps.listDepartments
+      listDepartments: deps.listDepartments,
+      saveVerifiedArtifact: deps.saveVerifiedArtifact
     }),
     // Every session: a bot's own tools in its home, and the host's MCP servers where they're on.
     resolveSessionToolServers: async (record, launchDirectory, relays, spawnToken) => {
