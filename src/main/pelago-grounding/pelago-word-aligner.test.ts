@@ -196,7 +196,7 @@ describe('pelago-word-aligner & grounding engine', () => {
     expect(bigChunks.at(-1)?.text).toContain('FINAL_TAIL_MARKER_999')
 
     // Secret scrubbing covers structuredData, span attributes, and title while preserving line numbers.
-    const secret = 'sk-pelago-super-secret-value-123456'
+    const secret = 'sk-test-pelago-dummy-secret-123456'
     const verified = verifyClaimsDeterministically({
       title: `Audit ${secret}`,
       producerKind: 'bot_cli',
