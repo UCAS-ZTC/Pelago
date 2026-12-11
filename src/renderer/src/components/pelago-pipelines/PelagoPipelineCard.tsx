@@ -1,0 +1,233 @@
+// Visual flow-pill library card for a single Pelago SOP Pipeline (reuses ZtcEventRuleFlowCard ergonomics).
+import { useState } from 'react'
+import {
+  ArrowRight,
+  Copy,
+  GitFork,
+  Pencil,
+  Play,
+  RefreshCw,
+  ShieldCheck,
+  Terminal,
+  Trash2
+} from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Switch } from '@/components/ui/switch'
+import { useTranslate } from '@/i18n/use-translate'
+import { cn } from '@/lib/class-names'
+import type { Bot } from '../../../../shared/bot-types'
+import { pipelineContainsShellGate } from '../../../../shared/ztc-bots/pelago-pipeline-ast-checks'
+import type {
+  PelagoPipelineDefinition,
+  PelagoPipelineNode,
+  PelagoPipelineRun
+} from '../../../../shared/ztc-bots/pelago-pipeline-contract'
+import { pelagoTaskStateBadgeVariant, pelagoTaskStateLabel } from './pelago-pipeline-status-styles'
+
+type FlowPill = {
+  id: string
+  label: string
+  kind: PelagoPipelineNode['kind']
+}
+
+function summarizeFlowPills(node: PelagoPipelineNode): FlowPill[] {
+  if (node.kind === 'sequence') {
+    return node.steps.flatMap((child) => summarizeFlowPills(child))
+  }
+  if (node.kind === 'parallel') {
+    return [{ id: node.id, label: `${node.title} (${node.branches.length}x)`, kind: 'parallel' }]
+  }
+  if (node.kind === 'loop') {
+    return [{ id: node.id, label: `${node.title} ↻${node.maxIterations}`, kind: 'loop' }]
+  }
+  return [{ id: node.id, label: node.title, kind: node.kind }]
+}
+
+export function PelagoPipelineCard({
+  pipeline,
+  lastRun,
+  bots,
+  offline,
+  runningBusy,
+  onRun,
+  onToggle,
+  onEdit,
+  onDuplicate,
+  onDelete,
+  onInspectRun
+}: {
+  pipeline: PelagoPipelineDefinition
+  lastRun: PelagoPipelineRun | null
+  bots: readonly Bot[]
+  offline: boolean
+  runningBusy: boolean
+  onRun: () => void
+  onToggle: (enabled: boolean) => void
+  onEdit: () => void
+  onDuplicate: () => void
+  onDelete: () => void
+  onInspectRun: (runId: string) => void
+}): React.JSX.Element {
+  const t = useTranslate()
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  const pills = summarizeFlowPills(pipeline.rootNode).slice(0, 6)
+  const hasShell = pipelineContainsShellGate(pipeline.rootNode)
+  const disabled = offline || runningBusy
+
+  const botHint = bots.length > 0 ? null : t('pelago.pipelines.noBotsHint', 'No employees yet')
+
+  return (
+    <article
+      className={cn(
+        'flex flex-col gap-2.5 rounded-xl border bg-card p-3.5 shadow-xs transition-colors',
+        !pipeline.enabled && 'opacity-70'
+      )}
+    >
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <h3 className="truncate text-sm font-semibold text-foreground">{pipeline.name}</h3>
+            <Badge variant="outline">
+              <span className="font-mono tabular-nums">v{pipeline.version}</span>
+            </Badge>
+            {hasShell ? (
+              <Badge variant="warning">
+                <span className="inline-flex items-center gap-1">
+                  <Terminal className="size-2.5" aria-hidden />
+                  {t('pelago.pipelines.shellGateBadge', 'Shell Gate')}
+                </span>
+              </Badge>
+            ) : null}
+          </div>
+          {pipeline.description ? (
+            <p className="mt-0.5 line-clamp-2 text-2xs text-muted-foreground">
+              {pipeline.description}
+            </p>
+          ) : null}
+        </div>
+        <div className="flex shrink-0 items-center gap-1.5">
+          <Button
+            size="xs"
+            disabled={disabled}
+            onClick={onRun}
+            aria-label={t('pelago.pipelines.runNow', 'Run')}
+          >
+            <Play className="size-3" aria-hidden />
+            {t('pelago.pipelines.runNow', 'Run')}
+          </Button>
+          <Switch
+            checked={pipeline.enabled}
+            disabled={disabled}
+            onCheckedChange={onToggle}
+            aria-label={t('pelago.pipelines.toggleEnabled', 'Toggle pipeline enabled')}
+          />
+        </div>
+      </div>
+
+      {/* Horizontal flow-pill chain preview */}
+      <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-border/70 bg-muted/20 px-2.5 py-2">
+        {pills.map((pill, idx) => (
+          <span key={pill.id} className="inline-flex items-center gap-1.5">
+            {idx > 0 ? <ArrowRight className="size-3 text-muted-foreground" aria-hidden /> : null}
+            <span
+              className={cn(
+                'inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-3xs font-medium',
+                pill.kind === 'gate_step'
+                  ? 'border-dashed border-primary/50 bg-primary/5 text-primary'
+                  : pill.kind === 'loop'
+                    ? 'border-[var(--status-warning-border)] bg-[var(--status-warning-background)] text-foreground'
+                    : pill.kind === 'parallel'
+                      ? 'border-border bg-secondary/70 text-foreground'
+                      : 'border-border/80 bg-background text-foreground'
+              )}
+            >
+              {pill.kind === 'gate_step' ? <ShieldCheck className="size-2.5" aria-hidden /> : null}
+              {pill.kind === 'loop' ? <RefreshCw className="size-2.5" aria-hidden /> : null}
+              {pill.kind === 'parallel' ? <GitFork className="size-2.5" aria-hidden /> : null}
+              <span className="max-w-40 truncate">{pill.label}</span>
+            </span>
+          </span>
+        ))}
+      </div>
+
+      {/* Footer metadata & actions */}
+      <div className="flex flex-wrap items-center justify-between gap-2 text-3xs text-muted-foreground">
+        <div className="flex flex-wrap items-center gap-2">
+          {lastRun ? (
+            <button
+              type="button"
+              onClick={() => onInspectRun(lastRun.runId)}
+              className="inline-flex items-center gap-1.5 rounded-md hover:text-foreground"
+            >
+              <Badge variant={pelagoTaskStateBadgeVariant(lastRun.status)}>
+                <span>{pelagoTaskStateLabel(t, lastRun.status)}</span>
+              </Badge>
+              <span className="font-mono tabular-nums">${lastRun.totalCostUsd.toFixed(4)}</span>
+            </button>
+          ) : (
+            <span>{botHint ?? t('pelago.pipelines.neverRun', 'No runs yet')}</span>
+          )}
+          {pipeline.maxTotalCostUsd !== null ? (
+            <span className="tabular-nums">
+              {t('pelago.pipelines.costCapLabel', 'Cap ${{usd}}', {
+                usd: pipeline.maxTotalCostUsd.toFixed(2)
+              })}
+            </span>
+          ) : null}
+        </div>
+        <div className="flex items-center gap-1">
+          <Button
+            size="icon-xs"
+            variant="ghost"
+            disabled={disabled}
+            onClick={onEdit}
+            title={t('pelago.pipelines.edit', 'Edit')}
+            aria-label={t('pelago.pipelines.edit', 'Edit')}
+          >
+            <Pencil className="size-3" aria-hidden />
+          </Button>
+          <Button
+            size="icon-xs"
+            variant="ghost"
+            disabled={disabled}
+            onClick={onDuplicate}
+            title={t('pelago.pipelines.duplicate', 'Duplicate')}
+            aria-label={t('pelago.pipelines.duplicate', 'Duplicate')}
+          >
+            <Copy className="size-3" aria-hidden />
+          </Button>
+          {confirmDelete ? (
+            <div className="flex items-center gap-1">
+              <Button
+                size="xs"
+                variant="destructive"
+                disabled={disabled}
+                onClick={() => {
+                  setConfirmDelete(false)
+                  onDelete()
+                }}
+              >
+                {t('pelago.pipelines.confirm', 'Confirm')}
+              </Button>
+              <Button size="xs" variant="ghost" onClick={() => setConfirmDelete(false)}>
+                {t('pelago.common.cancel', 'Cancel')}
+              </Button>
+            </div>
+          ) : (
+            <Button
+              size="icon-xs"
+              variant="ghost"
+              disabled={disabled}
+              onClick={() => setConfirmDelete(true)}
+              title={t('pelago.common.delete', 'Delete')}
+              aria-label={t('pelago.common.delete', 'Delete')}
+            >
+              <Trash2 className="size-3" aria-hidden />
+            </Button>
+          )}
+        </div>
+      </div>
+    </article>
+  )
+}

@@ -61,6 +61,7 @@ export function viewHasPelagoSubNav(
   if (activeView === 'ztc-dashboard') {
     return (
       ztcSection === 'shared' ||
+      ztcSection === 'pipelines' ||
       ztcSection === 'events' ||
       ztcSection === 'integrations' ||
       ztcSection === 'guide'
@@ -122,7 +123,7 @@ export function computePelagoTopBarBudget({
           : 0
   const rightBudget =
     (showFullSearch ? 132 : 36) + extraRightReserve + sharedBrainReserve + railActionsReserve
-  const inlineSubNavMinWidth = (isSharedBrain ? 610 : 530) + railStartReserve + rightBudget
+  const inlineSubNavMinWidth = (isSharedBrain ? 610 : 620) + railStartReserve + rightBudget
   const hasSubNav = viewHasPelagoSubNav(activeView, ztcSection)
   const showInlineSubNav =
     hasSubNav && headerInnerWidth !== null && headerInnerWidth >= inlineSubNavMinWidth

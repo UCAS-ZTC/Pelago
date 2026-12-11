@@ -134,6 +134,21 @@ export class ImBridgeRuntimeService {
       stopBotSession: (bot) => cancelImBotActiveTurn(bot),
       switchBotModel: (bot, spec) => switchImBotModel(this.runtime(), bot, spec),
       repushPendingApprovals: (ch) => this.approvalSync.repushPendingForChannel(ch),
+      pipelines: {
+        listPipelines: () => this.runtime().pelagoPipelines.listDefinitions(false),
+        listRuns: (limit) => this.runtime().pelagoPipelines.listRuns({ limit: limit ?? 5 }),
+        getRun: (runId) => this.runtime().pelagoPipelines.getRun(runId),
+        startRun: (pipelineId) =>
+          this.runtime().pelagoPipelines.engine.startRun({
+            pipelineId,
+            triggerKind: 'im',
+            provenance: 'owner',
+            actsForOwner: true
+          }),
+        pauseRun: (runId) => this.runtime().pelagoPipelines.engine.pauseRun(runId, false),
+        resumeRun: (runId, note) => this.runtime().pelagoPipelines.engine.resumeRun(runId, note),
+        cancelRun: (runId) => this.runtime().pelagoPipelines.engine.cancelRun(runId, 'Canceled via IM')
+      },
       getTelegramBotUsername: () =>
         this.transports.getMetrics('telegram').botIdentity?.replace(/^@/, ''),
       collectSecrets

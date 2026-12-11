@@ -1,0 +1,144 @@
+// Native grounded extraction step path producing host-stamped VerifiedArtifacts inside SOP Pipelines.
+import type { Bot } from '../../../shared/bot-types'
+import {
+  clampTier,
+  type EffectivePelagoModelPolicy
+} from '../../../shared/ztc-bots/pelago-model-policy-resolution'
+import type { PelagoRoutableTier } from '../../../shared/ztc-bots/pelago-model-registry-schema'
+import type {
+  PelagoPipelineAgentStepNode,
+  PelagoPipelineRun
+} from '../../../shared/ztc-bots/pelago-pipeline-contract'
+import type { PelagoVerifiedArtifact } from '../../../shared/ztc-bots/pelago-verified-artifact-contract'
+import {
+  renderSafeJsonTemplate,
+  renderSafePromptFromContext
+} from '../../../shared/ztc-events/ztc-json-path-evaluator'
+import { getHostModelFabricService } from '../../model-fabric/model-fabric-runtime-service'
+import { extractGroundedWithModelFabric } from '../../pelago-grounding/pelago-grounded-extractor'
+import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
+import { resolveArtifactSourceInput } from '../pelago-artifacts/pelago-artifact-source-reader'
+import {
+  computeUsageEventCost,
+  isBotBudgetHardLocked
+} from '../pelago-model-routing/pelago-model-budget'
+import type { StepDriverOutcome } from './pelago-pipeline-step-driver'
+
+export async function tryExecuteGroundedExtractStep(args: {
+  runtime: OrcaRuntimeService
+  run: PelagoPipelineRun
+  node: PelagoPipelineAgentStepNode
+  bot: Bot
+  stepExecId: string
+  evalRoot: Record<string, unknown>
+  prompt: string
+  policy: EffectivePelagoModelPolicy
+  effectiveTier?: PelagoRoutableTier
+  effectiveModelSpec?: string
+  vaultSecrets: readonly string[]
+  signal: AbortSignal
+}): Promise<StepDriverOutcome | null> {
+  const { runtime, run, node, bot, stepExecId, evalRoot, policy } = args
+  if (node.outputMode !== 'verified_artifact' || !node.extractConfig) {
+    return null
+  }
+  const cfg = node.extractConfig
+  const filePath = cfg.filePathTemplate
+    ? renderSafeJsonTemplate(cfg.filePathTemplate, evalRoot).trim() || undefined
+    : undefined
+  const text = cfg.textTemplate
+    ? renderSafeJsonTemplate(cfg.textTemplate, evalRoot).trim() || undefined
+    : undefined
+  if (!filePath && !text) {
+    throw new Error(
+      `Grounded extraction step "${node.title}" resolved neither source filePath nor source text.`
+    )
+  }
+  const hasTemplatedFilePath = Boolean(cfg.filePathTemplate?.includes('{{'))
+  const source = await resolveArtifactSourceInput({
+    runtime,
+    filePath,
+    text,
+    sourceLabel: filePath ?? node.title,
+    worktreeId: run.worktreeId ?? undefined,
+    isAgentCaller: !run.actsForOwner || run.initiatedByBotId !== null || hasTemplatedFilePath,
+    callerBotId: bot.id,
+    callerBotFolder: bot.folder
+  })
+  const svc = getHostModelFabricService()
+  svc.setBotResolver((id) => runtime.bots.list().find((b) => b.id === id))
+  const policyCeiling = run.actsForOwner
+    ? policy.maxTier
+    : clampTier(policy.externalMaxTier, policy.maxTier)
+  const clampedTier = clampTier(args.effectiveTier ?? policyCeiling, policyCeiling)
+  const allowedTiers: PelagoRoutableTier[] =
+    clampedTier === 'economy'
+      ? ['economy']
+      : clampedTier === 'balanced'
+        ? ['economy', 'balanced']
+        : ['economy', 'balanced', 'frontier']
+  const instructions = cfg.instructions
+    ? renderSafePromptFromContext(cfg.instructions, evalRoot)
+    : args.prompt
+  const artifact: PelagoVerifiedArtifact = await extractGroundedWithModelFabric({
+    title: node.title,
+    description: `Pipeline "${run.pipelineName}" · ${node.title}`,
+    producerKind: 'pipeline_step',
+    producerBotId: bot.id,
+    sessionId: null,
+    taskId: stepExecId,
+    contextId: run.runId,
+    worktreeId: run.worktreeId,
+    groundingPolicy: cfg.groundingPolicy ?? 'annotate',
+    vaultSecrets: args.vaultSecrets,
+    source,
+    instructions,
+    classes: cfg.classes,
+    passes: cfg.passes,
+    modelSpec: args.effectiveModelSpec,
+    allowedTiers,
+    modelFabricService: svc,
+    signal: args.signal,
+    checkBudgetHardLocked: () =>
+      policy.budget && isBotBudgetHardLocked(bot.id, policy.budget)
+        ? `Bot "${bot.name}" hit its configured model budget hard cap.`
+        : null
+  })
+  const saved = await runtime.pelagoArtifacts.save(artifact)
+  const dataPart = saved.parts.find((p) => p.kind === 'data')
+  const summaryPart = saved.parts.find((p) => p.kind === 'text')
+  const summaryText = summaryPart?.kind === 'text' ? summaryPart.text : saved.title
+  const estimatedCost =
+    saved.modelUsed?.costUsd && saved.modelUsed.costUsd > 0
+      ? saved.modelUsed.costUsd
+      : saved.modelUsed?.modelId
+        ? computeUsageEventCost({
+            agent: bot.agent,
+            model: saved.modelUsed.modelId,
+            tierOverride: clampedTier,
+            overrides: [],
+            inputTokens: Math.ceil((source.text.length + instructions.length) / 4),
+            outputTokens: Math.ceil(
+              (summaryText.length + JSON.stringify(dataPart ?? {}).length) / 4
+            ),
+            isModelFabric: true
+          }).costUsd
+        : 0
+  return {
+    executionMode: 'direct_http',
+    botId: bot.id,
+    modelUsed: saved.modelUsed?.modelId
+      ? `${saved.modelUsed.providerId ?? 'fabric'}@${saved.modelUsed.modelId}`
+      : null,
+    sessionId: null,
+    delegationId: null,
+    output: {
+      summary: summaryText,
+      artifactId: saved.artifactId,
+      ...(dataPart?.kind === 'data' ? dataPart.data : {})
+    },
+    artifactIds: [saved.artifactId],
+    verification: saved.verification,
+    costUsd: estimatedCost
+  }
+}

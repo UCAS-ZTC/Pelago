@@ -35,6 +35,7 @@ import {
   type ImSlashCommand
 } from './im-bridge-inbound-types'
 import type { ImBridgePairingStore } from './im-bridge-pairing-store'
+import { handleImPipelineCommand, type ImPipelineCommandDeps } from './im-bridge-pipeline-command'
 
 export type ImPendingInlineApprovalSummary = {
   sessionId: string
@@ -57,6 +58,7 @@ export type ImCommandRouterDeps = {
   stopBotSession: (bot: Bot) => Promise<{ stopped: boolean; message: string }>
   switchBotModel: (bot: Bot, spec: ParsedImModelSpec) => Promise<string>
   repushPendingApprovals?: (channel: ImInboundMessage['channel']) => Promise<number>
+  pipelines?: ImPipelineCommandDeps
   collectSecrets?: () => Promise<string[]>
   getTelegramBotUsername?: () => string | undefined
 }
@@ -143,6 +145,9 @@ export class ImBridgeCommandRouter {
         break
       case 'model':
         result = await this.handleModel(cmd, context)
+        break
+      case 'pipeline':
+        result = await handleImPipelineCommand(this.deps.pipelines, cmd)
         break
       default:
         result = {

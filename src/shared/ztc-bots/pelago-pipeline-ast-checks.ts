@@ -1,0 +1,189 @@
+// Structural AST inspection and validation guards for Pelago SOP Pipelines (0-dependency pure functions).
+import { hasForbiddenJsonKey } from '../ztc-events/ztc-json-path-evaluator'
+import {
+  PELAGO_MAX_AST_NESTING,
+  PELAGO_MAX_AST_NODES,
+  PELAGO_MAX_LOOP_ITERATIONS,
+  PELAGO_MAX_PARALLEL_BRANCHES,
+  type PelagoPipelineNode,
+  type PelagoPipelineSequenceNode
+} from './pelago-pipeline-contract'
+
+function walkPipelineNodes(
+  node: PelagoPipelineNode,
+  visit: (current: PelagoPipelineNode, depth: number) => void,
+  depth = 0
+): void {
+  visit(node, depth)
+  if (node.kind === 'sequence') {
+    for (const child of node.steps) {
+      walkPipelineNodes(child, visit, depth + 1)
+    }
+    return
+  }
+  if (node.kind === 'parallel') {
+    for (const branch of node.branches) {
+      walkPipelineNodes(branch, visit, depth + 1)
+    }
+    return
+  }
+  if (node.kind === 'loop') {
+    for (const child of node.body) {
+      walkPipelineNodes(child, visit, depth + 1)
+    }
+  }
+}
+
+/** Returns true if any gate step in the pipeline executes shell commands. */
+export function pipelineContainsShellGate(root: PelagoPipelineNode): boolean {
+  let found = false
+  walkPipelineNodes(root, (node) => {
+    if (node.kind === 'gate_step' && node.gate.kind === 'shell') {
+      found = true
+    }
+  })
+  return found
+}
+
+/** Returns true if any step in the pipeline triggers an IM notification sink. */
+export function pipelineContainsImSink(root: PelagoPipelineNode): boolean {
+  let found = false
+  walkPipelineNodes(root, (node) => {
+    if (node.kind === 'agent_step' && node.sinks?.some((sink) => sink.kind === 'notify_im')) {
+      found = true
+    }
+  })
+  return found
+}
+
+/** Returns true if any step writes to global shared cards or global Shared Brain memory. */
+export function pipelineContainsSharedSink(root: PelagoPipelineNode): boolean {
+  let found = false
+  walkPipelineNodes(root, (node) => {
+    if (node.kind !== 'agent_step' || !node.sinks) {
+      return
+    }
+    for (const sink of node.sinks) {
+      if (
+        (sink.kind === 'upsert_card' || sink.kind === 'patch_card') &&
+        (sink.shared || !sink.ownerBotId)
+      ) {
+        found = true
+      }
+      if (sink.kind === 'append_memory' && sink.scope !== 'bot') {
+        found = true
+      }
+    }
+  })
+  return found
+}
+
+/** Collects every distinct botTarget, escalateBotTarget, and sink bot owner referenced anywhere in the AST. */
+export function collectPipelineBotTargets(root: PelagoPipelineNode): string[] {
+  const targets = new Set<string>()
+  walkPipelineNodes(root, (node) => {
+    if (node.kind === 'agent_step') {
+      if (node.botTarget.trim()) {
+        targets.add(node.botTarget.trim())
+      }
+      for (const sink of node.sinks ?? []) {
+        if (
+          (sink.kind === 'upsert_card' || sink.kind === 'patch_card') &&
+          sink.ownerBotId?.trim()
+        ) {
+          targets.add(sink.ownerBotId.trim())
+        }
+        if (sink.kind === 'append_memory' && sink.botId?.trim()) {
+          targets.add(sink.botId.trim())
+        }
+      }
+    }
+    if (node.kind === 'loop' && node.escalateBotTarget?.trim()) {
+      targets.add(node.escalateBotTarget.trim())
+    }
+  })
+  return [...targets]
+}
+
+/** Counts executable steps/gates/groups inside a pipeline AST. */
+export function countPipelineNodes(root: PelagoPipelineNode): number {
+  let count = 0
+  walkPipelineNodes(root, () => {
+    count += 1
+  })
+  return count
+}
+
+/** Validates AST limits, unique node IDs, nesting depth, parallel fan-out, and loop caps. Returns an error string or null. */
+export function validatePipelineAstStructure(
+  root: PelagoPipelineSequenceNode,
+  defaultState?: Record<string, unknown>
+): string | null {
+  if (defaultState && hasForbiddenJsonKey(defaultState)) {
+    return 'Pipeline defaultState contains forbidden keys.'
+  }
+  if (root.steps.length === 0) {
+    return 'Pipeline must define at least one step.'
+  }
+  const seenIds = new Set<string>()
+  let totalNodes = 0
+  let error: string | null = null
+
+  walkPipelineNodes(root, (node, depth) => {
+    if (error) {
+      return
+    }
+    totalNodes += 1
+    if (totalNodes > PELAGO_MAX_AST_NODES) {
+      error = `Pipeline exceeds maximum node limit (${PELAGO_MAX_AST_NODES}).`
+      return
+    }
+    if (depth > PELAGO_MAX_AST_NESTING) {
+      error = `Pipeline nesting exceeds maximum depth (${PELAGO_MAX_AST_NESTING}).`
+      return
+    }
+    const id = node.id.trim()
+    if (!id) {
+      error = 'Every pipeline node must have a non-empty id.'
+      return
+    }
+    if (seenIds.has(id)) {
+      error = `Duplicate pipeline node id "${id}".`
+      return
+    }
+    seenIds.add(id)
+    if (node.kind === 'parallel') {
+      if (node.branches.length === 0) {
+        error = `Parallel node "${id}" must contain at least one branch.`
+        return
+      }
+      if (node.branches.length > PELAGO_MAX_PARALLEL_BRANCHES) {
+        error = `Parallel node "${id}" exceeds maximum branch count (${PELAGO_MAX_PARALLEL_BRANCHES}).`
+        return
+      }
+    }
+    if (node.kind === 'loop') {
+      if (node.body.length === 0) {
+        error = `Loop node "${id}" must contain at least one body step.`
+        return
+      }
+      if (
+        !Number.isInteger(node.maxIterations) ||
+        node.maxIterations < 1 ||
+        node.maxIterations > PELAGO_MAX_LOOP_ITERATIONS
+      ) {
+        error = `Loop node "${id}" maxIterations must be between 1 and ${PELAGO_MAX_LOOP_ITERATIONS}.`
+        return
+      }
+    }
+    if (node.kind === 'gate_step' && node.gate.kind === 'grounding') {
+      const rate = node.gate.minGroundingRate
+      if (rate !== undefined && (rate < 0 || rate > 1)) {
+        error = `Grounding gate "${id}" minGroundingRate must be between 0 and 1.`
+        return
+      }
+    }
+  })
+
+  return error
+}

@@ -226,7 +226,8 @@ export class ZtcEventEngine {
       runAutomation: this.deps.runAutomation,
       runCommand: this.deps.runCommand,
       emitChained: (chained) => this.emit(chained),
-      ...(this.deps.notifyIm ? { notifyIm: this.deps.notifyIm } : {})
+      ...(this.deps.notifyIm ? { notifyIm: this.deps.notifyIm } : {}),
+      ...(this.deps.runPipeline ? { runPipeline: this.deps.runPipeline } : {})
     }
 
     const rules = await store.listRules()

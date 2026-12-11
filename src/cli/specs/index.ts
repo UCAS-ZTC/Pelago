@@ -29,6 +29,7 @@ import { ZTC_EVENT_COMMAND_SPECS } from './ztc-events'
 import { PELAGO_ORG_COMMAND_SPECS } from './pelago-org'
 import { PELAGO_MODEL_COMMAND_SPECS } from './pelago-model'
 import { PELAGO_ARTIFACT_COMMAND_SPECS } from './pelago-artifacts'
+import { PELAGO_PIPELINE_COMMAND_SPECS } from './pelago-pipelines'
 import { BOT_ITEM_COMMAND_SPECS } from './bot-items'
 import { BOT_GOOGLE_SETUP_COMMAND_SPECS } from './bot-google-setup'
 import { BOT_COMPOSIO_COMMAND_SPECS } from './bot-composio'
@@ -89,6 +90,7 @@ export const COMMAND_SPECS: CommandSpec[] = [
   ...PELAGO_ORG_COMMAND_SPECS,
   ...PELAGO_MODEL_COMMAND_SPECS,
   ...PELAGO_ARTIFACT_COMMAND_SPECS,
+  ...PELAGO_PIPELINE_COMMAND_SPECS,
   ...BOT_ITEM_COMMAND_SPECS,
   ...BOT_GOOGLE_SETUP_COMMAND_SPECS,
   ...BOT_COMPOSIO_COMMAND_SPECS,

@@ -204,6 +204,10 @@ export class PelagoArtifactsStore {
       clauses.push('producer_bot_id = ?')
       params.push(filter.botId)
     }
+    if (filter.sessionId) {
+      clauses.push('session_id = ?')
+      params.push(filter.sessionId)
+    }
     if (filter.taskId) {
       clauses.push('task_id = ?')
       params.push(filter.taskId)

@@ -90,6 +90,9 @@ export class PelagoOrgHost {
       },
       hasActiveWorkersForSession: (sessionId: string) => {
         try {
+          if (deps.runtime().pelagoPipelines.hasActivePipelinesForSession(sessionId)) {
+            return true
+          }
           const db = deps.runtime().getExistingOrchestrationDb?.()
           if (!db) {
             return false

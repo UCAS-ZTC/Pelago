@@ -1,0 +1,174 @@
+// Shared runtime execution, trajectory, and model-swap eval contracts for Pelago SOP Pipelines.
+import type { PelagoRoutableTier } from './pelago-model-registry-schema'
+import type {
+  PelagoPipelineGateSpec,
+  PelagoPipelineNode,
+  PelagoPipelinePausedReason,
+  PelagoPipelineResolvedExecutionMode,
+  PelagoPipelineTrajectoryKind,
+  PelagoPipelineTriggerKind
+} from './pelago-pipeline-contract'
+import type {
+  PelagoTaskState,
+  PelagoVerificationSummary
+} from './pelago-verified-artifact-contract'
+
+export type PelagoPipelineModelOverride = {
+  targetKind: 'all' | 'step' | 'bot'
+  targetId?: string
+  tier?: PelagoRoutableTier
+  modelSpec?: string
+}
+
+export type PelagoPipelineGateResult = {
+  gateKind: PelagoPipelineGateSpec['kind']
+  passed: boolean
+  reason: string
+  ungroundedTexts?: string[]
+  staleSources?: string[]
+  exitCode?: number | null
+  stdoutPreview?: string
+  capturedJson?: Record<string, unknown> | null
+  decision?: 'approved' | 'rejected'
+  decisionNote?: string
+  evaluatedAt: number
+}
+
+export type PelagoPipelineStepExecution = {
+  stepExecId: string
+  runId: string
+  nodeId: string
+  nodeTitle: string
+  nodeKind: PelagoPipelineNode['kind']
+  iteration: number
+  attempt: number
+  status: PelagoTaskState
+  executionMode: PelagoPipelineResolvedExecutionMode
+  botId: string | null
+  modelUsed: string | null
+  delegationId: string | null
+  sessionId: string | null
+  input: Record<string, unknown> | null
+  output: Record<string, unknown> | null
+  artifactIds: string[]
+  verification: PelagoVerificationSummary | null
+  gateResult: PelagoPipelineGateResult | null
+  feedback: string | null
+  errorMessage: string | null
+  costUsd: number
+  startedAt: number | null
+  finishedAt: number | null
+  updatedAt: number
+}
+
+export type PelagoPipelineTrajectoryEvent = {
+  seq: number
+  eventId: string
+  runId: string
+  stepExecId: string | null
+  nodeId: string | null
+  iteration: number | null
+  kind: PelagoPipelineTrajectoryKind
+  summary: string
+  data: Record<string, unknown> | null
+  createdAt: number
+}
+
+export type PelagoPipelineCursor = {
+  activeNodeId?: string | null
+  completedNodeIds: string[]
+  /** Completed child node IDs within the active loop iteration (cleared on next iteration). */
+  completedLoopChildIds?: Record<string, string[]>
+  loopIterations: Record<string, number>
+  pendingGateStepExecId?: string | null
+  pendingGateNodeId?: string | null
+  pendingApprovalProposalId?: string | null
+  escalatedLoopNodeId?: string | null
+  lastFeedback?: string | null
+  lastUngroundedTexts?: string[]
+  lastAgentOutput?: Record<string, unknown> | null
+  lastAgentArtifactIds?: string[]
+  lastAgentVerification?: PelagoVerificationSummary | null
+  ancestorPipelineIds?: string[]
+  totalStepExecutions: number
+}
+
+export type PelagoPipelineRun = {
+  runId: string
+  pipelineId: string
+  pipelineVersion: number
+  pipelineName: string
+  status: PelagoTaskState
+  pausedReason: PelagoPipelinePausedReason | null
+  pauseRequested: boolean
+  triggerKind: PelagoPipelineTriggerKind
+  provenance: 'owner' | 'external'
+  actsForOwner: boolean
+  initiatedByBotId: string | null
+  correlationId: string
+  parentRunId: string | null
+  pipelineDepth: number
+  dryRunSinks: boolean
+  modelOverrides: PelagoPipelineModelOverride[]
+  worktreeId: string | null
+  input: Record<string, unknown>
+  state: Record<string, unknown>
+  cursor: PelagoPipelineCursor
+  artifactIds: string[]
+  output: Record<string, unknown> | null
+  errorMessage: string | null
+  totalCostUsd: number
+  startedAt: number | null
+  updatedAt: number
+  settledAt: number | null
+  createdAt: number
+}
+
+export type PelagoPipelineEvalCaseDiff = {
+  baselineRunId: string
+  candidateRunId: string | null
+  candidateStatus: PelagoTaskState
+  baselineGroundingRate: number | null
+  candidateGroundingRate: number | null
+  groundingDelta: number | null
+  baselineGatesPassed: number
+  baselineGatesTotal: number
+  candidateGatesPassed: number
+  candidateGatesTotal: number
+  baselineIterations: number
+  candidateIterations: number
+  trajectoryMatchRate: number
+  baselineDurationMs: number
+  candidateDurationMs: number
+  baselineCostUsd: number
+  candidateCostUsd: number
+  costSavingsPct: number | null
+  errorMessage: string | null
+}
+
+export type PelagoPipelineEvalAggregate = {
+  completedCases: number
+  totalCases: number
+  avgGroundingDelta: number | null
+  baselineGatePassRate: number | null
+  candidateGatePassRate: number | null
+  avgIterationsDelta: number
+  avgTrajectoryMatchRate: number
+  totalBaselineCostUsd: number
+  totalCandidateCostUsd: number
+  totalCostSavingsPct: number | null
+  avgLatencyDeltaMs: number
+}
+
+export type PelagoPipelineEvalReport = {
+  evalId: string
+  pipelineId: string
+  pipelineName: string
+  status: PelagoTaskState
+  overrides: PelagoPipelineModelOverride[]
+  cases: PelagoPipelineEvalCaseDiff[]
+  aggregate: PelagoPipelineEvalAggregate
+  createdAt: number
+  updatedAt: number
+  settledAt: number | null
+}

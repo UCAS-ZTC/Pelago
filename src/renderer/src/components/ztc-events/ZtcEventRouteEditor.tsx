@@ -28,7 +28,8 @@ function isRouteActionKind(value: string): value is ZtcEventRouteAction['kind'] 
     value === 'run_automation' ||
     value === 'run_command' ||
     value === 'emit_event' ||
-    value === 'notify_im'
+    value === 'notify_im' ||
+    value === 'run_pipeline'
   )
 }
 
@@ -87,6 +88,11 @@ function defaultActionForKind(
           'Event {{event.type}} ({{subject}}) finished with status: {{result.status}}'
         ),
         severity: 'info'
+      }
+    case 'run_pipeline':
+      return {
+        kind: 'run_pipeline',
+        pipelineId: 'research-verify-card'
       }
   }
 }
@@ -178,6 +184,9 @@ export function ZtcEventRouteEditor({
               </SelectItem>
               <SelectItem value="notify_im">
                 {t('ztc.events.editor.route.actionNotifyIm', 'Notify Owner via IM (0-token)')}
+              </SelectItem>
+              <SelectItem value="run_pipeline">
+                {t('ztc.events.editor.route.actionRunPipeline', 'Trigger SOP Pipeline')}
               </SelectItem>
             </SelectContent>
           </Select>

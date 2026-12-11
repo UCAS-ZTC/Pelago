@@ -15,10 +15,16 @@ const FAIL_FAST_EVENTS = new Set([
   'delegation.failed',
   'delegation.escalated',
   'delegation.stalled',
-  'bot.turn.failed'
+  'bot.turn.failed',
+  'pipeline.run.failed',
+  'pipeline.gate.failed'
 ])
 
-const DELEGATION_REPORT_EVENTS = new Set(['delegation.reported', 'delegation.batch.completed'])
+const DELEGATION_REPORT_EVENTS = new Set([
+  'delegation.reported',
+  'delegation.batch.completed',
+  'pipeline.run.completed'
+])
 
 type BuiltinPushClassification = {
   toggle: keyof ImBridgePushSubscriptions
@@ -59,6 +65,37 @@ export function classifyBuiltInImPush(
       severity: event.type === 'delegation.stalled' ? 'warning' : 'critical',
       title: `Alert · ${event.type}`,
       body: [`**Source**: \`${safeSubject}\``, `**Detail**: ${safeReason}`].join('\n')
+    }
+  }
+  if (event.type === 'pipeline.run.completed') {
+    const rawName =
+      readStringField(event.payload, 'pipelineName') ||
+      readStringField(event.payload, 'pipelineId') ||
+      event.subject ||
+      'SOP Pipeline'
+    const rawOut = event.result.output
+    const nestedSummary =
+      rawOut &&
+      typeof rawOut === 'object' &&
+      !Array.isArray(rawOut) &&
+      'summary' in rawOut &&
+      typeof rawOut.summary === 'string'
+        ? rawOut.summary.trim()
+        : ''
+    const rawSummary = nestedSummary || readStringField(event.result, 'summary') || 'Completed.'
+    const costUsd = typeof event.result.costUsd === 'number' ? event.result.costUsd : null
+    const safeName = sanitizeImInlineText(scrub(rawName, secrets), 96)
+    const safeSummary = sliceAtCodeUnitLimit(scrub(rawSummary, secrets).trim(), 700)
+    const lines = [`**Pipeline**: ${safeName}`]
+    if (costUsd !== null) {
+      lines.push(`**Cost**: $${costUsd.toFixed(4)}`)
+    }
+    lines.push(`**Summary**: ${safeSummary}`)
+    return {
+      toggle: 'delegationReports',
+      severity: 'info',
+      title: `Pipeline Completed · ${safeName}`,
+      body: lines.join('\n')
     }
   }
   if (DELEGATION_REPORT_EVENTS.has(event.type)) {

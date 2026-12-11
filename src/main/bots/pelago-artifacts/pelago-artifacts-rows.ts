@@ -18,6 +18,7 @@ import {
 
 export type PelagoArtifactsListFilter = {
   botId?: string
+  sessionId?: string
   taskId?: string
   contextId?: string
   worktreeId?: string
@@ -65,6 +66,8 @@ CREATE INDEX IF NOT EXISTS idx_pelago_artifacts_bot
   ON pelago_artifacts (producer_bot_id, updated_at DESC);
 CREATE INDEX IF NOT EXISTS idx_pelago_artifacts_task
   ON pelago_artifacts (task_id, updated_at DESC);
+CREATE INDEX IF NOT EXISTS idx_pelago_artifacts_session
+  ON pelago_artifacts (session_id, updated_at DESC);
 
 CREATE TABLE IF NOT EXISTS pelago_memory_provenance (
   scope_key TEXT NOT NULL,

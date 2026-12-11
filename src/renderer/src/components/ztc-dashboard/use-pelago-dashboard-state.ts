@@ -37,6 +37,7 @@ export function usePelagoDashboardState(section: ZtcDashboardSection) {
 
   const isHome = section === 'cards'
   const isTeam = section === 'org' || section === 'shared' || section === 'guide'
+  const isPipelines = section === 'pipelines'
   const isEvents = section === 'events'
   const isIntegrations = section === 'integrations'
 
@@ -169,6 +170,7 @@ export function usePelagoDashboardState(section: ZtcDashboardSection) {
     hostOffline,
     isHome,
     isTeam,
+    isPipelines,
     isEvents,
     isIntegrations,
     bots,

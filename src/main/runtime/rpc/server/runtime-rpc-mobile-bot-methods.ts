@@ -193,5 +193,16 @@ export const MOBILE_BOT_RPC_METHODS = [
   'webhooks.reveal',
   'webhooks.rotate',
   'webhooks.sample',
-  'webhooks.secret'
+  'webhooks.secret',
+  'pelago.pipelines.list',
+  'pelago.pipelines.get',
+  'pelago.pipelines.run',
+  'pelago.pipelines.runs.list',
+  'pelago.pipelines.runs.get',
+  'pelago.pipelines.runs.pause',
+  'pelago.pipelines.runs.resume',
+  'pelago.pipelines.runs.cancel',
+  'pelago.pipelines.runs.decideGate',
+  'pelago.pipelines.eval.list',
+  'pelago.pipelines.eval.get'
 ] as const

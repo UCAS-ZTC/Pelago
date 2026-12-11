@@ -128,7 +128,7 @@ export function PelagoSnapshotImportPreviewPanel({
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-2 text-2xs tabular-nums">
+      <div className="grid grid-cols-3 gap-2 text-2xs tabular-nums">
         <div className="rounded-md border border-border/70 bg-background/80 px-2.5 py-1.5">
           <div className="text-3xs text-muted-foreground">
             {t('pelago.snapshot.diffDepts', 'Departments')}
@@ -143,6 +143,14 @@ export function PelagoSnapshotImportPreviewPanel({
           </div>
           <div className="font-medium text-foreground">
             +{diff.rulesToAdd} / ~{diff.rulesToUpdate} / ={diff.rulesToSkip}
+          </div>
+        </div>
+        <div className="rounded-md border border-border/70 bg-background/80 px-2.5 py-1.5">
+          <div className="text-3xs text-muted-foreground">
+            {t('pelago.snapshot.diffPipelines', 'SOP Pipelines')}
+          </div>
+          <div className="font-medium text-foreground">
+            +{diff.pipelinesToAdd} / ~{diff.pipelinesToUpdate} / ={diff.pipelinesToSkip}
           </div>
         </div>
       </div>
@@ -253,7 +261,7 @@ export function PelagoSnapshotImportPreviewPanel({
         </div>
       ) : null}
 
-      {diff.shellCommandRuleCount > 0 ? (
+      {diff.shellCommandRuleCount + diff.shellGatePipelineCount > 0 ? (
         <div className="flex items-start gap-2 rounded-md border border-border bg-background/80 p-2">
           <Checkbox
             id={shellCheckboxId}
@@ -265,9 +273,9 @@ export function PelagoSnapshotImportPreviewPanel({
           <Label htmlFor={shellCheckboxId} variant="control">
             <span className="text-2xs">
               {t(
-                'pelago.snapshot.includeShellRules',
-                'Include {{count}} shell command rule(s) (skipped by default for safety)',
-                { count: diff.shellCommandRuleCount }
+                'pelago.snapshot.includeShellRulesAndPipelines',
+                'Include {{count}} shell command rule(s) / shell-gate SOP pipeline(s) (skipped by default for safety)',
+                { count: diff.shellCommandRuleCount + diff.shellGatePipelineCount }
               )}
             </span>
           </Label>

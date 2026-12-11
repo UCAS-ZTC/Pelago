@@ -1,0 +1,285 @@
+// Vertical Run Trajectory Timeline with Maker-Checker iteration pills, 0-token gate callouts, and Evidence Drawer triggers.
+import { useState } from 'react'
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Clock,
+  Loader2,
+  RefreshCw,
+  ShieldAlert,
+  ShieldCheck,
+  XCircle
+} from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
+import { useTranslate } from '@/i18n/use-translate'
+import { cn } from '@/lib/class-names'
+import type { Bot } from '../../../../shared/bot-types'
+import type { PelagoPipelineStepExecution } from '../../../../shared/ztc-bots/pelago-pipeline-contract'
+import type {
+  PelagoVerifiedArtifactSummary,
+  ZtcEvidenceRef
+} from '../../../../shared/ztc-bots/pelago-verified-artifact-contract'
+import { PelagoVerificationBadge } from '../pelago-evidence/PelagoEvidenceDrawer'
+import { formatPipelineDuration } from './pelago-pipeline-status-styles'
+
+const EMPTY_ARTIFACTS: readonly PelagoVerifiedArtifactSummary[] = []
+
+type StepGroup = {
+  nodeId: string
+  nodeTitle: string
+  nodeKind: PelagoPipelineStepExecution['nodeKind']
+  attempts: PelagoPipelineStepExecution[]
+}
+
+function groupStepsByNode(steps: readonly PelagoPipelineStepExecution[]): StepGroup[] {
+  const order: string[] = []
+  const byNode = new Map<string, StepGroup>()
+  for (const step of steps) {
+    let group = byNode.get(step.nodeId)
+    if (!group) {
+      group = {
+        nodeId: step.nodeId,
+        nodeTitle: step.nodeTitle,
+        nodeKind: step.nodeKind,
+        attempts: []
+      }
+      byNode.set(step.nodeId, group)
+      order.push(step.nodeId)
+    }
+    group.attempts.push(step)
+  }
+  return order.map((id) => byNode.get(id)!)
+}
+
+function StepStatusIcon({ status }: { status: PelagoPipelineStepExecution['status'] }) {
+  if (status === 'completed') {
+    return <CheckCircle2 className="size-4 shrink-0 text-[var(--status-success)]" aria-hidden />
+  }
+  if (status === 'working') {
+    return (
+      <Loader2
+        className="size-4 shrink-0 animate-spin text-primary motion-reduce:animate-none"
+        aria-hidden
+      />
+    )
+  }
+  if (status === 'input-required') {
+    return (
+      <AlertTriangle
+        className="size-4 shrink-0 text-[var(--status-warning-foreground)]"
+        aria-hidden
+      />
+    )
+  }
+  if (status === 'failed') {
+    return <XCircle className="size-4 shrink-0 text-destructive" aria-hidden />
+  }
+  return <Clock className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+}
+
+export function PelagoRunStepTimeline({
+  steps,
+  bots,
+  artifacts = EMPTY_ARTIFACTS,
+  nowMs,
+  onInspectEvidence
+}: {
+  steps: readonly PelagoPipelineStepExecution[]
+  bots: readonly Bot[]
+  artifacts?: readonly PelagoVerifiedArtifactSummary[]
+  nowMs?: number
+  onInspectEvidence: (evidence: ZtcEvidenceRef, title: string) => void
+}): React.JSX.Element {
+  const t = useTranslate()
+  const [selectedIterByNode, setSelectedIterByNode] = useState<Record<string, number>>({})
+  const groups = groupStepsByNode(steps)
+  const botNameById = new Map(bots.map((b) => [b.id, b.name]))
+  const artifactById = new Map(artifacts.map((a) => [a.artifactId, a]))
+
+  if (groups.length === 0) {
+    return (
+      <div className="rounded-lg border border-dashed border-border p-4 text-center text-xs text-muted-foreground">
+        {t('pelago.pipelines.noStepsYet', 'Waiting for first step to start...')}
+      </div>
+    )
+  }
+
+  return (
+    <ol className="relative flex flex-col gap-3 border-l border-border/80 pl-4">
+      {groups.map((group) => {
+        const latestIdx = group.attempts.length - 1
+        const chosenIdx = Math.min(selectedIterByNode[group.nodeId] ?? latestIdx, latestIdx)
+        const active = group.attempts[chosenIdx]!
+        const isGate = active.nodeKind === 'gate_step'
+        const botLabel = active.botId ? (botNameById.get(active.botId) ?? active.botId) : null
+        const summaryText =
+          active.output && typeof active.output.summary === 'string' ? active.output.summary : null
+
+        return (
+          <li key={group.nodeId} className="relative">
+            <span
+              className="absolute -left-[1.35rem] top-2.5 flex size-5 items-center justify-center rounded-full bg-background ring-2 ring-background"
+              aria-hidden
+            >
+              <StepStatusIcon status={active.status} />
+            </span>
+
+            <div
+              className={cn(
+                'flex flex-col gap-2 rounded-xl border p-3 shadow-xs',
+                isGate ? 'border-dashed bg-muted/20' : 'bg-card'
+              )}
+            >
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="truncate text-xs font-semibold text-foreground">
+                      {group.nodeTitle}
+                    </span>
+                    {isGate ? (
+                      <Badge variant="secondary">
+                        <span>{t('pelago.pipelines.zeroTokensPill', '0 tokens')}</span>
+                      </Badge>
+                    ) : null}
+                  </div>
+                  <div className="mt-0.5 flex flex-wrap items-center gap-2 text-3xs text-muted-foreground">
+                    {botLabel ? <span>{botLabel}</span> : null}
+                    {active.modelUsed && !isGate ? (
+                      <span className="font-mono">{active.modelUsed}</span>
+                    ) : null}
+                    <span className="tabular-nums">
+                      {formatPipelineDuration(active.startedAt, active.finishedAt, nowMs)}
+                    </span>
+                    {active.costUsd > 0 ? (
+                      <span className="font-mono tabular-nums">${active.costUsd.toFixed(4)}</span>
+                    ) : null}
+                  </div>
+                </div>
+
+                {/* Maker-Checker iteration switcher pills */}
+                {group.attempts.length > 1 ? (
+                  <div className="flex flex-wrap items-center gap-1">
+                    {group.attempts.map((att, idx) => {
+                      const passed = att.status === 'completed'
+                      return (
+                        <button
+                          key={att.stepExecId}
+                          type="button"
+                          aria-pressed={idx === chosenIdx}
+                          onClick={() =>
+                            setSelectedIterByNode((prev) => ({ ...prev, [group.nodeId]: idx }))
+                          }
+                          className={cn(
+                            'inline-flex items-center gap-0.5 rounded-md border px-1.5 py-0.5 text-3xs font-medium tabular-nums transition-colors',
+                            idx === chosenIdx
+                              ? 'border-primary/50 bg-primary/10 text-primary'
+                              : 'border-border text-muted-foreground hover:text-foreground'
+                          )}
+                        >
+                          <RefreshCw className="size-2.5" aria-hidden />
+                          <span>
+                            {t('pelago.pipelines.iterPill', 'Iter {{n}}', { n: att.iteration })}{' '}
+                            {passed ? '✓' : '✗'}
+                          </span>
+                        </button>
+                      )
+                    })}
+                  </div>
+                ) : null}
+              </div>
+
+              {/* Injected rework feedback banner on iteration > 1 */}
+              {active.feedback && !isGate ? (
+                <div className="rounded-md border border-[var(--status-warning-border)] bg-[var(--status-warning-background)] px-2.5 py-1.5 text-3xs text-foreground">
+                  <span className="font-semibold">
+                    {t('pelago.pipelines.reworkFeedbackLabel', 'Injected 0-Token Feedback:')}
+                  </span>{' '}
+                  {active.feedback}
+                </div>
+              ) : null}
+
+              {/* 0-Token Gate pass/fail callout */}
+              {active.gateResult ? (
+                <div
+                  className={cn(
+                    'flex flex-col gap-1 rounded-lg border px-2.5 py-2 text-2xs',
+                    active.gateResult.passed
+                      ? 'border-[var(--status-success-border)] bg-[var(--status-success-background)] text-foreground'
+                      : 'border-[var(--status-warning-border)] bg-[var(--status-warning-background)] text-foreground'
+                  )}
+                >
+                  <div className="flex items-center gap-1.5 font-medium">
+                    {active.gateResult.passed ? (
+                      <ShieldCheck
+                        className="size-3.5 shrink-0 text-[var(--status-success)]"
+                        aria-hidden
+                      />
+                    ) : (
+                      <ShieldAlert
+                        className="size-3.5 shrink-0 text-[var(--status-warning-foreground)]"
+                        aria-hidden
+                      />
+                    )}
+                    <span>{active.gateResult.reason}</span>
+                  </div>
+                  {active.gateResult.ungroundedTexts &&
+                  active.gateResult.ungroundedTexts.length > 0 ? (
+                    <ul className="list-disc pl-5 text-3xs text-muted-foreground">
+                      {active.gateResult.ungroundedTexts.slice(0, 4).map((txt, idx) => (
+                        <li key={`${idx}-${txt}`} className="line-clamp-1">
+                          {txt}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                </div>
+              ) : null}
+
+              {/* VerifiedArtifact Evidence Badges -> opens PelagoEvidenceDrawer! */}
+              {active.artifactIds.length > 0 ? (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {active.artifactIds.map((artId) => {
+                    const summary = artifactById.get(artId)
+                    const ver = summary?.verification ?? active.verification
+                    if (!ver) {
+                      return null
+                    }
+                    return (
+                      <PelagoVerificationBadge
+                        key={artId}
+                        verdict={ver.verdict}
+                        groundedCount={ver.groundedCount}
+                        totalClaims={ver.totalClaims}
+                        onClick={() =>
+                          onInspectEvidence(
+                            { artifactId: artId, verdict: ver.verdict },
+                            `${summary?.title ?? group.nodeTitle} · ${t('pelago.evidence.drawerTitle', 'Source Provenance Inspector')}`
+                          )
+                        }
+                      />
+                    )
+                  })}
+                  <span className="text-3xs text-muted-foreground">
+                    {t('pelago.pipelines.clickEvidenceHint', 'Click to inspect source highlights')}
+                  </span>
+                </div>
+              ) : null}
+
+              {summaryText ? (
+                <p className="line-clamp-3 whitespace-pre-wrap rounded-md bg-muted/30 px-2.5 py-1.5 text-2xs text-foreground">
+                  {summaryText}
+                </p>
+              ) : null}
+
+              {active.errorMessage && !active.gateResult ? (
+                <p className="rounded-md bg-destructive/10 px-2.5 py-1.5 text-2xs text-destructive">
+                  {active.errorMessage}
+                </p>
+              ) : null}
+            </div>
+          </li>
+        )
+      })}
+    </ol>
+  )
+}

@@ -10,6 +10,7 @@ import {
 import { useAppStore } from '@/store/index'
 import { PelagoDepartmentMemoriesHubSection } from '../pelago-org/PelagoDepartmentMemoriesHubSection'
 import { PelagoOrgPanel } from '../pelago-org/PelagoOrgPanel'
+import { PelagoPipelinesPanel } from '../pelago-pipelines/PelagoPipelinesPanel'
 import { PelagoTeamOrgDrawerTrigger } from '../pelago-org/PelagoTeamOrgDrawerTrigger'
 import { PelagoTeamOrgSidebar } from '../pelago-org/PelagoTeamOrgSidebar'
 import { RailPage, RailPageBody, RailPageScroll, RAIL_PAGE_GUTTER_X } from '../rail-page/RailPage'
@@ -48,6 +49,7 @@ export default function ZtcDashboardPage(): React.JSX.Element {
     hostOffline,
     isHome,
     isTeam,
+    isPipelines,
     isEvents,
     isIntegrations,
     bots,
@@ -85,6 +87,7 @@ export default function ZtcDashboardPage(): React.JSX.Element {
       isHome={isHome}
       isTeam={isTeam}
       isIntegrations={isIntegrations}
+      isPipelines={section === 'pipelines'}
       cardCount={cards.length}
       filteredCardCount={filteredCards.length}
       activeHostId={activeHost.hostId}
@@ -233,6 +236,14 @@ export default function ZtcDashboardPage(): React.JSX.Element {
                   loading={org.loading}
                   error={org.error}
                   onRefresh={org.refresh}
+                />
+              ) : isPipelines ? (
+                <PelagoPipelinesPanel
+                  key={activeHost.hostId}
+                  hostId={activeHost.hostId}
+                  target={activeTarget}
+                  bots={bots}
+                  offline={hostOffline}
                 />
               ) : isEvents ? (
                 <ZtcEventsPanel

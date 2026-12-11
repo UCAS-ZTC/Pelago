@@ -43,6 +43,16 @@ export type PelagoGovernanceRequest = {
   touchesSharedInheritance?: boolean
   /** True when an event action (e.g. `events.replay`) requires global `manageEventRules` authority. */
   requireGlobalEventRules?: boolean
+  /** True when a pipeline definition or referenced pipeline contains a `shell` gate. */
+  pipelineContainsShell?: boolean
+  /** True when a pipeline definition contains a `notify_im` sink. */
+  pipelineContainsImSink?: boolean
+  /** True when a pipeline definition writes to shared cards or company/department memory. */
+  pipelineContainsSharedSink?: boolean
+  /** Pipeline ownerBotId when scoping Lead governance. */
+  pipelineOwnerBotId?: string | null
+  /** Distinct bot targets referenced by a pipeline AST for scoped Lead authorization. */
+  pipelineBotTargets?: readonly string[]
 }
 
 export type PelagoGovernanceDecision =
@@ -163,7 +173,9 @@ export function evaluatePelagoGovernanceAccess(
   ) {
     const existingRoutes = input.request.existingEventRoutes
     const hasShell =
-      routesContainShellCommand(eventRoutes) || routesContainShellCommand(existingRoutes)
+      routesContainShellCommand(eventRoutes) ||
+      routesContainShellCommand(existingRoutes) ||
+      Boolean(input.request.pipelineContainsShell)
     if (auth.manageEventRules) {
       return hasShell && auth.requiresOwnerApprovalForShellRules
         ? { verdict: 'propose', ...authMeta, authorizedByBotId: null, delegationId: null }
@@ -306,6 +318,42 @@ export function evaluatePelagoGovernanceAccess(
     return auth.allowAutoCreateSubordinates && !auth.requiresOwnerApprovalForGlobalConfig
       ? direct()
       : { verdict: 'propose', ...authMeta, authorizedByBotId: null, delegationId: null }
+  }
+
+  // SOP Pipeline definitions (Mode A requires owner approval for any shell-gate pipeline)
+  if (action === 'pipeline.upsert' || action === 'pipeline.toggle' || action === 'pipeline.delete') {
+    const hasShell = Boolean(input.request.pipelineContainsShell)
+    const hasImOrShared =
+      Boolean(input.request.pipelineContainsImSink) ||
+      Boolean(input.request.pipelineContainsSharedSink)
+    if (auth.manageEventRules) {
+      return hasShell && auth.requiresOwnerApprovalForShellRules
+        ? { verdict: 'propose', ...authMeta, authorizedByBotId: null, delegationId: null }
+        : direct()
+    }
+    if (auth.manageScopedEventRules && !hasShell && !hasImOrShared) {
+      const subtree = new Set([bot.id, ...listSubtreeBotIds(input.bots, bot.id, input.departments)])
+      const byName = new Map(input.bots.map((b) => [b.name.trim().toLowerCase(), b.id]))
+      const ownerOk =
+        !input.request.pipelineOwnerBotId || subtree.has(input.request.pipelineOwnerBotId)
+      const targets = input.request.pipelineBotTargets ?? []
+      const withinTree =
+        ownerOk &&
+        targets.every((t) => {
+          const lower = t.trim().toLowerCase()
+          if (lower === '$manager' || lower === '$dept_head') {
+            return true
+          }
+          const resolved = subtree.has(t) ? t : byName.get(lower)
+          return Boolean(resolved && subtree.has(resolved))
+        })
+      if (withinTree) {
+        return direct()
+      }
+    }
+    return deny(
+      `${bot.name} is not authorized to modify this SOP pipeline. Escalate to Chief of Staff or Owner.`
+    )
   }
   return deny(`Unsupported governance action: ${action}`)
 }

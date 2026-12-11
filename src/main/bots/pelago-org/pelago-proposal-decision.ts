@@ -58,6 +58,24 @@ export async function decideAndApplyPelagoProposal(
       throw error
     }
   }
+  if (input.decision === 'rejected' && decided.action === 'pipeline.gate_approval') {
+    try {
+      const parsed: unknown = JSON.parse(decided.payloadJson)
+      const runId =
+        parsed && typeof parsed === 'object' && 'runId' in parsed && typeof parsed.runId === 'string'
+          ? parsed.runId
+          : ''
+      if (runId) {
+        await runtime.pelagoPipelines.engine.decideGate(
+          runId,
+          'rejected',
+          input.note ?? undefined
+        )
+      }
+    } catch {
+      // Best-effort gate rejection propagation.
+    }
+  }
   runtime.pelagoOrg.notifyProposalDecided(decided)
   return { ok: true, proposal: decided, audit: null }
 }

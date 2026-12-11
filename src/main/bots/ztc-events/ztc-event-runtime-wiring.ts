@@ -58,6 +58,27 @@ export class ZtcEventsHost {
         return { exitCode, stdout, stderr, timedOut }
       },
       notifyIm: async (input) => deps.runtime().imBridge.notifyOwnerIm(input),
+      runPipeline: async ({ pipelineId, input, worktreeId, event }) => {
+        // Never launder external webhook or untrusted bot events into owner provenance!
+        const isTrustedOwnerSource =
+          event.source === 'cli' || event.source === 'owner' || event.source.startsWith('card:')
+        const rawAncestors = Array.isArray(event.payload.ancestorPipelineIds)
+          ? event.payload.ancestorPipelineIds.filter((x): x is string => typeof x === 'string')
+          : []
+        const run = await deps.runtime().pelagoPipelines.engine.startRun({
+          pipelineId,
+          input,
+          worktreeId: worktreeId ?? null,
+          triggerKind: 'event',
+          provenance: isTrustedOwnerSource ? 'owner' : 'external',
+          actsForOwner: isTrustedOwnerSource,
+          initiatedByBotId: event.actorBotId ?? null,
+          correlationId: event.correlationId,
+          pipelineDepth: Math.max(0, event.depth) + 1,
+          ancestorPipelineIds: rawAncestors
+        })
+        return `Started pipeline "${pipelineId}" (${run.runId})`
+      },
       notifyChanged: deps.notify
     })
 
@@ -142,6 +163,7 @@ export class ZtcEventsHost {
       return
     }
     void this.deps.runtime().pelagoOrg.reconcileOnStartup()
+    void this.deps.runtime().pelagoPipelines.start()
     void this.webhook.startIfEnabled().catch((error: unknown) => {
       console.warn('[ztc-events] failed to auto-start local webhook listener', error)
     })

@@ -1,0 +1,235 @@
+// Shared domain contracts for Pelago Phase 2 Declarative SOP Pipelines, 0-Token Quality Gates, and Model-Swap Eval.
+import type { ZtcEventCondition } from '../ztc-events/ztc-event-types'
+import type { PelagoModelSpecialty, PelagoRoutableTier } from './pelago-model-registry-schema'
+import type {
+  PelagoGroundingPolicy,
+  PelagoVerificationVerdict
+} from './pelago-verified-artifact-contract'
+
+export * from './pelago-pipeline-run-contract'
+
+export const PELAGO_PIPELINE_ID_PATTERN = /^[a-z0-9][a-z0-9._:-]{0,79}$/i
+export const PELAGO_PIPELINE_RUN_ID_PATTERN = /^[a-z0-9][a-z0-9._:-]{0,79}$/i
+export const PELAGO_MAX_PIPELINE_DEPTH = 3
+export const PELAGO_MAX_PARALLEL_BRANCHES = 8
+export const PELAGO_MAX_LOOP_ITERATIONS = 10
+export const PELAGO_MAX_STEPS_PER_RUN = 40
+export const PELAGO_MAX_AST_NODES = 40
+export const PELAGO_MAX_AST_NESTING = 5
+export const PELAGO_PIPELINE_MAX_STATE_BYTES = 256 * 1024
+export const PELAGO_PIPELINE_MAX_CONCURRENT_RUNS = 10
+export const PELAGO_PIPELINE_DEFAULT_TIMEOUT_MS = 10 * 60_000
+export const PELAGO_PIPELINE_DEFAULT_STEP_TIMEOUT_MS = 3 * 60_000
+
+export const PELAGO_PIPELINE_STEP_MODES = ['auto', 'direct_http', 'delegation', 'headless'] as const
+export type PelagoPipelineStepExecutionMode = (typeof PELAGO_PIPELINE_STEP_MODES)[number]
+
+export const PELAGO_PIPELINE_RESOLVED_MODES = [
+  'delegation',
+  'direct_http',
+  'headless',
+  'gate'
+] as const
+export type PelagoPipelineResolvedExecutionMode = (typeof PELAGO_PIPELINE_RESOLVED_MODES)[number]
+
+export const PELAGO_PIPELINE_OUTPUT_MODES = ['text', 'json', 'verified_artifact'] as const
+export type PelagoPipelineOutputMode = (typeof PELAGO_PIPELINE_OUTPUT_MODES)[number]
+
+export const PELAGO_PIPELINE_TRIGGER_KINDS = [
+  'owner',
+  'bot',
+  'event',
+  'schedule',
+  'im',
+  'subpipeline',
+  'eval_replay'
+] as const
+export type PelagoPipelineTriggerKind = (typeof PELAGO_PIPELINE_TRIGGER_KINDS)[number]
+
+export const PELAGO_PIPELINE_PAUSED_REASONS = [
+  'owner_paused',
+  'human_approval',
+  'gate_escalated',
+  'budget_locked',
+  'interrupted'
+] as const
+export type PelagoPipelinePausedReason = (typeof PELAGO_PIPELINE_PAUSED_REASONS)[number]
+
+export const PELAGO_PIPELINE_TRAJECTORY_KINDS = [
+  'run_started',
+  'step_dispatched',
+  'step_completed',
+  'gate_evaluated',
+  'loop_rework',
+  'artifact_attached',
+  'sink_applied',
+  'run_paused',
+  'run_resumed',
+  'run_settled'
+] as const
+export type PelagoPipelineTrajectoryKind = (typeof PELAGO_PIPELINE_TRAJECTORY_KINDS)[number]
+
+export type PelagoPipelineStepSink =
+  | {
+      kind: 'upsert_card'
+      cardId: string
+      ownerBotId?: string
+      shared?: boolean
+      titleTemplate: string
+      subtitleTemplate?: string
+      statusTemplate?: string
+      markdownTemplate: string
+      tags?: string[]
+      attachEvidence?: boolean
+    }
+  | {
+      kind: 'patch_card'
+      cardId: string
+      ownerBotId?: string
+      shared?: boolean
+      blockId?: string
+      seriesId: string
+      seriesName?: string
+      xTemplate: string
+      yPath: string
+      statusTemplate?: string
+      subtitleTemplate?: string
+      attachEvidence?: boolean
+      maxPoints?: number
+    }
+  | {
+      kind: 'append_memory'
+      scope: 'shared' | 'department' | 'bot'
+      departmentId?: string
+      botId?: string
+      factTemplate: string
+      linkArtifact?: boolean
+    }
+  | {
+      kind: 'notify_im'
+      channels?: ('feishu' | 'telegram')[]
+      titleTemplate?: string
+      messageTemplate: string
+      severity?: 'info' | 'warning' | 'critical'
+    }
+
+export type PelagoPipelineGateSpec =
+  | {
+      kind: 'grounding'
+      minGroundingRate?: number
+      maxUngroundedCount?: number
+      minTotalClaims?: number
+      requireSchemaValid?: boolean
+      requiredVerdict?: PelagoVerificationVerdict
+      requireFreshSources?: boolean
+      artifactSource?: 'prev_step' | 'run_all'
+    }
+  | {
+      kind: 'json_path'
+      condition: ZtcEventCondition
+      requiredKeys?: string[]
+    }
+  | {
+      kind: 'shell'
+      command: string
+      cwd?: string
+      timeoutMs?: number
+      expectedExitCode?: number
+      captureJsonStdout?: boolean
+    }
+  | {
+      kind: 'human_approval'
+      title: string
+      promptTemplate?: string
+      timeoutMs?: number
+    }
+
+export type PelagoPipelineExtractConfig = {
+  filePathTemplate?: string
+  textTemplate?: string
+  instructions?: string
+  classes?: string[]
+  groundingPolicy?: PelagoGroundingPolicy
+  passes?: 1 | 2
+}
+
+export type PelagoPipelineAgentStepNode = {
+  id: string
+  kind: 'agent_step'
+  title: string
+  /** Concrete botId or dynamic org selector (`$chief`, `$manager`, `$dept_head`, `dept:<id>`). */
+  botTarget: string
+  executionMode?: PelagoPipelineStepExecutionMode
+  tier?: PelagoRoutableTier
+  specialty?: PelagoModelSpecialty
+  modelSpec?: string
+  promptTemplate: string
+  outputMode?: PelagoPipelineOutputMode
+  outputKey?: string
+  extractConfig?: PelagoPipelineExtractConfig
+  sinks?: PelagoPipelineStepSink[]
+  timeoutMs?: number
+  retryable?: boolean
+}
+
+export type PelagoPipelineGateStepNode = {
+  id: string
+  kind: 'gate_step'
+  title: string
+  gate: PelagoPipelineGateSpec
+  /** `loop_continue` bounces inside an enclosing Loop node; outside a Loop it acts like `fail`. */
+  onFail: 'fail' | 'pause' | 'loop_continue'
+  feedbackTemplate?: string
+}
+
+export type PelagoPipelineParallelNode = {
+  id: string
+  kind: 'parallel'
+  title: string
+  branches: PelagoPipelineNode[]
+  joinPolicy?: 'all' | 'best_effort'
+  maxConcurrency?: number
+}
+
+export type PelagoPipelineLoopNode = {
+  id: string
+  kind: 'loop'
+  title: string
+  body: PelagoPipelineNode[]
+  maxIterations: number
+  exitWhen?: ZtcEventCondition
+  onExhausted: 'fail' | 'escalate' | 'accept_last'
+  escalateBotTarget?: string
+  injectFeedback?: boolean
+}
+
+export type PelagoPipelineSequenceNode = {
+  id: string
+  kind: 'sequence'
+  title?: string
+  steps: PelagoPipelineNode[]
+}
+
+export type PelagoPipelineNode =
+  | PelagoPipelineAgentStepNode
+  | PelagoPipelineGateStepNode
+  | PelagoPipelineParallelNode
+  | PelagoPipelineLoopNode
+  | PelagoPipelineSequenceNode
+
+export type PelagoPipelineDefinition = {
+  pipelineId: string
+  name: string
+  description: string | null
+  version: number
+  enabled: boolean
+  rootNode: PelagoPipelineSequenceNode
+  defaultState: Record<string, unknown>
+  maxTotalCostUsd: number | null
+  maxDurationMs: number | null
+  maxConcurrentRuns: number
+  cooldownMs: number
+  ownerBotId: string | null
+  createdAt: number
+  updatedAt: number
+}

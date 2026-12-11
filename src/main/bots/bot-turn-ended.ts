@@ -122,6 +122,12 @@ export function botSessionHooks(runtime: OrcaRuntimeService): BotSessionHooks {
     turnReplied: (sessionId, turnId) => botTurnReplied(runtime, sessionId, turnId),
     requestFailed: (failure) => {
       void runtime.pelagoOrg.onBotRequestFailed(failure)
+      runtime.pelagoPipelines.engine.onSessionTurnSettled({
+        sessionId: failure.sessionId,
+        ok: false,
+        text: '',
+        error: failure.death?.reason ?? `Agent ${failure.agent} ${failure.outcome}.`
+      })
       handleBotRequestFailureFailover(runtime, failure)
       void import('../runtime/rpc/methods/orchestration/messaging/bot-request-outcome')
         .then(({ settleBotRequestFailure }) => settleBotRequestFailure(runtime, failure))

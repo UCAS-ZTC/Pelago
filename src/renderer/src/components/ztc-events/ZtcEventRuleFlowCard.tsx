@@ -13,6 +13,7 @@ import {
   Terminal,
   Trash2,
   Users,
+  Workflow,
   Zap
 } from 'lucide-react'
 import { BotAvatar } from '@/components/bots/BotAvatar'
@@ -115,6 +116,17 @@ function RouteActionPill({
     return (
       <span className={baseClass} title={label}>
         <Send className="size-3 shrink-0 text-primary" aria-hidden />
+        <span className="truncate">{label}</span>
+      </span>
+    )
+  }
+  if (action.kind === 'run_pipeline') {
+    const label = t('pelago.events.flow.runPipeline', 'Run SOP · {{id}}', {
+      id: action.pipelineId
+    })
+    return (
+      <span className={baseClass} title={label}>
+        <Workflow className="size-3 shrink-0 text-primary" aria-hidden />
         <span className="truncate">{label}</span>
       </span>
     )

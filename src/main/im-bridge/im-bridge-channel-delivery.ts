@@ -25,6 +25,7 @@ export const TELEGRAM_IM_BOT_COMMANDS: readonly TelegramBotCommand[] = [
   { command: 'to', description: 'Switch default target employee' },
   { command: 'stop', description: 'Cancel active turn on target employee' },
   { command: 'model', description: 'Inspect or switch employee model' },
+  { command: 'pipeline', description: 'List, run, or inspect SOP pipelines' },
   { command: 'help', description: 'Show Pelago remote control commands' }
 ]
 

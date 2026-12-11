@@ -20,7 +20,14 @@ export const ZTC_BUILT_IN_EVENT_TYPES = [
   'delegation.batch.completed',
   'local.git.changed',
   'local.pr.checks_finished',
-  'local.webhook'
+  'local.webhook',
+  'pipeline.run.started',
+  'pipeline.run.completed',
+  'pipeline.run.failed',
+  'pipeline.run.paused',
+  'pipeline.run.canceled',
+  'pipeline.step.completed',
+  'pipeline.gate.failed'
 ] as const
 
 export type ZtcBuiltInEventType = (typeof ZTC_BUILT_IN_EVENT_TYPES)[number]
@@ -127,6 +134,12 @@ export type ZtcEventRouteAction =
       titleTemplate?: string
       messageTemplate: string
       severity?: 'info' | 'warning' | 'critical'
+    }
+  | {
+      kind: 'run_pipeline'
+      pipelineId: string
+      inputTemplate?: Record<string, unknown>
+      worktreeId?: string
     }
 
 export type ZtcEventRoute = {

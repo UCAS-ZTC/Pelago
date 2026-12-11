@@ -394,6 +394,19 @@ export function ZtcEventRouteActionFields({
     return <ZtcEventNotifyImActionFields action={action} onChange={onChange} />
   }
 
+  if (action.kind === 'run_pipeline') {
+    const pipelinePlaceholder = t('pelago.pipelines.pipelineIdPlaceholder', 'SOP Pipeline ID')
+    return (
+      <Input
+        density="compact"
+        aria-label={pipelinePlaceholder}
+        value={action.pipelineId}
+        onChange={(e) => onChange({ ...action, pipelineId: e.target.value })}
+        placeholder={pipelinePlaceholder}
+      />
+    )
+  }
+
   const chainedPlaceholder = t(
     'ztc.events.editor.route.chainedEventPlaceholder',
     'Chained eventType'

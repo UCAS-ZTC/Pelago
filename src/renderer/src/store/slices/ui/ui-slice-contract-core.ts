@@ -153,7 +153,14 @@ export type DiffNotesSendMenuOpenRequest = {
   issuedAt: number
 }
 
-export type ZtcDashboardSection = 'cards' | 'org' | 'events' | 'integrations' | 'shared' | 'guide'
+export type ZtcDashboardSection =
+  | 'cards'
+  | 'org'
+  | 'pipelines'
+  | 'events'
+  | 'integrations'
+  | 'shared'
+  | 'guide'
 export type ZtcSharedHubTab = 'instructions' | 'memory' | 'departments' | 'defaults' | 'models'
 export type ZtcIntegrationsSubTab = 'mcp' | 'providers' | 'im-bridge'
 

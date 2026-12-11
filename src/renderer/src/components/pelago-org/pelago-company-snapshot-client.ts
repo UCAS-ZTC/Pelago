@@ -18,6 +18,7 @@ import { listModelFabricProviders } from '@/components/settings/bots/ztc-shared/
 import { fetchPelagoModelCatalog } from '@/components/settings/bots/ztc-shared/pelago-model-registry-client'
 import { readZtcSharedHub } from '@/components/settings/bots/ztc-shared/ztc-shared-bot-client'
 import { listZtcEventRules } from '@/components/ztc-events/ztc-events-client'
+import { exportSnapshotPipelinesFromHost } from './pelago-company-snapshot-pipelines'
 import {
   fetchPelagoDepartmentMemory,
   fetchPelagoOrgState,
@@ -75,28 +76,30 @@ export async function exportPelagoCompanySnapshotFromHost(target: PelagoOrgRpcTa
   findings: PelagoSnapshotSecretFinding[]
   skippedRuleCount: number
 }> {
-  const [orgState, sharedHub, modelCatalog, rulesRes, modelFabricRes] = await Promise.all([
-    fetchPelagoOrgState(target),
-    readZtcSharedHub(target),
-    fetchPelagoModelCatalog({ includeExcluded: true }, target).catch((err: unknown) => {
-      if (isLegacyMethodError(err)) {
-        return null
-      }
-      throw err
-    }),
-    listZtcEventRules(target).catch((err: unknown): { rules: ZtcEventRule[] } => {
-      if (isLegacyMethodError(err)) {
-        return { rules: [] }
-      }
-      throw err
-    }),
-    listModelFabricProviders(target).catch((err: unknown) => {
-      if (isLegacyMethodError(err)) {
-        return null
-      }
-      throw err
-    })
-  ])
+  const [orgState, sharedHub, modelCatalog, rulesRes, modelFabricRes, snapshotPipelines] =
+    await Promise.all([
+      fetchPelagoOrgState(target),
+      readZtcSharedHub(target),
+      fetchPelagoModelCatalog({ includeExcluded: true }, target).catch((err: unknown) => {
+        if (isLegacyMethodError(err)) {
+          return null
+        }
+        throw err
+      }),
+      listZtcEventRules(target).catch((err: unknown): { rules: ZtcEventRule[] } => {
+        if (isLegacyMethodError(err)) {
+          return { rules: [] }
+        }
+        throw err
+      }),
+      listModelFabricProviders(target).catch((err: unknown) => {
+        if (isLegacyMethodError(err)) {
+          return null
+        }
+        throw err
+      }),
+      exportSnapshotPipelinesFromHost(target)
+    ])
 
   const liveDepts = orgState.departments ?? []
   const deptMemories = await Promise.all(
@@ -214,7 +217,8 @@ export async function exportPelagoCompanySnapshotFromHost(target: PelagoOrgRpcTa
         : {}),
       ...(d.injectTeamRoster !== undefined ? { injectTeamRoster: d.injectTeamRoster } : {})
     },
-    eventRules
+    eventRules,
+    ...(snapshotPipelines ? { pipelines: snapshotPipelines } : {})
   }
 
   const snapshot = PelagoCompanySnapshotSchema.parse(rawSnapshot)

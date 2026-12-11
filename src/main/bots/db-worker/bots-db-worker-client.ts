@@ -21,6 +21,10 @@ import {
   PELAGO_ARTIFACTS_OPS,
   type PelagoArtifactsRemote
 } from '../pelago-artifacts/pelago-artifacts-ops'
+import {
+  PELAGO_PIPELINES_OPS,
+  type PelagoPipelinesRemote
+} from '../pelago-pipelines/pelago-pipelines-ops'
 import type {
   BotsDbStoreName,
   BotsDbWorkerRequest,
@@ -157,6 +161,18 @@ export class BotsDbWorkerClient {
     )
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: each op forwards its own arguments to the store method of that name.
     return remote as unknown as PelagoArtifactsRemote
+  }
+
+  /** The Pelago SOP pipelines, runs, trajectory, and eval reports store in `path`. */
+  pipelines(path: string): PelagoPipelinesRemote {
+    const remote = Object.fromEntries(
+      PELAGO_PIPELINES_OPS.map((op) => [
+        op,
+        (...args: unknown[]) => this.call('pipelines', path, op, args)
+      ])
+    )
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: each op forwards its own arguments to the store method of that name.
+    return remote as unknown as PelagoPipelinesRemote
   }
 
   dispose(): void {
