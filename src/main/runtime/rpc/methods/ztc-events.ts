@@ -23,7 +23,8 @@ const RESERVED_INTERNAL_EVENT_PREFIXES = [
   'local.',
   'worker.',
   'automation.',
-  'bot.turn.'
+  'bot.turn.',
+  'pipeline.'
 ] as const
 
 function requireOwner(

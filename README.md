@@ -5,13 +5,14 @@
 <div align="center">
   <h1>Pelago</h1>
   <p><strong>一个人，活成一支 AI 梦之队。</strong></p>
-  <p><strong>写代码时是专注的 4 栏 AI 编程 IDE · 管业务时是自带反幻觉溯源的 AI 公司操作系统</strong></p>
-  <p><em>Stop babysitting 12 disconnected AI chat tabs. Run a self-governing AI company with character-level source grounding — and switch into a 4-pane Coding IDE without ever dropping a running terminal or background agent.</em></p>
+  <p><strong>写代码时是专注的 4 栏 AI 编程 IDE · 管业务时是一条会自我纠错的 AI 生产线</strong></p>
+  <p><em>Stop babysitting 12 disconnected AI chat tabs. Wire your AI employees into self-correcting SOP pipelines where every hallucinated number is caught by a 0-token gate and bounced back before it ever reaches you — then switch into a 4-pane Coding IDE without dropping a single running terminal.</em></p>
 
   <p>
     <a href="https://github.com/UCAS-ZTC/Pelago/releases/latest">
-      <img src="https://img.shields.io/badge/Download-v0.1.6-0b766c?style=for-the-badge" alt="Download Pelago v0.1.6" />
+      <img src="https://img.shields.io/badge/Download-v0.1.7-0b766c?style=for-the-badge" alt="Download Pelago v0.1.7" />
     </a>
+    <img src="https://img.shields.io/badge/SOP_Pipelines-0--Token_Quality_Gates-b45309?style=for-the-badge" alt="SOP Pipelines with 0-Token Quality Gates" />
     <img src="https://img.shields.io/badge/0_Cloud_Lock--in-BYOK_24_Engines-1e293b?style=for-the-badge" alt="BYOK 24 Engines" />
     <img src="https://img.shields.io/badge/Anti--Hallucination-UTF--16_Source_Grounding-7c3aed?style=for-the-badge" alt="Anti-Hallucination Source Grounding" />
     <a href="LICENSE">
@@ -21,9 +22,11 @@
   </p>
 
   <p>
-    <a href="https://github.com/UCAS-ZTC/Pelago/releases/latest"><strong>立即下载 Windows 安装包 (v0.1.6)</strong></a>
+    <a href="https://github.com/UCAS-ZTC/Pelago/releases/latest"><strong>立即下载 Windows 安装包 (v0.1.7)</strong></a>
     &nbsp;&nbsp;·&nbsp;&nbsp;
-    <a href="#source-grounding">反幻觉溯源 v0.1.6</a>
+    <a href="#sop-pipelines">SOP 产线 v0.1.7</a>
+    &nbsp;&nbsp;·&nbsp;&nbsp;
+    <a href="#source-grounding">反幻觉溯源</a>
     &nbsp;&nbsp;·&nbsp;&nbsp;
     <a href="#dual-mode-ide">双模式 4 栏 IDE</a>
     &nbsp;&nbsp;·&nbsp;&nbsp;
@@ -49,12 +52,14 @@
 - **写代码与管团队两头割裂**：想专心改代码被满屏 Bot 头像打断；切去管运营又把跑了一半的终端构建和源码标签全切丢了。
 - **被厂商锁死，换模型就失忆**：写个周报也在被迫烧最贵的旗舰模型，换个 API 就上下文归零；想填自己的中转 URL 和 Key 还得套一堆重型外壳。
 - **干完活悄无声息，人肉当保姆**：下级 Agent 停了、报错了、卡死了，你不逐个翻窗口就完全不知道；离开电脑更是彻底失联。
+- **多人协作全靠手动传话**：研究员写完要你复制给审查员，审查不过又要你手动打回；一条「调研 → 核验 → 发布」流程你要盯完全程。
 
 **Pelago** 用一套**纯本地、零云端绑定、开源跨平台**桌面操作系统一次性把这些问题全部终结：
 
 | 对比维度              | 普通多开 AI 聊天框 | 常见 AI 编程 IDE | **Pelago（AI 公司 OS + 4 栏工程 IDE）**                                                                                                 |
 | :-------------------- | :----------------: | :--------------: | :-------------------------------------------------------------------------------------------------------------------------------------- |
 | **写代码专属体验**    |  ❌ 无编辑器/终端  |  ✅ 单项目编码   | **✅ 专属 4 栏编码 IDE**（文件树 + 多标签 Monaco + 常驻终端 + 右栏 AI Agent），切回公司模式**终端与任务 100% 不中断**                   |
+| **多员工 SOP 产线**    |   ❌ 全靠手动传话   | ❌ 单 Agent 单任务 | **✅ 声明式 SOP 产线 (`v0.1.7`)**：顺序 / 并行 / Maker-Checker 返工循环 + **0-Token 质量门控自动打回幻觉** + 一键换模沙箱省钱评估 |
 | **防幻觉原文溯源**    | ❌ 盲信大模型输出  | ❌ 仅代码行引用  | **✅ 纯 TS 字符级溯源引擎 (`v0.1.6`)**：UTF-16 偏移 + 数值完整性守门（拒收篡改数字/正负号/单位）+ **一键跳进编辑器高亮原行**            |
 | **多 Agent 协作治理** |    ❌ 平铺堆叠     | ❌ 缺少组织层级  | **✅ 可视化金字塔公司架构** + 总裁助理 + 部门频道 + 共享大脑 + **零 Token 自动收割/故障冒泡/批量汇总**                                  |
 | **模型与密钥自由**    |    ⚠️ 绑死单家     |   ⚠️ 订阅受限    | **✅ 24 种引擎原地无损切换** + 零 CLI 内置 **Pelago Direct** + **Model Fabric v2**（自带 URL/Key、4×4 协议互转、`Cheapest` 最省路由组） |
@@ -65,9 +70,43 @@
 
 <br />
 
+<a id="sop-pipelines"></a>
+
+## 🏭 00 · 让 AI 员工自己把关质量：SOP 产线 + 0-Token 质量门控（`v0.1.7` 全新上线）
+
+> **幻觉数字在 60ms 内被拦下、自动打回、一轮返工即修正 —— 你只看最终结果。门控本身不烧一分钱 Token。**
+
+<p align="center">
+  <img src="docs/assets/readme/pelago-ui-sop-pipeline.png" alt="Pelago SOP 产线 — Maker-Checker 返工循环、第 1 轮 0-Token 门控拦截数字幻觉、第 2 轮 4/4 原文核验通过" width="100%" />
+  <br />
+  <sub><strong>实时运行轨迹</strong>：第 1 轮研究员把 <code>18.5%</code> 写成 <code>81.5%</code> → 0-Token 原文溯源门控 60ms 拦截并自动注入返工反馈 → 第 2 轮 4/4 精确核验放行 → 自动发布带溯源徽章的简报卡片</sub>
+</p>
+
+- **像搭乐高一样编排多员工流水线**：`顺序交接`、`并行扇出`（多名员工同时开工，0-Token 汇合）与 `Maker-Checker 返工循环`（做完→检查→不过就重做，最多 N 轮）自由组合；内置 **4 套一键蓝图**（深度调研与可信简报 / 编码并行评审与自动修复 / 多源并行汇整写共享大脑 / 可信数据巡检与异常告警），自动匹配你公司里的员工角色，点一下就能跑。
+- **4 类 0-Token 质量门控，不养监工 Bot**：
+  - **原文溯源门**——溯源率不达标？把**具体哪句话没出处**自动喂回给员工重做；
+  - **JSON 条件门**——`score >= 90` 才放行；
+  - **本地 Shell 门**——测试不过不交付（参数环境变量绑定、目录严格限定在工作区）；
+  - **人工签核门**——关键节点挂起等你拍板，**飞书 / Telegram 手机上一键批准**。
+- **换便宜模型之前，先用真实任务跑一遍**：勾选 1–5 条历史运行，一键切到便宜档或本地 `ollama@qwen2.5:14b`，在**零副作用干跑沙箱**里重放（不写卡片、不动记忆、不发消息），直接给出 **省钱比例 / 溯源率变化 / 轨迹匹配度**。
+
+<p align="center">
+  <img src="docs/assets/readme/pelago-ui-model-swap-eval.png" alt="Pelago 一键换模轨迹评估 — FinOps 省钱 -88.6%、溯源率 +0.0%、轨迹匹配 96%" width="100%" />
+  <br />
+  <sub><strong>一键换模沙箱评估</strong>：同一条产线换成本地模型后 <strong>成本直降 88.6%</strong>，溯源率零损失、轨迹匹配 96%——换不换，数据说了算</sub>
+</p>
+
+- **全生态打通**：事件引擎 `run_pipeline` 动作（卡片按钮 / Webhook / 任意事件触发产线）、`bot pipeline` CLI、飞书/TG `/pipeline` 指令与完工推送、移动端只读、`.pelago.json` 整司快照迁移；状态落盘离主线程 SQLite，**宕机重启可断点续跑**，闲置时 0 后台进程。
+
+详见 [v0.1.7 发布说明](docs/releases/v0.1.7.md)。
+
+---
+
+<br />
+
 <a id="source-grounding"></a>
 
-## 🔥 01 · 终结 AI 幻觉：字符级原文溯源引擎（`v0.1.6` 重磅上线）
+## 🔥 01 · 终结 AI 幻觉：字符级原文溯源引擎（`v0.1.6`）
 
 > **让 AI 说的每一句话都有据可查，让编造的数字当场现形 —— 0 新增依赖、0 Python 运行时、全 24 种引擎通用。**
 
@@ -222,8 +261,8 @@ Pelago 采用清晰的五层解耦架构：上层是贴合人类直觉的 **公�
 
 ### Windows 直接安装（推荐）
 
-1. 前往 [**GitHub Releases**](https://github.com/UCAS-ZTC/Pelago/releases/latest) 下载最新 `Pelago-0.1.6-windows-setup.exe`。
-2. 双击安装启动 **Pelago v0.1.6**（原位覆盖升级，既有本地数据、工作区、加密密钥库与 AI 员工记忆自动保留）。
+1. 前往 [**GitHub Releases**](https://github.com/UCAS-ZTC/Pelago/releases/latest) 下载最新 `Pelago-0.1.7-windows-setup.exe`。
+2. 双击安装启动 **Pelago v0.1.7**（原位覆盖升级，既有本地数据、工作区、加密密钥库与 AI 员工记忆自动保留）。
 3. 后续版本可在应用内 **「设置 → 通用 → Pelago 版本与更新」** 一键检测升级。
 
 ### 从源码运行（Windows / macOS / Linux）
@@ -253,8 +292,8 @@ Pelago 采用双层版本体系（每 **10** 个小版本进位一次次版本�
 - [x] **[`v0.1.3`](docs/releases/v0.1.3.md) — 官方双向 IM 远程指挥桥**：飞书长连接 + Telegram 长轮询、6 位私聊配对、7 条零 Token 指令与桌面 ↔ 手机双向实时审批
 - [x] **[`v0.1.4`](docs/releases/v0.1.4.md) — 极速瘦身版（Slim & Fast）**：减重 `183 MB`、启动分块 `556 → 25`（`-95.5%`）、零闲置运行时与默认零云端外连
 - [x] **[`v0.1.5`](docs/releases/v0.1.5.md) — 双模式架构重塑与 4 栏编码 IDE**：公司模式 ↔ 4 栏编码 IDE 零中断无缝切换、常驻终端 PTY 连续性与组织架构满高修复
-- [x] **[`v0.1.6`](docs/releases/v0.1.6.md) — 可信产物与字符级原文溯源引擎（当前 · Phase 1）**：统一 `Task + VerifiedArtifact` 契约、纯 TS CJK+NFKC 溯源引擎与数值完整性守门、离主线程产物库、`Pelago Direct` `extract_grounded` 工具、卡片/共享大脑/委派溯源联动与一键跳入工程 IDE 定位原行
-- [ ] **`v0.1.7` — 声明式多阶段 SOP 流水线与 0-Token 质量守门（Phase 2）**：`Sequential / Parallel / Loop (Maker-Checker)` 编排原语、基于 `VerifiedArtifact` 核验率的自动打回与重试、可视化管线构建器与实时执行轨迹视图
+- [x] **[`v0.1.6`](docs/releases/v0.1.6.md) — 可信产物与字符级原文溯源引擎（Phase 1）**：统一 `Task + VerifiedArtifact` 契约、纯 TS CJK+NFKC 溯源引擎与数值完整性守门、离主线程产物库、`Pelago Direct` `extract_grounded` 工具、卡片/共享大脑/委派溯源联动与一键跳入工程 IDE 定位原行
+- [x] **[`v0.1.7`](docs/releases/v0.1.7.md) — 声明式 SOP 产线与 0-Token 质量门控（当前 · Phase 2）**：`顺序 / 并行 / Maker-Checker 返工循环` 编排、原文溯源 / JSON / Shell / 人工签核 4 类门控、智能双轨执行、实时轨迹检视、一键换模干跑沙箱评估与 4 套一键蓝图
 - [ ] **`v0.1.8 → v0.2.0` — 跨团队标准互联与独立模式（Phase 3）**：标准化 Agent Card / 任务互联协议、跨组织可信产物交换与可选免账号独立运行模式
 
 ---
@@ -271,6 +310,13 @@ Pelago 采用双层版本体系（每 **10** 个小版本进位一次次版本�
 所有命令均支持 `--json` 输出：
 
 ```bash
+# SOP 产线与 0-Token 质量门控（v0.1.7）
+bot pipeline list
+bot pipeline run <pipeline-id> --input '{"topic":"Q3 经营复盘"}' --wait
+bot pipeline status <run-id> --trajectory
+bot pipeline resume <run-id> --note "补充引用原文后继续"
+bot pipeline compare <pipeline-id> --runs <run-1,run-2> --model ollama@qwen2.5:14b
+
 # 原文溯源与可信产物（v0.1.6）
 bot artifact extract --file ./docs/report.md --instructions "提取全部核心财务与性能指标" --classes metric,telemetry
 bot artifact verify --title "Q3 核验" --file ./docs/report.md --claims-file ./claims.json
@@ -333,5 +379,5 @@ event webhook status
 
 ## 致谢与协议
 
-- **更多文档**：[v0.1.6 发布说明](docs/releases/v0.1.6.md) · [v0.1.5 发布说明](docs/releases/v0.1.5.md) · [v0.1.4 发布说明](docs/releases/v0.1.4.md) · [v0.1.3 发布说明](docs/releases/v0.1.3.md) · [v0.1.2 发布说明](docs/releases/v0.1.2.md) · [v0.1.1 发布说明](docs/releases/v0.1.1.md) · [v0.1.0 发布说明](docs/releases/v0.1.0.md) · [v0.0.9 发布说明](docs/releases/v0.0.9.md) · [架构与设计总览](docs/PELAGO.md) · [维护与发版指南](ZTC-MAINTENANCE.md)
+- **更多文档**：[v0.1.7 发布说明](docs/releases/v0.1.7.md) · [v0.1.6 发布说明](docs/releases/v0.1.6.md) · [v0.1.5 发布说明](docs/releases/v0.1.5.md) · [v0.1.4 发布说明](docs/releases/v0.1.4.md) · [v0.1.3 发布说明](docs/releases/v0.1.3.md) · [v0.1.2 发布说明](docs/releases/v0.1.2.md) · [v0.1.1 发布说明](docs/releases/v0.1.1.md) · [v0.1.0 发布说明](docs/releases/v0.1.0.md) · [v0.0.9 发布说明](docs/releases/v0.0.9.md) · [架构与设计总览](docs/PELAGO.md) · [维护与发版指南](ZTC-MAINTENANCE.md)
 - **开源协议**：本项目遵循 [MIT License](LICENSE)。

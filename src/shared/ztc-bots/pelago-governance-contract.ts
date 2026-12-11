@@ -20,7 +20,11 @@ export const PELAGO_GOVERNANCE_ACTIONS = [
   'department.delete',
   'department.assign',
   'department.memory.set',
-  'group_meta.set'
+  'group_meta.set',
+  'pipeline.upsert',
+  'pipeline.toggle',
+  'pipeline.delete',
+  'pipeline.gate_approval'
 ] as const
 export type PelagoGovernanceAction = (typeof PELAGO_GOVERNANCE_ACTIONS)[number]
 

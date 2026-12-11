@@ -38,6 +38,9 @@ export function resolvePelagoTopBarTitle({
     if (ztcSection === 'shared') {
       return t('pelago.nav.sharedBrain', 'Shared Brain')
     }
+    if (ztcSection === 'pipelines') {
+      return t('pelago.nav.pipelines', 'Pipelines')
+    }
     if (ztcSection === 'events') {
       return t('pelago.nav.events', 'Events')
     }
@@ -150,7 +153,10 @@ export function buildPelagoTopBarSubNav({
 
   const isHubView =
     (activeView === 'ztc-dashboard' &&
-      (ztcSection === 'events' || ztcSection === 'integrations' || ztcSection === 'guide')) ||
+      (ztcSection === 'pipelines' ||
+        ztcSection === 'events' ||
+        ztcSection === 'integrations' ||
+        ztcSection === 'guide')) ||
     activeView === 'automations' ||
     activeView === 'skills' ||
     activeView === 'plugins'
@@ -162,6 +168,12 @@ export function buildPelagoTopBarSubNav({
   return {
     ariaLabel: t('pelago.nav.automations', 'Automations'),
     tabs: [
+      {
+        id: 'pipelines',
+        label: t('pelago.nav.pipelines', 'Pipelines'),
+        active: activeView === 'ztc-dashboard' && ztcSection === 'pipelines',
+        onClick: () => runNav((s) => s.openZtcDashboardPage('pipelines'))
+      },
       {
         id: 'events',
         label: t('pelago.nav.events', 'Events'),

@@ -25,6 +25,11 @@ import {
 } from '@/components/settings/bots/ztc-shared/ztc-shared-bot-client'
 import { listZtcEventRules, upsertZtcEventRule } from '@/components/ztc-events/ztc-events-client'
 import {
+  isLegacyPipelinesRpcError,
+  listPelagoPipelines
+} from '@/components/pelago-pipelines/pelago-pipelines-client'
+import { importSnapshotPipelinesToHost } from './pelago-company-snapshot-pipelines'
+import {
   applySharedMemoryImport,
   importSnapshotModelFabricProviders,
   importSnapshotModelFabricRouteGroups,
@@ -46,29 +51,36 @@ import {
 export { isLegacySnapshotRpcError } from './pelago-company-snapshot-patch'
 
 async function fetchLiveSnapshotState(target: PelagoOrgRpcTarget) {
-  const [orgState, sharedHub, modelCatalog, rulesRes, modelFabricRes] = await Promise.all([
-    fetchPelagoOrgState(target),
-    readZtcSharedHub(target),
-    fetchPelagoModelCatalog({ includeExcluded: true }, target).catch((err: unknown) => {
-      if (isLegacySnapshotRpcError(err)) {
-        return null
-      }
-      throw err
-    }),
-    listZtcEventRules(target).catch((err: unknown): { rules: ZtcEventRule[] } => {
-      if (isLegacySnapshotRpcError(err)) {
-        return { rules: [] }
-      }
-      throw err
-    }),
-    listModelFabricProviders(target).catch((err: unknown) => {
-      if (isLegacySnapshotRpcError(err)) {
-        return null
-      }
-      throw err
-    })
-  ])
-  return { orgState, sharedHub, modelCatalog, rulesRes, modelFabricRes }
+  const [orgState, sharedHub, modelCatalog, rulesRes, modelFabricRes, pipelinesRes] =
+    await Promise.all([
+      fetchPelagoOrgState(target),
+      readZtcSharedHub(target),
+      fetchPelagoModelCatalog({ includeExcluded: true }, target).catch((err: unknown) => {
+        if (isLegacySnapshotRpcError(err)) {
+          return null
+        }
+        throw err
+      }),
+      listZtcEventRules(target).catch((err: unknown): { rules: ZtcEventRule[] } => {
+        if (isLegacySnapshotRpcError(err)) {
+          return { rules: [] }
+        }
+        throw err
+      }),
+      listModelFabricProviders(target).catch((err: unknown) => {
+        if (isLegacySnapshotRpcError(err)) {
+          return null
+        }
+        throw err
+      }),
+      listPelagoPipelines(target, false).catch((err: unknown) => {
+        if (isLegacyPipelinesRpcError(err) || isLegacySnapshotRpcError(err)) {
+          return { pipelines: [] }
+        }
+        throw err
+      })
+    ])
+  return { orgState, sharedHub, modelCatalog, rulesRes, modelFabricRes, pipelinesRes }
 }
 
 export async function previewPelagoSnapshotImport(
@@ -77,10 +89,11 @@ export async function previewPelagoSnapshotImport(
   mode: PelagoSnapshotImportMode,
   includeShellRules: boolean
 ): Promise<PelagoSnapshotDiffSummary> {
-  const { orgState, sharedHub, modelCatalog, rulesRes, modelFabricRes } =
+  const { orgState, sharedHub, modelCatalog, rulesRes, modelFabricRes, pipelinesRes } =
     await fetchLiveSnapshotState(target)
   const liveDepts = orgState.departments ?? []
   const liveProviders = modelFabricRes?.providers ?? []
+  const livePipelines = pipelinesRes.pipelines
   const existingFacts = parseBotMemoryFacts(sharedHub.memory).map((f) => f.text.trim())
   return computePelagoSnapshotDiff(
     incoming,
@@ -89,6 +102,8 @@ export async function previewPelagoSnapshotImport(
       departmentNamesLower: new Set(liveDepts.map((d) => d.name.trim().toLowerCase())),
       ruleIds: new Set(rulesRes.rules.map((r) => r.id)),
       ruleNamesLower: new Set(rulesRes.rules.map((r) => r.name.trim().toLowerCase())),
+      pipelineIds: new Set(livePipelines.map((p) => p.pipelineId)),
+      pipelineNamesLower: new Set(livePipelines.map((p) => p.name.trim().toLowerCase())),
       hasCustomSoul: !isDefaultZtcSharedSoul(sharedHub.soul),
       hasMemoryFacts: existingFacts.length > 0 && !isDefaultZtcSharedMemory(sharedHub.memory),
       liveMemoryFacts: new Set(existingFacts),
@@ -136,6 +151,7 @@ export async function applyPelagoSnapshotImport(params: {
 }): Promise<{
   departmentsApplied: number
   rulesApplied: number
+  pipelinesApplied: number
   factsAdded: number
   providersApplied: number
   providersSkippedLegacy: number
@@ -298,9 +314,17 @@ export async function applyPelagoSnapshotImport(params: {
     rulesApplied += 1
   }
 
+  const pipelinesApplied = await importSnapshotPipelinesToHost({
+    incoming,
+    mode,
+    includeShellRules,
+    target
+  })
+
   return {
     departmentsApplied,
     rulesApplied,
+    pipelinesApplied,
     factsAdded,
     providersApplied: providerImport.applied,
     providersSkippedLegacy: providerImport.skippedLegacy,

@@ -9,6 +9,7 @@ export function PelagoDashboardPageHeader({
   isHome,
   isTeam,
   isIntegrations,
+  isPipelines = false,
   cardCount,
   filteredCardCount,
   activeHostId,
@@ -24,6 +25,7 @@ export function PelagoDashboardPageHeader({
   isHome: boolean
   isTeam: boolean
   isIntegrations: boolean
+  isPipelines?: boolean
   cardCount: number
   filteredCardCount: number
   activeHostId: string
@@ -47,7 +49,9 @@ export function PelagoDashboardPageHeader({
             ? t('ztc.team.title', 'Bot Team & Governance')
             : isIntegrations
               ? t('ztc.hub.integrationsTitle', 'Tools & Integrations')
-              : t('ztc.hub.eventsTitle', 'Events & Local Webhook')
+              : isPipelines
+                ? t('pelago.pipelines.title', 'SOP Pipelines')
+                : t('ztc.hub.eventsTitle', 'Events & Local Webhook')
       }
       count={isHome && cardCount > 0 ? filteredCardCount : undefined}
       close={{

@@ -91,8 +91,15 @@ export const PELAGO_ARTIFACTS_METHODS = [
           }
         }
 
+        const activeStep = resolved.verifiedSessionId
+          ? await runtime.pelagoPipelines
+              .findActiveStepBySession(resolved.verifiedSessionId)
+              .catch(() => null)
+          : null
         const producerKind = resolved.isAgentCaller
-          ? 'bot_cli'
+          ? activeStep
+            ? 'pipeline_step'
+            : 'bot_cli'
           : (params.producerKind ?? 'user_manual')
 
         const artifact = await extractGroundedWithModelFabric({
@@ -101,8 +108,8 @@ export const PELAGO_ARTIFACTS_METHODS = [
           producerKind,
           producerBotId: resolved.callerBot?.id ?? null,
           sessionId: resolved.verifiedSessionId ?? null,
-          taskId: params.taskId ?? null,
-          contextId: params.contextId ?? null,
+          taskId: activeStep?.stepExecId ?? params.taskId ?? null,
+          contextId: activeStep?.runId ?? params.contextId ?? null,
           worktreeId: params.worktreeId ?? null,
           groundingPolicy: params.groundingPolicy ?? 'annotate',
           vaultSecrets,
@@ -143,8 +150,15 @@ export const PELAGO_ARTIFACTS_METHODS = [
           callerBotId: resolved.callerBot?.id ?? null,
           callerBotFolder: resolved.callerBot?.folder ?? null
         })
+        const activeStep = resolved.verifiedSessionId
+          ? await runtime.pelagoPipelines
+              .findActiveStepBySession(resolved.verifiedSessionId)
+              .catch(() => null)
+          : null
         const producerKind = resolved.isAgentCaller
-          ? 'bot_cli'
+          ? activeStep
+            ? 'pipeline_step'
+            : 'bot_cli'
           : (params.producerKind ?? 'user_manual')
         const artifact = verifyClaimsDeterministically({
           title: params.title,
@@ -152,8 +166,8 @@ export const PELAGO_ARTIFACTS_METHODS = [
           producerKind,
           producerBotId: resolved.callerBot?.id ?? null,
           sessionId: resolved.verifiedSessionId ?? null,
-          taskId: params.taskId ?? null,
-          contextId: params.contextId ?? null,
+          taskId: activeStep?.stepExecId ?? params.taskId ?? null,
+          contextId: activeStep?.runId ?? params.contextId ?? null,
           worktreeId: params.worktreeId ?? null,
           groundingPolicy: params.groundingPolicy ?? 'annotate',
           vaultSecrets,
@@ -185,7 +199,15 @@ export const PELAGO_ARTIFACTS_METHODS = [
         return { artifact: null, freshness: [] }
       }
       if (resolved.isAgentCaller && artifact.producerBotId !== resolved.callerBot?.id) {
-        return { artifact: null, freshness: [] }
+        const allowPipelineRead =
+          Boolean(artifact.contextId && resolved.verifiedSessionId) &&
+          (await context.runtime.pelagoPipelines.isSessionActiveInPipelineRun(
+            resolved.verifiedSessionId!,
+            artifact.contextId!
+          ))
+        if (!allowPipelineRead) {
+          return { artifact: null, freshness: [] }
+        }
       }
       const freshness = params.checkSourceFreshness
         ? await context.runtime.pelagoArtifacts.checkSourceFreshness(artifact)

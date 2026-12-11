@@ -18,7 +18,7 @@ function buildLeafConditionSchema() {
   })
 }
 
-function buildConditionSchema() {
+export function buildZtcConditionSchema() {
   const leaf = buildLeafConditionSchema()
   const nestedGroup = z.union([
     z.strictObject({ all: z.array(leaf).min(1).max(20) }),
@@ -31,6 +31,8 @@ function buildConditionSchema() {
     z.strictObject({ any: z.array(item).min(1).max(20) })
   ])
 }
+
+const buildConditionSchema = buildZtcConditionSchema
 
 function buildActionSchema() {
   return z.discriminatedUnion('kind', [
@@ -95,6 +97,12 @@ function buildActionSchema() {
       titleTemplate: z.string().max(160).optional(),
       messageTemplate: z.string().trim().min(1).max(4_000),
       severity: z.enum(['info', 'warning', 'critical']).optional()
+    }),
+    z.strictObject({
+      kind: z.literal('run_pipeline'),
+      pipelineId: z.string().trim().min(1).max(80),
+      inputTemplate: z.record(z.string(), z.unknown()).optional(),
+      worktreeId: z.string().trim().min(1).max(200).optional()
     })
   ])
 }

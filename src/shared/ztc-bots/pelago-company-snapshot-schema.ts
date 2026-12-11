@@ -4,6 +4,7 @@ import { AGENT_CHAT_PERMISSION_MODES } from '../agent-launch/permissions/agent-c
 import { BOT_AGENTS } from '../bots/bot-record-schemas'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
 import { ZtcEventRuleUpsertParams } from '../ztc-events/ztc-event-schema'
+import { PelagoPipelineUpsertParams } from './pelago-pipeline-rpc-params'
 import {
   PELAGO_DEPARTMENT_ACCENTS,
   PELAGO_DEPARTMENT_KINDS,
@@ -49,6 +50,7 @@ export const PELAGO_SNAPSHOT_SCHEMA_VERSION = 1 as const
 export const PELAGO_SNAPSHOT_MAX_BYTES = 2 * 1024 * 1024
 export const PELAGO_SNAPSHOT_MAX_DEPARTMENTS = 100
 export const PELAGO_SNAPSHOT_MAX_RULES = 100
+export const PELAGO_SNAPSHOT_MAX_PIPELINES = 50
 
 const CONTROL_CHAR_PATTERN = /\p{Cc}/u
 
@@ -113,6 +115,11 @@ export const SnapshotEventRuleSchema = lazyZodSchema(() =>
   ZtcEventRuleUpsertParams.omit({ callerSessionId: true, botToken: true, reason: true })
 )
 export type PelagoSnapshotEventRule = z.infer<typeof SnapshotEventRuleSchema>
+
+export const SnapshotPipelineSchema = lazyZodSchema(() =>
+  PelagoPipelineUpsertParams.omit({ callerSessionId: true, botToken: true, reason: true })
+)
+export type PelagoSnapshotPipeline = z.infer<typeof SnapshotPipelineSchema>
 
 function validateDepartmentTreeInvariants(
   departments: readonly PelagoSnapshotDepartment[],
@@ -198,7 +205,8 @@ export const PelagoCompanySnapshotSchema = lazyZodSchema(() =>
       sharedSoul: z.string().max(100_000).optional(),
       sharedMemory: z.string().max(100_000).optional(),
       sharedDefaults: SnapshotSharedDefaultsSchema.optional(),
-      eventRules: z.array(SnapshotEventRuleSchema).max(PELAGO_SNAPSHOT_MAX_RULES).optional()
+      eventRules: z.array(SnapshotEventRuleSchema).max(PELAGO_SNAPSHOT_MAX_RULES).optional(),
+      pipelines: z.array(SnapshotPipelineSchema).max(PELAGO_SNAPSHOT_MAX_PIPELINES).optional()
     })
     .superRefine((snapshot, ctx) => {
       if (snapshot.departments) {

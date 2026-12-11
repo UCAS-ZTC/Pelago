@@ -34,7 +34,11 @@ const ACTION_FALLBACKS: Record<PelagoGovernanceAction, string> = {
   'department.delete': 'Delete Department',
   'department.assign': 'Assign Department Members',
   'department.memory.set': 'Update Department Memory',
-  'group_meta.set': 'Update Channel Type'
+  'group_meta.set': 'Update Channel Type',
+  'pipeline.upsert': 'Save SOP Pipeline',
+  'pipeline.toggle': 'Toggle SOP Pipeline',
+  'pipeline.delete': 'Delete SOP Pipeline',
+  'pipeline.gate_approval': 'Approve SOP Pipeline Gate'
 }
 
 function labelAction(action: PelagoGovernanceAction, t: Translate): string {

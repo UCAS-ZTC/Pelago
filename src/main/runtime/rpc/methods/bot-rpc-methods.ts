@@ -42,6 +42,7 @@ import { PELAGO_MODEL_FABRIC_METHODS } from './pelago-model-fabric-methods'
 import { PELAGO_MODEL_ROUTING_METHODS } from './pelago-model-routing-methods'
 import { PELAGO_IM_BRIDGE_METHODS } from './pelago-im-bridge-methods'
 import { PELAGO_ARTIFACTS_METHODS } from './pelago-artifacts-methods'
+import { PELAGO_PIPELINE_METHODS } from './pelago-pipeline-methods'
 
 export const BOT_RPC_METHODS = [
   ...BOT_METHODS,
@@ -87,5 +88,6 @@ export const BOT_RPC_METHODS = [
   ...PELAGO_MODEL_ROUTING_METHODS,
   ...PELAGO_MODEL_FABRIC_METHODS,
   ...PELAGO_IM_BRIDGE_METHODS,
-  ...PELAGO_ARTIFACTS_METHODS
+  ...PELAGO_ARTIFACTS_METHODS,
+  ...PELAGO_PIPELINE_METHODS
 ] as const

@@ -126,7 +126,10 @@ export function PelagoCompanySidebar({
     activeView === 'artifacts'
   const isAutomations =
     (activeView === 'ztc-dashboard' &&
-      (ztcSection === 'events' || ztcSection === 'integrations' || ztcSection === 'guide')) ||
+      (ztcSection === 'pipelines' ||
+        ztcSection === 'events' ||
+        ztcSection === 'integrations' ||
+        ztcSection === 'guide')) ||
     activeView === 'automations' ||
     activeView === 'skills' ||
     activeView === 'plugins'
@@ -168,7 +171,7 @@ export function PelagoCompanySidebar({
       label: t('pelago.nav.automations', 'Automations'),
       icon: Zap,
       active: isAutomations,
-      onClick: () => runNav((s) => s.openZtcDashboardPage('events'), onAfterNavigate)
+      onClick: () => runNav((s) => s.openZtcDashboardPage('pipelines'), onAfterNavigate)
     }
   ]
 

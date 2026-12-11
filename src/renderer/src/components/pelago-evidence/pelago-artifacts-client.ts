@@ -1,5 +1,5 @@
 // Typed renderer RPC client, reactive artifact loader, and mode-aware Monaco jump helper for Verified Artifacts.
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { detectLanguage } from '../../../../shared/editor-language/editor-language-detect'
 import {
   LOCAL_EXECUTION_HOST_ID,
@@ -91,6 +91,12 @@ export function usePelagoArtifact(
   const seqRef = useRef(0)
 
   const hostId = resolveArtifactsTargetHostId(target)
+  const rawTarget = target ?? defaultTarget()
+  const envId = rawTarget.kind === 'environment' ? rawTarget.environmentId : null
+  const effectiveTarget = useMemo<PelagoArtifactsRuntimeTarget>(
+    () => (envId === null ? { kind: 'local' } : { kind: 'environment', environmentId: envId }),
+    [envId]
+  )
   const requestKey = enabled && artifactId ? `${hostId}:${artifactId}:${tick}` : null
 
   useEffect(() => {
@@ -105,7 +111,6 @@ export function usePelagoArtifact(
       return
     }
     const seq = ++seqRef.current
-    const effectiveTarget = target ?? defaultTarget()
     void getPelagoVerifiedArtifact(
       artifactId,
       { includeSnapshot: true, checkSourceFreshness: true },
@@ -133,8 +138,7 @@ export function usePelagoArtifact(
           error: err instanceof Error ? err.message : 'Failed to load verified artifact.'
         })
       })
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed by requestKey to avoid ref churn on inline target objects.
-  }, [artifactId, requestKey])
+  }, [artifactId, effectiveTarget, requestKey])
 
   const current = requestKey && loaded?.key === requestKey ? loaded : null
   return {

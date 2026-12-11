@@ -28,6 +28,7 @@ import { readZtcSharedSnapshot, writeZtcSharedSoul } from '../ztc-shared/ztc-sha
 import { syncAffectedPelagoDepartmentChannels } from './pelago-department-channel-sync'
 import { buildBotOrgRecord } from './pelago-department-mutations'
 import { applyApprovedDepartmentProposal } from './pelago-department-rollback'
+import { applyApprovedPipelineProposal } from '../pelago-pipelines/pelago-pipeline-governance-apply'
 export { rollbackPelagoAuditRecord } from './pelago-governance-rollback'
 
 function parsePayload(raw: string | null): Record<string, unknown> {
@@ -253,6 +254,7 @@ export async function applyApprovedPelagoProposal(
       if (payload.paused === true) {
         await dropUnreadBotRequests(runtime, botId, 'paused')
         await runtime.pelagoOrg.onBotUnavailable(botId, `Subordinate ${prev.name} was paused.`)
+        runtime.pelagoPipelines.onBotUnavailable(botId, `Bot ${prev.name} was paused.`)
       }
       afterJson = snapBot(saved, typeof payload.soulText === 'string' ? payload.soulText : prevSoul)
       break
@@ -275,6 +277,22 @@ export async function applyApprovedPelagoProposal(
         proposal.action,
         proposal.targetId,
         payload
+      )
+      beforeJson = applied.beforeJson
+      afterJson = applied.afterJson
+      auditTargetId = applied.auditTargetId
+      break
+    }
+    case 'pipeline.upsert':
+    case 'pipeline.toggle':
+    case 'pipeline.delete':
+    case 'pipeline.gate_approval': {
+      const applied = await applyApprovedPipelineProposal(
+        runtime,
+        proposal.action,
+        proposal.targetId,
+        payload,
+        proposal.decisionNote
       )
       beforeJson = applied.beforeJson
       afterJson = applied.afterJson

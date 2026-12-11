@@ -1,4 +1,5 @@
 // RPC methods for ZTC Event Engine rule CRUD (`events.rules.*`) with Pelago governance & audit hooks.
+import { pipelineContainsShellGate } from '../../../../shared/ztc-bots/pelago-pipeline-ast-checks'
 import {
   ZtcEventRuleDeleteParams,
   ZtcEventRuleToggleParams,
@@ -15,6 +16,27 @@ type BotGate = Extract<Awaited<ReturnType<typeof authorizePelagoGovernance>>, { 
 
 function hasNotifyImRoute(routes: readonly ZtcEventRoute[] | undefined): boolean {
   return routes?.some((route) => route.action.kind === 'notify_im') ?? false
+}
+
+async function routesTargetShellPipeline(
+  context: RpcCtx,
+  routes: readonly ZtcEventRoute[] | undefined,
+  existingRoutes?: readonly ZtcEventRoute[]
+): Promise<boolean> {
+  const all = [...(routes ?? []), ...(existingRoutes ?? [])]
+  const pipelineIds = new Set<string>()
+  for (const route of all) {
+    if (route.action.kind === 'run_pipeline' && route.action.pipelineId) {
+      pipelineIds.add(route.action.pipelineId)
+    }
+  }
+  for (const id of pipelineIds) {
+    const def = await context.runtime.pelagoPipelines.getDefinition(id).catch(() => null)
+    if (def && pipelineContainsShellGate(def.rootNode)) {
+      return true
+    }
+  }
+  return false
 }
 
 function assertCallerCanMutateNotifyImRoutes(
@@ -109,13 +131,19 @@ export const ZTC_EVENT_RULE_METHODS = [
         ruleInput.routes,
         prev?.routes
       )
+      const targetsShellPipeline = await routesTargetShellPipeline(
+        context,
+        ruleInput.routes,
+        prev?.routes
+      )
       const gate = await authorizePelagoGovernance(
         context,
         { callerSessionId, botToken },
         {
           action: 'event_rule.upsert',
           eventRoutes: ruleInput.routes,
-          ...(prev ? { existingEventRoutes: prev.routes } : {})
+          ...(prev ? { existingEventRoutes: prev.routes } : {}),
+          ...(targetsShellPipeline ? { pipelineContainsShell: true } : {})
         }
       )
       if (gate.verdict === 'propose') {
@@ -148,9 +176,11 @@ export const ZTC_EVENT_RULE_METHODS = [
       const prev =
         (await context.runtime.ztcEvents.engine.listRules()).find((r) => r.id === params.id) ?? null
       assertCallerCanMutateNotifyImRoutes(context, params, prev?.routes)
+      const targetsShellPipeline = await routesTargetShellPipeline(context, prev?.routes)
       const gate = await authorizePelagoGovernance(context, params, {
         action: 'event_rule.toggle',
-        eventRoutes: prev?.routes
+        eventRoutes: prev?.routes,
+        ...(targetsShellPipeline ? { pipelineContainsShell: true } : {})
       })
       if (gate.verdict === 'propose') {
         const proposal = await queueOrAuditRule(context, gate, 'event_rule.toggle', {
@@ -193,9 +223,11 @@ export const ZTC_EVENT_RULE_METHODS = [
       const prev =
         (await context.runtime.ztcEvents.engine.listRules()).find((r) => r.id === params.id) ?? null
       assertCallerCanMutateNotifyImRoutes(context, params, prev?.routes)
+      const targetsShellPipeline = await routesTargetShellPipeline(context, prev?.routes)
       const gate = await authorizePelagoGovernance(context, params, {
         action: 'event_rule.delete',
-        eventRoutes: prev?.routes
+        eventRoutes: prev?.routes,
+        ...(targetsShellPipeline ? { pipelineContainsShell: true } : {})
       })
       if (gate.verdict === 'propose') {
         const proposal = await queueOrAuditRule(context, gate, 'event_rule.delete', {

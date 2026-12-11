@@ -1,0 +1,139 @@
+// Host runtime adapters for shell-gate CWD roots, scoped memory sinks, and structured turn decoding.
+import { resolve } from 'node:path'
+import { botMemoryDate } from '../../../shared/bot-memory-lines'
+import { quickAddBotMemoryChange } from '../../../shared/bot-memory-quick-add'
+import { parseWorkspaceKey } from '../../../shared/workspace/identity/workspace-scope'
+import type { PelagoPipelineRun } from '../../../shared/ztc-bots/pelago-pipeline-contract'
+import { ZTC_SHARED_FOLDER_NAME } from '../../../shared/ztc-bots/ztc-shared-bot-contract'
+import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
+import { botHomeFolder, botsRootFolder } from '../bot-home'
+import {
+  readPelagoDepartmentMemory,
+  writePelagoDepartmentMemory
+} from '../pelago-org/pelago-department-memory'
+import { addZtcSharedMemoryFact } from '../ztc-shared/ztc-shared-bot-store'
+
+const TURN_WRAPPER_KEYS = new Set(['outcome', 'ok', 'outputPreview', 'error'])
+
+export async function resolvePipelineShellCwdRoots(
+  runtime: OrcaRuntimeService,
+  worktreeId: string | null
+): Promise<{ fallbackCwd?: string; allowedRoots: string[] }> {
+  const roots: string[] = []
+  let fallbackCwd: string | undefined
+  if (worktreeId) {
+    const parsed = parseWorkspaceKey(worktreeId)
+    if (parsed?.type === 'folder') {
+      const folder = runtime
+        .listFolderWorkspaces?.()
+        .find((entry) => entry.id === parsed.folderWorkspaceId)
+      if (folder?.folderPath) {
+        fallbackCwd = folder.folderPath
+        roots.push(folder.folderPath)
+      }
+    } else {
+      const targetId = parsed?.type === 'worktree' ? parsed.worktreeId : worktreeId
+      try {
+        const { worktrees } = await runtime.listManagedWorktrees(undefined, Number.MAX_SAFE_INTEGER)
+        const hit = worktrees.find((wt) => wt.id === targetId || wt.id === worktreeId)
+        if (hit?.path) {
+          fallbackCwd = hit.path
+          roots.push(hit.path)
+        }
+      } catch {
+        // Worktree catalog unavailable.
+      }
+    }
+  }
+  const botsRoot = botsRootFolder()
+  roots.push(resolve(botsRoot, ZTC_SHARED_FOLDER_NAME))
+  for (const bot of runtime.bots.list()) {
+    roots.push(botHomeFolder(bot, botsRoot))
+  }
+  return { fallbackCwd: fallbackCwd ?? roots[0], allowedRoots: roots }
+}
+
+export async function appendPipelineScopedMemory(
+  runtime: OrcaRuntimeService,
+  run: PelagoPipelineRun,
+  mem: {
+    scope: 'shared' | 'department' | 'bot'
+    departmentId?: string
+    botId?: string
+    factText: string
+    sourceLabel: string
+    artifactId?: string
+  }
+): Promise<string> {
+  const author = run.actsForOwner
+    ? ({ kind: 'owner' } as const)
+    : ({ kind: 'bot', sessionId: run.runId } as const)
+  let message = 'Appended to memory'
+  let scopeKey = 'shared'
+
+  if (mem.scope === 'shared') {
+    if (!run.actsForOwner) {
+      throw new Error(
+        'Only owner-authorized pipeline runs can write to company Shared Brain memory.'
+      )
+    }
+    const res = await addZtcSharedMemoryFact(runtime.bots.memory, {
+      text: mem.factText,
+      sourceLabel: mem.sourceLabel,
+      by: author
+    })
+    message = res.alreadyInMemory ? 'Memory already recorded' : 'Appended to Shared Brain'
+    scopeKey = 'shared'
+  } else if (mem.scope === 'department') {
+    if (!mem.departmentId) {
+      throw new Error('Department memory sink requires a departmentId.')
+    }
+    const existing = await readPelagoDepartmentMemory(mem.departmentId)
+    const cleanText = mem.factText.trim().replace(/\r?\n+/g, ' ')
+    const line = `- [${botMemoryDate(new Date())}] ${cleanText} · from: ${mem.sourceLabel}`
+    if (!existing.includes(cleanText)) {
+      const next = existing.trimEnd() ? `${existing.trimEnd()}\n${line}\n` : `${line}\n`
+      await writePelagoDepartmentMemory(mem.departmentId, next)
+      message = `Appended to department "${mem.departmentId}" memory`
+    } else {
+      message = 'Department memory already recorded'
+    }
+    scopeKey = `department:${mem.departmentId}`
+  } else {
+    const targetBot = mem.botId ? runtime.bots.list().find((b) => b.id === mem.botId) : undefined
+    if (!targetBot) {
+      throw new Error(`Bot memory sink target not found: ${mem.botId ?? '(empty)'}`)
+    }
+    const cleanText = `${mem.factText.trim().replace(/\r?\n+/g, ' ')} · from: ${mem.sourceLabel}`
+    let stated = false
+    await runtime.bots.memory.change(targetBot.id, botHomeFolder(targetBot), author, (file) => {
+      const asked = quickAddBotMemoryChange(file, cleanText, botMemoryDate(new Date()))
+      stated = asked.stated
+      return asked.change
+    })
+    message = stated ? 'Bot memory already recorded' : `Appended to ${targetBot.name} memory`
+    scopeKey = `bot:${targetBot.id}`
+  }
+
+  if (mem.artifactId) {
+    await runtime.pelagoArtifacts
+      .linkMemoryProvenance({ scopeKey, factText: mem.factText, artifactId: mem.artifactId })
+      .catch(() => undefined)
+  }
+  return message
+}
+
+/** Extracts only explicit/fenced structured fields from a `bot.turn.*` result, excluding event wrapper keys. */
+export function extractStructuredTurnResult(
+  result: Record<string, unknown>
+): Record<string, unknown> | null {
+  const custom: Record<string, unknown> = {}
+  let count = 0
+  for (const [k, v] of Object.entries(result)) {
+    if (!TURN_WRAPPER_KEYS.has(k)) {
+      custom[k] = v
+      count += 1
+    }
+  }
+  return count > 0 ? custom : null
+}

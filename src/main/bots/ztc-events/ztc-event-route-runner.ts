@@ -56,6 +56,12 @@ export type ZtcEventActionExecutorDeps = {
     severity?: 'info' | 'warning' | 'critical'
     event: ZtcEventEnvelope
   }) => Promise<string>
+  runPipeline?: (input: {
+    pipelineId: string
+    input: Record<string, unknown>
+    worktreeId?: string
+    event: ZtcEventEnvelope
+  }) => Promise<string>
 }
 
 function asCardStatus(raw: string | undefined): ZtcCardStatus | undefined {
@@ -270,6 +276,19 @@ export async function executeZtcEventRoute(
         ...(title ? { title } : {}),
         message,
         ...(action.severity ? { severity: action.severity } : {}),
+        event
+      })
+    } else if (action.kind === 'run_pipeline') {
+      if (!deps.runPipeline) {
+        throw new Error('SOP Pipeline runner is unavailable on this host.')
+      }
+      const renderedInput = action.inputTemplate
+        ? renderZtcObjectTemplate(action.inputTemplate, event)
+        : { eventType: event.type, subject: event.subject ?? '', result: event.result }
+      summary = await deps.runPipeline({
+        pipelineId: action.pipelineId,
+        input: renderedInput,
+        worktreeId: action.worktreeId,
         event
       })
     }

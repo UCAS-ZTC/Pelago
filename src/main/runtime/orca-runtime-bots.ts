@@ -39,6 +39,7 @@ import { botItemOwnerOfMail } from '../bots/bot-item-owner-admission'
 import { UnsettledBotSessions } from '../bots/bot-unsettled-sessions'
 import { ZtcCardsHost } from '../bots/ztc-cards/ztc-cards-host'
 import { PelagoArtifactsHost } from '../bots/pelago-artifacts/pelago-artifacts-host'
+import { createRuntimePelagoPipelines } from '../bots/pelago-pipelines/pelago-pipelines-host'
 import { createRuntimeZtcEvents } from '../bots/ztc-events/ztc-event-runtime-wiring'
 import { createRuntimePelagoOrg } from '../bots/pelago-org/pelago-org-host'
 import { emitWorkerDispatchSettledToZtcEvents } from '../bots/ztc-events/ztc-event-producers'
@@ -111,6 +112,7 @@ export abstract class OrcaRuntimeWithBots extends OrcaRuntimeWithLinearCommands 
       void this.botWork.forgetBot(botId)
       void this.botCards.removeByBot(botId)
       void this.pelagoArtifacts.removeByBot(botId)
+      this.pelagoPipelines.onBotUnavailable(botId, 'Bot was removed during pipeline execution.')
       this.bots.memory.removed(botId)
       void this.bots.slackIcons.forget(botId).catch(() => undefined)
     }
@@ -226,6 +228,14 @@ export abstract class OrcaRuntimeWithBots extends OrcaRuntimeWithLinearCommands 
     () => this.botChangeNotices.changed({ kinds: ['org'] })
   )
 
+  /** Pelago Phase 2 declarative SOP pipelines, 0-token quality gates, and model-swap eval host. */
+  readonly pelagoPipelines = createRuntimePelagoPipelines(
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: OrcaRuntimeWithBots is only instantiated as OrcaRuntimeService; PelagoPipelinesHost reads runtime lazily.
+    this as unknown as Parameters<typeof createRuntimePelagoPipelines>[0],
+    this.botsDb,
+    () => this.botChangeNotices.changed({ kinds: ['pipelines'] })
+  )
+
   /** Bidirectional Feishu & Telegram IM Remote Control Bridge (zero-bloat official protocols). */
   readonly imBridge = createRuntimeImBridge(
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: OrcaRuntimeWithBots is only instantiated as OrcaRuntimeService; ImBridgeRuntimeService reads runtime lazily.
@@ -337,6 +347,7 @@ export abstract class OrcaRuntimeWithBots extends OrcaRuntimeWithLinearCommands 
     this.botChangeNotices.dispose()
     this.botCards.dispose()
     this.pelagoArtifacts.dispose()
+    this.pelagoPipelines.dispose()
     this.pelagoOrg.dispose()
     await this.ztcEvents.dispose()
     this.botsDb.dispose()

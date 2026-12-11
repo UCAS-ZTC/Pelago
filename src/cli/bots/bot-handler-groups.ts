@@ -115,6 +115,23 @@ export const BOT_HANDLER_GROUPS: HandlerGroup[] = [
     load: async () => (await import('./pelago-artifacts.js')).PELAGO_ARTIFACT_HANDLERS
   },
   {
+    name: 'pelago-pipelines',
+    keys: [
+      'bot pipeline list',
+      'bot pipeline show',
+      'bot pipeline upsert',
+      'bot pipeline remove',
+      'bot pipeline run',
+      'bot pipeline runs',
+      'bot pipeline status',
+      'bot pipeline pause',
+      'bot pipeline resume',
+      'bot pipeline cancel',
+      'bot pipeline compare'
+    ],
+    load: async () => (await import('./pelago-pipelines.js')).PELAGO_PIPELINE_HANDLERS
+  },
+  {
     name: 'bot-cards',
     keys: [
       'bot card list',

@@ -20,6 +20,7 @@ export function routesStayWithinBotIds(
     if (
       action.kind === 'run_command' ||
       action.kind === 'run_automation' ||
+      action.kind === 'run_pipeline' ||
       action.kind === 'emit_event' ||
       action.kind === 'notify_im'
     ) {

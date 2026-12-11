@@ -1,5 +1,6 @@
 // Pure dry-run diff preview comparing a validated `.pelago.json` snapshot against live host state.
 import { parseBotMemoryFacts } from '../bot-memory-lines'
+import { pipelineContainsShellGate } from './pelago-pipeline-ast-checks'
 import type {
   PelagoCompanySnapshot,
   PelagoSnapshotEventRule,
@@ -17,6 +18,10 @@ export type PelagoSnapshotDiffSummary = {
   rulesToSkip: number
   shellCommandRuleCount: number
   crossHostRuleCount: number
+  pipelinesToAdd: number
+  pipelinesToUpdate: number
+  pipelinesToSkip: number
+  shellGatePipelineCount: number
   willUpdateSoul: boolean
   willUpdateMemory: boolean
   memoryFactsToAdd: number
@@ -74,6 +79,8 @@ export function computePelagoSnapshotDiff(
     liveProviderIds?: ReadonlySet<string>
     liveProviderIdsWithKeys?: ReadonlySet<string>
     liveRouteGroupIds?: ReadonlySet<string>
+    pipelineIds?: ReadonlySet<string>
+    pipelineNamesLower?: ReadonlySet<string>
   },
   mode: PelagoSnapshotImportMode,
   includeShellRules = false
@@ -114,6 +121,31 @@ export function computePelagoSnapshotDiff(
       rulesToUpdate += 1
     } else {
       rulesToSkip += 1
+    }
+  }
+
+  let shellGatePipelineCount = 0
+  let pipelinesToAdd = 0
+  let pipelinesToUpdate = 0
+  let pipelinesToSkip = 0
+  for (const pipe of incoming.pipelines ?? []) {
+    const hasShell = pipelineContainsShellGate(pipe.rootNode)
+    if (hasShell) {
+      shellGatePipelineCount += 1
+      if (!includeShellRules) {
+        pipelinesToSkip += 1
+        continue
+      }
+    }
+    const exists =
+      (pipe.pipelineId !== undefined && Boolean(live.pipelineIds?.has(pipe.pipelineId))) ||
+      Boolean(live.pipelineNamesLower?.has(pipe.name.trim().toLowerCase()))
+    if (!exists) {
+      pipelinesToAdd += 1
+    } else if (mode === 'replace') {
+      pipelinesToUpdate += 1
+    } else {
+      pipelinesToSkip += 1
     }
   }
 
@@ -214,6 +246,10 @@ export function computePelagoSnapshotDiff(
     rulesToSkip,
     shellCommandRuleCount,
     crossHostRuleCount,
+    pipelinesToAdd,
+    pipelinesToUpdate,
+    pipelinesToSkip,
+    shellGatePipelineCount,
     willUpdateSoul:
       typeof incoming.sharedSoul === 'string' &&
       incoming.sharedSoul.trim().length > 0 &&

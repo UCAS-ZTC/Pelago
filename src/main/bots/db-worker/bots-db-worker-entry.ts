@@ -17,6 +17,11 @@ import {
   isPelagoArtifactsOp
 } from '../pelago-artifacts/pelago-artifacts-ops'
 import { PelagoArtifactsStore } from '../pelago-artifacts/pelago-artifacts-store'
+import {
+  callPelagoPipelinesOp,
+  isPelagoPipelinesOp
+} from '../pelago-pipelines/pelago-pipelines-ops'
+import { PelagoPipelinesStore } from '../pelago-pipelines/pelago-pipelines-store'
 import type {
   BotsDbStoreName,
   BotsDbWorkerRequest,
@@ -102,6 +107,18 @@ function openArtifacts(path: string): OpenStore {
   }
 }
 
+function openPipelines(path: string): OpenStore {
+  const store = PelagoPipelinesStore.open(path)
+  return {
+    call: (op, args) =>
+      isPelagoPipelinesOp(op)
+        ? { found: true, value: callPelagoPipelinesOp(store, op, args) }
+        : { found: false },
+    shrinkMemory: () => store.shrinkMemory(),
+    dispose: () => store.dispose()
+  }
+}
+
 /** Each store this worker hosts, by the name requests carry. */
 const STORES: Record<BotsDbStoreName, (path: string) => OpenStore> = {
   items: openItems,
@@ -109,7 +126,8 @@ const STORES: Record<BotsDbStoreName, (path: string) => OpenStore> = {
   cards: openCards,
   events: openEvents,
   org: openOrg,
-  artifacts: openArtifacts
+  artifacts: openArtifacts,
+  pipelines: openPipelines
 }
 
 const opened = new Map<string, OpenStore>()

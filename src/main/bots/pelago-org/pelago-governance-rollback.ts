@@ -23,6 +23,7 @@ import {
 import { writeZtcSharedSoul } from '../ztc-shared/ztc-shared-bot-store'
 import { syncAffectedPelagoDepartmentChannels } from './pelago-department-channel-sync'
 import { rollbackDepartmentAudit } from './pelago-department-rollback'
+import { rollbackPipelineAudit } from '../pelago-pipelines/pelago-pipeline-governance-apply'
 
 const inFlightRollbacks = new Set<string>()
 
@@ -240,6 +241,12 @@ export async function rollbackPelagoAuditRecord(
       case 'department.upsert':
       case 'group_meta.set':
         await rollbackDepartmentAudit(runtime, audit, before)
+        break
+      case 'pipeline.upsert':
+      case 'pipeline.toggle':
+      case 'pipeline.delete':
+      case 'pipeline.gate_approval':
+        await rollbackPipelineAudit(runtime, audit, before)
         break
       case 'shared_memory.edit':
       case 'shared_memory.undo':
