@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
 import { pathToFileURL } from 'node:url'
@@ -12,10 +12,13 @@ const HTML_ATTRIBUTE = /\b(src|srcset|href)\s*=\s*(?:"([^"]*)"|'([^']*)')/gi
 const MARKDOWN_LINK = /!?\[[^\]]*\]\((?:<([^<>\n]*)>|([^)\s]+))(?:\s+"[^"]*")?\)/g
 
 function readmeFiles(root) {
-  const translated = readdirSync(path.join(root, TRANSLATED_README_DIR))
-    .filter((name) => name.endsWith('.md'))
-    .sort()
-    .map((name) => path.posix.join('docs', 'readme', name))
+  const translatedDir = path.join(root, TRANSLATED_README_DIR)
+  const translated = existsSync(translatedDir)
+    ? readdirSync(translatedDir)
+        .filter((name) => name.endsWith('.md'))
+        .sort()
+        .map((name) => path.posix.join('docs', 'readme', name))
+    : []
   return ['README.md', ...translated]
 }
 
