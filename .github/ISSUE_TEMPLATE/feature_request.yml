@@ -1,0 +1,26 @@
+name: 功能建议 / Feature request
+description: 提出新的想法或改进建议
+title: '[Feature] '
+labels:
+  - enhancement
+body:
+  - type: textarea
+    id: scenario
+    attributes:
+      label: 使用场景
+      description: 你在做什么事情时遇到了不便？
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 期望的效果
+      description: 希望 Pelago 怎样帮你解决这个问题
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: 目前的替代做法（可选）
