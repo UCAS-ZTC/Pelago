@@ -92,25 +92,17 @@ design-docs/
 # Planning docs stay local; allow durable documentation below.
 docs/**
 !docs/
-!docs/site/
-!docs/site/**
 !docs/assets/
 !docs/assets/**
-!docs/readme/
-!docs/readme/**
 !docs/releases/
 !docs/releases/**
-!docs/bug-reproductions/
-!docs/bug-reproductions/**
 !docs/STYLEGUIDE.md
-!docs/development.md
 !docs/styleguide/
 !docs/styleguide/**
-!docs/agents-md-refs/
-!docs/agents-md-refs/**
-!docs/agent-skill-sharing-implementation-checklist.md
-!docs/mobile-terminal-shortcut-bar.md
-!docs/pelago-v0.1.0-account-audit.md
+!docs/reference/
+!docs/reference/**
+!docs/schemas/
+!docs/schemas/**
 
 .stably/*
 !.stably/docs/
@@ -126,11 +118,11 @@ validation-screenshots/
 test-results/
 playwright-report/
 
-# Claude Code settings are machine-local.
+# Local AI coding agent / editor configs stay out of the repo.
+/.claude/
 **/.claude/settings.local.json
-
-# Agent skills are installed per machine.
-/.claude/skills/
+/.mcp.json
+/opencode.json
 /.agents/skills/
 /skills-lock.json
 

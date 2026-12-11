@@ -4,7 +4,6 @@
     "config/scripts/ztc/ztc-privacy-guard.test.mjs",
     "config/ztc-privacy-allowlist.json",
     "config/scripts/bot-apps/public-address.mjs",
-    "docs/agent-skill-sharing-implementation-checklist.md",
     "mobile/README.md",
     "mobile/app/h/[hostId]/edit.tsx",
     "mobile/google-services.json",
@@ -44,13 +43,7 @@
     "src/shared/observability/redactor.test.ts",
     "src/shared/terminal/links/terminal-file-link-conformance.ts"
   ],
-  "ignorePathPrefixes": [
-    "docs/assets/",
-    "docs/bug-reproductions/",
-    "docs/readme/",
-    "docs/site/",
-    "src/renderer/src/i18n/locales/"
-  ],
+  "ignorePathPrefixes": ["docs/assets/", "src/renderer/src/i18n/locales/"],
   "skipHeuristicFilePatterns": [
     "\\.test\\.(?:[cm]?[jt]sx?)$",
     "\\.spec\\.(?:[cm]?[jt]sx?)$",
