@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 使用问答与交流 / Questions & Ideas
+    url: https://github.com/UCAS-ZTC/Pelago/discussions
+    about: 使用疑问、经验分享与开放讨论请发到 Discussions
+  - name: 安全漏洞报告 / Security vulnerability
+    url: https://github.com/UCAS-ZTC/Pelago/security/advisories/new
+    about: 请通过私密渠道报告安全问题，不要公开提交 Issue
