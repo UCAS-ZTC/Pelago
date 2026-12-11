@@ -24,7 +24,7 @@ import {
 import { openHelpLink } from './help-link-open'
 import type { HelpMenuDividers, SetupMilestones } from './help-menu-controller'
 
-const DOCS_URL = 'https://github.com/UCAS-ZTC/Pelago/blob/main/docs/PELAGO.md'
+const DOCS_URL = 'https://github.com/UCAS-ZTC/Pelago#readme'
 const CHANGELOG_URL = 'https://github.com/UCAS-ZTC/Pelago/releases'
 const GITHUB_URL = 'https://github.com/UCAS-ZTC/Pelago'
 const NO_UPDATE_CHECK_MODIFIERS = {

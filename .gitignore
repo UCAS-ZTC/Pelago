@@ -110,7 +110,6 @@ docs/**
 !docs/agents-md-refs/**
 !docs/agent-skill-sharing-implementation-checklist.md
 !docs/mobile-terminal-shortcut-bar.md
-!docs/PELAGO.md
 !docs/pelago-v0.1.0-account-audit.md
 
 .stably/*
