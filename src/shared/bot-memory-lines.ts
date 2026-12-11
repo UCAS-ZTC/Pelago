@@ -3,7 +3,7 @@
 
 import { botMemoryPutBack } from './bot-memory-anchors'
 import { BOT_MEMORY_FENCE, botMemoryFenceOpeners } from './bot-memory-fences'
-import { ZTC_SHARED_MEMORY_SEED_INTROS } from './ztc-bots/ztc-shared-bot-contract'
+import { ZTC_SHARED_MEMORY_SEED_INTROS } from './ztc-bots/ztc-shared-seed-templates'
 
 /** Lines of MEMORY.md a session loads at start; the rest stays on disk for the bot to read. */
 export const BOT_MEMORY_INDEX_LINE_CAP = 200
