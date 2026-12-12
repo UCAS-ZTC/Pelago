@@ -235,4 +235,4 @@ Pelago 目前处于早期开源与持续演进阶段，完整版本发布记录�
 ## 参与共建与开源协议
 
 - 欢迎通过 [**GitHub Issues**](https://github.com/UCAS-ZTC/Pelago/issues) 反馈使用体验、提出想法或提交 Pull Request。
-- 本项目遵循 [**MIT License**](LICENSE) 开源。
+- 本项目基于开源项目 [**Orca**](https://github.com/stablyai/orca)（`v1.4.290`）构建与演进，遵循 [**MIT License**](LICENSE) 开源。

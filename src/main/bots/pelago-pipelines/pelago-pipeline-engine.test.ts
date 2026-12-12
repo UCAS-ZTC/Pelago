@@ -426,8 +426,10 @@ describe('PelagoPipelineEngine invariants', () => {
     expect(() => resolveSafePipelineCwd('\\\\evil-server\\share')).toThrow()
     expect(() => resolveSafePipelineCwd('/\\evil-server/share')).toThrow()
     expect(() => resolveSafePipelineCwd('C:\\safe\\file.txt:ads')).toThrow()
-    expect(() => resolveSafePipelineCwd('../../etc', 'C:\\workspace')).toThrow()
-    expect(() => resolveSafePipelineCwd('C:\\Windows\\System32', 'C:\\workspace')).toThrow()
+    const workspaceRoot = process.platform === 'win32' ? 'C:\\workspace' : '/tmp/pelago-workspace'
+    const outsideAbs = process.platform === 'win32' ? 'C:\\Windows\\System32' : '/etc'
+    expect(() => resolveSafePipelineCwd('../../etc', workspaceRoot)).toThrow()
+    expect(() => resolveSafePipelineCwd(outsideAbs, workspaceRoot)).toThrow()
 
     const boundPosix = bindSafeShellTemplateEnv(
       'echo {{input.topic}}',
