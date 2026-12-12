@@ -232,6 +232,18 @@ Pelago 目前处于早期开源与持续演进阶段，完整版本发布记录�
 
 ---
 
+## Star History
+
+<a href="https://www.star-history.com/#UCAS-ZTC/Pelago&Date">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=UCAS-ZTC/Pelago&type=Date&theme=dark" />
+    <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=UCAS-ZTC/Pelago&type=Date" />
+    <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=UCAS-ZTC/Pelago&type=Date" width="100%" />
+  </picture>
+</a>
+
+---
+
 ## 参与共建与开源协议
 
 - 欢迎通过 [**GitHub Issues**](https://github.com/UCAS-ZTC/Pelago/issues) 反馈使用体验、提出想法或提交 Pull Request。
