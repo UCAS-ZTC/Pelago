@@ -1,10 +1,14 @@
 // Native grounded extraction step path producing host-stamped VerifiedArtifacts inside SOP Pipelines.
 import type { Bot } from '../../../shared/bot-types'
+import type { PelagoDepartmentRecord } from '../../../shared/ztc-bots/pelago-department-schema'
 import {
   clampTier,
   type EffectivePelagoModelPolicy
 } from '../../../shared/ztc-bots/pelago-model-policy-resolution'
-import type { PelagoRoutableTier } from '../../../shared/ztc-bots/pelago-model-registry-schema'
+import type {
+  PelagoModelPolicy,
+  PelagoRoutableTier
+} from '../../../shared/ztc-bots/pelago-model-registry-schema'
 import type {
   PelagoPipelineAgentStepNode,
   PelagoPipelineRun
@@ -18,10 +22,8 @@ import { getHostModelFabricService } from '../../model-fabric/model-fabric-runti
 import { extractGroundedWithModelFabric } from '../../pelago-grounding/pelago-grounded-extractor'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { resolveArtifactSourceInput } from '../pelago-artifacts/pelago-artifact-source-reader'
-import {
-  computeUsageEventCost,
-  isBotBudgetHardLocked
-} from '../pelago-model-routing/pelago-model-budget'
+import { evaluateLayeredBotBudgetStatus } from '../pelago-model-routing/pelago-layered-budget'
+import { computeUsageEventCost } from '../pelago-model-routing/pelago-model-budget'
 import type { StepDriverOutcome } from './pelago-pipeline-step-driver'
 
 export async function tryExecuteGroundedExtractStep(args: {
@@ -33,6 +35,9 @@ export async function tryExecuteGroundedExtractStep(args: {
   evalRoot: Record<string, unknown>
   prompt: string
   policy: EffectivePelagoModelPolicy
+  companyPolicy?: PelagoModelPolicy | null
+  departments?: readonly PelagoDepartmentRecord[]
+  departmentsUnavailable?: boolean
   effectiveTier?: PelagoRoutableTier
   effectiveModelSpec?: string
   vaultSecrets: readonly string[]
@@ -113,10 +118,19 @@ export async function tryExecuteGroundedExtractStep(args: {
     allowedTiers,
     modelFabricService: svc,
     signal: args.signal,
-    checkBudgetHardLocked: () =>
-      policy.budget && isBotBudgetHardLocked(bot.id, policy.budget)
-        ? `Bot "${bot.name}" hit its configured model budget hard cap.`
+    checkBudgetHardLocked: () => {
+      const check = evaluateLayeredBotBudgetStatus({
+        bot,
+        companyPolicy: args.companyPolicy,
+        departments: args.departments,
+        departmentsUnavailable: args.departmentsUnavailable,
+        allBots: runtime.bots.list(),
+        effectiveBudget: policy.budget
+      })
+      return check.hardLocked
+        ? `Bot "${bot.name}" hit configured model budget hard cap (${check.reasons.join('; ') || 'hard cap'}).`
         : null
+    }
   })
   const saved = await runtime.pelagoArtifacts.save(artifact)
   const dataPart = saved.parts.find((p) => p.kind === 'data')

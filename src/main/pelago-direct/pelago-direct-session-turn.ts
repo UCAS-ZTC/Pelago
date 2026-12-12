@@ -1,6 +1,7 @@
 // Executes and settles one Pelago Direct turn row (`running` -> `completed` | `interrupted`).
 import { randomUUID } from 'node:crypto'
 import type { AgentChatPermissionChoice } from '../../shared/agent-launch/permissions/agent-chat-permission-mode'
+import { AGENT_SESSION_TURN_NOTICE_PRESENTATION } from '../../shared/agent-session/journal/agent-session-turn-notice'
 import type { Bot } from '../../shared/bot-types'
 import type { NativeChatBlock } from '../../shared/native-chat/native-chat-types'
 import type {
@@ -9,6 +10,7 @@ import type {
 } from '../../shared/ztc-bots/pelago-model-registry-schema'
 import type { PelagoVerifiedArtifact } from '../../shared/ztc-bots/pelago-verified-artifact-contract'
 import type { ReadOnlySessionMode } from '../bots/bot-look-around-policy'
+import { readCompanyModelPolicy } from '../bots/pelago-model-routing/pelago-model-registry-store'
 import { getHostModelFabricService } from '../model-fabric/model-fabric-runtime-service'
 import type { AgentSessionJournalReads } from '../native-chat/agent-session-journal/journal-reads'
 import type { StructuredAgentSessionEventSink } from '../native-chat/agent-session-wire/journal-ingress/structured-agent-session-event-sink'
@@ -74,6 +76,7 @@ export type RunPelagoDirectSessionTurnParams = {
   resolveBotAllowedTiers?: (bot: Bot) => Promise<readonly PelagoRoutableTier[]>
   saveVerifiedArtifact?: (artifact: PelagoVerifiedArtifact) => Promise<PelagoVerifiedArtifact>
   mcpBridge?: PelagoDirectMcpBridge
+  shouldEmitCompactionNotice?: (floorKey: string, count: number) => boolean
   isEnded: () => boolean
   controller: AbortController
   onDone: () => void
@@ -95,45 +98,60 @@ export async function executePelagoDirectSessionTurn(
     const blocks: readonly NativeChatBlock[] = args.userBlocks ?? [
       { type: 'text', text: args.text }
     ]
-    const [replay, resolvedInput, effectiveBudget, allowedTiers, mcpSnap] = await Promise.all([
-      replayJournalToIrMessagesWithMeta(args.reads(), {
-        signal: args.controller.signal,
-        skipItemIds: args.skipIds
-      }),
-      resolveDirectUserMessageParts(blocks, {
-        launchDirectory: args.launchDirectory,
-        actsForOwner,
-        signal: args.controller.signal
-      }),
-      liveBot
-        ? (args.resolveBotBudget?.(liveBot) ?? Promise.resolve(liveBot.modelPolicy?.budget))
-        : Promise.resolve(undefined),
-      liveBot && args.resolveBotAllowedTiers
-        ? args.resolveBotAllowedTiers(liveBot).catch(() => ['economy'] as const)
-        : Promise.resolve(undefined),
-      args.mcpBridge
-        ? ((mcpPrepared = true),
-          args.mcpBridge.prepareForTurn({
-            bot: liveBot,
-            readBot: args.readBot,
-            readActsForOwner: args.readActsForOwner,
-            worktreeId: args.worktreeId ?? null,
-            readOnlyMode: args.readOnlyMode,
-            vaultSecrets,
-            signal: args.controller.signal
-          }))
-        : Promise.resolve({ tools: [], metaByName: new Map(), failedServers: [], extraSecrets: [] })
-    ])
+    const [replay, resolvedInput, effectiveBudget, companyPolicy, allowedTiers, mcpSnap] =
+      await Promise.all([
+        replayJournalToIrMessagesWithMeta(args.reads(), {
+          signal: args.controller.signal,
+          skipItemIds: args.skipIds
+        }),
+        resolveDirectUserMessageParts(blocks, {
+          launchDirectory: args.launchDirectory,
+          actsForOwner,
+          signal: args.controller.signal
+        }),
+        liveBot
+          ? (args.resolveBotBudget?.(liveBot) ?? Promise.resolve(liveBot.modelPolicy?.budget))
+          : Promise.resolve(undefined),
+        readCompanyModelPolicy().catch(() => null),
+        liveBot && args.resolveBotAllowedTiers
+          ? args.resolveBotAllowedTiers(liveBot).catch(() => ['economy'] as const)
+          : Promise.resolve(undefined),
+        args.mcpBridge
+          ? ((mcpPrepared = true),
+            args.mcpBridge.prepareForTurn({
+              bot: liveBot,
+              readBot: args.readBot,
+              readActsForOwner: args.readActsForOwner,
+              worktreeId: args.worktreeId ?? null,
+              readOnlyMode: args.readOnlyMode,
+              vaultSecrets,
+              signal: args.controller.signal
+            }))
+          : Promise.resolve({
+              tools: [],
+              metaByName: new Map(),
+              failedServers: [],
+              extraSecrets: []
+            })
+      ])
     if (mcpSnap.extraSecrets.length > 0) {
       vaultSecrets = [...vaultSecrets, ...mcpSnap.extraSecrets]
     }
-    const emitNotice = (text: string): void => {
+    const emitNotice = (
+      text: string,
+      presentation: 'turn-notice' | 'compaction' = AGENT_SESSION_TURN_NOTICE_PRESENTATION
+    ): void => {
       if (args.isEnded()) {
         return
       }
       args.sink.appendItem(
         buildDirectJournalIdentity('pelago-direct', args.sessionId, `pd-warn:${randomUUID()}`),
-        { kind: 'status', tone: 'notice', text: scrubDirectToolText(text, vaultSecrets) },
+        {
+          kind: 'status',
+          tone: 'notice',
+          presentation,
+          text: scrubDirectToolText(text, vaultSecrets)
+        },
         { turnScope: args.turnScope }
       )
       args.sink.publish()
@@ -150,9 +168,20 @@ export async function executePelagoDirectSessionTurn(
         .join(', ')
       emitNotice(`Host MCP server(s) unavailable for this turn: ${summary}`)
     }
-    if (replay.compactedMessages > 0) {
+    const floor = await args
+      .reads()
+      .contextFloor()
+      .catch(() => null)
+    const floorKey = floor ? `${floor.epoch}:${floor.sequence}` : '0'
+    if (
+      replay.compactedMessages > 0 &&
+      (args.shouldEmitCompactionNotice
+        ? args.shouldEmitCompactionNotice(floorKey, replay.compactedMessages)
+        : true)
+    ) {
       emitNotice(
-        `Compacted ${replay.compactedMessages} earlier session message(s) into a concise context summary.`
+        `Compacted ${replay.compactedMessages} earlier session message(s) into a concise context summary.`,
+        'compaction'
       )
     }
     const scrubbedHistory = scrubReplayedIrMessages(replay.messages, vaultSecrets)
@@ -166,9 +195,12 @@ export async function executePelagoDirectSessionTurn(
       ...(mcpHint ? [mcpHint] : []),
       ...(args.standingInstructions?.trim() ? [args.standingInstructions.trim()] : [])
     ]
-    const checkBudgetHardLocked = liveBot
-      ? buildDirectBudgetCheck(liveBot, effectiveBudget, emitNotice)
-      : undefined
+    const checkBudgetHardLocked = buildDirectBudgetCheck(
+      liveBot,
+      effectiveBudget,
+      companyPolicy,
+      emitNotice
+    )
     const res = await runPelagoDirectTurnLoop({
       sessionId: args.sessionId,
       agent: 'pelago-direct',

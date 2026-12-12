@@ -30,6 +30,7 @@ export function PelagoPipelinesOverlays({
   inspectedEvidence,
   onCloseComposer,
   onSavedComposer,
+  onTriggerRunFromComposer,
   onCloseImport,
   onCloseRunInput,
   onRunWithInput,
@@ -52,6 +53,7 @@ export function PelagoPipelinesOverlays({
   inspectedEvidence: { evidence: ZtcEvidenceRef; title: string } | null
   onCloseComposer: () => void
   onSavedComposer: (pipelineId: string, runId?: string) => void
+  onTriggerRunFromComposer?: (pipeline: PelagoPipelineDefinition) => void
   onCloseImport: () => void
   onCloseRunInput: () => void
   onRunWithInput: (
@@ -75,6 +77,7 @@ export function PelagoPipelinesOverlays({
         offline={offline}
         onClose={onCloseComposer}
         onSaved={onSavedComposer}
+        onRunPipeline={onTriggerRunFromComposer}
       />
 
       <PelagoPipelineBlueprintImportDialog

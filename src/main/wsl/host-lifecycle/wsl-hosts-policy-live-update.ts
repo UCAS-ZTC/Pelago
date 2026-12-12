@@ -1,4 +1,5 @@
 import { getAppEnvironment } from '../../../shared/app-lifecycle/app-environment'
+import type { GlobalSettings } from '../../../shared/settings/global-settings-types'
 import { isWslHostsInternalGateOpen } from '../../../shared/remote-runtime/wsl-hosts/wsl-host-internal-gate'
 import {
   parseWslHostsPolicy,
@@ -15,6 +16,7 @@ import {
   type ReleaseAssetPolicyLiveUpdateDeps,
   type ReleaseAssetPolicySpec
 } from '../../remote-policies/release-asset-policy-live-update'
+import { isPelagoCloudCompatEnabled } from '../../startup/cloud-startup/pelago-cloud-compat-gate'
 import { noteWslHostsLivePolicyBlock } from './wsl-host-gate'
 
 export type WslHostsPolicyChannel = ReleaseAssetPolicyChannel
@@ -66,9 +68,15 @@ export class WslHostsPolicyLiveUpdater extends ReleaseAssetPolicyLiveUpdater<Wsl
   }
 }
 
-/** Fetches only where the launch environment opened the gate, even while a cached block closes it. */
-export function startWslHostsPolicyLiveUpdates(): void {
-  if (process.platform !== 'win32' || !isWslHostsInternalGateOpen(process.env)) {
+/** Fetches only when Cloud Compat (or explicit env opt-in) and the launch gate are open. */
+export function startWslHostsPolicyLiveUpdates(
+  settings?: Pick<GlobalSettings, 'pelagoCloudCompatEnabled'> | null
+): void {
+  if (
+    process.platform !== 'win32' ||
+    !isWslHostsInternalGateOpen(process.env) ||
+    (!isPelagoCloudCompatEnabled(settings) && process.env.ORCA_WSL_HOSTS_LIVE_POLICY !== '1')
+  ) {
     return
   }
   const environment = getAppEnvironment()

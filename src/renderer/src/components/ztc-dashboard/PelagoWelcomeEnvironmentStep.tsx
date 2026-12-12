@@ -1,6 +1,18 @@
 // Step 1 of Pelago's unified onboarding wizard: CLI detection status, UI language switcher, and workflow focus picker.
-import { useRef, type KeyboardEvent } from 'react'
-import { Bot, Check, Code2, Globe, Loader2, RefreshCw, Sparkles, Terminal } from 'lucide-react'
+import { useRef, useState, type KeyboardEvent } from 'react'
+import {
+  Bot,
+  Check,
+  Code2,
+  Globe,
+  KeyRound,
+  Loader2,
+  RefreshCw,
+  Sparkles,
+  Terminal
+} from 'lucide-react'
+import { PelagoModelFabricAddDialog } from '@/components/settings/bots/ztc-shared/PelagoModelFabricAddDialog'
+import type { ZtcSharedRuntimeTarget } from '@/components/settings/bots/ztc-shared/ztc-shared-bot-client'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { i18n } from '@/i18n/i18n'
@@ -33,7 +45,11 @@ export function PelagoWelcomeEnvironmentStep({
   onSelectLanguage,
   hideLanguageBar = false,
   focus,
-  onSelectFocus
+  onSelectFocus,
+  hasReadyFabric = false,
+  fabricProviderIds,
+  fabricTarget,
+  onFabricProviderAdded
 }: {
   detectedAgents: readonly TuiAgent[]
   detectingAgents: boolean
@@ -44,9 +60,14 @@ export function PelagoWelcomeEnvironmentStep({
   hideLanguageBar?: boolean
   focus: PelagoPrimaryFocus
   onSelectFocus: (next: PelagoPrimaryFocus) => void
+  hasReadyFabric?: boolean
+  fabricProviderIds?: ReadonlySet<string>
+  fabricTarget?: ZtcSharedRuntimeTarget
+  onFabricProviderAdded?: () => void
 }): React.JSX.Element {
   const t = useTranslate()
   const radioRefs = useRef<(HTMLButtonElement | null)[]>([])
+  const [addFabricOpen, setAddFabricOpen] = useState(false)
   const activeLanguage =
     !uiLanguage || uiLanguage === UI_LANGUAGE_SYSTEM ? i18n.language : uiLanguage
 
@@ -158,15 +179,53 @@ export function PelagoWelcomeEnvironmentStep({
               {t(
                 'ztc.onboarding.step1.cliEmpty',
                 'No coding CLI detected on PATH yet. You can install or connect Claude Code, Codex, OpenCode, or Grok anytime in Settings → AI Engine.'
-              )}{' '}
-              {t(
-                'pelago.direct.noCliHint',
-                'No CLI installed? Add an API key, Ollama, or local Magpie gateway in Model Fabric to chat right away with Pelago Direct.'
               )}
             </p>
           </div>
         ) : null}
+
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-2">
+          <div className="flex min-w-0 items-center gap-1.5 text-2xs">
+            <KeyRound className="size-3.5 shrink-0 text-primary" aria-hidden />
+            <span className="font-medium text-foreground">
+              {t('pelago.onboarding.directTitle', 'Built-in Pelago Direct (BYOK / Ollama)')}
+            </span>
+            {hasReadyFabric ? (
+              <Badge variant="success">{t('pelago.onboarding.directReady', 'Ready')}</Badge>
+            ) : (
+              <span className="text-muted-foreground">
+                {t(
+                  'pelago.onboarding.directZeroCliNote',
+                  'Zero external CLI required — connect an API key or Ollama'
+                )}
+              </span>
+            )}
+          </div>
+          <Button
+            type="button"
+            size="xs"
+            variant={hasReadyFabric ? 'outline' : 'default'}
+            onClick={() => setAddFabricOpen(true)}
+          >
+            <KeyRound className="size-3" aria-hidden />
+            <span>
+              {hasReadyFabric
+                ? t('pelago.onboarding.addAnotherProvider', 'Add Another Provider')
+                : t('pelago.onboarding.connectApiKeyOrOllama', 'Connect API Key / Ollama')}
+            </span>
+          </Button>
+        </div>
       </div>
+
+      <PelagoModelFabricAddDialog
+        open={addFabricOpen}
+        initialPresetId="openai"
+        existingIds={fabricProviderIds ?? new Set()}
+        target={fabricTarget}
+        onOpenChange={setAddFabricOpen}
+        onPartialSave={() => onFabricProviderAdded?.()}
+        onCreated={() => onFabricProviderAdded?.()}
+      />
 
       {!hideLanguageBar ? (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-muted/20 px-3 py-2">

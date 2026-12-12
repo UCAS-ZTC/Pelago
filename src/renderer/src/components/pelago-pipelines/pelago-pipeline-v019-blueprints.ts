@@ -149,3 +149,38 @@ export function buildPartnerA2aAuditRoot(
     ]
   }
 }
+
+/** Read-only stateless `direct_http` SOP blueprint safe for 1-click Cross-Team A2A Agent Card exposure & Sandbox Eval. */
+export function buildA2aReadOnlyBriefRoot(
+  roles: Readonly<Record<string, string>>
+): PelagoPipelineSequenceNode {
+  return {
+    id: 'root',
+    kind: 'sequence',
+    steps: [
+      {
+        id: 'a2a-brief-draft',
+        kind: 'agent_step',
+        title: 'Synthesize Read-Only Structured Brief',
+        botTarget: roles.analyst ?? '$chief',
+        executionMode: 'direct_http',
+        tier: 'economy',
+        outputMode: 'json',
+        outputKey: 'brief',
+        promptTemplate:
+          'Prepare a concise read-only executive brief on "{{input.topic}}" (context: {{input.context}}). Return strict JSON: {"summary": "...", "keyPoints": ["..."], "confidence": "high|medium|low"}.'
+      },
+      {
+        id: 'a2a-brief-gate',
+        kind: 'gate_step',
+        title: '0-Token JSON Structure Gate',
+        gate: {
+          kind: 'json_path',
+          condition: { path: 'prev.summary', op: 'exists' },
+          requiredKeys: ['summary', 'keyPoints']
+        },
+        onFail: 'fail'
+      }
+    ]
+  }
+}

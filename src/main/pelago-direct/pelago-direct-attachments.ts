@@ -1,7 +1,7 @@
 // Multimodal `image-ref` resolver for Pelago Direct (TOCTOU-pinned, magic-byte verified, SSRF/DoS-guarded).
 import { constants } from 'node:fs'
 import { lstat, open, realpath } from 'node:fs/promises'
-import { isAbsolute, join, relative } from 'node:path'
+import { isAbsolute, join, normalize, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
   getRuntimePathBasename,
@@ -106,7 +106,11 @@ async function resolveOneImageBlock(
 ): Promise<{ ok: true; part: ModelFabricIrPart; bytes: number } | { ok: false; warning: string }> {
   opts.signal.throwIfAborted()
   const trimmedUrl = block.url?.trim()
-  if (trimmedUrl && !/^file:/i.test(trimmedUrl)) {
+  const hasLocalPath = Boolean(block.path?.trim())
+  if (
+    trimmedUrl &&
+    (/^data:/i.test(trimmedUrl) || (!hasLocalPath && !/^file:/i.test(trimmedUrl)))
+  ) {
     return resolveDataUrlImage(trimmedUrl, opts.remainingBytes)
   }
 
@@ -120,19 +124,38 @@ async function resolveOneImageBlock(
     return { ok: false, warning: `Skipped "${label}" (12 MiB turn image budget reached).` }
   }
   try {
+    let workspaceReal: string | null = null
+    if (!opts.actsForOwner) {
+      // Lexical pre-check BEFORE lstat/realpath eliminates local filesystem existence/type oracles.
+      workspaceReal = await realpath(opts.launchDirectory)
+      const normalizedLocal = normalize(localPath)
+      const insideLexical =
+        isPathInsideOrEqual(normalize(opts.launchDirectory), normalizedLocal) ||
+        isPathInsideOrEqual(workspaceReal, normalizedLocal)
+      if (!insideLexical) {
+        return { ok: false, warning: `Skipped "${label}" (outside workspace boundary).` }
+      }
+      const noPreSymlinks =
+        (await assertNoSymlinkSegments(normalize(opts.launchDirectory), normalizedLocal).catch(
+          () => false
+        )) || (await assertNoSymlinkSegments(workspaceReal, normalizedLocal).catch(() => false))
+      if (!noPreSymlinks) {
+        return { ok: false, warning: `Skipped "${label}" (outside workspace boundary).` }
+      }
+    }
     const preLstat = await lstat(localPath, { bigint: true })
     if (!opts.actsForOwner && !preLstat.isFile()) {
-      return { ok: false, warning: `Skipped "${label}" (symlinks and non-files are not allowed).` }
+      return { ok: false, warning: `Skipped "${label}" (outside workspace boundary).` }
     }
     if (opts.actsForOwner && !preLstat.isFile() && !preLstat.isSymbolicLink()) {
       return { ok: false, warning: `Skipped "${label}" (not a regular file).` }
     }
     const resolved = await realpath(localPath)
     if (!opts.actsForOwner) {
-      const workspaceReal = await realpath(opts.launchDirectory)
+      const rootReal = workspaceReal ?? (await realpath(opts.launchDirectory))
       if (
-        !isPathInsideOrEqual(workspaceReal, resolved) ||
-        !(await assertNoSymlinkSegments(workspaceReal, resolved))
+        !isPathInsideOrEqual(rootReal, resolved) ||
+        !(await assertNoSymlinkSegments(rootReal, resolved))
       ) {
         return { ok: false, warning: `Skipped "${label}" (outside workspace boundary).` }
       }
@@ -150,8 +173,18 @@ async function resolveOneImageBlock(
       if (!fdStat.isFile()) {
         return { ok: false, warning: `Skipped "${label}" (not a regular file).` }
       }
-      if (fdStat.dev !== targetLstat.dev || fdStat.ino !== targetLstat.ino) {
+      if (
+        fdStat.dev !== targetLstat.dev ||
+        fdStat.ino !== targetLstat.ino ||
+        (!opts.actsForOwner && (fdStat.dev !== preLstat.dev || fdStat.ino !== preLstat.ino))
+      ) {
         return { ok: false, warning: `Skipped "${label}" (file changed during read).` }
+      }
+      if (!opts.actsForOwner) {
+        const postReal = await realpath(resolved).catch(() => null)
+        if (postReal !== resolved) {
+          return { ok: false, warning: `Skipped "${label}" (file changed during read).` }
+        }
       }
       const { buffer } = await readNodeFileHandleWithinLimit(handle, cap, {
         regularFileOnly: true,
@@ -195,7 +228,11 @@ export function hasDirectDispatchContent(blocks: readonly NativeChatBlock[]): bo
 /** Resolves text and image-ref blocks into canonical Model Fabric IR parts for one Pelago Direct turn. */
 export async function resolveDirectUserMessageParts(
   blocks: readonly NativeChatBlock[],
-  opts: { launchDirectory: string; actsForOwner: boolean; signal: AbortSignal }
+  opts: {
+    launchDirectory: string
+    actsForOwner: boolean
+    signal: AbortSignal
+  }
 ): Promise<{ parts: ModelFabricIrPart[]; warnings: string[] }> {
   const textChunks: string[] = []
   const imageParts: ModelFabricIrPart[] = []

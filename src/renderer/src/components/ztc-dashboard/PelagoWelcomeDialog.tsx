@@ -49,8 +49,11 @@ import {
   type PelagoBuiltinTerminologyPreset
 } from './PelagoWelcomeBlueprintStep'
 import {
+  normalizeWizardStep,
   PelagoWelcomeStepPills,
   PelagoWelcomeWizardFooter,
+  resolvePelagoWelcomeSubtitle,
+  TERMINOLOGY_LABEL_KEY,
   type PelagoWizardStep
 } from './PelagoWelcomeChrome'
 import { PelagoWelcomeEnvironmentStep } from './PelagoWelcomeEnvironmentStep'
@@ -60,20 +63,6 @@ import { usePelagoWelcomeActions } from './use-pelago-welcome-actions'
 import type { ZtcCardsRuntimeTarget } from './ztc-cards-client'
 
 export { PELAGO_ONBOARDING_VERSION }
-
-const TERMINOLOGY_LABEL_KEY: Record<
-  PelagoBuiltinTerminologyPreset,
-  { key: string; fallback: string }
-> = {
-  pragmatic: { key: 'ztc.org.terms.presetPragmatic', fallback: 'Pragmatic Tech' },
-  corporate: { key: 'ztc.org.terms.presetCorporate', fallback: 'Modern Corporate' },
-  alibaba: { key: 'ztc.org.terms.presetAlibaba', fallback: 'Alibaba Classic' },
-  advisory: { key: 'ztc.org.terms.presetAdvisory', fallback: 'Advisory Council' }
-}
-
-function normalizeWizardStep(raw: unknown): PelagoWizardStep {
-  return raw === 2 || raw === 3 || raw === 4 ? raw : 1
-}
 
 export function PelagoWelcomeDialog({
   open,
@@ -167,18 +156,24 @@ export function PelagoWelcomeDialog({
     (currentTerms.preset === 'custom' ? DEFAULT_PELAGO_ORG_TERMINOLOGY_PRESET : currentTerms.preset)
   const terminologyDirty = terminologyPresetOverride !== null
 
-  const { providers: fabricProviders } = useModelFabricProviders({
+  const { providers: fabricProviders, reload: reloadFabricProviders } = useModelFabricProviders({
     hostId: resolvedHostId,
-    enabled: open && resolvedTarget.kind !== 'environment'
+    target: resolvedTarget,
+    enabled: open
   })
+  const fabricProviderIds = useMemo(
+    () => new Set(fabricProviders.map((p) => p.id)),
+    [fabricProviders]
+  )
   const hasReadyFabric = fabricProviders.some((p) => p.enabled && !providerNeedsApiKey(p))
   const defaultBotAgent = useMemo<BotAgent | undefined>(() => {
     if (detected.detectedIds && detected.detectedIds.length > 0) {
       const installed = new Set<string>(detected.detectedIds)
-      return BOT_NEW_AGENT_PRIORITY.find((agent) => installed.has(agent))
+      return BOT_NEW_AGENT_PRIORITY.find((agent) => installed.has(agent)) ?? 'pelago-direct'
     }
-    return hasReadyFabric ? 'pelago-direct' : undefined
-  }, [detected.detectedIds, hasReadyFabric])
+    // Default zero-CLI users to built-in Pelago Direct rather than an uninstalled external CLI.
+    return 'pelago-direct'
+  }, [detected.detectedIds])
 
   const selectedBlueprint = useMemo(
     () => findBlueprintById(selectedBlueprintId),
@@ -213,26 +208,7 @@ export function PelagoWelcomeDialog({
     onStepChange(next)
   }
 
-  const subtitle =
-    step === 1
-      ? t(
-          'ztc.onboarding.theme.subtitle',
-          'Pick your interface language and visual palette. Changes preview live across the app.'
-        )
-      : step === 2
-        ? t(
-            'ztc.onboarding.step1.subtitle',
-            'Confirm your detected CLI engines, language, and workflow focus. Every feature stays available regardless of choice.'
-          )
-        : step === 3
-          ? t(
-              'ztc.onboarding.blueprint.subtitle',
-              'Choose a starter AI company hierarchy and org terminology, or start blank with a single Chief.'
-            )
-          : t(
-              'ztc.onboarding.step3.subtitle',
-              'Everything is configured. Pick your starting visual density and jump right in.'
-            )
+  const subtitle = resolvePelagoWelcomeSubtitle(step, t)
 
   const themeLabel = resolveActiveThemeSummaryLabel(settings, t, pluginThemes, systemPrefersDark)
   const blueprintLabel = selectedBlueprint
@@ -297,6 +273,13 @@ export function PelagoWelcomeDialog({
             hideLanguageBar
             focus={primaryFocus}
             onSelectFocus={setPelagoPrimaryFocus}
+            hasReadyFabric={hasReadyFabric}
+            fabricProviderIds={fabricProviderIds}
+            fabricTarget={resolvedTarget}
+            onFabricProviderAdded={() => {
+              reloadFabricProviders()
+              void detected.refresh()
+            }}
           />
         ) : step === 3 ? (
           <PelagoWelcomeBlueprintStep

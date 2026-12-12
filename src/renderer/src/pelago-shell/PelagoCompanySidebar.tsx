@@ -1,6 +1,6 @@
 // Unified 256px Executive Atelier left sidebar (department-grouped 2-line roster) & 64px collapsible monogram avatar rail.
 import { useMemo } from 'react'
-import { Brain, Code2, Hash, Home, Network, Plus, Zap } from 'lucide-react'
+import { Brain, Code2, Home, Network, Plus, Zap } from 'lucide-react'
 import { hasMacTrafficLights } from '@/app-shell/chrome/app-window-chrome'
 import { navigateFromRail } from '@/components/app-rail/app-rail-navigation'
 import { openCodeWorkspaceFromRail } from '@/components/app-rail/pelago-code-workspace-switch'
@@ -19,6 +19,7 @@ import { isBotHome } from '../../../shared/bots/bot-homes'
 import type { BotGroup } from '../../../shared/bots/bot-group'
 import type { ExecutionHostId } from '../../../shared/execution-host/execution-host'
 import logo from '../../../../resources/logo.svg'
+import { PelagoCompanySidebarChannelsSection } from './PelagoCompanySidebarChannelsSection'
 import { PelagoCompanySidebarRail, type PelagoPrimaryNavItem } from './PelagoCompanySidebarRail'
 import { switchPelagoWorkspaceTier } from './pelago-mode-workspace-memory'
 import { PelagoSidebarFooter } from './PelagoSidebarFooter'
@@ -342,53 +343,19 @@ export function PelagoCompanySidebar({
           )}
         </section>
 
-        {groups.length > 0 ? (
-          <section className="flex flex-col gap-1">
-            <div className="px-2 text-3xs font-semibold uppercase tracking-wider text-sidebar-foreground/75">
-              {t('pelago.sidebar.channels', 'Channels')}
-            </div>
-            <div className="flex flex-col gap-0.5">
-              {groups.map((group) => {
-                const isActive = activeView === 'terminal' && resolvedActiveGroupId === group.id
-                const memberCount = group.members.length + (group.remoteMembers?.length ?? 0)
-                return (
-                  <button
-                    key={`${group.hostId}:${group.id}`}
-                    type="button"
-                    data-pelago-channel-row={group.id}
-                    aria-current={isActive ? 'page' : undefined}
-                    onClick={() =>
-                      runNav(() => {
-                        void openBotGroup(group)
-                      }, onAfterNavigate)
-                    }
-                    className={cn(
-                      'flex h-8 w-full items-center gap-2 rounded-lg px-2 text-left text-2xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring',
-                      isActive
-                        ? 'bg-sidebar-accent text-sidebar-accent-foreground shadow-2xs ring-1 ring-border/75'
-                        : 'text-sidebar-foreground/85 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground'
-                    )}
-                  >
-                    <Hash className="size-3.5 shrink-0 opacity-75" aria-hidden />
-                    <span className="min-w-0 flex-1 truncate">{group.name}</span>
-                    {memberCount > 0 ? (
-                      <span
-                        className={cn(
-                          'text-3xs tabular-nums',
-                          isActive
-                            ? 'text-sidebar-accent-foreground/90'
-                            : 'text-sidebar-foreground/75'
-                        )}
-                      >
-                        {memberCount}
-                      </span>
-                    ) : null}
-                  </button>
-                )
-              })}
-            </div>
-          </section>
-        ) : null}
+        <PelagoCompanySidebarChannelsSection
+          hostId={hostId}
+          bots={bots}
+          groups={groups}
+          terms={terms}
+          activeView={activeView}
+          resolvedActiveGroupId={resolvedActiveGroupId}
+          onOpenGroup={(group) =>
+            runNav(() => {
+              void openBotGroup(group)
+            }, onAfterNavigate)
+          }
+        />
       </div>
 
       <PelagoSidebarFooter

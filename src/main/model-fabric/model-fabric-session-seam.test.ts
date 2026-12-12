@@ -1,4 +1,5 @@
 // High-value invariants for the unified AgentSessionRecord.modelFabric seam (workspace + bot).
+import { isPooledHandleInvalidatedByClear } from '../../shared/agent-session/lifecycle/provider-switch/pelago-provider-handle-pool'
 import { describe, expect, it } from 'vitest'
 import type { Bot } from '../../shared/bot-types'
 import {
@@ -244,6 +245,14 @@ describe('AgentSessionRecord.modelFabric seam invariants', () => {
       replaceOptions: true,
       updateModelFabric: true,
       forceIsolateHandle: true,
+      switchedAtPosition: { epoch: 'e1', sequence: 9 },
+      handoff: {
+        fromProvider: 'claude',
+        toProvider: 'claude',
+        contextRequired: true,
+        mode: 'excerpt',
+        switchedAt: 6000
+      },
       now: 6000
     })
     expect(forcedSameProvider.lease.runtimeFence).toBe(nativeRecord.lease.runtimeFence + 1)
@@ -251,6 +260,23 @@ describe('AgentSessionRecord.modelFabric seam invariants', () => {
     expect(forcedSameProvider.providerContextBoundary?.afterFence).toBe(
       forcedSameProvider.lease.runtimeFence
     )
+    expect(forcedSameProvider.providerHandoff?.contextRequired).toBe(true)
+    expect(forcedSameProvider.providerSwitchedAt).toEqual({ epoch: 'e1', sequence: 9 })
+    // `fabric:` boundary must NOT invalidate warm pooled handles for other CLI harnesses.
+    expect(
+      isPooledHandleInvalidatedByClear(
+        { savedAt: 1000 },
+        forcedSameProvider.providerContextBoundary
+      )
+    ).toBe(false)
+    // Subsequent isolated same-provider switch without `handoff` must strip stale `providerHandoff`.
+    const strippedHandoff = commitAgentSessionSameProviderSwitch(forcedSameProvider, {
+      replaceOptions: true,
+      updateModelFabric: true,
+      forceIsolateHandle: true,
+      now: 7000
+    })
+    expect(strippedHandoff.providerHandoff).toBeUndefined()
   })
 
   it('preserves blank-create fingerprint when modelFabric is omitted and changes it when set', () => {

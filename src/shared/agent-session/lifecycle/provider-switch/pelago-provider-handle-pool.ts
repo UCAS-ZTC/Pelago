@@ -41,7 +41,11 @@ export function isPooledHandleInvalidatedByClear(
   pooled: Pick<AgentSessionPooledProviderHandle, 'contextBoundary' | 'savedAt'>,
   boundary: AgentSessionProviderContextBoundary | undefined
 ): boolean {
-  if (!boundary || boundary.operationId.startsWith('switch:')) {
+  if (
+    !boundary ||
+    boundary.operationId.startsWith('switch:') ||
+    boundary.operationId.startsWith('fabric:')
+  ) {
     return false
   }
   if (pooled.contextBoundary?.operationId === boundary.operationId) {

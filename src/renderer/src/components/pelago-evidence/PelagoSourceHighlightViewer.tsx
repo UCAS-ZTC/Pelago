@@ -14,7 +14,10 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
-import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
+import {
+  LOCAL_EXECUTION_HOST_ID,
+  type ExecutionHostId
+} from '../../../../shared/execution-host/execution-host'
 import type {
   PelagoArtifactSource,
   PelagoGroundingSpan
@@ -169,7 +172,11 @@ export function PelagoSourceHighlightViewer({
   }, [effectiveActiveId, fullDocument])
 
   const canJumpToEditor = Boolean(
-    source.kind === 'file' && source.absolutePath && (source.worktreeId ?? worktreeId)
+    source.kind === 'file' &&
+    source.absolutePath &&
+    (source.worktreeId ??
+      worktreeId ??
+      (hostId ?? LOCAL_EXECUTION_HOST_ID) === LOCAL_EXECUTION_HOST_ID)
   )
 
   const handleStep = (delta: number) => {

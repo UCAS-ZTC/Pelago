@@ -5,21 +5,13 @@ import type {
   ImBridgeSnapshot
 } from '../../shared/im-bridge/im-bridge-schemas'
 import type { ZtcEventEnvelope } from '../../shared/ztc-events/ztc-event-types'
-import { runtimeBotChats } from '../bots/bot-chat-session'
-import { botOfSession } from '../bots/bot-session-tabs'
-import { requireStructuredHost } from '../bots/bot-structured-host'
-import { decideAndApplyPelagoProposal } from '../bots/pelago-org/pelago-proposal-decision'
 import { subscribeSystemPowerLifecycle } from '../power/system-power-lifecycle'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
-import { ImBridgeApprovalSync } from './im-bridge-approval-sync'
-import {
-  cancelImBotActiveTurn,
-  isImBotSessionWorking,
-  switchImBotModel
-} from './im-bridge-bot-controls'
+import type { ImBridgeApprovalSync } from './im-bridge-approval-sync'
+import type { ImBridgeBriefingScheduler } from './im-bridge-briefing-scheduler'
 import { ImBridgeChannelTransports } from './im-bridge-channel-transports'
-import { ImBridgeChatRouter } from './im-bridge-chat-router'
-import { ImBridgeCommandRouter } from './im-bridge-command-router'
+import type { ImBridgeChatRouter } from './im-bridge-chat-router'
+import type { ImBridgeCommandRouter } from './im-bridge-command-router'
 import {
   createImBridgeConfigStore,
   type FeishuConfigUpdateInput,
@@ -36,6 +28,12 @@ import {
   dispatchInboundImMessage
 } from './im-bridge-owner-dispatch'
 import { ImBridgePairingStore } from './im-bridge-pairing-store'
+import {
+  createRuntimeImBridgeApprovalSync,
+  createRuntimeImBridgeBriefingScheduler,
+  createRuntimeImBridgeChatRouter,
+  createRuntimeImBridgeCommandRouter
+} from './im-bridge-runtime-wiring'
 
 export class ImBridgeRuntimeService {
   readonly configStore: ImBridgeConfigStore
@@ -45,6 +43,7 @@ export class ImBridgeRuntimeService {
   readonly chatRouter: ImBridgeChatRouter
   readonly commandRouter: ImBridgeCommandRouter
   readonly eventPush: ImBridgeEventPush
+  readonly briefingScheduler: ImBridgeBriefingScheduler
 
   private started = false
   private disposed = false
@@ -71,7 +70,17 @@ export class ImBridgeRuntimeService {
                 commandRouter: this.commandRouter,
                 chatRouter: this.chatRouter,
                 transports: this.transports,
-                notifyChanged: this.notifyChanged
+                notifyChanged: () => {
+                  this.notifyChanged()
+                  void this.configStore
+                    .readConfig()
+                    .then(({ config }) => {
+                      if (!this.disposed) {
+                        this.briefingScheduler.sync(config)
+                      }
+                    })
+                    .catch(() => undefined)
+                }
               },
               msg
             ),
@@ -84,73 +93,26 @@ export class ImBridgeRuntimeService {
       onStatusChanged: () => this.notifyChanged()
     })
 
-    this.approvalSync = new ImBridgeApprovalSync({
-      readConfig: async () => (await this.configStore.readConfig()).config,
-      onProposalEvent: (listener) => this.runtime().pelagoOrg.onProposalEvent(listener),
-      decideProposal: (input) => decideAndApplyPelagoProposal(this.runtime(), input),
-      listPendingProposals: () => this.runtime().pelagoOrg.listProposals('pending', 20),
-      botNameForSession: (sid) => botOfSession(this.runtime().bots, sid)?.name,
-      sendApprovalCard: (input) => this.transports.sendApprovalCard(input),
-      updateApprovalCard: (input) => this.transports.updateApprovalCard(input),
+    this.approvalSync = createRuntimeImBridgeApprovalSync({
+      runtime: this.runtime,
+      configStore: this.configStore,
+      transports: this.transports,
       collectSecrets
     })
 
-    this.chatRouter = new ImBridgeChatRouter({
-      listBots: () => this.runtime().bots.list(),
-      listDepartments: () => this.runtime().pelagoOrg.listDepartments(),
-      ensureBotChatSession: (botId) => runtimeBotChats(this.runtime()).ensure(botId),
-      requireHost: () => requireStructuredHost(this.runtime()),
-      deliverReply: async ({ channel, dmChatId, replyToMessageId, botName, text, failed }) => {
-        await this.transports.sendTextOrMarkdown({
-          channel,
-          dmChatId,
-          replyToMessageId,
-          title: failed ? `${botName} · Error` : botName,
-          text,
-          markdown: true,
-          template: failed ? 'red' : 'blue'
-        })
-      },
+    this.chatRouter = createRuntimeImBridgeChatRouter({
+      runtime: this.runtime,
+      transports: this.transports,
       collectSecrets
     })
 
-    this.commandRouter = new ImBridgeCommandRouter({
+    this.commandRouter = createRuntimeImBridgeCommandRouter({
+      runtime: this.runtime,
+      configStore: this.configStore,
       pairing: this.pairing,
-      listBots: () => this.runtime().bots.list(),
-      listDepartments: () => this.runtime().pelagoOrg.listDepartments(),
-      listDelegations: () => this.runtime().pelagoOrg.listDelegations({ limit: 100 }),
-      listPendingProposals: () => this.runtime().pelagoOrg.listProposals('pending', 20),
-      listRecentEvents: async (sinceMs, limit) =>
-        (await this.runtime().ztcEvents.engine.listEvents({ limit })).filter(
-          (ev) => ev.occurredAt >= sinceMs
-        ),
-      listEventRules: () => this.runtime().ztcEvents.engine.listRules(),
-      listPendingInlineApprovals: () => this.approvalSync.listPendingInlineApprovals(),
-      isBotSessionWorking: (sid) => isImBotSessionWorking(this.runtime(), sid),
-      setActiveBotId: async (channel, botId) => {
-        await this.configStore.setActiveBotId(channel, botId)
-        this.notifyChanged()
-      },
-      stopBotSession: (bot) => cancelImBotActiveTurn(bot),
-      switchBotModel: (bot, spec) => switchImBotModel(this.runtime(), bot, spec),
-      repushPendingApprovals: (ch) => this.approvalSync.repushPendingForChannel(ch),
-      pipelines: {
-        listPipelines: () => this.runtime().pelagoPipelines.listDefinitions(false),
-        listRuns: (limit) => this.runtime().pelagoPipelines.listRuns({ limit: limit ?? 5 }),
-        getRun: (runId) => this.runtime().pelagoPipelines.getRun(runId),
-        startRun: (pipelineId) =>
-          this.runtime().pelagoPipelines.engine.startRun({
-            pipelineId,
-            triggerKind: 'im',
-            provenance: 'owner',
-            actsForOwner: true
-          }),
-        pauseRun: (runId) => this.runtime().pelagoPipelines.engine.pauseRun(runId, false),
-        resumeRun: (runId, note) => this.runtime().pelagoPipelines.engine.resumeRun(runId, note),
-        cancelRun: (runId) => this.runtime().pelagoPipelines.engine.cancelRun(runId, 'Canceled via IM')
-      },
-      getTelegramBotUsername: () =>
-        this.transports.getMetrics('telegram').botIdentity?.replace(/^@/, ''),
+      approvalSync: this.approvalSync,
+      transports: this.transports,
+      notifyChanged: this.notifyChanged,
       collectSecrets
     })
 
@@ -161,6 +123,14 @@ export class ImBridgeRuntimeService {
         await this.transports.deliverNotice(input)
       },
       collectSecrets
+    })
+
+    this.briefingScheduler = createRuntimeImBridgeBriefingScheduler({
+      runtime: this.runtime,
+      configStore: this.configStore,
+      transports: this.transports,
+      collectSecrets,
+      persistState: !options?.configStore
     })
   }
 
@@ -174,6 +144,7 @@ export class ImBridgeRuntimeService {
   notifyHostWake(): void {
     if (!this.disposed) {
       this.transports.notifyHostWake()
+      this.briefingScheduler.notifyHostWake()
     }
   }
 
@@ -184,6 +155,7 @@ export class ImBridgeRuntimeService {
     this.disposed = true
     this.stopPowerWatch?.()
     this.stopPowerWatch = null
+    this.briefingScheduler.dispose()
     this.eventPush.dispose()
     this.approvalSync.dispose()
     this.chatRouter.dispose()
@@ -245,6 +217,7 @@ export class ImBridgeRuntimeService {
           { feishu: feishuSecret, telegram: telegramSecret },
           forceChannel
         )
+        this.briefingScheduler.sync(config)
       }
     })
   }
@@ -311,6 +284,8 @@ export class ImBridgeRuntimeService {
       this.assertAlive()
       this.approvalSync.invalidateChannel(channel)
       await this.pairing.revokePairing(channel)
+      const { config } = await this.configStore.readConfig()
+      this.briefingScheduler.sync(config)
       this.notifyChanged()
       return this.getSnapshot()
     })

@@ -29,8 +29,10 @@ import { registerDefaultHandoffCheckpointHooks } from './pelago-handoff-checkpoi
 import {
   consumeSessionModelFabricMeasuredUsage,
   resolveEffectiveRecordModelFabric,
-  setHostModelFabricBotResolver
+  setHostModelFabricBotResolver,
+  setHostModelFabricBudgetLockChecker
 } from '../../model-fabric/model-fabric-runtime-service'
+import { checkBotLayeredBudgetLockReason } from './pelago-layered-budget'
 import {
   estimateTokensFromChars,
   isTrackedModelSubrunSession,
@@ -65,6 +67,16 @@ async function resolveTurnActsForOwner(
   }
 }
 
+const isBotHardBudgetLocked = (
+  runtime: OrcaRuntimeService,
+  bot: Parameters<typeof checkBotLayeredBudgetLockReason>[0]['bot']
+) =>
+  checkBotLayeredBudgetLockReason({
+    bot,
+    allBots: runtime.bots.list(),
+    listDepartments: () => runtime.pelagoOrg.listDepartments()
+  })
+
 /** Registers both the Tier 3 handoff resolver and isolated tool-free CLI checkpoint runner at boot. */
 export function ensurePelagoModelRuntimeHooks(runtime: OrcaRuntimeService): void {
   if (registeredRuntimes.has(runtime)) {
@@ -72,6 +84,12 @@ export function ensurePelagoModelRuntimeHooks(runtime: OrcaRuntimeService): void
   }
   registeredRuntimes.add(runtime)
   setHostModelFabricBotResolver((botId) => runtime.bots.list().find((b) => b.id === botId))
+  setHostModelFabricBudgetLockChecker((botId) =>
+    isBotHardBudgetLocked(
+      runtime,
+      botId ? (runtime.bots.list().find((b) => b.id === botId) ?? null) : null
+    )
+  )
   registerDefaultHandoffCheckpointHooks(runtime)
 }
 
@@ -210,7 +228,7 @@ export function recordAndHandleBotTurnEnd(
           : record && isBotAgent(record.provider)
             ? record.provider
             : null
-        if (isQuota && candidateAgent) {
+        if (isQuota && candidateAgent && !(await isBotHardBudgetLocked(runtime, bot))) {
           const failedProviderId = record
             ? resolveEffectiveRecordModelFabric(bot, record)?.selection.providerId
             : undefined
@@ -272,7 +290,7 @@ export function handleBotRequestFailureFailover(
           isQuota = isQuota || fact?.kind === 'usageLimitReached' || isRateLimitFailureText(line)
         }
       }
-      if (!isQuota) {
+      if (!isQuota || (await isBotHardBudgetLocked(runtime, bot))) {
         return
       }
       const host = await requireStructuredHost(runtime).catch(() => null)

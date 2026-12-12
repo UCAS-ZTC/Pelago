@@ -27,6 +27,7 @@ import {
   type PelagoRoutingMode
 } from '../../../../../../shared/ztc-bots/pelago-model-registry-schema'
 import { pelagoRoutingModeLabel, pelagoTierLabel } from './pelago-model-registry-labels'
+import { PelagoCompanyBudgetCard } from './PelagoCompanyBudgetCard'
 
 export function PelagoModelPolicyDefaultsBar({
   policy,
@@ -40,90 +41,93 @@ export function PelagoModelPolicyDefaultsBar({
   const t = useTranslate()
   const idPrefix = useId()
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-muted/20 px-3 py-2.5 text-xs">
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="flex items-center gap-1.5">
-          <Label variant="dialog-muted" htmlFor={`${idPrefix}-mode`}>
-            {t('ztc.modelRegistry.defaultMode', 'Default routing')}
-          </Label>
-          <Select
-            disabled={readOnly}
-            value={policy.routingMode ?? 'autonomous'}
-            onValueChange={(value) => onUpdate({ routingMode: value as PelagoRoutingMode })}
-          >
-            <SelectTrigger id={`${idPrefix}-mode`} size="sm" className="w-32">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {PELAGO_ROUTING_MODES.map((mode) => (
-                <SelectItem key={mode} value={mode}>
-                  {pelagoRoutingModeLabel(t, mode)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-muted/20 px-3 py-2.5 text-xs">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex items-center gap-1.5">
+            <Label variant="dialog-muted" htmlFor={`${idPrefix}-mode`}>
+              {t('ztc.modelRegistry.defaultMode', 'Default routing')}
+            </Label>
+            <Select
+              disabled={readOnly}
+              value={policy.routingMode ?? 'autonomous'}
+              onValueChange={(value) => onUpdate({ routingMode: value as PelagoRoutingMode })}
+            >
+              <SelectTrigger id={`${idPrefix}-mode`} size="sm" className="w-32">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {PELAGO_ROUTING_MODES.map((mode) => (
+                  <SelectItem key={mode} value={mode}>
+                    {pelagoRoutingModeLabel(t, mode)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <Label variant="dialog-muted" htmlFor={`${idPrefix}-ext`}>
+              {t('ztc.modelRegistry.externalCap', 'External turn cap')}
+            </Label>
+            <Select
+              disabled={readOnly}
+              value={policy.externalMaxTier ?? 'balanced'}
+              onValueChange={(value) => onUpdate({ externalMaxTier: value as PelagoRoutableTier })}
+            >
+              <SelectTrigger id={`${idPrefix}-ext`} size="sm" className="w-28">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {PELAGO_ROUTABLE_TIERS.map((tier) => (
+                  <SelectItem key={tier} value={tier}>
+                    {pelagoTierLabel(t, tier)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
         </div>
-        <div className="flex items-center gap-1.5">
-          <Label variant="dialog-muted" htmlFor={`${idPrefix}-ext`}>
-            {t('ztc.modelRegistry.externalCap', 'External turn cap')}
-          </Label>
-          <Select
-            disabled={readOnly}
-            value={policy.externalMaxTier ?? 'balanced'}
-            onValueChange={(value) => onUpdate({ externalMaxTier: value as PelagoRoutableTier })}
-          >
-            <SelectTrigger id={`${idPrefix}-ext`} size="sm" className="w-28">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {PELAGO_ROUTABLE_TIERS.map((tier) => (
-                <SelectItem key={tier} value={tier}>
-                  {pelagoTierLabel(t, tier)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-      </div>
 
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="flex items-center gap-1.5">
-          <Switch
-            id={`${idPrefix}-failover`}
-            size="compact"
-            disabled={readOnly}
-            checked={policy.quotaFailover !== false}
-            onCheckedChange={(checked) => onUpdate({ quotaFailover: checked })}
-          />
-          <Label variant="control" htmlFor={`${idPrefix}-failover`}>
-            {t('ztc.modelRegistry.quotaFailover', 'Quota failover')}
-          </Label>
-        </div>
-        <div className="flex items-center gap-1.5">
-          <Switch
-            id={`${idPrefix}-ckpt`}
-            size="compact"
-            disabled={readOnly}
-            checked={policy.smartCheckpoint !== false}
-            onCheckedChange={(checked) => onUpdate({ smartCheckpoint: checked })}
-          />
-          <Label variant="control" htmlFor={`${idPrefix}-ckpt`}>
-            {t('ztc.modelRegistry.smartCheckpoint', 'Smart handoff summary')}
-          </Label>
-        </div>
-        <div className="flex items-center gap-1.5">
-          <Switch
-            id={`${idPrefix}-esc`}
-            size="compact"
-            disabled={readOnly}
-            checked={policy.escalateOnFailure === true}
-            onCheckedChange={(checked) => onUpdate({ escalateOnFailure: checked })}
-          />
-          <Label variant="control" htmlFor={`${idPrefix}-esc`}>
-            {t('ztc.modelRegistry.autoEscalate', 'Auto-escalate on failure')}
-          </Label>
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex items-center gap-1.5">
+            <Switch
+              id={`${idPrefix}-failover`}
+              size="compact"
+              disabled={readOnly}
+              checked={policy.quotaFailover !== false}
+              onCheckedChange={(checked) => onUpdate({ quotaFailover: checked })}
+            />
+            <Label variant="control" htmlFor={`${idPrefix}-failover`}>
+              {t('ztc.modelRegistry.quotaFailover', 'Quota failover')}
+            </Label>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <Switch
+              id={`${idPrefix}-ckpt`}
+              size="compact"
+              disabled={readOnly}
+              checked={policy.smartCheckpoint !== false}
+              onCheckedChange={(checked) => onUpdate({ smartCheckpoint: checked })}
+            />
+            <Label variant="control" htmlFor={`${idPrefix}-ckpt`}>
+              {t('ztc.modelRegistry.smartCheckpoint', 'Smart handoff summary')}
+            </Label>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <Switch
+              id={`${idPrefix}-esc`}
+              size="compact"
+              disabled={readOnly}
+              checked={policy.escalateOnFailure === true}
+              onCheckedChange={(checked) => onUpdate({ escalateOnFailure: checked })}
+            />
+            <Label variant="control" htmlFor={`${idPrefix}-esc`}>
+              {t('ztc.modelRegistry.autoEscalate', 'Auto-escalate on failure')}
+            </Label>
+          </div>
         </div>
       </div>
+      <PelagoCompanyBudgetCard policy={policy} readOnly={readOnly} onUpdate={onUpdate} />
     </div>
   )
 }

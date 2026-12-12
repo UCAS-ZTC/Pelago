@@ -6,12 +6,15 @@ import type { PelagoVerifiedArtifact } from '../../shared/ztc-bots/pelago-verifi
 import {
   resolveBotSessionModelFabricEnv,
   resolveEffectiveRecordModelFabric,
-  setHostModelFabricBotResolver
+  setHostModelFabricBotResolver,
+  setHostModelFabricBudgetLockChecker
 } from '../model-fabric/model-fabric-runtime-service'
+import { checkBotLayeredBudgetLockReason } from './pelago-model-routing/pelago-layered-budget'
 import type { StructuredAgentSessionRuntimeDeps } from '../runtime/agent-session/installation/structured-agent-session-runtime-contract'
 import {
   compareRoutableTiers,
   CORRUPT_MODEL_POLICY_FAIL_CLOSED,
+  lockModelPolicyFailClosed,
   resolveEffectiveModelPolicy
 } from '../../shared/ztc-bots/pelago-model-policy-resolution'
 import { PELAGO_ROUTABLE_TIERS } from '../../shared/ztc-bots/pelago-model-registry-schema'
@@ -20,6 +23,7 @@ import { resolveEffectiveModelPolicyFromLoaded } from './pelago-model-routing/pe
 
 export function createBotModelFabricSessionWiring(deps: {
   botById: (botId: string) => Bot | undefined
+  listBots?: () => readonly Bot[]
   botOfRecord: (record: AgentSessionRecord) => Bot | null
   listDepartments?: () => Promise<readonly PelagoDepartmentRecord[]>
   saveVerifiedArtifact?: (artifact: PelagoVerifiedArtifact) => Promise<PelagoVerifiedArtifact>
@@ -35,6 +39,13 @@ export function createBotModelFabricSessionWiring(deps: {
 > &
   Pick<StructuredAgentSessionRuntimeDeps, 'saveVerifiedArtifact'> {
   setHostModelFabricBotResolver(deps.botById)
+  setHostModelFabricBudgetLockChecker(async (botId) =>
+    checkBotLayeredBudgetLockReason({
+      bot: botId ? (deps.botById(botId) ?? null) : null,
+      allBots: deps.listBots?.(),
+      listDepartments: deps.listDepartments
+    })
+  )
   const resolvePolicy = async (bot: Bot) => {
     let deptsUnavailable = false
     const [company, depts] = await Promise.all([
@@ -45,9 +56,9 @@ export function createBotModelFabricSessionWiring(deps: {
       })
     ])
     if (deptsUnavailable) {
-      // Preserve company-level hard caps even when department lookup fails transiently.
+      // Preserve company-level hard caps and non-enumerable fail-closed lock when department lookup fails.
       const guardedCompany = company?.budget
-        ? { ...CORRUPT_MODEL_POLICY_FAIL_CLOSED, budget: company.budget }
+        ? lockModelPolicyFailClosed({ ...CORRUPT_MODEL_POLICY_FAIL_CLOSED, budget: company.budget })
         : CORRUPT_MODEL_POLICY_FAIL_CLOSED
       return resolveEffectiveModelPolicy({
         company: guardedCompany,

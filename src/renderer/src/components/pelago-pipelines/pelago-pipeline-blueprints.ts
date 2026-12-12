@@ -1,4 +1,4 @@
-// 6 One-Click SOP Pipeline Blueprints with automatic host-roster role matching.
+// 7 One-Click SOP Pipeline Blueprints with automatic host-roster role matching.
 import type { Bot } from '../../../../shared/bot-types'
 import type { PelagoDepartmentAccent } from '../../../../shared/ztc-bots/pelago-department-schema'
 import { findChiefBot } from '../../../../shared/ztc-bots/pelago-org-tree'
@@ -13,6 +13,7 @@ import {
   buildResearchVerifyCardRoot
 } from './pelago-pipeline-blueprint-builders'
 import {
+  buildA2aReadOnlyBriefRoot,
   buildPartnerA2aAuditRoot,
   buildRiskTriageBranchRoot
 } from './pelago-pipeline-v019-blueprints'
@@ -206,6 +207,28 @@ export const PELAGO_PIPELINE_BLUEPRINTS: readonly PelagoPipelineBlueprint[] = [
       }
     ],
     buildRootNode: buildPartnerA2aAuditRoot
+  },
+  {
+    id: 'a2a-readonly-brief',
+    accentToken: 'chart-2',
+    titleKey: 'pelago.pipelines.bpA2aReadOnlyTitle',
+    titleFallback: 'Cross-Team A2A Read-Only Skill',
+    summaryKey: 'pelago.pipelines.bpA2aReadOnlySummary',
+    summaryFallback:
+      'Stateless Direct HTTP brief with 0-token JSON structure gate and zero side effects — ready for 1-click A2A Agent Card exposure and Sandbox Eval.',
+    flowPreviewKey: 'pelago.pipelines.bpA2aReadOnlyFlow',
+    flowPreviewFallback: 'Analyst (direct_http JSON) → 0-Token Structure Gate → A2A Ready',
+    hasShellGate: false,
+    roles: [
+      {
+        slotId: 'analyst',
+        labelKey: 'pelago.pipelines.roleAnalyst',
+        labelFallback: 'Data Analyst',
+        preferredKeywords: ['analyst', 'research', 'chief', '分析', '调研', '幕僚'],
+        fallbackSelector: '$chief'
+      }
+    ],
+    buildRootNode: buildA2aReadOnlyBriefRoot
   }
 ]
 

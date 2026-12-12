@@ -2,6 +2,8 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { PelagoPipelineDefinition } from '../../../../shared/ztc-bots/pelago-pipeline-contract'
+import { extractPipelineInputVariables } from '../../../../shared/ztc-bots/pelago-pipeline-input-vars'
+import { PELAGO_PIPELINE_BLUEPRINTS } from './pelago-pipeline-blueprints'
 import { PelagoPipelineBlueprintImportDialog } from './PelagoPipelineBlueprintImportDialog'
 
 afterEach(cleanup)
@@ -98,5 +100,25 @@ describe('PelagoPipelineBlueprintImportDialog', () => {
     const optIn = screen.getByRole('switch')
     fireEvent.click(optIn)
     expect(submit.disabled).toBe(false)
+  })
+
+  it('ships a 7th built-in A2A-safe readonly blueprint using stateless direct_http and zero side-effect sinks', () => {
+    const bp = PELAGO_PIPELINE_BLUEPRINTS.find((item) => item.id === 'a2a-readonly-brief')
+    expect(bp).toBeDefined()
+    const root = bp!.buildRootNode({ analyst: 'bot_chief' })
+    expect(root.kind).toBe('sequence')
+    if (root.kind !== 'sequence') {
+      return
+    }
+    const agentStep = root.steps.find((s) => s.kind === 'agent_step')
+    expect(agentStep?.kind).toBe('agent_step')
+    if (agentStep?.kind === 'agent_step') {
+      expect(agentStep.executionMode).toBe('direct_http')
+      expect(agentStep.sinks ?? []).toHaveLength(0)
+      expect(agentStep.extractConfig).toBeUndefined()
+    }
+    const gateStep = root.steps.find((s) => s.kind === 'gate_step')
+    expect(gateStep?.kind === 'gate_step' && gateStep.gate.kind).toBe('json_path')
+    expect(extractPipelineInputVariables(root).map((v) => v.key)).toEqual(['topic', 'context'])
   })
 })

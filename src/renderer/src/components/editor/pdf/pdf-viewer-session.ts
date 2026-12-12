@@ -48,7 +48,9 @@ export function createPdfViewerSession({
   getScalePreference,
   scaleBounds,
   onScaleChanging,
-  onWheelZoom
+  onWheelZoom,
+  hasPendingPageReveal,
+  onPagesReady
 }: {
   container: HTMLDivElement
   viewerDiv: HTMLDivElement
@@ -59,6 +61,8 @@ export function createPdfViewerSession({
   scaleBounds: { min: number; max: number }
   onScaleChanging: (scale: number) => void
   onWheelZoom: (scale: PdfScalePreference) => void
+  hasPendingPageReveal?: () => boolean
+  onPagesReady?: () => void
 }): {
   viewer: InstanceType<typeof PdfJsViewer>
   eventBus: InstanceType<typeof EventBus>
@@ -182,11 +186,12 @@ export function createPdfViewerSession({
     if (cancelled) {
       return
     }
-    if (destination && !userMoved) {
+    if (destination && !userMoved && !hasPendingPageReveal?.()) {
       viewer.scrollPageIntoView(destination)
       // Why: recompute pdf.js's location so the next zoom preserves the intra-page offset.
       viewer.update()
     }
+    onPagesReady?.()
     recorder?.arm()
   }
 

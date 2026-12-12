@@ -14,16 +14,25 @@ export async function pathExists(pathValue: string): Promise<boolean> {
   }
 }
 
+const UNC_OR_DEVICE_PATH_RE = /^(?:[/\\]{2}|[/\\][.?][/\\])/
+
 export async function validateLocalPathTarget(
   pathValue: string,
   // Injectable path rules allow checking Windows-only WSL UNC paths.
   pathApi: { normalize: (path: string) => string; isAbsolute: (path: string) => boolean } = {
     normalize,
     isAbsolute
-  }
+  },
+  options?: { allowUnc?: boolean }
 ): Promise<{ ok: true; path: string } | { ok: false; reason: 'not-absolute' | 'not-found' }> {
+  if (!options?.allowUnc && UNC_OR_DEVICE_PATH_RE.test(pathValue)) {
+    return { ok: false, reason: 'not-absolute' }
+  }
   const normalizedPath = pathApi.normalize(pathValue)
   if (!pathApi.isAbsolute(normalizedPath)) {
+    return { ok: false, reason: 'not-absolute' }
+  }
+  if (!options?.allowUnc && UNC_OR_DEVICE_PATH_RE.test(normalizedPath)) {
     return { ok: false, reason: 'not-absolute' }
   }
   if (!(await pathExists(normalizedPath))) {
@@ -53,7 +62,7 @@ export async function resolveOwnedPathTarget(
   }
   const windowsPath = access.toWindows(pathValue)
   return windowsPath
-    ? validateLocalPathTarget(windowsPath, win32)
+    ? validateLocalPathTarget(windowsPath, win32, { allowUnc: true })
     : { ok: false, reason: 'not-absolute' }
 }
 

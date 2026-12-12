@@ -5,36 +5,29 @@ import {
   type ModelFabricGatewayStatus,
   type ModelFabricSelection
 } from '../../shared/model-fabric/model-fabric-schemas'
-import { createLazyCacheAffinityStore } from '../bots/pelago-model-routing/pelago-model-cache-affinity-store'
-import { getHostModelLedgerStore } from '../bots/pelago-model-routing/pelago-model-ledger-store'
 import type { CacheAffinityPersistenceStore } from './model-fabric-cache-affinity'
 import {
   extractGrantPlanLaunchMeta,
   resolveGatewayGrantPlan
 } from './model-fabric-gateway-target-resolution'
+import { trackInFlightBudgetRequest } from '../bots/pelago-model-routing/pelago-layered-budget'
 import {
   clearTrackedModelFabricUsage,
-  consumePendingModelFabricUsage,
   trackPendingModelFabricUsage
 } from '../bots/pelago-model-routing/pelago-model-usage-recorder'
-import {
-  buildModelFabricGatewayStatus,
-  didBotModelFabricBindingChange
-} from './model-fabric-gateway-status'
-import {
-  persistModelFabricUsageRecord,
-  resolveEffectiveRecordModelFabric,
-  type ModelFabricSessionRecordRef
-} from './model-fabric-usage-costing'
+import { buildModelFabricGatewayStatus } from './model-fabric-gateway-status'
+import { persistModelFabricUsageRecord } from './model-fabric-usage-costing'
 export {
   isBotRecordEligibleForModelFabric,
-  resolveEffectiveRecordModelFabric
+  resolveEffectiveRecordModelFabric,
+  type ModelFabricSessionRecordRef
 } from './model-fabric-usage-costing'
 import {
   assertHarnessSupportsManagedProtocol,
   buildHarnessModelFabricEnv,
   type SessionModelFabricLaunchEnv
 } from './model-fabric-harness-env'
+export type { SessionModelFabricLaunchEnv } from './model-fabric-harness-env'
 import {
   completeIrInProcess,
   streamIrInProcess,
@@ -47,10 +40,7 @@ import {
   type ModelFabricUsageRecord
 } from './model-fabric-loopback-gateway'
 import { createGuardedUpstreamFetch, type UpstreamFetchFn } from './model-fabric-pinned-fetch'
-import {
-  getHostModelFabricProviderStore,
-  type ModelFabricProviderStore
-} from './model-fabric-provider-store'
+import type { ModelFabricProviderStore } from './model-fabric-provider-store'
 import {
   buildLaunchEpochKeys,
   SessionGrantRegistry,
@@ -61,6 +51,8 @@ export class ModelFabricRuntimeService {
   readonly gateway: ModelFabricLoopbackGateway
   private readonly grants = new SessionGrantRegistry()
   private botResolver: ((botId: string) => Bot | undefined) | null = null
+  private budgetLockChecker: ((botId?: string) => Promise<string | null>) | null = null
+  private readonly persistNonBotUsage: boolean
   private closed = false
 
   constructor(
@@ -68,18 +60,28 @@ export class ModelFabricRuntimeService {
     options: {
       fetchUpstream?: UpstreamFetchFn
       affinityStore?: CacheAffinityPersistenceStore | null
+      persistNonBotUsage?: boolean
     } = {}
   ) {
+    this.persistNonBotUsage = options.persistNonBotUsage === true
     this.gateway = new ModelFabricLoopbackGateway(store, {
       fetchUpstream: options.fetchUpstream ?? createGuardedUpstreamFetch(),
       affinityStore: options.affinityStore ?? null,
-      onUsage: (record) => void this.handleUsage(record)
+      onUsage: (record) => void this.handleUsage(record),
+      checkBudgetLock: (botId) => this.checkBudgetLock(botId)
     })
   }
 
   setBotResolver = (resolver: (botId: string) => Bot | undefined): void => {
     this.botResolver = resolver
   }
+
+  setBudgetLockChecker = (checker: (botId?: string) => Promise<string | null>): void => {
+    this.budgetLockChecker = checker
+  }
+
+  private checkBudgetLock = async (botId?: string): Promise<string | null> =>
+    this.budgetLockChecker ? this.budgetLockChecker(botId) : null
 
   isSessionManaged = (sessionId: string): boolean => this.grants.has(sessionId)
 
@@ -216,10 +218,40 @@ export class ModelFabricRuntimeService {
       e.providerId === PELAGO_ROUTE_GROUP_PROVIDER_ID && e.modelId === gid
     this.bumpAndRevoke(`g:${gid}`, match, match)
   }
-  streamIr = (m: ModelFabricInProcessRequestMeta, ir: ModelFabricIrRequest) =>
-    streamIrInProcess(this.gateway.inProcessDeps(), m, ir)
-  completeIrText = (m: ModelFabricInProcessRequestMeta, ir: ModelFabricIrRequest) =>
-    completeIrInProcess(this.gateway.inProcessDeps(), m, ir)
+  streamIr = async (m: ModelFabricInProcessRequestMeta, ir: ModelFabricIrRequest) => {
+    const lockReason = await this.checkBudgetLock(m.botId)
+    if (lockReason) {
+      throw new Error(`Pelago budget hard cap reached: ${lockReason}`)
+    }
+    const release = trackInFlightBudgetRequest(m.botId)
+    let res: Awaited<ReturnType<typeof streamIrInProcess>>
+    try {
+      res = await streamIrInProcess(this.gateway.inProcessDeps(), m, ir)
+    } catch (err) {
+      release()
+      throw err
+    }
+    const wrappedEvents = (async function* () {
+      try {
+        yield* res.events
+      } finally {
+        release()
+      }
+    })()
+    return { ...res, events: wrappedEvents }
+  }
+  completeIrText = async (m: ModelFabricInProcessRequestMeta, ir: ModelFabricIrRequest) => {
+    const lockReason = await this.checkBudgetLock(m.botId)
+    if (lockReason) {
+      throw new Error(`Pelago budget hard cap reached: ${lockReason}`)
+    }
+    const release = trackInFlightBudgetRequest(m.botId)
+    try {
+      return await completeIrInProcess(this.gateway.inProcessDeps(), m, ir)
+    } finally {
+      release()
+    }
+  }
 
   async status(configuredBots: readonly Bot[]): Promise<ModelFabricGatewayStatus> {
     const [snapshot, protection] = await Promise.all([
@@ -244,68 +276,20 @@ export class ModelFabricRuntimeService {
   private handleUsage = (record: ModelFabricUsageRecord): Promise<boolean> =>
     trackPendingModelFabricUsage(
       record.sessionId,
-      persistModelFabricUsageRecord(this.store, this.botResolver, record)
+      persistModelFabricUsageRecord(this.store, this.botResolver, record, this.persistNonBotUsage)
     )
 }
 
-let sharedService: ModelFabricRuntimeService | null = null
-let registeredBotResolver: ((botId: string) => Bot | undefined) | null = null
-
-export function getHostModelFabricService(): ModelFabricRuntimeService {
-  const svc = (sharedService ??= new ModelFabricRuntimeService(getHostModelFabricProviderStore(), {
-    affinityStore: createLazyCacheAffinityStore(() =>
-      getHostModelLedgerStore().getCacheAffinityStore()
-    )
-  }))
-  if (registeredBotResolver) {
-    svc.setBotResolver(registeredBotResolver)
-  }
-  return svc
-}
-
-export const setHostModelFabricBotResolver = (r: (botId: string) => Bot | undefined): void => {
-  registeredBotResolver = r
-  sharedService?.setBotResolver(r)
-}
-export const isSessionModelFabricManaged = (sid: string): boolean =>
-  sharedService?.isSessionManaged(sid) === true
-export const consumeSessionModelFabricMeasuredUsage = consumePendingModelFabricUsage
-export const revokeHostModelFabricBotIfActive = (botId: string): void =>
-  sharedService?.revokeBot(botId)
-export const revokeHostModelFabricSpawnToken = (sid: string, tok: string): void =>
-  sharedService?.revokeSessionBySpawnToken(sid, tok)
-export const revokeHostModelFabricSessionFence = (sid: string, fence: number): void =>
-  sharedService?.revokeSessionByFence(sid, fence)
-export const revokeHostModelFabricIfBotChanged = (prev: Bot, next: Bot): void => {
-  if (didBotModelFabricBindingChange(prev, next)) {
-    sharedService?.revokeBot(prev.id, true)
-  }
-}
-export const closeHostModelFabricService = (): void => {
-  sharedService?.close()
-  sharedService = null
-}
-
-export function resolveBotSessionModelFabricEnv(
-  bot: Bot | null,
-  record: ModelFabricSessionRecordRef,
-  botById: (botId: string) => Bot | undefined,
-  spawnToken?: string
-): Promise<SessionModelFabricLaunchEnv | null> {
-  const eff = resolveEffectiveRecordModelFabric(bot, record)
-  if (!eff || eff.agent === 'pelago-direct') {
-    return Promise.resolve(null)
-  }
-  const svc = getHostModelFabricService()
-  svc.setBotResolver(botById)
-  const { sessionId, lease } = record
-  return svc.prepareSessionLaunchEnv({
-    sessionId,
-    agent: eff.agent,
-    selection: eff.selection,
-    spawnToken,
-    fence: lease?.runtimeFence,
-    ...(eff.botId ? { botId: eff.botId } : {}),
-    ...(eff.explicit ? { explicit: true } : {})
-  })
-}
+export {
+  closeHostModelFabricService,
+  consumeSessionModelFabricMeasuredUsage,
+  getHostModelFabricService,
+  isSessionModelFabricManaged,
+  resolveBotSessionModelFabricEnv,
+  revokeHostModelFabricBotIfActive,
+  revokeHostModelFabricIfBotChanged,
+  revokeHostModelFabricSessionFence,
+  revokeHostModelFabricSpawnToken,
+  setHostModelFabricBotResolver,
+  setHostModelFabricBudgetLockChecker
+} from './model-fabric-host-singleton'

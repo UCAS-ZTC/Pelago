@@ -26,6 +26,7 @@ export function useModelFabricProviders(options: {
   routeGroups: readonly ModelFabricRouteGroup[]
   loading: boolean
   unsupported: boolean
+  reload: () => void
 } {
   const { hostId, target, enabled = true } = options
   const envId =
@@ -90,16 +91,19 @@ export function useModelFabricProviders(options: {
     }
   }, [activeRunKey, enabled, envId])
 
+  const reload = () => setFetchEpoch((n) => n + 1)
+
   if (!enabled) {
-    return { providers: [], routeGroups: [], loading: false, unsupported: false }
+    return { providers: [], routeGroups: [], loading: false, unsupported: false, reload }
   }
   if (state.settledKey !== activeRunKey) {
-    return { providers: [], routeGroups: [], loading: true, unsupported: false }
+    return { providers: [], routeGroups: [], loading: true, unsupported: false, reload }
   }
   return {
     providers: state.providers,
     routeGroups: state.routeGroups,
     loading: false,
-    unsupported: state.unsupported
+    unsupported: state.unsupported,
+    reload
   }
 }

@@ -282,6 +282,7 @@ function PelagoPipelinesWorkspace({
               target={target}
               offline={offline}
               onA2aDialogOpenChange={setBlueprintsNeedsA2a}
+              onRunPipeline={handleTriggerRun}
               onDeployed={(_pid, runId) => {
                 if (runId) {
                   handleInspectRun(runId)
@@ -385,6 +386,7 @@ function PelagoPipelinesWorkspace({
           void refresh()
         }}
         onCloseImport={() => setImportOpen(false)}
+        onTriggerRunFromComposer={handleTriggerRun}
         onCloseRunInput={() => setRunInputPipeline(null)}
         onRunWithInput={(pipe, input) => handleRunPipeline(pipe, input)}
         onCloseEval={() => setEvalTarget(null)}

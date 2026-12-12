@@ -104,7 +104,9 @@ export async function hostBotAgentChoices(runtime: OrcaRuntimeService) {
     defaultAgent:
       readyAgents.length > 0
         ? newBotAgent(readyAgents, preferredDefault)
-        : newBotAgent(agents, preferredDefault),
+        : preferredDefault && agents.includes(preferredDefault)
+          ? preferredDefault
+          : 'pelago-direct',
     // Why each bot agent a card asks for can't run here as it is now, for that card; one New bot
     // only offers to install first counts as not installed. Older hosts omit it.
     unavailable: botAgentsNotRunnable(model)

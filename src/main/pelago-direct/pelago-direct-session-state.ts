@@ -36,6 +36,7 @@ import {
   extractDirectUserText,
   rejectDirectDispatch
 } from './pelago-direct-session-turn'
+import { createCompactionNoticeGate } from './pelago-direct-session-turn-helpers'
 import type { PelagoDirectInteractionMode } from './pelago-direct-tool-definitions'
 
 type DirectDispatchInput = Parameters<StructuredAgentSessionAdapter['dispatch']>[0]
@@ -74,6 +75,7 @@ export class PelagoDirectSession {
   opened = false
   closed = false
   private endedEmitted = false
+  private readonly shouldEmitCompactionNotice = createCompactionNoticeGate()
 
   constructor(readonly deps: PelagoDirectSessionDeps) {
     for (const [k, v] of Object.entries(deps.initialOptions)) {
@@ -213,6 +215,7 @@ export class PelagoDirectSession {
         bot,
         worktreeId: this.deps.readRecord()?.location.workspaceId ?? null,
         mcpBridge: this.mcpBridge,
+        shouldEmitCompactionNotice: this.shouldEmitCompactionNotice,
         isEnded: () => this.endedEmitted,
         controller,
         onDone: () => {

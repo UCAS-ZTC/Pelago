@@ -98,6 +98,8 @@ export async function recordSubrunModelUsageSafe(input: {
   agent: BotAgent
   model?: string
   tier: PelagoRoutableTier
+  billingKindOverride?: PelagoBillingKind
+  reportedCostUsd?: number
   inputChars: number
   outputChars: number
   isOwner?: boolean
@@ -113,6 +115,8 @@ export async function recordSubrunModelUsageSafe(input: {
     agent: input.agent,
     model: input.model,
     tier: input.tier,
+    billingKindOverride: input.billingKindOverride,
+    reportedCostUsd: input.reportedCostUsd,
     inputTokens: estimateTokensFromChars(input.inputChars),
     outputTokens: estimateTokensFromChars(input.outputChars),
     tokensEstimated: true,
@@ -120,10 +124,11 @@ export async function recordSubrunModelUsageSafe(input: {
   })
 }
 
-/** Records a completed bot turn or subrun into `pelago-model-ledger.sqlite` (idempotent by `id`). */
+/** Records a completed bot turn, subrun, or standalone Model Fabric call into `pelago-model-ledger.sqlite` (idempotent by `id`). */
 export async function recordBotModelUsageSafe(input: {
   id: string
-  bot: Bot
+  bot: Bot | null
+  fallbackBotId?: string
   sessionId: string
   agent: BotAgent
   model?: string
@@ -158,14 +163,14 @@ export async function recordBotModelUsageSafe(input: {
       reportedCostUsd: input.reportedCostUsd,
       tokensEstimated: input.tokensEstimated
     })
-    const deptId = normalizeBotOrg(input.bot).departmentId ?? null
+    const deptId = input.bot ? (normalizeBotOrg(input.bot).departmentId ?? null) : null
     const ledger = getHostModelLedgerStore()
     if (input.id.startsWith('turn:') && ledger.hasUsageEvent(`subrun:${input.sessionId}`)) {
       return false
     }
     return ledger.recordUsageEvent({
       id: input.id,
-      botId: input.bot.id,
+      botId: input.bot?.id ?? input.fallbackBotId ?? '__direct__',
       deptId,
       sessionId: input.sessionId,
       agent: input.agent,

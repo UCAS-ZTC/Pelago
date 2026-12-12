@@ -1,0 +1,270 @@
+// Collapsible visual Sink editor for SOP Pipeline agent steps (`upsert_card`, `append_memory`, `notify_im`).
+import { useState } from 'react'
+import { ChevronDown, ChevronRight, Plus, Trash2 } from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue
+} from '@/components/ui/select'
+import { useTranslate } from '@/i18n/use-translate'
+import type { PelagoPipelineStepSink } from '../../../../shared/ztc-bots/pelago-pipeline-contract'
+
+function createDefaultSink(
+  kind: 'upsert_card' | 'append_memory' | 'notify_im'
+): PelagoPipelineStepSink {
+  if (kind === 'upsert_card') {
+    return {
+      kind: 'upsert_card',
+      cardId: 'sop-card',
+      shared: true,
+      titleTemplate: 'SOP Output · {{input.topic}}',
+      statusTemplate: 'ok',
+      markdownTemplate: '{{prev.summary}}',
+      attachEvidence: true
+    }
+  }
+  if (kind === 'append_memory') {
+    return {
+      kind: 'append_memory',
+      scope: 'shared',
+      factTemplate: '{{prev.summary}}',
+      linkArtifact: true
+    }
+  }
+  return {
+    kind: 'notify_im',
+    titleTemplate: 'SOP Update',
+    messageTemplate: '{{prev.summary}}',
+    severity: 'info'
+  }
+}
+
+let nextSinkKeySeq = 1
+function allocSinkKey(): string {
+  nextSinkKeySeq += 1
+  return `sink_${nextSinkKeySeq}`
+}
+
+export function PelagoPipelineSinksEditor({
+  sinks,
+  onChange
+}: {
+  sinks: readonly PelagoPipelineStepSink[]
+  onChange: (next: PelagoPipelineStepSink[]) => void
+}): React.JSX.Element {
+  const t = useTranslate()
+  const [expanded, setExpanded] = useState(sinks.length > 0)
+  const [rowKeys, setRowKeys] = useState<string[]>(() => sinks.map(() => allocSinkKey()))
+  const activeKeys =
+    rowKeys.length >= sinks.length
+      ? rowKeys
+      : [...rowKeys, ...Array.from({ length: sinks.length - rowKeys.length }, () => allocSinkKey())]
+  if (activeKeys !== rowKeys) {
+    setRowKeys(activeKeys)
+  }
+  const rows = sinks.map((sink, idx) => ({ sink, idx, rowKey: activeKeys[idx]! }))
+
+  const updateAt = (index: number, nextSink: PelagoPipelineStepSink) => {
+    onChange(sinks.map((s, i) => (i === index ? nextSink : s)))
+  }
+
+  const removeAt = (index: number) => {
+    setRowKeys((prev) => prev.filter((_, i) => i !== index))
+    onChange(sinks.filter((_, i) => i !== index))
+  }
+
+  const addSink = (kind: 'upsert_card' | 'append_memory' | 'notify_im') => {
+    setExpanded(true)
+    setRowKeys((prev) => [...prev, allocSinkKey()])
+    onChange([...sinks, createDefaultSink(kind)])
+  }
+
+  return (
+    <div className="rounded-lg border border-border/70 bg-muted/15 p-2">
+      <div className="flex items-center justify-between gap-2">
+        <button
+          type="button"
+          onClick={() => setExpanded((v) => !v)}
+          className="flex items-center gap-1 text-3xs font-medium text-muted-foreground hover:text-foreground"
+        >
+          {expanded ? (
+            <ChevronDown className="size-3" aria-hidden />
+          ) : (
+            <ChevronRight className="size-3" aria-hidden />
+          )}
+          <span>{t('pelago.pipelines.sinksTitle', 'Output Sinks')}</span>
+          {sinks.length > 0 ? (
+            <Badge variant="outline">
+              <span className="font-mono tabular-nums">{sinks.length}</span>
+            </Badge>
+          ) : null}
+        </button>
+        <div className="flex flex-wrap items-center gap-1">
+          <Button
+            type="button"
+            size="xs"
+            variant="ghost"
+            onClick={() => addSink('upsert_card')}
+            disabled={sinks.length >= 6}
+          >
+            <Plus className="size-3" aria-hidden />
+            {t('pelago.pipelines.sinkAddCard', 'Card')}
+          </Button>
+          <Button
+            type="button"
+            size="xs"
+            variant="ghost"
+            onClick={() => addSink('append_memory')}
+            disabled={sinks.length >= 6}
+          >
+            <Plus className="size-3" aria-hidden />
+            {t('pelago.pipelines.sinkAddMemory', 'Memory')}
+          </Button>
+          <Button
+            type="button"
+            size="xs"
+            variant="ghost"
+            onClick={() => addSink('notify_im')}
+            disabled={sinks.length >= 6}
+          >
+            <Plus className="size-3" aria-hidden />
+            {t('pelago.pipelines.sinkAddIm', 'IM')}
+          </Button>
+        </div>
+      </div>
+
+      {expanded && rows.length > 0 ? (
+        <div className="mt-2 space-y-2">
+          {rows.map(({ sink, idx, rowKey }) => (
+            <div
+              key={rowKey}
+              className="space-y-1.5 rounded-md border border-border/70 bg-background p-2"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <Badge variant="secondary">{sink.kind}</Badge>
+                <Button
+                  type="button"
+                  size="icon-xs"
+                  variant="ghost"
+                  aria-label={t('pelago.pipelines.sinkRemove', 'Remove sink')}
+                  onClick={() => removeAt(idx)}
+                >
+                  <Trash2 className="size-3" />
+                </Button>
+              </div>
+
+              {sink.kind === 'upsert_card' ? (
+                <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                  <Input
+                    variant="code"
+                    density="compact"
+                    value={sink.cardId}
+                    placeholder="card-id"
+                    onChange={(e) => updateAt(idx, { ...sink, cardId: e.target.value })}
+                  />
+                  <Input
+                    density="compact"
+                    value={sink.titleTemplate}
+                    placeholder={t('pelago.pipelines.sinkCardTitle', 'Card title template')}
+                    onChange={(e) => updateAt(idx, { ...sink, titleTemplate: e.target.value })}
+                  />
+                  <Input
+                    density="compact"
+                    className="sm:col-span-2"
+                    value={sink.markdownTemplate}
+                    placeholder={t(
+                      'pelago.pipelines.sinkMarkdown',
+                      'Markdown body ({{prev.summary}})'
+                    )}
+                    onChange={(e) => updateAt(idx, { ...sink, markdownTemplate: e.target.value })}
+                  />
+                </div>
+              ) : sink.kind === 'append_memory' ? (
+                <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-[8rem_minmax(0,1fr)]">
+                  <Select
+                    value={sink.scope}
+                    onValueChange={(val) =>
+                      updateAt(idx, {
+                        ...sink,
+                        scope:
+                          val === 'bot' ? 'bot' : val === 'department' ? 'department' : 'shared'
+                      })
+                    }
+                  >
+                    <SelectTrigger size="sm" density="compact" className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="shared">
+                        {t('pelago.pipelines.sinkScopeShared', 'Shared Brain')}
+                      </SelectItem>
+                      <SelectItem value="department">
+                        {t('pelago.pipelines.sinkScopeDepartment', 'Department Memory')}
+                      </SelectItem>
+                      <SelectItem value="bot">
+                        {t('pelago.pipelines.sinkScopeBot', 'Bot Memory')}
+                      </SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <Input
+                    density="compact"
+                    value={sink.factTemplate}
+                    placeholder={t(
+                      'pelago.pipelines.sinkFact',
+                      'Memory fact template ({{prev.summary}})'
+                    )}
+                    onChange={(e) => updateAt(idx, { ...sink, factTemplate: e.target.value })}
+                  />
+                </div>
+              ) : sink.kind === 'notify_im' ? (
+                <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-[8rem_minmax(0,1fr)]">
+                  <Select
+                    value={sink.severity ?? 'info'}
+                    onValueChange={(val) =>
+                      updateAt(idx, {
+                        ...sink,
+                        severity:
+                          val === 'critical' ? 'critical' : val === 'warning' ? 'warning' : 'info'
+                      })
+                    }
+                  >
+                    <SelectTrigger size="sm" density="compact" className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="info">info</SelectItem>
+                      <SelectItem value="warning">warning</SelectItem>
+                      <SelectItem value="critical">critical</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <Input
+                    density="compact"
+                    value={sink.messageTemplate}
+                    placeholder={t(
+                      'pelago.pipelines.sinkImMessage',
+                      'IM message ({{prev.summary}})'
+                    )}
+                    onChange={(e) => updateAt(idx, { ...sink, messageTemplate: e.target.value })}
+                  />
+                </div>
+              ) : (
+                <p className="text-3xs text-muted-foreground">
+                  {t(
+                    'pelago.pipelines.sinkPatchPreserved',
+                    'Chart series patch sink preserved ({{card}} · {{series}}).',
+                    { card: sink.cardId, series: sink.seriesId }
+                  )}
+                </p>
+              )}
+            </div>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  )
+}

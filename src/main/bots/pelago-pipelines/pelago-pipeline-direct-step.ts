@@ -8,7 +8,13 @@ import type {
   PelagoPipelineAgentStepNode,
   PelagoPipelineRun
 } from '../../../shared/ztc-bots/pelago-pipeline-contract'
+import { getHostModelFabricProviderStore } from '../../model-fabric/model-fabric-provider-store'
 import { getHostModelFabricService } from '../../model-fabric/model-fabric-runtime-service'
+import {
+  computeProviderModelCostUsd,
+  effectiveAnthropicCacheCreateMultiplier,
+  isLocalModelFabricProvider
+} from '../../model-fabric/model-fabric-usage-costing'
 import { scrubDirectToolText } from '../../pelago-direct/pelago-direct-output-sanitizer'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { computeUsageEventCost } from '../pelago-model-routing/pelago-model-budget'
@@ -116,29 +122,69 @@ export async function tryExecuteDirectHttpPipelineStep(args: {
       sanitizeUntrustedSubrunText(result.text),
       args.vaultSecrets
     )
+    const measured = result.usage
+    const hasMeasured = Boolean(
+      measured &&
+      (measured.inputTokens > 0 || measured.outputTokens > 0 || (measured.cacheReadTokens ?? 0) > 0)
+    )
+    const inputTokens = hasMeasured ? measured!.inputTokens : Math.ceil(prompt.length / 4)
+    const outputTokens = hasMeasured ? measured!.outputTokens : Math.ceil(cleanText.length / 4)
+    const cacheReadTokens = measured?.cacheReadTokens ?? 0
+    const cacheCreationTokens = measured?.cacheCreationTokens ?? 0
+    const [overrides, provider] = await Promise.all([
+      readModelCatalogOverrides().catch(() => []),
+      getHostModelFabricProviderStore()
+        .getProvider(result.providerId || providerId)
+        .catch(() => null)
+    ])
+    const isLocal = isLocalModelFabricProvider(provider)
+    const effectiveModelId = result.modelId || modelId
     await recordSubrunModelUsageSafe({
       bot,
       sessionId: syntheticSessionId,
       agent: route.decision.agent,
-      model: modelId,
+      model: effectiveModelId,
       tier: args.effectiveTier ?? route.decision.tier,
+      billingKindOverride: isLocal ? 'local' : 'api',
+      ...(isLocal ? { reportedCostUsd: 0 } : {}),
       inputChars: prompt.length,
       outputChars: cleanText.length,
       isOwner: run.actsForOwner
     })
+    const entry = provider?.models.find(
+      (m) => m.id.toLowerCase() === effectiveModelId.toLowerCase()
+    )
+    const usageForCost = {
+      inputTokens,
+      outputTokens,
+      cacheReadTokens,
+      cacheCreationTokens
+    }
+    const reportedCostUsd = isLocal
+      ? 0
+      : computeProviderModelCostUsd(entry, provider?.protocol, usageForCost)
     const cost = computeUsageEventCost({
       agent: route.decision.agent,
-      model: modelId,
+      model: effectiveModelId,
       tierOverride: args.effectiveTier ?? route.decision.tier,
-      overrides: [],
-      inputTokens: Math.ceil(prompt.length / 4),
-      outputTokens: Math.ceil(cleanText.length / 4),
+      billingKindOverride: isLocal ? 'local' : 'api',
+      overrides,
+      inputTokens,
+      outputTokens,
+      cacheReadTokens,
+      cacheCreationTokens,
+      cacheCreationMultiplier: effectiveAnthropicCacheCreateMultiplier(
+        provider?.protocol,
+        usageForCost
+      ),
+      reportedCostUsd,
+      tokensEstimated: !hasMeasured,
       isModelFabric: true
     })
     return {
       executionMode: 'direct_http',
       botId: bot.id,
-      modelUsed: `${providerId}@${modelId}`,
+      modelUsed: `${result.providerId || providerId}@${effectiveModelId}`,
       sessionId: null,
       delegationId: null,
       output: args.parseOutput(cleanText),

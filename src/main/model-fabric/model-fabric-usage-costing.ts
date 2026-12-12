@@ -186,13 +186,11 @@ export function resolveEffectiveRecordModelFabric(
 export async function persistModelFabricUsageRecord(
   store: ModelFabricProviderStore,
   botResolver: ((botId: string) => Bot | undefined) | null,
-  record: ModelFabricUsageRecord
+  record: ModelFabricUsageRecord,
+  persistNonBotUsage = false
 ): Promise<boolean> {
-  if (!record.botId || !botResolver) {
-    return false
-  }
-  const bot = botResolver(record.botId)
-  if (!bot) {
+  const bot = record.botId && botResolver ? (botResolver(record.botId) ?? null) : null
+  if (!bot && !persistNonBotUsage) {
     return false
   }
   const provider = await store.getProvider(record.providerId).catch(() => null)
@@ -208,6 +206,7 @@ export async function persistModelFabricUsageRecord(
   return recordBotModelUsageSafe({
     id: record.requestId,
     bot,
+    fallbackBotId: record.botId ?? '__direct__',
     sessionId: record.sessionId,
     agent: record.agent,
     model: `${record.providerId}/${record.modelId}`,

@@ -20,6 +20,7 @@ import { structuredAgentSessionChildOwesWork } from '../recovery/structured-agen
 import { StructuredAgentSessionEvictionError } from '../termination/structured-agent-session-eviction'
 import { revokeHostModelFabricSessionFence } from '../../../model-fabric/model-fabric-runtime-service'
 import {
+  buildSameProviderFabricHandoff,
   isRecordModelFabricActive,
   isTargetModelFabricActive,
   syncSessionParamsFence
@@ -198,6 +199,11 @@ export async function applySameProviderSwitchOptions(
       cleanOptions,
       nextModelFabric
     )
+    const forceIsolateHandle = Boolean(forceRestart && (wasFabric || nextFabricActive))
+    const fabricHandoff =
+      modelFabricChanged || forceIsolateHandle
+        ? await buildSameProviderFabricHandoff(session, latest, now)
+        : {}
     const updated = await context.deps.store.updateRecord(sessionId, {
       kind: 'commit-same-provider-switch',
       commit: {
@@ -205,7 +211,8 @@ export async function applySameProviderSwitchOptions(
         replaceOptions,
         modelFabric: nextModelFabric,
         updateModelFabric: modelFabric !== undefined || replaceOptions,
-        ...(forceRestart && (wasFabric || nextFabricActive) ? { forceIsolateHandle: true } : {}),
+        ...(forceIsolateHandle ? { forceIsolateHandle: true } : {}),
+        ...fabricHandoff,
         now
       }
     })
@@ -267,6 +274,13 @@ export async function commitPendingSameProviderSwitch(
     pending.options,
     nextFabric
   )
+  const forceIsolateHandle = Boolean(pending.replaceOptions && (preEvictFabric || nextFabricActive))
+  const willIsolate =
+    forceIsolateHandle ||
+    (updateModelFabric && !modelFabricSelectionsEqual(latest.modelFabric, nextFabric))
+  const fabricHandoff = willIsolate
+    ? await buildSameProviderFabricHandoff(session, latest, now)
+    : {}
   const updated = await context.deps.store.updateRecord(sessionId, {
     kind: 'commit-same-provider-switch',
     commit: {
@@ -274,9 +288,8 @@ export async function commitPendingSameProviderSwitch(
       replaceOptions: Boolean(pending.replaceOptions),
       modelFabric: nextFabric,
       updateModelFabric,
-      ...(pending.replaceOptions && (preEvictFabric || nextFabricActive)
-        ? { forceIsolateHandle: true }
-        : {}),
+      ...(forceIsolateHandle ? { forceIsolateHandle: true } : {}),
+      ...fabricHandoff,
       now
     }
   })

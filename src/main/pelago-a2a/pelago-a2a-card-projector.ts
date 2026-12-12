@@ -1,4 +1,5 @@
 // Pure Agent Card & Run->A2A Task projectors with zero-leakage scrubbing (no local paths, secrets, or privileged pipelines).
+import { getAppEnvironment } from '../../shared/app-lifecycle/app-environment'
 import {
   PELAGO_A2A_PROTOCOL_VERSION,
   type PelagoA2aAgentCard,
@@ -16,6 +17,20 @@ import type {
 import type { PelagoVerifiedArtifact } from '../../shared/ztc-bots/pelago-verified-artifact-contract'
 import { analyzePipelineSecurityScope } from '../bots/pelago-pipelines/pelago-pipeline-security-scope'
 import { scrubDirectToolText } from '../pelago-direct/pelago-direct-output-sanitizer'
+
+const FALLBACK_PELAGO_APP_VERSION = '0.1.11'
+
+/** Resolves the live Pelago app version for A2A Agent Cards with safe fallback in headless tests. */
+export function resolvePelagoA2aAppVersion(explicit?: string): string {
+  if (explicit?.trim()) {
+    return explicit.trim()
+  }
+  try {
+    return getAppEnvironment().getVersion() || FALLBACK_PELAGO_APP_VERSION
+  } catch {
+    return FALLBACK_PELAGO_APP_VERSION
+  }
+}
 
 const QUOTED_LOCAL_PATH_RE =
   /(["'`])(?:\\\\[^\\\s"'`<>\n\r)]+\\|[A-Za-z]:[\\/]|\/(?:Users|home|root|var|etc|tmp|opt|private|mnt|Volumes|Library)\/)(?:(?!\1)[^<>\n\r])+\1/gi

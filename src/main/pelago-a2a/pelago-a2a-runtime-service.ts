@@ -10,7 +10,7 @@ import type { PelagoPipelineDefinition } from '../../shared/ztc-bots/pelago-pipe
 import { isReferencedByRootPipelines } from '../bots/pelago-pipelines/pelago-pipeline-security-scope'
 import { collectActiveModelFabricVaultSecrets } from '../pelago-direct/pelago-direct-model-catalog'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
-import { buildPelagoAgentCard } from './pelago-a2a-card-projector'
+import { buildPelagoAgentCard, resolvePelagoA2aAppVersion } from './pelago-a2a-card-projector'
 import { createPelagoA2aConfigStore, type PelagoA2aConfigStore } from './pelago-a2a-config-store'
 import {
   probePelagoA2aPeer,
@@ -90,7 +90,7 @@ export class PelagoA2aRuntimeService {
         return () => this.progressListeners.delete(listener)
       },
       vault: this.vault,
-      appVersion: deps.appVersion ?? '0.1.8'
+      appVersion: resolvePelagoA2aAppVersion(deps.appVersion)
     })
   }
 
@@ -186,7 +186,7 @@ export class PelagoA2aRuntimeService {
       config: cfg.server,
       allDefinitions: defs,
       endpointUrl: `${base}/a2a`,
-      appVersion: this.deps.appVersion ?? '0.1.8'
+      appVersion: resolvePelagoA2aAppVersion(this.deps.appVersion)
     })
     return {
       server: { ...cfg.server, ...status },

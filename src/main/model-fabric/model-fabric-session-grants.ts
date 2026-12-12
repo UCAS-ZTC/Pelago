@@ -1,9 +1,15 @@
 // Per-session ephemeral grant map, constant-time token lookup & revocation epoch tracker.
-import { timingSafeEqual } from 'node:crypto'
+import { randomUUID, timingSafeEqual } from 'node:crypto'
 import {
   isRouteGroupSelection,
   type ModelFabricSelection
 } from '../../shared/model-fabric/model-fabric-schemas'
+import type {
+  ModelFabricSessionGrantInput,
+  ModelFabricUsageRecord
+} from './model-fabric-gateway-http'
+import type { ProxyUsageReport } from './model-fabric-gateway-proxy-handler'
+import { hasAnyIrUsage } from './model-fabric-ir-types'
 
 export type ActiveSessionGrant = {
   token: string
@@ -112,4 +118,26 @@ export function buildLaunchEpochKeys(params: {
       ? `g:${params.selection.modelId}`
       : `p:${params.selection.providerId}`
   ]
+}
+
+export function buildGatewayUsageRecord(
+  grant: ModelFabricSessionGrantInput,
+  report: ProxyUsageReport
+): ModelFabricUsageRecord | null {
+  if (!report.usage || !hasAnyIrUsage(report.usage)) {
+    return null
+  }
+  return {
+    requestId: `fabric:${randomUUID()}`,
+    sessionId: grant.sessionId,
+    botId: grant.botId,
+    agent: grant.agent,
+    providerId: report.providerId,
+    modelId: report.modelId,
+    protocol: report.protocol,
+    tier: grant.tier,
+    routingSource: grant.routingSource ?? 'model-fabric',
+    usage: report.usage,
+    ...(report.cacheSignal ? { cacheSignal: report.cacheSignal } : {})
+  }
 }

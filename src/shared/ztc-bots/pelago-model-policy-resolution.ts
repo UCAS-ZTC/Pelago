@@ -88,8 +88,16 @@ export const CORRUPT_MODEL_POLICY_FAIL_CLOSED: PelagoModelPolicy = Object.freeze
   )
 )
 
-function isFailClosedLocked(policy: object | null | undefined): boolean {
+export function isFailClosedLocked(policy: object | null | undefined): boolean {
   return Boolean(policy && (policy as Record<symbol, unknown>)[FAIL_CLOSED_LOCK] === true)
+}
+
+/** Attaches the non-enumerable fail-closed lock so child `inheritParent: false` cannot escape. */
+export function lockModelPolicyFailClosed(policy: PelagoModelPolicy): PelagoModelPolicy {
+  return Object.defineProperty({ ...policy }, FAIL_CLOSED_LOCK, {
+    value: true,
+    enumerable: false
+  })
 }
 
 function withFailClosedLock(effective: EffectivePelagoModelPolicy): EffectivePelagoModelPolicy {
@@ -97,6 +105,52 @@ function withFailClosedLock(effective: EffectivePelagoModelPolicy): EffectivePel
     value: true,
     enumerable: false
   })
+}
+
+function minDefined(a: number | undefined, b: number | undefined): number | undefined {
+  if (a === undefined) {
+    return b
+  }
+  if (b === undefined) {
+    return a
+  }
+  return Math.min(a, b)
+}
+
+/** Merges parent & child budgets monotonically so a child can tighten, never raise, a parent cap. */
+function mergeBudgetsTightening(
+  base: PelagoModelBudget | undefined,
+  layer: PelagoModelBudget | undefined
+): PelagoModelBudget | undefined {
+  if (!base && !layer) {
+    return undefined
+  }
+  const merged: PelagoModelBudget = {}
+  const dailySoftUsd = minDefined(base?.dailySoftUsd, layer?.dailySoftUsd)
+  const dailyHardUsd = minDefined(base?.dailyHardUsd, layer?.dailyHardUsd)
+  const weeklySoftUsd = minDefined(base?.weeklySoftUsd, layer?.weeklySoftUsd)
+  const weeklyHardUsd = minDefined(base?.weeklyHardUsd, layer?.weeklyHardUsd)
+  const dailySoftQuotaUnits = minDefined(base?.dailySoftQuotaUnits, layer?.dailySoftQuotaUnits)
+  const dailyHardQuotaUnits = minDefined(base?.dailyHardQuotaUnits, layer?.dailyHardQuotaUnits)
+  if (dailySoftUsd !== undefined) {
+    merged.dailySoftUsd = dailySoftUsd
+  }
+  if (dailyHardUsd !== undefined) {
+    merged.dailyHardUsd = dailyHardUsd
+  }
+  if (weeklySoftUsd !== undefined) {
+    merged.weeklySoftUsd = weeklySoftUsd
+  }
+  if (weeklyHardUsd !== undefined) {
+    merged.weeklyHardUsd = weeklyHardUsd
+  }
+  if (dailySoftQuotaUnits !== undefined) {
+    merged.dailySoftQuotaUnits = dailySoftQuotaUnits
+  }
+  if (dailyHardQuotaUnits !== undefined) {
+    merged.dailyHardQuotaUnits = dailyHardQuotaUnits
+  }
+  return Object.keys(merged).length > 0 ? merged : undefined
 }
 
 function mergeTwoPolicies(
@@ -146,7 +200,9 @@ function mergeTwoPolicies(
     escalateOnFailure: locked ? false : (layer.escalateOnFailure ?? base.escalateOnFailure),
     smartCheckpoint: layer.smartCheckpoint ?? base.smartCheckpoint,
     taskRules: { ...base.taskRules, ...layer.taskRules },
-    ...(base.budget || layer.budget ? { budget: { ...base.budget, ...layer.budget } } : {})
+    ...(mergeBudgetsTightening(base.budget, layer.budget)
+      ? { budget: mergeBudgetsTightening(base.budget, layer.budget) }
+      : {})
   }
   return locked ? withFailClosedLock(merged) : merged
 }

@@ -2419,7 +2419,17 @@
         "desc": "偵測到 {{count}} 條規則。選擇「合併」將保留現有覆蓋並合併策略欄位；選擇「全部替換」將先清空舊規則。",
         "merge": "合併匯入",
         "replace": "全部替換"
-      }
+      },
+      "companyBudgetTitle": "公司級聚合預算護欄",
+      "companyBudgetHint": "跨全員聚合生效，硬攔截 Pelago Direct、SOP 產線及經由 Model Fabric 閘道的外部 CLI 請求。",
+      "companyBudgetSave": "儲存上限",
+      "companyBudgetInvalid": "預算上限必須是大於 0 的有限數值。",
+      "companyBudgetSoftGtHard": "每日軟告警門檻必須小於或等於每日硬上限。",
+      "companyBudgetDailyGtWeekly": "每日硬上限必須小於或等於每週硬上限。",
+      "dailySoftUsd": "每日軟告警 ($)",
+      "dailyHardUsd": "每日硬上限 ($)",
+      "weeklyHardUsd": "每週硬上限 ($)",
+      "dailyHardQuota": "每日硬配額 (u)"
     },
     "finops": {
       "title": "多模型成本與路由 FinOps",
@@ -2849,7 +2859,8 @@
       "expandRail": "展開公司花名冊",
       "collapseToRail": "摺疊為頭像軌",
       "hideSidebar": "隱藏側欄",
-      "needsAttentionSr": "項待處理"
+      "needsAttentionSr": "項待處理",
+      "channelsAndSquads": "頻道與{{squad}}"
     },
     "topbar": {
       "toggleSidebar": "摺疊/展開公司側欄",
@@ -3802,8 +3813,8 @@
         "failFastDesc": "委派任務或員工對話失敗／逾時停滯時立即告警",
         "delegationsTitle": "委派任務完成彙報",
         "delegationsDesc": "下屬委派任務完成時推送 0-Token 摘要卡片",
-        "briefingTitle": "排程例行執行簡報",
-        "briefingDesc": "將已完成的排程自動化結果推送至您的私訊"
+        "briefingTitle": "每日營運晨報與排程例程摘要",
+        "briefingDesc": "每天 09:00 自動推送 0-Token 營運晨報，並推送已完成的排程例程摘要至您的私訊"
       },
       "toast": {
         "saved": "IM 通道設定已儲存",
@@ -4095,7 +4106,29 @@
       "addDefaultInput": "新增預設項",
       "detectedInputsHint": "步驟中偵測到的變數：",
       "defaultInputsEmpty": "可為手動執行或 Cron 排程觸發預設 {{input.*}} 預設值。",
-      "defaultInputValuePlaceholder": "預設值"
+      "defaultInputValuePlaceholder": "預設值",
+      "execAuto": "執行方式：自動",
+      "execDirectHttp": "執行方式：直連 HTTP（支援沙箱評估與 A2A）",
+      "execDelegation": "執行方式：工具委派",
+      "execHeadless": "執行方式：無頭子任務",
+      "execDirectHttpHint": "無狀態 Model Fabric 直連 — 符合沙箱換模評估條件，無 Sink/Shell 門控時可直接暴露為唯讀 A2A 技能。",
+      "execAutoHint": "如需零副作用沙箱換模評估或跨團隊 A2A 對外暴露，請選擇「直連 HTTP」。",
+      "sinksTitle": "輸出動作 (Sinks)",
+      "sinkAddCard": "簡報卡片",
+      "sinkAddMemory": "寫入記憶",
+      "sinkAddIm": "IM 通知",
+      "sinkRemove": "移除輸出動作",
+      "sinkCardTitle": "卡片標題範本",
+      "sinkMarkdown": "Markdown 內文（{{prev.summary}}）",
+      "sinkScopeShared": "共享大腦",
+      "sinkScopeDepartment": "部門記憶",
+      "sinkScopeBot": "員工記憶",
+      "sinkFact": "記憶條目範本（{{prev.summary}}）",
+      "sinkImMessage": "IM 通知內容（{{prev.summary}}）",
+      "sinkPatchPreserved": "已保留圖表序列增量寫入（{{card}} · {{series}}）。",
+      "bpA2aReadOnlyTitle": "跨團隊 A2A 唯讀對外技能",
+      "bpA2aReadOnlySummary": "純無狀態 Direct HTTP 簡報 + 0-Token JSON 結構門控、零副作用，部署後即可一鍵透過 A2A Agent Card 對外暴露或進行沙箱換模評估。",
+      "bpA2aReadOnlyFlow": "分析師（direct_http JSON）→ 0-Token 結構門控 → 可直接暴露 A2A"
     },
     "a2a": {
       "loadFailed": "載入跨團隊 A2A 設定失敗。",
@@ -4162,6 +4195,13 @@
       "tokenSkillScopeRequired": "請至少選擇一個暴露技能，或選擇全部技能 (*)。",
       "invalidTokenRateLimit": "每小時最大請求數必須是 1 到 1000 之間的整數。",
       "invalidTokenCostLimit": "單次執行花費上限必須是 0.001 到 100 之間的數字。"
+    },
+    "onboarding": {
+      "directTitle": "內建 Pelago Direct（自有 API / Ollama）",
+      "directReady": "已就緒",
+      "directZeroCliNote": "無需外部 CLI — 填入 API Key 或連線 Ollama 即可開箱使用",
+      "addAnotherProvider": "新增更多供應商",
+      "connectApiKeyOrOllama": "接入 API Key / Ollama"
     }
   },
   "crashReport": {

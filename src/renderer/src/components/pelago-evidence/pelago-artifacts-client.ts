@@ -185,9 +185,33 @@ function resolveWorkspaceRoot(
   return null
 }
 
+function findFallbackWorkspaceForHost(
+  executionHostId: ExecutionHostId
+): { worktreeId: string; root: string; isCodeWorkspace: boolean } | null {
+  const store = useAppStore.getState()
+  if (store.activeWorktreeId) {
+    const active = resolveWorkspaceRoot(store.activeWorktreeId, executionHostId)
+    if (active) {
+      return { worktreeId: store.activeWorktreeId, ...active }
+    }
+  }
+  for (const folder of selectFolderWorkspaces(store)) {
+    if (folder.folderPath && folderWorkspaceMatchesHost(folder, executionHostId)) {
+      return { worktreeId: `folder:${folder.id}`, root: folder.folderPath, isCodeWorkspace: true }
+    }
+  }
+  const firstWt = Object.values(store.worktreesByRepo)
+    .flat()
+    .find((wt) => wt.path && store.getKnownWorktreeById(wt.id, executionHostId)?.path)
+  if (firstWt?.path) {
+    return { worktreeId: firstWt.id, root: firstWt.path, isCodeWorkspace: true }
+  }
+  return null
+}
+
 /**
- * Opens the verified source file inside the Code Editor and reveals the exact grounded line/column.
- * Handles Git worktrees, Folder workspaces, remote runtime hosts, and `_shared`/bot-home absolute tabs.
+ * Opens the verified source file inside the Code Editor / PdfViewer and reveals the exact line or PDF page.
+ * Handles Git worktrees, Folder workspaces, remote runtime hosts, `_shared`/bot-home tabs, and local OS fallback.
  */
 export function openEvidenceSourceInEditor(args: {
   source: PelagoArtifactSource
@@ -197,13 +221,28 @@ export function openEvidenceSourceInEditor(args: {
   switchToEngineering?: boolean
 }): boolean {
   const { source, span, hostId = LOCAL_EXECUTION_HOST_ID, switchToEngineering = true } = args
-  const effectiveWorktreeId = source.worktreeId ?? args.worktreeId ?? null
   const filePath = source.absolutePath
-  if (!effectiveWorktreeId || !filePath) {
+  if (!filePath) {
     return false
   }
-  const resolved = resolveWorkspaceRoot(effectiveWorktreeId, hostId)
+  let effectiveWorktreeId = source.worktreeId ?? args.worktreeId ?? null
+  let resolved = resolveWorkspaceRoot(effectiveWorktreeId, hostId)
   if (!resolved) {
+    const fallback = findFallbackWorkspaceForHost(hostId)
+    if (fallback) {
+      effectiveWorktreeId = fallback.worktreeId
+      resolved = { root: fallback.root, isCodeWorkspace: fallback.isCodeWorkspace }
+    }
+  }
+  if (!effectiveWorktreeId || !resolved) {
+    const safeLocalFile =
+      source.kind === 'file' &&
+      !/^(?:[/\\]{2}|[/\\][.?][/\\])/.test(filePath) &&
+      !/[\p{Cc}]/u.test(filePath)
+    if (hostId === LOCAL_EXECUTION_HOST_ID && safeLocalFile && window.api?.shell?.openPath) {
+      void window.api.shell.openPath(filePath, LOCAL_EXECUTION_HOST_ID)
+      return true
+    }
     return false
   }
 
@@ -248,6 +287,13 @@ export function openEvidenceSourceInEditor(args: {
   }
   const line = span?.lineStart ?? 1
   const col = span?.colStart ?? 1
-  scheduleEditorLineReveal(useAppStore.getState, filePath, line, col, fileId)
+  scheduleEditorLineReveal(
+    useAppStore.getState,
+    filePath,
+    line,
+    col,
+    fileId,
+    span?.pageNumber != null ? { pageNumber: span.pageNumber } : undefined
+  )
   return true
 }

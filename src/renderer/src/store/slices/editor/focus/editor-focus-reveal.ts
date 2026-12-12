@@ -44,7 +44,7 @@ export function scheduleEditorLineReveal(
   line: number,
   column?: number,
   fileId?: string,
-  options?: Pick<PendingEditorReveal, 'viewStateId' | 'canApply' | 'onApplied'> & {
+  options?: Pick<PendingEditorReveal, 'viewStateId' | 'canApply' | 'onApplied' | 'pageNumber'> & {
     beforePublish?: () => void
   }
 ): void {
@@ -68,4 +68,15 @@ export function scheduleEditorLineReveal(
       })
     })
   })
+}
+
+export function matchesPendingEditorReveal(
+  reveal: PendingEditorReveal | null,
+  file: { id: string; filePath: string },
+  viewStateId: string
+): reveal is PendingEditorReveal {
+  if (!reveal || (reveal.viewStateId && reveal.viewStateId !== viewStateId)) {
+    return false
+  }
+  return reveal.fileId ? reveal.fileId === file.id : reveal.filePath === file.filePath
 }

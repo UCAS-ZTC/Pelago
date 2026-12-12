@@ -5,6 +5,7 @@ import type { PelagoDepartmentRecord } from '../../../shared/ztc-bots/pelago-dep
 import { ancestorDepartmentsOf } from '../../../shared/ztc-bots/pelago-department-tree'
 import {
   CORRUPT_MODEL_POLICY_FAIL_CLOSED,
+  lockModelPolicyFailClosed,
   resolveEffectiveModelPolicy,
   type EffectivePelagoModelPolicy
 } from '../../../shared/ztc-bots/pelago-model-policy-resolution'
@@ -16,7 +17,7 @@ import type {
 } from '../../../shared/ztc-bots/pelago-model-registry-schema'
 import { normalizeBotOrg } from '../../../shared/ztc-bots/pelago-org-tree'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
-import { isBotBudgetHardLocked } from './pelago-model-budget'
+import { evaluateLayeredBotBudgetStatus } from './pelago-layered-budget'
 import { buildPelagoModelCatalog } from './pelago-model-catalog-aggregator'
 import { readCompanyModelPolicy, readModelCatalogOverrides } from './pelago-model-registry-store'
 import { resolveModelRoute, type ModelRouteRequest } from './pelago-model-router'
@@ -29,8 +30,11 @@ export function resolveEffectiveModelPolicyFromLoaded(
   departmentsUnavailable = false
 ): EffectivePelagoModelPolicy {
   if (departmentsUnavailable) {
+    const guardedCompany = company?.budget
+      ? lockModelPolicyFailClosed({ ...CORRUPT_MODEL_POLICY_FAIL_CLOSED, budget: company.budget })
+      : CORRUPT_MODEL_POLICY_FAIL_CLOSED
     return resolveEffectiveModelPolicy({
-      company: CORRUPT_MODEL_POLICY_FAIL_CLOSED,
+      company: guardedCompany,
       departmentChain: [],
       bot: bot.modelPolicy
     })
@@ -61,7 +65,9 @@ export async function loadEffectiveModelPolicyForBot(
   bot: Bot
 ): Promise<{
   effective: EffectivePelagoModelPolicy
+  company: PelagoModelPolicy | null
   departments: PelagoDepartmentRecord[]
+  departmentsUnavailable: boolean
 }> {
   let departmentsUnavailable = false
   const [company, departments] = await Promise.all([
@@ -78,7 +84,9 @@ export async function loadEffectiveModelPolicyForBot(
       bot,
       departmentsUnavailable
     ),
-    departments
+    company,
+    departments,
+    departmentsUnavailable
   }
 }
 
@@ -114,15 +122,24 @@ export async function resolveBotModelRouteRuntime(
     'fallbackAgent' | 'fallbackProviderId' | 'fallbackModel' | 'fallbackModelTier'
   >
 ) {
-  const [{ effective }, fullCatalog, overrides] = await Promise.all([
-    loadEffectiveModelPolicyForBot(runtime, bot),
-    buildPelagoModelCatalog(runtime, { includeExcluded: true }),
-    readModelCatalogOverrides().catch(() => [])
-  ])
+  const [{ effective, company, departments, departmentsUnavailable }, fullCatalog, overrides] =
+    await Promise.all([
+      loadEffectiveModelPolicyForBot(runtime, bot),
+      buildPelagoModelCatalog(runtime, { includeExcluded: true }),
+      readModelCatalogOverrides().catch(() => [])
+    ])
   const entries = fullCatalog.entries.filter((e) => e.tier !== 'excluded')
   const catalog = { ...fullCatalog, entries }
   const budgetHardLocked =
-    request.budgetHardLocked ?? isBotBudgetHardLocked(bot.id, effective.budget)
+    request.budgetHardLocked ??
+    evaluateLayeredBotBudgetStatus({
+      bot,
+      companyPolicy: company,
+      departments,
+      departmentsUnavailable,
+      allBots: runtime.bots.list(),
+      effectiveBudget: effective.budget
+    }).hardLocked
   const { fallbackModel, fallbackProviderId, fallbackModelTier } = resolveFallbackTier(
     bot,
     fullCatalog.entries,
@@ -154,9 +171,19 @@ export async function resolveBackgroundTaskBot(
   supportsAgent: (agent: BotAgent) => boolean
 ): Promise<Bot> {
   let budgetHardLocked = false
+  let policyChecked = false
   try {
-    const { effective } = await loadEffectiveModelPolicyForBot(runtime, bot)
-    budgetHardLocked = isBotBudgetHardLocked(bot.id, effective.budget)
+    const { effective, company, departments, departmentsUnavailable } =
+      await loadEffectiveModelPolicyForBot(runtime, bot)
+    budgetHardLocked = evaluateLayeredBotBudgetStatus({
+      bot,
+      companyPolicy: company,
+      departments,
+      departmentsUnavailable,
+      allBots: runtime.bots.list(),
+      effectiveBudget: effective.budget
+    }).hardLocked
+    policyChecked = true
     if (effective.routingMode === 'fixed' && !budgetHardLocked) {
       return bot
     }
@@ -253,7 +280,7 @@ export async function resolveBackgroundTaskBot(
       permissionMode: nextPermission
     }
   } catch (err) {
-    if (budgetHardLocked) {
+    if (budgetHardLocked || !policyChecked) {
       throw err
     }
     return bot

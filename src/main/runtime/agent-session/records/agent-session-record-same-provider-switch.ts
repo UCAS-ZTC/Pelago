@@ -2,6 +2,10 @@
 import { agentSessionRefusalError } from '../../../../shared/agent-session/failures/agent-session-wire-refusals'
 import { nextAgentSessionFence } from '../../../../shared/agent-session/lifecycle/leases/agent-session-next-fence'
 import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-record'
+import type {
+  AgentSessionJournalPosition,
+  AgentSessionProviderHandoff
+} from '../../../../shared/agent-session/lifecycle/provider-switch/agent-session-provider-switch'
 import {
   modelFabricSelectionsEqual,
   type ModelFabricSelectionRef
@@ -14,6 +18,9 @@ export type AgentSessionSameProviderSwitchCommit = {
   updateModelFabric: boolean
   /** Isolate handle chain & bump runtimeFence even when `record.modelFabric` stayed inherited (`undefined`). */
   forceIsolateHandle?: boolean
+  handoff?: AgentSessionProviderHandoff
+  switchBoundaryOperationId?: string
+  switchedAtPosition?: AgentSessionJournalPosition
   now: number
 }
 
@@ -39,17 +46,22 @@ export function commitAgentSessionSameProviderSwitch(
   const cleanOpts = Object.keys(nextOpts).length > 0 ? nextOpts : undefined
   const fabricField = nextFabric === undefined ? {} : { modelFabric: nextFabric }
   if (fabricChanged || commit.forceIsolateHandle) {
+    const { providerHandoff: _staleHandoff, ...isolatedRest } = rest
     const nextFence = nextAgentSessionFence(record.lease)
     return {
-      ...rest,
+      ...isolatedRest,
       ...fabricField,
       ...(cleanOpts ? { options: cleanOpts } : {}),
       providerHandleChain: [],
       providerContextBoundary: {
-        operationId: `fabric:${commit.now}:${nextFence}:${record.provider}`,
+        operationId:
+          commit.switchBoundaryOperationId ??
+          `fabric:${commit.now}:${nextFence}:${record.provider}`,
         afterFence: nextFence,
         clearedAt: commit.now
       },
+      ...(commit.switchedAtPosition ? { providerSwitchedAt: commit.switchedAtPosition } : {}),
+      ...(commit.handoff ? { providerHandoff: commit.handoff } : {}),
       lease: { ...record.lease, runtimeFence: nextFence, provenHandleLinkId: null },
       updatedAt: commit.now
     }

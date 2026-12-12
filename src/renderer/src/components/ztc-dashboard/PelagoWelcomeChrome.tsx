@@ -11,8 +11,51 @@ import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { useAppStore } from '@/store/index'
 import type { PelagoPrimaryFocus } from './pelago-onboarding-preferences'
+import type { PelagoBuiltinTerminologyPreset } from './PelagoWelcomeBlueprintStep'
 
 export type PelagoWizardStep = 1 | 2 | 3 | 4
+
+export const TERMINOLOGY_LABEL_KEY: Record<
+  PelagoBuiltinTerminologyPreset,
+  { key: string; fallback: string }
+> = {
+  pragmatic: { key: 'ztc.org.terms.presetPragmatic', fallback: 'Pragmatic Tech' },
+  corporate: { key: 'ztc.org.terms.presetCorporate', fallback: 'Modern Corporate' },
+  alibaba: { key: 'ztc.org.terms.presetAlibaba', fallback: 'Alibaba Classic' },
+  advisory: { key: 'ztc.org.terms.presetAdvisory', fallback: 'Advisory Council' }
+}
+
+export function normalizeWizardStep(raw: unknown): PelagoWizardStep {
+  return raw === 2 || raw === 3 || raw === 4 ? raw : 1
+}
+
+export function resolvePelagoWelcomeSubtitle(
+  step: PelagoWizardStep,
+  t: (key: string, fallback: string) => string
+): string {
+  if (step === 1) {
+    return t(
+      'ztc.onboarding.theme.subtitle',
+      'Pick your interface language and visual palette. Changes preview live across the app.'
+    )
+  }
+  if (step === 2) {
+    return t(
+      'ztc.onboarding.step1.subtitle',
+      'Confirm your detected CLI engines, language, and workflow focus. Every feature stays available regardless of choice.'
+    )
+  }
+  if (step === 3) {
+    return t(
+      'ztc.onboarding.blueprint.subtitle',
+      'Choose a starter AI company hierarchy and org terminology, or start blank with a single Chief.'
+    )
+  }
+  return t(
+    'ztc.onboarding.step3.subtitle',
+    'Everything is configured. Pick your starting visual density and jump right in.'
+  )
+}
 
 /** Navigates after finishing the 4-step onboarding wizard without collapsing an already-open Code sidebar or bypassing Settings discard checks. */
 export function navigateAfterPelagoWizard(selected: PelagoPrimaryFocus): void {

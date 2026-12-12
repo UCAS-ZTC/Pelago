@@ -22,9 +22,11 @@ import {
 } from './pelago-model-finops-aggregation'
 import { createSqliteCacheAffinityStore } from './pelago-model-cache-affinity-store'
 import {
+  buildScopedSpendTotalsSql,
   buildSummarizeUsageSql,
   isValidCheckpointSummary,
-  MODEL_LEDGER_SCHEMA_SQL
+  MODEL_LEDGER_SCHEMA_SQL,
+  queryChunkedDepartmentSpend
 } from './pelago-model-ledger-schema'
 
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -224,25 +226,18 @@ export class PelagoModelLedgerStore {
     return info.changes > 0
   }
 
-  readBotSpendTotals(
-    botId: string,
+  private readScopedSpendTotals(
+    extraWhere: string,
+    extraParams: readonly (string | number)[],
     now = Date.now()
   ): { dailyUsd: number; weeklyUsd: number; dailyQuotaUnits: number } {
     if (this.closed) {
       throw new Error('Model ledger store is closed.')
     }
     const daySince = now - DAY_MS
-    const weekSince = now - 7 * DAY_MS
     const row = this.db
-      .prepare(
-        `SELECT
-           COALESCE(SUM(CASE WHEN created_at >= ? THEN cost_usd ELSE 0 END), 0) AS daily_usd,
-           COALESCE(SUM(cost_usd), 0) AS weekly_usd,
-           COALESCE(SUM(CASE WHEN created_at >= ? AND billing_kind = 'subscription' THEN quota_weight ELSE 0 END), 0) AS daily_quota
-         FROM pelago_model_usage_events
-         WHERE bot_id = ? AND created_at >= ?`
-      )
-      .get(daySince, daySince, botId, weekSince) as
+      .prepare(buildScopedSpendTotalsSql(extraWhere))
+      .get(daySince, daySince, ...extraParams, now - 7 * DAY_MS) as
       | { daily_usd: number; weekly_usd: number; daily_quota: number }
       | undefined
     return {
@@ -251,6 +246,22 @@ export class PelagoModelLedgerStore {
       dailyQuotaUnits: roundQuota(safeNonNegNumber(row?.daily_quota))
     }
   }
+
+  readBotSpendTotals = (botId: string, now = Date.now()) =>
+    this.readScopedSpendTotals('bot_id = ?', [botId], now)
+
+  readDepartmentSpendTotals = (
+    deptIds: string | readonly string[],
+    now = Date.now(),
+    memberBotIds?: readonly string[]
+  ) =>
+    queryChunkedDepartmentSpend(
+      (where, params) => this.readScopedSpendTotals(where, params, now),
+      deptIds,
+      memberBotIds
+    )
+
+  readCompanySpendTotals = (now = Date.now()) => this.readScopedSpendTotals('', [], now)
 
   summarizeUsage(
     options: { windowDays?: number; botId?: string; deptId?: string; now?: number } = {}

@@ -1,0 +1,145 @@
+// Runtime wiring factory building ImBridgeCommandRouter bound to live OrcaRuntimeService.
+import { dirname, join } from 'node:path'
+import type { ImBridgeChannelId } from '../../shared/im-bridge/im-bridge-schemas'
+import { runtimeBotChats } from '../bots/bot-chat-session'
+import { botOfSession } from '../bots/bot-session-tabs'
+import { requireStructuredHost } from '../bots/bot-structured-host'
+import { decideAndApplyPelagoProposal } from '../bots/pelago-org/pelago-proposal-decision'
+import type { OrcaRuntimeService } from '../runtime/orca-runtime'
+import { ImBridgeApprovalSync } from './im-bridge-approval-sync'
+import { ImBridgeBriefingScheduler } from './im-bridge-briefing-scheduler'
+import {
+  cancelImBotActiveTurn,
+  isImBotSessionWorking,
+  switchImBotModel
+} from './im-bridge-bot-controls'
+import type { ImBridgeChannelTransports } from './im-bridge-channel-transports'
+import { ImBridgeChatRouter } from './im-bridge-chat-router'
+import { ImBridgeCommandRouter } from './im-bridge-command-router'
+import { defaultImBridgeConfigPath, type ImBridgeConfigStore } from './im-bridge-config-store'
+import type { ImBridgePairingStore } from './im-bridge-pairing-store'
+
+export function createRuntimeImBridgeApprovalSync(args: {
+  runtime: () => OrcaRuntimeService
+  configStore: ImBridgeConfigStore
+  transports: ImBridgeChannelTransports
+  collectSecrets: () => Promise<string[]>
+}): ImBridgeApprovalSync {
+  return new ImBridgeApprovalSync({
+    readConfig: async () => (await args.configStore.readConfig()).config,
+    onProposalEvent: (listener) => args.runtime().pelagoOrg.onProposalEvent(listener),
+    decideProposal: (input) => decideAndApplyPelagoProposal(args.runtime(), input),
+    listPendingProposals: () => args.runtime().pelagoOrg.listProposals('pending', 20),
+    botNameForSession: (sid) => botOfSession(args.runtime().bots, sid)?.name,
+    sendApprovalCard: (input) => args.transports.sendApprovalCard(input),
+    updateApprovalCard: (input) => args.transports.updateApprovalCard(input),
+    collectSecrets: args.collectSecrets
+  })
+}
+
+export function createRuntimeImBridgeChatRouter(args: {
+  runtime: () => OrcaRuntimeService
+  transports: ImBridgeChannelTransports
+  collectSecrets: () => Promise<string[]>
+}): ImBridgeChatRouter {
+  return new ImBridgeChatRouter({
+    listBots: () => args.runtime().bots.list(),
+    listDepartments: () => args.runtime().pelagoOrg.listDepartments(),
+    ensureBotChatSession: (botId) => runtimeBotChats(args.runtime()).ensure(botId),
+    requireHost: () => requireStructuredHost(args.runtime()),
+    deliverReply: async ({ channel, dmChatId, replyToMessageId, botName, text, failed }) => {
+      await args.transports.sendTextOrMarkdown({
+        channel,
+        dmChatId,
+        replyToMessageId,
+        title: failed ? `${botName} · Error` : botName,
+        text,
+        markdown: true,
+        template: failed ? 'red' : 'blue'
+      })
+    },
+    collectSecrets: args.collectSecrets
+  })
+}
+
+export function createRuntimeImBridgeCommandRouter(args: {
+  runtime: () => OrcaRuntimeService
+  configStore: ImBridgeConfigStore
+  pairing: ImBridgePairingStore
+  approvalSync: ImBridgeApprovalSync
+  transports: ImBridgeChannelTransports
+  notifyChanged: () => void
+  collectSecrets: () => Promise<string[]>
+}): ImBridgeCommandRouter {
+  return new ImBridgeCommandRouter({
+    pairing: args.pairing,
+    listBots: () => args.runtime().bots.list(),
+    listDepartments: () => args.runtime().pelagoOrg.listDepartments(),
+    listDelegations: () => args.runtime().pelagoOrg.listDelegations({ limit: 100 }),
+    listPendingProposals: () => args.runtime().pelagoOrg.listProposals('pending', 20),
+    listRecentEvents: async (sinceMs, limit) =>
+      (await args.runtime().ztcEvents.engine.listEvents({ limit })).filter(
+        (ev) => ev.occurredAt >= sinceMs
+      ),
+    listEventRules: () => args.runtime().ztcEvents.engine.listRules(),
+    listPendingInlineApprovals: () => args.approvalSync.listPendingInlineApprovals(),
+    isBotSessionWorking: (sid) => isImBotSessionWorking(args.runtime(), sid),
+    setActiveBotId: async (channel: ImBridgeChannelId, botId: string) => {
+      await args.configStore.setActiveBotId(channel, botId)
+      args.notifyChanged()
+    },
+    stopBotSession: (bot) => cancelImBotActiveTurn(bot),
+    switchBotModel: (bot, spec) => switchImBotModel(args.runtime(), bot, spec),
+    repushPendingApprovals: (ch) => args.approvalSync.repushPendingForChannel(ch),
+    pipelines: {
+      listPipelines: () => args.runtime().pelagoPipelines.listDefinitions(false),
+      listRuns: (limit) => args.runtime().pelagoPipelines.listRuns({ limit: limit ?? 5 }),
+      getRun: (runId) => args.runtime().pelagoPipelines.getRun(runId),
+      startRun: (pipelineId) =>
+        args.runtime().pelagoPipelines.engine.startRun({
+          pipelineId,
+          triggerKind: 'im',
+          provenance: 'owner',
+          actsForOwner: true
+        }),
+      pauseRun: (runId) => args.runtime().pelagoPipelines.engine.pauseRun(runId, false),
+      resumeRun: (runId, note) => args.runtime().pelagoPipelines.engine.resumeRun(runId, note),
+      cancelRun: (runId) =>
+        args.runtime().pelagoPipelines.engine.cancelRun(runId, 'Canceled via IM')
+    },
+    getTelegramBotUsername: () =>
+      args.transports.getMetrics('telegram').botIdentity?.replace(/^@/, ''),
+    collectSecrets: args.collectSecrets
+  })
+}
+
+export function createRuntimeImBridgeBriefingScheduler(args: {
+  runtime: () => OrcaRuntimeService
+  configStore: ImBridgeConfigStore
+  transports: ImBridgeChannelTransports
+  collectSecrets: () => Promise<string[]>
+  persistState: boolean
+}): ImBridgeBriefingScheduler {
+  return new ImBridgeBriefingScheduler({
+    readConfig: async () => (await args.configStore.readConfig()).config,
+    listBots: () => args.runtime().bots.list(),
+    listDelegations: () => args.runtime().pelagoOrg.listDelegations({ limit: 100 }),
+    listPendingProposals: () => args.runtime().pelagoOrg.listProposals('pending', 20),
+    listRecentEvents: async (sinceMs, limit) =>
+      (await args.runtime().ztcEvents.engine.listEvents({ limit })).filter(
+        (ev) => ev.occurredAt >= sinceMs
+      ),
+    listEventRules: () => args.runtime().ztcEvents.engine.listRules(),
+    deliverBriefing: (input) =>
+      args.transports.sendTextOrMarkdown({ ...input, markdown: true, template: 'blue' }),
+    collectSecrets: args.collectSecrets,
+    ...(args.persistState
+      ? {
+          stateFilePath: join(
+            dirname(defaultImBridgeConfigPath()),
+            'pelago-im-bridge-briefing-state.json'
+          )
+        }
+      : {})
+  })
+}

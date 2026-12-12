@@ -220,7 +220,7 @@ export async function initializeReadyFoundation(): Promise<void> {
     void state.initialProxyApplicationReady.then(async () => {
       const { startWslHostsPolicyLiveUpdates } =
         await import('../wsl/host-lifecycle/wsl-hosts-policy-live-update')
-      startWslHostsPolicyLiveUpdates()
+      startWslHostsPolicyLiveUpdates(nativeSettings.getSettings())
     })
   }
   // Wait for profile-sidecar location, then defer potentially blocking OS-keyring probes past first paint (STA-5765).

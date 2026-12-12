@@ -1,6 +1,7 @@
 // Lazy `127.0.0.1:0` Model Fabric loopback gateway enforcing 4 security locks & session grants.
-import { randomBytes, randomUUID } from 'node:crypto'
+import { randomBytes } from 'node:crypto'
 import type { IncomingMessage, Server, ServerResponse } from 'node:http'
+import { trackInFlightBudgetRequest } from '../bots/pelago-model-routing/pelago-layered-budget'
 import {
   CacheAffinityCoordinator,
   type CacheAffinityPersistenceStore
@@ -33,12 +34,15 @@ import type {
   GatewayInflightMeta,
   InProcessModelFabricDispatchDeps
 } from './model-fabric-inprocess-upstream'
-import { hasAnyIrUsage } from './model-fabric-ir-types'
 import { KeyCooldownTracker } from './model-fabric-key-cooldown'
 import { KeyHealthTracker } from './model-fabric-key-health'
 import { createGuardedUpstreamFetch, type UpstreamFetchFn } from './model-fabric-pinned-fetch'
 import type { ModelFabricProviderStore } from './model-fabric-provider-store'
-import { countGrantsByProvider, matchStoredGrantToken } from './model-fabric-session-grants'
+import {
+  buildGatewayUsageRecord,
+  countGrantsByProvider,
+  matchStoredGrantToken
+} from './model-fabric-session-grants'
 import { DEFAULT_STREAM_STALL_MS } from './model-fabric-sse-usage'
 import { SessionThoughtSignatureStore } from './model-fabric-stream-ir-types'
 
@@ -66,35 +70,37 @@ export class ModelFabricLoopbackGateway {
   private readonly fetchUpstream: UpstreamFetchFn
   private readonly stallMs: number
   private readonly onUsage?: (record: ModelFabricUsageRecord) => void | Promise<void>
+  private readonly checkBudgetLock?: (botId?: string) => Promise<string | null>
 
   constructor(
     private readonly store: ModelFabricProviderStore,
-    options: {
+    opts: {
       fetchUpstream?: UpstreamFetchFn
       stallMs?: number
       affinityStore?: CacheAffinityPersistenceStore | null
       onUsage?: (record: ModelFabricUsageRecord) => void | Promise<void>
+      checkBudgetLock?: (botId?: string) => Promise<string | null>
     } = {}
   ) {
-    this.fetchUpstream = options.fetchUpstream ?? createGuardedUpstreamFetch()
-    this.stallMs = options.stallMs ?? DEFAULT_STREAM_STALL_MS
-    this.affinity = new CacheAffinityCoordinator(options.affinityStore ?? null)
-    this.onUsage = options.onUsage
+    this.fetchUpstream = opts.fetchUpstream ?? createGuardedUpstreamFetch()
+    this.stallMs = opts.stallMs ?? DEFAULT_STREAM_STALL_MS
+    this.affinity = new CacheAffinityCoordinator(opts.affinityStore ?? null)
+    this.onUsage = opts.onUsage
+    this.checkBudgetLock = opts.checkBudgetLock
   }
 
   isListening = (): boolean => this.server !== null && this.port > 0
   inUseCounts = () => countGrantsByProvider(this.grants)
-  clearProviderCooldowns = (providerId: string): void => {
-    this.cooldowns.clearProvider(providerId)
-    this.health.clearProvider(providerId)
+  clearProviderCooldowns = (pid: string): void => {
+    this.cooldowns.clearProvider(pid)
+    this.health.clearProvider(pid)
   }
-  invalidateProviderAffinity = (providerId: string): void =>
-    this.affinity.invalidateProvider(providerId)
-  invalidateKeyAffinity = (providerId: string, keyId: string): void =>
-    this.affinity.invalidateKey(providerId, keyId)
-  invalidateRouteGroupAffinity = (groupId: string): void =>
-    this.affinity.invalidateScopeId(`group:${groupId}`)
+  invalidateProviderAffinity = (pid: string): void => this.affinity.invalidateProvider(pid)
+  invalidateKeyAffinity = (pid: string, kid: string): void => this.affinity.invalidateKey(pid, kid)
+  invalidateRouteGroupAffinity = (gid: string): void =>
+    this.affinity.invalidateScopeId(`group:${gid}`)
   flushAffinity = (): void => this.affinity.flush()
+  private authenticate = (token: string | null) => matchStoredGrantToken(this.grants, token)
 
   /** Lazily binds `127.0.0.1:0` on first grant and returns an isolated ephemeral session token. */
   async grantSession(input: ModelFabricSessionGrantInput): Promise<ModelFabricSessionGrant> {
@@ -218,28 +224,11 @@ export class ModelFabricLoopbackGateway {
     return this.listening
   }
 
-  private authenticate(token: string | null): { token: string; grant: StoredGrant } | null {
-    return matchStoredGrantToken(this.grants, token)
-  }
-
   private emitUsage(grant: StoredGrant, report: ProxyUsageReport): void {
-    if (!this.onUsage || !report.usage || !hasAnyIrUsage(report.usage)) {
-      return
+    const rec = this.onUsage ? buildGatewayUsageRecord(grant, report) : null
+    if (rec && this.onUsage) {
+      void Promise.resolve(this.onUsage(rec)).catch(() => undefined)
     }
-    const rec: ModelFabricUsageRecord = {
-      requestId: `fabric:${randomUUID()}`,
-      sessionId: grant.sessionId,
-      botId: grant.botId,
-      agent: grant.agent,
-      providerId: report.providerId,
-      modelId: report.modelId,
-      protocol: report.protocol,
-      tier: grant.tier,
-      routingSource: grant.routingSource ?? 'model-fabric',
-      usage: report.usage,
-      ...(report.cacheSignal ? { cacheSignal: report.cacheSignal } : {})
-    }
-    void Promise.resolve(this.onUsage(rec)).catch(() => undefined)
   }
 
   private async handleRequest(req: IncomingMessage, res: ServerResponse): Promise<void> {
@@ -266,7 +255,19 @@ export class ModelFabricLoopbackGateway {
       }
     })
     let activeSecrets: string[] = []
+    let releaseBudgetSlot: (() => void) | null = null
     try {
+      if (this.checkBudgetLock) {
+        const lockReason = await this.checkBudgetLock(grant.botId)
+        if (lockReason) {
+          return sendGatewayJsonError(
+            res,
+            403,
+            `Pelago budget hard cap reached: ${lockReason}`,
+            errStyle
+          )
+        }
+      }
       const plan = await resolveGatewayGrantPlan(this.store, grant)
       if (this.closed || controller.signal.aborted || !this.grants.has(token)) {
         return sendGatewayJsonError(res, 401, 'Session token revoked.', errStyle)
@@ -281,6 +282,7 @@ export class ModelFabricLoopbackGateway {
           return sendGatewayJsonOk(res, synthetic)
         }
       }
+      releaseBudgetSlot = trackInFlightBudgetRequest(grant.botId)
       await proxyAuthenticatedGatewayRequest({
         req,
         res,
@@ -310,6 +312,7 @@ export class ModelFabricLoopbackGateway {
         sendGatewayCaughtError(res, error, errStyle, activeSecrets)
       }
     } finally {
+      releaseBudgetSlot?.()
       this.inflight.delete(controller)
     }
   }

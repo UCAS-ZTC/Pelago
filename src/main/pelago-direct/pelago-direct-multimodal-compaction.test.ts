@@ -1,9 +1,10 @@
 // Unit tests for Pelago Direct multimodal image-ref security/magic-byte verification & 0-token context compaction.
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { AgentJournalRenderItem } from '../../shared/agent-session/journal/agent-session-journal-types'
+import { PELAGO_DIRECT_AGENT } from './pelago-direct-agent-definition'
 import {
   detectImageMagicMime,
   hasDirectDispatchContent,
@@ -178,5 +179,46 @@ describe('pelago-direct multimodal attachments & context compaction', () => {
     expect(replay.messages.some((m) => m.parts.some((p) => p.kind === 'tool_result'))).toBe(true)
     const scrubbed = scrubReplayedIrMessages(replay.messages, [fakeSecret])
     expect(JSON.stringify(scrubbed)).not.toContain(fakeSecret)
+  })
+
+  it('declares imagePrompts=true, allows owner attachment-store images, blocks cross-session store snooping when actsForOwner=false, and handles mixed path+url blocks', async () => {
+    expect(PELAGO_DIRECT_AGENT.capabilities.imagePrompts).toBe(true)
+
+    const workspace = await mkdtemp(join(tmpdir(), 'pelago-direct-ws-'))
+    const attachRoot = await mkdtemp(join(tmpdir(), 'pelago-direct-attach-'))
+    const uploadDir = join(attachRoot, '11111111-2222-3333-4444-555555555555')
+    await mkdir(uploadDir, { recursive: true })
+    const stagedPng = join(uploadDir, 'pasted.png')
+    const localPng = join(workspace, 'local.png')
+    await writeFile(stagedPng, TINY_PNG)
+    await writeFile(localPng, TINY_PNG)
+    tempDirs.push(workspace, attachRoot)
+
+    // Owner turn can read staged chat attachment outside workspace.
+    const ownerRes = await resolveDirectUserMessageParts([{ type: 'image-ref', path: stagedPng }], {
+      launchDirectory: workspace,
+      actsForOwner: true,
+      signal: new AbortController().signal
+    })
+    expect(ownerRes.warnings).toEqual([])
+    expect(ownerRes.parts.some((p) => p.kind === 'image' && p.mediaType === 'image/png')).toBe(true)
+
+    // Non-owner turn cannot snoop external attachment-store paths outside its launchDirectory.
+    const nonOwnerRes = await resolveDirectUserMessageParts(
+      [
+        { type: 'image-ref', path: stagedPng },
+        { type: 'image-ref', path: localPng, url: 'orca-preview://local.png' }
+      ],
+      {
+        launchDirectory: workspace,
+        actsForOwner: false,
+        signal: new AbortController().signal
+      }
+    )
+    expect(nonOwnerRes.warnings).toHaveLength(1)
+    expect(nonOwnerRes.warnings[0]).toMatch(/outside workspace boundary/i)
+    expect(nonOwnerRes.parts.some((p) => p.kind === 'image' && p.mediaType === 'image/png')).toBe(
+      true
+    )
   })
 })

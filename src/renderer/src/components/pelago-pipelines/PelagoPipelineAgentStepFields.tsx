@@ -17,13 +17,16 @@ import {
 } from '../../../../shared/ztc-bots/pelago-model-registry-schema'
 import {
   PELAGO_PIPELINE_OUTPUT_MODES,
+  PELAGO_PIPELINE_STEP_MODES,
   type PelagoPipelineAgentStepNode,
-  type PelagoPipelineOutputMode
+  type PelagoPipelineOutputMode,
+  type PelagoPipelineStepExecutionMode
 } from '../../../../shared/ztc-bots/pelago-pipeline-contract'
 import {
   pelagoTierActiveClass,
   pelagoTierLabel
 } from '../settings/bots/ztc-shared/pelago-model-registry-labels'
+import { PelagoPipelineSinksEditor } from './PelagoPipelineSinksEditor'
 
 const PROMPT_CHIPS = [
   '{{input.topic}}',
@@ -34,6 +37,10 @@ const PROMPT_CHIPS = [
 
 function parseOutputMode(raw: string): PelagoPipelineOutputMode {
   return PELAGO_PIPELINE_OUTPUT_MODES.find((m) => m === raw) ?? 'text'
+}
+
+function parseExecutionMode(raw: string): PelagoPipelineStepExecutionMode {
+  return PELAGO_PIPELINE_STEP_MODES.find((m) => m === raw) ?? 'auto'
 }
 
 export function PelagoPipelineAgentStepFields({
@@ -106,6 +113,42 @@ export function PelagoPipelineAgentStepFields({
             </SelectItem>
           </SelectContent>
         </Select>
+      </div>
+
+      <div className="grid grid-cols-1 items-center gap-2 sm:grid-cols-[12rem_minmax(0,1fr)]">
+        <Select
+          value={node.executionMode ?? 'auto'}
+          onValueChange={(val) => onChange({ ...node, executionMode: parseExecutionMode(val) })}
+        >
+          <SelectTrigger size="sm" density="compact" className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="auto">
+              {t('pelago.pipelines.execAuto', 'Execution: Auto')}
+            </SelectItem>
+            <SelectItem value="direct_http">
+              {t('pelago.pipelines.execDirectHttp', 'Execution: Direct HTTP (Eval & A2A)')}
+            </SelectItem>
+            <SelectItem value="delegation">
+              {t('pelago.pipelines.execDelegation', 'Execution: Tool Delegation')}
+            </SelectItem>
+            <SelectItem value="headless">
+              {t('pelago.pipelines.execHeadless', 'Execution: Headless Subrun')}
+            </SelectItem>
+          </SelectContent>
+        </Select>
+        <p className="text-3xs text-muted-foreground">
+          {node.executionMode === 'direct_http'
+            ? t(
+                'pelago.pipelines.execDirectHttpHint',
+                'Stateless Model Fabric HTTP — eligible for Sandbox Eval and read-only A2A (when no sinks or shell gates).'
+              )
+            : t(
+                'pelago.pipelines.execAutoHint',
+                'Select Direct HTTP for zero-side-effect Sandbox Eval or Cross-Team A2A exposure.'
+              )}
+        </p>
       </div>
 
       {node.outputMode === 'verified_artifact' ? (
@@ -208,6 +251,11 @@ export function PelagoPipelineAgentStepFields({
           </button>
         ))}
       </div>
+
+      <PelagoPipelineSinksEditor
+        sinks={node.sinks ?? []}
+        onChange={(sinks) => onChange({ ...node, sinks: sinks.length > 0 ? sinks : undefined })}
+      />
     </>
   )
 }

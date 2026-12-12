@@ -14,7 +14,7 @@ export const PELAGO_DIRECT_AGENT: DirectoryAccountAgentDefinition = {
     compactInstructions: false,
     threadGoal: false,
     contextUsage: false,
-    imagePrompts: false,
+    imagePrompts: true,
     steering: 'queue',
     approvalEnforcement: 'provider'
   },

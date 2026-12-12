@@ -24,6 +24,8 @@ import { cn } from '@/lib/class-names'
 import { runWithFinally } from '@/lib/run-with-finally'
 import type { Bot } from '../../../../shared/bot-types'
 import type { PelagoA2aPeerConfig } from '../../../../shared/pelago-a2a/pelago-a2a-contract'
+import type { PelagoPipelineDefinition } from '../../../../shared/ztc-bots/pelago-pipeline-contract'
+import { extractPipelineInputVariables } from '../../../../shared/ztc-bots/pelago-pipeline-input-vars'
 import { departmentAccentBarClass } from '../pelago-org/pelago-org-display'
 import {
   PELAGO_PIPELINE_BLUEPRINTS,
@@ -43,6 +45,7 @@ export function PelagoPipelineBlueprintsStrip({
   target,
   offline,
   onA2aDialogOpenChange,
+  onRunPipeline,
   onDeployed
 }: {
   bots: readonly Bot[]
@@ -51,6 +54,7 @@ export function PelagoPipelineBlueprintsStrip({
   target: PelagoPipelinesRpcTarget
   offline: boolean
   onA2aDialogOpenChange?: (open: boolean) => void
+  onRunPipeline?: (pipeline: PelagoPipelineDefinition) => void
   onDeployed: (pipelineId: string, runId?: string) => void
 }): React.JSX.Element {
   const t = useTranslate()
@@ -128,6 +132,21 @@ export function PelagoPipelineBlueprintsStrip({
         }
         const pid = saved.pipeline?.pipelineId ?? bp.id
         if (runImmediately && saved.pipeline) {
+          const inputVars = extractPipelineInputVariables(
+            saved.pipeline.rootNode,
+            saved.pipeline.defaultState
+          )
+          if (inputVars.length > 0 && onRunPipeline) {
+            toast.success(
+              t('pelago.pipelines.bpDeployed', 'Deployed SOP blueprint "{{name}}".', {
+                name: title
+              })
+            )
+            closeDialog()
+            onDeployed(pid)
+            onRunPipeline(saved.pipeline)
+            return
+          }
           try {
             const started = await startPelagoPipelineRun({ pipelineId: pid, input: {} }, target)
             toast.success(

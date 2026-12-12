@@ -188,7 +188,17 @@
       }
     },
     "modelRegistry": {
-      "ownerOnlyFootnote": "Founder editable only. Employees can only inspect permitted models and cannot alter tiers."
+      "ownerOnlyFootnote": "Founder editable only. Employees can only inspect permitted models and cannot alter tiers.",
+      "companyBudgetTitle": "Company Aggregate Budget Guardrails",
+      "companyBudgetHint": "Enforced across all employees on Pelago Direct, SOP Pipelines & Model Fabric Gateway.",
+      "companyBudgetSave": "Save Caps",
+      "companyBudgetInvalid": "Budget caps must be positive finite numbers.",
+      "companyBudgetSoftGtHard": "Daily soft warning must be less than or equal to daily hard cap.",
+      "companyBudgetDailyGtWeekly": "Daily hard cap must be less than or equal to weekly hard cap.",
+      "dailySoftUsd": "Daily soft warn ($)",
+      "dailyHardUsd": "Daily hard cap ($)",
+      "weeklyHardUsd": "Weekly hard cap ($)",
+      "dailyHardQuota": "Daily hard quota (u)"
     },
     "modelSwitch": {
       "botToolsOffWarning": "{{agent}} does not support loading external MCP tools per session; some employee tools are temporarily unavailable."
@@ -1325,7 +1335,8 @@
       "expandRail": "Expand company sidebar",
       "collapseToRail": "Collapse to avatar rail",
       "hideSidebar": "Hide sidebar",
-      "needsAttentionSr": "needs attention"
+      "needsAttentionSr": "needs attention",
+      "channelsAndSquads": "Channels & {{squad}}"
     },
     "topbar": {
       "toggleSidebar": "Toggle company sidebar",
@@ -2284,8 +2295,8 @@
         "failFastDesc": "Instant alerts when a delegation or agent turn fails or stalls",
         "delegationsTitle": "Delegation completion summaries",
         "delegationsDesc": "Zero-token summary cards when delegated work finishes",
-        "briefingTitle": "Scheduled routine digests",
-        "briefingDesc": "Push completed scheduled automation outputs to your DM"
+        "briefingTitle": "Daily morning briefing & routine digests",
+        "briefingDesc": "Push 0-token morning operating briefing (09:00 local) & completed scheduled summaries to your DM"
       },
       "toast": {
         "saved": "IM channel settings saved",
@@ -2577,7 +2588,29 @@
       "addDefaultInput": "Add Default",
       "detectedInputsHint": "Detected in steps:",
       "defaultInputsEmpty": "Optional fallback values for {{input.*}} variables when running manually or on a Cron schedule.",
-      "defaultInputValuePlaceholder": "Default value"
+      "defaultInputValuePlaceholder": "Default value",
+      "execAuto": "Execution: Auto",
+      "execDirectHttp": "Execution: Direct HTTP (Eval & A2A)",
+      "execDelegation": "Execution: Tool Delegation",
+      "execHeadless": "Execution: Headless Subrun",
+      "execDirectHttpHint": "Stateless Model Fabric HTTP — eligible for Sandbox Eval and read-only A2A (when no sinks or shell gates).",
+      "execAutoHint": "Select Direct HTTP for zero-side-effect Sandbox Eval or Cross-Team A2A exposure.",
+      "sinksTitle": "Output Sinks",
+      "sinkAddCard": "Card",
+      "sinkAddMemory": "Memory",
+      "sinkAddIm": "IM",
+      "sinkRemove": "Remove sink",
+      "sinkCardTitle": "Card title template",
+      "sinkMarkdown": "Markdown body ({{prev.summary}})",
+      "sinkScopeShared": "Shared Brain",
+      "sinkScopeDepartment": "Department Memory",
+      "sinkScopeBot": "Bot Memory",
+      "sinkFact": "Memory fact template ({{prev.summary}})",
+      "sinkImMessage": "IM message ({{prev.summary}})",
+      "sinkPatchPreserved": "Chart series patch sink preserved ({{card}} · {{series}}).",
+      "bpA2aReadOnlyTitle": "Cross-Team A2A Read-Only Skill",
+      "bpA2aReadOnlySummary": "Stateless Direct HTTP brief with 0-token JSON structure gate and zero side effects — ready for 1-click A2A Agent Card exposure and Sandbox Eval.",
+      "bpA2aReadOnlyFlow": "Analyst (direct_http JSON) → 0-Token Structure Gate → A2A Ready"
     },
     "a2a": {
       "loadFailed": "Failed to load Cross-Team A2A settings.",
@@ -2644,6 +2677,13 @@
       "tokenSkillScopeRequired": "Select at least one exposed skill or choose All Skills (*).",
       "invalidTokenRateLimit": "Max requests / hour must be an integer between 1 and 1000.",
       "invalidTokenCostLimit": "Max cost USD / run must be a number between 0.001 and 100."
+    },
+    "onboarding": {
+      "directTitle": "Built-in Pelago Direct (BYOK / Ollama)",
+      "directReady": "Ready",
+      "directZeroCliNote": "Zero external CLI required — connect an API key or Ollama",
+      "addAnotherProvider": "Add Another Provider",
+      "connectApiKeyOrOllama": "Connect API Key / Ollama"
     }
   },
   "crashReport": {

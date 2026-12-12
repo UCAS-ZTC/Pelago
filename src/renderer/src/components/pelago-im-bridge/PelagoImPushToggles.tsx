@@ -43,9 +43,10 @@ const PUSH_ITEMS: readonly PushToggleItem[] = [
   {
     key: 'briefingDigests',
     labelKey: 'pelago.imBridge.push.briefingTitle',
-    labelFallback: 'Scheduled routine digests',
+    labelFallback: 'Daily morning briefing & routine digests',
     descKey: 'pelago.imBridge.push.briefingDesc',
-    descFallback: 'Push completed scheduled automation outputs to your DM'
+    descFallback:
+      'Push 0-token morning operating briefing (09:00 local) & completed scheduled summaries to your DM'
   }
 ]
 

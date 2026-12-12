@@ -66,7 +66,8 @@ export function PelagoPipelineComposerSheet({
   target,
   offline,
   onClose,
-  onSaved
+  onSaved,
+  onRunPipeline
 }: {
   open: boolean
   editing: PelagoPipelineDefinition | null
@@ -77,6 +78,7 @@ export function PelagoPipelineComposerSheet({
   offline: boolean
   onClose: () => void
   onSaved: (pipelineId: string, runId?: string) => void
+  onRunPipeline?: (pipeline: PelagoPipelineDefinition) => void
 }): React.JSX.Element {
   const t = useTranslate()
   const [name, setName] = useState(() => editing?.name ?? '')
@@ -216,6 +218,19 @@ export function PelagoPipelineComposerSheet({
           }
           const pid = res.pipeline?.pipelineId ?? editing?.pipelineId ?? ''
           if (runAfterSave && pid) {
+            const savedPipeline = res.pipeline
+            if (
+              savedPipeline &&
+              onRunPipeline &&
+              extractPipelineInputVariables(savedPipeline.rootNode, savedPipeline.defaultState)
+                .length > 0
+            ) {
+              toast.success(t('pelago.pipelines.saved', 'Pipeline saved.'))
+              onSaved(pid)
+              onClose()
+              onRunPipeline(savedPipeline)
+              return
+            }
             try {
               const started = await startPelagoPipelineRun({ pipelineId: pid, input: {} }, target)
               toast.success(t('pelago.pipelines.savedAndStarted', 'Pipeline saved and started.'))

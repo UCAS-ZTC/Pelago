@@ -4,7 +4,6 @@ import type { Bot } from '../../../shared/bot-types'
 import { OWNER_ACTS_FOR } from '../../../shared/bots/bot-acts-for'
 import type { PelagoDepartmentRecord } from '../../../shared/ztc-bots/pelago-department-schema'
 import { clampTier } from '../../../shared/ztc-bots/pelago-model-policy-resolution'
-import type { PelagoRoutableTier } from '../../../shared/ztc-bots/pelago-model-registry-schema'
 import { resolveDynamicOrgBotTarget } from '../../../shared/ztc-bots/pelago-org-tree'
 import {
   PELAGO_PIPELINE_DEFAULT_STEP_TIMEOUT_MS,
@@ -25,7 +24,7 @@ import { scrubDirectToolText } from '../../pelago-direct/pelago-direct-output-sa
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { startBotSession } from '../bot-chat-session'
 import { requireStructuredHost } from '../bot-structured-host'
-import { isBotBudgetHardLocked } from '../pelago-model-routing/pelago-model-budget'
+import { evaluateLayeredBotBudgetStatus } from '../pelago-model-routing/pelago-layered-budget'
 import { getHostModelLedgerStore } from '../pelago-model-routing/pelago-model-ledger-store'
 import { loadEffectiveModelPolicyForBot } from '../pelago-model-routing/pelago-model-router-runtime'
 import { tryExecuteDirectHttpPipelineStep } from './pelago-pipeline-direct-step'
@@ -163,22 +162,29 @@ export async function executePipelineAgentStep(args: {
     throw new Error(`Step "${node.title}" cannot run because bot "${bot.name}" is paused.`)
   }
   const policy = await loadEffectiveModelPolicyForBot(runtime, bot)
-  if (policy.effective.budget && isBotBudgetHardLocked(bot.id, policy.effective.budget)) {
-    throw new Error(`Bot "${bot.name}" hit its configured model budget hard cap.`)
+  const layeredBudget = evaluateLayeredBotBudgetStatus({
+    bot,
+    companyPolicy: policy.company,
+    departments: policy.departments,
+    departmentsUnavailable: policy.departmentsUnavailable,
+    allBots: runtime.bots.list(),
+    effectiveBudget: policy.effective.budget
+  })
+  if (layeredBudget.hardLocked) {
+    throw new Error(
+      `Bot "${bot.name}" hit budget hard cap (${layeredBudget.reasons.join('; ') || 'hard cap'}).`
+    )
   }
   const policyCeiling = run.actsForOwner
     ? policy.effective.maxTier
     : clampTier(policy.effective.externalMaxTier, policy.effective.maxTier)
   const override = resolveModelOverrideForStep(run.modelOverrides, node.id, bot.id)
-  const requestedTier: PelagoRoutableTier | undefined = override ? override.tier : node.tier
-  const effectiveTier: PelagoRoutableTier | undefined = requestedTier
-    ? clampTier(requestedTier, policyCeiling)
-    : undefined
+  const requestedTier = override ? override.tier : node.tier
+  const effectiveTier = requestedTier ? clampTier(requestedTier, policyCeiling) : undefined
   const effectiveModelSpec = override ? override.modelSpec : node.modelSpec
   const vaultSecrets = await collectActiveModelFabricVaultSecrets().catch(() => [])
   const timeoutMs = node.timeoutMs ?? PELAGO_PIPELINE_DEFAULT_STEP_TIMEOUT_MS
   const prompt = renderSafePromptFromContext(node.promptTemplate, evalRoot)
-
   const extracted = await tryExecuteGroundedExtractStep({
     runtime,
     run,
@@ -188,6 +194,9 @@ export async function executePipelineAgentStep(args: {
     evalRoot,
     prompt,
     policy: policy.effective,
+    companyPolicy: policy.company,
+    departments: policy.departments,
+    departmentsUnavailable: policy.departmentsUnavailable,
     effectiveTier,
     effectiveModelSpec,
     vaultSecrets,

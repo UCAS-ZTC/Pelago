@@ -63,6 +63,51 @@ export function buildSummarizeUsageSql(whereClause: string): string {
           GROUP BY bot_id, agent, tier, billing_kind, cost_basis, routing_source`
 }
 
+export function buildScopedSpendTotalsSql(extraWhere: string): string {
+  const whereClause = extraWhere ? `${extraWhere} AND created_at >= ?` : 'created_at >= ?'
+  return `SELECT
+            COALESCE(SUM(CASE WHEN created_at >= ? THEN cost_usd ELSE 0 END), 0) AS daily_usd,
+            COALESCE(SUM(cost_usd), 0) AS weekly_usd,
+            COALESCE(SUM(CASE WHEN created_at >= ? AND billing_kind = 'subscription' THEN quota_weight ELSE 0 END), 0) AS daily_quota
+          FROM pelago_model_usage_events
+          WHERE ${whereClause}`
+}
+
+export function queryChunkedDepartmentSpend(
+  query: (
+    where: string,
+    params: readonly string[]
+  ) => {
+    dailyUsd: number
+    weeklyUsd: number
+    dailyQuotaUnits: number
+  },
+  deptIds: string | readonly string[],
+  memberBotIds?: readonly string[]
+): { dailyUsd: number; weeklyUsd: number; dailyQuotaUnits: number } {
+  const ids = [...new Set((typeof deptIds === 'string' ? [deptIds] : deptIds).filter(Boolean))]
+  const bots = [...new Set((memberBotIds ?? []).filter(Boolean))]
+  let dailyUsd = 0
+  let weeklyUsd = 0
+  let dailyQuotaUnits = 0
+  const acc = (values: readonly string[], prefix: string) => {
+    for (let i = 0; i < values.length; i += 400) {
+      const slice = values.slice(i, i + 400)
+      const part = query(`${prefix}(${slice.map(() => '?').join(', ')})`, slice)
+      dailyUsd += part.dailyUsd
+      weeklyUsd += part.weeklyUsd
+      dailyQuotaUnits += part.dailyQuotaUnits
+    }
+  }
+  acc(ids, 'dept_id IN ')
+  acc(bots, 'dept_id IS NULL AND bot_id IN ')
+  return {
+    dailyUsd: Math.round(dailyUsd * 1_000_000) / 1_000_000,
+    weeklyUsd: Math.round(weeklyUsd * 1_000_000) / 1_000_000,
+    dailyQuotaUnits: Math.round(dailyQuotaUnits * 100) / 100
+  }
+}
+
 function isStringList(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((entry) => typeof entry === 'string')
 }

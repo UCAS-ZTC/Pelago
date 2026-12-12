@@ -35,7 +35,13 @@ const inFlightFailovers = new Set<string>()
 const handledFailoverRequests = new Set<string>()
 
 export function isRateLimitFailureText(text: string | null | undefined): boolean {
-  return typeof text === 'string' && text.length > 0 && RATE_LIMIT_RE.test(text)
+  if (typeof text !== 'string' || text.length === 0) {
+    return false
+  }
+  if (/Pelago budget hard cap reached/i.test(text)) {
+    return false
+  }
+  return RATE_LIMIT_RE.test(text)
 }
 
 function recentEntries(sessionId: string, now: number): FailoverEntry[] {

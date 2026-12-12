@@ -6,9 +6,12 @@ import type { AgentJournalMessageItem } from '../../shared/agent-session/journal
 import type { AgentSessionRecord } from '../../shared/agent-session/lifecycle/agent-session-record'
 import type { AgentSessionProviderHandleLink } from '../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
 import type { Bot } from '../../shared/bot-types'
-import type { PelagoModelBudget } from '../../shared/ztc-bots/pelago-model-registry-schema'
-import { evaluateBotBudgetStatus } from '../bots/pelago-model-routing/pelago-model-budget'
-import { getHostModelLedgerStore } from '../bots/pelago-model-routing/pelago-model-ledger-store'
+import { isFailClosedLocked } from '../../shared/ztc-bots/pelago-model-policy-resolution'
+import type {
+  PelagoModelBudget,
+  PelagoModelPolicy
+} from '../../shared/ztc-bots/pelago-model-registry-schema'
+import { evaluateLayeredBotBudgetStatus } from '../bots/pelago-model-routing/pelago-layered-budget'
 import { getHostModelFabricService } from '../model-fabric/model-fabric-runtime-service'
 import type { AgentSessionDispatchOutcome } from '../native-chat/agent-session-wire/providers/structured-agent-session-adapter'
 import { resolvePelagoDirectSelection } from './pelago-direct-model-catalog'
@@ -61,45 +64,45 @@ export function extractDirectUserText(body: AgentJournalMessageItem): string {
     .trim()
 }
 
+export function createCompactionNoticeGate(): (floorKey: string, count: number) => boolean {
+  let prev: { floor: string; count: number } | null = null
+  return (floorKey, count) => {
+    if (count <= 0) {
+      return false
+    }
+    if (!prev || prev.floor !== floorKey || count - prev.count >= 10) {
+      prev = { floor: floorKey, count }
+      return true
+    }
+    return false
+  }
+}
+
 export function buildDirectBudgetCheck(
-  bot: Bot,
+  bot: Bot | null,
   budget: PelagoModelBudget | undefined,
+  companyPolicy: PelagoModelPolicy | null | undefined,
   emitSoftWarn: (text: string) => void
 ): (() => string | null) | undefined {
-  if (!budget) {
-    return undefined
-  }
-  const hasAny =
-    budget.dailyHardUsd !== undefined ||
-    budget.weeklyHardUsd !== undefined ||
-    budget.dailyHardQuotaUnits !== undefined ||
-    budget.dailySoftUsd !== undefined ||
-    budget.weeklySoftUsd !== undefined ||
-    budget.dailySoftQuotaUnits !== undefined
-  if (!hasAny) {
+  if (!budget && !companyPolicy?.budget && !isFailClosedLocked(companyPolicy)) {
     return undefined
   }
   let warned = false
   return () => {
-    try {
-      const totals = getHostModelLedgerStore().readBotSpendTotals(bot.id)
-      const status = evaluateBotBudgetStatus(bot.id, budget, totals, bot.name)
-      const reasonText = status.reasons.join('; ')
-      if (status.hardLocked) {
-        return reasonText || 'Budget hard cap reached; pausing further model calls.'
-      }
-      if (status.level === 'soft_warn' && !warned) {
-        warned = true
-        emitSoftWarn(reasonText || 'Approaching configured spend budget limit.')
-      }
-      return null
-    } catch {
-      const hasHard =
-        budget.dailyHardUsd !== undefined ||
-        budget.weeklyHardUsd !== undefined ||
-        budget.dailyHardQuotaUnits !== undefined
-      return hasHard ? 'Budget ledger unavailable; failing closed on configured hard cap.' : null
+    const status = evaluateLayeredBotBudgetStatus({
+      bot,
+      companyPolicy,
+      effectiveBudget: budget
+    })
+    const reasonText = status.reasons.join('; ')
+    if (status.hardLocked) {
+      return reasonText || 'Budget hard cap reached; pausing further model calls.'
     }
+    if (status.softWarn && !warned) {
+      warned = true
+      emitSoftWarn(reasonText || 'Approaching configured spend budget limit.')
+    }
+    return null
   }
 }
 

@@ -40,6 +40,7 @@ type ImageViewerProps = {
   /** A writable tab's id; only then can a PDF's form fields be filled in and saved. */
   editFileId?: string | null
   focusPane?: ViewerFocusPane | null
+  revealPageNumber?: number
 }
 
 export default function ImageViewer({
@@ -53,7 +54,8 @@ export default function ImageViewer({
   preferenceKey,
   scrollCacheKey = null,
   editFileId = null,
-  focusPane = null
+  focusPane = null,
+  revealPageNumber
 }: ImageViewerProps): JSX.Element {
   const t = useTranslate()
   const [loaded, setLoaded] = useState<{ key: string | null; size: PanZoomSize } | null>(null)
@@ -105,6 +107,7 @@ export default function ImageViewer({
         scrollCacheKey={scrollCacheKey}
         editFileId={editFileId}
         focusPane={focusPane}
+        revealPageNumber={revealPageNumber}
       />
     )
   }

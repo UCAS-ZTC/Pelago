@@ -1,6 +1,5 @@
 // RPC methods for Pelago Verified Artifacts & Source Grounding (`pelago.artifacts.*`).
 import { parseBotMemoryFacts } from '../../../../shared/bot-memory-lines'
-import type { PelagoRoutableTier } from '../../../../shared/ztc-bots/pelago-model-registry-schema'
 import {
   PelagoArtifactExtractParams,
   PelagoArtifactGetParams,
@@ -10,9 +9,9 @@ import {
   PelagoArtifactVerifyParams
 } from '../../../../shared/ztc-bots/pelago-verified-artifact-rpc-params'
 import { resolveArtifactSourceInput } from '../../../bots/pelago-artifacts/pelago-artifact-source-reader'
-import { isBotBudgetHardLocked } from '../../../bots/pelago-model-routing/pelago-model-budget'
-import { loadEffectiveModelPolicyForBot } from '../../../bots/pelago-model-routing/pelago-model-router-runtime'
+import { resolveExtractBudgetGuard } from '../../../bots/pelago-model-routing/pelago-extract-budget-guard'
 import {
+  authorizePelagoGovernance,
   isLocalHumanCliCaller,
   resolveCallerBotFromRpc
 } from '../../../bots/pelago-org/pelago-governance-runtime-auth'
@@ -70,26 +69,10 @@ export const PELAGO_ARTIFACTS_METHODS = [
         const svc = getHostModelFabricService()
         svc.setBotResolver((botId) => runtime.bots.list().find((b) => b.id === botId))
 
-        let checkBudgetHardLocked: (() => string | null) | undefined
-        let allowedTiers: readonly PelagoRoutableTier[] | undefined
-        if (resolved.callerBot) {
-          // Fail closed if bot model policy cannot be loaded so FinOps caps are never silently bypassed.
-          const policy = await loadEffectiveModelPolicyForBot(runtime, resolved.callerBot)
-          const budget = policy.effective.budget
-          allowedTiers =
-            policy.effective.maxTier === 'economy'
-              ? ['economy']
-              : policy.effective.maxTier === 'balanced'
-                ? ['economy', 'balanced']
-                : ['economy', 'balanced', 'frontier']
-          const bot = resolved.callerBot
-          if (budget) {
-            checkBudgetHardLocked = () =>
-              isBotBudgetHardLocked(bot.id, budget)
-                ? `Bot "${bot.name}" hit its configured model budget hard cap.`
-                : null
-          }
-        }
+        const { allowedTiers, checkBudgetHardLocked } = await resolveExtractBudgetGuard(
+          runtime,
+          resolved.callerBot ?? null
+        )
 
         const activeStep = resolved.verifiedSessionId
           ? await runtime.pelagoPipelines
@@ -265,6 +248,16 @@ export const PELAGO_ARTIFACTS_METHODS = [
           throw new InvalidArgumentError(
             'Bots may only link provenance to shared or their own memory scope.'
           )
+        }
+        if (params.scopeKey === 'shared') {
+          const gate = await authorizePelagoGovernance(context, params, {
+            action: 'shared_memory.edit'
+          })
+          if (gate.verdict === 'propose') {
+            throw new InvalidArgumentError(
+              'Approval mode is active; ask your owner to approve linking provenance to Shared Brain.'
+            )
+          }
         }
       }
       const existing = await context.runtime.pelagoArtifacts.get(params.artifactId, false)
