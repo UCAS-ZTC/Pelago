@@ -21,6 +21,7 @@ import type {
 } from '../native-chat/agent-session-wire/providers/structured-agent-session-adapter'
 import { AgentSessionPromptUnavailableError } from '../native-chat/agent-session-wire/providers/structured-agent-session-adapter-errors'
 import type { StructuredAgentSessionProviderOpenResult } from '../native-chat/agent-session-wire/startup/structured-agent-session-provider-open-contract'
+import { hasDirectDispatchContent } from './pelago-direct-attachments'
 import { buildDirectJournalIdentity } from './pelago-direct-journal-input'
 import { PelagoDirectMcpBridge } from './pelago-direct-mcp-bridge'
 import {
@@ -141,7 +142,7 @@ export class PelagoDirectSession {
       return rejectDirectDispatch('writeFailed')
     }
     const text = extractDirectUserText(input.body)
-    if (!text) {
+    if (!text && !hasDirectDispatchContent(input.body.blocks)) {
       return rejectDirectDispatch('attachmentUnreadable')
     }
     input.signal?.throwIfAborted()
@@ -204,6 +205,7 @@ export class PelagoDirectSession {
         startedAt,
         requestedAt,
         text,
+        userBlocks: input.body.blocks,
         selection: resolved.selection,
         explicit: resolved.explicit,
         interactionMode,

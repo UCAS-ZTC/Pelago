@@ -59,14 +59,23 @@ export async function tryExecuteGroundedExtractStep(args: {
       `Grounded extraction step "${node.title}" resolved neither source filePath nor source text.`
     )
   }
-  const hasTemplatedFilePath = Boolean(cfg.filePathTemplate?.includes('{{'))
+  const rawFilePathTemplate = cfg.filePathTemplate?.trim() ?? ''
+  const isOwnerDirectInputTemplate =
+    run.triggerKind === 'owner' &&
+    run.provenance === 'owner' &&
+    run.actsForOwner &&
+    run.initiatedByBotId === null &&
+    run.parentRunId === null &&
+    /^\{\{[ \t]{0,8}input\.[A-Za-z0-9_-]{1,64}[ \t]{0,8}\}\}$/.test(rawFilePathTemplate)
+  const hasAgentTemplatedFilePath =
+    rawFilePathTemplate.includes('{{') && !isOwnerDirectInputTemplate
   const source = await resolveArtifactSourceInput({
     runtime,
     filePath,
     text,
     sourceLabel: filePath ?? node.title,
     worktreeId: run.worktreeId ?? undefined,
-    isAgentCaller: !run.actsForOwner || run.initiatedByBotId !== null || hasTemplatedFilePath,
+    isAgentCaller: !run.actsForOwner || run.initiatedByBotId !== null || hasAgentTemplatedFilePath,
     callerBotId: bot.id,
     callerBotFolder: bot.folder
   })

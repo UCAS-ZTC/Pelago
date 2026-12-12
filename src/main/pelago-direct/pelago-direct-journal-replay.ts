@@ -1,23 +1,44 @@
-// Replays Pelago Direct IR conversation history directly from `session.journal.reads` (zero handle files).
+// Replays Pelago Direct IR conversation history directly from `session.journal.reads` with deterministic compaction.
 import { isRootAgentJournalItem } from '../../shared/agent-session/journal/agent-session-journal-producer'
 import type {
   AgentJournalItemBody,
   AgentJournalMessageItem,
   AgentJournalRenderItem
 } from '../../shared/agent-session/journal/agent-session-journal-types'
+import { getRuntimePathBasename } from '../../shared/file-access/cross-platform-path'
 import { clampUtf8TextPrefix } from '../../shared/text/utf8-byte-limits'
+import { hasForbiddenJsonKey } from '../../shared/ztc-bots/pelago-company-snapshot-json-guard'
 import type { ModelFabricIrMessage, ModelFabricIrPart } from '../model-fabric/model-fabric-ir-types'
 import type { AgentSessionJournalReads } from '../native-chat/agent-session-journal/journal-reads'
+import {
+  DEFAULT_COMPACTION_DIGEST_MAX_BYTES,
+  buildCompactedHistoryDigest,
+  estimateIrMessageBytes,
+  scrubReplayedIrMessages
+} from './pelago-direct-context-compaction'
 import { boundUtf8HeadTail } from './pelago-direct-output-sanitizer'
+
+export { scrubReplayedIrMessages }
 
 const DEFAULT_MAX_REPLAY_BYTES = 180 * 1024
 const PER_MESSAGE_REPLAY_BYTES = 24 * 1024
 const PER_TOOL_REPLAY_BYTES = 6 * 1024
 const MAX_TOOL_ARGS_JSON_BYTES = 4 * 1024
+const UNSAFE_LABEL_RE = /[\p{Cc}\u200e\u200f\u202a-\u202e\u2066-\u2069[\]]+/gu
 
 type ReplayUnit = {
   messages: ModelFabricIrMessage[]
   bytes: number
+}
+
+export type DirectJournalReplayResult = {
+  messages: ModelFabricIrMessage[]
+  compactedMessages: number
+}
+
+function sanitizeImageLabel(raw: string): string {
+  const clean = raw.replace(UNSAFE_LABEL_RE, ' ').replace(/\s+/g, ' ').trim()
+  return clean ? clampUtf8TextPrefix(clean, 120) : 'image'
 }
 
 function extractMessageText(body: AgentJournalMessageItem): string {
@@ -25,35 +46,16 @@ function extractMessageText(body: AgentJournalMessageItem): string {
   for (const block of body.blocks) {
     if (block.type === 'text' && block.text) {
       chunks.push(block.text)
+    } else if (block.type === 'image-ref') {
+      const base = block.path ? getRuntimePathBasename(block.path) : ''
+      const label = sanitizeImageLabel(base || block.alt || 'image')
+      chunks.push(`[Attached image: ${label}]`)
     }
   }
   return chunks.join('\n').trim()
 }
 
-function estimatePartBytes(part: ModelFabricIrPart): number {
-  switch (part.kind) {
-    case 'text':
-      return Buffer.byteLength(part.text, 'utf8') + 16
-    case 'thinking':
-      return Buffer.byteLength(part.text, 'utf8') + 16
-    case 'tool_call':
-      return Buffer.byteLength(part.argsJson, 'utf8') + part.name.length + part.id.length + 32
-    case 'tool_result':
-      return Buffer.byteLength(part.text, 'utf8') + part.callId.length + 32
-    default:
-      return 64
-  }
-}
-
-function estimateMessageBytes(msg: ModelFabricIrMessage): number {
-  let bytes = 32
-  for (const part of msg.parts) {
-    bytes += estimatePartBytes(part)
-  }
-  return bytes
-}
-
-/** Always returns a valid JSON object string bounded to `MAX_TOOL_ARGS_JSON_BYTES` (never slices mid-JSON). */
+/** Always returns a prototype-safe JSON object string bounded to `MAX_TOOL_ARGS_JSON_BYTES`. */
 function safeValidToolArgsJson(input: unknown): string {
   let obj: Record<string, unknown> | null = null
   if (typeof input === 'string') {
@@ -63,7 +65,12 @@ function safeValidToolArgsJson(input: unknown): string {
     }
     try {
       const parsed: unknown = JSON.parse(trimmed)
-      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      if (
+        parsed &&
+        typeof parsed === 'object' &&
+        !Array.isArray(parsed) &&
+        !hasForbiddenJsonKey(parsed)
+      ) {
         obj = Object.fromEntries(Object.entries(parsed))
       } else {
         return JSON.stringify({ _raw: clampUtf8TextPrefix(trimmed, 512) })
@@ -71,7 +78,12 @@ function safeValidToolArgsJson(input: unknown): string {
     } catch {
       return JSON.stringify({ _raw: clampUtf8TextPrefix(trimmed, 512) })
     }
-  } else if (input && typeof input === 'object' && !Array.isArray(input)) {
+  } else if (
+    input &&
+    typeof input === 'object' &&
+    !Array.isArray(input) &&
+    !hasForbiddenJsonKey(input)
+  ) {
     obj = Object.fromEntries(Object.entries(input))
   } else if (input === undefined || input === null) {
     return '{}'
@@ -85,14 +97,10 @@ function safeValidToolArgsJson(input: unknown): string {
       return serialized
     }
     const summary: Record<string, unknown> = { _truncated: true, _bytes: byteLen }
-    if (typeof obj.path === 'string') {
-      summary.path = clampUtf8TextPrefix(obj.path, 256)
-    }
-    if (typeof obj.command === 'string') {
-      summary.command = clampUtf8TextPrefix(obj.command, 512)
-    }
-    if (typeof obj.pattern === 'string') {
-      summary.pattern = clampUtf8TextPrefix(obj.pattern, 256)
+    for (const k of ['path', 'command', 'pattern'] as const) {
+      if (typeof obj[k] === 'string') {
+        summary[k] = clampUtf8TextPrefix(obj[k], k === 'command' ? 512 : 256)
+      }
     }
     return JSON.stringify(summary)
   } catch {
@@ -131,11 +139,11 @@ function uniqueCallId(base: string, itemId: string, seen: Set<string>): string {
   return candidate
 }
 
-/** Converts an ordered list of post-floor root journal rows into valid alternating canonical IR messages. */
-export function journalItemsToIrMessages(
+/** Converts post-floor root journal rows into alternating canonical IR messages with deterministic compaction on overflow. */
+export function journalItemsToIrMessagesWithMeta(
   items: readonly Pick<AgentJournalRenderItem, 'itemId' | 'body' | 'agentId'>[],
   options: { maxBytes?: number; skipItemIds?: ReadonlySet<string> } = {}
-): ModelFabricIrMessage[] {
+): DirectJournalReplayResult {
   const maxBytes =
     options.maxBytes !== undefined && Number.isFinite(options.maxBytes)
       ? Math.max(64, Math.floor(options.maxBytes))
@@ -162,7 +170,7 @@ export function journalItemsToIrMessages(
             role: body.role,
             parts: [{ kind: 'text', text: bounded }]
           }
-          units.push({ messages: [msg], bytes: estimateMessageBytes(msg) })
+          units.push({ messages: [msg], bytes: estimateIrMessageBytes(msg) })
         }
       }
     } else if (body.kind === 'tool-call' && body.state !== 'running') {
@@ -193,60 +201,85 @@ export function journalItemsToIrMessages(
       }
       units.push({
         messages: [callMsg, resMsg],
-        bytes: estimateMessageBytes(callMsg) + estimateMessageBytes(resMsg)
+        bytes: estimateIrMessageBytes(callMsg) + estimateIrMessageBytes(resMsg)
       })
     }
   }
 
-  // Trim oldest atomic units so `(tool_call, tool_result)` pairs are never split across the budget cut.
+  const totalBytes = units.reduce((acc, u) => acc + u.bytes, 0)
+  const digestBudget =
+    totalBytes > maxBytes
+      ? Math.min(DEFAULT_COMPACTION_DIGEST_MAX_BYTES, Math.floor(maxBytes * 0.25))
+      : 0
+  const recentBudget = Math.max(64, maxBytes - digestBudget)
+
   const keptUnits: ReplayUnit[] = []
   let usedBytes = 0
+  let cutIndex = units.length
   for (let i = units.length - 1; i >= 0; i -= 1) {
     const unit = units[i]!
-    if (keptUnits.length > 0 && usedBytes + unit.bytes > maxBytes) {
+    if (keptUnits.length > 0 && usedBytes + unit.bytes > recentBudget) {
       break
     }
-    if (keptUnits.length === 0 && unit.bytes > maxBytes && unit.messages.length === 2) {
-      continue
+    if (keptUnits.length === 0 && unit.bytes > recentBudget && unit.messages.length === 2) {
+      break
     }
     keptUnits.push(unit)
     usedBytes += unit.bytes
+    cutIndex = i
   }
   keptUnits.reverse()
 
+  const droppedMessages = units.slice(0, cutIndex).flatMap((u) => u.messages)
   const flat = keptUnits.flatMap((u) => u.messages)
+  const willCompact = droppedMessages.length > 0 && digestBudget >= 128
+
+  // When a compaction digest (user role) is prepended, kept assistant/tool pairs right after it are valid alternating IR.
   while (flat.length > 0) {
     const first = flat[0]!
-    if (first.role !== 'user' || first.parts.some((p) => p.kind === 'tool_result')) {
-      flat.shift()
+    const isOrphanToolResult = first.parts.some((p) => p.kind === 'tool_result')
+    if (isOrphanToolResult || (!willCompact && first.role !== 'user')) {
+      droppedMessages.push(flat.shift()!)
       continue
     }
     break
   }
 
+  const digestText =
+    droppedMessages.length > 0 && digestBudget >= 128
+      ? buildCompactedHistoryDigest(droppedMessages, digestBudget)
+      : null
+
   const merged: ModelFabricIrMessage[] = []
+  if (digestText) {
+    pushMergedMessage(merged, 'user', [{ kind: 'text', text: digestText }])
+  }
   for (const msg of flat) {
     pushMergedMessage(merged, msg.role, msg.parts)
   }
-  return merged
+  return { messages: merged, compactedMessages: digestText ? droppedMessages.length : 0 }
 }
 
-/** Reads root journal rows strictly after `contextFloor()` in `sequence` order with full hydrated tool outputs. */
-export async function replayJournalToIrMessages(
+export function journalItemsToIrMessages(
+  items: readonly Pick<AgentJournalRenderItem, 'itemId' | 'body' | 'agentId'>[],
+  options: { maxBytes?: number; skipItemIds?: ReadonlySet<string> } = {}
+): ModelFabricIrMessage[] {
+  return journalItemsToIrMessagesWithMeta(items, options).messages
+}
+
+/** Reads root journal rows strictly after `contextFloor()` in `sequence` order with compaction stats. */
+export async function replayJournalToIrMessagesWithMeta(
   reads: Pick<AgentSessionJournalReads, 'contextFloor' | 'visitItems'> &
     Partial<Pick<AgentSessionJournalReads, 'cursor'>>,
   options: { maxBytes?: number; signal?: AbortSignal; skipItemIds?: ReadonlySet<string> } = {}
-): Promise<ModelFabricIrMessage[]> {
+): Promise<DirectJournalReplayResult> {
   for (let attempt = 0; attempt < 2; attempt += 1) {
     const beforeEpoch = (await reads.cursor?.())?.epoch
     const floor = await reads.contextFloor()
     const floorSeq = floor && (!beforeEpoch || floor.epoch === beforeEpoch) ? floor.sequence : 0
     const collected: AgentJournalRenderItem[] = []
     await reads.visitItems(
-      {
-        kinds: ['message', 'tool-call'],
-        ...(options.signal ? { signal: options.signal } : {})
-      },
+      { kinds: ['message', 'tool-call'], ...(options.signal ? { signal: options.signal } : {}) },
       (_itemId, sequence, _body, _attribution, item) => {
         if (floorSeq > 0 ? sequence > floorSeq : true) {
           collected.push(item)
@@ -260,7 +293,15 @@ export async function replayJournalToIrMessages(
     collected.sort(
       (a, b) => a.sequence - b.sequence || (a.sequenceIndex ?? 0) - (b.sequenceIndex ?? 0)
     )
-    return journalItemsToIrMessages(collected, options)
+    return journalItemsToIrMessagesWithMeta(collected, options)
   }
-  return []
+  return { messages: [], compactedMessages: 0 }
+}
+
+export async function replayJournalToIrMessages(
+  reads: Pick<AgentSessionJournalReads, 'contextFloor' | 'visitItems'> &
+    Partial<Pick<AgentSessionJournalReads, 'cursor'>>,
+  options: { maxBytes?: number; signal?: AbortSignal; skipItemIds?: ReadonlySet<string> } = {}
+): Promise<ModelFabricIrMessage[]> {
+  return (await replayJournalToIrMessagesWithMeta(reads, options)).messages
 }

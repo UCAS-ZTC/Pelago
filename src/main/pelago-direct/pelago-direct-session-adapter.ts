@@ -13,7 +13,6 @@ import type {
 } from '../../shared/ztc-bots/pelago-model-registry-schema'
 import type { PelagoVerifiedArtifact } from '../../shared/ztc-bots/pelago-verified-artifact-contract'
 import { toolFreeSession } from '../bots/bot-look-around-policy'
-import { getHostModelFabricService } from '../model-fabric/model-fabric-runtime-service'
 import type { AgentSessionJournalReads } from '../native-chat/agent-session-journal/journal-reads'
 import { linkedSkillsSection } from '../native-chat/native-chat-skill-roots'
 import type {
@@ -26,11 +25,9 @@ import { AgentSessionPreSpawnError } from '../native-chat/agent-session-wire/pro
 import type { StructuredAgentRuntimeAdapter } from '../runtime/agent-session/installation/structured-agent-runtime-registration-types'
 import { resolveAgentSessionLaunchDirectory } from '../runtime/agent-session/launch/agent-session-launch-directory'
 import type { StructuredAgentLaunchSources } from '../runtime/agent-session/launch/structured-agent-launch-composition'
-import {
-  listPelagoDirectModelOptions,
-  resolvePelagoDirectSelection
-} from './pelago-direct-model-catalog'
+import { listPelagoDirectModelOptions } from './pelago-direct-model-catalog'
 import { PelagoDirectSession } from './pelago-direct-session-state'
+import { generateDirectShortText } from './pelago-direct-session-turn-helpers'
 
 export function supportsPelagoDirectLocation(location: AgentSessionExecutionLocation): boolean {
   // Require native local host (refuse WSL workspaces cleanly rather than running Windows PowerShell).
@@ -130,7 +127,10 @@ export class PelagoDirectSessionAdapter implements StructuredAgentRuntimeAdapter
         reads: () => this.deps.reads(id),
         readRecord: () => this.deps.readRecord(id),
         readBot: () => this.deps.readBotForSession?.(id, this.deps.readRecord(id)) ?? null,
-        readActsForOwner: () => this.deps.readSessionActsForOwner?.(id) ?? true,
+        readActsForOwner: () =>
+          this.deps.readSessionActsForOwner
+            ? this.deps.readSessionActsForOwner(id)
+            : (this.deps.readBotForSession?.(id, this.deps.readRecord(id)) ?? null) === null,
         readOnlyMode,
         standingInstructions,
         initialOptions: input.options ?? {},
@@ -230,42 +230,8 @@ export class PelagoDirectSessionAdapter implements StructuredAgentRuntimeAdapter
   }
 
   /** CLI-free independent text generation (e.g. automatic chat naming) over Model Fabric `completeIrText`. */
-  generateText: NonNullable<StructuredAgentSessionAdapter['generateText']> = async (input) => {
-    if (input.shouldExecute && !input.shouldExecute()) {
-      return null
-    }
-    const resolved = await resolvePelagoDirectSelection({})
-    if (!resolved) {
-      return null
-    }
-    const controller = new AbortController()
-    const timer = setTimeout(() => controller.abort('generate-text-timeout'), 15_000)
-    timer.unref()
-    try {
-      const res = await getHostModelFabricService().completeIrText(
-        {
-          sessionId: `pd-name:${randomUUID()}`,
-          agent: 'pelago-direct',
-          selection: resolved.selection,
-          routingSource: 'pelago-direct-naming',
-          signal: controller.signal
-        },
-        {
-          model: resolved.selection.modelId,
-          system: [],
-          messages: [{ role: 'user', parts: [{ kind: 'text', text: input.prompt }] }],
-          tools: [],
-          maxTokens: 120,
-          stream: false
-        }
-      )
-      return res.text.trim() || null
-    } catch {
-      return null
-    } finally {
-      clearTimeout(timer)
-    }
-  }
+  generateText: NonNullable<StructuredAgentSessionAdapter['generateText']> = (input) =>
+    generateDirectShortText(input)
 
   holdsDispatch = (id: string): boolean => this.sessions.get(id)?.holdsDispatch ?? false
   heldSends = (id: string): ReadonlySet<string> | undefined => this.sessions.get(id)?.heldSends

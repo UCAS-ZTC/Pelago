@@ -20,6 +20,7 @@ import { runWithFinally } from '@/lib/run-with-finally'
 import type { Bot } from '../../../../shared/bot-types'
 import type { PelagoA2aPeerConfig } from '../../../../shared/pelago-a2a/pelago-a2a-contract'
 import { validatePipelineAstStructure } from '../../../../shared/ztc-bots/pelago-pipeline-ast-checks'
+import { extractPipelineInputVariables } from '../../../../shared/ztc-bots/pelago-pipeline-input-vars'
 import { validatePipelineCron } from '../../../../shared/ztc-bots/pelago-pipeline-cron'
 import type {
   PelagoPipelineDefinition,
@@ -27,6 +28,12 @@ import type {
   PelagoPipelineSequenceNode
 } from '../../../../shared/ztc-bots/pelago-pipeline-contract'
 import { PelagoPipelineComposerMeta } from './PelagoPipelineComposerMeta'
+import {
+  PelagoPipelineDefaultStateEditor,
+  defaultStateToEntries,
+  entriesToDefaultState,
+  validateDefaultStateEntries
+} from './PelagoPipelineDefaultStateEditor'
 import { PelagoPipelineStepEditor } from './PelagoPipelineStepEditor'
 import {
   createComposerTopLevelNode,
@@ -86,7 +93,17 @@ export function PelagoPipelineComposerSheet({
   const [rootNode, setRootNode] = useState<PelagoPipelineSequenceNode>(() =>
     buildInitialRoot(editing)
   )
+  const [defaultStateEntries, setDefaultStateEntries] = useState(() =>
+    defaultStateToEntries(editing?.defaultState)
+  )
   const [saving, setSaving] = useState(false)
+  const suggestedInputKeys = useMemo(
+    () =>
+      extractPipelineInputVariables(rootNode)
+        .filter((v) => v.fromTemplate)
+        .map((v) => v.key),
+    [rootNode]
+  )
   const composerContext = useMemo(
     () => ({
       availablePipelines,
@@ -135,7 +152,13 @@ export function PelagoPipelineComposerSheet({
       }
       validatedCost = parsedCost
     }
-    const astError = validatePipelineAstStructure(rootNode, undefined, editing?.pipelineId)
+    const defaultStateError = validateDefaultStateEntries(defaultStateEntries)
+    if (defaultStateError) {
+      toast.error(defaultStateError)
+      return
+    }
+    const defaultState = entriesToDefaultState(defaultStateEntries)
+    const astError = validatePipelineAstStructure(rootNode, defaultState, editing?.pipelineId)
     if (astError) {
       toast.error(astError)
       return
@@ -174,6 +197,7 @@ export function PelagoPipelineComposerSheet({
               description: description.trim() || null,
               enabled: editing?.enabled ?? true,
               rootNode,
+              defaultState,
               schedule: nextSchedule,
               maxTotalCostUsd: validatedCost,
               maxConcurrentRuns: parsedConc
@@ -255,6 +279,12 @@ export function PelagoPipelineComposerSheet({
             onScheduleEnabled={setScheduleEnabled}
             onScheduleCron={setScheduleCron}
             onScheduleTimezone={setScheduleTimezone}
+          />
+
+          <PelagoPipelineDefaultStateEditor
+            entries={defaultStateEntries}
+            suggestedKeys={suggestedInputKeys}
+            onChange={setDefaultStateEntries}
           />
 
           {/* Connected Vertical Step Spine */}

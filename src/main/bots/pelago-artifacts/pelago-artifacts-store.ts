@@ -11,11 +11,15 @@ import {
 import { hardenSqliteDatabaseFiles } from '../../sqlite/harden-database-files'
 import SyncDatabase from '../../sqlite/sync-database'
 import {
+  linkArtifactMemoryProvenance,
+  listArtifactMemoryProvenance,
+  pruneArtifactRetentionRows,
+  unlinkArtifactMemoryProvenance
+} from './pelago-artifacts-provenance-queries'
+import {
   PELAGO_ARTIFACTS_SCHEMA,
   artifactRowToRecord,
   artifactRowToSummary,
-  hashMemoryFactText,
-  memoryProvenanceRowToRecord,
   type PelagoArtifactsListFilter,
   type PelagoMemoryProvenanceLinkInput
 } from './pelago-artifacts-rows'
@@ -24,9 +28,6 @@ export type {
   PelagoArtifactsListFilter,
   PelagoMemoryProvenanceLinkInput
 } from './pelago-artifacts-rows'
-
-const MAX_RETAINED_ARTIFACTS = 2_000
-const RETENTION_WINDOW_MS = 90 * 24 * 60 * 60 * 1_000
 
 export class PelagoArtifactsStore {
   private closed = false
@@ -200,33 +201,20 @@ export class PelagoArtifactsStore {
   list(filter: PelagoArtifactsListFilter = {}, now = Date.now()): PelagoVerifiedArtifactSummary[] {
     const clauses: string[] = ['(expires_at IS NULL OR expires_at > ?)']
     const params: (string | number)[] = [now]
-    if (filter.botId) {
-      clauses.push('producer_bot_id = ?')
-      params.push(filter.botId)
-    }
-    if (filter.sessionId) {
-      clauses.push('session_id = ?')
-      params.push(filter.sessionId)
-    }
-    if (filter.taskId) {
-      clauses.push('task_id = ?')
-      params.push(filter.taskId)
-    }
-    if (filter.contextId) {
-      clauses.push('context_id = ?')
-      params.push(filter.contextId)
-    }
-    if (filter.worktreeId) {
-      clauses.push('worktree_id = ?')
-      params.push(filter.worktreeId)
-    }
-    if (filter.producerKind) {
-      clauses.push('producer_kind = ?')
-      params.push(filter.producerKind)
-    }
-    if (filter.verdict) {
-      clauses.push('verdict = ?')
-      params.push(filter.verdict)
+    const filters: [string | undefined, string][] = [
+      [filter.botId, 'producer_bot_id = ?'],
+      [filter.sessionId, 'session_id = ?'],
+      [filter.taskId, 'task_id = ?'],
+      [filter.contextId, 'context_id = ?'],
+      [filter.worktreeId, 'worktree_id = ?'],
+      [filter.producerKind, 'producer_kind = ?'],
+      [filter.verdict, 'verdict = ?']
+    ]
+    for (const [val, sql] of filters) {
+      if (val) {
+        clauses.push(sql)
+        params.push(val)
+      }
     }
     const limit = Math.max(1, Math.min(200, Math.floor(filter.limit ?? 50)))
     params.push(limit)
@@ -270,105 +258,21 @@ export class PelagoArtifactsStore {
   }
 
   pruneRetention(now = Date.now()): number {
-    return this.runInTransaction(() => {
-      let removed = Number(
-        this.db
-          .prepare(
-            `DELETE FROM pelago_artifacts
-              WHERE (expires_at IS NOT NULL AND expires_at <= ?)
-                 OR (updated_at < ? AND artifact_id NOT IN (SELECT artifact_id FROM pelago_memory_provenance))`
-          )
-          .run(now, now - RETENTION_WINDOW_MS).changes
-      )
-      const countRow = this.db.prepare('SELECT COUNT(*) AS cnt FROM pelago_artifacts').get()
-      const total = Number(countRow?.cnt ?? 0)
-      if (total > MAX_RETAINED_ARTIFACTS) {
-        const excess = total - MAX_RETAINED_ARTIFACTS
-        removed += Number(
-          this.db
-            .prepare(
-              `DELETE FROM pelago_artifacts
-                WHERE artifact_id IN (
-                  SELECT artifact_id FROM pelago_artifacts
-                   WHERE artifact_id NOT IN (SELECT artifact_id FROM pelago_memory_provenance)
-                   ORDER BY updated_at ASC
-                   LIMIT ?
-                )`
-            )
-            .run(excess).changes
-        )
-      }
-      // Clean up provenance rows whose referenced artifact expired and was pruned.
-      this.db
-        .prepare(
-          'DELETE FROM pelago_memory_provenance WHERE artifact_id NOT IN (SELECT artifact_id FROM pelago_artifacts)'
-        )
-        .run()
-      return removed
-    })
+    return this.runInTransaction(() => pruneArtifactRetentionRows(this.db, now))
   }
 
   linkMemoryProvenance(
     input: PelagoMemoryProvenanceLinkInput,
     now = Date.now()
   ): PelagoMemoryProvenanceRecord | null {
-    const exists = this.db
-      .prepare(
-        `SELECT verification_json, source_labels_json FROM pelago_artifacts
-          WHERE artifact_id = ? AND (expires_at IS NULL OR expires_at > ?)`
-      )
-      .get(input.artifactId, now)
-    if (!exists) {
-      return null
-    }
-    const factHash = hashMemoryFactText(input.factText)
-    const spanIds = [
-      ...new Set((input.spanIds ?? []).map((id) => id.trim()).filter(Boolean))
-    ].slice(0, 50)
-    this.db
-      .prepare(
-        `INSERT INTO pelago_memory_provenance (scope_key, fact_hash, artifact_id, span_ids_json, created_at)
-         VALUES (?, ?, ?, ?, ?)
-         ON CONFLICT(scope_key, fact_hash) DO UPDATE SET
-           artifact_id = excluded.artifact_id,
-           span_ids_json = excluded.span_ids_json,
-           created_at = excluded.created_at`
-      )
-      .run(input.scopeKey, factHash, input.artifactId, JSON.stringify(spanIds), now)
-    return memoryProvenanceRowToRecord({
-      scope_key: input.scopeKey,
-      fact_hash: factHash,
-      artifact_id: input.artifactId,
-      span_ids_json: JSON.stringify(spanIds),
-      verification_json: exists.verification_json,
-      source_labels_json: exists.source_labels_json,
-      created_at: now
-    })
+    return linkArtifactMemoryProvenance(this.db, input, now)
   }
 
   listMemoryProvenance(scopeKey: string, now = Date.now()): PelagoMemoryProvenanceRecord[] {
-    return this.db
-      .prepare(
-        `SELECT p.scope_key, p.fact_hash, p.artifact_id, p.span_ids_json, p.created_at,
-                a.verification_json, a.source_labels_json
-           FROM pelago_memory_provenance p
-           JOIN pelago_artifacts a ON a.artifact_id = p.artifact_id
-          WHERE p.scope_key = ?
-            AND (a.expires_at IS NULL OR a.expires_at > ?)
-          ORDER BY p.created_at DESC`
-      )
-      .all(scopeKey, now)
-      .map(memoryProvenanceRowToRecord)
+    return listArtifactMemoryProvenance(this.db, scopeKey, now)
   }
 
   unlinkMemoryProvenance(scopeKey: string, factText: string): boolean {
-    const factHash = hashMemoryFactText(factText)
-    return (
-      Number(
-        this.db
-          .prepare('DELETE FROM pelago_memory_provenance WHERE scope_key = ? AND fact_hash = ?')
-          .run(scopeKey, factHash).changes
-      ) > 0
-    )
+    return unlinkArtifactMemoryProvenance(this.db, scopeKey, factText)
   }
 }

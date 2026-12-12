@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { z } from 'zod'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import { withoutByteOrderMark } from '../../../shared/text/byte-order-mark'
+import { hasForbiddenJsonKey } from '../../../shared/ztc-bots/pelago-company-snapshot-json-guard'
 import { getMainHttpClient } from '../../network/http-client'
 import type { ManagedRuntime, ManagedRuntimePin } from '../../node-runtime/managed-runtime-release'
 import { followLatestRelease } from '../../node-runtime/managed-runtime-latest-release'
@@ -14,6 +15,47 @@ import { isMuslHost } from '../../node-runtime/linux-libc-probe'
 import { claudeManagedSettingsFile } from '../configuration/claude-managed-settings-file'
 
 const RELEASES = 'https://downloads.claude.ai/claude-code-releases'
+const CLAUDE_VERSION_RE = /^\d+\.\d+\.\d+$/
+const MAX_VERSION_TEXT_BYTES = 64
+const MAX_MANIFEST_JSON_BYTES = 256 * 1024
+
+async function readBoundedResponseText(response: Response, maxBytes: number): Promise<string> {
+  const declared = Number(response.headers?.get('content-length') ?? '')
+  if (Number.isFinite(declared) && declared > maxBytes) {
+    await response.body?.cancel().catch(() => undefined)
+    throw new Error('Claude release lookup response exceeded byte limit')
+  }
+  const reader = response.body?.getReader()
+  if (!reader) {
+    const text = await response.text()
+    if (Buffer.byteLength(text, 'utf8') > maxBytes) {
+      throw new Error('Claude release lookup response exceeded byte limit')
+    }
+    return text
+  }
+  const chunks: Uint8Array[] = []
+  let total = 0
+  try {
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) {
+        break
+      }
+      if (!value) {
+        continue
+      }
+      total += value.byteLength
+      if (total > maxBytes) {
+        await reader.cancel().catch(() => undefined)
+        throw new Error('Claude release lookup response exceeded byte limit')
+      }
+      chunks.push(value)
+    }
+  } finally {
+    reader.releaseLock()
+  }
+  return Buffer.concat(chunks, total).toString('utf8')
+}
 
 const manifestSchema = lazyZodSchema(() =>
   z.object({
@@ -77,18 +119,33 @@ async function fetchLatestPin(signal?: AbortSignal): Promise<ManagedRuntimePin |
     return null
   }
   const { fetch } = getMainHttpClient()
-  const versionResponse = await fetch(`${RELEASES}/${await claudeUpdateChannel()}`, { signal })
+  const versionResponse = await fetch(`${RELEASES}/${await claudeUpdateChannel()}`, {
+    signal,
+    redirect: 'error'
+  })
   if (!versionResponse.ok) {
+    await versionResponse.body?.cancel().catch(() => undefined)
     throw new Error(`Claude release lookup failed (${versionResponse.status})`)
   }
-  const version = (await versionResponse.text()).trim()
+  const version = (await readBoundedResponseText(versionResponse, MAX_VERSION_TEXT_BYTES)).trim()
+  if (!CLAUDE_VERSION_RE.test(version)) {
+    throw new Error('Claude release lookup returned invalid version')
+  }
   const manifestResponse = await fetch(`${RELEASES}/${encodeURIComponent(version)}/manifest.json`, {
-    signal
+    signal,
+    redirect: 'error'
   })
   if (!manifestResponse.ok) {
+    await manifestResponse.body?.cancel().catch(() => undefined)
     throw new Error(`Claude ${version} manifest lookup failed (${manifestResponse.status})`)
   }
-  const manifest = manifestSchema.parse(await manifestResponse.json())
+  const rawManifest = JSON.parse(
+    await readBoundedResponseText(manifestResponse, MAX_MANIFEST_JSON_BYTES)
+  ) as unknown
+  if (hasForbiddenJsonKey(rawManifest)) {
+    throw new Error('Claude release manifest returned forbidden JSON keys')
+  }
+  const manifest = manifestSchema.parse(rawManifest)
   const build = manifest.platforms[platform]
   if (manifest.version !== version || !build) {
     return null

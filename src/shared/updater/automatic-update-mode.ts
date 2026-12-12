@@ -7,7 +7,7 @@ export type UpdateGlobalSettings = {
   updateDelayDays?: number
   automaticUpdateMode?: AutomaticUpdateMode
   automaticUpdates?: boolean
-  /** Whether Orca checks for updates to installed agent CLIs; absent/true enables checks. */
+  /** Whether Pelago checks for updates to installed agent CLIs; defaults to false in GlobalSettings (opt-in) to avoid noisy offline lookups. */
   checkAgentCliUpdates?: boolean
 }
 

@@ -32,7 +32,7 @@ function isSafeHttpUrl(raw: string): boolean {
   }
 }
 
-function isSafePublicBaseUrl(raw: string): boolean {
+export function isSafePublicBaseUrl(raw: string): boolean {
   if (raw === '') {
     return true
   }

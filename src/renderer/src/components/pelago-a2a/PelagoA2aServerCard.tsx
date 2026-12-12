@@ -1,10 +1,9 @@
-// Inbound A2A Server & Agent Card configuration card with one-time Bearer token minting & revocation.
+// Inbound A2A Server & Agent Card configuration card with publicBaseUrl, skill toggles & scoped Bearer tokens.
 import { useEffect, useRef, useState } from 'react'
 import { AlertTriangle, Check, Copy, Radio } from 'lucide-react'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import {
   Select,
   SelectContent,
@@ -17,7 +16,8 @@ import { useTranslate } from '@/i18n/use-translate'
 import { runWithFinally } from '@/lib/run-with-finally'
 import type { PelagoA2aStatusSnapshot } from '../../../../shared/pelago-a2a/pelago-a2a-contract'
 import type { PelagoPipelineDefinition } from '../../../../shared/ztc-bots/pelago-pipeline-contract'
-import { PelagoA2aTokensSection } from './PelagoA2aTokensSection'
+import { PelagoA2aServerSettingsFields } from './PelagoA2aServerSettingsFields'
+import { PelagoA2aTokensSection, type PelagoA2aTokenMintRequest } from './PelagoA2aTokensSection'
 import {
   configurePelagoA2aServer,
   createPelagoA2aToken,
@@ -41,13 +41,12 @@ export function PelagoA2aServerCard({
   const t = useTranslate()
   const { server, agentCard } = snapshot
   const [busy, setBusy] = useState(false)
-  const [companyNameDraft, setCompanyNameDraft] = useState<string | null>(null)
-  const [portDraft, setPortDraft] = useState<string | null>(null)
   const [tokenLabel, setTokenLabel] = useState('')
   const [mintedToken, setMintedToken] = useState<{
     tokenId: string
     label: string
     rawToken: string
+    allowedSkillIds: string[]
   } | null>(null)
   const [copiedCard, setCopiedCard] = useState(false)
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -60,8 +59,6 @@ export function PelagoA2aServerCard({
       ? server.cardUrl
       : null
   const pairingEndpointUrl = server.listening || publicBase ? agentCard.url : null
-  const companyName = companyNameDraft ?? server.companyName
-  const portInput = portDraft ?? String(server.port)
   const visibleMintedToken =
     !offline && mintedToken && server.tokens.some((tok) => tok.tokenId === mintedToken.tokenId)
       ? mintedToken
@@ -78,16 +75,18 @@ export function PelagoA2aServerCard({
     }
   }, [])
 
-  const runServerOp = async (fn: () => Promise<void>) => {
+  const runServerOp = async (fn: () => Promise<void>): Promise<boolean> => {
     if (busy || offline) {
-      return
+      return false
     }
     setBusy(true)
+    let ok = false
     await runWithFinally(
       async () => {
         try {
           await fn()
           onChanged()
+          ok = true
         } catch (err) {
           toast.error(
             err instanceof Error ? err.message : t('pelago.a2a.opFailed', 'A2A action failed.')
@@ -96,6 +95,7 @@ export function PelagoA2aServerCard({
       },
       () => setBusy(false)
     )
+    return ok
   }
 
   const toggleExposedPipeline = (pipelineId: string) => {
@@ -107,18 +107,28 @@ export function PelagoA2aServerCard({
     })
   }
 
-  const handleMintToken = () => {
-    const label = tokenLabel.trim()
+  const handleMintToken = (req: PelagoA2aTokenMintRequest) => {
+    const label = req.label.trim()
     if (!label) {
       toast.error(t('pelago.a2a.tokenLabelRequired', 'Enter a label for the new Bearer token.'))
       return
     }
     void runServerOp(async () => {
       const res = await createPelagoA2aToken(
-        { label, allowedSkillIds: ['*'], maxRequestsPerHour: 60, maxCostUsdPerRun: 1 },
+        {
+          label,
+          allowedSkillIds: req.allowedSkillIds,
+          maxRequestsPerHour: req.maxRequestsPerHour,
+          maxCostUsdPerRun: req.maxCostUsdPerRun
+        },
         target
       )
-      setMintedToken({ tokenId: res.token.tokenId, label: res.token.label, rawToken: res.rawToken })
+      setMintedToken({
+        tokenId: res.token.tokenId,
+        label: res.token.label,
+        rawToken: res.rawToken,
+        allowedSkillIds: res.token.allowedSkillIds
+      })
       if (tokenClearTimerRef.current) {
         clearTimeout(tokenClearTimerRef.current)
       }
@@ -196,65 +206,14 @@ export function PelagoA2aServerCard({
         </div>
       ) : null}
 
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-        <label className="flex flex-col gap-1 sm:col-span-2">
-          <span className="text-3xs text-muted-foreground">
-            {t('pelago.a2a.companyNameLabel', 'Agent Card Organization Name')}
-          </span>
-          <div className="flex items-center gap-1.5">
-            <Input
-              density="compact"
-              value={companyName}
-              onChange={(e) => setCompanyNameDraft(e.target.value)}
-            />
-            <Button
-              size="xs"
-              variant="outline"
-              disabled={busy || offline || !companyName.trim()}
-              onClick={() => {
-                const rawPort = portInput.trim()
-                if (!/^\d+$/.test(rawPort)) {
-                  toast.error(
-                    t('pelago.a2a.invalidPort', 'Port must be an integer between 0 and 65535.')
-                  )
-                  return
-                }
-                const parsedPort = Number(rawPort)
-                if (!Number.isInteger(parsedPort) || parsedPort < 0 || parsedPort > 65_535) {
-                  toast.error(
-                    t('pelago.a2a.invalidPort', 'Port must be an integer between 0 and 65535.')
-                  )
-                  return
-                }
-                void runServerOp(async () => {
-                  await configurePelagoA2aServer(
-                    { companyName: companyName.trim(), port: parsedPort },
-                    target
-                  )
-                  setCompanyNameDraft(null)
-                  setPortDraft(null)
-                })
-              }}
-            >
-              {t('pelago.common.save', 'Save')}
-            </Button>
-          </div>
-        </label>
-        <label className="flex flex-col gap-1">
-          <span className="text-3xs text-muted-foreground">
-            {t('pelago.a2a.portLabel', 'Port')}
-          </span>
-          <Input
-            variant="code"
-            density="compact"
-            type="number"
-            min={0}
-            max={65535}
-            value={portInput}
-            onChange={(e) => setPortDraft(e.target.value)}
-          />
-        </label>
-      </div>
+      <PelagoA2aServerSettingsFields
+        server={server}
+        busy={busy}
+        offline={offline}
+        onSave={(patch) =>
+          runServerOp(() => configurePelagoA2aServer(patch, target).then(() => {}))
+        }
+      />
 
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-muted/20 px-3 py-2">
         <div className="flex items-center gap-2">
@@ -307,11 +266,11 @@ export function PelagoA2aServerCard({
         </div>
       ) : null}
 
-      {server.cardUrl ? (
+      {pairingCardUrl ? (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-muted/20 px-3 py-2 text-3xs">
-          <span className="truncate font-mono text-foreground">{server.cardUrl}</span>
+          <span className="truncate font-mono text-foreground">{pairingCardUrl}</span>
           <div className="flex items-center gap-1">
-            <Button size="xs" variant="ghost" onClick={() => void copyText(server.cardUrl!)}>
+            <Button size="xs" variant="ghost" onClick={() => void copyText(pairingCardUrl)}>
               <Copy className="size-3" aria-hidden />
               {t('pelago.a2a.copyUrl', 'Copy URL')}
             </Button>
@@ -379,7 +338,7 @@ export function PelagoA2aServerCard({
         visibleMintedToken={visibleMintedToken}
         cardUrl={pairingCardUrl}
         endpointUrl={pairingEndpointUrl}
-        skillIds={agentCard.skills.map((s) => s.id)}
+        exposedSkills={agentCard.skills.map((s) => ({ id: s.id, name: s.name }))}
         busy={busy}
         offline={offline}
         onTokenLabelChange={setTokenLabel}

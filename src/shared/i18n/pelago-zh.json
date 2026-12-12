@@ -4081,7 +4081,21 @@
       "importCapabilityConcreteBots": "引用了宿主机特定员工 ID：{{ids}}",
       "importShellGateTransitive": "（通过子流水线 {{id}} 间接调用）",
       "bpA2aPeerLabel": "远程 A2A 对端节点",
-      "bpNoA2aPeers": "当前主机尚未注册已启用的 A2A 对端。你可以先创建蓝图，待在跨团队 A2A 中配对后再运行。"
+      "bpNoA2aPeers": "当前主机尚未注册已启用的 A2A 对端。你可以先创建蓝图，待在跨团队 A2A 中配对后再运行。",
+      "pickFileFailed": "无法获取本地文件路径。",
+      "runInputsTitle": "配置运行参数并启动「{{name}}」",
+      "runInputsDesc": "填写本次运行的 {{input.*}} 模板变量（支持选择本地 PDF、CSV/TSV 或源码文件进行 0-Token 原文溯源）。",
+      "inputKindFile": "文件路径",
+      "inputKindText": "多行文本",
+      "inputKindValue": "参数值",
+      "inputValuePlaceholder": "输入 {{key}} 的值...",
+      "inputFilePlaceholder": "点击浏览或输入工作区 / 文档路径...",
+      "browseFile": "浏览",
+      "defaultInputsTitle": "默认运行入参 ({{n}})",
+      "addDefaultInput": "添加默认项",
+      "detectedInputsHint": "步骤中检测到的变量：",
+      "defaultInputsEmpty": "可为手动运行或 Cron 定时触发预设 {{input.*}} 默认值。",
+      "defaultInputValuePlaceholder": "默认值"
     },
     "a2a": {
       "loadFailed": "加载跨团队 A2A 配置失败。",
@@ -4134,7 +4148,20 @@
       "noInboundActivity": "暂无入站 A2A 请求。当外部合作团队调用已发布技能时，沙箱运行记录会实时展示在此。",
       "unknownCaller": "外部调用方",
       "copyPairingSummary": "复制配对摘要",
-      "copyPairingWithToken": "复制配对 + 令牌"
+      "copyPairingWithToken": "复制配对 + 令牌",
+      "invalidPublicBaseUrl": "对外根 URL 必须是合法的 http(s):// 源地址，且不能包含凭据、查询串或锚点。",
+      "publicBaseUrlLabel": "对外根 URL（可选，用于反向代理 / Tailscale）",
+      "companyDescLabel": "组织简介（可选）",
+      "companyDescPlaceholder": "在 Agent Card 上展示的简短说明",
+      "tokenQuotaToggle": "配置令牌技能白名单与额度",
+      "tokenRateLimitLabel": "每小时最大请求数 (1–1000)",
+      "tokenCostLimitLabel": "单次运行花费上限 USD ($0.001–$100)",
+      "tokenSkillScopeLabel": "允许调用的暴露技能",
+      "tokenScopeAll": "全部技能 (*)",
+      "tokenScopedSkillsCount": "{{n}} 个技能",
+      "tokenSkillScopeRequired": "请至少选择一个暴露技能，或选择全部技能 (*)。",
+      "invalidTokenRateLimit": "每小时最大请求数必须是 1 到 1000 之间的整数。",
+      "invalidTokenCostLimit": "单次运行花费上限必须是 0.001 到 100 之间的数字。"
     }
   },
   "crashReport": {

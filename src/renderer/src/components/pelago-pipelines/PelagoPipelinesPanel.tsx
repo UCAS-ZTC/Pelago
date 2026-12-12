@@ -22,14 +22,12 @@ import type {
   PelagoPipelineDefinition,
   PelagoPipelineRun
 } from '../../../../shared/ztc-bots/pelago-pipeline-contract'
+import { extractPipelineInputVariables } from '../../../../shared/ztc-bots/pelago-pipeline-input-vars'
 import type { ZtcEvidenceRef } from '../../../../shared/ztc-bots/pelago-verified-artifact-contract'
 import { usePelagoA2aSnapshot } from '../pelago-a2a/pelago-a2a-client'
-import { PelagoEvidenceDrawer } from '../pelago-evidence/PelagoEvidenceDrawer'
-import { PelagoPipelineBlueprintImportDialog } from './PelagoPipelineBlueprintImportDialog'
 import { PelagoPipelineBlueprintsStrip } from './PelagoPipelineBlueprintsStrip'
 import { PelagoPipelineCard } from './PelagoPipelineCard'
-import { PelagoPipelineComposerSheet } from './PelagoPipelineComposerSheet'
-import { PelagoPipelineEvalDialog } from './PelagoPipelineEvalDialog'
+import { PelagoPipelinesOverlays } from './PelagoPipelinesOverlays'
 import { PelagoRecentRunsList } from './PelagoRecentRunsList'
 import { PelagoRunTrajectoryPanel } from './PelagoRunTrajectoryPanel'
 import { usePelagoPipelinesData, type PelagoPipelinesRpcTarget } from './pelago-pipelines-client'
@@ -72,6 +70,7 @@ function PelagoPipelinesWorkspace({
   const [selectedRunId, setSelectedRunId] = useState<string | null>(null)
   const [narrowRunSheetOpen, setNarrowRunSheetOpen] = useState(false)
   const [importOpen, setImportOpen] = useState(false)
+  const [runInputPipeline, setRunInputPipeline] = useState<PelagoPipelineDefinition | null>(null)
   const [composerState, setComposerState] = useState<{
     open: boolean
     editing: PelagoPipelineDefinition | null
@@ -147,6 +146,15 @@ function PelagoPipelinesWorkspace({
     onInspectRun: (runId) => handleInspectRun(runId),
     onRefresh: () => void refresh()
   })
+
+  const handleTriggerRun = (pipe: PelagoPipelineDefinition) => {
+    const vars = extractPipelineInputVariables(pipe.rootNode, pipe.defaultState)
+    if (vars.length > 0) {
+      setRunInputPipeline(pipe)
+      return
+    }
+    void handleRunPipeline(pipe, {})
+  }
 
   if (unsupported) {
     return (
@@ -292,7 +300,7 @@ function PelagoPipelinesWorkspace({
                 bots={bots}
                 offline={offline}
                 runningBusy={busyPipeId === pipe.pipelineId}
-                onRun={() => void handleRunPipeline(pipe)}
+                onRun={() => handleTriggerRun(pipe)}
                 onToggle={(enabled) => void handleToggle(pipe, enabled)}
                 onEdit={() =>
                   setComposerState((prev) => ({ open: true, editing: pipe, key: prev.key + 1 }))
@@ -355,55 +363,33 @@ function PelagoPipelinesWorkspace({
         </Sheet>
       ) : null}
 
-      <PelagoPipelineComposerSheet
-        key={composerState.key}
-        open={composerState.open}
-        editing={composerState.editing}
-        bots={bots}
-        availablePipelines={pipelines}
-        a2aPeers={a2aSnapshot?.peers}
+      <PelagoPipelinesOverlays
+        hostId={hostId}
         target={target}
         offline={offline}
-        onClose={() => setComposerState((prev) => ({ ...prev, open: false }))}
-        onSaved={(_pid, runId) => {
+        bots={bots}
+        pipelines={pipelines}
+        runs={runs}
+        a2aPeers={a2aSnapshot?.peers}
+        composerState={composerState}
+        importOpen={importOpen}
+        runInputPipeline={runInputPipeline}
+        runBusy={busyPipeId !== null}
+        evalTarget={evalTarget}
+        inspectedEvidence={inspectedEvidence}
+        onCloseComposer={() => setComposerState((prev) => ({ ...prev, open: false }))}
+        onSavedComposer={(_pid, runId) => {
           if (runId) {
             handleInspectRun(runId)
           }
           void refresh()
         }}
-      />
-
-      <PelagoPipelineBlueprintImportDialog
-        key={hostId}
-        open={importOpen}
-        target={target}
-        offline={offline}
-        existingPipelines={pipelines}
-        onClose={() => setImportOpen(false)}
-        onImported={() => void refresh()}
-      />
-
-      <PelagoPipelineEvalDialog
-        key={evalTarget ? `${evalTarget.pipelineId}:${evalTarget.runId}` : 'closed'}
-        open={evalTarget !== null}
-        pipelineId={evalTarget?.pipelineId ?? null}
-        pipelineName={evalTarget?.pipelineName ?? ''}
-        candidateRuns={runs.filter(
-          (r) => r.pipelineId === evalTarget?.pipelineId && !r.dryRunSinks
-        )}
-        initialRunId={evalTarget?.runId ?? null}
-        hostId={hostId}
-        target={target}
-        offline={offline}
-        onClose={() => setEvalTarget(null)}
-      />
-
-      <PelagoEvidenceDrawer
-        evidence={inspectedEvidence?.evidence ?? null}
-        title={inspectedEvidence?.title}
-        hostId={hostId}
-        target={target}
-        onClose={() => setInspectedEvidence(null)}
+        onCloseImport={() => setImportOpen(false)}
+        onCloseRunInput={() => setRunInputPipeline(null)}
+        onRunWithInput={(pipe, input) => handleRunPipeline(pipe, input)}
+        onCloseEval={() => setEvalTarget(null)}
+        onCloseEvidence={() => setInspectedEvidence(null)}
+        onRefresh={() => void refresh()}
       />
     </div>
   )

@@ -2,6 +2,7 @@
 
 import { z } from 'zod'
 import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
+import { hasForbiddenJsonKey } from '../../shared/ztc-bots/pelago-company-snapshot-json-guard'
 import { getMainHttpClient } from '../network/http-client'
 import { fetchGitHubPublicApiJson } from '../github/api/github-release-fetch'
 import { CLAUDE_MANAGED_RUNTIME } from '../claude/managed-runtime/claude-managed-runtime'
@@ -22,7 +23,11 @@ const AGY_MANIFESTS =
 const REFRESH_MS = 60 * 60_000
 /** No single release lookup waits longer than this, so a version check always settles. */
 export const RELEASE_LOOKUP_TIMEOUT_MS = 10_000
+const MAX_RELEASE_JSON_BYTES = 256 * 1024
+const MAX_VERSION_LOOKUPS = 64
 const VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/
+const NPM_PACKAGE_RE = /^(?:@[a-z0-9][a-z0-9._-]{0,99}\/)?[a-z0-9][a-z0-9._-]{0,99}$/i
+const GITHUB_REPO_RE = /^[A-Za-z0-9_.-]{1,100}\/[A-Za-z0-9_.-]{1,100}$/
 
 const npmLatestSchema = lazyZodSchema(() => z.object({ version: z.string().regex(VERSION) }))
 const githubReleaseSchema = lazyZodSchema(() => z.object({ tag_name: z.string() }))
@@ -63,14 +68,59 @@ const versionLookups = new Map<string, () => Promise<string | null>>()
 function lookUpVersion(key: string, fetchVersion: () => Promise<string>): Promise<string | null> {
   let lookup = versionLookups.get(key)
   if (!lookup) {
+    if (versionLookups.size >= MAX_VERSION_LOOKUPS) {
+      const oldestKey = versionLookups.keys().next().value
+      if (oldestKey !== undefined) {
+        versionLookups.delete(oldestKey)
+      }
+    }
     lookup = hourly(key, fetchVersion)
     versionLookups.set(key, lookup)
   }
   return lookup()
 }
 
+async function readBoundedJsonText(response: Response, maxBytes: number): Promise<string> {
+  const declared = Number(response.headers?.get('content-length') ?? '')
+  if (Number.isFinite(declared) && declared > maxBytes) {
+    await response.body?.cancel().catch(() => undefined)
+    throw new Error('release lookup response exceeded byte limit')
+  }
+  const reader = response.body?.getReader()
+  if (!reader) {
+    const text = await response.text()
+    if (Buffer.byteLength(text, 'utf8') > maxBytes) {
+      throw new Error('release lookup response exceeded byte limit')
+    }
+    return text
+  }
+  const chunks: Uint8Array[] = []
+  let total = 0
+  try {
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) {
+        break
+      }
+      if (!value) {
+        continue
+      }
+      total += value.byteLength
+      if (total > maxBytes) {
+        await reader.cancel().catch(() => undefined)
+        throw new Error('release lookup response exceeded byte limit')
+      }
+      chunks.push(value)
+    }
+  } finally {
+    reader.releaseLock()
+  }
+  return Buffer.concat(chunks, total).toString('utf8')
+}
+
 async function fetchJson(url: string, accept?: string): Promise<unknown> {
   const response = await getMainHttpClient().fetch(url, {
+    redirect: 'error',
     ...(accept ? { headers: { Accept: accept } } : {}),
     signal: AbortSignal.timeout(RELEASE_LOOKUP_TIMEOUT_MS)
   })
@@ -78,15 +128,25 @@ async function fetchJson(url: string, accept?: string): Promise<unknown> {
     await response.body?.cancel().catch(() => undefined)
     throw new Error(`${url} answered ${response.status}`)
   }
-  return response.json()
+  const parsed = JSON.parse(await readBoundedJsonText(response, MAX_RELEASE_JSON_BYTES)) as unknown
+  if (hasForbiddenJsonKey(parsed)) {
+    throw new Error(`${url} returned forbidden JSON keys`)
+  }
+  return parsed
 }
 
 async function npmLatest(pkg: string): Promise<string> {
+  if (!NPM_PACKAGE_RE.test(pkg) || pkg.includes('..')) {
+    throw new Error(`Invalid npm package name for release lookup: ${pkg}`)
+  }
   const url = `https://registry.npmjs.org/${pkg.replace('/', '%2f')}/latest`
   return npmLatestSchema.parse(await fetchJson(url)).version
 }
 
 async function githubLatest(repo: string, tagPrefix: string): Promise<string> {
+  if (!GITHUB_REPO_RE.test(repo) || repo.includes('..')) {
+    throw new Error(`Invalid GitHub repo for release lookup: ${repo}`)
+  }
   const url = `https://api.github.com/repos/${repo}/releases/latest`
   const tag = githubReleaseSchema.parse(
     await fetchGitHubPublicApiJson(url, { signal: AbortSignal.timeout(RELEASE_LOOKUP_TIMEOUT_MS) })
@@ -131,15 +191,11 @@ async function agyLatest(platform: string): Promise<string> {
   return agyManifestSchema.parse(await fetchJson(`${AGY_MANIFESTS}/${platform}.json`)).version
 }
 
-async function refreshClaudeLatest(): Promise<string | null> {
-  // Shares Orca's own Claude lookup, which follows the user's update channel.
-  await CLAUDE_MANAGED_RUNTIME.refreshPin?.(AbortSignal.timeout(RELEASE_LOOKUP_TIMEOUT_MS)).catch(
-    (error: unknown) => {
-      console.warn('[agent-cli-update] Claude release lookup failed:', error)
-    }
-  )
+const refreshClaudeLatest = hourly('Claude', async (): Promise<string | null> => {
+  // Shares Orca's own Claude lookup, which follows the user's update channel, with hourly failure backoff.
+  await CLAUDE_MANAGED_RUNTIME.refreshPin?.(AbortSignal.timeout(RELEASE_LOOKUP_TIMEOUT_MS))
   return CLAUDE_MANAGED_RUNTIME.pin()?.version ?? null
-}
+})
 
 export async function latestAgentCliRelease(source: AgentCliReleaseSource): Promise<string | null> {
   switch (source.kind) {

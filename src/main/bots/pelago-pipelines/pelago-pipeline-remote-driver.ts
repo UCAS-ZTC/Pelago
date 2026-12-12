@@ -206,13 +206,23 @@ export async function runPelagoRemoteAgentStep(args: {
     const callerBot = run.initiatedByBotId
       ? (runtime.bots.list().find((b) => b.id === run.initiatedByBotId) ?? null)
       : null
-    const hasTemplatedSourcePath = Boolean(node.verifyAgainstSourcePathTemplate?.includes('{{'))
+    const rawSourcePathTemplate = node.verifyAgainstSourcePathTemplate?.trim() ?? ''
+    const isOwnerDirectInputSource =
+      run.triggerKind === 'owner' &&
+      run.provenance === 'owner' &&
+      run.actsForOwner &&
+      run.initiatedByBotId === null &&
+      run.parentRunId === null &&
+      /^\{\{[ \t]{0,8}input\.[A-Za-z0-9_-]{1,64}[ \t]{0,8}\}\}$/.test(rawSourcePathTemplate)
+    const hasAgentTemplatedSourcePath =
+      rawSourcePathTemplate.includes('{{') && !isOwnerDirectInputSource
     const source = await resolveArtifactSourceInput({
       runtime,
       filePath: sourcePath,
       sourceLabel: sourcePath,
       worktreeId: run.worktreeId ?? undefined,
-      isAgentCaller: !run.actsForOwner || run.initiatedByBotId !== null || hasTemplatedSourcePath,
+      isAgentCaller:
+        !run.actsForOwner || run.initiatedByBotId !== null || hasAgentTemplatedSourcePath,
       callerBotId: callerBot?.id ?? run.initiatedByBotId,
       callerBotFolder: callerBot?.folder ?? null,
       includeSharedBrain: false

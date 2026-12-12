@@ -1,0 +1,222 @@
+// Runtime Input Dialog for SOP Pipelines referencing `{{input.*}}` variables (supports local OS file picker & defaultState prefill).
+import { useRef, useState } from 'react'
+import { FolderOpen, Play } from 'lucide-react'
+import { toast } from 'sonner'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle
+} from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
+import { useTranslate } from '@/i18n/use-translate'
+import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
+import type { PelagoPipelineDefinition } from '../../../../shared/ztc-bots/pelago-pipeline-contract'
+import {
+  buildPipelineRunInputRecord,
+  extractPipelineInputVariables
+} from '../../../../shared/ztc-bots/pelago-pipeline-input-vars'
+
+function getLocalFilePathBridge(): ((file: File) => string) | null {
+  const api = (window as unknown as { api?: { fs?: { getPathForFile?: (file: File) => string } } })
+    .api
+  return typeof api?.fs?.getPathForFile === 'function' ? api.fs.getPathForFile : null
+}
+
+function resolveLocalPickedPath(file: File): string {
+  const getter = getLocalFilePathBridge()
+  if (!getter) {
+    return ''
+  }
+  try {
+    return getter(file) || ''
+  } catch {
+    return ''
+  }
+}
+
+export function PelagoPipelineRunInputDialog({
+  pipeline,
+  hostId,
+  offline,
+  busy,
+  onClose,
+  onRun
+}: {
+  pipeline: PelagoPipelineDefinition | null
+  hostId: ExecutionHostId
+  offline: boolean
+  busy: boolean
+  onClose: () => void
+  onRun: (pipeline: PelagoPipelineDefinition, input: Record<string, unknown>) => Promise<boolean>
+}): React.JSX.Element {
+  const t = useTranslate()
+  const fileInputRef = useRef<HTMLInputElement | null>(null)
+  const activeFileKeyRef = useRef<string | null>(null)
+  const vars = pipeline
+    ? extractPipelineInputVariables(pipeline.rootNode, pipeline.defaultState)
+    : []
+  const [drafts, setDrafts] = useState<Record<string, string>>(() =>
+    Object.fromEntries(vars.map((spec) => [spec.key, spec.defaultValue]))
+  )
+
+  const canBrowseLocal = hostId === 'local' && getLocalFilePathBridge() !== null
+
+  const handleBrowseClick = (key: string) => {
+    activeFileKeyRef.current = key
+    fileInputRef.current?.click()
+  }
+
+  const handleFilePicked = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    const key = activeFileKeyRef.current
+    activeFileKeyRef.current = null
+    if (!file || !key) {
+      return
+    }
+    const resolved = resolveLocalPickedPath(file)
+    if (!resolved) {
+      toast.error(t('pelago.pipelines.pickFileFailed', 'Could not resolve local file path.'))
+      return
+    }
+    setDrafts((prev) => ({ ...prev, [key]: resolved }))
+  }
+
+  const handleSubmit = async () => {
+    if (!pipeline || busy || offline) {
+      return
+    }
+    const input = buildPipelineRunInputRecord(vars, drafts, pipeline.defaultState)
+    const ok = await onRun(pipeline, input)
+    if (ok) {
+      onClose()
+    }
+  }
+
+  return (
+    <Dialog open={pipeline !== null} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent size="form">
+        <DialogHeader>
+          <DialogTitle>
+            {pipeline
+              ? t('pelago.pipelines.runInputsTitle', 'Run "{{name}}" with Inputs', {
+                  name: pipeline.name
+                })
+              : ''}
+          </DialogTitle>
+          <DialogDescription>
+            {t(
+              'pelago.pipelines.runInputsDesc',
+              'Provide runtime values for {{input.*}} template variables (including local PDF, CSV/TSV, or source files for 0-token grounding).'
+            )}
+          </DialogDescription>
+        </DialogHeader>
+
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept=".pdf,.csv,.tsv,.txt,.md,.json,.ts,.tsx,.js,.py,.yaml,.yml,.xml,.html"
+          className="hidden"
+          onChange={handleFilePicked}
+        />
+
+        {pipeline ? (
+          <div className="scrollbar-sleek flex max-h-96 flex-col gap-3 overflow-y-auto py-1">
+            {vars.map((spec) => {
+              const value = drafts[spec.key] ?? spec.defaultValue
+              return (
+                <div key={spec.key} className="flex flex-col gap-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-2xs font-medium text-foreground">
+                      {`{{input.${spec.key}}}`}
+                    </span>
+                    <Badge variant="outline">
+                      <span>
+                        {spec.kind === 'filePath'
+                          ? t('pelago.pipelines.inputKindFile', 'File path')
+                          : spec.kind === 'multiline'
+                            ? t('pelago.pipelines.inputKindText', 'Multiline')
+                            : t('pelago.pipelines.inputKindValue', 'Value')}
+                      </span>
+                    </Badge>
+                  </div>
+                  {spec.kind === 'multiline' ? (
+                    <Textarea
+                      rows={3}
+                      value={value}
+                      placeholder={t(
+                        'pelago.pipelines.inputValuePlaceholder',
+                        'Enter value for {{key}}...',
+                        { key: spec.key }
+                      )}
+                      onChange={(e) =>
+                        setDrafts((prev) => ({ ...prev, [spec.key]: e.target.value }))
+                      }
+                    />
+                  ) : spec.kind === 'filePath' ? (
+                    <div className="flex items-center gap-1.5">
+                      <Input
+                        variant="code"
+                        density="compact"
+                        className="flex-1"
+                        value={value}
+                        placeholder={t(
+                          'pelago.pipelines.inputFilePlaceholder',
+                          'Select or enter workspace / document file path...'
+                        )}
+                        onChange={(e) =>
+                          setDrafts((prev) => ({ ...prev, [spec.key]: e.target.value }))
+                        }
+                      />
+                      {canBrowseLocal ? (
+                        <Button
+                          type="button"
+                          size="xs"
+                          variant="outline"
+                          disabled={busy}
+                          onClick={() => handleBrowseClick(spec.key)}
+                        >
+                          <FolderOpen className="size-3" aria-hidden />
+                          {t('pelago.pipelines.browseFile', 'Browse')}
+                        </Button>
+                      ) : null}
+                    </div>
+                  ) : (
+                    <Input
+                      density="compact"
+                      value={value}
+                      placeholder={t(
+                        'pelago.pipelines.inputValuePlaceholder',
+                        'Enter value for {{key}}...',
+                        { key: spec.key }
+                      )}
+                      onChange={(e) =>
+                        setDrafts((prev) => ({ ...prev, [spec.key]: e.target.value }))
+                      }
+                    />
+                  )}
+                </div>
+              )
+            })}
+          </div>
+        ) : null}
+
+        <DialogFooter>
+          <Button variant="ghost" size="sm" onClick={onClose}>
+            {t('pelago.common.cancel', 'Cancel')}
+          </Button>
+          <Button size="sm" disabled={busy || offline} onClick={() => void handleSubmit()}>
+            <Play className="size-3.5" aria-hidden />
+            {t('pelago.pipelines.runNow', 'Run')}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}

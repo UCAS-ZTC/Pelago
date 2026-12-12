@@ -38,27 +38,39 @@ export function usePelagoPipelineActions({
   const t = useTranslate()
   const [busyPipeId, setBusyPipeId] = useState<string | null>(null)
 
-  const runPipeAction = async (pipeId: string, fn: () => Promise<void>) => {
+  const runPipeAction = async (pipeId: string, fn: () => Promise<boolean>): Promise<boolean> => {
     if (busyPipeId) {
-      return
+      return false
     }
     setBusyPipeId(pipeId)
-    await runWithFinally(fn, () => setBusyPipeId(null))
+    let ok = false
+    await runWithFinally(
+      async () => {
+        ok = await fn()
+      },
+      () => setBusyPipeId(null)
+    )
+    return ok
   }
 
-  const handleRunPipeline = (pipe: PelagoPipelineDefinition) =>
+  const handleRunPipeline = (
+    pipe: PelagoPipelineDefinition,
+    input: Record<string, unknown> = {}
+  ): Promise<boolean> =>
     runPipeAction(pipe.pipelineId, async () => {
       try {
-        const res = await startPelagoPipelineRun({ pipelineId: pipe.pipelineId, input: {} }, target)
+        const res = await startPelagoPipelineRun({ pipelineId: pipe.pipelineId, input }, target)
         toast.success(t('pelago.pipelines.startedRun', 'Started "{{name}}".', { name: pipe.name }))
         onInspectRun(res.run.runId)
         onRefresh()
+        return true
       } catch (err) {
         toast.error(
           err instanceof Error
             ? err.message
             : t('pelago.pipelines.runFailed', 'Failed to start run.')
         )
+        return false
       }
     })
 
@@ -75,10 +87,12 @@ export function usePelagoPipelineActions({
           )
         }
         onRefresh()
+        return true
       } catch (err) {
         toast.error(
           err instanceof Error ? err.message : t('pelago.pipelines.actionFailed', 'Action failed.')
         )
+        return false
       }
     })
 
@@ -115,12 +129,14 @@ export function usePelagoPipelineActions({
           toast.success(t('pelago.pipelines.duplicated', 'Duplicated pipeline.'))
         }
         onRefresh()
+        return true
       } catch (err) {
         toast.error(
           err instanceof Error
             ? err.message
             : t('pelago.pipelines.saveFailed', 'Failed to save pipeline.')
         )
+        return false
       }
     })
 
@@ -139,10 +155,12 @@ export function usePelagoPipelineActions({
           toast.success(t('pelago.pipelines.deleted', 'Deleted "{{name}}".', { name: pipe.name }))
         }
         onRefresh()
+        return true
       } catch (err) {
         toast.error(
           err instanceof Error ? err.message : t('pelago.pipelines.actionFailed', 'Action failed.')
         )
+        return false
       }
     })
 

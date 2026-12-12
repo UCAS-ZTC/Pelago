@@ -17,11 +17,18 @@ export function buildInitialPipelineRun(params: {
 }): { run: PelagoPipelineRun; effectiveDef: PelagoPipelineDefinition } {
   const { def, input, depth, now } = params
   const runInput = input.input ?? {}
-  if (hasForbiddenJsonKey(runInput)) {
-    throw new Error('Pipeline input contains forbidden keys.')
+  if (hasForbiddenJsonKey(runInput) || hasForbiddenJsonKey(def.defaultState)) {
+    throw new Error('Pipeline input or defaultState contains forbidden keys.')
   }
-  if (Buffer.byteLength(JSON.stringify(runInput), 'utf8') > MAX_PIPELINE_RUN_INPUT_BYTES) {
+  const clonedDefaultState = structuredClone(def.defaultState)
+  const effectiveInput: Record<string, unknown> = { ...clonedDefaultState, ...runInput }
+  if (Buffer.byteLength(JSON.stringify(effectiveInput), 'utf8') > MAX_PIPELINE_RUN_INPUT_BYTES) {
     throw new Error(`Pipeline input exceeds ${MAX_PIPELINE_RUN_INPUT_BYTES} byte cap.`)
+  }
+  if (
+    Buffer.byteLength(JSON.stringify(clonedDefaultState), 'utf8') > MAX_PIPELINE_RUN_INPUT_BYTES
+  ) {
+    throw new Error(`Pipeline defaultState exceeds ${MAX_PIPELINE_RUN_INPUT_BYTES} byte cap.`)
   }
 
   const effectiveDef: PelagoPipelineDefinition =
@@ -54,8 +61,8 @@ export function buildInitialPipelineRun(params: {
     dryRunSinks: input.dryRunSinks === true,
     modelOverrides: input.modelOverrides ?? [],
     worktreeId: input.worktreeId ?? null,
-    input: runInput,
-    state: structuredClone(def.defaultState),
+    input: effectiveInput,
+    state: structuredClone(clonedDefaultState),
     cursor: {
       completedNodeIds: [],
       loopIterations: {},

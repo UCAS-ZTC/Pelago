@@ -11,11 +11,11 @@ permissions:
 
 concurrency:
   group: pelago-ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name != 'push' }}
 
 jobs:
   verify:
-    name: Privacy, RPC Catalog, Typecheck & Pelago Tests
+    name: Privacy, Lint, RPC Catalog, Typecheck & Pelago Tests
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
@@ -53,6 +53,32 @@ jobs:
       - name: Verify RPC params catalog
         run: node config/scripts/plugin-authoring/rpc-catalog/generate-rpc-params-catalog.mjs --check
 
+      - name: Pelago static lint & ast-grep gates
+        run: |
+          PELAGO_DIRS=(
+            src/main/pelago-direct
+            src/main/pelago-grounding
+            src/main/pelago-a2a
+            src/main/bots/pelago-pipelines
+            src/main/bots/pelago-artifacts
+            src/main/agent-cli-update
+            src/shared/pelago-a2a
+            src/shared/ztc-bots
+            src/renderer/src/components/pelago-a2a
+            src/renderer/src/components/pelago-evidence
+            src/renderer/src/components/pelago-pipelines
+          )
+          PELAGO_RENDERER_DIRS=(
+            src/renderer/src/components/pelago-a2a
+            src/renderer/src/components/pelago-evidence
+            src/renderer/src/components/pelago-pipelines
+          )
+          pnpm exec oxlint -c .oxlintrc.json "${PELAGO_DIRS[@]}"
+          pnpm exec oxlint --config config/oxlint-js-plugins.json "${PELAGO_DIRS[@]}"
+          pnpm exec oxlint --config config/oxlint-react-doctor.json "${PELAGO_RENDERER_DIRS[@]}"
+          pnpm exec oxlint --config config/oxlint-design-system.json "${PELAGO_RENDERER_DIRS[@]}"
+          pnpm exec ast-grep scan --config config/sgconfig.yml --min-severity warning "${PELAGO_DIRS[@]}"
+
       - name: TypeScript typecheck (Node, CLI & Web)
         run: |
           node config/scripts/typecheck/project-execution/run-typecheck-projects-in-parallel.mjs \
@@ -60,12 +86,19 @@ jobs:
             --project=config/tsconfig.cli.json \
             --project=config/tsconfig.tc.web.json
 
-      - name: Pelago core Vitest suites
+      - name: Pelago core & UI Vitest suites
         run: |
           pnpm exec vitest run --config config/vitest.config.ts \
-            src/main/bots/pelago-pipelines \
-            src/main/pelago-a2a \
+            src/main/pelago-direct \
             src/main/pelago-grounding \
+            src/main/pelago-a2a \
+            src/main/bots/pelago-pipelines \
+            src/main/bots/pelago-artifacts \
             src/main/bots/pelago-org/pelago-governance-gate.test.ts \
-            src/shared/ztc-bots/pelago-company-snapshot-schema.test.ts \
-            src/main/im-bridge
+            src/main/im-bridge \
+            src/main/agent-cli-update \
+            src/shared/ztc-bots \
+            src/shared/crash-reporting \
+            src/cli/bots/pelago-pipelines-v018.test.ts \
+            src/renderer/src/components/pelago-pipelines \
+            src/renderer/src/components/pelago-a2a

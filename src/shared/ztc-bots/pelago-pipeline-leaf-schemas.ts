@@ -13,13 +13,17 @@ export function isSafeNodeId(id: string): boolean {
   )
 }
 
-export function isSafeBoundedRecord(maxChars: number) {
+export function isSafeBoundedRecord(maxBytes: number) {
   return (val: Record<string, unknown>): boolean => {
     if (hasForbiddenJsonKey(val)) {
       return false
     }
     try {
-      return JSON.stringify(val).length <= maxChars
+      const json = JSON.stringify(val)
+      if (json.length > maxBytes) {
+        return false
+      }
+      return new TextEncoder().encode(json).byteLength <= maxBytes
     } catch {
       return false
     }

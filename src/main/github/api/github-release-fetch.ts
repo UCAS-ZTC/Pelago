@@ -5,6 +5,7 @@ import {
   ghRateLimitScopeKey,
   recordGhPrimaryRateLimit
 } from '../../git/command-runner/hosted-cli/gh-rate-limit-breaker'
+import { hasForbiddenJsonKey } from '../../../shared/ztc-bots/pelago-company-snapshot-json-guard'
 import { getMainHttpClient } from '../../network/http-client'
 
 const RETRY_AFTER_MAX_MS = 60 * 60_000
@@ -74,6 +75,45 @@ function envTokenFallback(): GitHubReleaseApiToken | null {
  * Fetch a public GitHub REST JSON endpoint using ambient `gh` auth when available,
  * ETag (`If-None-Match`) for quota-free 304s, and unauthenticated fallback on 401/403.
  */
+const MAX_GITHUB_RELEASE_JSON_BYTES = 256 * 1024
+
+async function readBoundedGitHubText(res: Response): Promise<string> {
+  const reader = res.body?.getReader()
+  if (!reader) {
+    const contentLength = Number(res.headers.get('content-length') ?? '')
+    if (Number.isFinite(contentLength) && contentLength > MAX_GITHUB_RELEASE_JSON_BYTES) {
+      throw new Error('GitHub release payload exceeded byte limit')
+    }
+    const text = await res.text()
+    if (Buffer.byteLength(text, 'utf8') > MAX_GITHUB_RELEASE_JSON_BYTES) {
+      throw new Error('GitHub release payload exceeded byte limit')
+    }
+    return text
+  }
+  const chunks: Uint8Array[] = []
+  let total = 0
+  try {
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) {
+        break
+      }
+      if (!value) {
+        continue
+      }
+      total += value.byteLength
+      if (total > MAX_GITHUB_RELEASE_JSON_BYTES) {
+        await reader.cancel().catch(() => undefined)
+        throw new Error('GitHub release payload exceeded byte limit')
+      }
+      chunks.push(value)
+    }
+  } finally {
+    reader.releaseLock()
+  }
+  return Buffer.concat(chunks, total).toString('utf8')
+}
+
 export async function fetchGitHubPublicApiJson(
   url: string,
   options: { signal?: AbortSignal; errorLabel?: string } = {}
@@ -94,7 +134,7 @@ export async function fetchGitHubPublicApiJson(
     if (cached) {
       headers['If-None-Match'] = cached.etag
     }
-    return fetch(url, { headers, signal: options.signal })
+    return fetch(url, { headers, redirect: 'error', signal: options.signal })
   }
 
   let usedToken = token !== null
@@ -133,8 +173,11 @@ export async function fetchGitHubPublicApiJson(
   if (usedToken && credential?.rateLimitScope === NATIVE_GITHUB_SCOPE) {
     authHooks?.noteCoreSpend()
   }
-  const text = await res.text()
+  const text = await readBoundedGitHubText(res)
   const payload: unknown = JSON.parse(text)
+  if (hasForbiddenJsonKey(payload)) {
+    throw new Error(`${url} returned forbidden JSON keys`)
+  }
   const etag = res.headers.get('etag')?.trim()
   if (etag) {
     releaseJsonByUrl.delete(url)

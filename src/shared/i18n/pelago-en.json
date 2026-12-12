@@ -2563,7 +2563,21 @@
       "importCapabilityConcreteBots": "References host-specific bot target(s): {{ids}}",
       "importShellGateTransitive": "(via subpipeline {{id}})",
       "bpA2aPeerLabel": "Remote A2A Peer",
-      "bpNoA2aPeers": "No enabled A2A peers registered on this host yet. You can create the blueprint now and bind a peer after configuring Cross-Team A2A."
+      "bpNoA2aPeers": "No enabled A2A peers registered on this host yet. You can create the blueprint now and bind a peer after configuring Cross-Team A2A.",
+      "pickFileFailed": "Could not resolve local file path.",
+      "runInputsTitle": "Run \"{{name}}\" with Inputs",
+      "runInputsDesc": "Provide runtime values for {{input.*}} template variables (including local PDF, CSV/TSV, or source files for 0-token grounding).",
+      "inputKindFile": "File path",
+      "inputKindText": "Multiline",
+      "inputKindValue": "Value",
+      "inputValuePlaceholder": "Enter value for {{key}}...",
+      "inputFilePlaceholder": "Select or enter workspace / document file path...",
+      "browseFile": "Browse",
+      "defaultInputsTitle": "Default Runtime Inputs ({{n}})",
+      "addDefaultInput": "Add Default",
+      "detectedInputsHint": "Detected in steps:",
+      "defaultInputsEmpty": "Optional fallback values for {{input.*}} variables when running manually or on a Cron schedule.",
+      "defaultInputValuePlaceholder": "Default value"
     },
     "a2a": {
       "loadFailed": "Failed to load Cross-Team A2A settings.",
@@ -2616,7 +2630,20 @@
       "noInboundActivity": "No inbound A2A requests yet. When a partner team invokes an exposed skill, sandboxed execution logs appear here.",
       "unknownCaller": "External caller",
       "copyPairingSummary": "Copy Pairing Summary",
-      "copyPairingWithToken": "Pairing + Token"
+      "copyPairingWithToken": "Pairing + Token",
+      "invalidPublicBaseUrl": "Public Base URL must be a clean http(s):// origin without credentials, query, or fragment.",
+      "publicBaseUrlLabel": "Public Base URL (optional reverse proxy / Tailscale)",
+      "companyDescLabel": "Organization Description (optional)",
+      "companyDescPlaceholder": "Short description published on Agent Card",
+      "tokenQuotaToggle": "Configure token scope and quotas",
+      "tokenRateLimitLabel": "Max Requests / Hour (1–1000)",
+      "tokenCostLimitLabel": "Max Cost USD / Run ($0.001–$100)",
+      "tokenSkillScopeLabel": "Allowed Exposed Skills",
+      "tokenScopeAll": "All Skills (*)",
+      "tokenScopedSkillsCount": "{{n}} skill(s)",
+      "tokenSkillScopeRequired": "Select at least one exposed skill or choose All Skills (*).",
+      "invalidTokenRateLimit": "Max requests / hour must be an integer between 1 and 1000.",
+      "invalidTokenCostLimit": "Max cost USD / run must be a number between 0.001 and 100."
     }
   },
   "crashReport": {

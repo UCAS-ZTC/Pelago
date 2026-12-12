@@ -300,9 +300,10 @@ export function buildDefaultSettings(args: {
     androidSdkPath: null,
     // Why: indefinite hold — the "Restore" banner is the explicit return action, no wall-clock guess. See docs/mobile-fit-hold.md.
     mobileAutoRestoreFitMs: null,
-    // Local-only QR pairing avoids outbound cloud relay traffic by default; users may opt into cloud compatibility.
+    // Local-only QR pairing & offline defaults avoid outbound cloud/updater traffic until explicitly opted in.
     mobilePairingConnectionMode: 'local-only',
     pelagoCloudCompatEnabled: false,
+    checkAgentCliUpdates: false,
     mobilePairingCustomAddress: null,
     mobilePairingCustomAddresses: [],
     machineName: '',

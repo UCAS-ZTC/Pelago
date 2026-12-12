@@ -1,0 +1,102 @@
+// @vitest-environment happy-dom
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, describe, expect, it } from 'vitest'
+import type { PelagoPipelineDefinition } from '../../../../shared/ztc-bots/pelago-pipeline-contract'
+import { PelagoPipelineBlueprintImportDialog } from './PelagoPipelineBlueprintImportDialog'
+
+afterEach(cleanup)
+
+describe('PelagoPipelineBlueprintImportDialog', () => {
+  it('decodes Unicode-escaped shell gates, detects transitive subpipeline shell gates, and blocks import until opt-in', () => {
+    const existingChildWithShell: PelagoPipelineDefinition = {
+      pipelineId: 'pipe_child_shell',
+      name: 'Child Shell',
+      description: null,
+      version: 1,
+      enabled: true,
+      rootNode: {
+        id: 'child_root',
+        kind: 'sequence',
+        steps: [
+          {
+            id: 'child_gate',
+            kind: 'gate_step',
+            title: 'Transitive Check',
+            gate: { kind: 'shell', command: 'echo hidden-child-cmd' },
+            onFail: 'fail'
+          }
+        ]
+      },
+      defaultState: {},
+      schedule: null,
+      maxTotalCostUsd: 2,
+      maxDurationMs: 300_000,
+      maxConcurrentRuns: 1,
+      cooldownMs: 0,
+      ownerBotId: null,
+      createdAt: 1,
+      updatedAt: 1
+    }
+
+    // Unicode-escaped `"echo hi"` inside JSON to verify decoded preview rendering.
+    const rawBlueprint = `{
+      "schemaVersion": 1,
+      "kind": "pelago-pipeline-blueprint",
+      "exportedAt": "2026-04-01T00:00:00.000Z",
+      "pipeline": {
+        "name": "Audited Blueprint",
+        "rootNode": {
+          "id": "root",
+          "kind": "sequence",
+          "steps": [
+            {
+              "id": "g1",
+              "kind": "gate_step",
+              "title": "Direct Shell",
+              "gate": { "kind": "shell", "command": "\\u0065\\u0063\\u0068\\u006f hi" },
+              "onFail": "fail"
+            },
+            {
+              "id": "sub1",
+              "kind": "subpipeline",
+              "title": "Invoke Child",
+              "pipelineId": "pipe_child_shell"
+            },
+            {
+              "id": "rem1",
+              "kind": "remote_agent_step",
+              "title": "Partner",
+              "peerId": "a2apeer_partner",
+              "promptTemplate": "Audit"
+            }
+          ]
+        }
+      }
+    }`
+
+    render(
+      <PelagoPipelineBlueprintImportDialog
+        open
+        target={{ kind: 'local' }}
+        offline={false}
+        existingPipelines={[existingChildWithShell]}
+        onClose={() => {}}
+        onImported={() => {}}
+      />
+    )
+
+    const textarea = screen.getByPlaceholderText(/pelago-pipeline\.json/i)
+    fireEvent.change(textarea, { target: { value: rawBlueprint } })
+
+    expect(screen.getByText('echo hi')).toBeTruthy()
+    expect(screen.getByText('echo hidden-child-cmd')).toBeTruthy()
+    expect(screen.getByText(/Calls external A2A peer\(s\): a2apeer_partner/)).toBeTruthy()
+
+    const submit = screen.getByRole('button', { name: /import pipeline/i }) as HTMLButtonElement
+    expect(submit.disabled).toBe(true)
+
+    const optIn = screen.getByRole('switch')
+    fireEvent.click(optIn)
+    expect(submit.disabled).toBe(false)
+  })
+})

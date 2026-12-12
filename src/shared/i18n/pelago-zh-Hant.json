@@ -4081,7 +4081,21 @@
       "importCapabilityConcreteBots": "引用了宿主機特定員工 ID：{{ids}}",
       "importShellGateTransitive": "（透過子流水線 {{id}} 間接呼叫）",
       "bpA2aPeerLabel": "遠端 A2A 對端節點",
-      "bpNoA2aPeers": "目前主機尚未註冊已啟用的 A2A 對端。你可以先建立藍圖，待在跨團隊 A2A 中配對後再執行。"
+      "bpNoA2aPeers": "目前主機尚未註冊已啟用的 A2A 對端。你可以先建立藍圖，待在跨團隊 A2A 中配對後再執行。",
+      "pickFileFailed": "無法取得本機檔案路徑。",
+      "runInputsTitle": "設定執行參數並啟動「{{name}}」",
+      "runInputsDesc": "填寫本次執行的 {{input.*}} 範本變數（支援選取本機 PDF、CSV/TSV 或原始碼檔案進行 0-Token 原文溯源）。",
+      "inputKindFile": "檔案路徑",
+      "inputKindText": "多行文字",
+      "inputKindValue": "參數值",
+      "inputValuePlaceholder": "輸入 {{key}} 的值...",
+      "inputFilePlaceholder": "點擊瀏覽或輸入工作區 / 文件路徑...",
+      "browseFile": "瀏覽",
+      "defaultInputsTitle": "預設執行入參 ({{n}})",
+      "addDefaultInput": "新增預設項",
+      "detectedInputsHint": "步驟中偵測到的變數：",
+      "defaultInputsEmpty": "可為手動執行或 Cron 排程觸發預設 {{input.*}} 預設值。",
+      "defaultInputValuePlaceholder": "預設值"
     },
     "a2a": {
       "loadFailed": "載入跨團隊 A2A 設定失敗。",
@@ -4134,7 +4148,20 @@
       "noInboundActivity": "暫無入站 A2A 請求。當外部合作團隊呼叫已發布技能時，沙盒執行紀錄會即時顯示於此。",
       "unknownCaller": "外部呼叫方",
       "copyPairingSummary": "複製配對摘要",
-      "copyPairingWithToken": "複製配對 + 權杖"
+      "copyPairingWithToken": "複製配對 + 權杖",
+      "invalidPublicBaseUrl": "對外根 URL 必須是合法的 http(s):// 來源位址，且不能包含憑證、查詢字串或錨點。",
+      "publicBaseUrlLabel": "對外根 URL（選填，用於反向代理 / Tailscale）",
+      "companyDescLabel": "組織簡介（選填）",
+      "companyDescPlaceholder": "於 Agent Card 上顯示的簡短說明",
+      "tokenQuotaToggle": "設定權杖技能白名單與額度",
+      "tokenRateLimitLabel": "每小時最大請求數 (1–1000)",
+      "tokenCostLimitLabel": "單次執行花費上限 USD ($0.001–$100)",
+      "tokenSkillScopeLabel": "允許呼叫的暴露技能",
+      "tokenScopeAll": "全部技能 (*)",
+      "tokenScopedSkillsCount": "{{n}} 個技能",
+      "tokenSkillScopeRequired": "請至少選擇一個暴露技能，或選擇全部技能 (*)。",
+      "invalidTokenRateLimit": "每小時最大請求數必須是 1 到 1000 之間的整數。",
+      "invalidTokenCostLimit": "單次執行花費上限必須是 0.001 到 100 之間的數字。"
     }
   },
   "crashReport": {
