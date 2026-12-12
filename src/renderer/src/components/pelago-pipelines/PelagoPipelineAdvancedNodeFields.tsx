@@ -1,7 +1,7 @@
-// Field editors for v0.1.8 advanced SOP nodes: Conditional Branch, Subpipeline, and Remote A2A Step.
+// Field editors for Subpipeline & Remote A2A Step nodes with pipeline/peer/skill dropdown pickers + manual fallback.
+import { useState } from 'react'
 import { Globe, Layers } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
   Select,
@@ -13,150 +13,33 @@ import {
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { useTranslate } from '@/i18n/use-translate'
+import type { PelagoA2aPeerConfig } from '../../../../shared/pelago-a2a/pelago-a2a-contract'
 import type {
-  PelagoPipelineBranchNode,
+  PelagoPipelineDefinition,
   PelagoPipelineRemoteAgentStepNode,
   PelagoPipelineSubpipelineNode
 } from '../../../../shared/ztc-bots/pelago-pipeline-contract'
-import type {
-  ZtcEventCondition,
-  ZtcEventPredicateOp
-} from '../../../../shared/ztc-events/ztc-event-types'
-import { ZTC_EVENT_PREDICATE_OPS } from '../../../../shared/ztc-events/ztc-event-types'
 
-function parsePredicateOp(raw: string): ZtcEventPredicateOp {
-  return ZTC_EVENT_PREDICATE_OPS.find((op) => op === raw) ?? '='
+export type PelagoPipelineComposerContext = {
+  availablePipelines?: readonly PelagoPipelineDefinition[]
+  selfPipelineId?: string | null
+  a2aPeers?: readonly PelagoA2aPeerConfig[]
 }
 
-function formatCondValue(val: unknown): string {
-  if (val === undefined || val === null) {
-    return ''
-  }
-  return Array.isArray(val) ? val.map(String).join(', ') : String(val)
-}
-
-function parseScalar(raw: string): string | number | boolean {
-  if (raw === 'true') {
-    return true
-  }
-  if (raw === 'false') {
-    return false
-  }
-  return /^-?\d+(?:\.\d+)?$/.test(raw) ? Number(raw) : raw
-}
-
-export function PelagoPipelineBranchConditionFields({
-  node,
-  onChange
-}: {
-  node: PelagoPipelineBranchNode
-  onChange: (next: PelagoPipelineBranchNode) => void
-}): React.JSX.Element {
-  const t = useTranslate()
-  if (!('path' in node.when)) {
-    const kindLabel =
-      'all' in node.when ? `ALL (${node.when.all.length})` : `ANY (${node.when.any.length})`
-    return (
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/70 bg-muted/20 px-2.5 py-2 text-3xs">
-        <span className="text-muted-foreground">
-          {t('pelago.pipelines.branchCompoundSummary', 'Compound condition preserved: {{kind}}', {
-            kind: kindLabel
-          })}
-        </span>
-        <Button
-          size="xs"
-          variant="ghost"
-          onClick={() => onChange({ ...node, when: { path: 'prev.risk', op: '=', value: 'high' } })}
-        >
-          {t('pelago.pipelines.branchReplaceSingle', 'Replace with single rule')}
-        </Button>
-      </div>
-    )
-  }
-  const cond = node.when
-  const isUnaryOp = cond.op === 'exists' || cond.op === '!exists'
-  const isListOp = cond.op === 'in' || cond.op === 'not_in'
-  return (
-    <div className="grid grid-cols-1 gap-2 rounded-lg border border-border/70 bg-muted/20 p-2 sm:grid-cols-3">
-      <label className="flex flex-col gap-1">
-        <span className="text-3xs text-muted-foreground">
-          {t('pelago.pipelines.branchPathLabel', 'Condition Path (0-Token)')}
-        </span>
-        <Input
-          variant="code"
-          density="compact"
-          value={cond.path}
-          placeholder="prev.risk"
-          onChange={(e) => onChange({ ...node, when: { ...cond, path: e.target.value } })}
-        />
-      </label>
-      <label className="flex flex-col gap-1">
-        <span className="text-3xs text-muted-foreground">
-          {t('pelago.pipelines.branchOpLabel', 'Operator')}
-        </span>
-        <Select
-          value={cond.op}
-          onValueChange={(v) => {
-            const nextOp = parsePredicateOp(v)
-            const nextCond: ZtcEventCondition =
-              nextOp === 'exists' || nextOp === '!exists'
-                ? { path: cond.path, op: nextOp }
-                : { ...cond, op: nextOp }
-            onChange({ ...node, when: nextCond })
-          }}
-        >
-          <SelectTrigger size="sm" density="compact" className="h-7">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {ZTC_EVENT_PREDICATE_OPS.map((op) => (
-              <SelectItem key={op} value={op}>
-                {op}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </label>
-      {isUnaryOp ? null : (
-        <label className="flex flex-col gap-1">
-          <span className="text-3xs text-muted-foreground">
-            {t('pelago.pipelines.branchValueLabel', 'Value')}
-          </span>
-          <Input
-            variant="code"
-            density="compact"
-            value={formatCondValue(cond.value)}
-            placeholder={isListOp ? 'a, b, c' : 'high'}
-            onChange={(e) => {
-              const raw = e.target.value
-              if (isListOp) {
-                const list = raw
-                  .split(',')
-                  .map((s) => s.trim())
-                  .filter(Boolean)
-                  .map(parseScalar)
-                onChange({ ...node, when: { ...cond, value: list } })
-                return
-              }
-              const parsed = raw === '' ? undefined : parseScalar(raw)
-              onChange({ ...node, when: { ...cond, value: parsed } })
-            }}
-          />
-        </label>
-      )}
-    </div>
-  )
-}
+const CUSTOM_SELECT_VALUE = '__custom__'
+const ITEM_PREFIX = 'item:'
 
 export function PelagoPipelineSubpipelineCard({
   node,
   index,
   headerControls,
+  composerContext,
   onChange
 }: {
   node: PelagoPipelineSubpipelineNode
   index: number
   headerControls: React.ReactNode
+  composerContext?: PelagoPipelineComposerContext
   onChange: (next: PelagoPipelineSubpipelineNode) => void
 }): React.JSX.Element {
   return (
@@ -175,7 +58,11 @@ export function PelagoPipelineSubpipelineCard({
         />
         {headerControls}
       </div>
-      <PelagoPipelineSubpipelineFields node={node} onChange={onChange} />
+      <PelagoPipelineSubpipelineFields
+        node={node}
+        composerContext={composerContext}
+        onChange={onChange}
+      />
     </div>
   )
 }
@@ -184,11 +71,13 @@ export function PelagoPipelineRemoteStepCard({
   node,
   index,
   headerControls,
+  composerContext,
   onChange
 }: {
   node: PelagoPipelineRemoteAgentStepNode
   index: number
   headerControls: React.ReactNode
+  composerContext?: PelagoPipelineComposerContext
   onChange: (next: PelagoPipelineRemoteAgentStepNode) => void
 }): React.JSX.Element {
   const t = useTranslate()
@@ -211,33 +100,81 @@ export function PelagoPipelineRemoteStepCard({
         </Badge>
         {headerControls}
       </div>
-      <PelagoPipelineRemoteStepFields node={node} onChange={onChange} />
+      <PelagoPipelineRemoteStepFields
+        node={node}
+        composerContext={composerContext}
+        onChange={onChange}
+      />
     </div>
   )
 }
 
 export function PelagoPipelineSubpipelineFields({
   node,
+  composerContext,
   onChange
 }: {
   node: PelagoPipelineSubpipelineNode
+  composerContext?: PelagoPipelineComposerContext
   onChange: (next: PelagoPipelineSubpipelineNode) => void
 }): React.JSX.Element {
   const t = useTranslate()
+  const [manualMode, setManualMode] = useState(false)
+  const candidates = (composerContext?.availablePipelines ?? []).filter(
+    (p) => !composerContext?.selfPipelineId || p.pipelineId !== composerContext.selfPipelineId
+  )
+  const matchedCandidate = candidates.some((p) => p.pipelineId === node.pipelineId)
+
   return (
     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-      <label className="flex flex-col gap-1">
+      <div className="flex flex-col gap-1">
         <span className="text-3xs text-muted-foreground">
           {t('pelago.pipelines.subpipelineIdLabel', 'Target Pipeline ID')}
         </span>
+        {candidates.length > 0 ? (
+          <Select
+            value={
+              !manualMode && matchedCandidate
+                ? `${ITEM_PREFIX}${node.pipelineId}`
+                : CUSTOM_SELECT_VALUE
+            }
+            onValueChange={(val) => {
+              if (val === CUSTOM_SELECT_VALUE) {
+                setManualMode(true)
+                return
+              }
+              setManualMode(false)
+              onChange({ ...node, pipelineId: val.slice(ITEM_PREFIX.length) })
+            }}
+          >
+            <SelectTrigger size="sm" density="compact" className="h-7">
+              <SelectValue
+                placeholder={t('pelago.pipelines.pickSubpipeline', 'Select existing pipeline...')}
+              />
+            </SelectTrigger>
+            <SelectContent>
+              {candidates.map((p) => (
+                <SelectItem key={p.pipelineId} value={`${ITEM_PREFIX}${p.pipelineId}`}>
+                  {p.name} ({p.pipelineId})
+                </SelectItem>
+              ))}
+              <SelectItem value={CUSTOM_SELECT_VALUE}>
+                {t('pelago.pipelines.manualIdOption', 'Custom ID (manual input)')}
+              </SelectItem>
+            </SelectContent>
+          </Select>
+        ) : null}
         <Input
           variant="code"
           density="compact"
           value={node.pipelineId}
           placeholder="pipe_..."
-          onChange={(e) => onChange({ ...node, pipelineId: e.target.value })}
+          onChange={(e) => {
+            setManualMode(false)
+            onChange({ ...node, pipelineId: e.target.value })
+          }}
         />
-      </label>
+      </div>
       <label className="flex flex-col gap-1">
         <span className="text-3xs text-muted-foreground">
           {t('pelago.pipelines.outputKeyLabel', 'Save Output As State Key (optional)')}
@@ -263,39 +200,135 @@ export function PelagoPipelineSubpipelineFields({
 
 export function PelagoPipelineRemoteStepFields({
   node,
+  composerContext,
   onChange
 }: {
   node: PelagoPipelineRemoteAgentStepNode
+  composerContext?: PelagoPipelineComposerContext
   onChange: (next: PelagoPipelineRemoteAgentStepNode) => void
 }): React.JSX.Element {
   const t = useTranslate()
+  const [manualPeer, setManualPeer] = useState(false)
+  const [manualSkill, setManualSkill] = useState(false)
+  const peers = composerContext?.a2aPeers ?? []
+  const selectedPeer = peers.find((p) => p.peerId === node.peerId) ?? null
+  const seenSkillIds = new Set<string>()
+  const peerSkills = (selectedPeer?.cachedCard?.skills ?? []).filter((skill) => {
+    if (!skill.id || seenSkillIds.has(skill.id)) {
+      return false
+    }
+    seenSkillIds.add(skill.id)
+    return true
+  })
+  const matchedSkill = Boolean(node.skillId && peerSkills.some((s) => s.id === node.skillId))
+
   return (
     <div className="flex flex-col gap-2">
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-        <label className="flex flex-col gap-1">
+        <div className="flex flex-col gap-1">
           <span className="text-3xs text-muted-foreground">
             {t('pelago.pipelines.remotePeerIdLabel', 'Registered A2A Peer ID')}
           </span>
+          {peers.length > 0 ? (
+            <Select
+              value={
+                !manualPeer && selectedPeer
+                  ? `${ITEM_PREFIX}${selectedPeer.peerId}`
+                  : CUSTOM_SELECT_VALUE
+              }
+              onValueChange={(val) => {
+                if (val === CUSTOM_SELECT_VALUE) {
+                  setManualPeer(true)
+                  return
+                }
+                const nextPeerId = val.slice(ITEM_PREFIX.length)
+                setManualPeer(false)
+                setManualSkill(false)
+                const nextPeer = peers.find((p) => p.peerId === nextPeerId)
+                const nextSkills = nextPeer?.cachedCard?.skills ?? []
+                const nextSkillId =
+                  node.skillId && nextSkills.some((s) => s.id === node.skillId)
+                    ? node.skillId
+                    : nextSkills[0]?.id
+                onChange({ ...node, peerId: nextPeerId, skillId: nextSkillId })
+              }}
+            >
+              <SelectTrigger size="sm" density="compact" className="h-7">
+                <SelectValue
+                  placeholder={t('pelago.pipelines.pickA2aPeer', 'Select A2A peer...')}
+                />
+              </SelectTrigger>
+              <SelectContent>
+                {peers.map((peer) => (
+                  <SelectItem key={peer.peerId} value={`${ITEM_PREFIX}${peer.peerId}`}>
+                    {peer.name} ({peer.peerId})
+                  </SelectItem>
+                ))}
+                <SelectItem value={CUSTOM_SELECT_VALUE}>
+                  {t('pelago.pipelines.manualIdOption', 'Custom ID (manual input)')}
+                </SelectItem>
+              </SelectContent>
+            </Select>
+          ) : null}
           <Input
             variant="code"
             density="compact"
             value={node.peerId}
             placeholder="a2apeer_..."
-            onChange={(e) => onChange({ ...node, peerId: e.target.value })}
+            onChange={(e) => {
+              setManualPeer(false)
+              onChange({ ...node, peerId: e.target.value })
+            }}
           />
-        </label>
-        <label className="flex flex-col gap-1">
+        </div>
+        <div className="flex flex-col gap-1">
           <span className="text-3xs text-muted-foreground">
             {t('pelago.pipelines.remoteSkillIdLabel', 'Remote Skill ID (optional)')}
           </span>
+          {peerSkills.length > 0 ? (
+            <Select
+              value={
+                !manualSkill && matchedSkill && node.skillId
+                  ? `${ITEM_PREFIX}${node.skillId}`
+                  : CUSTOM_SELECT_VALUE
+              }
+              onValueChange={(val) => {
+                if (val === CUSTOM_SELECT_VALUE) {
+                  setManualSkill(true)
+                  return
+                }
+                setManualSkill(false)
+                onChange({ ...node, skillId: val.slice(ITEM_PREFIX.length) })
+              }}
+            >
+              <SelectTrigger size="sm" density="compact" className="h-7">
+                <SelectValue
+                  placeholder={t('pelago.pipelines.pickA2aSkill', 'Select peer skill...')}
+                />
+              </SelectTrigger>
+              <SelectContent>
+                {peerSkills.map((skill) => (
+                  <SelectItem key={skill.id} value={`${ITEM_PREFIX}${skill.id}`}>
+                    {skill.name} ({skill.id})
+                  </SelectItem>
+                ))}
+                <SelectItem value={CUSTOM_SELECT_VALUE}>
+                  {t('pelago.pipelines.manualIdOption', 'Custom ID (manual input)')}
+                </SelectItem>
+              </SelectContent>
+            </Select>
+          ) : null}
           <Input
             variant="code"
             density="compact"
             value={node.skillId ?? ''}
             placeholder="skill-audit"
-            onChange={(e) => onChange({ ...node, skillId: e.target.value.trim() || undefined })}
+            onChange={(e) => {
+              setManualSkill(false)
+              onChange({ ...node, skillId: e.target.value.trim() || undefined })
+            }}
           />
-        </label>
+        </div>
       </div>
       <label className="flex flex-col gap-1">
         <span className="text-3xs text-muted-foreground">
@@ -303,7 +336,6 @@ export function PelagoPipelineRemoteStepFields({
         </span>
         <Textarea
           rows={2}
-          className="text-xs"
           value={node.promptTemplate}
           onChange={(e) => onChange({ ...node, promptTemplate: e.target.value })}
         />

@@ -97,6 +97,10 @@ export type PelagoArtifactSource = {
   absolutePath?: string
   worktreeId?: string
   contentSha256: string
+  /** For binary documents (e.g. PDF), SHA-256 of raw file bytes on disk for accurate freshness checks. */
+  rawFileSha256?: string
+  mediaType?: string
+  pageCount?: number
   charLength: number
   /** Bounded scrubbed snapshot so Company Mode, Remote Hosts, and Mobile can highlight without local disk access. */
   snapshotText?: string
@@ -119,6 +123,11 @@ export type PelagoGroundingSpan = {
   lineEnd: number | null
   /** 1-based start column in UTF-16 code units (null when ungrounded). */
   colStart: number | null
+  /** 1-based page number when grounded against a PDF document. */
+  pageNumber?: number | null
+  /** 1-based row number and column header name when grounded against CSV/TSV. */
+  rowNumber?: number | null
+  columnName?: string | null
   /** Verbatim slice from source[charStart..charEnd] (null when ungrounded). */
   matchedText: string | null
   alignmentStatus: PelagoAlignmentStatus

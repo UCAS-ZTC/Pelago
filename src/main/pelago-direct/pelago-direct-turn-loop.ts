@@ -1,6 +1,7 @@
 // Multi-iteration streaming IR agent loop for Pelago Direct (`streamIr` + live text + sandboxed tools).
 import type { AgentJournalTurnScope } from '../../shared/agent-session/journal/agent-session-journal-turn-scope'
 import type { BotAgent } from '../../shared/bot-types'
+import type { PelagoRoutableTier } from '../../shared/ztc-bots/pelago-model-registry-schema'
 import type { PelagoVerifiedArtifact } from '../../shared/ztc-bots/pelago-verified-artifact-contract'
 import type { ModelFabricSelectionRef } from '../../shared/model-fabric/model-fabric-identifiers'
 import type { ReadOnlySessionMode } from '../bots/bot-look-around-policy'
@@ -22,6 +23,7 @@ import {
   type PelagoDirectEventSink
 } from './pelago-direct-stream-iteration'
 import { dispatchDirectToolCall } from './pelago-direct-tool-dispatch'
+import type { PelagoDirectMcpToolMeta } from './pelago-direct-mcp-schema'
 import type {
   PelagoDirectInteractionMode,
   PelagoDirectPermissionMode
@@ -45,6 +47,7 @@ export type PelagoDirectTurnParams = {
   history: readonly ModelFabricIrMessage[]
   userParts: readonly ModelFabricIrPart[]
   permissionMode: PelagoDirectPermissionMode
+  getPermissionMode?: () => PelagoDirectPermissionMode
   interactionMode: PelagoDirectInteractionMode
   readOnlyMode: ReadOnlySessionMode | null
   alwaysAllowed: Set<string>
@@ -55,9 +58,16 @@ export type PelagoDirectTurnParams = {
   signal: AbortSignal
   maxIterations?: number
   vaultSecrets?: readonly string[]
+  allowedTiers?: readonly PelagoRoutableTier[]
   baseEnv?: Readonly<Record<string, string | undefined>>
   checkBudgetHardLocked?: () => Promise<string | null> | string | null
   saveVerifiedArtifact?: (artifact: PelagoVerifiedArtifact) => Promise<PelagoVerifiedArtifact>
+  mcpTools?: readonly PelagoDirectMcpToolMeta[]
+  callMcpTool?: (
+    qualifiedName: string,
+    args: Record<string, unknown>,
+    signal: AbortSignal
+  ) => Promise<{ text: string; isError: boolean }>
 }
 
 export type PelagoDirectTurnResult = {
@@ -90,7 +100,10 @@ export async function runPelagoDirectTurnLoop(
       ? Math.max(1, Math.floor(rawMax))
       : PELAGO_DIRECT_MAX_ITERATIONS
   const secrets = params.vaultSecrets ?? []
-  const tools = toolsForDirectMode(params.readOnlyMode, params.interactionMode)
+  const mcpTools = params.mcpTools ?? []
+  const mcpToolMeta =
+    mcpTools.length > 0 ? new Map(mcpTools.map((meta) => [meta.qualifiedName, meta])) : undefined
+  const tools = toolsForDirectMode(params.readOnlyMode, params.interactionMode, mcpTools)
   const messages: ModelFabricIrMessage[] = [
     ...params.history.map((m) => ({ role: m.role, parts: [...m.parts] })),
     { role: 'user', parts: [...params.userParts] }
@@ -103,46 +116,44 @@ export async function runPelagoDirectTurnLoop(
     cacheCreationTokens: 0
   }
   let executedModel: string | undefined
+  const interrupted = (iterations: number): PelagoDirectTurnResult => ({
+    outcome: 'interrupted',
+    iterations,
+    executedModel,
+    usage: totalUsage
+  })
+  const failed = (iterations: number, errorMessage: string): PelagoDirectTurnResult => ({
+    outcome: 'failed',
+    iterations,
+    executedModel,
+    usage: totalUsage,
+    errorMessage
+  })
 
   for (let iteration = 1; iteration <= maxIterations; iteration += 1) {
     if (params.signal.aborted) {
-      return { outcome: 'interrupted', iterations: iteration - 1, executedModel, usage: totalUsage }
+      return interrupted(iteration - 1)
     }
     let lockReason: string | null = null
     try {
       lockReason = (await params.checkBudgetHardLocked?.()) ?? null
     } catch (error) {
       if (params.signal.aborted) {
-        return {
-          outcome: 'interrupted',
-          iterations: iteration - 1,
-          executedModel,
-          usage: totalUsage
-        }
+        return interrupted(iteration - 1)
       }
-      const msg = scrubDirectToolText(
-        error instanceof Error ? error.message : 'Budget check failed.',
-        secrets
+      return failed(
+        iteration - 1,
+        scrubDirectToolText(
+          error instanceof Error ? error.message : 'Budget check failed.',
+          secrets
+        )
       )
-      return {
-        outcome: 'failed',
-        iterations: iteration - 1,
-        executedModel,
-        usage: totalUsage,
-        errorMessage: msg
-      }
     }
     if (params.signal.aborted) {
-      return { outcome: 'interrupted', iterations: iteration - 1, executedModel, usage: totalUsage }
+      return interrupted(iteration - 1)
     }
     if (lockReason) {
-      return {
-        outcome: 'failed',
-        iterations: iteration - 1,
-        executedModel,
-        usage: totalUsage,
-        errorMessage: lockReason
-      }
+      return failed(iteration - 1, lockReason)
     }
     const ir: ModelFabricIrRequest = {
       model: params.selection.modelId,
@@ -168,19 +179,15 @@ export async function runPelagoDirectTurnLoop(
       )
     } catch (error) {
       if (params.signal.aborted) {
-        return { outcome: 'interrupted', iterations: iteration, executedModel, usage: totalUsage }
+        return interrupted(iteration)
       }
-      const msg = scrubDirectToolText(
-        error instanceof Error ? error.message : 'Model Fabric stream failed.',
-        secrets
+      return failed(
+        iteration,
+        scrubDirectToolText(
+          error instanceof Error ? error.message : 'Model Fabric stream failed.',
+          secrets
+        )
       )
-      return {
-        outcome: 'failed',
-        iterations: iteration,
-        executedModel,
-        usage: totalUsage,
-        errorMessage: msg
-      }
     }
 
     executedModel = `${stream.providerId}/${stream.modelId}`
@@ -199,45 +206,30 @@ export async function runPelagoDirectTurnLoop(
     } catch (error) {
       addDirectIrUsage(totalUsage, stream.getUsage())
       if (params.signal.aborted) {
-        return { outcome: 'interrupted', iterations: iteration, executedModel, usage: totalUsage }
+        return interrupted(iteration)
       }
-      const msg = scrubDirectToolText(
-        error instanceof Error ? error.message : 'Upstream stream interrupted.',
-        secrets
+      return failed(
+        iteration,
+        scrubDirectToolText(
+          error instanceof Error ? error.message : 'Upstream stream interrupted.',
+          secrets
+        )
       )
-      return {
-        outcome: 'failed',
-        iterations: iteration,
-        executedModel,
-        usage: totalUsage,
-        errorMessage: msg
-      }
     }
     addDirectIrUsage(totalUsage, stream.getUsage())
     if (params.signal.aborted) {
-      return { outcome: 'interrupted', iterations: iteration, executedModel, usage: totalUsage }
+      return interrupted(iteration)
     }
     if (iterOut.streamError) {
-      return {
-        outcome: 'failed',
-        iterations: iteration,
-        executedModel,
-        usage: totalUsage,
-        errorMessage: scrubDirectToolText(iterOut.streamError, secrets)
-      }
+      return failed(iteration, scrubDirectToolText(iterOut.streamError, secrets))
     }
     if (iterOut.stopReason === 'incomplete' || iterOut.stopReason === 'content_filter') {
-      const msg =
+      return failed(
+        iteration,
         iterOut.stopReason === 'content_filter'
           ? 'Upstream response stopped by content filter.'
           : 'Upstream stream ended prematurely (incomplete response).'
-      return {
-        outcome: 'failed',
-        iterations: iteration,
-        executedModel,
-        usage: totalUsage,
-        errorMessage: msg
-      }
+      )
     }
     if (params.fence !== undefined) {
       rememberSessionExecutedModel(params.sessionId, params.fence, iterOut.modelLabel)
@@ -263,7 +255,7 @@ export async function runPelagoDirectTurnLoop(
     const resultParts: ModelFabricIrPart[] = []
     for (const call of iterOut.toolCalls) {
       if (params.signal.aborted) {
-        return { outcome: 'interrupted', iterations: iteration, executedModel, usage: totalUsage }
+        return interrupted(iteration)
       }
       const dispatched = await dispatchDirectToolCall(call, {
         sessionId: params.sessionId,
@@ -273,7 +265,9 @@ export async function runPelagoDirectTurnLoop(
         spawnToken: params.spawnToken,
         launchDirectory: params.launchDirectory,
         turnScope: params.turnScope,
-        permissionMode: params.permissionMode,
+        permissionMode: params.getPermissionMode
+          ? params.getPermissionMode()
+          : params.permissionMode,
         interactionMode: params.interactionMode,
         readOnlyMode: params.readOnlyMode,
         alwaysAllowed: params.alwaysAllowed,
@@ -281,6 +275,7 @@ export async function runPelagoDirectTurnLoop(
         sink: params.sink,
         signal: params.signal,
         secrets,
+        allowedTiers: params.allowedTiers,
         baseEnv: params.baseEnv,
         modelFabricService:
           params.modelFabricService.completeIrText && params.modelFabricService.store
@@ -291,10 +286,12 @@ export async function runPelagoDirectTurnLoop(
               }
             : undefined,
         checkBudgetHardLocked: params.checkBudgetHardLocked,
-        saveVerifiedArtifact: params.saveVerifiedArtifact
+        saveVerifiedArtifact: params.saveVerifiedArtifact,
+        mcpToolMeta,
+        callMcpTool: params.callMcpTool
       })
       if (dispatched.kind === 'interrupted') {
-        return { outcome: 'interrupted', iterations: iteration, executedModel, usage: totalUsage }
+        return interrupted(iteration)
       }
       resultParts.push(dispatched.part)
     }

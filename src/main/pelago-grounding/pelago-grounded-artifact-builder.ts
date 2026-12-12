@@ -13,7 +13,6 @@ import {
   type PelagoClaimInput,
   type PelagoGroundingPolicy,
   type PelagoGroundingSpan,
-  type PelagoSpanAttributeValue,
   type PelagoVerifiedArtifact
 } from '../../shared/ztc-bots/pelago-verified-artifact-contract'
 import { scrubDirectToolText } from '../pelago-direct/pelago-direct-output-sanitizer'
@@ -23,6 +22,18 @@ import {
   resolveAndDeduplicateSpans
 } from './pelago-extraction-resolver'
 
+import {
+  scrubRecordDeep,
+  scrubSourcePreservingLineNumbers,
+  scrubSpanAttributes
+} from './pelago-grounding-scrub'
+import {
+  annotateSpansWithDocumentLocations,
+  type DocumentPageLineRange
+} from './pelago-tabular-source-parser'
+
+export { annotateSpansWithDocumentLocations } from './pelago-tabular-source-parser'
+
 export type GroundingSourceInput = {
   kind: PelagoArtifactSourceKind
   label: string
@@ -30,6 +41,10 @@ export type GroundingSourceInput = {
   workspacePath?: string
   absolutePath?: string
   worktreeId?: string
+  mediaType?: string
+  pageCount?: number
+  rawFileSha256?: string
+  pageLineRanges?: readonly DocumentPageLineRange[]
 }
 
 export type GroundingMetaInput = {
@@ -57,73 +72,6 @@ export function sha256Text(text: string): string {
   return createHash('sha256').update(text, 'utf8').digest('hex')
 }
 
-/** Scrubs secrets line-by-line (plus multi-line PEM blocks preserving newline counts) so lineStart/lineEnd match disk files. */
-function scrubSourcePreservingLineNumbers(text: string, vaultSecrets: readonly string[]): string {
-  const pemPreserved = text.replace(
-    /-----BEGIN [A-Z0-9 ]+PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]+PRIVATE KEY-----/g,
-    (match) => {
-      const nlCount = (match.match(/\n/g) ?? []).length
-      return `[REDACTED_PRIVATE_KEY]${'\n'.repeat(nlCount)}`
-    }
-  )
-  return pemPreserved
-    .split('\n')
-    .map((line) => scrubDirectToolText(line, vaultSecrets))
-    .join('\n')
-}
-
-function scrubRecordDeep(
-  rec: Record<string, unknown>,
-  vaultSecrets: readonly string[],
-  depth = 0
-): Record<string, unknown> {
-  const out: Record<string, unknown> = {}
-  if (depth > 6) {
-    return out
-  }
-  let count = 0
-  for (const [k, v] of Object.entries(rec)) {
-    if (count >= 100) {
-      break
-    }
-    out[scrubDirectToolText(k, vaultSecrets)] = scrubUnknownDeep(v, vaultSecrets, depth + 1)
-    count += 1
-  }
-  return out
-}
-
-function scrubUnknownDeep(value: unknown, vaultSecrets: readonly string[], depth = 0): unknown {
-  if (depth > 6 || value === null || value === undefined) {
-    return value
-  }
-  if (typeof value === 'string') {
-    return scrubDirectToolText(value, vaultSecrets)
-  }
-  if (typeof value !== 'object') {
-    return value
-  }
-  if (Array.isArray(value)) {
-    return value.slice(0, 200).map((item) => scrubUnknownDeep(item, vaultSecrets, depth + 1))
-  }
-  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: verified non-null non-array object.
-  return scrubRecordDeep(value as Record<string, unknown>, vaultSecrets, depth)
-}
-
-function scrubSpanAttributes(
-  attrs: Record<string, PelagoSpanAttributeValue> | undefined,
-  vaultSecrets: readonly string[]
-): Record<string, PelagoSpanAttributeValue> | undefined {
-  if (!attrs) {
-    return undefined
-  }
-  const out: Record<string, PelagoSpanAttributeValue> = {}
-  for (const [k, v] of Object.entries(attrs)) {
-    const cleanKey = scrubDirectToolText(k, vaultSecrets)
-    out[cleanKey] = typeof v === 'string' ? scrubDirectToolText(v, vaultSecrets) : v
-  }
-  return out
-}
-
 export function buildSanitizedSource(
   input: GroundingSourceInput,
   vaultSecrets: readonly string[]
@@ -139,6 +87,9 @@ export function buildSanitizedSource(
     ...(input.workspacePath ? { workspacePath: input.workspacePath } : {}),
     ...(input.absolutePath ? { absolutePath: input.absolutePath } : {}),
     ...(input.worktreeId ? { worktreeId: input.worktreeId } : {}),
+    ...(input.mediaType ? { mediaType: input.mediaType } : {}),
+    ...(input.pageCount !== undefined ? { pageCount: input.pageCount } : {}),
+    ...(input.rawFileSha256 ? { rawFileSha256: input.rawFileSha256 } : {}),
     contentSha256: sha256Text(input.text),
     charLength: scrubbedText.length,
     snapshotText
@@ -218,6 +169,9 @@ export function buildVerifiedArtifactRecord(args: {
         charEnd: span.charEnd,
         lineStart: span.lineStart,
         lineEnd: span.lineEnd,
+        ...(span.pageNumber != null ? { pageNumber: span.pageNumber } : {}),
+        ...(span.rowNumber != null ? { rowNumber: span.rowNumber } : {}),
+        ...(span.columnName ? { columnName: span.columnName } : {}),
         ...(span.attributes ? { attributes: span.attributes } : {})
       }))
     }
@@ -270,7 +224,12 @@ export function verifyClaimsDeterministically(
     fullSourceText: scrubbedText,
     claims: request.claims
   })
-  const resolved = scrubGroundingSpans(resolveAndDeduplicateSpans(rawSpans), vaultSecrets)
+  const resolved = annotateSpansWithDocumentLocations(
+    scrubGroundingSpans(resolveAndDeduplicateSpans(rawSpans), vaultSecrets),
+    source,
+    scrubbedText,
+    request.source.pageLineRanges
+  )
   return buildVerifiedArtifactRecord({
     meta: request,
     source,

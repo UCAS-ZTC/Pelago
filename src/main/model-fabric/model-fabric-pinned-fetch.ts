@@ -10,7 +10,7 @@ import { assertUpstreamUrlAllowed } from './model-fabric-address-guard'
 
 export type UpstreamFetchInput = {
   url: string
-  method: 'GET' | 'POST' | 'PATCH'
+  method: 'GET' | 'POST' | 'PATCH' | 'DELETE'
   headers: Record<string, string>
   body?: Uint8Array
   signal?: AbortSignal

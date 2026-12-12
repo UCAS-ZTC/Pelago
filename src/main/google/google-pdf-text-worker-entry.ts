@@ -12,9 +12,15 @@ if (!parentPort) {
 const port = parentPort
 
 port.on('message', (request: PdfTextWorkerRequest) => {
-  void pdfText(request.data).then(
-    ({ text, pages }) => {
-      const response: PdfTextWorkerResponse = { id: request.id, ok: true, text, pages }
+  void pdfText(request.data, request.options).then(
+    ({ text, pages, pageLineRanges }) => {
+      const response: PdfTextWorkerResponse = {
+        id: request.id,
+        ok: true,
+        text,
+        pages,
+        pageLineRanges
+      }
       port.postMessage(response)
     },
     (error: unknown) => {

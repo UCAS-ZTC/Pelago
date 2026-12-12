@@ -1,5 +1,5 @@
 // Right-side Sheet Visual Step Spine Composer for creating and editing Pelago SOP Pipelines (0 graph library).
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import {
   ArrowDown,
   GitBranch,
@@ -18,6 +18,7 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/
 import { useTranslate } from '@/i18n/use-translate'
 import { runWithFinally } from '@/lib/run-with-finally'
 import type { Bot } from '../../../../shared/bot-types'
+import type { PelagoA2aPeerConfig } from '../../../../shared/pelago-a2a/pelago-a2a-contract'
 import { validatePipelineAstStructure } from '../../../../shared/ztc-bots/pelago-pipeline-ast-checks'
 import { validatePipelineCron } from '../../../../shared/ztc-bots/pelago-pipeline-cron'
 import type {
@@ -53,6 +54,8 @@ export function PelagoPipelineComposerSheet({
   open,
   editing,
   bots,
+  availablePipelines,
+  a2aPeers,
   target,
   offline,
   onClose,
@@ -61,6 +64,8 @@ export function PelagoPipelineComposerSheet({
   open: boolean
   editing: PelagoPipelineDefinition | null
   bots: readonly Bot[]
+  availablePipelines?: readonly PelagoPipelineDefinition[]
+  a2aPeers?: readonly PelagoA2aPeerConfig[]
   target: PelagoPipelinesRpcTarget
   offline: boolean
   onClose: () => void
@@ -82,6 +87,14 @@ export function PelagoPipelineComposerSheet({
     buildInitialRoot(editing)
   )
   const [saving, setSaving] = useState(false)
+  const composerContext = useMemo(
+    () => ({
+      availablePipelines,
+      selfPipelineId: editing?.pipelineId ?? null,
+      a2aPeers
+    }),
+    [availablePipelines, editing?.pipelineId, a2aPeers]
+  )
 
   const addTopLevelNode = (kind: ComposerTopLevelNodeKind) => {
     const nextNode = createComposerTopLevelNode(kind, rootNode.steps.length + 1, t)
@@ -122,7 +135,7 @@ export function PelagoPipelineComposerSheet({
       }
       validatedCost = parsedCost
     }
-    const astError = validatePipelineAstStructure(rootNode)
+    const astError = validatePipelineAstStructure(rootNode, undefined, editing?.pipelineId)
     if (astError) {
       toast.error(astError)
       return
@@ -258,6 +271,7 @@ export function PelagoPipelineComposerSheet({
                   index={idx}
                   total={rootNode.steps.length}
                   bots={bots}
+                  composerContext={composerContext}
                   onChange={(updated) =>
                     setRootNode((prev) => ({
                       ...prev,

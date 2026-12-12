@@ -5,7 +5,10 @@ import { agentJournalItemKey } from '../../shared/agent-session/journal/agent-se
 import type { AgentSessionRecord } from '../../shared/agent-session/lifecycle/agent-session-record'
 import type { AgentSessionPromptResponse } from '../../shared/agent-session/requests/prompts/agent-session-question-answer'
 import type { Bot } from '../../shared/bot-types'
-import type { PelagoModelBudget } from '../../shared/ztc-bots/pelago-model-registry-schema'
+import type {
+  PelagoModelBudget,
+  PelagoRoutableTier
+} from '../../shared/ztc-bots/pelago-model-registry-schema'
 import type { PelagoVerifiedArtifact } from '../../shared/ztc-bots/pelago-verified-artifact-contract'
 import type { ReadOnlySessionMode } from '../bots/bot-look-around-policy'
 import { getHostModelFabricService } from '../model-fabric/model-fabric-runtime-service'
@@ -19,6 +22,7 @@ import type {
 import { AgentSessionPromptUnavailableError } from '../native-chat/agent-session-wire/providers/structured-agent-session-adapter-errors'
 import type { StructuredAgentSessionProviderOpenResult } from '../native-chat/agent-session-wire/startup/structured-agent-session-provider-open-contract'
 import { buildDirectJournalIdentity } from './pelago-direct-journal-input'
+import { PelagoDirectMcpBridge } from './pelago-direct-mcp-bridge'
 import {
   formatPelagoDirectModelOptionId,
   listPelagoDirectModelOptions,
@@ -46,7 +50,9 @@ export type PelagoDirectSessionDeps = {
   reads: () => Pick<AgentSessionJournalReads, 'contextFloor' | 'visitItems' | 'cursor'>
   readRecord: () => AgentSessionRecord | null
   readBot: () => Bot | null
+  readActsForOwner?: () => boolean
   resolveBotBudget?: (bot: Bot) => Promise<PelagoModelBudget | undefined>
+  resolveBotAllowedTiers?: (bot: Bot) => Promise<readonly PelagoRoutableTier[]>
   saveVerifiedArtifact?: (artifact: PelagoVerifiedArtifact) => Promise<PelagoVerifiedArtifact>
   readOnlyMode: ReadOnlySessionMode | null
   standingInstructions: string | null
@@ -60,6 +66,7 @@ export class PelagoDirectSession {
   readonly alwaysAllowed = new Set<string>()
   readonly selected = new Map<string, string>()
   readonly heldSends = new Set<string>()
+  readonly mcpBridge = new PelagoDirectMcpBridge()
   private userPickedModel = false
   permissionChoice: AgentChatPermissionChoice
   activeTurn: ActiveDirectTurn | null = null
@@ -185,17 +192,11 @@ export class PelagoDirectSession {
 
       const controller = new AbortController()
       const done = executePelagoDirectSessionTurn({
-        sessionId: this.deps.sessionId,
-        fence: this.deps.fence,
-        spawnToken: this.deps.spawnToken,
-        launchDirectory: this.deps.launchDirectory,
-        sink: this.deps.sink,
-        reads: this.deps.reads,
+        ...this.deps,
         prompts: this.prompts,
         alwaysAllowed: this.alwaysAllowed,
-        readOnlyMode: this.deps.readOnlyMode,
-        standingInstructions: this.deps.standingInstructions,
         permissionChoice: this.permissionChoice,
+        getPermissionChoice: () => this.permissionChoice,
         turnId,
         turnIdentity,
         turnScope,
@@ -209,8 +210,7 @@ export class PelagoDirectSession {
         skipIds: new Set([userItemId]),
         bot,
         worktreeId: this.deps.readRecord()?.location.workspaceId ?? null,
-        resolveBotBudget: this.deps.resolveBotBudget,
-        saveVerifiedArtifact: this.deps.saveVerifiedArtifact,
+        mcpBridge: this.mcpBridge,
         isEnded: () => this.endedEmitted,
         controller,
         onDone: () => {
@@ -292,6 +292,7 @@ export class PelagoDirectSession {
     this.prompts.cancelAll()
     this.activeTurn?.controller.abort('session-closed')
     await this.awaitTurnEnd(2_000)
+    await this.mcpBridge.close()
     getHostModelFabricService().revokeSessionByFence(this.deps.sessionId, this.deps.fence)
     if (!this.endedEmitted) {
       this.endedEmitted = true

@@ -5,6 +5,7 @@ import type { BotToolServer } from '../../shared/bot-tools'
 import {
   ALL_MCP_SERVER_WORKSPACES,
   isMcpServerOnInWorkspace,
+  MCP_SERVER_AGENTS,
   MCP_SERVER_AGENT_PATTERN,
   McpServerWorkspacesSchema,
   normalizeMcpAgentId,
@@ -49,6 +50,12 @@ function isOnForLaunch(
 ): boolean {
   const settings = mcpServerSettingsOf(extras)
   const normalized = normalizeMcpAgentId(agent)
+  if (
+    agent === 'pelago-direct' &&
+    MCP_SERVER_AGENTS.every((known) => settings.agentsOff.includes(known))
+  ) {
+    return false
+  }
   return (
     !settings.agentsOff.includes(normalized) &&
     !settings.agentsOff.includes(agent) &&

@@ -1,4 +1,5 @@
 import type { Bot } from '../../../../shared/bot-types'
+import type { PelagoRoutableTier } from '../../../../shared/ztc-bots/pelago-model-registry-schema'
 import type { PelagoVerifiedArtifact } from '../../../../shared/ztc-bots/pelago-verified-artifact-contract'
 import type { ReadOnlySessionMode } from '../../../bots/bot-look-around-policy'
 import type { SessionMcpTools } from '../../../mcp-servers/session-mcp-tools'
@@ -98,6 +99,10 @@ export type StructuredAgentSessionRuntimeDeps = StructuredAgentSessionTransportO
   resolveSessionBot?: (record: AgentSessionRecord) => Bot | null
   /** Resolves the merged Company -> Department -> Bot spend budget for a bot. */
   resolveEffectiveBotBudget?: (bot: Bot) => Promise<NonNullable<Bot['modelPolicy']>['budget']>
+  /** Resolves the merged Company -> Department -> Bot allowed model tiers (enforced by `extract_grounded`). */
+  resolveEffectiveBotAllowedTiers?: (bot: Bot) => Promise<readonly PelagoRoutableTier[]>
+  /** Returns false when a bot session acts for an external teammate or untrusted connector origin. */
+  readSessionActsForOwner?: (sessionId: string) => boolean
   /** Persists a source-grounded VerifiedArtifact produced by Pelago Direct tools. */
   saveVerifiedArtifact?: (artifact: PelagoVerifiedArtifact) => Promise<PelagoVerifiedArtifact>
   /** See `StructuredAgentLaunchSources.resolveToolServers`. */

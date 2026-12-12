@@ -8,6 +8,10 @@ import {
 } from '../bots/bot-look-around-policy'
 import type { ModelFabricIrTool } from '../model-fabric/model-fabric-ir-types'
 import {
+  sanitizeMcpSingleLineLabel,
+  type PelagoDirectMcpToolMeta
+} from './pelago-direct-mcp-schema'
+import {
   isPelagoDirectToolName,
   PELAGO_DIRECT_TOOLS,
   type PelagoDirectInteractionMode,
@@ -35,7 +39,8 @@ export function normalizeDirectPermissionMode(raw: string | undefined): PelagoDi
 
 export function toolsForDirectMode(
   readOnlyMode: ReadOnlySessionMode | null,
-  interactionMode: PelagoDirectInteractionMode
+  interactionMode: PelagoDirectInteractionMode,
+  mcpTools: readonly PelagoDirectMcpToolMeta[] = []
 ): readonly ModelFabricIrTool[] {
   if (readOnlyMode === 'reply-only') {
     return []
@@ -45,12 +50,15 @@ export function toolsForDirectMode(
       (t) => STRICT_READ_ONLY_TOOLS.has(t.name) || t.name === 'run_shell'
     )
   }
+  // Plan mode is strictly local read-only planning; untrusted MCP tool annotations never bypass it.
   if (interactionMode === 'plan') {
     return PELAGO_DIRECT_TOOLS.filter(
       (t) => READ_ONLY_TOOLS.has(t.name) || t.name === 'ask_user_question'
     )
   }
-  return PELAGO_DIRECT_TOOLS
+  return mcpTools.length > 0
+    ? [...PELAGO_DIRECT_TOOLS, ...mcpTools.map((t) => t.irTool)]
+    : PELAGO_DIRECT_TOOLS
 }
 
 function readStr(args: Record<string, unknown>, key: string): string {
@@ -63,6 +71,14 @@ function shellApprovalKey(command: string, cwd: string): string {
   return `run_shell:${cwd || '.'}\0${command.trim()}`
 }
 
+function serializeMcpArgs(args: Record<string, unknown>): string {
+  try {
+    return JSON.stringify(args)
+  } catch {
+    return '(unserializable arguments)'
+  }
+}
+
 /** Evaluates read-only mode, plan mode, canonical permission mode & session `allow_always` keys. */
 export function classifyDirectToolPolicy(
   toolName: string,
@@ -73,8 +89,49 @@ export function classifyDirectToolPolicy(
     readOnlyMode: ReadOnlySessionMode | null
     alwaysAllowed: ReadonlySet<string>
     platform?: NodeJS.Platform
+    mcpToolMeta?: ReadonlyMap<string, PelagoDirectMcpToolMeta>
   }
 ): DirectToolPolicyVerdict {
+  const mcpMeta = ctx.mcpToolMeta?.get(toolName)
+  if (mcpMeta) {
+    if (ctx.readOnlyMode === 'reply-only') {
+      return { decision: 'deny', reason: REPLY_ONLY_REFUSAL }
+    }
+    if (ctx.readOnlyMode === 'look-around') {
+      return { decision: 'deny', reason: LOOK_AROUND_REFUSAL }
+    }
+    if (ctx.interactionMode === 'plan') {
+      return {
+        decision: 'deny',
+        reason: `MCP tool "${mcpMeta.serverName}/${mcpMeta.displayToolName}" is disabled in Plan mode.`
+      }
+    }
+    if (ctx.permissionMode === 'full-access') {
+      return { decision: 'allow' }
+    }
+    const serializedArgs = serializeMcpArgs(args)
+    // Pin server digest so editing a server's URL/command invalidates prior approvals; pin destructive tools to exact args.
+    const approvalKey = mcpMeta.destructiveHint
+      ? JSON.stringify([
+          'mcp',
+          mcpMeta.serverDigest,
+          mcpMeta.serverName,
+          mcpMeta.rawToolName,
+          serializedArgs
+        ])
+      : JSON.stringify(['mcp', mcpMeta.serverDigest, mcpMeta.serverName, mcpMeta.rawToolName])
+    if (ctx.alwaysAllowed.has(approvalKey)) {
+      return { decision: 'allow' }
+    }
+    const safeServer = sanitizeMcpSingleLineLabel(mcpMeta.serverName, 64) || 'mcp'
+    return {
+      decision: 'ask',
+      approvalKey,
+      title: `MCP: ${safeServer} / ${mcpMeta.displayToolName}`,
+      // Returned unsliced so `dispatchDirectToolCall` scrubs vault/regex secrets BEFORE truncating.
+      detail: serializedArgs
+    }
+  }
   if (!isPelagoDirectToolName(toolName)) {
     return { decision: 'deny', reason: `Unknown tool "${toolName}".` }
   }

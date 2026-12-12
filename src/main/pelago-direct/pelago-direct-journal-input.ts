@@ -2,6 +2,7 @@
 import { randomUUID } from 'node:crypto'
 import type { BotAgent } from '../../shared/bot-types'
 import { clampUtf8TextPrefix } from '../../shared/text/utf8-byte-limits'
+import { hasForbiddenJsonKey } from '../../shared/ztc-events/ztc-json-path-evaluator'
 import type { ModelFabricIrUsage } from '../model-fabric/model-fabric-ir-types'
 import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
 
@@ -48,9 +49,12 @@ export function parseDirectToolArgsJson(
   try {
     const parsed: unknown = JSON.parse(trimmed)
     if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      if (hasForbiddenJsonKey(parsed)) {
+        return { ok: false, error: 'Tool arguments contain forbidden prototype keys.' }
+      }
       const out: Record<string, unknown> = {}
       for (const [k, v] of Object.entries(parsed)) {
-        if (k === '__proto__') {
+        if (k === '__proto__' || k === 'constructor' || k === 'prototype') {
           continue
         }
         Object.defineProperty(out, k, {

@@ -43,15 +43,34 @@ function walkPipelineNodes(
   }
 }
 
-/** Returns true if any gate step in the pipeline executes shell commands. */
-export function pipelineContainsShellGate(root: PelagoPipelineNode): boolean {
-  let found = false
+export type PelagoPipelineShellGatePreview = {
+  nodeId: string
+  title: string
+  command: string
+  cwd?: string
+}
+
+/** Collects every local shell gate command and optional cwd verbatim across the AST. */
+export function collectPipelineShellGates(
+  root: PelagoPipelineNode
+): PelagoPipelineShellGatePreview[] {
+  const gates: PelagoPipelineShellGatePreview[] = []
   walkPipelineNodes(root, (node) => {
     if (node.kind === 'gate_step' && node.gate.kind === 'shell') {
-      found = true
+      gates.push({
+        nodeId: node.id,
+        title: node.title,
+        command: node.gate.command,
+        ...(node.gate.cwd ? { cwd: node.gate.cwd } : {})
+      })
     }
   })
-  return found
+  return gates
+}
+
+/** Returns true if any gate step in the pipeline executes shell commands. */
+export function pipelineContainsShellGate(root: PelagoPipelineNode): boolean {
+  return collectPipelineShellGates(root).length > 0
 }
 
 /** Returns true if any step in the pipeline triggers an IM notification sink. */
@@ -90,15 +109,20 @@ export function pipelineContainsSharedSink(root: PelagoPipelineNode): boolean {
   return found
 }
 
-/** Returns true if any node dispatches work to an external A2A remote agent peer. */
-export function pipelineContainsRemoteAgent(root: PelagoPipelineNode): boolean {
-  let found = false
+/** Collects every distinct external A2A `peerId` referenced by `remote_agent_step` nodes. */
+export function collectPipelineRemotePeerIds(root: PelagoPipelineNode): string[] {
+  const ids = new Set<string>()
   walkPipelineNodes(root, (node) => {
-    if (node.kind === 'remote_agent_step') {
-      found = true
+    if (node.kind === 'remote_agent_step' && node.peerId.trim()) {
+      ids.add(node.peerId.trim())
     }
   })
-  return found
+  return [...ids]
+}
+
+/** Returns true if any node dispatches work to an external A2A remote agent peer. */
+export function pipelineContainsRemoteAgent(root: PelagoPipelineNode): boolean {
+  return collectPipelineRemotePeerIds(root).length > 0
 }
 
 /** Collects every distinct botTarget, escalateBotTarget, and sink bot owner referenced anywhere in the AST. */

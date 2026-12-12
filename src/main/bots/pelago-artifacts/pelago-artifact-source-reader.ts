@@ -4,7 +4,7 @@ import { PELAGO_ARTIFACT_MAX_SOURCE_BYTES } from '../../../shared/ztc-bots/pelag
 import { parseWorkspaceKey } from '../../../shared/workspace/identity/workspace-scope'
 import { ZTC_SHARED_FOLDER_NAME } from '../../../shared/ztc-bots/ztc-shared-bot-contract'
 import { assertWindowsUsableEntryName } from '../../filesystem/windows-entry-name'
-import { readDirectRegularTextFile } from '../../pelago-direct/pelago-direct-file-io'
+import { readGroundedDocumentFile } from '../../pelago-grounding/pelago-document-source-parser'
 import type { GroundingSourceInput } from '../../pelago-grounding/pelago-grounded-artifact-builder'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import {
@@ -14,10 +14,10 @@ import {
 import { botHomeFolder, botsRootFolder } from '../bot-home'
 
 const CONTROL_CHAR_RE = /\p{Cc}/u
-const UNC_OR_DEVICE_RE = /^(?:\\\\|\/\/)/
+const UNC_OR_DEVICE_RE = /^[\\/]{2}/
 const WIN_DRIVE_RELATIVE_RE = /^[A-Za-z]:(?![\\/])/
 
-function assertSafeSourceFilePath(rawPath: string): void {
+export function assertSafeSourceFilePath(rawPath: string): void {
   if (!rawPath || rawPath.trim().length === 0) {
     throw new Error('File path must be non-empty.')
   }
@@ -231,12 +231,25 @@ export async function resolveArtifactSourceInput(args: {
       'Agent file reads are confined to the active workspace, bot home, or shared brain.'
     )
   }
+  if (isAgentCaller) {
+    const otherBotDirs = (runtime.bots?.list?.() ?? [])
+      .filter((b) => b.id !== callerBotId && b.folder)
+      .map((b) => botHomeFolder({ folder: b.folder }, botsRootFolder()))
+    const otherRealDirs = await Promise.all(
+      otherBotDirs.map((dir) =>
+        realpathAcrossWslDriveMount(windowsFsPath(dir)).then(resolve, () => null)
+      )
+    )
+    if (otherRealDirs.some((dir) => dir !== null && isInsideRoot(dir, realCandidate))) {
+      throw new Error('Agents cannot read files inside another bot home directory.')
+    }
+  }
 
   const workspacePath = matchedRoot
     ? relative(matchedRoot, realCandidate).replace(/\\/g, '/')
     : undefined
   const displayLabel = sourceLabel?.trim() || workspacePath || basename(realCandidate)
-  const content = await readDirectRegularTextFile(
+  const parsedDoc = await readGroundedDocumentFile(
     realCandidate,
     displayLabel,
     PELAGO_ARTIFACT_MAX_SOURCE_BYTES
@@ -245,7 +258,11 @@ export async function resolveArtifactSourceInput(args: {
   return {
     kind: 'file',
     label: displayLabel,
-    text: content,
+    text: parsedDoc.text,
+    ...(parsedDoc.mediaType ? { mediaType: parsedDoc.mediaType } : {}),
+    ...(parsedDoc.pageCount !== undefined ? { pageCount: parsedDoc.pageCount } : {}),
+    ...(parsedDoc.rawFileSha256 ? { rawFileSha256: parsedDoc.rawFileSha256 } : {}),
+    ...(parsedDoc.pageLineRanges ? { pageLineRanges: parsedDoc.pageLineRanges } : {}),
     ...(workspacePath ? { workspacePath } : {}),
     absolutePath: realCandidate,
     ...(worktreeId ? { worktreeId } : {})

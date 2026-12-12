@@ -1,6 +1,7 @@
-// Host wrapper for Pelago Verified Artifacts: off-main-thread DB worker access, async freshness check & change notices.
+// Host wrapper for Pelago Verified Artifacts: off-main-thread DB worker access, symlink-safe freshness check & notices.
 import { constants as fsConstants } from 'node:fs'
-import { access, open } from 'node:fs/promises'
+import { access, lstat, open, realpath } from 'node:fs/promises'
+import { resolve } from 'node:path'
 import type { BotChangeScope } from '../../../shared/bots/bot-change-scope'
 import {
   PELAGO_ARTIFACT_MAX_SOURCE_BYTES,
@@ -8,16 +9,26 @@ import {
   type PelagoVerifiedArtifact,
   type PelagoVerifiedArtifactSummary
 } from '../../../shared/ztc-bots/pelago-verified-artifact-contract'
-import { readLocalFileBounded } from '../../filesystem/local-file-io/local-regular-file-read'
+import {
+  FileTooLargeError,
+  readLocalFileBounded
+} from '../../filesystem/local-file-io/local-regular-file-read'
 import { getProfileUserDataPath } from '../../orca-profiles/profile-storage-paths'
+import {
+  PELAGO_ARTIFACT_MAX_PDF_BYTES,
+  sha256Buffer
+} from '../../pelago-grounding/pelago-document-source-constants'
 import { sha256Text } from '../../pelago-grounding/pelago-grounded-artifact-builder'
 import { windowsFsPath } from '../../wsl/filesystem/wsl-unc-drive-fs-path'
 import type { BotsDbWorkerClient } from '../db-worker/bots-db-worker-client'
+import { assertSafeSourceFilePath } from './pelago-artifact-source-reader'
 import { pelagoArtifactsStoreFile, type PelagoArtifactsRemote } from './pelago-artifacts-ops'
 import type {
   PelagoArtifactsListFilter,
   PelagoMemoryProvenanceLinkInput
 } from './pelago-artifacts-store'
+
+const MAX_FRESHNESS_SOURCES = 8
 
 export type PelagoArtifactSourceFreshness = {
   sourceIndex: number
@@ -33,6 +44,23 @@ function buildFreshnessOpenFlags(): number {
     flags |= fsConstants.O_NOFOLLOW
   }
   return flags
+}
+
+function normalizeComparePath(p: string): string {
+  const norm = resolve(p)
+  return process.platform === 'win32' ? norm.toLowerCase() : norm
+}
+
+function classifyFreshnessError(err: unknown): 'stale' | 'missing' | 'unchecked' {
+  if (err instanceof FileTooLargeError || err instanceof TypeError) {
+    return 'stale'
+  }
+  const code =
+    err && typeof err === 'object' && 'code' in err && typeof err.code === 'string' ? err.code : ''
+  if (code === 'ENOENT' || code === 'ENOTDIR') {
+    return 'missing'
+  }
+  return 'unchecked'
 }
 
 export class PelagoArtifactsHost {
@@ -72,39 +100,75 @@ export class PelagoArtifactsHost {
     return this.store().get(artifactId, includeSnapshot)
   }
 
-  /** Async fd-safe (`O_NOFOLLOW | O_NONBLOCK`) source SHA-256 freshness check against local disk. */
+  /** Sequential, symlink-safe & BOM-consistent source SHA-256 freshness check against local disk. */
   async checkSourceFreshness(
     artifact: PelagoVerifiedArtifact
   ): Promise<PelagoArtifactSourceFreshness[]> {
-    return Promise.all(
-      artifact.sources.map(async (source, sourceIndex): Promise<PelagoArtifactSourceFreshness> => {
-        if (source.kind !== 'file' || !source.absolutePath) {
-          return { sourceIndex, status: 'unchecked' }
+    const results: PelagoArtifactSourceFreshness[] = []
+    const decoder = new TextDecoder('utf-8', { fatal: true })
+
+    for (let sourceIndex = 0; sourceIndex < artifact.sources.length; sourceIndex += 1) {
+      const source = artifact.sources[sourceIndex]!
+      if (sourceIndex >= MAX_FRESHNESS_SOURCES || source.kind !== 'file' || !source.absolutePath) {
+        results.push({ sourceIndex, status: 'unchecked' })
+        continue
+      }
+      if (source.mediaType === 'application/pdf' && !source.rawFileSha256) {
+        results.push({ sourceIndex, status: 'unchecked' })
+        continue
+      }
+      try {
+        assertSafeSourceFilePath(source.absolutePath)
+      } catch {
+        results.push({ sourceIndex, status: 'unchecked' })
+        continue
+      }
+
+      const fsPath = windowsFsPath(source.absolutePath)
+      let handle: Awaited<ReturnType<typeof open>> | null = null
+      try {
+        const preStat = await lstat(fsPath, { bigint: true })
+        if (preStat.isSymbolicLink() || !preStat.isFile()) {
+          results.push({ sourceIndex, status: 'unchecked' })
+          continue
         }
-        let handle: Awaited<ReturnType<typeof open>> | null = null
-        try {
-          handle = await open(windowsFsPath(source.absolutePath), buildFreshnessOpenFlags())
-          const stats = await handle.stat()
-          if (!stats.isFile()) {
-            return { sourceIndex, status: 'missing' }
-          }
-          if (stats.size > PELAGO_ARTIFACT_MAX_SOURCE_BYTES) {
-            return { sourceIndex, status: 'stale' }
-          }
-          const buf = await readLocalFileBounded(
-            handle,
-            PELAGO_ARTIFACT_MAX_SOURCE_BYTES,
-            stats.size
-          )
-          const currentHash = sha256Text(buf.toString('utf8'))
-          return { sourceIndex, status: currentHash === source.contentSha256 ? 'fresh' : 'stale' }
-        } catch {
-          return { sourceIndex, status: 'missing' }
-        } finally {
-          await handle?.close().catch(() => undefined)
+        // Reject swapped intermediate directory symlinks/junctions (canonical path must match stored realpath).
+        const currentReal = await realpath(fsPath)
+        if (normalizeComparePath(currentReal) !== normalizeComparePath(fsPath)) {
+          results.push({ sourceIndex, status: 'unchecked' })
+          continue
         }
-      })
-    )
+
+        handle = await open(fsPath, buildFreshnessOpenFlags())
+        const stats = await handle.stat({ bigint: true })
+        if (!stats.isFile() || stats.dev !== preStat.dev || stats.ino !== preStat.ino) {
+          results.push({ sourceIndex, status: 'unchecked' })
+          continue
+        }
+
+        const isRawBinary = Boolean(source.rawFileSha256)
+        const maxBytes = isRawBinary
+          ? PELAGO_ARTIFACT_MAX_PDF_BYTES
+          : PELAGO_ARTIFACT_MAX_SOURCE_BYTES
+        const sizeNum = Number(stats.size)
+        if (sizeNum > maxBytes) {
+          results.push({ sourceIndex, status: 'stale' })
+          continue
+        }
+
+        const buf = await readLocalFileBounded(handle, maxBytes, sizeNum)
+        const currentHash = source.rawFileSha256
+          ? sha256Buffer(buf)
+          : sha256Text(decoder.decode(buf))
+        const expectedHash = source.rawFileSha256 ?? source.contentSha256
+        results.push({ sourceIndex, status: currentHash === expectedHash ? 'fresh' : 'stale' })
+      } catch (err) {
+        results.push({ sourceIndex, status: classifyFreshnessError(err) })
+      } finally {
+        await handle?.close().catch(() => undefined)
+      }
+    }
+    return results
   }
 
   getManySummaries(artifactIds: readonly string[]): Promise<PelagoVerifiedArtifactSummary[]> {

@@ -19,6 +19,7 @@ import {
   resolveSandboxedReadPath,
   resolveSandboxedWritePath
 } from './pelago-direct-path-sandbox'
+import type { PelagoRoutableTier } from '../../shared/ztc-bots/pelago-model-registry-schema'
 import type { PelagoVerifiedArtifact } from '../../shared/ztc-bots/pelago-verified-artifact-contract'
 import type { ModelFabricRuntimeService } from '../model-fabric/model-fabric-runtime-service'
 import { execDirectExtractGrounded } from './pelago-direct-extract-tool'
@@ -43,6 +44,7 @@ export type DirectToolRunContext = {
   signal?: AbortSignal
   baseEnv?: Readonly<Record<string, string | undefined>>
   vaultSecrets?: readonly string[]
+  allowedTiers?: readonly PelagoRoutableTier[]
   modelFabricService?: Pick<ModelFabricRuntimeService, 'streamIr' | 'completeIrText' | 'store'>
   checkBudgetHardLocked?: () => Promise<string | null> | string | null
   saveVerifiedArtifact?: (artifact: PelagoVerifiedArtifact) => Promise<PelagoVerifiedArtifact>
@@ -222,24 +224,19 @@ export async function executeDirectSandboxedTool(
   args: Record<string, unknown>,
   ctx: DirectToolRunContext
 ): Promise<DirectToolExecutionOutput> {
-  const secrets = ctx.vaultSecrets
-  const scrubOut = (out: DirectToolExecutionOutput): DirectToolExecutionOutput => {
-    if (!secrets || secrets.length === 0) {
-      return out
-    }
-    return {
-      ...out,
-      text: scrubDirectToolText(out.text, secrets),
-      ...(out.diff
-        ? {
-            diff: {
-              path: scrubDirectToolText(out.diff.path, secrets),
-              patch: scrubDirectToolText(out.diff.patch, secrets)
-            }
+  const secrets = ctx.vaultSecrets ?? []
+  const scrubOut = (out: DirectToolExecutionOutput): DirectToolExecutionOutput => ({
+    ...out,
+    text: scrubDirectToolText(out.text, secrets),
+    ...(out.diff
+      ? {
+          diff: {
+            path: scrubDirectToolText(out.diff.path, secrets),
+            patch: scrubDirectToolText(out.diff.patch, secrets)
           }
-        : {})
-    }
-  }
+        }
+      : {})
+  })
   try {
     if (ctx.signal?.aborted) {
       return { text: `Aborted (${name}).`, isError: true }

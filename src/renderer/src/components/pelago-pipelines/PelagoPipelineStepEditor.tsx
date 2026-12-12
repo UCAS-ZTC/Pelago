@@ -24,7 +24,8 @@ import type { Bot } from '../../../../shared/bot-types'
 import type { PelagoPipelineNode } from '../../../../shared/ztc-bots/pelago-pipeline-contract'
 import {
   PelagoPipelineRemoteStepCard,
-  PelagoPipelineSubpipelineCard
+  PelagoPipelineSubpipelineCard,
+  type PelagoPipelineComposerContext
 } from './PelagoPipelineAdvancedNodeFields'
 import { PelagoPipelineAgentStepFields } from './PelagoPipelineAgentStepFields'
 import { PelagoPipelineBranchCard } from './PelagoPipelineBranchCard'
@@ -43,6 +44,7 @@ export function PelagoPipelineStepEditor({
   index,
   total,
   bots,
+  composerContext,
   insideLoop = false,
   canRemove,
   onChange,
@@ -53,6 +55,7 @@ export function PelagoPipelineStepEditor({
   index: number
   total: number
   bots: readonly Bot[]
+  composerContext?: PelagoPipelineComposerContext
   insideLoop?: boolean
   canRemove?: boolean
   onChange: (next: PelagoPipelineNode) => void
@@ -149,6 +152,7 @@ export function PelagoPipelineStepEditor({
               index={bIdx}
               total={node.branches.length}
               bots={bots}
+              composerContext={composerContext}
               insideLoop={insideLoop}
               onChange={(updated) =>
                 onChange({
@@ -245,6 +249,7 @@ export function PelagoPipelineStepEditor({
               index={cIdx}
               total={node.body.length}
               bots={bots}
+              composerContext={composerContext}
               insideLoop
               onChange={(updated) =>
                 onChange({
@@ -316,6 +321,7 @@ export function PelagoPipelineStepEditor({
             index={cIdx}
             total={childTotal}
             bots={bots}
+            composerContext={composerContext}
             insideLoop={insideLoop}
             {...cb}
           />
@@ -329,6 +335,7 @@ export function PelagoPipelineStepEditor({
         node={node}
         index={index}
         headerControls={headerControls}
+        composerContext={composerContext}
         onChange={onChange}
       />
     )
@@ -339,6 +346,7 @@ export function PelagoPipelineStepEditor({
         node={node}
         index={index}
         headerControls={headerControls}
+        composerContext={composerContext}
         onChange={onChange}
       />
     )
@@ -354,6 +362,7 @@ export function PelagoPipelineStepEditor({
             index={sIdx}
             total={node.steps.length}
             bots={bots}
+            composerContext={composerContext}
             insideLoop={insideLoop}
             onChange={(updated) =>
               onChange({ ...node, steps: node.steps.map((it, i) => (i === sIdx ? updated : it)) })

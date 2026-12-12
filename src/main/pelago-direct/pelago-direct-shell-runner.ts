@@ -16,7 +16,7 @@ export const DIRECT_SHELL_MAX_TIMEOUT_MS = 300_000
 const DIRECT_SHELL_MAX_CAPTURE_BYTES = 512 * 1024
 
 /** Sensitive key/token env names scrubbed unconditionally from Pelago Direct child shells. */
-const BLOCKED_SECRET_ENV_NAMES = new Set([
+export const BLOCKED_SECRET_ENV_NAMES = new Set([
   'ANTHROPIC_API_KEY',
   'ANTHROPIC_AUTH_TOKEN',
   'ANTHROPIC_CUSTOM_HEADERS',
@@ -70,7 +70,7 @@ const BLOCKED_SECRET_ENV_PREFIXES = [
 
 let cachedShellProgram: string | null = null
 
-function isBlockedSecretEnvName(key: string): boolean {
+export function isBlockedSecretEnvName(key: string): boolean {
   const upper = key.toUpperCase()
   return (
     BLOCKED_SECRET_ENV_NAMES.has(upper) ||
@@ -78,7 +78,7 @@ function isBlockedSecretEnvName(key: string): boolean {
   )
 }
 
-function matchesActiveSecret(
+export function matchesActiveSecret(
   val: string,
   shortSecrets: readonly string[],
   longSecrets: readonly string[]
@@ -90,7 +90,7 @@ function matchesActiveSecret(
   return longSecrets.some((sec) => val.includes(sec))
 }
 
-function dedupeWin32EnvKeys(
+export function dedupeWin32EnvKeys(
   env: Record<string, string>,
   extraDeleteUpper: ReadonlySet<string>
 ): Record<string, string> {

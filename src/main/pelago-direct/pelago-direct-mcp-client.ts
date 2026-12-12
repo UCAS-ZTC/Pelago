@@ -1,0 +1,229 @@
+// Lazy per-server MCP SDK client connector with bounded timeouts, pagination, and clean teardown.
+import type { Client } from '@modelcontextprotocol/sdk/client/index.js'
+import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js'
+import type { BotToolServer } from '../../shared/bot-tools'
+import {
+  formatMcpCallToolResult,
+  PELAGO_DIRECT_MAX_MCP_TOOLS_PER_SERVER
+} from './pelago-direct-mcp-schema'
+import {
+  createDirectMcpTransport,
+  terminateDirectMcpStdioChild
+} from './pelago-direct-mcp-transport'
+import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
+
+const CONNECT_TIMEOUT_MS = 15_000
+const CALL_TIMEOUT_MS = 60_000
+const LIST_TOOLS_MAX_PAGES = 4
+
+export type RawMcpListedTool = {
+  name: string
+  description?: string
+  inputSchema?: unknown
+  annotations?: { readOnlyHint?: boolean; destructiveHint?: boolean }
+}
+
+export type PelagoDirectMcpServerHandle = {
+  readonly serverId: string | null
+  readonly serverName: string
+  readonly digest: string
+  readonly tools: readonly RawMcpListedTool[]
+  readonly extraSecrets: readonly string[]
+  isAlive: () => boolean
+  callTool: (
+    rawToolName: string,
+    args: Record<string, unknown>,
+    signal?: AbortSignal
+  ) => Promise<{ text: string; isError: boolean }>
+  close: () => Promise<void>
+}
+
+export type PelagoDirectMcpConnectContext = {
+  server: BotToolServer
+  serverId?: string | null
+  digest: string
+  hostFolder: string
+  sharedProcessId?: string
+  relayOwner?: string
+  botFolder?: string
+  hostRevocationGeneration?: number
+  verifyBeforeGrant?: () => void
+  vaultSecrets?: readonly string[]
+  signal?: AbortSignal
+  createTransport?: (server: BotToolServer) => Promise<Transport>
+}
+
+function buildCombinedSignal(
+  timeoutMs: number,
+  parent?: AbortSignal
+): { signal: AbortSignal; cleanup: () => void } {
+  const controller = new AbortController()
+  const onParentAbort = (): void => controller.abort(parent?.reason ?? new Error('Aborted'))
+  if (parent) {
+    if (parent.aborted) {
+      controller.abort(parent.reason ?? new Error('Aborted'))
+    } else {
+      parent.addEventListener('abort', onParentAbort, { once: true })
+    }
+  }
+  const timer = setTimeout(() => {
+    controller.abort(new Error(`MCP operation timed out after ${timeoutMs}ms.`))
+  }, timeoutMs)
+  timer.unref()
+  return {
+    signal: controller.signal,
+    cleanup: () => {
+      clearTimeout(timer)
+      parent?.removeEventListener('abort', onParentAbort)
+    }
+  }
+}
+
+async function listServerToolsBounded(
+  client: Client,
+  signal: AbortSignal
+): Promise<RawMcpListedTool[]> {
+  const collected: RawMcpListedTool[] = []
+  let cursor: string | undefined
+  for (let page = 0; page < LIST_TOOLS_MAX_PAGES; page += 1) {
+    const res = await client.listTools(cursor ? { cursor } : undefined, {
+      signal,
+      timeout: CONNECT_TIMEOUT_MS
+    })
+    for (const tool of res.tools) {
+      if (collected.length >= PELAGO_DIRECT_MAX_MCP_TOOLS_PER_SERVER) {
+        return collected
+      }
+      collected.push({
+        name: tool.name,
+        description: tool.description,
+        inputSchema: tool.inputSchema,
+        annotations: tool.annotations
+          ? {
+              readOnlyHint: tool.annotations.readOnlyHint,
+              destructiveHint: tool.annotations.destructiveHint
+            }
+          : undefined
+      })
+    }
+    if (!res.nextCursor) {
+      break
+    }
+    cursor = res.nextCursor
+  }
+  return collected
+}
+
+/** Connects one Host MCP server, fetches its bounded tool catalog, and returns a disposable handle. */
+export async function connectPelagoDirectMcpServer(
+  ctx: PelagoDirectMcpConnectContext
+): Promise<PelagoDirectMcpServerHandle> {
+  if (ctx.signal?.aborted) {
+    throw new Error('Aborted before connecting MCP server.')
+  }
+  const { Client } = await import('@modelcontextprotocol/sdk/client/index.js')
+  let alive = true
+  const { transport, child, relayToken } = await createDirectMcpTransport({
+    ...ctx,
+    onProcessError: () => {
+      alive = false
+    }
+  })
+  const extraSecrets = [
+    ...(relayToken ? [relayToken] : []),
+    ...(!('url' in ctx.server)
+      ? Object.values(ctx.server.env ?? {}).filter((v) => v.length >= 6)
+      : [])
+  ]
+  const allSecrets = [...(ctx.vaultSecrets ?? []), ...extraSecrets]
+  const client = new Client({ name: 'pelago-direct', version: '1.0.0' }, { capabilities: {} })
+  let closePromise: Promise<void> | null = null
+  const close = (): Promise<void> => {
+    if (closePromise) {
+      return closePromise
+    }
+    alive = false
+    closePromise = (async () => {
+      try {
+        const sessionTransport = transport as { terminateSession?: () => Promise<void> }
+        await sessionTransport.terminateSession?.()
+      } catch {
+        // Ignore session termination failures on already-closed transports.
+      }
+      try {
+        await client.close()
+      } catch {
+        // Ignore close error on broken transport.
+      }
+      try {
+        await transport.close()
+      } catch {
+        // Ignore secondary transport close error.
+      }
+      if (child) {
+        await terminateDirectMcpStdioChild(child)
+      }
+    })()
+    return closePromise
+  }
+  transport.onclose = () => {
+    alive = false
+  }
+  // Do NOT flip `alive = false` on non-fatal out-of-band Streamable HTTP errors (e.g. GET SSE 400/501).
+  transport.onerror = (error) => {
+    const safeMsg = scrubDirectToolText(error.message, allSecrets).slice(0, 300)
+    console.warn(`[pelago-direct-mcp] transport warning (${ctx.server.name}): ${safeMsg}`)
+  }
+  if (child) {
+    child.once('exit', () => {
+      alive = false
+    })
+  }
+
+  const connectGuard = buildCombinedSignal(CONNECT_TIMEOUT_MS, ctx.signal)
+  try {
+    await client.connect(transport, { signal: connectGuard.signal, timeout: CONNECT_TIMEOUT_MS })
+    const tools = await listServerToolsBounded(client, connectGuard.signal)
+    return {
+      serverId: ctx.serverId ?? null,
+      serverName: ctx.server.name,
+      digest: ctx.digest,
+      tools,
+      extraSecrets,
+      isAlive: () => alive && closePromise === null,
+      callTool: async (rawToolName, args, signal) => {
+        if (!alive || closePromise !== null) {
+          return { text: `MCP server "${ctx.server.name}" is disconnected.`, isError: true }
+        }
+        const callGuard = buildCombinedSignal(CALL_TIMEOUT_MS, signal)
+        try {
+          const result = await client.callTool({ name: rawToolName, arguments: args }, undefined, {
+            signal: callGuard.signal,
+            timeout: CALL_TIMEOUT_MS
+          })
+          return formatMcpCallToolResult(result)
+        } catch (error) {
+          if (signal?.aborted) {
+            throw error
+          }
+          const msg = scrubDirectToolText(
+            error instanceof Error ? error.message : String(error),
+            allSecrets
+          )
+          return {
+            text: `MCP tool "${ctx.server.name}/${rawToolName}" failed: ${msg}`,
+            isError: true
+          }
+        } finally {
+          callGuard.cleanup()
+        }
+      },
+      close
+    }
+  } catch (error) {
+    await close()
+    throw error
+  } finally {
+    connectGuard.cleanup()
+  }
+}

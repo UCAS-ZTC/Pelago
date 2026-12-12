@@ -11,7 +11,7 @@ import {
   extractGroundedWithModelFabric,
   verifyClaimsDeterministically
 } from '../pelago-grounding/pelago-grounded-extractor'
-import { readDirectRegularTextFile } from './pelago-direct-file-io'
+import { readGroundedDocumentFile } from '../pelago-grounding/pelago-document-source-parser'
 import { resolveSandboxedReadPath } from './pelago-direct-path-sandbox'
 import type { DirectToolExecutionOutput, DirectToolRunContext } from './pelago-direct-tool-runner'
 
@@ -41,6 +41,8 @@ function readStringField(obj: Record<string, unknown>, keys: readonly string[]):
   return ''
 }
 
+const FORBIDDEN_ATTR_KEYS = new Set(['__proto__', 'constructor', 'prototype'])
+
 function parseAttributesArg(raw: unknown): Record<string, PelagoSpanAttributeValue> | undefined {
   if (!isPlainObj(raw)) {
     return undefined
@@ -49,17 +51,24 @@ function parseAttributesArg(raw: unknown): Record<string, PelagoSpanAttributeVal
   let count = 0
   for (const [k, v] of Object.entries(raw)) {
     const key = k.trim().slice(0, 64)
-    if (!key) {
+    if (!key || FORBIDDEN_ATTR_KEYS.has(key)) {
       continue
     }
+    let val: PelagoSpanAttributeValue | undefined
     if (typeof v === 'string') {
-      out[key] = v.slice(0, 1_000)
-      count += 1
+      val = v.slice(0, 1_000)
     } else if (typeof v === 'number' && Number.isFinite(v)) {
-      out[key] = v
-      count += 1
+      val = v
     } else if (typeof v === 'boolean' || v === null) {
-      out[key] = v
+      val = v
+    }
+    if (val !== undefined) {
+      Object.defineProperty(out, key, {
+        value: val,
+        enumerable: true,
+        writable: true,
+        configurable: true
+      })
       count += 1
     }
     if (count >= 20) {
@@ -119,6 +128,9 @@ function formatDirectExtractResult(artifact: PelagoVerifiedArtifact): string {
       charEnd: span.charEnd,
       lineStart: span.lineStart,
       lineEnd: span.lineEnd,
+      ...(span.pageNumber != null ? { pageNumber: span.pageNumber } : {}),
+      ...(span.rowNumber != null ? { rowNumber: span.rowNumber } : {}),
+      ...(span.columnName ? { columnName: span.columnName } : {}),
       ...(span.attributes ? { attributes: span.attributes } : {})
     }))
   }
@@ -142,7 +154,7 @@ export async function execDirectExtractGrounded(
       isError: true
     }
   }
-  if (rawFilePath.trim() && rawText) {
+  if (rawFilePath && rawText) {
     return {
       text: 'extract_grounded accepts either "file_path" or "text", not both.',
       isError: true
@@ -157,10 +169,23 @@ export async function execDirectExtractGrounded(
       : 'inline-text'
   let workspacePath: string | undefined
   let absolutePath: string | undefined
+  let mediaType: string | undefined
+  let pageCount: number | undefined
+  let rawFileSha256: string | undefined
+  let pageLineRanges: Awaited<ReturnType<typeof readGroundedDocumentFile>>['pageLineRanges']
 
   if (rawFilePath) {
     const resolved = await resolveSandboxedReadPath(ctx.launchDirectory, rawFilePath)
-    sourceText = await readDirectRegularTextFile(resolved.targetPath, resolved.displayPath)
+    const parsedDoc = await readGroundedDocumentFile(
+      resolved.targetPath,
+      resolved.displayPath,
+      PELAGO_ARTIFACT_MAX_SOURCE_BYTES
+    )
+    sourceText = parsedDoc.text
+    mediaType = parsedDoc.mediaType
+    pageCount = parsedDoc.pageCount
+    rawFileSha256 = parsedDoc.rawFileSha256
+    pageLineRanges = parsedDoc.pageLineRanges
     sourceKind = 'file'
     workspacePath = resolved.displayPath
     absolutePath = resolved.targetPath
@@ -182,7 +207,8 @@ export async function execDirectExtractGrounded(
     typeof args.title === 'string' && args.title.trim() ? args.title.trim() : sourceLabel
   const groundingPolicy = args.strict_grounding === true ? 'strict' : 'annotate'
   const claims = parseClaimsArg(args.claims)
-  const instructions = typeof args.instructions === 'string' ? args.instructions.trim() : ''
+  const instructions =
+    typeof args.instructions === 'string' ? args.instructions.trim().slice(0, 4_000) : ''
 
   let artifact: PelagoVerifiedArtifact
   if (claims) {
@@ -198,6 +224,10 @@ export async function execDirectExtractGrounded(
         kind: sourceKind,
         label: sourceLabel,
         text: sourceText,
+        ...(mediaType ? { mediaType } : {}),
+        ...(pageCount !== undefined ? { pageCount } : {}),
+        ...(rawFileSha256 ? { rawFileSha256 } : {}),
+        ...(pageLineRanges ? { pageLineRanges } : {}),
         ...(workspacePath ? { workspacePath } : {}),
         ...(absolutePath ? { absolutePath } : {}),
         ...(ctx.worktreeId ? { worktreeId: ctx.worktreeId } : {})
@@ -231,6 +261,10 @@ export async function execDirectExtractGrounded(
         kind: sourceKind,
         label: sourceLabel,
         text: sourceText,
+        ...(mediaType ? { mediaType } : {}),
+        ...(pageCount !== undefined ? { pageCount } : {}),
+        ...(rawFileSha256 ? { rawFileSha256 } : {}),
+        ...(pageLineRanges ? { pageLineRanges } : {}),
         ...(workspacePath ? { workspacePath } : {}),
         ...(absolutePath ? { absolutePath } : {}),
         ...(ctx.worktreeId ? { worktreeId: ctx.worktreeId } : {})
@@ -239,6 +273,7 @@ export async function execDirectExtractGrounded(
       classes: parseClassesArg(args.classes),
       passes,
       modelSpec: typeof args.model_spec === 'string' ? args.model_spec.trim() : undefined,
+      ...(ctx.allowedTiers ? { allowedTiers: ctx.allowedTiers } : {}),
       // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: DirectToolRunContext supplies the live ModelFabricRuntimeService subset (`completeIrText` + `store`) required by extractGroundedWithModelFabric.
       modelFabricService: svc as ModelFabricRuntimeService,
       checkBudgetHardLocked: ctx.checkBudgetHardLocked,

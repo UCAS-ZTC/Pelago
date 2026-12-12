@@ -9,7 +9,7 @@ import type {
   PelagoPipelineBranchNode,
   PelagoPipelineNode
 } from '../../../../shared/ztc-bots/pelago-pipeline-contract'
-import { PelagoPipelineBranchConditionFields } from './PelagoPipelineAdvancedNodeFields'
+import { PelagoPipelineBranchConditionFields } from './PelagoPipelineBranchConditionFields'
 
 function reorder<T>(items: readonly T[], idx: number, delta: -1 | 1): T[] {
   const targetIdx = idx + delta

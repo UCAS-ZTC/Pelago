@@ -1,5 +1,7 @@
+import { actsForOwner } from '../../shared/bots/bot-acts-for'
 import { botGroupSessionMembershipCurrent } from '../bots/bot-group-session-access'
 import type { OrcaRuntimeService } from './orca-runtime'
+import { chatPaneKey } from '../external-conversations/external-conversation-chat'
 import { sessionRepliesInSlack } from '../external-conversations/external-conversation-links'
 import { createBotLookupIndex } from '../../shared/bots/bot-lookup-index'
 import { botLinkedSkillsFolder } from '../bots/bot-skill-projects'
@@ -65,7 +67,21 @@ export abstract class OrcaRuntimeWithBotSessionHost extends OrcaRuntimeWithBots 
           (this as unknown as OrcaRuntimeService).pelagoOrg.listDepartments(),
         saveVerifiedArtifact: (artifact) =>
           // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: concrete runtime subclass owns pelagoArtifacts.
-          (this as unknown as OrcaRuntimeService).pelagoArtifacts.save(artifact)
+          (this as unknown as OrcaRuntimeService).pelagoArtifacts.save(artifact),
+        readSessionActsForOwner: (sessionId) => {
+          // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: concrete runtime subclass owns orchestrationDb & seam.
+          const rt = this as unknown as OrcaRuntimeService
+          try {
+            const recorded = rt.getOrchestrationDb().getBotConversationActsFor(sessionId)?.actsFor
+            if (recorded) {
+              return actsForOwner(recorded)
+            }
+            const external = rt.getExternalConversationSeam()?.replyTarget(chatPaneKey(sessionId))
+            return !external
+          } catch {
+            return false
+          }
+        }
       }),
       assertQueuedMessageAllowed: (sessionId: string, messageId: string) =>
         this.assertStructuredQueuedMessageAllowed(sessionId, messageId),

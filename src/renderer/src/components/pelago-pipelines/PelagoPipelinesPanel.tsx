@@ -1,4 +1,4 @@
-// Main SOP Pipelines workspace under Automations hub: responsive single-mount trajectory, 4 Blueprints, Library & Composer.
+// Main SOP Pipelines workspace under Automations hub: responsive single-mount trajectory, Blueprints, Import/Export & Composer.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   ChevronDown,
@@ -6,16 +6,15 @@ import {
   Plus,
   RefreshCw,
   Sparkles,
+  Upload,
   WifiOff,
   Workflow
 } from 'lucide-react'
-import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
-import { runWithFinally } from '@/lib/run-with-finally'
 import { usePelagoCompanyDeskMounted } from '@/pelago-shell/pelago-topbar-context'
 import type { Bot } from '../../../../shared/bot-types'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
@@ -24,25 +23,30 @@ import type {
   PelagoPipelineRun
 } from '../../../../shared/ztc-bots/pelago-pipeline-contract'
 import type { ZtcEvidenceRef } from '../../../../shared/ztc-bots/pelago-verified-artifact-contract'
+import { usePelagoA2aSnapshot } from '../pelago-a2a/pelago-a2a-client'
 import { PelagoEvidenceDrawer } from '../pelago-evidence/PelagoEvidenceDrawer'
+import { PelagoPipelineBlueprintImportDialog } from './PelagoPipelineBlueprintImportDialog'
 import { PelagoPipelineBlueprintsStrip } from './PelagoPipelineBlueprintsStrip'
 import { PelagoPipelineCard } from './PelagoPipelineCard'
 import { PelagoPipelineComposerSheet } from './PelagoPipelineComposerSheet'
 import { PelagoPipelineEvalDialog } from './PelagoPipelineEvalDialog'
+import { PelagoRecentRunsList } from './PelagoRecentRunsList'
 import { PelagoRunTrajectoryPanel } from './PelagoRunTrajectoryPanel'
-import {
-  deletePelagoPipeline,
-  startPelagoPipelineRun,
-  togglePelagoPipeline,
-  upsertPelagoPipeline,
-  usePelagoPipelinesData,
-  type PelagoPipelinesRpcTarget
-} from './pelago-pipelines-client'
-import { pelagoTaskStateBadgeVariant, pelagoTaskStateLabel } from './pelago-pipeline-status-styles'
+import { usePelagoPipelinesData, type PelagoPipelinesRpcTarget } from './pelago-pipelines-client'
+import { usePelagoPipelineActions } from './use-pelago-pipeline-actions'
 
 const WIDE_SPLIT_PX = 896
 
-export function PelagoPipelinesPanel({
+export function PelagoPipelinesPanel(props: {
+  hostId: ExecutionHostId
+  target: PelagoPipelinesRpcTarget
+  bots: readonly Bot[]
+  offline: boolean
+}): React.JSX.Element {
+  return <PelagoPipelinesWorkspace key={props.hostId} {...props} />
+}
+
+function PelagoPipelinesWorkspace({
   hostId,
   target,
   bots,
@@ -57,21 +61,27 @@ export function PelagoPipelinesPanel({
   const isCompanyDesk = usePelagoCompanyDeskMounted()
   const containerRef = useRef<HTMLDivElement | null>(null)
   const [isWide, setIsWide] = useState(true)
+  const [blueprintsNeedsA2a, setBlueprintsNeedsA2a] = useState(false)
 
   const { pipelines, runs, loading, unsupported, error, refresh } = usePelagoPipelinesData({
     hostId,
     target,
     enabled: !offline
   })
-
   const [blueprintsExpanded, setBlueprintsExpanded] = useState<boolean | null>(null)
   const [selectedRunId, setSelectedRunId] = useState<string | null>(null)
   const [narrowRunSheetOpen, setNarrowRunSheetOpen] = useState(false)
+  const [importOpen, setImportOpen] = useState(false)
   const [composerState, setComposerState] = useState<{
     open: boolean
     editing: PelagoPipelineDefinition | null
     key: number
   }>({ open: false, editing: null, key: 0 })
+  const { snapshot: a2aSnapshot } = usePelagoA2aSnapshot({
+    hostId,
+    target,
+    enabled: !offline && (composerState.open || blueprintsNeedsA2a)
+  })
   const [evalTarget, setEvalTarget] = useState<{
     pipelineId: string
     pipelineName: string
@@ -81,7 +91,6 @@ export function PelagoPipelinesPanel({
     evidence: ZtcEvidenceRef
     title: string
   } | null>(null)
-  const [busyPipeId, setBusyPipeId] = useState<string | null>(null)
 
   useEffect(() => {
     const el = containerRef.current
@@ -104,7 +113,7 @@ export function PelagoPipelinesPanel({
     })
     observer.observe(el)
     return () => observer.disconnect()
-  }, [])
+  }, [unsupported])
 
   const existingIds = useMemo(() => new Set(pipelines.map((p) => p.pipelineId)), [pipelines])
   const lastRunByPipeline = useMemo(() => {
@@ -126,101 +135,18 @@ export function PelagoPipelinesPanel({
     }
   }
 
-  const runPipeAction = async (pipeId: string, fn: () => Promise<void>) => {
-    if (busyPipeId) {
-      return
-    }
-    setBusyPipeId(pipeId)
-    await runWithFinally(fn, () => setBusyPipeId(null))
-  }
-
-  const handleRunPipeline = (pipe: PelagoPipelineDefinition) =>
-    runPipeAction(pipe.pipelineId, async () => {
-      try {
-        const res = await startPelagoPipelineRun({ pipelineId: pipe.pipelineId, input: {} }, target)
-        toast.success(t('pelago.pipelines.startedRun', 'Started "{{name}}".', { name: pipe.name }))
-        handleInspectRun(res.run.runId)
-        void refresh()
-      } catch (err) {
-        toast.error(
-          err instanceof Error
-            ? err.message
-            : t('pelago.pipelines.runFailed', 'Failed to start run.')
-        )
-      }
-    })
-
-  const handleToggle = (pipe: PelagoPipelineDefinition, enabled: boolean) =>
-    runPipeAction(pipe.pipelineId, async () => {
-      try {
-        const res = await togglePelagoPipeline(pipe.pipelineId, enabled, target)
-        if (res.proposed) {
-          toast.info(
-            t(
-              'pelago.pipelines.proposedNotice',
-              'Pipeline queued for Owner approval under governance policy.'
-            )
-          )
-        }
-        void refresh()
-      } catch (err) {
-        toast.error(
-          err instanceof Error ? err.message : t('pelago.pipelines.actionFailed', 'Action failed.')
-        )
-      }
-    })
-
-  const handleDuplicate = (pipe: PelagoPipelineDefinition) =>
-    runPipeAction(pipe.pipelineId, async () => {
-      try {
-        const suffix = t('pelago.pipelines.copySuffix', '(Copy)')
-        await upsertPelagoPipeline(
-          {
-            name: `${pipe.name} ${suffix}`,
-            description: pipe.description,
-            enabled: pipe.enabled,
-            rootNode: pipe.rootNode,
-            defaultState: pipe.defaultState,
-            maxTotalCostUsd: pipe.maxTotalCostUsd,
-            maxDurationMs: pipe.maxDurationMs,
-            maxConcurrentRuns: pipe.maxConcurrentRuns,
-            cooldownMs: pipe.cooldownMs,
-            ownerBotId: pipe.ownerBotId
-          },
-          target
-        )
-        toast.success(t('pelago.pipelines.duplicated', 'Duplicated pipeline.'))
-        void refresh()
-      } catch (err) {
-        toast.error(
-          err instanceof Error
-            ? err.message
-            : t('pelago.pipelines.saveFailed', 'Failed to save pipeline.')
-        )
-      }
-    })
-
-  const handleDelete = (pipe: PelagoPipelineDefinition) =>
-    runPipeAction(pipe.pipelineId, async () => {
-      try {
-        const res = await deletePelagoPipeline(pipe.pipelineId, target)
-        if (res.proposed) {
-          toast.info(
-            t(
-              'pelago.pipelines.proposedNotice',
-              'Pipeline queued for Owner approval under governance policy.'
-            )
-          )
-        } else {
-          toast.success(t('pelago.pipelines.deleted', 'Deleted "{{name}}".', { name: pipe.name }))
-        }
-        void refresh()
-      } catch (err) {
-        toast.error(
-          err instanceof Error ? err.message : t('pelago.pipelines.actionFailed', 'Action failed.')
-        )
-      }
-    })
+  const {
+    busyPipeId,
+    handleRunPipeline,
+    handleToggle,
+    handleDuplicate,
+    handleDelete,
+    handleExportBlueprint
+  } = usePelagoPipelineActions({
+    target,
+    onInspectRun: (runId) => handleInspectRun(runId),
+    onRefresh: () => void refresh()
+  })
 
   if (unsupported) {
     return (
@@ -263,9 +189,7 @@ export function PelagoPipelinesPanel({
           isWide && 'grid-cols-[minmax(0,1fr)_24rem] items-start'
         )}
       >
-        {/* Left Main Column */}
         <div className="flex min-w-0 flex-col gap-4">
-          {/* Header */}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-2">
               <Workflow className="size-4 shrink-0 text-primary" aria-hidden />
@@ -289,6 +213,15 @@ export function PelagoPipelinesPanel({
                 )}
                 <Sparkles className="size-3" aria-hidden />
                 {t('pelago.pipelines.blueprintsToggle', 'Blueprints')}
+              </Button>
+              <Button
+                size="xs"
+                variant="outline"
+                disabled={offline}
+                onClick={() => setImportOpen(true)}
+              >
+                <Upload className="size-3" aria-hidden />
+                {t('pelago.pipelines.importBlueprint', 'Import')}
               </Button>
               <Button
                 size="icon-xs"
@@ -333,13 +266,14 @@ export function PelagoPipelinesPanel({
             </div>
           ) : null}
 
-          {/* 1-Click SOP Blueprints Strip */}
           {showBlueprints ? (
             <PelagoPipelineBlueprintsStrip
               bots={bots}
               existingIds={existingIds}
+              a2aPeers={a2aSnapshot?.peers}
               target={target}
               offline={offline}
+              onA2aDialogOpenChange={setBlueprintsNeedsA2a}
               onDeployed={(_pid, runId) => {
                 if (runId) {
                   handleInspectRun(runId)
@@ -349,7 +283,6 @@ export function PelagoPipelinesPanel({
             />
           ) : null}
 
-          {/* Pipeline Library */}
           <div className="flex flex-col gap-2.5">
             {pipelines.map((pipe) => (
               <PelagoPipelineCard
@@ -365,60 +298,22 @@ export function PelagoPipelinesPanel({
                   setComposerState((prev) => ({ open: true, editing: pipe, key: prev.key + 1 }))
                 }
                 onDuplicate={() => void handleDuplicate(pipe)}
+                onExport={() => handleExportBlueprint(pipe)}
                 onDelete={() => void handleDelete(pipe)}
                 onInspectRun={(runId) => handleInspectRun(runId)}
               />
             ))}
           </div>
 
-          {/* Narrow viewport (< 896px): lightweight recent runs list (clicking opens Sheet) */}
           {!isWide ? (
-            <section className="flex flex-col gap-2 rounded-xl border bg-card p-3.5 shadow-xs">
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="text-xs font-semibold text-foreground">
-                  {t('pelago.pipelines.recentRuns', 'Recent Runs')}
-                </h3>
-                <Badge variant="outline">
-                  <span className="font-mono tabular-nums">{runs.length}</span>
-                </Badge>
-              </div>
-              {runs.length === 0 ? (
-                <p className="py-4 text-center text-2xs text-muted-foreground">
-                  {t(
-                    'pelago.pipelines.noRunsYet',
-                    'No pipeline runs yet. Deploy a blueprint or click Run to watch live step execution.'
-                  )}
-                </p>
-              ) : (
-                <ul className="flex flex-col gap-1.5">
-                  {runs.slice(0, 10).map((item) => (
-                    <li key={item.runId}>
-                      <button
-                        type="button"
-                        onClick={() => handleInspectRun(item.runId)}
-                        className="flex w-full items-center justify-between gap-2 rounded-lg border border-border/70 bg-background px-2.5 py-2 text-left transition-colors hover:border-primary/40 hover:bg-muted/20"
-                      >
-                        <div className="min-w-0 flex-1">
-                          <div className="truncate text-xs font-medium text-foreground">
-                            {item.pipelineName}
-                          </div>
-                          <div className="mt-0.5 font-mono text-3xs text-muted-foreground tabular-nums">
-                            {item.runId.slice(0, 12)} · ${item.totalCostUsd.toFixed(4)}
-                          </div>
-                        </div>
-                        <Badge variant={pelagoTaskStateBadgeVariant(item.status)}>
-                          <span>{pelagoTaskStateLabel(t, item.status)}</span>
-                        </Badge>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
+            <PelagoRecentRunsList
+              runs={runs}
+              maxItems={10}
+              onSelectRun={(runId) => handleInspectRun(runId)}
+            />
           ) : null}
         </div>
 
-        {/* Desktop Wide Sticky Right Column (>= 896px) — single mounted trajectory panel */}
         {isWide ? (
           <aside
             className={cn(
@@ -431,7 +326,6 @@ export function PelagoPipelinesPanel({
         ) : null}
       </div>
 
-      {/* Narrow-viewport Run Trajectory Sheet (< 896px) */}
       {!isWide ? (
         <Sheet
           open={narrowRunSheetOpen && selectedRunId !== null}
@@ -461,12 +355,13 @@ export function PelagoPipelinesPanel({
         </Sheet>
       ) : null}
 
-      {/* Visual Step Spine Composer Sheet */}
       <PelagoPipelineComposerSheet
         key={composerState.key}
         open={composerState.open}
         editing={composerState.editing}
         bots={bots}
+        availablePipelines={pipelines}
+        a2aPeers={a2aSnapshot?.peers}
         target={target}
         offline={offline}
         onClose={() => setComposerState((prev) => ({ ...prev, open: false }))}
@@ -478,7 +373,16 @@ export function PelagoPipelinesPanel({
         }}
       />
 
-      {/* 1-Click Model-Swap Replay Eval Dialog */}
+      <PelagoPipelineBlueprintImportDialog
+        key={hostId}
+        open={importOpen}
+        target={target}
+        offline={offline}
+        existingPipelines={pipelines}
+        onClose={() => setImportOpen(false)}
+        onImported={() => void refresh()}
+      />
+
       <PelagoPipelineEvalDialog
         key={evalTarget ? `${evalTarget.pipelineId}:${evalTarget.runId}` : 'closed'}
         open={evalTarget !== null}
@@ -494,7 +398,6 @@ export function PelagoPipelinesPanel({
         onClose={() => setEvalTarget(null)}
       />
 
-      {/* Evidence Provenance Drawer (jumps to Monaco in Engineering Mode!) */}
       <PelagoEvidenceDrawer
         evidence={inspectedEvidence?.evidence ?? null}
         title={inspectedEvidence?.title}

@@ -4,6 +4,7 @@ import {
   ArrowRight,
   Clock,
   Copy,
+  Download,
   GitBranch,
   GitFork,
   Globe,
@@ -61,6 +62,7 @@ export function PelagoPipelineCard({
   onToggle,
   onEdit,
   onDuplicate,
+  onExport,
   onDelete,
   onInspectRun
 }: {
@@ -73,6 +75,7 @@ export function PelagoPipelineCard({
   onToggle: (enabled: boolean) => void
   onEdit: () => void
   onDuplicate: () => void
+  onExport: () => void
   onDelete: () => void
   onInspectRun: (runId: string) => void
 }): React.JSX.Element {
@@ -216,6 +219,16 @@ export function PelagoPipelineCard({
             aria-label={t('pelago.pipelines.duplicate', 'Duplicate')}
           >
             <Copy className="size-3" aria-hidden />
+          </Button>
+          <Button
+            size="icon-xs"
+            variant="ghost"
+            disabled={runningBusy}
+            onClick={onExport}
+            title={t('pelago.pipelines.exportBlueprint', 'Export .pelago-pipeline.json')}
+            aria-label={t('pelago.pipelines.exportBlueprint', 'Export .pelago-pipeline.json')}
+          >
+            <Download className="size-3" aria-hidden />
           </Button>
           {confirmDelete ? (
             <div className="flex items-center gap-1">

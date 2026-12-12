@@ -7,6 +7,8 @@ import type {
   AgentJournalToolCallItem
 } from '../../shared/agent-session/journal/agent-session-journal-types'
 import type { BotAgent } from '../../shared/bot-types'
+import { untrustedContent } from '../../shared/quoted-text-fence'
+import type { PelagoRoutableTier } from '../../shared/ztc-bots/pelago-model-registry-schema'
 import type { PelagoVerifiedArtifact } from '../../shared/ztc-bots/pelago-verified-artifact-contract'
 import type { ReadOnlySessionMode } from '../bots/bot-look-around-policy'
 import type { ModelFabricIrPart } from '../model-fabric/model-fabric-ir-types'
@@ -29,6 +31,7 @@ import {
   type PelagoDirectPromptRegistry
 } from './pelago-direct-prompt-registry'
 import type { PelagoDirectEventSink, PendingDirectToolCall } from './pelago-direct-stream-iteration'
+import type { PelagoDirectMcpToolMeta } from './pelago-direct-mcp-schema'
 import {
   isPelagoDirectToolName,
   type PelagoDirectInteractionMode,
@@ -53,10 +56,17 @@ export type DirectToolDispatchContext = {
   sink: PelagoDirectEventSink
   signal: AbortSignal
   secrets: readonly string[]
+  allowedTiers?: readonly PelagoRoutableTier[]
   baseEnv?: Readonly<Record<string, string | undefined>>
   modelFabricService?: Pick<ModelFabricRuntimeService, 'streamIr' | 'completeIrText' | 'store'>
   checkBudgetHardLocked?: () => Promise<string | null> | string | null
   saveVerifiedArtifact?: (artifact: PelagoVerifiedArtifact) => Promise<PelagoVerifiedArtifact>
+  mcpToolMeta?: ReadonlyMap<string, PelagoDirectMcpToolMeta>
+  callMcpTool?: (
+    qualifiedName: string,
+    args: Record<string, unknown>,
+    signal: AbortSignal
+  ) => Promise<{ text: string; isError: boolean }>
 }
 
 export type DirectToolDispatchOutcome =
@@ -151,7 +161,8 @@ export async function dispatchDirectToolCall(
     permissionMode: ctx.permissionMode,
     interactionMode: ctx.interactionMode,
     readOnlyMode: ctx.readOnlyMode,
-    alwaysAllowed: ctx.alwaysAllowed
+    alwaysAllowed: ctx.alwaysAllowed,
+    mcpToolMeta: ctx.mcpToolMeta
   })
   if (verdict.decision === 'deny') {
     emitToolRow('failed', verdict.reason)
@@ -161,6 +172,11 @@ export async function dispatchDirectToolCall(
   emitToolRow('running')
   try {
     if (verdict.decision === 'ask') {
+      const scrubbedDetail = scrubDirectToolText(verdict.detail, ctx.secrets)
+      const detail =
+        scrubbedDetail.length > 280
+          ? `${scrubbedDetail.slice(0, 280)}… (truncated, ${Buffer.byteLength(scrubbedDetail, 'utf8')} bytes)`
+          : scrubbedDetail
       const waiter = ctx.prompts.createApproval(ctx.signal)
       const admitted = admitPromptCard(
         ctx,
@@ -168,7 +184,7 @@ export async function dispatchDirectToolCall(
         buildDirectApprovalItem({
           toolName: call.name,
           title: scrubDirectToolText(verdict.title, ctx.secrets),
-          detail: scrubDirectToolText(verdict.detail, ctx.secrets),
+          detail,
           ...(verdict.blockedPath
             ? { blockedPath: scrubDirectToolText(verdict.blockedPath, ctx.secrets) }
             : {})
@@ -235,6 +251,26 @@ export async function dispatchDirectToolCall(
       return makeToolResult(call, answerText, false, ctx.secrets)
     }
 
+    const mcpMeta = ctx.mcpToolMeta?.get(call.name)
+    if (mcpMeta) {
+      if (!ctx.callMcpTool) {
+        const msg = `Host MCP bridge unavailable for tool "${call.name}".`
+        emitToolRow('failed', msg)
+        return makeToolResult(call, msg, true, ctx.secrets)
+      }
+      const mcpOut = await ctx.callMcpTool(call.name, parsed.value, ctx.signal)
+      if (ctx.signal.aborted) {
+        emitToolRow('failed', mcpOut.text || 'MCP tool call interrupted.', 'interrupted')
+        return { kind: 'interrupted' }
+      }
+      emitToolRow(mcpOut.isError ? 'failed' : 'completed', mcpOut.text)
+      const fenced = untrustedContent(
+        `MCP tool ${mcpMeta.serverName}/${mcpMeta.displayToolName} output`,
+        mcpOut.text
+      )
+      return makeToolResult(call, fenced, mcpOut.isError, ctx.secrets)
+    }
+
     if (!isPelagoDirectToolName(call.name) || call.name === 'ask_user_question') {
       const unknownMsg = `Unknown tool "${call.name}".`
       emitToolRow('failed', unknownMsg)
@@ -242,17 +278,8 @@ export async function dispatchDirectToolCall(
     }
 
     const executed = await executeDirectSandboxedTool(call.name, parsed.value, {
-      launchDirectory: ctx.launchDirectory,
-      sessionId: ctx.sessionId,
-      botId: ctx.botId,
-      worktreeId: ctx.worktreeId,
-      spawnToken: ctx.spawnToken,
-      signal: ctx.signal,
-      baseEnv: ctx.baseEnv,
-      vaultSecrets: ctx.secrets,
-      modelFabricService: ctx.modelFabricService,
-      checkBudgetHardLocked: ctx.checkBudgetHardLocked,
-      saveVerifiedArtifact: ctx.saveVerifiedArtifact
+      ...ctx,
+      vaultSecrets: ctx.secrets
     })
     if (ctx.signal.aborted) {
       emitToolRow('failed', executed.text || 'Tool call interrupted.', 'interrupted')
@@ -275,6 +302,10 @@ export async function dispatchDirectToolCall(
     }
     return makeToolResult(call, executed.text, executed.isError, ctx.secrets)
   } catch (error) {
+    if (ctx.signal.aborted) {
+      emitToolRow('failed', 'Tool call interrupted.', 'interrupted')
+      return { kind: 'interrupted' }
+    }
     const errMsg = scrubDirectToolText(
       error instanceof Error ? error.message : 'Unexpected tool dispatch error.',
       ctx.secrets

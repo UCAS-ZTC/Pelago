@@ -212,6 +212,22 @@ export function PelagoSourceHighlightViewer({
           >
             {source.label}
           </span>
+          {activeSpan?.pageNumber != null ? (
+            <Badge variant="outline">
+              <span className="font-mono tabular-nums">
+                {source.pageCount
+                  ? `P.${activeSpan.pageNumber}/${source.pageCount}`
+                  : `P.${activeSpan.pageNumber}`}
+              </span>
+            </Badge>
+          ) : null}
+          {activeSpan?.rowNumber != null && activeSpan.columnName ? (
+            <Badge variant="outline">
+              <span className="font-mono tabular-nums">
+                {`R${activeSpan.rowNumber} · ${activeSpan.columnName}`}
+              </span>
+            </Badge>
+          ) : null}
           {activeSpan?.lineStart ? (
             <Badge variant="secondary">
               <span className="font-mono tabular-nums">

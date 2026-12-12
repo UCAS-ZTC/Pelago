@@ -1,14 +1,43 @@
-// Inbound Bearer token minting (with one-time copy + dismiss) and revocation list for PelagoA2aServerCard.
-import { Copy, KeyRound, Plus, Trash2, X } from 'lucide-react'
+// Inbound Bearer token minting (with one-time copy + pairing summary + dismiss) and revocation list for PelagoA2aServerCard.
+import { Copy, KeyRound, Plus, Share2, Trash2, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useTranslate } from '@/i18n/use-translate'
 import type { PelagoA2aClientTokenMeta } from '../../../../shared/pelago-a2a/pelago-a2a-contract'
 
+function buildPairingSummaryText({
+  cardUrl,
+  endpointUrl,
+  skillIds,
+  mintedToken
+}: {
+  cardUrl: string | null
+  endpointUrl: string | null
+  skillIds: readonly string[]
+  mintedToken: { label: string; rawToken: string } | null
+}): string {
+  const lines = [
+    'Pelago A2A Peer Pairing Summary',
+    ...(cardUrl ? [`Agent Card URL: ${cardUrl}`] : []),
+    ...(endpointUrl ? [`Endpoint URL: ${endpointUrl}`] : []),
+    `Exposed Skills: ${skillIds.length > 0 ? skillIds.join(', ') : '(none exposed yet)'}`
+  ]
+  if (mintedToken) {
+    lines.push(`Token Label: ${mintedToken.label}`)
+    lines.push(`Bearer Token (one-time secret): ${mintedToken.rawToken}`)
+  } else {
+    lines.push('Bearer Token: <mint a new token on the server to share securely>')
+  }
+  return lines.join('\n')
+}
+
 export function PelagoA2aTokensSection({
   tokens,
   tokenLabel,
   visibleMintedToken,
+  cardUrl,
+  endpointUrl,
+  skillIds,
   busy,
   offline,
   onTokenLabelChange,
@@ -20,6 +49,9 @@ export function PelagoA2aTokensSection({
   tokens: readonly PelagoA2aClientTokenMeta[]
   tokenLabel: string
   visibleMintedToken: { tokenId: string; label: string; rawToken: string } | null
+  cardUrl: string | null
+  endpointUrl: string | null
+  skillIds: readonly string[]
   busy: boolean
   offline: boolean
   onTokenLabelChange: (v: string) => void
@@ -29,13 +61,36 @@ export function PelagoA2aTokensSection({
   onRevokeToken: (tokenId: string) => void
 }): React.JSX.Element {
   const t = useTranslate()
+  const canCopyPairing = Boolean(cardUrl || endpointUrl)
+  const handleCopyPairing = (includeToken: boolean) => {
+    onCopyText(
+      buildPairingSummaryText({
+        cardUrl,
+        endpointUrl,
+        skillIds,
+        mintedToken:
+          includeToken && visibleMintedToken
+            ? { label: visibleMintedToken.label, rawToken: visibleMintedToken.rawToken }
+            : null
+      })
+    )
+  }
+
   return (
     <div className="flex flex-col gap-2 border-t border-border/70 pt-3">
-      <div className="flex items-center gap-1.5">
-        <KeyRound className="size-3.5 text-muted-foreground" aria-hidden />
-        <span className="text-2xs font-medium text-foreground">
-          {t('pelago.a2a.tokensTitle', 'Inbound Bearer Tokens ({{n}})', { n: tokens.length })}
-        </span>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5">
+          <KeyRound className="size-3.5 text-muted-foreground" aria-hidden />
+          <span className="text-2xs font-medium text-foreground">
+            {t('pelago.a2a.tokensTitle', 'Inbound Bearer Tokens ({{n}})', { n: tokens.length })}
+          </span>
+        </div>
+        {canCopyPairing ? (
+          <Button size="xs" variant="ghost" onClick={() => handleCopyPairing(false)}>
+            <Share2 className="size-3" aria-hidden />
+            {t('pelago.a2a.copyPairingSummary', 'Copy Pairing Summary')}
+          </Button>
+        ) : null}
       </div>
       {visibleMintedToken ? (
         <div className="flex flex-col gap-1 rounded-lg border border-[var(--status-success-border)] bg-[var(--status-success-background)] p-2.5 text-3xs">
@@ -54,8 +109,8 @@ export function PelagoA2aTokensSection({
               <X className="size-3" aria-hidden />
             </Button>
           </div>
-          <div className="flex items-center gap-1.5">
-            <code className="flex-1 truncate rounded bg-background px-2 py-1 font-mono">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <code className="min-w-0 flex-1 truncate rounded bg-background px-2 py-1 font-mono">
               {visibleMintedToken.rawToken}
             </code>
             <Button
@@ -66,6 +121,12 @@ export function PelagoA2aTokensSection({
               <Copy className="size-3" aria-hidden />
               {t('pelago.a2a.copy', 'Copy')}
             </Button>
+            {canCopyPairing ? (
+              <Button size="xs" variant="secondary" onClick={() => handleCopyPairing(true)}>
+                <Share2 className="size-3" aria-hidden />
+                {t('pelago.a2a.copyPairingWithToken', 'Pairing + Token')}
+              </Button>
+            ) : null}
           </div>
         </div>
       ) : null}

@@ -14,6 +14,7 @@ import {
 } from '../../../../shared/ztc-bots/ztc-bot-shared-defaults'
 import { advanceBotToolsEpoch } from '../../../bots/bot-tools-revision'
 import { botToolRelay } from '../../../bots/tool-relay/bot-tool-relay'
+import { invalidatePelagoDirectMcpForBot } from '../../../pelago-direct/pelago-direct-mcp-bridge'
 import { mcpHostListFolder } from '../../../mcp-servers/mcp-host-list-folder'
 import { mcpServerEntriesForLaunch } from '../../../mcp-servers/mcp-host-list-launch'
 import { defineMethod, InvalidArgumentError } from '../core'
@@ -69,6 +70,7 @@ export const BOT_TOOLS_HOST_MCP_METHODS = [
         advanceBotToolsEpoch(home)
         if (!params.enabled) {
           await botToolRelay.revokeHostMcp(bot.id, home)
+          await invalidatePelagoDirectMcpForBot(bot.id)
         }
       }
       return { hostMcpServers: ztcBotHostMcpEnabled(bot.hostMcpServers) }
@@ -97,6 +99,7 @@ export const BOT_TOOLS_HOST_MCP_METHODS = [
       if (changed) {
         advanceBotToolsEpoch(botHomeFolder(bot))
         await syncBotHostMcpRelayBlocks(bot.id, bot.agent, bot.disabledHostMcpIds)
+        await invalidatePelagoDirectMcpForBot(bot.id)
       }
       return { disabledHostMcpIds: bot.disabledHostMcpIds ?? [] }
     }

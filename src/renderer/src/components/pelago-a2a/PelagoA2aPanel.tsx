@@ -7,6 +7,7 @@ import { cn } from '@/lib/class-names'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import type { RuntimeClientTarget } from '../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import { usePelagoPipelinesData } from '../pelago-pipelines/pelago-pipelines-client'
+import { PelagoA2aActivityCard } from './PelagoA2aActivityCard'
 import { PelagoA2aPeersCard } from './PelagoA2aPeersCard'
 import { PelagoA2aServerCard } from './PelagoA2aServerCard'
 import { usePelagoA2aSnapshot } from './pelago-a2a-client'
@@ -26,7 +27,13 @@ export function PelagoA2aPanel({
     target,
     enabled: !offline
   })
-  const { pipelines } = usePelagoPipelinesData({ hostId, target, enabled: !offline })
+  const {
+    pipelines,
+    runs,
+    loading: pipelinesLoading,
+    refresh: refreshPipelines
+  } = usePelagoPipelinesData({ hostId, target, enabled: !offline })
+  const isRefreshing = loading || pipelinesLoading
 
   if (unsupported) {
     return (
@@ -51,11 +58,11 @@ export function PelagoA2aPanel({
         <Button
           size="xs"
           variant="ghost"
-          disabled={offline || loading}
-          onClick={() => void refresh()}
+          disabled={offline || isRefreshing}
+          onClick={() => void Promise.all([refresh(), refreshPipelines()])}
         >
           <RefreshCw
-            className={cn('size-3', loading && 'animate-spin motion-reduce:animate-none')}
+            className={cn('size-3', isRefreshing && 'animate-spin motion-reduce:animate-none')}
             aria-hidden
           />
           {t('pelago.pipelines.refresh', 'Refresh')}
@@ -95,23 +102,26 @@ export function PelagoA2aPanel({
           <LoadingSpinner />
         </div>
       ) : snapshot ? (
-        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-          <PelagoA2aServerCard
-            key={hostId}
-            snapshot={snapshot}
-            pipelines={pipelines}
-            target={target}
-            offline={offline}
-            onChanged={() => void refresh()}
-          />
-          <PelagoA2aPeersCard
-            key={hostId}
-            peers={snapshot.peers}
-            target={target}
-            offline={offline}
-            onChanged={() => void refresh()}
-          />
-        </div>
+        <>
+          <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+            <PelagoA2aServerCard
+              key={hostId}
+              snapshot={snapshot}
+              pipelines={pipelines}
+              target={target}
+              offline={offline}
+              onChanged={() => void refresh()}
+            />
+            <PelagoA2aPeersCard
+              key={hostId}
+              peers={snapshot.peers}
+              target={target}
+              offline={offline}
+              onChanged={() => void refresh()}
+            />
+          </div>
+          <PelagoA2aActivityCard runs={runs} tokens={snapshot.server.tokens} />
+        </>
       ) : null}
     </div>
   )

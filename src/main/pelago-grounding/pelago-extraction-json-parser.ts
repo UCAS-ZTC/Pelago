@@ -9,6 +9,8 @@ function isPlainRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
+const FORBIDDEN_ATTR_KEYS = new Set(['__proto__', 'constructor', 'prototype'])
+
 function coerceAttributes(raw: unknown): Record<string, PelagoSpanAttributeValue> | undefined {
   if (!isPlainRecord(raw)) {
     return undefined
@@ -17,17 +19,24 @@ function coerceAttributes(raw: unknown): Record<string, PelagoSpanAttributeValue
   let count = 0
   for (const [k, v] of Object.entries(raw)) {
     const key = k.trim().slice(0, 64)
-    if (!key) {
+    if (!key || FORBIDDEN_ATTR_KEYS.has(key)) {
       continue
     }
+    let coerced: PelagoSpanAttributeValue | undefined
     if (typeof v === 'string') {
-      out[key] = v.slice(0, 1_000)
-      count += 1
+      coerced = v.slice(0, 1_000)
     } else if (typeof v === 'number' && Number.isFinite(v)) {
-      out[key] = v
-      count += 1
+      coerced = v
     } else if (typeof v === 'boolean' || v === null) {
-      out[key] = v
+      coerced = v
+    }
+    if (coerced !== undefined) {
+      Object.defineProperty(out, key, {
+        value: coerced,
+        enumerable: true,
+        writable: true,
+        configurable: true
+      })
       count += 1
     }
     if (count >= 20) {

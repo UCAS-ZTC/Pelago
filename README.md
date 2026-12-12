@@ -226,6 +226,7 @@ pnpm dev
 Pelago 目前处于早期开源与持续演进阶段，完整版本发布记录请查看 [**GitHub Releases**](https://github.com/UCAS-ZTC/Pelago/releases)。接下来的演进重点包括：
 
 - [x] **跨团队标准互联**：内置默认关闭的 A2A v0.2.5 Agent Card、本地 HTTP/SSE 服务、防 SSRF 客户端与支持本地 0-Token 核验的远程协作步骤（`v0.1.8`）
+- [x] **原生 MCP 与多格式 0-Token 溯源**：Pelago Direct 原生主机 MCP 桥接、本地 PDF / CSV / TSV 原文溯源对齐与 `.pelago-pipeline.json` 单蓝图安全分享（`v0.1.9`）
 - [ ] **纯独立运行模式**：提供可选的完全免账号本地独立形态
 - [ ] **全平台安装包**：完善 macOS 与 Linux 的预构建安装包及自动更新体验
 - [ ] **开放生态**：支持社区分享 SOP 产线蓝图、团队模板与桌面扩展

@@ -20,6 +20,7 @@ import {
   type OwnAgentCli
 } from './agent-cli-own-install'
 import { latestAgentCliRelease } from './agent-cli-latest-release'
+import { isPelagoCloudCompatEnabled } from '../startup/cloud-startup/pelago-cloud-compat-gate'
 import { readModelsNeedingCliUpdate } from './agent-cli-model-requirements'
 import {
   agentCliUpdateDefinition,
@@ -53,7 +54,7 @@ const versions = new Map<string, { stamp: string; version: string | null; at: nu
 // 'current': the CLI read at its latest release; null: no CLI of the user's own, or its versions unread.
 type AgentCliCheck = AgentCliUpdate | 'current' | null
 
-const checks = new Map<AgentCliUpdateAgent, Promise<AgentCliCheck>>()
+const checks = new Map<string, Promise<AgentCliCheck>>()
 const runs = new Map<AgentCliUpdateAgent, Promise<AgentCliUpdateRunResult>>()
 // Calls of checkAgentCliUpdates not yet answered, with the agents updated while they were out.
 const answering = new Set<{
@@ -102,17 +103,14 @@ async function installedVersion(
   return version
 }
 
-function updatePlan(agent: AgentCliUpdateAgent, cli: OwnAgentCli, version: string) {
-  return agentCliUpdateDefinition(agent).plan(version, cli.realPath)
-}
+const updatePlan = (agent: AgentCliUpdateAgent, cli: OwnAgentCli, version: string) =>
+  agentCliUpdateDefinition(agent).plan(version, cli.realPath)
 
-function planCommand(cli: OwnAgentCli, plan: AgentCliUpdatePlan): string {
-  return plan.runnable ? [cli.command, ...plan.args].join(' ') : plan.command
-}
+const planCommand = (cli: OwnAgentCli, plan: AgentCliUpdatePlan): string =>
+  plan.runnable ? [cli.command, ...plan.args].join(' ') : plan.command
 
-function latestRelease(agent: AgentCliUpdateAgent, installed: string): Promise<string | null> {
-  return latestAgentCliRelease(agentCliUpdateDefinition(agent).latest(installed))
-}
+const latestRelease = (agent: AgentCliUpdateAgent, installed: string): Promise<string | null> =>
+  latestAgentCliRelease(agentCliUpdateDefinition(agent).latest(installed))
 
 async function readReleaseState(
   agent: AgentCliUpdateAgent,
@@ -130,7 +128,8 @@ async function readReleaseState(
 
 async function readAgentCliUpdate(
   agent: AgentCliUpdateAgent,
-  settings: AgentCliUpdateSettings
+  settings: AgentCliUpdateSettings,
+  getLiveSettings?: () => AgentCliUpdateSettings
 ): Promise<AgentCliCheck> {
   const cli = await findOwnAgentCli(agent, settings)
   if (!cli) {
@@ -146,7 +145,12 @@ async function readAgentCliUpdate(
   }
   const { version, latest } = release
   const plan = updatePlan(agent, cli, version)
-  const models = await readModelsNeedingCliUpdate(agent, version, latest)
+  const models = await readModelsNeedingCliUpdate(
+    agent,
+    version,
+    latest,
+    getLiveSettings ? getLiveSettings() : settings
+  )
   return {
     agent,
     installedVersion: version,
@@ -160,7 +164,8 @@ async function readAgentCliUpdate(
 /** Enabled agents among `requested` whose own CLI is behind its latest release, and those read at it. */
 export async function checkAgentCliUpdates(
   settings: AgentCliUpdateSettings,
-  requested: readonly string[] = LEGACY_AGENT_CLI_UPDATE_AGENTS
+  requested: readonly string[] = LEGACY_AGENT_CLI_UPDATE_AGENTS,
+  getLiveSettings?: () => AgentCliUpdateSettings
 ): Promise<Required<AgentCliUpdateCheckResult>> {
   if (settings.checkAgentCliUpdates === false) {
     return { updates: [], current: [] }
@@ -171,13 +176,14 @@ export async function checkAgentCliUpdates(
   )
   const call = { agents, updated: new Set<AgentCliUpdateAgent>() }
   answering.add(call)
+  const checkOne = (agent: AgentCliUpdateAgent) => sharedCheck(agent, settings, getLiveSettings)
   try {
-    const reads = await Promise.all(agents.map((agent) => sharedCheck(agent, settings)))
+    const reads = await Promise.all(agents.map(checkOne))
     // An agent updated while this was out is read again, after its update.
     while (call.updated.size > 0) {
       const again = [...call.updated]
       call.updated.clear()
-      const fresh = await Promise.all(again.map((agent) => sharedCheck(agent, settings)))
+      const fresh = await Promise.all(again.map(checkOne))
       again.forEach((agent, index) => {
         reads[agents.indexOf(agent)] = fresh[index]
       })
@@ -191,24 +197,27 @@ export async function checkAgentCliUpdates(
   }
 }
 
-/** Clients asking at once share one read of each agent. */
+/** Clients asking at once share one read of each agent (scoped by Cloud Compatibility opt-in state). */
 function sharedCheck(
   agent: AgentCliUpdateAgent,
-  settings: AgentCliUpdateSettings
+  settings: AgentCliUpdateSettings,
+  getLiveSettings?: () => AgentCliUpdateSettings
 ): Promise<AgentCliCheck> {
-  let check = checks.get(agent)
+  const cloudCompat = isPelagoCloudCompatEnabled(getLiveSettings ? getLiveSettings() : settings)
+  const key = `${agent}:${cloudCompat ? '1' : '0'}`
+  let check = checks.get(key)
   if (!check) {
-    check = checkThroughGate(agent, () => readAgentCliUpdate(agent, settings))
+    check = checkThroughGate(agent, () => readAgentCliUpdate(agent, settings, getLiveSettings))
       .catch((error: unknown) => {
         console.warn(`[agent-cli-update] ${agent} not checked:`, error)
         return null
       })
       .finally(() => {
-        if (checks.get(agent) === check) {
-          checks.delete(agent)
+        if (checks.get(key) === check) {
+          checks.delete(key)
         }
       })
-    checks.set(agent, check)
+    checks.set(key, check)
   }
   return check
 }
@@ -218,7 +227,8 @@ function runUpdate(
   settings: AgentCliUpdateSettings
 ): Promise<AgentCliUpdateRunResult> {
   // Later checks start their own read behind the update, and calls already out read this agent again.
-  checks.delete(agent)
+  checks.delete(`${agent}:0`)
+  checks.delete(`${agent}:1`)
   for (const call of answering) {
     if (call.agents.includes(agent)) {
       call.updated.add(agent)
@@ -300,25 +310,23 @@ function versionReadNote(
 ): string {
   const translate = getRuntimeDesktopSurface().translateNotification ?? englishTranslate
   const product = AGENT_CLI_PRODUCT_NAMES[agent]
-  if (!version) {
-    return translate(
-      'agentCliUpdate.unreadAfterUpdate',
-      'Orca could not read the version of {{location}} after the update.',
-      { location }
-    )
-  }
-  if (!latest) {
-    return translate(
-      'agentCliUpdate.readsVersion',
-      'Orca reads {{agent}} {{version}} from {{location}}.',
-      { agent: product, version, location }
-    )
-  }
-  return translate(
-    'agentCliUpdate.readsBehindLatest',
-    'Orca reads {{agent}} {{version}} from {{location}}; the latest release is {{latest}}.',
-    { agent: product, version, location, latest }
-  )
+  const params = version
+    ? latest
+      ? { agent: product, version, location, latest }
+      : { agent: product, version, location }
+    : { location }
+  const [key, fallback] = !version
+    ? [
+        'agentCliUpdate.unreadAfterUpdate',
+        'Orca could not read the version of {{location}} after the update.'
+      ]
+    : !latest
+      ? ['agentCliUpdate.readsVersion', 'Orca reads {{agent}} {{version}} from {{location}}.']
+      : [
+          'agentCliUpdate.readsBehindLatest',
+          'Orca reads {{agent}} {{version}} from {{location}}; the latest release is {{latest}}.'
+        ]
+  return translate(key, fallback, params)
 }
 
 /** Joins an update of `agent` already running on this host. */

@@ -87,6 +87,8 @@ export function botStructuredSessionWiring(deps: {
   listDepartments?: () => Promise<readonly PelagoDepartmentRecord[]>
   /** Persists a VerifiedArtifact produced inside Pelago Direct turns. */
   saveVerifiedArtifact?: (artifact: PelagoVerifiedArtifact) => Promise<PelagoVerifiedArtifact>
+  /** Returns false when a bot session acts for an external teammate or connector origin. */
+  readSessionActsForOwner?: (sessionId: string) => boolean
 }): Required<
   Pick<
     StructuredAgentSessionRuntimeDeps,
@@ -101,13 +103,14 @@ export function botStructuredSessionWiring(deps: {
     | 'isSessionModelFabricEnabled'
     | 'resolveSessionBot'
     | 'resolveEffectiveBotBudget'
+    | 'resolveEffectiveBotAllowedTiers'
     | 'turnContext'
     | 'readOnlySession'
     | 'quietTurnEnd'
     | 'isBotHome'
   >
 > &
-  Pick<StructuredAgentSessionRuntimeDeps, 'saveVerifiedArtifact'> {
+  Pick<StructuredAgentSessionRuntimeDeps, 'saveVerifiedArtifact' | 'readSessionActsForOwner'> {
   const lookup = createBotLookupIndex(() => deps.store().getBots?.() ?? [])
   const botById = (botId: string): Bot | undefined => lookup.byId(botId)
   /** Only a new bot's Chat runs first run; its automations and threads run in the same home without. */
@@ -232,25 +235,24 @@ export function botStructuredSessionWiring(deps: {
       listDepartments: deps.listDepartments,
       saveVerifiedArtifact: deps.saveVerifiedArtifact
     }),
+    ...(deps.readSessionActsForOwner
+      ? { readSessionActsForOwner: deps.readSessionActsForOwner }
+      : {}),
     // Every session: a bot's own tools in its home, and the host's MCP servers where they're on.
     resolveSessionToolServers: async (record, launchDirectory, relays, spawnToken) => {
       const bot = botOfRecord(record)
-      if (bot) {
-        sessionBotIds.set(record.sessionId, bot.id)
-      } else {
-        sessionBotIds.delete(record.sessionId)
-      }
+      void (bot
+        ? sessionBotIds.set(record.sessionId, bot.id)
+        : sessionBotIds.delete(record.sessionId))
       const { tools, launched } = await sessionMcpLaunchTools(bot, record, launchDirectory, {
         relays,
         ...(spawnToken ? { spawnToken } : {}),
         isHostMcpEnabled: () => ztcBotHostMcpEnabled(botOfRecord(record)?.hostMcpServers),
         getDisabledHostMcpIds: () => botOfRecord(record)?.disabledHostMcpIds
       })
-      if (launched) {
-        launchedTools.set(record.sessionId, launched)
-      } else {
-        launchedTools.delete(record.sessionId)
-      }
+      void (launched
+        ? launchedTools.set(record.sessionId, launched)
+        : launchedTools.delete(record.sessionId))
       return tools
     },
     launchTools: {

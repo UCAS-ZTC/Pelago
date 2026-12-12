@@ -1,6 +1,6 @@
-// 1-Click SOP Pipeline Blueprints strip + role-binding deployment dialog.
+// 1-Click SOP Pipeline Blueprints strip + role & A2A peer binding deployment dialog.
 import { useState } from 'react'
-import { Play, Sparkles, Workflow } from 'lucide-react'
+import { AlertTriangle, Play, Sparkles, Workflow } from 'lucide-react'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -23,6 +23,7 @@ import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { runWithFinally } from '@/lib/run-with-finally'
 import type { Bot } from '../../../../shared/bot-types'
+import type { PelagoA2aPeerConfig } from '../../../../shared/pelago-a2a/pelago-a2a-contract'
 import { departmentAccentBarClass } from '../pelago-org/pelago-org-display'
 import {
   PELAGO_PIPELINE_BLUEPRINTS,
@@ -38,84 +39,121 @@ import {
 export function PelagoPipelineBlueprintsStrip({
   bots,
   existingIds,
+  a2aPeers,
   target,
   offline,
+  onA2aDialogOpenChange,
   onDeployed
 }: {
   bots: readonly Bot[]
   existingIds: ReadonlySet<string>
+  a2aPeers?: readonly PelagoA2aPeerConfig[]
   target: PelagoPipelinesRpcTarget
   offline: boolean
+  onA2aDialogOpenChange?: (open: boolean) => void
   onDeployed: (pipelineId: string, runId?: string) => void
 }): React.JSX.Element {
   const t = useTranslate()
   const [selectedBp, setSelectedBp] = useState<PelagoPipelineBlueprint | null>(null)
   const [roleBindings, setRoleBindings] = useState<Record<string, string>>({})
+  const [selectedPeerId, setSelectedPeerId] = useState<string>('')
   const [deploying, setDeploying] = useState(false)
+
+  const enabledPeers = (a2aPeers ?? []).filter((p) => p.enabled)
+  const effectivePeerId =
+    selectedPeerId && enabledPeers.some((p) => p.peerId === selectedPeerId)
+      ? selectedPeerId
+      : (enabledPeers[0]?.peerId ?? '')
+
+  const closeDialog = () => {
+    setSelectedBp(null)
+    setSelectedPeerId('')
+    onA2aDialogOpenChange?.(false)
+  }
 
   const openBlueprint = (bp: PelagoPipelineBlueprint) => {
     setRoleBindings(matchBlueprintRolesToBots(bp, bots))
+    setSelectedPeerId('')
     setSelectedBp(bp)
+    onA2aDialogOpenChange?.(Boolean(bp.requiresA2aPeer))
   }
 
   const handleDeploy = async (runImmediately: boolean) => {
     if (!selectedBp || deploying) {
       return
     }
+    if (runImmediately && selectedBp.requiresA2aPeer && !effectivePeerId) {
+      return
+    }
     setDeploying(true)
     const bp = selectedBp
     const title = t(bp.titleKey, bp.titleFallback)
     const summary = t(bp.summaryKey, bp.summaryFallback)
+    const bindings = bp.requiresA2aPeer
+      ? { ...roleBindings, ...(effectivePeerId ? { a2aPeer: effectivePeerId } : {}) }
+      : roleBindings
     await runWithFinally(
       async () => {
+        let saved: Awaited<ReturnType<typeof upsertPelagoPipeline>>
         try {
-          const saved = await upsertPelagoPipeline(
+          saved = await upsertPelagoPipeline(
             {
               pipelineId: existingIds.has(bp.id) ? undefined : bp.id,
               name: title,
               description: summary,
               enabled: true,
-              rootNode: bp.buildRootNode(roleBindings),
+              rootNode: bp.buildRootNode(bindings),
+              ...(bp.defaultSchedule ? { schedule: bp.defaultSchedule } : {}),
               maxTotalCostUsd: 2
             },
             target
           )
-          if (saved.proposed) {
-            toast.info(
-              t(
-                'pelago.pipelines.proposedNotice',
-                'Pipeline queued for Owner approval under governance policy.'
-              )
-            )
-            setSelectedBp(null)
-            return
-          }
-          const pid = saved.pipeline?.pipelineId ?? bp.id
-          if (runImmediately && saved.pipeline) {
-            const started = await startPelagoPipelineRun({ pipelineId: pid, input: {} }, target)
-            toast.success(
-              t('pelago.pipelines.bpDeployedAndRun', 'Deployed and started "{{name}}".', {
-                name: title
-              })
-            )
-            setSelectedBp(null)
-            onDeployed(pid, started.run.runId)
-          } else {
-            toast.success(
-              t('pelago.pipelines.bpDeployed', 'Deployed SOP blueprint "{{name}}".', {
-                name: title
-              })
-            )
-            setSelectedBp(null)
-            onDeployed(pid)
-          }
         } catch (err) {
           toast.error(
             err instanceof Error
               ? err.message
               : t('pelago.pipelines.saveFailed', 'Failed to save pipeline.')
           )
+          return
         }
+        if (saved.proposed) {
+          toast.info(
+            t(
+              'pelago.pipelines.proposedNotice',
+              'Pipeline queued for Owner approval under governance policy.'
+            )
+          )
+          closeDialog()
+          return
+        }
+        const pid = saved.pipeline?.pipelineId ?? bp.id
+        if (runImmediately && saved.pipeline) {
+          try {
+            const started = await startPelagoPipelineRun({ pipelineId: pid, input: {} }, target)
+            toast.success(
+              t('pelago.pipelines.bpDeployedAndRun', 'Deployed and started "{{name}}".', {
+                name: title
+              })
+            )
+            closeDialog()
+            onDeployed(pid, started.run.runId)
+            return
+          } catch (err) {
+            toast.error(
+              err instanceof Error
+                ? err.message
+                : t('pelago.pipelines.runFailed', 'Failed to start run.')
+            )
+            closeDialog()
+            onDeployed(pid)
+            return
+          }
+        }
+        toast.success(
+          t('pelago.pipelines.bpDeployed', 'Deployed SOP blueprint "{{name}}".', { name: title })
+        )
+        closeDialog()
+        onDeployed(pid)
       },
       () => setDeploying(false)
     )
@@ -171,7 +209,7 @@ export function PelagoPipelineBlueprintsStrip({
         })}
       </div>
 
-      <Dialog open={selectedBp !== null} onOpenChange={(open) => !open && setSelectedBp(null)}>
+      <Dialog open={selectedBp !== null} onOpenChange={(open) => !open && closeDialog()}>
         <DialogContent size="form">
           <DialogHeader>
             <DialogTitle>
@@ -223,11 +261,44 @@ export function PelagoPipelineBlueprintsStrip({
                     </Select>
                   </div>
                 ))}
+                {selectedBp.requiresA2aPeer ? (
+                  enabledPeers.length > 0 ? (
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/60 px-3 py-2">
+                      <span className="text-xs font-medium text-foreground">
+                        {t('pelago.pipelines.bpA2aPeerLabel', 'Remote A2A Peer')}
+                      </span>
+                      <Select value={effectivePeerId} onValueChange={setSelectedPeerId}>
+                        <SelectTrigger size="sm" density="compact" className="w-52">
+                          <SelectValue
+                            placeholder={t('pelago.pipelines.pickA2aPeer', 'Select A2A peer...')}
+                          />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {enabledPeers.map((peer) => (
+                            <SelectItem key={peer.peerId} value={peer.peerId}>
+                              {peer.name} ({peer.peerId})
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  ) : (
+                    <div className="flex items-start gap-2 rounded-lg border border-[var(--status-warning-border)] bg-[var(--status-warning-background)] px-3 py-2 text-3xs text-foreground">
+                      <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+                      <span>
+                        {t(
+                          'pelago.pipelines.bpNoA2aPeers',
+                          'No enabled A2A peers registered on this host yet. You can create the blueprint now and bind a peer after configuring Cross-Team A2A.'
+                        )}
+                      </span>
+                    </div>
+                  )
+                ) : null}
               </div>
             </div>
           ) : null}
           <DialogFooter>
-            <Button variant="ghost" size="sm" onClick={() => setSelectedBp(null)}>
+            <Button variant="ghost" size="sm" onClick={closeDialog}>
               {t('pelago.common.cancel', 'Cancel')}
             </Button>
             <Button
@@ -240,7 +311,9 @@ export function PelagoPipelineBlueprintsStrip({
             </Button>
             <Button
               size="sm"
-              disabled={deploying || offline}
+              disabled={
+                deploying || offline || Boolean(selectedBp?.requiresA2aPeer && !effectivePeerId)
+              }
               onClick={() => void handleDeploy(true)}
             >
               <Play className="size-3.5" aria-hidden />

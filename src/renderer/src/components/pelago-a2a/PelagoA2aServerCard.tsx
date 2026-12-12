@@ -53,6 +53,13 @@ export function PelagoA2aServerCard({
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const tokenClearTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
+  const publicBase = server.publicBaseUrl?.trim().replace(/\/+$/, '') || null
+  const pairingCardUrl = publicBase
+    ? `${publicBase}/.well-known/agent-card.json`
+    : server.listening
+      ? server.cardUrl
+      : null
+  const pairingEndpointUrl = server.listening || publicBase ? agentCard.url : null
   const companyName = companyNameDraft ?? server.companyName
   const portInput = portDraft ?? String(server.port)
   const visibleMintedToken =
@@ -370,6 +377,9 @@ export function PelagoA2aServerCard({
         tokens={server.tokens}
         tokenLabel={tokenLabel}
         visibleMintedToken={visibleMintedToken}
+        cardUrl={pairingCardUrl}
+        endpointUrl={pairingEndpointUrl}
+        skillIds={agentCard.skills.map((s) => s.id)}
         busy={busy}
         offline={offline}
         onTokenLabelChange={setTokenLabel}

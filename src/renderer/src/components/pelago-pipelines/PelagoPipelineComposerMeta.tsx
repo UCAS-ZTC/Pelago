@@ -1,8 +1,45 @@
-// Metadata, cost/concurrency guardrails, and zero-idle Cron Schedule form section for PelagoPipelineComposerSheet.
-import { Clock } from 'lucide-react'
+// Metadata, cost/concurrency guardrails, and zero-idle Cron Schedule form with presets + Next 3 runs preview.
+import { useMemo, useState } from 'react'
+import { Clock, Globe } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
+import { getIntlLocale } from '@/i18n/i18n'
 import { useTranslate } from '@/i18n/use-translate'
+import { computeNextPipelineCronRun } from '../../../../shared/ztc-bots/pelago-pipeline-cron'
+
+const CRON_PRESETS: readonly { expr: string; labelKey: string; fallback: string }[] = [
+  { expr: '@hourly', labelKey: 'pelago.pipelines.cronHourly', fallback: 'Hourly' },
+  { expr: '@daily', labelKey: 'pelago.pipelines.cronDaily', fallback: 'Daily 09:00' },
+  { expr: '@weekdays', labelKey: 'pelago.pipelines.cronWeekdays', fallback: 'Weekdays 09:00' },
+  { expr: '@weekly', labelKey: 'pelago.pipelines.cronWeekly', fallback: 'Weekly Mon' }
+]
+
+function detectLocalTimezone(): string {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || ''
+  } catch {
+    return ''
+  }
+}
+
+function formatPreviewTimestamp(ms: number, timezone: string): string {
+  const locale = getIntlLocale()
+  try {
+    return new Intl.DateTimeFormat(locale, {
+      month: 'short',
+      day: 'numeric',
+      weekday: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+      ...(timezone ? { timeZone: timezone } : {})
+    }).format(new Date(ms))
+  } catch {
+    return new Intl.DateTimeFormat(locale, { dateStyle: 'short', timeStyle: 'short' }).format(
+      new Date(ms)
+    )
+  }
+}
 
 export function PelagoPipelineComposerMeta({
   name,
@@ -36,6 +73,53 @@ export function PelagoPipelineComposerMeta({
   onScheduleTimezone: (v: string) => void
 }): React.JSX.Element {
   const t = useTranslate()
+  const localTz = useMemo(() => detectLocalTimezone(), [])
+  const [referenceNowMs] = useState(() => Date.now())
+
+  const schedulePreview = useMemo(() => {
+    if (!scheduleEnabled) {
+      return null
+    }
+    const cron = scheduleCron.trim()
+    const tz = scheduleTimezone.trim() || undefined
+    if (!cron) {
+      return {
+        ok: false as const,
+        error: t('pelago.pipelines.cronEmpty', 'Enter a cron expression.')
+      }
+    }
+    try {
+      const runs: number[] = []
+      let cursor = referenceNowMs
+      for (let i = 0; i < 3; i += 1) {
+        const next = computeNextPipelineCronRun(cron, cursor, tz)
+        if (next === null) {
+          break
+        }
+        runs.push(next)
+        cursor = next
+      }
+      if (runs.length === 0) {
+        return {
+          ok: false as const,
+          error: t(
+            'pelago.pipelines.cronNoMatch',
+            'Cron expression never matches any calendar date within 4 years.'
+          )
+        }
+      }
+      return {
+        ok: true as const,
+        formatted: runs.map((ts) => formatPreviewTimestamp(ts, tz ?? ''))
+      }
+    } catch (err) {
+      return {
+        ok: false as const,
+        error: err instanceof Error ? err.message : String(err)
+      }
+    }
+  }, [scheduleEnabled, scheduleCron, scheduleTimezone, referenceNowMs, t])
+
   return (
     <div className="grid grid-cols-1 gap-2 rounded-xl border bg-muted/20 p-3 sm:grid-cols-2">
       <label className="flex flex-col gap-1 sm:col-span-2">
@@ -106,24 +190,69 @@ export function PelagoPipelineComposerMeta({
           />
         </div>
         {scheduleEnabled ? (
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            <Input
-              variant="code"
-              density="compact"
-              value={scheduleCron}
-              placeholder="@daily or 0 9 * * 1-5"
-              onChange={(e) => onScheduleCron(e.target.value)}
-            />
-            <Input
-              variant="code"
-              density="compact"
-              value={scheduleTimezone}
-              placeholder={t(
-                'pelago.pipelines.scheduleTzPlaceholder',
-                'Timezone (optional, e.g. Asia/Shanghai)'
-              )}
-              onChange={(e) => onScheduleTimezone(e.target.value)}
-            />
+          <div className="flex flex-col gap-2">
+            <div className="flex flex-wrap items-center gap-1">
+              {CRON_PRESETS.map((preset) => (
+                <Button
+                  key={preset.expr}
+                  size="xs"
+                  variant={scheduleCron.trim() === preset.expr ? 'secondary' : 'outline'}
+                  onClick={() => onScheduleCron(preset.expr)}
+                >
+                  {t(preset.labelKey, preset.fallback)}
+                </Button>
+              ))}
+            </div>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <Input
+                variant="code"
+                density="compact"
+                value={scheduleCron}
+                placeholder="@daily or 0 9 * * 1-5"
+                onChange={(e) => onScheduleCron(e.target.value)}
+              />
+              <div className="flex items-center gap-1">
+                <Input
+                  variant="code"
+                  density="compact"
+                  className="flex-1"
+                  value={scheduleTimezone}
+                  placeholder={t(
+                    'pelago.pipelines.scheduleTzPlaceholder',
+                    'Timezone (optional, e.g. Asia/Shanghai)'
+                  )}
+                  onChange={(e) => onScheduleTimezone(e.target.value)}
+                />
+                {localTz ? (
+                  <Button
+                    size="xs"
+                    variant="ghost"
+                    title={localTz}
+                    onClick={() => onScheduleTimezone(localTz)}
+                  >
+                    <Globe className="size-3" aria-hidden />
+                    {t('pelago.pipelines.useLocalTz', 'Local')}
+                  </Button>
+                ) : null}
+              </div>
+            </div>
+            {schedulePreview ? (
+              schedulePreview.ok ? (
+                <div className="flex flex-wrap items-center gap-1.5 rounded-md border border-border/60 bg-background px-2 py-1 text-3xs text-muted-foreground">
+                  <span className="font-medium text-foreground">
+                    {t('pelago.pipelines.nextRunsPreview', 'Next 3 runs:')}
+                  </span>
+                  {schedulePreview.formatted.map((label, idx) => (
+                    <span key={`${label}-${idx}`} className="font-mono tabular-nums">
+                      {idx > 0 ? '· ' : ''}
+                      {label}
+                    </span>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-3xs text-destructive">{schedulePreview.error}</p>
+              )
+            ) : null}
           </div>
         ) : null}
       </div>

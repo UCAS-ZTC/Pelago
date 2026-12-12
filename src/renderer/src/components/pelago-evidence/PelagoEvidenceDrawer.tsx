@@ -17,6 +17,7 @@ import {
   usePelagoArtifact,
   type PelagoArtifactsRuntimeTarget
 } from './pelago-artifacts-client'
+import { PelagoEvidenceFilterBar } from './PelagoEvidenceFilterBar'
 import { PelagoSourceHighlightViewer } from './PelagoSourceHighlightViewer'
 
 export function PelagoVerificationBadge({
@@ -118,6 +119,7 @@ export function PelagoEvidenceSection({
     true
   )
   const [filter, setFilter] = useState<'all' | 'grounded' | 'ungrounded'>('all')
+  const [selectedPage, setSelectedPage] = useState<number | null>(null)
   const [selectedSpanId, setSelectedSpanId] = useState<string | null>(evidence.spanIds?.[0] ?? null)
 
   const baseSpans = useMemo<PelagoGroundingSpan[]>(() => {
@@ -130,15 +132,33 @@ export function PelagoEvidenceSection({
     return narrowed.length > 0 ? narrowed : artifact.spans
   }, [artifact, evidence.spanIds])
 
+  const availablePages = useMemo<number[]>(() => {
+    const pages = new Set<number>()
+    for (const s of baseSpans) {
+      if (typeof s.pageNumber === 'number' && s.pageNumber >= 1) {
+        pages.add(s.pageNumber)
+      }
+    }
+    return [...pages].sort((a, b) => a - b)
+  }, [baseSpans])
+
+  const effectiveSelectedPage =
+    selectedPage !== null && filter !== 'ungrounded' && availablePages.includes(selectedPage)
+      ? selectedPage
+      : null
+
   const scopedSpans = useMemo<PelagoGroundingSpan[]>(() => {
+    let list = baseSpans
     if (filter === 'grounded') {
-      return baseSpans.filter((s) => s.alignmentStatus !== 'ungrounded')
+      list = list.filter((s) => s.alignmentStatus !== 'ungrounded')
+    } else if (filter === 'ungrounded') {
+      list = list.filter((s) => s.alignmentStatus === 'ungrounded')
     }
-    if (filter === 'ungrounded') {
-      return baseSpans.filter((s) => s.alignmentStatus === 'ungrounded')
+    if (effectiveSelectedPage !== null) {
+      list = list.filter((s) => s.pageNumber === effectiveSelectedPage)
     }
-    return baseSpans
-  }, [baseSpans, filter])
+    return list
+  }, [baseSpans, filter, effectiveSelectedPage])
 
   const baseCounts = useMemo(() => {
     let grounded = 0
@@ -222,34 +242,24 @@ export function PelagoEvidenceSection({
         />
       ) : null}
 
-      <div className="flex flex-wrap items-center gap-1">
-        {(
-          [
-            ['all', t('ztc.commandCenter.filterAll', 'All'), baseCounts.all],
-            ['grounded', t('pelago.evidence.filterGrounded', 'Grounded'), baseCounts.grounded],
-            [
-              'ungrounded',
-              t('pelago.evidence.filterUngrounded', 'Ungrounded'),
-              baseCounts.ungrounded
-            ]
-          ] as const
-        ).map(([id, label, count]) => (
-          <button
-            key={id}
-            type="button"
-            aria-pressed={filter === id}
-            onClick={() => setFilter(id)}
-            className={cn(
-              'rounded-full border px-2 py-0.5 text-3xs font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
-              filter === id
-                ? 'border-primary/60 bg-accent text-accent-foreground'
-                : 'border-border bg-card text-muted-foreground hover:text-foreground'
-            )}
-          >
-            {`${label} (${count})`}
-          </button>
-        ))}
-      </div>
+      <PelagoEvidenceFilterBar
+        filter={filter}
+        counts={baseCounts}
+        availablePages={availablePages}
+        effectiveSelectedPage={effectiveSelectedPage}
+        onSelectFilter={(id) => {
+          setFilter(id)
+          if (id === 'ungrounded') {
+            setSelectedPage(null)
+          }
+        }}
+        onSelectPage={(pg) => {
+          if (pg !== null && filter === 'ungrounded') {
+            setFilter('all')
+          }
+          setSelectedPage(pg)
+        }}
+      />
 
       {scopedSpans.length === 0 ? (
         <p className="rounded-lg border border-dashed border-border bg-muted/20 p-3 text-2xs text-muted-foreground">
@@ -281,11 +291,15 @@ export function PelagoEvidenceSection({
                       </Badge>
                     </div>
                     <span className="font-mono text-3xs tabular-nums text-muted-foreground">
-                      {hasOffsets
-                        ? `L${span.lineStart} · ${span.charStart}-${span.charEnd}`
-                        : span.lineStart !== null
-                          ? `L${span.lineStart}`
-                          : t('pelago.evidence.notInSource', 'Not found in source')}
+                      {span.pageNumber != null
+                        ? `P.${span.pageNumber}${span.lineStart !== null ? ` · L${span.lineStart}` : ''}`
+                        : span.rowNumber != null && span.columnName
+                          ? `R${span.rowNumber} · ${span.columnName}`
+                          : hasOffsets
+                            ? `L${span.lineStart} · ${span.charStart}-${span.charEnd}`
+                            : span.lineStart !== null
+                              ? `L${span.lineStart}`
+                              : t('pelago.evidence.notInSource', 'Not found in source')}
                     </span>
                   </div>
                   <p className="text-xs leading-snug break-words text-foreground">
@@ -340,7 +354,7 @@ export function PelagoEvidenceDrawer({
         <div className="scrollbar-sleek flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pb-4">
           {evidence ? (
             <PelagoEvidenceSection
-              key={evidence.artifactId}
+              key={`${evidence.artifactId}:${evidence.spanIds?.join(',') ?? ''}:${hostId ?? resolveArtifactsTargetHostId(target)}`}
               evidence={evidence}
               hostId={hostId}
               target={target}

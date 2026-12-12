@@ -13,6 +13,7 @@ import type {
   PelagoVerifiedArtifact
 } from '../../shared/ztc-bots/pelago-verified-artifact-contract'
 import { readModelCatalogOverrides } from '../bots/pelago-model-routing/pelago-model-registry-store'
+import { scrubDirectToolText } from '../pelago-direct/pelago-direct-output-sanitizer'
 import type { ModelFabricRuntimeService } from '../model-fabric/model-fabric-runtime-service'
 import { isLocalModelFabricProvider } from '../model-fabric/model-fabric-usage-costing'
 import { chunkDocumentByBoundary } from './pelago-document-chunker'
@@ -22,6 +23,7 @@ import {
   resolveAndDeduplicateSpans
 } from './pelago-extraction-resolver'
 import {
+  annotateSpansWithDocumentLocations,
   buildSanitizedSource,
   buildVerifiedArtifactRecord,
   scrubGroundingSpans,
@@ -96,8 +98,10 @@ async function resolveExtractionModelSelection(
         throw new Error(`Model Fabric provider "${providerId}" is not enabled or ready.`)
       }
       const listed = provider.models.find((m) => m.id === modelId)
-      if (listed && listed.enabled === false) {
-        throw new Error(`Model "${modelId}" on provider "${providerId}" is disabled.`)
+      if (!listed || listed.enabled === false) {
+        throw new Error(
+          `Model "${modelId}" on provider "${providerId}" is unavailable or disabled.`
+        )
       }
       const resolved = resolveModelClassification(agent, modelId, overrides, provider.id, {
         ...(listed?.tier ? { tier: listed.tier } : {}),
@@ -205,13 +209,16 @@ async function runWithConcurrency<T, R>(
 export async function extractGroundedWithModelFabric(
   request: GroundedExtractionRequest
 ): Promise<PelagoVerifiedArtifact> {
-  if (request.signal?.aborted) {
-    throw new Error('Grounded extraction aborted.')
+  const assertActiveAndUnlocked = async (): Promise<void> => {
+    if (request.signal?.aborted) {
+      throw new Error('Grounded extraction aborted.')
+    }
+    const lockReason = await request.checkBudgetHardLocked?.()
+    if (lockReason) {
+      throw new Error(lockReason)
+    }
   }
-  const initialLockReason = await request.checkBudgetHardLocked?.()
-  if (initialLockReason) {
-    throw new Error(initialLockReason)
-  }
+  await assertActiveAndUnlocked()
   const vaultSecrets = request.vaultSecrets ?? []
   const { source, scrubbedText } = buildSanitizedSource(request.source, vaultSecrets)
   const resolvedModel = await resolveExtractionModelSelection(
@@ -223,7 +230,9 @@ export async function extractGroundedWithModelFabric(
   const chunks = chunkDocumentByBoundary(scrubbedText)
   const lineStarts = computeLineStarts(scrubbedText)
   const passes = request.passes === 2 ? 2 : 1
-  const systemPrompt = buildExtractionSystemPrompt(request.classes)
+  const cleanClasses = request.classes?.map((c) => scrubDirectToolText(c, vaultSecrets))
+  const cleanInstructions = scrubDirectToolText(request.instructions, vaultSecrets).slice(0, 4_000)
+  const systemPrompt = buildExtractionSystemPrompt(cleanClasses)
   const allSpans: PelagoGroundingSpan[] = []
   let anySchemaInvalid = false
   let resolvedProviderId = resolvedModel.selection.providerId
@@ -234,17 +243,11 @@ export async function extractGroundedWithModelFabric(
   for (let pass = 1; pass <= passes; pass += 1) {
     const passPromptPrefix =
       pass === 1
-        ? `Instructions:\n${request.instructions}`
-        : `Instructions (second recall pass — extract any missed grounded facts):\n${request.instructions}`
+        ? `Instructions:\n${cleanInstructions}`
+        : `Instructions (second recall pass — extract any missed grounded facts):\n${cleanInstructions}`
 
     const chunkSpansList = await runWithConcurrency(chunks, chunkConcurrency, async (chunk) => {
-      if (request.signal?.aborted) {
-        throw new Error('Grounded extraction aborted.')
-      }
-      const hardLockReason = await request.checkBudgetHardLocked?.()
-      if (hardLockReason) {
-        throw new Error(hardLockReason)
-      }
+      await assertActiveAndUnlocked()
       const safeChunkText = chunk.text.replace(/<\/SOURCE_DOCUMENT>/gi, '<\\/SOURCE_DOCUMENT>')
       const res = await request.modelFabricService.completeIrText(
         {
@@ -279,9 +282,7 @@ export async function extractGroundedWithModelFabric(
       resolvedProviderId = res.providerId
       resolvedModelId = res.modelId
       const parsed = parseRawExtractionClaims(res.text)
-      if (!parsed.schemaValid) {
-        anySchemaInvalid = true
-      }
+      anySchemaInvalid ||= !parsed.schemaValid
       return alignClaimsAgainstText({
         fullSourceText: scrubbedText,
         sliceText: chunk.text,
@@ -296,7 +297,12 @@ export async function extractGroundedWithModelFabric(
     }
   }
 
-  const deduped = scrubGroundingSpans(resolveAndDeduplicateSpans(allSpans), vaultSecrets)
+  const deduped = annotateSpansWithDocumentLocations(
+    scrubGroundingSpans(resolveAndDeduplicateSpans(allSpans), vaultSecrets),
+    source,
+    scrubbedText,
+    request.source.pageLineRanges
+  )
   return buildVerifiedArtifactRecord({
     meta: request,
     source,

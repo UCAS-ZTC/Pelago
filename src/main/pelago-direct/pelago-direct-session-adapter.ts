@@ -7,7 +7,10 @@ import type {
   AgentSessionRecord
 } from '../../shared/agent-session/lifecycle/agent-session-record'
 import type { Bot } from '../../shared/bot-types'
-import type { PelagoModelBudget } from '../../shared/ztc-bots/pelago-model-registry-schema'
+import type {
+  PelagoModelBudget,
+  PelagoRoutableTier
+} from '../../shared/ztc-bots/pelago-model-registry-schema'
 import type { PelagoVerifiedArtifact } from '../../shared/ztc-bots/pelago-verified-artifact-contract'
 import { toolFreeSession } from '../bots/bot-look-around-policy'
 import { getHostModelFabricService } from '../model-fabric/model-fabric-runtime-service'
@@ -42,6 +45,8 @@ export type PelagoDirectAdapterDeps = {
   readRecord: (sessionId: string) => AgentSessionRecord | null
   readBotForSession?: (sessionId: string, record: AgentSessionRecord | null) => Bot | null
   resolveBotBudget?: (bot: Bot) => Promise<PelagoModelBudget | undefined>
+  resolveBotAllowedTiers?: (bot: Bot) => Promise<readonly PelagoRoutableTier[]>
+  readSessionActsForOwner?: (sessionId: string) => boolean
   saveVerifiedArtifact?: (artifact: PelagoVerifiedArtifact) => Promise<PelagoVerifiedArtifact>
   onLifecycle: (event: StructuredAgentSessionLifecycleEvent) => void
 }
@@ -115,6 +120,7 @@ export class PelagoDirectSessionAdapter implements StructuredAgentRuntimeAdapter
         processStartTimeMs: null
       }
       const session = new PelagoDirectSession({
+        ...this.deps,
         sessionId: id,
         fence: input.fence,
         spawnToken: input.spawnToken,
@@ -124,13 +130,11 @@ export class PelagoDirectSessionAdapter implements StructuredAgentRuntimeAdapter
         reads: () => this.deps.reads(id),
         readRecord: () => this.deps.readRecord(id),
         readBot: () => this.deps.readBotForSession?.(id, this.deps.readRecord(id)) ?? null,
-        resolveBotBudget: this.deps.resolveBotBudget,
-        saveVerifiedArtifact: this.deps.saveVerifiedArtifact,
+        readActsForOwner: () => this.deps.readSessionActsForOwner?.(id) ?? true,
         readOnlyMode,
         standingInstructions,
         initialOptions: input.options ?? {},
-        initialPermissionMode: input.permissionMode,
-        onLifecycle: this.deps.onLifecycle
+        initialPermissionMode: input.permissionMode
       })
       this.sessions.set(id, session)
       await input.onSpawned?.(processIdentity)

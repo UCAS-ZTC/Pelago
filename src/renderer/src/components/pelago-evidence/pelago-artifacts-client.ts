@@ -243,7 +243,7 @@ export function openEvidenceSourceInEditor(args: {
       suppressActiveRuntimeFallback: parsedHost?.kind !== 'runtime'
     }
   )
-  if (language === 'markdown') {
+  if (language === 'markdown' || language === 'csv' || language === 'tsv') {
     store.setMarkdownViewMode(fileId, 'source')
   }
   const line = span?.lineStart ?? 1
