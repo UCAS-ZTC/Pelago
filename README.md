@@ -8,6 +8,9 @@
   <p><em>Your AI agents shouldn't feel like a pile of disconnected chat tabs. Run them like a real organization — and switch into a focused coding workspace whenever you write code.</em></p>
 
   <p>
+    <a href="https://github.com/UCAS-ZTC/Pelago/stargazers">
+      <img src="https://img.shields.io/github/stars/UCAS-ZTC/Pelago?style=for-the-badge&logo=github&logoColor=white&color=d97706&label=Stars" alt="GitHub Stars" />
+    </a>
     <a href="https://github.com/UCAS-ZTC/Pelago/releases/latest">
       <img src="https://img.shields.io/github/v/release/UCAS-ZTC/Pelago?style=for-the-badge&color=0b766c&label=Release" alt="Latest Release" />
     </a>
