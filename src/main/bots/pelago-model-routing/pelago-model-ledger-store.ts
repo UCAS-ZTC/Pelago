@@ -1,7 +1,7 @@
 // Dedicated WAL SQLite ledger for Tier 3 handoff checkpoints & persistent FinOps model usage events.
 // Stored at `~/.orca/bots/_shared/pelago-model-ledger.sqlite` so upstream journal schemas stay untouched.
 import { mkdirSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { dirname } from 'node:path'
 import type {
   PelagoHandoffCheckpointSummary,
   PelagoModelFinopsSummary,
@@ -9,8 +9,6 @@ import type {
 } from '../../../shared/ztc-bots/pelago-model-finops-types'
 import { hardenSqliteDatabaseFiles } from '../../sqlite/harden-database-files'
 import SyncDatabase from '../../sqlite/sync-database'
-import { botsRootFolder } from '../bot-home'
-import { ztcSharedBotsFolder } from '../ztc-shared/ztc-shared-bot-store'
 import {
   aggregateUsageEventRows,
   FRONTIER_REF_CACHE_READ_PER_1M,
@@ -286,6 +284,20 @@ export class PelagoModelLedgerStore {
     return aggregateUsageEventRows(rows, windowDays, now)
   }
 
+  readSessionSpendUsd(sessionId: string, sinceMs = 0): number {
+    if (this.closed || !sessionId) {
+      return 0
+    }
+    const row = this.db
+      .prepare(
+        `SELECT COALESCE(SUM(cost_usd), 0) AS total_usd
+         FROM pelago_model_usage_events
+         WHERE session_id = ? AND created_at >= ?`
+      )
+      .get(sessionId, Math.max(0, Math.floor(sinceMs))) as { total_usd: number } | undefined
+    return roundUsd(safeNonNegNumber(row?.total_usd))
+  }
+
   /** Deletes all recorded usage events (e.g. clearing historical test runs). */
   clearUsageEvents(): number {
     if (this.closed) {
@@ -296,23 +308,4 @@ export class PelagoModelLedgerStore {
   }
 }
 
-let hostLedgerSingleton: { path: string; store: PelagoModelLedgerStore } | null = null
-
-export function getHostModelLedgerStore(botsRoot = botsRootFolder()): PelagoModelLedgerStore {
-  const path = join(ztcSharedBotsFolder(botsRoot), 'pelago-model-ledger.sqlite')
-  if (hostLedgerSingleton?.path === path && !hostLedgerSingleton.store.isClosed) {
-    return hostLedgerSingleton.store
-  }
-  const prev = hostLedgerSingleton
-  hostLedgerSingleton = null
-  prev?.store.close()
-  const store = PelagoModelLedgerStore.open(path)
-  hostLedgerSingleton = { path, store }
-  return store
-}
-
-export function closeHostModelLedgerStore(): void {
-  const prev = hostLedgerSingleton
-  hostLedgerSingleton = null
-  prev?.store.close()
-}
+export { closeHostModelLedgerStore, getHostModelLedgerStore } from './pelago-model-ledger-singleton'

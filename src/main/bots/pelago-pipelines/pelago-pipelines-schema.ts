@@ -14,6 +14,7 @@ import {
   type PelagoPipelinePausedReason,
   type PelagoPipelineResolvedExecutionMode,
   type PelagoPipelineRun,
+  type PelagoPipelineSchedule,
   type PelagoPipelineSequenceNode,
   type PelagoPipelineStepExecution,
   type PelagoPipelineTrajectoryEvent,
@@ -72,7 +73,10 @@ const PIPELINE_NODE_KINDS: readonly PelagoPipelineNode['kind'][] = [
   'sequence',
   'parallel',
   'loop',
+  'branch',
+  'subpipeline',
   'agent_step',
+  'remote_agent_step',
   'gate_step'
 ]
 
@@ -118,7 +122,9 @@ const PIPELINE_EXECUTION_MODES: readonly PelagoPipelineResolvedExecutionMode[] =
   'direct_http',
   'delegation',
   'headless',
-  'gate'
+  'gate',
+  'subpipeline',
+  'a2a_remote'
 ]
 
 function parseExecutionMode(raw: unknown): PelagoPipelineResolvedExecutionMode {
@@ -145,6 +151,7 @@ export function definitionRowToRecord(row: Record<string, unknown>): PelagoPipel
     enabled: Number(row.enabled ?? 1) === 1,
     rootNode,
     defaultState: parseJson<Record<string, unknown>>(row.default_state_json, {}),
+    schedule: parseJson<PelagoPipelineSchedule | null>(row.schedule_json, null),
     maxTotalCostUsd: typeof row.max_total_cost_usd === 'number' ? row.max_total_cost_usd : null,
     maxDurationMs: typeof row.max_duration_ms === 'number' ? row.max_duration_ms : null,
     maxConcurrentRuns: Number(row.max_concurrent_runs ?? 2),
@@ -197,6 +204,22 @@ export function runRowToRecord(row: Record<string, unknown>): PelagoPipelineRun 
         parsedCursor.loopIterations && typeof parsedCursor.loopIterations === 'object'
           ? parsedCursor.loopIterations
           : {},
+      branchChoices:
+        parsedCursor.branchChoices && typeof parsedCursor.branchChoices === 'object'
+          ? parsedCursor.branchChoices
+          : undefined,
+      pendingSubpipelineRunIds:
+        parsedCursor.pendingSubpipelineRunIds &&
+        typeof parsedCursor.pendingSubpipelineRunIds === 'object'
+          ? parsedCursor.pendingSubpipelineRunIds
+          : undefined,
+      a2aCallerTokenId:
+        typeof parsedCursor.a2aCallerTokenId === 'string' ? parsedCursor.a2aCallerTokenId : null,
+      effectiveMaxTotalCostUsd:
+        typeof parsedCursor.effectiveMaxTotalCostUsd === 'number' &&
+        Number.isFinite(parsedCursor.effectiveMaxTotalCostUsd)
+          ? parsedCursor.effectiveMaxTotalCostUsd
+          : null,
       ancestorPipelineIds: Array.isArray(parsedCursor.ancestorPipelineIds)
         ? parsedCursor.ancestorPipelineIds
         : undefined,

@@ -64,11 +64,20 @@ export type SealedStructuredSessionChild = {
   commandEnv: Record<string, string>
 }
 
+function isDynamicPelagoSecretEnvKey(key: string): boolean {
+  const upper = key.toUpperCase()
+  return (
+    upper.startsWith('PELAGO_IM_') ||
+    upper.startsWith('ORCA_IM_') ||
+    upper.startsWith('PELAGO_A2A_') ||
+    upper.startsWith('ORCA_A2A_')
+  )
+}
+
 function collectDynamicImEnvKeys(env: Readonly<Record<string, string | undefined>>): string[] {
   const out: string[] = []
   for (const key of Object.keys(env)) {
-    const upper = key.toUpperCase()
-    if (upper.startsWith('PELAGO_IM_') || upper.startsWith('ORCA_IM_')) {
+    if (isDynamicPelagoSecretEnvKey(key)) {
       out.push(key)
     }
   }
@@ -78,8 +87,7 @@ function collectDynamicImEnvKeys(env: Readonly<Record<string, string | undefined
 function stripPrefixedImEnv(env: Readonly<Record<string, string>>): Record<string, string> {
   const out: Record<string, string> = {}
   for (const [key, value] of Object.entries(env)) {
-    const upper = key.toUpperCase()
-    if (!upper.startsWith('PELAGO_IM_') && !upper.startsWith('ORCA_IM_')) {
+    if (!isDynamicPelagoSecretEnvKey(key)) {
       out[key] = value
     }
   }

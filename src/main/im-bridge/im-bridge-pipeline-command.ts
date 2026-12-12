@@ -34,10 +34,14 @@ export async function handleImPipelineCommand(
       if (pipes.length === 0) {
         return { handled: true, replyText: 'No SOP pipelines configured yet.' }
       }
-      const pipeLines = pipes.map(
+      const cappedPipes = pipes.slice(0, 20)
+      const pipeLines = cappedPipes.map(
         (p) =>
-          `- \`${sanitizeImInlineText(p.pipelineId, 48)}\` **${sanitizeImInlineText(p.name, 64)}** (${p.enabled ? 'on' : 'off'})`
+          `- \`${sanitizeImInlineText(p.pipelineId, 48)}\` **${sanitizeImInlineText(p.name, 64)}** (${p.enabled ? 'on' : 'off'}${p.schedule?.enabled ? ` · ⏰ ${sanitizeImInlineText(p.schedule.cron, 32)}` : ''})`
       )
+      if (pipes.length > cappedPipes.length) {
+        pipeLines.push(`- … (+${pipes.length - cappedPipes.length} more)`)
+      }
       const runLines =
         runs.length > 0
           ? [

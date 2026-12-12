@@ -85,6 +85,9 @@ export async function appendPipelineScopedMemory(
     message = res.alreadyInMemory ? 'Memory already recorded' : 'Appended to Shared Brain'
     scopeKey = 'shared'
   } else if (mem.scope === 'department') {
+    if (!run.actsForOwner) {
+      throw new Error('Only owner-authorized pipeline runs can write to shared department memory.')
+    }
     if (!mem.departmentId) {
       throw new Error('Department memory sink requires a departmentId.')
     }
@@ -103,6 +106,9 @@ export async function appendPipelineScopedMemory(
     const targetBot = mem.botId ? runtime.bots.list().find((b) => b.id === mem.botId) : undefined
     if (!targetBot) {
       throw new Error(`Bot memory sink target not found: ${mem.botId ?? '(empty)'}`)
+    }
+    if (!run.actsForOwner && targetBot.id !== run.initiatedByBotId) {
+      throw new Error('External pipeline runs cannot write into another bot’s private memory.')
     }
     const cleanText = `${mem.factText.trim().replace(/\r?\n+/g, ' ')} · from: ${mem.sourceLabel}`
     let stated = false

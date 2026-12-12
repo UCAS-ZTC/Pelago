@@ -1,13 +1,6 @@
-// RPC methods for Pelago SOP Pipeline runs, controls, gate approvals, and Model-Swap Replay Eval.
+// RPC methods for Pelago SOP Pipeline runs, controls, and human-approval gates.
 import { effectiveBotAuthority } from '../../../../shared/ztc-bots/pelago-org-authority'
 import {
-  pipelineContainsImSink,
-  pipelineContainsShellGate
-} from '../../../../shared/ztc-bots/pelago-pipeline-ast-checks'
-import {
-  PelagoPipelineEvalCompareParams,
-  PelagoPipelineEvalGetParams,
-  PelagoPipelineEvalListParams,
   PelagoPipelineGateDecideParams,
   PelagoPipelineRunCancelParams,
   PelagoPipelineRunGetParams,
@@ -16,42 +9,11 @@ import {
   PelagoPipelineRunStartParams,
   PelagoPipelineRunsListParams
 } from '../../../../shared/ztc-bots/pelago-pipeline-rpc-params'
-import { botTurnFor } from '../../../bots/bot-turn-for'
-import {
-  isLocalHumanCliCaller,
-  resolveCallerBotFromRpc
-} from '../../../bots/pelago-org/pelago-governance-runtime-auth'
+import { analyzePipelineSecurityScope } from '../../../bots/pelago-pipelines/pelago-pipeline-security-scope'
 import { readZtcSharedDefaults } from '../../../bots/ztc-shared/ztc-shared-defaults-and-skills'
 import { defineMethod, InvalidArgumentError } from '../core'
-
-async function resolveRunCallerProvenance(
-  context: Parameters<Parameters<typeof defineMethod>[0]['handler']>[1],
-  params: { callerSessionId?: string; botToken?: string }
-) {
-  const resolved = resolveCallerBotFromRpc(context, params)
-  const isHumanCli = isLocalHumanCliCaller(context, params, resolved)
-  const isOwner = !resolved.isAgent || isHumanCli
-  if (!isOwner && !resolved.callerBot) {
-    throw new InvalidArgumentError(
-      'Pipeline execution requires the owner desktop/CLI or a verified local bot session.'
-    )
-  }
-  const turnActsForOwner =
-    !isOwner && resolved.callerBot && resolved.verifiedSessionId
-      ? (await botTurnFor(context.runtime, resolved.verifiedSessionId, {
-          verifiedSessionId: resolved.verifiedSessionId
-        })) === 'owner'
-      : false
-  const actsForOwner = isOwner || turnActsForOwner
-  return {
-    isOwner,
-    actsForOwner,
-    provenance: actsForOwner ? ('owner' as const) : ('external' as const),
-    callerBot: resolved.callerBot,
-    callerBotId: resolved.callerBot?.id ?? null,
-    verifiedSessionId: resolved.verifiedSessionId ?? null
-  }
-}
+import { resolveRunCallerProvenance } from './pelago-pipeline-caller-provenance'
+import { PELAGO_PIPELINE_EVAL_METHODS } from './pelago-pipeline-eval-methods'
 
 export const PELAGO_PIPELINE_RUN_METHODS = [
   defineMethod({
@@ -60,25 +22,46 @@ export const PELAGO_PIPELINE_RUN_METHODS = [
     params: PelagoPipelineRunStartParams,
     handler: async (params, context) => {
       const caller = await resolveRunCallerProvenance(context, params)
+      const allDefs = await context.runtime.pelagoPipelines.listDefinitions(false)
+      const def = allDefs.find((d) => d.pipelineId === params.pipelineId) ?? null
+      const scope = def ? analyzePipelineSecurityScope(allDefs, def.rootNode, def.pipelineId) : null
+
+      if (context.pairedDeviceId !== undefined) {
+        if (params.modelOverrides && params.modelOverrides.length > 0) {
+          throw new InvalidArgumentError(
+            'Pipeline modelOverrides must be launched from the desktop host.'
+          )
+        }
+        if (scope?.hasShell) {
+          throw new InvalidArgumentError(
+            'Pipelines containing shell gates must be launched from the desktop host.'
+          )
+        }
+      }
+
       if (!caller.isOwner) {
         if (params.modelOverrides && params.modelOverrides.length > 0) {
           throw new InvalidArgumentError('Only the owner can pass modelOverrides to pipeline runs.')
         }
-        const def = await context.runtime.pelagoPipelines.getDefinition(params.pipelineId)
         if (
-          def &&
-          (pipelineContainsShellGate(def.rootNode) || pipelineContainsImSink(def.rootNode))
+          scope &&
+          (scope.hasShell ||
+            scope.hasIm ||
+            scope.hasSharedSink ||
+            scope.hasRemote ||
+            scope.unresolvedChildIds.length > 0)
         ) {
           const defaults = await readZtcSharedDefaults().catch(() => null)
           const policy = defaults?.governancePolicy ?? 'balanced'
           const auth = caller.callerBot ? effectiveBotAuthority(caller.callerBot, policy) : null
           if (!caller.actsForOwner || !auth?.manageEventRules) {
             throw new InvalidArgumentError(
-              'Pipelines with shell gates or IM push sinks require owner authorization.'
+              'Pipelines with shell gates, IM/shared sinks, or remote A2A steps require owner authorization.'
             )
           }
         }
       }
+
       try {
         const run = await context.runtime.pelagoPipelines.engine.startRun({
           pipelineId: params.pipelineId,
@@ -226,56 +209,5 @@ export const PELAGO_PIPELINE_RUN_METHODS = [
     }
   }),
 
-  defineMethod({
-    name: 'pelago.pipelines.eval.compare',
-    permission: 'workspace',
-    params: PelagoPipelineEvalCompareParams,
-    handler: async (params, context) => {
-      if (context.pairedDeviceId !== undefined) {
-        throw new InvalidArgumentError(
-          'Model-Swap Replay Evaluations must be launched from the desktop host.'
-        )
-      }
-      const caller = await resolveRunCallerProvenance(context, params)
-      if (!caller.isOwner) {
-        throw new InvalidArgumentError('Only the owner can run Model-Swap Replay Evaluations.')
-      }
-      try {
-        const report = await context.runtime.pelagoPipelines.evalRunner.startComparison({
-          pipelineId: params.pipelineId,
-          baselineRunIds: params.baselineRunIds,
-          overrides: params.overrides,
-          skipShellGates: params.skipShellGates,
-          actsForOwner: caller.actsForOwner,
-          initiatedByBotId: caller.callerBotId
-        })
-        return { report }
-      } catch (error) {
-        throw new InvalidArgumentError(error instanceof Error ? error.message : String(error))
-      }
-    }
-  }),
-
-  defineMethod({
-    name: 'pelago.pipelines.eval.get',
-    permission: 'workspace',
-    params: PelagoPipelineEvalGetParams,
-    handler: async (params, context) => {
-      const report = await context.runtime.pelagoPipelines.getEvalReport(params.evalId)
-      return { report }
-    }
-  }),
-
-  defineMethod({
-    name: 'pelago.pipelines.eval.list',
-    permission: 'workspace',
-    params: PelagoPipelineEvalListParams,
-    handler: async (params, context) => {
-      const reports = await context.runtime.pelagoPipelines.listEvalReports(
-        params.pipelineId,
-        params.limit
-      )
-      return { reports }
-    }
-  })
+  ...PELAGO_PIPELINE_EVAL_METHODS
 ] as const

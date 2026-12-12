@@ -21,44 +21,22 @@ import {
 } from '@/components/ui/select'
 import { useTranslate } from '@/i18n/use-translate'
 import type { Bot } from '../../../../shared/bot-types'
-import type {
-  PelagoPipelineAgentStepNode,
-  PelagoPipelineNode
-} from '../../../../shared/ztc-bots/pelago-pipeline-contract'
+import type { PelagoPipelineNode } from '../../../../shared/ztc-bots/pelago-pipeline-contract'
+import {
+  PelagoPipelineRemoteStepCard,
+  PelagoPipelineSubpipelineCard
+} from './PelagoPipelineAdvancedNodeFields'
 import { PelagoPipelineAgentStepFields } from './PelagoPipelineAgentStepFields'
+import { PelagoPipelineBranchCard } from './PelagoPipelineBranchCard'
 import { PelagoPipelineGateFields } from './PelagoPipelineGateFields'
+import {
+  createDefaultAgentStep,
+  nextPelagoNodeId,
+  parseExhaustMode,
+  reorderList
+} from './pelago-pipeline-step-helpers'
 
-const LOOP_EXHAUST_MODES = ['fail', 'escalate', 'accept_last'] as const
-
-function parseExhaustMode(raw: string): 'fail' | 'escalate' | 'accept_last' {
-  return LOOP_EXHAUST_MODES.find((m) => m === raw) ?? 'escalate'
-}
-
-function reorderList<T>(items: readonly T[], idx: number, delta: -1 | 1): T[] {
-  const targetIdx = idx + delta
-  if (targetIdx < 0 || targetIdx >= items.length) {
-    return [...items]
-  }
-  const copy = [...items]
-  const [moved] = copy.splice(idx, 1)
-  copy.splice(targetIdx, 0, moved)
-  return copy
-}
-
-export function createDefaultAgentStep(
-  index: number,
-  defaultTarget = '$chief'
-): PelagoPipelineAgentStepNode {
-  return {
-    id: `step_${Date.now().toString(36)}_${index}`,
-    kind: 'agent_step',
-    title: `Step ${index}`,
-    botTarget: defaultTarget,
-    executionMode: 'auto',
-    outputMode: 'text',
-    promptTemplate: 'Complete step task using context: {{prev.summary}}'
-  }
-}
+export { createDefaultAgentStep, nextPelagoNodeId } from './pelago-pipeline-step-helpers'
 
 export function PelagoPipelineStepEditor({
   node,
@@ -66,6 +44,7 @@ export function PelagoPipelineStepEditor({
   total,
   bots,
   insideLoop = false,
+  canRemove,
   onChange,
   onMove,
   onRemove
@@ -75,6 +54,7 @@ export function PelagoPipelineStepEditor({
   total: number
   bots: readonly Bot[]
   insideLoop?: boolean
+  canRemove?: boolean
   onChange: (next: PelagoPipelineNode) => void
   onMove?: (delta: -1 | 1) => void
   onRemove: () => void
@@ -108,7 +88,7 @@ export function PelagoPipelineStepEditor({
       <Button
         size="icon-xs"
         variant="ghost"
-        disabled={total <= 1}
+        disabled={canRemove === undefined ? total <= 1 : !canRemove}
         onClick={onRemove}
         aria-label={t('pelago.pipelines.removeStep', 'Remove step')}
       >
@@ -303,7 +283,7 @@ export function PelagoPipelineStepEditor({
                 body: [
                   ...node.body,
                   {
-                    id: `gate_${Date.now().toString(36)}`,
+                    id: nextPelagoNodeId('gate'),
                     kind: 'gate_step',
                     title: t('pelago.pipelines.presetGrounding90', '0-Token Grounding >= 90%'),
                     gate: { kind: 'grounding', minGroundingRate: 0.9, requireSchemaValid: true },
@@ -318,6 +298,49 @@ export function PelagoPipelineStepEditor({
           </Button>
         </div>
       </div>
+    )
+  }
+
+  if (node.kind === 'branch') {
+    return (
+      <PelagoPipelineBranchCard
+        node={node}
+        index={index}
+        headerControls={headerControls}
+        createDefaultStep={createDefaultAgentStep}
+        onChange={onChange}
+        renderChild={(child, cIdx, childTotal, cb) => (
+          <PelagoPipelineStepEditor
+            key={child.id}
+            node={child}
+            index={cIdx}
+            total={childTotal}
+            bots={bots}
+            insideLoop={insideLoop}
+            {...cb}
+          />
+        )}
+      />
+    )
+  }
+  if (node.kind === 'subpipeline') {
+    return (
+      <PelagoPipelineSubpipelineCard
+        node={node}
+        index={index}
+        headerControls={headerControls}
+        onChange={onChange}
+      />
+    )
+  }
+  if (node.kind === 'remote_agent_step') {
+    return (
+      <PelagoPipelineRemoteStepCard
+        node={node}
+        index={index}
+        headerControls={headerControls}
+        onChange={onChange}
+      />
     )
   }
 

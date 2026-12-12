@@ -31,6 +31,15 @@ function walkPipelineNodes(
     for (const child of node.body) {
       walkPipelineNodes(child, visit, depth + 1)
     }
+    return
+  }
+  if (node.kind === 'branch') {
+    for (const child of node.thenSteps) {
+      walkPipelineNodes(child, visit, depth + 1)
+    }
+    for (const child of node.elseSteps ?? []) {
+      walkPipelineNodes(child, visit, depth + 1)
+    }
   }
 }
 
@@ -49,7 +58,10 @@ export function pipelineContainsShellGate(root: PelagoPipelineNode): boolean {
 export function pipelineContainsImSink(root: PelagoPipelineNode): boolean {
   let found = false
   walkPipelineNodes(root, (node) => {
-    if (node.kind === 'agent_step' && node.sinks?.some((sink) => sink.kind === 'notify_im')) {
+    if (
+      (node.kind === 'agent_step' || node.kind === 'remote_agent_step') &&
+      node.sinks?.some((sink) => sink.kind === 'notify_im')
+    ) {
       found = true
     }
   })
@@ -60,7 +72,7 @@ export function pipelineContainsImSink(root: PelagoPipelineNode): boolean {
 export function pipelineContainsSharedSink(root: PelagoPipelineNode): boolean {
   let found = false
   walkPipelineNodes(root, (node) => {
-    if (node.kind !== 'agent_step' || !node.sinks) {
+    if ((node.kind !== 'agent_step' && node.kind !== 'remote_agent_step') || !node.sinks) {
       return
     }
     for (const sink of node.sinks) {
@@ -78,12 +90,23 @@ export function pipelineContainsSharedSink(root: PelagoPipelineNode): boolean {
   return found
 }
 
+/** Returns true if any node dispatches work to an external A2A remote agent peer. */
+export function pipelineContainsRemoteAgent(root: PelagoPipelineNode): boolean {
+  let found = false
+  walkPipelineNodes(root, (node) => {
+    if (node.kind === 'remote_agent_step') {
+      found = true
+    }
+  })
+  return found
+}
+
 /** Collects every distinct botTarget, escalateBotTarget, and sink bot owner referenced anywhere in the AST. */
 export function collectPipelineBotTargets(root: PelagoPipelineNode): string[] {
   const targets = new Set<string>()
   walkPipelineNodes(root, (node) => {
-    if (node.kind === 'agent_step') {
-      if (node.botTarget.trim()) {
+    if (node.kind === 'agent_step' || node.kind === 'remote_agent_step') {
+      if (node.kind === 'agent_step' && node.botTarget.trim()) {
         targets.add(node.botTarget.trim())
       }
       for (const sink of node.sinks ?? []) {
@@ -105,6 +128,22 @@ export function collectPipelineBotTargets(root: PelagoPipelineNode): string[] {
   return [...targets]
 }
 
+/** Collects every distinct child `pipelineId` referenced by `subpipeline` nodes in the AST. */
+export function collectPipelineSubpipelineIds(root: PelagoPipelineNode): string[] {
+  const ids = new Set<string>()
+  walkPipelineNodes(root, (node) => {
+    if (node.kind === 'subpipeline' && node.pipelineId.trim()) {
+      ids.add(node.pipelineId.trim())
+    }
+  })
+  return [...ids]
+}
+
+/** Returns true if any node in the pipeline invokes a subpipeline. */
+export function pipelineContainsSubpipeline(root: PelagoPipelineNode): boolean {
+  return collectPipelineSubpipelineIds(root).length > 0
+}
+
 /** Counts executable steps/gates/groups inside a pipeline AST. */
 export function countPipelineNodes(root: PelagoPipelineNode): number {
   let count = 0
@@ -117,8 +156,12 @@ export function countPipelineNodes(root: PelagoPipelineNode): number {
 /** Validates AST limits, unique node IDs, nesting depth, parallel fan-out, and loop caps. Returns an error string or null. */
 export function validatePipelineAstStructure(
   root: PelagoPipelineSequenceNode,
-  defaultState?: Record<string, unknown>
+  defaultState?: Record<string, unknown>,
+  selfPipelineId?: string
 ): string | null {
+  if (hasForbiddenJsonKey(root)) {
+    return 'Pipeline AST contains forbidden prototype keys.'
+  }
   if (defaultState && hasForbiddenJsonKey(defaultState)) {
     return 'Pipeline defaultState contains forbidden keys.'
   }
@@ -145,6 +188,15 @@ export function validatePipelineAstStructure(
     const id = node.id.trim()
     if (!id) {
       error = 'Every pipeline node must have a non-empty id.'
+      return
+    }
+    if (
+      id === '__proto__' ||
+      id === 'constructor' ||
+      id === 'prototype' ||
+      id in Object.prototype
+    ) {
+      error = `Forbidden pipeline node id "${id}".`
       return
     }
     if (seenIds.has(id)) {
@@ -176,11 +228,25 @@ export function validatePipelineAstStructure(
         return
       }
     }
+    if (node.kind === 'branch' && node.thenSteps.length === 0) {
+      error = `Branch node "${id}" must contain at least one thenSteps entry.`
+      return
+    }
+    if (node.kind === 'subpipeline') {
+      const targetId = node.pipelineId.trim()
+      if (!targetId) {
+        error = `Subpipeline node "${id}" requires a non-empty pipelineId.`
+        return
+      }
+      if (selfPipelineId && targetId === selfPipelineId) {
+        error = `Subpipeline node "${id}" cannot recursively invoke itself ("${selfPipelineId}").`
+        return
+      }
+    }
     if (node.kind === 'gate_step' && node.gate.kind === 'grounding') {
       const rate = node.gate.minGroundingRate
       if (rate !== undefined && (rate < 0 || rate > 1)) {
         error = `Grounding gate "${id}" minGroundingRate must be between 0 and 1.`
-        return
       }
     }
   })

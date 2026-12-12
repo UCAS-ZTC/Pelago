@@ -91,5 +91,22 @@ export const PELAGO_PIPELINE_COMMAND_SPECS: CommandSpec[] = [
       'orca bot pipeline compare <pipeline-id> --runs <id1,id2> (--tier economy|balanced|frontier | --model <provider@model>) [--step <nodeId>] [--json]',
     allowedFlags: [...GLOBAL_FLAGS, 'pipeline-id', 'runs', 'tier', 'model', 'step'],
     positionalArgs: ['pipeline-id']
+  },
+  {
+    path: ['bot', 'pipeline', 'schedule'],
+    summary: 'Set or clear a zero-idle cron schedule for an SOP pipeline',
+    usage:
+      'orca bot pipeline schedule <pipeline-id> (--cron <expr|@daily|@weekdays> [--tz <iana>] | --off) [--reason <why>] [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'pipeline-id', 'cron', 'tz', 'off', 'reason'],
+    booleanFlags: ['off'],
+    positionalArgs: ['pipeline-id']
+  },
+  {
+    path: ['bot', 'pipeline', 'eval-apply'],
+    summary:
+      'Apply a completed Model-Swap eval report back to the pipeline definition (owner-only)',
+    usage: 'orca bot pipeline eval-apply <eval-id> [--steps <id1,id2>] [--reason <why>] [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'eval-id', 'steps', 'reason'],
+    positionalArgs: ['eval-id']
   }
 ]

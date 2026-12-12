@@ -1,20 +1,29 @@
 // Fail-closed strict Zod schema, parser, serializer, and dry-run diff engine for `.pelago.json` company snapshots.
 import * as z from 'zod'
-import { AGENT_CHAT_PERMISSION_MODES } from '../agent-launch/permissions/agent-chat-permission-mode'
-import { BOT_AGENTS } from '../bots/bot-record-schemas'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
 import { ZtcEventRuleUpsertParams } from '../ztc-events/ztc-event-schema'
 import { PelagoPipelineUpsertParams } from './pelago-pipeline-rpc-params'
+import { PELAGO_MAX_DEPARTMENT_DEPTH } from './pelago-department-schema'
 import {
-  PELAGO_DEPARTMENT_ACCENTS,
-  PELAGO_DEPARTMENT_KINDS,
-  PELAGO_MAX_DEPARTMENT_DEPTH,
-  isValidPelagoDepartmentId
-} from './pelago-department-schema'
+  SnapshotDepartmentSchema,
+  SnapshotSharedDefaultsSchema,
+  type PelagoSnapshotDepartment,
+  type PelagoSnapshotSharedDefaults
+} from './pelago-company-snapshot-sections'
+
+export type { PelagoSnapshotDepartment, PelagoSnapshotSharedDefaults }
 import {
   MODEL_FABRIC_MAX_PROVIDERS,
   MODEL_FABRIC_MAX_ROUTE_GROUPS
 } from '../model-fabric/model-fabric-schemas'
+import {
+  PELAGO_SNAPSHOT_MAX_A2A_PEERS,
+  SnapshotA2aPeerSchema
+} from '../pelago-a2a/pelago-a2a-snapshot-schema'
+export {
+  SnapshotA2aPeerSchema,
+  type PelagoSnapshotA2aPeer
+} from '../pelago-a2a/pelago-a2a-snapshot-schema'
 import {
   SnapshotModelFabricProviderSchema,
   SnapshotModelFabricRouteGroupSchema
@@ -51,65 +60,6 @@ export const PELAGO_SNAPSHOT_MAX_BYTES = 2 * 1024 * 1024
 export const PELAGO_SNAPSHOT_MAX_DEPARTMENTS = 100
 export const PELAGO_SNAPSHOT_MAX_RULES = 100
 export const PELAGO_SNAPSHOT_MAX_PIPELINES = 50
-
-const CONTROL_CHAR_PATTERN = /\p{Cc}/u
-
-const SnapshotDepartmentSchema = lazyZodSchema(() =>
-  z.strictObject({
-    deptId: z
-      .string()
-      .trim()
-      .refine(isValidPelagoDepartmentId, 'Invalid department ID in snapshot.'),
-    name: z
-      .string()
-      .trim()
-      .min(1)
-      .max(48)
-      .refine(
-        (v) => !CONTROL_CHAR_PATTERN.test(v),
-        'Department name cannot contain control chars.'
-      ),
-    kind: z.enum(PELAGO_DEPARTMENT_KINDS),
-    kindLabel: z
-      .string()
-      .trim()
-      .max(24)
-      .refine(
-        (v) => !CONTROL_CHAR_PATTERN.test(v),
-        'Department label cannot contain control chars.'
-      )
-      .nullable()
-      .optional(),
-    parentDeptId: z
-      .string()
-      .trim()
-      .refine(isValidPelagoDepartmentId, 'Invalid parentDeptId in snapshot.')
-      .nullable(),
-    accentToken: z.enum(PELAGO_DEPARTMENT_ACCENTS),
-    sortOrder: z.number().int().min(0).max(10_000),
-    autoSyncChannel: z.boolean().optional(),
-    charter: z.string().max(4_000).nullable().optional(),
-    modelPolicy: PelagoModelPolicySchema.nullable().optional(),
-    memory: z.string().max(120_000).optional()
-  })
-)
-export type PelagoSnapshotDepartment = z.infer<typeof SnapshotDepartmentSchema>
-
-/** Explicit allowlist excluding machine-specific `defaultSkillProjects` paths/repo IDs. */
-const SnapshotSharedDefaultsSchema = lazyZodSchema(() =>
-  z.strictObject({
-    defaultAgent: z.enum(BOT_AGENTS).nullable().optional(),
-    defaultPermissionMode: z.enum(AGENT_CHAT_PERMISSION_MODES).nullable().optional(),
-    linkAllLocalProjects: z.boolean().optional(),
-    defaultGoogleEnabled: z.boolean().optional(),
-    defaultHostMcpEnabled: z.boolean().optional(),
-    defaultInheritSharedSoul: z.boolean().optional(),
-    defaultInheritSharedMemory: z.boolean().optional(),
-    defaultInheritSharedSkills: z.boolean().optional(),
-    injectTeamRoster: z.boolean().optional()
-  })
-)
-export type PelagoSnapshotSharedDefaults = z.infer<typeof SnapshotSharedDefaultsSchema>
 
 export const SnapshotEventRuleSchema = lazyZodSchema(() =>
   ZtcEventRuleUpsertParams.omit({ callerSessionId: true, botToken: true, reason: true })
@@ -206,42 +156,53 @@ export const PelagoCompanySnapshotSchema = lazyZodSchema(() =>
       sharedMemory: z.string().max(100_000).optional(),
       sharedDefaults: SnapshotSharedDefaultsSchema.optional(),
       eventRules: z.array(SnapshotEventRuleSchema).max(PELAGO_SNAPSHOT_MAX_RULES).optional(),
-      pipelines: z.array(SnapshotPipelineSchema).max(PELAGO_SNAPSHOT_MAX_PIPELINES).optional()
+      pipelines: z.array(SnapshotPipelineSchema).max(PELAGO_SNAPSHOT_MAX_PIPELINES).optional(),
+      a2aPeers: z.array(SnapshotA2aPeerSchema).max(PELAGO_SNAPSHOT_MAX_A2A_PEERS).optional()
     })
     .superRefine((snapshot, ctx) => {
       if (snapshot.departments) {
         validateDepartmentTreeInvariants(snapshot.departments, ctx)
       }
-      if (snapshot.modelFabricProviders) {
+      const checkUnique = (
+        items: readonly Record<string, unknown>[] | undefined,
+        field: string,
+        key: string,
+        label: string
+      ) => {
+        if (!items) {
+          return
+        }
         const seen = new Set<string>()
-        for (let i = 0; i < snapshot.modelFabricProviders.length; i += 1) {
-          const id = snapshot.modelFabricProviders[i]!.id
-          if (seen.has(id)) {
+        for (let i = 0; i < items.length; i += 1) {
+          const val = items[i]?.[key]
+          if (typeof val !== 'string' || !val) {
+            continue
+          }
+          if (seen.has(val)) {
             ctx.addIssue({
               code: 'custom',
-              path: ['modelFabricProviders', i, 'id'],
-              message: `Duplicate Model Fabric provider id "${id}".`
+              path: [field, i, key],
+              message: `Duplicate ${label} "${val}".`
             })
             return
           }
-          seen.add(id)
+          seen.add(val)
         }
       }
-      if (snapshot.modelFabricRouteGroups) {
-        const seenGroups = new Set<string>()
-        for (let i = 0; i < snapshot.modelFabricRouteGroups.length; i += 1) {
-          const id = snapshot.modelFabricRouteGroups[i]!.id
-          if (seenGroups.has(id)) {
-            ctx.addIssue({
-              code: 'custom',
-              path: ['modelFabricRouteGroups', i, 'id'],
-              message: `Duplicate Model Fabric route group id "${id}".`
-            })
-            return
-          }
-          seenGroups.add(id)
-        }
-      }
+      checkUnique(
+        snapshot.modelFabricProviders,
+        'modelFabricProviders',
+        'id',
+        'Model Fabric provider id'
+      )
+      checkUnique(
+        snapshot.modelFabricRouteGroups,
+        'modelFabricRouteGroups',
+        'id',
+        'Model Fabric route group id'
+      )
+      checkUnique(snapshot.pipelines, 'pipelines', 'pipelineId', 'SOP pipeline id')
+      checkUnique(snapshot.a2aPeers, 'a2aPeers', 'peerId', 'A2A peer id')
     })
 )
 export type PelagoCompanySnapshot = z.infer<typeof PelagoCompanySnapshotSchema>

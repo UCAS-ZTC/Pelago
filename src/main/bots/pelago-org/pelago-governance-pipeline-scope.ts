@@ -1,0 +1,76 @@
+// Scoped governance policy evaluator for Pelago SOP pipeline mutations.
+import type { Bot } from '../../../shared/bot-types'
+import type { PelagoDepartmentRecord } from '../../../shared/ztc-bots/pelago-department-schema'
+import type { EffectiveBotAuthority } from '../../../shared/ztc-bots/pelago-org-authority'
+import { listSubtreeBotIds } from '../../../shared/ztc-bots/pelago-org-tree'
+import type { PelagoGovernanceDecision, PelagoGovernanceRequest } from './pelago-governance-gate'
+
+export function evaluatePipelineGovernanceAccess(params: {
+  bot: Bot
+  auth: EffectiveBotAuthority
+  bots: readonly Bot[]
+  departments?: readonly PelagoDepartmentRecord[]
+  request: PelagoGovernanceRequest
+  authMeta: {
+    actorKind: 'bot'
+    actorBot: Bot
+    authorizedByBotId: string | null
+    delegationId: string | null
+  }
+  direct: () => PelagoGovernanceDecision
+  deny: (message: string) => PelagoGovernanceDecision
+}): PelagoGovernanceDecision {
+  const { bot, auth, bots, departments, request, authMeta, direct, deny } = params
+  const hasShell = Boolean(request.pipelineContainsShell)
+  const hasSchedule = Boolean(request.pipelineContainsSchedule)
+  const hasSubpipeline = Boolean(request.pipelineContainsSubpipeline)
+  const hasRemote = Boolean(request.pipelineContainsRemoteAgent)
+  const hasUnresolvedSub = Boolean(request.pipelineHasUnresolvedSubpipeline)
+  const hasImOrShared =
+    Boolean(request.pipelineContainsImSink) || Boolean(request.pipelineContainsSharedSink)
+
+  if (auth.manageEventRules) {
+    if (hasSchedule || hasUnresolvedSub) {
+      return { verdict: 'propose', ...authMeta, authorizedByBotId: null, delegationId: null }
+    }
+    return (hasShell || hasRemote) && auth.requiresOwnerApprovalForShellRules
+      ? { verdict: 'propose', ...authMeta, authorizedByBotId: null, delegationId: null }
+      : direct()
+  }
+
+  if (
+    auth.manageScopedEventRules &&
+    !hasShell &&
+    !hasImOrShared &&
+    !hasSchedule &&
+    !hasSubpipeline &&
+    !hasRemote &&
+    !hasUnresolvedSub
+  ) {
+    const subtree = new Set([bot.id, ...listSubtreeBotIds(bots, bot.id, departments)])
+    const byName = new Map(bots.map((b) => [b.name.trim().toLowerCase(), b.id]))
+    const existingOwnerOk =
+      request.pipelineExistingOwnerBotId === undefined
+        ? true
+        : Boolean(
+            request.pipelineExistingOwnerBotId && subtree.has(request.pipelineExistingOwnerBotId)
+          )
+    const nextOwnerOk = !request.pipelineOwnerBotId || subtree.has(request.pipelineOwnerBotId)
+    const targets = request.pipelineBotTargets ?? []
+    const withinTree =
+      existingOwnerOk &&
+      nextOwnerOk &&
+      targets.every((t) => {
+        const lower = t.trim().toLowerCase()
+        const resolved = subtree.has(t) ? t : byName.get(lower)
+        return Boolean(resolved && subtree.has(resolved))
+      })
+    if (withinTree) {
+      return direct()
+    }
+  }
+
+  return deny(
+    `${bot.name} is not authorized to modify this SOP pipeline. Escalate to Chief of Staff or Owner.`
+  )
+}

@@ -1,7 +1,14 @@
 // Secret & local-path scanner and identifier/length-safe redactor for `.pelago.json` company snapshots.
 import { sliceAtCodeUnitLimit } from '../text/surrogate-safe-text-slice'
+import {
+  PELAGO_SNAPSHOT_MAX_JSON_DEPTH,
+  POISONED_SNAPSHOT_KEYS
+} from './pelago-company-snapshot-json-guard'
 
-export const PELAGO_SNAPSHOT_MAX_JSON_DEPTH = 24
+export {
+  hasForbiddenJsonKey,
+  PELAGO_SNAPSHOT_MAX_JSON_DEPTH
+} from './pelago-company-snapshot-json-guard'
 
 export type PelagoSnapshotSecretKind =
   | 'api_key'
@@ -68,7 +75,7 @@ const REGEX_SECRET_RULES: readonly SecretRule[] = [
   {
     kind: 'api_key',
     pattern:
-      /\b(?:sk-(?:ant-|proj-)?[A-Za-z0-9_-]{16,}|sk_(?:live|test)_[A-Za-z0-9]{16,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|glpat-[A-Za-z0-9_-]{16,}|npm_[A-Za-z0-9]{20,}|hf_[A-Za-z0-9]{20,}|xox[baprs]-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z_-]{20,}|AKIA[0-9A-Z]{16}|cli_(?=[A-Za-z0-9]*\d)[A-Za-z0-9]{16,})\b/g,
+      /\b(?:sk-(?:ant-|proj-)?[A-Za-z0-9_-]{16,}|sk_(?:live|test)_[A-Za-z0-9]{16,}|plg_a2a_[0-9a-f]{24,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|glpat-[A-Za-z0-9_-]{16,}|npm_[A-Za-z0-9]{20,}|hf_[A-Za-z0-9]{20,}|xox[baprs]-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z_-]{20,}|AKIA[0-9A-Z]{16}|cli_(?=[A-Za-z0-9]*\d)[A-Za-z0-9]{16,})\b/gi,
     redact: () => '[REDACTED_SECRET]'
   },
   {
@@ -179,7 +186,7 @@ export function redactStringSnapshotSecrets(value: string): string {
 }
 
 const STRICT_IDENTIFIER_PATH =
-  /(?:^departments\[\d+\]\.(?:deptId|parentDeptId)$|^eventRules\[\d+\]\.(?:id|eventTypes\[\d+\]|routes\[\d+\]\.id|routes\[\d+\]\.action\.(?:eventType|emitResultEventType))$|^modelFabricProviders\[\d+\]\.(?:id|baseUrl)$|^modelFabricRouteGroups\[\d+\]\.(?:id|targets\[\d+\]\.providerId)$|^(?:companyModelPolicy|departments\[\d+\]\.modelPolicy)\.(?:tierChains|specialtyChains)\.[^.[]+\[\d+\]\.providerId$)/
+  /(?:^departments\[\d+\]\.(?:deptId|parentDeptId)$|^eventRules\[\d+\]\.(?:id|eventTypes\[\d+\]|routes\[\d+\]\.id|routes\[\d+\]\.action\.(?:eventType|emitResultEventType))$|^modelFabricProviders\[\d+\]\.(?:id|baseUrl)$|^modelFabricRouteGroups\[\d+\]\.(?:id|targets\[\d+\]\.providerId)$|^a2aPeers\[\d+\]\.(?:peerId|cardUrl|endpointUrl)$|^pipelines\[\d+\]\.(?:pipelineId|ownerBotId|schedule\.(?:cron|timezone))$|^pipelines\[\d+\]\.rootNode(?:\.[^.[]+)*\.(?:id|pipelineId|peerId|outputKey)$|^(?:companyModelPolicy|departments\[\d+\]\.modelPolicy)\.(?:tierChains|specialtyChains)\.[^.[]+\[\d+\]\.providerId$)/
 
 const MAX_LEN_RULES: readonly [RegExp, number][] = [
   [/^orgTerminology\.chiefShortLabel$/, 12],
@@ -197,8 +204,9 @@ const MAX_LEN_RULES: readonly [RegExp, number][] = [
     /^(?:eventRules\[\d+\]\.routes\[\d+\]\.action\.(?:cardId|seriesName)|modelFabricProviders\[\d+\]\.(?:label|models\[\d+\]\.displayName)|modelFabricRouteGroups\[\d+\]\.label)$/,
     80
   ],
+  [/^a2aPeers\[\d+\]\.name$/, 100],
   [
-    /^(?:modelCatalogOverrides\[\d+\]\.note|eventRules\[\d+\]\.name|eventRules\[\d+\]\.routes\[\d+\]\.(?:name|action\.(?:botId|ownerBotId|automationId)))$/,
+    /^(?:modelCatalogOverrides\[\d+\]\.note|eventRules\[\d+\]\.name|pipelines\[\d+\]\.name|eventRules\[\d+\]\.routes\[\d+\]\.(?:name|action\.(?:botId|ownerBotId|automationId)))$/,
     120
   ],
   [/^eventRules\[\d+\]\.routes\[\d+\]\.action\.titleTemplate$/, 160],
@@ -207,10 +215,16 @@ const MAX_LEN_RULES: readonly [RegExp, number][] = [
     /^(?:modelCatalogOverrides\[\d+\]\.pattern|modelFabricProviders\[\d+\]\.models\[\d+\]\.id|modelFabricRouteGroups\[\d+\]\.targets\[\d+\]\.modelId)$/,
     256
   ],
-  [/^eventRules\[\d+\]\.(?:description|routes\[\d+\]\.action\.cwd)$/, 500],
+  [
+    /^(?:eventRules|pipelines)\[\d+\]\.description$|^eventRules\[\d+\]\.routes\[\d+\]\.action\.cwd$/,
+    500
+  ],
   [/\.model$/, 512],
   [/^eventRules\[\d+\]\.routes\[\d+\]\.action\.command$/, 2_000],
-  [/^(?:departments\[\d+\]\.charter|eventRules\[\d+\]\.routes\[\d+\]\.action\.messageTemplate)$/, 4_000],
+  [
+    /^(?:departments\[\d+\]\.charter|eventRules\[\d+\]\.routes\[\d+\]\.action\.messageTemplate)$/,
+    4_000
+  ],
   [/^eventRules\[\d+\]\.routes\[\d+\]\.action\.promptTemplate$/, 8_000],
   [/^eventRules\[\d+\]\.routes\[\d+\]\.action\.markdownTemplate$/, 20_000],
   [/^shared(?:Soul|Memory)$/, 100_000],
@@ -273,8 +287,6 @@ export function scanPelagoSnapshotSecrets(snapshot: unknown): PelagoSnapshotSecr
   return findings
 }
 
-const POISONED_KEYS = new Set(['__proto__', 'constructor', 'prototype'])
-
 function walkRedact(node: unknown, path: string, depth = 0): unknown {
   if (depth > PELAGO_SNAPSHOT_MAX_JSON_DEPTH || node == null) {
     return node
@@ -288,7 +300,7 @@ function walkRedact(node: unknown, path: string, depth = 0): unknown {
   if (typeof node === 'object') {
     const out: Record<string, unknown> = {}
     for (const key of Object.getOwnPropertyNames(node)) {
-      if (POISONED_KEYS.has(key)) {
+      if (POISONED_SNAPSHOT_KEYS.has(key)) {
         continue
       }
       const val = Object.getOwnPropertyDescriptor(node, key)?.value
@@ -305,20 +317,3 @@ function walkRedact(node: unknown, path: string, depth = 0): unknown {
 }
 
 export const redactUnknownSnapshotTree = (node: unknown): unknown => walkRedact(node, '')
-
-/** Fail-closed guard rejecting prototype-pollution keys and JSON trees nested past PELAGO_SNAPSHOT_MAX_JSON_DEPTH. */
-export function hasForbiddenJsonKey(node: unknown, depth = 0): boolean {
-  if (depth > PELAGO_SNAPSHOT_MAX_JSON_DEPTH) {
-    return true
-  }
-  if (node === null || typeof node !== 'object') {
-    return false
-  }
-  return Array.isArray(node)
-    ? node.some((item) => hasForbiddenJsonKey(item, depth + 1))
-    : Object.getOwnPropertyNames(node).some(
-        (k) =>
-          POISONED_KEYS.has(k) ||
-          hasForbiddenJsonKey(Object.getOwnPropertyDescriptor(node, k)?.value, depth + 1)
-      )
-}

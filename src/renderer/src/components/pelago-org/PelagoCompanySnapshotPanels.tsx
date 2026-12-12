@@ -202,6 +202,34 @@ export function PelagoSnapshotImportPreviewPanel({
             </span>
           </Badge>
         ) : null}
+        {diff.a2aPeersToAdd > 0 || diff.a2aPeersToUpdate > 0 ? (
+          <Badge variant="outline">
+            <span className="tabular-nums">
+              {t('pelago.snapshot.diffA2aPeers', 'A2A Peers: +{{add}} / ~{{update}}', {
+                add: diff.a2aPeersToAdd,
+                update: diff.a2aPeersToUpdate
+              })}
+            </span>
+          </Badge>
+        ) : null}
+        {diff.remoteAgentPipelineCount > 0 ? (
+          <Badge variant="outline">
+            <span className="tabular-nums">
+              {t('pelago.snapshot.diffRemoteSteps', '{{count}} remote A2A pipeline(s)', {
+                count: diff.remoteAgentPipelineCount
+              })}
+            </span>
+          </Badge>
+        ) : null}
+        {diff.scheduledPipelineCount > 0 ? (
+          <Badge variant="outline">
+            <span className="tabular-nums">
+              {t('pelago.snapshot.diffSchedulesDisarmed', '{{count}} schedule(s) (imported off)', {
+                count: diff.scheduledPipelineCount
+              })}
+            </span>
+          </Badge>
+        ) : null}
       </div>
 
       {diff.modelFabricProvidersMissingKeys > 0 ? (
@@ -282,7 +310,7 @@ export function PelagoSnapshotImportPreviewPanel({
         </div>
       ) : null}
 
-      {diff.modelFabricPrivateNetworkCount > 0 ? (
+      {diff.modelFabricPrivateNetworkCount + diff.a2aPeersPrivateNetworkCount > 0 ? (
         <div className="flex items-start gap-2 rounded-md border border-border bg-background/80 p-2">
           <Checkbox
             id={privateNetCheckboxId}
@@ -294,9 +322,9 @@ export function PelagoSnapshotImportPreviewPanel({
           <Label htmlFor={privateNetCheckboxId} variant="control">
             <span className="text-2xs">
               {t(
-                'pelago.snapshot.includePrivateNetwork',
-                'Allow private LAN access for {{count}} imported provider(s) (disabled by default for safety)',
-                { count: diff.modelFabricPrivateNetworkCount }
+                'pelago.snapshot.includePrivateNetworkAll',
+                'Allow private LAN access for {{count}} imported provider(s) / A2A peer(s) (disabled by default for safety)',
+                { count: diff.modelFabricPrivateNetworkCount + diff.a2aPeersPrivateNetworkCount }
               )}
             </span>
           </Label>

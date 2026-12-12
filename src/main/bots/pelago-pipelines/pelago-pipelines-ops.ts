@@ -7,6 +7,7 @@ export const PELAGO_PIPELINES_OPS = [
   'getDefinition',
   'upsertDefinition',
   'toggleDefinition',
+  'setDefinitionSchedule',
   'deleteDefinition',
   'createRun',
   'getRun',

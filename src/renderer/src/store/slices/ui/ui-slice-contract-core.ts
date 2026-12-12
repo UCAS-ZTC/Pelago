@@ -162,7 +162,7 @@ export type ZtcDashboardSection =
   | 'shared'
   | 'guide'
 export type ZtcSharedHubTab = 'instructions' | 'memory' | 'departments' | 'defaults' | 'models'
-export type ZtcIntegrationsSubTab = 'mcp' | 'providers' | 'im-bridge'
+export type ZtcIntegrationsSubTab = 'mcp' | 'providers' | 'im-bridge' | 'a2a'
 
 export type UISliceCore = {
   sidebarOpen: boolean

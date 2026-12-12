@@ -88,6 +88,15 @@ import {
 } from '../orchestration/orchestration-crew'
 import { PeerRunCancelParams } from '../orchestration/remote-owned-wire'
 import {
+  PelagoA2aPeerIdParams,
+  PelagoA2aPeerSendParams,
+  PelagoA2aPeerUpsertParams,
+  PelagoA2aServerConfigureParams,
+  PelagoA2aStatusParams,
+  PelagoA2aTokenCreateParams,
+  PelagoA2aTokenRevokeParams
+} from '../pelago-a2a/pelago-a2a-schemas'
+import {
   OrcadDeclareClientParamsSchema,
   OrcadPeerDesktopsParamsSchema
 } from '../remote-runtime/orcad-lifecycle/orcad-peer-desktops-contract'
@@ -1254,6 +1263,7 @@ import {
 } from '../ztc-bots/pelago-model-routing-rpc-params'
 import {
   PelagoPipelineDeleteParams,
+  PelagoPipelineEvalApplyParams,
   PelagoPipelineEvalCompareParams,
   PelagoPipelineEvalGetParams,
   PelagoPipelineEvalListParams,
@@ -1266,6 +1276,7 @@ import {
   PelagoPipelineRunResumeParams,
   PelagoPipelineRunStartParams,
   PelagoPipelineRunsListParams,
+  PelagoPipelineScheduleSetParams,
   PelagoPipelineToggleParams,
   PelagoPipelineUpsertParams
 } from '../ztc-bots/pelago-pipeline-rpc-params'
@@ -2337,6 +2348,14 @@ export const RPC_PARAMS_BY_METHOD = {
   'pairing.provisionRelay': PairingProvisionRelayParamsSchema,
   'pairing.registerDeviceKey': RegisterDeviceKeyParamsSchema,
   'pairing.revokeDevice': PairingRevokeDeviceParamsSchema,
+  'pelago.a2a.peers.probe': PelagoA2aPeerIdParams,
+  'pelago.a2a.peers.remove': PelagoA2aPeerIdParams,
+  'pelago.a2a.peers.send': PelagoA2aPeerSendParams,
+  'pelago.a2a.peers.upsert': PelagoA2aPeerUpsertParams,
+  'pelago.a2a.server.configure': PelagoA2aServerConfigureParams,
+  'pelago.a2a.status': PelagoA2aStatusParams,
+  'pelago.a2a.tokens.create': PelagoA2aTokenCreateParams,
+  'pelago.a2a.tokens.revoke': PelagoA2aTokenRevokeParams,
   'pelago.artifacts.extract': PelagoArtifactExtractParams,
   'pelago.artifacts.get': PelagoArtifactGetParams,
   'pelago.artifacts.linkMemory': PelagoArtifactMemoryLinkParams,
@@ -2377,6 +2396,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'pelago.models.resetOverrides': PelagoModelResetOverridesParams,
   'pelago.models.setOverride': PelagoModelSetOverrideParams,
   'pelago.pipelines.delete': PelagoPipelineDeleteParams,
+  'pelago.pipelines.eval.apply': PelagoPipelineEvalApplyParams,
   'pelago.pipelines.eval.compare': PelagoPipelineEvalCompareParams,
   'pelago.pipelines.eval.get': PelagoPipelineEvalGetParams,
   'pelago.pipelines.eval.list': PelagoPipelineEvalListParams,
@@ -2389,6 +2409,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'pelago.pipelines.runs.list': PelagoPipelineRunsListParams,
   'pelago.pipelines.runs.pause': PelagoPipelineRunPauseParams,
   'pelago.pipelines.runs.resume': PelagoPipelineRunResumeParams,
+  'pelago.pipelines.schedule.set': PelagoPipelineScheduleSetParams,
   'pelago.pipelines.toggle': PelagoPipelineToggleParams,
   'pelago.pipelines.upsert': PelagoPipelineUpsertParams,
   'plugins.catalogAdd': PluginCatalogAddParams,

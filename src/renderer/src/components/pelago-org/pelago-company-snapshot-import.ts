@@ -7,11 +7,6 @@ import {
   type PelagoSnapshotImportMode
 } from '../../../../shared/ztc-bots/pelago-company-snapshot-schema'
 import {
-  PELAGO_MAX_DEPARTMENT_DEPTH,
-  type PelagoDepartmentRecord
-} from '../../../../shared/ztc-bots/pelago-department-schema'
-import { departmentDepthOf } from '../../../../shared/ztc-bots/pelago-department-tree'
-import {
   isDefaultZtcSharedMemory,
   isDefaultZtcSharedSoul
 } from '../../../../shared/ztc-bots/ztc-shared-bot-contract'
@@ -25,9 +20,14 @@ import {
 } from '@/components/settings/bots/ztc-shared/ztc-shared-bot-client'
 import { listZtcEventRules, upsertZtcEventRule } from '@/components/ztc-events/ztc-events-client'
 import {
+  fetchPelagoA2aStatus,
+  isLegacyA2aRpcError
+} from '@/components/pelago-a2a/pelago-a2a-client'
+import {
   isLegacyPipelinesRpcError,
   listPelagoPipelines
 } from '@/components/pelago-pipelines/pelago-pipelines-client'
+import { importSnapshotDepartments } from './pelago-company-snapshot-departments'
 import { importSnapshotPipelinesToHost } from './pelago-company-snapshot-pipelines'
 import {
   applySharedMemoryImport,
@@ -36,22 +36,18 @@ import {
   importSnapshotModelRegistry,
   isLegacySnapshotRpcError,
   pickDefaultsPatch,
-  readDefinedDefaultKeys,
-  topologicallySortDepartments
+  readDefinedDefaultKeys
 } from './pelago-company-snapshot-patch'
 import {
-  fetchPelagoDepartmentMemory,
   fetchPelagoOrgState,
-  savePelagoDepartmentMemory,
   savePelagoGovernanceSettings,
-  upsertPelagoDepartment,
   type PelagoOrgRpcTarget
 } from './pelago-org-client'
 
 export { isLegacySnapshotRpcError } from './pelago-company-snapshot-patch'
 
 async function fetchLiveSnapshotState(target: PelagoOrgRpcTarget) {
-  const [orgState, sharedHub, modelCatalog, rulesRes, modelFabricRes, pipelinesRes] =
+  const [orgState, sharedHub, modelCatalog, rulesRes, modelFabricRes, pipelinesRes, a2aRes] =
     await Promise.all([
       fetchPelagoOrgState(target),
       readZtcSharedHub(target),
@@ -78,9 +74,17 @@ async function fetchLiveSnapshotState(target: PelagoOrgRpcTarget) {
           return { pipelines: [] }
         }
         throw err
-      })
+      }),
+      target.kind === 'environment'
+        ? Promise.resolve(null)
+        : fetchPelagoA2aStatus(target).catch((err: unknown) => {
+            if (isLegacyA2aRpcError(err) || isLegacySnapshotRpcError(err)) {
+              return null
+            }
+            throw err
+          })
     ])
-  return { orgState, sharedHub, modelCatalog, rulesRes, modelFabricRes, pipelinesRes }
+  return { orgState, sharedHub, modelCatalog, rulesRes, modelFabricRes, pipelinesRes, a2aRes }
 }
 
 export async function previewPelagoSnapshotImport(
@@ -89,7 +93,7 @@ export async function previewPelagoSnapshotImport(
   mode: PelagoSnapshotImportMode,
   includeShellRules: boolean
 ): Promise<PelagoSnapshotDiffSummary> {
-  const { orgState, sharedHub, modelCatalog, rulesRes, modelFabricRes, pipelinesRes } =
+  const { orgState, sharedHub, modelCatalog, rulesRes, modelFabricRes, pipelinesRes, a2aRes } =
     await fetchLiveSnapshotState(target)
   const liveDepts = orgState.departments ?? []
   const liveProviders = modelFabricRes?.providers ?? []
@@ -115,31 +119,12 @@ export async function previewPelagoSnapshotImport(
       liveProviderIdsWithKeys: new Set(
         liveProviders.filter((p) => p.keys.some((k) => k.enabled)).map((p) => p.id)
       ),
-      liveRouteGroupIds: new Set((modelFabricRes?.routeGroups ?? []).map((g) => g.id))
+      liveRouteGroupIds: new Set((modelFabricRes?.routeGroups ?? []).map((g) => g.id)),
+      liveA2aPeerIds: new Set((a2aRes?.peers ?? []).map((p) => p.peerId))
     },
     mode,
     includeShellRules
   )
-}
-
-async function syncDepartmentMemory(
-  deptId: string,
-  memory: string | undefined,
-  mode: PelagoSnapshotImportMode,
-  target: PelagoOrgRpcTarget
-): Promise<void> {
-  if (typeof memory !== 'string' || !memory.trim()) {
-    return
-  }
-  const currentMem = await fetchPelagoDepartmentMemory(deptId, target).catch((err: unknown) => {
-    if (isLegacySnapshotRpcError(err)) {
-      return { deptId, text: '' }
-    }
-    throw err
-  })
-  if (mode === 'replace' || !currentMem.text.trim()) {
-    await savePelagoDepartmentMemory({ deptId, text: memory }, target)
-  }
 }
 
 export async function applyPelagoSnapshotImport(params: {
@@ -221,78 +206,13 @@ export async function applyPelagoSnapshotImport(params: {
       ? await applySharedMemoryImport(incoming.sharedMemory, sharedHub.memory, mode, target)
       : 0
 
-  const liveDepts: PelagoDepartmentRecord[] = [...(orgState.departments ?? [])]
-  const liveById = new Map(liveDepts.map((d) => [d.deptId, d]))
-  const liveByName = new Map<string, PelagoDepartmentRecord>()
-  for (const d of liveDepts) {
-    const key = d.name.trim().toLowerCase()
-    const prev = liveByName.get(key)
-    if (
-      !prev ||
-      departmentDepthOf(liveDepts, d.deptId) < departmentDepthOf(liveDepts, prev.deptId)
-    ) {
-      liveByName.set(key, d)
-    }
-  }
-  const snapshotIdToLiveId = new Map<string, string>()
-  let departmentsApplied = 0
-  for (const dept of topologicallySortDepartments(incoming.departments ?? [])) {
-    const match =
-      liveById.get(dept.deptId) ?? liveByName.get(dept.name.trim().toLowerCase()) ?? null
-    if (match && mode === 'merge') {
-      snapshotIdToLiveId.set(dept.deptId, match.deptId)
-      await syncDepartmentMemory(match.deptId, dept.memory, 'merge', target)
-      continue
-    }
-    const targetDeptId = match ? match.deptId : dept.deptId
-    const mappedParent = dept.parentDeptId
-      ? (snapshotIdToLiveId.get(dept.parentDeptId) ?? null)
-      : null
-    const safeParentId =
-      mappedParent &&
-      mappedParent !== targetDeptId &&
-      departmentDepthOf(liveDepts, mappedParent) < PELAGO_MAX_DEPARTMENT_DEPTH
-        ? mappedParent
-        : null
-    const baseDeptPayload = {
-      deptId: targetDeptId,
-      name: dept.name,
-      kind: dept.kind,
-      kindLabel: mode === 'replace' ? (dept.kindLabel ?? null) : dept.kindLabel,
-      parentDeptId: safeParentId,
-      accentToken: dept.accentToken,
-      sortOrder: dept.sortOrder,
-      ...(dept.autoSyncChannel !== undefined ? { autoSyncChannel: dept.autoSyncChannel } : {}),
-      charter: mode === 'replace' ? (dept.charter ?? null) : dept.charter
-    }
-    const wantsModelPolicyField =
-      dept.modelPolicy !== undefined || (mode === 'replace' && modelCatalog !== null)
-    const deptPayload = wantsModelPolicyField
-      ? { ...baseDeptPayload, modelPolicy: dept.modelPolicy ?? null }
-      : baseDeptPayload
-    const res = await upsertPelagoDepartment(deptPayload, target).catch((err: unknown) => {
-      const msg = err instanceof Error ? err.message : String(err)
-      const legacyFieldErr =
-        isLegacySnapshotRpcError(err) || /(?:unrecognized|unknown)\s+key.*modelPolicy/i.test(msg)
-      if (wantsModelPolicyField && dept.modelPolicy == null && legacyFieldErr) {
-        return upsertPelagoDepartment(baseDeptPayload, target)
-      }
-      throw err
-    })
-    const savedId = res.department?.deptId ?? targetDeptId
-    snapshotIdToLiveId.set(dept.deptId, savedId)
-    if (res.department) {
-      liveById.set(savedId, res.department)
-      const existingIdx = liveDepts.findIndex((item) => item.deptId === savedId)
-      if (existingIdx !== -1) {
-        liveDepts[existingIdx] = res.department
-      } else {
-        liveDepts.push(res.department)
-      }
-    }
-    departmentsApplied += 1
-    await syncDepartmentMemory(savedId, dept.memory, mode, target)
-  }
+  const departmentsApplied = await importSnapshotDepartments({
+    incoming,
+    existingDepartments: orgState.departments ?? [],
+    hasModelCatalog: modelCatalog !== null,
+    mode,
+    target
+  })
 
   await importSnapshotModelRegistry(incoming, modelCatalog, mode, target)
 
@@ -318,6 +238,7 @@ export async function applyPelagoSnapshotImport(params: {
     incoming,
     mode,
     includeShellRules,
+    includePrivateNetwork,
     target
   })
 

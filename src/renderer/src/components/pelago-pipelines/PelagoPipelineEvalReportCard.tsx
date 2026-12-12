@@ -1,0 +1,122 @@
+// Comparison metrics & per-case diff summary card inside PelagoPipelineEvalDialog.
+import { ArrowRight, Loader2, TrendingDown } from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
+import { useTranslate } from '@/i18n/use-translate'
+import { cn } from '@/lib/class-names'
+import type { PelagoPipelineEvalReport } from '../../../../shared/ztc-bots/pelago-pipeline-contract'
+import { pelagoTaskStateBadgeVariant, pelagoTaskStateLabel } from './pelago-pipeline-status-styles'
+
+export function PelagoPipelineEvalReportCard({
+  report
+}: {
+  report: PelagoPipelineEvalReport
+}): React.JSX.Element {
+  const t = useTranslate()
+  const savingsPct = report.aggregate.totalCostSavingsPct
+  const savingsText =
+    savingsPct === null
+      ? '—'
+      : savingsPct > 0
+        ? `-${savingsPct.toFixed(1)}%`
+        : savingsPct < 0
+          ? `+${Math.abs(savingsPct).toFixed(1)}%`
+          : '0.0%'
+  const savingsToneClass =
+    savingsPct === null || savingsPct === 0
+      ? 'text-muted-foreground'
+      : savingsPct > 0
+        ? 'text-[var(--status-success)]'
+        : 'text-destructive'
+
+  return (
+    <div className="flex flex-col gap-2.5 rounded-xl border bg-card p-3">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5">
+          {report.status === 'working' ? (
+            <Loader2
+              className="size-3.5 animate-spin text-primary motion-reduce:animate-none"
+              aria-hidden
+            />
+          ) : (
+            <TrendingDown className="size-3.5 text-[var(--status-success)]" aria-hidden />
+          )}
+          <span className="text-xs font-semibold text-foreground">
+            {t('pelago.pipelines.evalLatestResult', 'Latest Comparison')} ({report.evalId})
+          </span>
+        </div>
+        <Badge variant={pelagoTaskStateBadgeVariant(report.status)}>
+          <span>{pelagoTaskStateLabel(t, report.status)}</span>
+        </Badge>
+      </div>
+
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <div className="rounded-lg border bg-muted/20 p-2">
+          <div className="text-3xs text-muted-foreground">
+            {t('pelago.pipelines.evalSavings', 'FinOps Savings')}
+          </div>
+          <div
+            className={cn('mt-0.5 font-mono text-sm font-semibold tabular-nums', savingsToneClass)}
+          >
+            {savingsText}
+          </div>
+        </div>
+        <div className="rounded-lg border bg-muted/20 p-2">
+          <div className="text-3xs text-muted-foreground">
+            {t('pelago.pipelines.evalGroundingDelta', 'Grounding Delta')}
+          </div>
+          <div className="mt-0.5 font-mono text-sm font-semibold tabular-nums text-foreground">
+            {report.aggregate.avgGroundingDelta !== null
+              ? `${report.aggregate.avgGroundingDelta >= 0 ? '+' : ''}${(report.aggregate.avgGroundingDelta * 100).toFixed(1)}%`
+              : '—'}
+          </div>
+        </div>
+        <div className="rounded-lg border bg-muted/20 p-2">
+          <div className="text-3xs text-muted-foreground">
+            {t('pelago.pipelines.evalTrajectoryMatch', 'Trajectory Match')}
+          </div>
+          <div className="mt-0.5 font-mono text-sm font-semibold tabular-nums text-foreground">
+            {(report.aggregate.avgTrajectoryMatchRate * 100).toFixed(0)}%
+          </div>
+        </div>
+        <div className="rounded-lg border bg-muted/20 p-2">
+          <div className="text-3xs text-muted-foreground">
+            {t('pelago.pipelines.evalCostCompare', 'Cost (Base → Cand)')}
+          </div>
+          <div className="mt-0.5 flex items-center gap-1 font-mono text-2xs font-medium tabular-nums text-foreground">
+            <span>${report.aggregate.totalBaselineCostUsd.toFixed(4)}</span>
+            <ArrowRight className="size-2.5 text-muted-foreground" aria-hidden />
+            <span>${report.aggregate.totalCandidateCostUsd.toFixed(4)}</span>
+          </div>
+        </div>
+      </div>
+
+      {report.cases.length > 0 ? (
+        <ul className="flex flex-col gap-1 border-t border-border/60 pt-2">
+          {report.cases.map((c) => (
+            <li
+              key={c.baselineRunId}
+              className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-muted/20 px-2.5 py-1.5 text-3xs tabular-nums"
+            >
+              <span className="font-mono text-foreground">{c.baselineRunId.slice(0, 14)}</span>
+              <div className="flex flex-wrap items-center gap-2 text-muted-foreground">
+                <Badge variant={pelagoTaskStateBadgeVariant(c.candidateStatus)}>
+                  <span>{pelagoTaskStateLabel(t, c.candidateStatus)}</span>
+                </Badge>
+                <span>
+                  {c.baselineGatesPassed}/{c.baselineGatesTotal} → {c.candidateGatesPassed}/
+                  {c.candidateGatesTotal}
+                </span>
+                <span className="font-mono">
+                  ${c.baselineCostUsd.toFixed(4)} → ${c.candidateCostUsd.toFixed(4)}
+                </span>
+                {c.errorMessage ? (
+                  <span className="max-w-44 truncate text-destructive">{c.errorMessage}</span>
+                ) : null}
+              </div>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  )
+}

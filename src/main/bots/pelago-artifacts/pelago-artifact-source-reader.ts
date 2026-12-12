@@ -102,8 +102,16 @@ async function resolveAllowedRoots(args: {
   isAgentCaller: boolean
   callerBotId: string | null | undefined
   botFolder: string | null
+  includeSharedBrain?: boolean
 }): Promise<{ worktreeRoot: string | null; allowedRoots: string[] }> {
-  const { runtime, worktreeId, isAgentCaller, callerBotId, botFolder } = args
+  const {
+    runtime,
+    worktreeId,
+    isAgentCaller,
+    callerBotId,
+    botFolder,
+    includeSharedBrain = true
+  } = args
   const rawWtRoot = await resolveWorktreeRootPath(runtime, worktreeId, isAgentCaller, callerBotId)
   if (worktreeId && !rawWtRoot) {
     throw new Error(`Workspace "${worktreeId}" could not be resolved.`)
@@ -116,7 +124,9 @@ async function resolveAllowedRoots(args: {
   if (botFolder) {
     candidates.push(botHomeFolder({ folder: botFolder }, botsRoot))
   }
-  candidates.push(resolve(botsRoot, ZTC_SHARED_FOLDER_NAME))
+  if (includeSharedBrain) {
+    candidates.push(resolve(botsRoot, ZTC_SHARED_FOLDER_NAME))
+  }
 
   const settled = await Promise.all(
     candidates.map(async (dir) => {
@@ -148,6 +158,7 @@ export async function resolveArtifactSourceInput(args: {
   isAgentCaller: boolean
   callerBotId?: string | null
   callerBotFolder: string | null
+  includeSharedBrain?: boolean
 }): Promise<GroundingSourceInput> {
   const {
     runtime,
@@ -157,7 +168,8 @@ export async function resolveArtifactSourceInput(args: {
     worktreeId,
     isAgentCaller,
     callerBotId,
-    callerBotFolder
+    callerBotFolder,
+    includeSharedBrain = true
   } = args
   if (filePath && text) {
     throw new Error('Pass either `filePath` or `text`, not both.')
@@ -189,7 +201,8 @@ export async function resolveArtifactSourceInput(args: {
     worktreeId,
     isAgentCaller,
     callerBotId,
-    botFolder: callerBotFolder
+    botFolder: callerBotFolder,
+    includeSharedBrain
   })
   const primaryRoot = worktreeRoot ?? allowedRoots[0] ?? null
   let resolvedCandidate: string
