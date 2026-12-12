@@ -39,6 +39,12 @@ import {
   recordQuotaFailoverAttempt,
   resetQuotaFailoverForTest
 } from './pelago-quota-failover'
+import { agentJournalSubmissionKey } from '../../../shared/agent-session/journal/agent-session-journal-item-key'
+import {
+  claimFailoverAutoRetrySlot,
+  extractSafeFailoverRetryContext,
+  PELAGO_FAILOVER_RETRY_MSG_PREFIX
+} from './pelago-quota-failover-retry'
 
 const stores: PelagoModelLedgerStore[] = []
 function memLedger(): PelagoModelLedgerStore {
@@ -382,6 +388,167 @@ describe('quota failover detection & sliding limit', () => {
     recordQuotaFailoverAttempt('s-f', 1000)
     expect(canTriggerQuotaFailover('s-f', 2000).allowed).toBe(false)
     expect(canTriggerQuotaFailover('s-f', 15 * 60 * 1000 + 10).allowed).toBe(true)
+  })
+
+  it('allows safe auto-retry only for zero-tool-call owner plain-text turns and strictly caps at 1 retry', () => {
+    const plainUserOpener = {
+      itemId: 'u-1',
+      revision: 1,
+      sequence: 1,
+      observedAt: 1000,
+      body: {
+        kind: 'message' as const,
+        role: 'user' as const,
+        blocks: [{ type: 'text' as const, text: 'Summarize today revenue' }]
+      }
+    }
+
+    // Zero tool calls + zero assistant text -> eligible
+    const okCtx = extractSafeFailoverRetryContext({
+      turnItemId: 't-1',
+      turnItems: [],
+      openerMessages: [plainUserOpener],
+      submissions: []
+    })
+    expect(okCtx).toEqual({ promptText: 'Summarize today revenue', sourceKey: 't-1' })
+
+    // Strict max-1 claim per turn + owner-only + non-group-room
+    expect(claimFailoverAutoRetrySlot('s-1', okCtx!, false, false)).toBeNull()
+    expect(claimFailoverAutoRetrySlot('s-1', okCtx!, true, true)).toBeNull()
+    expect(claimFailoverAutoRetrySlot('s-1', okCtx!, true, false)).toEqual(okCtx)
+    expect(claimFailoverAutoRetrySlot('s-1', okCtx!, true, false)).toBeNull()
+
+    // Tool call occurred before 429 -> MUST NOT auto-retry (avoid duplicate side effects)
+    expect(
+      extractSafeFailoverRetryContext({
+        turnItemId: 't-2',
+        turnItems: [
+          {
+            itemId: 'tc-1',
+            revision: 1,
+            sequence: 2,
+            observedAt: 1001,
+            body: {
+              kind: 'tool-call',
+              name: 'bash',
+              input: { cmd: 'rm -rf tmp' },
+              state: 'completed'
+            }
+          }
+        ],
+        openerMessages: [plainUserOpener],
+        submissions: []
+      })
+    ).toBeNull()
+
+    // Already an auto-retry submission -> MUST NOT loop
+    expect(
+      extractSafeFailoverRetryContext({
+        turnItemId: 't-3',
+        turnItems: [],
+        openerMessages: [plainUserOpener],
+        submissions: [
+          {
+            clientMessageId: `${PELAGO_FAILOVER_RETRY_MSG_PREFIX}abc`,
+            fence: 1,
+            payloadFingerprint: 'fp',
+            dispatchState: 'accepted',
+            providerItemId: null,
+            reason: null,
+            submittedAt: 1000,
+            resolvedAt: 1000,
+            answeredInTurn: { turnItemId: 't-3', via: 'start' }
+          }
+        ]
+      })
+    ).toBeNull()
+
+    // Assistant already emitted output -> skip auto-retry
+    expect(
+      extractSafeFailoverRetryContext({
+        turnItemId: 't-4',
+        turnItems: [
+          {
+            itemId: 'a-1',
+            revision: 1,
+            sequence: 2,
+            observedAt: 1002,
+            body: {
+              kind: 'message',
+              role: 'assistant',
+              blocks: [{ type: 'text', text: 'Partial answer...' }]
+            }
+          }
+        ],
+        openerMessages: [plainUserOpener],
+        submissions: []
+      })
+    ).toBeNull()
+
+    // Self-opening auto-retry submission (`answeredInTurn` undefined) MUST NOT auto-retry a second time!
+    const retryMsgId = `${PELAGO_FAILOVER_RETRY_MSG_PREFIX}self-open`
+    expect(
+      extractSafeFailoverRetryContext({
+        turnItemId: 't-3b',
+        turnItems: [],
+        openerMessages: [{ ...plainUserOpener, itemId: agentJournalSubmissionKey(retryMsgId) }],
+        submissions: [
+          {
+            clientMessageId: retryMsgId,
+            fence: 1,
+            payloadFingerprint: 'fp',
+            dispatchState: 'accepted',
+            providerItemId: null,
+            reason: null,
+            submittedAt: 1000,
+            resolvedAt: 1000
+          }
+        ]
+      })
+    ).toBeNull()
+
+    // Connector / automation / paired-device / question turns MUST NOT auto-retry as Host Owner!
+    expect(
+      extractSafeFailoverRetryContext({
+        turnItemId: 't-6',
+        turnItems: [],
+        openerMessages: [
+          { ...plainUserOpener, body: { ...plainUserOpener.body, origin: 'connector' } }
+        ],
+        submissions: []
+      })
+    ).toBeNull()
+    expect(
+      extractSafeFailoverRetryContext({
+        turnItemId: 't-7',
+        turnItems: [],
+        openerMessages: [
+          {
+            ...plainUserOpener,
+            body: {
+              ...plainUserOpener.body,
+              typedBy: { by: 'device' as const, deviceId: 'phone-1', own: false }
+            }
+          }
+        ],
+        submissions: []
+      })
+    ).toBeNull()
+
+    // External/agent sender (`from`) or slash command -> skip auto-retry
+    expect(
+      extractSafeFailoverRetryContext({
+        turnItemId: 't-5',
+        turnItems: [],
+        openerMessages: [
+          {
+            ...plainUserOpener,
+            body: { ...plainUserOpener.body, command: { name: 'compact' } }
+          }
+        ],
+        submissions: []
+      })
+    ).toBeNull()
   })
 })
 

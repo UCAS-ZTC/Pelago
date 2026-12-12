@@ -41,6 +41,13 @@ function formatPreviewTimestamp(ms: number, timezone: string): string {
   }
 }
 
+const CATCH_UP_OPTIONS: readonly { minutes: number; labelKey: string; fallback: string }[] = [
+  { minutes: 0, labelKey: 'pelago.pipelines.catchUpOff', fallback: 'Off (skip missed)' },
+  { minutes: 60, labelKey: 'pelago.pipelines.catchUp1h', fallback: '1h' },
+  { minutes: 180, labelKey: 'pelago.pipelines.catchUp3h', fallback: '3h' },
+  { minutes: 720, labelKey: 'pelago.pipelines.catchUp12h', fallback: '12h' }
+]
+
 export function PelagoPipelineComposerMeta({
   name,
   description,
@@ -49,13 +56,15 @@ export function PelagoPipelineComposerMeta({
   scheduleEnabled,
   scheduleCron,
   scheduleTimezone,
+  scheduleCatchUpMinutes,
   onName,
   onDescription,
   onMaxTotalCostUsd,
   onMaxConcurrentRuns,
   onScheduleEnabled,
   onScheduleCron,
-  onScheduleTimezone
+  onScheduleTimezone,
+  onScheduleCatchUpMinutes
 }: {
   name: string
   description: string
@@ -64,6 +73,7 @@ export function PelagoPipelineComposerMeta({
   scheduleEnabled: boolean
   scheduleCron: string
   scheduleTimezone: string
+  scheduleCatchUpMinutes: number
   onName: (v: string) => void
   onDescription: (v: string) => void
   onMaxTotalCostUsd: (v: string) => void
@@ -71,6 +81,7 @@ export function PelagoPipelineComposerMeta({
   onScheduleEnabled: (v: boolean) => void
   onScheduleCron: (v: string) => void
   onScheduleTimezone: (v: string) => void
+  onScheduleCatchUpMinutes: (v: number) => void
 }): React.JSX.Element {
   const t = useTranslate()
   const localTz = useMemo(() => detectLocalTimezone(), [])
@@ -195,6 +206,7 @@ export function PelagoPipelineComposerMeta({
               {CRON_PRESETS.map((preset) => (
                 <Button
                   key={preset.expr}
+                  type="button"
                   size="xs"
                   variant={scheduleCron.trim() === preset.expr ? 'secondary' : 'outline'}
                   onClick={() => onScheduleCron(preset.expr)}
@@ -225,6 +237,7 @@ export function PelagoPipelineComposerMeta({
                 />
                 {localTz ? (
                   <Button
+                    type="button"
                     size="xs"
                     variant="ghost"
                     title={localTz}
@@ -235,6 +248,22 @@ export function PelagoPipelineComposerMeta({
                   </Button>
                 ) : null}
               </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-3xs font-medium text-muted-foreground">
+                {t('pelago.pipelines.catchUpLabel', 'Wake Catch-Up:')}
+              </span>
+              {CATCH_UP_OPTIONS.map((opt) => (
+                <Button
+                  key={opt.minutes}
+                  type="button"
+                  size="xs"
+                  variant={scheduleCatchUpMinutes === opt.minutes ? 'secondary' : 'outline'}
+                  onClick={() => onScheduleCatchUpMinutes(opt.minutes)}
+                >
+                  {t(opt.labelKey, opt.fallback)}
+                </Button>
+              ))}
             </div>
             {schedulePreview ? (
               schedulePreview.ok ? (

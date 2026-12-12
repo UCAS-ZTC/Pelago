@@ -1,17 +1,14 @@
-// Session-scoped zero-idle Host MCP bridge for Pelago Direct (serialized, live revocation, 5m idle reap).
+// Session-scoped zero-idle Host + Bot-private MCP bridge for Pelago Direct (serialized, live revocation, 5m idle reap).
 import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js'
+import type {
+  AgentSessionMcpOperation,
+  AgentSessionMcpResult
+} from '../../shared/agent-session/options/protocol/agent-session-mcp'
 import type { BotToolServer } from '../../shared/bot-tools'
 import type { Bot } from '../../shared/bot-types'
-import { ztcBotHostMcpEnabled } from '../../shared/ztc-bot-host-mcp-default'
-import { ztcIsHostMcpDisabledForBot } from '../../shared/ztc-bots/ztc-bot-shared-defaults'
-import { botHomeFolder } from '../bots/bot-home'
 import type { ReadOnlySessionMode } from '../bots/bot-look-around-policy'
 import { botToolRelay } from '../bots/tool-relay/bot-tool-relay'
-import { MCP_HOST_LIST_RELAY_OWNER } from '../bots/tool-relay/bot-tool-relay-grants'
-import {
-  connectPelagoDirectMcpServer,
-  type PelagoDirectMcpServerHandle
-} from './pelago-direct-mcp-client'
+import type { PelagoDirectMcpServerHandle } from './pelago-direct-mcp-client'
 import {
   buildDirectMcpTurnCatalog,
   defaultLoadDirectMcpLaunchServers,
@@ -20,7 +17,13 @@ import {
   type PelagoDirectMcpLaunchSnapshot,
   type PelagoDirectMcpTurnSnapshot
 } from './pelago-direct-mcp-registry'
-import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
+import {
+  buildDirectMcpStatusResult,
+  connectDirectMcpServerBatch,
+  isDirectMcpBotAccessDenied,
+  isDirectMcpHandleRevoked,
+  pruneStaleDirectMcpHandles
+} from './pelago-direct-mcp-status'
 
 export {
   invalidatePelagoDirectMcpForBot,
@@ -29,7 +32,6 @@ export {
 } from './pelago-direct-mcp-registry'
 
 const IDLE_CLOSE_MS = 5 * 60_000
-const MAX_CONCURRENT_CONNECTS = 6
 
 export type PelagoDirectMcpBridgeDeps = {
   loadLaunchServers?: (args: {
@@ -38,6 +40,18 @@ export type PelagoDirectMcpBridgeDeps = {
   }) => Promise<PelagoDirectMcpLaunchSnapshot>
   createTransport?: (server: BotToolServer) => Promise<Transport>
   idleCloseMs?: number
+  initialBotId?: string | null
+}
+
+export type DirectMcpSessionContext = {
+  bot: Bot | null
+  readBot?: () => Bot | null
+  actsForOwner?: boolean
+  readActsForOwner?: () => boolean
+  worktreeId: string | null
+  readOnlyMode: ReadOnlySessionMode | null
+  vaultSecrets?: readonly string[]
+  signal?: AbortSignal
 }
 
 const emptySnap = (): PelagoDirectMcpTurnSnapshot => ({
@@ -47,9 +61,10 @@ const emptySnap = (): PelagoDirectMcpTurnSnapshot => ({
   extraSecrets: []
 })
 
-/** Manages authorized Host MCP server connections for one Pelago Direct session with zero idle overhead. */
+/** Manages authorized Host & Bot-private MCP connections for one Pelago Direct session with zero idle overhead. */
 export class PelagoDirectMcpBridge {
   private readonly handles = new Map<string, PelagoDirectMcpServerHandle>()
+  private readonly lastFailedErrors = new Map<string, string>()
   private readonly toolOwners = new Map<string, { serverName: string; rawToolName: string }>()
   private idleTimer: ReturnType<typeof setTimeout> | null = null
   private disposed = false
@@ -60,6 +75,7 @@ export class PelagoDirectMcpBridge {
   private _boundBotId: string | null = null
 
   constructor(private readonly deps: PelagoDirectMcpBridgeDeps = {}) {
+    this._boundBotId = deps.initialBotId ?? null
     registerDirectMcpBridge(this)
   }
 
@@ -104,6 +120,7 @@ export class PelagoDirectMcpBridge {
     this.clearIdleTimer()
     const current = [...this.handles.values()]
     this.handles.clear()
+    this.lastFailedErrors.clear()
     this.toolOwners.clear()
     await Promise.allSettled(current.map((h) => h.close()))
   }
@@ -120,24 +137,31 @@ export class PelagoDirectMcpBridge {
     }
   }
 
-  /** Resolves authorized Host MCP servers for the upcoming turn and returns their 4-dialect IR tool catalog. */
-  async prepareForTurn(input: {
-    bot: Bot | null
-    readBot?: () => Bot | null
-    actsForOwner?: boolean
-    readActsForOwner?: () => boolean
-    worktreeId: string | null
-    readOnlyMode: ReadOnlySessionMode | null
-    vaultSecrets?: readonly string[]
-    signal?: AbortSignal
-  }): Promise<PelagoDirectMcpTurnSnapshot> {
-    this.activeTurns += 1
-    this.clearIdleTimer()
+  private bindContext(input: DirectMcpSessionContext): {
+    initialBotId: string | null
+    hostRevGen: number | undefined
+  } {
     this.liveReadBot = input.readBot ?? (() => input.bot)
     this.liveReadActsForOwner = input.readActsForOwner ?? (() => input.actsForOwner !== false)
-    this._boundBotId = input.bot?.id ?? null
-    const hostRevGen = input.bot ? botToolRelay.hostRevocationGeneration(input.bot.id) : undefined
-    const initialBotId = input.bot?.id ?? null
+    // Never clear `_boundBotId` back to `null` (deleted bot must fail closed); honor immutable `deps.initialBotId` when set.
+    if (this.deps.initialBotId !== undefined) {
+      this._boundBotId = this.deps.initialBotId
+    } else if (input.bot?.id) {
+      this._boundBotId = input.bot.id
+    }
+    const effectiveBotId = this._boundBotId
+    return {
+      initialBotId: effectiveBotId,
+      hostRevGen:
+        effectiveBotId !== null ? botToolRelay.hostRevocationGeneration(effectiveBotId) : undefined
+    }
+  }
+
+  /** Resolves authorized Host + Bot-private MCP servers for the upcoming turn and returns their IR tool catalog. */
+  async prepareForTurn(input: DirectMcpSessionContext): Promise<PelagoDirectMcpTurnSnapshot> {
+    this.activeTurns += 1
+    this.clearIdleTimer()
+    const { initialBotId, hostRevGen } = this.bindContext(input)
 
     return this.enqueue(async () => {
       const latestBot = this.liveReadBot?.() ?? input.bot
@@ -146,8 +170,7 @@ export class PelagoDirectMcpBridge {
         this.disposed ||
         input.signal?.aborted ||
         input.readOnlyMode !== null ||
-        (latestBot &&
-          (!ownerOk || latestBot.paused || !ztcBotHostMcpEnabled(latestBot.hostMcpServers)))
+        isDirectMcpBotAccessDenied(initialBotId, latestBot, ownerOk)
       ) {
         await this.closeAllHandles()
         return emptySnap()
@@ -164,92 +187,24 @@ export class PelagoDirectMcpBridge {
         await this.closeAllHandles()
         return emptySnap()
       }
-      const desiredByName = new Map(snapshot.servers.map((s) => [s.name, s]))
-      const stale: PelagoDirectMcpServerHandle[] = []
-      for (const [name, handle] of this.handles) {
-        const exp = Object.hasOwn(snapshot.digests, name) ? snapshot.digests[name] : ''
-        if (!desiredByName.has(name) || !handle.isAlive() || handle.digest !== exp) {
-          this.handles.delete(name)
-          stale.push(handle)
-        }
-      }
-      if (stale.length > 0) {
-        await Promise.allSettled(stale.map((h) => h.close()))
-      }
-
-      const toConnect = snapshot.servers.filter((s) => !this.handles.has(s.name))
-      const failedServers: string[] = []
-      const relayOwner = latestBot ? latestBot.id : MCP_HOST_LIST_RELAY_OWNER
-      const botFolder = latestBot?.folder ? botHomeFolder(latestBot) : undefined
+      await pruneStaleDirectMcpHandles(this.handles, snapshot)
       const vaultSecrets = input.vaultSecrets ?? []
-      const verifyBeforeGrant = (): void => {
-        if (this.disposed || input.signal?.aborted) {
-          throw new Error('Session closed or aborted before Host MCP grant.')
-        }
-        if (initialBotId !== null) {
-          const cur = this.liveReadBot?.() ?? null
-          if (
-            !cur ||
-            cur.id !== initialBotId ||
-            cur.paused ||
-            !ztcBotHostMcpEnabled(cur.hostMcpServers) ||
-            !(this.liveReadActsForOwner?.() ?? true) ||
-            (hostRevGen !== undefined &&
-              botToolRelay.hostRevocationGeneration(initialBotId) !== hostRevGen)
-          ) {
-            throw new Error('Bot Host MCP access was revoked.')
-          }
-        }
-      }
-
-      for (let i = 0; i < toConnect.length; i += MAX_CONCURRENT_CONNECTS) {
-        if (this.disposed || input.signal?.aborted) {
-          break
-        }
-        const batch = toConnect.slice(i, i + MAX_CONCURRENT_CONNECTS)
-        const results = await Promise.allSettled(
-          batch.map((server) =>
-            connectPelagoDirectMcpServer({
-              server,
-              serverId: snapshot.serverIds?.get(server.name) ?? null,
-              digest: Object.hasOwn(snapshot.digests, server.name)
-                ? snapshot.digests[server.name]!
-                : '',
-              hostFolder: snapshot.hostFolder,
-              sharedProcessId: snapshot.sharedProcesses.get(server.name),
-              relayOwner,
-              botFolder,
-              hostRevocationGeneration: hostRevGen,
-              verifyBeforeGrant,
-              vaultSecrets,
-              signal: input.signal,
-              createTransport: this.deps.createTransport
-            })
-          )
-        )
-        for (let j = 0; j < batch.length; j += 1) {
-          const server = batch[j]!
-          const res = results[j]!
-          if (res.status === 'fulfilled') {
-            if (this.disposed || input.signal?.aborted) {
-              await res.value.close()
-            } else {
-              const prior = this.handles.get(server.name)
-              if (prior && prior !== res.value) {
-                await prior.close()
-              }
-              this.handles.set(server.name, res.value)
-            }
-          } else {
-            failedServers.push(server.name)
-            const msg = scrubDirectToolText(
-              res.reason instanceof Error ? res.reason.message : String(res.reason),
-              vaultSecrets
-            ).slice(0, 300)
-            console.warn(`[pelago-direct-mcp] Failed to connect "${server.name}": ${msg}`)
-          }
-        }
-      }
+      const toConnect = snapshot.servers.filter((s) => !this.handles.has(s.name))
+      const failedServers = await connectDirectMcpServerBatch({
+        servers: toConnect,
+        snapshot,
+        latestBot,
+        initialBotId,
+        hostRevGen,
+        vaultSecrets,
+        signal: input.signal,
+        isDisposed: () => this.disposed,
+        readLiveBot: () => this.liveReadBot?.() ?? null,
+        readActsForOwner: () => this.liveReadActsForOwner?.() ?? true,
+        handles: this.handles,
+        lastFailedErrors: this.lastFailedErrors,
+        createTransport: this.deps.createTransport
+      })
       if (this.disposed || input.signal?.aborted) {
         await this.closeAllHandles()
         return emptySnap()
@@ -261,6 +216,70 @@ export class PelagoDirectMcpBridge {
         vaultSecrets,
         failedServers
       )
+    })
+  }
+
+  /** Serves `/mcp` tray `status` & `reconnect` operations without waking idle servers unnecessarily. */
+  async manageMcp(
+    operation: AgentSessionMcpOperation,
+    input: DirectMcpSessionContext
+  ): Promise<AgentSessionMcpResult> {
+    if (operation.action !== 'status' && operation.action !== 'reconnect') {
+      return { status: 'unsupported' }
+    }
+    const { initialBotId, hostRevGen } = this.bindContext(input)
+    return this.enqueue(async () => {
+      const latestBot = this.liveReadBot?.() ?? input.bot
+      const ownerOk = this.liveReadActsForOwner?.() ?? true
+      if (
+        this.disposed ||
+        input.readOnlyMode !== null ||
+        isDirectMcpBotAccessDenied(initialBotId, latestBot, ownerOk)
+      ) {
+        await this.closeAllHandles()
+        return { status: 'ok', servers: [] }
+      }
+      const loader = this.deps.loadLaunchServers ?? defaultLoadDirectMcpLaunchServers
+      const snapshot = await loader({ bot: latestBot, worktreeId: input.worktreeId })
+      if (operation.action === 'reconnect') {
+        const target = snapshot.servers.find((s) => s.name === operation.server)
+        const existing = this.handles.get(operation.server)
+        if (existing) {
+          this.handles.delete(operation.server)
+          await existing.close()
+        }
+        for (const [qualified, owner] of this.toolOwners) {
+          if (owner.serverName === operation.server) {
+            this.toolOwners.delete(qualified)
+          }
+        }
+        this.lastFailedErrors.delete(operation.server)
+        if (target) {
+          await connectDirectMcpServerBatch({
+            servers: [target],
+            snapshot,
+            latestBot,
+            initialBotId,
+            hostRevGen,
+            vaultSecrets: input.vaultSecrets ?? [],
+            signal: input.signal,
+            isDisposed: () => this.disposed,
+            readLiveBot: () => this.liveReadBot?.() ?? null,
+            readActsForOwner: () => this.liveReadActsForOwner?.() ?? true,
+            handles: this.handles,
+            lastFailedErrors: this.lastFailedErrors,
+            createTransport: this.deps.createTransport
+          })
+          if (this.activeTurns === 0) {
+            this.scheduleIdleClose()
+          }
+        }
+      }
+      return buildDirectMcpStatusResult({
+        snapshot,
+        handles: this.handles,
+        lastFailedErrors: this.lastFailedErrors
+      })
     })
   }
 
@@ -278,20 +297,18 @@ export class PelagoDirectMcpBridge {
     if (!handle || !handle.isAlive()) {
       return { text: `MCP server "${owner.serverName}" is no longer connected.`, isError: true }
     }
-    if (this._boundBotId !== null) {
-      const liveBot = this.liveReadBot?.() ?? null
-      if (
-        !liveBot ||
-        liveBot.id !== this._boundBotId ||
-        liveBot.paused ||
-        !(this.liveReadActsForOwner?.() ?? true) ||
-        !ztcBotHostMcpEnabled(liveBot.hostMcpServers) ||
-        ztcIsHostMcpDisabledForBot(handle.serverId, handle.serverName, liveBot.disabledHostMcpIds)
-      ) {
-        this.handles.delete(owner.serverName)
-        await handle.close()
-        return { text: `Host MCP access for "${owner.serverName}" was revoked.`, isError: true }
-      }
+    if (
+      this._boundBotId !== null &&
+      isDirectMcpHandleRevoked({
+        boundBotId: this._boundBotId,
+        liveBot: this.liveReadBot?.() ?? null,
+        actsForOwner: this.liveReadActsForOwner?.() ?? true,
+        handle
+      })
+    ) {
+      this.handles.delete(owner.serverName)
+      await handle.close()
+      return { text: `MCP access for "${owner.serverName}" was revoked.`, isError: true }
     }
     return handle.callTool(owner.rawToolName, args, signal)
   }

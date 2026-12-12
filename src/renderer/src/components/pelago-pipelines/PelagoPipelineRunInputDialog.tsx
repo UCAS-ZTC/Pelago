@@ -113,7 +113,7 @@ export function PelagoPipelineRunInputDialog({
           <DialogDescription>
             {t(
               'pelago.pipelines.runInputsDesc',
-              'Provide runtime values for {{input.*}} template variables (including local PDF, CSV/TSV, or source files for 0-token grounding).'
+              'Provide runtime values for {{input.*}} template variables (including local PDF, DOCX, XLSX, CSV/TSV, or source files for 0-token grounding).'
             )}
           </DialogDescription>
         </DialogHeader>
@@ -121,7 +121,7 @@ export function PelagoPipelineRunInputDialog({
         <input
           ref={fileInputRef}
           type="file"
-          accept=".pdf,.csv,.tsv,.txt,.md,.json,.ts,.tsx,.js,.py,.yaml,.yml,.xml,.html"
+          accept=".pdf,.docx,.xlsx,.csv,.tsv,.txt,.md,.json,.ts,.tsx,.js,.py,.yaml,.yml,.xml,.html"
           className="hidden"
           onChange={handleFilePicked}
         />

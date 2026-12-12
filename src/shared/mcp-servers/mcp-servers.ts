@@ -53,6 +53,7 @@ export const ALL_MCP_SERVER_WORKSPACES: McpServerWorkspaces = { later: true, on:
 
 /** The agents Orca delivers MCP servers to, in the order Settings lists them. */
 export const MCP_SERVER_AGENTS = [
+  'pelago-direct',
   'claude',
   'codex',
   'opencode',

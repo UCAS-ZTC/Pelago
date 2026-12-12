@@ -1480,7 +1480,11 @@
         "criteriaLabel": "驗收標準（選填）",
         "criteriaPlaceholder": "驗收標準（選填）",
         "timeoutLabel": "逾時（分鐘）",
-        "submit": "立即派發"
+        "submit": "立即派發",
+        "batchLabel": "批次 ID（選填）",
+        "batchPlaceholder": "例如 q4-audit-batch",
+        "notifyPolicyLabel": "批次策略",
+        "batchIdRequired": "選擇「批次彙總」或「失敗熔斷取消」時請填寫批次 ID。"
       },
       "actions": {
         "shared_soul.set": "更新全域共享指令",
@@ -1557,7 +1561,8 @@
         "feedbackLabel": "審批/返工回饋：",
         "notifyPolicies": {
           "each": "逐筆回報",
-          "batch_all": "批次彙總"
+          "batch_all": "批次彙總",
+          "fail_fast_cancel": "失敗熔斷取消"
         },
         "grantScopes": {
           "manage_own_rules": "自身事件規則",
@@ -2444,7 +2449,7 @@
       "upgradeRequired": "該遠端主機需要升級至 Pelago v0.0.4 或更新版本才能檢視模型 FinOps。",
       "empty": "目前時間視窗內暫無路由模型用量記錄。員工完成對話或子任務後將自動彙總。",
       "failoversBadge": "{{count}} 次限流切換",
-      "failoverNotice": "{{from}} 觸發配額限流，已自動無損切換至 {{to}}（{{tier}}）。",
+      "failoverNotice": "{{from}} 觸發配額限流，已自動無損切換至 {{to}}（{{tier}}）。請重新傳送訊息繼續。",
       "hardLockedBanner": "{{bot}} 已達硬預算上限（自動路由已鎖定為便宜檔）。",
       "softWarnBanner": "{{bot}} 已超過軟預算提醒閾值。",
       "savedUnits": "節省 {{units}}x",
@@ -2470,7 +2475,8 @@
         "weeklySoftUsd": "本週 ${{used}}（提醒線 ${{cap}}）",
         "dailyHardQuota": "今日配額 {{used}}x / {{cap}}x",
         "dailySoftQuota": "今日配額 {{used}}x（提醒線 {{cap}}x）"
-      }
+      },
+      "failoverRetryingNotice": "{{from}} 觸發配額限流，已自動無損切換至 {{to}}（{{tier}}），並正在安全重試您的訊息。"
     },
     "modelOverride": {
       "title": "模型工具箱與預算",
@@ -4095,7 +4101,7 @@
       "bpNoA2aPeers": "目前主機尚未註冊已啟用的 A2A 對端。你可以先建立藍圖，待在跨團隊 A2A 中配對後再執行。",
       "pickFileFailed": "無法取得本機檔案路徑。",
       "runInputsTitle": "設定執行參數並啟動「{{name}}」",
-      "runInputsDesc": "填寫本次執行的 {{input.*}} 範本變數（支援選取本機 PDF、CSV/TSV 或原始碼檔案進行 0-Token 原文溯源）。",
+      "runInputsDesc": "為 {{input.*}} 範本變數填寫執行入參（支援本機 PDF、DOCX、XLSX、CSV/TSV 或原始碼檔案進行 0-Token 原文溯源）。",
       "inputKindFile": "檔案路徑",
       "inputKindText": "多行文字",
       "inputKindValue": "參數值",
@@ -4128,7 +4134,12 @@
       "sinkPatchPreserved": "已保留圖表序列增量寫入（{{card}} · {{series}}）。",
       "bpA2aReadOnlyTitle": "跨團隊 A2A 唯讀對外技能",
       "bpA2aReadOnlySummary": "純無狀態 Direct HTTP 簡報 + 0-Token JSON 結構門控、零副作用，部署後即可一鍵透過 A2A Agent Card 對外暴露或進行沙箱換模評估。",
-      "bpA2aReadOnlyFlow": "分析師（direct_http JSON）→ 0-Token 結構門控 → 可直接暴露 A2A"
+      "bpA2aReadOnlyFlow": "分析師（direct_http JSON）→ 0-Token 結構門控 → 可直接暴露 A2A",
+      "catchUpLabel": "喚醒補跑：",
+      "catchUpOff": "關閉（略過錯過視窗）",
+      "catchUp1h": "1 小時內",
+      "catchUp3h": "3 小時內",
+      "catchUp12h": "12 小時內"
     },
     "a2a": {
       "loadFailed": "載入跨團隊 A2A 設定失敗。",

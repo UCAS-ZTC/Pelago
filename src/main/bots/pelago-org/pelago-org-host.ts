@@ -1,8 +1,5 @@
 // Runtime host for Pelago Org Governance (audit, proposals) and Zero-Token Event-Driven Delegations.
-import { randomUUID } from 'node:crypto'
 import { access } from 'node:fs/promises'
-import type { Bot } from '../../../shared/bot-types'
-import { OWNER_ACTS_FOR } from '../../../shared/bots/bot-acts-for'
 import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
 import type {
   PelagoDepartmentRecord,
@@ -15,13 +12,10 @@ import type {
 import type { StructuredAgentSessionRequestFailure } from '../../native-chat/agent-session-wire/observations/structured-agent-session-request-failures'
 import { getProfileUserDataPath } from '../../orca-profiles/profile-storage-paths'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
-import { runtimeBotChats, startBotSession } from '../bot-chat-session'
-import { botGroupRoomOfSession } from '../bot-group-runtime'
 import { botOfSession } from '../bot-session-tabs'
 import type { BotsDbWorkerClient } from '../db-worker/bots-db-worker-client'
-import { readZtcSharedDefaults } from '../ztc-shared/ztc-shared-defaults-and-skills'
+import { buildPelagoSupervisorDeps } from './pelago-delegation-session-cancel'
 import { PelagoDelegationSupervisor } from './pelago-delegation-supervisor'
-import { enrichPelagoEventActor } from './pelago-event-hooks'
 import { pelagoOrgStoreFile, type PelagoOrgRemote } from './pelago-org-ops'
 import type {
   PelagoDepartmentUpsertRowInput,
@@ -51,64 +45,14 @@ export class PelagoOrgHost {
       notify: () => void
     }
   ) {
-    this.supervisor = new PelagoDelegationSupervisor({
-      store: () => this.store(),
-      listBots: () => deps.runtime().bots.list(),
-      listDepartments: () => this.listDepartments(),
-      readPolicy: async () => {
-        const defaults = await readZtcSharedDefaults()
-        return {
-          policy: defaults.governancePolicy,
-          defaultTimeoutMinutes: defaults.defaultDelegationTimeoutMinutes
-        }
-      },
-      startSubordinateSession: async (bot: Bot, prompt: string) =>
-        startBotSession(deps.runtime(), bot, {
-          // Owner provenance was already verified at dispatch time; record it so scoped grants work cleanly.
-          actsFor: { actsFor: [...OWNER_ACTS_FOR] },
-          message: { text: prompt, clientMessageId: `pelago-del-${randomUUID()}` }
-        }),
-      sendToBotSession: async (bot: Bot, sessionId: string | null, prompt: string) => {
-        const runtime = deps.runtime()
-        const chats = runtimeBotChats(runtime)
-        // Deliver directly to the bound session unless it is a group room (which rejects person-origin injects).
-        if (sessionId && !botGroupRoomOfSession(runtime, sessionId)) {
-          try {
-            const delivered = await chats.sendToSession(bot.id, sessionId, prompt)
-            const accepted =
-              delivered.outcome.kind === 'sent' &&
-              delivered.outcome.submission?.dispatchState !== 'rejected'
-            if (accepted) {
-              return delivered.sessionId
-            }
-          } catch {
-            // Fall back to Home Chat if original session was closed or unavailable.
-          }
-        }
-        const fallback = await chats.sendToChat(bot.id, prompt, undefined)
-        return fallback.sessionId
-      },
-      hasActiveWorkersForSession: (sessionId: string) => {
-        try {
-          if (deps.runtime().pelagoPipelines.hasActivePipelinesForSession(sessionId)) {
-            return true
-          }
-          const db = deps.runtime().getExistingOrchestrationDb?.()
-          if (!db) {
-            return false
-          }
-          return (
-            db.listDispatchesCreatedByAny({ orcaSessionIds: [sessionId], paneKeys: [] }, 0).length >
-            0
-          )
-        } catch {
-          return false
-        }
-      },
-      emitEvent: (ev) =>
-        deps.runtime().ztcEvents.engine.emit(enrichPelagoEventActor(deps.runtime(), ev)),
-      notifyChanged: deps.notify
-    })
+    this.supervisor = new PelagoDelegationSupervisor(
+      buildPelagoSupervisorDeps({
+        store: () => this.store(),
+        listDepartments: () => this.listDepartments(),
+        runtime: deps.runtime,
+        notify: deps.notify
+      })
+    )
   }
 
   private storeAt(path: string): PelagoOrgRemote {

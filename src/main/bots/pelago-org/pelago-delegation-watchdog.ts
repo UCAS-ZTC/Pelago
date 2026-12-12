@@ -3,6 +3,7 @@ import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-del
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor'
 import {
   ACTIVE_DELEGATION_STATUS_SET,
+  abortBatchSiblingsOnFailFast,
   notifyBatchBarrierIfComplete,
   wakeDelegationSuperior
 } from './pelago-delegation-wake'
@@ -56,8 +57,12 @@ export async function sweepStalledPelagoDelegations(
         reason: stalled.lastError ?? 'Timed out'
       }
     })
-    await wakeDelegationSuperior(deps, stalled, 'stalled', stalled.lastError ?? 'Timed out')
-    await notifyBatchBarrierIfComplete(deps, stalled, now)
+    const stallReason = stalled.lastError ?? 'Timed out'
+    await abortBatchSiblingsOnFailFast(deps, stalled, stallReason, now)
+    const barrierStatus = await notifyBatchBarrierIfComplete(deps, stalled, now)
+    if (barrierStatus === 'pending' || barrierStatus === 'not_batch') {
+      await wakeDelegationSuperior(deps, stalled, 'stalled', stallReason)
+    }
   }
   if (updated.length > 0) {
     deps.notifyChanged()
@@ -98,8 +103,11 @@ export async function handleUnavailableSubordinate(
       payload: { delegationId: item.delegationId, reason },
       result: { ok: false, status: 'escalated', reason }
     })
-    await wakeDelegationSuperior(deps, escalated, 'escalated', reason)
-    await notifyBatchBarrierIfComplete(deps, escalated, now)
+    await abortBatchSiblingsOnFailFast(deps, escalated, reason, now)
+    const barrierStatus = await notifyBatchBarrierIfComplete(deps, escalated, now)
+    if (barrierStatus === 'pending' || barrierStatus === 'not_batch') {
+      await wakeDelegationSuperior(deps, escalated, 'escalated', reason)
+    }
   }
   if (changed > 0) {
     deps.notifyChanged()

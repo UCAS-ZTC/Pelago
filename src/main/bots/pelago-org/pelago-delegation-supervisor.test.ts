@@ -32,7 +32,13 @@ function createHarness(bots: Bot[]) {
   let sessionSeq = 0
   let activeWorkerSessions = new Set<string>()
   const woken: { botId: string; sessionId: string | null; prompt: string }[] = []
-  const events: { type: string; subject?: string; result?: Record<string, unknown> }[] = []
+  const canceledSessions: string[] = []
+  const events: {
+    type: string
+    subject?: string
+    payload?: Record<string, unknown>
+    result?: Record<string, unknown>
+  }[] = []
 
   const supervisor = new PelagoDelegationSupervisor({
     store: () => inProcessPelagoOrg(() => store),
@@ -42,9 +48,12 @@ function createHarness(bots: Bot[]) {
     sendToBotSession: async (bot, sessionId, prompt) => {
       woken.push({ botId: bot.id, sessionId, prompt })
     },
+    cancelSessionTurn: async (sessionId) => {
+      canceledSessions.push(sessionId)
+    },
     hasActiveWorkersForSession: (sessionId) => activeWorkerSessions.has(sessionId),
     emitEvent: async (ev) => {
-      events.push({ type: ev.type, subject: ev.subject, result: ev.result })
+      events.push({ type: ev.type, subject: ev.subject, payload: ev.payload, result: ev.result })
     },
     notifyChanged: () => {},
     now: () => currentNow
@@ -54,6 +63,7 @@ function createHarness(bots: Bot[]) {
     store,
     supervisor,
     woken,
+    canceledSessions,
     events,
     setNow: (ms: number) => {
       currentNow = ms
@@ -357,6 +367,157 @@ describe('PelagoDelegationSupervisor (zero-token event-driven supervision)', () 
       expect(finalHarvest?.status).toBe('submitted')
     } finally {
       h.store.dispose()
+    }
+  })
+
+  it('aborts active siblings and interrupts their sessions once under fail_fast_cancel without touching other batches', async () => {
+    const chief = makeBot('chief', 'Chief', { role: 'chief', managerBotId: null })
+    const fe = makeBot('fe', 'Frontend', { role: 'member', managerBotId: 'chief' })
+    const be = makeBot('be', 'Backend', { role: 'member', managerBotId: 'chief' })
+    const qa = makeBot('qa', 'QA', { role: 'member', managerBotId: 'chief' })
+    const h = createHarness([chief, fe, be, qa])
+    try {
+      const d1 = await h.supervisor.dispatch({
+        issuerBot: chief,
+        issuerSessionId: 'sess-chief',
+        toBot: 'Frontend',
+        title: 'Build checkout',
+        body: 'Will crash',
+        batchId: 'ff-batch',
+        notifyPolicy: 'fail_fast_cancel'
+      })
+      const d2 = await h.supervisor.dispatch({
+        issuerBot: chief,
+        issuerSessionId: 'sess-chief',
+        toBot: 'Backend',
+        title: 'Build payment API',
+        body: 'Still running',
+        batchId: 'ff-batch',
+        notifyPolicy: 'fail_fast_cancel'
+      })
+      const unrelated = await h.supervisor.dispatch({
+        issuerBot: chief,
+        issuerSessionId: 'sess-chief',
+        toBot: 'QA',
+        title: 'Other batch task',
+        body: 'Must survive',
+        batchId: 'other-batch',
+        notifyPolicy: 'fail_fast_cancel'
+      })
+
+      // Trigger failure on d1 -> d2 must be canceled + session interrupted; unrelated must remain active!
+      await h.supervisor.onSubordinateTurnFinished({
+        botId: 'fe',
+        sessionId: d1.assigneeSessionId!,
+        outcome: 'error',
+        assistantText: 'Typecheck exploded'
+      })
+
+      expect(h.store.getDelegation(d1.delegationId)?.status).toBe('failed')
+      expect(h.store.getDelegation(d2.delegationId)?.status).toBe('canceled')
+      expect(h.store.getDelegation(unrelated.delegationId)?.status).toBe('in_progress')
+      expect(h.canceledSessions).toEqual([d2.assigneeSessionId])
+
+      const cancelEv = h.events.find(
+        (ev) => ev.type === 'delegation.canceled' && ev.subject === d2.delegationId
+      )
+      expect(cancelEv?.payload?.failFastBy).toBe(d1.delegationId)
+
+      // Chief wakes ONCE with consolidated Fail-Fast Aborted batch prompt (no double wake).
+      expect(h.woken).toHaveLength(1)
+      expect(h.woken[0]?.prompt).toContain('Batch Fail-Fast Aborted')
+      expect(h.woken[0]?.prompt).toContain('Typecheck exploded')
+      expect(h.woken[0]?.prompt).toContain('Batch fail-fast circuit-breaker')
+
+      // Late turn exit from the interrupted sibling session must be a clean no-op!
+      const late = await h.supervisor.onSubordinateTurnFinished({
+        botId: 'be',
+        sessionId: d2.assigneeSessionId!,
+        outcome: 'canceled',
+        assistantText: 'Interrupted'
+      })
+      expect(late).toBeNull()
+      expect(h.woken).toHaveLength(1)
+
+      // Missing batchId with fail_fast_cancel must be rejected!
+      await expect(
+        h.supervisor.dispatch({
+          issuerBot: chief,
+          toBot: 'Frontend',
+          title: 'Missing batch',
+          body: 'Should throw',
+          notifyPolicy: 'fail_fast_cancel'
+        })
+      ).rejects.toThrow(/batchId is required/i)
+    } finally {
+      h.store.dispose()
+    }
+  })
+
+  it('prevents dispatch() CAS race from resurrecting a sibling canceled while its session is starting', async () => {
+    const chief = makeBot('chief', 'Chief', { role: 'chief', managerBotId: null })
+    const fe = makeBot('fe', 'Frontend', { role: 'member', managerBotId: 'chief' })
+    const be = makeBot('be', 'Backend', { role: 'member', managerBotId: 'chief' })
+    const store = PelagoOrgStore.open(':memory:')
+    const canceledSessions: string[] = []
+    let releaseBeStart!: (sid: string) => void
+    const supervisor = new PelagoDelegationSupervisor({
+      store: () => inProcessPelagoOrg(() => store),
+      listBots: () => [chief, fe, be],
+      readPolicy: async () => ({ policy: 'balanced', defaultTimeoutMinutes: 10 }),
+      startSubordinateSession: async (bot) => {
+        if (bot.id === 'be') {
+          return new Promise<string>((resolve) => {
+            releaseBeStart = resolve
+          })
+        }
+        return 'sess-fe-fast'
+      },
+      sendToBotSession: async () => {},
+      cancelSessionTurn: async (sid) => {
+        canceledSessions.push(sid)
+      },
+      hasActiveWorkersForSession: () => false,
+      emitEvent: async () => {},
+      notifyChanged: () => {}
+    })
+    try {
+      const d1 = await supervisor.dispatch({
+        issuerBot: chief,
+        toBot: 'Frontend',
+        title: 'Fast fail',
+        body: 'Fail',
+        batchId: 'cas-batch',
+        notifyPolicy: 'fail_fast_cancel'
+      })
+      const d2Promise = supervisor.dispatch({
+        issuerBot: chief,
+        toBot: 'Backend',
+        title: 'Slow start',
+        body: 'Start slowly',
+        batchId: 'cas-batch',
+        notifyPolicy: 'fail_fast_cancel'
+      })
+      // Yield microtask so d2 inserts its 'assigned' row and awaits startSubordinateSession
+      await Promise.resolve()
+      await Promise.resolve()
+
+      // d1 fails before d2's session even finishes starting -> d2 is canceled in DB!
+      await supervisor.onSubordinateTurnFinished({
+        botId: 'fe',
+        sessionId: d1.assigneeSessionId!,
+        outcome: 'error',
+        assistantText: 'Crashed fast'
+      })
+
+      // Now d2's session resolves -> CAS guard must NOT resurrect d2 and MUST cancel its just-started session!
+      releaseBeStart('sess-be-late')
+      const d2Settled = await d2Promise
+      expect(d2Settled.status).toBe('canceled')
+      expect(store.getDelegation(d2Settled.delegationId)?.status).toBe('canceled')
+      expect(canceledSessions).toContain('sess-be-late')
+    } finally {
+      store.dispose()
     }
   })
 })

@@ -8,8 +8,10 @@ import type {
   PelagoPipelineTrajectoryEvent
 } from '../../../shared/ztc-bots/pelago-pipeline-contract'
 import { getProfileUserDataPath } from '../../orca-profiles/profile-storage-paths'
+import { subscribeSystemPowerLifecycle } from '../../power/system-power-lifecycle'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import type { BotsDbWorkerClient } from '../db-worker/bots-db-worker-client'
+import { createCronStateFileStore } from './pelago-pipeline-cron-state-store'
 import { PelagoPipelineEngine } from './pelago-pipeline-engine'
 import { PelagoPipelineEvalRunner } from './pelago-pipeline-eval-runner'
 import {
@@ -24,6 +26,7 @@ export class PelagoPipelinesHost {
   private readonly stores = new Map<string, PelagoPipelinesRemote>()
   private disposed = false
   private unsubscribeEvents: (() => void) | null = null
+  private unsubscribePower: (() => void) | null = null
   readonly engine: PelagoPipelineEngine
   readonly evalRunner: PelagoPipelineEvalRunner
   readonly scheduler: PelagoPipelineScheduler
@@ -54,6 +57,7 @@ export class PelagoPipelinesHost {
       listEnabledDefinitions: () => this.listDefinitions(true),
       countActiveRuns: async (pipelineId) =>
         (await this.hasActiveStore()) ? this.store().countActiveRuns(pipelineId) : 0,
+      stateStore: createCronStateFileStore(),
       startScheduledRun: (def) =>
         this.engine.startRun({
           pipelineId: def.pipelineId,
@@ -102,6 +106,14 @@ export class PelagoPipelinesHost {
     if (!this.unsubscribeEvents) {
       this.unsubscribeEvents = runtime.ztcEvents.engine.onEventEmitted((envelope) => {
         forwardBotTurnEventToPipelineEngine(this.engine, envelope)
+      })
+    }
+    if (!this.unsubscribePower) {
+      this.unsubscribePower = subscribeSystemPowerLifecycle({
+        onSuspend: () => {},
+        onResume: () => {
+          void this.syncSchedule()
+        }
       })
     }
     if (await this.hasActiveStore()) {
@@ -178,6 +190,8 @@ export class PelagoPipelinesHost {
     this.disposed = true
     this.unsubscribeEvents?.()
     this.unsubscribeEvents = null
+    this.unsubscribePower?.()
+    this.unsubscribePower = null
     this.scheduler.dispose()
     this.engine.dispose()
     this.stores.clear()

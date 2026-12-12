@@ -26,6 +26,7 @@ export type RawMcpListedTool = {
 export type PelagoDirectMcpServerHandle = {
   readonly serverId: string | null
   readonly serverName: string
+  readonly source: 'host' | 'bot'
   readonly digest: string
   readonly tools: readonly RawMcpListedTool[]
   readonly extraSecrets: readonly string[]
@@ -41,6 +42,8 @@ export type PelagoDirectMcpServerHandle = {
 export type PelagoDirectMcpConnectContext = {
   server: BotToolServer
   serverId?: string | null
+  source?: 'host' | 'bot'
+  allowHostRelay?: boolean
   digest: string
   hostFolder: string
   sharedProcessId?: string
@@ -123,8 +126,11 @@ export async function connectPelagoDirectMcpServer(
   }
   const { Client } = await import('@modelcontextprotocol/sdk/client/index.js')
   let alive = true
+  const source = ctx.source ?? 'host'
   const { transport, child, relayToken } = await createDirectMcpTransport({
     ...ctx,
+    credentialScope: source,
+    allowHostRelay: ctx.allowHostRelay,
     onProcessError: () => {
       alive = false
     }
@@ -187,6 +193,7 @@ export async function connectPelagoDirectMcpServer(
     return {
       serverId: ctx.serverId ?? null,
       serverName: ctx.server.name,
+      source,
       digest: ctx.digest,
       tools,
       extraSecrets,

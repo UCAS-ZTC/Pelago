@@ -267,6 +267,8 @@ export type PelagoPipelineSchedule = {
   input?: Record<string, unknown>
   worktreeId?: string | null
   skipIfRunning?: boolean
+  /** Optional wake/restart catch-up window in minutes (0 = skip missed slots; 1..1440 = run latest missed slot once). */
+  catchUpWindowMinutes?: number
 }
 
 export type PelagoPipelineDefinition = {

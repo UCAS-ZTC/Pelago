@@ -68,14 +68,81 @@ export async function wakeDelegationSuperior(
   await deps.sendToBotSession(target.bot, target.sessionId, prompt)
 }
 
-/** Atomically checks & fires the `batch_all` barrier once all scoped siblings have settled. */
+export function isBatchDelegationPolicy(policy: PelagoDelegationRecord['notifyPolicy']): boolean {
+  return policy === 'batch_all' || policy === 'fail_fast_cancel'
+}
+
+/**
+ * True zero-token batch circuit-breaker: when a `fail_fast_cancel` delegation fails or escalates,
+ * cancels all still-active siblings in the same issuer/parent batch scope and interrupts their live turns.
+ */
+export async function abortBatchSiblingsOnFailFast(
+  deps: PelagoSupervisorDeps,
+  trigger: PelagoDelegationRecord,
+  reason: string,
+  now = Date.now()
+): Promise<number> {
+  if (trigger.notifyPolicy !== 'fail_fast_cancel' || !trigger.batchId) {
+    return 0
+  }
+  const store = deps.store()
+  const siblings = await store.listBatchDelegations({
+    batchId: trigger.batchId,
+    issuerBotId: trigger.issuerBotId,
+    parentDelegationId: trigger.parentDelegationId
+  })
+  const cancelNote = `Batch fail-fast circuit-breaker triggered by ${trigger.delegationId}: ${reason.slice(0, 200)}`
+  let canceledCount = 0
+  for (const sib of siblings) {
+    if (
+      sib.delegationId === trigger.delegationId ||
+      !RECOVERABLE_DELEGATION_STATUSES.includes(sib.status)
+    ) {
+      continue
+    }
+    const canceled = await store.updateDelegation(
+      sib.delegationId,
+      { status: 'canceled', feedback: cancelNote, settledAt: now, lastActivityAt: now },
+      now,
+      RECOVERABLE_DELEGATION_STATUSES
+    )
+    if (!canceled) {
+      continue
+    }
+    canceledCount += 1
+    if (canceled.assigneeSessionId && deps.cancelSessionTurn) {
+      await deps.cancelSessionTurn(canceled.assigneeSessionId).catch(() => undefined)
+    }
+    await deps.emitEvent({
+      type: 'delegation.canceled',
+      source: `batch:${trigger.batchId}`,
+      subject: canceled.delegationId,
+      actorBotId: trigger.assigneeBotId,
+      payload: {
+        delegationId: canceled.delegationId,
+        batchId: trigger.batchId,
+        assigneeBotId: canceled.assigneeBotId,
+        failFastBy: trigger.delegationId
+      },
+      result: { ok: false, status: 'canceled', reason: cancelNote }
+    })
+  }
+  if (canceledCount > 0) {
+    deps.notifyChanged()
+  }
+  return canceledCount
+}
+
+export type PelagoBatchBarrierStatus = 'fired' | 'already_notified' | 'pending' | 'not_batch'
+
+/** Atomically checks & fires the batch barrier once all scoped siblings have settled. */
 export async function notifyBatchBarrierIfComplete(
   deps: PelagoSupervisorDeps,
   delegation: PelagoDelegationRecord,
   now = Date.now()
-): Promise<boolean> {
-  if (delegation.notifyPolicy !== 'batch_all' || !delegation.batchId) {
-    return false
+): Promise<PelagoBatchBarrierStatus> {
+  if (!isBatchDelegationPolicy(delegation.notifyPolicy) || !delegation.batchId) {
+    return 'not_batch'
   }
   const scope = {
     batchId: delegation.batchId,
@@ -88,11 +155,11 @@ export async function notifyBatchBarrierIfComplete(
     siblings.length === 0 ||
     siblings.some((item) => ACTIVE_DELEGATION_STATUS_SET.has(item.status))
   ) {
-    return false
+    return 'pending'
   }
   const claimed = await store.claimBatchNotification({ ...scope, now })
   if (!claimed) {
-    return false
+    return 'already_notified'
   }
   await deps.emitEvent({
     type: 'delegation.batch.completed',
@@ -113,7 +180,7 @@ export async function notifyBatchBarrierIfComplete(
   const departments = deps.listDepartments ? await deps.listDepartments() : undefined
   const target = resolveSuperiorTargetForDelegation(bots, delegation, departments)
   if (!target.bot) {
-    return true
+    return 'fired'
   }
   const botsById = new Map(bots.map((bot) => [bot.id, bot.name]))
   await deps.sendToBotSession(
@@ -121,7 +188,7 @@ export async function notifyBatchBarrierIfComplete(
     target.sessionId,
     buildPelagoBatchCompletePrompt(delegation.batchId, siblings, botsById)
   )
-  return true
+  return 'fired'
 }
 
 export async function notifySuperiorOnDelegationSettlement(
@@ -129,7 +196,7 @@ export async function notifySuperiorOnDelegationSettlement(
   delegation: PelagoDelegationRecord,
   now = Date.now()
 ): Promise<void> {
-  if (delegation.notifyPolicy === 'batch_all' && delegation.batchId) {
+  if (isBatchDelegationPolicy(delegation.notifyPolicy) && delegation.batchId) {
     await notifyBatchBarrierIfComplete(deps, delegation, now)
     return
   }

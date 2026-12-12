@@ -31,8 +31,12 @@ export function useMcpServerAgents(target: RuntimeClientTarget): TuiAgent[] | nu
       return null
     }
     const normalized = new Set(detectedIds.map(normalizeMcpAgentId))
+    // Pelago Direct is built-in (in-process) on local hosts with no external CLI binary to detect.
+    if (environmentId === null) {
+      normalized.add('pelago-direct')
+    }
     return DELIVERED_MCP_AGENTS.filter((agent) => normalized.has(agent))
-  }, [detectedIds])
+  }, [detectedIds, environmentId])
 }
 
 /** The agents a server is on for, out of `agents`. */

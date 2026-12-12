@@ -17,32 +17,14 @@ import { enrichZtcBotToolsList } from '../../../bots/ztc-shared/ztc-bot-tools-en
 import { forgetBotToolCredentialsAsync } from '../../../bots/bot-tool-credentials-async'
 import { revokeBotToolSignIns } from '../../../bots/tool-oauth/bot-tool-oauth-revoke'
 import { botOwnTool, readBotToolServers } from '../../../bots/bot-tools-file'
-import {
-  addSortedBotTool,
-  BOT_TOOL_SIGN_IN_NEEDS_UPDATE,
-  connectOwnedBotTool,
-  ownedBotToolSignInStatus,
-  ownedSignInKey
-} from '../../../bots/tool-oauth/bot-tool-owned-sign-in'
+import * as ownedSignIn from '../../../bots/tool-oauth/bot-tool-owned-sign-in'
 import { ClaudeMirrorScrubs } from '../../../bots/bot-tool-secret-scrub'
 import { existsSync } from 'node:fs'
 import { botToolRelay } from '../../../bots/tool-relay/bot-tool-relay'
 import { getProfileUserDataPath } from '../../../orca-profiles/profile-storage-paths'
-import {
-  botToolProblems,
-  hasBotToolsCli,
-  listBotTools,
-  updateBotTool,
-  type BotToolsFolder,
-  type BotToolsHome
-} from '../../../bots/bot-tools-host'
+import * as botToolsHost from '../../../bots/bot-tools-host'
 import { forgetBotTools, removeBotTool } from '../../../bots/bot-tools-removal'
-import {
-  botToolSignInStatus,
-  connectBotTool,
-  forgetBotToolSignIns,
-  finishBotToolSignIn
-} from '../../../bots/bot-tools-sign-in'
+import * as botSignIn from '../../../bots/bot-tools-sign-in'
 import {
   cancelBotToolHealthChecks,
   sharedBotToolHealthCheck
@@ -54,6 +36,7 @@ import { structuredAgentHostLaunchSources } from '../../agent-session/launch/str
 import { structuredAgentRuntimeMetadata } from '../../agent-session/installation/structured-agent-runtime-metadata'
 import type { OrcaRuntimeService } from '../../orca-runtime'
 import { appendOrcaChatCard } from '../../orca-chat-card'
+import { invalidatePelagoDirectMcpForBot } from '../../../pelago-direct/pelago-direct-mcp-bridge'
 import { defineMethod, InvalidArgumentError } from '../core'
 import { refuseFromLook, targetBot } from './bots-tools-target'
 
@@ -61,7 +44,10 @@ const botToolSignInFolder = (botId: string): string =>
   join(getProfileUserDataPath(), 'bot-tool-sign-in', botId)
 
 /** The bot's tools on this host, with the agent CLI and account its next turn runs for Claude Code and Codex. */
-export async function botToolsHome(runtime: OrcaRuntimeService, bot: Bot): Promise<BotToolsHome> {
+export async function botToolsHome(
+  runtime: OrcaRuntimeService,
+  bot: Bot
+): Promise<botToolsHost.BotToolsHome> {
   const bots = runtime.bots.list()
   const current = bots.find((entry) => entry.id === bot.id)
   const agent = bot.agent
@@ -82,8 +68,8 @@ export async function botToolsHome(runtime: OrcaRuntimeService, bot: Bot): Promi
 export async function toolsHomeFor(
   runtime: OrcaRuntimeService,
   agent: BotAgent,
-  folder: BotToolsFolder
-): Promise<BotToolsHome> {
+  folder: botToolsHost.BotToolsFolder
+): Promise<botToolsHost.BotToolsHome> {
   if (agent !== 'claude' && agent !== 'codex') {
     return { ...folder, agent }
   }
@@ -128,14 +114,15 @@ export async function scrubBotToolSecrets(runtime: OrcaRuntimeService, bot: Bot)
     scrubs.set(runtime, state)
   }
   const home = await botToolsHome(runtime, bot)
-  if (hasBotToolsCli(home)) {
+  if (botToolsHost.hasBotToolsCli(home)) {
     await state.ensure(home)
   }
 }
 
 /** Signs a bot's tools out before the bot is deleted; a CLI that can't run doesn't stop the delete. */
 export async function forgetDeletedBotTools(runtime: OrcaRuntimeService, bot: Bot): Promise<void> {
-  forgetBotToolSignIns(bot.id)
+  await invalidatePelagoDirectMcpForBot(bot.id).catch(() => undefined)
+  botSignIn.forgetBotToolSignIns(bot.id)
   forgetBotToolsEpoch(botHomeFolder(bot))
   await botToolsHome(runtime, bot)
     .then(forgetBotTools)
@@ -166,7 +153,7 @@ export const BOT_TOOLS_METHODS = [
       const bot = targetBot(params, context)
       return enrichZtcBotToolsList(
         bot,
-        await listBotTools(await botToolsHome(context.runtime, bot))
+        await botToolsHost.listBotTools(await botToolsHome(context.runtime, bot))
       )
     }
   }),
@@ -182,7 +169,10 @@ export const BOT_TOOLS_METHODS = [
         `${bot.agent}\0${remote ? 'remote' : 'all'}`,
         async (signal) => {
           await scrubBotToolSecrets(context.runtime, bot)
-          return botToolProblems(await botToolsHome(context.runtime, bot), { remote, signal })
+          return botToolsHost.botToolProblems(await botToolsHome(context.runtime, bot), {
+            remote,
+            signal
+          })
         }
       )
       return { problems }
@@ -209,18 +199,21 @@ export const BOT_TOOLS_METHODS = [
           ? resolveBotToolInput(params.config)
           : botToolServerOf(params.source, params.name)
       const cli = await botToolsHome(context.runtime, bot)
-      const tool = await addSortedBotTool(cli, given, context.signal)
+      const tool = await ownedSignIn.addSortedBotTool(cli, given, context.signal)
       // Added from the bot's chat: the chat shows it, with its sign-in and a way to remove it.
       const caller = context.pairedDeviceId === undefined ? params.callerSessionId : undefined
       if (caller) {
-        const added = { name: tool.name, detail: tool.detail, remote: tool.remote }
-        const card = {
-          kind: 'tool-added' as const,
-          botId: bot.id,
-          tool: added,
-          addedAt: Date.now()
-        }
-        appendOrcaChatCard(caller, card, 'showing an added tool in its chat')
+        const { name, detail, remote } = tool
+        appendOrcaChatCard(
+          caller,
+          {
+            kind: 'tool-added',
+            botId: bot.id,
+            tool: { name, detail, remote },
+            addedAt: Date.now()
+          },
+          'showing an added tool in its chat'
+        )
       }
       return { tool }
     }
@@ -238,9 +231,9 @@ export const BOT_TOOLS_METHODS = [
     name: 'bots.tools.details',
     permission: 'workspace',
     params: BotToolTarget,
-    handler: async (params, context) =>
+    handler: async (params, ctx) =>
       readBotToolDetails(
-        (await botToolsHome(context.runtime, targetBot(params, context))).folder,
+        (await botToolsHome(ctx.runtime, targetBot(params, ctx))).folder,
         params.name
       )
   }),
@@ -252,8 +245,14 @@ export const BOT_TOOLS_METHODS = [
       refuseFromLook(params, context)
       const bot = targetBot(params, context)
       const cli = await botToolsHome(context.runtime, bot)
-      const server = await updateBotTool(cli, params.name, params.version, params.config)
-      forgetBotToolSignIns(bot.id, params.name)
+      const server = await botToolsHost.updateBotTool(
+        cli,
+        params.name,
+        params.version,
+        params.config
+      )
+      botSignIn.forgetBotToolSignIns(bot.id, params.name)
+      await invalidatePelagoDirectMcpForBot(bot.id).catch(() => undefined)
       return { tool: botOwnTool(server, cli.folder) }
     }
   }),
@@ -265,7 +264,8 @@ export const BOT_TOOLS_METHODS = [
       refuseFromLook(params, context)
       const bot = targetBot(params, context)
       await removeBotTool(await botToolsHome(context.runtime, bot), params.name)
-      forgetBotToolSignIns(bot.id, params.name)
+      botSignIn.forgetBotToolSignIns(bot.id, params.name)
+      await invalidatePelagoDirectMcpForBot(bot.id).catch(() => undefined)
       return { removed: params.name }
     }
   }),
@@ -276,10 +276,12 @@ export const BOT_TOOLS_METHODS = [
     handler: async (params, context) => {
       refuseFromLook(params, context)
       const bot = targetBot(params, context)
-      const owned = await connectOwnedBotTool(botHomeFolder(bot), params.name, context)
+      const owned = await ownedSignIn.connectOwnedBotTool(botHomeFolder(bot), params.name, context)
       return (
         owned ??
-        (await connectBotTool(bot.id, params.name, () => botToolsHome(context.runtime, bot)))
+        (await botSignIn.connectBotTool(bot.id, params.name, () =>
+          botToolsHome(context.runtime, bot)
+        ))
       )
     }
   }),
@@ -290,10 +292,10 @@ export const BOT_TOOLS_METHODS = [
     handler: async (params, context) => {
       refuseFromLook(params, context)
       const bot = targetBot(params, context)
-      if (await ownedSignInKey(botHomeFolder(bot), params.name)) {
-        throw new Error(BOT_TOOL_SIGN_IN_NEEDS_UPDATE)
+      if (await ownedSignIn.ownedSignInKey(botHomeFolder(bot), params.name)) {
+        throw new Error(ownedSignIn.BOT_TOOL_SIGN_IN_NEEDS_UPDATE)
       }
-      await finishBotToolSignIn(
+      await botSignIn.finishBotToolSignIn(
         await botToolsHome(context.runtime, bot),
         params.name,
         params.address
@@ -309,8 +311,8 @@ export const BOT_TOOLS_METHODS = [
     handler: async (params, context) => {
       const bot = targetBot(params, context)
       return (
-        (await ownedBotToolSignInStatus(botHomeFolder(bot), params.name)) ?? {
-          status: botToolSignInStatus(bot.id, params.name)
+        (await ownedSignIn.ownedBotToolSignInStatus(botHomeFolder(bot), params.name)) ?? {
+          status: botSignIn.botToolSignInStatus(bot.id, params.name)
         }
       )
     }

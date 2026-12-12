@@ -107,8 +107,9 @@ export class RelayGrants {
   grant(owner: string, folders: RelayFolders, hostRevocationGeneration?: number): string {
     const staleHostGrant =
       folders.host !== undefined &&
-      hostRevocationGeneration !== undefined &&
-      hostRevocationGeneration !== this.hostRevocationGeneration(owner)
+      ((hostRevocationGeneration !== undefined &&
+        hostRevocationGeneration !== this.hostRevocationGeneration(owner)) ||
+        (hostRevocationGeneration === undefined && this.isHostRevoked(owner)))
     const existingToken = this.tokens.get(owner)
     if (staleHostGrant && existingToken) {
       // Never let a stale launch overwrite a newer fresh grant (which may have re-enabled host).

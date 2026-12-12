@@ -162,9 +162,11 @@ export function delegationRowToRecord(row: Record<string, unknown>): PelagoDeleg
     body: String(row.body),
     acceptanceCriteria: optStr(row.acceptance_criteria),
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: stored from validated notify policy.
-    notifyPolicy: (row.notify_policy === 'batch_all'
-      ? 'batch_all'
-      : 'each') as PelagoDelegationNotifyPolicy,
+    notifyPolicy: (row.notify_policy === 'fail_fast_cancel'
+      ? 'fail_fast_cancel'
+      : row.notify_policy === 'batch_all'
+        ? 'batch_all'
+        : 'each') as PelagoDelegationNotifyPolicy,
     grantScopes: parseScopes(row.grant_scopes_json),
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: stored from validated PelagoDelegationStatus.
     status: String(row.status) as PelagoDelegationStatus,

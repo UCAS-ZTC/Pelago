@@ -92,6 +92,9 @@ export function PelagoPipelineComposerSheet({
   const [scheduleEnabled, setScheduleEnabled] = useState(() => editing?.schedule?.enabled === true)
   const [scheduleCron, setScheduleCron] = useState(() => editing?.schedule?.cron ?? '@daily')
   const [scheduleTimezone, setScheduleTimezone] = useState(() => editing?.schedule?.timezone ?? '')
+  const [scheduleCatchUpMinutes, setScheduleCatchUpMinutes] = useState(
+    () => editing?.schedule?.catchUpWindowMinutes ?? 0
+  )
   const [rootNode, setRootNode] = useState<PelagoPipelineSequenceNode>(() =>
     buildInitialRoot(editing)
   )
@@ -174,12 +177,17 @@ export function PelagoPipelineComposerSheet({
         toast.error(cronCheck.error)
         return
       }
-      const { timezone: _prevTz, ...preservedSchedule } = editing?.schedule ?? {}
+      const {
+        timezone: _prevTz,
+        catchUpWindowMinutes: _prevCatchUp,
+        ...preservedSchedule
+      } = editing?.schedule ?? {}
       nextSchedule = {
         ...preservedSchedule,
         enabled: true,
         cron: cronTrim,
         ...(tzTrim ? { timezone: tzTrim } : {}),
+        ...(scheduleCatchUpMinutes > 0 ? { catchUpWindowMinutes: scheduleCatchUpMinutes } : {}),
         skipIfRunning: editing?.schedule?.skipIfRunning ?? true
       }
     } else if (editing?.schedule) {
@@ -287,6 +295,7 @@ export function PelagoPipelineComposerSheet({
             scheduleEnabled={scheduleEnabled}
             scheduleCron={scheduleCron}
             scheduleTimezone={scheduleTimezone}
+            scheduleCatchUpMinutes={scheduleCatchUpMinutes}
             onName={setName}
             onDescription={setDescription}
             onMaxTotalCostUsd={setMaxTotalCostUsd}
@@ -294,6 +303,7 @@ export function PelagoPipelineComposerSheet({
             onScheduleEnabled={setScheduleEnabled}
             onScheduleCron={setScheduleCron}
             onScheduleTimezone={setScheduleTimezone}
+            onScheduleCatchUpMinutes={setScheduleCatchUpMinutes}
           />
 
           <PelagoPipelineDefaultStateEditor

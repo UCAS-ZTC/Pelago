@@ -1480,7 +1480,11 @@
         "criteriaLabel": "验收标准（可选）",
         "criteriaPlaceholder": "验收标准（可选）",
         "timeoutLabel": "超时（分钟）",
-        "submit": "立即派发"
+        "submit": "立即派发",
+        "batchLabel": "批次 ID（可选）",
+        "batchPlaceholder": "例如 q4-audit-batch",
+        "notifyPolicyLabel": "批次策略",
+        "batchIdRequired": "选择「批次汇总」或「失败熔断取消」时请填写批次 ID。"
       },
       "actions": {
         "shared_soul.set": "更新全局共享指令",
@@ -1557,7 +1561,8 @@
         "feedbackLabel": "审批/返工反馈：",
         "notifyPolicies": {
           "each": "逐条回报",
-          "batch_all": "批次汇总"
+          "batch_all": "批次汇总",
+          "fail_fast_cancel": "失败熔断取消"
         },
         "grantScopes": {
           "manage_own_rules": "自身事件规则",
@@ -2444,7 +2449,7 @@
       "upgradeRequired": "该远程主机需要升级至 Pelago v0.0.4 或更高版本才能查看模型 FinOps。",
       "empty": "当前时间窗口内暂无路由模型用量记录。员工完成对话或子任务后将自动汇总。",
       "failoversBadge": "{{count}} 次限流切换",
-      "failoverNotice": "{{from}} 触发配额限流，已自动无损切换至 {{to}}（{{tier}}）。",
+      "failoverNotice": "{{from}} 触发配额限流，已自动无损切换至 {{to}}（{{tier}}）。请重新发送消息继续。",
       "hardLockedBanner": "{{bot}} 已达硬预算上限（自动路由已锁定为便宜档）。",
       "softWarnBanner": "{{bot}} 已超过软预算提醒阈值。",
       "savedUnits": "节省 {{units}}x",
@@ -2470,7 +2475,8 @@
         "weeklySoftUsd": "本周 ${{used}}（提醒线 ${{cap}}）",
         "dailyHardQuota": "今日配额 {{used}}x / {{cap}}x",
         "dailySoftQuota": "今日配额 {{used}}x（提醒线 {{cap}}x）"
-      }
+      },
+      "failoverRetryingNotice": "{{from}} 触发配额限流，已自动无损切换至 {{to}}（{{tier}}），并正在安全重试您的消息。"
     },
     "modelOverride": {
       "title": "模型工具箱与预算",
@@ -4095,7 +4101,7 @@
       "bpNoA2aPeers": "当前主机尚未注册已启用的 A2A 对端。你可以先创建蓝图，待在跨团队 A2A 中配对后再运行。",
       "pickFileFailed": "无法获取本地文件路径。",
       "runInputsTitle": "配置运行参数并启动「{{name}}」",
-      "runInputsDesc": "填写本次运行的 {{input.*}} 模板变量（支持选择本地 PDF、CSV/TSV 或源码文件进行 0-Token 原文溯源）。",
+      "runInputsDesc": "为 {{input.*}} 模板变量填写运行入参（支持本地 PDF、DOCX、XLSX、CSV/TSV 或源码文件进行 0-Token 原文溯源）。",
       "inputKindFile": "文件路径",
       "inputKindText": "多行文本",
       "inputKindValue": "参数值",
@@ -4128,7 +4134,12 @@
       "sinkPatchPreserved": "已保留图表序列增量写入（{{card}} · {{series}}）。",
       "bpA2aReadOnlyTitle": "跨团队 A2A 只读对外技能",
       "bpA2aReadOnlySummary": "纯无状态 Direct HTTP 简报 + 0-Token JSON 结构门控、零副作用，部署后即可一键通过 A2A Agent Card 对外暴露或做沙箱换模评估。",
-      "bpA2aReadOnlyFlow": "分析师（direct_http JSON）→ 0-Token 结构门控 → 可直接暴露 A2A"
+      "bpA2aReadOnlyFlow": "分析师（direct_http JSON）→ 0-Token 结构门控 → 可直接暴露 A2A",
+      "catchUpLabel": "唤醒补跑：",
+      "catchUpOff": "关闭（跳过错过窗口）",
+      "catchUp1h": "1 小时内",
+      "catchUp3h": "3 小时内",
+      "catchUp12h": "12 小时内"
     },
     "a2a": {
       "loadFailed": "加载跨团队 A2A 配置失败。",

@@ -241,6 +241,40 @@ export function computeNextPipelineCronRun(
   return null
 }
 
+/**
+ * Returns the latest cron trigger timestamp inside `[windowStartMs, nowMs]` (inclusive), or `null` if none matched.
+ * Parses the cron expression once and scans backwards minute-by-minute (strictly <= 1441 steps, O(1) for frequent crons).
+ */
+export function computeLatestPipelineCronRunInWindow(
+  expression: string,
+  windowStartMs: number,
+  nowMs: number,
+  timezone?: string | null
+): number | null {
+  if (!Number.isFinite(windowStartMs) || !Number.isFinite(nowMs) || windowStartMs > nowMs) {
+    return null
+  }
+  const parsed = parsePipelineCron(expression)
+  const tz = validateCronTimezone(timezone)
+  const boundedStart = Math.max(windowStartMs, nowMs - 24 * 60 * CRON_MINUTE_MS)
+  const floorMinute = Math.floor(nowMs / CRON_MINUTE_MS) * CRON_MINUTE_MS
+  const minMinute = Math.ceil(boundedStart / CRON_MINUTE_MS) * CRON_MINUTE_MS
+  let cursor = floorMinute
+  for (let steps = 0; steps <= 1440 && cursor >= minMinute; steps += 1) {
+    const p = readCronWallParts(cursor, tz)
+    if (
+      parsed.months.has(p.month) &&
+      matchesDay(parsed, p.day, p.dow) &&
+      parsed.hours.has(p.hour) &&
+      parsed.minutes.has(p.minute)
+    ) {
+      return cursor
+    }
+    cursor -= CRON_MINUTE_MS
+  }
+  return null
+}
+
 /** Validates cron syntax, timezone, and reachability within a 4-year horizon. */
 export function validatePipelineCron(
   expression: string,

@@ -3,6 +3,7 @@ import type {
   PelagoArtifactSource,
   PelagoGroundingSpan
 } from '../../shared/ztc-bots/pelago-verified-artifact-contract'
+import { XLSX_MEDIA_TYPE } from './pelago-ooxml-source-parser'
 import {
   indexPdfPageRangesFromText,
   resolvePageNumberForLine,
@@ -207,7 +208,46 @@ export function resolveTabularCellForOffset(
   return null
 }
 
-/** Annotates resolved spans with PDF `pageNumber` or CSV/TSV `rowNumber` + `columnName` using scrubbed offsets. */
+/** Indexes `=== Sheet: <name> ===` TSV blocks emitted by the pure-TS XLSX parser with sheet-qualified headers. */
+export function buildXlsxCellIndex(text: string): TabularCellRange[] {
+  const index: TabularCellRange[] = []
+  let offset = 0
+  let sheetName = 'Sheet1'
+  let headers: string[] | null = null
+  let rowNumber = 0
+  for (const line of text.split('\n')) {
+    const lineEnd = offset + line.length
+    const headerMatch = /^=== Sheet: (.+) ===$/.exec(line)
+    if (headerMatch) {
+      sheetName = headerMatch[1]!.trim().slice(0, 32) || 'Sheet'
+      headers = null
+      rowNumber = 0
+    } else if (line.trim().length > 0) {
+      rowNumber += 1
+      const parts = line.split('\t')
+      if (headers === null) {
+        headers = parts.map((p, idx) => p.trim().slice(0, 32) || `col_${idx + 1}`)
+      }
+      let colOffset = offset
+      for (let col = 0; col < parts.length; col += 1) {
+        const part = parts[col]!
+        if (part.length > 0) {
+          index.push({
+            charStart: colOffset,
+            charEnd: colOffset + part.length,
+            rowNumber,
+            columnName: `${sheetName} · ${headers[col] ?? `col_${col + 1}`}`
+          })
+        }
+        colOffset += part.length + 1
+      }
+    }
+    offset = lineEnd + 1
+  }
+  return index
+}
+
+/** Annotates resolved spans with PDF `pageNumber` or CSV/TSV/XLSX `rowNumber` + `columnName` using scrubbed offsets. */
 export function annotateSpansWithDocumentLocations(
   spans: readonly PelagoGroundingSpan[],
   source: PelagoArtifactSource,
@@ -225,7 +265,9 @@ export function annotateSpansWithDocumentLocations(
       ? buildTabularCellIndex(scrubbedText, ',')
       : source.mediaType === 'text/tab-separated-values'
         ? buildTabularCellIndex(scrubbedText, '\t')
-        : undefined
+        : source.mediaType === XLSX_MEDIA_TYPE
+          ? buildXlsxCellIndex(scrubbedText)
+          : undefined
   if (!useLineRanges && !pageRanges?.length && !cellIndex?.length) {
     return [...spans]
   }

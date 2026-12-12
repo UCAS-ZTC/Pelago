@@ -135,22 +135,19 @@ export async function storedViews(folder: string, ids: readonly string[]): Promi
   return entries.map((entry, i) => viewOf(entry, tools[i]!))
 }
 
-export async function storedView(folder: string, id: string): Promise<McpServer> {
-  return (await storedViews(folder, [id]))[0]!
-}
+export const storedView = async (folder: string, id: string): Promise<McpServer> =>
+  (await storedViews(folder, [id]))[0]!
 
-/** The server's own settings and saved values, never its switches. */
 function serverVersion(folder: string, server: BotToolServer): string {
-  const credential = 'url' in server ? server.credential : undefined
+  const cred = 'url' in server ? server.credential : undefined
   return createHash('sha256')
     .update(JSON.stringify(server))
-    .update(botToolCredentialsFingerprint(folder, new Set(credential ? [credential] : [])))
+    .update(botToolCredentialsFingerprint(folder, new Set(cred ? [cred] : [])))
     .digest('hex')
 }
 
-export async function listMcpServers(folder = mcpHostListFolder()): Promise<McpServer[]> {
-  return (await readMcpHostList(folder)).servers
-}
+export const listMcpServers = async (folder = mcpHostListFolder()): Promise<McpServer[]> =>
+  (await readMcpHostList(folder)).servers
 
 /** What mcpServers.list answers: the servers, and the agents whose own file Orca may keep them in. */
 export async function readMcpHostList(
@@ -275,13 +272,13 @@ async function changeMcpServerExtras(
   return storedView(folder, id)
 }
 
-export function setMcpServerAgentEnabled(
+export const setMcpServerAgentEnabled = (
   id: string,
   agent: string,
   enabled: boolean,
   folder = mcpHostListFolder()
-): Promise<McpServer> {
-  return changeMcpServerExtras(
+): Promise<McpServer> =>
+  changeMcpServerExtras(
     id,
     (entry) => {
       const { agentsOff } = settingsOf(entry.extras)
@@ -289,11 +286,13 @@ export function setMcpServerAgentEnabled(
         return entry.extras
       }
       const off = agentsOff.filter((other) => other !== agent)
-      return { ...entry.extras, agentsOff: enabled ? off : [...off, agent] }
+      const next = enabled ? off : [...off, agent]
+      return agent === 'pelago-direct'
+        ? { ...entry.extras, agentsOff: next, pelagoDirectExplicit: true }
+        : { ...entry.extras, agentsOff: next }
     },
     folder
   )
-}
 
 /**
  * With `base` (the choice the editor showed), only what the editor changed is written, so a save

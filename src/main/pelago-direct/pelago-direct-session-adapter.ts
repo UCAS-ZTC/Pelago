@@ -25,7 +25,10 @@ import { AgentSessionPreSpawnError } from '../native-chat/agent-session-wire/pro
 import type { StructuredAgentRuntimeAdapter } from '../runtime/agent-session/installation/structured-agent-runtime-registration-types'
 import { resolveAgentSessionLaunchDirectory } from '../runtime/agent-session/launch/agent-session-launch-directory'
 import type { StructuredAgentLaunchSources } from '../runtime/agent-session/launch/structured-agent-launch-composition'
-import { listPelagoDirectModelOptions } from './pelago-direct-model-catalog'
+import {
+  collectActiveModelFabricVaultSecrets,
+  listPelagoDirectModelOptions
+} from './pelago-direct-model-catalog'
 import { PelagoDirectSession } from './pelago-direct-session-state'
 import { generateDirectShortText } from './pelago-direct-session-turn-helpers'
 
@@ -116,6 +119,7 @@ export class PelagoDirectSessionAdapter implements StructuredAgentRuntimeAdapter
         spawnToken: input.spawnToken,
         processStartTimeMs: null
       }
+      const initialBotId = this.deps.readBotForSession?.(id, record)?.id ?? null
       const session = new PelagoDirectSession({
         ...this.deps,
         sessionId: id,
@@ -127,10 +131,16 @@ export class PelagoDirectSessionAdapter implements StructuredAgentRuntimeAdapter
         reads: () => this.deps.reads(id),
         readRecord: () => this.deps.readRecord(id),
         readBot: () => this.deps.readBotForSession?.(id, this.deps.readRecord(id)) ?? null,
-        readActsForOwner: () =>
-          this.deps.readSessionActsForOwner
+        initialBotId,
+        readActsForOwner: () => {
+          const liveBot = this.deps.readBotForSession?.(id, this.deps.readRecord(id)) ?? null
+          if (initialBotId !== null && (!liveBot || liveBot.id !== initialBotId)) {
+            return false
+          }
+          return this.deps.readSessionActsForOwner
             ? this.deps.readSessionActsForOwner(id)
-            : (this.deps.readBotForSession?.(id, this.deps.readRecord(id)) ?? null) === null,
+            : initialBotId === null && liveBot === null
+        },
         readOnlyMode,
         standingInstructions,
         initialOptions: input.options ?? {},
@@ -227,6 +237,29 @@ export class PelagoDirectSessionAdapter implements StructuredAgentRuntimeAdapter
     const session = this.requireLive(input.sessionId, input.fence)
     const { models } = await listPelagoDirectModelOptions()
     return { current: Object.fromEntries(session.selected), models }
+  }
+
+  /** Live `/mcp` status & reconnect handler for Pelago Direct sessions. */
+  manageMcp: NonNullable<StructuredAgentSessionAdapter['manageMcp']> = async (
+    record,
+    operation
+  ) => {
+    const session = this.sessions.get(record.sessionId)
+    if (!session || session.closed) {
+      return { status: 'not-running' }
+    }
+    const vaultSecrets =
+      operation.action === 'reconnect'
+        ? await collectActiveModelFabricVaultSecrets().catch(() => [])
+        : []
+    return session.mcpBridge.manageMcp(operation, {
+      bot: session.deps.readBot(),
+      readBot: session.deps.readBot,
+      readActsForOwner: session.deps.readActsForOwner,
+      worktreeId: record.location.workspaceId,
+      readOnlyMode: session.deps.readOnlyMode,
+      vaultSecrets
+    })
   }
 
   /** CLI-free independent text generation (e.g. automatic chat naming) over Model Fabric `completeIrText`. */

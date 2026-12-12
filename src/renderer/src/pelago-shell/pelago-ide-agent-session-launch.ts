@@ -90,7 +90,7 @@ export async function launchPelagoIdeAgentSession({
     return { ok: false, message: result.refusal.message }
   }
   if (!supportsCreateMessage) {
-    await callStructuredAgentSession(
+    const sendResult = await callStructuredAgentSession<AgentSessionMutationResult<unknown>>(
       target,
       'agentSession.send',
       structuredAgentSessionMessageSendMutation({
@@ -100,8 +100,17 @@ export async function launchPelagoIdeAgentSession({
         body: messageBody
       })
     )
+    if (!isCurrent()) {
+      void closeStructuredAgentSession(target, sessionId).catch(() => undefined)
+      return { ok: 'stale' }
+    }
+    if (!sendResult.ok) {
+      void closeStructuredAgentSession(target, sessionId).catch(() => undefined)
+      return { ok: false, message: sendResult.refusal.message }
+    }
   }
   if (!isCurrent()) {
+    void closeStructuredAgentSession(target, sessionId).catch(() => undefined)
     return { ok: 'stale' }
   }
   setPelagoIdeAgentSession({

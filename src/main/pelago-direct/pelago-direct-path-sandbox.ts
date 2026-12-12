@@ -205,6 +205,12 @@ export async function resolveSandboxedWritePath(
   if (realTarget === realRoot) {
     throw new PathSandboxError('Cannot overwrite the workspace root directory.')
   }
+  const relPosix = toDisplayRelPath(realRoot, resolved).toLowerCase()
+  if (relPosix === '.orca/bot-tools.json' || relPosix.startsWith('.orca/bot-tool-credentials')) {
+    throw new PathSandboxError(
+      'Cannot modify protected Pelago MCP tool configuration files from coding tools.'
+    )
+  }
   await assertNoSymlinkBetween(realRoot, resolved)
   try {
     await assertWindowsUsableNewPath(resolved)

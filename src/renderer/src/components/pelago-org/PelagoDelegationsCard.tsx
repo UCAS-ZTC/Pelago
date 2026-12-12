@@ -148,9 +148,11 @@ export function PelagoDelegationsCard({
                 item.status === 'stalled' ||
                 item.status === 'rejected'
               const notifyLabel =
-                item.notifyPolicy === 'batch_all'
-                  ? t('ztc.org.delegation.notifyPolicies.batch_all', 'Batch Barrier')
-                  : t('ztc.org.delegation.notifyPolicies.each', 'Immediate')
+                item.notifyPolicy === 'fail_fast_cancel'
+                  ? t('ztc.org.delegation.notifyPolicies.fail_fast_cancel', 'Fail-Fast Cancel')
+                  : item.notifyPolicy === 'batch_all'
+                    ? t('ztc.org.delegation.notifyPolicies.batch_all', 'Batch Barrier')
+                    : t('ztc.org.delegation.notifyPolicies.each', 'Immediate')
 
               return (
                 <div

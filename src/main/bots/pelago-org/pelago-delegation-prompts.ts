@@ -56,14 +56,24 @@ export function buildPelagoBatchCompletePrompt(
   siblings: readonly PelagoDelegationRecord[],
   botsById: ReadonlyMap<string, string>
 ): string {
+  const failFastAborted =
+    siblings.some((item) => item.notifyPolicy === 'fail_fast_cancel') &&
+    siblings.some(
+      (item) => item.status === 'failed' || item.status === 'escalated' || item.status === 'stalled'
+    )
   const rows = siblings.map((item) => {
     const who = inlineUntrusted(botsById.get(item.assigneeBotId) ?? item.assigneeBotId)
     const tag = item.autoCaptured ? 'auto-captured' : item.status
-    const body = (item.summary ?? item.lastError ?? '(no summary)').slice(0, 600)
+    const body = inlineUntrusted(
+      (item.summary ?? item.lastError ?? item.feedback ?? '(no summary)').slice(0, 600)
+    )
     return `- **${item.delegationId}** (${who} · ${tag}): ${inlineUntrusted(item.title)}\n  ${body}`
   })
+  const heading = failFastAborted
+    ? `[Pelago Batch Fail-Fast Aborted · Batch ${inlineUntrusted(batchId)} · ${siblings.length}/${siblings.length} settled]`
+    : `[Pelago Batch Complete · Batch ${inlineUntrusted(batchId)} · ${siblings.length}/${siblings.length} settled]`
   return [
-    `[Pelago Batch Complete · Batch ${inlineUntrusted(batchId)} · ${siblings.length}/${siblings.length} settled]`,
+    heading,
     '',
     ...rows,
     '',

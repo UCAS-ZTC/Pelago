@@ -29,6 +29,8 @@ const STOP_GRACE_MS = 1_500
 export type DirectMcpTransportContext = {
   server: BotToolServer
   hostFolder: string
+  credentialScope?: 'host' | 'bot'
+  allowHostRelay?: boolean
   sharedProcessId?: string
   relayOwner?: string
   botFolder?: string
@@ -90,16 +92,27 @@ export async function createDirectMcpTransport(
   }
   const { server } = ctx
   const relayOwner = ctx.relayOwner ?? MCP_HOST_LIST_RELAY_OWNER
+  const scope = ctx.credentialScope ?? 'host'
+  const allowHostRelay = ctx.allowHostRelay ?? scope === 'host'
+  if (scope === 'host' && !allowHostRelay) {
+    throw new Error('Host MCP relay access is disabled for this bot.')
+  }
+  if (scope === 'bot' && !ctx.botFolder) {
+    throw new Error('Bot MCP relay access requires a bot home folder.')
+  }
   const relayFolders = {
     ...(ctx.botFolder ? { bot: ctx.botFolder } : {}),
-    host: ctx.hostFolder
+    ...(allowHostRelay ? { host: ctx.hostFolder } : {})
   }
   const grantOpts =
-    ctx.hostRevocationGeneration === undefined
-      ? {}
-      : { hostRevocationGeneration: ctx.hostRevocationGeneration }
+    allowHostRelay && ctx.hostRevocationGeneration !== undefined
+      ? { hostRevocationGeneration: ctx.hostRevocationGeneration }
+      : {}
 
   if (ctx.sharedProcessId && !('url' in server)) {
+    if (!allowHostRelay) {
+      throw new Error('Shared Host MCP process access is disabled for this bot.')
+    }
     const { StreamableHTTPClientTransport } =
       await import('@modelcontextprotocol/sdk/client/streamableHttp.js')
     ctx.verifyBeforeGrant?.()
@@ -119,7 +132,7 @@ export async function createDirectMcpTransport(
     if (server.credential) {
       ctx.verifyBeforeGrant?.()
       const { origin, token } = await botToolRelay.grant(relayOwner, relayFolders, grantOpts)
-      const url = new URL(relayToolUrl(origin, 'host', server.credential, true))
+      const url = new URL(relayToolUrl(origin, scope, server.credential, true))
       return {
         transport: new StreamableHTTPClientTransport(url, {
           requestInit: { headers: { authorization: `Bearer ${token}` } }

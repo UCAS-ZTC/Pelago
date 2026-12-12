@@ -202,7 +202,8 @@ export const PelagoPipelineScheduleSchema = lazyZodSchema((): z.ZodType<PelagoPi
         .refine(isSafeBoundedRecord(16_384), 'schedule input invalid or too large')
         .optional(),
       worktreeId: z.string().trim().min(1).max(200).nullable().optional(),
-      skipIfRunning: z.boolean().optional()
+      skipIfRunning: z.boolean().optional(),
+      catchUpWindowMinutes: z.number().int().min(0).max(1440).optional()
     })
     .superRefine((val, ctx) => {
       const res = validatePipelineCron(val.cron, val.timezone)

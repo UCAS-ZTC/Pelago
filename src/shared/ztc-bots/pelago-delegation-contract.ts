@@ -33,7 +33,7 @@ export const PELAGO_TERMINAL_DELEGATION_STATUSES: readonly PelagoDelegationStatu
   'canceled'
 ]
 
-export const PELAGO_DELEGATION_NOTIFY_POLICIES = ['each', 'batch_all'] as const
+export const PELAGO_DELEGATION_NOTIFY_POLICIES = ['each', 'batch_all', 'fail_fast_cancel'] as const
 export type PelagoDelegationNotifyPolicy = (typeof PELAGO_DELEGATION_NOTIFY_POLICIES)[number]
 
 export type PelagoDelegationRecord = {
@@ -67,21 +67,26 @@ export type PelagoDelegationRecord = {
 }
 
 export const PelagoDelegationDispatchParams = lazyZodSchema(() =>
-  z.strictObject({
-    toBot: z.string().min(1),
-    title: z.string().trim().min(1).max(160),
-    body: z.string().trim().min(1).max(32_000),
-    acceptanceCriteria: z.string().trim().max(2_000).optional(),
-    batchId: z.string().trim().min(1).max(64).optional(),
-    parentDelegationId: z.string().trim().min(1).max(64).optional(),
-    notifyPolicy: z.enum(PELAGO_DELEGATION_NOTIFY_POLICIES).optional(),
-    grantScopes: z.array(z.enum(PELAGO_DELEGATION_GRANT_SCOPES)).max(5).optional(),
-    timeoutMinutes: z.number().int().min(1).max(1440).optional(),
-    maxRevisions: z.number().int().min(1).max(10).optional(),
-    tier: z.enum(PELAGO_ROUTABLE_TIERS).optional(),
-    specialty: z.enum(PELAGO_MODEL_SPECIALTIES).optional(),
-    ...pelagoBotCallerFields()
-  })
+  z
+    .strictObject({
+      toBot: z.string().min(1),
+      title: z.string().trim().min(1).max(160),
+      body: z.string().trim().min(1).max(32_000),
+      acceptanceCriteria: z.string().trim().max(2_000).optional(),
+      batchId: z.string().trim().min(1).max(64).optional(),
+      parentDelegationId: z.string().trim().min(1).max(64).optional(),
+      notifyPolicy: z.enum(PELAGO_DELEGATION_NOTIFY_POLICIES).optional(),
+      grantScopes: z.array(z.enum(PELAGO_DELEGATION_GRANT_SCOPES)).max(5).optional(),
+      timeoutMinutes: z.number().int().min(1).max(1440).optional(),
+      maxRevisions: z.number().int().min(1).max(10).optional(),
+      tier: z.enum(PELAGO_ROUTABLE_TIERS).optional(),
+      specialty: z.enum(PELAGO_MODEL_SPECIALTIES).optional(),
+      ...pelagoBotCallerFields()
+    })
+    .refine(
+      (p) => !p.notifyPolicy || p.notifyPolicy === 'each' || Boolean(p.batchId),
+      'batchId is required when notifyPolicy is batch_all or fail_fast_cancel.'
+    )
 )
 
 export const PelagoDelegationReportParams = lazyZodSchema(() =>

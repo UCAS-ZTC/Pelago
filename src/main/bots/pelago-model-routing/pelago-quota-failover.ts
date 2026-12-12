@@ -1,27 +1,28 @@
 // Automatic cross-provider quota failover when a bot turn hits 429 / usage limits (max 2 per 15m window).
-import { randomUUID } from 'node:crypto'
-import { AGENT_JOURNAL_THREAD_SCOPE } from '../../../shared/agent-session/journal/agent-session-journal-types'
 import type { Bot, BotAgent } from '../../../shared/bot-types'
 import { isBotGroupMemberSession } from '../../../shared/bots/bot-group'
 import { formatModelRegistryKey } from '../../../shared/ztc-bots/pelago-model-registry-defaults'
 import type { PelagoRoutableTier } from '../../../shared/ztc-bots/pelago-model-registry-schema'
-import { mainI18n } from '../../i18n/main-i18n'
 import { resolveEffectiveRecordModelFabric } from '../../model-fabric/model-fabric-usage-costing'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { requireStructuredHost } from '../bot-structured-host'
 import { switchBotSessionProviderInPlace } from '../pelago-bot-provider-switch'
+import { checkBotLayeredBudgetLockReason } from './pelago-layered-budget'
 import { modelRouteProviderScope, type ModelRouteResolution } from './pelago-model-router'
 import { resolveBotModelRouteRuntime } from './pelago-model-router-runtime'
 import { isTrackedModelSubrunSession } from './pelago-model-usage-recorder'
+import {
+  finalizeFailoverNoticeAndRetry,
+  resetQuotaFailoverRetryForTest,
+  type FailoverAutoRetryContext
+} from './pelago-quota-failover-retry'
+
+export { isRateLimitFailureText } from './pelago-quota-failover-retry'
 
 export const MAX_FAILOVER_PER_TURN = 2
 const FAILOVER_WINDOW_MS = 15 * 60 * 1000
 const MAX_TRACKED_SESSIONS = 1024
 const MAX_HANDLED_REQUESTS = 2048
-
-// Require HTTP/status/code context around 429 so line numbers, ports, or counts do not false-trigger.
-const RATE_LIMIT_RE =
-  /usage.?limit|rate.?limit|quota.?exceed|too many requests|\b(?:http|status|code|error)\s*[:=]?\s*429\b/i
 
 type FailoverEntry = {
   ts: number
@@ -33,16 +34,6 @@ type FailoverEntry = {
 const sessionFailovers = new Map<string, FailoverEntry[]>()
 const inFlightFailovers = new Set<string>()
 const handledFailoverRequests = new Set<string>()
-
-export function isRateLimitFailureText(text: string | null | undefined): boolean {
-  if (typeof text !== 'string' || text.length === 0) {
-    return false
-  }
-  if (/Pelago budget hard cap reached/i.test(text)) {
-    return false
-  }
-  return RATE_LIMIT_RE.test(text)
-}
 
 function recentEntries(sessionId: string, now: number): FailoverEntry[] {
   return (sessionFailovers.get(sessionId) ?? []).filter(
@@ -104,6 +95,7 @@ export function resetQuotaFailoverForTest(sessionId?: string): void {
     sessionFailovers.clear()
     inFlightFailovers.clear()
     handledFailoverRequests.clear()
+    resetQuotaFailoverRetryForTest()
   }
 }
 
@@ -118,28 +110,38 @@ function rememberHandledRequest(dedupKey: string): void {
 }
 
 export type QuotaFailoverResult =
-  | { switched: true; decision: ModelRouteResolution; applied: string; attempt: number }
+  | {
+      switched: true
+      decision: ModelRouteResolution
+      applied: string
+      attempt: number
+      autoRetried: boolean
+    }
   | { switched: false; reason: string }
+
+export type QuotaFailoverOptions = {
+  failedModel?: string
+  failedProviderId?: string
+  expectedFence?: number
+  tier?: PelagoRoutableTier
+  actsForOwner: boolean
+  excludeAgents?: readonly BotAgent[]
+  requestKey?: string
+  reason?: string
+  retryContext?: FailoverAutoRetryContext
+}
 
 /**
  * Selects the next healthy cross-provider model in the current tier chain when `failedAgent` hits
- * rate/usage limits, switches `sessionId` in place (`routingSource: 'failover'`), and appends a notice.
+ * rate/usage limits, switches `sessionId` in place (`routingSource: 'failover'`), appends a
+ * non-folding turn notice, and safely auto-retries zero-tool-call owner turns (max 1 retry).
  */
 export async function attemptBotQuotaFailover(
   runtime: OrcaRuntimeService,
   bot: Bot,
   sessionId: string,
   failedAgent: BotAgent,
-  options: {
-    failedModel?: string
-    failedProviderId?: string
-    expectedFence?: number
-    tier?: PelagoRoutableTier
-    actsForOwner: boolean
-    excludeAgents?: readonly BotAgent[]
-    requestKey?: string
-    reason?: string
-  }
+  options: QuotaFailoverOptions
 ): Promise<QuotaFailoverResult> {
   if (
     isBotGroupMemberSession(sessionId) ||
@@ -184,17 +186,18 @@ async function executeQuotaFailover(
   bot: Bot,
   sessionId: string,
   failedAgent: BotAgent,
-  options: {
-    failedModel?: string
-    failedProviderId?: string
-    expectedFence?: number
-    tier?: PelagoRoutableTier
-    actsForOwner: boolean
-    excludeAgents?: readonly BotAgent[]
-    reason?: string
-  },
+  options: QuotaFailoverOptions,
   attempt: number
 ): Promise<QuotaFailoverResult> {
+  const isHardLocked = () =>
+    checkBotLayeredBudgetLockReason({
+      bot,
+      allBots: runtime.bots.list(),
+      listDepartments: () => runtime.pelagoOrg.listDepartments()
+    })
+  if (await isHardLocked()) {
+    return { switched: false, reason: 'budget_hard_locked' }
+  }
   const host = await requireStructuredHost(runtime).catch(() => null)
   const liveRecord = host?.deps.store.getRecord(sessionId)
   const liveEffectiveProviderId = liveRecord
@@ -295,31 +298,27 @@ async function executeQuotaFailover(
     failedProviderId
   )
 
-  const fence = host?.deps.store.getRecord(sessionId)?.lease.runtimeFence
-  const conv = host ? await host.conversation(sessionId).catch(() => null) : null
-  if (conv && fence !== undefined) {
-    const notice = mainI18n.t(
-      'ztc.finops.failoverNotice',
-      'Quota limit hit on {{from}}; auto-switched to {{to}} ({{tier}}).',
-      {
-        from: failedProviderId ? `${failedAgent}@${failedProviderId}` : failedAgent,
-        to: `${route.decision.agent}${route.decision.providerId ? `@${route.decision.providerId}` : ''}${route.decision.model ? `/${route.decision.model}` : ''}`,
-        tier: route.decision.tier
-      }
-    )
-    await conv.journal
-      .appendItem(
-        { provider: 'orca', clientMessageId: `pelago-failover:${randomUUID()}` },
-        { kind: 'status', tone: 'notice', text: notice },
-        { fence, turnScope: AGENT_JOURNAL_THREAD_SCOPE }
-      )
-      .catch(() => undefined)
-  }
+  const autoRetried = await finalizeFailoverNoticeAndRetry({
+    runtime,
+    host,
+    bot,
+    sessionId,
+    failedAgent,
+    failedProviderId,
+    nextAgent: route.decision.agent,
+    nextProviderId: route.decision.providerId,
+    nextModel: route.decision.model,
+    tier: route.decision.tier,
+    actsForOwner: options.actsForOwner,
+    canAutoRetry: !(await isHardLocked()),
+    retryContext: options.retryContext
+  })
 
   return {
     switched: true,
     decision: route.decision,
     applied: switched.result.applied,
-    attempt
+    attempt,
+    autoRetried
   }
 }

@@ -52,6 +52,7 @@ export type PelagoDirectSessionDeps = {
   reads: () => Pick<AgentSessionJournalReads, 'contextFloor' | 'visitItems' | 'cursor'>
   readRecord: () => AgentSessionRecord | null
   readBot: () => Bot | null
+  initialBotId?: string | null
   readActsForOwner?: () => boolean
   resolveBotBudget?: (bot: Bot) => Promise<PelagoModelBudget | undefined>
   resolveBotAllowedTiers?: (bot: Bot) => Promise<readonly PelagoRoutableTier[]>
@@ -68,7 +69,7 @@ export class PelagoDirectSession {
   readonly alwaysAllowed = new Set<string>()
   readonly selected = new Map<string, string>()
   readonly heldSends = new Set<string>()
-  readonly mcpBridge = new PelagoDirectMcpBridge()
+  readonly mcpBridge: PelagoDirectMcpBridge
   private userPickedModel = false
   permissionChoice: AgentChatPermissionChoice
   activeTurn: ActiveDirectTurn | null = null
@@ -78,6 +79,7 @@ export class PelagoDirectSession {
   private readonly shouldEmitCompactionNotice = createCompactionNoticeGate()
 
   constructor(readonly deps: PelagoDirectSessionDeps) {
+    this.mcpBridge = new PelagoDirectMcpBridge({ initialBotId: deps.initialBotId ?? null })
     for (const [k, v] of Object.entries(deps.initialOptions)) {
       if (v) {
         this.selected.set(k, v)
@@ -105,13 +107,13 @@ export class PelagoDirectSession {
       botModelFabric: this.deps.readBot()?.modelFabric,
       savedModelOption: this.selected.get('model')
     })
-    if (resolved) {
-      this.selected.set(
-        'model',
-        formatPelagoDirectModelOptionId(resolved.selection.providerId, resolved.selection.modelId)
-      )
-    } else if (defaultModelId && !this.selected.has('model')) {
-      this.selected.set('model', defaultModelId)
+    const nextModel = resolved
+      ? formatPelagoDirectModelOptionId(resolved.selection.providerId, resolved.selection.modelId)
+      : defaultModelId && !this.selected.has('model')
+        ? defaultModelId
+        : null
+    if (nextModel) {
+      this.selected.set('model', nextModel)
     }
     this.opened = true
     return {
@@ -128,8 +130,9 @@ export class PelagoDirectSession {
     if (key === 'model') {
       this.userPickedModel = true
     }
-    if (value.trim()) {
-      this.selected.set(key, value.trim())
+    const trimmed = value.trim()
+    if (trimmed) {
+      this.selected.set(key, trimmed)
     } else {
       this.selected.delete(key)
     }
@@ -240,10 +243,9 @@ export class PelagoDirectSession {
     response: AgentSessionPromptResponse,
     commit: () => Promise<void>
   ): Promise<void> {
-    const status = await this.prompts.resolveByItemId(itemId, response, async () => {
-      await commit()
-      return true
-    })
+    const status = await this.prompts.resolveByItemId(itemId, response, () =>
+      commit().then(() => true)
+    )
     if (status === 'not-found' || status === 'already-claimed' || status === 'invalid-response') {
       throw new AgentSessionPromptUnavailableError(`Prompt "${itemId}" unavailable (${status}).`)
     }
@@ -252,10 +254,7 @@ export class PelagoDirectSession {
   async dismissPrompt(itemId: string, commit: () => Promise<void>, answer = true): Promise<void> {
     const status = await this.prompts.dismissByItemId(
       itemId,
-      async () => {
-        await commit()
-        return true
-      },
+      () => commit().then(() => true),
       answer
     )
     if (status === 'not-found' || status === 'already-claimed') {

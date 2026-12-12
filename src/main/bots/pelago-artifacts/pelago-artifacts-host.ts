@@ -113,7 +113,12 @@ export class PelagoArtifactsHost {
         results.push({ sourceIndex, status: 'unchecked' })
         continue
       }
-      if (source.mediaType === 'application/pdf' && !source.rawFileSha256) {
+      const isBinaryMedia =
+        source.mediaType === 'application/pdf' ||
+        source.mediaType ===
+          'application/vnd.openxmlformats-officedocument.wordprocessingml.document' ||
+        source.mediaType === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+      if (isBinaryMedia && !source.rawFileSha256) {
         results.push({ sourceIndex, status: 'unchecked' })
         continue
       }

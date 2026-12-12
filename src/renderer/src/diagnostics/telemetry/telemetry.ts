@@ -11,7 +11,7 @@ import { utcDayIndex } from '../../../../shared/telemetry/telemetry-day'
 import '../../../../shared/agent-status/identity/agent-kind'
 
 // Single source-of-truth for the privacy doc URL so FirstLaunchBanner and PrivacyPane can't drift.
-export const PRIVACY_URL = 'https://orca.dev/docs/telemetry'
+export const PRIVACY_URL = 'https://github.com/UCAS-ZTC/Pelago#privacy'
 
 let lastTerminalUserInputAt: number | null = null
 

@@ -6,7 +6,10 @@ import { onBotsChanged } from '@/lib/bots-changed-window-event'
 import { runWithFinally } from '@/lib/run-with-finally'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
-import type { PelagoDelegationRecord } from '../../../../shared/ztc-bots/pelago-delegation-contract'
+import type {
+  PelagoDelegationNotifyPolicy,
+  PelagoDelegationRecord
+} from '../../../../shared/ztc-bots/pelago-delegation-contract'
 import type { PelagoModelPolicy } from '../../../../shared/ztc-bots/pelago-model-registry-schema'
 import type {
   PelagoDepartmentAccent,
@@ -194,6 +197,8 @@ export function dispatchPelagoDelegation(
     body: string
     acceptanceCriteria?: string
     timeoutMinutes?: number
+    batchId?: string
+    notifyPolicy?: PelagoDelegationNotifyPolicy
   },
   target: PelagoOrgRpcTarget = defaultTarget()
 ): Promise<{ delegation: PelagoDelegationRecord }> {

@@ -298,6 +298,7 @@ export function PelagoOrgTreeCard({
       />
 
       <PelagoDispatchDialog
+        key={dispatchBot?.id ?? 'closed'}
         bot={dispatchBot}
         target={target}
         onClose={() => setDispatchBot(null)}

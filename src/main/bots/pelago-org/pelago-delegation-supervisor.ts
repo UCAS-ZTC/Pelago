@@ -25,10 +25,12 @@ import {
 import { buildPelagoDirectivePrompt } from './pelago-delegation-prompts'
 import {
   RECOVERABLE_DELEGATION_STATUSES,
-  notifySuperiorOnDelegationSettlement
+  abortBatchSiblingsOnFailFast,
+  notifyBatchBarrierIfComplete
 } from './pelago-delegation-wake'
 import {
   handleSubordinateTurnFinished,
+  reportPelagoDelegationLocked,
   type SubordinateTurnFinishedInput
 } from './pelago-delegation-turn-hook'
 import type { PelagoOrgRemote } from './pelago-org-ops'
@@ -40,6 +42,7 @@ export type PelagoSupervisorDeps = {
   readPolicy: () => Promise<{ policy: PelagoGovernancePolicy; defaultTimeoutMinutes: number }>
   startSubordinateSession: (bot: Bot, prompt: string) => Promise<string>
   sendToBotSession: (bot: Bot, sessionId: string | null, prompt: string) => Promise<string | void>
+  cancelSessionTurn?: (sessionId: string) => Promise<void>
   hasActiveWorkersForSession: (sessionId: string) => boolean
   emitEvent: (input: {
     type: string
@@ -153,12 +156,15 @@ export class PelagoDelegationSupervisor {
     if (depth > PELAGO_MAX_DELEGATION_DEPTH) {
       throw new Error(`Delegation depth ${depth} exceeds maximum (${PELAGO_MAX_DELEGATION_DEPTH}).`)
     }
-
+    const notifyPolicy = input.notifyPolicy ?? 'each'
+    if (notifyPolicy !== 'each' && !input.batchId?.trim()) {
+      throw new Error(`batchId is required when notifyPolicy is "${notifyPolicy}".`)
+    }
     const timeoutMinutes =
       input.timeoutMinutes ?? defaultTimeoutMinutes ?? PELAGO_DEFAULT_DELEGATION_TIMEOUT_MINUTES
     const created = await store.createDelegation(
       {
-        batchId: input.batchId ?? null,
+        batchId: input.batchId?.trim() || null,
         parentDelegationId: parent?.delegationId ?? null,
         issuerBotId: input.issuerBot?.id ?? null,
         issuerSessionId: input.issuerSessionId ?? null,
@@ -166,7 +172,7 @@ export class PelagoDelegationSupervisor {
         title: input.title,
         body: input.body,
         acceptanceCriteria: input.acceptanceCriteria ?? null,
-        notifyPolicy: input.notifyPolicy ?? 'each',
+        notifyPolicy,
         grantScopes,
         depth,
         maxRevisions: input.maxRevisions ?? PELAGO_DEFAULT_MAX_REVISIONS,
@@ -183,23 +189,39 @@ export class PelagoDelegationSupervisor {
       )
     } catch (error) {
       const msg = error instanceof Error ? error.message : String(error)
-      await store.updateDelegation(
+      const failNow = this.now()
+      const failed = await store.updateDelegation(
         created.delegationId,
-        { status: 'failed', lastError: `Session start failed: ${msg}`, settledAt: this.now() },
-        this.now()
+        { status: 'failed', lastError: `Session start failed: ${msg}`, settledAt: failNow },
+        failNow
       )
       this.deps.notifyChanged()
+      if (failed) {
+        await abortBatchSiblingsOnFailFast(
+          this.deps,
+          failed,
+          `Session start failed: ${msg}`,
+          failNow
+        )
+        await notifyBatchBarrierIfComplete(this.deps, failed, failNow)
+      }
       throw error
     }
 
-    const active =
-      (await store.updateDelegation(
-        created.delegationId,
-        { assigneeSessionId: sessionId, status: 'in_progress', lastActivityAt: this.now() },
-        this.now()
-      )) ?? created
+    const now = this.now()
+    // CAS on ['assigned'] so a sibling fail_fast_cancel or manual cancel during startSubordinateSession cannot be resurrected.
+    const active = await store.updateDelegation(
+      created.delegationId,
+      { assigneeSessionId: sessionId, status: 'in_progress', lastActivityAt: now },
+      now,
+      ['assigned']
+    )
+    if (!active) {
+      await this.deps.cancelSessionTurn?.(sessionId).catch(() => undefined)
+      return (await store.getDelegation(created.delegationId)) ?? created
+    }
     if (parent) {
-      await store.touchDelegationActivity(parent.delegationId, this.now())
+      await store.touchDelegationActivity(parent.delegationId, now)
     }
     this.deps.notifyChanged()
     await this.deps.emitEvent({
@@ -236,57 +258,15 @@ export class PelagoDelegationSupervisor {
     if (!lookup) {
       throw new Error('No active delegation found for this report.')
     }
-    return this.withKeyLock(`del:${lookup.delegationId}`, async () => {
-      const record = await store.getDelegation(lookup.delegationId)
-      if (!record) {
-        throw new Error('No active delegation found for this report.')
-      }
-      if (input.callerBot && record.assigneeBotId !== input.callerBot.id) {
-        throw new Error(`Delegation ${record.delegationId} is assigned to another bot.`)
-      }
-      const now = this.now()
-      const updated = await store.updateDelegation(
-        record.delegationId,
-        {
-          status: 'submitted',
-          autoCaptured: false,
-          summary: input.summary,
-          resultJson: input.result ? JSON.stringify(input.result) : null,
-          settledAt: now,
-          lastActivityAt: now
-        },
-        now,
-        RECOVERABLE_DELEGATION_STATUSES
+    return this.withKeyLock(`del:${lookup.delegationId}`, () =>
+      reportPelagoDelegationLocked(
+        this.deps,
+        this.now(),
+        this.reportedMidTurnSessions,
+        lookup.delegationId,
+        input
       )
-      if (!updated) {
-        throw new Error(
-          `Delegation ${record.delegationId} is already in status "${record.status}" and cannot accept a new report.`
-        )
-      }
-      if (record.assigneeSessionId && input.callerSessionId === record.assigneeSessionId) {
-        this.reportedMidTurnSessions.add(record.assigneeSessionId)
-      }
-      if (updated.parentDelegationId) {
-        await store.touchDelegationActivity(updated.parentDelegationId, now)
-      }
-
-      this.deps.notifyChanged()
-      await this.deps.emitEvent({
-        type: 'delegation.reported',
-        source: `bot:${record.assigneeBotId}`,
-        subject: record.delegationId,
-        actorBotId: record.assigneeBotId,
-        payload: {
-          delegationId: record.delegationId,
-          batchId: record.batchId,
-          issuerBotId: record.issuerBotId,
-          autoCaptured: false
-        },
-        result: { status: 'submitted', summary: input.summary, ...input.result }
-      })
-      await notifySuperiorOnDelegationSettlement(this.deps, updated, now)
-      return updated
-    })
+    )
   }
 
   /**

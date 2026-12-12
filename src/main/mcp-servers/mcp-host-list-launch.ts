@@ -20,6 +20,7 @@ import { ztcIsHostMcpDisabledForBot } from '../../shared/ztc-bots/ztc-bot-shared
 
 // An entry whose workspaces Orca can't read is on nowhere, never everywhere.
 const NO_WORKSPACES: McpServerWorkspaces = { later: false, on: [], off: [] }
+const LEGACY_MCP_SERVER_AGENTS = MCP_SERVER_AGENTS.filter((agent) => agent !== 'pelago-direct')
 
 export type McpServerSettings = Pick<McpServer, 'agentsOff' | 'workspaces' | 'sharedProcess'>
 
@@ -30,12 +31,22 @@ export function mcpServerSettingsOf(extras: Record<string, unknown>): McpServerS
           typeof agent === 'string' && MCP_SERVER_AGENT_PATTERN.test(agent)
       )
     : []
+  const uniqueOff = [...new Set(agentsOff)]
+  // Pre-v0.1.12 servers disabled for every legacy agent stay off for pelago-direct until explicitly toggled.
+  if (
+    extras.pelagoDirectExplicit !== true &&
+    !uniqueOff.includes('pelago-direct') &&
+    LEGACY_MCP_SERVER_AGENTS.length > 0 &&
+    LEGACY_MCP_SERVER_AGENTS.every((known) => uniqueOff.includes(known))
+  ) {
+    uniqueOff.push('pelago-direct')
+  }
   const workspaces =
     extras.workspaces === undefined
       ? ALL_MCP_SERVER_WORKSPACES
       : (McpServerWorkspacesSchema.safeParse(extras.workspaces).data ?? NO_WORKSPACES)
   return {
-    agentsOff: [...new Set(agentsOff)],
+    agentsOff: uniqueOff,
     workspaces,
     sharedProcess: extras.sharedProcess === true
   }
@@ -50,12 +61,6 @@ function isOnForLaunch(
 ): boolean {
   const settings = mcpServerSettingsOf(extras)
   const normalized = normalizeMcpAgentId(agent)
-  if (
-    agent === 'pelago-direct' &&
-    MCP_SERVER_AGENTS.every((known) => settings.agentsOff.includes(known))
-  ) {
-    return false
-  }
   return (
     !settings.agentsOff.includes(normalized) &&
     !settings.agentsOff.includes(agent) &&

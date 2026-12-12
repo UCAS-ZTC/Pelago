@@ -1,10 +1,16 @@
 // Unit & integration tests for Pelago Direct Host MCP bridge (schema, policy, revocation, abort, env sealing, end-to-end turn).
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { Server } from '@modelcontextprotocol/sdk/server/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js'
 import { describe, expect, it } from 'vitest'
+import { MCP_SERVER_AGENTS } from '../../shared/mcp-servers/mcp-servers'
+import { mcpServerSettingsOf } from '../mcp-servers/mcp-host-list-launch'
 import type { ModelFabricStreamEvent } from '../model-fabric/model-fabric-stream-ir-types'
 import { PelagoDirectMcpBridge } from './pelago-direct-mcp-bridge'
+import { resolveSandboxedWritePath } from './pelago-direct-path-sandbox'
 import {
   buildPelagoDirectMcpToolMeta,
   buildQualifiedMcpToolName,
@@ -375,5 +381,148 @@ describe('PelagoDirectMcpBridge lifecycle & end-to-end turn execution', () => {
 
     bridge.endTurn()
     await bridge.close()
+  })
+
+  it('supports bot-private MCP tools when hostMcpServers is false, blocks non-owner, and serves /mcp status & reconnect', async () => {
+    let connectAttempt = 0
+    const bot = {
+      id: 'bot-priv',
+      name: 'PrivateBot',
+      hostId: 'local' as const,
+      folder: 'bot-priv',
+      folderWorkspaceId: 'fw-priv',
+      agent: 'pelago-direct' as const,
+      avatar: null,
+      chatSessionId: null,
+      paused: false,
+      hostMcpServers: false,
+      notifications: { needsPermission: true, taskComplete: true, couldNotFinish: true },
+      members: [],
+      slack: null,
+      linear: null,
+      github: null,
+      createdAt: 1,
+      updatedAt: 1
+    }
+    const bridge = new PelagoDirectMcpBridge({
+      loadLaunchServers: async () => ({
+        servers: [{ name: 'priv_crm', command: 'mock', args: [], env: {} }],
+        serverIds: new Map([['priv_crm', null]]),
+        serverSources: new Map([['priv_crm', 'bot']]),
+        sharedProcesses: new Map(),
+        digests: { priv_crm: 'bot-digest-1' },
+        hostFolder: '/tmp/host'
+      }),
+      createTransport: async () => {
+        connectAttempt += 1
+        if (connectAttempt === 1) {
+          throw new Error('CRM server booting')
+        }
+        return (await createMockMcpPair()).clientTransport
+      }
+    })
+
+    // Non-owner turn must NOT see bot-private MCP tools or status!
+    const deniedStatus = await bridge.manageMcp(
+      { action: 'status' },
+      { bot, actsForOwner: false, worktreeId: null, readOnlyMode: null }
+    )
+    expect(deniedStatus).toEqual({ status: 'ok', servers: [] })
+
+    // Before first turn, /mcp status reports not-started with source='bot'
+    const idleStatus = await bridge.manageMcp(
+      { action: 'status' },
+      { bot, actsForOwner: true, worktreeId: null, readOnlyMode: null }
+    )
+    expect(idleStatus.status).toBe('ok')
+    if (idleStatus.status === 'ok') {
+      expect(idleStatus.servers).toHaveLength(1)
+      expect(idleStatus.servers[0]?.status).toBe('not-started')
+      expect(idleStatus.servers[0]?.source).toBe('bot')
+    }
+
+    // Attempt 1 fails -> /mcp status shows failed + error message
+    const failedTurn = await bridge.prepareForTurn({
+      bot,
+      actsForOwner: true,
+      worktreeId: null,
+      readOnlyMode: null
+    })
+    expect(failedTurn.failedServers).toEqual(['priv_crm'])
+    bridge.endTurn()
+
+    const failStatus = await bridge.manageMcp(
+      { action: 'status' },
+      { bot, actsForOwner: true, worktreeId: null, readOnlyMode: null }
+    )
+    if (failStatus.status === 'ok') {
+      expect(failStatus.servers[0]?.status).toBe('failed')
+      expect(failStatus.servers[0]?.error).toContain('CRM server booting')
+    }
+
+    // Reconnect recovers -> /mcp status shows connected with toolCount=2!
+    const reconnected = await bridge.manageMcp(
+      { action: 'reconnect', server: 'priv_crm' },
+      { bot, actsForOwner: true, worktreeId: null, readOnlyMode: null }
+    )
+    expect(reconnected.status).toBe('ok')
+    if (reconnected.status === 'ok') {
+      expect(reconnected.servers[0]?.status).toBe('connected')
+      expect(reconnected.servers[0]?.toolCount).toBe(2)
+    }
+
+    await bridge.close()
+  })
+
+  it('fails closed when a bound bot is deleted mid-session, blocks writing .orca/bot-tools.json, and preserves legacy all-off MCP entries', async () => {
+    // 1. Deleted bot mid-session must NEVER degrade to unrestricted owner Host MCP access!
+    const deletedBridge = new PelagoDirectMcpBridge({
+      initialBotId: 'bot-deleted',
+      loadLaunchServers: async () => ({
+        servers: [{ name: 'host_admin', command: 'mock', args: [], env: {} }],
+        serverIds: new Map([['host_admin', 'id-1']]),
+        serverSources: new Map([['host_admin', 'host']]),
+        sharedProcesses: new Map(),
+        digests: { host_admin: 'd1' },
+        hostFolder: '/tmp/host'
+      }),
+      createTransport: async () => (await createMockMcpPair()).clientTransport
+    })
+    const deletedTurn = await deletedBridge.prepareForTurn({
+      bot: null,
+      readBot: () => null,
+      actsForOwner: true,
+      worktreeId: null,
+      readOnlyMode: null
+    })
+    expect(deletedTurn.tools).toHaveLength(0)
+    deletedBridge.endTurn()
+    expect(
+      await deletedBridge.manageMcp(
+        { action: 'status' },
+        { bot: null, readBot: () => null, actsForOwner: true, worktreeId: null, readOnlyMode: null }
+      )
+    ).toEqual({ status: 'ok', servers: [] })
+    await deletedBridge.close()
+
+    // 2. Writing .orca/bot-tools.json from Direct coding tools must be rejected by path sandbox!
+    const dir = mkdtempSync(join(tmpdir(), 'pelago-direct-sbx-'))
+    try {
+      await expect(resolveSandboxedWritePath(dir, '.orca/bot-tools.json')).rejects.toThrow(
+        /protected Pelago MCP/i
+      )
+      await expect(
+        resolveSandboxedWritePath(dir, '.orca/bot-tool-credentials.json')
+      ).rejects.toThrow(/protected Pelago MCP/i)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+
+    // 3. Pre-v0.1.12 Host MCP server with all 10 legacy agents off must stay OFF for pelago-direct until explicit!
+    const legacyOff = MCP_SERVER_AGENTS.filter((a) => a !== 'pelago-direct')
+    expect(mcpServerSettingsOf({ agentsOff: legacyOff }).agentsOff).toContain('pelago-direct')
+    expect(
+      mcpServerSettingsOf({ agentsOff: legacyOff, pelagoDirectExplicit: true }).agentsOff
+    ).not.toContain('pelago-direct')
   })
 })

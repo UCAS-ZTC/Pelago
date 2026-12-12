@@ -84,6 +84,9 @@ export async function exportSnapshotPipelinesFromHost(
           ...(pipe.schedule.input ? { input: pipe.schedule.input } : {}),
           ...(pipe.schedule.skipIfRunning !== undefined
             ? { skipIfRunning: pipe.schedule.skipIfRunning }
+            : {}),
+          ...(pipe.schedule.catchUpWindowMinutes !== undefined
+            ? { catchUpWindowMinutes: pipe.schedule.catchUpWindowMinutes }
             : {})
         }
       : undefined

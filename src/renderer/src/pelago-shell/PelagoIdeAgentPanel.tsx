@@ -24,15 +24,12 @@ import { useActiveWorktree } from '@/store/workspaces/selection/use-selected-wor
 import type { TuiAgent } from '../../../shared/agent-launch/catalog/tui-agent'
 import { detectLanguage } from '../../../shared/editor-language/editor-language-detect'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../shared/execution-host/execution-host'
-import {
-  PelagoIdeAgentComposer,
-  PelagoIdeChangedFilesBar,
-  type IdeAgentMode
-} from './PelagoIdeAgentComposer'
+import { PelagoIdeAgentComposer, PelagoIdeChangedFilesBar } from './PelagoIdeAgentComposer'
 import { launchPelagoIdeAgentSession } from './pelago-ide-agent-session-launch'
 import {
   deletePelagoIdeAgentSession,
-  getPelagoIdeAgentSession
+  getPelagoIdeAgentSession,
+  usePelagoIdeAgentComposerDraft
 } from './pelago-ide-agent-session-registry'
 import {
   setPelagoIdeLeftOpen,
@@ -101,14 +98,8 @@ export function PelagoIdeAgentPanel({
     return merged.length > 0 ? merged : ['claude']
   }, [detectedAgents, effectiveHostId])
 
-  const [selectedAgent, setSelectedAgent] = useState<TuiAgent>(
-    availableAgents[0] ?? 'pelago-direct'
-  )
-  const effectiveAgent = availableAgents.includes(selectedAgent)
-    ? selectedAgent
-    : (availableAgents[0] ?? 'pelago-direct')
-  const [agentMode, setAgentMode] = useState<IdeAgentMode>('agent')
-  const [draft, setDraft] = useState('')
+  const { draft, effectiveAgent, agentMode, setDraft, setSelectedAgent, setAgentMode } =
+    usePelagoIdeAgentComposerDraft(effectiveHostId, worktreeId, availableAgents)
   const [starting, setStarting] = useState(false)
   const [launchError, setLaunchError] = useState<string | null>(null)
   const [sessionRev, setSessionRev] = useState(0)
@@ -196,6 +187,7 @@ export function PelagoIdeAgentPanel({
       agentMode,
       effectiveAgent,
       effectiveHostId,
+      setDraft,
       starting,
       target,
       worktreeId

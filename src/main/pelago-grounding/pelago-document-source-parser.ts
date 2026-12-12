@@ -1,6 +1,6 @@
 // Fd-safe local PDF (off-main-thread worker) & CSV/TSV/text document source reader for Pelago 0-Token Grounding.
 import { constants as fsConstants } from 'node:fs'
-import { lstat, open } from 'node:fs/promises'
+import { lstat, open, realpath } from 'node:fs/promises'
 import { extname } from 'node:path'
 import { PELAGO_ARTIFACT_MAX_SOURCE_BYTES } from '../../shared/ztc-bots/pelago-verified-artifact-contract'
 import { readLocalFileBounded } from '../filesystem/local-file-io/local-regular-file-read'
@@ -16,13 +16,31 @@ import {
   PELAGO_ARTIFACT_MAX_PDF_PAGES,
   sha256Buffer
 } from './pelago-document-source-constants'
+import {
+  DOCX_MEDIA_TYPE,
+  extractDocxGroundingSource,
+  extractXlsxGroundingSource,
+  isDocxFilePath,
+  isXlsxFilePath,
+  XLSX_MEDIA_TYPE
+} from './pelago-ooxml-source-parser'
+import { PELAGO_OOXML_MAX_COMPRESSED_BYTES } from './pelago-ooxml-zip'
 import type {
   DocumentPageLineRange,
   DocumentPageRange,
   TabularCellRange
 } from './pelago-tabular-source-parser'
 
-export { PELAGO_ARTIFACT_MAX_PDF_BYTES, sha256Buffer } from './pelago-document-source-constants'
+export {
+  DOCX_MEDIA_TYPE,
+  extractDocxGroundingSource,
+  extractXlsxGroundingSource,
+  isDocxFilePath,
+  isXlsxFilePath,
+  PELAGO_ARTIFACT_MAX_PDF_BYTES,
+  sha256Buffer,
+  XLSX_MEDIA_TYPE
+}
 export type { DocumentPageLineRange, DocumentPageRange, TabularCellRange }
 
 const PDF_GROUNDING_TIMEOUT_MS = 20_000
@@ -112,12 +130,27 @@ export async function extractPdfGroundingSource(
   }
 }
 
-async function readPdfBytesSafe(absolutePath: string, displayLabel: string): Promise<Buffer> {
+async function readBinaryDocBytesSafe(
+  absolutePath: string,
+  displayLabel: string,
+  maxBytes: number,
+  kindLabel: string
+): Promise<Buffer> {
   const fsPath = windowsFsPath(absolutePath)
-  // On Windows `O_NOFOLLOW` is undefined; verify leaf is not a symlink/junction and matches opened inode.
+  // On Windows `O_NOFOLLOW` is undefined; verify neither leaf nor intermediate directories are symlinks/junctions,
+  // and pin opened inode against pre-stat.
   const preStat = process.platform === 'win32' ? await lstat(fsPath, { bigint: true }) : null
   if (preStat && (preStat.isSymbolicLink() || !preStat.isFile())) {
     throw new Error(`"${displayLabel}" is a symlink or not a regular file.`)
+  }
+  if (process.platform === 'win32') {
+    const resolvedReal = await realpath(fsPath)
+    if (
+      resolvedReal.replace(/^\\\\\?\\/, '').toLowerCase() !==
+      fsPath.replace(/^\\\\\?\\/, '').toLowerCase()
+    ) {
+      throw new Error(`"${displayLabel}" traverses a symbolic link or directory junction.`)
+    }
   }
   let handle: Awaited<ReturnType<typeof open>> | null = null
   try {
@@ -130,18 +163,18 @@ async function readPdfBytesSafe(absolutePath: string, displayLabel: string): Pro
       throw new Error(`"${displayLabel}" changed while opening.`)
     }
     const sizeNum = Number(stats.size)
-    if (sizeNum > PELAGO_ARTIFACT_MAX_PDF_BYTES) {
+    if (sizeNum > maxBytes) {
       throw new Error(
-        `PDF "${displayLabel}" exceeds ${PELAGO_ARTIFACT_MAX_PDF_BYTES} bytes (${sizeNum} bytes).`
+        `${kindLabel} "${displayLabel}" exceeds ${maxBytes} bytes (${sizeNum} bytes).`
       )
     }
-    return await readLocalFileBounded(handle, PELAGO_ARTIFACT_MAX_PDF_BYTES, sizeNum)
+    return await readLocalFileBounded(handle, maxBytes, sizeNum)
   } finally {
     await handle?.close().catch(() => undefined)
   }
 }
 
-/** Fd-safe reader supporting plain text, CSV/TSV, and local PDFs (handle closed before async PDF parse). */
+/** Fd-safe reader supporting plain text, CSV/TSV, local PDFs, and pure-TS DOCX/XLSX documents. */
 export async function readGroundedDocumentFile(
   absolutePath: string,
   displayLabel: string,
@@ -149,8 +182,31 @@ export async function readGroundedDocumentFile(
   extractPdf: PdfTextExtractorFn = pdfTextViaWorker
 ): Promise<ParsedDocumentSource> {
   if (isPdfFilePath(absolutePath)) {
-    const rawBytes = await readPdfBytesSafe(absolutePath, displayLabel)
+    const rawBytes = await readBinaryDocBytesSafe(
+      absolutePath,
+      displayLabel,
+      PELAGO_ARTIFACT_MAX_PDF_BYTES,
+      'PDF'
+    )
     return extractPdfGroundingSource(rawBytes, displayLabel, maxTextBytes, extractPdf)
+  }
+  if (isDocxFilePath(absolutePath)) {
+    const rawBytes = await readBinaryDocBytesSafe(
+      absolutePath,
+      displayLabel,
+      PELAGO_OOXML_MAX_COMPRESSED_BYTES,
+      'DOCX'
+    )
+    return extractDocxGroundingSource(rawBytes, displayLabel, maxTextBytes)
+  }
+  if (isXlsxFilePath(absolutePath)) {
+    const rawBytes = await readBinaryDocBytesSafe(
+      absolutePath,
+      displayLabel,
+      PELAGO_OOXML_MAX_COMPRESSED_BYTES,
+      'XLSX'
+    )
+    return extractXlsxGroundingSource(rawBytes, displayLabel, maxTextBytes)
   }
 
   const text = await readDirectRegularTextFile(absolutePath, displayLabel, maxTextBytes)

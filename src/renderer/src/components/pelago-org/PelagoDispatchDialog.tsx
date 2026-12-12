@@ -13,9 +13,17 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue
+} from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import { useTranslate } from '@/i18n/use-translate'
 import { runWithFinally } from '@/lib/run-with-finally'
+import type { PelagoDelegationNotifyPolicy } from '../../../../shared/ztc-bots/pelago-delegation-contract'
 import { dispatchPelagoDelegation, type PelagoOrgRpcTarget } from './pelago-org-client'
 
 export function PelagoDispatchDialog({
@@ -34,6 +42,8 @@ export function PelagoDispatchDialog({
   const [body, setBody] = useState('')
   const [criteria, setCriteria] = useState('')
   const [timeout, setTimeoutVal] = useState('')
+  const [batchId, setBatchId] = useState('')
+  const [notifyPolicy, setNotifyPolicy] = useState<PelagoDelegationNotifyPolicy>('each')
   const [sending, setSending] = useState(false)
 
   const resetAndClose = () => {
@@ -44,6 +54,8 @@ export function PelagoDispatchDialog({
     setBody('')
     setCriteria('')
     setTimeoutVal('')
+    setBatchId('')
+    setNotifyPolicy('each')
     onClose()
   }
 
@@ -62,6 +74,16 @@ export function PelagoDispatchDialog({
       )
       return
     }
+    const trimmedBatchId = batchId.trim()
+    if (notifyPolicy !== 'each' && !trimmedBatchId) {
+      toast.error(
+        t(
+          'ztc.org.dispatchDialog.batchIdRequired',
+          'Enter a Batch ID when using Batch Barrier or Fail-Fast Cancel.'
+        )
+      )
+      return
+    }
     setSending(true)
     await runWithFinally(
       async () => {
@@ -72,7 +94,9 @@ export function PelagoDispatchDialog({
               title: title.trim(),
               body: body.trim(),
               ...(criteria.trim() ? { acceptanceCriteria: criteria.trim() } : {}),
-              ...(parsedTimeout !== undefined ? { timeoutMinutes: parsedTimeout } : {})
+              ...(parsedTimeout !== undefined ? { timeoutMinutes: parsedTimeout } : {}),
+              ...(trimmedBatchId ? { batchId: trimmedBatchId } : {}),
+              ...(notifyPolicy !== 'each' ? { notifyPolicy } : {})
             },
             target
           )
@@ -83,6 +107,8 @@ export function PelagoDispatchDialog({
           setBody('')
           setCriteria('')
           setTimeoutVal('')
+          setBatchId('')
+          setNotifyPolicy('each')
           onClose()
           await onDispatched()
         } catch (err) {
@@ -170,6 +196,54 @@ export function PelagoDispatchDialog({
                   onChange={(e) => setTimeoutVal(e.target.value)}
                   placeholder="15"
                 />
+              </div>
+            </div>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <div className="flex flex-col gap-1">
+                <Label htmlFor="pelago-dispatch-batch">
+                  {t('ztc.org.dispatchDialog.batchLabel', 'Batch ID (optional)')}
+                </Label>
+                <Input
+                  id="pelago-dispatch-batch"
+                  density="compact"
+                  maxLength={64}
+                  value={batchId}
+                  onChange={(e) => setBatchId(e.target.value)}
+                  placeholder={t('ztc.org.dispatchDialog.batchPlaceholder', 'e.g. q4-audit-batch')}
+                />
+              </div>
+              <div className="flex flex-col gap-1">
+                <Label htmlFor="pelago-dispatch-policy">
+                  {t('ztc.org.dispatchDialog.notifyPolicyLabel', 'Batch Policy')}
+                </Label>
+                <Select
+                  value={notifyPolicy}
+                  onValueChange={(val) => {
+                    if (val === 'each' || val === 'batch_all' || val === 'fail_fast_cancel') {
+                      setNotifyPolicy(val)
+                    }
+                  }}
+                >
+                  <SelectTrigger
+                    id="pelago-dispatch-policy"
+                    className="w-full"
+                    size="sm"
+                    density="compact"
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="each">
+                      {t('ztc.org.delegation.notifyPolicies.each', 'Immediate')}
+                    </SelectItem>
+                    <SelectItem value="batch_all">
+                      {t('ztc.org.delegation.notifyPolicies.batch_all', 'Batch Barrier')}
+                    </SelectItem>
+                    <SelectItem value="fail_fast_cancel">
+                      {t('ztc.org.delegation.notifyPolicies.fail_fast_cancel', 'Fail-Fast Cancel')}
+                    </SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
             </div>
           </div>

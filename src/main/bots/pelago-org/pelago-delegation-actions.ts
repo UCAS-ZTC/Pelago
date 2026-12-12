@@ -10,6 +10,7 @@ import { buildPelagoEscalationPrompt, buildPelagoReworkPrompt } from './pelago-d
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor'
 import {
   RECOVERABLE_DELEGATION_STATUSES,
+  abortBatchSiblingsOnFailFast,
   notifyBatchBarrierIfComplete,
   resolveSuperiorTargetForDelegation,
   wakeDelegationSuperior
@@ -109,7 +110,13 @@ export async function escalatePelagoDelegation(
     result: { ok: false, status: severity === 'warn' ? 'warn' : 'escalated', reason: input.reason }
   })
 
-  if (target.bot) {
+  let suppressDirectWake = false
+  if (updated && severity === 'blocker') {
+    await abortBatchSiblingsOnFailFast(deps, updated, input.reason, now)
+    const barrierStatus = await notifyBatchBarrierIfComplete(deps, updated, now)
+    suppressDirectWake = barrierStatus === 'fired' || barrierStatus === 'already_notified'
+  }
+  if (target.bot && !suppressDirectWake) {
     const prompt = buildPelagoEscalationPrompt(
       input.callerBot.name,
       severity,
@@ -117,9 +124,6 @@ export async function escalatePelagoDelegation(
       updated?.delegationId ?? null
     )
     await deps.sendToBotSession(target.bot, target.sessionId, prompt)
-  }
-  if (updated && severity === 'blocker') {
-    await notifyBatchBarrierIfComplete(deps, updated, now)
   }
   return { targetBot: target.bot, delegation: updated }
 }
@@ -178,6 +182,9 @@ export async function actOnPelagoDelegation(
       result: { ok: status === 'accepted', status }
     })
     if (status === 'canceled') {
+      if (settled.assigneeSessionId && deps.cancelSessionTurn) {
+        await deps.cancelSessionTurn(settled.assigneeSessionId).catch(() => undefined)
+      }
       await notifyBatchBarrierIfComplete(deps, settled, now)
     }
     return settled
@@ -216,8 +223,11 @@ export async function actOnPelagoDelegation(
       payload: { delegationId: escalated.delegationId, reason: 'max_revisions_exceeded' },
       result: { ok: false, status: 'escalated', revisionCount: record.revisionCount }
     })
-    await wakeDelegationSuperior(deps, escalated, 'escalated', reason)
-    await notifyBatchBarrierIfComplete(deps, escalated, now)
+    await abortBatchSiblingsOnFailFast(deps, escalated, reason, now)
+    const barrierStatus = await notifyBatchBarrierIfComplete(deps, escalated, now)
+    if (barrierStatus === 'pending' || barrierStatus === 'not_batch') {
+      await wakeDelegationSuperior(deps, escalated, 'escalated', reason)
+    }
     return escalated
   }
 

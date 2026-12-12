@@ -185,6 +185,19 @@
         "pipeline.toggle": "Toggle SOP Pipeline",
         "pipeline.delete": "Delete SOP Pipeline",
         "pipeline.gate_approval": "Approve SOP Pipeline Gate"
+      },
+      "dispatchDialog": {
+        "batchLabel": "Batch ID (optional)",
+        "batchPlaceholder": "e.g. q4-audit-batch",
+        "notifyPolicyLabel": "Batch Policy",
+        "batchIdRequired": "Enter a Batch ID when using Batch Barrier or Fail-Fast Cancel."
+      },
+      "delegation": {
+        "notifyPolicies": {
+          "each": "Immediate",
+          "batch_all": "Batch Barrier",
+          "fail_fast_cancel": "Fail-Fast Cancel"
+        }
       }
     },
     "modelRegistry": {
@@ -213,6 +226,10 @@
         "imBridgeTab": "IM Channels",
         "a2aTab": "Cross-Team A2A"
       }
+    },
+    "finops": {
+      "failoverNotice": "Quota limit hit on {{from}}; auto-switched to {{to}} ({{tier}}). Re-send your message to continue.",
+      "failoverRetryingNotice": "Quota limit hit on {{from}}; auto-switched to {{to}} ({{tier}}) and automatically retrying your message."
     }
   },
   "auto": {
@@ -2577,7 +2594,7 @@
       "bpNoA2aPeers": "No enabled A2A peers registered on this host yet. You can create the blueprint now and bind a peer after configuring Cross-Team A2A.",
       "pickFileFailed": "Could not resolve local file path.",
       "runInputsTitle": "Run \"{{name}}\" with Inputs",
-      "runInputsDesc": "Provide runtime values for {{input.*}} template variables (including local PDF, CSV/TSV, or source files for 0-token grounding).",
+      "runInputsDesc": "Provide runtime values for {{input.*}} template variables (including local PDF, DOCX, XLSX, CSV/TSV, or source files for 0-token grounding).",
       "inputKindFile": "File path",
       "inputKindText": "Multiline",
       "inputKindValue": "Value",
@@ -2610,7 +2627,12 @@
       "sinkPatchPreserved": "Chart series patch sink preserved ({{card}} · {{series}}).",
       "bpA2aReadOnlyTitle": "Cross-Team A2A Read-Only Skill",
       "bpA2aReadOnlySummary": "Stateless Direct HTTP brief with 0-token JSON structure gate and zero side effects — ready for 1-click A2A Agent Card exposure and Sandbox Eval.",
-      "bpA2aReadOnlyFlow": "Analyst (direct_http JSON) → 0-Token Structure Gate → A2A Ready"
+      "bpA2aReadOnlyFlow": "Analyst (direct_http JSON) → 0-Token Structure Gate → A2A Ready",
+      "catchUpLabel": "Wake Catch-Up:",
+      "catchUpOff": "Off (skip missed)",
+      "catchUp1h": "1h",
+      "catchUp3h": "3h",
+      "catchUp12h": "12h"
     },
     "a2a": {
       "loadFailed": "Failed to load Cross-Team A2A settings.",

@@ -1,7 +1,11 @@
-// Live Host MCP bridge registry & default launch-server loader for Pelago Direct sessions.
+// Live Host + Bot-private MCP bridge registry & default launch-server loader for Pelago Direct sessions.
+import { createHash } from 'node:crypto'
 import type { BotToolServer } from '../../shared/bot-tools'
 import type { Bot } from '../../shared/bot-types'
 import { mcpServerWorkspaceKeyOf } from '../../shared/mcp-servers/mcp-servers'
+import { ztcBotHostMcpEnabled } from '../../shared/ztc-bot-host-mcp-default'
+import { botHomeFolder } from '../bots/bot-home'
+import { botToolEntries, readBotToolsSnapshot, type BotToolsSnapshot } from '../bots/bot-tools-file'
 import { mcpHostListFolder } from '../mcp-servers/mcp-host-list-folder'
 import {
   mcpServerEntriesForLaunch,
@@ -67,6 +71,7 @@ export function buildDirectMcpTurnCatalog(
 export type PelagoDirectMcpLaunchSnapshot = {
   servers: BotToolServer[]
   serverIds?: ReadonlyMap<string, string | null>
+  serverSources?: ReadonlyMap<string, 'host' | 'bot'>
   sharedProcesses: ReadonlyMap<string, string>
   digests: Record<string, string>
   hostFolder: string
@@ -87,10 +92,22 @@ export function unregisterDirectMcpBridge(bridge: DirectMcpRegistrableBridge): v
   LIVE_BRIDGES.delete(bridge)
 }
 
-/** Immediately closes Host MCP handles across active Pelago Direct sessions bound to `botId`. */
+/** Immediately closes MCP handles across active Pelago Direct sessions bound to `botId`. */
 export async function invalidatePelagoDirectMcpForBot(botId: string): Promise<void> {
   const targets = [...LIVE_BRIDGES].filter((bridge) => bridge.boundBotId === botId)
   await Promise.allSettled(targets.map((bridge) => bridge.closeIdleOrRevokedHandles()))
+}
+
+function digestBotPrivateServer(server: BotToolServer, snapshot: BotToolsSnapshot): string {
+  return createHash('sha256')
+    .update('bot:')
+    .update(JSON.stringify(server))
+    .update(
+      'url' in server && server.credential
+        ? JSON.stringify(snapshot.credentials.get(server.credential) ?? null)
+        : ''
+    )
+    .digest('hex')
 }
 
 export async function defaultLoadDirectMcpLaunchServers(args: {
@@ -98,16 +115,68 @@ export async function defaultLoadDirectMcpLaunchServers(args: {
   worktreeId: string | null
 }): Promise<PelagoDirectMcpLaunchSnapshot> {
   const hostFolder = mcpHostListFolder()
-  const workspace = args.bot
-    ? ('any' as const)
-    : { key: args.worktreeId ? mcpServerWorkspaceKeyOf(args.worktreeId) : null }
-  const excludeIds = args.bot?.disabledHostMcpIds
-  const [res, entryRes] = await Promise.all([
-    mcpServersWithDigestsForLaunch('pelago-direct', workspace, hostFolder, undefined, excludeIds),
-    mcpServerEntriesForLaunch('pelago-direct', workspace, hostFolder, undefined, excludeIds)
-  ])
-  const serverIds = new Map<string, string | null>(
-    entryRes.entries.map((entry) => [entry.server.name, entry.id])
-  )
-  return { ...res, serverIds, hostFolder }
+  const servers: BotToolServer[] = []
+  const serverIds = new Map<string, string | null>()
+  const serverSources = new Map<string, 'host' | 'bot'>()
+  const sharedProcesses = new Map<string, string>()
+  const digests: Record<string, string> = {}
+  const takenNames = new Set<string>()
+
+  // 1. Bot-private MCP servers from `<botFolder>/.orca/bot-tools.json` (take precedence on name collision).
+  if (args.bot?.folder) {
+    const botSnapshot = await readBotToolsSnapshot(botHomeFolder(args.bot)).catch(() => null)
+    if (botSnapshot) {
+      for (const { server } of botToolEntries(botSnapshot)) {
+        if (takenNames.has(server.name)) {
+          continue
+        }
+        takenNames.add(server.name)
+        servers.push(server)
+        serverIds.set(server.name, null)
+        serverSources.set(server.name, 'bot')
+        digests[server.name] = digestBotPrivateServer(server, botSnapshot)
+      }
+    }
+  }
+
+  // 2. Host-shared MCP servers from Settings -> MCP Servers (only when allowed on the bot).
+  if (!args.bot || ztcBotHostMcpEnabled(args.bot.hostMcpServers)) {
+    const workspace = args.bot
+      ? ('any' as const)
+      : { key: args.worktreeId ? mcpServerWorkspaceKeyOf(args.worktreeId) : null }
+    const excludeIds = args.bot?.disabledHostMcpIds
+    const sharedHostSnapshot = readBotToolsSnapshot(hostFolder)
+    const readHostOnce = () => sharedHostSnapshot
+    const [res, entryRes] = await Promise.all([
+      mcpServersWithDigestsForLaunch(
+        'pelago-direct',
+        workspace,
+        hostFolder,
+        readHostOnce,
+        excludeIds
+      ),
+      mcpServerEntriesForLaunch('pelago-direct', workspace, hostFolder, readHostOnce, excludeIds)
+    ])
+    const hostIds = new Map<string, string | null>(
+      entryRes.entries.map((entry) => [entry.server.name, entry.id])
+    )
+    for (const server of res.servers) {
+      if (takenNames.has(server.name)) {
+        continue
+      }
+      takenNames.add(server.name)
+      servers.push(server)
+      serverIds.set(server.name, hostIds.get(server.name) ?? null)
+      serverSources.set(server.name, 'host')
+      if (Object.hasOwn(res.digests, server.name)) {
+        digests[server.name] = res.digests[server.name]!
+      }
+      const sharedId = res.sharedProcesses.get(server.name)
+      if (sharedId) {
+        sharedProcesses.set(server.name, sharedId)
+      }
+    }
+  }
+
+  return { servers, serverIds, serverSources, sharedProcesses, digests, hostFolder }
 }

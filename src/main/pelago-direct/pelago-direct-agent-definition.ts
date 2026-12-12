@@ -12,6 +12,7 @@ export const PELAGO_DIRECT_AGENT: DirectoryAccountAgentDefinition = {
     rewind: false,
     compact: false,
     compactInstructions: false,
+    mcpServers: true,
     threadGoal: false,
     contextUsage: false,
     imagePrompts: true,

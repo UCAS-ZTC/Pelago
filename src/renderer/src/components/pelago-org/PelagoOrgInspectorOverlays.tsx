@@ -109,6 +109,7 @@ export function PelagoOrgInspectorOverlays({
         onSaved={onChanged}
       />
       <PelagoDispatchDialog
+        key={dispatchBot?.id ?? 'closed'}
         bot={dispatchBot}
         target={target}
         onClose={onCloseDispatch}
