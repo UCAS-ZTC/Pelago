@@ -1,34 +1,68 @@
-// RPC methods for Pelago SOP Pipeline definitions (`pelago.pipelines.{list,get,upsert,toggle,delete}`).
+// RPC methods for Pelago SOP Pipeline reads and definition upsert (`pelago.pipelines.{list,get,upsert}`).
 import { randomUUID } from 'node:crypto'
-import {
-  collectPipelineBotTargets,
-  pipelineContainsImSink,
-  pipelineContainsSharedSink,
-  pipelineContainsShellGate,
-  validatePipelineAstStructure
-} from '../../../../shared/ztc-bots/pelago-pipeline-ast-checks'
+import { effectiveBotAuthority } from '../../../../shared/ztc-bots/pelago-org-authority'
+import { validatePipelineAstStructure } from '../../../../shared/ztc-bots/pelago-pipeline-ast-checks'
 import type { PelagoPipelineDefinition } from '../../../../shared/ztc-bots/pelago-pipeline-contract'
 import {
-  PelagoPipelineDeleteParams,
   PelagoPipelineGetParams,
   PelagoPipelineListParams,
-  PelagoPipelineToggleParams,
   PelagoPipelineUpsertParams
 } from '../../../../shared/ztc-bots/pelago-pipeline-rpc-params'
 import { authorizePelagoGovernance } from '../../../bots/pelago-org/pelago-governance-runtime-auth'
+import { PELAGO_MAX_SCHEDULED_PIPELINES } from '../../../bots/pelago-pipelines/pelago-pipeline-scheduler'
+import {
+  analyzePipelineSecurityScope,
+  isReferencedByScheduledPipeline
+} from '../../../bots/pelago-pipelines/pelago-pipeline-security-scope'
+import { readZtcSharedDefaults } from '../../../bots/ztc-shared/ztc-shared-defaults-and-skills'
 import { defineMethod, InvalidArgumentError } from '../core'
+import { resolveRunCallerProvenance } from './pelago-pipeline-caller-provenance'
 import { PELAGO_PIPELINE_RUN_METHODS } from './pelago-pipeline-run-methods'
+import {
+  assertDesktopOnlyForPrivilegedPipeline,
+  PELAGO_PIPELINE_SCHEDULE_METHODS
+} from './pelago-pipeline-schedule-methods'
 
-function assertDesktopOnlyForPrivilegedPipeline(
-  pairedDeviceId: string | undefined,
-  hasShell: boolean,
-  hasIm: boolean
-): void {
-  if (pairedDeviceId !== undefined && (hasShell || hasIm)) {
-    throw new InvalidArgumentError(
-      'Pipelines containing shell gates or IM notification sinks must be managed on the desktop host.'
-    )
+function redactPipelineForRestrictedBot(def: PelagoPipelineDefinition): PelagoPipelineDefinition {
+  return {
+    ...def,
+    defaultState: {},
+    ...(def.schedule ? { schedule: { ...def.schedule, input: undefined } } : {})
   }
+}
+
+function summarizeCapabilities(flags: {
+  hasShell: boolean
+  hasIm: boolean
+  hasSharedSink: boolean
+  hasSchedule: boolean
+  hasSubpipeline: boolean
+  hasRemote: boolean
+  maxTotalCostUsd: number | null
+}): string {
+  const tags: string[] = []
+  if (flags.hasShell) {
+    tags.push('shell gate')
+  }
+  if (flags.hasIm) {
+    tags.push('IM sink')
+  }
+  if (flags.hasSharedSink) {
+    tags.push('shared sink')
+  }
+  if (flags.hasSchedule) {
+    tags.push('schedule')
+  }
+  if (flags.hasSubpipeline) {
+    tags.push('subpipeline')
+  }
+  if (flags.hasRemote) {
+    tags.push('A2A remote')
+  }
+  if (flags.maxTotalCostUsd !== null) {
+    tags.push(`cap $${flags.maxTotalCostUsd}`)
+  }
+  return tags.length > 0 ? ` (${tags.join(', ')})` : ''
 }
 
 export const PELAGO_PIPELINE_METHODS = [
@@ -37,10 +71,22 @@ export const PELAGO_PIPELINE_METHODS = [
     permission: 'workspace',
     params: PelagoPipelineListParams,
     handler: async (params, context) => {
+      const caller = await resolveRunCallerProvenance(context, params)
       const pipelines = await context.runtime.pelagoPipelines.listDefinitions(
         params.enabledOnly === true
       )
-      return { pipelines }
+      if (caller.isOwner) {
+        return { pipelines }
+      }
+      const defaults = await readZtcSharedDefaults().catch(() => null)
+      const auth = caller.callerBot
+        ? effectiveBotAuthority(caller.callerBot, defaults?.governancePolicy ?? 'balanced')
+        : null
+      return {
+        pipelines: auth?.manageEventRules
+          ? pipelines
+          : pipelines.map(redactPipelineForRestrictedBot)
+      }
     }
   }),
 
@@ -49,8 +95,18 @@ export const PELAGO_PIPELINE_METHODS = [
     permission: 'workspace',
     params: PelagoPipelineGetParams,
     handler: async (params, context) => {
+      const caller = await resolveRunCallerProvenance(context, params)
       const pipeline = await context.runtime.pelagoPipelines.getDefinition(params.pipelineId)
-      return { pipeline }
+      if (!pipeline || caller.isOwner) {
+        return { pipeline }
+      }
+      const defaults = await readZtcSharedDefaults().catch(() => null)
+      const auth = caller.callerBot
+        ? effectiveBotAuthority(caller.callerBot, defaults?.governancePolicy ?? 'balanced')
+        : null
+      return {
+        pipeline: auth?.manageEventRules ? pipeline : redactPipelineForRestrictedBot(pipeline)
+      }
     }
   }),
 
@@ -59,28 +115,53 @@ export const PELAGO_PIPELINE_METHODS = [
     permission: 'workspace',
     params: PelagoPipelineUpsertParams,
     handler: async (params, context) => {
-      const astErr = validatePipelineAstStructure(params.rootNode, params.defaultState)
+      const pipelineId = params.pipelineId ?? `pipe_${randomUUID().replace(/-/g, '').slice(0, 8)}`
+      const astErr = validatePipelineAstStructure(params.rootNode, params.defaultState, pipelineId)
       if (astErr) {
         throw new InvalidArgumentError(astErr)
       }
-      const pipelineId = params.pipelineId ?? `pipe_${randomUUID().replace(/-/g, '').slice(0, 8)}`
-      const existing = await context.runtime.pelagoPipelines.getDefinition(pipelineId)
-      const hasShell =
-        pipelineContainsShellGate(params.rootNode) ||
-        (existing ? pipelineContainsShellGate(existing.rootNode) : false)
-      const hasIm =
-        pipelineContainsImSink(params.rootNode) ||
-        (existing ? pipelineContainsImSink(existing.rootNode) : false)
-      const hasSharedSink =
-        pipelineContainsSharedSink(params.rootNode) ||
-        (existing ? pipelineContainsSharedSink(existing.rootNode) : false)
-      assertDesktopOnlyForPrivilegedPipeline(context.pairedDeviceId, hasShell, hasIm)
+      const allDefs = await context.runtime.pelagoPipelines.listDefinitions(false)
+      const existing = allDefs.find((d) => d.pipelineId === pipelineId) ?? null
+      const nextScope = analyzePipelineSecurityScope(allDefs, params.rootNode, pipelineId)
+      const prevScope = existing
+        ? analyzePipelineSecurityScope(allDefs, existing.rootNode, pipelineId)
+        : null
+      const hasShell = nextScope.hasShell || Boolean(prevScope?.hasShell)
+      const hasIm = nextScope.hasIm || Boolean(prevScope?.hasIm)
+      const hasSharedSink = nextScope.hasSharedSink || Boolean(prevScope?.hasSharedSink)
+      const hasSubpipeline = nextScope.hasSubpipeline || Boolean(prevScope?.hasSubpipeline)
+      const hasRemote = nextScope.hasRemote || Boolean(prevScope?.hasRemote)
+      const hasUnresolvedSub =
+        nextScope.unresolvedChildIds.length > 0 || (prevScope?.unresolvedChildIds.length ?? 0) > 0
+      const nextSchedule =
+        params.schedule !== undefined ? params.schedule : (existing?.schedule ?? null)
+      const referencedByScheduled = existing
+        ? isReferencedByScheduledPipeline(allDefs, pipelineId)
+        : false
+      const exposedByA2a = existing
+        ? await context.runtime.pelagoA2a.isPipelineExposed(allDefs, pipelineId)
+        : false
+      const hasSchedule = Boolean(
+        nextSchedule || existing?.schedule || referencedByScheduled || exposedByA2a
+      )
+
+      assertDesktopOnlyForPrivilegedPipeline(context.pairedDeviceId, {
+        hasShell,
+        hasIm,
+        hasSchedule,
+        hasRemote
+      })
+      if (nextSchedule?.enabled === true && !existing?.schedule?.enabled) {
+        const enabledSchedCount = allDefs.filter((d) => d.schedule?.enabled === true).length
+        if (enabledSchedCount >= PELAGO_MAX_SCHEDULED_PIPELINES) {
+          throw new InvalidArgumentError(
+            `Maximum number of scheduled pipelines (${PELAGO_MAX_SCHEDULED_PIPELINES}) reached.`
+          )
+        }
+      }
 
       const targets = [
-        ...new Set([
-          ...collectPipelineBotTargets(params.rootNode),
-          ...(existing ? collectPipelineBotTargets(existing.rootNode) : [])
-        ])
+        ...new Set([...nextScope.botTargets, ...(prevScope ? prevScope.botTargets : [])])
       ]
       const nextOwnerBotId =
         params.ownerBotId !== undefined ? params.ownerBotId : (existing?.ownerBotId ?? null)
@@ -89,7 +170,12 @@ export const PELAGO_PIPELINE_METHODS = [
         pipelineContainsShell: hasShell,
         pipelineContainsImSink: hasIm,
         pipelineContainsSharedSink: hasSharedSink,
-        pipelineOwnerBotId: nextOwnerBotId ?? existing?.ownerBotId ?? null,
+        pipelineContainsSchedule: hasSchedule,
+        pipelineContainsSubpipeline: hasSubpipeline,
+        pipelineContainsRemoteAgent: hasRemote,
+        pipelineHasUnresolvedSubpipeline: hasUnresolvedSub,
+        pipelineOwnerBotId: nextOwnerBotId,
+        pipelineExistingOwnerBotId: existing ? existing.ownerBotId : undefined,
         pipelineBotTargets: targets
       })
 
@@ -106,6 +192,7 @@ export const PELAGO_PIPELINE_METHODS = [
         enabled: params.enabled ?? existing?.enabled ?? true,
         rootNode: params.rootNode,
         defaultState: params.defaultState ?? existing?.defaultState ?? {},
+        schedule: nextSchedule,
         maxTotalCostUsd:
           params.maxTotalCostUsd !== undefined
             ? params.maxTotalCostUsd
@@ -122,6 +209,15 @@ export const PELAGO_PIPELINE_METHODS = [
       }
 
       if (gate.verdict === 'propose') {
+        const caps = summarizeCapabilities({
+          hasShell,
+          hasIm,
+          hasSharedSink,
+          hasSchedule,
+          hasSubpipeline,
+          hasRemote,
+          maxTotalCostUsd: definition.maxTotalCostUsd
+        })
         const proposal = await context.runtime.pelagoOrg.createProposal({
           actorBotId: gate.actorBot.id,
           actorBotName: gate.actorBot.name,
@@ -129,14 +225,15 @@ export const PELAGO_PIPELINE_METHODS = [
           delegationId: gate.delegationId,
           action: 'pipeline.upsert',
           targetId: pipelineId,
-          summary: `${existing ? 'Update' : 'Create'} SOP pipeline "${definition.name}"${hasShell ? ' (contains shell gate)' : ''}`,
+          summary: `${existing ? 'Update' : 'Create'} SOP pipeline "${definition.name}"${caps}`,
           reason: params.reason ?? null,
-          payloadJson: JSON.stringify({ definition })
+          payloadJson: JSON.stringify({ definition, expectedVersion: existing?.version ?? 0 })
         })
         return { pipeline: null, proposed: true, proposal }
       }
 
       const saved = await context.runtime.pelagoPipelines.store().upsertDefinition(definition)
+      await context.runtime.pelagoPipelines.syncSchedule()
       await context.runtime.pelagoOrg.recordAudit({
         actorKind: gate.actorKind,
         actorBotId: gate.actorBot?.id ?? null,
@@ -155,117 +252,6 @@ export const PELAGO_PIPELINE_METHODS = [
     }
   }),
 
-  defineMethod({
-    name: 'pelago.pipelines.toggle',
-    permission: 'workspace',
-    params: PelagoPipelineToggleParams,
-    handler: async (params, context) => {
-      const existing = await context.runtime.pelagoPipelines.getDefinition(params.pipelineId)
-      if (!existing) {
-        throw new InvalidArgumentError(`Pipeline not found: ${params.pipelineId}`)
-      }
-      const hasShell = pipelineContainsShellGate(existing.rootNode)
-      const hasIm = pipelineContainsImSink(existing.rootNode)
-      assertDesktopOnlyForPrivilegedPipeline(context.pairedDeviceId, hasShell, hasIm)
-      const gate = await authorizePelagoGovernance(context, params, {
-        action: 'pipeline.toggle',
-        pipelineContainsShell: hasShell,
-        pipelineContainsImSink: hasIm,
-        pipelineContainsSharedSink: pipelineContainsSharedSink(existing.rootNode),
-        pipelineOwnerBotId: existing.ownerBotId,
-        pipelineBotTargets: collectPipelineBotTargets(existing.rootNode)
-      })
-      if (gate.verdict === 'propose') {
-        const proposal = await context.runtime.pelagoOrg.createProposal({
-          actorBotId: gate.actorBot.id,
-          actorBotName: gate.actorBot.name,
-          authorizedByBotId: gate.authorizedByBotId,
-          delegationId: gate.delegationId,
-          action: 'pipeline.toggle',
-          targetId: existing.pipelineId,
-          summary: `${params.enabled ? 'Enable' : 'Disable'} SOP pipeline "${existing.name}"`,
-          reason: params.reason ?? null,
-          payloadJson: JSON.stringify({ pipelineId: existing.pipelineId, enabled: params.enabled })
-        })
-        return { pipeline: existing, proposed: true, proposal }
-      }
-      const updated = await context.runtime.pelagoPipelines
-        .store()
-        .toggleDefinition(params.pipelineId, params.enabled)
-      await context.runtime.pelagoOrg.recordAudit({
-        actorKind: gate.actorKind,
-        actorBotId: gate.actorBot?.id ?? null,
-        actorBotName: gate.actorBot?.name ?? null,
-        authorizedByBotId: gate.authorizedByBotId,
-        delegationId: gate.delegationId,
-        action: 'pipeline.toggle',
-        targetId: existing.pipelineId,
-        summary: `${params.enabled ? 'Enabled' : 'Disabled'} SOP pipeline "${existing.name}"`,
-        reason: params.reason ?? null,
-        beforeJson: JSON.stringify({ pipeline: existing }),
-        afterJson: JSON.stringify({ pipeline: updated })
-      })
-      context.runtime.notifyBotsChanged({ kinds: ['pipelines'] })
-      return { pipeline: updated, proposed: false }
-    }
-  }),
-
-  defineMethod({
-    name: 'pelago.pipelines.delete',
-    permission: 'workspace',
-    params: PelagoPipelineDeleteParams,
-    handler: async (params, context) => {
-      const existing = await context.runtime.pelagoPipelines.getDefinition(params.pipelineId)
-      if (!existing) {
-        return { removed: false, proposed: false }
-      }
-      const hasShell = pipelineContainsShellGate(existing.rootNode)
-      const hasIm = pipelineContainsImSink(existing.rootNode)
-      assertDesktopOnlyForPrivilegedPipeline(context.pairedDeviceId, hasShell, hasIm)
-      const gate = await authorizePelagoGovernance(context, params, {
-        action: 'pipeline.delete',
-        pipelineContainsShell: hasShell,
-        pipelineContainsImSink: hasIm,
-        pipelineContainsSharedSink: pipelineContainsSharedSink(existing.rootNode),
-        pipelineOwnerBotId: existing.ownerBotId,
-        pipelineBotTargets: collectPipelineBotTargets(existing.rootNode)
-      })
-      if (gate.verdict === 'propose') {
-        const proposal = await context.runtime.pelagoOrg.createProposal({
-          actorBotId: gate.actorBot.id,
-          actorBotName: gate.actorBot.name,
-          authorizedByBotId: gate.authorizedByBotId,
-          delegationId: gate.delegationId,
-          action: 'pipeline.delete',
-          targetId: existing.pipelineId,
-          summary: `Delete SOP pipeline "${existing.name}"`,
-          reason: params.reason ?? null,
-          payloadJson: JSON.stringify({ pipelineId: existing.pipelineId })
-        })
-        return { removed: false, proposed: true, proposal }
-      }
-      const removed = await context.runtime.pelagoPipelines
-        .store()
-        .deleteDefinition(params.pipelineId)
-      if (removed) {
-        await context.runtime.pelagoOrg.recordAudit({
-          actorKind: gate.actorKind,
-          actorBotId: gate.actorBot?.id ?? null,
-          actorBotName: gate.actorBot?.name ?? null,
-          authorizedByBotId: gate.authorizedByBotId,
-          delegationId: gate.delegationId,
-          action: 'pipeline.delete',
-          targetId: existing.pipelineId,
-          summary: `Deleted SOP pipeline "${existing.name}"`,
-          reason: params.reason ?? null,
-          beforeJson: JSON.stringify({ pipeline: existing }),
-          afterJson: JSON.stringify({ removed: true })
-        })
-        context.runtime.notifyBotsChanged({ kinds: ['pipelines'] })
-      }
-      return { removed, proposed: false }
-    }
-  }),
-
+  ...PELAGO_PIPELINE_SCHEDULE_METHODS,
   ...PELAGO_PIPELINE_RUN_METHODS
 ] as const

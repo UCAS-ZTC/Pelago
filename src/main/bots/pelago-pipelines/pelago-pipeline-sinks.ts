@@ -93,9 +93,12 @@ export async function applyPipelineStepSinks(
     stepArtifactIds: readonly string[]
     stepVerification: PelagoVerificationSummary | null
     dryRunSinks: boolean
+    actsForOwner?: boolean
+    initiatedByBotId?: string | null
   }
 ): Promise<string[]> {
   const { sinks, evalRoot, dryRunSinks } = input
+  const actsForOwner = input.actsForOwner !== false
   if (sinks.length === 0) {
     return []
   }
@@ -113,6 +116,9 @@ export async function applyPipelineStepSinks(
         : sink.ownerBotId
           ? resolveRequiredBotId(sink.ownerBotId, deps.resolveBotId, `upsert_card:${sink.cardId}`)
           : ZTC_CARD_SHARED_OWNER_ID
+      if (!actsForOwner && (ownerBotId === ZTC_CARD_SHARED_OWNER_ID || !input.initiatedByBotId)) {
+        throw new Error('Only owner-authorized pipeline runs can write to Live Cards.')
+      }
       const evidence = buildEvidenceRef(
         input.stepArtifactIds,
         input.stepVerification,
@@ -156,6 +162,9 @@ export async function applyPipelineStepSinks(
         : sink.ownerBotId
           ? resolveRequiredBotId(sink.ownerBotId, deps.resolveBotId, `patch_card:${sink.cardId}`)
           : ZTC_CARD_SHARED_OWNER_ID
+      if (!actsForOwner && (ownerBotId === ZTC_CARD_SHARED_OWNER_ID || !input.initiatedByBotId)) {
+        throw new Error('Only owner-authorized pipeline runs can patch Live Cards.')
+      }
       const evidence = buildEvidenceRef(
         input.stepArtifactIds,
         input.stepVerification,

@@ -1,87 +1,18 @@
 // Unified governance authorization gate for Pelago Bot self-configuration and hierarchical authority.
-import type { Bot } from '../../../shared/bot-types'
 import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
-import type { PelagoDepartmentRecord } from '../../../shared/ztc-bots/pelago-department-schema'
-import type { PelagoGovernanceAction } from '../../../shared/ztc-bots/pelago-governance-contract'
 import { effectiveBotAuthority } from '../../../shared/ztc-bots/pelago-org-authority'
-import type {
-  PelagoDelegationGrantScope,
-  PelagoGovernancePolicy,
-  PelagoOrgRole
-} from '../../../shared/ztc-bots/pelago-org-schema'
+import type { PelagoDelegationGrantScope } from '../../../shared/ztc-bots/pelago-org-schema'
 import { isOrgAncestor, listSubtreeBotIds } from '../../../shared/ztc-bots/pelago-org-tree'
-import type { ZtcEventRoute } from '../../../shared/ztc-events/ztc-event-types'
 
+import { evaluatePipelineGovernanceAccess } from './pelago-governance-pipeline-scope'
 import { routesContainShellCommand, routesStayWithinBotIds } from './pelago-governance-route-scope'
-export type PelagoGovernanceRequest = {
-  action: PelagoGovernanceAction
-  /** Target bot ID for subordinate/org mutations, or rule/shared target identifier. */
-  targetBotId?: string | null
-  /** Target department ID for department metadata or memory mutations. */
-  targetDepartmentId?: string | null
-  /** Event routes inspected for shell `run_command` or cross-subtree targets. */
-  eventRoutes?: readonly ZtcEventRoute[]
-  /** Existing routes on a rule being mutated via upsert, preventing subordinate overwrites of privileged routes. */
-  existingEventRoutes?: readonly ZtcEventRoute[]
-  /** True when the request tries to modify `governancePolicy` or elevate high-risk authority. */
-  touchesPrivilegePolicy?: boolean
-  /** True when `bot.org.assign` alters a bot's department assignment. */
-  touchesDepartment?: boolean
-  /** True when `bot.org.assign` changes the role of a bot currently holding `lead` or department head. */
-  targetIsLeadOrDeptHead?: boolean
-  /** Bot ID that would be auto-promoted to `lead` via `department.upsert` head appointment. */
-  promotesHeadBotId?: string | null
-  /** True when `department.upsert` / `department.assign` alters bot org memberships. */
-  mutatesDepartmentMembers?: boolean
-  /** Proposed role / manager on `bot.org.assign` so Team Leads stay strictly within their subtree. */
-  proposedRole?: PelagoOrgRole
-  proposedManagerBotId?: string | null
-  /** True when `bot.configure` changes a bot's permanent default `agent` or `launch` model. */
-  touchesDefaultModel?: boolean
-  touchesSoul?: boolean
-  touchesPaused?: boolean
-  touchesSharedInheritance?: boolean
-  /** True when an event action (e.g. `events.replay`) requires global `manageEventRules` authority. */
-  requireGlobalEventRules?: boolean
-  /** True when a pipeline definition or referenced pipeline contains a `shell` gate. */
-  pipelineContainsShell?: boolean
-  /** True when a pipeline definition contains a `notify_im` sink. */
-  pipelineContainsImSink?: boolean
-  /** True when a pipeline definition writes to shared cards or company/department memory. */
-  pipelineContainsSharedSink?: boolean
-  /** Pipeline ownerBotId when scoping Lead governance. */
-  pipelineOwnerBotId?: string | null
-  /** Distinct bot targets referenced by a pipeline AST for scoped Lead authorization. */
-  pipelineBotTargets?: readonly string[]
-}
+import type {
+  PelagoGovernanceDecision,
+  PelagoGovernanceEvalInput,
+  PelagoGovernanceRequest
+} from './pelago-governance-types'
 
-export type PelagoGovernanceDecision =
-  | {
-      verdict: 'allow'
-      actorKind: 'owner'
-      actorBot: null
-      authorizedByBotId: null
-      delegationId: null
-    }
-  | {
-      verdict: 'allow' | 'propose'
-      actorKind: 'bot'
-      actorBot: Bot
-      authorizedByBotId: string | null
-      delegationId: string | null
-    }
-  | { verdict: 'deny'; message: string }
-
-export type PelagoGovernanceEvalInput = {
-  isOwnerCaller: boolean
-  callerBot: Bot | null
-  turnActsForOwner: boolean
-  bots: readonly Bot[]
-  departments?: readonly PelagoDepartmentRecord[]
-  policy: PelagoGovernancePolicy
-  activeDelegation: PelagoDelegationRecord | null
-  request: PelagoGovernanceRequest
-}
+export type { PelagoGovernanceDecision, PelagoGovernanceEvalInput, PelagoGovernanceRequest }
 
 export { routesContainShellCommand } from './pelago-governance-route-scope'
 
@@ -320,40 +251,22 @@ export function evaluatePelagoGovernanceAccess(
       : { verdict: 'propose', ...authMeta, authorizedByBotId: null, delegationId: null }
   }
 
-  // SOP Pipeline definitions (Mode A requires owner approval for any shell-gate pipeline)
-  if (action === 'pipeline.upsert' || action === 'pipeline.toggle' || action === 'pipeline.delete') {
-    const hasShell = Boolean(input.request.pipelineContainsShell)
-    const hasImOrShared =
-      Boolean(input.request.pipelineContainsImSink) ||
-      Boolean(input.request.pipelineContainsSharedSink)
-    if (auth.manageEventRules) {
-      return hasShell && auth.requiresOwnerApprovalForShellRules
-        ? { verdict: 'propose', ...authMeta, authorizedByBotId: null, delegationId: null }
-        : direct()
-    }
-    if (auth.manageScopedEventRules && !hasShell && !hasImOrShared) {
-      const subtree = new Set([bot.id, ...listSubtreeBotIds(input.bots, bot.id, input.departments)])
-      const byName = new Map(input.bots.map((b) => [b.name.trim().toLowerCase(), b.id]))
-      const ownerOk =
-        !input.request.pipelineOwnerBotId || subtree.has(input.request.pipelineOwnerBotId)
-      const targets = input.request.pipelineBotTargets ?? []
-      const withinTree =
-        ownerOk &&
-        targets.every((t) => {
-          const lower = t.trim().toLowerCase()
-          if (lower === '$manager' || lower === '$dept_head') {
-            return true
-          }
-          const resolved = subtree.has(t) ? t : byName.get(lower)
-          return Boolean(resolved && subtree.has(resolved))
-        })
-      if (withinTree) {
-        return direct()
-      }
-    }
-    return deny(
-      `${bot.name} is not authorized to modify this SOP pipeline. Escalate to Chief of Staff or Owner.`
-    )
+  // SOP Pipeline definitions (Mode A requires owner approval for shell/remote/schedule pipelines)
+  if (
+    action === 'pipeline.upsert' ||
+    action === 'pipeline.toggle' ||
+    action === 'pipeline.delete'
+  ) {
+    return evaluatePipelineGovernanceAccess({
+      bot,
+      auth,
+      bots: input.bots,
+      departments: input.departments,
+      request: input.request,
+      authMeta,
+      direct,
+      deny
+    })
   }
   return deny(`Unsupported governance action: ${action}`)
 }

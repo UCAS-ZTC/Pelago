@@ -28,7 +28,9 @@ export const PELAGO_PIPELINE_RESOLVED_MODES = [
   'delegation',
   'direct_http',
   'headless',
-  'gate'
+  'gate',
+  'subpipeline',
+  'a2a_remote'
 ] as const
 export type PelagoPipelineResolvedExecutionMode = (typeof PELAGO_PIPELINE_RESOLVED_MODES)[number]
 
@@ -41,6 +43,7 @@ export const PELAGO_PIPELINE_TRIGGER_KINDS = [
   'event',
   'schedule',
   'im',
+  'a2a',
   'subpipeline',
   'eval_replay'
 ] as const
@@ -60,6 +63,8 @@ export const PELAGO_PIPELINE_TRAJECTORY_KINDS = [
   'step_dispatched',
   'step_completed',
   'gate_evaluated',
+  'branch_evaluated',
+  'subpipeline_invoked',
   'loop_rework',
   'artifact_attached',
   'sink_applied',
@@ -203,6 +208,41 @@ export type PelagoPipelineLoopNode = {
   injectFeedback?: boolean
 }
 
+export type PelagoPipelineBranchNode = {
+  id: string
+  kind: 'branch'
+  title: string
+  when: ZtcEventCondition
+  thenSteps: PelagoPipelineNode[]
+  elseSteps?: PelagoPipelineNode[]
+}
+
+export type PelagoPipelineSubpipelineNode = {
+  id: string
+  kind: 'subpipeline'
+  title: string
+  pipelineId: string
+  inputTemplate?: Record<string, unknown>
+  outputKey?: string
+  inheritWorktree?: boolean
+  timeoutMs?: number
+}
+
+export type PelagoPipelineRemoteAgentStepNode = {
+  id: string
+  kind: 'remote_agent_step'
+  title: string
+  peerId: string
+  skillId?: string
+  promptTemplate: string
+  inputTemplate?: Record<string, unknown>
+  /** Optional workspace file path template for local 0-token deterministic grounding of remote claims. */
+  verifyAgainstSourcePathTemplate?: string
+  outputKey?: string
+  sinks?: PelagoPipelineStepSink[]
+  timeoutMs?: number
+}
+
 export type PelagoPipelineSequenceNode = {
   id: string
   kind: 'sequence'
@@ -212,10 +252,22 @@ export type PelagoPipelineSequenceNode = {
 
 export type PelagoPipelineNode =
   | PelagoPipelineAgentStepNode
+  | PelagoPipelineRemoteAgentStepNode
   | PelagoPipelineGateStepNode
   | PelagoPipelineParallelNode
   | PelagoPipelineLoopNode
+  | PelagoPipelineBranchNode
+  | PelagoPipelineSubpipelineNode
   | PelagoPipelineSequenceNode
+
+export type PelagoPipelineSchedule = {
+  enabled: boolean
+  cron: string
+  timezone?: string | null
+  input?: Record<string, unknown>
+  worktreeId?: string | null
+  skipIfRunning?: boolean
+}
 
 export type PelagoPipelineDefinition = {
   pipelineId: string
@@ -225,6 +277,7 @@ export type PelagoPipelineDefinition = {
   enabled: boolean
   rootNode: PelagoPipelineSequenceNode
   defaultState: Record<string, unknown>
+  schedule?: PelagoPipelineSchedule | null
   maxTotalCostUsd: number | null
   maxDurationMs: number | null
   maxConcurrentRuns: number

@@ -20,6 +20,7 @@ export async function executePipelineRunLifecycle(args: {
   def: PelagoPipelineDefinition
   skipShellGates: boolean
   alreadyClaimed?: boolean
+  executeSubpipeline?: PipelineNodeExecutorDeps['executeSubpipeline']
 }): Promise<PelagoPipelineRun> {
   const { deps, activeControllers, initialRun, def, skipShellGates } = args
   const now = () => (deps.now ? deps.now() : Date.now())
@@ -122,7 +123,9 @@ export async function executePipelineRunLifecycle(args: {
 
     const nodeDeps: PipelineNodeExecutorDeps = {
       executeAgentStep: deps.executeAgentStep,
+      executeRemoteAgentStep: deps.executeRemoteAgentStep,
       evaluateGate: deps.evaluateGate,
+      executeSubpipeline: args.executeSubpipeline,
       applySinks: deps.applySinks,
       saveStep: async (step) => {
         await store.saveStepExecution(step)

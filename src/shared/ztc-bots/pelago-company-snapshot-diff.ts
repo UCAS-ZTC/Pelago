@@ -1,6 +1,9 @@
 // Pure dry-run diff preview comparing a validated `.pelago.json` snapshot against live host state.
 import { parseBotMemoryFacts } from '../bot-memory-lines'
-import { pipelineContainsShellGate } from './pelago-pipeline-ast-checks'
+import {
+  pipelineContainsRemoteAgent,
+  pipelineContainsShellGate
+} from './pelago-pipeline-ast-checks'
 import type {
   PelagoCompanySnapshot,
   PelagoSnapshotEventRule,
@@ -22,6 +25,12 @@ export type PelagoSnapshotDiffSummary = {
   pipelinesToUpdate: number
   pipelinesToSkip: number
   shellGatePipelineCount: number
+  remoteAgentPipelineCount: number
+  scheduledPipelineCount: number
+  a2aPeersToAdd: number
+  a2aPeersToUpdate: number
+  a2aPeersToSkip: number
+  a2aPeersPrivateNetworkCount: number
   willUpdateSoul: boolean
   willUpdateMemory: boolean
   memoryFactsToAdd: number
@@ -81,6 +90,7 @@ export function computePelagoSnapshotDiff(
     liveRouteGroupIds?: ReadonlySet<string>
     pipelineIds?: ReadonlySet<string>
     pipelineNamesLower?: ReadonlySet<string>
+    liveA2aPeerIds?: ReadonlySet<string>
   },
   mode: PelagoSnapshotImportMode,
   includeShellRules = false
@@ -125,10 +135,18 @@ export function computePelagoSnapshotDiff(
   }
 
   let shellGatePipelineCount = 0
+  let remoteAgentPipelineCount = 0
+  let scheduledPipelineCount = 0
   let pipelinesToAdd = 0
   let pipelinesToUpdate = 0
   let pipelinesToSkip = 0
   for (const pipe of incoming.pipelines ?? []) {
+    if (pipelineContainsRemoteAgent(pipe.rootNode)) {
+      remoteAgentPipelineCount += 1
+    }
+    if (pipe.schedule) {
+      scheduledPipelineCount += 1
+    }
     const hasShell = pipelineContainsShellGate(pipe.rootNode)
     if (hasShell) {
       shellGatePipelineCount += 1
@@ -146,6 +164,24 @@ export function computePelagoSnapshotDiff(
       pipelinesToUpdate += 1
     } else {
       pipelinesToSkip += 1
+    }
+  }
+  let a2aPeersToAdd = 0
+  let a2aPeersToUpdate = 0
+  let a2aPeersToSkip = 0
+  let a2aPeersPrivateNetworkCount = 0
+  for (const peer of incoming.a2aPeers ?? []) {
+    const exists = live.liveA2aPeerIds?.has(peer.peerId) ?? false
+    const willApply = !exists || mode === 'replace'
+    if (!exists) {
+      a2aPeersToAdd += 1
+    } else if (mode === 'replace') {
+      a2aPeersToUpdate += 1
+    } else {
+      a2aPeersToSkip += 1
+    }
+    if (willApply && peer.allowPrivateNetwork === true) {
+      a2aPeersPrivateNetworkCount += 1
     }
   }
 
@@ -250,6 +286,12 @@ export function computePelagoSnapshotDiff(
     pipelinesToUpdate,
     pipelinesToSkip,
     shellGatePipelineCount,
+    remoteAgentPipelineCount,
+    scheduledPipelineCount,
+    a2aPeersToAdd,
+    a2aPeersToUpdate,
+    a2aPeersToSkip,
+    a2aPeersPrivateNetworkCount,
     willUpdateSoul:
       typeof incoming.sharedSoul === 'string' &&
       incoming.sharedSoul.trim().length > 0 &&

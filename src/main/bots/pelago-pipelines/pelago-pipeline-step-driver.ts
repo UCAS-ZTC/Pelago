@@ -26,6 +26,7 @@ import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { startBotSession } from '../bot-chat-session'
 import { requireStructuredHost } from '../bot-structured-host'
 import { isBotBudgetHardLocked } from '../pelago-model-routing/pelago-model-budget'
+import { getHostModelLedgerStore } from '../pelago-model-routing/pelago-model-ledger-store'
 import { loadEffectiveModelPolicyForBot } from '../pelago-model-routing/pelago-model-router-runtime'
 import { tryExecuteDirectHttpPipelineStep } from './pelago-pipeline-direct-step'
 import { tryExecuteGroundedExtractStep } from './pelago-pipeline-extract-step'
@@ -169,11 +170,11 @@ export async function executePipelineAgentStep(args: {
     ? policy.effective.maxTier
     : clampTier(policy.effective.externalMaxTier, policy.effective.maxTier)
   const override = resolveModelOverrideForStep(run.modelOverrides, node.id, bot.id)
-  const requestedTier: PelagoRoutableTier | undefined = override?.tier ?? node.tier
+  const requestedTier: PelagoRoutableTier | undefined = override ? override.tier : node.tier
   const effectiveTier: PelagoRoutableTier | undefined = requestedTier
     ? clampTier(requestedTier, policyCeiling)
     : undefined
-  const effectiveModelSpec = override?.modelSpec ?? node.modelSpec
+  const effectiveModelSpec = override ? override.modelSpec : node.modelSpec
   const vaultSecrets = await collectActiveModelFabricVaultSecrets().catch(() => [])
   const timeoutMs = node.timeoutMs ?? PELAGO_PIPELINE_DEFAULT_STEP_TIMEOUT_MS
   const prompt = renderSafePromptFromContext(node.promptTemplate, evalRoot)
@@ -222,8 +223,14 @@ export async function executePipelineAgentStep(args: {
       `Dry-run eval sandbox cannot launch tool-capable session for step "${node.title}". Use direct_http or verified_artifact mode for replayable steps.`
     )
   }
+  if (!run.actsForOwner) {
+    throw new Error(
+      `External pipeline run cannot launch tool-capable bot session for step "${node.title}". Configure direct_http mode for external/A2A pipelines.`
+    )
+  }
 
   // Tool-capable background bot session: strictly preserves `actsForOwner` provenance.
+  const stepStartedAtMs = Date.now()
   const actsFor = run.actsForOwner
     ? { actsFor: [...OWNER_ACTS_FOR] }
     : { actsFor: [{ kind: 'unknown' as const }] }
@@ -242,10 +249,19 @@ export async function executePipelineAgentStep(args: {
       .then((host) => stopChat(host, { sessionId }))
       .catch(() => undefined)
   }
+  if (signal.aborted) {
+    onAbort()
+    throw new Error(
+      signal.reason instanceof Error ? signal.reason.message : 'Pipeline step aborted.'
+    )
+  }
   signal.addEventListener('abort', onAbort, { once: true })
   try {
     const settled = await args.waitForSessionTurn(bot.id, sessionId, timeoutMs, signal)
     if (!settled.ok) {
+      if (settled.error && /timed out/i.test(settled.error)) {
+        onAbort()
+      }
       throw new Error(settled.error || `Bot "${bot.name}" step failed.`)
     }
     const cleanText = scrubDirectToolText(settled.text, vaultSecrets)
@@ -262,6 +278,15 @@ export async function executePipelineAgentStep(args: {
     const sessionArtifacts = await runtime.pelagoArtifacts
       .list({ sessionId, limit: 20 })
       .catch(() => [])
+    let sessionCostUsd = 0
+    try {
+      sessionCostUsd = getHostModelLedgerStore().readSessionSpendUsd(
+        sessionId,
+        Math.max(0, stepStartedAtMs - 1_000)
+      )
+    } catch {
+      sessionCostUsd = 0
+    }
     return {
       executionMode: node.executionMode === 'headless' ? 'headless' : 'delegation',
       botId: bot.id,
@@ -271,7 +296,7 @@ export async function executePipelineAgentStep(args: {
       output,
       artifactIds: sessionArtifacts.map((a) => a.artifactId),
       verification: aggregateVerificationSummaries(sessionArtifacts.map((a) => a.verification)),
-      costUsd: 0
+      costUsd: sessionCostUsd
     }
   } finally {
     signal.removeEventListener('abort', onAbort)

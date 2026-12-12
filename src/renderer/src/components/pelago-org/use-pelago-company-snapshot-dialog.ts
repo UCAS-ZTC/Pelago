@@ -186,7 +186,10 @@ export function usePelagoCompanySnapshotDialog({
         }
         setImportMode(nextMode)
         setIncludeShellRules(nextShell)
-        if (nextMode !== importMode || diff.modelFabricPrivateNetworkCount === 0) {
+        if (
+          nextMode !== importMode ||
+          diff.modelFabricPrivateNetworkCount + diff.a2aPeersPrivateNetworkCount === 0
+        ) {
           setIncludePrivateNetwork(false)
         }
         setPendingImport({ fileName, snapshot, secretFindings, diff })

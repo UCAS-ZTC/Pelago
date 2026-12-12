@@ -9,6 +9,7 @@ CREATE TABLE IF NOT EXISTS pipeline_definitions (
   enabled INTEGER NOT NULL DEFAULT 1,
   root_node_json TEXT NOT NULL,
   default_state_json TEXT NOT NULL DEFAULT '{}',
+  schedule_json TEXT,
   max_total_cost_usd REAL,
   max_duration_ms INTEGER,
   max_concurrent_runs INTEGER NOT NULL DEFAULT 2,

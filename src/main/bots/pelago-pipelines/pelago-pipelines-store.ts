@@ -5,6 +5,7 @@ import type {
   PelagoPipelineDefinition,
   PelagoPipelineEvalReport,
   PelagoPipelineRun,
+  PelagoPipelineSchedule,
   PelagoPipelineStepExecution,
   PelagoPipelineTrajectoryEvent
 } from '../../../shared/ztc-bots/pelago-pipeline-contract'
@@ -61,6 +62,11 @@ export class PelagoPipelinesStore {
     db.pragma('journal_mode = WAL')
     db.pragma('busy_timeout = 5000')
     db.exec(PELAGO_PIPELINES_SCHEMA)
+    try {
+      db.exec('ALTER TABLE pipeline_definitions ADD COLUMN schedule_json TEXT')
+    } catch {
+      // Column already exists on fresh or migrated databases.
+    }
     hardenSqliteDatabaseFiles(path)
     return new PelagoPipelinesStore(db)
   }
@@ -122,6 +128,19 @@ export class PelagoPipelinesStore {
     const res = this.db
       .prepare('UPDATE pipeline_definitions SET enabled = ?, updated_at = ? WHERE pipeline_id = ?')
       .run(enabled ? 1 : 0, now, pipelineId)
+    return Number(res.changes) > 0 ? this.getDefinition(pipelineId) : null
+  }
+
+  setDefinitionSchedule(
+    pipelineId: string,
+    schedule: PelagoPipelineSchedule | null,
+    now = Date.now()
+  ): PelagoPipelineDefinition | null {
+    const res = this.db
+      .prepare(
+        'UPDATE pipeline_definitions SET schedule_json = ?, updated_at = ? WHERE pipeline_id = ?'
+      )
+      .run(schedule ? JSON.stringify(schedule) : null, now, pipelineId)
     return Number(res.changes) > 0 ? this.getDefinition(pipelineId) : null
   }
 

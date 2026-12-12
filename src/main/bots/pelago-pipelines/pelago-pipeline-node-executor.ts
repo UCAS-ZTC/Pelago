@@ -4,69 +4,31 @@ import {
   PELAGO_MAX_STEPS_PER_RUN,
   PELAGO_PIPELINE_MAX_STATE_BYTES,
   type PelagoPipelineAgentStepNode,
-  type PelagoPipelineGateResult,
-  type PelagoPipelineGateStepNode,
   type PelagoPipelineNode,
-  type PelagoPipelineRun,
-  type PelagoPipelineStepExecution,
-  type PelagoPipelineTrajectoryKind
+  type PelagoPipelineStepExecution
 } from '../../../shared/ztc-bots/pelago-pipeline-contract'
-import type { PelagoVerificationSummary } from '../../../shared/ztc-bots/pelago-verified-artifact-contract'
 import { hasForbiddenJsonKey } from '../../../shared/ztc-events/ztc-json-path-evaluator'
+import { executeBranchNode } from './pelago-pipeline-branch-node'
 import { executeLoopNode, executeParallelNode } from './pelago-pipeline-control-nodes'
 import { executeGateStepNode } from './pelago-pipeline-gate-node'
+import { executeRemoteAgentStepNode } from './pelago-pipeline-remote-step'
+import { executeSubpipelineNode } from './pelago-pipeline-subpipeline-node'
 import {
   PipelineLoopBounceSignal,
   PipelinePauseSignal,
   buildPipelineEvalRoot,
-  type PipelineNodeRuntimeState
+  type PipelineNodeExecutorDeps,
+  type PipelineNodeRuntimeState,
+  type SubpipelineExecOutcome
 } from './pelago-pipeline-signals'
-import type { StepDriverOutcome } from './pelago-pipeline-step-driver'
 
 export {
   PipelineLoopBounceSignal,
   PipelinePauseSignal,
   buildPipelineEvalRoot,
-  type PipelineNodeRuntimeState
-}
-
-export type PipelineNodeExecutorDeps = {
-  executeAgentStep: (
-    ctx: PipelineNodeRuntimeState,
-    node: PelagoPipelineAgentStepNode,
-    stepExecId: string,
-    evalRoot: Record<string, unknown>
-  ) => Promise<StepDriverOutcome>
-  evaluateGate: (
-    ctx: PipelineNodeRuntimeState,
-    node: PelagoPipelineGateStepNode,
-    evalRoot: Record<string, unknown>
-  ) => Promise<PelagoPipelineGateResult>
-  applySinks: (
-    ctx: PipelineNodeRuntimeState,
-    node: PelagoPipelineAgentStepNode,
-    evalRoot: Record<string, unknown>,
-    stepArtifactIds: readonly string[],
-    stepVerification: PelagoVerificationSummary | null
-  ) => Promise<string[]>
-  saveStep: (step: PelagoPipelineStepExecution) => Promise<void>
-  persistRunProgress: (run: PelagoPipelineRun) => Promise<void>
-  appendTrajectory: (input: {
-    runId: string
-    stepExecId?: string | null
-    nodeId?: string | null
-    iteration?: number | null
-    kind: PelagoPipelineTrajectoryKind
-    summary: string
-    data?: Record<string, unknown> | null
-  }) => Promise<void>
-  emitStepEvent: (
-    type: string,
-    run: PelagoPipelineRun,
-    data: Record<string, unknown>
-  ) => Promise<void>
-  isPauseRequested: (runId: string) => Promise<boolean>
-  now?: () => number
+  type PipelineNodeExecutorDeps,
+  type PipelineNodeRuntimeState,
+  type SubpipelineExecOutcome
 }
 
 function assertStateBudget(state: Record<string, unknown>): void {
@@ -110,6 +72,16 @@ export async function executePipelineNode(
   if (!inLoop && ctx.run.cursor.completedNodeIds.includes(node.id)) {
     return
   }
+  if (inLoop && ctx.loopContext) {
+    const loopMap = ctx.run.cursor.completedLoopChildIds
+    const doneInLoop =
+      loopMap && Object.hasOwn(loopMap, ctx.loopContext.loopNodeId)
+        ? (loopMap[ctx.loopContext.loopNodeId] ?? [])
+        : []
+    if (doneInLoop.includes(node.id)) {
+      return
+    }
+  }
 
   if (node.kind === 'sequence') {
     for (const step of node.steps) {
@@ -136,11 +108,23 @@ export async function executePipelineNode(
     return
   }
   if (node.kind === 'loop') {
-    await executeLoopNode(deps, ctx, node, now, executePipelineNode)
+    await executeLoopNode(deps, ctx, node, inLoop, now, executePipelineNode)
+    return
+  }
+  if (node.kind === 'branch') {
+    await executeBranchNode(deps, ctx, node, inLoop, now, executePipelineNode)
+    return
+  }
+  if (node.kind === 'subpipeline') {
+    await executeSubpipelineNode(deps, ctx, node, inLoop, now)
     return
   }
   if (node.kind === 'gate_step') {
     await executeGateStepNode(deps, ctx, node, inLoop, now)
+    return
+  }
+  if (node.kind === 'remote_agent_step') {
+    await executeRemoteAgentStepNode(deps, ctx, node, inLoop, now)
     return
   }
   await executeAgentStepNode(deps, ctx, node, inLoop, now)

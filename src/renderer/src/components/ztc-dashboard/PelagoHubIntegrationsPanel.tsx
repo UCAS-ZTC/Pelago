@@ -1,11 +1,12 @@
-// Unified inline Hub tab consolidating host-scoped MCP Servers, External Services, and IM Channels.
-import { Blocks, BookOpen, ChevronLeft, ListChecks, MessageSquare, Plug } from 'lucide-react'
+// Unified inline Hub tab consolidating host-scoped MCP Servers, External Services, IM Channels, and Cross-Team A2A.
+import { Blocks, BookOpen, ChevronLeft, Globe, ListChecks, MessageSquare, Plug } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store/index'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import type { RuntimeClientTarget } from '../../../../shared/remote-runtime/host-catalog/runtime-client-target'
+import { PelagoA2aPanel } from '../pelago-a2a/PelagoA2aPanel'
 import { PelagoImBridgePanel } from '../pelago-im-bridge/PelagoImBridgePanel'
 import { IntegrationsPane } from '../settings/integrations/IntegrationsPane'
 import type { McpServerSubPage } from '../settings/mcp-servers/mcp-server-sub-page'
@@ -40,7 +41,7 @@ export function PelagoHubIntegrationsPanel({
     <Tabs
       value={subTab}
       onValueChange={(value) => {
-        if (value === 'mcp' || value === 'providers' || value === 'im-bridge') {
+        if (value === 'mcp' || value === 'providers' || value === 'im-bridge' || value === 'a2a') {
           if (value !== 'mcp') {
             onMcpSubPage(null)
           }
@@ -67,6 +68,10 @@ export function PelagoHubIntegrationsPanel({
           <TabsTrigger value="im-bridge" data-pelago-tab-im-bridge="">
             <MessageSquare className="size-3.5" aria-hidden />
             <span>{t('ztc.hub.integrations.imBridgeTab', 'IM Channels')}</span>
+          </TabsTrigger>
+          <TabsTrigger value="a2a" data-pelago-tab-a2a="">
+            <Globe className="size-3.5" aria-hidden />
+            <span>{t('ztc.hub.integrations.a2aTab', 'Cross-Team A2A')}</span>
           </TabsTrigger>
         </TabsList>
 
@@ -135,6 +140,10 @@ export function PelagoHubIntegrationsPanel({
 
       <TabsContent value="im-bridge">
         <PelagoImBridgePanel hostId={hostId} target={target} offline={offline} />
+      </TabsContent>
+
+      <TabsContent value="a2a">
+        <PelagoA2aPanel hostId={hostId} target={target} offline={offline} />
       </TabsContent>
     </Tabs>
   )

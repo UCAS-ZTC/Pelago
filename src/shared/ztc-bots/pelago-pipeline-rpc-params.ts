@@ -9,6 +9,7 @@ import {
 } from './pelago-pipeline-contract'
 import {
   PelagoPipelineModelOverrideSchema,
+  PelagoPipelineScheduleSchema,
   PelagoPipelineSequenceNodeSchema,
   isSafeBoundedRecord
 } from './pelago-pipeline-node-schema'
@@ -41,6 +42,7 @@ export const PelagoPipelineUpsertParams = lazyZodSchema(() =>
       .record(z.string(), z.unknown())
       .refine(isSafeBoundedRecord(MAX_INPUT_JSON_CHARS), 'defaultState invalid or too large')
       .optional(),
+    schedule: PelagoPipelineScheduleSchema.nullable().optional(),
     maxTotalCostUsd: z.number().min(0.001).max(500).nullable().optional(),
     maxDurationMs: z
       .number()
@@ -160,6 +162,22 @@ export const PelagoPipelineEvalListParams = lazyZodSchema(() =>
   z.strictObject({
     pipelineId: z.string().regex(PELAGO_PIPELINE_ID_PATTERN).optional(),
     limit: z.number().int().min(1).max(50).optional(),
+    ...pelagoBotCallerFields()
+  })
+)
+
+export const PelagoPipelineScheduleSetParams = lazyZodSchema(() =>
+  z.strictObject({
+    pipelineId: z.string().regex(PELAGO_PIPELINE_ID_PATTERN),
+    schedule: PelagoPipelineScheduleSchema.nullable(),
+    ...pelagoBotCallerFields()
+  })
+)
+
+export const PelagoPipelineEvalApplyParams = lazyZodSchema(() =>
+  z.strictObject({
+    evalId: z.string().regex(PELAGO_PIPELINE_RUN_ID_PATTERN),
+    stepIds: z.array(z.string().trim().min(1).max(64)).min(1).max(40).optional(),
     ...pelagoBotCallerFields()
   })
 )

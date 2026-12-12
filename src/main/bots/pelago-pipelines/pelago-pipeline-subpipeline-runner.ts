@@ -1,0 +1,156 @@
+// Child subpipeline orchestration with transitive privilege guards, cost cap propagation, and abort cascading.
+import {
+  PELAGO_PIPELINE_DEFAULT_TIMEOUT_MS,
+  type PelagoPipelineRun,
+  type PelagoPipelineSubpipelineNode
+} from '../../../shared/ztc-bots/pelago-pipeline-contract'
+import type { PelagoPipelineEngineDeps, StartPipelineRunInput } from './pelago-pipeline-engine'
+import { analyzePipelineSecurityScope } from './pelago-pipeline-security-scope'
+import type { PipelineNodeRuntimeState, SubpipelineExecOutcome } from './pelago-pipeline-signals'
+
+export type SubpipelineRunnerHost = {
+  deps: PelagoPipelineEngineDeps
+  startRun: (input: StartPipelineRunInput) => Promise<PelagoPipelineRun>
+  waitForRun: (runId: string) => Promise<PelagoPipelineRun | null>
+  cancelRun: (runId: string, reason?: string) => Promise<PelagoPipelineRun | null>
+}
+
+export async function executeSubpipelineChildRun(
+  host: SubpipelineRunnerHost,
+  ctx: PipelineNodeRuntimeState,
+  node: PelagoPipelineSubpipelineNode,
+  renderedInput: Record<string, unknown>,
+  existingChildRunId: string | null,
+  onChildStarted?: (childRunId: string) => Promise<void>
+): Promise<SubpipelineExecOutcome> {
+  if (ctx.signal.aborted) {
+    throw new Error(
+      ctx.signal.reason instanceof Error
+        ? ctx.signal.reason.message
+        : 'Parent pipeline run aborted.'
+    )
+  }
+
+  const store = host.deps.store()
+  const allDefs = await store.listDefinitions(false)
+  const childDef = allDefs.find((d) => d.pipelineId === node.pipelineId) ?? null
+  if (!childDef) {
+    throw new Error(`Subpipeline not found: ${node.pipelineId}`)
+  }
+
+  const scope = analyzePipelineSecurityScope(allDefs, childDef.rootNode, childDef.pipelineId)
+  const isPrivilegedChild =
+    scope.hasShell ||
+    scope.hasIm ||
+    scope.hasSharedSink ||
+    scope.hasRemote ||
+    scope.unresolvedChildIds.length > 0
+
+  if (!ctx.run.actsForOwner && isPrivilegedChild) {
+    throw new Error(
+      `External pipeline run cannot invoke privileged subpipeline "${childDef.name}".`
+    )
+  }
+
+  // Prevent unprivileged bots (running on an owner turn) from smuggling shell/IM/remote pipelines via a wrapper.
+  if (
+    ctx.run.triggerKind === 'bot' &&
+    ctx.run.initiatedByBotId &&
+    (scope.hasShell || scope.hasIm || scope.hasRemote || scope.unresolvedChildIds.length > 0) &&
+    host.deps.canBotInvokePrivilegedPipeline
+  ) {
+    const allowed = await host.deps.canBotInvokePrivilegedPipeline(ctx.run.initiatedByBotId)
+    if (!allowed) {
+      throw new Error(
+        `Bot caller is not authorized to invoke privileged subpipeline "${childDef.name}".`
+      )
+    }
+  }
+
+  let childRun: PelagoPipelineRun | null = null
+  if (existingChildRunId) {
+    childRun = await store.getRun(existingChildRunId)
+  }
+  if (!childRun) {
+    const inheritedOverrides = ctx.run.modelOverrides.filter(
+      (o) => o.targetKind === 'all' || o.targetKind === 'bot'
+    )
+    const ancestors = [
+      ...new Set([...(ctx.run.cursor.ancestorPipelineIds ?? []), ctx.definition.pipelineId])
+    ]
+    const parentMax = ctx.definition.maxTotalCostUsd
+    const parentRemainingCostUsd =
+      parentMax !== null
+        ? Math.max(0.001, Number((parentMax - ctx.run.totalCostUsd).toFixed(6)))
+        : null
+
+    childRun = await host.startRun({
+      pipelineId: node.pipelineId,
+      input: renderedInput,
+      worktreeId: node.inheritWorktree === false ? null : ctx.run.worktreeId,
+      triggerKind: ctx.run.triggerKind === 'eval_replay' ? 'eval_replay' : 'subpipeline',
+      provenance: ctx.run.provenance,
+      actsForOwner: ctx.run.actsForOwner,
+      initiatedByBotId: ctx.run.initiatedByBotId,
+      correlationId: ctx.run.correlationId,
+      parentRunId: ctx.run.runId,
+      pipelineDepth: ctx.run.pipelineDepth + 1,
+      ancestorPipelineIds: ancestors,
+      dryRunSinks: ctx.run.dryRunSinks,
+      skipShellGates: ctx.skipShellGates,
+      modelOverrides: inheritedOverrides,
+      maxTotalCostUsdOverride: parentRemainingCostUsd
+    })
+    await onChildStarted?.(childRun.runId)
+  }
+
+  const childRunId = childRun.runId
+  const timeoutMs = node.timeoutMs ?? PELAGO_PIPELINE_DEFAULT_TIMEOUT_MS
+  let timeoutHandle: ReturnType<typeof setTimeout> | null = null
+  const cancelChild = (reason: string) => {
+    void host.cancelRun(childRunId, reason).catch(() => undefined)
+  }
+  const onParentAbort = () => {
+    const msg =
+      ctx.signal.reason instanceof Error
+        ? ctx.signal.reason.message
+        : 'Parent pipeline run aborted.'
+    cancelChild(msg)
+  }
+  if (ctx.signal.aborted) {
+    onParentAbort()
+  } else {
+    ctx.signal.addEventListener('abort', onParentAbort, { once: true })
+  }
+
+  let settled: PelagoPipelineRun | null = childRun
+  try {
+    if (childRun.status === 'submitted' || childRun.status === 'working') {
+      const waitPromise = host.waitForRun(childRunId)
+      const timeoutPromise = new Promise<never>((_, reject) => {
+        timeoutHandle = setTimeout(() => {
+          cancelChild(`Subpipeline "${node.title}" exceeded timeout (${timeoutMs}ms).`)
+          reject(new Error(`Subpipeline "${node.title}" exceeded timeout (${timeoutMs}ms).`))
+        }, timeoutMs)
+      })
+      settled = await Promise.race([waitPromise, timeoutPromise])
+    }
+  } finally {
+    if (timeoutHandle !== null) {
+      clearTimeout(timeoutHandle)
+    }
+    ctx.signal.removeEventListener('abort', onParentAbort)
+  }
+
+  const finalRun = settled ?? (await store.getRun(childRunId)) ?? childRun
+  return {
+    childRunId: finalRun.runId,
+    status: finalRun.status,
+    output: finalRun.output ?? finalRun.state ?? {},
+    artifactIds: [...finalRun.artifactIds],
+    verification: finalRun.cursor.lastAgentVerification ?? null,
+    costUsd: finalRun.totalCostUsd,
+    errorMessage: finalRun.errorMessage,
+    pausedReason: finalRun.pausedReason
+  }
+}

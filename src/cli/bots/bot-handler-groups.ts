@@ -127,7 +127,9 @@ export const BOT_HANDLER_GROUPS: HandlerGroup[] = [
       'bot pipeline pause',
       'bot pipeline resume',
       'bot pipeline cancel',
-      'bot pipeline compare'
+      'bot pipeline compare',
+      'bot pipeline schedule',
+      'bot pipeline eval-apply'
     ],
     load: async () => (await import('./pelago-pipelines.js')).PELAGO_PIPELINE_HANDLERS
   },

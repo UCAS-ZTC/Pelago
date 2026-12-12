@@ -142,6 +142,7 @@ export function formatImHelpText(): string {
     '- `/to <bot>` — Switch default target employee (e.g. `/to $chief`)',
     '- `/stop [bot]` — Cancel the active turn on a target employee',
     '- `/model [bot] [spec]` — Inspect or switch employee model (e.g. `claude`, `pelago-direct`, `deepseek/deepseek-chat`)',
+    '- `/pipeline [list|run|status|pause|resume|cancel]` — Zero-token SOP pipeline remote control',
     '- `@<bot> <message>` — Send one message directly to an employee without changing `/to`',
     '- `/help` — Show this command reference'
   ].join('\n')

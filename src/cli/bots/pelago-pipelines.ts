@@ -2,7 +2,6 @@
 import { readFile } from 'node:fs/promises'
 import type {
   PelagoPipelineDefinition,
-  PelagoPipelineEvalReport,
   PelagoPipelineRun,
   PelagoPipelineStepExecution,
   PelagoPipelineTrajectoryEvent
@@ -14,6 +13,7 @@ import { printResult } from '../output/command-result-output'
 import { RuntimeClientError } from '../runtime/connection/types'
 import { callBots } from './bot'
 import { pelagoCliBotCaller } from './pelago-governance'
+import { PELAGO_PIPELINE_V018_HANDLERS } from './pelago-pipelines-v018'
 
 async function readJsonFromPathOrStdin(
   filePath: string,
@@ -60,7 +60,10 @@ export const PELAGO_PIPELINE_HANDLERS: Record<string, CommandHandler> = {
       pipelines.length === 0
         ? 'No SOP pipelines configured.'
         : pipelines
-            .map((p) => `${p.pipelineId} [${p.enabled ? 'on' : 'off'}] v${p.version} — ${p.name}`)
+            .map(
+              (p) =>
+                `${p.pipelineId} [${p.enabled ? 'on' : 'off'}] v${p.version}${p.schedule?.enabled ? ` [cron:${p.schedule.cron}]` : ''} — ${p.name}`
+            )
             .join('\n')
     )
   },
@@ -132,7 +135,15 @@ export const PELAGO_PIPELINE_HANDLERS: Record<string, CommandHandler> = {
     if (inputFile) {
       input = await readJsonFromPathOrStdin(inputFile, 'input')
     } else if (inputRaw) {
-      const parsed: unknown = JSON.parse(inputRaw)
+      let parsed: unknown
+      try {
+        parsed = JSON.parse(inputRaw)
+      } catch (err) {
+        throw new RuntimeClientError(
+          'invalid_argument',
+          `Invalid --input JSON: ${err instanceof Error ? err.message : String(err)}`
+        )
+      }
       if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
         throw new RuntimeClientError('invalid_argument', '--input must be a JSON object.')
       }
@@ -174,14 +185,24 @@ export const PELAGO_PIPELINE_HANDLERS: Record<string, CommandHandler> = {
     const pipelineId = getOptionalStringFlag(flags, 'pipeline')?.trim()
     const status = getOptionalStringFlag(flags, 'status')?.trim()
     const limitRaw = getOptionalStringFlag(flags, 'limit')?.trim()
-    const limit = limitRaw ? Number(limitRaw) : undefined
+    let limit: number | undefined
+    if (limitRaw !== undefined && limitRaw !== '') {
+      const parsedLimit = Number(limitRaw)
+      if (!Number.isInteger(parsedLimit) || parsedLimit < 1 || parsedLimit > 200) {
+        throw new RuntimeClientError(
+          'invalid_argument',
+          '--limit must be an integer between 1 and 200.'
+        )
+      }
+      limit = parsedLimit
+    }
     const res = await callBots<{ runs: PelagoPipelineRun[] }>(
       client,
       'pelago.pipelines.runs.list',
       {
         ...(pipelineId ? { pipelineId } : {}),
         ...(status ? { status } : {}),
-        ...(limit && Number.isInteger(limit) ? { limit } : {}),
+        ...(limit !== undefined ? { limit } : {}),
         ...pelagoCliBotCaller()
       }
     )
@@ -261,45 +282,5 @@ export const PELAGO_PIPELINE_HANDLERS: Record<string, CommandHandler> = {
     )
     printResult(res, json, ({ run }) => (run ? formatRunLine(run) : `Run not found: ${runId}`))
   },
-
-  'bot pipeline compare': async ({ flags, client, json }) => {
-    const pipelineId = getOptionalStringFlag(flags, 'pipeline-id')?.trim()
-    const runsRaw = getOptionalStringFlag(flags, 'runs')?.trim()
-    const tier = getOptionalStringFlag(flags, 'tier')?.trim()
-    const modelSpec = getOptionalStringFlag(flags, 'model')?.trim()
-    const stepId = getOptionalStringFlag(flags, 'step')?.trim()
-    if (!pipelineId || !runsRaw || (!tier && !modelSpec)) {
-      throw new RuntimeClientError(
-        'invalid_argument',
-        'Required: <pipeline-id> --runs <id1,id2> (--tier <tier> | --model <provider@model>).'
-      )
-    }
-    const baselineRunIds = runsRaw
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean)
-    const res = await callBots<{ report: PelagoPipelineEvalReport }>(
-      client,
-      'pelago.pipelines.eval.compare',
-      {
-        pipelineId,
-        baselineRunIds,
-        overrides: [
-          {
-            targetKind: stepId ? 'step' : 'all',
-            ...(stepId ? { targetId: stepId } : {}),
-            ...(tier ? { tier } : {}),
-            ...(modelSpec ? { modelSpec } : {})
-          }
-        ],
-        ...pelagoCliBotCaller()
-      }
-    )
-    printResult(
-      res,
-      json,
-      ({ report }) =>
-        `Started eval ${report.evalId} (${report.cases.length} baseline run(s) queued in dry-run sandbox)`
-    )
-  }
+  ...PELAGO_PIPELINE_V018_HANDLERS
 }

@@ -1,0 +1,118 @@
+// Main Cross-Team A2A panel hosted inside Automations -> Integrations -> Cross-Team A2A (zero topbar bloat).
+import { RefreshCw, ShieldCheck, WifiOff } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { LoadingSpinner } from '@/components/ui/LoadingSpinner'
+import { useTranslate } from '@/i18n/use-translate'
+import { cn } from '@/lib/class-names'
+import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
+import type { RuntimeClientTarget } from '../../../../shared/remote-runtime/host-catalog/runtime-client-target'
+import { usePelagoPipelinesData } from '../pelago-pipelines/pelago-pipelines-client'
+import { PelagoA2aPeersCard } from './PelagoA2aPeersCard'
+import { PelagoA2aServerCard } from './PelagoA2aServerCard'
+import { usePelagoA2aSnapshot } from './pelago-a2a-client'
+
+export function PelagoA2aPanel({
+  hostId,
+  target,
+  offline = false
+}: {
+  hostId: ExecutionHostId
+  target: RuntimeClientTarget
+  offline?: boolean
+}): React.JSX.Element {
+  const t = useTranslate()
+  const { snapshot, loading, unsupported, error, refresh } = usePelagoA2aSnapshot({
+    hostId,
+    target,
+    enabled: !offline
+  })
+  const { pipelines } = usePelagoPipelinesData({ hostId, target, enabled: !offline })
+
+  if (unsupported) {
+    return (
+      <div className="rounded-xl border bg-card p-6 text-center text-xs text-muted-foreground">
+        {t(
+          'pelago.a2a.legacyHostUnsupported',
+          'This remote host is running an older version without Cross-Team A2A support.'
+        )}
+      </div>
+    )
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-xs text-muted-foreground">
+          {t(
+            'pelago.a2a.panelDesc',
+            'Interoperate with other Pelago instances and standard A2A v0.2.5 agents. Remote outputs can be verified locally at 0 tokens before trusting.'
+          )}
+        </p>
+        <Button
+          size="xs"
+          variant="ghost"
+          disabled={offline || loading}
+          onClick={() => void refresh()}
+        >
+          <RefreshCw
+            className={cn('size-3', loading && 'animate-spin motion-reduce:animate-none')}
+            aria-hidden
+          />
+          {t('pelago.pipelines.refresh', 'Refresh')}
+        </Button>
+      </div>
+
+      <div className="flex items-center gap-2 rounded-lg border border-[var(--status-success-border)] bg-[var(--status-success-background)] px-3 py-2 text-2xs text-foreground">
+        <ShieldCheck className="size-3.5 shrink-0 text-[var(--status-success)]" aria-hidden />
+        <span>
+          {t(
+            'pelago.a2a.zeroTrustBanner',
+            'Zero-Idle & Zero-Trust: Server is off by default (0 open ports). All tokens live in your OS keyring, and outbound peers are DNS-pinned against SSRF.'
+          )}
+        </span>
+      </div>
+
+      {offline ? (
+        <div className="flex items-center gap-2 rounded-lg border bg-muted/30 px-3 py-2 text-2xs text-muted-foreground">
+          <WifiOff className="size-3.5 shrink-0" aria-hidden />
+          <span>
+            {t(
+              'pelago.a2a.offlineBanner',
+              'Host is offline. Reconnect to configure Cross-Team A2A.'
+            )}
+          </span>
+        </div>
+      ) : null}
+
+      {error ? (
+        <div className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+          {error}
+        </div>
+      ) : null}
+
+      {loading && !snapshot ? (
+        <div className="flex justify-center py-8">
+          <LoadingSpinner />
+        </div>
+      ) : snapshot ? (
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+          <PelagoA2aServerCard
+            key={hostId}
+            snapshot={snapshot}
+            pipelines={pipelines}
+            target={target}
+            offline={offline}
+            onChanged={() => void refresh()}
+          />
+          <PelagoA2aPeersCard
+            key={hostId}
+            peers={snapshot.peers}
+            target={target}
+            offline={offline}
+            onChanged={() => void refresh()}
+          />
+        </div>
+      ) : null}
+    </div>
+  )
+}

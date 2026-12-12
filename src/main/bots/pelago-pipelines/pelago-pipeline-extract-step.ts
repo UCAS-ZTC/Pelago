@@ -46,6 +46,11 @@ export async function tryExecuteGroundedExtractStep(args: {
   const filePath = cfg.filePathTemplate
     ? renderSafeJsonTemplate(cfg.filePathTemplate, evalRoot).trim() || undefined
     : undefined
+  if (filePath && !run.actsForOwner) {
+    throw new Error(
+      `External pipeline runs cannot extract local files for step "${node.title}". Use inline textTemplate instead.`
+    )
+  }
   const text = cfg.textTemplate
     ? renderSafeJsonTemplate(cfg.textTemplate, evalRoot).trim() || undefined
     : undefined

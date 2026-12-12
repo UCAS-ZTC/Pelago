@@ -8,8 +8,8 @@ import {
   type PelagoPipelineRun,
   type PelagoPipelineTriggerKind
 } from '../../../shared/ztc-bots/pelago-pipeline-contract'
-import { hasForbiddenJsonKey } from '../../../shared/ztc-events/ztc-json-path-evaluator'
-import type { PipelineNodeExecutorDeps } from './pelago-pipeline-node-executor'
+import type { PipelineNodeExecutorDeps } from './pelago-pipeline-signals'
+import { buildInitialPipelineRun } from './pelago-pipeline-run-builder'
 import {
   cancelPipelineRun,
   decidePipelineGate,
@@ -23,6 +23,7 @@ import {
   PipelineSessionWaiterRegistry,
   type PipelineSessionSettlement
 } from './pelago-pipeline-session-waiters'
+import { executeSubpipelineChildRun } from './pelago-pipeline-subpipeline-runner'
 import type { PelagoPipelinesRemote } from './pelago-pipelines-ops'
 
 export type StartPipelineRunInput = {
@@ -40,11 +41,14 @@ export type StartPipelineRunInput = {
   dryRunSinks?: boolean
   skipShellGates?: boolean
   modelOverrides?: PelagoPipelineModelOverride[]
+  maxTotalCostUsdOverride?: number | null
+  a2aCallerTokenId?: string | null
 }
 
 export type PelagoPipelineEngineDeps = {
   store: () => PelagoPipelinesRemote
   executeAgentStep: PipelineNodeExecutorDeps['executeAgentStep']
+  executeRemoteAgentStep?: PipelineNodeExecutorDeps['executeRemoteAgentStep']
   evaluateGate: PipelineNodeExecutorDeps['evaluateGate']
   applySinks: PipelineNodeExecutorDeps['applySinks']
   emitEvent: (input: {
@@ -56,6 +60,7 @@ export type PelagoPipelineEngineDeps = {
     payload: Record<string, unknown>
     result: Record<string, unknown>
   }) => Promise<unknown>
+  canBotInvokePrivilegedPipeline?: (botId: string) => Promise<boolean>
   createApprovalProposal?: (input: {
     run: PelagoPipelineRun
     title: string
@@ -116,7 +121,28 @@ export class PelagoPipelineEngine {
       initialRun: run,
       def,
       skipShellGates,
-      alreadyClaimed
+      alreadyClaimed,
+      executeSubpipeline: (
+        ctx,
+        node,
+        _stepExecId,
+        renderedInput,
+        existingChildRunId,
+        onChildStarted
+      ) =>
+        executeSubpipelineChildRun(
+          {
+            deps: this.deps,
+            startRun: (i) => this.startRun(i),
+            waitForRun: (id) => this.waitForRun(id),
+            cancelRun: (id, r) => this.cancelRun(id, r)
+          },
+          ctx,
+          node,
+          renderedInput,
+          existingChildRunId,
+          onChildStarted
+        )
     })
     this.activeRunPromises.set(run.runId, promise)
     void promise
@@ -202,46 +228,7 @@ export class PelagoPipelineEngine {
           `Host reached global concurrent pipeline limit (${PELAGO_PIPELINE_MAX_CONCURRENT_RUNS}).`
         )
       }
-      const runInput = input.input ?? {}
-      if (hasForbiddenJsonKey(runInput)) {
-        throw new Error('Pipeline input contains forbidden keys.')
-      }
-
-      const run: PelagoPipelineRun = {
-        runId: `prun_${randomUUID().replace(/-/g, '').slice(0, 16)}`,
-        pipelineId: def.pipelineId,
-        pipelineVersion: def.version,
-        pipelineName: def.name,
-        status: 'submitted',
-        pausedReason: null,
-        pauseRequested: false,
-        triggerKind: input.triggerKind,
-        provenance: input.provenance,
-        actsForOwner: input.provenance === 'owner' && input.actsForOwner,
-        initiatedByBotId: input.initiatedByBotId ?? null,
-        correlationId: input.correlationId ?? `corr_${randomUUID().slice(0, 12)}`,
-        parentRunId: input.parentRunId ?? null,
-        pipelineDepth: depth,
-        dryRunSinks: input.dryRunSinks === true,
-        modelOverrides: input.modelOverrides ?? [],
-        worktreeId: input.worktreeId ?? null,
-        input: runInput,
-        state: structuredClone(def.defaultState),
-        cursor: {
-          completedNodeIds: [],
-          loopIterations: {},
-          ancestorPipelineIds: [...(input.ancestorPipelineIds ?? [])],
-          totalStepExecutions: 0
-        },
-        artifactIds: [],
-        output: null,
-        errorMessage: null,
-        totalCostUsd: 0,
-        startedAt: null,
-        updatedAt: now,
-        settledAt: null,
-        createdAt: now
-      }
+      const { run, effectiveDef } = buildInitialPipelineRun({ def, input, depth, now })
       await store.createRun(run)
       this.lastRunByPipeline.set(def.pipelineId, now)
       await store.appendTrajectory({
@@ -256,7 +243,7 @@ export class PelagoPipelineEngine {
         createdAt: now
       })
       this.deps.notifyChanged()
-      this.trackExecution(run, def, input.skipShellGates === true)
+      this.trackExecution(run, effectiveDef, input.skipShellGates === true)
       return run
     })
   }
@@ -264,19 +251,16 @@ export class PelagoPipelineEngine {
   waitForRun(runId: string): Promise<PelagoPipelineRun | null> {
     return this.activeRunPromises.get(runId) ?? this.deps.store().getRun(runId)
   }
-
   pauseRun(runId: string, interrupt = false): Promise<PelagoPipelineRun | null> {
     return this.withKeyLock(`pipe:${runId}`, () =>
       pausePipelineRun(this.controlContext(), runId, interrupt)
     )
   }
-
   resumeRun(runId: string, note?: string): Promise<PelagoPipelineRun | null> {
     return this.withKeyLock(`pipe:${runId}`, () =>
       resumePipelineRun(this.controlContext(), runId, note)
     )
   }
-
   decideGate(
     runId: string,
     decision: 'approved' | 'rejected',
@@ -286,17 +270,14 @@ export class PelagoPipelineEngine {
       decidePipelineGate(this.controlContext(), runId, decision, note)
     )
   }
-
   cancelRun(runId: string, reason?: string): Promise<PelagoPipelineRun | null> {
     return this.withKeyLock(`pipe:${runId}`, () =>
       cancelPipelineRun(this.controlContext(), runId, reason)
     )
   }
-
   recoverInterruptedRuns(): Promise<number> {
     return recoverInterruptedPipelineRuns(this.controlContext())
   }
-
   dispose(): void {
     for (const ctrl of this.activeControllers.values()) {
       ctrl.abort(new Error('Host shutting down'))

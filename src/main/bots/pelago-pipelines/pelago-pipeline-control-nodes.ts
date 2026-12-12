@@ -1,23 +1,21 @@
-// Parallel fan-out/join and bounded Maker-Checker Loop AST executors for PelagoPipelineEngine.
+// Parallel fan-out/join AST executor for PelagoPipelineEngine (re-exports executeLoopNode).
 import {
   PELAGO_PIPELINE_MAX_STATE_BYTES,
-  type PelagoPipelineLoopNode,
   type PelagoPipelineNode,
   type PelagoPipelineParallelNode
 } from '../../../shared/ztc-bots/pelago-pipeline-contract'
 import type { PelagoVerificationSummary } from '../../../shared/ztc-bots/pelago-verified-artifact-contract'
-import {
-  evaluateJsonCondition,
-  hasForbiddenJsonKey
-} from '../../../shared/ztc-events/ztc-json-path-evaluator'
+import { hasForbiddenJsonKey } from '../../../shared/ztc-events/ztc-json-path-evaluator'
+import { markPipelineNodeCompleted } from './pelago-pipeline-branch-node'
 import { aggregateVerificationSummaries } from './pelago-pipeline-gates'
 import {
   PipelineLoopBounceSignal,
   PipelinePauseSignal,
-  buildPipelineEvalRoot,
   type PipelineNodeExecutorDeps,
   type PipelineNodeRuntimeState
-} from './pelago-pipeline-node-executor'
+} from './pelago-pipeline-signals'
+
+export { executeLoopNode } from './pelago-pipeline-loop-node'
 
 export type RunChildNodeFn = (
   deps: PipelineNodeExecutorDeps,
@@ -26,18 +24,33 @@ export type RunChildNodeFn = (
   inLoop: boolean
 ) => Promise<void>
 
-function markLoopChildDone(ctx: PipelineNodeRuntimeState, nodeId: string): void {
-  if (!ctx.loopContext) {
-    return
-  }
-  const loopId = ctx.loopContext.loopNodeId
-  const list = ctx.run.cursor.completedLoopChildIds?.[loopId] ?? []
-  if (!list.includes(nodeId)) {
-    ctx.run.cursor.completedLoopChildIds = {
-      ...ctx.run.cursor.completedLoopChildIds,
-      [loopId]: [...list, nodeId]
+function mergeBranchStateDelta(
+  ctx: PipelineNodeRuntimeState,
+  baselineKeys: ReadonlySet<string>,
+  baselineState: Record<string, unknown>,
+  branchState: Record<string, unknown>
+): void {
+  const nextState: Record<string, unknown> = { ...ctx.run.state }
+  let changed = false
+  for (const [k, v] of Object.entries(branchState)) {
+    if (k === '__proto__' || k === 'constructor' || k === 'prototype') {
+      continue
+    }
+    if (!baselineKeys.has(k) || JSON.stringify(v) !== JSON.stringify(baselineState[k])) {
+      nextState[k] = v
+      changed = true
     }
   }
+  if (!changed) {
+    return
+  }
+  if (
+    hasForbiddenJsonKey(nextState) ||
+    Buffer.byteLength(JSON.stringify(nextState), 'utf8') > PELAGO_PIPELINE_MAX_STATE_BYTES
+  ) {
+    throw new Error('Merged parallel branch state exceeded safety or byte budget.')
+  }
+  ctx.run.state = nextState
 }
 
 export async function executeParallelNode(
@@ -52,7 +65,6 @@ export async function executeParallelNode(
   const joinPolicy = node.joinPolicy ?? 'all'
   const errors: Error[] = []
   const branchOutputs: Record<string, unknown> = {}
-  const branchStateDeltas: Record<string, unknown>[] = []
   const branchArtifactIds: string[] = []
   const branchVerifications: PelagoVerificationSummary[] = []
   let controlSignal: PipelinePauseSignal | PipelineLoopBounceSignal | null = null
@@ -68,31 +80,30 @@ export async function executeParallelNode(
   let cursorIdx = 0
   const runWorker = async (): Promise<void> => {
     while (cursorIdx < node.branches.length && !groupController.signal.aborted) {
-      const idx = cursorIdx
-      cursorIdx += 1
-      const branch = node.branches[idx]
+      const branch = node.branches[cursorIdx++]
       if (!branch) {
         continue
       }
-      const baselineKeys = new Set(Object.keys(ctx.run.state))
-      const isolatedState = structuredClone(ctx.run.state)
+      const baselineState = structuredClone(ctx.run.state)
+      const baselineKeys = new Set(Object.keys(baselineState))
+      const isolatedState = structuredClone(baselineState)
+      const costBefore = ctx.run.totalCostUsd
       const branchCtx: PipelineNodeRuntimeState = {
         ...ctx,
-        run: { ...ctx.run, state: isolatedState },
+        run: { ...ctx.run, state: isolatedState, totalCostUsd: costBefore },
         stepsById: { ...ctx.stepsById },
-        lastArtifactIds: [...ctx.lastArtifactIds],
+        lastOutput: null,
+        lastArtifactIds: [],
+        lastVerification: null,
         signal: groupController.signal
       }
       try {
         await runChild(deps, branchCtx, branch, inLoop)
-        branchOutputs[branch.id] = branchCtx.lastOutput ?? branchCtx.stepsById[branch.id] ?? {}
-        const delta: Record<string, unknown> = {}
-        for (const [k, v] of Object.entries(branchCtx.run.state)) {
-          if (!baselineKeys.has(k) || JSON.stringify(v) !== JSON.stringify(ctx.run.state[k])) {
-            delta[k] = v
-          }
-        }
-        branchStateDeltas.push(delta)
+        const existingOut = Object.hasOwn(branchCtx.stepsById, branch.id)
+          ? branchCtx.stepsById[branch.id]
+          : undefined
+        branchOutputs[branch.id] = branchCtx.lastOutput ?? existingOut ?? {}
+        mergeBranchStateDelta(ctx, baselineKeys, baselineState, branchCtx.run.state)
         for (const aid of branchCtx.lastArtifactIds) {
           if (!branchArtifactIds.includes(aid)) {
             branchArtifactIds.push(aid)
@@ -116,6 +127,11 @@ export async function executeParallelNode(
           groupController.abort(errorObj)
           return
         }
+      } finally {
+        const deltaCost = Math.max(0, branchCtx.run.totalCostUsd - costBefore)
+        if (deltaCost > 0) {
+          ctx.run.totalCostUsd = Number((ctx.run.totalCostUsd + deltaCost).toFixed(6))
+        }
       }
     }
   }
@@ -127,27 +143,17 @@ export async function executeParallelNode(
   }
 
   if (controlSignal) {
+    await deps.persistRunProgress(ctx.run)
     throw controlSignal
   }
   if (errors.length > 0 && joinPolicy === 'all') {
+    await deps.persistRunProgress(ctx.run)
     throw errors[0]
   }
-  const mergedState: Record<string, unknown> = { ...ctx.run.state }
-  for (const delta of branchStateDeltas) {
-    Object.assign(mergedState, delta)
-  }
-  if (
-    hasForbiddenJsonKey(mergedState) ||
-    Buffer.byteLength(JSON.stringify(mergedState), 'utf8') > PELAGO_PIPELINE_MAX_STATE_BYTES
-  ) {
-    throw new Error('Merged parallel branch state exceeded safety or byte budget.')
-  }
-  ctx.run.state = mergedState
 
-  const completedBranches = node.branches.length - errors.length
   const mergedOutput: Record<string, unknown> = {
     branches: branchOutputs,
-    completedBranches,
+    completedBranches: node.branches.length - errors.length,
     totalBranches: node.branches.length,
     failedBranches: errors.length,
     ok: errors.length === 0
@@ -159,147 +165,7 @@ export async function executeParallelNode(
   ctx.run.cursor.lastAgentOutput = mergedOutput
   ctx.run.cursor.lastAgentArtifactIds = [...branchArtifactIds]
   ctx.run.cursor.lastAgentVerification = ctx.lastVerification
-  if (!inLoop) {
-    if (!ctx.run.cursor.completedNodeIds.includes(node.id)) {
-      ctx.run.cursor.completedNodeIds.push(node.id)
-    }
-  } else {
-    markLoopChildDone(ctx, node.id)
-  }
+  markPipelineNodeCompleted(ctx, node.id, inLoop)
   ctx.run.updatedAt = now()
   await deps.persistRunProgress(ctx.run)
-}
-
-export async function executeLoopNode(
-  deps: PipelineNodeExecutorDeps,
-  ctx: PipelineNodeRuntimeState,
-  node: PelagoPipelineLoopNode,
-  now: () => number,
-  runChild: RunChildNodeFn
-): Promise<void> {
-  if (ctx.run.cursor.escalatedLoopNodeId === node.id) {
-    ctx.run.cursor.escalatedLoopNodeId = null
-    if (!ctx.run.cursor.completedNodeIds.includes(node.id)) {
-      ctx.run.cursor.completedNodeIds.push(node.id)
-    }
-    ctx.run.cursor.lastFeedback = null
-    ctx.run.cursor.lastUngroundedTexts = []
-    if (ctx.run.cursor.completedLoopChildIds) {
-      delete ctx.run.cursor.completedLoopChildIds[node.id]
-    }
-    ctx.run.updatedAt = now()
-    await deps.persistRunProgress(ctx.run)
-    return
-  }
-
-  const startIter = Math.max(1, ctx.run.cursor.loopIterations[node.id] ?? 1)
-  let feedback = ctx.run.cursor.lastFeedback ?? ''
-  let ungroundedTexts = ctx.run.cursor.lastUngroundedTexts ?? []
-  const prevLoop = ctx.loopContext
-
-  try {
-    for (let iter = startIter; iter <= node.maxIterations; iter += 1) {
-      const isFreshIteration = iter > startIter || !ctx.run.cursor.completedLoopChildIds?.[node.id]
-      if (isFreshIteration) {
-        ctx.run.cursor.completedLoopChildIds = {
-          ...ctx.run.cursor.completedLoopChildIds,
-          [node.id]: []
-        }
-      }
-      ctx.run.cursor.loopIterations[node.id] = iter
-      ctx.loopContext = {
-        loopNodeId: node.id,
-        iteration: iter,
-        maxIterations: node.maxIterations,
-        feedback: node.injectFeedback === false ? '' : feedback,
-        ungroundedTexts: node.injectFeedback === false ? [] : ungroundedTexts
-      }
-      let bounced = false
-      for (const child of node.body) {
-        const doneChildren = ctx.run.cursor.completedLoopChildIds?.[node.id] ?? []
-        if (doneChildren.includes(child.id)) {
-          continue
-        }
-        try {
-          await runChild(deps, ctx, child, true)
-        } catch (err) {
-          if (err instanceof PipelineLoopBounceSignal) {
-            bounced = true
-            feedback = err.feedback
-            ungroundedTexts = err.ungroundedTexts
-            ctx.run.cursor.lastFeedback = feedback
-            ctx.run.cursor.lastUngroundedTexts = ungroundedTexts
-            ctx.run.cursor.completedLoopChildIds = {
-              ...ctx.run.cursor.completedLoopChildIds,
-              [node.id]: []
-            }
-            await deps.appendTrajectory({
-              runId: ctx.run.runId,
-              nodeId: node.id,
-              iteration: iter,
-              kind: 'loop_rework',
-              summary:
-                iter < node.maxIterations
-                  ? `Loop "${node.title}" iter ${iter}/${node.maxIterations} bounced -> retrying with 0-token feedback`
-                  : `Loop "${node.title}" exhausted ${node.maxIterations}/${node.maxIterations} iterations`,
-              data: { feedback, ungroundedTexts }
-            })
-            break
-          }
-          throw err
-        }
-      }
-
-      if (!bounced) {
-        const exitMet = node.exitWhen
-          ? evaluateJsonCondition(node.exitWhen, buildPipelineEvalRoot(ctx))
-          : true
-        if (exitMet) {
-          if (!ctx.run.cursor.completedNodeIds.includes(node.id)) {
-            ctx.run.cursor.completedNodeIds.push(node.id)
-          }
-          ctx.run.cursor.lastFeedback = null
-          ctx.run.cursor.lastUngroundedTexts = []
-          if (ctx.run.cursor.completedLoopChildIds) {
-            delete ctx.run.cursor.completedLoopChildIds[node.id]
-          }
-          ctx.run.updatedAt = now()
-          await deps.persistRunProgress(ctx.run)
-          return
-        }
-        feedback = `Loop exit condition not yet satisfied after iteration ${iter}.`
-      }
-
-      if (iter === node.maxIterations) {
-        if (node.onExhausted === 'accept_last') {
-          if (!ctx.run.cursor.completedNodeIds.includes(node.id)) {
-            ctx.run.cursor.completedNodeIds.push(node.id)
-          }
-          ctx.run.cursor.lastFeedback = null
-          ctx.run.cursor.lastUngroundedTexts = []
-          if (ctx.run.cursor.completedLoopChildIds) {
-            delete ctx.run.cursor.completedLoopChildIds[node.id]
-          }
-          ctx.run.updatedAt = now()
-          await deps.persistRunProgress(ctx.run)
-          return
-        }
-        if (node.onExhausted === 'escalate') {
-          ctx.run.cursor.escalatedLoopNodeId = node.id
-          await deps.persistRunProgress(ctx.run)
-          throw new PipelinePauseSignal(
-            'gate_escalated',
-            undefined,
-            `${node.title} exhausted ${node.maxIterations} revisions`,
-            feedback || 'Maker-Checker loop exhausted max revisions and needs owner review.'
-          )
-        }
-        throw new Error(
-          `Loop "${node.title}" exhausted ${node.maxIterations} iterations: ${feedback}`
-        )
-      }
-    }
-  } finally {
-    ctx.loopContext = prevLoop
-  }
 }

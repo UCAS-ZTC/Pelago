@@ -44,6 +44,7 @@ import { createRuntimeZtcEvents } from '../bots/ztc-events/ztc-event-runtime-wir
 import { createRuntimePelagoOrg } from '../bots/pelago-org/pelago-org-host'
 import { emitWorkerDispatchSettledToZtcEvents } from '../bots/ztc-events/ztc-event-producers'
 import { createRuntimeImBridge } from '../im-bridge/im-bridge-runtime-service'
+import { createRuntimePelagoA2a } from '../pelago-a2a/pelago-a2a-runtime-service'
 
 export abstract class OrcaRuntimeWithBots extends OrcaRuntimeWithLinearCommands {
   /** Set at construction (orcad: as its account installs); a profile switch publishes another
@@ -233,7 +234,17 @@ export abstract class OrcaRuntimeWithBots extends OrcaRuntimeWithLinearCommands 
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: OrcaRuntimeWithBots is only instantiated as OrcaRuntimeService; PelagoPipelinesHost reads runtime lazily.
     this as unknown as Parameters<typeof createRuntimePelagoPipelines>[0],
     this.botsDb,
-    () => this.botChangeNotices.changed({ kinds: ['pipelines'] })
+    () => {
+      this.botChangeNotices.changed({ kinds: ['pipelines'] })
+      this.pelagoA2a.notifyPipelineProgress()
+    }
+  )
+
+  /** Pelago Phase 3 A2A cross-team interoperability server & external peer registry (default OFF). */
+  readonly pelagoA2a = createRuntimePelagoA2a(
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: OrcaRuntimeWithBots is only instantiated as OrcaRuntimeService; PelagoA2aRuntimeService reads runtime lazily.
+    this as unknown as Parameters<typeof createRuntimePelagoA2a>[0],
+    () => this.botChangeNotices.changed({ kinds: ['a2a'] })
   )
 
   /** Bidirectional Feishu & Telegram IM Remote Control Bridge (zero-bloat official protocols). */
@@ -344,6 +355,7 @@ export abstract class OrcaRuntimeWithBots extends OrcaRuntimeWithLinearCommands 
       stop()
     }
     this.imBridge.dispose()
+    await this.pelagoA2a.dispose().catch(() => undefined)
     this.botChangeNotices.dispose()
     this.botCards.dispose()
     this.pelagoArtifacts.dispose()

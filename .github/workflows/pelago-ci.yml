@@ -1,0 +1,68 @@
+name: Pelago Core CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pelago-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Privacy, RPC Catalog, Typecheck & Pelago Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/setup@v2
+        with:
+          install: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: package.json
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build internal workspace packages
+        run: pnpm run build:packages
+
+      - name: Ensure Node native addons
+        run: node config/scripts/native-build/node-addons/ensure-native-runtime.mjs --runtime=node
+
+      - name: Privacy leak check
+        run: node config/scripts/ztc/ztc-privacy-guard.mjs --all
+
+      - name: Verify RPC params catalog
+        run: node config/scripts/plugin-authoring/rpc-catalog/generate-rpc-params-catalog.mjs --check
+
+      - name: TypeScript typecheck (Node, CLI & Web)
+        run: |
+          pnpm exec tsc --noEmit -p config/tsconfig.node.json --composite false
+          pnpm exec tsc --noEmit -p config/tsconfig.cli.json --composite false
+          pnpm exec tsc --noEmit -p config/tsconfig.tc.web.json --composite false
+
+      - name: Pelago core Vitest suites
+        run: |
+          pnpm exec vitest run --config config/vitest.config.ts \
+            src/main/bots/pelago-pipelines \
+            src/main/pelago-a2a \
+            src/main/pelago-grounding \
+            src/main/bots/pelago-org/pelago-governance-gate.test.ts \
+            src/shared/ztc-bots/pelago-company-snapshot-schema.test.ts \
+            src/main/im-bridge

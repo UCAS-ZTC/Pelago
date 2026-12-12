@@ -200,6 +200,19 @@ export const PELAGO_ORG_METHODS = [
     params: PelagoProposalDecideParams,
     handler: async (params, context) => {
       ownerOnly(context, 'Only the human owner can approve or reject governance proposals.')
+      if (context.pairedDeviceId !== undefined) {
+        const pending = await context.runtime.pelagoOrg.getProposal(params.proposalId)
+        if (
+          pending &&
+          (pending.action === 'pipeline.upsert' ||
+            pending.action === 'pipeline.toggle' ||
+            pending.action === 'pipeline.delete')
+        ) {
+          throw new InvalidArgumentError(
+            'Pipeline definition proposals must be approved or rejected on the desktop host.'
+          )
+        }
+      }
       const outcome = await decideAndApplyPelagoProposal(context.runtime, {
         proposalId: params.proposalId,
         decision: params.decision,
@@ -221,6 +234,16 @@ export const PELAGO_ORG_METHODS = [
       const existing = await context.runtime.pelagoOrg.getAudit(params.auditId)
       if (!existing) {
         throw new InvalidArgumentError(`Audit entry not found: ${params.auditId}`)
+      }
+      if (
+        context.pairedDeviceId !== undefined &&
+        (existing.action === 'pipeline.upsert' ||
+          existing.action === 'pipeline.toggle' ||
+          existing.action === 'pipeline.delete')
+      ) {
+        throw new InvalidArgumentError(
+          'Pipeline definition audit rollbacks must be performed on the desktop host.'
+        )
       }
       const rolledBack = await rollbackPelagoAuditRecord(context.runtime, existing)
       return { audit: rolledBack }

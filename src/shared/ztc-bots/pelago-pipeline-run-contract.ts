@@ -89,6 +89,14 @@ export type PelagoPipelineCursor = {
   lastAgentOutput?: Record<string, unknown> | null
   lastAgentArtifactIds?: string[]
   lastAgentVerification?: PelagoVerificationSummary | null
+  /** Recorded branch decision (`then` | `else`) for deterministic pause/resume recovery. */
+  branchChoices?: Record<string, 'then' | 'else'>
+  /** Active child subpipeline runId per subpipeline node for pause/resume handoff. */
+  pendingSubpipelineRunIds?: Record<string, string>
+  /** Inbound A2A client tokenId owning this run (prevents cross-caller IDOR across restarts). */
+  a2aCallerTokenId?: string | null
+  /** Persisted effective cost cap (e.g. from A2A token or parent remaining budget) enforced across pause/resume. */
+  effectiveMaxTotalCostUsd?: number | null
   ancestorPipelineIds?: string[]
   totalStepExecutions: number
 }

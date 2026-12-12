@@ -2,8 +2,12 @@
 import { useState } from 'react'
 import {
   ArrowRight,
+  Clock,
   Copy,
+  GitBranch,
   GitFork,
+  Globe,
+  Layers,
   Pencil,
   Play,
   RefreshCw,
@@ -40,6 +44,9 @@ function summarizeFlowPills(node: PelagoPipelineNode): FlowPill[] {
   }
   if (node.kind === 'loop') {
     return [{ id: node.id, label: `${node.title} ↻${node.maxIterations}`, kind: 'loop' }]
+  }
+  if (node.kind === 'branch') {
+    return [{ id: node.id, label: `${node.title} ?`, kind: 'branch' }]
   }
   return [{ id: node.id, label: node.title, kind: node.kind }]
 }
@@ -91,6 +98,14 @@ export function PelagoPipelineCard({
             <Badge variant="outline">
               <span className="font-mono tabular-nums">v{pipeline.version}</span>
             </Badge>
+            {pipeline.schedule?.enabled ? (
+              <Badge variant="secondary">
+                <span className="inline-flex items-center gap-1 font-mono">
+                  <Clock className="size-2.5" aria-hidden />
+                  {pipeline.schedule.cron}
+                </span>
+              </Badge>
+            ) : null}
             {hasShell ? (
               <Badge variant="warning">
                 <span className="inline-flex items-center gap-1">
@@ -145,6 +160,11 @@ export function PelagoPipelineCard({
               {pill.kind === 'gate_step' ? <ShieldCheck className="size-2.5" aria-hidden /> : null}
               {pill.kind === 'loop' ? <RefreshCw className="size-2.5" aria-hidden /> : null}
               {pill.kind === 'parallel' ? <GitFork className="size-2.5" aria-hidden /> : null}
+              {pill.kind === 'branch' ? <GitBranch className="size-2.5" aria-hidden /> : null}
+              {pill.kind === 'subpipeline' ? <Layers className="size-2.5" aria-hidden /> : null}
+              {pill.kind === 'remote_agent_step' ? (
+                <Globe className="size-2.5" aria-hidden />
+              ) : null}
               <span className="max-w-40 truncate">{pill.label}</span>
             </span>
           </span>
