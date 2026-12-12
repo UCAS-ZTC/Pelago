@@ -16,6 +16,8 @@ import { botHomeFolder, botsRootFolder } from '../bot-home'
 const CONTROL_CHAR_RE = /\p{Cc}/u
 const UNC_OR_DEVICE_RE = /^[\\/]{2}/
 const WIN_DRIVE_RELATIVE_RE = /^[A-Za-z]:(?![\\/])/
+const WINDOWS_RESERVED_DEVICE_RE =
+  /^(?:con|prn|aux|nul|conin\$|conout\$|clock\$|com[0-9\u00B9\u00B2\u00B3]|lpt[0-9\u00B9\u00B2\u00B3]) *(?:[.:]|$)/i
 
 export function assertSafeSourceFilePath(rawPath: string): void {
   if (!rawPath || rawPath.trim().length === 0) {
@@ -43,6 +45,9 @@ export function assertSafeSourceFilePath(rawPath: string): void {
       throw new Error('Alternate data stream syntax is not allowed in file paths.')
     }
     if (!isDrivePrefix && seg !== '.' && seg !== '..') {
+      if (WINDOWS_RESERVED_DEVICE_RE.test(seg)) {
+        throw new Error(`'${seg}' is a reserved device name and can't be used in file paths.`)
+      }
       assertWindowsUsableEntryName(seg)
     }
   }
