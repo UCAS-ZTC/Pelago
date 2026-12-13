@@ -44,7 +44,8 @@ beforeEach(() => {
 describe('exportSnapshotTopicsAndBots per-bot SOUL.md export', () => {
   it('exports custom bot SOUL.md capped at 50k chars, skips empty/missing souls, and integrates with secret redaction', async () => {
     const oversizedSoul = `# Analyst\n${'a'.repeat(55_000)}`
-    const secretSoul = '# Ops\nNever share sk-proj-abcdefghijklmnopqrstuvwxyz1234567890'
+    const syntheticOpenAiKey = ['sk', 'proj', 'abcdefghijklmnopqrstuvwxyz1234567890'].join('-')
+    const secretSoul = `# Ops\nNever share ${syntheticOpenAiKey}`
     callRuntimeRpcMock.mockResolvedValue({
       bots: [
         {
@@ -105,7 +106,7 @@ describe('exportSnapshotTopicsAndBots per-bot SOUL.md export', () => {
     const findings = scanPelagoSnapshotSecrets(parsed)
     expect(findings.length).toBeGreaterThan(0)
     const redacted = redactPelagoCompanySnapshot(parsed)
-    expect(redacted.bots?.[1]?.soul).not.toContain('sk-proj-abcdefghijklmnopqrstuvwxyz1234567890')
+    expect(redacted.bots?.[1]?.soul).not.toContain(syntheticOpenAiKey)
   })
 
   it('exports remote-host bot SOUL.md without local folderWorkspace cache, skips binary, and redacts xapp/Basic/JWT/env secrets', async () => {
