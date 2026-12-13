@@ -1,5 +1,5 @@
 // Reusable accent swatch picker, member chip selector, header & delete confirm controls for departments.
-import { Loader2, MessageSquare, Plus, RefreshCw, Trash2 } from 'lucide-react'
+import { Loader2, MessageSquare, Plus, RefreshCw, Trash2, UserPlus } from 'lucide-react'
 import { BotAvatar } from '@/components/bots/BotAvatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -24,7 +24,8 @@ export function DepartmentInspectorHeader({
   canAddSubDept,
   onOpenChannel,
   onSyncChannel,
-  onAddSubDept
+  onAddSubDept,
+  onAddEmployee
 }: {
   department: PelagoDepartmentRecord
   accentToken: PelagoDepartmentAccent
@@ -34,6 +35,7 @@ export function DepartmentInspectorHeader({
   onOpenChannel: (groupId: string) => void
   onSyncChannel: () => void
   onAddSubDept: () => void
+  onAddEmployee?: () => void
 }): React.JSX.Element {
   const t = useTranslate()
   return (
@@ -45,6 +47,12 @@ export function DepartmentInspectorHeader({
           <Badge variant="secondary">{departmentKindDisplayLabel(department, terms, t)}</Badge>
         </div>
         <div className="flex flex-wrap gap-1.5">
+          {onAddEmployee ? (
+            <Button size="xs" variant="default" onClick={onAddEmployee}>
+              <UserPlus className="size-3" />
+              <span>{t('pelago.dept.newEmployeeBtn', 'New Employee')}</span>
+            </Button>
+          ) : null}
           {department.linkedGroupId ? (
             <Button
               size="xs"
@@ -130,12 +138,14 @@ export function DepartmentMemberChipPicker({
   bots,
   memberIds,
   headBotId,
-  onToggle
+  onToggle,
+  onAddEmployee
 }: {
   bots: readonly Bot[]
   memberIds: readonly string[]
   headBotId: string | null
   onToggle: (botId: string) => void
+  onAddEmployee?: () => void
 }): React.JSX.Element {
   const t = useTranslate()
   const effectiveCount = new Set([
@@ -144,11 +154,19 @@ export function DepartmentMemberChipPicker({
   ]).size
   return (
     <div className="flex flex-col gap-1">
-      <Label>
-        {t('ztc.org.dept.membersLabel', 'Members ({{count}} selected)', {
-          count: effectiveCount
-        })}
-      </Label>
+      <div className="flex items-center justify-between gap-2">
+        <Label>
+          {t('ztc.org.dept.membersLabel', 'Members ({{count}} selected)', {
+            count: effectiveCount
+          })}
+        </Label>
+        {onAddEmployee ? (
+          <Button type="button" size="xs" variant="ghost" onClick={onAddEmployee}>
+            <UserPlus className="size-3" />
+            <span>{t('pelago.dept.newEmployeeBtn', 'New Employee')}</span>
+          </Button>
+        ) : null}
+      </div>
       <div className="scrollbar-sleek flex max-h-32 flex-wrap gap-1.5 overflow-y-auto rounded-md border border-border/70 bg-muted/15 p-2">
         {bots.length === 0 ? (
           <span className="text-2xs text-muted-foreground">
@@ -180,6 +198,75 @@ export function DepartmentMemberChipPicker({
           })
         )}
       </div>
+    </div>
+  )
+}
+
+export function DepartmentOptionsSwitches({
+  idPrefix,
+  leadLabel,
+  autoSyncChannel,
+  onAutoSyncChannelChange,
+  showPromoteHead,
+  promoteHeadToLead,
+  onPromoteHeadToLeadChange,
+  showAutoCharter,
+  autoCharterWhenBlank,
+  onAutoCharterWhenBlankChange
+}: {
+  idPrefix: string
+  leadLabel: string
+  autoSyncChannel: boolean
+  onAutoSyncChannelChange: (next: boolean) => void
+  showPromoteHead: boolean
+  promoteHeadToLead: boolean
+  onPromoteHeadToLeadChange: (next: boolean) => void
+  showAutoCharter?: boolean
+  autoCharterWhenBlank?: boolean
+  onAutoCharterWhenBlankChange?: (next: boolean) => void
+}): React.JSX.Element {
+  const t = useTranslate()
+  return (
+    <div className="flex flex-col gap-1.5 rounded-md border border-border/70 bg-muted/15 px-3 py-2">
+      {showAutoCharter && onAutoCharterWhenBlankChange ? (
+        <div className="flex items-center justify-between gap-2">
+          <Label htmlFor={`${idPrefix}-autocharter`} variant="control">
+            {t(
+              'pelago.dept.autoCharterToggle',
+              'Auto-fill charter when left blank (AI-refined if model is ready)'
+            )}
+          </Label>
+          <Switch
+            id={`${idPrefix}-autocharter`}
+            checked={Boolean(autoCharterWhenBlank)}
+            onCheckedChange={onAutoCharterWhenBlankChange}
+          />
+        </div>
+      ) : null}
+      <div className="flex items-center justify-between gap-2">
+        <Label htmlFor={`${idPrefix}-autosync`} variant="control">
+          {t('ztc.org.dept.autoSyncChannel', 'Auto-sync linked channel')}
+        </Label>
+        <Switch
+          id={`${idPrefix}-autosync`}
+          checked={autoSyncChannel}
+          onCheckedChange={onAutoSyncChannelChange}
+        />
+      </div>
+      {showPromoteHead ? (
+        <div className="flex items-center justify-between gap-2">
+          <Label htmlFor={`${idPrefix}-promote`} variant="control">
+            {t('ztc.org.dept.promoteHead', 'Promote appointed head to {{lead}}', {
+              lead: leadLabel
+            })}
+          </Label>
+          <Switch
+            id={`${idPrefix}-promote`}
+            checked={promoteHeadToLead}
+            onCheckedChange={onPromoteHeadToLeadChange}
+          />
+        </div>
+      ) : null}
     </div>
   )
 }

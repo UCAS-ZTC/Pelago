@@ -1,5 +1,6 @@
 // Top-of-page Company Pyramid Organization Chart shell: header, tidy banner, stage, inspector & dialogs.
 import { useCallback, useMemo, useState } from 'react'
+import { openBotTemplates } from '@/components/bots/templates/bot-templates-open'
 import { useBotGroups } from '@/lib/bot-group-list'
 import { cn } from '@/lib/class-names'
 import type { Bot } from '../../../../shared/bot-types'
@@ -83,6 +84,15 @@ export function PelagoOrgChartCanvas(props: {
     : internalCreateDeptParentId
   const setCreateDeptParentId = props.onCreateDeptParentIdChange ?? setInternalCreateDeptParentId
   const openRootCreateDept = () => setCreateDeptParentId(null)
+  const handleCreateEmployeeInDept = useCallback(
+    (dept: PelagoDepartmentRecord) =>
+      openBotTemplates(undefined, {
+        departmentId: dept.deptId,
+        departmentName: dept.name,
+        hostId
+      }),
+    [hostId]
+  )
   const [dispatchBot, setDispatchBot] = useState<{ id: string; name: string } | null>(null)
   const [tidyDismissed, setTidyDismissed] = useState(false)
 
@@ -213,6 +223,7 @@ export function PelagoOrgChartCanvas(props: {
           }
           onOpenChannel={actions.handleOpenChannel}
           onAddSubDept={(parentId) => setCreateDeptParentId(parentId)}
+          onAddEmployee={handleCreateEmployeeInDept}
           onAppointChief={actions.handleAppointChief}
           onDropBotToChief={actions.handleDropBotToChief}
           onDropBotToDept={actions.handleDropBotToDept}
@@ -247,6 +258,7 @@ export function PelagoOrgChartCanvas(props: {
         onCloseInspector={() => setInspector(null)}
         onOpenChannel={actions.handleOpenChannel}
         onStartCreateDept={(parentId) => setCreateDeptParentId(parentId)}
+        onCreateEmployeeInDept={handleCreateEmployeeInDept}
         onCloseCreateDept={() => setCreateDeptParentId(undefined)}
         onStartDispatch={(b) => setDispatchBot(b)}
         onCloseDispatch={() => setDispatchBot(null)}

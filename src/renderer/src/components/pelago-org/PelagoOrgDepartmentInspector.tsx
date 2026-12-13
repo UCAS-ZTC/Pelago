@@ -10,9 +10,7 @@ import {
   SelectTrigger,
   SelectValue
 } from '@/components/ui/select'
-import { Switch } from '@/components/ui/switch'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { Textarea } from '@/components/ui/textarea'
 import { useTranslate } from '@/i18n/use-translate'
 import { runWithFinally } from '@/lib/run-with-finally'
 import type { Bot } from '../../../../shared/bot-types'
@@ -27,11 +25,13 @@ import {
 } from '../../../../shared/ztc-bots/pelago-department-tree'
 import type { ResolvedPelagoOrgTerminology } from '../../../../shared/ztc-bots/pelago-org-terminology'
 import { normalizeBotOrg } from '../../../../shared/ztc-bots/pelago-org-tree'
+import { PelagoDepartmentCharterField } from './PelagoDepartmentCharterField'
 import {
   DepartmentAccentSwatches,
   DepartmentInspectorFooter,
   DepartmentInspectorHeader,
-  DepartmentMemberChipPicker
+  DepartmentMemberChipPicker,
+  DepartmentOptionsSwitches
 } from './PelagoDepartmentFormControls'
 import { PelagoDepartmentMemoryTab } from './PelagoDepartmentMemoryTab'
 import { PelagoModelPolicyOverrideSection } from './PelagoModelPolicyOverrideSection'
@@ -53,6 +53,7 @@ export function PelagoOrgDepartmentInspector({
   target,
   onOpenChannel,
   onAddSubDept,
+  onAddEmployee,
   onChanged,
   onClose
 }: {
@@ -63,6 +64,7 @@ export function PelagoOrgDepartmentInspector({
   target: PelagoOrgRpcTarget
   onOpenChannel: (groupId: string) => void
   onAddSubDept: (parentDeptId: string) => void
+  onAddEmployee?: () => void
   onChanged: () => Promise<void>
   onClose: () => void
 }): React.JSX.Element {
@@ -76,7 +78,9 @@ export function PelagoOrgDepartmentInspector({
   const [promoteHeadToLead, setPromoteHeadToLead] = useState(true)
   const [accentToken, setAccentToken] = useState<PelagoDepartmentAccent>(department.accentToken)
   const [autoSyncChannel, setAutoSyncChannel] = useState(department.autoSyncChannel)
-  const [charter, setCharter] = useState(department.charter ?? '')
+  const [charterDraft, setCharterDraft] = useState<string | null>(null)
+  const charter = charterDraft ?? department.charter ?? ''
+  const setCharter = (next: string) => setCharterDraft(next)
   const [memberIds, setMemberIds] = useState<string[]>(() =>
     bots
       .filter(
@@ -157,6 +161,7 @@ export function PelagoOrgDepartmentInspector({
       )
       toast.success(t('ztc.org.dept.saved', 'Department updated.'))
       await onChanged()
+      setCharterDraft(null)
     })
   }
 
@@ -182,6 +187,7 @@ export function PelagoOrgDepartmentInspector({
           }, setSyncing)
         }
         onAddSubDept={() => onAddSubDept(department.deptId)}
+        onAddEmployee={onAddEmployee}
       />
 
       <div className="scrollbar-sleek flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-3">
@@ -321,6 +327,7 @@ export function PelagoOrgDepartmentInspector({
                 bots={assignableBots}
                 memberIds={memberIds}
                 headBotId={headBotId}
+                onAddEmployee={onAddEmployee}
                 onToggle={(botId) =>
                   setMemberIds((prev) =>
                     prev.includes(botId) ? prev.filter((id) => id !== botId) : [...prev, botId]
@@ -328,45 +335,32 @@ export function PelagoOrgDepartmentInspector({
                 }
               />
 
-              <div className="flex flex-col gap-1">
-                <Label htmlFor="pelago-di-charter">
-                  {t('ztc.org.dept.charterLabel', 'Charter / Mission')}
-                </Label>
-                <Textarea
-                  id="pelago-di-charter"
-                  rows={3}
-                  maxLength={4000}
-                  value={charter}
-                  onChange={(e) => setCharter(e.target.value)}
-                />
-              </div>
+              <PelagoDepartmentCharterField
+                id="pelago-di-charter"
+                deptName={name}
+                kind={kind}
+                kindLabel={kindLabel}
+                parentName={
+                  parentDeptId
+                    ? (departments.find((d) => d.deptId === parentDeptId)?.name ?? null)
+                    : null
+                }
+                value={charter}
+                rows={4}
+                disabled={saving}
+                target={target}
+                onChange={setCharter}
+              />
 
-              <div className="flex flex-col gap-1.5 rounded-md border border-border/70 bg-muted/15 px-3 py-2">
-                <div className="flex items-center justify-between gap-2">
-                  <Label htmlFor="pelago-di-autosync" variant="control">
-                    {t('ztc.org.dept.autoSyncChannel', 'Auto-sync linked channel')}
-                  </Label>
-                  <Switch
-                    id="pelago-di-autosync"
-                    checked={autoSyncChannel}
-                    onCheckedChange={setAutoSyncChannel}
-                  />
-                </div>
-                {showPromoteHead ? (
-                  <div className="flex items-center justify-between gap-2">
-                    <Label htmlFor="pelago-di-promote" variant="control">
-                      {t('ztc.org.dept.promoteHead', 'Promote appointed head to {{lead}}', {
-                        lead: terms.leadLabel
-                      })}
-                    </Label>
-                    <Switch
-                      id="pelago-di-promote"
-                      checked={promoteHeadToLead}
-                      onCheckedChange={setPromoteHeadToLead}
-                    />
-                  </div>
-                ) : null}
-              </div>
+              <DepartmentOptionsSwitches
+                idPrefix="pelago-di"
+                leadLabel={terms.leadLabel}
+                autoSyncChannel={autoSyncChannel}
+                onAutoSyncChannelChange={setAutoSyncChannel}
+                showPromoteHead={showPromoteHead}
+                promoteHeadToLead={promoteHeadToLead}
+                onPromoteHeadToLeadChange={setPromoteHeadToLead}
+              />
 
               <DepartmentInspectorFooter
                 hasLinkedChannel={Boolean(department.linkedGroupId)}

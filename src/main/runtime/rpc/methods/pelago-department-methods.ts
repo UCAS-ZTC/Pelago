@@ -95,16 +95,18 @@ export const PELAGO_DEPARTMENT_METHODS = [
         )
       }
       const res = await applyDepartmentUpsert(context.runtime, clean)
-      await recordDepartmentAudit(
-        context.runtime,
-        gate,
-        'department.upsert',
-        res.department.deptId,
-        `${params.deptId ? 'Updated' : 'Created'} department "${res.department.name}"`,
-        params.reason,
-        res.before,
-        res.after
-      )
+      if (!res.skipped) {
+        await recordDepartmentAudit(
+          context.runtime,
+          gate,
+          'department.upsert',
+          res.department.deptId,
+          `${params.deptId ? 'Updated' : 'Created'} department "${res.department.name}"`,
+          params.reason,
+          res.before,
+          res.after
+        )
+      }
       return { department: res.department, channelSync: res.channelSync }
     }
   }),

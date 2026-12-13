@@ -4,8 +4,10 @@ import {
   PelagoDepartmentMemorySaveParams,
   PelagoGroupMetaSetParams
 } from '../../../../shared/ztc-bots/pelago-department-schema'
+import { PelagoDepartmentGenerateCharterParams } from '../../../../shared/ztc-bots/pelago-department-charter-defaults'
 import type { PelagoGovernanceAction } from '../../../../shared/ztc-bots/pelago-governance-contract'
 import { runtimeBotGroups } from '../../../bots/bot-group-runtime'
+import { generatePelagoDepartmentCharter } from '../../../bots/pelago-org/pelago-department-charter-ai'
 import {
   readPelagoDepartmentMemory,
   writePelagoDepartmentMemory
@@ -13,6 +15,7 @@ import {
 import { authorizePelagoGovernance } from '../../../bots/pelago-org/pelago-governance-runtime-auth'
 import type { OrcaRuntimeService } from '../../orca-runtime'
 import { defineMethod, InvalidArgumentError } from '../core'
+import { localDesktopOwnerOnly } from './bots-caller-gates'
 
 export type DeptGate = Awaited<ReturnType<typeof authorizePelagoGovernance>>
 export type BotDeptGate = Extract<DeptGate, { actorKind: 'bot' }>
@@ -170,6 +173,19 @@ export const PELAGO_DEPARTMENT_AUX_METHODS = [
         { deptId: params.deptId, text }
       )
       return { deptId: params.deptId, text }
+    }
+  }),
+
+  defineMethod({
+    name: 'bots.org.departments.generateCharter',
+    permission: 'workspace',
+    params: PelagoDepartmentGenerateCharterParams,
+    handler: async (params, context) => {
+      localDesktopOwnerOnly(
+        context,
+        'Only the local desktop owner can generate department charters.'
+      )
+      return generatePelagoDepartmentCharter(params)
     }
   })
 ] as const

@@ -246,6 +246,10 @@ export const BotSchema = lazyZodSchema(() =>
     sharedFrom: BotSharedFromSchema.optional().catch(undefined),
     /** The built-in template it was made from. */
     templateId: z.string().max(64).optional().catch(undefined),
+    /** Owner's active UI language at creation so kickoff retries keep the same language. */
+    botLanguage: z.enum(['zh', 'zh-Hant', 'en']).optional().catch(undefined),
+    /** Localized template name shown at creation so kickoff retries cite the same name. */
+    templateNameShown: BotNameSchema.optional().catch(undefined),
     /** Pelago hierarchical role, reporting manager, and per-bot governance overrides. */
     org: PelagoBotOrgSchema.optional().catch(undefined),
     createdAt: z.number(),

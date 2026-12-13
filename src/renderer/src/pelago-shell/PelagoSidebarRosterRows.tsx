@@ -1,5 +1,5 @@
 // Department grouping & rich 2-line / 64px-rail employee roster rows for PelagoCompanySidebar.
-import { Crown } from 'lucide-react'
+import { Crown, Plus } from 'lucide-react'
 import { BotAvatar } from '@/components/bots/BotAvatar'
 import { deduplicatedBotMeta } from '@/components/pelago-org/pelago-org-display'
 import { useWorktreeActivityStatus } from '@/components/sidebar/workspace-card/activity/use-worktree-activity-status'
@@ -91,6 +91,39 @@ function buildRoleSubtitle(bot: Bot, terms: ResolvedPelagoOrgTerminology): strin
   const agentLabel = getAgentLabel(bot.agent)
   const roleText = meta.roleBadge || meta.titleLabel || terms.memberLabel
   return roleText === bot.name ? agentLabel : `${roleText} · ${agentLabel}`
+}
+
+export function PelagoSidebarRosterGroupHeader({
+  groupId,
+  label,
+  onAddEmployee
+}: {
+  groupId: string
+  label: string
+  onAddEmployee?: (deptId: string, deptName: string) => void
+}): React.JSX.Element {
+  const t = useTranslate()
+  const deptId = groupId.startsWith('dept:id:') ? groupId.slice('dept:id:'.length) : null
+  return (
+    <div className="group/dept flex items-center justify-between px-2 pb-0.5 text-3xs font-medium text-sidebar-foreground/70">
+      <span className="truncate">{label}</span>
+      {deptId && onAddEmployee ? (
+        <button
+          type="button"
+          aria-label={t('pelago.dept.newEmployeeTooltip', 'Create employee in {{dept}}', {
+            dept: label
+          })}
+          title={t('pelago.dept.newEmployeeTooltip', 'Create employee in {{dept}}', {
+            dept: label
+          })}
+          onClick={() => onAddEmployee(deptId, label)}
+          className="rounded p-0.5 opacity-0 transition-opacity group-hover/dept:opacity-100 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+        >
+          <Plus className="size-3" aria-hidden />
+        </button>
+      ) : null}
+    </div>
+  )
 }
 
 export function PelagoSidebarBotRow({

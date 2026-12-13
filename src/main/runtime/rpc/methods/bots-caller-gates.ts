@@ -31,6 +31,18 @@ export function ownerOnly(context: RpcContext, refusal: string): void {
   }
 }
 
+/** Fail-closed local desktop owner gate: rejects CLI, plugins, paired remote devices, non-owner scopes, and missing callers. */
+export function localDesktopOwnerOnly(context: RpcContext, refusal: string): void {
+  const isLocalOwnerDesktop =
+    context.caller?.kind === 'desktop' &&
+    !context.plugin &&
+    context.pairedDeviceId === undefined &&
+    (!context.callerScope || context.callerScope.kind === 'owner')
+  if (!isLocalOwnerDesktop) {
+    throw new InvalidArgumentError(refusal)
+  }
+}
+
 export function assertBotUpdateOwnerGates(
   updates: BotUpdateParams['updates'],
   context: RpcContext

@@ -24,11 +24,29 @@ export async function applyDepartmentUpsert(
   before: Record<string, unknown>
   after: Record<string, unknown>
   channelSync: Awaited<ReturnType<typeof syncPelagoDepartmentChannel>>
+  skipped?: boolean
 }> {
   const bots = runtime.bots.list()
   const botById = new Map(bots.map((entry) => [entry.id, entry]))
   const allDepts = await runtime.pelagoOrg.listDepartments()
   const existing = input.deptId ? (allDepts.find((d) => d.deptId === input.deptId) ?? null) : null
+  if (input.ifCharterEquals !== undefined) {
+    if (existing === null) {
+      throw new InvalidArgumentError(
+        `Department no longer exists for conditional charter update: ${input.deptId ?? ''}`
+      )
+    }
+    if ((existing.charter?.trim() || null) !== (input.ifCharterEquals?.trim() || null)) {
+      return {
+        department: existing,
+        before: { department: existing },
+        after: { department: existing, skipped: true },
+        channelSync: { status: 'skipped', groupId: existing.linkedGroupId, memberCount: 0 },
+        skipped: true
+      }
+    }
+  }
+  const effectiveName = input.ifCharterEquals !== undefined && existing ? existing.name : input.name
   const nextParentId =
     input.parentDeptId !== undefined ? input.parentDeptId : (existing?.parentDeptId ?? null)
   const nextHeadId = input.headBotId !== undefined ? input.headBotId : (existing?.headBotId ?? null)
@@ -37,7 +55,7 @@ export async function applyDepartmentUpsert(
 
   const check = validateDepartmentUpsert(allDepts, bots, {
     deptId: existing?.deptId ?? input.deptId ?? null,
-    name: input.name,
+    name: effectiveName,
     parentDeptId: nextParentId,
     headBotId: nextHeadId
   })
@@ -88,7 +106,7 @@ export async function applyDepartmentUpsert(
   const simDeptId = existing?.deptId ?? input.deptId ?? '__pending_dept__'
   const simDept: PelagoDepartmentRecord = {
     deptId: simDeptId,
-    name: input.name.trim(),
+    name: effectiveName.trim(),
     kind: input.kind ?? existing?.kind ?? 'department',
     kindLabel: input.kindLabel !== undefined ? input.kindLabel : (existing?.kindLabel ?? null),
     parentDeptId: nextParentId,
@@ -154,7 +172,7 @@ export async function applyDepartmentUpsert(
 
   const saved = await runtime.pelagoOrg.upsertDepartment({
     deptId: input.deptId,
-    name: input.name,
+    name: effectiveName,
     kind: input.kind,
     kindLabel: input.kindLabel,
     parentDeptId: input.parentDeptId,

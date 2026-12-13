@@ -7,6 +7,7 @@ import { openCodeWorkspaceFromRail } from '@/components/app-rail/pelago-code-wor
 import { usePelagoPublishedAttention } from '@/components/app-rail/use-pelago-rail-attention'
 import { usePelagoOrgTerminology } from '@/components/pelago-org/pelago-org-display'
 import { useHostBotNeedsYouMap } from '@/components/pelago-org/pelago-team-sidebar-sorting'
+import { openBotTemplates } from '@/components/bots/templates/bot-templates-open'
 import { Badge } from '@/components/ui/badge'
 import { useTranslate } from '@/i18n/use-translate'
 import { openBotHomeTab, useBotHomeWorkspaces } from '@/lib/bot-catalog'
@@ -23,7 +24,11 @@ import { PelagoCompanySidebarChannelsSection } from './PelagoCompanySidebarChann
 import { PelagoCompanySidebarRail, type PelagoPrimaryNavItem } from './PelagoCompanySidebarRail'
 import { switchPelagoWorkspaceTier } from './pelago-mode-workspace-memory'
 import { PelagoSidebarFooter } from './PelagoSidebarFooter'
-import { groupPelagoRosterBots, PelagoSidebarBotRow } from './PelagoSidebarRosterRows'
+import {
+  groupPelagoRosterBots,
+  PelagoSidebarBotRow,
+  PelagoSidebarRosterGroupHeader
+} from './PelagoSidebarRosterRows'
 
 function runNav(
   fn: (s: ReturnType<typeof useAppStore.getState>) => void,
@@ -338,9 +343,19 @@ export function PelagoCompanySidebar({
             rosterGroups.map((group) => (
               <div key={group.id} className="flex flex-col gap-0.5">
                 {group.label ? (
-                  <div className="px-2 pb-0.5 text-3xs font-medium text-sidebar-foreground/70">
-                    {group.label}
-                  </div>
+                  <PelagoSidebarRosterGroupHeader
+                    groupId={group.id}
+                    label={group.label}
+                    onAddEmployee={(deptId, deptName) =>
+                      navAndClose(() =>
+                        openBotTemplates(undefined, {
+                          departmentId: deptId,
+                          departmentName: deptName,
+                          hostId
+                        })
+                      )
+                    }
+                  />
                 ) : null}
                 {group.bots.map((bot) => (
                   <PelagoSidebarBotRow

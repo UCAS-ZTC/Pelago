@@ -83,12 +83,19 @@ export function botImportKickoff(from: BotImportedFrom, botName: string): string
 
 /** Orca's first turn to a new bot, sent again by Try again: an import's for a bot made from another
  *  app's, a link's for one made from a shared link, a template's for one made from a template. */
-export function botFirstKickoff(bot: {
-  name: string
-  importedFrom?: BotImportedFrom
-  sharedFrom?: Pick<BotSharedFrom, 'sharedBy'>
-  templateId?: string
-}): string {
+export function botFirstKickoff(
+  bot: {
+    name: string
+    importedFrom?: BotImportedFrom
+    sharedFrom?: Pick<BotSharedFrom, 'sharedBy'>
+    templateId?: string
+    botLanguage?: 'zh' | 'zh-Hant' | 'en'
+    templateNameShown?: string
+  },
+  options?: { locale?: 'zh' | 'zh-Hant' | 'en'; shownName?: string }
+): string {
+  const effectiveLocale = options?.locale ?? bot.botLanguage
+  const effectiveShownName = options?.shownName ?? bot.templateNameShown
   if (bot.importedFrom) {
     return botImportKickoff(bot.importedFrom, bot.name)
   }
@@ -96,7 +103,19 @@ export function botFirstKickoff(bot: {
     return botShareKickoff(bot.sharedFrom)
   }
   const template = botTemplate(bot.templateId)
-  return template ? botTemplateKickoff(template) : BOT_CREATED_KICKOFF
+  if (template) {
+    return botTemplateKickoff(template, {
+      locale: effectiveLocale,
+      shownName: effectiveShownName
+    })
+  }
+  if (effectiveLocale === 'zh') {
+    return `${BOT_CREATED_KICKOFF} 请默认使用简体中文向主人打招呼并沟通。`
+  }
+  if (effectiveLocale === 'zh-Hant') {
+    return `${BOT_CREATED_KICKOFF} 請預設使用繁體中文向主人打招呼並溝通。`
+  }
+  return BOT_CREATED_KICKOFF
 }
 
 /** A bot found in another app on this computer. */

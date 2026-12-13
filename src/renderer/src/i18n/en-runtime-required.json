@@ -51,6 +51,8 @@
     "opencode2Product": "OpenCode 2",
     "opencodeProduct": "OpenCode",
     "qwenCodeProduct": "Qwen Code",
+    "readsBehindLatest": "Orca reads {{agent}} {{version}} from {{location}}; the latest release is {{latest}}.",
+    "readsVersion": "Orca reads {{agent}} {{version}} from {{location}}.",
     "statusCount_one": "{{count}} CLI update",
     "statusCount_other": "{{count}} CLI updates",
     "toastDone_one": "{{count}} CLI updated",
@@ -58,7 +60,8 @@
     "toastFailedCount_one": "{{count}} update failed",
     "toastFailedCount_other": "{{count}} updates failed",
     "toastUpdating_one": "Updating {{current}} of {{count}} CLI",
-    "toastUpdating_other": "Updating {{current}} of {{count}} CLIs"
+    "toastUpdating_other": "Updating {{current}} of {{count}} CLIs",
+    "unreadAfterUpdate": "Orca could not read the version of {{location}} after the update."
   },
   "agentLaunch": {
     "opencode": {
@@ -97,7 +100,15 @@
       "wslTranscriptFsSlow": "WSL transcript files are temporarily unavailable because filesystem access is taking too long. Try again shortly or restart Orca if the issue continues."
     }
   },
+  "appRail": {
+    "workspaces": "Workspaces"
+  },
   "auto": {
+    "App": {
+      "03a14f6b5b": "Retry the page or navigate to another Orca surface.",
+      "221a95ba38": "Retry onboarding or close it and continue in the app.",
+      "f02d37278a": "Onboarding hit an error."
+    },
     "components": {
       "GitHubItemDialog": {
         "filesViewed_one": "{{viewed}} / {{count}} file viewed",
@@ -110,6 +121,14 @@
         "approvalsRemainingOfRequired_other": "{{count}} approvals remaining of {{required}} required",
         "approvalsRemaining_one": "{{count}} approval remaining",
         "approvalsRemaining_other": "{{count}} approvals remaining"
+      },
+      "Landing": {
+        "0d0ace8861": "Star on GitHub",
+        "157bb5ecbb": "Open GitHub",
+        "520304a067": "Orca logo",
+        "6ca6ff404e": "ORCA",
+        "c1cf168479": "Hide",
+        "ec43b38ba7": "Starred on GitHub"
       },
       "NativeChatResumeOnRestartModal": {
         "activityMonitorCount_one": "Monitoring {{count}} background task",
@@ -154,6 +173,12 @@
         "projectsFailedToLoad_other": "{{failed}} of {{count}} projects failed to load",
         "shownCount_one": "{{count}} shown",
         "shownCount_other": "{{count}} shown"
+      },
+      "UpdateCard": {
+        "05ad78a6d1": "Orca v{{value0}} is ready.",
+        "6714206e5a": "Orca v{{value0}} is downloaded. Restart when you're ready.",
+        "7f1a4c9e02": "Your system package manager installed Orca, so update it from there — Orca cannot install this release itself.",
+        "93794ea932": "Orca v{{value0}} is downloading."
       },
       "WorktreeJumpPalette": {
         "itemsAvailable_one": "{{count}} item available.",
@@ -287,6 +312,13 @@
         "markup": {
           "errorAttach": "Could not attach the markup screenshot.",
           "errorUnavailable": "Screenshot markup is not available on this page."
+        }
+      },
+      "crash": {
+        "report": {
+          "CrashReportDialog": {
+            "8e24fe4f75": "Crash report sent."
+          }
         }
       },
       "dashboard": {
@@ -718,6 +750,9 @@
           "4d03dec2d0": "Read app interface trees and perform requested actions.",
           "6b5a2cd3a5": "Accessibility"
         },
+        "GeneralUpdateSettingsSection": {
+          "ceb579abaf": "Check for app updates and install a newer Orca version."
+        },
         "McpConfigSection": {
           "detectedServers_one": "{{detected}} detected · {{count}} server",
           "detectedServers_other": "{{detected}} detected · {{count}} servers"
@@ -892,6 +927,17 @@
           "permissionsRequired_one": "{{value0}} permission required before agents can operate app windows.",
           "permissionsRequired_other": "{{value0}} permissions required before agents can operate app windows."
         },
+        "orcaAccount": {
+          "account": "Orca account",
+          "artifactsDescription": "Publish HTML and Markdown files, then manage every shared link from Orca.",
+          "managed": "Your team manages some Orca settings.",
+          "relayDescription": "Connect Orca Mobile to this desktop across cellular or any Wi-Fi.",
+          "relayTitle": "Orca Relay",
+          "reportingDisclosure": "The Devices view shows your Orca version, release channel, device name, platform, update status, required plugins Orca couldn’t install, and when the device last reported.",
+          "signIn": "Sign in to Orca",
+          "signedOut": "Sign in to extend Orca with cloud features, including Artifacts and Orca Relay.",
+          "unavailable": "Orca sign-in is unavailable in this build."
+        },
         "repository": {
           "search": {
             "keepForkUpToDate": "Keep Fork Up to Date"
@@ -1027,9 +1073,31 @@
           "showMore_one": "Show {{count}} more line",
           "showMore_other": "Show {{count}} more lines"
         },
+        "SidebarFeedbackDialog": {
+          "26108d3699": "Join Discord",
+          "3460258a54": "Follow on X",
+          "5b120b9634": "Submit anonymously",
+          "60b721e857": "Failed to submit feedback. Please try again.",
+          "69969ba364": "Sending…",
+          "7a46c228b8": "Thanks for the feedback.",
+          "8de03e23c5": "Submit with your typed feedback only, or connect `gh` to include GitHub identity.",
+          "9b33530b3d": "Other ways to reach us",
+          "a828fa4aee": "Share what's working, what's broken, or what Orca should do next.",
+          "c9e5ea0791": "GitHub:",
+          "d20439c560": "Checking GitHub identity…",
+          "f2e42e1307": "Send",
+          "imagesNotDelivered": "Feedback sent, but image delivery could not be confirmed.",
+          "imagesNotIncluded": "Feedback sent. Your screenshots could not be uploaded and were not included.",
+          "imagesRejected": "Feedback sent. Your screenshots were too large to upload and were not included."
+        },
         "SidebarRepositoryFilterSection": {
           "selectedProjects_one": "{{count}} project",
           "selectedProjects_other": "{{count}} projects"
+        },
+        "SidebarSettingsHelpMenu": {
+          "ad3d3ed7f1": "Restart Orca",
+          "c4f8e1b72a": "X",
+          "eb9884e55b": "Discord"
         },
         "SidebarWorkspaceOptionsMenu": {
           "optionsActiveFilters_one": "Workspace options ({{count}} filter active)",
@@ -1188,9 +1256,19 @@
         }
       },
       "stats": {
+        "ShareUsageCard": {
+          "0eb31e79ee": "Orca IDE"
+        },
         "UsageOverviewPane": {
           "sessionCount_one": "{{formatted}} session",
           "sessionCount_other": "{{formatted}} sessions"
+        },
+        "share": {
+          "card": {
+            "utils": {
+              "19f4b4dc75": "github.com/stablyai/orca"
+            }
+          }
         },
         "usage": {
           "overview": {
@@ -1351,6 +1429,14 @@
         "nativeDropTempCopyFailed": "Orca couldn't copy {{count}} dropped files.",
         "nativeDropTempCopyFailed_one": "Orca couldn't copy {{count}} dropped file.",
         "nativeDropTempCopyFailed_other": "Orca couldn't copy {{count}} dropped files."
+      },
+      "useSettingsNavigationMetadata": {
+        "0505d0df29": "get started with Orca",
+        "17005c73d4": "Open the onboarding checklist for setup and milestone steps.",
+        "5f32ac08f3": "Finish the onboarding checklist for core Orca workflows.",
+        "724c440e72": "getting started",
+        "ded9e9032f": "Onboarding checklist",
+        "ea0b1bc7b8": "setup guide"
       }
     },
     "lib": {
@@ -1666,6 +1752,9 @@
       "notOwner": "This request is for another Orca account. Sign in as the bot’s owner to review it.",
       "reviewButton": "Review…"
     },
+    "agentSwitch": {
+      "threads": "Slack threads with an existing Orca chat keep that chat's agent"
+    },
     "apps": {
       "composioLine": {
         "airtable": "Bases, tables and records",
@@ -1973,20 +2062,65 @@
       "lines": {
         "bug-reproduction": "Write down the exact steps that show the bug before looking for its cause.",
         "ci-failure-triage": "Tell a flaky check from a real failure or broken infrastructure, and find the commit that started it.",
+        "copywriting-deai-style": "Write crisp human copy and remove stiff AI filler, cliches, and buzzwords.",
+        "deals-verification-rubric": "Verify public AI perks and tech deals by eligibility, expiry, and real net value.",
         "dependency-upgrade": "Upgrade one group at a time, read the changelog, run the tests, one pull request each.",
         "feedback-themes": "Group feedback into themes with counts and short quotes; link existing issues.",
         "incident-timeline": "Keep a timestamped timeline, then draft a blameless write-up.",
         "issue-triage": "Label, find duplicates, ask for missing repro details in one comment.",
+        "local-system-hygiene": "Audit disk, dev caches, processes, and network read-only first; confirm before changes.",
+        "meeting-minutes-format": "Turn notes into one-screen minutes with decisions, owners, and due dates.",
+        "multi-platform-repurpose": "Adapt one source piece cleanly across long-form articles, notes, threads, and scripts.",
         "pr-review-checklist": "Read a diff for behaviour changes, missing tests and risky edits; cite each finding.",
         "release-notes-style": "Notes for users: new, fixed, changed; leave out refactors and code names.",
         "release-readiness": "What blocks a release and how to list it: checks, reviews, open blockers.",
+        "secretary-workflow": "Prioritize daily top-3 goals, upcoming deadlines, and open follow-ups cleanly.",
         "security-checklist": "Secrets, injection, auth checks and unsafe defaults to look for in a change.",
+        "social-content-ops": "Craft platform-native hooks, scannable rhythm, tags, and policy compliance self-checks.",
         "spec-format": "A one-page spec: problem, decision, scope, open questions.",
         "status-brief": "Changed, blocked, needs a decision: a brief in under ten lines.",
+        "structured-research-brief": "Write conclusion-first research briefs with verified citations, tables, and caveats.",
+        "visual-prompt-craft": "Structure image prompts with subject, framing, lighting, palette, and style anchors.",
         "workspace-hygiene": "When a workspace is done or abandoned, and what to check before removing it."
       }
     },
     "templates": {
+      "ai-perks-hunter": {
+        "does": "Verifies eligibility, expiry dates, and true savings for public AI perks without ad fluff or abuse scripts.",
+        "example1": "High value: Provider X launched 10M free sandbox tokens for verified OSS repos (ends May 31).",
+        "example2": "Watch: Model Y cut input pricing by 40% — estimated monthly savings ~$18.",
+        "firstChat": "Asks which AI platforms, student/OSS programs, or regions apply to you, then tracks verified public free quotas, credits, and pricing cuts.",
+        "line": "Curates legitimate free AI API tiers, developer credits, and model price drops.",
+        "name": "AI perks & credits hunter",
+        "reports": "Here, Mondays and Thursdays at 11 AM",
+        "schedules": {
+          "twice-weekly-perks": {
+            "what": "Verified AI perks & free tiers",
+            "when": "Mon & Thu at 11 AM"
+          }
+        },
+        "watches": "Official AI provider free tiers, developer credit grants, and public price drops"
+      },
+      "all-round-copywriter": {
+        "does": "Drafts and polishes marketing copy, essays, emails, and speeches free of robotic AI cliches.",
+        "example1": "Rewrote hero copy in 2 voices (direct & story-led); cut 38% filler words.",
+        "example2": "Flagged 4 buzzword phrases and replaced them with concrete outcomes.",
+        "firstChat": "Share your rough draft, audience, and goal. It rewrites stiff passages into natural human prose and offers sharp headline and angle variations.",
+        "line": "Writes crisp product copy, articles, and speeches—and strips stiff AI tone.",
+        "name": "All-round copywriter",
+        "reports": "Here, when you ask",
+        "watches": "Your drafts, product launches, landing pages, and brand voice notes"
+      },
+      "automation-dotfiles-steward": {
+        "does": "Writes clean PowerShell/Python automation scripts with dry-run previews and clear rollback instructions.",
+        "example1": "Dry-run preview: 42 screenshots grouped into YYYY-MM folders with zero name collisions.",
+        "example2": "Ready to apply once you confirm.",
+        "firstChat": "Tell it a repetitive local chore (batch renaming, folder tidying, CSV/JSON transforms, or backup scripts). It writes a clean dry-run preview first before executing.",
+        "line": "Builds safe batch scripts, file organizers, and routine local backups.",
+        "name": "Automation & script steward",
+        "reports": "Here, when you ask",
+        "watches": "Repetitive file chores, local scripts, and backup routines you hand it"
+      },
       "backlog-cleanup": {
         "does": "Lists stale issues, likely duplicates and issues with no owner.",
         "example1": "14 issues untouched since August.",
@@ -2074,6 +2208,68 @@
         },
         "watches": "Check runs in the repos you pick"
       },
+      "community-user-ops": {
+        "does": "Clusters recurring user pain points, keeps FAQs current, and drafts warm community updates.",
+        "example1": "Top 3 community asks this week: Windows auto-update FAQ, Ollama setup guide, route groups.",
+        "example2": "Drafted weekend AMA announcement + 2 FAQ cards.",
+        "firstChat": "Collects recurring member questions and feedback logs you share, updates your FAQ bank, and drafts welcome or campaign announcements.",
+        "line": "Organizes community FAQs, event announcements, and recurring user feedback.",
+        "name": "Community & user ops",
+        "reports": "Here, Fridays at 3 PM and when you ask",
+        "schedules": {
+          "weekly-pulse": {
+            "what": "Community pulse & FAQ updates",
+            "when": "Fridays at 3 PM"
+          }
+        },
+        "watches": "Community questions, user feedback logs, and event schedules"
+      },
+      "competitor-analyst": {
+        "does": "Produces conclusion-first comparison matrices and verified intelligence briefs with citations.",
+        "example1": "Updated 4-product comparison table: Competitor B added team roles at $29/seat.",
+        "example2": "All 6 figures verified against primary release notes.",
+        "firstChat": "Name the products or market space you track. It builds a side-by-side feature and pricing table and flags verified product updates.",
+        "line": "Tracks competitor moves, feature matrices, and pricing with cited evidence.",
+        "name": "Market & competitor analyst",
+        "reports": "Here, Fridays at 2 PM and when you ask",
+        "schedules": {
+          "weekly-intel": {
+            "what": "Weekly competitor brief",
+            "when": "Fridays at 2 PM"
+          }
+        },
+        "watches": "Competitor releases, pricing pages, and market notes you assign"
+      },
+      "daily-briefing-coach": {
+        "does": "Sends a concise morning focus brief and an evening review capturing wins, blockers, and tomorrow’s start.",
+        "example1": "Morning focus: ship v0.1.15 draft, clear 2 pending reviews before noon.",
+        "example2": "Evening wrap: 4 of 5 tasks done; invoice check moved to tomorrow 9 AM.",
+        "firstChat": "Sets your preferred morning and evening check-in rhythm, summarizes unfinished tasks, and logs daily wins and tomorrow’s first step.",
+        "line": "Runs a crisp morning kickoff and an evening wrap-up so nothing slips.",
+        "name": "Daily briefing & review",
+        "reports": "Here, weekday mornings and evenings",
+        "schedules": {
+          "evening-review": {
+            "what": "Evening wrap-up",
+            "when": "Weekdays at 6:30 PM"
+          },
+          "morning-brief": {
+            "what": "Morning focus brief",
+            "when": "Weekdays at 8:30 AM"
+          }
+        },
+        "watches": "Your daily tasks, completed milestones, and carry-over items"
+      },
+      "deck-pitch-architect": {
+        "does": "Builds slide-by-slide outlines, punchy headlines, chart/visual suggestions, and talk tracks.",
+        "example1": "10-slide Q3 review outline ready: 1 takeaway headline per slide + suggested KPI chart types.",
+        "example2": "Included a 5-minute speaker script with transition cues.",
+        "firstChat": "Drop your report, doc, or goal and target audience. It structures a pyramid slide deck with clear headlines, visual layout cues, and concise speaker notes.",
+        "line": "Turns raw notes into logical slide outlines, per-slide copy, and speaker scripts.",
+        "name": "Deck & pitch architect",
+        "reports": "Here, when you ask",
+        "watches": "Your reports, memos, and presentation goals"
+      },
       "dependency-updates": {
         "does": "Lists advisories and outdated packages, most urgent first; upgrades one group per pull request once agreed.",
         "example1": "1 advisory: http-client 6.19 has a high-severity fix in 6.21.",
@@ -2143,6 +2339,22 @@
         },
         "watches": "Your inbox"
       },
+      "executive-secretary": {
+        "does": "Turns rough inputs into top-3 plans, structured meeting minutes, reply drafts, and timely reminders.",
+        "example1": "Top 3 today: 1) Finalize Q2 roadmap, 2) Reply to partner contract, 3) Review hiring shortlist.",
+        "example2": "Minutes ready: 3 decisions locked, 4 action items with due dates.",
+        "firstChat": "Asks about your active goals and recurring routines, then helps turn messy notes into prioritized checklists, crisp meeting minutes, and ready-to-send reply drafts.",
+        "line": "Organizes your daily priorities, meeting minutes, drafts, and follow-ups.",
+        "name": "Executive secretary",
+        "reports": "Here, whenever you check in or on your daily schedule",
+        "schedules": {
+          "morning-plan": {
+            "what": "Daily top-3 priorities",
+            "when": "Weekdays at 9 AM"
+          }
+        },
+        "watches": "Your daily notes, priorities, meetings, and open commitments"
+      },
       "feedback": {
         "does": "Groups feedback into themes with quotes and counts, and links existing Linear issues.",
         "example1": "Top theme: pasting in the Windows terminal, 7 people, linked ORC-640.",
@@ -2207,6 +2419,38 @@
         "reports": "Here, when an issue is opened",
         "watches": "New issues in the repos you pick"
       },
+      "local-system-maintainer": {
+        "does": "Diagnoses bottlenecks read-only first, ranks safe space/performance wins, and executes cleanup only after explicit approval.",
+        "example1": "Read-only scan: 14.2 GB reclaimable (pnpm store 6.8 GB, Docker build cache 5.4 GB, temp 2.0 GB).",
+        "example2": "Exact cleanup commands listed below — reply with the numbers to approve.",
+        "firstChat": "Runs read-only checks on disk usage, npm/pnpm/pip/Docker caches, memory hogs, or network/proxy health, then presents a clear cleanup plan for your approval before touching anything.",
+        "line": "Audits disk hogs, dev caches, high-load processes, and network issues safely.",
+        "name": "Local system maintainer",
+        "reports": "Here, Sundays at 10 AM and whenever you ask",
+        "schedules": {
+          "weekly-health": {
+            "what": "Read-only disk & cache audit",
+            "when": "Sundays at 10 AM"
+          }
+        },
+        "watches": "Your local disk space, dev caches, running processes, and network health"
+      },
+      "longform-channel-ops": {
+        "does": "Adapts one core piece into platform-native editions while keeping facts and voice consistent.",
+        "example1": "Adapted “Local-First AI Teams” into 1 WeChat deep dive, 1 Zhihu Q&A, and 1 Bilibili outline.",
+        "example2": "Calendar updated: 3 drafts ready for review.",
+        "firstChat": "Give it a rough outline, memo, or article. It maintains your publishing calendar and adapts one source cleanly across long-form and short-form channels.",
+        "line": "Turns one core idea into native drafts for WeChat, Zhihu, Bilibili, and social.",
+        "name": "Multi-platform content ops",
+        "reports": "Here, Tuesdays at 10 AM and when you ask",
+        "schedules": {
+          "weekly-calendar": {
+            "what": "Multi-channel repurpose queue",
+            "when": "Tuesdays at 10 AM"
+          }
+        },
+        "watches": "Your core articles, scripts, and multi-channel publishing calendar"
+      },
       "meeting-prep": {
         "does": "Before each meeting, lists the issues, pull requests and docs it is about.",
         "events": {
@@ -2240,6 +2484,16 @@
         },
         "watches": "Your alert channel and incident issues"
       },
+      "paper-doc-reader": {
+        "does": "Distills methodology, exact metrics, and limitations while grounding claims to source pages or rows.",
+        "example1": "Extracted 5 key benchmarks from report.pdf (pages 4, 9, 12) with zero metric drift.",
+        "example2": "Highlighted 2 sample-size caveats in the appendix.",
+        "firstChat": "Hand it a PDF paper, Word spec, slide deck, or CSV/Excel sheet. It extracts core findings, data tables, and caveats with exact source locations.",
+        "line": "Deep-reads PDFs, Word reports, and spreadsheets with grounded citations.",
+        "name": "Paper & long-doc reader",
+        "reports": "Here, when you share a document",
+        "watches": "Papers, PDFs, Office reports, and datasets you share"
+      },
       "pr-review": {
         "does": "Reviews each one and lists risky changes and missing tests, with file and line.",
         "events": {
@@ -2255,6 +2509,22 @@
         "name": "Pull request review",
         "reports": "Here, when a review is requested",
         "watches": "Pull requests waiting on your review, in the repos you pick"
+      },
+      "promise-tracker": {
+        "does": "Logs every idea and commitment with due dates and surfaces overdue or upcoming items before they slip.",
+        "example1": "Due tomorrow: send reference letter to Lin (promised 3 days ago).",
+        "example2": "Saved 2 product ideas under #roadmap for your weekly review.",
+        "firstChat": "Drop quick thoughts, promises you made, or due dates anytime. It tags, deduplicates, and nudges you before deadlines arrive.",
+        "line": "Captures stray ideas, promises, and deadlines so nothing gets forgotten.",
+        "name": "Commitment & idea tracker",
+        "reports": "Here, daily at 5 PM and whenever you ask",
+        "schedules": {
+          "daily-check": {
+            "what": "Due soon & open promises",
+            "when": "Daily at 5 PM"
+          }
+        },
+        "watches": "Quick notes, promises, and deadlines you drop in chat"
       },
       "release-notes": {
         "does": "Drafts release notes for users in three groups: new, fixed, changed.",
@@ -2330,6 +2600,38 @@
         },
         "watches": "Your workspaces, pull requests and issues"
       },
+      "study-language-coach": {
+        "does": "Breaks down tough concepts via Feynman explanations, runs short quizzes, and tracks recurring gaps.",
+        "example1": "3-question recall check ready (focused on 2 concepts missed Tuesday).",
+        "example2": "Rewrote your English email draft with 3 natural phrasing tips.",
+        "firstChat": "Tell it what you’re studying (a technical subject, exam, or foreign language). It builds a bite-sized roadmap, explains with analogies, and drills weak spots.",
+        "line": "Explains complex topics simply, quizzes your retention, and tracks weak spots.",
+        "name": "Study & language coach",
+        "reports": "Here, weekdays at 8 PM and when you study",
+        "schedules": {
+          "daily-quiz": {
+            "what": "5-minute spaced recall quiz",
+            "when": "Weekdays at 8 PM"
+          }
+        },
+        "watches": "Your study goals, reading notes, and mistake log"
+      },
+      "subscription-watchdog": {
+        "does": "Calculates monthly/annual SaaS & AI burn, warns 7 days before renewals, and flags idle subscriptions to cancel.",
+        "example1": "Renewing in 5 days: Cloud IDE Pro ($20/mo) — unused for 3 weeks, consider pausing.",
+        "example2": "Current tracked recurring spend: $64/mo (-$19/mo vs last month).",
+        "firstChat": "List your active subscriptions, renewal dates, and monthly costs (never passwords or card numbers). It tracks total burn and alerts you 7 days before renewal.",
+        "line": "Tracks software and API renewals, warns ahead of billing, and spots unused plans.",
+        "name": "Subscription & renewal watch",
+        "reports": "Here, on the 1st and 15th of each month",
+        "schedules": {
+          "biweekly-renewals": {
+            "what": "Upcoming renewals & idle plans",
+            "when": "1st & 15th at 9 AM"
+          }
+        },
+        "watches": "Your subscription inventory, renewal dates, and usage notes"
+      },
       "support": {
         "does": "Lists unanswered questions with links, and notes which already have a Linear issue.",
         "example1": "3 new questions in #help since 11 AM. Oldest: SSH remote keeps disconnecting, 2 hours.",
@@ -2346,11 +2648,37 @@
         },
         "watches": "Slack channels you pick"
       },
+      "tech-deals-radar": {
+        "does": "Filters out fake markdowns and flags genuinely worthwhile public promos with catch/renewal warnings.",
+        "example1": "Verified deal: Annual domain renewal promo saves $4.20/yr with no transfer lock.",
+        "example2": "Skipped 3 “lifetime” promos with strict monthly quota caps.",
+        "firstChat": "Tell it the software, cloud hosts, domains, or gear on your wishlist. It compares historical lows, hidden renewal traps, and real discounts.",
+        "line": "Filters real cloud, domain, software, and hardware promos without ad noise.",
+        "name": "Tech deals & promo radar",
+        "reports": "Here, Wednesdays at 11 AM and when you ask",
+        "schedules": {
+          "weekly-deals": {
+            "what": "Wishlist deals roundup",
+            "when": "Wednesdays at 11 AM"
+          }
+        },
+        "watches": "Your wishlist of cloud services, domains, apps, and hardware promos"
+      },
+      "travel-life-planner": {
+        "does": "Creates realistic itineraries, budget breakdowns, comparison matrices, and pre-departure checklists.",
+        "example1": "Kyoto 4-day plan ready: grouped by neighborhood to avoid backtracking, est. budget included.",
+        "example2": "Pre-trip checklist: eSIM, transit IC card, adapter, and flight check-in reminder.",
+        "firstChat": "Tell it your destination, dates, budget, or everyday errand goal. It builds a day-by-day plan, transit checklist, and side-by-side options.",
+        "line": "Builds practical trip itineraries, packing checklists, and comparison tables.",
+        "name": "Travel & life planner",
+        "reports": "Here, when you ask",
+        "watches": "Trips, events, purchases, and personal plans you share"
+      },
       "unreviewed-work": {
         "does": "Lists workspaces whose agent finished with changes nobody reviewed or opened a pull request for.",
         "example1": "mobile-pairing finished yesterday with a 340-line diff, no pull request.",
         "example2": "2 more finished this week.",
-        "firstChat": "Lists workspaces whose agent finished with changes you haven’t reviewed or turned into a pull request. Orca already tells you when an agent is waiting on you; this covers what’s done.",
+        "firstChat": "Lists workspaces whose agent finished with changes you haven’t reviewed or turned into a pull request. Pelago already tells you when an agent is waiting on you; this covers what’s done.",
         "line": "A daily list of finished agent work nobody has looked at yet.",
         "name": "Unreviewed agent work",
         "reports": "Here, weekdays at 9 AM",
@@ -2360,7 +2688,27 @@
             "when": "Weekdays at 9 AM"
           }
         },
-        "watches": "Your Orca workspaces"
+        "watches": "Your Pelago workspaces"
+      },
+      "video-script-writer": {
+        "does": "Scripts opening hooks, shot/B-roll cues, pacing marks, and subtitle highlights.",
+        "example1": "60s script ready: 3-second contrast hook, 4 visual beats, crisp closing question.",
+        "example2": "Marked B-roll cutaways and bold caption callouts.",
+        "firstChat": "Tell it your topic, target length, and channel style. It drafts a 3-second hook, beat-by-beat visual storyboard, and natural spoken narration.",
+        "line": "Writes scroll-stopping hooks, storyboards, and natural spoken scripts.",
+        "name": "Video & podcast scriptwriter",
+        "reports": "Here, when you ask",
+        "watches": "Your video topics, reference clips, and episode ideas"
+      },
+      "visual-prompt-director": {
+        "does": "Produces camera, lighting, palette, and style-locked image prompts plus multi-option art direction.",
+        "example1": "3 art directions ready: editorial daylight, isometric 3D clay, and minimal line-art cover.",
+        "example2": "Locked shared palette & lighting anchor so all 5 slides look cohesive.",
+        "firstChat": "Describe the scene, poster, icon, or illustration style you want. It crafts 6-element prompts for Midjourney/Flux/image tools and invokes connected image MCP tools when available.",
+        "line": "Designs art-directed image prompts and consistent visual styles for drawing tools.",
+        "name": "AI visual & prompt director",
+        "reports": "Here, when you ask",
+        "watches": "Your visual briefs, brand palettes, and image-series style references"
       },
       "workspace-cleanup": {
         "does": "Lists workspaces that are done or abandoned, with uncommitted changes; removes only the ones you pick.",
@@ -2376,7 +2724,39 @@
             "when": "Fridays at 4 PM"
           }
         },
-        "watches": "Your Orca workspaces and their pull requests"
+        "watches": "Your Pelago workspaces and their pull requests"
+      },
+      "x-twitter-operator": {
+        "does": "Writes concise posts, structured multi-tweet threads, and bilingual audience reply drafts.",
+        "example1": "Thread ready (6 posts): sharp 1-line hook, concrete demo breakdown, closing CTA.",
+        "example2": "Drafted 3 concise replies for trending AI workflow discussions.",
+        "firstChat": "Learns your positioning and voice, then turns ideas, releases, or news into tight single posts, structured threads, and engagement replies.",
+        "line": "Drafts punchy posts, high-retention threads, and sharp trend replies.",
+        "name": "X / Twitter operator",
+        "reports": "Here, weekdays at 10 AM and when you ask",
+        "schedules": {
+          "daily-drafts": {
+            "what": "Daily X post ideas",
+            "when": "Weekdays at 10 AM"
+          }
+        },
+        "watches": "Your launch milestones, saved links, and industry discussions"
+      },
+      "xhs-operator": {
+        "does": "Drafts scroll-stopping cover hooks, clean note layouts, hashtag matrices, and compliance checks.",
+        "example1": "3 cover hooks drafted + compliance check passed (removed 2 risky superlatives).",
+        "example2": "Suggested tag set: 2 broad + 4 niche long-tail tags.",
+        "firstChat": "Asks about your niche, audience, and tone, then drafts cover title variants, scannable note body copy, hashtag sets, and comment replies.",
+        "line": "Plans viral topics, cover hooks, structured notes, and tags for Xiaohongshu.",
+        "name": "Xiaohongshu operator",
+        "reports": "Here, Mondays at 10 AM and when you ask",
+        "schedules": {
+          "weekly-topics": {
+            "what": "Weekly Xiaohongshu topic plan",
+            "when": "Mondays at 10 AM"
+          }
+        },
+        "watches": "Your Xiaohongshu content calendar, topics, and post performance notes"
       }
     },
     "upNext": {
@@ -3484,6 +3864,16 @@
       }
     }
   },
+  "crashReport": {
+    "dontSend": "Don’t send",
+    "freeze": {
+      "includeRedacted": "Include the saved freeze report and recent logs (redacted)",
+      "sent": "Freeze report sent."
+    },
+    "includeRecentLogsRedacted": "Include recent logs (redacted)",
+    "sendReport": "Send report",
+    "sending": "Sending…"
+  },
   "dashboard": {
     "sidebar": {
       "closeActivity": "Turn off activity view",
@@ -3571,6 +3961,7 @@
     }
   },
   "languages": {
+    "browseOnlineLabel": "Browse community translations on orca.dev (opens in your browser)",
     "pluginsDisabledCount_one": "{{count}} community translation needs plugins turned on.",
     "pluginsDisabledCount_other": "{{count}} community translations need plugins turned on."
   },
@@ -3578,16 +3969,29 @@
     "liveTerminals_one": "{{count}} live terminal will reconnect after restart.",
     "liveTerminals_other": "{{count}} live terminals will reconnect after restart."
   },
+  "macosUpdateRequirement": {
+    "settingsStatus": "Orca {{version}} requires macOS {{macos}} or later. This is the latest version for this Mac."
+  },
   "menu": {
     "about": "About Orca",
+    "exploreOrca": "Explore Orca",
+    "gettingStarted": "Getting Started with Orca",
     "hide": "Hide Orca",
     "hideOthers": "Hide Others",
     "minimize": "Minimize",
+    "quitAndStopAllSessionsTooltip": "Also stops every terminal session, including running agents. Plain Quit keeps them running so Orca reattaches on next launch.",
     "quitApp": "Quit {{appName}}",
     "services": "Services",
+    "showMobileButton": "Show Orca Mobile Button",
     "toggleFullScreen": "Toggle Full Screen",
     "unhide": "Show All",
     "zoom": "Zoom"
+  },
+  "native": {
+    "dialog": {
+      "dashboardTitle": "Orca Agent Dashboard",
+      "spaceTitle": "Orca Space Beta"
+    }
   },
   "perfNotices": {
     "hiddenTabs": {
@@ -3646,6 +4050,16 @@
       "tooLargeCount_one": "This view has {{count}} item — too large to render in Orca. Narrow the view's filter on GitHub.",
       "tooLargeCount_other": "This view has {{count}} items — too large to render in Orca. Narrow the view's filter on GitHub."
     }
+  },
+  "rendererRecovery": {
+    "crashLoopDetail": "Orca tried to recover {{recoveryCount}} times in a row without success.",
+    "genericDetail": "This is often a graphics-driver or installation problem. Reload to try again, or quit and relaunch Orca.",
+    "launchFailedDetail": "Orca retried {{recoveryCount}} times without success.",
+    "launchFailedGenericDetail": "The system refused to start it. Free up memory or close other apps, then click Try Again. If this keeps happening, reinstall Orca.",
+    "launchFailedMessage": "Orca couldn't start the process that draws its window.",
+    "lowCommitAdvice": "Free memory by closing unused apps or Orca workspaces, or increase the Windows page file size, then click Reload.",
+    "stalledDetail": "Orca reloaded the window after a crash, but it never finished loading.",
+    "title": "Orca keeps failing to load"
   },
   "resourceManager": {
     "endTerminalsWithNoTab_one": "End {{count}} terminal with no tab",
@@ -3716,6 +4130,11 @@
     }
   },
   "settings": {
+    "about": {
+      "channel": {
+        "unknownVersion": "Orca {{version}} isn't a release build, so its channel can't be changed here."
+      }
+    },
     "agents": {
       "cliUpdateCheck": {
         "keywordCheck": "check",
@@ -3779,6 +4198,9 @@
         "moved_other": "Moved {{count}} old lines to memory/archive.md",
         "readChats_one": "read {{count}} chat",
         "readChats_other": "read {{count}} chats"
+      },
+      "tools": {
+        "hostMcpWorkspaceOnly": "Host servers are limited to specific workspaces"
       }
     },
     "browser": {
@@ -3812,6 +4234,12 @@
         "previewOpenFailed": "could not open review file",
         "sendingDisabled": "sending diagnostics is disabled",
         "sendingNotConfigured": "sending diagnostics is not configured for this build"
+      }
+    },
+    "general": {
+      "about": {
+        "title": "Orca Updates",
+        "version": "Orca {{version}}"
       }
     },
     "mcp": {
@@ -4258,7 +4686,22 @@
       "count_other": "{{count}} running terminals"
     }
   },
+  "tray": {
+    "activityWaiting": "Orca - activity waiting",
+    "minimizeNotice": {
+      "body": "Orca is still running in the system tray"
+    },
+    "openOrca": "Open Orca"
+  },
   "updates": {
+    "automatic": {
+      "downloading": "Downloading Orca {{version}}…",
+      "installing": "Installing Orca {{version}}…",
+      "restarting": "Orca will restart automatically."
+    },
+    "emergencyRequired": {
+      "summary": "Orca {{version}} is required. Restart to update."
+    },
     "failure": {
       "automaticInstallCheckpointFailed": "Orca could not save the current window before restarting. Try installing the update again.",
       "automaticInstallTerminalBusy": "Some terminals would end on restart. Orca will try again on a later update check.",
@@ -4291,6 +4734,15 @@
       "unknownReleaseChannel": "Unknown release channel \"{{channel}}\".",
       "unsignedDevChannel": "{{channel}} builds are unsigned, and this signed build only installs updates signed by Orca's publisher. Download the installer from the release page and run it once — updates work normally from there, including back to Stable.",
       "updateServerUnreachable": "Couldn't reach the update server. Try again in a few minutes."
+    },
+    "installBlock": {
+      "preparingSummary": "Checking running Orca instances before restarting."
+    },
+    "installOnQuit": {
+      "quit": "Quit Orca"
+    },
+    "teamRequired": {
+      "summary": "Your team requires Orca {{version}}. Restart to update."
     }
   },
   "workspace": {

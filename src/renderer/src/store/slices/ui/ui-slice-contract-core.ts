@@ -161,7 +161,13 @@ export type ZtcDashboardSection =
   | 'integrations'
   | 'shared'
   | 'guide'
-export type ZtcSharedHubTab = 'instructions' | 'memory' | 'departments' | 'defaults' | 'models'
+export type ZtcSharedHubTab =
+  | 'instructions'
+  | 'memory'
+  | 'departments'
+  | 'vault'
+  | 'defaults'
+  | 'models'
 export type ZtcIntegrationsSubTab = 'mcp' | 'providers' | 'im-bridge' | 'a2a'
 
 export type UISliceCore = {

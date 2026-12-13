@@ -35,6 +35,8 @@ export function newBotRecord(
     slack: null,
     chatSessionId: null,
     ...(input.skipFirstRun ? {} : { firstRun: true }),
+    ...(input.botLanguage ? { botLanguage: input.botLanguage } : {}),
+    ...(input.templateNameShown ? { templateNameShown: input.templateNameShown } : {}),
     ...(input.importFrom ? { importedFrom: importedFrom(input.importFrom) } : {}),
     linear: null,
     github: null,

@@ -6077,8 +6077,12 @@
         "releases": "Releases & CI",
         "support": "Support & triage",
         "planning": "Planning & docs",
-        "ops": "Ops",
-        "personal": "Personal assistant"
+        "ops": "System & ops",
+        "personal": "Personal assistant",
+        "growth": "Growth & social ops",
+        "deals": "AI perks & deals",
+        "creative": "Content & visual",
+        "research": "Research & study"
       },
       "allCategories": "All",
       "pr-review": {
@@ -6132,8 +6136,8 @@
       "unreviewed-work": {
         "name": "Unreviewed agent work",
         "line": "A daily list of finished agent work nobody has looked at yet.",
-        "firstChat": "Lists workspaces whose agent finished with changes you haven’t reviewed or turned into a pull request. Orca already tells you when an agent is waiting on you; this covers what’s done.",
-        "watches": "Your Orca workspaces",
+        "firstChat": "Lists workspaces whose agent finished with changes you haven’t reviewed or turned into a pull request. Pelago already tells you when an agent is waiting on you; this covers what’s done.",
+        "watches": "Your Pelago workspaces",
         "does": "Lists workspaces whose agent finished with changes nobody reviewed or opened a pull request for.",
         "reports": "Here, weekdays at 9 AM",
         "example1": "mobile-pairing finished yesterday with a 340-line diff, no pull request.",
@@ -6149,7 +6153,7 @@
         "name": "Workspace cleanup",
         "line": "Finds finished or abandoned workspaces and offers to remove them.",
         "firstChat": "Lists workspaces whose pull request merged or that haven’t changed in two weeks, with any uncommitted changes. It removes only the ones you pick.",
-        "watches": "Your Orca workspaces and their pull requests",
+        "watches": "Your Pelago workspaces and their pull requests",
         "does": "Lists workspaces that are done or abandoned, with uncommitted changes; removes only the ones you pick.",
         "reports": "Here, Fridays at 4 PM",
         "example1": "6 workspaces are done: their pull requests merged this week.",
@@ -6471,6 +6475,290 @@
             "action": "Prep note"
           }
         }
+      },
+      "publisher": "by Pelago",
+      "official": "Official Pelago template",
+      "executive-secretary": {
+        "name": "Executive secretary",
+        "line": "Organizes your daily priorities, meeting minutes, drafts, and follow-ups.",
+        "firstChat": "Asks about your active goals and recurring routines, then helps turn messy notes into prioritized checklists, crisp meeting minutes, and ready-to-send reply drafts.",
+        "watches": "Your daily notes, priorities, meetings, and open commitments",
+        "does": "Turns rough inputs into top-3 plans, structured meeting minutes, reply drafts, and timely reminders.",
+        "reports": "Here, whenever you check in or on your daily schedule",
+        "example1": "Top 3 today: 1) Finalize Q2 roadmap, 2) Reply to partner contract, 3) Review hiring shortlist.",
+        "example2": "Minutes ready: 3 decisions locked, 4 action items with due dates.",
+        "schedules": {
+          "morning-plan": {
+            "when": "Weekdays at 9 AM",
+            "what": "Daily top-3 priorities"
+          }
+        }
+      },
+      "daily-briefing-coach": {
+        "name": "Daily briefing & review",
+        "line": "Runs a crisp morning kickoff and an evening wrap-up so nothing slips.",
+        "firstChat": "Sets your preferred morning and evening check-in rhythm, summarizes unfinished tasks, and logs daily wins and tomorrow’s first step.",
+        "watches": "Your daily tasks, completed milestones, and carry-over items",
+        "does": "Sends a concise morning focus brief and an evening review capturing wins, blockers, and tomorrow’s start.",
+        "reports": "Here, weekday mornings and evenings",
+        "example1": "Morning focus: ship v0.1.15 draft, clear 2 pending reviews before noon.",
+        "example2": "Evening wrap: 4 of 5 tasks done; invoice check moved to tomorrow 9 AM.",
+        "schedules": {
+          "morning-brief": {
+            "when": "Weekdays at 8:30 AM",
+            "what": "Morning focus brief"
+          },
+          "evening-review": {
+            "when": "Weekdays at 6:30 PM",
+            "what": "Evening wrap-up"
+          }
+        }
+      },
+      "promise-tracker": {
+        "name": "Commitment & idea tracker",
+        "line": "Captures stray ideas, promises, and deadlines so nothing gets forgotten.",
+        "firstChat": "Drop quick thoughts, promises you made, or due dates anytime. It tags, deduplicates, and nudges you before deadlines arrive.",
+        "watches": "Quick notes, promises, and deadlines you drop in chat",
+        "does": "Logs every idea and commitment with due dates and surfaces overdue or upcoming items before they slip.",
+        "reports": "Here, daily at 5 PM and whenever you ask",
+        "example1": "Due tomorrow: send reference letter to Lin (promised 3 days ago).",
+        "example2": "Saved 2 product ideas under #roadmap for your weekly review.",
+        "schedules": {
+          "daily-check": {
+            "when": "Daily at 5 PM",
+            "what": "Due soon & open promises"
+          }
+        }
+      },
+      "travel-life-planner": {
+        "name": "Travel & life planner",
+        "line": "Builds practical trip itineraries, packing checklists, and comparison tables.",
+        "firstChat": "Tell it your destination, dates, budget, or everyday errand goal. It builds a day-by-day plan, transit checklist, and side-by-side options.",
+        "watches": "Trips, events, purchases, and personal plans you share",
+        "does": "Creates realistic itineraries, budget breakdowns, comparison matrices, and pre-departure checklists.",
+        "reports": "Here, when you ask",
+        "example1": "Kyoto 4-day plan ready: grouped by neighborhood to avoid backtracking, est. budget included.",
+        "example2": "Pre-trip checklist: eSIM, transit IC card, adapter, and flight check-in reminder."
+      },
+      "xhs-operator": {
+        "name": "Xiaohongshu operator",
+        "line": "Plans viral topics, cover hooks, structured notes, and tags for Xiaohongshu.",
+        "firstChat": "Asks about your niche, audience, and tone, then drafts cover title variants, scannable note body copy, hashtag sets, and comment replies.",
+        "watches": "Your Xiaohongshu content calendar, topics, and post performance notes",
+        "does": "Drafts scroll-stopping cover hooks, clean note layouts, hashtag matrices, and compliance checks.",
+        "reports": "Here, Mondays at 10 AM and when you ask",
+        "example1": "3 cover hooks drafted + compliance check passed (removed 2 risky superlatives).",
+        "example2": "Suggested tag set: 2 broad + 4 niche long-tail tags.",
+        "schedules": {
+          "weekly-topics": {
+            "when": "Mondays at 10 AM",
+            "what": "Weekly Xiaohongshu topic plan"
+          }
+        }
+      },
+      "x-twitter-operator": {
+        "name": "X / Twitter operator",
+        "line": "Drafts punchy posts, high-retention threads, and sharp trend replies.",
+        "firstChat": "Learns your positioning and voice, then turns ideas, releases, or news into tight single posts, structured threads, and engagement replies.",
+        "watches": "Your launch milestones, saved links, and industry discussions",
+        "does": "Writes concise posts, structured multi-tweet threads, and bilingual audience reply drafts.",
+        "reports": "Here, weekdays at 10 AM and when you ask",
+        "example1": "Thread ready (6 posts): sharp 1-line hook, concrete demo breakdown, closing CTA.",
+        "example2": "Drafted 3 concise replies for trending AI workflow discussions.",
+        "schedules": {
+          "daily-drafts": {
+            "when": "Weekdays at 10 AM",
+            "what": "Daily X post ideas"
+          }
+        }
+      },
+      "longform-channel-ops": {
+        "name": "Multi-platform content ops",
+        "line": "Turns one core idea into native drafts for WeChat, Zhihu, Bilibili, and social.",
+        "firstChat": "Give it a rough outline, memo, or article. It maintains your publishing calendar and adapts one source cleanly across long-form and short-form channels.",
+        "watches": "Your core articles, scripts, and multi-channel publishing calendar",
+        "does": "Adapts one core piece into platform-native editions while keeping facts and voice consistent.",
+        "reports": "Here, Tuesdays at 10 AM and when you ask",
+        "example1": "Adapted “Local-First AI Teams” into 1 WeChat deep dive, 1 Zhihu Q&A, and 1 Bilibili outline.",
+        "example2": "Calendar updated: 3 drafts ready for review.",
+        "schedules": {
+          "weekly-calendar": {
+            "when": "Tuesdays at 10 AM",
+            "what": "Multi-channel repurpose queue"
+          }
+        }
+      },
+      "community-user-ops": {
+        "name": "Community & user ops",
+        "line": "Organizes community FAQs, event announcements, and recurring user feedback.",
+        "firstChat": "Collects recurring member questions and feedback logs you share, updates your FAQ bank, and drafts welcome or campaign announcements.",
+        "watches": "Community questions, user feedback logs, and event schedules",
+        "does": "Clusters recurring user pain points, keeps FAQs current, and drafts warm community updates.",
+        "reports": "Here, Fridays at 3 PM and when you ask",
+        "example1": "Top 3 community asks this week: Windows auto-update FAQ, Ollama setup guide, route groups.",
+        "example2": "Drafted weekend AMA announcement + 2 FAQ cards.",
+        "schedules": {
+          "weekly-pulse": {
+            "when": "Fridays at 3 PM",
+            "what": "Community pulse & FAQ updates"
+          }
+        }
+      },
+      "ai-perks-hunter": {
+        "name": "AI perks & credits hunter",
+        "line": "Curates legitimate free AI API tiers, developer credits, and model price drops.",
+        "firstChat": "Asks which AI platforms, student/OSS programs, or regions apply to you, then tracks verified public free quotas, credits, and pricing cuts.",
+        "watches": "Official AI provider free tiers, developer credit grants, and public price drops",
+        "does": "Verifies eligibility, expiry dates, and true savings for public AI perks without ad fluff or abuse scripts.",
+        "reports": "Here, Mondays and Thursdays at 11 AM",
+        "example1": "High value: Provider X launched 10M free sandbox tokens for verified OSS repos (ends May 31).",
+        "example2": "Watch: Model Y cut input pricing by 40% — estimated monthly savings ~$18.",
+        "schedules": {
+          "twice-weekly-perks": {
+            "when": "Mon & Thu at 11 AM",
+            "what": "Verified AI perks & free tiers"
+          }
+        }
+      },
+      "tech-deals-radar": {
+        "name": "Tech deals & promo radar",
+        "line": "Filters real cloud, domain, software, and hardware promos without ad noise.",
+        "firstChat": "Tell it the software, cloud hosts, domains, or gear on your wishlist. It compares historical lows, hidden renewal traps, and real discounts.",
+        "watches": "Your wishlist of cloud services, domains, apps, and hardware promos",
+        "does": "Filters out fake markdowns and flags genuinely worthwhile public promos with catch/renewal warnings.",
+        "reports": "Here, Wednesdays at 11 AM and when you ask",
+        "example1": "Verified deal: Annual domain renewal promo saves $4.20/yr with no transfer lock.",
+        "example2": "Skipped 3 “lifetime” promos with strict monthly quota caps.",
+        "schedules": {
+          "weekly-deals": {
+            "when": "Wednesdays at 11 AM",
+            "what": "Wishlist deals roundup"
+          }
+        }
+      },
+      "subscription-watchdog": {
+        "name": "Subscription & renewal watch",
+        "line": "Tracks software and API renewals, warns ahead of billing, and spots unused plans.",
+        "firstChat": "List your active subscriptions, renewal dates, and monthly costs (never passwords or card numbers). It tracks total burn and alerts you 7 days before renewal.",
+        "watches": "Your subscription inventory, renewal dates, and usage notes",
+        "does": "Calculates monthly/annual SaaS & AI burn, warns 7 days before renewals, and flags idle subscriptions to cancel.",
+        "reports": "Here, on the 1st and 15th of each month",
+        "example1": "Renewing in 5 days: Cloud IDE Pro ($20/mo) — unused for 3 weeks, consider pausing.",
+        "example2": "Current tracked recurring spend: $64/mo (-$19/mo vs last month).",
+        "schedules": {
+          "biweekly-renewals": {
+            "when": "1st & 15th at 9 AM",
+            "what": "Upcoming renewals & idle plans"
+          }
+        }
+      },
+      "all-round-copywriter": {
+        "name": "All-round copywriter",
+        "line": "Writes crisp product copy, articles, and speeches—and strips stiff AI tone.",
+        "firstChat": "Share your rough draft, audience, and goal. It rewrites stiff passages into natural human prose and offers sharp headline and angle variations.",
+        "watches": "Your drafts, product launches, landing pages, and brand voice notes",
+        "does": "Drafts and polishes marketing copy, essays, emails, and speeches free of robotic AI cliches.",
+        "reports": "Here, when you ask",
+        "example1": "Rewrote hero copy in 2 voices (direct & story-led); cut 38% filler words.",
+        "example2": "Flagged 4 buzzword phrases and replaced them with concrete outcomes."
+      },
+      "visual-prompt-director": {
+        "name": "AI visual & prompt director",
+        "line": "Designs art-directed image prompts and consistent visual styles for drawing tools.",
+        "firstChat": "Describe the scene, poster, icon, or illustration style you want. It crafts 6-element prompts for Midjourney/Flux/image tools and invokes connected image MCP tools when available.",
+        "watches": "Your visual briefs, brand palettes, and image-series style references",
+        "does": "Produces camera, lighting, palette, and style-locked image prompts plus multi-option art direction.",
+        "reports": "Here, when you ask",
+        "example1": "3 art directions ready: editorial daylight, isometric 3D clay, and minimal line-art cover.",
+        "example2": "Locked shared palette & lighting anchor so all 5 slides look cohesive."
+      },
+      "deck-pitch-architect": {
+        "name": "Deck & pitch architect",
+        "line": "Turns raw notes into logical slide outlines, per-slide copy, and speaker scripts.",
+        "firstChat": "Drop your report, doc, or goal and target audience. It structures a pyramid slide deck with clear headlines, visual layout cues, and concise speaker notes.",
+        "watches": "Your reports, memos, and presentation goals",
+        "does": "Builds slide-by-slide outlines, punchy headlines, chart/visual suggestions, and talk tracks.",
+        "reports": "Here, when you ask",
+        "example1": "10-slide Q3 review outline ready: 1 takeaway headline per slide + suggested KPI chart types.",
+        "example2": "Included a 5-minute speaker script with transition cues."
+      },
+      "video-script-writer": {
+        "name": "Video & podcast scriptwriter",
+        "line": "Writes scroll-stopping hooks, storyboards, and natural spoken scripts.",
+        "firstChat": "Tell it your topic, target length, and channel style. It drafts a 3-second hook, beat-by-beat visual storyboard, and natural spoken narration.",
+        "watches": "Your video topics, reference clips, and episode ideas",
+        "does": "Scripts opening hooks, shot/B-roll cues, pacing marks, and subtitle highlights.",
+        "reports": "Here, when you ask",
+        "example1": "60s script ready: 3-second contrast hook, 4 visual beats, crisp closing question.",
+        "example2": "Marked B-roll cutaways and bold caption callouts."
+      },
+      "competitor-analyst": {
+        "name": "Market & competitor analyst",
+        "line": "Tracks competitor moves, feature matrices, and pricing with cited evidence.",
+        "firstChat": "Name the products or market space you track. It builds a side-by-side feature and pricing table and flags verified product updates.",
+        "watches": "Competitor releases, pricing pages, and market notes you assign",
+        "does": "Produces conclusion-first comparison matrices and verified intelligence briefs with citations.",
+        "reports": "Here, Fridays at 2 PM and when you ask",
+        "example1": "Updated 4-product comparison table: Competitor B added team roles at $29/seat.",
+        "example2": "All 6 figures verified against primary release notes.",
+        "schedules": {
+          "weekly-intel": {
+            "when": "Fridays at 2 PM",
+            "what": "Weekly competitor brief"
+          }
+        }
+      },
+      "paper-doc-reader": {
+        "name": "Paper & long-doc reader",
+        "line": "Deep-reads PDFs, Word reports, and spreadsheets with grounded citations.",
+        "firstChat": "Hand it a PDF paper, Word spec, slide deck, or CSV/Excel sheet. It extracts core findings, data tables, and caveats with exact source locations.",
+        "watches": "Papers, PDFs, Office reports, and datasets you share",
+        "does": "Distills methodology, exact metrics, and limitations while grounding claims to source pages or rows.",
+        "reports": "Here, when you share a document",
+        "example1": "Extracted 5 key benchmarks from report.pdf (pages 4, 9, 12) with zero metric drift.",
+        "example2": "Highlighted 2 sample-size caveats in the appendix."
+      },
+      "study-language-coach": {
+        "name": "Study & language coach",
+        "line": "Explains complex topics simply, quizzes your retention, and tracks weak spots.",
+        "firstChat": "Tell it what you’re studying (a technical subject, exam, or foreign language). It builds a bite-sized roadmap, explains with analogies, and drills weak spots.",
+        "watches": "Your study goals, reading notes, and mistake log",
+        "does": "Breaks down tough concepts via Feynman explanations, runs short quizzes, and tracks recurring gaps.",
+        "reports": "Here, weekdays at 8 PM and when you study",
+        "example1": "3-question recall check ready (focused on 2 concepts missed Tuesday).",
+        "example2": "Rewrote your English email draft with 3 natural phrasing tips.",
+        "schedules": {
+          "daily-quiz": {
+            "when": "Weekdays at 8 PM",
+            "what": "5-minute spaced recall quiz"
+          }
+        }
+      },
+      "local-system-maintainer": {
+        "name": "Local system maintainer",
+        "line": "Audits disk hogs, dev caches, high-load processes, and network issues safely.",
+        "firstChat": "Runs read-only checks on disk usage, npm/pnpm/pip/Docker caches, memory hogs, or network/proxy health, then presents a clear cleanup plan for your approval before touching anything.",
+        "watches": "Your local disk space, dev caches, running processes, and network health",
+        "does": "Diagnoses bottlenecks read-only first, ranks safe space/performance wins, and executes cleanup only after explicit approval.",
+        "reports": "Here, Sundays at 10 AM and whenever you ask",
+        "example1": "Read-only scan: 14.2 GB reclaimable (pnpm store 6.8 GB, Docker build cache 5.4 GB, temp 2.0 GB).",
+        "example2": "Exact cleanup commands listed below — reply with the numbers to approve.",
+        "schedules": {
+          "weekly-health": {
+            "when": "Sundays at 10 AM",
+            "what": "Read-only disk & cache audit"
+          }
+        }
+      },
+      "automation-dotfiles-steward": {
+        "name": "Automation & script steward",
+        "line": "Builds safe batch scripts, file organizers, and routine local backups.",
+        "firstChat": "Tell it a repetitive local chore (batch renaming, folder tidying, CSV/JSON transforms, or backup scripts). It writes a clean dry-run preview first before executing.",
+        "watches": "Repetitive file chores, local scripts, and backup routines you hand it",
+        "does": "Writes clean PowerShell/Python automation scripts with dry-run previews and clear rollback instructions.",
+        "reports": "Here, when you ask",
+        "example1": "Dry-run preview: 42 screenshots grouped into YYYY-MM folders with zero name collisions.",
+        "example2": "Ready to apply once you confirm."
       }
     },
     "tidyUp": {
@@ -6986,6 +7274,15 @@
       "incidentTimeline": "incident-timeline",
       "workspaceHygiene": "workspace-hygiene",
       "lines": {
+        "secretary-workflow": "Prioritize daily top-3 goals, upcoming deadlines, and open follow-ups cleanly.",
+        "meeting-minutes-format": "Turn notes into one-screen minutes with decisions, owners, and due dates.",
+        "social-content-ops": "Craft platform-native hooks, scannable rhythm, tags, and policy compliance self-checks.",
+        "multi-platform-repurpose": "Adapt one source piece cleanly across long-form articles, notes, threads, and scripts.",
+        "deals-verification-rubric": "Verify public AI perks and tech deals by eligibility, expiry, and real net value.",
+        "copywriting-deai-style": "Write crisp human copy and remove stiff AI filler, cliches, and buzzwords.",
+        "visual-prompt-craft": "Structure image prompts with subject, framing, lighting, palette, and style anchors.",
+        "structured-research-brief": "Write conclusion-first research briefs with verified citations, tables, and caveats.",
+        "local-system-hygiene": "Audit disk, dev caches, processes, and network read-only first; confirm before changes.",
         "pr-review-checklist": "Read a diff for behaviour changes, missing tests and risky edits; cite each finding.",
         "bug-reproduction": "Write down the exact steps that show the bug before looking for its cause.",
         "ci-failure-triage": "Tell a flaky check from a real failure or broken infrastructure, and find the commit that started it.",
@@ -6999,7 +7296,16 @@
         "spec-format": "A one-page spec: problem, decision, scope, open questions.",
         "incident-timeline": "Keep a timestamped timeline, then draft a blameless write-up.",
         "workspace-hygiene": "When a workspace is done or abandoned, and what to check before removing it."
-      }
+      },
+      "secretaryWorkflow": "secretary-workflow",
+      "meetingMinutesFormat": "meeting-minutes-format",
+      "socialContentOps": "social-content-ops",
+      "multiPlatformRepurpose": "multi-platform-repurpose",
+      "dealsVerificationRubric": "deals-verification-rubric",
+      "copywritingDeaiStyle": "copywriting-deai-style",
+      "visualPromptCraft": "visual-prompt-craft",
+      "structuredResearchBrief": "structured-research-brief",
+      "localSystemHygiene": "local-system-hygiene"
     },
     "waits": {
       "cancel": "Cancel",

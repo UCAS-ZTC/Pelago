@@ -23,7 +23,7 @@ export async function allocateBotHome(
   const slug = templateBotFolderName(name, botTemplate(templateId), input.templateNameShown)
   const folder = checkpoint ? `${slug}-${id}` : slug
   await checkpoint?.({ ...draft, folder, folderWorkspaceId: id })
-  const soul = input.seed ? proposalSoul(name, input.seed) : undefined
+  const soul = input.seed ? proposalSoul(name, input.seed, input.botLanguage) : undefined
   const fill = (path: string, folder: string) =>
     writeBotHome(deps.filesystem, path, { ...draft, folder, folderWorkspaceId: '' }, soul)
   return makeBotsHome(deps, store, folder, name, agent, fill, Boolean(checkpoint))

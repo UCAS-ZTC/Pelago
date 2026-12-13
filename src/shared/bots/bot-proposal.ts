@@ -120,6 +120,8 @@ export type ProposalCreateTarget = {
   skills?: readonly string[]
   /** The template's name as this client shows it, when it proposed the bot's name in that language. */
   templateNameShown?: string
+  /** Active Pelago UI language for SOUL.md & first-run kickoff localization. */
+  botLanguage?: 'zh' | 'zh-Hant' | 'en'
   /** From a bot's card: that card. */
   fromOffer?: BotCreateParams['fromOffer']
 }
@@ -149,14 +151,15 @@ export function proposalCreateParams(
     ...(template && target.templateNameShown
       ? { templateNameShown: target.templateNameShown }
       : {}),
+    ...(target.botLanguage ? { botLanguage: target.botLanguage } : {}),
     ...(target.fromOffer ? { fromOffer: target.fromOffer } : {})
   }
 }
 
 const oneLine = (text: string): string => text.replace(/\s+/g, ' ').trim()
 
-// Names that keep their capital mid-sentence ("Watches Linear projects", "Watches your Orca workspaces").
-const PROPER_NAMES = new Set([...Object.values(BOT_CONNECTOR_NAMES), 'Orca'])
+// Names that keep their capital mid-sentence ("Watches Linear projects", "Watches your Pelago workspaces").
+const PROPER_NAMES = new Set([...Object.values(BOT_CONNECTOR_NAMES), 'Orca', 'Pelago'])
 const midSentence = (text: string): string =>
   PROPER_NAMES.has(text.split(' ', 1)[0] ?? '')
     ? text
@@ -181,10 +184,52 @@ export function proposalIdentity({
 
 const READ_ONLY_START =
   '- Change anything (comments, labels, pull requests, posts anywhere but here) until my owner says I can. I start by reading and reporting only.'
+const READ_ONLY_START_ZH =
+  '- 未经主人明确同意，绝不擅自对外发送消息、发布帖子、修改外部系统或执行破坏性删除。默认先只读调研、起草方案并汇报。'
+const READ_ONLY_START_ZH_HANT =
+  '- 未經主人明確同意，絕不擅自對外發送訊息、發佈貼文、修改外部系統或執行破壞性刪除。預設先唯讀調研、起草方案並彙報。'
 
-/** SOUL.md for a bot made from a proposal: the purpose first, then how it works; it starts read-only. */
-export function proposalSoul(name: string, seed: BotProposalSeed): string {
+/** SOUL.md for a bot made from a proposal: matches Pelago's active language when `language` is set. */
+export function proposalSoul(
+  name: string,
+  seed: BotProposalSeed,
+  language?: 'zh' | 'zh-Hant' | 'en'
+): string {
   const template = botTemplate(seed.templateId)
+  if (language === 'zh') {
+    const how = [
+      seed.watches ? `- 关注范围：${oneLine(seed.watches)}` : null,
+      seed.does ? `- 核心职责：${oneLine(seed.does)}` : null,
+      seed.reports ? `- 汇报节奏：${oneLine(seed.reports)}` : null,
+      seed.automations?.length
+        ? `- 待主人确认后启用的自动化：${seed.automations.map(oneLine).join('；')}`
+        : null,
+      '- 默认工作语言：简体中文（除非主人明确要求使用其他语言）。'
+    ].filter((entry): entry is string => entry !== null)
+    return `${[
+      `# ${name}`,
+      oneLine(seed.purpose),
+      ...(how.length ? [`## 工作方式\n\n${how.join('\n')}`] : []),
+      `## 原则与边界\n\n${READ_ONLY_START_ZH}`
+    ].join('\n\n')}\n`
+  }
+  if (language === 'zh-Hant') {
+    const how = [
+      seed.watches ? `- 關注範圍：${oneLine(seed.watches)}` : null,
+      seed.does ? `- 核心職責：${oneLine(seed.does)}` : null,
+      seed.reports ? `- 彙報節奏：${oneLine(seed.reports)}` : null,
+      seed.automations?.length
+        ? `- 待主人確認後啟用的自動化：${seed.automations.map(oneLine).join('；')}`
+        : null,
+      '- 預設工作語言：繁體中文（除非主人明確要求使用其他語言）。'
+    ].filter((entry): entry is string => entry !== null)
+    return `${[
+      `# ${name}`,
+      oneLine(seed.purpose),
+      ...(how.length ? [`## 工作方式\n\n${how.join('\n')}`] : []),
+      `## 原則與邊界\n\n${READ_ONLY_START_ZH_HANT}`
+    ].join('\n\n')}\n`
+  }
   const how = [
     seed.watches ? `- Watches: ${oneLine(seed.watches)}` : null,
     seed.does ? `- Does: ${oneLine(seed.does)}` : null,
@@ -192,7 +237,10 @@ export function proposalSoul(name: string, seed: BotProposalSeed): string {
     seed.automations?.length
       ? `- Automations to set up once my owner agrees: ${seed.automations.map(oneLine).join('; ')}`
       : null,
-    template ? `- Started from the ${template.name} template.` : null
+    template ? `- Started from the ${template.name} template.` : null,
+    ...(language === 'en'
+      ? ['- Default working language: English (unless my owner asks for another language).']
+      : [])
   ].filter((entry): entry is string => entry !== null)
   return `${[
     `# ${name}`,
@@ -232,7 +280,7 @@ export function botCreateOfferText(offer: BotCreateOfferRecord, botName: string)
   const runs = agent ? ` It would run on ${tuiAgentDisplayName(agent) ?? agent}.` : ''
   const action = destination
     ? ` Proposed computer: ${destination.label}. Accepting this offer requires remote bot creation support.`
-    : ' Create it from New bot in Orca.'
+    : ' Create it from New bot in Pelago.'
   return `${botName} suggests a new bot, ${name}: ${purpose}${takes}${runs}${action}`
 }
 

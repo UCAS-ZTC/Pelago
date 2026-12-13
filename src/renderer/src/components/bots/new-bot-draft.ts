@@ -172,8 +172,16 @@ const trimmedDraft = (draft: NewBotProposalDraft): NewBotProposalDraft => ({
   reports: draft.reports?.trim() || undefined
 })
 
-/** What the new bot is made from: the proposal as edited, or a typed purpose on its own. Either seeds
- *  SOUL.md; a cleared purpose keeps the proposal's, which its other lines need. */
+export function activeProposalLanguage(t: Translate): 'zh' | 'zh-Hant' | 'en' | undefined {
+  const code = t('pelago.meta.localeCode', '')
+  if (code === 'zh' || code === 'zh-Hant' || code === 'en') {
+    return code
+  }
+  return undefined
+}
+
+/** What the new bot is made from: the proposal as edited, or a typed purpose on its own.
+ *  When Pelago runs in zh / zh-Hant, untouched template fields localize to match Pelago's active language. */
 export function editedProposal(
   proposal: BotProposal | undefined,
   draft: NewBotDraft,
@@ -181,24 +189,44 @@ export function editedProposal(
   t: Translate
 ): BotProposal | null {
   const purpose = draft.purpose.trim()
+  const language = activeProposalLanguage(t)
+  const localizeNonEn = language === 'zh' || language === 'zh-Hant'
   if (proposal && templateIdentity(proposal) !== undefined) {
-    // Untouched, the template's own lines seed SOUL.md; edited, the identity text replaces them.
-    return identityUntouched(proposal, purpose, t)
-      ? { ...proposal, name }
-      : {
+    if (identityUntouched(proposal, purpose, t)) {
+      if (localizeNonEn) {
+        return {
           ...proposal,
           name,
-          purpose: purpose || proposal.purpose,
-          watches: undefined,
-          does: undefined,
-          reports: undefined
+          purpose: shownText(proposal.purpose, t) ?? proposal.purpose,
+          watches: shownText(proposal.watches, t),
+          does: shownText(proposal.does, t),
+          reports: shownText(proposal.reports, t)
         }
+      }
+      return { ...proposal, name }
+    }
+    return {
+      ...proposal,
+      name,
+      purpose:
+        purpose ||
+        (localizeNonEn ? (shownText(proposal.purpose, t) ?? proposal.purpose) : proposal.purpose),
+      watches: undefined,
+      does: undefined,
+      reports: undefined
+    }
   }
   if (proposal) {
-    // Why: a line left as shown keeps the proposal's own words, so SOUL.md gets the English the
-    // template was written in rather than its translation; an edited line keeps the owner's words.
-    const kept = (edited: string | undefined, own: string | undefined): string | undefined =>
-      own !== undefined && edited?.trim() === shownText(own, t)?.trim() ? own : edited
+    const kept = (edited: string | undefined, own: string | undefined): string | undefined => {
+      if (own === undefined) {
+        return edited
+      }
+      const localized = shownText(own, t)
+      if (edited?.trim() === own.trim() || edited?.trim() === localized?.trim()) {
+        return localizeNonEn ? localized : own
+      }
+      return edited
+    }
     return {
       ...proposal,
       ...trimmedDraft({

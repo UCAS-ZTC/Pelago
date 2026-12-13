@@ -4,12 +4,16 @@
 // before its Create.
 import { useEffect, useRef, useState } from 'react'
 import {
+  BookOpen,
   ChevronLeft,
   CodeXml,
   FileText,
+  Gift,
   LayoutGrid,
   Link2,
+  Megaphone,
   MessagesSquare,
+  Palette,
   Plus,
   Rocket,
   Search,
@@ -28,6 +32,13 @@ import { useTranslate } from '@/i18n/use-translate'
 import { useBots } from '@/lib/bot-catalog'
 import { useAppStore } from '@/store'
 import { NewBotDialog } from '../NewBotDialog'
+import {
+  assignCreatedBotToDepartment,
+  formatNewBotDepartmentOrigin,
+  PelagoNewBotDepartmentBanner,
+  readModalTargetDepartment,
+  type PelagoTargetDepartment
+} from '../PelagoNewBotDepartmentBanner'
 import { openBotShareLink } from '../sharing/bot-share-receive-open'
 import { templateProposal } from '../../../../../shared/bots/bot-proposal'
 import {
@@ -46,13 +57,17 @@ import { BotTemplatesEmpty } from './BotTemplatesEmpty'
 // the detail in place of the list.
 const DETAIL_COLUMN_MIN_WIDTH = 896
 
-const CATEGORY_ICONS = {
-  coding: CodeXml,
-  releases: Rocket,
-  support: MessagesSquare,
-  planning: FileText,
+const CATEGORY_ICONS: Record<BotTemplateCategory, typeof CodeXml> = {
+  personal: UserRoundCheck,
+  growth: Megaphone,
+  deals: Gift,
+  creative: Palette,
+  research: BookOpen,
   ops: Wrench,
-  personal: UserRoundCheck
+  coding: CodeXml,
+  planning: FileText,
+  releases: Rocket,
+  support: MessagesSquare
 }
 
 /** Mounted only while `activeModal` is 'bot-templates', so search, scroll and the in-place detail start fresh. */
@@ -72,6 +87,8 @@ function BotTemplatesDialogContent({ onClose }: { onClose: () => void }): React.
   const asked = useAppStore((state) =>
     typeof state.modalData.templateId === 'string' ? state.modalData.templateId : null
   )
+  const initialTargetDept = useAppStore((state) => readModalTargetDepartment(state.modalData))
+  const [targetDept, setTargetDept] = useState<PelagoTargetDepartment | null>(initialTargetDept)
   const lastSelected = useAppStore((state) => state.botTemplateSelected)
   const remember = useAppStore((state) => state.selectBotTemplate)
   const botNames = useBots().map((bot) => bot.name)
@@ -158,7 +175,7 @@ function BotTemplatesDialogContent({ onClose }: { onClose: () => void }): React.
         surface="opaque-panel"
         showCloseButton={false}
         aria-describedby={undefined}
-        className="@container grid h-[min(780px,calc(100vh-2rem))] w-[min(1080px,calc(100vw-2rem))] max-w-none grid-rows-[auto_minmax(0,1fr)] sm:max-w-none"
+        className="@container grid h-[min(780px,calc(100vh-2rem))] w-[min(1080px,calc(100vw-2rem))] max-w-none grid-rows-[auto_auto_minmax(0,1fr)] sm:max-w-none"
         onOpenAutoFocus={(event) => {
           event.preventDefault()
           searchRef.current?.focus()
@@ -213,6 +230,14 @@ function BotTemplatesDialogContent({ onClose }: { onClose: () => void }): React.
             </TooltipContent>
           </Tooltip>
         </div>
+        {targetDept ? (
+          <PelagoNewBotDepartmentBanner
+            department={targetDept}
+            onClear={() => setTargetDept(null)}
+          />
+        ) : (
+          <div aria-hidden className="hidden" />
+        )}
         <div className="flex min-h-0">
           {/* Narrow toggles sit on wrappers without a display class, so the two never compete. */}
           <div className={cn('min-w-0 flex-1', inPlace && '@max-[56rem]:hidden')}>
@@ -356,7 +381,17 @@ function BotTemplatesDialogContent({ onClose }: { onClose: () => void }): React.
       {creating ? (
         <NewBotDialog
           open
-          onOpenChange={(next) => (next ? null : setCreating(null))}
+          onOpenChange={(next, made) => {
+            if (!next) {
+              setCreating(null)
+              if (made && targetDept) {
+                void assignCreatedBotToDepartment(made, targetDept, t)
+              }
+              if (made) {
+                onClose()
+              }
+            }
+          }}
           proposal={
             creating.template
               ? templateProposal(creating.template, {
@@ -364,10 +399,11 @@ function BotTemplatesDialogContent({ onClose }: { onClose: () => void }): React.
                 })
               : undefined
           }
+          hosts={targetDept?.hostId ? [targetDept.hostId] : undefined}
+          targetDepartmentId={targetDept?.deptId}
+          origin={targetDept ? formatNewBotDepartmentOrigin(targetDept.name, t) : undefined}
           initialPurpose={creating.purpose}
           returnFocusTo={invoker}
-          // New bot has opened the bot's page by now.
-          onCreated={onClose}
         />
       ) : null}
     </>

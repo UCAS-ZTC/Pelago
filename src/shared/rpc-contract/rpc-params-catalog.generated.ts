@@ -1226,12 +1226,21 @@ import {
 } from '../skills/sharing/skill-upload-session-contract'
 import { NetworkPortForwardAttachParams } from '../workspace/ports/port-forward-loopback-host'
 import {
+  PelagoVaultAuditParams,
+  PelagoVaultCopyParams,
+  PelagoVaultDeleteParams,
+  PelagoVaultListParams,
+  PelagoVaultRevealParams,
+  PelagoVaultUpsertParams
+} from '../ztc-bots/pelago-credential-vault-schema'
+import {
   PelagoDelegationActionParams,
   PelagoDelegationDispatchParams,
   PelagoDelegationEscalateParams,
   PelagoDelegationListParams,
   PelagoDelegationReportParams
 } from '../ztc-bots/pelago-delegation-contract'
+import { PelagoDepartmentGenerateCharterParams } from '../ztc-bots/pelago-department-charter-defaults'
 import {
   PelagoDepartmentAssignParams,
   PelagoDepartmentDeleteParams,
@@ -1618,6 +1627,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.org.configureBot': PelagoConfigureBotParams,
   'bots.org.departments.assign': PelagoDepartmentAssignParams,
   'bots.org.departments.delete': PelagoDepartmentDeleteParams,
+  'bots.org.departments.generateCharter': PelagoDepartmentGenerateCharterParams,
   'bots.org.departments.memory.get': PelagoDepartmentMemoryGetParams,
   'bots.org.departments.memory.save': PelagoDepartmentMemorySaveParams,
   'bots.org.departments.syncChannel': PelagoDepartmentSyncChannelParams,
@@ -1685,6 +1695,12 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.upNext.seen': BotUpNextSeen,
   'bots.upNext.unseen': null,
   'bots.update': BotUpdate,
+  'bots.vault.audit': PelagoVaultAuditParams,
+  'bots.vault.copySecret': PelagoVaultCopyParams,
+  'bots.vault.delete': PelagoVaultDeleteParams,
+  'bots.vault.list': PelagoVaultListParams,
+  'bots.vault.revealSecret': PelagoVaultRevealParams,
+  'bots.vault.upsert': PelagoVaultUpsertParams,
   'bots.work.forget': BotWorkForget,
   'bots.work.list': BotWorkList,
   'browser.addWordToDictionary': PageMenuWord,

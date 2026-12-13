@@ -18,7 +18,7 @@ import {
   type ZtcSharedBotDefaults
 } from '../../../shared/ztc-bots/ztc-shared-defaults-schema'
 import { botsRootFolder, localBotHomeFilesystem, type BotHomeFilesystem } from '../bot-home'
-import { buildPelagoOrgRosterSection } from './pelago-org-preamble'
+import { buildPelagoOrgRosterSection, buildPelagoVaultMetadataSection } from './pelago-org-preamble'
 import { ensureZtcSharedBotFolder, ztcSharedBotsFolder } from './ztc-shared-bot-store'
 
 export {
@@ -264,12 +264,12 @@ export async function appendZtcTeamRoster(
     return base
   }
   const departments = listDepartments ? await listDepartments().catch(() => []) : undefined
-  const roster = await buildZtcTeamRosterSection(
-    bot.id,
-    allBots,
-    undefined,
-    undefined,
-    departments
-  ).catch(() => null)
-  return roster ? `${base}\n\n${roster}` : base
+  const selfDeptId =
+    bot.org?.departmentId ?? departments?.find((d) => d.headBotId === bot.id)?.deptId ?? null
+  const [roster, vaultSection] = await Promise.all([
+    buildZtcTeamRosterSection(bot.id, allBots, undefined, undefined, departments).catch(() => null),
+    buildPelagoVaultMetadataSection(bot.id, selfDeptId).catch(() => null)
+  ])
+  const extras = [roster, vaultSection].filter((part): part is string => Boolean(part))
+  return extras.length > 0 ? `${base}\n\n${extras.join('\n\n')}` : base
 }

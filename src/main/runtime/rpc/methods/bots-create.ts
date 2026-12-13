@@ -7,6 +7,7 @@ import { runtimeBotChats } from '../../../bots/bot-chat-session'
 import { ownerOnly } from './bots-caller-gates'
 import { createBotFromShare } from '../../../bots/sharing/bot-share-create'
 import { botTemplateCreation, createBotFromTemplate } from '../../../bots/bot-template-create'
+import { applyDepartmentMemberAssign } from '../../../bots/pelago-org/pelago-department-mutations'
 import { botShareCreateDeps } from './bots-share-create-deps'
 import { defineMethod, InvalidArgumentError } from '../core'
 
@@ -15,7 +16,7 @@ export const BOT_CREATE_METHOD = defineMethod({
   permission: 'workspace',
   params: BotCreate,
   handler: async (
-    { handOff, takingOver, fromOffer, fromShare, fromTemplate, ...params },
+    { handOff, takingOver, fromOffer, fromShare, fromTemplate, departmentId, ...params },
     context
   ) => {
     const { runtime } = context
@@ -55,6 +56,13 @@ export const BOT_CREATE_METHOD = defineMethod({
     } else {
       bot = await runtime.bots.create(params)
     }
+    if (departmentId) {
+      // Assign department & sync reporting line / channel BEFORE first-run kickoff so turn 1 sees the charter & vault ACL.
+      await applyDepartmentMemberAssign(runtime, departmentId, [bot.id], true).catch(
+        (error: unknown) => console.warn('[bots] initial department assignment failed:', error)
+      )
+      bot = runtime.bots.list().find((entry) => entry.id === bot.id) ?? bot
+    }
     // Made in Hand to bot or blueprint starter scaffolding: skip automatic first-turn greeting.
     if (takingOver || params.skipFirstRun) {
       return { bot }
@@ -64,7 +72,12 @@ export const BOT_CREATE_METHOD = defineMethod({
     // from a link, it says whose; made from a template, it says which.
     const first = runtimeBotChats(runtime).sendToChat(
       bot.id,
-      handOff ? botMadeForWorkspacesKickoff(handOff) : botFirstKickoff(bot),
+      handOff
+        ? botMadeForWorkspacesKickoff(handOff)
+        : botFirstKickoff(bot, {
+            locale: params.botLanguage,
+            shownName: params.templateNameShown
+          }),
       'bot-created'
     )
     first.catch((error: unknown) => console.warn('[bots] first-run kickoff failed:', error))

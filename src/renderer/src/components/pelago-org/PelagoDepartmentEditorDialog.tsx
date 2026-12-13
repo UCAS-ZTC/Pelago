@@ -20,8 +20,6 @@ import {
   SelectTrigger,
   SelectValue
 } from '@/components/ui/select'
-import { Switch } from '@/components/ui/switch'
-import { Textarea } from '@/components/ui/textarea'
 import { useTranslate } from '@/i18n/use-translate'
 import { runWithFinally } from '@/lib/run-with-finally'
 import type { Bot } from '../../../../shared/bot-types'
@@ -34,8 +32,14 @@ import { validateDepartmentUpsert } from '../../../../shared/ztc-bots/pelago-dep
 import type { ResolvedPelagoOrgTerminology } from '../../../../shared/ztc-bots/pelago-org-terminology'
 import { normalizeBotOrg } from '../../../../shared/ztc-bots/pelago-org-tree'
 import {
+  PelagoDepartmentCharterField,
+  refineBlankDepartmentCharterAsync,
+  resolveInitialDepartmentCharter
+} from './PelagoDepartmentCharterField'
+import {
   DepartmentAccentSwatches,
-  DepartmentMemberChipPicker
+  DepartmentMemberChipPicker,
+  DepartmentOptionsSwitches
 } from './PelagoDepartmentFormControls'
 import { upsertPelagoDepartment, type PelagoOrgRpcTarget } from './pelago-org-client'
 import { defaultKindOptions } from './pelago-org-display'
@@ -131,7 +135,11 @@ function DepartmentCreateForm({
   const [accentToken, setAccentToken] = useState<PelagoDepartmentAccent>('primary')
   const [autoSyncChannel, setAutoSyncChannel] = useState(true)
   const [promoteHeadToLead, setPromoteHeadToLead] = useState(true)
+  const [autoCharterWhenBlank, setAutoCharterWhenBlank] = useState(true)
   const [charter, setCharter] = useState('')
+  const parentDeptName = parentDeptId
+    ? (departments.find((d) => d.deptId === parentDeptId)?.name ?? null)
+    : null
   const [memberIds, setMemberIds] = useState<string[]>(() =>
     initialMemberIds.filter((id) => {
       const bot = bots.find((b) => b.id === id)
@@ -158,6 +166,15 @@ function DepartmentCreateForm({
     }
     setNameInvalid(false)
     onSavingChange(true)
+    const customLabel = kind === 'custom' ? kindLabel.trim() || null : null
+    const resolved = resolveInitialDepartmentCharter({
+      name: trimmed,
+      kind,
+      kindLabel: customLabel,
+      parentName: parentDeptName,
+      userCharter: charter,
+      autoCharterWhenBlank
+    })
     await runWithFinally(
       async () => {
         try {
@@ -165,18 +182,31 @@ function DepartmentCreateForm({
             {
               name: trimmed,
               kind,
-              kindLabel: kind === 'custom' ? kindLabel.trim() || null : null,
+              kindLabel: customLabel,
               parentDeptId,
               headBotId,
               accentToken,
               autoSyncChannel,
               promoteHeadToLead,
-              charter: charter.trim() || null,
+              charter: resolved.charter,
               ...(memberIds.length > 0 ? { memberBotIds: memberIds } : {})
             },
             target
           )
           await onSaved()
+          if (resolved.autoDefaultCharter && res.department?.deptId) {
+            refineBlankDepartmentCharterAsync({
+              deptId: res.department.deptId,
+              name: trimmed,
+              kind,
+              kindLabel: customLabel,
+              parentName: parentDeptName,
+              fallbackCharter: resolved.autoDefaultCharter,
+              locale: resolved.locale,
+              target,
+              onUpdated: onSaved
+            })
+          }
           toast.success(
             res.channelSync?.status === 'created'
               ? t('ztc.org.dept.createdWithChannel', 'Department and linked channel created.')
@@ -334,49 +364,31 @@ function DepartmentCreateForm({
         />
       ) : null}
 
-      <div className="flex flex-col gap-1">
-        <Label htmlFor="pelago-dept-charter">
-          {t('ztc.org.dept.charterLabel', 'Charter / Mission')}
-        </Label>
-        <Textarea
-          id="pelago-dept-charter"
-          rows={2}
-          maxLength={4000}
-          value={charter}
-          onChange={(e) => setCharter(e.target.value)}
-          placeholder={t(
-            'ztc.org.dept.charterPlaceholder',
-            'e.g. Own X & Xiaohongshu content cadence, brand tone, and weekly growth metrics.'
-          )}
-        />
-      </div>
+      <PelagoDepartmentCharterField
+        id="pelago-dept-charter"
+        deptName={name}
+        kind={kind}
+        kindLabel={kindLabel}
+        parentName={parentDeptName}
+        value={charter}
+        rows={3}
+        disabled={saving}
+        target={target}
+        onChange={setCharter}
+      />
 
-      <div className="flex flex-col gap-1.5 rounded-md border border-border/70 bg-muted/15 px-3 py-2">
-        <div className="flex items-center justify-between gap-3">
-          <Label htmlFor="pelago-dept-autosync" variant="control">
-            {t('ztc.org.dept.autoSyncChannel', 'Auto-sync linked channel')}
-          </Label>
-          <Switch
-            id="pelago-dept-autosync"
-            checked={autoSyncChannel}
-            onCheckedChange={setAutoSyncChannel}
-          />
-        </div>
-        {headBotId ? (
-          <div className="flex items-center justify-between gap-3">
-            <Label htmlFor="pelago-dept-promote" variant="control">
-              {t('ztc.org.dept.promoteHead', 'Promote appointed head to {{lead}}', {
-                lead: terms.leadLabel
-              })}
-            </Label>
-            <Switch
-              id="pelago-dept-promote"
-              checked={promoteHeadToLead}
-              onCheckedChange={setPromoteHeadToLead}
-            />
-          </div>
-        ) : null}
-      </div>
+      <DepartmentOptionsSwitches
+        idPrefix="pelago-dept"
+        leadLabel={terms.leadLabel}
+        autoSyncChannel={autoSyncChannel}
+        onAutoSyncChannelChange={setAutoSyncChannel}
+        showPromoteHead={Boolean(headBotId)}
+        promoteHeadToLead={promoteHeadToLead}
+        onPromoteHeadToLeadChange={setPromoteHeadToLead}
+        showAutoCharter={!charter.trim()}
+        autoCharterWhenBlank={autoCharterWhenBlank}
+        onAutoCharterWhenBlankChange={setAutoCharterWhenBlank}
+      />
 
       <DialogFooter>
         <Button type="button" variant="ghost" disabled={saving} onClick={onClose}>

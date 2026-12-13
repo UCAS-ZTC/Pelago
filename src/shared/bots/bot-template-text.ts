@@ -126,6 +126,24 @@ export function botTemplateSkillName(skill: BotTemplateSkill, t: Translate): str
 
 function translatedSkillName(skill: BotTemplateSkill, t: Translate): string {
   switch (skill) {
+    case 'secretary-workflow':
+      return t('bots.templateSkills.secretaryWorkflow', 'secretary-workflow')
+    case 'meeting-minutes-format':
+      return t('bots.templateSkills.meetingMinutesFormat', 'meeting-minutes-format')
+    case 'social-content-ops':
+      return t('bots.templateSkills.socialContentOps', 'social-content-ops')
+    case 'multi-platform-repurpose':
+      return t('bots.templateSkills.multiPlatformRepurpose', 'multi-platform-repurpose')
+    case 'deals-verification-rubric':
+      return t('bots.templateSkills.dealsVerificationRubric', 'deals-verification-rubric')
+    case 'copywriting-deai-style':
+      return t('bots.templateSkills.copywritingDeaiStyle', 'copywriting-deai-style')
+    case 'visual-prompt-craft':
+      return t('bots.templateSkills.visualPromptCraft', 'visual-prompt-craft')
+    case 'structured-research-brief':
+      return t('bots.templateSkills.structuredResearchBrief', 'structured-research-brief')
+    case 'local-system-hygiene':
+      return t('bots.templateSkills.localSystemHygiene', 'local-system-hygiene')
     case 'pr-review-checklist':
       return t('bots.templateSkills.prReviewChecklist', 'pr-review-checklist')
     case 'bug-reproduction':

@@ -25,6 +25,7 @@ export function PelagoOrgInspectorOverlays({
   onCloseInspector,
   onOpenChannel,
   onStartCreateDept,
+  onCreateEmployeeInDept,
   onCloseCreateDept,
   onStartDispatch,
   onCloseDispatch,
@@ -43,6 +44,7 @@ export function PelagoOrgInspectorOverlays({
   onCloseInspector: () => void
   onOpenChannel: (groupId: string) => void
   onStartCreateDept: (parentDeptId: string | null) => void
+  onCreateEmployeeInDept: (dept: PelagoDepartmentRecord) => void
   onCloseCreateDept: () => void
   onStartDispatch: (bot: { id: string; name: string }) => void
   onCloseDispatch: () => void
@@ -89,6 +91,10 @@ export function PelagoOrgInspectorOverlays({
               onAddSubDept={(parentId) => {
                 onCloseInspector()
                 onStartCreateDept(parentId)
+              }}
+              onAddEmployee={() => {
+                onCloseInspector()
+                onCreateEmployeeInDept(inspectedDept)
               }}
               onChanged={onChanged}
               onClose={onCloseInspector}

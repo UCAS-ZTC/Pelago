@@ -29,6 +29,7 @@ import { OptionalBoolean, requiredString } from './rpc-param-primitives'
 import { ACCESS_REQUEST_TOKEN_PATTERN } from '../connector-bot-access-contract'
 import { ModelFabricSelectionSchema } from '../model-fabric/model-fabric-schemas'
 import { PelagoBotOrgSchema } from '../ztc-bots/pelago-org-schema'
+import { PelagoDepartmentIdSchema } from '../ztc-bots/pelago-department-schema'
 import { PelagoModelPolicySchema } from '../ztc-bots/pelago-model-registry-schema'
 
 /** Why a bots.* call refused. */
@@ -82,6 +83,10 @@ export const BotCreate = lazyZodSchema(() =>
     /** With `fromTemplate`: the template's name as the client showed it, in its own language. A bot
      *  still named that gets the folder the template's English name makes; older hosts ignore it. */
     templateNameShown: BotNameSchema.optional(),
+    /** Active Pelago UI language at bot creation so SOUL.md, schedules, and first turn match the owner's language. */
+    botLanguage: z.enum(['zh', 'zh-Hant', 'en']).optional(),
+    /** Optional Pelago department to assign atomically before first-run kickoff so charter & reporting line apply on turn 1. */
+    departmentId: PelagoDepartmentIdSchema.optional(),
     /** A shared link the owner reviewed: the bot is made from exactly that version, or nothing is made.
      *  `toolIds` are the tools the owner ticked. */
     fromShare: z

@@ -1,0 +1,158 @@
+// Schemas & RPC contracts for Pelago Shared Brain Local Encrypted Credential Vault (metadata-only to bots).
+import * as z from 'zod'
+import { lazyZodSchema } from '../schema/lazy-zod-schema'
+import { PelagoDepartmentIdSchema } from './pelago-department-schema'
+import {
+  PELAGO_VAULT_CATEGORIES,
+  PELAGO_VAULT_VISIBILITIES,
+  type PelagoVaultCategory,
+  type PelagoVaultVisibility
+} from './pelago-credential-vault-guard'
+
+export {
+  PELAGO_VAULT_CATEGORIES,
+  PELAGO_VAULT_VISIBILITIES,
+  type PelagoVaultCategory,
+  type PelagoVaultVisibility
+} from './pelago-credential-vault-guard'
+
+const CONTROL_CHAR_INLINE = /[\p{Cc}]/u
+const VAULT_ENTRY_ID_PATTERN = /^[a-z0-9][a-z0-9_-]{0,63}$/
+
+export const PelagoVaultEntryIdSchema = lazyZodSchema(() =>
+  z.string().trim().regex(VAULT_ENTRY_ID_PATTERN, 'Invalid vault entry id.')
+)
+
+const SafeInlineText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .refine((v) => !CONTROL_CHAR_INLINE.test(v), 'Control characters are not allowed.')
+
+const SafeUrlSchema = lazyZodSchema(() =>
+  z
+    .string()
+    .trim()
+    .max(512)
+    .refine((v) => {
+      if (!v) {
+        return true
+      }
+      if (CONTROL_CHAR_INLINE.test(v)) {
+        return false
+      }
+      try {
+        const parsed = new URL(v)
+        if (parsed.username || parsed.password) {
+          return false
+        }
+        return parsed.protocol === 'https:' || parsed.protocol === 'http:'
+      } catch {
+        return false
+      }
+    }, 'URL must start with http:// or https:// without embedded credentials.')
+)
+
+export type PelagoCredentialVaultSummary = {
+  id: string
+  label: string
+  category: PelagoVaultCategory
+  serviceName: string
+  loginIdentifier: string
+  url: string | null
+  notesNonSecret: string | null
+  tags: string[]
+  visibility: PelagoVaultVisibility
+  authorizedDepartmentIds: string[]
+  authorizedBotIds: string[]
+  hasSecret: boolean
+  hasSecondarySecret: boolean
+  hasRecoveryNotes: boolean
+  createdAt: number
+  updatedAt: number
+}
+
+export type PelagoCredentialVaultSecretFields = {
+  secretValue: string | null
+  secondarySecret: string | null
+  recoveryNotes: string | null
+}
+
+export type PelagoCredentialVaultBotMeta = {
+  id: string
+  label: string
+  category: PelagoVaultCategory
+  serviceName: string
+  loginIdentifier: string
+  url: string | null
+}
+
+export type PelagoCredentialVaultAuditAction =
+  | 'created'
+  | 'updated'
+  | 'deleted'
+  | 'revealed'
+  | 'copied'
+  | 'acl_changed'
+
+export type PelagoCredentialVaultAuditEntry = {
+  id: string
+  timestamp: number
+  action: PelagoCredentialVaultAuditAction
+  entryId: string
+  entryLabel: string
+  detail: string | null
+}
+
+export const PelagoVaultListParams = lazyZodSchema(() => z.strictObject({}))
+
+export const PelagoVaultUpsertParams = lazyZodSchema(() =>
+  z.strictObject({
+    id: PelagoVaultEntryIdSchema.optional(),
+    label: SafeInlineText(80).refine((v) => v.length >= 1, 'Label is required.'),
+    category: z.enum(PELAGO_VAULT_CATEGORIES),
+    serviceName: SafeInlineText(80).refine((v) => v.length >= 1, 'Service name is required.'),
+    loginIdentifier: SafeInlineText(160).refine(
+      (v) => v.length >= 1,
+      'Account / login is required.'
+    ),
+    url: SafeUrlSchema.nullable().optional(),
+    notesNonSecret: z.string().trim().max(1000).nullable().optional(),
+    tags: z.array(SafeInlineText(32)).max(12).optional(),
+    visibility: z.enum(PELAGO_VAULT_VISIBILITIES).optional(),
+    authorizedDepartmentIds: z.array(PelagoDepartmentIdSchema).max(50).optional(),
+    authorizedBotIds: z.array(z.string().trim().min(1).max(64)).max(100).optional(),
+    /** When undefined on edit, existing encrypted secret is preserved; null clears it; string replaces it. */
+    secretValue: z.string().max(4096).nullable().optional(),
+    secondarySecret: z.string().max(4096).nullable().optional(),
+    recoveryNotes: z.string().max(4096).nullable().optional()
+  })
+)
+
+export const PelagoVaultDeleteParams = lazyZodSchema(() =>
+  z.strictObject({
+    id: PelagoVaultEntryIdSchema
+  })
+)
+
+export const PelagoVaultRevealParams = lazyZodSchema(() =>
+  z.strictObject({
+    id: PelagoVaultEntryIdSchema
+  })
+)
+
+export const PelagoVaultCopyParams = lazyZodSchema(() =>
+  z.strictObject({
+    id: PelagoVaultEntryIdSchema,
+    field: z.enum(['secretValue', 'secondarySecret', 'recoveryNotes'])
+  })
+)
+
+export const PelagoVaultAuditParams = lazyZodSchema(() =>
+  z.strictObject({
+    limit: z.number().int().min(1).max(200).optional()
+  })
+)
+
+export type PelagoVaultUpsertInput = z.infer<typeof PelagoVaultUpsertParams>

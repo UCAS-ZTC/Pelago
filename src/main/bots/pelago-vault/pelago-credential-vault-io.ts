@@ -1,0 +1,314 @@
+// Encrypted envelope, strong-sealing check, metadata projection, and atomic file persistence for Pelago Credential Vault.
+import { readFile, rm, stat } from 'node:fs/promises'
+import { getSecretStore, type SecretSealing } from '../../../shared/secure-storage/secret-store'
+import type {
+  PelagoCredentialVaultAuditEntry,
+  PelagoCredentialVaultBotMeta,
+  PelagoCredentialVaultSecretFields,
+  PelagoCredentialVaultSummary,
+  PelagoVaultUpsertInput
+} from '../../../shared/ztc-bots/pelago-credential-vault-schema'
+import { hardenCredentialFile, stageCredentialFile } from '../../credentials/credential-file-io'
+import { scrubDirectToolText } from '../../pelago-direct/pelago-direct-output-sanitizer'
+
+const VAULT_HEADER = 'PELAGO-CRED-VAULT-ENC-V1\n'
+const MAX_VAULT_BYTES = 4 * 1024 * 1024
+const FORBIDDEN_JSON_KEYS = new Set(['__proto__', 'constructor', 'prototype'])
+
+export type StoredVaultEntry = PelagoCredentialVaultSummary & PelagoCredentialVaultSecretFields
+
+export type VaultEnvelopePayload = {
+  version: 1
+  entries: StoredVaultEntry[]
+  audits: PelagoCredentialVaultAuditEntry[]
+}
+
+export class PelagoCredentialVaultError extends Error {
+  readonly code: 'encryption_unavailable' | 'payment_blocked' | 'not_found' | 'limit' | 'corrupt'
+  constructor(
+    code: 'encryption_unavailable' | 'payment_blocked' | 'not_found' | 'limit' | 'corrupt',
+    message: string
+  ) {
+    super(message)
+    this.name = 'PelagoCredentialVaultError'
+    this.code = code
+  }
+}
+
+export function emptyVaultPayload(): VaultEnvelopePayload {
+  return { version: 1, entries: [], audits: [] }
+}
+
+/** Verifies real OS keychain / DPAPI sealing; rejects weak basic_text, mock keychains, and protection gaps. */
+export function checkStrongVaultSealing(): {
+  available: boolean
+  protection: SecretSealing | null
+  reason?: string
+} {
+  const store = getSecretStore()
+  if (!store.isEncryptionAvailable()) {
+    return {
+      available: false,
+      protection: null,
+      reason: 'OS keychain / DPAPI encryption is unavailable on this host.'
+    }
+  }
+  if (store.mockKeychain?.()) {
+    return {
+      available: false,
+      protection: { kind: 'none', reason: 'Mock keychain mode is active.' },
+      reason: 'OS encryption is running in mock keychain mode; refusing to unlock vault.'
+    }
+  }
+  const gap = store.describeProtectionGap()
+  const sealing = store.describeSealing?.()
+  if (gap || !sealing || sealing.kind !== 'os-keychain') {
+    const detail =
+      gap ??
+      (sealing?.kind === 'none'
+        ? sealing.reason
+        : sealing?.kind === 'host-key'
+          ? sealing.warning
+          : 'OS keychain sealing backend could not be verified.')
+    return {
+      available: false,
+      protection: sealing ?? { kind: 'none', reason: detail },
+      reason: detail
+    }
+  }
+  return { available: true, protection: sealing }
+}
+
+function assertStrongVaultSealing(): void {
+  const check = checkStrongVaultSealing()
+  if (!check.available) {
+    throw new PelagoCredentialVaultError(
+      'encryption_unavailable',
+      check.reason ??
+        'OS keychain / DPAPI encryption is unavailable. Refusing to access credentials unencrypted.'
+    )
+  }
+}
+
+function encodeEncrypted(payload: VaultEnvelopePayload): Buffer {
+  assertStrongVaultSealing()
+  const cipher = getSecretStore().encryptString(JSON.stringify(payload)).toString('base64')
+  return Buffer.from(`${VAULT_HEADER}${cipher}\n`, 'utf8')
+}
+
+function decodeEncrypted(raw: Buffer): VaultEnvelopePayload {
+  const text = raw.toString('utf8')
+  if (!text.startsWith(VAULT_HEADER)) {
+    throw new PelagoCredentialVaultError(
+      'corrupt',
+      'Unrecognized encrypted credential vault format.'
+    )
+  }
+  assertStrongVaultSealing()
+  const b64 = text.slice(VAULT_HEADER.length).trim()
+  let parsed: Partial<VaultEnvelopePayload> | null = null
+  try {
+    const plain = getSecretStore().decryptString(Buffer.from(b64, 'base64'))
+    parsed = JSON.parse(plain, (key, value) =>
+      FORBIDDEN_JSON_KEYS.has(key) ? undefined : value
+    ) as Partial<VaultEnvelopePayload>
+  } catch {
+    throw new PelagoCredentialVaultError('corrupt', 'Could not decrypt or parse credential vault.')
+  }
+  if (
+    !parsed ||
+    typeof parsed !== 'object' ||
+    parsed.version !== 1 ||
+    !Array.isArray(parsed.entries)
+  ) {
+    throw new PelagoCredentialVaultError('corrupt', 'Credential vault payload is malformed.')
+  }
+  return {
+    version: 1,
+    entries: parsed.entries,
+    audits: Array.isArray(parsed.audits) ? parsed.audits : []
+  }
+}
+
+async function readBounded(filePath: string): Promise<Buffer | null> {
+  try {
+    const info = await stat(filePath)
+    if (info.size > MAX_VAULT_BYTES) {
+      throw new PelagoCredentialVaultError('corrupt', 'Credential vault file exceeds size limit.')
+    }
+    return await readFile(filePath)
+  } catch (err) {
+    if (err && typeof err === 'object' && 'code' in err && err.code === 'ENOENT') {
+      return null
+    }
+    throw err
+  }
+}
+
+export async function readEncryptedVaultPayload(
+  vaultPath: string,
+  bakPath: string
+): Promise<{ payload: VaultEnvelopePayload; raw: Buffer | null }> {
+  const raw = await readBounded(vaultPath)
+  if (!raw) {
+    const bak = await readBounded(bakPath).catch(() => null)
+    if (bak) {
+      await hardenCredentialFile(bakPath).catch(() => undefined)
+      return { payload: decodeEncrypted(bak), raw: bak }
+    }
+    return { payload: emptyVaultPayload(), raw: null }
+  }
+  await hardenCredentialFile(vaultPath)
+  try {
+    return { payload: decodeEncrypted(raw), raw }
+  } catch (primaryErr) {
+    if (
+      primaryErr instanceof PelagoCredentialVaultError &&
+      primaryErr.code === 'encryption_unavailable'
+    ) {
+      throw primaryErr
+    }
+    const bak = await readBounded(bakPath).catch(() => null)
+    if (bak) {
+      await hardenCredentialFile(bakPath).catch(() => undefined)
+      return { payload: decodeEncrypted(bak), raw: bak }
+    }
+    throw primaryErr
+  }
+}
+
+export function collectEntrySecretValues(entry: PelagoCredentialVaultSecretFields): string[] {
+  const out = new Set<string>()
+  for (const candidate of [entry.secretValue, entry.secondarySecret, entry.recoveryNotes]) {
+    const trimmed = candidate?.trim() ?? ''
+    if (trimmed.length >= 6) {
+      out.add(trimmed)
+    }
+  }
+  if (entry.recoveryNotes) {
+    for (const line of entry.recoveryNotes.split(/[\r\n]+/)) {
+      const trimmed = line.trim()
+      if (trimmed.length >= 8) {
+        out.add(trimmed)
+      }
+    }
+  }
+  return [...out]
+}
+
+export function sanitizeVaultUrlForBot(rawUrl: string | null): string | null {
+  if (!rawUrl) {
+    return null
+  }
+  try {
+    const parsed = new URL(rawUrl)
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+      return null
+    }
+    return `${parsed.origin}${parsed.pathname}`
+  } catch {
+    return null
+  }
+}
+
+export function projectBotVaultMeta(entry: StoredVaultEntry): PelagoCredentialVaultBotMeta {
+  const entrySecrets = collectEntrySecretValues(entry)
+  const clean = (v: string) => scrubDirectToolText(v, entrySecrets)
+  const safeUrl = sanitizeVaultUrlForBot(entry.url)
+  return {
+    id: entry.id,
+    label: clean(entry.label),
+    category: entry.category,
+    serviceName: clean(entry.serviceName),
+    loginIdentifier: clean(entry.loginIdentifier),
+    url: safeUrl ? clean(safeUrl) : null
+  }
+}
+
+export function buildUpsertedVaultEntry(
+  input: PelagoVaultUpsertInput,
+  existing: StoredVaultEntry | null,
+  newId: string,
+  now: number
+): { nextEntry: StoredVaultEntry; aclChanged: boolean; secretsMutated: boolean } {
+  const visibility = input.visibility ?? existing?.visibility ?? 'owner_only'
+  const authorizedDepartmentIds =
+    visibility === 'departments'
+      ? [...new Set(input.authorizedDepartmentIds ?? existing?.authorizedDepartmentIds ?? [])]
+      : []
+  const authorizedBotIds =
+    visibility === 'bots'
+      ? [...new Set(input.authorizedBotIds ?? existing?.authorizedBotIds ?? [])]
+      : []
+  const normSecret = (incoming: string | null | undefined, prev: string | null): string | null =>
+    incoming === undefined ? prev : incoming === null || incoming.length === 0 ? null : incoming
+  const normRecovery = (incoming: string | null | undefined, prev: string | null): string | null =>
+    incoming === undefined
+      ? prev
+      : incoming === null || incoming.trim().length === 0
+        ? null
+        : incoming
+  const secretValue = normSecret(input.secretValue, existing?.secretValue ?? null)
+  const secondarySecret = normSecret(input.secondarySecret, existing?.secondarySecret ?? null)
+  const recoveryNotes = normRecovery(input.recoveryNotes, existing?.recoveryNotes ?? null)
+  const nextEntry: StoredVaultEntry = {
+    id: existing?.id ?? input.id ?? newId,
+    label: input.label.trim(),
+    category: input.category,
+    serviceName: input.serviceName.trim(),
+    loginIdentifier: input.loginIdentifier.trim(),
+    url: input.url !== undefined ? input.url?.trim() || null : (existing?.url ?? null),
+    notesNonSecret:
+      input.notesNonSecret !== undefined
+        ? input.notesNonSecret?.trim() || null
+        : (existing?.notesNonSecret ?? null),
+    tags:
+      input.tags !== undefined
+        ? [...new Set(input.tags.map((tag) => tag.trim()).filter(Boolean))]
+        : (existing?.tags ?? []),
+    visibility,
+    authorizedDepartmentIds,
+    authorizedBotIds,
+    secretValue,
+    secondarySecret,
+    recoveryNotes,
+    hasSecret: Boolean(secretValue),
+    hasSecondarySecret: Boolean(secondarySecret),
+    hasRecoveryNotes: Boolean(recoveryNotes),
+    createdAt: existing?.createdAt ?? now,
+    updatedAt: now
+  }
+  const aclChanged =
+    existing !== null &&
+    (existing.visibility !== nextEntry.visibility ||
+      existing.authorizedDepartmentIds.join(',') !== nextEntry.authorizedDepartmentIds.join(',') ||
+      existing.authorizedBotIds.join(',') !== nextEntry.authorizedBotIds.join(','))
+  const secretsMutated =
+    existing !== null &&
+    (existing.secretValue !== nextEntry.secretValue ||
+      existing.secondarySecret !== nextEntry.secondarySecret ||
+      existing.recoveryNotes !== nextEntry.recoveryNotes)
+  return { nextEntry, aclChanged, secretsMutated }
+}
+
+export async function writeEncryptedVaultPayload(
+  vaultPath: string,
+  bakPath: string,
+  payload: VaultEnvelopePayload,
+  priorRaw: Buffer | null,
+  options: { purgePriorBackup?: boolean } = {}
+): Promise<void> {
+  if (payload.entries.length === 0 && payload.audits.length === 0) {
+    await rm(vaultPath, { force: true })
+    await rm(bakPath, { force: true })
+    return
+  }
+  const nextBuf = encodeEncrypted(payload)
+  if (priorRaw && !options.purgePriorBackup) {
+    await stageCredentialFile(bakPath, priorRaw, { durable: true, createDirectory: true })
+  }
+  await stageCredentialFile(vaultPath, nextBuf, { durable: true, createDirectory: true })
+  if (options.purgePriorBackup) {
+    await rm(bakPath, { force: true })
+  }
+}

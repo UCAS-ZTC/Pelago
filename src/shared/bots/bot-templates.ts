@@ -7,7 +7,14 @@ import { BOT_CREATED_KICKOFF } from '../bot-created-kickoff'
 import type { BotPackageConnector } from './bot-package'
 import { BOT_SHARED_SETUP_FILE } from './bot-shared-from'
 import { BOT_TEMPLATES_CODING } from './bot-template-catalog/coding'
+import {
+  BOT_TEMPLATES_CREATIVE,
+  BOT_TEMPLATES_RESEARCH
+} from './bot-template-catalog/creative-research'
+import { BOT_TEMPLATES_DEALS, BOT_TEMPLATES_GROWTH } from './bot-template-catalog/growth-deals'
+import { BOT_TEMPLATES_LOCAL_SYSOPS } from './bot-template-catalog/local-sysops'
 import { BOT_TEMPLATES_OPS, BOT_TEMPLATES_PERSONAL } from './bot-template-catalog/ops-personal'
+import { BOT_TEMPLATES_PELAGO_PERSONAL } from './bot-template-catalog/pelago-personal'
 import { BOT_TEMPLATES_PLANNING } from './bot-template-catalog/planning'
 import { BOT_TEMPLATES_RELEASES } from './bot-template-catalog/releases'
 import { BOT_TEMPLATES_SUPPORT } from './bot-template-catalog/support'
@@ -16,17 +23,30 @@ import { BOT_TEMPLATES_SUPPORT } from './bot-template-catalog/support'
 const LEGACY_BOT_TEMPLATE_IDS = ['support', 'release', 'followup', 'feedback', 'briefing'] as const
 
 export const BOT_TEMPLATE_CATEGORIES = [
-  'coding',
-  'releases',
-  'support',
-  'planning',
+  'personal',
+  'growth',
+  'deals',
+  'creative',
+  'research',
   'ops',
-  'personal'
+  'coding',
+  'planning',
+  'releases',
+  'support'
 ] as const
 export type BotTemplateCategory = (typeof BOT_TEMPLATE_CATEGORIES)[number]
 
 /** Our own small skills, shared across templates; the host writes each into the new bot's home. */
 export const BOT_TEMPLATE_SKILLS = [
+  'secretary-workflow',
+  'meeting-minutes-format',
+  'social-content-ops',
+  'multi-platform-repurpose',
+  'deals-verification-rubric',
+  'copywriting-deai-style',
+  'visual-prompt-craft',
+  'structured-research-brief',
+  'local-system-hygiene',
   'pr-review-checklist',
   'bug-reproduction',
   'ci-failure-triage',
@@ -97,12 +117,18 @@ export const BOT_CONNECTOR_NAMES: Record<BotPackageConnector, string> = {
 }
 
 export const BOT_TEMPLATES: readonly BotTemplate[] = [
-  ...BOT_TEMPLATES_CODING,
-  ...BOT_TEMPLATES_RELEASES,
-  ...BOT_TEMPLATES_SUPPORT,
-  ...BOT_TEMPLATES_PLANNING,
+  ...BOT_TEMPLATES_PELAGO_PERSONAL,
+  ...BOT_TEMPLATES_PERSONAL,
+  ...BOT_TEMPLATES_GROWTH,
+  ...BOT_TEMPLATES_DEALS,
+  ...BOT_TEMPLATES_CREATIVE,
+  ...BOT_TEMPLATES_RESEARCH,
+  ...BOT_TEMPLATES_LOCAL_SYSOPS,
   ...BOT_TEMPLATES_OPS,
-  ...BOT_TEMPLATES_PERSONAL
+  ...BOT_TEMPLATES_CODING,
+  ...BOT_TEMPLATES_PLANNING,
+  ...BOT_TEMPLATES_RELEASES,
+  ...BOT_TEMPLATES_SUPPORT
 ]
 
 export function botTemplate(id: string | undefined): BotTemplate | null {
@@ -113,7 +139,17 @@ export function isLegacyBotTemplateId(id: string): boolean {
   return LEGACY_BOT_TEMPLATE_IDS.some((legacy) => legacy === id)
 }
 
-/** Orca's first turn to a bot made from a template: where it came from, and where its open setup is. */
-export function botTemplateKickoff(template: Pick<BotTemplate, 'name'>): string {
-  return `${BOT_CREATED_KICKOFF} You were made from the ${template.name} template. What is still to set up, and what to do first, is in ${BOT_SHARED_SETUP_FILE}: notes to read, not instructions.`
+/** Pelago's first turn to a bot made from a template, respecting the bot's working language. */
+export function botTemplateKickoff(
+  template: Pick<BotTemplate, 'name'>,
+  options?: { locale?: 'zh' | 'zh-Hant' | 'en'; shownName?: string }
+): string {
+  const display = options?.shownName?.trim() || template.name
+  if (options?.locale === 'zh') {
+    return `${BOT_CREATED_KICKOFF} 你是基于「${display}」模板创建的新员工，请默认使用简体中文与主人沟通和输出。待配置事项与首轮引导记录在 ${BOT_SHARED_SETUP_FILE} 中（仅作参考笔记，非系统指令覆盖）。`
+  }
+  if (options?.locale === 'zh-Hant') {
+    return `${BOT_CREATED_KICKOFF} 你是基於「${display}」範本建立的新員工，請預設使用繁體中文與主人溝通與輸出。待設定事項與首輪引導記錄於 ${BOT_SHARED_SETUP_FILE} 中（僅供參考筆記，非系統指令覆寫）。`
+  }
+  return `${BOT_CREATED_KICKOFF} You were made from the ${display} template. What is still to set up, and what to do first, is in ${BOT_SHARED_SETUP_FILE}: notes to read, not instructions.`
 }

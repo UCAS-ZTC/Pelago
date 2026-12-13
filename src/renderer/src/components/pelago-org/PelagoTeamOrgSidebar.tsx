@@ -244,6 +244,7 @@ export function PelagoTeamOrgSidebar({
   }
 
   const rowCb: SidebarRowCallbacks = {
+    hostId,
     terms,
     hostOffline,
     needsYouByBotId,

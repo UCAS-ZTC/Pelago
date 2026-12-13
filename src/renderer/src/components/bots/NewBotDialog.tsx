@@ -50,15 +50,7 @@ import { NewBotPurposeField } from './NewBotPurposeField'
 import { BARE_HEADING_CLASS, FIELD_ERROR, keyboardNavMarkerHandlers } from './new-bot-bare-fields'
 import { openBotTemplates } from './templates/bot-templates-open'
 import { pictureTintFor } from './avatar-picture-tint'
-import {
-  canonicalDraft,
-  draftOf,
-  editedProposal,
-  hasUnsavedNewBotDraft,
-  identityTooLong,
-  shownDraft,
-  shownTemplateIdentity
-} from './new-bot-draft'
+import * as newBotDraft from './new-bot-draft'
 import { botShareErrorMessage } from './sharing/bot-share-error-copy'
 import {
   createNewBotFromShare,
@@ -86,7 +78,8 @@ export function NewBotDialog({
   hosts,
   offerHostId,
   fromShare,
-  offerAcceptance
+  offerAcceptance,
+  targetDepartmentId
 }: {
   open: boolean
   /** Closed with `made` once that bot is created, else dismissed. */
@@ -123,6 +116,7 @@ export function NewBotDialog({
   fromShare?: NewBotShareSource
   /** From a bot's card: the new bot is recorded against it, on whichever computer accepts it. */
   offerAcceptance?: BotOfferDialogAcceptance
+  targetDepartmentId?: string
 }): React.JSX.Element {
   const t = useTranslate()
   const nameErrorId = useId()
@@ -133,9 +127,10 @@ export function NewBotDialog({
     fromShare ? null : (proposal?.name ?? initialName ?? '')
   )
   const [addHostMode, setAddHostMode] = useState<AddRemoteHostMode | null>(null)
-  const [draft, setDraft] = useState(() => draftOf(proposal, initialPurpose))
-  const shown = shownDraft(proposal, draft, t)
-  const keepDraft = (next: typeof draft): void => setDraft(canonicalDraft(proposal, next, t))
+  const [draft, setDraft] = useState(() => newBotDraft.draftOf(proposal, initialPurpose))
+  const shown = newBotDraft.shownDraft(proposal, draft, t)
+  const keepDraft = (next: typeof draft): void =>
+    setDraft(newBotDraft.canonicalDraft(proposal, next, t))
   const offer = useBotOfferHostChoice(open, hosts, offerHostId, offerAcceptance, proposal)
   const { hostChoice, create } = offer
   const { hostId, blocked, label } = hostChoice.host
@@ -157,8 +152,8 @@ export function NewBotDialog({
     fromShare && sharedLook(fromShare.review)
   )
   const { intake, face } = useNewBotDialogPicture(picture, creating)
-  const shownIdentity = shownTemplateIdentity(proposal, t)
-  const purposeTooLong = identityTooLong(proposal, draft, t)
+  const shownIdentity = newBotDraft.shownTemplateIdentity(proposal, t)
+  const purposeTooLong = newBotDraft.identityTooLong(proposal, draft, t)
   const nameInvalid = submitted && !trimmedName
   // From Bot templates itself (Blank bot), the row would only lead back to it.
   const fromTemplates = useAppStore((state) => state.activeModal === 'bot-templates')
@@ -169,7 +164,7 @@ export function NewBotDialog({
     () => new Set(template?.skills ?? [])
   )
 
-  const hasUnsavedDraft = hasUnsavedNewBotDraft(
+  const hasUnsavedDraft = newBotDraft.hasUnsavedNewBotDraft(
     { typedName, draft, setupDirty: picture.dirty || agentSetup.dirty, skills: kept },
     { proposal, fromShare: fromShare !== undefined, initialName, initialPurpose }
   )
@@ -178,7 +173,7 @@ export function NewBotDialog({
     setSubmitted(false)
     setName(fromShare ? null : (proposal?.name ?? ''))
     setAddHostMode(null)
-    setDraft(draftOf(proposal, initialPurpose))
+    setDraft(newBotDraft.draftOf(proposal, initialPurpose))
     agentSetup.reset()
     picture.reset()
     intake.dismiss()
@@ -212,7 +207,7 @@ export function NewBotDialog({
     createInFlight.current = true
     setCreating(true)
     const follow = followedByPicture(face, { hostId, name: trimmedName })
-    const made = fromShare ? null : editedProposal(proposal, draft, trimmedName, t)
+    const made = fromShare ? null : newBotDraft.editedProposal(proposal, draft, trimmedName, t)
     let bot: Bot | null
     try {
       if (fromShare) {
@@ -234,6 +229,8 @@ export function NewBotDialog({
                   }
                 )
               : { name: trimmedName }),
+            botLanguage: newBotDraft.activeProposalLanguage(t),
+            ...(targetDepartmentId ? { departmentId: targetDepartmentId } : {}),
             ...agentSetup.setup,
             avatar: picture.avatar,
             avatarColor: picture.avatarColor,
@@ -373,7 +370,9 @@ export function NewBotDialog({
                   value={shown.purpose}
                   prefilled={shownIdentity}
                   tooLong={submitted && purposeTooLong}
-                  sentLength={editedProposal(proposal, draft, trimmedName, t)?.purpose.length ?? 0}
+                  sentLength={
+                    newBotDraft.editedProposal(proposal, draft, trimmedName, t)?.purpose.length ?? 0
+                  }
                   onChange={(purpose) => keepDraft({ ...draft, purpose })}
                 />
               )}

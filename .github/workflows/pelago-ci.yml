@@ -61,6 +61,7 @@ jobs:
             src/main/pelago-a2a
             src/main/bots/pelago-pipelines
             src/main/bots/pelago-artifacts
+            src/main/bots/pelago-vault
             src/main/agent-cli-update
             src/shared/pelago-a2a
             src/shared/ztc-bots
@@ -94,6 +95,7 @@ jobs:
             src/main/pelago-a2a \
             src/main/bots/pelago-pipelines \
             src/main/bots/pelago-artifacts \
+            src/main/bots/pelago-vault \
             src/main/bots/pelago-model-routing \
             src/main/model-fabric \
             src/main/bots/pelago-org/pelago-governance-gate.test.ts \
@@ -102,6 +104,8 @@ jobs:
             src/main/im-bridge \
             src/main/agent-cli-update \
             src/shared/ztc-bots \
+            src/shared/bots/pelago-template-language.test.ts \
+            src/shared/bots/bot-template-text.test.ts \
             src/shared/crash-reporting \
             src/shared/i18n/pelago-brand-copy.test.ts \
             src/shared/i18n/pelago-locale-overlay.test.ts \

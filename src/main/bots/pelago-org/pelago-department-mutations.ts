@@ -6,6 +6,7 @@ import { validateEffectiveOrgGraph } from '../../../shared/ztc-bots/pelago-org-t
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { InvalidArgumentError } from '../../runtime/rpc/core'
 import { runtimeBotGroups } from '../bot-group-runtime'
+import { getHostPelagoCredentialVaultStore } from '../pelago-vault/pelago-credential-vault-store'
 import { syncAffectedPelagoDepartmentChannels } from './pelago-department-channel-sync'
 
 export type BotOrgSnap = { botId: string; org: PelagoBotOrg | null }
@@ -66,6 +67,9 @@ export async function applyDepartmentDelete(
     ? await runtime.pelagoOrg.getGroupMeta(existing.linkedGroupId)
     : null
   const result = await runtime.pelagoOrg.deleteDepartment(deptId)
+  await getHostPelagoCredentialVaultStore()
+    .pruneDeletedDepartmentAcl(deptId)
+    .catch(() => {})
   const botSnapshots: BotOrgSnap[] = []
   for (const bot of runtime.bots.list()) {
     const org = normalizeBotOrg(bot)

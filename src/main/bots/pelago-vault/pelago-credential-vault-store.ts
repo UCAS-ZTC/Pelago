@@ -1,0 +1,297 @@
+// OS-encrypted, fail-closed local Credential Vault stored outside bots/ with atomic writes and audit log.
+import { randomUUID } from 'node:crypto'
+import { dirname, join, resolve } from 'node:path'
+import type { SecretSealing } from '../../../shared/secure-storage/secret-store'
+import { detectForbiddenPaymentCredential } from '../../../shared/ztc-bots/pelago-credential-vault-guard'
+import type {
+  PelagoCredentialVaultAuditEntry,
+  PelagoCredentialVaultBotMeta,
+  PelagoCredentialVaultSecretFields,
+  PelagoCredentialVaultSummary,
+  PelagoVaultUpsertInput
+} from '../../../shared/ztc-bots/pelago-credential-vault-schema'
+import { inCredentialFileOrder } from '../../credentials/credential-file-io'
+import { botsRootFolder } from '../bot-home'
+import {
+  pruneAclInVaultPayload,
+  pushVaultAudit,
+  toVaultSummary,
+  VAULT_MAX_AUDITS
+} from './pelago-credential-vault-helpers'
+import {
+  buildUpsertedVaultEntry,
+  checkStrongVaultSealing,
+  collectEntrySecretValues,
+  emptyVaultPayload,
+  PelagoCredentialVaultError,
+  projectBotVaultMeta,
+  readEncryptedVaultPayload,
+  writeEncryptedVaultPayload,
+  type VaultEnvelopePayload
+} from './pelago-credential-vault-io'
+
+export { PelagoCredentialVaultError } from './pelago-credential-vault-io'
+
+const VAULT_FILENAME = 'pelago-credential-vault.enc'
+const MAX_ENTRIES = 200
+
+export const defaultPelagoCredentialVaultPath = (): string =>
+  join(dirname(botsRootFolder()), VAULT_FILENAME)
+
+export type PelagoCredentialVaultStore = {
+  listEntries: () => Promise<{
+    available: boolean
+    protection: SecretSealing | null
+    reason?: string
+    entries: PelagoCredentialVaultSummary[]
+  }>
+  upsertEntry: (input: PelagoVaultUpsertInput) => Promise<PelagoCredentialVaultSummary>
+  deleteEntry: (id: string) => Promise<boolean>
+  revealSecret: (id: string) => Promise<PelagoCredentialVaultSecretFields>
+  readSecretField: (
+    id: string,
+    field: keyof PelagoCredentialVaultSecretFields
+  ) => Promise<{ value: string; label: string } | null>
+  listAudit: (limit?: number) => Promise<PelagoCredentialVaultAuditEntry[]>
+  listAuthorizedMetadataForBot: (
+    botId: string,
+    departmentId: string | null
+  ) => Promise<PelagoCredentialVaultBotMeta[]>
+  listAllSecretValues: () => Promise<string[]>
+  pruneDeletedDepartmentAcl: (deptId: string) => Promise<number>
+  pruneDeletedBotAcl: (botId: string) => Promise<number>
+}
+
+export function createPelagoCredentialVaultStore(
+  rawPath: string = defaultPelagoCredentialVaultPath()
+): PelagoCredentialVaultStore {
+  const vaultPath = resolve(rawPath)
+  const bakPath = `${vaultPath}.bak`
+  const readPayload = () => readEncryptedVaultPayload(vaultPath, bakPath)
+  const writePayload = (
+    payload: VaultEnvelopePayload,
+    priorRaw: Buffer | null,
+    options?: { purgePriorBackup?: boolean }
+  ) => writeEncryptedVaultPayload(vaultPath, bakPath, payload, priorRaw, options)
+
+  function pruneAcl(kind: 'department' | 'bot', targetId: string): Promise<number> {
+    return inCredentialFileOrder(vaultPath, async () => {
+      if (!checkStrongVaultSealing().available) {
+        return 0
+      }
+      const { payload, raw } = await readPayload().catch(() => ({
+        payload: emptyVaultPayload(),
+        raw: null
+      }))
+      if (!raw) {
+        return 0
+      }
+      const touched = pruneAclInVaultPayload(payload, kind, targetId)
+      if (touched > 0) {
+        await writePayload(payload, raw)
+      }
+      return touched
+    })
+  }
+
+  return {
+    listEntries: () =>
+      inCredentialFileOrder(vaultPath, async () => {
+        const sealing = checkStrongVaultSealing()
+        if (!sealing.available) {
+          return {
+            available: false,
+            protection: sealing.protection,
+            reason: sealing.reason,
+            entries: []
+          }
+        }
+        const { payload } = await readPayload()
+        return {
+          available: true,
+          protection: sealing.protection,
+          entries: payload.entries.map(toVaultSummary)
+        }
+      }),
+
+    upsertEntry: (input) =>
+      inCredentialFileOrder(vaultPath, async () => {
+        const guard = detectForbiddenPaymentCredential(input)
+        if (guard.blocked) {
+          throw new PelagoCredentialVaultError('payment_blocked', guard.message)
+        }
+        const sealing = checkStrongVaultSealing()
+        if (!sealing.available) {
+          throw new PelagoCredentialVaultError(
+            'encryption_unavailable',
+            sealing.reason ??
+              'OS encryption is unavailable. Refusing to save credentials unencrypted.'
+          )
+        }
+        const { payload, raw } = await readPayload()
+        const existingIdx = input.id ? payload.entries.findIndex((e) => e.id === input.id) : -1
+        const existing = existingIdx === -1 ? null : payload.entries[existingIdx]
+        if (input.id && !existing) {
+          throw new PelagoCredentialVaultError('not_found', `Vault entry not found: ${input.id}`)
+        }
+        if (!existing && payload.entries.length >= MAX_ENTRIES) {
+          throw new PelagoCredentialVaultError(
+            'limit',
+            `Maximum of ${MAX_ENTRIES} vault entries reached.`
+          )
+        }
+        const { nextEntry, aclChanged, secretsMutated } = buildUpsertedVaultEntry(
+          input,
+          existing,
+          `v_${randomUUID().replace(/-/g, '').slice(0, 16)}`,
+          Date.now()
+        )
+        if (existingIdx !== -1) {
+          payload.entries[existingIdx] = nextEntry
+          pushVaultAudit(
+            payload,
+            aclChanged ? 'acl_changed' : 'updated',
+            nextEntry.id,
+            nextEntry.label,
+            aclChanged ? `visibility=${nextEntry.visibility}` : null
+          )
+        } else {
+          payload.entries.unshift(nextEntry)
+          pushVaultAudit(
+            payload,
+            'created',
+            nextEntry.id,
+            nextEntry.label,
+            `category=${nextEntry.category}`
+          )
+        }
+        await writePayload(payload, raw, { purgePriorBackup: secretsMutated })
+        return toVaultSummary(nextEntry)
+      }),
+
+    deleteEntry: (id) =>
+      inCredentialFileOrder(vaultPath, async () => {
+        const { payload, raw } = await readPayload()
+        const idx = payload.entries.findIndex((e) => e.id === id)
+        if (idx === -1) {
+          return false
+        }
+        const [removed] = payload.entries.splice(idx, 1)
+        pushVaultAudit(payload, 'deleted', removed.id, removed.label)
+        await writePayload(payload, raw, { purgePriorBackup: true })
+        return true
+      }),
+
+    revealSecret: (id) =>
+      inCredentialFileOrder(vaultPath, async () => {
+        const { payload, raw } = await readPayload()
+        const entry = payload.entries.find((e) => e.id === id)
+        if (!entry) {
+          throw new PelagoCredentialVaultError('not_found', `Vault entry not found: ${id}`)
+        }
+        pushVaultAudit(payload, 'revealed', entry.id, entry.label)
+        await writePayload(payload, raw)
+        return {
+          secretValue: entry.secretValue,
+          secondarySecret: entry.secondarySecret,
+          recoveryNotes: entry.recoveryNotes
+        }
+      }),
+
+    readSecretField: (id, field) =>
+      inCredentialFileOrder(vaultPath, async () => {
+        const { payload, raw } = await readPayload()
+        const entry = payload.entries.find((e) => e.id === id)
+        if (!entry) {
+          throw new PelagoCredentialVaultError('not_found', `Vault entry not found: ${id}`)
+        }
+        const value = entry[field]
+        if (!value) {
+          return null
+        }
+        pushVaultAudit(payload, 'copied', entry.id, entry.label, `field=${field}`)
+        await writePayload(payload, raw)
+        return { value, label: entry.label }
+      }),
+
+    listAudit: (limit = 50) =>
+      inCredentialFileOrder(vaultPath, async () => {
+        if (!checkStrongVaultSealing().available) {
+          return []
+        }
+        const { payload } = await readPayload()
+        return payload.audits.slice(0, Math.min(VAULT_MAX_AUDITS, Math.max(1, limit)))
+      }),
+
+    listAuthorizedMetadataForBot: (botId, departmentId) =>
+      inCredentialFileOrder(vaultPath, async () => {
+        if (!checkStrongVaultSealing().available) {
+          return []
+        }
+        const { payload } = await readPayload().catch(() => ({
+          payload: emptyVaultPayload(),
+          raw: null
+        }))
+        return payload.entries
+          .filter((entry) =>
+            entry.visibility === 'bots'
+              ? entry.authorizedBotIds.includes(botId)
+              : entry.visibility === 'departments' &&
+                departmentId !== null &&
+                entry.authorizedDepartmentIds.includes(departmentId)
+          )
+          .slice(0, 20)
+          .map(projectBotVaultMeta)
+      }),
+
+    listAllSecretValues: () =>
+      inCredentialFileOrder(vaultPath, async () => {
+        if (!checkStrongVaultSealing().available) {
+          return []
+        }
+        const { payload } = await readPayload().catch(() => ({
+          payload: emptyVaultPayload(),
+          raw: null
+        }))
+        const secrets = new Set<string>()
+        for (const entry of payload.entries) {
+          for (const val of collectEntrySecretValues(entry)) {
+            secrets.add(val)
+          }
+        }
+        return [...secrets]
+      }),
+
+    pruneDeletedDepartmentAcl: (deptId) => pruneAcl('department', deptId),
+    pruneDeletedBotAcl: (botId) => pruneAcl('bot', botId)
+  }
+}
+
+let hostVaultStore: PelagoCredentialVaultStore | null = null
+
+export function getHostPelagoCredentialVaultStore(): PelagoCredentialVaultStore {
+  hostVaultStore ??= createPelagoCredentialVaultStore()
+  return hostVaultStore
+}
+
+export async function collectAllPelagoCredentialVaultSecrets(): Promise<string[]> {
+  try {
+    return await getHostPelagoCredentialVaultStore().listAllSecretValues()
+  } catch {
+    return []
+  }
+}
+
+export async function listAuthorizedVaultMetadataForBot(
+  botId: string,
+  departmentId: string | null
+): Promise<PelagoCredentialVaultBotMeta[]> {
+  try {
+    return await getHostPelagoCredentialVaultStore().listAuthorizedMetadataForBot(
+      botId,
+      departmentId
+    )
+  } catch {
+    return []
+  }
+}

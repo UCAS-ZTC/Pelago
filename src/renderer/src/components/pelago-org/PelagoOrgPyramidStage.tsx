@@ -55,6 +55,7 @@ export type PyramidStageProps = {
   onToggleCollapse: (deptId: string) => void
   onOpenChannel: (groupId: string) => void
   onAddSubDept: (parentDeptId: string | null) => void
+  onAddEmployee: (dept: PelagoDepartmentRecord) => void
   onAppointChief: (botId: string) => void
   onDropBotToChief: (botId: string) => void
   onDropBotToDept: (botId: string, deptId: string, asHead: boolean) => void
@@ -186,6 +187,7 @@ export function PelagoOrgPyramidStage(props: PyramidStageProps): React.JSX.Eleme
     onToggleCollapse: props.onToggleCollapse,
     onOpenChannel: props.onOpenChannel,
     onAddSubDept: (parentId: string) => props.onAddSubDept(parentId),
+    onAddEmployee: props.onAddEmployee,
     onDropBotToDept: props.onDropBotToDept,
     onDropDeptToDept: (childId: string, parentId: string) =>
       props.onDropDeptToDept(childId, parentId)

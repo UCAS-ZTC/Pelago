@@ -23,9 +23,17 @@ export type BotTemplateCreateDeps = BotPackageApplyDeps & {
 
 export function templatePackage(
   template: BotTemplate,
-  keptSkills: readonly string[]
+  keptSkills: readonly string[],
+  options?: { language?: 'zh' | 'zh-Hant' | 'en'; shownName?: string }
 ): BotPackageApply {
   const kept = new Set(keptSkills)
+  const displayName = options?.shownName?.trim() || template.name
+  const langSuffix =
+    options?.language === 'zh'
+      ? ' (Respond and write all deliverables in Simplified Chinese unless asked otherwise.)'
+      : options?.language === 'zh-Hant'
+        ? ' (Respond and write all deliverables in Traditional Chinese unless asked otherwise.)'
+        : ''
   return {
     files: template.skills
       .filter((skill) => kept.has(skill))
@@ -35,21 +43,21 @@ export function templatePackage(
       })),
     tools: [],
     schedules: template.schedules.map((schedule) => ({
-      name: `${template.name}: ${schedule.what}`,
-      prompt: schedule.prompt,
+      name: `${displayName}: ${schedule.what}`,
+      prompt: `${schedule.prompt}${langSuffix}`,
       rrule: schedule.rrule
     })),
     setup: {
-      template: template.name,
-      firstSteps: template.firstChat,
+      template: displayName,
+      firstSteps: `${template.firstChat}${langSuffix}`,
       connectors: [...template.connectors],
       toolsToSignIn: [],
-      schedulesOff: template.schedules.map((schedule) => `${template.name}: ${schedule.what}`),
+      schedulesOff: template.schedules.map((schedule) => `${displayName}: ${schedule.what}`),
       eventsSuggested: template.events.map(({ name, source, event, prompt }) => ({
         name,
         source,
         event,
-        prompt
+        prompt: `${prompt}${langSuffix}`
       })),
       ...(template.needsSetup ? { sharerNote: template.needsSetup } : {})
     }
@@ -67,10 +75,17 @@ export function botTemplateCreation(
   if (!template) {
     return { params, finish: async (bot) => bot }
   }
+  const language = params.botLanguage
+  const shownName = params.templateNameShown
   return {
     params,
     origin: { templateId: template.id },
-    finish: (bot) => applyBotPackage(deps, bot, templatePackage(template, fromTemplate.skills))
+    finish: (bot) =>
+      applyBotPackage(
+        deps,
+        bot,
+        templatePackage(template, fromTemplate.skills, { language, shownName })
+      )
   }
 }
 

@@ -37,6 +37,7 @@ import { namedOrCallerBot } from './bots-caller-bot'
 import { releaseDeletedBotLinks } from './bots-home-release'
 import { dropUnreadBotRequests } from './orchestration/messaging/bot-request-outcome'
 import { releaseHeldBotMail } from '../../../bots/bot-paused-mail'
+import { getHostPelagoCredentialVaultStore } from '../../../bots/pelago-vault/pelago-credential-vault-store'
 import { defineMethod, InvalidArgumentError, type RpcContext } from '../core'
 import { botSkillProjectViews, relinkBotSkills } from '../../../bots/bot-skill-projects'
 import { botHomeFolder } from '../../../bots/bot-home'
@@ -283,6 +284,9 @@ export const BOT_METHODS = [
       const deleted = await runtime.bots.delete(params)
       if (bot) {
         await runtime.pelagoOrg.onBotDeleted(bot.id, bot.name).catch(() => {})
+        await getHostPelagoCredentialVaultStore()
+          .pruneDeletedBotAcl(bot.id)
+          .catch(() => {})
         releaseDeletedBotLinks(runtime, bot)
         await composioBotsOf(runtime).forget(bot.id)
       }

@@ -10,6 +10,24 @@ import {
 
 /** What each of our skills teaches, as the template pages list it. */
 export const BOT_TEMPLATE_SKILL_LINES: Record<BotTemplateSkill, string> = {
+  'secretary-workflow':
+    'Prioritize daily top-3 goals, upcoming deadlines, and open follow-ups cleanly.',
+  'meeting-minutes-format':
+    'Turn notes into one-screen minutes with decisions, owners, and due dates.',
+  'social-content-ops':
+    'Craft platform-native hooks, scannable rhythm, tags, and policy compliance self-checks.',
+  'multi-platform-repurpose':
+    'Adapt one source piece cleanly across long-form articles, notes, threads, and scripts.',
+  'deals-verification-rubric':
+    'Verify public AI perks and tech deals by eligibility, expiry, and real net value.',
+  'copywriting-deai-style':
+    'Write crisp human copy and remove stiff AI filler, cliches, and buzzwords.',
+  'visual-prompt-craft':
+    'Structure image prompts with subject, framing, lighting, palette, and style anchors.',
+  'structured-research-brief':
+    'Write conclusion-first research briefs with verified citations, tables, and caveats.',
+  'local-system-hygiene':
+    'Audit disk, dev caches, processes, and network read-only first; confirm before changes.',
   'pr-review-checklist':
     'Read a diff for behaviour changes, missing tests and risky edits; cite each finding.',
   'bug-reproduction': 'Write down the exact steps that show the bug before looking for its cause.',

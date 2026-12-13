@@ -1,10 +1,12 @@
 // Department hierarchy tree view for PelagoTeamOrgSidebar with offline-aware collapsed signal aggregation.
-import { ChevronDown, ChevronRight, MessageSquare } from 'lucide-react'
+import { ChevronDown, ChevronRight, MessageSquare, UserPlus } from 'lucide-react'
+import { openBotTemplates } from '@/components/bots/templates/bot-templates-open'
 import { useTranslate } from '@/i18n/use-translate'
 import { botRefKey } from '@/lib/bot-hosts'
 import { cn } from '@/lib/class-names'
 import type { Bot } from '../../../../shared/bot-types'
 import type { BotGroup } from '../../../../shared/bots/bot-group'
+import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import type { DepartmentTreeNode } from '../../../../shared/ztc-bots/pelago-department-tree'
 import type { ResolvedPelagoOrgTerminology } from '../../../../shared/ztc-bots/pelago-org-terminology'
 import type { PyramidTaskBadge } from './PelagoOrgPyramidEmployeePill'
@@ -12,6 +14,7 @@ import { PelagoTeamOrgNodeRow } from './PelagoTeamOrgNodeRow'
 import { departmentAccentBarClass } from './pelago-org-display'
 
 export type SidebarRowCallbacks = {
+  hostId?: ExecutionHostId
   terms: ResolvedPelagoOrgTerminology
   hostOffline: boolean
   needsYouByBotId: ReadonlyMap<string, number>
@@ -208,6 +211,27 @@ function DepartmentTreeBranch({
           ) : collapsed && signals.hasActive ? (
             <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-status-success" />
           ) : null}
+        </button>
+        <button
+          type="button"
+          disabled={rowCb.hostOffline}
+          aria-label={t('pelago.dept.newEmployeeTooltip', 'Create employee in {{dept}}', {
+            dept: dept.name
+          })}
+          title={t('pelago.dept.newEmployeeTooltip', 'Create employee in {{dept}}', {
+            dept: dept.name
+          })}
+          onClick={(e) => {
+            e.stopPropagation()
+            openBotTemplates(undefined, {
+              departmentId: dept.deptId,
+              departmentName: dept.name,
+              ...(rowCb.hostId ? { hostId: rowCb.hostId } : {})
+            })
+          }}
+          className="flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground opacity-0 outline-none transition-opacity group-hover:opacity-100 hover:bg-worktree-sidebar-foreground/10 hover:text-worktree-sidebar-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-worktree-sidebar-ring disabled:pointer-events-none disabled:opacity-40"
+        >
+          <UserPlus className="size-3" aria-hidden />
         </button>
       </div>
 

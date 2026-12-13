@@ -10,6 +10,7 @@ import type { ZtcSharedHubTab } from '@/store/slices/ui/ui-slice-contract-core'
 import { parseBotMemoryFacts } from '../../../../../../shared/bot-memory-lines'
 import { normalizeExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
 import type { Bot } from '../../../../../../shared/bot-types'
+import { PelagoCredentialVaultTab } from './PelagoCredentialVaultTab'
 import { PelagoModelRegistryHubTab } from './PelagoModelRegistryHubTab'
 import { PelagoSharedBrainSideRail } from './PelagoSharedBrainSideRail'
 import {
@@ -324,7 +325,7 @@ export function ZtcSharedBotHubCard({
     <div data-pelago-shared-brain={frameless ? 'frameless' : 'inline'} className="space-y-4">
       <PelagoSharedBrainTopBarActions
         enabled={frameless}
-        showAddMemory={Boolean(data) && currentTab !== 'models'}
+        showAddMemory={Boolean(data) && currentTab !== 'models' && currentTab !== 'vault'}
         loading={loading}
         offline={offline}
         onAddMemory={focusAddMemory}
@@ -355,6 +356,14 @@ export function ZtcSharedBotHubCard({
                   soulEditor
                 ) : currentTab === 'departments' ? (
                   (departmentMemoriesSlot ?? null)
+                ) : currentTab === 'vault' ? (
+                  <PelagoCredentialVaultTab
+                    key={targetKey}
+                    bots={bots}
+                    target={stableTarget}
+                    offline={offline}
+                    refreshSignal={refreshTick}
+                  />
                 ) : (
                   <div className="rounded-xl border border-border bg-card p-4 shadow-xs">
                     {defaultsNode}

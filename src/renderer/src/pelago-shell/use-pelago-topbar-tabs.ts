@@ -136,6 +136,12 @@ export function buildPelagoTopBarSubNav({
           onClick: () => selectSharedTab('departments')
         },
         {
+          id: 'vault',
+          label: t('pelago.shared.tabVault', 'Credential Vault'),
+          active: sharedHubTab === 'vault',
+          onClick: () => selectSharedTab('vault')
+        },
+        {
           id: 'defaults',
           label: t('ztc.shared.tabDefaults', 'Skills & Defaults'),
           active: sharedHubTab === 'defaults',

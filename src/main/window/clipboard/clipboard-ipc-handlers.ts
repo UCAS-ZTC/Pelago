@@ -58,7 +58,7 @@ import {
   publishClipboardOperation,
   publishClipboardText
 } from './clipboard-text-publisher'
-import { clearSecretFromClipboard } from './clipboard-secret-clear'
+import { handleWriteSecretClipboardPayload } from './clipboard-secret-clear'
 import { restoreNativeChatPastes } from '../../native-chat/paste-files/native-chat-paste-files'
 import { savePastedTextAsFile, type SavePastedTextAsFileArgs } from './native-chat-pasted-text-file'
 import { agentSessionPastedImageName } from '../../../shared/agent-session/agent-session-attachments'
@@ -260,12 +260,13 @@ export function registerClipboardHandlers(
       throw error
     }
   })
-  ipc.handle('clipboard:writeSecretText', async (event, text: string) => {
-    assertTrustedClipboardTextSender(event)
-    await publishClipboardText(text, 'ordinary')
-    clearSecretFromClipboard(text)
-    return { clearsLater: true }
-  })
+  ipc.handle(
+    'clipboard:writeSecretText',
+    (event, payload: string | { text: string; clearAfterMs?: number }) => {
+      assertTrustedClipboardTextSender(event)
+      return handleWriteSecretClipboardPayload(payload)
+    }
+  )
   ipc.handle('clipboard:writeTerminalText', async (event, text: string) => {
     assertTrustedClipboardTextSender(event)
     return publishClipboardText(text)

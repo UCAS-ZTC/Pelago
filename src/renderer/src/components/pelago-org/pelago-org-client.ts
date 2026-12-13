@@ -100,6 +100,7 @@ export function upsertPelagoDepartment(
     linkedGroupId?: string | null
     autoSyncChannel?: boolean
     charter?: string | null
+    ifCharterEquals?: string | null
     accentToken?: PelagoDepartmentAccent
     sortOrder?: number
     memberBotIds?: string[]

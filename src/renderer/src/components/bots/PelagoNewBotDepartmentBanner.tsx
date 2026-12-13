@@ -1,0 +1,107 @@
+// Target-department banner & post-creation org assignment helper for creating an employee directly inside a department.
+import { Building2, X } from 'lucide-react'
+import { toast } from 'sonner'
+import { Button } from '@/components/ui/button'
+import { useTranslate, type Translate } from '@/i18n/use-translate'
+import { botTarget } from '@/lib/bot-hosts'
+import { emitBotsChangedWindowEvent } from '@/lib/bots-changed-window-event'
+import type { Bot } from '../../../../shared/bot-types'
+import {
+  normalizeExecutionHostId,
+  type ExecutionHostId
+} from '../../../../shared/execution-host/execution-host'
+import { assignPelagoDepartmentMembers } from '../pelago-org/pelago-org-client'
+
+export type PelagoTargetDepartment = {
+  deptId: string
+  name: string
+  hostId?: ExecutionHostId
+}
+
+export function readModalTargetDepartment(
+  modalData: Record<string, unknown>
+): PelagoTargetDepartment | null {
+  const deptId = typeof modalData.departmentId === 'string' ? modalData.departmentId.trim() : ''
+  const name = typeof modalData.departmentName === 'string' ? modalData.departmentName.trim() : ''
+  if (!deptId || !name) {
+    return null
+  }
+  const rawHost =
+    typeof modalData.targetHostId === 'string'
+      ? normalizeExecutionHostId(modalData.targetHostId)
+      : null
+  return {
+    deptId,
+    name,
+    ...(rawHost ? { hostId: rawHost } : {})
+  }
+}
+
+export function formatNewBotDepartmentOrigin(deptName: string, t: Translate): string {
+  return t('pelago.dept.newEmployeeOrigin', 'Will be added directly to department “{{dept}}”.', {
+    dept: deptName
+  })
+}
+
+export async function assignCreatedBotToDepartment(
+  bot: Bot,
+  targetDept: PelagoTargetDepartment,
+  t: Translate
+): Promise<void> {
+  try {
+    if (bot.org?.departmentId !== targetDept.deptId) {
+      await assignPelagoDepartmentMembers(
+        { deptId: targetDept.deptId, botIds: [bot.id], followDepartmentLine: true },
+        botTarget(bot)
+      )
+    }
+    emitBotsChangedWindowEvent(bot.hostId)
+    toast.success(
+      t('pelago.dept.employeeAssigned', '“{{bot}}” joined {{dept}}.', {
+        bot: bot.name,
+        dept: targetDept.name
+      })
+    )
+  } catch (err) {
+    toast.error(
+      err instanceof Error
+        ? err.message
+        : t('pelago.dept.employeeAssignFailed', 'Created bot, but could not assign to {{dept}}.', {
+            dept: targetDept.name
+          })
+    )
+  }
+}
+
+export function PelagoNewBotDepartmentBanner({
+  department,
+  onClear
+}: {
+  department: PelagoTargetDepartment
+  onClear: () => void
+}): React.JSX.Element {
+  const t = useTranslate()
+  return (
+    <div className="flex items-center justify-between gap-2 border-b border-primary/20 bg-primary/5 px-6 py-2 text-xs">
+      <div className="flex min-w-0 items-center gap-2">
+        <Building2 className="size-3.5 shrink-0 text-primary" aria-hidden />
+        <span className="truncate text-foreground">
+          {t(
+            'pelago.dept.newEmployeeBanner',
+            'Creating directly inside department “{{dept}}” — auto-assigns reporting line and channel.',
+            { dept: department.name }
+          )}
+        </span>
+      </div>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-xs"
+        aria-label={t('pelago.dept.clearTargetDept', 'Detach from department')}
+        onClick={onClear}
+      >
+        <X className="size-3.5" aria-hidden />
+      </Button>
+    </div>
+  )
+}

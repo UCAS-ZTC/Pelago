@@ -37,6 +37,7 @@ export type PyramidNodeCallbacks = {
   onToggleCollapse: (deptId: string) => void
   onOpenChannel: (groupId: string) => void
   onAddSubDept: (parentDeptId: string) => void
+  onAddEmployee: (dept: PelagoDepartmentRecord) => void
   onDropBotToDept: (botId: string, deptId: string, asHead: boolean) => void
   onDropDeptToDept: (childDeptId: string, parentDeptId: string) => void
 }
@@ -108,6 +109,9 @@ export function PelagoOrgPyramidNode({
   }
 
   const openChannelLabel = t('ztc.org.dept.openChannel', 'Open Channel')
+  const addEmployeeLabel = t('pelago.dept.newEmployeeTooltip', 'Create employee in {{dept}}', {
+    dept: dept.name
+  })
   const addSubLabel = t('ztc.org.dept.addSubNamed', 'Add sub-{{unit}}', {
     unit: cb.terms.departmentLabel
   })
@@ -177,6 +181,22 @@ export function PelagoOrgPyramidNode({
               <TooltipContent side="top">{openChannelLabel}</TooltipContent>
             </Tooltip>
           ) : null}
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  cb.onAddEmployee(dept)
+                }}
+                aria-label={addEmployeeLabel}
+                className="flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground outline-none hover:bg-accent hover:text-primary focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+              >
+                <UserPlus className="size-3" />
+              </button>
+            </TooltipTrigger>
+            <TooltipContent side="top">{addEmployeeLabel}</TooltipContent>
+          </Tooltip>
           {canAddSubDept ? (
             <Tooltip>
               <TooltipTrigger asChild>
@@ -302,6 +322,14 @@ export function PelagoOrgPyramidNode({
                 })}
               </div>
             ) : null}
+            <button
+              type="button"
+              onClick={() => cb.onAddEmployee(dept)}
+              className="flex w-full items-center justify-center gap-1 rounded-md border border-dashed border-border/70 px-2 py-1 text-3xs text-muted-foreground outline-none transition-colors hover:border-primary/50 hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none"
+            >
+              <Plus className="size-3" />
+              <span>{t('pelago.dept.newEmployeeBtn', 'New Employee')}</span>
+            </button>
           </div>
         )}
       </div>

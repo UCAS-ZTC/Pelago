@@ -20,6 +20,7 @@ import {
 import { getHostModelFabricProviderStore } from '../model-fabric/model-fabric-provider-store'
 import { collectAllImBridgeVaultSecrets } from '../im-bridge/im-bridge-vault'
 import { collectAllPelagoA2aVaultSecrets } from '../pelago-a2a/pelago-a2a-vault'
+import { collectAllPelagoCredentialVaultSecrets } from '../bots/pelago-vault/pelago-credential-vault-store'
 import type { AgentModelCatalogProbe } from '../native-chat/agent-model-catalog/agent-model-catalog-discovery'
 
 let hostGlobalDefaultModelFabricReader: (() => ModelFabricSelectionRef | null) | null = null
@@ -251,13 +252,11 @@ export async function resolvePelagoDirectSelection(input: {
 /** Single-pass read of ALL stored Model Fabric & IM Bridge secrets for shell sealing & scrubbing. */
 export async function collectActiveModelFabricVaultSecrets(): Promise<string[]> {
   const combined = new Set<string>()
-  for (const secret of await collectAllImBridgeVaultSecrets()) {
-    const trimmed = secret.trim()
-    if (trimmed.length >= 3) {
-      combined.add(trimmed)
-    }
-  }
-  for (const secret of await collectAllPelagoA2aVaultSecrets()) {
+  for (const secret of [
+    ...(await collectAllImBridgeVaultSecrets()),
+    ...(await collectAllPelagoA2aVaultSecrets()),
+    ...(await collectAllPelagoCredentialVaultSecrets())
+  ]) {
     const trimmed = secret.trim()
     if (trimmed.length >= 3) {
       combined.add(trimmed)

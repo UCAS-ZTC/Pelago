@@ -106,6 +106,8 @@ export const PelagoDepartmentUpsertParams = lazyZodSchema(() =>
     linkedGroupId: z.string().trim().min(1).nullable().optional(),
     autoSyncChannel: z.boolean().optional(),
     charter: z.string().trim().max(4000).nullable().optional(),
+    /** Optional optimistic-lock guard: when provided on update, skips writing if current charter changed. */
+    ifCharterEquals: z.string().trim().max(4000).nullable().optional(),
     accentToken: z.enum(PELAGO_DEPARTMENT_ACCENTS).optional(),
     sortOrder: z.number().int().min(0).max(10_000).optional(),
     modelPolicy: PelagoModelPolicySchema.nullable().optional(),
