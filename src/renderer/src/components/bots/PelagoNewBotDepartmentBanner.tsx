@@ -7,7 +7,7 @@ import { botTarget } from '@/lib/bot-hosts'
 import { emitBotsChangedWindowEvent } from '@/lib/bots-changed-window-event'
 import type { Bot } from '../../../../shared/bot-types'
 import {
-  normalizeExecutionHostId,
+  canonicalExecutionHostId,
   type ExecutionHostId
 } from '../../../../shared/execution-host/execution-host'
 import { assignPelagoDepartmentMembers } from '../pelago-org/pelago-org-client'
@@ -15,7 +15,17 @@ import { assignPelagoDepartmentMembers } from '../pelago-org/pelago-org-client'
 export type PelagoTargetDepartment = {
   deptId: string
   name: string
-  hostId?: ExecutionHostId
+  hostId: ExecutionHostId
+}
+
+export function isTargetDepartmentHostAllowed(
+  hostId: ExecutionHostId,
+  targetDepartment?: Pick<PelagoTargetDepartment, 'deptId' | 'hostId'>
+): boolean {
+  if (!targetDepartment) {
+    return true
+  }
+  return canonicalExecutionHostId(hostId) === canonicalExecutionHostId(targetDepartment.hostId)
 }
 
 export function readModalTargetDepartment(
@@ -23,18 +33,14 @@ export function readModalTargetDepartment(
 ): PelagoTargetDepartment | null {
   const deptId = typeof modalData.departmentId === 'string' ? modalData.departmentId.trim() : ''
   const name = typeof modalData.departmentName === 'string' ? modalData.departmentName.trim() : ''
-  if (!deptId || !name) {
+  const hostId =
+    typeof modalData.targetHostId === 'string'
+      ? canonicalExecutionHostId(modalData.targetHostId)
+      : null
+  if (!deptId || !name || !hostId) {
     return null
   }
-  const rawHost =
-    typeof modalData.targetHostId === 'string'
-      ? normalizeExecutionHostId(modalData.targetHostId)
-      : null
-  return {
-    deptId,
-    name,
-    ...(rawHost ? { hostId: rawHost } : {})
-  }
+  return { deptId, name, hostId }
 }
 
 export function formatNewBotDepartmentOrigin(deptName: string, t: Translate): string {
@@ -48,6 +54,14 @@ export async function assignCreatedBotToDepartment(
   targetDept: PelagoTargetDepartment,
   t: Translate
 ): Promise<void> {
+  if (canonicalExecutionHostId(bot.hostId) !== canonicalExecutionHostId(targetDept.hostId)) {
+    toast.error(
+      t('pelago.dept.employeeAssignFailed', 'Created bot, but could not assign to {{dept}}.', {
+        dept: targetDept.name
+      })
+    )
+    return
+  }
   try {
     if (bot.org?.departmentId !== targetDept.deptId) {
       await assignPelagoDepartmentMembers(

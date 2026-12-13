@@ -8,7 +8,7 @@ const BRAND_ORCA_RE =
 const TYPO_ORCA_YAML_RE = /\bOrca\.yaml\b/g
 const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype'])
 
-function isPlainCatalogRecord(value: unknown): value is Record<string, unknown> {
+export function isPlainCatalogRecord(value: unknown): value is Record<string, unknown> {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     return false
   }
@@ -42,8 +42,11 @@ function sanitizeValue(value: unknown, depth: number): unknown {
   if (typeof value === 'string') {
     return sanitizePelagoBrandCopy(value)
   }
-  if (depth <= 0 || !value || typeof value !== 'object') {
+  if (!value || typeof value !== 'object') {
     return value
+  }
+  if (depth <= 0) {
+    return Array.isArray(value) ? [] : isPlainCatalogRecord(value) ? {} : undefined
   }
   if (Array.isArray(value)) {
     let out: unknown[] | null = null
@@ -69,8 +72,8 @@ function sanitizeCatalogRecord(
   record: Record<string, unknown>,
   depth: number
 ): Record<string, unknown> {
-  if (depth <= 0) {
-    return record
+  if (depth <= 0 || !isPlainCatalogRecord(record)) {
+    return {}
   }
   const entries = Object.entries(record)
   let out: Record<string, unknown> | null = null

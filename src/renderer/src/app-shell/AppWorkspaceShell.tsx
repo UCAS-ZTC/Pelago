@@ -1,10 +1,15 @@
 import { memo, Suspense, useCallback, useRef } from 'react'
+import { toast } from 'sonner'
 import { lazyWithRetry as lazy } from '@/app-shell/startup/lazy-with-retry'
 import { useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store/index'
 import { usePluginViewCaptureStore } from '@/store/plugins/capture/plugin-view-capture'
-import { useBotShareReceiveRequest } from '@/components/bots/sharing/bot-share-receive-open'
-import { useHandToBotRequest } from '@/components/bots/hand-to-bot/hand-to-bot-open'
+import {
+  closeBotShareLink,
+  useBotShareReceiveRequest
+} from '@/components/bots/sharing/bot-share-receive-open'
+import { closeHandToBot, useHandToBotRequest } from '@/components/bots/hand-to-bot/hand-to-bot-open'
+import { useSelectedPelagoHostId } from '@/components/ztc-dashboard/use-pelago-host-selection'
 import { pendingCreationOpensNativeChat } from '@/lib/workspace/creation/pending-worktree-creation'
 import Sidebar from '../components/sidebar/index'
 import { RecoverableRenderErrorBoundary } from '../components/error-boundaries/RecoverableRenderErrorBoundary'
@@ -113,28 +118,73 @@ function PendingCreationSurface(props: {
 
 function BotShareReceiveMount(): React.JSX.Element | null {
   const request = useBotShareReceiveRequest()
+  const handleCrash = useCallback(() => {
+    window.setTimeout(() => closeBotShareLink(), 0)
+  }, [])
   return request ? (
-    <Suspense fallback={null}>
-      <BotShareReceiveFlow key={request.key} request={request} />
-    </Suspense>
+    <RecoverableRenderErrorBoundary
+      boundaryId="modal.bot-share-receive"
+      surface="modal"
+      resetKey={request.key}
+      onError={handleCrash}
+      fallback={() => null}
+    >
+      <Suspense fallback={null}>
+        <BotShareReceiveFlow key={request.key} request={request} />
+      </Suspense>
+    </RecoverableRenderErrorBoundary>
   ) : null
 }
 
 function BotTemplatesMount(): React.JSX.Element | null {
+  const t = useTranslate()
   const open = useAppStore((s) => s.activeModal === 'bot-templates')
+  const closeModal = useAppStore((s) => s.closeModal)
+  const handleModalCrash = useCallback(() => {
+    toast.error(
+      t(
+        'pelago.modal.botTemplatesCrash',
+        'Could not open employee creation dialog. Please try again.'
+      )
+    )
+    // Defer store mutation past React's commit pass so #185 nestedUpdateCount unwinds and crash reporting snapshots activeModal.
+    window.setTimeout(() => {
+      if (useAppStore.getState().activeModal === 'bot-templates') {
+        closeModal()
+      }
+    }, 0)
+  }, [closeModal, t])
   return open ? (
-    <Suspense fallback={null}>
-      <BotTemplatesDialog />
-    </Suspense>
+    <RecoverableRenderErrorBoundary
+      boundaryId="modal.bot-templates"
+      surface="modal"
+      onError={handleModalCrash}
+      fallback={() => null}
+    >
+      <Suspense fallback={null}>
+        <BotTemplatesDialog />
+      </Suspense>
+    </RecoverableRenderErrorBoundary>
   ) : null
 }
 
 function HandToBotMount(): React.JSX.Element | null {
   const request = useHandToBotRequest()
+  const handleCrash = useCallback(() => {
+    window.setTimeout(() => closeHandToBot(), 0)
+  }, [])
   return request ? (
-    <Suspense fallback={null}>
-      <HandToBotFlow key={request.key} request={request} />
-    </Suspense>
+    <RecoverableRenderErrorBoundary
+      boundaryId="modal.hand-to-bot"
+      surface="modal"
+      resetKey={request.key}
+      onError={handleCrash}
+      fallback={() => null}
+    >
+      <Suspense fallback={null}>
+        <HandToBotFlow key={request.key} request={request} />
+      </Suspense>
+    </RecoverableRenderErrorBoundary>
   ) : null
 }
 
@@ -152,13 +202,6 @@ function ActivePage({ layout }: { layout: AppChromeLayout }): React.JSX.Element 
       {activeView === 'mobile' ? <MobilePage /> : null}
       {activeView === 'plugins' ? <PluginsPage /> : null}
       {activeView === 'ztc-dashboard' ? <ZtcDashboardPage /> : null}
-      <BotShareReceiveMount />
-      <BotTemplatesMount />
-      <HandToBotMount />
-      <Suspense fallback={null}>
-        <GitHubInstallMount />
-        <PelagoAutoWelcomeMount />
-      </Suspense>
       {activeView === 'terminal' && creationLayoutActive && activePendingCreationId ? (
         <PendingCreationSurface
           creationId={activePendingCreationId}
@@ -220,6 +263,16 @@ export function AppWorkspaceShell(props: {
     ) : null
 
   const rightSidebarWidth = useAppStore((s) => s.rightSidebarWidth)
+  const ztcDashboardSection = useAppStore((s) => s.ztcDashboardSection)
+  const ztcSharedHubTab = useAppStore((s) => s.ztcSharedHubTab)
+  const ztcIntegrationsSubTab = useAppStore((s) => s.ztcIntegrationsSubTab)
+  const selectedPelagoHostId = useSelectedPelagoHostId()
+  const pageResetKey =
+    layout.activeView === 'ztc-dashboard'
+      ? `${layout.activeView}:${ztcDashboardSection}:${ztcSharedHubTab}:${ztcIntegrationsSubTab}:${selectedPelagoHostId}`
+      : layout.activeView === 'terminal'
+        ? `${layout.activeView}:${layout.creationLayoutActive}:${layout.activePendingCreationId ?? ''}`
+        : layout.activeView
   const rightSidebarFallback = layout.rightSidebarOpen ? (
     <div
       aria-hidden="true"
@@ -250,26 +303,49 @@ export function AppWorkspaceShell(props: {
   ) : null
 
   const activePageNode = (
-    <Suspense fallback={null}>
-      <RecoverableRenderErrorBoundary
-        boundaryId={`page.${layout.activeView}`}
-        surface="page"
-        resetKey={layout.activeView}
-        title={t('auto.App.b7a714db1e', 'This page hit an error.')}
-        description={t(
-          'auto.App.03a14f6b5b',
-          'Retry the page or navigate to another Pelago surface.'
-        )}
-      >
-        {layout.activeView !== 'terminal' ? (
-          <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+    <>
+      <Suspense fallback={null}>
+        <RecoverableRenderErrorBoundary
+          boundaryId={`page.${layout.activeView}`}
+          surface="page"
+          resetKey={pageResetKey}
+          title={t('auto.App.b7a714db1e', 'This page hit an error.')}
+          description={t(
+            'auto.App.03a14f6b5b',
+            'Retry the page or navigate to another Pelago surface.'
+          )}
+        >
+          {layout.activeView !== 'terminal' ? (
+            <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+              <ActivePage layout={layout} />
+            </div>
+          ) : (
             <ActivePage layout={layout} />
-          </div>
-        ) : (
-          <ActivePage layout={layout} />
-        )}
+          )}
+        </RecoverableRenderErrorBoundary>
+      </Suspense>
+      <BotShareReceiveMount />
+      <BotTemplatesMount />
+      <HandToBotMount />
+      <RecoverableRenderErrorBoundary
+        boundaryId="modal.github-install"
+        surface="modal"
+        fallback={() => null}
+      >
+        <Suspense fallback={null}>
+          <GitHubInstallMount />
+        </Suspense>
       </RecoverableRenderErrorBoundary>
-    </Suspense>
+      <RecoverableRenderErrorBoundary
+        boundaryId="modal.pelago-welcome"
+        surface="modal"
+        fallback={() => null}
+      >
+        <Suspense fallback={null}>
+          <PelagoAutoWelcomeMount />
+        </Suspense>
+      </RecoverableRenderErrorBoundary>
+    </>
   )
 
   return (
@@ -277,7 +353,7 @@ export function AppWorkspaceShell(props: {
     <RecoverableRenderErrorBoundary
       boundaryId="app.workspace-shell"
       surface="workspace-shell"
-      resetKey={layout.activeView}
+      resetKey={pageResetKey}
       title={t('auto.App.df1d56bf87', 'The workspace shell hit an error.')}
       description={t(
         'auto.App.8504ddf267',

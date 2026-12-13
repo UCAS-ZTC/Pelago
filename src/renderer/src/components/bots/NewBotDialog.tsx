@@ -21,7 +21,7 @@ import { cn } from '@/lib/class-names'
 import { useTranslate } from '@/i18n/use-translate'
 import { useHostBots } from '@/lib/bot-catalog'
 import { handleScreenFormSubmitKey } from '@/lib/keyboard/screen-submit-shortcut'
-import { BOT_NAME_MAX_LENGTH, type Bot, type BotAgent } from '../../../../shared/bot-types'
+import { BOT_NAME_MAX_LENGTH, type Bot } from '../../../../shared/bot-types'
 import { botCreateErrorMessage } from './bot-presentation'
 import { BotRunsOnPicker } from './BotRunsOnPicker'
 import { NewBotDialogFooter } from './NewBotDialogFooter'
@@ -31,14 +31,11 @@ import { NewBotPictureButton } from './NewBotPictureButton'
 import { useNewBotHostLooks, useNewBotPicture } from './use-new-bot-picture'
 import { followedByPicture, useNewBotDialogPicture } from './use-new-bot-generate-face'
 import { useNewBotAgentMenu } from './use-bot-agent-choices'
-import { useBotOfferHostChoice, type BotOfferDialogAcceptance } from './use-bot-offer-host-choice'
-import {
-  LOCAL_EXECUTION_HOST_ID,
-  type ExecutionHostId
-} from '../../../../shared/execution-host/execution-host'
+import { useBotOfferHostChoice } from './use-bot-offer-host-choice'
+import { LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host/execution-host'
 import { useBotAgentSetup } from './use-bot-agent-setup'
 import { botAgentChoices } from '../../../../shared/bots/bot-agent-choices'
-import { proposalCreateParams, type BotProposal } from '../../../../shared/bots/bot-proposal'
+import { proposalCreateParams } from '../../../../shared/bots/bot-proposal'
 import { BOTS_TEMPLATES_RUNTIME_CAPABILITY } from '../../../../shared/bot-runtime-capabilities'
 import { useBotHostHas } from '@/lib/bot-host-status'
 import { DEFAULT_BOT_AVATAR_COLOR } from '../../../../shared/bots/bot-avatar-color'
@@ -49,6 +46,8 @@ import { NewBotProposalFields, NewBotTakesOver } from './NewBotProposalFields'
 import { NewBotPurposeField } from './NewBotPurposeField'
 import { BARE_HEADING_CLASS, FIELD_ERROR, keyboardNavMarkerHandlers } from './new-bot-bare-fields'
 import { openBotTemplates } from './templates/bot-templates-open'
+import { isTargetDepartmentHostAllowed } from './PelagoNewBotDepartmentBanner'
+import type { NewBotDialogProps } from './new-bot-dialog-props'
 import { pictureTintFor } from './avatar-picture-tint'
 import * as newBotDraft from './new-bot-draft'
 import { botShareErrorMessage } from './sharing/bot-share-error-copy'
@@ -57,8 +56,7 @@ import {
   freeBotName,
   sharedLook,
   sharedMascot,
-  sharedPicturePng,
-  type NewBotShareSource
+  sharedPicturePng
 } from './sharing/new-bot-from-share'
 import { useShareOrigin } from './sharing/NewBotFromShareParts'
 
@@ -79,45 +77,8 @@ export function NewBotDialog({
   offerHostId,
   fromShare,
   offerAcceptance,
-  targetDepartmentId
-}: {
-  open: boolean
-  /** Closed with `made` once that bot is created, else dismissed. */
-  onOpenChange: (open: boolean, made?: Bot) => void
-  onCreated?: (bot: Bot) => void
-  /** A suggested name; mount the dialog when it opens so the suggestion is fresh. */
-  initialName?: string
-  /** A suggested purpose, seeded into SOUL.md like a typed one. */
-  initialPurpose?: string
-  /** The agent picked at first, when this computer has it. */
-  initialAgent?: BotAgent
-  /** The bot whose card asked for `initialAgent`: a hint under Agent says so, and says when this
-   *  computer can't run it, until the owner picks one. */
-  agentAskedBy?: string
-  /** Made in Hand to bot: `onCreated` sends its first turn, once the workspace moved, even when its
-   *  page could not open. */
-  takingOver?: true
-  /** A proposed bot (a template, a suggestion, a bot's card): prefills the dialog, and its purpose seeds
-   *  the new bot's SOUL.md. Mount the dialog when it opens. */
-  proposal?: BotProposal
-  /** Where the proposal came from ("From Support triage, for your work"), in place of the description. */
-  origin?: string
-  /** Opened programmatically, it has no trigger to give focus back to on Cancel; this takes its place. */
-  returnFocusTo?: React.RefObject<HTMLElement | null>
-  /** Offers bringing a bot over from another app instead, when this is the owner's first bot. */
-  onImport?: () => void
-  /** The computers it may go on; every one by default. */
-  hosts?: readonly ExecutionHostId[]
-  /** The proposing bot's computer, picked first. Made on another, the workspaces it named stay behind. */
-  offerHostId?: ExecutionHostId
-  /** Made from a reviewed link, said in place of the description: its picture first, Ask picked first,
-   *  and Back returns to the review.
-   *  Create writes the reviewed bot, so there is no purpose to type. */
-  fromShare?: NewBotShareSource
-  /** From a bot's card: the new bot is recorded against it, on whichever computer accepts it. */
-  offerAcceptance?: BotOfferDialogAcceptance
-  targetDepartmentId?: string
-}): React.JSX.Element {
+  targetDepartment
+}: NewBotDialogProps): React.JSX.Element {
   const t = useTranslate()
   const nameErrorId = useId()
   const nameRef = useRef<HTMLInputElement>(null)
@@ -199,7 +160,14 @@ export function NewBotDialog({
     if (createInFlight.current || hostChoice.busy) {
       return
     }
-    if (!trimmedName || purposeTooLong || blocked || !menu.choices.length || intake.reading) {
+    if (
+      !trimmedName ||
+      purposeTooLong ||
+      blocked ||
+      !isTargetDepartmentHostAllowed(hostId, targetDepartment) ||
+      !menu.choices.length ||
+      intake.reading
+    ) {
       flushSync(() => setSubmitted(true))
       formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
       return
@@ -230,7 +198,7 @@ export function NewBotDialog({
                 )
               : { name: trimmedName }),
             botLanguage: newBotDraft.activeProposalLanguage(t),
-            ...(targetDepartmentId ? { departmentId: targetDepartmentId } : {}),
+            ...(targetDepartment ? { departmentId: targetDepartment.deptId } : {}),
             ...agentSetup.setup,
             avatar: picture.avatar,
             avatarColor: picture.avatarColor,

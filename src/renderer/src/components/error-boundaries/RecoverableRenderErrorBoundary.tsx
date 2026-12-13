@@ -22,6 +22,7 @@ type Props = {
   resetKey?: string | number | boolean | null
   title?: string
   description?: string
+  onError?: (error: Error, errorInfo: React.ErrorInfo) => void
   fallback?: (args: BoundaryFallbackArgs) => React.ReactNode
 }
 
@@ -46,19 +47,22 @@ export class RecoverableRenderErrorBoundary extends React.Component<Props, State
 
   componentDidCatch(error: Error, errorInfo: React.ErrorInfo): void {
     console.error(`[${this.props.boundaryId}] render crash contained by boundary`, error, errorInfo)
-    if (this.props.reportAsCrash === false) {
-      return
+    if (this.props.reportAsCrash !== false && !isLazyChunkLoadError(error)) {
+      void reportReactErrorBoundaryCrash({
+        boundaryId: this.props.boundaryId,
+        surface: this.props.surface,
+        error,
+        errorInfo
+      })
     }
-    if (isLazyChunkLoadError(error)) {
-      // Contained by this fallback; recovery breadcrumbs live on the load path.
-      return
+    try {
+      this.props.onError?.(error, errorInfo)
+    } catch (callbackError) {
+      console.error(
+        `[${this.props.boundaryId}] error boundary onError callback failed`,
+        callbackError
+      )
     }
-    void reportReactErrorBoundaryCrash({
-      boundaryId: this.props.boundaryId,
-      surface: this.props.surface,
-      error,
-      errorInfo
-    })
   }
 
   handleReset = (): void => {

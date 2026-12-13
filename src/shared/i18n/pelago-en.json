@@ -176,7 +176,8 @@
         "closeTopicAria": "Close topic editor",
         "loadingTopic": "Loading topic…",
         "topicAlreadyExists": "memory/{{topic}} already exists — opened it."
-      }
+      },
+      "title": "Shared Brain"
     },
     "org": {
       "loadFailed": "Failed to load organization status.",
@@ -215,7 +216,8 @@
           "batch_all": "Batch Barrier",
           "fail_fast_cancel": "Fail-Fast Cancel"
         }
-      }
+      },
+      "saveBtn": "Save"
     },
     "modelRegistry": {
       "ownerOnlyFootnote": "Founder editable only. Employees can only inspect permitted models and cannot alter tiers.",
@@ -1077,7 +1079,8 @@
         "staleTerminalsAllBusy_one": "{{count}} running session is still working. Restart it when idle to reconnect Pelago’s MCP servers.",
         "staleTerminalsAllBusy_other": "{{count}} running sessions are still working. Restart them when idle to reconnect Pelago’s MCP servers."
       },
-      "refresh": "Refresh"
+      "refresh": "Refresh",
+      "backToList": "Back to MCP servers"
     },
     "integrations": {
       "gitea": {
@@ -2945,6 +2948,9 @@
       "willClearSecret": "Will clear on save (undo)",
       "willClearPlaceholder": "Saved value will be cleared on save",
       "selectAclTarget": "Select at least one department or employee, or switch visibility to Founder Private Only."
+    },
+    "modal": {
+      "botTemplatesCrash": "Could not open employee creation dialog. Please try again."
     }
   },
   "crashReport": {
@@ -3115,5 +3121,8 @@
   "wslDistroHold": {
     "terminalStopped": "The WSL distro {{distro}} is stopped, so Pelago didn't start this terminal. Start the distro, then try again.",
     "terminalUnverifiable": "Pelago couldn't check whether the WSL distro {{distro}} is running, so it didn't start this terminal. Start the distro, then try again."
+  },
+  "common": {
+    "loading": "Loading…"
   }
 }

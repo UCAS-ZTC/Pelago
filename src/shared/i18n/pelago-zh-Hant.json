@@ -38,7 +38,8 @@
         "staleTerminalsRestart_one": "重新啟動該終端機以重新連線 Pelago 的 MCP 伺服器。",
         "staleTerminalsAllBusy_one": "仍有 {{count}} 個執行中的工作階段正在運作，請在閒置時重新啟動以重新連線 Pelago 的 MCP 伺服器。",
         "staleTerminalsAllBusy_other": "仍有 {{count}} 個執行中的工作階段正在運作，請在閒置時重新啟動以重新連線 Pelago 的 MCP 伺服器。"
-      }
+      },
+      "backToList": "返回 MCP 服務清單"
     },
     "appearance": {
       "worktreeCardStyle": {
@@ -1385,7 +1386,8 @@
       "openOrgChartBtn": "去架構圖管理",
       "deptMemoriesEmpty": "尚未建立{{unit}}。可在「組織架構」新增，或在「玩法範本」一鍵部署公司藍圖後啟用獨立記憶。",
       "deptMemoriesSheetDesc": "編輯{{unit}}級獨立 MEMORY.md 檔案",
-      "tabModels": "模型分級與路由"
+      "tabModels": "模型分級與路由",
+      "title": "共享大腦"
     },
     "hostMcp": {
       "showServers": "展開檢視共享 MCP 清單",
@@ -1785,7 +1787,8 @@
       },
       "role": {
         "member": "成員"
-      }
+      },
+      "saveBtn": "儲存"
     },
     "rail": {
       "home": "總控",
@@ -4441,6 +4444,9 @@
       "willClearSecret": "儲存時清除（復原）",
       "willClearPlaceholder": "儲存後將清除原有加密內容",
       "selectAclTarget": "請至少選擇一個部門或員工，或將可見範圍改回「僅創辦人私存」。"
+    },
+    "modal": {
+      "botTemplatesCrash": "開啟新增員工彈窗失敗，請重試。"
     }
   },
   "crashReport": {
@@ -4546,5 +4552,8 @@
   "wslDistroHold": {
     "terminalStopped": "WSL 發行版 {{distro}} 已停止，因此 Pelago 沒有啟動此終端機。請啟動該發行版後重試。",
     "terminalUnverifiable": "Pelago 無法確認 WSL 發行版 {{distro}} 是否正在執行，因此沒有啟動此終端機。請啟動該發行版後重試。"
+  },
+  "common": {
+    "loading": "載入中…"
   }
 }

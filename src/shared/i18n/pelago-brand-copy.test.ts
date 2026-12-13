@@ -67,6 +67,18 @@ describe('sanitizePelagoBrandCopy', () => {
     expect(merged.safe).toBe('Pelago ready')
     expect(Object.hasOwn(merged, '__proto__')).toBe(false)
     expect(({} as Record<string, unknown>).polluted).toBeUndefined()
+
+    // Deeply nested objects beyond max recursion depth must fail closed rather than pass raw __proto__ through.
+    let deep: Record<string, unknown> = JSON.parse('{"__proto__":{"deepPolluted":1},"v":"Orca"}')
+    for (let i = 0; i < 20; i += 1) {
+      deep = { nested: deep }
+    }
+    const sanitizedDeep = sanitizePelagoLocaleCatalog(deep)
+    let cursor: unknown = sanitizedDeep
+    for (let i = 0; i < 16; i += 1) {
+      cursor = (cursor as Record<string, unknown>).nested
+    }
+    expect(cursor).toEqual({})
   })
 
   it('reduces capitalized Orca occurrences to zero across every bundled catalog and Pelago overlay', () => {

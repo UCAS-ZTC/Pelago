@@ -28,6 +28,9 @@ function mergeCatalogRecords(
   overlay: Record<string, unknown>,
   depth: number
 ): Record<string, unknown> {
+  if (depth <= 0) {
+    return {}
+  }
   const merged: Record<string, unknown> = {}
   for (const [key, value] of Object.entries(base)) {
     if (!FORBIDDEN_KEYS.has(key)) {
@@ -40,9 +43,13 @@ function mergeCatalogRecords(
     }
     const existing = Object.hasOwn(merged, key) ? merged[key] : undefined
     const nextValue =
-      depth > 0 && isPlainRecord(existing) && isPlainRecord(value)
-        ? mergeCatalogRecords(existing, value, depth - 1)
-        : value
+      isPlainRecord(existing) && isPlainRecord(value)
+        ? depth > 1
+          ? mergeCatalogRecords(existing, value, depth - 1)
+          : {}
+        : isPlainRecord(value) && depth <= 1
+          ? {}
+          : value
     setSafeProperty(merged, key, nextValue)
   }
   return merged

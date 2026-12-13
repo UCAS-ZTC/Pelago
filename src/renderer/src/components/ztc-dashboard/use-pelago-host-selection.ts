@@ -38,6 +38,14 @@ function subscribeHostSelection(listener: () => void): () => void {
   return () => hostSelectionListeners.delete(listener)
 }
 
+export function useSelectedPelagoHostId(): ExecutionHostId {
+  return useSyncExternalStore(
+    subscribeHostSelection,
+    getSharedSelectedHostId,
+    () => ownBotHost().hostId
+  )
+}
+
 export function usePelagoHostSelection(): {
   hosts: BotHost[]
   activeHost: BotHost

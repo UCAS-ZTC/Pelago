@@ -115,5 +115,7 @@ jobs:
             src/renderer/src/components/pelago-pipelines \
             src/renderer/src/components/pelago-a2a \
             src/renderer/src/components/pelago-org/pelago-company-snapshot-bots-topics.test.ts \
+            src/renderer/src/components/bots/templates/BotTemplatesDialog.dept-target.test.tsx \
+            src/renderer/src/i18n/renderer-i18n-catalog-load.test.ts \
             src/renderer/src/pelago-shell/pelago-ide-agent-readiness.test.ts \
             src/renderer/src/pelago-shell/pelago-ide-agent-session-isolation.test.ts

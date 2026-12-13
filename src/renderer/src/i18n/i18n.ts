@@ -18,7 +18,10 @@ import type { PluginLanguagePackRegistration } from '../../../shared/plugins/art
 import { withTimeout } from '../../../shared/concurrency/promise-timeout-fallback'
 import { supportedIntlLocale } from './intl-locale-support'
 import { createOrcaI18n } from '../../../shared/i18n/orca-i18n-instance'
-import { sanitizePelagoLocaleCatalog } from '../../../shared/i18n/pelago-brand-copy'
+import {
+  isPlainCatalogRecord,
+  sanitizePelagoLocaleCatalog
+} from '../../../shared/i18n/pelago-brand-copy'
 import {
   applyPelagoLocaleOverlayData,
   hasPelagoLocaleOverlayApplied
@@ -51,7 +54,11 @@ async function fetchLocaleCatalog(url: string): Promise<Record<string, unknown>>
   if (!response.ok) {
     throw new Error(`Language catalog request failed: ${response.status}`)
   }
-  return response.json()
+  const parsed: unknown = await response.json()
+  if (!isPlainCatalogRecord(parsed)) {
+    throw new Error('Language catalog payload must be a plain JSON object')
+  }
+  return parsed
 }
 
 // The provider, onboarding switcher and backend can ask for one locale at once; share the fetch.
@@ -67,18 +74,29 @@ function loadLocaleCatalog(language: string): Promise<Record<string, unknown>> |
   if (pending || !url) {
     return pending
   }
-  const request = fetchLocaleCatalog(url)
-    .then((catalog) => {
-      loadedBaseLocales.add(language)
-      return catalog
-    })
-    .finally(() => {
-      if (catalogRequests.get(language) === request) {
-        catalogRequests.delete(language)
-      }
-    })
+  const request = fetchLocaleCatalog(url).finally(() => {
+    if (catalogRequests.get(language) === request) {
+      catalogRequests.delete(language)
+    }
+  })
   catalogRequests.set(language, request)
   return request
+}
+
+function installBaseLocaleCatalog(locale: string, catalog: Record<string, unknown>): void {
+  if (loadedBaseLocales.has(locale)) {
+    return
+  }
+  const hasExistingBundle = i18n.hasResourceBundle(locale, 'translation')
+  i18n.addResourceBundle(
+    locale,
+    'translation',
+    sanitizePelagoLocaleCatalog(catalog),
+    hasExistingBundle,
+    false,
+    hasExistingBundle ? undefined : { skipCopy: true }
+  )
+  loadedBaseLocales.add(locale)
 }
 
 function fetchPelagoOverlayCatalog(language: string): Promise<Record<string, unknown>> | undefined {
@@ -100,7 +118,29 @@ function fetchPelagoOverlayCatalog(language: string): Promise<Record<string, unk
 }
 
 const orcaI18n = createOrcaI18n({
-  loadCatalog: loadLocaleCatalog,
+  loadCatalog: (language) => {
+    if (loadedBaseLocales.has(language)) {
+      return undefined
+    }
+    const baseRequest = loadLocaleCatalog(language)
+    if (!baseRequest) {
+      return undefined
+    }
+    const overlayRequest = fetchPelagoOverlayCatalog(language)?.catch(() => undefined)
+    return baseRequest.then((catalog) => {
+      installBaseLocaleCatalog(language, catalog)
+      if (overlayRequest) {
+        void overlayRequest.then((overlay) => {
+          if (overlay) {
+            applyPelagoLocaleOverlayData(i18n, language, overlay)
+          }
+        })
+      }
+      // Base is already installed via installBaseLocaleCatalog; return {} so i18next's shallow
+      // backend addResourceBundle spread cannot clobber Pelago overlay namespaces.
+      return {}
+    })
+  },
   // Inline defaults cover most English; sync:localization-runtime-catalog retains plural/dynamic/edited entries. en.json remains the translator source for lazy catalogs.
   englishResources: enRuntimeRequired,
   modules: [initReactI18next],
@@ -201,25 +241,23 @@ export async function loadRendererUiLanguage(language: UiLanguage): Promise<stri
   const rawOverlayRequest = fetchPelagoOverlayCatalog(locale)
   const overlayRequest = rawOverlayRequest?.catch(() => undefined)
   if (request) {
-    const completion = Promise.all([request, overlayRequest]).then(([catalog, overlay]) => {
-      if (!loadedBaseLocales.has(locale)) {
-        // Freshly parsed and never mutated, so sanitize brand copy once and skip i18next's defensive deep copy.
-        i18n.addResourceBundle(
-          locale,
-          'translation',
-          sanitizePelagoLocaleCatalog(catalog),
-          false,
-          false,
-          { skipCopy: true }
-        )
-        loadedBaseLocales.add(locale)
-      }
-      if (overlay) {
-        applyPelagoLocaleOverlayData(i18n, locale, overlay)
-      }
+    const baseCompletion = request.then((catalog) => {
+      installBaseLocaleCatalog(locale, catalog)
       return locale
     })
-    const loadedLocale = await withTimeout<string | null>(completion, 5000, null)
+    // Chain overlay onto baseCompletion so a stalled overlay never fails base zh/zh-Hant loading.
+    const applyOverlayAfterBase = overlayRequest
+      ? baseCompletion
+          .then(() => overlayRequest)
+          .then((overlay) => {
+            if (overlay) {
+              applyPelagoLocaleOverlayData(i18n, locale, overlay)
+            }
+            return overlay
+          })
+          .catch(() => undefined)
+      : undefined
+    const loadedLocale = await withTimeout<string | null>(baseCompletion, 5000, null)
     if (loadedLocale === null) {
       // A retry after a timeout must start fresh requests instead of joining stalled ones.
       if (catalogRequests.get(locale) === request) {
@@ -228,7 +266,21 @@ export async function loadRendererUiLanguage(language: UiLanguage): Promise<stri
       if (rawOverlayRequest && overlayRequests.get(locale) === rawOverlayRequest) {
         overlayRequests.delete(locale)
       }
-      throw new RendererLanguageLoadError(completion)
+      throw new RendererLanguageLoadError(baseCompletion)
+    }
+    if (applyOverlayAfterBase) {
+      const resolvedOverlay = await withTimeout<Record<string, unknown> | undefined | null>(
+        applyOverlayAfterBase,
+        2500,
+        null
+      )
+      if (
+        resolvedOverlay === null &&
+        rawOverlayRequest &&
+        overlayRequests.get(locale) === rawOverlayRequest
+      ) {
+        overlayRequests.delete(locale)
+      }
     }
   } else if (overlayRequest) {
     // Always apply the overlay once resolved, even if it completes after the initial 5s wait.

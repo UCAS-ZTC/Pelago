@@ -2,7 +2,7 @@
 // (search, category chips, sticky headings) beside the selected template's detail; when the dialog is
 // narrow the detail opens in place of the list. Use opens New bot over it, prefilled: nothing is made
 // before its Create.
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   BookOpen,
   ChevronLeft,
@@ -36,11 +36,10 @@ import {
   assignCreatedBotToDepartment,
   formatNewBotDepartmentOrigin,
   PelagoNewBotDepartmentBanner,
-  readModalTargetDepartment,
-  type PelagoTargetDepartment
+  readModalTargetDepartment
 } from '../PelagoNewBotDepartmentBanner'
 import { openBotShareLink } from '../sharing/bot-share-receive-open'
-import { templateProposal } from '../../../../../shared/bots/bot-proposal'
+import { templateProposal, type BotProposal } from '../../../../../shared/bots/bot-proposal'
 import {
   BOT_TEMPLATE_CATEGORIES,
   type BotTemplate,
@@ -80,15 +79,21 @@ export default function BotTemplatesDialog(): React.JSX.Element {
   )
 }
 
-type Creating = { template: BotTemplate | null; purpose?: string }
+type Creating = { proposal?: BotProposal; purpose?: string }
 
 function BotTemplatesDialogContent({ onClose }: { onClose: () => void }): React.JSX.Element {
   const t = useTranslate()
   const asked = useAppStore((state) =>
     typeof state.modalData.templateId === 'string' ? state.modalData.templateId : null
   )
-  const initialTargetDept = useAppStore((state) => readModalTargetDepartment(state.modalData))
-  const [targetDept, setTargetDept] = useState<PelagoTargetDepartment | null>(initialTargetDept)
+  const modalData = useAppStore((state) => state.modalData)
+  const initialTargetDept = useMemo(() => readModalTargetDepartment(modalData), [modalData])
+  const [detachedForModalData, setDetachedForModalData] = useState<Record<string, unknown> | null>(
+    null
+  )
+  const targetDept = detachedForModalData === modalData ? null : initialTargetDept
+  const targetHostId = targetDept?.hostId
+  const targetHosts = useMemo(() => (targetHostId ? [targetHostId] : undefined), [targetHostId])
   const lastSelected = useAppStore((state) => state.botTemplateSelected)
   const remember = useAppStore((state) => state.selectBotTemplate)
   const botNames = useBots().map((bot) => bot.name)
@@ -126,7 +131,12 @@ function BotTemplatesDialogContent({ onClose }: { onClose: () => void }): React.
     invoker.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
     setCreating(next)
   }
-  const startFrom = (template: BotTemplate): void => openNewBot({ template })
+  const startFrom = (template: BotTemplate): void =>
+    openNewBot({
+      proposal: templateProposal(template, {
+        name: botTemplateBotName(template, botNames, t)
+      })
+    })
   const narrow = (): boolean => (contentRef.current?.clientWidth ?? 0) < DETAIL_COLUMN_MIN_WIDTH
 
   // Grown back past the fold, the detail column shows again; narrowing later starts from the list.
@@ -175,7 +185,10 @@ function BotTemplatesDialogContent({ onClose }: { onClose: () => void }): React.
         surface="opaque-panel"
         showCloseButton={false}
         aria-describedby={undefined}
-        className="@container grid h-[min(780px,calc(100vh-2rem))] w-[min(1080px,calc(100vw-2rem))] max-w-none grid-rows-[auto_auto_minmax(0,1fr)] sm:max-w-none"
+        className={cn(
+          '@container grid h-[min(780px,calc(100vh-2rem))] w-[min(1080px,calc(100vw-2rem))] max-w-none sm:max-w-none',
+          targetDept ? 'grid-rows-[auto_auto_minmax(0,1fr)]' : 'grid-rows-[auto_minmax(0,1fr)]'
+        )}
         onOpenAutoFocus={(event) => {
           event.preventDefault()
           searchRef.current?.focus()
@@ -208,7 +221,7 @@ function BotTemplatesDialogContent({ onClose }: { onClose: () => void }): React.
             <Link2 className="size-4" />
             {t('bots.templates.fromLink', 'From a link')}
           </Button>
-          <Button variant="outline" size="sm" onClick={() => openNewBot({ template: null })}>
+          <Button variant="outline" size="sm" onClick={() => openNewBot({})}>
             <Plus className="size-4" />
             {t('bots.templates.blank', 'Blank bot')}
           </Button>
@@ -233,11 +246,9 @@ function BotTemplatesDialogContent({ onClose }: { onClose: () => void }): React.
         {targetDept ? (
           <PelagoNewBotDepartmentBanner
             department={targetDept}
-            onClear={() => setTargetDept(null)}
+            onClear={() => setDetachedForModalData(modalData)}
           />
-        ) : (
-          <div aria-hidden className="hidden" />
-        )}
+        ) : null}
         <div className="flex min-h-0">
           {/* Narrow toggles sit on wrappers without a display class, so the two never compete. */}
           <div className={cn('min-w-0 flex-1', inPlace && '@max-[56rem]:hidden')}>
@@ -298,7 +309,7 @@ function BotTemplatesDialogContent({ onClose }: { onClose: () => void }): React.
                       setQuery('')
                       searchRef.current?.focus()
                     }}
-                    onBlank={() => openNewBot({ template: null, purpose: query.trim() })}
+                    onBlank={() => openNewBot({ purpose: query.trim() })}
                   />
                 ) : (
                   <div
@@ -392,15 +403,10 @@ function BotTemplatesDialogContent({ onClose }: { onClose: () => void }): React.
               }
             }
           }}
-          proposal={
-            creating.template
-              ? templateProposal(creating.template, {
-                  name: botTemplateBotName(creating.template, botNames, t)
-                })
-              : undefined
-          }
-          hosts={targetDept?.hostId ? [targetDept.hostId] : undefined}
-          targetDepartmentId={targetDept?.deptId}
+          proposal={creating.proposal}
+          hosts={targetHosts}
+          offerHostId={targetDept?.hostId}
+          targetDepartment={targetDept ?? undefined}
           origin={targetDept ? formatNewBotDepartmentOrigin(targetDept.name, t) : undefined}
           initialPurpose={creating.purpose}
           returnFocusTo={invoker}
