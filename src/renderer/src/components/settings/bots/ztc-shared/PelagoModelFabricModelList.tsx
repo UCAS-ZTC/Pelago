@@ -18,7 +18,6 @@ import { getModelFabricPreset } from '../../../../../../shared/model-fabric/mode
 import {
   MODEL_FABRIC_DEFAULT_USD_TO_CNY_RATE,
   MODEL_FABRIC_MAX_MODELS_PER_PROVIDER,
-  cnyPer1MToUsd,
   type ModelFabricModelEntry,
   type ModelFabricProvider
 } from '../../../../../../shared/model-fabric/model-fabric-schemas'
@@ -28,18 +27,20 @@ import {
 } from '../../../../../../shared/ztc-bots/pelago-model-registry-schema'
 import { replaceModelFabricModels } from './pelago-model-fabric-client'
 import {
+  clearGlobalDefaultModelFabricIf,
+  PelagoDefaultModelPinButton
+} from './PelagoModelFabricDefaultStrip'
+import { providerNeedsApiKey } from './pelago-model-fabric-labels'
+import {
   PelagoModelFabricPricingEditor,
-  parseNonNegPriceInput
+  convertPriceFieldCurrency,
+  resolveModelPricingDraft,
+  roundDisplayPrice
 } from './PelagoModelFabricPricingEditor'
 import { pelagoTierLabel } from './pelago-model-registry-labels'
 import type { ZtcSharedRuntimeTarget } from './ztc-shared-bot-client'
 
 const TIER_UNSET = '__unset__'
-const MAX_USD_PER_1M = 10_000
-
-function roundDisplayPrice(value: number): string {
-  return String(Math.round(value * 10_000) / 10_000)
-}
 
 function parseTier(value: string): PelagoModelTier | undefined {
   return PELAGO_MODEL_TIERS.find((tier) => tier === value)
@@ -72,10 +73,10 @@ export function PelagoModelFabricModelList({
 
   const models = dirty ? draft : provider.models
   const isLocked = Boolean(disabled || busy)
-  const numericFx = (() => {
-    const n = Number(fxRate)
-    return Number.isFinite(n) && n > 0 ? n : MODEL_FABRIC_DEFAULT_USD_TO_CNY_RATE
-  })()
+  const numericFx =
+    Number.isFinite(Number(fxRate)) && Number(fxRate) > 0
+      ? Number(fxRate)
+      : MODEL_FABRIC_DEFAULT_USD_TO_CNY_RATE
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase()
@@ -137,55 +138,35 @@ export function PelagoModelFabricModelList({
 
   const toggleCurrencyMode = () => {
     const nextCny = !cnyMode
-    const convertField = (raw: string): string => {
-      const parsed = parseNonNegPriceInput(raw)
-      if (typeof parsed !== 'number') {
-        return raw
-      }
-      return roundDisplayPrice(nextCny ? parsed * numericFx : parsed / numericFx)
-    }
     if (pricingModelId !== null) {
-      setInDraft(convertField(inDraft))
-      setOutDraft(convertField(outDraft))
-      setCacheDraft(convertField(cacheDraft))
+      setInDraft(convertPriceFieldCurrency(inDraft, nextCny, numericFx))
+      setOutDraft(convertPriceFieldCurrency(outDraft, nextCny, numericFx))
+      setCacheDraft(convertPriceFieldCurrency(cacheDraft, nextCny, numericFx))
     }
     setCnyMode(nextCny)
   }
 
   const applyPricing = (modelId: string) => {
-    const rawIn = parseNonNegPriceInput(inDraft)
-    const rawOut = parseNonNegPriceInput(outDraft)
-    const rawCache = parseNonNegPriceInput(cacheDraft)
-    const invalidMsg = t(
-      'pelago.modelFabric.models.invalidPrice',
-      'Enter valid non-negative prices (0 to 10,000 USD per 1M tokens).'
+    const result = resolveModelPricingDraft({
+      inDraft,
+      outDraft,
+      cacheDraft,
+      cnyMode,
+      numericFx,
+      invalidMsg: t(
+        'pelago.modelFabric.models.invalidPrice',
+        'Enter valid non-negative prices (0 to 10,000 USD per 1M tokens).'
+      )
+    })
+    if (result.kind === 'error') {
+      toast.error(result.message)
+      return
+    }
+    mutateDraft((prev) =>
+      prev.map((m) =>
+        m.id === modelId ? { ...m, pricing: result.kind === 'set' ? result.pricing : undefined } : m
+      )
     )
-    if (rawIn === 'invalid' || rawOut === 'invalid' || rawCache === 'invalid') {
-      toast.error(invalidMsg)
-      return
-    }
-    if (rawIn === 'empty' && rawOut === 'empty' && rawCache === 'empty') {
-      mutateDraft((prev) => prev.map((m) => (m.id === modelId ? { ...m, pricing: undefined } : m)))
-      setPricingModelId(null)
-      return
-    }
-    const maxRaw = cnyMode ? MAX_USD_PER_1M * numericFx : MAX_USD_PER_1M
-    const rawInVal = rawIn === 'empty' ? 0 : rawIn
-    const rawOutVal = rawOut === 'empty' ? 0 : rawOut
-    if (rawInVal > maxRaw || rawOutVal > maxRaw || (rawCache !== 'empty' && rawCache > maxRaw)) {
-      toast.error(invalidMsg)
-      return
-    }
-    const toUsd = (val: number) => (cnyMode ? cnyPer1MToUsd(val, numericFx) : val)
-    const inputUsd = toUsd(rawInVal)
-    const outputUsd = toUsd(rawOutVal)
-    const cacheUsd = rawCache === 'empty' ? undefined : toUsd(rawCache)
-    const pricing = {
-      inputPer1MUsd: inputUsd,
-      outputPer1MUsd: outputUsd,
-      ...(cacheUsd !== undefined ? { cacheReadPer1MUsd: cacheUsd } : {})
-    }
-    mutateDraft((prev) => prev.map((m) => (m.id === modelId ? { ...m, pricing } : m)))
     setPricingModelId(null)
   }
 
@@ -195,6 +176,15 @@ export function PelagoModelFabricModelList({
       async () => {
         try {
           const res = await replaceModelFabricModels(provider.id, models, target)
+          if (!target || target.kind === 'local') {
+            clearGlobalDefaultModelFabricIf(
+              (cur) =>
+                cur.providerId === provider.id &&
+                !res.provider.models.some(
+                  (m) => m.id.toLowerCase() === cur.modelId.toLowerCase() && m.enabled !== false
+                )
+            )
+          }
           setDirty(false)
           setDraft(res.provider.models)
           onUpdated(res.provider)
@@ -321,6 +311,18 @@ export function PelagoModelFabricModelList({
                   ) : null}
                 </div>
                 <div className="flex shrink-0 flex-wrap items-center gap-1">
+                  {(!target || target.kind === 'local') &&
+                  !dirty &&
+                  provider.enabled &&
+                  !providerNeedsApiKey(provider) &&
+                  entry.enabled !== false ? (
+                    <PelagoDefaultModelPinButton
+                      selection={{ providerId: provider.id, modelId: entry.id }}
+                      displayLabel={`${provider.label} / ${entry.id}`}
+                      disabled={isLocked}
+                      compact
+                    />
+                  ) : null}
                   <Select
                     value={entry.tier ?? TIER_UNSET}
                     disabled={isLocked}

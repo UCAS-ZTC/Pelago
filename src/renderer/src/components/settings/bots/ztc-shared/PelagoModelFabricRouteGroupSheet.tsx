@@ -18,6 +18,7 @@ import { useTranslate } from '@/i18n/use-translate'
 import { runWithFinally } from '@/lib/run-with-finally'
 import {
   MODEL_FABRIC_ROUTE_STRATEGIES,
+  PELAGO_ROUTE_GROUP_PROVIDER_ID,
   isReservedRouteGroupProviderId,
   isSafeModelFabricProviderId,
   type ModelFabricCacheAffinityMode,
@@ -26,6 +27,7 @@ import {
   type ModelFabricRouteGroupTarget,
   type ModelFabricRouteStrategy
 } from '../../../../../../shared/model-fabric/model-fabric-schemas'
+import { clearGlobalDefaultModelFabricIf } from './PelagoModelFabricDefaultStrip'
 import {
   deleteModelFabricRouteGroup,
   upsertModelFabricRouteGroup
@@ -131,6 +133,11 @@ function RouteGroupSheetBody({
       async () => {
         try {
           await deleteModelFabricRouteGroup(group.id, target)
+          if (!target || target.kind === 'local') {
+            clearGlobalDefaultModelFabricIf(
+              (cur) => cur.providerId === PELAGO_ROUTE_GROUP_PROVIDER_ID && cur.modelId === group.id
+            )
+          }
           onDeleted(group.id)
           onClose()
           toast.success(t('pelago.modelFabric.groups.deleted', 'Route group removed.'))

@@ -1,43 +1,42 @@
 // Dedicated provider-first "Model Fabric / Custom Models" section for inline composer & launch pickers.
 import React, { useMemo, useState } from 'react'
-import { Check, ChevronDown, ChevronRight, GitFork, Layers, RotateCcw } from 'lucide-react'
+import { ChevronDown, ChevronRight, Layers, Plus, RotateCcw } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useModelFabricProviders } from '@/components/bots/use-model-fabric-providers'
-import {
-  modelFabricProtocolLabel,
-  modelFabricRouteStrategyLabel
-} from '@/components/settings/bots/ztc-shared/pelago-model-fabric-labels'
 import type { ZtcSharedRuntimeTarget } from '@/components/settings/bots/ztc-shared/ztc-shared-bot-client'
 import { useTranslate } from '@/i18n/use-translate'
 import { getAgentLabel } from '@/lib/agent-catalog/agent-catalog'
 import { cn } from '@/lib/class-names'
+import { useAppStore } from '@/store/index'
+import { isExternalAgentVisibleInPelago } from '../../../../../../../shared/agent-launch/catalog/pelago-external-agent-policy'
 import type { BotAgent } from '../../../../../../../shared/bot-types'
 import {
   isManagedModelFabricAgent,
   pickDefaultHarnessForProtocol
 } from '../../../../../../../shared/model-fabric/model-fabric-harness-capabilities'
-import {
-  modelFabricSelectionsEqual,
-  type ModelFabricProtocol,
-  type ModelFabricSelectionRef
+import type {
+  ModelFabricProtocol,
+  ModelFabricSelectionRef
 } from '../../../../../../../shared/model-fabric/model-fabric-identifiers'
+import { isRouteGroupSelection } from '../../../../../../../shared/model-fabric/model-fabric-schemas'
 import {
-  PELAGO_ROUTE_GROUP_PROVIDER_ID,
-  isRouteGroupSelection
-} from '../../../../../../../shared/model-fabric/model-fabric-schemas'
+  isModelFabricProviderRunnable,
+  isModelFabricRouteGroupRunnable
+} from '../../../../../../../shared/model-fabric/model-fabric-readiness'
 import type { RuntimeClientTarget } from '../../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import {
   PelagoBotSwitchScopeToggle,
   type PelagoHarnessSwitchScope
 } from './PelagoBotHarnessSwitchExtras'
+import { PelagoModelFabricModelRows } from './PelagoModelFabricModelRows'
 
 const LOCAL_MANAGED_HARNESSES: readonly BotAgent[] = [
+  'pelago-direct',
   'claude',
   'codex',
-  'antigravity',
-  'pelago-direct'
+  'antigravity'
 ]
 const REMOTE_MANAGED_HARNESSES: readonly BotAgent[] = ['claude', 'codex', 'antigravity']
 
@@ -81,7 +80,8 @@ export function PelagoModelFabricInlineSection({
   defaultExpanded,
   onSelect,
   onClear,
-  onInheritBotDefault
+  onInheritBotDefault,
+  onClose
 }: {
   target?: RuntimeClientTarget
   supportsModelFabric?: boolean
@@ -98,8 +98,10 @@ export function PelagoModelFabricInlineSection({
   ) => void
   onClear?: (scope: PelagoHarnessSwitchScope) => void
   onInheritBotDefault?: () => void
+  onClose?: () => void
 }): React.JSX.Element | null {
   const t = useTranslate()
+  const settings = useAppStore((s) => s.settings)
   const sharedTarget = useMemo(() => toSharedTarget(target), [target])
   const { providers, routeGroups, loading, unsupported } = useModelFabricProviders({
     target: sharedTarget,
@@ -125,13 +127,22 @@ export function PelagoModelFabricInlineSection({
     }
   }
 
-  const enabledProviders = useMemo(() => providers.filter((p) => p.enabled), [providers])
-  const enabledGroups = useMemo(
-    () => routeGroups.filter((g) => g.enabled && g.targets.length > 0),
-    [routeGroups]
+  const enabledProviders = useMemo(
+    () => providers.filter(isModelFabricProviderRunnable),
+    [providers]
   )
+  const enabledGroups = useMemo(() => {
+    const byId = new Map(providers.map((p) => [p.id, p]))
+    return routeGroups.filter((g) => isModelFabricRouteGroupRunnable(g, byId))
+  }, [providers, routeGroups])
   const totalItems = useMemo(
-    () => enabledGroups.length + enabledProviders.reduce((sum, p) => sum + p.models.length, 0),
+    () =>
+      enabledGroups.length +
+      enabledProviders.reduce(
+        (sum, p) =>
+          sum + p.models.filter((m) => m.id.trim().length > 0 && m.enabled !== false).length,
+        0
+      ),
     [enabledGroups, enabledProviders]
   )
 
@@ -139,7 +150,32 @@ export function PelagoModelFabricInlineSection({
     return null
   }
   if (!loading && enabledProviders.length === 0 && enabledGroups.length === 0 && !activeSelection) {
-    return null
+    return (
+      <div
+        data-slot="pelago-model-fabric-inline-section"
+        className="border-t border-border bg-muted/15 px-2.5 py-1.5"
+        onPointerDown={(e) => e.stopPropagation()}
+      >
+        <button
+          type="button"
+          onClick={() => {
+            onClose?.()
+            const store = useAppStore.getState()
+            store.openSettingsTarget({ pane: 'models', repoId: null })
+            store.openSettingsPage()
+          }}
+          className="flex w-full items-center justify-between gap-2 rounded-md px-1.5 py-1 text-left text-2xs font-medium text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <span className="flex min-w-0 items-center gap-1.5">
+            <Layers className="size-3 shrink-0 text-primary" aria-hidden />
+            <span className="truncate">
+              {t('pelago.modelFabric.inline.emptyCta', 'Add API Key / Route Group…')}
+            </span>
+          </span>
+          <Plus className="size-3 shrink-0" aria-hidden />
+        </button>
+      </div>
+    )
   }
   if (loading && enabledProviders.length === 0 && enabledGroups.length === 0 && !activeSelection) {
     return null
@@ -154,38 +190,65 @@ export function PelagoModelFabricInlineSection({
       )
     : enabledGroups
   const filteredProviders = enabledProviders
-    .map((p) => ({
-      provider: p,
-      models: normalizedQuery
-        ? p.models.filter(
-            (m) =>
-              m.id.toLowerCase().includes(normalizedQuery) ||
-              (m.displayName?.toLowerCase().includes(normalizedQuery) ?? false) ||
-              p.label.toLowerCase().includes(normalizedQuery)
-          )
-        : p.models
-    }))
+    .map((p) => {
+      const enabledModels = p.models.filter((m) => m.id.trim().length > 0 && m.enabled !== false)
+      return {
+        provider: p,
+        models: normalizedQuery
+          ? enabledModels.filter(
+              (m) =>
+                m.id.toLowerCase().includes(normalizedQuery) ||
+                (m.displayName?.toLowerCase().includes(normalizedQuery) ?? false) ||
+                p.label.toLowerCase().includes(normalizedQuery)
+            )
+          : enabledModels
+      }
+    })
     .filter((entry) => entry.models.length > 0)
 
   const isLocalHost = !target || target.kind === 'local'
-  const managedHarnesses = isLocalHost ? LOCAL_MANAGED_HARNESSES : REMOTE_MANAGED_HARNESSES
-  let installedSet: Set<BotAgent> | undefined
+  const baseHarnesses = isLocalHost ? LOCAL_MANAGED_HARNESSES : REMOTE_MANAGED_HARNESSES
+  const managedHarnesses = isLocalHost
+    ? baseHarnesses.filter((harness) => isExternalAgentVisibleInPelago(harness, settings))
+    : [...baseHarnesses]
+  let allowedSet: Set<BotAgent> | undefined
   if (installedAgents) {
-    const next = new Set<BotAgent>(installedAgents)
+    const next = new Set<BotAgent>(
+      installedAgents.filter(
+        (harness) => !isLocalHost || isExternalAgentVisibleInPelago(harness, settings)
+      )
+    )
     if (isLocalHost && (enabledProviders.length > 0 || enabledGroups.length > 0)) {
       next.add('pelago-direct')
     }
-    if (next.size > 0) {
-      installedSet = next
-    }
+    allowedSet = next
+  } else if (isLocalHost && managedHarnesses.length > 0) {
+    allowedSet = new Set<BotAgent>(managedHarnesses)
   }
   const effectivePicked =
-    pickedHarness && (!installedSet || installedSet.has(pickedHarness)) ? pickedHarness : null
-  const resolveHarness = (proto: ModelFabricProtocol): BotAgent =>
-    effectivePicked ??
-    pickDefaultHarnessForProtocol(proto, installedSet) ??
-    pickDefaultHarnessForProtocol(proto) ??
-    'claude'
+    pickedHarness &&
+    managedHarnesses.includes(pickedHarness) &&
+    (!allowedSet || allowedSet.has(pickedHarness))
+      ? pickedHarness
+      : null
+  const resolveHarness = (proto: ModelFabricProtocol): BotAgent => {
+    if (effectivePicked) {
+      return effectivePicked
+    }
+    if (isLocalHost && managedHarnesses.includes('pelago-direct') && managedHarnesses.length <= 1) {
+      return 'pelago-direct'
+    }
+    const constrained =
+      allowedSet && allowedSet.size > 0
+        ? new Set<BotAgent>(managedHarnesses.filter((h) => allowedSet.has(h)))
+        : new Set<BotAgent>(managedHarnesses)
+    return (
+      (constrained.size > 0 ? pickDefaultHarnessForProtocol(proto, constrained) : undefined) ??
+      (isLocalHost && managedHarnesses.includes('pelago-direct')
+        ? 'pelago-direct'
+        : (managedHarnesses[0] ?? 'claude'))
+    )
+  }
 
   return (
     <div
@@ -265,40 +328,46 @@ export function PelagoModelFabricInlineSection({
             </div>
           ) : null}
 
-          <div className="flex flex-wrap items-center justify-between gap-x-1.5 gap-y-1.5">
-            <div
-              role="group"
-              aria-label={t('pelago.modelFabric.inline.harnessGroupAria', 'Execution harness')}
-              className="flex items-center gap-1"
-            >
-              <span className="text-3xs text-muted-foreground">
-                {t('pelago.modelFabric.inline.harnessLabel', 'Harness:')}
-              </span>
-              {managedHarnesses.map((harness) => {
-                const selected = effectivePicked === harness
-                return (
-                  <button
-                    key={harness}
-                    type="button"
-                    disabled={disabled}
-                    aria-pressed={selected}
-                    onClick={() => setPickedHarness((prev) => (prev === harness ? null : harness))}
-                    className={cn(
-                      'rounded border px-1.5 py-0.5 text-3xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                      selected
-                        ? 'border-border bg-background font-medium text-foreground shadow-xs'
-                        : 'border-transparent text-muted-foreground hover:text-foreground'
-                    )}
-                  >
-                    {getAgentLabel(harness)}
-                  </button>
-                )
-              })}
+          {managedHarnesses.length > 1 || canSetBotDefault ? (
+            <div className="flex flex-wrap items-center justify-between gap-x-1.5 gap-y-1.5">
+              {managedHarnesses.length > 1 ? (
+                <div
+                  role="group"
+                  aria-label={t('pelago.modelFabric.inline.harnessGroupAria', 'Execution harness')}
+                  className="flex items-center gap-1"
+                >
+                  <span className="text-3xs text-muted-foreground">
+                    {t('pelago.modelFabric.inline.harnessLabel', 'Harness:')}
+                  </span>
+                  {managedHarnesses.map((harness) => {
+                    const selected = effectivePicked === harness
+                    return (
+                      <button
+                        key={harness}
+                        type="button"
+                        disabled={disabled}
+                        aria-pressed={selected}
+                        onClick={() =>
+                          setPickedHarness((prev) => (prev === harness ? null : harness))
+                        }
+                        className={cn(
+                          'rounded border px-1.5 py-0.5 text-3xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                          selected
+                            ? 'border-border bg-background font-medium text-foreground shadow-xs'
+                            : 'border-transparent text-muted-foreground hover:text-foreground'
+                        )}
+                      >
+                        {getAgentLabel(harness)}
+                      </button>
+                    )
+                  })}
+                </div>
+              ) : null}
+              {canSetBotDefault ? (
+                <PelagoBotSwitchScopeToggle scope={scope} disabled={disabled} onChange={setScope} />
+              ) : null}
             </div>
-            {canSetBotDefault ? (
-              <PelagoBotSwitchScopeToggle scope={scope} disabled={disabled} onChange={setScope} />
-            ) : null}
-          </div>
+          ) : null}
 
           {totalItems > 6 ? (
             <Input
@@ -314,92 +383,18 @@ export function PelagoModelFabricInlineSection({
             />
           ) : null}
 
-          <div className="scrollbar-sleek max-h-36 space-y-1.5 overflow-y-auto pr-0.5 sm:max-h-44">
-            {filteredGroups.length > 0 ? (
-              <div className="space-y-0.5">
-                <div className="flex items-center gap-1 px-1 text-3xs font-medium text-muted-foreground">
-                  <GitFork className="size-3" aria-hidden />
-                  <span>{t('pelago.modelFabric.groups.pickerHeading', 'Route Groups')}</span>
-                </div>
-                {filteredGroups.map((group) => {
-                  const sel: ModelFabricSelectionRef = {
-                    providerId: PELAGO_ROUTE_GROUP_PROVIDER_ID,
-                    modelId: group.id
-                  }
-                  const active = modelFabricSelectionsEqual(activeSelection, sel)
-                  const firstProto =
-                    group.targets
-                      .map((item) => providers.find((p) => p.id === item.providerId && p.enabled))
-                      .find((p) => p !== undefined)?.protocol ?? 'openai-chat'
-                  return (
-                    <button
-                      key={group.id}
-                      type="button"
-                      disabled={disabled}
-                      aria-pressed={active}
-                      onClick={() => onSelect(resolveHarness(firstProto), sel, scope)}
-                      className={cn(
-                        'flex w-full items-center justify-between gap-2 rounded-md px-2 py-1 text-left text-xs transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                        active && 'bg-accent/70 font-medium'
-                      )}
-                    >
-                      <span className="flex min-w-0 items-center gap-1.5">
-                        <span className="truncate">{group.label}</span>
-                        <Badge variant="outline">
-                          <span className="text-3xs">
-                            {modelFabricRouteStrategyLabel(t, group.strategy)}
-                          </span>
-                        </Badge>
-                      </span>
-                      {active ? <Check className="size-3.5 shrink-0" aria-hidden /> : null}
-                    </button>
-                  )
-                })}
-              </div>
-            ) : null}
-
-            {filteredProviders.map(({ provider, models }) => (
-              <div key={provider.id} className="space-y-0.5">
-                <div className="flex items-center justify-between gap-2 px-1 text-3xs font-medium text-muted-foreground">
-                  <span className="truncate">{provider.label}</span>
-                  <span className="shrink-0 font-normal">
-                    {modelFabricProtocolLabel(t, provider.protocol)}
-                  </span>
-                </div>
-                {models.map((m) => {
-                  const sel: ModelFabricSelectionRef = { providerId: provider.id, modelId: m.id }
-                  const active = modelFabricSelectionsEqual(activeSelection, sel)
-                  return (
-                    <button
-                      key={m.id}
-                      type="button"
-                      disabled={disabled}
-                      aria-pressed={active}
-                      onClick={() => onSelect(resolveHarness(provider.protocol), sel, scope)}
-                      className={cn(
-                        'flex w-full items-center justify-between gap-2 rounded-md px-2 py-1 text-left text-xs transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                        active && 'bg-accent/70 font-medium'
-                      )}
-                    >
-                      <span className="min-w-0 truncate">
-                        {m.displayName ? `${m.displayName} ` : ''}
-                        <span className="font-mono text-2xs text-muted-foreground">{m.id}</span>
-                      </span>
-                      {active ? <Check className="size-3.5 shrink-0" aria-hidden /> : null}
-                    </button>
-                  )
-                })}
-              </div>
-            ))}
-
-            {filteredGroups.length === 0 && filteredProviders.length === 0 ? (
-              <div className="px-2 py-1.5 text-2xs text-muted-foreground">
-                {loading && totalItems === 0
-                  ? t('common.loading', 'Loading…')
-                  : t('pelago.modelFabric.inline.noMatches', 'No custom models match your filter.')}
-              </div>
-            ) : null}
-          </div>
+          <PelagoModelFabricModelRows
+            allProviders={providers}
+            filteredGroups={filteredGroups}
+            filteredProviders={filteredProviders}
+            activeSelection={activeSelection}
+            globalDefault={isLocalHost ? (settings?.pelagoDefaultModelFabric ?? null) : null}
+            disabled={disabled}
+            loading={loading}
+            totalItems={totalItems}
+            maxHeightClassName="max-h-36 sm:max-h-44"
+            onPick={(proto, sel) => onSelect(resolveHarness(proto), sel, scope)}
+          />
         </div>
       ) : null}
     </div>

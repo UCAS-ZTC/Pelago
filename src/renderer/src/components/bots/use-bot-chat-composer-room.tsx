@@ -144,10 +144,15 @@ export function useBotChatComposerRoom(
           }
         }
       },
-      placeholder: t(
-        'bots.chat.mentionPlaceholder',
-        'Ask anything, @ to mention bots or files, / for commands'
-      )
+      placeholder: self
+        ? t(
+            'bots.chat.mentionPlaceholder',
+            'Ask anything, @ to mention bots or files, / for commands'
+          )
+        : t(
+            'pelago.ide.chatPlaceholder',
+            'Ask about this repo, @ to mention files or teammates, / for commands'
+          )
     }
   }, [listed, purposes, self, hostId, live, hostLabels, t, clientInstallation, sessionId])
 }

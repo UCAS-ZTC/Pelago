@@ -291,6 +291,9 @@ export function cnyPer1MToUsd(
 
 /** Validates an incoming raw API key secret before vault encryption (checks control chars before trim). */
 export function validateRawApiKey(secret: string): string | null {
+  if (secret.length > MODEL_FABRIC_MAX_KEY_LENGTH + 256) {
+    return `API key exceeds ${MODEL_FABRIC_MAX_KEY_LENGTH} characters.`
+  }
   if (CONTROL_CHAR_RE.test(secret)) {
     return 'API key cannot contain control characters or newlines.'
   }
@@ -298,11 +301,11 @@ export function validateRawApiKey(secret: string): string | null {
   if (!trimmed) {
     return 'API key cannot be empty.'
   }
-  if (INTERNAL_WHITESPACE_RE.test(trimmed)) {
-    return 'API key cannot contain whitespace.'
-  }
   if (trimmed.length > MODEL_FABRIC_MAX_KEY_LENGTH) {
     return `API key exceeds ${MODEL_FABRIC_MAX_KEY_LENGTH} characters.`
+  }
+  if (INTERNAL_WHITESPACE_RE.test(trimmed)) {
+    return 'API key cannot contain whitespace.'
   }
   return null
 }

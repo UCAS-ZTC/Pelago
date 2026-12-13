@@ -24,7 +24,7 @@ export const PELAGO_SETTINGS_NAV_GROUPS: readonly PelagoSettingsGroupDef[] = [
     id: 'models-quotas',
     titleKey: 'pelago.settings.groups.modelsQuotas',
     titleDefault: 'Models & Quotas',
-    sectionIds: ['accounts', 'agents', 'stats', 'orchestration', 'bots']
+    sectionIds: ['models', 'agents', 'accounts', 'stats', 'orchestration', 'bots']
   },
   {
     id: 'chat-workspace',

@@ -19,6 +19,7 @@ function createPelagoDirectAdapter(
     readRecord: (sessionId) => context.store.getRecord(sessionId),
     readBotForSession: (_sessionId, record) =>
       record ? (context.deps.resolveSessionBot?.(record) ?? null) : null,
+    readGlobalDefaultModelFabric: context.deps.readGlobalDefaultModelFabric,
     resolveBotBudget: (bot) =>
       context.deps.resolveEffectiveBotBudget
         ? context.deps.resolveEffectiveBotBudget(bot)

@@ -151,7 +151,7 @@
           "reportingDisclosure": "「裝置」檢視會顯示應用版本、發佈通道、裝置名稱、平台、更新狀態、未能安裝的必要外掛及上次上報時間。",
           "artifactsDescription": "發佈 HTML 與 Markdown 檔案，並在 Pelago 中統一管理所有分享連結。",
           "relayTitle": "雲端中繼（Cloud Relay）",
-          "relayDescription": "透過行動網路或任意 Wi-Fi 將行動端 App（相容 Orca Mobile）連線至本機桌面端。",
+          "relayDescription": "透過行動網路或任意 Wi-Fi 將行動端伴侶 App 連線至本機桌面端。",
           "searchDescription": "登入或登出可選的上游相容雲端帳號（onorca.dev），用於分享產物與雲端中繼。"
         },
         "AppearancePane": {
@@ -179,12 +179,12 @@
           "connectionCheckUnavailable": "Pelago 無法檢查此連線；請重試，或開啟「擴充 → 工具與整合」查看詳情"
         },
         "MobilePane": {
-          "dd3cd78d04": "使用手機伴侶（Orca Mobile）掃描",
-          "310924ad2c": "請使用相容的 Orca Mobile 用戶端掃描此 QR 碼。每個配對碼都會產生唯一的裝置權杖。",
-          "1592afcc7a": "尚未配對任何裝置。請使用相容的 Orca Mobile 用戶端掃描 QR 碼。",
+          "dd3cd78d04": "使用 Pelago 手機伴侶掃描",
+          "310924ad2c": "請使用 Pelago 手機伴侶用戶端掃描此 QR 碼。每個配對碼都會產生唯一的裝置權杖。",
+          "1592afcc7a": "尚未配對任何裝置。請使用 Pelago 手機伴侶用戶端掃描 QR 碼。",
           "pairingQrError": "無法將此配對碼產生 QR Code，請改為複製並貼上到手機伴侶應用",
           "5e2c7a1f84": "在手機上使用終端機時，Pelago 會自動縮小以配合手機螢幕。關閉或切換出應用程式時，可在此控制保持手機尺寸（避免互動式 CLI 重排）或自動恢復桌面寬度；也可隨時透過橫幅上的「還原」手動調整。",
-          "legacyEncryption": "目前使用舊版加密協定，請更新此裝置上的 Orca Mobile 用戶端。",
+          "legacyEncryption": "目前使用舊版加密協定，請更新此裝置上的 Pelago 手機伴侶用戶端。",
           "olderPairingMethod": "正在使用較舊的配對方式，請更新此手機上的配套應用"
         },
         "serverList": {
@@ -243,7 +243,7 @@
           "needsOrca": "需相容基線 ≥ {{value0}}"
         },
         "PluginDetailPage": {
-          "needsOrcaTitle": "需要 Pelago（Orca 相容基線 {{value0}} 或更高）",
+          "needsOrcaTitle": "需要 Pelago（外掛程式宿主 {{value0}} 或更高版本）",
           "needsOrcaBody": "目前 Pelago 的上游相容基線版本為 {{value0}}。"
         },
         "PluginUpdateAllDialog": {
@@ -601,17 +601,17 @@
           "deleted_other": "已刪除 {{count}} 個產出物",
           "reconnectHeading": "重新連線可選相容帳戶",
           "shareSignInHeading": "登入可選相容帳戶以線上分享產物",
-          "reconnectCopy": "重新連線可選的 Orca Cloud 相容帳戶以管理公開產物連結；本機檔案與工作區無需帳戶。",
-          "shareSignInCopy": "Pelago 短期相容可選的 Orca Cloud 帳戶用於託管公開產物連結；全部本機核心功能均免帳戶使用。",
-          "signIn": "使用 Orca 帳戶登入（可選）",
-          "unconfiguredCopy": "本機尚未設定可選的 Orca Cloud 相容登入；本機工作區產物無需帳戶即可正常使用。",
-          "signInAgain": "請重新登入可選的 Orca Cloud 相容帳戶以載入線上產物。"
+          "reconnectCopy": "重新連線可選的雲端帳戶以管理公開產物連結；本機檔案與工作區無需帳戶。",
+          "shareSignInCopy": "登入可選的雲端帳戶即可託管公開產物連結；全部本機核心功能均免帳戶使用。",
+          "signIn": "登入雲端帳戶（可選）",
+          "unconfiguredCopy": "本機尚未設定可選的雲端登入；本機工作區產物無需帳戶即可正常使用。",
+          "signInAgain": "請重新登入可選的雲端帳戶以載入線上產物。"
         },
         "ArtifactPublishButton": {
-          "accountTitle": "雲端相容帳戶（Orca）"
+          "accountTitle": "雲端帳戶（可選）"
         },
         "artifact-publish-flow": {
-          "bba20daa6d": "請先登入可選的 Orca Cloud 相容帳戶後再試。",
+          "bba20daa6d": "請先登入可選的雲端帳戶後再試。",
           "e2ed5acd8c": "Pelago 無法讀取此檔案，請從工作區重新開啟後再試。"
         }
       },
@@ -628,21 +628,21 @@
           "9883b58693": "關閉 Pelago 手機端"
         },
         "MobileHero": {
-          "5410d55d79": "Pelago 手機端（相容 Orca Mobile 用戶端）",
-          "b4ccce5cb7": "透過相容的 Orca Mobile 用戶端在手機上遙控 Pelago。離開工位時也能檢視 AI 員工進展、審閱變更並啟動任務。",
-          "e75647ace0": "用手機相機掃描此 QR 碼下載相容的 Orca Mobile 用戶端。若已安裝，請直接繼續第 2 步掃描配對 QR 碼。",
-          "266c18c105": "開啟相容的 Orca Mobile 用戶端即可繼續協作，或配對其他裝置。",
-          "openAppAndScan": "開啟相容的 Orca Mobile 用戶端，點按 <strong>配對桌面</strong>，然後掃描 QR 碼。",
-          "pairingQrError": "無法將此配對碼繪製為 QR 碼，請改為複製並貼上至相容的 Orca Mobile 用戶端。",
+          "5410d55d79": "Pelago 手機端",
+          "b4ccce5cb7": "透過手機伴侶用戶端遙控 Pelago。離開工位時也能檢視 AI 員工進展、審閱變更並啟動任務。",
+          "e75647ace0": "用手機相機掃描此 QR 碼下載手機伴侶用戶端。若已安裝，請直接繼續第 2 步掃描配對 QR 碼。",
+          "266c18c105": "開啟 Pelago 手機伴侶用戶端即可繼續協作，或配對其他裝置。",
+          "openAppAndScan": "開啟 Pelago 手機伴侶用戶端，點按 <strong>配對桌面</strong>，然後掃描 QR 碼。",
+          "pairingQrError": "無法將此配對碼繪製為 QR 碼，請改為複製並貼上至 Pelago 手機伴侶用戶端。",
           "e59a252eca": "重新產生配對碼"
         },
         "WindowsFirewallNotice": {
-          "repair-success": "Windows 防火牆現已允許私人網路上的 Pelago 手機端配對連線（相容 Orca Mobile）",
+          "repair-success": "Windows 防火牆現已允許私人網路上的 Pelago 手機端配對連線",
           "public-description": "請先將此受信任的 Wi-Fi 網路設為「私人」，再允許手機端配對連線。",
           "missing-description": "Windows 可能會攔截配對服務。請在私人網路上為此 Pelago 應用程式與 TCP 連接埠 {{port}} 新增放行規則。",
           "blocked-title": "Windows 可能正在攔截 Pelago 手機端配對",
           "blocked-description": "現有的連入封鎖規則可能會覆蓋配對例外。點擊修復將移除此 Pelago 應用程式衝突的 TCP 規則，並在私人網路上放行連接埠 {{port}}。",
-          "relay-note": "仍可透過可選的 Orca Relay 中繼配對；放行此規則僅用於啟用更快的本機區域網路直連。"
+          "relay-note": "仍可透過可選雲端中繼配對；放行此規則僅用於啟用更快的本機區域網路直連。"
         }
       },
       "crash": {
@@ -661,16 +661,16 @@
       },
       "skills": {
         "SkillShareReviewContent": {
-          "c15d90c10b": "線上分享技能需連線可選的 Orca Cloud 相容帳戶（本機技能無需帳戶）。"
+          "c15d90c10b": "線上分享技能需連線可選的雲端帳戶（本機技能無需帳戶）。"
         },
         "SkillShareDialog": {
-          "unconfigured": "公開分享前請先連線可選的 Orca Cloud 相容帳戶。",
-          "reconnect": "分享前請重新登入可選的 Orca Cloud 相容帳戶。"
+          "unconfigured": "公開分享前請先連線可選的雲端帳戶。",
+          "reconnect": "分享前請重新登入可選的雲端帳戶。"
         },
         "install": {
-          "reconnectBeforeInstalling": "安裝雲端託管技能前，請重新連線可選的 Orca Cloud 相容帳戶。",
-          "reconnectForVersionHistory": "請重新連線可選的 Orca Cloud 相容帳戶以載入雲端版本歷史。",
-          "reconnectBeforeVersionChange": "切換雲端技能版本前，請重新連線可選的 Orca Cloud 相容帳戶。"
+          "reconnectBeforeInstalling": "安裝雲端託管技能前，請重新連線可選的雲端帳戶。",
+          "reconnectForVersionHistory": "請重新連線可選的雲端帳戶以載入雲端版本歷史。",
+          "reconnectBeforeVersionChange": "切換雲端技能版本前，請重新連線可選的雲端帳戶。"
         },
         "SkillInstallManagementDialog": {
           "44d118a8f7": "由 Pelago 安裝"
@@ -776,7 +776,7 @@
       "floating": {
         "terminal": {
           "FloatingTerminalPanel": {
-            "8cf80db43b": "設定 Orca CLI 和代理程式技能，以便代理程式可以透過 Pelago 進行協調。"
+            "8cf80db43b": "設定 Pelago CLI 和代理程式技能，以便代理程式可以透過 Pelago 進行協調。"
           }
         }
       },
@@ -830,7 +830,7 @@
   },
   "ztc": {
     "about": {
-      "attribution": "開源演進自 Orca v{{baseVersion}}（MIT 協議）· UCAS-ZTC/Pelago"
+      "attribution": "MIT 協議開源 · UCAS-ZTC/Pelago"
     },
     "brand": {
       "name": "Pelago",
@@ -2635,8 +2635,8 @@
       "mentionPlaceholder": "下達指令，@ 提及同事或檔案，/ 使用命令"
     },
     "cloudSignIn": {
-      "automationScheduledOnly": "僅按排程執行：未登入可選的 Orca Cloud 相容帳戶期間，雲端事件已暫停",
-      "automationPaused": "未登入可選的 Orca Cloud 相容帳戶期間已暫停"
+      "automationScheduledOnly": "僅按排程執行：未登入可選雲端帳戶期間，雲端事件已暫停",
+      "automationPaused": "未登入可選雲端帳戶期間已暫停"
     },
     "webhooks": {
       "secret": {
@@ -2698,7 +2698,7 @@
     "settings": {
       "orcaAccount": {
         "server": {
-          "sectionDescription": "{{host}} 可選使用的 Orca Cloud 相容帳戶，用於 Slack、GitHub、Linear 與雲端 Webhook。"
+          "sectionDescription": "{{host}} 可選使用的雲端帳戶，用於 Slack、GitHub、Linear 與雲端 Webhook。"
         }
       },
       "terminal": {
@@ -2768,7 +2768,7 @@
     "account": {
       "compatBadge": "相容 · 可選",
       "compatTitle": "可選 · 第三方上游相容中繼（onorca.dev）",
-      "compatBody": "登入完全可選。所有本機 AI 員工、跨模型切換、組織治理與區域網路 / Tailscale 手機直連皆無需帳號。此處短期相容上游 Orca / Stably AI 驗證服務（login.onorca.dev，帳號資料存放於 Stably 伺服器），用於公網中繼、連接器與連結分享；v0.1.0 之後 Pelago 將決定採用純無帳號體系或獨立自建帳號平台。",
+      "compatBody": "登入完全可選。所有本機 AI 員工、跨模型切換、組織治理與區域網路 / Tailscale 手機直連皆無需帳號。啟用可選雲端中繼時，將連線外部相容驗證服務（login.onorca.dev）用於公網中繼、連接器與連結分享。",
       "keywordUpstream": "上游",
       "keywordCompat": "相容",
       "keywordOptional": "可選"
@@ -2858,7 +2858,8 @@
       "events": "事件聯動",
       "integrations": "工具與整合",
       "playbooks": "玩法範本",
-      "pipelines": "SOP 產線"
+      "pipelines": "SOP 產線",
+      "models": "模型與路由"
     },
     "sidebar": {
       "aria": "公司工作台導覽",
@@ -3070,7 +3071,10 @@
       "modeAgent": "Agent",
       "modePlan": "Plan",
       "modeAsk": "Ask",
-      "sendPrompt": "傳送給 AI 開發助手"
+      "sendPrompt": "傳送給 AI 開發助手",
+      "chatPlaceholder": "輸入程式碼需求，@ 引用檔案或同事，/ 使用命令",
+      "directNeedsProvider": "尚未設定 Model Fabric 模型來源。新增 API 金鑰或本機 Ollama 模型後即可使用 Pelago Direct，也可在下方切換其他程式設計智能體。",
+      "configureModelFabric": "前往設定模型來源"
     },
     "settings": {
       "shellLayoutTitle": "工作台殼層版面",
@@ -3095,7 +3099,29 @@
       "showAdvanced": "進階選項（{{count}}）",
       "hideAdvanced": "收合進階選項",
       "cloudCompatTitle": "雲端相容模式",
-      "cloudCompatDesc": "預設關閉以保持啟動與閒置零雲端外連。僅在需要舊版雲端中繼、連接器、推播閘道或外掛市集同步時按需開啟，即時生效無需重啟。"
+      "cloudCompatDesc": "預設關閉以保持啟動與閒置零雲端外連。僅在需要舊版雲端中繼、連接器、推播閘道或外掛市集同步時按需開啟，即時生效無需重啟。",
+      "externalAgents": {
+        "title": "外部 IDE / CLI 引擎（可選 · 預設關閉）",
+        "enabledBadge": "已開啟 {{count}} 個",
+        "noneBadge": "全部關閉 · 介面清爽",
+        "desc": "Pelago 預設使用內建的 Model Fabric（你自己的 API 金鑰與路由組），保持介面清爽。僅當你確實需要時，再在下方手動開啟對應的外部 CLI/IDE（如 Claude Code、Codex、Cursor 等），開啟後才會顯示在模型切換器與新建選單中。",
+        "openModelsBtn": "管理模型與金鑰",
+        "disableAllBtn": "全部關閉"
+      },
+      "models": {
+        "title": "模型與路由",
+        "description": "管理你自己的 API 金鑰池、本機 Magpie / Ollama 閘道、跨廠商路由組與全域預設模型。",
+        "tiersDesc": "設定經濟 / 均衡 / 前沿模型層級、預算上限與分員工費用統計。",
+        "openHubBtn": "開啟模型中心",
+        "externalEnginesTitle": "外部 IDE / CLI 引擎",
+        "externalEnginesCount": "目前已開啟 {{count}} 個可選外部 IDE/CLI 引擎。",
+        "externalEnginesNone": "所有外部 IDE 預設關閉。僅當需要時可前往開啟 Claude Code、Codex、Cursor 等引擎。",
+        "manageExternalBtn": "按需開啟",
+        "searchProviders": "API 金鑰與自訂廠商",
+        "searchProvidersDesc": "為 OpenAI、Anthropic、Gemini、DeepSeek、Ollama、OpenRouter 或本機 Magpie 新增加密 API 金鑰。",
+        "searchRouteGroups": "模型路由組與故障轉移",
+        "searchRouteGroupsDesc": "組合多廠商模型與多金鑰池，支援順序、輪詢、智慧、最低價與控速路由策略。"
+      }
     },
     "cmdJ": {
       "statusBarAlwaysTitle": "狀態列：始終顯示模型剩餘額度",
@@ -3267,7 +3293,7 @@
       "statusStripAria": "手機端連線概覽",
       "badgeE2ee": "端對端加密（E2EE v2）",
       "badgeDirect": "免帳號區域網路 / Tailscale 直連",
-      "badgeCompat": "相容 Orca Mobile 用戶端",
+      "badgeCompat": "手機伴侶端",
       "badgePairedCount": "已配對 {{count}} 台",
       "imCardTitle": "透過飛書 / Telegram 遠端控制 Pelago",
       "imCardDesc": "連線官方飛書長連線或 Telegram Bot 長輪詢，無需公網 IP — 在手機上與員工對話、執行零 Token 指令並核准治理或工具請求。",
@@ -3507,7 +3533,8 @@
     "direct": {
       "agentName": "Pelago Direct",
       "noCliHint": "尚未安裝外部 CLI？可在 Model Fabric 中新增自有 API 金鑰、Ollama 或本機 Magpie 閘道，直接透過內建 Pelago Direct 開始對話。",
-      "openModelFabric": "設定 API 金鑰 / Ollama…"
+      "openModelFabric": "設定 API 金鑰 / Ollama…",
+      "noReadyModel": "Pelago Direct 尚未設定可用模型來源。請前往「共享大腦 → 模型路由」新增 API 金鑰或本機 Ollama 模型，或在下方切換其他程式設計智能體。"
     },
     "modelFabric": {
       "title": "自訂供應商與本機 Magpie（Model Fabric）",
@@ -3585,7 +3612,9 @@
         "desc": "連線本機 Magpie 閘道，或新增加密儲存的自有 API 端點。",
         "submitBtn": "新增供應商",
         "createdToast": "已新增供應商「{{label}}」。",
-        "createFailed": "新增供應商失敗。"
+        "createFailed": "新增供應商失敗。",
+        "createdAndSyncedToast": "已新增廠商「{{label}}」（寫入 {{keys}} 個金鑰，自動同步 {{models}} 個模型）。",
+        "createdAndSyncedNoKeysToast": "已新增廠商「{{label}}」（自動同步 {{models}} 個模型）。"
       },
       "sheet": {
         "endpointTitle": "端點與容錯移轉",
@@ -3662,7 +3691,8 @@
         "searchAria": "搜尋自訂模型",
         "searchPlaceholder": "篩選自訂模型…",
         "noMatches": "沒有符合條件的自訂模型。",
-        "remoteUnsupported": "此遠端主機需升級至 Pelago v0.1.1 或更新版本，方可依對話切換 Model Fabric 模型。"
+        "remoteUnsupported": "此遠端主機需升級至 Pelago v0.1.1 或更新版本，方可依對話切換 Model Fabric 模型。",
+        "emptyCta": "設定 API 金鑰 / 路由組…"
       },
       "keys": {
         "titleV2": "API 金鑰與路由",
@@ -3690,7 +3720,21 @@
         "actionFailed": "更新 API 金鑰失敗。",
         "defaultPrimaryLabel": "主金鑰",
         "defaultNumberedLabel": "金鑰 #{{index}}",
-        "rotateInputAria": "{{label}} 的替換 API 金鑰"
+        "rotateInputAria": "{{label}} 的替換 API 金鑰",
+        "batchCount": "已識別 {{count}} 個金鑰",
+        "singleModeBtn": "單金鑰輸入",
+        "batchModeBtn": "批次貼上",
+        "batchPlaceholder": "每行貼上一個 API 金鑰（支援多行批次匯入，將全部加密儲存）…",
+        "duplicatesSkipped": "將自動跳過 {{count}} 行重複金鑰。",
+        "batchLineError": "第 {{line}} 行：{{error}}",
+        "batchLimitError": "每個廠商最多支援 {{max}} 個金鑰。",
+        "batchAdded": "已加密並新增 {{count}} 個 API 金鑰。",
+        "batchHint": "每行貼上一個 API 金鑰（最多還可新增 {{cap}} 個）。",
+        "addHint": "輸入單個金鑰，或直接貼上多行批次匯入。",
+        "batchPrefixPlaceholder": "可選名稱前綴（如 金鑰池 A）",
+        "addBatchBtn": "批次新增 {{count}} 個金鑰",
+        "showBtn": "顯示",
+        "hideBtn": "隱藏"
       },
       "models": {
         "title": "模型與定價",
@@ -3764,6 +3808,35 @@
         "moonshot": "Moonshot Kimi",
         "volcengine": "火山方舟",
         "custom": "自訂端點"
+      },
+      "switcher": {
+        "title": "我的模型與路由組",
+        "manageBtn": "管理",
+        "emptyTitle": "尚未設定模型 API 金鑰或路由組",
+        "emptyDesc": "新增你自己的 API 金鑰（OpenAI、Anthropic、Gemini、DeepSeek、Ollama、本機 Magpie）或組建跨廠商路由組即可直接對話。如需外部 IDE 引擎可在設定中按需開啟。",
+        "addKeyCta": "新增 API 金鑰 / 路由組",
+        "externalIdesCta": "開啟外部 IDE 引擎",
+        "searchPlaceholder": "搜尋我的模型或路由組…",
+        "addKeyShort": "新增金鑰 / 路由組",
+        "externalIdesShort": "外部 IDE 引擎"
+      },
+      "default": {
+        "badge": "預設",
+        "label": "目前全域預設模型：",
+        "clearBtn": "清除",
+        "cleared": "已清除全域預設模型。",
+        "setToast": "已將「{{label}}」設為全域預設模型。",
+        "unsetTitle": "取消全域預設",
+        "setTitle": "設為全域預設模型",
+        "setBtn": "設為預設",
+        "staleBadge": "已失效 · 自動回退"
+      },
+      "probeShortBtn": "測試",
+      "probe": {
+        "okBadge": "{{ms}}ms",
+        "failBadge": "連線失敗",
+        "okToast": "「{{label}}」連通正常（延遲 {{ms}}ms · 發現 {{count}} 個模型）。",
+        "failToast": "連通性測試失敗。"
       }
     },
     "imBridge": {
@@ -4265,10 +4338,10 @@
   },
   "automations": {
     "botTarget": {
-      "resultsToThreadUnsupported": "事件所在的話題（可選 Orca Cloud 雲端中繼暫不支援）"
+      "resultsToThreadUnsupported": "事件所在的話題（可選雲端中繼暫不支援）"
     },
-    "webhooksOffScheduled": "僅按排程執行：可選 Orca Cloud 暫不支援雲端 Webhook（可改用 Pelago 本地 Webhook）",
-    "webhooksOff": "無法執行：可選 Orca Cloud 暫不支援雲端 Webhook（可改用 Pelago 本地 Webhook）"
+    "webhooksOffScheduled": "僅按排程執行：可選雲端中繼暫不支援雲端 Webhook（可改用 Pelago 本地 Webhook）",
+    "webhooksOff": "無法執行：可選雲端中繼暫不支援雲端 Webhook（可改用 Pelago 本地 Webhook）"
   },
   "taskProviders": {
     "linear": {

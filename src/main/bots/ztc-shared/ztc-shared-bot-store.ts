@@ -19,6 +19,17 @@ import {
 } from '../../../shared/ztc-bots/ztc-shared-bot-contract'
 import { botsRootFolder, localBotHomeFilesystem, type BotHomeFilesystem } from '../bot-home'
 import type { BotMemoryRecord } from '../bot-memory-record'
+import { readSafeZtcSharedFile, writeSafeZtcSharedFile } from './ztc-shared-safe-fs'
+import { readZtcSharedTopic } from './ztc-shared-topic-store'
+
+let sharedMemoryOpChain: Promise<unknown> = Promise.resolve()
+
+/** Serializes `_shared/MEMORY.md` read-before + mutation + provenance operations to prevent TOCTOU races. */
+export async function serializedZtcSharedMemoryOp<T>(fn: () => Promise<T>): Promise<T> {
+  const next = sharedMemoryOpChain.catch(() => undefined).then(fn)
+  sharedMemoryOpChain = next
+  return next
+}
 
 export function ztcSharedBotsFolder(botsRoot: string = botsRootFolder()): string {
   return join(botsRoot, ZTC_SHARED_FOLDER_NAME)
@@ -76,9 +87,14 @@ export async function readZtcSharedSnapshot(
   locale?: string
 ): Promise<ZtcSharedBotSnapshot> {
   const folder = await ensureZtcSharedBotFolder(fs, botsRoot, locale)
+  const useSafeLocal = fs === localBotHomeFilesystem
   const [soulRaw, memoryRaw, topicNames] = await Promise.all([
-    fs.readText(join(folder, ZTC_SHARED_SOUL_FILE)),
-    fs.readText(join(folder, ZTC_SHARED_MEMORY_FILE)),
+    useSafeLocal
+      ? readSafeZtcSharedFile(ZTC_SHARED_SOUL_FILE, botsRoot)
+      : fs.readText(join(folder, ZTC_SHARED_SOUL_FILE)),
+    useSafeLocal
+      ? readSafeZtcSharedFile(ZTC_SHARED_MEMORY_FILE, botsRoot)
+      : fs.readText(join(folder, ZTC_SHARED_MEMORY_FILE)),
     fs.listNames(join(folder, 'memory'))
   ])
   const soul = soulRaw ?? buildLocalizedSharedSoulSeed(locale)
@@ -105,13 +121,19 @@ export async function writeZtcSharedSoul(
   | { ok: false; conflict: true; soul: string; soulSignature: string }
 > {
   const folder = await ensureZtcSharedBotFolder(fs, botsRoot)
+  const useSafeLocal = fs === localBotHomeFilesystem
   const path = join(folder, ZTC_SHARED_SOUL_FILE)
-  const current = (await fs.readText(path)) ?? ''
+  const current =
+    (useSafeLocal
+      ? await readSafeZtcSharedFile(ZTC_SHARED_SOUL_FILE, botsRoot)
+      : await fs.readText(path)) ?? ''
   const currentSignature = getDiskBaselineSignature(current)
   if (expectedSignature !== undefined && expectedSignature !== currentSignature) {
     return { ok: false, conflict: true, soul: current, soulSignature: currentSignature }
   }
-  if (expectedSignature !== undefined) {
+  if (useSafeLocal) {
+    await writeSafeZtcSharedFile(ZTC_SHARED_SOUL_FILE, text, botsRoot)
+  } else if (expectedSignature !== undefined) {
     const replaced = await fs.replaceText(path, current, text)
     if (!replaced) {
       const latest = (await fs.readText(path)) ?? ''
@@ -207,7 +229,12 @@ export async function searchZtcSharedMemory(
   }
   scan(ZTC_SHARED_MEMORY_FILE, snapshot.memory)
   for (const topic of snapshot.topics) {
-    const content = await fs.readText(join(snapshot.folder, 'memory', topic))
+    let content: string | null = null
+    try {
+      content = await readZtcSharedTopic(topic, fs, botsRoot)
+    } catch {
+      continue
+    }
     if (content) {
       scan(`memory/${topic}`, content)
     }

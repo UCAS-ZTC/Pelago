@@ -3,17 +3,33 @@ import {
   NEW_TAB_MENU_LAYOUT_SETTING,
   normalizeNewTabMenuLayout
 } from '../../../shared/new-tab-menu/new-tab-menu-layout'
+import {
+  MAX_EXTERNAL_AGENTS_SETTING_ITEMS,
+  normalizePelagoDefaultModelFabric,
+  normalizePelagoEnabledExternalAgents
+} from '../../../shared/agent-launch/catalog/pelago-external-agent-policy'
 
 type LegacyTerminalScrollbackSettingsUpdate = Partial<GlobalSettings> & {
   terminalScrollbackBytes?: unknown
 }
 
+const FORBIDDEN_OWN_KEYS = new Set(['__proto__', 'constructor', 'prototype'])
+
 export function sanitizeRendererSettingsUpdate(
   args: Partial<GlobalSettings>
 ): Partial<GlobalSettings> {
-  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: This legacy field is removed before the typed update is returned.
+  if (typeof args !== 'object' || args === null || Array.isArray(args)) {
+    return {}
+  }
+  const cleanRaw: Record<string, unknown> = {}
+  for (const key of Object.keys(args)) {
+    if (!FORBIDDEN_OWN_KEYS.has(key)) {
+      cleanRaw[key] = (args as Record<string, unknown>)[key]
+    }
+  }
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: Own prototype-pollution keys and legacy field are stripped before returning typed update.
   const { terminalScrollbackBytes: _legacyScrollbackBytes, ...sanitizedArgs } =
-    args as LegacyTerminalScrollbackSettingsUpdate
+    cleanRaw as LegacyTerminalScrollbackSettingsUpdate
   void _legacyScrollbackBytes
   // Plugin consent and enablement require main's reviewed-fingerprint handlers.
   // Account configuration must stop old writers and commit through the host account operation.
@@ -34,10 +50,30 @@ export function sanitizeRendererSettingsUpdate(
     delete sanitizedArgs.browserPasswordsFillRequiresReauth
   }
   if (
-    'pelagoCloudCompatEnabled' in sanitizedArgs &&
+    Object.hasOwn(sanitizedArgs, 'pelagoCloudCompatEnabled') &&
     typeof sanitizedArgs.pelagoCloudCompatEnabled !== 'boolean'
   ) {
     delete sanitizedArgs.pelagoCloudCompatEnabled
+  }
+  if (Object.hasOwn(sanitizedArgs, 'pelagoEnabledExternalAgents')) {
+    const rawList = sanitizedArgs.pelagoEnabledExternalAgents
+    if (Array.isArray(rawList) && rawList.length <= MAX_EXTERNAL_AGENTS_SETTING_ITEMS) {
+      sanitizedArgs.pelagoEnabledExternalAgents = normalizePelagoEnabledExternalAgents(rawList)
+    } else {
+      delete sanitizedArgs.pelagoEnabledExternalAgents
+    }
+  }
+  if (Object.hasOwn(sanitizedArgs, 'pelagoDefaultModelFabric')) {
+    if (sanitizedArgs.pelagoDefaultModelFabric === null) {
+      sanitizedArgs.pelagoDefaultModelFabric = null
+    } else {
+      const normalized = normalizePelagoDefaultModelFabric(sanitizedArgs.pelagoDefaultModelFabric)
+      if (normalized) {
+        sanitizedArgs.pelagoDefaultModelFabric = normalized
+      } else {
+        delete sanitizedArgs.pelagoDefaultModelFabric
+      }
+    }
   }
   for (const key of Object.values(NEW_TAB_MENU_LAYOUT_SETTING)) {
     if (key in sanitizedArgs) {

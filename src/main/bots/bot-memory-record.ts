@@ -217,6 +217,41 @@ export function createBotMemoryRecord(
       })
       return !isEmptyBotMemoryChange(made)
     },
+    /** Losslessly restores `MEMORY.md` to `targetText` on the bot's serialized queue, recording its fact diff in history. */
+    restoreExact: async (
+      botId: string,
+      folder: string,
+      by: BotMemoryAuthor,
+      targetText: string,
+      io?: {
+        readCurrent?: () => Promise<string | null>
+        writeExact?: (text: string) => Promise<void>
+      }
+    ): Promise<{ beforeText: string }> => {
+      const path = join(folder, 'MEMORY.md')
+      let beforeText = ''
+      let made = NO_CHANGE
+      await after(botId, async () => {
+        const current = io?.readCurrent ? await io.readCurrent() : await fs.readText(path)
+        beforeText = current ?? ''
+        made = botMemoryChange(beforeText, targetText)
+        if (io?.writeExact) {
+          await io.writeExact(targetText)
+        } else if (current === null) {
+          await fs.writeText(path, targetText)
+        } else if (targetText !== current) {
+          const replaced = await fs.replaceText(path, current, targetText)
+          if (!replaced) {
+            throw new Error('Could not restore MEMORY.md because it changed concurrently.')
+          }
+        }
+        return targetText
+      })
+      if (!isEmptyBotMemoryChange(made)) {
+        noted(botId, by, made)
+      }
+      return { beforeText }
+    },
     removed: (botId: string): void => {
       bots.delete(botId)
       history.removed(botId).catch((error: unknown) => {

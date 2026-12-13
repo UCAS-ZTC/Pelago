@@ -6,6 +6,7 @@ import { useAppStore } from '@/store/index'
 import { AccountsPane } from '../accounts/AccountsPane'
 import { getProviderAccountsOwnerKey } from '@/runtime/provider-accounts/observations/runtime-provider-accounts-client'
 import { AgentsPane } from '../agents/AgentsPane'
+import { ModelsSettingsPane } from '../models/ModelsSettingsPane'
 import { AgentDefaultSurfaceSection } from '../agents/surfaces/AgentDefaultSurfaceSection'
 import { ComputerUsePane } from '../computer-use/ComputerUsePane'
 import { LinearAgentSkillPane } from '../skills/linear/LinearAgentSkillPane'
@@ -19,6 +20,28 @@ import { wslHostDistroForTarget } from '@/runtime/provider-accounts/ownership/ws
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
 import { getSettingsHostServerName, type SettingsRenderContext } from './settings-render-context'
+
+export function renderModelsSettingsSection(
+  context: SettingsRenderContext,
+  t: Translate = translate
+): React.JSX.Element {
+  const { model, navigation, view } = context
+  return (
+    <SettingsSection
+      id="models"
+      title={t('pelago.settings.models.title', 'Models & Keys')}
+      description={t(
+        'pelago.settings.models.description',
+        'Manage your own API keys, local Magpie / Ollama gateways, cross-provider route groups, and default model.'
+      )}
+      searchEntries={navigation.getSectionSearchEntries('models')}
+    >
+      {view.isSectionMounted('models') ? (
+        <ModelsSettingsPane settings={model.settings} hostScope={model.settingsHostScope} />
+      ) : null}
+    </SettingsSection>
+  )
+}
 
 export function renderAgentsSettingsSection(
   context: SettingsRenderContext,

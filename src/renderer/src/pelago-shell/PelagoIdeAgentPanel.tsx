@@ -1,13 +1,7 @@
 // Right AI Coding Agent Sidebar mounting Pelago's real structured NativeChatView, live Git Changed Files Review bar, and coding composer.
-import { Suspense, useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import { Bot as BotIcon, MessageSquarePlus, Sparkles, X } from 'lucide-react'
-import { lazyWithRetry as lazy } from '@/app-shell/startup/lazy-with-retry'
-import { RecoverableRenderErrorBoundary } from '@/components/error-boundaries/RecoverableRenderErrorBoundary'
-import { NativeChatComposerEditorOwner } from '@/components/native-chat/composer/editor/native-chat-composer-editor-owner'
-import { NativeChatHostOutageOwner } from '@/components/native-chat/host-access/native-chat-host-outage-owner'
-import { NativeChatPaneLifetime } from '@/components/native-chat/pane/ownership/native-chat-pane-lifetime'
-import { NativeChatViewTabContext } from '@/components/native-chat/pane/ownership/native-chat-view-memory'
-import { ActivityPortalContainer } from '@/components/ui/activity-portal-container'
+import { useModelFabricProviders } from '@/components/bots/use-model-fabric-providers'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
@@ -24,12 +18,15 @@ import { useActiveWorktree } from '@/store/workspaces/selection/use-selected-wor
 import type { TuiAgent } from '../../../shared/agent-launch/catalog/tui-agent'
 import { detectLanguage } from '../../../shared/editor-language/editor-language-detect'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../shared/execution-host/execution-host'
-import { PelagoIdeAgentComposer, PelagoIdeChangedFilesBar } from './PelagoIdeAgentComposer'
+import { isModelFabricSelectionRunnable } from '../../../shared/model-fabric/model-fabric-readiness'
+import { PelagoIdeActiveAgentBody } from './PelagoIdeActiveAgentBody'
+import { PelagoIdeAgentComposer } from './PelagoIdeAgentComposer'
+import { isModelFabricReady, resolvePelagoIdeAvailableAgents } from './pelago-ide-agent-readiness'
 import { launchPelagoIdeAgentSession } from './pelago-ide-agent-session-launch'
 import {
   deletePelagoIdeAgentSession,
-  getPelagoIdeAgentSession,
-  usePelagoIdeAgentComposerDraft
+  usePelagoIdeAgentComposerDraft,
+  usePelagoIdeAgentSession
 } from './pelago-ide-agent-session-registry'
 import {
   setPelagoIdeLeftOpen,
@@ -38,21 +35,6 @@ import {
   setPelagoIdeRightAgentWidth
 } from './pelago-ide-layout-store'
 import { usePelagoIdePaneResize } from './use-pelago-ide-pane-resize'
-
-const NativeChatView = lazy(() => import('@/components/native-chat/NativeChatView'))
-
-const STRUCTURED_AGENT_CANDIDATES: readonly TuiAgent[] = [
-  'pelago-direct',
-  'claude',
-  'codex',
-  'opencode',
-  'antigravity',
-  'cursor'
-]
-
-function isStructuredCandidate(id: string): id is TuiAgent {
-  return STRUCTURED_AGENT_CANDIDATES.some((candidate) => candidate === id)
-}
 
 export function PelagoIdeAgentPanel({
   worktreeId,
@@ -70,6 +52,9 @@ export function PelagoIdeAgentPanel({
   const t = useTranslate()
   const activeWorktree = useActiveWorktree()
   const detectedAgents = useAppStore((s) => readDetectedAgentsForWorktree(s, worktreeId))
+  const disabledTuiAgents = useAppStore((s) => s.settings?.disabledTuiAgents)
+  const enabledExternalAgents = useAppStore((s) => s.settings?.pelagoEnabledExternalAgents)
+  const defaultModelFabric = useAppStore((s) => s.settings?.pelagoDefaultModelFabric ?? null)
   const openFiles = useAppStore((s) => s.openFiles)
   const activeFileId = useAppStore((s) =>
     worktreeId ? (s.activeFileIdByWorktree[worktreeId] ?? null) : s.activeFileId
@@ -83,33 +68,75 @@ export function PelagoIdeAgentPanel({
   )
   const effectiveHostId = ownerHostId ?? LOCAL_EXECUTION_HOST_ID
   const target = useMemo(() => structuredAgentSessionTargetForHost(ownerHostId), [ownerHostId])
+  const {
+    providers: fabricProviders,
+    routeGroups: fabricRouteGroups,
+    loading: fabricLoading
+  } = useModelFabricProviders({
+    hostId: effectiveHostId,
+    enabled: effectiveHostId === LOCAL_EXECUTION_HOST_ID
+  })
+  const pelagoDirectReady = useMemo(
+    () => isModelFabricReady(fabricProviders, fabricRouteGroups),
+    [fabricProviders, fabricRouteGroups]
+  )
 
-  const availableAgents = useMemo<TuiAgent[]>(() => {
-    const detected = (detectedAgents ?? []).filter(isStructuredCandidate)
-    const merged: TuiAgent[] = effectiveHostId === LOCAL_EXECUTION_HOST_ID ? ['pelago-direct'] : []
-    for (const id of detected) {
-      if (id === 'pelago-direct' && effectiveHostId !== LOCAL_EXECUTION_HOST_ID) {
-        continue
-      }
-      if (!merged.includes(id)) {
-        merged.push(id)
-      }
-    }
-    return merged.length > 0 ? merged : ['claude']
-  }, [detectedAgents, effectiveHostId])
+  const isLocalHost = effectiveHostId === LOCAL_EXECUTION_HOST_ID
+  const runnableDefaultModelFabric = useMemo(
+    () =>
+      isLocalHost &&
+      defaultModelFabric &&
+      isModelFabricSelectionRunnable(defaultModelFabric, fabricProviders, fabricRouteGroups)
+        ? defaultModelFabric
+        : null,
+    [defaultModelFabric, fabricProviders, fabricRouteGroups, isLocalHost]
+  )
+
+  const availableAgents = useMemo<TuiAgent[]>(
+    () =>
+      resolvePelagoIdeAvailableAgents({
+        detectedAgents,
+        hostId: effectiveHostId,
+        pelagoDirectReady,
+        fabricLoading,
+        ...(isLocalHost
+          ? {
+              disabledTuiAgents,
+              pelagoEnabledExternalAgents: enabledExternalAgents ?? []
+            }
+          : {})
+      }),
+    [
+      detectedAgents,
+      disabledTuiAgents,
+      effectiveHostId,
+      enabledExternalAgents,
+      fabricLoading,
+      isLocalHost,
+      pelagoDirectReady
+    ]
+  )
 
   const { draft, effectiveAgent, agentMode, setDraft, setSelectedAgent, setAgentMode } =
     usePelagoIdeAgentComposerDraft(effectiveHostId, worktreeId, availableAgents)
+  const needsModelFabricSetup =
+    effectiveHostId === LOCAL_EXECUTION_HOST_ID &&
+    effectiveAgent === 'pelago-direct' &&
+    !fabricLoading &&
+    !pelagoDirectReady
+  const waitingForFabricReadiness =
+    effectiveHostId === LOCAL_EXECUTION_HOST_ID &&
+    effectiveAgent === 'pelago-direct' &&
+    fabricLoading
+  const handleOpenModelFabricSettings = useCallback(() => {
+    useAppStore.getState().openZtcDashboardPage('shared', { sharedTab: 'models' })
+  }, [])
   const [starting, setStarting] = useState(false)
   const [launchError, setLaunchError] = useState<string | null>(null)
-  const [sessionRev, setSessionRev] = useState(0)
   const [panelHasFocus, setPanelHasFocus] = useState(false)
   const requestSeqRef = useRef(0)
 
-  const currentSession = useMemo(() => {
-    void sessionRev
-    return worktreeId ? getPelagoIdeAgentSession(effectiveHostId, worktreeId) : null
-  }, [effectiveHostId, sessionRev, worktreeId])
+  const currentSession = usePelagoIdeAgentSession(effectiveHostId, worktreeId)
 
   const activeFile = useMemo(
     () => openFiles.find((f) => f.id === activeFileId && f.worktreeId === worktreeId) ?? null,
@@ -146,7 +173,16 @@ export function PelagoIdeAgentPanel({
   const startSessionWithPrompt = useCallback(
     async (rawPrompt: string) => {
       const trimmed = rawPrompt.trim()
-      if (!trimmed || !worktreeId || !target || starting) {
+      if (!trimmed || !worktreeId || !target || starting || waitingForFabricReadiness) {
+        return
+      }
+      if (needsModelFabricSetup) {
+        setLaunchError(
+          t(
+            'pelago.ide.directNeedsProvider',
+            'No Model Fabric provider is configured yet. Add an API key or local Ollama model, or switch to another coding agent below.'
+          )
+        )
         return
       }
       const seq = ++requestSeqRef.current
@@ -159,6 +195,7 @@ export function PelagoIdeAgentPanel({
           worktreeId,
           agent: effectiveAgent,
           agentMode,
+          defaultModelFabric: runnableDefaultModelFabric,
           activeRelativePath: activeFile?.relativePath ?? null,
           prompt: trimmed,
           isCurrent: () => seq === requestSeqRef.current
@@ -171,7 +208,6 @@ export function PelagoIdeAgentPanel({
           return
         }
         setDraft('')
-        setSessionRev((prev) => prev + 1)
       } catch (error) {
         if (seq === requestSeqRef.current) {
           setLaunchError(error instanceof Error ? error.message : String(error))
@@ -187,9 +223,13 @@ export function PelagoIdeAgentPanel({
       agentMode,
       effectiveAgent,
       effectiveHostId,
+      needsModelFabricSetup,
+      runnableDefaultModelFabric,
       setDraft,
       starting,
+      t,
       target,
+      waitingForFabricReadiness,
       worktreeId
     ]
   )
@@ -205,7 +245,6 @@ export function PelagoIdeAgentPanel({
     if (prev && target) {
       void closeStructuredAgentSession(target, prev.sessionId).catch(() => undefined)
     }
-    setSessionRev((prevRev) => prevRev + 1)
   }, [effectiveHostId, target, worktreeId])
 
   const conversationKey = currentSession ? `${effectiveHostId}:${currentSession.sessionId}` : ''
@@ -305,46 +344,15 @@ export function PelagoIdeAgentPanel({
       </header>
 
       {currentSession && viewTab && target ? (
-        <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-background">
-          {gitEntries.length > 0 ? (
-            <div className="shrink-0 border-b border-sidebar-border bg-sidebar/60 px-2.5 py-2">
-              <PelagoIdeChangedFilesBar
-                gitChangedCount={gitEntries.length}
-                onReviewChanges={handleReviewChanges}
-              />
-            </div>
-          ) : null}
-          <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
-            <RecoverableRenderErrorBoundary
-              boundaryId="ide.agent"
-              surface="sidebar"
-              compact
-              resetKey={currentSession.sessionId}
-            >
-              <NativeChatViewTabContext value={viewTab}>
-                <NativeChatPaneLifetime isVisible conversationKey={conversationKey}>
-                  <NativeChatHostOutageOwner target={target}>
-                    <NativeChatComposerEditorOwner>
-                      <ActivityPortalContainer visible>
-                        <Suspense fallback={null}>
-                          <NativeChatView
-                            mode="structured"
-                            tabId={currentSession.tabId}
-                            sessionId={currentSession.sessionId}
-                            agent={currentSession.agent}
-                            isVisible
-                            isFocusedGroup={panelHasFocus}
-                            target={target}
-                          />
-                        </Suspense>
-                      </ActivityPortalContainer>
-                    </NativeChatComposerEditorOwner>
-                  </NativeChatHostOutageOwner>
-                </NativeChatPaneLifetime>
-              </NativeChatViewTabContext>
-            </RecoverableRenderErrorBoundary>
-          </div>
-        </div>
+        <PelagoIdeActiveAgentBody
+          session={currentSession}
+          viewTab={viewTab}
+          conversationKey={conversationKey}
+          target={target}
+          panelHasFocus={panelHasFocus}
+          gitChangedCount={gitEntries.length}
+          onReviewChanges={handleReviewChanges}
+        />
       ) : (
         <div className="flex min-h-0 flex-1 flex-col justify-between overflow-hidden">
           <div className="scrollbar-sleek flex min-h-0 flex-1 flex-col justify-end gap-4 overflow-y-auto px-4 py-5">
@@ -369,7 +377,7 @@ export function PelagoIdeAgentPanel({
                 <button
                   key={prompt}
                   type="button"
-                  disabled={!worktreeId || !target || starting}
+                  disabled={!worktreeId || !target || starting || waitingForFabricReadiness}
                   onClick={() => void startSessionWithPrompt(prompt)}
                   className="w-full cursor-pointer rounded-lg border border-sidebar-border/80 bg-background/60 px-3 py-2 text-left text-xs text-sidebar-foreground/85 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring disabled:opacity-50"
                 >
@@ -381,19 +389,24 @@ export function PelagoIdeAgentPanel({
 
           <PelagoIdeAgentComposer
             worktreeId={worktreeId}
-            canSend={target !== null}
+            canSend={target !== null && !waitingForFabricReadiness}
             draft={draft}
             starting={starting}
             launchError={launchError}
+            needsModelFabricSetup={needsModelFabricSetup}
             gitChangedCount={gitEntries.length}
             agentMode={agentMode}
             selectedAgent={effectiveAgent}
             availableAgents={availableAgents}
             onDraftChange={setDraft}
             onModeChange={setAgentMode}
-            onAgentChange={setSelectedAgent}
+            onAgentChange={(next) => {
+              setLaunchError(null)
+              setSelectedAgent(next)
+            }}
             onSubmit={() => void startSessionWithPrompt(draft)}
             onReviewChanges={handleReviewChanges}
+            onOpenModelFabricSettings={handleOpenModelFabricSettings}
           />
         </div>
       )}

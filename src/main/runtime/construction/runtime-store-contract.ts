@@ -168,6 +168,8 @@ export type RuntimeStore = {
     defaultTuiAgent?: GlobalSettings['defaultTuiAgent']
     newWorkspaceSetupOnly?: GlobalSettings['newWorkspaceSetupOnly']
     disabledTuiAgents?: GlobalSettings['disabledTuiAgents']
+    pelagoEnabledExternalAgents?: GlobalSettings['pelagoEnabledExternalAgents']
+    pelagoDefaultModelFabric?: GlobalSettings['pelagoDefaultModelFabric']
     agentCmdOverrides?: GlobalSettings['agentCmdOverrides']
     agentLaunchChoices?: GlobalSettings['agentLaunchChoices']
     agentDefaultArgs?: GlobalSettings['agentDefaultArgs']

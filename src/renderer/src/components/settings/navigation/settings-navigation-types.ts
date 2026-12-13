@@ -43,6 +43,7 @@ const SETTINGS_NAV_TARGETS = [
   'ssh',
   'experimental',
   'plugins',
+  'models',
   'agents',
   'mcp-servers',
   'orchestration',

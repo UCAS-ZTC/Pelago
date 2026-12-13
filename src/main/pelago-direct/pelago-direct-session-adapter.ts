@@ -7,6 +7,7 @@ import type {
   AgentSessionRecord
 } from '../../shared/agent-session/lifecycle/agent-session-record'
 import type { Bot } from '../../shared/bot-types'
+import type { ModelFabricSelectionRef } from '../../shared/model-fabric/model-fabric-identifiers'
 import type {
   PelagoModelBudget,
   PelagoRoutableTier
@@ -44,6 +45,7 @@ export type PelagoDirectAdapterDeps = {
   ) => Pick<AgentSessionJournalReads, 'contextFloor' | 'visitItems' | 'cursor'>
   readRecord: (sessionId: string) => AgentSessionRecord | null
   readBotForSession?: (sessionId: string, record: AgentSessionRecord | null) => Bot | null
+  readGlobalDefaultModelFabric?: () => ModelFabricSelectionRef | null
   resolveBotBudget?: (bot: Bot) => Promise<PelagoModelBudget | undefined>
   resolveBotAllowedTiers?: (bot: Bot) => Promise<readonly PelagoRoutableTier[]>
   readSessionActsForOwner?: (sessionId: string) => boolean
@@ -235,7 +237,9 @@ export class PelagoDirectSessionAdapter implements StructuredAgentRuntimeAdapter
 
   readOptions: NonNullable<StructuredAgentSessionAdapter['readOptions']> = async (input) => {
     const session = this.requireLive(input.sessionId, input.fence)
-    const { models } = await listPelagoDirectModelOptions()
+    const { models } = await listPelagoDirectModelOptions(
+      this.deps.readGlobalDefaultModelFabric?.()
+    )
     return { current: Object.fromEntries(session.selected), models }
   }
 
@@ -264,7 +268,10 @@ export class PelagoDirectSessionAdapter implements StructuredAgentRuntimeAdapter
 
   /** CLI-free independent text generation (e.g. automatic chat naming) over Model Fabric `completeIrText`. */
   generateText: NonNullable<StructuredAgentSessionAdapter['generateText']> = (input) =>
-    generateDirectShortText(input)
+    generateDirectShortText({
+      ...input,
+      globalDefaultModelFabric: this.deps.readGlobalDefaultModelFabric?.()
+    })
 
   holdsDispatch = (id: string): boolean => this.sessions.get(id)?.holdsDispatch ?? false
   heldSends = (id: string): ReadonlySet<string> | undefined => this.sessions.get(id)?.heldSends
@@ -287,8 +294,7 @@ export class PelagoDirectSessionAdapter implements StructuredAgentRuntimeAdapter
   hasOwnedAcquisition = (id: string): boolean => this.sessions.has(id) || this.acquiring.has(id)
 
   acknowledgeSessionRelease(id: string): void {
-    const session = this.sessions.get(id)
-    if (session?.closed) {
+    if (this.sessions.get(id)?.closed) {
       this.sessions.delete(id)
     }
   }
@@ -301,10 +307,7 @@ export class PelagoDirectSessionAdapter implements StructuredAgentRuntimeAdapter
   }
 
   private async closeAndRemove(id: string, requested: boolean, reason?: string): Promise<boolean> {
-    const inflight = this.acquiring.get(id)
-    if (inflight) {
-      inflight.abort('session-close')
-    }
+    this.acquiring.get(id)?.abort('session-close')
     const session = this.sessions.get(id)
     if (!session) {
       return false

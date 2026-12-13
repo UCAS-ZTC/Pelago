@@ -34,13 +34,13 @@ export function accountStatusCopy(
   if (state === 'unconfigured') {
     return t(
       'auto.components.settings.orcaAccount.unavailable',
-      'Orca sign-in is unavailable in this build.'
+      'Cloud sign-in is unavailable in this build.'
     )
   }
   if (state === 'local') {
     return t(
       'auto.components.settings.orcaAccount.signedOut',
-      'Sign in to extend Orca with cloud features, including Artifacts and Orca Relay.'
+      'Sign in to extend Pelago with optional cloud features, including Artifacts and Cloud Relay.'
     )
   }
   return t('auto.components.settings.orcaAccount.checking', 'Checking account status…')
@@ -81,7 +81,7 @@ export function PelagoCloudCompatNotice(): React.JSX.Element {
         <p>
           {t(
             'pelago.account.compatBody',
-            'Sign-in is completely optional. All local AI employees, model switching, org governance, and LAN / Tailscale mobile pairing work without an account. Signing in temporarily uses the upstream Orca / Stably AI auth service (login.onorca.dev) for cloud relay, connectors, and link sharing; post-v0.1.0 Pelago will choose between pure account-less mode or a dedicated Pelago account backend.'
+            'Sign-in is completely optional. All local AI employees, model switching, org governance, and LAN / Tailscale mobile pairing work without an account. Enabling optional cloud relay connects to an external compatibility auth service (login.onorca.dev) for public relay, connectors, and link sharing.'
           )}
         </p>
       </div>
@@ -188,7 +188,7 @@ export function OrcaAccountSettingsPane(): React.JSX.Element {
             <OrcaSignInButton size="sm" disabled={!canConnect}>
               {authStatus?.state === 'reconnect-required'
                 ? t('auto.components.settings.orcaAccount.signInAgain', 'Sign in again')
-                : t('auto.components.settings.orcaAccount.signIn', 'Sign in to Orca')}
+                : t('auto.components.settings.orcaAccount.signIn', 'Sign in to Pelago')}
             </OrcaSignInButton>
           )}
           {connected ? null : <OrcaSignInWaitNotice className="basis-full" />}
@@ -208,7 +208,7 @@ export function OrcaAccountSettingsPane(): React.JSX.Element {
             <p>
               {t(
                 'auto.components.settings.orcaAccount.managed',
-                'Your team manages some Orca settings.'
+                'Your team manages some Pelago settings.'
               )}
             </p>
             {showReporting && (
@@ -244,7 +244,7 @@ export function OrcaAccountSettingsPane(): React.JSX.Element {
                     <p>
                       {t(
                         'auto.components.settings.orcaAccount.reportingDisclosure',
-                        'The Devices view shows your Orca version, release channel, device name, platform, update status, required plugins Orca couldn’t install, and when the device last reported.'
+                        'The Devices view shows your Pelago version, release channel, device name, platform, update status, required plugins Pelago couldn’t install, and when the device last reported.'
                       )}
                     </p>
                   </div>
@@ -267,16 +267,16 @@ export function OrcaAccountSettingsPane(): React.JSX.Element {
                 title={t('auto.components.settings.orcaAccount.artifactsTitle', 'Artifact sharing')}
                 description={t(
                   'auto.components.settings.orcaAccount.artifactsDescription',
-                  'Publish HTML and Markdown files, then manage every shared link from Orca.'
+                  'Publish HTML and Markdown files, then manage every shared link from Pelago.'
                 )}
               />
               <AccountBenefit
                 icon={Smartphone}
                 className="md:pl-6"
-                title={t('auto.components.settings.orcaAccount.relayTitle', 'Orca Relay')}
+                title={t('auto.components.settings.orcaAccount.relayTitle', 'Cloud Relay')}
                 description={t(
                   'auto.components.settings.orcaAccount.relayDescription',
-                  'Connect Orca Mobile to this desktop across cellular or any Wi-Fi.'
+                  'Connect the mobile companion app to this desktop across cellular or any Wi-Fi.'
                 )}
               />
             </div>

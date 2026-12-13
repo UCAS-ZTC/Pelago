@@ -270,6 +270,7 @@ const TabBarNewTabMenuBody = React.memo(function TabBarNewTabMenuBody({
                     })
                     setNewTabMenuOpen(false)
                   }}
+                  onClose={() => setNewTabMenuOpen(false)}
                 />
               ) : null}
             </>

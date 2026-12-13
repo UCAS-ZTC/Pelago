@@ -1,5 +1,5 @@
 // Compact cross-provider Route Groups sub-block mounted inside PelagoModelFabricSection.
-import React, { useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { GitFork, Plus, Settings2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
@@ -7,10 +7,13 @@ import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { useTranslate } from '@/i18n/use-translate'
 import { runWithFinally } from '@/lib/run-with-finally'
-import type {
-  ModelFabricProvider,
-  ModelFabricRouteGroup
+import { isModelFabricRouteGroupRunnable } from '../../../../../../shared/model-fabric/model-fabric-readiness'
+import {
+  PELAGO_ROUTE_GROUP_PROVIDER_ID,
+  type ModelFabricProvider,
+  type ModelFabricRouteGroup
 } from '../../../../../../shared/model-fabric/model-fabric-schemas'
+import { PelagoDefaultModelPinButton } from './PelagoModelFabricDefaultStrip'
 import { upsertModelFabricRouteGroup } from './pelago-model-fabric-client'
 import { modelFabricRouteStrategyLabel } from './pelago-model-fabric-labels'
 import { PelagoModelFabricRouteGroupSheet } from './PelagoModelFabricRouteGroupSheet'
@@ -36,7 +39,17 @@ export function PelagoModelFabricRouteGroupsBlock({
     open: false,
     groupId: null
   })
-  const [togglingId, setTogglingId] = useState<string | null>(null)
+  const [togglingIds, setTogglingIds] = useState<ReadonlySet<string>>(() => new Set())
+  const mountedRef = useRef(true)
+  const targetKeyRef = useRef(targetKey)
+  useEffect(() => {
+    mountedRef.current = true
+    targetKeyRef.current = targetKey
+    return () => {
+      mountedRef.current = false
+    }
+  }, [targetKey])
+  const providersById = useMemo(() => new Map(providers.map((p) => [p.id, p])), [providers])
   const existingIds = useMemo(() => new Set(routeGroups.map((g) => g.id)), [routeGroups])
   const activeGroup = useMemo(
     () =>
@@ -48,8 +61,21 @@ export function PelagoModelFabricRouteGroupsBlock({
     return null
   }
 
+  const setGroupToggling = (id: string, active: boolean) => {
+    setTogglingIds((prev) => {
+      const next = new Set(prev)
+      if (active) {
+        next.add(id)
+      } else {
+        next.delete(id)
+      }
+      return next
+    })
+  }
+
   const handleToggle = (group: ModelFabricRouteGroup, enabled: boolean) => {
-    setTogglingId(group.id)
+    const opTarget = targetKey
+    setGroupToggling(group.id, true)
     void runWithFinally(
       async () => {
         try {
@@ -64,16 +90,24 @@ export function PelagoModelFabricRouteGroupsBlock({
             },
             target
           )
-          onChanged()
+          if (mountedRef.current && targetKeyRef.current === opTarget) {
+            onChanged()
+          }
         } catch (err: unknown) {
-          toast.error(
-            err instanceof Error
-              ? err.message
-              : t('pelago.modelFabric.groups.saveFailed', 'Could not save route group.')
-          )
+          if (mountedRef.current && targetKeyRef.current === opTarget) {
+            toast.error(
+              err instanceof Error
+                ? err.message
+                : t('pelago.modelFabric.groups.saveFailed', 'Could not save route group.')
+            )
+          }
         }
       },
-      () => setTogglingId(null)
+      () => {
+        if (mountedRef.current && targetKeyRef.current === opTarget) {
+          setGroupToggling(group.id, false)
+        }
+      }
     )
   }
 
@@ -141,10 +175,18 @@ export function PelagoModelFabricRouteGroupsBlock({
                 </div>
               </div>
               <div className="flex shrink-0 items-center gap-1.5">
+                {(!target || target.kind === 'local') &&
+                isModelFabricRouteGroupRunnable(group, providersById) ? (
+                  <PelagoDefaultModelPinButton
+                    selection={{ providerId: PELAGO_ROUTE_GROUP_PROVIDER_ID, modelId: group.id }}
+                    displayLabel={group.label}
+                    disabled={Boolean(offline)}
+                  />
+                ) : null}
                 <Switch
                   size="compact"
                   checked={group.enabled}
-                  disabled={Boolean(offline) || togglingId === group.id}
+                  disabled={Boolean(offline) || togglingIds.has(group.id)}
                   aria-label={t('pelago.modelFabric.toggleAria', 'Enable {{label}}', {
                     label: group.label
                   })}

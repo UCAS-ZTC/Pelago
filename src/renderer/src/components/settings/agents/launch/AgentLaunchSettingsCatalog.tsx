@@ -43,6 +43,10 @@ import {
   resolveTuiAgentLaunchEnv
 } from '../../../../../../shared/agent-launch/choices/tui-agent-launch-defaults'
 import { isTuiAgentEnabled } from '../../../../../../shared/agent-launch/catalog/tui-agent-selection'
+import {
+  isExternalAgentVisibleInPelago,
+  isExternalIdeAgent
+} from '../../../../../../shared/agent-launch/catalog/pelago-external-agent-policy'
 import { getAgentCatalog } from '@/lib/agent-catalog/agent-catalog'
 import {
   readChatProgram,
@@ -103,6 +107,7 @@ export function AgentLaunchSettingsCatalog({
     settings: GlobalSettings
     saveEnvironment: (agent: TuiAgent, value: Record<string, string>) => Promise<void>
     updateSettings: (updates: Partial<GlobalSettings>) => void | Promise<void>
+    toggleExternalAgent: (agent: TuiAgent, enabled: boolean) => Promise<void>
   }
 }): React.JSX.Element {
   const t = useTranslate()
@@ -213,6 +218,10 @@ export function AgentLaunchSettingsCatalog({
     autoSupported,
     save
   })
+  const isAgentEnabled = (agentId: TuiAgent): boolean =>
+    local
+      ? isExternalAgentVisibleInPelago(agentId, local.settings)
+      : isTuiAgentEnabled(agentId, settings.disabledTuiAgents)
   const cliRowProps = (
     agent: (typeof catalog)[number],
     isDetected: boolean
@@ -227,7 +236,7 @@ export function AgentLaunchSettingsCatalog({
     defaultArgs: typed ? '' : getTuiAgentDefaultArgs(agent.id),
     defaultEnv: typed ? {} : getTuiAgentDefaultEnv(agent.id),
     isDetected,
-    isEnabled: isTuiAgentEnabled(agent.id, settings.disabledTuiAgents),
+    isEnabled: isAgentEnabled(agent.id),
     cmdOverride: settings.agentCmdOverrides[agent.id],
     argsOverride:
       choicesSupported && settings.agentChoices
@@ -267,7 +276,13 @@ export function AgentLaunchSettingsCatalog({
             />
           )
         : undefined,
-    onSetEnabled: (enabled) => save({ type: 'availability', agent: agent.id, enabled }),
+    onSetEnabled: (enabled) => {
+      if (local && isExternalIdeAgent(agent.id)) {
+        void local.toggleExternalAgent(agent.id, enabled).catch(() => {})
+        return
+      }
+      save({ type: 'availability', agent: agent.id, enabled })
+    },
     onSaveOverride: async (value) => {
       const changed = value !== (settings.agentCmdOverrides[agent.id] ?? '')
       await mutate({ type: 'command', agent: agent.id, value })
@@ -322,7 +337,7 @@ export function AgentLaunchSettingsCatalog({
       chatRuntime:
         chatAgents.includes(agent.id) &&
         (managedChatAgents.has(agent.id) || chatUnavailableOnThisDesktop(agent.id)) &&
-        isTuiAgentEnabled(agent.id, settings.disabledTuiAgents) ? (
+        isAgentEnabled(agent.id) ? (
           <AgentChatRuntimeArea agent={agent.id} label={agent.label} />
         ) : undefined
     }
@@ -335,6 +350,7 @@ export function AgentLaunchSettingsCatalog({
             value={chosen}
             agents={installedAgents}
             disabledTuiAgents={settings.disabledTuiAgents}
+            pelagoEnabledExternalAgents={local?.settings.pelagoEnabledExternalAgents}
             catalog={catalog}
             onChange={(agent) => save({ type: 'default', agent })}
           />

@@ -201,6 +201,9 @@ export function useHostAgentMenuSettings(
       ...desktopSettings,
       defaultTuiAgent,
       disabledTuiAgents,
+      // Local desktop opt-in external IDE filter and default Model Fabric never override remote hosts.
+      pelagoEnabledExternalAgents: undefined,
+      pelagoDefaultModelFabric: null,
       agentLaunchChoices,
       agentDefaultArgs,
       agentPermissionDefault,

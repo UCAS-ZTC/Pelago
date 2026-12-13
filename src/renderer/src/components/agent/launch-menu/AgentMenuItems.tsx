@@ -105,7 +105,6 @@ export function ProjectedAgentMenuItems({
     !isRemoteHost &&
     !detectionFailed &&
     !needsServerUpdate &&
-    !(detectedIds && detectedIds.length > 0) &&
     rows.every((r) => r.kind === 'chat-unavailable' || (r.kind === 'chat' && Boolean(r.setup)))
   return (
     <>

@@ -10,9 +10,20 @@ import {
   readZtcSharedTopic,
   saveZtcSharedTopic
 } from '@/components/settings/bots/ztc-shared/ztc-shared-bot-client'
+import { readBotHomeFile } from '@/components/settings/bots/bot-home-files'
+import { readRuntimeFileContent } from '@/runtime/files/reads/runtime-file-read-client'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
+import { getRuntimeTargetHostId } from '@/runtime/rpc/targets/runtime-client-target'
+import { useAppStore } from '@/store'
+import { selectFolderWorkspaceOnHost } from '@/store/folder-workspaces/folder-workspace-record-index'
+import { sliceAtCodeUnitLimit } from '../../../../shared/text/surrogate-safe-text-slice'
+import { folderWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
 import { isLegacySnapshotRpcError } from './pelago-company-snapshot-patch'
 import type { PelagoOrgRpcTarget } from './pelago-org-client'
+
+const MAX_BOT_SOUL_EXPORT_CHARS = 50_000
+const MAX_SHARED_TOPIC_EXPORT_CHARS = 200_000
+const SNAPSHOT_READ_CONCURRENCY = 6
 
 type BotsListRpcResponse = { bots?: Bot[] }
 
@@ -25,7 +36,64 @@ export async function listLiveHostBotsForSnapshot(target: PelagoOrgRpcTarget): P
   }
 }
 
-/** Exports `_shared/memory/*.md` topics and portable zero-secret employee metadata (no keys/paths). */
+async function mapBounded<T, R>(
+  items: readonly T[],
+  limit: number,
+  mapper: (item: T) => Promise<R>
+): Promise<R[]> {
+  const results: R[] = Array.from({ length: items.length })
+  for (let start = 0; start < items.length; start += limit) {
+    const slice = items.slice(start, start + limit)
+    const batch = await Promise.all(slice.map(mapper))
+    for (let offset = 0; offset < batch.length; offset += 1) {
+      results[start + offset] = batch[offset]!
+    }
+  }
+  return results
+}
+
+async function readBotSoulForSnapshot(
+  bot: Bot,
+  target: PelagoOrgRpcTarget
+): Promise<string | undefined> {
+  if (!bot.folderWorkspaceId) {
+    return undefined
+  }
+  try {
+    let raw: string
+    if (target.kind === 'environment') {
+      const read = await readRuntimeFileContent({
+        target,
+        worktreeId: folderWorkspaceKey(bot.folderWorkspaceId),
+        filePath: 'SOUL.md',
+        relativePath: 'SOUL.md'
+      })
+      if (read.isBinary) {
+        return undefined
+      }
+      raw = read.content
+    } else {
+      const hostId = getRuntimeTargetHostId(target)
+      const folderPath = selectFolderWorkspaceOnHost(
+        useAppStore.getState(),
+        bot.folderWorkspaceId,
+        hostId
+      )?.folderPath
+      if (!folderPath) {
+        return undefined
+      }
+      raw = await readBotHomeFile(
+        { bot: { hostId, folderWorkspaceId: bot.folderWorkspaceId }, folderPath },
+        'SOUL.md'
+      )
+    }
+    return raw.trim().length > 0 ? sliceAtCodeUnitLimit(raw, MAX_BOT_SOUL_EXPORT_CHARS) : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/** Exports `_shared/memory/*.md` topics and portable zero-secret employee metadata + custom SOUL.md (no keys/paths). */
 export async function exportSnapshotTopicsAndBots(
   target: PelagoOrgRpcTarget,
   topicNames: readonly string[]
@@ -34,41 +102,51 @@ export async function exportSnapshotTopicsAndBots(
   bots: PelagoSnapshotBot[] | undefined
 }> {
   const [topicResults, liveBots] = await Promise.all([
-    Promise.all(
-      topicNames.slice(0, 50).map(async (name): Promise<PelagoSnapshotSharedTopic | null> => {
+    mapBounded(
+      topicNames.slice(0, 50),
+      SNAPSHOT_READ_CONCURRENCY,
+      async (name): Promise<PelagoSnapshotSharedTopic | null> => {
         try {
           const res = await readZtcSharedTopic(name, target)
           return typeof res.content === 'string'
-            ? { name, content: res.content.slice(0, 200_000) }
+            ? { name, content: sliceAtCodeUnitLimit(res.content, MAX_SHARED_TOPIC_EXPORT_CHARS) }
             : null
         } catch {
           return null
         }
-      })
+      }
     ),
     listLiveHostBotsForSnapshot(target)
   ])
 
   const sharedTopics = topicResults.filter((t): t is PelagoSnapshotSharedTopic => t !== null)
+  const cappedBots = liveBots.slice(0, 50)
+  const botSouls = await mapBounded(cappedBots, SNAPSHOT_READ_CONCURRENCY, (bot) =>
+    readBotSoulForSnapshot(bot, target)
+  )
   const nameById = new Map(liveBots.map((b) => [b.id, b.name]))
-  const bots: PelagoSnapshotBot[] = liveBots.slice(0, 50).map((bot) => ({
-    name: bot.name,
-    agent: bot.agent,
-    ...(bot.org?.role ? { role: bot.org.role } : {}),
-    ...(bot.org?.title ? { title: bot.org.title.slice(0, 48) } : {}),
-    ...(bot.org?.departmentId !== undefined ? { departmentId: bot.org.departmentId } : {}),
-    ...(bot.org?.managerBotId && nameById.has(bot.org.managerBotId)
-      ? { managerName: nameById.get(bot.org.managerBotId)! }
-      : {}),
-    ...(bot.inheritSharedSoul !== undefined ? { inheritSharedSoul: bot.inheritSharedSoul } : {}),
-    ...(bot.inheritSharedMemory !== undefined
-      ? { inheritSharedMemory: bot.inheritSharedMemory }
-      : {}),
-    ...(bot.inheritSharedSkills !== undefined
-      ? { inheritSharedSkills: bot.inheritSharedSkills }
-      : {}),
-    ...(bot.modelPolicy != null ? { modelPolicy: bot.modelPolicy } : {})
-  }))
+  const bots: PelagoSnapshotBot[] = cappedBots.map((bot, idx) => {
+    const soul = botSouls[idx]
+    return {
+      name: bot.name,
+      agent: bot.agent,
+      ...(bot.org?.role ? { role: bot.org.role } : {}),
+      ...(bot.org?.title ? { title: bot.org.title.slice(0, 48) } : {}),
+      ...(bot.org?.departmentId !== undefined ? { departmentId: bot.org.departmentId } : {}),
+      ...(bot.org?.managerBotId && nameById.has(bot.org.managerBotId)
+        ? { managerName: nameById.get(bot.org.managerBotId)! }
+        : {}),
+      ...(soul !== undefined ? { soul } : {}),
+      ...(bot.inheritSharedSoul !== undefined ? { inheritSharedSoul: bot.inheritSharedSoul } : {}),
+      ...(bot.inheritSharedMemory !== undefined
+        ? { inheritSharedMemory: bot.inheritSharedMemory }
+        : {}),
+      ...(bot.inheritSharedSkills !== undefined
+        ? { inheritSharedSkills: bot.inheritSharedSkills }
+        : {}),
+      ...(bot.modelPolicy != null ? { modelPolicy: bot.modelPolicy } : {})
+    }
+  })
 
   return {
     sharedTopics: sharedTopics.length > 0 ? sharedTopics : undefined,

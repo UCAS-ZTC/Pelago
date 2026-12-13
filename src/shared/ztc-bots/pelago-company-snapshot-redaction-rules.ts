@@ -11,7 +11,7 @@ export const REGEX_SECRET_RULES: readonly SecretRule[] = [
   {
     kind: 'api_key',
     pattern:
-      /\b(?:sk-(?:ant-|proj-)?[A-Za-z0-9_-]{16,}|sk_(?:live|test)_[A-Za-z0-9]{16,}|plg_a2a_[0-9a-f]{24,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|glpat-[A-Za-z0-9_-]{16,}|npm_[A-Za-z0-9]{20,}|hf_[A-Za-z0-9]{20,}|xox[baprs]-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z_-]{20,}|AKIA[0-9A-Z]{16}|cli_(?=[A-Za-z0-9]*\d)[A-Za-z0-9]{16,})\b/gi,
+      /\b(?:sk-(?:ant-|proj-)?[A-Za-z0-9_-]{16,}|sk_(?:live|test)_[A-Za-z0-9]{16,}|plg_a2a_[0-9a-f]{24,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|glpat-[A-Za-z0-9_-]{16,}|npm_[A-Za-z0-9]{20,}|hf_[A-Za-z0-9]{20,}|xox[baprs]-[A-Za-z0-9-]{10,}|xapp-\d-[A-Za-z0-9-]{16,}|AIza[0-9A-Za-z_-]{20,}|AKIA[0-9A-Z]{16}|cli_(?=[A-Za-z0-9]*\d)[A-Za-z0-9]{16,})\b/gi,
     redact: () => '[REDACTED_SECRET]'
   },
   {
@@ -23,13 +23,19 @@ export const REGEX_SECRET_RULES: readonly SecretRule[] = [
   },
   {
     kind: 'api_key',
-    pattern: /\b(x-api-key|x-webhook-secret)(\s*[:=]\s*["']?)[A-Za-z0-9._~+/=-]{8,}(["']?)/gi,
+    pattern:
+      /\b(?:x-api-key|x-webhook-secret|[A-Z0-9_]{2,40}_(?:API_KEY|SECRET|TOKEN))(\s*[:=]\s*["']?)(?!\[REDACTED_SECRET\])[A-Za-z0-9._~+/=-]{8,}(["']?)/gi,
     redact: (match) => `${match.slice(0, match.search(/[:=]/) + 1)} [REDACTED_SECRET]`
   },
   {
     kind: 'bearer_token',
-    pattern: /\bBearer\s+[A-Za-z0-9._~+/=-]{12,}/gi,
-    redact: () => 'Bearer [REDACTED_SECRET]'
+    pattern: /\b(?:Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{12,}/gi,
+    redact: (match) => `${match.slice(0, match.search(/\s/))} [REDACTED_SECRET]`
+  },
+  {
+    kind: 'bearer_token',
+    pattern: /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/g,
+    redact: () => '[REDACTED_SECRET]'
   },
   {
     kind: 'webhook_url',

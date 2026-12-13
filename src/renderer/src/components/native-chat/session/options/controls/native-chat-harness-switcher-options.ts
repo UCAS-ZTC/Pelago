@@ -63,7 +63,8 @@ export function isInlineHarnessOptionRow(descriptor: SessionOptionDescriptor): b
 export function buildHarnessSwitcherChatEntries(
   entries: AgentPickerEntry[],
   activeAgent: string,
-  selectedAgent: string
+  selectedAgent: string,
+  options?: { includeModelFabricTab?: boolean }
 ): AgentPickerEntry[] {
   const filtered = entries.filter(
     (entry) =>
@@ -71,21 +72,40 @@ export function buildHarnessSwitcherChatEntries(
       entry.agent === activeAgent ||
       entry.agent === selectedAgent
   )
-  if (isTuiAgent(activeAgent) && !filtered.some((entry) => entry.agent === activeAgent)) {
-    return [
-      {
-        agent: activeAgent,
-        label: structuredAgentLabel(activeAgent),
-        rows: [],
-        surfaces: ['chat'],
-        defaultSurface: 'chat',
-        terminal: {},
-        structured: {},
-        catalog: { origin: 'unknown' },
-        catalogRead: 'settled'
-      },
-      ...filtered
-    ]
+  const result = [...filtered]
+  if (isTuiAgent(activeAgent) && !result.some((entry) => entry.agent === activeAgent)) {
+    result.unshift({
+      agent: activeAgent,
+      label: structuredAgentLabel(activeAgent),
+      rows: [],
+      surfaces: ['chat'],
+      defaultSurface: 'chat',
+      terminal: {},
+      structured: {},
+      catalog: { origin: 'unknown' },
+      catalogRead: 'settled'
+    })
   }
-  return filtered
+  if (
+    options?.includeModelFabricTab !== false &&
+    !result.some((entry) => entry.agent === 'pelago-direct')
+  ) {
+    result.unshift({
+      agent: 'pelago-direct',
+      label: structuredAgentLabel('pelago-direct'),
+      rows: [],
+      surfaces: ['chat'],
+      defaultSurface: 'chat',
+      terminal: {},
+      structured: {},
+      catalog: { origin: 'unknown' },
+      catalogRead: 'settled'
+    })
+  }
+  const directIdx = result.findIndex((entry) => entry.agent === 'pelago-direct')
+  if (directIdx > 0) {
+    const [direct] = result.splice(directIdx, 1)
+    result.unshift(direct)
+  }
+  return result
 }

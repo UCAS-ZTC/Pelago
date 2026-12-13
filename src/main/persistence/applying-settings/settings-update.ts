@@ -5,6 +5,10 @@ import { normalizeNativeChatAppearanceSettings } from '../../../shared/native-ch
 import type { GlobalSettings } from '../../../shared/settings/global-settings-types'
 import { normalizeDisabledTuiAgents } from '../../../shared/agent-launch/catalog/tui-agent-selection'
 import {
+  normalizePelagoDefaultModelFabric,
+  normalizePelagoEnabledExternalAgents
+} from '../../../shared/agent-launch/catalog/pelago-external-agent-policy'
+import {
   normalizeAgentDefaultSurface,
   normalizeNativeChatProviderChoices
 } from '../../../shared/native-chat/settings/native-chat-providers'
@@ -121,6 +125,16 @@ export function updateSettings(
   }
   if ('disabledTuiAgents' in updates) {
     sanitizedUpdates.disabledTuiAgents = normalizeDisabledTuiAgents(updates.disabledTuiAgents)
+  }
+  if ('pelagoEnabledExternalAgents' in updates) {
+    sanitizedUpdates.pelagoEnabledExternalAgents = normalizePelagoEnabledExternalAgents(
+      updates.pelagoEnabledExternalAgents
+    )
+  }
+  if ('pelagoDefaultModelFabric' in updates) {
+    sanitizedUpdates.pelagoDefaultModelFabric = normalizePelagoDefaultModelFabric(
+      updates.pelagoDefaultModelFabric
+    )
   }
   if ('agentDefaultSurface' in updates) {
     sanitizedUpdates.agentDefaultSurface = normalizeAgentDefaultSurface(updates.agentDefaultSurface)

@@ -249,7 +249,7 @@
       "failoverRetryingNotice": "Quota limit hit on {{from}}; auto-switched to {{to}} ({{tier}}) and automatically retrying your message."
     },
     "about": {
-      "attribution": "Upstream base: Orca v{{baseVersion}} (MIT License) · UCAS-ZTC/Pelago"
+      "attribution": "MIT Open Source · UCAS-ZTC/Pelago"
     }
   },
   "auto": {
@@ -324,7 +324,7 @@
           "reportingDisclosure": "The Devices view shows your app version, release channel, device name, platform, update status, required plugins that couldn’t install, and when the device last reported.",
           "artifactsDescription": "Publish HTML and Markdown files, then manage every shared link from Pelago.",
           "relayTitle": "Cloud Relay",
-          "relayDescription": "Connect your mobile companion app (Orca Mobile compatible) to this desktop across cellular or any Wi-Fi.",
+          "relayDescription": "Connect the mobile companion app to this desktop across cellular or any Wi-Fi.",
           "title": "Cloud Account",
           "description": "Optional upstream compatibility relay (onorca.dev) for Cloud Relay, Connectors, and shared links.",
           "searchDescription": "Sign in or out of the optional upstream cloud account (onorca.dev) used by Artifacts and Cloud Relay."
@@ -334,11 +334,11 @@
           "3ba07f933b": "Connect issue trackers Pelago can use to browse tasks and start workspaces with linked context."
         },
         "MobilePane": {
-          "1592afcc7a": "No devices paired yet. Scan the QR code with the compatible Orca Mobile app.",
-          "310924ad2c": "Scan this code with the compatible Orca Mobile app. Each code creates a unique device token.",
+          "1592afcc7a": "No devices paired yet. Scan the QR code with the Pelago Mobile companion app.",
+          "310924ad2c": "Scan this code with the Pelago Mobile companion app. Each code creates a unique device token.",
           "5e2c7a1f84": "While you're using a terminal on your phone, Pelago shrinks it to fit your phone screen. When you close the app or switch away, this controls whether it stays at phone size (so interactive CLI tools don't reflow) or resizes back to your desktop. You can always use Restore or Restore all on the banner to resize manually.",
-          "legacyEncryption": "Uses older encryption. Update the compatible Orca Mobile app on this device.",
-          "dd3cd78d04": "Scan with companion app (Orca Mobile)",
+          "legacyEncryption": "Uses older encryption. Update the Pelago Mobile companion app on this device.",
+          "dd3cd78d04": "Scan with the Pelago Mobile companion app",
           "pairingQrError": "This pairing code couldn’t be rendered as a QR code. Copy it into the companion app instead.",
           "olderPairingMethod": "Uses an older pairing method. Update the companion app on this phone."
         },
@@ -420,7 +420,7 @@
           "needsOrca": "Needs runtime ≥ {{value0}}"
         },
         "PluginDetailPage": {
-          "needsOrcaTitle": "Needs Pelago (Orca base {{value0}} or later)",
+          "needsOrcaTitle": "Needs Pelago (plugin host {{value0}} or later)",
           "needsOrcaBody": "Current Pelago compatibility runtime is {{value0}}."
         },
         "PluginUpdateAllDialog": {
@@ -725,21 +725,21 @@
           "9883b58693": "Close Pelago Mobile"
         },
         "MobileHero": {
-          "5410d55d79": "Pelago Mobile (Orca Mobile compatible)",
-          "b4ccce5cb7": "Control Pelago from your phone using the compatible Orca Mobile app. Check on employees, review changes, and kick off tasks while away from your desk.",
-          "e75647ace0": "Scan this download QR with your phone’s camera. Already have the compatible Orca Mobile app? Continue to step 2 for the pairing QR.",
-          "266c18c105": "Open the compatible Orca Mobile app to pick up where you left off, or pair another device.",
-          "openAppAndScan": "Open the compatible Orca Mobile app, tap <strong>Pair Desktop</strong>, and scan the code.",
-          "pairingQrError": "This pairing code couldn’t be rendered as a QR code. Copy it into the compatible Orca Mobile app instead.",
+          "5410d55d79": "Pelago Mobile",
+          "b4ccce5cb7": "Control Pelago from your phone using the companion app. Check on employees, review changes, and kick off tasks while away from your desk.",
+          "e75647ace0": "Scan this download QR with your phone’s camera. Already have the companion app? Continue to step 2 for the pairing QR.",
+          "266c18c105": "Open the Pelago Mobile companion app to pick up where you left off, or pair another device.",
+          "openAppAndScan": "Open the Pelago Mobile companion app, tap <strong>Pair Desktop</strong>, and scan the code.",
+          "pairingQrError": "This pairing code couldn’t be rendered as a QR code. Copy it into the Pelago Mobile companion app instead.",
           "e59a252eca": "Regenerate code"
         },
         "WindowsFirewallNotice": {
-          "repair-success": "Windows Firewall now allows Pelago mobile pairing (Orca Mobile compatible) on private networks",
+          "repair-success": "Windows Firewall now allows Pelago mobile pairing on private networks",
           "public-description": "Change this trusted Wi-Fi network to Private before allowing mobile companion connections.",
           "missing-description": "Windows may block the pairing server. Add a rule for this Pelago app and TCP port {{port}} on Private networks.",
           "blocked-title": "Windows may be blocking Pelago mobile pairing",
           "blocked-description": "An existing inbound Block rule can override the pairing exception. Repair removes conflicting TCP rules for this Pelago app, then allows port {{port}} on Private networks.",
-          "relay-note": "Pairing still works over optional Orca Relay — allowing this only adds the faster local LAN connection."
+          "relay-note": "Pairing still works over optional Pelago Cloud Relay — allowing this only adds the faster local LAN connection."
         }
       },
       "crash": {
@@ -758,16 +758,16 @@
       },
       "skills": {
         "SkillShareReviewContent": {
-          "c15d90c10b": "An optional Orca Cloud compatibility account is required to publish shared skills."
+          "c15d90c10b": "An optional cloud account is required to publish shared skills (local skills work without an account)."
         },
         "SkillShareDialog": {
-          "unconfigured": "Connect an optional Orca Cloud compatibility account before sharing publicly.",
-          "reconnect": "Reconnect your optional Orca Cloud compatibility account before sharing."
+          "unconfigured": "Connect an optional cloud account before sharing publicly.",
+          "reconnect": "Reconnect your optional cloud account before sharing."
         },
         "install": {
-          "reconnectBeforeInstalling": "Reconnect your optional Orca Cloud compatibility account before installing cloud-hosted skills.",
-          "reconnectForVersionHistory": "Reconnect your optional Orca Cloud compatibility account to load cloud version history.",
-          "reconnectBeforeVersionChange": "Reconnect your optional Orca Cloud compatibility account before changing cloud skill versions."
+          "reconnectBeforeInstalling": "Reconnect your optional cloud account before installing cloud-hosted skills.",
+          "reconnectForVersionHistory": "Reconnect your optional cloud account to load cloud version history.",
+          "reconnectBeforeVersionChange": "Reconnect your optional cloud account before changing cloud skill versions."
         },
         "SkillInstallManagementDialog": {
           "44d118a8f7": "Installed by Pelago"
@@ -777,18 +777,18 @@
         "ArtifactsPage": {
           "reconnectHeading": "Reconnect optional cloud account",
           "shareSignInHeading": "Sign in to share artifacts online",
-          "reconnectCopy": "Reconnect your optional Orca Cloud compatibility account to view and manage public artifact links. Local files work without an account.",
-          "shareSignInCopy": "Pelago temporarily supports optional Orca Cloud accounts for hosting public artifact links. All core local features stay account-free.",
-          "signIn": "Sign in with Orca (optional)",
-          "unconfiguredCopy": "Optional Orca Cloud compatibility sign-in is not configured on this machine. Local workspace artifacts remain available without an account.",
-          "signInAgain": "Reconnect your optional Orca Cloud compatibility account to load online artifacts.",
+          "reconnectCopy": "Reconnect your optional cloud account to view and manage public artifact links. Local files work without an account.",
+          "shareSignInCopy": "Sign in to an optional cloud account to host public artifact links. All core local features stay account-free.",
+          "signIn": "Sign in (optional)",
+          "unconfiguredCopy": "Optional cloud sign-in is not configured on this machine. Local workspace artifacts remain available without an account.",
+          "signInAgain": "Reconnect your optional cloud account to load online artifacts.",
           "deleted_other": "{{count}} artifacts deleted"
         },
         "ArtifactPublishButton": {
-          "accountTitle": "Cloud compatibility account (Orca)"
+          "accountTitle": "Cloud account (optional)"
         },
         "artifact-publish-flow": {
-          "bba20daa6d": "Sign in with an optional Orca Cloud compatibility account and try again.",
+          "bba20daa6d": "Sign in with an optional cloud account and try again.",
           "e2ed5acd8c": "Pelago couldn’t read this file. Open it from a workspace and try again."
         }
       },
@@ -910,7 +910,7 @@
       "floating": {
         "terminal": {
           "FloatingTerminalPanel": {
-            "8cf80db43b": "Set up the Orca CLI and agent skill so agents can coordinate through Pelago."
+            "8cf80db43b": "Set up the Pelago CLI and agent skill so agents can coordinate through Pelago."
           }
         }
       },
@@ -962,7 +962,7 @@
     "settings": {
       "orcaAccount": {
         "server": {
-          "sectionDescription": "Optional Orca Cloud compatibility account that {{host}} uses for Slack, GitHub, Linear, and cloud webhooks."
+          "sectionDescription": "Optional cloud account that {{host}} uses for Slack, GitHub, Linear, and cloud webhooks."
         }
       },
       "terminal": {
@@ -1175,8 +1175,8 @@
       "mentionPlaceholder": "Message or instruct, @ to mention teammates or files, / for commands"
     },
     "cloudSignIn": {
-      "automationScheduledOnly": "Runs on schedule only: cloud events are paused while no optional Orca Cloud account is signed in",
-      "automationPaused": "Paused while no optional Orca Cloud account is signed in"
+      "automationScheduledOnly": "Runs on schedule only: cloud events are paused while no optional cloud account is signed in",
+      "automationPaused": "Paused while no optional cloud account is signed in"
     },
     "webhooks": {
       "secret": {
@@ -1266,7 +1266,7 @@
     "account": {
       "compatBadge": "Compat · Optional",
       "compatTitle": "Optional upstream compatibility relay (onorca.dev)",
-      "compatBody": "Sign-in is completely optional. All local AI employees, model switching, org governance, and LAN / Tailscale mobile pairing work without an account. Signing in temporarily uses the upstream Orca / Stably AI auth service (login.onorca.dev) for cloud relay, connectors, and link sharing; post-v0.1.0 Pelago will choose between pure account-less mode or a dedicated Pelago account backend.",
+      "compatBody": "Sign-in is completely optional. All local AI employees, model switching, org governance, and LAN / Tailscale mobile pairing work without an account. Enabling optional cloud relay connects to an external compatibility auth service (login.onorca.dev) for public relay, connectors, and link sharing.",
       "keywordUpstream": "upstream",
       "keywordCompat": "compat",
       "keywordOptional": "optional"
@@ -1356,7 +1356,8 @@
       "events": "Events",
       "integrations": "Integrations",
       "playbooks": "Playbooks",
-      "pipelines": "Pipelines"
+      "pipelines": "Pipelines",
+      "models": "Models & Keys"
     },
     "sidebar": {
       "aria": "Company workspace navigation",
@@ -1570,7 +1571,10 @@
       "modeAgent": "Agent",
       "modePlan": "Plan",
       "modeAsk": "Ask",
-      "sendPrompt": "Send to AI Agent"
+      "sendPrompt": "Send to AI Agent",
+      "chatPlaceholder": "Ask about this repo, @ to mention files or teammates, / for commands",
+      "directNeedsProvider": "No Model Fabric provider is configured yet. Add an API key or local Ollama model, or switch to another coding agent below.",
+      "configureModelFabric": "Configure Model Fabric"
     },
     "settings": {
       "shellLayoutTitle": "Workspace shell layout",
@@ -1595,7 +1599,29 @@
       "showAdvanced": "Advanced options ({{count}})",
       "hideAdvanced": "Hide advanced options",
       "cloudCompatTitle": "Cloud Compatibility",
-      "cloudCompatDesc": "Off by default for zero background cloud connections. Enable only if you need legacy cloud relay, connector, push gateway, or plugin marketplace sync. Applies immediately without restart."
+      "cloudCompatDesc": "Off by default for zero background cloud connections. Enable only if you need legacy cloud relay, connector, push gateway, or plugin marketplace sync. Applies immediately without restart.",
+      "externalAgents": {
+        "title": "External IDE / CLI Engines (Optional · Off by Default)",
+        "enabledBadge": "{{count}} enabled",
+        "noneBadge": "All off · Clean UI",
+        "desc": "Pelago uses its built-in Model Fabric (your own API keys & route groups) by default. Turn on specific external CLIs/IDEs below only if you want them to appear in chat model pickers and launch menus.",
+        "openModelsBtn": "Models & Keys",
+        "disableAllBtn": "Disable all"
+      },
+      "models": {
+        "title": "Models & Keys",
+        "description": "Manage your own API keys, local Magpie / Ollama gateways, cross-provider route groups, and default model.",
+        "tiersDesc": "Configure Economy / Balanced / Frontier tiers, budgets, and per-employee cost analytics.",
+        "openHubBtn": "Open Hub",
+        "externalEnginesTitle": "External IDE / CLI Engines",
+        "externalEnginesCount": "{{count}} optional external IDE/CLI engine(s) currently enabled in pickers.",
+        "externalEnginesNone": "All external IDEs are off by default. Turn on Claude Code, Codex, Cursor, etc. only if needed.",
+        "manageExternalBtn": "Manage",
+        "searchProviders": "API Keys & Custom Providers",
+        "searchProvidersDesc": "Add encrypted API keys for OpenAI, Anthropic, Gemini, DeepSeek, Ollama, OpenRouter, or local Magpie.",
+        "searchRouteGroups": "Model Route Groups & Failover",
+        "searchRouteGroupsDesc": "Combine multiple models and keys with Order, Rotate, Smart, Cheapest, or Pace routing."
+      }
     },
     "cmdJ": {
       "statusBarAlwaysTitle": "Status Bar: Always Show Model Quotas",
@@ -1771,7 +1797,7 @@
       "statusStripAria": "Mobile connection overview",
       "badgeE2ee": "End-to-end encrypted (E2EE v2)",
       "badgeDirect": "Account-free LAN / Tailscale direct",
-      "badgeCompat": "Compatible with Orca Mobile",
+      "badgeCompat": "Mobile Companion",
       "badgePairedCount": "{{count}} paired",
       "imCardTitle": "Control Pelago from Feishu / Telegram",
       "imCardDesc": "Connect official Feishu Long Connection or Telegram Bot polling with zero public IP — chat with employees, run 0-token commands, and approve governance or tool requests from your phone.",
@@ -2011,7 +2037,8 @@
     "direct": {
       "agentName": "Pelago Direct",
       "noCliHint": "No CLI installed? Add an API key, Ollama, or local Magpie gateway in Model Fabric to chat right away with Pelago Direct.",
-      "openModelFabric": "Connect API key / Ollama…"
+      "openModelFabric": "Connect API key / Ollama…",
+      "noReadyModel": "No enabled Model Fabric provider is ready for Pelago Direct. Open Shared Brain → Model Routing to add an API key or local Ollama model, or switch to another coding agent below."
     },
     "modelFabric": {
       "title": "Custom Providers & Local Magpie (Model Fabric)",
@@ -2089,7 +2116,9 @@
         "desc": "Connect a local Magpie gateway or add an encrypted BYOK endpoint.",
         "submitBtn": "Add provider",
         "createdToast": "Provider \"{{label}}\" added.",
-        "createFailed": "Could not add provider."
+        "createFailed": "Could not add provider.",
+        "createdAndSyncedToast": "Provider \"{{label}}\" added ({{keys}} key(s), {{models}} model(s) synced).",
+        "createdAndSyncedNoKeysToast": "Provider \"{{label}}\" added ({{models}} model(s) synced)."
       },
       "sheet": {
         "endpointTitle": "Endpoint & Failover",
@@ -2166,7 +2195,8 @@
         "searchAria": "Search custom models",
         "searchPlaceholder": "Filter custom models…",
         "noMatches": "No custom models match your filter.",
-        "remoteUnsupported": "This remote host needs Pelago v0.1.1 or newer for per-chat Model Fabric routing."
+        "remoteUnsupported": "This remote host needs Pelago v0.1.1 or newer for per-chat Model Fabric routing.",
+        "emptyCta": "Add API Key / Route Group…"
       },
       "keys": {
         "titleV2": "API Keys & Routing",
@@ -2194,7 +2224,21 @@
         "actionFailed": "Could not update API key.",
         "defaultPrimaryLabel": "Primary",
         "defaultNumberedLabel": "Key #{{index}}",
-        "rotateInputAria": "Replacement API key for {{label}}"
+        "rotateInputAria": "Replacement API key for {{label}}",
+        "batchCount": "{{count}} keys ready",
+        "singleModeBtn": "Single key",
+        "batchModeBtn": "Batch paste",
+        "batchPlaceholder": "Paste one or more API keys (one per line, all encrypted at rest)…",
+        "duplicatesSkipped": "{{count}} duplicate key line(s) will be skipped automatically.",
+        "batchLineError": "Line {{line}}: {{error}}",
+        "batchLimitError": "At most {{max}} keys per provider.",
+        "batchAdded": "{{count}} API keys encrypted and added.",
+        "batchHint": "Paste one API key per line (up to {{cap}} more).",
+        "addHint": "Add a key or paste multiple lines.",
+        "batchPrefixPlaceholder": "Optional label prefix (e.g. Pool A)",
+        "addBatchBtn": "Add {{count}} keys",
+        "showBtn": "Show",
+        "hideBtn": "Hide"
       },
       "models": {
         "title": "Models & Pricing",
@@ -2268,6 +2312,35 @@
         "moonshot": "Moonshot Kimi",
         "volcengine": "Volcengine Ark",
         "custom": "Custom Endpoint"
+      },
+      "switcher": {
+        "title": "My Models & Route Groups",
+        "manageBtn": "Manage",
+        "emptyTitle": "No API keys or route groups yet",
+        "emptyDesc": "Add your own API keys (OpenAI, Anthropic, Gemini, DeepSeek, Ollama, local Magpie) or build cross-provider route groups. Optional external IDEs can be enabled in Settings.",
+        "addKeyCta": "Add API Key / Route Group",
+        "externalIdesCta": "Enable External IDE Engines",
+        "searchPlaceholder": "Search models or route groups…",
+        "addKeyShort": "Add Key / Route Group",
+        "externalIdesShort": "External IDEs"
+      },
+      "default": {
+        "badge": "Default",
+        "label": "Global default model:",
+        "clearBtn": "Clear",
+        "cleared": "Global default model cleared.",
+        "setToast": "Set \"{{label}}\" as global default model.",
+        "unsetTitle": "Clear global default",
+        "setTitle": "Set as global default model",
+        "setBtn": "Set default",
+        "staleBadge": "Unavailable · auto-fallback active"
+      },
+      "probeShortBtn": "Test",
+      "probe": {
+        "okBadge": "{{ms}}ms",
+        "failBadge": "Unreachable",
+        "okToast": "{{label}} reachable ({{ms}}ms · {{count}} models).",
+        "failToast": "Connectivity test failed."
       }
     },
     "imBridge": {
@@ -2769,10 +2842,10 @@
   },
   "automations": {
     "botTarget": {
-      "resultsToThreadUnsupported": "The event’s thread (not yet supported by optional Orca Cloud relay)"
+      "resultsToThreadUnsupported": "The event’s thread (not yet supported by optional cloud relay)"
     },
-    "webhooksOffScheduled": "Runs on schedule only: cloud webhooks aren’t supported by the optional Orca Cloud relay yet (use Pelago Local Webhook instead)",
-    "webhooksOff": "Won’t run: cloud webhooks aren’t supported by the optional Orca Cloud relay yet (use Pelago Local Webhook instead)"
+    "webhooksOffScheduled": "Runs on schedule only: cloud webhooks aren’t supported by optional cloud relay yet (use Pelago Local Webhook instead)",
+    "webhooksOff": "Won’t run: cloud webhooks aren’t supported by optional cloud relay yet (use Pelago Local Webhook instead)"
   },
   "taskProviders": {
     "linear": {

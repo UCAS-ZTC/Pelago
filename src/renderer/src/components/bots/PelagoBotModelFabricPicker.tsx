@@ -25,56 +25,25 @@ import {
 import type { ZtcSharedRuntimeTarget } from '@/components/settings/bots/ztc-shared/ztc-shared-bot-client'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
-import { BOT_AGENTS, type BotAgent } from '../../../../shared/bot-types'
+import { useAppStore } from '@/store/index'
+import type { BotAgent } from '../../../../shared/bot-types'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
-import {
-  isHarnessCompatibleWithProtocol,
-  pickDefaultHarnessForProtocol
-} from '../../../../shared/model-fabric/model-fabric-harness-capabilities'
 import {
   PELAGO_ROUTE_GROUP_PROVIDER_ID,
   isRouteGroupSelection,
   type ModelFabricProtocol,
   type ModelFabricSelection
 } from '../../../../shared/model-fabric/model-fabric-schemas'
+import {
+  CUSTOM_PREFIX,
+  NATIVE_VALUE,
+  decodeBotModelFabricSelection,
+  encodeBotModelFabricSelection,
+  pickBestBotModelFabricAgent,
+  resolveBotModelFabricHarnessCandidates
+} from './pelago-bot-model-fabric-helpers'
 import { PelagoBotHarnessSelector } from './PelagoBotHarnessSelector'
 import { useModelFabricProviders } from './use-model-fabric-providers'
-
-const NATIVE_VALUE = '__native__'
-const CUSTOM_PREFIX = '__custom__:'
-const CORE_MANAGED_HARNESSES: readonly BotAgent[] = [
-  'claude',
-  'codex',
-  'antigravity',
-  'pelago-direct'
-]
-const REMOTE_MANAGED_HARNESSES: readonly BotAgent[] = ['claude', 'codex', 'antigravity']
-
-function encodeSelection(providerId: string, modelId: string): string {
-  return `m:${providerId}\u0000${modelId}`
-}
-
-function decodeSelection(
-  raw: string
-):
-  | { kind: 'native' }
-  | { kind: 'custom'; providerId: string }
-  | { kind: 'model'; providerId: string; modelId: string } {
-  if (raw === NATIVE_VALUE) {
-    return { kind: 'native' }
-  }
-  if (raw.startsWith(CUSTOM_PREFIX)) {
-    return { kind: 'custom', providerId: raw.slice(CUSTOM_PREFIX.length) }
-  }
-  if (raw.startsWith('m:')) {
-    const rest = raw.slice(2)
-    const sep = rest.indexOf('\u0000')
-    if (sep > 0) {
-      return { kind: 'model', providerId: rest.slice(0, sep), modelId: rest.slice(sep + 1) }
-    }
-  }
-  return { kind: 'native' }
-}
 
 function PickerBody({
   hostId,
@@ -96,7 +65,9 @@ function PickerBody({
   onChange: (next: { agent: BotAgent; modelFabric: ModelFabricSelection | null }) => void
 }): React.JSX.Element | null {
   const t = useTranslate()
+  const settings = useAppStore((s) => s.settings)
   const selectId = useId()
+  const isLocalHost = !target || target.kind === 'local'
   const { providers, routeGroups, loading, unsupported } = useModelFabricProviders({
     hostId,
     target
@@ -110,9 +81,15 @@ function PickerBody({
     () => routeGroups.filter((g) => g.enabled && g.targets.length > 0),
     [routeGroups]
   )
-  const installedSet = useMemo(
-    () => (installedAgents && installedAgents.length > 0 ? new Set(installedAgents) : undefined),
-    [installedAgents]
+  const { candidates: harnessCandidates, installedSet } = useMemo(
+    () =>
+      resolveBotModelFabricHarnessCandidates({
+        isLocalHost,
+        agent,
+        installedAgents,
+        settings
+      }),
+    [agent, installedAgents, isLocalHost, settings]
   )
   const isGroup = Boolean(value && isRouteGroupSelection(value))
   const activeGroup = useMemo(
@@ -135,7 +112,7 @@ function PickerBody({
       : undefined
   const knownSelected = isGroup ? matchedGroup !== undefined : matchedModel !== undefined
   const selectValue = value
-    ? encodeSelection(value.providerId, matchedModel?.id ?? value.modelId)
+    ? encodeBotModelFabricSelection(value.providerId, matchedModel?.id ?? value.modelId)
     : NATIVE_VALUE
 
   const resolveGroupProtocol = (groupId: string): ModelFabricProtocol => {
@@ -167,26 +144,20 @@ function PickerBody({
     (isGroup ? activeGroup && !activeGroup.enabled : activeProvider && !activeProvider.enabled)
   )
 
-  const pickBestAgent = (providerId: string, modelId?: string): BotAgent => {
-    const proto =
-      providerId === PELAGO_ROUTE_GROUP_PROVIDER_ID
-        ? resolveGroupProtocol(modelId ?? '')
-        : providers.find((p) => p.id === providerId)?.protocol
-    if (!proto) {
-      return agent
-    }
-    if (isHarnessCompatibleWithProtocol(agent, proto)) {
-      return agent
-    }
-    return (
-      pickDefaultHarnessForProtocol(proto, installedSet) ??
-      pickDefaultHarnessForProtocol(proto) ??
-      agent
-    )
-  }
+  const pickBestAgent = (providerId: string, modelId?: string): BotAgent =>
+    pickBestBotModelFabricAgent({
+      agent,
+      proto:
+        providerId === PELAGO_ROUTE_GROUP_PROVIDER_ID
+          ? resolveGroupProtocol(modelId ?? '')
+          : providers.find((p) => p.id === providerId)?.protocol,
+      isLocalHost,
+      installedSet,
+      settings
+    })
 
   const handlePrimaryChange = (raw: string) => {
-    const decoded = decodeSelection(raw)
+    const decoded = decodeBotModelFabricSelection(raw)
     if (decoded.kind === 'native') {
       setManualProviderId(null)
       onChange({ agent, modelFabric: null })
@@ -215,13 +186,6 @@ function PickerBody({
     })
     setManualProviderId(null)
   }
-
-  const coreHarnesses =
-    !target || target.kind === 'local' ? CORE_MANAGED_HARNESSES : REMOTE_MANAGED_HARNESSES
-  const harnessCandidates: readonly BotAgent[] =
-    installedAgents && installedAgents.length > 0
-      ? [...new Set<BotAgent>([...installedAgents, agent, ...coreHarnesses])]
-      : BOT_AGENTS
 
   return (
     <div
@@ -266,7 +230,7 @@ function PickerBody({
               {t('pelago.modelFabric.picker.nativeOption', 'Use native CLI model (default)')}
             </SelectItem>
             {value && !knownSelected ? (
-              <SelectItem value={encodeSelection(value.providerId, value.modelId)}>
+              <SelectItem value={encodeBotModelFabricSelection(value.providerId, value.modelId)}>
                 {isGroup
                   ? `${t('pelago.modelFabric.groups.badgePrefix', 'Group')} / ${activeGroup?.label ?? value.modelId}`
                   : `${activeProvider?.label ?? value.providerId} / ${value.modelId}`}
@@ -284,7 +248,10 @@ function PickerBody({
                   {enabledGroups.map((group) => (
                     <SelectItem
                       key={group.id}
-                      value={encodeSelection(PELAGO_ROUTE_GROUP_PROVIDER_ID, group.id)}
+                      value={encodeBotModelFabricSelection(
+                        PELAGO_ROUTE_GROUP_PROVIDER_ID,
+                        group.id
+                      )}
                     >
                       {`${group.label} · ${modelFabricRouteStrategyLabel(t, group.strategy)}`}
                     </SelectItem>
@@ -308,12 +275,18 @@ function PickerBody({
                       </span>
                     </SelectLabel>
                     {groups.map((m) => (
-                      <SelectItem key={m.id} value={encodeSelection(provider.id, m.id)}>
+                      <SelectItem
+                        key={m.id}
+                        value={encodeBotModelFabricSelection(provider.id, m.id)}
+                      >
                         {`${m.id} · ${t('pelago.modelFabric.models.routeGroupBadge', 'Route group')}`}
                       </SelectItem>
                     ))}
                     {normals.map((m) => (
-                      <SelectItem key={m.id} value={encodeSelection(provider.id, m.id)}>
+                      <SelectItem
+                        key={m.id}
+                        value={encodeBotModelFabricSelection(provider.id, m.id)}
+                      >
                         {m.displayName ? `${m.displayName} (${m.id})` : m.id}
                       </SelectItem>
                     ))}

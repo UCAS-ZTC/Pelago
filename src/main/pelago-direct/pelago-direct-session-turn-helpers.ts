@@ -6,6 +6,7 @@ import type { AgentJournalMessageItem } from '../../shared/agent-session/journal
 import type { AgentSessionRecord } from '../../shared/agent-session/lifecycle/agent-session-record'
 import type { AgentSessionProviderHandleLink } from '../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
 import type { Bot } from '../../shared/bot-types'
+import type { ModelFabricSelectionRef } from '../../shared/model-fabric/model-fabric-identifiers'
 import { isFailClosedLocked } from '../../shared/ztc-bots/pelago-model-policy-resolution'
 import type {
   PelagoModelBudget,
@@ -13,8 +14,71 @@ import type {
 } from '../../shared/ztc-bots/pelago-model-registry-schema'
 import { evaluateLayeredBotBudgetStatus } from '../bots/pelago-model-routing/pelago-layered-budget'
 import { getHostModelFabricService } from '../model-fabric/model-fabric-runtime-service'
-import type { AgentSessionDispatchOutcome } from '../native-chat/agent-session-wire/providers/structured-agent-session-adapter'
-import { resolvePelagoDirectSelection } from './pelago-direct-model-catalog'
+import type {
+  AgentSessionDispatchOutcome,
+  StructuredAgentSessionLifecycleEvent
+} from '../native-chat/agent-session-wire/providers/structured-agent-session-adapter'
+import {
+  formatPelagoDirectModelOptionId,
+  listPelagoDirectModelOptions,
+  resolvePelagoDirectSelection
+} from './pelago-direct-model-catalog'
+
+export function buildDirectEndedLifecycleEvent(args: {
+  sessionId: string
+  fence: number
+  generation: string
+  requested: boolean
+  reason: string
+}): StructuredAgentSessionLifecycleEvent {
+  return {
+    type: 'ended',
+    sessionId: args.sessionId,
+    reason: args.reason,
+    cause: args.requested ? 'requested-close' : 'unexpected-exit',
+    processExit: { root: 'exited', workload: 'exited' },
+    fence: args.fence,
+    acquisitionGeneration: args.generation,
+    observedAt: Date.now()
+  }
+}
+
+export async function raceWithUnrefTimeout(
+  promise: Promise<void>,
+  timeoutMs: number
+): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    await Promise.race([
+      promise,
+      new Promise<void>((resolve) => {
+        timer = setTimeout(resolve, Math.max(0, timeoutMs))
+        timer.unref()
+      })
+    ])
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+export async function loadPelagoDirectOpenCatalog(input: {
+  explicitUserModelOption?: string
+  recordModelFabric?: AgentSessionRecord['modelFabric']
+  botModelFabric?: Bot['modelFabric']
+  savedModelOption?: string
+  globalDefaultModelFabric?: ModelFabricSelectionRef | null
+}) {
+  const { models, defaultModelId } = await listPelagoDirectModelOptions(
+    input.globalDefaultModelFabric
+  )
+  const resolved = await resolvePelagoDirectSelection(input)
+  const nextModel = resolved
+    ? formatPelagoDirectModelOptionId(resolved.selection.providerId, resolved.selection.modelId)
+    : defaultModelId && !input.savedModelOption
+      ? defaultModelId
+      : null
+  return { models, defaultModelId, nextModel }
+}
 
 export function buildDirectProviderHandleLink(
   sessionId: string,
@@ -45,7 +109,7 @@ export function buildDirectProviderHandleLink(
 }
 
 export function rejectDirectDispatch(
-  kind: 'providerExited' | 'attachmentUnreadable' | 'writeFailed'
+  kind: 'providerExited' | 'attachmentUnreadable' | 'writeFailed' | 'queueFull' | 'modelNotSelected'
 ): AgentSessionDispatchOutcome {
   return {
     state: 'rejected',
@@ -110,11 +174,14 @@ export function buildDirectBudgetCheck(
 export async function generateDirectShortText(input: {
   prompt: string
   shouldExecute?: () => boolean
+  globalDefaultModelFabric?: ModelFabricSelectionRef | null
 }): Promise<string | null> {
   if (input.shouldExecute && !input.shouldExecute()) {
     return null
   }
-  const resolved = await resolvePelagoDirectSelection({})
+  const resolved = await resolvePelagoDirectSelection({
+    globalDefaultModelFabric: input.globalDefaultModelFabric
+  })
   if (!resolved) {
     return null
   }

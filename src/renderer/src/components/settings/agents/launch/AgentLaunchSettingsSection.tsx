@@ -3,6 +3,10 @@ import { useChatSettingsOwnPermissions } from '@/runtime/native-chat/host-capabi
 import { toast } from 'sonner'
 import { getAgentLabel } from '@/lib/agent-catalog/agent-catalog'
 import type { TuiAgent } from '../../../../../../shared/agent-launch/catalog/tui-agent'
+import {
+  buildDisableAllExternalAgentsUpdate,
+  buildPelagoExternalAgentToggleUpdate
+} from '../../../../../../shared/agent-launch/catalog/pelago-external-agent-policy'
 import { wholeAgentEnvironmentUpdates } from '../../../../../../shared/agent-launch/choices/agent-launch-permission-updates'
 import { useRef } from 'react'
 import { useAppStore } from '@/store/index'
@@ -16,6 +20,7 @@ import {
   AgentLaunchSettingsCatalog,
   type AgentPermissionsRenderer
 } from './AgentLaunchSettingsCatalog'
+import { PelagoExternalAgentsBanner } from './PelagoExternalAgentsBanner'
 import { AgentLaunchSettingsLoading } from './AgentLaunchSettingsLoading'
 import { HostAgentLaunchSettings } from './HostAgentLaunchSettings'
 import { SettingsHostScopeUnavailableNotice } from '../../host-scope/SettingsHostScopePicker'
@@ -172,18 +177,33 @@ function LocalAgentLaunchSettings({
     apply(agent, (current, platform) =>
       wholeAgentEnvironmentUpdates(current, agent, requested, platform)
     )
+  const toggleExternalAgent = (agent: TuiAgent, enabled: boolean): Promise<void> =>
+    apply(agent, (latest) => buildPelagoExternalAgentToggleUpdate(latest, agent, enabled))
+  const disableAllExternalAgents = (): Promise<void> =>
+    apply(undefined, (latest) => buildDisableAllExternalAgentsUpdate(latest))
 
   return (
-    <AgentLaunchSettingsCatalog
-      settings={projectAgentLaunchSettings(settings, window.api.platform.get().platform)}
-      mutate={mutate}
-      detectionTarget={LOCAL_DETECTION_TARGET}
-      hostName={null}
-      renderPermissions={renderPermissions}
-      nativeChatPermissionsSupported
-      chatOwnSupported={chatOwnSupported}
-      local={{ settings, updateSettings, saveEnvironment }}
-    />
+    <>
+      <PelagoExternalAgentsBanner
+        settings={settings}
+        onDisableAll={() => void disableAllExternalAgents().catch(() => {})}
+      />
+      <AgentLaunchSettingsCatalog
+        settings={projectAgentLaunchSettings(settings, window.api.platform.get().platform)}
+        mutate={mutate}
+        detectionTarget={LOCAL_DETECTION_TARGET}
+        hostName={null}
+        renderPermissions={renderPermissions}
+        nativeChatPermissionsSupported
+        chatOwnSupported={chatOwnSupported}
+        local={{
+          settings,
+          updateSettings,
+          saveEnvironment,
+          toggleExternalAgent
+        }}
+      />
+    </>
   )
 }
 

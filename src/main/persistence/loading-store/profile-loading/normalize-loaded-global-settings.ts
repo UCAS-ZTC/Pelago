@@ -25,6 +25,10 @@ import {
 } from '../../applying-settings/terminal-settings-migrations'
 import { readLegacySidekickFlag } from '../../applying-settings/onboarding-normalization'
 import { normalizeDefaultTuiAgent } from '../../../../shared/agent-launch/catalog/tui-agent-selection'
+import {
+  normalizePelagoDefaultModelFabric,
+  normalizePelagoEnabledExternalAgents
+} from '../../../../shared/agent-launch/catalog/pelago-external-agent-policy'
 import { normalizeMachineName } from '../../../../shared/remote-runtime/host-metadata/machine-name'
 import { normalizeWorkspaceCleanupRules } from '../../../../shared/workspace-cleanup/workspace-cleanup-policy'
 import { replaceRetiredSpeechModelId } from '../../../speech/model-catalog'
@@ -192,6 +196,12 @@ export function normalizeLoadedGlobalSettings(
       parsed.settings?.terminalShortcutPolicy
     ),
     disabledTuiAgents: migratedDisabledTuiAgents,
+    pelagoEnabledExternalAgents: normalizePelagoEnabledExternalAgents(
+      parsed.settings?.pelagoEnabledExternalAgents
+    ),
+    pelagoDefaultModelFabric: normalizePelagoDefaultModelFabric(
+      parsed.settings?.pelagoDefaultModelFabric
+    ),
     ...migratedAgentYoloDefaults,
     ...migratedAgentPermission,
     claudeAgentTeamsDefaultDisabledMigrated: true,

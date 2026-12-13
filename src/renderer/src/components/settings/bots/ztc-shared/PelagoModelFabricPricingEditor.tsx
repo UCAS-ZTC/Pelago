@@ -4,7 +4,28 @@ import { ArrowRightLeft } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useTranslate } from '@/i18n/use-translate'
-import { cnyPer1MToUsd } from '../../../../../../shared/model-fabric/model-fabric-schemas'
+import {
+  cnyPer1MToUsd,
+  type ModelFabricModelEntry
+} from '../../../../../../shared/model-fabric/model-fabric-schemas'
+
+const MAX_USD_PER_1M = 10_000
+
+export function roundDisplayPrice(value: number): string {
+  return String(Math.round(value * 10_000) / 10_000)
+}
+
+export function convertPriceFieldCurrency(
+  raw: string,
+  nextCny: boolean,
+  numericFx: number
+): string {
+  const parsed = parseNonNegPriceInput(raw)
+  if (typeof parsed !== 'number') {
+    return raw
+  }
+  return roundDisplayPrice(nextCny ? parsed * numericFx : parsed / numericFx)
+}
 
 export function parseNonNegPriceInput(raw: string): number | 'empty' | 'invalid' {
   const trimmed = raw.trim()
@@ -13,6 +34,44 @@ export function parseNonNegPriceInput(raw: string): number | 'empty' | 'invalid'
   }
   const n = Number(trimmed)
   return Number.isFinite(n) && n >= 0 ? n : 'invalid'
+}
+
+export function resolveModelPricingDraft(args: {
+  inDraft: string
+  outDraft: string
+  cacheDraft: string
+  cnyMode: boolean
+  numericFx: number
+  invalidMsg: string
+}):
+  | { kind: 'error'; message: string }
+  | { kind: 'clear' }
+  | { kind: 'set'; pricing: NonNullable<ModelFabricModelEntry['pricing']> } {
+  const rawIn = parseNonNegPriceInput(args.inDraft)
+  const rawOut = parseNonNegPriceInput(args.outDraft)
+  const rawCache = parseNonNegPriceInput(args.cacheDraft)
+  if (rawIn === 'invalid' || rawOut === 'invalid' || rawCache === 'invalid') {
+    return { kind: 'error', message: args.invalidMsg }
+  }
+  if (rawIn === 'empty' && rawOut === 'empty' && rawCache === 'empty') {
+    return { kind: 'clear' }
+  }
+  const maxRaw = args.cnyMode ? MAX_USD_PER_1M * args.numericFx : MAX_USD_PER_1M
+  const rawInVal = rawIn === 'empty' ? 0 : rawIn
+  const rawOutVal = rawOut === 'empty' ? 0 : rawOut
+  if (rawInVal > maxRaw || rawOutVal > maxRaw || (rawCache !== 'empty' && rawCache > maxRaw)) {
+    return { kind: 'error', message: args.invalidMsg }
+  }
+  const toUsd = (val: number) => (args.cnyMode ? cnyPer1MToUsd(val, args.numericFx) : val)
+  const cacheUsd = rawCache === 'empty' ? undefined : toUsd(rawCache)
+  return {
+    kind: 'set',
+    pricing: {
+      inputPer1MUsd: toUsd(rawInVal),
+      outputPer1MUsd: toUsd(rawOutVal),
+      ...(cacheUsd !== undefined ? { cacheReadPer1MUsd: cacheUsd } : {})
+    }
+  }
 }
 
 export function PelagoModelFabricPricingEditor({

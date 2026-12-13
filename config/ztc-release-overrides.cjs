@@ -40,20 +40,22 @@ function applyZtcElectronBuilderOverrides(config) {
   // so subsequent ZTC fork releases can auto-update cleanly via electron-updater.
   delete existingSigntoolOptions.publisherName
 
-  // Keep appId, win.executableName ('Orca'), and omit extraMetadata.productName in v0.0.6 so
+  const pelagoDescription = 'Pelago — AI Company OS & Focused Coding Workspace'
+  const pelagoAuthor = 'Pelago Contributors'
+
+  // Keep appId, win.executableName ('Orca'), and omit extraMetadata.productName so
   // existing installs upgrade in place without drifting %APPDATA%\Orca or breaking moved-dir updates.
   return {
     ...config,
     compression: 'maximum',
+    copyright: 'Copyright © 2026 Pelago Contributors',
     ...(applyWinProductName ? { productName: 'Pelago' } : {}),
-    ...(ztcBuildVersion
-      ? {
-          extraMetadata: {
-            ...config.extraMetadata,
-            version: ztcBuildVersion
-          }
-        }
-      : {}),
+    extraMetadata: {
+      ...config.extraMetadata,
+      description: pelagoDescription,
+      author: pelagoAuthor,
+      ...(ztcBuildVersion ? { version: ztcBuildVersion } : {})
+    },
     win: {
       ...config.win,
       signtoolOptions: existingSigntoolOptions,

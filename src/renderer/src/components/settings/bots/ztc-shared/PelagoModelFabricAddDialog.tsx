@@ -1,5 +1,5 @@
 // One-click Add Provider dialog featuring Local Magpie auto-detect & 13 curated presets.
-import React, { useCallback, useEffect, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -18,7 +18,11 @@ import {
   resolvePresetProtocolDefaults
 } from '../../../../../../shared/model-fabric/model-fabric-presets'
 import {
-  validateRawApiKey,
+  parseBatchApiKeys,
+  scrubSubmittedSecrets
+} from '../../../../../../shared/model-fabric/model-fabric-batch-keys'
+import {
+  MODEL_FABRIC_MAX_KEYS_PER_PROVIDER,
   type ModelFabricAuthMode,
   type ModelFabricModelEntry,
   type ModelFabricPresetId,
@@ -27,14 +31,16 @@ import {
 } from '../../../../../../shared/model-fabric/model-fabric-schemas'
 import { normalizeProviderBaseUrl } from '../../../../../../shared/model-fabric/model-fabric-url-normalization'
 import {
-  addModelFabricKey,
   detectLocalMagpieProvider,
-  upsertModelFabricProvider,
   type LocalMagpieDetectionResult
 } from './pelago-model-fabric-client'
 import {
+  formatBatchKeyValidationError,
+  formatProviderCreatedToast,
+  saveNewModelFabricProvider
+} from './pelago-model-fabric-add-submit'
+import {
   buildUniqueProviderId,
-  localizeKeyValidationError,
   modelFabricPresetLabel,
   parseModelFabricProtocol
 } from './pelago-model-fabric-labels'
@@ -73,6 +79,7 @@ function AddProviderFormBody({
   const [baseUrl, setBaseUrl] = useState(initPreset.defaultBaseUrl)
   const [authMode, setAuthMode] = useState<ModelFabricAuthMode>(initPreset.defaultAuthMode)
   const [apiKey, setApiKey] = useState('')
+  const [multiKeyMode, setMultiKeyMode] = useState(false)
   const [magpiePort, setMagpiePort] = useState('3425')
   const [detecting, setDetecting] = useState(false)
   const [magpieResult, setMagpieResult] = useState<LocalMagpieDetectionResult | null>(null)
@@ -84,6 +91,7 @@ function AddProviderFormBody({
   const probeSeqRef = useRef(0)
   const mountedRef = useRef(true)
   const createdIdRef = useRef<string | null>(null)
+  const savedKeysCountRef = useRef(0)
 
   useEffect(() => {
     mountedRef.current = true
@@ -95,8 +103,16 @@ function AddProviderFormBody({
 
   const preset = getModelFabricPreset(presetId)
   const norm = baseUrl.trim() ? normalizeProviderBaseUrl(baseUrl, protocol) : null
-  const rawKeyErr = apiKey.length > 0 ? validateRawApiKey(apiKey) : null
-  const keyErr = rawKeyErr ? localizeKeyValidationError(t, rawKeyErr) : null
+  const remainingKeyCap = Math.max(
+    0,
+    MODEL_FABRIC_MAX_KEYS_PER_PROVIDER - savedKeysCountRef.current
+  )
+  const parsedBatch = useMemo(
+    () => parseBatchApiKeys(apiKey, remainingKeyCap),
+    [apiKey, remainingKeyCap]
+  )
+  const keyErr = formatBatchKeyValidationError(parsedBatch, multiKeyMode, t)
+  const hasKeyValidationError = Boolean(parsedBatch.invalidLine || parsedBatch.overLimit)
 
   const runMagpieProbe = useCallback(
     async (portText: string, tokenText: string) => {
@@ -138,10 +154,12 @@ function AddProviderFormBody({
               latencyMs: 0,
               models: [],
               routeGroupCount: 0,
-              error:
+              error: scrubSubmittedSecrets(
                 err instanceof Error
                   ? err.message
-                  : t('pelago.modelFabric.magpie.detectFailed', 'Detection failed.')
+                  : t('pelago.modelFabric.magpie.detectFailed', 'Detection failed.'),
+                tokenText ? [tokenText] : []
+              )
             })
           }
         },
@@ -166,6 +184,7 @@ function AddProviderFormBody({
     probeSeqRef.current += 1
     presetIdRef.current = next.id
     createdIdRef.current = null
+    savedKeysCountRef.current = 0
     setDetecting(false)
     setPresetId(next.id)
     setLabel(modelFabricPresetLabel(t, next))
@@ -174,6 +193,7 @@ function AddProviderFormBody({
     setAuthMode(next.defaultAuthMode)
     // Clear unsaved API key when switching presets so cloud secrets are never sent to loopback probes.
     setApiKey('')
+    setMultiKeyMode(false)
     setMagpieResult(null)
     urlTouchedRef.current = false
     authTouchedRef.current = false
@@ -197,15 +217,19 @@ function AddProviderFormBody({
 
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault()
-    if (!norm?.ok || rawKeyErr || !label.trim()) {
+    if (!norm?.ok || hasKeyValidationError || !label.trim()) {
       return
     }
     const seededModels: ModelFabricModelEntry[] =
       presetId === 'magpie-local' && magpieResult?.detected && magpieResult.models.length > 0
         ? magpieResult.models
         : preset.suggestedModels.map((id) => ({ id, discovered: false }))
+    const keysToSave = parsedBatch.keys
     const effectiveAuth: ModelFabricAuthMode =
-      presetId === 'magpie-local' && apiKey.trim() && !authTouchedRef.current ? 'bearer' : authMode
+      presetId === 'magpie-local' && keysToSave.length > 0 && !authTouchedRef.current
+        ? 'bearer'
+        : authMode
+    const isRetry = createdIdRef.current !== null
     const id =
       createdIdRef.current ??
       buildUniqueProviderId(labelTouchedRef.current ? label.trim() : preset.id, existingIds)
@@ -213,64 +237,46 @@ function AddProviderFormBody({
     onSavingChange(true)
     void runWithFinally(
       async () => {
-        try {
-          const created = await upsertModelFabricProvider(
-            {
-              id,
-              label: label.trim(),
-              presetId,
-              protocol,
-              baseUrl: norm.normalized,
-              authHeaderMode: effectiveAuth,
-              enabled: true,
-              models: seededModels
-            },
-            target
-          )
-          createdIdRef.current = created.provider.id
-          let finalProvider = created.provider
-          if (apiKey.trim()) {
-            try {
-              const withKey = await addModelFabricKey(
-                {
-                  providerId: created.provider.id,
-                  label: t('pelago.modelFabric.keys.defaultPrimaryLabel', 'Primary'),
-                  secret: apiKey.trim()
-                },
-                target
-              )
-              finalProvider = withKey.provider
-            } catch (keyError: unknown) {
-              // Surface the partially created keyless provider immediately and keep its ID for retry.
-              onPartialSave(created.provider)
-              toast.error(
-                keyError instanceof Error
-                  ? keyError.message
-                  : t('pelago.modelFabric.add.createFailed', 'Could not add provider.')
-              )
-              return
-            }
-          }
-          setApiKey('')
-          onCreated(finalProvider)
-          toast.success(
-            t('pelago.modelFabric.add.createdToast', 'Provider "{{label}}" added.', {
-              label: finalProvider.label
-            })
-          )
-        } catch (err: unknown) {
-          toast.error(
-            err instanceof Error
-              ? err.message
-              : t('pelago.modelFabric.add.createFailed', 'Could not add provider.')
-          )
+        const result = await saveNewModelFabricProvider({
+          id,
+          isRetry,
+          label: label.trim(),
+          presetId,
+          protocol,
+          baseUrl: norm.normalized,
+          authHeaderMode: effectiveAuth,
+          seededModels,
+          keysToSave,
+          target,
+          t
+        })
+        if (!mountedRef.current) {
+          return
         }
+        if (!result.ok) {
+          if (result.partialProvider) {
+            createdIdRef.current = result.partialProvider.id
+            savedKeysCountRef.current = result.partialProvider.keys.length
+            onPartialSave(result.partialProvider)
+          }
+          if (result.remainingKeys) {
+            setApiKey(result.remainingKeys.join('\n'))
+          }
+          toast.error(result.errorMessage)
+          return
+        }
+        createdIdRef.current = result.provider.id
+        savedKeysCountRef.current = result.provider.keys.length
+        setApiKey('')
+        setMultiKeyMode(false)
+        onCreated(result.provider)
+        toast.success(formatProviderCreatedToast(result.provider, result.syncedCount, t))
       },
       () => {
         if (mountedRef.current) {
           setSaving(false)
+          onSavingChange(false)
         }
-        onSavingChange(false)
       }
     )
   }
@@ -290,7 +296,7 @@ function AddProviderFormBody({
               setBaseUrl(`http://127.0.0.1:${Number(nextPort.trim())}`)
             }
           }}
-          onProbe={() => void runMagpieProbe(magpiePort, apiKey)}
+          onProbe={() => void runMagpieProbe(magpiePort, parsedBatch.keys[0] ?? '')}
         />
       ) : null}
 
@@ -301,6 +307,9 @@ function AddProviderFormBody({
         baseUrl={baseUrl}
         authMode={authMode}
         apiKey={apiKey}
+        multiKeyMode={multiKeyMode}
+        keyBatchCount={parsedBatch.keys.length}
+        duplicateCount={parsedBatch.duplicateCount}
         norm={norm}
         keyErr={keyErr}
         disabled={saving}
@@ -318,6 +327,14 @@ function AddProviderFormBody({
           setAuthMode(next)
         }}
         onApiKeyChange={setApiKey}
+        onToggleMultiKeyMode={(next) => {
+          const targetMode = typeof next === 'boolean' ? next : !multiKeyMode
+          if (!targetMode && multiKeyMode) {
+            // Collapse multi-line secrets to the first key so hidden lines are never submitted silently.
+            setApiKey(parsedBatch.keys[0] ?? '')
+          }
+          setMultiKeyMode(targetMode)
+        }}
       />
 
       <DialogFooter>
@@ -327,7 +344,7 @@ function AddProviderFormBody({
         <Button
           type="submit"
           size="sm"
-          disabled={saving || !label.trim() || !norm?.ok || Boolean(rawKeyErr)}
+          disabled={saving || !label.trim() || !norm?.ok || hasKeyValidationError}
         >
           {saving ? <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" /> : null}
           <span>{t('pelago.modelFabric.add.submitBtn', 'Add provider')}</span>

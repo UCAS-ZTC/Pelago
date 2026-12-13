@@ -215,6 +215,7 @@ export function AgentLaunchPickerDropdown(props: AgentLaunchPickerDropdownProps)
             props.onPickModelFabric?.(agent && isBotAgent(agent) ? agent : null, null)
             props.onClose()
           }}
+          onClose={props.onClose}
         />
       ) : null}
     </div>

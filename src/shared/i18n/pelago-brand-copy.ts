@@ -1,0 +1,109 @@
+// Zero-ReDoS brand copy sanitizer eliminating residual user-facing "Orca" narratives while keeping technical tokens intact.
+
+// Matches standalone capitalized brand "Orca" (e.g. "Orca", "Orca's", "non-Orca", "Orca-managed", "Orca 无法...")
+// while excluding technical lowercase/uppercase tokens (`orca.yaml`, `~/.orca`, `ORCA_*`, `orcad`, `orca://`),
+// URLs/dotted/Windows paths (`/Orca`, `.Orca`, `\Orca`), and preserved filenames (`Orca.exe`, `Orca.app`, `Orca.yaml`, etc.).
+const BRAND_ORCA_RE =
+  /(?<![A-Za-z0-9_/.:\\])Orca(?![A-Za-z0-9_]|(?:\.(?:yaml|exe|app|cmd|log|json|db|dmg)\b))/g
+const TYPO_ORCA_YAML_RE = /\bOrca\.yaml\b/g
+const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype'])
+
+function isPlainCatalogRecord(value: unknown): value is Record<string, unknown> {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return false
+  }
+  const proto: unknown = Object.getPrototypeOf(value)
+  return proto === Object.prototype || proto === null
+}
+
+function setSafeProperty(target: Record<string, unknown>, key: string, value: unknown): void {
+  Object.defineProperty(target, key, {
+    value,
+    enumerable: true,
+    writable: true,
+    configurable: true
+  })
+}
+
+/** Replaces user-facing "Orca" brand copy with "Pelago" before i18next variable interpolation. */
+export function sanitizePelagoBrandCopy(text: string): string {
+  if (!text.includes('Orca')) {
+    return text
+  }
+  const normalizedYaml = text.includes('Orca.yaml')
+    ? text.replace(TYPO_ORCA_YAML_RE, 'orca.yaml')
+    : text
+  return normalizedYaml.includes('Orca')
+    ? normalizedYaml.replace(BRAND_ORCA_RE, 'Pelago')
+    : normalizedYaml
+}
+
+function sanitizeValue(value: unknown, depth: number): unknown {
+  if (typeof value === 'string') {
+    return sanitizePelagoBrandCopy(value)
+  }
+  if (depth <= 0 || !value || typeof value !== 'object') {
+    return value
+  }
+  if (Array.isArray(value)) {
+    let out: unknown[] | null = null
+    for (let i = 0; i < value.length; i += 1) {
+      const entry = value[i]
+      const sanitized = sanitizeValue(entry, depth - 1)
+      if (sanitized !== entry) {
+        out ??= value.slice(0, i)
+      }
+      if (out) {
+        out.push(sanitized)
+      }
+    }
+    return out ?? value
+  }
+  if (!isPlainCatalogRecord(value)) {
+    return value
+  }
+  return sanitizeCatalogRecord(value, depth)
+}
+
+function sanitizeCatalogRecord(
+  record: Record<string, unknown>,
+  depth: number
+): Record<string, unknown> {
+  if (depth <= 0) {
+    return record
+  }
+  const entries = Object.entries(record)
+  let out: Record<string, unknown> | null = null
+  for (let i = 0; i < entries.length; i += 1) {
+    const [key, val] = entries[i]!
+    if (FORBIDDEN_KEYS.has(key)) {
+      if (!out) {
+        out = {}
+        for (let j = 0; j < i; j += 1) {
+          const [prevKey, prevVal] = entries[j]!
+          setSafeProperty(out, prevKey, prevVal)
+        }
+      }
+      continue
+    }
+    const sanitized = sanitizeValue(val, depth - 1)
+    if (sanitized !== val && !out) {
+      out = {}
+      for (let j = 0; j < i; j += 1) {
+        const [prevKey, prevVal] = entries[j]!
+        setSafeProperty(out, prevKey, prevVal)
+      }
+    }
+    if (out) {
+      setSafeProperty(out, key, sanitized)
+    }
+  }
+  return out ?? record
+}
+
+/** Returns a sanitized locale catalog with user-facing "Orca" brand strings rewritten to "Pelago". */
+export function sanitizePelagoLocaleCatalog(
+  catalog: Record<string, unknown>
+): Record<string, unknown> {
+  return sanitizeCatalogRecord(catalog, 16)
+}

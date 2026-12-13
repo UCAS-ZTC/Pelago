@@ -42,6 +42,8 @@ import type { NewTabMenuSettings } from '../new-tab-menu/new-tab-menu-layout'
 import type { UiLanguageSettings } from '../i18n/ui-language-settings'
 import type { ChatDeleteSettings } from '../agent-session/chat-deletion/orca-chat-delete'
 import type { UpdateGlobalSettings } from '../updater/automatic-update-mode'
+import type { TuiAgent } from '../agent-launch/catalog/tui-agent'
+import type { ModelFabricSelectionRef } from '../model-fabric/model-fabric-identifiers'
 
 type DesktopWindowSettings = {
   /** Windows-only: close (X) hides to tray instead of quitting; the tray icon is always present regardless. */
@@ -103,4 +105,8 @@ export type GlobalSettingsBase = AntigravityChatAuthSettings &
     pelagoOnboardingSeenVersion?: string
     /** Opt-in switch for legacy cloud relay, connector, push, and marketplace network compatibility; off by default. */
     pelagoCloudCompatEnabled?: boolean
+    /** Opt-in external IDE/CLI engines shown in pickers and menus; empty by default so Model Fabric stays clean. */
+    pelagoEnabledExternalAgents?: TuiAgent[]
+    /** Optional global default Model Fabric provider model or route group used by Pelago Direct. */
+    pelagoDefaultModelFabric?: ModelFabricSelectionRef | null
   }

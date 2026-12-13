@@ -14,12 +14,18 @@ import {
   ensureZtcSharedBotFolder,
   readZtcSharedSnapshot,
   readZtcSharedTopic,
+  serializedZtcSharedMemoryOp,
   serializedZtcTopicOp,
   writeZtcSharedTopic
 } from '../ztc-shared/ztc-shared-bot-store'
+import { MAX_ZTC_SHARED_MEMORY_BYTES } from '../ztc-shared/ztc-shared-safe-fs'
 
 const MAX_FACT_LEN = 2_000
 const MAX_TOPIC_CONTENT_LEN = 200_000
+
+function boundedBeforeMemoryJson(memory: string): string | null {
+  return memory.length <= MAX_ZTC_SHARED_MEMORY_BYTES ? JSON.stringify({ memory }) : null
+}
 
 export type SharedMemoryProposalResult = {
   beforeJson: string | null
@@ -39,25 +45,27 @@ export async function applyApprovedSharedMemoryProposal(
     if (!id || id.length > 128) {
       throw new InvalidArgumentError('Invalid shared memory undo proposal: missing history id.')
     }
-    const beforeSnap = await readZtcSharedSnapshot()
-    const beforeFacts = parseBotMemoryFacts(beforeSnap.memory).map((f) => f.text)
-    const folder = await ensureZtcSharedBotFolder()
-    const undone = await runtime.bots.memory.undo(ZTC_SHARED_MEMORY_BOT_ID, folder, id)
-    const afterSnap = await readZtcSharedSnapshot()
-    if (undone) {
-      const afterSet = new Set(parseBotMemoryFacts(afterSnap.memory).map((f) => f.text))
-      const removed = beforeFacts.filter((text) => !afterSet.has(text))
-      await Promise.all(
-        removed.map((text) =>
-          runtime.pelagoArtifacts.unlinkMemoryProvenance('shared', text).catch(() => false)
+    return serializedZtcSharedMemoryOp(async () => {
+      const beforeSnap = await readZtcSharedSnapshot()
+      const beforeFacts = parseBotMemoryFacts(beforeSnap.memory).map((f) => f.text)
+      const folder = await ensureZtcSharedBotFolder()
+      const undone = await runtime.bots.memory.undo(ZTC_SHARED_MEMORY_BOT_ID, folder, id)
+      const afterSnap = await readZtcSharedSnapshot()
+      if (undone) {
+        const afterSet = new Set(parseBotMemoryFacts(afterSnap.memory).map((f) => f.text))
+        const removed = beforeFacts.filter((text) => !afterSet.has(text))
+        await Promise.all(
+          removed.map((text) =>
+            runtime.pelagoArtifacts.unlinkMemoryProvenance('shared', text).catch(() => false)
+          )
         )
-      )
-    }
-    return {
-      beforeJson: JSON.stringify({ memory: beforeSnap.memory }),
-      afterJson: JSON.stringify({ undone, id }),
-      auditTargetId: targetId || '_shared/MEMORY.md'
-    }
+      }
+      return {
+        beforeJson: boundedBeforeMemoryJson(beforeSnap.memory),
+        afterJson: JSON.stringify({ undone, id }),
+        auditTargetId: targetId || '_shared/MEMORY.md'
+      }
+    })
   }
 
   const op = typeof payload.op === 'string' ? payload.op : 'edit'
@@ -123,108 +131,119 @@ export async function applyApprovedSharedMemoryProposal(
     }
     return {
       beforeJson: null,
-      afterJson: JSON.stringify({ provenance: linked }),
+      afterJson: JSON.stringify({
+        provenance: { ...linked, scopeKey: 'shared', factText }
+      }),
       auditTargetId: `_shared/MEMORY.md`
     }
   }
 
   runtime.bots.assertEnabled()
-  const beforeSnap = await readZtcSharedSnapshot()
-  if (op === 'add') {
-    const text = typeof payload.text === 'string' ? payload.text.trim() : ''
-    const sourceLabel =
-      typeof payload.sourceLabel === 'string' && payload.sourceLabel.trim()
-        ? payload.sourceLabel.trim().slice(0, 64)
+  return serializedZtcSharedMemoryOp(async () => {
+    const beforeSnap = await readZtcSharedSnapshot()
+    if (op === 'add') {
+      const text = typeof payload.text === 'string' ? payload.text.trim() : ''
+      const sourceLabel =
+        typeof payload.sourceLabel === 'string' && payload.sourceLabel.trim()
+          ? payload.sourceLabel.trim().slice(0, 64)
+          : undefined
+      if (!text || text.length > MAX_FACT_LEN) {
+        throw new InvalidArgumentError('Invalid shared memory add proposal: missing text.')
+      }
+      const evidence =
+        payload.evidence && typeof payload.evidence === 'object'
+          ? (payload.evidence as Record<string, unknown>)
+          : null
+      const artifactId =
+        typeof evidence?.artifactId === 'string' ? evidence.artifactId.trim() : undefined
+      const spanIds = Array.isArray(evidence?.spanIds)
+        ? evidence.spanIds
+            .filter((s): s is string => typeof s === 'string' && s.length <= 64)
+            .slice(0, 50)
         : undefined
-    if (!text || text.length > MAX_FACT_LEN) {
-      throw new InvalidArgumentError('Invalid shared memory add proposal: missing text.')
-    }
-    const evidence =
-      payload.evidence && typeof payload.evidence === 'object'
-        ? (payload.evidence as Record<string, unknown>)
-        : null
-    const artifactId =
-      typeof evidence?.artifactId === 'string' ? evidence.artifactId.trim() : undefined
-    const spanIds = Array.isArray(evidence?.spanIds)
-      ? evidence.spanIds
-          .filter((s): s is string => typeof s === 'string' && s.length <= 64)
-          .slice(0, 50)
-      : undefined
-    if (artifactId) {
-      if (!PELAGO_ARTIFACT_ID_PATTERN.test(artifactId)) {
-        throw new InvalidArgumentError('Invalid artifactId in shared memory add proposal.')
-      }
-      const artifact = await runtime.pelagoArtifacts.get(artifactId, false)
-      if (!artifact) {
-        throw new InvalidArgumentError(`Verified artifact not found or expired: ${artifactId}`)
-      }
-      if (spanIds && spanIds.length > 0) {
-        const validIds = new Set(artifact.spans.map((s) => s.spanId))
-        if (spanIds.some((id) => !validIds.has(id))) {
-          throw new InvalidArgumentError('Invalid spanId in shared memory add proposal.')
+      if (artifactId) {
+        if (!PELAGO_ARTIFACT_ID_PATTERN.test(artifactId)) {
+          throw new InvalidArgumentError('Invalid artifactId in shared memory add proposal.')
+        }
+        const artifact = await runtime.pelagoArtifacts.get(artifactId, false)
+        if (!artifact) {
+          throw new InvalidArgumentError(`Verified artifact not found or expired: ${artifactId}`)
+        }
+        if (spanIds && spanIds.length > 0) {
+          const validIds = new Set(artifact.spans.map((s) => s.spanId))
+          if (spanIds.some((id) => !validIds.has(id))) {
+            throw new InvalidArgumentError('Invalid spanId in shared memory add proposal.')
+          }
         }
       }
-    }
-    const result = await addZtcSharedMemoryFact(runtime.bots.memory, {
-      text,
-      sourceLabel,
-      by: { kind: 'owner' }
-    })
-    if (artifactId) {
-      const canonicalFact =
-        parseBotMemoryFacts(result.line)[0]?.text ??
-        parseBotMemoryFacts(`- ${result.line.trim().replace(/^[-*]\s+/, '')}`)[0]?.text ??
-        text
-      await runtime.pelagoArtifacts.linkMemoryProvenance({
-        scopeKey: 'shared',
-        factText: canonicalFact,
-        artifactId,
-        spanIds
+      const result = await addZtcSharedMemoryFact(runtime.bots.memory, {
+        text,
+        sourceLabel,
+        by: { kind: 'owner' }
       })
+      let linkedProvenance: { scopeKey: 'shared'; factText: string; artifactId: string } | undefined
+      if (artifactId) {
+        const canonicalFact =
+          parseBotMemoryFacts(result.line)[0]?.text ??
+          parseBotMemoryFacts(`- ${result.line.trim().replace(/^[-*]\s+/, '')}`)[0]?.text ??
+          text
+        await runtime.pelagoArtifacts.linkMemoryProvenance({
+          scopeKey: 'shared',
+          factText: canonicalFact,
+          artifactId,
+          spanIds
+        })
+        linkedProvenance = { scopeKey: 'shared', factText: canonicalFact, artifactId }
+      }
+      return {
+        beforeJson: boundedBeforeMemoryJson(beforeSnap.memory),
+        afterJson: JSON.stringify({
+          text,
+          sourceLabel: sourceLabel ?? null,
+          ...result,
+          ...(linkedProvenance ? { provenance: linkedProvenance } : {})
+        }),
+        auditTargetId: '_shared/MEMORY.md'
+      }
+    }
+
+    if (op === 'forget') {
+      const fact = typeof payload.fact === 'string' ? payload.fact.trim() : ''
+      if (!fact || fact.length > MAX_FACT_LEN) {
+        throw new InvalidArgumentError('Invalid shared memory forget proposal: missing fact.')
+      }
+      const folder = await ensureZtcSharedBotFolder()
+      const forgot = await runtime.bots.memory.forget(ZTC_SHARED_MEMORY_BOT_ID, folder, fact, {
+        kind: 'owner'
+      })
+      if (forgot) {
+        const canonical = parseBotMemoryFacts(`- ${fact.replace(/^[-*]\s+/, '')}`)[0]?.text ?? fact
+        await runtime.pelagoArtifacts.unlinkMemoryProvenance('shared', canonical).catch(() => false)
+      }
+      return {
+        beforeJson: boundedBeforeMemoryJson(beforeSnap.memory),
+        afterJson: JSON.stringify({ forgot, fact }),
+        auditTargetId: '_shared/MEMORY.md'
+      }
+    }
+
+    // Default op: 'edit'
+    const fact = typeof payload.fact === 'string' ? payload.fact : undefined
+    const text = typeof payload.text === 'string' ? payload.text : ''
+    if ((fact === undefined && text.trim() === '') || text.length > MAX_FACT_LEN) {
+      throw new InvalidArgumentError('Invalid shared memory edit proposal payload.')
+    }
+    if (fact !== undefined && fact.length > MAX_FACT_LEN) {
+      throw new InvalidArgumentError('Invalid shared memory edit target fact.')
+    }
+    const result = await editZtcSharedMemoryFact(runtime.bots.memory, { fact, text })
+    if (fact !== undefined && fact.trim() !== text.trim()) {
+      await runtime.pelagoArtifacts.unlinkMemoryProvenance('shared', fact).catch(() => false)
     }
     return {
-      beforeJson: JSON.stringify({ memory: beforeSnap.memory }),
-      afterJson: JSON.stringify({ text, sourceLabel: sourceLabel ?? null, ...result }),
+      beforeJson: boundedBeforeMemoryJson(beforeSnap.memory),
+      afterJson: JSON.stringify({ fact: fact ?? null, text, ...result }),
       auditTargetId: '_shared/MEMORY.md'
     }
-  }
-
-  if (op === 'forget') {
-    const fact = typeof payload.fact === 'string' ? payload.fact.trim() : ''
-    if (!fact || fact.length > MAX_FACT_LEN) {
-      throw new InvalidArgumentError('Invalid shared memory forget proposal: missing fact.')
-    }
-    const folder = await ensureZtcSharedBotFolder()
-    const forgot = await runtime.bots.memory.forget(ZTC_SHARED_MEMORY_BOT_ID, folder, fact, {
-      kind: 'owner'
-    })
-    if (forgot) {
-      const canonical = parseBotMemoryFacts(`- ${fact.replace(/^[-*]\s+/, '')}`)[0]?.text ?? fact
-      await runtime.pelagoArtifacts.unlinkMemoryProvenance('shared', canonical).catch(() => false)
-    }
-    return {
-      beforeJson: JSON.stringify({ memory: beforeSnap.memory }),
-      afterJson: JSON.stringify({ forgot, fact }),
-      auditTargetId: '_shared/MEMORY.md'
-    }
-  }
-
-  // Default op: 'edit'
-  const fact = typeof payload.fact === 'string' ? payload.fact : undefined
-  const text = typeof payload.text === 'string' ? payload.text : ''
-  if ((fact === undefined && text.trim() === '') || text.length > MAX_FACT_LEN) {
-    throw new InvalidArgumentError('Invalid shared memory edit proposal payload.')
-  }
-  if (fact !== undefined && fact.length > MAX_FACT_LEN) {
-    throw new InvalidArgumentError('Invalid shared memory edit target fact.')
-  }
-  const result = await editZtcSharedMemoryFact(runtime.bots.memory, { fact, text })
-  if (fact !== undefined && fact.trim() !== text.trim()) {
-    await runtime.pelagoArtifacts.unlinkMemoryProvenance('shared', fact).catch(() => false)
-  }
-  return {
-    beforeJson: JSON.stringify({ memory: beforeSnap.memory }),
-    afterJson: JSON.stringify({ fact: fact ?? null, text, ...result }),
-    auditTargetId: '_shared/MEMORY.md'
-  }
+  })
 }

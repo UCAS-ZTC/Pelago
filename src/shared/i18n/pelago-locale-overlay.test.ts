@@ -45,9 +45,7 @@ describe('applyPelagoLocaleOverlay', () => {
       '下达指令，@ 提及同事或文件，/ 使用命令'
     )
     expect(instance.t('settings.general.about.version', { version: '0.0.1' })).toBe('Pelago v0.0.1')
-    expect(instance.t('ztc.about.attribution', { baseVersion: PELAGO_UPSTREAM_ORCA_VERSION })).toBe(
-      `开源演进自 Orca v${PELAGO_UPSTREAM_ORCA_VERSION}（MIT 协议）· UCAS-ZTC/Pelago`
-    )
+    expect(instance.t('ztc.about.attribution')).toBe('MIT 协议开源 · UCAS-ZTC/Pelago')
   })
 
   it('maintains 100% Traditional Chinese key parity with Simplified Chinese without mixing scripts', async () => {
@@ -75,9 +73,7 @@ describe('applyPelagoLocaleOverlay', () => {
     expect(instance.t('ztc.cards.time.justNow')).toBe('剛剛')
     expect(instance.t('ztc.org.policy.balancedTitle')).toBe('平衡治理模式')
     expect(instance.t('settings.general.about.version', { version: '0.0.1' })).toBe('Pelago v0.0.1')
-    expect(instance.t('ztc.about.attribution', { baseVersion: PELAGO_UPSTREAM_ORCA_VERSION })).toBe(
-      `開源演進自 Orca v${PELAGO_UPSTREAM_ORCA_VERSION}（MIT 協議）· UCAS-ZTC/Pelago`
-    )
+    expect(instance.t('ztc.about.attribution')).toBe('MIT 協議開源 · UCAS-ZTC/Pelago')
   })
 
   it('keeps identical interpolation placeholders between Simplified and Traditional Chinese', () => {

@@ -1,5 +1,8 @@
 // Endpoint/auth/key form inputs inside PelagoModelFabricAddDialog.
-import React from 'react'
+import React, { useState } from 'react'
+import { Eye, EyeOff, ListPlus } from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
@@ -11,6 +14,10 @@ import {
 } from '@/components/ui/select'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
+import {
+  MAX_BATCH_API_KEYS_INPUT_CHARS,
+  classifyPastedKeyText
+} from '../../../../../../shared/model-fabric/model-fabric-batch-keys'
 import type { ModelFabricPreset } from '../../../../../../shared/model-fabric/model-fabric-presets'
 import {
   MODEL_FABRIC_AUTH_MODES,
@@ -33,6 +40,9 @@ export function PelagoModelFabricAddFields({
   baseUrl,
   authMode,
   apiKey,
+  multiKeyMode,
+  keyBatchCount,
+  duplicateCount,
   norm,
   keyErr,
   disabled,
@@ -40,7 +50,8 @@ export function PelagoModelFabricAddFields({
   onProtocolChange,
   onBaseUrlChange,
   onAuthModeChange,
-  onApiKeyChange
+  onApiKeyChange,
+  onToggleMultiKeyMode
 }: {
   preset: ModelFabricPreset
   label: string
@@ -48,6 +59,9 @@ export function PelagoModelFabricAddFields({
   baseUrl: string
   authMode: ModelFabricAuthMode
   apiKey: string
+  multiKeyMode: boolean
+  keyBatchCount: number
+  duplicateCount: number
   norm: NormalizedBaseUrlResult | null
   keyErr: string | null
   disabled: boolean
@@ -56,8 +70,10 @@ export function PelagoModelFabricAddFields({
   onBaseUrlChange: (next: string) => void
   onAuthModeChange: (next: ModelFabricAuthMode) => void
   onApiKeyChange: (next: string) => void
+  onToggleMultiKeyMode: (next?: boolean) => void
 }): React.JSX.Element {
   const t = useTranslate()
+  const [revealBatchKeys, setRevealBatchKeys] = useState(false)
   return (
     <>
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
@@ -121,7 +137,7 @@ export function PelagoModelFabricAddFields({
         ) : null}
       </div>
 
-      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+      <div className="space-y-2.5">
         <div className="min-w-0 space-y-1">
           <Label htmlFor="pmf-add-auth" variant="settings">
             {t('pelago.modelFabric.field.authMode', 'Auth Header')}
@@ -148,24 +164,128 @@ export function PelagoModelFabricAddFields({
             </SelectContent>
           </Select>
         </div>
+
         <div className="min-w-0 space-y-1">
-          <Label htmlFor="pmf-add-key" variant="settings">
-            {preset.requiresApiKey
-              ? t('pelago.modelFabric.field.apiKeyOptionalNow', 'API Key (encrypted)')
-              : t('pelago.modelFabric.field.apiKeyOptional', 'Token (optional)')}
-          </Label>
-          <Input
-            id="pmf-add-key"
-            type="password"
-            density="compact"
-            autoComplete="new-password"
-            spellCheck={false}
-            disabled={disabled}
-            aria-invalid={Boolean(keyErr) || undefined}
-            value={apiKey}
-            placeholder="sk-..."
-            onChange={(e) => onApiKeyChange(e.target.value)}
-          />
+          <div className="flex items-center justify-between gap-2">
+            <Label htmlFor="pmf-add-key" variant="settings">
+              {preset.requiresApiKey
+                ? t('pelago.modelFabric.field.apiKeyOptionalNow', 'API Key (encrypted)')
+                : t('pelago.modelFabric.field.apiKeyOptional', 'Token (optional)')}
+            </Label>
+            <div className="flex items-center gap-1.5">
+              {keyBatchCount > 1 ? (
+                <Badge variant="secondary">
+                  <span className="text-3xs tabular-nums">
+                    {t('pelago.modelFabric.keys.batchCount', '{{count}} keys ready', {
+                      count: keyBatchCount
+                    })}
+                  </span>
+                </Badge>
+              ) : null}
+              {multiKeyMode ? (
+                <Button
+                  type="button"
+                  size="xs"
+                  variant="ghost"
+                  disabled={disabled}
+                  onClick={() => setRevealBatchKeys((prev) => !prev)}
+                >
+                  {revealBatchKeys ? (
+                    <EyeOff className="size-3" aria-hidden />
+                  ) : (
+                    <Eye className="size-3" aria-hidden />
+                  )}
+                  <span>
+                    {revealBatchKeys
+                      ? t('pelago.modelFabric.keys.hideBtn', 'Hide')
+                      : t('pelago.modelFabric.keys.showBtn', 'Show')}
+                  </span>
+                </Button>
+              ) : null}
+              <Button
+                type="button"
+                size="xs"
+                variant="ghost"
+                disabled={disabled}
+                onClick={() => {
+                  setRevealBatchKeys(false)
+                  onToggleMultiKeyMode()
+                }}
+              >
+                <ListPlus className="size-3" aria-hidden />
+                <span>
+                  {multiKeyMode
+                    ? t('pelago.modelFabric.keys.singleModeBtn', 'Single key')
+                    : t('pelago.modelFabric.keys.batchModeBtn', 'Batch paste')}
+                </span>
+              </Button>
+            </div>
+          </div>
+          {multiKeyMode ? (
+            <textarea
+              id="pmf-add-key"
+              rows={3}
+              maxLength={MAX_BATCH_API_KEYS_INPUT_CHARS}
+              autoComplete="off"
+              autoCorrect="off"
+              autoCapitalize="off"
+              data-1p-ignore="true"
+              data-lpignore="true"
+              spellCheck={false}
+              disabled={disabled}
+              aria-invalid={Boolean(keyErr) || undefined}
+              value={apiKey}
+              placeholder={t(
+                'pelago.modelFabric.keys.batchPlaceholder',
+                'Paste one or more API keys (one per line, all encrypted at rest)…'
+              )}
+              onChange={(e) => onApiKeyChange(e.target.value)}
+              className={cn(
+                'flex min-h-20 w-full rounded-md border border-input bg-background px-2.5 py-1.5 font-mono text-xs text-foreground shadow-2xs transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50',
+                !revealBatchKeys && '[-webkit-text-security:disc]'
+              )}
+            />
+          ) : (
+            <Input
+              id="pmf-add-key"
+              type="password"
+              density="compact"
+              autoComplete="new-password"
+              autoCorrect="off"
+              autoCapitalize="off"
+              data-1p-ignore="true"
+              data-lpignore="true"
+              spellCheck={false}
+              disabled={disabled}
+              aria-invalid={Boolean(keyErr) || undefined}
+              value={apiKey}
+              placeholder="sk-..."
+              onPaste={(e) => {
+                const pasted = e.clipboardData.getData('text')
+                if (/[\r\n]/.test(pasted) || pasted.length > MAX_BATCH_API_KEYS_INPUT_CHARS) {
+                  e.preventDefault()
+                  const classified = classifyPastedKeyText(pasted)
+                  if (classified.mode === 'batch') {
+                    setRevealBatchKeys(false)
+                    onToggleMultiKeyMode(true)
+                    onApiKeyChange(classified.text)
+                  } else {
+                    onApiKeyChange(classified.text)
+                  }
+                }
+              }}
+              onChange={(e) => onApiKeyChange(e.target.value)}
+            />
+          )}
+          {duplicateCount > 0 && !keyErr ? (
+            <p className="text-3xs text-muted-foreground">
+              {t(
+                'pelago.modelFabric.keys.duplicatesSkipped',
+                '{{count}} duplicate key line(s) will be skipped automatically.',
+                { count: duplicateCount }
+              )}
+            </p>
+          ) : null}
         </div>
       </div>
       {keyErr ? (

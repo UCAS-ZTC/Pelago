@@ -1,6 +1,14 @@
 // Compact provider summary row inside PelagoModelFabricSection.
 import React from 'react'
-import { AlertTriangle, KeyRound, Loader2, RefreshCw, Settings2, ShieldCheck } from 'lucide-react'
+import {
+  Activity,
+  AlertTriangle,
+  KeyRound,
+  Loader2,
+  RefreshCw,
+  Settings2,
+  ShieldCheck
+} from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
@@ -67,8 +75,11 @@ export function PelagoModelFabricProviderRow({
   inUse,
   offline,
   toggling,
+  probing,
+  probeStatus,
   syncing,
   onToggle,
+  onProbe,
   onSync,
   onConfigure
 }: {
@@ -76,8 +87,11 @@ export function PelagoModelFabricProviderRow({
   inUse: number
   offline?: boolean
   toggling: boolean
+  probing: boolean
+  probeStatus?: { ok: boolean; latencyMs?: number } | null
   syncing: boolean
   onToggle: (enabled: boolean) => void
+  onProbe: () => void
   onSync: () => void
   onConfigure: () => void
 }): React.JSX.Element {
@@ -127,6 +141,17 @@ export function PelagoModelFabricProviderRow({
               </span>
             </Badge>
           ) : null}
+          {probeStatus ? (
+            <Badge variant={probeStatus.ok ? 'secondary' : 'destructive'}>
+              <span className="text-3xs tabular-nums">
+                {probeStatus.ok
+                  ? t('pelago.modelFabric.probe.okBadge', '{{ms}}ms', {
+                      ms: Math.max(1, Math.round(probeStatus.latencyMs ?? 0))
+                    })
+                  : t('pelago.modelFabric.probe.failBadge', 'Unreachable')}
+              </span>
+            </Badge>
+          ) : null}
         </div>
         <div className="flex flex-wrap items-center gap-2 text-3xs text-muted-foreground">
           <span className="max-w-72 truncate font-mono" title={provider.baseUrl}>
@@ -152,6 +177,20 @@ export function PelagoModelFabricProviderRow({
           })}
           onCheckedChange={onToggle}
         />
+        <Button
+          type="button"
+          size="xs"
+          variant="ghost"
+          disabled={Boolean(offline) || probing}
+          onClick={onProbe}
+        >
+          {probing ? (
+            <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" />
+          ) : (
+            <Activity className="size-3.5" aria-hidden />
+          )}
+          <span>{t('pelago.modelFabric.probeShortBtn', 'Test')}</span>
+        </Button>
         <Button
           type="button"
           size="xs"

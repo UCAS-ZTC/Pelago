@@ -23,17 +23,22 @@ import {
 import { writeZtcSharedSoul } from '../ztc-shared/ztc-shared-bot-store'
 import { syncAffectedPelagoDepartmentChannels } from './pelago-department-channel-sync'
 import { rollbackDepartmentAudit } from './pelago-department-rollback'
+import { rollbackSharedMemoryAudit } from './pelago-shared-memory-rollback'
 import { rollbackPipelineAudit } from '../pelago-pipelines/pelago-pipeline-governance-apply'
 
 const inFlightRollbacks = new Set<string>()
 
+const MAX_SNAPSHOT_JSON_CHARS = 1_000_000
+
 function parseSnapshot(raw: string | null): Record<string, unknown> {
-  if (!raw) {
+  if (!raw || raw.length > MAX_SNAPSHOT_JSON_CHARS) {
     return {}
   }
   try {
     const parsed = JSON.parse(raw)
-    return parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : {}
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+      ? (parsed as Record<string, unknown>)
+      : {}
   } catch {
     return {}
   }
@@ -250,7 +255,8 @@ export async function rollbackPelagoAuditRecord(
         break
       case 'shared_memory.edit':
       case 'shared_memory.undo':
-        throw new InvalidArgumentError(`Rollback is not supported for action "${audit.action}".`)
+        await rollbackSharedMemoryAudit(runtime, audit, before)
+        break
     }
 
     const marked = await runtime.pelagoOrg.markAuditRolledBack(audit.auditId)

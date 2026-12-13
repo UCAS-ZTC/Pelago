@@ -1,6 +1,9 @@
 // Bot-to-Model-Fabric session wiring: loopback env overlay, enablement check, bot lookup, and merged org budget.
 import type { AgentSessionRecord } from '../../shared/agent-session/lifecycle/agent-session-record'
+import { normalizePelagoDefaultModelFabric } from '../../shared/agent-launch/catalog/pelago-external-agent-policy'
+import type { ModelFabricSelectionRef } from '../../shared/model-fabric/model-fabric-identifiers'
 import type { Bot } from '../../shared/bot-types'
+import { setHostGlobalDefaultModelFabricReader } from '../pelago-direct/pelago-direct-model-catalog'
 import type { PelagoDepartmentRecord } from '../../shared/ztc-bots/pelago-department-schema'
 import type { PelagoVerifiedArtifact } from '../../shared/ztc-bots/pelago-verified-artifact-contract'
 import {
@@ -25,6 +28,7 @@ export function createBotModelFabricSessionWiring(deps: {
   botById: (botId: string) => Bot | undefined
   listBots?: () => readonly Bot[]
   botOfRecord: (record: AgentSessionRecord) => Bot | null
+  readSettings?: () => { pelagoDefaultModelFabric?: ModelFabricSelectionRef | null } | undefined
   listDepartments?: () => Promise<readonly PelagoDepartmentRecord[]>
   saveVerifiedArtifact?: (artifact: PelagoVerifiedArtifact) => Promise<PelagoVerifiedArtifact>
 }): Required<
@@ -37,7 +41,10 @@ export function createBotModelFabricSessionWiring(deps: {
     | 'resolveEffectiveBotAllowedTiers'
   >
 > &
-  Pick<StructuredAgentSessionRuntimeDeps, 'saveVerifiedArtifact'> {
+  Pick<StructuredAgentSessionRuntimeDeps, 'saveVerifiedArtifact' | 'readGlobalDefaultModelFabric'> {
+  const readGlobalDefaultModelFabric = (): ModelFabricSelectionRef | null =>
+    normalizePelagoDefaultModelFabric(deps.readSettings?.()?.pelagoDefaultModelFabric ?? null)
+  setHostGlobalDefaultModelFabricReader(readGlobalDefaultModelFabric)
   setHostModelFabricBotResolver(deps.botById)
   setHostModelFabricBudgetLockChecker(async (botId) =>
     checkBotLayeredBudgetLockReason({
@@ -79,6 +86,7 @@ export function createBotModelFabricSessionWiring(deps: {
       const { maxTier } = await resolvePolicy(bot)
       return PELAGO_ROUTABLE_TIERS.filter((tier) => compareRoutableTiers(tier, maxTier) <= 0)
     },
-    ...(deps.saveVerifiedArtifact ? { saveVerifiedArtifact: deps.saveVerifiedArtifact } : {})
+    ...(deps.saveVerifiedArtifact ? { saveVerifiedArtifact: deps.saveVerifiedArtifact } : {}),
+    readGlobalDefaultModelFabric
   }
 }

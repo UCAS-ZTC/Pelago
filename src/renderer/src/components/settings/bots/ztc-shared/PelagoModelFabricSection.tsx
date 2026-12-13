@@ -1,7 +1,6 @@
 // Model Fabric provider & encrypted key-pool management card mounted inside the Pelago Models tab.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Loader2, Plus, Radar } from 'lucide-react'
-import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
@@ -13,23 +12,21 @@ import type {
   ModelFabricProvider,
   ModelFabricRouteGroup
 } from '../../../../../../shared/model-fabric/model-fabric-schemas'
-import {
-  listModelFabricProviders,
-  syncModelFabricModels,
-  upsertModelFabricProvider
-} from './pelago-model-fabric-client'
+import { listModelFabricProviders } from './pelago-model-fabric-client'
 import {
   DESTRUCTIVE_TEXT_CLASS,
   isLegacyModelFabricRpcError,
   modelFabricTargetKey
 } from './pelago-model-fabric-labels'
 import { PelagoModelFabricAddDialog } from './PelagoModelFabricAddDialog'
+import { PelagoModelFabricDefaultStrip } from './PelagoModelFabricDefaultStrip'
 import {
   PelagoModelFabricProviderRow,
   PelagoModelFabricStatusStrip
 } from './PelagoModelFabricProviderRow'
 import { PelagoModelFabricProviderSheet } from './PelagoModelFabricProviderSheet'
 import { PelagoModelFabricRouteGroupsBlock } from './PelagoModelFabricRouteGroupsBlock'
+import { useModelFabricRowActions } from './use-model-fabric-row-actions'
 import type { ZtcSharedRuntimeTarget } from './ztc-shared-bot-client'
 
 function ModelFabricSectionBody({
@@ -50,8 +47,6 @@ function ModelFabricSectionBody({
   const [loading, setLoading] = useState(true)
   const [unsupported, setUnsupported] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [syncingIds, setSyncingIds] = useState<ReadonlySet<string>>(() => new Set())
-  const [togglingIds, setTogglingIds] = useState<ReadonlySet<string>>(() => new Set())
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [addDialog, setAddDialog] = useState<{
     open: boolean
@@ -143,98 +138,23 @@ function ModelFabricSectionBody({
     void loadRef.current()
   }
 
-  const mutateIdSet = (
-    setter: React.Dispatch<React.SetStateAction<ReadonlySet<string>>>,
-    id: string,
-    active: boolean
-  ) => {
-    setter((prev) => {
-      const next = new Set(prev)
-      if (active) {
-        next.add(id)
-      } else {
-        next.delete(id)
-      }
-      return next
-    })
-  }
-
-  const handleToggleEnabled = (provider: ModelFabricProvider, enabled: boolean) => {
-    const opTarget = targetKey
-    mutateIdSet(setTogglingIds, provider.id, true)
-    void runWithFinally(
-      async () => {
-        try {
-          const res = await upsertModelFabricProvider(
-            {
-              id: provider.id,
-              label: provider.label,
-              presetId: provider.presetId,
-              protocol: provider.protocol,
-              baseUrl: provider.baseUrl,
-              authHeaderMode: provider.authHeaderMode,
-              enabled
-            },
-            target
-          )
-          upsertLocal(res.provider, opTarget)
-        } catch (err: unknown) {
-          if (mountedRef.current && targetKeyRef.current === opTarget) {
-            toast.error(
-              err instanceof Error
-                ? err.message
-                : t('pelago.modelFabric.toggleFailed', 'Failed to toggle provider.')
-            )
-          }
-        }
-      },
-      () => {
-        if (mountedRef.current && targetKeyRef.current === opTarget) {
-          mutateIdSet(setTogglingIds, provider.id, false)
-        }
-      }
-    )
-  }
-
-  const handleQuickSync = (provider: ModelFabricProvider) => {
-    const opTarget = targetKey
-    mutateIdSet(setSyncingIds, provider.id, true)
-    void runWithFinally(
-      async () => {
-        try {
-          const res = await syncModelFabricModels(provider.id, target)
-          if (!mountedRef.current || targetKeyRef.current !== opTarget) {
-            return
-          }
-          if (res.probe.ok) {
-            upsertLocal(res.provider, opTarget)
-            toast.success(
-              t('pelago.modelFabric.sheet.syncOk', 'Synced {{count}} model(s) from endpoint.', {
-                count: res.probe.discoveredModels.length
-              })
-            )
-          } else {
-            toast.error(
-              res.probe.error ?? t('pelago.modelFabric.sheet.syncFail', 'Model sync failed.')
-            )
-          }
-        } catch (err: unknown) {
-          if (mountedRef.current && targetKeyRef.current === opTarget) {
-            toast.error(
-              err instanceof Error
-                ? err.message
-                : t('pelago.modelFabric.sheet.syncFail', 'Model sync failed.')
-            )
-          }
-        }
-      },
-      () => {
-        if (mountedRef.current && targetKeyRef.current === opTarget) {
-          mutateIdSet(setSyncingIds, provider.id, false)
-        }
-      }
-    )
-  }
+  const {
+    syncingIds,
+    probingIds,
+    togglingIds,
+    probeResults,
+    clearProbeStatus,
+    handleToggleEnabled,
+    handleQuickProbe,
+    handleQuickSync
+  } = useModelFabricRowActions({
+    target,
+    targetKey,
+    mountedRef,
+    targetKeyRef,
+    onUpsertLocal: upsertLocal,
+    t
+  })
 
   if (unsupported) {
     return (
@@ -301,6 +221,13 @@ function ModelFabricSectionBody({
       </div>
 
       {status ? <PelagoModelFabricStatusStrip status={status} /> : null}
+      {!target || target.kind === 'local' ? (
+        <PelagoModelFabricDefaultStrip
+          providers={providers}
+          routeGroups={routeGroups}
+          loading={loading}
+        />
+      ) : null}
 
       {error ? (
         <div
@@ -338,8 +265,11 @@ function ModelFabricSectionBody({
               inUse={status?.inUseByProvider[provider.id] ?? 0}
               offline={offline}
               toggling={togglingIds.has(provider.id)}
+              probing={probingIds.has(provider.id)}
+              probeStatus={probeResults[provider.id] ?? null}
               syncing={syncingIds.has(provider.id)}
               onToggle={(checked) => handleToggleEnabled(provider, checked)}
+              onProbe={() => handleQuickProbe(provider)}
               onSync={() => handleQuickSync(provider)}
               onConfigure={() => setSelectedId(provider.id)}
             />
@@ -381,8 +311,12 @@ function ModelFabricSectionBody({
             setSelectedId(null)
           }
         }}
-        onUpdated={(next) => upsertLocal(next, targetKey)}
+        onUpdated={(next) => {
+          clearProbeStatus(next.id)
+          upsertLocal(next, targetKey)
+        }}
         onDeleted={(id) => {
+          clearProbeStatus(id)
           setProviders((prev) => prev.filter((p) => p.id !== id))
           setSelectedId(null)
           void loadRef.current()

@@ -98,10 +98,18 @@ jobs:
             src/main/model-fabric \
             src/main/bots/pelago-org/pelago-governance-gate.test.ts \
             src/main/bots/pelago-org/pelago-delegation-supervisor.test.ts \
+            src/main/bots/pelago-org/pelago-shared-memory-governance.test.ts \
             src/main/im-bridge \
             src/main/agent-cli-update \
             src/shared/ztc-bots \
             src/shared/crash-reporting \
+            src/shared/i18n/pelago-brand-copy.test.ts \
+            src/shared/i18n/pelago-locale-overlay.test.ts \
+            src/shared/agent-launch/catalog/pelago-external-agent-policy.test.ts \
+            src/shared/model-fabric/model-fabric-batch-keys.test.ts \
             src/cli/bots/pelago-pipelines-v018.test.ts \
             src/renderer/src/components/pelago-pipelines \
-            src/renderer/src/components/pelago-a2a
+            src/renderer/src/components/pelago-a2a \
+            src/renderer/src/components/pelago-org/pelago-company-snapshot-bots-topics.test.ts \
+            src/renderer/src/pelago-shell/pelago-ide-agent-readiness.test.ts \
+            src/renderer/src/pelago-shell/pelago-ide-agent-session-isolation.test.ts

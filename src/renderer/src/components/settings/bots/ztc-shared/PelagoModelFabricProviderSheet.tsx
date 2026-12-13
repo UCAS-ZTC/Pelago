@@ -9,6 +9,7 @@ import { useTranslate } from '@/i18n/use-translate'
 import { runWithFinally } from '@/lib/run-with-finally'
 import type { ModelFabricProvider } from '../../../../../../shared/model-fabric/model-fabric-schemas'
 import { deleteModelFabricProvider } from './pelago-model-fabric-client'
+import { clearGlobalDefaultModelFabricIf } from './PelagoModelFabricDefaultStrip'
 import { PelagoModelFabricEndpointForm } from './PelagoModelFabricEndpointForm'
 import { PelagoModelFabricKeyList } from './PelagoModelFabricKeyList'
 import { PelagoModelFabricModelList } from './PelagoModelFabricModelList'
@@ -44,6 +45,9 @@ function ProviderSheetBody({
       async () => {
         try {
           await deleteModelFabricProvider(provider.id, target)
+          if (!target || target.kind === 'local') {
+            clearGlobalDefaultModelFabricIf((cur) => cur.providerId === provider.id)
+          }
           onDeleted(provider.id)
           onClose()
           toast.success(t('pelago.modelFabric.sheet.deleted', 'Provider removed.'))

@@ -1,4 +1,3 @@
-import { PELAGO_UPSTREAM_ORCA_VERSION } from '../../shared/updater/ztc-release-repo'
 import { translateMain } from '../i18n/main-i18n'
 export type GpuAccelerationAboutPanelOptions = {
   appName: string
@@ -48,7 +47,7 @@ export function createGpuAccelerationAboutPanelOptions({
   const versionLabel = appVersion.startsWith('v') ? appVersion : `v${appVersion}`
   return {
     applicationName: appName === 'Orca' ? 'Pelago' : appName,
-    applicationVersion: `${versionLabel} (Orca v${PELAGO_UPSTREAM_ORCA_VERSION})`,
+    applicationVersion: versionLabel,
     ...(platform === 'linux' ? { copyright: status } : { credits: status })
   }
 }

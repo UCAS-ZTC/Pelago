@@ -1,5 +1,11 @@
 // Coding IDE AI Agent composer + live Git Changed Files Review strip inside PelagoIdeAgentPanel.
-import { ArrowUp, FileDiff, Infinity as InfinityIcon, Loader2 } from 'lucide-react'
+import {
+  ArrowUp,
+  FileDiff,
+  Infinity as InfinityIcon,
+  Loader2,
+  SlidersHorizontal
+} from 'lucide-react'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -54,6 +60,7 @@ export function PelagoIdeAgentComposer({
   draft,
   starting,
   launchError,
+  needsModelFabricSetup = false,
   gitChangedCount,
   agentMode,
   selectedAgent,
@@ -62,13 +69,15 @@ export function PelagoIdeAgentComposer({
   onModeChange,
   onAgentChange,
   onSubmit,
-  onReviewChanges
+  onReviewChanges,
+  onOpenModelFabricSettings
 }: {
   worktreeId: string | null
   canSend?: boolean
   draft: string
   starting: boolean
   launchError: string | null
+  needsModelFabricSetup?: boolean
   gitChangedCount: number
   agentMode: IdeAgentMode
   selectedAgent: TuiAgent
@@ -78,6 +87,7 @@ export function PelagoIdeAgentComposer({
   onAgentChange: (agent: TuiAgent) => void
   onSubmit: () => void
   onReviewChanges: () => void
+  onOpenModelFabricSettings?: () => void
 }): React.JSX.Element {
   const t = useTranslate()
 
@@ -96,7 +106,30 @@ export function PelagoIdeAgentComposer({
         onReviewChanges={onReviewChanges}
       />
 
-      {launchError ? (
+      {needsModelFabricSetup ? (
+        <div
+          data-pelago-ide-direct-setup=""
+          className="space-y-1.5 rounded-lg border border-sidebar-border bg-sidebar-accent/60 px-2.5 py-2 text-2xs leading-relaxed text-sidebar-foreground"
+        >
+          <p>
+            {t(
+              'pelago.ide.directNeedsProvider',
+              'No Model Fabric provider is configured yet. Add an API key or local Ollama model, or switch to another coding agent below.'
+            )}
+          </p>
+          {onOpenModelFabricSettings ? (
+            <button
+              type="button"
+              data-pelago-ide-open-model-fabric=""
+              onClick={onOpenModelFabricSettings}
+              className="inline-flex cursor-pointer items-center gap-1 rounded border border-sidebar-border bg-background px-2 py-0.5 text-3xs font-medium text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <SlidersHorizontal className="size-3" aria-hidden />
+              <span>{t('pelago.ide.configureModelFabric', 'Configure Model Fabric')}</span>
+            </button>
+          ) : null}
+        </div>
+      ) : launchError ? (
         <p role="alert" className="text-2xs text-destructive">
           {launchError}
         </p>

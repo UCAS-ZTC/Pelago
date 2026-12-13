@@ -6,7 +6,6 @@ import {
 import { callStructuredAgentSession } from '@/runtime/native-chat/requests/structured-agent-session-call'
 import { closeStructuredAgentSession } from '@/runtime/native-chat/requests/structured-agent-session-close'
 import { toRuntimeWorktreeSelector } from '@/runtime/rpc/targets/runtime-worktree-selector'
-import { useAppStore } from '@/store/index'
 import type { TuiAgent } from '../../../shared/agent-launch/catalog/tui-agent'
 import type {
   AgentSessionAttachResult,
@@ -18,8 +17,14 @@ import { structuredAgentSessionMessageSendMutation } from '../../../shared/agent
 import type { ExecutionHostId } from '../../../shared/execution-host/execution-host'
 import { createNonSecureContextUuid as createBrowserUuid } from '../../../shared/identifiers/non-secure-context-uuid'
 import type { RuntimeClientTarget } from '../../../shared/remote-runtime/host-catalog/runtime-client-target'
+import type { ModelFabricSelectionRef } from '../../../shared/model-fabric/model-fabric-identifiers'
+import { normalizePelagoDefaultModelFabric } from '../../../shared/agent-launch/catalog/pelago-external-agent-policy'
 import type { IdeAgentMode } from './PelagoIdeAgentComposer'
-import { setPelagoIdeAgentSession } from './pelago-ide-agent-session-registry'
+import {
+  claimPelagoIdeAgentSession,
+  releasePelagoIdeAgentSessionClaim,
+  setPelagoIdeAgentSession
+} from './pelago-ide-agent-session-registry'
 
 export async function launchPelagoIdeAgentSession({
   target,
@@ -27,6 +32,7 @@ export async function launchPelagoIdeAgentSession({
   worktreeId,
   agent,
   agentMode,
+  defaultModelFabric,
   activeRelativePath,
   prompt,
   isCurrent
@@ -36,6 +42,7 @@ export async function launchPelagoIdeAgentSession({
   worktreeId: string
   agent: TuiAgent
   agentMode: IdeAgentMode
+  defaultModelFabric?: ModelFabricSelectionRef | null
   activeRelativePath: string | null
   prompt: string
   isCurrent: () => boolean
@@ -46,10 +53,6 @@ export async function launchPelagoIdeAgentSession({
   const fullText = `${modePrefix}${fileContext}${prompt}`
   const sessionId = createBrowserUuid()
   const tabId = createBrowserUuid()
-  const priorTerminalTabId =
-    useAppStore
-      .getState()
-      .unifiedTabsByWorktree[worktreeId]?.find((tab) => tab.contentType === 'terminal')?.id ?? null
 
   const [supportsCreateMessage, supportsTabId] = await Promise.all([
     supportsStructuredAgentSessionCreateMessage(target).catch(() => false),
@@ -66,40 +69,70 @@ export async function launchPelagoIdeAgentSession({
     role: 'user' as const,
     blocks: [{ type: 'text' as const, text: fullText }]
   }
+  const launchOptions: Record<string, string> = {}
+  if (agentMode !== 'agent') {
+    launchOptions.interactionMode = 'plan'
+  }
+  const normalizedDefault =
+    target.kind === 'local' && agent === 'pelago-direct'
+      ? normalizePelagoDefaultModelFabric(defaultModelFabric)
+      : null
+  if (normalizedDefault) {
+    launchOptions.model = `${normalizedDefault.providerId}/${normalizedDefault.modelId}`
+  }
   const params = structuredAgentSessionCreateParams({
     sessionId,
     worktree: toRuntimeWorktreeSelector(worktreeId),
     agent,
     ...(supportsTabId ? { tabId } : {}),
-    ...(agentMode !== 'agent' ? { options: { interactionMode: 'plan' } } : {}),
+    ...(Object.keys(launchOptions).length > 0 ? { options: launchOptions } : {}),
     ...(supportsCreateMessage
       ? { firstMessage: { clientMessageId: createBrowserUuid(), body: messageBody } }
       : {}),
     randomUuid: createBrowserUuid
   })
-  const result = await callStructuredAgentSession<
-    AgentSessionMutationResult<AgentSessionAttachResult>
-  >(target, 'agentSession.create', params)
+  // Claim scoped ownership before `agentSession.create` so immediate host snapshots cannot leak into Bottom Terminal.
+  claimPelagoIdeAgentSession(hostId, worktreeId, sessionId)
+  let result: AgentSessionMutationResult<AgentSessionAttachResult>
+  try {
+    result = await callStructuredAgentSession<AgentSessionMutationResult<AgentSessionAttachResult>>(
+      target,
+      'agentSession.create',
+      params
+    )
+  } catch (error) {
+    releasePelagoIdeAgentSessionClaim(hostId, worktreeId, sessionId)
+    throw error
+  }
   if (!isCurrent()) {
     if (result.ok) {
       void closeStructuredAgentSession(target, sessionId).catch(() => undefined)
+    } else {
+      releasePelagoIdeAgentSessionClaim(hostId, worktreeId, sessionId)
     }
     return { ok: 'stale' }
   }
   if (!result.ok) {
+    releasePelagoIdeAgentSessionClaim(hostId, worktreeId, sessionId)
     return { ok: false, message: result.refusal.message }
   }
   if (!supportsCreateMessage) {
-    const sendResult = await callStructuredAgentSession<AgentSessionMutationResult<unknown>>(
-      target,
-      'agentSession.send',
-      structuredAgentSessionMessageSendMutation({
-        sessionId,
-        clientOperationId: createBrowserUuid(),
-        expectedRuntimeFence: result.fence,
-        body: messageBody
-      })
-    )
+    let sendResult: AgentSessionMutationResult<unknown>
+    try {
+      sendResult = await callStructuredAgentSession<AgentSessionMutationResult<unknown>>(
+        target,
+        'agentSession.send',
+        structuredAgentSessionMessageSendMutation({
+          sessionId,
+          clientOperationId: createBrowserUuid(),
+          expectedRuntimeFence: result.fence,
+          body: messageBody
+        })
+      )
+    } catch (error) {
+      void closeStructuredAgentSession(target, sessionId).catch(() => undefined)
+      throw error
+    }
     if (!isCurrent()) {
       void closeStructuredAgentSession(target, sessionId).catch(() => undefined)
       return { ok: 'stale' }
@@ -121,11 +154,5 @@ export async function launchPelagoIdeAgentSession({
     hostId,
     worktreeId
   })
-  // Keep Bottom Terminal locked on its terminal tab instead of letting create hijack the dock.
-  if (priorTerminalTabId) {
-    window.queueMicrotask(() => {
-      useAppStore.getState().activateTab?.(priorTerminalTabId, { recordFocus: false })
-    })
-  }
   return { ok: true }
 }

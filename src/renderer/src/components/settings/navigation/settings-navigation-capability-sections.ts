@@ -1,6 +1,7 @@
 import { LinearIcon } from '@/components/icons/LinearIcon'
 import { getAccountsPaneSearchEntries } from '@/components/settings/accounts/accounts-search'
 import { getAgentsPaneSearchEntries } from '@/components/settings/agents/agents-search'
+import { getModelsPaneSearchEntries } from '@/components/settings/models/models-search'
 import { getComputerUsePaneSearchEntries } from '@/components/settings/computer-use/computer-use-search'
 import { getGeneralPaneSearchEntries } from '@/components/settings/general/general-search'
 import { getIntegrationsPaneSearchEntries } from '@/components/settings/integrations/integrations-search'
@@ -19,6 +20,7 @@ import {
   Bot,
   BrushCleaning,
   CircleUserRound,
+  Layers,
   Mic,
   MousePointerClick,
   Network,
@@ -40,6 +42,17 @@ export function buildCapabilitySettingsSections(
 ): SettingsNavSection[] {
   const showDesktopOnlySettings = !isWebClient
   return [
+    {
+      id: 'models',
+      title: t('pelago.settings.models.title', 'Models & Keys'),
+      description: t(
+        'pelago.settings.models.description',
+        'Manage your own API keys, local Magpie / Ollama gateways, cross-provider route groups, and default model.'
+      ),
+      icon: Layers,
+      searchEntries: getModelsPaneSearchEntries(t),
+      group: 'capabilities'
+    },
     {
       id: 'agents',
       title: t('auto.hooks.useSettingsNavigationMetadata.b49abbd2f7', 'Agents'),

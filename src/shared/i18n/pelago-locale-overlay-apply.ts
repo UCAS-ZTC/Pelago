@@ -1,29 +1,64 @@
 // Applies a loaded Pelago translation overlay to an i18next instance without statically bundling JSON catalogs.
 import type { i18n as I18nInstance } from 'i18next'
+import { sanitizePelagoLocaleCatalog } from './pelago-brand-copy'
 
 const appliedOverlaysByInstance = new WeakMap<I18nInstance, Set<string>>()
+const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype'])
+const MAX_MERGE_DEPTH = 16
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return false
+  }
+  const proto: unknown = Object.getPrototypeOf(value)
+  return proto === Object.prototype || proto === null
 }
 
-/** Returns a new catalog object with `overlay` deep-merged over `base` without mutating either input. */
+function setSafeProperty(target: Record<string, unknown>, key: string, value: unknown): void {
+  Object.defineProperty(target, key, {
+    value,
+    enumerable: true,
+    writable: true,
+    configurable: true
+  })
+}
+
+function mergeCatalogRecords(
+  base: Record<string, unknown>,
+  overlay: Record<string, unknown>,
+  depth: number
+): Record<string, unknown> {
+  const merged: Record<string, unknown> = {}
+  for (const [key, value] of Object.entries(base)) {
+    if (!FORBIDDEN_KEYS.has(key)) {
+      setSafeProperty(merged, key, value)
+    }
+  }
+  for (const [key, value] of Object.entries(overlay)) {
+    if (FORBIDDEN_KEYS.has(key)) {
+      continue
+    }
+    const existing = Object.hasOwn(merged, key) ? merged[key] : undefined
+    const nextValue =
+      depth > 0 && isPlainRecord(existing) && isPlainRecord(value)
+        ? mergeCatalogRecords(existing, value, depth - 1)
+        : value
+    setSafeProperty(merged, key, nextValue)
+  }
+  return merged
+}
+
+/** Returns a new catalog object with sanitized `overlay` deep-merged over sanitized `base` without mutating either input. */
 export function mergeLocaleCatalogWithOverlay(
   base: Record<string, unknown>,
   overlay: Record<string, unknown> | undefined
 ): Record<string, unknown> {
+  const sanitizedBase = sanitizePelagoLocaleCatalog(base)
   if (!overlay) {
-    return base
+    return sanitizedBase
   }
-  const merged: Record<string, unknown> = { ...base }
-  for (const [key, value] of Object.entries(overlay)) {
-    const existing = merged[key]
-    merged[key] =
-      isPlainRecord(existing) && isPlainRecord(value)
-        ? mergeLocaleCatalogWithOverlay(existing, value)
-        : value
-  }
-  return merged
+  const sanitizedOverlay = sanitizePelagoLocaleCatalog(overlay)
+  return mergeCatalogRecords(sanitizedBase, sanitizedOverlay, MAX_MERGE_DEPTH)
 }
 
 export function hasPelagoLocaleOverlayApplied(instance: I18nInstance, locale: string): boolean {
@@ -43,7 +78,13 @@ export function applyPelagoLocaleOverlayData(
   if (applied?.has(locale)) {
     return
   }
-  instance.addResourceBundle(locale, 'translation', overlay, true, true)
+  instance.addResourceBundle(
+    locale,
+    'translation',
+    sanitizePelagoLocaleCatalog(overlay),
+    true,
+    true
+  )
   if (!applied) {
     applied = new Set<string>()
     appliedOverlaysByInstance.set(instance, applied)

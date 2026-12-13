@@ -5,8 +5,13 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { isValidZtcSharedTopicName } from '../../../shared/ztc-bots/ztc-shared-bot-contract'
 import { applyApprovedSharedMemoryProposal } from './pelago-shared-memory-governance'
+import { rollbackSharedMemoryAudit } from './pelago-shared-memory-rollback'
+import { createBotMemoryRecord } from '../bot-memory-record'
+import { localBotHomeFilesystem } from '../bot-home'
 import {
   deleteZtcSharedTopic,
+  ensureZtcSharedBotFolder,
+  readZtcSharedSnapshot,
   readZtcSharedTopic,
   writeZtcSharedTopic
 } from '../ztc-shared/ztc-shared-bot-store'
@@ -100,6 +105,9 @@ describe('Pelago Shared Memory & Topic Governance Proposal Executor', () => {
       spanIds: undefined
     })
     expect(linkRes.afterJson).toContain('part_1234abcd')
+    expect(JSON.parse(linkRes.afterJson!)).toMatchObject({
+      provenance: { scopeKey: 'shared', factText: 'Q4 ARR $18M' }
+    })
 
     await expect(
       applyApprovedSharedMemoryProposal(fakeRuntime, 'shared_memory.edit', '_shared/MEMORY.md', {
@@ -129,5 +137,123 @@ describe('Pelago Shared Memory & Topic Governance Proposal Executor', () => {
         /Invalid shared memory/i
       )
     }
+  })
+
+  it('rolls back shared MEMORY.md edits, shared topics, and provenance links while rejecting tampered paths', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'pelago-rollback-'))
+    tempDirs.push(dir)
+    const memoryRecord = createBotMemoryRecord(localBotHomeFilesystem)
+    const unlinkMock = vi.fn(async () => true)
+    const fakeRuntime = {
+      bots: {
+        assertEnabled: () => undefined,
+        memory: memoryRecord
+      },
+      pelagoArtifacts: {
+        unlinkMemoryProvenance: unlinkMock
+      }
+    } as never
+
+    await ensureZtcSharedBotFolder(undefined, dir)
+    const initial = await readZtcSharedSnapshot(undefined, dir)
+    const customBefore =
+      '# Custom Shared Memory Header\n\n<!-- keep comment -->\n- Release freeze is Fridays · from: Ops (2026-12-12)\n'
+    await memoryRecord.restoreExact(
+      '_shared',
+      join(dir, '_shared'),
+      { kind: 'owner' },
+      customBefore
+    )
+    const mutatedMemory =
+      '# Rewritten Header\n- Release freeze is Fridays · from: Mutated (2026-12-13)\n- Temporary bad fact\n'
+    await memoryRecord.restoreExact(
+      '_shared',
+      join(dir, '_shared'),
+      { kind: 'owner' },
+      mutatedMemory
+    )
+    expect((await readZtcSharedSnapshot(undefined, dir)).memory).toContain('Temporary bad fact')
+
+    const baseAudit = {
+      auditId: 'aud_mem_1',
+      createdAt: 1,
+      actorKind: 'bot' as const,
+      actorBotId: 'bot-1',
+      actorBotName: 'Analyst',
+      authorizedByBotId: null,
+      delegationId: null,
+      proposalId: null,
+      action: 'shared_memory.edit' as const,
+      targetId: '_shared/MEMORY.md',
+      summary: 'Added temp fact',
+      reason: null,
+      beforeJson: JSON.stringify({ memory: customBefore }),
+      afterJson: JSON.stringify({
+        memory: mutatedMemory,
+        provenance: {
+          scopeKey: 'shared',
+          factText: 'Already present fact',
+          artifactId: 'part_1234abcd'
+        }
+      }),
+      rolledBackAt: null
+    }
+    await rollbackSharedMemoryAudit(fakeRuntime, baseAudit, { memory: customBefore }, dir)
+    const restored = await readZtcSharedSnapshot(undefined, dir)
+    // Lossless restore: exact header, HTML comment, provenance tag, and timestamp are all restored verbatim.
+    expect(restored.memory).toBe(customBefore)
+    expect(unlinkMock).toHaveBeenCalledWith('shared', 'Temporary bad fact')
+    expect(unlinkMock).toHaveBeenCalledWith('shared', 'Already present fact')
+    void initial
+
+    // Topic rollback: restore prior content, then delete when before.content === null
+    await writeZtcSharedTopic('runbook.md', '# New Runbook', undefined, dir)
+    await rollbackSharedMemoryAudit(
+      fakeRuntime,
+      { ...baseAudit, targetId: '_shared/memory/runbook.md' },
+      { name: 'runbook.md', content: '# Old Runbook' },
+      dir
+    )
+    expect(await readZtcSharedTopic('runbook.md', undefined, dir)).toBe('# Old Runbook')
+
+    await rollbackSharedMemoryAudit(
+      fakeRuntime,
+      { ...baseAudit, targetId: '_shared/memory/runbook.md' },
+      { name: 'runbook.md', content: null },
+      dir
+    )
+    expect(await readZtcSharedTopic('runbook.md', undefined, dir)).toBeNull()
+
+    // Provenance-link rollback
+    unlinkMock.mockClear()
+    await rollbackSharedMemoryAudit(
+      fakeRuntime,
+      {
+        ...baseAudit,
+        beforeJson: null,
+        afterJson: JSON.stringify({
+          provenance: { scopeKey: 'shared', factText: 'Q4 ARR $18M', artifactId: 'part_1234abcd' }
+        })
+      },
+      {},
+      dir
+    )
+    expect(unlinkMock).toHaveBeenCalledWith('shared', 'Q4 ARR $18M')
+
+    // Reject path traversal & Windows reserved names inside tampered beforeJson
+    await expect(
+      rollbackSharedMemoryAudit(fakeRuntime, baseAudit, { name: '../evil.md', content: 'x' }, dir)
+    ).rejects.toThrow(/Invalid shared topic name/i)
+    await expect(
+      rollbackSharedMemoryAudit(fakeRuntime, baseAudit, { name: 'NUL.md', content: 'x' }, dir)
+    ).rejects.toThrow(/Invalid shared topic name/i)
+    await expect(
+      rollbackSharedMemoryAudit(
+        fakeRuntime,
+        { ...baseAudit, beforeJson: null, afterJson: null },
+        {},
+        dir
+      )
+    ).rejects.toThrow(/No previous shared memory snapshot/i)
   })
 })

@@ -16,7 +16,6 @@ import {
   teamDisablesUpdatesFor
 } from '../../../../../shared/orca-profiles/orca-cloud-team-policy'
 import { resolveAutomaticUpdateMode } from '../../../../../shared/updater/automatic-update-mode'
-import { PELAGO_UPSTREAM_ORCA_VERSION } from '../../../../../shared/updater/ztc-release-repo'
 import { getBuiltInAppIconUrl } from '../appearance/app-icon-urls'
 import { UpdateStatusRow } from './UpdateStatusRow'
 import { getUpdateStatusRowModel } from './update-status-row-model'
@@ -190,11 +189,7 @@ export function GeneralUpdateSettingsSection({
           onRestart={handleRestartToUpdate}
         />
         <div className="ms-10 pt-2 text-2xs text-muted-foreground">
-          {t(
-            'ztc.about.attribution',
-            'Upstream base: Orca v{{baseVersion}} (MIT License) · UCAS-ZTC/Pelago',
-            { baseVersion: PELAGO_UPSTREAM_ORCA_VERSION }
-          )}
+          {t('ztc.about.attribution', 'MIT Open Source · UCAS-ZTC/Pelago')}
         </div>
       </SearchableSetting>
       {isWebClientLocation() ? null : <AutomaticUpdatesSetting appVersion={appVersion} />}

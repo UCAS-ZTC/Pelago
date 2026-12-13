@@ -7,6 +7,7 @@ import {
 import type { ExecutionHostId } from '../../execution-host/execution-host'
 import type { TuiAgent } from '../catalog/tui-agent'
 import { filterEnabledTuiAgents, TUI_AGENT_AUTO_PICK_ORDER } from '../catalog/tui-agent-selection'
+import { filterVisiblePelagoAgents } from '../catalog/pelago-external-agent-policy'
 import type { AgentSessionChatProgram } from '../../agent-session/agent-discovery/agent-session-agent-availability'
 import { agentSessionInstallCommand } from '../../agent-session/lifecycle/launch/agent-session-setup-commands'
 
@@ -37,9 +38,12 @@ export function orderAgentLaunchPickerAgents(
 ): TuiAgent[] {
   const enabled = filterEnabledTuiAgents(detected, disabled)
   const ordered = TUI_AGENT_AUTO_PICK_ORDER.filter((agent) => enabled.includes(agent))
-  return defaultAgent && defaultAgent !== 'blank' && ordered.includes(defaultAgent)
-    ? [defaultAgent, ...ordered.filter((agent) => agent !== defaultAgent)]
+  const directFirst = ordered.includes('pelago-direct')
+    ? (['pelago-direct', ...ordered.filter((agent) => agent !== 'pelago-direct')] as TuiAgent[])
     : ordered
+  return defaultAgent && defaultAgent !== 'blank' && directFirst.includes(defaultAgent)
+    ? [defaultAgent, ...directFirst.filter((agent) => agent !== defaultAgent)]
+    : directFirst
 }
 
 export type ChatUnavailableReason =
@@ -71,7 +75,9 @@ export function agentMenuRowReady(row: NewTabAgentMenuRow): boolean {
 }
 
 export type NewTabAgentMenuSettings = NativeChatDefaultSettings &
-  Partial<Pick<GlobalSettings, 'defaultTuiAgent' | 'disabledTuiAgents'>>
+  Partial<
+    Pick<GlobalSettings, 'defaultTuiAgent' | 'disabledTuiAgents' | 'pelagoEnabledExternalAgents'>
+  >
 
 export function buildNewTabAgentMenuRows(args: {
   settings: NewTabAgentMenuSettings | null | undefined
@@ -86,7 +92,7 @@ export function buildNewTabAgentMenuRows(args: {
 }): NewTabAgentMenuRow[] {
   const { settings } = args
   const defaultAgent = settings?.defaultTuiAgent
-  const installed = filterEnabledTuiAgents(args.detectedOnHost ?? [], settings?.disabledTuiAgents)
+  const installed = filterVisiblePelagoAgents(args.detectedOnHost ?? [], settings)
   if (args.hostChatAnswer('claude') === 'no-chats') {
     return orderAgentLaunchPickerAgents(defaultAgent, installed).map((agent) => ({
       kind: 'terminal',
@@ -95,7 +101,7 @@ export function buildNewTabAgentMenuRows(args: {
   }
   const runnable: TuiAgent[] = []
   const unavailable = new Map<TuiAgent, ChatUnavailableReason>()
-  const chatAgents = filterEnabledTuiAgents(args.chatAgents, settings?.disabledTuiAgents)
+  const chatAgents = filterVisiblePelagoAgents(args.chatAgents, settings)
   const canOpen = (agent: TuiAgent): boolean =>
     chatProgramOffered(args.chatProgram(agent)) ||
     (args.chatProgram(agent) === 'unknown' && installed.includes(agent))
@@ -120,10 +126,10 @@ export function buildNewTabAgentMenuRows(args: {
       continue
     }
     const program = args.chatProgram(agent)
-    if (answer === 'yes' && (canOpen(agent) || needsSetup(agent))) {
+    if (answer === 'yes' && (canOpen(agent) || needsSetup(agent) || agent === 'pelago-direct')) {
       runnable.push(agent)
-    } else if (agent === 'pelago-direct' && (program === 'missing' || answer !== 'yes')) {
-      // Omit unconfigured built-in HTTP agent rather than rendering a misleading "Not installed" CLI row.
+    } else if (agent === 'pelago-direct' && answer !== 'yes') {
+      // Omit built-in local HTTP agent on unsupported remote/WSL hosts rather than showing "Not installed".
       continue
     } else {
       unavailable.set(

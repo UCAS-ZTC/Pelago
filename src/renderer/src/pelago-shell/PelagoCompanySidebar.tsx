@@ -1,6 +1,6 @@
 // Unified 256px Executive Atelier left sidebar (department-grouped 2-line roster) & 64px collapsible monogram avatar rail.
 import { useMemo } from 'react'
-import { Brain, Code2, Home, Network, Plus, Zap } from 'lucide-react'
+import { Brain, Code2, Home, Layers, Network, Plus, Zap } from 'lucide-react'
 import { hasMacTrafficLights } from '@/app-shell/chrome/app-window-chrome'
 import { navigateFromRail } from '@/components/app-rail/app-rail-navigation'
 import { openCodeWorkspaceFromRail } from '@/components/app-rail/pelago-code-workspace-switch'
@@ -79,6 +79,7 @@ export function PelagoCompanySidebar({
   const t = useTranslate()
   const activeView = useAppStore((s) => s.activeView)
   const ztcSection = useAppStore((s) => s.ztcDashboardSection)
+  const ztcSharedHubTab = useAppStore((s) => s.ztcSharedHubTab)
   const repoCount = useAppStore((s) => s.repos.length)
   const fallbackGroupRoomId = useAppStore(selectActiveBotGroupRoomId)
   const resolvedActiveGroupId = activeGroupId !== undefined ? activeGroupId : fallbackGroupRoomId
@@ -120,7 +121,10 @@ export function PelagoCompanySidebar({
 
   const isBriefing = activeView === 'ztc-dashboard' && ztcSection === 'cards'
   const isOrg = activeView === 'ztc-dashboard' && ztcSection === 'org'
-  const isShared = activeView === 'ztc-dashboard' && ztcSection === 'shared'
+  const isModels =
+    activeView === 'ztc-dashboard' && ztcSection === 'shared' && ztcSharedHubTab === 'models'
+  const isShared =
+    activeView === 'ztc-dashboard' && ztcSection === 'shared' && ztcSharedHubTab !== 'models'
   const isProjects =
     (activeView === 'terminal' && activeBotId === null && resolvedActiveGroupId === null) ||
     activeView === 'tasks' ||
@@ -161,11 +165,26 @@ export function PelagoCompanySidebar({
       onClick: () => runNav(() => openCodeWorkspaceFromRail(useAppStore), onAfterNavigate)
     },
     {
+      id: 'models',
+      label: t('pelago.nav.models', 'Models & Keys'),
+      icon: Layers,
+      active: isModels,
+      onClick: () =>
+        runNav((s) => s.openZtcDashboardPage('shared', { sharedTab: 'models' }), onAfterNavigate)
+    },
+    {
       id: 'shared',
       label: t('pelago.nav.sharedBrain', 'Shared Brain'),
       icon: Brain,
       active: isShared,
-      onClick: () => runNav((s) => s.openZtcDashboardPage('shared'), onAfterNavigate)
+      onClick: () =>
+        runNav(
+          (s) =>
+            s.openZtcDashboardPage('shared', {
+              sharedTab: s.ztcSharedHubTab === 'models' ? 'memory' : s.ztcSharedHubTab
+            }),
+          onAfterNavigate
+        )
     },
     {
       id: 'automations',

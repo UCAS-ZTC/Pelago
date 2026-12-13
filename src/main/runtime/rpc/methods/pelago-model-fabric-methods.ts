@@ -16,6 +16,7 @@ import {
   PelagoModelFabricUpsertRouteGroupParams
 } from '../../../../shared/model-fabric/model-fabric-rpc-params'
 import type { ModelFabricProvider } from '../../../../shared/model-fabric/model-fabric-schemas'
+import { scrubUrlSecrets } from '../../../../shared/model-fabric/model-fabric-url-normalization'
 import {
   LastGoodHandEditedError,
   LastGoodUnreadableError
@@ -56,7 +57,7 @@ function mapStoreError(error: unknown): never {
     )
   }
   const raw = error instanceof Error ? error.message : 'Model Fabric operation failed.'
-  const sanitized = raw.replace(PATH_LIKE_RE, '<path>').slice(0, 300)
+  const sanitized = scrubUrlSecrets(raw).replace(PATH_LIKE_RE, '<path>').slice(0, 300)
   throw new InvalidArgumentError(sanitized || 'Model Fabric operation failed.')
 }
 

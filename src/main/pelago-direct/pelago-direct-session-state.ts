@@ -5,6 +5,7 @@ import { agentJournalItemKey } from '../../shared/agent-session/journal/agent-se
 import type { AgentSessionRecord } from '../../shared/agent-session/lifecycle/agent-session-record'
 import type { AgentSessionPromptResponse } from '../../shared/agent-session/requests/prompts/agent-session-question-answer'
 import type { Bot } from '../../shared/bot-types'
+import type { ModelFabricSelectionRef } from '../../shared/model-fabric/model-fabric-identifiers'
 import type {
   PelagoModelBudget,
   PelagoRoutableTier
@@ -26,7 +27,6 @@ import { buildDirectJournalIdentity } from './pelago-direct-journal-input'
 import { PelagoDirectMcpBridge } from './pelago-direct-mcp-bridge'
 import {
   formatPelagoDirectModelOptionId,
-  listPelagoDirectModelOptions,
   resolvePelagoDirectSelection
 } from './pelago-direct-model-catalog'
 import { PelagoDirectPromptRegistry } from './pelago-direct-prompt-registry'
@@ -36,7 +36,12 @@ import {
   extractDirectUserText,
   rejectDirectDispatch
 } from './pelago-direct-session-turn'
-import { createCompactionNoticeGate } from './pelago-direct-session-turn-helpers'
+import {
+  buildDirectEndedLifecycleEvent,
+  createCompactionNoticeGate,
+  loadPelagoDirectOpenCatalog,
+  raceWithUnrefTimeout
+} from './pelago-direct-session-turn-helpers'
 import type { PelagoDirectInteractionMode } from './pelago-direct-tool-definitions'
 
 type DirectDispatchInput = Parameters<StructuredAgentSessionAdapter['dispatch']>[0]
@@ -52,6 +57,7 @@ export type PelagoDirectSessionDeps = {
   reads: () => Pick<AgentSessionJournalReads, 'contextFloor' | 'visitItems' | 'cursor'>
   readRecord: () => AgentSessionRecord | null
   readBot: () => Bot | null
+  readGlobalDefaultModelFabric?: () => ModelFabricSelectionRef | null
   initialBotId?: string | null
   readActsForOwner?: () => boolean
   resolveBotBudget?: (bot: Bot) => Promise<PelagoModelBudget | undefined>
@@ -71,6 +77,7 @@ export class PelagoDirectSession {
   readonly heldSends = new Set<string>()
   readonly mcpBridge: PelagoDirectMcpBridge
   private userPickedModel = false
+  private dispatching = false
   permissionChoice: AgentChatPermissionChoice
   activeTurn: ActiveDirectTurn | null = null
   opened = false
@@ -99,19 +106,14 @@ export class PelagoDirectSession {
     if (this.closed) {
       throw new Error('Pelago Direct session closed before open.')
     }
-    const { models, defaultModelId } = await listPelagoDirectModelOptions()
     const record = this.deps.readRecord()
-    const resolved = await resolvePelagoDirectSelection({
+    const { models, defaultModelId, nextModel } = await loadPelagoDirectOpenCatalog({
       explicitUserModelOption: this.userPickedModel ? this.selected.get('model') : undefined,
       recordModelFabric: record?.modelFabric,
       botModelFabric: this.deps.readBot()?.modelFabric,
-      savedModelOption: this.selected.get('model')
+      savedModelOption: this.selected.get('model'),
+      globalDefaultModelFabric: this.deps.readGlobalDefaultModelFabric?.() ?? null
     })
-    const nextModel = resolved
-      ? formatPelagoDirectModelOptionId(resolved.selection.providerId, resolved.selection.modelId)
-      : defaultModelId && !this.selected.has('model')
-        ? defaultModelId
-        : null
     if (nextModel) {
       this.selected.set('model', nextModel)
     }
@@ -143,8 +145,8 @@ export class PelagoDirectSession {
     if (this.closed || (input.isCurrent && !input.isCurrent())) {
       return rejectDirectDispatch('providerExited')
     }
-    if (this.activeTurn) {
-      return rejectDirectDispatch('writeFailed')
+    if (this.activeTurn || this.dispatching) {
+      return rejectDirectDispatch('queueFull')
     }
     const text = extractDirectUserText(input.body)
     if (!text && !hasDirectDispatchContent(input.body.blocks)) {
@@ -152,25 +154,38 @@ export class PelagoDirectSession {
     }
     input.signal?.throwIfAborted()
     input.onInputPreparation?.()
+    this.dispatching = true
+    try {
+      return await this.runAuthorizedDispatch(input, text)
+    } finally {
+      this.dispatching = false
+    }
+  }
 
+  private async runAuthorizedDispatch(
+    input: DirectDispatchInput,
+    text: string
+  ): Promise<AgentSessionDispatchOutcome> {
     const bot = this.deps.readBot()
     const resolved = await resolvePelagoDirectSelection({
       turnModelOption: input.executionOptions?.model,
       explicitUserModelOption: this.userPickedModel ? this.selected.get('model') : undefined,
       recordModelFabric: this.deps.readRecord()?.modelFabric,
       botModelFabric: bot?.modelFabric,
-      savedModelOption: this.selected.get('model')
+      savedModelOption: this.selected.get('model'),
+      globalDefaultModelFabric: this.deps.readGlobalDefaultModelFabric?.() ?? null
     })
     if (!resolved) {
-      return rejectDirectDispatch('writeFailed')
+      return rejectDirectDispatch('modelNotSelected')
     }
     const interactionMode: PelagoDirectInteractionMode =
       input.executionOptions?.interactionMode ??
       (this.selected.get('interactionMode') === 'plan' ? 'plan' : 'default')
-    this.selected.set(
-      'model',
-      formatPelagoDirectModelOptionId(resolved.selection.providerId, resolved.selection.modelId)
+    const modelId = formatPelagoDirectModelOptionId(
+      resolved.selection.providerId,
+      resolved.selection.modelId
     )
+    this.selected.set('model', modelId)
     this.selected.set('interactionMode', interactionMode)
 
     this.heldSends.add(input.clientMessageId)
@@ -180,6 +195,9 @@ export class PelagoDirectSession {
       input.signal?.throwIfAborted()
       if (this.closed || (input.isCurrent && !input.isCurrent())) {
         return rejectDirectDispatch('providerExited')
+      }
+      if (this.activeTurn) {
+        return rejectDirectDispatch('queueFull')
       }
       const turnId = `pd-turn-${randomUUID()}`
       const startedAt = Date.now()
@@ -273,21 +291,8 @@ export class PelagoDirectSession {
   }
 
   async awaitTurnEnd(timeoutMs = 2_000): Promise<void> {
-    const active = this.activeTurn
-    if (!active) {
-      return
-    }
-    let timer: ReturnType<typeof setTimeout> | undefined
-    try {
-      await Promise.race([
-        active.done,
-        new Promise<void>((resolve) => {
-          timer = setTimeout(resolve, Math.max(0, timeoutMs))
-          timer.unref()
-        })
-      ])
-    } finally {
-      clearTimeout(timer)
+    if (this.activeTurn) {
+      await raceWithUnrefTimeout(this.activeTurn.done, timeoutMs)
     }
   }
 
@@ -300,16 +305,10 @@ export class PelagoDirectSession {
     getHostModelFabricService().revokeSessionByFence(this.deps.sessionId, this.deps.fence)
     if (!this.endedEmitted) {
       this.endedEmitted = true
-      this.deps.onLifecycle({
-        type: 'ended',
-        sessionId: this.deps.sessionId,
-        reason,
-        cause: requested ? 'requested-close' : 'unexpected-exit',
-        processExit: { root: 'exited', workload: 'exited' },
-        fence: this.deps.fence,
-        acquisitionGeneration: this.deps.generation,
-        observedAt: Date.now()
-      })
+      const { sessionId, fence, generation } = this.deps
+      this.deps.onLifecycle(
+        buildDirectEndedLifecycleEvent({ sessionId, fence, generation, requested, reason })
+      )
     }
     return true
   }

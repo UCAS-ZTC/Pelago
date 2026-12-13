@@ -2,10 +2,11 @@
 import { randomUUID } from 'node:crypto'
 import { constants as fsConstants } from 'node:fs'
 import { lstat, open, realpath, rename, unlink } from 'node:fs/promises'
-import { join, resolve, sep } from 'node:path'
+import { join, resolve } from 'node:path'
 import { isValidZtcSharedTopicName } from '../../../shared/ztc-bots/ztc-shared-bot-contract'
 import { botsRootFolder, localBotHomeFilesystem, type BotHomeFilesystem } from '../bot-home'
-import { ensureZtcSharedBotFolder, ztcSharedBotsFolder } from './ztc-shared-bot-store'
+import { ensureZtcSharedBotFolder } from './ztc-shared-bot-store'
+import { assertSafeZtcSharedMemorySubdir, isPathInsideDir } from './ztc-shared-safe-fs'
 
 const topicOpChains = new Map<string, Promise<unknown>>()
 
@@ -24,21 +25,13 @@ export async function serializedZtcTopicOp<T>(name: string, fn: () => Promise<T>
   }
 }
 
-function isInsideTopicDir(dirReal: string, candidate: string): boolean {
-  const a = process.platform === 'win32' ? dirReal.toLowerCase() : dirReal
-  const b = process.platform === 'win32' ? candidate.toLowerCase() : candidate
-  const prefix = a.endsWith(sep) ? a : `${a}${sep}`
-  return b.startsWith(prefix)
-}
-
 async function resolveSafeTopicPath(
-  folder: string,
+  botsRoot: string,
   name: string
 ): Promise<{ dirReal: string; filePath: string }> {
-  const memDir = join(folder, 'memory')
-  const dirReal = resolve(await realpath(memDir))
+  const dirReal = await assertSafeZtcSharedMemorySubdir(botsRoot)
   const filePath = join(dirReal, name)
-  if (!isInsideTopicDir(dirReal, resolve(filePath))) {
+  if (!isPathInsideDir(dirReal, resolve(filePath))) {
     throw new Error('Topic path escaped shared memory directory.')
   }
   return { dirReal, filePath }
@@ -56,14 +49,14 @@ export async function readZtcSharedTopic(
   if (fs !== localBotHomeFilesystem) {
     return fs.readText(join(folder, 'memory', name))
   }
-  const { dirReal, filePath } = await resolveSafeTopicPath(folder, name)
+  const { dirReal, filePath } = await resolveSafeTopicPath(botsRoot, name)
   try {
     const st = await lstat(filePath)
     if (st.isSymbolicLink() || !st.isFile()) {
       throw new Error('Refusing to read symbolic link or non-file topic entry.')
     }
     const realFile = resolve(await realpath(filePath))
-    if (!isInsideTopicDir(dirReal, realFile)) {
+    if (!isPathInsideDir(dirReal, realFile)) {
       throw new Error('Topic file resolved outside shared memory directory.')
     }
     let flags = fsConstants.O_RDONLY
@@ -98,7 +91,7 @@ export async function writeZtcSharedTopic(
     await fs.writeText(join(folder, 'memory', name), content)
     return
   }
-  const { dirReal, filePath } = await resolveSafeTopicPath(folder, name)
+  const { dirReal, filePath } = await resolveSafeTopicPath(botsRoot, name)
   try {
     const st = await lstat(filePath)
     if (st.isSymbolicLink() || !st.isFile()) {
@@ -135,13 +128,17 @@ export async function deleteZtcSharedTopic(
   if (!isValidZtcSharedTopicName(name)) {
     throw new Error('Invalid shared memory topic filename.')
   }
-  const memDir = join(ztcSharedBotsFolder(botsRoot), 'memory')
-  const dirReal = await realpath(memDir).then(resolve, () => null)
-  if (!dirReal) {
-    return { deleted: false }
+  let dirReal: string
+  try {
+    dirReal = await assertSafeZtcSharedMemorySubdir(botsRoot)
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException)?.code === 'ENOENT') {
+      return { deleted: false }
+    }
+    throw err
   }
   const filePath = join(dirReal, name)
-  if (!isInsideTopicDir(dirReal, resolve(filePath))) {
+  if (!isPathInsideDir(dirReal, resolve(filePath))) {
     throw new Error('Topic path escaped shared memory directory.')
   }
   try {

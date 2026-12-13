@@ -7,7 +7,8 @@ const ACCOUNT_SETTINGS = {
   activeClaudeManagedAccountIdsByRuntime: 'claude',
   codexManagedAccounts: 'codex',
   activeCodexManagedAccountId: 'codex',
-  activeCodexManagedAccountIdsByRuntime: 'codex'
+  activeCodexManagedAccountIdsByRuntime: 'codex',
+  pelagoDefaultModelFabric: 'pelago-direct'
 } satisfies Partial<Record<keyof GlobalSettings, string>>
 
 /** Account changes invalidate probe answers even when the account path stays the same. */

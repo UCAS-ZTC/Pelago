@@ -1,5 +1,6 @@
 // A host's structured-session wiring for bots: preambles, own tools, the turn context, and look-around turns.
 import type { Bot } from '../../shared/bot-types'
+import type { ModelFabricSelectionRef } from '../../shared/model-fabric/model-fabric-identifiers'
 import { createBotModelFabricSessionWiring } from './bot-model-fabric-wiring'
 import { BoundedMap } from '../../shared/collections/bounded-map'
 import type { KnownPairedBotRoster } from './paired-bot-rosters'
@@ -57,7 +58,11 @@ export type WiredBot = Bot
 
 export function botStructuredSessionWiring(deps: {
   /** The host's bots, and its projects, which bots link for skills. */
-  store: () => { getBots?: () => readonly Bot[]; getRepos: () => readonly Repo[] }
+  store: () => {
+    getBots?: () => readonly Bot[]
+    getRepos: () => readonly Repo[]
+    getSettings?: () => { pelagoDefaultModelFabric?: ModelFabricSelectionRef | null }
+  }
   /** First-run setup's end, and each bot's MEMORY.md as Orca last recorded it. */
   bots: Pick<BotController, 'endFirstRun' | 'memory'>
   /** The bot's chats as a turn end reads them. */
@@ -99,18 +104,14 @@ export function botStructuredSessionWiring(deps: {
     | 'prepareSessionLinkedSkills'
     | 'reportSessionLinkedSkills'
     | 'prepareSessionLaunch'
-    | 'resolveSessionModelFabricEnv'
-    | 'isSessionModelFabricEnabled'
-    | 'resolveSessionBot'
-    | 'resolveEffectiveBotBudget'
-    | 'resolveEffectiveBotAllowedTiers'
     | 'turnContext'
     | 'readOnlySession'
     | 'quietTurnEnd'
     | 'isBotHome'
   >
 > &
-  Pick<StructuredAgentSessionRuntimeDeps, 'saveVerifiedArtifact' | 'readSessionActsForOwner'> {
+  ReturnType<typeof createBotModelFabricSessionWiring> &
+  Pick<StructuredAgentSessionRuntimeDeps, 'readSessionActsForOwner'> {
   const lookup = createBotLookupIndex(() => deps.store().getBots?.() ?? [])
   const botById = (botId: string): Bot | undefined => lookup.byId(botId)
   /** Only a new bot's Chat runs first run; its automations and threads run in the same home without. */
@@ -219,19 +220,18 @@ export function botStructuredSessionWiring(deps: {
       const bot = botOfRecord(record)
       if (bot) {
         await deps.scrubToolSecrets?.(bot)
-        await linkBotOwnSkills(botHomeFolder(bot)).catch((error: unknown) => {
-          console.warn("[bots] the bot's own skills could not be linked", bot.id, error)
-        })
+        await linkBotOwnSkills(botHomeFolder(bot)).catch((e: unknown) =>
+          console.warn("[bots] the bot's own skills could not be linked", bot.id, e)
+        )
         await syncZtcSharedSkillsForBot(botHomeFolder(bot), ztcBotSharedSkillsEnabled(bot)).catch(
-          (error: unknown) => {
-            console.warn('[bots] shared skills could not be linked', bot.id, error)
-          }
+          (e: unknown) => console.warn('[bots] shared skills could not be linked', bot.id, e)
         )
       }
     },
     ...createBotModelFabricSessionWiring({
       botById,
       botOfRecord,
+      readSettings: () => deps.store().getSettings?.(),
       listDepartments: deps.listDepartments,
       saveVerifiedArtifact: deps.saveVerifiedArtifact
     }),
@@ -294,11 +294,9 @@ export function botStructuredSessionWiring(deps: {
       try {
         const linked = await syncLinkedSkills(bot)
         launchScans.set(record.sessionId, bot.skillProjects ?? null)
-        if (LIVE_SKILLS_PROVIDERS.has(record.provider)) {
-          liveSkills.add(record.sessionId)
-        } else {
-          liveSkills.delete(record.sessionId)
-        }
+        void (LIVE_SKILLS_PROVIDERS.has(record.provider)
+          ? liveSkills.add(record.sessionId)
+          : liveSkills.delete(record.sessionId))
         return linked
       } catch (error) {
         // The chat starts without the folder; its turns list the skills instead.

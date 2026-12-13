@@ -91,6 +91,71 @@
   Pop $R0
 !macroend
 
+; Refresh existing shortcut tooltip/comment on every install or auto-update when it still
+; targets this install's $appExe (keepShortcuts preserves pins/hotkeys/AUMI but otherwise
+; leaves legacy hover tooltips stale across upgrades).
+!macro PELAGO_REFRESH_SHORTCUT_DESCRIPTION LINK
+  !ifdef APP_DESCRIPTION
+    Push $R0
+    Push $R1
+    Push $R2
+    Push $R3
+    Push $R4
+    Push $R5
+    StrCpy $R5 "${LINK}"
+    ${if} ${FileExists} $R5
+      ; Refuse to follow NTFS reparse points / symlinks (FILE_ATTRIBUTE_REPARSE_POINT = 0x400).
+      System::Call 'kernel32::GetFileAttributesW(w R5) i .R0'
+      ${if} $R0 != -1
+        IntOp $R0 $R0 & 0x400
+        ${if} $R0 == 0
+          System::Call 'ole32::CoCreateInstance(g "${ORCA_CLSID_SHELL_LINK}", p 0, i 1, g "${ORCA_IID_SHELL_LINK_W}", *p .R1) i .R0'
+          ${if} $R0 == 0
+            System::Call '$R1->0(g "${ORCA_IID_PERSIST_FILE}", *p .R2) i .R0'
+            ${if} $R0 == 0
+              ; IPersistFile::Load(path, STGM_READ = 0) avoids share-violation on read-only inspection.
+              System::Call '$R2->5(w R5, i 0) i .R0'
+              ${if} $R0 == 0
+                ; IShellLinkW::GetPath -> only update shortcuts pointing to this installation's $appExe
+                System::Call '$R1->3(w .R3, i ${NSIS_MAX_STRLEN}, p 0, i 0) i .R0'
+                ${if} $R0 == 0
+                  ${if} $R3 == $appExe
+                    ; IShellLinkW::GetDescription -> update only when comment differs from APP_DESCRIPTION
+                    System::Call '$R1->6(w .R4, i ${NSIS_MAX_STRLEN}) i .R0'
+                    ${if} $R0 != 0
+                    ${orIf} $R4 S!= "${APP_DESCRIPTION}"
+                      ; Re-verify reparse-point attribute immediately before saving.
+                      System::Call 'kernel32::GetFileAttributesW(w R5) i .R0'
+                      ${if} $R0 != -1
+                        IntOp $R0 $R0 & 0x400
+                        ${if} $R0 == 0
+                          ; IShellLinkW::SetDescription + IPersistFile::Save(path, TRUE)
+                          System::Call '$R1->7(w "${APP_DESCRIPTION}") i .R0'
+                          ${if} $R0 == 0
+                            System::Call '$R2->6(w R5, i 1) i .R0'
+                          ${endIf}
+                        ${endIf}
+                      ${endIf}
+                    ${endIf}
+                  ${endIf}
+                ${endIf}
+              ${endIf}
+              System::Call '$R2->2()'
+            ${endIf}
+            System::Call '$R1->2()'
+          ${endIf}
+        ${endIf}
+      ${endIf}
+    ${endIf}
+    Pop $R5
+    Pop $R4
+    Pop $R3
+    Pop $R2
+    Pop $R1
+    Pop $R0
+  !endif
+!macroend
+
 !macro customInstall
   !insertmacro ORCA_REGISTER_DOCUMENT_PROGID "${MARKDOWN_PROGID}" "Markdown Document"
   !insertmacro ORCA_REGISTER_DOCUMENT_PROGID "${TABULAR_PROGID}" "Tabular Document"
@@ -102,6 +167,16 @@
   !insertmacro ORCA_REPAIR_MOVED_SHORTCUT "$newStartMenuLink"
   !insertmacro ORCA_REPAIR_MOVED_SHORTCUT "$newDesktopLink"
   !insertmacro ORCA_REPAIR_MOVED_SHORTCUT "$QUICKLAUNCH\User Pinned\TaskBar\${SHORTCUT_NAME}.lnk"
+  !insertmacro PELAGO_REFRESH_SHORTCUT_DESCRIPTION "$newStartMenuLink"
+  !insertmacro PELAGO_REFRESH_SHORTCUT_DESCRIPTION "$newDesktopLink"
+  ; Avoid writing into user-writable %APPDATA% while running elevated per-machine ($installMode == "all").
+  ${if} $installMode != "all"
+    !insertmacro PELAGO_REFRESH_SHORTCUT_DESCRIPTION "$QUICKLAUNCH\User Pinned\TaskBar\${SHORTCUT_NAME}.lnk"
+    ${if} $oldShortcutName != ""
+    ${andIf} $oldShortcutName != "${SHORTCUT_NAME}"
+      !insertmacro PELAGO_REFRESH_SHORTCUT_DESCRIPTION "$QUICKLAUNCH\User Pinned\TaskBar\$oldShortcutName.lnk"
+    ${endIf}
+  ${endIf}
   ; Why: Explorer caches the association list until told otherwise.
   System::Call "shell32::SHChangeNotify(i,i,i,i) (0x08000000, 0x1000, 0, 0)"
 !macroend

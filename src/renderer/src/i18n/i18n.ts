@@ -18,6 +18,7 @@ import type { PluginLanguagePackRegistration } from '../../../shared/plugins/art
 import { withTimeout } from '../../../shared/concurrency/promise-timeout-fallback'
 import { supportedIntlLocale } from './intl-locale-support'
 import { createOrcaI18n } from '../../../shared/i18n/orca-i18n-instance'
+import { sanitizePelagoLocaleCatalog } from '../../../shared/i18n/pelago-brand-copy'
 import {
   applyPelagoLocaleOverlayData,
   hasPelagoLocaleOverlayApplied
@@ -66,11 +67,16 @@ function loadLocaleCatalog(language: string): Promise<Record<string, unknown>> |
   if (pending || !url) {
     return pending
   }
-  const request = fetchLocaleCatalog(url).finally(() => {
-    if (catalogRequests.get(language) === request) {
-      catalogRequests.delete(language)
-    }
-  })
+  const request = fetchLocaleCatalog(url)
+    .then((catalog) => {
+      loadedBaseLocales.add(language)
+      return catalog
+    })
+    .finally(() => {
+      if (catalogRequests.get(language) === request) {
+        catalogRequests.delete(language)
+      }
+    })
   catalogRequests.set(language, request)
   return request
 }
@@ -197,8 +203,15 @@ export async function loadRendererUiLanguage(language: UiLanguage): Promise<stri
   if (request) {
     const completion = Promise.all([request, overlayRequest]).then(([catalog, overlay]) => {
       if (!loadedBaseLocales.has(locale)) {
-        // Freshly parsed and never mutated, so skip i18next's defensive deep copy.
-        i18n.addResourceBundle(locale, 'translation', catalog, false, false, { skipCopy: true })
+        // Freshly parsed and never mutated, so sanitize brand copy once and skip i18next's defensive deep copy.
+        i18n.addResourceBundle(
+          locale,
+          'translation',
+          sanitizePelagoLocaleCatalog(catalog),
+          false,
+          false,
+          { skipCopy: true }
+        )
         loadedBaseLocales.add(locale)
       }
       if (overlay) {

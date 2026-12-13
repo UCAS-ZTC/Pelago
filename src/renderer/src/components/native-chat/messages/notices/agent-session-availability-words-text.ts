@@ -134,11 +134,17 @@ export const AVAILABILITY_PIECES: Record<
       values
     ),
   modelNotSelected: (values) =>
-    translate(
-      'components.native-chat.failureWords.modelNotSelected',
-      COPY.modelNotSelected,
-      values
-    ),
+    values?.agent === 'Pelago Direct' ||
+    values?.agent === translate('pelago.direct.agentName', 'Pelago Direct')
+      ? translate(
+          'pelago.direct.noReadyModel',
+          'No enabled Model Fabric provider is ready for Pelago Direct. Open Shared Brain → Model Routing to add an API key or local Ollama model, or switch to another coding agent below.'
+        )
+      : translate(
+          'components.native-chat.failureWords.modelNotSelected',
+          COPY.modelNotSelected,
+          values
+        ),
   modelUnavailableUpdate: (values) =>
     translate(
       'components.native-chat.failureWords.modelUnavailableUpdate',

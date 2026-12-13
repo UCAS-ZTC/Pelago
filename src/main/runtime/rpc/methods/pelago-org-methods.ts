@@ -24,6 +24,7 @@ import { rollbackPelagoAuditRecord } from '../../../bots/pelago-org/pelago-gover
 import { decideAndApplyPelagoProposal } from '../../../bots/pelago-org/pelago-proposal-decision'
 import { authorizePelagoGovernance } from '../../../bots/pelago-org/pelago-governance-runtime-auth'
 import { readZtcSharedDefaults } from '../../../bots/ztc-shared/ztc-shared-defaults-and-skills'
+import { isAgentRpcCaller } from '../callers/rpc-caller-identity'
 import { ownerOnly } from './bots-caller-gates'
 import { PELAGO_DEPARTMENT_METHODS } from './pelago-department-methods'
 import { PELAGO_CONFIGURE_BOT_METHOD } from './pelago-org-configure-method'
@@ -48,6 +49,9 @@ export const PELAGO_ORG_METHODS = [
           context.runtime.pelagoOrg.listDepartments(),
           context.runtime.pelagoOrg.listGroupMeta()
         ])
+      const sanitizedAudits = isAgentRpcCaller(context.caller)
+        ? recentAudits.map((entry) => ({ ...entry, beforeJson: null, afterJson: null }))
+        : recentAudits
       return {
         tree: buildOrgTreeNodes(bots, departments),
         departments,
@@ -58,7 +62,7 @@ export const PELAGO_ORG_METHODS = [
         defaultDelegationTimeoutMinutes: defaults.defaultDelegationTimeoutMinutes,
         chiefGroupTriage: defaults.chiefGroupTriage,
         pendingProposals,
-        recentAudits,
+        recentAudits: sanitizedAudits,
         delegations
       }
     }

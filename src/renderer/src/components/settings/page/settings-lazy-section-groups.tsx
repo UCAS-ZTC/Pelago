@@ -11,6 +11,7 @@ type SettingsGroupProps = {
 }
 
 const CAPABILITY_SECTIONS = new Set([
+  'models',
   'agents',
   'mcp-servers',
   'accounts',
@@ -61,6 +62,9 @@ const CapabilitySettingsGroup = lazy(() =>
   import('./settings-capability-section-renderers').then((m) => ({
     default: function CapabilitySettingsGroupInner({ context, t }: SettingsGroupProps) {
       const id = context.model.activeSectionId
+      if (id === 'models') {
+        return m.renderModelsSettingsSection(context, t)
+      }
       if (id === 'agents') {
         return m.renderAgentsSettingsSection(context, t)
       }

@@ -26,6 +26,7 @@ export type DefaultAgentSettingProps = {
   loading?: boolean
   agents: readonly AgentCatalogEntry[]
   disabledTuiAgents?: readonly TuiAgent[] | null
+  pelagoEnabledExternalAgents?: readonly TuiAgent[] | null
   catalog?: readonly AgentCatalogEntry[]
   onChange: (agent: GlobalSettings['defaultTuiAgent']) => void
 }
@@ -52,6 +53,7 @@ export function DefaultAgentSetting({
   loading = false,
   agents,
   disabledTuiAgents,
+  pelagoEnabledExternalAgents,
   catalog = agents,
   onChange
 }: DefaultAgentSettingProps): React.JSX.Element {
@@ -62,6 +64,7 @@ export function DefaultAgentSetting({
   const options = resolveDefaultAgentSelectOptions({
     installedAgents: agents,
     disabledTuiAgents,
+    pelagoEnabledExternalAgents,
     savedDefault: value,
     catalog
   })

@@ -28,6 +28,7 @@ import type { Tab } from '../../../../../shared/workspace-layout/tab-groups/tab-
 import type { ExecutionHostId } from '../../../../../shared/execution-host/execution-host'
 import { structuredAgentSessionTabId } from '../../../../../shared/agent-session/view/structured-agent-session-projection'
 import { hasStructuredAgentSessionLaunchCancellationTombstone } from '@/lib/agent-session/launch/structured-agent-session-launch-registry'
+import { isPelagoIdeOwnedAgentSession } from '@/pelago-shell/pelago-ide-agent-session-registry'
 import { withPendingPaneTitleRenames } from '../naming/pending-pane-title-renames'
 import {
   isMirroredTerminalOfAnotherEnvironment,
@@ -85,7 +86,13 @@ export function buildMirroredAgentTabs(
     .filter(
       (tab) =>
         (!mayProject || mayProject(tab)) &&
-        !hasStructuredAgentSessionLaunchCancellationTombstone(snapshot.worktree, tab.sessionId)
+        !hasStructuredAgentSessionLaunchCancellationTombstone(snapshot.worktree, tab.sessionId) &&
+        !isPelagoIdeOwnedAgentSession(
+          executionHostId,
+          snapshot.worktree,
+          tab.sessionId,
+          tab.replacesSessionId
+        )
     )
   const occupiedIds = options.currentTabsById ?? new Set(currentUnifiedTabs.map((tab) => tab.id))
   const assignedIds = new Set<string>()

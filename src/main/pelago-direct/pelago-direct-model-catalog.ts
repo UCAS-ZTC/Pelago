@@ -5,65 +5,63 @@ import {
   isSafeModelFabricProviderId,
   type ModelFabricSelectionRef
 } from '../../shared/model-fabric/model-fabric-identifiers'
+import { normalizePelagoDefaultModelFabric } from '../../shared/agent-launch/catalog/pelago-external-agent-policy'
 import {
   PELAGO_ROUTE_GROUP_PROVIDER_ID,
+  isReservedRouteGroupProviderId,
   type ModelFabricProvider,
   type ModelFabricRouteGroup
 } from '../../shared/model-fabric/model-fabric-schemas'
+import {
+  isModelExplicitlyDisabledOnProvider,
+  isModelFabricProviderRunnable,
+  isModelFabricRouteGroupRunnable
+} from '../../shared/model-fabric/model-fabric-readiness'
 import { getHostModelFabricProviderStore } from '../model-fabric/model-fabric-provider-store'
 import { collectAllImBridgeVaultSecrets } from '../im-bridge/im-bridge-vault'
 import { collectAllPelagoA2aVaultSecrets } from '../pelago-a2a/pelago-a2a-vault'
 import type { AgentModelCatalogProbe } from '../native-chat/agent-model-catalog/agent-model-catalog-discovery'
 
-function isModelExplicitlyDisabled(provider: ModelFabricProvider, modelId: string): boolean {
-  const lower = modelId.trim().toLowerCase()
-  const entry = provider.models.find((m) => m.id.trim().toLowerCase() === lower)
-  return Boolean(entry && entry.enabled === false)
+let hostGlobalDefaultModelFabricReader: (() => ModelFabricSelectionRef | null) | null = null
+
+export function setHostGlobalDefaultModelFabricReader(
+  reader: (() => ModelFabricSelectionRef | null) | null
+): void {
+  hostGlobalDefaultModelFabricReader = reader
 }
 
-function isProviderReady(provider: ModelFabricProvider): boolean {
-  if (!provider.enabled) {
-    return false
-  }
-  const hasEnabledModel = provider.models.some((m) => m.id.trim().length > 0 && m.enabled !== false)
-  if (!hasEnabledModel) {
-    return false
-  }
-  return provider.authHeaderMode === 'none' || provider.keys.some((k) => k.enabled)
-}
-
-function isRouteGroupReady(
-  group: ModelFabricRouteGroup,
-  providerById: ReadonlyMap<string, ModelFabricProvider>
-): boolean {
-  if (!group.enabled) {
-    return false
-  }
-  return group.targets.some((t) => {
-    if (t.enabled === false) {
-      return false
-    }
-    const provider = providerById.get(t.providerId)
-    return Boolean(
-      provider && isProviderReady(provider) && !isModelExplicitlyDisabled(provider, t.modelId)
-    )
-  })
+export function readHostGlobalDefaultModelFabric(): ModelFabricSelectionRef | null {
+  return normalizePelagoDefaultModelFabric(hostGlobalDefaultModelFabricReader?.() ?? null)
 }
 
 function isSelectionReady(
   sel: ModelFabricSelectionRef,
   providers: readonly ModelFabricProvider[],
-  routeGroups: readonly ModelFabricRouteGroup[]
+  routeGroups: readonly ModelFabricRouteGroup[],
+  options?: { requireListedModel?: boolean }
 ): boolean {
-  const byId = new Map(providers.map((p) => [p.id, p]))
-  if (sel.providerId === PELAGO_ROUTE_GROUP_PROVIDER_ID) {
-    const group = routeGroups.find((g) => g.id === sel.modelId)
-    return Boolean(group && isRouteGroupReady(group, byId))
+  const normalized = normalizePelagoDefaultModelFabric(sel)
+  if (!normalized) {
+    return false
   }
-  const provider = byId.get(sel.providerId)
-  return Boolean(
-    provider && isProviderReady(provider) && !isModelExplicitlyDisabled(provider, sel.modelId)
-  )
+  const byId = new Map(providers.map((p) => [p.id, p]))
+  if (normalized.providerId === PELAGO_ROUTE_GROUP_PROVIDER_ID) {
+    const group = routeGroups.find((g) => g.id === normalized.modelId)
+    return Boolean(group && isModelFabricRouteGroupRunnable(group, byId))
+  }
+  const provider = byId.get(normalized.providerId)
+  if (
+    !provider ||
+    !isModelFabricProviderRunnable(provider) ||
+    isModelExplicitlyDisabledOnProvider(provider, normalized.modelId)
+  ) {
+    return false
+  }
+  if (options?.requireListedModel) {
+    const lower = normalized.modelId.toLowerCase()
+    return provider.models.some((m) => m.id.trim().toLowerCase() === lower && m.enabled !== false)
+  }
+  return true
 }
 
 export function formatPelagoDirectModelOptionId(providerId: string, modelId: string): string {
@@ -85,8 +83,10 @@ export function parsePelagoDirectModelOptionId(
   const providerId = trimmed.slice(0, slash).trim()
   const modelId = trimmed.slice(slash + 1).trim()
   const validProvider =
-    providerId === PELAGO_ROUTE_GROUP_PROVIDER_ID || isSafeModelFabricProviderId(providerId)
-  if (!validProvider || !isSafeModelFabricModelId(modelId)) {
+    providerId === PELAGO_ROUTE_GROUP_PROVIDER_ID
+      ? isSafeModelFabricProviderId(modelId) && !isReservedRouteGroupProviderId(modelId)
+      : isSafeModelFabricProviderId(providerId) && isSafeModelFabricModelId(modelId)
+  if (!validProvider) {
     return null
   }
   return { providerId, modelId }
@@ -96,18 +96,20 @@ export function parsePelagoDirectModelOptionId(
 export async function isPelagoDirectReady(): Promise<boolean> {
   try {
     const snapshot = await getHostModelFabricProviderStore().listProviders()
-    if (snapshot.providers.some(isProviderReady)) {
+    if (snapshot.providers.some(isModelFabricProviderRunnable)) {
       return true
     }
     const byId = new Map(snapshot.providers.map((p) => [p.id, p]))
-    return snapshot.routeGroups.some((g) => isRouteGroupReady(g, byId))
+    return snapshot.routeGroups.some((g) => isModelFabricRouteGroupRunnable(g, byId))
   } catch {
     return false
   }
 }
 
 /** Builds structured chat model picker entries purely from the in-memory Model Fabric store. */
-export async function listPelagoDirectModelOptions(): Promise<{
+export async function listPelagoDirectModelOptions(
+  preferredDefault?: ModelFabricSelectionRef | null
+): Promise<{
   models: AgentSessionModelOption[]
   defaultModelId: string | null
   defaultSelection: ModelFabricSelectionRef | null
@@ -117,11 +119,24 @@ export async function listPelagoDirectModelOptions(): Promise<{
     .catch(() => ({ providers: [], routeGroups: [] }))
   const models: AgentSessionModelOption[] = []
   const byId = new Map<string, ModelFabricProvider>()
-  let defaultSelection: ModelFabricSelectionRef | null = null
+  const normalizedPreferred = normalizePelagoDefaultModelFabric(
+    preferredDefault !== undefined ? preferredDefault : readHostGlobalDefaultModelFabric()
+  )
+  const preferredReady =
+    normalizedPreferred &&
+    isSelectionReady(normalizedPreferred, snapshot.providers, snapshot.routeGroups, {
+      requireListedModel: true
+    })
+      ? normalizedPreferred
+      : null
+  const preferredOptionId = preferredReady
+    ? formatPelagoDirectModelOptionId(preferredReady.providerId, preferredReady.modelId)
+    : null
+  let defaultSelection: ModelFabricSelectionRef | null = preferredReady
 
   for (const provider of snapshot.providers) {
     byId.set(provider.id, provider)
-    if (!isProviderReady(provider)) {
+    if (!isModelFabricProviderRunnable(provider)) {
       continue
     }
     const providerLabel = provider.label.trim() || provider.id
@@ -130,12 +145,13 @@ export async function listPelagoDirectModelOptions(): Promise<{
       if (!modelId || entry.enabled === false) {
         continue
       }
-      const isDefault = models.length === 0
-      if (isDefault) {
+      const optionId = formatPelagoDirectModelOptionId(provider.id, modelId)
+      const isDefault = preferredOptionId ? optionId === preferredOptionId : models.length === 0
+      if (!preferredOptionId && isDefault) {
         defaultSelection = { providerId: provider.id, modelId }
       }
       models.push({
-        id: formatPelagoDirectModelOptionId(provider.id, modelId),
+        id: optionId,
         label: entry.displayName?.trim() || modelId,
         description: providerLabel,
         isDefault,
@@ -145,15 +161,16 @@ export async function listPelagoDirectModelOptions(): Promise<{
   }
 
   for (const group of snapshot.routeGroups) {
-    if (!isRouteGroupReady(group, byId)) {
+    if (!isModelFabricRouteGroupRunnable(group, byId)) {
       continue
     }
-    const isDefault = models.length === 0
-    if (isDefault) {
+    const optionId = formatPelagoDirectModelOptionId(PELAGO_ROUTE_GROUP_PROVIDER_ID, group.id)
+    const isDefault = preferredOptionId ? optionId === preferredOptionId : models.length === 0
+    if (!preferredOptionId && isDefault) {
       defaultSelection = { providerId: PELAGO_ROUTE_GROUP_PROVIDER_ID, modelId: group.id }
     }
     models.push({
-      id: formatPelagoDirectModelOptionId(PELAGO_ROUTE_GROUP_PROVIDER_ID, group.id),
+      id: optionId,
       label: group.label.trim() || group.id,
       description: `Route Group · ${group.strategy}`,
       isDefault,
@@ -161,13 +178,21 @@ export async function listPelagoDirectModelOptions(): Promise<{
     })
   }
 
-  return { models, defaultModelId: models[0]?.id ?? null, defaultSelection }
+  const defaultModelId =
+    (preferredOptionId && models.some((m) => m.id === preferredOptionId)
+      ? preferredOptionId
+      : null) ??
+    models[0]?.id ??
+    null
+  return { models, defaultModelId, defaultSelection }
 }
 
 /** Zero-spawn in-process `AgentModelCatalogProbe` for Pelago Direct. */
 export function createPelagoDirectModelCatalogProbe(): AgentModelCatalogProbe {
   const probe: AgentModelCatalogProbe = async () => {
-    const { models, defaultModelId } = await listPelagoDirectModelOptions()
+    const { models, defaultModelId } = await listPelagoDirectModelOptions(
+      readHostGlobalDefaultModelFabric()
+    )
     return {
       models,
       origin: 'probe',
@@ -185,29 +210,41 @@ export async function resolvePelagoDirectSelection(input: {
   recordModelFabric?: ModelFabricSelectionRef | null
   botModelFabric?: ModelFabricSelectionRef | null
   savedModelOption?: string
+  globalDefaultModelFabric?: ModelFabricSelectionRef | null
 }): Promise<{ selection: ModelFabricSelectionRef; explicit: boolean } | null> {
   const snapshot = await getHostModelFabricProviderStore()
     .listProviders()
     .catch(() => ({ providers: [], routeGroups: [] }))
-  const ready = (sel: ModelFabricSelectionRef): boolean =>
-    isSelectionReady(sel, snapshot.providers, snapshot.routeGroups)
+  const ready = (sel: ModelFabricSelectionRef, requireListedModel = false): boolean =>
+    isSelectionReady(sel, snapshot.providers, snapshot.routeGroups, { requireListedModel })
 
   const turnParsed = parsePelagoDirectModelOptionId(input.turnModelOption)
   if (turnParsed) {
     return ready(turnParsed) ? { selection: turnParsed, explicit: true } : null
   }
-  const candidates: { sel: ModelFabricSelectionRef | null | undefined; explicit: boolean }[] = [
+  const effectiveGlobalDefault = normalizePelagoDefaultModelFabric(
+    input.globalDefaultModelFabric !== undefined
+      ? input.globalDefaultModelFabric
+      : readHostGlobalDefaultModelFabric()
+  )
+  const candidates: {
+    sel: ModelFabricSelectionRef | null | undefined
+    explicit: boolean
+    requireListedModel?: boolean
+  }[] = [
     { sel: parsePelagoDirectModelOptionId(input.explicitUserModelOption), explicit: true },
     { sel: input.recordModelFabric, explicit: true },
     { sel: input.botModelFabric, explicit: false },
-    { sel: parsePelagoDirectModelOptionId(input.savedModelOption), explicit: true }
+    { sel: parsePelagoDirectModelOptionId(input.savedModelOption), explicit: true },
+    { sel: effectiveGlobalDefault, explicit: false, requireListedModel: true }
   ]
   for (const c of candidates) {
-    if (c.sel && ready(c.sel)) {
-      return { selection: c.sel, explicit: c.explicit }
+    const normalized = normalizePelagoDefaultModelFabric(c.sel)
+    if (normalized && ready(normalized, c.requireListedModel)) {
+      return { selection: normalized, explicit: c.explicit }
     }
   }
-  const { defaultSelection } = await listPelagoDirectModelOptions()
+  const { defaultSelection } = await listPelagoDirectModelOptions(effectiveGlobalDefault)
   return defaultSelection ? { selection: defaultSelection, explicit: false } : null
 }
 

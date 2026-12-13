@@ -242,6 +242,10 @@ export function buildDefaultSettings(args: {
     terminalModelQueryAuthority: true,
     defaultTuiAgent: null,
     disabledTuiAgents: [...DEFAULT_DISABLED_TUI_AGENTS],
+    // Opt-in external IDE/CLI harnesses: hidden by default so Pelago opens cleanly on Model Fabric.
+    pelagoEnabledExternalAgents: [],
+    // User-pinned global default Model Fabric provider model or route group for Pelago Direct.
+    pelagoDefaultModelFabric: null,
     pluginSystemEnabled: false,
     pluginSystemDefaultedOn: true,
     disabledPlugins: [],
