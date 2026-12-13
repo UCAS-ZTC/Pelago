@@ -32,6 +32,11 @@ export type PipelineSinkDeps = {
     message: string
     severity?: 'info' | 'warning' | 'critical'
   }) => Promise<string>
+  writeFile?: (input: {
+    relativePath: string
+    content: string
+    mode: 'overwrite' | 'append'
+  }) => Promise<string>
   now?: () => number
 }
 
@@ -68,6 +73,25 @@ function parseFiniteNumber(raw: unknown): number | null {
     return Number.isFinite(num) ? num : null
   }
   return null
+}
+
+function renderSafeSinkPathTemplate(
+  template: string,
+  evalRoot: Record<string, unknown>,
+  now: number
+): string {
+  // Reject directory separators, drive colons, `..`, or control chars inside interpolated template values.
+  return template
+    .replace(/\{\{([^}]+)\}\}/g, (_match, expr: string) => {
+      const rendered = renderSafeJsonTemplate(`{{${expr}}}`, evalRoot, now).trim()
+      if (/[/\\:]|\.\.|[\p{Cc}]/u.test(rendered)) {
+        throw new Error(
+          `Pipeline write_file sink path placeholder "{{${expr.trim()}}}" produced unsafe path characters.`
+        )
+      }
+      return rendered
+    })
+    .trim()
 }
 
 function buildEvidenceRef(
@@ -227,6 +251,20 @@ export async function applyPipelineStepSinks(
         title,
         message,
         severity: sink.severity ?? 'info'
+      })
+      summaries.push(res)
+      continue
+    }
+    if (sink.kind === 'write_file' && deps.writeFile) {
+      const relativePath = renderSafeSinkPathTemplate(sink.pathTemplate, evalRoot, now)
+      const content = renderSafeJsonTemplate(sink.contentTemplate, evalRoot, now)
+      if (!relativePath || !content.trim()) {
+        continue
+      }
+      const res = await deps.writeFile({
+        relativePath,
+        content,
+        mode: sink.mode ?? 'overwrite'
       })
       summaries.push(res)
     }

@@ -3,6 +3,7 @@ import { redactSecretLike } from '../../../../shared/crash-reporting/crash-repor
 import {
   PelagoImReconnectParams,
   PelagoImRevokePairingParams,
+  PelagoImSendBriefingParams,
   PelagoImStartPairingParams,
   PelagoImStatusParams,
   PelagoImTestSendParams,
@@ -119,6 +120,16 @@ export const PELAGO_IM_BRIDGE_METHODS = [
       return context.runtime.imBridge
         .testSend(params.channel, params.message)
         .catch(mapImBridgeError)
+    }
+  }),
+
+  defineMethod({
+    name: 'pelago.im.sendBriefing',
+    permission: 'accounts-admin',
+    params: PelagoImSendBriefingParams,
+    handler: async (params, context) => {
+      requireImBridgeOwner(context)
+      return context.runtime.imBridge.sendBriefing(params.channel).catch(mapImBridgeError)
     }
   }),
 

@@ -53,6 +53,7 @@ export function PelagoImTelegramCard({
   onStartPairing,
   onRevokePairing,
   onTestSend,
+  onSendBriefingNow,
   onReconnect
 }: {
   snapshot: ImBridgeSnapshot
@@ -64,6 +65,7 @@ export function PelagoImTelegramCard({
   onStartPairing: () => void
   onRevokePairing: () => void
   onTestSend: () => void
+  onSendBriefingNow: () => void
   onReconnect: () => void
 }): React.JSX.Element {
   const t = useTranslate()
@@ -378,8 +380,12 @@ export function PelagoImTelegramCard({
 
       <PelagoImPushToggles
         subscriptions={cfg.pushSubscriptions}
+        briefingTime={cfg.briefingTime}
+        canSendBriefing={Boolean(status.enabled && status.configured && status.pairedOwner)}
         disabled={disabled}
         onToggle={handlePushToggle}
+        onBriefingTimeChange={(briefingTime) => void onUpdate({ briefingTime })}
+        onSendBriefingNow={onSendBriefingNow}
       />
     </section>
   )

@@ -87,6 +87,20 @@ export function pipelineContainsImSink(root: PelagoPipelineNode): boolean {
   return found
 }
 
+/** Returns true if any step writes output files into the workspace via a `write_file` sink. */
+export function pipelineContainsWriteFileSink(root: PelagoPipelineNode): boolean {
+  let found = false
+  walkPipelineNodes(root, (node) => {
+    if (
+      (node.kind === 'agent_step' || node.kind === 'remote_agent_step') &&
+      node.sinks?.some((sink) => sink.kind === 'write_file')
+    ) {
+      found = true
+    }
+  })
+  return found
+}
+
 /** Returns true if any step writes to global shared cards or global Shared Brain memory. */
 export function pipelineContainsSharedSink(root: PelagoPipelineNode): boolean {
   let found = false
@@ -102,6 +116,9 @@ export function pipelineContainsSharedSink(root: PelagoPipelineNode): boolean {
         found = true
       }
       if (sink.kind === 'append_memory' && sink.scope !== 'bot') {
+        found = true
+      }
+      if (sink.kind === 'write_file') {
         found = true
       }
     }

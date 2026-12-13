@@ -65,7 +65,7 @@ export const MASK_BY_KIND: Partial<Record<PelagoSnapshotSecretKind, string>> = {
 }
 
 export const STRICT_IDENTIFIER_PATH =
-  /(?:^departments\[\d+\]\.(?:deptId|parentDeptId)$|^eventRules\[\d+\]\.(?:id|eventTypes\[\d+\]|routes\[\d+\]\.id|routes\[\d+\]\.action\.(?:eventType|emitResultEventType))$|^modelFabricProviders\[\d+\]\.(?:id|baseUrl)$|^modelFabricRouteGroups\[\d+\]\.(?:id|targets\[\d+\]\.providerId)$|^a2aPeers\[\d+\]\.(?:peerId|cardUrl|endpointUrl)$|^pipelines\[\d+\]\.(?:pipelineId|ownerBotId|schedule\.(?:cron|timezone))$|^pipelines\[\d+\]\.rootNode(?:\.(?:steps|branches|body|thenSteps|elseSteps)\[\d+\])*\.(?:id|pipelineId|peerId|outputKey)$|^(?:companyModelPolicy|departments\[\d+\]\.modelPolicy)\.(?:tierChains|specialtyChains)\.[^.[]+\[\d+\]\.providerId$)/
+  /(?:^departments\[\d+\]\.(?:deptId|parentDeptId)$|^sharedTopics\[\d+\]\.name$|^bots\[\d+\]\.(?:agent|role|departmentId)$|^eventRules\[\d+\]\.(?:id|eventTypes\[\d+\]|routes\[\d+\]\.id|routes\[\d+\]\.action\.(?:eventType|emitResultEventType))$|^modelFabricProviders\[\d+\]\.(?:id|baseUrl)$|^modelFabricRouteGroups\[\d+\]\.(?:id|targets\[\d+\]\.providerId)$|^a2aPeers\[\d+\]\.(?:peerId|cardUrl|endpointUrl)$|^pipelines\[\d+\]\.(?:pipelineId|ownerBotId|schedule\.(?:cron|timezone))$|^pipelines\[\d+\]\.rootNode(?:\.(?:steps|branches|body|thenSteps|elseSteps)\[\d+\])*\.(?:id|pipelineId|peerId|outputKey)$|^(?:companyModelPolicy|(?:departments|bots)\[\d+\]\.modelPolicy)\.(?:tierChains|specialtyChains)\.[^.[]+\[\d+\]\.providerId$)/
 
 const PIPELINE_NODE_PREFIX =
   'pipelines\\[\\d+\\]\\.rootNode(?:\\.(?:steps|branches|body|thenSteps|elseSteps)\\[\\d+\\])*'
@@ -82,7 +82,10 @@ export const MAX_LEN_RULES: readonly [RegExp, number][] = [
     ),
     40
   ],
-  [/^(?:orgTerminology\.companyName|departments\[\d+\]\.name)$/, 48],
+  [
+    /^(?:orgTerminology\.companyName|departments\[\d+\]\.name|bots\[\d+\]\.(?:name|title|managerName))$/,
+    48
+  ],
   [
     new RegExp(
       `(?:\\.effort$|^${PIPELINE_NODE_PREFIX}\\.(?:sinks\\[\\d+\\]\\.(?:blockId|seriesId)|extractConfig\\.classes\\[\\d+\\])$)`
@@ -125,6 +128,7 @@ export const MAX_LEN_RULES: readonly [RegExp, number][] = [
     500
   ],
   [/\.model$/, 512],
+  [new RegExp(`^${PIPELINE_NODE_PREFIX}\\.sinks\\[\\d+\\]\\.pathTemplate$`), 512],
   [
     new RegExp(
       `^${PIPELINE_NODE_PREFIX}\\.(?:extractConfig\\.filePathTemplate|verifyAgainstSourcePathTemplate)$`
@@ -148,12 +152,14 @@ export const MAX_LEN_RULES: readonly [RegExp, number][] = [
   [new RegExp(`^${PIPELINE_NODE_PREFIX}\\.extractConfig\\.textTemplate$`), 16_000],
   [
     new RegExp(
-      `^(?:eventRules\\[\\d+\\]\\.routes\\[\\d+\\]\\.action\\.markdownTemplate|${PIPELINE_NODE_PREFIX}\\.sinks\\[\\d+\\]\\.markdownTemplate)$`
+      `^(?:eventRules\\[\\d+\\]\\.routes\\[\\d+\\]\\.action\\.markdownTemplate|${PIPELINE_NODE_PREFIX}\\.sinks\\[\\d+\\]\\.(?:markdownTemplate|contentTemplate))$`
     ),
     20_000
   ],
+  [/^bots\[\d+\]\.soul$/, 50_000],
   [/^shared(?:Soul|Memory)$/, 100_000],
-  [/^departments\[\d+\]\.memory$/, 120_000]
+  [/^departments\[\d+\]\.memory$/, 120_000],
+  [/^sharedTopics\[\d+\]\.content$/, 200_000]
 ]
 
 const UNTRUSTED_MAP_FIELD_RE = new RegExp(

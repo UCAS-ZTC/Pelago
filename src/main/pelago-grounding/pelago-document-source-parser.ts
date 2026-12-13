@@ -19,9 +19,12 @@ import {
 import {
   DOCX_MEDIA_TYPE,
   extractDocxGroundingSource,
+  extractPptxGroundingSource,
   extractXlsxGroundingSource,
   isDocxFilePath,
+  isPptxFilePath,
   isXlsxFilePath,
+  PPTX_MEDIA_TYPE,
   XLSX_MEDIA_TYPE
 } from './pelago-ooxml-source-parser'
 import { PELAGO_OOXML_MAX_COMPRESSED_BYTES } from './pelago-ooxml-zip'
@@ -34,10 +37,13 @@ import type {
 export {
   DOCX_MEDIA_TYPE,
   extractDocxGroundingSource,
+  extractPptxGroundingSource,
   extractXlsxGroundingSource,
   isDocxFilePath,
+  isPptxFilePath,
   isXlsxFilePath,
   PELAGO_ARTIFACT_MAX_PDF_BYTES,
+  PPTX_MEDIA_TYPE,
   sha256Buffer,
   XLSX_MEDIA_TYPE
 }
@@ -207,6 +213,15 @@ export async function readGroundedDocumentFile(
       'XLSX'
     )
     return extractXlsxGroundingSource(rawBytes, displayLabel, maxTextBytes)
+  }
+  if (isPptxFilePath(absolutePath)) {
+    const rawBytes = await readBinaryDocBytesSafe(
+      absolutePath,
+      displayLabel,
+      PELAGO_OOXML_MAX_COMPRESSED_BYTES,
+      'PPTX'
+    )
+    return extractPptxGroundingSource(rawBytes, displayLabel, maxTextBytes)
   }
 
   const text = await readDirectRegularTextFile(absolutePath, displayLabel, maxTextBytes)

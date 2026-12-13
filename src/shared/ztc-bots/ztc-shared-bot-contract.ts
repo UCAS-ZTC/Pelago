@@ -13,6 +13,7 @@ export const ZTC_SHARED_DEFAULTS_FILE = 'defaults.json'
 export const ZTC_SHARED_MEMORY_BOT_ID = '__ztc_shared__'
 export const ZTC_SHARED_MEMORY_LINE_CAP = 120
 export const ZTC_SHARED_TOPIC_NAME_PATTERN = /^[a-z0-9][a-z0-9_-]{0,63}\.md$/i
+const WINDOWS_RESERVED_DEVICE_RE = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])$/i
 
 export {
   ZTC_SHARED_MEMORY_SEED,
@@ -39,7 +40,11 @@ export function ztcBotSharedSkillsEnabled(bot?: { inheritSharedSkills?: boolean 
 }
 
 export function isValidZtcSharedTopicName(name: string): boolean {
-  return ZTC_SHARED_TOPIC_NAME_PATTERN.test(name) && !name.includes('..')
+  if (!ZTC_SHARED_TOPIC_NAME_PATTERN.test(name) || name.includes('..')) {
+    return false
+  }
+  const stem = name.slice(0, -3)
+  return !WINDOWS_RESERVED_DEVICE_RE.test(stem)
 }
 
 export type ZtcSharedBotSnapshot = {
@@ -54,7 +59,7 @@ const TopicNameSchema = lazyZodSchema(() =>
   z
     .string()
     .trim()
-    .regex(ZTC_SHARED_TOPIC_NAME_PATTERN, 'Topic file name must be like topic-name.md')
+    .refine(isValidZtcSharedTopicName, 'Topic file name must be a safe topic-name.md filename')
 )
 
 export const ZtcSharedEmptyParams = lazyZodSchema(() => z.object({}))
@@ -121,6 +126,13 @@ export const ZtcSharedTopicWriteParams = lazyZodSchema(() =>
   z.strictObject({
     name: TopicNameSchema,
     content: z.string().max(200_000),
+    ...pelagoBotCallerFields()
+  })
+)
+
+export const ZtcSharedTopicDeleteParams = lazyZodSchema(() =>
+  z.strictObject({
+    name: TopicNameSchema,
     ...pelagoBotCallerFields()
   })
 )

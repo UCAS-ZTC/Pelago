@@ -4,6 +4,7 @@ import { lazyZodSchema } from '../schema/lazy-zod-schema'
 import {
   FeishuDomainSchema,
   IM_BRIDGE_MAX_SECRET_LENGTH,
+  IM_BRIEFING_TIME_RE,
   ImBridgeChannelIdSchema
 } from './im-bridge-schemas'
 
@@ -31,6 +32,7 @@ export const PelagoImUpdateFeishuParams = lazyZodSchema(() =>
     defaultBotId: z.string().trim().max(128).refine(noControlChars).nullable().optional(),
     customBaseUrl: z.string().trim().max(512).nullable().optional(),
     allowPrivateNetwork: z.boolean().optional(),
+    briefingTime: z.string().trim().regex(IM_BRIEFING_TIME_RE).nullable().optional(),
     pushSubscriptions: PushSubscriptionsPatchSchema.optional()
   })
 )
@@ -43,6 +45,7 @@ export const PelagoImUpdateTelegramParams = lazyZodSchema(() =>
     customBaseUrl: z.string().trim().max(512).nullable().optional(),
     allowPrivateNetwork: z.boolean().optional(),
     useSystemProxy: z.boolean().optional(),
+    briefingTime: z.string().trim().regex(IM_BRIEFING_TIME_RE).nullable().optional(),
     pushSubscriptions: PushSubscriptionsPatchSchema.optional()
   })
 )
@@ -63,6 +66,12 @@ export const PelagoImTestSendParams = lazyZodSchema(() =>
   z.strictObject({
     channel: ImBridgeChannelIdSchema,
     message: z.string().trim().min(1).max(1000).optional()
+  })
+)
+
+export const PelagoImSendBriefingParams = lazyZodSchema(() =>
+  z.strictObject({
+    channel: ImBridgeChannelIdSchema
   })
 )
 

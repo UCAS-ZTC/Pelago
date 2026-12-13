@@ -1,11 +1,16 @@
 // Action controls bar (Pause, Resume, Approve/Reject with feedback, Cancel, Re-run, Compare Model) for PelagoRunTrajectoryPanel.
 import { useState } from 'react'
-import { Check, FlaskConical, Pause, Play, RotateCcw, Square, X } from 'lucide-react'
+import { Check, Download, FlaskConical, Pause, Play, RotateCcw, Square, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Textarea } from '@/components/ui/textarea'
 import { useTranslate } from '@/i18n/use-translate'
-import type { PelagoPipelineRun } from '../../../../shared/ztc-bots/pelago-pipeline-contract'
+import type { Bot } from '../../../../shared/bot-types'
+import type {
+  PelagoPipelineRun,
+  PelagoPipelineStepExecution
+} from '../../../../shared/ztc-bots/pelago-pipeline-contract'
+import { downloadPipelineRunReport } from './pelago-pipeline-run-export'
 import {
   cancelPelagoPipelineRun,
   decidePelagoPipelineGate,
@@ -15,8 +20,13 @@ import {
   type PelagoPipelinesRpcTarget
 } from './pelago-pipelines-client'
 
+const EMPTY_STEPS: readonly PelagoPipelineStepExecution[] = []
+const EMPTY_BOTS: readonly Bot[] = []
+
 export function PelagoRunTrajectoryActions({
   run,
+  steps = EMPTY_STEPS,
+  bots = EMPTY_BOTS,
   target,
   offline,
   busy,
@@ -25,6 +35,8 @@ export function PelagoRunTrajectoryActions({
   onOpenEval
 }: {
   run: PelagoPipelineRun
+  steps?: readonly PelagoPipelineStepExecution[]
+  bots?: readonly Bot[]
   target: PelagoPipelinesRpcTarget
   offline: boolean
   busy: boolean
@@ -180,6 +192,26 @@ export function PelagoRunTrajectoryActions({
 
       {isTerminal ? (
         <>
+          {(run.status === 'failed' || run.status === 'canceled') && !run.dryRunSinks ? (
+            <Button
+              size="xs"
+              disabled={offline || busy}
+              onClick={() =>
+                void onRunAction(
+                  () => resumePelagoPipelineRun(run.runId, undefined, target),
+                  t(
+                    'pelago.pipelines.resumedFromCheckpoint',
+                    'Resumed run from last completed step.'
+                  )
+                )
+              }
+            >
+              <Play className="size-3" aria-hidden />
+              {run.cursor.completedNodeIds.length > 0
+                ? t('pelago.pipelines.resumeFromFailedStep', 'Resume from failed step')
+                : t('pelago.pipelines.retryFailedStep', 'Retry failed step')}
+            </Button>
+          ) : null}
           <Button
             size="xs"
             variant="outline"
@@ -210,6 +242,26 @@ export function PelagoRunTrajectoryActions({
               <FlaskConical className="size-3" aria-hidden />
               {t('pelago.pipelines.compareModel', 'Compare Model')}
             </Button>
+          ) : null}
+          {steps.length > 0 ? (
+            <>
+              <Button
+                size="xs"
+                variant="ghost"
+                onClick={() => downloadPipelineRunReport(run, steps, bots, 'md')}
+              >
+                <Download className="size-3" aria-hidden />
+                {t('pelago.pipelines.exportMarkdown', 'Export .md')}
+              </Button>
+              <Button
+                size="xs"
+                variant="ghost"
+                onClick={() => downloadPipelineRunReport(run, steps, bots, 'json')}
+              >
+                <Download className="size-3" aria-hidden />
+                {t('pelago.pipelines.exportJson', 'Export .json')}
+              </Button>
+            </>
           ) : null}
         </>
       ) : null}

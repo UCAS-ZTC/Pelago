@@ -67,6 +67,11 @@ export class PelagoPipelinesStore {
     } catch {
       // Column already exists on fresh or migrated databases.
     }
+    try {
+      db.exec('ALTER TABLE pipeline_step_executions ADD COLUMN usage_json TEXT')
+    } catch {
+      // Column already exists on fresh or migrated databases.
+    }
     hardenSqliteDatabaseFiles(path)
     return new PelagoPipelinesStore(db)
   }

@@ -830,7 +830,7 @@
   },
   "ztc": {
     "about": {
-      "attribution": "上游基线：Orca v{{baseVersion}}（MIT License）· UCAS-ZTC/Pelago"
+      "attribution": "开源演进自 Orca v{{baseVersion}}（MIT 协议）· UCAS-ZTC/Pelago"
     },
     "brand": {
       "name": "Pelago",
@@ -1315,13 +1315,22 @@
         "historyTitle": "共享记忆变更历史（支持一键撤销）",
         "historyEmpty": "暂无历史变更记录。",
         "undo": "撤销",
-        "topicsLabel": "共享主题笔记：",
-        "saveTopic": "保存主题",
-        "closeTopicAria": "关闭主题编辑器",
-        "loadingTopic": "正在加载主题内容…",
-        "topicSaved": "已保存 memory/{{topic}}",
-        "topicLoadFailed": "无法加载主题文件",
-        "topicSaveFailed": "无法保存主题文件"
+        "topicsLabel": "专题知识：",
+        "saveTopic": "保存专题",
+        "closeTopicAria": "关闭专题编辑",
+        "loadingTopic": "正在加载专题…",
+        "topicSaved": "已保存专题 memory/{{topic}}",
+        "topicLoadFailed": "无法加载专题知识文件",
+        "topicSaveFailed": "保存专题知识文件失败",
+        "topicNameInvalid": "专题名称仅支持字母、数字、连字符或下划线。",
+        "topicCreated": "已创建专题 memory/{{topic}}",
+        "topicDeleted": "已删除专题 memory/{{topic}}",
+        "topicDeleteFailed": "删除专题知识文件失败",
+        "newTopic": "新建专题",
+        "newTopicPlaceholder": "如 architecture",
+        "confirmDeleteTopic": "确认删除",
+        "deleteTopicAria": "删除专题",
+        "topicAlreadyExists": "专题 memory/{{topic}} 已存在，已直接为您打开。"
       },
       "defaults": {
         "saved": "新建员工共享默认配置已保存",
@@ -2782,7 +2791,8 @@
       "close": "关闭",
       "save": "保存",
       "retry": "重试",
-      "delete": "删除"
+      "delete": "删除",
+      "create": "创建"
     },
     "finops": {
       "basis": {
@@ -2994,7 +3004,18 @@
       "memoryGrounded": "已溯源",
       "memoryUnverified": "未溯源",
       "allPages": "全部页面",
-      "selectPage": "按页码筛选"
+      "selectPage": "按页码筛选",
+      "allSlides": "全部幻灯片",
+      "allSheets": "全部工作表",
+      "selectSheet": "按工作表筛选",
+      "officeReadOnly": "只读预览",
+      "loadingOfficePreview": "正在解析 Office 文档预览…",
+      "officePreviewUnavailable": "无法在应用内渲染该 Office 文档预览。",
+      "emptySpreadsheet": "该文档中未找到表格数据。",
+      "sheetTabs": "工作表",
+      "officePreviewTruncated": "为保持流畅已截断预览，如需完整查看请使用系统默认应用打开。",
+      "emptySlide": "此页幻灯片无文本内容。",
+      "emptyOfficeDoc": "未能从此文档提取到文本内容。"
     },
     "ide": {
       "activityBarAria": "工程 IDE 导航",
@@ -3478,7 +3499,10 @@
       "importedWithProvidersToast": "快照导入完成（{{depts}} 个部门、{{rules}} 条规则、{{facts}} 条共享记忆、{{providers}} 个供应商）。",
       "importedWithLegacyProvidersToast": "快照导入完成（{{depts}} 个部门、{{rules}} 条规则、{{facts}} 条共享记忆；旧版主机已跳过 {{providers}} 个供应商）。",
       "diffPipelines": "SOP 产线",
-      "includeShellRulesAndPipelines": "包含 {{count}} 条 Shell 命令规则 / 含 Shell 门控的 SOP 产线（出于安全默认跳过）"
+      "includeShellRulesAndPipelines": "包含 {{count}} 条 Shell 命令规则 / 含 Shell 门控的 SOP 产线（出于安全默认跳过）",
+      "diffTopics": "专题知识：+{{add}} / ~{{update}}",
+      "diffEmployees": "AI 员工：+{{add}} / ~{{update}}",
+      "botsChiefOrSoulWarn": "有 {{count}} 名导入员工包含幕僚长角色或自定义 SOUL 指令，请确认快照来源可信。"
     },
     "direct": {
       "agentName": "Pelago Direct",
@@ -3820,12 +3844,15 @@
         "delegationsTitle": "委派任务完成汇报",
         "delegationsDesc": "下级委派任务完成时推送 0-Token 摘要卡片",
         "briefingTitle": "每日运营晨报与定时例程摘要",
-        "briefingDesc": "每天 09:00 自动推送 0-Token 运营晨报，并推送已完成的定时例程摘要至您的私聊"
+        "briefingDesc": "按自定义本地时间自动推送 0-Token 运营晨报，并推送已完成的定时例程摘要至您的私聊",
+        "briefingTimeLabel": "每日推送时间",
+        "sendBriefingNow": "立即发送晨报"
       },
       "toast": {
         "saved": "IM 通道配置已保存",
         "unpaired": "已解除所有者私聊绑定",
-        "testSent": "测试消息已发送至您的私聊"
+        "testSent": "测试消息已发送至您的私聊",
+        "briefingSent": "运营晨报已发送至您的私聊"
       },
       "hostOffline": "当前主机处于离线状态，请重新连接主机后再管理 IM 通道配置。"
     },
@@ -4101,7 +4128,7 @@
       "bpNoA2aPeers": "当前主机尚未注册已启用的 A2A 对端。你可以先创建蓝图，待在跨团队 A2A 中配对后再运行。",
       "pickFileFailed": "无法获取本地文件路径。",
       "runInputsTitle": "配置运行参数并启动「{{name}}」",
-      "runInputsDesc": "为 {{input.*}} 模板变量填写运行入参（支持本地 PDF、DOCX、XLSX、CSV/TSV 或源码文件进行 0-Token 原文溯源）。",
+      "runInputsDesc": "填写 {{input.*}} 模板变量运行时入参（支持选择本地 PDF、DOCX、XLSX、PPTX、CSV/TSV 或源码文件进行 0-Token 原文溯源）。",
       "inputKindFile": "文件路径",
       "inputKindText": "多行文本",
       "inputKindValue": "参数值",
@@ -4139,7 +4166,21 @@
       "catchUpOff": "关闭（跳过错过窗口）",
       "catchUp1h": "1 小时内",
       "catchUp3h": "3 小时内",
-      "catchUp12h": "12 小时内"
+      "catchUp12h": "12 小时内",
+      "sinkAddFile": "文件",
+      "sinkFileOverwrite": "覆盖写入",
+      "sinkFileAppend": "追加写入",
+      "sinkFileContent": "文件内容模板（{{prev.summary}}）",
+      "collapseOutput": "收起",
+      "expandOutput": "展开全文",
+      "outputCopied": "已复制步骤输出。",
+      "copyFailed": "复制输出失败。",
+      "copyOutput": "复制",
+      "resumedFromCheckpoint": "已从最近完成的节点断点续跑。",
+      "resumeFromFailedStep": "从失败节点续跑",
+      "retryFailedStep": "重跑失败节点",
+      "exportMarkdown": "导出 .md",
+      "exportJson": "导出 .json"
     },
     "a2a": {
       "loadFailed": "加载跨团队 A2A 配置失败。",

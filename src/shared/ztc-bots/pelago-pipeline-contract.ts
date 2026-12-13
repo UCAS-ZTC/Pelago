@@ -117,6 +117,12 @@ export type PelagoPipelineStepSink =
       messageTemplate: string
       severity?: 'info' | 'warning' | 'critical'
     }
+  | {
+      kind: 'write_file'
+      pathTemplate: string
+      contentTemplate: string
+      mode?: 'overwrite' | 'append'
+    }
 
 export type PelagoPipelineGateSpec =
   | {

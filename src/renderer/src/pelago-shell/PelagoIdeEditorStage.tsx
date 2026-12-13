@@ -66,12 +66,16 @@ function isReadableTextName(name: string): boolean {
   return !BINARY_EXTENSIONS.has(name.slice(dot).toLowerCase())
 }
 
-function useAutoOpenIdeEntryFile(worktreeId: string | null, openFileCount: number): void {
+function useAutoOpenIdeEntryFile(
+  worktreeId: string | null,
+  openFileCount: number,
+  enabled: boolean
+): void {
   const activeWorktree = useActiveWorktree()
   const attemptedRef = useRef<Set<string>>(new Set())
 
   useEffect(() => {
-    if (!worktreeId || openFileCount > 0 || attemptedRef.current.has(worktreeId)) {
+    if (!enabled || !worktreeId || openFileCount > 0 || attemptedRef.current.has(worktreeId)) {
       return
     }
     const worktreePath = activeWorktree?.id === worktreeId ? activeWorktree.path : null
@@ -155,20 +159,23 @@ function useAutoOpenIdeEntryFile(worktreeId: string | null, openFileCount: numbe
     return () => {
       cancelled = true
     }
-  }, [activeWorktree?.id, activeWorktree?.path, openFileCount, worktreeId])
+  }, [activeWorktree?.id, activeWorktree?.path, enabled, openFileCount, worktreeId])
 }
 
 export function PelagoIdeEditorStage({
   worktreeId,
+  hostIdOverride = null,
   hidden = false
 }: {
   worktreeId: string | null
+  hostIdOverride?: string | null
   hidden?: boolean
 }): React.JSX.Element {
   const t = useTranslate()
   const quickOpenShortcut = useShortcutLabel('worktree.palette')
   const openFiles = useAppStore((s) => s.openFiles)
-  const activeExecutionHostId = useAppStore((s) => s.activeWorkspaceExecutionHostId)
+  const storeExecutionHostId = useAppStore((s) => s.activeWorkspaceExecutionHostId)
+  const activeExecutionHostId = hostIdOverride ?? storeExecutionHostId
   const activeFileId = useAppStore((s) =>
     worktreeId ? (s.activeFileIdByWorktree[worktreeId] ?? null) : s.activeFileId
   )
@@ -192,7 +199,7 @@ export function PelagoIdeEditorStage({
   const activeFile =
     worktreeFiles.find((file) => file.id === activeFileId) ?? worktreeFiles[0] ?? null
 
-  useAutoOpenIdeEntryFile(worktreeId, worktreeFiles.length)
+  useAutoOpenIdeEntryFile(worktreeId, worktreeFiles.length, !hidden)
 
   const handleTabKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>, index: number): void => {
     const count = worktreeFiles.length

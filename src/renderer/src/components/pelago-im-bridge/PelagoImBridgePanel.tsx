@@ -20,6 +20,7 @@ import {
   fetchImBridgeSnapshot,
   reconnectImBridge,
   revokeImPairing,
+  sendImBriefingNow,
   sendImTestMessage,
   startImPairing,
   updateFeishuImChannel,
@@ -34,6 +35,7 @@ const SLASH_COMMAND_PILLS = [
   '/status',
   '/briefing',
   '/approvals',
+  '/pipeline',
   '/to <bot>',
   '/stop',
   '/model',
@@ -259,6 +261,17 @@ export function PelagoImBridgePanel({
     })
   }
 
+  const handleSendBriefingNow = (channel: ImBridgeChannelId) => {
+    void runChannelAction(channel, async () => {
+      await sendImBriefingNow(channel, target)
+      if (mountedRef.current) {
+        toast.success(
+          t('pelago.imBridge.toast.briefingSent', 'Operating briefing delivered to your DM')
+        )
+      }
+    })
+  }
+
   const handleReconnect = (channel: ImBridgeChannelId) => {
     void runChannelAction(channel, async () => {
       const next = await reconnectImBridge(channel, target)
@@ -362,6 +375,7 @@ export function PelagoImBridgePanel({
             onStartPairing={() => handleStartPairing('feishu')}
             onRevokePairing={() => handleRevokePairing('feishu')}
             onTestSend={() => handleTestSend('feishu')}
+            onSendBriefingNow={() => handleSendBriefingNow('feishu')}
             onReconnect={() => handleReconnect('feishu')}
           />
           <PelagoImTelegramCard
@@ -375,6 +389,7 @@ export function PelagoImBridgePanel({
             onStartPairing={() => handleStartPairing('telegram')}
             onRevokePairing={() => handleRevokePairing('telegram')}
             onTestSend={() => handleTestSend('telegram')}
+            onSendBriefingNow={() => handleSendBriefingNow('telegram')}
             onReconnect={() => handleReconnect('telegram')}
           />
         </div>

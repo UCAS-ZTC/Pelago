@@ -5,7 +5,14 @@ import { sha256Buffer } from './pelago-document-source-constants'
 import { decodeXmlEntities, scanXmlElements } from './pelago-ooxml-xml-scan'
 import { openOoxmlZipArchive } from './pelago-ooxml-zip'
 
+import { isPptxFilePath } from './pelago-pptx-source-parser'
+
 export { decodeXmlEntities, extractXmlAttr } from './pelago-ooxml-xml-scan'
+export {
+  extractPptxGroundingSource,
+  isPptxFilePath,
+  PPTX_MEDIA_TYPE
+} from './pelago-pptx-source-parser'
 export { extractXlsxGroundingSource, XLSX_MEDIA_TYPE } from './pelago-xlsx-source-parser'
 
 export const DOCX_MEDIA_TYPE =
@@ -27,7 +34,7 @@ export function isXlsxFilePath(filePath: string): boolean {
 }
 
 export function isOoxmlFilePath(filePath: string): boolean {
-  return isDocxFilePath(filePath) || isXlsxFilePath(filePath)
+  return isDocxFilePath(filePath) || isXlsxFilePath(filePath) || isPptxFilePath(filePath)
 }
 
 export function cleanInlineCell(text: string): string {

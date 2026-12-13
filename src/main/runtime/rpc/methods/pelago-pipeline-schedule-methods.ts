@@ -14,14 +14,20 @@ import { defineMethod, InvalidArgumentError } from '../core'
 
 export function assertDesktopOnlyForPrivilegedPipeline(
   pairedDeviceId: string | undefined,
-  flags: { hasShell: boolean; hasIm: boolean; hasSchedule: boolean; hasRemote: boolean }
+  flags: {
+    hasShell: boolean
+    hasWriteFile?: boolean
+    hasIm: boolean
+    hasSchedule: boolean
+    hasRemote: boolean
+  }
 ): void {
   if (
     pairedDeviceId !== undefined &&
-    (flags.hasShell || flags.hasIm || flags.hasSchedule || flags.hasRemote)
+    (flags.hasShell || flags.hasWriteFile || flags.hasIm || flags.hasSchedule || flags.hasRemote)
   ) {
     throw new InvalidArgumentError(
-      'Pipelines containing shell gates, IM sinks, remote A2A steps, or autonomous schedules must be managed on the desktop host.'
+      'Pipelines containing shell gates, write_file sinks, IM sinks, remote A2A steps, or autonomous schedules must be managed on the desktop host.'
     )
   }
 }
@@ -53,6 +59,7 @@ export const PELAGO_PIPELINE_SCHEDULE_METHODS = [
       const gate = await authorizePelagoGovernance(context, params, {
         action: 'pipeline.upsert',
         pipelineContainsShell: scope.hasShell,
+        pipelineContainsWriteFile: scope.hasWriteFile,
         pipelineContainsImSink: scope.hasIm,
         pipelineContainsSharedSink: scope.hasSharedSink,
         pipelineContainsSchedule: Boolean(params.schedule || existing.schedule),
@@ -129,6 +136,7 @@ export const PELAGO_PIPELINE_SCHEDULE_METHODS = [
       )
       assertDesktopOnlyForPrivilegedPipeline(context.pairedDeviceId, {
         hasShell: scope.hasShell,
+        hasWriteFile: scope.hasWriteFile,
         hasIm: scope.hasIm,
         hasSchedule,
         hasRemote: scope.hasRemote
@@ -136,6 +144,7 @@ export const PELAGO_PIPELINE_SCHEDULE_METHODS = [
       const gate = await authorizePelagoGovernance(context, params, {
         action: 'pipeline.toggle',
         pipelineContainsShell: scope.hasShell,
+        pipelineContainsWriteFile: scope.hasWriteFile,
         pipelineContainsImSink: scope.hasIm,
         pipelineContainsSharedSink: scope.hasSharedSink,
         pipelineContainsSchedule: hasSchedule,
@@ -204,6 +213,7 @@ export const PELAGO_PIPELINE_SCHEDULE_METHODS = [
       )
       assertDesktopOnlyForPrivilegedPipeline(context.pairedDeviceId, {
         hasShell: scope.hasShell,
+        hasWriteFile: scope.hasWriteFile,
         hasIm: scope.hasIm,
         hasSchedule,
         hasRemote: scope.hasRemote
@@ -211,6 +221,7 @@ export const PELAGO_PIPELINE_SCHEDULE_METHODS = [
       const gate = await authorizePelagoGovernance(context, params, {
         action: 'pipeline.delete',
         pipelineContainsShell: scope.hasShell,
+        pipelineContainsWriteFile: scope.hasWriteFile,
         pipelineContainsImSink: scope.hasIm,
         pipelineContainsSharedSink: scope.hasSharedSink,
         pipelineContainsSchedule: hasSchedule,

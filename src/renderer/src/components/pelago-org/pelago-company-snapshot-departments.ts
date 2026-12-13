@@ -45,7 +45,7 @@ export async function importSnapshotDepartments(params: {
   hasModelCatalog: boolean
   mode: PelagoSnapshotImportMode
   target: PelagoOrgRpcTarget
-}): Promise<number> {
+}): Promise<{ departmentsApplied: number; snapshotIdToLiveId: Map<string, string> }> {
   const { incoming, existingDepartments, hasModelCatalog, mode, target } = params
   const liveDepts: PelagoDepartmentRecord[] = [...existingDepartments]
   const liveById = new Map(liveDepts.map((d) => [d.deptId, d]))
@@ -119,5 +119,5 @@ export async function importSnapshotDepartments(params: {
     departmentsApplied += 1
     await syncDepartmentMemory(savedId, dept.memory, mode, target)
   }
-  return departmentsApplied
+  return { departmentsApplied, snapshotIdToLiveId }
 }

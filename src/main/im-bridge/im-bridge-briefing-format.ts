@@ -1,0 +1,118 @@
+// Pure slot computation, channel filtering, and 0-token digest builder for IM Bridge daily briefings.
+import {
+  DEFAULT_IM_BRIEFING_TIME,
+  IM_BRIDGE_CHANNELS,
+  parseImBriefingTime,
+  type ImBridgeChannelId,
+  type ImBridgeConfigFile
+} from '../../shared/im-bridge/im-bridge-schemas'
+import type { PelagoDelegationRecord } from '../../shared/ztc-bots/pelago-delegation-contract'
+import type { PelagoGovernanceProposalRecord } from '../../shared/ztc-bots/pelago-governance-contract'
+import {
+  buildPelagoOperatingDigest,
+  PELAGO_DIGEST_WINDOW_MS
+} from '../../shared/ztc-bots/pelago-operating-digest'
+import type { ZtcEventEnvelope, ZtcEventRule } from '../../shared/ztc-events/ztc-event-types'
+import { scrubDirectToolText } from '../pelago-direct/pelago-direct-output-sanitizer'
+import { formatImBriefingReply } from './im-bridge-command-format'
+
+export type BriefingTarget = {
+  channel: ImBridgeChannelId
+  dmChatId: string
+  briefingTime: string
+}
+
+export type BriefingDigestDataDeps = {
+  listBots: () => readonly { id: string; name: string; paused?: boolean }[]
+  listDelegations: () => Promise<readonly PelagoDelegationRecord[]>
+  listPendingProposals: () => Promise<readonly PelagoGovernanceProposalRecord[]>
+  listRecentEvents: (sinceMs: number, limit: number) => Promise<readonly ZtcEventEnvelope[]>
+  listEventRules: () => Promise<readonly ZtcEventRule[]>
+  collectSecrets: () => Promise<readonly string[]>
+}
+
+export function localDateKey(ts: number): string {
+  const d = new Date(ts)
+  const y = d.getFullYear()
+  const m = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${y}-${m}-${day}`
+}
+
+/** Computes today's local briefing timestamp for `HH:MM` (default `09:00`) and the next slot strictly after `now`. */
+export function computeDailyBriefingSlot(
+  now: number,
+  briefingTime?: string
+): { todayKey: string; todaySlotMs: number; nextSlotMs: number } {
+  const { hour, minute } = parseImBriefingTime(briefingTime)
+  const d = new Date(now)
+  const todaySlot = new Date(
+    d.getFullYear(),
+    d.getMonth(),
+    d.getDate(),
+    hour,
+    minute,
+    0,
+    0
+  ).getTime()
+  const nextSlotMs =
+    now < todaySlot
+      ? todaySlot
+      : new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1, hour, minute, 0, 0).getTime()
+  return { todayKey: localDateKey(now), todaySlotMs: todaySlot, nextSlotMs }
+}
+
+export function subscribedBriefingChannels(config: ImBridgeConfigFile): BriefingTarget[] {
+  const targets: BriefingTarget[] = []
+  for (const ch of IM_BRIDGE_CHANNELS) {
+    const cfg = config[ch]
+    if (cfg.enabled && cfg.pairedOwner?.dmChatId && cfg.pushSubscriptions.briefingDigests) {
+      targets.push({
+        channel: ch,
+        dmChatId: cfg.pairedOwner.dmChatId,
+        briefingTime: cfg.briefingTime ?? DEFAULT_IM_BRIEFING_TIME
+      })
+    }
+  }
+  return targets
+}
+
+export async function buildDailyBriefingText(
+  deps: BriefingDigestDataDeps,
+  now: number
+): Promise<{ text: string; secrets: readonly string[] }> {
+  const windowStart = now - PELAGO_DIGEST_WINDOW_MS.daily
+  const eventLimit = 200
+  let degraded = false
+  const safe = async <T>(fn: () => Promise<T>, fallback: T): Promise<T> => {
+    try {
+      return await fn()
+    } catch {
+      degraded = true
+      return fallback
+    }
+  }
+  const [delegations, proposals, events, rules, secrets] = await Promise.all([
+    safe(() => deps.listDelegations(), []),
+    safe(() => deps.listPendingProposals(), []),
+    safe(() => deps.listRecentEvents(windowStart, eventLimit), []),
+    safe(() => deps.listEventRules(), []),
+    deps.collectSecrets().catch(() => [])
+  ])
+  const bots = deps.listBots().map((b) => ({ id: b.id, name: b.name, paused: Boolean(b.paused) }))
+  const { stats } = buildPelagoOperatingDigest({
+    period: 'daily',
+    now,
+    eventsTruncated: events.length >= eventLimit,
+    eventFetchLimit: eventLimit,
+    bots,
+    delegations,
+    pendingProposalCount: proposals.length,
+    events,
+    rules
+  })
+  return {
+    text: scrubDirectToolText(formatImBriefingReply('daily', stats, degraded), secrets),
+    secrets
+  }
+}

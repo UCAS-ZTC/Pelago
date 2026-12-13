@@ -54,6 +54,7 @@ export function PelagoImFeishuCard({
   onStartPairing,
   onRevokePairing,
   onTestSend,
+  onSendBriefingNow,
   onReconnect
 }: {
   snapshot: ImBridgeSnapshot
@@ -65,6 +66,7 @@ export function PelagoImFeishuCard({
   onStartPairing: () => void
   onRevokePairing: () => void
   onTestSend: () => void
+  onSendBriefingNow: () => void
   onReconnect: () => void
 }): React.JSX.Element {
   const t = useTranslate()
@@ -395,8 +397,12 @@ export function PelagoImFeishuCard({
 
       <PelagoImPushToggles
         subscriptions={cfg.pushSubscriptions}
+        briefingTime={cfg.briefingTime}
+        canSendBriefing={Boolean(status.enabled && status.configured && status.pairedOwner)}
         disabled={disabled}
         onToggle={handlePushToggle}
+        onBriefingTimeChange={(briefingTime) => void onUpdate({ briefingTime })}
+        onSendBriefingNow={onSendBriefingNow}
       />
     </section>
   )

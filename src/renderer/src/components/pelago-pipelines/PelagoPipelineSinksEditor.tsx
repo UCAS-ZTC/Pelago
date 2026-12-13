@@ -15,7 +15,7 @@ import { useTranslate } from '@/i18n/use-translate'
 import type { PelagoPipelineStepSink } from '../../../../shared/ztc-bots/pelago-pipeline-contract'
 
 function createDefaultSink(
-  kind: 'upsert_card' | 'append_memory' | 'notify_im'
+  kind: 'upsert_card' | 'append_memory' | 'notify_im' | 'write_file'
 ): PelagoPipelineStepSink {
   if (kind === 'upsert_card') {
     return {
@@ -36,6 +36,14 @@ function createDefaultSink(
       linkArtifact: true
     }
   }
+  if (kind === 'write_file') {
+    return {
+      kind: 'write_file',
+      pathTemplate: 'reports/sop-output.md',
+      contentTemplate: '{{prev.summary}}',
+      mode: 'overwrite'
+    }
+  }
   return {
     kind: 'notify_im',
     titleTemplate: 'SOP Update',
@@ -44,10 +52,17 @@ function createDefaultSink(
   }
 }
 
+const sinkStableKeys = new WeakMap<PelagoPipelineStepSink, string>()
 let nextSinkKeySeq = 1
-function allocSinkKey(): string {
-  nextSinkKeySeq += 1
-  return `sink_${nextSinkKeySeq}`
+
+function getStableSinkKey(sink: PelagoPipelineStepSink): string {
+  const existing = sinkStableKeys.get(sink)
+  if (existing) {
+    return existing
+  }
+  const key = `sink_${nextSinkKeySeq++}`
+  sinkStableKeys.set(sink, key)
+  return key
 }
 
 export function PelagoPipelineSinksEditor({
@@ -59,28 +74,22 @@ export function PelagoPipelineSinksEditor({
 }): React.JSX.Element {
   const t = useTranslate()
   const [expanded, setExpanded] = useState(sinks.length > 0)
-  const [rowKeys, setRowKeys] = useState<string[]>(() => sinks.map(() => allocSinkKey()))
-  const activeKeys =
-    rowKeys.length >= sinks.length
-      ? rowKeys
-      : [...rowKeys, ...Array.from({ length: sinks.length - rowKeys.length }, () => allocSinkKey())]
-  if (activeKeys !== rowKeys) {
-    setRowKeys(activeKeys)
-  }
-  const rows = sinks.map((sink, idx) => ({ sink, idx, rowKey: activeKeys[idx]! }))
+  const rows = sinks.map((sink, idx) => ({ sink, idx, rowKey: getStableSinkKey(sink) }))
 
   const updateAt = (index: number, nextSink: PelagoPipelineStepSink) => {
+    const prevSink = sinks[index]
+    if (prevSink) {
+      sinkStableKeys.set(nextSink, getStableSinkKey(prevSink))
+    }
     onChange(sinks.map((s, i) => (i === index ? nextSink : s)))
   }
 
   const removeAt = (index: number) => {
-    setRowKeys((prev) => prev.filter((_, i) => i !== index))
     onChange(sinks.filter((_, i) => i !== index))
   }
 
-  const addSink = (kind: 'upsert_card' | 'append_memory' | 'notify_im') => {
+  const addSink = (kind: 'upsert_card' | 'append_memory' | 'notify_im' | 'write_file') => {
     setExpanded(true)
-    setRowKeys((prev) => [...prev, allocSinkKey()])
     onChange([...sinks, createDefaultSink(kind)])
   }
 
@@ -134,6 +143,16 @@ export function PelagoPipelineSinksEditor({
           >
             <Plus className="size-3" aria-hidden />
             {t('pelago.pipelines.sinkAddIm', 'IM')}
+          </Button>
+          <Button
+            type="button"
+            size="xs"
+            variant="ghost"
+            onClick={() => addSink('write_file')}
+            disabled={sinks.length >= 6}
+          >
+            <Plus className="size-3" aria-hidden />
+            {t('pelago.pipelines.sinkAddFile', 'File')}
           </Button>
         </div>
       </div>
@@ -250,6 +269,47 @@ export function PelagoPipelineSinksEditor({
                       'IM message ({{prev.summary}})'
                     )}
                     onChange={(e) => updateAt(idx, { ...sink, messageTemplate: e.target.value })}
+                  />
+                </div>
+              ) : sink.kind === 'write_file' ? (
+                <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-[8rem_minmax(0,1fr)]">
+                  <Select
+                    value={sink.mode ?? 'overwrite'}
+                    onValueChange={(val) =>
+                      updateAt(idx, {
+                        ...sink,
+                        mode: val === 'append' ? 'append' : 'overwrite'
+                      })
+                    }
+                  >
+                    <SelectTrigger size="sm" density="compact" className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="overwrite">
+                        {t('pelago.pipelines.sinkFileOverwrite', 'Overwrite')}
+                      </SelectItem>
+                      <SelectItem value="append">
+                        {t('pelago.pipelines.sinkFileAppend', 'Append')}
+                      </SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <Input
+                    variant="code"
+                    density="compact"
+                    value={sink.pathTemplate}
+                    placeholder="reports/output.md"
+                    onChange={(e) => updateAt(idx, { ...sink, pathTemplate: e.target.value })}
+                  />
+                  <Input
+                    density="compact"
+                    className="sm:col-span-2"
+                    value={sink.contentTemplate}
+                    placeholder={t(
+                      'pelago.pipelines.sinkFileContent',
+                      'File content template ({{prev.summary}})'
+                    )}
+                    onChange={(e) => updateAt(idx, { ...sink, contentTemplate: e.target.value })}
                   />
                 </div>
               ) : (

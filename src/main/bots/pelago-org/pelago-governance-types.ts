@@ -41,6 +41,8 @@ export type PelagoGovernanceRequest = {
   requireGlobalEventRules?: boolean
   /** True when a pipeline definition or referenced pipeline contains a `shell` gate. */
   pipelineContainsShell?: boolean
+  /** True when a pipeline definition or referenced pipeline contains a `write_file` sink. */
+  pipelineContainsWriteFile?: boolean
   /** True when a pipeline definition contains a `notify_im` sink. */
   pipelineContainsImSink?: boolean
   /** True when a pipeline definition writes to shared cards or company/department memory. */

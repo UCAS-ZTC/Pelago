@@ -7,7 +7,10 @@ import {
   type PelagoSnapshotImportMode,
   type PelagoSnapshotPipeline
 } from '../../../../shared/ztc-bots/pelago-company-snapshot-schema'
-import { pipelineContainsShellGate } from '../../../../shared/ztc-bots/pelago-pipeline-ast-checks'
+import {
+  pipelineContainsShellGate,
+  pipelineContainsWriteFileSink
+} from '../../../../shared/ztc-bots/pelago-pipeline-ast-checks'
 import type {
   PelagoPipelineDefinition,
   PelagoPipelineNode,
@@ -176,7 +179,10 @@ export async function importSnapshotPipelinesToHost(args: {
   const isRemoteHost = args.target.kind === 'environment'
   let applied = 0
   for (const pipe of incomingPipes) {
-    if (pipelineContainsShellGate(pipe.rootNode) && (!args.includeShellRules || isRemoteHost)) {
+    if (
+      (pipelineContainsShellGate(pipe.rootNode) || pipelineContainsWriteFileSink(pipe.rootNode)) &&
+      (!args.includeShellRules || isRemoteHost)
+    ) {
       continue
     }
     const match =

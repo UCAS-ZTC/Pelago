@@ -338,7 +338,7 @@ function EditorPanelInner({
           fileContents={fileContents}
           diffContents={diffContents}
           editorDrafts={editorDrafts}
-          pendingEditorReveal={pendingEditorReveal}
+          pendingEditorReveal={isVisible ? pendingEditorReveal : null}
           renameDialogFile={renameDialogFile}
           renameError={renameError}
           disableRenameBrowse={disableRenameBrowse}

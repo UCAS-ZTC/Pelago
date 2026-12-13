@@ -33,6 +33,7 @@ function redactPipelineForRestrictedBot(def: PelagoPipelineDefinition): PelagoPi
 
 function summarizeCapabilities(flags: {
   hasShell: boolean
+  hasWriteFile: boolean
   hasIm: boolean
   hasSharedSink: boolean
   hasSchedule: boolean
@@ -43,6 +44,9 @@ function summarizeCapabilities(flags: {
   const tags: string[] = []
   if (flags.hasShell) {
     tags.push('shell gate')
+  }
+  if (flags.hasWriteFile) {
+    tags.push('file sink')
   }
   if (flags.hasIm) {
     tags.push('IM sink')
@@ -127,6 +131,7 @@ export const PELAGO_PIPELINE_METHODS = [
         ? analyzePipelineSecurityScope(allDefs, existing.rootNode, pipelineId)
         : null
       const hasShell = nextScope.hasShell || Boolean(prevScope?.hasShell)
+      const hasWriteFile = nextScope.hasWriteFile || Boolean(prevScope?.hasWriteFile)
       const hasIm = nextScope.hasIm || Boolean(prevScope?.hasIm)
       const hasSharedSink = nextScope.hasSharedSink || Boolean(prevScope?.hasSharedSink)
       const hasSubpipeline = nextScope.hasSubpipeline || Boolean(prevScope?.hasSubpipeline)
@@ -147,6 +152,7 @@ export const PELAGO_PIPELINE_METHODS = [
 
       assertDesktopOnlyForPrivilegedPipeline(context.pairedDeviceId, {
         hasShell,
+        hasWriteFile,
         hasIm,
         hasSchedule,
         hasRemote
@@ -168,6 +174,7 @@ export const PELAGO_PIPELINE_METHODS = [
       const gate = await authorizePelagoGovernance(context, params, {
         action: 'pipeline.upsert',
         pipelineContainsShell: hasShell,
+        pipelineContainsWriteFile: hasWriteFile,
         pipelineContainsImSink: hasIm,
         pipelineContainsSharedSink: hasSharedSink,
         pipelineContainsSchedule: hasSchedule,
@@ -211,6 +218,7 @@ export const PELAGO_PIPELINE_METHODS = [
       if (gate.verdict === 'propose') {
         const caps = summarizeCapabilities({
           hasShell,
+          hasWriteFile,
           hasIm,
           hasSharedSink,
           hasSchedule,

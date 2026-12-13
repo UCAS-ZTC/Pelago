@@ -165,6 +165,7 @@ async function executeAgentStepNode(
     feedback: ctx.loopContext?.feedback || null,
     errorMessage: null,
     costUsd: 0,
+    usage: null,
     startedAt,
     finishedAt: null,
     updatedAt: startedAt
@@ -194,6 +195,7 @@ async function executeAgentStepNode(
       artifactIds: outcome.artifactIds,
       verification: outcome.verification,
       costUsd: outcome.costUsd,
+      usage: outcome.usage ?? null,
       finishedAt,
       updatedAt: finishedAt
     })

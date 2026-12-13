@@ -1,12 +1,14 @@
 // Stable center workspace column hosting Top Code Editor, Bottom Integrated Terminal Dock (zero-unmount PTY), and active pages.
 import { cn } from '@/lib/class-names'
+import { useAppStore } from '@/store/index'
 import { PelagoIdeBottomAuxPanel, PelagoIdeBottomDockHeader } from './PelagoIdeBottomDock'
 import { PelagoIdeEditorStage } from './PelagoIdeEditorStage'
-import type { PelagoIdeLayoutState } from './pelago-ide-layout-store'
+import { usePelagoIdeKeepAliveTarget, type PelagoIdeLayoutState } from './pelago-ide-layout-store'
 
 export function PelagoIdeWorkbenchColumn({
   pageColumnRef,
   showCursorIdeLayout,
+  isCompanyCodeProjectView = false,
   activeWorktreeId,
   ideLayout,
   terminalWorkbench,
@@ -14,11 +16,28 @@ export function PelagoIdeWorkbenchColumn({
 }: {
   pageColumnRef: React.RefObject<HTMLDivElement | null>
   showCursorIdeLayout: boolean
+  isCompanyCodeProjectView?: boolean
   activeWorktreeId: string | null
   ideLayout: PelagoIdeLayoutState
   terminalWorkbench: React.ReactNode
   activePage: React.ReactNode
 }): React.JSX.Element {
+  const keepAliveTarget = usePelagoIdeKeepAliveTarget()
+  // Only keep the hidden IDE editor mounted when the worktree still has open files AND Company Mode is not showing its own code editor.
+  const keepAliveWorktreeId = keepAliveTarget?.worktreeId ?? null
+  const keepAliveHasOpenFiles = useAppStore(
+    (s) =>
+      keepAliveWorktreeId !== null &&
+      s.openFiles.some((file) => file.worktreeId === keepAliveWorktreeId)
+  )
+  const canKeepAliveHidden =
+    !showCursorIdeLayout && !isCompanyCodeProjectView && keepAliveHasOpenFiles
+  const editorWorktreeId = showCursorIdeLayout ? activeWorktreeId : keepAliveWorktreeId
+  const editorHostOverride = showCursorIdeLayout ? null : (keepAliveTarget?.hostId ?? null)
+  const shouldMountEditorStage = showCursorIdeLayout || canKeepAliveHidden
+  const editorStageHidden =
+    !showCursorIdeLayout || (ideLayout.bottomOpen && ideLayout.bottomMaximized)
+
   return (
     <div
       ref={pageColumnRef}
@@ -26,10 +45,11 @@ export function PelagoIdeWorkbenchColumn({
       data-workspace-shell-content=""
       className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
     >
-      {showCursorIdeLayout ? (
+      {shouldMountEditorStage ? (
         <PelagoIdeEditorStage
-          worktreeId={activeWorktreeId}
-          hidden={ideLayout.bottomOpen && ideLayout.bottomMaximized}
+          worktreeId={editorWorktreeId}
+          hostIdOverride={editorHostOverride}
+          hidden={editorStageHidden}
         />
       ) : null}
 

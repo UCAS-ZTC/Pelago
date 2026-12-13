@@ -151,6 +151,8 @@ export function PelagoRunTrajectoryPanel({
         <PelagoRunTrajectoryActions
           key={run.runId}
           run={run}
+          steps={steps}
+          bots={bots}
           target={target}
           offline={offline}
           busy={busy}

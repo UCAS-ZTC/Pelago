@@ -6,10 +6,17 @@ import type {
   PelagoPipelineRun
 } from '../../../shared/ztc-bots/pelago-pipeline-contract'
 import type { PelagoPipelineEngineDeps } from './pelago-pipeline-engine'
+import {
+  applyPersistedCostCapForResume,
+  assertPipelineConcurrencyForResume,
+  resumeTerminalPipelineRun
+} from './pelago-pipeline-run-recovery'
 
 export type PipelineControlContext = {
   deps: PelagoPipelineEngineDeps
   activeControllers: Map<string, AbortController>
+  awaitInactiveRun: (runId: string) => Promise<void>
+  withAdmitLock: <T>(fn: () => Promise<T>) => Promise<T>
   launchRun: (
     run: PelagoPipelineRun,
     def: PelagoPipelineDefinition,
@@ -93,7 +100,13 @@ export async function resumePipelineRun(
 ): Promise<PelagoPipelineRun | null> {
   const store = ctx.deps.store()
   const run = await store.getRun(runId)
-  if (!run || run.status !== 'input-required') {
+  if (!run) {
+    return null
+  }
+  if (run.status === 'failed' || run.status === 'canceled') {
+    return resumeTerminalPipelineRun(ctx, run, note)
+  }
+  if (run.status !== 'input-required') {
     return run
   }
   if (run.pausedReason === 'human_approval') {
@@ -105,6 +118,7 @@ export async function resumePipelineRun(
   if (!def) {
     throw new Error(`Pipeline definition ${run.pipelineId} no longer exists.`)
   }
+  await ctx.awaitInactiveRun(run.runId)
   const ts = ctx.now()
   const prevProposalId = run.cursor.pendingApprovalProposalId
   const nextCursor = {
@@ -114,13 +128,16 @@ export async function resumePipelineRun(
     pendingGateNodeId: null,
     pendingApprovalProposalId: null
   }
-  const claimed = await store.updateRunState(run.runId, ['input-required'], {
-    status: 'working',
-    pausedReason: null,
-    pauseRequested: false,
-    cursor: nextCursor,
-    startedAt: run.startedAt ?? ts,
-    updatedAt: ts
+  const claimed = await ctx.withAdmitLock(async () => {
+    await assertPipelineConcurrencyForResume(store, def)
+    return store.updateRunState(run.runId, ['input-required'], {
+      status: 'working',
+      pausedReason: null,
+      pauseRequested: false,
+      cursor: nextCursor,
+      startedAt: run.startedAt ?? ts,
+      updatedAt: ts
+    })
   })
   if (!claimed) {
     return store.getRun(run.runId)
@@ -139,20 +156,8 @@ export async function resumePipelineRun(
     data: note?.trim() ? { note: note.trim() } : null,
     createdAt: ts
   })
-  ctx.launchRun(claimed, applyPersistedCostCap(def, claimed), false, true)
+  ctx.launchRun(claimed, applyPersistedCostCapForResume(def, claimed), false, true)
   return claimed
-}
-
-function applyPersistedCostCap(
-  def: PelagoPipelineDefinition,
-  run: PelagoPipelineRun
-): PelagoPipelineDefinition {
-  const cap = run.cursor.effectiveMaxTotalCostUsd
-  if (typeof cap !== 'number' || !Number.isFinite(cap)) {
-    return def
-  }
-  const bounded = def.maxTotalCostUsd === null ? cap : Math.min(def.maxTotalCostUsd, cap)
-  return bounded === def.maxTotalCostUsd ? def : { ...def, maxTotalCostUsd: bounded }
 }
 
 export async function decidePipelineGate(
@@ -163,7 +168,10 @@ export async function decidePipelineGate(
 ): Promise<PelagoPipelineRun | null> {
   const store = ctx.deps.store()
   const run = await store.getRun(runId)
-  if (!run || run.status !== 'input-required') {
+  if (!run) {
+    return null
+  }
+  if (run.status !== 'input-required') {
     return run
   }
   const ts = ctx.now()
@@ -219,13 +227,17 @@ export async function decidePipelineGate(
     if (!def) {
       throw new Error(`Pipeline definition ${run.pipelineId} not found.`)
     }
-    const claimed = await store.updateRunState(runId, ['input-required'], {
-      status: 'working',
-      pausedReason: null,
-      pauseRequested: false,
-      cursor: nextCursor,
-      startedAt: run.startedAt ?? ts,
-      updatedAt: ts
+    await ctx.awaitInactiveRun(runId)
+    const claimed = await ctx.withAdmitLock(async () => {
+      await assertPipelineConcurrencyForResume(store, def)
+      return store.updateRunState(runId, ['input-required'], {
+        status: 'working',
+        pausedReason: null,
+        pauseRequested: false,
+        cursor: nextCursor,
+        startedAt: run.startedAt ?? ts,
+        updatedAt: ts
+      })
     })
     if (!claimed) {
       return store.getRun(runId)
@@ -248,7 +260,7 @@ export async function decidePipelineGate(
       data: { decision: 'approved', ...(note?.trim() ? { note: note.trim() } : {}) },
       createdAt: ts
     })
-    ctx.launchRun(claimed, applyPersistedCostCap(def, claimed), false, true)
+    ctx.launchRun(claimed, applyPersistedCostCapForResume(def, claimed), false, true)
     return claimed
   }
 

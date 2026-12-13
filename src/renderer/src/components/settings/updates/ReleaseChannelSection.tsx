@@ -19,6 +19,7 @@ import {
   DEV_CHANNEL_PLATFORM_LABEL,
   RELEASE_CHANNELS,
   getVersionChannel,
+  hasDedicatedReleaseRepo,
   isChannelSupportedOnPlatform,
   requiresManualDevChannelInstall,
   type ReleaseBuild,
@@ -68,9 +69,11 @@ export function ReleaseChannelSection(): React.JSX.Element {
   const runningChannel = appVersion ? getVersionChannel(appVersion) : null
   const requestedChannel = releaseChannelOverride ?? runningChannel ?? 'stable'
   // Synced Mac profiles can carry unsupported hourly channels; fall back instead of offering uninstallable builds.
-  const activeChannel = isChannelSupportedOnPlatform(requestedChannel, platform, arch)
-    ? requestedChannel
-    : 'stable'
+  const activeChannel =
+    !hasDedicatedReleaseRepo(requestedChannel) &&
+    isChannelSupportedOnPlatform(requestedChannel, platform, arch)
+      ? requestedChannel
+      : 'stable'
   const busy = updateStatus.state === 'checking' || updateStatus.state === 'downloading'
 
   // Without the running version there is no channel to compare against; a failure shows where the
@@ -221,7 +224,7 @@ export function ReleaseChannelSection(): React.JSX.Element {
       ? {
           message: t(
             'settings.about.channel.unknownVersion',
-            "Orca {{version}} isn't a release build, so its channel can't be changed here.",
+            "Pelago {{version}} isn't a release build, so its channel can't be changed here.",
             { version: appVersion }
           )
         }
@@ -268,16 +271,18 @@ export function ReleaseChannelSection(): React.JSX.Element {
               }}
               ariaLabelledBy={channelLabelId}
               size="sm"
-              options={RELEASE_CHANNELS.map((channel) => {
-                const supported = isChannelSupportedOnPlatform(channel, platform, arch)
-                return {
-                  value: channel,
-                  label: getReleaseChannelLabel(channel, t),
-                  // Until the running channel is known, picking one can't tell "clear the override" from "pin this channel".
-                  disabled: runningChannel === null || !supported,
-                  tooltip: supported ? undefined : platformLabel
+              options={RELEASE_CHANNELS.filter((channel) => !hasDedicatedReleaseRepo(channel)).map(
+                (channel) => {
+                  const supported = isChannelSupportedOnPlatform(channel, platform, arch)
+                  return {
+                    value: channel,
+                    label: getReleaseChannelLabel(channel, t),
+                    // Until the running channel is known, picking one can't tell "clear the override" from "pin this channel".
+                    disabled: runningChannel === null || !supported,
+                    tooltip: supported ? undefined : platformLabel
+                  }
                 }
-              })}
+              )}
             />
           </div>
         </div>

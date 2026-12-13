@@ -3,7 +3,7 @@ import type {
   PelagoArtifactSource,
   PelagoGroundingSpan
 } from '../../shared/ztc-bots/pelago-verified-artifact-contract'
-import { XLSX_MEDIA_TYPE } from './pelago-ooxml-source-parser'
+import { PPTX_MEDIA_TYPE, XLSX_MEDIA_TYPE } from './pelago-ooxml-source-parser'
 import {
   indexPdfPageRangesFromText,
   resolvePageNumberForLine,
@@ -254,8 +254,8 @@ export function annotateSpansWithDocumentLocations(
   scrubbedText: string,
   pageLineRanges?: readonly DocumentPageLineRange[]
 ): PelagoGroundingSpan[] {
-  const useLineRanges =
-    source.mediaType === 'application/pdf' && Boolean(pageLineRanges && pageLineRanges.length > 0)
+  const isPagedDoc = source.mediaType === 'application/pdf' || source.mediaType === PPTX_MEDIA_TYPE
+  const useLineRanges = isPagedDoc && Boolean(pageLineRanges && pageLineRanges.length > 0)
   const pageRanges =
     source.mediaType === 'application/pdf' && !useLineRanges
       ? indexPdfPageRangesFromText(scrubbedText, source.pageCount)

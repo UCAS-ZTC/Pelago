@@ -41,6 +41,7 @@ export async function executeSubpipelineChildRun(
   const scope = analyzePipelineSecurityScope(allDefs, childDef.rootNode, childDef.pipelineId)
   const isPrivilegedChild =
     scope.hasShell ||
+    scope.hasWriteFile ||
     scope.hasIm ||
     scope.hasSharedSink ||
     scope.hasRemote ||
@@ -52,11 +53,11 @@ export async function executeSubpipelineChildRun(
     )
   }
 
-  // Prevent unprivileged bots (running on an owner turn) from smuggling shell/IM/remote pipelines via a wrapper.
+  // Prevent unprivileged bots (running on an owner turn) from smuggling shell/file/shared/IM/remote pipelines via a wrapper.
   if (
     ctx.run.triggerKind === 'bot' &&
     ctx.run.initiatedByBotId &&
-    (scope.hasShell || scope.hasIm || scope.hasRemote || scope.unresolvedChildIds.length > 0) &&
+    isPrivilegedChild &&
     host.deps.canBotInvokePrivilegedPipeline
   ) {
     const allowed = await host.deps.canBotInvokePrivilegedPipeline(ctx.run.initiatedByBotId)

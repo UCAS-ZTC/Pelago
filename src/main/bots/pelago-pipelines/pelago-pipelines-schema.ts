@@ -17,6 +17,7 @@ import {
   type PelagoPipelineSchedule,
   type PelagoPipelineSequenceNode,
   type PelagoPipelineStepExecution,
+  type PelagoPipelineStepUsage,
   type PelagoPipelineTrajectoryEvent,
   type PelagoPipelineTrajectoryKind,
   type PelagoPipelineTriggerKind
@@ -62,6 +63,7 @@ export type PelagoPipelineStepPatch = {
   feedback?: string | null
   errorMessage?: string | null
   costUsd?: number
+  usage?: PelagoPipelineStepUsage | null
   startedAt?: number | null
   finishedAt?: number | null
   updatedAt?: number
@@ -260,6 +262,7 @@ export function stepRowToRecord(row: Record<string, unknown>): PelagoPipelineSte
     feedback: typeof row.feedback === 'string' ? row.feedback : null,
     errorMessage: typeof row.error_message === 'string' ? row.error_message : null,
     costUsd: Number(row.cost_usd ?? 0),
+    usage: parseJson<PelagoPipelineStepUsage | null>(row.usage_json, null),
     startedAt: typeof row.started_at === 'number' ? row.started_at : null,
     finishedAt: typeof row.finished_at === 'number' ? row.finished_at : null,
     updatedAt: Number(row.updated_at ?? 0)

@@ -103,6 +103,18 @@ export class PelagoPipelineEngine {
     return {
       deps: this.deps,
       activeControllers: this.activeControllers,
+      awaitInactiveRun: async (runId) => {
+        const pending = this.activeRunPromises.get(runId)
+        if (!pending) {
+          return
+        }
+        const ctrl = this.activeControllers.get(runId)
+        if (ctrl && !ctrl.signal.aborted) {
+          ctrl.abort(new Error('Superseded by owner resume'))
+        }
+        await pending.catch(() => undefined)
+      },
+      withAdmitLock: (fn) => this.withKeyLock('pipe:admit', fn),
       launchRun: (run, def, skipShellGates, alreadyClaimed) =>
         this.trackExecution(run, def, skipShellGates, alreadyClaimed),
       now: this.now

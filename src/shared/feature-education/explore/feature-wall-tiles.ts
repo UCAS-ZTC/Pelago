@@ -54,6 +54,8 @@ export function isFeatureWallMediaTile(tile: FeatureWallTile): tile is FeatureWa
   return tile.kind === 'media'
 }
 
+const PELAGO_DOCS_URL = 'https://github.com/UCAS-ZTC/Pelago#核心理念与机制'
+
 export const FEATURE_WALL_TILES: readonly FeatureWallTile[] = [
   {
     id: 'tile-01',
@@ -65,7 +67,7 @@ export const FEATURE_WALL_TILES: readonly FeatureWallTile[] = [
     posterPath: 'tile-01.poster.jpg',
     recordedAtPath: 'tile-01.recorded-at.json',
     owner: 'worktree-orchestration',
-    docsUrl: 'https://orca.dev/docs/model/worktrees'
+    docsUrl: PELAGO_DOCS_URL
   },
   {
     id: 'tile-02',
@@ -77,7 +79,7 @@ export const FEATURE_WALL_TILES: readonly FeatureWallTile[] = [
     posterPath: 'tile-02.poster.jpg',
     recordedAtPath: 'tile-02.recorded-at.json',
     owner: 'terminal',
-    docsUrl: 'https://orca.dev/docs/terminal'
+    docsUrl: PELAGO_DOCS_URL
   },
   {
     id: 'tile-03',
@@ -89,19 +91,19 @@ export const FEATURE_WALL_TILES: readonly FeatureWallTile[] = [
     posterPath: 'tile-03.poster.jpg',
     recordedAtPath: 'tile-03.recorded-at.json',
     owner: 'task-integrations',
-    docsUrl: 'https://orca.dev/docs/review/linear'
+    docsUrl: PELAGO_DOCS_URL
   },
   {
     id: 'tile-04',
     kind: 'media',
     title: 'Supported CLI agents',
     caption:
-      'Claude Code, Codex, Cursor CLI, Antigravity, Copilot, OpenCode, and Pi are preconfigured.',
+      'Pelago Direct, Claude Code, Codex, Cursor CLI, Antigravity, Copilot, OpenCode, and Pi are preconfigured.',
     gifPath: 'tile-04.webp',
     posterPath: 'tile-04.poster.jpg',
     recordedAtPath: 'tile-04.recorded-at.json',
     owner: 'agent-integrations',
-    docsUrl: 'https://orca.dev/docs/agents/supported'
+    docsUrl: PELAGO_DOCS_URL
   },
   {
     id: 'tile-05',
@@ -113,32 +115,32 @@ export const FEATURE_WALL_TILES: readonly FeatureWallTile[] = [
     posterPath: 'tile-05.poster.jpg',
     recordedAtPath: 'tile-05.recorded-at.json',
     owner: 'browser-experience',
-    docsUrl: 'https://orca.dev/docs/browser/design-mode'
+    docsUrl: PELAGO_DOCS_URL
   },
   {
     id: 'tile-06',
     kind: 'media',
     title: 'Remote workspaces',
     caption:
-      'Run agents on a remote machine with the same Orca editing, git, and terminal workflow.',
+      'Run agents on a remote machine with the same Pelago editing, git, and terminal workflow.',
     gifPath: 'tile-06.webp',
     posterPath: 'tile-06.poster.jpg',
     recordedAtPath: 'tile-06.recorded-at.json',
     owner: 'ssh-workspaces',
-    docsUrl: 'https://orca.dev/docs/ssh'
+    docsUrl: PELAGO_DOCS_URL
   },
   {
     id: 'tile-07',
     kind: 'media',
     title: 'Monaco editor, drag-to-agent',
     caption:
-      "VS Code's editor, autosave everywhere, quick-open with hidden files, drag-drop files or Finder images into an agent prompt.",
+      "VS Code's editor, autosave everywhere, quick-open with hidden files, drag-drop files or images into an agent prompt.",
     // gif2webp changes this recording's 10 ms frame delays.
     gifPath: 'tile-07.gif',
     posterPath: 'tile-07.poster.jpg',
     recordedAtPath: 'tile-07.recorded-at.json',
     owner: 'editor',
-    docsUrl: 'https://orca.dev/docs/editing/file-explorer'
+    docsUrl: PELAGO_DOCS_URL
   },
   {
     id: 'tile-08',
@@ -150,18 +152,18 @@ export const FEATURE_WALL_TILES: readonly FeatureWallTile[] = [
     posterPath: 'tile-08.poster.jpg',
     recordedAtPath: 'tile-08.recorded-at.json',
     owner: 'diff-review',
-    docsUrl: 'https://orca.dev/docs/review/annotate-ai-diff'
+    docsUrl: PELAGO_DOCS_URL
   },
   {
     id: 'tile-09',
     kind: 'media',
-    title: 'Orca CLI',
-    caption: 'Agents can drive Orca too: create workspaces, snapshot screens, click, and fill.',
+    title: 'Pelago CLI',
+    caption: 'Agents can drive Pelago too: create workspaces, snapshot screens, click, and fill.',
     gifPath: 'tile-09.webp',
     posterPath: 'tile-09.poster.jpg',
     recordedAtPath: 'tile-09.recorded-at.json',
     owner: 'orca-cli',
-    docsUrl: 'https://orca.dev/docs/cli/overview'
+    docsUrl: PELAGO_DOCS_URL
   },
   {
     id: 'tile-10',
@@ -173,30 +175,30 @@ export const FEATURE_WALL_TILES: readonly FeatureWallTile[] = [
     posterPath: 'tile-10.poster.jpg',
     recordedAtPath: 'tile-10.recorded-at.json',
     owner: 'keyboard-ux',
-    docsUrl: 'https://orca.dev/docs/model/quick-open'
+    docsUrl: PELAGO_DOCS_URL
   },
   {
     id: 'tile-11',
     kind: 'media',
     title: 'Usage & rate-limit aware',
     caption:
-      'See Claude and Codex usage, rate-limit resets, and hot-swap Codex accounts without re-logging in.',
+      'Track model budgets, rate-limit failover, and sandbox model swap evaluations across providers.',
     gifPath: 'tile-11.webp',
     posterPath: 'tile-11.poster.jpg',
     recordedAtPath: 'tile-11.recorded-at.json',
     owner: 'usage-rate-limits',
-    docsUrl: 'https://orca.dev/docs/agents/usage-tracking'
+    docsUrl: PELAGO_DOCS_URL
   },
   {
     id: 'tile-12',
     kind: 'media',
-    title: 'PDFs, images, CSV, Markdown',
+    title: 'PDFs, Office, CSV, Markdown',
     caption:
-      'Preview everything your repo carries: PDFs, image diff modes, CSV tables, wiki-linked Markdown with search.',
+      'Preview everything your repo carries: PDFs, DOCX/XLSX/PPTX documents, image diff modes, CSV tables, and wiki-linked Markdown.',
     gifPath: 'tile-12.webp',
     posterPath: 'tile-12.poster.jpg',
     recordedAtPath: 'tile-12.recorded-at.json',
     owner: 'file-preview',
-    docsUrl: 'https://orca.dev/docs/editing/viewers'
+    docsUrl: PELAGO_DOCS_URL
   }
 ] as const

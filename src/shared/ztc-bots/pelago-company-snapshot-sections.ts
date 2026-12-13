@@ -9,6 +9,8 @@ import {
   isValidPelagoDepartmentId
 } from './pelago-department-schema'
 import { PelagoModelPolicySchema } from './pelago-model-registry-schema'
+import { PELAGO_ORG_ROLES } from './pelago-org-schema'
+import { isValidZtcSharedTopicName } from './ztc-shared-bot-contract'
 
 const CONTROL_CHAR_PATTERN = /\p{Cc}/u
 
@@ -68,3 +70,55 @@ export const SnapshotSharedDefaultsSchema = lazyZodSchema(() =>
   })
 )
 export type PelagoSnapshotSharedDefaults = z.infer<typeof SnapshotSharedDefaultsSchema>
+
+export const SnapshotSharedTopicSchema = lazyZodSchema(() =>
+  z.strictObject({
+    name: z
+      .string()
+      .trim()
+      .refine(isValidZtcSharedTopicName, 'Invalid shared topic filename in snapshot.'),
+    content: z.string().max(200_000)
+  })
+)
+export type PelagoSnapshotSharedTopic = z.infer<typeof SnapshotSharedTopicSchema>
+
+/** Portable zero-secret AI employee blueprint entry for `.pelago.json` v2 migration. */
+export const SnapshotBotSchema = lazyZodSchema(() =>
+  z.strictObject({
+    name: z
+      .string()
+      .trim()
+      .min(1)
+      .max(48)
+      .refine((v) => !CONTROL_CHAR_PATTERN.test(v), 'Bot name cannot contain control chars.'),
+    agent: z.enum(BOT_AGENTS),
+    role: z.enum(PELAGO_ORG_ROLES).optional(),
+    title: z
+      .string()
+      .trim()
+      .max(48)
+      .refine((v) => !CONTROL_CHAR_PATTERN.test(v), 'Bot title cannot contain control chars.')
+      .nullable()
+      .optional(),
+    departmentId: z
+      .string()
+      .trim()
+      .refine(isValidPelagoDepartmentId, 'Invalid departmentId on snapshot bot.')
+      .nullable()
+      .optional(),
+    managerName: z
+      .string()
+      .trim()
+      .min(1)
+      .max(48)
+      .refine((v) => !CONTROL_CHAR_PATTERN.test(v), 'Manager name cannot contain control chars.')
+      .nullable()
+      .optional(),
+    soul: z.string().max(50_000).optional(),
+    inheritSharedSoul: z.boolean().optional(),
+    inheritSharedMemory: z.boolean().optional(),
+    inheritSharedSkills: z.boolean().optional(),
+    modelPolicy: PelagoModelPolicySchema.nullable().optional()
+  })
+)
+export type PelagoSnapshotBot = z.infer<typeof SnapshotBotSchema>

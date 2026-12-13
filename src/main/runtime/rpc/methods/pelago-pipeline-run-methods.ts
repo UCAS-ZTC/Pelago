@@ -32,9 +32,9 @@ export const PELAGO_PIPELINE_RUN_METHODS = [
             'Pipeline modelOverrides must be launched from the desktop host.'
           )
         }
-        if (scope?.hasShell) {
+        if (scope?.hasShell || scope?.hasWriteFile) {
           throw new InvalidArgumentError(
-            'Pipelines containing shell gates must be launched from the desktop host.'
+            'Pipelines containing shell gates or write_file sinks must be launched from the desktop host.'
           )
         }
       }
@@ -46,6 +46,7 @@ export const PELAGO_PIPELINE_RUN_METHODS = [
         if (
           scope &&
           (scope.hasShell ||
+            scope.hasWriteFile ||
             scope.hasIm ||
             scope.hasSharedSink ||
             scope.hasRemote ||
@@ -162,6 +163,21 @@ export const PELAGO_PIPELINE_RUN_METHODS = [
       if (!caller.isOwner) {
         throw new InvalidArgumentError('Only the owner can resume a paused SOP pipeline.')
       }
+      if (context.pairedDeviceId !== undefined) {
+        const existingRun = await context.runtime.pelagoPipelines.getRun(params.runId)
+        if (existingRun) {
+          const allDefs = await context.runtime.pelagoPipelines.listDefinitions(false)
+          const def = allDefs.find((d) => d.pipelineId === existingRun.pipelineId) ?? null
+          const scope = def
+            ? analyzePipelineSecurityScope(allDefs, def.rootNode, def.pipelineId)
+            : null
+          if (scope?.hasShell || scope?.hasWriteFile) {
+            throw new InvalidArgumentError(
+              'Pipelines containing shell gates or write_file sinks must be resumed from the desktop host.'
+            )
+          }
+        }
+      }
       try {
         const run = await context.runtime.pelagoPipelines.engine.resumeRun(
           params.runId,
@@ -199,6 +215,21 @@ export const PELAGO_PIPELINE_RUN_METHODS = [
       const caller = await resolveRunCallerProvenance(context, params)
       if (!caller.isOwner) {
         throw new InvalidArgumentError('Only the owner can approve or reject a pipeline gate.')
+      }
+      if (context.pairedDeviceId !== undefined && params.decision === 'approved') {
+        const existingRun = await context.runtime.pelagoPipelines.getRun(params.runId)
+        if (existingRun) {
+          const allDefs = await context.runtime.pelagoPipelines.listDefinitions(false)
+          const def = allDefs.find((d) => d.pipelineId === existingRun.pipelineId) ?? null
+          const scope = def
+            ? analyzePipelineSecurityScope(allDefs, def.rootNode, def.pipelineId)
+            : null
+          if (scope?.hasShell || scope?.hasWriteFile) {
+            throw new InvalidArgumentError(
+              'Pipelines containing shell gates or write_file sinks must be approved from the desktop host.'
+            )
+          }
+        }
       }
       const run = await context.runtime.pelagoPipelines.engine.decideGate(
         params.runId,

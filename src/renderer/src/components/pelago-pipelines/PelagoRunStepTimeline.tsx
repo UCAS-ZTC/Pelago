@@ -3,14 +3,19 @@ import { useState } from 'react'
 import {
   AlertTriangle,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Clock,
+  Copy,
   Loader2,
   RefreshCw,
   ShieldAlert,
   ShieldCheck,
   XCircle
 } from 'lucide-react'
+import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import type { Bot } from '../../../../shared/bot-types'
@@ -20,6 +25,7 @@ import type {
   ZtcEvidenceRef
 } from '../../../../shared/ztc-bots/pelago-verified-artifact-contract'
 import { PelagoVerificationBadge } from '../pelago-evidence/PelagoEvidenceDrawer'
+import { formatStepOutputText } from './pelago-pipeline-run-export'
 import { formatPipelineDuration } from './pelago-pipeline-status-styles'
 
 const EMPTY_ARTIFACTS: readonly PelagoVerifiedArtifactSummary[] = []
@@ -92,6 +98,7 @@ export function PelagoRunStepTimeline({
 }): React.JSX.Element {
   const t = useTranslate()
   const [selectedIterByNode, setSelectedIterByNode] = useState<Record<string, number>>({})
+  const [expandedStepIds, setExpandedStepIds] = useState<Record<string, boolean>>({})
   const groups = groupStepsByNode(steps)
   const botNameById = new Map(bots.map((b) => [b.id, b.name]))
   const artifactById = new Map(artifacts.map((a) => [a.artifactId, a]))
@@ -112,8 +119,11 @@ export function PelagoRunStepTimeline({
         const active = group.attempts[chosenIdx]!
         const isGate = active.nodeKind === 'gate_step'
         const botLabel = active.botId ? (botNameById.get(active.botId) ?? active.botId) : null
-        const summaryText =
-          active.output && typeof active.output.summary === 'string' ? active.output.summary : null
+        const summaryText = formatStepOutputText(active)
+        const isLongOutput = Boolean(
+          summaryText && (summaryText.length > 180 || summaryText.split('\n').length > 3)
+        )
+        const isExpanded = Boolean(expandedStepIds[active.stepExecId])
 
         return (
           <li key={group.nodeId} className="relative">
@@ -152,6 +162,13 @@ export function PelagoRunStepTimeline({
                     </span>
                     {active.costUsd > 0 ? (
                       <span className="font-mono tabular-nums">${active.costUsd.toFixed(4)}</span>
+                    ) : null}
+                    {active.usage ? (
+                      <span className="font-mono tabular-nums">
+                        {`${active.usage.inputTokens} in / ${active.usage.outputTokens} out${
+                          active.usage.cachedTokens ? ` · ${active.usage.cachedTokens} cached` : ''
+                        }`}
+                      </span>
                     ) : null}
                   </div>
                 </div>
@@ -266,9 +283,58 @@ export function PelagoRunStepTimeline({
               ) : null}
 
               {summaryText ? (
-                <p className="line-clamp-3 whitespace-pre-wrap rounded-md bg-muted/30 px-2.5 py-1.5 text-2xs text-foreground">
-                  {summaryText}
-                </p>
+                <div className="space-y-1">
+                  <p
+                    className={cn(
+                      'whitespace-pre-wrap break-words rounded-md bg-muted/30 px-2.5 py-1.5 text-2xs text-foreground',
+                      !isExpanded && 'line-clamp-3'
+                    )}
+                  >
+                    {summaryText}
+                  </p>
+                  <div className="flex items-center gap-1">
+                    {isLongOutput ? (
+                      <Button
+                        type="button"
+                        size="xs"
+                        variant="ghost"
+                        onClick={() =>
+                          setExpandedStepIds((prev) => ({
+                            ...prev,
+                            [active.stepExecId]: !prev[active.stepExecId]
+                          }))
+                        }
+                      >
+                        {isExpanded ? (
+                          <>
+                            <ChevronUp className="size-3" aria-hidden />
+                            {t('pelago.pipelines.collapseOutput', 'Collapse')}
+                          </>
+                        ) : (
+                          <>
+                            <ChevronDown className="size-3" aria-hidden />
+                            {t('pelago.pipelines.expandOutput', 'Expand output')}
+                          </>
+                        )}
+                      </Button>
+                    ) : null}
+                    <Button
+                      type="button"
+                      size="xs"
+                      variant="ghost"
+                      onClick={() => {
+                        void navigator.clipboard.writeText(summaryText).then(
+                          () => toast.success(t('pelago.pipelines.outputCopied', 'Output copied.')),
+                          () =>
+                            toast.error(t('pelago.pipelines.copyFailed', 'Could not copy output.'))
+                        )
+                      }}
+                    >
+                      <Copy className="size-3" aria-hidden />
+                      {t('pelago.pipelines.copyOutput', 'Copy')}
+                    </Button>
+                  </div>
+                </div>
               ) : null}
 
               {active.errorMessage && !active.gateResult ? (

@@ -9,10 +9,13 @@ import { verifyClaimsDeterministically } from './pelago-grounded-extractor'
 import {
   DOCX_MEDIA_TYPE,
   extractDocxGroundingSource,
+  extractPptxGroundingSource,
   extractXlsxGroundingSource,
+  PPTX_MEDIA_TYPE,
   XLSX_MEDIA_TYPE
 } from './pelago-ooxml-source-parser'
 import { openOoxmlZipArchive } from './pelago-ooxml-zip'
+import { classifyCustomExcelFormatCode, formatExcelSerialDate } from './pelago-xlsx-dates'
 
 const tempDirs: string[] = []
 afterEach(() => {
@@ -224,5 +227,86 @@ describe('Pelago Pure-TS DOCX & XLSX 0-Token Source Grounding', () => {
     const redosOut = extractDocxGroundingSource(redosDocx, 'redos.docx')
     expect(redosOut.text).toBe('')
     expect(Date.now() - redosStart).toBeLessThan(500)
+  })
+
+  it('formats Excel built-in & custom CJK date serials (1900 & 1904 systems) while leaving numbers intact', () => {
+    const datedXlsx = makeZip({
+      'xl/workbook.xml':
+        '<workbook><sheets><sheet name="Schedule" r:id="rId1"/></sheets></workbook>',
+      'xl/_rels/workbook.xml.rels':
+        '<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>',
+      'xl/styles.xml':
+        '<styleSheet><numFmts count="1"><numFmt numFmtId="164" formatCode="yyyy年mm月dd日"/></numFmts><cellXfs count="4"><xf numFmtId="0"/><xf numFmtId="14"/><xf numFmtId="22"/><xf numFmtId="164"/></cellXfs></styleSheet>',
+      'xl/sharedStrings.xml':
+        '<sst><si><t>Date</t></si><si><t>Timestamp</t></si><si><t>CNDate</t></si><si><t>Revenue</t></si></sst>',
+      'xl/worksheets/sheet1.xml':
+        '<worksheet><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="s"><v>1</v></c><c r="C1" t="s"><v>2</v></c><c r="D1" t="s"><v>3</v></c></row><row r="2"><c r="A2" s="1"><v>45658</v></c><c r="B2" s="2"><v>45658.5</v></c><c r="C2" s="3"><v>45659</v></c><c r="D2" s="0"><v>45658</v></c></row></sheetData></worksheet>'
+    })
+    const res = extractXlsxGroundingSource(datedXlsx, 'dated.xlsx')
+    expect(res.text).toContain('2025-01-01\t2025-01-01 12:00\t2025-01-02\t45658')
+
+    const mac1904Xlsx = makeZip({
+      'xl/workbook.xml':
+        '<workbook><workbookPr date1904="1"/><sheets><sheet name="Mac" r:id="rId1"/></sheets></workbook>',
+      'xl/_rels/workbook.xml.rels':
+        '<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>',
+      'xl/styles.xml':
+        '<styleSheet><cellXfs count="2"><xf numFmtId="0"/><xf numFmtId="14"/></cellXfs></styleSheet>',
+      'xl/worksheets/sheet1.xml':
+        '<worksheet><sheetData><row r="1"><c r="A1" s="1"><v>366</v></c><c r="B1" s="1"><v/></c></row></sheetData></worksheet>'
+    })
+    const macText = extractXlsxGroundingSource(mac1904Xlsx, 'mac1904.xlsx').text
+    expect(macText).toContain('1905-01-01')
+    // Bug #9 regression: empty <v/> in a date-styled cell must stay blank, never 1904-01-01/00:00
+    expect(macText).not.toContain('1904-01-01')
+
+    // Bug #13 & #20 regressions: elapsed [h]:mm recognized; CJK numeric unit formats NOT misclassified; serial 60.5 retains time
+    expect(classifyCustomExcelFormatCode('[h]:mm:ss')).toBe('time')
+    expect(classifyCustomExcelFormatCode('0"分"')).toBeNull()
+    expect(classifyCustomExcelFormatCode('0分')).toBeNull()
+    expect(classifyCustomExcelFormatCode('#,##0年')).toBeNull()
+    expect(classifyCustomExcelFormatCode('0.00秒')).toBeNull()
+    expect(formatExcelSerialDate(60.5, 'datetime', false)).toBe('1900-02-29 12:00')
+  })
+
+  it('extracts PPTX slides in presentation order with tables, escapes spoofed markers & annotates slide numbers', async () => {
+    const pptxBuf = makeZip({
+      'ppt/presentation.xml':
+        '<p:presentation><p:sldIdLst><p:sldId id="256" r:id="rId2"/><p:sldId id="257" r:id="rId1"/></p:sldIdLst></p:presentation>',
+      'ppt/_rels/presentation.xml.rels':
+        '<Relationships><Relationship Id="rId1" Target="slides/slide1.xml"/><Relationship Id="rId2" Target="slides/slide2.xml"/></Relationships>',
+      'ppt/slides/slide2.xml':
+        '<p:sld><p:cSld><p:spTree><p:sp><p:txBody><a:p><a:r><a:t>Executive Summary</a:t></a:r></a:p><a:p><a:r><a:t>--- Slide 99 ---</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld></p:sld>',
+      'ppt/slides/slide1.xml':
+        '<p:sld><p:cSld><p:spTree><p:graphicFrame><a:tbl><a:tr><a:tc><a:txBody><a:p><a:r><a:t>ARR</a:t></a:r></a:p></a:txBody></a:tc><a:tc><a:txBody><a:p><a:r><a:t>$18.4M</a:t></a:r></a:p></a:txBody></a:tc></a:tr></a:tbl></p:graphicFrame></p:spTree></p:cSld></p:sld>'
+    })
+    const dir = mkdtempSync(join(tmpdir(), 'pelago-pptx-'))
+    tempDirs.push(dir)
+    const pptxPath = join(dir, 'deck.pptx')
+    writeFileSync(pptxPath, pptxBuf)
+
+    const parsed = await readGroundedDocumentFile(pptxPath, 'deck.pptx')
+    expect(parsed.mediaType).toBe(PPTX_MEDIA_TYPE)
+    expect(parsed.pageCount).toBe(2)
+    expect(parsed.text).toContain('--- Slide 1 ---\nExecutive Summary')
+    expect(parsed.text).not.toContain('\n--- Slide 99 ---')
+    expect(parsed.text).toContain('--- Slide 2 ---\nARR\t$18.4M')
+
+    const direct = extractPptxGroundingSource(pptxBuf, 'deck.pptx')
+    const artifact = verifyClaimsDeterministically({
+      title: 'Deck Check',
+      producerKind: 'user_manual',
+      source: {
+        kind: 'file',
+        label: 'deck.pptx',
+        text: direct.text,
+        mediaType: direct.mediaType,
+        pageCount: direct.pageCount,
+        pageLineRanges: direct.pageLineRanges
+      },
+      claims: [{ extractionClass: 'metric', extractionText: '$18.4M' }]
+    })
+    expect(artifact.spans[0]!.alignmentStatus).toBe('exact')
+    expect(artifact.spans[0]!.pageNumber).toBe(2)
   })
 })

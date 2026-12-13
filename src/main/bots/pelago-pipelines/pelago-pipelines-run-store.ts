@@ -153,8 +153,8 @@ export function upsertStepExecution(
       step_exec_id, run_id, node_id, node_title, node_kind, iteration, attempt,
       status, execution_mode, bot_id, model_used, delegation_id, session_id,
       input_json, output_json, artifact_ids_json, verification_json, gate_result_json,
-      feedback, error_message, cost_usd, started_at, finished_at, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      feedback, error_message, cost_usd, usage_json, started_at, finished_at, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(step_exec_id) DO UPDATE SET
       status = excluded.status,
       execution_mode = excluded.execution_mode,
@@ -169,6 +169,7 @@ export function upsertStepExecution(
       feedback = excluded.feedback,
       error_message = excluded.error_message,
       cost_usd = excluded.cost_usd,
+      usage_json = excluded.usage_json,
       started_at = excluded.started_at,
       finished_at = excluded.finished_at,
       updated_at = excluded.updated_at`
@@ -194,6 +195,7 @@ export function upsertStepExecution(
     step.feedback,
     step.errorMessage,
     step.costUsd,
+    step.usage ? JSON.stringify(step.usage) : null,
     step.startedAt,
     step.finishedAt,
     step.updatedAt
@@ -251,6 +253,9 @@ export function casUpdateStepExecution(
   }
   if (patch.costUsd !== undefined) {
     push('cost_usd', patch.costUsd)
+  }
+  if (patch.usage !== undefined) {
+    push('usage_json', patch.usage ? JSON.stringify(patch.usage) : null)
   }
   if (patch.startedAt !== undefined) {
     push('started_at', patch.startedAt)

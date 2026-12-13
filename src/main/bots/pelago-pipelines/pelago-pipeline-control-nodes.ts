@@ -24,6 +24,62 @@ export type RunChildNodeFn = (
   inLoop: boolean
 ) => Promise<void>
 
+function collectBranchNodeIds(node: PelagoPipelineNode, out: string[]): void {
+  out.push(node.id)
+  if (node.kind === 'sequence') {
+    for (const child of node.steps) {
+      collectBranchNodeIds(child, out)
+    }
+  } else if (node.kind === 'parallel') {
+    for (const child of node.branches) {
+      collectBranchNodeIds(child, out)
+    }
+  } else if (node.kind === 'loop') {
+    for (const child of node.body) {
+      collectBranchNodeIds(child, out)
+    }
+  } else if (node.kind === 'branch') {
+    for (const child of [...node.thenSteps, ...(node.elseSteps ?? [])]) {
+      collectBranchNodeIds(child, out)
+    }
+  }
+}
+
+function restoreSkippedBranchResult(
+  ctx: PipelineNodeRuntimeState,
+  branch: PelagoPipelineNode
+): {
+  output: Record<string, unknown> | undefined
+  artifactIds: string[]
+  verification: PelagoVerificationSummary | null
+} {
+  const ids: string[] = []
+  collectBranchNodeIds(branch, ids)
+  let output: Record<string, unknown> | undefined = Object.hasOwn(ctx.stepsById, branch.id)
+    ? ctx.stepsById[branch.id]
+    : undefined
+  const artifactIds: string[] = []
+  const verifications: PelagoVerificationSummary[] = []
+  for (const id of ids) {
+    if (Object.hasOwn(ctx.stepsById, id)) {
+      output = ctx.stepsById[id]
+    }
+    const rec = ctx.priorCompletedStepsByNodeId?.get(id)
+    if (!rec) {
+      continue
+    }
+    for (const aid of rec.artifactIds) {
+      if (!artifactIds.includes(aid)) {
+        artifactIds.push(aid)
+      }
+    }
+    if (rec.verification) {
+      verifications.push(rec.verification)
+    }
+  }
+  return { output, artifactIds, verification: aggregateVerificationSummaries(verifications) }
+}
+
 function mergeBranchStateDelta(
   ctx: PipelineNodeRuntimeState,
   baselineKeys: ReadonlySet<string>,
@@ -99,18 +155,27 @@ export async function executeParallelNode(
       }
       try {
         await runChild(deps, branchCtx, branch, inLoop)
+        const restored =
+          branchCtx.lastOutput === null && branchCtx.lastArtifactIds.length === 0
+            ? restoreSkippedBranchResult(branchCtx, branch)
+            : null
         const existingOut = Object.hasOwn(branchCtx.stepsById, branch.id)
           ? branchCtx.stepsById[branch.id]
           : undefined
-        branchOutputs[branch.id] = branchCtx.lastOutput ?? existingOut ?? {}
+        branchOutputs[branch.id] = branchCtx.lastOutput ?? existingOut ?? restored?.output ?? {}
         mergeBranchStateDelta(ctx, baselineKeys, baselineState, branchCtx.run.state)
-        for (const aid of branchCtx.lastArtifactIds) {
+        const mergedArtifacts =
+          branchCtx.lastArtifactIds.length > 0
+            ? branchCtx.lastArtifactIds
+            : (restored?.artifactIds ?? [])
+        for (const aid of mergedArtifacts) {
           if (!branchArtifactIds.includes(aid)) {
             branchArtifactIds.push(aid)
           }
         }
-        if (branchCtx.lastVerification) {
-          branchVerifications.push(branchCtx.lastVerification)
+        const branchVerif = branchCtx.lastVerification ?? restored?.verification ?? null
+        if (branchVerif) {
+          branchVerifications.push(branchVerif)
         }
       } catch (err) {
         if (err instanceof PipelinePauseSignal || err instanceof PipelineLoopBounceSignal) {

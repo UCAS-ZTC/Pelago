@@ -22,6 +22,7 @@ export function evaluatePipelineGovernanceAccess(params: {
 }): PelagoGovernanceDecision {
   const { bot, auth, bots, departments, request, authMeta, direct, deny } = params
   const hasShell = Boolean(request.pipelineContainsShell)
+  const hasWriteFile = Boolean(request.pipelineContainsWriteFile)
   const hasSchedule = Boolean(request.pipelineContainsSchedule)
   const hasSubpipeline = Boolean(request.pipelineContainsSubpipeline)
   const hasRemote = Boolean(request.pipelineContainsRemoteAgent)
@@ -33,7 +34,7 @@ export function evaluatePipelineGovernanceAccess(params: {
     if (hasSchedule || hasUnresolvedSub) {
       return { verdict: 'propose', ...authMeta, authorizedByBotId: null, delegationId: null }
     }
-    return (hasShell || hasRemote) && auth.requiresOwnerApprovalForShellRules
+    return (hasShell || hasWriteFile || hasRemote) && auth.requiresOwnerApprovalForShellRules
       ? { verdict: 'propose', ...authMeta, authorizedByBotId: null, delegationId: null }
       : direct()
   }
@@ -41,6 +42,7 @@ export function evaluatePipelineGovernanceAccess(params: {
   if (
     auth.manageScopedEventRules &&
     !hasShell &&
+    !hasWriteFile &&
     !hasImOrShared &&
     !hasSchedule &&
     !hasSubpipeline &&

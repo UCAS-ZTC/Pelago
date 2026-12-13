@@ -23,6 +23,21 @@ export type ImBridgeConnectionState = (typeof IM_BRIDGE_STATES)[number]
 const CONTROL_CHAR_RE = /\p{Cc}/u
 const WHITESPACE_RE = /\s/
 
+export const DEFAULT_IM_BRIEFING_TIME = '09:00'
+export const IM_BRIEFING_TIME_RE = /^([01]\d|2[0-3]):([0-5]\d)$/
+
+export function isValidImBriefingTime(val: string): boolean {
+  return IM_BRIEFING_TIME_RE.test(val.trim())
+}
+
+export function parseImBriefingTime(val?: string): { hour: number; minute: number } {
+  const match = val ? IM_BRIEFING_TIME_RE.exec(val.trim()) : null
+  if (!match) {
+    return { hour: 9, minute: 0 }
+  }
+  return { hour: Number(match[1]), minute: Number(match[2]) }
+}
+
 function noControlChars(val: string): boolean {
   return !CONTROL_CHAR_RE.test(val)
 }
@@ -124,6 +139,7 @@ export type FeishuChannelStoredConfig = {
   defaultBotId?: string
   customBaseUrl?: string
   allowPrivateNetwork: boolean
+  briefingTime?: string
   pushSubscriptions: ImBridgePushSubscriptions
   pairedOwner: ImBridgeOwnerBinding | null
 }
@@ -136,6 +152,7 @@ export const FeishuChannelStoredConfigSchema = lazyZodSchema(() =>
     defaultBotId: z.string().trim().min(1).max(128).refine(noControlChars).optional(),
     customBaseUrl: z.string().trim().min(1).max(512).refine(isValidCustomBaseUrl).optional(),
     allowPrivateNetwork: z.boolean().default(false),
+    briefingTime: z.string().trim().regex(IM_BRIEFING_TIME_RE).optional(),
     pushSubscriptions: ImBridgePushSubscriptionsSchema.default(defaultImBridgePushSubscriptions),
     pairedOwner: ImBridgeOwnerBindingSchema.nullable().default(null)
   })
@@ -148,6 +165,7 @@ export type TelegramChannelStoredConfig = {
   allowPrivateNetwork: boolean
   useSystemProxy: boolean
   botUsername?: string
+  briefingTime?: string
   pushSubscriptions: ImBridgePushSubscriptions
   pairedOwner: ImBridgeOwnerBinding | null
 }
@@ -160,6 +178,7 @@ export const TelegramChannelStoredConfigSchema = lazyZodSchema(() =>
     allowPrivateNetwork: z.boolean().default(false),
     useSystemProxy: z.boolean().default(true),
     botUsername: z.string().trim().min(1).max(128).refine(noControlChars).optional(),
+    briefingTime: z.string().trim().regex(IM_BRIEFING_TIME_RE).optional(),
     pushSubscriptions: ImBridgePushSubscriptionsSchema.default(defaultImBridgePushSubscriptions),
     pairedOwner: ImBridgeOwnerBindingSchema.nullable().default(null)
   })

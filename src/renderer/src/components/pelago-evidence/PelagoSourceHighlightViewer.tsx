@@ -27,85 +27,9 @@ import {
   openEvidenceSourceInEditor,
   type PelagoArtifactFreshnessItem
 } from './pelago-artifacts-client'
-
-type HighlightSegment = {
-  key: string
-  text: string
-  spanId: string | null
-  active: boolean
-}
-
-function buildHighlightedSegments(
-  sourceText: string,
-  spans: readonly PelagoGroundingSpan[],
-  activeSpanId: string | null
-): HighlightSegment[] {
-  const grounded = spans
-    .filter(
-      (s): s is PelagoGroundingSpan & { charStart: number; charEnd: number } =>
-        s.alignmentStatus !== 'ungrounded' &&
-        s.charStart !== null &&
-        s.charEnd !== null &&
-        s.charEnd > s.charStart &&
-        s.charStart < sourceText.length
-    )
-    .toSorted((a, b) => a.charStart - b.charStart)
-
-  if (grounded.length === 0) {
-    return [{ key: 'plain-0', text: sourceText, spanId: null, active: false }]
-  }
-
-  // Non-overlapping sweep; prefer active span when intervals overlap.
-  const ordered = activeSpanId
-    ? [
-        ...grounded.filter((s) => s.spanId === activeSpanId),
-        ...grounded.filter((s) => s.spanId !== activeSpanId)
-      ]
-    : grounded
-  const chosen: (PelagoGroundingSpan & { charStart: number; charEnd: number })[] = []
-  for (const cand of ordered) {
-    const overlaps = chosen.some(
-      (picked) => cand.charStart < picked.charEnd && cand.charEnd > picked.charStart
-    )
-    if (!overlaps) {
-      chosen.push(cand)
-    }
-  }
-  chosen.sort((a, b) => a.charStart - b.charStart)
-
-  const segments: HighlightSegment[] = []
-  let cursor = 0
-  for (const span of chosen) {
-    const start = Math.max(cursor, Math.min(sourceText.length, span.charStart))
-    const end = Math.max(start, Math.min(sourceText.length, span.charEnd))
-    if (start > cursor) {
-      segments.push({
-        key: `t-${cursor}`,
-        text: sourceText.slice(cursor, start),
-        spanId: null,
-        active: false
-      })
-    }
-    if (end > start) {
-      segments.push({
-        key: `s-${span.spanId}-${start}`,
-        text: sourceText.slice(start, end),
-        spanId: span.spanId,
-        active: span.spanId === activeSpanId
-      })
-    }
-    cursor = end
-  }
-  if (cursor < sourceText.length) {
-    segments.push({
-      key: `t-${cursor}`,
-      text: sourceText.slice(cursor),
-      spanId: null,
-      active: false
-    })
-  }
-  return segments
-}
+import { detectOfficePreviewKind } from './pelago-office-preview-model'
+import { buildHighlightedSegments } from './pelago-highlight-segments'
+import { PelagoOfficeSnapshotView } from './PelagoOfficeSnapshotView'
 
 export function PelagoSourceHighlightViewer({
   source,
@@ -150,13 +74,17 @@ export function PelagoSourceHighlightViewer({
   const effectiveActiveId = activeSpan?.spanId ?? null
 
   const fullText = source.snapshotText ?? ''
+  const officeKind = useMemo(
+    () => detectOfficePreviewKind(source.mediaType, source.label),
+    [source.label, source.mediaType]
+  )
   const snapshotTruncated = fullText.length > 0 && source.charLength > fullText.length
   const fullSegments = useMemo(
     () =>
-      fullDocument && fullText
+      fullDocument && fullText && !officeKind
         ? buildHighlightedSegments(fullText, groundedSpans, effectiveActiveId)
         : [],
-    [effectiveActiveId, fullDocument, fullText, groundedSpans]
+    [effectiveActiveId, fullDocument, fullText, groundedSpans, officeKind]
   )
 
   useEffect(() => {
@@ -222,9 +150,7 @@ export function PelagoSourceHighlightViewer({
           {activeSpan?.pageNumber != null ? (
             <Badge variant="outline">
               <span className="font-mono tabular-nums">
-                {source.pageCount
-                  ? `P.${activeSpan.pageNumber}/${source.pageCount}`
-                  : `P.${activeSpan.pageNumber}`}
+                {`${officeKind === 'pptx' ? 'S.' : 'P.'}${activeSpan.pageNumber}${source.pageCount ? `/${source.pageCount}` : ''}`}
               </span>
             </Badge>
           ) : null}
@@ -335,7 +261,17 @@ export function PelagoSourceHighlightViewer({
         </div>
       ) : null}
 
-      {fullDocument && fullText ? (
+      {fullDocument && fullText && officeKind ? (
+        <PelagoOfficeSnapshotView
+          kind={officeKind}
+          text={fullText}
+          label={source.label}
+          spans={groundedSpans}
+          activeSpanId={effectiveActiveId}
+          maxHeightClass="max-h-72"
+          onSelectSpan={onSelectSpan}
+        />
+      ) : fullDocument && fullText ? (
         <pre className="scrollbar-sleek max-h-72 overflow-y-auto rounded-md border border-border/70 bg-muted/30 p-3 font-mono text-2xs leading-relaxed whitespace-pre-wrap break-words text-foreground/90">
           {fullSegments.map((seg) =>
             seg.spanId ? (

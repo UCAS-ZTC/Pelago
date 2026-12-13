@@ -46,7 +46,7 @@ describe('applyPelagoLocaleOverlay', () => {
     )
     expect(instance.t('settings.general.about.version', { version: '0.0.1' })).toBe('Pelago v0.0.1')
     expect(instance.t('ztc.about.attribution', { baseVersion: PELAGO_UPSTREAM_ORCA_VERSION })).toBe(
-      `上游基线：Orca v${PELAGO_UPSTREAM_ORCA_VERSION}（MIT License）· UCAS-ZTC/Pelago`
+      `开源演进自 Orca v${PELAGO_UPSTREAM_ORCA_VERSION}（MIT 协议）· UCAS-ZTC/Pelago`
     )
   })
 
@@ -76,7 +76,7 @@ describe('applyPelagoLocaleOverlay', () => {
     expect(instance.t('ztc.org.policy.balancedTitle')).toBe('平衡治理模式')
     expect(instance.t('settings.general.about.version', { version: '0.0.1' })).toBe('Pelago v0.0.1')
     expect(instance.t('ztc.about.attribution', { baseVersion: PELAGO_UPSTREAM_ORCA_VERSION })).toBe(
-      `上游基線：Orca v${PELAGO_UPSTREAM_ORCA_VERSION}（MIT License）· UCAS-ZTC/Pelago`
+      `開源演進自 Orca v${PELAGO_UPSTREAM_ORCA_VERSION}（MIT 協議）· UCAS-ZTC/Pelago`
     )
   })
 

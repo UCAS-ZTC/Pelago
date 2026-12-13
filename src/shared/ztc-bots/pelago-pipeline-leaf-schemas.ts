@@ -87,6 +87,12 @@ export function buildStepSinkSchema() {
       titleTemplate: z.string().max(160).optional(),
       messageTemplate: z.string().trim().min(1).max(4_000),
       severity: z.enum(['info', 'warning', 'critical']).optional()
+    }),
+    z.strictObject({
+      kind: z.literal('write_file'),
+      pathTemplate: z.string().trim().min(1).max(240),
+      contentTemplate: z.string().trim().min(1).max(65_536),
+      mode: z.enum(['overwrite', 'append']).optional()
     })
   ])
 }

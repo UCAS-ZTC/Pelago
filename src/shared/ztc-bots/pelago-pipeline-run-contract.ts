@@ -34,6 +34,13 @@ export type PelagoPipelineGateResult = {
   evaluatedAt: number
 }
 
+export type PelagoPipelineStepUsage = {
+  inputTokens: number
+  outputTokens: number
+  cachedTokens?: number
+  estimated?: boolean
+}
+
 export type PelagoPipelineStepExecution = {
   stepExecId: string
   runId: string
@@ -56,6 +63,7 @@ export type PelagoPipelineStepExecution = {
   feedback: string | null
   errorMessage: string | null
   costUsd: number
+  usage?: PelagoPipelineStepUsage | null
   startedAt: number | null
   finishedAt: number | null
   updatedAt: number

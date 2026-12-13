@@ -1,5 +1,5 @@
 import type React from 'react'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { useAppStore } from '../../../store/index'
 import { SearchableSetting } from '../section-layout/SearchableSetting'
@@ -85,7 +85,8 @@ export function GeneralUpdateSettingsSection({
     }
   }, [])
 
-  const handleRestartToUpdate = (): void => {
+  const autoInstallAfterDownloadRef = useRef(false)
+  const handleRestartToUpdate = useCallback((): void => {
     void window.api.updater.quitAndInstall().catch((error: unknown) => {
       setFailedRestartTarget(installTarget)
       // Read the status now, not when the click happened: macOS may have staged it meanwhile.
@@ -99,10 +100,33 @@ export function GeneralUpdateSettingsSection({
         )
       }
     })
-  }
+  }, [installTarget, t])
+
+  useEffect(() => {
+    if (
+      updateStatus.state === 'error' ||
+      updateStatus.state === 'idle' ||
+      updateStatus.state === 'not-available'
+    ) {
+      autoInstallAfterDownloadRef.current = false
+      return
+    }
+    if (updateStatus.state === 'downloaded' && autoInstallAfterDownloadRef.current) {
+      autoInstallAfterDownloadRef.current = false
+      if (
+        !updateStatus.installing &&
+        !updateStatus.automaticDownload &&
+        !updateStatus.requiredByTeam
+      ) {
+        handleRestartToUpdate()
+      }
+    }
+  }, [updateStatus, handleRestartToUpdate])
 
   const handleDownload = (): void => {
+    autoInstallAfterDownloadRef.current = true
     void window.api.updater.download().catch((error) => {
+      autoInstallAfterDownloadRef.current = false
       toast.error(
         t(
           'auto.components.settings.GeneralUpdateSettingsSection.02dc082e70',

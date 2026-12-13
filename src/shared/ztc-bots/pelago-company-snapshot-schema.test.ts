@@ -64,7 +64,14 @@ describe('pelago-company-snapshot-schema', () => {
   })
 
   it('fails closed on unsupported versions, unknown keys, prototype pollution, cycles, depth > 5, and oversize payloads', () => {
-    expect(parsePelagoCompanySnapshot('{"schemaVersion":2,"exportedAt":1}').ok).toBe(false)
+    expect(parsePelagoCompanySnapshot('{"schemaVersion":3,"exportedAt":1}').ok).toBe(false)
+    // Backwards-compatible v1 snapshots remain valid alongside v2.
+    expect(parsePelagoCompanySnapshot('{"schemaVersion":1,"exportedAt":1}').ok).toBe(true)
+    expect(
+      parsePelagoCompanySnapshot(
+        '{"schemaVersion":2,"exportedAt":1,"sharedTopics":[{"name":"arch.md","content":"# Arch"}],"bots":[{"name":"Chief","agent":"pelago-direct","role":"chief"}]}'
+      ).ok
+    ).toBe(true)
     expect(
       parsePelagoCompanySnapshot('{"schemaVersion":1,"exportedAt":1,"unexpectedField":true}').ok
     ).toBe(false)
@@ -296,5 +303,117 @@ describe('pelago-company-snapshot-schema', () => {
       expect(isDefaultZtcSharedMemory(buildLocalizedSharedMemorySeed(loc))).toBe(true)
       expect(parseBotMemoryFacts(buildLocalizedSharedMemorySeed(loc))).toEqual([])
     }
+  })
+
+  it('enforces Snapshot v2 topic/bot case-insensitive uniqueness, Windows reserved names, size caps, write_file gating & chief/soul diff flags', () => {
+    // Reject case-insensitive duplicate topics & Windows reserved names
+    expect(
+      parsePelagoCompanySnapshot(
+        JSON.stringify(
+          validSnapshot({
+            sharedTopics: [
+              { name: 'Arch.md', content: '# A' },
+              { name: 'arch.md', content: '# B' }
+            ]
+          })
+        )
+      ).ok
+    ).toBe(false)
+    expect(
+      parsePelagoCompanySnapshot(
+        JSON.stringify(validSnapshot({ sharedTopics: [{ name: 'con.md', content: '# Reserved' }] }))
+      ).ok
+    ).toBe(false)
+    // Reject case-insensitive duplicate bots & title > 48
+    expect(
+      parsePelagoCompanySnapshot(
+        JSON.stringify(
+          validSnapshot({
+            bots: [
+              { name: 'Chief', agent: 'pelago-direct', role: 'chief' },
+              { name: 'chief', agent: 'pelago-direct', role: 'member' }
+            ]
+          })
+        )
+      ).ok
+    ).toBe(false)
+    expect(
+      parsePelagoCompanySnapshot(
+        JSON.stringify(
+          validSnapshot({
+            bots: [{ name: 'Eng', agent: 'pelago-direct', role: 'member', title: 'T'.repeat(49) }]
+          })
+        )
+      ).ok
+    ).toBe(false)
+    // Accept 150k-char topic (<= 200k parity) & redact secrets inside v2 bots/topics without breaking schema
+    const v2Snap = validSnapshot({
+      sharedTopics: [
+        {
+          name: 'handbook.md',
+          content: `${'x'.repeat(150_000)}\nkey=sk-proj-abc1234567890XYZ987654` // ztc-privacy-allow
+        }
+      ],
+      bots: [
+        {
+          name: 'Chief',
+          agent: 'pelago-direct',
+          role: 'chief',
+          title: 'CEO',
+          soul: 'path=C:\\Users\\Alice\\repo'
+        }
+      ],
+      pipelines: [
+        {
+          pipelineId: 'pipe-writer',
+          name: 'Writer SOP',
+          rootNode: {
+            id: 'root',
+            kind: 'sequence',
+            steps: [
+              {
+                id: 'r1',
+                kind: 'agent_step',
+                title: 'Write',
+                botTarget: 'Chief',
+                promptTemplate: 'go',
+                sinks: [
+                  {
+                    kind: 'write_file',
+                    pathTemplate: 'out/report.md',
+                    contentTemplate: '{{output.text}}',
+                    mode: 'overwrite'
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    })
+    const parsedV2 = parsePelagoCompanySnapshot(JSON.stringify(v2Snap))
+    expect(parsedV2.ok).toBe(true)
+    const redactedV2 = redactPelagoCompanySnapshot(v2Snap)
+    expect(scanPelagoSnapshotSecrets(redactedV2)).toEqual([])
+    expect(redactedV2.sharedTopics?.[0]?.content).toContain('[REDACTED_SECRET]')
+    expect(redactedV2.bots?.[0]?.soul).toContain('<HOME>')
+
+    const diffV2 = computePelagoSnapshotDiff(
+      v2Snap,
+      {
+        departmentIds: new Set(),
+        departmentNamesLower: new Set(),
+        ruleIds: new Set(),
+        ruleNamesLower: new Set(),
+        hasCustomSoul: false,
+        hasMemoryFacts: false,
+        hasCompanyPolicy: false
+      },
+      'merge',
+      false
+    )
+    expect(diffV2.botsChiefOrSoulCount).toBe(1)
+    expect(diffV2.shellGatePipelineCount).toBe(1)
+    expect(diffV2.pipelinesToSkip).toBe(1)
   })
 })

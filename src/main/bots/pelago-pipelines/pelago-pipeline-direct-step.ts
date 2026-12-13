@@ -190,7 +190,13 @@ export async function tryExecuteDirectHttpPipelineStep(args: {
       output: args.parseOutput(cleanText),
       artifactIds: [],
       verification: null,
-      costUsd: cost.costUsd
+      costUsd: cost.costUsd,
+      usage: {
+        inputTokens,
+        outputTokens,
+        ...(cacheReadTokens > 0 ? { cachedTokens: cacheReadTokens } : {}),
+        ...(!hasMeasured ? { estimated: true } : {})
+      }
     }
   } finally {
     clearTimeout(timer)

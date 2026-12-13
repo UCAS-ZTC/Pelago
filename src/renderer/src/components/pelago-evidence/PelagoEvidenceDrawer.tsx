@@ -1,6 +1,5 @@
 // Reusable Verification Badge, inline Evidence Section (for Live Card drill-downs), and Sheet Drawer.
 import { useMemo, useState } from 'react'
-import { AlertCircle, CheckCircle2, ShieldAlert, ShieldCheck } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { useTranslate } from '@/i18n/use-translate'
@@ -9,7 +8,6 @@ import type { ExecutionHostId } from '../../../../shared/execution-host/executio
 import type {
   PelagoAlignmentStatus,
   PelagoGroundingSpan,
-  PelagoVerificationVerdict,
   ZtcEvidenceRef
 } from '../../../../shared/ztc-bots/pelago-verified-artifact-contract'
 import {
@@ -18,75 +16,11 @@ import {
   type PelagoArtifactsRuntimeTarget
 } from './pelago-artifacts-client'
 import { PelagoEvidenceFilterBar } from './PelagoEvidenceFilterBar'
+import { detectOfficePreviewKind, extractSheetAndColumn } from './pelago-office-preview-model'
 import { PelagoSourceHighlightViewer } from './PelagoSourceHighlightViewer'
+import { PelagoVerificationBadge } from './PelagoVerificationBadge'
 
-export function PelagoVerificationBadge({
-  verdict,
-  groundedCount,
-  totalClaims,
-  label,
-  onClick,
-  className
-}: {
-  verdict: PelagoVerificationVerdict
-  groundedCount?: number
-  totalClaims?: number
-  label?: string
-  onClick?: (event: React.MouseEvent) => void
-  className?: string
-}): React.JSX.Element {
-  const t = useTranslate()
-  const variant =
-    verdict === 'verified'
-      ? 'success'
-      : verdict === 'partial'
-        ? 'warning'
-        : verdict === 'ungrounded'
-          ? 'destructive'
-          : 'secondary'
-  const Icon =
-    verdict === 'verified'
-      ? ShieldCheck
-      : verdict === 'partial'
-        ? ShieldAlert
-        : verdict === 'ungrounded'
-          ? AlertCircle
-          : CheckCircle2
-
-  const ratio =
-    groundedCount !== undefined && totalClaims !== undefined
-      ? ` ${groundedCount}/${totalClaims}`
-      : ''
-  const text =
-    label ??
-    (verdict === 'verified'
-      ? t('pelago.evidence.badgeVerified', 'Verified{{ratio}}', { ratio })
-      : verdict === 'partial'
-        ? t('pelago.evidence.badgePartial', 'Partial{{ratio}}', { ratio })
-        : verdict === 'ungrounded'
-          ? t('pelago.evidence.badgeUngrounded', 'Ungrounded{{ratio}}', { ratio })
-          : t('pelago.evidence.badgeUnverified', 'Unverified'))
-
-  const badge = (
-    <Badge variant={variant} className={className}>
-      <Icon className="size-3 shrink-0" aria-hidden />
-      <span className="tabular-nums">{text}</span>
-    </Badge>
-  )
-
-  if (!onClick) {
-    return badge
-  }
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="inline-flex rounded-full focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-    >
-      {badge}
-    </button>
-  )
-}
+export { PelagoVerificationBadge }
 
 function alignmentBadgeVariant(
   status: PelagoAlignmentStatus
@@ -120,6 +54,7 @@ export function PelagoEvidenceSection({
   )
   const [filter, setFilter] = useState<'all' | 'grounded' | 'ungrounded'>('all')
   const [selectedPage, setSelectedPage] = useState<number | null>(null)
+  const [selectedSheet, setSelectedSheet] = useState<string | null>(null)
   const [selectedSpanId, setSelectedSpanId] = useState<string | null>(evidence.spanIds?.[0] ?? null)
 
   const baseSpans = useMemo<PelagoGroundingSpan[]>(() => {
@@ -142,9 +77,26 @@ export function PelagoEvidenceSection({
     return [...pages].sort((a, b) => a - b)
   }, [baseSpans])
 
+  const availableSheets = useMemo<string[]>(() => {
+    const sheets: string[] = []
+    const seen = new Set<string>()
+    for (const s of baseSpans) {
+      const { sheetName } = extractSheetAndColumn(s.columnName)
+      if (sheetName && !seen.has(sheetName)) {
+        seen.add(sheetName)
+        sheets.push(sheetName)
+      }
+    }
+    return sheets
+  }, [baseSpans])
+
   const effectiveSelectedPage =
     selectedPage !== null && filter !== 'ungrounded' && availablePages.includes(selectedPage)
       ? selectedPage
+      : null
+  const effectiveSelectedSheet =
+    selectedSheet !== null && filter !== 'ungrounded' && availableSheets.includes(selectedSheet)
+      ? selectedSheet
       : null
 
   const scopedSpans = useMemo<PelagoGroundingSpan[]>(() => {
@@ -157,8 +109,13 @@ export function PelagoEvidenceSection({
     if (effectiveSelectedPage !== null) {
       list = list.filter((s) => s.pageNumber === effectiveSelectedPage)
     }
+    if (effectiveSelectedSheet !== null) {
+      list = list.filter(
+        (s) => extractSheetAndColumn(s.columnName).sheetName === effectiveSelectedSheet
+      )
+    }
     return list
-  }, [baseSpans, filter, effectiveSelectedPage])
+  }, [baseSpans, filter, effectiveSelectedPage, effectiveSelectedSheet])
 
   const baseCounts = useMemo(() => {
     let grounded = 0
@@ -247,10 +204,16 @@ export function PelagoEvidenceSection({
         counts={baseCounts}
         availablePages={availablePages}
         effectiveSelectedPage={effectiveSelectedPage}
+        pagePrefix={
+          source && detectOfficePreviewKind(source.mediaType, source.label) === 'pptx' ? 'S.' : 'P.'
+        }
+        availableSheets={availableSheets}
+        effectiveSelectedSheet={effectiveSelectedSheet}
         onSelectFilter={(id) => {
           setFilter(id)
           if (id === 'ungrounded') {
             setSelectedPage(null)
+            setSelectedSheet(null)
           }
         }}
         onSelectPage={(pg) => {
@@ -258,6 +221,12 @@ export function PelagoEvidenceSection({
             setFilter('all')
           }
           setSelectedPage(pg)
+        }}
+        onSelectSheet={(sheet) => {
+          if (sheet !== null && filter === 'ungrounded') {
+            setFilter('all')
+          }
+          setSelectedSheet(sheet)
         }}
       />
 
@@ -292,7 +261,14 @@ export function PelagoEvidenceSection({
                     </div>
                     <span className="font-mono text-3xs tabular-nums text-muted-foreground">
                       {span.pageNumber != null
-                        ? `P.${span.pageNumber}${span.lineStart !== null ? ` · L${span.lineStart}` : ''}`
+                        ? `${
+                            detectOfficePreviewKind(
+                              artifact.sources[span.sourceIndex]?.mediaType,
+                              artifact.sources[span.sourceIndex]?.label
+                            ) === 'pptx'
+                              ? 'S.'
+                              : 'P.'
+                          }${span.pageNumber}${span.lineStart !== null ? ` · L${span.lineStart}` : ''}`
                         : span.rowNumber != null && span.columnName
                           ? `R${span.rowNumber} · ${span.columnName}`
                           : hasOffsets

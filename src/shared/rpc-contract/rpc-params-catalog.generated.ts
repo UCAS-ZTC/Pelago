@@ -49,6 +49,7 @@ import {
 import {
   PelagoImReconnectParams,
   PelagoImRevokePairingParams,
+  PelagoImSendBriefingParams,
   PelagoImStartPairingParams,
   PelagoImStatusParams,
   PelagoImTestSendParams,
@@ -1285,6 +1286,7 @@ import {
   PelagoArtifactGetParams,
   PelagoArtifactListParams,
   PelagoArtifactMemoryLinkParams,
+  PelagoArtifactPreviewOfficeParams,
   PelagoArtifactRemoveParams,
   PelagoArtifactVerifyParams
 } from '../ztc-bots/pelago-verified-artifact-rpc-params'
@@ -1297,6 +1299,7 @@ import {
   ZtcSharedMemorySearchParams,
   ZtcSharedMemoryUndoParams,
   ZtcSharedSaveSoulParams,
+  ZtcSharedTopicDeleteParams,
   ZtcSharedTopicReadParams,
   ZtcSharedTopicWriteParams
 } from '../ztc-bots/ztc-shared-bot-contract'
@@ -1641,6 +1644,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.shared.memory.undo': ZtcSharedMemoryUndoParams,
   'bots.shared.saveDefaults': ZtcSharedSaveDefaultsParams,
   'bots.shared.saveSoul': ZtcSharedSaveSoulParams,
+  'bots.shared.topic.delete': ZtcSharedTopicDeleteParams,
   'bots.shared.topic.read': ZtcSharedTopicReadParams,
   'bots.shared.topic.write': ZtcSharedTopicWriteParams,
   'bots.skillProjects.scan': BotSkillProjectsScan,
@@ -2360,10 +2364,12 @@ export const RPC_PARAMS_BY_METHOD = {
   'pelago.artifacts.get': PelagoArtifactGetParams,
   'pelago.artifacts.linkMemory': PelagoArtifactMemoryLinkParams,
   'pelago.artifacts.list': PelagoArtifactListParams,
+  'pelago.artifacts.previewOffice': PelagoArtifactPreviewOfficeParams,
   'pelago.artifacts.remove': PelagoArtifactRemoveParams,
   'pelago.artifacts.verify': PelagoArtifactVerifyParams,
   'pelago.im.reconnect': PelagoImReconnectParams,
   'pelago.im.revokePairing': PelagoImRevokePairingParams,
+  'pelago.im.sendBriefing': PelagoImSendBriefingParams,
   'pelago.im.startPairing': PelagoImStartPairingParams,
   'pelago.im.status': PelagoImStatusParams,
   'pelago.im.testSend': PelagoImTestSendParams,

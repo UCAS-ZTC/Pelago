@@ -44,6 +44,7 @@ export type PipelineNodeRuntimeState = {
   run: PelagoPipelineRun
   definition: PelagoPipelineDefinition
   stepsById: Record<string, Record<string, unknown>>
+  priorCompletedStepsByNodeId?: ReadonlyMap<string, PelagoPipelineStepExecution>
   lastOutput: Record<string, unknown> | null
   lastArtifactIds: string[]
   lastVerification: PelagoVerificationSummary | null

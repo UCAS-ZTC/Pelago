@@ -44,7 +44,16 @@ export function scheduleEditorLineReveal(
   line: number,
   column?: number,
   fileId?: string,
-  options?: Pick<PendingEditorReveal, 'viewStateId' | 'canApply' | 'onApplied' | 'pageNumber'> & {
+  options?: Pick<
+    PendingEditorReveal,
+    | 'viewStateId'
+    | 'canApply'
+    | 'onApplied'
+    | 'pageNumber'
+    | 'rowNumber'
+    | 'columnName'
+    | 'matchedText'
+  > & {
     beforePublish?: () => void
   }
 ): void {

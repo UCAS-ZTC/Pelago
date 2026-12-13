@@ -3,6 +3,7 @@ import { join, resolve } from 'node:path'
 import {
   defaultImBridgeConfigFile,
   ImBridgeConfigFileSchema,
+  isValidImBriefingTime,
   normalizeImBridgeBaseUrl,
   validateRawImSecret,
   type FeishuChannelStoredConfig,
@@ -60,6 +61,7 @@ export type FeishuConfigUpdateInput = Partial<{
   defaultBotId: string | null
   customBaseUrl: string | null
   allowPrivateNetwork: boolean
+  briefingTime: string | null
   pushSubscriptions: Partial<ImBridgePushSubscriptions>
 }>
 
@@ -71,6 +73,7 @@ export type TelegramConfigUpdateInput = Partial<{
   allowPrivateNetwork: boolean
   useSystemProxy: boolean
   botUsername: string | null
+  briefingTime: string | null
   pushSubscriptions: Partial<ImBridgePushSubscriptions>
 }>
 
@@ -105,6 +108,43 @@ function cleanOptionalText(val: string | null | undefined): string | undefined {
 function cleanOptionalBaseUrl(val: string | null | undefined): string | undefined {
   const clean = cleanOptionalText(val)
   return clean ? normalizeImBridgeBaseUrl(clean) : undefined
+}
+
+function cleanOptionalBriefingTime(val: string | null | undefined): string | undefined {
+  const clean = cleanOptionalText(val)
+  if (!clean) {
+    return undefined
+  }
+  if (!isValidImBriefingTime(clean)) {
+    throw new Error('Briefing time must use 24-hour HH:MM format (e.g. 09:00).')
+  }
+  return clean
+}
+
+function applyOptionalStringPatch<T extends Record<string, unknown>, K extends keyof T>(
+  target: T,
+  key: K,
+  raw: string | null | undefined,
+  cleanFn: (val: string | null | undefined) => string | undefined
+): void {
+  if (raw === undefined) {
+    return
+  }
+  const clean = cleanFn(raw)
+  if (clean) {
+    ;(target as Record<string, unknown>)[String(key)] = clean
+  } else {
+    delete target[key]
+  }
+}
+
+function applyCommonChannelPatches(
+  target: FeishuChannelStoredConfig | TelegramChannelStoredConfig,
+  patch: Pick<FeishuConfigUpdateInput, 'defaultBotId' | 'customBaseUrl' | 'briefingTime'>
+): void {
+  applyOptionalStringPatch(target, 'defaultBotId', patch.defaultBotId, cleanOptionalText)
+  applyOptionalStringPatch(target, 'customBaseUrl', patch.customBaseUrl, cleanOptionalBaseUrl)
+  applyOptionalStringPatch(target, 'briefingTime', patch.briefingTime, cleanOptionalBriefingTime)
 }
 
 export function createImBridgeConfigStore(options?: {
@@ -187,22 +227,7 @@ export function createImBridgeConfigStore(options?: {
               ? { pushSubscriptions: { ...prev.pushSubscriptions, ...patch.pushSubscriptions } }
               : {})
           }
-          if (patch.defaultBotId !== undefined) {
-            const clean = cleanOptionalText(patch.defaultBotId)
-            if (clean) {
-              nextFeishu.defaultBotId = clean
-            } else {
-              delete nextFeishu.defaultBotId
-            }
-          }
-          if (patch.customBaseUrl !== undefined) {
-            const clean = cleanOptionalBaseUrl(patch.customBaseUrl)
-            if (clean) {
-              nextFeishu.customBaseUrl = clean
-            } else {
-              delete nextFeishu.customBaseUrl
-            }
-          }
+          applyCommonChannelPatches(nextFeishu, patch)
           return { ...config, feishu: nextFeishu }
         })
       ),
@@ -221,29 +246,9 @@ export function createImBridgeConfigStore(options?: {
               ? { pushSubscriptions: { ...prev.pushSubscriptions, ...patch.pushSubscriptions } }
               : {})
           }
-          if (patch.defaultBotId !== undefined) {
-            const clean = cleanOptionalText(patch.defaultBotId)
-            if (clean) {
-              nextTg.defaultBotId = clean
-            } else {
-              delete nextTg.defaultBotId
-            }
-          }
-          if (patch.customBaseUrl !== undefined) {
-            const clean = cleanOptionalBaseUrl(patch.customBaseUrl)
-            if (clean) {
-              nextTg.customBaseUrl = clean
-            } else {
-              delete nextTg.customBaseUrl
-            }
-          }
+          applyCommonChannelPatches(nextTg, patch)
           if (patch.botUsername !== undefined) {
-            const clean = cleanOptionalText(patch.botUsername)
-            if (clean) {
-              nextTg.botUsername = clean
-            } else {
-              delete nextTg.botUsername
-            }
+            applyOptionalStringPatch(nextTg, 'botUsername', patch.botUsername, cleanOptionalText)
           } else if (patch.botToken !== undefined) {
             delete nextTg.botUsername
           }
@@ -253,10 +258,7 @@ export function createImBridgeConfigStore(options?: {
     setPairedOwner: (channel, owner) =>
       serialized(async () => {
         const { config } = await loadUnlocked()
-        if (channel === 'feishu') {
-          return saveUnlocked({ ...config, feishu: { ...config.feishu, pairedOwner: owner } })
-        }
-        return saveUnlocked({ ...config, telegram: { ...config.telegram, pairedOwner: owner } })
+        return saveUnlocked({ ...config, [channel]: { ...config[channel], pairedOwner: owner } })
       }),
     setActiveBotId: (channel, botId) =>
       serialized(async () => {
@@ -266,18 +268,8 @@ export function createImBridgeConfigStore(options?: {
           return config
         }
         const nextOwner: ImBridgeOwnerBinding = { ...target.pairedOwner }
-        if (botId?.trim()) {
-          nextOwner.activeBotId = botId.trim()
-        } else {
-          delete nextOwner.activeBotId
-        }
-        if (channel === 'feishu') {
-          return saveUnlocked({ ...config, feishu: { ...config.feishu, pairedOwner: nextOwner } })
-        }
-        return saveUnlocked({
-          ...config,
-          telegram: { ...config.telegram, pairedOwner: nextOwner }
-        })
+        applyOptionalStringPatch(nextOwner, 'activeBotId', botId ?? null, cleanOptionalText)
+        return saveUnlocked({ ...config, [channel]: { ...target, pairedOwner: nextOwner } })
       }),
     setTelegramBotUsername: (username) =>
       serialized(async () => {

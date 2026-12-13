@@ -90,6 +90,13 @@ export function saveZtcSharedTopic(
   return callRuntimeRpc(target, 'bots.shared.topic.write', { name, content })
 }
 
+export function deleteZtcSharedTopic(
+  name: string,
+  target: ZtcSharedRuntimeTarget = defaultTarget()
+): Promise<{ deleted: boolean }> {
+  return callRuntimeRpc(target, 'bots.shared.topic.delete', { name })
+}
+
 export function saveZtcSharedDefaults(
   defaults: ZtcSharedBotDefaults,
   target: ZtcSharedRuntimeTarget = defaultTarget()

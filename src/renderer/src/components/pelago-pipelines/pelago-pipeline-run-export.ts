@@ -1,0 +1,123 @@
+// Pure Markdown/JSON SOP run report formatters and safe browser download helper.
+import type { Bot } from '../../../../shared/bot-types'
+import type {
+  PelagoPipelineRun,
+  PelagoPipelineStepExecution
+} from '../../../../shared/ztc-bots/pelago-pipeline-contract'
+
+function safeReportFilename(name: string, runId: string, ext: 'md' | 'json'): string {
+  const slug =
+    name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 40) || 'pipeline'
+  const shortRun = runId.replace(/[^a-z0-9_-]/gi, '').slice(0, 20)
+  return `pelago-${slug}-${shortRun}.${ext}`
+}
+
+export function formatStepOutputText(step: PelagoPipelineStepExecution): string | null {
+  if (!step.output) {
+    return null
+  }
+  if (typeof step.output.summary === 'string' && step.output.summary.trim().length > 0) {
+    return step.output.summary
+  }
+  try {
+    return JSON.stringify(step.output, null, 2)
+  } catch {
+    return null
+  }
+}
+
+export function formatPipelineRunReportMarkdown(
+  run: PelagoPipelineRun,
+  steps: readonly PelagoPipelineStepExecution[],
+  bots: readonly Bot[]
+): string {
+  const botById = new Map(bots.map((b) => [b.id, b.name]))
+  const lines: string[] = [
+    `# ${run.pipelineName}`,
+    '',
+    `- **Run ID**: \`${run.runId}\``,
+    `- **Status**: \`${run.status}\``,
+    `- **Total Cost**: \`$${run.totalCostUsd.toFixed(4)}\``,
+    `- **Created**: ${new Date(run.createdAt).toISOString()}`
+  ]
+  if (run.settledAt) {
+    lines.push(`- **Settled**: ${new Date(run.settledAt).toISOString()}`)
+  }
+  if (run.errorMessage) {
+    lines.push(`- **Error**: ${run.errorMessage}`)
+  }
+  if (Object.keys(run.input).length > 0) {
+    lines.push('', '## Inputs', '', '```json', JSON.stringify(run.input, null, 2), '```')
+  }
+  lines.push('', '## Steps', '')
+  for (const step of steps) {
+    const botLabel = step.botId ? (botById.get(step.botId) ?? step.botId) : null
+    const usagePart = step.usage
+      ? ` · tokens: ${step.usage.inputTokens} in / ${step.usage.outputTokens} out${step.usage.cachedTokens ? ` (${step.usage.cachedTokens} cached)` : ''}`
+      : ''
+    lines.push(
+      `### ${step.nodeTitle} (\`${step.status}\`, iter ${step.iteration})`,
+      '',
+      `- Mode: \`${step.executionMode}\`${botLabel ? ` · Bot: ${botLabel}` : ''}${step.modelUsed ? ` · Model: \`${step.modelUsed}\`` : ''} · Cost: \`$${step.costUsd.toFixed(4)}\`${usagePart}`
+    )
+    if (step.gateResult) {
+      lines.push(
+        `- Gate (\`${step.gateResult.gateKind}\`): **${step.gateResult.passed ? 'PASS' : 'FAIL'}** — ${step.gateResult.reason}`
+      )
+    }
+    if (step.artifactIds.length > 0) {
+      lines.push(`- Verified Artifacts: ${step.artifactIds.map((id) => `\`${id}\``).join(', ')}`)
+    }
+    const outputText = formatStepOutputText(step)
+    if (outputText) {
+      lines.push('', outputText)
+    }
+    if (step.errorMessage) {
+      lines.push('', `> Error: ${step.errorMessage}`)
+    }
+    lines.push('')
+  }
+  return lines.join('\n')
+}
+
+export function formatPipelineRunReportJson(
+  run: PelagoPipelineRun,
+  steps: readonly PelagoPipelineStepExecution[]
+): string {
+  return JSON.stringify(
+    {
+      exportedAt: new Date().toISOString(),
+      run,
+      steps
+    },
+    null,
+    2
+  )
+}
+
+export function downloadPipelineRunReport(
+  run: PelagoPipelineRun,
+  steps: readonly PelagoPipelineStepExecution[],
+  bots: readonly Bot[],
+  format: 'md' | 'json'
+): void {
+  const content =
+    format === 'md'
+      ? formatPipelineRunReportMarkdown(run, steps, bots)
+      : formatPipelineRunReportJson(run, steps)
+  const mime = format === 'md' ? 'text/markdown;charset=utf-8' : 'application/json;charset=utf-8'
+  const filename = safeReportFilename(run.pipelineName, run.runId, format)
+  const blob = new Blob([content], { type: mime })
+  const url = URL.createObjectURL(blob)
+  const anchor = document.createElement('a')
+  anchor.href = url
+  anchor.download = filename
+  document.body.appendChild(anchor)
+  anchor.click()
+  anchor.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 1_000)
+}

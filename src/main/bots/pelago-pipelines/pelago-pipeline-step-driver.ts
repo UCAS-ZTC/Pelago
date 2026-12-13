@@ -10,7 +10,8 @@ import {
   type PelagoPipelineAgentStepNode,
   type PelagoPipelineModelOverride,
   type PelagoPipelineResolvedExecutionMode,
-  type PelagoPipelineRun
+  type PelagoPipelineRun,
+  type PelagoPipelineStepUsage
 } from '../../../shared/ztc-bots/pelago-pipeline-contract'
 import type { PelagoVerificationSummary } from '../../../shared/ztc-bots/pelago-verified-artifact-contract'
 import { extractZtcStructuredResult } from '../../../shared/ztc-events/ztc-event-matcher'
@@ -41,6 +42,7 @@ export type StepDriverOutcome = {
   artifactIds: string[]
   verification: PelagoVerificationSummary | null
   costUsd: number
+  usage?: PelagoPipelineStepUsage | null
 }
 
 export type StepSessionWaiter = (

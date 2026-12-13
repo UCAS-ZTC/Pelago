@@ -70,6 +70,7 @@ export async function executePipelineRunLifecycle(args: {
 
   const controller = new AbortController()
   activeControllers.set(claimed.runId, controller)
+  const isActiveOwner = (): boolean => activeControllers.get(claimed.runId) === controller
   const runTimeoutMs = def.maxDurationMs ?? PELAGO_PIPELINE_DEFAULT_TIMEOUT_MS
   const runTimer = setTimeout(
     () => controller.abort(new Error(`Pipeline run exceeded maxDurationMs (${runTimeoutMs}ms).`)),
@@ -86,26 +87,26 @@ export async function executePipelineRunLifecycle(args: {
 
     const priorSteps = await store.listStepExecutions(claimed.runId)
     const stepsById: Record<string, Record<string, unknown>> = {}
-    let restoredOutput: Record<string, unknown> | null =
-      claimed.cursor.lastAgentOutput ?? claimed.output
-    let restoredArtifactIds: string[] = claimed.cursor.lastAgentArtifactIds ?? [
-      ...claimed.artifactIds
-    ]
+    const priorCompletedStepsByNodeId = new Map<string, (typeof priorSteps)[number]>()
+    let restoredOutput = claimed.cursor.lastAgentOutput ?? claimed.output
+    let restoredArtifactIds = claimed.cursor.lastAgentArtifactIds ?? [...claimed.artifactIds]
     let restoredVerification = claimed.cursor.lastAgentVerification ?? null
     for (const s of priorSteps) {
-      if (s.status === 'completed' && s.output) {
-        stepsById[s.nodeId] = s.output
-        if (s.nodeKind === 'agent_step') {
-          if (claimed.cursor.lastAgentOutput === undefined) {
-            restoredOutput = s.output
-          }
-          if (claimed.cursor.lastAgentArtifactIds === undefined) {
-            restoredArtifactIds = [...s.artifactIds]
-          }
-          if (claimed.cursor.lastAgentVerification === undefined && s.verification) {
-            restoredVerification = s.verification
-          }
-        }
+      if (s.status !== 'completed') {
+        continue
+      }
+      priorCompletedStepsByNodeId.set(s.nodeId, s)
+      if (!s.output) {
+        continue
+      }
+      stepsById[s.nodeId] = s.output
+      if (s.nodeKind !== 'agent_step') {
+        continue
+      }
+      restoredOutput = claimed.cursor.lastAgentOutput ?? s.output
+      restoredArtifactIds = claimed.cursor.lastAgentArtifactIds ?? [...s.artifactIds]
+      if (claimed.cursor.lastAgentVerification === undefined && s.verification) {
+        restoredVerification = s.verification
       }
     }
 
@@ -113,6 +114,7 @@ export async function executePipelineRunLifecycle(args: {
       run: claimed,
       definition: def,
       stepsById,
+      priorCompletedStepsByNodeId,
       lastOutput: restoredOutput,
       lastArtifactIds: restoredArtifactIds,
       lastVerification: restoredVerification,
@@ -128,10 +130,16 @@ export async function executePipelineRunLifecycle(args: {
       executeSubpipeline: args.executeSubpipeline,
       applySinks: deps.applySinks,
       saveStep: async (step) => {
+        if (!isActiveOwner()) {
+          return
+        }
         await store.saveStepExecution(step)
         deps.notifyChanged()
       },
       persistRunProgress: async (runState) => {
+        if (!isActiveOwner()) {
+          return
+        }
         await store.updateRunState(runState.runId, ['working'], {
           state: runState.state,
           cursor: runState.cursor,
@@ -162,6 +170,9 @@ export async function executePipelineRunLifecycle(args: {
     }
 
     await executePipelineNode(nodeDeps, ctx, def.rootNode, false)
+    if (!isActiveOwner()) {
+      return (await store.getRun(claimed.runId)) ?? ctx.run
+    }
     const finishedAt = now()
     const finalOutput = ctx.lastOutput ?? ctx.run.state
     const settled = await store.updateRunState(claimed.runId, ['working'], {
@@ -200,6 +211,9 @@ export async function executePipelineRunLifecycle(args: {
     )
     return settled
   } catch (error) {
+    if (!isActiveOwner()) {
+      return (await store.getRun(claimed.runId)) ?? claimed
+    }
     const ts = now()
     if (error instanceof PipelinePauseSignal) {
       if (

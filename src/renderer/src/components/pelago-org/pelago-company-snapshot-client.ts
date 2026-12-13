@@ -22,6 +22,7 @@ import {
   exportSnapshotA2aPeersFromHost,
   exportSnapshotPipelinesFromHost
 } from './pelago-company-snapshot-pipelines'
+import { exportSnapshotTopicsAndBots } from './pelago-company-snapshot-bots-topics'
 import {
   fetchPelagoDepartmentMemory,
   fetchPelagoOrgState,
@@ -113,19 +114,22 @@ export async function exportPelagoCompanySnapshotFromHost(target: PelagoOrgRpcTa
   ])
 
   const liveDepts = orgState.departments ?? []
-  const deptMemories = await Promise.all(
-    liveDepts.map(async (dept) => {
-      try {
-        const res = await fetchPelagoDepartmentMemory(dept.deptId, target)
-        return res.text.trim() ? res.text : undefined
-      } catch (err) {
-        if (isLegacyMethodError(err)) {
-          return undefined
+  const [deptMemories, topicsAndBots] = await Promise.all([
+    Promise.all(
+      liveDepts.map(async (dept) => {
+        try {
+          const res = await fetchPelagoDepartmentMemory(dept.deptId, target)
+          return res.text.trim() ? res.text : undefined
+        } catch (err) {
+          if (isLegacyMethodError(err)) {
+            return undefined
+          }
+          throw err
         }
-        throw err
-      }
-    })
-  )
+      })
+    ),
+    exportSnapshotTopicsAndBots(target, sharedHub.topics ?? [])
+  ])
 
   const departments: PelagoSnapshotDepartment[] = liveDepts.map((dept, idx) => ({
     deptId: dept.deptId,
@@ -202,6 +206,8 @@ export async function exportPelagoCompanySnapshotFromHost(target: PelagoOrgRpcTa
     ...(modelFabricRouteGroups ? { modelFabricRouteGroups } : {}),
     sharedSoul: sharedHub.soul,
     sharedMemory: sharedHub.memory,
+    ...(topicsAndBots.sharedTopics ? { sharedTopics: topicsAndBots.sharedTopics } : {}),
+    ...(topicsAndBots.bots ? { bots: topicsAndBots.bots } : {}),
     // Omit machine-local `defaultSkillProjects` repo IDs/paths.
     sharedDefaults: {
       ...(d.defaultAgent !== undefined ? { defaultAgent: d.defaultAgent } : {}),

@@ -95,9 +95,10 @@ export function createRuntimeImBridgeCommandRouter(args: {
       listPipelines: () => args.runtime().pelagoPipelines.listDefinitions(false),
       listRuns: (limit) => args.runtime().pelagoPipelines.listRuns({ limit: limit ?? 5 }),
       getRun: (runId) => args.runtime().pelagoPipelines.getRun(runId),
-      startRun: (pipelineId) =>
+      startRun: (pipelineId, input) =>
         args.runtime().pelagoPipelines.engine.startRun({
           pipelineId,
+          ...(input && Object.keys(input).length > 0 ? { input } : {}),
           triggerKind: 'im',
           provenance: 'owner',
           actsForOwner: true

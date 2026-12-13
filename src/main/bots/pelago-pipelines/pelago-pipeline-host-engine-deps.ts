@@ -12,6 +12,7 @@ import {
   resolvePipelineShellCwdRoots
 } from './pelago-pipeline-host-wiring'
 import { runPelagoRemoteAgentStep } from './pelago-pipeline-remote-driver'
+import { writePipelineSinkFile } from './pelago-pipeline-file-sink'
 import { applyPipelineStepSinks } from './pelago-pipeline-sinks'
 import { executePipelineAgentStep } from './pelago-pipeline-step-driver'
 import type { PelagoPipelinesRemote } from './pelago-pipelines-ops'
@@ -127,7 +128,16 @@ export function buildPelagoPipelineEngineDeps(args: {
                 result: { ok: true }
               }
             })
-          }
+          },
+          writeFile: (fileSink) =>
+            writePipelineSinkFile({
+              runtime,
+              worktreeId: ctx.run.worktreeId,
+              actsForOwner: ctx.run.actsForOwner,
+              relativePath: fileSink.relativePath,
+              content: fileSink.content,
+              mode: fileSink.mode
+            })
         },
         {
           sinks: node.sinks ?? [],

@@ -67,8 +67,9 @@ export function buildInitialPipelineRun(params: {
       completedNodeIds: [],
       loopIterations: {},
       ...(input.a2aCallerTokenId ? { a2aCallerTokenId: input.a2aCallerTokenId } : {}),
-      ...(typeof effectiveDef.maxTotalCostUsd === 'number' &&
-      effectiveDef.maxTotalCostUsd !== def.maxTotalCostUsd
+      ...(typeof input.maxTotalCostUsdOverride === 'number' &&
+      Number.isFinite(input.maxTotalCostUsdOverride) &&
+      typeof effectiveDef.maxTotalCostUsd === 'number'
         ? { effectiveMaxTotalCostUsd: effectiveDef.maxTotalCostUsd }
         : {}),
       ancestorPipelineIds: [...(input.ancestorPipelineIds ?? [])],

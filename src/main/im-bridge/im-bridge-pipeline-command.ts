@@ -7,14 +7,130 @@ import { sanitizeImInlineText } from './im-bridge-command-format'
 import type { ImCommandResult } from './im-bridge-command-router'
 import type { ImSlashCommand } from './im-bridge-inbound-types'
 
+const MAX_IM_PIPELINE_ARGS = 20
+const MAX_IM_PIPELINE_ARG_VALUE_LEN = 2_000
+const MAX_IM_PIPELINE_RESUME_NOTE_LEN = 2_000
+const PIPELINE_ARG_KEY_RE = /^[A-Za-z_][A-Za-z0-9_.-]{0,63}$/
+const FORBIDDEN_ARG_KEYS = new Set(['__proto__', 'constructor', 'prototype'])
+// Reject all C0/C1 Unicode control characters except `\t` and `\n`.
+const UNSAFE_ARG_CTRL_RE = /(?!\n|\t)\p{Cc}/u
+
 export type ImPipelineCommandDeps = {
   listPipelines: () => Promise<readonly PelagoPipelineDefinition[]>
   listRuns: (limit?: number) => Promise<readonly PelagoPipelineRun[]>
   getRun: (runId: string) => Promise<PelagoPipelineRun | null>
-  startRun: (pipelineId: string) => Promise<PelagoPipelineRun>
+  startRun: (pipelineId: string, input?: Record<string, unknown>) => Promise<PelagoPipelineRun>
   pauseRun: (runId: string) => Promise<PelagoPipelineRun | null>
   resumeRun: (runId: string, note?: string) => Promise<PelagoPipelineRun | null>
   cancelRun: (runId: string) => Promise<PelagoPipelineRun | null>
+}
+
+export type ParsedImPipelineRunArgs =
+  | { ok: true; pipelineId: string; input: Record<string, string> }
+  | { ok: false; error: string }
+
+function scanQuotedValue(
+  raw: string,
+  start: number,
+  quote: '"' | "'"
+): { value: string; next: number } | null {
+  let out = ''
+  let i = start + 1
+  while (i < raw.length) {
+    const ch = raw[i]!
+    if (quote === '"' && ch === '\\' && i + 1 < raw.length) {
+      const esc = raw[i + 1]!
+      out += esc === 'n' ? '\n' : esc === 't' ? '\t' : esc
+      i += 2
+      continue
+    }
+    if (ch === quote) {
+      return { value: out, next: i + 1 }
+    }
+    out += ch
+    i += 1
+  }
+  return null
+}
+
+/** Parses `run <pipeline-id> [key=value ...]` supporting single/double-quoted values without regex backtracking. */
+export function parseImPipelineRunCommand(rawArgs: string): ParsedImPipelineRunArgs {
+  const trimmed = rawArgs.trim()
+  const afterRun = trimmed.replace(/^run\b/i, '').trim()
+  if (!afterRun) {
+    return { ok: false, error: 'Missing pipeline ID.' }
+  }
+  let idx = 0
+  while (idx < afterRun.length && !/\s/.test(afterRun[idx]!)) {
+    idx += 1
+  }
+  const pipelineId = afterRun.slice(0, idx).trim()
+  if (!pipelineId) {
+    return { ok: false, error: 'Missing pipeline ID.' }
+  }
+  const input: Record<string, string> = {}
+  let pairCount = 0
+  while (idx < afterRun.length) {
+    while (idx < afterRun.length && /\s/.test(afterRun[idx]!)) {
+      idx += 1
+    }
+    if (idx >= afterRun.length) {
+      break
+    }
+    const eqIdx = afterRun.indexOf('=', idx)
+    if (eqIdx <= idx) {
+      return {
+        ok: false,
+        error: 'Invalid argument syntax. Use `key=value` or `key="quoted value"`.'
+      }
+    }
+    const key = afterRun.slice(idx, eqIdx)
+    if (!PIPELINE_ARG_KEY_RE.test(key) || FORBIDDEN_ARG_KEYS.has(key)) {
+      return {
+        ok: false,
+        error: `Invalid input key "${sanitizeImInlineText(key, 32)}".`
+      }
+    }
+    pairCount += 1
+    if (pairCount > MAX_IM_PIPELINE_ARGS) {
+      return { ok: false, error: `Too many input arguments (max ${MAX_IM_PIPELINE_ARGS}).` }
+    }
+    idx = eqIdx + 1
+    let value = ''
+    if (idx < afterRun.length && (afterRun[idx] === '"' || afterRun[idx] === "'")) {
+      const scanned = scanQuotedValue(afterRun, idx, afterRun[idx] as '"' | "'")
+      if (!scanned) {
+        return { ok: false, error: `Unterminated quote in value for "${key}".` }
+      }
+      value = scanned.value
+      idx = scanned.next
+      if (idx < afterRun.length && !/\s/.test(afterRun[idx]!)) {
+        return { ok: false, error: `Unexpected characters after closing quote for "${key}".` }
+      }
+    } else {
+      const valStart = idx
+      while (idx < afterRun.length && !/\s/.test(afterRun[idx]!)) {
+        idx += 1
+      }
+      value = afterRun.slice(valStart, idx)
+    }
+    if (value.length > MAX_IM_PIPELINE_ARG_VALUE_LEN) {
+      return {
+        ok: false,
+        error: `Value for "${key}" exceeds ${MAX_IM_PIPELINE_ARG_VALUE_LEN} characters.`
+      }
+    }
+    if (UNSAFE_ARG_CTRL_RE.test(value)) {
+      return { ok: false, error: `Value for "${key}" contains unsupported control characters.` }
+    }
+    Object.defineProperty(input, key, {
+      value,
+      enumerable: true,
+      writable: true,
+      configurable: true
+    })
+  }
+  return { ok: true, pipelineId, input }
 }
 
 export async function handleImPipelineCommand(
@@ -61,11 +177,21 @@ export async function handleImPipelineCommand(
     }
 
     if (sub === 'run' && arg) {
-      const run = await deps.startRun(arg)
+      const parsed = parseImPipelineRunCommand(cmd.rawArgs || cmd.args.join(' '))
+      if (!parsed.ok) {
+        return {
+          handled: true,
+          markdown: true,
+          replyText: `${parsed.error}\nUsage: \`/pipeline run <pipeline-id> [key=value key2="quoted value"]\``
+        }
+      }
+      const argCount = Object.keys(parsed.input).length
+      const run = await deps.startRun(parsed.pipelineId, parsed.input)
+      const argSuffix = argCount > 0 ? ` · ${argCount} input arg(s)` : ''
       return {
         handled: true,
         markdown: true,
-        replyText: `Started pipeline **${sanitizeImInlineText(run.pipelineName, 64)}** · Run \`${sanitizeImInlineText(run.runId, 48)}\` (${sanitizeImInlineText(run.status, 24)})`
+        replyText: `Started pipeline **${sanitizeImInlineText(run.pipelineName, 64)}** · Run \`${sanitizeImInlineText(run.runId, 48)}\` (${sanitizeImInlineText(run.status, 24)})${argSuffix}`
       }
     }
 
@@ -91,7 +217,8 @@ export async function handleImPipelineCommand(
       }
     }
     if (sub === 'resume' && arg) {
-      const note = cmd.args.slice(2).join(' ').trim() || undefined
+      const rawNote = cmd.args.slice(2).join(' ').trim()
+      const note = rawNote ? rawNote.slice(0, MAX_IM_PIPELINE_RESUME_NOTE_LEN) : undefined
       const run = await deps.resumeRun(arg, note)
       return {
         handled: true,
@@ -118,6 +245,6 @@ export async function handleImPipelineCommand(
     handled: true,
     markdown: true,
     replyText:
-      'Usage: `/pipeline list | run <pipeline-id> | status <run-id> | pause <run-id> | resume <run-id> [note] | cancel <run-id>`'
+      'Usage: `/pipeline list | run <pipeline-id> [key=value ...] | status <run-id> | pause <run-id> | resume <run-id> [note] | cancel <run-id>`'
   }
 }

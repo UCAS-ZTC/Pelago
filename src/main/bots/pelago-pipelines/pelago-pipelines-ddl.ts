@@ -78,6 +78,7 @@ CREATE TABLE IF NOT EXISTS pipeline_step_executions (
   feedback TEXT,
   error_message TEXT,
   cost_usd REAL NOT NULL DEFAULT 0,
+  usage_json TEXT,
   started_at INTEGER,
   finished_at INTEGER,
   updated_at INTEGER NOT NULL

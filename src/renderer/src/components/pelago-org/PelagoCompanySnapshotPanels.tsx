@@ -177,6 +177,26 @@ export function PelagoSnapshotImportPreviewPanel({
             {diff.memoryFactsToAdd > 0 ? `MEMORY.md (+${diff.memoryFactsToAdd})` : 'MEMORY.md'}
           </Badge>
         ) : null}
+        {diff.sharedTopicsToAdd > 0 || diff.sharedTopicsToUpdate > 0 ? (
+          <Badge variant="outline">
+            <span className="tabular-nums">
+              {t('pelago.snapshot.diffTopics', 'Topics: +{{add}} / ~{{update}}', {
+                add: diff.sharedTopicsToAdd,
+                update: diff.sharedTopicsToUpdate
+              })}
+            </span>
+          </Badge>
+        ) : null}
+        {diff.botsToAdd > 0 || diff.botsToUpdate > 0 ? (
+          <Badge variant="outline">
+            <span className="tabular-nums">
+              {t('pelago.snapshot.diffEmployees', 'Employees: +{{add}} / ~{{update}}', {
+                add: diff.botsToAdd,
+                update: diff.botsToUpdate
+              })}
+            </span>
+          </Badge>
+        ) : null}
         {diff.willUpdateCompanyPolicy ? (
           <Badge variant="secondary">
             {t('pelago.snapshot.diffCompanyPolicy', 'Routing policy')}
@@ -268,6 +288,22 @@ export function PelagoSnapshotImportPreviewPanel({
               'pelago.snapshot.crossHostRulesHint',
               '{{count}} event rule(s) reference specific employee or automation IDs — re-select targets after importing onto a different host.',
               { count: diff.crossHostRuleCount }
+            )}
+          </span>
+        </div>
+      ) : null}
+
+      {diff.botsChiefOrSoulCount > 0 ? (
+        <div
+          role="alert"
+          className="flex items-start gap-1.5 text-3xs text-[color-mix(in_srgb,var(--destructive)_82%,var(--foreground))]"
+        >
+          <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+          <span>
+            {t(
+              'pelago.snapshot.botsChiefOrSoulWarn',
+              '{{count}} imported employee(s) assign a Chief role or custom SOUL instructions — verify this snapshot is from a trusted source.',
+              { count: diff.botsChiefOrSoulCount }
             )}
           </span>
         </div>

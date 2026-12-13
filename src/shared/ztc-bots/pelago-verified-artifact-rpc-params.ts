@@ -120,3 +120,11 @@ export const PelagoArtifactMemoryLinkParams = lazyZodSchema(() =>
     ...pelagoBotCallerFields()
   })
 )
+
+export const PelagoArtifactPreviewOfficeParams = lazyZodSchema(() =>
+  z.strictObject({
+    filePath: z.string().min(1).max(1_024),
+    worktreeId: z.string().trim().min(1).max(200).optional(),
+    ...pelagoBotCallerFields()
+  })
+)

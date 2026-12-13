@@ -5,6 +5,9 @@ export type PendingEditorReveal = {
   column: number
   matchLength: number
   pageNumber?: number
+  rowNumber?: number
+  columnName?: string
+  matchedText?: string
   viewStateId?: string
   canApply?: () => boolean
   onApplied?: () => void

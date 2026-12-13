@@ -306,6 +306,14 @@ export class ImBridgeRuntimeService {
       message
     )
 
+  sendBriefing = async (channel: ImBridgeChannelId): Promise<{ ok: true }> => {
+    this.assertAlive()
+    await this.reconcileTransports()
+    const res = await this.briefingScheduler.sendBriefingNow(channel)
+    this.notifyChanged()
+    return res
+  }
+
   reconnect = (channel?: ImBridgeChannelId): Promise<ImBridgeSnapshot> =>
     this.finishMutated(channel ?? 'all')
 }

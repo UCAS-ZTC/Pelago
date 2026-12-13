@@ -293,7 +293,14 @@ export function openEvidenceSourceInEditor(args: {
     line,
     col,
     fileId,
-    span?.pageNumber != null ? { pageNumber: span.pageNumber } : undefined
+    span
+      ? {
+          ...(span.pageNumber != null ? { pageNumber: span.pageNumber } : {}),
+          ...(span.rowNumber != null ? { rowNumber: span.rowNumber } : {}),
+          ...(span.columnName ? { columnName: span.columnName } : {}),
+          ...(span.matchedText ? { matchedText: span.matchedText } : {})
+        }
+      : undefined
   )
   return true
 }

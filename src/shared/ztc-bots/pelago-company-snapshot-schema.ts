@@ -5,13 +5,22 @@ import { ZtcEventRuleUpsertParams } from '../ztc-events/ztc-event-schema'
 import { PelagoPipelineUpsertParams } from './pelago-pipeline-rpc-params'
 import { PELAGO_MAX_DEPARTMENT_DEPTH } from './pelago-department-schema'
 import {
+  SnapshotBotSchema,
   SnapshotDepartmentSchema,
   SnapshotSharedDefaultsSchema,
+  SnapshotSharedTopicSchema,
+  type PelagoSnapshotBot,
   type PelagoSnapshotDepartment,
-  type PelagoSnapshotSharedDefaults
+  type PelagoSnapshotSharedDefaults,
+  type PelagoSnapshotSharedTopic
 } from './pelago-company-snapshot-sections'
 
-export type { PelagoSnapshotDepartment, PelagoSnapshotSharedDefaults }
+export type {
+  PelagoSnapshotBot,
+  PelagoSnapshotDepartment,
+  PelagoSnapshotSharedDefaults,
+  PelagoSnapshotSharedTopic
+}
 import {
   MODEL_FABRIC_MAX_PROVIDERS,
   MODEL_FABRIC_MAX_ROUTE_GROUPS
@@ -55,11 +64,13 @@ export {
   type PelagoSnapshotSecretKind
 } from './pelago-company-snapshot-redaction'
 
-export const PELAGO_SNAPSHOT_SCHEMA_VERSION = 1 as const
+export const PELAGO_SNAPSHOT_SCHEMA_VERSION = 2 as const
 export const PELAGO_SNAPSHOT_MAX_BYTES = 2 * 1024 * 1024
 export const PELAGO_SNAPSHOT_MAX_DEPARTMENTS = 100
 export const PELAGO_SNAPSHOT_MAX_RULES = 100
 export const PELAGO_SNAPSHOT_MAX_PIPELINES = 50
+export const PELAGO_SNAPSHOT_MAX_TOPICS = 50
+export const PELAGO_SNAPSHOT_MAX_BOTS = 50
 
 export const SnapshotEventRuleSchema = lazyZodSchema(() =>
   ZtcEventRuleUpsertParams.omit({ callerSessionId: true, botToken: true, reason: true })
@@ -129,7 +140,7 @@ function validateDepartmentTreeInvariants(
 export const PelagoCompanySnapshotSchema = lazyZodSchema(() =>
   z
     .strictObject({
-      schemaVersion: z.literal(PELAGO_SNAPSHOT_SCHEMA_VERSION),
+      schemaVersion: z.union([z.literal(1), z.literal(2)]),
       exportedAt: z.number().int().nonnegative(),
       orgTerminology: PelagoOrgTerminologyInputSchema.optional(),
       governancePolicy: z.enum(PELAGO_GOVERNANCE_POLICIES).optional(),
@@ -154,6 +165,8 @@ export const PelagoCompanySnapshotSchema = lazyZodSchema(() =>
         .optional(),
       sharedSoul: z.string().max(100_000).optional(),
       sharedMemory: z.string().max(100_000).optional(),
+      sharedTopics: z.array(SnapshotSharedTopicSchema).max(PELAGO_SNAPSHOT_MAX_TOPICS).optional(),
+      bots: z.array(SnapshotBotSchema).max(PELAGO_SNAPSHOT_MAX_BOTS).optional(),
       sharedDefaults: SnapshotSharedDefaultsSchema.optional(),
       eventRules: z.array(SnapshotEventRuleSchema).max(PELAGO_SNAPSHOT_MAX_RULES).optional(),
       pipelines: z.array(SnapshotPipelineSchema).max(PELAGO_SNAPSHOT_MAX_PIPELINES).optional(),
@@ -167,7 +180,8 @@ export const PelagoCompanySnapshotSchema = lazyZodSchema(() =>
         items: readonly Record<string, unknown>[] | undefined,
         field: string,
         key: string,
-        label: string
+        label: string,
+        caseInsensitive = false
       ) => {
         if (!items) {
           return
@@ -178,7 +192,8 @@ export const PelagoCompanySnapshotSchema = lazyZodSchema(() =>
           if (typeof val !== 'string' || !val) {
             continue
           }
-          if (seen.has(val)) {
+          const norm = caseInsensitive ? val.trim().toLowerCase() : val
+          if (seen.has(norm)) {
             ctx.addIssue({
               code: 'custom',
               path: [field, i, key],
@@ -186,7 +201,7 @@ export const PelagoCompanySnapshotSchema = lazyZodSchema(() =>
             })
             return
           }
-          seen.add(val)
+          seen.add(norm)
         }
       }
       checkUnique(
@@ -203,6 +218,8 @@ export const PelagoCompanySnapshotSchema = lazyZodSchema(() =>
       )
       checkUnique(snapshot.pipelines, 'pipelines', 'pipelineId', 'SOP pipeline id')
       checkUnique(snapshot.a2aPeers, 'a2aPeers', 'peerId', 'A2A peer id')
+      checkUnique(snapshot.sharedTopics, 'sharedTopics', 'name', 'shared topic filename', true)
+      checkUnique(snapshot.bots, 'bots', 'name', 'employee name', true)
     })
 )
 export type PelagoCompanySnapshot = z.infer<typeof PelagoCompanySnapshotSchema>

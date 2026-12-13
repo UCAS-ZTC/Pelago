@@ -121,7 +121,7 @@ export function PelagoPipelineRunInputDialog({
         <input
           ref={fileInputRef}
           type="file"
-          accept=".pdf,.docx,.xlsx,.csv,.tsv,.txt,.md,.json,.ts,.tsx,.js,.py,.yaml,.yml,.xml,.html"
+          accept=".pdf,.docx,.xlsx,.pptx,.csv,.tsv,.txt,.md,.json,.ts,.tsx,.js,.py,.yaml,.yml,.xml,.html"
           className="hidden"
           onChange={handleFilePicked}
         />

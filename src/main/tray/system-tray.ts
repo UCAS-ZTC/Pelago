@@ -277,8 +277,8 @@ function buildTrayMenu(opts: SystemTrayOptions): TrayMenuItem[] {
       click: safeMenuAction(() => opts.onOpen())
     },
     { type: 'separator' },
-    // Share app-menu translation keys so tray labels cannot drift.
-    ...(process.platform === 'darwin'
+    // Share app-menu translation keys so tray labels cannot drift (expose Settings & Updates on Windows too).
+    ...(process.platform === 'darwin' || process.platform === 'win32'
       ? ([
           {
             id: 'settings',

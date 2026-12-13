@@ -830,7 +830,7 @@
   },
   "ztc": {
     "about": {
-      "attribution": "上游基線：Orca v{{baseVersion}}（MIT License）· UCAS-ZTC/Pelago"
+      "attribution": "開源演進自 Orca v{{baseVersion}}（MIT 協議）· UCAS-ZTC/Pelago"
     },
     "brand": {
       "name": "Pelago",
@@ -1315,13 +1315,22 @@
         "historyTitle": "共享記憶變更紀錄（支援一鍵復原）",
         "historyEmpty": "暫無歷史變更紀錄。",
         "undo": "復原",
-        "topicsLabel": "共享主題筆記：",
-        "saveTopic": "儲存主題",
-        "closeTopicAria": "關閉主題編輯器",
-        "loadingTopic": "正在載入主題內容…",
-        "topicSaved": "已儲存 memory/{{topic}}",
-        "topicLoadFailed": "無法載入主題檔案",
-        "topicSaveFailed": "無法儲存主題檔案"
+        "topicsLabel": "專題知識：",
+        "saveTopic": "儲存專題",
+        "closeTopicAria": "關閉專題編輯",
+        "loadingTopic": "正在載入專題…",
+        "topicSaved": "已儲存專題 memory/{{topic}}",
+        "topicLoadFailed": "無法載入專題知識檔案",
+        "topicSaveFailed": "儲存專題知識檔案失敗",
+        "topicNameInvalid": "專題名稱僅支援字母、數字、連字號或底線。",
+        "topicCreated": "已建立專題 memory/{{topic}}",
+        "topicDeleted": "已刪除專題 memory/{{topic}}",
+        "topicDeleteFailed": "刪除專題知識檔案失敗",
+        "newTopic": "新增專題",
+        "newTopicPlaceholder": "如 architecture",
+        "confirmDeleteTopic": "確認刪除",
+        "deleteTopicAria": "刪除專題",
+        "topicAlreadyExists": "專題 memory/{{topic}} 已存在，已直接為您開啟。"
       },
       "defaults": {
         "saved": "新建員工共享預設設定已儲存",
@@ -2782,7 +2791,8 @@
       "close": "關閉",
       "save": "儲存",
       "retry": "重試",
-      "delete": "刪除"
+      "delete": "刪除",
+      "create": "建立"
     },
     "finops": {
       "basis": {
@@ -2994,7 +3004,18 @@
       "memoryGrounded": "已溯源",
       "memoryUnverified": "未溯源",
       "allPages": "全部頁面",
-      "selectPage": "按頁碼篩選"
+      "selectPage": "按頁碼篩選",
+      "allSlides": "全部投影片",
+      "allSheets": "全部工作表",
+      "selectSheet": "依工作表篩選",
+      "officeReadOnly": "唯讀預覽",
+      "loadingOfficePreview": "正在解析 Office 文件預覽…",
+      "officePreviewUnavailable": "無法在應用程式內算繪該 Office 文件預覽。",
+      "emptySpreadsheet": "該文件中未找到表格資料。",
+      "sheetTabs": "工作表",
+      "officePreviewTruncated": "為保持流暢已截斷預覽，如需完整檢視請使用系統預設應用程式開啟。",
+      "emptySlide": "此頁投影片無文字內容。",
+      "emptyOfficeDoc": "未能從此文件擷取到文字內容。"
     },
     "ide": {
       "activityBarAria": "工程 IDE 導覽",
@@ -3478,7 +3499,10 @@
       "importedWithProvidersToast": "快照匯入完成（{{depts}} 個部門、{{rules}} 條規則、{{facts}} 筆共享記憶、{{providers}} 個供應商）。",
       "importedWithLegacyProvidersToast": "快照匯入完成（{{depts}} 個部門、{{rules}} 條規則、{{facts}} 筆共享記憶；舊版主機已略過 {{providers}} 個供應商）。",
       "diffPipelines": "SOP 產線",
-      "includeShellRulesAndPipelines": "包含 {{count}} 條 Shell 指令規則 / 含 Shell 門控的 SOP 產線（出於安全預設略過）"
+      "includeShellRulesAndPipelines": "包含 {{count}} 條 Shell 指令規則 / 含 Shell 門控的 SOP 產線（出於安全預設略過）",
+      "diffTopics": "專題知識：+{{add}} / ~{{update}}",
+      "diffEmployees": "AI 員工：+{{add}} / ~{{update}}",
+      "botsChiefOrSoulWarn": "有 {{count}} 名匯入員工包含幕僚長角色或自訂 SOUL 指令，請確認快照來源可信。"
     },
     "direct": {
       "agentName": "Pelago Direct",
@@ -3820,12 +3844,15 @@
         "delegationsTitle": "委派任務完成彙報",
         "delegationsDesc": "下屬委派任務完成時推送 0-Token 摘要卡片",
         "briefingTitle": "每日營運晨報與排程例程摘要",
-        "briefingDesc": "每天 09:00 自動推送 0-Token 營運晨報，並推送已完成的排程例程摘要至您的私訊"
+        "briefingDesc": "依自訂本機時間自動推送 0-Token 營運晨報，並推送已完成的排程例程摘要至您的私訊",
+        "briefingTimeLabel": "每日推播時間",
+        "sendBriefingNow": "立即傳送晨報"
       },
       "toast": {
         "saved": "IM 通道設定已儲存",
         "unpaired": "已解除擁有者私訊綁定",
-        "testSent": "測試訊息已送達您的私訊"
+        "testSent": "測試訊息已送達您的私訊",
+        "briefingSent": "營運晨報已傳送至您的私訊"
       },
       "hostOffline": "目前主機處於離線狀態，請重新連線主機後再管理 IM 通道設定。"
     },
@@ -4101,7 +4128,7 @@
       "bpNoA2aPeers": "目前主機尚未註冊已啟用的 A2A 對端。你可以先建立藍圖，待在跨團隊 A2A 中配對後再執行。",
       "pickFileFailed": "無法取得本機檔案路徑。",
       "runInputsTitle": "設定執行參數並啟動「{{name}}」",
-      "runInputsDesc": "為 {{input.*}} 範本變數填寫執行入參（支援本機 PDF、DOCX、XLSX、CSV/TSV 或原始碼檔案進行 0-Token 原文溯源）。",
+      "runInputsDesc": "填寫 {{input.*}} 範本變數執行期參數（支援選取本機 PDF、DOCX、XLSX、PPTX、CSV/TSV 或原始碼檔案進行 0-Token 原文溯源）。",
       "inputKindFile": "檔案路徑",
       "inputKindText": "多行文字",
       "inputKindValue": "參數值",
@@ -4139,7 +4166,21 @@
       "catchUpOff": "關閉（略過錯過視窗）",
       "catchUp1h": "1 小時內",
       "catchUp3h": "3 小時內",
-      "catchUp12h": "12 小時內"
+      "catchUp12h": "12 小時內",
+      "sinkAddFile": "檔案",
+      "sinkFileOverwrite": "覆寫",
+      "sinkFileAppend": "附加寫入",
+      "sinkFileContent": "檔案內容範本（{{prev.summary}}）",
+      "collapseOutput": "收合",
+      "expandOutput": "展開全文",
+      "outputCopied": "已複製步驟輸出。",
+      "copyFailed": "複製輸出失敗。",
+      "copyOutput": "複製",
+      "resumedFromCheckpoint": "已從最近完成的節點斷點續跑。",
+      "resumeFromFailedStep": "從失敗節點續跑",
+      "retryFailedStep": "重跑失敗節點",
+      "exportMarkdown": "匯出 .md",
+      "exportJson": "匯出 .json"
     },
     "a2a": {
       "loadFailed": "載入跨團隊 A2A 設定失敗。",

@@ -2,8 +2,13 @@
 import { parseBotMemoryFacts } from '../bot-memory-lines'
 import {
   pipelineContainsRemoteAgent,
-  pipelineContainsShellGate
+  pipelineContainsShellGate,
+  pipelineContainsWriteFileSink
 } from './pelago-pipeline-ast-checks'
+import {
+  diffSnapshotModelFabricAndV2,
+  type SnapshotLiveFabricAndV2State
+} from './pelago-company-snapshot-diff-v2'
 import type {
   PelagoCompanySnapshot,
   PelagoSnapshotEventRule,
@@ -34,6 +39,11 @@ export type PelagoSnapshotDiffSummary = {
   willUpdateSoul: boolean
   willUpdateMemory: boolean
   memoryFactsToAdd: number
+  sharedTopicsToAdd: number
+  sharedTopicsToUpdate: number
+  botsToAdd: number
+  botsToUpdate: number
+  botsChiefOrSoulCount: number
   willUpdateGovernance: boolean
   willUpdateCompanyPolicy: boolean
   willUpdateDefaults: boolean
@@ -84,14 +94,10 @@ export function computePelagoSnapshotDiff(
     hasCompanyPolicy: boolean
     hasCustomTerminology?: boolean
     definedDefaultKeys?: ReadonlySet<string>
-    supportsModelFabric?: boolean
-    liveProviderIds?: ReadonlySet<string>
-    liveProviderIdsWithKeys?: ReadonlySet<string>
-    liveRouteGroupIds?: ReadonlySet<string>
     pipelineIds?: ReadonlySet<string>
     pipelineNamesLower?: ReadonlySet<string>
     liveA2aPeerIds?: ReadonlySet<string>
-  },
+  } & SnapshotLiveFabricAndV2State,
   mode: PelagoSnapshotImportMode,
   includeShellRules = false
 ): PelagoSnapshotDiffSummary {
@@ -147,8 +153,9 @@ export function computePelagoSnapshotDiff(
     if (pipe.schedule) {
       scheduledPipelineCount += 1
     }
-    const hasShell = pipelineContainsShellGate(pipe.rootNode)
-    if (hasShell) {
+    const hasPrivilegedHostWriteOrShell =
+      pipelineContainsShellGate(pipe.rootNode) || pipelineContainsWriteFileSink(pipe.rootNode)
+    if (hasPrivilegedHostWriteOrShell) {
       shellGatePipelineCount += 1
       if (!includeShellRules) {
         pipelinesToSkip += 1
@@ -226,50 +233,7 @@ export function computePelagoSnapshotDiff(
       ? incoming.companyModelPolicy !== null || live.hasCompanyPolicy
       : incoming.companyModelPolicy !== null && !live.hasCompanyPolicy)
 
-  const incomingProviders = incoming.modelFabricProviders ?? []
-  const incomingGroups = incoming.modelFabricRouteGroups ?? []
-  const modelFabricUnsupported =
-    live.supportsModelFabric === false &&
-    (incomingProviders.length > 0 || incomingGroups.length > 0)
-  let modelFabricProvidersToAdd = 0
-  let modelFabricProvidersToUpdate = 0
-  let modelFabricProvidersMissingKeys = 0
-  let modelFabricPrivateNetworkCount = 0
-  let modelFabricRouteGroupsToAdd = 0
-  let modelFabricRouteGroupsToUpdate = 0
-  if (!modelFabricUnsupported) {
-    for (const provider of incomingProviders) {
-      const exists = live.liveProviderIds?.has(provider.id) ?? false
-      const willApply = !exists || mode === 'replace'
-      if (!exists) {
-        modelFabricProvidersToAdd += 1
-      } else if (mode === 'replace') {
-        modelFabricProvidersToUpdate += 1
-      }
-      const hasKey = live.liveProviderIdsWithKeys?.has(provider.id) ?? false
-      if (willApply && provider.enabled && provider.authHeaderMode !== 'none' && !hasKey) {
-        modelFabricProvidersMissingKeys += 1
-      }
-      if (willApply && provider.allowPrivateNetwork === true) {
-        modelFabricPrivateNetworkCount += 1
-      }
-    }
-    const knownProviderIds =
-      live.liveProviderIds !== undefined
-        ? new Set([...live.liveProviderIds, ...incomingProviders.map((p) => p.id)])
-        : null
-    for (const group of incomingGroups) {
-      if (knownProviderIds && !group.targets.some((t) => knownProviderIds.has(t.providerId))) {
-        continue
-      }
-      const exists = live.liveRouteGroupIds?.has(group.id) ?? false
-      if (!exists) {
-        modelFabricRouteGroupsToAdd += 1
-      } else if (mode === 'replace') {
-        modelFabricRouteGroupsToUpdate += 1
-      }
-    }
-  }
+  const fabricAndV2 = diffSnapshotModelFabricAndV2(incoming, live, mode)
 
   return {
     mode,
@@ -301,12 +265,6 @@ export function computePelagoSnapshotDiff(
     willUpdateGovernance,
     willUpdateCompanyPolicy,
     willUpdateDefaults,
-    modelFabricProvidersToAdd,
-    modelFabricProvidersToUpdate,
-    modelFabricProvidersMissingKeys,
-    modelFabricPrivateNetworkCount,
-    modelFabricRouteGroupsToAdd,
-    modelFabricRouteGroupsToUpdate,
-    modelFabricUnsupported
+    ...fabricAndV2
   }
 }

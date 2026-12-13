@@ -91,9 +91,15 @@ function readStoredLayout(): PelagoIdeLayoutState {
   }
 }
 
+export type PelagoIdeKeepAliveTarget = {
+  worktreeId: string
+  hostId: string | null
+}
+
 let cachedState: PelagoIdeLayoutState | null = null
 let dedicatedEditorEnabled = false
 let dedicatedEditorWorktreeId: string | null = null
+let lastActiveIdeTarget: PelagoIdeKeepAliveTarget | null = null
 const listeners = new Set<() => void>()
 const dedicatedListeners = new Set<() => void>()
 
@@ -227,16 +233,36 @@ export function setPelagoIdeRightAgentWidth(width: number, persist = true): void
 /** Tracks whether the dedicated top Editor pane currently owns editor tabs for Engineering code workspaces. */
 export function setPelagoIdeDedicatedEditorWorktree(
   worktreeId: string | null,
-  enabled = worktreeId !== null
+  enabled = worktreeId !== null,
+  hostId: string | null = null
 ): void {
-  if (dedicatedEditorWorktreeId === worktreeId && dedicatedEditorEnabled === enabled) {
+  const nextLastTarget: PelagoIdeKeepAliveTarget | null = worktreeId
+    ? lastActiveIdeTarget?.worktreeId === worktreeId && lastActiveIdeTarget.hostId === hostId
+      ? lastActiveIdeTarget
+      : { worktreeId, hostId }
+    : lastActiveIdeTarget
+  if (
+    dedicatedEditorWorktreeId === worktreeId &&
+    dedicatedEditorEnabled === enabled &&
+    lastActiveIdeTarget === nextLastTarget
+  ) {
     return
   }
   dedicatedEditorWorktreeId = worktreeId
   dedicatedEditorEnabled = enabled
+  lastActiveIdeTarget = nextLastTarget
   for (const listener of dedicatedListeners) {
     listener()
   }
+}
+
+/** Retains the last active Engineering IDE worktree & host so the editor stays CSS-mounted across Company <-> Engineering switches. */
+export function usePelagoIdeKeepAliveTarget(): PelagoIdeKeepAliveTarget | null {
+  return useSyncExternalStore(
+    subscribeDedicated,
+    () => lastActiveIdeTarget,
+    () => null
+  )
 }
 
 export function isPelagoIdeDedicatedEditorActive(worktreeId?: string | null): boolean {

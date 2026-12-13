@@ -20,6 +20,7 @@ export type UpdateFeishuImInput = Partial<{
   defaultBotId: string | null
   customBaseUrl: string | null
   allowPrivateNetwork: boolean
+  briefingTime: string | null
   pushSubscriptions: Partial<ImBridgePushSubscriptions>
 }>
 
@@ -30,6 +31,7 @@ export type UpdateTelegramImInput = Partial<{
   customBaseUrl: string | null
   allowPrivateNetwork: boolean
   useSystemProxy: boolean
+  briefingTime: string | null
   pushSubscriptions: Partial<ImBridgePushSubscriptions>
 }>
 
@@ -80,6 +82,13 @@ export function sendImTestMessage(
     channel,
     ...(message ? { message } : {})
   })
+}
+
+export function sendImBriefingNow(
+  channel: ImBridgeChannelId,
+  target: RuntimeClientTarget = defaultTarget()
+): Promise<{ ok: true }> {
+  return callRuntimeRpc<{ ok: true }>(target, 'pelago.im.sendBriefing', { channel })
 }
 
 export function reconnectImBridge(

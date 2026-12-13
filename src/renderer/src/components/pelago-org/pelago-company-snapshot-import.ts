@@ -28,6 +28,10 @@ import {
   listPelagoPipelines
 } from '@/components/pelago-pipelines/pelago-pipelines-client'
 import { importSnapshotDepartments } from './pelago-company-snapshot-departments'
+import {
+  importSnapshotTopicsAndBots,
+  listLiveHostBotsForSnapshot
+} from './pelago-company-snapshot-bots-topics'
 import { importSnapshotPipelinesToHost } from './pelago-company-snapshot-pipelines'
 import {
   applySharedMemoryImport,
@@ -47,44 +51,62 @@ import {
 export { isLegacySnapshotRpcError } from './pelago-company-snapshot-patch'
 
 async function fetchLiveSnapshotState(target: PelagoOrgRpcTarget) {
-  const [orgState, sharedHub, modelCatalog, rulesRes, modelFabricRes, pipelinesRes, a2aRes] =
-    await Promise.all([
-      fetchPelagoOrgState(target),
-      readZtcSharedHub(target),
-      fetchPelagoModelCatalog({ includeExcluded: true }, target).catch((err: unknown) => {
-        if (isLegacySnapshotRpcError(err)) {
-          return null
-        }
-        throw err
-      }),
-      listZtcEventRules(target).catch((err: unknown): { rules: ZtcEventRule[] } => {
-        if (isLegacySnapshotRpcError(err)) {
-          return { rules: [] }
-        }
-        throw err
-      }),
-      listModelFabricProviders(target).catch((err: unknown) => {
-        if (isLegacySnapshotRpcError(err)) {
-          return null
-        }
-        throw err
-      }),
-      listPelagoPipelines(target, false).catch((err: unknown) => {
-        if (isLegacyPipelinesRpcError(err) || isLegacySnapshotRpcError(err)) {
-          return { pipelines: [] }
-        }
-        throw err
-      }),
-      target.kind === 'environment'
-        ? Promise.resolve(null)
-        : fetchPelagoA2aStatus(target).catch((err: unknown) => {
-            if (isLegacyA2aRpcError(err) || isLegacySnapshotRpcError(err)) {
-              return null
-            }
-            throw err
-          })
-    ])
-  return { orgState, sharedHub, modelCatalog, rulesRes, modelFabricRes, pipelinesRes, a2aRes }
+  const [
+    orgState,
+    sharedHub,
+    modelCatalog,
+    rulesRes,
+    modelFabricRes,
+    pipelinesRes,
+    a2aRes,
+    liveBots
+  ] = await Promise.all([
+    fetchPelagoOrgState(target),
+    readZtcSharedHub(target),
+    fetchPelagoModelCatalog({ includeExcluded: true }, target).catch((err: unknown) => {
+      if (isLegacySnapshotRpcError(err)) {
+        return null
+      }
+      throw err
+    }),
+    listZtcEventRules(target).catch((err: unknown): { rules: ZtcEventRule[] } => {
+      if (isLegacySnapshotRpcError(err)) {
+        return { rules: [] }
+      }
+      throw err
+    }),
+    listModelFabricProviders(target).catch((err: unknown) => {
+      if (isLegacySnapshotRpcError(err)) {
+        return null
+      }
+      throw err
+    }),
+    listPelagoPipelines(target, false).catch((err: unknown) => {
+      if (isLegacyPipelinesRpcError(err) || isLegacySnapshotRpcError(err)) {
+        return { pipelines: [] }
+      }
+      throw err
+    }),
+    target.kind === 'environment'
+      ? Promise.resolve(null)
+      : fetchPelagoA2aStatus(target).catch((err: unknown) => {
+          if (isLegacyA2aRpcError(err) || isLegacySnapshotRpcError(err)) {
+            return null
+          }
+          throw err
+        }),
+    listLiveHostBotsForSnapshot(target)
+  ])
+  return {
+    orgState,
+    sharedHub,
+    modelCatalog,
+    rulesRes,
+    modelFabricRes,
+    pipelinesRes,
+    a2aRes,
+    liveBots
+  }
 }
 
 export async function previewPelagoSnapshotImport(
@@ -93,8 +115,16 @@ export async function previewPelagoSnapshotImport(
   mode: PelagoSnapshotImportMode,
   includeShellRules: boolean
 ): Promise<PelagoSnapshotDiffSummary> {
-  const { orgState, sharedHub, modelCatalog, rulesRes, modelFabricRes, pipelinesRes, a2aRes } =
-    await fetchLiveSnapshotState(target)
+  const {
+    orgState,
+    sharedHub,
+    modelCatalog,
+    rulesRes,
+    modelFabricRes,
+    pipelinesRes,
+    a2aRes,
+    liveBots
+  } = await fetchLiveSnapshotState(target)
   const liveDepts = orgState.departments ?? []
   const liveProviders = modelFabricRes?.providers ?? []
   const livePipelines = pipelinesRes.pipelines
@@ -120,7 +150,11 @@ export async function previewPelagoSnapshotImport(
         liveProviders.filter((p) => p.keys.some((k) => k.enabled)).map((p) => p.id)
       ),
       liveRouteGroupIds: new Set((modelFabricRes?.routeGroups ?? []).map((g) => g.id)),
-      liveA2aPeerIds: new Set((a2aRes?.peers ?? []).map((p) => p.peerId))
+      liveA2aPeerIds: new Set((a2aRes?.peers ?? []).map((p) => p.peerId)),
+      liveSharedTopicNamesLower: new Set(
+        (sharedHub.topics ?? []).map((topic) => topic.trim().toLowerCase())
+      ),
+      liveBotNamesLower: new Set(liveBots.map((bot) => bot.name.trim().toLowerCase()))
     },
     mode,
     includeShellRules
@@ -138,6 +172,8 @@ export async function applyPelagoSnapshotImport(params: {
   rulesApplied: number
   pipelinesApplied: number
   factsAdded: number
+  topicsApplied: number
+  botsApplied: number
   providersApplied: number
   providersSkippedLegacy: number
   routeGroupsApplied: number
@@ -206,12 +242,20 @@ export async function applyPelagoSnapshotImport(params: {
       ? await applySharedMemoryImport(incoming.sharedMemory, sharedHub.memory, mode, target)
       : 0
 
-  const departmentsApplied = await importSnapshotDepartments({
+  const { departmentsApplied, snapshotIdToLiveId } = await importSnapshotDepartments({
     incoming,
     existingDepartments: orgState.departments ?? [],
     hasModelCatalog: modelCatalog !== null,
     mode,
     target
+  })
+
+  const { topicsApplied, botsApplied } = await importSnapshotTopicsAndBots({
+    incoming,
+    existingTopics: sharedHub.topics ?? [],
+    departmentIdMap: snapshotIdToLiveId,
+    target,
+    mode
   })
 
   await importSnapshotModelRegistry(incoming, modelCatalog, mode, target)
@@ -247,6 +291,8 @@ export async function applyPelagoSnapshotImport(params: {
     rulesApplied,
     pipelinesApplied,
     factsAdded,
+    topicsApplied,
+    botsApplied,
     providersApplied: providerImport.applied,
     providersSkippedLegacy: providerImport.skippedLegacy,
     routeGroupsApplied: routeGroupImport.applied,

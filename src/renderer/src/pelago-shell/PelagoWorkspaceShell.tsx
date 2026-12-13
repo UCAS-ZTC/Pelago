@@ -144,10 +144,11 @@ export function PelagoWorkspaceShell({
   useLayoutEffect(() => {
     setPelagoIdeDedicatedEditorWorktree(
       showCursorIdeLayout ? activeWorktreeId : null,
-      showCursorIdeChrome
+      showCursorIdeChrome,
+      showCursorIdeLayout ? activeHost.hostId : null
     )
     return () => setPelagoIdeDedicatedEditorWorktree(null, false)
-  }, [activeWorktreeId, showCursorIdeChrome, showCursorIdeLayout])
+  }, [activeHost.hostId, activeWorktreeId, showCursorIdeChrome, showCursorIdeLayout])
 
   const showProjectsTree =
     !layout.zenMode &&
@@ -346,6 +347,7 @@ export function PelagoWorkspaceShell({
                     <PelagoIdeWorkbenchColumn
                       pageColumnRef={pageColumnRef}
                       showCursorIdeLayout={showCursorIdeLayout}
+                      isCompanyCodeProjectView={!isEngineeringMode && isCodeProjectView}
                       activeWorktreeId={activeWorktreeId}
                       ideLayout={ideLayout}
                       terminalWorkbench={terminalWorkbench}

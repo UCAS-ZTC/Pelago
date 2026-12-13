@@ -11,7 +11,6 @@ import { getDiskBaselineSignature } from '../../../shared/file-write/disk-baseli
 import {
   buildLocalizedSharedMemorySeed,
   buildLocalizedSharedSoulSeed,
-  isValidZtcSharedTopicName,
   ZTC_SHARED_FOLDER_NAME,
   ZTC_SHARED_MEMORY_BOT_ID,
   ZTC_SHARED_MEMORY_FILE,
@@ -216,27 +215,9 @@ export async function searchZtcSharedMemory(
   return matches.slice(0, 100)
 }
 
-export async function readZtcSharedTopic(
-  name: string,
-  fs: Pick<BotHomeFilesystem, 'readText' | 'makeDirectory' | 'writeText'> = localBotHomeFilesystem,
-  botsRoot: string = botsRootFolder()
-): Promise<string | null> {
-  if (!isValidZtcSharedTopicName(name)) {
-    throw new Error('Invalid shared memory topic filename.')
-  }
-  const folder = await ensureZtcSharedBotFolder(fs, botsRoot)
-  return fs.readText(join(folder, 'memory', name))
-}
-
-export async function writeZtcSharedTopic(
-  name: string,
-  content: string,
-  fs: Pick<BotHomeFilesystem, 'makeDirectory' | 'writeText'> = localBotHomeFilesystem,
-  botsRoot: string = botsRootFolder()
-): Promise<void> {
-  if (!isValidZtcSharedTopicName(name)) {
-    throw new Error('Invalid shared memory topic filename.')
-  }
-  const folder = await ensureZtcSharedBotFolder(fs, botsRoot)
-  await fs.writeText(join(folder, 'memory', name), content)
-}
+export {
+  deleteZtcSharedTopic,
+  readZtcSharedTopic,
+  serializedZtcTopicOp,
+  writeZtcSharedTopic
+} from './ztc-shared-topic-store'

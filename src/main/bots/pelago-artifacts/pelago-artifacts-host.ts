@@ -117,7 +117,9 @@ export class PelagoArtifactsHost {
         source.mediaType === 'application/pdf' ||
         source.mediaType ===
           'application/vnd.openxmlformats-officedocument.wordprocessingml.document' ||
-        source.mediaType === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+        source.mediaType === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' ||
+        source.mediaType ===
+          'application/vnd.openxmlformats-officedocument.presentationml.presentation'
       if (isBinaryMedia && !source.rawFileSha256) {
         results.push({ sourceIndex, status: 'unchecked' })
         continue

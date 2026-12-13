@@ -5,7 +5,8 @@ import {
   pipelineContainsImSink,
   pipelineContainsRemoteAgent,
   pipelineContainsSharedSink,
-  pipelineContainsShellGate
+  pipelineContainsShellGate,
+  pipelineContainsWriteFileSink
 } from '../../../shared/ztc-bots/pelago-pipeline-ast-checks'
 import {
   PELAGO_MAX_PIPELINE_DEPTH,
@@ -15,6 +16,7 @@ import {
 
 export type PipelineTransitiveSecurityScope = {
   hasShell: boolean
+  hasWriteFile: boolean
   hasIm: boolean
   hasSharedSink: boolean
   hasAnySink: boolean
@@ -78,6 +80,7 @@ export function analyzePipelineSecurityScope(
 ): PipelineTransitiveSecurityScope {
   const byId = new Map(allDefinitions.map((d) => [d.pipelineId, d]))
   let hasShell = false
+  let hasWriteFile = false
   let hasIm = false
   let hasSharedSink = false
   let hasAnySink = false
@@ -95,6 +98,9 @@ export function analyzePipelineSecurityScope(
   const visitRoot = (node: PelagoPipelineNode, depth: number): void => {
     if (pipelineContainsShellGate(node)) {
       hasShell = true
+    }
+    if (pipelineContainsWriteFileSink(node)) {
+      hasWriteFile = true
     }
     if (pipelineContainsImSink(node)) {
       hasIm = true
@@ -147,6 +153,7 @@ export function analyzePipelineSecurityScope(
   visitRoot(rootNode, 0)
   return {
     hasShell,
+    hasWriteFile,
     hasIm,
     hasSharedSink,
     hasAnySink,

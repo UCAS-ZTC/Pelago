@@ -9,6 +9,11 @@ import {
   scanXmlElements,
   stripXmlElements
 } from './pelago-ooxml-xml-scan'
+import {
+  formatExcelSerialDate,
+  parseExcelWorkbookDateStyles,
+  type ExcelWorkbookDateStyles
+} from './pelago-xlsx-dates'
 import { openOoxmlZipArchive } from './pelago-ooxml-zip'
 
 export const XLSX_MEDIA_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
@@ -94,9 +99,9 @@ function sheetFallbackNumericKey(entryPath: string): number {
 }
 
 function resolveWorkbookSheets(
-  zip: ReturnType<typeof openOoxmlZipArchive>
+  zip: ReturnType<typeof openOoxmlZipArchive>,
+  wbXml: string | null
 ): { name: string; path: string }[] {
-  const wbXml = zip.readXmlEntry('xl/workbook.xml')
   const relsXml = zip.readXmlEntry('xl/_rels/workbook.xml.rels')
   const relTargets = new Map<string, string>()
   if (relsXml) {
@@ -149,7 +154,8 @@ function resolveWorkbookSheets(
 function readCellText(
   cellAttrs: string,
   cellBody: string | null,
-  sharedStrings: readonly string[]
+  sharedStrings: readonly string[],
+  dateStyles: ExcelWorkbookDateStyles
 ): string {
   if (!cellBody) {
     return ''
@@ -165,21 +171,44 @@ function readCellText(
     })
     return cleanInlineCell(out)
   }
-  let rawVal: string | null = null
+  const found: { value: string | null } = { value: null }
   scanXmlElements(cellBody, VAL_TAGS, (v) => {
-    rawVal = v.inner ? decodeXmlEntities(v.inner) : ''
+    found.value = v.inner ? decodeXmlEntities(v.inner) : ''
     return false
   })
-  if (rawVal === null) {
+  if (found.value === null) {
+    return ''
+  }
+  const trimmedRaw = found.value.trim()
+  if (trimmedRaw.length === 0) {
     return ''
   }
   if (type === 's') {
-    const idx = Number.parseInt(rawVal, 10)
+    const idx = Number.parseInt(trimmedRaw, 10)
     return Number.isInteger(idx) && idx >= 0 && idx < sharedStrings.length
       ? cleanInlineCell(sharedStrings[idx]!)
       : ''
   }
-  return type === 'b' ? (rawVal === '1' ? 'TRUE' : 'FALSE') : cleanInlineCell(rawVal)
+  if (type === 'b') {
+    return trimmedRaw === '1' ? 'TRUE' : 'FALSE'
+  }
+  if ((type === '' || type === 'n') && dateStyles.styleDateKinds.size > 0) {
+    const styleRaw = extractXmlAttr(cellAttrs, 's')
+    if (styleRaw) {
+      const styleIdx = Number.parseInt(styleRaw, 10)
+      const dateKind = Number.isInteger(styleIdx)
+        ? dateStyles.styleDateKinds.get(styleIdx)
+        : undefined
+      if (dateKind) {
+        const serial = Number(trimmedRaw)
+        const formatted = formatExcelSerialDate(serial, dateKind, dateStyles.date1904)
+        if (formatted) {
+          return formatted
+        }
+      }
+    }
+  }
+  return cleanInlineCell(found.value)
 }
 
 function sanitizeSheetRowLine(line: string): string {
@@ -194,10 +223,12 @@ export function extractXlsxGroundingSource(
   maxTextBytes = PELAGO_ARTIFACT_MAX_SOURCE_BYTES
 ): { text: string; mediaType: string; pageCount: number; rawFileSha256: string } {
   const zip = openOoxmlZipArchive(data, label)
-  const sheets = resolveWorkbookSheets(zip)
+  const wbXml = zip.readXmlEntry('xl/workbook.xml')
+  const sheets = resolveWorkbookSheets(zip, wbXml)
   if (sheets.length === 0) {
     throw new Error(`"${label}" is not a valid Excel .xlsx workbook (no worksheets found).`)
   }
+  const dateStyles = parseExcelWorkbookDateStyles(wbXml, zip.readXmlEntry('xl/styles.xml'))
   const sharedStrings = parseSharedStrings(zip.readXmlEntry('xl/sharedStrings.xml'))
   const outLines: string[] = []
   let byteBudget = maxTextBytes
@@ -244,7 +275,7 @@ export function extractXlsxGroundingSource(
           if (colIdx < 0 || colIdx >= MAX_XLSX_COLS) {
             return true
           }
-          const val = readCellText(cell.attrs, cell.inner, sharedStrings)
+          const val = readCellText(cell.attrs, cell.inner, sharedStrings, dateStyles)
           if (val) {
             while (cols.length <= colIdx) {
               cols.push('')

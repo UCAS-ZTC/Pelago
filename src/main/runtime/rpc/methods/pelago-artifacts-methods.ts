@@ -23,6 +23,7 @@ import {
   verifyClaimsDeterministically
 } from '../../../pelago-grounding/pelago-grounded-extractor'
 import { defineMethod, InvalidArgumentError } from '../core'
+import { PELAGO_ARTIFACTS_OFFICE_PREVIEW_METHOD } from './pelago-artifacts-office-preview'
 
 function requireArtifactCaller(
   context: Parameters<Parameters<typeof defineMethod>[0]['handler']>[1],
@@ -242,6 +243,7 @@ export const PELAGO_ARTIFACTS_METHODS = [
     params: PelagoArtifactMemoryLinkParams,
     handler: async (params, context) => {
       const resolved = requireArtifactCaller(context, params, 'pelago.artifacts.linkMemory')
+      let pendingGate: Awaited<ReturnType<typeof authorizePelagoGovernance>> | null = null
       if (resolved.isAgentCaller) {
         const ownScope = `bot:${resolved.callerBot?.id ?? ''}`
         if (params.scopeKey !== 'shared' && params.scopeKey !== ownScope) {
@@ -250,14 +252,9 @@ export const PELAGO_ARTIFACTS_METHODS = [
           )
         }
         if (params.scopeKey === 'shared') {
-          const gate = await authorizePelagoGovernance(context, params, {
+          pendingGate = await authorizePelagoGovernance(context, params, {
             action: 'shared_memory.edit'
           })
-          if (gate.verdict === 'propose') {
-            throw new InvalidArgumentError(
-              'Approval mode is active; ask your owner to approve linking provenance to Shared Brain.'
-            )
-          }
         }
       }
       const existing = await context.runtime.pelagoArtifacts.get(params.artifactId, false)
@@ -276,9 +273,29 @@ export const PELAGO_ARTIFACTS_METHODS = [
           )
         }
       }
+      const canonicalFact = normalizeFactTextForProvenance(params.factText)
+      if (pendingGate && pendingGate.verdict === 'propose') {
+        const proposal = await context.runtime.pelagoOrg.createProposal({
+          actorBotId: pendingGate.actorBot.id,
+          actorBotName: pendingGate.actorBot.name,
+          authorizedByBotId: pendingGate.authorizedByBotId,
+          delegationId: pendingGate.delegationId,
+          action: 'shared_memory.edit',
+          targetId: '_shared/MEMORY.md',
+          summary: `Link provenance ${params.artifactId} to shared memory fact`,
+          reason: params.reason ?? null,
+          payloadJson: JSON.stringify({
+            op: 'link_provenance',
+            artifactId: params.artifactId,
+            factText: canonicalFact,
+            ...(params.spanIds ? { spanIds: params.spanIds } : {})
+          })
+        })
+        return { provenance: null, pendingApproval: true, proposal }
+      }
       const linked = await context.runtime.pelagoArtifacts.linkMemoryProvenance({
         scopeKey: params.scopeKey,
-        factText: normalizeFactTextForProvenance(params.factText),
+        factText: canonicalFact,
         artifactId: params.artifactId,
         spanIds: params.spanIds
       })
@@ -287,5 +304,7 @@ export const PELAGO_ARTIFACTS_METHODS = [
       }
       return { provenance: linked }
     }
-  })
+  }),
+
+  PELAGO_ARTIFACTS_OFFICE_PREVIEW_METHOD
 ] as const

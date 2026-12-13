@@ -44,7 +44,8 @@
       },
       "readiness": {
         "bots": "{{count}} employees"
-      }
+      },
+      "filterAll": "All"
     },
     "mode": {
       "simpleDesc": "Full AI company OS with 256px employee roster, Briefing, Org Chart, Shared Brain & IM Bridge. Switching keeps all coding terminals running in background.",
@@ -158,7 +159,23 @@
       "memory": {
         "placeholder": "Add a global preference or convention for all employees (e.g., respond concisely)…",
         "added": "Saved to Shared Memory (synced to all employees on next turn)",
-        "empty": "No global shared memories yet. Add one here or ask any employee to remember a convention — every employee picks it up on their next turn."
+        "empty": "No global shared memories yet. Add one here or ask any employee to remember a convention — every employee picks it up on their next turn.",
+        "topicLoadFailed": "Could not load topic file",
+        "topicNameInvalid": "Use letters, digits, hyphens, or underscores for the topic name.",
+        "topicCreated": "Created memory/{{topic}}",
+        "topicSaveFailed": "Could not save topic file",
+        "topicSaved": "Saved memory/{{topic}}",
+        "topicDeleted": "Deleted memory/{{topic}}",
+        "topicDeleteFailed": "Could not delete topic file",
+        "topicsLabel": "Shared topics:",
+        "newTopic": "New topic",
+        "newTopicPlaceholder": "e.g. architecture",
+        "saveTopic": "Save topic",
+        "confirmDeleteTopic": "Confirm delete",
+        "deleteTopicAria": "Delete topic",
+        "closeTopicAria": "Close topic editor",
+        "loadingTopic": "Loading topic…",
+        "topicAlreadyExists": "memory/{{topic}} already exists — opened it."
       }
     },
     "org": {
@@ -230,6 +247,9 @@
     "finops": {
       "failoverNotice": "Quota limit hit on {{from}}; auto-switched to {{to}} ({{tier}}). Re-send your message to continue.",
       "failoverRetryingNotice": "Quota limit hit on {{from}}; auto-switched to {{to}} ({{tier}}) and automatically retrying your message."
+    },
+    "about": {
+      "attribution": "Upstream base: Orca v{{baseVersion}} (MIT License) · UCAS-ZTC/Pelago"
     }
   },
   "auto": {
@@ -1269,7 +1289,8 @@
       "close": "Close",
       "save": "Save",
       "retry": "Retry",
-      "delete": "Delete"
+      "delete": "Delete",
+      "create": "Create"
     },
     "finops": {
       "basis": {
@@ -1481,7 +1502,18 @@
       "memoryGrounded": "Source verified",
       "memoryUnverified": "Manual",
       "allPages": "All pages",
-      "selectPage": "Filter by page"
+      "selectPage": "Filter by page",
+      "allSlides": "All slides",
+      "allSheets": "All sheets",
+      "selectSheet": "Filter by worksheet",
+      "officeReadOnly": "Read-only preview",
+      "loadingOfficePreview": "Extracting Office document preview…",
+      "officePreviewUnavailable": "Could not render an in-app preview for this Office document.",
+      "emptySpreadsheet": "No tabular data found in this document.",
+      "sheetTabs": "Worksheets",
+      "officePreviewTruncated": "Preview capped for responsiveness. Open in your default app to view the complete workbook.",
+      "emptySlide": "No text content on this slide.",
+      "emptyOfficeDoc": "No text content extracted from this document."
     },
     "ide": {
       "activityBarAria": "Engineering IDE navigation",
@@ -1971,7 +2003,10 @@
       "importedWithProvidersToast": "Imported snapshot ({{depts}} departments, {{rules}} rules, {{facts}} shared facts, {{providers}} providers).",
       "importedWithLegacyProvidersToast": "Imported snapshot ({{depts}} departments, {{rules}} rules, {{facts}} shared facts; {{providers}} providers skipped on older host).",
       "diffPipelines": "SOP Pipelines",
-      "includeShellRulesAndPipelines": "Include {{count}} shell command rule(s) / shell-gate SOP pipeline(s) (skipped by default for safety)"
+      "includeShellRulesAndPipelines": "Include {{count}} shell command rule(s) / shell-gate SOP pipeline(s) (skipped by default for safety)",
+      "diffTopics": "Topics: +{{add}} / ~{{update}}",
+      "diffEmployees": "Employees: +{{add}} / ~{{update}}",
+      "botsChiefOrSoulWarn": "{{count}} imported employee(s) assign a Chief role or custom SOUL instructions — verify this snapshot is from a trusted source."
     },
     "direct": {
       "agentName": "Pelago Direct",
@@ -2313,12 +2348,15 @@
         "delegationsTitle": "Delegation completion summaries",
         "delegationsDesc": "Zero-token summary cards when delegated work finishes",
         "briefingTitle": "Daily morning briefing & routine digests",
-        "briefingDesc": "Push 0-token morning operating briefing (09:00 local) & completed scheduled summaries to your DM"
+        "briefingDesc": "Push 0-token morning operating briefing at your local time & completed scheduled summaries to your DM",
+        "briefingTimeLabel": "Daily send time",
+        "sendBriefingNow": "Send briefing now"
       },
       "toast": {
         "saved": "IM channel settings saved",
         "unpaired": "Owner DM unpaired",
-        "testSent": "Test message delivered to your DM"
+        "testSent": "Test message delivered to your DM",
+        "briefingSent": "Operating briefing delivered to your DM"
       },
       "hostOffline": "This host is currently offline. Reconnect the host to manage IM channel settings."
     },
@@ -2594,7 +2632,7 @@
       "bpNoA2aPeers": "No enabled A2A peers registered on this host yet. You can create the blueprint now and bind a peer after configuring Cross-Team A2A.",
       "pickFileFailed": "Could not resolve local file path.",
       "runInputsTitle": "Run \"{{name}}\" with Inputs",
-      "runInputsDesc": "Provide runtime values for {{input.*}} template variables (including local PDF, DOCX, XLSX, CSV/TSV, or source files for 0-token grounding).",
+      "runInputsDesc": "Provide runtime values for {{input.*}} template variables (including local PDF, DOCX, XLSX, PPTX, CSV/TSV, or source files for 0-token grounding).",
       "inputKindFile": "File path",
       "inputKindText": "Multiline",
       "inputKindValue": "Value",
@@ -2632,7 +2670,21 @@
       "catchUpOff": "Off (skip missed)",
       "catchUp1h": "1h",
       "catchUp3h": "3h",
-      "catchUp12h": "12h"
+      "catchUp12h": "12h",
+      "sinkAddFile": "File",
+      "sinkFileOverwrite": "Overwrite",
+      "sinkFileAppend": "Append",
+      "sinkFileContent": "File content template ({{prev.summary}})",
+      "collapseOutput": "Collapse",
+      "expandOutput": "Expand output",
+      "outputCopied": "Output copied.",
+      "copyFailed": "Could not copy output.",
+      "copyOutput": "Copy",
+      "resumedFromCheckpoint": "Resumed run from last completed step.",
+      "resumeFromFailedStep": "Resume from failed step",
+      "retryFailedStep": "Retry failed step",
+      "exportMarkdown": "Export .md",
+      "exportJson": "Export .json"
     },
     "a2a": {
       "loadFailed": "Failed to load Cross-Team A2A settings.",

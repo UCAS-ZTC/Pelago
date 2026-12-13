@@ -27,6 +27,8 @@ import {
 import { CustomEditorExternalChangeBanner } from '../external-changes/CustomEditorExternalChangeBanner'
 import { PluginFileTypeSuggestion } from '../plugin-editors/PluginFileTypeSuggestion'
 import { BinaryFileDefaultAppButton } from '../document-media/BinaryFileDefaultAppButton'
+import { PelagoEditorOfficeViewer } from '../../pelago-evidence/PelagoEditorOfficeViewer'
+import { isOfficeBinaryPath } from '../../pelago-evidence/pelago-office-preview-model'
 import type { useMarkdownDocuments } from '../markdown/documents/useMarkdownDocuments'
 import { EditorMarkdownFileSurface } from './EditorMarkdownFileSurface'
 import type { MarkdownRenderState } from '../markdown/render-mode/markdown-render-mode'
@@ -162,6 +164,13 @@ export function EditorEditFileSurface({
       />
     )
   }
+  const matchedReveal = matchesPendingEditorReveal(
+    pendingEditorReveal,
+    activeFile,
+    viewStateScopeId
+  )
+    ? pendingEditorReveal
+    : null
   if (fileContent.isBinary) {
     if (fileContent.mediaUrl && !fileContent.isImage) {
       return (
@@ -197,14 +206,21 @@ export function EditorEditFileSurface({
               scrollCacheKey={pdfViewStateKey}
               focusPane={{ file: activeFile, viewStateId: viewStateScopeId }}
               editFileId={isEditorWritableView(activeFile) ? activeFile.id : null}
-              revealPageNumber={
-                matchesPendingEditorReveal(pendingEditorReveal, activeFile, viewStateScopeId)
-                  ? pendingEditorReveal?.pageNumber
-                  : undefined
-              }
+              revealPageNumber={matchedReveal?.pageNumber}
             />
           </div>
         </div>
+      )
+    }
+    if (isOfficeBinaryPath(activeFile.filePath)) {
+      return (
+        <PelagoEditorOfficeViewer
+          key={activeFile.id}
+          file={activeFile}
+          byteSource={fileContent.byteSource}
+          reveal={matchedReveal}
+          reloadContent={reloadContent}
+        />
       )
     }
     return (
@@ -292,21 +308,9 @@ export function EditorEditFileSurface({
         worktreeId={activeFile.worktreeId}
         markdownAnnotationsEnabled={markdownAnnotationsEnabled && isMarkdown}
         conflictDecorationsEnabled={activeFile.conflict?.conflictStatus === 'unresolved'}
-        revealLine={
-          matchesPendingEditorReveal(pendingEditorReveal, activeFile, viewStateScopeId)
-            ? pendingEditorReveal.line
-            : undefined
-        }
-        revealColumn={
-          matchesPendingEditorReveal(pendingEditorReveal, activeFile, viewStateScopeId)
-            ? pendingEditorReveal.column
-            : undefined
-        }
-        revealMatchLength={
-          matchesPendingEditorReveal(pendingEditorReveal, activeFile, viewStateScopeId)
-            ? pendingEditorReveal.matchLength
-            : undefined
-        }
+        revealLine={matchedReveal?.line}
+        revealColumn={matchedReveal?.column}
+        revealMatchLength={matchedReveal?.matchLength}
         markdownDocuments={isMarkdown ? markdownDocuments.markdownDocuments : undefined}
       />
     </RecoverableRenderErrorBoundary>
@@ -388,13 +392,13 @@ export function EditorEditFileSurface({
     <div className="flex flex-1 min-h-0 flex-col">
       {externalChangeBanner}
       {customEditor ? null : (
-        <PluginEditorSourceFallbackNotice fileId={activeFile.id} filePath={activeFile.filePath} />
-      )}
-      {customEditor ? null : (
-        <PluginFileTypeSuggestion
-          filePath={activeFile.filePath}
-          purpose={monacoLanguage === 'plaintext' ? 'open' : 'editor'}
-        />
+        <>
+          <PluginEditorSourceFallbackNotice fileId={activeFile.id} filePath={activeFile.filePath} />
+          <PluginFileTypeSuggestion
+            filePath={activeFile.filePath}
+            purpose={monacoLanguage === 'plaintext' ? 'open' : 'editor'}
+          />
+        </>
       )}
       {activeFile.conflict && (
         <ConflictBanner
