@@ -7,6 +7,10 @@ import type {
 } from '../../../../../preload/api/diagnostics/telemetry-api'
 import { Label } from '../../ui/label'
 import {
+  getLocalDiagnosticBundleDescription,
+  LocalDiagnosticBundleControls
+} from './LocalDiagnosticBundleControls'
+import {
   getDiagnosticBundleDescription,
   PrivacyDiagnosticBundleControls
 } from './PrivacyDiagnosticBundleControls'
@@ -15,9 +19,13 @@ import { useTranslate } from '@/i18n/use-translate'
 import { diagnosticsErrorText } from './diagnostics-bundle-error-copy'
 import { PRIVACY_SETTING_ANCHORS } from './privacy-search'
 
+type DiagnosticsStatusWithUpload = DiagnosticsStatusPayload & {
+  readonly uploadConfigured?: boolean
+}
+
 export function PrivacyDiagnosticsSection(): React.JSX.Element {
   const t = useTranslate()
-  const [status, setStatus] = useState<DiagnosticsStatusPayload | null>(null)
+  const [status, setStatus] = useState<DiagnosticsStatusWithUpload | null>(null)
   const [bundle, setBundle] = useState<DiagnosticsBundlePayload | null>(null)
   const [previewOpened, setPreviewOpened] = useState(false)
   const [ticketId, setTicketId] = useState<string | null>(null)
@@ -37,7 +45,7 @@ export function PrivacyDiagnosticsSection(): React.JSX.Element {
         setStatus(next)
       }
     } catch {
-      /* Show N/A while IPC is unavailable. */
+      /* Show disabled action while IPC is unavailable. */
     }
   }, [])
 
@@ -63,7 +71,6 @@ export function PrivacyDiagnosticsSection(): React.JSX.Element {
         await window.api.diagnostics.discardBundlePreview(nextBundle.bundleSubmissionId)
         return
       }
-      // Update retained preview IDs at mutation sites; unmount cleanup can precede passive ref mirrors.
       activeBundleSubmissionIdRef.current = nextBundle.bundleSubmissionId
       setBundle(nextBundle)
       setPreviewOpened(false)
@@ -130,10 +137,7 @@ export function PrivacyDiagnosticsSection(): React.JSX.Element {
     setUploading(true)
     try {
       const upload = await window.api.diagnostics.uploadBundle(bundle.bundleSubmissionId)
-      if (!mountedRef.current) {
-        return
-      }
-      if ('canceled' in upload) {
+      if (!mountedRef.current || 'canceled' in upload) {
         return
       }
       activeBundleSubmissionIdRef.current = null
@@ -265,6 +269,8 @@ export function PrivacyDiagnosticsSection(): React.JSX.Element {
     }
   }, [ticketId])
 
+  const uploadConfigured = status?.uploadConfigured === true
+
   return (
     <>
       {status?.disabledReason ? (
@@ -272,31 +278,52 @@ export function PrivacyDiagnosticsSection(): React.JSX.Element {
       ) : null}
       <PrivacyDiagnosticsRow
         icon={<FileText className="size-4" />}
-        title={t(
-          'auto.components.settings.PrivacyDiagnosticsSection.af2fc82cde',
-          'Send app diagnostics to support'
-        )}
-        description={getDiagnosticBundleDescription({ bundle, previewOpened, ticketId }, t)}
+        title={
+          uploadConfigured
+            ? t(
+                'auto.components.settings.PrivacyDiagnosticsSection.af2fc82cde',
+                'Send app diagnostics to support'
+              )
+            : t('pelago.privacy.diagnosticsTitle', 'Local diagnostic bundle')
+        }
+        description={
+          uploadConfigured
+            ? getDiagnosticBundleDescription({ bundle, previewOpened, ticketId }, t)
+            : getLocalDiagnosticBundleDescription({ bundle, previewOpened }, t)
+        }
       >
-        <PrivacyDiagnosticBundleControls
-          status={status}
-          bundle={bundle}
-          previewOpened={previewOpened}
-          ticketId={ticketId}
-          collecting={collecting}
-          openingPreview={openingPreview}
-          uploading={uploading}
-          discarding={discarding}
-          copyingTicket={copyingTicket}
-          deletingTicket={deletingTicket}
-          onCollect={handleCollectBundle}
-          onOpenPreview={handleOpenPreview}
-          onUpload={handleUploadBundle}
-          onDiscard={handleDiscardBundle}
-          onCopyTicket={handleCopyTicket}
-          onDeleteUploadedBundle={handleDeleteUploadedBundle}
-          onDismissTicket={() => setTicketId(null)}
-        />
+        {uploadConfigured ? (
+          <PrivacyDiagnosticBundleControls
+            status={status}
+            bundle={bundle}
+            previewOpened={previewOpened}
+            ticketId={ticketId}
+            collecting={collecting}
+            openingPreview={openingPreview}
+            uploading={uploading}
+            discarding={discarding}
+            copyingTicket={copyingTicket}
+            deletingTicket={deletingTicket}
+            onCollect={handleCollectBundle}
+            onOpenPreview={handleOpenPreview}
+            onUpload={handleUploadBundle}
+            onDiscard={handleDiscardBundle}
+            onCopyTicket={handleCopyTicket}
+            onDeleteUploadedBundle={handleDeleteUploadedBundle}
+            onDismissTicket={() => setTicketId(null)}
+          />
+        ) : (
+          <LocalDiagnosticBundleControls
+            status={status}
+            bundle={bundle}
+            collecting={collecting}
+            openingPreview={openingPreview}
+            discarding={discarding}
+            onCollect={handleCollectBundle}
+            onOpenPreview={handleOpenPreview}
+            onDiscard={handleDiscardBundle}
+          />
+        )}
       </PrivacyDiagnosticsRow>
     </>
   )
@@ -361,7 +388,7 @@ function PrivacyDiagnosticsRow({
       <div className="flex min-w-0 flex-1 items-start gap-2.5">
         <div className="mt-0.5 text-muted-foreground">{icon}</div>
         <div className="min-w-0 space-y-0.5">
-          <Label className="text-sm">{title}</Label>
+          <Label>{title}</Label>
           <p className="text-xs text-muted-foreground">{description}</p>
         </div>
       </div>

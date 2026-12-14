@@ -453,6 +453,7 @@
       },
       "onboarding": {
         "AgentStep": {
+          "agentNotOnPath": "<agent>{{agent}}</agent> isn't on your PATH yet. Orca will set it as your default and you can install it any time.",
           "showMoreAgents": "Show {{value0}} more agents →",
           "showMoreAgents_one": "Show {{count}} more agent →",
           "showMoreAgents_other": "Show {{count}} more agents →"
@@ -744,6 +745,9 @@
         }
       },
       "settings": {
+        "AppearancePane": {
+          "8063dd3b6b": "Titlebar app name"
+        },
         "ComputerUsePane": {
           "07bbe4c4cb": "Screenshots",
           "0c9a33f468": "Capture app windows so agents can inspect visual state.",
@@ -756,6 +760,11 @@
         "McpConfigSection": {
           "detectedServers_one": "{{detected}} detected · {{count}} server",
           "detectedServers_other": "{{detected}} detected · {{count}} servers"
+        },
+        "MobileSettingsPane": {
+          "49089c92b3": "Show Orca Mobile button",
+          "682293cadf": "Show the Orca Mobile button at the top of the left sidebar.",
+          "d4f2b65f30": "Show the Orca Mobile shortcut in the sidebar."
         },
         "OrchestrationPane": {
           "coordinatorApprovalsKeywordApprove": "approve",
@@ -806,6 +815,13 @@
           "noInstalledResults": "No installed plugins match this search.",
           "noInstalledResultsTitle": "No matching plugins",
           "systemLabel": "Plugin system"
+        },
+        "PrivacyPane": {
+          "36e0e2e63b": "environment variable. Unset it and restart to re-enable.",
+          "79a0f3c16c": "Telemetry is disabled by the",
+          "8bfdd23a88": "Help us figure out what to build next. Orca sends anonymous counts of which features you use and where things break.",
+          "e3970bbbf5": "Telemetry is disabled because a CI environment variable is set. Unset it and restart.",
+          "fe904ac984": "Share anonymous usage data"
         },
         "ProjectWindowsRuntimeSetting": {
           "activeTaskPlural": "{{count}} active tasks",
@@ -914,6 +930,22 @@
             "ff8de8a2ad": "display"
           }
         },
+        "appearance": {
+          "search": {
+            "18b4c4c30b": "Show Orca in the titlebar.",
+            "51f957ce39": "name",
+            "a895d0f938": "brand",
+            "fb2353b8dd": "Titlebar app name"
+          }
+        },
+        "artifacts": {
+          "09f41ce46c": "Show artifacts button",
+          "showButtonDescription": "Show the Artifacts shortcut in the sidebar."
+        },
+        "automations": {
+          "d92f253d2d": "Show automations button",
+          "showButtonDescription": "Show the Automations shortcut in the sidebar."
+        },
         "claudeSubagentNavigation": {
           "search": {
             "mod": "mod",
@@ -927,6 +959,20 @@
           "permissionsRequired_one": "{{value0}} permission required before agents can operate app windows.",
           "permissionsRequired_other": "{{value0}} permissions required before agents can operate app windows."
         },
+        "mobile": {
+          "settings": {
+            "search": {
+              "5bff6a2ef0": "sidebar",
+              "5e5b8878bf": "phone",
+              "648eeada79": "hide",
+              "682293cadf": "Show the Orca Mobile button at the top of the left sidebar.",
+              "6cf5f54ce1": "button",
+              "74618577c7": "mobile",
+              "ac79fe4a04": "show",
+              "b305668a18": "Show Orca Mobile button"
+            }
+          }
+        },
         "orcaAccount": {
           "account": "Orca account",
           "artifactsDescription": "Publish HTML and Markdown files, then manage every shared link from Orca.",
@@ -937,6 +983,28 @@
           "signIn": "Sign in to Orca",
           "signedOut": "Sign in to extend Orca with cloud features, including Artifacts and Orca Relay.",
           "unavailable": "Orca sign-in is unavailable in this build."
+        },
+        "privacy": {
+          "search": {
+            "058550f6bc": "do_not_track",
+            "1686c07fee": "support",
+            "27a27b2f63": "opt out",
+            "2b5a5c312f": "posthog",
+            "4d4bb76bf4": "opt in",
+            "5854a5c752": "ci",
+            "664f1a8984": "continuous integration",
+            "6776226be7": "Share anonymous usage data",
+            "69637f4dc4": "orca_telemetry_disabled",
+            "83a6cd79b3": "do not track",
+            "8b08f32366": "App diagnostics and support sharing controls.",
+            "94e04427f6": "env",
+            "aa3b794c17": "Anonymous product usage data, diagnostics, and telemetry controls.",
+            "b707cc3981": "Help improve Orca by sending anonymous feature-usage events.",
+            "d8191ae5ca": "environment variable",
+            "e058a3c98d": "Telemetry environment variables",
+            "ead1deded2": "share",
+            "f7a2d9f137": "Environment variables that disable telemetry transmission."
+          }
         },
         "repository": {
           "search": {
@@ -952,6 +1020,10 @@
           "sharedLinks_other": "Shared · {{count}} links",
           "updatesCount_one": "{{count}} update",
           "updatesCount_other": "{{count}} updates"
+        },
+        "shareSkills": {
+          "showButton": "Show Skills button",
+          "showButtonDescription": "Show the Skills shortcut in the sidebar."
         },
         "sshHostServer": {
           "automationsLeftDisabled_one": "This host’s Orca server took over {{count}} automation but couldn’t turn it back on. Turn it on in Automations.",
@@ -1435,6 +1507,7 @@
         "17005c73d4": "Open the onboarding checklist for setup and milestone steps.",
         "5f32ac08f3": "Finish the onboarding checklist for core Orca workflows.",
         "724c440e72": "getting started",
+        "8ac3de82f5": "Local speech-to-text dictation with on-device models.",
         "ded9e9032f": "Onboarding checklist",
         "ea0b1bc7b8": "setup guide"
       }
@@ -2043,6 +2116,9 @@
       "youAndOthers_other": "You and {{count}} others"
     },
     "share": {
+      "receive": {
+        "linkPlaceholder": "https://app.orca.dev/bots/share/…"
+      },
       "review": {
         "files_one": "{{count}} file",
         "files_other": "{{count}} files"
@@ -3982,7 +4058,10 @@
     "quitAndStopAllSessionsTooltip": "Also stops every terminal session, including running agents. Plain Quit keeps them running so Orca reattaches on next launch.",
     "quitApp": "Quit {{appName}}",
     "services": "Services",
+    "showAutomationsButton": "Show Automations Button",
     "showMobileButton": "Show Orca Mobile Button",
+    "showTasksButton": "Show Tasks Button",
+    "showTitlebarAppName": "Show Titlebar App Name",
     "toggleFullScreen": "Toggle Full Screen",
     "unhide": "Show All",
     "zoom": "Zoom"

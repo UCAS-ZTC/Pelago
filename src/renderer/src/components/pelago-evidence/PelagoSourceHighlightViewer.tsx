@@ -19,6 +19,7 @@ import {
   type ExecutionHostId
 } from '../../../../shared/execution-host/execution-host'
 import type {
+  PelagoArtifactProducerKind,
   PelagoArtifactSource,
   PelagoGroundingSpan
 } from '../../../../shared/ztc-bots/pelago-verified-artifact-contract'
@@ -37,6 +38,7 @@ export function PelagoSourceHighlightViewer({
   activeSpanId,
   worktreeId,
   hostId,
+  producerKind,
   freshness,
   onSelectSpan,
   onJumpedToEditor
@@ -46,6 +48,7 @@ export function PelagoSourceHighlightViewer({
   activeSpanId: string | null
   worktreeId?: string | null
   hostId?: ExecutionHostId
+  producerKind?: PelagoArtifactProducerKind
   freshness?: PelagoArtifactFreshnessItem
   onSelectSpan: (spanId: string) => void
   onJumpedToEditor?: () => void
@@ -122,6 +125,7 @@ export function PelagoSourceHighlightViewer({
       span: activeSpan,
       worktreeId,
       hostId,
+      producerKind,
       switchToEngineering: tier !== 'pro'
     })
     if (opened) {

@@ -146,6 +146,7 @@ it('attributes and caches Antigravity usage without prompting macOS Keychain, an
 
   const accountService = new AntigravityAccountService(store, backend, () => Date.now())
   const rateLimits = new RateLimitService()
+  rateLimits.setProviderUsagePolicyResolver(() => 'enabled')
   rateLimits.setAntigravityAccountUsageRecorder(recorderFor(accountService))
 
   try {
@@ -276,6 +277,7 @@ it('drops an Antigravity reading when the native login switches to another accou
 
   const accountService = new AntigravityAccountService(store, backend, () => Date.now())
   const rateLimits = new RateLimitService()
+  rateLimits.setProviderUsagePolicyResolver(() => 'enabled')
   rateLimits.setAntigravityAccountUsageRecorder(recorderFor(accountService))
 
   try {
@@ -312,6 +314,7 @@ it('clears live bars synchronously before cache I/O and never seeds an unattribu
     return []
   })
   const rateLimits = new RateLimitService()
+  rateLimits.setProviderUsagePolicyResolver(() => 'enabled')
   rateLimits.setAntigravityAccountUsageRecorder({
     readSnapshot: async () => ({ accounts: [], login: null }),
     finish: async () => ({ switched: false, account: null, accounts: [] }),

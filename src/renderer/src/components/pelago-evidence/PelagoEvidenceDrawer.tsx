@@ -193,6 +193,7 @@ export function PelagoEvidenceSection({
           activeSpanId={activeSpan?.spanId ?? null}
           worktreeId={artifact.worktreeId}
           hostId={resolvedHostId}
+          producerKind={artifact.producerKind}
           freshness={sourceFreshness}
           onSelectSpan={(id) => setSelectedSpanId(id)}
           onJumpedToEditor={onJumpedToEditor}

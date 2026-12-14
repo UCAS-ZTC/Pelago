@@ -1,5 +1,8 @@
 // Persisted Pelago shell preferences (unified Company Desk), 3-mode model quota status bar, and What's New state.
 import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useAppStore } from '@/store/index'
+import { hasAnyEnabledExternalAgents } from '../../../shared/agent-launch/catalog/pelago-external-agent-policy'
+import type { TuiAgent } from '../../../shared/agent-launch/catalog/tui-agent'
 import { getLatestPelagoReleaseNote } from '../../../shared/ztc-bots/pelago-release-notes'
 
 export type PelagoShellVariant = 'company-desk'
@@ -108,36 +111,71 @@ export function getPelagoStatusBarMode(): PelagoStatusBarMode {
   return cachedStatusBarMode
 }
 
-export function setPelagoStatusBarMode(next: PelagoStatusBarMode): void {
-  if (getPelagoStatusBarMode() === next) {
+function syncStatusBarVisibilityForMode(mode: PelagoStatusBarMode): void {
+  if (typeof window === 'undefined' || typeof window.api?.ui?.set !== 'function') {
     return
   }
-  cachedStatusBarMode = next
-  writeStorage(STATUS_BAR_MODE_KEY, next)
-  notify()
+  const state = useAppStore.getState?.()
+  if (!state || typeof state.setStatusBarVisible !== 'function') {
+    return
+  }
+  if (mode === 'hidden') {
+    if (state.statusBarVisible) {
+      state.setStatusBarVisible(false)
+    }
+    return
+  }
+  if (!state.statusBarVisible) {
+    state.setStatusBarVisible(true)
+  }
+}
+
+export function setPelagoStatusBarMode(next: PelagoStatusBarMode): void {
+  const changed = getPelagoStatusBarMode() !== next
+  if (changed) {
+    cachedStatusBarMode = next
+    writeStorage(STATUS_BAR_MODE_KEY, next)
+    notify()
+  }
+  syncStatusBarVisibilityForMode(next)
 }
 
 export function usePelagoStatusBarMode(): PelagoStatusBarMode {
   return useSyncExternalStore(subscribe, getPelagoStatusBarMode, () => 'always')
 }
 
-/** Keeps store.statusBarVisible true when hidden so main-process quota polling stays live for the sidebar Quotas pill. */
+/**
+ * Determines whether the bottom Pelago status bar renders in the current view.
+ * Hiding the bar (or having zero enabled external agents) never forces background external quota scrapers active.
+ */
 export function shouldRenderPelagoStatusBar(args: {
   storeVisible: boolean
   mode: PelagoStatusBarMode
   activeView: string
   isBotWorkspaceActive: boolean
 }): boolean {
-  if (!args.storeVisible) {
+  if (!args.storeVisible || args.mode === 'hidden') {
     return false
   }
   if (args.mode === 'always') {
     return true
   }
-  if (args.mode === 'hidden') {
+  return args.activeView === 'terminal' && !args.isBotWorkspaceActive
+}
+
+/**
+ * Whether background external quota polling should stay active for the Pelago quota bar.
+ * Returns false whenever no external agents are enabled under Plan A or the user hides the quota bar.
+ */
+export function shouldKeepPelagoQuotaPollingActive(args: {
+  storeVisible: boolean
+  mode: PelagoStatusBarMode
+  enabledExternalAgents?: readonly TuiAgent[] | null
+}): boolean {
+  if (!args.storeVisible || args.mode === 'hidden') {
     return false
   }
-  return args.activeView === 'terminal' && !args.isBotWorkspaceActive
+  return hasAnyEnabledExternalAgents(args.enabledExternalAgents)
 }
 
 export function getPelagoWhatsNewSeenVersion(): string | null {

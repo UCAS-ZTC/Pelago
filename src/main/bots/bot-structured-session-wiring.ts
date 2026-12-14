@@ -49,6 +49,7 @@ import type { Repo } from '../../shared/repository/repo-types'
 import type { PelagoDepartmentRecord } from '../../shared/ztc-bots/pelago-department-schema'
 import type { PelagoVerifiedArtifact } from '../../shared/ztc-bots/pelago-verified-artifact-contract'
 import type { AgentSessionRecord } from '../../shared/agent-session/lifecycle/agent-session-record'
+import { mintPelagoDirectBotIdentityTools } from '../pelago-direct/pelago-direct-bot-token'
 
 /** The agents that reload a watched skills folder mid-chat (checked on Claude 2.1.319, Codex 0.163). */
 const LIVE_SKILLS_PROVIDERS = new Set(['claude', 'codex'])
@@ -115,10 +116,8 @@ export function botStructuredSessionWiring(deps: {
   const lookup = createBotLookupIndex(() => deps.store().getBots?.() ?? [])
   const botById = (botId: string): Bot | undefined => lookup.byId(botId)
   /** Only a new bot's Chat runs first run; its automations and threads run in the same home without. */
-  const inFirstRun = (botId: string, sessionId: string): boolean => {
-    const bot = botById(botId)
-    return bot?.firstRun === true && bot.chatSessionId === sessionId
-  }
+  const inFirstRun = (botId: string, sessionId: string): boolean =>
+    botById(botId)?.firstRun === true && botById(botId)?.chatSessionId === sessionId
   /** The projects each session's launch scanned, so a later link is told apart from them. */
   const launchScans = new Map<string, readonly string[] | null>()
   /** The tools each chat's running agent launched with; a chat with none here never refreshes.
@@ -241,6 +240,9 @@ export function botStructuredSessionWiring(deps: {
     // Every session: a bot's own tools in its home, and the host's MCP servers where they're on.
     resolveSessionToolServers: async (record, launchDirectory, relays, spawnToken) => {
       const bot = botOfRecord(record)
+      if (record.provider === 'pelago-direct') {
+        return mintPelagoDirectBotIdentityTools(bot, launchDirectory)
+      }
       void (bot
         ? sessionBotIds.set(record.sessionId, bot.id)
         : sessionBotIds.delete(record.sessionId))
@@ -299,7 +301,6 @@ export function botStructuredSessionWiring(deps: {
           : liveSkills.delete(record.sessionId))
         return linked
       } catch (error) {
-        // The chat starts without the folder; its turns list the skills instead.
         console.warn('[bots] linked project skills could not be prepared', bot.id, error)
         launchScans.delete(record.sessionId)
         liveSkills.delete(record.sessionId)
@@ -320,7 +321,6 @@ export function botStructuredSessionWiring(deps: {
       },
       turnReplied: deps.turnReplied
     },
-    // A look reads through its allow-list; a tidy-up only replies, its new memory in its reply.
     readOnlySession: (sessionId) =>
       deps.lookAround.botOfLook(sessionId) !== null
         ? 'look-around'

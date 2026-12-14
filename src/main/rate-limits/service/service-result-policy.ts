@@ -169,6 +169,8 @@ export abstract class RateLimitServiceResultPolicy extends RateLimitServiceFetch
   protected copilotUsageHost(): CopilotUsageHost {
     return {
       isEnabled: () => this.providerUsageGate.isEnabled('copilot', this.usageViewers > 0),
+      isBlockedByPelagoPolicy: () =>
+        this.providerUsageGate.isBlockedByPelagoPolicy('copilot', this.usageViewers > 0),
       providerSignal: () => this.providerUsageGate.signal('copilot'),
       getCurrent: () => this.state.copilot,
       setCurrent: (copilot) => this.updateState({ ...this.state, copilot }),

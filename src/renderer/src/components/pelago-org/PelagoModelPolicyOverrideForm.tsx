@@ -21,6 +21,8 @@ import {
 } from '@/components/ui/select'
 import { useTranslate } from '@/i18n/use-translate'
 import { runWithFinally } from '@/lib/run-with-finally'
+import { useAppStore } from '@/store/index'
+import { filterBotAgentsByPelagoPolicy } from '../../../../shared/agent-launch/catalog/pelago-external-agent-policy'
 import { tuiAgentDisplayName } from '../../../../shared/agent-launch/catalog/tui-agent-display-names'
 import { BOT_AGENTS, type BotAgent } from '../../../../shared/bots/bot-agent-ids'
 import {
@@ -71,6 +73,11 @@ export function PelagoModelPolicyOverrideForm({
     initialPolicy?.allowedAgents !== undefined
   )
   const [allowedAgents, setAllowedAgents] = useState<BotAgent[]>(initialPolicy?.allowedAgents ?? [])
+  const enabledExternalAgents = useAppStore((s) => s.settings?.pelagoEnabledExternalAgents)
+  const visibleBotAgents = filterBotAgentsByPelagoPolicy(BOT_AGENTS, enabledExternalAgents ?? [], [
+    ...(initialPolicy?.allowedAgents ?? []),
+    ...allowedAgents
+  ])
   const [dailySoftUsd, setDailySoftUsd] = useState(
     initialPolicy?.budget?.dailySoftUsd !== undefined
       ? String(initialPolicy.budget.dailySoftUsd)
@@ -346,7 +353,7 @@ export function PelagoModelPolicyOverrideForm({
         </div>
         {restrictAgents ? (
           <div className="scrollbar-sleek grid max-h-28 grid-cols-2 gap-1 overflow-y-auto rounded-md border border-border/70 bg-background p-2">
-            {BOT_AGENTS.map((agent) => {
+            {visibleBotAgents.map((agent) => {
               const cid = `${idPrefix}-ag-${agent}`
               return (
                 <div key={agent} className="flex min-w-0 items-center gap-1.5">

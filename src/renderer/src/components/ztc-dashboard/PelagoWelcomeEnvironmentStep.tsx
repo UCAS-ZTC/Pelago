@@ -70,6 +70,7 @@ export function PelagoWelcomeEnvironmentStep({
   const [addFabricOpen, setAddFabricOpen] = useState(false)
   const activeLanguage =
     !uiLanguage || uiLanguage === UI_LANGUAGE_SYSTEM ? i18n.language : uiLanguage
+  const readyEngineCount = detectedAgents.length + (hasReadyFabric ? 1 : 0)
 
   const focusMeta: Record<
     PelagoPrimaryFocus,
@@ -143,7 +144,7 @@ export function PelagoWelcomeEnvironmentStep({
             ) : (
               <Badge variant="secondary">
                 {t('ztc.onboarding.step1.cliCount', '{{count}} ready', {
-                  count: detectedAgents.length
+                  count: readyEngineCount
                 })}
               </Badge>
             )}
@@ -173,7 +174,7 @@ export function PelagoWelcomeEnvironmentStep({
               'Could not inspect agent CLIs on this host right now. Retry or check your connection in Settings → AI Engine.'
             )}
           </p>
-        ) : !detectingAgents ? (
+        ) : !detectingAgents && !hasReadyFabric ? (
           <div className="space-y-2">
             <p className="text-2xs text-muted-foreground">
               {t(

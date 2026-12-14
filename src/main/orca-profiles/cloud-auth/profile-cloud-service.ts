@@ -7,6 +7,7 @@ import type {
   SignOutCurrentOrcaProfileResult
 } from '../../../shared/orca-profiles/orca-profiles'
 import { ensureActiveOrcaProfile } from '../profile-index-store'
+import { guardCloudAuthCompat, type CloudCompatCheck } from './profile-cloud-compat-guard'
 import { getOrcaCloudAuthConfig, isOrcaCloudDevAuthEnabled } from './profile-cloud-auth-config'
 import {
   invalidateCloudSessionChanges,
@@ -60,9 +61,14 @@ export function getCurrentOrcaProfileAuthStatus(userDataPath: string): OrcaProfi
 export async function connectCurrentOrcaProfile(
   userDataPath: string,
   openBrowser: (url: string) => Promise<void>,
-  mayCommit?: CloudSessionCommitGuards['mayCommit']
+  mayCommit?: CloudSessionCommitGuards['mayCommit'],
+  isCloudCompatEnabled?: CloudCompatCheck
 ): Promise<ConnectCurrentOrcaProfileResult> {
   const active = ensureActiveOrcaProfile(userDataPath)
+  const blocked = await guardCloudAuthCompat(active, userDataPath, isCloudCompatEnabled)
+  if (blocked) {
+    return blocked
+  }
   if (isOrcaCloudDevAuthEnabled()) {
     const list = connectDevOrcaCloudProfile(active, userDataPath)
     return {
@@ -193,9 +199,14 @@ export async function signOutCurrentOrcaProfile(
 
 export async function createCloudLinkedOrcaProfile(
   userDataPath: string,
-  args: CreateCloudLinkedOrcaProfileArgs
+  args: CreateCloudLinkedOrcaProfileArgs,
+  isCloudCompatEnabled?: CloudCompatCheck
 ): Promise<CreateCloudLinkedOrcaProfileResult> {
   const active = ensureActiveOrcaProfile(userDataPath)
+  const blocked = await guardCloudAuthCompat(active, userDataPath, isCloudCompatEnabled)
+  if (blocked) {
+    return blocked
+  }
   if (isOrcaCloudDevAuthEnabled()) {
     const result = createDevCloudLinkedOrcaProfile(active, userDataPath, args)
     if (result.status !== 'created') {
@@ -212,7 +223,6 @@ export async function createCloudLinkedOrcaProfile(
       profile: result.list.profile
     }
   }
-
   const configState = getOrcaCloudAuthConfig()
   if (!configState.configured) {
     return {
@@ -258,51 +268,37 @@ export async function createCloudLinkedOrcaProfile(
 
 export async function selectCurrentOrcaProfileOrg(
   userDataPath: string,
-  orgId: string
+  orgId: string,
+  isCloudCompatEnabled?: CloudCompatCheck
 ): Promise<SelectOrcaProfileOrgResult> {
   const active = ensureActiveOrcaProfile(userDataPath)
+  const blocked = await guardCloudAuthCompat(active, userDataPath, isCloudCompatEnabled)
+  if (blocked) {
+    return blocked
+  }
+  const activeAuth = (): OrcaProfileAuthStatus =>
+    getOrcaProfileAuthStatusFromProfile(active, userDataPath)
+  const selected = (
+    list: Pick<Extract<SelectOrcaProfileOrgResult, { status: 'selected' }>, 'activeProfileId' | 'profiles'>
+  ): SelectOrcaProfileOrgResult => ({
+    status: 'selected',
+    auth: getCurrentOrcaProfileAuthStatus(userDataPath),
+    activeProfileId: list.activeProfileId,
+    profiles: list.profiles
+  })
   if (isOrcaCloudDevAuthEnabled()) {
     const result = selectDevOrcaCloudOrg(active, userDataPath, orgId)
-    if (result.status !== 'updated') {
-      return {
-        status: 'reconnect-required',
-        auth: getOrcaProfileAuthStatusFromProfile(active, userDataPath)
-      }
-    }
-    return {
-      status: 'selected',
-      auth: getCurrentOrcaProfileAuthStatus(userDataPath),
-      activeProfileId: result.list.activeProfileId,
-      profiles: result.list.profiles
-    }
+    return result.status !== 'updated'
+      ? { status: 'reconnect-required', auth: activeAuth() }
+      : selected(result.list)
   }
-
   const configState = getOrcaCloudAuthConfig()
   if (!configState.configured) {
-    return {
-      status: 'unconfigured',
-      auth: getOrcaProfileAuthStatusFromProfile(active, userDataPath)
-    }
+    return { status: 'unconfigured', auth: activeAuth() }
   }
   try {
-    const list = await selectCloudOrg({
-      config: configState.config,
-      active,
-      userDataPath,
-      orgId
-    })
-    if (!list) {
-      return {
-        status: 'reconnect-required',
-        auth: getOrcaProfileAuthStatusFromProfile(active, userDataPath)
-      }
-    }
-    return {
-      status: 'selected',
-      auth: getCurrentOrcaProfileAuthStatus(userDataPath),
-      activeProfileId: list.activeProfileId,
-      profiles: list.profiles
-    }
+    const list = await selectCloudOrg({ config: configState.config, active, userDataPath, orgId })
+    return list ? selected(list) : { status: 'reconnect-required', auth: activeAuth() }
   } catch (error) {
     return {
       status: 'failed',

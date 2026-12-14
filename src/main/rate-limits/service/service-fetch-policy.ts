@@ -84,6 +84,24 @@ export abstract class RateLimitServiceFetchPolicy extends RateLimitServiceLiveUs
     return this.providerUsageGate.isEnabled(provider, this.usageViewers > 0)
   }
 
+  protected isProviderBlockedByPelagoPolicy(provider: GatedUsageProvider): boolean {
+    return this.providerUsageGate.isBlockedByPelagoPolicy(provider, this.usageViewers > 0)
+  }
+
+  protected isProviderAllowedForCycle(
+    provider: GatedUsageProvider,
+    allowHiddenOrDisabled: boolean | undefined,
+    providerSignal?: AbortSignal
+  ): boolean {
+    if (this.isProviderBlockedByPelagoPolicy(provider)) {
+      return false
+    }
+    return (
+      allowHiddenOrDisabled === true ||
+      (!providerSignal?.aborted && this.isProviderUsageEnabled(provider))
+    )
+  }
+
   protected isProviderActiveForPolling(provider: ActiveRateLimitProvider): boolean {
     return this.providerUsageGate.isActiveForPolling(provider, this.usageViewers > 0)
   }

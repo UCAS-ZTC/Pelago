@@ -165,6 +165,9 @@ export function BotPanelHeader({
   filter?: React.ReactNode
 }): React.JSX.Element {
   const t = useTranslate()
+  const cloudCompatEnabled = useAppStore(
+    (state) => state.settings?.pelagoCloudCompatEnabled === true
+  )
   const home = useAppStore((state) =>
     selectFolderWorkspaceOnHost(state, bot.folderWorkspaceId, bot.hostId)
   )
@@ -259,10 +262,12 @@ export function BotPanelHeader({
               {bot.paused ? <Play /> : <Pause />}
               {bot.paused ? t('bots.row.resume', 'Resume bot') : t('bots.row.pause', 'Pause bot')}
             </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => setSharing(true)}>
-              <Share2 />
-              {t('bots.share.shareBot', 'Share bot…')}
-            </DropdownMenuItem>
+            {cloudCompatEnabled ? (
+              <DropdownMenuItem onSelect={() => setSharing(true)}>
+                <Share2 />
+                {t('bots.share.shareBot', 'Share bot…')}
+              </DropdownMenuItem>
+            ) : null}
             {folderPath ? (
               <>
                 <DropdownMenuSeparator />
@@ -275,7 +280,9 @@ export function BotPanelHeader({
           </DropdownMenuContent>
         </DropdownMenu>
       </fieldset>
-      {sharing ? <BotShareFlow bot={bot} onClose={() => setSharing(false)} /> : null}
+      {cloudCompatEnabled && sharing ? (
+        <BotShareFlow bot={bot} onClose={() => setSharing(false)} />
+      ) : null}
     </div>
   )
 }

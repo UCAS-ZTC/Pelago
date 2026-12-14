@@ -64,7 +64,7 @@ export function PelagoBotHarnessSelector({
         <p role="alert" className={cn('text-3xs', DESTRUCTIVE_TEXT_CLASS)}>
           {t(
             'pelago.modelFabric.picker.nativeOnlyNote',
-            'This harness runs native CLI only and cannot route through Model Fabric. Choose Claude, Codex, or Antigravity below.'
+            'This harness runs native CLI only and cannot route through Model Fabric. Choose Pelago Direct, Claude, Codex, or Antigravity below.'
           )}
         </p>
       ) : null}

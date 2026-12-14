@@ -13,6 +13,10 @@ import type {
 } from '../../shared/orca-profiles/orca-profiles'
 import { getProfileUserDataPath } from './profile-storage-paths'
 import {
+  isCloudCompatAllowedForProfile,
+  type CloudCompatCheck
+} from './cloud-auth/profile-cloud-compat-guard'
+import {
   connectCurrentOrcaProfile,
   createCloudLinkedOrcaProfile,
   getCurrentOrcaProfileAuthStatus,
@@ -56,6 +60,8 @@ export type OrcaAccountServicePorts = {
   /** Links other features made under an account; while they exist, only that account may be
    * signed in (D5). */
   accountBoundLinks?: AccountBoundLinks
+  /** Live Pelago Cloud Compatibility Mode getter (avoids disk/SQLite reads & debounce race). */
+  isCloudCompatEnabled?: CloudCompatCheck
 }
 
 export type AccountBoundLinks = {
@@ -74,6 +80,7 @@ export class OrcaAccountService {
   private readonly userDataPath: () => string
   private readonly hooks: OrcaAccountLifecycleHooks
   private readonly accountBoundLinks: AccountBoundLinks | undefined
+  private readonly isCloudCompatEnabled: CloudCompatCheck | undefined
   private readonly signOutListeners = new Set<() => void>()
 
   constructor(ports: OrcaAccountServicePorts) {
@@ -81,6 +88,7 @@ export class OrcaAccountService {
     this.userDataPath = ports.userDataPath ?? getProfileUserDataPath
     this.hooks = ports.hooks ?? {}
     this.accountBoundLinks = ports.accountBoundLinks
+    this.isCloudCompatEnabled = ports.isCloudCompatEnabled
   }
 
   /** Checked against the exchanged identity right before an account is committed. */
@@ -111,11 +119,20 @@ export class OrcaAccountService {
     return { previous, links: links && links.ownerUserIds.length > 0 ? links : null }
   }
 
+  isCloudCompatAllowed(): Promise<boolean> {
+    return isCloudCompatAllowedForProfile(
+      this.getAuthStatus().activeProfileId,
+      this.userDataPath(),
+      this.isCloudCompatEnabled
+    )
+  }
+
   async connect(): Promise<ConnectCurrentOrcaProfileResult> {
     const result = await connectCurrentOrcaProfile(
       this.userDataPath(),
       this.openBrowser,
-      this.mayCommit
+      this.mayCommit,
+      this.isCloudCompatEnabled
     )
     if (result.status === 'connected') {
       this.hooks.onAuthMutation?.()
@@ -133,10 +150,13 @@ export class OrcaAccountService {
       'signal' | 'requireSealedStorage' | 'expectedLinkEpoch'
     > = {}
   ): Promise<ConnectCurrentOrcaProfileResult> {
-    const result = await signInCurrentOrcaProfileWithCode(this.userDataPath(), config, code, {
-      ...guards,
-      mayCommit: this.mayCommit
-    })
+    const result = await signInCurrentOrcaProfileWithCode(
+      this.userDataPath(),
+      config,
+      code,
+      { ...guards, mayCommit: this.mayCommit },
+      this.isCloudCompatEnabled
+    )
     if (result.status === 'connected') {
       this.hooks.onAuthMutation?.()
       this.hooks.onSignedIn?.()
@@ -149,7 +169,11 @@ export class OrcaAccountService {
     args: CreateCloudLinkedOrcaProfileArgs,
     onCreated?: (profileId: string) => void
   ): Promise<CreateCloudLinkedOrcaProfileResult> {
-    const result = await createCloudLinkedOrcaProfile(this.userDataPath(), args)
+    const result = await createCloudLinkedOrcaProfile(
+      this.userDataPath(),
+      args,
+      this.isCloudCompatEnabled
+    )
     if (result.status === 'created') {
       onCreated?.(result.profile.id)
       this.hooks.onAuthMutation?.()
@@ -158,7 +182,13 @@ export class OrcaAccountService {
   }
 
   openConsole(section: OrcaCloudConsoleSection): Promise<OrcaCloudConsoleOpenResult> {
-    return openOrcaCloudConsole(this.userDataPath(), section, this.openBrowser)
+    return openOrcaCloudConsole(
+      this.userDataPath(),
+      section,
+      this.openBrowser,
+      undefined,
+      this.isCloudCompatEnabled
+    )
   }
 
   accountDeletionPreview(): Promise<AccountDeletionPreviewResult> {
@@ -173,7 +203,10 @@ export class OrcaAccountService {
     notifyUnchanged?: boolean
   }): Promise<RefreshCurrentOrcaProfileAuthResult> {
     const previous = options?.notifyUnchanged === false ? this.getAuthStatus() : undefined
-    const result = await refreshCurrentOrcaProfileAuth(this.userDataPath())
+    const result = await refreshCurrentOrcaProfileAuth(
+      this.userDataPath(),
+      this.isCloudCompatEnabled
+    )
     const statusChanged =
       result.status === 'refreshed' ||
       (result.status === 'reconnect-required' && previous?.state !== result.auth.state) ||
@@ -187,7 +220,11 @@ export class OrcaAccountService {
   }
 
   async selectOrg(orgId: string): Promise<SelectOrcaProfileOrgResult> {
-    const result = await selectCurrentOrcaProfileOrg(this.userDataPath(), orgId)
+    const result = await selectCurrentOrcaProfileOrg(
+      this.userDataPath(),
+      orgId,
+      this.isCloudCompatEnabled
+    )
     if (result.status === 'selected') {
       this.hooks.onAuthMutation?.()
     }

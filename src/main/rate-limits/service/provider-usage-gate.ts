@@ -19,6 +19,7 @@ export const GATED_PROVIDER_STATE_SLOTS: readonly (readonly [
   ['claude', 'claude'],
   ['codex', 'codex'],
   ['opencode-go', 'opencodeGo'],
+  ['kimi', 'kimi'],
   ['minimax', 'minimax'],
   ['grok', 'grok'],
   ['antigravity', 'antigravity'],
@@ -40,6 +41,10 @@ export function hasOpenCodeGoConfiguredCredential(config: OpenCodeGoResolvedConf
 
 export function hasZcodeConfiguredCredential(result: ZcodePlanResolvedConfig): boolean {
   return Boolean(result.config.apiKey) || result.error !== null
+}
+
+export function isDisabledUsagePolicy(policy: ProviderUsagePolicy | undefined): boolean {
+  return policy === 'disabled' || policy === 'disabled-by-pelago-policy'
 }
 
 /** Tracks per-provider usage policies, abort signals, and configured-only probe skips. */
@@ -84,20 +89,21 @@ export class ProviderUsageGate {
     }
     return (
       this.providerUsagePolicyResolver?.(provider, { hasPairedViewer, nativeChatPreview }) ??
-      'enabled'
+      'disabled'
     )
   }
 
+  isBlockedByPelagoPolicy(provider: GatedUsageProvider, hasPairedViewer: boolean): boolean {
+    return this.getPolicy(provider, hasPairedViewer) === 'disabled-by-pelago-policy'
+  }
+
   isEnabled(provider: GatedUsageProvider, hasPairedViewer: boolean): boolean {
-    return this.getPolicy(provider, hasPairedViewer) !== 'disabled'
+    return !isDisabledUsagePolicy(this.getPolicy(provider, hasPairedViewer))
   }
 
   isActiveForPolling(provider: ActiveRateLimitProvider, hasPairedViewer: boolean): boolean {
-    if (provider === 'kimi') {
-      return true
-    }
     const policy = this.getPolicy(provider, hasPairedViewer)
-    if (policy === 'disabled') {
+    if (isDisabledUsagePolicy(policy)) {
       return false
     }
     if (
@@ -144,7 +150,7 @@ export class ProviderUsageGate {
     force?: boolean
   ): boolean {
     return (
-      policy === 'disabled' ||
+      isDisabledUsagePolicy(policy) ||
       (!force && policy === 'configured-only' && this.configuredOnlySkipped.has(provider))
     )
   }
@@ -176,6 +182,7 @@ export class ProviderUsageGate {
       claude: this.signal('claude'),
       codex: this.signal('codex'),
       'opencode-go': this.signal('opencode-go'),
+      kimi: this.signal('kimi'),
       minimax: this.signal('minimax'),
       grok: this.signal('grok'),
       antigravity: this.signal('antigravity'),
@@ -229,8 +236,8 @@ export class ProviderUsageGate {
       const policy = this.getPolicy(provider, hasPairedViewer)
       const previousPolicy = this.recordPolicyTransition(provider, policy)
       const disabledSnapshot = providerDisabledUsageSnapshot(provider)
-      if (policy === 'disabled') {
-        if (previousPolicy !== 'disabled') {
+      if (isDisabledUsagePolicy(policy)) {
+        if (!isDisabledUsagePolicy(previousPolicy)) {
           this.suspendReading(provider, state[slot])
           this.abort(provider)
           onDisabled(provider)
@@ -241,7 +248,7 @@ export class ProviderUsageGate {
         }
         continue
       }
-      if (provider === 'antigravity' && previousPolicy === 'disabled') {
+      if (provider === 'antigravity' && isDisabledUsagePolicy(previousPolicy)) {
         antigravityReEnabled = true
       }
       if (policy === 'configured-only' && previousPolicy === 'enabled') {

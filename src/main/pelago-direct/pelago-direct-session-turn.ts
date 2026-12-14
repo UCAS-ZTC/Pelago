@@ -23,6 +23,7 @@ import {
 import type { PelagoDirectMcpBridge } from './pelago-direct-mcp-bridge'
 import { sanitizeMcpSingleLineLabel } from './pelago-direct-mcp-schema'
 import { collectActiveModelFabricVaultSecrets } from './pelago-direct-model-catalog'
+import { resolveLiveDirectBotToolsToken, withDirectBotTokenSecret } from './pelago-direct-bot-token'
 import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
 import type { PelagoDirectPromptRegistry } from './pelago-direct-prompt-registry'
 import {
@@ -69,6 +70,8 @@ export type RunPelagoDirectSessionTurnParams = {
   interactionMode: PelagoDirectInteractionMode
   skipIds: ReadonlySet<string>
   bot: Bot | null
+  initialBotId?: string | null
+  botToolsToken?: string
   readBot?: () => Bot | null
   readActsForOwner?: () => boolean
   worktreeId?: string | null
@@ -91,10 +94,24 @@ export async function executePelagoDirectSessionTurn(
   let vaultSecrets: readonly string[] = []
   let mcpPrepared = false
   try {
-    vaultSecrets = await collectActiveModelFabricVaultSecrets()
+    const sessionBotToken = args.botToolsToken?.trim() || undefined
+    vaultSecrets = withDirectBotTokenSecret(
+      await collectActiveModelFabricVaultSecrets(),
+      sessionBotToken
+    )
     const liveBot = args.readBot ? args.readBot() : args.bot
     // Fail closed for bot-bound sessions when readActsForOwner is not wired.
     const actsForOwner = args.readActsForOwner ? args.readActsForOwner() : liveBot === null
+    const getBotToolsToken = sessionBotToken
+      ? () =>
+          resolveLiveDirectBotToolsToken({
+            sessionBotToken,
+            initialBotId: args.initialBotId,
+            readBot: args.readBot,
+            fallbackBot: args.bot,
+            readActsForOwner: args.readActsForOwner
+          })
+      : undefined
     const blocks: readonly NativeChatBlock[] = args.userBlocks ?? [
       { type: 'text', text: args.text }
     ]
@@ -226,6 +243,7 @@ export async function executePelagoDirectSessionTurn(
       modelFabricService: getHostModelFabricService(),
       signal: args.controller.signal,
       vaultSecrets,
+      ...(getBotToolsToken ? { getBotToolsToken } : {}),
       ...(allowedTiers ? { allowedTiers } : {}),
       ...(checkBudgetHardLocked ? { checkBudgetHardLocked } : {}),
       ...(args.saveVerifiedArtifact ? { saveVerifiedArtifact: args.saveVerifiedArtifact } : {}),

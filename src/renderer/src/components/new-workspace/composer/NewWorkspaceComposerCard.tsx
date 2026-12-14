@@ -18,10 +18,8 @@ import { withUiConnectTimeout } from '@/ssh/ssh-connect-ui-timeout'
 import { isSshConnectInFlight, trackSshConnect } from '@/ssh/ssh-connect-in-flight'
 import { translate } from '@/i18n/i18n'
 import { useTranslate } from '@/i18n/use-translate'
-import {
-  DEFAULT_DISABLED_TUI_AGENTS,
-  filterEnabledTuiAgents
-} from '../../../../../shared/agent-launch/catalog/tui-agent-selection'
+import { filterVisiblePelagoAgents } from '../../../../../shared/agent-launch/catalog/pelago-external-agent-policy'
+import { DEFAULT_DISABLED_TUI_AGENTS } from '../../../../../shared/agent-launch/catalog/tui-agent-selection'
 import type { RuntimeStatus } from '../../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
 import type { AddRepoDialogEntryRequest } from '@/components/sidebar/project-admission/dialog/add-repo-dialog-types'
 import type { TuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent'
@@ -41,6 +39,8 @@ import { getSshStatusLabel } from './new-workspace-composer-ssh-status'
 import { useNewWorkspaceComposerFileDrop } from './use-new-workspace-composer-file-drop'
 import { useComposerFileDragOver } from './use-composer-file-drag-over'
 import { buildDefaultAgentSettingsUpdate } from '../../../../../shared/agent-launch/choices/default-agent-settings'
+
+const EMPTY_EXTERNAL_AGENTS: readonly TuiAgent[] = []
 
 // Lazy-load the project-location browser outside boot; warming shares this module entry with the click.
 const loadSetProjectLocationDialog = (): Promise<typeof SetProjectLocationDialogModule> =>
@@ -99,6 +99,10 @@ export default function NewWorkspaceComposerCard(
   const disabledTuiAgents = useAppStore(
     (state) => state.settings?.disabledTuiAgents ?? DEFAULT_DISABLED_TUI_AGENTS
   )
+  const rawPelagoEnabledExternalAgents = useAppStore(
+    (state) => state.settings?.pelagoEnabledExternalAgents
+  )
+  const pelagoEnabledExternalAgents = rawPelagoEnabledExternalAgents ?? EMPTY_EXTERNAL_AGENTS
   const updateSettings = useAppStore((state) => state.updateSettings)
   const projects = useAppStore((state) => state.projects)
   const repos = useAppStore((state) => state.repos)
@@ -161,15 +165,17 @@ export default function NewWorkspaceComposerCard(
     setupControlsEnabled && setupConfig !== null && setupConfig.kind !== 'default-tabs'
   const agentCatalog = getAgentCatalog()
   const enabledAgentIds = new Set(
-    filterEnabledTuiAgents(
+    filterVisiblePelagoAgents(
       agentCatalog.map((candidate) => candidate.id),
-      disabledTuiAgents
+      { disabledTuiAgents, pelagoEnabledExternalAgents }
     )
   )
   const visibleQuickAgents = agentCatalog.filter((agent) => {
     return (
       enabledAgentIds.has(agent.id) &&
-      (props.detectedAgentIds === null || props.detectedAgentIds.has(agent.id))
+      (agent.id === 'pelago-direct' ||
+        props.detectedAgentIds === null ||
+        props.detectedAgentIds.has(agent.id))
     )
   })
 

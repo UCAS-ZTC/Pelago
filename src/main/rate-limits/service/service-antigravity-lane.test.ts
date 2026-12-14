@@ -120,6 +120,7 @@ function claudeOk(usedPercent: number): ProviderRateLimits {
 
 it('does not block Claude account OAuth refresh or manual refresh behind a slow Antigravity probe', async () => {
   const service = new RateLimitService()
+  service.setProviderUsagePolicyResolver(() => 'enabled')
   const slowAgy = Promise.withResolvers<ProviderRateLimits>()
   const agyStarted = Promise.withResolvers<void>()
   let claudePercent = 20
@@ -159,6 +160,7 @@ it('does not block Claude account OAuth refresh or manual refresh behind a slow 
 
 it('evicts stale Windows host quota rows on target change and never merges them across provenances', async () => {
   const service = new RateLimitService()
+  service.setProviderUsagePolicyResolver(() => 'enabled')
   service.setAntigravityFetchTarget({ runtime: 'host', wslDistro: null })
 
   try {
@@ -224,7 +226,12 @@ it('triggers Antigravity on its own lane when re-enabled or joined by a paired v
   service.setProviderUsagePolicyResolver((provider, context) =>
     resolveProviderUsagePolicy(
       provider,
-      { disabledTuiAgents: [], claudeManagedAccounts: [], codexManagedAccounts: [] },
+      {
+        disabledTuiAgents: [],
+        pelagoEnabledExternalAgents: ['antigravity', 'kimi', 'claude', 'codex'],
+        claudeManagedAccounts: [],
+        codexManagedAccounts: []
+      },
       policyState,
       context
     )

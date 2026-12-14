@@ -56,12 +56,7 @@ const SshStatusSegment = lazyWithRetry(() =>
 )
 
 function hasUserManagedSshTarget(labels: ReadonlyMap<string, string>): boolean {
-  for (const id of labels.keys()) {
-    if (!isOwnedSshTargetId(id)) {
-      return true
-    }
-  }
-  return false
+  return [...labels.keys()].some((id) => !isOwnedSshTargetId(id))
 }
 
 function openHomeInbox(): void {
@@ -74,12 +69,12 @@ function openHomeInbox(): void {
   })
 }
 
-function openRemoteServers(): void {
+function openSettingsPane(pane: 'servers' | 'models'): void {
   void leaveSettingsThen(
     () => useAppStore.getState().activeView === 'settings',
     () => {
       const s = useAppStore.getState()
-      s.openSettingsTarget({ pane: 'servers', repoId: null })
+      s.openSettingsTarget({ pane, repoId: null })
       if (s.activeView !== 'settings') {
         s.openSettingsPage()
       }
@@ -163,7 +158,7 @@ export function PelagoQuotaDock({
   const localHostButton = (
     <button
       type="button"
-      onClick={openRemoteServers}
+      onClick={() => openSettingsPane('servers')}
       title={t('ztc.statusBar.localHostTip', 'Running locally · Click to connect remote hosts')}
       className="inline-flex h-6 cursor-pointer items-center gap-1 rounded-full border border-border/80 bg-card/80 px-2 text-3xs text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring"
     >
@@ -286,85 +281,97 @@ export function PelagoFloatingQuotaCapsule({
       style={{ left: leftPx, maxWidth: `calc(100vw - ${leftPx + 12}px)` }}
       className="fixed bottom-3 z-20 inline-flex h-8 items-center gap-1 rounded-full border border-border bg-card/90 px-1.5 text-2xs text-card-foreground shadow-lg backdrop-blur-md select-none"
     >
-      <DropdownMenu
-        open={controller.usageMenuOpen}
-        onOpenChange={controller.handleUsageMenuOpenChange}
-        modal={false}
-      >
-        <DropdownMenuTrigger asChild>
-          <button
-            type="button"
-            data-usage-trigger=""
-            aria-label={t('pelago.quotas.pillLabel', 'Model Quotas')}
-            className="inline-flex h-6 min-w-0 cursor-pointer items-center gap-2 rounded-full px-2 text-3xs font-medium text-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <Gauge
-              className={cn(
-                'size-3.5 shrink-0',
-                urgentCount > 0 ? 'text-destructive' : 'text-primary'
-              )}
-              aria-hidden
-            />
-            {preview.length > 0 ? (
-              <span className="flex min-w-0 items-center gap-2 overflow-hidden">
-                {preview.map((p) => {
-                  const headline = getUsageHeadlineSection(p, t, 'all')
-                  const errDesc = getUsageChipDescription(p, t)
-                  return (
-                    <span key={p.provider} className="inline-flex shrink-0 items-center gap-1">
-                      <ProviderIcon provider={p.provider} size={12} />
-                      {headline ? (
-                        <span className="tabular-nums">
-                          {formatBareUsagePercentage(
-                            headline.window.usedPercent,
-                            controller.usagePercentageDisplay,
-                            t
-                          )}
-                        </span>
-                      ) : p.prepaidBalance ? (
-                        <span className="tabular-nums">
-                          {formatPrepaidBalanceSummary(p.prepaidBalance)}
-                        </span>
-                      ) : p.status === 'unavailable' || isUsageStatusNotice(p) ? (
-                        <span className="text-muted-foreground tabular-nums">--</span>
-                      ) : errDesc ? (
-                        <AlertTriangle
-                          className="size-3 text-status-warning-text"
-                          aria-label={errDesc}
-                        />
-                      ) : p.status === 'fetching' ? (
-                        <span className="text-muted-foreground">···</span>
-                      ) : (
-                        <span className="text-muted-foreground tabular-nums">—</span>
-                      )}
-                    </span>
-                  )
-                })}
-                {connected.length > preview.length ? (
-                  <span className="text-muted-foreground tabular-nums">
-                    {`+${connected.length - preview.length}`}
-                  </span>
-                ) : null}
-              </span>
-            ) : (
-              <span>{t('pelago.quotas.pillLabel', 'Model Quotas')}</span>
-            )}
-          </button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent
-          {...STATUS_BAR_CONTEXT_MENU_EXEMPT_PROPS}
-          side="top"
-          align="start"
-          sideOffset={8}
-          collisionPadding={{ top: 8, bottom: 32, left: 8, right: 8 }}
-          variant="picker"
-          className="w-[440px] max-w-[calc(100vw-1rem)]"
-          onPointerDownOutside={controller.usageMenuFocusHandoff.onPointerDownOutside}
-          onCloseAutoFocus={controller.usageMenuFocusHandoff.onCloseAutoFocus}
+      {controller.hasEnabledExternalUsageProviders ? (
+        <DropdownMenu
+          open={controller.usageMenuOpen}
+          onOpenChange={controller.handleUsageMenuOpenChange}
+          modal={false}
         >
-          <PelagoUsageRosterPanelContent controller={controller} />
-        </DropdownMenuContent>
-      </DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button
+              type="button"
+              data-usage-trigger=""
+              aria-label={t('pelago.quotas.pillLabel', 'Model Quotas')}
+              className="inline-flex h-6 min-w-0 cursor-pointer items-center gap-2 rounded-full px-2 text-3xs font-medium text-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <Gauge
+                className={cn(
+                  'size-3.5 shrink-0',
+                  urgentCount > 0 ? 'text-destructive' : 'text-primary'
+                )}
+                aria-hidden
+              />
+              {preview.length > 0 ? (
+                <span className="flex min-w-0 items-center gap-2 overflow-hidden">
+                  {preview.map((p) => {
+                    const headline = getUsageHeadlineSection(p, t, 'all')
+                    const errDesc = getUsageChipDescription(p, t)
+                    return (
+                      <span key={p.provider} className="inline-flex shrink-0 items-center gap-1">
+                        <ProviderIcon provider={p.provider} size={12} />
+                        {headline ? (
+                          <span className="tabular-nums">
+                            {formatBareUsagePercentage(
+                              headline.window.usedPercent,
+                              controller.usagePercentageDisplay,
+                              t
+                            )}
+                          </span>
+                        ) : p.prepaidBalance ? (
+                          <span className="tabular-nums">
+                            {formatPrepaidBalanceSummary(p.prepaidBalance)}
+                          </span>
+                        ) : p.status === 'unavailable' || isUsageStatusNotice(p) ? (
+                          <span className="text-muted-foreground tabular-nums">--</span>
+                        ) : errDesc ? (
+                          <AlertTriangle
+                            className="size-3 text-status-warning-text"
+                            aria-label={errDesc}
+                          />
+                        ) : p.status === 'fetching' ? (
+                          <span className="text-muted-foreground">···</span>
+                        ) : (
+                          <span className="text-muted-foreground tabular-nums">—</span>
+                        )}
+                      </span>
+                    )
+                  })}
+                  {connected.length > preview.length ? (
+                    <span className="text-muted-foreground tabular-nums">
+                      {`+${connected.length - preview.length}`}
+                    </span>
+                  ) : null}
+                </span>
+              ) : (
+                <span>{t('pelago.quotas.pillLabel', 'Model Quotas')}</span>
+              )}
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent
+            {...STATUS_BAR_CONTEXT_MENU_EXEMPT_PROPS}
+            side="top"
+            align="start"
+            sideOffset={8}
+            collisionPadding={{ top: 8, bottom: 32, left: 8, right: 8 }}
+            variant="picker"
+            className="w-[440px] max-w-[calc(100vw-1rem)]"
+            onPointerDownOutside={controller.usageMenuFocusHandoff.onPointerDownOutside}
+            onCloseAutoFocus={controller.usageMenuFocusHandoff.onCloseAutoFocus}
+          >
+            <PelagoUsageRosterPanelContent controller={controller} />
+          </DropdownMenuContent>
+        </DropdownMenu>
+      ) : (
+        <button
+          type="button"
+          data-pelago-model-fabric-pill=""
+          onClick={() => openSettingsPane('models')}
+          className="inline-flex h-6 min-w-0 cursor-pointer items-center gap-1.5 rounded-full px-2 text-3xs font-medium text-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <Gauge className="size-3.5 shrink-0 text-primary" aria-hidden />
+          <span>{t('pelago.quotaBar.modelFabric', 'Model Fabric')}</span>
+        </button>
+      )}
 
       {controller.hasVisibleUsageMeters ? (
         <button

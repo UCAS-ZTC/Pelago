@@ -93,8 +93,25 @@ vi.mock('../../zcode/zcode-plan-api-key-store', () => ({
 
 const START_MS = Date.parse('2026-11-30T12:00:00Z')
 
+const ALL_TEST_EXTERNAL_AGENTS: TuiAgent[] = [
+  'claude',
+  'claude-agent-teams',
+  'codex',
+  'antigravity',
+  'opencode',
+  'opencode2',
+  'kimi',
+  'grok',
+  'cursor',
+  'copilot',
+  'zcode',
+  'muse',
+  'dsh'
+]
+
 type PolicyHarnessState = {
   disabledTuiAgents: TuiAgent[]
+  pelagoEnabledExternalAgents?: TuiAgent[]
   statusBarVisible?: boolean
   statusBarItems?: StatusBarItem[]
   claudeManagedAccounts?: { id: string }[]
@@ -107,6 +124,7 @@ function wirePolicy(service: RateLimitService, state: PolicyHarnessState) {
       provider,
       {
         disabledTuiAgents: state.disabledTuiAgents,
+        pelagoEnabledExternalAgents: state.pelagoEnabledExternalAgents ?? ALL_TEST_EXTERNAL_AGENTS,
         claudeManagedAccounts: state.claudeManagedAccounts ?? [],
         codexManagedAccounts: state.codexManagedAccounts ?? []
       },
@@ -235,6 +253,7 @@ describe('RateLimitService provider refresh races', () => {
 
   it('settles queued refreshes if the current cycle loses its resolver', async () => {
     const service = new RateLimitService()
+    service.setProviderUsagePolicyResolver(() => 'enabled')
     const auth = Promise.withResolvers<ClaudeRuntimeAuthPreparation>()
     service.setClaudeAuthPreparationResolver(vi.fn().mockReturnValueOnce(auth.promise))
     const failure = new Error('Credential source closed')
@@ -253,6 +272,7 @@ describe('RateLimitService provider refresh races', () => {
 
   it('stops preparation after a cycle is cancelled during Codex home resolution', async () => {
     const service = new RateLimitService()
+    service.setProviderUsagePolicyResolver(() => 'enabled')
     const entered = Promise.withResolvers<void>()
     const home = Promise.withResolvers<{ kind: 'skip' }>()
     service.setCodexHomePathResolver(() => {
@@ -320,7 +340,7 @@ describe('RateLimitService provider refresh races', () => {
 
   it('preserves settled readings when a pending cycle loses its provider signals', async () => {
     const service = new RateLimitService()
-    const settings: PolicyHarnessState = { disabledTuiAgents: ['cursor'] }
+    const settings: PolicyHarnessState = { disabledTuiAgents: [] }
     wirePolicy(service, settings)
     service.setOpenCodeGoConfigResolver(
       () => ({ sessionCookie: 'session=demo', workspaceIdOverride: '' }),
@@ -339,7 +359,7 @@ describe('RateLimitService provider refresh races', () => {
     settings.statusBarVisible = false
     service.reconcileProviderUsage()
     settings.statusBarVisible = true
-    settings.disabledTuiAgents = ['cursor', 'opencode', 'opencode2', 'zcode']
+    settings.disabledTuiAgents = ['opencode', 'opencode2', 'zcode']
     service.reconcileProviderUsage()
     auth.resolve({ envPatch: {}, provenance: 'system', configDir: '/claude' })
     expect(await pending).toMatchObject({
@@ -421,7 +441,7 @@ describe('RateLimitService provider refresh races', () => {
   it('counts a skipped Codex home from its decision even while Muse is settling', async () => {
     const service = new RateLimitService()
     service.setProviderUsagePolicyResolver((provider) =>
-      provider === 'codex' || provider === 'muse' ? 'enabled' : 'disabled'
+      provider === 'codex' || provider === 'muse' || provider === 'kimi' ? 'enabled' : 'disabled'
     )
     const codexHome = vi.fn(async () => ({ kind: 'skip' as const }))
     service.setCodexHomePathResolver(codexHome)

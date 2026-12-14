@@ -15,6 +15,7 @@ import type {
 import type { ModelFabricRuntimeService } from '../model-fabric/model-fabric-runtime-service'
 import { rememberSessionExecutedModel } from '../native-chat/agent-session-wire/journal-ingress/pelago-turn-routing-cache'
 import { addDirectIrUsage } from './pelago-direct-journal-input'
+import { withDirectBotTokenSecret } from './pelago-direct-bot-token'
 import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
 import type { PelagoDirectPromptRegistry } from './pelago-direct-prompt-registry'
 import {
@@ -39,6 +40,8 @@ export type PelagoDirectTurnParams = {
   worktreeId?: string | null
   fence?: number
   spawnToken?: string
+  botToolsToken?: string
+  getBotToolsToken?: () => string | undefined
   launchDirectory: string
   turnScope: AgentJournalTurnScope
   selection: ModelFabricSelectionRef
@@ -99,7 +102,11 @@ export async function runPelagoDirectTurnLoop(
     rawMax !== undefined && Number.isFinite(rawMax)
       ? Math.max(1, Math.floor(rawMax))
       : PELAGO_DIRECT_MAX_ITERATIONS
-  const secrets = params.vaultSecrets ?? []
+  const secrets = withDirectBotTokenSecret(
+    params.vaultSecrets,
+    params.botToolsToken,
+    params.getBotToolsToken?.()
+  )
   const mcpTools = params.mcpTools ?? []
   const mcpToolMeta =
     mcpTools.length > 0 ? new Map(mcpTools.map((meta) => [meta.qualifiedName, meta])) : undefined
@@ -258,25 +265,11 @@ export async function runPelagoDirectTurnLoop(
         return interrupted(iteration)
       }
       const dispatched = await dispatchDirectToolCall(call, {
-        sessionId: params.sessionId,
-        agent: params.agent,
-        botId: params.botId,
-        worktreeId: params.worktreeId,
-        spawnToken: params.spawnToken,
-        launchDirectory: params.launchDirectory,
-        turnScope: params.turnScope,
+        ...params,
         permissionMode: params.getPermissionMode
           ? params.getPermissionMode()
           : params.permissionMode,
-        interactionMode: params.interactionMode,
-        readOnlyMode: params.readOnlyMode,
-        alwaysAllowed: params.alwaysAllowed,
-        prompts: params.prompts,
-        sink: params.sink,
-        signal: params.signal,
         secrets,
-        allowedTiers: params.allowedTiers,
-        baseEnv: params.baseEnv,
         modelFabricService:
           params.modelFabricService.completeIrText && params.modelFabricService.store
             ? {
@@ -285,10 +278,7 @@ export async function runPelagoDirectTurnLoop(
                 store: params.modelFabricService.store
               }
             : undefined,
-        checkBudgetHardLocked: params.checkBudgetHardLocked,
-        saveVerifiedArtifact: params.saveVerifiedArtifact,
-        mcpToolMeta,
-        callMcpTool: params.callMcpTool
+        mcpToolMeta
       })
       if (dispatched.kind === 'interrupted') {
         return interrupted(iteration)

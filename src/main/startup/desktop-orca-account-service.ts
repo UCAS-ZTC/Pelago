@@ -12,6 +12,7 @@ export function createDesktopOrcaAccountService(
 ): OrcaAccountService {
   const account = new OrcaAccountService({
     openBrowser,
+    isCloudCompatEnabled: () => isPelagoCloudCompatEnabled(state.store?.getSettings()),
     accountBoundLinks: botAccountSwitchBlocker({
       bots: () => state.core.runtime?.bots ?? null,
       profileId: () => state.activeOrcaProfile?.profile.id ?? null

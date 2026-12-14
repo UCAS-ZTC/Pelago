@@ -20,6 +20,8 @@ import {
   SelectValue
 } from '@/components/ui/select'
 import { useTranslate } from '@/i18n/use-translate'
+import { useAppStore } from '@/store/index'
+import { filterBotAgentsByPelagoPolicy } from '../../../../../../shared/agent-launch/catalog/pelago-external-agent-policy'
 import { tuiAgentDisplayName } from '../../../../../../shared/agent-launch/catalog/tui-agent-display-names'
 import { BOT_AGENTS } from '../../../../../../shared/bots/bot-record-schemas'
 import {
@@ -29,7 +31,6 @@ import {
   PELAGO_MODEL_SPECIALTIES,
   PELAGO_MODEL_TIERS,
   type PelagoBillingKind,
-  type PelagoModelPricing,
   type PelagoModelSpecialty,
   type PelagoModelTier
 } from '../../../../../../shared/ztc-bots/pelago-model-registry-schema'
@@ -37,19 +38,11 @@ import {
   parsePelagoBillingPatch,
   pelagoBillingLabel,
   pelagoSpecialtyLabel,
-  pelagoTierLabel
+  pelagoTierLabel,
+  type CustomModelRuleInput
 } from './pelago-model-registry-labels'
 
-export type CustomModelRuleInput = {
-  pattern: string
-  matchKind: 'exact' | 'glob'
-  tier: PelagoModelTier
-  specialties: PelagoModelSpecialty[]
-  billingKind: PelagoBillingKind
-  quotaWeight?: number
-  pricingOverride?: PelagoModelPricing | null
-  note?: string | null
-}
+export type { CustomModelRuleInput }
 
 function CustomRuleForm({
   busy,
@@ -62,8 +55,14 @@ function CustomRuleForm({
 }): React.JSX.Element {
   const t = useTranslate()
   const idPrefix = useId()
+  const enabledExternalAgents = useAppStore((s) => s.settings?.pelagoEnabledExternalAgents)
   const [matchKind, setMatchKind] = useState<'exact' | 'glob'>('exact')
-  const [agent, setAgent] = useState<string>('opencode')
+  const [agent, setAgent] = useState<string>('pelago-direct')
+  const visibleBotAgents = filterBotAgentsByPelagoPolicy(
+    BOT_AGENTS,
+    enabledExternalAgents ?? [],
+    agent !== '*' ? [agent] : undefined
+  )
   const [modelPattern, setModelPattern] = useState('')
   const [tier, setTier] = useState<PelagoModelTier>('economy')
   const [specialties, setSpecialties] = useState<PelagoModelSpecialty[]>([])
@@ -140,7 +139,7 @@ function CustomRuleForm({
                 const next = value as 'exact' | 'glob'
                 setMatchKind(next)
                 if (next === 'exact' && agent === '*') {
-                  setAgent('opencode')
+                  setAgent('pelago-direct')
                 }
               }}
             >
@@ -172,7 +171,7 @@ function CustomRuleForm({
                     {t('ztc.modelRegistry.customDialog.anyHarness', '* (Any provider)')}
                   </SelectItem>
                 ) : null}
-                {BOT_AGENTS.map((id) => (
+                {visibleBotAgents.map((id) => (
                   <SelectItem key={id} value={id}>
                     {tuiAgentDisplayName(id) ?? id} ({id})
                   </SelectItem>
@@ -385,15 +384,13 @@ export function PelagoModelCustomRuleDialog({
   onSubmit: (rule: CustomModelRuleInput) => Promise<boolean>
 }): React.JSX.Element {
   const t = useTranslate()
+  const handleOpenChange = (next: boolean): void => {
+    if (!busy || next) {
+      onOpenChange(next)
+    }
+  }
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        if (!busy || next) {
-          onOpenChange(next)
-        }
-      }}
-    >
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent size="form" scrollable busy={busy}>
         <DialogHeader>
           <DialogTitle>
@@ -402,7 +399,7 @@ export function PelagoModelCustomRuleDialog({
           <DialogDescription>
             {t(
               'ztc.modelRegistry.customDialog.desc',
-              'Register an undiscovered model ID or match a family with wildcards (e.g. opencode::ollama/*).'
+              'Register an undiscovered model ID or match a family with wildcards (e.g. pelago-direct::*).'
             )}
           </DialogDescription>
         </DialogHeader>

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { BOT_AGENTS, BOT_NEW_AGENT_PRIORITY } from '../bot-types'
 import {
   buildNewTabAgentMenuRows,
   type NewTabAgentMenuRow
@@ -98,6 +99,11 @@ describe('readyBotDefaultAgent', () => {
     expect(newBotAgent(botAgentChoices(ready), readyBotDefaultAgent(ready, 'codex'))).toBe('codex')
     // Antigravity is listed before Grok, but a new bot without a ready default still gets Grok.
     expect(newBotAgent(['antigravity', 'grok'], undefined)).toBe('grok')
+    // Pelago Direct leads automatic priority while keeping every BOT_AGENTS entry intact.
+    expect(BOT_NEW_AGENT_PRIORITY[0]).toBe('pelago-direct')
+    expect(BOT_NEW_AGENT_PRIORITY).toHaveLength(BOT_AGENTS.length)
+    expect(new Set(BOT_NEW_AGENT_PRIORITY)).toEqual(new Set(BOT_AGENTS))
+    expect(newBotAgent(['claude', 'codex', 'pelago-direct'], undefined)).toBe('pelago-direct')
   })
 })
 

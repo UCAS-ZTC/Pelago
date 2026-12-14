@@ -18,6 +18,7 @@ import {
 import { useTranslate } from '@/i18n/use-translate'
 import { runWithFinally } from '@/lib/run-with-finally'
 import { useAppStore } from '@/store'
+import { filterBotAgentsByPelagoPolicy } from '../../../../../../shared/agent-launch/catalog/pelago-external-agent-policy'
 import { tuiAgentDisplayName } from '../../../../../../shared/agent-launch/catalog/tui-agent-display-names'
 import {
   AGENT_CHAT_PERMISSION_MODES,
@@ -62,6 +63,10 @@ export function ZtcSharedDefaultsTab({
   const [saving, setSaving] = useState(false)
   const controlsDisabled = saving || offline
   const repos = useAppStore((s) => s.repos)
+  const enabledExternalAgents = useAppStore((s) => s.settings?.pelagoEnabledExternalAgents)
+  const visibleBotAgents = filterBotAgentsByPelagoPolicy(BOT_AGENTS, enabledExternalAgents ?? [], [
+    defaults.defaultAgent
+  ])
   const localRepos = repos.filter((repo) => !getRepoRoutingConnectionId(repo))
   const selectedProjects = new Set(defaults.defaultSkillProjects ?? [])
   const skillsPath = joinDisplayPath(folder, 'skills')
@@ -175,7 +180,7 @@ export function ZtcSharedDefaultsTab({
                 <SelectItem value={FOLLOW_HOST_VALUE}>
                   {t('ztc.shared.defaults.followHost', 'Follow host default')}
                 </SelectItem>
-                {BOT_AGENTS.map((agent) => (
+                {visibleBotAgents.map((agent) => (
                   <SelectItem key={agent} value={agent}>
                     {tuiAgentDisplayName(agent)}
                   </SelectItem>

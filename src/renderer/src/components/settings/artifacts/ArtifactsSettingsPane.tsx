@@ -169,17 +169,6 @@ export function ArtifactsSettingsPane({
             }
           }}
         />
-        <SettingsSwitchRow
-          label={t('auto.components.settings.artifacts.09f41ce46c', 'Show artifacts button')}
-          description={t(
-            'auto.components.settings.artifacts.showButtonDescription',
-            'Show the Artifacts shortcut in the sidebar.'
-          )}
-          checked={settings.showArtifactsButton === true}
-          onChange={() =>
-            void updateSettings({ showArtifactsButton: !settings.showArtifactsButton })
-          }
-        />
         {!signedIn && !localTeamBlocked ? (
           <section data-settings-row="" className="flex flex-wrap items-center gap-4 py-3">
             <div className="min-w-0 flex-1 space-y-1">

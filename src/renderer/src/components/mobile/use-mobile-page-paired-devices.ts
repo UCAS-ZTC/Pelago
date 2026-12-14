@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import { toast } from 'sonner'
 import { useMountedRef } from '@/hooks/useMountedRef'
+import { useAppStore } from '@/store'
 import { useMobilePairingDevicePolling } from './pairing/mobile-pairing-device-polling'
 import type { PairedMobileDevice } from './paired-mobile-devices'
 import type { StepIndex } from './MobileHero'
@@ -32,6 +33,7 @@ export function useMobilePagePairedDevices({
   showPairedDevices: (deviceCount: number) => void
 } {
   // Wait for paired-device status before choosing a stage to avoid flashing the intro for returning users.
+  const cloudCompatEnabled = useAppStore((s) => s.settings?.pelagoCloudCompatEnabled === true)
   const [stage, setStage] = useState<FlowStage | null>(null)
   const [revokingDeviceIds, setRevokingDeviceIds] = useState<string[]>([])
   const revokingDeviceIdsRef = useRef(new Set<string>())
@@ -187,12 +189,14 @@ export function useMobilePagePairedDevices({
   }
 
   const handleBack = (): void => {
-    if (stepIdx === 1) {
+    if (stepIdx === 1 && cloudCompatEnabled) {
       setStepIdx(0)
     } else if (devices.length > 0) {
       // Back from pairing another device returns to the existing paired summary.
+      setStepIdx(0)
       showPairedDevices(devices.length)
     } else {
+      setStepIdx(0)
       showStage('intro')
     }
   }

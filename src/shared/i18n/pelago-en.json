@@ -265,6 +265,9 @@
           "a249f81538": "Pelago",
           "1b5e182e9f": "Welcome to Pelago",
           "ff92d15436": "Pelago will notify you when AI employees finish or need help."
+        },
+        "AgentStep": {
+          "agentNotOnPath": "<agent>{{agent}}</agent> isn't on your PATH yet. Pelago will set it as your default and you can install it any time."
         }
       },
       "sidebar": {
@@ -1624,7 +1627,11 @@
         "searchProvidersDesc": "Add encrypted API keys for OpenAI, Anthropic, Gemini, DeepSeek, Ollama, OpenRouter, or local Magpie.",
         "searchRouteGroups": "Model Route Groups & Failover",
         "searchRouteGroupsDesc": "Combine multiple models and keys with Order, Rotate, Smart, Cheapest, or Pace routing."
-      }
+      },
+      "voice": {
+        "description": "Voice dictation using configured speech API endpoints."
+      },
+      "relocatedHintStandalone": "Bots, MCP & Skills moved to workspaces"
     },
     "cmdJ": {
       "statusBarAlwaysTitle": "Status Bar: Always Show Model Quotas",
@@ -1722,7 +1729,8 @@
       "unitToggleAria": "Quota percentage display: {{label}}",
       "unitRemaining": "Show remaining %",
       "unitUsed": "Show used %",
-      "inactiveHint": "Selecting a style activates Company Mode so changes appear immediately."
+      "inactiveHint": "Selecting a style activates Company Mode so changes appear immediately.",
+      "modelFabric": "Model Fabric"
     },
     "org": {
       "viewModeAria": "Organization view mode",
@@ -1813,7 +1821,17 @@
       "imCardEyebrow": "Zero Public IP · Official Protocols",
       "imBulletProtocol": "Outbound Feishu WebSocket & Telegram Bot polling — no webhook or port forwarding.",
       "imBulletPairing": "One-time 6-digit pairing code and strict chat allowlist stored locally.",
-      "imBulletNotify": "Push alerts for task completions, errors, and approval cards."
+      "imBulletNotify": "Push alerts for task completions, errors, and approval cards.",
+      "viewReleases": "View Pelago Releases",
+      "standaloneEyebrow": "Pelago Mobile Control",
+      "standaloneTitle": "Control Pelago from your phone.",
+      "standaloneLead": "Chat with AI employees and approve actions from Feishu or Telegram with zero public IP, or pair a compatible LAN / Tailscale client directly without an account.",
+      "supportedChannelsAria": "Supported mobile control channels",
+      "chipImBridge": "Feishu / Telegram IM Bridge",
+      "chipLanPairing": "LAN / Tailscale Direct Pairing",
+      "pairLanDevice": "Pair LAN / Tailscale device",
+      "settingsStandaloneCopy": "Control Pelago remotely through Feishu or Telegram IM Channels (no public IP or store app required), or pair a compatible client over local LAN / Tailscale below.",
+      "sidebarShortcutHiddenToast": "Hidden from sidebar. You can reopen Mobile Companion from Devices or the command palette."
     },
     "crashReport": {
       "close": "Close",
@@ -2290,7 +2308,7 @@
         "harnessTitle": "Execution Harness",
         "incompatibleShort": "incompatible",
         "nativeOnly": "Native only",
-        "nativeOnlyNote": "This harness runs native CLI only and cannot route through Model Fabric. Choose Claude, Codex, or Antigravity below.",
+        "nativeOnlyNote": "This harness runs native CLI only and cannot route through Model Fabric. Choose Pelago Direct, Claude, Codex, or Antigravity below.",
         "applyCustomModelBtn": "Apply",
         "manualModelAria": "Custom model ID"
       },
@@ -2951,6 +2969,65 @@
     },
     "modal": {
       "botTemplatesCrash": "Could not open employee creation dialog. Please try again."
+    },
+    "bots": {
+      "share": {
+        "disabledTitle": "Cloud share links are disabled",
+        "disabledDescription": "Standalone Pelago does not fetch remote cloud share links. Create employees locally from templates or import local files instead.",
+        "linkPlaceholder": "Paste a shared bot link…"
+      },
+      "whoCanAsk": {
+        "standaloneNote": "This employee only responds to you on this computer and to allowlisted chats in Feishu or Telegram IM Channels."
+      },
+      "connectors": {
+        "standaloneEmpty": "Connect local MCP servers, Google Workspace (BYO OAuth), or Composio tools for this employee."
+      }
+    },
+    "skills": {
+      "emptyLocalCopy": "The scanned skill folders are empty. Add a local skill folder, then refresh."
+    },
+    "artifacts": {
+      "localTitle": "Verified Artifacts",
+      "close": "Close verified artifacts",
+      "closeTooltip": "Close · Esc",
+      "loadFailed": "Could not load local verified artifacts.",
+      "deletedToast": "Verified artifact removed",
+      "deleteFailed": "Could not remove verified artifact.",
+      "searchPlaceholder": "Search verified artifacts",
+      "filterVerdict": "Filter by verdict",
+      "filterAll": "All",
+      "filterVerified": "Verified",
+      "filterPartial": "Partial",
+      "filterUngrounded": "Ungrounded",
+      "producerDirect": "Direct",
+      "producerBot": "Employee",
+      "producerPipeline": "Pipeline",
+      "producerRemote": "Remote A2A",
+      "producerManual": "Manual",
+      "spanCount": "{{count}} spans",
+      "inspect": "Inspect",
+      "noMatchesTitle": "No matching verified artifacts",
+      "noMatchesCopy": "Try clearing your search query or switching the verification verdict filter.",
+      "clearFilters": "Clear filters",
+      "emptyTitle": "No verified artifacts yet",
+      "emptyCopy": "Verified artifacts are stored locally whenever employees extract or verify structured facts from files, PDFs, spreadsheets, or notes — no cloud sign-in required.",
+      "deleteConfirmTitle": "Remove verified artifact?",
+      "deleteConfirmBody": "“{{title}}” and its local grounding snapshot will be permanently removed from this computer.",
+      "filterUnverified": "Unverified"
+    },
+    "privacy": {
+      "telemetryDisabledTitle": "Anonymous usage telemetry",
+      "telemetryDisabledBadge": "Disabled at build time",
+      "telemetryDisabledDescription": "Telemetry is permanently disabled at build time in Pelago. Zero usage data is collected or transmitted.",
+      "diagnosticsTitle": "Local diagnostic bundle",
+      "diagnosticsDescription": "Collects recent app activity and errors into a locally redacted file you can review before sharing. Nothing is uploaded automatically.",
+      "diagnosticsReadyDescription": "Your redacted diagnostic file is ready ({{size}}). Open it locally to review, or report an issue on Pelago GitHub.",
+      "diagnosticsOpenedDescription": "You opened the diagnostic file ({{size}}). Share relevant excerpts in a Pelago GitHub Issue, or discard the temporary file.",
+      "openGitHubIssue": "Open GitHub Issue",
+      "searchOverviewDescription": "Local-only privacy status and redacted diagnostic bundles."
+    },
+    "languages": {
+      "contributeTranslations": "Localization guide on GitHub…"
     }
   },
   "crashReport": {
@@ -3124,5 +3201,8 @@
   },
   "common": {
     "loading": "Loading…"
+  },
+  "languages": {
+    "browseOnlineLabel": "View Pelago localization guide on GitHub"
   }
 }

@@ -29,6 +29,11 @@ import {
   awaitServerSignInApproval,
   type ServerSignInApprovalDeps
 } from './orca-server-sign-in-approval'
+import {
+  CLOUD_COMPAT_SIGN_IN_DISABLED_ERROR,
+  isCloudCompatAllowedForProfile
+} from './cloud-auth/profile-cloud-compat-guard'
+import { getProfileUserDataPath } from './profile-storage-paths'
 
 const DEFAULT_SERVER_CLIENT_ID = 'orca-server'
 const HOSTED_CODE_PAGE_PATH = '/v1/desktop/auth/server-sign-in/code'
@@ -46,7 +51,7 @@ export type OrcaServerSignInDeps = {
     OrcaAccountService,
     'getAuthStatus' | 'signInWithCode' | 'selectOrg' | 'signOut' | 'refreshAuth'
   > &
-    Partial<Pick<OrcaAccountService, 'onSignOutStarted' | 'signInContext'>>
+    Partial<Pick<OrcaAccountService, 'onSignOutStarted' | 'signInContext' | 'isCloudCompatAllowed'>>
   probe?: OrcaServerSignInProbe
   env?: NodeJS.ProcessEnv
   machineLabel?: () => string
@@ -64,6 +69,15 @@ export async function runServerSignIn(
   channel: SignInChannel,
   publish: () => OrcaAccountServerStatus
 ): Promise<SignInResult> {
+  const cloudCompatAllowed = deps.account.isCloudCompatAllowed
+    ? await deps.account.isCloudCompatAllowed()
+    : await isCloudCompatAllowedForProfile(
+        deps.account.getAuthStatus().activeProfileId,
+        getProfileUserDataPath()
+      )
+  if (!cloudCompatAllowed) {
+    throw new Error(CLOUD_COMPAT_SIGN_IN_DISABLED_ERROR)
+  }
   // Bound before any await: a sign-out or another sign-in after this point makes this one stale.
   const epoch = cloudConnectLinkEpoch()
   const isSuperseded = (): boolean => cloudConnectLinkEpoch() !== epoch

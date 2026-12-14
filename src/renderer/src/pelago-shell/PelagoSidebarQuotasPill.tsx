@@ -26,8 +26,14 @@ import {
 } from '@/runtime/provider-accounts/ownership/wsl-host-account-owner'
 import { runtimeRpcTargetForAuthorityKey } from '@/runtime/rpc/targets/runtime-client-target'
 import { useAppStore } from '@/store/index'
+import { hasAnyEnabledExternalAgents } from '../../../shared/agent-launch/catalog/pelago-external-agent-policy'
+import type { TuiAgent } from '../../../shared/agent-launch/catalog/tui-agent'
 import type { ExecutionHostId } from '../../../shared/execution-host/execution-host'
-import { setPelagoStatusBarMode } from './pelago-shell-preferences'
+import {
+  setPelagoStatusBarMode,
+  shouldKeepPelagoQuotaPollingActive,
+  usePelagoStatusBarMode
+} from './pelago-shell-preferences'
 import { PelagoUsageRosterPanelContent } from './PelagoUsageRosterPanelContent'
 
 function PelagoShowStatusBarButton({ compact }: { compact: boolean }): React.JSX.Element {
@@ -178,16 +184,58 @@ function PelagoSidebarQuotasPillLive({
   )
 }
 
+const EMPTY_EXTERNAL_AGENTS: readonly TuiAgent[] = []
+
 export function PelagoSidebarQuotasPill({
   hostId,
   compact = false
 }: {
   hostId: ExecutionHostId
   compact?: boolean
-}): React.JSX.Element {
-  // Skip live remote account/WSL subscriptions when the status bar is turned off in store.
+}): React.JSX.Element | null {
+  // Skip live remote account/WSL subscriptions when hidden or when Plan A has no enabled external agents.
   const statusBarVisible = useAppStore((s) => s.statusBarVisible)
-  if (!statusBarVisible) {
+  const statusBarMode = usePelagoStatusBarMode()
+  const rawEnabledExternalAgents = useAppStore((s) => s.settings?.pelagoEnabledExternalAgents)
+  const enabledExternalAgents = rawEnabledExternalAgents ?? EMPTY_EXTERNAL_AGENTS
+  const didReconcileLegacyHiddenRef = useRef(false)
+  const prevStatusBarVisibleRef = useRef(statusBarVisible)
+
+  useEffect(() => {
+    const prevVisible = prevStatusBarVisibleRef.current
+    prevStatusBarVisibleRef.current = statusBarVisible
+
+    // External toggle (e.g. View -> Appearance -> Show Status Bar) transitioned false -> true while hidden:
+    // promote mode to 'always' cleanly instead of snapping statusBarVisible back to false.
+    if (!prevVisible && statusBarVisible && statusBarMode === 'hidden') {
+      didReconcileLegacyHiddenRef.current = true
+      setPelagoStatusBarMode('always')
+      return
+    }
+
+    // One-time initial-mount migration for legacy profiles saved with mode='hidden' and statusBarVisible=true.
+    if (!didReconcileLegacyHiddenRef.current) {
+      didReconcileLegacyHiddenRef.current = true
+      if (
+        statusBarMode === 'hidden' &&
+        statusBarVisible &&
+        typeof window !== 'undefined' &&
+        typeof window.api?.ui?.set === 'function'
+      ) {
+        useAppStore.getState().setStatusBarVisible(false)
+      }
+    }
+  }, [statusBarMode, statusBarVisible])
+
+  if (!hasAnyEnabledExternalAgents(enabledExternalAgents)) {
+    return null
+  }
+  const pollingActive = shouldKeepPelagoQuotaPollingActive({
+    storeVisible: statusBarVisible,
+    mode: statusBarMode,
+    enabledExternalAgents
+  })
+  if (!pollingActive) {
     return <PelagoShowStatusBarButton compact={compact} />
   }
   return <PelagoSidebarQuotasPillLive hostId={hostId} compact={compact} />

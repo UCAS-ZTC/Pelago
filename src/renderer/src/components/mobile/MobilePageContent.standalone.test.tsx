@@ -1,0 +1,183 @@
+// @vitest-environment happy-dom
+import { useState } from 'react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { TooltipProvider } from '@/components/ui/tooltip'
+import { useAppStore } from '@/store/index'
+import { MobileSettingsPane } from '../settings/mobile/MobileSettingsPane'
+import type { StepIndex } from './MobileHero'
+import { getInstallCopy } from './mobile-platform-copy'
+import { MobilePageContent } from './MobilePageContent'
+import { useMobileInstallQr } from './use-mobile-install-qr'
+import { useMobilePagePairedDevices } from './use-mobile-page-paired-devices'
+
+vi.mock('../settings/mobile/MobilePane', () => ({
+  MobilePane: () => <div data-testid="mobile-pane-stub">LAN Pairing Pane</div>
+}))
+vi.mock('./MobileHeroPairingStep', () => ({
+  MobileHeroPairingStep: () => <div data-testid="lan-pairing-step">LAN Pairing Step</div>
+}))
+vi.mock('./MobilePageToolbar', () => ({
+  MobilePageToolbar: () => null
+}))
+vi.mock('./paired-mobile-devices', () => ({
+  getPairedMobileDevicesSnapshot: () => [],
+  replacePairedMobileDevices: vi.fn(),
+  usePairedMobileDevices: () => ({ devices: [], refresh: vi.fn(async () => []) })
+}))
+vi.mock('./pairing/mobile-pairing-device-polling', () => ({
+  useMobilePairingDevicePolling: vi.fn()
+}))
+
+function setCloudCompat(enabled: boolean): void {
+  useAppStore.setState((state) => ({
+    settings: state.settings
+      ? { ...state.settings, pelagoCloudCompatEnabled: enabled }
+      : // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: partial test settings stub.
+        ({ pelagoCloudCompatEnabled: enabled } as unknown as typeof state.settings)
+  }))
+}
+
+function makeMobilePageProps(
+  overrides: Partial<React.ComponentProps<typeof MobilePageContent>> = {}
+): React.ComponentProps<typeof MobilePageContent> {
+  return {
+    closeMobilePage: vi.fn(),
+    copyInstallUrl: vi.fn(),
+    copyPairingCode: vi.fn(),
+    devices: [],
+    enterFlow: vi.fn(),
+    generatePairing: vi.fn(),
+    canGeneratePairing: true,
+    handleAddressChange: vi.fn(),
+    customAddresses: [],
+    selectedAddressIsCustom: false,
+    onCustomAddressSelect: vi.fn(),
+    onCustomAddressRemove: vi.fn(),
+    beforeCustomAddressChange: vi.fn(async () => true),
+    handleBack: vi.fn(),
+    handleContinue: vi.fn(),
+    installQrUrl: null,
+    loadNetworkInterfaces: vi.fn(),
+    networkInterfaces: [],
+    openAndroidInstallGuide: vi.fn(),
+    openInstallUrl: vi.fn(),
+    pairAnotherDevice: vi.fn(),
+    pairLoading: false,
+    connectionMode: 'local-only',
+    handleConnectionModeChange: vi.fn(),
+    pairQrDataUrl: null,
+    pairQrSize: null,
+    pairingUrl: null,
+    pairingQrError: false,
+    relayMintFailure: null,
+    onUseLan: vi.fn(),
+    onRetryRelay: vi.fn(),
+    onCopyRelayDiagnostics: vi.fn(),
+    platform: 'ios',
+    refreshingNetworkInterfaces: false,
+    revokeDevice: vi.fn(),
+    revokingDeviceIds: [],
+    selectedAddress: undefined,
+    setPlatform: vi.fn(),
+    showMobileButton: false,
+    showPairedDevices: vi.fn(),
+    stage: 'intro',
+    stepIdx: 0,
+    toggleMobileSidebarButton: vi.fn(),
+    ...overrides
+  }
+}
+
+beforeEach(() => {
+  setCloudCompat(false)
+})
+
+afterEach(() => {
+  cleanup()
+  setCloudCompat(false)
+})
+
+describe('Mobile standalone surfaces (no fake iOS App Store or Android APK)', () => {
+  it('never returns fake Orca App Store URL or Download APK CTA when cloudCompatEnabled is false', () => {
+    const ios = getInstallCopy('ios')
+    const android = getInstallCopy('android')
+    expect(ios.url).not.toContain('apps.apple.com')
+    expect(ios.ctaLabel).not.toMatch(/App Store/i)
+    expect(android.ctaLabel).not.toMatch(/Download APK/i)
+  })
+
+  it('renders Feishu/Telegram IM & LAN pairing intro without iOS/Android App Store download in MobilePageContent', () => {
+    render(
+      <TooltipProvider>
+        <MobilePageContent {...makeMobilePageProps({ stage: 'intro', stepIdx: 0 })} />
+      </TooltipProvider>
+    )
+
+    expect(screen.getByText(/Control Pelago from your phone/i)).toBeTruthy()
+    expect(
+      screen.getAllByRole('button', { name: /Configure IM Channels/i }).length
+    ).toBeGreaterThan(0)
+    expect(screen.getByRole('button', { name: /Pair LAN \/ Tailscale device/i })).toBeTruthy()
+    expect(screen.queryByText(/Available on/i)).toBeNull()
+    expect(screen.queryByText(/Open App Store/i)).toBeNull()
+    expect(screen.queryByText(/Download APK/i)).toBeNull()
+    expect(document.body.textContent).not.toContain('apps.apple.com')
+  })
+
+  it('skips Download-the-app step and shows direct LAN pairing step when standalone user enters flow', () => {
+    render(
+      <TooltipProvider>
+        <MobilePageContent {...makeMobilePageProps({ stage: 'flow', stepIdx: 1 })} />
+      </TooltipProvider>
+    )
+
+    expect(screen.getByTestId('lan-pairing-step')).toBeTruthy()
+    expect(screen.queryByText(/Download the app/i)).toBeNull()
+    expect(screen.queryByText(/Open App Store/i)).toBeNull()
+  })
+
+  it('removes fake App Store/APK links and dead Classic Rail sidebar toggle from MobileSettingsPane', () => {
+    render(
+      <TooltipProvider>
+        <MobileSettingsPane />
+      </TooltipProvider>
+    )
+
+    expect(screen.getByTestId('mobile-pane-stub')).toBeTruthy()
+    expect(screen.getByRole('button', { name: /Configure IM Channels/i })).toBeTruthy()
+    expect(screen.queryByText(/Show Orca Mobile button/i)).toBeNull()
+    expect(screen.queryByText(/App Store/i)).toBeNull()
+    expect(screen.queryByText(/Android APK/i)).toBeNull()
+  })
+
+  it('returns directly to stage=intro, stepIdx=0 on Back in standalone mode and skips install QR generation', async () => {
+    function StandaloneBackProbe(): React.JSX.Element {
+      const [stepIdx, setStepIdx] = useState<StepIndex>(0)
+      const flow = useMobilePagePairedDevices({ stepIdx, setStepIdx })
+      const qr = useMobileInstallQr(flow.stage, 'ios')
+      return (
+        <div>
+          <span data-testid="state">{`${flow.stage ?? 'null'}:${stepIdx}:${qr ?? 'no-qr'}`}</span>
+          <button type="button" onClick={flow.pairAnotherDevice}>
+            Pair
+          </button>
+          <button type="button" onClick={flow.handleBack}>
+            Back
+          </button>
+        </div>
+      )
+    }
+
+    render(<StandaloneBackProbe />)
+    await waitFor(() => {
+      expect(screen.getByTestId('state').textContent).toBe('intro:0:no-qr')
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Pair' }))
+    expect(screen.getByTestId('state').textContent).toBe('flow:1:no-qr')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+    expect(screen.getByTestId('state').textContent).toBe('intro:0:no-qr')
+  })
+})

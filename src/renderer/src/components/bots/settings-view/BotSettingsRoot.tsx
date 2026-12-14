@@ -10,7 +10,6 @@ import {
   Moon,
   Plug,
   Server,
-  Share2,
   Shield,
   Smile,
   Trash2,
@@ -19,7 +18,6 @@ import {
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
 import { useAccessRequests } from '@/lib/bot-access-requests'
 import { useAppStore } from '@/store'
@@ -30,6 +28,7 @@ import {
   savedChatPermissionMode
 } from '../../../../../shared/agent-launch/permissions/agent-chat-permission-support'
 import { botMembersFrom, tidyUpSupported, type Bot } from '../../../../../shared/bot-types'
+import { LOCAL_EXECUTION_HOST_ID } from '../../../../../shared/execution-host/execution-host'
 import { botLookAround, lookAroundSupported } from '../../../../../shared/bots/bot-look-around'
 import { botTidyUp } from '../../../../../shared/bots/bot-tidy-up'
 import type { BotUpdateParams } from '../../../../../shared/rpc-contract/bots-params'
@@ -38,9 +37,6 @@ import type { BotHome } from '../../settings/bots/bot-home-files'
 import { useBotMemoryTopicCount } from '../../settings/bots/use-bot-memory-topics'
 import { useBotNotificationToggles } from '../../settings/bots/use-bot-notification-toggles'
 import { botSkillSourceNames, useBotOwnSkills } from '../../settings/bots/use-bot-skill-projects'
-import { useBotPictureSetting } from '../../settings/bots/use-bot-picture-setting'
-import { BotNameInlineEdit } from '../BotNameInlineEdit'
-import { BotPictureButton } from '../BotPictureButton'
 import { ACCOUNT_CONNECTORS, useBotConnectorState } from '../bot-connectors'
 import { botAgentLabel } from '../bot-presentation'
 import {
@@ -51,9 +47,10 @@ import {
   whoCanAskValue
 } from '../bot-settings-row-states'
 import { useBotTools } from '../bot-tool-checks'
+import { pairedServerAsksOn } from '../paired-server-asks-on'
 import { useDeleteBot } from '../use-delete-bot'
 import { BotShareFlow } from '../sharing/BotShareFlow'
-import { BotSharedFromLine } from './BotSharedFromLine'
+import { BotSettingsHeaderCard } from './BotSettingsHeaderCard'
 import { BotSharingGroup } from './BotSharingPage'
 import { useBotComputerName } from './BotComputerPage'
 import type { BotSettingsPage } from './bot-settings-place'
@@ -68,7 +65,10 @@ function BotSettingsSwitch(props: React.ComponentProps<typeof Switch>): React.JS
   return <Switch {...props} size="compact" className="after:absolute after:-inset-2" />
 }
 
-function useAccessValues(bot: Bot): { connectors: string; whoCanAsk: string } {
+function useAccessValues(
+  bot: Bot,
+  cloudCompatEnabled: boolean
+): { connectors: string; whoCanAsk: string | null } {
   const state = useBotConnectorState(bot)
   const requests = useAccessRequests().filter(
     (request) => request.botId === bot.id && request.hostId === bot.hostId
@@ -79,7 +79,7 @@ function useAccessValues(bot: Bot): { connectors: string; whoCanAsk: string } {
   )
   return {
     connectors: countValue(state.catalog.filter(state.added).length),
-    whoCanAsk: whoCanAskValue(people, requests)
+    whoCanAsk: cloudCompatEnabled ? whoCanAskValue(people, requests) : null
   }
 }
 
@@ -177,13 +177,17 @@ function SoulAndMemoryGroup({
 
 function AccessGroup({
   bot,
+  cloudCompatEnabled,
   open
 }: {
   bot: Bot
+  cloudCompatEnabled: boolean
   open: (page: BotSettingsPage) => void
 }): React.JSX.Element {
   const t = useTranslate()
-  const values = useAccessValues(bot)
+  const values = useAccessValues(bot, cloudCompatEnabled)
+  const showWhoCanAsk =
+    cloudCompatEnabled || (bot.hostId === LOCAL_EXECUTION_HOST_ID && pairedServerAsksOn())
   const { view } = useBotTools(bot, 'finished')
   const repos = useAppStore((state) => state.repos)
   const own = useBotOwnSkills(bot)
@@ -204,13 +208,15 @@ function AccessGroup({
         page="connectors"
         onOpen={() => open('connectors')}
       />
-      <SettingsInsetRow
-        icon={<Users />}
-        title={t('bots.settingsView.whoCanAsk', 'Who can ask')}
-        value={values.whoCanAsk}
-        page="who-can-ask"
-        onOpen={() => open('who-can-ask')}
-      />
+      {showWhoCanAsk ? (
+        <SettingsInsetRow
+          icon={<Users />}
+          title={t('bots.settingsView.whoCanAsk', 'Who can ask')}
+          value={values.whoCanAsk}
+          page="who-can-ask"
+          onOpen={() => open('who-can-ask')}
+        />
+      ) : null}
       <SettingsInsetRow
         icon={<Wrench />}
         title={t('settings.bots.tools.title', 'Tools')}
@@ -302,57 +308,24 @@ export function BotSettingsRoot({
   onDeleted: () => void
 }): React.JSX.Element {
   const t = useTranslate()
+  const cloudCompatEnabled = useAppStore(
+    (state) => state.settings?.pelagoCloudCompatEnabled === true
+  )
   const computer = useBotComputerName(bot)
   const deleteBot = useDeleteBot(bot)
   const controlsOff = useContext(SettingsControlsOffContext)
-  const shareLabel = t('bots.settingsView.shareAction', 'Share')
   const [sharing, setSharing] = useState(false)
-  const picture = useBotPictureSetting(bot, update)
   return (
     <>
-      {sharing ? <BotShareFlow bot={bot} onClose={() => setSharing(false)} /> : null}
-      <div className="rounded-[10px] bg-foreground/[0.035] p-3">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <fieldset disabled={controlsOff} className="contents">
-            <BotPictureButton
-              bot={bot}
-              picture={picture}
-              avatarClassName="size-8 rounded-lg text-sm"
-              className="rounded-lg"
-            />
-          </fieldset>
-          <div className="min-w-0 flex-1">
-            <fieldset disabled={controlsOff} className="contents">
-              <BotNameInlineEdit
-                bot={bot}
-                update={update}
-                className="text-sm font-semibold leading-5"
-              />
-            </fieldset>
-            <BotSharedFromLine bot={bot} />
-          </div>
-          <div data-slot="bot-settings-actions" className="flex shrink-0 items-center gap-0.5">
-            <Tooltip>
-              {/* The span keeps the tooltip on hover while the button is off (its host is offline). */}
-              <TooltipTrigger asChild>
-                <span className="inline-flex">
-                  <Button
-                    variant="muted-field-icon"
-                    size="icon-sm"
-                    className="size-7"
-                    aria-label={shareLabel}
-                    disabled={controlsOff}
-                    onClick={() => setSharing(true)}
-                  >
-                    <Share2 className="size-3.5" />
-                  </Button>
-                </span>
-              </TooltipTrigger>
-              <TooltipContent side="bottom">{shareLabel}</TooltipContent>
-            </Tooltip>
-          </div>
-        </div>
-      </div>
+      {cloudCompatEnabled && sharing ? (
+        <BotShareFlow bot={bot} onClose={() => setSharing(false)} />
+      ) : null}
+      <BotSettingsHeaderCard
+        bot={bot}
+        update={update}
+        cloudCompatEnabled={cloudCompatEnabled}
+        onShare={() => setSharing(true)}
+      />
       <SettingsInsetGroup title={t('settings.bots.agent', 'Agent')}>
         <SettingsInsetRow
           icon={<BotIcon />}
@@ -391,8 +364,8 @@ export function BotSettingsRoot({
       <BotItemsSettingsGroup bot={bot} update={update} />
       {home ? <SoulAndMemoryGroup home={home} open={open} /> : null}
       <ZtcBotSharedInheritanceGroup bot={bot} update={update} />
-      <AccessGroup bot={bot} open={open} />
-      <BotSharingGroup bot={bot} open={open} />
+      <AccessGroup bot={bot} cloudCompatEnabled={cloudCompatEnabled} open={open} />
+      {cloudCompatEnabled ? <BotSharingGroup bot={bot} open={open} /> : null}
       <NotificationsGroup bot={bot} update={update} />
       <div>
         <Button

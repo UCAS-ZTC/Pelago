@@ -1,6 +1,7 @@
 import type { ProviderRateLimits } from '../../../shared/agent-usage/rate-limits/rate-limit-types'
 import { ZCODE_PLAN_SITE_BASE_URLS } from '../../../shared/agent-accounts/usage-credentials/zcode-plan-sites'
 import { RateLimitServiceProviderCycles } from './service-provider-cycles'
+import { providerDisabledUsageSnapshot } from './disabled-usage-snapshot'
 import { runCopilotOnlyUsageCycle } from './service-copilot-usage-fetch'
 import { applyOpenCodeGoApiKeyErrorFallback } from './service-full-cycle-fetchers'
 import { fetchDeepSeekFromConfig, hashDeepSeekConfig } from './service-deepseek-usage-fetch'
@@ -25,10 +26,10 @@ export abstract class RateLimitServiceExplicitProviderCycles extends RateLimitSe
     signal: AbortSignal,
     options?: { force?: boolean }
   ): Promise<void> {
-    if (signal.aborted) {
-      return
-    }
-    if (!options?.force && !this.isProviderUsageEnabled('cursor')) {
+    if (signal.aborted || !this.isProviderAllowedForCycle('cursor', options?.force)) {
+      if (this.isProviderBlockedByPelagoPolicy('cursor')) {
+        this.updateState({ ...this.state, cursor: providerDisabledUsageSnapshot('cursor') })
+      }
       return
     }
     const cursorProviderSignal = this.providerUsageAbortSignal('cursor')
@@ -39,7 +40,7 @@ export abstract class RateLimitServiceExplicitProviderCycles extends RateLimitSe
     ])
     if (
       signal.aborted ||
-      (!options?.force && (cursorProviderSignal.aborted || !this.isProviderUsageEnabled('cursor')))
+      !this.isProviderAllowedForCycle('cursor', options?.force, cursorProviderSignal)
     ) {
       return
     }
@@ -54,7 +55,7 @@ export abstract class RateLimitServiceExplicitProviderCycles extends RateLimitSe
     })
     if (
       signal.aborted ||
-      (!options?.force && (cursorProviderSignal.aborted || !this.isProviderUsageEnabled('cursor')))
+      !this.isProviderAllowedForCycle('cursor', options?.force, cursorProviderSignal)
     ) {
       return
     }
@@ -73,7 +74,7 @@ export abstract class RateLimitServiceExplicitProviderCycles extends RateLimitSe
 
     if (
       signal.aborted ||
-      (!options?.force && (cursorProviderSignal.aborted || !this.isProviderUsageEnabled('cursor')))
+      !this.isProviderAllowedForCycle('cursor', options?.force, cursorProviderSignal)
     ) {
       return
     }
@@ -96,10 +97,13 @@ export abstract class RateLimitServiceExplicitProviderCycles extends RateLimitSe
     signal: AbortSignal,
     options?: { force?: boolean }
   ): Promise<void> {
-    if (signal.aborted) {
-      return
-    }
-    if (!options?.force && !this.isProviderUsageEnabled('opencode-go')) {
+    if (signal.aborted || !this.isProviderAllowedForCycle('opencode-go', options?.force)) {
+      if (this.isProviderBlockedByPelagoPolicy('opencode-go')) {
+        this.updateState({
+          ...this.state,
+          opencodeGo: providerDisabledUsageSnapshot('opencode-go')
+        })
+      }
       return
     }
     const opencodeProviderSignal = this.providerUsageAbortSignal('opencode-go')
@@ -111,8 +115,7 @@ export abstract class RateLimitServiceExplicitProviderCycles extends RateLimitSe
     if (
       signal.aborted ||
       opencodeGeneration !== this.opencodeFetchGeneration ||
-      (!options?.force &&
-        (opencodeProviderSignal.aborted || !this.isProviderUsageEnabled('opencode-go')))
+      !this.isProviderAllowedForCycle('opencode-go', options?.force, opencodeProviderSignal)
     ) {
       return
     }
@@ -153,8 +156,7 @@ export abstract class RateLimitServiceExplicitProviderCycles extends RateLimitSe
     if (
       signal.aborted ||
       opencodeGeneration !== this.opencodeFetchGeneration ||
-      (!options?.force &&
-        (opencodeProviderSignal.aborted || !this.isProviderUsageEnabled('opencode-go')))
+      !this.isProviderAllowedForCycle('opencode-go', options?.force, opencodeProviderSignal)
     ) {
       return
     }
@@ -182,10 +184,10 @@ export abstract class RateLimitServiceExplicitProviderCycles extends RateLimitSe
     signal: AbortSignal,
     options?: { force?: boolean }
   ): Promise<void> {
-    if (signal.aborted) {
-      return
-    }
-    if (!options?.force && !this.isProviderUsageEnabled('zcode')) {
+    if (signal.aborted || !this.isProviderAllowedForCycle('zcode', options?.force)) {
+      if (this.isProviderBlockedByPelagoPolicy('zcode')) {
+        this.updateState({ ...this.state, zcode: providerDisabledUsageSnapshot('zcode') })
+      }
       return
     }
     const zcodeProviderSignal = this.providerUsageAbortSignal('zcode')
@@ -195,7 +197,7 @@ export abstract class RateLimitServiceExplicitProviderCycles extends RateLimitSe
     if (
       signal.aborted ||
       zcodeGeneration !== this.zcodeFetchGeneration ||
-      (!options?.force && (zcodeProviderSignal.aborted || !this.isProviderUsageEnabled('zcode')))
+      !this.isProviderAllowedForCycle('zcode', options?.force, zcodeProviderSignal)
     ) {
       return
     }
@@ -238,7 +240,7 @@ export abstract class RateLimitServiceExplicitProviderCycles extends RateLimitSe
     if (
       signal.aborted ||
       zcodeGeneration !== this.zcodeFetchGeneration ||
-      (!options?.force && (zcodeProviderSignal.aborted || !this.isProviderUsageEnabled('zcode')))
+      !this.isProviderAllowedForCycle('zcode', options?.force, zcodeProviderSignal)
     ) {
       return
     }
@@ -263,7 +265,10 @@ export abstract class RateLimitServiceExplicitProviderCycles extends RateLimitSe
     signal: AbortSignal,
     options?: { force?: boolean }
   ): Promise<void> {
-    if (signal.aborted || (!options?.force && !this.isProviderUsageEnabled('deepseek'))) {
+    if (signal.aborted || !this.isProviderAllowedForCycle('deepseek', options?.force)) {
+      if (this.isProviderBlockedByPelagoPolicy('deepseek')) {
+        this.updateState({ ...this.state, deepseek: providerDisabledUsageSnapshot('deepseek') })
+      }
       return
     }
     const providerSignal = this.providerUsageAbortSignal('deepseek')
@@ -271,8 +276,7 @@ export abstract class RateLimitServiceExplicitProviderCycles extends RateLimitSe
     const genAtStart = this.deepseekFetchGeneration
     const resolved = await this.resolveDeepSeekConfig()
     const stillValid = () =>
-      !signal.aborted &&
-      (options?.force || (!providerSignal.aborted && this.isProviderUsageEnabled('deepseek')))
+      !signal.aborted && this.isProviderAllowedForCycle('deepseek', options?.force, providerSignal)
     if (!stillValid() || genAtStart !== this.deepseekFetchGeneration) {
       return
     }

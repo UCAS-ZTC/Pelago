@@ -2,6 +2,7 @@
 import { access } from 'node:fs/promises'
 import { join } from 'node:path'
 import { runProcess } from '@orca/process-host'
+import { BOT_TOOLS_TOKEN_ENV } from '../../shared/agent-session/lifecycle/launch/agent-session-caller-env'
 import {
   sealStructuredSessionChildAsync,
   STRUCTURED_CHILD_ENV_TO_DELETE
@@ -119,10 +120,12 @@ export function dedupeWin32EnvKeys(
   return out
 }
 
-/** Builds a clean child env free of pane hooks, gateway tokens, vendor keys & active vault secrets. */
+/** Builds a clean child env free of pane hooks, gateway tokens, vendor keys & active vault secrets.
+ *  Exposes `ORCA_BOT_TOOLS_TOKEN` ONLY when explicitly passed for a bot session (never inherited from `baseEnv`/`process.env`). */
 export async function buildSealedDirectShellEnv(args: {
   sessionId: string
   spawnToken?: string
+  botToolsToken?: string
   baseEnv?: Readonly<Record<string, string | undefined>>
   vaultSecrets?: readonly string[]
 }): Promise<Record<string, string>> {
@@ -148,6 +151,7 @@ export async function buildSealedDirectShellEnv(args: {
     clean[key] = val
   }
 
+  let sealedEnv: Record<string, string>
   if (args.spawnToken) {
     const sealed = await sealStructuredSessionChildAsync({
       sessionId: args.sessionId,
@@ -156,9 +160,15 @@ export async function buildSealedDirectShellEnv(args: {
       inheritedEnvToDelete: STRUCTURED_CHILD_ENV_TO_DELETE
     })
     const sealedDeletes = new Set(sealed.envToDelete.map((k) => k.toUpperCase()))
-    return dedupeWin32EnvKeys(sealed.env, sealedDeletes)
+    sealedEnv = dedupeWin32EnvKeys(sealed.env, sealedDeletes)
+  } else {
+    sealedEnv = dedupeWin32EnvKeys(clean, deleteNames)
   }
-  return dedupeWin32EnvKeys(clean, deleteNames)
+  const sessionBotToken = args.botToolsToken?.trim() || undefined
+  if (sessionBotToken) {
+    sealedEnv[BOT_TOOLS_TOKEN_ENV] = sessionBotToken
+  }
+  return sealedEnv
 }
 
 async function fileExistsAsync(path: string): Promise<boolean> {
@@ -219,6 +229,7 @@ export async function runDirectSandboxedShell(args: {
   launchDirectory: string
   sessionId: string
   spawnToken?: string
+  botToolsToken?: string
   command: string
   cwd?: string
   timeoutMs?: number
@@ -239,14 +250,18 @@ export async function runDirectSandboxedShell(args: {
       DIRECT_SHELL_MAX_TIMEOUT_MS
     )
   )
+  const sessionBotToken = args.botToolsToken?.trim() || undefined
+  const secrets = sessionBotToken
+    ? [...(args.vaultSecrets ?? []), sessionBotToken]
+    : (args.vaultSecrets ?? [])
   const env = await buildSealedDirectShellEnv({
     sessionId: args.sessionId,
     spawnToken: args.spawnToken,
+    botToolsToken: sessionBotToken,
     baseEnv: args.baseEnv,
-    vaultSecrets: args.vaultSecrets
+    vaultSecrets: secrets
   })
   const invocation = await resolveShellInvocation(command)
-  const secrets = args.vaultSecrets ?? []
 
   const res = await runProcess(
     {

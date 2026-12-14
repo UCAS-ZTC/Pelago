@@ -217,25 +217,8 @@ export const getLayoutEntries = createLocalizedCatalog((): SettingsSearchEntry[]
   getFollowSymlinkedDirectoriesEntry()
 ])
 
-export const getTitlebarEntries = createLocalizedCatalog((): SettingsSearchEntry[] => [
-  {
-    title: translate('auto.components.settings.appearance.search.fb2353b8dd', 'Titlebar app name'),
-    description: translate(
-      'auto.components.settings.appearance.search.18b4c4c30b',
-      'Show Orca in the titlebar.'
-    ),
-    keywords: [
-      ...translateSearchKeyword(
-        'auto.components.settings.appearance.search.bed343b03e',
-        'titlebar'
-      ),
-      ...translateSearchKeyword('auto.components.settings.appearance.search.1f2880a9d5', 'orca'),
-      ...translateSearchKeyword('auto.components.settings.appearance.search.36e006efc1', 'app'),
-      ...translateSearchKeyword('auto.components.settings.appearance.search.51f957ce39', 'name'),
-      ...translateSearchKeyword('auto.components.settings.appearance.search.a895d0f938', 'brand')
-    ]
-  }
-])
+/** Titlebar app name toggle was removed with Classic Rail; kept empty for callers. */
+export const getTitlebarEntries = (): SettingsSearchEntry[] => []
 
 export function getTilingWindowModeEntry(t: Translate = translate): SettingsSearchEntry {
   return {
@@ -302,7 +285,6 @@ export function getAppearancePaneSearchEntries(
     ...getZoomEntries(),
     ...getTerminalAppearanceSearchEntries(options),
     ...getLayoutEntries(),
-    ...getTitlebarEntries(),
     ...(options.showTilingWindowMode ? [getTilingWindowModeEntry()] : []),
     ...getReduceVisualEffectsEntries(),
     ...getStatusBarEntries(),

@@ -1,14 +1,5 @@
 import { Suspense } from 'react'
-import {
-  ArrowRight,
-  BellRing,
-  KeyRound,
-  MessageSquare,
-  Radio,
-  ShieldCheck,
-  Smartphone,
-  Wifi
-} from 'lucide-react'
+import { ArrowLeft, ArrowRight, MessageSquare, ShieldCheck, Smartphone, Wifi } from 'lucide-react'
 import { lazyWithRetry as lazy } from '@/app-shell/startup/lazy-with-retry'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
@@ -18,6 +9,8 @@ import type { PairingNetworkInterface } from '../../../../shared/remote-runtime/
 import { HeroFlow, type Platform, type StepIndex } from './MobileHero'
 import { HeroIntro } from './MobileHeroIntro'
 import { HeroPaired } from './MobileHeroPairedDevices'
+import { MobileHeroPairingStep } from './MobileHeroPairingStep'
+import { PelagoMobileImBridgeAside, StandaloneMobileIntro } from './PelagoMobileStandaloneCard'
 import type { PairedMobileDevice } from './paired-mobile-devices'
 import { getInstallCopy } from './mobile-platform-copy'
 import type { MobilePageStage } from './mobile-page-stage'
@@ -156,22 +149,76 @@ export function MobilePageContent({
       ) : null}
       <section className="mp-hero">
         <div className="mp-hero-copy">
-          {stage === null ? null : stage === 'intro' ? (
-            <HeroIntro onStart={enterFlow} />
-          ) : stage === 'paired' ? (
+          {stage === null ? null : stage === 'paired' ? (
             <HeroPaired
               devices={devices}
               onPairAnother={pairAnotherDevice}
               onRevoke={(id) => revokeDevice(id)}
               revokingDeviceIds={revokingDeviceIds}
             />
+          ) : !cloudCompatEnabled ? (
+            stage === 'intro' || stepIdx === 0 ? (
+              <StandaloneMobileIntro
+                onOpenImChannels={openImChannels}
+                onPairLanDevice={pairAnotherDevice}
+              />
+            ) : (
+              <div className="mp-flow-card" data-pelago-standalone-lan-pairing="">
+                <MobileHeroPairingStep
+                  pairQrDataUrl={pairQrDataUrl}
+                  pairQrSize={pairQrSize}
+                  pairingUrl={pairingUrl}
+                  pairingQrError={pairingQrError}
+                  relayMintFailure={relayMintFailure}
+                  onUseLan={onUseLan}
+                  onRetryRelay={onRetryRelay}
+                  onCopyRelayDiagnostics={onCopyRelayDiagnostics}
+                  pairLoading={pairLoading}
+                  connectionMode={connectionMode}
+                  onConnectionModeChange={handleConnectionModeChange}
+                  onRegeneratePairing={() => generatePairing(true)}
+                  canGeneratePairing={canGeneratePairing}
+                  onCopyPairingCode={copyPairingCode}
+                  networkInterfaces={networkInterfaces}
+                  customAddresses={customAddresses}
+                  selectedAddress={selectedAddress}
+                  selectedAddressIsCustom={selectedAddressIsCustom}
+                  onSelectedAddressChange={handleAddressChange}
+                  onCustomAddressSelect={onCustomAddressSelect}
+                  onCustomAddressRemove={onCustomAddressRemove}
+                  beforeCustomAddressChange={beforeCustomAddressChange}
+                  onRefreshNetworkInterfaces={loadNetworkInterfaces}
+                  refreshingNetworkInterfaces={refreshingNetworkInterfaces}
+                />
+                <div className="mp-flow-actions">
+                  <button type="button" className="mp-flow-back" onClick={handleBack}>
+                    <ArrowLeft className="size-3" />
+                    {t('auto.components.mobile.MobileHero.b622eba64d', 'Back')}
+                  </button>
+                  {devices.length > 0 ? (
+                    <button
+                      type="button"
+                      className="mp-primary-action mp-flow-primary-action"
+                      onClick={() => showPairedDevices(devices.length)}
+                    >
+                      {t('auto.components.mobile.MobileHero.3f90dbd274', 'Done')}
+                      <ArrowRight className="size-3.5" />
+                    </button>
+                  ) : (
+                    <span />
+                  )}
+                </div>
+              </div>
+            )
+          ) : stage === 'intro' ? (
+            <HeroIntro onStart={enterFlow} />
           ) : (
             <HeroFlow
               stepIdx={stepIdx}
               platform={platform}
               onPlatformChange={setPlatform}
               installQrUrl={installQrUrl}
-              installCopy={getInstallCopy(platform, t)}
+              installCopy={getInstallCopy(platform, t, true)}
               onOpenAndroidInstallGuide={openAndroidInstallGuide}
               onOpenInstallUrl={openInstallUrl}
               onCopyInstallUrl={copyInstallUrl}
@@ -216,65 +263,7 @@ export function MobilePageContent({
             </Suspense>
           </div>
         ) : (
-          <aside
-            data-pelago-mobile-im-card=""
-            className="flex w-full max-w-[600px] flex-col justify-between gap-5 rounded-2xl border border-border bg-card p-(--mp-flow-card-padding) text-card-foreground shadow-xs"
-          >
-            <div className="space-y-4">
-              <div className="flex items-center gap-2">
-                <div className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-border bg-muted/50">
-                  <MessageSquare className="size-4 text-foreground" aria-hidden />
-                </div>
-                <span className="rounded-full border border-border bg-accent px-2.5 py-0.5 text-2xs font-medium text-accent-foreground">
-                  {t('pelago.mobile.imCardEyebrow', 'Zero Public IP · Official Protocols')}
-                </span>
-              </div>
-              <div className="space-y-1.5">
-                <h2 className="text-lg font-semibold tracking-tight text-foreground">
-                  {t('pelago.mobile.imCardTitle', 'Control Pelago from Feishu / Telegram')}
-                </h2>
-                <p className="text-xs leading-relaxed text-muted-foreground">
-                  {t(
-                    'pelago.mobile.imCardDesc',
-                    'Connect official Feishu Long Connection or Telegram Bot polling with zero public IP — chat with employees, run 0-token commands, and approve governance or tool requests from your phone.'
-                  )}
-                </p>
-              </div>
-              <ul className="space-y-2.5 text-xs text-muted-foreground">
-                <li className="flex items-start gap-2">
-                  <Radio className="mt-0.5 size-3.5 shrink-0 text-foreground/75" aria-hidden />
-                  <span>
-                    {t(
-                      'pelago.mobile.imBulletProtocol',
-                      'Outbound Feishu WebSocket & Telegram Bot polling — no webhook or port forwarding.'
-                    )}
-                  </span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <KeyRound className="mt-0.5 size-3.5 shrink-0 text-foreground/75" aria-hidden />
-                  <span>
-                    {t(
-                      'pelago.mobile.imBulletPairing',
-                      'One-time 6-digit pairing code and strict chat allowlist stored locally.'
-                    )}
-                  </span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <BellRing className="mt-0.5 size-3.5 shrink-0 text-foreground/75" aria-hidden />
-                  <span>
-                    {t(
-                      'pelago.mobile.imBulletNotify',
-                      'Push alerts for task completions, errors, and approval cards.'
-                    )}
-                  </span>
-                </li>
-              </ul>
-            </div>
-            <Button type="button" size="sm" onClick={openImChannels} className="w-full">
-              <span>{t('pelago.mobile.imCardAction', 'Configure IM Channels')}</span>
-              <ArrowRight className="size-3.5" aria-hidden />
-            </Button>
-          </aside>
+          <PelagoMobileImBridgeAside onOpenImChannels={openImChannels} />
         )}
       </section>
 

@@ -1,3 +1,4 @@
+import { isStatusBarProviderAllowedByPelagoPolicy } from '../../../shared/agent-launch/catalog/pelago-external-agent-policy'
 import { isTuiAgentEnabled } from '../../../shared/agent-launch/catalog/tui-agent-selection'
 import type { GlobalSettings } from '../../../shared/settings/global-settings-types'
 import { DEFAULT_STATUS_BAR_ITEMS } from '../../../shared/status-bar/status-bar-defaults'
@@ -10,6 +11,7 @@ import type {
 
 type UsagePolicySettings = {
   disabledTuiAgents: GlobalSettings['disabledTuiAgents']
+  pelagoEnabledExternalAgents?: GlobalSettings['pelagoEnabledExternalAgents']
   claudeManagedAccounts: readonly unknown[]
   codexManagedAccounts: readonly unknown[]
 }
@@ -19,13 +21,19 @@ type UsagePolicyUI = {
   statusBarItems?: readonly StatusBarItem[]
 }
 
-/** Decide whether a host may poll a provider's usage from its agent toggle and visible surfaces. */
+/** Decide whether a host may poll a provider's usage from Plan A policy, agent toggles, and visible surfaces. */
 export function resolveProviderUsagePolicy(
   provider: GatedUsageProvider,
   settings: UsagePolicySettings,
   ui: UsagePolicyUI | undefined,
   context: ProviderUsagePolicyContext
 ): ProviderUsagePolicy {
+  // Enforce Pelago Plan A opt-in gate across all 12 external quota providers (fail-closed when absent).
+  if (
+    !isStatusBarProviderAllowedByPelagoPolicy(provider, settings.pelagoEnabledExternalAgents ?? [])
+  ) {
+    return 'disabled-by-pelago-policy'
+  }
   const statusBarVisible = ui?.statusBarVisible !== false
   const statusBarItems = ui?.statusBarItems ?? DEFAULT_STATUS_BAR_ITEMS
   const statusBarItemShown = statusBarItems.includes(provider)
@@ -47,6 +55,8 @@ export function resolveProviderUsagePolicy(
         (usageSurfaceShown && settings.codexManagedAccounts.length > 0)
         ? 'enabled'
         : 'disabled'
+    case 'kimi':
+      return isTuiAgentEnabled('kimi', disabled) ? 'enabled' : 'disabled'
     case 'grok':
       return isTuiAgentEnabled('grok', disabled) ? 'enabled' : 'disabled'
     case 'antigravity':
@@ -57,9 +67,9 @@ export function resolveProviderUsagePolicy(
         ? 'enabled'
         : 'disabled'
     case 'cursor':
-      return isTuiAgentEnabled('cursor', disabled) || usageSurfaceShown ? 'enabled' : 'disabled'
+      return isTuiAgentEnabled('cursor', disabled) && usageSurfaceShown ? 'enabled' : 'disabled'
     case 'copilot':
-      return isTuiAgentEnabled('copilot', disabled) || usageSurfaceShown ? 'enabled' : 'disabled'
+      return isTuiAgentEnabled('copilot', disabled) && usageSurfaceShown ? 'enabled' : 'disabled'
     case 'muse':
       return isTuiAgentEnabled('muse', disabled) && usageSurfaceShown ? 'enabled' : 'disabled'
     case 'minimax':

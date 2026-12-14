@@ -6,6 +6,7 @@ import { useTranslate, type Translate } from '@/i18n/use-translate'
 import { useBotGitHub } from '@/lib/bot-github-state'
 import { useBotLinear } from '@/lib/bot-linear-state'
 import { useBotSlack } from '@/lib/bot-slack-state'
+import { useAppStore } from '@/store'
 import type { Bot } from '../../../../shared/bot-types'
 import { ztcBotGoogleEnabled } from '../../../../shared/ztc-bots/ztc-bot-shared-defaults'
 import {
@@ -24,6 +25,7 @@ import { useGoogleHost } from './google/google-connect-client'
 import { linearCardFace } from './linear/bot-linear-card-face'
 import { slackCardFace } from './slack/bot-slack-card-face'
 import { botConnectorTitleSeparator } from './bot-connector-titles'
+import { isCloudOnlyBotConnector } from './bot-connectors'
 import { translate } from '@/i18n/i18n'
 
 export type {
@@ -55,37 +57,41 @@ const EMPTY_INVENTORY: BotConnectorInventory = { entries: [], unresolved: [] }
  */
 export function useBotConnectorEntries(
   bot: Bot | null,
-  appsCheck: Extract<BotToolsCheck, 'apps' | 'finished'> = 'finished'
+  appsCheck: Extract<BotToolsCheck, 'apps' | 'finished'> = 'finished',
+  enabled = true
 ): BotConnectorEntry[] {
-  return useBotConnectorInventory(bot, appsCheck).entries
+  return useBotConnectorInventory(bot, appsCheck, enabled).entries
 }
 
 export function useBotConnectorInventory(
   bot: Bot | null,
-  appsCheck: Extract<BotToolsCheck, 'apps' | 'finished'>
+  appsCheck: Extract<BotToolsCheck, 'apps' | 'finished'>,
+  enabled = true
 ): BotConnectorInventory {
-  const shown = bot !== null
-  const slack = useBotSlack(bot)
-  const hostId = bot?.hostId ?? ownBotHost().hostId
-  const linear = useBotLinear(hostId, shown)
-  const github = useBotGitHub(hostId, shown)
+  const cloudCompatEnabled = useAppStore((s) => s.settings?.pelagoCloudCompatEnabled === true)
+  const activeBot = enabled ? bot : null
+  const cloudActive = activeBot !== null && cloudCompatEnabled
+  const slack = useBotSlack(cloudActive ? activeBot : null)
+  const hostId = activeBot?.hostId ?? ownBotHost().hostId
+  const linear = useBotLinear(hostId, cloudActive)
+  const github = useBotGitHub(hostId, cloudActive)
   // No bot shown (or one with Google opted out) reads nothing, so the host it would read is only a placeholder.
-  const googleOn = bot !== null && ztcBotGoogleEnabled(bot.google)
-  const google = useGoogleHost(bot ? botTarget(bot) : ownBotHost().target, googleOn)
-  const composio = useComposioBot(bot)
-  const { view: tools } = useBotTools(bot, appsCheck)
+  const googleOn = activeBot !== null && ztcBotGoogleEnabled(activeBot.google)
+  const google = useGoogleHost(activeBot ? botTarget(activeBot) : ownBotHost().target, googleOn)
+  const composio = useComposioBot(activeBot)
+  const { view: tools } = useBotTools(activeBot, appsCheck)
   // Changes with the UI language, so the translated titles follow a switch.
   const t = useTranslate()
   // The panel header, tab and toggle all read it, so one list per change of its sources.
   return useMemo(() => {
-    if (!bot) {
+    if (!activeBot) {
       return EMPTY_INVENTORY
     }
     const unresolved: string[] = []
-    if (ztcBotGoogleEnabled(bot.google) && google.status !== 'ready') {
+    if (ztcBotGoogleEnabled(activeBot.google) && google.status !== 'ready') {
       unresolved.push('google')
     }
-    if (bot.github && github.status !== 'ready') {
+    if (cloudCompatEnabled && activeBot.github && github.status !== 'ready') {
       unresolved.push('github')
     }
     if (!composio.status || (composio.status.key !== 'none' && !composio.connections)) {
@@ -94,11 +100,16 @@ export function useBotConnectorInventory(
     if (tools.status !== 'ready') {
       unresolved.push('app')
     }
-    return {
-      entries: botConnectorEntries(bot, { slack, linear, github, google, composio, tools }, t),
-      unresolved
-    }
-  }, [bot, slack, linear, github, google, composio, tools, t])
+    const allEntries = botConnectorEntries(
+      activeBot,
+      { slack, linear, github, google, composio, tools },
+      t
+    )
+    const entries = cloudCompatEnabled
+      ? allEntries
+      : allEntries.filter((entry) => !isCloudOnlyBotConnector(entry.kind))
+    return { entries, unresolved }
+  }, [activeBot, cloudCompatEnabled, slack, linear, github, google, composio, tools, t])
 }
 
 /** The list itself, from the bot and its sources. */

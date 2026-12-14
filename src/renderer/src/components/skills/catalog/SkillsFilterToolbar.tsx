@@ -42,7 +42,8 @@ export function SkillsFilterToolbar({
   linkCountKnown,
   onOpenSharedLinks,
   onSelectSource,
-  onFiltersChange
+  onFiltersChange,
+  showSharedLinks = true
 }: {
   view: SkillsPageView
   filters: SkillsFilterState
@@ -55,6 +56,7 @@ export function SkillsFilterToolbar({
   onOpenSharedLinks: () => void
   onSelectSource: (next: SkillsFilterState['sourceKind']) => void
   onFiltersChange: (next: SkillsFilterState) => void
+  showSharedLinks?: boolean
 }): React.JSX.Element {
   const t = useTranslate()
   const inputRef = useRef<HTMLInputElement>(null)
@@ -88,12 +90,16 @@ export function SkillsFilterToolbar({
                 label: sourceKindLabel(kind, t),
                 count: totalCount === null ? null : sourceCounts[kind]
               })),
-              {
-                value: 'shared',
-                label: t('auto.components.skills.SkillsPage.sharedLinks', 'Shared links'),
-                count: linkCountKnown ? linkCount : null,
-                separatorBefore: true
-              }
+              ...(showSharedLinks
+                ? [
+                    {
+                      value: 'shared' as const,
+                      label: t('auto.components.skills.SkillsPage.sharedLinks', 'Shared links'),
+                      count: linkCountKnown ? linkCount : null,
+                      separatorBefore: true
+                    }
+                  ]
+                : [])
             ]}
           />
         }

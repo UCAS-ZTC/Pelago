@@ -1,4 +1,6 @@
 // Who can ask the bot, every connector at once: each Slack workspace, Linear workspace and GitHub org's own whole list.
+import { useTranslate } from '@/i18n/use-translate'
+import { useAppStore } from '@/store'
 import type { Bot, BotLinear } from '../../../../../shared/bot-types'
 import type { ConnectorGitHubInstallation } from '../../../../../shared/connector-bot-github-contract'
 import { BotNoConnectors } from '../../settings/bots/BotConnectorsSection'
@@ -75,15 +77,36 @@ function GitHubPeople({
 }
 
 export function BotWhoCanAskPage({ bot }: { bot: Bot }): React.JSX.Element {
-  const entries = useBotConnectorEntries(bot).filter(
-    (entry): entry is PeopleEntry =>
-      entry.kind === 'slack' || entry.kind === 'linear' || entry.kind === 'github'
+  const t = useTranslate()
+  const cloudCompatEnabled = useAppStore(
+    (state) => state.settings?.pelagoCloudCompatEnabled === true
   )
+  const rawEntries = useBotConnectorEntries(bot, 'finished', cloudCompatEnabled)
+  const entries = cloudCompatEnabled
+    ? rawEntries.filter(
+        (entry): entry is PeopleEntry =>
+          entry.kind === 'slack' || entry.kind === 'linear' || entry.kind === 'github'
+      )
+    : []
   // Paired servers ask agents on this computer once it takes their asks: listed even with no connector.
   const pairedServers =
     bot.hostId === LOCAL_EXECUTION_HOST_ID && pairedServerAsksOn() ? (
       <BotPairedServersWhoCanAsk bot={bot} />
     ) : null
+  if (!cloudCompatEnabled) {
+    return (
+      <>
+        {pairedServers ?? (
+          <p className="px-1 text-xs leading-5 text-muted-foreground">
+            {t(
+              'pelago.bots.whoCanAsk.standaloneNote',
+              'This employee only responds to you on this computer and to allowlisted chats in Feishu or Telegram IM Channels.'
+            )}
+          </p>
+        )}
+      </>
+    )
+  }
   if (entries.length === 0) {
     return (
       <>

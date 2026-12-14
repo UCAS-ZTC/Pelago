@@ -13,6 +13,7 @@ import {
   type DirectToolDiff
 } from './pelago-direct-file-io'
 import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
+import { withDirectBotTokenSecret } from './pelago-direct-bot-token'
 import {
   ensureSandboxedParentDir,
   resolveSandboxedDeletePath,
@@ -41,6 +42,8 @@ export type DirectToolRunContext = {
   botId?: string
   worktreeId?: string | null
   spawnToken?: string
+  botToolsToken?: string
+  getBotToolsToken?: () => string | undefined
   signal?: AbortSignal
   baseEnv?: Readonly<Record<string, string | undefined>>
   vaultSecrets?: readonly string[]
@@ -224,7 +227,8 @@ export async function executeDirectSandboxedTool(
   args: Record<string, unknown>,
   ctx: DirectToolRunContext
 ): Promise<DirectToolExecutionOutput> {
-  const secrets = ctx.vaultSecrets ?? []
+  const liveBotToolsToken = ctx.getBotToolsToken ? ctx.getBotToolsToken() : ctx.botToolsToken
+  const secrets = withDirectBotTokenSecret(ctx.vaultSecrets, ctx.botToolsToken, liveBotToolsToken)
   const scrubOut = (out: DirectToolExecutionOutput): DirectToolExecutionOutput => ({
     ...out,
     text: scrubDirectToolText(out.text, secrets),
@@ -261,6 +265,7 @@ export async function executeDirectSandboxedTool(
           launchDirectory: ctx.launchDirectory,
           sessionId: ctx.sessionId,
           spawnToken: ctx.spawnToken,
+          botToolsToken: liveBotToolsToken,
           command: requiredString(args, 'command'),
           cwd: optionalString(args, 'cwd'),
           timeoutMs: optionalPositiveInt(args, 'timeout_ms'),

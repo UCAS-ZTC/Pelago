@@ -3,24 +3,7 @@
 // narrow the detail opens in place of the list. Use opens New bot over it, prefilled: nothing is made
 // before its Create.
 import { useEffect, useMemo, useRef, useState } from 'react'
-import {
-  BookOpen,
-  ChevronLeft,
-  CodeXml,
-  FileText,
-  Gift,
-  LayoutGrid,
-  Link2,
-  Megaphone,
-  MessagesSquare,
-  Palette,
-  Plus,
-  Rocket,
-  Search,
-  UserRoundCheck,
-  Wrench,
-  X
-} from 'lucide-react'
+import { ChevronLeft, LayoutGrid, Link2, Plus, Search, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
@@ -40,13 +23,14 @@ import {
 } from '../PelagoNewBotDepartmentBanner'
 import { openBotShareLink } from '../sharing/bot-share-receive-open'
 import { templateProposal, type BotProposal } from '../../../../../shared/bots/bot-proposal'
-import {
-  BOT_TEMPLATE_CATEGORIES,
-  type BotTemplate,
-  type BotTemplateCategory
-} from '../../../../../shared/bots/bot-templates'
+import type { BotTemplate, BotTemplateCategory } from '../../../../../shared/bots/bot-templates'
 import { botTemplateGroups, botTemplateMatches } from '../../../../../shared/bots/bot-template-view'
 import { botTemplateBotName, botTemplateText } from '../../../../../shared/bots/bot-template-text'
+import {
+  BOT_TEMPLATE_CATEGORY_ICONS,
+  isBotTemplateVisible,
+  visibleBotTemplateCategories
+} from './bot-template-dialog-helpers'
 import { BotTemplateDetail } from './BotTemplateDetail'
 import { BotTemplateRow } from './BotTemplateRow'
 import { botTemplateCategoryLabel } from './bot-template-labels'
@@ -55,19 +39,6 @@ import { BotTemplatesEmpty } from './BotTemplatesEmpty'
 // Below this dialog width the detail column folds away (the @max-[56rem] classes, 896px) and a row opens
 // the detail in place of the list.
 const DETAIL_COLUMN_MIN_WIDTH = 896
-
-const CATEGORY_ICONS: Record<BotTemplateCategory, typeof CodeXml> = {
-  personal: UserRoundCheck,
-  growth: Megaphone,
-  deals: Gift,
-  creative: Palette,
-  research: BookOpen,
-  ops: Wrench,
-  coding: CodeXml,
-  planning: FileText,
-  releases: Rocket,
-  support: MessagesSquare
-}
 
 /** Mounted only while `activeModal` is 'bot-templates', so search, scroll and the in-place detail start fresh. */
 export default function BotTemplatesDialog(): React.JSX.Element {
@@ -83,6 +54,9 @@ type Creating = { proposal?: BotProposal; purpose?: string }
 
 function BotTemplatesDialogContent({ onClose }: { onClose: () => void }): React.JSX.Element {
   const t = useTranslate()
+  const cloudCompatEnabled = useAppStore(
+    (state) => state.settings?.pelagoCloudCompatEnabled === true
+  )
   const asked = useAppStore((state) =>
     typeof state.modalData.templateId === 'string' ? state.modalData.templateId : null
   )
@@ -108,10 +82,16 @@ function BotTemplatesDialogContent({ onClose }: { onClose: () => void }): React.
   const rows = useRef(new Map<string, HTMLDivElement>())
   const invoker = useRef<HTMLElement | null>(null)
 
-  const label = (category: BotTemplateCategory) => botTemplateCategoryLabel(category, t)
+  const label = (option: BotTemplateCategory) => botTemplateCategoryLabel(option, t)
+  const visibleCategories = useMemo(
+    () => visibleBotTemplateCategories(cloudCompatEnabled),
+    [cloudCompatEnabled]
+  )
+  const activeCategory = category && visibleCategories.includes(category) ? category : null
   const groups = botTemplateGroups(
     (template) =>
-      (!category || template.category === category) &&
+      isBotTemplateVisible(template, cloudCompatEnabled) &&
+      (!activeCategory || template.category === activeCategory) &&
       botTemplateMatches(template, query, label, (english) => botTemplateText(english, t))
   )
   const shown = groups.flatMap((group) => group.templates)
@@ -210,17 +190,19 @@ function BotTemplatesDialogContent({ onClose }: { onClose: () => void }): React.
           <DialogTitle className="min-w-0 flex-1">
             {t('bots.templates.title', 'Bot templates')}
           </DialogTitle>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              onClose()
-              openBotShareLink(null)
-            }}
-          >
-            <Link2 className="size-4" />
-            {t('bots.templates.fromLink', 'From a link')}
-          </Button>
+          {cloudCompatEnabled ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                onClose()
+                openBotShareLink(null)
+              }}
+            >
+              <Link2 className="size-4" />
+              {t('bots.templates.fromLink', 'From a link')}
+            </Button>
+          ) : null}
           <Button variant="outline" size="sm" onClick={() => openNewBot({})}>
             <Plus className="size-4" />
             {t('bots.templates.blank', 'Blank bot')}
@@ -275,13 +257,11 @@ function BotTemplatesDialogContent({ onClose }: { onClose: () => void }): React.
                     variant="chip"
                     size="xs"
                     spacing={1.5}
-                    value={category ?? 'all'}
+                    value={activeCategory ?? 'all'}
                     aria-label={t('bots.templates.filterCategory', 'Filter by category')}
                     className="w-max"
                     onValueChange={(value) => {
-                      setCategory(
-                        BOT_TEMPLATE_CATEGORIES.find((option) => option === value) ?? null
-                      )
+                      setCategory(visibleCategories.find((option) => option === value) ?? null)
                       listRef.current?.scrollTo({ top: 0 })
                     }}
                   >
@@ -289,8 +269,8 @@ function BotTemplatesDialogContent({ onClose }: { onClose: () => void }): React.
                       <LayoutGrid className="size-3" aria-hidden />
                       {t('bots.templates.allCategories', 'All')}
                     </ToggleGroupItem>
-                    {BOT_TEMPLATE_CATEGORIES.map((option) => {
-                      const Icon = CATEGORY_ICONS[option]
+                    {visibleCategories.map((option) => {
+                      const Icon = BOT_TEMPLATE_CATEGORY_ICONS[option]
                       return (
                         <ToggleGroupItem key={option} value={option}>
                           <Icon className="size-3" aria-hidden />
@@ -318,7 +298,7 @@ function BotTemplatesDialogContent({ onClose }: { onClose: () => void }): React.
                     className="px-6 pb-8"
                   >
                     {groups.map((group) => {
-                      const Icon = CATEGORY_ICONS[group.category]
+                      const Icon = BOT_TEMPLATE_CATEGORY_ICONS[group.category]
                       return (
                         <section
                           key={group.category}

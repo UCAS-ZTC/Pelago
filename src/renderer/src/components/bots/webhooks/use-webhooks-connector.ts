@@ -2,12 +2,15 @@
 // and it shows only once the bot's host says webhooks are on.
 import { botTarget, type BotRef } from '@/lib/bot-hosts'
 import { translate } from '@/i18n/i18n'
+import { useAppStore } from '@/store'
 import { useBotWebhooks } from './use-webhook-data'
 
 /** Null until the host answers, and while the cloud or this Orca has no webhooks: nothing to offer then. */
-export function useWebhooksConnector(bot: BotRef): 'added' | 'available' | null {
-  const read = useBotWebhooks(botTarget(bot), bot.id)
-  if (read.status !== 'ready') {
+export function useWebhooksConnector(bot: BotRef, enabled = true): 'added' | 'available' | null {
+  const cloudCompatEnabled = useAppStore((s) => s.settings?.pelagoCloudCompatEnabled === true)
+  const active = enabled && cloudCompatEnabled
+  const read = useBotWebhooks(botTarget(bot), bot.id, active)
+  if (!active || read.status !== 'ready') {
     return null
   }
   return read.value.length > 0 ? 'added' : 'available'

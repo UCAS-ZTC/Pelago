@@ -16,6 +16,7 @@ import {
 import { useArtifactPagination } from './useArtifactPagination'
 import { useArtifactDeletion } from './use-artifact-deletion'
 import { ArtifactLiveRegion } from './ArtifactLiveRegion'
+import { PelagoLocalArtifactsView } from './PelagoLocalArtifactsView'
 
 /** Why after a frame: the pressed control (pill ×, Clear, Delete, a deleted row) unmounts on commit and
  * drops focus to body. Only then does focus move: to the Filters button, or to the page itself once the
@@ -36,6 +37,16 @@ function focusIfDropped(
 }
 
 export default function ArtifactsPage(): React.JSX.Element {
+  const cloudCompatEnabled = useAppStore(
+    (state) => state.settings?.pelagoCloudCompatEnabled === true
+  )
+  if (!cloudCompatEnabled) {
+    return <PelagoLocalArtifactsView />
+  }
+  return <CloudArtifactsPage />
+}
+
+function CloudArtifactsPage(): React.JSX.Element {
   const t = useTranslate()
   const closePage = useAppStore((state) => state.closeArtifactsPage)
   const authStatus = useAppStore((state) => state.orcaProfileAuthStatus)

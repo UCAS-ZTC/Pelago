@@ -41,7 +41,10 @@ function exitSettingsAndRun(fn: (state: ReturnType<typeof useAppStore.getState>)
   })
 }
 
-function buildDomainJumpEntries(t: Translate): PelagoDomainJumpEntry[] {
+function buildDomainJumpEntries(
+  t: Translate,
+  cloudCompatEnabled: boolean
+): PelagoDomainJumpEntry[] {
   const teamLabel = t('ztc.rail.team', 'Team')
   const hubLabel = t('ztc.rail.hub', 'Hub')
   const codeLabel = t('ztc.rail.code', 'Code')
@@ -144,18 +147,24 @@ function buildDomainJumpEntries(t: Translate): PelagoDomainJumpEntry[] {
       title: t('ztc.hub.tabs.skills', 'Skills'),
       domainLabel: hubLabel,
       icon: BookOpen,
-      keywords: ['skill', 'skills', 'share skills', 'shared links', '技能', '分享', '链接', '連結'],
+      keywords: cloudCompatEnabled
+        ? ['skill', 'skills', 'share skills', 'shared links', '技能', '分享', '链接', '連結']
+        : ['skill', 'skills', '技能'],
       run: () => exitSettingsAndRun((s) => s.openSkillsPage())
     },
-    {
-      id: 'jump-hub-plugins',
-      title: t('ztc.hub.tabs.plugins', 'Plugins'),
-      domainLabel: hubLabel,
-      icon: Blocks,
-      desktopOnly: true,
-      keywords: ['plugin', 'plugins', 'extension', '插件', '外掛', '扩展', '擴充'],
-      run: () => exitSettingsAndRun((s) => s.openPluginsPage())
-    },
+    ...(cloudCompatEnabled
+      ? [
+          {
+            id: 'jump-hub-plugins',
+            title: t('ztc.hub.tabs.plugins', 'Plugins'),
+            domainLabel: hubLabel,
+            icon: Blocks,
+            desktopOnly: true,
+            keywords: ['plugin', 'plugins', 'extension', '插件', '外掛', '扩展', '擴充'],
+            run: () => exitSettingsAndRun((s) => s.openPluginsPage())
+          }
+        ]
+      : []),
     {
       id: 'jump-code-tasks',
       title: t('ztc.code.tabs.externalTasks', 'Issues & PRs'),
@@ -212,13 +221,14 @@ function buildDomainJumpEntries(t: Translate): PelagoDomainJumpEntry[] {
 export function getMatchingPelagoDomainJumps(
   query: string,
   webClient: boolean,
-  t: Translate
+  t: Translate,
+  cloudCompatEnabled = false
 ): PelagoDomainJumpEntry[] {
   const normalized = query.trim().toLowerCase()
   if (!normalized) {
     return []
   }
-  return buildDomainJumpEntries(t)
+  return buildDomainJumpEntries(t, cloudCompatEnabled)
     .filter((entry) => {
       if (entry.desktopOnly && webClient) {
         return false
@@ -302,7 +312,11 @@ export function PelagoSettingsSearchDomainJumps({
   )
 }
 
-export function PelagoSettingsSidebarDomainFooter(): React.JSX.Element {
+export function PelagoSettingsSidebarDomainFooter({
+  cloudCompatEnabled = false
+}: {
+  cloudCompatEnabled?: boolean
+} = {}): React.JSX.Element {
   const t = useTranslate()
   const webClient = isWebClientLocation()
   const items = [
@@ -340,7 +354,12 @@ export function PelagoSettingsSidebarDomainFooter(): React.JSX.Element {
       <p className="mb-1.5 px-1 text-2xs text-muted-foreground">
         {webClient
           ? t('ztc.settings.relocatedHintWeb', 'MCP & Skills moved to workspaces')
-          : t('ztc.settings.relocatedHint', 'Bots, MCP, Skills & Plugins moved to workspaces')}
+          : cloudCompatEnabled
+            ? t('ztc.settings.relocatedHint', 'Bots, MCP, Skills & Plugins moved to workspaces')
+            : t(
+                'pelago.settings.relocatedHintStandalone',
+                'Bots, MCP & Skills moved to workspaces'
+              )}
       </p>
       <div className="flex flex-wrap gap-1">
         {items.map((item) => {

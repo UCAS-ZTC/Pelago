@@ -106,8 +106,25 @@ function createMockWindow(focused = true) {
   return win
 }
 
+const ALL_TEST_EXTERNAL_AGENTS: TuiAgent[] = [
+  'claude',
+  'claude-agent-teams',
+  'codex',
+  'antigravity',
+  'opencode',
+  'opencode2',
+  'kimi',
+  'grok',
+  'cursor',
+  'copilot',
+  'zcode',
+  'muse',
+  'dsh'
+]
+
 type PolicyHarnessState = {
   disabledTuiAgents: TuiAgent[]
+  pelagoEnabledExternalAgents?: TuiAgent[]
   statusBarVisible?: boolean
   statusBarItems?: StatusBarItem[]
   claudeManagedAccounts?: { id: string }[]
@@ -120,6 +137,7 @@ function wirePolicy(service: RateLimitService, state: PolicyHarnessState) {
       provider,
       {
         disabledTuiAgents: state.disabledTuiAgents,
+        pelagoEnabledExternalAgents: state.pelagoEnabledExternalAgents ?? ALL_TEST_EXTERNAL_AGENTS,
         claudeManagedAccounts: state.claudeManagedAccounts ?? [],
         codexManagedAccounts: state.codexManagedAccounts ?? []
       },
@@ -397,13 +415,13 @@ describe('RateLimitService disabled and hidden provider usage gating', () => {
       expect(fetchCodexRateLimits).not.toHaveBeenCalled()
       expect(fetchMiniMaxRateLimits).not.toHaveBeenCalled()
 
-      // A paired viewer shows separately configured accounts and MiniMax.
+      // A paired viewer shows separately configured accounts while MiniMax stays off under Plan A.
       const releaseViewer = service.addUsageViewer()
       try {
         const watched = await service.refreshIfStale()
         expect(watched.claude?.session?.usedPercent).toBe(11)
         expect(watched.codex?.session?.usedPercent).toBe(22)
-        expect(watched.minimax?.session?.usedPercent).toBe(55)
+        expect(watched.minimax?.status).toBe('unavailable')
       } finally {
         releaseViewer()
       }
@@ -418,7 +436,7 @@ describe('RateLimitService disabled and hidden provider usage gating', () => {
         const reconnected = await service.refreshIfStale()
         expect(reconnected.claude?.session?.usedPercent).toBe(11)
         expect(reconnected.codex?.session?.usedPercent).toBe(22)
-        expect(reconnected.minimax?.session?.usedPercent).toBe(55)
+        expect(reconnected.minimax?.status).toBe('unavailable')
         expect(fetchActiveClaudeRateLimits).not.toHaveBeenCalled()
         expect(fetchCodexRateLimits).not.toHaveBeenCalled()
         expect(fetchMiniMaxRateLimits).not.toHaveBeenCalled()
@@ -455,22 +473,22 @@ describe('RateLimitService disabled and hidden provider usage gating', () => {
       expect(explicit.grok?.session?.usedPercent).toBe(66)
       expect(fetchGrokRateLimits).toHaveBeenCalledTimes(1)
 
-      // Mid-flight MiniMax hide aborts only MiniMax, drops its late result, and lets Codex finish.
+      // Mid-flight Cursor hide aborts only Cursor, drops its late result, and lets Codex finish.
       const started = Promise.withResolvers<AbortSignal | undefined>()
-      const lateMiniMax = Promise.withResolvers<ProviderRateLimits>()
-      vi.mocked(fetchMiniMaxRateLimits).mockImplementationOnce((options) => {
-        started.resolve(options.signal)
-        return lateMiniMax.promise
+      const lateCursor = Promise.withResolvers<ProviderRateLimits>()
+      vi.mocked(fetchCursorRateLimits).mockImplementationOnce((options) => {
+        started.resolve(options?.signal)
+        return lateCursor.promise
       })
       const pending = service.refresh()
-      const miniMaxSignal = await started.promise
-      policyState.statusBarItems = DEFAULT_STATUS_BAR_ITEMS.filter((item) => item !== 'minimax')
+      const cursorSignal = await started.promise
+      policyState.statusBarItems = DEFAULT_STATUS_BAR_ITEMS.filter((item) => item !== 'cursor')
       service.reconcileProviderUsage()
-      expect(miniMaxSignal?.aborted).toBe(true)
+      expect(cursorSignal?.aborted).toBe(true)
 
-      lateMiniMax.resolve(okReading('minimax', 91))
+      lateCursor.resolve(okReading('cursor', 91))
       const settled = await pending
-      expect(settled.minimax?.status).toBe('unavailable')
+      expect(settled.cursor?.status).toBe('unavailable')
       expect(settled.codex?.session?.usedPercent).toBe(22)
     } finally {
       service.stop()
@@ -525,7 +543,7 @@ describe('RateLimitService disabled and hidden provider usage gating', () => {
     }
   })
 
-  it('queues a follow-up refresh when a provider is re-enabled mid-cycle and preserves visible desktop Cursor/managed accounts', async () => {
+  it('queues a follow-up refresh when a provider is re-enabled mid-cycle and blocks disabled Cursor from bypassing the policy', async () => {
     const service = new RateLimitService()
     const policyState: PolicyHarnessState = {
       disabledTuiAgents: ['claude', 'claude-agent-teams', 'cursor'],
@@ -540,7 +558,7 @@ describe('RateLimitService disabled and hidden provider usage gating', () => {
     wirePolicy(service, policyState)
 
     try {
-      // Visible desktop Cursor IDE usage still fetches when cursor CLI is disabled.
+      // Disabled Cursor must NOT bypass disabledTuiAgents even when the desktop status bar is visible.
       const kimiGate = Promise.withResolvers<ProviderRateLimits>()
       vi.mocked(fetchKimiRateLimits).mockImplementationOnce(() => kimiGate.promise)
       const inFlight = service.refresh()
@@ -554,7 +572,9 @@ describe('RateLimitService disabled and hidden provider usage gating', () => {
       await vi.advanceTimersByTimeAsync(0)
 
       const settled = await service.getState()
-      expect(settled.cursor?.session?.usedPercent).toBe(77)
+      expect(settled.cursor?.status).toBe('unavailable')
+      expect(readCursorAuthSession).not.toHaveBeenCalled()
+      expect(fetchCursorRateLimits).not.toHaveBeenCalled()
       expect(settled.claude?.session?.usedPercent).toBe(11)
       expect(fetchActiveClaudeRateLimits).toHaveBeenCalledTimes(1)
     } finally {

@@ -33,6 +33,7 @@ import { countSkillsBySource, filterSkills, type SkillsFilterState } from './cat
 import { skillAgentByRootPath, skillAgentOptions } from './catalog/skill-agent-filter'
 import { SkillSharedLinksView } from './sharing/SkillSharedLinksView'
 import { useOwnedSkillShares } from './sharing/use-owned-skill-shares'
+import { useSkillsPageCloudDeepLinks } from './sharing/use-skills-page-cloud-deep-links'
 import type { SkillsPageView } from './catalog/skills-page-view'
 import { useSkillsPageKeyboardNavigation } from './catalog/use-skills-page-keyboard-navigation'
 import { useTranslate } from '@/i18n/use-translate'
@@ -71,11 +72,8 @@ type SkillScanState = {
 
 export default function SkillsPage(): React.JSX.Element {
   const t = useTranslate()
+  const cloudCompatEnabled = useAppStore((s) => s.settings?.pelagoCloudCompatEnabled === true)
   const closeSkillsPage = useAppStore((s) => s.closeSkillsPage)
-  const pendingSkillShareId = useAppStore((s) => s.pendingSkillShareId)
-  const clearPendingSkillShare = useAppStore((s) => s.clearPendingSkillShare)
-  const pendingSkillsSharedView = useAppStore((s) => s.pendingSkillsSharedView)
-  const clearPendingSkillsSharedView = useAppStore((s) => s.clearPendingSkillsSharedView)
   const runtimeTarget = useActiveSkillDiscoveryRuntimeTarget()
   const hostLabel = useSkillDiscoveryHostLabel(runtimeTarget)
   const [scanState, setScanState] = useState<SkillScanState | null>(null)
@@ -92,7 +90,10 @@ export default function SkillsPage(): React.JSX.Element {
   const [managementOpen, setManagementOpen] = useState(false)
   const [filters, setFilters] = useState<SkillsFilterState>(NO_FILTERS)
   const [view, setView] = useState<SkillsPageView>('skills')
-  const ownedShares = useOwnedSkillShares()
+  const ownedShares = useOwnedSkillShares(cloudCompatEnabled)
+  const effectiveView: SkillsPageView = cloudCompatEnabled ? view : 'skills'
+  const effectiveSelectionMode =
+    !cloudCompatEnabled && selectionMode === 'share' ? null : selectionMode
   const mountedRef = useMountedRef()
   const scanGenerationRef = useRef(0)
   // Keep selection mode in a ref so changing modes cannot trigger discovery; mode changes already clear selection.
@@ -155,22 +156,23 @@ export default function SkillsPage(): React.JSX.Element {
     return () => window.removeEventListener(INSTALLED_AGENT_SKILLS_CHANGED_EVENT, refresh)
   }, [loadSkills])
 
-  useEffect(() => {
-    if (pendingSkillsSharedView) {
-      setView('shared')
-      setFilters(NO_FILTERS)
-      clearPendingSkillsSharedView()
-    }
-  }, [clearPendingSkillsSharedView, pendingSkillsSharedView])
-
-  useEffect(() => {
-    if (!pendingSkillShareId) {
-      return
-    }
-    setInstallLink(`https://app.orca.dev/skills/share/${pendingSkillShareId}`)
+  const handleDeepLinkSharedView = useCallback(
+    (nextView: SkillsPageView, nextFilters: SkillsFilterState): void => {
+      setView(nextView)
+      setFilters(nextFilters)
+    },
+    []
+  )
+  const handleDeepLinkInstall = useCallback((link: string): void => {
+    setInstallLink(link)
     setInstallOpen(true)
-    clearPendingSkillShare()
-  }, [clearPendingSkillShare, pendingSkillShareId])
+  }, [])
+  useSkillsPageCloudDeepLinks({
+    cloudCompatEnabled,
+    resetFilters: NO_FILTERS,
+    onOpenSharedView: handleDeepLinkSharedView,
+    onOpenInstallLink: handleDeepLinkInstall
+  })
 
   const exitSelection = useCallback((): void => {
     setSelectionMode(null)
@@ -184,23 +186,19 @@ export default function SkillsPage(): React.JSX.Element {
     window.dispatchEvent(new Event(INSTALLED_AGENT_SKILLS_REFRESHED_EVENT))
   })
 
-  // Clear search between skills and shared links because their query domains differ.
-  const exitSharedLinks = useCallback((): void => {
-    setView('skills')
+  const switchSkillsView = useCallback((next: SkillsPageView): void => {
+    setView(next)
     setFilters((current) => ({ ...NO_FILTERS, sourceKind: current.sourceKind }))
   }, [])
-
-  const openSharedLinks = useCallback((): void => {
-    setView('shared')
-    setFilters((current) => ({ ...NO_FILTERS, sourceKind: current.sourceKind }))
-  }, [])
+  const exitSharedLinks = useCallback((): void => switchSkillsView('skills'), [switchSkillsView])
+  const openSharedLinks = useCallback((): void => switchSkillsView('shared'), [switchSkillsView])
 
   useSkillsPageKeyboardNavigation({
     closeSkillsPage,
     exitSelection,
     exitSharedLinks,
-    selectionMode,
-    view
+    selectionMode: effectiveSelectionMode,
+    view: effectiveView
   })
 
   const skills = result?.skills ?? EMPTY_SKILLS
@@ -213,11 +211,10 @@ export default function SkillsPage(): React.JSX.Element {
   )
   const sourceCounts = useMemo(() => countSkillsBySource(skills), [skills])
   const sourceEntries = useMemo(() => summarizeSkillSources(result), [result])
-  const eligibleCount =
-    selectionMode === 'delete'
-      ? eligibleDeleteSkillCount(visibleSkills)
-      : eligibleShareSkillCount(visibleSkills, local)
-  const deleting = selectionMode === 'delete'
+  const deleting = effectiveSelectionMode === 'delete'
+  const eligibleCount = deleting
+    ? eligibleDeleteSkillCount(visibleSkills)
+    : eligibleShareSkillCount(visibleSkills, local)
   const addSelected = (
     current: ReadonlySet<string>,
     results: readonly DiscoveredSkill[]
@@ -229,7 +226,6 @@ export default function SkillsPage(): React.JSX.Element {
     setInstallLink('')
     setInstallOpen(true)
   }
-
   const closeShare = (): void => {
     setShareSkills([])
     exitSelection()
@@ -247,20 +243,23 @@ export default function SkillsPage(): React.JSX.Element {
     sourceEntries.every(({ status }) => status !== 'unavailable')
       ? skills.length
       : null
-  const refreshing = view === 'shared' ? ownedShares.loading : loading
+  const refreshing = effectiveView === 'shared' ? ownedShares.loading : loading
   const refreshSkills = (): void => {
     deleteFlow.reprobe()
     void loadSkills()
   }
-  const refresh = view === 'shared' ? ownedShares.refresh : refreshSkills
+  const refresh = effectiveView === 'shared' ? ownedShares.refresh : refreshSkills
   const startSelection = (mode: 'share' | 'delete'): void => {
+    if (mode === 'share' && !cloudCompatEnabled) {
+      return
+    }
     setSelectionMode(mode)
     setSelectedSkillIds(new Set())
   }
 
   return (
     <RailPage as="main">
-      {selectionMode ? (
+      {effectiveSelectionMode ? (
         <SkillsSelectionHeader
           refresh={
             <RailPageRefreshButton
@@ -322,10 +321,11 @@ export default function SkillsPage(): React.JSX.Element {
           onInstallFromLink={openInstallDialog}
           onManageInstalls={() => setManagementOpen(true)}
           onOpenSharedLinks={openSharedLinks}
+          cloudCompatEnabled={cloudCompatEnabled}
         />
       )}
       <SkillsFilterToolbar
-        view={view}
+        view={effectiveView}
         filters={filters}
         agentOptions={agentOptions}
         sourceCounts={sourceCounts}
@@ -333,9 +333,10 @@ export default function SkillsPage(): React.JSX.Element {
         resultCount={visibleSkills.length}
         linkCount={ownedShares.shares.length}
         linkCountKnown={!ownedShares.loading && !ownedShares.error}
+        showSharedLinks={cloudCompatEnabled}
         onOpenSharedLinks={openSharedLinks}
         onSelectSource={(sourceKind) => {
-          if (view === 'shared') {
+          if (effectiveView === 'shared') {
             exitSharedLinks()
           }
           setFilters((current) => ({ ...current, sourceKind }))
@@ -349,13 +350,13 @@ export default function SkillsPage(): React.JSX.Element {
         <SkillDeleteResultBand result={deleteFlow.result} onDismiss={deleteFlow.dismissResult} />
       ) : null}
 
-      {view === 'skills' && hostLabel && !local ? (
+      {cloudCompatEnabled && effectiveView === 'skills' && hostLabel && !local ? (
         <SkillsRemoteShareNotice hostLabel={hostLabel} />
       ) : null}
 
       <RailPageScroll as="section" className="scrollbar-sleek min-h-0 flex-1 overflow-y-auto">
         <div className="py-2" data-skills-page-list="true">
-          {view === 'shared' ? (
+          {effectiveView === 'shared' ? (
             <div className="rail-page-row-gutter">
               <SkillSharedLinksView query={filters.query} shares={ownedShares} />
             </div>
@@ -373,7 +374,7 @@ export default function SkillsPage(): React.JSX.Element {
                   }
                   agentByRootPath={agentByRootPath}
                   selectedIds={selectedSkillIds}
-                  selectionMode={selectionMode}
+                  selectionMode={effectiveSelectionMode}
                   deleteSupported={deleteFlow.supported}
                   deleteUnsupportedReason={deleteFlow.unsupportedReason}
                   onSelectedChange={(skillId, selected) =>
@@ -382,20 +383,23 @@ export default function SkillsPage(): React.JSX.Element {
                         current,
                         skillId,
                         selected,
-                        selectionMode === 'delete' ? MAX_SKILL_DELETE_BATCH : undefined
+                        effectiveSelectionMode === 'delete' ? MAX_SKILL_DELETE_BATCH : undefined
                       )
                     )
                   }
                   onSelectResults={(results) =>
                     setSelectedSkillIds((current) => addSelected(current, results))
                   }
-                  onShare={(skill) => setShareSkills([skill])}
+                  onShare={cloudCompatEnabled ? (skill) => setShareSkills([skill]) : undefined}
                   onDelete={(skill) => void deleteFlow.requestDelete([skill])}
                 />
               ) : skills.length > 0 ? (
                 <SkillsNoMatchesState onClearFilters={() => setFilters(NO_FILTERS)} />
               ) : result ? (
-                <SkillsEmptyState onRefresh={refreshSkills} onInstallFromLink={openInstallDialog} />
+                <SkillsEmptyState
+                  onRefresh={refreshSkills}
+                  onInstallFromLink={cloudCompatEnabled ? openInstallDialog : undefined}
+                />
               ) : null}
             </>
           )}
@@ -403,9 +407,9 @@ export default function SkillsPage(): React.JSX.Element {
       </RailPageScroll>
 
       <SkillsPageDialogs
-        shareSkills={shareSkills}
-        installLink={installLink}
-        installOpen={installOpen}
+        shareSkills={cloudCompatEnabled ? shareSkills : EMPTY_SKILLS}
+        installLink={cloudCompatEnabled ? installLink : ''}
+        installOpen={cloudCompatEnabled && installOpen}
         managementOpen={managementOpen}
         onCloseShare={closeShare}
         onInstallOpenChange={changeInstallOpen}

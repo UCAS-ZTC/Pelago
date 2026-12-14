@@ -45,7 +45,7 @@ export abstract class RateLimitServiceAntigravityAccounts extends RateLimitServi
     options?: { refreshIfActiveChanged?: boolean }
   ): Promise<void> {
     const recorder = this.antigravityAccountUsageRecorder
-    if (!recorder) {
+    if (!recorder || !this.isProviderUsageEnabled('antigravity')) {
       return
     }
     const target = this.antigravityFetchTarget
@@ -115,6 +115,9 @@ export abstract class RateLimitServiceAntigravityAccounts extends RateLimitServi
         ? this.withFetchingStatus(null, 'antigravity')
         : providerDisabledUsageSnapshot('antigravity')
     })
+    if (this.isProviderBlockedByPelagoPolicy('antigravity')) {
+      return this.getState()
+    }
     const stillOwnsTarget = (): boolean =>
       generation === this.antigravityFetchGeneration &&
       snapshotGeneration === this.antigravitySnapshotGeneration &&
@@ -168,7 +171,7 @@ export abstract class RateLimitServiceAntigravityAccounts extends RateLimitServi
       return
     }
     const allowDisabled = options?.allowDisabled === true
-    if (!allowDisabled && !this.isProviderUsageEnabled('antigravity')) {
+    if (!this.isProviderAllowedForCycle('antigravity', allowDisabled)) {
       const disabled = providerDisabledUsageSnapshot('antigravity')
       if (this.state.antigravity !== disabled) {
         this.updateState({ ...this.state, antigravity: disabled })
@@ -187,7 +190,7 @@ export abstract class RateLimitServiceAntigravityAccounts extends RateLimitServi
     const previousAntigravity = this.state.antigravity
     const isStillValid = (): boolean =>
       !antigravitySignal.aborted &&
-      (allowDisabled || this.isProviderUsageEnabled('antigravity')) &&
+      this.isProviderAllowedForCycle('antigravity', allowDisabled) &&
       generation === this.antigravityFetchGeneration &&
       localAccountRuntimeTargetKey(this.antigravityFetchTarget) === targetKey
     this.antigravityFetchStartedAt = Date.now()

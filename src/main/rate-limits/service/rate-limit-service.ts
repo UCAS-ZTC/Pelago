@@ -97,6 +97,10 @@ export class RateLimitService extends RateLimitServiceTargetUsageRead {
   }
 
   async refreshDeepSeek(): Promise<RateLimitState> {
+    if (this.isProviderBlockedByPelagoPolicy('deepseek')) {
+      this.updateState({ ...this.state, deepseek: providerDisabledUsageSnapshot('deepseek') })
+      return this.getState()
+    }
     await this.fetchDeepSeekOnly({ force: true })
     return this.getState()
   }
@@ -245,6 +249,7 @@ export class RateLimitService extends RateLimitServiceTargetUsageRead {
 
   start(options: { fetchImmediately?: boolean } = {}): void {
     this.publicationStopped = false
+    this.pollingStarted = true
     if (options.fetchImmediately !== false) {
       this.clearDeferredStartupRefresh()
       void this.fetchAll()
@@ -260,6 +265,7 @@ export class RateLimitService extends RateLimitServiceTargetUsageRead {
 
   stop(): void {
     this.publicationStopped = true
+    this.pollingStarted = false
     this.usagePublication.clear()
     this.abortActiveFetchCycle()
     this.clearQueuedFetches()
@@ -278,16 +284,19 @@ export class RateLimitService extends RateLimitServiceTargetUsageRead {
   }
 
   async getStateForAccountStream(): Promise<AccountStreamUsage> {
+    const miniMaxEnabled = this.isProviderUsageEnabled('minimax')
+    const zcodeEnabled = this.isProviderUsageEnabled('zcode')
+    const deepSeekEnabled = this.isProviderUsageEnabled('deepseek')
     const [
       minimaxCookieConfigured,
       minimaxApiKeyConfigured,
       zcodePlanApiKeyConfigured,
       deepseekApiKeyConfigured
     ] = await Promise.all([
-      hasMiniMaxSessionCookie(),
-      hasMiniMaxApiKey(),
-      hasZcodePlanApiKey(),
-      hasDeepSeekApiKey()
+      miniMaxEnabled ? hasMiniMaxSessionCookie() : false,
+      miniMaxEnabled ? hasMiniMaxApiKey() : false,
+      zcodeEnabled ? hasZcodePlanApiKey() : false,
+      deepSeekEnabled ? hasDeepSeekApiKey() : false
     ])
     this.pruneInactiveClaudeState()
     this.pruneInactiveCodexState()

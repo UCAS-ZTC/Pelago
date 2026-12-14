@@ -15,6 +15,7 @@ import { Input } from '@/components/ui/input'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { uiDateTimeFormat } from '@/i18n/ui-intl-formatters'
 import { openBotHomeTab, useBots } from '@/lib/bot-catalog'
+import { useAppStore } from '@/store'
 import type { Bot } from '../../../../../shared/bot-types'
 import type { BotShareReview } from '../../../../../shared/bots/bot-share-received'
 import { parseBotShareId } from '../../../../../shared/skills/sharing/skill-share-link'
@@ -61,10 +62,7 @@ function PasteLink({ onLink }: { onLink: (shareId: string) => void }): React.JSX
             autoComplete="off"
             spellCheck={false}
             value={value}
-            placeholder={t(
-              'bots.share.receive.linkPlaceholder',
-              'https://app.orca.dev/bots/share/…'
-            )}
+            placeholder={t('pelago.bots.share.linkPlaceholder', 'Paste a shared bot link…')}
             aria-label={t('bots.share.receive.link', 'Link')}
             onChange={(event) => setValue(event.target.value)}
           />
@@ -160,7 +158,47 @@ function NewBotFromShare(source: NewBotShareSource): React.JSX.Element {
   )
 }
 
+function CloudShareDisabled(): React.JSX.Element {
+  const t = useTranslate()
+  return (
+    <Dialog open onOpenChange={(next) => !next && closeBotShareLink()}>
+      <DialogContent className="max-w-sm sm:max-w-sm">
+        <DialogHeader>
+          <DialogTitle>
+            {t('pelago.bots.share.disabledTitle', 'Cloud share links are disabled')}
+          </DialogTitle>
+          <DialogDescription>
+            {t(
+              'pelago.bots.share.disabledDescription',
+              'Standalone Pelago does not fetch remote Orca Cloud bot share links. Create employees locally from templates or import local files instead.'
+            )}
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <Button type="button" onClick={closeBotShareLink}>
+            {t('bots.share.receive.close', 'Close')}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
 export function BotShareReceiveFlow({
+  request
+}: {
+  request: BotShareReceiveRequest
+}): React.JSX.Element | null {
+  const cloudCompatEnabled = useAppStore(
+    (state) => state.settings?.pelagoCloudCompatEnabled === true
+  )
+  if (!cloudCompatEnabled) {
+    return <CloudShareDisabled />
+  }
+  return <BotShareReceiveFlowEnabled request={request} />
+}
+
+function BotShareReceiveFlowEnabled({
   request
 }: {
   request: BotShareReceiveRequest

@@ -4,9 +4,20 @@ import type { Translate } from '@/i18n/use-translate'
 
 export type InstallCopy = { ctaLabel: string; url: string }
 
-export const ANDROID_INSTALL_GUIDE_URL = 'https://github.com/UCAS-ZTC/Pelago/releases'
+export const PELAGO_RELEASES_URL = 'https://github.com/UCAS-ZTC/Pelago/releases'
+export const ANDROID_INSTALL_GUIDE_URL = PELAGO_RELEASES_URL
 
-export function getInstallCopy(platform: Platform, t: Translate = translate): InstallCopy {
+export function getInstallCopy(
+  platform: Platform,
+  t: Translate = translate,
+  cloudCompatEnabled = false
+): InstallCopy {
+  if (!cloudCompatEnabled) {
+    return {
+      ctaLabel: t('pelago.mobile.viewReleases', 'View Pelago Releases'),
+      url: PELAGO_RELEASES_URL
+    }
+  }
   return platform === 'ios'
     ? {
         ctaLabel: t('auto.components.mobile.mobile.platform.copy.openAppStore', 'Open App Store'),
@@ -14,6 +25,6 @@ export function getInstallCopy(platform: Platform, t: Translate = translate): In
       }
     : {
         ctaLabel: t('auto.components.mobile.mobile.platform.copy.downloadApk', 'Download APK'),
-        url: 'https://github.com/UCAS-ZTC/Pelago/releases'
+        url: PELAGO_RELEASES_URL
       }
 }

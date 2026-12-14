@@ -622,6 +622,9 @@
           "a249f81538": "Pelago",
           "1b5e182e9f": "欢迎使用 Pelago",
           "ff92d15436": "当 AI 员工完成任务或需要你拍板时，Pelago 会及时通知你。"
+        },
+        "AgentStep": {
+          "agentNotOnPath": "<agent>{{agent}}</agent> 尚未安装到 PATH 中。Pelago 将先将其设为默认引擎，您随时可以安装。"
         }
       },
       "mobile": {
@@ -3124,7 +3127,11 @@
         "searchProvidersDesc": "为 OpenAI、Anthropic、Gemini、DeepSeek、Ollama、OpenRouter 或本地 Magpie 添加加密 API 密钥。",
         "searchRouteGroups": "模型路由组与故障转移",
         "searchRouteGroupsDesc": "组合多厂商模型与多密钥池，支持顺序、轮询、智能、最低价与控速路由策略。"
-      }
+      },
+      "voice": {
+        "description": "使用已配置的语音 API 接口进行语音输入。"
+      },
+      "relocatedHintStandalone": "员工、MCP 与技能已收口至对应工作域"
     },
     "cmdJ": {
       "statusBarAlwaysTitle": "状态栏：始终显示模型剩余额度",
@@ -3222,7 +3229,8 @@
       "unitToggleAria": "额度百分比口径：{{label}}",
       "unitRemaining": "显示剩余 %",
       "unitUsed": "显示已用 %",
-      "inactiveHint": "选择任一形态将切换至公司模式，改动立即生效。"
+      "inactiveHint": "选择任一形态将切换至公司模式，改动立即生效。",
+      "modelFabric": "模型路由中心"
     },
     "org": {
       "viewModeAria": "组织架构视图模式",
@@ -3309,7 +3317,17 @@
       "imCardEyebrow": "零公网 IP · 官方合规协议",
       "imBulletProtocol": "飞书官方长连接与 Telegram Bot 轮询——无需配置公网 Webhook 或端口转发。",
       "imBulletPairing": "本地一次性 6 位配对码与严格会话白名单校验。",
-      "imBulletNotify": "任务完成、异常告警与治理/工具审批卡片实时推送。"
+      "imBulletNotify": "任务完成、异常告警与治理/工具审批卡片实时推送。",
+      "viewReleases": "查看 Pelago 发布页",
+      "standaloneEyebrow": "Pelago 移动端远程控制",
+      "standaloneTitle": "用手机随时指挥 Pelago。",
+      "standaloneLead": "无需公网 IP，通过飞书或 Telegram 与 AI 员工对话并审批高风险操作；也可免账号直连局域网 / Tailscale 兼容客户端。",
+      "supportedChannelsAria": "支持的移动端控制通道",
+      "chipImBridge": "飞书 / Telegram IM 桥接",
+      "chipLanPairing": "局域网 / Tailscale 直连配对",
+      "pairLanDevice": "配对局域网 / Tailscale 设备",
+      "settingsStandaloneCopy": "通过飞书或 Telegram IM 渠道远程控制 Pelago（无需公网 IP 或应用商店客户端），或在下方直接配对局域网 / Tailscale 兼容设备。",
+      "sidebarShortcutHiddenToast": "已从侧边栏隐藏。你可随时从「设备」或命令面板重新打开移动伴侣。"
     },
     "crashReport": {
       "close": "关闭",
@@ -3786,7 +3804,7 @@
         "harnessTitle": "执行底座（Harness）",
         "incompatibleShort": "不兼容",
         "nativeOnly": "仅原生",
-        "nativeOnlyNote": "该底座仅支持原生 CLI，无法通过 Model Fabric 路由。请在下方选择 Claude、Codex 或 Antigravity。",
+        "nativeOnlyNote": "该底座仅支持原生 CLI，无法通过 Model Fabric 路由。请在下方选择 Pelago Direct、Claude、Codex 或 Antigravity。",
         "applyCustomModelBtn": "应用",
         "manualModelAria": "自定义模型 ID"
       },
@@ -4447,6 +4465,65 @@
     },
     "modal": {
       "botTemplatesCrash": "打开新建员工弹窗失败，请重试。"
+    },
+    "bots": {
+      "share": {
+        "disabledTitle": "云端分享链接已禁用",
+        "disabledDescription": "独立版 Pelago 不会拉取远程云端员工分享链接。请直接从本地模板创建员工或导入本地文件。",
+        "linkPlaceholder": "粘贴员工分享链接…"
+      },
+      "whoCanAsk": {
+        "standaloneNote": "该员工仅在本机响应你的请求，以及飞书 / Telegram IM 渠道白名单中的会话。"
+      },
+      "connectors": {
+        "standaloneEmpty": "可为该员工接入本地 MCP 服务器、自建 Google OAuth 或 Composio 工具。"
+      }
+    },
+    "skills": {
+      "emptyLocalCopy": "扫描到的技能目录为空。请在本地添加技能目录后刷新。"
+    },
+    "artifacts": {
+      "localTitle": "可信产物",
+      "close": "关闭可信产物",
+      "closeTooltip": "关闭 · Esc",
+      "loadFailed": "无法加载本地可信产物。",
+      "deletedToast": "已删除可信产物",
+      "deleteFailed": "无法删除可信产物。",
+      "searchPlaceholder": "搜索可信产物",
+      "filterVerdict": "按核验结论筛选",
+      "filterAll": "全部",
+      "filterVerified": "已核验",
+      "filterPartial": "部分核验",
+      "filterUngrounded": "未锚定",
+      "producerDirect": "直连模式",
+      "producerBot": "AI 员工",
+      "producerPipeline": "流水线",
+      "producerRemote": "远程 A2A",
+      "producerManual": "手动",
+      "spanCount": "{{count}} 条证据片段",
+      "inspect": "检视溯源",
+      "noMatchesTitle": "没有匹配的可信产物",
+      "noMatchesCopy": "请尝试清空搜索关键词或切换核验结论筛选条件。",
+      "clearFilters": "清除筛选",
+      "emptyTitle": "暂无可信产物",
+      "emptyCopy": "当员工从文档、PDF、表格或笔记中提取并核验结构化事实时，可信产物会自动保存在本地，无需登录云端账号。",
+      "deleteConfirmTitle": "确认删除该可信产物？",
+      "deleteConfirmBody": "“{{title}}” 及其本地溯源快照将从此电脑永久删除。",
+      "filterUnverified": "未核验"
+    },
+    "privacy": {
+      "telemetryDisabledTitle": "匿名使用遥测",
+      "telemetryDisabledBadge": "构建时已永久禁用",
+      "telemetryDisabledDescription": "Pelago 在构建时已永久禁用遥测功能，不会收集或上传任何使用数据。",
+      "diagnosticsTitle": "本地诊断日志包",
+      "diagnosticsDescription": "将近期应用活动与错误收集到本地脱敏文件中供你审查，不会自动上传任何内容。",
+      "diagnosticsReadyDescription": "脱敏诊断文件已就绪（{{size}}）。可在本地打开审查，或在 Pelago GitHub 提交问题。",
+      "diagnosticsOpenedDescription": "已打开诊断文件（{{size}}）。可将相关片段附到 Pelago GitHub Issue 中，或丢弃该临时文件。",
+      "openGitHubIssue": "前往 GitHub 提交问题",
+      "searchOverviewDescription": "本地隐私状态与脱敏诊断日志包。"
+    },
+    "languages": {
+      "contributeTranslations": "前往 GitHub 查看语言本地化说明…"
     }
   },
   "crashReport": {
@@ -4555,5 +4632,8 @@
   },
   "common": {
     "loading": "加载中…"
+  },
+  "languages": {
+    "browseOnlineLabel": "前往 GitHub 查看 Pelago 语言本地化说明"
   }
 }

@@ -24,7 +24,10 @@ import { providerNeedsApiKey } from '@/components/settings/bots/ztc-shared/pelag
 import { ownBotHost, useLiveBotHosts } from '@/lib/bot-hosts'
 import { useAppStore } from '@/store/index'
 import { usePluginThemes } from '@/store/plugins/appearance/plugin-themes'
-import { BOT_NEW_AGENT_PRIORITY, type BotAgent } from '../../../../shared/bot-types'
+import {
+  filterWelcomeInstalledAgents,
+  resolveWelcomeDefaultBotAgent
+} from './pelago-welcome-default-agent'
 import {
   getRepoExecutionHostId,
   toRuntimeExecutionHostId
@@ -131,6 +134,10 @@ export function PelagoWelcomeDialog({
     [open, resolvedTarget]
   )
   const detected = useDetectedAgents(detectionTarget, 'all')
+  const installedAgents = useMemo(
+    () => filterWelcomeInstalledAgents(detected.detectedIds, settings),
+    [detected.detectedIds, settings]
+  )
   const repoCount = useMemo(
     () => repos.filter((repo) => getRepoExecutionHostId(repo) === resolvedHostId).length,
     [repos, resolvedHostId]
@@ -166,14 +173,10 @@ export function PelagoWelcomeDialog({
     [fabricProviders]
   )
   const hasReadyFabric = fabricProviders.some((p) => p.enabled && !providerNeedsApiKey(p))
-  const defaultBotAgent = useMemo<BotAgent | undefined>(() => {
-    if (detected.detectedIds && detected.detectedIds.length > 0) {
-      const installed = new Set<string>(detected.detectedIds)
-      return BOT_NEW_AGENT_PRIORITY.find((agent) => installed.has(agent)) ?? 'pelago-direct'
-    }
-    // Default zero-CLI users to built-in Pelago Direct rather than an uninstalled external CLI.
-    return 'pelago-direct'
-  }, [detected.detectedIds])
+  const defaultBotAgent = useMemo(
+    () => resolveWelcomeDefaultBotAgent(installedAgents, settings),
+    [installedAgents, settings]
+  )
 
   const selectedBlueprint = useMemo(
     () => findBlueprintById(selectedBlueprintId),
@@ -264,7 +267,7 @@ export function PelagoWelcomeDialog({
           />
         ) : step === 2 ? (
           <PelagoWelcomeEnvironmentStep
-            detectedAgents={detected.detectedIds ?? []}
+            detectedAgents={installedAgents}
             detectingAgents={detected.isLoading || detected.isRefreshing}
             detectionFailed={detected.detectionFailed}
             onRetryDetect={() => void detected.refresh()}

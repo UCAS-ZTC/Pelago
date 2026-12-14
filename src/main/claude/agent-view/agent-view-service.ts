@@ -2,6 +2,7 @@ import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { getAppEnvironment } from '../../../shared/app-lifecycle/app-environment'
 import type { GlobalSettings } from '../../../shared/settings/global-settings-types'
+import { isExternalAgentVisibleInPelago } from '../../../shared/agent-launch/catalog/pelago-external-agent-policy'
 import { isAgentStatusHooksEnabledForAgent } from '../../../shared/agent-hook-listener/configuration/agent-status-hooks-setting'
 import { getAgentLaunchExecutableName } from '../../../shared/agent-launch/startup/agent-command-line-intent'
 import { withTimeout } from '../../../shared/concurrency/promise-timeout-fallback'
@@ -19,6 +20,7 @@ type NavigationSettings = Partial<
     | 'claudeSubagentNavigationEnabled'
     | 'agentStatusHooksEnabled'
     | 'disabledTuiAgents'
+    | 'pelagoEnabledExternalAgents'
     | 'agentDefaultEnv'
     | 'agentCmdOverrides'
   >
@@ -66,7 +68,15 @@ export class ClaudeAgentViewService {
   ) {}
 
   reconcile(settings: NavigationSettings): Promise<void> {
+    const allowedByPelago = isExternalAgentVisibleInPelago('claude', {
+      disabledTuiAgents: settings.disabledTuiAgents,
+      pelagoEnabledExternalAgents: settings.pelagoEnabledExternalAgents ?? []
+    })
+    if (!allowedByPelago && !this.enabled && !this.writesConfig) {
+      return this.tail
+    }
     const enabled =
+      allowedByPelago &&
       settings.claudeSubagentNavigationEnabled !== false &&
       isAgentStatusHooksEnabledForAgent(settings, 'claude')
     const customConfig = settings.agentDefaultEnv?.claude?.CLAUDE_CONFIG_DIR

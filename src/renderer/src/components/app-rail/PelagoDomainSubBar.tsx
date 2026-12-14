@@ -35,6 +35,7 @@ export function PelagoDomainSubBar(): React.JSX.Element | null {
   const t = useTranslate()
   const activeView = useAppStore((s) => s.activeView)
   const ztcSection = useAppStore((s) => s.ztcDashboardSection)
+  const cloudCompatEnabled = useAppStore((s) => s.settings?.pelagoCloudCompatEnabled === true)
   const webClient = isWebClientLocation()
 
   const isHub =
@@ -124,7 +125,7 @@ export function PelagoDomainSubBar(): React.JSX.Element | null {
             <BookOpen className="size-3.5" />
             <span>{t('ztc.hub.tabs.skills', 'Skills')}</span>
           </Button>
-          {!webClient ? (
+          {!webClient && cloudCompatEnabled ? (
             <Button
               size="xs"
               variant={activeView === 'plugins' ? 'secondary' : 'ghost'}
@@ -136,7 +137,7 @@ export function PelagoDomainSubBar(): React.JSX.Element | null {
             </Button>
           ) : null}
         </div>
-        {activeView === 'skills' ? (
+        {activeView === 'skills' && cloudCompatEnabled ? (
           <div className="flex flex-wrap items-center gap-1">
             <Button size="xs" variant="ghost" onClick={() => openSettingsPane('share-skills')}>
               <Share2 className="size-3.5" />
@@ -194,12 +195,12 @@ export function PelagoDomainSubBar(): React.JSX.Element | null {
               <SlidersHorizontal className="size-3.5" />
               <span>{t('ztc.domainSubBar.taskSettings', 'Task settings')}</span>
             </Button>
-          ) : (
+          ) : cloudCompatEnabled ? (
             <Button size="xs" variant="ghost" onClick={() => openSettingsPane('artifacts')}>
               <Share2 className="size-3.5" />
               <span>{t('ztc.domainSubBar.artifactSettings', 'Sharing settings')}</span>
             </Button>
-          )}
+          ) : null}
         </div>
       </div>
     )

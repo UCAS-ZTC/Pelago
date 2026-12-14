@@ -24,6 +24,7 @@ import { getGeneralEditorSearchDescriptors } from '../editor/general-editor-sear
 import { GENERAL_SUB_PAGE_ENTRY_ANCHORS } from '../general/general-setting-anchors'
 import { getGeneralSubPageTitle } from '../general/general-sub-pages'
 import { translate } from '@/i18n/i18n'
+import { filterCloudCompatSettingsSections } from './pelago-cloud-compat-settings-quarantine'
 
 export function useSettingsNavigationModel(
   model: SettingsStoreModel,
@@ -137,6 +138,10 @@ export function useSettingsNavigationModel(
     [navSections]
   )
   const cloudCompatEnabled = model.settings?.pelagoCloudCompatEnabled === true
+  const searchableNavSections = useMemo(
+    () => filterCloudCompatSettingsSections(navSections, cloudCompatEnabled),
+    [cloudCompatEnabled, navSections]
+  )
   const searchCandidates = useMemo(() => {
     // General sub-page rows carry anchors in descriptors, not in their search entries.
     const generalAnchorByTitle = new Map<string, string>([
@@ -147,22 +152,20 @@ export function useSettingsNavigationModel(
         ([page, anchor]) => [getGeneralSubPageTitle(page, translate), anchor] as const
       )
     ])
-    const searchableSections = cloudCompatEnabled
-      ? navSections
-      : navSections.filter((section) => section.id !== 'orca-account')
-    return buildSettingsSearchResults(searchableSections, (section, entry) =>
+    return buildSettingsSearchResults(searchableNavSections, (section, entry) =>
       section.id === 'general' ? generalAnchorByTitle.get(entry.title) : undefined
     )
-  }, [cloudCompatEnabled, navSections])
+  }, [searchableNavSections])
   const getSectionSearchEntries = (sectionId: string) => {
     const section = navSectionById.get(sectionId)
     return section ? getSettingsSectionSearchEntries(section) : []
   }
 
   const visibleNavSections = useMemo(() => {
+    const isSearching = model.settingsSearchQuery.trim() !== ''
     const rankedSections = rankSettingsSearchItems(
       model.settingsSearchQuery,
-      navSections,
+      isSearching ? searchableNavSections : navSections,
       getSettingsSectionSearchEntries
     ).map(({ item }) => item)
     const visible = [...rankedSections]
@@ -182,6 +185,7 @@ export function useSettingsNavigationModel(
     model.hasUnsavedChatPromptChanges,
     navSectionById,
     navSections,
+    searchableNavSections,
     model.settingsSearchQuery
   ])
   const visibleSectionIds = useMemo(

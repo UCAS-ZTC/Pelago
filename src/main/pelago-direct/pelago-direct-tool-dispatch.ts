@@ -46,6 +46,8 @@ export type DirectToolDispatchContext = {
   botId?: string
   worktreeId?: string | null
   spawnToken?: string
+  botToolsToken?: string
+  getBotToolsToken?: () => string | undefined
   launchDirectory: string
   turnScope: AgentJournalTurnScope
   permissionMode: PelagoDirectPermissionMode
@@ -218,12 +220,10 @@ export async function dispatchDirectToolCall(
         emitToolRow('failed', msg)
         return makeToolResult(call, msg, true, ctx.secrets)
       }
+      const rawHeader = typeof parsed.value.header === 'string' ? parsed.value.header : undefined
       const built = buildDirectQuestionItem({
         question: scrubDirectToolText(questionText, ctx.secrets),
-        header:
-          typeof parsed.value.header === 'string'
-            ? scrubDirectToolText(parsed.value.header, ctx.secrets)
-            : undefined,
+        header: rawHeader ? scrubDirectToolText(rawHeader, ctx.secrets) : undefined,
         options: normalizeDirectQuestionOptions(parsed.value.options, ctx.secrets),
         multiSelect: parsed.value.multi_select === true,
         allowFreeText: parsed.value.allow_free_text !== false
@@ -302,15 +302,15 @@ export async function dispatchDirectToolCall(
     }
     return makeToolResult(call, executed.text, executed.isError, ctx.secrets)
   } catch (error) {
-    if (ctx.signal.aborted) {
-      emitToolRow('failed', 'Tool call interrupted.', 'interrupted')
-      return { kind: 'interrupted' }
-    }
-    const errMsg = scrubDirectToolText(
-      error instanceof Error ? error.message : 'Unexpected tool dispatch error.',
-      ctx.secrets
-    )
-    emitToolRow('failed', errMsg)
-    return makeToolResult(call, errMsg, true, ctx.secrets)
+    const errMsg = ctx.signal.aborted
+      ? 'Tool call interrupted.'
+      : scrubDirectToolText(
+          error instanceof Error ? error.message : 'Unexpected tool dispatch error.',
+          ctx.secrets
+        )
+    emitToolRow('failed', errMsg, ctx.signal.aborted ? 'interrupted' : undefined)
+    return ctx.signal.aborted
+      ? { kind: 'interrupted' }
+      : makeToolResult(call, errMsg, true, ctx.secrets)
   }
 }

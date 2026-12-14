@@ -54,11 +54,13 @@ function nextRead<T>(previous: WebhookRead<T>, error: WebhookErrorCode): Webhook
     : { status: 'failed', error }
 }
 
+const NOOP_SUBSCRIBE = (): (() => void) => () => {}
+
 /** A keyed store of one kind of host read; a key's inputs alone decide what it reads. With
  *  `pollWhile`, a key polls only while its answer needs it; owner actions and botsChanged still read. */
 function hostReads<T>(
   pollWhile?: (value: T) => boolean
-): (key: string, read: () => Promise<T>) => WebhookRead<T> {
+): (key: string | null, read: () => Promise<T>) => WebhookRead<T> {
   const entries = new Map<string, Entry<T>>()
 
   async function refresh(key: string, entry: Entry<T>): Promise<void> {
@@ -134,9 +136,13 @@ function hostReads<T>(
 
   return function useHostRead(key, read) {
     return useSyncExternalStore(
-      // oxlint-disable-next-line react-hooks/exhaustive-deps -- SAFETY: the key names everything `read` reads, so a new key alone resubscribes.
-      useCallback((listener: () => void) => subscribe(key, read, listener), [key]),
-      () => entries.get(key)?.read ?? LOADING
+      useCallback(
+        (listener: () => void) =>
+          key === null ? NOOP_SUBSCRIBE() : subscribe(key, read, listener),
+        // oxlint-disable-next-line react-hooks/exhaustive-deps -- SAFETY: the key names everything `read` reads, so a new key alone resubscribes.
+        [key]
+      ),
+      () => (key === null ? LOADING : (entries.get(key)?.read ?? LOADING))
     )
   }
 }
@@ -175,9 +181,10 @@ export function usePendingWebhookSummary(
 /** A bot's hooks, for its Webhooks row. */
 export function useBotWebhooks(
   target: RuntimeClientTarget,
-  botId: string
+  botId: string,
+  enabled = true
 ): WebhookRead<WebhookSummary[]> {
-  return useHooksRead(`${targetKey(target)}|list|${botId}`, () =>
+  return useHooksRead(enabled ? `${targetKey(target)}|list|${botId}` : null, () =>
     callWebhookHost(target, 'webhooks.list', { botId }).then((result) => result.hooks)
   )
 }

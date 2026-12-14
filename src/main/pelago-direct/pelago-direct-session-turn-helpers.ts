@@ -4,6 +4,7 @@ import { agentSessionFailureFact } from '../../shared/agent-session/failures/age
 import { agentSessionFailureWords } from '../../shared/agent-session/failures/agent-session-failure-words'
 import type { AgentJournalMessageItem } from '../../shared/agent-session/journal/agent-session-journal-types'
 import type { AgentSessionRecord } from '../../shared/agent-session/lifecycle/agent-session-record'
+import { readInjectedBotToken } from '../../shared/agent-session/lifecycle/launch/agent-session-caller-env'
 import type { AgentSessionProviderHandleLink } from '../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
 import type { Bot } from '../../shared/bot-types'
 import type { ModelFabricSelectionRef } from '../../shared/model-fabric/model-fabric-identifiers'
@@ -12,12 +13,15 @@ import type {
   PelagoModelBudget,
   PelagoModelPolicy
 } from '../../shared/ztc-bots/pelago-model-registry-schema'
+import { toolFreeSession, type ReadOnlySessionMode } from '../bots/bot-look-around-policy'
 import { evaluateLayeredBotBudgetStatus } from '../bots/pelago-model-routing/pelago-layered-budget'
 import { getHostModelFabricService } from '../model-fabric/model-fabric-runtime-service'
+import { linkedSkillsSection } from '../native-chat/native-chat-skill-roots'
 import type {
   AgentSessionDispatchOutcome,
   StructuredAgentSessionLifecycleEvent
 } from '../native-chat/agent-session-wire/providers/structured-agent-session-adapter'
+import type { StructuredAgentLaunchSources } from '../runtime/agent-session/launch/structured-agent-launch-composition'
 import {
   formatPelagoDirectModelOptionId,
   listPelagoDirectModelOptions,
@@ -168,6 +172,64 @@ export function buildDirectBudgetCheck(
     }
     return null
   }
+}
+
+/** Resolves standing instructions, read-only mode, and a session-scoped bot tools token (never from `process.env`). */
+export async function prepareDirectSessionLaunchContext(args: {
+  sessionId: string
+  record: AgentSessionRecord
+  launchDirectory: string
+  spawnToken: string
+  initialBot: Pick<Bot, 'id' | 'paused'> | null
+  actsForOwner: boolean
+  signal?: AbortSignal
+  sources: StructuredAgentLaunchSources
+}): Promise<{
+  readOnlyMode: ReadOnlySessionMode | null
+  standingInstructions: string | null
+  botToolsToken: string | undefined
+}> {
+  await args.sources.prepareLaunch?.(args.record, args.launchDirectory)
+  const readOnlyMode = args.sources.readOnlySession?.(args.sessionId) ?? null
+  let skillsPrompt: string | null = null
+  if (!toolFreeSession(readOnlyMode) && args.sources.resolveLinkedSkills) {
+    const linked = await args.sources.resolveLinkedSkills(args.record)
+    skillsPrompt = linkedSkillsSection(linked.projects, linked.projects)
+  }
+  const standingInstructions =
+    (await args.sources.resolveInstructions?.(
+      args.record,
+      args.launchDirectory,
+      skillsPrompt,
+      true
+    )) ?? null
+  let botToolsToken: string | undefined
+  if (
+    !args.signal?.aborted &&
+    args.initialBot !== null &&
+    !args.initialBot.paused &&
+    args.actsForOwner === true &&
+    readOnlyMode === null &&
+    args.sources.resolveToolServers
+  ) {
+    try {
+      const tools = await args.sources.resolveToolServers(
+        args.record,
+        args.launchDirectory,
+        false,
+        args.spawnToken
+      )
+      botToolsToken =
+        (tools?.env ? readInjectedBotToken(tools.env) : undefined) ??
+        (tools?.commandEnv ? readInjectedBotToken(tools.commandEnv) : undefined)
+    } catch (error) {
+      console.warn(
+        '[pelago-direct] bot tools token could not be resolved; continuing without bot CLI token',
+        error
+      )
+    }
+  }
+  return { readOnlyMode, standingInstructions, botToolsToken }
 }
 
 /** CLI-free short text generation (e.g., automatic chat naming) over Model Fabric `completeIrText`. */

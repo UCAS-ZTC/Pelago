@@ -111,9 +111,13 @@ export function SettingsSidebar({
   const hiddenResultCount = rankedResults.length - searchResults.length
   const isSearching = searchQuery.trim() !== ''
   const webClient = isWebClientLocation()
+  const cloudCompatEnabled = settings?.pelagoCloudCompatEnabled === true
   const domainJumps = useMemo(
-    () => (isSearching ? getMatchingPelagoDomainJumps(deferredSearchQuery, webClient, t) : []),
-    [deferredSearchQuery, isSearching, t, webClient]
+    () =>
+      isSearching
+        ? getMatchingPelagoDomainJumps(deferredSearchQuery, webClient, t, cloudCompatEnabled)
+        : [],
+    [cloudCompatEnabled, deferredSearchQuery, isSearching, t, webClient]
   )
   const optionKeys = useMemo(
     () => [...domainJumps.map((j) => j.id), ...searchResults.map((r) => r.key)],
@@ -175,7 +179,6 @@ export function SettingsSidebar({
     }
   }
   const workspaceTier = usePelagoWorkspaceTier()
-  const cloudCompatEnabled = settings?.pelagoCloudCompatEnabled === true
   const [advancedOverride, setAdvancedOverride] = useState<boolean | null>(null)
   const showAdvancedSections = advancedOverride ?? workspaceTier === 'pro'
   const { visibleGroups, hiddenSecondaryCount } = useMemo(
@@ -367,7 +370,9 @@ export function SettingsSidebar({
           </div>
         </div>
       )}
-      {isSearching ? null : <PelagoSettingsSidebarDomainFooter />}
+      {isSearching ? null : (
+        <PelagoSettingsSidebarDomainFooter cloudCompatEnabled={cloudCompatEnabled} />
+      )}
     </aside>
   )
 }

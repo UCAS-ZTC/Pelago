@@ -7,6 +7,7 @@ import { translate } from '@/i18n/i18n'
 import { useTranslate } from '@/i18n/use-translate'
 import { formatUiRelativeTime } from '@/i18n/relative-time-format'
 import { useNow } from '@/lib/window-activity/use-now'
+import { useAppStore } from '@/store'
 import type { Bot } from '../../../../../shared/bot-types'
 import type { WebhookSummary } from '../../../../../shared/rpc-contract/webhooks-params'
 import { BotConnectorRowFrame } from '../BotConnectorRow'
@@ -55,6 +56,22 @@ export function BotWebhooksCard({
 }: {
   bot: Bot
   /** The row's title from the bot's connector list; see botConnectorTitles. */
+  title?: BotConnectorTitle
+}): React.JSX.Element | null {
+  const cloudCompatEnabled = useAppStore(
+    (state) => state.settings?.pelagoCloudCompatEnabled === true
+  )
+  if (!cloudCompatEnabled) {
+    return null
+  }
+  return <BotWebhooksCardBody bot={bot} title={title} />
+}
+
+function BotWebhooksCardBody({
+  bot,
+  title
+}: {
+  bot: Bot
   title?: BotConnectorTitle
 }): React.JSX.Element | null {
   const t = useTranslate()

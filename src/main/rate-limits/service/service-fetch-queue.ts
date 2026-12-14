@@ -145,7 +145,7 @@ export abstract class RateLimitServiceFetchQueue extends RateLimitServiceExplici
     allowDisabled?: boolean
   }): Promise<void> {
     const allowDisabled = options?.allowDisabled === true
-    if (!allowDisabled && !this.isProviderUsageEnabled('antigravity')) {
+    if (!this.isProviderAllowedForCycle('antigravity', allowDisabled)) {
       const disabledSnapshot = providerDisabledUsageSnapshot('antigravity')
       if (this.state.antigravity !== disabledSnapshot) {
         this.updateState({ ...this.state, antigravity: disabledSnapshot })

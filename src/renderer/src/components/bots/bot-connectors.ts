@@ -9,6 +9,7 @@ import { Webhook } from 'lucide-react'
 import { translate } from '@/i18n/i18n'
 import { useBotGitHub } from '@/lib/bot-github-state'
 import { useBotLinear } from '@/lib/bot-linear-state'
+import { useAppStore } from '@/store'
 import { botLinearWorkspaces, botSlackApps, type Bot } from '../../../../shared/bot-types'
 import { ztcBotGoogleEnabled } from '../../../../shared/ztc-bots/ztc-bot-shared-defaults'
 import { GitHubIcon } from '../icons/GitHubIcon'
@@ -44,6 +45,18 @@ export const BOT_CONNECTORS: readonly BotConnector[] = [
   }
 ]
 
+/** Connectors backed by Orca Cloud relay/OAuth (gated off in standalone Pelago). */
+export const CLOUD_ONLY_BOT_CONNECTOR_IDS: ReadonlySet<string> = new Set([
+  'slack',
+  'linear',
+  'github',
+  'webhooks'
+])
+
+export function isCloudOnlyBotConnector(id: string): boolean {
+  return CLOUD_ONLY_BOT_CONNECTOR_IDS.has(id)
+}
+
 /** The connectors that link an account, for lists of linked accounts across bots. */
 export const ACCOUNT_CONNECTORS = BOT_CONNECTORS.filter((connector) => connector.add === 'link')
 
@@ -51,13 +64,22 @@ export const ACCOUNT_CONNECTORS = BOT_CONNECTORS.filter((connector) => connector
 export function useBotConnectorAvailable(
   hostId: ExecutionHostId = LOCAL_EXECUTION_HOST_ID
 ): (connector: BotConnector) => boolean {
-  const linear = useBotLinear(hostId)
-  const github = useBotGitHub(hostId)
+  const cloudCompatEnabled = useAppStore(
+    (state) => state.settings?.pelagoCloudCompatEnabled === true
+  )
+  const linear = useBotLinear(hostId, cloudCompatEnabled)
+  const github = useBotGitHub(hostId, cloudCompatEnabled)
   const cloudOn = { linear: cloudHasIt(linear.status), github: cloudHasIt(github.status) }
-  return (connector) =>
-    connector.available &&
-    connector.add === 'link' &&
-    (connector.id === 'linear' || connector.id === 'github' ? cloudOn[connector.id] : true)
+  return (connector) => {
+    if (!cloudCompatEnabled && isCloudOnlyBotConnector(connector.id)) {
+      return false
+    }
+    return (
+      connector.available &&
+      connector.add === 'link' &&
+      (connector.id === 'linear' || connector.id === 'github' ? cloudOn[connector.id] : true)
+    )
+  }
 }
 
 /** The same test the bot's Connectors settings use, for connectors a bot's own record shows. */
@@ -80,18 +102,34 @@ export function useBotConnectorState(bot: Bot): {
   available: (connector: BotConnector) => boolean
   added: (connector: BotConnector) => boolean
 } {
+  const cloudCompatEnabled = useAppStore(
+    (state) => state.settings?.pelagoCloudCompatEnabled === true
+  )
   const accountAvailable = useBotConnectorAvailable(bot.hostId)
-  const webhooks = useWebhooksConnector(bot)
+  const webhooks = useWebhooksConnector(bot, cloudCompatEnabled)
   // Slack, Linear and GitHub set up on the bot's host; an older one can't from here.
   const setUpHere = useBotHostHas(bot.hostId, BOTS_CONNECTORS_RUNTIME_CAPABILITY)
   return {
-    catalog: BOT_CONNECTORS.filter((connector) => connector.id !== 'webhooks' || webhooks !== null),
-    available: (connector) =>
-      connector.id === 'webhooks'
+    catalog: BOT_CONNECTORS.filter((connector) => {
+      if (!cloudCompatEnabled && isCloudOnlyBotConnector(connector.id)) {
+        return false
+      }
+      return connector.id !== 'webhooks' || webhooks !== null
+    }),
+    available: (connector) => {
+      if (!cloudCompatEnabled && isCloudOnlyBotConnector(connector.id)) {
+        return false
+      }
+      return connector.id === 'webhooks'
         ? webhooks !== null
-        : accountAvailable(connector) && (setUpHere || connector.id === 'google'),
-    added: (connector) =>
-      connector.id === 'webhooks' ? webhooks === 'added' : connectorAdded(bot, connector.id)
+        : accountAvailable(connector) && (setUpHere || connector.id === 'google')
+    },
+    added: (connector) => {
+      if (!cloudCompatEnabled && isCloudOnlyBotConnector(connector.id)) {
+        return false
+      }
+      return connector.id === 'webhooks' ? webhooks === 'added' : connectorAdded(bot, connector.id)
+    }
   }
 }
 

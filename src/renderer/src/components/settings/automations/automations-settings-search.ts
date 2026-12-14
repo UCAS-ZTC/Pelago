@@ -4,10 +4,10 @@ import { translateSearchKeyword } from '../search/settings-search-keywords'
 
 export const getAutomationsSettingsSearchEntries = createLocalizedCatalog(() => [
   {
-    title: translate('auto.components.settings.automations.d92f253d2d', 'Show automations button'),
+    title: translate('auto.components.settings.automations.9cb6e73d53', 'Open automations'),
     description: translate(
-      'auto.components.settings.automations.showButtonDescription',
-      'Show the Automations shortcut in the sidebar.'
+      'auto.components.settings.automations.openAutomationsDescription',
+      'Create schedules and inspect recent runs.'
     ),
     keywords: [
       ...translateSearchKeyword(

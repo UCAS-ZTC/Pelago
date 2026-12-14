@@ -3,7 +3,12 @@ import { useEffect, useRef, useState } from 'react'
 import { useFloatingWorkspaceShortcutLabel } from '@/lib/keyboard/with-shortcut-hint'
 import { useAppStore } from '../../../store/index'
 import { selectFloatingWorkspaceHasUnread } from '../../../store/workspaces/floating/floating-workspace-unread-selector'
+import type { TuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent'
 import type { ProviderRateLimits } from '../../../../../shared/agent-usage/rate-limits/rate-limit-types'
+import {
+  hasAnyEnabledExternalAgents,
+  isStatusBarProviderAllowedByPelagoPolicy
+} from '../../../../../shared/agent-launch/catalog/pelago-external-agent-policy'
 import { normalizeUsagePercentageDisplay } from '../../../../../shared/agent-usage/display/usage-percentage-display'
 import { normalizeStatusBarUsageMode } from '../../../../../shared/status-bar/status-bar-usage-mode'
 import { isStatusBarItemAvailable, isZcodeStatusBarItemAvailable } from './status-bar-agent-gating'
@@ -25,6 +30,8 @@ import {
 } from '../usage/use-owner-usage-rate-limits'
 import { isOwnerNotSetUpPlaceholder } from '../usage/owner-usage-rate-limits'
 import { useTranslate } from '@/i18n/use-translate'
+
+const EMPTY_EXTERNAL_AGENTS: readonly TuiAgent[] = []
 
 export function useStatusBarController(floatingTerminalOpen: boolean) {
   const localRateLimits = useAppStore((s) => s.rateLimits)
@@ -84,9 +91,13 @@ export function useStatusBarControllerWithOwner(
     window.addEventListener(CLOSE_ALL_CONTEXT_MENUS_EVENT, closeMenu)
     return () => window.removeEventListener(CLOSE_ALL_CONTEXT_MENUS_EVENT, closeMenu)
   }, [])
+  const enabledExternalAgents = settings?.pelagoEnabledExternalAgents ?? EMPTY_EXTERNAL_AGENTS
+  const hasEnabledExternalUsageProviders = hasAnyEnabledExternalAgents(enabledExternalAgents)
   useEffect(() => {
-    void ensureDetectedAgents()
-  }, [ensureDetectedAgents])
+    if (hasEnabledExternalUsageProviders) {
+      void ensureDetectedAgents()
+    }
+  }, [ensureDetectedAgents, hasEnabledExternalUsageProviders])
 
   const refreshDetectedAgents = useAppStore((s) => s.refreshDetectedAgents)
 
@@ -131,33 +142,39 @@ export function useStatusBarControllerWithOwner(
   const visibleZcode = getVisibleUsageProvider('zcode', zcode, usageSettings)
   const visibleMuse = getVisibleUsageProvider('muse', muse, usageSettings)
   const visibleDeepSeek = getVisibleUsageProvider('deepseek', deepseek, usageSettings)
+  const isProviderAllowedByPolicy = (id: ProviderRateLimits['provider']): boolean =>
+    isStatusBarProviderAllowedByPelagoPolicy(id, enabledExternalAgents)
   const showCliProvider = (
     id: 'claude' | 'codex' | 'antigravity' | 'kimi' | 'grok' | 'muse',
     visible: ProviderRateLimits | null
   ): boolean =>
     visible !== null &&
     statusBarItems.includes(id) &&
-    isStatusBarItemAvailable(id, detectedAgentIds)
+    isStatusBarItemAvailable(id, detectedAgentIds, enabledExternalAgents)
+  const showPolicyProvider = (
+    id: 'minimax' | 'cursor' | 'copilot' | 'deepseek' | 'opencode-go',
+    visible: ProviderRateLimits | null
+  ): boolean => visible !== null && statusBarItems.includes(id) && isProviderAllowedByPolicy(id)
   const showClaude = showCliProvider('claude', visibleClaude)
   const showCodex = showCliProvider('codex', visibleCodex)
   const showKimi = showCliProvider('kimi', visibleKimi)
   const showAntigravity = showCliProvider('antigravity', visibleAntigravity)
-  // MiniMax supports cookie/API-key usage without an installed CLI.
-  const showMiniMax = visibleMiniMax !== null && statusBarItems.includes('minimax')
+  const showMiniMax = showPolicyProvider('minimax', visibleMiniMax)
   const showGrok = showCliProvider('grok', visibleGrok)
-  // Cursor IDE sessions can supply usage without cursor-agent on PATH.
-  const showCursor = visibleCursor !== null && statusBarItems.includes('cursor')
-  const showCopilot = visibleCopilot !== null && statusBarItems.includes('copilot')
+  const showCursor = showPolicyProvider('cursor', visibleCursor)
+  const showCopilot = showPolicyProvider('copilot', visibleCopilot)
   const showZcode =
     visibleZcode !== null &&
     statusBarItems.includes('zcode') &&
-    isZcodeStatusBarItemAvailable(detectedAgentIds, rateLimits.zcodePlanApiKeyConfigured)
+    isZcodeStatusBarItemAvailable(
+      detectedAgentIds,
+      rateLimits.zcodePlanApiKeyConfigured,
+      enabledExternalAgents
+    )
   const showMuse = showCliProvider('muse', visibleMuse)
-  // DeepSeek balance uses an API key (saved or env) without requiring an installed CLI.
-  const showDeepSeek = visibleDeepSeek !== null && statusBarItems.includes('deepseek')
-  // OpenCode Go usage can use web credentials independently of CLI detection.
+  const showDeepSeek = showPolicyProvider('deepseek', visibleDeepSeek)
   const visibleOpencodeGo = getVisibleUsageProvider('opencode-go', opencodeGo, usageSettings)
-  const showOpencodeGo = visibleOpencodeGo !== null && statusBarItems.includes('opencode-go')
+  const showOpencodeGo = showPolicyProvider('opencode-go', visibleOpencodeGo)
   const showSsh = statusBarItems.includes('ssh')
   const showResourceUsage = statusBarItems.includes('resource-usage')
   const showPorts = statusBarItems.includes('ports')
@@ -184,9 +201,10 @@ export function useStatusBarControllerWithOwner(
     .sort((a, b) => Number(isOwnerNotSetUpPlaceholder(a)) - Number(isOwnerNotSetUpPlaceholder(b)))
   const hasVisibleUsageMeters = rosterProviders.length > 0
   const anyVisible = hasVisibleUsageMeters || showResourceUsage
-  const isEmptyUsageState = isUsageEmptyState(rateLimits, usageSettings)
+  const isEmptyUsageState =
+    hasEnabledExternalUsageProviders && isUsageEmptyState(rateLimits, usageSettings)
   const showEmptyUsageCta = isEmptyUsageState && !usageEmptyStateDismissed
-  const anyFetching = isAnyUsageProviderFetching(rateLimits)
+  const anyFetching = hasEnabledExternalUsageProviders && isAnyUsageProviderFetching(rateLimits)
 
   const floatingTerminalActionLabel = floatingTerminalOpen
     ? t('auto.components.status.bar.floatingWorkspace.minimize', 'Minimize Floating Workspace')
@@ -195,7 +213,7 @@ export function useStatusBarControllerWithOwner(
 
   const hostScope = getUsageOwnerHostScope(remoteOwner)
   const handleRefresh = async (): Promise<void> => {
-    if (isRefreshing || !hostScope) {
+    if (isRefreshing || !hostScope || !hasEnabledExternalUsageProviders) {
       return
     }
     const displayedAccounts = (['claude', 'codex'] as const).filter((provider) =>
@@ -258,6 +276,7 @@ export function useStatusBarControllerWithOwner(
     anyVisible,
     canSignInFromUsageRow,
     detectedAgentIds,
+    enabledExternalAgents,
     floatingTerminalActionLabel,
     floatingTerminalShortcut,
     handleManageAccounts: () => handleOpenProviderAccounts(null),
@@ -265,6 +284,7 @@ export function useStatusBarControllerWithOwner(
     handleRefresh,
     handleUsageDetails,
     handleUsageMenuOpenChange,
+    hasEnabledExternalUsageProviders,
     hasVisibleUsageMeters,
     isEmptyUsageState,
     isRefreshing,

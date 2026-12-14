@@ -88,18 +88,6 @@ export function ShareSkillsSettingsPane(): React.JSX.Element {
           onChange={() => void updateSettings({ agentSkillSharingEnabled: !agentSharingEnabled })}
         />
 
-        {!isWebClient ? (
-          <SettingsSwitchRow
-            label={t('auto.components.settings.shareSkills.showButton', 'Show Skills button')}
-            description={t(
-              'auto.components.settings.shareSkills.showButtonDescription',
-              'Show the Skills shortcut in the sidebar.'
-            )}
-            checked={settings?.showSkillsButton === true}
-            onChange={() => void updateSettings({ showSkillsButton: !settings?.showSkillsButton })}
-          />
-        ) : null}
-
         {!signedIn ? (
           <section data-settings-row="" className="flex flex-wrap items-center gap-4 py-3">
             <div className="min-w-0 flex-1 space-y-1">

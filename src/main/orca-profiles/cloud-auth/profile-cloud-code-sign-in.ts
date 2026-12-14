@@ -9,15 +9,21 @@ import {
   type CloudSessionCommitGuards
 } from '../cloud-session/profile-cloud-session-commit'
 import { ensureActiveOrcaProfile } from '../profile-index-store'
+import { guardCloudAuthCompat, type CloudCompatCheck } from './profile-cloud-compat-guard'
 
 /** Redeems a code whose browser leg ran on another device; the verifier never left this host. */
 export async function signInCurrentOrcaProfileWithCode(
   userDataPath: string,
   config: OrcaCloudAuthConfig,
   code: OrcaCloudAuthorizationCode,
-  guards: CloudSessionCommitGuards = {}
+  guards: CloudSessionCommitGuards = {},
+  isCloudCompatEnabled?: CloudCompatCheck
 ): Promise<ConnectCurrentOrcaProfileResult> {
   const active = ensureActiveOrcaProfile(userDataPath)
+  const blocked = await guardCloudAuthCompat(active, userDataPath, isCloudCompatEnabled)
+  if (blocked) {
+    return blocked
+  }
   const attempt = beginCloudConnectAttempt()
   const auth = () => getCurrentOrcaProfileAuthStatus(userDataPath)
   let exchange: Awaited<ReturnType<typeof exchangeOrcaCloudAuthCode>>

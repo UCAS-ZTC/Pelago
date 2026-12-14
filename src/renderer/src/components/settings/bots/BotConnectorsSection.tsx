@@ -7,7 +7,8 @@ import {
   type BotConnectorEntry,
   useBotConnectorInventory
 } from '@/components/bots/bot-connector-entries'
-import { ACCOUNT_CONNECTORS } from '@/components/bots/bot-connectors'
+import { ACCOUNT_CONNECTORS, isCloudOnlyBotConnector } from '@/components/bots/bot-connectors'
+import { useAppStore } from '@/store'
 import {
   BotComposioAppRow,
   BotComposioProblemRow
@@ -92,19 +93,29 @@ export function BotNoConnectors({ bot }: { bot: Bot }): React.JSX.Element {
 
 function NoConnectors({ bot, onAdd }: { bot: Bot; onAdd: () => void }): React.JSX.Element {
   const t = useTranslate()
+  const cloudCompatEnabled = useAppStore((s) => s.settings?.pelagoCloudCompatEnabled === true)
+  const visibleConnectors = ACCOUNT_CONNECTORS.filter(
+    (connector) =>
+      connector.available && (cloudCompatEnabled || !isCloudOnlyBotConnector(connector.id))
+  )
   return (
     <div className="flex flex-col items-center gap-3 px-4 py-8 text-center">
       <div className="flex gap-2">
-        {ACCOUNT_CONNECTORS.filter((connector) => connector.available).map((connector) => (
+        {visibleConnectors.map((connector) => (
           <BotAppBrandLogo key={connector.id} app={connector} />
         ))}
       </div>
       <p className="max-w-64 text-xs leading-5 text-muted-foreground">
-        {t(
-          'bots.connectors.emptyNote',
-          'Let people reach {{name}} in Slack, GitHub and Linear, and let it work in your Google and other apps.',
-          { name: bot.name }
-        )}
+        {cloudCompatEnabled
+          ? t(
+              'bots.connectors.emptyNote',
+              'Let people reach {{name}} in Slack, GitHub and Linear, and let it work in your Google and other apps.',
+              { name: bot.name }
+            )
+          : t(
+              'pelago.bots.connectors.standaloneEmpty',
+              'Connect local MCP servers, Google Workspace (BYO OAuth), or Composio tools for this employee.'
+            )}
       </p>
       <Button size="sm" onClick={onAdd}>
         <Plus />
@@ -120,15 +131,20 @@ function NoConnectors({ bot, onAdd }: { bot: Bot; onAdd: () => void }): React.JS
  */
 export function BotConnectorsSection({ bot }: { bot: Bot }): React.JSX.Element {
   const t = useTranslate()
-  const webhooks = useWebhooksConnector(bot)
+  const cloudCompatEnabled = useAppStore((s) => s.settings?.pelagoCloudCompatEnabled === true)
+  const webhooks = useWebhooksConnector(bot, cloudCompatEnabled)
   const inventory = useBotConnectorInventory(bot, 'apps')
   const entries = inventory.entries.filter(
-    (entry) => entry.kind !== 'webhooks' || webhooks === 'added'
+    (entry) =>
+      (cloudCompatEnabled || !isCloudOnlyBotConnector(entry.kind)) &&
+      (entry.kind !== 'webhooks' || webhooks === 'added')
   )
   const page = useBotConnectorPage(
     bot,
     entries,
-    webhooks === null ? [...inventory.unresolved, 'webhooks'] : inventory.unresolved
+    cloudCompatEnabled && webhooks === null
+      ? [...inventory.unresolved, 'webhooks']
+      : inventory.unresolved
   )
   // Keyed by host and bot too, so showing another bot gives each of its rows a fresh mount.
   const rows = entries.map((entry) => (
@@ -170,7 +186,9 @@ export function BotConnectorsSection({ bot }: { bot: Bot }): React.JSX.Element {
                     {t('bots.connectors.add', 'Add')}
                   </Button>
                 </div>
-                <BotCloudSignInNotice bot={bot} webhooks={webhooks === 'added'} />
+                {cloudCompatEnabled ? (
+                  <BotCloudSignInNotice bot={bot} webhooks={webhooks === 'added'} />
+                ) : null}
                 <BotConnectorsHostNotice bot={bot} />
               </>
             ) : null}

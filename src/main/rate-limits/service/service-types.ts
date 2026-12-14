@@ -78,8 +78,12 @@ export type DeepSeekResolvedConfig = {
 
 export type ClaudeOAuthUsageEnabledResolver = () => boolean
 export type MuseUsageEnabledResolver = () => boolean
-export type GatedUsageProvider = Exclude<ProviderRateLimits['provider'], 'kimi'>
-export type ProviderUsagePolicy = 'enabled' | 'configured-only' | 'disabled'
+export type GatedUsageProvider = ProviderRateLimits['provider']
+export type ProviderUsagePolicy =
+  | 'enabled'
+  | 'configured-only'
+  | 'disabled'
+  | 'disabled-by-pelago-policy'
 export type ProviderUsagePolicyContext = {
   hasPairedViewer: boolean
   nativeChatPreview?: boolean

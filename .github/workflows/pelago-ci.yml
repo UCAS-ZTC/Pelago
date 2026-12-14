@@ -101,9 +101,15 @@ jobs:
             src/main/bots/pelago-org/pelago-governance-gate.test.ts \
             src/main/bots/pelago-org/pelago-delegation-supervisor.test.ts \
             src/main/bots/pelago-org/pelago-shared-memory-governance.test.ts \
+            src/main/bots/bot-new-record.test.ts \
+            src/main/menu/register-app-menu.test.ts \
+            src/main/orca-profiles/cloud-auth/profile-cloud-service.test.ts \
+            src/main/rate-limits/service/service-pelago-plan-a-gating.test.ts \
             src/main/im-bridge \
             src/main/agent-cli-update \
             src/shared/ztc-bots \
+            src/shared/bots/bot-agent-choices.test.ts \
+            src/shared/bots/bot-group-mentions.test.ts \
             src/shared/bots/pelago-template-language.test.ts \
             src/shared/bots/bot-template-text.test.ts \
             src/shared/crash-reporting \
@@ -112,10 +118,26 @@ jobs:
             src/shared/agent-launch/catalog/pelago-external-agent-policy.test.ts \
             src/shared/model-fabric/model-fabric-batch-keys.test.ts \
             src/cli/bots/pelago-pipelines-v018.test.ts \
+            src/renderer/src/components/artifacts/ArtifactsPage.local.test.tsx \
+            src/renderer/src/components/bots/bot-connectors.test.tsx \
+            src/renderer/src/components/mobile/MobilePageContent.standalone.test.tsx \
+            src/renderer/src/components/onboarding/AgentStep.pelago-policy.test.tsx \
+            src/renderer/src/components/pelago-evidence/pelago-artifacts-client.security.test.ts \
             src/renderer/src/components/pelago-pipelines \
             src/renderer/src/components/pelago-a2a \
             src/renderer/src/components/pelago-org/pelago-company-snapshot-bots-topics.test.ts \
             src/renderer/src/components/bots/templates/BotTemplatesDialog.dept-target.test.tsx \
+            src/renderer/src/components/settings/appearance/AppearanceLanguageSetting.test.tsx \
+            src/renderer/src/components/settings/automations/AutomationsSettingsPane.test.tsx \
+            src/renderer/src/components/settings/mcp-servers/mcp-server-agents.test.tsx \
+            src/renderer/src/components/settings/navigation/PelagoSettingsDomainJumps.test.tsx \
+            src/renderer/src/components/settings/navigation/pelago-cloud-compat-settings-quarantine.test.ts \
+            src/renderer/src/components/settings/navigation/use-settings-navigation-model.test.ts \
+            src/renderer/src/components/settings/page/use-settings-page-effects.test.ts \
+            src/renderer/src/components/settings/privacy/PrivacyPane.test.tsx \
+            src/renderer/src/components/skills/SkillsPage.cloud-gate.test.tsx \
+            src/renderer/src/components/worktree-jump/workspaces/use-worktree-jump-palette-project-targets.test.ts \
             src/renderer/src/i18n/renderer-i18n-catalog-load.test.ts \
             src/renderer/src/pelago-shell/pelago-ide-agent-readiness.test.ts \
-            src/renderer/src/pelago-shell/pelago-ide-agent-session-isolation.test.ts
+            src/renderer/src/pelago-shell/pelago-ide-agent-session-isolation.test.ts \
+            src/renderer/src/pelago-shell/pelago-quota-dock-policy.test.tsx

@@ -11,7 +11,7 @@ export abstract class RateLimitServiceProviderCycles extends RateLimitServiceFul
       return
     }
     const allowDisabled = options?.allowDisabled === true
-    if (!allowDisabled && !this.isProviderUsageEnabled('codex')) {
+    if (!this.isProviderAllowedForCycle('codex', allowDisabled)) {
       this.updateState({ ...this.state, codex: providerDisabledUsageSnapshot('codex') })
       return
     }
@@ -30,7 +30,7 @@ export abstract class RateLimitServiceProviderCycles extends RateLimitServiceFul
       }
       return
     }
-    if (!allowDisabled && (codexProviderSignal.aborted || !this.isProviderUsageEnabled('codex'))) {
+    if (!this.isProviderAllowedForCycle('codex', allowDisabled, codexProviderSignal)) {
       return
     }
     const codexHomePath = codexHome.homePath
@@ -69,7 +69,7 @@ export abstract class RateLimitServiceProviderCycles extends RateLimitServiceFul
 
     if (
       signal.aborted ||
-      (!allowDisabled && (codexProviderSignal.aborted || !this.isProviderUsageEnabled('codex')))
+      !this.isProviderAllowedForCycle('codex', allowDisabled, codexProviderSignal)
     ) {
       return
     }
@@ -77,7 +77,7 @@ export abstract class RateLimitServiceProviderCycles extends RateLimitServiceFul
     const latestCodexHome = await this.resolveCodexHome(codexTarget)
     if (
       signal.aborted ||
-      (!allowDisabled && (codexProviderSignal.aborted || !this.isProviderUsageEnabled('codex')))
+      !this.isProviderAllowedForCycle('codex', allowDisabled, codexProviderSignal)
     ) {
       return
     }
@@ -111,7 +111,7 @@ export abstract class RateLimitServiceProviderCycles extends RateLimitServiceFul
       return
     }
     const allowDisabled = options?.allowDisabled === true
-    if (!allowDisabled && !this.isProviderUsageEnabled('claude')) {
+    if (!this.isProviderAllowedForCycle('claude', allowDisabled)) {
       this.updateState({ ...this.state, claude: providerDisabledUsageSnapshot('claude') })
       return
     }
@@ -130,8 +130,7 @@ export abstract class RateLimitServiceProviderCycles extends RateLimitServiceFul
     const claudeAuthPreparation = await this.claudeAuthPreparationResolver?.(claudeTarget)
     if (
       signal.aborted ||
-      (!allowDisabled &&
-        (claudeProviderSignal.aborted || !this.isProviderUsageEnabled('claude'))) ||
+      !this.isProviderAllowedForCycle('claude', allowDisabled, claudeProviderSignal) ||
       claudeGeneration !== this.claudeFetchGeneration
     ) {
       return
@@ -173,7 +172,7 @@ export abstract class RateLimitServiceProviderCycles extends RateLimitServiceFul
 
     if (
       signal.aborted ||
-      (!allowDisabled && (claudeProviderSignal.aborted || !this.isProviderUsageEnabled('claude')))
+      !this.isProviderAllowedForCycle('claude', allowDisabled, claudeProviderSignal)
     ) {
       return
     }
@@ -181,7 +180,7 @@ export abstract class RateLimitServiceProviderCycles extends RateLimitServiceFul
     const latestClaudeAuthPreparation = await this.claudeAuthPreparationResolver?.(claudeTarget)
     if (
       signal.aborted ||
-      (!allowDisabled && (claudeProviderSignal.aborted || !this.isProviderUsageEnabled('claude')))
+      !this.isProviderAllowedForCycle('claude', allowDisabled, claudeProviderSignal)
     ) {
       return
     }
@@ -211,7 +210,10 @@ export abstract class RateLimitServiceProviderCycles extends RateLimitServiceFul
     if (signal.aborted) {
       return
     }
-    if (!options?.force && !this.isProviderUsageEnabled('grok')) {
+    if (!this.isProviderAllowedForCycle('grok', options?.force)) {
+      if (this.isProviderBlockedByPelagoPolicy('grok')) {
+        this.updateState({ ...this.state, grok: providerDisabledUsageSnapshot('grok') })
+      }
       return
     }
     const grokProviderSignal = this.providerUsageAbortSignal('grok')
@@ -222,7 +224,7 @@ export abstract class RateLimitServiceProviderCycles extends RateLimitServiceFul
     ])
     if (
       signal.aborted ||
-      (!options?.force && (grokProviderSignal.aborted || !this.isProviderUsageEnabled('grok')))
+      !this.isProviderAllowedForCycle('grok', options?.force, grokProviderSignal)
     ) {
       return
     }
@@ -249,7 +251,7 @@ export abstract class RateLimitServiceProviderCycles extends RateLimitServiceFul
 
     if (
       signal.aborted ||
-      (!options?.force && (grokProviderSignal.aborted || !this.isProviderUsageEnabled('grok')))
+      !this.isProviderAllowedForCycle('grok', options?.force, grokProviderSignal)
     ) {
       return
     }

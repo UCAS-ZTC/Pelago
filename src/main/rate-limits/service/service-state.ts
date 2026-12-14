@@ -28,7 +28,6 @@ import type { NormalizedClaudeAccountSelectionTarget } from '../../claude-accoun
 import type { InactiveClaudeAccount } from '../providers/claude/claude-managed-account-usage'
 import type { ClaudeRejectedToken } from '../providers/claude/claude-usage-fetch-options'
 import type { NetworkProxySettings } from '../../../shared/network/network-proxy'
-import { readGrokAuthSession } from '../providers/grok/grok-auth'
 
 export abstract class RateLimitServiceState {
   protected state: InternalRateLimitState = {
@@ -45,12 +44,13 @@ export abstract class RateLimitServiceState {
     muse: null,
     deepseek: null
   }
-  protected grokAuthConfigured = readGrokAuthSession().status === 'ok'
-  // Async Keychain/desktop DB probing belongs in fetch cycles, never synchronous construction.
+  // Probe external auth files only during enabled fetch cycles, never on eager construction.
+  protected grokAuthConfigured = false
   protected cursorAuthConfigured = false
   protected copilotAuthConfigured = false
   protected openCodeGoApiKeyConfigured = false
   protected pollInterval: number = DEFAULT_POLL_MS
+  protected pollingStarted = false
   protected timer: ReturnType<typeof setInterval> | null = null
   protected deferredStartupRefreshTimer: ReturnType<typeof setTimeout> | null = null
   // Coalesce focus/show/restore bursts into provider-throttled retries.

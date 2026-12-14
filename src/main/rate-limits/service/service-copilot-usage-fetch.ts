@@ -9,6 +9,7 @@ import {
 
 export type CopilotUsageHost = {
   isEnabled: () => boolean
+  isBlockedByPelagoPolicy?: () => boolean
   providerSignal: () => AbortSignal
   getCurrent: () => ProviderRateLimits | null
   setCurrent: (copilot: ProviderRateLimits | null) => void
@@ -85,13 +86,22 @@ export async function runCopilotOnlyUsageCycle(
   signal: AbortSignal,
   options?: { force?: boolean }
 ): Promise<void> {
+  if (host.isBlockedByPelagoPolicy?.()) {
+    const disabled = providerDisabledUsageSnapshot('copilot')
+    if (host.getCurrent() !== disabled) {
+      host.setCurrent(disabled)
+    }
+    return
+  }
   if (signal.aborted || (!options?.force && !host.isEnabled())) {
     return
   }
   const providerSignal = host.providerSignal()
   const copilotSignal = options?.force ? signal : AbortSignal.any([signal, providerSignal])
   const isCancelled = (): boolean =>
-    signal.aborted || (!options?.force && (providerSignal.aborted || !host.isEnabled()))
+    signal.aborted ||
+    host.isBlockedByPelagoPolicy?.() === true ||
+    (!options?.force && (providerSignal.aborted || !host.isEnabled()))
   const { fetchCopilotRateLimits } = await import('../providers/copilot/copilot-fetcher')
   if (isCancelled()) {
     return

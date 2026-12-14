@@ -8,6 +8,7 @@ import type { AppState } from '@/store/types'
 import { usePluginCommands } from '@/store/plugins/catalog/plugin-contribution-catalog'
 import { usePluginNewFiles } from '@/store/plugins/file-creation/plugin-new-files'
 import { useSettingsNavigationMetadata } from '@/components/settings/navigation/useSettingsNavigationMetadata'
+import { filterCloudCompatSettingsSections } from '@/components/settings/navigation/pelago-cloud-compat-settings-quarantine'
 import { dedupePaletteWorktrees } from '@/lib/workspace/search/palette-repo-resolution'
 import {
   readHiddenVmCheckouts,
@@ -200,7 +201,12 @@ export function useWorktreeJumpPaletteStoreState({
   const openNewTerminalTabInActiveWorkspace = useAppStore(
     (state) => state.openNewTerminalTabInActiveWorkspace
   )
-  const settingsSections = useSettingsNavigationMetadata(undefined, resultsReady)
+  const rawSettingsSections = useSettingsNavigationMetadata(undefined, resultsReady)
+  const cloudCompatEnabled = settings?.pelagoCloudCompatEnabled === true
+  const settingsSections = useMemo(
+    () => filterCloudCompatSettingsSections(rawSettingsSections, cloudCompatEnabled),
+    [cloudCompatEnabled, rawSettingsSections]
+  )
 
   return {
     visible,

@@ -19,6 +19,7 @@ import type { ClaudeStatusLineRateLimits } from '../../../shared/agent-usage/rat
 import { getStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import { AGY_HOST_SELECTION } from '../../antigravity/agy-account-selection'
 import { createAntigravityAccountUsageRecorder } from '../../rate-limits/providers/antigravity/antigravity-account-usage'
+import { isExternalAgentVisibleInPelago } from '../../../shared/agent-launch/catalog/pelago-external-agent-policy'
 import { resolveProviderUsagePolicy } from './provider-usage-policy'
 import { providerLiveUsageAccounts } from './provider-live-usage-accounts'
 import { registerPelagoRateLimitReader } from '../../bots/pelago-model-routing/pelago-model-catalog-aggregator'
@@ -39,8 +40,32 @@ export function createProviderAccountServices(
   }
 ): ProviderAccountServices {
   const agentView = getClaudeAgentViewService()
-  void agentView.reconcile(store.getSettings())
+  const initialSettings = store.getSettings()
+  if (
+    isExternalAgentVisibleInPelago('claude', {
+      disabledTuiAgents: initialSettings.disabledTuiAgents,
+      pelagoEnabledExternalAgents: initialSettings.pelagoEnabledExternalAgents ?? []
+    })
+  ) {
+    void agentView.reconcile(initialSettings)
+  }
   const rateLimits = new RateLimitService()
+  // Wire Plan A usage policy BEFORE any recorder/target initialization so boot never probes disabled external vaults.
+  const initialUI = store.getUI()
+  let lastStatusBarVisible = initialUI?.statusBarVisible !== false
+  let lastStatusBarItems = initialUI?.statusBarItems
+  rateLimits.setProviderUsagePolicyResolver((provider, context) => {
+    const settings = store.getSettings()
+    return resolveProviderUsagePolicy(
+      provider,
+      {
+        ...settings,
+        pelagoEnabledExternalAgents: settings.pelagoEnabledExternalAgents ?? []
+      },
+      { statusBarVisible: lastStatusBarVisible, statusBarItems: lastStatusBarItems },
+      context
+    )
+  })
   registerPelagoRateLimitReader(() => rateLimits.getState())
   rateLimits.setLiveUsageAccountResolver(providerLiveUsageAccounts(() => store.getSettings()))
   rateLimits.setAccountUsageDeltasEnabled(
@@ -113,6 +138,7 @@ export function createProviderAccountServices(
     void agentView.reconcile(settings)
     if (
       'disabledTuiAgents' in updates ||
+      'pelagoEnabledExternalAgents' in updates ||
       'claudeManagedAccounts' in updates ||
       'codexManagedAccounts' in updates
     ) {
@@ -216,18 +242,6 @@ export function createProviderAccountServices(
     return { apiKey: resolved.apiKey ?? '', source: resolved.source }
   })
   rateLimits.setClaudeOAuthUsageEnabledResolver(() => store.getSettings().claudeOAuthUsageEnabled)
-  // Cache the two status-bar fields so policy lookups never rebuild full persisted UI maps.
-  const initialUI = store.getUI()
-  let lastStatusBarVisible = initialUI?.statusBarVisible !== false
-  let lastStatusBarItems = initialUI?.statusBarItems
-  rateLimits.setProviderUsagePolicyResolver((provider, context) =>
-    resolveProviderUsagePolicy(
-      provider,
-      store.getSettings(),
-      { statusBarVisible: lastStatusBarVisible, statusBarItems: lastStatusBarItems },
-      context
-    )
-  )
   store.onUIChanged((ui) => {
     const nextVisible = ui?.statusBarVisible !== false
     const nextItems = ui?.statusBarItems

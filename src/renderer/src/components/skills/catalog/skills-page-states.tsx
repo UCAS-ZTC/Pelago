@@ -65,7 +65,7 @@ export function SkillsEmptyState({
   onInstallFromLink
 }: {
   onRefresh: () => void
-  onInstallFromLink: () => void
+  onInstallFromLink?: () => void
 }): React.JSX.Element {
   const t = useTranslate()
   return (
@@ -79,18 +79,25 @@ export function SkillsEmptyState({
             {t('auto.components.skills.SkillsPage.4acd6d68ec', 'No skills found')}
           </h2>
           <p className="max-w-sm text-xs leading-5 text-muted-foreground">
-            {t(
-              'auto.components.skills.SkillsPage.emptyCopy',
-              'The scanned skill folders are empty. Install a shared bundle, or refresh after adding a skill.'
-            )}
+            {onInstallFromLink
+              ? t(
+                  'auto.components.skills.SkillsPage.emptyCopy',
+                  'The scanned skill folders are empty. Install a shared bundle, or refresh after adding a skill.'
+                )
+              : t(
+                  'pelago.skills.emptyLocalCopy',
+                  'The scanned skill folders are empty. Add a local skill folder, then refresh.'
+                )}
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={onInstallFromLink}>
-            <Download className="size-4" aria-hidden="true" />
-            {t('auto.components.skills.SkillsPage.aee7b99cc6', 'Install from link')}
-          </Button>
-          <Button variant="ghost" size="sm" onClick={onRefresh}>
+          {onInstallFromLink ? (
+            <Button variant="outline" size="sm" onClick={onInstallFromLink}>
+              <Download className="size-4" aria-hidden="true" />
+              {t('auto.components.skills.SkillsPage.aee7b99cc6', 'Install from link')}
+            </Button>
+          ) : null}
+          <Button variant={onInstallFromLink ? 'ghost' : 'outline'} size="sm" onClick={onRefresh}>
             <RefreshCw className="size-4" aria-hidden="true" />
             {t('auto.components.skills.SkillsPage.cb142070b4', 'Refresh')}
           </Button>

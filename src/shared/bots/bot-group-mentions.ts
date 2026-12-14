@@ -19,11 +19,16 @@ export type BotGroupMention = {
 }
 
 const EVERYONE = '@everyone'
-const MENTION_START = /(^|[^\p{L}\p{N}_.@])@/gu
-const MENTION_END = /^(?:$|[\s,:;!?)]|\.(?:\s|$))/u
-const LEADING_GAP = /^[\s,:!?]*$/u
-// A member's reply addresses `@Name` wherever the name is not run into more word characters.
-const REPLY_MENTION_END = /^(?![\p{L}\p{N}_])/u
+// Allow CJK characters directly before `@` (e.g. `请@运营助理`) while still ignoring emails like `user@example.com` or `a.b@corp.io`.
+const MENTION_START =
+  /(^|[^\p{L}\p{N}_.@]|[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}])@/gu
+// Allow whitespace, ASCII/CJK punctuation & brackets, or following CJK text without space (e.g. `@运营助理帮我看下`).
+const MENTION_END =
+  /^(?:$|[\s,:;!?()[\]]|\.(?:\s|$)|[，：。！？；、（）【】《》「」『』〈〉〔〕～…]|[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}])/u
+const LEADING_GAP = /^[\s,:;!?，：；、！？]*$/u
+// A member's reply addresses `@Name` wherever the name is not run into more non-CJK word chars or a domain-like `.word` suffix.
+const REPLY_MENTION_END =
+  /^(?:[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]|(?![\p{L}\p{N}_])(?!\.[\p{L}\p{N}_]))/u
 const QUOTED_ROOM_HISTORY = /<quoted_room_history>[\s\S]*?(?:<\/quoted_room_history>|(?![\s\S]))/gu
 // A parsed reply's code and block quotes come blanked already; its quoted strings stay data.
 const QUOTED_STRINGS = /\u201c[^\u201d]*\u201d|"[^"\n]*"/gu
@@ -77,8 +82,11 @@ export function botGroupMentions(
             }
           : {
               start,
-              // Up to the next `@`, so an unknown name never swallows a mention right after it.
-              end: start + (/^@[^\s@]*/u.exec(rest)?.[0].length ?? 1),
+              // Up to the next `@` or CJK punctuation/brackets, so an unknown name never swallows a later mention or finished CJK sentence.
+              end:
+                start +
+                (/^@[^\s@，：。！？；、（）【】《》「」『』〈〉〔〕～…]*/u.exec(rest)?.[0].length ??
+                  1),
               leading,
               match: 'none',
               ids: []

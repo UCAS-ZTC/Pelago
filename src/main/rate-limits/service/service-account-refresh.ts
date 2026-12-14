@@ -20,11 +20,15 @@ export abstract class RateLimitServiceAccountRefresh extends RateLimitServiceIna
   async refresh(
     displayedAccounts: readonly RuntimeTargetUsageProvider[] = []
   ): Promise<RateLimitState> {
-    // User refresh must bypass recent poll/focus throttles.
+    // User refresh must bypass recent poll/focus throttles, but never Plan A policy denials.
     const refreshClaude =
-      displayedAccounts.includes('claude') && !this.isProviderUsageEnabled('claude')
+      displayedAccounts.includes('claude') &&
+      !this.isProviderUsageEnabled('claude') &&
+      !this.isProviderBlockedByPelagoPolicy('claude')
     const refreshCodex =
-      displayedAccounts.includes('codex') && !this.isProviderUsageEnabled('codex')
+      displayedAccounts.includes('codex') &&
+      !this.isProviderUsageEnabled('codex') &&
+      !this.isProviderBlockedByPelagoPolicy('codex')
     await Promise.all([
       this.fetchAll({ force: true }),
       refreshClaude && this.fetchClaudeOnly({ force: true, allowDisabled: true }),
@@ -70,7 +74,10 @@ export abstract class RateLimitServiceAccountRefresh extends RateLimitServiceIna
     provider: 'claude' | 'codex',
     options: { notWithinMs?: number } = {}
   ): boolean {
-    if (provider === 'claude' && !this.isClaudeOAuthUsageEnabled()) {
+    if (
+      this.isProviderBlockedByPelagoPolicy(provider) ||
+      (provider === 'claude' && !this.isClaudeOAuthUsageEnabled())
+    ) {
       return false
     }
     const current = this.state[provider]
@@ -215,7 +222,7 @@ export abstract class RateLimitServiceAccountRefresh extends RateLimitServiceIna
       this.usageReadingAccounts.codex = undefined
     }
     this.providerUsageGate.clearSuspendedReading('codex')
-    if (!explicit && !this.isProviderUsageEnabled('codex')) {
+    if (!this.isProviderAllowedForCycle('codex', explicit)) {
       this.updateState({ ...this.state, codex: providerDisabledUsageSnapshot('codex') })
       return this.getState()
     }
@@ -317,7 +324,7 @@ export abstract class RateLimitServiceAccountRefresh extends RateLimitServiceIna
       this.liveClaudeUsage = null
       this.usageReadingAccounts.claude = undefined
     }
-    if (!explicit && !this.isProviderUsageEnabled('claude')) {
+    if (!this.isProviderAllowedForCycle('claude', explicit)) {
       this.updateState({ ...this.state, claude: providerDisabledUsageSnapshot('claude') })
       return this.getState()
     }

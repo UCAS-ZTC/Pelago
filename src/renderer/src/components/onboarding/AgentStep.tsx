@@ -4,6 +4,8 @@ import { Trans } from 'react-i18next'
 import { getAgentCatalog, type AgentCatalogEntry } from '@/lib/agent-catalog/agent-catalog'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
+import { useAppStore } from '@/store/index'
+import { isExternalAgentVisibleInPelago } from '../../../../shared/agent-launch/catalog/pelago-external-agent-policy'
 import type { TuiAgent } from '../../../../shared/agent-launch/catalog/tui-agent'
 import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
 import { nativeChatPreferenceFor } from '../../../../shared/agent-launch/choices/structured-native-chat-launch-route'
@@ -62,25 +64,48 @@ export function AgentStep({
   onBeforeOpenModelFabric
 }: AgentStepProps) {
   const t = useTranslate()
-  const agentCatalog = getAgentCatalog()
+  const settings = useAppStore((s) => s.settings)
+  const agentVisibility = {
+    disabledTuiAgents: settings?.disabledTuiAgents,
+    pelagoEnabledExternalAgents: settings?.pelagoEnabledExternalAgents ?? []
+  }
+  const agentCatalog = getAgentCatalog().filter((agent) =>
+    isExternalAgentVisibleInPelago(agent.id, agentVisibility)
+  )
+  const allowedDetectedSet = new Set(
+    [...detectedSet].filter((id) => isExternalAgentVisibleInPelago(id, agentVisibility))
+  )
+  const allowedChatDetected =
+    chatDetected === null
+      ? null
+      : chatDetected.filter((id) => isExternalAgentVisibleInPelago(id, agentVisibility))
   const gridFades = useScrollEdgeFades<HTMLElement>()
   const chatMode = agentSurface === 'chat'
-  // Chat runs only on native installs; an agent found only in WSL opens in a terminal.
+  const hasBuiltInDirect = agentCatalog.some((agent) => agent.id === 'pelago-direct')
+  // Chat runs only on native installs; built-in Pelago Direct runs in-process without PATH binaries.
   const opensAsChat = (id: TuiAgent): boolean =>
-    chatAgents.includes(id) &&
-    nativeChatPreferenceFor({ agentDefaultSurface: 'chat', nativeChatProviders }, id) &&
-    (!detectedSet.has(id) || chatDetected === null || chatDetected.includes(id))
-  const availableDetected = new Set([
-    ...detectedSet,
-    ...(chatMode ? (chatDetected ?? []).filter(opensAsChat) : [])
+    id === 'pelago-direct' ||
+    (chatAgents.includes(id) &&
+      nativeChatPreferenceFor({ agentDefaultSurface: 'chat', nativeChatProviders }, id) &&
+      (!allowedDetectedSet.has(id) ||
+        allowedChatDetected === null ||
+        allowedChatDetected.includes(id)))
+  const availableDetected = new Set<TuiAgent>([
+    ...(hasBuiltInDirect ? (['pelago-direct'] as const) : []),
+    ...allowedDetectedSet,
+    ...(chatMode ? (allowedChatDetected ?? []).filter(opensAsChat) : [])
   ])
   const detected = agentCatalog.filter((agent) => availableDetected.has(agent.id))
   const hasDetected = detected.length > 0
   const anyChatDetected =
-    chatDetected === null
+    hasBuiltInDirect ||
+    (allowedChatDetected === null
       ? detected.some((agent) => chatAgents.includes(agent.id))
-      : chatDetected.length > 0
-  const noChatAgents = chatMode && !isDetecting && chatDetected !== null && !anyChatDetected
+      : allowedChatDetected.length > 0)
+  const noChatAgents = chatMode && !isDetecting && allowedChatDetected !== null && !anyChatDetected
+  const noticeChatAgentLabels = agentCatalog
+    .filter((agent) => agent.id !== 'pelago-direct' && chatAgents.includes(agent.id))
+    .map((agent) => agent.label)
   // Without a chat-capable agent installed, Chat UI users see which ones to install.
   const worksInChat = noChatAgents
     ? agentCatalog.filter(
@@ -107,7 +132,7 @@ export function AgentStep({
     selectedAgent &&
     selectedAgent !== 'pelago-direct' &&
     !availableDetected.has(selectedAgent) &&
-    (!chatMode || !chatAgents.includes(selectedAgent) || chatDetected !== null)
+    (!chatMode || !chatAgents.includes(selectedAgent) || allowedChatDetected !== null)
       ? agentCatalog.find((a) => a.id === selectedAgent)
       : undefined
   const selectedTerminalOnly =
@@ -161,12 +186,10 @@ export function AgentStep({
           )}
         </div>
       )}
-      {noChatAgents && (
+      {noChatAgents && (hasDetected || noticeChatAgentLabels.length > 0) && (
         <NoChatAgentsNotice
           anyDetected={hasDetected}
-          chatAgentLabels={agentCatalog
-            .filter((agent) => agent.id !== 'pelago-direct' && chatAgents.includes(agent.id))
-            .map((agent) => agent.label)}
+          chatAgentLabels={noticeChatAgentLabels}
           onUseTerminal={useTerminal}
           onBeforeOpenModelFabric={onBeforeOpenModelFabric}
         />
@@ -181,7 +204,7 @@ export function AgentStep({
               i18n={i18n}
               defaults={t(
                 'auto.components.onboarding.AgentStep.agentNotOnPath',
-                "<agent>{{agent}}</agent> isn't on your PATH yet. Orca will set it as your default and you can install it any time.",
+                "<agent>{{agent}}</agent> isn't on your PATH yet. Pelago will set it as your default and you can install it any time.",
                 { agent: selectedEntry.label }
               )}
               components={{ agent: <span className="font-medium text-foreground" /> }}

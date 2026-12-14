@@ -16,6 +16,11 @@ import { OrcaCloudRequestError } from '../cloud-auth/profile-cloud-client'
 import type { OrcaCloudSession } from '../cloud-session/profile-cloud-session-store'
 import { runWithFreshOrcaCloudSession } from '../cloud-session/profile-cloud-session-refresh'
 import { ensureActiveOrcaProfile, type ActiveOrcaProfileState } from '../profile-index-store'
+import {
+  CLOUD_COMPAT_SIGN_IN_DISABLED_ERROR,
+  isCloudCompatAllowedForProfile,
+  type CloudCompatCheck
+} from '../cloud-auth/profile-cloud-compat-guard'
 
 // Body `{ page?, orgId? }`, answer `{ url, expiresAt }` (orca-cloud apps/auth console-ticket-route.ts).
 export const CLOUD_CONSOLE_TICKET_PATH = '/v1/desktop/console/ticket'
@@ -103,16 +108,22 @@ export async function openOrcaCloudConsole(
   userDataPath: string,
   section: OrcaCloudConsoleSection,
   openBrowser: (url: string) => Promise<void>,
-  fetchImpl: typeof fetch = fetch
+  fetchImpl: typeof fetch = fetch,
+  isCloudCompatEnabled?: CloudCompatCheck
 ): Promise<OrcaCloudConsoleOpenResult> {
+  // One profile index read per click, like the other account actions.
+  const active = ensureActiveOrcaProfile(userDataPath)
+  if (
+    !(await isCloudCompatAllowedForProfile(active.profile.id, userDataPath, isCloudCompatEnabled))
+  ) {
+    return { status: 'failed', error: CLOUD_COMPAT_SIGN_IN_DISABLED_ERROR }
+  }
   const configState = getOrcaCloudAuthConfig()
   if (!configState.configured) {
     return { status: 'unconfigured' }
   }
   const { config } = configState
   const configured = cloudConsoleOrigin(config, process.env, !isPackagedOrcaBuild())
-  // One profile index read per click, like the other account actions.
-  const active = ensureActiveOrcaProfile(userDataPath)
   const minted = await mintTicket(config, active, userDataPath, section, fetchImpl)
   // Auth's advertised console host is trusted beside the configured one, exact origins only.
   const allowed = [configured, new URL(config.apiBaseUrl).origin]

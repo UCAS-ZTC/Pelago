@@ -70,3 +70,10 @@ it('shows a read-only publishing switch when the host omits the setting', async 
   expect(toggle.hasAttribute('disabled')).toBe(true)
   expect(toggle.getAttribute('aria-checked')).toBe('false')
 })
+
+it('does not render the removed classic rail sidebar toggle', () => {
+  rpc.mockResolvedValueOnce({ settings: {} })
+  renderPairedPane()
+
+  expect(screen.queryByRole('switch', { name: 'Show artifacts button' })).toBeNull()
+})

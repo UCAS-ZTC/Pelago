@@ -87,3 +87,10 @@ it('marks any agent pick dirty, until reset, so leaving confirms the discard', (
   act(() => result.current.chatDefault.onChoose())
   expect(result.current.dirty).toBe(true)
 })
+
+it('falls back to pelago-direct when no choices or host default are settled yet', () => {
+  const { result } = renderHook(() =>
+    useBotAgentSetup({ choices: [], defaultAgent: undefined }, LOCAL_EXECUTION_HOST_ID)
+  )
+  expect(result.current.setup.agent).toBe('pelago-direct')
+})

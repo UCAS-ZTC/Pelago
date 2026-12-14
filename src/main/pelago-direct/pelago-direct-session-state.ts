@@ -59,6 +59,7 @@ export type PelagoDirectSessionDeps = {
   readBot: () => Bot | null
   readGlobalDefaultModelFabric?: () => ModelFabricSelectionRef | null
   initialBotId?: string | null
+  botToolsToken?: string
   readActsForOwner?: () => boolean
   resolveBotBudget?: (bot: Bot) => Promise<PelagoModelBudget | undefined>
   resolveBotAllowedTiers?: (bot: Bot) => Promise<readonly PelagoRoutableTier[]>

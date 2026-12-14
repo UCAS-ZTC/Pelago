@@ -98,6 +98,7 @@ it('publishes local usage without a window activation and limits repeated owner 
   let usedPercent = 10
   vi.mocked(fetchKimiRateLimits).mockImplementation(async () => reading('kimi', usedPercent))
   const service = new RateLimitService()
+  service.setProviderUsagePolicyResolver(() => 'enabled')
   let published: RateLimitState | undefined
   let focused = true
   const window = Object.assign(new EventEmitter(), {
@@ -157,6 +158,7 @@ it('publishes local usage without a window activation and limits repeated owner 
 
 it('preserves a Codex reading when its home becomes gated during a full read', async () => {
   const service = new RateLimitService()
+  service.setProviderUsagePolicyResolver(() => 'enabled')
   const codex = vi.mocked(fetchCodexRateLimits)
   const kimi = vi.mocked(fetchKimiRateLimits)
   let gated = false
@@ -205,6 +207,7 @@ function claudeFailure(error: string, retryAtMs?: number): ProviderRateLimits {
 
 it('starts Claude backoff when a hold expires during full refresh preparation', async () => {
   const service = new RateLimitService()
+  service.setProviderUsagePolicyResolver(() => 'enabled')
   const claude = vi.mocked(fetchActiveClaudeRateLimits)
   const ready = { kind: 'ready' as const, codexHomePath: null }
   const homePrepared = Promise.withResolvers<typeof ready>()

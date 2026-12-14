@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import QRCodeBrowser from 'qrcode/lib/browser'
+import { useAppStore } from '@/store'
 import type { Platform } from './MobileHero'
 import { getInstallCopy } from './mobile-platform-copy'
 import type { MobilePageStage } from './mobile-page-stage'
@@ -16,18 +17,22 @@ export function useMobileInstallQr(
   stage: MobilePageStage | null,
   platform: Platform
 ): string | null {
+  const cloudCompatEnabled = useAppStore((s) => s.settings?.pelagoCloudCompatEnabled === true)
   const [installQrUrl, setInstallQrUrl] = useState<string | null>(null)
 
-  // Generate only during the flow and hide stale platform images while their replacement renders.
+  // Generate only during the flow in cloud compat mode and hide stale platform images while their replacement renders.
   useEffect(() => {
-    if (stage !== 'flow') {
+    if (stage !== 'flow' || !cloudCompatEnabled) {
+      setInstallQrUrl(null)
       return
     }
     setInstallQrUrl(null)
     let cancelled = false
     void (async () => {
       try {
-        const dataUrl = await renderQrDataUrl(getInstallCopy(platform).url)
+        const dataUrl = await renderQrDataUrl(
+          getInstallCopy(platform, undefined, cloudCompatEnabled).url
+        )
         if (!cancelled) {
           setInstallQrUrl(dataUrl)
         }
@@ -40,7 +45,7 @@ export function useMobileInstallQr(
     return () => {
       cancelled = true
     }
-  }, [platform, stage])
+  }, [cloudCompatEnabled, platform, stage])
 
   return installQrUrl
 }

@@ -74,6 +74,7 @@ it('routes accounts.list refreshProvider to single-provider explicit refreshes w
     resolveProviderUsagePolicy(
       provider,
       {
+        pelagoEnabledExternalAgents: ['grok', 'cursor', 'opencode', 'zcode'],
         disabledTuiAgents: [
           'claude',
           'claude-agent-teams',

@@ -1,3 +1,4 @@
+import { isStatusBarProviderAllowedByPelagoPolicy } from '../../../../../shared/agent-launch/catalog/pelago-external-agent-policy'
 import type { TuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent'
 import type { StatusBarItem } from '../../../../../shared/ui-chrome/ui-chrome-types'
 
@@ -14,8 +15,12 @@ const CLI_GATED_ITEMS: ReadonlySet<StatusBarItem> = new Set([
 
 export function isStatusBarItemAvailable(
   id: StatusBarItem,
-  detectedAgentIds: TuiAgent[] | null
+  detectedAgentIds: TuiAgent[] | null,
+  enabledExternalAgents?: readonly TuiAgent[] | null
 ): boolean {
+  if (!isStatusBarProviderAllowedByPelagoPolicy(id, enabledExternalAgents ?? [])) {
+    return false
+  }
   if (!CLI_GATED_ITEMS.has(id)) {
     return true
   }
@@ -25,10 +30,18 @@ export function isStatusBarItemAvailable(
   return detectedAgentIds.includes(id as TuiAgent)
 }
 
-/** A saved ZCode Coding Plan key establishes usage independently of CLI detection. */
+/** A saved ZCode Coding Plan key establishes usage independently of CLI detection when ZCode is allowed. */
 export function isZcodeStatusBarItemAvailable(
   detectedAgentIds: TuiAgent[] | null,
-  zcodePlanApiKeyConfigured: boolean | undefined
+  zcodePlanApiKeyConfigured: boolean | undefined,
+  enabledExternalAgents?: readonly TuiAgent[] | null
 ): boolean {
-  return zcodePlanApiKeyConfigured === true || isStatusBarItemAvailable('zcode', detectedAgentIds)
+  const effectiveExternal = enabledExternalAgents ?? []
+  if (!isStatusBarProviderAllowedByPelagoPolicy('zcode', effectiveExternal)) {
+    return false
+  }
+  return (
+    zcodePlanApiKeyConfigured === true ||
+    isStatusBarItemAvailable('zcode', detectedAgentIds, effectiveExternal)
+  )
 }

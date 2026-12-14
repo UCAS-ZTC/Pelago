@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
-import { Languages } from 'lucide-react'
+import { ExternalLink, Languages } from 'lucide-react'
+import { openAppHttpLink } from '@/lib/browser/navigation/app-http-link-open'
 import {
   LanguagePackDiscoverySummary,
   type LanguageSettingHint
@@ -36,6 +37,7 @@ import { useUiLanguagePickerLabels } from './use-appearance-picker-labels'
 import { INSTALL_LANGUAGE_VALUE_PREFIX, languageDropdownGroups } from './language-dropdown-groups'
 
 const LANGUAGE_ROW_ID = 'appearance-language-row'
+const PELAGO_LOCALIZATION_URL = 'https://github.com/UCAS-ZTC/Pelago#localization'
 
 type AppearanceLanguageSettingProps = {
   uiLanguage: UiLanguage
@@ -91,8 +93,11 @@ export function AppearanceLanguageSetting({
   const detectionStatus = useLanguageReadiness((state) => state.detection?.status)
   const languages = useUiLanguagePickerLabels()
   const pluginsEnabled = useAppStore((state) => state.settings?.pluginSystemEnabled === true)
-  // Why only plugins: the catalog hook itself returns nothing on the web client.
-  const catalogSupported = pluginsEnabled
+  const cloudCompatEnabled = useAppStore(
+    (state) => state.settings?.pelagoCloudCompatEnabled === true
+  )
+  // Why only plugins + cloud compat: upstream language packs require the cloud plugin marketplace.
+  const catalogSupported = pluginsEnabled && cloudCompatEnabled
   const { hint, offer, catalog } = useLanguageSettingOffer(
     uiLanguage,
     languages.packs,
@@ -214,24 +219,41 @@ export function AppearanceLanguageSetting({
             )}
             onQueryChange={setSelectQuery}
             navigableActions
-            actions={[
-              {
-                key: 'more-languages',
-                label: t('languages.moreLanguages', 'More languages…'),
-                icon: <Languages className="size-3.5" />,
-                // Why carry the query: typing a missing language is the likeliest way to look for one.
-                onSelect: () => openBrowser(selectQuery.trim())
-              }
-            ]}
+            actions={
+              cloudCompatEnabled
+                ? [
+                    {
+                      key: 'more-languages',
+                      label: t('languages.moreLanguages', 'More languages…'),
+                      icon: <Languages className="size-3.5" />,
+                      // Why carry the query: typing a missing language is the likeliest way to look for one.
+                      onSelect: () => openBrowser(selectQuery.trim())
+                    }
+                  ]
+                : [
+                    {
+                      key: 'localization-info',
+                      label: t(
+                        'pelago.languages.contributeTranslations',
+                        'Localization guide on GitHub…'
+                      ),
+                      icon: <ExternalLink className="size-3.5" />,
+                      onSelect: () =>
+                        openAppHttpLink(PELAGO_LOCALIZATION_URL, { destination: 'system' })
+                    }
+                  ]
+            }
           />
         }
       />
-      <LanguagePickerDialog
-        open={browserOpen}
-        onOpenChange={setBrowserOpen}
-        initialQuery={browserQuery}
-        returnFocus={browserReturnFocus}
-      />
+      {cloudCompatEnabled ? (
+        <LanguagePickerDialog
+          open={browserOpen}
+          onOpenChange={setBrowserOpen}
+          initialQuery={browserQuery}
+          returnFocus={browserReturnFocus}
+        />
+      ) : null}
     </SearchableSetting>
   )
 }

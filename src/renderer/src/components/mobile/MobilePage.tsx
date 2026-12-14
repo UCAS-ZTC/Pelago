@@ -319,8 +319,8 @@ export default function MobilePage(): React.JSX.Element {
     if (!nextShowMobileButton) {
       toast.message(
         translate(
-          'auto.components.mobile.MobilePageToolbar.e1c7b4a92d',
-          'Configure in Settings > Mobile.'
+          'pelago.mobile.sidebarShortcutHiddenToast',
+          'Hidden from sidebar. You can reopen Mobile Companion from Devices or the command palette.'
         )
       )
     }

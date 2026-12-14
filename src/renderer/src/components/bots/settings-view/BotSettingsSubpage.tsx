@@ -1,5 +1,6 @@
 // One drill-in of the settings view: each mounts the section component that owns it.
 import { useTranslate } from '@/i18n/use-translate'
+import { useAppStore } from '@/store'
 import type { Bot } from '../../../../../shared/bot-types'
 import type { BotUpdateParams } from '../../../../../shared/rpc-contract/bots-params'
 import { BotConnectorsSection } from '../../settings/bots/BotConnectorsSection'
@@ -49,6 +50,9 @@ export function BotSettingsSubpage({
   place: BotSettingsPlace & { page: NonNullable<BotSettingsPlace['page']> }
   update: Update
 }): React.ReactNode {
+  const cloudCompatEnabled = useAppStore(
+    (state) => state.settings?.pelagoCloudCompatEnabled === true
+  )
   switch (place.page) {
     case 'agent':
       return <BotAgentSettings bot={bot} update={update} />
@@ -86,6 +90,6 @@ export function BotSettingsSubpage({
         <BotSkillsSection bot={bot} onChange={(skillProjects) => void update({ skillProjects })} />
       )
     case 'sharing':
-      return <BotSharingPage bot={bot} />
+      return cloudCompatEnabled ? <BotSharingPage bot={bot} /> : null
   }
 }

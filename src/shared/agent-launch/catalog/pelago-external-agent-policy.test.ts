@@ -2,14 +2,21 @@ import { describe, expect, it } from 'vitest'
 import {
   buildDisableAllExternalAgentsUpdate,
   buildPelagoExternalAgentToggleUpdate,
+  EXTERNAL_STATUS_BAR_USAGE_PROVIDERS,
+  filterBotAgentsByPelagoPolicy,
   filterVisiblePelagoAgents,
+  hasAnyEnabledExternalAgents,
+  isBotAgentAllowedByPelagoPolicy,
   isExternalAgentVisibleInPelago,
   isExternalIdeAgent,
+  isStatusBarProviderAllowedByPelagoPolicy,
   normalizePelagoDefaultModelFabric,
   normalizePelagoEnabledExternalAgents
 } from './pelago-external-agent-policy'
 import { buildNewTabAgentMenuRows } from '../picker/agent-launch-picker-rows'
 import { PELAGO_ROUTE_GROUP_PROVIDER_ID } from '../../model-fabric/model-fabric-schemas'
+import { BOT_AGENTS } from '../../bots/bot-agent-ids'
+import { DEFAULT_STATUS_BAR_ITEMS } from '../../status-bar/status-bar-defaults'
 import type { TuiAgent } from './tui-agent'
 
 const TEN_EXTERNAL_IDES: readonly TuiAgent[] = [
@@ -162,5 +169,69 @@ describe('pelago-external-agent-policy', () => {
       offerAgentSetup: true
     })
     expect(optedInRows.map((row) => row.agent)).toEqual(['pelago-direct', 'cursor'])
+  })
+
+  it('disables all 12 external status-bar quota providers when pelagoEnabledExternalAgents is empty while preserving chrome items', () => {
+    expect(EXTERNAL_STATUS_BAR_USAGE_PROVIDERS).toHaveLength(12)
+    expect(hasAnyEnabledExternalAgents([])).toBe(false)
+    expect(hasAnyEnabledExternalAgents(undefined)).toBe(false)
+    for (const provider of EXTERNAL_STATUS_BAR_USAGE_PROVIDERS) {
+      expect(isStatusBarProviderAllowedByPelagoPolicy(provider, [])).toBe(false)
+      expect(isStatusBarProviderAllowedByPelagoPolicy(provider, undefined)).toBe(false)
+      expect(isStatusBarProviderAllowedByPelagoPolicy(provider, ['pelago-direct'])).toBe(false)
+    }
+    const chromeItems = DEFAULT_STATUS_BAR_ITEMS.filter(
+      (item) =>
+        !EXTERNAL_STATUS_BAR_USAGE_PROVIDERS.includes(
+          item as (typeof EXTERNAL_STATUS_BAR_USAGE_PROVIDERS)[number]
+        )
+    )
+    expect(chromeItems).toEqual(['ssh', 'resource-usage', 'ports', 'git-blame'])
+    for (const chrome of chromeItems) {
+      expect(isStatusBarProviderAllowedByPelagoPolicy(chrome, [])).toBe(true)
+    }
+  })
+
+  it('enables only the matching status-bar quota provider(s) for explicitly opted-in external agents', () => {
+    expect(hasAnyEnabledExternalAgents(['claude'])).toBe(true)
+    const allowedForClaude = EXTERNAL_STATUS_BAR_USAGE_PROVIDERS.filter((provider) =>
+      isStatusBarProviderAllowedByPelagoPolicy(provider, ['claude'])
+    )
+    expect(allowedForClaude).toEqual(['claude'])
+
+    expect(isStatusBarProviderAllowedByPelagoPolicy('claude', ['claude-agent-teams'])).toBe(true)
+    expect(isStatusBarProviderAllowedByPelagoPolicy('opencode-go', ['opencode'])).toBe(true)
+    expect(isStatusBarProviderAllowedByPelagoPolicy('opencode-go', ['opencode2'])).toBe(true)
+    expect(isStatusBarProviderAllowedByPelagoPolicy('deepseek', ['dsh'])).toBe(true)
+    expect(isStatusBarProviderAllowedByPelagoPolicy('deepseek', ['reasonix'])).toBe(true)
+    expect(isStatusBarProviderAllowedByPelagoPolicy('cursor', ['cursor'])).toBe(true)
+    expect(isStatusBarProviderAllowedByPelagoPolicy('cursor', ['claude'])).toBe(false)
+    expect(isStatusBarProviderAllowedByPelagoPolicy('copilot', ['copilot'])).toBe(true)
+    expect(isStatusBarProviderAllowedByPelagoPolicy('copilot', ['claude'])).toBe(false)
+    expect(isStatusBarProviderAllowedByPelagoPolicy('kimi', ['kimi'])).toBe(true)
+    expect(isStatusBarProviderAllowedByPelagoPolicy('kimi', ['claude'])).toBe(false)
+  })
+
+  it('always allows pelago-direct for bot pickers, hides unenabled external agents, and preserves saved config values', () => {
+    expect(isBotAgentAllowedByPelagoPolicy('pelago-direct', [])).toBe(true)
+    expect(isBotAgentAllowedByPelagoPolicy('pelago-direct', undefined)).toBe(true)
+    for (const agent of BOT_AGENTS) {
+      if (agent !== 'pelago-direct') {
+        expect(isBotAgentAllowedByPelagoPolicy(agent, [])).toBe(false)
+      }
+    }
+    expect(isBotAgentAllowedByPelagoPolicy('claude', ['claude'])).toBe(true)
+    expect(isBotAgentAllowedByPelagoPolicy('cursor', ['claude'])).toBe(false)
+
+    expect(filterBotAgentsByPelagoPolicy(BOT_AGENTS, [])).toEqual(['pelago-direct'])
+    expect(filterBotAgentsByPelagoPolicy(BOT_AGENTS, ['claude', 'cursor'])).toEqual([
+      'pelago-direct',
+      'claude',
+      'cursor'
+    ])
+    expect(filterBotAgentsByPelagoPolicy(BOT_AGENTS, [], ['opencode'])).toEqual([
+      'pelago-direct',
+      'opencode'
+    ])
   })
 })

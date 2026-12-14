@@ -53,6 +53,7 @@ it('does not re-send an inactive account token the usage server rejected', async
     new OAuthUsageError('OAuth API returned 401', 401, true)
   )
   const service = new RateLimitService()
+  service.setProviderUsagePolicyResolver(() => 'enabled')
   service.setInactiveClaudeAccountsResolver(() => [{ id: 'idle' }])
 
   for (let pass = 0; pass < 3; pass++) {
@@ -96,6 +97,7 @@ it.each([
   credentials.expiresAt = expiresAt
   vi.mocked(fetchClaudeOAuthUsage).mockRejectedValue(error)
   const service = new RateLimitService()
+  service.setProviderUsagePolicyResolver(() => 'enabled')
   service.setInactiveClaudeAccountsResolver(() => [{ id: 'idle' }])
 
   for (let pass = 0; pass < 2; pass++) {

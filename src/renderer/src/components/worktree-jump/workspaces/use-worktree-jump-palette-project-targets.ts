@@ -15,6 +15,10 @@ import {
   buildPluginNewFileQuickActions,
   buildPluginQuickActions
 } from '@/components/cmd-j/plugin-quick-actions'
+import {
+  filterCloudCompatCmdJActions,
+  filterCloudCompatSettingsSections
+} from '@/components/settings/navigation/pelago-cloud-compat-settings-quarantine'
 import type { ProjectTargetPaletteItem } from '../worktree-jump-palette-model'
 import type { WorktreeJumpPaletteFilter } from '../results/use-worktree-jump-palette-filter'
 import type { WorktreeJumpPaletteLocalState } from '../state/use-worktree-jump-palette-local-state'
@@ -27,6 +31,7 @@ type WorktreeJumpPaletteProjectTargetsInput = WorktreeJumpPaletteStoreState &
   Pick<WorktreeJumpPaletteWorktrees, 'hasQuery'>
 
 export function useWorktreeJumpPaletteProjectTargets({
+  settings,
   settingsSections,
   pluginCommands,
   pluginNewFiles,
@@ -47,18 +52,22 @@ export function useWorktreeJumpPaletteProjectTargets({
   defaultHostId
 }: WorktreeJumpPaletteProjectTargetsInput) {
   const floatingWorkspaceShortcutsActive = useAppStore(selectFloatingWorkspaceShortcutsActive)
+  const cloudCompatEnabled = settings?.pelagoCloudCompatEnabled === true
   const settingsResults = useMemo(
-    () => buildCmdJSettingsResults(settingsSections),
-    [settingsSections]
+    () =>
+      buildCmdJSettingsResults(
+        filterCloudCompatSettingsSections(settingsSections, cloudCompatEnabled)
+      ),
+    [cloudCompatEnabled, settingsSections]
   )
   const actionResults = useMemo(
     () =>
       buildCmdJActionResults([
-        ...getCmdJQuickActions(),
+        ...filterCloudCompatCmdJActions(getCmdJQuickActions(), cloudCompatEnabled),
         ...buildPluginNewFileQuickActions(pluginNewFiles),
         ...buildPluginQuickActions(pluginCommands, floatingWorkspaceShortcutsActive)
       ]),
-    [floatingWorkspaceShortcutsActive, pluginCommands, pluginNewFiles]
+    [cloudCompatEnabled, floatingWorkspaceShortcutsActive, pluginCommands, pluginNewFiles]
   )
   const renderableProjectRepoIds = useMemo(() => {
     const ids = new Set<string>()

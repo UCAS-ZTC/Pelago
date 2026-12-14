@@ -27,6 +27,7 @@ import {
   cancelPendingSettingsTargetFocus,
   holdSettingsTargetFocusRequest
 } from '../navigation/settings-target-focus'
+import { resolveCloudSafeSettingsTarget } from '../navigation/pelago-cloud-compat-settings-quarantine'
 
 export function useSettingsPageEffects(
   model: SettingsStoreModel,
@@ -199,29 +200,27 @@ export function useSettingsPageEffects(
       return
     }
 
-    const paneSectionId = getSettingsSectionId(
+    const rawPaneSectionId = getSettingsSectionId(
       settingsNavigationTarget.pane,
       settingsNavigationTarget.repoId,
       repoIdToRepresentative,
       settingsNavigationTarget.sectionId
     )
-    if (settingsNavigationTarget.intent === 'toggle' && activeSectionId === paneSectionId) {
+    const { target, paneSectionId } = resolveCloudSafeSettingsTarget(
+      settingsNavigationTarget,
+      rawPaneSectionId,
+      settings.pelagoCloudCompatEnabled === true
+    )
+    if (target.intent === 'toggle' && activeSectionId === paneSectionId) {
       clearSettingsTarget()
       void closeSettingsPageWithPromptGuard()
       return
     }
     // Select the repo’s host before scrolling so host-specific anchors exist.
-    const targetRepoId = resolveSettingsTargetRepoId(
-      settingsNavigationTarget,
-      repoIdToHostSelection.keys()
-    )
+    const targetRepoId = resolveSettingsTargetRepoId(target, repoIdToHostSelection.keys())
     if (targetRepoId) {
-      const hostSelection = settingsNavigationTarget.hostId
-        ? getSettingsTargetHostSelection(
-            settingsProjectList,
-            targetRepoId,
-            settingsNavigationTarget.hostId
-          )
+      const hostSelection = target.hostId
+        ? getSettingsTargetHostSelection(settingsProjectList, targetRepoId, target.hostId)
         : repoIdToHostSelection.get(targetRepoId)
       if (hostSelection) {
         setSettingsProjectHostSelection(
@@ -231,12 +230,12 @@ export function useSettingsPageEffects(
         )
       }
     }
-    if (settingsNavigationTarget.pane === 'general') {
-      setGeneralSubPage(resolveGeneralSubPage(settingsNavigationTarget.sectionId))
+    if (target.pane === 'general') {
+      setGeneralSubPage(resolveGeneralSubPage(target.sectionId))
     }
-    if (settingsNavigationTarget.pane === 'mcp-servers') {
-      const serverId = settingsNavigationTarget.sectionId
-      const host = settingsNavigationTarget.hostScope ?? settingsHostScope.target
+    if (target.pane === 'mcp-servers') {
+      const serverId = target.sectionId
+      const host = target.hostScope ?? settingsHostScope.target
       setMcpServerSubPage(
         serverId
           ? {
@@ -248,38 +247,35 @@ export function useSettingsPageEffects(
       )
     }
     cancelSettingsListReveal()
-    consumeSettingsNavigation(settingsNavigationTarget)
+    consumeSettingsNavigation(target)
     // A newer navigation supersedes any focus an earlier deep link is still waiting to give.
     cancelPendingSettingsTargetFocus({ pendingFocusTargetRef, pendingFocusWatchRef })
     pendingNavSectionRef.current = paneSectionId
     pendingScrollTargetRef.current =
-      settingsNavigationTarget.pane === 'bots' || settingsNavigationTarget.pane === 'mcp-servers'
+      target.pane === 'bots' || target.pane === 'mcp-servers'
         ? paneSectionId
-        : (settingsNavigationTarget.sectionId ?? paneSectionId)
-    if (settingsNavigationTarget.focusFirstControl && settingsNavigationTarget.sectionId) {
+        : (target.sectionId ?? paneSectionId)
+    if (target.focusFirstControl && target.sectionId) {
       holdSettingsTargetFocusRequest(
         { pendingFocusTargetRef, pendingFocusWatchRef },
-        settingsNavigationTarget.sectionId
+        target.sectionId
       )
     }
     setHighlightedSettingsTarget(
-      settingsNavigationTarget.pane === 'developer-permissions' &&
-        settingsNavigationTarget.sectionId
-        ? { id: settingsNavigationTarget.sectionId }
-        : null
+      target.pane === 'developer-permissions' && target.sectionId ? { id: target.sectionId } : null
     )
 
-    if (settingsNavigationTarget.pane === 'appearance') {
-      const accordion = resolveAppearanceAccordionDeepLink(settingsNavigationTarget.sectionId)
+    if (target.pane === 'appearance') {
+      const accordion = resolveAppearanceAccordionDeepLink(target.sectionId)
       if (accordion) {
         useAppStore.getState().setAppearanceAccordionDeepLink(accordion)
       }
     }
-    if (settingsNavigationTarget.intent === 'add-quick-command') {
+    if (target.intent === 'add-quick-command') {
       setQuickCommandAddIntentSignal((signal) => signal + 1)
-    } else if (settingsNavigationTarget.intent === 'add-ssh-host') {
+    } else if (target.intent === 'add-ssh-host') {
       setSshHostAddIntentSignal((signal) => signal + 1)
-    } else if (settingsNavigationTarget.intent === 'add-remote-orca-server') {
+    } else if (target.intent === 'add-remote-orca-server') {
       setRemoteServerAddIntentSignal((signal) => signal + 1)
     }
     setMountedSectionIds((previous) => {

@@ -53,12 +53,14 @@ export function installOrcadOrcaAccount(
   if (profileId) {
     runtime.serveOrcaProfile(profileId)
   }
+  const cloudCompatOn = (): boolean => isPelagoCloudCompatEnabled(store?.getSettings())
   const account = new OrcaAccountService({
     openBrowser: async () => {
       throw new Error(
         'This server has no browser. Sign it in from a paired client or `orca auth login`.'
       )
     },
+    ...(store ? { isCloudCompatEnabled: cloudCompatOn } : {}),
     accountBoundLinks: botAccountSwitchBlocker({
       bots: () => runtime.bots,
       profileId: () => profileId
@@ -79,7 +81,6 @@ export function installOrcadOrcaAccount(
   })
   const server = new OrcaServerSignIn({ account })
   installOrcaServerSignIn(server)
-  const cloudCompatOn = (): boolean => isPelagoCloudCompatEnabled(store?.getSettings())
   if (cloudCompatOn()) {
     server.startDailyRefresh()
   }

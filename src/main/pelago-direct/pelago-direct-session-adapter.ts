@@ -13,9 +13,7 @@ import type {
   PelagoRoutableTier
 } from '../../shared/ztc-bots/pelago-model-registry-schema'
 import type { PelagoVerifiedArtifact } from '../../shared/ztc-bots/pelago-verified-artifact-contract'
-import { toolFreeSession } from '../bots/bot-look-around-policy'
 import type { AgentSessionJournalReads } from '../native-chat/agent-session-journal/journal-reads'
-import { linkedSkillsSection } from '../native-chat/native-chat-skill-roots'
 import type {
   AgentSessionAcquisition,
   StructuredAgentSessionAcquireInput,
@@ -30,8 +28,12 @@ import {
   collectActiveModelFabricVaultSecrets,
   listPelagoDirectModelOptions
 } from './pelago-direct-model-catalog'
+import { createDirectActsForOwnerReader, withDirectBotTokenSecret } from './pelago-direct-bot-token'
 import { PelagoDirectSession } from './pelago-direct-session-state'
-import { generateDirectShortText } from './pelago-direct-session-turn-helpers'
+import {
+  generateDirectShortText,
+  prepareDirectSessionLaunchContext
+} from './pelago-direct-session-turn-helpers'
 
 export function supportsPelagoDirectLocation(location: AgentSessionExecutionLocation): boolean {
   // Require native local host (refuse WSL workspaces cleanly rather than running Windows PowerShell).
@@ -97,20 +99,27 @@ export class PelagoDirectSessionAdapter implements StructuredAgentRuntimeAdapter
         },
         record
       )
-      await this.deps.sources.prepareLaunch?.(record, launchDirectory)
-      const readOnlyMode = this.deps.sources.readOnlySession?.(id) ?? null
-      let skillsPrompt: string | null = null
-      if (!toolFreeSession(readOnlyMode) && this.deps.sources.resolveLinkedSkills) {
-        const linked = await this.deps.sources.resolveLinkedSkills(record)
-        skillsPrompt = linkedSkillsSection(linked.projects, linked.projects)
-      }
-      const standingInstructions =
-        (await this.deps.sources.resolveInstructions?.(
+      const initialBot = this.deps.readBotForSession?.(id, record) ?? null
+      const initialBotId = initialBot?.id ?? null
+      const readBot = (): Bot | null =>
+        this.deps.readBotForSession?.(id, this.deps.readRecord(id)) ?? null
+      const readActsForOwner = createDirectActsForOwnerReader({
+        sessionId: id,
+        initialBotId,
+        readLiveBot: readBot,
+        readSessionActsForOwner: this.deps.readSessionActsForOwner
+      })
+      const { readOnlyMode, standingInstructions, botToolsToken } =
+        await prepareDirectSessionLaunchContext({
+          sessionId: id,
           record,
           launchDirectory,
-          skillsPrompt,
-          true
-        )) ?? null
+          spawnToken: input.spawnToken,
+          initialBot,
+          actsForOwner: readActsForOwner(),
+          signal: startAbort.signal,
+          sources: this.deps.sources
+        })
       if (startAbort.signal.aborted) {
         throw new AgentSessionPreSpawnError(new Error('Pelago Direct closed while starting'))
       }
@@ -121,7 +130,6 @@ export class PelagoDirectSessionAdapter implements StructuredAgentRuntimeAdapter
         spawnToken: input.spawnToken,
         processStartTimeMs: null
       }
-      const initialBotId = this.deps.readBotForSession?.(id, record)?.id ?? null
       const session = new PelagoDirectSession({
         ...this.deps,
         sessionId: id,
@@ -132,17 +140,10 @@ export class PelagoDirectSessionAdapter implements StructuredAgentRuntimeAdapter
         sink,
         reads: () => this.deps.reads(id),
         readRecord: () => this.deps.readRecord(id),
-        readBot: () => this.deps.readBotForSession?.(id, this.deps.readRecord(id)) ?? null,
+        readBot,
         initialBotId,
-        readActsForOwner: () => {
-          const liveBot = this.deps.readBotForSession?.(id, this.deps.readRecord(id)) ?? null
-          if (initialBotId !== null && (!liveBot || liveBot.id !== initialBotId)) {
-            return false
-          }
-          return this.deps.readSessionActsForOwner
-            ? this.deps.readSessionActsForOwner(id)
-            : initialBotId === null && liveBot === null
-        },
+        ...(botToolsToken ? { botToolsToken } : {}),
+        readActsForOwner,
         readOnlyMode,
         standingInstructions,
         initialOptions: input.options ?? {},
@@ -252,10 +253,11 @@ export class PelagoDirectSessionAdapter implements StructuredAgentRuntimeAdapter
     if (!session || session.closed) {
       return { status: 'not-running' }
     }
-    const vaultSecrets =
+    const baseSecrets =
       operation.action === 'reconnect'
         ? await collectActiveModelFabricVaultSecrets().catch(() => [])
         : []
+    const vaultSecrets = withDirectBotTokenSecret(baseSecrets, session.deps.botToolsToken)
     return session.mcpBridge.manageMcp(operation, {
       bot: session.deps.readBot(),
       readBot: session.deps.readBot,
@@ -276,10 +278,10 @@ export class PelagoDirectSessionAdapter implements StructuredAgentRuntimeAdapter
   holdsDispatch = (id: string): boolean => this.sessions.get(id)?.holdsDispatch ?? false
   heldSends = (id: string): ReadonlySet<string> | undefined => this.sessions.get(id)?.heldSends
   liveTurnId = (id: string): string | null | undefined => this.sessions.get(id)?.liveTurnId
-  confirmIdle = async (id: string): Promise<'idle' | 'busy' | 'unknown'> => {
-    const session = this.sessions.get(id)
-    return !session || session.closed || !session.holdsDispatch ? 'idle' : 'busy'
-  }
+  confirmIdle = async (id: string): Promise<'idle' | 'busy' | 'unknown'> =>
+    !this.sessions.get(id) || this.sessions.get(id)!.closed || !this.sessions.get(id)!.holdsDispatch
+      ? 'idle'
+      : 'busy'
   holdsLiveProviderProcess = (id: string, generation: string): boolean => {
     const session = this.sessions.get(id)
     return Boolean(session && session.deps.generation === generation && !session.closed)
@@ -313,8 +315,7 @@ export class PelagoDirectSessionAdapter implements StructuredAgentRuntimeAdapter
       return false
     }
     await session.close(requested, reason)
-    this.sessions.delete(id)
-    return true
+    return this.sessions.delete(id)
   }
 
   private requireLive(id: string, fence: number): PelagoDirectSession {

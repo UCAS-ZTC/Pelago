@@ -144,8 +144,8 @@ export function buildCapabilitySettingsSections(
             id: 'voice',
             title: t('auto.hooks.useSettingsNavigationMetadata.6a50cdcd7c', 'Voice'),
             description: t(
-              'auto.hooks.useSettingsNavigationMetadata.8ac3de82f5',
-              'Local speech-to-text dictation with on-device models.'
+              'pelago.settings.voice.description',
+              'Voice dictation using configured speech API endpoints.'
             ),
             icon: Mic,
             searchEntries: getVoicePaneSearchEntries(),

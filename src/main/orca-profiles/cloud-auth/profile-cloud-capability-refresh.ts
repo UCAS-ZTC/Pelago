@@ -13,12 +13,18 @@ import {
   type CloudSessionTicket
 } from '../cloud-session/profile-cloud-session-owner'
 import { runWithFreshOrcaCloudSession } from '../cloud-session/profile-cloud-session-refresh'
+import { guardCloudAuthCompat, type CloudCompatCheck } from './profile-cloud-compat-guard'
 
 export async function refreshCurrentOrcaProfileAuth(
-  userDataPath: string
+  userDataPath: string,
+  isCloudCompatEnabled?: CloudCompatCheck
 ): Promise<RefreshCurrentOrcaProfileAuthResult> {
   const active = ensureActiveOrcaProfile(userDataPath)
   const auth = () => getOrcaProfileAuthStatusFromProfile(active, userDataPath)
+  const blocked = await guardCloudAuthCompat(active, userDataPath, isCloudCompatEnabled)
+  if (blocked) {
+    return blocked
+  }
   if (!active.profile.cloud) {
     return { status: 'local', auth: auth() }
   }

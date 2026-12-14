@@ -22,7 +22,7 @@ export function newBotRecord(
     id: randomUUID(),
     name: input.name,
     hostId: LOCAL_EXECUTION_HOST_ID,
-    agent: input.agent ?? 'claude',
+    agent: input.agent ?? 'pelago-direct',
     ...(input.launch ? { launch: input.launch } : {}),
     ...(input.modelFabric ? { modelFabric: input.modelFabric } : {}),
     ...(input.permissionMode ? { permissionMode: input.permissionMode } : {}),

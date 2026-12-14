@@ -1,15 +1,11 @@
 import { ArrowRight, CalendarClock } from 'lucide-react'
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
 import { Button } from '@/components/ui/button'
-import { SettingsSwitchRow } from '../form-controls/SettingsFormControls'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
 import { useAppStore } from '@/store/index'
 import { useTranslate } from '@/i18n/use-translate'
 
-export function AutomationsSettingsPane({
-  settings,
-  updateSettings
-}: {
+export function AutomationsSettingsPane(_props: {
   settings: GlobalSettings
   updateSettings: (updates: Partial<GlobalSettings>) => Promise<void>
 }): React.JSX.Element {
@@ -18,21 +14,6 @@ export function AutomationsSettingsPane({
 
   return (
     <div className="space-y-8">
-      <SettingsGroup>
-        <SettingsSwitchRow
-          label={t('auto.components.settings.automations.d92f253d2d', 'Show automations button')}
-          description={t(
-            'auto.components.settings.automations.showButtonDescription',
-            'Show the Automations shortcut in the sidebar.'
-          )}
-          checked={settings.showAutomationsButton !== false}
-          onChange={() =>
-            void updateSettings({
-              showAutomationsButton: settings.showAutomationsButton === false
-            })
-          }
-        />
-      </SettingsGroup>
       <SettingsGroup
         title={t('auto.components.settings.automations.howItWorksTitle', 'How Automations work')}
         description={t(

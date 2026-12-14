@@ -89,7 +89,7 @@ export function useBotAgentSetup(
   const effectiveDefaultAgent = sharedDefaults?.defaultAgent ?? defaultAgent
   const effectiveIntent = intent ?? sharedDefaults?.defaultPermissionMode ?? undefined
   const fallback = newBotAgent(choices, effectiveDefaultAgent)
-  const chatDefaultAgent = fallback ?? effectiveDefaultAgent ?? 'claude'
+  const chatDefaultAgent = fallback ?? effectiveDefaultAgent ?? 'pelago-direct'
   const ownPick = picked === 'chat-default' || picked?.hostId === hostId
   const initialHere =
     initialAgent &&

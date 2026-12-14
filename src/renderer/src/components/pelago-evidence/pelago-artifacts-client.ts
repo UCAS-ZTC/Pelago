@@ -9,6 +9,7 @@ import {
 } from '../../../../shared/execution-host/execution-host'
 import { parseWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
 import type {
+  PelagoArtifactProducerKind,
   PelagoArtifactSource,
   PelagoGroundingSpan,
   PelagoVerifiedArtifact,
@@ -218,9 +219,16 @@ export function openEvidenceSourceInEditor(args: {
   span: PelagoGroundingSpan | null
   worktreeId?: string | null
   hostId?: ExecutionHostId
+  producerKind?: PelagoArtifactProducerKind
   switchToEngineering?: boolean
 }): boolean {
-  const { source, span, hostId = LOCAL_EXECUTION_HOST_ID, switchToEngineering = true } = args
+  const {
+    source,
+    span,
+    hostId = LOCAL_EXECUTION_HOST_ID,
+    producerKind,
+    switchToEngineering = true
+  } = args
   const filePath = source.absolutePath
   if (!filePath) {
     return false
@@ -236,6 +244,7 @@ export function openEvidenceSourceInEditor(args: {
   }
   if (!effectiveWorktreeId || !resolved) {
     const safeLocalFile =
+      producerKind !== 'a2a_remote' &&
       source.kind === 'file' &&
       !/^(?:[/\\]{2}|[/\\][.?][/\\])/.test(filePath) &&
       !/[\p{Cc}]/u.test(filePath)

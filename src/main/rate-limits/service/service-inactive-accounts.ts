@@ -1,4 +1,5 @@
 import { RateLimitServicePolling } from './service-polling'
+import { isDisabledUsagePolicy } from './provider-usage-gate'
 import {
   INACTIVE_CODEX_PROBE_STAGGER_MS,
   INACTIVE_FETCH_DEBOUNCE_MS,
@@ -15,7 +16,7 @@ export abstract class RateLimitServiceInactiveAccounts extends RateLimitServiceP
     const isEnabled = (): boolean =>
       this.isClaudeOAuthUsageEnabled() &&
       (nativeChatPreview
-        ? this.providerUsageGate.getPolicy('claude', false, true) !== 'disabled'
+        ? !isDisabledUsagePolicy(this.providerUsageGate.getPolicy('claude', false, true))
         : this.isProviderUsageEnabled('claude'))
     if (!isEnabled() || this.inactiveClaudeFetchInFlight) {
       return

@@ -1,5 +1,9 @@
 // Which of the host's agents a server can be turned on for: the installed ones Orca gives servers to.
 import { useMemo } from 'react'
+import {
+  filterVisiblePelagoAgents,
+  isExternalAgentVisibleInPelago
+} from '../../../../../shared/agent-launch/catalog/pelago-external-agent-policy'
 import type { TuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import {
@@ -10,6 +14,7 @@ import {
   type McpServer
 } from '../../../../../shared/mcp-servers/mcp-servers'
 import { useDetectedAgents } from '@/lib/agent-session/launch/inventory/useDetectedAgents'
+import { useAppStore } from '@/store/index'
 import { useRuntimeHostStatusViewSelector } from '@/store/slices/runtime-status/views/use-runtime-status-view'
 import { isMacUserAgent, isWindowsUserAgent } from '@/app-shell/platform/user-agent-platform'
 
@@ -26,17 +31,24 @@ export function useMcpServerAgents(target: RuntimeClientTarget): TuiAgent[] | nu
     [environmentId]
   )
   const { detectedIds } = useDetectedAgents(detection, 'all')
+  const enabledExternalAgents = useAppStore((s) => s.settings?.pelagoEnabledExternalAgents)
+  const disabledTuiAgents = useAppStore((s) => s.settings?.disabledTuiAgents)
   return useMemo(() => {
     if (!detectedIds) {
       return null
     }
-    const normalized = new Set(detectedIds.map(normalizeMcpAgentId))
+    const visibility = {
+      disabledTuiAgents,
+      pelagoEnabledExternalAgents: enabledExternalAgents ?? []
+    }
+    const allowedDetected = filterVisiblePelagoAgents(detectedIds, visibility)
+    const normalized = new Set(allowedDetected.map(normalizeMcpAgentId))
     // Pelago Direct is built-in (in-process) on local hosts with no external CLI binary to detect.
-    if (environmentId === null) {
+    if (environmentId === null && isExternalAgentVisibleInPelago('pelago-direct', visibility)) {
       normalized.add('pelago-direct')
     }
     return DELIVERED_MCP_AGENTS.filter((agent) => normalized.has(agent))
-  }, [detectedIds, environmentId])
+  }, [detectedIds, disabledTuiAgents, enabledExternalAgents, environmentId])
 }
 
 /** The agents a server is on for, out of `agents`. */

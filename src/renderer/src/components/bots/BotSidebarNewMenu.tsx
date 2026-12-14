@@ -13,6 +13,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
+import { useAppStore } from '@/store'
 import { openBotShareLink } from './sharing/bot-share-receive-open'
 import { openBotTemplates } from './templates/bot-templates-open'
 
@@ -35,6 +36,9 @@ export function BotSidebarNewMenu({
   onNewGroup: () => void
 }): React.JSX.Element {
   const t = useTranslate()
+  const cloudCompatEnabled = useAppStore(
+    (state) => state.settings?.pelagoCloudCompatEnabled === true
+  )
   const newBotLabel = t('bots.section.newBot', 'New bot')
   const newLabel = t('bots.section.new', 'New bot or group')
   return (
@@ -91,12 +95,14 @@ export function BotSidebarNewMenu({
                 {t('bots.templates.browse', 'Browse templates')}
               </span>
             </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => openBotShareLink(null)}>
-              <span className={BOT_MENU_ROW}>
-                <Link2 className="size-3.5" />
-                {t('bots.share.receive.fromLinkMenu', 'From a link…')}
-              </span>
-            </DropdownMenuItem>
+            {cloudCompatEnabled ? (
+              <DropdownMenuItem onSelect={() => openBotShareLink(null)}>
+                <span className={BOT_MENU_ROW}>
+                  <Link2 className="size-3.5" />
+                  {t('bots.share.receive.fromLinkMenu', 'From a link…')}
+                </span>
+              </DropdownMenuItem>
+            ) : null}
             <DropdownMenuItem onSelect={onImport}>
               <span className={BOT_MENU_ROW}>
                 <Download className="size-3.5" />

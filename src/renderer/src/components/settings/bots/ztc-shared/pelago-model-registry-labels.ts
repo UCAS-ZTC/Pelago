@@ -10,6 +10,17 @@ import type {
   PelagoRoutingMode
 } from '../../../../../../shared/ztc-bots/pelago-model-registry-schema'
 
+export type CustomModelRuleInput = {
+  pattern: string
+  matchKind: 'exact' | 'glob'
+  tier: PelagoModelTier
+  specialties: PelagoModelSpecialty[]
+  billingKind: PelagoBillingKind
+  quotaWeight?: number
+  pricingOverride?: PelagoModelPricing | null
+  note?: string | null
+}
+
 export function pelagoTierLabel(t: Translate, tier: PelagoModelTier): string {
   switch (tier) {
     case 'economy':
