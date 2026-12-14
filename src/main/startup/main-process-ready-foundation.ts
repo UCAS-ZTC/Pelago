@@ -48,6 +48,7 @@ import { agentHookServer } from '../agent-hooks/server/agent-hook-server'
 import { isAgentStatusHooksEnabled } from '../../shared/agent-hook-listener/configuration/agent-status-hooks-setting'
 import { reportProfileStateWriteFailure } from './profile-startup/profile-state-write-failure'
 import { reportProfileStateSaveDelay } from './profile-startup/profile-state-save-delay'
+import { applyReadyAppIdentity } from './profile-startup/dev-instance-identity'
 
 export async function initializeReadyFoundation(): Promise<void> {
   logStartupMilestone('app-ready')
@@ -91,11 +92,7 @@ export async function initializeReadyFoundation(): Promise<void> {
   if (!identity) {
     throw new Error('Development identity is unavailable')
   }
-  if (process.platform === 'win32') {
-    app.setAppUserModelId(app.isPackaged ? identity.appUserModelId : process.execPath)
-  }
-  // Post-ready naming preserves packaged Keychain identity; dev already renamed before ready.
-  app.setName(identity.appName)
+  applyReadyAppIdentity(app, identity, canonicalUserDataPath)
   // Older builds put an unread count on the dock icon; clear any that is still showing.
   if (process.platform === 'darwin') {
     app.dock?.setBadge('')

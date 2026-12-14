@@ -154,7 +154,7 @@ export async function openMainWindow(options: MainWindowOpenOptions = {}): Promi
     deferLoad: true,
     ...(options.revealOnDidFinishLoad === true ? { revealOnDidFinishLoad: true } : {}),
     revealInBackground,
-    title: state.devInstanceIdentity?.name ?? app.name,
+    title: state.devInstanceIdentity?.name ?? 'Pelago',
     getKeybindings: () => keybindings.getOverrides(),
     getFloatingWorkspaceShortcutsActive: () =>
       keybindings.committedFloatingWorkspaceShortcutsActive(),

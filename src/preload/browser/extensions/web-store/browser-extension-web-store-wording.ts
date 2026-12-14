@@ -6,9 +6,9 @@
  */
 export function adaptChromeWebStoreWordingForOrca(): void {
   const replacements: [RegExp, string][] = [
-    [/\bAdd to Chrome\b/g, 'Add to Orca'],
-    [/\bRemove from Chrome\b/g, 'Remove from Orca'],
-    [/ has been removed from Chrome\./g, ' has been removed from Orca.']
+    [/\bAdd to Chrome\b/g, 'Add to Pelago'],
+    [/\bRemove from Chrome\b/g, 'Remove from Pelago'],
+    [/ has been removed from Chrome\./g, ' has been removed from Pelago.']
   ]
   const SWITCH_BANNER_TEXT = 'Switch to Chrome to install extensions and themes'
   const HIDDEN_BANNER_ATTRIBUTE = 'data-orca-hidden-switch-banner'

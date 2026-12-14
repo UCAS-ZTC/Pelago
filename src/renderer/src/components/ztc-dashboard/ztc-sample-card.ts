@@ -91,7 +91,7 @@ export function buildZtcDemoCardPayload(t: Translate): Record<string, unknown> {
                   subtitle: t('ztc.cards.demo.p3Sub', 'Accuracy 91.7% (+2.6%)'),
                   markdown: t(
                     'ztc.cards.demo.p3Md',
-                    'Enabling `~/.orca/bots/_shared/MEMORY.md` eliminated repeated context drift across bots.'
+                    'Enabling Pelago Shared Memory eliminated repeated context drift across bots.'
                   )
                 }
               },

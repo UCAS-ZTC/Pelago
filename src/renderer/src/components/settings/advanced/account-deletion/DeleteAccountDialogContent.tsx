@@ -5,6 +5,26 @@ import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { ACCOUNT_DELETION_SUPPORT_MAILTO } from './DeleteAccountErrorNotices'
 
+export const ACCOUNT_DELETION_EMAIL_SLOT = '\uE000'
+const EMAIL_SLOT_PATTERN = /<([A-Za-z][A-Za-z0-9_-]*)>\uE000<\/\1>|\uE000/
+
+/** Renders `t()` output with an emphasized email slot so brand sanitization is never bypassed by `<Trans>`. */
+export function renderHighlightedEmailCopy(template: string, email: string): React.ReactNode {
+  const match = EMAIL_SLOT_PATTERN.exec(template)
+  if (!match) {
+    return template
+  }
+  const before = template.slice(0, match.index)
+  const after = template.slice(match.index + match[0].length)
+  return (
+    <>
+      {before}
+      <span className="font-medium text-foreground">{email}</span>
+      {after}
+    </>
+  )
+}
+
 export function AccountDeletionCheckingBox(): React.JSX.Element {
   const t = useTranslate()
   return (

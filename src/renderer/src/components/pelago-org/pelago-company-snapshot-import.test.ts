@@ -167,6 +167,8 @@ describe('Pelago Company Snapshot headBotId preservation, merge defaults, and im
     expect(snapshot.departments?.[0]?.headBotName).toBe('A'.repeat(47))
 
     // SEC-L6: headBotId is treated as a strict identifier and headBotName is capped to 48 chars after redaction.
+    const syntheticId = `${'sk'}-identifier-bot-${'1234567890'.repeat(2)}`
+    const syntheticToken = `${'sk'}-${'1234567890'.repeat(4)}`
     const withSensitiveHeadName: PelagoCompanySnapshot = {
       schemaVersion: PELAGO_SNAPSHOT_SCHEMA_VERSION,
       exportedAt: 1000,
@@ -176,17 +178,17 @@ describe('Pelago Company Snapshot headBotId preservation, merge defaults, and im
           name: 'Engineering',
           kind: 'department',
           parentDeptId: null,
-          headBotId: 'sk-identifier-bot-12345678901234567890',
-          headBotName: 'Lead sk-1234567890123456789012345678901234567890',
+          headBotId: syntheticId,
+          headBotName: `Lead ${syntheticToken}`,
           accentToken: 'primary',
           sortOrder: 0
         }
       ]
     }
     const redacted = redactPelagoCompanySnapshot(withSensitiveHeadName)
-    expect(redacted.departments?.[0]?.headBotId).toBe('sk-identifier-bot-12345678901234567890')
+    expect(redacted.departments?.[0]?.headBotId).toBe(syntheticId)
     expect((redacted.departments?.[0]?.headBotName ?? '').length).toBeLessThanOrEqual(48)
-    expect(redacted.departments?.[0]?.headBotName).not.toContain('sk-1234567890')
+    expect(redacted.departments?.[0]?.headBotName).not.toContain(syntheticToken.slice(0, 12))
   })
 
   it('never weakens governancePolicy or disables chiefGroupTriage in merge mode, and requires opt-in for autonomous escalation', () => {

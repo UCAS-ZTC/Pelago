@@ -48,6 +48,10 @@ describe('ZTC shared prompt and shared memory engine', () => {
     expect(preamble.indexOf('## Shared Memory (Global)')).toBeLessThan(
       preamble.indexOf('## MEMORY.md')
     )
+    expect(preamble).toContain('You are ResearchBot, a bot that runs in Pelago.')
+    expect(preamble).toContain('[Pelago: your MEMORY.md')
+    expect(preamble).toContain('[Pelago: shared MEMORY.md across all bots')
+    expect(preamble).not.toContain('runs in Orca')
     expect(preamble).toContain('Always reply in concise Chinese.')
     expect(preamble).toContain('Use pnpm 12 everywhere')
 

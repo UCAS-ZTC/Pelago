@@ -105,8 +105,15 @@ jobs:
             src/main/bots/pelago-org/pelago-shared-memory-governance.test.ts \
             src/main/bots/ztc-shared/ztc-shared-turn-sync.test.ts \
             src/main/bots/bot-new-record.test.ts \
+            src/main/bots/tool-oauth/bot-tool-oauth.test.ts \
+            src/main/ipc/orca-uninstall.test.ts \
             src/main/runtime/rpc/methods/pelago-model-finops-method.test.ts \
             src/main/runtime/rpc/methods/mcp-servers.test.ts \
+            src/main/startup/profile-startup/dev-instance-identity.test.ts \
+            src/main/startup/windows-startup/windows-app-data-path.test.ts \
+            src/main/startup/open-routing/orca-protocol-registration.test.ts \
+            src/main/startup/deep-link-state.test.ts \
+            src/main/updater/lifecycle/windows-update-install-directory.test.ts \
             src/main/updater/releases/updater-release-feed-fetch.test.ts \
             src/main/updater/releases/updater-daemon-protocol-guard.test.ts \
             src/main/menu/register-app-menu.test.ts \
@@ -115,6 +122,7 @@ jobs:
             src/main/im-bridge \
             src/main/agent-cli-update \
             src/shared/ztc-bots \
+            src/shared/remote-runtime/pairing/pairing.test.ts \
             src/shared/updater/release-channel.test.ts \
             src/shared/bots/bot-agent-choices.test.ts \
             src/shared/bots/bot-group-mentions.test.ts \
@@ -125,8 +133,12 @@ jobs:
             src/shared/i18n/pelago-locale-overlay.test.ts \
             src/shared/agent-launch/catalog/pelago-external-agent-policy.test.ts \
             src/shared/model-fabric/model-fabric-batch-keys.test.ts \
+            src/preload/browser/extensions/web-store/browser-extension-web-store-wording.test.ts \
             src/cli/bots/pelago-pipelines-v018.test.ts \
+            config/scripts/ztc/ztc-release-overrides.test.mjs \
+            src/renderer/src/components/app-rail/AppRailAccountMenuContent.test.tsx \
             src/renderer/src/components/artifacts/ArtifactsPage.local.test.tsx \
+            src/renderer/src/components/settings/advanced/account-deletion/DeleteAccountDialogContent.test.tsx \
             src/renderer/src/components/bots/bot-connectors.test.tsx \
             src/renderer/src/components/bots/ImportBotDialog.test.tsx \
             src/renderer/src/components/bots/NewBotDialog.target-department.test.tsx \

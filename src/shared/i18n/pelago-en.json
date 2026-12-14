@@ -107,6 +107,9 @@
     "cards": {
       "liveRoutines": {
         "openAutomations": "Open Schedules"
+      },
+      "demo": {
+        "p3Md": "Enabling Pelago Shared Memory eliminated repeated context drift across bots."
       }
     },
     "events": {
@@ -215,7 +218,8 @@
           "each": "Immediate",
           "batch_all": "Batch Barrier",
           "fail_fast_cancel": "Fail-Fast Cancel"
-        }
+        },
+        "empty": "No delegations yet. Click \"Dispatch\" on any employee above or let your Chief of Staff dispatch tasks."
       },
       "saveBtn": "Save"
     },
@@ -723,6 +727,12 @@
         },
         "sshBulkRemove": {
           "skippedManaged": "{{label}} has a Pelago server."
+        },
+        "PluginInstallDialog": {
+          "gitPlaceholder": "https://github.com/acme/pelago-notes"
+        },
+        "RepositoryHooksSection": {
+          "yamlDetected": "<yaml>orca.yaml</yaml> detected"
         }
       },
       "setup": {
@@ -752,6 +762,9 @@
           "blocked-title": "Windows may be blocking Pelago mobile pairing",
           "blocked-description": "An existing inbound Block rule can override the pairing exception. Repair removes conflicting TCP rules for this Pelago app, then allows port {{port}} on Private networks.",
           "relay-note": "Pairing still works over optional Pelago Cloud Relay — allowing this only adds the faster local LAN connection."
+        },
+        "CustomNetworkAddressDialog": {
+          "placeholder": "home.example.com:8443 or https://example.com/pelago"
         }
       },
       "crash": {
@@ -783,6 +796,9 @@
         },
         "SkillInstallManagementDialog": {
           "44d118a8f7": "Installed by Pelago"
+        },
+        "SkillInstallReviewContent": {
+          "66cff7a804": "Paste a shared skill link…"
         }
       },
       "artifacts": {
@@ -1236,6 +1252,11 @@
       "losslessDescription": "{{name}}'s main chat switches in place to {{agent}}, keeping full conversation history and context.",
       "losslessKept": "Preserved: chat history, saved model settings per agent, SOUL, memory, automations, and connectors",
       "threads": "Slack threads with an existing Pelago chat keep that chat's agent"
+    },
+    "share": {
+      "receive": {
+        "linkPlaceholder": "Paste a shared bot link…"
+      }
     }
   },
   "browser": {
@@ -3268,6 +3289,6 @@
     "loading": "Loading…"
   },
   "languages": {
-    "browseOnlineLabel": "View Pelago localization guide on GitHub"
+    "browseOnlineLabel": "View Pelago localization guide on GitHub (UCAS-ZTC/Pelago)"
   }
 }

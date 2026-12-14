@@ -28,6 +28,12 @@
         "ownerSilent": "The device that started this sign-in stopped answering.",
         "superseded": "An account change on this host stopped the sign-in. Start it again."
       }
+    },
+    "rename": {
+      "unsupportedHost": "Update Orca on {{host}} to change this setting there."
+    },
+    "wslAccountNotApplied": {
+      "description": "Agents there use the distro's default Claude and Codex accounts until Orca in WSL is updated."
     }
   },
   "agentCliUpdate": {
@@ -98,6 +104,11 @@
       "wslTranscriptFsCapacity": "WSL transcript discovery is temporarily unavailable because too many filesystem requests are already waiting. Try again shortly or restart Orca if the issue continues.",
       "wslTranscriptFsProcessFailed": "WSL transcript files are temporarily unavailable because the filesystem helper process failed ({{detail}}). Try again shortly or restart Orca if the issue continues.",
       "wslTranscriptFsSlow": "WSL transcript files are temporarily unavailable because filesystem access is taking too long. Try again shortly or restart Orca if the issue continues."
+    }
+  },
+  "app": {
+    "recoverableError": {
+      "webTitle": "Orca web hit a renderer error."
     }
   },
   "appRail": {
@@ -748,6 +759,9 @@
         "AppearancePane": {
           "8063dd3b6b": "Titlebar app name"
         },
+        "CliSection": {
+          "e8012c03a1": "Enables agents to use Orca workspace, terminal, and progress commands."
+        },
         "ComputerUsePane": {
           "07bbe4c4cb": "Screenshots",
           "0c9a33f468": "Capture app windows so agents can inspect visual state.",
@@ -760,6 +774,9 @@
         "McpConfigSection": {
           "detectedServers_one": "{{detected}} detected · {{count}} server",
           "detectedServers_other": "{{detected}} detected · {{count}} servers"
+        },
+        "MobileEmulatorExamples": {
+          "4daa95f25a": "Paste any of these into Claude Code, Codex, or another agent in a project where the Orca CLI skill is installed."
         },
         "MobileSettingsPane": {
           "49089c92b3": "Show Orca Mobile button",
@@ -1489,6 +1506,19 @@
             }
           }
         }
+      },
+      "web": {
+        "preloadApi": {
+          "accounts": {
+            "signInHostOnly": "Adding or re-signing an account is only available in the desktop app on the computer running Orca."
+          },
+          "copilotAccounts": {
+            "hostOnly": "Copilot CLI sign-in details are only readable on the computer running Orca."
+          },
+          "cursorAccounts": {
+            "hostOnly": "Cursor sign-in details are only readable on the computer running Orca."
+          }
+        }
       }
     },
     "hooks": {
@@ -1513,6 +1543,21 @@
       }
     },
     "lib": {
+      "agent": {
+        "skill": {
+          "cli": {
+            "prerequisite": {
+              "0f116999f1": "Restart your shell or add the Orca CLI directory to PATH before setup.",
+              "15cbedc3e3": "Install the Orca CLI before running agent skill setup.",
+              "2db0bd7515": "Orca CLI registration is unavailable",
+              "79371593b0": "Orca CLI is not visible on PATH yet",
+              "8d6eedf97e": "Failed to register the Orca CLI in PATH.",
+              "e99d7dc36f": "Orca CLI registration needs attention",
+              "windowsPathUnknown": "Orca could not check your Windows user PATH"
+            }
+          }
+        }
+      },
       "cli": {
         "detail": {
           "devLauncherOnly": "Development mode uses a generated launcher for validation only.",
@@ -1524,6 +1569,9 @@
           "olderLauncher": "{{path}} contains an older Orca launcher.",
           "platformUnsupported": "CLI registration is not implemented on this platform.",
           "readlinkPermissionDenied": "Orca does not have permission to inspect {{path}}. Check the path and its parent directory permissions, then try again.",
+          "registerForTerminal": "Register {{path}} to use Orca from the terminal.",
+          "registerForWindowsShell": "Register {{path}} to use Orca from Command Prompt or PowerShell.",
+          "registerForWsl": "Register {{path}} to use Orca from WSL.",
           "registeredAt": "Registered at {{path}}.",
           "registeredInDistroAt": "Registered in {{distro}} at {{path}}.",
           "registrationUnavailable": "CLI registration is unavailable on this build.",
@@ -1555,6 +1603,14 @@
       "emulator": {
         "androidSdkNotFound": "Android SDK not found. Install Android Studio and set ANDROID_HOME.",
         "xcodeSimulatorToolsUnavailable": "Xcode Simulator tools are unavailable. Install full Xcode, open it once, then select it with `sudo xcode-select --switch /Applications/Xcode.app/Contents/Developer`."
+      },
+      "ephemeralVm": {
+        "provisionedRootNeedsUpdate": "The Orca server on this VM cannot adopt a provisioned root. Update Orca on the VM."
+      },
+      "executionHostFacts": {
+        "hostUnresolvedWithheld": "Orca cannot tell which host owns this workspace yet.",
+        "runtimePlatformUpdate": "This Orca server does not report its operating system. Update the server to launch agents on it.",
+        "runtimePlatformWithheld": "The Orca server has not reported its operating system yet. Reconnect to it and try again."
       },
       "feedback": {
         "image": {
@@ -1643,8 +1699,29 @@
       }
     },
     "runtime": {
+      "bitbucket": {
+        "credentialsNeedNewerServer": "Update the remote Orca server to save Bitbucket credentials there."
+      },
       "githubCheckDetailsTimeout": {
         "timedOut": "Timed out loading check details."
+      },
+      "jira": {
+        "currentSprintNeedsUpdate": "Update the remote Orca server to filter preset issues by current sprint.",
+        "transitionFieldsNeedsUpdate": "Update the remote Orca server to submit required transition fields, or complete the transition in Jira."
+      },
+      "remoteServerUpdateErrors": {
+        "requestedVersionUnavailable": "The server updater did not offer the requested Orca version."
+      },
+      "runtimeGitSyncClient": {
+        "completeMergeNeedsNewerHost": "Completing a merge needs a newer Orca on this host. Update Orca on that host.",
+        "continueRebaseNeedsNewerHost": "Continuing a rebase needs a newer Orca on this host. Update Orca on that host."
+      },
+      "runtimeGitWorkingTreeClient": {
+        "resolveConflictNeedsNewerHost": "Resolving conflicts needs a newer Orca on this host. Update Orca on that host."
+      },
+      "webRuntimeSession": {
+        "remoteHostDisconnected": "The workspace is not connected to a remote Orca host.",
+        "terminalCreateUnconfirmed": "Orca couldn’t confirm that the new terminal opened on the host."
       }
     },
     "store": {
@@ -1657,6 +1734,22 @@
           "localBaseRefSyncedMoved_one": "New branch {{value0}} has your {{count}} commit",
           "localBaseRefSyncedMoved_other": "New branch {{value0}} has your {{count}} commits"
         }
+      }
+    },
+    "web": {
+      "WebConnect": {
+        "3affe7de3a": "Paste a pairing URL from an Orca server that this browser can reach.",
+        "e3bcd082ac": "Connect to Orca",
+        "mobileScopeRejected": "This QR code grants limited (mobile) access. To use the full web app, open the browser access link from Settings → Runtime Environments → Share this Orca server → New Link."
+      },
+      "runtimeAuth": {
+        "deviceDowngraded": "This Orca server no longer supports this browser’s sign-in key (it may have been downgraded). Update the server, or pair this browser again.",
+        "insecureOrigin": "Orca refused to pair from this page: it is plain http on another machine, so anyone on the network path could replace it and take the pairing code. Open the web client over https, at localhost on this computer, or through an SSH tunnel. To allow it anyway, the server operator can restart Orca with ORCA_ALLOW_INSECURE_WEB_PAIRING=1.",
+        "unauthorizedLinkUsedOrExpired": "Unauthorized. This pairing link may have expired or already been used. Create a new pairing link in Orca and open it."
+      },
+      "webPreloadApi": {
+        "remotePairingSaveFailed": "Orca verified the host but could not save it. Check browser storage and try again.",
+        "remotePairingUnreachable": "Cannot reach Orca at {{endpoint}}."
       }
     }
   },
@@ -2048,6 +2141,19 @@
       "stale": {
         "confirm_one": "Cancel {{count}} stale item?",
         "confirm_other": "Cancel {{count}} stale items?"
+      }
+    },
+    "linear": {
+      "errors": {
+        "alreadyLinked": "This Orca account is linked to another Linear user in that workspace. Unlink it in Settings › Bots › Linear first.",
+        "signedOut": "Sign in to Orca Cloud to connect Linear.",
+        "unreachable": "Orca Cloud could not be reached. Check your connection and try again.",
+        "wrongAccount": "This sign-in was started from another Orca account. Connect Linear again from this one."
+      },
+      "howToAsk": "Mention <code>@Orca {{handle}}</code> on an issue, or add the label <code>bot:{{handle}}</code>.",
+      "setup": {
+        "actsAsYou": "Orca acts as you in Linear from this computer.",
+        "actsOnHost": "Orca acts as that Linear user from {{host}}."
       }
     },
     "new": {
@@ -2916,6 +3022,8 @@
       "blockedDescription": "An extension blocked this page. To open it, allow this site in the extension, then retry.",
       "blockedTitle": "{{host}} is blocked",
       "cantLoadPage": "Can't load this page",
+      "certificateAuthorityInvalid": "Orca doesn't trust the authority that issued the certificate for {{value0}}.",
+      "certificateVerificationFailed": "Orca couldn't verify the certificate for {{value0}}.",
       "dnsDescription": "Check the address for typos.",
       "dnsTitle": "Couldn't find {{host}}",
       "notRunningDescription": "Start the dev server for this address.",
@@ -3018,6 +3126,9 @@
       "keywordCookies": "cookies",
       "keywordProfile": "browser profile",
       "keywordSignIn": "sign in"
+    },
+    "jiraIssueTitleField": {
+      "hostUpdateRequired": "Generating Jira titles requires a newer Orca server. Update the Jira connection’s host and try again."
     },
     "native-chat": {
       "agentMessage": {
@@ -3450,6 +3561,9 @@
         "settingsRejected": "Codex could not apply the selected model and effort. This goal change was not sent. Check the selection and try again.",
         "settingsUnconfirmed": "Codex did not confirm the selected model and effort. This goal change was not sent. Check the chat and try again.",
         "stopUnconfirmed": "Codex could not confirm Stop. Check the chat before continuing."
+      },
+      "hostOutage": {
+        "startFailed": "Couldn’t start {{distro}}. Check it in Settings → Remote Orca Servers."
       },
       "mcp": {
         "status": {
@@ -4030,6 +4144,9 @@
       "suspendExitedWithoutCode": "Suspend exited with code unknown."
     }
   },
+  "gitGraph": {
+    "updateActionsHost": "Update Orca on {{host}} to act on commits"
+  },
   "jira": {
     "workspace": {
       "linkedCount_one": "{{count}} workspace linked to {{key}}",
@@ -4046,7 +4163,11 @@
     "liveTerminals_other": "{{count}} live terminals will reconnect after restart."
   },
   "macosUpdateRequirement": {
-    "settingsStatus": "Orca {{version}} requires macOS {{macos}} or later. This is the latest version for this Mac."
+    "description": "Orca {{version}} requires macOS {{macos}} or later. This version keeps working, but it won’t get new updates on this Mac.",
+    "settingsStatus": "Orca {{version}} requires macOS {{macos}} or later. This is the latest version for this Mac.",
+    "title": "Orca updates now need macOS {{macos}}",
+    "upgradeDescription": "Your Mac can upgrade. Update macOS to get the latest Orca.",
+    "whyIntro": "We updated parts of Orca’s foundation, like Electron and the on-device speech engine, to bring:"
   },
   "menu": {
     "about": "About Orca",
@@ -4157,6 +4278,10 @@
     "terminalsWithNoTab_other": "{{count}} terminals with no tab"
   },
   "runtime": {
+    "compat": {
+      "clientTooOld": "This Orca client is too old for the selected server. Update Orca on this machine. Client protocol {{clientProtocol}}, server requires client protocol {{requiredProtocol}}.",
+      "serverTooOld": "The selected Orca server is too old for this client. Update Orca on the server. Server protocol {{serverProtocol}}, client requires server protocol {{requiredProtocol}}."
+    },
     "remoteServerPairingErrors": {
       "alreadyPairedAddAgain": "This server is already paired as \"{{name}}\". To update its connection, add it again under Settings > Remote Orca Servers.",
       "alreadyPairedCloudIdentity": "This server is already paired as \"{{name}}\". The cloud workspace's server reuses that server's identity, so it was not saved.",
@@ -4283,6 +4408,9 @@
       }
     },
     "browser": {
+      "extensions": {
+        "desktopOnly": "Browser extensions run only in the Orca desktop app."
+      },
       "passwords": {
         "importInvalid_one": "{{count}} unreadable row",
         "importInvalid_other": "{{count}} unreadable rows",
@@ -4293,14 +4421,18 @@
       }
     },
     "deleteAccount": {
-      "confirmEmailLabel": "Type <email>{{email}}</email> to confirm",
       "dialogDescription": "This permanently deletes your Orca account (<email>{{email}}</email>) and its cloud data. You can’t undo it.",
+      "dialogDescriptionNoEmail": "This permanently deletes your Orca account and its cloud data. You can’t undo it.",
+      "dialogTitle": "Delete your Orca account?",
       "error": {
         "afterFreezeDetail": "We’ve been notified. Check your email or contact <mail>help@stably.ai</mail>.",
         "alreadyFrozenDetail": "Email <mail>help@stably.ai</mail> for help.",
         "previewDetail": "Try again, or email <mail>help@stably.ai</mail>.",
         "startDetail": "Nothing was changed. Try again, or email <mail>help@stably.ai</mail>.",
         "unknownOutcomeDetail": "Check your email or check again before retrying. Questions: <mail>help@stably.ai</mail>."
+      },
+      "toast": {
+        "title": "Deleting your Orca account"
       }
     },
     "diagnostics": {
@@ -4319,6 +4451,10 @@
       "about": {
         "title": "Orca Updates",
         "version": "Orca {{version}}"
+      },
+      "cli": {
+        "description": "Orca’s own terminals already have it.",
+        "skillTitle": "Orca skill for agents"
       }
     },
     "mcp": {
@@ -4583,7 +4719,8 @@
   "sourceControl": {
     "branchPicker": {
       "dirty_one": "Commit or discard {{count}} changed file before switching branches.",
-      "dirty_other": "Commit or discard {{count}} changed files before switching branches."
+      "dirty_other": "Commit or discard {{count}} changed files before switching branches.",
+      "updateHost": "Update Orca on {{host}} to switch branches from here."
     },
     "createReviewFailure": {
       "stacked": {
@@ -4693,6 +4830,9 @@
         "windowsBatchUnsafeArguments": "{{label}} runs through a Windows batch script that cannot take the multi-line prompt as an argument. Point Settings at the agent's executable, or use a custom command without {prompt} so Orca sends the prompt on stdin."
       }
     }
+  },
+  "sparsePreset": {
+    "updateServerToRemove": "Update Orca on this project’s server to remove its presets."
   },
   "stats": {
     "usageBreakdown": {
@@ -4860,5 +5000,9 @@
       "ariaActiveCount_one": "Filter: {{count}} active.",
       "ariaActiveCount_other": "Filter: {{count}} active."
     }
+  },
+  "wslDistroHold": {
+    "terminalStopped": "The WSL distro {{distro}} is stopped, so Orca didn't start this terminal. Start the distro, then try again.",
+    "terminalUnverifiable": "Orca couldn't check whether the WSL distro {{distro}} is running, so it didn't start this terminal. Start the distro, then try again."
   }
 }

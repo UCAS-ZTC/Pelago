@@ -3,7 +3,7 @@ import { classifyRuntimeEnvironmentHost } from '../../../../shared/remote-runtim
 import type { KnownRuntimeEnvironment } from '../../../../shared/remote-runtime/host-catalog/runtime-environments'
 
 const UNREACHABLE_RE =
-  /could not connect to the remote orca runtime|remote orca runtime closed the connection|timed out (?:waiting for|while connecting to) the remote orca runtime/i
+  /could not connect to the remote (?:orca|pelago) runtime|remote (?:orca|pelago) runtime closed the connection|timed out (?:waiting for|while connecting to) the remote (?:orca|pelago) runtime/i
 
 export function withRuntimeUnreachableHint(
   environment: Pick<KnownRuntimeEnvironment, 'orcadDeployment' | 'sshAccess'>,
@@ -20,7 +20,7 @@ export function withRuntimeUnreachableHint(
     case 'wsl':
       // WSL is reached locally through wsl.exe; a Tailscale hint cannot help.
       return UNREACHABLE_RE.test(message)
-        ? `${message} The Orca server in the WSL distro ${host.deployment.distro} isn’t answering; connect it again in Settings → Remote Orca Servers → WSL hosts.`
+        ? `${message} The Pelago server in the WSL distro ${host.deployment.distro} isn’t answering; connect it again in Settings → Remote Pelago Servers → WSL hosts.`
         : message
   }
 }

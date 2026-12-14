@@ -113,7 +113,9 @@ export async function enrollWebRuntimeSubscription({
     })
   ) {
     subscriptions.delete(id)
-    throw new Error('Remote Orca runtime is not connected.')
+    throw Object.assign(new Error('Remote Pelago runtime is not connected.'), {
+      code: 'remote_runtime_unavailable'
+    })
   }
   return {
     unsubscribe: () => {

@@ -45,7 +45,7 @@ export async function callAntigravityAccounts(
     await assertRuntimeEnvironmentCapability(
       owner.environmentId,
       ANTIGRAVITY_ACCOUNTS_RUNTIME_CAPABILITY,
-      'This execution host does not support native Antigravity Accounts yet. Update Orca on that host.'
+      'This execution host does not support native Antigravity Accounts yet. Update Pelago on that host.'
     )
   }
   return callRuntimeRpc(
@@ -69,7 +69,7 @@ export async function selectAntigravityAccount(
     await assertRuntimeEnvironmentCapability(
       owner.environmentId,
       ANTIGRAVITY_ACCOUNTS_RUNTIME_CAPABILITY,
-      'This execution host does not support native Antigravity Accounts yet. Update Orca on that host.'
+      'This execution host does not support native Antigravity Accounts yet. Update Pelago on that host.'
     )
   }
   const terminals =
@@ -97,7 +97,7 @@ async function assertChatSignInHost(owner: RuntimeClientTarget): Promise<void> {
     await assertRuntimeEnvironmentCapability(
       owner.environmentId,
       ANTIGRAVITY_CHAT_SIGN_IN_RUNTIME_CAPABILITY,
-      'This execution host does not support Antigravity chat sign-in yet. Update Orca on that host.'
+      'This execution host does not support Antigravity chat sign-in yet. Update Pelago on that host.'
     )
   }
 }
@@ -162,7 +162,7 @@ export async function callAntigravityChatAuthConfig(
     await assertRuntimeEnvironmentCapability(
       owner.environmentId,
       ANTIGRAVITY_CHAT_AUTH_CONFIG_RUNTIME_CAPABILITY,
-      'Update Orca on this host to configure Gemini Enterprise for Antigravity chats.'
+      'Update Pelago on this host to configure Gemini Enterprise for Antigravity chats.'
     )
   }
   return callRuntimeRpc(
@@ -182,7 +182,7 @@ export async function callAntigravityChatApiKey(
     await assertRuntimeEnvironmentCapability(
       owner.environmentId,
       ANTIGRAVITY_CHAT_KEY_AND_ADC_AUTH_RUNTIME_CAPABILITY,
-      'Update Orca on this host to sign Antigravity chats in with a Gemini API key.'
+      'Update Pelago on this host to sign Antigravity chats in with a Gemini API key.'
     )
   }
   return action.kind === 'save'

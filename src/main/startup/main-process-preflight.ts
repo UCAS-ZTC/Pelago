@@ -212,9 +212,10 @@ function initializeMainProcessPreflight(options: MainProcessPreflightOptions): b
     })
   }
 
-  // Electron fixes the Keychain service name before ready; dev userData is already pinned so renaming cannot shift it.
+  // Electron fixes the Keychain service name before ready; re-pin canonical userData immediately after setName.
   if (state.devInstanceIdentity && shouldApplyPreReadyAppName(state.devInstanceIdentity)) {
     app.setName(state.devInstanceIdentity.appName)
+    app.setPath('userData', getCanonicalUserDataPath())
   }
   state.startupDiagnosticsEnabled = isStartupDiagnosticsEnabled()
   if (state.startupDiagnosticsEnabled) {

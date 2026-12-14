@@ -109,7 +109,7 @@ export abstract class RemoteRuntimeTerminalMultiplexerBase {
                 this.failConnection(Object.assign(new Error(error.message), { code: error.code }))
               }
             },
-            onClose: () => this.handleClose('Remote Orca runtime closed the connection.')
+            onClose: () => this.handleClose('Remote Pelago runtime closed the connection.')
           }
         )
         .then((subscription) => {
@@ -184,7 +184,10 @@ export abstract class RemoteRuntimeTerminalMultiplexerBase {
     const closingSubscription = this.subscription
     this.ready = false
     this.connectPromise = null
-    this.readyRejecter?.(new Error(message ?? remoteConnectionClosed()))
+    const closeError = new Error(message ?? remoteConnectionClosed())
+    this.readyRejecter?.(
+      recoverable ? Object.assign(closeError, { code: 'remote_runtime_unavailable' }) : closeError
+    )
     this.readyResolver = null
     this.readyRejecter = null
     this.subscription = null

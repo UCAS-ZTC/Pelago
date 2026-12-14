@@ -3,6 +3,11 @@ import {
   resolvePluralFamilyKey,
   withEnglishPluralDefault
 } from '../../../src/shared/i18n/i18n-plural-family'
+import {
+  sanitizePelagoBrandCopy,
+  sanitizePelagoLocaleCatalog,
+  sanitizePelagoTranslateOptions
+} from '../../../src/shared/i18n/pelago-brand-copy'
 import { pseudoLocalizeString } from '../../../src/shared/i18n/pseudo-localization'
 import { DEFAULT_UI_LOCALE, type SupportedUiLocale } from '../../../src/shared/i18n/ui-locale'
 import enRuntimeRequired from './en-runtime-required.json'
@@ -19,7 +24,7 @@ void mobileI18n.init({
   load: 'currentOnly',
   initAsync: false,
   // Inline fallbacks carry English; the runtime subset keeps plural families and non-literal defaults.
-  resources: { en: { translation: enRuntimeRequired } },
+  resources: { en: { translation: sanitizePelagoLocaleCatalog(enRuntimeRequired) } },
   partialBundledLanguages: true,
   returnEmptyString: false,
   interpolation: { escapeValue: false }
@@ -43,8 +48,10 @@ function publish(): void {
 }
 
 function translateUncached(key: string, fallback: string, options?: TOptions): string {
-  const value = mobileI18n.t(resolvePluralFamilyKey(key, options), {
-    ...withEnglishPluralDefault(fallback, options),
+  const brandedFallback = sanitizePelagoBrandCopy(fallback)
+  const brandedOptions = sanitizePelagoTranslateOptions(options)
+  const value = mobileI18n.t(resolvePluralFamilyKey(key, brandedOptions), {
+    ...withEnglishPluralDefault(brandedFallback, brandedOptions),
     // Catalog text never nests keys; interpolated values must not either.
     nest: false
   })
@@ -95,9 +102,14 @@ export async function activateMobileUiLocale(locale: SupportedUiLocale): Promise
     if (locale !== 'en' && !mobileI18n.hasResourceBundle(locale, 'translation')) {
       const catalog = await importLocaleCatalog(locale)
       if (!mobileI18n.hasResourceBundle(locale, 'translation')) {
-        mobileI18n.addResourceBundle(locale, 'translation', catalog, false, true, {
-          skipCopy: true
-        })
+        mobileI18n.addResourceBundle(
+          locale,
+          'translation',
+          sanitizePelagoLocaleCatalog(catalog as Record<string, unknown>),
+          false,
+          true,
+          { skipCopy: true }
+        )
       }
     }
     if (request !== activationRequest) {
@@ -123,7 +135,14 @@ export async function activateMobileUiLocale(locale: SupportedUiLocale): Promise
 // Install it even when another language is up now, so switching back shows the newer copy.
 onLocaleCatalogArrival((locale, catalog) => {
   mobileI18n.removeResourceBundle(locale, 'translation')
-  mobileI18n.addResourceBundle(locale, 'translation', catalog, false, true, { skipCopy: true })
+  mobileI18n.addResourceBundle(
+    locale,
+    'translation',
+    sanitizePelagoLocaleCatalog(catalog as Record<string, unknown>),
+    false,
+    true,
+    { skipCopy: true }
+  )
   if (locale === requestedLocale) {
     void activateMobileUiLocale(locale)
   }

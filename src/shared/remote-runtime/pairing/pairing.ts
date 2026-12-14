@@ -19,13 +19,17 @@ export function encodePairingOffer(offer: PairingOffer): string {
   return `orca://pair?code=${base64url}`
 }
 
+const PAIRING_URL_PROTOCOLS = new Set(['orca:', 'pelago:'])
+
 export function decodePairingOffer(url: string): PairingOffer {
   if (url.length > PAIRING_INPUT_MAX_CHARACTERS) {
     throw new Error('Invalid pairing URL: pairing code exceeds safe size')
   }
   const code = extractPairingCodeFromUrl(url)
   if (!code) {
-    throw new Error('Invalid pairing URL: must start with orca://pair and include a pairing code')
+    throw new Error(
+      'Invalid pairing URL: must start with pelago://pair or orca://pair and include a pairing code'
+    )
   }
   return decodePairingBase64(code)
 }
@@ -37,8 +41,8 @@ function extractPairingCodeFromUrl(url: string): string | null {
   } catch {
     return null
   }
-  // Exact pairing host prevents prefix matches such as orca://pairing from carrying runtime credentials.
-  if (parsed.protocol !== 'orca:' || parsed.hostname !== 'pair') {
+  // Exact pairing host prevents prefix matches such as orca://pairing or pelago://pairing from carrying runtime credentials.
+  if (!PAIRING_URL_PROTOCOLS.has(parsed.protocol) || parsed.hostname !== 'pair') {
     return null
   }
   if (parsed.pathname !== '' && parsed.pathname !== '/') {
@@ -61,7 +65,8 @@ export function parsePairingCode(input: string): PairingOffer | null {
     return null
   }
   try {
-    if (trimmed.toLowerCase().startsWith('orca://')) {
+    const lower = trimmed.toLowerCase()
+    if (lower.startsWith('orca://') || lower.startsWith('pelago://')) {
       return decodePairingOffer(trimmed)
     }
     return decodePairingBase64(trimmed)

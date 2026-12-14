@@ -1366,6 +1366,9 @@
     "pendingCredentialCleanupCard": {
       "cleanupUnconfirmed_one": "Couldn't confirm cleanup for {{count}} credential on this device.",
       "cleanupUnconfirmed_other": "Couldn't confirm cleanup for {{count}} credentials on this device."
+    },
+    "aboutScreen": {
+      "releases": "Pelago releases"
     }
   },
   "sourceControl": {
@@ -1474,6 +1477,13 @@
       "hours_other": "{{count}}h",
       "minutes_one": "{{count}}m",
       "minutes_other": "{{count}}m"
+    }
+  },
+  "pelago": {
+    "bots": {
+      "share": {
+        "linkPlaceholder": "Paste a shared bot link…"
+      }
     }
   }
 }

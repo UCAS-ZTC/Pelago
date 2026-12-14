@@ -71,7 +71,7 @@ async function probe(url: string, options: BotToolDiscoveryOptions) {
         params: {
           protocolVersion: PROTOCOL_VERSION,
           capabilities: {},
-          clientInfo: { name: 'Orca', version: '1' }
+          clientInfo: { name: 'Pelago', version: '1' }
         }
       })
     })

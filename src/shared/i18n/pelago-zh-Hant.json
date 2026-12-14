@@ -531,6 +531,12 @@
         },
         "sshBulkRemove": {
           "skippedManaged": "{{label}} 上有 Pelago 伺服器。"
+        },
+        "PluginInstallDialog": {
+          "gitPlaceholder": "https://github.com/acme/pelago-notes"
+        },
+        "RepositoryHooksSection": {
+          "yamlDetected": "已偵測到 <yaml>orca.yaml</yaml>"
         }
       },
       "sidebar": {
@@ -647,6 +653,9 @@
           "blocked-title": "Windows 可能正在攔截 Pelago 手機端配對",
           "blocked-description": "現有的連入封鎖規則可能會覆蓋配對例外。點擊修復將移除此 Pelago 應用程式衝突的 TCP 規則，並在私人網路上放行連接埠 {{port}}。",
           "relay-note": "仍可透過可選雲端中繼配對；放行此規則僅用於啟用更快的本機區域網路直連。"
+        },
+        "CustomNetworkAddressDialog": {
+          "placeholder": "home.example.com:8443 或 https://example.com/pelago"
         }
       },
       "crash": {
@@ -678,6 +687,9 @@
         },
         "SkillInstallManagementDialog": {
           "44d118a8f7": "由 Pelago 安裝"
+        },
+        "SkillInstallReviewContent": {
+          "66cff7a804": "貼上技能分享連結…"
         }
       },
       "linear": {
@@ -1059,7 +1071,7 @@
         "p1Md": "啟用全域共享記憶與統一 MCP 之前的初始基線表現。",
         "p3Title": "節點 v1.2 — 開啟全域共享記憶",
         "p3Sub": "準確率 91.7% (+2.6%)",
-        "p3Md": "啟用 `~/.orca/bots/_shared/MEMORY.md` 後，多個員工之間不再出現上下文漂移。",
+        "p3Md": "啟用 Pelago 共用記憶後，多個員工之間不再出現上下文漂移。",
         "p5Title": "節點 v1.4 — 接入事件驅動自動複核",
         "p5Sub": "準確率 94.2%（目前最佳）",
         "p5Md": "當 `result.score < 93` 時自動喚醒審查員工定位邊緣回歸問題。",
@@ -1557,7 +1569,7 @@
       "delegation": {
         "title": "零 Token 事件驅動委派監管流",
         "desc": "即時追蹤每條自上而下的指令。下級忘調回報時自動收割輸出，發生故障或暫停立即 Fail-Fast 冒泡給直屬上級，告別燒 Token 的排程監察員工。",
-        "empty": "暫無委派紀錄。點擊上方任意員工的「派發指令」，或透過 `orca bot dispatch` 下發任務即可即時追蹤。",
+        "empty": "暫無委派紀錄。點擊上方任意員工的「派發指令」，或由幕僚長下發任務即可即時追蹤。",
         "autoCaptured": "靜默自動收割",
         "detailsToggle": "詳情",
         "accept": "驗收結單",
@@ -3105,6 +3117,11 @@
         "spec-format": "一頁規格說明：問題、決策、範圍、待定問題",
         "incident-timeline": "維護附時間戳記的時間線，再起草對事不對人的事後報告",
         "workspace-hygiene": "界定工作區何時視為已完成或已棄置，以及移除前必須檢查的項目"
+      }
+    },
+    "share": {
+      "receive": {
+        "linkPlaceholder": "貼上員工分享連結…"
       }
     }
   },
@@ -5117,6 +5134,6 @@
     "loading": "載入中…"
   },
   "languages": {
-    "browseOnlineLabel": "前往 GitHub 檢視 Pelago 語言在地化說明"
+    "browseOnlineLabel": "前往 GitHub（UCAS-ZTC/Pelago）檢視 Pelago 語言在地化說明"
   }
 }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  describeTerminalHostCapRefusal,
   readTerminalHostCapRefusal,
   TerminalHostCapError,
   terminalUsageNotice
@@ -24,5 +25,21 @@ describe('terminal host cap', () => {
     expect(terminalUsageNotice({ terminalsInUse: 230, maxTerminals: 256 })).toBeUndefined()
     expect(terminalUsageNotice(null)).toBeUndefined()
     expect(terminalUsageNotice({ terminalsInUse: 3, maxTerminals: 0 })).toBeUndefined()
+  })
+
+  it('describes cap refusals with Pelago branding while preserving structured refusal parsing', () => {
+    const text = describeTerminalHostCapRefusal({
+      code: 'terminal_host_cap',
+      inUse: 256,
+      limit: 256
+    })
+    expect(text).toContain('Pelago refused a new terminal')
+    expect(text).toContain("your Pelago CLI's")
+    expect(text).not.toContain('Orca')
+    expect(readTerminalHostCapRefusal(text)).toEqual({
+      code: 'terminal_host_cap',
+      inUse: 256,
+      limit: 256
+    })
   })
 })

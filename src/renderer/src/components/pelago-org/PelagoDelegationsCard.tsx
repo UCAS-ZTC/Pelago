@@ -141,7 +141,7 @@ export function PelagoDelegationsCard({
             <p className="py-3 text-center text-xs text-muted-foreground">
               {t(
                 'ztc.org.delegation.empty',
-                'No delegations yet. Click "Dispatch" on any bot above or let your Chief of Staff dispatch tasks via `orca bot dispatch`.'
+                'No delegations yet. Click "Dispatch" on any employee above or let your Chief of Staff dispatch tasks.'
               )}
             </p>
           ) : (

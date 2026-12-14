@@ -13,6 +13,7 @@ import {
   skillShareIdFromArguments
 } from '../../shared/skills/sharing/skill-share-link'
 import { formatConnectorLinkDeepLink, parseConnectorLinkDeepLink } from './connector-link-deep-link'
+import { normalizeDeepLinkScheme } from './open-routing/orca-deep-link-url'
 import { PendingDeepLinkState } from './open-routing/skill-share-deep-link-state'
 
 export type DeepLink =
@@ -23,23 +24,24 @@ export type DeepLink =
   | { kind: 'access-request'; link: BotAccessRequestDeepLink }
 
 function deepLinkOf(value: string): DeepLink | null {
-  const accessRequest = parseBotAccessRequestDeepLink(value)
+  const normalized = normalizeDeepLinkScheme(value)
+  const accessRequest = parseBotAccessRequestDeepLink(normalized)
   if (accessRequest) {
     return { kind: 'access-request', link: accessRequest }
   }
-  const bot = parseBotDeepLink(value)
+  const bot = parseBotDeepLink(normalized)
   if (bot) {
     return { kind: 'bot', link: bot }
   }
-  const connector = parseConnectorLinkDeepLink(value)
+  const connector = parseConnectorLinkDeepLink(normalized)
   if (connector) {
     return { kind: 'connector-link', link: connector }
   }
-  const botShareId = botShareIdFromArguments([value])
+  const botShareId = botShareIdFromArguments([normalized])
   if (botShareId) {
     return { kind: 'bot-share', shareId: botShareId }
   }
-  const shareId = skillShareIdFromArguments([value])
+  const shareId = skillShareIdFromArguments([normalized])
   return shareId ? { kind: 'skill-share', shareId } : null
 }
 

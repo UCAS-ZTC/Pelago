@@ -59,7 +59,10 @@ describe('bot home', () => {
       'memory'
     ])
     expect(await readFile(join(folder, 'CLAUDE.md'), 'utf8')).toBe('@AGENTS.md\n')
-    expect(await readFile(join(folder, 'AGENTS.md'), 'utf8')).toContain('You are Reviewer')
+    const agentsMd = await readFile(join(folder, 'AGENTS.md'), 'utf8')
+    expect(agentsMd).toContain('You are Reviewer, a bot that runs in Pelago.')
+    expect(agentsMd).toContain('Pelago writes this file')
+    expect(agentsMd).not.toContain('runs in Orca')
     expect(JSON.parse(await readFile(join(folder, 'bot.json'), 'utf8'))).toEqual({
       id: 'bot-1',
       name: 'Reviewer',

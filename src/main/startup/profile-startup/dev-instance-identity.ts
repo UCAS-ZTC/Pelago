@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import path from 'node:path'
 import type { AppIdentity } from '../../../shared/app-lifecycle/identity/app-identity'
 
-const BASE_APP_NAME = 'Orca'
+const BASE_APP_NAME = 'Pelago'
 const BASE_APP_USER_MODEL_ID = 'com.stablyai.orca'
 const MAX_LABEL_LENGTH = 80
 
@@ -12,9 +12,37 @@ export type DevInstanceIdentity = AppIdentity & {
   appName: string
 }
 
+export type ReadyAppIdentityHost = {
+  isPackaged: boolean
+  getPath(name: 'userData'): string
+  setPath(name: 'userData', value: string): void
+  setName(name: string): void
+  setAppUserModelId(id: string): void
+}
+
 /** Electron fixes the Keychain service before ready. Rename dev only; packaged forks must retain their CFBundleName-derived encryption keys. */
 export function shouldApplyPreReadyAppName(identity: Pick<AppIdentity, 'isDev'>): boolean {
   return identity.isDev
+}
+
+/** Apply post-ready OS identity while keeping canonical userData pinned so renaming to Pelago never shifts existing profiles. */
+export function applyReadyAppIdentity(
+  host: ReadyAppIdentityHost,
+  identity: Pick<DevInstanceIdentity, 'appName' | 'appUserModelId'>,
+  canonicalUserDataPath: string,
+  options: { platform?: NodeJS.Platform; execPath?: string } = {}
+): void {
+  const platform = options.platform ?? process.platform
+  if (platform === 'win32') {
+    host.setAppUserModelId(
+      host.isPackaged ? identity.appUserModelId : (options.execPath ?? process.execPath)
+    )
+  }
+  // Post-ready naming preserves packaged Keychain identity; dev already renamed before ready.
+  host.setName(identity.appName)
+  if (host.getPath('userData') !== canonicalUserDataPath) {
+    host.setPath('userData', canonicalUserDataPath)
+  }
 }
 
 function cleanEnvValue(value: string | undefined): string | null {

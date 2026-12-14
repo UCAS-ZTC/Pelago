@@ -90,8 +90,11 @@ export class WebRuntimeConnectionTransport {
   close(options: { notifySubscriptions?: boolean } = {}): void {
     this.intentionallyClosed = true
     this.clearTimers()
-    this.requestRegistry.rejectAll('Remote Orca runtime connection closed.')
-    this.connectionWaiters.rejectAll(new Error('Remote Orca runtime connection closed.'))
+    const closedError = Object.assign(new Error('Remote Pelago runtime connection closed.'), {
+      code: 'remote_runtime_unavailable'
+    })
+    this.requestRegistry.rejectAll(closedError)
+    this.connectionWaiters.rejectAll(closedError)
     this.subscriptionRegistry.close(options.notifySubscriptions ?? true)
     closeWebRuntimeSocket(this)
   }
@@ -167,7 +170,11 @@ export class WebRuntimeConnectionTransport {
     this.timers.clear('connect')
     this.timers.clear('handshake')
     this.heartbeat.clear()
-    this.requestRegistry.rejectAll('Remote Orca runtime connection interrupted.')
+    this.requestRegistry.rejectAll(
+      Object.assign(new Error('Remote Pelago runtime connection interrupted.'), {
+        code: 'remote_runtime_unavailable'
+      })
+    )
     this.subscriptionRegistry.handleInterrupted()
     if (this.intentionallyClosed || this.state === 'auth-failed') {
       this.setState(this.state === 'auth-failed' ? 'auth-failed' : 'disconnected')

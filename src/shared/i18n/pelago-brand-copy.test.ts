@@ -1,7 +1,11 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { createOrcaI18n } from './orca-i18n-instance'
-import { sanitizePelagoBrandCopy, sanitizePelagoLocaleCatalog } from './pelago-brand-copy'
+import {
+  sanitizePelagoBrandCopy,
+  sanitizePelagoLocaleCatalog,
+  sanitizePelagoTranslateOptions
+} from './pelago-brand-copy'
 import { mergeLocaleCatalogWithOverlay } from './pelago-locale-overlay-apply'
 import pelagoEn from './pelago-en.json'
 import pelagoZh from './pelago-zh.json'
@@ -12,23 +16,44 @@ function readJsonRelative(relPath: string): Record<string, unknown> {
   return JSON.parse(readFileSync(url, 'utf8')) as Record<string, unknown>
 }
 
-function collectCapitalizedOrcaStrings(
+function flattenCatalogStrings(
   obj: Record<string, unknown>,
   prefix = '',
-  out: string[] = []
-): string[] {
+  out: [string, string][] = []
+): [string, string][] {
   for (const [key, value] of Object.entries(obj)) {
     const full = prefix ? `${prefix}.${key}` : key
     if (typeof value === 'string') {
-      if (value.includes('Orca')) {
-        out.push(`${full}: ${value}`)
-      }
+      out.push([full, value])
     } else if (value && typeof value === 'object' && !Array.isArray(value)) {
-      collectCapitalizedOrcaStrings(value as Record<string, unknown>, full, out)
+      flattenCatalogStrings(value as Record<string, unknown>, full, out)
     }
   }
   return out
 }
+
+const ALLOWED_TECHNICAL_ORCA_MENTION_KEYS = new Set(['bots.linear.howToAsk'])
+
+function collectCapitalizedOrcaStrings(obj: Record<string, unknown>): string[] {
+  return flattenCatalogStrings(obj)
+    .filter(
+      ([full, value]) => value.includes('Orca') && !ALLOWED_TECHNICAL_ORCA_MENTION_KEYS.has(full)
+    )
+    .map(([full, value]) => `${full}: ${value}`)
+}
+
+const UPSTREAM_DISCLOSURE_URL_ALLOWLIST = new Set([
+  'auto.components.settings.orcaAccount.signedOut',
+  'auto.components.settings.orcaAccount.description',
+  'auto.components.settings.orcaAccount.searchDescription',
+  'pelago.account.compatTitle',
+  'pelago.account.compatBody',
+  'pelago.feedback.description',
+  'pelago.crashReport.localOnlyNote'
+])
+
+const LEAKED_UPSTREAM_URL_RE =
+  /app\.orca\.dev|orca\.dev|onorca\.dev|stablyai\/orca|orca_build|example\.com\/orca|orca-notes/i
 
 describe('sanitizePelagoBrandCopy', () => {
   it('replaces standalone Orca brand references while preserving technical tokens', () => {
@@ -51,6 +76,21 @@ describe('sanitizePelagoBrandCopy', () => {
     expect(sanitizePelagoBrandCopy('Check %APPDATA%\\Orca\\config and Orca.exe or Orca.app')).toBe(
       'Check %APPDATA%\\Orca\\config and Orca.exe or Orca.app'
     )
+    // Rewrite German genitive "Orcas" while keeping filename extensions intact.
+    expect(sanitizePelagoBrandCopy('Öffne in Orcas Browser (Orcas.exe)')).toBe(
+      'Öffne in Pelagos Browser (Orcas.exe)'
+    )
+    // Preserve Linear actor mention handle (@Orca) and avoid regex lookbehind for iOS 15.1 mobile-web compatibility.
+    expect(sanitizePelagoBrandCopy('Mention @Orca helper in Orca')).toBe(
+      'Mention @Orca helper in Pelago'
+    )
+    const sanitizerSource = readFileSync(new URL('./pelago-brand-copy.ts', import.meta.url), 'utf8')
+    expect(sanitizerSource).not.toContain('(?<')
+    // Helper sanitizes defaultValue* options without mutating input objects or interpolation params.
+    const opts = { defaultValue_one: '1 Orca item', host: 'Orca-Host' }
+    const sanitizedOpts = sanitizePelagoTranslateOptions(opts)
+    expect(sanitizedOpts).toEqual({ defaultValue_one: '1 Pelago item', host: 'Orca-Host' })
+    expect(opts.defaultValue_one).toBe('1 Orca item')
   })
 
   it('blocks prototype pollution keys in catalog sanitizer and overlay merger', () => {
@@ -86,7 +126,8 @@ describe('sanitizePelagoBrandCopy', () => {
       '../../renderer/src/i18n/locales/en.json',
       '../../renderer/src/i18n/en-runtime-required.json',
       '../../renderer/src/i18n/locales/zh.json',
-      '../../renderer/src/i18n/locales/zh-Hant.json'
+      '../../renderer/src/i18n/locales/zh-Hant.json',
+      '../../renderer/src/i18n/locales/de.json'
     ]
     for (const relPath of bundledCatalogPaths) {
       const sanitized = sanitizePelagoLocaleCatalog(readJsonRelative(relPath))
@@ -94,7 +135,55 @@ describe('sanitizePelagoBrandCopy', () => {
     }
     for (const overlay of [pelagoEn, pelagoZh, pelagoZhHant]) {
       expect(collectCapitalizedOrcaStrings(overlay as Record<string, unknown>)).toEqual([])
+      // Guard against accidental flat dotted root keys in Pelago overlays.
+      expect(Object.keys(overlay).filter((key) => key.includes('.'))).toEqual([])
     }
+  })
+
+  it('prevents leaked upstream URLs, typos, and overlay parity drift across en, zh, and zh-Hant', () => {
+    const mergedPairs: [string, string, Record<string, unknown>][] = [
+      ['en', '../../renderer/src/i18n/locales/en.json', pelagoEn as Record<string, unknown>],
+      ['zh', '../../renderer/src/i18n/locales/zh.json', pelagoZh as Record<string, unknown>],
+      [
+        'zh-Hant',
+        '../../renderer/src/i18n/locales/zh-Hant.json',
+        pelagoZhHant as Record<string, unknown>
+      ]
+    ]
+
+    for (const [locale, basePath, overlay] of mergedPairs) {
+      const merged = mergeLocaleCatalogWithOverlay(readJsonRelative(basePath), overlay)
+      const entries = flattenCatalogStrings(merged)
+
+      // Zero app.orca.dev URLs anywhere in any merged catalog.
+      const appOrcaDevLeaks = entries
+        .filter(([, value]) => /app\.orca\.dev/i.test(value))
+        .map(([key, value]) => `${locale}:${key} => ${value}`)
+      expect(appOrcaDevLeaks).toEqual([])
+
+      // Zero upstream brand URLs outside the explicit honest disclosure/reassurance allowlist.
+      const leakedUrls = entries
+        .filter(
+          ([key, value]) =>
+            LEAKED_UPSTREAM_URL_RE.test(value) && !UPSTREAM_DISCLOSURE_URL_ALLOWLIST.has(key)
+        )
+        .map(([key, value]) => `${locale}:${key} => ${value}`)
+      expect(leakedUrls).toEqual([])
+
+      // Zero duplicated-character "已已" typos.
+      const typoHits = entries
+        .filter(([, value]) => value.includes('已已'))
+        .map(([key, value]) => `${locale}:${key} => ${value}`)
+      expect(typoHits).toEqual([])
+    }
+
+    const zhOverlayKeys = flattenCatalogStrings(pelagoZh as Record<string, unknown>)
+      .map(([key]) => key)
+      .sort()
+    const zhHantOverlayKeys = flattenCatalogStrings(pelagoZhHant as Record<string, unknown>)
+      .map(([key]) => key)
+      .sort()
+    expect(zhOverlayKeys).toEqual(zhHantOverlayKeys)
   })
 
   it('sanitizes templates and English fallbacks before interpolation without mutating user values', async () => {

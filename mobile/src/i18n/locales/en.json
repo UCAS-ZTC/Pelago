@@ -41,7 +41,8 @@
       "website": "Orca website",
       "sourceCode": "Orca source code",
       "socialProfile": "Orca on X",
-      "openLinkFailed": "Could not open the link. Try again."
+      "openLinkFailed": "Could not open the link. Try again.",
+      "releases": "Pelago releases"
     },
     "appUpdateSettingsRows": {
       "checking": "Checking…",
@@ -9289,6 +9290,13 @@
   "ztc": {
     "modelSwitch": {
       "botToolsOffWarning": "{{agent}} does not load per-session external MCP tools. Some bot tools will be unavailable."
+    }
+  },
+  "pelago": {
+    "bots": {
+      "share": {
+        "linkPlaceholder": "Paste a shared bot link…"
+      }
     }
   }
 }

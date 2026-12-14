@@ -26,8 +26,9 @@ export type ConnectorLinkDeepLink = { source: ConnectorLinkSource; token: string
 
 // Bounded as the host's redeem takes it; the code's own shape is the cloud contract's, checked where it's redeemed.
 const CONNECTOR_LINK_TOKEN_PATTERN = /^[A-Za-z0-9_-]{1,512}$/
+const APP_PROTOCOLS = new Set(['orca:', 'pelago:'])
 
-/** A connect trip's `orca://<source>/link?t=<result>`, its result unchecked against the cloud contract. */
+/** A connect trip's `pelago://`/`orca://<source>/link?t=<result>`, its result unchecked against the cloud contract. */
 export function parseConnectorLinkUrl(value: string): ConnectorLinkDeepLink | null {
   let url: URL
   try {
@@ -37,7 +38,7 @@ export function parseConnectorLinkUrl(value: string): ConnectorLinkDeepLink | nu
   }
   const source = CONNECTOR_CONNECT_SOURCES.find((known) => known === url.host)
   const token = url.searchParams.get('t')
-  return url.protocol === 'orca:' &&
+  return APP_PROTOCOLS.has(url.protocol) &&
     source !== undefined &&
     /^\/link\/?$/.test(url.pathname) &&
     token !== null &&
@@ -78,7 +79,7 @@ export function parseBotDeepLink(value: string): BotDeepLink | null {
   } catch {
     return null
   }
-  if (url.protocol !== 'orca:' || url.host !== 'bot') {
+  if (!APP_PROTOCOLS.has(url.protocol) || url.host !== 'bot') {
     return null
   }
   const botId = url.pathname.match(/^\/([^/]+)\/?$/)?.[1]
@@ -148,7 +149,7 @@ export function parseBotAccessRequestDeepLink(value: string): BotAccessRequestDe
     return null
   }
   if (
-    url.protocol !== 'orca:' ||
+    !APP_PROTOCOLS.has(url.protocol) ||
     url.host !== 'bot' ||
     url.pathname !== `/${ACCESS_REQUEST_PATH}`
   ) {

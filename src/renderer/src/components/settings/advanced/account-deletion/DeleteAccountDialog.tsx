@@ -1,7 +1,6 @@
 import type React from 'react'
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { Loader2 } from 'lucide-react'
-import { Trans } from 'react-i18next'
 import { toast } from 'sonner'
 import type { AccountDeletionPreview } from '../../../../../../shared/orca-profiles/account-deletion'
 import { openCloudConsoleHome } from '@/components/settings/accounts/orca/OrcaConsoleRow'
@@ -17,12 +16,13 @@ import {
 import { DialogCancel } from '@/components/ui/dialog-parts'
 import { Input } from '@/components/ui/input'
 import { useMountedRef } from '@/hooks/useMountedRef'
-import { i18n } from '@/i18n/i18n'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store/index'
 import {
+  ACCOUNT_DELETION_EMAIL_SLOT,
   AccountDeletionBlockersBox,
-  AccountDeletionCheckingBox
+  AccountDeletionCheckingBox,
+  renderHighlightedEmailCopy
 } from './DeleteAccountDialogContent'
 import {
   AccountDeletionPreviewErrorNotice,
@@ -185,7 +185,7 @@ function DeleteAccountDialogSession({ onClose }: { onClose: () => void }): React
           onClose()
         }
         const signedOut = Boolean(signOutResult && signOutResult.auth.state !== 'connected')
-        toast.success(t('settings.deleteAccount.toast.title', 'Deleting your Orca account'), {
+        toast.success(t('settings.deleteAccount.toast.title', 'Deleting your Pelago account'), {
           description: signedOut
             ? t(
                 'settings.deleteAccount.toast.description',
@@ -262,33 +262,32 @@ function DeleteAccountDialogSession({ onClose }: { onClose: () => void }): React
         </div>
         <DialogHeader>
           <DialogTitle>
-            {t('settings.deleteAccount.dialogTitle', 'Delete your Orca account?')}
+            {t('settings.deleteAccount.dialogTitle', 'Delete your Pelago account?')}
           </DialogTitle>
           <DialogDescription>
-            {isTeamBlocked ? (
-              t(
-                'settings.deleteAccount.teamBlockedDescription',
-                'Self-serve deletion is for accounts that aren’t in a team.'
-              )
-            ) : isCatchAllBlocked ? (
-              t(
-                'settings.deleteAccount.catchAllBlockedDescription',
-                'We can’t delete this account automatically.'
-              )
-            ) : displayEmail ? (
-              <Trans
-                i18n={i18n}
-                i18nKey="settings.deleteAccount.dialogDescription"
-                defaults="This permanently deletes your Orca account (<email>{{email}}</email>) and its cloud data. You can’t undo it."
-                values={{ email: displayEmail }}
-                components={{ email: <span className="font-medium text-foreground" /> }}
-              />
-            ) : (
-              t(
-                'settings.deleteAccount.dialogDescriptionNoEmail',
-                'This permanently deletes your Orca account and its cloud data. You can’t undo it.'
-              )
-            )}
+            {isTeamBlocked
+              ? t(
+                  'settings.deleteAccount.teamBlockedDescription',
+                  'Self-serve deletion is for accounts that aren’t in a team.'
+                )
+              : isCatchAllBlocked
+                ? t(
+                    'settings.deleteAccount.catchAllBlockedDescription',
+                    'We can’t delete this account automatically.'
+                  )
+                : displayEmail
+                  ? renderHighlightedEmailCopy(
+                      t(
+                        'settings.deleteAccount.dialogDescription',
+                        'This permanently deletes your Pelago account (<email>{{email}}</email>) and its cloud data. You can’t undo it.',
+                        { email: ACCOUNT_DELETION_EMAIL_SLOT }
+                      ),
+                      displayEmail
+                    )
+                  : t(
+                      'settings.deleteAccount.dialogDescriptionNoEmail',
+                      'This permanently deletes your Pelago account and its cloud data. You can’t undo it.'
+                    )}
           </DialogDescription>
         </DialogHeader>
 
@@ -324,13 +323,14 @@ function DeleteAccountDialogSession({ onClose }: { onClose: () => void }): React
                 htmlFor={emailInputId}
                 className="block text-[13px] leading-[18px] text-muted-foreground"
               >
-                <Trans
-                  i18n={i18n}
-                  i18nKey="settings.deleteAccount.confirmEmailLabel"
-                  defaults="Type <email>{{email}}</email> to confirm"
-                  values={{ email: phase.preview.email }}
-                  components={{ email: <span className="font-medium text-foreground" /> }}
-                />
+                {renderHighlightedEmailCopy(
+                  t(
+                    'settings.deleteAccount.confirmEmailLabel',
+                    'Type <email>{{email}}</email> to confirm',
+                    { email: ACCOUNT_DELETION_EMAIL_SLOT }
+                  ),
+                  phase.preview.email
+                )}
               </label>
               <Input
                 id={emailInputId}

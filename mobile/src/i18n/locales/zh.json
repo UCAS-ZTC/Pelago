@@ -4158,7 +4158,8 @@
       "sourceCode": "Orca 源代码",
       "tagline": "助力开发者百倍提效的开源智能体 IDE",
       "title": "关于",
-      "website": "Orca 网站"
+      "website": "Orca 网站",
+      "releases": "Pelago 发布版本"
     },
     "appUpdateSettingsRows": {
       "checkFailed": "检查失败",
@@ -8857,6 +8858,13 @@
   "ztc": {
     "modelSwitch": {
       "botToolsOffWarning": "{{agent}} 不支持按会话加载外部 MCP 工具，部分机器人工具将暂不可用。"
+    }
+  },
+  "pelago": {
+    "bots": {
+      "share": {
+        "linkPlaceholder": "粘贴分享的员工链接…"
+      }
     }
   }
 }

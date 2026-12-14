@@ -197,11 +197,15 @@ async function signIn(): Promise<void> {
 const stored = () => readBotToolOAuth(key.folder, key.credentialId)
 
 describe('Orca signing in to a bot’s app', () => {
-  it('registers as Orca and signs in with PKCE, the exact resource and offline access', async () => {
+  it('registers as Pelago and signs in with PKCE, the exact resource and offline access', async () => {
     const attempt = await beginBotToolSignIn(key, { redirectUri: REDIRECT })
 
+    expect(app.hitsTo('/mcp')[0]!.body).toMatchObject({
+      method: 'initialize',
+      params: { clientInfo: { name: 'Pelago', version: '1' } }
+    })
     expect(app.hitsTo('/register')[0]!.body).toMatchObject({
-      client_name: 'Orca',
+      client_name: 'Pelago',
       redirect_uris: [REDIRECT],
       grant_types: ['authorization_code', 'refresh_token'],
       token_endpoint_auth_method: 'none'

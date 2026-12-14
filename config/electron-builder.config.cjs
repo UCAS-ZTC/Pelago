@@ -830,8 +830,16 @@ module.exports = applyZtcElectronBuilderOverrides({
         to: 'bin/orca.cmd'
       },
       {
+        from: 'resources/win32/bin/orca.cmd',
+        to: 'bin/pelago.cmd'
+      },
+      {
         from: 'native/windows-cli-launcher/.build/orca.exe',
         to: 'bin/orca.exe'
+      },
+      {
+        from: 'native/windows-cli-launcher/.build/orca.exe',
+        to: 'bin/pelago.exe'
       },
       {
         from: 'native/windows-cli-launcher/.build/orca-administrator-restart.exe',
@@ -919,6 +927,10 @@ module.exports = applyZtcElectronBuilderOverrides({
       {
         from: 'resources/darwin/bin/orca',
         to: 'bin/orca'
+      },
+      {
+        from: 'resources/darwin/bin/orca',
+        to: 'bin/pelago'
       },
       ...(includeBundledAgentBrowser
         ? [
@@ -1017,6 +1029,10 @@ module.exports = applyZtcElectronBuilderOverrides({
         from: 'resources/linux/bin/orca-ide',
         to: 'bin/orca-ide'
       },
+      {
+        from: 'resources/linux/bin/orca-ide',
+        to: 'bin/pelago'
+      },
       ...(includeBundledAgentBrowser
         ? [
             {
@@ -1108,7 +1124,7 @@ function chmodUnixCliLaunchers(resourcesDir, electronPlatformName) {
   if (electronPlatformName === 'win32') {
     return
   }
-  for (const launcherName of ['orca', 'orca-ide']) {
+  for (const launcherName of ['orca', 'orca-ide', 'pelago']) {
     const launcherPath = join(resourcesDir, 'bin', launcherName)
     if (!existsSync(launcherPath)) {
       continue

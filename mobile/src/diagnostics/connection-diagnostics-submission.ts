@@ -4,6 +4,13 @@ const CONNECTION_DIAGNOSTICS_ENDPOINT = 'https://orca.dev/v1/feedback'
 const SUBMISSION_TIMEOUT_MS = 10_000
 const MAX_SUBMISSION_BYTES = 64 * 1024
 
+export const PELAGO_MOBILE_UPSTREAM_FEEDBACK_DISABLED_ERROR =
+  'Upstream Orca diagnostics upload is disabled in Pelago. Please report issues at https://github.com/UCAS-ZTC/Pelago/issues.'
+
+export function isMobileUpstreamFeedbackEnabled(): boolean {
+  return typeof process !== 'undefined' && process.env?.PELAGO_UPSTREAM_FEEDBACK_ENABLED === '1'
+}
+
 export type ConnectionDiagnosticsSubmission = {
   report: string
   appVersion: string
@@ -12,11 +19,15 @@ export type ConnectionDiagnosticsSubmission = {
 
 export type ConnectionDiagnosticsSubmissionResult = { ok: true } | { ok: false; error: string }
 
-/** Sends only the already-redacted, bounded report after an explicit user tap. */
+/** Sends only the already-redacted, bounded report after an explicit user tap (opt-in only). */
 export async function submitConnectionDiagnostics(
   submission: ConnectionDiagnosticsSubmission,
   fetchImpl: (url: string, init: RequestInit) => Promise<Response> = fetch
 ): Promise<ConnectionDiagnosticsSubmissionResult> {
+  // Never upload Pelago mobile diagnostics to upstream orca.dev by default.
+  if (!isMobileUpstreamFeedbackEnabled()) {
+    return { ok: false, error: PELAGO_MOBILE_UPSTREAM_FEEDBACK_DISABLED_ERROR }
+  }
   const report = boundConnectionDiagnosticsReport(submission.report)
   const controller = new AbortController()
   const timeout = setTimeout(() => controller.abort(), SUBMISSION_TIMEOUT_MS)

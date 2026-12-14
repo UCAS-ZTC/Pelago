@@ -4150,7 +4150,8 @@
       "sourceCode": "Orca 原始碼",
       "tagline": "助開發者發揮 100 倍效率的開源代理程式 IDE",
       "title": "關於",
-      "website": "Orca 網站"
+      "website": "Orca 網站",
+      "releases": "Pelago 發布版本"
     },
     "appUpdateSettingsRows": {
       "checkFailed": "無法檢查",
@@ -8408,6 +8409,13 @@
   "ztc": {
     "modelSwitch": {
       "botToolsOffWarning": "{{agent}} 不支援依會話載入外部 MCP 工具，部分機器人工具將暫不可用。"
+    }
+  },
+  "pelago": {
+    "bots": {
+      "share": {
+        "linkPlaceholder": "貼上分享的員工連結…"
+      }
     }
   }
 }

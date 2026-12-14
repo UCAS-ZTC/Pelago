@@ -531,6 +531,12 @@
         },
         "sshBulkRemove": {
           "skippedManaged": "{{label}} 上有 Pelago 服务器"
+        },
+        "PluginInstallDialog": {
+          "gitPlaceholder": "https://github.com/acme/pelago-notes"
+        },
+        "RepositoryHooksSection": {
+          "yamlDetected": "已检测 <yaml>orca.yaml</yaml>"
         }
       },
       "sidebar": {
@@ -647,6 +653,9 @@
           "blocked-title": "Windows 可能正在拦截 Pelago 手机端配对",
           "blocked-description": "现有的入站阻止规则可能会覆盖配对例外。点击修复将移除此 Pelago 应用冲突的 TCP 规则，并在专用网络上放行端口 {{port}}。",
           "relay-note": "仍可通过可选云端中继配对；放行此规则仅用于启用更快的本地局域网直连。"
+        },
+        "CustomNetworkAddressDialog": {
+          "placeholder": "home.example.com:8443 或 https://example.com/pelago"
         }
       },
       "crash": {
@@ -678,6 +687,9 @@
         },
         "SkillInstallManagementDialog": {
           "44d118a8f7": "由 Pelago 安装"
+        },
+        "SkillInstallReviewContent": {
+          "66cff7a804": "粘贴技能分享链接…"
         }
       },
       "linear": {
@@ -1059,7 +1071,7 @@
         "p1Md": "启用全局共享记忆与统一 MCP 之前的初始基线表现。",
         "p3Title": "节点 v1.2 — 开启全局共享记忆",
         "p3Sub": "准确率 91.7% (+2.6%)",
-        "p3Md": "启用 `~/.orca/bots/_shared/MEMORY.md` 后，多个员工之间不再出现上下文漂移。",
+        "p3Md": "启用 Pelago 共享记忆后，多个员工之间不再出现上下文漂移。",
         "p5Title": "节点 v1.4 — 接入事件驱动自动复核",
         "p5Sub": "准确率 94.2%（当前最佳）",
         "p5Md": "当 `result.score < 93` 时自动唤醒审查员工定位边缘回归问题。",
@@ -1557,7 +1569,7 @@
       "delegation": {
         "title": "零 Token 事件驱动委派监管流",
         "desc": "实时追踪每条自上而下的指令。下级忘调汇报时自动收割输出，发生故障或暂停立即 Fail-Fast 冒泡给直属上级，告别烧 Token 的定时监察员工。",
-        "empty": "暂无委派记录。点击上方任意员工的「派发指令」，或通过 `orca bot dispatch` 下发任务即可实时追踪。",
+        "empty": "暂无委派记录。点击上方任意员工的「派发指令」，或由幕僚长下发任务即可实时追踪。",
         "autoCaptured": "静默自动收割",
         "detailsToggle": "详情",
         "accept": "验收结单",
@@ -3106,6 +3118,11 @@
       "specFormat": "规格说明格式",
       "incidentTimeline": "事故时间线",
       "workspaceHygiene": "工作区整理规范"
+    },
+    "share": {
+      "receive": {
+        "linkPlaceholder": "粘贴员工分享链接…"
+      }
     }
   },
   "components": {
@@ -5117,6 +5134,6 @@
     "loading": "加载中…"
   },
   "languages": {
-    "browseOnlineLabel": "前往 GitHub 查看 Pelago 语言本地化说明"
+    "browseOnlineLabel": "前往 GitHub（UCAS-ZTC/Pelago）查看 Pelago 语言本地化说明"
   }
 }

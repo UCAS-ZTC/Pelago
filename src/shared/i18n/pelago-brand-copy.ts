@@ -1,12 +1,23 @@
 // Zero-ReDoS brand copy sanitizer eliminating residual user-facing "Orca" narratives while keeping technical tokens intact.
 
-// Matches standalone capitalized brand "Orca" (e.g. "Orca", "Orca's", "non-Orca", "Orca-managed", "Orca 无法...")
-// while excluding technical lowercase/uppercase tokens (`orca.yaml`, `~/.orca`, `ORCA_*`, `orcad`, `orca://`),
-// URLs/dotted/Windows paths (`/Orca`, `.Orca`, `\Orca`), and preserved filenames (`Orca.exe`, `Orca.app`, `Orca.yaml`, etc.).
+// Matches standalone capitalized brand "Orca" (and German genitive "Orcas", e.g. "Orca", "Orca's",
+// "Orcas Browser", "non-Orca", "Orca-managed", "Orca 无法...") while excluding technical tokens
+// (`orca.yaml`, `~/.orca`, `ORCA_*`, `orcad`, `orca://`), Linear actor mentions (`@Orca`),
+// URLs/dotted/Windows paths (`/Orca`, `.Orca`, `\Orca`), and preserved filenames (`Orca.exe`, etc.).
+// Uses a leading capture group instead of lookbehind so mobile-web entry bundles stay iOS 15.1-safe.
 const BRAND_ORCA_RE =
-  /(?<![A-Za-z0-9_/.:\\])Orca(?![A-Za-z0-9_]|(?:\.(?:yaml|exe|app|cmd|log|json|db|dmg)\b))/g
+  /(^|[^A-Za-z0-9_/.:\\@])Orca(s?)(?![A-Za-z0-9_]|(?:\.(?:yaml|exe|app|cmd|log|json|db|dmg)\b))/g
 const TYPO_ORCA_YAML_RE = /\bOrca\.yaml\b/g
 const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype'])
+const DEFAULT_VALUE_OPTION_KEYS = [
+  'defaultValue',
+  'defaultValue_zero',
+  'defaultValue_one',
+  'defaultValue_two',
+  'defaultValue_few',
+  'defaultValue_many',
+  'defaultValue_other'
+] as const
 
 export function isPlainCatalogRecord(value: unknown): value is Record<string, unknown> {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
@@ -34,8 +45,26 @@ export function sanitizePelagoBrandCopy(text: string): string {
     ? text.replace(TYPO_ORCA_YAML_RE, 'orca.yaml')
     : text
   return normalizedYaml.includes('Orca')
-    ? normalizedYaml.replace(BRAND_ORCA_RE, 'Pelago')
+    ? normalizedYaml.replace(BRAND_ORCA_RE, '$1Pelago$2')
     : normalizedYaml
+}
+
+/** Sanitizes inline i18next defaultValue* fallback strings without mutating caller options or interpolation values. */
+export function sanitizePelagoTranslateOptions<T extends Record<string, unknown>>(
+  options: T | undefined
+): T | undefined {
+  if (!options) {
+    return options
+  }
+  let next: Record<string, unknown> | null = null
+  for (const key of DEFAULT_VALUE_OPTION_KEYS) {
+    const raw = options[key]
+    if (typeof raw === 'string' && raw.includes('Orca')) {
+      next ??= { ...options }
+      next[key] = sanitizePelagoBrandCopy(raw)
+    }
+  }
+  return (next as T | null) ?? options
 }
 
 function sanitizeValue(value: unknown, depth: number): unknown {

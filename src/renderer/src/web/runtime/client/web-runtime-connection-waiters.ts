@@ -8,6 +8,18 @@ type WebRuntimeConnectionWaiterOptions = {
   isIntentionallyClosed: () => boolean
 }
 
+function formatWebRuntimeUnreachableMessage(baseMessage: string, endpoint: string): string {
+  const hinted = withRemoteRuntimeTailscaleHint(baseMessage, endpoint)
+  if (hinted !== baseMessage) {
+    return hinted
+  }
+  const compatBase = baseMessage.replace('remote Pelago runtime', 'remote Orca runtime')
+  return withRemoteRuntimeTailscaleHint(compatBase, endpoint).replace(
+    'remote Orca runtime',
+    'remote Pelago runtime'
+  )
+}
+
 export class WebRuntimeConnectionWaiters {
   private readonly waiters: { resolve: () => void; reject: (error: unknown) => void }[] = []
 
@@ -24,7 +36,11 @@ export class WebRuntimeConnectionWaiters {
       return Promise.reject(this.options.getAuthError())
     }
     if (this.options.isIntentionallyClosed()) {
-      return Promise.reject(new Error('Remote Orca runtime connection closed.'))
+      return Promise.reject(
+        Object.assign(new Error('Remote Pelago runtime connection closed.'), {
+          code: 'remote_runtime_unavailable'
+        })
+      )
     }
     return new Promise((resolve, reject) => {
       const cleanup = (): void => {
@@ -42,11 +58,14 @@ export class WebRuntimeConnectionWaiters {
       const timeout = window.setTimeout(() => {
         cleanup()
         reject(
-          new Error(
-            withRemoteRuntimeTailscaleHint(
-              'Timed out while connecting to the remote Orca runtime.',
-              this.options.endpoint
-            )
+          Object.assign(
+            new Error(
+              formatWebRuntimeUnreachableMessage(
+                'Timed out while connecting to the remote Pelago runtime.',
+                this.options.endpoint
+              )
+            ),
+            { code: 'runtime_timeout' }
           )
         )
       }, timeoutMs)
@@ -73,11 +92,14 @@ export class WebRuntimeConnectionWaiters {
 
   rejectUnavailable(): void {
     this.rejectAll(
-      new Error(
-        withRemoteRuntimeTailscaleHint(
-          'Could not connect to the remote Orca runtime.',
-          this.options.endpoint
-        )
+      Object.assign(
+        new Error(
+          formatWebRuntimeUnreachableMessage(
+            'Could not connect to the remote Pelago runtime.',
+            this.options.endpoint
+          )
+        ),
+        { code: 'remote_runtime_unavailable' }
       )
     )
   }

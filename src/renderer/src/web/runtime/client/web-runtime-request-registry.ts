@@ -36,7 +36,11 @@ export class WebRuntimeRequestRegistry {
       ) {
         this.pending.delete(id)
         window.clearTimeout(timeout)
-        reject(new Error('Remote Orca runtime is not connected.'))
+        reject(
+          Object.assign(new Error('Remote Pelago runtime is not connected.'), {
+            code: 'remote_runtime_unavailable'
+          })
+        )
       }
     })
   }
@@ -105,7 +109,11 @@ export class WebRuntimeRequestRegistry {
         this.pending.delete(id)
         window.clearTimeout(timeout)
         cleanup()
-        reject(new Error('Remote Orca runtime is not connected.'))
+        reject(
+          Object.assign(new Error('Remote Pelago runtime is not connected.'), {
+            code: 'remote_runtime_unavailable'
+          })
+        )
       }
     })
   }

@@ -49,6 +49,7 @@ function applyZtcElectronBuilderOverrides(config) {
     ...config,
     compression: 'maximum',
     copyright: 'Copyright © 2026 Pelago Contributors',
+    protocols: [{ name: 'Pelago', schemes: ['pelago', 'orca'] }],
     ...(applyWinProductName ? { productName: 'Pelago' } : {}),
     extraMetadata: {
       ...config.extraMetadata,

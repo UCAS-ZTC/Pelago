@@ -15,10 +15,14 @@ export function GoogleBrandingLinks(): React.JSX.Element {
       label: t('bots.google.links.privacyPolicy', 'Application privacy policy link'),
       value: GOOGLE_PERSONAL_APP_LINKS.privacyPolicy
     },
-    {
-      label: t('bots.google.links.authorizedDomain', 'Authorized domain'),
-      value: GOOGLE_PERSONAL_APP_LINKS.authorizedDomain
-    }
+    ...(GOOGLE_PERSONAL_APP_LINKS.authorizedDomain
+      ? [
+          {
+            label: t('bots.google.links.authorizedDomain', 'Authorized domain'),
+            value: GOOGLE_PERSONAL_APP_LINKS.authorizedDomain
+          }
+        ]
+      : [])
   ]
   return (
     <div className="space-y-2">
@@ -39,7 +43,7 @@ export function GoogleBrandingLinks(): React.JSX.Element {
       <p className="text-xs text-muted-foreground">
         {t(
           'bots.google.links.owner',
-          'You’re the owner of this Google app; these links just point to Orca.'
+          'You’re the owner of this Google app; for personal use, keep Audience in Testing mode with your Gmail added as a Test user (no Authorized domain required).'
         )}
       </p>
     </div>

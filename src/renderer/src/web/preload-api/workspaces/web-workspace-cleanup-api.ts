@@ -126,7 +126,7 @@ function scanPairedHost(
 ): Promise<WorkspaceCleanupScanResult> {
   const environment = requireActiveEnvironment()
   if (manuallyDisconnectedEnvironmentIds.has(environment.id)) {
-    return Promise.reject(new Error('The paired Orca server is disconnected.'))
+    return Promise.reject(new Error('The paired Pelago server is disconnected.'))
   }
   const hostId = toRuntimeExecutionHostId(environment.id)
   const scanId = args?.scanId ?? createNonSecureContextUuid()
