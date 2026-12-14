@@ -344,8 +344,8 @@ export function PelagoWelcomeReadyStep({
 
       <p className="text-2xs text-muted-foreground">
         {t(
-          'ztc.onboarding.step3.quickStartNote',
-          'A compact 3-step quick-start bar stays at the top of Pelago Home until dismissed — no duplicate checklists across sidebars.'
+          'pelago.onboarding.step3.briefingAndOrgNote',
+          'Start from Briefing to give orders to your Chief of Staff, and open Organization anytime to inspect departments, approvals, and FinOps.'
         )}
       </p>
     </div>

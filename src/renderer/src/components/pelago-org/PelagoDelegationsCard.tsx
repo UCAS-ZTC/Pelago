@@ -1,6 +1,14 @@
 // Live zero-token event-driven delegation feed showing auto-harvested reports, fail-fast crashes, stalls, rework, and batch status.
 import { useState } from 'react'
-import { Activity, CheckCircle2, ChevronDown, ChevronUp, RotateCcw, XCircle } from 'lucide-react'
+import {
+  Activity,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  ExternalLink,
+  RotateCcw,
+  XCircle
+} from 'lucide-react'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -11,6 +19,7 @@ import { useTranslate, type Translate } from '@/i18n/use-translate'
 import { runWithFinally } from '@/lib/run-with-finally'
 import type { PelagoDelegationRecord } from '../../../../shared/ztc-bots/pelago-delegation-contract'
 import type { PelagoDelegationGrantScope } from '../../../../shared/ztc-bots/pelago-org-schema'
+import { openDelegationAssigneeSession } from './pelago-delegation-session-open'
 import { actOnPelagoDelegationRpc, type PelagoOrgRpcTarget } from './pelago-org-client'
 
 function statusVariant(
@@ -85,6 +94,9 @@ export function PelagoDelegationsCard({
       () => setBusyId(null)
     )
   }
+
+  const handleOpenSession = (item: PelagoDelegationRecord, assigneeName: string) =>
+    openDelegationAssigneeSession({ delegation: item, assigneeName, target, t })
 
   const labelStatus = (item: PelagoDelegationRecord): string => {
     const map: Record<PelagoDelegationRecord['status'], [string, string]> = {
@@ -186,9 +198,33 @@ export function PelagoDelegationsCard({
                           })}
                         </Badge>
                       ) : null}
-                      <span className="text-xs font-medium text-foreground">{item.title}</span>
+                      {item.assigneeSessionId || item.assigneeBotId ? (
+                        <button
+                          type="button"
+                          onClick={() => void handleOpenSession(item, assigneeName)}
+                          className="text-left text-xs font-medium text-foreground underline-offset-2 hover:underline focus-visible:rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          {item.title}
+                        </button>
+                      ) : (
+                        <span className="text-xs font-medium text-foreground">{item.title}</span>
+                      )}
                     </div>
                     <div className="flex items-center gap-1">
+                      {item.assigneeSessionId || item.assigneeBotId ? (
+                        <Button
+                          size="xs"
+                          variant="ghost"
+                          onClick={() => void handleOpenSession(item, assigneeName)}
+                        >
+                          <ExternalLink className="size-3" aria-hidden />
+                          <span>
+                            {item.assigneeSessionId
+                              ? t('pelago.org.delegation.openSession', 'Open Session')
+                              : t('pelago.org.delegation.openChat', 'Open Chat')}
+                          </span>
+                        </Button>
+                      ) : null}
                       <Button
                         size="xs"
                         variant="ghost"

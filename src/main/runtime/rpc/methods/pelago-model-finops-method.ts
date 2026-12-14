@@ -1,11 +1,15 @@
 // FinOps summary RPC method (`pelago.models.finopsSummary`) with caller scoping and single-pass policy loading.
+import type { Bot } from '../../../../shared/bot-types'
 import type { PelagoDepartmentRecord } from '../../../../shared/ztc-bots/pelago-department-schema'
+import { ancestorDepartmentsOf } from '../../../../shared/ztc-bots/pelago-department-tree'
 import type { PelagoBotBudgetStatus } from '../../../../shared/ztc-bots/pelago-model-finops-types'
+import type { PelagoModelBudget } from '../../../../shared/ztc-bots/pelago-model-registry-schema'
 import {
   PelagoModelClearLedgerParams,
   PelagoModelFinopsSummaryParams
 } from '../../../../shared/ztc-bots/pelago-model-routing-rpc-params'
 import { normalizeBotOrg } from '../../../../shared/ztc-bots/pelago-org-tree'
+import { collectDepartmentSubtreeIds } from '../../../bots/pelago-model-routing/pelago-layered-budget'
 import { evaluateBotBudgetStatus } from '../../../bots/pelago-model-routing/pelago-model-budget'
 import { getHostModelLedgerStore } from '../../../bots/pelago-model-routing/pelago-model-ledger-store'
 import { readCompanyModelPolicy } from '../../../bots/pelago-model-routing/pelago-model-registry-store'
@@ -14,6 +18,57 @@ import { resolveCallerBotFromRpc } from '../../../bots/pelago-org/pelago-governa
 import { defineMethod, InvalidArgumentError } from '../core'
 import { ownerOnly } from './bots-caller-gates'
 import { findPelagoBotBySelector } from './pelago-model-bot-actions-methods'
+
+const APPROACHING_HARD_CAP_RATIO = 0.8
+
+function evaluateScopeBudgetAlert(
+  scopeId: string,
+  budget: PelagoModelBudget,
+  totals: { dailyUsd: number; weeklyUsd: number; dailyQuotaUnits: number },
+  scopeName: string
+): PelagoBotBudgetStatus | null {
+  const effectiveBudget: PelagoModelBudget = {
+    ...budget,
+    ...(budget.dailySoftUsd === undefined &&
+    budget.dailyHardUsd !== undefined &&
+    budget.dailyHardUsd > 0
+      ? { dailySoftUsd: budget.dailyHardUsd * APPROACHING_HARD_CAP_RATIO }
+      : {}),
+    ...(budget.weeklySoftUsd === undefined &&
+    budget.weeklyHardUsd !== undefined &&
+    budget.weeklyHardUsd > 0
+      ? { weeklySoftUsd: budget.weeklyHardUsd * APPROACHING_HARD_CAP_RATIO }
+      : {}),
+    ...(budget.dailySoftQuotaUnits === undefined &&
+    budget.dailyHardQuotaUnits !== undefined &&
+    budget.dailyHardQuotaUnits > 0
+      ? { dailySoftQuotaUnits: budget.dailyHardQuotaUnits * APPROACHING_HARD_CAP_RATIO }
+      : {})
+  }
+  const status = evaluateBotBudgetStatus(scopeId, effectiveBudget, totals, scopeName)
+  return status.level !== 'ok' ? status : null
+}
+
+function collectSubtreeMemberIds(
+  departments: readonly PelagoDepartmentRecord[],
+  subtreeIds: readonly string[],
+  allBots: readonly Bot[]
+): string[] {
+  const subtreeSet = new Set(subtreeIds)
+  const botIds = new Set<string>()
+  for (const dept of departments) {
+    if (subtreeSet.has(dept.deptId) && dept.headBotId) {
+      botIds.add(dept.headBotId)
+    }
+  }
+  for (const bot of allBots) {
+    const dep = normalizeBotOrg(bot).departmentId
+    if (dep && subtreeSet.has(dep)) {
+      botIds.add(bot.id)
+    }
+  }
+  return [...botIds]
+}
 
 export const PELAGO_MODEL_CLEAR_LEDGER_METHOD = defineMethod({
   name: 'pelago.models.clearLedger',
@@ -90,6 +145,62 @@ export const PELAGO_MODEL_FINOPS_METHOD = defineMethod({
           : allBots
 
       const budgetAlerts: PelagoBotBudgetStatus[] = []
+      if (isOwner) {
+        if (company?.budget) {
+          const companyTotals = ledger.readCompanySpendTotals()
+          const companyAlert = evaluateScopeBudgetAlert(
+            'company',
+            company.budget,
+            companyTotals,
+            'Company'
+          )
+          if (companyAlert) {
+            budgetAlerts.push(companyAlert)
+          }
+        }
+        if (!departmentsUnavailable) {
+          const scopedDeptIds = deptId
+            ? new Set([
+                ...collectDepartmentSubtreeIds(departments, deptId),
+                ...ancestorDepartmentsOf(departments, deptId).map((d) => d.deptId)
+              ])
+            : scopedBot
+              ? (() => {
+                  const botDeptId =
+                    normalizeBotOrg(scopedBot).departmentId ??
+                    departments.find((d) => d.headBotId === scopedBot.id)?.deptId ??
+                    null
+                  return botDeptId
+                    ? new Set([
+                        botDeptId,
+                        ...ancestorDepartmentsOf(departments, botDeptId).map((d) => d.deptId)
+                      ])
+                    : new Set<string>()
+                })()
+              : null
+          for (const dept of departments) {
+            if (!dept.modelPolicy?.budget) {
+              continue
+            }
+            if (scopedDeptIds && !scopedDeptIds.has(dept.deptId)) {
+              continue
+            }
+            const subtreeIds = collectDepartmentSubtreeIds(departments, dept.deptId)
+            const memberBotIds = collectSubtreeMemberIds(departments, subtreeIds, allBots)
+            const totals = ledger.readDepartmentSpendTotals(subtreeIds, undefined, memberBotIds)
+            const deptAlert = evaluateScopeBudgetAlert(
+              `dept:${dept.deptId}`,
+              dept.modelPolicy.budget,
+              totals,
+              `Dept: ${dept.name}`
+            )
+            if (deptAlert) {
+              budgetAlerts.push(deptAlert)
+            }
+          }
+        }
+      }
+
       for (const bot of alertCandidates) {
         const effective = resolveEffectiveModelPolicyFromLoaded(
           company,

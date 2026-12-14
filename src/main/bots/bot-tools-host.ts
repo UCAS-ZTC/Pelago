@@ -30,6 +30,7 @@ import { resolveBotToolInput, withSavedBotToolHeaders } from './bot-tool-details
 import { claudeBotToolProblems } from './bot-tools-claude-check'
 import { acpLaunchSpecFor } from '../acp/launch/acp-launch-registry'
 import { redactBotToolProblems } from './bot-tool-redaction'
+import { validateLocalMcpServers } from './bot-tools-local-validation'
 import { cliWithLaunchTools, withRelayProblems } from './bot-launch-tools'
 import type { SessionMcpTools } from '../mcp-servers/session-mcp-tools'
 import {
@@ -160,9 +161,13 @@ export async function botToolProblems(
   const servers = scoped.filter(
     (s) => !Object.hasOwn(taken, s.name) && !('url' in s && skipCred(s.credential))
   )
-  // Another agent has no CLI check, so its rows show no problem, as a Claude or Codex row it confirmed.
-  if (servers.length === 0 || !hasBotToolsCli(cli)) {
+  if (servers.length === 0) {
     return taken
+  }
+  // Agents without an external CLI probe (e.g. pelago-direct) run safe local config validation.
+  if (!hasBotToolsCli(cli)) {
+    const localProblems = await validateLocalMcpServers(servers, { signal })
+    return { ...redactBotToolProblems(localProblems, servers), ...taken }
   }
   signal?.throwIfAborted()
   const names = servers.map((server) => server.name)

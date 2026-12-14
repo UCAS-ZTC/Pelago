@@ -1,0 +1,262 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type {
+  PelagoGovernanceAuditRecord,
+  PelagoGovernanceProposalRecord
+} from '../../../shared/ztc-bots/pelago-governance-contract'
+
+const cleanupMocks = vi.hoisted(() => ({
+  composioWillDelete: vi.fn<(...args: unknown[]) => Promise<void>>(async () => {}),
+  composioForget: vi.fn<(...args: unknown[]) => Promise<void>>(async () => {}),
+  forgetDeletedBotTools: vi.fn<(...args: unknown[]) => Promise<void>>(async () => {}),
+  pruneDeletedBotAcl: vi.fn<(...args: unknown[]) => Promise<void>>(async () => {}),
+  releaseDeletedBotLinks: vi.fn<(...args: unknown[]) => void>(),
+  dropUnreadBotRequests: vi.fn<(...args: unknown[]) => Promise<void>>(async () => {}),
+  googleSetupForget: vi.fn<(...args: unknown[]) => void>()
+}))
+
+vi.mock('../../runtime/rpc/methods/bots-composio', () => ({
+  composioBotsOf: () => ({
+    willDelete: cleanupMocks.composioWillDelete,
+    forget: cleanupMocks.composioForget
+  })
+}))
+vi.mock('../../runtime/rpc/methods/bots-tools', () => ({
+  forgetDeletedBotTools: (...args: unknown[]) => cleanupMocks.forgetDeletedBotTools(...args)
+}))
+vi.mock('../pelago-vault/pelago-credential-vault-store', () => ({
+  getHostPelagoCredentialVaultStore: () => ({
+    pruneDeletedBotAcl: cleanupMocks.pruneDeletedBotAcl
+  })
+}))
+vi.mock('../../runtime/rpc/methods/bots-home-release', () => ({
+  releaseDeletedBotLinks: (...args: unknown[]) => cleanupMocks.releaseDeletedBotLinks(...args)
+}))
+vi.mock('../../runtime/rpc/methods/orchestration/messaging/bot-request-outcome', () => ({
+  dropUnreadBotRequests: (...args: unknown[]) => cleanupMocks.dropUnreadBotRequests(...args)
+}))
+vi.mock('../../google/google-setup-runs', () => ({
+  googleSetupRuns: () => ({ forget: cleanupMocks.googleSetupForget })
+}))
+
+import {
+  applyApprovedPelagoProposal,
+  rollbackPelagoAuditRecord
+} from './pelago-governance-executor'
+import { PelagoOrgStore } from './pelago-org-store'
+
+beforeEach(() => {
+  vi.clearAllMocks()
+})
+
+describe('pelago-governance-executor bot.create validation, audit & full security rollback', () => {
+  it('validates bot.create payload via Zod, records beforeJson, and runs full security teardown on rollback', async () => {
+    const store = PelagoOrgStore.open(':memory:')
+    const bots = new Map<string, { id: string; name: string; folderWorkspaceId: string }>()
+    const deleteMock = vi.fn(async ({ botId }: { botId: string }) => {
+      bots.delete(botId)
+    })
+    const onBotDeletedMock = vi.fn(async () => {})
+    const runtime = {
+      bots: {
+        create: vi.fn(async (input: { name: string }) => {
+          const created = {
+            id: 'bot-created-1',
+            name: input.name,
+            folderWorkspaceId: 'fw-created-1'
+          }
+          bots.set(created.id, created)
+          return created
+        }),
+        list: () => [...bots.values()],
+        delete: deleteMock
+      },
+      pelagoOrg: {
+        recordAudit: vi.fn(async (input: Parameters<PelagoOrgStore['appendAudit']>[0]) =>
+          store.appendAudit(input)
+        ),
+        markAuditRolledBack: vi.fn(async (auditId: string) => store.markAuditRolledBack(auditId)),
+        onBotDeleted: onBotDeletedMock
+      }
+    }
+
+    const proposal: PelagoGovernanceProposalRecord = {
+      proposalId: 'P-create-1',
+      actorBotId: 'chief-1',
+      actorBotName: 'Chief',
+      authorizedByBotId: null,
+      delegationId: null,
+      action: 'bot.create',
+      targetId: 'new-bot',
+      summary: 'Hire QA Engineer',
+      reason: 'Need release testing',
+      payloadJson: JSON.stringify({ name: 'QA Engineer', agent: 'pelago-direct' }),
+      status: 'approved',
+      decisionNote: null,
+      createdAt: 100,
+      decidedAt: 101
+    }
+
+    const audit = await applyApprovedPelagoProposal(runtime as never, proposal)
+    expect(audit.action).toBe('bot.create')
+    expect(audit.targetId).toBe('bot-created-1')
+    expect(audit.beforeJson).toBe(JSON.stringify({ existed: false }))
+    expect(audit.afterJson).toContain('bot-created-1')
+    expect(bots.has('bot-created-1')).toBe(true)
+
+    const rolled = await rollbackPelagoAuditRecord(runtime as never, audit)
+    expect(cleanupMocks.composioWillDelete).toHaveBeenCalledWith('bot-created-1')
+    expect(cleanupMocks.forgetDeletedBotTools).toHaveBeenCalledWith(
+      runtime,
+      expect.objectContaining({ id: 'bot-created-1' })
+    )
+    expect(deleteMock).toHaveBeenCalledWith({ botId: 'bot-created-1' })
+    expect(onBotDeletedMock).toHaveBeenCalledWith('bot-created-1', 'QA Engineer')
+    expect(cleanupMocks.pruneDeletedBotAcl).toHaveBeenCalledWith('bot-created-1')
+    expect(cleanupMocks.releaseDeletedBotLinks).toHaveBeenCalledWith(
+      runtime,
+      expect.objectContaining({ id: 'bot-created-1' })
+    )
+    expect(cleanupMocks.composioForget).toHaveBeenCalledWith('bot-created-1')
+    expect(cleanupMocks.dropUnreadBotRequests).toHaveBeenCalledWith(
+      runtime,
+      'bot-created-1',
+      'deleted'
+    )
+    expect(cleanupMocks.googleSetupForget).toHaveBeenCalledWith('bot-created-1')
+    expect(bots.has('bot-created-1')).toBe(false)
+    expect(rolled.rolledBackAt).not.toBeNull()
+    store.dispose()
+  })
+
+  it('rolls back historical bot.create entries whose beforeJson is null when afterJson has verified botId', async () => {
+    const store = PelagoOrgStore.open(':memory:')
+    const bots = new Map<string, { id: string; name: string; folderWorkspaceId: string }>([
+      ['bot-legacy-1', { id: 'bot-legacy-1', name: 'Legacy Bot', folderWorkspaceId: 'fw-legacy' }]
+    ])
+    const deleteMock = vi.fn(async ({ botId }: { botId: string }) => {
+      bots.delete(botId)
+    })
+    const runtime = {
+      bots: {
+        list: () => [...bots.values()],
+        delete: deleteMock
+      },
+      pelagoOrg: {
+        markAuditRolledBack: vi.fn(async (auditId: string) => store.markAuditRolledBack(auditId)),
+        onBotDeleted: vi.fn(async () => {})
+      }
+    }
+    const legacyAudit: PelagoGovernanceAuditRecord = store.appendAudit({
+      actorKind: 'bot',
+      actorBotId: 'chief-1',
+      actorBotName: 'Chief',
+      action: 'bot.create',
+      targetId: 'bot-legacy-1',
+      summary: 'Created Legacy Bot',
+      beforeJson: null,
+      afterJson: JSON.stringify({ botId: 'bot-legacy-1', name: 'Legacy Bot' })
+    })
+
+    const rolled = await rollbackPelagoAuditRecord(runtime as never, legacyAudit)
+    expect(deleteMock).toHaveBeenCalledWith({ botId: 'bot-legacy-1' })
+    expect(rolled.rolledBackAt).not.toBeNull()
+    store.dispose()
+  })
+
+  it('refuses bot.create rollback when afterJson lacks botId, before.existed is true, or targetId points to another live bot', async () => {
+    const store = PelagoOrgStore.open(':memory:')
+    const deleteMock = vi.fn()
+    const runtime = {
+      bots: {
+        list: () => [
+          { id: 'bot-innocent', name: 'Innocent', folderWorkspaceId: 'fw-1' },
+          { id: 'bot-created', name: 'Created', folderWorkspaceId: 'fw-2' }
+        ],
+        delete: deleteMock
+      },
+      pelagoOrg: {
+        markAuditRolledBack: vi.fn(async (auditId: string) => store.markAuditRolledBack(auditId)),
+        onBotDeleted: vi.fn(async () => {})
+      }
+    }
+
+    const missingAfter = store.appendAudit({
+      actorKind: 'bot',
+      action: 'bot.create',
+      targetId: 'bot-innocent',
+      summary: 'Bad audit',
+      beforeJson: null,
+      afterJson: null
+    })
+    await expect(rollbackPelagoAuditRecord(runtime as never, missingAfter)).rejects.toThrow(
+      /missing created botId/i
+    )
+
+    const existedBefore = store.appendAudit({
+      actorKind: 'bot',
+      action: 'bot.create',
+      targetId: 'bot-created',
+      summary: 'Existed before',
+      beforeJson: JSON.stringify({ existed: true }),
+      afterJson: JSON.stringify({ botId: 'bot-created' })
+    })
+    await expect(rollbackPelagoAuditRecord(runtime as never, existedBefore)).rejects.toThrow(
+      /existed before/i
+    )
+
+    const mismatchedTarget = store.appendAudit({
+      actorKind: 'bot',
+      action: 'bot.create',
+      targetId: 'bot-innocent',
+      summary: 'Mismatched target',
+      beforeJson: JSON.stringify({ existed: false }),
+      afterJson: JSON.stringify({ botId: 'bot-created' })
+    })
+    await expect(rollbackPelagoAuditRecord(runtime as never, mismatchedTarget)).rejects.toThrow(
+      /different existing bot/i
+    )
+
+    expect(deleteMock).not.toHaveBeenCalled()
+    store.dispose()
+  })
+
+  it('rejects malformed or disallowed bot.create proposal payloads via Zod before calling runtime.bots.create', async () => {
+    const createMock = vi.fn()
+    const runtime = {
+      bots: { create: createMock, list: () => [] },
+      pelagoOrg: { recordAudit: vi.fn() }
+    }
+    const baseProposal: PelagoGovernanceProposalRecord = {
+      proposalId: 'P-bad',
+      actorBotId: 'chief-1',
+      actorBotName: 'Chief',
+      authorizedByBotId: null,
+      delegationId: null,
+      action: 'bot.create',
+      targetId: 'new-bot',
+      summary: 'Bad payload',
+      reason: null,
+      payloadJson: JSON.stringify({ name: '', agent: 'not-a-real-agent' }),
+      status: 'approved',
+      decisionNote: null,
+      createdAt: 1,
+      decidedAt: 2
+    }
+    await expect(applyApprovedPelagoProposal(runtime as never, baseProposal)).rejects.toThrow(
+      /Invalid bot\.create proposal payload/i
+    )
+
+    const shareProposal: PelagoGovernanceProposalRecord = {
+      ...baseProposal,
+      proposalId: 'P-share',
+      payloadJson: JSON.stringify({
+        name: 'Smuggled',
+        fromShare: { reviewId: '11111111-1111-4111-8111-111111111111', toolIds: [] }
+      })
+    }
+    await expect(applyApprovedPelagoProposal(runtime as never, shareProposal)).rejects.toThrow(
+      /do not support share/i
+    )
+    expect(createMock).not.toHaveBeenCalled()
+  })
+})

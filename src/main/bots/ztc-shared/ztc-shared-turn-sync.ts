@@ -1,6 +1,7 @@
-// ZTC shared prompt & shared memory preamble builder and mid-session live diff injector.
+// ZTC shared prompt, shared memory & department charter/memory preamble builder and mid-session live diff injector.
 import { BoundedMap } from '../../../shared/collections/bounded-map'
 import { fenceQuotedText } from '../../../shared/quoted-text-fence'
+import type { PelagoDepartmentRecord } from '../../../shared/ztc-bots/pelago-department-schema'
 import {
   ZTC_SHARED_MEMORY_LINE_CAP,
   isDefaultZtcSharedMemory,
@@ -19,6 +20,13 @@ import {
   botTurnFingerprint as fingerprint,
   readBotMemoryTopics
 } from '../bot-turn-memory-update'
+import {
+  buildDepartmentTurnUpdateParts,
+  deptBaselineFromSnapshot,
+  EMPTY_DEPT_TURN_BASELINE,
+  readBotDepartmentTurnSnapshot,
+  type DeptTurnBaseline
+} from './ztc-department-turn-sync'
 import {
   readZtcSharedRawFiles,
   ztcSharedBotsFolder,
@@ -65,6 +73,11 @@ export function quotedZtcSharedMemory(memory: string | null): string {
 export type ZtcSharedBotFlags = {
   inheritSharedSoul?: boolean
   inheritSharedMemory?: boolean
+  org?: { departmentId?: string | null } | null
+}
+
+export type ZtcSharedTurnTrackerOptions = {
+  listDepartments?: () => Promise<readonly PelagoDepartmentRecord[]>
 }
 
 /** Renders optional global shared sections for `buildBotPreamble`. */
@@ -93,20 +106,24 @@ type SharedSessionGiven = {
   memoryText: string | null
   topics: BotMemoryTopics | null
   topicsPromise: Promise<BotMemoryTopics> | null
+  dept: DeptTurnBaseline | null
+  deptPromise: Promise<DeptTurnBaseline> | null
 }
 
 /**
- * Tracks what each running bot session last received of ~/.orca/bots/_shared so edits by the owner
- * or another bot hot-reload into active chats on their very next turn without restarting.
+ * Tracks what each running bot session last received of ~/.orca/bots/_shared and its department
+ * charter/memory so edits by the owner or another bot hot-reload on the very next turn without restarting.
  */
 export function createZtcSharedTurnTracker(
   fs: Pick<BotHomeFilesystem, 'readText'> &
     Partial<Pick<BotHomeFilesystem, 'listNames' | 'statFile'>> = localBotHomeFilesystem,
   getFlags: (botId: string) => ZtcSharedBotFlags | null = () => null,
-  botsRoot?: string
+  botsRoot?: string,
+  options?: ZtcSharedTurnTrackerOptions
 ) {
   const sessions = new BoundedMap<string, SharedSessionGiven>({ maxEntries: 500 })
   const sharedFolder = () => ztcSharedBotsFolder(botsRoot)
+  const listDepartments = options?.listDepartments
 
   const readTopics = (): Promise<BotMemoryTopics> => readBotMemoryTopics(fs, sharedFolder())
 
@@ -135,6 +152,22 @@ export function createZtcSharedTurnTracker(
             return topics
           })
         : null
+      const deptPromise = delivered
+        ? readBotDepartmentTurnSnapshot({
+            botId,
+            orgDepartmentId: flags?.org?.departmentId,
+            fs,
+            botsRoot,
+            listDepartments
+          }).then((snap) => {
+            const baseline = deptBaselineFromSnapshot(snap)
+            const entry = sessions.get(sessionId)
+            if (entry && entry.dept === null) {
+              entry.dept = baseline
+            }
+            return baseline
+          })
+        : null
       sessions.set(sessionId, {
         botId,
         soul: delivered && useSoul && hasMeaningfulSoul ? fingerprint(shared?.soul ?? null) : null,
@@ -145,7 +178,9 @@ export function createZtcSharedTurnTracker(
             ? botMemoryKnown(null, shared?.memory ?? null)
             : null,
         topics: null,
-        topicsPromise
+        topicsPromise,
+        dept: delivered ? null : { ...EMPTY_DEPT_TURN_BASELINE },
+        deptPromise
       })
     },
 
@@ -157,30 +192,35 @@ export function createZtcSharedTurnTracker(
       const flags = getFlags(entry.botId)
       const useSoul = ztcBotSharedSoulEnabled(flags)
       const useMem = ztcBotSharedMemoryEnabled(flags)
-      if (!useSoul && !useMem) {
-        return null
-      }
       if (useMem && entry.topics === null && entry.topicsPromise) {
         entry.topics = await entry.topicsPromise.catch(() => new Map())
         entry.topicsPromise = null
       }
-      const [files, topics] = await Promise.all([
-        readZtcSharedRawFiles(fs, botsRoot),
-        useMem ? readTopics() : Promise.resolve(null)
+      if (entry.dept === null && entry.deptPromise) {
+        entry.dept = await entry.deptPromise.catch(() => ({ ...EMPTY_DEPT_TURN_BASELINE }))
+        entry.deptPromise = null
+      }
+      const prevDept: DeptTurnBaseline = entry.dept ?? EMPTY_DEPT_TURN_BASELINE
+      const [files, topics, curDept] = await Promise.all([
+        useSoul || useMem ? readZtcSharedRawFiles(fs, botsRoot) : Promise.resolve(null),
+        useMem ? readTopics() : Promise.resolve(null),
+        readBotDepartmentTurnSnapshot({
+          botId: entry.botId,
+          orgDepartmentId: flags?.org?.departmentId,
+          fs,
+          botsRoot,
+          listDepartments
+        })
       ])
-      const soulFp = hasMeaningfulSharedSoul(files.soul) ? fingerprint(files.soul) : null
-      const memFp = hasMeaningfulSharedMemory(files.memory) ? fingerprint(files.memory) : null
+      const soulFp = files && hasMeaningfulSharedSoul(files.soul) ? fingerprint(files.soul) : null
+      const memFp =
+        files && hasMeaningfulSharedMemory(files.memory) ? fingerprint(files.memory) : null
       const parts: string[] = []
 
-      const soulChanged =
-        useSoul && soulFp !== entry.soul && (entry.soul !== null || soulFp !== null)
-      if (soulChanged) {
+      if (useSoul && files && soulFp !== entry.soul && (entry.soul !== null || soulFp !== null)) {
         parts.push(`${SHARED_SOUL_UPDATED}\n\n${files.soul?.trim() || '(empty)'}`)
       }
-
-      const memChanged =
-        useMem && memFp !== entry.memory && (entry.memory !== null || memFp !== null)
-      if (memChanged) {
+      if (useMem && files && memFp !== entry.memory && (entry.memory !== null || memFp !== null)) {
         const diff = botMemoryUpdateText(entry.memoryText, files.memory)
         if (diff) {
           parts.push(
@@ -191,7 +231,6 @@ export function createZtcSharedTurnTracker(
           )
         }
       }
-
       const topicsDiff =
         useMem && entry.topics && topics ? botMemoryTopicsUpdateText(entry.topics, topics) : null
       if (topicsDiff) {
@@ -202,6 +241,7 @@ export function createZtcSharedTurnTracker(
           )
         )
       }
+      parts.push(...buildDepartmentTurnUpdateParts(prevDept, curDept))
 
       if (parts.length === 0) {
         return null
@@ -213,31 +253,33 @@ export function createZtcSharedTurnTracker(
           if (!live) {
             return
           }
-          if (useSoul) {
+          if (useSoul && files) {
             live.soul = soulFp
           }
-          if (useMem) {
+          if (useMem && files) {
             live.memory = memFp
             live.memoryText = botMemoryKnown(live.memoryText, files.memory)
             if (topics) {
               live.topics = topics
             }
           }
+          live.dept = deptBaselineFromSnapshot(curDept, prevDept)
         }
       }
     }
   }
 }
 
-/** Wraps an existing `BotTurnContext` with live shared-soul and shared-memory hot-reload. */
+/** Wraps an existing `BotTurnContext` with live shared-soul, shared-memory, and department charter/memory hot-reload. */
 export function withZtcSharedTurnContext(
   base: BotTurnContext,
   fs: Pick<BotHomeFilesystem, 'readText'> &
     Partial<Pick<BotHomeFilesystem, 'listNames' | 'statFile'>> = localBotHomeFilesystem,
   getFlags: (botId: string) => ZtcSharedBotFlags | null = () => null,
-  botsRoot?: string
+  botsRoot?: string,
+  options?: ZtcSharedTurnTrackerOptions
 ): BotTurnContext {
-  const tracker = createZtcSharedTurnTracker(fs, getFlags, botsRoot)
+  const tracker = createZtcSharedTurnTracker(fs, getFlags, botsRoot, options)
   const mergePlans = (
     basePlan: Awaited<ReturnType<BotTurnContext['plan']>>,
     sharedUpdate: { text: string; commit: () => void } | null

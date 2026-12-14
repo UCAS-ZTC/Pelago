@@ -7,10 +7,10 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
 import { useTranslate } from '@/i18n/use-translate'
 import type {
-  PelagoSnapshotDiffSummary,
   PelagoSnapshotImportMode,
   PelagoSnapshotSecretFinding
 } from '../../../../shared/ztc-bots/pelago-company-snapshot-schema'
+import type { PelagoSnapshotPreviewSummary } from './pelago-company-snapshot-import'
 
 const MAX_VISIBLE_FINDINGS = 12
 
@@ -82,25 +82,30 @@ export function PelagoSnapshotImportPreviewPanel({
   importMode,
   includeShellRules,
   includePrivateNetwork,
+  includeAutonomousPolicy = false,
   busy,
   onModeChange,
   onIncludeShellRulesChange,
-  onIncludePrivateNetworkChange
+  onIncludePrivateNetworkChange,
+  onIncludeAutonomousPolicyChange
 }: {
   fileName: string
-  diff: PelagoSnapshotDiffSummary
+  diff: PelagoSnapshotPreviewSummary
   secretFindings: readonly PelagoSnapshotSecretFinding[]
   importMode: PelagoSnapshotImportMode
   includeShellRules: boolean
   includePrivateNetwork: boolean
+  includeAutonomousPolicy?: boolean
   busy: boolean
   onModeChange: (mode: PelagoSnapshotImportMode) => void
   onIncludeShellRulesChange: (checked: boolean) => void
   onIncludePrivateNetworkChange: (checked: boolean) => void
+  onIncludeAutonomousPolicyChange?: (checked: boolean) => void
 }): React.JSX.Element {
   const t = useTranslate()
   const shellCheckboxId = useId()
   const privateNetCheckboxId = useId()
+  const autonomousCheckboxId = useId()
   return (
     <div className="space-y-3 rounded-lg border border-border bg-muted/20 p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -322,6 +327,39 @@ export function PelagoSnapshotImportPreviewPanel({
               { count: secretFindings.length }
             )}
           </span>
+        </div>
+      ) : null}
+
+      {diff.autonomousPolicyEscalation ? (
+        <div className="space-y-2 rounded-md border border-destructive/40 bg-destructive/10 p-2">
+          <div role="alert" className="flex items-start gap-1.5 text-3xs text-destructive">
+            <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+            <span>
+              {t(
+                'pelago.snapshot.autonomousPolicyWarn',
+                'Warning: this snapshot weakens governance policy from {{from}} to {{to}} (employees can execute broader org & config changes without owner approval).',
+                diff.autonomousPolicyEscalation
+              )}
+            </span>
+          </div>
+          <div className="flex items-start gap-2">
+            <Checkbox
+              id={autonomousCheckboxId}
+              className="mt-0.5"
+              checked={includeAutonomousPolicy}
+              disabled={busy}
+              onCheckedChange={(checked) => onIncludeAutonomousPolicyChange?.(checked === true)}
+            />
+            <Label htmlFor={autonomousCheckboxId} variant="control">
+              <span className="text-2xs">
+                {t(
+                  'pelago.snapshot.includeAutonomousPolicy',
+                  'Allow switching governance policy from {{from}} to {{to}} (skipped by default for safety)',
+                  diff.autonomousPolicyEscalation
+                )}
+              </span>
+            </Label>
+          </div>
         </div>
       ) : null}
 

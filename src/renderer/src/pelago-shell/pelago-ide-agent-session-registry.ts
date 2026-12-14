@@ -29,7 +29,24 @@ const ownedSessionKeys = new Set<string>()
 const sessionListeners = new Set<() => void>()
 let pendingDeferredSessionNotify = false
 
+const IDE_SESSION_TITLE_PREFIX_RE =
+  /^(?:\[(?:Active file:(?:[^[\]\r\n]|\[(?:[^[\]\r\n]|\[[^[\]\r\n]*\])*\])*|Ask mode[^\]\r\n]*)\]\s*)+/i
+
+/** Strips leading IDE context prefixes (`[Active file: ...]`, `[Ask mode ...]`) from derived session titles. */
+export function sanitizePelagoIdeSessionTitle(raw: string | undefined): string {
+  if (!raw) {
+    return ''
+  }
+  return raw.trim().replace(IDE_SESSION_TITLE_PREFIX_RE, '').trim()
+}
+
 hydratePersistedIdeSessions(sessionByWorkspaceKey, worktreeIdByTabId, ownedSessionKeys)
+for (const [wsKey, record] of sessionByWorkspaceKey) {
+  const cleaned = sanitizePelagoIdeSessionTitle(record.title)
+  if (cleaned && cleaned !== record.title) {
+    sessionByWorkspaceKey.set(wsKey, { ...record, title: cleaned })
+  }
+}
 
 function rememberOwnedSessionKey(
   hostId: ExecutionHostId,
@@ -166,8 +183,9 @@ export function syncPelagoIdeOwnedSessionsFromSnapshot(
       ? ALL_TUI_AGENTS.find((candidate) => candidate === tab.agent)
       : undefined
     const nextAgent = matchedAgent ?? record.agent
-    const trimmedTitle = tab.title?.trim()
-    const nextTitle = trimmedTitle || record.title
+    const sanitizedTitle = sanitizePelagoIdeSessionTitle(tab.title)
+    const fallbackTitle = sanitizePelagoIdeSessionTitle(record.title) || record.title
+    const nextTitle = sanitizedTitle || fallbackTitle
     if (
       record.sessionId !== tab.sessionId ||
       record.agent !== nextAgent ||
@@ -210,9 +228,16 @@ export function setPelagoIdeAgentSession(record: PelagoIdeAgentSessionRecord): v
     sessionByWorkspaceKey.delete(oldest[0])
     worktreeIdByTabId.delete(oldest[1].tabId)
   }
-  sessionByWorkspaceKey.set(key, record)
-  worktreeIdByTabId.set(record.tabId, record.worktreeId)
-  rememberOwnedSessionKey(record.hostId, record.worktreeId, record.sessionId)
+  const cleanedTitle = sanitizePelagoIdeSessionTitle(record.title) || record.title.trim()
+  const normalizedRecord =
+    cleanedTitle === record.title ? record : { ...record, title: cleanedTitle }
+  sessionByWorkspaceKey.set(key, normalizedRecord)
+  worktreeIdByTabId.set(normalizedRecord.tabId, normalizedRecord.worktreeId)
+  rememberOwnedSessionKey(
+    normalizedRecord.hostId,
+    normalizedRecord.worktreeId,
+    normalizedRecord.sessionId
+  )
   persistActiveIdeSessions(sessionByWorkspaceKey)
   notifySessionListeners()
 }

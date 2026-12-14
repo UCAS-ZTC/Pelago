@@ -31,15 +31,15 @@ import {
   type ChecksPanelGitStatusSnapshot
 } from '../refresh/checks-panel-git-status-snapshot'
 import type { ChecksAgentComposerState, HostedReviewCreationSnapshot } from './panel-state-types'
+import { useChecksPanelVisibility } from './use-checks-panel-visibility'
 
 const EMPTY_CHECKS: PRCheckDetail[] = []
 const EMPTY_COMMENTS: PRComment[] = []
 
-export function useChecksPanelControllerState() {
+export function useChecksPanelControllerState(options?: { isVisible?: boolean }) {
   // The sidebar remains mounted while closed; stop hidden checks/comments/cwd polling.
-  const rightSidebarOpen = useAppStore((s) => s.rightSidebarOpen)
-  const rightSidebarTab = useAppStore((s) => s.rightSidebarTab)
-  const isPanelVisible = rightSidebarOpen && rightSidebarTab === 'checks'
+  const visibility = useChecksPanelVisibility(options?.isVisible)
+  const { isPanelVisible } = visibility
 
   // Follow terminal cwd across worktrees/stacks, falling back to sidebar selection.
   const defaultActiveWorktree = useActiveWorktree()
@@ -281,9 +281,7 @@ export function useChecksPanelControllerState() {
   const panelContextKeyRef = useRef(panelContextKey)
   panelContextKeyRef.current = panelContextKey
   return {
-    rightSidebarOpen,
-    rightSidebarTab,
-    isPanelVisible,
+    ...visibility,
     activeWorktree,
     activeWorktreeId,
     repo,

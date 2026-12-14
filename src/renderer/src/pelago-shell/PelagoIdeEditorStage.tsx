@@ -1,5 +1,5 @@
 // Dedicated Center-Top Code Editor Stage with accessible file tab bar, real syntax-highlighted EditorPanel, and smart entry-file auto-open.
-import { Suspense, useEffect, useMemo, useRef } from 'react'
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { FileCode2, FileDiff, FilePlus2, FolderOpen, TerminalSquare, X } from 'lucide-react'
 import { lazyWithRetry as lazy } from '@/app-shell/startup/lazy-with-retry'
 import { requestEditorFileClose } from '@/components/editor/autosave/editor-autosave'
@@ -16,6 +16,7 @@ import { useAppStore } from '@/store/index'
 import { useActiveWorktree } from '@/store/workspaces/selection/use-selected-worktree'
 import { detectLanguage } from '../../../shared/editor-language/editor-language-detect'
 import { setPelagoIdeBottomOpen } from './pelago-ide-layout-store'
+import { PelagoIdeNewFileBar } from './PelagoIdeNewFileBar'
 
 const EditorPanel = lazy(() => import('@/components/editor/EditorPanel'))
 
@@ -172,7 +173,8 @@ export function PelagoIdeEditorStage({
   hidden?: boolean
 }): React.JSX.Element {
   const t = useTranslate()
-  const quickOpenShortcut = useShortcutLabel('worktree.palette')
+  const quickOpenShortcut = useShortcutLabel('worktree.quickOpen')
+  const [newFileOpen, setNewFileOpen] = useState(false)
   const openFiles = useAppStore((s) => s.openFiles)
   const storeExecutionHostId = useAppStore((s) => s.activeWorkspaceExecutionHostId)
   const activeExecutionHostId = hostIdOverride ?? storeExecutionHostId
@@ -319,16 +321,12 @@ export function PelagoIdeEditorStage({
                 size="icon-xs"
                 variant="ghost"
                 aria-label={t('pelago.ide.newFile', 'New file')}
+                aria-expanded={newFileOpen}
+                disabled={!worktreeId}
                 onClick={() => {
-                  if (!worktreeId) {
-                    return
+                  if (worktreeId) {
+                    setNewFileOpen((open) => !open)
                   }
-                  const s = useAppStore.getState()
-                  const gid =
-                    s.activeGroupIdByWorktree[worktreeId] ??
-                    s.groupsByWorktree[worktreeId]?.[0]?.id ??
-                    worktreeId
-                  void s.openNewMarkdownInActiveWorkspace(gid)
                 }}
               >
                 <FilePlus2 className="size-3.5" aria-hidden />
@@ -340,6 +338,23 @@ export function PelagoIdeEditorStage({
           </Tooltip>
         </div>
       </div>
+
+      {newFileOpen && worktreeId ? (
+        <PelagoIdeNewFileBar
+          key={worktreeId}
+          worktreeId={worktreeId}
+          hostIdOverride={hostIdOverride}
+          onCreateMarkdownNote={() => {
+            const s = useAppStore.getState()
+            const gid =
+              s.activeGroupIdByWorktree[worktreeId] ??
+              s.groupsByWorktree[worktreeId]?.[0]?.id ??
+              worktreeId
+            void s.openNewMarkdownInActiveWorkspace(gid)
+          }}
+          onClose={() => setNewFileOpen(false)}
+        />
+      ) : null}
 
       <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
         {activeFile ? (
@@ -371,7 +386,7 @@ export function PelagoIdeEditorStage({
                 {t(
                   'pelago.ide.emptyEditorDesc',
                   'Pick any file from the Explorer on the left, press {{shortcut}} to jump, or ask the AI Agent on the right.',
-                  { shortcut: quickOpenShortcut || 'Ctrl+K' }
+                  { shortcut: quickOpenShortcut || 'Ctrl+P' }
                 )}
               </p>
             </div>
@@ -380,7 +395,7 @@ export function PelagoIdeEditorStage({
                 type="button"
                 size="xs"
                 variant="outline"
-                onClick={() => useAppStore.getState().openModal('worktree-palette')}
+                onClick={() => useAppStore.getState().openModal('quick-open')}
               >
                 <FolderOpen className="size-3.5" aria-hidden />
                 <span>{t('pelago.ide.quickOpenFile', 'Quick Open File')}</span>

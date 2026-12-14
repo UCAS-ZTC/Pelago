@@ -13,9 +13,16 @@ import {
   DialogTitle
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
-import { useTranslate } from '@/i18n/use-translate'
+import { resolveUiLocale } from '@/i18n/supported-languages'
+import { useTranslate, type Translate } from '@/i18n/use-translate'
 import { createBot, openBotHomeTab, readHostBots } from '@/lib/bot-catalog'
+import { useAppStore } from '@/store'
 import { BOT_NAME_MAX_LENGTH, type Bot } from '../../../../shared/bot-types'
+import {
+  isPelagoBundledUiLocale,
+  type PelagoBundledUiLocale
+} from '../../../../shared/i18n/ui-locale'
+import type { UiLanguage } from '../../../../shared/i18n/ui-language'
 import {
   BOT_IMPORT_APP_LABELS,
   botNameFromExportFolder,
@@ -34,6 +41,7 @@ import {
   type ImportBotExport
 } from './ImportBotExportFields'
 import { importPickKey, ImportBotSourceTitle } from './ImportBotSourceTitle'
+import { activeProposalLanguage } from './new-bot-draft'
 import { NewBotPictureButton } from './NewBotPictureButton'
 import { useBotAgentMenu } from './use-bot-agent-choices'
 import { useBotCreateHost } from './bot-create-hosts'
@@ -46,6 +54,22 @@ export type ImportPick = { source: BotImportSource; bot: BotImportCandidate }
 
 const NO_EXPORT: ImportBotExport = { folder: null, files: [], reply: '' }
 
+/** Resolves the active Pelago language for an imported bot, matching NewBotDialog with uiLanguage fallback. */
+export function resolveImportBotLanguage(
+  t: Translate,
+  uiLanguage?: UiLanguage
+): PelagoBundledUiLocale | undefined {
+  const fromCatalog = activeProposalLanguage(t)
+  if (fromCatalog) {
+    return fromCatalog
+  }
+  if (!uiLanguage) {
+    return undefined
+  }
+  const resolved = resolveUiLocale(uiLanguage)
+  return isPelagoBundledUiLocale(resolved) ? resolved : undefined
+}
+
 export function ImportBotDialog({
   open,
   onOpenChange,
@@ -56,6 +80,7 @@ export function ImportBotDialog({
   onCreated?: (bot: Bot) => void
 }): React.JSX.Element {
   const t = useTranslate()
+  const uiLanguage = useAppStore((state) => state.settings?.uiLanguage)
   const hostChoice = useBotCreateHost(open)
   const { hostId, blocked } = hostChoice.host
   const read = useBotImportSources(open, hostId)
@@ -159,10 +184,12 @@ export function ImportBotDialog({
     setCreating(true)
     const follow = followedByPicture(face, { hostId, name: trimmedName })
     try {
+      const botLanguage = resolveImportBotLanguage(t, uiLanguage)
       // The bot exists once this resolves, whatever opening it does.
       const bot = await follow(
         createBot(hostId, {
           name: trimmedName,
+          ...(botLanguage ? { botLanguage } : {}),
           ...agentSetup.setup,
           avatar: picture.avatar,
           avatarColor: picture.avatarColor,

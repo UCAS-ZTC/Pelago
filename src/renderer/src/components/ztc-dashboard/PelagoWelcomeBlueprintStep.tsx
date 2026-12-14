@@ -1,9 +1,20 @@
 // Step 3 of Pelago's unified 4-step onboarding wizard: AI Company Blueprint cards + org terminology preset selector.
 import { useRef, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Building2, Check, Code2, Crown, FlaskConical, Megaphone, Sparkles } from 'lucide-react'
+import {
+  Building2,
+  Check,
+  Code2,
+  Crown,
+  FlaskConical,
+  Megaphone,
+  Sparkles,
+  Users
+} from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Label } from '@/components/ui/label'
+import { Switch } from '@/components/ui/switch'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import {
@@ -11,11 +22,16 @@ import {
   type PelagoOrgTerminologyPreset
 } from '../../../../shared/ztc-bots/pelago-org-terminology'
 import { departmentAccentBarClass } from '../pelago-org/pelago-org-display'
+import { BLUEPRINT_STARTER_ROLES } from './pelago-blueprint-starter-roles'
 import {
   PELAGO_COMPANY_BLUEPRINTS,
   type PelagoCompanyBlueprint,
   type PelagoCompanyBlueprintId
 } from './pelago-company-blueprints'
+import {
+  setPelagoBlueprintStarterRoles,
+  usePelagoBlueprintStarterRoles
+} from './pelago-welcome-starter-options'
 
 export type PelagoBuiltinTerminologyPreset = Exclude<PelagoOrgTerminologyPreset, 'custom'>
 
@@ -56,12 +72,16 @@ export function PelagoWelcomeBlueprintStep({
   onSelectBlueprint,
   terminologyPreset,
   onSelectTerminology,
+  createStarterRoles: createStarterRolesProp,
+  onCreateStarterRolesChange,
   busy
 }: {
   selectedBlueprintId: PelagoCompanyBlueprintId | null
   onSelectBlueprint: (id: PelagoCompanyBlueprintId | null) => void
   terminologyPreset: PelagoBuiltinTerminologyPreset
   onSelectTerminology: (preset: PelagoBuiltinTerminologyPreset) => void
+  createStarterRoles?: boolean
+  onCreateStarterRolesChange?: (next: boolean) => void
   busy: boolean
 }): React.JSX.Element {
   const t = useTranslate()
@@ -69,6 +89,15 @@ export function PelagoWelcomeBlueprintStep({
   const locale = i18n.resolvedLanguage ?? i18n.language
   const radioRefs = useRef<(HTMLButtonElement | null)[]>([])
   const resolvedTerms = getPresetOrgTerminology(terminologyPreset, locale)
+  const storedStarterRoles = usePelagoBlueprintStarterRoles()
+  const createStarterRoles = createStarterRolesProp ?? storedStarterRoles
+  const handleToggleStarterRoles = (next: boolean) => {
+    setPelagoBlueprintStarterRoles(next)
+    onCreateStarterRolesChange?.(next)
+  }
+  const starterRoleCount = selectedBlueprintId
+    ? (BLUEPRINT_STARTER_ROLES[selectedBlueprintId]?.length ?? 0)
+    : 0
 
   const handleKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
     let nextIndex: number | null = null
@@ -224,6 +253,37 @@ export function PelagoWelcomeBlueprintStep({
           ) : null}
         </button>
       </div>
+
+      {selectedBlueprintId && starterRoleCount > 0 ? (
+        <div className="flex items-center justify-between gap-3 rounded-lg border border-border bg-muted/20 px-3 py-2.5">
+          <div className="min-w-0 flex-1 space-y-0.5">
+            <Label htmlFor="pelago-welcome-starter-roles" variant="control">
+              <span className="inline-flex items-center gap-1.5">
+                <Users className="size-3.5 shrink-0 text-primary" aria-hidden />
+                <span>
+                  {t(
+                    'pelago.onboarding.blueprint.deployStarterRoles',
+                    'Also create starter AI employees & department leads'
+                  )}
+                </span>
+              </span>
+            </Label>
+            <p className="text-3xs text-muted-foreground">
+              {t(
+                'pelago.onboarding.blueprint.starterRolesHint',
+                'Creates {{count}} pre-configured roles and assigns department heads with zero greeting token usage.',
+                { count: starterRoleCount }
+              )}
+            </p>
+          </div>
+          <Switch
+            id="pelago-welcome-starter-roles"
+            checked={createStarterRoles}
+            disabled={busy}
+            onCheckedChange={handleToggleStarterRoles}
+          />
+        </div>
+      ) : null}
 
       <div className="flex flex-col gap-2 rounded-lg border border-border bg-muted/20 p-3">
         <div className="flex flex-wrap items-center justify-between gap-2">

@@ -12,6 +12,7 @@ import {
   getPelagoIdeAgentSession,
   releasePelagoIdeAgentSessionClaim,
   resetPelagoIdeAgentSessionRegistryForTest,
+  sanitizePelagoIdeSessionTitle,
   setPelagoIdeAgentSession,
   subscribePelagoIdeAgentSessions,
   syncPelagoIdeOwnedSessionsFromSnapshot
@@ -235,5 +236,42 @@ describe('Pelago IDE right-sidebar agent session isolation', () => {
       }
     ])
     expect(projectLocalStructuredSessionTabs(lateSnapshot).tabs).toEqual([])
+  })
+
+  it('strips [Active file: ...] and [Ask mode ...] prefixes from derived session titles', () => {
+    expect(sanitizePelagoIdeSessionTitle('[Active file: README.md] 你好啊')).toBe('你好啊')
+    expect(
+      sanitizePelagoIdeSessionTitle(
+        '[Ask mode — answer concisely without modifying files]\n[Active file: src/index.ts]\n你好啊'
+      )
+    ).toBe('你好啊')
+    expect(
+      sanitizePelagoIdeSessionTitle('[Active file: src/app/users/[id]/page.tsx]\nFix auth')
+    ).toBe('Fix auth')
+    expect(
+      sanitizePelagoIdeSessionTitle('[Active file: src/app/[[...slug]]/page.tsx] Explain route')
+    ).toBe('Explain route')
+    expect(sanitizePelagoIdeSessionTitle('[Bug] fix login')).toBe('[Bug] fix login')
+
+    setPelagoIdeAgentSession({
+      sessionId: 'sess-title',
+      tabId: 'sidebar-tab-title',
+      agent: 'pelago-direct',
+      title: '[Active file: README.md] 你好啊',
+      hostId: LOCAL_EXECUTION_HOST_ID,
+      worktreeId: 'wt-1'
+    })
+    expect(getPelagoIdeAgentSession(LOCAL_EXECUTION_HOST_ID, 'wt-1')?.title).toBe('你好啊')
+
+    syncPelagoIdeOwnedSessionsFromSnapshot(LOCAL_EXECUTION_HOST_ID, 'wt-1', [
+      {
+        type: 'agent-session',
+        sessionId: 'sess-title',
+        agent: 'pelago-direct',
+        title:
+          '[Ask mode — answer concisely without modifying files] [Active file: package.json] 你好啊'
+      }
+    ])
+    expect(getPelagoIdeAgentSession(LOCAL_EXECUTION_HOST_ID, 'wt-1')?.title).toBe('你好啊')
   })
 })

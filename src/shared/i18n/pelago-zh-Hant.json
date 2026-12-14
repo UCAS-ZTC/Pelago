@@ -2523,6 +2523,13 @@
     "landing": {
       "openCommandCenter": "前往簡報",
       "githubLink": "在 GitHub 檢視 Pelago"
+    },
+    "vault": {
+      "keychainUnavailable": "目前裝置的系統鑰匙圈 / DPAPI 加密不可用。請在已登入的桌面工作階段中解鎖系統鑰匙圈後重新啟動 Pelago，以使用憑證檔案庫。",
+      "mockKeychainUnavailable": "目前處於模擬鑰匙圈模式（--use-mock-keychain），系統級加密未真正啟用，Pelago 拒絕解鎖憑證檔案庫。請退出模擬模式並啟用系統鑰匙圈後重新啟動 Pelago。",
+      "keyringObfuscated": "目前桌面金鑰環未啟用（憑證僅會以內建金鑰簡單混淆，未受系統鑰匙圈保護）。請安裝並解鎖 gnome-keyring 或 kwallet（或使用 --password-store=gnome-libsecret / kwallet6 啟動），然後重新啟動 Pelago。",
+      "hostKeyOnly": "目前主機僅提供本機主機金鑰而非系統鑰匙圈。為保障安全，Pelago 僅在真實的系統鑰匙圈 / DPAPI 加密可用時才會解鎖憑證檔案庫。",
+      "localOwnerOnlyError": "僅限本機桌面擁有者存取或修改 Pelago 憑證檔案庫。"
     }
   },
   "browser": {
@@ -2679,7 +2686,425 @@
       "blankFor": "為「{{query}}」建立空白員工",
       "paletteLine": "員工範本",
       "pr-review": {
-        "line": "審閱待你檢視的 PR，並列出有風險的變更。"
+        "name": "PR 審閱",
+        "line": "審閱待你檢視的 PR，並列出有風險的變更。",
+        "firstChat": "先詢問要涵蓋哪些儲存庫，然後審閱等待你審閱的未關閉 PR，並將發現連同檔案與行號發佈到這裡。在你允許之前，它不會在 GitHub 上發表評論。",
+        "watches": "你所選儲存庫中等待你審閱的 PR",
+        "does": "逐一審閱，列出有風險的變更與缺失的測試，並附上檔案與行號",
+        "reports": "在這裡，當有人請求審閱時",
+        "example1": "#4121：重試計數器從未重設，因此第二次中斷後會停止重試",
+        "example2": "新的逾時路徑沒有測試覆蓋",
+        "events": {
+          "review-requested": {
+            "trigger": "當有人請求你審閱 PR 時",
+            "action": "審閱並發佈到這裡"
+          }
+        }
+      },
+      "bug-investigation": {
+        "name": "Bug 調查",
+        "line": "重現回報的 Bug，並找出問題源頭",
+        "firstChat": "交給它一份 Bug 回報或議題連結。它會在新工作區中啟動代理程式，寫下重現步驟，然後回報原因。只有在你同意後，它才會撰寫修復。",
+        "watches": "你交給它的 Bug 回報，以及指派給你的 Linear 議題",
+        "does": "在新工作區中重現 Bug，找出問題源頭，並提出修復方案",
+        "reports": "在這裡，當重現成功並找到原因時",
+        "example1": "已在 Windows 上重現 ORC-640：當最後一行沒有換行字元時，貼上會遺失這一行",
+        "example2": "原因：貼上結束標記在最後一個資料區塊之前就送出了。要開始修復嗎？",
+        "events": {
+          "linear-assigned": {
+            "trigger": "當 Linear 議題指派給你時",
+            "action": "進行調查"
+          }
+        }
+      },
+      "dependency-updates": {
+        "name": "相依套件更新",
+        "line": "檢查過時與存在漏洞的套件，並提議升級",
+        "firstChat": "列出你所選儲存庫中過時與存在漏洞的套件，最緊急的排在最前。在你同意後，代理程式會為每組各開一個 PR。",
+        "watches": "你所選儲存庫中的相依套件",
+        "does": "列出安全公告與過時的套件，最緊急的排在最前；經同意後，每組以一個 PR 升級",
+        "reports": "在這裡，每週一上午 9 點",
+        "example1": "1 則安全公告：http-client 6.19 的高風險問題已在 6.21 中修復",
+        "example2": "4 個次要版本升級可合併到同一個 PR 中",
+        "schedules": {
+          "weekly-check": {
+            "when": "每週一上午 9 點",
+            "what": "新的安全公告與主要版本"
+          }
+        }
+      },
+      "unreviewed-work": {
+        "name": "未審閱的代理程式工作",
+        "line": "每天列出還沒有人檢視過的已完成代理程式工作",
+        "firstChat": "列出代理程式已完成、但其變更你尚未審閱或尚未建立 PR 的工作區。代理程式等待你時 Pelago 已經會通知你；這裡聚焦在已完成的工作。",
+        "watches": "你的 Pelago 工作區",
+        "does": "列出代理程式已完成、但其變更無人審閱或尚未建立 PR 的工作區",
+        "reports": "在這裡，工作日上午 9 點",
+        "example1": "mobile-pairing 昨天完成，差異共 340 行，尚未建立 PR",
+        "example2": "本週另有 2 個已完成",
+        "schedules": {
+          "daily-list": {
+            "when": "工作日上午 9 點",
+            "what": "等待審閱的已完成工作"
+          }
+        }
+      },
+      "workspace-cleanup": {
+        "name": "工作區清理",
+        "line": "找出已完成或已棄置的工作區，並提議移除",
+        "firstChat": "列出 PR 已合併或兩週內沒有變動的工作區，並註明未提交的變更。它只會移除你勾選的工作區。",
+        "watches": "你的 Pelago 工作區及其 PR",
+        "does": "列出已完成或已棄置的工作區，並註明未提交的變更；只移除你勾選的工作區",
+        "reports": "在這裡，每週五下午 4 點",
+        "example1": "6 個工作區已完成：它們的 PR 已於本週合併",
+        "example2": "2 個資料夾自 10 月 20 日以來沒有變動",
+        "schedules": {
+          "weekly-list": {
+            "when": "每週五下午 4 點",
+            "what": "可移除的工作區"
+          }
+        }
+      },
+      "security-check": {
+        "name": "安全檢查",
+        "line": "檢查已合併變更中是否有外洩的金鑰與有風險的程式碼",
+        "firstChat": "審閱你所選儲存庫中上週合併的 PR，並列出需要複查的內容，附上檔案與行號。",
+        "watches": "你所選儲存庫中已合併的 PR",
+        "does": "檢查其中是否有外洩的金鑰、注入漏洞、缺失的權限驗證與不安全的預設值",
+        "reports": "在這裡，每週一上午 9 點及 PR 合併時",
+        "example1": "#4133 記錄了完整的請求標頭，其中包含驗證權杖",
+        "example2": "本週沒有其他問題",
+        "schedules": {
+          "weekly-review": {
+            "when": "每週一上午 9 點",
+            "what": "本週合併的變更"
+          }
+        },
+        "events": {
+          "pr-merged": {
+            "trigger": "當 PR 合併時",
+            "action": "進行檢查"
+          }
+        }
+      },
+      "release": {
+        "name": "發佈就緒",
+        "line": "追蹤阻礙下一次發佈的事項",
+        "firstChat": "維護一份簡短的就緒清單：失敗的檢查、等待審閱的 PR、未解決的阻礙項。",
+        "watches": "PR、檢查與工作區",
+        "does": "維護一份簡短的就緒清單：失敗的檢查、等待審閱的 PR、未解決的阻礙項",
+        "reports": "在這裡，工作日上午",
+        "example1": "1.5 受到一項失敗的檢查阻礙：#4121 上的 typecheck",
+        "example2": "還有兩個 PR 需要審閱：#4108、#4130",
+        "schedules": {
+          "readiness-list": {
+            "when": "工作日上午 9 點",
+            "what": "就緒清單"
+          }
+        }
+      },
+      "release-notes": {
+        "name": "發佈說明",
+        "line": "根據已合併的 PR 起草下一版的發佈說明",
+        "firstChat": "找出上一個發佈標籤，依新增、修復、變更三組起草說明。你可以在這裡直接編輯。",
+        "watches": "自上次發佈以來合併的 PR",
+        "does": "依新增、修復、變更三組，為使用者起草發佈說明",
+        "reports": "在這裡，當你提出要求時",
+        "example1": "1.5 草稿：4 項新增、9 項修復、2 項變更",
+        "example2": "最大變化：員工可以分享技能"
+      },
+      "ci-failures": {
+        "name": "CI 失敗",
+        "line": "說明失敗的檢查，並維護一份不穩定檢查的清單",
+        "firstChat": "讀取最近兩週的檢查執行紀錄並列出不穩定的檢查，接著說明你未關閉 PR 上每項失敗的檢查。只有在你同意後，它才會開始修復。",
+        "watches": "你所選儲存庫中的檢查執行",
+        "does": "區分偶發失敗與真實失敗，說明每次失敗原因，並維護一份不穩定檢查的清單",
+        "reports": "在這裡，每週一上午 9 點及檢查失敗時",
+        "needsSetup": "GitHub 暫時無法依分支篩選失敗，因此該員工會查看儲存庫中的每一次失敗並略過無關項目。每次都會消耗一個回合。",
+        "example1": "#4130 typecheck：匯出項目已重新命名，漏改了兩處呼叫。只需一次提交即可修復",
+        "example2": "本週最不穩定：terminal-resize 測試，30 次執行中失敗 4 次",
+        "schedules": {
+          "flaky-list": {
+            "when": "每週一上午 9 點",
+            "what": "不穩定的檢查"
+          }
+        },
+        "events": {
+          "check-failed": {
+            "trigger": "當檢查失敗時",
+            "action": "判斷為偶發或真實失敗"
+          }
+        }
+      },
+      "deploy-watch": {
+        "name": "部署監控",
+        "line": "發佈每次部署的變更內容，並標出失敗的部署",
+        "firstChat": "提供一個自動化位址供你的部署工具呼叫，再根據每次部署上線的 PR 彙整該次部署內容。",
+        "watches": "你的部署工具送來的呼叫",
+        "does": "根據每次部署上線的 PR 彙整該次部署內容，並標出失敗的部署",
+        "reports": "在這裡，每次部署後",
+        "needsSetup": "沒有部署工具連接器：你需要手動將自動化位址加入部署工具中。",
+        "example1": "14:02 正式環境部署：5 個 PR，包含中繼重試修復",
+        "example2": "預發佈部署在資料庫遷移階段失敗：欄位已存在",
+        "events": {
+          "deploy-called": {
+            "trigger": "當你的部署工具呼叫時",
+            "action": "彙整這次部署"
+          }
+        }
+      },
+      "support": {
+        "name": "支援分診",
+        "line": "維護一份無人回覆的問題清單",
+        "firstChat": "列出你所選 Slack 頻道中尚未被回覆的問題並附上連結，同時註明哪些已有對應議題。",
+        "watches": "你所選的 Slack 頻道",
+        "does": "列出尚未被回覆的問題並附上連結，並註明哪些已有對應的 Linear 議題",
+        "reports": "在這裡，工作日每 2 小時一次",
+        "example1": "自上午 11 點以來 #help 有 3 個新問題。最早一則：SSH 遠端連線不斷中斷，已等待 2 小時",
+        "example2": "「可以匯出員工嗎？」已有 SUP-212",
+        "schedules": {
+          "unanswered": {
+            "when": "工作日上午 9 點至下午 5 點，每 2 小時一次",
+            "what": "未回覆的問題"
+          }
+        }
+      },
+      "feedback": {
+        "name": "回饋摘要",
+        "line": "將回饋整理成每週主題清單",
+        "firstChat": "將你所選頻道中過去一個月的回饋依主題歸類，並附上數量與引述。",
+        "watches": "Slack 回饋頻道",
+        "does": "將回饋依主題歸類，附上引述與數量，並關聯既有的 Linear 議題",
+        "reports": "在這裡，每週一上午 9 點",
+        "example1": "最大主題：在 Windows 終端機中貼上，7 人回饋，已關聯 ORC-640",
+        "example2": "本週新增：3 人希望能匯出員工",
+        "schedules": {
+          "weekly-themes": {
+            "when": "每週一上午 9 點",
+            "what": "本週主題"
+          }
+        }
+      },
+      "bug-intake": {
+        "name": "Bug 回報收集",
+        "line": "將 Slack 中的 Bug 回報整理成附重現步驟的追蹤議題",
+        "firstChat": "讀取你所選的頻道，為每份新的 Bug 回報起草議題。只有在你核准後才會正式建立。",
+        "watches": "回報 Bug 的 Slack 頻道",
+        "does": "為每份 Bug 回報起草附重現步驟的 Linear 議題；核准後再提交",
+        "reports": "在這裡，當有人回報 Bug 時",
+        "example1": "已起草：「macOS 27 睡眠後終端機卡死」，步驟取自討論串",
+        "example2": "可能與 ORC-702 重複",
+        "events": {
+          "bug-posted": {
+            "trigger": "當有人在你的 Bug 頻道發送訊息時",
+            "action": "起草議題"
+          }
+        }
+      },
+      "issue-triage": {
+        "name": "GitHub 議題分診",
+        "line": "為新議題加上標籤、找出重複項，並補問缺少的細節",
+        "firstChat": "瀏覽你所選儲存庫中過去一週的新議題，並在此提議標籤與重複項。",
+        "watches": "你所選儲存庫中的新議題",
+        "does": "為每個新議題提議標籤與重複項，並列出缺少的細節",
+        "reports": "在這裡，當建立新議題時",
+        "example1": "#2210：bug、windows，與 #2188 重複",
+        "example2": "#2214 缺少版本號或步驟。要請對方補充嗎？",
+        "events": {
+          "issue-opened": {
+            "trigger": "當建立新議題時",
+            "action": "提議標籤與重複項"
+          }
+        }
+      },
+      "briefing": {
+        "name": "專案簡報",
+        "line": "每週為你所選的專案撰寫簡報",
+        "firstChat": "為你所選的專案整理有哪些進展、哪些受阻，以及哪些需要決策。",
+        "watches": "Linear 專案與 GitHub 儲存庫",
+        "does": "整理有哪些進展、哪些受阻，以及哪些需要決策",
+        "reports": "在這裡，每週五下午 3 點",
+        "example1": "行動端 v2：已關閉 6 個議題，2 個正在等待設計",
+        "example2": "需要決策：ORC-902，推播權限文案",
+        "schedules": {
+          "weekly-brief": {
+            "when": "每週五下午 3 點",
+            "what": "專案簡報"
+          }
+        }
+      },
+      "docs-upkeep": {
+        "name": "文件維護",
+        "line": "標出與已合併程式碼不再一致的文件",
+        "firstChat": "閱讀上週合併的 PR，列出內容已經過時或出錯的文件頁面。",
+        "watches": "你所選儲存庫中已合併的 PR 與文件",
+        "does": "列出與已合併內容不再一致的文件頁面，並指出目前已出錯的那一行",
+        "reports": "在這裡，每週三上午 10 點",
+        "example1": "docs/remote.md 仍寫著 SSH 需要重新啟動；#4108 已取消此要求",
+        "example2": "另有 1 個頁面提到舊的設定名稱",
+        "schedules": {
+          "weekly-docs": {
+            "when": "每週三上午 10 點",
+            "what": "需要更新的文件"
+          }
+        }
+      },
+      "spec-drafts": {
+        "name": "規格起草",
+        "line": "將討論整理成可分享的簡短規格說明",
+        "firstChat": "交給它一個 Slack 討論串或文件。它會起草一頁規格說明，並就尚未確定的問題向你確認。",
+        "watches": "你交給它的 Slack 討論串與文件",
+        "does": "起草一頁規格說明：問題、決策、範圍、待定問題",
+        "reports": "在這裡，當你提出要求時",
+        "example1": "草稿：「員工分享 v2」。3 項決策，2 個待定問題",
+        "example2": "已作為文件儲存至你的雲端硬碟"
+      },
+      "backlog-cleanup": {
+        "name": "待辦清理",
+        "line": "找出長期無活動、重複與無人負責的議題",
+        "firstChat": "為你所選的團隊列出 60 天未處理的議題、可能重複的議題，以及無人負責的議題。",
+        "watches": "你所選團隊的 Linear 議題",
+        "does": "列出長期無活動的議題、可能重複的議題，以及無人負責的議題",
+        "reports": "在這裡，每月 1 日",
+        "example1": "14 個議題自 8 月以來未曾處理",
+        "example2": "ORC-511 與 ORC-688 看起來是同一個 Bug",
+        "schedules": {
+          "monthly-list": {
+            "when": "每月 1 日上午 9 點",
+            "what": "清理清單"
+          }
+        }
+      },
+      "incident-notes": {
+        "name": "事故紀錄",
+        "line": "在事故頻道中維護時間線，並起草事後檢討報告",
+        "firstChat": "關注你所選的事故頻道及其討論串，維護附時間戳記的時間線，並在事故結束後起草對事不對人的事後報告。",
+        "watches": "你所選的事故頻道及其討論串",
+        "does": "維護附時間戳記的時間線，再起草對事不對人的事後報告",
+        "reports": "在這裡，事故期間與事故結束後",
+        "example1": "14:02 觸發告警；14:09 開始還原；14:21 錯誤率恢復正常",
+        "example2": "事後報告草稿已就緒",
+        "events": {
+          "incident-posted": {
+            "trigger": "當有人在事故頻道發送訊息時",
+            "action": "加入時間線"
+          }
+        }
+      },
+      "oncall-handoff": {
+        "name": "值班交接",
+        "line": "每週彙整告警、事故與尚未完成的跟進事項",
+        "firstChat": "讀取過去一週的告警頻道與事故議題，並撰寫值班交接說明。",
+        "watches": "你的告警頻道與事故議題",
+        "does": "彙整本週的告警與事故，並列出尚未完成的跟進事項",
+        "reports": "在這裡，每週五下午 4 點",
+        "needsSetup": "沒有告警呼叫工具連接器：它只能讀取發佈在 Slack 中的告警。",
+        "example1": "12 則告警、2 起事故。cell-3 的磁碟告警共觸發 5 次",
+        "example2": "還有 3 項跟進事項尚未完成",
+        "schedules": {
+          "weekly-handoff": {
+            "when": "每週五下午 4 點",
+            "what": "值班交接"
+          }
+        }
+      },
+      "followup": {
+        "name": "待你回覆",
+        "line": "提醒你還有哪些尚未回覆的訊息與承諾",
+        "firstChat": "在 Slack 討論串與議題留言中，找出向你提問卻尚未回覆的問題，以及你答應要處理的事項。",
+        "watches": "Slack 討論串與 Linear 留言",
+        "does": "找出向你提問卻尚未回覆的問題，以及你答應要處理的事項",
+        "reports": "在這裡，每天下午 4 點",
+        "example1": "2 天前你在 #design 對同事說「我明天看看」",
+        "example2": "ORC-881 中有一則昨天向你提出的問題",
+        "schedules": {
+          "daily-owed": {
+            "when": "每天下午 4 點",
+            "what": "尚未回覆的事項"
+          }
+        }
+      },
+      "standup": {
+        "name": "每日站會筆記",
+        "line": "整理你與代理程式昨天完成的工作，以及接下來要做什麼",
+        "firstChat": "根據你的工作區、已合併的 PR 與狀態更新的議題撰寫昨日筆記，方便你複製到團隊查看的頻道。",
+        "watches": "你的工作區、PR 與議題",
+        "does": "撰寫昨日筆記與今日計畫",
+        "reports": "在這裡，工作日上午 9 點",
+        "example1": "昨天：合併了 #4121（中繼重試）。代理程式完成 2 個工作區",
+        "example2": "今天：ORC-702、審閱 #4130",
+        "schedules": {
+          "daily-notes": {
+            "when": "工作日上午 9 點",
+            "what": "站會筆記"
+          }
+        }
+      },
+      "email-digest": {
+        "name": "郵件摘要",
+        "line": "每天兩次，列出需要你回覆的電子郵件",
+        "firstChat": "讀取今天的收件匣，依由新到舊列出需要你回覆的電子郵件。它絕不會代發郵件。",
+        "watches": "你的收件匣",
+        "does": "依由新到舊列出需要你回覆的電子郵件。絕不發送郵件",
+        "reports": "在這裡，工作日上午 9 點與下午 2 點",
+        "example1": "2 封需要回覆：安全審閱日期，以及一則發票問題",
+        "example2": "已略過 14 封電子報",
+        "schedules": {
+          "morning": {
+            "when": "工作日上午 9 點",
+            "what": "需要你處理的郵件"
+          },
+          "afternoon": {
+            "when": "工作日下午 2 點",
+            "what": "需要你處理的郵件"
+          }
+        }
+      },
+      "meeting-prep": {
+        "name": "會議準備",
+        "line": "每次會議前，列出與會議相關的議題、PR 與文件",
+        "firstChat": "查看今天的行事曆，為每場會議撰寫一份簡短的會前準備筆記。",
+        "watches": "你的行事曆",
+        "does": "每次會議前，列出與會議相關的議題、PR 與文件",
+        "reports": "在這裡，每次會議前",
+        "example1": "11 點的行動端同步會：ORC-902 需要決策；#4130 正等你處理",
+        "example2": "文件：「推播權限文案」",
+        "events": {
+          "meeting-soon": {
+            "trigger": "會議開始前 15 分鐘",
+            "action": "會前準備筆記"
+          }
+        }
+      }
+    },
+    "templateSkills": {
+      "prReviewChecklist": "PR 審閱清單",
+      "bugReproduction": "Bug 重現",
+      "ciFailureTriage": "CI 失敗分診",
+      "releaseReadiness": "發佈就緒檢查",
+      "releaseNotesStyle": "發佈說明風格",
+      "dependencyUpgrade": "相依套件升級",
+      "securityChecklist": "安全檢查清單",
+      "issueTriage": "議題分診",
+      "feedbackThemes": "回饋主題歸納",
+      "statusBrief": "狀態簡報",
+      "specFormat": "規格說明格式",
+      "incidentTimeline": "事故時間線",
+      "workspaceHygiene": "工作區整理規範",
+      "lines": {
+        "pr-review-checklist": "閱讀程式碼差異，找出行為變更、缺失的測試與有風險的修改；每項發現皆須註明出處",
+        "bug-reproduction": "在尋找原因之前，先寫下能重現 Bug 的確切步驟",
+        "ci-failure-triage": "區分偶發的檢查失敗、真實失敗與基礎設施故障，並找出引入問題的提交",
+        "release-readiness": "明確哪些事項會阻礙發佈以及列出方式：檢查、審閱、未解決的阻礙項",
+        "release-notes-style": "面向使用者的說明：新增、修復、變更；不寫內部重構與代號",
+        "dependency-upgrade": "每次升級一組，閱讀更新日誌、執行測試，每組建立一個 PR",
+        "security-checklist": "在變更中需檢查的金鑰外洩、注入漏洞、權限驗證與不安全預設值",
+        "issue-triage": "加上標籤、找出重複項，並在單則留言中補問缺少的重現細節",
+        "feedback-themes": "將回饋依主題歸類，附上數量與簡短引述；關聯既有議題",
+        "status-brief": "進展、受阻、待決策：十行以內的簡報",
+        "spec-format": "一頁規格說明：問題、決策、範圍、待定問題",
+        "incident-timeline": "維護附時間戳記的時間線，再起草對事不對人的事後報告",
+        "workspace-hygiene": "界定工作區何時視為已完成或已棄置，以及移除前必須檢查的項目"
       }
     }
   },
@@ -3080,7 +3505,19 @@
       "sendPrompt": "傳送給 AI 開發助手",
       "chatPlaceholder": "輸入程式碼需求，@ 引用檔案或同事，/ 使用命令",
       "directNeedsProvider": "尚未設定 Model Fabric 模型來源。新增 API 金鑰或本機 Ollama 模型後即可使用 Pelago Direct，也可在下方切換其他程式設計智能體。",
-      "configureModelFabric": "前往設定模型來源"
+      "configureModelFabric": "前往設定模型來源",
+      "newFileEmpty": "請輸入檔案名稱（例如 src/utils.ts 或 main.py）。",
+      "newFileInvalidPath": "路徑必須位於目前工作區內，不能以斜線開頭或包含 \"..\"。",
+      "newFileDirectoryPath": "請輸入檔案名稱，不要以目錄斜線結尾。",
+      "newFilePathTooLong": "檔案路徑過長。",
+      "newFileNoWorkspace": "建立檔案前請先選擇一個工作區。",
+      "newFileInvalidChars": "檔案名稱包含不支援的字元。",
+      "newFileCreateFailed": "建立檔案失敗。",
+      "newFilePathAria": "相對於工作區的新檔案路徑",
+      "newFilePathPlaceholder": "src/utils.ts、script.py、config.json…",
+      "createFileAction": "建立",
+      "newMarkdownNote": "Markdown 筆記",
+      "activeDirectNeedsProvider": "尚未設定 Model Fabric 模型供應商。請新增 API 金鑰或本機 Ollama 模型以繼續此 Pelago Direct 工作階段，或改用其他代理程式開啟新對話。"
     },
     "settings": {
       "shellLayoutTitle": "工作台殼層版面",
@@ -3244,6 +3681,11 @@
         "finopsShortTitle": "7 天模型成本",
         "callsShort": "· {{calls}} 次呼叫",
         "manageLedger": "檢視帳本 →"
+      },
+      "delegation": {
+        "botUnavailable": "無法在目前主機找到員工 {{name}}。",
+        "openSession": "開啟會話",
+        "openChat": "開啟對話"
       }
     },
     "shared": {
@@ -3550,7 +3992,21 @@
       "includeShellRulesAndPipelines": "包含 {{count}} 條 Shell 指令規則 / 含 Shell 門控的 SOP 產線（出於安全預設略過）",
       "diffTopics": "專題知識：+{{add}} / ~{{update}}",
       "diffEmployees": "AI 員工：+{{add}} / ~{{update}}",
-      "botsChiefOrSoulWarn": "有 {{count}} 名匯入員工包含幕僚長角色或自訂 SOUL 指令，請確認快照來源可信。"
+      "botsChiefOrSoulWarn": "有 {{count}} 名匯入員工包含幕僚長角色或自訂 SOUL 指令，請確認快照來源可信。",
+      "count": {
+        "departments": "{{count}} 個部門",
+        "bots": "{{count}} 名員工",
+        "topics": "{{count}} 個專題",
+        "pipelines": "{{count}} 條流水線",
+        "rules": "{{count}} 條規則",
+        "facts": "{{count}} 條共享記憶",
+        "providers": "{{count}} 個提供商",
+        "routeGroups": "{{count}} 個路由組"
+      },
+      "importedSummaryToast": "已匯入公司快照（{{details}}）。",
+      "importedSummaryWithLegacyToast": "已匯入公司快照（{{details}}；舊版主機已略過 {{skipped}} 項 Model Fabric 設定）。",
+      "autonomousPolicyWarn": "警告：此快照會將治理策略從 {{from}} 放寬為 {{to}}（員工可在無需主人審批的情況下執行更多組織與配置變更）。",
+      "includeAutonomousPolicy": "允許將治理策略從 {{from}} 切換為 {{to}}（預設出於安全跳過）"
     },
     "direct": {
       "agentName": "Pelago Direct",
@@ -4275,7 +4731,16 @@
       "resumeFromFailedStep": "從失敗節點續跑",
       "retryFailedStep": "重跑失敗節點",
       "exportMarkdown": "匯出 .md",
-      "exportJson": "匯出 .json"
+      "exportJson": "匯出 .json",
+      "sinkMemoryScopeAria": "記憶範圍",
+      "sinkDepartmentAria": "目標部門",
+      "sinkPickDepartment": "選擇部門…",
+      "sinkBotAria": "目標員工",
+      "sinkPickBot": "選擇員工…",
+      "sinkNoDepartmentsAvailable": "尚未建立任何部門。請先在組織架構中建立部門，或選擇其他記憶範圍。",
+      "sinkDepartmentRequired": "儲存此記憶輸出前，請選擇一個目標部門。",
+      "sinkNoBotsAvailable": "此主機上暫無可用員工。請先招募員工，或選擇其他記憶範圍。",
+      "sinkBotRequired": "儲存此記憶輸出前，請選擇一個目標員工。"
     },
     "a2a": {
       "loadFailed": "載入跨團隊 A2A 設定失敗。",
@@ -4348,7 +4813,20 @@
       "directReady": "已就緒",
       "directZeroCliNote": "無需外部 CLI — 填入 API Key 或連線 Ollama 即可開箱使用",
       "addAnotherProvider": "新增更多供應商",
-      "connectApiKeyOrOllama": "接入 API Key / Ollama"
+      "connectApiKeyOrOllama": "接入 API Key / Ollama",
+      "blueprint": {
+        "deployStarterRoles": "同時建立初始 AI 員工與部門負責人",
+        "starterRolesHint": "預置 {{count}} 個初始崗位並指派部門負責人（不消耗自動問候 Token）。"
+      },
+      "step3": {
+        "briefingAndOrgNote": "從簡報頁向總助下達任務，並可隨時在組織頁檢視部門架構、審批與 FinOps 成本。"
+      },
+      "launch": {
+        "blueprintWithBotsToast": "已部署「{{name}}」（{{units}} 個部門，{{bots}} 名員工）。",
+        "blueprintBotsOnlyToast": "已為「{{name}}」建立 {{bots}} 名初始員工。",
+        "chiefSkippedNoModel": "尚未設定可用模型提供商，已略過自動建立總助。請在「模型與金鑰」中新增後隨時招募。",
+        "fabricNotReadyNotice": "尚未設定可用的 Model Fabric 提供商——請在「模型與金鑰」中新增 API 金鑰或本機模型後再與直連員工對話。"
+      }
     },
     "meta": {
       "localeCode": "zh-Hant"
@@ -4368,7 +4846,12 @@
       "charterOverwriteAsk": "覆蓋目前內容？",
       "charterOverwriteConfirm": "確認覆蓋",
       "charterEmptyHint": "留空將自動填充簡要部門規則（模型可用時 AI 客製，不可用時填入預設通用規則；絕不覆蓋手寫內容）。",
-      "autoCharterToggle": "留空時自動產生部門章程（模型可用時背景 AI 細化）"
+      "autoCharterToggle": "留空時自動產生部門章程（模型可用時背景 AI 細化）",
+      "emptyAddEmployee": "建立員工",
+      "linkedChannelLabel": "關聯群聊頻道",
+      "unlinkChannelBtn": "解除關聯",
+      "noLinkedChannel": "未關聯（無）",
+      "unlinkChannelHint": "儲存時將解除頻道關聯（已關閉自動同步，避免自動重建新頻道）。"
     },
     "vault": {
       "title": "帳號與憑證檔案庫",

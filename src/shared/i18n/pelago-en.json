@@ -252,6 +252,13 @@
     },
     "about": {
       "attribution": "MIT Open Source · UCAS-ZTC/Pelago"
+    },
+    "vault": {
+      "keychainUnavailable": "OS keychain / DPAPI encryption is unavailable on this device. Unlock your system keychain in a logged-in desktop session and restart Pelago to use the Credential Archive.",
+      "mockKeychainUnavailable": "OS encryption is running in mock keychain mode (--use-mock-keychain), so Pelago refuses to unlock the Credential Archive. Restart Pelago normally with your system keychain enabled.",
+      "keyringObfuscated": "Your desktop keyring is not active (secrets would only be obfuscated with a built-in key). Unlock gnome-keyring or kwallet (or launch with --password-store=gnome-libsecret / kwallet6) and restart Pelago.",
+      "hostKeyOnly": "Only a host-local key is available instead of an OS keychain. Pelago keeps the Credential Archive locked unless real OS keychain / DPAPI encryption is active.",
+      "localOwnerOnlyError": "Only the local desktop owner can access or modify the Pelago Credential Archive."
     }
   },
   "auto": {
@@ -1580,7 +1587,19 @@
       "sendPrompt": "Send to AI Agent",
       "chatPlaceholder": "Ask about this repo, @ to mention files or teammates, / for commands",
       "directNeedsProvider": "No Model Fabric provider is configured yet. Add an API key or local Ollama model, or switch to another coding agent below.",
-      "configureModelFabric": "Configure Model Fabric"
+      "configureModelFabric": "Configure Model Fabric",
+      "newFileEmpty": "Enter a file name (e.g. src/utils.ts or main.py).",
+      "newFileInvalidPath": "Path must stay inside the active workspace without leading slashes or \"..\".",
+      "newFileDirectoryPath": "Enter a file name, not a trailing folder slash.",
+      "newFilePathTooLong": "File path is too long.",
+      "newFileNoWorkspace": "Select a workspace before creating a file.",
+      "newFileInvalidChars": "File name contains unsupported characters.",
+      "newFileCreateFailed": "Failed to create file.",
+      "newFilePathAria": "New file path relative to workspace",
+      "newFilePathPlaceholder": "src/utils.ts, script.py, config.json…",
+      "createFileAction": "Create",
+      "newMarkdownNote": "Markdown Note",
+      "activeDirectNeedsProvider": "No Model Fabric provider is configured. Add an API key or local Ollama model to continue this Pelago Direct session, or start a new chat with another agent."
     },
     "settings": {
       "shellLayoutTitle": "Workspace shell layout",
@@ -1744,6 +1763,11 @@
         "finopsShortTitle": "7-day Model FinOps",
         "callsShort": "· {{calls}} calls",
         "manageLedger": "Open ledger →"
+      },
+      "delegation": {
+        "botUnavailable": "Could not locate {{name}} on this host.",
+        "openSession": "Open Session",
+        "openChat": "Open Chat"
       }
     },
     "shared": {
@@ -2054,7 +2078,21 @@
       "includeShellRulesAndPipelines": "Include {{count}} shell command rule(s) / shell-gate SOP pipeline(s) (skipped by default for safety)",
       "diffTopics": "Topics: +{{add}} / ~{{update}}",
       "diffEmployees": "Employees: +{{add}} / ~{{update}}",
-      "botsChiefOrSoulWarn": "{{count}} imported employee(s) assign a Chief role or custom SOUL instructions — verify this snapshot is from a trusted source."
+      "botsChiefOrSoulWarn": "{{count}} imported employee(s) assign a Chief role or custom SOUL instructions — verify this snapshot is from a trusted source.",
+      "count": {
+        "departments": "{{count}} departments",
+        "bots": "{{count}} employees",
+        "topics": "{{count}} topics",
+        "pipelines": "{{count}} pipelines",
+        "rules": "{{count}} rules",
+        "facts": "{{count}} shared facts",
+        "providers": "{{count}} providers",
+        "routeGroups": "{{count}} route groups"
+      },
+      "importedSummaryToast": "Imported snapshot ({{details}}).",
+      "importedSummaryWithLegacyToast": "Imported snapshot ({{details}}; {{skipped}} Model Fabric items skipped on older host).",
+      "autonomousPolicyWarn": "Warning: this snapshot weakens governance policy from {{from}} to {{to}} (employees can execute broader org & config changes without owner approval).",
+      "includeAutonomousPolicy": "Allow switching governance policy from {{from}} to {{to}} (skipped by default for safety)"
     },
     "direct": {
       "agentName": "Pelago Direct",
@@ -2779,7 +2817,16 @@
       "resumeFromFailedStep": "Resume from failed step",
       "retryFailedStep": "Retry failed step",
       "exportMarkdown": "Export .md",
-      "exportJson": "Export .json"
+      "exportJson": "Export .json",
+      "sinkMemoryScopeAria": "Memory scope",
+      "sinkDepartmentAria": "Target department",
+      "sinkPickDepartment": "Select department...",
+      "sinkBotAria": "Target bot",
+      "sinkPickBot": "Select bot...",
+      "sinkNoDepartmentsAvailable": "No departments exist yet. Create a department in Org first or choose another memory scope.",
+      "sinkDepartmentRequired": "Select a target department before saving this memory sink.",
+      "sinkNoBotsAvailable": "No bots are available on this host yet. Hire a bot first or choose another memory scope.",
+      "sinkBotRequired": "Select a target bot before saving this memory sink."
     },
     "a2a": {
       "loadFailed": "Failed to load Cross-Team A2A settings.",
@@ -2852,7 +2899,20 @@
       "directReady": "Ready",
       "directZeroCliNote": "Zero external CLI required — connect an API key or Ollama",
       "addAnotherProvider": "Add Another Provider",
-      "connectApiKeyOrOllama": "Connect API Key / Ollama"
+      "connectApiKeyOrOllama": "Connect API Key / Ollama",
+      "blueprint": {
+        "deployStarterRoles": "Also create starter AI employees & department leads",
+        "starterRolesHint": "Creates {{count}} pre-configured roles and assigns department heads with zero greeting token usage."
+      },
+      "step3": {
+        "briefingAndOrgNote": "Start from Briefing to give orders to your Chief of Staff, and open Organization anytime to inspect departments, approvals, and FinOps."
+      },
+      "launch": {
+        "blueprintWithBotsToast": "Deployed “{{name}}” ({{units}} units, {{bots}} employees).",
+        "blueprintBotsOnlyToast": "Created {{bots}} starter employees for “{{name}}”.",
+        "chiefSkippedNoModel": "Skipped automatic Chief of Staff creation because no model provider is configured yet. Add a provider in Models & Keys, then hire your Chief anytime.",
+        "fabricNotReadyNotice": "No Model Fabric provider is ready yet — add an API key or local model in Models & Keys before chatting with Pelago Direct employees."
+      }
     },
     "meta": {
       "localeCode": "en"
@@ -2872,7 +2932,12 @@
       "charterOverwriteAsk": "Replace existing text?",
       "charterOverwriteConfirm": "Replace",
       "charterEmptyHint": "Leave blank to auto-fill tailored department rules (AI-drafted when a model is ready, or smart defaults offline).",
-      "autoCharterToggle": "Auto-fill charter when left blank (AI-refined if model is ready)"
+      "autoCharterToggle": "Auto-fill charter when left blank (AI-refined if model is ready)",
+      "emptyAddEmployee": "Create employee",
+      "linkedChannelLabel": "Linked Channel",
+      "unlinkChannelBtn": "Unlink",
+      "noLinkedChannel": "Unlinked (None)",
+      "unlinkChannelHint": "Channel will be unlinked on Save (auto-sync switched off so a new channel is not recreated)."
     },
     "vault": {
       "title": "Account & Credential Archive",

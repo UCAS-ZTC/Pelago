@@ -2,25 +2,24 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { botErrorMessage } from '@/components/bots/bot-presentation'
-import {
-  assignPelagoBotOrg,
-  savePelagoGovernanceSettings
-} from '@/components/pelago-org/pelago-org-client'
-import { publishPelagoOrgTerminology } from '@/components/pelago-org/pelago-org-display'
+import { assignPelagoBotOrg } from '@/components/pelago-org/pelago-org-client'
 import type { Translate } from '@/i18n/use-translate'
 import { runWithFinally } from '@/lib/run-with-finally'
 import type { Bot, BotAgent } from '../../../../shared/bot-types'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import type { OnboardingOutcome } from '../../../../shared/onboarding/onboarding-state-types'
-import { applyPelagoCompanyBlueprint } from './pelago-company-blueprint-runner'
 import type { PelagoCompanyBlueprint } from './pelago-company-blueprints'
 import { setPelagoPrimaryFocus, type PelagoPrimaryFocus } from './pelago-onboarding-preferences'
 import {
   closeUpstreamOnboarding,
   ensurePelagoChiefCreated,
-  isPendingApprovalResponse,
+  executeWelcomeLaunchOps,
   type PendingCreatedChief
 } from './pelago-welcome-setup-ops'
+import {
+  checkWelcomeModelFabricReady,
+  isDirectModelFabricNotReady
+} from './pelago-welcome-starter-options'
 import type { PelagoBuiltinTerminologyPreset } from './PelagoWelcomeBlueprintStep'
 import { navigateAfterPelagoWizard } from './PelagoWelcomeChrome'
 import type { ZtcCardsRuntimeTarget } from './ztc-cards-client'
@@ -37,6 +36,7 @@ type WelcomeActionsParams = {
   defaultBotAgent: BotAgent | undefined
   primaryFocus: PelagoPrimaryFocus
   selectedBlueprint: PelagoCompanyBlueprint | null
+  createStarterRoles?: boolean
   terminologyPreset: PelagoBuiltinTerminologyPreset
   terminologyDirty: boolean
   onboardingVersion: string
@@ -127,6 +127,11 @@ export function usePelagoWelcomeActions(params: WelcomeActionsParams) {
     runExclusive(async () => {
       const startedHost = resolvedHostId
       try {
+        const fabricReady =
+          defaultBotAgent === undefined || defaultBotAgent === 'pelago-direct'
+            ? await checkWelcomeModelFabricReady(resolvedTarget)
+            : null
+        const fabricNotReady = isDirectModelFabricNotReady(defaultBotAgent, fabricReady)
         const created = await ensurePelagoChiefCreated({
           t,
           hostId: startedHost,
@@ -136,7 +141,8 @@ export function usePelagoWelcomeActions(params: WelcomeActionsParams) {
           defaultBotAgent,
           pendingRef: pendingCreatedBotRef,
           allowFallbackName: false,
-          retainUntilLaunchDone: false
+          retainUntilLaunchDone: false,
+          skipFirstRun: fabricNotReady
         })
         if (mountedRef.current && hostIdRef.current === startedHost) {
           toast.success(
@@ -144,6 +150,14 @@ export function usePelagoWelcomeActions(params: WelcomeActionsParams) {
               name: created.name
             })
           )
+          if (fabricNotReady) {
+            toast.warning(
+              t(
+                'pelago.onboarding.launch.fabricNotReadyNotice',
+                'Chief of Staff created — configure a Model Fabric provider in Settings → Model Hub before starting the first chat.'
+              )
+            )
+          }
         }
       } catch (err) {
         if (mountedRef.current && hostIdRef.current === startedHost) {
@@ -184,78 +198,25 @@ export function usePelagoWelcomeActions(params: WelcomeActionsParams) {
       const startedTarget = resolvedTarget
       const isSameHost = () => hostIdRef.current === startedHost
       try {
-        if (params.terminologyDirty) {
-          const trimmedCompany = params.existingCompanyName.trim()
-          const payload = {
-            preset: params.terminologyPreset,
-            ...(trimmedCompany ? { companyName: trimmedCompany } : {})
-          }
-          const saveRes = await savePelagoGovernanceSettings(
-            { orgTerminology: payload },
-            startedTarget
-          )
-          if (!isSameHost()) {
-            notifyHostChanged()
-            return
-          }
-          if (isPendingApprovalResponse(saveRes)) {
-            toast.info(
-              t(
-                'ztc.onboarding.launch.termsPendingApproval',
-                'Terminology change queued for approval under current governance policy.'
-              )
-            )
-          } else {
-            publishPelagoOrgTerminology(startedHost, payload)
-          }
-          params.onClearTerminologyDirty()
-        }
-        if (params.selectedBlueprint && !chiefBot) {
-          const created = await ensurePelagoChiefCreated({
-            t,
-            hostId: startedHost,
-            target: startedTarget,
-            chiefName: params.chiefName,
-            defaultChiefName: params.defaultChiefName,
-            defaultBotAgent,
-            pendingRef: pendingCreatedBotRef,
-            allowFallbackName: true,
-            retainUntilLaunchDone: true
-          })
-          if (!isSameHost()) {
-            notifyHostChanged()
-            return
-          }
-          if (created.freshlyCreated) {
-            toast.success(
-              t('ztc.onboarding.step2.createdToast', 'Created Chief of Staff “{{name}}”.', {
-                name: created.name
-              })
-            )
-          }
-        }
-        if (params.selectedBlueprint) {
-          const { createdCount } = await applyPelagoCompanyBlueprint(
-            params.selectedBlueprint,
-            startedTarget,
-            t,
-            isSameHost
-          )
-          if (!isSameHost()) {
-            notifyHostChanged()
-            return
-          }
-          if (createdCount > 0) {
-            toast.success(
-              t('ztc.onboarding.launch.blueprintToast', 'Deployed “{{name}}” ({{count}} units).', {
-                name: t(params.selectedBlueprint.titleKey, params.selectedBlueprint.titleFallback),
-                count: createdCount
-              })
-            )
-          }
-          params.onClearBlueprint()
-        }
-        if (!isSameHost()) {
+        const outcome = await executeWelcomeLaunchOps({
+          t,
+          hostId: startedHost,
+          target: startedTarget,
+          isSameHost,
+          chiefBot,
+          chiefName: params.chiefName,
+          defaultChiefName: params.defaultChiefName,
+          existingCompanyName: params.existingCompanyName,
+          defaultBotAgent,
+          selectedBlueprint: params.selectedBlueprint,
+          createStarterRoles: params.createStarterRoles,
+          terminologyPreset: params.terminologyPreset,
+          terminologyDirty: params.terminologyDirty,
+          pendingRef: pendingCreatedBotRef,
+          onClearBlueprint: params.onClearBlueprint,
+          onClearTerminologyDirty: params.onClearTerminologyDirty
+        })
+        if (outcome === 'host-changed' || !isSameHost()) {
           notifyHostChanged()
           return
         }

@@ -42,7 +42,11 @@ export function PelagoCompanySnapshotDialog({
         size="list"
         scrollable
         busy={ctrl.busy}
-        surface={ctrl.includeShellRules || ctrl.includePrivateNetwork ? 'security' : undefined}
+        surface={
+          ctrl.includeShellRules || ctrl.includePrivateNetwork || ctrl.includeAutonomousPolicy
+            ? 'security'
+            : undefined
+        }
       >
         <DialogHeader>
           <DialogTitle>
@@ -124,6 +128,7 @@ export function PelagoCompanySnapshotDialog({
               importMode={ctrl.importMode}
               includeShellRules={ctrl.includeShellRules}
               includePrivateNetwork={ctrl.includePrivateNetwork}
+              includeAutonomousPolicy={ctrl.includeAutonomousPolicy}
               busy={ctrl.busy}
               onModeChange={(mode) => {
                 if (mode !== ctrl.importMode && !ctrl.busy && ctrl.pendingImport) {
@@ -132,7 +137,8 @@ export function PelagoCompanySnapshotDialog({
                     ctrl.pendingImport.fileName,
                     ctrl.pendingImport.secretFindings,
                     mode,
-                    ctrl.includeShellRules
+                    ctrl.includeShellRules,
+                    false
                   )
                 }
               }}
@@ -143,11 +149,24 @@ export function PelagoCompanySnapshotDialog({
                     ctrl.pendingImport.fileName,
                     ctrl.pendingImport.secretFindings,
                     ctrl.importMode,
-                    next
+                    next,
+                    ctrl.includeAutonomousPolicy
                   )
                 }
               }}
               onIncludePrivateNetworkChange={ctrl.setIncludePrivateNetwork}
+              onIncludeAutonomousPolicyChange={(next) => {
+                if (next !== ctrl.includeAutonomousPolicy && !ctrl.busy && ctrl.pendingImport) {
+                  void ctrl.refreshImportDiff(
+                    ctrl.pendingImport.snapshot,
+                    ctrl.pendingImport.fileName,
+                    ctrl.pendingImport.secretFindings,
+                    ctrl.importMode,
+                    ctrl.includeShellRules,
+                    next
+                  )
+                }
+              }}
             />
           ) : null}
         </div>

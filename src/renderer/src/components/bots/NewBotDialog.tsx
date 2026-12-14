@@ -389,8 +389,18 @@ export function NewBotDialog({
             onTemplate={
               showTemplateLink
                 ? () => {
+                    const dept = targetDepartment as
+                      | (typeof targetDepartment & { name?: string })
+                      | undefined
+                    const deptOpts = dept
+                      ? {
+                          departmentId: dept.deptId,
+                          departmentName: dept.name?.trim() || dept.deptId,
+                          hostId: dept.hostId
+                        }
+                      : undefined
                     close()
-                    openBotTemplates()
+                    openBotTemplates(undefined, deptOpts)
                   }
                 : undefined
             }

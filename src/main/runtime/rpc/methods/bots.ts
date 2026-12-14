@@ -15,8 +15,8 @@ import {
   BotSlackIconUpload,
   BotSlackIconWanted
 } from '../../../../shared/rpc-contract/bot-avatar-params'
-import { googleSetupRuns } from '../../../google/google-setup-runs'
 import { readSharedBotActivity } from '../../../bots/bot-activity-host'
+import { deleteBotWithSecurityCleanup } from '../../../bots/bot-delete-cleanup'
 import type { Bot } from '../../../../shared/bot-types'
 import { runtimeBotChats, startBotSession, botOnAgent } from '../../../bots/bot-chat-session'
 import { syncBotAfterOwnerModelUpdate } from '../../../bots/pelago-bot-provider-switch'
@@ -24,8 +24,6 @@ import { readPairedBotRosters, withPairedBotRosters } from '../../../bots/paired
 import { connectedClientRosters } from '../../orchestration/federation/client-asks/client-ask-listeners'
 import { botOfSession } from '../../../bots/bot-session-tabs'
 import { openEmptyBotChat, runtimeBotChatTreeHost } from '../../../bots/bot-chat-tree-host'
-import { forgetDeletedBotTools } from './bots-tools'
-import { composioBotsOf } from './bots-composio'
 import { assertBotUpdateOwnerGates, ownerOnly } from './bots-caller-gates'
 import { BOT_CREATE_METHOD } from './bots-create'
 import { BOT_AGENT_CHOICES_METHOD } from './bots-agent-choices'
@@ -34,10 +32,8 @@ import { BOT_CHAT_TREE_METHODS } from './bots-chat-tree'
 import { BOT_MEMORY_METHODS } from './bots-memory'
 import { BOT_KICKOFF_METHODS } from './bots-kickoff'
 import { namedOrCallerBot } from './bots-caller-bot'
-import { releaseDeletedBotLinks } from './bots-home-release'
 import { dropUnreadBotRequests } from './orchestration/messaging/bot-request-outcome'
 import { releaseHeldBotMail } from '../../../bots/bot-paused-mail'
-import { getHostPelagoCredentialVaultStore } from '../../../bots/pelago-vault/pelago-credential-vault-store'
 import { defineMethod, InvalidArgumentError, type RpcContext } from '../core'
 import { botSkillProjectViews, relinkBotSkills } from '../../../bots/bot-skill-projects'
 import { botHomeFolder } from '../../../bots/bot-home'
@@ -46,7 +42,6 @@ import { listedBotsFacts } from './bots-list-facts'
 import { normalizeBotSidebarView } from '../../../../shared/bots/bot-sidebar-view'
 import { OWNER_ACTS_FOR } from '../../../../shared/bots/bot-acts-for'
 import { orcaSignInServer } from '../../../bots/orca-sign-in-server'
-import { refuseUnsavedFolderDrafts } from '../../repositories/folder-workspace-deletion'
 
 async function updateBot(params: BotUpdateParams, context: RpcContext) {
   const u = params.updates
@@ -272,28 +267,7 @@ export const BOT_METHODS = [
     name: 'bots.delete',
     permission: 'workspace',
     params: BotDelete,
-    handler: async (params, { runtime }) => {
-      const bot = runtime.bots.list().find((entry) => entry.id === params.botId)
-      if (bot) {
-        // Before anything goes: its home's purge would drop unsaved editor text, as on the desktop.
-        refuseUnsavedFolderDrafts(runtime.requireStore(), bot.folderWorkspaceId)
-        // Listed first so a crash mid-delete still cleans up; nothing goes while the bot is here.
-        await composioBotsOf(runtime).willDelete(bot.id)
-        await forgetDeletedBotTools(runtime, bot)
-      }
-      const deleted = await runtime.bots.delete(params)
-      if (bot) {
-        await runtime.pelagoOrg.onBotDeleted(bot.id, bot.name).catch(() => {})
-        await getHostPelagoCredentialVaultStore()
-          .pruneDeletedBotAcl(bot.id)
-          .catch(() => {})
-        releaseDeletedBotLinks(runtime, bot)
-        await composioBotsOf(runtime).forget(bot.id)
-      }
-      await dropUnreadBotRequests(runtime, params.botId, 'deleted')
-      googleSetupRuns().forget(params.botId)
-      return deleted
-    }
+    handler: async (params, { runtime }) => deleteBotWithSecurityCleanup(runtime, params)
   }),
   ...BOT_KICKOFF_METHODS,
   defineMethod({

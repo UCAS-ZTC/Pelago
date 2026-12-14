@@ -22,6 +22,10 @@ import { keybindingMatchesAction } from '../../../../../../shared/keybindings/ma
 import { translate } from '@/i18n/i18n'
 import { isEditableTarget } from '@/lib/text-input/focus/editable-target'
 import { addAppKeyListener, removeAppKeyListener } from '@/lib/keyboard/app-keyboard-router'
+import {
+  usePelagoIdeExplorerVisible,
+  usePelagoIdeLayout
+} from '@/pelago-shell/pelago-ide-layout-store'
 import { tryHandleFileExplorerDotfilesShortcut } from './file-explorer-dotfiles-shortcut'
 
 export function shouldIgnoreFileExplorerKeyTarget(target: EventTarget | null): boolean {
@@ -55,6 +59,12 @@ export function useFileExplorerKeys(opts: {
   const rightSidebarTab = useAppStore((s) => s.rightSidebarTab)
   const rightSidebarExplorerView = useAppStore((s) => s.rightSidebarExplorerView)
   const keybindings = useAppStore((s) => s.keybindings)
+  const ideLayout = usePelagoIdeLayout()
+  const ideExplorerVisible = usePelagoIdeExplorerVisible()
+  const explorerFilesSurfaceOpen =
+    rightSidebarExplorerView === 'files' &&
+    ((rightSidebarOpen && rightSidebarTab === 'explorer') ||
+      (ideExplorerVisible && ideLayout.leftTab === 'explorer'))
 
   const rowProjectionRef = useRef(opts.rowProjection)
   rowProjectionRef.current = opts.rowProjection
@@ -139,11 +149,7 @@ export function useFileExplorerKeys(opts: {
     }
 
     const onKeyDown = (e: KeyboardEvent): void => {
-      if (
-        !rightSidebarOpen ||
-        rightSidebarTab !== 'explorer' ||
-        rightSidebarExplorerView !== 'files'
-      ) {
+      if (!explorerFilesSurfaceOpen) {
         return
       }
       if (inlineInputRef.current) {
@@ -231,7 +237,13 @@ export function useFileExplorerKeys(opts: {
           selectedNodeRef.current
         // Rows listed through an outside folder link are browse-only; main refuses their writes.
         if (node && !node.outsideProject) {
-          if (e.key === 'Enter' && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey) {
+          if (
+            (e.key === 'Enter' || e.key === 'F2') &&
+            !e.metaKey &&
+            !e.ctrlKey &&
+            !e.altKey &&
+            !e.shiftKey
+          ) {
             e.preventDefault()
             startRenameRef.current(node)
             return
@@ -298,5 +310,5 @@ export function useFileExplorerKeys(opts: {
 
     addAppKeyListener('keydown', onKeyDown)
     return () => removeAppKeyListener('keydown', onKeyDown)
-  }, [keybindings, rightSidebarExplorerView, rightSidebarOpen, rightSidebarTab, opts.containerRef])
+  }, [explorerFilesSurfaceOpen, keybindings, opts.containerRef])
 }

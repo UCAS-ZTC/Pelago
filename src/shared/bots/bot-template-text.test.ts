@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { mergeLocaleCatalogWithOverlay } from '../i18n/pelago-locale-overlay-apply'
 import { BOT_TEMPLATES } from './bot-templates'
 import { BOT_TEMPLATE_SKILL_LINES } from './bot-template-view'
 import { botTemplateBotName, botTemplatePartWords, botTemplateTextKeys } from './bot-template-text'
@@ -102,5 +103,90 @@ describe('a template in Chinese', () => {
         what: zh.bots.templates.standup.schedules[schedule.id].what
       }))
     )
+  })
+})
+
+describe('zh-Hant bot template & skill parity with zh (base + Pelago overlays)', () => {
+  const readJson = (relPath: string): Record<string, unknown> =>
+    JSON.parse(readFileSync(join(process.cwd(), relPath), 'utf8')) as Record<string, unknown>
+
+  const collectLeaves = (node: unknown, prefix = ''): Record<string, string> => {
+    const out: Record<string, string> = {}
+    const walk = (cur: unknown, path: string): void => {
+      if (typeof cur === 'string') {
+        out[path] = cur
+      } else if (cur && typeof cur === 'object' && !Array.isArray(cur)) {
+        for (const [key, child] of Object.entries(cur)) {
+          walk(child, path ? `${path}.${key}` : key)
+        }
+      }
+    }
+    walk(node, prefix)
+    return out
+  }
+
+  const mergedEn = mergeLocaleCatalogWithOverlay(
+    readJson('src/renderer/src/i18n/locales/en.json'),
+    readJson('src/shared/i18n/pelago-en.json')
+  )
+  const mergedZh = mergeLocaleCatalogWithOverlay(
+    readJson('src/renderer/src/i18n/locales/zh.json'),
+    readJson('src/shared/i18n/pelago-zh.json')
+  )
+  const mergedZhHant = mergeLocaleCatalogWithOverlay(
+    readJson('src/renderer/src/i18n/locales/zh-Hant.json'),
+    readJson('src/shared/i18n/pelago-zh-Hant.json')
+  )
+
+  const botsSection = (catalog: Record<string, unknown>) =>
+    catalog.bots as { templates: Record<string, unknown>; templateSkills: Record<string, unknown> }
+
+  it('gives zh-Hant 100% key parity with zh and en across all 44 templates and 22 template skills', () => {
+    const enTemplates = collectLeaves(botsSection(mergedEn).templates, 'bots.templates')
+    const zhTemplates = collectLeaves(botsSection(mergedZh).templates, 'bots.templates')
+    const zhHantTemplates = collectLeaves(botsSection(mergedZhHant).templates, 'bots.templates')
+
+    expect(Object.keys(zhHantTemplates).toSorted()).toEqual(Object.keys(zhTemplates).toSorted())
+    expect(Object.keys(zhHantTemplates).toSorted()).toEqual(Object.keys(enTemplates).toSorted())
+
+    const enSkills = collectLeaves(botsSection(mergedEn).templateSkills, 'bots.templateSkills')
+    const zhSkills = collectLeaves(botsSection(mergedZh).templateSkills, 'bots.templateSkills')
+    const zhHantSkills = collectLeaves(
+      botsSection(mergedZhHant).templateSkills,
+      'bots.templateSkills'
+    )
+
+    expect(Object.keys(zhHantSkills).toSorted()).toEqual(Object.keys(zhSkills).toSorted())
+    expect(Object.keys(zhHantSkills).toSorted()).toEqual(Object.keys(enSkills).toSorted())
+
+    for (const [key, value] of Object.entries({ ...zhHantTemplates, ...zhHantSkills })) {
+      expect(value.trim(), `empty zh-Hant translation for ${key}`).not.toBe('')
+      expect(value, `unexpected Orca leak in ${key}`).not.toContain('Orca')
+    }
+  })
+
+  it('resolves upstream and Pelago-native template words in Traditional Chinese without English fallback', () => {
+    const zhHantLeaves = collectLeaves(mergedZhHant)
+    const tZhHant = (key: string, fallback: string, values: Record<string, unknown> = {}): string =>
+      (zhHantLeaves[key] ?? fallback).replace(/\{\{(\w+)\}\}/g, (match, name: string) =>
+        name in values ? String(values[name]) : match
+      )
+
+    for (const template of BOT_TEMPLATES) {
+      for (const [key] of botTemplateTextKeys(template)) {
+        const fullKey = `bots.templates.${key}`
+        expect(zhHantLeaves[fullKey], `missing zh-Hant key ${fullKey}`).toBeTruthy()
+      }
+    }
+
+    const prReview = BOT_TEMPLATES.find((entry) => entry.id === 'pr-review')!
+    const parts = botTemplatePartWords(prReview, tZhHant)
+    expect(botTemplateBotName(prReview, [], tZhHant)).toBe('PR 審閱')
+    expect(parts.skills[0]?.name).toBe('PR 審閱清單（pr-review-checklist）')
+    expect(parts.events[0]).toEqual({
+      id: 'review-requested',
+      trigger: '當有人請求你審閱 PR 時',
+      action: '審閱並發佈到這裡'
+    })
   })
 })

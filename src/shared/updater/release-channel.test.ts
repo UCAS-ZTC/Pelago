@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
+  ADHOC_RELEASE_REPO,
+  HOURLY_RELEASE_REPO,
   MAIN_RELEASE_REPO,
+  RELEASE_CHANNELS,
   getReleaseRepoForChannel,
   getVersionChannel,
   hasDedicatedReleaseRepo,
@@ -28,5 +31,15 @@ describe('retired daily release channel', () => {
   it('still classifies the remaining dev channels', () => {
     expect(getVersionChannel('1.4.178-hourly.202611281200')).toBe('hourly')
     expect(getVersionChannel('v1.4.178-adhoc.20261128120000')).toBe('adhoc')
+  })
+
+  it('routes all channels to the Pelago release repository instead of upstream Orca repos', () => {
+    expect(HOURLY_RELEASE_REPO).toBe(MAIN_RELEASE_REPO)
+    expect(ADHOC_RELEASE_REPO).toBe(MAIN_RELEASE_REPO)
+    for (const channel of RELEASE_CHANNELS) {
+      const repo = getReleaseRepoForChannel(channel)
+      expect(repo).toBe(MAIN_RELEASE_REPO)
+      expect(repo).not.toContain('stablyai/orca')
+    }
   })
 })

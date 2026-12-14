@@ -70,6 +70,14 @@ function formatPrettyJson(raw: string | null): string {
   }
 }
 
+export function canRollbackAuditEntry(entry: PelagoGovernanceAuditRecord): boolean {
+  return (
+    entry.rolledBackAt === null &&
+    (entry.beforeJson !== null ||
+      (entry.action === 'bot.create' && entry.targetId.trim().length > 0))
+  )
+}
+
 export function PelagoProposalsAndAuditCard({
   target,
   proposals,
@@ -301,7 +309,7 @@ export function PelagoProposalsAndAuditCard({
                 audits.map((entry) => {
                   const busy = busyId === entry.auditId
                   const expanded = expandedAuditId === entry.auditId
-                  const canRollback = entry.rolledBackAt === null && entry.beforeJson !== null
+                  const canRollback = canRollbackAuditEntry(entry)
                   const hasSnapshot = entry.beforeJson !== null || entry.afterJson !== null
                   return (
                     <div

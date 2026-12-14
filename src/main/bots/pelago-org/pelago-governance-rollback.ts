@@ -12,6 +12,7 @@ import { modelFabricSelectionsEqual } from '../../../shared/model-fabric/model-f
 import { ModelFabricSelectionSchema } from '../../../shared/model-fabric/model-fabric-schemas'
 import { ztcBotSharedSkillsEnabled } from '../../../shared/ztc-bots/ztc-shared-bot-contract'
 import { dropUnreadBotRequests } from '../../runtime/rpc/methods/orchestration/messaging/bot-request-outcome'
+import { deleteBotWithSecurityCleanup } from '../bot-delete-cleanup'
 import { botHomeFolder, localBotHomeFilesystem } from '../bot-home'
 import { linkBotOwnSkills } from '../bot-own-skills'
 import { releaseHeldBotMail } from '../bot-paused-mail'
@@ -234,9 +235,31 @@ export async function rollbackPelagoAuditRecord(
         break
       }
       case 'bot.create': {
-        const created = runtime.bots.list().find((entry) => entry.id === audit.targetId)
+        const after = parseSnapshot(audit.afterJson)
+        const createdBotId = typeof after.botId === 'string' ? after.botId.trim() : ''
+        if (!createdBotId) {
+          throw new InvalidArgumentError(
+            'Cannot roll back bot.create audit entry: missing created botId in afterJson.'
+          )
+        }
+        if (before.existed === true) {
+          throw new InvalidArgumentError(
+            'Cannot roll back bot.create audit entry: target bot existed before this audit.'
+          )
+        }
+        const liveBots = runtime.bots.list()
+        if (
+          audit.targetId &&
+          audit.targetId !== createdBotId &&
+          liveBots.some((entry) => entry.id === audit.targetId)
+        ) {
+          throw new InvalidArgumentError(
+            'Cannot roll back bot.create audit entry: targetId points to a different existing bot.'
+          )
+        }
+        const created = liveBots.find((entry) => entry.id === createdBotId)
         if (created) {
-          await runtime.bots.delete({ botId: created.id })
+          await deleteBotWithSecurityCleanup(runtime, created.id, { checkUnsavedDrafts: false })
         }
         break
       }

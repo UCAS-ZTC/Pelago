@@ -28,6 +28,10 @@ import {
   vaultCategoryLabel,
   type PelagoVaultListResponse
 } from './pelago-credential-vault-client'
+import {
+  formatPelagoVaultError,
+  formatPelagoVaultUnavailableReason
+} from './pelago-credential-vault-errors'
 import { PelagoCredentialVaultDialog } from './PelagoCredentialVaultDialog'
 import { PelagoCredentialVaultEntryCard } from './PelagoCredentialVaultEntryCard'
 import type { ZtcSharedRuntimeTarget } from './ztc-shared-bot-client'
@@ -87,11 +91,8 @@ export function PelagoCredentialVaultTab({
           setDepartments(orgSnap?.departments ?? [])
         } catch (err) {
           if (seq === loadSeqRef.current) {
-            setError(
-              err instanceof Error
-                ? err.message
-                : t('pelago.vault.loadFailed', 'Failed to load credential vault.')
-            )
+            const fallback = t('pelago.vault.loadFailed', 'Failed to load credential vault.')
+            setError(formatPelagoVaultError(err, t, fallback))
           }
         }
       },
@@ -169,9 +170,7 @@ export function PelagoCredentialVaultTab({
       toast.success(t('pelago.vault.deletedToast', 'Deleted “{{name}}”.', { name: entry.label }))
       await load()
     } catch (err) {
-      toast.error(
-        err instanceof Error ? err.message : t('pelago.vault.deleteFailed', 'Delete failed.')
-      )
+      toast.error(formatPelagoVaultError(err, t, t('pelago.vault.deleteFailed', 'Delete failed.')))
     }
   }
 
@@ -255,11 +254,7 @@ export function PelagoCredentialVaultTab({
               {t('pelago.vault.unavailableTitle', 'OS encryption is unavailable — Vault locked')}
             </p>
             <p className="mt-0.5 text-2xs opacity-90">
-              {vaultState.reason ??
-                t(
-                  'pelago.vault.unavailableDesc',
-                  'Pelago refuses to store personal credentials without OS keychain/DPAPI encryption.'
-                )}
+              {formatPelagoVaultUnavailableReason(vaultState, t)}
             </p>
           </div>
         </div>

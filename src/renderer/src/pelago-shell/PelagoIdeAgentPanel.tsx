@@ -1,13 +1,14 @@
 // Right AI Coding Agent Sidebar mounting Pelago's real structured NativeChatView, live Git Changed Files Review bar, and coding composer.
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { Bot as BotIcon, MessageSquarePlus, Sparkles, X } from 'lucide-react'
+import { toast } from 'sonner'
 import { useModelFabricProviders } from '@/components/bots/use-model-fabric-providers'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
 import { getAgentLabel } from '@/lib/agent-catalog/agent-catalog'
 import { readDetectedAgentsForWorktree } from '@/lib/agent-session/launch/inventory/agent-detection-target-inventory'
-import { basename, joinPath } from '@/lib/path'
+import { basename } from '@/lib/path'
 import { closeStructuredAgentSession } from '@/runtime/native-chat/requests/structured-agent-session-close'
 import {
   resolveStructuredAgentSessionOwner,
@@ -16,24 +17,19 @@ import {
 import { useAppStore } from '@/store/index'
 import { useActiveWorktree } from '@/store/workspaces/selection/use-selected-worktree'
 import type { TuiAgent } from '../../../shared/agent-launch/catalog/tui-agent'
-import { detectLanguage } from '../../../shared/editor-language/editor-language-detect'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../shared/execution-host/execution-host'
 import { isModelFabricSelectionRunnable } from '../../../shared/model-fabric/model-fabric-readiness'
 import { PelagoIdeActiveAgentBody } from './PelagoIdeActiveAgentBody'
 import { PelagoIdeAgentComposer } from './PelagoIdeAgentComposer'
 import { isModelFabricReady, resolvePelagoIdeAvailableAgents } from './pelago-ide-agent-readiness'
+import { openPelagoIdeReviewChanges } from './pelago-ide-agent-review'
 import { launchPelagoIdeAgentSession } from './pelago-ide-agent-session-launch'
 import {
   deletePelagoIdeAgentSession,
   usePelagoIdeAgentComposerDraft,
   usePelagoIdeAgentSession
 } from './pelago-ide-agent-session-registry'
-import {
-  setPelagoIdeLeftOpen,
-  setPelagoIdeLeftTab,
-  setPelagoIdeRightAgentOpen,
-  setPelagoIdeRightAgentWidth
-} from './pelago-ide-layout-store'
+import { setPelagoIdeRightAgentOpen, setPelagoIdeRightAgentWidth } from './pelago-ide-layout-store'
 import { usePelagoIdePaneResize } from './use-pelago-ide-pane-resize'
 
 export function PelagoIdeAgentPanel({
@@ -133,10 +129,13 @@ export function PelagoIdeAgentPanel({
   }, [])
   const [starting, setStarting] = useState(false)
   const [launchError, setLaunchError] = useState<string | null>(null)
+  const [setupAttentionCount, setSetupAttentionCount] = useState(0)
   const [panelHasFocus, setPanelHasFocus] = useState(false)
   const requestSeqRef = useRef(0)
 
   const currentSession = usePelagoIdeAgentSession(effectiveHostId, worktreeId)
+  const activeSessionNeedsModelFabricSetup =
+    isLocalHost && currentSession?.agent === 'pelago-direct' && !fabricLoading && !pelagoDirectReady
 
   const activeFile = useMemo(
     () => openFiles.find((f) => f.id === activeFileId && f.worktreeId === worktreeId) ?? null,
@@ -154,20 +153,8 @@ export function PelagoIdeAgentPanel({
   })
 
   const handleReviewChanges = useCallback(() => {
-    if (!worktreeId) {
-      return
-    }
     const worktreePath = activeWorktree?.id === worktreeId ? activeWorktree.path : null
-    const firstChanged = gitEntries.find((entry) => entry.status !== 'deleted')
-    if (firstChanged && worktreePath) {
-      const rel = firstChanged.path.replaceAll('\\', '/')
-      useAppStore
-        .getState()
-        .openDiff(worktreeId, joinPath(worktreePath, rel), rel, detectLanguage(rel), false)
-      return
-    }
-    setPelagoIdeLeftOpen(true)
-    setPelagoIdeLeftTab('source-control')
+    openPelagoIdeReviewChanges({ worktreeId, worktreePath, gitEntries })
   }, [activeWorktree?.id, activeWorktree?.path, gitEntries, worktreeId])
 
   const startSessionWithPrompt = useCallback(
@@ -177,12 +164,18 @@ export function PelagoIdeAgentPanel({
         return
       }
       if (needsModelFabricSetup) {
-        setLaunchError(
-          t(
-            'pelago.ide.directNeedsProvider',
-            'No Model Fabric provider is configured yet. Add an API key or local Ollama model, or switch to another coding agent below.'
-          )
+        const message = t(
+          'pelago.ide.directNeedsProvider',
+          'No Model Fabric provider is configured yet. Add an API key or local Ollama model, or switch to another coding agent below.'
         )
+        setLaunchError(message)
+        setSetupAttentionCount((count) => count + 1)
+        toast.warning(message, {
+          action: {
+            label: t('pelago.ide.configureModelFabric', 'Configure Model Fabric'),
+            onClick: handleOpenModelFabricSettings
+          }
+        })
         return
       }
       const seq = ++requestSeqRef.current
@@ -223,6 +216,7 @@ export function PelagoIdeAgentPanel({
       agentMode,
       effectiveAgent,
       effectiveHostId,
+      handleOpenModelFabricSettings,
       needsModelFabricSetup,
       runnableDefaultModelFabric,
       setDraft,
@@ -238,6 +232,7 @@ export function PelagoIdeAgentPanel({
     requestSeqRef.current += 1
     setStarting(false)
     setLaunchError(null)
+    setSetupAttentionCount(0)
     if (!worktreeId) {
       return
     }
@@ -351,7 +346,10 @@ export function PelagoIdeAgentPanel({
           target={target}
           panelHasFocus={panelHasFocus}
           gitChangedCount={gitEntries.length}
+          needsModelFabricSetup={activeSessionNeedsModelFabricSetup}
           onReviewChanges={handleReviewChanges}
+          onOpenModelFabricSettings={handleOpenModelFabricSettings}
+          onStartNewSession={handleResetSession}
         />
       ) : (
         <div className="flex min-h-0 flex-1 flex-col justify-between overflow-hidden">
@@ -394,6 +392,7 @@ export function PelagoIdeAgentPanel({
             starting={starting}
             launchError={launchError}
             needsModelFabricSetup={needsModelFabricSetup}
+            setupAttentionCount={setupAttentionCount}
             gitChangedCount={gitEntries.length}
             agentMode={agentMode}
             selectedAgent={effectiveAgent}
@@ -402,6 +401,7 @@ export function PelagoIdeAgentPanel({
             onModeChange={setAgentMode}
             onAgentChange={(next) => {
               setLaunchError(null)
+              setSetupAttentionCount(0)
               setSelectedAgent(next)
             }}
             onSubmit={() => void startSessionWithPrompt(draft)}

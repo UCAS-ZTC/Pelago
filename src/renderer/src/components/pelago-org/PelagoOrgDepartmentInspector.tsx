@@ -25,6 +25,7 @@ import {
 } from '../../../../shared/ztc-bots/pelago-department-tree'
 import type { ResolvedPelagoOrgTerminology } from '../../../../shared/ztc-bots/pelago-org-terminology'
 import { normalizeBotOrg } from '../../../../shared/ztc-bots/pelago-org-tree'
+import { PelagoDepartmentChannelLinkField } from './PelagoDepartmentChannelLinkField'
 import { PelagoDepartmentCharterField } from './PelagoDepartmentCharterField'
 import {
   DepartmentAccentSwatches,
@@ -44,6 +45,40 @@ import {
 import { defaultKindOptions } from './pelago-org-display'
 
 const NONE_VALUE = '__none__'
+
+function InspectorSelect({
+  id,
+  label,
+  value,
+  options,
+  size = 'xs',
+  onValueChange
+}: {
+  id: string
+  label: string
+  value: string
+  options: readonly { value: string; label: string }[]
+  size?: 'xs' | 'sm'
+  onValueChange: (value: string) => void
+}): React.JSX.Element {
+  return (
+    <div className="flex flex-col gap-1">
+      <Label htmlFor={id}>{label}</Label>
+      <Select value={value} onValueChange={onValueChange}>
+        <SelectTrigger id={id} className="w-full" size={size} density="compact">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {options.map((opt) => (
+            <SelectItem key={opt.value} value={opt.value}>
+              {opt.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  )
+}
 
 export function PelagoOrgDepartmentInspector({
   department,
@@ -77,6 +112,9 @@ export function PelagoOrgDepartmentInspector({
   const [headBotId, setHeadBotId] = useState<string | null>(department.headBotId)
   const [promoteHeadToLead, setPromoteHeadToLead] = useState(true)
   const [accentToken, setAccentToken] = useState<PelagoDepartmentAccent>(department.accentToken)
+  const [linkedGroupIdDraft, setLinkedGroupIdDraft] = useState<string | null | undefined>(undefined)
+  const linkedGroupId =
+    linkedGroupIdDraft !== undefined ? linkedGroupIdDraft : department.linkedGroupId
   const [autoSyncChannel, setAutoSyncChannel] = useState(department.autoSyncChannel)
   const [charterDraft, setCharterDraft] = useState<string | null>(null)
   const charter = charterDraft ?? department.charter ?? ''
@@ -119,6 +157,12 @@ export function PelagoOrgDepartmentInspector({
     normalizeBotOrg(selectedHeadBot).role === 'member' &&
     headBotId !== department.headBotId
   const kindOptions = defaultKindOptions(terms, t)
+  const handleChannelLinkChange = (nextGroupId: string | null) => {
+    setLinkedGroupIdDraft(nextGroupId)
+    if (nextGroupId === null) {
+      setAutoSyncChannel(false)
+    }
+  }
 
   const runAction = async (fn: () => Promise<void>, setBusy = setSaving) => {
     setBusy(true)
@@ -153,6 +197,7 @@ export function PelagoOrgDepartmentInspector({
           headBotId,
           promoteHeadToLead: showPromoteHead ? promoteHeadToLead : false,
           accentToken,
+          ...(linkedGroupId !== department.linkedGroupId ? { linkedGroupId } : {}),
           autoSyncChannel,
           charter: charter.trim() || null,
           memberBotIds: memberIds
@@ -162,6 +207,7 @@ export function PelagoOrgDepartmentInspector({
       toast.success(t('ztc.org.dept.saved', 'Department updated.'))
       await onChanged()
       setCharterDraft(null)
+      setLinkedGroupIdDraft(undefined)
     })
   }
 
@@ -184,6 +230,7 @@ export function PelagoOrgDepartmentInspector({
                     t('ztc.org.dept.channelNeedTwo', 'Add 2+ bots to activate channel.'))
             )
             await onChanged()
+            setLinkedGroupIdDraft(undefined)
           }, setSyncing)
         }
         onAddSubDept={() => onAddSubDept(department.deptId)}
@@ -218,35 +265,19 @@ export function PelagoOrgDepartmentInspector({
                     }}
                   />
                 </div>
-                <div className="flex flex-col gap-1">
-                  <Label htmlFor="pelago-di-kind">{t('ztc.org.dept.kindLabel', 'Unit Type')}</Label>
-                  <Select
-                    value={kind}
-                    onValueChange={(v) => {
-                      const next = v as PelagoDepartmentKind
-                      setKind(next)
-                      if (next !== 'custom') {
-                        setKindLabel('')
-                      }
-                    }}
-                  >
-                    <SelectTrigger
-                      id="pelago-di-kind"
-                      className="w-full"
-                      size="xs"
-                      density="compact"
-                    >
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {kindOptions.map((opt) => (
-                        <SelectItem key={opt.value} value={opt.value}>
-                          {opt.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
+                <InspectorSelect
+                  id="pelago-di-kind"
+                  label={t('ztc.org.dept.kindLabel', 'Unit Type')}
+                  value={kind}
+                  options={kindOptions}
+                  onValueChange={(v) => {
+                    const next = v as PelagoDepartmentKind
+                    setKind(next)
+                    if (next !== 'custom') {
+                      setKindLabel('')
+                    }
+                  }}
+                />
               </div>
 
               {kind === 'custom' ? (
@@ -265,60 +296,27 @@ export function PelagoOrgDepartmentInspector({
               ) : null}
 
               <div className="grid grid-cols-1 gap-2 @sm:grid-cols-2">
-                <div className="flex flex-col gap-1">
-                  <Label htmlFor="pelago-di-parent">
-                    {t('ztc.org.dept.parentLabel', 'Reports To')}
-                  </Label>
-                  <Select
-                    value={parentDeptId ?? NONE_VALUE}
-                    onValueChange={(v) => setParentDeptId(v === NONE_VALUE ? null : v)}
-                  >
-                    <SelectTrigger
-                      id="pelago-di-parent"
-                      className="w-full"
-                      size="xs"
-                      density="compact"
-                    >
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value={NONE_VALUE}>
-                        {t('ztc.org.dept.topLevelShort', 'Top-level')}
-                      </SelectItem>
-                      {parentChoices.map((d) => (
-                        <SelectItem key={d.deptId} value={d.deptId}>
-                          {d.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="flex flex-col gap-1">
-                  <Label htmlFor="pelago-di-head">{terms.leadLabel}</Label>
-                  <Select
-                    value={headBotId ?? NONE_VALUE}
-                    onValueChange={(v) => setHeadBotId(v === NONE_VALUE ? null : v)}
-                  >
-                    <SelectTrigger
-                      id="pelago-di-head"
-                      className="w-full"
-                      size="sm"
-                      density="compact"
-                    >
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value={NONE_VALUE}>
-                        {t('ztc.org.dept.vacantHead', 'Vacant')}
-                      </SelectItem>
-                      {bots.map((bot) => (
-                        <SelectItem key={bot.id} value={bot.id}>
-                          {bot.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
+                <InspectorSelect
+                  id="pelago-di-parent"
+                  label={t('ztc.org.dept.parentLabel', 'Reports To')}
+                  value={parentDeptId ?? NONE_VALUE}
+                  options={[
+                    { value: NONE_VALUE, label: t('ztc.org.dept.topLevelShort', 'Top-level') },
+                    ...parentChoices.map((d) => ({ value: d.deptId, label: d.name }))
+                  ]}
+                  onValueChange={(v) => setParentDeptId(v === NONE_VALUE ? null : v)}
+                />
+                <InspectorSelect
+                  id="pelago-di-head"
+                  label={terms.leadLabel}
+                  size="sm"
+                  value={headBotId ?? NONE_VALUE}
+                  options={[
+                    { value: NONE_VALUE, label: t('ztc.org.dept.vacantHead', 'Vacant') },
+                    ...bots.map((bot) => ({ value: bot.id, label: bot.name }))
+                  ]}
+                  onValueChange={(v) => setHeadBotId(v === NONE_VALUE ? null : v)}
+                />
               </div>
 
               <DepartmentAccentSwatches value={accentToken} onChange={setAccentToken} />
@@ -350,6 +348,16 @@ export function PelagoOrgDepartmentInspector({
                 disabled={saving}
                 target={target}
                 onChange={setCharter}
+              />
+
+              <PelagoDepartmentChannelLinkField
+                departmentId={department.deptId}
+                departments={departments}
+                target={target}
+                linkedGroupId={linkedGroupId}
+                initialLinkedGroupId={department.linkedGroupId}
+                disabled={saving}
+                onChange={handleChannelLinkChange}
               />
 
               <DepartmentOptionsSwitches

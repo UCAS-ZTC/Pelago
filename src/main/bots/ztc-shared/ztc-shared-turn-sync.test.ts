@@ -2,9 +2,11 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
+import type { PelagoDepartmentRecord } from '../../../shared/ztc-bots/pelago-department-schema'
 import { localBotHomeFilesystem } from '../bot-home'
 import { createBotMemoryRecord } from '../bot-memory-record'
 import { buildBotPreamble } from '../bot-preamble'
+import { writePelagoDepartmentMemory } from '../pelago-org/pelago-department-memory'
 import {
   addZtcSharedMemoryFact,
   ensureZtcSharedBotFolder,
@@ -130,5 +132,159 @@ describe('ZTC shared prompt and shared memory engine', () => {
     const tracker = createZtcSharedTurnTracker(localBotHomeFilesystem, () => null, root)
     tracker.launched('session-fresh', 'bot-x', initial, true)
     expect(await tracker.plan('session-fresh')).toBeNull()
+  })
+
+  it('hot-reloads updated department charter and department MEMORY.md into active sessions even when global shared inheritance is disabled', async () => {
+    const root = tempRoot()
+    await ensureZtcSharedBotFolder(localBotHomeFilesystem, root)
+    const initial = await readZtcSharedRawFiles(localBotHomeFilesystem, root)
+    let currentCharter: string | null = 'Initial charter: keep CI green.'
+    await writePelagoDepartmentMemory(
+      'dept-eng',
+      '- Deploy window is Tue/Thu 10:00 UTC',
+      localBotHomeFilesystem,
+      root
+    )
+
+    const listDepartments = async (): Promise<readonly PelagoDepartmentRecord[]> => [
+      {
+        deptId: 'dept-eng',
+        name: 'Engineering',
+        kind: 'department',
+        kindLabel: null,
+        parentDeptId: null,
+        headBotId: null,
+        linkedGroupId: null,
+        autoSyncChannel: false,
+        charter: currentCharter,
+        accentToken: 'primary',
+        sortOrder: 0,
+        modelPolicy: null,
+        createdAt: 1,
+        updatedAt: 1
+      }
+    ]
+
+    const tracker = createZtcSharedTurnTracker(
+      localBotHomeFilesystem,
+      () => ({
+        inheritSharedSoul: false,
+        inheritSharedMemory: false,
+        org: { departmentId: 'dept-eng' }
+      }),
+      root,
+      { listDepartments }
+    )
+    tracker.launched('session-dept', 'bot-eng-1', initial, true)
+
+    // Initial baseline matches launch snapshot -> no diff sent.
+    expect(await tracker.plan('session-dept')).toBeNull()
+
+    // Update both department charter and department shared memory mid-session.
+    currentCharter = 'Updated charter: require security sign-off on all PRs.'
+    await writePelagoDepartmentMemory(
+      'dept-eng',
+      '- Deploy window is Tue/Thu 10:00 UTC\n- Staging URL: https://staging.internal',
+      localBotHomeFilesystem,
+      root
+    )
+
+    const plan = await tracker.plan('session-dept')
+    expect(plan).not.toBeNull()
+    expect(plan?.text).toContain('Department charter for Engineering was updated')
+    expect(plan?.text).toContain('require security sign-off on all PRs')
+    expect(plan?.text).toContain('Department shared memory for Engineering changed')
+    expect(plan?.text).toContain('https://staging.internal')
+
+    // After commit, no duplicate injection until next change.
+    plan?.commit()
+    expect(await tracker.plan('session-dept')).toBeNull()
+
+    // Clearing charter emits a clean cleared notice.
+    currentCharter = null
+    const clearedPlan = await tracker.plan('session-dept')
+    expect(clearedPlan?.text).toContain('previous department charter was cleared')
+    clearedPlan?.commit()
+    expect(await tracker.plan('session-dept')).toBeNull()
+  })
+
+  it('preserves department baseline across transient read/list errors and truncates long department memory without splitting UTF-16 surrogate pairs (BUG-M6)', async () => {
+    let shouldFailList = false
+    let shouldFailRead = false
+    let memContent: string | null = `${'x'.repeat(3_999)}🚀tail-note`
+    const deptRecord: PelagoDepartmentRecord = {
+      deptId: 'dept-eng',
+      name: 'Engineering',
+      kind: 'department',
+      kindLabel: null,
+      parentDeptId: null,
+      headBotId: 'bot-head-1',
+      linkedGroupId: null,
+      autoSyncChannel: false,
+      charter: 'Keep uptime 99.9%',
+      accentToken: 'primary',
+      sortOrder: 0,
+      modelPolicy: null,
+      createdAt: 1,
+      updatedAt: 1
+    }
+    const fakeFs = {
+      readText: async (filePath: string) => {
+        if (filePath.includes('_departments')) {
+          if (shouldFailRead) {
+            const err = new Error('EACCES: busy') as NodeJS.ErrnoException
+            err.code = 'EACCES'
+            throw err
+          }
+          if (memContent === null) {
+            const err = new Error('ENOENT') as NodeJS.ErrnoException
+            err.code = 'ENOENT'
+            throw err
+          }
+          return memContent
+        }
+        return null
+      }
+    }
+    const listDepartments = async (): Promise<readonly PelagoDepartmentRecord[]> => {
+      if (shouldFailList) {
+        throw new Error('SQLite busy')
+      }
+      return [deptRecord]
+    }
+    const tracker = createZtcSharedTurnTracker(
+      fakeFs,
+      () => ({ inheritSharedSoul: false, inheritSharedMemory: false, org: { departmentId: null } }),
+      '/virtual-bots',
+      { listDepartments }
+    )
+    tracker.launched('s-head', 'bot-head-1', null, true)
+    expect(await tracker.plan('s-head')).toBeNull()
+
+    // Transient listDepartments error must NOT emit cleared notices or wipe baseline.
+    shouldFailList = true
+    expect(await tracker.plan('s-head')).toBeNull()
+    shouldFailList = false
+
+    // Transient EACCES read error must NOT emit "department shared memory was cleared".
+    shouldFailRead = true
+    expect(await tracker.plan('s-head')).toBeNull()
+    shouldFailRead = false
+
+    // Now change memory with emoji straddling the 4000-code-unit boundary -> must truncate surrogate-safely.
+    memContent = `${'y'.repeat(3_999)}🚀after`
+    const updatedPlan = await tracker.plan('s-head')
+    expect(updatedPlan).not.toBeNull()
+    expect(updatedPlan?.text).toContain('...(truncated)')
+    // Ensure no lone high surrogate (0xD800-0xDBFF) exists in the injected text.
+    expect(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/.test(updatedPlan!.text)).toBe(false)
+    updatedPlan?.commit()
+
+    // Genuine ENOENT deletion DOES emit the cleared notice.
+    memContent = null
+    const deletedPlan = await tracker.plan('s-head')
+    expect(deletedPlan?.text).toContain('previous department shared memory was cleared')
+    deletedPlan?.commit()
+    expect(await tracker.plan('s-head')).toBeNull()
   })
 })

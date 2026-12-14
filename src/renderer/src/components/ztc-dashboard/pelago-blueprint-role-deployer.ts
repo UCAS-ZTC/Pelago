@@ -17,6 +17,7 @@ import {
   type BlueprintStarterRoleSpec
 } from './pelago-blueprint-starter-roles'
 import type { PelagoCompanyBlueprint } from './pelago-company-blueprints'
+import { resolvePelagoBotLanguage, type PelagoBotLanguage } from './pelago-welcome-starter-options'
 
 export type BlueprintTranslateFn = (
   key: string,
@@ -112,6 +113,7 @@ async function createStarterBotWithFallback(params: {
   hostId: ExecutionHostId
   target: PelagoOrgRpcTarget
   agent?: BotAgent
+  botLanguage?: PelagoBotLanguage
   name: string
   role: 'chief' | 'lead' | 'member'
   title: string
@@ -124,10 +126,12 @@ async function createStarterBotWithFallback(params: {
     ...(params.resolvedDeptId ? { departmentId: params.resolvedDeptId } : {})
   }
   const agentField = params.agent ? { agent: params.agent } : {}
+  const languageField = params.botLanguage ? { botLanguage: params.botLanguage } : {}
   let created: Bot
   try {
     created = await createBot(params.hostId, {
       ...agentField,
+      ...languageField,
       name: params.name,
       takingOver: true,
       skipFirstRun: true,
@@ -136,7 +140,7 @@ async function createStarterBotWithFallback(params: {
     })
   } catch (error) {
     const msg = error instanceof Error ? error.message : String(error)
-    if (/org|skipFirstRun|unrecognized_key|invalid_argument/i.test(msg)) {
+    if (/org|skipFirstRun|botLanguage|unrecognized_key|invalid_argument/i.test(msg)) {
       created = await createBot(params.hostId, {
         ...agentField,
         name: params.name,
@@ -188,6 +192,7 @@ export async function deployBlueprintStarterRoles(params: {
   }
   const liveBots: Bot[] = [...params.serverBots]
   const defaultAgent = await resolveStarterDefaultAgent(params.hostId)
+  const botLanguage = resolvePelagoBotLanguage(params.t)
   let hasChief = findChiefBot(liveBots, { activeOnly: false }) !== null
   let createdBotsCount = 0
   let skippedBotsCount = 0
@@ -222,6 +227,7 @@ export async function deployBlueprintStarterRoles(params: {
       hostId: params.hostId,
       target: params.target,
       ...(defaultAgent ? { agent: defaultAgent } : {}),
+      botLanguage,
       name,
       role,
       title,

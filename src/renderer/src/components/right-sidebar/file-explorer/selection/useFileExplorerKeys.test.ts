@@ -2,8 +2,19 @@
 import { act, cleanup, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useAppStore } from '@/store/index'
+import {
+  setPelagoIdeDedicatedEditorWorktree,
+  setPelagoIdeLeftOpen,
+  setPelagoIdeLeftTab,
+  setPelagoIdeNarrowLeftSheetOpen
+} from '@/pelago-shell/pelago-ide-layout-store'
 import { getDefaultSettings } from '../../../../../../shared/orca-profiles/constants'
+import {
+  clearFileExplorerUndoHistory,
+  commitFileExplorerOp
+} from '../mutations/fileExplorerUndoRedo'
 import { createFileExplorerRowProjection } from '../tree/file-explorer-row-projection'
+import type { TreeNode } from '../tree/file-explorer-types'
 import { useFileExplorerKeys } from './useFileExplorerKeys'
 
 const initialStoreState = useAppStore.getState()
@@ -122,6 +133,11 @@ describe('useFileExplorerKeys dotfiles shortcut', () => {
   afterEach(() => {
     cleanup()
     document.body.innerHTML = ''
+    setPelagoIdeDedicatedEditorWorktree(null, false)
+    setPelagoIdeLeftOpen(false)
+    setPelagoIdeLeftTab('explorer')
+    setPelagoIdeNarrowLeftSheetOpen(false)
+    clearFileExplorerUndoHistory()
     setUserAgent(originalUserAgent)
     vi.restoreAllMocks()
   })
@@ -277,6 +293,127 @@ describe('useFileExplorerKeys dotfiles shortcut', () => {
     expect(document.activeElement).toBe(viewport)
     dispatchKey(viewport, { key: '.', code: 'Period', metaKey: true, shiftKey: true })
     expect(useAppStore.getState().showDotfilesByWorktree['wt-1']).toBeUndefined()
+    unmount()
+  })
+
+  it('handles navigation, Enter/F2 rename, delete, copy path, and undo in Engineering Mode when classic rightSidebarOpen is false', async () => {
+    setUserAgent('Mozilla/5.0 (Windows NT 10.0; Win64; x64)')
+    const writeClipboardText = vi.fn()
+    Object.defineProperty(window, 'api', {
+      value: { ui: { writeClipboardText } },
+      configurable: true
+    })
+
+    const fileA: TreeNode = {
+      name: 'alpha.ts',
+      path: '/repo/alpha.ts',
+      relativePath: 'alpha.ts',
+      isDirectory: false,
+      depth: 0
+    }
+    const fileB: TreeNode = {
+      name: 'beta.ts',
+      path: '/repo/beta.ts',
+      relativePath: 'beta.ts',
+      isDirectory: false,
+      depth: 0
+    }
+    const moveSelection = vi.fn()
+    const startRename = vi.fn()
+    const requestDeleteAll = vi.fn()
+    const undoOp = vi.fn(async () => {})
+
+    act(() => {
+      useAppStore.setState({
+        rightSidebarOpen: false,
+        rightSidebarTab: 'source-control',
+        rightSidebarExplorerView: 'files'
+      })
+      setPelagoIdeDedicatedEditorWorktree('wt-1', true)
+      setPelagoIdeLeftTab('explorer')
+      setPelagoIdeLeftOpen(true)
+    })
+
+    const { shell, rowButton } = buildWorkspaceDom()
+    const wrapper = document.createElement('div')
+    wrapper.dataset.index = '0'
+    rowButton.remove()
+    wrapper.appendChild(rowButton)
+    shell.appendChild(wrapper)
+
+    commitFileExplorerOp({ undo: undoOp, redo: async () => {} })
+
+    const { unmount } = renderExplorerKeys(shell, {
+      rowProjection: createFileExplorerRowProjection([fileA, fileB]),
+      selectedPaths: new Set([fileA.path]),
+      selectedNode: fileA,
+      moveSelection,
+      startRename,
+      requestDeleteAll
+    })
+
+    rowButton.focus()
+
+    // ArrowDown navigation works in Engineering Mode
+    const downEvent = dispatchKey(rowButton, { key: 'ArrowDown', code: 'ArrowDown' })
+    expect(downEvent.defaultPrevented).toBe(true)
+    expect(moveSelection).toHaveBeenCalledWith(fileB.path, 'replace')
+
+    // Enter rename works
+    const enterEvent = dispatchKey(rowButton, { key: 'Enter', code: 'Enter' })
+    expect(enterEvent.defaultPrevented).toBe(true)
+    expect(startRename).toHaveBeenCalledWith(fileA)
+
+    // F2 rename works
+    const f2Event = dispatchKey(rowButton, { key: 'F2', code: 'F2' })
+    expect(f2Event.defaultPrevented).toBe(true)
+    expect(startRename).toHaveBeenCalledTimes(2)
+
+    // Delete works
+    const deleteEvent = dispatchKey(rowButton, { key: 'Delete', code: 'Delete' })
+    expect(deleteEvent.defaultPrevented).toBe(true)
+    expect(requestDeleteAll).toHaveBeenCalledWith([fileA])
+
+    // Copy path works (Win/Linux default: Alt+Shift+C)
+    const copyEvent = dispatchKey(rowButton, {
+      key: 'c',
+      code: 'KeyC',
+      altKey: true,
+      shiftKey: true
+    })
+    expect(copyEvent.defaultPrevented).toBe(true)
+    expect(writeClipboardText).toHaveBeenCalledWith('/repo/alpha.ts')
+
+    // Undo works
+    const undoEvent = dispatchKey(rowButton, { key: 'z', code: 'KeyZ', ctrlKey: true })
+    expect(undoEvent.defaultPrevented).toBe(true)
+    expect(undoOp).toHaveBeenCalledTimes(1)
+
+    // Switching Engineering Mode left sidebar to source-control disables explorer shortcuts
+    act(() => {
+      setPelagoIdeLeftTab('source-control')
+    })
+    const ignoredEvent = dispatchKey(rowButton, { key: 'F2', code: 'F2' })
+    expect(ignoredEvent.defaultPrevented).toBe(false)
+    expect(startRename).toHaveBeenCalledTimes(2)
+
+    // Narrow-viewport left IDE drawer enables explorer shortcuts even when ideLayout.leftOpen is false (BUG-M3)
+    act(() => {
+      setPelagoIdeLeftTab('explorer')
+      setPelagoIdeLeftOpen(false)
+      setPelagoIdeNarrowLeftSheetOpen(true)
+    })
+    const narrowF2Event = dispatchKey(rowButton, { key: 'F2', code: 'F2' })
+    expect(narrowF2Event.defaultPrevented).toBe(true)
+    expect(startRename).toHaveBeenCalledTimes(3)
+
+    act(() => {
+      setPelagoIdeNarrowLeftSheetOpen(false)
+    })
+    const closedNarrowEvent = dispatchKey(rowButton, { key: 'F2', code: 'F2' })
+    expect(closedNarrowEvent.defaultPrevented).toBe(false)
+    expect(startRename).toHaveBeenCalledTimes(3)
+
     unmount()
   })
 })

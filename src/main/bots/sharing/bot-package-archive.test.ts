@@ -200,7 +200,7 @@ describe('bot package export and archive', () => {
           headerNames: ['Authorization']
         }
       ],
-      connectors: [{ kind: 'github' }, { kind: 'slack' }],
+      connectors: [{ kind: 'github' }, { kind: 'google' }, { kind: 'slack' }],
       schedules: [
         {
           id: 's1',
@@ -248,7 +248,7 @@ describe('bot package export and archive', () => {
       ],
       tools: [{ id: 't1', name: 'docs' }],
       schedules: [{ id: 's1', enabled: false }],
-      connectors: ['github', 'slack'],
+      connectors: ['github', 'google', 'slack'],
       setupNote: 'Connect GitHub on the repo you ship from.'
     })
   })

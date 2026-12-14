@@ -24,6 +24,7 @@ import {
   selectReviewCacheData,
   selectReviewCacheEntry
 } from '../review/review-cache-entry-selection'
+import { usePelagoIdeSourceControlVisible } from '@/pelago-shell/pelago-ide-layout-store'
 
 // Render inputs only; commands read current settings at their mutation boundary.
 const SOURCE_CONTROL_SETTINGS = [
@@ -217,6 +218,7 @@ export function useSourceControlWorktreeContext() {
   const activeRepoRuntimeEnvironmentId =
     activeRepoTarget?.kind === 'environment' ? activeRepoTarget.environmentId : null
   const rightSidebarOpen = useSourceControlState((s) => s.rightSidebarOpen)
+  const isIdeSourceControlVisible = usePelagoIdeSourceControlVisible()
 
   const isFolder = activeRepo ? isFolderRepo(activeRepo) : false
   const worktreePath = activeWorktree?.path ?? null
@@ -232,7 +234,9 @@ export function useSourceControlWorktreeContext() {
       : undefined
   )
   // Mounted hidden sidebars and collapsed/off-screen sections keep their view but poll nothing.
-  const isBranchVisible = rightSidebarTab === 'source-control' && rightSidebarOpen && sectionActive
+  const isBranchVisible =
+    ((rightSidebarTab === 'source-control' && rightSidebarOpen) || isIdeSourceControlVisible) &&
+    sectionActive
   const hasUncommittedEntries = entries.length > 0
 
   return {

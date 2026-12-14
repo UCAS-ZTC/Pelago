@@ -129,7 +129,7 @@ export function runtimeBotAutomationSessions(
     chats: runtimeBotChats(runtime),
     chatTakingMail: (bot, chatId) => botChatTakingMail(runtime, bot, chatId),
     startSession: (bot, title, message, actsFor, sessionId, gates) => {
-      const stored = runtime.bots.list().find((b) => b.id === bot.id)
+      const stored = runtime.bots?.list?.().find((b) => b.id === bot.id)
       const fabricOverride = bot.modelFabric
         ? !modelFabricSelectionsEqual(bot.modelFabric, stored?.modelFabric) ||
           bot.agent !== stored?.agent

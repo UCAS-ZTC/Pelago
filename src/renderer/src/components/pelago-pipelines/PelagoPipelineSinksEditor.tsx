@@ -1,6 +1,8 @@
 // Collapsible visual Sink editor for SOP Pipeline agent steps (`upsert_card`, `append_memory`, `notify_im`).
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { ChevronDown, ChevronRight, Plus, Trash2 } from 'lucide-react'
+import { usePelagoOrgState } from '@/components/pelago-org/pelago-org-client'
+import { useSelectedPelagoHostId } from '@/components/ztc-dashboard/use-pelago-host-selection'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -12,7 +14,13 @@ import {
   SelectValue
 } from '@/components/ui/select'
 import { useTranslate } from '@/i18n/use-translate'
+import { useBots } from '@/lib/bot-catalog'
+import { botHostTarget } from '@/lib/bot-hosts'
+import { usePelagoHostDepartments } from '@/pelago-shell/pelago-topbar-context'
+import type { Bot } from '../../../../shared/bot-types'
+import type { PelagoDepartmentRecord } from '../../../../shared/ztc-bots/pelago-department-schema'
 import type { PelagoPipelineStepSink } from '../../../../shared/ztc-bots/pelago-pipeline-contract'
+import { PelagoPipelineAppendMemorySinkFields } from './PelagoPipelineAppendMemorySinkFields'
 
 function createDefaultSink(
   kind: 'upsert_card' | 'append_memory' | 'notify_im' | 'write_file'
@@ -67,13 +75,40 @@ function getStableSinkKey(sink: PelagoPipelineStepSink): string {
 
 export function PelagoPipelineSinksEditor({
   sinks,
-  onChange
+  onChange,
+  bots: botsProp,
+  departments: departmentsProp
 }: {
   sinks: readonly PelagoPipelineStepSink[]
   onChange: (next: PelagoPipelineStepSink[]) => void
+  bots?: readonly Bot[]
+  departments?: readonly PelagoDepartmentRecord[]
 }): React.JSX.Element {
   const t = useTranslate()
   const [expanded, setExpanded] = useState(sinks.length > 0)
+  const hostId = useSelectedPelagoHostId()
+  const target = useMemo(() => botHostTarget(hostId), [hostId])
+  const needsDepartments =
+    departmentsProp === undefined &&
+    sinks.some((sink) => sink.kind === 'append_memory' && sink.scope === 'department')
+  const needsBots =
+    botsProp === undefined &&
+    sinks.some((sink) => sink.kind === 'append_memory' && sink.scope === 'bot')
+  const allBots = useBots(needsBots)
+  const hostBots = useMemo(
+    () => allBots.filter((bot) => bot.hostId === hostId && Boolean(bot.id)),
+    [allBots, hostId]
+  )
+  const bots = botsProp ?? hostBots
+  const contextDepartments = usePelagoHostDepartments(hostId)
+  const orgState = usePelagoOrgState({ hostId, target, enabled: needsDepartments })
+  const departments = useMemo(
+    () =>
+      (departmentsProp ?? orgState.state?.departments ?? contextDepartments).filter((dept) =>
+        Boolean(dept.deptId)
+      ),
+    [contextDepartments, departmentsProp, orgState.state?.departments]
+  )
   const rows = sinks.map((sink, idx) => ({ sink, idx, rowKey: getStableSinkKey(sink) }))
 
   const updateAt = (index: number, nextSink: PelagoPipelineStepSink) => {
@@ -204,42 +239,13 @@ export function PelagoPipelineSinksEditor({
                   />
                 </div>
               ) : sink.kind === 'append_memory' ? (
-                <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-[8rem_minmax(0,1fr)]">
-                  <Select
-                    value={sink.scope}
-                    onValueChange={(val) =>
-                      updateAt(idx, {
-                        ...sink,
-                        scope:
-                          val === 'bot' ? 'bot' : val === 'department' ? 'department' : 'shared'
-                      })
-                    }
-                  >
-                    <SelectTrigger size="sm" density="compact" className="w-full">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="shared">
-                        {t('pelago.pipelines.sinkScopeShared', 'Shared Brain')}
-                      </SelectItem>
-                      <SelectItem value="department">
-                        {t('pelago.pipelines.sinkScopeDepartment', 'Department Memory')}
-                      </SelectItem>
-                      <SelectItem value="bot">
-                        {t('pelago.pipelines.sinkScopeBot', 'Bot Memory')}
-                      </SelectItem>
-                    </SelectContent>
-                  </Select>
-                  <Input
-                    density="compact"
-                    value={sink.factTemplate}
-                    placeholder={t(
-                      'pelago.pipelines.sinkFact',
-                      'Memory fact template ({{prev.summary}})'
-                    )}
-                    onChange={(e) => updateAt(idx, { ...sink, factTemplate: e.target.value })}
-                  />
-                </div>
+                <PelagoPipelineAppendMemorySinkFields
+                  sink={sink}
+                  bots={bots}
+                  departments={departments}
+                  departmentsLoading={orgState.loading}
+                  onChange={(nextSink) => updateAt(idx, nextSink)}
+                />
               ) : sink.kind === 'notify_im' ? (
                 <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-[8rem_minmax(0,1fr)]">
                   <Select

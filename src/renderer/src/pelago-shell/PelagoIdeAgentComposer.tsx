@@ -1,4 +1,5 @@
 // Coding IDE AI Agent composer + live Git Changed Files Review strip inside PelagoIdeAgentPanel.
+import { useEffect, useRef } from 'react'
 import {
   ArrowUp,
   FileDiff,
@@ -15,6 +16,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { useTranslate } from '@/i18n/use-translate'
 import { getAgentLabel } from '@/lib/agent-catalog/agent-catalog'
+import { cn } from '@/lib/class-names'
 import { isImeCompositionKeyDown } from '@/lib/text-input/ime/ime-composition-keyboard-event'
 import type { TuiAgent } from '../../../shared/agent-launch/catalog/tui-agent'
 
@@ -61,6 +63,7 @@ export function PelagoIdeAgentComposer({
   starting,
   launchError,
   needsModelFabricSetup = false,
+  setupAttentionCount = 0,
   gitChangedCount,
   agentMode,
   selectedAgent,
@@ -78,6 +81,7 @@ export function PelagoIdeAgentComposer({
   starting: boolean
   launchError: string | null
   needsModelFabricSetup?: boolean
+  setupAttentionCount?: number
   gitChangedCount: number
   agentMode: IdeAgentMode
   selectedAgent: TuiAgent
@@ -90,6 +94,22 @@ export function PelagoIdeAgentComposer({
   onOpenModelFabricSettings?: () => void
 }): React.JSX.Element {
   const t = useTranslate()
+  const configureButtonRef = useRef<HTMLButtonElement | null>(null)
+  const setupBannerRef = useRef<HTMLDivElement | null>(null)
+
+  useEffect(() => {
+    if (!needsModelFabricSetup || setupAttentionCount <= 0) {
+      return
+    }
+    if (configureButtonRef.current) {
+      configureButtonRef.current.focus()
+    } else {
+      setupBannerRef.current?.focus()
+    }
+  }, [needsModelFabricSetup, setupAttentionCount])
+
+  const hasSetupAttention =
+    needsModelFabricSetup && (setupAttentionCount > 0 || Boolean(launchError))
 
   const modeLabel =
     agentMode === 'plan'
@@ -108,17 +128,28 @@ export function PelagoIdeAgentComposer({
 
       {needsModelFabricSetup ? (
         <div
+          ref={setupBannerRef}
+          tabIndex={-1}
+          role={hasSetupAttention ? 'alert' : 'status'}
           data-pelago-ide-direct-setup=""
-          className="space-y-1.5 rounded-lg border border-sidebar-border bg-sidebar-accent/60 px-2.5 py-2 text-2xs leading-relaxed text-sidebar-foreground"
+          data-pelago-ide-setup-attention={hasSetupAttention ? 'true' : undefined}
+          className={cn(
+            'space-y-1.5 rounded-lg border px-2.5 py-2 text-2xs leading-relaxed transition-colors',
+            hasSetupAttention
+              ? 'border-destructive/60 bg-destructive/10 text-foreground ring-1 ring-destructive/30'
+              : 'border-sidebar-border bg-sidebar-accent/60 text-sidebar-foreground'
+          )}
         >
-          <p>
-            {t(
-              'pelago.ide.directNeedsProvider',
-              'No Model Fabric provider is configured yet. Add an API key or local Ollama model, or switch to another coding agent below.'
-            )}
+          <p className={hasSetupAttention ? 'font-medium text-destructive' : undefined}>
+            {launchError ??
+              t(
+                'pelago.ide.directNeedsProvider',
+                'No Model Fabric provider is configured yet. Add an API key or local Ollama model, or switch to another coding agent below.'
+              )}
           </p>
           {onOpenModelFabricSettings ? (
             <button
+              ref={configureButtonRef}
               type="button"
               data-pelago-ide-open-model-fabric=""
               onClick={onOpenModelFabricSettings}

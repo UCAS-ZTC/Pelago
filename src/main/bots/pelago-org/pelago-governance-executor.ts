@@ -1,4 +1,5 @@
 // Executes owner-approved Pelago governance proposals and performs 1-click audit rollbacks.
+import { BotCreate } from '../../../shared/rpc-contract/bots-params'
 import type {
   PelagoGovernanceAuditRecord,
   PelagoGovernanceProposalRecord
@@ -109,10 +110,27 @@ export async function applyApprovedPelagoProposal(
       break
     }
     case 'bot.create': {
-      const created = await runtime.bots.create(
-        payload as Parameters<typeof runtime.bots.create>[0]
-      )
+      const parsed = BotCreate.safeParse(payload)
+      if (!parsed.success) {
+        const issue = parsed.error.issues[0]?.message ?? 'invalid parameters'
+        throw new InvalidArgumentError(`Invalid bot.create proposal payload: ${issue}`)
+      }
+      if (
+        parsed.data.fromShare ||
+        parsed.data.fromOffer ||
+        parsed.data.fromTemplate ||
+        parsed.data.handOff ||
+        parsed.data.takingOver ||
+        parsed.data.importFrom
+      ) {
+        throw new InvalidArgumentError(
+          'Governance bot.create proposals do not support share, offer, template, hand-off, or import payloads.'
+        )
+      }
+      const { departmentId: _departmentId, ...safeCreateInput } = parsed.data
+      const created = await runtime.bots.create(safeCreateInput)
       auditTargetId = created.id
+      beforeJson = JSON.stringify({ existed: false })
       afterJson = JSON.stringify({ botId: created.id, name: created.name })
       break
     }

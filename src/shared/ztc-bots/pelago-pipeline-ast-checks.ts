@@ -290,6 +290,20 @@ export function validatePipelineAstStructure(
         error = `Grounding gate "${id}" minGroundingRate must be between 0 and 1.`
       }
     }
+    if ((node.kind === 'agent_step' || node.kind === 'remote_agent_step') && node.sinks) {
+      for (const sink of node.sinks) {
+        if (sink.kind === 'append_memory') {
+          if (sink.scope === 'department' && !sink.departmentId?.trim()) {
+            error = `Step "${id}" department memory sink requires a departmentId.`
+            return
+          }
+          if (sink.scope === 'bot' && !sink.botId?.trim()) {
+            error = `Step "${id}" bot memory sink requires a botId.`
+            return
+          }
+        }
+      }
+    }
   })
 
   return error

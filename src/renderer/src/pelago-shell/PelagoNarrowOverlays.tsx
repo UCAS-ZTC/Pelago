@@ -1,10 +1,10 @@
 // Narrow-viewport modal drawer overlays (sidebar, projects tree, narrow IDE Explorer/Agent sheets) and shell-level dialogs.
-import { Suspense, useEffect, useRef } from 'react'
+import { Suspense, useEffect, useLayoutEffect, useRef } from 'react'
 import { lazyWithRetry } from '@/app-shell/startup/lazy-with-retry'
 import { useTranslate } from '@/i18n/use-translate'
 import { PelagoIdeAgentPanel } from './PelagoIdeAgentPanel'
 import { PelagoIdeExplorerSidebar } from './PelagoIdeExplorerSidebar'
-import type { PelagoIdeLeftTab } from './pelago-ide-layout-store'
+import { setPelagoIdeNarrowLeftSheetOpen, type PelagoIdeLeftTab } from './pelago-ide-layout-store'
 import { markPelagoWhatsNewSeen, OPEN_PELAGO_WHATS_NEW_EVENT } from './pelago-shell-preferences'
 import { PelagoWhatsNewSheet } from './PelagoWhatsNewSheet'
 
@@ -146,6 +146,12 @@ export function PelagoNarrowIdeSheets({
   onClose: () => void
 }): React.JSX.Element | null {
   const t = useTranslate()
+  const leftSheetVisible = narrowMode && showCursorIdeChrome && narrowIdeSheet === 'left'
+  useLayoutEffect(() => {
+    setPelagoIdeNarrowLeftSheetOpen(leftSheetVisible)
+    return () => setPelagoIdeNarrowLeftSheetOpen(false)
+  }, [leftSheetVisible])
+
   if (!narrowMode || !narrowIdeSheet) {
     return null
   }

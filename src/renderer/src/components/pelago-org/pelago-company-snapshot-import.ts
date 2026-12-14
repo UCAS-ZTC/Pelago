@@ -34,6 +34,13 @@ import {
 } from './pelago-company-snapshot-bots-topics'
 import { importSnapshotPipelinesToHost } from './pelago-company-snapshot-pipelines'
 import {
+  buildSnapshotGovernancePatch,
+  detectAutonomousGovernanceEscalation,
+  isFactoryDefaultOrgTerminology,
+  restoreSnapshotDepartmentHeads,
+  type PelagoAutonomousPolicyEscalation
+} from './pelago-company-snapshot-merge-helpers'
+import {
   applySharedMemoryImport,
   importSnapshotModelFabricProviders,
   importSnapshotModelFabricRouteGroups,
@@ -50,6 +57,15 @@ import {
 
 export { isLegacySnapshotRpcError } from './pelago-company-snapshot-patch'
 
+function ignoreLegacy<T>(fallback: T, extraCheck?: (err: unknown) => boolean) {
+  return (err: unknown): T => {
+    if (isLegacySnapshotRpcError(err) || extraCheck?.(err)) {
+      return fallback
+    }
+    throw err
+  }
+}
+
 async function fetchLiveSnapshotState(target: PelagoOrgRpcTarget) {
   const [
     orgState,
@@ -63,38 +79,15 @@ async function fetchLiveSnapshotState(target: PelagoOrgRpcTarget) {
   ] = await Promise.all([
     fetchPelagoOrgState(target),
     readZtcSharedHub(target),
-    fetchPelagoModelCatalog({ includeExcluded: true }, target).catch((err: unknown) => {
-      if (isLegacySnapshotRpcError(err)) {
-        return null
-      }
-      throw err
-    }),
-    listZtcEventRules(target).catch((err: unknown): { rules: ZtcEventRule[] } => {
-      if (isLegacySnapshotRpcError(err)) {
-        return { rules: [] }
-      }
-      throw err
-    }),
-    listModelFabricProviders(target).catch((err: unknown) => {
-      if (isLegacySnapshotRpcError(err)) {
-        return null
-      }
-      throw err
-    }),
-    listPelagoPipelines(target, false).catch((err: unknown) => {
-      if (isLegacyPipelinesRpcError(err) || isLegacySnapshotRpcError(err)) {
-        return { pipelines: [] }
-      }
-      throw err
-    }),
+    fetchPelagoModelCatalog({ includeExcluded: true }, target).catch(ignoreLegacy(null)),
+    listZtcEventRules(target).catch(ignoreLegacy<{ rules: ZtcEventRule[] }>({ rules: [] })),
+    listModelFabricProviders(target).catch(ignoreLegacy(null)),
+    listPelagoPipelines(target, false).catch(
+      ignoreLegacy({ pipelines: [] }, isLegacyPipelinesRpcError)
+    ),
     target.kind === 'environment'
       ? Promise.resolve(null)
-      : fetchPelagoA2aStatus(target).catch((err: unknown) => {
-          if (isLegacyA2aRpcError(err) || isLegacySnapshotRpcError(err)) {
-            return null
-          }
-          throw err
-        }),
+      : fetchPelagoA2aStatus(target).catch(ignoreLegacy(null, isLegacyA2aRpcError)),
     listLiveHostBotsForSnapshot(target)
   ])
   return {
@@ -109,12 +102,17 @@ async function fetchLiveSnapshotState(target: PelagoOrgRpcTarget) {
   }
 }
 
+export type PelagoSnapshotPreviewSummary = PelagoSnapshotDiffSummary & {
+  autonomousPolicyEscalation?: PelagoAutonomousPolicyEscalation | null
+}
+
 export async function previewPelagoSnapshotImport(
   incoming: PelagoCompanySnapshot,
   target: PelagoOrgRpcTarget,
   mode: PelagoSnapshotImportMode,
-  includeShellRules: boolean
-): Promise<PelagoSnapshotDiffSummary> {
+  includeShellRules: boolean,
+  options?: { includeAutonomousPolicy?: boolean }
+): Promise<PelagoSnapshotPreviewSummary> {
   const {
     orgState,
     sharedHub,
@@ -129,7 +127,7 @@ export async function previewPelagoSnapshotImport(
   const liveProviders = modelFabricRes?.providers ?? []
   const livePipelines = pipelinesRes.pipelines
   const existingFacts = parseBotMemoryFacts(sharedHub.memory).map((f) => f.text.trim())
-  return computePelagoSnapshotDiff(
+  const diff = computePelagoSnapshotDiff(
     incoming,
     {
       departmentIds: new Set(liveDepts.map((d) => d.deptId)),
@@ -142,7 +140,7 @@ export async function previewPelagoSnapshotImport(
       hasMemoryFacts: existingFacts.length > 0 && !isDefaultZtcSharedMemory(sharedHub.memory),
       liveMemoryFacts: new Set(existingFacts),
       hasCompanyPolicy: Boolean(modelCatalog?.companyPolicy),
-      hasCustomTerminology: Boolean(orgState.orgTerminology),
+      hasCustomTerminology: !isFactoryDefaultOrgTerminology(orgState.orgTerminology),
       definedDefaultKeys: readDefinedDefaultKeys(sharedHub.defaults),
       supportsModelFabric: modelFabricRes !== null,
       liveProviderIds: new Set(liveProviders.map((p) => p.id)),
@@ -159,6 +157,12 @@ export async function previewPelagoSnapshotImport(
     mode,
     includeShellRules
   )
+  const allowAutonomous = options?.includeAutonomousPolicy === true
+  const autonomousPolicyEscalation = detectAutonomousGovernanceEscalation(incoming, orgState)
+  const willUpdateGovernance =
+    Object.keys(buildSnapshotGovernancePatch(incoming, orgState, mode, { allowAutonomous }))
+      .length > 0
+  return { ...diff, willUpdateGovernance, autonomousPolicyEscalation }
 }
 
 export async function applyPelagoSnapshotImport(params: {
@@ -167,6 +171,7 @@ export async function applyPelagoSnapshotImport(params: {
   mode: PelagoSnapshotImportMode
   includeShellRules: boolean
   includePrivateNetwork?: boolean
+  includeAutonomousPolicy?: boolean
 }): Promise<{
   departmentsApplied: number
   rulesApplied: number
@@ -179,9 +184,17 @@ export async function applyPelagoSnapshotImport(params: {
   routeGroupsApplied: number
   routeGroupsSkippedLegacy: number
 }> {
-  const { incoming, target, mode, includeShellRules, includePrivateNetwork = false } = params
-  const { orgState, sharedHub, modelCatalog, rulesRes, modelFabricRes } =
+  const {
+    incoming,
+    target,
+    mode,
+    includeShellRules,
+    includePrivateNetwork = false,
+    includeAutonomousPolicy = false
+  } = params
+  const { orgState, sharedHub, modelCatalog, rulesRes, modelFabricRes, liveBots } =
     await fetchLiveSnapshotState(target)
+  const preExistingBotIds = new Set(liveBots.map((bot) => bot.id))
 
   const liveProviderIds =
     modelFabricRes === null ? null : new Set(modelFabricRes.providers.map((p) => p.id))
@@ -206,25 +219,9 @@ export async function applyPelagoSnapshotImport(params: {
     await saveZtcSharedDefaults(defaultsPatch, target)
   }
 
-  const governancePatch =
-    mode === 'replace'
-      ? {
-          ...(incoming.governancePolicy !== undefined
-            ? { governancePolicy: incoming.governancePolicy }
-            : {}),
-          ...(incoming.defaultDelegationTimeoutMinutes !== undefined
-            ? { defaultDelegationTimeoutMinutes: incoming.defaultDelegationTimeoutMinutes }
-            : {}),
-          ...(incoming.chiefGroupTriage !== undefined
-            ? { chiefGroupTriage: incoming.chiefGroupTriage }
-            : {}),
-          ...(incoming.orgTerminology !== undefined
-            ? { orgTerminology: incoming.orgTerminology }
-            : {})
-        }
-      : incoming.orgTerminology !== undefined && !orgState.orgTerminology
-        ? { orgTerminology: incoming.orgTerminology }
-        : {}
+  const governancePatch = buildSnapshotGovernancePatch(incoming, orgState, mode, {
+    allowAutonomous: includeAutonomousPolicy
+  })
   if (Object.keys(governancePatch).length > 0) {
     await savePelagoGovernanceSettings(governancePatch, target)
   }
@@ -256,6 +253,14 @@ export async function applyPelagoSnapshotImport(params: {
     departmentIdMap: snapshotIdToLiveId,
     target,
     mode
+  })
+
+  await restoreSnapshotDepartmentHeads({
+    incoming,
+    snapshotIdToLiveId,
+    mode,
+    target,
+    preExistingBotIds
   })
 
   await importSnapshotModelRegistry(incoming, modelCatalog, mode, target)

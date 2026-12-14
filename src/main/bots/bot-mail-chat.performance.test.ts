@@ -1,4 +1,10 @@
 import { afterEach, expect, it, vi } from 'vitest'
+
+const providerSwitchRelease = vi.hoisted(() => ({ released: true }))
+vi.mock(
+  '../../shared/agent-session/lifecycle/provider-switch/agent-session-provider-switch-release',
+  () => ({ isAgentSessionProviderSwitchReleased: () => providerSwitchRelease.released })
+)
 import { agentSessionConversationView } from '../../shared/agent-session/lifecycle/leases/agent-session-conversation-view'
 import { folderWorkspaceKey } from '../../shared/workspace/identity/workspace-scope'
 import { setStructuredAgentSessionHost } from '../native-chat/agent-session-wire/host/structured-agent-session-registry'
@@ -12,6 +18,7 @@ import { botHomeMailSession } from './bot-mail-chat'
 const HOME = '54889ba4-947c-4531-8221-8ab6aea262a9'
 
 afterEach(() => {
+  providerSwitchRelease.released = true
   setStructuredAgentSessionHost(null)
 })
 
@@ -113,12 +120,25 @@ it('reuses a reachable Home Chat with zero tab visibility commands at N and 10N,
     missingRig.mail.close()
   }
 
-  // Control 3: a provider mismatch (saved bot agent changed) does not reuse the old provider's Home.
+  // Control 3a: with Pelago's lossless cross-provider switch released, changing the bot's agent
+  // preserves the existing Home Chat with zero tab visibility commands.
+  const preservedRig = makeRig(10, false)
+  try {
+    preservedRig.bot.agent = 'codex'
+    expect(await botHomeMailSession(preservedRig.runtime, preservedRig.bot)).toBe(HOME)
+    expect(preservedRig.publishTab).toHaveBeenCalledTimes(0)
+  } finally {
+    preservedRig.mail.close()
+  }
+
+  // Control 3b: when provider switching is unreleased, a provider mismatch does not reuse the old Home.
+  providerSwitchRelease.released = false
   const mismatchRig = makeRig(10, false)
   try {
     mismatchRig.bot.agent = 'codex'
     await expect(botHomeMailSession(mismatchRig.runtime, mismatchRig.bot)).rejects.toThrow()
   } finally {
+    providerSwitchRelease.released = true
     mismatchRig.mail.close()
   }
 })

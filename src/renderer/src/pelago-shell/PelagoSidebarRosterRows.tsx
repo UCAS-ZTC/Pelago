@@ -34,12 +34,21 @@ export function groupPelagoRosterBots(
   labels: { leadership: string; unassigned: string },
   deptNameById?: ReadonlyMap<string, string>
 ): PelagoRosterGroup[] {
-  if (bots.length === 0) {
+  if (bots.length === 0 && (!deptNameById || deptNameById.size === 0)) {
     return []
   }
   const chiefs: Bot[] = []
   const byDept = new Map<string, { label: string; bots: Bot[] }>()
   const unassigned: Bot[] = []
+
+  if (deptNameById) {
+    for (const [deptId, rawName] of deptNameById.entries()) {
+      const trimmed = rawName.trim()
+      if (trimmed) {
+        byDept.set(`id:${deptId}`, { label: trimmed, bots: [] })
+      }
+    }
+  }
 
   for (const bot of bots) {
     const org = normalizeBotOrg(bot)
@@ -96,30 +105,45 @@ function buildRoleSubtitle(bot: Bot, terms: ResolvedPelagoOrgTerminology): strin
 export function PelagoSidebarRosterGroupHeader({
   groupId,
   label,
+  isEmpty = false,
   onAddEmployee
 }: {
   groupId: string
   label: string
+  isEmpty?: boolean
   onAddEmployee?: (deptId: string, deptName: string) => void
 }): React.JSX.Element {
   const t = useTranslate()
   const deptId = groupId.startsWith('dept:id:') ? groupId.slice('dept:id:'.length) : null
+  const addLabel = t('pelago.dept.newEmployeeTooltip', 'Create employee in {{dept}}', {
+    dept: label
+  })
   return (
-    <div className="group/dept flex items-center justify-between px-2 pb-0.5 text-3xs font-medium text-sidebar-foreground/70">
-      <span className="truncate">{label}</span>
-      {deptId && onAddEmployee ? (
+    <div className="flex flex-col gap-0.5">
+      <div className="group/dept flex items-center justify-between px-2 pb-0.5 text-3xs font-medium text-sidebar-foreground/70">
+        <span className="truncate">{label}</span>
+        {!isEmpty && deptId && onAddEmployee ? (
+          <button
+            type="button"
+            aria-label={addLabel}
+            title={addLabel}
+            onClick={() => onAddEmployee(deptId, label)}
+            className="rounded p-0.5 opacity-0 transition-opacity group-hover/dept:opacity-100 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+          >
+            <Plus className="size-3" aria-hidden />
+          </button>
+        ) : null}
+      </div>
+      {isEmpty && deptId && onAddEmployee ? (
         <button
           type="button"
-          aria-label={t('pelago.dept.newEmployeeTooltip', 'Create employee in {{dept}}', {
-            dept: label
-          })}
-          title={t('pelago.dept.newEmployeeTooltip', 'Create employee in {{dept}}', {
-            dept: label
-          })}
+          data-pelago-empty-dept-add={deptId}
+          aria-label={addLabel}
           onClick={() => onAddEmployee(deptId, label)}
-          className="rounded p-0.5 opacity-0 transition-opacity group-hover/dept:opacity-100 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+          className="mx-0.5 flex items-center gap-1.5 rounded-lg border border-dashed border-sidebar-border/80 px-2 py-1 text-left text-3xs text-sidebar-foreground/70 transition-colors hover:border-primary/45 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
         >
-          <Plus className="size-3" aria-hidden />
+          <Plus className="size-3 shrink-0" aria-hidden />
+          <span className="truncate">{t('pelago.dept.emptyAddEmployee', 'Create employee')}</span>
         </button>
       ) : null}
     </div>

@@ -13,7 +13,10 @@ import {
   type ModelFabricProvider,
   type ModelFabricRouteGroup
 } from '../../../../../../shared/model-fabric/model-fabric-schemas'
-import { PelagoDefaultModelPinButton } from './PelagoModelFabricDefaultStrip'
+import {
+  clearGlobalDefaultModelFabricIf,
+  PelagoDefaultModelPinButton
+} from './PelagoModelFabricDefaultStrip'
 import { upsertModelFabricRouteGroup } from './pelago-model-fabric-client'
 import { modelFabricRouteStrategyLabel } from './pelago-model-fabric-labels'
 import { PelagoModelFabricRouteGroupSheet } from './PelagoModelFabricRouteGroupSheet'
@@ -90,6 +93,11 @@ export function PelagoModelFabricRouteGroupsBlock({
             },
             target
           )
+          if (!enabled && (!target || target.kind === 'local')) {
+            clearGlobalDefaultModelFabricIf(
+              (cur) => cur.providerId === PELAGO_ROUTE_GROUP_PROVIDER_ID && cur.modelId === group.id
+            )
+          }
           if (mountedRef.current && targetKeyRef.current === opTarget) {
             onChanged()
           }

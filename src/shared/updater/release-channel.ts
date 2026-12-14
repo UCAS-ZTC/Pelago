@@ -12,10 +12,10 @@ export const RELEASE_CHANNEL_LABELS: Readonly<Record<ReleaseChannel, string>> = 
   adhoc: 'Adhoc'
 }
 
-/** Keep dev tags out of the 10-entry main releases feed, where hourlies would evict stable/RC updates. */
-export const HOURLY_RELEASE_REPO = 'stablyai/orca-hourly'
-export const ADHOC_RELEASE_REPO = 'stablyai/orca-adhoc'
+/** Pelago routes all release channels to its own repository so hidden dev channels never query upstream repos. */
 export const MAIN_RELEASE_REPO = ZTC_RELEASE_REPO
+export const HOURLY_RELEASE_REPO = MAIN_RELEASE_REPO
+export const ADHOC_RELEASE_REPO = MAIN_RELEASE_REPO
 
 /** The dev channels, each published to its own repo rather than the main one. */
 const DEDICATED_REPO_CHANNELS = ['hourly', 'adhoc'] as const

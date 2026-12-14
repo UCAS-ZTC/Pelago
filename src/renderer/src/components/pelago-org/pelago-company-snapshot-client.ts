@@ -13,6 +13,7 @@ import {
   type PelagoSnapshotModelFabricRouteGroup,
   type PelagoSnapshotSecretFinding
 } from '../../../../shared/ztc-bots/pelago-company-snapshot-schema'
+import { sliceAtCodeUnitLimit } from '../../../../shared/text/surrogate-safe-text-slice'
 import type { ZtcEventRule } from '../../../../shared/ztc-events/ztc-event-types'
 import { listModelFabricProviders } from '@/components/settings/bots/ztc-shared/pelago-model-fabric-client'
 import { fetchPelagoModelCatalog } from '@/components/settings/bots/ztc-shared/pelago-model-registry-client'
@@ -22,7 +23,10 @@ import {
   exportSnapshotA2aPeersFromHost,
   exportSnapshotPipelinesFromHost
 } from './pelago-company-snapshot-pipelines'
-import { exportSnapshotTopicsAndBots } from './pelago-company-snapshot-bots-topics'
+import {
+  exportSnapshotTopicsAndBots,
+  listLiveHostBotsForSnapshot
+} from './pelago-company-snapshot-bots-topics'
 import {
   fetchPelagoDepartmentMemory,
   fetchPelagoOrgState,
@@ -32,7 +36,8 @@ import {
 export {
   applyPelagoSnapshotImport,
   isLegacySnapshotRpcError,
-  previewPelagoSnapshotImport
+  previewPelagoSnapshotImport,
+  type PelagoSnapshotPreviewSummary
 } from './pelago-company-snapshot-import'
 
 const DOWNLOAD_URL_REVOKE_MS = 30_000
@@ -114,7 +119,7 @@ export async function exportPelagoCompanySnapshotFromHost(target: PelagoOrgRpcTa
   ])
 
   const liveDepts = orgState.departments ?? []
-  const [deptMemories, topicsAndBots] = await Promise.all([
+  const [deptMemories, topicsAndBots, liveBots] = await Promise.all([
     Promise.all(
       liveDepts.map(async (dept) => {
         try {
@@ -128,22 +133,30 @@ export async function exportPelagoCompanySnapshotFromHost(target: PelagoOrgRpcTa
         }
       })
     ),
-    exportSnapshotTopicsAndBots(target, sharedHub.topics ?? [])
+    exportSnapshotTopicsAndBots(target, sharedHub.topics ?? []),
+    listLiveHostBotsForSnapshot(target)
   ])
 
-  const departments: PelagoSnapshotDepartment[] = liveDepts.map((dept, idx) => ({
-    deptId: dept.deptId,
-    name: dept.name,
-    kind: dept.kind,
-    ...(dept.kindLabel !== null ? { kindLabel: dept.kindLabel } : {}),
-    parentDeptId: dept.parentDeptId,
-    accentToken: dept.accentToken,
-    sortOrder: dept.sortOrder,
-    autoSyncChannel: dept.autoSyncChannel,
-    ...(dept.charter !== null ? { charter: dept.charter } : {}),
-    ...(dept.modelPolicy != null ? { modelPolicy: dept.modelPolicy } : {}),
-    ...(deptMemories[idx] !== undefined ? { memory: deptMemories[idx] } : {})
-  }))
+  const botNameById = new Map(liveBots.map((bot) => [bot.id, bot.name]))
+  const departments: PelagoSnapshotDepartment[] = liveDepts.map((dept, idx) => {
+    const rawHeadName = dept.headBotId ? botNameById.get(dept.headBotId)?.trim() : undefined
+    const headBotName = rawHeadName ? sliceAtCodeUnitLimit(rawHeadName, 48) : undefined
+    return {
+      deptId: dept.deptId,
+      name: dept.name,
+      kind: dept.kind,
+      ...(dept.kindLabel !== null ? { kindLabel: dept.kindLabel } : {}),
+      parentDeptId: dept.parentDeptId,
+      headBotId: dept.headBotId,
+      ...(headBotName ? { headBotName } : {}),
+      accentToken: dept.accentToken,
+      sortOrder: dept.sortOrder,
+      autoSyncChannel: dept.autoSyncChannel,
+      ...(dept.charter !== null ? { charter: dept.charter } : {}),
+      ...(dept.modelPolicy != null ? { modelPolicy: dept.modelPolicy } : {}),
+      ...(deptMemories[idx] !== undefined ? { memory: deptMemories[idx] } : {})
+    }
+  })
 
   const eventRules: PelagoSnapshotEventRule[] = []
   let skippedRuleCount = 0

@@ -33,6 +33,7 @@ import {
 import type { PelagoCredentialVaultSummary } from '../../../../../../shared/ztc-bots/pelago-credential-vault-schema'
 import type { PelagoDepartmentRecord } from '../../../../../../shared/ztc-bots/pelago-department-schema'
 import { upsertPelagoVaultEntry, vaultCategoryLabel } from './pelago-credential-vault-client'
+import { formatPelagoVaultError } from './pelago-credential-vault-errors'
 import {
   PelagoCredentialVaultAclPicker,
   PelagoCredentialVaultSecretInputs
@@ -203,9 +204,7 @@ function VaultEntryForm({
           onClose()
         } catch (err) {
           toast.error(
-            err instanceof Error
-              ? err.message
-              : t('pelago.vault.saveFailed', 'Could not save entry.')
+            formatPelagoVaultError(err, t, t('pelago.vault.saveFailed', 'Could not save entry.'))
           )
         }
       },

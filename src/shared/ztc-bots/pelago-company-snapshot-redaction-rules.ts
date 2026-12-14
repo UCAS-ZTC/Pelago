@@ -71,7 +71,7 @@ export const MASK_BY_KIND: Partial<Record<PelagoSnapshotSecretKind, string>> = {
 }
 
 export const STRICT_IDENTIFIER_PATH =
-  /(?:^departments\[\d+\]\.(?:deptId|parentDeptId)$|^sharedTopics\[\d+\]\.name$|^bots\[\d+\]\.(?:agent|role|departmentId)$|^eventRules\[\d+\]\.(?:id|eventTypes\[\d+\]|routes\[\d+\]\.id|routes\[\d+\]\.action\.(?:eventType|emitResultEventType))$|^modelFabricProviders\[\d+\]\.(?:id|baseUrl)$|^modelFabricRouteGroups\[\d+\]\.(?:id|targets\[\d+\]\.providerId)$|^a2aPeers\[\d+\]\.(?:peerId|cardUrl|endpointUrl)$|^pipelines\[\d+\]\.(?:pipelineId|ownerBotId|schedule\.(?:cron|timezone))$|^pipelines\[\d+\]\.rootNode(?:\.(?:steps|branches|body|thenSteps|elseSteps)\[\d+\])*\.(?:id|pipelineId|peerId|outputKey)$|^(?:companyModelPolicy|(?:departments|bots)\[\d+\]\.modelPolicy)\.(?:tierChains|specialtyChains)\.[^.[]+\[\d+\]\.providerId$)/
+  /(?:^departments\[\d+\]\.(?:deptId|parentDeptId|headBotId)$|^sharedTopics\[\d+\]\.name$|^bots\[\d+\]\.(?:agent|role|departmentId)$|^eventRules\[\d+\]\.(?:id|eventTypes\[\d+\]|routes\[\d+\]\.id|routes\[\d+\]\.action\.(?:eventType|emitResultEventType))$|^modelFabricProviders\[\d+\]\.(?:id|baseUrl)$|^modelFabricRouteGroups\[\d+\]\.(?:id|targets\[\d+\]\.providerId)$|^a2aPeers\[\d+\]\.(?:peerId|cardUrl|endpointUrl)$|^pipelines\[\d+\]\.(?:pipelineId|ownerBotId|schedule\.(?:cron|timezone))$|^pipelines\[\d+\]\.rootNode(?:\.(?:steps|branches|body|thenSteps|elseSteps)\[\d+\])*\.(?:id|pipelineId|peerId|outputKey)$|^(?:companyModelPolicy|(?:departments|bots)\[\d+\]\.modelPolicy)\.(?:tierChains|specialtyChains)\.[^.[]+\[\d+\]\.providerId$)/
 
 const PIPELINE_NODE_PREFIX =
   'pipelines\\[\\d+\\]\\.rootNode(?:\\.(?:steps|branches|body|thenSteps|elseSteps)\\[\\d+\\])*'
@@ -89,7 +89,7 @@ export const MAX_LEN_RULES: readonly [RegExp, number][] = [
     40
   ],
   [
-    /^(?:orgTerminology\.companyName|departments\[\d+\]\.name|bots\[\d+\]\.(?:name|title|managerName))$/,
+    /^(?:orgTerminology\.companyName|departments\[\d+\]\.(?:name|headBotName)|bots\[\d+\]\.(?:name|title|managerName))$/,
     48
   ],
   [

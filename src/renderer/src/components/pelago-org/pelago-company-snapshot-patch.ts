@@ -1,5 +1,4 @@
 // Shared patch, topological sort, and add-before-forget memory sync primitives for `.pelago.json` import.
-import type { Translate } from '@/i18n/use-translate'
 import { parseBotMemoryFacts } from '../../../../shared/bot-memory-lines'
 import type {
   PelagoSnapshotDepartment,
@@ -195,41 +194,10 @@ export async function importSnapshotModelRegistry(
   }
 }
 
-export function formatSnapshotImportedToast(
-  t: Translate,
-  summary: {
-    departmentsApplied: number
-    rulesApplied: number
-    factsAdded: number
-    providersApplied: number
-    providersSkippedLegacy: number
-  }
-): string {
-  const counts = {
-    depts: summary.departmentsApplied,
-    rules: summary.rulesApplied,
-    facts: summary.factsAdded
-  }
-  if (summary.providersApplied > 0) {
-    return t(
-      'pelago.snapshot.importedWithProvidersToast',
-      'Imported snapshot ({{depts}} departments, {{rules}} rules, {{facts}} shared facts, {{providers}} providers).',
-      { ...counts, providers: summary.providersApplied }
-    )
-  }
-  if (summary.providersSkippedLegacy > 0) {
-    return t(
-      'pelago.snapshot.importedWithLegacyProvidersToast',
-      'Imported snapshot ({{depts}} departments, {{rules}} rules, {{facts}} shared facts; {{providers}} providers skipped on older host).',
-      { ...counts, providers: summary.providersSkippedLegacy }
-    )
-  }
-  return t(
-    'pelago.snapshot.importedToast',
-    'Imported snapshot ({{depts}} departments, {{rules}} rules, {{facts}} shared facts).',
-    counts
-  )
-}
+export {
+  formatSnapshotImportedToast,
+  type SnapshotImportToastSummary
+} from './pelago-company-snapshot-merge-helpers'
 
 export function formatSnapshotExportToasts(
   t: (key: string, fallback: string, vars?: Record<string, string | number>) => string,

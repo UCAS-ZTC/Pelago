@@ -100,6 +100,7 @@ let cachedState: PelagoIdeLayoutState | null = null
 let dedicatedEditorEnabled = false
 let dedicatedEditorWorktreeId: string | null = null
 let lastActiveIdeTarget: PelagoIdeKeepAliveTarget | null = null
+let narrowLeftSheetOpen = false
 const listeners = new Set<() => void>()
 const dedicatedListeners = new Set<() => void>()
 
@@ -284,6 +285,24 @@ export function usePelagoIdeDedicatedEditorActive(worktreeId?: string | null): b
   )
 }
 
+export function setPelagoIdeNarrowLeftSheetOpen(open: boolean): void {
+  if (narrowLeftSheetOpen === open) {
+    return
+  }
+  narrowLeftSheetOpen = open
+  for (const listener of dedicatedListeners) {
+    listener()
+  }
+}
+
+export function usePelagoIdeNarrowLeftSheetOpen(): boolean {
+  return useSyncExternalStore(
+    subscribeDedicated,
+    () => narrowLeftSheetOpen,
+    () => false
+  )
+}
+
 /** True when Engineering Mode's Left Explorer Sidebar is actively displaying FileExplorer (Files or Search). */
 export function usePelagoIdeExplorerVisible(): boolean {
   const layout = usePelagoIdeLayout()
@@ -292,9 +311,20 @@ export function usePelagoIdeExplorerVisible(): boolean {
     () => dedicatedEditorWorktreeId,
     () => null
   )
+  const narrowLeftOpen = usePelagoIdeNarrowLeftSheetOpen()
   return (
     activeWorktree !== null &&
-    layout.leftOpen &&
+    (layout.leftOpen || narrowLeftOpen) &&
     (layout.leftTab === 'explorer' || layout.leftTab === 'search')
+  )
+}
+
+/** True when Engineering Mode's Left Explorer Sidebar is actively displaying Source Control. */
+export function usePelagoIdeSourceControlVisible(): boolean {
+  const layout = usePelagoIdeLayout()
+  const ideWorkspaceActive = usePelagoIdeDedicatedEditorActive()
+  const narrowLeftOpen = usePelagoIdeNarrowLeftSheetOpen()
+  return (
+    ideWorkspaceActive && (layout.leftOpen || narrowLeftOpen) && layout.leftTab === 'source-control'
   )
 }

@@ -162,17 +162,19 @@ export function botStructuredSessionWiring(deps: {
       (botId) => botById(botId)?.name ?? null
     ),
     localBotHomeFilesystem,
-    (botId) => botById(botId) ?? null
+    (botId) => botById(botId) ?? null,
+    undefined,
+    deps.listDepartments ? { listDepartments: deps.listDepartments } : undefined
   )
   // The host's bots at install move their saved values out now, not when each next launches.
   const scrub = deps.scrubToolSecrets
   if (scrub) {
     void Promise.allSettled((deps.botsAtInstall ?? []).map((bot) => scrub(bot))).then((results) => {
-      for (const result of results) {
-        if (result.status === 'rejected') {
+      for (const r of results) {
+        if (r.status === 'rejected') {
           console.warn(
-            "[bots] moving a bot's saved tool values failed; its next launch retries",
-            result.reason
+            "[bots] moving a bot's saved tool values failed; retry next launch",
+            r.reason
           )
         }
       }
@@ -258,29 +260,25 @@ export function botStructuredSessionWiring(deps: {
       return tools
     },
     launchTools: {
-      changed: async (sessionId) => {
-        const launched = launchedTools.get(sessionId)
-        return (
-          launched !== undefined &&
+      changed: async (id) => {
+        const l = launchedTools.get(id)
+        return Boolean(
+          l &&
           (await sessionLaunchToolsChanged(
-            launched,
-            sessionHostMcpDelivered(sessionId),
-            liveDisabledHostMcpIds(sessionId)
+            l,
+            sessionHostMcpDelivered(id),
+            liveDisabledHostMcpIds(id)
           ))
         )
       },
-      outdated: (sessionId) => {
-        const launched = launchedTools.get(sessionId)
-        return launched !== undefined && sessionLaunchToolsOutdated(launched)
+      outdated: (id) => {
+        const l = launchedTools.get(id)
+        return l !== undefined && sessionLaunchToolsOutdated(l)
       },
-      hostChanges: async (sessionId) => {
-        const launched = launchedTools.get(sessionId)
-        return launched
-          ? sessionHostMcpChanges(
-              launched,
-              sessionHostMcpDelivered(sessionId),
-              liveDisabledHostMcpIds(sessionId)
-            )
+      hostChanges: async (id) => {
+        const l = launchedTools.get(id)
+        return l
+          ? sessionHostMcpChanges(l, sessionHostMcpDelivered(id), liveDisabledHostMcpIds(id))
           : new Map()
       }
     },

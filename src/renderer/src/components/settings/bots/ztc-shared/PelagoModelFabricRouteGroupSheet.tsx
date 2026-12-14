@@ -16,6 +16,7 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/
 import { Switch } from '@/components/ui/switch'
 import { useTranslate } from '@/i18n/use-translate'
 import { runWithFinally } from '@/lib/run-with-finally'
+import { isModelFabricRouteGroupRunnable } from '../../../../../../shared/model-fabric/model-fabric-readiness'
 import {
   MODEL_FABRIC_ROUTE_STRATEGIES,
   PELAGO_ROUTE_GROUP_PROVIDER_ID,
@@ -109,6 +110,16 @@ function RouteGroupSheetBody({
             },
             target
           )
+          if (
+            !isModelFabricRouteGroupRunnable(res.routeGroup, providerById) &&
+            (!target || target.kind === 'local')
+          ) {
+            clearGlobalDefaultModelFabricIf(
+              (cur) =>
+                cur.providerId === PELAGO_ROUTE_GROUP_PROVIDER_ID &&
+                cur.modelId === res.routeGroup.id
+            )
+          }
           onSaved(res.routeGroup)
           onClose()
           toast.success(t('pelago.modelFabric.groups.saved', 'Route group saved.'))

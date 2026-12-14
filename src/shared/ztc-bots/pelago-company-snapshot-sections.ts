@@ -45,6 +45,28 @@ export const SnapshotDepartmentSchema = lazyZodSchema(() =>
       .trim()
       .refine(isValidPelagoDepartmentId, 'Invalid parentDeptId in snapshot.')
       .nullable(),
+    headBotId: z
+      .string()
+      .trim()
+      .min(1)
+      .max(128)
+      .refine(
+        (v) => !CONTROL_CHAR_PATTERN.test(v),
+        'Department headBotId cannot contain control chars.'
+      )
+      .nullable()
+      .optional(),
+    headBotName: z
+      .string()
+      .trim()
+      .min(1)
+      .max(48)
+      .refine(
+        (v) => !CONTROL_CHAR_PATTERN.test(v),
+        'Department headBotName cannot contain control chars.'
+      )
+      .nullable()
+      .optional(),
     accentToken: z.enum(PELAGO_DEPARTMENT_ACCENTS),
     sortOrder: z.number().int().min(0).max(10_000),
     autoSyncChannel: z.boolean().optional(),

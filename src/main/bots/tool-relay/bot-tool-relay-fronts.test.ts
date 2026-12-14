@@ -3,13 +3,39 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { connect } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { DaemonClient } from '../../daemon/transport/client/daemon-client'
 import { DaemonServer } from '../../daemon/server/daemon-server'
 import { getDaemonSocketPath } from '../../daemon/launch/daemon-spawner'
 import { installProviderRelayRoute } from '../../provider-relay/provider-relay-route'
 import { BotToolRelay } from './bot-tool-relay'
 import { setAppEnvironment } from '../../../shared/app-lifecycle/app-environment'
+import {
+  loadWindowsSecurity,
+  resetWindowsSecurityLoadForTests,
+  setWindowsSecurityForTests
+} from '../../../shared/secure-storage/windows-security-addon'
+import { createFakeWindowsSecurity } from '../../../shared/secure-storage/windows-security-addon.test-fixture'
+import type * as WindowsJobObjectModule from '../../windows/windows-job-object'
+
+// On Windows dev checkouts without prebuilt native addons, fall back to a job-object test stub
+// (this test never spawns child processes) so the real daemon front and pipe cap still execute.
+vi.mock('../../windows/windows-job-object', async (importOriginal) => {
+  const actual = await importOriginal<typeof WindowsJobObjectModule>()
+  return {
+    ...actual,
+    windowsJobObjectApi: () =>
+      actual.windowsJobObjectApi()?.releaseJob
+        ? actual.windowsJobObjectApi()
+        : {
+            createKillOnCloseJob: () => ({}),
+            assignProcessToJob: () => true,
+            isProcessInJob: () => true,
+            terminateJob: () => true,
+            releaseJob: () => true
+          }
+  }
+})
 
 // Windows relays only where the app made the daemon's relay folder (under userData) owner-only.
 const userData = mkdtempSync(join(tmpdir(), 'tool-relay-fronts-user-'))
@@ -21,6 +47,22 @@ setAppEnvironment({
   onWillQuit: () => {},
   exit: () => {},
   getAppMetrics: () => []
+})
+
+let installedFakeWindowsSecurity = false
+
+beforeAll(() => {
+  if (process.platform === 'win32' && 'error' in loadWindowsSecurity()) {
+    setWindowsSecurityForTests(createFakeWindowsSecurity())
+    installedFakeWindowsSecurity = true
+  }
+})
+
+afterAll(() => {
+  if (installedFakeWindowsSecurity) {
+    resetWindowsSecurityLoadForTests()
+  }
+  rmSync(userData, { recursive: true, force: true })
 })
 
 const cleanups: (() => Promise<void> | void)[] = []

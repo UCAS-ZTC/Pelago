@@ -1,6 +1,5 @@
 // mcpServers.*: the host's own MCP server list, for any of the user's clients. Every change tells
 // the other clients to re-read.
-import { join } from 'node:path'
 import type { McpServer } from '../../../../shared/mcp-servers/mcp-servers'
 import {
   McpServerAdd,
@@ -19,14 +18,12 @@ import {
   McpServerUpdate,
   McpServersList
 } from '../../../../shared/rpc-contract/mcp-servers-params'
-import { botToolProblems } from '../../../bots/bot-tools-host'
 import { botToolsEpoch } from '../../../bots/bot-tools-revision'
 import {
   cancelHostListHealthChecks,
   joinHostListHealthCheck
 } from '../../../mcp-servers/mcp-host-list-health-checks'
 import { resolveBotToolInput } from '../../../bots/bot-tool-details'
-import { MCP_HOST_LIST_RELAY_OWNER } from '../../../bots/tool-relay/bot-tool-relay'
 import {
   readMcpHostList,
   setMcpAgentFileAllowed,
@@ -37,7 +34,6 @@ import {
   setMcpServerWorkspaces,
   updateMcpServer
 } from '../../../mcp-servers/mcp-host-list'
-import { mcpServerProblemTargets } from '../../../mcp-servers/mcp-host-list-launch'
 import { addMcpServers } from '../../../mcp-servers/mcp-host-list-add'
 import { mcpHostListFolder } from '../../../mcp-servers/mcp-host-list-folder'
 import { withMcpAgentProblems } from '../../../mcp-servers/mcp-agent-problems'
@@ -45,8 +41,8 @@ import { mcpServerConnection } from '../../../mcp-servers/mcp-server-connection'
 import { rpcCallerOperationKey } from '../callers/rpc-caller-identity'
 import { sharedMcpProcesses } from '../../../mcp-servers/shared-process/shared-mcp-processes'
 import { defineMethod, type RpcContext } from '../core'
-import { toolsHomeFor } from './bots-tools'
 import { mcpServersOfPaste } from '../../../mcp-servers/mcp-server-paste'
+import { resolveHostMcpServerProblems } from './mcp-servers-problems'
 import {
   agentMcpImportHost,
   copyAgentMcpServer,
@@ -172,35 +168,26 @@ export const MCP_SERVER_METHODS = [
     params: McpServerProblems,
     handler: (params, context) =>
       onHost(context, async () => {
-        const agent = params.agent ?? 'claude'
+        const agentKey = params.agent ?? 'auto'
         const remote = params.scope === 'remote'
         const folder = mcpHostListFolder()
         // A chat's tray checks only its own servers, so it starts none it doesn't list.
         const only = params.ids ? new Set(params.ids) : null
-        // The bots' check, run by that agent's CLI over the host's list: one per agent, scope and list
-        // write (epoch) at a time, so a request after an edit never joins a check of the old list. Read
-        // without waiting, so the request joins before a cancel sent right after it can arrive.
-        // Ids come from the checked run's own read, so a request that joins it gets that run's.
+        // One check per agent, scope and list write (epoch) at a time; falls back to safe local
+        // config validation on pure Pelago Direct hosts when no external CLI probe is available.
         const problems = await joinHostListHealthCheck(
-          `${agent}\0${remote ? 'remote' : 'all'}\0${only ? [...only].sort().join(',') : '*'}\0${botToolsEpoch(folder)}`,
+          `${agentKey}\0${remote ? 'remote' : 'all'}\0${only ? [...only].sort().join(',') : '*'}\0${botToolsEpoch(folder)}`,
           problemsClient(context, params.requestId),
           context.signal,
-          async (signal) => {
-            const { ids, names } = await mcpServerProblemTargets(agent, only, folder)
-            const home = await toolsHomeFor(context.runtime, agent, {
-              botId: MCP_HOST_LIST_RELAY_OWNER,
+          (signal) =>
+            resolveHostMcpServerProblems({
+              runtime: context.runtime,
+              requestedAgent: params.agent,
+              remote,
+              only,
               folder,
-              signInFolder: join(folder, '.orca', 'sign-in'),
-              otherBotFolders: []
+              signal
             })
-            const byName = await botToolProblems(home, { remote, signal, only: names })
-            return Object.fromEntries(
-              Object.entries(byName).flatMap(([name, problem]) => {
-                const id = ids.get(name)
-                return id ? [[id, problem] as const] : []
-              })
-            )
-          }
         )
         return { problems }
       })

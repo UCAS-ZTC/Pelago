@@ -33,12 +33,14 @@ function ModelFabricSectionBody({
   target,
   targetKey,
   offline,
-  refreshSignal
+  refreshSignal,
+  onChanged
 }: {
   target?: ZtcSharedRuntimeTarget
   targetKey: string
   offline?: boolean
   refreshSignal: number
+  onChanged?: () => void
 }): React.JSX.Element {
   const t = useTranslate()
   const [providers, setProviders] = useState<ModelFabricProvider[]>([])
@@ -111,6 +113,10 @@ function ModelFabricSectionBody({
   useEffect(() => {
     loadRef.current = load
   }, [load])
+  const onChangedRef = useRef(onChanged)
+  useEffect(() => {
+    onChangedRef.current = onChanged
+  }, [onChanged])
 
   useEffect(() => {
     void load()
@@ -136,6 +142,7 @@ function ModelFabricSectionBody({
       return copy
     })
     void loadRef.current()
+    onChangedRef.current?.()
   }
 
   const {
@@ -283,7 +290,10 @@ function ModelFabricSectionBody({
         targetKey={targetKey}
         target={target}
         offline={offline}
-        onChanged={() => void loadRef.current()}
+        onChanged={() => {
+          void loadRef.current()
+          onChangedRef.current?.()
+        }}
       />
 
       <PelagoModelFabricAddDialog
@@ -320,6 +330,7 @@ function ModelFabricSectionBody({
           setProviders((prev) => prev.filter((p) => p.id !== id))
           setSelectedId(null)
           void loadRef.current()
+          onChangedRef.current?.()
         }}
       />
     </section>
@@ -329,11 +340,13 @@ function ModelFabricSectionBody({
 export function PelagoModelFabricSection({
   target,
   offline,
-  refreshSignal = 0
+  refreshSignal = 0,
+  onChanged
 }: {
   target?: ZtcSharedRuntimeTarget
   offline?: boolean
   refreshSignal?: number
+  onChanged?: () => void
 }): React.JSX.Element {
   const targetKey = modelFabricTargetKey(target)
   return (
@@ -343,6 +356,7 @@ export function PelagoModelFabricSection({
       targetKey={targetKey}
       offline={offline}
       refreshSignal={refreshSignal}
+      onChanged={onChanged}
     />
   )
 }

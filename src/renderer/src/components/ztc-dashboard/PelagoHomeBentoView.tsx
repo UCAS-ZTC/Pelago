@@ -1,4 +1,6 @@
 // Three-state adaptive Briefing view for Pelago Home: empty (0 bots), serene idle (greeting + Ask Chief), and active Bento.
+import { useLiveAccessRequests } from '@/components/activity/inbox/use-live-access-requests'
+import { useLiveDashboardSnapshot } from '@/components/dashboard/snapshot/useLiveDashboardSnapshot'
 import { usePelagoTopBarMounted } from '@/pelago-shell/pelago-topbar-context'
 import {
   PelagoBriefingEmptyState,
@@ -12,6 +14,7 @@ import type { ZtcEventRule } from '../../../../shared/ztc-events/ztc-event-types
 import { PelagoDepartmentEfficiencyCard } from '../pelago-org/PelagoDepartmentEfficiencyCard'
 import type { PelagoOrgStateSnapshot } from '../pelago-org/pelago-org-client'
 import { ACTIVE_DELEGATION_STATUSES } from '../pelago-org/pelago-org-pyramid-metrics'
+import { useHostBotNeedsYouMap } from '../pelago-org/pelago-team-sidebar-sorting'
 import { PelagoAskChiefBar } from './PelagoAskChiefBar'
 import { PelagoCardsSection } from './PelagoCardsSection'
 import { PelagoBriefingDigestMenu } from './PelagoDigestControls'
@@ -21,6 +24,8 @@ import { PelagoSystemStatusStrip } from './PelagoSystemStatusStrip'
 import type { ActiveDrillDown } from './ZtcCardDrillDownView'
 import { usePelagoDigestRunner } from './use-pelago-digest-runner'
 import type { ZtcCardsRuntimeTarget } from './ztc-cards-client'
+
+const ATTENTION_DELEGATION_STATUSES = new Set(['failed', 'escalated', 'stalled', 'submitted'])
 
 export function PelagoHomeBentoView({
   hostId,
@@ -90,6 +95,9 @@ export function PelagoHomeBentoView({
   onSelectDrillDown: (active: ActiveDrillDown) => void
 }): React.JSX.Element {
   const isCompanyDesk = usePelagoTopBarMounted()
+  const dashboard = useLiveDashboardSnapshot()
+  const accessRequests = useLiveAccessRequests()
+  const needsYouByBotId = useHostBotNeedsYouMap(bots)
   const {
     digestBusy,
     digestUnavailable,
@@ -117,10 +125,24 @@ export function PelagoHomeBentoView({
       onGenerate={handleGenerateDigest}
     />
   )
-  const activeDelegations = (orgState?.delegations ?? []).filter((d) =>
+  const delegations = orgState?.delegations ?? []
+  const activeDelegations = delegations.filter((d) =>
     ACTIVE_DELEGATION_STATUSES.has(d.status)
   ).length
-  const hasOrgActivity = pendingApprovalCount > 0 || activeDelegations > 0
+  const hasAttentionDelegation = delegations.some((d) =>
+    ATTENTION_DELEGATION_STATUSES.has(d.status)
+  )
+  const hasHostAccessRequest = accessRequests.some((request) => request.hostId === hostId)
+  const hasBotNeedsYou = needsYouByBotId.size > 0
+  const hasBlockedCodingAgent = dashboard.cards.some((card) => card.bucket === 'attention')
+  const hasNeedsYouInboxItems =
+    pendingApprovalCount > 0 ||
+    (orgState?.pendingProposals?.length ?? 0) > 0 ||
+    hasAttentionDelegation ||
+    hasHostAccessRequest ||
+    hasBotNeedsYou ||
+    hasBlockedCodingAgent
+  const hasOrgActivity = pendingApprovalCount > 0 || activeDelegations > 0 || hasNeedsYouInboxItems
 
   if (initialLoading && cards.length === 0 && !hasOrgActivity && !error) {
     return <div data-pelago-home-bento="loading" className="min-h-[40vh]" aria-busy="true" />

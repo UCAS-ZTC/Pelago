@@ -125,7 +125,11 @@ export async function applyDepartmentUpsert(
     ? allDepts.map((entry) => (entry.deptId === existing.deptId ? simDept : entry))
     : [...allDepts, simDept]
   const desiredSet = desiredMembers ? new Set(desiredMembers) : null
-  const planBotPatch = (bot: (typeof bots)[number], realDeptId: string): PelagoBotOrg | null => {
+  const planBotPatch = (
+    bot: (typeof bots)[number],
+    realDeptId: string,
+    allowClearHeadMgr: boolean
+  ): PelagoBotOrg | null => {
     const org = normalizeBotOrg(bot)
     let next: PelagoBotOrg | null = null
     if (desiredSet) {
@@ -149,7 +153,10 @@ export async function applyDepartmentUpsert(
       const promote = input.promoteHeadToLead !== false && base.role === 'member'
       const needsDept = base.departmentId !== realDeptId && base.role !== 'chief'
       const clearConflictingMgr =
-        base.managerBotId !== null && base.role !== 'chief' && input.headBotId === bot.id
+        allowClearHeadMgr &&
+        base.managerBotId !== null &&
+        base.role !== 'chief' &&
+        input.headBotId === bot.id
       if (promote || needsDept || clearConflictingMgr) {
         next = buildBotOrgRecord(base, {
           ...(promote ? { role: 'lead' } : {}),
@@ -161,11 +168,20 @@ export async function applyDepartmentUpsert(
     return next
   }
 
-  const simBots = bots.map((bot) => {
-    const patch = planBotPatch(bot, simDeptId)
-    return patch ? { ...bot, org: patch } : bot
-  })
-  const graphCheck = validateEffectiveOrgGraph(simBots, simDepts)
+  const simulateBots = (allowClearHeadMgr: boolean) =>
+    bots.map((bot) => {
+      const patch = planBotPatch(bot, simDeptId, allowClearHeadMgr)
+      return patch ? { ...bot, org: patch } : bot
+    })
+  let shouldClearHeadMgr = input.promoteHeadToLead !== false
+  let graphCheck = validateEffectiveOrgGraph(simulateBots(shouldClearHeadMgr), simDepts)
+  if (!graphCheck.ok && !shouldClearHeadMgr) {
+    const retryCheck = validateEffectiveOrgGraph(simulateBots(true), simDepts)
+    if (retryCheck.ok) {
+      shouldClearHeadMgr = true
+      graphCheck = retryCheck
+    }
+  }
   if (!graphCheck.ok) {
     throw new InvalidArgumentError(graphCheck.message)
   }
@@ -189,7 +205,7 @@ export async function applyDepartmentUpsert(
   const touchedDeptIds = new Set<string>([saved.deptId])
   try {
     for (const bot of bots) {
-      const patch = planBotPatch(bot, saved.deptId)
+      const patch = planBotPatch(bot, saved.deptId, shouldClearHeadMgr)
       if (!patch) {
         continue
       }

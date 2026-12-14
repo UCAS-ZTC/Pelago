@@ -23,6 +23,7 @@ import type { IdeAgentMode } from './PelagoIdeAgentComposer'
 import {
   claimPelagoIdeAgentSession,
   releasePelagoIdeAgentSessionClaim,
+  sanitizePelagoIdeSessionTitle,
   setPelagoIdeAgentSession
 } from './pelago-ide-agent-session-registry'
 
@@ -146,11 +147,12 @@ export async function launchPelagoIdeAgentSession({
     void closeStructuredAgentSession(target, sessionId).catch(() => undefined)
     return { ok: 'stale' }
   }
+  const cleanTitle = (sanitizePelagoIdeSessionTitle(prompt) || prompt.trim()).slice(0, 28)
   setPelagoIdeAgentSession({
     sessionId,
     tabId,
     agent,
-    title: prompt.slice(0, 28),
+    title: cleanTitle,
     hostId,
     worktreeId
   })

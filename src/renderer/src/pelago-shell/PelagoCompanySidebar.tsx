@@ -339,42 +339,42 @@ export function PelagoCompanySidebar({
               <Plus className="size-3.5 shrink-0" aria-hidden />
               <span>{t('pelago.sidebar.hireFirst', 'Hire first employee')}</span>
             </button>
-          ) : (
-            rosterGroups.map((group) => (
-              <div key={group.id} className="flex flex-col gap-0.5">
-                {group.label ? (
-                  <PelagoSidebarRosterGroupHeader
-                    groupId={group.id}
-                    label={group.label}
-                    onAddEmployee={(deptId, deptName) =>
-                      navAndClose(() =>
-                        openBotTemplates(undefined, {
-                          departmentId: deptId,
-                          departmentName: deptName,
-                          hostId
-                        })
-                      )
-                    }
-                  />
-                ) : null}
-                {group.bots.map((bot) => (
-                  <PelagoSidebarBotRow
-                    key={`${bot.hostId}:${bot.id}`}
-                    bot={bot}
-                    terms={terms}
-                    isActive={activeView === 'terminal' && activeBotId === bot.id}
-                    needsYouCount={needsYouByBotId.get(bot.id) ?? 0}
-                    isUnread={unreadByBotKey.get(botRefKey(bot)) === true}
-                    onOpen={() =>
-                      runNav(() => {
-                        void openBotHomeTab(bot)
-                      }, onAfterNavigate)
-                    }
-                  />
-                ))}
-              </div>
-            ))
-          )}
+          ) : null}
+          {rosterGroups.map((group) => (
+            <div key={group.id} className="flex flex-col gap-0.5">
+              {group.label ? (
+                <PelagoSidebarRosterGroupHeader
+                  groupId={group.id}
+                  label={group.label}
+                  isEmpty={group.bots.length === 0}
+                  onAddEmployee={(deptId, deptName) =>
+                    navAndClose(() =>
+                      openBotTemplates(undefined, {
+                        departmentId: deptId,
+                        departmentName: deptName,
+                        hostId
+                      })
+                    )
+                  }
+                />
+              ) : null}
+              {group.bots.map((bot) => (
+                <PelagoSidebarBotRow
+                  key={`${bot.hostId}:${bot.id}`}
+                  bot={bot}
+                  terms={terms}
+                  isActive={activeView === 'terminal' && activeBotId === bot.id}
+                  needsYouCount={needsYouByBotId.get(bot.id) ?? 0}
+                  isUnread={unreadByBotKey.get(botRefKey(bot)) === true}
+                  onOpen={() =>
+                    runNav(() => {
+                      void openBotHomeTab(bot)
+                    }, onAfterNavigate)
+                  }
+                />
+              ))}
+            </div>
+          ))}
         </section>
 
         <PelagoCompanySidebarChannelsSection

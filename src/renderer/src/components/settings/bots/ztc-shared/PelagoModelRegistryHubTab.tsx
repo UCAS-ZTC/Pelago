@@ -337,7 +337,12 @@ export function PelagoModelRegistryHubTab({
         className="hidden"
         onChange={handleFileChange}
       />
-      <PelagoModelFabricSection target={target} offline={offline} refreshSignal={refreshSignal} />
+      <PelagoModelFabricSection
+        target={target}
+        offline={offline}
+        refreshSignal={refreshSignal}
+        onChanged={() => void load(true)}
+      />
       <PelagoModelRoutingRoiStrip
         target={target ?? ownBotHost().target}
         companyPolicy={policy}
