@@ -73,7 +73,7 @@ function defaultActionForKind(
     case 'run_command':
       return {
         kind: 'run_command',
-        command: 'echo "{\\"ok\\": true}"',
+        command: 'node -e "console.log(JSON.stringify({ ok: true }))"',
         emitResultEventType: 'bot.custom'
       }
     case 'emit_event':
@@ -92,7 +92,7 @@ function defaultActionForKind(
     case 'run_pipeline':
       return {
         kind: 'run_pipeline',
-        pipelineId: 'research-verify-card'
+        pipelineId: ''
       }
   }
 }

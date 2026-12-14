@@ -25,6 +25,7 @@ export function PelagoPipelinesOverlays({
   composerState,
   importOpen,
   runInputPipeline,
+  runInputDefaultWorktreeId,
   runBusy,
   evalTarget,
   inspectedEvidence,
@@ -48,17 +49,22 @@ export function PelagoPipelinesOverlays({
   composerState: { open: boolean; editing: PelagoPipelineDefinition | null; key: number }
   importOpen: boolean
   runInputPipeline: PelagoPipelineDefinition | null
+  runInputDefaultWorktreeId?: string | null
   runBusy: boolean
   evalTarget: { pipelineId: string; pipelineName: string; runId: string } | null
   inspectedEvidence: { evidence: ZtcEvidenceRef; title: string } | null
   onCloseComposer: () => void
   onSavedComposer: (pipelineId: string, runId?: string) => void
-  onTriggerRunFromComposer?: (pipeline: PelagoPipelineDefinition) => void
+  onTriggerRunFromComposer?: (
+    pipeline: PelagoPipelineDefinition,
+    worktreeId?: string | null
+  ) => void
   onCloseImport: () => void
   onCloseRunInput: () => void
   onRunWithInput: (
     pipe: PelagoPipelineDefinition,
-    input: Record<string, unknown>
+    input: Record<string, unknown>,
+    worktreeId?: string | null
   ) => Promise<boolean>
   onCloseEval: () => void
   onCloseEvidence: () => void
@@ -91,9 +97,14 @@ export function PelagoPipelinesOverlays({
       />
 
       <PelagoPipelineRunInputDialog
-        key={runInputPipeline ? `${hostId}:${runInputPipeline.pipelineId}` : 'closed'}
+        key={
+          runInputPipeline
+            ? `${hostId}:${runInputPipeline.pipelineId}:${runInputDefaultWorktreeId ?? ''}`
+            : 'closed'
+        }
         pipeline={runInputPipeline}
         hostId={hostId}
+        initialWorktreeId={runInputDefaultWorktreeId}
         offline={offline}
         busy={runBusy}
         onClose={onCloseRunInput}

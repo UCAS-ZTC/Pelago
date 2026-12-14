@@ -1,5 +1,4 @@
 // RPC methods for Pelago Verified Artifacts & Source Grounding (`pelago.artifacts.*`).
-import { parseBotMemoryFacts } from '../../../../shared/bot-memory-lines'
 import {
   PelagoArtifactExtractParams,
   PelagoArtifactGetParams,
@@ -8,13 +7,8 @@ import {
   PelagoArtifactRemoveParams,
   PelagoArtifactVerifyParams
 } from '../../../../shared/ztc-bots/pelago-verified-artifact-rpc-params'
-import { resolveArtifactSourceInput } from '../../../bots/pelago-artifacts/pelago-artifact-source-reader'
 import { resolveExtractBudgetGuard } from '../../../bots/pelago-model-routing/pelago-extract-budget-guard'
-import {
-  authorizePelagoGovernance,
-  isLocalHumanCliCaller,
-  resolveCallerBotFromRpc
-} from '../../../bots/pelago-org/pelago-governance-runtime-auth'
+import { authorizePelagoGovernance } from '../../../bots/pelago-org/pelago-governance-runtime-auth'
 import { getHostModelFabricService } from '../../../model-fabric/model-fabric-runtime-service'
 import { collectActiveModelFabricVaultSecrets } from '../../../pelago-direct/pelago-direct-model-catalog'
 import { scrubDirectToolText } from '../../../pelago-direct/pelago-direct-output-sanitizer'
@@ -23,29 +17,12 @@ import {
   verifyClaimsDeterministically
 } from '../../../pelago-grounding/pelago-grounded-extractor'
 import { defineMethod, InvalidArgumentError } from '../core'
+import {
+  normalizeFactTextForProvenance,
+  requireArtifactCaller,
+  resolveArtifactSourceForCaller
+} from './pelago-artifacts-caller-auth'
 import { PELAGO_ARTIFACTS_OFFICE_PREVIEW_METHOD } from './pelago-artifacts-office-preview'
-
-function requireArtifactCaller(
-  context: Parameters<Parameters<typeof defineMethod>[0]['handler']>[1],
-  params: { callerSessionId?: string; botToken?: string },
-  operation: string
-) {
-  const resolved = resolveCallerBotFromRpc(context, params)
-  const isHumanCli = isLocalHumanCliCaller(context, params, resolved)
-  const isAgentCaller = resolved.isAgent && !isHumanCli
-  if (isAgentCaller && !resolved.callerBot) {
-    throw new InvalidArgumentError(
-      `${operation} requires the owner desktop/CLI or a verified local bot session.`
-    )
-  }
-  return { ...resolved, isAgentCaller }
-}
-
-function normalizeFactTextForProvenance(raw: string): string {
-  const cleaned = raw.trim().replace(/^[*-]\s+/, '')
-  const parsed = parseBotMemoryFacts(`- ${cleaned}`)[0]?.text
-  return parsed?.trim() || cleaned
-}
 
 export const PELAGO_ARTIFACTS_METHODS = [
   defineMethod({
@@ -57,16 +34,7 @@ export const PELAGO_ARTIFACTS_METHODS = [
       const { runtime } = context
       const vaultSecrets = await collectActiveModelFabricVaultSecrets().catch(() => [])
       try {
-        const source = await resolveArtifactSourceInput({
-          runtime,
-          filePath: params.filePath,
-          text: params.text,
-          sourceLabel: params.sourceLabel,
-          worktreeId: params.worktreeId,
-          isAgentCaller: resolved.isAgentCaller,
-          callerBotId: resolved.callerBot?.id ?? null,
-          callerBotFolder: resolved.callerBot?.folder ?? null
-        })
+        const source = await resolveArtifactSourceForCaller({ context, params, resolved })
         const svc = getHostModelFabricService()
         svc.setBotResolver((botId) => runtime.bots.list().find((b) => b.id === botId))
 
@@ -124,16 +92,7 @@ export const PELAGO_ARTIFACTS_METHODS = [
       const { runtime } = context
       const vaultSecrets = await collectActiveModelFabricVaultSecrets().catch(() => [])
       try {
-        const source = await resolveArtifactSourceInput({
-          runtime,
-          filePath: params.filePath,
-          text: params.text,
-          sourceLabel: params.sourceLabel,
-          worktreeId: params.worktreeId,
-          isAgentCaller: resolved.isAgentCaller,
-          callerBotId: resolved.callerBot?.id ?? null,
-          callerBotFolder: resolved.callerBot?.folder ?? null
-        })
+        const source = await resolveArtifactSourceForCaller({ context, params, resolved })
         const activeStep = resolved.verifiedSessionId
           ? await runtime.pelagoPipelines
               .findActiveStepBySession(resolved.verifiedSessionId)

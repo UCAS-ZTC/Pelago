@@ -1,4 +1,5 @@
 import type { ProjectGroupSettingsEntry } from '../repository/hooks/use-supported-group-hook-settings'
+import type { TuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent'
 import type { ProjectGroupingModel } from '../../../../../shared/sidebar-list/sections/project-section-grouping'
 import type { Repo } from '../../../../../shared/repository/repo-types'
 import type { Bot } from '../../../../../shared/bot-types'
@@ -30,6 +31,8 @@ export type SettingsNavigationBuildOptions = {
   accountSelfDeleteAvailable?: boolean
   /** This computer or the default host serves `mcpServers.*`. */
   mcpServersAvailable?: boolean
+  /** Plan A opt-in external CLI/IDE harnesses enabled by the user. */
+  pelagoEnabledExternalAgents?: readonly TuiAgent[]
   projectGroups?: readonly ProjectGroupSettingsEntry[]
   repos: readonly Repo[]
   bots: readonly Bot[]

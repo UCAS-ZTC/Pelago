@@ -1,0 +1,117 @@
+// Plan A-aware Settings search entry filters for Agents and Accounts sections.
+import {
+  hasAnyEnabledExternalAgents,
+  isAccountProviderAllowedByPelagoPolicy
+} from '../../../../../shared/agent-launch/catalog/pelago-external-agent-policy'
+import type { TuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent'
+import { translate } from '@/i18n/i18n'
+import type { Translate } from '@/i18n/use-translate'
+import { getAccountsClaudeSearchEntries } from '../accounts/accounts-claude-search'
+import { getAccountsCopilotSearchEntries } from '../accounts/accounts-copilot-search'
+import {
+  getAccountsAntigravitySearchEntries,
+  getAccountsCodexSearchEntries,
+  getAccountsCursorSearchEntries,
+  getAccountsDeepSeekSearchEntries,
+  getAccountsGrokSearchEntries,
+  getAccountsLocationSearchEntries,
+  getAccountsOpencodeSearchEntries,
+  getAccountsZcodePlanSearchEntries
+} from '../accounts/accounts-search'
+import { getAgentsPaneSearchEntries } from '../agents/agents-search'
+import { getAgentCacheTimerSearchEntries } from '../agents/behavior/agent-cache-timer-search'
+import { getAgentCliUpdateCheckTitle } from '../agents/behavior/agent-cli-update-check-copy'
+import { getAgentStatusHooksTitle } from '../agents/behavior/agent-status-hooks-copy'
+import { getClaudeSubagentNavigationTitle } from '../agents/behavior/claude-subagent-navigation-copy'
+import { getCodexHistorySharingTitle } from '../agents/behavior/codex-history-sharing-copy'
+import type { SettingsSearchEntry } from '../search/settings-search'
+
+export function buildPlanAAgentsSearchEntries(args: {
+  isWebClient: boolean
+  isLocalWindowsHost: boolean
+  enabledExternalAgents?: readonly TuiAgent[] | null
+}): SettingsSearchEntry[] {
+  const hasExternalAgents = hasAnyEnabledExternalAgents(args.enabledExternalAgents)
+  const baseEntries = getAgentsPaneSearchEntries({
+    includeAgentAwake: !args.isWebClient,
+    includeAgentChatChoice: !args.isWebClient,
+    includeAgentRuntime: args.isLocalWindowsHost,
+    includeAgentWorkspaceTrust: !args.isWebClient && hasExternalAgents,
+    includeDeleteAgentHistory: !args.isWebClient,
+    includeCodexTerminalServerIsolation: !args.isWebClient && hasExternalAgents
+  })
+  if (hasExternalAgents) {
+    return baseEntries
+  }
+  const hiddenExternalTitles = new Set<string>([
+    getAgentStatusHooksTitle(),
+    getAgentCliUpdateCheckTitle(),
+    getClaudeSubagentNavigationTitle(),
+    getCodexHistorySharingTitle(),
+    ...getAgentCacheTimerSearchEntries().map((entry) => entry.title)
+  ])
+  return baseEntries.filter(
+    (entry) =>
+      (!('id' in entry) || entry.id !== 'claude-subagent-navigation') &&
+      !hiddenExternalTitles.has(entry.title)
+  )
+}
+
+export function buildPlanAAccountsSearchEntries(
+  enabledExternalAgents?: readonly TuiAgent[] | null,
+  t: Translate = translate
+): SettingsSearchEntry[] {
+  const hasExternalAgents = hasAnyEnabledExternalAgents(enabledExternalAgents)
+  const entries: SettingsSearchEntry[] = [
+    {
+      title: t('pelago.accounts.modelFabricTitle', 'Pelago Model Fabric & API Keys'),
+      description: t(
+        'pelago.accounts.modelFabricDesc',
+        'Configure API keys, custom endpoints, local Ollama models, and fallback route groups for DeepSeek, OpenAI, Anthropic, Gemini, MiniMax, and Qwen inside Shared Brain → Model Routing.'
+      ),
+      keywords: [
+        'model fabric',
+        'model routing',
+        'api key',
+        'deepseek',
+        'openai',
+        'anthropic',
+        'gemini',
+        'minimax',
+        'qwen',
+        'ollama'
+      ]
+    }
+  ]
+  if (hasExternalAgents) {
+    entries.push(...getAccountsLocationSearchEntries())
+  }
+  if (isAccountProviderAllowedByPelagoPolicy('claude', enabledExternalAgents)) {
+    entries.push(...getAccountsClaudeSearchEntries())
+  }
+  if (isAccountProviderAllowedByPelagoPolicy('codex', enabledExternalAgents)) {
+    entries.push(...getAccountsCodexSearchEntries())
+  }
+  if (isAccountProviderAllowedByPelagoPolicy('opencode', enabledExternalAgents)) {
+    entries.push(...getAccountsOpencodeSearchEntries())
+  }
+  if (isAccountProviderAllowedByPelagoPolicy('grok', enabledExternalAgents)) {
+    entries.push(...getAccountsGrokSearchEntries())
+  }
+  if (isAccountProviderAllowedByPelagoPolicy('antigravity', enabledExternalAgents)) {
+    entries.push(...getAccountsAntigravitySearchEntries())
+  }
+  if (isAccountProviderAllowedByPelagoPolicy('cursor', enabledExternalAgents)) {
+    entries.push(...getAccountsCursorSearchEntries())
+  }
+  if (isAccountProviderAllowedByPelagoPolicy('copilot', enabledExternalAgents)) {
+    entries.push(...getAccountsCopilotSearchEntries())
+  }
+  if (isAccountProviderAllowedByPelagoPolicy('zcode', enabledExternalAgents)) {
+    entries.push(...getAccountsZcodePlanSearchEntries())
+  }
+  if (isAccountProviderAllowedByPelagoPolicy('deepseek', enabledExternalAgents)) {
+    entries.push(...getAccountsDeepSeekSearchEntries())
+  }
+  return entries
+}

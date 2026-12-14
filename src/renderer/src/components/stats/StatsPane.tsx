@@ -1,6 +1,11 @@
-import { useEffect, useState } from 'react'
-import { BarChart3, Bot, Check, ChevronDown, Clock, GitPullRequest } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { BarChart3, Bot, Check, ChevronDown, Clock, Coins, GitPullRequest } from 'lucide-react'
 import { useAppStore } from '../../store'
+import {
+  hasAnyEnabledExternalAgents,
+  isStatsUsageTabAllowedByPelagoPolicy
+} from '../../../../shared/agent-launch/catalog/pelago-external-agent-policy'
+import type { RuntimeClientTarget } from '../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import { StatCard } from './StatCard'
 import { ClaudeUsagePane } from './ClaudeUsagePane'
 import { CodexUsagePane } from './CodexUsagePane'
@@ -8,6 +13,7 @@ import { GrokUsagePane } from './GrokUsagePane'
 import { OpenCodeUsagePane } from './OpenCodeUsagePane'
 import { MuseUsagePane } from './MuseUsagePane'
 import { UsageOverviewPane } from './UsageOverviewPane'
+import { PelagoStatsFinopsSection } from './PelagoStatsFinopsSection'
 import {
   StatsHostCaption,
   StatsHostScope,
@@ -67,9 +73,15 @@ function formatTrackingSince(
   })
 }
 
-type UsageTab = 'overview' | 'claude' | 'codex' | 'opencode' | 'muse' | 'grok'
+type UsageTab = 'pelago' | 'overview' | 'claude' | 'codex' | 'opencode' | 'muse' | 'grok'
 
 const USAGE_ANALYTICS_OPTIONS = [
+  {
+    id: 'pelago',
+    get label() {
+      return translate('pelago.stats.tabPelagoFabric', 'Pelago Direct & Model Fabric')
+    }
+  },
   {
     id: 'overview',
     get label() {
@@ -109,6 +121,9 @@ const USAGE_ANALYTICS_OPTIONS = [
 ] as const satisfies readonly { id: UsageTab; label: string }[]
 
 function UsageAnalyticsOptionIcon({ tab }: { tab: UsageTab }): React.JSX.Element {
+  if (tab === 'pelago') {
+    return <Coins className="size-3.5 text-muted-foreground" />
+  }
   if (tab === 'overview') {
     return <BarChart3 className="size-3.5 text-muted-foreground" />
   }
@@ -124,6 +139,7 @@ export function StatsPane({ host = LOCAL_STATS_HOST }: { host?: StatsHost }): Re
       {(usageSupport, view) => (
         <StatsPaneContent
           key={usageHostKey(host.target)}
+          hostTarget={host.target}
           hostName={host.name}
           usageSupport={usageSupport}
           view={view}
@@ -134,10 +150,12 @@ export function StatsPane({ host = LOCAL_STATS_HOST }: { host?: StatsHost }): Re
 }
 
 function StatsPaneContent({
+  hostTarget,
   hostName,
   usageSupport,
   view
 }: {
+  hostTarget: RuntimeClientTarget
   hostName: string | null
   usageSupport: StatsHostUsageSupport
   /** The store's view of this host; a new one (contact returned) reads it again. */
@@ -148,11 +166,25 @@ function StatsPaneContent({
   const summary = useAppStore((s) => s.statsSummary)
   const fetchStatsSummary = useAppStore((s) => s.fetchStatsSummary)
   const recordFeatureInteraction = useAppStore((s) => s.recordFeatureInteraction)
-  const [activeUsageTab, setActiveUsageTab] = useState<UsageTab>('overview')
-  // Grok credits come from this computer's status bar, so a remote host has no Grok tab.
-  const usageOptions = hostName
-    ? USAGE_ANALYTICS_OPTIONS.filter((option) => option.id !== 'grok')
-    : USAGE_ANALYTICS_OPTIONS
+  const enabledExternalAgents = useAppStore((s) => s.settings?.pelagoEnabledExternalAgents)
+  const hasExternalAgents = hasAnyEnabledExternalAgents(enabledExternalAgents)
+  const [activeUsageTab, setActiveUsageTab] = useState<UsageTab>('pelago')
+  // Under Plan A, Pelago Direct & Model Fabric FinOps is always primary; external CLI transcript tabs show only when opted in.
+  const usageOptions = useMemo(() => {
+    const allowedExternalTabs = USAGE_ANALYTICS_OPTIONS.filter((option) => {
+      if (option.id === 'pelago' || option.id === 'overview') {
+        return false
+      }
+      if (hostName && option.id === 'grok') {
+        return false
+      }
+      return isStatsUsageTabAllowedByPelagoPolicy(option.id, enabledExternalAgents)
+    })
+    return [
+      USAGE_ANALYTICS_OPTIONS[0],
+      ...(allowedExternalTabs.length > 0 ? [USAGE_ANALYTICS_OPTIONS[1], ...allowedExternalTabs] : [])
+    ]
+  }, [enabledExternalAgents, hostName])
   const activeUsageOption =
     usageOptions.find((option) => option.id === activeUsageTab) ?? usageOptions[0]
 
@@ -167,7 +199,8 @@ function StatsPaneContent({
   return (
     <div className="space-y-5">
       {hostName ? <StatsHostCaption name={hostName} /> : null}
-      {summary ? (
+      {summary &&
+      (summary.totalAgentsSpawned > 0 || summary.totalPRsCreated > 0 || hasExternalAgents) ? (
         <div className="space-y-3">
           {summary.totalAgentsSpawned === 0 && summary.totalPRsCreated === 0 ? (
             <div className="flex min-h-[8rem] items-center justify-center rounded-lg border border-dashed border-border/60 bg-card/30 text-sm text-muted-foreground">
@@ -208,64 +241,70 @@ function StatsPaneContent({
       <div className="space-y-4">
         <div className="flex items-center justify-between gap-3">
           <h3 className="text-sm font-semibold text-foreground">
-            {t('auto.components.stats.StatsPane.c79f073d4c', 'Usage Analytics')}
+            {activeUsageOption.id === 'pelago'
+              ? t('pelago.stats.tabPelagoFabric', 'Pelago Direct & Model Fabric')
+              : t('auto.components.stats.StatsPane.c79f073d4c', 'Usage Analytics')}
           </h3>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                data-testid="usage-provider-select"
-                aria-label={t(
-                  'auto.components.stats.StatsPane.42d3e0bdf7',
-                  'Usage analytics provider: {{value0}}',
-                  { value0: activeUsageOption.label }
-                )}
-                className="min-w-36 justify-between"
-              >
-                <span className="flex min-w-0 items-center gap-2">
-                  <UsageAnalyticsOptionIcon tab={activeUsageOption.id} />
-                  <span className="truncate">{activeUsageOption.label}</span>
-                </span>
-                <ChevronDown className="ml-1 size-3.5 text-muted-foreground" aria-hidden />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-44">
-              {usageOptions.map((option) => (
-                <DropdownMenuItem key={option.id} onSelect={() => setActiveUsageTab(option.id)}>
+          {usageOptions.length > 1 ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  data-testid="usage-provider-select"
+                  aria-label={t(
+                    'auto.components.stats.StatsPane.42d3e0bdf7',
+                    'Usage analytics provider: {{value0}}',
+                    { value0: activeUsageOption.label }
+                  )}
+                  className="min-w-36 justify-between"
+                >
                   <span className="flex min-w-0 items-center gap-2">
-                    <UsageAnalyticsOptionIcon tab={option.id} />
-                    <span className="truncate">{option.label}</span>
+                    <UsageAnalyticsOptionIcon tab={activeUsageOption.id} />
+                    <span className="truncate">{activeUsageOption.label}</span>
                   </span>
-                  <Check
-                    className={`ml-auto size-3.5 ${
-                      activeUsageTab === option.id ? 'opacity-100' : 'opacity-0'
-                    }`}
-                    aria-hidden
-                  />
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
+                  <ChevronDown className="ml-1 size-3.5 text-muted-foreground" aria-hidden />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-56">
+                {usageOptions.map((option) => (
+                  <DropdownMenuItem key={option.id} onSelect={() => setActiveUsageTab(option.id)}>
+                    <span className="flex min-w-0 items-center gap-2">
+                      <UsageAnalyticsOptionIcon tab={option.id} />
+                      <span className="truncate">{option.label}</span>
+                    </span>
+                    <Check
+                      className={`ml-auto size-3.5 ${
+                        activeUsageOption.id === option.id ? 'opacity-100' : 'opacity-0'
+                      }`}
+                      aria-hidden
+                    />
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : null}
         </div>
 
         {/* Mount only the active panel to avoid hidden layout/focus churn jittering the scroll-tracked settings page. */}
         <div key={view}>
-          {usageSupport === 'checking' ? (
+          {activeUsageOption.id === 'pelago' ? (
+            <PelagoStatsFinopsSection target={hostTarget} refreshSeq={view} />
+          ) : usageSupport === 'checking' ? (
             // Panes would start reads before the host says whether it can answer them.
             <ClaudeUsageLoadingState title={activeUsageOption.label} />
           ) : usageSupport === 'unsupported' && hostName ? (
             <StatsHostTooOldNotice name={hostName} />
-          ) : activeUsageTab === 'overview' ? (
+          ) : activeUsageOption.id === 'overview' ? (
             <UsageOverviewPane />
-          ) : activeUsageTab === 'claude' ? (
+          ) : activeUsageOption.id === 'claude' ? (
             <ClaudeUsagePane />
-          ) : activeUsageTab === 'codex' ? (
+          ) : activeUsageOption.id === 'codex' ? (
             <CodexUsagePane />
-          ) : activeUsageTab === 'opencode' ? (
+          ) : activeUsageOption.id === 'opencode' ? (
             <OpenCodeUsagePane />
-          ) : activeUsageTab === 'muse' ? (
+          ) : activeUsageOption.id === 'muse' ? (
             <MuseUsagePane />
           ) : (
             <GrokUsagePane />

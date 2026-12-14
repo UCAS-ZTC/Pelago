@@ -11,6 +11,7 @@ import { createLocalizedCatalog } from '@/i18n/localized-catalog'
 import { getGeneralProjectRuntimeSearchEntries } from './project-runtime/general-project-runtime-search'
 import { getGeneralSupportSearchEntries } from './general-support-search'
 import { getUpdateDelayDescription, getUpdateDelayTitle } from '../updates/update-delay-copy'
+import { useAppStore } from '@/store/index'
 
 export const getGeneralWorkspaceSearchDescriptors = createLocalizedCatalog(() => [
   generalSetting(GENERAL_SETTING_ANCHORS.folder, {
@@ -33,7 +34,7 @@ export const getGeneralWorkspaceSearchDescriptors = createLocalizedCatalog(() =>
     ),
     description: translate(
       'auto.components.settings.general.search.externalWorktreesDescription',
-      'Choose whether worktrees created outside Orca appear by default.'
+      'Choose whether worktrees created outside Pelago appear by default.'
     ),
     keywords: [
       ...translateSearchKeyword('settings.general.search.keywords.source', 'source'),
@@ -139,17 +140,17 @@ export const getGeneralNavigationSearchEntries = createLocalizedCatalog(() => [
   }
 ])
 
-export const getGeneralCliSearchEntries = createLocalizedCatalog(() => [
-  {
+const getGeneralCliCommandSearchEntry = createLocalizedCatalog(
+  (): SettingsSearchEntry => ({
     title: translate('settings.general.cli.otherTerminals', '{{command}} in other terminals', {
-      command: 'orca'
+      command: 'pelago'
     }),
     description: translate(
       'auto.components.settings.general.search.ca529079bf',
-      'Register or remove the Orca CLI command.'
+      'Register or remove the Pelago CLI command.'
     ),
     keywords: [
-      translate('auto.components.settings.general.search.327e3fa70d', 'Orca CLI'),
+      translate('auto.components.settings.general.search.327e3fa70d', 'Pelago CLI'),
       ...translateSearchKeyword('settings.general.search.keywords.command_line', 'command line'),
       ...translateSearchKeyword('auto.components.settings.general.search.924a660a78', 'cli'),
       ...translateSearchKeyword('auto.components.settings.general.search.fb4f338a3d', 'path'),
@@ -167,21 +168,42 @@ export const getGeneralCliSearchEntries = createLocalizedCatalog(() => [
       { key: 'auto.components.settings.general.search.0a00691c06', fallback: 'shell command' }
     ]),
     targetSectionId: 'cli'
-  },
-  {
+  })
+)
+
+const getGeneralCliSkillSearchEntry = createLocalizedCatalog(
+  (): SettingsSearchEntry => ({
     targetSectionId: GENERAL_SETTING_ANCHORS.cliSkill,
-    title: translate('settings.general.cli.skillTitle', 'Orca skill for agents'),
+    title: translate('settings.general.cli.skillTitle', 'Pelago skill for agents'),
     description: translate(
       'auto.components.settings.general.search.244e3fb4c8',
-      'Install the Orca skill so agents know to use the Orca CLI.'
+      'Install the Pelago skill so agents know to use the Pelago CLI.'
     ),
     keywords: [
       translate('auto.components.settings.general.search.2d9f7b42df', 'Agent skill'),
       ...translateSearchKeyword('auto.components.settings.general.search.bda108e66c', 'skill'),
       ...translateSearchKeyword('auto.components.settings.general.search.baa263d6d8', 'agents')
     ]
-  }
-])
+  })
+)
+
+type GeneralCliSearchOptions = {
+  hasExternalAgents?: boolean
+}
+
+function hasEnabledExternalAgentsInStore(): boolean {
+  const enabled = useAppStore.getState().settings?.pelagoEnabledExternalAgents
+  return Array.isArray(enabled) && enabled.length > 0
+}
+
+export function getGeneralCliSearchEntries(
+  options: GeneralCliSearchOptions = {}
+): SettingsSearchEntry[] {
+  const includeCliSkill = options.hasExternalAgents ?? hasEnabledExternalAgentsInStore()
+  return includeCliSkill
+    ? [getGeneralCliCommandSearchEntry(), getGeneralCliSkillSearchEntry()]
+    : [getGeneralCliCommandSearchEntry()]
+}
 
 export const getGeneralUpdateSearchEntries = createLocalizedCatalog(() => [
   ...(isWebClientLocation() ? [] : [getAutomaticUpdatesSettingCopy()]),
@@ -189,7 +211,7 @@ export const getGeneralUpdateSearchEntries = createLocalizedCatalog(() => [
     title: translate('auto.components.settings.general.search.0504f69ba0', 'Check for updates'),
     description: translate(
       'auto.components.settings.general.search.79ff46776e',
-      'Check for app updates and install a newer Orca version.'
+      'Check for app updates and install a newer Pelago version.'
     ),
     keywords: [
       ...translateSearchKeyword('settings.general.search.keywords.about', 'about'),
@@ -215,6 +237,7 @@ export const getGeneralUpdateSearchEntries = createLocalizedCatalog(() => [
 
 type GeneralPaneSearchOptions = {
   includeProjectRuntime?: boolean
+  hasExternalAgents?: boolean
 }
 
 export function getGeneralPaneSearchEntries(
@@ -227,7 +250,7 @@ export function getGeneralPaneSearchEntries(
     ...getGeneralDestinationSearchEntries(),
     ...(options.includeProjectRuntime === false ? [] : getGeneralProjectRuntimeSearchEntries()),
     ...getGeneralEditorSearchEntries(),
-    ...getGeneralCliSearchEntries(),
+    ...getGeneralCliSearchEntries({ hasExternalAgents: options.hasExternalAgents }),
     ...getGeneralUpdateSearchEntries(),
     ...getGeneralSupportSearchEntries()
   ]

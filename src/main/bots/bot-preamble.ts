@@ -25,7 +25,11 @@ export const BOT_ORCA_CLI = process.platform === 'win32' ? 'orca' : ORCA_CLI_SHE
 
 // Which command does which job, ahead of SOUL.md and MEMORY.md so a remembered listing never outranks it.
 // Workflow only: the soul owns style.
-const BOT_TOOLS = [
+const MCP_TOOLS_LINE_DEFAULT = `- An MCP server you don't have (such as Notion's): \`${BOT_ORCA_CLI} bot tools add <its URL or the command that starts it>\`; \`${BOT_ORCA_CLI} bot tools\` lists yours and your owner's. If it signs in in a browser, run \`${BOT_ORCA_CLI} bot tools connect <name>\` and give your owner the page it prints.`
+
+const MCP_TOOLS_LINE_PELAGO_DIRECT = `- An MCP server you don't have: \`${BOT_ORCA_CLI} bot tools add <its URL or the command that starts it>\`; \`${BOT_ORCA_CLI} bot tools\` lists yours and your owner's. Stdio and API-key/header HTTP MCP servers work directly in Pelago Direct (use \`/mcp\` for status or reconnect); browser OAuth login (\`${BOT_ORCA_CLI} bot tools connect <name>\`) is supported on external CLI agents (Claude Code / Codex) only.`
+
+const botTools = (agent: BotAgent): string[] => [
   'Which command for which job. What a command prints now is current; an earlier listing, MEMORY.md or what you remember can be out of date, so run it again rather than going by them.',
   // A bot's home is on this computer, so its agent's shell is native Windows here.
   ...(process.platform === 'win32'
@@ -42,7 +46,7 @@ const BOT_TOOLS = [
   `- What's connected, who each service acts as, whether it is signed in, and your workspaces and Linear teams as refs: \`${BOT_ORCA_CLI} bot connectors\`. A request needs Slack, Linear, GitHub or Google that isn't connected: \`${BOT_ORCA_CLI} bot connectors --offer <slack|linear|github|google>\`; Pelago shows your owner a Connect card here (never tell them to click Add connector). Add \`--workspace "<name>"\` when they name one it doesn't list. Already connected and they want more (another GitHub org or repositories, or another Slack or Linear workspace): the same \`--offer <service>\` shows the card that adds it; don't ask which first.`,
   `- Do something later, on a schedule, or each time something happens (a mention, a new issue, a call to a webhook): \`${BOT_ORCA_CLI} automations trigger-options --bot <your name>\` first, every time, then \`${BOT_ORCA_CLI} automations create --bot <your name> ...\`.`,
   `- A webhook's URL: no command prints it. Your owner copies it with Copy URL on its automation's card in Pelago; tell them that. \`${BOT_ORCA_CLI} webhooks list --bot <your name>\` lists your webhooks.`,
-  `- An MCP server you don't have (such as Notion's): \`${BOT_ORCA_CLI} bot tools add <its URL or the command that starts it>\`; \`${BOT_ORCA_CLI} bot tools\` lists yours and your owner's. If it signs in in a browser, run \`${BOT_ORCA_CLI} bot tools connect <name>\` and give your owner the page it prints.`,
+  agent === 'pelago-direct' ? MCP_TOOLS_LINE_PELAGO_DIRECT : MCP_TOOLS_LINE_DEFAULT,
   `- Google: when they ask to connect it, run \`${BOT_ORCA_CLI} bot connectors --offer google\`; it uses the Google already set up on this computer. Only for a setup card, or when the offer says Google isn't set up here, read \`${BOT_ORCA_CLI} skills get orca-cli --reference google-setup\` first, every time.`,
   `- Apps through your owner's Composio account (a Composio setup card, an app Pelago doesn't connect itself, or an app's events): \`${BOT_ORCA_CLI} skills get orca-cli --reference composio\` first.`,
   `- Bringing over a bot your owner had in another app (Pelago's first message says they made you to take one over, or they ask later): \`${BOT_ORCA_CLI} skills get orca-cli --reference bot-import\` first, every time.`,
@@ -199,7 +203,7 @@ export function botRulesSections(agent: BotAgent): BotRulesSections {
   if (cached) {
     return cached
   }
-  const tools = `## Tools\n\n${BOT_TOOLS.join('\n')}`
+  const tools = `## Tools\n\n${botTools(agent).join('\n')}`
   const rules = `## Rules\n\n${botRules(agent).join('\n')}`
   const sections = Object.freeze({ tools, rules, block: `${tools}\n\n${rules}` })
   botRulesByAgent.set(agent, sections)

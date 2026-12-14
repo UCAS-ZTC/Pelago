@@ -70,7 +70,10 @@ function PelagoPipelinesWorkspace({
   const [selectedRunId, setSelectedRunId] = useState<string | null>(null)
   const [narrowRunSheetOpen, setNarrowRunSheetOpen] = useState(false)
   const [importOpen, setImportOpen] = useState(false)
-  const [runInputPipeline, setRunInputPipeline] = useState<PelagoPipelineDefinition | null>(null)
+  const [runInputRequest, setRunInputRequest] = useState<{
+    pipeline: PelagoPipelineDefinition
+    initialWorktreeId?: string | null
+  } | null>(null)
   const [composerState, setComposerState] = useState<{
     open: boolean
     editing: PelagoPipelineDefinition | null
@@ -147,13 +150,13 @@ function PelagoPipelinesWorkspace({
     onRefresh: () => void refresh()
   })
 
-  const handleTriggerRun = (pipe: PelagoPipelineDefinition) => {
+  const handleTriggerRun = (pipe: PelagoPipelineDefinition, initialWorktreeId?: string | null) => {
     const vars = extractPipelineInputVariables(pipe.rootNode, pipe.defaultState)
     if (vars.length > 0) {
-      setRunInputPipeline(pipe)
+      setRunInputRequest({ pipeline: pipe, initialWorktreeId })
       return
     }
-    void handleRunPipeline(pipe, {})
+    void handleRunPipeline(pipe, {}, initialWorktreeId)
   }
 
   if (unsupported) {
@@ -374,7 +377,8 @@ function PelagoPipelinesWorkspace({
         a2aPeers={a2aSnapshot?.peers}
         composerState={composerState}
         importOpen={importOpen}
-        runInputPipeline={runInputPipeline}
+        runInputPipeline={runInputRequest?.pipeline ?? null}
+        runInputDefaultWorktreeId={runInputRequest?.initialWorktreeId}
         runBusy={busyPipeId !== null}
         evalTarget={evalTarget}
         inspectedEvidence={inspectedEvidence}
@@ -387,8 +391,8 @@ function PelagoPipelinesWorkspace({
         }}
         onCloseImport={() => setImportOpen(false)}
         onTriggerRunFromComposer={handleTriggerRun}
-        onCloseRunInput={() => setRunInputPipeline(null)}
-        onRunWithInput={(pipe, input) => handleRunPipeline(pipe, input)}
+        onCloseRunInput={() => setRunInputRequest(null)}
+        onRunWithInput={(pipe, input, worktreeId) => handleRunPipeline(pipe, input, worktreeId)}
         onCloseEval={() => setEvalTarget(null)}
         onCloseEvidence={() => setInspectedEvidence(null)}
         onRefresh={() => void refresh()}

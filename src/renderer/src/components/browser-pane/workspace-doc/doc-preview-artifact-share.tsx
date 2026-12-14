@@ -11,6 +11,7 @@ import {
 } from '@/lib/files/artifacts/file-artifact-source-key'
 import { basename } from '@/lib/path'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
+import { useAppStore } from '@/store/index'
 import {
   isWindowsAbsolutePathLike,
   normalizeRuntimePathForComparison,
@@ -107,7 +108,11 @@ export function buildDocPreviewShareControl(
   filePath: string,
   location: DocPreviewGrantLocation | null
 ): React.ReactNode {
-  if (!location || !isShareableHtmlPath(filePath)) {
+  if (
+    useAppStore.getState().settings?.pelagoCloudCompatEnabled !== true ||
+    !location ||
+    !isShareableHtmlPath(filePath)
+  ) {
     return undefined
   }
   const sourceKey = fileArtifactSourceKey(docPreviewGrantFileOwner(location.owner), filePath)

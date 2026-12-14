@@ -13,7 +13,7 @@ import type {
 import type { RateLimitState } from '../../../../../shared/agent-usage/rate-limits/rate-limit-types'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 
-export function useAccountsPaneRoster(scopeEnvironmentId: string | null) {
+export function useAccountsPaneRoster(scopeEnvironmentId: string | null, enabled = true) {
   const [rosterRevision, reloadRoster] = useReducer((revision: number) => revision + 1, 0)
   const [ownerCodexAccounts, setCodexAccounts] =
     useState<CodexRateLimitAccountsState>(emptyCodexAccountsState)
@@ -27,6 +27,9 @@ export function useAccountsPaneRoster(scopeEnvironmentId: string | null) {
   } | null>(null)
 
   useEffect(() => {
+    if (!enabled) {
+      return
+    }
     const owner: RuntimeClientTarget = scopeEnvironmentId
       ? { kind: 'environment', environmentId: scopeEnvironmentId }
       : { kind: 'local' }
@@ -59,7 +62,7 @@ export function useAccountsPaneRoster(scopeEnvironmentId: string | null) {
     return () => {
       watcher.close()
     }
-  }, [scopeEnvironmentId, rosterRevision])
+  }, [enabled, scopeEnvironmentId, rosterRevision])
 
   return {
     ownerCodexAccounts,

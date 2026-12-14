@@ -7,6 +7,16 @@ import { resolveDynamicOrgBotTarget } from '../../shared/ztc-bots/pelago-org-tre
 import { parseJsonRecord, toJsonRecord } from './feishu-ws-frame-reassembler'
 import type { TelegramMessage } from './telegram-bot-types'
 
+export type ImUnsupportedAttachmentKind = 'image' | 'file' | 'audio' | 'video' | 'sticker' | 'media'
+
+export const IM_UNSUPPORTED_ATTACHMENT_NOTICE =
+  '当前 IM 桥接仅支持文本消息；请发送文字指令，或回到 Pelago 桌面端处理图片与文件。\n' +
+  'IM Bridge currently supports text messages only. Please send a text prompt or use Pelago Desktop for images and files.'
+
+export const IM_CAPTION_ATTACHMENT_IGNORED_NOTICE =
+  '提示：当前 IM 桥接暂不支持读取图片或文件附件，已仅将文字说明发送给员工；如需处理附件请使用 Pelago 桌面端。\n' +
+  'Note: IM Bridge cannot inspect image/file attachments yet—only your caption text was forwarded. Use Pelago Desktop for attachments.'
+
 export type ImInboundMessage = {
   channel: ImBridgeChannelId
   senderUserId: string
@@ -15,6 +25,7 @@ export type ImInboundMessage = {
   isPrivateChat: boolean
   messageId: string
   text: string
+  unsupportedAttachment?: ImUnsupportedAttachmentKind
   timestampMs: number
 }
 
@@ -91,6 +102,38 @@ function extractFeishuPostText(contentObj: Record<string, unknown>): string {
   return ''
 }
 
+const FEISHU_UNSUPPORTED_TYPE_MAP: Readonly<Record<string, ImUnsupportedAttachmentKind>> = {
+  image: 'image', file: 'file', audio: 'audio', media: 'video', video: 'video', sticker: 'sticker'
+}
+
+function classifyFeishuUnsupportedAttachment(msgType: string): ImUnsupportedAttachmentKind | null {
+  const kind = msgType.trim().toLowerCase()
+  if (!kind || kind === 'text' || kind === 'system') {
+    return null
+  }
+  return Object.hasOwn(FEISHU_UNSUPPORTED_TYPE_MAP, kind)
+    ? FEISHU_UNSUPPORTED_TYPE_MAP[kind]!
+    : 'media'
+}
+
+function classifyTelegramUnsupportedAttachment(
+  msg: TelegramMessage
+): ImUnsupportedAttachmentKind | null {
+  return msg.photo
+    ? 'image'
+    : msg.document
+      ? 'file'
+      : msg.audio || msg.voice
+        ? 'audio'
+        : msg.video || msg.video_note || msg.animation
+          ? 'video'
+          : msg.sticker
+            ? 'sticker'
+            : msg.contact || msg.location || msg.venue || msg.poll
+              ? 'media'
+              : null
+}
+
 /** Extracts a normalized user message from a Feishu `im.message.receive_v1` event payload. */
 export function parseFeishuInboundMessage(
   eventType: string,
@@ -122,7 +165,8 @@ export function parseFeishuInboundMessage(
     text = extractFeishuPostText(contentObj)
   }
   text = text.replace(FEISHU_MENTION_TAG_RE, '').trim()
-  if (!text) {
+  const unsupportedAttachment = text ? null : classifyFeishuUnsupportedAttachment(msgType)
+  if (!text && !unsupportedAttachment) {
     return null
   }
   return {
@@ -132,6 +176,7 @@ export function parseFeishuInboundMessage(
     isPrivateChat: message.chat_type === 'p2p',
     messageId,
     text,
+    ...(unsupportedAttachment ? { unsupportedAttachment } : {}),
     timestampMs: parseFeishuTimestampMs(message.create_time)
   }
 }
@@ -142,7 +187,8 @@ export function parseTelegramInboundMessage(msg: TelegramMessage): ImInboundMess
     return null
   }
   const text = (msg.text ?? msg.caption ?? '').trim()
-  if (!text) {
+  const unsupportedAttachment = classifyTelegramUnsupportedAttachment(msg)
+  if (!text && !unsupportedAttachment) {
     return null
   }
   const nameParts = [msg.from.first_name, msg.from.last_name].filter(
@@ -163,6 +209,7 @@ export function parseTelegramInboundMessage(msg: TelegramMessage): ImInboundMess
     isPrivateChat: msg.chat.type === 'private',
     messageId: String(msg.message_id),
     text,
+    ...(unsupportedAttachment ? { unsupportedAttachment } : {}),
     timestampMs
   }
 }

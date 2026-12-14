@@ -129,7 +129,9 @@
           "imSeverityCritical": "Critical (red)",
           "imTitlePlaceholder": "Card title template (optional)",
           "imMessagePlaceholder": "Message template sent to owner DM (supports {{result.*}}, {{payload.*}})",
-          "actionRunPipeline": "Run SOP Pipeline"
+          "actionRunPipeline": "Run SOP Pipeline",
+          "selectPipeline": "Select SOP pipeline…",
+          "noPipelinesHint": "No SOP pipelines deployed on this host yet — enter a pipeline ID manually or deploy a blueprint in SOP Pipelines."
         },
         "notifyImMessageRequired": "IM notification message template cannot be empty.",
         "triggerLabels": {
@@ -318,7 +320,8 @@
           "sshConfigPickerAddAllEmpty": "Add all to Pelago",
           "identityFileFromConfigHint": "Left empty on purpose: Pelago uses every key ~/.ssh/config resolves for {{value0}}. Type a path to use just that key.",
           "pairingHelpShareComputer": "Create this under Settings → Remote Pelago Servers → Share this computer on the other computer.",
-          "sshImportSynced_other": "Added {{count}} hosts to Pelago."
+          "sshImportSynced_other": "Added {{count}} hosts to Pelago.",
+          "pairingCodePlaceholder": "pelago://pair?code=..."
         },
         "ForgetSshWorkspaceDialog": {
           "forget": "Remove from Pelago"
@@ -486,7 +489,11 @@
         },
         "general": {
           "search": {
-            "36a72f0d9e": "Star Pelago on GitHub"
+            "36a72f0d9e": "Star Pelago on GitHub",
+            "ca529079bf": "Register or remove the Pelago CLI command.",
+            "327e3fa70d": "Pelago CLI",
+            "244e3fb4c8": "Install the Pelago skill so agents know to use the Pelago CLI.",
+            "79ff46776e": "Check for app updates and install a newer Pelago version."
           }
         },
         "GeneralUpdateSettingsSection": {
@@ -641,7 +648,8 @@
           "incompatibleHelp": "Update Pelago on this device and the other host, then try again.",
           "unavailableHelp": "Make sure Pelago is running on the other host and that the network or SSH tunnel can reach {{endpoint}}.",
           "saveFailedHelp": "The host was verified, but Pelago could not save it. Check the name and local settings storage, then try again.",
-          "headlessHelpPrefix": "Running Pelago without a window? On that computer, run"
+          "headlessHelpPrefix": "Running Pelago without a window? On that computer, run",
+          "accessLinkPlaceholder": "pelago://pair?code=..."
         },
         "TerminalTccAttributionNotice": {
           "body": "The terminal daemon was started by a Pelago install that no longer exists, so macOS can’t attribute its commands to Pelago — Accessibility and Automation grants are silently ignored (osascript fails with error -25211). Restarting the daemon fixes this; running terminal sessions will close."
@@ -733,6 +741,14 @@
         },
         "RepositoryHooksSection": {
           "yamlDetected": "<yaml>orca.yaml</yaml> detected"
+        },
+        "CliSection": {
+          "a030816e3e": "This removes the shell command registration. Pelago itself remains installed.",
+          "aa6536977e": "Pelago will register {{value0}} so the command works from your terminal."
+        },
+        "WslCliRegistration": {
+          "d8216eb22e": "This removes the WSL shell command. Pelago itself remains installed on Windows.",
+          "7ee4e52b99": "Pelago will register {{value0}} so the command works from WSL terminals."
         }
       },
       "setup": {
@@ -977,6 +993,11 @@
           }
         }
       }
+    },
+    "web": {
+      "WebConnect": {
+        "27393856e4": "pelago://pair?code=..."
+      }
     }
   },
   "components": {
@@ -1058,7 +1079,8 @@
       },
       "cli": {
         "skillTitle": "Pelago CLI skill for agents",
-        "description": "Pelago’s own terminals already have it."
+        "description": "Pelago’s own terminals already have it.",
+        "otherTerminals": "{{command}} in other terminals"
       }
     },
     "appearance": {
@@ -1166,6 +1188,11 @@
       },
       "limit": {
         "environment": "This Pelago instance has a terminal limit set by its environment. Remove the override on this host to edit it here."
+      }
+    },
+    "uninstall": {
+      "summary": {
+        "service": "the <cmd>pelago serve</cmd> server"
       }
     }
   },
@@ -1306,7 +1333,7 @@
       "keywordOptional": "optional"
     },
     "feedback": {
-      "description": "Feedback stays local until you submit an issue on UCAS-ZTC/Pelago. Nothing is sent to upstream orca.dev servers.",
+      "description": "Feedback stays local until you submit an issue on UCAS-ZTC/Pelago. Nothing is sent to any external server.",
       "releases": "Releases",
       "screenshotHint": "Clicking below copies your note (plus app version/OS footer) and opens a GitHub issue where you can review and paste screenshots directly.",
       "copyButton": "Copy text",
@@ -1368,7 +1395,16 @@
       "legacyDemoNotice": "Showing a legacy sample card from an earlier version (sample metrics, not live usage).",
       "removeLegacyDemo": "Remove sample card",
       "removeLegacyDemoDone": "Removed legacy sample card.",
-      "removeLegacyDemoFailed": "Failed to remove sample card."
+      "removeLegacyDemoFailed": "Failed to remove sample card.",
+      "askChief": {
+        "openChatBtn": "Open {{label}} Chat",
+        "pausedBadge": "Paused",
+        "pausedBanner": "{{name}} is paused. Resume before dispatching supervised objectives or starting a new turn.",
+        "pausedToast": "{{name}} is currently paused. Resume first to send directives.",
+        "resumeBtn": "Resume",
+        "resumedToast": "Resumed {{name}}.",
+        "resumeFailed": "Failed to resume {{name}}."
+      }
     },
     "playbooks": {
       "sampleBadge": "Sample"
@@ -1620,7 +1656,15 @@
       "newFilePathPlaceholder": "src/utils.ts, script.py, config.json…",
       "createFileAction": "Create",
       "newMarkdownNote": "Markdown Note",
-      "activeDirectNeedsProvider": "No Model Fabric provider is configured. Add an API key or local Ollama model to continue this Pelago Direct session, or start a new chat with another agent."
+      "activeDirectNeedsProvider": "No Model Fabric provider is configured. Add an API key or local Ollama model to continue this Pelago Direct session, or start a new chat with another agent.",
+      "agentTurn1Placeholder": "Plan, Build, or describe a code change…",
+      "confirmNewChat": "Start new?",
+      "activeFileLabel": "Open file:",
+      "copyAtFile": "Copy @file",
+      "copiedAtFileShort": "Copied",
+      "copiedAtFileRef": "Copied {{ref}} — paste in chat to reference it.",
+      "copyAtFileFailed": "Could not copy file reference.",
+      "activeFileContextHint": "Files are not auto-attached after Turn 1. Click to copy @path to mention this file."
     },
     "settings": {
       "shellLayoutTitle": "Workspace shell layout",
@@ -1671,7 +1715,18 @@
       "voice": {
         "description": "Voice dictation using configured speech API endpoints."
       },
-      "relocatedHintStandalone": "Bots, MCP & Skills moved to workspaces"
+      "relocatedHintStandalone": "Bots, MCP & Skills moved to workspaces",
+      "appearance": {
+        "appIconDescWindows": "Choose the app icon shown in the taskbar and window switcher."
+      },
+      "statusBarEngineeringHint": "Shown in Engineering Mode or Compact Bar.",
+      "linear": {
+        "description": "How Linear works in Pelago, setup checklist, agent skill, and example prompts.",
+        "notConnectedTitle": "Connect Linear to enable the Linear skill",
+        "notConnectedDesc": "Add a Linear API key in Integrations or configure Task Sources first. Once connected, you can install the Linear agent skill, browse issues, and link workspaces.",
+        "connectBtn": "Connect Linear",
+        "openTasksBtn": "Task sources"
+      }
     },
     "cmdJ": {
       "statusBarAlwaysTitle": "Status Bar: Always Show Model Quotas",
@@ -1689,7 +1744,13 @@
       "quotaStyleFloatingTitle": "Quota Bar Style: Floating Pill",
       "quotaStyleFloatingDesc": "Float a compact frosted quota capsule at the bottom-left with zero bottom bar height.",
       "quotaStyleCompactTitle": "Quota Bar Style: Compact Bar",
-      "quotaStyleCompactDesc": "Use the classic high-density 24px full-width model quota status bar."
+      "quotaStyleCompactDesc": "Use the classic high-density 24px full-width model quota status bar.",
+      "statusBarHiddenSimpleTitle": "Status Bar: Hide Bottom Bar",
+      "statusBarHiddenSimpleDesc": "Hide the bottom status bar everywhere. Re-enable anytime from View → Appearance or Ctrl+K.",
+      "statusBarProjectsSimpleDesc": "Hide the bottom bar on Briefing, Employee Desk, and Org Chart; show it only in coding Projects.",
+      "companyStatusBarDockTitle": "Company Mode Status Bar: Capsule Dock",
+      "companyStatusBarFloatingTitle": "Company Mode Status Bar: Floating Pill",
+      "companyStatusBarCompactTitle": "Company Mode Status Bar: Compact Bar"
     },
     "founder": {
       "pendingApproval": "Name change submitted for governance approval.",
@@ -1876,13 +1937,29 @@
       "chipLanPairing": "LAN / Tailscale Direct Pairing",
       "pairLanDevice": "Pair LAN / Tailscale device",
       "settingsStandaloneCopy": "Control Pelago remotely through Feishu or Telegram IM Channels (no public IP or store app required), or pair a compatible client over local LAN / Tailscale below.",
-      "sidebarShortcutHiddenToast": "Hidden from sidebar. You can reopen Mobile Companion from Devices or the command palette."
+      "sidebarShortcutHiddenToast": "Hidden from sidebar. You can reopen Mobile Companion from Devices or the command palette.",
+      "standaloneLeadImOnly": "Chat with AI employees, run 0-token commands, and approve actions right from Feishu or Telegram — with zero public IP and no extra phone app to install.",
+      "chipNoAppInstall": "No Extra Phone App Needed",
+      "channelFeishu": "Feishu",
+      "channelTelegram": "Telegram",
+      "imConnectedSummary": "Connected: {{channels}}",
+      "configureImChannelsCta": "Configure Feishu / Telegram IM Channels",
+      "cloudCompatNoteTitle": "Looking for native mobile app QR pairing?",
+      "cloudCompatNoteBody": "Native app QR pairing is only available when optional Cloud Compatibility mode is enabled in Settings → Advanced. Standalone Pelago controls your AI company directly from Feishu or Telegram without installing any extra phone app.",
+      "openAdvancedSettings": "Open Settings → Advanced",
+      "quickCommandsTitle": "0-Token Phone Commands",
+      "cmdBriefing": "Daily briefing",
+      "cmdApprovals": "Pending approvals",
+      "cmdTo": "Message employee",
+      "cmdStatus": "Live team status",
+      "badgeZeroPublicIp": "Zero public IP · Outbound long connection",
+      "badgeLocalAllowlist": "Local 6-digit pairing & chat allowlist"
     },
     "crashReport": {
       "close": "Close",
       "openIssue": "Copy & open GitHub Issue",
       "openingIssue": "Copying…",
-      "localOnlyNote": "Diagnostics are redacted locally and never uploaded to upstream orca.dev servers. Opening an issue copies the summary so you can review and paste it on UCAS-ZTC/Pelago.",
+      "localOnlyNote": "Diagnostics are redacted locally and never uploaded to any external server. Opening an issue copies the summary so you can review and paste it on UCAS-ZTC/Pelago.",
       "openedWithCopy": "Redacted diagnostics copied and Pelago GitHub Issues opened. Paste them into the issue editor before submitting.",
       "openedCopyFailedTitle": "Opened Pelago GitHub Issues without copying diagnostics",
       "openedCopyFailedDesc": "Your notes were kept open. Copy the redacted diagnostics manually and paste them into the issue."
@@ -2516,7 +2593,7 @@
     },
     "voice": {
       "unbundledLocalTitle": "Offline speech runtime is excluded in this slim build",
-      "unbundledLocalDesc": "To keep Pelago lightweight, the local native transcription engine is not bundled by default. Cloud speech providers (OpenAI, Groq, Deepgram, ElevenLabs) work out of the box, or rebuild with PELAGO_BUNDLE_SPEECH=1.",
+      "unbundledLocalDesc": "To keep Pelago lightweight, the local native transcription engine is not bundled by default. OpenAI and OpenAI-compatible transcription endpoints (such as Groq or self-hosted Whisper-compatible APIs) work out of the box, or rebuild with PELAGO_BUNDLE_SPEECH=1.",
       "switchToCloudBtn": "Use Cloud speech providers",
       "cloudDefaultSlimNote": "Offline local speech models are excluded in the slim build; cloud providers are selected by default.",
       "slimSetupDesc": "Configure a cloud speech provider below to start dictating."
@@ -2847,7 +2924,18 @@
       "sinkNoDepartmentsAvailable": "No departments exist yet. Create a department in Org first or choose another memory scope.",
       "sinkDepartmentRequired": "Select a target department before saving this memory sink.",
       "sinkNoBotsAvailable": "No bots are available on this host yet. Hire a bot first or choose another memory scope.",
-      "sinkBotRequired": "Select a target bot before saving this memory sink."
+      "sinkBotRequired": "Select a target bot before saving this memory sink.",
+      "bpAuditSummaryV2": "Zero-hallucination numeric extraction with strict 0-ungrounded gate (max 2x), Founder sign-off, live audit summary card, and optional IM alert.",
+      "bpAuditFlowV2": "Analyst (extract_grounded) → Zero-Ungrounded Gate ↻2 → Founder Approval → Live Card + IM",
+      "requiredKeysLabel": "Required JSON keys (comma-separated, optional)",
+      "sinkImPairHint": "Requires a paired Feishu or Telegram IM Bridge channel to deliver alerts. If unpaired, the run still completes with a non-fatal warning.",
+      "sinkFileWorkspaceHint": "Writes relative to the selected run workspace. When no workspace is chosen, files are saved under _shared/exports/.",
+      "modelSpecLabel": "Pinned Model:",
+      "modelSpecPlaceholder": "Auto via tier (or provider@model, e.g. openai@gpt-5-mini)",
+      "clearModelSpec": "Clear pinned model",
+      "runWorkspaceLabel": "Target Workspace (optional)",
+      "runWorkspaceSharedExports": "Shared exports folder (_shared/exports/)",
+      "runWorkspaceHint": "Used by write_file sinks and shell gates. Leave on Shared exports folder to write under _shared/exports/."
     },
     "a2a": {
       "loadFailed": "Failed to load Cross-Team A2A settings.",
@@ -3070,7 +3158,15 @@
       }
     },
     "skills": {
-      "emptyLocalCopy": "The scanned skill folders are empty. Add a local skill folder, then refresh."
+      "emptyLocalCopy": "The scanned skill folders are empty. Add a local skill folder, then refresh.",
+      "recheckedToast": "Skill status re-checked.",
+      "recheckFailedToast": "Could not re-check skill status.",
+      "sharedTeamTitle": "Pelago Team & Employee Skills",
+      "sharedTeamDesc": "Shared skills in bots/_shared/skills are automatically inherited by Pelago Direct employees without installing external CLIs.",
+      "openSharedBrainBtn": "Open Shared Brain → Skills",
+      "sharedTeamOffline": "Connect a host to load shared Pelago team skills.",
+      "sharedTeamLoading": "Loading shared Pelago skills…",
+      "sharedTeamError": "Could not load shared Pelago skills: {{detail}}"
     },
     "artifacts": {
       "localTitle": "Verified Artifacts",
@@ -3099,7 +3195,37 @@
       "emptyCopy": "Verified artifacts are stored locally whenever employees extract or verify structured facts from files, PDFs, spreadsheets, or notes — no cloud sign-in required.",
       "deleteConfirmTitle": "Remove verified artifact?",
       "deleteConfirmBody": "“{{title}}” and its local grounding snapshot will be permanently removed from this computer.",
-      "filterUnverified": "Unverified"
+      "filterUnverified": "Unverified",
+      "verifyExtractAction": "Verify / Extract File",
+      "createDialogTitle": "Verify or Extract Local File",
+      "createDialogDesc": "Ground quotes or structured facts directly against a local file, PDF, CSV, spreadsheet, or Markdown document.",
+      "createModeAria": "Verification mode",
+      "modeVerify": "0-Token Verify",
+      "badgeOffline": "Offline",
+      "modeExtract": "AI Grounded Extract",
+      "badgeModelFabric": "Model",
+      "workspaceLabel": "Workspace (optional)",
+      "workspaceNone": "Any local file (absolute path)",
+      "filePathLabel": "Local file path",
+      "filePathRelPlaceholder": "e.g. docs/q1-report.md",
+      "filePathAbsPlaceholder": "e.g. /path/to/report.pdf or C:\\docs\\notes.md",
+      "browseFile": "Browse",
+      "titleLabel": "Artifact title (optional)",
+      "titlePlaceholder": "Defaults to the file name if left empty",
+      "claimsLabel": "Claims or quotes to verify (one per line)",
+      "claimsPlaceholder": "metric: $4.2M Q1 revenue\nrisk: Vendor renewal due May 15",
+      "claimsHint": "Use optional \"category: exact quote\" syntax. Runs deterministically with 0 tokens and no API key.",
+      "instructionsLabel": "Extraction instructions",
+      "instructionsPlaceholder": "Extract key metrics, dates, owners, and risks with exact source quotes.",
+      "classesLabel": "Schema categories (optional, comma-separated)",
+      "classesPlaceholder": "metric, date, risk, owner",
+      "submitVerify": "Verify locally",
+      "submitExtract": "Extract & ground",
+      "createFileRequired": "Enter or select a local file path to verify.",
+      "createClaimsRequired": "Enter at least one exact quote or claim (one per line) to verify.",
+      "createInstructionsRequired": "Enter extraction instructions describing what structured facts to ground.",
+      "createFailed": "Could not create verified artifact.",
+      "createdToast": "Verified artifact saved ({{grounded}}/{{total}} grounded)"
     },
     "privacy": {
       "telemetryDisabledTitle": "Anonymous usage telemetry",
@@ -3114,6 +3240,41 @@
     },
     "languages": {
       "contributeTranslations": "Localization guide on GitHub…"
+    },
+    "accounts": {
+      "modelFabricTitle": "Pelago Model Fabric & API Keys",
+      "modelFabricDesc": "Configure API keys, custom endpoints, local Ollama models, and fallback route groups for DeepSeek, OpenAI, Anthropic, Gemini, MiniMax, and Qwen inside Shared Brain → Model Routing.",
+      "openModelFabric": "Open Model Routing",
+      "externalHiddenTitle": "External CLI & IDE accounts are hidden",
+      "externalHiddenDesc": "Pelago Direct runs directly through Model Fabric without third-party CLI logins. If you opt in to external harnesses (Claude Code, Codex, Cursor, Copilot, OpenCode, etc.), their account panels appear here automatically.",
+      "openAgentsSettings": "Settings → Agents"
+    },
+    "stats": {
+      "tabPelagoFabric": "Pelago Direct & Model Fabric",
+      "finopsSubtitle": "Live Pelago Direct & Model Fabric call volume, token usage, API spend, and routing savings.",
+      "finopsLoadFailed": "Could not load Model Fabric FinOps.",
+      "kpiCalls": "Model calls",
+      "kpiTokens": "Total tokens",
+      "kpiSpend": "Total spend",
+      "kpiSavings": "Est. savings",
+      "byModelTitle": "Breakdown by Model / Provider",
+      "byEmployeeTitle": "Breakdown by AI Employee",
+      "byEmployeeEmpty": "Per-employee metrics appear here as employees complete Model Fabric turns."
+    },
+    "sessionHistory": {
+      "directNoticeTitle": "Session History indexes external CLI transcripts",
+      "directNoticeBody": "Pelago Direct employee conversations and workspace chats are saved directly inside each AI employee and workspace. Enable external CLI harnesses in Settings → Agents if you also want to index external transcripts.",
+      "noCodeWorktreeTooltip": "Open or add a code project first to browse Session History in the right sidebar."
+    },
+    "hub": {
+      "integrations": {
+        "linearSetupBtn": "Linear setup"
+      }
+    },
+    "automations": {
+      "botTarget": {
+        "resultsToThreadUnsupported": "The event's thread (requires event-thread replies)"
+      }
     }
   },
   "crashReport": {
@@ -3278,7 +3439,8 @@
       "alreadyPairedUnreadable": "This server is already paired as \"{{name}}\", whose saved settings this version of Pelago cannot read.",
       "idNeedsNewerOrca": "A server with this id already exists in a format that needs a newer version of Pelago.",
       "hostSaveFailed": "Pelago verified the host but could not save it. Check local settings storage and try again.",
-      "repairSaveFailed": "Pelago verified the server but could not save the new pairing. Check local settings storage and try again."
+      "repairSaveFailed": "Pelago verified the server but could not save the new pairing. Check local settings storage and try again.",
+      "invalidPairingCode": "Invalid pairing code. Expected a pelago://pair?... (or orca://pair?...) URL or bare pairing payload."
     }
   },
   "wslDistroHold": {

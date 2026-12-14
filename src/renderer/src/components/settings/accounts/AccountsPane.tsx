@@ -1,6 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { withManagedAccountDisplayNames } from '../../../../../shared/agent-accounts/managed-account-display-names'
 import type { CodexConfigSyncStatus } from '../../../../../shared/agent-accounts/codex/codex-config-sync-types'
+import {
+  hasAnyEnabledExternalAgents,
+  isAccountProviderAllowedByPelagoPolicy
+} from '../../../../../shared/agent-launch/catalog/pelago-external-agent-policy'
 import { useObservedAccountUsage } from './use-observed-account-usage'
 import { useAppStore } from '../../../store/index'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
@@ -50,6 +54,7 @@ import { ManagedDataAccountsSection } from './providers/ManagedDataAccountsSecti
 import { renderAccountsRemovalDialogs } from './accounts-pane-removal-dialogs'
 import { useAccountsPaneOrder } from './accounts-pane-order'
 import { useAccountsPaneRoster } from './use-accounts-pane-roster'
+import { PelagoModelFabricAccountsBanner } from './PelagoModelFabricAccountsBanner'
 
 export function AccountsPane({
   settings,
@@ -70,8 +75,9 @@ export function AccountsPane({
   const searchQuery = useAppStore((s) => s.settingsSearchQuery)
   const codexRateLimits = useAppStore((s) => s.rateLimits.codex)
   const codexRateLimitTarget = useAppStore((s) => s.rateLimits.codexTarget)
-  const miniMaxRateLimits = useAppStore((s) => s.rateLimits.minimax)
   const deepSeekRateLimits = useAppStore((s) => s.rateLimits.deepseek)
+  const enabledExternalAgents = settings.pelagoEnabledExternalAgents
+  const hasExternalAgents = hasAnyEnabledExternalAgents(enabledExternalAgents)
   const recordFeatureInteraction = useAppStore((s) => s.recordFeatureInteraction)
   const fetchSettings = useAppStore((s) => s.fetchSettings)
   const runtimeEnvironments = useAppStore((s) => s.runtimeEnvironments)
@@ -124,6 +130,7 @@ export function AccountsPane({
       />
     ) : null
 
+  const codexAllowed = isAccountProviderAllowedByPelagoPolicy('codex', enabledExternalAgents)
   const {
     ownerCodexAccounts,
     setCodexAccounts,
@@ -133,7 +140,7 @@ export function AccountsPane({
     setClaudeAccounts,
     ownerUsage,
     reloadRoster
-  } = useAccountsPaneRoster(scopeEnvironmentId)
+  } = useAccountsPaneRoster(scopeEnvironmentId, hasExternalAgents)
   const [codexAction, setCodexAction] = useState<ProviderAccountAction>('idle')
   const [claudeAction, setClaudeAction] = useState<ProviderAccountAction>('idle')
   const accountOrder = useAccountsPaneOrder(
@@ -143,8 +150,12 @@ export function AccountsPane({
     reloadRoster,
     t
   )
-  const claudeSectionShown = matchesSettingsSearch(searchQuery, getAccountsClaudeSearchEntries())
-  const codexSectionShown = matchesSettingsSearch(searchQuery, getAccountsCodexSearchEntries())
+  const claudeSectionShown =
+    isAccountProviderAllowedByPelagoPolicy('claude', enabledExternalAgents) &&
+    matchesSettingsSearch(searchQuery, getAccountsClaudeSearchEntries())
+  const codexSectionShown =
+    isAccountProviderAllowedByPelagoPolicy('codex', enabledExternalAgents) &&
+    matchesSettingsSearch(searchQuery, getAccountsCodexSearchEntries())
   const { claudeAccountUsage, codexAccountUsage } = useObservedAccountUsage({
     isRemoteAccountScope,
     ownerUsage:
@@ -199,15 +210,15 @@ export function AccountsPane({
   // An unusable ~/.codex leaves the mirror serving stale settings; surface why edits are ignored.
   const [codexConfigSync, setCodexConfigSync] = useState<CodexConfigSyncStatus | null>(null)
   useEffect(() => {
-    // Sync status describes local host homes; WSL/remote scopes mirror unrelated homes.
-    if (isRemoteAccountScope || accountRuntime.runtime !== 'host') {
+    // Sync status describes local host homes; skip polling when Codex is off or viewing WSL/remote scopes.
+    if (!codexAllowed || isRemoteAccountScope || accountRuntime.runtime !== 'host') {
       setCodexConfigSync(null)
       return
     }
     // Retry transient managed-home locks serially; lock release changes no effect dependency and overlapping polls could apply stale results.
     return watchCodexConfigSyncStatus(setCodexConfigSync)
     // Selection changes choose a different mirrored home; refetch rather than describe the previous account.
-  }, [isRemoteAccountScope, accountRuntime.runtime, activeCodexAccountId, codexAccountsLoaded])
+  }, [codexAllowed, isRemoteAccountScope, accountRuntime.runtime, activeCodexAccountId, codexAccountsLoaded])
   const codexConfigSyncWarning = getCodexConfigSyncWarning(codexConfigSync)
   const systemCodexMissingSignIn = activeCodexAuthWarning === 'missing-sign-in'
   const systemCodexNeedsSignIn = activeCodexAccountId === null && Boolean(activeCodexAuthWarning)
@@ -319,7 +330,10 @@ export function AccountsPane({
     entries: ReturnType<typeof getAccountsLocationSearchEntries>,
     node: React.JSX.Element
   ): React.JSX.Element | null => (readsOwnerLocalAccounts && matches(entries) ? node : null)
+  const opencodeAllowed = isAccountProviderAllowedByPelagoPolicy('opencode', enabledExternalAgents)
+  const devinAllowed = isAccountProviderAllowedByPelagoPolicy('devin', enabledExternalAgents)
   const visibleSections = [
+    hasExternalAgents &&
     wslSupportedPlatform &&
     !isRemoteAccountScope &&
     !wslHostDistro &&
@@ -328,6 +342,7 @@ export function AccountsPane({
       : null,
     claudeSectionShown ? renderClaudeAccountsSection(model, t, intlLocale) : null,
     codexSectionShown ? renderCodexAccountsSection(model, t, intlLocale) : null,
+    isAccountProviderAllowedByPelagoPolicy('antigravity', enabledExternalAgents) &&
     matches(getAccountsAntigravitySearchEntries()) ? (
       <AntigravityAccountsSection
         key={`antigravity:${accountOwnerKey}:${accountRuntime.runtime}:${accountRuntime.wslDistro ?? ''}`}
@@ -337,12 +352,16 @@ export function AccountsPane({
         ownerPlatform={accountOwnerPlatform}
       />
     ) : null,
-    localSection(getAccountsGrokSearchEntries(), <GrokAccountsSection key="grok" />),
-    managedDataShown ? (
+    isAccountProviderAllowedByPelagoPolicy('grok', enabledExternalAgents)
+      ? localSection(getAccountsGrokSearchEntries(), <GrokAccountsSection key="grok" />)
+      : null,
+    opencodeAllowed && managedDataShown ? (
       <ManagedDataAccountsSection key={accountOwnerKey} provider="opencode" target={accountOwner} />
     ) : null,
-    matches(getAccountsOpencodeSearchEntries()) ? renderOpenCodeAccountsSection(model, t) : null,
-    managedDataShown ? (
+    opencodeAllowed && matches(getAccountsOpencodeSearchEntries())
+      ? renderOpenCodeAccountsSection(model, t)
+      : null,
+    devinAllowed && managedDataShown ? (
       <ManagedDataAccountsSection
         key={`devin:${accountOwnerKey}`}
         provider="devin"
@@ -354,9 +373,9 @@ export function AccountsPane({
       accountOwnerKey,
       isRemoteAccountScope,
       readsOwnerGrokCursor: readsOwnerLocalAccounts,
+      enabledExternalAgents,
       usageCredentialHost,
       usageHostSettings,
-      miniMaxRateLimits,
       deepSeekRateLimits: isRemoteAccountScope
         ? scopeEnvironmentId && ownerUsage?.environmentId === scopeEnvironmentId
           ? (ownerUsage.rateLimits?.deepseek ?? null)
@@ -370,6 +389,7 @@ export function AccountsPane({
     <div className="space-y-8">
       {renderAccountsRemovalDialogs(model, removeCodexTarget, removeClaudeTarget, t)}
       <AccountRenameDialog model={model} target={renameTarget} />
+      <PelagoModelFabricAccountsBanner hasExternalAgents={hasExternalAgents} />
       <SettingsSectionStack sections={visibleSections} />
     </div>
   )

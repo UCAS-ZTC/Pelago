@@ -102,7 +102,7 @@ describe('PelagoIdeAgentPanel', () => {
     expect(document.activeElement).toBe(configureBtn)
 
     // Typing and clicking Send also provides visible feedback rather than swallowing the click.
-    const textarea = screen.getByLabelText('Plan, Build, / for skills, or describe a code change…')
+    const textarea = screen.getByLabelText('Plan, Build, or describe a code change…')
     fireEvent.change(textarea, { target: { value: 'Fix tests' } })
     const sendBtn = screen.getByRole('button', { name: 'Send to AI Agent' })
     fireEvent.click(sendBtn)
@@ -200,5 +200,60 @@ describe('PelagoIdeAgentPanel', () => {
     expect(configureBtn).not.toBeNull()
     fireEvent.click(configureBtn as Element)
     expect(openZtcDashboardPage).toHaveBeenCalledWith('shared', { sharedTab: 'models' })
+  })
+
+  it('requires 2-step confirmation before resetting an active session and shows an active-file context chip', () => {
+    useAppStore.setState({
+      openFiles: [
+        {
+          id: 'file-1',
+          worktreeId: 'wt-1',
+          filePath: '/repo/src/index.ts',
+          relativePath: 'src/index.ts',
+          language: 'typescript',
+          isDirty: false,
+          mode: 'edit'
+        }
+      ],
+      activeFileId: 'file-1',
+      activeFileIdByWorktree: { 'wt-1': 'file-1' }
+    })
+    setPelagoIdeAgentSession({
+      sessionId: 'sess-active',
+      tabId: 'tab-active',
+      agent: 'claude',
+      title: 'Live Refactor',
+      hostId: LOCAL_EXECUTION_HOST_ID,
+      worktreeId: 'wt-1'
+    })
+
+    render(
+      <TooltipProvider>
+        <PelagoIdeAgentPanel worktreeId="wt-1" width={360} />
+      </TooltipProvider>
+    )
+
+    // Active file context chip is visible during live chat
+    const chip = document.querySelector('[data-pelago-ide-active-file-chip]')
+    expect(chip).not.toBeNull()
+    expect(chip?.textContent).toContain('index.ts')
+    expect(document.querySelector('[data-pelago-ide-copy-file-ref]')).not.toBeNull()
+
+    // First click on "+ New agent chat" does NOT destroy the session; shows inline confirmation
+    const newChatBtn = document.querySelector('[data-pelago-ide-agent-new]')
+    expect(newChatBtn).not.toBeNull()
+    fireEvent.click(newChatBtn as Element)
+    expect(screen.getByTestId('mock-native-chat-view')).toBeTruthy()
+    expect(document.querySelector('[data-pelago-ide-agent-new-confirm]')).not.toBeNull()
+
+    // Clicking Cancel aborts reset and keeps the live session intact
+    fireEvent.click(document.querySelector('[data-pelago-ide-agent-new-cancel]') as Element)
+    expect(screen.getByTestId('mock-native-chat-view')).toBeTruthy()
+    expect(document.querySelector('[data-pelago-ide-agent-new-confirm]')).toBeNull()
+
+    // Confirming on second click actually resets the session
+    fireEvent.click(document.querySelector('[data-pelago-ide-agent-new]') as Element)
+    fireEvent.click(document.querySelector('[data-pelago-ide-agent-new-confirm]') as Element)
+    expect(screen.queryByTestId('mock-native-chat-view')).toBeNull()
   })
 })

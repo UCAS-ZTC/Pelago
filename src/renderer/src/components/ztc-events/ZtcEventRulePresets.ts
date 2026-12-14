@@ -1,6 +1,36 @@
-// Starter presets for the visual ZTC Event Rule Builder.
+// Starter presets and cross-platform webhook snippet helpers for the visual ZTC Event Rule Builder.
+import { getRendererAppPlatform } from '@/app-shell/platform/renderer-app-platform'
 import type { Translate } from '@/i18n/use-translate'
 import type { ZtcEventRoute, ZtcEventRule } from '../../../../shared/ztc-events/ztc-event-types'
+
+export const ZTC_LOCAL_WEBHOOK_DEFAULT_PORT = 47831
+export const ZTC_LOCAL_WEBHOOK_DEFAULT_TOPIC = 'local.webhook'
+
+export function resolveWebhookCurlPlatform(override?: NodeJS.Platform | null): NodeJS.Platform {
+  return override ?? getRendererAppPlatform()
+}
+
+/** Builds a copy-ready webhook request command: PowerShell-native `Invoke-RestMethod` on Windows, POSIX `curl` elsewhere. */
+export function buildLocalWebhookCurlSnippet(input: {
+  endpoint: string
+  token?: string | null
+  body: Record<string, unknown>
+  platform?: NodeJS.Platform | null
+}): string {
+  const safeToken = input.token ?? '<TOKEN>'
+  const jsonBody = JSON.stringify(input.body)
+  if (resolveWebhookCurlPlatform(input.platform) === 'win32') {
+    const safePsJson = jsonBody.replace(/'/g, "''")
+    return `Invoke-RestMethod -Method Post -Uri "${input.endpoint}" -Headers @{ Authorization = "Bearer ${safeToken}" } -ContentType "application/json" -Body '${safePsJson}'`
+  }
+  const safePosixJson = jsonBody.replace(/'/g, "'\\''")
+  return [
+    `curl -X POST "${input.endpoint}"`,
+    `-H "Content-Type: application/json"`,
+    `-H "Authorization: Bearer ${safeToken}"`,
+    `-d '${safePosixJson}'`
+  ].join(' \\\n  ')
+}
 
 export type ZtcRuleDraft = {
   id?: string
@@ -146,7 +176,7 @@ export function buildZtcEventPresets(
           'ztc.events.editor.route.presetWebhookDesc',
           'Update a live chart card at 0 LLM cost whenever a local script posts JSON.'
         ),
-        eventTypes: ['local.webhook'],
+        eventTypes: ['local.webhook', 'custom', 'training'],
         matchMode: 'all',
         maxDepth: 4,
         cooldownMs: 0,

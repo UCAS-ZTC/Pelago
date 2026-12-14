@@ -2,28 +2,16 @@
 import { randomUUID } from 'node:crypto'
 import type { AgentChatPermissionChoice } from '../../shared/agent-launch/permissions/agent-chat-permission-mode'
 import { isNativeLocalLocation } from '../../shared/execution-host/execution-host'
-import type {
-  AgentSessionExecutionLocation,
-  AgentSessionRecord
-} from '../../shared/agent-session/lifecycle/agent-session-record'
+import type { AgentSessionExecutionLocation } from '../../shared/agent-session/lifecycle/agent-session-record'
 import type { Bot } from '../../shared/bot-types'
-import type { ModelFabricSelectionRef } from '../../shared/model-fabric/model-fabric-identifiers'
-import type {
-  PelagoModelBudget,
-  PelagoRoutableTier
-} from '../../shared/ztc-bots/pelago-model-registry-schema'
-import type { PelagoVerifiedArtifact } from '../../shared/ztc-bots/pelago-verified-artifact-contract'
-import type { AgentSessionJournalReads } from '../native-chat/agent-session-journal/journal-reads'
 import type {
   AgentSessionAcquisition,
   StructuredAgentSessionAcquireInput,
-  StructuredAgentSessionAdapter,
-  StructuredAgentSessionLifecycleEvent
+  StructuredAgentSessionAdapter
 } from '../native-chat/agent-session-wire/providers/structured-agent-session-adapter'
 import { AgentSessionPreSpawnError } from '../native-chat/agent-session-wire/providers/structured-agent-session-adapter-errors'
 import type { StructuredAgentRuntimeAdapter } from '../runtime/agent-session/installation/structured-agent-runtime-registration-types'
 import { resolveAgentSessionLaunchDirectory } from '../runtime/agent-session/launch/agent-session-launch-directory'
-import type { StructuredAgentLaunchSources } from '../runtime/agent-session/launch/structured-agent-launch-composition'
 import {
   collectActiveModelFabricVaultSecrets,
   listPelagoDirectModelOptions
@@ -34,25 +22,13 @@ import {
   generateDirectShortText,
   prepareDirectSessionLaunchContext
 } from './pelago-direct-session-turn-helpers'
+import type { PelagoDirectAdapterDeps } from './pelago-direct-session-types'
+
+export type { PelagoDirectAdapterDeps }
 
 export function supportsPelagoDirectLocation(location: AgentSessionExecutionLocation): boolean {
   // Require native local host (refuse WSL workspaces cleanly rather than running Windows PowerShell).
   return isNativeLocalLocation(location)
-}
-
-export type PelagoDirectAdapterDeps = {
-  sources: StructuredAgentLaunchSources
-  reads: (
-    sessionId: string
-  ) => Pick<AgentSessionJournalReads, 'contextFloor' | 'visitItems' | 'cursor'>
-  readRecord: (sessionId: string) => AgentSessionRecord | null
-  readBotForSession?: (sessionId: string, record: AgentSessionRecord | null) => Bot | null
-  readGlobalDefaultModelFabric?: () => ModelFabricSelectionRef | null
-  resolveBotBudget?: (bot: Bot) => Promise<PelagoModelBudget | undefined>
-  resolveBotAllowedTiers?: (bot: Bot) => Promise<readonly PelagoRoutableTier[]>
-  readSessionActsForOwner?: (sessionId: string) => boolean
-  saveVerifiedArtifact?: (artifact: PelagoVerifiedArtifact) => Promise<PelagoVerifiedArtifact>
-  onLifecycle: (event: StructuredAgentSessionLifecycleEvent) => void
 }
 
 export class PelagoDirectSessionAdapter implements StructuredAgentRuntimeAdapter {
@@ -109,7 +85,7 @@ export class PelagoDirectSessionAdapter implements StructuredAgentRuntimeAdapter
         readLiveBot: readBot,
         readSessionActsForOwner: this.deps.readSessionActsForOwner
       })
-      const { readOnlyMode, standingInstructions, botToolsToken } =
+      const { readOnlyMode, standingInstructions, botToolsToken, readonlyAllowedDirs } =
         await prepareDirectSessionLaunchContext({
           sessionId: id,
           record,
@@ -130,8 +106,9 @@ export class PelagoDirectSessionAdapter implements StructuredAgentRuntimeAdapter
         spawnToken: input.spawnToken,
         processStartTimeMs: null
       }
+      const { isAttachmentUploadClaimed: checkUploadClaimed, ...restDeps } = this.deps
       const session = new PelagoDirectSession({
-        ...this.deps,
+        ...restDeps,
         sessionId: id,
         fence: input.fence,
         spawnToken: input.spawnToken,
@@ -143,9 +120,13 @@ export class PelagoDirectSessionAdapter implements StructuredAgentRuntimeAdapter
         readBot,
         initialBotId,
         ...(botToolsToken ? { botToolsToken } : {}),
+        ...(checkUploadClaimed
+          ? { isAttachmentUploadClaimed: (uploadId: string) => checkUploadClaimed(id, uploadId) }
+          : {}),
         readActsForOwner,
         readOnlyMode,
         standingInstructions,
+        readonlyAllowedDirs,
         initialOptions: input.options ?? {},
         initialPermissionMode: input.permissionMode
       })

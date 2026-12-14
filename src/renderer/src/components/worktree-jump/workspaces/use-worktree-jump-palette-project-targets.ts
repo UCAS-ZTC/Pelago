@@ -1,4 +1,5 @@
 import { selectFloatingWorkspaceShortcutsActive } from '@/store/slices/keybindings/floating-workspace-shortcuts-selector'
+import { hasAnyEnabledExternalAgents } from '../../../../../shared/agent-launch/catalog/pelago-external-agent-policy'
 import { useAppStore } from '@/store/index'
 import { useMemo } from 'react'
 import { buildImportedWorktreesCardCandidates } from '@/components/sidebar/worktree-list/listing/imported-worktrees-card-candidates'
@@ -53,6 +54,9 @@ export function useWorktreeJumpPaletteProjectTargets({
 }: WorktreeJumpPaletteProjectTargetsInput) {
   const floatingWorkspaceShortcutsActive = useAppStore(selectFloatingWorkspaceShortcutsActive)
   const cloudCompatEnabled = settings?.pelagoCloudCompatEnabled === true
+  const hasEnabledExternalAgents = hasAnyEnabledExternalAgents(
+    settings?.pelagoEnabledExternalAgents
+  )
   const settingsResults = useMemo(
     () =>
       buildCmdJSettingsResults(
@@ -67,7 +71,14 @@ export function useWorktreeJumpPaletteProjectTargets({
         ...buildPluginNewFileQuickActions(pluginNewFiles),
         ...buildPluginQuickActions(pluginCommands, floatingWorkspaceShortcutsActive)
       ]),
-    [cloudCompatEnabled, floatingWorkspaceShortcutsActive, pluginCommands, pluginNewFiles]
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- Re-evaluate getter-backed Pelago status bar action copy when external agents toggle.
+    [
+      cloudCompatEnabled,
+      floatingWorkspaceShortcutsActive,
+      hasEnabledExternalAgents,
+      pluginCommands,
+      pluginNewFiles
+    ]
   )
   const renderableProjectRepoIds = useMemo(() => {
     const ids = new Set<string>()

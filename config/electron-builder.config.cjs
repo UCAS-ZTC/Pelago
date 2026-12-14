@@ -830,7 +830,7 @@ module.exports = applyZtcElectronBuilderOverrides({
         to: 'bin/orca.cmd'
       },
       {
-        from: 'resources/win32/bin/orca.cmd',
+        from: 'resources/win32/bin/pelago.cmd',
         to: 'bin/pelago.cmd'
       },
       {

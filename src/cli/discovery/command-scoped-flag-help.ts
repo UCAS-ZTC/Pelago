@@ -2,7 +2,7 @@ import { COMPUTER_WAIT_DEFAULT_TIMEOUT_MS } from '../../shared/computer/computer
 
 // File focus differs from terminal create's shared --focus help.
 const FILE_OPEN_FOCUS_HELP =
-  "--focus                Bring the user to the file (switches Orca's window to its worktree)"
+  "--focus                Bring the user to the file (switches Pelago's window to its worktree)"
 
 const BOT_ITEM_TITLE_HELP = "--title <text>         The item's title"
 
@@ -41,7 +41,7 @@ const COMMAND_SCOPED_FLAG_HELP: Record<string, Record<string, string>> = {
       '--retry-request <id>   Replay the send with this request ID; never sends twice'
   },
   'agent wait': {
-    'request-id': '--request-id <id>      The request ID `orca agent send` printed',
+    'request-id': '--request-id <id>      The request ID `pelago agent send` printed',
     timeout: '--timeout <seconds>    How long to wait (default 60, at most 600)'
   },
   'extension reload': {
@@ -51,7 +51,7 @@ const COMMAND_SCOPED_FLAG_HELP: Record<string, Record<string, string>> = {
   },
   'reference add': {
     url: '--url <url-or-jira-key> Full review/issue URL or Jira key; use positionals or repeated --url',
-    'reference-site': '--reference-site <id> Jira site for bare keys; see orca jira connection'
+    'reference-site': '--reference-site <id> Jira site for bare keys; see pelago jira connection'
   },
   'reference remove': {
     url: '--url <url>            Full review or issue URL; pass all URLs positionally or all as repeated --url',
@@ -84,7 +84,7 @@ const COMMAND_SCOPED_FLAG_HELP: Record<string, Record<string, string>> = {
     branch: '--branch <name>        Git branch name to use instead of the prefixed default',
     reference:
       '--reference <url-or-jira-key> Attach an issue/review URL or Jira key; repeat for several',
-    'reference-site': '--reference-site <id> Jira site for bare keys; see orca jira connection',
+    'reference-site': '--reference-site <id> Jira site for bare keys; see pelago jira connection',
     pr: '--pr <number>          Linked GitHub pull request number',
     'gitlab-issue': '--gitlab-issue <number|url> Linked GitLab issue in the source project',
     'gitlab-mr': '--gitlab-mr <number|url> Linked GitLab merge request in the source project'
@@ -98,7 +98,7 @@ const COMMAND_SCOPED_FLAG_HELP: Record<string, Record<string, string>> = {
     template: '--template <name>      Template to scaffold from (see Usage)',
     publisher: '--publisher <name>     Repository owner; only for Orca older than 1.4.246',
     id: '--id <id>              Plugin id (default: the folder name)',
-    name: '--name <display name>  Plugin name shown in Orca'
+    name: '--name <display name>  Plugin name shown in Pelago'
   },
   'environment update': {
     force: '--force                Restart over running terminals instead of deferring the update',

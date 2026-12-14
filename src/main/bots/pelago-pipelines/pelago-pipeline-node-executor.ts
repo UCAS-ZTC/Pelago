@@ -12,6 +12,10 @@ import { executeBranchNode } from './pelago-pipeline-branch-node'
 import { executeLoopNode, executeParallelNode } from './pelago-pipeline-control-nodes'
 import { executeGateStepNode } from './pelago-pipeline-gate-node'
 import { executeRemoteAgentStepNode } from './pelago-pipeline-remote-step'
+import {
+  applyStepSinksSafely,
+  type PelagoPipelineSinkWarningRecord
+} from './pelago-pipeline-sink-safety'
 import { executeSubpipelineNode } from './pelago-pipeline-subpipeline-node'
 import {
   PipelineLoopBounceSignal,
@@ -22,13 +26,27 @@ import {
   type SubpipelineExecOutcome
 } from './pelago-pipeline-signals'
 
-export {
-  PipelineLoopBounceSignal,
-  PipelinePauseSignal,
-  buildPipelineEvalRoot,
-  type PipelineNodeExecutorDeps,
-  type PipelineNodeRuntimeState,
-  type SubpipelineExecOutcome
+export { PipelineLoopBounceSignal, PipelinePauseSignal, buildPipelineEvalRoot }
+export type { PipelineNodeExecutorDeps, PipelineNodeRuntimeState, SubpipelineExecOutcome }
+
+function markNodeCompleted(ctx: PipelineNodeRuntimeState, nodeId: string, inLoop: boolean): void {
+  if (!inLoop) {
+    if (!ctx.run.cursor.completedNodeIds.includes(nodeId)) {
+      ctx.run.cursor.completedNodeIds.push(nodeId)
+    }
+    return
+  }
+  const loopId = ctx.loopContext?.loopNodeId
+  if (!loopId) {
+    return
+  }
+  const list = ctx.run.cursor.completedLoopChildIds?.[loopId] ?? []
+  if (!list.includes(nodeId)) {
+    ctx.run.cursor.completedLoopChildIds = {
+      ...ctx.run.cursor.completedLoopChildIds,
+      [loopId]: [...list, nodeId]
+    }
+  }
 }
 
 function assertStateBudget(state: Record<string, unknown>): void {
@@ -83,51 +101,28 @@ export async function executePipelineNode(
     }
   }
 
-  if (node.kind === 'sequence') {
-    for (const step of node.steps) {
-      await executePipelineNode(deps, ctx, step, inLoop)
-    }
-    if (!inLoop) {
-      if (!ctx.run.cursor.completedNodeIds.includes(node.id)) {
-        ctx.run.cursor.completedNodeIds.push(node.id)
+  switch (node.kind) {
+    case 'sequence':
+      for (const step of node.steps) {
+        await executePipelineNode(deps, ctx, step, inLoop)
       }
-    } else if (ctx.loopContext) {
-      const loopId = ctx.loopContext.loopNodeId
-      const list = ctx.run.cursor.completedLoopChildIds?.[loopId] ?? []
-      if (!list.includes(node.id)) {
-        ctx.run.cursor.completedLoopChildIds = {
-          ...ctx.run.cursor.completedLoopChildIds,
-          [loopId]: [...list, node.id]
-        }
-      }
-    }
-    return
+      markNodeCompleted(ctx, node.id, inLoop)
+      return
+    case 'parallel':
+      return executeParallelNode(deps, ctx, node, inLoop, now, executePipelineNode)
+    case 'loop':
+      return executeLoopNode(deps, ctx, node, inLoop, now, executePipelineNode)
+    case 'branch':
+      return executeBranchNode(deps, ctx, node, inLoop, now, executePipelineNode)
+    case 'subpipeline':
+      return executeSubpipelineNode(deps, ctx, node, inLoop, now)
+    case 'gate_step':
+      return executeGateStepNode(deps, ctx, node, inLoop, now)
+    case 'remote_agent_step':
+      return executeRemoteAgentStepNode(deps, ctx, node, inLoop, now)
+    default:
+      return executeAgentStepNode(deps, ctx, node, inLoop, now)
   }
-  if (node.kind === 'parallel') {
-    await executeParallelNode(deps, ctx, node, inLoop, now, executePipelineNode)
-    return
-  }
-  if (node.kind === 'loop') {
-    await executeLoopNode(deps, ctx, node, inLoop, now, executePipelineNode)
-    return
-  }
-  if (node.kind === 'branch') {
-    await executeBranchNode(deps, ctx, node, inLoop, now, executePipelineNode)
-    return
-  }
-  if (node.kind === 'subpipeline') {
-    await executeSubpipelineNode(deps, ctx, node, inLoop, now)
-    return
-  }
-  if (node.kind === 'gate_step') {
-    await executeGateStepNode(deps, ctx, node, inLoop, now)
-    return
-  }
-  if (node.kind === 'remote_agent_step') {
-    await executeRemoteAgentStepNode(deps, ctx, node, inLoop, now)
-    return
-  }
-  await executeAgentStepNode(deps, ctx, node, inLoop, now)
 }
 
 async function executeAgentStepNode(
@@ -239,39 +234,25 @@ async function executeAgentStepNode(
         data: { artifactIds: outcome.artifactIds, verification: outcome.verification }
       })
     }
+    let sinkWarnings: PelagoPipelineSinkWarningRecord[] = []
     if (node.sinks && node.sinks.length > 0) {
-      const sinkMsgs = await deps.applySinks(
-        ctx,
-        node,
-        buildPipelineEvalRoot(ctx),
-        outcome.artifactIds,
-        outcome.verification
-      )
-      if (sinkMsgs.length > 0) {
+      const evalRoot = buildPipelineEvalRoot(ctx)
+      const out = await applyStepSinksSafely(deps, ctx, node, evalRoot, outcome.artifactIds, outcome.verification)
+      sinkWarnings = out.warnings
+      const allMsgs = [...out.messages, ...sinkWarnings.map((w) => w.warning)]
+      if (allMsgs.length > 0) {
         await deps.appendTrajectory({
           runId: ctx.run.runId,
           stepExecId,
           nodeId: node.id,
           iteration,
           kind: 'sink_applied',
-          summary: sinkMsgs.join(' · ')
+          summary: allMsgs.join(' · '),
+          ...(sinkWarnings.length > 0 ? { data: { sinkWarnings } } : {})
         })
       }
     }
-    if (!inLoop) {
-      if (!ctx.run.cursor.completedNodeIds.includes(node.id)) {
-        ctx.run.cursor.completedNodeIds.push(node.id)
-      }
-    } else if (ctx.loopContext) {
-      const loopId = ctx.loopContext.loopNodeId
-      const list = ctx.run.cursor.completedLoopChildIds?.[loopId] ?? []
-      if (!list.includes(node.id)) {
-        ctx.run.cursor.completedLoopChildIds = {
-          ...ctx.run.cursor.completedLoopChildIds,
-          [loopId]: [...list, node.id]
-        }
-      }
-    }
+    markNodeCompleted(ctx, node.id, inLoop)
     await deps.persistRunProgress(ctx.run)
     await deps.emitStepEvent('pipeline.step.completed', ctx.run, {
       nodeId: node.id,
@@ -279,7 +260,8 @@ async function executeAgentStepNode(
       stepExecId,
       iteration,
       artifactIds: outcome.artifactIds,
-      verification: outcome.verification
+      verification: outcome.verification,
+      ...(sinkWarnings.length > 0 ? { sinkWarnings } : {})
     })
   } catch (error) {
     const finishedAt = now()

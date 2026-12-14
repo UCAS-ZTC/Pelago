@@ -1,11 +1,12 @@
 // Natural-language Ask Chief command bar & global quick jump entry at the top of Pelago Home.
 import { useEffect, useRef, useState } from 'react'
-import { Crown, Search, Send, Sparkles } from 'lucide-react'
+import { AlertTriangle, Crown, Loader2, Play, Search, Send, Sparkles } from 'lucide-react'
 import { toast } from 'sonner'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useTranslate } from '@/i18n/use-translate'
-import { openBotHomeTab } from '@/lib/bot-catalog'
+import { openBotHomeTab, updateBot } from '@/lib/bot-catalog'
 import { runWithFinally } from '@/lib/run-with-finally'
 import { usePelagoTopBarMounted } from '@/pelago-shell/pelago-topbar-context'
 import { useAppStore } from '@/store/index'
@@ -36,7 +37,9 @@ export function PelagoAskChiefBar({
   const [prompt, setPrompt] = useState('')
   const [mode, setMode] = useState<AskMode>('chat')
   const [submitting, setSubmitting] = useState(false)
+  const [resuming, setResuming] = useState(false)
   const mountedRef = useRef(true)
+  const chiefPaused = Boolean(chiefBot?.paused)
 
   useEffect(() => {
     mountedRef.current = true
@@ -60,10 +63,57 @@ export function PelagoAskChiefBar({
     )
   ]
 
+  const handleResumeChief = async () => {
+    if (!chiefBot || resuming) {
+      return
+    }
+    setResuming(true)
+    await runWithFinally(
+      async () => {
+        let resumed = false
+        try {
+          await updateBot(chiefBot, { paused: false })
+          resumed = true
+        } catch (err) {
+          toast.error(
+            err instanceof Error
+              ? err.message
+              : t('pelago.home.askChief.resumeFailed', 'Failed to resume {{name}}.', {
+                  name: chiefBot.name
+                })
+          )
+        }
+        if (resumed) {
+          toast.success(
+            t('pelago.home.askChief.resumedToast', 'Resumed {{name}}.', { name: chiefBot.name })
+          )
+          if (mountedRef.current) {
+            await onDispatched().catch(() => undefined)
+          }
+        }
+      },
+      () => {
+        if (mountedRef.current) {
+          setResuming(false)
+        }
+      }
+    )
+  }
+
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault()
     const trimmed = prompt.trim()
     if (!trimmed || !chiefBot || submitting) {
+      return
+    }
+    if (chiefBot.paused) {
+      toast.warning(
+        t(
+          'pelago.home.askChief.pausedToast',
+          '{{name}} is currently paused. Resume {{name}} first to send directives.',
+          { name: chiefBot.name }
+        )
+      )
       return
     }
     setSubmitting(true)
@@ -181,6 +231,11 @@ export function PelagoAskChiefBar({
               name: chiefBot.name
             })}
           </span>
+          {chiefPaused ? (
+            <Badge variant="warning">
+              <span className="text-3xs">{t('pelago.home.askChief.pausedBadge', 'Paused')}</span>
+            </Badge>
+          ) : null}
         </div>
         <div className="flex items-center gap-1">
           <Button
@@ -208,6 +263,38 @@ export function PelagoAskChiefBar({
         </div>
       </div>
 
+      {chiefPaused ? (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500/35 bg-amber-500/10 px-3 py-2 text-xs text-foreground"
+        >
+          <span className="inline-flex items-center gap-1.5">
+            <AlertTriangle className="size-3.5 shrink-0 text-amber-500" aria-hidden />
+            <span>
+              {t(
+                'pelago.home.askChief.pausedBanner',
+                '{{name}} is paused. Resume before dispatching supervised objectives or starting a new turn.',
+                { name: chiefBot.name }
+              )}
+            </span>
+          </span>
+          <Button
+            type="button"
+            size="xs"
+            variant="outline"
+            disabled={resuming}
+            onClick={() => void handleResumeChief()}
+          >
+            {resuming ? (
+              <Loader2 className="size-3 animate-spin" aria-hidden />
+            ) : (
+              <Play className="size-3" aria-hidden />
+            )}
+            <span>{t('pelago.home.askChief.resumeBtn', 'Resume')}</span>
+          </Button>
+        </div>
+      ) : null}
+
       <form onSubmit={(e) => void handleSubmit(e)} className="flex items-center gap-2">
         <Input
           value={prompt}
@@ -231,12 +318,18 @@ export function PelagoAskChiefBar({
           })}
           className="flex-1"
         />
-        <Button type="submit" size="sm" disabled={submitting || prompt.trim().length === 0}>
+        <Button
+          type="submit"
+          size="sm"
+          disabled={submitting || chiefPaused || prompt.trim().length === 0}
+        >
           <Send className="size-3.5" />
           <span>
             {mode === 'dispatch'
               ? t('ztc.home.askChief.sendDispatch', 'Dispatch')
-              : t('ztc.home.askChief.sendChat', 'Ask {{label}}', { label: terms.chiefLabel })}
+              : t('pelago.home.askChief.openChatBtn', 'Open {{label}} Chat', {
+                  label: terms.chiefLabel
+                })}
           </span>
         </Button>
       </form>

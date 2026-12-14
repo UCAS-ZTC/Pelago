@@ -28,7 +28,7 @@ export type DirectToolPolicyVerdict =
   | { decision: 'ask'; approvalKey: string; title: string; detail: string; blockedPath?: string }
 
 export function normalizeDirectPermissionMode(raw: string | undefined): PelagoDirectPermissionMode {
-  if (raw === 'accept-edits' || raw === 'acceptEdits') {
+  if (raw === 'accept-edits' || raw === 'acceptEdits' || raw === 'auto') {
     return 'accept-edits'
   }
   if (raw === 'full-access' || raw === 'bypassPermissions' || raw === 'fullAccess') {

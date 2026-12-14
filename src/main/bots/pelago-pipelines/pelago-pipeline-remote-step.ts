@@ -13,6 +13,10 @@ import {
 import { scrubA2aOutboundText } from '../../pelago-a2a/pelago-a2a-card-projector'
 import { markPipelineNodeCompleted } from './pelago-pipeline-branch-node'
 import {
+  applyStepSinksSafely,
+  type PelagoPipelineSinkWarningRecord
+} from './pelago-pipeline-sink-safety'
+import {
   buildPipelineEvalRoot,
   type PipelineNodeExecutorDeps,
   type PipelineNodeRuntimeState
@@ -223,22 +227,28 @@ export async function executeRemoteAgentStepNode(
         data: { artifactIds: outcome.artifactIds, verification: outcome.verification }
       })
     }
+    let sinkWarnings: PelagoPipelineSinkWarningRecord[] = []
     if (node.sinks && node.sinks.length > 0) {
-      const sinkMsgs = await deps.applySinks(
+      const evalRoot = buildPipelineEvalRoot(ctx)
+      const out = await applyStepSinksSafely(
+        deps,
         ctx,
         node,
-        buildPipelineEvalRoot(ctx),
+        evalRoot,
         outcome.artifactIds,
         outcome.verification
       )
-      if (sinkMsgs.length > 0) {
+      sinkWarnings = out.warnings
+      const allMsgs = [...out.messages, ...sinkWarnings.map((w) => w.warning)]
+      if (allMsgs.length > 0) {
         await deps.appendTrajectory({
           runId: ctx.run.runId,
           stepExecId,
           nodeId: node.id,
           iteration,
           kind: 'sink_applied',
-          summary: sinkMsgs.join(' · ')
+          summary: allMsgs.join(' · '),
+          ...(sinkWarnings.length > 0 ? { data: { sinkWarnings } } : {})
         })
       }
     }
@@ -251,7 +261,8 @@ export async function executeRemoteAgentStepNode(
       iteration,
       remoteTaskId: outcome.remoteTaskId,
       artifactIds: outcome.artifactIds,
-      verification: outcome.verification
+      verification: outcome.verification,
+      ...(sinkWarnings.length > 0 ? { sinkWarnings } : {})
     })
   } catch (error) {
     const finishedAt = now()

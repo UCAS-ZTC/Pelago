@@ -1,89 +1,45 @@
 // Executes and settles one Pelago Direct turn row (`running` -> `completed` | `interrupted`).
-import { randomUUID } from 'node:crypto'
-import type { AgentChatPermissionChoice } from '../../shared/agent-launch/permissions/agent-chat-permission-mode'
-import { AGENT_SESSION_TURN_NOTICE_PRESENTATION } from '../../shared/agent-session/journal/agent-session-turn-notice'
-import type { Bot } from '../../shared/bot-types'
 import type { NativeChatBlock } from '../../shared/native-chat/native-chat-types'
-import type {
-  PelagoModelBudget,
-  PelagoRoutableTier
-} from '../../shared/ztc-bots/pelago-model-registry-schema'
-import type { PelagoVerifiedArtifact } from '../../shared/ztc-bots/pelago-verified-artifact-contract'
-import type { ReadOnlySessionMode } from '../bots/bot-look-around-policy'
 import { readCompanyModelPolicy } from '../bots/pelago-model-routing/pelago-model-registry-store'
 import { getHostModelFabricService } from '../model-fabric/model-fabric-runtime-service'
-import type { AgentSessionJournalReads } from '../native-chat/agent-session-journal/journal-reads'
-import type { StructuredAgentSessionEventSink } from '../native-chat/agent-session-wire/journal-ingress/structured-agent-session-event-sink'
 import { resolveDirectUserMessageParts } from './pelago-direct-attachments'
-import { buildDirectJournalIdentity } from './pelago-direct-journal-input'
 import {
   replayJournalToIrMessagesWithMeta,
   scrubReplayedIrMessages
 } from './pelago-direct-journal-replay'
-import type { PelagoDirectMcpBridge } from './pelago-direct-mcp-bridge'
 import { sanitizeMcpSingleLineLabel } from './pelago-direct-mcp-schema'
 import { collectActiveModelFabricVaultSecrets } from './pelago-direct-model-catalog'
+import { enforcePelagoDirectModelPolicy } from './pelago-direct-model-policy'
 import { resolveLiveDirectBotToolsToken, withDirectBotTokenSecret } from './pelago-direct-bot-token'
+import {
+  createDirectTurnNoticeEmitter,
+  resolveLiveDirectPermissionMode,
+  resolveTurnDepartments,
+  resolveTurnReadonlyAttachedFiles,
+  settlePelagoDirectTurn
+} from './pelago-direct-local-commands'
 import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
-import type { PelagoDirectPromptRegistry } from './pelago-direct-prompt-registry'
 import {
   buildDirectBudgetCheck,
   buildDirectProviderHandleLink,
   extractDirectUserText,
   rejectDirectDispatch
 } from './pelago-direct-session-turn-helpers'
-import type { PelagoDirectInteractionMode } from './pelago-direct-tool-definitions'
-import { normalizeDirectPermissionMode } from './pelago-direct-tool-policy'
+import type { RunPelagoDirectSessionTurnParams } from './pelago-direct-session-types'
 import { runPelagoDirectTurnLoop } from './pelago-direct-turn-loop'
 
-export { buildDirectProviderHandleLink, extractDirectUserText, rejectDirectDispatch }
+export {
+  buildDirectProviderHandleLink,
+  extractDirectUserText,
+  rejectDirectDispatch,
+  type RunPelagoDirectSessionTurnParams
+}
 
 const BASE_SYSTEM_PROMPT =
   'You are Pelago Direct, a built-in coding assistant running in-process over Model Fabric. ' +
   'All file and shell tools are strictly confined to the current workspace directory. ' +
   'Prefer read_file, list_files, grep, edit_file, write_file, and extract_grounded (for source-verified facts with character offsets) over shell commands when possible. ' +
   'Never invent file contents or command outputs; inspect files before editing and give concise, accurate answers.'
-
-export type RunPelagoDirectSessionTurnParams = {
-  sessionId: string
-  fence: number
-  spawnToken: string
-  launchDirectory: string
-  sink: StructuredAgentSessionEventSink
-  reads: () => Pick<AgentSessionJournalReads, 'contextFloor' | 'visitItems' | 'cursor'>
-  prompts: PelagoDirectPromptRegistry
-  alwaysAllowed: Set<string>
-  readOnlyMode: ReadOnlySessionMode | null
-  standingInstructions: string | null
-  permissionChoice: AgentChatPermissionChoice
-  getPermissionChoice?: () => AgentChatPermissionChoice
-  turnId: string
-  turnIdentity: ReturnType<typeof buildDirectJournalIdentity>
-  turnScope: { kind: 'turn'; turnItemId: string }
-  userItemId: string
-  startedAt: number
-  requestedAt: number
-  text: string
-  userBlocks?: readonly NativeChatBlock[]
-  selection: { providerId: string; modelId: string }
-  explicit: boolean
-  interactionMode: PelagoDirectInteractionMode
-  skipIds: ReadonlySet<string>
-  bot: Bot | null
-  initialBotId?: string | null
-  botToolsToken?: string
-  readBot?: () => Bot | null
-  readActsForOwner?: () => boolean
-  worktreeId?: string | null
-  resolveBotBudget?: (bot: Bot) => Promise<PelagoModelBudget | undefined>
-  resolveBotAllowedTiers?: (bot: Bot) => Promise<readonly PelagoRoutableTier[]>
-  saveVerifiedArtifact?: (artifact: PelagoVerifiedArtifact) => Promise<PelagoVerifiedArtifact>
-  mcpBridge?: PelagoDirectMcpBridge
-  shouldEmitCompactionNotice?: (floorKey: string, count: number) => boolean
-  isEnded: () => boolean
-  controller: AbortController
-  onDone: () => void
-}
 
 /** Replays journal history, resolves attachments, enforces budgets & MCP diagnostics, runs the loop, and settles `turn`. */
 export async function executePelagoDirectSessionTurn(
@@ -115,7 +71,7 @@ export async function executePelagoDirectSessionTurn(
     const blocks: readonly NativeChatBlock[] = args.userBlocks ?? [
       { type: 'text', text: args.text }
     ]
-    const [replay, resolvedInput, effectiveBudget, companyPolicy, allowedTiers, mcpSnap] =
+    const [replay, resolvedInput, effectiveBudget, companyPolicy, allowedTiers, deptSnap, mcpSnap] =
       await Promise.all([
         replayJournalToIrMessagesWithMeta(args.reads(), {
           signal: args.controller.signal,
@@ -124,6 +80,8 @@ export async function executePelagoDirectSessionTurn(
         resolveDirectUserMessageParts(blocks, {
           launchDirectory: args.launchDirectory,
           actsForOwner,
+          attachmentStoreRoot: args.attachmentStoreRoot,
+          isUploadClaimed: args.isAttachmentUploadClaimed,
           signal: args.controller.signal
         }),
         liveBot
@@ -133,6 +91,7 @@ export async function executePelagoDirectSessionTurn(
         liveBot && args.resolveBotAllowedTiers
           ? args.resolveBotAllowedTiers(liveBot).catch(() => ['economy'] as const)
           : Promise.resolve(undefined),
+        resolveTurnDepartments(liveBot !== null, args.listDepartments),
         args.mcpBridge
           ? ((mcpPrepared = true),
             args.mcpBridge.prepareForTurn({
@@ -154,25 +113,13 @@ export async function executePelagoDirectSessionTurn(
     if (mcpSnap.extraSecrets.length > 0) {
       vaultSecrets = [...vaultSecrets, ...mcpSnap.extraSecrets]
     }
-    const emitNotice = (
-      text: string,
-      presentation: 'turn-notice' | 'compaction' = AGENT_SESSION_TURN_NOTICE_PRESENTATION
-    ): void => {
-      if (args.isEnded()) {
-        return
-      }
-      args.sink.appendItem(
-        buildDirectJournalIdentity('pelago-direct', args.sessionId, `pd-warn:${randomUUID()}`),
-        {
-          kind: 'status',
-          tone: 'notice',
-          presentation,
-          text: scrubDirectToolText(text, vaultSecrets)
-        },
-        { turnScope: args.turnScope }
-      )
-      args.sink.publish()
-    }
+    const emitNotice = createDirectTurnNoticeEmitter({
+      sessionId: args.sessionId,
+      turnScope: args.turnScope,
+      sink: args.sink,
+      isEnded: args.isEnded,
+      getSecrets: () => vaultSecrets
+    })
     if (resolvedInput.warnings.length > 0) {
       emitNotice(resolvedInput.warnings.join(' '))
     }
@@ -201,6 +148,24 @@ export async function executePelagoDirectSessionTurn(
         'compaction'
       )
     }
+    const [policyResult, readonlyAllowedFiles] = await Promise.all([
+      enforcePelagoDirectModelPolicy({ selection: args.selection, allowedTiers }),
+      resolveTurnReadonlyAttachedFiles({
+        attachmentStoreRoot: args.attachmentStoreRoot,
+        actsForOwner,
+        isUploadClaimed: args.isAttachmentUploadClaimed,
+        contextFloorKey: floorKey,
+        blocks,
+        replayedMessages: replay.messages,
+        sessionAttachedCache: args.sessionAttachedCache
+      })
+    ])
+    if (!policyResult.ok) {
+      throw new Error(policyResult.error)
+    }
+    if (policyResult.downgraded) {
+      emitNotice(policyResult.notice)
+    }
     const scrubbedHistory = scrubReplayedIrMessages(replay.messages, vaultSecrets)
     const hasExposedMcp = args.interactionMode !== 'plan' && mcpSnap.tools.length > 0
     const mcpHint = hasExposedMcp
@@ -216,7 +181,12 @@ export async function executePelagoDirectSessionTurn(
       liveBot,
       effectiveBudget,
       companyPolicy,
-      emitNotice
+      emitNotice,
+      {
+        departments: deptSnap.departments,
+        departmentsUnavailable: deptSnap.unavailable,
+        allBots: args.listBots?.()
+      }
     )
     const res = await runPelagoDirectTurnLoop({
       sessionId: args.sessionId,
@@ -227,14 +197,25 @@ export async function executePelagoDirectSessionTurn(
       spawnToken: args.spawnToken,
       launchDirectory: args.launchDirectory,
       turnScope: args.turnScope,
-      selection: args.selection,
-      explicitSelection: args.explicit,
+      selection: policyResult.selection,
+      explicitSelection: policyResult.downgraded ? false : args.explicit,
+      policyVerified: true,
       systemPrompts,
       history: scrubbedHistory,
       userParts: resolvedInput.parts,
-      permissionMode: normalizeDirectPermissionMode(args.permissionChoice),
+      permissionMode: resolveLiveDirectPermissionMode({
+        permissionChoice: args.permissionChoice,
+        readActsForOwner: () => actsForOwner,
+        fallbackBot: liveBot
+      }),
       getPermissionMode: () =>
-        normalizeDirectPermissionMode(args.getPermissionChoice?.() ?? args.permissionChoice),
+        resolveLiveDirectPermissionMode({
+          permissionChoice: args.permissionChoice,
+          getPermissionChoice: args.getPermissionChoice,
+          readActsForOwner: args.readActsForOwner,
+          readBot: args.readBot,
+          fallbackBot: args.bot
+        }),
       interactionMode: args.interactionMode,
       readOnlyMode: args.readOnlyMode,
       alwaysAllowed: args.alwaysAllowed,
@@ -243,6 +224,10 @@ export async function executePelagoDirectSessionTurn(
       modelFabricService: getHostModelFabricService(),
       signal: args.controller.signal,
       vaultSecrets,
+      ...(args.readonlyAllowedDirs?.length
+        ? { readonlyAllowedDirs: args.readonlyAllowedDirs }
+        : {}),
+      ...(readonlyAllowedFiles.length > 0 ? { readonlyAllowedFiles } : {}),
       ...(getBotToolsToken ? { getBotToolsToken } : {}),
       ...(allowedTiers ? { allowedTiers } : {}),
       ...(checkBudgetHardLocked ? { checkBudgetHardLocked } : {}),
@@ -266,37 +251,7 @@ export async function executePelagoDirectSessionTurn(
       args.mcpBridge?.endTurn()
     }
     args.prompts.cancelAll()
-    if (!args.isEnded()) {
-      if (outcome === 'failed' && errorMessage) {
-        args.sink.appendItem(
-          buildDirectJournalIdentity('pelago-direct', args.sessionId, `pd-err:${randomUUID()}`),
-          { kind: 'status', tone: 'error', text: errorMessage },
-          { turnScope: args.turnScope }
-        )
-      }
-      const completedAt = Date.now()
-      args.sink.appendItem(
-        args.turnIdentity,
-        {
-          kind: 'turn',
-          turnId: args.turnId,
-          state: outcome === 'interrupted' ? 'interrupted' : 'completed',
-          outcome:
-            outcome === 'completed'
-              ? 'success'
-              : outcome === 'interrupted'
-                ? 'cancellation'
-                : 'failure',
-          userItemId: args.userItemId,
-          startedAt: args.startedAt,
-          requestedAt: args.requestedAt,
-          completedAt,
-          durationMs: Math.max(0, completedAt - args.startedAt)
-        },
-        { turnScope: args.turnScope }
-      )
-      args.sink.publish()
-    }
+    settlePelagoDirectTurn({ ...args, outcome, errorMessage })
     args.onDone()
   }
 }

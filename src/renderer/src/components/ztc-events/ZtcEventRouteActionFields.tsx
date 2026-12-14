@@ -1,38 +1,28 @@
-// Action-specific fields and live pickers (Bots, Cards/Series, Automations, template variable chips) for event routes.
+// Action-specific fields and live pickers (Bots, Cards/Series, Automations, SOP Pipelines, template variable chips) for event routes.
+import { useEffect, useMemo, useState } from 'react'
 import { AlertTriangle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue
-} from '@/components/ui/select'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
+import { useSelectedPelagoHostId } from '@/components/ztc-dashboard/use-pelago-host-selection'
 import { useTranslate } from '@/i18n/use-translate'
+import { botHostTarget } from '@/lib/bot-hosts'
 import type { Automation } from '../../../../shared/automations/automation-definition'
 import type { Bot } from '../../../../shared/bot-types'
 import { findChiefBot } from '../../../../shared/ztc-bots/pelago-org-tree'
+import type { PelagoPipelineDefinition } from '../../../../shared/ztc-bots/pelago-pipeline-contract'
 import type { ZtcCardRecord } from '../../../../shared/ztc-cards/ztc-card-types'
 import type { ZtcEventRouteAction } from '../../../../shared/ztc-events/ztc-event-types'
+import { listPelagoPipelines } from '../pelago-pipelines/pelago-pipelines-client'
 import { ZtcEventNotifyImActionFields } from './ZtcEventNotifyImActionFields'
 
 const TEMPLATE_VAR_CHIPS = [
-  '{{result.status}}',
-  '{{result.score}}',
-  '{{result.summary}}',
-  '{{result.outputPreview}}',
-  '{{payload.actor.name}}',
-  '{{payload.actor.managerName}}',
-  '{{payload.delegationId}}',
-  '{{payload.runId}}'
+  '{{result.status}}', '{{result.score}}', '{{result.summary}}', '{{result.outputPreview}}',
+  '{{payload.actor.name}}', '{{payload.actor.managerName}}', '{{payload.delegationId}}', '{{payload.runId}}'
 ] as const
 
-function extractSeriesForCard(
-  cards: readonly ZtcCardRecord[],
-  cardId: string
-): { id: string; name: string }[] {
+function extractSeriesForCard(cards: readonly ZtcCardRecord[], cardId: string): { id: string; name: string }[] {
   const card = cards.find((entry) => entry.cardId === cardId)
   if (!card) {
     return []
@@ -51,6 +41,105 @@ function extractSeriesForCard(
     }
   }
   return result
+}
+
+function CardPickerSelect({
+  cards,
+  cardId,
+  placeholder,
+  onSelect
+}: {
+  cards: readonly ZtcCardRecord[]
+  cardId: string
+  placeholder: string
+  onSelect: (cardId: string) => void
+}): React.JSX.Element {
+  const matched = cards.some((c) => c.cardId === cardId)
+  return (
+    <Select value={matched ? cardId : undefined} onValueChange={onSelect}>
+      <SelectTrigger size="sm" density="compact" className="w-full" aria-label={placeholder}>
+        <SelectValue placeholder={placeholder} />
+      </SelectTrigger>
+      <SelectContent>
+        {cards.map((card) => (
+          <SelectItem key={`${card.ownerBotId}:${card.cardId}`} value={card.cardId}>
+            {card.title} ({card.cardId})
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  )
+}
+
+function RunPipelineActionFields({
+  action,
+  onChange
+}: {
+  action: Extract<ZtcEventRouteAction, { kind: 'run_pipeline' }>
+  onChange: (next: ZtcEventRouteAction) => void
+}): React.JSX.Element {
+  const t = useTranslate()
+  const hostId = useSelectedPelagoHostId()
+  const target = useMemo(() => botHostTarget(hostId), [hostId])
+  const [pipelines, setPipelines] = useState<PelagoPipelineDefinition[]>([])
+
+  useEffect(() => {
+    let live = true
+    void listPelagoPipelines(target)
+      .then((res) => {
+        if (live) {
+          setPipelines(res.pipelines)
+        }
+      })
+      .catch(() => {
+        if (live) {
+          setPipelines([])
+        }
+      })
+    return () => {
+      live = false
+    }
+  }, [target])
+
+  const selectPh = t('ztc.events.editor.route.selectPipeline', 'Select SOP pipeline…')
+  const idPh = t('pelago.pipelines.pipelineIdPlaceholder', 'SOP Pipeline ID')
+  const matched = pipelines.some((p) => p.pipelineId === action.pipelineId)
+
+  return (
+    <div className="flex flex-col gap-1.5">
+      {pipelines.length > 0 ? (
+        <Select
+          value={matched ? action.pipelineId : undefined}
+          onValueChange={(pipelineId) => onChange({ ...action, pipelineId })}
+        >
+          <SelectTrigger size="sm" density="compact" className="w-full" aria-label={selectPh}>
+            <SelectValue placeholder={selectPh} />
+          </SelectTrigger>
+          <SelectContent>
+            {pipelines.map((p) => (
+              <SelectItem key={p.pipelineId} value={p.pipelineId}>
+                {p.name} ({p.pipelineId})
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      ) : (
+        <p className="text-3xs text-muted-foreground">
+          {t(
+            'ztc.events.editor.route.noPipelinesHint',
+            'No SOP pipelines deployed on this host yet — enter a pipeline ID manually or deploy a blueprint in SOP Pipelines.'
+          )}
+        </p>
+      )}
+      <Input
+        density="compact"
+        aria-label={idPh}
+        value={action.pipelineId}
+        onChange={(e) => onChange({ ...action, pipelineId: e.target.value })}
+        placeholder={idPh}
+      />
+    </div>
+  )
 }
 
 export function ZtcEventRouteActionFields({
@@ -166,60 +255,31 @@ export function ZtcEventRouteActionFields({
 
   if (action.kind === 'patch_card') {
     const seriesOptions = extractSeriesForCard(cards, action.cardId)
-    const matchingCard = cards.find((c) => c.cardId === action.cardId)
     const selectCardPh = t('ztc.events.editor.route.selectCard', 'Pick existing card…')
     const selectSeriesPh = t('ztc.events.editor.route.selectSeries', 'Pick chart series…')
     const cardIdPh = t('ztc.events.editor.route.cardIdPlaceholder', 'Target cardId')
     const seriesIdPh = t('ztc.events.editor.route.seriesIdPlaceholder', 'Chart seriesId')
-    const xPh = t(
-      'ztc.events.editor.route.xTemplatePlaceholder',
-      'xTemplate (e.g. {{payload.runId}})'
-    )
+    const xPh = t('ztc.events.editor.route.xTemplatePlaceholder', 'xTemplate (e.g. {{payload.runId}})')
     const yPh = t('ztc.events.editor.route.yPathPlaceholder', 'yPath (e.g. result.score)')
     return (
       <div className="flex flex-col gap-1.5">
         {cards.length > 0 ? (
-          <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
-            <Select
-              value={matchingCard ? action.cardId : undefined}
-              onValueChange={(cardId) => {
+          <div className={seriesOptions.length > 0 ? 'grid grid-cols-1 gap-1.5 sm:grid-cols-2' : 'flex flex-col'}>
+            <CardPickerSelect
+              cards={cards}
+              cardId={action.cardId}
+              placeholder={selectCardPh}
+              onSelect={(cardId) => {
                 const nextSeries = extractSeriesForCard(cards, cardId)
-                onChange({
-                  ...action,
-                  cardId,
-                  ...(nextSeries[0] ? { seriesId: nextSeries[0].id } : {})
-                })
+                onChange({ ...action, cardId, ...(nextSeries[0] ? { seriesId: nextSeries[0].id } : {}) })
               }}
-            >
-              <SelectTrigger
-                size="sm"
-                density="compact"
-                className="w-full"
-                aria-label={selectCardPh}
-              >
-                <SelectValue placeholder={selectCardPh} />
-              </SelectTrigger>
-              <SelectContent>
-                {cards.map((card) => (
-                  <SelectItem key={`${card.ownerBotId}:${card.cardId}`} value={card.cardId}>
-                    {card.title} ({card.cardId})
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            />
             {seriesOptions.length > 0 ? (
               <Select
-                value={
-                  seriesOptions.some((s) => s.id === action.seriesId) ? action.seriesId : undefined
-                }
+                value={seriesOptions.some((s) => s.id === action.seriesId) ? action.seriesId : undefined}
                 onValueChange={(seriesId) => onChange({ ...action, seriesId })}
               >
-                <SelectTrigger
-                  size="sm"
-                  density="compact"
-                  className="w-full"
-                  aria-label={selectSeriesPh}
-                >
+                <SelectTrigger size="sm" density="compact" className="w-full" aria-label={selectSeriesPh}>
                   <SelectValue placeholder={selectSeriesPh} />
                 </SelectTrigger>
                 <SelectContent>
@@ -230,54 +290,20 @@ export function ZtcEventRouteActionFields({
                   ))}
                 </SelectContent>
               </Select>
-            ) : (
-              <Input
-                density="compact"
-                aria-label={seriesIdPh}
-                value={action.seriesId}
-                onChange={(e) => onChange({ ...action, seriesId: e.target.value })}
-                placeholder={seriesIdPh}
-              />
-            )}
+            ) : null}
           </div>
         ) : null}
-
         <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
-          <Input
-            density="compact"
-            aria-label={cardIdPh}
-            value={action.cardId}
-            onChange={(e) => onChange({ ...action, cardId: e.target.value })}
-            placeholder={cardIdPh}
-          />
-          <Input
-            density="compact"
-            aria-label={seriesIdPh}
-            value={action.seriesId}
-            onChange={(e) => onChange({ ...action, seriesId: e.target.value })}
-            placeholder={seriesIdPh}
-          />
-          <Input
-            density="compact"
-            aria-label={xPh}
-            value={action.xTemplate}
-            onChange={(e) => onChange({ ...action, xTemplate: e.target.value })}
-            placeholder={xPh}
-          />
-          <Input
-            density="compact"
-            aria-label={yPh}
-            value={action.yPath}
-            onChange={(e) => onChange({ ...action, yPath: e.target.value })}
-            placeholder={yPh}
-          />
+          <Input density="compact" aria-label={cardIdPh} value={action.cardId} onChange={(e) => onChange({ ...action, cardId: e.target.value })} placeholder={cardIdPh} />
+          <Input density="compact" aria-label={seriesIdPh} value={action.seriesId} onChange={(e) => onChange({ ...action, seriesId: e.target.value })} placeholder={seriesIdPh} />
+          <Input density="compact" aria-label={xPh} value={action.xTemplate} onChange={(e) => onChange({ ...action, xTemplate: e.target.value })} placeholder={xPh} />
+          <Input density="compact" aria-label={yPh} value={action.yPath} onChange={(e) => onChange({ ...action, yPath: e.target.value })} placeholder={yPh} />
         </div>
       </div>
     )
   }
 
   if (action.kind === 'upsert_card') {
-    const matchingCard = cards.find((c) => c.cardId === action.cardId)
     const selectCardPh = t('ztc.events.editor.route.selectCard', 'Pick existing card…')
     const cardIdPh = t('ztc.events.editor.route.cardIdPlaceholder', 'Target cardId')
     const titlePh = t('ztc.events.editor.route.titleTemplatePlaceholder', 'titleTemplate')
@@ -285,45 +311,18 @@ export function ZtcEventRouteActionFields({
     return (
       <div className="flex flex-col gap-1.5">
         {cards.length > 0 ? (
-          <Select
-            value={matchingCard ? action.cardId : undefined}
-            onValueChange={(cardId) => onChange({ ...action, cardId })}
-          >
-            <SelectTrigger size="sm" density="compact" className="w-full" aria-label={selectCardPh}>
-              <SelectValue placeholder={selectCardPh} />
-            </SelectTrigger>
-            <SelectContent>
-              {cards.map((card) => (
-                <SelectItem key={`${card.ownerBotId}:${card.cardId}`} value={card.cardId}>
-                  {card.title} ({card.cardId})
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <CardPickerSelect
+            cards={cards}
+            cardId={action.cardId}
+            placeholder={selectCardPh}
+            onSelect={(cardId) => onChange({ ...action, cardId })}
+          />
         ) : null}
         <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
-          <Input
-            density="compact"
-            aria-label={cardIdPh}
-            value={action.cardId}
-            onChange={(e) => onChange({ ...action, cardId: e.target.value })}
-            placeholder={cardIdPh}
-          />
-          <Input
-            density="compact"
-            aria-label={titlePh}
-            value={action.titleTemplate}
-            onChange={(e) => onChange({ ...action, titleTemplate: e.target.value })}
-            placeholder={titlePh}
-          />
+          <Input density="compact" aria-label={cardIdPh} value={action.cardId} onChange={(e) => onChange({ ...action, cardId: e.target.value })} placeholder={cardIdPh} />
+          <Input density="compact" aria-label={titlePh} value={action.titleTemplate} onChange={(e) => onChange({ ...action, titleTemplate: e.target.value })} placeholder={titlePh} />
         </div>
-        <Textarea
-          rows={2}
-          aria-label={mdPh}
-          value={action.markdownTemplate}
-          onChange={(e) => onChange({ ...action, markdownTemplate: e.target.value })}
-          placeholder={mdPh}
-        />
+        <Textarea rows={2} aria-label={mdPh} value={action.markdownTemplate} onChange={(e) => onChange({ ...action, markdownTemplate: e.target.value })} placeholder={mdPh} />
       </div>
     )
   }
@@ -351,41 +350,18 @@ export function ZtcEventRouteActionFields({
             </SelectContent>
           </Select>
         ) : null}
-        <Input
-          density="compact"
-          aria-label={autoIdPh}
-          value={action.automationId}
-          onChange={(e) => onChange({ ...action, automationId: e.target.value })}
-          placeholder={autoIdPh}
-        />
+        <Input density="compact" aria-label={autoIdPh} value={action.automationId} onChange={(e) => onChange({ ...action, automationId: e.target.value })} placeholder={autoIdPh} />
       </div>
     )
   }
 
   if (action.kind === 'run_command') {
     const cmdPlaceholder = t('ztc.events.editor.route.commandPlaceholder', 'Command template')
-    const nextPlaceholder = t(
-      'ztc.events.editor.route.followUpEventPlaceholder',
-      'Follow-up event type (optional)'
-    )
+    const nextPlaceholder = t('ztc.events.editor.route.followUpEventPlaceholder', 'Follow-up event type (optional)')
     return (
       <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
-        <Input
-          density="compact"
-          aria-label={cmdPlaceholder}
-          value={action.command}
-          onChange={(e) => onChange({ ...action, command: e.target.value })}
-          placeholder={cmdPlaceholder}
-        />
-        <Input
-          density="compact"
-          aria-label={nextPlaceholder}
-          value={action.emitResultEventType ?? ''}
-          onChange={(e) =>
-            onChange({ ...action, emitResultEventType: e.target.value.trim() || undefined })
-          }
-          placeholder={nextPlaceholder}
-        />
+        <Input density="compact" aria-label={cmdPlaceholder} value={action.command} onChange={(e) => onChange({ ...action, command: e.target.value })} placeholder={cmdPlaceholder} />
+        <Input density="compact" aria-label={nextPlaceholder} value={action.emitResultEventType ?? ''} onChange={(e) => onChange({ ...action, emitResultEventType: e.target.value.trim() || undefined })} placeholder={nextPlaceholder} />
       </div>
     )
   }
@@ -393,31 +369,9 @@ export function ZtcEventRouteActionFields({
   if (action.kind === 'notify_im') {
     return <ZtcEventNotifyImActionFields action={action} onChange={onChange} />
   }
-
   if (action.kind === 'run_pipeline') {
-    const pipelinePlaceholder = t('pelago.pipelines.pipelineIdPlaceholder', 'SOP Pipeline ID')
-    return (
-      <Input
-        density="compact"
-        aria-label={pipelinePlaceholder}
-        value={action.pipelineId}
-        onChange={(e) => onChange({ ...action, pipelineId: e.target.value })}
-        placeholder={pipelinePlaceholder}
-      />
-    )
+    return <RunPipelineActionFields action={action} onChange={onChange} />
   }
-
-  const chainedPlaceholder = t(
-    'ztc.events.editor.route.chainedEventPlaceholder',
-    'Chained eventType'
-  )
-  return (
-    <Input
-      density="compact"
-      aria-label={chainedPlaceholder}
-      value={action.eventType}
-      onChange={(e) => onChange({ ...action, eventType: e.target.value })}
-      placeholder={chainedPlaceholder}
-    />
-  )
+  const chainedPlaceholder = t('ztc.events.editor.route.chainedEventPlaceholder', 'Chained eventType')
+  return <Input density="compact" aria-label={chainedPlaceholder} value={action.eventType} onChange={(e) => onChange({ ...action, eventType: e.target.value })} placeholder={chainedPlaceholder} />
 }

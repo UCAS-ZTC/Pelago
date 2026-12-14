@@ -1,6 +1,6 @@
 // Pelago standalone Verified Artifacts browser backed by local `pelago.artifacts.*` RPCs (zero cloud login).
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
-import { AlertCircle, Search } from 'lucide-react'
+import { AlertCircle, FilePlus2, Search } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -29,6 +29,7 @@ import {
   PelagoLocalArtifactsEmpty,
   PelagoLocalArtifactsNoMatches
 } from './PelagoLocalArtifactRow'
+import { PelagoLocalArtifactCreateDialog } from './PelagoLocalArtifactCreateDialog'
 
 type VerdictFilter = 'all' | PelagoVerificationVerdict
 
@@ -61,6 +62,7 @@ export function PelagoLocalArtifactsView(): React.JSX.Element {
   const [selected, setSelected] = useState<PelagoVerifiedArtifactSummary | null>(null)
   const [confirmDelete, setConfirmDelete] = useState<PelagoVerifiedArtifactSummary | null>(null)
   const [deletingId, setDeletingId] = useState<string | null>(null)
+  const [createOpen, setCreateOpen] = useState(false)
 
   const loadArtifacts = useCallback(async (): Promise<void> => {
     const seq = ++seqRef.current
@@ -95,6 +97,7 @@ export function PelagoLocalArtifactsView(): React.JSX.Element {
       setArtifacts([])
       setSelected(null)
       setConfirmDelete(null)
+      setCreateOpen(false)
       setError(null)
       setDeletingId(null)
     }
@@ -107,7 +110,7 @@ export function PelagoLocalArtifactsView(): React.JSX.Element {
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key !== 'Escape' || event.defaultPrevented || confirmDelete) {
+      if (event.key !== 'Escape' || event.defaultPrevented || confirmDelete || createOpen) {
         return
       }
       const target = event.target
@@ -130,7 +133,7 @@ export function PelagoLocalArtifactsView(): React.JSX.Element {
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [closePage, confirmDelete, selected])
+  }, [closePage, confirmDelete, createOpen, selected])
 
   const counts = useMemo(() => {
     const tally: Record<PelagoVerificationVerdict, number> = {
@@ -221,11 +224,17 @@ export function PelagoLocalArtifactsView(): React.JSX.Element {
           onClose: closePage
         }}
         actions={
-          <RailPageRefreshButton
-            label={t('auto.components.artifacts.ArtifactsPage.refresh', 'Refresh')}
-            busy={loading}
-            onRefresh={() => void loadArtifacts()}
-          />
+          <div className="flex items-center gap-1.5">
+            <Button type="button" size="xs" onClick={() => setCreateOpen(true)}>
+              <FilePlus2 className="size-3.5" aria-hidden />
+              <span>{t('pelago.artifacts.verifyExtractAction', 'Verify / Extract File')}</span>
+            </Button>
+            <RailPageRefreshButton
+              label={t('auto.components.artifacts.ArtifactsPage.refresh', 'Refresh')}
+              busy={loading}
+              onRefresh={() => void loadArtifacts()}
+            />
+          </div>
         }
       />
 
@@ -329,7 +338,18 @@ export function PelagoLocalArtifactsView(): React.JSX.Element {
               }}
             />
           ) : !error ? (
-            <PelagoLocalArtifactsEmpty onRefresh={() => void loadArtifacts()} />
+            <div className="flex flex-col items-center">
+              <PelagoLocalArtifactsEmpty onRefresh={() => void loadArtifacts()} />
+              <Button
+                type="button"
+                size="sm"
+                className="-mt-6 mb-8"
+                onClick={() => setCreateOpen(true)}
+              >
+                <FilePlus2 className="size-3.5" aria-hidden />
+                <span>{t('pelago.artifacts.verifyExtractAction', 'Verify / Extract File')}</span>
+              </Button>
+            </div>
           ) : null}
         </div>
       </RailPageScroll>
@@ -351,6 +371,22 @@ export function PelagoLocalArtifactsView(): React.JSX.Element {
         busy={deletingId !== null}
         onClose={() => setConfirmDelete(null)}
         onConfirm={(item) => void handleDelete(item)}
+      />
+
+      <PelagoLocalArtifactCreateDialog
+        key={hostId}
+        open={createOpen}
+        hostId={hostId}
+        hostTarget={hostTarget}
+        onOpenChange={setCreateOpen}
+        onCreated={(summary) => {
+          setArtifacts((current) => [
+            summary,
+            ...current.filter((entry) => entry.artifactId !== summary.artifactId)
+          ])
+          setSelected(summary)
+          void loadArtifacts()
+        }}
       />
     </RailPage>
   )

@@ -15,7 +15,11 @@ vi.mock('../settings/mobile/MobilePane', () => ({
   MobilePane: () => <div data-testid="mobile-pane-stub">LAN Pairing Pane</div>
 }))
 vi.mock('./MobileHeroPairingStep', () => ({
-  MobileHeroPairingStep: () => <div data-testid="lan-pairing-step">LAN Pairing Step</div>
+  MobileHeroPairingStep: () => (
+    <div data-testid="lan-pairing-step">
+      Open Orca Mobile, tap Pair Desktop, and scan orca://pair?code=123
+    </div>
+  )
 }))
 vi.mock('./MobilePageToolbar', () => ({
   MobilePageToolbar: () => null
@@ -27,6 +31,9 @@ vi.mock('./paired-mobile-devices', () => ({
 }))
 vi.mock('./pairing/mobile-pairing-device-polling', () => ({
   useMobilePairingDevicePolling: vi.fn()
+}))
+vi.mock('@/components/pelago-im-bridge/pelago-im-bridge-client', () => ({
+  fetchImBridgeSnapshot: vi.fn(async () => null)
 }))
 
 function setCloudCompat(enabled: boolean): void {
@@ -68,7 +75,7 @@ function makeMobilePageProps(
     handleConnectionModeChange: vi.fn(),
     pairQrDataUrl: null,
     pairQrSize: null,
-    pairingUrl: null,
+    pairingUrl: 'orca://pair?code=DEADTRAP',
     pairingQrError: false,
     relayMintFailure: null,
     onUseLan: vi.fn(),
@@ -98,7 +105,7 @@ afterEach(() => {
   setCloudCompat(false)
 })
 
-describe('Mobile standalone surfaces (no fake iOS App Store or Android APK)', () => {
+describe('Mobile standalone surfaces (no dead orca://pair QR trap or fake App Store links)', () => {
   it('never returns fake Orca App Store URL or Download APK CTA when cloudCompatEnabled is false', () => {
     const ios = getInstallCopy('ios')
     const android = getInstallCopy('android')
@@ -107,7 +114,7 @@ describe('Mobile standalone surfaces (no fake iOS App Store or Android APK)', ()
     expect(android.ctaLabel).not.toMatch(/Download APK/i)
   })
 
-  it('renders Feishu/Telegram IM & LAN pairing intro without iOS/Android App Store download in MobilePageContent', () => {
+  it('centers Feishu/Telegram IM Bridge with quick commands and calm Cloud Compat notice in standalone mode', () => {
     render(
       <TooltipProvider>
         <MobilePageContent {...makeMobilePageProps({ stage: 'intro', stepIdx: 0 })} />
@@ -116,25 +123,33 @@ describe('Mobile standalone surfaces (no fake iOS App Store or Android APK)', ()
 
     expect(screen.getByText(/Control Pelago from your phone/i)).toBeTruthy()
     expect(
-      screen.getAllByRole('button', { name: /Configure IM Channels/i }).length
+      screen.getAllByRole('button', { name: /Configure Feishu \/ Telegram IM Channels/i }).length
     ).toBeGreaterThan(0)
-    expect(screen.getByRole('button', { name: /Pair LAN \/ Tailscale device/i })).toBeTruthy()
-    expect(screen.queryByText(/Available on/i)).toBeNull()
-    expect(screen.queryByText(/Open App Store/i)).toBeNull()
-    expect(screen.queryByText(/Download APK/i)).toBeNull()
+    expect(screen.getByText('/briefing')).toBeTruthy()
+    expect(screen.getByText('/approvals')).toBeTruthy()
+    expect(screen.getByText('/to')).toBeTruthy()
+    expect(screen.getByText('/status')).toBeTruthy()
+    expect(screen.getByRole('button', { name: /Open Settings → Advanced/i })).toBeTruthy()
+
+    // Dead native-app QR pairing CTA must never appear in standalone mode.
+    expect(screen.queryByRole('button', { name: /Pair LAN \/ Tailscale device/i })).toBeNull()
+    expect(screen.queryByTestId('lan-pairing-step')).toBeNull()
+    expect(screen.queryByText(/Open Orca Mobile/i)).toBeNull()
+    expect(document.body.textContent).not.toContain('orca://pair')
     expect(document.body.textContent).not.toContain('apps.apple.com')
   })
 
-  it('skips Download-the-app step and shows direct LAN pairing step when standalone user enters flow', () => {
+  it('never enters the orca://pair / Open Orca Mobile QR screen in standalone mode even when stage=flow stepIdx=1', () => {
     render(
       <TooltipProvider>
         <MobilePageContent {...makeMobilePageProps({ stage: 'flow', stepIdx: 1 })} />
       </TooltipProvider>
     )
 
-    expect(screen.getByTestId('lan-pairing-step')).toBeTruthy()
-    expect(screen.queryByText(/Download the app/i)).toBeNull()
-    expect(screen.queryByText(/Open App Store/i)).toBeNull()
+    expect(screen.queryByTestId('lan-pairing-step')).toBeNull()
+    expect(screen.queryByText(/Open Orca Mobile/i)).toBeNull()
+    expect(document.body.textContent).not.toContain('orca://pair')
+    expect(screen.getByText(/Control Pelago from your phone/i)).toBeTruthy()
   })
 
   it('removes fake App Store/APK links and dead Classic Rail sidebar toggle from MobileSettingsPane', () => {

@@ -1,5 +1,5 @@
 // Multi-Model FinOps & Budget Guardrail card container embedded inside PelagoOrgPanel.
-import React, { useCallback, useEffect, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Coins, Loader2, RefreshCw, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
@@ -7,29 +7,43 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import {
   clearPelagoModelFinopsLedger,
-  fetchPelagoModelFinopsSummary
+  fetchPelagoModelFinopsSummary,
+  fetchPelagoModelPolicy
 } from '@/components/settings/bots/ztc-shared/pelago-model-registry-client'
 import { useTranslate } from '@/i18n/use-translate'
 import { runWithFinally } from '@/lib/run-with-finally'
 import type { Bot } from '../../../../shared/bot-types'
+import type { PelagoDepartmentRecord } from '../../../../shared/ztc-bots/pelago-department-schema'
 import type { PelagoModelFinopsSummary } from '../../../../shared/ztc-bots/pelago-model-finops-types'
 import { PelagoFinopsRoiCard } from './PelagoFinopsRoiCard'
 import { PelagoModelFinopsBody } from './PelagoModelFinopsCharts'
-import type { PelagoOrgRpcTarget } from './pelago-org-client'
+import { fetchPelagoOrgState, type PelagoOrgRpcTarget } from './pelago-org-client'
+import { isPelagoModelPolicy, type PelagoModelPolicy } from './pelago-roi-policy-guard'
 
 type FetchErr = { kind: 'upgrade' } | { kind: 'raw'; message: string }
 
 function classifyErr(err: unknown): FetchErr {
   const msg = err instanceof Error ? err.message : String(err)
-  return /method_not_found|unknown method/i.test(msg)
-    ? { kind: 'upgrade' }
-    : { kind: 'raw', message: msg }
+  return /method_not_found|unknown method/i.test(msg) ? { kind: 'upgrade' } : { kind: 'raw', message: msg }
+}
+
+async function loadFinopsPolicyContext(target: PelagoOrgRpcTarget, needPolicy: boolean, needDepts: boolean) {
+  const [policyRes, orgRes] = await Promise.all([
+    needPolicy ? fetchPelagoModelPolicy({ scope: 'company' }, target).catch(() => null) : null,
+    needDepts ? fetchPelagoOrgState(target).catch(() => null) : null
+  ])
+  return {
+    companyPolicy: policyRes?.policy && isPelagoModelPolicy(policyRes.policy) ? policyRes.policy : null,
+    departments: orgRes?.departments ?? []
+  }
 }
 
 export function PelagoModelFinopsCard({
   target,
   botNameById,
   bots,
+  companyPolicy: propCompanyPolicy,
+  departments: propDepartments,
   offline,
   refreshSeq = 0,
   onMutated
@@ -37,6 +51,8 @@ export function PelagoModelFinopsCard({
   target: PelagoOrgRpcTarget
   botNameById: ReadonlyMap<string, string>
   bots?: readonly Bot[]
+  companyPolicy?: PelagoModelPolicy | null
+  departments?: readonly PelagoDepartmentRecord[]
   offline?: boolean
   refreshSeq?: number
   onMutated?: () => void
@@ -44,24 +60,90 @@ export function PelagoModelFinopsCard({
   const t = useTranslate()
   const [windowDays, setWindowDays] = useState<7 | 30>(7)
   const [data, setData] = useState<PelagoModelFinopsSummary | null>(null)
+  const [loadedCtx, setLoadedCtx] = useState<{ companyPolicy: PelagoModelPolicy | null; departments: readonly PelagoDepartmentRecord[] }>({
+    companyPolicy: null,
+    departments: []
+  })
   const [refreshing, setRefreshing] = useState(false)
   const [confirmClear, setConfirmClear] = useState(false)
   const [clearing, setClearing] = useState(false)
   const [errState, setErrState] = useState<FetchErr | null>(null)
   const mountedRef = useRef(true)
   const seqRef = useRef(0)
-  const targetKey = target.kind === 'environment' ? `env:${target.environmentId}` : 'local'
+  const inFlightManualFetchRef = useRef(false)
+  const lastEffectKeyRef = useRef<{ targetKey: string; windowDays: 7 | 30; refreshSeq: number } | null>(null)
+  const envId = target.kind === 'environment' ? target.environmentId : null
+  const stableTarget = useMemo<PelagoOrgRpcTarget>(
+    () => (envId === null ? { kind: 'local' } : { kind: 'environment', environmentId: envId }),
+    [envId]
+  )
+  const needCompanyPolicy = propCompanyPolicy === undefined
+  const needDepartments = propDepartments === undefined
+  const targetKey = envId === null ? 'local' : `env:${envId}`
   const targetKeyRef = useRef(targetKey)
-  useEffect(() => {
-    targetKeyRef.current = targetKey
-  }, [targetKey])
+  useEffect(() => { targetKeyRef.current = targetKey }, [targetKey])
   const [prevTargetKey, setPrevTargetKey] = useState(targetKey)
   if (prevTargetKey !== targetKey) {
     setPrevTargetKey(targetKey)
     setConfirmClear(false)
     setData(null)
+    setLoadedCtx({ companyPolicy: null, departments: [] })
     setErrState(null)
   }
+
+  const fetchSummary = useCallback(
+    async (days: 7 | 30, resetExisting: boolean, isManual = false) => {
+      if (offline) {
+        return
+      }
+      const seq = ++seqRef.current
+      if (isManual) {
+        inFlightManualFetchRef.current = true
+      }
+      if (resetExisting) {
+        setData(null)
+      }
+      setRefreshing(true)
+      setErrState(null)
+      await runWithFinally(
+        async () => {
+          try {
+            const [summary, ctx] = await Promise.all([
+              fetchPelagoModelFinopsSummary({ windowDays: days }, stableTarget),
+              loadFinopsPolicyContext(stableTarget, needCompanyPolicy, needDepartments)
+            ])
+            if (mountedRef.current && seqRef.current === seq) {
+              setData(summary)
+              setLoadedCtx(ctx)
+              setErrState(null)
+            }
+          } catch (err: unknown) {
+            if (mountedRef.current && seqRef.current === seq) {
+              setErrState(classifyErr(err))
+            }
+          }
+        },
+        () => {
+          if (seqRef.current === seq) {
+            inFlightManualFetchRef.current = false
+            if (mountedRef.current) {
+              setRefreshing(false)
+            }
+          }
+        }
+      )
+    },
+    [needCompanyPolicy, needDepartments, offline, stableTarget]
+  )
+
+  const triggerManualRefresh = useCallback(
+    (days: 7 | 30) => {
+      const pending = fetchSummary(days, false, true)
+      onMutated?.()
+      return pending
+    },
+    [fetchSummary, onMutated]
+  )
 
   const handleClearLedger = async (): Promise<void> => {
     if (clearing || offline) {
@@ -73,7 +155,7 @@ export function PelagoModelFinopsCard({
     await runWithFinally(
       async () => {
         try {
-          const res = await clearPelagoModelFinopsLedger(target)
+          const res = await clearPelagoModelFinopsLedger(stableTarget)
           if (!mountedRef.current || targetKeyRef.current !== callTargetKey) {
             return
           }
@@ -83,8 +165,7 @@ export function PelagoModelFinopsCard({
               count: res.deleted
             })
           )
-          await fetchSummary(callWindowDays, false)
-          onMutated?.()
+          await triggerManualRefresh(callWindowDays)
         } catch (err: unknown) {
           if (mountedRef.current && targetKeyRef.current === callTargetKey) {
             setConfirmClear(false)
@@ -111,75 +192,38 @@ export function PelagoModelFinopsCard({
 
   useEffect(() => {
     mountedRef.current = true
-    return () => {
-      mountedRef.current = false
-    }
+    return () => { mountedRef.current = false }
   }, [])
 
-  const fetchSummary = useCallback(
-    async (days: 7 | 30, resetExisting: boolean) => {
-      if (offline) {
-        return
-      }
-      const seq = ++seqRef.current
-      if (resetExisting) {
-        setData(null)
-      }
-      setRefreshing(true)
-      setErrState(null)
-      await runWithFinally(
-        async () => {
-          try {
-            const res = await fetchPelagoModelFinopsSummary({ windowDays: days }, target)
-            if (mountedRef.current && seqRef.current === seq) {
-              setData(res)
-              setErrState(null)
-            }
-          } catch (err: unknown) {
-            if (mountedRef.current && seqRef.current === seq) {
-              setErrState(classifyErr(err))
-            }
-          }
-        },
-        () => {
-          if (mountedRef.current && seqRef.current === seq) {
-            setRefreshing(false)
-          }
-        }
-      )
-    },
-    [offline, target]
-  )
-
   useEffect(() => {
-    const seq = ++seqRef.current
     if (offline) {
+      seqRef.current += 1
+      inFlightManualFetchRef.current = false
+      lastEffectKeyRef.current = null
       setRefreshing(false)
       setData(null)
       setErrState(null)
       return
     }
-    let canceled = false
-    setRefreshing(true)
-    setErrState(null)
-    void fetchPelagoModelFinopsSummary({ windowDays }, target)
-      .then((res) => {
-        if (!canceled && mountedRef.current && seqRef.current === seq) {
-          setData(res)
-          setErrState(null)
-          setRefreshing(false)
-        }
-      })
-      .catch((err: unknown) => {
-        if (!canceled && mountedRef.current && seqRef.current === seq) {
-          setErrState(classifyErr(err))
-          setRefreshing(false)
-        }
-      })
-    return () => {
-      canceled = true
+    const prev = lastEffectKeyRef.current
+    lastEffectKeyRef.current = { targetKey, windowDays, refreshSeq }
+    if (
+      prev !== null &&
+      prev.targetKey === targetKey &&
+      prev.windowDays === windowDays &&
+      prev.refreshSeq !== refreshSeq &&
+      inFlightManualFetchRef.current
+    ) {
+      return
     }
-  }, [offline, refreshSeq, target, windowDays])
+    const startedSeq = seqRef.current + 1
+    void fetchSummary(windowDays, false)
+    return () => {
+      if (seqRef.current === startedSeq) {
+        seqRef.current += 1
+      }
+    }
+  }, [fetchSummary, offline, refreshSeq, targetKey, windowDays])
 
   const isLoading = !offline && (refreshing || (!data && !errState))
   const errorText = errState
@@ -290,10 +334,7 @@ export function PelagoModelFinopsCard({
               variant="ghost"
               disabled={isLoading || Boolean(offline)}
               aria-label={t('ztc.finops.refreshAria', 'Refresh FinOps summary')}
-              onClick={() => {
-                void fetchSummary(windowDays, false)
-                onMutated?.()
-              }}
+              onClick={() => void triggerManualRefresh(windowDays)}
             >
               <RefreshCw
                 className={isLoading ? 'size-3.5 animate-spin' : 'size-3.5'}
@@ -343,10 +384,7 @@ export function PelagoModelFinopsCard({
                   size="xs"
                   variant="outline"
                   disabled={Boolean(offline)}
-                  onClick={() => {
-                    void fetchSummary(windowDays, false)
-                    onMutated?.()
-                  }}
+                  onClick={() => void triggerManualRefresh(windowDays)}
                 >
                   {t('ztc.shared.retry', 'Retry')}
                 </Button>
@@ -354,14 +392,13 @@ export function PelagoModelFinopsCard({
             ) : null}
             <PelagoFinopsRoiCard
               summary={data}
-              target={target}
+              target={stableTarget}
               botNameById={botNameById}
               bots={bots}
+              companyPolicy={propCompanyPolicy !== undefined ? propCompanyPolicy : loadedCtx.companyPolicy}
+              departments={propDepartments !== undefined ? propDepartments : loadedCtx.departments}
               offline={Boolean(offline)}
-              onPolicyApplied={() => {
-                void fetchSummary(windowDays, false)
-                onMutated?.()
-              }}
+              onPolicyApplied={() => void triggerManualRefresh(windowDays)}
             />
             <PelagoModelFinopsBody data={data} botNameById={botNameById} />
           </div>

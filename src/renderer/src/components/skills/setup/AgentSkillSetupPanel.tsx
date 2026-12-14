@@ -5,8 +5,10 @@ import { useActiveProjectSkillRuntime } from '@/hooks/skills/runtime/useActivePr
 import { buildAgentFeatureSkillInstallCommand } from '@/lib/skills/installation/agent-feature-install-commands'
 import { buildSkillCommandForRuntime } from '../../../lib/skills/runtime/skill-runtime-command'
 import { WslAgentSkillSetupPanel } from './WslAgentSkillSetupPanel'
-import { useCallback } from 'react'
+import { useCallback, useState } from 'react'
 import { Download, Loader2, RefreshCw } from 'lucide-react'
+import { toast } from 'sonner'
+import { useMountedRef } from '@/hooks/useMountedRef'
 import { IntegrationStatusPill } from '../../integrations/presentation/integration-status-pill'
 import {
   SkillPlanStatusPill,
@@ -55,6 +57,8 @@ function BundledAgentSkillSetupPanel({
   freshnessSkillName
 }: AgentSkillSetupPanelProps): React.JSX.Element {
   const t = useTranslate()
+  const mountedRef = useMountedRef()
+  const [rechecking, setRechecking] = useState(false)
   const resolvedInstallLabel =
     installLabel ?? t('auto.components.settings.AgentSkillSetupPanel.installLabel', 'Install')
   const resolvedInstalledInstallLabel =
@@ -115,10 +119,46 @@ function BundledAgentSkillSetupPanel({
     })()
   }
 
+  const handleRecheck = (): void => {
+    if (loading || rechecking) {
+      return
+    }
+    setRechecking(true)
+    void Promise.resolve(onRecheck())
+      .then(() => {
+        syncSurfacesAfterAgentSkillRecheck(freshnessSkillName)
+        if (mountedRef.current) {
+          toast.success(t('pelago.skills.recheckedToast', 'Skill status re-checked.'))
+        }
+      })
+      .catch((recheckError: unknown) => {
+        if (mountedRef.current) {
+          toast.error(
+            recheckError instanceof Error
+              ? recheckError.message
+              : t('pelago.skills.recheckFailedToast', 'Could not re-check skill status.')
+          )
+        }
+      })
+      .finally(() => {
+        if (mountedRef.current) {
+          setRechecking(false)
+        }
+      })
+  }
+
+  const showRowInstalledPill =
+    variant === 'row' && action.kind === 'none' && !unsupported && !failed
+
   const actionRow = (
     <div
       className={cn('flex flex-wrap items-center gap-2', variant === 'row' ? 'shrink-0' : 'mt-3')}
     >
+      {showRowInstalledPill ? (
+        <IntegrationStatusPill tone="connected">
+          {t('auto.components.skills.skillPlanOpCopy.installed', 'Installed')}
+        </IntegrationStatusPill>
+      ) : null}
       {action.kind !== 'none' &&
       action.kind !== 'unknown' &&
       !unsupported &&
@@ -145,7 +185,7 @@ function BundledAgentSkillSetupPanel({
               : installedButton === 'replace'
                 ? t(
                     'auto.components.settings.AgentSkillSetupPanel.replaceWithOrcaCopy',
-                    'Replace with Orca’s'
+                    'Replace with Pelago’s'
                   )
                 : action.kind === 'run' && action.changes
                   ? bundledSkillSetupActionLabel(action.changes, t)
@@ -161,14 +201,10 @@ function BundledAgentSkillSetupPanel({
           variant="ghost"
           size="sm"
           className="gap-1.5"
-          onClick={() => {
-            void Promise.resolve(onRecheck()).then(() => {
-              syncSurfacesAfterAgentSkillRecheck(freshnessSkillName)
-            })
-          }}
-          disabled={loading}
+          onClick={handleRecheck}
+          disabled={loading || rechecking}
         >
-          <RefreshCw className={cn('size-3.5', loading && 'animate-spin')} />
+          <RefreshCw className={cn('size-3.5', (loading || rechecking) && 'animate-spin')} />
           {t('auto.components.settings.AgentSkillSetupPanel.c689392435', 'Re-check')}
         </Button>
       ) : null}
@@ -176,7 +212,7 @@ function BundledAgentSkillSetupPanel({
         <p className="basis-full text-[12px] leading-snug text-muted-foreground">
           {t(
             'auto.components.settings.AgentSkillSetupPanel.hostUnavailable',
-            "Orca can't install skills on this workspace's machine yet."
+            "Pelago can't install skills on this workspace's machine yet."
           )}
         </p>
       )}

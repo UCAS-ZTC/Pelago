@@ -198,34 +198,6 @@ export function PelagoSidebarQuotasPill({
   const statusBarMode = usePelagoStatusBarMode()
   const rawEnabledExternalAgents = useAppStore((s) => s.settings?.pelagoEnabledExternalAgents)
   const enabledExternalAgents = rawEnabledExternalAgents ?? EMPTY_EXTERNAL_AGENTS
-  const didReconcileLegacyHiddenRef = useRef(false)
-  const prevStatusBarVisibleRef = useRef(statusBarVisible)
-
-  useEffect(() => {
-    const prevVisible = prevStatusBarVisibleRef.current
-    prevStatusBarVisibleRef.current = statusBarVisible
-
-    // External toggle (e.g. View -> Appearance -> Show Status Bar) transitioned false -> true while hidden:
-    // promote mode to 'always' cleanly instead of snapping statusBarVisible back to false.
-    if (!prevVisible && statusBarVisible && statusBarMode === 'hidden') {
-      didReconcileLegacyHiddenRef.current = true
-      setPelagoStatusBarMode('always')
-      return
-    }
-
-    // One-time initial-mount migration for legacy profiles saved with mode='hidden' and statusBarVisible=true.
-    if (!didReconcileLegacyHiddenRef.current) {
-      didReconcileLegacyHiddenRef.current = true
-      if (
-        statusBarMode === 'hidden' &&
-        statusBarVisible &&
-        typeof window !== 'undefined' &&
-        typeof window.api?.ui?.set === 'function'
-      ) {
-        useAppStore.getState().setStatusBarVisible(false)
-      }
-    }
-  }, [statusBarMode, statusBarVisible])
 
   if (!hasAnyEnabledExternalAgents(enabledExternalAgents)) {
     return null

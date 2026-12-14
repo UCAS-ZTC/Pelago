@@ -10,6 +10,7 @@ import type { PelagoStatusBarController } from './PelagoUsageRosterPanelContent'
 
 const mocks = vi.hoisted(() => ({
   storeState: {
+    persistedUIReady: true,
     statusBarVisible: true,
     setStatusBarVisible: vi.fn(),
     settings: { pelagoEnabledExternalAgents: [] as string[] } as Record<string, unknown> | null,
@@ -57,8 +58,10 @@ vi.mock('@/components/status-bar/StatusBarUsageArea', () => ({
   )
 }))
 vi.mock('./pelago-atelier-preferences', () => ({
+  setPelagoSidebarMode: vi.fn(),
   usePelagoSidebarMode: () => 'expanded',
-  usePelagoStatusBarQuietMeta: () => false
+  usePelagoStatusBarQuietMeta: () => false,
+  usePelagoStatusBarStyle: () => 'dock'
 }))
 vi.mock('./pelago-stage-geometry', () => ({
   useNarrowShellViewport: () => false
@@ -76,6 +79,7 @@ vi.mock('@/components/status-bar/composition/use-status-bar-controller', () => (
   useStatusBarControllerWithOwner: vi.fn(() => null)
 }))
 
+import { setPelagoWorkspaceTier } from '@/app-shell/appearance/pelago-experience-mode-store'
 import {
   getPelagoStatusBarMode,
   setPelagoStatusBarMode,
@@ -84,6 +88,7 @@ import {
 } from './pelago-shell-preferences'
 import { PelagoFloatingQuotaCapsule, PelagoQuotaDock } from './PelagoQuotaDock'
 import { PelagoSidebarQuotasPill } from './PelagoSidebarQuotasPill'
+import { PelagoStatusBarHost } from './PelagoStatusBarHost'
 
 function makeController(
   overrides: Partial<PelagoStatusBarController> = {}
@@ -145,6 +150,7 @@ function makeController(
 describe('Pelago quota dock, sidebar pill, and shell preferences under Plan A', () => {
   beforeEach(() => {
     window.localStorage.clear()
+    mocks.storeState.persistedUIReady = true
     mocks.storeState.statusBarVisible = true
     mocks.storeState.rateLimits = createEmptyRateLimitState()
     mocks.storeState.setStatusBarVisible = vi.fn((next: boolean) => {
@@ -256,20 +262,61 @@ describe('Pelago quota dock, sidebar pill, and shell preferences under Plan A', 
     expect(screen.getByRole('button', { name: /Model Quotas/i })).toBeTruthy()
   })
 
-  it('[Bug #5] promotes statusBarMode to "always" when statusBarVisible flips false -> true externally while hidden', () => {
-    mocks.storeState.settings = { pelagoEnabledExternalAgents: ['claude'] }
+  it('[Bug #5 / P1-13] promotes statusBarMode to "always" in PelagoStatusBarHost when statusBarVisible flips false -> true in both Company Mode and Engineering Mode', () => {
+    for (const tier of ['simple', 'pro'] as const) {
+      setPelagoWorkspaceTier(tier)
+      mocks.storeState.settings = { pelagoEnabledExternalAgents: [] }
+      mocks.storeState.statusBarVisible = false
+      setPelagoStatusBarMode('hidden')
+      mocks.storeState.setStatusBarVisible.mockClear()
+
+      const { rerender, unmount } = render(
+        <PelagoStatusBarHost activeView="terminal">
+          <div data-testid="status-bar-child" />
+        </PelagoStatusBarHost>
+      )
+      expect(getPelagoStatusBarMode()).toBe('hidden')
+      expect(screen.queryByTestId('status-bar-child')).toBeNull()
+
+      // Simulate native menu View -> Appearance -> Show Status Bar flipping statusBarVisible false -> true.
+      mocks.storeState.statusBarVisible = true
+      rerender(
+        <PelagoStatusBarHost activeView="terminal">
+          <div data-testid="status-bar-child" />
+        </PelagoStatusBarHost>
+      )
+
+      expect(getPelagoStatusBarMode()).toBe('always')
+      expect(mocks.storeState.setStatusBarVisible).not.toHaveBeenCalledWith(false)
+      expect(screen.getByTestId('status-bar-child')).toBeTruthy()
+      unmount()
+    }
+    setPelagoWorkspaceTier('simple')
+  })
+
+  it('[Bug #16] never overwrites mode="hidden" to "always" during persistedUIReady hydration', () => {
+    mocks.storeState.persistedUIReady = false
     mocks.storeState.statusBarVisible = false
     setPelagoStatusBarMode('hidden')
     mocks.storeState.setStatusBarVisible.mockClear()
 
-    const { rerender } = render(<PelagoSidebarQuotasPill hostId="local" />)
+    const { rerender } = render(
+      <PelagoStatusBarHost activeView="terminal">
+        <div data-testid="status-bar-child" />
+      </PelagoStatusBarHost>
+    )
     expect(getPelagoStatusBarMode()).toBe('hidden')
 
-    // Simulate native menu View -> Appearance -> Show Status Bar flipping statusBarVisible false -> true.
+    // Hydration completes with legacy persisted statusBarVisible=true while mode='hidden'.
+    mocks.storeState.persistedUIReady = true
     mocks.storeState.statusBarVisible = true
-    rerender(<PelagoSidebarQuotasPill hostId="local" />)
+    rerender(
+      <PelagoStatusBarHost activeView="terminal">
+        <div data-testid="status-bar-child" />
+      </PelagoStatusBarHost>
+    )
 
-    expect(getPelagoStatusBarMode()).toBe('always')
-    expect(mocks.storeState.setStatusBarVisible).not.toHaveBeenCalledWith(false)
+    expect(getPelagoStatusBarMode()).toBe('hidden')
+    expect(mocks.storeState.setStatusBarVisible).toHaveBeenCalledWith(false)
   })
 })

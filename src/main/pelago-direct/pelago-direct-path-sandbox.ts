@@ -1,91 +1,30 @@
 // Strict `launchDirectory` path confinement: realpath/junction/symlink, cross-drive & Windows reserved names.
 import { lstat, mkdir, stat } from 'node:fs/promises'
-import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import {
   isDescendantOrEqual,
   isENOENT
 } from '../filesystem/local-file-io/filesystem-path-containment'
+import { assertWindowsUsableNewPath } from '../filesystem/windows-entry-name'
+import { windowsFsPath } from '../wsl/filesystem/wsl-unc-drive-fs-path'
 import {
-  assertWindowsUsableEntryName,
-  assertWindowsUsableNewPath
-} from '../filesystem/windows-entry-name'
-import { realpathAcrossWslDriveMount, windowsFsPath } from '../wsl/filesystem/wsl-unc-drive-fs-path'
+  assertCleanRawPath,
+  assertNoSymlinkBetween,
+  assertSafeRelativeSegments,
+  canonicalAcrossWsl,
+  PathSandboxError,
+  toDisplayRelPath
+} from './pelago-direct-path-primitives'
+import {
+  resolveAllowedExternalReadPath,
+  type DirectReadSandboxOptions
+} from './pelago-direct-readonly-allowlist'
 
-const CONTROL_CHAR_RE = /\p{Cc}/u
-const DEVICE_OR_VERBATIM_RE = /^[\\/]{2}[?.](?:[\\/]|$)/
-const WIN_DRIVE_RELATIVE_RE = /^[A-Za-z]:(?![\\/])/
-
-export class PathSandboxError extends Error {
-  constructor(message: string) {
-    super(message)
-    this.name = 'PathSandboxError'
-  }
-}
-
-async function canonicalAcrossWsl(targetPath: string): Promise<string> {
-  const normalized = resolve(windowsFsPath(targetPath))
-  const tail: string[] = []
-  let cur = normalized
-  for (;;) {
-    try {
-      const real = await realpathAcrossWslDriveMount(cur)
-      return tail.length === 0 ? resolve(real) : resolve(real, ...tail.toReversed())
-    } catch (error) {
-      if (!isENOENT(error)) {
-        throw error
-      }
-      const parent = dirname(cur)
-      if (parent === cur) {
-        return normalized
-      }
-      tail.push(relative(parent, cur))
-      cur = parent
-    }
-  }
-}
-
-function assertCleanRawPath(rawPath: string): string {
-  if (rawPath.length === 0 || rawPath.trim().length === 0) {
-    throw new PathSandboxError('Path must be non-empty.')
-  }
-  if (rawPath !== rawPath.trim()) {
-    throw new PathSandboxError('Path cannot have leading or trailing whitespace.')
-  }
-  if (rawPath.includes('\0') || CONTROL_CHAR_RE.test(rawPath)) {
-    throw new PathSandboxError('Path cannot contain NUL or control characters.')
-  }
-  if (DEVICE_OR_VERBATIM_RE.test(rawPath)) {
-    throw new PathSandboxError('Device or verbatim UNC paths are not allowed.')
-  }
-  if (process.platform === 'win32' && WIN_DRIVE_RELATIVE_RE.test(rawPath)) {
-    throw new PathSandboxError('Drive-relative Windows paths are not allowed.')
-  }
-  return rawPath
-}
-
-function assertSafeRelativeSegments(realRoot: string, resolved: string): void {
-  const rel = relative(realRoot, resolved)
-  if (!rel || rel === '.') {
-    return
-  }
-  const segments = rel.split(/[\\/]+/).filter(Boolean)
-  for (const segment of segments) {
-    if (segment === '..') {
-      throw new PathSandboxError('Path escapes workspace directory.')
-    }
-    if (process.platform === 'win32') {
-      try {
-        if (segment.includes(':')) {
-          throw new PathSandboxError(`Alternate data stream syntax is forbidden: "${segment}".`)
-        }
-        assertWindowsUsableEntryName(segment)
-      } catch (err) {
-        throw err instanceof PathSandboxError
-          ? err
-          : new PathSandboxError(err instanceof Error ? err.message : String(err))
-      }
-    }
-  }
+export {
+  assertNoSymlinkBetween,
+  PathSandboxError,
+  toDisplayRelPath,
+  type DirectReadSandboxOptions
 }
 
 async function resolveRootAndCandidate(
@@ -116,51 +55,30 @@ async function resolveRootAndCandidate(
   return { realRoot, resolved, realTarget }
 }
 
-/** Walks every existing segment strictly below `realRoot` with `lstat` (immune to NFD/NFC prefix skips). */
-export async function assertNoSymlinkBetween(realRoot: string, targetPath: string): Promise<void> {
-  const rootNorm = resolve(windowsFsPath(realRoot))
-  const targetNorm = resolve(windowsFsPath(targetPath))
-  if (!isDescendantOrEqual(targetNorm, rootNorm)) {
-    throw new PathSandboxError('Target path escapes workspace directory.')
-  }
-  const rel = relative(rootNorm, targetNorm)
-  if (!rel || rel === '.') {
-    return
-  }
-  const segments = rel.split(/[\\/]+/).filter(Boolean)
-  let cur = rootNorm
-  for (const seg of segments) {
-    cur = join(cur, seg)
-    try {
-      const info = await lstat(windowsFsPath(cur))
-      if (info.isSymbolicLink()) {
-        throw new PathSandboxError(
-          `Refusing operation through symbolic link or junction "${toDisplayRelPath(rootNorm, cur)}".`
-        )
-      }
-    } catch (error) {
-      if (isENOENT(error)) {
-        return
-      }
-      throw error
-    }
-  }
-}
-
-export function toDisplayRelPath(rootDir: string, targetPath: string): string {
-  const rel = relative(resolve(windowsFsPath(rootDir)), resolve(windowsFsPath(targetPath)))
-  if (!rel || rel === '.') {
-    return '.'
-  }
-  return sep === '\\' ? rel.replaceAll('\\', '/') : rel
-}
-
-/** Resolves an existing regular file path for reading strictly inside `launchDirectory`. */
+/** Resolves an existing regular file path for reading inside `launchDirectory` or explicit read-only allowlists. */
 export async function resolveSandboxedReadPath(
   launchDirectory: string,
-  rawPath: string
+  rawPath: string,
+  options?: DirectReadSandboxOptions
 ): Promise<{ realRoot: string; targetPath: string; displayPath: string }> {
-  const { realRoot, resolved, realTarget } = await resolveRootAndCandidate(launchDirectory, rawPath)
+  let rootResult: { realRoot: string; resolved: string; realTarget: string }
+  try {
+    rootResult = await resolveRootAndCandidate(launchDirectory, rawPath)
+  } catch (error) {
+    if (
+      error instanceof PathSandboxError &&
+      options &&
+      ((options.readonlyAllowedDirs && options.readonlyAllowedDirs.length > 0) ||
+        (options.readonlyAllowedFiles && options.readonlyAllowedFiles.length > 0))
+    ) {
+      const allowed = await resolveAllowedExternalReadPath(rawPath, options)
+      if (allowed) {
+        return allowed
+      }
+    }
+    throw error
+  }
+  const { realRoot, resolved, realTarget } = rootResult
   if (realTarget === realRoot) {
     throw new PathSandboxError('Cannot read the workspace root directory as a file.')
   }
@@ -196,6 +114,21 @@ export async function resolveSandboxedDirPath(
   return { realRoot, dirPath: fsDir, displayPath: toDisplayRelPath(realRoot, realTarget) }
 }
 
+function assertNotProtectedBotToolsPath(
+  realRoot: string,
+  resolved: string,
+  realTarget: string
+): void {
+  for (const candidate of [resolved, realTarget]) {
+    const relPosix = toDisplayRelPath(realRoot, candidate).toLowerCase()
+    if (relPosix === '.orca/bot-tools.json' || relPosix.startsWith('.orca/bot-tool-credentials')) {
+      throw new PathSandboxError(
+        'Cannot modify protected Pelago MCP tool configuration files from coding tools.'
+      )
+    }
+  }
+}
+
 /** Resolves a file path for creation or overwrite; forbids symlinks, junctions & unsafe Windows names. */
 export async function resolveSandboxedWritePath(
   launchDirectory: string,
@@ -205,12 +138,7 @@ export async function resolveSandboxedWritePath(
   if (realTarget === realRoot) {
     throw new PathSandboxError('Cannot overwrite the workspace root directory.')
   }
-  const relPosix = toDisplayRelPath(realRoot, resolved).toLowerCase()
-  if (relPosix === '.orca/bot-tools.json' || relPosix.startsWith('.orca/bot-tool-credentials')) {
-    throw new PathSandboxError(
-      'Cannot modify protected Pelago MCP tool configuration files from coding tools.'
-    )
-  }
+  assertNotProtectedBotToolsPath(realRoot, resolved, realTarget)
   await assertNoSymlinkBetween(realRoot, resolved)
   try {
     await assertWindowsUsableNewPath(resolved)
@@ -288,6 +216,7 @@ export async function resolveSandboxedDeletePath(
   if (realTarget === realRoot) {
     throw new PathSandboxError('Cannot delete the workspace root directory.')
   }
+  assertNotProtectedBotToolsPath(realRoot, resolved, realTarget)
   await assertNoSymlinkBetween(realRoot, resolved)
   const fsTarget = windowsFsPath(resolved)
   const info = await lstat(fsTarget)

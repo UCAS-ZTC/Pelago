@@ -3,7 +3,6 @@ import type React from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { toast } from 'sonner'
 import {
-  APP_ICON_OPTIONS,
   CUSTOM_APP_ICON_ID,
   CUSTOM_APP_ICON_MAX_BYTES,
   CUSTOM_APP_ICON_MAX_SIDE,
@@ -16,10 +15,10 @@ import {
 import { Button } from '../../ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '../../ui/tooltip'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
-import { APP_ICON_URLS } from './app-icon-urls'
+import { APP_ICON_URLS, VISIBLE_BUILT_IN_APP_ICON_IDS } from './app-icon-urls'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 
-const BUILT_IN_APP_ICON_IDS: readonly AppIconId[] = APP_ICON_OPTIONS.map((option) => option.id)
+const BUILT_IN_APP_ICON_IDS: readonly AppIconId[] = VISIBLE_BUILT_IN_APP_ICON_IDS
 
 type AppIconSelectorProps = {
   value: AppIconId
@@ -125,11 +124,11 @@ export function AppIconSelector({ value, onChange }: AppIconSelectorProps): Reac
     ? [...BUILT_IN_APP_ICON_IDS, CUSTOM_APP_ICON_ID]
     : BUILT_IN_APP_ICON_IDS
   const normalized = normalizeAppIconId(value)
-  // Main falls back to Classic when the imported file is gone, so the preview does too.
-  const builtInSelection = normalized === CUSTOM_APP_ICON_ID ? DEFAULT_APP_ICON_ID : normalized
+  // Main falls back to Classic when the imported file is gone; retired whale IDs also display Classic.
   const showsCustom = normalized === CUSTOM_APP_ICON_ID && customPreviewUrl !== null
-  const selected = showsCustom ? CUSTOM_APP_ICON_ID : builtInSelection
-  const selectedUrl = showsCustom ? customPreviewUrl : APP_ICON_URLS[builtInSelection]
+  const selected = showsCustom ? CUSTOM_APP_ICON_ID : DEFAULT_APP_ICON_ID
+  const selectedUrl = showsCustom ? customPreviewUrl : APP_ICON_URLS[DEFAULT_APP_ICON_ID]
+  const canCycle = options.length > 1
 
   const importCustomIcon = async (): Promise<void> => {
     try {
@@ -162,23 +161,27 @@ export function AppIconSelector({ value, onChange }: AppIconSelectorProps): Reac
   return (
     <div className="flex flex-col items-center gap-3">
       <div className="flex items-center justify-center gap-2">
-        <IconCycleButton
-          label={t('auto.components.settings.AppIconSelector.5f5142a62a', 'Previous icon')}
-          onClick={() => onChange(getOffsetIcon(options, selected, -1))}
-        >
-          <ChevronLeft className="size-4" />
-        </IconCycleButton>
+        {canCycle ? (
+          <IconCycleButton
+            label={t('auto.components.settings.AppIconSelector.5f5142a62a', 'Previous icon')}
+            onClick={() => onChange(getOffsetIcon(options, selected, -1))}
+          >
+            <ChevronLeft className="size-4" />
+          </IconCycleButton>
+        ) : null}
         <img
           src={selectedUrl}
           alt={t('auto.components.settings.AppIconSelector.415fa76f64', 'Selected app icon')}
           className="size-24 rounded-2xl object-contain"
         />
-        <IconCycleButton
-          label={t('auto.components.settings.AppIconSelector.d5a112dc9b', 'Next icon')}
-          onClick={() => onChange(getOffsetIcon(options, selected, 1))}
-        >
-          <ChevronRight className="size-4" />
-        </IconCycleButton>
+        {canCycle ? (
+          <IconCycleButton
+            label={t('auto.components.settings.AppIconSelector.d5a112dc9b', 'Next icon')}
+            onClick={() => onChange(getOffsetIcon(options, selected, 1))}
+          >
+            <ChevronRight className="size-4" />
+          </IconCycleButton>
+        ) : null}
       </div>
       {canUseCustomIcon ? (
         <div className="flex items-center gap-2">

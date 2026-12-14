@@ -16,11 +16,13 @@ import {
 import { useTranslate } from '@/i18n/use-translate'
 import { useBots } from '@/lib/bot-catalog'
 import { botHostTarget } from '@/lib/bot-hosts'
+import { getRuntimeTargetHostId } from '@/runtime/rpc/targets/runtime-client-target'
 import { usePelagoHostDepartments } from '@/pelago-shell/pelago-topbar-context'
 import type { Bot } from '../../../../shared/bot-types'
 import type { PelagoDepartmentRecord } from '../../../../shared/ztc-bots/pelago-department-schema'
 import type { PelagoPipelineStepSink } from '../../../../shared/ztc-bots/pelago-pipeline-contract'
 import { PelagoPipelineAppendMemorySinkFields } from './PelagoPipelineAppendMemorySinkFields'
+import type { PelagoPipelinesRpcTarget } from './pelago-pipelines-client'
 
 function createDefaultSink(
   kind: 'upsert_card' | 'append_memory' | 'notify_im' | 'write_file'
@@ -76,18 +78,21 @@ function getStableSinkKey(sink: PelagoPipelineStepSink): string {
 export function PelagoPipelineSinksEditor({
   sinks,
   onChange,
+  target: targetProp,
   bots: botsProp,
   departments: departmentsProp
 }: {
   sinks: readonly PelagoPipelineStepSink[]
   onChange: (next: PelagoPipelineStepSink[]) => void
+  target?: PelagoPipelinesRpcTarget
   bots?: readonly Bot[]
   departments?: readonly PelagoDepartmentRecord[]
 }): React.JSX.Element {
   const t = useTranslate()
   const [expanded, setExpanded] = useState(sinks.length > 0)
-  const hostId = useSelectedPelagoHostId()
-  const target = useMemo(() => botHostTarget(hostId), [hostId])
+  const selectedHostId = useSelectedPelagoHostId()
+  const hostId = targetProp ? getRuntimeTargetHostId(targetProp) : selectedHostId
+  const target = useMemo(() => targetProp ?? botHostTarget(hostId), [hostId, targetProp])
   const needsDepartments =
     departmentsProp === undefined &&
     sinks.some((sink) => sink.kind === 'append_memory' && sink.scope === 'department')
@@ -276,6 +281,12 @@ export function PelagoPipelineSinksEditor({
                     )}
                     onChange={(e) => updateAt(idx, { ...sink, messageTemplate: e.target.value })}
                   />
+                  <p className="text-3xs text-muted-foreground sm:col-span-2">
+                    {t(
+                      'pelago.pipelines.sinkImPairHint',
+                      'Requires a paired Feishu or Telegram IM Bridge channel to deliver alerts. If unpaired, the run still completes with a non-fatal warning.'
+                    )}
+                  </p>
                 </div>
               ) : sink.kind === 'write_file' ? (
                 <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-[8rem_minmax(0,1fr)]">
@@ -317,6 +328,12 @@ export function PelagoPipelineSinksEditor({
                     )}
                     onChange={(e) => updateAt(idx, { ...sink, contentTemplate: e.target.value })}
                   />
+                  <p className="text-3xs text-muted-foreground sm:col-span-2">
+                    {t(
+                      'pelago.pipelines.sinkFileWorkspaceHint',
+                      'Writes relative to the selected run workspace. When no workspace is chosen, files are saved under _shared/exports/.'
+                    )}
+                  </p>
                 </div>
               ) : (
                 <p className="text-3xs text-muted-foreground">

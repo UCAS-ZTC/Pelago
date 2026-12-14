@@ -58,6 +58,9 @@ export function PelagoIdeExplorerSidebar({
 }): React.JSX.Element {
   const t = useTranslate()
   const isFolderWorkspace = activeWorktreeId?.startsWith('folder:') ?? false
+  const pluginsSurfaceEnabled = useAppStore(
+    (s) => s.settings?.pelagoCloudCompatEnabled === true && s.settings?.pluginSystemEnabled === true
+  )
   const gitChangedCount = useAppStore((s) =>
     activeWorktreeId ? (s.gitStatusByWorktree[activeWorktreeId]?.length ?? 0) : 0
   )
@@ -196,7 +199,7 @@ export function PelagoIdeExplorerSidebar({
               <Files className="size-3.5 shrink-0" aria-hidden />
               <span>{t('pelago.nav.artifacts', 'Artifacts')}</span>
             </DropdownMenuItem>
-            {!isWebClient ? (
+            {!isWebClient && pluginsSurfaceEnabled ? (
               <DropdownMenuItem onSelect={() => runIdeView((s) => s.openPluginsPage())}>
                 <Blocks className="size-3.5 shrink-0" aria-hidden />
                 <span>{t('pelago.nav.plugins', 'Plugins')}</span>

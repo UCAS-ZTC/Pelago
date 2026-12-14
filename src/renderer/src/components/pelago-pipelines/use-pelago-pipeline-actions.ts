@@ -1,9 +1,21 @@
 // Stateful action handlers (run, toggle, duplicate, delete, export blueprint) for PelagoPipelinesPanel.
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import { useTranslate } from '@/i18n/use-translate'
 import { runWithFinally } from '@/lib/run-with-finally'
+import { getRuntimeTargetHostId } from '@/runtime/rpc/targets/runtime-client-target'
+import { useAppStore } from '@/store/index'
+import {
+  getRepoExecutionHostId,
+  LOCAL_EXECUTION_HOST_ID,
+  toSshExecutionHostId,
+  type ExecutionHostId
+} from '../../../../shared/execution-host/execution-host'
 import { sliceAtCodeUnitLimit } from '../../../../shared/text/surrogate-safe-text-slice'
+import {
+  folderWorkspaceKey,
+  getActiveSidebarWorkspaceId
+} from '../../../../shared/workspace/identity/workspace-scope'
 import { exportPelagoPipelineBlueprint } from '../../../../shared/ztc-bots/pelago-pipeline-blueprint-export'
 import type { PelagoPipelineDefinition } from '../../../../shared/ztc-bots/pelago-pipeline-contract'
 import {
@@ -13,6 +25,65 @@ import {
   upsertPelagoPipeline,
   type PelagoPipelinesRpcTarget
 } from './pelago-pipelines-client'
+
+export const SHARED_EXPORTS_WORKTREE_VALUE = '__shared_exports__'
+
+export type PelagoPipelineWorkspaceOption = {
+  id: string
+  label: string
+}
+
+export function resolvePipelineTargetHostId(
+  target: PelagoPipelinesRpcTarget | undefined,
+  fallbackHostId: ExecutionHostId
+): ExecutionHostId {
+  return target ? getRuntimeTargetHostId(target) : fallbackHostId
+}
+
+export function usePelagoPipelineWorkspaceOptions(hostId: ExecutionHostId): {
+  options: PelagoPipelineWorkspaceOption[]
+  defaultWorktreeId: string | null
+} {
+  const repos = useAppStore((s) => s.repos)
+  const worktreesByRepo = useAppStore((s) => s.worktreesByRepo)
+  const folderWorkspaces = useAppStore((s) => s.folderWorkspaces)
+  const activeWorkspaceKey = useAppStore((s) => s.activeWorkspaceKey)
+  const activeWorktreeId = useAppStore((s) => s.activeWorktreeId)
+
+  return useMemo(() => {
+    const options: PelagoPipelineWorkspaceOption[] = []
+    for (const repo of repos) {
+      const repoHostId = getRepoExecutionHostId(repo)
+      for (const wt of worktreesByRepo[repo.id] ?? []) {
+        if (wt.isArchived) {
+          continue
+        }
+        const wtHostId = wt.hostId ?? repoHostId
+        if (wtHostId === hostId) {
+          const wtName = wt.displayName || wt.branch || wt.path
+          options.push({ id: wt.id, label: `${repo.displayName} / ${wtName}` })
+        }
+      }
+    }
+    for (const folder of folderWorkspaces) {
+      if (folder.isArchived) {
+        continue
+      }
+      const folderHostId =
+        folder.executionHostId ??
+        (folder.connectionId ? toSshExecutionHostId(folder.connectionId) : LOCAL_EXECUTION_HOST_ID)
+      if (folderHostId === hostId) {
+        options.push({
+          id: folderWorkspaceKey(folder.id),
+          label: folder.name || folder.folderPath
+        })
+      }
+    }
+    const activeId = getActiveSidebarWorkspaceId(activeWorkspaceKey, activeWorktreeId)
+    const defaultWorktreeId = activeId && options.some((opt) => opt.id === activeId) ? activeId : null
+    return { options, defaultWorktreeId }
+  }, [activeWorkspaceKey, activeWorktreeId, folderWorkspaces, hostId, repos, worktreesByRepo])
+}
 
 function triggerTextDownload(filename: string, content: string): void {
   const blob = new Blob([content], { type: 'application/json;charset=utf-8' })
@@ -55,11 +126,19 @@ export function usePelagoPipelineActions({
 
   const handleRunPipeline = (
     pipe: PelagoPipelineDefinition,
-    input: Record<string, unknown> = {}
+    input: Record<string, unknown> = {},
+    worktreeId?: string | null
   ): Promise<boolean> =>
     runPipeAction(pipe.pipelineId, async () => {
       try {
-        const res = await startPelagoPipelineRun({ pipelineId: pipe.pipelineId, input }, target)
+        const res = await startPelagoPipelineRun(
+          {
+            pipelineId: pipe.pipelineId,
+            input,
+            ...(worktreeId ? { worktreeId } : {})
+          },
+          target
+        )
         toast.success(t('pelago.pipelines.startedRun', 'Started "{{name}}".', { name: pipe.name }))
         onInspectRun(res.run.runId)
         onRefresh()

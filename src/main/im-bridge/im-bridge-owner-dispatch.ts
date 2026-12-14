@@ -15,7 +15,11 @@ import type { ImBridgeChatRouter } from './im-bridge-chat-router'
 import { sanitizeImInlineText } from './im-bridge-command-format'
 import type { ImBridgeCommandRouter } from './im-bridge-command-router'
 import type { ImBridgeConfigStore } from './im-bridge-config-store'
-import type { ImInboundMessage } from './im-bridge-inbound-types'
+import {
+  IM_CAPTION_ATTACHMENT_IGNORED_NOTICE,
+  IM_UNSUPPORTED_ATTACHMENT_NOTICE,
+  type ImInboundMessage
+} from './im-bridge-inbound-types'
 import { isVerifiedPairedOwnerMessage, type ImBridgePairingStore } from './im-bridge-pairing-store'
 
 export async function dispatchInboundImMessage(
@@ -28,19 +32,21 @@ export async function dispatchInboundImMessage(
   },
   msg: ImInboundMessage
 ): Promise<void> {
-  const pairResult = await deps.commandRouter.tryHandlePairingCommand(msg)
-  if (pairResult) {
-    deps.notifyChanged()
-    await deps.transports
-      .sendTextOrMarkdown({
-        channel: msg.channel,
-        dmChatId: msg.chatId,
-        replyToMessageId: msg.messageId,
-        text: pairResult.replyText,
-        markdown: pairResult.markdown
-      })
-      .catch(() => undefined)
-    return
+  if (!msg.unsupportedAttachment) {
+    const pairResult = await deps.commandRouter.tryHandlePairingCommand(msg)
+    if (pairResult) {
+      deps.notifyChanged()
+      await deps.transports
+        .sendTextOrMarkdown({
+          channel: msg.channel,
+          dmChatId: msg.chatId,
+          replyToMessageId: msg.messageId,
+          text: pairResult.replyText,
+          markdown: pairResult.markdown
+        })
+        .catch(() => undefined)
+      return
+    }
   }
   const { config } = await deps.configStore.readConfig().catch(() => ({ config: null }))
   if (!config) {
@@ -49,6 +55,22 @@ export async function dispatchInboundImMessage(
   const chCfg = config[msg.channel]
   if (!isVerifiedPairedOwnerMessage(chCfg.pairedOwner, msg)) {
     return
+  }
+  if (msg.unsupportedAttachment) {
+    const hasCaptionText = msg.text.trim().length > 0
+    await deps.transports
+      .sendTextOrMarkdown({
+        channel: msg.channel,
+        dmChatId: chCfg.pairedOwner.dmChatId,
+        replyToMessageId: msg.messageId,
+        text: hasCaptionText
+          ? IM_CAPTION_ATTACHMENT_IGNORED_NOTICE
+          : IM_UNSUPPORTED_ATTACHMENT_NOTICE
+      })
+      .catch(() => undefined)
+    if (!hasCaptionText) {
+      return
+    }
   }
   const cmdResult = await deps.commandRouter.tryHandleOwnerCommand(msg, {
     activeBotId: chCfg.pairedOwner.activeBotId,

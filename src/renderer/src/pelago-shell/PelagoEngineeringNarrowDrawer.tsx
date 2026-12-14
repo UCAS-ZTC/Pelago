@@ -41,6 +41,9 @@ export function PelagoEngineeringNarrowDrawer({
   onOpenWhatsNew: () => void
 }): React.JSX.Element {
   const t = useTranslate()
+  const pluginsSurfaceEnabled = useAppStore(
+    (s) => s.settings?.pelagoCloudCompatEnabled === true && s.settings?.pluginSystemEnabled === true
+  )
   const attention = usePelagoPublishedAttention()
   const runningCount = attention.activeDelegations + attention.workingAgents
   const needsCount = attention.homeNeedsYou
@@ -178,7 +181,7 @@ export function PelagoEngineeringNarrowDrawer({
           <span className="truncate">{t('pelago.nav.artifacts', 'Artifacts')}</span>
         </button>
 
-        {!isWebClient ? (
+        {!isWebClient && pluginsSurfaceEnabled ? (
           <button
             type="button"
             data-pelago-ide-rail="plugins"

@@ -16,6 +16,7 @@ import type { ModelFabricRuntimeService } from '../model-fabric/model-fabric-run
 import { rememberSessionExecutedModel } from '../native-chat/agent-session-wire/journal-ingress/pelago-turn-routing-cache'
 import { addDirectIrUsage } from './pelago-direct-journal-input'
 import { withDirectBotTokenSecret } from './pelago-direct-bot-token'
+import { resolveDirectLoopPolicySelection } from './pelago-direct-model-policy'
 import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
 import type { PelagoDirectPromptRegistry } from './pelago-direct-prompt-registry'
 import {
@@ -25,6 +26,7 @@ import {
 } from './pelago-direct-stream-iteration'
 import { dispatchDirectToolCall } from './pelago-direct-tool-dispatch'
 import type { PelagoDirectMcpToolMeta } from './pelago-direct-mcp-schema'
+import type { DirectReadSandboxOptions } from './pelago-direct-path-sandbox'
 import type {
   PelagoDirectInteractionMode,
   PelagoDirectPermissionMode
@@ -33,7 +35,7 @@ import { toolsForDirectMode } from './pelago-direct-tool-policy'
 
 export const PELAGO_DIRECT_MAX_ITERATIONS = 32
 
-export type PelagoDirectTurnParams = {
+export type PelagoDirectTurnParams = DirectReadSandboxOptions & {
   sessionId: string
   agent: BotAgent
   botId?: string
@@ -62,6 +64,7 @@ export type PelagoDirectTurnParams = {
   maxIterations?: number
   vaultSecrets?: readonly string[]
   allowedTiers?: readonly PelagoRoutableTier[]
+  policyVerified?: boolean
   baseEnv?: Readonly<Record<string, string | undefined>>
   checkBudgetHardLocked?: () => Promise<string | null> | string | null
   saveVerifiedArtifact?: (artifact: PelagoVerifiedArtifact) => Promise<PelagoVerifiedArtifact>
@@ -137,6 +140,12 @@ export async function runPelagoDirectTurnLoop(
     errorMessage
   })
 
+  const policyCheck = await resolveDirectLoopPolicySelection(params, secrets)
+  if (!policyCheck.ok) {
+    return failed(0, policyCheck.error)
+  }
+  const { selection: activeSelection, explicitSelection: activeExplicit } = policyCheck
+
   for (let iteration = 1; iteration <= maxIterations; iteration += 1) {
     if (params.signal.aborted) {
       return interrupted(iteration - 1)
@@ -163,7 +172,7 @@ export async function runPelagoDirectTurnLoop(
       return failed(iteration - 1, lockReason)
     }
     const ir: ModelFabricIrRequest = {
-      model: params.selection.modelId,
+      model: activeSelection.modelId,
       system: [...params.systemPrompts],
       messages: messages.map((m) => ({ role: m.role, parts: [...m.parts] })),
       tools: [...tools],
@@ -175,9 +184,9 @@ export async function runPelagoDirectTurnLoop(
         {
           sessionId: params.sessionId,
           agent: params.agent,
-          selection: params.selection,
+          selection: activeSelection,
           ...(params.botId ? { botId: params.botId } : {}),
-          ...(params.explicitSelection !== undefined ? { explicit: params.explicitSelection } : {}),
+          ...(activeExplicit !== undefined ? { explicit: activeExplicit } : {}),
           ...(params.fence !== undefined ? { fence: params.fence } : {}),
           routingSource: 'pelago-direct',
           signal: params.signal

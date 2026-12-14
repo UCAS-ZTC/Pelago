@@ -82,7 +82,7 @@ async function resolveExtractionModelSelection(
     )
   const agent: 'claude' | 'codex' = isManagedModelFabricAgent('claude') ? 'claude' : 'codex'
   const tierAllowed = (tier: PelagoRoutableTier): boolean =>
-    !allowedTiers || allowedTiers.length === 0 || allowedTiers.includes(tier)
+    !allowedTiers || allowedTiers.includes(tier)
 
   const trimmedSpec = modelSpec?.trim()
   if (trimmedSpec) {

@@ -1,12 +1,9 @@
 // Multimodal `image-ref` resolver for Pelago Direct (TOCTOU-pinned, magic-byte verified, SSRF/DoS-guarded).
 import { constants } from 'node:fs'
 import { lstat, open, realpath } from 'node:fs/promises'
-import { isAbsolute, join, normalize, relative } from 'node:path'
+import { isAbsolute, normalize } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import {
-  getRuntimePathBasename,
-  isPathInsideOrEqual
-} from '../../shared/file-access/cross-platform-path'
+import { getRuntimePathBasename } from '../../shared/file-access/cross-platform-path'
 import {
   NodeFileReadTooLargeError,
   readNodeFileHandleWithinLimit
@@ -17,6 +14,12 @@ import type {
 } from '../../shared/native-chat/native-chat-types'
 import { assertWindowsUsableEntryName } from '../filesystem/windows-entry-name'
 import type { ModelFabricIrPart } from '../model-fabric/model-fabric-ir-types'
+import {
+  isInsideNonOwnerImageBoundary,
+  resolveNonOwnerImageBoundaryRoots,
+  type NonOwnerImageBoundaryRoots,
+  type SessionUploadClaimChecker
+} from './pelago-direct-attachment-files'
 import {
   MAX_DIRECT_IMAGE_BYTES,
   MAX_DIRECT_TOTAL_IMAGE_BYTES,
@@ -75,31 +78,13 @@ function resolveLocalImagePath(block: NativeChatImageRefBlock): string | null {
   return raw
 }
 
-async function assertNoSymlinkSegments(rootDir: string, targetPath: string): Promise<boolean> {
-  const rel = relative(rootDir, targetPath)
-  if (!rel || rel === '.') {
-    return false
-  }
-  const parts = rel.split(/[\\/]+/).filter(Boolean)
-  let cur = rootDir
-  for (const seg of parts) {
-    if (seg === '..') {
-      return false
-    }
-    cur = join(cur, seg)
-    const st = await lstat(cur)
-    if (st.isSymbolicLink()) {
-      return false
-    }
-  }
-  return true
-}
-
 async function resolveOneImageBlock(
   block: NativeChatImageRefBlock,
   opts: {
     launchDirectory: string
     actsForOwner: boolean
+    attachmentStoreRoot?: string | null
+    isUploadClaimed?: SessionUploadClaimChecker
     remainingBytes: number
     signal: AbortSignal
   }
@@ -124,22 +109,21 @@ async function resolveOneImageBlock(
     return { ok: false, warning: `Skipped "${label}" (12 MiB turn image budget reached).` }
   }
   try {
-    let workspaceReal: string | null = null
+    let boundaryRoots: NonOwnerImageBoundaryRoots | null = null
     if (!opts.actsForOwner) {
       // Lexical pre-check BEFORE lstat/realpath eliminates local filesystem existence/type oracles.
-      workspaceReal = await realpath(opts.launchDirectory)
-      const normalizedLocal = normalize(localPath)
-      const insideLexical =
-        isPathInsideOrEqual(normalize(opts.launchDirectory), normalizedLocal) ||
-        isPathInsideOrEqual(workspaceReal, normalizedLocal)
-      if (!insideLexical) {
-        return { ok: false, warning: `Skipped "${label}" (outside workspace boundary).` }
-      }
-      const noPreSymlinks =
-        (await assertNoSymlinkSegments(normalize(opts.launchDirectory), normalizedLocal).catch(
-          () => false
-        )) || (await assertNoSymlinkSegments(workspaceReal, normalizedLocal).catch(() => false))
-      if (!noPreSymlinks) {
+      boundaryRoots = await resolveNonOwnerImageBoundaryRoots(
+        opts.launchDirectory,
+        opts.attachmentStoreRoot
+      )
+      if (
+        !(await isInsideNonOwnerImageBoundary(
+          normalize(localPath),
+          boundaryRoots,
+          false,
+          opts.isUploadClaimed
+        ))
+      ) {
         return { ok: false, warning: `Skipped "${label}" (outside workspace boundary).` }
       }
     }
@@ -151,11 +135,14 @@ async function resolveOneImageBlock(
       return { ok: false, warning: `Skipped "${label}" (not a regular file).` }
     }
     const resolved = await realpath(localPath)
-    if (!opts.actsForOwner) {
-      const rootReal = workspaceReal ?? (await realpath(opts.launchDirectory))
+    if (!opts.actsForOwner && boundaryRoots) {
       if (
-        !isPathInsideOrEqual(rootReal, resolved) ||
-        !(await assertNoSymlinkSegments(rootReal, resolved))
+        !(await isInsideNonOwnerImageBoundary(
+          resolved,
+          boundaryRoots,
+          true,
+          opts.isUploadClaimed
+        ))
       ) {
         return { ok: false, warning: `Skipped "${label}" (outside workspace boundary).` }
       }
@@ -231,6 +218,8 @@ export async function resolveDirectUserMessageParts(
   opts: {
     launchDirectory: string
     actsForOwner: boolean
+    attachmentStoreRoot?: string | null
+    isUploadClaimed?: SessionUploadClaimChecker
     signal: AbortSignal
   }
 ): Promise<{ parts: ModelFabricIrPart[]; warnings: string[] }> {

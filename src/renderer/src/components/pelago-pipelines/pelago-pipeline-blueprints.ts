@@ -137,11 +137,12 @@ export const PELAGO_PIPELINE_BLUEPRINTS: readonly PelagoPipelineBlueprint[] = [
     accentToken: 'chart-2',
     titleKey: 'pelago.pipelines.bpAuditTitle',
     titleFallback: 'Grounded Data Audit & Regression Alert',
-    summaryKey: 'pelago.pipelines.bpAuditSummary',
+    summaryKey: 'pelago.pipelines.bpAuditSummaryV2',
     summaryFallback:
-      'Zero-hallucination numeric extraction with strict 0-ungrounded gate (max 2x), human sign-off option, and instant IM regression alerts.',
-    flowPreviewKey: 'pelago.pipelines.bpAuditFlow',
-    flowPreviewFallback: 'Analyst (extract_grounded) → Zero-Ungrounded Gate ↻2 → Founder Approval',
+      'Zero-hallucination numeric extraction with strict 0-ungrounded gate (max 2x), Founder sign-off, live audit summary card, and optional IM alert.',
+    flowPreviewKey: 'pelago.pipelines.bpAuditFlowV2',
+    flowPreviewFallback:
+      'Analyst (extract_grounded) → Zero-Ungrounded Gate ↻2 → Founder Approval → Live Card + IM',
     hasShellGate: false,
     roles: [
       {

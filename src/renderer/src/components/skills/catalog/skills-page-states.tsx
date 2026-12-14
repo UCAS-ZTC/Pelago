@@ -1,8 +1,14 @@
-import { BookOpen, Download, RefreshCw } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { ArrowUpRight, BookOpen, Download, RefreshCw, Sparkles } from 'lucide-react'
 import { RailPageNotice } from '@/components/rail-page/RailPage'
+import { readZtcSharedHub } from '@/components/settings/bots/ztc-shared/ztc-shared-bot-client'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/class-names'
 import { useTranslate } from '@/i18n/use-translate'
+import { useAppStore } from '@/store/index'
+import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
+import type { ZtcSharedSkillSummary } from '../../../../../shared/ztc-bots/ztc-shared-defaults-schema'
 import { SKILLS_PAGE_COLUMN } from './skills-page-column'
 
 const SKELETON_ROWS = [0, 1, 2, 3, 4, 5, 6, 7]
@@ -137,6 +143,163 @@ export function SkillsScanErrorBand({
         <Button type="button" variant="outline" size="xs" disabled={disabled} onClick={onRetry}>
           {t('auto.components.skills.SkillsPage.retry', 'Retry')}
         </Button>
+      </div>
+    </div>
+  )
+}
+
+/** Pelago Direct shared skills banner/card listing `bots/_shared/skills` and linking directly to Shared Brain. */
+export function PelagoSharedSkillsCard({
+  runtimeTarget,
+  refreshNonce = 0
+}: {
+  runtimeTarget: RuntimeClientTarget | null
+  refreshNonce?: number
+}): React.JSX.Element {
+  const t = useTranslate()
+  const [localRetryNonce, setLocalRetryNonce] = useState(0)
+  const [loadState, setLoadState] = useState<{
+    target: RuntimeClientTarget | null
+    status: 'loading' | 'ready' | 'error'
+    skills: ZtcSharedSkillSummary[]
+    error: string | null
+  }>({ target: null, status: 'loading', skills: [], error: null })
+
+  useEffect(() => {
+    if (!runtimeTarget) {
+      return
+    }
+    let live = true
+    setLoadState((prev) => ({
+      target: runtimeTarget,
+      status: 'loading',
+      skills: prev.target === runtimeTarget ? prev.skills : [],
+      error: null
+    }))
+    void readZtcSharedHub(runtimeTarget)
+      .then((hub) => {
+        if (live) {
+          setLoadState({
+            target: runtimeTarget,
+            status: 'ready',
+            skills: Array.isArray(hub?.sharedSkills) ? hub.sharedSkills : [],
+            error: null
+          })
+        }
+      })
+      .catch((err: unknown) => {
+        if (live) {
+          setLoadState({
+            target: runtimeTarget,
+            status: 'error',
+            skills: [],
+            error: err instanceof Error ? err.message : String(err)
+          })
+        }
+      })
+    return () => {
+      live = false
+    }
+  }, [runtimeTarget, refreshNonce, localRetryNonce])
+
+  const effectiveState = !runtimeTarget
+    ? { status: 'offline' as const, skills: [] as ZtcSharedSkillSummary[], error: null }
+    : loadState.target === runtimeTarget
+      ? loadState
+      : { status: 'loading' as const, skills: [] as ZtcSharedSkillSummary[], error: null }
+  const sharedSkills = effectiveState.skills
+
+  const openSharedBrainSkills = () => {
+    const state = useAppStore.getState()
+    if (state.activeView === 'skills') {
+      state.closeSkillsPage()
+    }
+    useAppStore.getState().openZtcDashboardPage('shared', { sharedTab: 'defaults' })
+  }
+
+  return (
+    <div className={cn(SKILLS_PAGE_COLUMN, 'pb-3')} data-pelago-shared-skills-card="">
+      <div className="flex flex-col gap-2.5 rounded-xl border border-border bg-card p-3.5 shadow-2xs">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div className="flex min-w-0 items-start gap-2">
+            <Sparkles className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
+            <div className="min-w-0 space-y-0.5">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <h2 className="text-xs font-semibold text-foreground">
+                  {t('pelago.skills.sharedTeamTitle', 'Pelago Team & Employee Skills')}
+                </h2>
+                {sharedSkills.length > 0 ? (
+                  <Badge variant="secondary">
+                    <span className="font-mono tabular-nums">{sharedSkills.length}</span>
+                  </Badge>
+                ) : null}
+              </div>
+              <p className="text-2xs leading-relaxed text-muted-foreground">
+                {t(
+                  'pelago.skills.sharedTeamDesc',
+                  'Shared skills in bots/_shared/skills are automatically inherited by Pelago Direct employees without installing external CLIs.'
+                )}
+              </p>
+            </div>
+          </div>
+          <Button type="button" size="xs" variant="outline" onClick={openSharedBrainSkills}>
+            <span>{t('pelago.skills.openSharedBrainBtn', 'Open Shared Brain → Skills')}</span>
+            <ArrowUpRight className="size-3" aria-hidden="true" />
+          </Button>
+        </div>
+
+        {effectiveState.status === 'offline' ? (
+          <p className="text-2xs text-muted-foreground" data-pelago-shared-skills-status="offline">
+            {t('pelago.skills.sharedTeamOffline', 'Connect a host to load shared Pelago team skills.')}
+          </p>
+        ) : effectiveState.status === 'loading' && sharedSkills.length === 0 ? (
+          <p
+            className="text-2xs text-muted-foreground"
+            role="status"
+            data-pelago-shared-skills-status="loading"
+          >
+            {t('pelago.skills.sharedTeamLoading', 'Loading shared Pelago skills…')}
+          </p>
+        ) : effectiveState.status === 'error' ? (
+          <div
+            className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-2.5 py-1.5 text-2xs text-destructive"
+            role="alert"
+            data-pelago-shared-skills-status="error"
+          >
+            <span className="min-w-0 flex-1 truncate">
+              {t('pelago.skills.sharedTeamError', 'Could not load shared Pelago skills: {{detail}}', {
+                detail: effectiveState.error ?? ''
+              })}
+            </span>
+            <Button
+              type="button"
+              size="xs"
+              variant="outline"
+              onClick={() => setLocalRetryNonce((n) => n + 1)}
+            >
+              {t('auto.components.skills.SkillsPage.retry', 'Retry')}
+            </Button>
+          </div>
+        ) : sharedSkills.length > 0 ? (
+          <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+            {sharedSkills.map((skill) => (
+              <div
+                key={skill.folder || skill.name}
+                className="flex flex-col gap-0.5 rounded-lg border border-border/70 bg-muted/25 px-2.5 py-2"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="truncate text-xs font-medium text-foreground">{skill.name}</span>
+                  {skill.folder && skill.folder !== skill.name ? (
+                    <code className="shrink-0 text-3xs text-muted-foreground">{skill.folder}</code>
+                  ) : null}
+                </div>
+                {skill.description ? (
+                  <p className="line-clamp-2 text-2xs text-muted-foreground">{skill.description}</p>
+                ) : null}
+              </div>
+            ))}
+          </div>
+        ) : null}
       </div>
     </div>
   )

@@ -6,12 +6,20 @@ import { windowsFsPath } from '../wsl/filesystem/wsl-unc-drive-fs-path'
 import {
   buildBoundedDirectDiff,
   buildDirectTmpWritePath,
+  MAX_DIRECT_READ_FILE_BYTES,
   MAX_DIRECT_WRITE_FILE_BYTES,
   readDirectPriorForWrite,
   readDirectRegularTextFile,
   verifyDirectTargetBeforeMutate,
   type DirectToolDiff
 } from './pelago-direct-file-io'
+import {
+  isDocxFilePath,
+  isPdfFilePath,
+  isPptxFilePath,
+  isXlsxFilePath,
+  readGroundedDocumentFile
+} from '../pelago-grounding/pelago-document-source-parser'
 import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
 import { withDirectBotTokenSecret } from './pelago-direct-bot-token'
 import {
@@ -47,6 +55,8 @@ export type DirectToolRunContext = {
   signal?: AbortSignal
   baseEnv?: Readonly<Record<string, string | undefined>>
   vaultSecrets?: readonly string[]
+  readonlyAllowedDirs?: readonly string[]
+  readonlyAllowedFiles?: readonly string[]
   allowedTiers?: readonly PelagoRoutableTier[]
   modelFabricService?: Pick<ModelFabricRuntimeService, 'streamIr' | 'completeIrText' | 'store'>
   checkBudgetHardLocked?: () => Promise<string | null> | string | null
@@ -82,8 +92,17 @@ async function execReadFile(
   ctx: DirectToolRunContext
 ): Promise<DirectToolExecutionOutput> {
   const rawPath = requiredString(args, 'path')
-  const { targetPath, displayPath } = await resolveSandboxedReadPath(ctx.launchDirectory, rawPath)
-  const content = await readDirectRegularTextFile(targetPath, displayPath)
+  const { targetPath, displayPath } = await resolveSandboxedReadPath(ctx.launchDirectory, rawPath, {
+    readonlyAllowedDirs: ctx.readonlyAllowedDirs,
+    readonlyAllowedFiles: ctx.readonlyAllowedFiles
+  })
+  const content =
+    isPdfFilePath(targetPath) ||
+    isDocxFilePath(targetPath) ||
+    isXlsxFilePath(targetPath) ||
+    isPptxFilePath(targetPath)
+      ? (await readGroundedDocumentFile(targetPath, displayPath, MAX_DIRECT_READ_FILE_BYTES)).text
+      : await readDirectRegularTextFile(targetPath, displayPath)
   const start = optionalPositiveInt(args, 'start_line') ?? 1
   const requestedEnd = optionalPositiveInt(args, 'end_line')
   if (requestedEnd !== undefined && requestedEnd < start) {

@@ -1,8 +1,9 @@
 // Right AI Coding Agent Sidebar mounting Pelago's real structured NativeChatView, live Git Changed Files Review bar, and coding composer.
 import { useCallback, useMemo, useRef, useState } from 'react'
-import { Bot as BotIcon, MessageSquarePlus, Sparkles, X } from 'lucide-react'
+import { Bot as BotIcon, Sparkles, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { useModelFabricProviders } from '@/components/bots/use-model-fabric-providers'
+import { resolvePaneWslDistro } from '@/components/terminal-pane/host-state/terminal-pane-wsl-distro'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
@@ -18,9 +19,14 @@ import { useAppStore } from '@/store/index'
 import { useActiveWorktree } from '@/store/workspaces/selection/use-selected-worktree'
 import type { TuiAgent } from '../../../shared/agent-launch/catalog/tui-agent'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../shared/execution-host/execution-host'
+import { parseWslUncPath } from '../../../shared/file-access/wsl-paths'
 import { isModelFabricSelectionRunnable } from '../../../shared/model-fabric/model-fabric-readiness'
 import { PelagoIdeActiveAgentBody } from './PelagoIdeActiveAgentBody'
 import { PelagoIdeAgentComposer } from './PelagoIdeAgentComposer'
+import {
+  PelagoIdeActiveFileChip,
+  PelagoIdeAgentResetControl
+} from './PelagoIdeAgentHeaderControls'
 import { isModelFabricReady, resolvePelagoIdeAvailableAgents } from './pelago-ide-agent-readiness'
 import { openPelagoIdeReviewChanges } from './pelago-ide-agent-review'
 import { launchPelagoIdeAgentSession } from './pelago-ide-agent-session-launch'
@@ -63,67 +69,63 @@ export function PelagoIdeAgentPanel({
     worktreeId ? resolveStructuredAgentSessionOwner(s, worktreeId) : LOCAL_EXECUTION_HOST_ID
   )
   const effectiveHostId = ownerHostId ?? LOCAL_EXECUTION_HOST_ID
+  const isLocalHost = effectiveHostId === LOCAL_EXECUTION_HOST_ID
+  const wslDistro = useAppStore((s) => {
+    if (!isLocalHost || !worktreeId) {
+      return null
+    }
+    const wtPath =
+      activeWorktree?.id === worktreeId
+        ? activeWorktree.path
+        : (s.getKnownWorktreeById?.(worktreeId, effectiveHostId)?.path ??
+          worktreeId.split('::')[1] ??
+          '')
+    return (
+      resolvePaneWslDistro(s, worktreeId, wtPath) ??
+      (wtPath ? (parseWslUncPath(wtPath)?.distro ?? null) : null)
+    )
+  })
+  const isWslWorktree = Boolean(wslDistro)
+  const isNativeLocalHost = isLocalHost && !isWslWorktree
   const target = useMemo(() => structuredAgentSessionTargetForHost(ownerHostId), [ownerHostId])
   const {
     providers: fabricProviders,
     routeGroups: fabricRouteGroups,
     loading: fabricLoading
-  } = useModelFabricProviders({
-    hostId: effectiveHostId,
-    enabled: effectiveHostId === LOCAL_EXECUTION_HOST_ID
-  })
+  } = useModelFabricProviders({ hostId: effectiveHostId, enabled: isNativeLocalHost })
   const pelagoDirectReady = useMemo(
     () => isModelFabricReady(fabricProviders, fabricRouteGroups),
     [fabricProviders, fabricRouteGroups]
   )
-
-  const isLocalHost = effectiveHostId === LOCAL_EXECUTION_HOST_ID
   const runnableDefaultModelFabric = useMemo(
     () =>
-      isLocalHost &&
+      isNativeLocalHost &&
       defaultModelFabric &&
       isModelFabricSelectionRunnable(defaultModelFabric, fabricProviders, fabricRouteGroups)
         ? defaultModelFabric
         : null,
-    [defaultModelFabric, fabricProviders, fabricRouteGroups, isLocalHost]
+    [defaultModelFabric, fabricProviders, fabricRouteGroups, isNativeLocalHost]
   )
-
   const availableAgents = useMemo<TuiAgent[]>(
     () =>
       resolvePelagoIdeAvailableAgents({
         detectedAgents,
         hostId: effectiveHostId,
+        isWslWorktree,
         pelagoDirectReady,
         fabricLoading,
-        ...(isLocalHost
-          ? {
-              disabledTuiAgents,
-              pelagoEnabledExternalAgents: enabledExternalAgents ?? []
-            }
+        ...(isNativeLocalHost
+          ? { disabledTuiAgents, pelagoEnabledExternalAgents: enabledExternalAgents ?? [] }
           : {})
       }),
-    [
-      detectedAgents,
-      disabledTuiAgents,
-      effectiveHostId,
-      enabledExternalAgents,
-      fabricLoading,
-      isLocalHost,
-      pelagoDirectReady
-    ]
+    [detectedAgents, disabledTuiAgents, effectiveHostId, enabledExternalAgents, fabricLoading, isNativeLocalHost, isWslWorktree, pelagoDirectReady]
   )
-
   const { draft, effectiveAgent, agentMode, setDraft, setSelectedAgent, setAgentMode } =
     usePelagoIdeAgentComposerDraft(effectiveHostId, worktreeId, availableAgents)
   const needsModelFabricSetup =
-    effectiveHostId === LOCAL_EXECUTION_HOST_ID &&
-    effectiveAgent === 'pelago-direct' &&
-    !fabricLoading &&
-    !pelagoDirectReady
+    isNativeLocalHost && effectiveAgent === 'pelago-direct' && !fabricLoading && !pelagoDirectReady
   const waitingForFabricReadiness =
-    effectiveHostId === LOCAL_EXECUTION_HOST_ID &&
-    effectiveAgent === 'pelago-direct' &&
-    fabricLoading
+    isNativeLocalHost && effectiveAgent === 'pelago-direct' && fabricLoading
   const handleOpenModelFabricSettings = useCallback(() => {
     useAppStore.getState().openZtcDashboardPage('shared', { sharedTab: 'models' })
   }, [])
@@ -132,10 +134,9 @@ export function PelagoIdeAgentPanel({
   const [setupAttentionCount, setSetupAttentionCount] = useState(0)
   const [panelHasFocus, setPanelHasFocus] = useState(false)
   const requestSeqRef = useRef(0)
-
   const currentSession = usePelagoIdeAgentSession(effectiveHostId, worktreeId)
   const activeSessionNeedsModelFabricSetup =
-    isLocalHost && currentSession?.agent === 'pelago-direct' && !fabricLoading && !pelagoDirectReady
+    isNativeLocalHost && currentSession?.agent === 'pelago-direct' && !fabricLoading && !pelagoDirectReady
 
   const activeFile = useMemo(
     () => openFiles.find((f) => f.id === activeFileId && f.worktreeId === worktreeId) ?? null,
@@ -301,23 +302,10 @@ export function PelagoIdeAgentPanel({
         </div>
 
         <div className="flex shrink-0 items-center gap-0.5">
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                type="button"
-                size="icon-xs"
-                variant="ghost"
-                data-pelago-ide-agent-new=""
-                aria-label={t('pelago.ide.newAgentChat', 'New agent chat')}
-                onClick={handleResetSession}
-              >
-                <MessageSquarePlus className="size-3.5" aria-hidden />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent side="bottom" sideOffset={4}>
-              {t('pelago.ide.newAgentChat', 'New agent chat')}
-            </TooltipContent>
-          </Tooltip>
+          <PelagoIdeAgentResetControl
+            hasActiveSession={currentSession !== null}
+            onConfirmReset={handleResetSession}
+          />
 
           <Tooltip>
             <TooltipTrigger asChild>
@@ -339,18 +327,21 @@ export function PelagoIdeAgentPanel({
       </header>
 
       {currentSession && viewTab && target ? (
-        <PelagoIdeActiveAgentBody
-          session={currentSession}
-          viewTab={viewTab}
-          conversationKey={conversationKey}
-          target={target}
-          panelHasFocus={panelHasFocus}
-          gitChangedCount={gitEntries.length}
-          needsModelFabricSetup={activeSessionNeedsModelFabricSetup}
-          onReviewChanges={handleReviewChanges}
-          onOpenModelFabricSettings={handleOpenModelFabricSettings}
-          onStartNewSession={handleResetSession}
-        />
+        <>
+          {activeFile ? <PelagoIdeActiveFileChip relativePath={activeFile.relativePath} /> : null}
+          <PelagoIdeActiveAgentBody
+            session={currentSession}
+            viewTab={viewTab}
+            conversationKey={conversationKey}
+            target={target}
+            panelHasFocus={panelHasFocus}
+            gitChangedCount={gitEntries.length}
+            needsModelFabricSetup={activeSessionNeedsModelFabricSetup}
+            onReviewChanges={handleReviewChanges}
+            onOpenModelFabricSettings={handleOpenModelFabricSettings}
+            onStartNewSession={handleResetSession}
+          />
+        </>
       ) : (
         <div className="flex min-h-0 flex-1 flex-col justify-between overflow-hidden">
           <div className="scrollbar-sleek flex min-h-0 flex-1 flex-col justify-end gap-4 overflow-y-auto px-4 py-5">

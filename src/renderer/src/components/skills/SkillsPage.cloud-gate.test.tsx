@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { useAppStore } from '@/store/index'
@@ -8,16 +8,19 @@ import SkillsPage from './SkillsPage'
 
 const mocks = vi.hoisted(() => ({
   discoverSkills: vi.fn(),
-  listOwnedShares: vi.fn()
+  listOwnedShares: vi.fn(),
+  readZtcSharedHub: vi.fn(),
+  runtimeTarget: { kind: 'local' } as { kind: 'local' } | null
 }))
 
-const LOCAL_TARGET = { kind: 'local' } as const
-
+vi.mock('@/components/settings/bots/ztc-shared/ztc-shared-bot-client', () => ({
+  readZtcSharedHub: (...args: unknown[]) => mocks.readZtcSharedHub(...args)
+}))
 vi.mock('@/runtime/skills/configuration/runtime-skills-client', () => ({
   discoverSkillsForRuntimeTarget: (...args: unknown[]) => mocks.discoverSkills(...args)
 }))
 vi.mock('@/hooks/skills/discovery/use-active-skill-discovery-runtime-target', () => ({
-  useActiveSkillDiscoveryRuntimeTarget: () => LOCAL_TARGET
+  useActiveSkillDiscoveryRuntimeTarget: () => mocks.runtimeTarget
 }))
 vi.mock('./catalog/use-skill-discovery-host-label', () => ({
   useSkillDiscoveryHostLabel: () => null
@@ -48,6 +51,7 @@ function setCloudCompat(enabled: boolean): void {
 
 beforeEach(() => {
   setCloudCompat(false)
+  mocks.runtimeTarget = { kind: 'local' }
   mocks.discoverSkills.mockReset()
   mocks.discoverSkills.mockResolvedValue({
     skills: [],
@@ -55,6 +59,16 @@ beforeEach(() => {
     roots: []
   })
   mocks.listOwnedShares.mockReset()
+  mocks.readZtcSharedHub.mockReset()
+  mocks.readZtcSharedHub.mockResolvedValue({
+    sharedSkills: [
+      {
+        name: 'daily-briefing',
+        description: 'Summarize team metrics and risks.',
+        folder: 'daily-briefing'
+      }
+    ]
+  })
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: minimal preload bridge mock for skills test.
   window.api = {
     ...window.api,
@@ -89,7 +103,13 @@ describe('SkillsPage & PelagoDomainSubBar dead cloud skill sharing gate', () => 
     expect(screen.queryByRole('button', { name: /Share skills/i })).toBeNull()
     expect(screen.queryByRole('button', { name: /Install from link/i })).toBeNull()
     expect(screen.queryByText(/Shared links/i)).toBeNull()
+    expect(screen.queryByText(/Manage installs/i)).toBeNull()
     expect(mocks.listOwnedShares).not.toHaveBeenCalled()
+
+    // Pelago Direct team skills banner + actual shared skills from bots/_shared/skills are visible.
+    expect(screen.getByText(/Pelago Team & Employee Skills/i)).toBeTruthy()
+    expect(screen.getByText('daily-briefing')).toBeTruthy()
+    expect(screen.getByRole('button', { name: /Open Shared Brain/i })).toBeTruthy()
   })
 
   it('shows Share skills, Install from link, and Shared links when pelagoCloudCompatEnabled is true', async () => {
@@ -127,5 +147,38 @@ describe('SkillsPage & PelagoDomainSubBar dead cloud skill sharing gate', () => 
     expect(screen.getByRole('button', { name: /Skill sharing/i })).toBeTruthy()
     expect(screen.getByRole('button', { name: /Shared links/i })).toBeTruthy()
     expect(screen.getByRole('button', { name: /^Plugins$/i })).toBeTruthy()
+  })
+
+  it('shows error with Retry in PelagoSharedSkillsCard on RPC failure and clears stale skills when runtimeTarget is null', async () => {
+    mocks.readZtcSharedHub.mockRejectedValueOnce(new Error('Host unreachable'))
+    const { rerender } = render(
+      <TooltipProvider>
+        <SkillsPage />
+      </TooltipProvider>
+    )
+
+    await waitFor(() => {
+      expect(document.querySelector('[data-pelago-shared-skills-status="error"]')).not.toBeNull()
+    })
+    expect(screen.getByText(/Host unreachable/i)).toBeTruthy()
+
+    // Clicking Retry recovers shared skills cleanly
+    mocks.readZtcSharedHub.mockResolvedValueOnce({
+      sharedSkills: [{ name: 'ops-audit', description: 'Run ops audit', folder: 'ops-audit' }]
+    })
+    fireEvent.click(screen.getByRole('button', { name: /^Retry$/i }))
+    await waitFor(() => {
+      expect(screen.getByText('ops-audit')).toBeTruthy()
+    })
+
+    // Going offline (runtimeTarget = null) immediately clears stale shared skills
+    mocks.runtimeTarget = null
+    rerender(
+      <TooltipProvider>
+        <SkillsPage />
+      </TooltipProvider>
+    )
+    expect(screen.queryByText('ops-audit')).toBeNull()
+    expect(document.querySelector('[data-pelago-shared-skills-status="offline"]')).not.toBeNull()
   })
 })

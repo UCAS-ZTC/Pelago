@@ -1,5 +1,5 @@
 // Unit tests for Pelago Direct multimodal image-ref security/magic-byte verification & 0-token context compaction.
-import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, mkdir, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -220,5 +220,76 @@ describe('pelago-direct multimodal attachments & context compaction', () => {
     expect(nonOwnerRes.parts.some((p) => p.kind === 'image' && p.mediaType === 'image/png')).toBe(
       true
     )
+  })
+
+  it('allows non-owner images inside configured agent-session-attachments store while blocking symlink escapes and malformed store paths', async () => {
+    const workspace = await mkdtemp(join(tmpdir(), 'pelago-direct-ws-'))
+    const stateDir = await mkdtemp(join(tmpdir(), 'pelago-direct-state-'))
+    const outside = await mkdtemp(join(tmpdir(), 'pelago-direct-out-'))
+    tempDirs.push(workspace, stateDir, outside)
+
+    const attachRoot = join(stateDir, 'agent-session-attachments')
+    const uploadDir = join(attachRoot, '22222222-3333-4444-5555-666666666666')
+    const otherUploadDir = join(attachRoot, '99999999-8888-4777-8666-555555555555')
+    await mkdir(uploadDir, { recursive: true })
+    await mkdir(otherUploadDir, { recursive: true })
+    const validUploadPng = join(uploadDir, 'connector.png')
+    const unclaimedUploadPng = join(otherUploadDir, 'other-session.png')
+    const rootLevelPng = join(attachRoot, 'not-a-uuid.png')
+    const outsidePng = join(outside, 'secret.png')
+    await writeFile(validUploadPng, TINY_PNG)
+    await writeFile(unclaimedUploadPng, TINY_PNG)
+    await writeFile(rootLevelPng, TINY_PNG)
+    await writeFile(outsidePng, TINY_PNG)
+
+    const blocks: { type: 'image-ref'; path: string }[] = [
+      { type: 'image-ref', path: validUploadPng },
+      { type: 'image-ref', path: unclaimedUploadPng },
+      { type: 'image-ref', path: rootLevelPng },
+      { type: 'image-ref', path: outsidePng }
+    ]
+
+    const escapeLink = join(uploadDir, 'escape.png')
+    let symlinkCreated = false
+    try {
+      await symlink(outsidePng, escapeLink)
+      symlinkCreated = true
+      blocks.push({ type: 'image-ref', path: escapeLink })
+    } catch {
+      symlinkCreated = false
+    }
+
+    // Without claim verification, attachment-store images MUST fail closed for non-owner turns.
+    const unverifiedRes = await resolveDirectUserMessageParts(
+      [{ type: 'image-ref', path: validUploadPng }],
+      {
+        launchDirectory: workspace,
+        actsForOwner: false,
+        attachmentStoreRoot: attachRoot,
+        signal: new AbortController().signal
+      }
+    )
+    expect(unverifiedRes.parts.filter((p) => p.kind === 'image')).toHaveLength(0)
+    expect(unverifiedRes.warnings[0]).toMatch(/outside workspace boundary/i)
+
+    const res = await resolveDirectUserMessageParts(blocks, {
+      launchDirectory: workspace,
+      actsForOwner: false,
+      attachmentStoreRoot: attachRoot,
+      isUploadClaimed: (id) => id === '22222222-3333-4444-5555-666666666666',
+      signal: new AbortController().signal
+    })
+
+    const imageParts = res.parts.filter((p) => p.kind === 'image')
+    expect(imageParts).toHaveLength(1)
+    expect(imageParts[0]).toEqual({
+      kind: 'image',
+      mediaType: 'image/png',
+      data: TINY_PNG.toString('base64')
+    })
+    expect(res.warnings).toHaveLength(symlinkCreated ? 4 : 3)
+    for (const warning of res.warnings) {
+      expect(warning).toMatch(/outside workspace boundary/i)
+    }
   })
 })

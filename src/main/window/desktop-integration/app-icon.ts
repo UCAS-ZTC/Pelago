@@ -8,15 +8,10 @@ import { app, BrowserWindow, nativeImage } from 'electron'
 import classicIcon from '../../../../resources/icon.png?asset'
 import classicDevIcon from '../../../../resources/icon-dev.png?asset'
 import classicDevMacIcon from '../../../../resources/icon-dev-mac.png?asset'
-import watercolorIcon from '../../../../resources/app-icons/orca-watercolor.png?asset'
-import watercolorMacIcon from '../../../../resources/app-icons/orca-watercolor-mac.png?asset'
-import watercolorMacDockIcon from '../../../../resources/app-icons/orca-watercolor-mac.png?asset&asarUnpack'
-import blueIcon from '../../../../resources/app-icons/orca-blue.png?asset'
-import blueMacDockIcon from '../../../../resources/app-icons/orca-blue.png?asset&asarUnpack'
 import {
   CUSTOM_APP_ICON_ID,
-  normalizeAppIconId,
-  type BuiltInAppIconId
+  DEFAULT_APP_ICON_ID,
+  normalizeAppIconId
 } from '../../../shared/app-lifecycle/identity/app-icon'
 import { getCustomAppIconPath, getCustomAppIconRevision, hasCustomAppIcon } from './custom-app-icon'
 import { fitAppIconToPlatformShape } from './platform-app-icon-shape'
@@ -24,16 +19,11 @@ import { fitAppIconToPlatformShape } from './platform-app-icon-shape'
 const isMac = process.platform === 'darwin'
 
 // The -mac variants sit in Apple's 824/1024 icon tile; Windows and Linux keep their larger tiles (#5357).
-const APP_ICON_PATHS = {
-  classic: app.isPackaged ? classicIcon : isMac ? classicDevMacIcon : classicDevIcon,
-  watercolor: isMac ? watercolorMacIcon : watercolorIcon,
-  blue: blueIcon
-} satisfies Record<BuiltInAppIconId, string>
-
-const MAC_DOCK_ICON_PATHS = {
-  watercolor: watercolorMacDockIcon,
-  blue: blueMacDockIcon
-} satisfies Record<Exclude<BuiltInAppIconId, 'classic'>, string>
+const CLASSIC_APP_ICON_PATH = app.isPackaged
+  ? classicIcon
+  : isMac
+    ? classicDevMacIcon
+    : classicDevIcon
 
 type ExecFile = (
   file: string,
@@ -51,23 +41,12 @@ type PersistMacDockIconOptions = {
   platform?: NodeJS.Platform
 }
 
-const MAC_DOCK_ICON_SCRIPT = [
-  'use framework "AppKit"',
-  'use scripting additions',
-  'set appPath to system attribute "ORCA_APP_BUNDLE_PATH"',
-  'set iconPath to system attribute "ORCA_APP_ICON_PATH"',
-  "set image to current application's NSImage's alloc()'s initWithContentsOfFile:iconPath",
-  'if image is missing value then error "Orca app icon image could not be loaded"',
-  "set ok to current application's NSWorkspace's sharedWorkspace()'s setIcon:image forFile:appPath options:0",
-  'if ok is false then error "Orca app icon could not be persisted"'
-]
-
 const MAC_DOCK_ICON_CLEAR_SCRIPT = [
   'use framework "AppKit"',
   'use scripting additions',
   'set appPath to system attribute "ORCA_APP_BUNDLE_PATH"',
   "set ok to current application's NSWorkspace's sharedWorkspace()'s setIcon:(missing value) forFile:appPath options:0",
-  'if ok is false then error "Orca app icon could not be cleared"'
+  'if ok is false then error "Pelago app icon could not be cleared"'
 ]
 
 const MAC_DOCK_ICON_COMMAND_TIMEOUT_MS = 10_000
@@ -83,13 +62,20 @@ const defaultExecFile: ExecFile = (file, args, optionsOrCallback, callback) => {
 let macDockIconPersistenceGeneration = 0
 let macDockIconPersistenceQueue = Promise.resolve()
 
+/** Legacy Orca whale built-ins ('watercolor', 'blue') resolve to Pelago Classic to stay synced with AppIconSelector. */
+function resolveEffectiveAppIconId(
+  value: unknown
+): typeof DEFAULT_APP_ICON_ID | typeof CUSTOM_APP_ICON_ID {
+  return normalizeAppIconId(value) === CUSTOM_APP_ICON_ID ? CUSTOM_APP_ICON_ID : DEFAULT_APP_ICON_ID
+}
+
 export function getAppIconPath(value: unknown): string {
-  const iconId = normalizeAppIconId(value)
+  const iconId = resolveEffectiveAppIconId(value)
   if (iconId === CUSTOM_APP_ICON_ID) {
     // A missing import (removed file, copied settings) falls back instead of showing a blank tile.
-    return hasCustomAppIcon() ? getCustomAppIconPath() : APP_ICON_PATHS.classic
+    return hasCustomAppIcon() ? getCustomAppIconPath() : CLASSIC_APP_ICON_PATH
   }
-  return APP_ICON_PATHS[iconId]
+  return CLASSIC_APP_ICON_PATH
 }
 
 let customAppIconImageCache: { revision: number; image: Electron.NativeImage } | null = null
@@ -112,29 +98,6 @@ export function createAppIconImage(value: unknown): Electron.NativeImage {
 function getMacAppBundlePath(): string | undefined {
   const appBundlePath = resolve(dirname(app.getPath('exe')), '..', '..')
   return appBundlePath.endsWith('.app') ? appBundlePath : undefined
-}
-
-function runMacCustomIconCommand(
-  execFile: ExecFile,
-  appBundlePath: string,
-  iconPath: string
-): Promise<boolean> {
-  return runBoundedMacDockIconCommand({
-    args: MAC_DOCK_ICON_SCRIPT.flatMap((line) => ['-e', line]),
-    execFile,
-    file: '/usr/bin/osascript',
-    onError: (error) => {
-      console.warn('[app-icon] failed to persist macOS dock icon:', error)
-    },
-    options: {
-      env: {
-        ...process.env,
-        ORCA_APP_BUNDLE_PATH: appBundlePath,
-        ORCA_APP_ICON_PATH: iconPath
-      }
-    },
-    timeoutWarning: '[app-icon] timed out persisting macOS dock icon'
-  })
 }
 
 type BoundedMacDockIconCommandOptions = {
@@ -298,13 +261,13 @@ export function persistMacDockIcon(value: unknown, options: PersistMacDockIconOp
     return
   }
   const execFile = options.execFile ?? defaultExecFile
-  const iconId = normalizeAppIconId(value)
+  const iconId = resolveEffectiveAppIconId(value)
   const generation = ++macDockIconPersistenceGeneration
   enqueueMacDockIconPersistence(async () => {
     if (generation !== macDockIconPersistenceGeneration) {
       return
     }
-    if (iconId === 'classic') {
+    if (iconId === DEFAULT_APP_ICON_ID) {
       const cleared = await clearMacCustomIconMetadata(execFile, appBundlePath)
       // Empty image reaches AppKit as nil, so the Dock draws the sharp bundle icns once no custom icon remains.
       if (cleared && generation === macDockIconPersistenceGeneration) {
@@ -312,13 +275,8 @@ export function persistMacDockIcon(value: unknown, options: PersistMacDockIconOp
       }
       return
     }
-    if (iconId === CUSTOM_APP_ICON_ID) {
-      // Imported icons never touch the signed bundle; only clear what an earlier built-in choice wrote.
-      await clearMacCustomIconMetadata(execFile, appBundlePath)
-      return
-    }
-    // Finder metadata supplies the stopped app’s Dock icon; Electron only changes the live tile.
-    await runMacCustomIconCommand(execFile, appBundlePath, MAC_DOCK_ICON_PATHS[iconId])
+    // Imported icons never touch the signed bundle; only clear what an earlier built-in choice wrote.
+    await clearMacCustomIconMetadata(execFile, appBundlePath)
   })
 }
 

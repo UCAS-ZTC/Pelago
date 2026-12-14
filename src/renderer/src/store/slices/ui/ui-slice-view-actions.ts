@@ -145,12 +145,16 @@ export function createUiViewActions(set: UISliceSet, get: UISliceGet): Partial<U
       set((state) => ({
         activeView: state.previousViewBeforeMobile
       })),
-    openPluginsPage: () =>
+    openPluginsPage: () => {
+      if (get().settings?.pelagoCloudCompatEnabled !== true) {
+        return
+      }
       set((state) => ({
         activeView: 'plugins',
         previousViewBeforePlugins:
           state.activeView === 'plugins' ? state.previousViewBeforePlugins : state.activeView
-      })),
+      }))
+    },
     closePluginsPage: () =>
       set((state) => ({
         activeView: state.previousViewBeforePlugins

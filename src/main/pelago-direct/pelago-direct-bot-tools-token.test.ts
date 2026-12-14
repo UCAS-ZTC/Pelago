@@ -2,9 +2,10 @@
 // without inheriting ambient env tokens or leaking Model Fabric / Vault / IM / A2A secrets.
 import { createHash } from 'node:crypto'
 import { mkdir, mkdtemp, rm } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { setAppEnvironment } from '../../shared/app-lifecycle/app-environment'
 import type { AgentJournalItemBody } from '../../shared/agent-session/journal/agent-session-journal-types'
 import type { AgentSessionRecord } from '../../shared/agent-session/lifecycle/agent-session-record'
 import type { Bot } from '../../shared/bot-types'
@@ -107,6 +108,19 @@ function makeMinimalSink(): StructuredAgentSessionEventSink {
     publishLiveText: vi.fn(() => ({ accepted: true }))
   } as unknown as StructuredAgentSessionEventSink
 }
+
+beforeEach(async () => {
+  const userData = await makeTempDir('pd-bot-token-env-')
+  setAppEnvironment({
+    getPath: (name) => (name === 'home' ? homedir() : name === 'temp' ? tmpdir() : userData),
+    getAppPath: () => process.cwd(),
+    getVersion: () => '0.0.0-test',
+    isPackaged: () => false,
+    onWillQuit: () => {},
+    exit: () => {},
+    getAppMetrics: () => []
+  })
+})
 
 afterEach(async () => {
   botToolRelay.close()

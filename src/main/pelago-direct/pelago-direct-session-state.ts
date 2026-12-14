@@ -2,28 +2,22 @@
 import { randomUUID } from 'node:crypto'
 import type { AgentChatPermissionChoice } from '../../shared/agent-launch/permissions/agent-chat-permission-mode'
 import { agentJournalItemKey } from '../../shared/agent-session/journal/agent-session-journal-item-key'
-import type { AgentSessionRecord } from '../../shared/agent-session/lifecycle/agent-session-record'
 import type { AgentSessionPromptResponse } from '../../shared/agent-session/requests/prompts/agent-session-question-answer'
 import type { Bot } from '../../shared/bot-types'
-import type { ModelFabricSelectionRef } from '../../shared/model-fabric/model-fabric-identifiers'
-import type {
-  PelagoModelBudget,
-  PelagoRoutableTier
-} from '../../shared/ztc-bots/pelago-model-registry-schema'
-import type { PelagoVerifiedArtifact } from '../../shared/ztc-bots/pelago-verified-artifact-contract'
-import type { ReadOnlySessionMode } from '../bots/bot-look-around-policy'
 import { getHostModelFabricService } from '../model-fabric/model-fabric-runtime-service'
-import type { AgentSessionJournalReads } from '../native-chat/agent-session-journal/journal-reads'
-import type { StructuredAgentSessionEventSink } from '../native-chat/agent-session-wire/journal-ingress/structured-agent-session-event-sink'
 import type {
   AgentSessionDispatchOutcome,
-  StructuredAgentSessionAdapter,
-  StructuredAgentSessionLifecycleEvent
+  StructuredAgentSessionAdapter
 } from '../native-chat/agent-session-wire/providers/structured-agent-session-adapter'
 import { AgentSessionPromptUnavailableError } from '../native-chat/agent-session-wire/providers/structured-agent-session-adapter-errors'
 import type { StructuredAgentSessionProviderOpenResult } from '../native-chat/agent-session-wire/startup/structured-agent-session-provider-open-contract'
 import { hasDirectDispatchContent } from './pelago-direct-attachments'
 import { buildDirectJournalIdentity } from './pelago-direct-journal-input'
+import {
+  emitPelagoDirectLocalHelpTurn,
+  isPelagoDirectHelpCommand,
+  type PelagoDirectAttachedFilesCache
+} from './pelago-direct-local-commands'
 import { PelagoDirectMcpBridge } from './pelago-direct-mcp-bridge'
 import {
   formatPelagoDirectModelOptionId,
@@ -42,38 +36,18 @@ import {
   loadPelagoDirectOpenCatalog,
   raceWithUnrefTimeout
 } from './pelago-direct-session-turn-helpers'
+import type { PelagoDirectSessionDeps } from './pelago-direct-session-types'
 import type { PelagoDirectInteractionMode } from './pelago-direct-tool-definitions'
+
+export type { PelagoDirectSessionDeps }
 
 type DirectDispatchInput = Parameters<StructuredAgentSessionAdapter['dispatch']>[0]
 type ActiveDirectTurn = { turnId: string; controller: AbortController; done: Promise<void> }
 
-export type PelagoDirectSessionDeps = {
-  sessionId: string
-  fence: number
-  spawnToken: string
-  generation: string
-  launchDirectory: string
-  sink: StructuredAgentSessionEventSink
-  reads: () => Pick<AgentSessionJournalReads, 'contextFloor' | 'visitItems' | 'cursor'>
-  readRecord: () => AgentSessionRecord | null
-  readBot: () => Bot | null
-  readGlobalDefaultModelFabric?: () => ModelFabricSelectionRef | null
-  initialBotId?: string | null
-  botToolsToken?: string
-  readActsForOwner?: () => boolean
-  resolveBotBudget?: (bot: Bot) => Promise<PelagoModelBudget | undefined>
-  resolveBotAllowedTiers?: (bot: Bot) => Promise<readonly PelagoRoutableTier[]>
-  saveVerifiedArtifact?: (artifact: PelagoVerifiedArtifact) => Promise<PelagoVerifiedArtifact>
-  readOnlyMode: ReadOnlySessionMode | null
-  standingInstructions: string | null
-  initialOptions: Readonly<Record<string, string>>
-  initialPermissionMode?: AgentChatPermissionChoice
-  onLifecycle: (event: StructuredAgentSessionLifecycleEvent) => void
-}
-
 export class PelagoDirectSession {
   readonly prompts = new PelagoDirectPromptRegistry()
   readonly alwaysAllowed = new Set<string>()
+  readonly attachedFilesCache: PelagoDirectAttachedFilesCache = { floorKey: null, files: new Set() }
   readonly selected = new Map<string, string>()
   readonly heldSends = new Set<string>()
   readonly mcpBridge: PelagoDirectMcpBridge
@@ -163,12 +137,15 @@ export class PelagoDirectSession {
     }
   }
 
-  private async runAuthorizedDispatch(
+  private async resolveDispatchTarget(
     input: DirectDispatchInput,
-    text: string
-  ): Promise<AgentSessionDispatchOutcome> {
-    const bot = this.deps.readBot()
-    const resolved = await resolvePelagoDirectSelection({
+    bot: Bot | null,
+    isLocalHelp: boolean
+  ) {
+    if (isLocalHelp) {
+      return null
+    }
+    return resolvePelagoDirectSelection({
       turnModelOption: input.executionOptions?.model,
       explicitUserModelOption: this.userPickedModel ? this.selected.get('model') : undefined,
       recordModelFabric: this.deps.readRecord()?.modelFabric,
@@ -176,17 +153,27 @@ export class PelagoDirectSession {
       savedModelOption: this.selected.get('model'),
       globalDefaultModelFabric: this.deps.readGlobalDefaultModelFabric?.() ?? null
     })
-    if (!resolved) {
+  }
+
+  private async runAuthorizedDispatch(
+    input: DirectDispatchInput,
+    text: string
+  ): Promise<AgentSessionDispatchOutcome> {
+    const isLocalHelp = isPelagoDirectHelpCommand(text, input.body.blocks)
+    const bot = this.deps.readBot()
+    const resolved = await this.resolveDispatchTarget(input, bot, isLocalHelp)
+    if (!isLocalHelp && !resolved) {
       return rejectDirectDispatch('modelNotSelected')
     }
     const interactionMode: PelagoDirectInteractionMode =
       input.executionOptions?.interactionMode ??
       (this.selected.get('interactionMode') === 'plan' ? 'plan' : 'default')
-    const modelId = formatPelagoDirectModelOptionId(
-      resolved.selection.providerId,
-      resolved.selection.modelId
-    )
-    this.selected.set('model', modelId)
+    if (resolved) {
+      this.selected.set(
+        'model',
+        formatPelagoDirectModelOptionId(resolved.selection.providerId, resolved.selection.modelId)
+      )
+    }
     this.selected.set('interactionMode', interactionMode)
 
     this.heldSends.add(input.clientMessageId)
@@ -215,11 +202,25 @@ export class PelagoDirectSession {
       )
       this.deps.sink.publish()
 
+      if (isLocalHelp || !resolved) {
+        emitPelagoDirectLocalHelpTurn({
+          sessionId: this.deps.sessionId,
+          turnId,
+          turnIdentity,
+          turnScope,
+          userItemId,
+          startedAt,
+          requestedAt,
+          sink: this.deps.sink
+        })
+        return { state: 'accepted', providerIdentity: userIdentity, ranOptions: Object.fromEntries(this.selected) }
+      }
       const controller = new AbortController()
       const done = executePelagoDirectSessionTurn({
         ...this.deps,
         prompts: this.prompts,
         alwaysAllowed: this.alwaysAllowed,
+        sessionAttachedCache: this.attachedFilesCache,
         permissionChoice: this.permissionChoice,
         getPermissionChoice: () => this.permissionChoice,
         turnId,
@@ -247,11 +248,7 @@ export class PelagoDirectSession {
         }
       })
       this.activeTurn = { turnId, controller, done }
-      return {
-        state: 'accepted',
-        providerIdentity: userIdentity,
-        ranOptions: Object.fromEntries(this.selected)
-      }
+      return { state: 'accepted', providerIdentity: userIdentity, ranOptions: Object.fromEntries(this.selected) }
     } finally {
       this.heldSends.delete(input.clientMessageId)
     }
@@ -299,6 +296,7 @@ export class PelagoDirectSession {
 
   async close(requested: boolean, reason = 'Pelago Direct session closed'): Promise<boolean> {
     this.closed = true
+    this.attachedFilesCache.files.clear()
     this.prompts.cancelAll()
     this.activeTurn?.controller.abort('session-closed')
     await this.awaitTurnEnd(2_000)

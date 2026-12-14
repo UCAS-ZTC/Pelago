@@ -41,7 +41,10 @@ export function createBotModelFabricSessionWiring(deps: {
     | 'resolveEffectiveBotAllowedTiers'
   >
 > &
-  Pick<StructuredAgentSessionRuntimeDeps, 'saveVerifiedArtifact' | 'readGlobalDefaultModelFabric'> {
+  Pick<
+    StructuredAgentSessionRuntimeDeps,
+    'saveVerifiedArtifact' | 'readGlobalDefaultModelFabric' | 'listBots' | 'listDepartments'
+  > {
   const readGlobalDefaultModelFabric = (): ModelFabricSelectionRef | null =>
     normalizePelagoDefaultModelFabric(deps.readSettings?.()?.pelagoDefaultModelFabric ?? null)
   setHostGlobalDefaultModelFabricReader(readGlobalDefaultModelFabric)
@@ -86,6 +89,8 @@ export function createBotModelFabricSessionWiring(deps: {
       const { maxTier } = await resolvePolicy(bot)
       return PELAGO_ROUTABLE_TIERS.filter((tier) => compareRoutableTiers(tier, maxTier) <= 0)
     },
+    ...(deps.listBots ? { listBots: deps.listBots } : {}),
+    ...(deps.listDepartments ? { listDepartments: deps.listDepartments } : {}),
     ...(deps.saveVerifiedArtifact ? { saveVerifiedArtifact: deps.saveVerifiedArtifact } : {}),
     readGlobalDefaultModelFabric
   }

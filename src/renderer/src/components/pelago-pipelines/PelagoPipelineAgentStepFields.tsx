@@ -1,4 +1,6 @@
 // Agent Step editor fields: employee selector, output mode, conditional extractConfig, tier pills & prompt chips.
+import { X } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
   Select,
@@ -226,6 +228,45 @@ export function PelagoPipelineAgentStepFields({
             {pelagoTierLabel(t, tier)}
           </button>
         ))}
+      </div>
+
+      {/* Explicit Pinned Model Spec (e.g. saved by Model-Swap Eval Apply) */}
+      <div className="flex items-center gap-1.5">
+        <span className="shrink-0 text-3xs text-muted-foreground">
+          {t('pelago.pipelines.modelSpecLabel', 'Pinned Model:')}
+        </span>
+        <Input
+          variant="code"
+          density="compact"
+          className="flex-1"
+          aria-label={t('pelago.pipelines.modelSpecLabel', 'Pinned Model:')}
+          value={node.modelSpec ?? ''}
+          placeholder={t(
+            'pelago.pipelines.modelSpecPlaceholder',
+            'Auto via tier (or provider@model, e.g. openai@gpt-5-mini)'
+          )}
+          onBlur={(e) => {
+            const trimmed = e.target.value.trim()
+            if (trimmed !== (node.modelSpec ?? '')) {
+              onChange({ ...node, modelSpec: trimmed || undefined })
+            }
+          }}
+          onChange={(e) => {
+            const raw = e.target.value
+            onChange({ ...node, modelSpec: raw.trim() ? raw : undefined })
+          }}
+        />
+        {node.modelSpec ? (
+          <Button
+            type="button"
+            size="icon-xs"
+            variant="ghost"
+            aria-label={t('pelago.pipelines.clearModelSpec', 'Clear pinned model')}
+            onClick={() => onChange({ ...node, modelSpec: undefined })}
+          >
+            <X className="size-3" aria-hidden />
+          </Button>
+        ) : null}
       </div>
 
       <Textarea

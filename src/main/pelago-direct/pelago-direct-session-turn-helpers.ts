@@ -8,6 +8,7 @@ import { readInjectedBotToken } from '../../shared/agent-session/lifecycle/launc
 import type { AgentSessionProviderHandleLink } from '../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
 import type { Bot } from '../../shared/bot-types'
 import type { ModelFabricSelectionRef } from '../../shared/model-fabric/model-fabric-identifiers'
+import type { PelagoDepartmentRecord } from '../../shared/ztc-bots/pelago-department-schema'
 import { isFailClosedLocked } from '../../shared/ztc-bots/pelago-model-policy-resolution'
 import type {
   PelagoModelBudget,
@@ -16,7 +17,6 @@ import type {
 import { toolFreeSession, type ReadOnlySessionMode } from '../bots/bot-look-around-policy'
 import { evaluateLayeredBotBudgetStatus } from '../bots/pelago-model-routing/pelago-layered-budget'
 import { getHostModelFabricService } from '../model-fabric/model-fabric-runtime-service'
-import { linkedSkillsSection } from '../native-chat/native-chat-skill-roots'
 import type {
   AgentSessionDispatchOutcome,
   StructuredAgentSessionLifecycleEvent
@@ -27,6 +27,7 @@ import {
   listPelagoDirectModelOptions,
   resolvePelagoDirectSelection
 } from './pelago-direct-model-catalog'
+import { discoverPelagoDirectSkills } from './pelago-direct-skills'
 
 export function buildDirectEndedLifecycleEvent(args: {
   sessionId: string
@@ -150,9 +151,24 @@ export function buildDirectBudgetCheck(
   bot: Bot | null,
   budget: PelagoModelBudget | undefined,
   companyPolicy: PelagoModelPolicy | null | undefined,
-  emitSoftWarn: (text: string) => void
+  emitSoftWarn: (text: string) => void,
+  options?: {
+    departments?: readonly PelagoDepartmentRecord[]
+    departmentsUnavailable?: boolean
+    allBots?: readonly Bot[]
+  }
 ): (() => string | null) | undefined {
-  if (!budget && !companyPolicy?.budget && !isFailClosedLocked(companyPolicy)) {
+  const departments = options?.departments ?? []
+  const departmentsUnavailable = options?.departmentsUnavailable === true
+  const allBots = options?.allBots ?? (bot ? [bot] : [])
+  const hasDeptBudget = departments.some((dept) => Boolean(dept.modelPolicy?.budget))
+  if (
+    !budget &&
+    !companyPolicy?.budget &&
+    !hasDeptBudget &&
+    !isFailClosedLocked(companyPolicy) &&
+    !(departmentsUnavailable && bot !== null)
+  ) {
     return undefined
   }
   let warned = false
@@ -160,6 +176,9 @@ export function buildDirectBudgetCheck(
     const status = evaluateLayeredBotBudgetStatus({
       bot,
       companyPolicy,
+      departments,
+      departmentsUnavailable,
+      allBots,
       effectiveBudget: budget
     })
     const reasonText = status.reasons.join('; ')
@@ -174,27 +193,39 @@ export function buildDirectBudgetCheck(
   }
 }
 
-/** Resolves standing instructions, read-only mode, and a session-scoped bot tools token (never from `process.env`). */
+/** Resolves standing instructions, read-only mode, read-only skill dirs, and a session-scoped bot tools token. */
 export async function prepareDirectSessionLaunchContext(args: {
   sessionId: string
   record: AgentSessionRecord
   launchDirectory: string
   spawnToken: string
-  initialBot: Pick<Bot, 'id' | 'paused'> | null
+  initialBot: (Pick<Bot, 'id' | 'paused'> & Partial<Pick<Bot, 'inheritSharedSkills'>>) | null
   actsForOwner: boolean
   signal?: AbortSignal
   sources: StructuredAgentLaunchSources
+  botsRoot?: string
 }): Promise<{
   readOnlyMode: ReadOnlySessionMode | null
   standingInstructions: string | null
   botToolsToken: string | undefined
+  readonlyAllowedDirs: string[]
 }> {
   await args.sources.prepareLaunch?.(args.record, args.launchDirectory)
   const readOnlyMode = args.sources.readOnlySession?.(args.sessionId) ?? null
   let skillsPrompt: string | null = null
-  if (!toolFreeSession(readOnlyMode) && args.sources.resolveLinkedSkills) {
-    const linked = await args.sources.resolveLinkedSkills(args.record)
-    skillsPrompt = linkedSkillsSection(linked.projects, linked.projects)
+  let readonlyAllowedDirs: string[] = []
+  if (!toolFreeSession(readOnlyMode)) {
+    const linked = args.sources.resolveLinkedSkills
+      ? await args.sources.resolveLinkedSkills(args.record)
+      : { root: null, projects: [] }
+    const discovered = await discoverPelagoDirectSkills({
+      launchDirectory: args.launchDirectory,
+      initialBot: args.initialBot,
+      linkedProjects: linked.projects,
+      botsRoot: args.botsRoot
+    })
+    skillsPrompt = discovered.skillsPrompt
+    readonlyAllowedDirs = discovered.readonlyAllowedDirs
   }
   const standingInstructions =
     (await args.sources.resolveInstructions?.(
@@ -229,7 +260,7 @@ export async function prepareDirectSessionLaunchContext(args: {
       )
     }
   }
-  return { readOnlyMode, standingInstructions, botToolsToken }
+  return { readOnlyMode, standingInstructions, botToolsToken, readonlyAllowedDirs }
 }
 
 /** CLI-free short text generation (e.g., automatic chat naming) over Model Fabric `completeIrText`. */

@@ -1,6 +1,4 @@
 import { LinearIcon } from '@/components/icons/LinearIcon'
-import { getAccountsPaneSearchEntries } from '@/components/settings/accounts/accounts-search'
-import { getAgentsPaneSearchEntries } from '@/components/settings/agents/agents-search'
 import { getModelsPaneSearchEntries } from '@/components/settings/models/models-search'
 import { getComputerUsePaneSearchEntries } from '@/components/settings/computer-use/computer-use-search'
 import { getGeneralPaneSearchEntries } from '@/components/settings/general/general-search'
@@ -30,13 +28,18 @@ import {
   UserCog
 } from 'lucide-react'
 import type { SettingsNavigationBuildOptions } from './settings-navigation-build-options'
+import {
+  buildPlanAAccountsSearchEntries,
+  buildPlanAAgentsSearchEntries
+} from './pelago-plan-a-settings-search'
 
 export function buildCapabilitySettingsSections(
   {
     isLocalWindowsHost,
     isWebClient,
     isLinearConnected,
-    mcpServersAvailable = false
+    mcpServersAvailable = false,
+    pelagoEnabledExternalAgents = []
   }: SettingsNavigationBuildOptions,
   t: Translate = translate
 ): SettingsNavSection[] {
@@ -61,13 +64,10 @@ export function buildCapabilitySettingsSections(
         'Manage AI agents, set a default, and customize commands.'
       ),
       icon: Bot,
-      searchEntries: getAgentsPaneSearchEntries({
-        includeAgentAwake: !isWebClient,
-        includeAgentChatChoice: !isWebClient,
-        includeAgentRuntime: isLocalWindowsHost,
-        includeAgentWorkspaceTrust: !isWebClient,
-        includeDeleteAgentHistory: !isWebClient,
-        includeCodexTerminalServerIsolation: !isWebClient
+      searchEntries: buildPlanAAgentsSearchEntries({
+        isWebClient,
+        isLocalWindowsHost,
+        enabledExternalAgents: pelagoEnabledExternalAgents
       }),
       group: 'capabilities'
     },
@@ -94,7 +94,7 @@ export function buildCapabilitySettingsSections(
         'Optional account switching and usage setup for Claude, Codex, Antigravity, OpenCode Go, MiniMax, and Grok.'
       ),
       icon: UserCog,
-      searchEntries: getAccountsPaneSearchEntries(),
+      searchEntries: buildPlanAAccountsSearchEntries(pelagoEnabledExternalAgents, t),
       group: 'capabilities',
       badge: t('auto.hooks.useSettingsNavigationMetadata.7c79d3b7bf', 'Optional')
     },
@@ -103,7 +103,7 @@ export function buildCapabilitySettingsSections(
       title: t('auto.hooks.useSettingsNavigationMetadata.58a868e8e4', 'Orchestration'),
       description: t(
         'auto.hooks.useSettingsNavigationMetadata.cd50cec5d7',
-        'Coordinate multiple coding agents through Orca.'
+        'Coordinate multiple coding agents through Pelago.'
       ),
       icon: Network,
       searchEntries: getOrchestrationPaneSearchEntries({
@@ -119,7 +119,7 @@ export function buildCapabilitySettingsSections(
             title: t('auto.hooks.useSettingsNavigationMetadata.linearTitle', 'Linear'),
             description: t(
               'auto.hooks.useSettingsNavigationMetadata.linearDescription',
-              'How Linear works in Orca, setup checklist, agent skill, and example prompts.'
+              'How Linear works in Pelago, setup checklist, agent skill, and example prompts.'
             ),
             icon: LinearIcon,
             searchEntries: getLinearAgentSkillPaneSearchEntries(),
@@ -166,10 +166,10 @@ export function buildSetupSettingsSections(
       ? [
           {
             id: 'orca-account',
-            title: t('auto.components.settings.orcaAccount.title', 'Orca Account'),
+            title: t('auto.components.settings.orcaAccount.title', 'Cloud Account'),
             description: t(
               'auto.components.settings.orcaAccount.description',
-              'Share work instantly and reach your desktop from Orca Mobile wherever you are.'
+              'Share work instantly and reach your desktop from Pelago Mobile wherever you are.'
             ),
             icon: CircleUserRound,
             searchEntries: getOrcaAccountSettingsSearchEntries(),
@@ -195,7 +195,7 @@ export function buildSetupSettingsSections(
             title: t('components.settings.workspaceCleanup.title', 'Workspace Cleanup'),
             description: t(
               'components.settings.workspaceCleanup.description',
-              "Remove workspaces you're done with. Before removing anything, Orca checks again for unsaved work."
+              "Remove workspaces you're done with. Before removing anything, Pelago checks again for unsaved work."
             ),
             icon: BrushCleaning,
             searchEntries: getWorkspaceCleanupSettingsSearchEntries(),

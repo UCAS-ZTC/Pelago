@@ -132,7 +132,7 @@ export function VoiceSpeechModelSection({
               <p className="text-xs leading-relaxed text-muted-foreground">
                 {t(
                   'pelago.voice.unbundledLocalDesc',
-                  'To keep Pelago lightweight, the local native transcription engine is not bundled by default. Cloud speech providers (OpenAI, Groq, Deepgram, ElevenLabs) work out of the box, or rebuild with PELAGO_BUNDLE_SPEECH=1.'
+                  'To keep Pelago lightweight, the local native transcription engine is not bundled by default. OpenAI and OpenAI-compatible transcription endpoints (such as Groq or self-hosted Whisper-compatible APIs) work out of the box, or rebuild with PELAGO_BUNDLE_SPEECH=1.'
                 )}
               </p>
             </div>

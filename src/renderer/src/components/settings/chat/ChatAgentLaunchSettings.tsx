@@ -1,4 +1,5 @@
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
+import { isExternalAgentVisibleInPelago } from '../../../../../shared/agent-launch/catalog/pelago-external-agent-policy'
 import type { TuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent'
 import { useEffect } from 'react'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../../shared/execution-host/execution-host'
@@ -43,7 +44,7 @@ export function ChatAgentLaunchSettings({
 }: {
   settings: GlobalSettings
   updateSettings: (updates: Partial<GlobalSettings>) => void | Promise<void>
-}): React.JSX.Element {
+}): React.JSX.Element | null {
   const t = useTranslate()
   const hostAgentsVersion = useHostStructuredAgentsVersion()
   useChatProgramFacts(WORKSPACE)
@@ -68,6 +69,9 @@ export function ChatAgentLaunchSettings({
   )
   const entry = getChatLaunchEntriesByKey(t).agents
   const rows = getAgentCatalog().flatMap((agent) => {
+    if (!isExternalAgentVisibleInPelago(agent.id, settings)) {
+      return []
+    }
     const opensAs = recomputeOn([hostAgentsVersion], () =>
       buildAgentOpensAs({
         agent: agent.id,
@@ -86,6 +90,9 @@ export function ChatAgentLaunchSettings({
       <ChatAgentRow key={agent.id} agent={agent.id} label={agent.label} opensAs={opensAs} />
     )
   })
+  if (rows.length === 0) {
+    return null
+  }
   return (
     <SettingsGroup title={entry.title} description={entry.description}>
       {/* Why: one row per agent; past five the card scrolls. */}

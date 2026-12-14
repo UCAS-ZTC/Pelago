@@ -119,6 +119,33 @@ describe('PelagoPipelineBlueprintImportDialog', () => {
     }
     const gateStep = root.steps.find((s) => s.kind === 'gate_step')
     expect(gateStep?.kind === 'gate_step' && gateStep.gate.kind).toBe('json_path')
+    if (gateStep?.kind === 'gate_step' && gateStep.gate.kind === 'json_path') {
+      expect(gateStep.gate.requiredKeys).toEqual(['prev.summary', 'prev.keyPoints'])
+    }
     expect(extractPipelineInputVariables(root).map((v) => v.key)).toEqual(['topic', 'context'])
+  })
+
+  it('wires extract-audit-alert with real post-approval upsert_card + notify_im sinks and risk-triage-branch with branch escalation', () => {
+    const auditBp = PELAGO_PIPELINE_BLUEPRINTS.find((item) => item.id === 'extract-audit-alert')
+    expect(auditBp).toBeDefined()
+    const auditRoot = auditBp!.buildRootNode({ analyst: 'bot_analyst' })
+    const publishStep = auditRoot.steps.find((s) => s.id === 'publish-audit-alert')
+    expect(publishStep?.kind).toBe('agent_step')
+    if (publishStep?.kind === 'agent_step') {
+      expect((publishStep.sinks ?? []).map((s) => s.kind)).toEqual(['upsert_card', 'notify_im'])
+    }
+
+    const triageBp = PELAGO_PIPELINE_BLUEPRINTS.find((item) => item.id === 'risk-triage-branch')
+    expect(triageBp).toBeDefined()
+    const triageRoot = triageBp!.buildRootNode({ analyst: 'bot_analyst', chief: 'bot_chief' })
+    const branch = triageRoot.steps.find((s) => s.kind === 'branch')
+    expect(branch?.kind).toBe('branch')
+    if (branch?.kind === 'branch') {
+      const escalate = branch.thenSteps[0]
+      expect(escalate?.kind).toBe('agent_step')
+      if (escalate?.kind === 'agent_step') {
+        expect((escalate.sinks ?? []).map((s) => s.kind)).toEqual(['upsert_card', 'notify_im'])
+      }
+    }
   })
 })

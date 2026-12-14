@@ -170,8 +170,8 @@ export function PelagoIdeAgentComposer({
         <textarea
           data-pelago-ide-agent-input=""
           aria-label={t(
-            'pelago.ide.agentComposerPlaceholder',
-            'Plan, Build, / for skills, or describe a code change…'
+            'pelago.ide.agentTurn1Placeholder',
+            'Plan, Build, or describe a code change…'
           )}
           rows={3}
           value={draft}
@@ -191,8 +191,8 @@ export function PelagoIdeAgentComposer({
             }
           }}
           placeholder={t(
-            'pelago.ide.agentComposerPlaceholder',
-            'Plan, Build, / for skills, or describe a code change…'
+            'pelago.ide.agentTurn1Placeholder',
+            'Plan, Build, or describe a code change…'
           )}
           className="w-full resize-none bg-transparent text-xs leading-relaxed text-foreground placeholder:text-muted-foreground focus:outline-none"
         />

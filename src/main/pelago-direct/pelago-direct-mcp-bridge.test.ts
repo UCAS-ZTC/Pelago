@@ -1,11 +1,12 @@
 // Unit & integration tests for Pelago Direct Host MCP bridge (schema, policy, revocation, abort, env sealing, end-to-end turn).
 import { mkdtempSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Server } from '@modelcontextprotocol/sdk/server/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js'
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { setAppEnvironment } from '../../shared/app-lifecycle/app-environment'
 import { MCP_SERVER_AGENTS } from '../../shared/mcp-servers/mcp-servers'
 import { mcpServerSettingsOf } from '../mcp-servers/mcp-host-list-launch'
 import type { ModelFabricStreamEvent } from '../model-fabric/model-fabric-stream-ir-types'
@@ -22,6 +23,28 @@ import { PelagoDirectPromptRegistry } from './pelago-direct-prompt-registry'
 import type { PelagoDirectEventSink } from './pelago-direct-stream-iteration'
 import { classifyDirectToolPolicy, toolsForDirectMode } from './pelago-direct-tool-policy'
 import { runPelagoDirectTurnLoop } from './pelago-direct-turn-loop'
+
+const envTempDirs: string[] = []
+
+beforeEach(() => {
+  const userData = mkdtempSync(join(tmpdir(), 'pelago-direct-mcp-env-'))
+  envTempDirs.push(userData)
+  setAppEnvironment({
+    getPath: (name) => (name === 'home' ? homedir() : name === 'temp' ? tmpdir() : userData),
+    getAppPath: () => process.cwd(),
+    getVersion: () => '0.0.0-test',
+    isPackaged: () => false,
+    onWillQuit: () => {},
+    exit: () => {},
+    getAppMetrics: () => []
+  })
+})
+
+afterEach(() => {
+  while (envTempDirs.length > 0) {
+    rmSync(envTempDirs.pop()!, { recursive: true, force: true })
+  }
+})
 
 async function createMockMcpPair() {
   const server = new Server({ name: 'mock-mcp', version: '1.0.0' }, { capabilities: { tools: {} } })

@@ -223,6 +223,42 @@ export function isStatusBarProviderAllowedByPelagoPolicy(
   return STATUS_BAR_PROVIDER_EXTERNAL_AGENTS[providerId].some((agent) => normalized.includes(agent))
 }
 
+export type ExternalAccountProviderSectionId =
+  | Exclude<ExternalUsageProviderId, 'minimax' | 'kimi' | 'muse'>
+  | 'opencode'
+  | 'devin'
+
+/** Single source of truth for whether an external CLI/IDE account section should render in Settings -> Accounts. */
+export function isAccountProviderAllowedByPelagoPolicy(
+  providerId: ExternalAccountProviderSectionId,
+  enabledExternalAgents?: readonly TuiAgent[] | null
+): boolean {
+  const normalized = normalizePelagoEnabledExternalAgents(enabledExternalAgents)
+  if (normalized.length === 0) {
+    return false
+  }
+  if (providerId === 'devin') {
+    return normalized.includes('devin')
+  }
+  const key: ExternalUsageProviderId = providerId === 'opencode' ? 'opencode-go' : providerId
+  return STATUS_BAR_PROVIDER_EXTERNAL_AGENTS[key].some((agent) => normalized.includes(agent))
+}
+
+export type ExternalStatsUsageTabId = 'claude' | 'codex' | 'opencode' | 'muse' | 'grok'
+
+/** Single source of truth for whether an external CLI usage transcript tab should render in Settings -> Stats. */
+export function isStatsUsageTabAllowedByPelagoPolicy(
+  tabId: ExternalStatsUsageTabId,
+  enabledExternalAgents?: readonly TuiAgent[] | null
+): boolean {
+  const normalized = normalizePelagoEnabledExternalAgents(enabledExternalAgents)
+  if (normalized.length === 0) {
+    return false
+  }
+  const key: ExternalUsageProviderId = tabId === 'opencode' ? 'opencode-go' : tabId
+  return STATUS_BAR_PROVIDER_EXTERNAL_AGENTS[key].some((agent) => normalized.includes(agent))
+}
+
 /**
  * Single source of truth for whether a bot harness agent is allowed under Pelago Plan A.
  * - Built-in `pelago-direct` is ALWAYS allowed.

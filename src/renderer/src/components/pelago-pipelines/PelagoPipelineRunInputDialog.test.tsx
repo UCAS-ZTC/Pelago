@@ -72,10 +72,14 @@ describe('PelagoPipelineRunInputDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: /^run$/i }))
 
     await waitFor(() => expect(onRun).toHaveBeenCalledTimes(1))
-    expect(onRun).toHaveBeenCalledWith(expect.objectContaining({ pipelineId: 'pipe_pdf_audit' }), {
-      topic: 'Q4 Report',
-      filePath: 'C:\\reports\\q4.pdf'
-    })
+    expect(onRun).toHaveBeenCalledWith(
+      expect.objectContaining({ pipelineId: 'pipe_pdf_audit' }),
+      {
+        topic: 'Q4 Report',
+        filePath: 'C:\\reports\\q4.pdf'
+      },
+      null
+    )
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 

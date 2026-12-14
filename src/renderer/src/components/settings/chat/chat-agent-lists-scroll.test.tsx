@@ -58,9 +58,12 @@ afterEach(() => {
   chatProviderState.agents = allCatalogAgents
 })
 
+const allExternalCatalogAgents = allCatalogAgents.filter((agent) => agent !== 'pelago-direct')
+
 const settings: GlobalSettings = {
   ...getDefaultSettings('/tmp/fixture-home'),
-  nativeChatPermissionMode: 'ask'
+  nativeChatPermissionMode: 'ask',
+  pelagoEnabledExternalAgents: allExternalCatalogAgents
 }
 
 // Settings rows can wrap other rows (a searchable setting is one); only leaf rows are list rows.
@@ -111,7 +114,7 @@ it('scrolls the default launch mode rows inside their card past five rows', () =
 })
 
 it('renders five or fewer default launch mode rows without a scroller', () => {
-  chatProviderState.agents = allCatalogAgents.slice(0, 5)
+  chatProviderState.agents = allExternalCatalogAgents.slice(0, 5)
   const { container } = render(
     <TooltipProvider>
       <ChatAgentLaunchSettings settings={settings} updateSettings={() => {}} />
@@ -119,4 +122,17 @@ it('renders five or fewer default launch mode rows without a scroller', () => {
   )
   expect(container.querySelector('[data-settings-scroll-rows]')).toBeNull()
   expect(leafRows(container)).toHaveLength(5)
+})
+
+it('hides external CLI launch mode rows when pelagoEnabledExternalAgents is empty under Plan A', () => {
+  const cleanPlanASettings: GlobalSettings = {
+    ...getDefaultSettings('/tmp/fixture-home'),
+    pelagoEnabledExternalAgents: []
+  }
+  const { container } = render(
+    <TooltipProvider>
+      <ChatAgentLaunchSettings settings={cleanPlanASettings} updateSettings={() => {}} />
+    </TooltipProvider>
+  )
+  expect(container.firstChild).toBeNull()
 })

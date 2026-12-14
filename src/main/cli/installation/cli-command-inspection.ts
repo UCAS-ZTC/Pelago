@@ -3,7 +3,11 @@ import { lstat, readFile, readlink } from 'node:fs/promises'
 import { basename, dirname, resolve } from 'node:path'
 import type { CliInstallMethod, CliInstallStatus } from '../../../shared/cli/cli-install-types'
 import { isAppImageExtractedLauncherPath } from '../appimage/appimage-extracted-root'
-import { DEV_COMMAND_NAME, DEV_LAUNCHER_DIR } from './cli-install-constants'
+import {
+  ALL_CLI_COMMAND_NAMES,
+  DEV_COMMAND_NAME,
+  DEV_LAUNCHER_DIR
+} from './cli-install-constants'
 import {
   buildWindowsForwarder,
   extractManagedUnixLauncherTarget
@@ -122,11 +126,16 @@ export class CliCommandInspection extends CliInstallLocation {
 
   protected isManagedSymlinkTarget(resolvedTarget: string, launcherPath: string): boolean {
     const expectedName = basename(launcherPath)
-    if (this.isPackaged && this.isSiblingDevLauncherTarget(resolvedTarget, expectedName)) {
+    const managedNames: readonly string[] =
+      this.platform === 'linux'
+        ? [expectedName]
+        : Array.from(new Set([expectedName, ...ALL_CLI_COMMAND_NAMES]))
+    if (this.isPackaged && this.isSiblingDevLauncherTarget(resolvedTarget, managedNames)) {
       return true
     }
 
-    if (basename(resolvedTarget) !== expectedName) {
+    const targetName = basename(resolvedTarget)
+    if (!managedNames.includes(targetName)) {
       return false
     }
 
@@ -136,7 +145,8 @@ export class CliCommandInspection extends CliInstallLocation {
     }
 
     if (this.platform === 'darwin') {
-      // Why: reclaim symlinks to an older Orca.app launcher, but never replace arbitrary user-owned symlinks.
+      // Why: reclaim symlinks to an older Pelago/Orca .app launcher (bin/orca or bin/pelago),
+      // while never replacing arbitrary user-owned symlinks outside a macOS app bundle.
       return /(?:^|[/\\])[^/\\]+\.app[/\\]Contents[/\\]Resources[/\\]bin[/\\][^/\\]+$/.test(
         resolvedTarget
       )
@@ -163,9 +173,9 @@ export class CliCommandInspection extends CliInstallLocation {
 
   protected isSiblingDevLauncherTarget(
     resolvedTarget: string,
-    packagedLauncherName: string
+    packagedLauncherNames: readonly string[]
   ): boolean {
-    if (![packagedLauncherName, DEV_COMMAND_NAME].includes(basename(resolvedTarget))) {
+    if (![...packagedLauncherNames, DEV_COMMAND_NAME].includes(basename(resolvedTarget))) {
       return false
     }
 

@@ -15,6 +15,7 @@ import {
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
+import { useSelectedPelagoHostId } from '@/components/ztc-dashboard/use-pelago-host-selection'
 import { useTranslate } from '@/i18n/use-translate'
 import { runWithFinally } from '@/lib/run-with-finally'
 import type { Bot } from '../../../../shared/bot-types'
@@ -34,6 +35,7 @@ import {
   entriesToDefaultState,
   validateDefaultStateEntries
 } from './PelagoPipelineDefaultStateEditor'
+import { PelagoPipelineWorkspaceSelect } from './PelagoPipelineRunInputDialog'
 import { PelagoPipelineStepEditor } from './PelagoPipelineStepEditor'
 import {
   createComposerTopLevelNode,
@@ -45,16 +47,31 @@ import {
   upsertPelagoPipeline,
   type PelagoPipelinesRpcTarget
 } from './pelago-pipelines-client'
+import {
+  resolvePipelineTargetHostId,
+  SHARED_EXPORTS_WORKTREE_VALUE,
+  usePelagoPipelineWorkspaceOptions
+} from './use-pelago-pipeline-actions'
+
+const TOP_LEVEL_NODE_BUTTONS: readonly {
+  kind: ComposerTopLevelNodeKind
+  icon: typeof Plus
+  labelKey: string
+  fallback: string
+}[] = [
+  { kind: 'agent_step', icon: Plus, labelKey: 'pelago.pipelines.addAgentStep', fallback: 'Agent Step' },
+  { kind: 'parallel', icon: GitFork, labelKey: 'pelago.pipelines.addParallel', fallback: 'Parallel Group' },
+  { kind: 'loop', icon: RefreshCw, labelKey: 'pelago.pipelines.addLoop', fallback: 'Maker-Checker Loop' },
+  { kind: 'gate_step', icon: ShieldCheck, labelKey: 'pelago.pipelines.addGate', fallback: '0-Token Gate' },
+  { kind: 'branch', icon: GitBranch, labelKey: 'pelago.pipelines.addBranchNode', fallback: 'Branch' },
+  { kind: 'subpipeline', icon: Layers, labelKey: 'pelago.pipelines.addSubpipeline', fallback: 'Subpipeline' },
+  { kind: 'remote_agent_step', icon: Globe, labelKey: 'pelago.pipelines.addRemoteStep', fallback: 'Remote A2A' }
+]
 
 function buildInitialRoot(editing: PelagoPipelineDefinition | null): PelagoPipelineSequenceNode {
-  if (editing) {
-    return structuredClone(editing.rootNode)
-  }
-  return {
-    id: 'root',
-    kind: 'sequence',
-    steps: [createDefaultAgentStep(1, '$chief')]
-  }
+  return editing
+    ? structuredClone(editing.rootNode)
+    : { id: 'root', kind: 'sequence', steps: [createDefaultAgentStep(1, '$chief')] }
 }
 
 export function PelagoPipelineComposerSheet({
@@ -78,9 +95,15 @@ export function PelagoPipelineComposerSheet({
   offline: boolean
   onClose: () => void
   onSaved: (pipelineId: string, runId?: string) => void
-  onRunPipeline?: (pipeline: PelagoPipelineDefinition) => void
+  onRunPipeline?: (pipeline: PelagoPipelineDefinition, worktreeId?: string | null) => void
 }): React.JSX.Element {
   const t = useTranslate()
+  const selectedHostId = useSelectedPelagoHostId()
+  const hostId = resolvePipelineTargetHostId(target, selectedHostId)
+  const { options: workspaceOptions, defaultWorktreeId } = usePelagoPipelineWorkspaceOptions(hostId)
+  const [runWorktreeId, setRunWorktreeId] = useState<string>(
+    () => defaultWorktreeId ?? SHARED_EXPORTS_WORKTREE_VALUE
+  )
   const [name, setName] = useState(() => editing?.name ?? '')
   const [description, setDescription] = useState(() => editing?.description ?? '')
   const [maxTotalCostUsd, setMaxTotalCostUsd] = useState(() =>
@@ -168,7 +191,9 @@ export function PelagoPipelineComposerSheet({
       toast.error(astError)
       return
     }
-    let nextSchedule: PelagoPipelineSchedule | null = editing?.schedule ?? null
+    let nextSchedule: PelagoPipelineSchedule | null = editing?.schedule
+      ? { ...editing.schedule, enabled: false }
+      : null
     if (scheduleEnabled) {
       const cronTrim = scheduleCron.trim()
       const tzTrim = scheduleTimezone.trim() || undefined
@@ -177,23 +202,15 @@ export function PelagoPipelineComposerSheet({
         toast.error(cronCheck.error)
         return
       }
-      const {
-        timezone: _prevTz,
-        catchUpWindowMinutes: _prevCatchUp,
-        ...preservedSchedule
-      } = editing?.schedule ?? {}
+      const { timezone: _tz, catchUpWindowMinutes: _cu, ...preserved } = editing?.schedule ?? {}
       nextSchedule = {
-        ...preservedSchedule,
+        ...preserved,
         enabled: true,
         cron: cronTrim,
         ...(tzTrim ? { timezone: tzTrim } : {}),
         ...(scheduleCatchUpMinutes > 0 ? { catchUpWindowMinutes: scheduleCatchUpMinutes } : {}),
         skipIfRunning: editing?.schedule?.skipIfRunning ?? true
       }
-    } else if (editing?.schedule) {
-      nextSchedule = { ...editing.schedule, enabled: false }
-    } else {
-      nextSchedule = null
     }
     setSaving(true)
     await runWithFinally(
@@ -227,6 +244,8 @@ export function PelagoPipelineComposerSheet({
           const pid = res.pipeline?.pipelineId ?? editing?.pipelineId ?? ''
           if (runAfterSave && pid) {
             const savedPipeline = res.pipeline
+            const chosenWorktreeId =
+              runWorktreeId === SHARED_EXPORTS_WORKTREE_VALUE ? null : runWorktreeId
             if (
               savedPipeline &&
               onRunPipeline &&
@@ -236,19 +255,18 @@ export function PelagoPipelineComposerSheet({
               toast.success(t('pelago.pipelines.saved', 'Pipeline saved.'))
               onSaved(pid)
               onClose()
-              onRunPipeline(savedPipeline)
+              onRunPipeline(savedPipeline, chosenWorktreeId)
               return
             }
             try {
-              const started = await startPelagoPipelineRun({ pipelineId: pid, input: {} }, target)
+              const started = await startPelagoPipelineRun(
+                { pipelineId: pid, input: {}, ...(chosenWorktreeId ? { worktreeId: chosenWorktreeId } : {}) },
+                target
+              )
               toast.success(t('pelago.pipelines.savedAndStarted', 'Pipeline saved and started.'))
               onSaved(pid, started.run.runId)
             } catch (runErr) {
-              toast.error(
-                runErr instanceof Error
-                  ? runErr.message
-                  : t('pelago.pipelines.runFailed', 'Failed to start run.')
-              )
+              toast.error(runErr instanceof Error ? runErr.message : t('pelago.pipelines.runFailed', 'Failed to start run.'))
               onSaved(pid)
             }
           } else {
@@ -348,58 +366,41 @@ export function PelagoPipelineComposerSheet({
 
           {/* Add Step Quick Bar */}
           <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-dashed border-border p-2.5">
-            <Button size="xs" variant="outline" onClick={() => addTopLevelNode('agent_step')}>
-              <Plus className="size-3" aria-hidden />
-              {t('pelago.pipelines.addAgentStep', 'Agent Step')}
-            </Button>
-            <Button size="xs" variant="outline" onClick={() => addTopLevelNode('parallel')}>
-              <GitFork className="size-3" aria-hidden />
-              {t('pelago.pipelines.addParallel', 'Parallel Group')}
-            </Button>
-            <Button size="xs" variant="outline" onClick={() => addTopLevelNode('loop')}>
-              <RefreshCw className="size-3" aria-hidden />
-              {t('pelago.pipelines.addLoop', 'Maker-Checker Loop')}
-            </Button>
-            <Button size="xs" variant="outline" onClick={() => addTopLevelNode('gate_step')}>
-              <ShieldCheck className="size-3" aria-hidden />
-              {t('pelago.pipelines.addGate', '0-Token Gate')}
-            </Button>
-            <Button size="xs" variant="outline" onClick={() => addTopLevelNode('branch')}>
-              <GitBranch className="size-3" aria-hidden />
-              {t('pelago.pipelines.addBranchNode', 'Branch')}
-            </Button>
-            <Button size="xs" variant="outline" onClick={() => addTopLevelNode('subpipeline')}>
-              <Layers className="size-3" aria-hidden />
-              {t('pelago.pipelines.addSubpipeline', 'Subpipeline')}
-            </Button>
-            <Button
-              size="xs"
-              variant="outline"
-              onClick={() => addTopLevelNode('remote_agent_step')}
-            >
-              <Globe className="size-3" aria-hidden />
-              {t('pelago.pipelines.addRemoteStep', 'Remote A2A')}
-            </Button>
+            {TOP_LEVEL_NODE_BUTTONS.map(({ kind, icon: Icon, labelKey, fallback }) => (
+              <Button key={kind} size="xs" variant="outline" onClick={() => addTopLevelNode(kind)}>
+                <Icon className="size-3" aria-hidden />
+                {t(labelKey, fallback)}
+              </Button>
+            ))}
           </div>
         </div>
 
-        <div className="flex shrink-0 items-center justify-end gap-2 border-t border-border px-4 py-3">
-          <Button variant="ghost" size="sm" onClick={onClose}>
-            {t('pelago.common.cancel', 'Cancel')}
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={saving || offline}
-            onClick={() => void handleSave(false)}
-          >
-            <Save className="size-3.5" aria-hidden />
-            {t('pelago.pipelines.savePipeline', 'Save')}
-          </Button>
-          <Button size="sm" disabled={saving || offline} onClick={() => void handleSave(true)}>
-            <Play className="size-3.5" aria-hidden />
-            {t('pelago.pipelines.saveAndRun', 'Save & Run')}
-          </Button>
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-border px-4 py-3">
+          <div className="min-w-0 flex-1 sm:max-w-60">
+            <PelagoPipelineWorkspaceSelect
+              value={runWorktreeId}
+              options={workspaceOptions}
+              onChange={setRunWorktreeId}
+            />
+          </div>
+          <div className="flex items-center gap-2">
+            <Button variant="ghost" size="sm" onClick={onClose}>
+              {t('pelago.common.cancel', 'Cancel')}
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={saving || offline}
+              onClick={() => void handleSave(false)}
+            >
+              <Save className="size-3.5" aria-hidden />
+              {t('pelago.pipelines.savePipeline', 'Save')}
+            </Button>
+            <Button size="sm" disabled={saving || offline} onClick={() => void handleSave(true)}>
+              <Play className="size-3.5" aria-hidden />
+              {t('pelago.pipelines.saveAndRun', 'Save & Run')}
+            </Button>
+          </div>
         </div>
       </SheetContent>
     </Sheet>

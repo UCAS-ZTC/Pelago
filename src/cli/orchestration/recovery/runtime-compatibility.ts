@@ -43,18 +43,18 @@ export function isDevCliInvocation(): boolean {
 }
 
 // Linux desktop installs the app CLI as `orca-ide` (GNOME's screen reader owns `orca`), while
-// Orca terminals advertise their shim via ORCA_CLI_COMMAND, dev launchers are `orca-dev`, and
-// SSH/headless Node CLIs stay `orca`.
+// Pelago terminals advertise their shim via ORCA_CLI_COMMAND, dev launchers are `orca-dev`, and
+// standalone invocations default to `pelago`.
 export function resolveInvokedCliCommand(): string {
-  if (process.platform !== 'linux') {
-    return 'orca'
-  }
   const configured = process.env.ORCA_CLI_COMMAND?.trim()
   if (configured) {
-    return basename(configured)
+    return basename(configured).replace(/\.(?:exe|cmd)$/i, '')
   }
-  if (isDevCliInvocation()) {
-    return 'orca-dev'
+  if (process.platform === 'linux') {
+    if (isDevCliInvocation()) {
+      return 'orca-dev'
+    }
+    return process.env.ELECTRON_RUN_AS_NODE === '1' ? 'orca-ide' : 'pelago'
   }
-  return process.env.ELECTRON_RUN_AS_NODE === '1' ? 'orca-ide' : 'orca'
+  return 'pelago'
 }

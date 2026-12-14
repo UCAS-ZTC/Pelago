@@ -1,4 +1,5 @@
 import { toast } from 'sonner'
+import { normalizePelagoEnabledExternalAgents } from '../../../../../shared/agent-launch/catalog/pelago-external-agent-policy'
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
 import type { SourceControlAiSettingsPatch } from '../../../../../shared/source-control/ai/settings/source-control-ai-settings-types'
 import { resolveSourceControlAiForOperation } from '../../../../../shared/source-control/ai/source-control-ai-operation-resolution'
@@ -118,7 +119,11 @@ export function ChatNamingSetting({
         <span ref={clearDirtyOnUnmount} />
       </SearchableSetting>
       {/* Manual names need it too; a chosen naming agent names Antigravity chats instead. */}
-      {!recipe?.agentId && !recipe?.agentArgs?.trim() ? (
+      {normalizePelagoEnabledExternalAgents(settings.pelagoEnabledExternalAgents).includes(
+        'antigravity'
+      ) &&
+      !recipe?.agentId &&
+      !recipe?.agentArgs?.trim() ? (
         <SettingsSwitchRow
           label={t('settings.chat.names.antigravity', 'Generate chat titles with Antigravity')}
           description={antigravityNamingCopy(t, settings.antigravityChatAuth?.method)}

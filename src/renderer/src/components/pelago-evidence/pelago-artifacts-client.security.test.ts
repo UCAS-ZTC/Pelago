@@ -58,4 +58,38 @@ describe('openEvidenceSourceInEditor [L-2] a2a_remote OS openPath guard', () => 
     expect(opened).toBe(true)
     expect(openPath).toHaveBeenCalledWith('/Users/demo/report.pdf', 'local')
   })
+
+  it('[Sec M-4] blocks executable and script extensions from OS shell.openPath fallback even for local artifacts', () => {
+    const openPath = vi.fn(async () => ({ ok: true }))
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: minimal preload shell stub for security test.
+    window.api = {
+      ...window.api,
+      shell: { openPath }
+    } as unknown as typeof window.api
+
+    for (const dangerousPath of [
+      'C:\\temp\\run.exe',
+      'C:\\temp\\script.cmd',
+      'C:\\temp\\run.bat',
+      'C:\\temp\\exploit.ps1',
+      'C:\\temp\\shortcut.lnk',
+      'C:\\temp\\macro.vbs',
+      '/tmp/no-extension'
+    ]) {
+      const opened = openEvidenceSourceInEditor({
+        source: {
+          sourceId: 'src-danger',
+          kind: 'file',
+          label: dangerousPath,
+          absolutePath: dangerousPath,
+          contentSha256: 'bad',
+          charLength: 10
+        },
+        span: null,
+        producerKind: 'bot_cli'
+      })
+      expect(opened).toBe(false)
+    }
+    expect(openPath).not.toHaveBeenCalled()
+  })
 })

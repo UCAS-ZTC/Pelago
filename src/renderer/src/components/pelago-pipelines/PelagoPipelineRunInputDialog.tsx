@@ -13,6 +13,13 @@ import {
   DialogTitle
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue
+} from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import { useTranslate } from '@/i18n/use-translate'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
@@ -21,6 +28,48 @@ import {
   buildPipelineRunInputRecord,
   extractPipelineInputVariables
 } from '../../../../shared/ztc-bots/pelago-pipeline-input-vars'
+import {
+  SHARED_EXPORTS_WORKTREE_VALUE,
+  usePelagoPipelineWorkspaceOptions,
+  type PelagoPipelineWorkspaceOption
+} from './use-pelago-pipeline-actions'
+
+export function PelagoPipelineWorkspaceSelect({
+  value,
+  options,
+  onChange
+}: {
+  value: string
+  options: readonly PelagoPipelineWorkspaceOption[]
+  onChange: (next: string) => void
+}): React.JSX.Element {
+  const t = useTranslate()
+  return (
+    <Select value={value} onValueChange={onChange}>
+      <SelectTrigger
+        size="sm"
+        density="compact"
+        className="w-full"
+        aria-label={t('pelago.pipelines.runWorkspaceLabel', 'Target Workspace (optional)')}
+      >
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value={SHARED_EXPORTS_WORKTREE_VALUE}>
+          {t(
+            'pelago.pipelines.runWorkspaceSharedExports',
+            'Shared exports folder (_shared/exports/)'
+          )}
+        </SelectItem>
+        {options.map((opt) => (
+          <SelectItem key={opt.id} value={opt.id}>
+            {opt.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  )
+}
 
 function getLocalFilePathBridge(): ((file: File) => string) | null {
   const api = (window as unknown as { api?: { fs?: { getPathForFile?: (file: File) => string } } })
@@ -43,6 +92,7 @@ function resolveLocalPickedPath(file: File): string {
 export function PelagoPipelineRunInputDialog({
   pipeline,
   hostId,
+  initialWorktreeId,
   offline,
   busy,
   onClose,
@@ -50,14 +100,26 @@ export function PelagoPipelineRunInputDialog({
 }: {
   pipeline: PelagoPipelineDefinition | null
   hostId: ExecutionHostId
+  initialWorktreeId?: string | null
   offline: boolean
   busy: boolean
   onClose: () => void
-  onRun: (pipeline: PelagoPipelineDefinition, input: Record<string, unknown>) => Promise<boolean>
+  onRun: (
+    pipeline: PelagoPipelineDefinition,
+    input: Record<string, unknown>,
+    worktreeId?: string | null
+  ) => Promise<boolean>
 }): React.JSX.Element {
   const t = useTranslate()
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const activeFileKeyRef = useRef<string | null>(null)
+  const { options: workspaceOptions, defaultWorktreeId } = usePelagoPipelineWorkspaceOptions(hostId)
+  const [selectedWorktreeId, setSelectedWorktreeId] = useState<string>(() => {
+    if (initialWorktreeId !== undefined) {
+      return initialWorktreeId ?? SHARED_EXPORTS_WORKTREE_VALUE
+    }
+    return defaultWorktreeId ?? SHARED_EXPORTS_WORKTREE_VALUE
+  })
   const vars = pipeline
     ? extractPipelineInputVariables(pipeline.rootNode, pipeline.defaultState)
     : []
@@ -93,7 +155,9 @@ export function PelagoPipelineRunInputDialog({
       return
     }
     const input = buildPipelineRunInputRecord(vars, drafts, pipeline.defaultState)
-    const ok = await onRun(pipeline, input)
+    const worktreeId =
+      selectedWorktreeId === SHARED_EXPORTS_WORKTREE_VALUE ? null : selectedWorktreeId
+    const ok = await onRun(pipeline, input, worktreeId)
     if (ok) {
       onClose()
     }
@@ -128,6 +192,22 @@ export function PelagoPipelineRunInputDialog({
 
         {pipeline ? (
           <div className="scrollbar-sleek flex max-h-96 flex-col gap-3 overflow-y-auto py-1">
+            <div className="flex flex-col gap-1">
+              <span className="text-2xs font-medium text-foreground">
+                {t('pelago.pipelines.runWorkspaceLabel', 'Target Workspace (optional)')}
+              </span>
+              <PelagoPipelineWorkspaceSelect
+                value={selectedWorktreeId}
+                options={workspaceOptions}
+                onChange={setSelectedWorktreeId}
+              />
+              <p className="text-3xs text-muted-foreground">
+                {t(
+                  'pelago.pipelines.runWorkspaceHint',
+                  'Used by write_file sinks and shell gates. Leave on Shared exports folder to write under _shared/exports/.'
+                )}
+              </p>
+            </div>
             {vars.map((spec) => {
               const value = drafts[spec.key] ?? spec.defaultValue
               return (

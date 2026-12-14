@@ -32,6 +32,7 @@ import {
 } from './pelago-direct-prompt-registry'
 import type { PelagoDirectEventSink, PendingDirectToolCall } from './pelago-direct-stream-iteration'
 import type { PelagoDirectMcpToolMeta } from './pelago-direct-mcp-schema'
+import type { DirectReadSandboxOptions } from './pelago-direct-path-sandbox'
 import {
   isPelagoDirectToolName,
   type PelagoDirectInteractionMode,
@@ -40,7 +41,7 @@ import {
 import { classifyDirectToolPolicy } from './pelago-direct-tool-policy'
 import { executeDirectSandboxedTool } from './pelago-direct-tool-runner'
 
-export type DirectToolDispatchContext = {
+export type DirectToolDispatchContext = DirectReadSandboxOptions & {
   sessionId: string
   agent: BotAgent
   botId?: string
@@ -135,6 +136,7 @@ export async function dispatchDirectToolCall(
     rawOutput?: string,
     endedAs?: AgentJournalToolCallItem['endedAs']
   ): void => {
+    const output = rawOutput !== undefined ? buildDirectJournalPayload(rawOutput, ctx.secrets) : undefined
     ctx.sink.appendItem(
       toolIdentity,
       {
@@ -144,9 +146,7 @@ export async function dispatchDirectToolCall(
         input: safeInput,
         state,
         ...(endedAs ? { endedAs } : {}),
-        ...(rawOutput !== undefined
-          ? { output: buildDirectJournalPayload(rawOutput, ctx.secrets) }
-          : {})
+        ...(output ? { output } : {})
       },
       { turnScope: ctx.turnScope }
     )

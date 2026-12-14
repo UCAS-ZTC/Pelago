@@ -1,15 +1,16 @@
-import { Suspense } from 'react'
-import { ArrowLeft, ArrowRight, MessageSquare, ShieldCheck, Smartphone, Wifi } from 'lucide-react'
+import { Suspense, useEffect, useState } from 'react'
+import { ArrowRight, KeyRound, MessageSquare, Radio, ShieldCheck, Smartphone, Wifi } from 'lucide-react'
 import { lazyWithRetry as lazy } from '@/app-shell/startup/lazy-with-retry'
+import { fetchImBridgeSnapshot } from '@/components/pelago-im-bridge/pelago-im-bridge-client'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { usePelagoTopBarMounted } from '@/pelago-shell/pelago-topbar-context'
 import { useAppStore } from '@/store/index'
+import type { ImBridgeSnapshot } from '../../../../shared/im-bridge/im-bridge-schemas'
 import type { PairingNetworkInterface } from '../../../../shared/remote-runtime/pairing/pairing-address-auto-selection'
 import { HeroFlow, type Platform, type StepIndex } from './MobileHero'
 import { HeroIntro } from './MobileHeroIntro'
 import { HeroPaired } from './MobileHeroPairedDevices'
-import { MobileHeroPairingStep } from './MobileHeroPairingStep'
 import { PelagoMobileImBridgeAside, StandaloneMobileIntro } from './PelagoMobileStandaloneCard'
 import type { PairedMobileDevice } from './paired-mobile-devices'
 import { getInstallCopy } from './mobile-platform-copy'
@@ -116,8 +117,30 @@ export function MobilePageContent({
   const t = useTranslate()
   const topBarMounted = usePelagoTopBarMounted()
   const cloudCompatEnabled = useAppStore((s) => s.settings?.pelagoCloudCompatEnabled === true)
+  const [imSnapshot, setImSnapshot] = useState<ImBridgeSnapshot | null>(null)
+  useEffect(() => {
+    if (cloudCompatEnabled) {
+      return
+    }
+    let canceled = false
+    void fetchImBridgeSnapshot()
+      .then((snapshot) => {
+        if (!canceled) {
+          setImSnapshot(snapshot)
+        }
+      })
+      .catch(() => {})
+    return () => {
+      canceled = true
+    }
+  }, [cloudCompatEnabled])
   const openImChannels = (): void => {
     useAppStore.getState().openZtcDashboardPage('integrations', { integrationsTab: 'im-bridge' })
+  }
+  const openAdvancedSettings = (): void => {
+    const store = useAppStore.getState()
+    store.openSettingsTarget({ pane: 'advanced', repoId: null })
+    store.openSettingsPage()
   }
   return (
     <div className="mobile-page-root scrollbar-sleek">
@@ -131,85 +154,58 @@ export function MobilePageContent({
           data-pelago-mobile-status-strip=""
           aria-label={t('pelago.mobile.statusStripAria', 'Mobile connection overview')}
         >
-          <li data-pelago-mobile-status-chip="">
-            <ShieldCheck className="size-3.5 shrink-0" aria-hidden="true" />
-            {t('pelago.mobile.badgeE2ee', 'End-to-end encrypted (E2EE v2)')}
-          </li>
-          <li data-pelago-mobile-status-chip="">
-            <Wifi className="size-3.5 shrink-0" aria-hidden="true" />
-            {t('pelago.mobile.badgeDirect', 'Account-free LAN / Tailscale direct')}
-          </li>
-          <li data-pelago-mobile-status-chip="">
-            <Smartphone className="size-3.5 shrink-0" aria-hidden="true" />
-            {devices.length > 0
-              ? t('pelago.mobile.badgePairedCount', '{{count}} paired', { count: devices.length })
-              : t('pelago.mobile.badgeImReady', 'LAN QR & Feishu / Telegram IM Bridge')}
-          </li>
+          {cloudCompatEnabled ? (
+            <>
+              <li data-pelago-mobile-status-chip="">
+                <ShieldCheck className="size-3.5 shrink-0" aria-hidden="true" />
+                {t('pelago.mobile.badgeE2ee', 'End-to-end encrypted (E2EE v2)')}
+              </li>
+              <li data-pelago-mobile-status-chip="">
+                <Wifi className="size-3.5 shrink-0" aria-hidden="true" />
+                {t('pelago.mobile.badgeDirect', 'Account-free LAN / Tailscale direct')}
+              </li>
+              <li data-pelago-mobile-status-chip="">
+                <Smartphone className="size-3.5 shrink-0" aria-hidden="true" />
+                {devices.length > 0
+                  ? t('pelago.mobile.badgePairedCount', '{{count}} paired', {
+                      count: devices.length
+                    })
+                  : t('pelago.mobile.badgeImReady', 'LAN QR & Feishu / Telegram IM Bridge')}
+              </li>
+            </>
+          ) : (
+            <>
+              <li data-pelago-mobile-status-chip="">
+                <Radio className="size-3.5 shrink-0" aria-hidden="true" />
+                {t('pelago.mobile.badgeZeroPublicIp', 'Zero public IP · Outbound long connection')}
+              </li>
+              <li data-pelago-mobile-status-chip="">
+                <KeyRound className="size-3.5 shrink-0" aria-hidden="true" />
+                {t('pelago.mobile.badgeLocalAllowlist', 'Local 6-digit pairing & chat allowlist')}
+              </li>
+              <li data-pelago-mobile-status-chip="">
+                <MessageSquare className="size-3.5 shrink-0" aria-hidden="true" />
+                {t('pelago.mobile.chipImBridge', 'Feishu / Telegram IM Bridge')}
+              </li>
+            </>
+          )}
         </ul>
       ) : null}
       <section className="mp-hero">
         <div className="mp-hero-copy">
-          {stage === null ? null : stage === 'paired' ? (
+          {!cloudCompatEnabled ? (
+            <StandaloneMobileIntro
+              onOpenImChannels={openImChannels}
+              onOpenAdvancedSettings={openAdvancedSettings}
+              imSnapshot={imSnapshot}
+            />
+          ) : stage === null ? null : stage === 'paired' ? (
             <HeroPaired
               devices={devices}
               onPairAnother={pairAnotherDevice}
               onRevoke={(id) => revokeDevice(id)}
               revokingDeviceIds={revokingDeviceIds}
             />
-          ) : !cloudCompatEnabled ? (
-            stage === 'intro' || stepIdx === 0 ? (
-              <StandaloneMobileIntro
-                onOpenImChannels={openImChannels}
-                onPairLanDevice={pairAnotherDevice}
-              />
-            ) : (
-              <div className="mp-flow-card" data-pelago-standalone-lan-pairing="">
-                <MobileHeroPairingStep
-                  pairQrDataUrl={pairQrDataUrl}
-                  pairQrSize={pairQrSize}
-                  pairingUrl={pairingUrl}
-                  pairingQrError={pairingQrError}
-                  relayMintFailure={relayMintFailure}
-                  onUseLan={onUseLan}
-                  onRetryRelay={onRetryRelay}
-                  onCopyRelayDiagnostics={onCopyRelayDiagnostics}
-                  pairLoading={pairLoading}
-                  connectionMode={connectionMode}
-                  onConnectionModeChange={handleConnectionModeChange}
-                  onRegeneratePairing={() => generatePairing(true)}
-                  canGeneratePairing={canGeneratePairing}
-                  onCopyPairingCode={copyPairingCode}
-                  networkInterfaces={networkInterfaces}
-                  customAddresses={customAddresses}
-                  selectedAddress={selectedAddress}
-                  selectedAddressIsCustom={selectedAddressIsCustom}
-                  onSelectedAddressChange={handleAddressChange}
-                  onCustomAddressSelect={onCustomAddressSelect}
-                  onCustomAddressRemove={onCustomAddressRemove}
-                  beforeCustomAddressChange={beforeCustomAddressChange}
-                  onRefreshNetworkInterfaces={loadNetworkInterfaces}
-                  refreshingNetworkInterfaces={refreshingNetworkInterfaces}
-                />
-                <div className="mp-flow-actions">
-                  <button type="button" className="mp-flow-back" onClick={handleBack}>
-                    <ArrowLeft className="size-3" />
-                    {t('auto.components.mobile.MobileHero.b622eba64d', 'Back')}
-                  </button>
-                  {devices.length > 0 ? (
-                    <button
-                      type="button"
-                      className="mp-primary-action mp-flow-primary-action"
-                      onClick={() => showPairedDevices(devices.length)}
-                    >
-                      {t('auto.components.mobile.MobileHero.3f90dbd274', 'Done')}
-                      <ArrowRight className="size-3.5" />
-                    </button>
-                  ) : (
-                    <span />
-                  )}
-                </div>
-              </div>
-            )
           ) : stage === 'intro' ? (
             <HeroIntro onStart={enterFlow} />
           ) : (

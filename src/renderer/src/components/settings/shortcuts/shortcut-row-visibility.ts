@@ -16,6 +16,7 @@ import {
   type ShortcutRowsByGroup
 } from './ShortcutFilterRail'
 import type { Translate } from '../../../i18n/use-translate'
+import { useAppStore } from '../../../store/index'
 
 export function buildShortcutRowVisibility(
   options: {
@@ -27,6 +28,7 @@ export function buildShortcutRowVisibility(
     managedBrowserCreationEnabled: boolean
     mobileEmulatorCreationEnabled: boolean
     agentDashboardEnabled: boolean
+    cloudCompatEnabled?: boolean
     settingsSearchQuery: string
     shortcutQuery: string
     shortcutFilter: ShortcutFilter
@@ -38,6 +40,8 @@ export function buildShortcutRowVisibility(
   visibleShortcutCount: number
   visibleShortcutGroups: ShortcutRowsByGroup[]
 } {
+  const cloudCompatEnabled =
+    options.cloudCompatEnabled ?? useAppStore.getState().settings?.pelagoCloudCompatEnabled === true
   const shortcutGroups = options.groups.map((group) => ({
     title: group.title,
     rows: group.items
@@ -46,6 +50,7 @@ export function buildShortcutRowVisibility(
           (options.managedBrowserCreationEnabled ||
             (item.id !== 'tab.newBrowser' && item.id !== 'tab.newBrowserSplitRight')) &&
           (options.mobileEmulatorCreationEnabled || item.id !== 'tab.newSimulator') &&
+          (cloudCompatEnabled || item.id !== 'view.plugins') &&
           // Binding an experimental action while disabled would silently do nothing; a saved
           // chord still reserves its keys, so keep that row to let the user clear it.
           (options.agentDashboardEnabled ||

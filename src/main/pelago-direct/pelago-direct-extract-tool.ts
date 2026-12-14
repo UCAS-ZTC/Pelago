@@ -175,7 +175,9 @@ export async function execDirectExtractGrounded(
   let pageLineRanges: Awaited<ReturnType<typeof readGroundedDocumentFile>>['pageLineRanges']
 
   if (rawFilePath) {
-    const resolved = await resolveSandboxedReadPath(ctx.launchDirectory, rawFilePath)
+    const resolved = await resolveSandboxedReadPath(ctx.launchDirectory, rawFilePath, {
+      readonlyAllowedFiles: ctx.readonlyAllowedFiles
+    })
     const parsedDoc = await readGroundedDocumentFile(
       resolved.targetPath,
       resolved.displayPath,

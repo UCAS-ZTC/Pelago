@@ -18,7 +18,6 @@ import { withUiConnectTimeout } from '@/ssh/ssh-connect-ui-timeout'
 import { isSshConnectInFlight, trackSshConnect } from '@/ssh/ssh-connect-in-flight'
 import { translate } from '@/i18n/i18n'
 import { useTranslate } from '@/i18n/use-translate'
-import { filterVisiblePelagoAgents } from '../../../../../shared/agent-launch/catalog/pelago-external-agent-policy'
 import { DEFAULT_DISABLED_TUI_AGENTS } from '../../../../../shared/agent-launch/catalog/tui-agent-selection'
 import type { RuntimeStatus } from '../../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
 import type { AddRepoDialogEntryRequest } from '@/components/sidebar/project-admission/dialog/add-repo-dialog-types'
@@ -38,6 +37,11 @@ import type { NeedsSetupProjectHostOption } from '../../../lib/workspace/creatio
 import { getSshStatusLabel } from './new-workspace-composer-ssh-status'
 import { useNewWorkspaceComposerFileDrop } from './use-new-workspace-composer-file-drop'
 import { useComposerFileDragOver } from './use-composer-file-drag-over'
+import {
+  filterWorkspaceAgentSurfaceRowsForPelagoDirect,
+  filterWorkspaceQuickAgentsForTarget,
+  isPelagoDirectSupportedForWorkspaceTarget
+} from './new-workspace-pelago-direct-eligibility'
 import { buildDefaultAgentSettingsUpdate } from '../../../../../shared/agent-launch/choices/default-agent-settings'
 
 const EMPTY_EXTERNAL_AGENTS: readonly TuiAgent[] = []
@@ -102,6 +106,9 @@ export default function NewWorkspaceComposerCard(
   const rawPelagoEnabledExternalAgents = useAppStore(
     (state) => state.settings?.pelagoEnabledExternalAgents
   )
+  const localWindowsRuntimeDefault = useAppStore(
+    (state) => state.settings?.localWindowsRuntimeDefault
+  )
   const pelagoEnabledExternalAgents = rawPelagoEnabledExternalAgents ?? EMPTY_EXTERNAL_AGENTS
   const updateSettings = useAppStore((state) => state.updateSettings)
   const projects = useAppStore((state) => state.projects)
@@ -163,21 +170,27 @@ export default function NewWorkspaceComposerCard(
       : t('auto.components.NewWorkspaceComposerCard.reconnect', 'Reconnect')
   const showSetupAgentStartupPolicy =
     setupControlsEnabled && setupConfig !== null && setupConfig.kind !== 'default-tabs'
-  const agentCatalog = getAgentCatalog()
-  const enabledAgentIds = new Set(
-    filterVisiblePelagoAgents(
-      agentCatalog.map((candidate) => candidate.id),
-      { disabledTuiAgents, pelagoEnabledExternalAgents }
-    )
-  )
-  const visibleQuickAgents = agentCatalog.filter((agent) => {
-    return (
-      enabledAgentIds.has(agent.id) &&
-      (agent.id === 'pelago-direct' ||
-        props.detectedAgentIds === null ||
-        props.detectedAgentIds.has(agent.id))
-    )
+  const allowPelagoDirect = isPelagoDirectSupportedForWorkspaceTarget({
+    selectedHostSetup: projectHostSetupOptions.find((o) => o.id === props.selectedProjectHostSetupId),
+    selectedRepoExecutionHostId,
+    selectedRepo,
+    selectedRepoPath: props.selectedRepoPath,
+    selectedRepoConnectionId: props.selectedRepoConnectionId,
+    selectedEphemeralVmRecipeId: props.selectedEphemeralVmRecipeId,
+    selectedProject: projects.find((p) => p.id === (selectedProjectId ?? selectedRepoProjectId)),
+    localWindowsRuntimeDefault
   })
+  const visibleQuickAgents = filterWorkspaceQuickAgentsForTarget({
+    agentCatalog: getAgentCatalog(),
+    disabledTuiAgents,
+    pelagoEnabledExternalAgents,
+    detectedAgentIds: props.detectedAgentIds,
+    allowPelagoDirect
+  })
+  const filteredAgentSurfaceRows = filterWorkspaceAgentSurfaceRowsForPelagoDirect(
+    props.agentSurfaceRows,
+    allowPelagoDirect
+  )
 
   const cancelNameInputFocusFrame = React.useCallback((): void => {
     if (nameInputFocusFrameRef.current !== null) {
@@ -348,6 +361,7 @@ export default function NewWorkspaceComposerCard(
         <NewWorkspaceComposerNameSection {...props} onNamePlainEnter={handleNamePlainEnter} />
         <NewWorkspaceComposerAgentSection
           {...props}
+          agentSurfaceRows={filteredAgentSurfaceRows}
           createDisabled={props.createDisabled || sparseEditing}
           advancedLocked={sparseEditing}
           visibleQuickAgents={visibleQuickAgents}

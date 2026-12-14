@@ -1,5 +1,5 @@
 // Conditional host and single-source visibility hook for Pelago's configurable bottom Model Quota bar.
-import { Suspense } from 'react'
+import { Suspense, useEffect, useRef } from 'react'
 import {
   usePelagoExperienceMode,
   usePelagoWorkspaceTier
@@ -9,7 +9,11 @@ import { useActiveTeamChatHostId } from '@/components/pelago-org/PelagoTeamChatS
 import { useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store/index'
 import { usePelagoStatusBarStyle } from './pelago-atelier-preferences'
-import { shouldRenderPelagoStatusBar, usePelagoStatusBarMode } from './pelago-shell-preferences'
+import {
+  setPelagoStatusBarMode,
+  shouldRenderPelagoStatusBar,
+  usePelagoStatusBarMode
+} from './pelago-shell-preferences'
 
 export function usePelagoStatusBarRendered(): boolean {
   const storeVisible = useAppStore((s) => s.statusBarVisible)
@@ -23,6 +27,47 @@ export function usePelagoStatusBarRendered(): boolean {
   return shouldRenderPelagoStatusBar({ storeVisible, mode, activeView, isBotWorkspaceActive })
 }
 
+function useReconcilePelagoStatusBarMode(): void {
+  const persistedUIReady = useAppStore((s) => s.persistedUIReady)
+  const statusBarVisible = useAppStore((s) => s.statusBarVisible)
+  const statusBarMode = usePelagoStatusBarMode()
+  const didReconcileAfterHydrationRef = useRef(false)
+  const prevStatusBarVisibleRef = useRef<boolean | null>(null)
+
+  useEffect(() => {
+    // Wait until persisted UI state hydrates so initial false -> true hydration
+    // cannot be mistaken for an external menu click and overwrite mode='hidden' to 'always'.
+    if (!persistedUIReady) {
+      return
+    }
+
+    if (!didReconcileAfterHydrationRef.current) {
+      didReconcileAfterHydrationRef.current = true
+      prevStatusBarVisibleRef.current = statusBarVisible
+      // One-time post-hydration migration for legacy profiles saved with mode='hidden' and statusBarVisible=true.
+      if (
+        statusBarMode === 'hidden' &&
+        statusBarVisible &&
+        typeof window !== 'undefined' &&
+        typeof window.api?.ui?.set === 'function'
+      ) {
+        useAppStore.getState().setStatusBarVisible(false)
+        prevStatusBarVisibleRef.current = false
+      }
+      return
+    }
+
+    const prevVisible = prevStatusBarVisibleRef.current
+    prevStatusBarVisibleRef.current = statusBarVisible
+
+    // External toggle (e.g. View -> Appearance -> Show Status Bar) transitioned false -> true while hidden:
+    // promote mode to 'always' cleanly in both Company Mode and Engineering Mode instead of snapping back to false.
+    if (prevVisible === false && statusBarVisible && statusBarMode === 'hidden') {
+      setPelagoStatusBarMode('always')
+    }
+  }, [persistedUIReady, statusBarMode, statusBarVisible])
+}
+
 export function PelagoStatusBarHost({
   activeView,
   children
@@ -31,6 +76,7 @@ export function PelagoStatusBarHost({
   children: React.ReactNode
 }): React.JSX.Element | null {
   const t = useTranslate()
+  useReconcilePelagoStatusBarMode()
   const rendered = usePelagoStatusBarRendered()
   const workspaceTier = usePelagoWorkspaceTier()
   const style = usePelagoStatusBarStyle()

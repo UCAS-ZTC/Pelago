@@ -54,3 +54,36 @@ describe('buildShortcutRowVisibility for the Agent Dashboard row', () => {
     })
   })
 })
+
+describe('buildShortcutRowVisibility for cloud-quarantined view.plugins', () => {
+  const pluginsDef = getKeybindingDefinition('view.plugins')
+  if (!pluginsDef) {
+    throw new Error('view.plugins must stay registered')
+  }
+
+  function pluginsRow(cloudCompatEnabled: boolean) {
+    const { shortcutRows } = buildShortcutRowVisibility({
+      groups: [{ title: 'Navigation', items: [pluginsDef!] }],
+      keybindings: {},
+      conflictByAction: new Map(),
+      terminalShortcutPolicy: 'orca-first',
+      platform: 'win32',
+      managedBrowserCreationEnabled: true,
+      mobileEmulatorCreationEnabled: true,
+      agentDashboardEnabled: true,
+      cloudCompatEnabled,
+      settingsSearchQuery: '',
+      shortcutQuery: '',
+      shortcutFilter: 'all'
+    })
+    return shortcutRows.find((row) => row.item.id === 'view.plugins')
+  }
+
+  it('hides view.plugins when pelagoCloudCompatEnabled is false', () => {
+    expect(pluginsRow(false)).toBeUndefined()
+  })
+
+  it('shows view.plugins when pelagoCloudCompatEnabled is true', () => {
+    expect(pluginsRow(true)).toMatchObject({ item: { id: 'view.plugins' } })
+  })
+})

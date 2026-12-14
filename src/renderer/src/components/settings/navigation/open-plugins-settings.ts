@@ -3,6 +3,9 @@ import type { SettingsNavigationTarget } from './settings-navigation-types'
 
 function navigateToPluginsSettings(intent?: SettingsNavigationTarget['intent']): void {
   const state = useAppStore.getState()
+  if (state.settings?.pelagoCloudCompatEnabled !== true) {
+    return
+  }
   state.openSettingsTarget({ pane: 'plugins', repoId: null, intent })
   state.openSettingsPage()
 }

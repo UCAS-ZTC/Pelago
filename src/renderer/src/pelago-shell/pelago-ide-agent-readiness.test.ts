@@ -115,4 +115,35 @@ describe('pelago-ide-agent-readiness', () => {
       })
     ).toEqual(['pelago-direct', 'cursor'])
   })
+
+  it('excludes pelago-direct on remote SSH/runtime hosts and local WSL worktrees', () => {
+    expect(
+      resolvePelagoIdeAvailableAgents({
+        detectedAgents: ['pelago-direct', 'codex', 'claude'],
+        hostId: LOCAL_EXECUTION_HOST_ID,
+        isWslWorktree: true,
+        pelagoDirectReady: true,
+        fabricLoading: false
+      })
+    ).toEqual(['codex', 'claude'])
+
+    expect(
+      resolvePelagoIdeAvailableAgents({
+        detectedAgents: [],
+        hostId: LOCAL_EXECUTION_HOST_ID,
+        isWslWorktree: true,
+        pelagoDirectReady: true,
+        fabricLoading: false
+      })
+    ).toEqual(['claude'])
+
+    expect(
+      resolvePelagoIdeAvailableAgents({
+        detectedAgents: ['pelago-direct', 'opencode'],
+        hostId: 'ssh:remote-dev',
+        pelagoDirectReady: true,
+        fabricLoading: false
+      })
+    ).toEqual(['opencode'])
+  })
 })

@@ -18,6 +18,7 @@ import { SkillsPageHeader } from './catalog/SkillsPageHeader'
 import { SkillsFilterToolbar } from './catalog/SkillsFilterToolbar'
 import { SkillsSelectionHeader } from './catalog/SkillsSelectionHeader'
 import {
+  PelagoSharedSkillsCard,
   SkillsEmptyState,
   SkillsListSkeleton,
   SkillsNoMatchesState,
@@ -88,6 +89,7 @@ export default function SkillsPage(): React.JSX.Element {
   const [installOpen, setInstallOpen] = useState(false)
   const [installLink, setInstallLink] = useState('')
   const [managementOpen, setManagementOpen] = useState(false)
+  const [sharedSkillsRefreshNonce, setSharedSkillsRefreshNonce] = useState(0)
   const [filters, setFilters] = useState<SkillsFilterState>(NO_FILTERS)
   const [view, setView] = useState<SkillsPageView>('skills')
   const ownedShares = useOwnedSkillShares(cloudCompatEnabled)
@@ -222,32 +224,15 @@ export default function SkillsPage(): React.JSX.Element {
     deleting
       ? addDeletableSkillResults(current, skills, results)
       : addShareableSkillResults(current, skills, results, local)
-  const openInstallDialog = (): void => {
-    setInstallLink('')
-    setInstallOpen(true)
-  }
-  const closeShare = (): void => {
-    setShareSkills([])
-    exitSelection()
-  }
-  const changeInstallOpen = (next: boolean): void => {
-    setInstallOpen(next)
-    if (!next) {
-      setInstallLink('')
-    }
-  }
+  const openInstallDialog = (): void => { setInstallLink(''); setInstallOpen(true) }
+  const closeShare = (): void => { setShareSkills([]); exitSelection() }
+  const changeInstallOpen = (next: boolean): void => { setInstallOpen(next); if (!next) { setInstallLink('') } }
   const totalCount =
-    result &&
-    !loading &&
-    !scanError &&
-    sourceEntries.every(({ status }) => status !== 'unavailable')
+    result && !loading && !scanError && sourceEntries.every(({ status }) => status !== 'unavailable')
       ? skills.length
       : null
   const refreshing = effectiveView === 'shared' ? ownedShares.loading : loading
-  const refreshSkills = (): void => {
-    deleteFlow.reprobe()
-    void loadSkills()
-  }
+  const refreshSkills = (): void => { deleteFlow.reprobe(); setSharedSkillsRefreshNonce((n) => n + 1); void loadSkills() }
   const refresh = effectiveView === 'shared' ? ownedShares.refresh : refreshSkills
   const startSelection = (mode: 'share' | 'delete'): void => {
     if (mode === 'share' && !cloudCompatEnabled) {
@@ -362,6 +347,10 @@ export default function SkillsPage(): React.JSX.Element {
             </div>
           ) : (
             <>
+              <PelagoSharedSkillsCard
+                runtimeTarget={runtimeTarget}
+                refreshNonce={sharedSkillsRefreshNonce}
+              />
               {loading && skills.length === 0 ? (
                 <SkillsListSkeleton />
               ) : visibleSkills.length > 0 ? (
@@ -410,7 +399,7 @@ export default function SkillsPage(): React.JSX.Element {
         shareSkills={cloudCompatEnabled ? shareSkills : EMPTY_SKILLS}
         installLink={cloudCompatEnabled ? installLink : ''}
         installOpen={cloudCompatEnabled && installOpen}
-        managementOpen={managementOpen}
+        managementOpen={cloudCompatEnabled && managementOpen}
         onCloseShare={closeShare}
         onInstallOpenChange={changeInstallOpen}
         onManagementOpenChange={setManagementOpen}

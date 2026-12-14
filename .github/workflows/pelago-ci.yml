@@ -105,9 +105,13 @@ jobs:
             src/main/bots/pelago-org/pelago-shared-memory-governance.test.ts \
             src/main/bots/ztc-shared/ztc-shared-turn-sync.test.ts \
             src/main/bots/bot-new-record.test.ts \
+            src/main/bots/bot-background-agents.test.ts \
+            src/main/bots/bot-preamble-direct.test.ts \
             src/main/bots/tool-oauth/bot-tool-oauth.test.ts \
+            src/main/cli/packaged-assets/bundled-cli-launcher-path.test.ts \
             src/main/ipc/orca-uninstall.test.ts \
             src/main/runtime/rpc/methods/pelago-model-finops-method.test.ts \
+            src/main/runtime/rpc/methods/pelago-artifacts-methods.security.test.ts \
             src/main/runtime/rpc/methods/mcp-servers.test.ts \
             src/main/startup/profile-startup/dev-instance-identity.test.ts \
             src/main/startup/windows-startup/windows-app-data-path.test.ts \
@@ -116,6 +120,7 @@ jobs:
             src/main/updater/lifecycle/windows-update-install-directory.test.ts \
             src/main/updater/releases/updater-release-feed-fetch.test.ts \
             src/main/updater/releases/updater-daemon-protocol-guard.test.ts \
+            src/main/window/desktop-integration/app-icon.test.ts \
             src/main/menu/register-app-menu.test.ts \
             src/main/orca-profiles/cloud-auth/profile-cloud-service.test.ts \
             src/main/rate-limits/service/service-pelago-plan-a-gating.test.ts \
@@ -135,9 +140,13 @@ jobs:
             src/shared/model-fabric/model-fabric-batch-keys.test.ts \
             src/preload/browser/extensions/web-store/browser-extension-web-store-wording.test.ts \
             src/cli/bots/pelago-pipelines-v018.test.ts \
+            src/cli/discovery/help.test.ts \
             config/scripts/ztc/ztc-release-overrides.test.mjs \
             src/renderer/src/components/app-rail/AppRailAccountMenuContent.test.tsx \
             src/renderer/src/components/artifacts/ArtifactsPage.local.test.tsx \
+            src/renderer/src/components/automations/authoring/AutomationBotTargetFields.test.tsx \
+            src/renderer/src/components/cmd-j/pelago-quick-actions-policy.test.tsx \
+            src/renderer/src/components/new-workspace/composer/new-workspace-pelago-direct-eligibility.test.ts \
             src/renderer/src/components/settings/advanced/account-deletion/DeleteAccountDialogContent.test.tsx \
             src/renderer/src/components/bots/bot-connectors.test.tsx \
             src/renderer/src/components/bots/ImportBotDialog.test.tsx \
@@ -154,23 +163,33 @@ jobs:
             src/renderer/src/components/right-sidebar/source-control/listing/use-worktree-context.test.tsx \
             src/renderer/src/components/bots/templates/BotTemplatesDialog.dept-target.test.tsx \
             src/renderer/src/components/settings/appearance/AppearanceLanguageSetting.test.tsx \
+            src/renderer/src/components/settings/appearance/app-icon-cleanup.test.tsx \
             src/renderer/src/components/settings/automations/AutomationsSettingsPane.test.tsx \
             src/renderer/src/components/settings/bots/ztc-shared/PelagoModelHubAndRouteGroup.test.tsx \
             src/renderer/src/components/settings/bots/ztc-shared/pelago-credential-vault-errors.test.tsx \
+            src/renderer/src/components/settings/chat/chat-agent-lists-scroll.test.tsx \
+            src/renderer/src/components/settings/cli/install/CliSection.test.tsx \
             src/renderer/src/components/settings/mcp-servers/mcp-server-agents.test.tsx \
             src/renderer/src/components/settings/navigation/PelagoSettingsDomainJumps.test.tsx \
             src/renderer/src/components/settings/navigation/pelago-cloud-compat-settings-quarantine.test.ts \
+            src/renderer/src/components/settings/navigation/pelago-v0118-batch-a-ui-audit.test.tsx \
             src/renderer/src/components/settings/navigation/use-settings-navigation-model.test.ts \
+            src/renderer/src/components/settings/page/linear-settings-section.test.tsx \
             src/renderer/src/components/settings/page/use-settings-page-effects.test.ts \
+            src/renderer/src/components/settings/pelago-plan-a-settings-alignment.test.tsx \
             src/renderer/src/components/settings/privacy/PrivacyPane.test.tsx \
+            src/renderer/src/components/settings/shortcuts/shortcut-row-visibility.test.ts \
             src/renderer/src/components/skills/SkillsPage.cloud-gate.test.tsx \
             src/renderer/src/components/worktree-jump/workspaces/use-worktree-jump-palette-project-targets.test.ts \
+            src/renderer/src/components/ztc-dashboard/PelagoAskChiefBar.test.tsx \
             src/renderer/src/components/ztc-dashboard/pelago-welcome-onboarding.test.tsx \
             src/renderer/src/components/ztc-dashboard/PelagoHomeBentoView.test.tsx \
+            src/renderer/src/components/ztc-events/ztc-webhook-and-presets.test.ts \
             src/renderer/src/i18n/renderer-i18n-catalog-load.test.ts \
             src/renderer/src/pelago-shell/PelagoIdeAgentPanel.test.tsx \
             src/renderer/src/pelago-shell/PelagoIdeEditorStage.test.tsx \
             src/renderer/src/pelago-shell/PelagoSidebarRosterRows.test.tsx \
             src/renderer/src/pelago-shell/pelago-ide-agent-readiness.test.ts \
             src/renderer/src/pelago-shell/pelago-ide-agent-session-isolation.test.ts \
+            src/renderer/src/pelago-shell/pelago-plugins-quarantine.test.tsx \
             src/renderer/src/pelago-shell/pelago-quota-dock-policy.test.tsx

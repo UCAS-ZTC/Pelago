@@ -3,6 +3,7 @@ import { Blocks, BookOpen, ChevronLeft, Globe, ListChecks, MessageSquare, Plug }
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useTranslate } from '@/i18n/use-translate'
+import { useLinearProviderConnected } from '@/lib/work-items/linear/useLinearProviderConnected'
 import { useAppStore } from '@/store/index'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import type { RuntimeClientTarget } from '../../../../shared/remote-runtime/host-catalog/runtime-client-target'
@@ -28,6 +29,7 @@ export function PelagoHubIntegrationsPanel({
   onMcpSubPage: (next: McpServerSubPage | null) => void
 }): React.JSX.Element {
   const t = useTranslate()
+  const linearConnected = useLinearProviderConnected()
   const subTab = useAppStore((s) => s.ztcIntegrationsSubTab)
   const setSubTab = useAppStore((s) => s.setZtcIntegrationsSubTab)
 
@@ -100,7 +102,11 @@ export function PelagoHubIntegrationsPanel({
                 onClick={() => openSettingsPane('linear')}
               >
                 <BookOpen className="size-3.5" aria-hidden />
-                <span>{t('ztc.hub.integrations.linearSkillBtn', 'Linear skill')}</span>
+                <span>
+                  {linearConnected
+                    ? t('ztc.hub.integrations.linearSkillBtn', 'Linear skill')
+                    : t('pelago.hub.integrations.linearSetupBtn', 'Linear setup')}
+                </span>
               </Button>
             </>
           ) : null}

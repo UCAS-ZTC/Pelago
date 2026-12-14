@@ -177,9 +177,103 @@ export function buildA2aReadOnlyBriefRoot(
         gate: {
           kind: 'json_path',
           condition: { path: 'prev.summary', op: 'exists' },
-          requiredKeys: ['summary', 'keyPoints']
+          requiredKeys: ['prev.summary', 'prev.keyPoints']
         },
         onFail: 'fail'
+      }
+    ]
+  }
+}
+
+/** Grounded numeric audit loop + Founder sign-off + live audit summary card + optional IM alert. */
+export function buildExtractAuditAlertRoot(
+  roles: Readonly<Record<string, string>>
+): PelagoPipelineSequenceNode {
+  return {
+    id: 'root',
+    kind: 'sequence',
+    steps: [
+      {
+        id: 'audit-loop',
+        kind: 'loop',
+        title: 'Strict Numeric Audit Loop',
+        maxIterations: 2,
+        onExhausted: 'escalate',
+        injectFeedback: true,
+        body: [
+          {
+            id: 'analyst-extract',
+            kind: 'agent_step',
+            title: 'Grounded Metric Extraction',
+            botTarget: roles.analyst ?? '$chief',
+            executionMode: 'auto',
+            tier: 'balanced',
+            outputMode: 'verified_artifact',
+            outputKey: 'audit',
+            promptTemplate: 'Audit metrics in source document. {{loop.feedback}}',
+            extractConfig: {
+              textTemplate: '{{input.sourceText}}',
+              filePathTemplate: '{{input.filePath}}',
+              instructions:
+                'Extract exact numbers, rates, and anomalies verbatim without rounding. {{loop.feedback}}',
+              classes: ['kpi', 'anomaly', 'currency', 'percent'],
+              groundingPolicy: 'strict',
+              passes: 1
+            }
+          },
+          {
+            id: 'zero-ungrounded-gate',
+            kind: 'gate_step',
+            title: '0-Token Strict Zero-Ungrounded Gate',
+            gate: {
+              kind: 'grounding',
+              minGroundingRate: 1,
+              maxUngroundedCount: 0,
+              requireSchemaValid: true,
+              requiredVerdict: 'verified'
+            },
+            onFail: 'loop_continue'
+          }
+        ]
+      },
+      {
+        id: 'owner-signoff',
+        kind: 'gate_step',
+        title: 'Founder Sign-off (Desktop / IM)',
+        gate: {
+          kind: 'human_approval',
+          title: 'Approve Grounded Audit Publication',
+          promptTemplate: 'Verified audit summary ready: {{prev.summary}}'
+        },
+        onFail: 'pause'
+      },
+      {
+        id: 'publish-audit-alert',
+        kind: 'agent_step',
+        title: 'Publish Audit Summary & Alert',
+        botTarget: roles.analyst ?? '$chief',
+        executionMode: 'direct_http',
+        tier: 'economy',
+        promptTemplate:
+          'Summarize the approved grounded numeric audit findings and any flagged anomalies concisely: {{prev.summary}}',
+        sinks: [
+          {
+            kind: 'upsert_card',
+            cardId: 'sop-grounded-audit',
+            shared: true,
+            titleTemplate: 'Grounded Data Audit Summary',
+            statusTemplate: 'ok',
+            markdownTemplate: '{{prev.summary}}',
+            tags: ['audit', 'grounded', 'sop'],
+            attachEvidence: true
+          },
+          {
+            kind: 'notify_im',
+            titleTemplate: 'Grounded Data Audit Alert',
+            messageTemplate: '{{prev.summary}}',
+            severity: 'warning'
+          }
+        ]
       }
     ]
   }

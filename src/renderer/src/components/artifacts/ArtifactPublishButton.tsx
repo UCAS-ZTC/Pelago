@@ -45,7 +45,7 @@ export function ArtifactPublishButton({
       open: boolean
       onOpenChange: (open: boolean) => void
     }
-)): React.JSX.Element {
+)): React.JSX.Element | null {
   const t = useTranslate()
   const [ownOpen, setOwnOpen] = useState(false)
   const open = controlledOpen ?? ownOpen
@@ -60,6 +60,7 @@ export function ArtifactPublishButton({
   const openSettingsPage = useAppStore((state) => state.openSettingsPage)
   const openSettingsTarget = useAppStore((state) => state.openSettingsTarget)
   const settings = useAppStore((state) => state.settings)
+  const cloudCompatEnabled = settings?.pelagoCloudCompatEnabled === true
   const signedIn = authStatus?.state === 'connected'
   const teamBlocked = useOrcaTeamFeatureBlocked(ORCA_CLOUD_TEAM_POLICY_FLAGS.artifactSharing)
   const sharingEnabled = !teamBlocked && settings?.artifactSharingEnabled === true
@@ -82,7 +83,7 @@ export function ArtifactPublishButton({
 
   useEffect(() => {
     const sequence = ++lookupSequence.current
-    if (!open || !lookupKey) {
+    if (!cloudCompatEnabled || !open || !lookupKey) {
       setLinkLookup(null)
       return
     }
@@ -102,11 +103,11 @@ export function ArtifactPublishButton({
     return () => {
       lookupSequence.current += 1
     }
-  }, [lookupKey, lookupRevision, open, sourceKey])
+  }, [cloudCompatEnabled, lookupKey, lookupRevision, open, sourceKey])
 
   // Why: out-of-process <webview> and <iframe> clicks bypass Radix's document pointerdown outside-dismiss.
   useEffect(() => {
-    if (!open || busy) {
+    if (!cloudCompatEnabled || !open || busy) {
       return
     }
     dismissedByExternalFocusRef.current = false
@@ -132,10 +133,10 @@ export function ArtifactPublishButton({
       window.removeEventListener('blur', handleWindowBlur)
       document.removeEventListener('focusin', handleFocusIn, true)
     }
-  }, [busy, open, setOpen])
+  }, [busy, cloudCompatEnabled, open, setOpen])
 
   const publish = async (): Promise<void> => {
-    if (blocked || !signedIn || !sharingEnabled) {
+    if (!cloudCompatEnabled || blocked || !signedIn || !sharingEnabled) {
       return
     }
     setPublishing(true)
@@ -155,6 +156,10 @@ export function ArtifactPublishButton({
     setOpen(false)
     openSettingsTarget({ pane: 'artifacts', repoId: null })
     openSettingsPage()
+  }
+
+  if (!cloudCompatEnabled) {
+    return null
   }
 
   const label = t('auto.components.artifacts.ArtifactPublishButton.a4a49da6af', 'Share as artifact')

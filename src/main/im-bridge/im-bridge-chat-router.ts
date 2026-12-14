@@ -17,6 +17,7 @@ import { collectActiveModelFabricVaultSecrets } from '../pelago-direct/pelago-di
 import { scrubDirectToolText } from '../pelago-direct/pelago-direct-output-sanitizer'
 import type { StructuredAgentTurnHost } from '../runtime/orchestration/turn-delivery/send-agent-turn'
 import {
+  IM_UNSUPPORTED_ATTACHMENT_NOTICE,
   parseImAtMentionPrefix,
   resolveDefaultImBot,
   type ImInboundMessage
@@ -155,6 +156,9 @@ export class ImBridgeChatRouter {
   }): Promise<{ ok: true; bot: Bot; sessionId: string } | { ok: false; error: string }> {
     if (!isVerifiedPairedOwnerMessage(input.owner, input.msg)) {
       return { ok: false, error: 'Unauthorized sender.' }
+    }
+    if (!input.msg.text.trim()) {
+      return { ok: false, error: IM_UNSUPPORTED_ATTACHMENT_NOTICE }
     }
     const cleanMsgId = input.msg.messageId.trim()
     if (!cleanMsgId || cleanMsgId.length > MAX_MESSAGE_ID_CHARS) {

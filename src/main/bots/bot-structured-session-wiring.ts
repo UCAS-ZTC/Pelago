@@ -231,6 +231,7 @@ export function botStructuredSessionWiring(deps: {
     },
     ...createBotModelFabricSessionWiring({
       botById,
+      listBots: () => deps.store().getBots?.() ?? [],
       botOfRecord,
       readSettings: () => deps.store().getSettings?.(),
       listDepartments: deps.listDepartments,

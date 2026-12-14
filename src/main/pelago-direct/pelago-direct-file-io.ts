@@ -1,7 +1,7 @@
 // Safe `O_NOFOLLOW` regular-file reader, mutation pre-check, and bounded Myers diff generator.
 import { randomUUID } from 'node:crypto'
 import { constants as fsConstants } from 'node:fs'
-import { lstat, open } from 'node:fs/promises'
+import { lstat, open, realpath } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { createTwoFilesPatch } from 'diff'
 import { isENOENT } from '../filesystem/local-file-io/filesystem-path-containment'
@@ -30,19 +30,45 @@ function buildReadFlags(): number {
   return flags
 }
 
+function normalizeWinRealpath(target: string): string {
+  return target.replace(/^\\\\\?\\/, '').toLowerCase()
+}
+
 export async function readDirectRegularTextFile(
   targetPath: string,
   displayPath: string,
   maxBytes: number = MAX_DIRECT_READ_FILE_BYTES
 ): Promise<string> {
   const fsTarget = windowsFsPath(targetPath)
+  const isWin = process.platform === 'win32'
+  let preLstat: Awaited<ReturnType<typeof lstat>> | null = null
+  let preReal: string | null = null
+  if (isWin) {
+    preLstat = await lstat(fsTarget, { bigint: true })
+    if (preLstat.isSymbolicLink()) {
+      throw new PathSandboxError(`Refusing to read through symbolic link "${displayPath}".`)
+    }
+    if (!preLstat.isFile()) {
+      throw new PathSandboxError(`Path "${displayPath}" is not a regular file.`)
+    }
+    preReal = await realpath(fsTarget)
+  }
   const handle = await open(fsTarget, buildReadFlags())
   try {
-    const stats = await handle.stat()
+    const stats = await handle.stat({ bigint: true })
     if (!stats.isFile()) {
       throw new PathSandboxError(`Path "${displayPath}" is not a regular file.`)
     }
-    const buf = await readLocalFileBounded(handle, maxBytes, stats.size)
+    if (isWin && preLstat && preReal !== null) {
+      if (stats.dev !== preLstat.dev || stats.ino !== preLstat.ino) {
+        throw new PathSandboxError(`Refusing read: "${displayPath}" changed during open.`)
+      }
+      const postReal = await realpath(fsTarget).catch(() => null)
+      if (!postReal || normalizeWinRealpath(postReal) !== normalizeWinRealpath(preReal)) {
+        throw new PathSandboxError(`Refusing read: "${displayPath}" changed during open.`)
+      }
+    }
+    const buf = await readLocalFileBounded(handle, maxBytes, Number(stats.size))
     if (buf.includes(0)) {
       throw new Error(`File "${displayPath}" appears to be binary (${buf.byteLength} bytes).`)
     }

@@ -1,6 +1,8 @@
-import { readFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { copyFileSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { resolve } from 'node:path'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 
 const require = createRequire(import.meta.url)
@@ -63,7 +65,7 @@ describe('Pelago Windows release packaging overrides', () => {
     expect(winResources).toEqual(
       expect.arrayContaining([
         { from: 'resources/win32/bin/orca.cmd', to: 'bin/orca.cmd' },
-        { from: 'resources/win32/bin/orca.cmd', to: 'bin/pelago.cmd' },
+        { from: 'resources/win32/bin/pelago.cmd', to: 'bin/pelago.cmd' },
         { from: 'native/windows-cli-launcher/.build/orca.exe', to: 'bin/orca.exe' },
         { from: 'native/windows-cli-launcher/.build/orca.exe', to: 'bin/pelago.exe' }
       ])
@@ -75,4 +77,75 @@ describe('Pelago Windows release packaging overrides', () => {
     expect(pkg.bin?.orca).toBe('./out/cli/index.js')
     expect(pkg.bin?.pelago).toBe('./out/cli/index.js')
   })
+
+  it('ships a dedicated Pelago Windows cmd shim preferring pelago.exe with orca.exe fallback', () => {
+    const cmdPath = resolve(import.meta.dirname, '../../../resources/win32/bin/pelago.cmd')
+    const content = readFileSync(cmdPath, 'utf8')
+    expect(content).toContain('set "LAUNCHER=%SCRIPT_DIR%pelago.exe"')
+    expect(content).toContain('if not exist "%LAUNCHER%" set "LAUNCHER=%SCRIPT_DIR%orca.exe"')
+    expect(content).toContain('Pelago CLI launcher')
+    expect(content).toContain('pelago.cmd cannot safely forward orchestration message bodies.')
+    expect(content).not.toContain('Orca CLI launcher')
+    expect(content).not.toContain('orca.cmd cannot safely forward')
+    expect(content).not.toContain('%~1')
+  })
+
+  it.runIf(process.platform === 'win32')(
+    'blocks orchestration messaging subcommands even when preceded by global flags in pelago.cmd',
+    () => {
+      const cmdSource = resolve(import.meta.dirname, '../../../resources/win32/bin/pelago.cmd')
+      const dir = mkdtempSync(join(tmpdir(), 'pelago-cmd-sec-'))
+      try {
+        const cmdCopy = join(dir, 'pelago.cmd')
+        copyFileSync(cmdSource, cmdCopy)
+        const stubExe = join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'hostname.exe')
+        copyFileSync(stubExe, join(dir, 'pelago.exe'))
+        for (const args of [
+          ['--json', 'orchestration', 'send', '--text', 'hello & echo PELAGO_INJECTED'],
+          ['--environment', 'prod', 'orchestration', 'reply', '--text', 'hi'],
+          ['--json', 'orchestration', 'ask', '--text', 'hi'],
+          ['', 'orchestration', 'send', '--text', 'hi']
+        ]) {
+          let exitCode = 0
+          let stdout = ''
+          let stderr = ''
+          try {
+            stdout = execFileSync('cmd.exe', ['/d', '/c', cmdCopy, ...args], {
+              encoding: 'utf8',
+              stdio: ['ignore', 'pipe', 'pipe'],
+              timeout: 5_000
+            })
+          } catch (error) {
+            exitCode = error.status ?? -1
+            stdout = String(error.stdout ?? '')
+            stderr = String(error.stderr ?? '')
+          }
+          expect(exitCode).toBe(2)
+          expect(stderr).toContain('pelago.cmd cannot safely forward orchestration message bodies.')
+          expect(`${stdout}\n${stderr}`).not.toContain('PELAGO_INJECTED')
+        }
+
+        let safeStdout = ''
+        let safeStderr = ''
+        try {
+          safeStdout = execFileSync(
+            'cmd.exe',
+            ['/d', '/c', cmdCopy, 'status', '--text', 'hello & echo PELAGO_INJECTED'],
+            {
+              encoding: 'utf8',
+              stdio: ['ignore', 'pipe', 'pipe'],
+              timeout: 5_000
+            }
+          )
+        } catch (error) {
+          safeStdout = String(error.stdout ?? '')
+          safeStderr = String(error.stderr ?? '')
+          expect(error.status).not.toBe(2)
+        }
+        expect(`${safeStdout}\n${safeStderr}`).not.toContain('PELAGO_INJECTED')
+      } finally {
+        rmSync(dir, { recursive: true, force: true })
+      }
+    }
+  )
 })

@@ -40,19 +40,19 @@ type CliSectionProps = {
 
 function getInstallDescription(platform: string): string {
   if (platform === 'darwin') {
-    return 'Register the Pelago CLI (`orca`) in /usr/local/bin.'
+    return 'Register the Pelago CLI (`pelago`) in /usr/local/bin.'
   }
   if (platform === 'linux') {
     return 'Register the Pelago CLI (`orca-ide`) in ~/.local/bin.'
   }
   if (platform === 'win32') {
-    return 'Register the Pelago CLI (`orca`) in your user PATH.'
+    return 'Register the Pelago CLI (`pelago`) in your user PATH.'
   }
   return 'CLI registration is not yet available on this platform.'
 }
 
 function getFallbackCommandName(platform: string): string {
-  return platform === 'linux' ? 'orca-ide' : 'orca'
+  return platform === 'linux' ? 'orca-ide' : 'pelago'
 }
 
 export function CliSection({
@@ -81,12 +81,14 @@ export function CliSection({
     }),
     [agentRuntime]
   )
+  const hasEnabledExternalAgents = (settings.pelagoEnabledExternalAgents ?? []).length > 0
   const {
     installed: cliSkillDetected,
     loading: cliSkillLoading,
     error: cliSkillError,
     refresh: refreshCliSkill
   } = useInstalledAgentSkill(ORCA_CLI_SKILL_NAME, {
+    enabled: hasEnabledExternalAgents,
     discoveryTarget: skillRuntime.discoveryTarget,
     runtimeTarget: skillRuntime.discoveryRuntimeTarget,
     sourceKinds: GLOBAL_AGENT_SKILL_SOURCE_KINDS
@@ -294,7 +296,7 @@ export function CliSection({
           ) : null}
         </div>
 
-        {!isBrowserManaged ? (
+        {!isBrowserManaged && hasEnabledExternalAgents ? (
           <div id={GENERAL_SETTING_ANCHORS.cliSkill}>
             <AgentSkillSetupPanel
               variant="row"

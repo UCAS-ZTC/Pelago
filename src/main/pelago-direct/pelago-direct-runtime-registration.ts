@@ -1,4 +1,5 @@
 // Full structured-agent runtime registration pairing metadata with `PelagoDirectSessionAdapter`.
+import { agentSessionAttachmentStoreRoot } from '../native-chat/agent-session-attachments/agent-session-attachment-references'
 import { journalSqlReads } from '../native-chat/agent-session-journal/journal-sql-reads'
 import type {
   StructuredAgentAdapterContext,
@@ -7,12 +8,16 @@ import type {
 } from '../runtime/agent-session/installation/structured-agent-runtime-registration-types'
 import { structuredAgentLaunchSources } from '../runtime/agent-session/launch/structured-agent-launch-composition'
 import { PELAGO_DIRECT_RUNTIME_METADATA } from './pelago-direct-runtime-metadata'
+import { createJournalAttachmentClaimChecker } from './pelago-direct-attachment-files'
 import { PelagoDirectSessionAdapter } from './pelago-direct-session-adapter'
 
 function createPelagoDirectAdapter(
   context: StructuredAgentAdapterContext
 ): StructuredAgentRuntimeAdapter {
   const sources = structuredAgentLaunchSources(context)
+  const isAttachmentUploadClaimed = createJournalAttachmentClaimChecker(
+    context.journalDatabase.stateDirectory
+  )
   return new PelagoDirectSessionAdapter({
     sources,
     reads: (sessionId) => journalSqlReads(context.journalDatabase.readers, sessionId),
@@ -25,6 +30,10 @@ function createPelagoDirectAdapter(
         ? context.deps.resolveEffectiveBotBudget(bot)
         : Promise.resolve(bot.modelPolicy?.budget),
     resolveBotAllowedTiers: context.deps.resolveEffectiveBotAllowedTiers,
+    listDepartments: context.deps.listDepartments,
+    listBots: context.deps.listBots,
+    attachmentStoreRoot: agentSessionAttachmentStoreRoot(context.deps.stateDirectory),
+    isAttachmentUploadClaimed,
     readSessionActsForOwner: context.deps.readSessionActsForOwner,
     saveVerifiedArtifact: context.deps.saveVerifiedArtifact,
     onLifecycle: context.deliverLifecycle

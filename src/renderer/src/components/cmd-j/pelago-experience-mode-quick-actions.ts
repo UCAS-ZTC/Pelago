@@ -1,5 +1,6 @@
 // Cmd+J quick actions for switching Pelago's Two-Tier Experience Modes (Company / Engineering + Zen Focus).
 import { Compass, Focus, Gauge, Layers, Sparkles } from 'lucide-react'
+import { hasAnyEnabledExternalAgents } from '../../../../shared/agent-launch/catalog/pelago-external-agent-policy'
 import { togglePelagoZenMode } from '@/app-shell/appearance/pelago-experience-mode-store'
 import { switchPelagoExperienceModeWithContinuity } from '@/pelago-shell/pelago-mode-workspace-memory'
 import { openPelagoWelcomeWizard } from '@/components/ztc-dashboard/pelago-onboarding-preferences'
@@ -183,10 +184,19 @@ export function getPelagoExperienceModeQuickActions(): CmdJQuickAction[] {
       id: 'pelago-statusbar-projects',
       kind: 'action',
       title: translate('pelago.cmdJ.statusBarProjectsTitle', 'Status Bar: Show in Projects Only'),
-      description: translate(
-        'pelago.cmdJ.statusBarProjectsDesc',
-        'Hide the bottom bar on Briefing, Employee Desk, and Org Chart; access quotas from the sidebar pill.'
-      ),
+      get description() {
+        return hasAnyEnabledExternalAgents(
+          useAppStore.getState().settings?.pelagoEnabledExternalAgents
+        )
+          ? translate(
+              'pelago.cmdJ.statusBarProjectsDesc',
+              'Hide the bottom bar on Briefing, Employee Desk, and Org Chart; access quotas from the sidebar pill.'
+            )
+          : translate(
+              'pelago.cmdJ.statusBarProjectsSimpleDesc',
+              'Hide the bottom bar on Briefing, Employee Desk, and Org Chart; show it only in coding Projects.'
+            )
+      },
       icon: Gauge,
       verbKeywords: [
         'status',
@@ -209,14 +219,29 @@ export function getPelagoExperienceModeQuickActions(): CmdJQuickAction[] {
     {
       id: 'pelago-statusbar-hidden',
       kind: 'action',
-      title: translate(
-        'pelago.cmdJ.statusBarHiddenTitle',
-        'Status Bar: Hide (Use Sidebar Quotas Pill)'
-      ),
-      description: translate(
-        'pelago.cmdJ.statusBarHiddenDesc',
-        'Hide the bottom bar everywhere and keep a quiet Quotas pill at the bottom of the company sidebar.'
-      ),
+      get title() {
+        return hasAnyEnabledExternalAgents(
+          useAppStore.getState().settings?.pelagoEnabledExternalAgents
+        )
+          ? translate(
+              'pelago.cmdJ.statusBarHiddenTitle',
+              'Status Bar: Hide (Use Sidebar Quotas Pill)'
+            )
+          : translate('pelago.cmdJ.statusBarHiddenSimpleTitle', 'Status Bar: Hide Bottom Bar')
+      },
+      get description() {
+        return hasAnyEnabledExternalAgents(
+          useAppStore.getState().settings?.pelagoEnabledExternalAgents
+        )
+          ? translate(
+              'pelago.cmdJ.statusBarHiddenDesc',
+              'Hide the bottom bar everywhere and keep a quiet Quotas pill at the bottom of the company sidebar.'
+            )
+          : translate(
+              'pelago.cmdJ.statusBarHiddenSimpleDesc',
+              'Hide the bottom status bar everywhere. Re-enable anytime from View → Appearance or Ctrl+K.'
+            )
+      },
       icon: Gauge,
       verbKeywords: ['status', 'bar', 'hide', 'quota', '隐藏', '状态栏', '额度', '隱藏', '狀態列'],
       isAvailable: () => ({ available: true }),

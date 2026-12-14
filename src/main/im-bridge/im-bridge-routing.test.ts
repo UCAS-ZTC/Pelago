@@ -16,10 +16,13 @@ import {
 import { parseImModelSpec } from './im-bridge-command-format'
 import { ImBridgeCommandRouter } from './im-bridge-command-router'
 import {
+  IM_CAPTION_ATTACHMENT_IGNORED_NOTICE,
+  IM_UNSUPPORTED_ATTACHMENT_NOTICE,
   parseFeishuInboundMessage,
   parseTelegramInboundMessage,
   type ImInboundMessage
 } from './im-bridge-inbound-types'
+import { dispatchInboundImMessage } from './im-bridge-owner-dispatch'
 import {
   IM_PAIRING_TTL_MS,
   ImBridgePairingStore,
@@ -666,5 +669,123 @@ describe('ImBridgeCommandRouter & ImBridgeChatRouter', () => {
     expect(delivered[0]?.text).not.toContain(fakeSecret)
     expect(delivered[0]?.text).toContain('All clear!')
     router.dispose()
+  })
+
+  it('replies politely to verified paired owner non-text attachments on Feishu & Telegram while staying silent for unpaired senders & groups', async () => {
+    const feishuImg = parseFeishuInboundMessage('im.message.receive_v1', {
+      event: {
+        sender: { sender_type: 'user', sender_id: { open_id: 'ou_owner_1' } },
+        message: {
+          message_id: 'om_img_1',
+          chat_id: 'oc_dm_1',
+          chat_type: 'p2p',
+          message_type: 'image',
+          content: JSON.stringify({ image_key: 'img_v3_1' })
+        }
+      }
+    })
+    expect(feishuImg?.unsupportedAttachment).toBe('image')
+    expect(feishuImg?.text).toBe('')
+
+    const feishuEmptyText = parseFeishuInboundMessage('im.message.receive_v1', {
+      event: {
+        sender: { sender_type: 'user', sender_id: { open_id: 'ou_owner_1' } },
+        message: {
+          message_id: 'om_txt_empty',
+          chat_id: 'oc_dm_1',
+          chat_type: 'p2p',
+          message_type: 'text',
+          content: JSON.stringify({ text: '   ' })
+        }
+      }
+    })
+    expect(feishuEmptyText).toBeNull()
+
+    const tgPhotoNoCaption = parseTelegramInboundMessage({
+      message_id: 21,
+      from: { id: 777, is_bot: false, first_name: 'Owner' },
+      chat: { id: 777, type: 'private' },
+      photo: [{ file_id: 'abc' }]
+    })
+    expect(tgPhotoNoCaption?.unsupportedAttachment).toBe('image')
+
+    // Sec L-1: prototype keys on Feishu message_type map safely to 'media'.
+    const feishuProto = parseFeishuInboundMessage('im.message.receive_v1', {
+      event: {
+        sender: { sender_type: 'user', sender_id: { open_id: 'ou_owner_1' } },
+        message: {
+          message_id: 'om_proto_1',
+          chat_id: 'oc_dm_1',
+          chat_type: 'p2p',
+          message_type: 'toString',
+          content: '{}'
+        }
+      }
+    })
+    expect(feishuProto?.unsupportedAttachment).toBe('media')
+
+    const tgPhotoWithCaption = parseTelegramInboundMessage({
+      message_id: 22,
+      from: { id: 777, is_bot: false, first_name: 'Owner' },
+      chat: { id: 777, type: 'private' },
+      caption: 'Summarize this',
+      photo: [{ file_id: 'abc' }]
+    })
+    expect(tgPhotoWithCaption?.unsupportedAttachment).toBe('image')
+    expect(tgPhotoWithCaption?.text).toBe('Summarize this')
+
+    const tgServiceEvent = parseTelegramInboundMessage({
+      message_id: 23,
+      from: { id: 777, is_bot: false, first_name: 'Owner' },
+      chat: { id: 777, type: 'private' }
+    })
+    expect(tgServiceEvent).toBeNull()
+
+    const sentReplies: { channel: string; dmChatId: string; text: string }[] = []
+    const chatDispatch = vi.fn(async () => ({ ok: true as const }))
+    const commandTry = vi.fn(async () => null)
+    const deps = {
+      configStore: {
+        readConfig: async () => ({
+          config: {
+            feishu: { pairedOwner: { ownerUserId: 'ou_owner_1', dmChatId: 'oc_dm_1', pairedAt: 1000 } },
+            telegram: { pairedOwner: { ownerUserId: '777', dmChatId: '777', pairedAt: 1000 } }
+          }
+        })
+      },
+      commandRouter: { tryHandlePairingCommand: commandTry, tryHandleOwnerCommand: commandTry },
+      chatRouter: { dispatchOwnerMessage: chatDispatch },
+      transports: {
+        sendTextOrMarkdown: async (input: { channel: string; dmChatId: string; text: string }) => {
+          sentReplies.push({ channel: input.channel, dmChatId: input.dmChatId, text: input.text })
+          return 'mid-1'
+        }
+      },
+      notifyChanged: vi.fn()
+    } as unknown as Parameters<typeof dispatchInboundImMessage>[0]
+
+    await dispatchInboundImMessage(deps, feishuImg!)
+    await dispatchInboundImMessage(deps, tgPhotoNoCaption!)
+    await dispatchInboundImMessage(deps, { ...feishuImg!, senderUserId: 'ou_stranger', messageId: 'om_stranger' })
+    await dispatchInboundImMessage(deps, {
+      ...tgPhotoNoCaption!,
+      chatId: '-100999',
+      isPrivateChat: false,
+      messageId: '24'
+    })
+    expect(chatDispatch).not.toHaveBeenCalled()
+    expect(sentReplies).toEqual([
+      { channel: 'feishu', dmChatId: 'oc_dm_1', text: IM_UNSUPPORTED_ATTACHMENT_NOTICE },
+      { channel: 'telegram', dmChatId: '777', text: IM_UNSUPPORTED_ATTACHMENT_NOTICE }
+    ])
+
+    // Bug #13: Telegram photo WITH caption notifies that attachment was ignored AND still delivers caption text.
+    await dispatchInboundImMessage(deps, tgPhotoWithCaption!)
+    expect(chatDispatch).toHaveBeenCalledTimes(1)
+    expect(sentReplies[2]).toEqual({
+      channel: 'telegram',
+      dmChatId: '777',
+      text: IM_CAPTION_ATTACHMENT_IGNORED_NOTICE
+    })
   })
 })

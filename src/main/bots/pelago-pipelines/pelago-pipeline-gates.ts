@@ -39,24 +39,8 @@ export type PipelineGateDeps = GroundingGateDeps & {
 
 const MAX_GATE_OUTPUT_BYTES = 16_384
 const SHELL_ENV_ALLOWLIST = new Set([
-  'PATH',
-  'Path',
-  'HOME',
-  'USERPROFILE',
-  'HOMEDRIVE',
-  'HOMEPATH',
-  'SystemRoot',
-  'SYSTEMROOT',
-  'WINDIR',
-  'COMSPEC',
-  'ComSpec',
-  'PATHEXT',
-  'TEMP',
-  'TMP',
-  'TMPDIR',
-  'LANG',
-  'LC_ALL',
-  'TERM'
+  'PATH', 'Path', 'HOME', 'USERPROFILE', 'HOMEDRIVE', 'HOMEPATH', 'SystemRoot', 'SYSTEMROOT',
+  'WINDIR', 'COMSPEC', 'ComSpec', 'PATHEXT', 'TEMP', 'TMP', 'TMPDIR', 'LANG', 'LC_ALL', 'TERM'
 ])
 const CONTROL_CHAR_RE = /\p{Cc}/u
 const MIXED_UNC_OR_DEVICE_RE = /^(?:[/\\]{2}|\\\?\?\\)/
@@ -250,6 +234,31 @@ async function evaluateShellGate(
   }
 }
 
+const RESERVED_EVAL_ROOT_KEYS = new Set([
+  'input',
+  'state',
+  'steps',
+  'prev',
+  'output',
+  'verification',
+  'loop'
+])
+
+function readRequiredGateKey(evalRoot: Record<string, unknown>, key: string): unknown {
+  const direct = readSafeJsonPath(evalRoot, key)
+  if (direct !== undefined && direct !== null) {
+    return direct
+  }
+  if (!key.includes('.') && !RESERVED_EVAL_ROOT_KEYS.has(key)) {
+    const fromPrev = readSafeJsonPath(evalRoot, `prev.${key}`)
+    if (fromPrev !== undefined && fromPrev !== null) {
+      return fromPrev
+    }
+    return readSafeJsonPath(evalRoot, `output.${key}`)
+  }
+  return direct
+}
+
 export async function evaluatePipelineGate(
   deps: PipelineGateDeps,
   input: {
@@ -271,7 +280,7 @@ export async function evaluatePipelineGate(
   }
   if (gate.kind === 'json_path') {
     const missingKeys = (gate.requiredKeys ?? []).filter((key) => {
-      const val = readSafeJsonPath(evalRoot, key)
+      const val = readRequiredGateKey(evalRoot, key)
       return val === undefined || val === null
     })
     const condOk = evaluateJsonCondition(gate.condition, evalRoot)

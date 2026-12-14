@@ -1,4 +1,5 @@
 // 0-Token Quality Gate field editor with quick threshold presets (`grounding`, `json_path`, `shell`, `human_approval`).
+import { useState } from 'react'
 import { ShieldCheck } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -22,29 +23,15 @@ import {
   type ZtcEventPredicateOp
 } from '../../../../shared/ztc-events/ztc-event-types'
 
-const GATE_KINDS: readonly PelagoPipelineGateSpec['kind'][] = [
-  'grounding',
-  'json_path',
-  'shell',
-  'human_approval'
-]
-const GATE_ON_FAIL_MODES: readonly PelagoPipelineGateStepNode['onFail'][] = [
-  'fail',
-  'pause',
-  'loop_continue'
-]
+const GATE_KINDS: readonly PelagoPipelineGateSpec['kind'][] = ['grounding', 'json_path', 'shell', 'human_approval']
+const GATE_ON_FAIL_MODES: readonly PelagoPipelineGateStepNode['onFail'][] = ['fail', 'pause', 'loop_continue']
 
-function parseGateKind(raw: string): PelagoPipelineGateSpec['kind'] {
-  return GATE_KINDS.find((k) => k === raw) ?? 'grounding'
-}
-
-function parseOnFail(raw: string): PelagoPipelineGateStepNode['onFail'] {
-  return GATE_ON_FAIL_MODES.find((m) => m === raw) ?? 'pause'
-}
-
-function parsePredicateOp(raw: string): ZtcEventPredicateOp {
-  return ZTC_EVENT_PREDICATE_OPS.find((op) => op === raw) ?? '='
-}
+const parseGateKind = (raw: string): PelagoPipelineGateSpec['kind'] =>
+  GATE_KINDS.find((k) => k === raw) ?? 'grounding'
+const parseOnFail = (raw: string): PelagoPipelineGateStepNode['onFail'] =>
+  GATE_ON_FAIL_MODES.find((m) => m === raw) ?? 'pause'
+const parsePredicateOp = (raw: string): ZtcEventPredicateOp =>
+  ZTC_EVENT_PREDICATE_OPS.find((op) => op === raw) ?? '='
 
 function extractPrimaryLeaf(
   gate: Extract<PelagoPipelineGateSpec, { kind: 'json_path' }>
@@ -74,18 +61,20 @@ function updatePrimaryLeaf(
   return nextLeaf
 }
 
-function parseScalarValue(raw: string): string | number | boolean {
-  if (raw === 'true') {
-    return true
-  }
-  if (raw === 'false') {
-    return false
-  }
-  if (raw.trim() !== '' && Number.isFinite(Number(raw))) {
-    return Number(raw)
-  }
-  return raw
-}
+const parseScalarValue = (raw: string): string | number | boolean =>
+  raw === 'true'
+    ? true
+    : raw === 'false'
+      ? false
+      : raw.trim() !== '' && Number.isFinite(Number(raw))
+        ? Number(raw)
+        : raw
+
+const parseRequiredKeys = (raw: string): string[] =>
+  raw
+    .split(',')
+    .map((part) => part.trim())
+    .filter(Boolean)
 
 export function PelagoPipelineGateFields({
   node,
@@ -98,6 +87,7 @@ export function PelagoPipelineGateFields({
 }): React.JSX.Element {
   const t = useTranslate()
   const { gate } = node
+  const [reqKeysDraft, setReqKeysDraft] = useState<string | null>(null)
 
   const applyPreset = (
     preset: 'grounding90' | 'zeroUngrounded' | 'score90' | 'okTrue' | 'approval'
@@ -152,15 +142,9 @@ export function PelagoPipelineGateFields({
 
   const switchGateKind = (kind: PelagoPipelineGateSpec['kind']) => {
     if (kind === 'grounding') {
-      onChange({
-        ...node,
-        gate: { kind: 'grounding', minGroundingRate: 0.9, requireSchemaValid: true }
-      })
+      onChange({ ...node, gate: { kind: 'grounding', minGroundingRate: 0.9, requireSchemaValid: true } })
     } else if (kind === 'json_path') {
-      onChange({
-        ...node,
-        gate: { kind: 'json_path', condition: { path: 'output.ok', op: '=', value: true } }
-      })
+      onChange({ ...node, gate: { kind: 'json_path', condition: { path: 'output.ok', op: '=', value: true } } })
     } else if (kind === 'shell') {
       onChange({ ...node, gate: { kind: 'shell', command: 'echo ok', expectedExitCode: 0 } })
     } else {
@@ -311,76 +295,90 @@ export function PelagoPipelineGateFields({
             : leaf.value === undefined
               ? ''
               : String(leaf.value)
+          const requiredKeysText = reqKeysDraft ?? (gate.requiredKeys ?? []).join(', ')
           return (
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_5.5rem_minmax(0,1fr)]">
-              <Input
-                variant="code"
-                density="compact"
-                value={leaf.path}
-                placeholder="output.score"
-                onChange={(e) =>
-                  onChange({
-                    ...node,
-                    gate: {
-                      ...gate,
-                      condition: updatePrimaryLeaf(gate.condition, {
-                        ...leaf,
-                        path: e.target.value
-                      })
-                    }
-                  })
-                }
-              />
-              <Select
-                value={leaf.op}
-                onValueChange={(op) => {
-                  const parsedOp = parsePredicateOp(op)
-                  const nextLeaf: ZtcEventConditionLeaf =
-                    parsedOp === 'exists' || parsedOp === '!exists'
-                      ? { path: leaf.path, op: parsedOp }
-                      : { ...leaf, op: parsedOp }
-                  onChange({
-                    ...node,
-                    gate: { ...gate, condition: updatePrimaryLeaf(gate.condition, nextLeaf) }
-                  })
-                }}
-              >
-                <SelectTrigger size="sm" density="compact" className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {ZTC_EVENT_PREDICATE_OPS.map((op) => (
-                    <SelectItem key={op} value={op}>
-                      {op}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              {isUnary ? null : (
+            <div className="flex flex-col gap-2">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_5.5rem_minmax(0,1fr)]">
                 <Input
                   variant="code"
                   density="compact"
-                  value={displayVal}
-                  placeholder={isListOp ? 'ok, verified' : '90'}
-                  onChange={(e) => {
-                    const raw = e.target.value
-                    const val = isListOp
-                      ? raw
-                          .split(',')
-                          .map((part) => part.trim())
-                          .filter(Boolean)
-                          .map(parseScalarValue)
-                      : parseScalarValue(raw)
+                  value={leaf.path}
+                  placeholder="output.score"
+                  onChange={(e) =>
                     onChange({
                       ...node,
-                      gate: {
-                        ...gate,
-                        condition: updatePrimaryLeaf(gate.condition, { ...leaf, value: val })
-                      }
+                      gate: { ...gate, condition: updatePrimaryLeaf(gate.condition, { ...leaf, path: e.target.value }) }
+                    })
+                  }
+                />
+                <Select
+                  value={leaf.op}
+                  onValueChange={(op) => {
+                    const parsedOp = parsePredicateOp(op)
+                    const nextLeaf: ZtcEventConditionLeaf =
+                      parsedOp === 'exists' || parsedOp === '!exists'
+                        ? { path: leaf.path, op: parsedOp }
+                        : { ...leaf, op: parsedOp }
+                    onChange({
+                      ...node,
+                      gate: { ...gate, condition: updatePrimaryLeaf(gate.condition, nextLeaf) }
+                    })
+                  }}
+                >
+                  <SelectTrigger size="sm" density="compact" className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {ZTC_EVENT_PREDICATE_OPS.map((op) => (
+                      <SelectItem key={op} value={op}>
+                        {op}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                {isUnary ? null : (
+                  <Input
+                    variant="code"
+                    density="compact"
+                    value={displayVal}
+                    placeholder={isListOp ? 'ok, verified' : '90'}
+                    onChange={(e) => {
+                      const raw = e.target.value
+                      const val = isListOp
+                        ? parseRequiredKeys(raw).map(parseScalarValue)
+                        : parseScalarValue(raw)
+                      onChange({
+                        ...node,
+                        gate: { ...gate, condition: updatePrimaryLeaf(gate.condition, { ...leaf, value: val }) }
+                      })
+                    }}
+                  />
+                )}
+              </div>
+              <label className="flex flex-col gap-1">
+                <span className="text-3xs text-muted-foreground">
+                  {t(
+                    'pelago.pipelines.requiredKeysLabel',
+                    'Required JSON keys (comma-separated, optional)'
+                  )}
+                </span>
+                <Input
+                  variant="code"
+                  density="compact"
+                  value={requiredKeysText}
+                  placeholder="prev.summary, prev.keyPoints"
+                  onBlur={() => setReqKeysDraft(null)}
+                  onChange={(e) => {
+                    const raw = e.target.value
+                    setReqKeysDraft(raw)
+                    const keys = parseRequiredKeys(raw)
+                    onChange({
+                      ...node,
+                      gate: { ...gate, requiredKeys: keys.length > 0 ? keys : undefined }
                     })
                   }}
                 />
-              )}
+              </label>
             </div>
           )
         })()

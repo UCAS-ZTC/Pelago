@@ -89,11 +89,12 @@ export function AppearancePane({
     (state) => state.clearAppearanceAccordionDeepLink
   )
   const isWebClient = isWebClientLocation()
+  const platform = getRendererAppPlatform()
   // Windows web clients have no local system tray; require desktop Electron.
-  const isDesktopWindows = getRendererAppPlatform() === 'win32' && !isWebClient
-  const isDesktopMac = getRendererAppPlatform() === 'darwin' && !isWebClient
+  const isDesktopWindows = platform === 'win32' && !isWebClient
+  const isDesktopMac = platform === 'darwin' && !isWebClient
   const tilingWindowModeEntry =
-    getRendererAppPlatform() === 'linux' && !isWebClient ? getTilingWindowModeEntry(t) : undefined
+    platform === 'linux' && !isWebClient ? getTilingWindowModeEntry(t) : undefined
   // The new card style ignores the layout, and switching it would reset the user's card picks.
   const drawsNewWorktreeCards = useAppStore(selectDrawsNewWorktreeCards)
   const workspaceCardLayoutEntry = drawsNewWorktreeCards ? undefined : getWorkspaceCardLayoutEntry()
@@ -226,10 +227,17 @@ export function AppearancePane({
         <SettingsGroup>
           <SearchableSetting
             title={t('auto.components.settings.AppearancePane.907888cd09', 'App icon')}
-            description={t(
-              'auto.components.settings.AppearancePane.0cd9b8228f',
-              'Choose the app icon shown in the Dock and window switcher.'
-            )}
+            description={
+              platform === 'win32'
+                ? t(
+                    'pelago.settings.appearance.appIconDescWindows',
+                    'Choose the app icon shown in the taskbar and window switcher.'
+                  )
+                : t(
+                    'auto.components.settings.AppearancePane.0cd9b8228f',
+                    'Choose the app icon shown in the Dock and window switcher.'
+                  )
+            }
             keywords={getAppIconEntries().flatMap((entry) => [
               entry.title,
               entry.description ?? '',
@@ -241,6 +249,17 @@ export function AppearancePane({
               value={normalizeAppIconId(settings.appIcon)}
               onChange={(appIcon) => updateSettings({ appIcon })}
             />
+            <p className="mt-2 text-center text-xs text-muted-foreground">
+              {platform === 'win32'
+                ? t(
+                    'pelago.settings.appearance.appIconDescWindows',
+                    'Choose the app icon shown in the taskbar and window switcher.'
+                  )
+                : t(
+                    'auto.components.settings.AppearancePane.0cd9b8228f',
+                    'Choose the app icon shown in the Dock and window switcher.'
+                  )}
+            </p>
           </SearchableSetting>
         </SettingsGroup>
       ) : null}

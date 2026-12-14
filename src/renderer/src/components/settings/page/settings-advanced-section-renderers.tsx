@@ -107,7 +107,7 @@ export function renderPluginsSettingsSection(
   context: SettingsRenderContext
 ): React.JSX.Element | null {
   const { model, view } = context
-  return model.showDesktopOnlySettings ? (
+  return model.showDesktopOnlySettings && model.settings.pelagoCloudCompatEnabled === true ? (
     <PluginsSettingsSection
       mounted={view.isSectionMounted('plugins')}
       settings={model.settings}

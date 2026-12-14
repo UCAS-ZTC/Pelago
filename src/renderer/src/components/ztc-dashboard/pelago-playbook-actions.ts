@@ -4,6 +4,11 @@ import type { Translate } from '@/i18n/use-translate'
 import type { ZtcDashboardSection } from '@/store/slices/ui/ui-slice-contract-core'
 import { addZtcSharedMemory } from '../settings/bots/ztc-shared/ztc-shared-bot-client'
 import {
+  buildLocalWebhookCurlSnippet,
+  ZTC_LOCAL_WEBHOOK_DEFAULT_PORT,
+  ZTC_LOCAL_WEBHOOK_DEFAULT_TOPIC
+} from '../ztc-events/ZtcEventRulePresets'
+import {
   configureZtcWebhook,
   getZtcWebhookStatus,
   upsertZtcEventRule
@@ -270,15 +275,16 @@ export async function executePelagoPlaybook(
 
   await configureZtcWebhook({ enabled: true }, target)
   const status = await getZtcWebhookStatus(true, target)
-  const endpoint = (
-    status.webhook.url ?? `http://127.0.0.1:${status.webhook.port}/events/<topic>`
-  ).replace('<topic>', 'training')
-  const snippet = [
-    `curl -X POST "${endpoint}"`,
-    `-H "Authorization: Bearer ${status.webhook.token ?? '<TOKEN>'}"`,
-    `-H "Content-Type: application/json"`,
-    `-d '{"ok":true,"step":"ep-1","value":94.2}'`
-  ].join(' \\\n  ')
+  const port = status.webhook.port ?? ZTC_LOCAL_WEBHOOK_DEFAULT_PORT
+  const endpoint = (status.webhook.url ?? `http://127.0.0.1:${port}/events/<topic>`).replace(
+    '<topic>',
+    ZTC_LOCAL_WEBHOOK_DEFAULT_TOPIC
+  )
+  const snippet = buildLocalWebhookCurlSnippet({
+    endpoint,
+    token: status.webhook.token,
+    body: { ok: true, step: 'ep-1', value: 94.2, source: 'local' }
+  })
   await navigator.clipboard.writeText(snippet).catch(() => {})
   await onEventsChanged()
   toast.success(

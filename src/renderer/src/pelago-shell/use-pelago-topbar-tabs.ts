@@ -104,12 +104,16 @@ export function buildPelagoTopBarSubNav({
   ztcSection,
   sharedHubTab,
   isWebClient,
+  cloudCompatEnabled,
+  pluginSystemEnabled,
   t
 }: {
   activeView: TopLevelView
   ztcSection: ZtcDashboardSection
   sharedHubTab: ZtcSharedHubTab
   isWebClient: boolean
+  cloudCompatEnabled?: boolean
+  pluginSystemEnabled?: boolean
   t: Translate
 }): { ariaLabel: string; tabs: PelagoTopBarSubTab[] } {
   if (activeView === 'ztc-dashboard' && ztcSection === 'shared') {
@@ -171,6 +175,13 @@ export function buildPelagoTopBarSubNav({
     return { ariaLabel: '', tabs: [] }
   }
 
+  const storeSettings = useAppStore.getState().settings
+  const effectiveCloudCompat =
+    cloudCompatEnabled ?? storeSettings?.pelagoCloudCompatEnabled === true
+  const effectivePluginSystem =
+    pluginSystemEnabled ?? storeSettings?.pluginSystemEnabled === true
+  const showPluginsTab = !isWebClient && effectiveCloudCompat && effectivePluginSystem
+
   return {
     ariaLabel: t('pelago.nav.automations', 'Automations'),
     tabs: [
@@ -204,16 +215,16 @@ export function buildPelagoTopBarSubNav({
         active: activeView === 'skills',
         onClick: () => runNav((s) => s.openSkillsPage())
       },
-      ...(isWebClient
-        ? []
-        : [
+      ...(showPluginsTab
+        ? [
             {
               id: 'plugins',
               label: t('pelago.nav.plugins', 'Plugins'),
               active: activeView === 'plugins',
               onClick: () => runNav((s) => s.openPluginsPage())
             }
-          ]),
+          ]
+        : []),
       {
         id: 'guide',
         label: t('pelago.nav.playbooks', 'Playbooks'),

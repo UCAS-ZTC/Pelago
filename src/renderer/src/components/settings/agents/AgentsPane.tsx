@@ -1,4 +1,5 @@
 import { useAppStore } from '@/store/index'
+import { hasAnyEnabledExternalAgents } from '../../../../../shared/agent-launch/catalog/pelago-external-agent-policy'
 import {
   getClaudeSubagentNavigationTitle,
   getClaudeSubagentNavigationDescription
@@ -62,6 +63,8 @@ export function AgentsPane({
   wslCapabilitiesLoading
 }: AgentsPaneProps): React.JSX.Element {
   const t = useTranslate()
+  const hasExternalAgents = hasAnyEnabledExternalAgents(settings.pelagoEnabledExternalAgents)
+  const showDeleteHistoryRow = showDeleteAgentHistory && !isPairedWebClientWindow()
   return (
     <div className="space-y-8">
       <AgentLaunchSettingsSection
@@ -70,16 +73,20 @@ export function AgentsPane({
         hostScope={hostScope}
         renderPermissions={renderAgentPermissions}
       />
-      <SettingsGroup>
-        <CodexHistorySharingSetting
-          settings={settings}
-          updateSettings={updateSettings}
-          hostScope={hostScope}
-        />
-        {showDeleteAgentHistory && !isPairedWebClientWindow() ? (
-          <DeleteAgentHistoryWithWorkspaceSetting settings={settings} hostScope={hostScope} />
-        ) : null}
-      </SettingsGroup>
+      {hasExternalAgents || showDeleteHistoryRow ? (
+        <SettingsGroup>
+          {hasExternalAgents ? (
+            <CodexHistorySharingSetting
+              settings={settings}
+              updateSettings={updateSettings}
+              hostScope={hostScope}
+            />
+          ) : null}
+          {showDeleteHistoryRow ? (
+            <DeleteAgentHistoryWithWorkspaceSetting settings={settings} hostScope={hostScope} />
+          ) : null}
+        </SettingsGroup>
+      ) : null}
       <SettingsGroup title={translateLocalExecutionHostLabel()}>
         <AgentRuntimeSetting
           settings={settings}
@@ -94,26 +101,31 @@ export function AgentsPane({
           wslDistros={wslDistros}
           wslCapabilitiesLoading={wslCapabilitiesLoading}
         />
-        <AgentStatusHooksSetting settings={settings} updateSettings={updateSettings} />
-        <AgentCliUpdateCheckSetting settings={settings} updateSettings={updateSettings} />
-        <SettingsSwitchRow
-          label={getClaudeSubagentNavigationTitle(t)}
-          description={getClaudeSubagentNavigationDescription(t)}
-          checked={settings.claudeSubagentNavigationEnabled !== false}
-          onChange={() =>
-            updateSettings({
-              claudeSubagentNavigationEnabled: settings.claudeSubagentNavigationEnabled === false
-            })
-          }
-          ariaLabel={getClaudeSubagentNavigationTitle(t)}
-        />
-        {!isPairedWebClientWindow() ? (
+        {hasExternalAgents ? (
           <>
-            <AgentWorkspaceTrustSetting settings={settings} updateSettings={updateSettings} />
-            <CodexTerminalServerIsolationSetting
-              settings={settings}
-              updateSettings={updateSettings}
+            <AgentStatusHooksSetting settings={settings} updateSettings={updateSettings} />
+            <AgentCliUpdateCheckSetting settings={settings} updateSettings={updateSettings} />
+            <SettingsSwitchRow
+              label={getClaudeSubagentNavigationTitle(t)}
+              description={getClaudeSubagentNavigationDescription(t)}
+              checked={settings.claudeSubagentNavigationEnabled !== false}
+              onChange={() =>
+                updateSettings({
+                  claudeSubagentNavigationEnabled:
+                    settings.claudeSubagentNavigationEnabled === false
+                })
+              }
+              ariaLabel={getClaudeSubagentNavigationTitle(t)}
             />
+            {!isPairedWebClientWindow() ? (
+              <>
+                <AgentWorkspaceTrustSetting settings={settings} updateSettings={updateSettings} />
+                <CodexTerminalServerIsolationSetting
+                  settings={settings}
+                  updateSettings={updateSettings}
+                />
+              </>
+            ) : null}
           </>
         ) : null}
         <AgentGeneratedTabTitlesSetting settings={settings} updateSettings={updateSettings} />
@@ -121,7 +133,9 @@ export function AgentsPane({
           <AgentAwakeSetting settings={settings} updateSettings={updateSettings} />
         ) : null}
       </SettingsGroup>
-      <AgentCacheTimerSection settings={settings} updateSettings={updateSettings} />
+      {hasExternalAgents ? (
+        <AgentCacheTimerSection settings={settings} updateSettings={updateSettings} />
+      ) : null}
     </div>
   )
 }

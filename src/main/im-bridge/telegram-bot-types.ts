@@ -42,6 +42,18 @@ export type TelegramMessage = {
   date?: number
   text?: string
   caption?: string
+  photo?: unknown
+  document?: unknown
+  audio?: unknown
+  voice?: unknown
+  video?: unknown
+  video_note?: unknown
+  sticker?: unknown
+  animation?: unknown
+  contact?: unknown
+  location?: unknown
+  venue?: unknown
+  poll?: unknown
 }
 
 export const TelegramMessageSchema = lazyZodSchema(() =>

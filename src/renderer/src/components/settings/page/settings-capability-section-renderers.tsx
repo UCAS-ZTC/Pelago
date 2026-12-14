@@ -1,5 +1,5 @@
 import { runtimeTargetEnvironmentId } from '@/runtime/rpc/targets/runtime-client-target'
-import { ArrowUpRight, SlidersHorizontal } from 'lucide-react'
+import { ArrowUpRight, Link2, ListChecks, SlidersHorizontal } from 'lucide-react'
 import { navigateFromRail } from '@/components/app-rail/app-rail-navigation'
 import { Button } from '@/components/ui/button'
 import { useAppStore } from '@/store/index'
@@ -9,6 +9,7 @@ import { AgentsPane } from '../agents/AgentsPane'
 import { ModelsSettingsPane } from '../models/ModelsSettingsPane'
 import { AgentDefaultSurfaceSection } from '../agents/surfaces/AgentDefaultSurfaceSection'
 import { ComputerUsePane } from '../computer-use/ComputerUsePane'
+import { LINEAR_INTEGRATION_SECTION_ID } from '../../integrations/task-trackers/task-provider-integration-section-ids'
 import { LinearAgentSkillPane } from '../skills/linear/LinearAgentSkillPane'
 import { OrchestrationPane } from '../orchestration/OrchestrationPane'
 import { VoicePane } from '../voice/VoicePane'
@@ -227,24 +228,73 @@ export function renderOrchestrationSettingsSection(
   )
 }
 
+function LinearSetupGuidanceCard({ t }: { t: Translate }): React.JSX.Element {
+  const openPane = (pane: 'integrations' | 'tasks', sectionId?: string) => {
+    const state = useAppStore.getState()
+    state.openSettingsTarget({ pane, repoId: null, ...(sectionId ? { sectionId } : {}) })
+    state.openSettingsPage()
+  }
+  return (
+    <div
+      data-pelago-linear-setup-card=""
+      className="flex flex-col gap-3 rounded-xl border border-border bg-card p-5"
+    >
+      <div className="space-y-1">
+        <p className="text-sm font-medium text-foreground">
+          {t(
+            'pelago.settings.linear.notConnectedTitle',
+            'Connect Linear to enable the Linear skill'
+          )}
+        </p>
+        <p className="text-xs leading-relaxed text-muted-foreground">
+          {t(
+            'pelago.settings.linear.notConnectedDesc',
+            'Add a Linear API key in Integrations or configure Task Sources first. Once connected, you can install the Linear agent skill, browse issues, and link workspaces.'
+          )}
+        </p>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          type="button"
+          size="xs"
+          onClick={() => openPane('integrations', LINEAR_INTEGRATION_SECTION_ID)}
+        >
+          <Link2 className="size-3.5" aria-hidden="true" />
+          <span>{t('pelago.settings.linear.connectBtn', 'Connect Linear')}</span>
+        </Button>
+        <Button type="button" size="xs" variant="outline" onClick={() => openPane('tasks')}>
+          <ListChecks className="size-3.5" aria-hidden="true" />
+          <span>{t('pelago.settings.linear.openTasksBtn', 'Task sources')}</span>
+        </Button>
+      </div>
+    </div>
+  )
+}
+
 export function renderLinearSettingsSection(
   context: SettingsRenderContext,
   t: Translate = translate
-): React.JSX.Element | null {
+): React.JSX.Element {
   const { model, navigation, view } = context
-  return model.linearConnected ? (
+  return (
     <SettingsSection
       id="linear"
       title={t('auto.components.settings.Settings.linearTitle', 'Linear')}
       description={t(
-        'auto.components.settings.Settings.linearDescription',
-        'How Linear works in Orca, setup checklist, agent skill, and example prompts.'
+        'pelago.settings.linear.description',
+        'How Linear works in Pelago, setup checklist, agent skill, and example prompts.'
       )}
       searchEntries={navigation.getSectionSearchEntries('linear')}
     >
-      {view.isSectionMounted('linear') ? <LinearAgentSkillPane /> : null}
+      {view.isSectionMounted('linear') ? (
+        model.linearConnected ? (
+          <LinearAgentSkillPane />
+        ) : (
+          <LinearSetupGuidanceCard t={t} />
+        )
+      ) : null}
     </SettingsSection>
-  ) : null
+  )
 }
 
 export function renderDesktopCapabilitySettingsSections(

@@ -29,6 +29,10 @@ import {
   DialogTitle
 } from '@/components/ui/dialog'
 import NewWorkspaceComposerCard from '@/components/new-workspace/composer/NewWorkspaceComposerCard'
+import {
+  isPelagoDirectSupportedForComposerCard,
+  resolveComposerModalQuickAgent
+} from './new-workspace-pelago-direct-eligibility'
 import { restoreAgentSettingsInvoker } from '@/components/agent/restore-agent-settings-invoker'
 import { useLatchedOpen } from '@/app-shell/root-surfaces/use-latched-open'
 import { useComposerHostedAddProject } from '../project-selection/use-composer-hosted-add-project'
@@ -37,10 +41,6 @@ import {
   composerLaunchWorkspace,
   quickWorkspacePickerInputs
 } from '@/lib/workspace/creation/quick-workspace-agent-selection'
-import {
-  pickQuickWorkspaceAgent,
-  resolveQuickWorkspaceAgentSelection
-} from '../../../../../shared/agent-launch/catalog/quick-workspace-agent-selection'
 import { useAgentsOfferedForLaunch } from '@/lib/agent-session/launch/inventory/host-chat-program-acquisition'
 import { shouldAllowComposerEnterSubmitTarget } from '@/lib/workspace/creation/new-workspace-enter-guard'
 import { isScreenSubmitShortcut } from '@/lib/keyboard/screen-submit-shortcut'
@@ -129,6 +129,7 @@ function QuickTabBody({
 }): React.JSX.Element {
   const t = useTranslate()
   const settings = useAppStore((s) => s.settings)
+  const projects = useAppStore((s) => s.projects)
   const {
     cardProps,
     composerRef,
@@ -170,7 +171,12 @@ function QuickTabBody({
   // The picker rows' workspace when known, so the offered list and the rows read one host.
   const launchWorkspace =
     cardProps.agentRows?.target.workspace ?? composerLaunchWorkspace(cardProps)
-  const offeredAgentIds = useAgentsOfferedForLaunch(launchWorkspace, cardProps.detectedAgentIds)
+  const allowPelagoDirect = isPelagoDirectSupportedForComposerCard(
+    cardProps,
+    projects,
+    settings?.localWindowsRuntimeDefault
+  )
+  const rawOfferedAgentIds = useAgentsOfferedForLaunch(launchWorkspace, cardProps.detectedAgentIds)
   const detected = cardProps.detectedAgentIds ? [...cardProps.detectedAgentIds] : null
   const choicePending = (agent: TuiAgent): boolean =>
     agentChoicePending(useAppStore.getState(), agent, launchWorkspace, detected)
@@ -180,30 +186,21 @@ function QuickTabBody({
     cardProps.agentRows?.detectionTarget,
     { wakeOnOpen: true }
   )
-  // The rows' host list governs picks; until a paired server states it, preselect by this client's list.
-  const disabledTuiAgents = observation.preferences.disabledTuiAgents
-  // Pending discovery preserves the existing catalog fallback; current facts settle the default.
-  const preferredQuickAgent = pickQuickWorkspaceAgent(
-    settings?.defaultTuiAgent,
-    cardProps.detectedAgentIds,
-    observation.preferencesInherited ? settings?.disabledTuiAgents : disabledTuiAgents,
-    offeredAgentIds,
-    choicePending
-  )
-  // An explicit pick stays valid where it opens as a chat without its CLI.
-  const resolvedQuickAgentSelection = resolveQuickWorkspaceAgentSelection({
-    quickAgentOverride,
-    preferredQuickAgent,
-    detectedAgentIds: cardProps.detectedAgentIds,
-    offeredAgentIds,
-    selectedChoiceUnresolved: Boolean(quickAgentOverride && choicePending(quickAgentOverride)),
-    disabledTuiAgents
-  })
-  if (resolvedQuickAgentSelection.quickAgentOverride !== quickAgentOverride) {
-    // Repair invalid picks before children render an unavailable option.
-    setQuickAgentOverride(resolvedQuickAgentSelection.quickAgentOverride)
+  const { offeredAgentIds, quickAgent, quickAgentOverride: nextQuickAgentOverride } =
+    resolveComposerModalQuickAgent({
+      allowPelagoDirect,
+      defaultTuiAgent: settings?.defaultTuiAgent,
+      detectedAgentIds: cardProps.detectedAgentIds,
+      offeredAgentIds: rawOfferedAgentIds,
+      disabledTuiAgents: observation.preferencesInherited
+        ? settings?.disabledTuiAgents
+        : observation.preferences.disabledTuiAgents,
+      quickAgentOverride,
+      choicePending
+    })
+  if (nextQuickAgentOverride !== quickAgentOverride) {
+    setQuickAgentOverride(nextQuickAgentOverride)
   }
-  const quickAgent = resolvedQuickAgentSelection.quickAgent
   const chipAgentIds =
     offeredAgentIds &&
     new Set([...offeredAgentIds, ...(quickAgent && choicePending(quickAgent) ? [quickAgent] : [])])
@@ -220,16 +217,16 @@ function QuickTabBody({
   const createDisabled = formDisabled || !launchSelection.ready
 
   const handleQuickAgentChange = useCallback(
-    (
-      agent: TuiAgent | null,
-      surface?: AgentLaunchSurface,
-      draft?: AgentPickerDraft,
-      entry?: AgentPickerEntry
-    ) => {
-      setQuickAgentOverride(agent)
-      setQuickAgentPick({ agent, surface, draft, entry, contextKey: observation.contextKey })
+    (agent: TuiAgent | null, surface?: AgentLaunchSurface, draft?: AgentPickerDraft, entry?: AgentPickerEntry) => {
+      const nextAgent = !allowPelagoDirect && agent === 'pelago-direct' ? null : agent
+      setQuickAgentOverride(nextAgent)
+      setQuickAgentPick({
+        agent: nextAgent,
+        ...(nextAgent ? { surface, draft, entry } : {}),
+        contextKey: observation.contextKey
+      })
     },
-    [observation.contextKey]
+    [allowPelagoDirect, observation.contextKey]
   )
 
   const handleCreate = useCallback(async (): Promise<void> => {

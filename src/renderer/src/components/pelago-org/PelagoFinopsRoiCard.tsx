@@ -16,14 +16,54 @@ import type { Bot } from '../../../../shared/bot-types'
 import {
   analyzePelagoFinopsRoi,
   mergePelagoRoiPolicyPatch,
-  wouldWidenMaxTier,
   type PelagoFinopsRoiRecommendation
 } from '../../../../shared/ztc-bots/pelago-finops-roi'
+import type { PelagoDepartmentRecord } from '../../../../shared/ztc-bots/pelago-department-schema'
+import { ancestorDepartmentsOf } from '../../../../shared/ztc-bots/pelago-department-tree'
+import { resolveEffectiveModelPolicy } from '../../../../shared/ztc-bots/pelago-model-policy-resolution'
 import type { PelagoModelFinopsSummary } from '../../../../shared/ztc-bots/pelago-model-finops-types'
 import type { PelagoRoutableTier } from '../../../../shared/ztc-bots/pelago-model-registry-schema'
+import { normalizeBotOrg } from '../../../../shared/ztc-bots/pelago-org-tree'
 import { PelagoFinopsRoiApplyDialog, type PelagoRoiApplyMode } from './PelagoFinopsRoiDialog'
 import { isPelagoModelPolicy, type PelagoModelPolicy } from './pelago-roi-policy-guard'
 import { formatFinopsUsd } from './use-pelago-finops-preview'
+
+/** Resolves each bot's effective 3-layer (Company -> Department -> Bot) `maxTier` for FinOps ROI suppression. */
+export function buildEffectiveFinopsMaxTierByBot(
+  bots: readonly Bot[] | undefined,
+  companyPolicy: PelagoModelPolicy | null | undefined,
+  departments: readonly PelagoDepartmentRecord[] | undefined,
+  appliedBotIds: readonly string[] = []
+): Map<string, PelagoRoutableTier | undefined> {
+  const map = new Map<string, PelagoRoutableTier | undefined>()
+  const deptList = departments ?? []
+  if (bots) {
+    for (const bot of bots) {
+      const org = normalizeBotOrg(bot)
+      const deptId = org.departmentId ?? deptList.find((d) => d.headBotId === bot.id)?.deptId ?? null
+      const departmentChain = deptId
+        ? [
+            ...ancestorDepartmentsOf(deptList, deptId)
+              .toReversed()
+              .map((d) => d.modelPolicy),
+            deptList.find((d) => d.deptId === deptId)?.modelPolicy
+          ]
+        : []
+      const effective = resolveEffectiveModelPolicy({
+        company: companyPolicy,
+        departmentChain,
+        bot: bot.modelPolicy
+      })
+      map.set(bot.id, effective.maxTier)
+    }
+  }
+  for (const botId of appliedBotIds) {
+    if (map.get(botId) !== 'economy') {
+      map.set(botId, 'balanced')
+    }
+  }
+  return map
+}
 
 type FrontierRec = Extract<PelagoFinopsRoiRecommendation, { kind: 'frontier_overload' }>
 type PendingApply = { rec: FrontierRec; employeeName: string; targetKey: string }
@@ -38,6 +78,7 @@ export function PelagoFinopsRoiCard({
   botNameById,
   bots,
   companyPolicy,
+  departments,
   offline = false,
   collapsible = false,
   onPolicyApplied
@@ -47,6 +88,7 @@ export function PelagoFinopsRoiCard({
   botNameById: ReadonlyMap<string, string>
   bots?: readonly Bot[]
   companyPolicy?: PelagoModelPolicy | null
+  departments?: readonly PelagoDepartmentRecord[]
   offline?: boolean
   collapsible?: boolean
   onPolicyApplied?: () => void
@@ -78,27 +120,10 @@ export function PelagoFinopsRoiCard({
     }
   }, [])
 
-  const effectiveMaxTierByBot = useMemo(() => {
-    const map = new Map<string, PelagoRoutableTier | undefined>()
-    if (bots) {
-      for (const bot of bots) {
-        const botPolicy = bot.modelPolicy
-        const inherited = botPolicy?.inheritParent === false ? undefined : companyPolicy?.maxTier
-        const botMax = botPolicy?.maxTier
-        const effectiveMax =
-          botMax && inherited
-            ? wouldWidenMaxTier(inherited, botMax)
-              ? inherited
-              : botMax
-            : (botMax ?? inherited)
-        map.set(bot.id, effectiveMax)
-      }
-    }
-    for (const botId of appliedBotIds) {
-      map.set(botId, 'balanced')
-    }
-    return map
-  }, [appliedBotIds, bots, companyPolicy?.maxTier])
+  const effectiveMaxTierByBot = useMemo(
+    () => buildEffectiveFinopsMaxTierByBot(bots, companyPolicy, departments, appliedBotIds),
+    [appliedBotIds, bots, companyPolicy, departments]
+  )
 
   const report = useMemo(
     () => analyzePelagoFinopsRoi(summary, effectiveMaxTierByBot, companyPolicy?.maxTier),

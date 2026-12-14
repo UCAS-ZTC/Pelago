@@ -92,10 +92,12 @@ export function SkillsPageHeader({
             />
           ) : null}
           <RailPageMoreMenu>
-            <DropdownMenuItem onSelect={onManageInstalls}>
-              <History />
-              {t('auto.components.skills.SkillsPage.c13b82793c', 'Manage installs')}
-            </DropdownMenuItem>
+            {sharingEnabled ? (
+              <DropdownMenuItem onSelect={onManageInstalls}>
+                <History />
+                {t('auto.components.skills.SkillsPage.c13b82793c', 'Manage installs')}
+              </DropdownMenuItem>
+            ) : null}
             {sharingEnabled ? (
               <DropdownMenuItem onSelect={onOpenSharedLinks}>
                 <Link2 />

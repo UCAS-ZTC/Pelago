@@ -1,7 +1,6 @@
 import { shallow } from 'zustand/shallow'
 import { useAppStoreWithHostStatuses } from '@/store/slices/runtime-status/views/use-runtime-status-view'
 import { useSupportedGroupHookSettings } from '../repository/hooks/use-supported-group-hook-settings'
-import type { ProjectGroupSettingsEntry } from '../repository/hooks/use-supported-group-hook-settings'
 import { useMemo } from 'react'
 import {
   getRuntimeEnvironmentsSearchEntry,
@@ -27,9 +26,7 @@ import {
   useChatSettingsOwnPermissions,
   useStructuredAgentSessionHostQueuesMessages
 } from '@/runtime/native-chat/host-capabilities/structured-agent-session-host-capability'
-import type { ProjectGroupingModel } from '../../../../../shared/sidebar-list/sections/project-section-grouping'
 import { useBots, useBotsEnabled } from '@/lib/bot-catalog'
-import type { Bot } from '../../../../../shared/bot-types'
 import {
   buildCapabilitySettingsSections,
   buildSetupSettingsSections
@@ -60,6 +57,18 @@ import type { SettingsNavSection } from '@/components/settings/navigation/settin
 import type { Repo } from '../../../../../shared/repository/repo-types'
 import type { SettingsNavigationBuildOptions } from './settings-navigation-build-options'
 
+type BuildSettingsNavigationMetadataInput = Omit<
+  Partial<SettingsNavigationBuildOptions>,
+  'isMac' | 'isWindows' | 'isWebClient' | 'repos' | 'optInOnlyExperiments'
+> & {
+  isMac: boolean
+  isWindows: boolean
+  isWebClient: boolean
+  repos: readonly Repo[]
+  showAgentDashboardExperiment?: boolean
+  showTerminalAttentionExperiment?: boolean
+}
+
 export function buildSettingsNavigationMetadata(
   {
     isMac,
@@ -82,36 +91,12 @@ export function buildSettingsNavigationMetadata(
     isLinearConnected = false,
     accountSelfDeleteAvailable = false,
     mcpServersAvailable = false,
+    pelagoEnabledExternalAgents = [],
     repos,
     bots = [],
     projectGroups,
     projectGrouping
-  }: {
-    isMac: boolean
-    isWindows: boolean
-    isLocalWindowsHost?: boolean
-    isWindowsTerminalHost?: boolean
-    isWebClient: boolean
-    botsEnabled?: boolean
-    hostQueuesMessages?: boolean
-    typedChatPermissions?: boolean
-    managedBrowserCreationEnabled?: boolean
-    mobileEmulatorCreationEnabled?: boolean
-    showWorkspaceCardLayout?: boolean
-    worktreeCardStyleInSettings?: boolean
-    floatingWorkspaceInSettings?: boolean
-    floatingWorkspaceShortcutsActive?: boolean
-    isDev?: boolean
-    showAgentDashboardExperiment?: boolean
-    showTerminalAttentionExperiment?: boolean
-    isLinearConnected?: boolean
-    accountSelfDeleteAvailable?: boolean
-    mcpServersAvailable?: boolean
-    projectGroups?: readonly ProjectGroupSettingsEntry[]
-    repos: readonly Repo[]
-    bots?: readonly Bot[]
-    projectGrouping?: ProjectGroupingModel
-  },
+  }: BuildSettingsNavigationMetadataInput,
   t?: Translate
 ): SettingsNavSection[] {
   const terminalPaneSearchEntries = getTerminalPaneSearchEntries(
@@ -150,6 +135,7 @@ export function buildSettingsNavigationMetadata(
     isLinearConnected,
     accountSelfDeleteAvailable,
     mcpServersAvailable,
+    pelagoEnabledExternalAgents,
     repos,
     bots,
     projectGroups,
@@ -266,6 +252,7 @@ export function useSettingsNavigationMetadata(
               isLinearConnected,
               accountSelfDeleteAvailable,
               mcpServersAvailable,
+              pelagoEnabledExternalAgents: settings?.pelagoEnabledExternalAgents,
               repos,
               bots,
               projectGroups,
@@ -298,6 +285,7 @@ export function useSettingsNavigationMetadata(
       isLinearConnected,
       accountSelfDeleteAvailable,
       mcpServersAvailable,
+      settings?.pelagoEnabledExternalAgents,
       repos,
       bots,
       projectGroups,

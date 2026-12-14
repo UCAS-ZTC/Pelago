@@ -11,6 +11,11 @@ import { useTranslate } from '@/i18n/use-translate'
 import { runWithFinally } from '@/lib/run-with-finally'
 import type { ZtcLocalWebhookStatus } from '../../../../shared/ztc-events/ztc-event-types'
 import {
+  buildLocalWebhookCurlSnippet,
+  ZTC_LOCAL_WEBHOOK_DEFAULT_PORT,
+  ZTC_LOCAL_WEBHOOK_DEFAULT_TOPIC
+} from './ZtcEventRulePresets'
+import {
   configureZtcWebhook,
   getZtcWebhookStatus,
   type ZtcEventsRpcTarget
@@ -30,7 +35,7 @@ export function ZtcLocalWebhookCard({
   const [portDraft, setPortDraft] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
-  const displayPort = portDraft ?? String(webhook?.port ?? 48791)
+  const displayPort = portDraft ?? String(webhook?.port ?? ZTC_LOCAL_WEBHOOK_DEFAULT_PORT)
 
   const applyConfig = async (
     params: { enabled: boolean; port?: number; rotateToken?: boolean },
@@ -107,21 +112,21 @@ export function ZtcLocalWebhookCard({
           if (!token || !baseUrl) {
             const res = await getZtcWebhookStatus(true, target)
             token = res.webhook.token ?? null
-            baseUrl = res.webhook.url ?? `http://127.0.0.1:${res.webhook.port}/events/<topic>`
+            baseUrl =
+              res.webhook.url ??
+              `http://127.0.0.1:${res.webhook.port ?? ZTC_LOCAL_WEBHOOK_DEFAULT_PORT}/events/<topic>`
             if (token) {
               setRevealedToken(token)
             }
           }
-          const endpoint = (baseUrl ?? 'http://127.0.0.1:48791/events/<topic>').replace(
-            '<topic>',
-            'custom'
-          )
-          const snippet = [
-            `curl -X POST "${endpoint}"`,
-            `-H "Authorization: Bearer ${token ?? '<TOKEN>'}"`,
-            `-H "Content-Type: application/json"`,
-            `-d '{"ok":true,"score":95}'`
-          ].join(' \\\n  ')
+          const endpoint = (
+            baseUrl ?? `http://127.0.0.1:${ZTC_LOCAL_WEBHOOK_DEFAULT_PORT}/events/<topic>`
+          ).replace('<topic>', ZTC_LOCAL_WEBHOOK_DEFAULT_TOPIC)
+          const snippet = buildLocalWebhookCurlSnippet({
+            endpoint,
+            token,
+            body: { ok: true, source: 'local' }
+          })
           await navigator.clipboard.writeText(snippet)
           toast.success(t('ztc.events.webhook.curlCopied', 'Copied local webhook curl command.'))
         } catch (err) {

@@ -6,9 +6,11 @@ import {
   filterBotAgentsByPelagoPolicy,
   filterVisiblePelagoAgents,
   hasAnyEnabledExternalAgents,
+  isAccountProviderAllowedByPelagoPolicy,
   isBotAgentAllowedByPelagoPolicy,
   isExternalAgentVisibleInPelago,
   isExternalIdeAgent,
+  isStatsUsageTabAllowedByPelagoPolicy,
   isStatusBarProviderAllowedByPelagoPolicy,
   normalizePelagoDefaultModelFabric,
   normalizePelagoEnabledExternalAgents
@@ -233,5 +235,30 @@ describe('pelago-external-agent-policy', () => {
       'pelago-direct',
       'opencode'
     ])
+  })
+
+  it('gates Settings -> Accounts provider sections and Settings -> Stats usage tabs strictly by pelagoEnabledExternalAgents', () => {
+    expect(isAccountProviderAllowedByPelagoPolicy('claude', [])).toBe(false)
+    expect(isAccountProviderAllowedByPelagoPolicy('codex', [])).toBe(false)
+    expect(isAccountProviderAllowedByPelagoPolicy('opencode', [])).toBe(false)
+    expect(isAccountProviderAllowedByPelagoPolicy('devin', [])).toBe(false)
+    expect(isAccountProviderAllowedByPelagoPolicy('deepseek', [])).toBe(false)
+
+    expect(isAccountProviderAllowedByPelagoPolicy('claude', ['claude'])).toBe(true)
+    expect(isAccountProviderAllowedByPelagoPolicy('opencode', ['opencode2'])).toBe(true)
+    expect(isAccountProviderAllowedByPelagoPolicy('devin', ['devin'])).toBe(true)
+    expect(isAccountProviderAllowedByPelagoPolicy('deepseek', ['reasonix'])).toBe(true)
+    expect(isAccountProviderAllowedByPelagoPolicy('cursor', ['claude'])).toBe(false)
+
+    expect(isStatsUsageTabAllowedByPelagoPolicy('claude', [])).toBe(false)
+    expect(isStatsUsageTabAllowedByPelagoPolicy('codex', [])).toBe(false)
+    expect(isStatsUsageTabAllowedByPelagoPolicy('opencode', [])).toBe(false)
+    expect(isStatsUsageTabAllowedByPelagoPolicy('muse', [])).toBe(false)
+    expect(isStatsUsageTabAllowedByPelagoPolicy('grok', [])).toBe(false)
+
+    expect(isStatsUsageTabAllowedByPelagoPolicy('claude', ['claude-agent-teams'])).toBe(true)
+    expect(isStatsUsageTabAllowedByPelagoPolicy('opencode', ['opencode'])).toBe(true)
+    expect(isStatsUsageTabAllowedByPelagoPolicy('grok', ['grok'])).toBe(true)
+    expect(isStatsUsageTabAllowedByPelagoPolicy('muse', ['claude'])).toBe(false)
   })
 })

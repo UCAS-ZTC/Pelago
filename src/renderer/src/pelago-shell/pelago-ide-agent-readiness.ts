@@ -43,10 +43,11 @@ export function isModelFabricReady(
   return routeGroups.some((group) => isModelFabricRouteGroupRunnable(group, byId))
 }
 
-/** Orders available coding agents while filtering local external CLIs through the user's opt-in setting. */
+/** Orders available coding agents while filtering local external CLIs through the user's opt-in setting and excluding Pelago Direct on remote/WSL targets. */
 export function resolvePelagoIdeAvailableAgents({
   detectedAgents,
   hostId,
+  isWslWorktree = false,
   pelagoDirectReady,
   fabricLoading,
   disabledTuiAgents,
@@ -54,14 +55,15 @@ export function resolvePelagoIdeAvailableAgents({
 }: {
   detectedAgents: readonly string[] | null | undefined
   hostId: ExecutionHostId
+  isWslWorktree?: boolean
   pelagoDirectReady: boolean
   fabricLoading: boolean
   disabledTuiAgents?: readonly TuiAgent[] | null
   pelagoEnabledExternalAgents?: readonly TuiAgent[] | null
 }): TuiAgent[] {
-  const isLocalHost = hostId === LOCAL_EXECUTION_HOST_ID
+  const isNativeLocal = hostId === LOCAL_EXECUTION_HOST_ID && !isWslWorktree
   const visibilitySettings =
-    isLocalHost && (pelagoEnabledExternalAgents !== undefined || disabledTuiAgents !== undefined)
+    isNativeLocal && (pelagoEnabledExternalAgents !== undefined || disabledTuiAgents !== undefined)
       ? {
           ...(disabledTuiAgents !== undefined
             ? { disabledTuiAgents: disabledTuiAgents ? [...disabledTuiAgents] : [] }
@@ -81,12 +83,12 @@ export function resolvePelagoIdeAvailableAgents({
     if (
       id !== 'pelago-direct' &&
       !external.includes(id) &&
-      (!isLocalHost || isExternalAgentVisibleInPelago(id, visibilitySettings))
+      (!isNativeLocal || isExternalAgentVisibleInPelago(id, visibilitySettings))
     ) {
       external.push(id)
     }
   }
-  if (!isLocalHost) {
+  if (!isNativeLocal) {
     return external.length > 0 ? external : ['claude']
   }
   const directAllowed = isExternalAgentVisibleInPelago('pelago-direct', visibilitySettings)

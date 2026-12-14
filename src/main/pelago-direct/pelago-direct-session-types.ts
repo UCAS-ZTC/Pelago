@@ -1,0 +1,121 @@
+// Shared dependency types for Pelago Direct session & runtime adapter.
+import type { AgentChatPermissionChoice } from '../../shared/agent-launch/permissions/agent-chat-permission-mode'
+import type { AgentSessionRecord } from '../../shared/agent-session/lifecycle/agent-session-record'
+import type { Bot } from '../../shared/bot-types'
+import type { ModelFabricSelectionRef } from '../../shared/model-fabric/model-fabric-identifiers'
+import type { NativeChatBlock } from '../../shared/native-chat/native-chat-types'
+import type { PelagoDepartmentRecord } from '../../shared/ztc-bots/pelago-department-schema'
+import type {
+  PelagoModelBudget,
+  PelagoRoutableTier
+} from '../../shared/ztc-bots/pelago-model-registry-schema'
+import type { PelagoVerifiedArtifact } from '../../shared/ztc-bots/pelago-verified-artifact-contract'
+import type { ReadOnlySessionMode } from '../bots/bot-look-around-policy'
+import type { AgentSessionJournalReads } from '../native-chat/agent-session-journal/journal-reads'
+import type { StructuredAgentSessionEventSink } from '../native-chat/agent-session-wire/journal-ingress/structured-agent-session-event-sink'
+import type { StructuredAgentSessionLifecycleEvent } from '../native-chat/agent-session-wire/providers/structured-agent-session-adapter'
+import type { StructuredAgentLaunchSources } from '../runtime/agent-session/launch/structured-agent-launch-composition'
+import type {
+  AttachmentUploadClaimChecker,
+  SessionUploadClaimChecker
+} from './pelago-direct-attachment-files'
+import type { buildDirectJournalIdentity } from './pelago-direct-journal-input'
+import type { PelagoDirectAttachedFilesCache } from './pelago-direct-local-commands'
+import type { PelagoDirectMcpBridge } from './pelago-direct-mcp-bridge'
+import type { PelagoDirectPromptRegistry } from './pelago-direct-prompt-registry'
+import type { PelagoDirectInteractionMode } from './pelago-direct-tool-definitions'
+
+export type PelagoDirectSessionDeps = {
+  sessionId: string
+  fence: number
+  spawnToken: string
+  generation: string
+  launchDirectory: string
+  sink: StructuredAgentSessionEventSink
+  reads: () => Pick<AgentSessionJournalReads, 'contextFloor' | 'visitItems' | 'cursor'>
+  readRecord: () => AgentSessionRecord | null
+  readBot: () => Bot | null
+  readGlobalDefaultModelFabric?: () => ModelFabricSelectionRef | null
+  initialBotId?: string | null
+  botToolsToken?: string
+  readActsForOwner?: () => boolean
+  resolveBotBudget?: (bot: Bot) => Promise<PelagoModelBudget | undefined>
+  resolveBotAllowedTiers?: (bot: Bot) => Promise<readonly PelagoRoutableTier[]>
+  listDepartments?: () => Promise<readonly PelagoDepartmentRecord[]>
+  listBots?: () => readonly Bot[]
+  saveVerifiedArtifact?: (artifact: PelagoVerifiedArtifact) => Promise<PelagoVerifiedArtifact>
+  readOnlyMode: ReadOnlySessionMode | null
+  standingInstructions: string | null
+  readonlyAllowedDirs?: readonly string[]
+  attachmentStoreRoot?: string | null
+  isAttachmentUploadClaimed?: SessionUploadClaimChecker
+  initialOptions: Readonly<Record<string, string>>
+  initialPermissionMode?: AgentChatPermissionChoice
+  onLifecycle: (event: StructuredAgentSessionLifecycleEvent) => void
+}
+
+export type PelagoDirectAdapterDeps = {
+  sources: StructuredAgentLaunchSources
+  reads: (
+    sessionId: string
+  ) => Pick<AgentSessionJournalReads, 'contextFloor' | 'visitItems' | 'cursor'>
+  readRecord: (sessionId: string) => AgentSessionRecord | null
+  readBotForSession?: (sessionId: string, record: AgentSessionRecord | null) => Bot | null
+  readGlobalDefaultModelFabric?: () => ModelFabricSelectionRef | null
+  resolveBotBudget?: (bot: Bot) => Promise<PelagoModelBudget | undefined>
+  resolveBotAllowedTiers?: (bot: Bot) => Promise<readonly PelagoRoutableTier[]>
+  listDepartments?: () => Promise<readonly PelagoDepartmentRecord[]>
+  listBots?: () => readonly Bot[]
+  attachmentStoreRoot?: string | null
+  isAttachmentUploadClaimed?: AttachmentUploadClaimChecker
+  readSessionActsForOwner?: (sessionId: string) => boolean
+  saveVerifiedArtifact?: (artifact: PelagoVerifiedArtifact) => Promise<PelagoVerifiedArtifact>
+  onLifecycle: (event: StructuredAgentSessionLifecycleEvent) => void
+}
+
+export type RunPelagoDirectSessionTurnParams = {
+  sessionId: string
+  fence: number
+  spawnToken: string
+  launchDirectory: string
+  sink: StructuredAgentSessionEventSink
+  reads: () => Pick<AgentSessionJournalReads, 'contextFloor' | 'visitItems' | 'cursor'>
+  prompts: PelagoDirectPromptRegistry
+  alwaysAllowed: Set<string>
+  readOnlyMode: ReadOnlySessionMode | null
+  standingInstructions: string | null
+  readonlyAllowedDirs?: readonly string[]
+  attachmentStoreRoot?: string | null
+  isAttachmentUploadClaimed?: SessionUploadClaimChecker
+  sessionAttachedCache?: PelagoDirectAttachedFilesCache
+  permissionChoice: AgentChatPermissionChoice
+  getPermissionChoice?: () => AgentChatPermissionChoice
+  turnId: string
+  turnIdentity: ReturnType<typeof buildDirectJournalIdentity>
+  turnScope: { kind: 'turn'; turnItemId: string }
+  userItemId: string
+  startedAt: number
+  requestedAt: number
+  text: string
+  userBlocks?: readonly NativeChatBlock[]
+  selection: { providerId: string; modelId: string }
+  explicit: boolean
+  interactionMode: PelagoDirectInteractionMode
+  skipIds: ReadonlySet<string>
+  bot: Bot | null
+  initialBotId?: string | null
+  botToolsToken?: string
+  readBot?: () => Bot | null
+  readActsForOwner?: () => boolean
+  worktreeId?: string | null
+  resolveBotBudget?: (bot: Bot) => Promise<PelagoModelBudget | undefined>
+  resolveBotAllowedTiers?: (bot: Bot) => Promise<readonly PelagoRoutableTier[]>
+  listDepartments?: () => Promise<readonly PelagoDepartmentRecord[]>
+  listBots?: () => readonly Bot[]
+  saveVerifiedArtifact?: (artifact: PelagoVerifiedArtifact) => Promise<PelagoVerifiedArtifact>
+  mcpBridge?: PelagoDirectMcpBridge
+  shouldEmitCompactionNotice?: (floorKey: string, count: number) => boolean
+  isEnded: () => boolean
+  controller: AbortController
+  onDone: () => void
+}

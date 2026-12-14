@@ -18,6 +18,7 @@ import {
 } from 'lucide-react'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import { navigateFromRail } from '@/components/app-rail/app-rail-navigation'
+import { isBotOrGroupHomeWorkspace } from '@/components/app-rail/pelago-code-workspace-switch'
 import { togglePelagoCodeSidebarMode } from '@/components/sidebar/pelago-code-sidebar-mode-store'
 import { translate } from '@/i18n/i18n'
 import { useAppStore } from '@/store/index'
@@ -44,7 +45,8 @@ function makeAction(
   descDefault: string,
   icon: LucideIcon,
   keywords: string,
-  run: () => void
+  run: () => void,
+  isAvailable: CmdJQuickAction['isAvailable'] = () => ({ available: true })
 ): CmdJQuickAction {
   return {
     id,
@@ -53,7 +55,7 @@ function makeAction(
     description: translate(descKey, descDefault),
     icon,
     verbKeywords: keywords.split(' '),
-    isAvailable: () => ({ available: true }),
+    isAvailable,
     run: async () => {
       run()
       return { status: 'ok' }
@@ -145,7 +147,11 @@ export function getPelagoNavigationQuickActions(): CmdJQuickAction[] {
             'Manage installed plugins and declarative extensions.',
             Blocks,
             'plugins extensions 插件 扩展 外掛 擴充',
-            nav((s) => s.openPluginsPage())
+            nav((s) => s.openPluginsPage()),
+            () =>
+              useAppStore.getState().settings?.pelagoCloudCompatEnabled === true
+                ? { available: true }
+                : { available: false, reason: 'client-action-unsupported' }
           )
         ]
       : []),
@@ -191,7 +197,17 @@ export function getPelagoNavigationQuickActions(): CmdJQuickAction[] {
       'Switch between flat Projects -> Sessions view and full multi-worktree Pro tree.',
       GitBranch,
       'simple pro worktree sessions sidebar 简洁 专业 簡潔 專業 模式',
-      () => togglePelagoCodeSidebarMode()
+      () => togglePelagoCodeSidebarMode(),
+      (ctx) => {
+        if (ctx.activeView !== 'terminal') {
+          return { available: false, reason: 'no-active-workspace' }
+        }
+        const hostId = useAppStore.getState().activeWorkspaceExecutionHostId
+        if (isBotOrGroupHomeWorkspace(ctx.activeWorktreeId, hostId)) {
+          return { available: false, reason: 'no-active-workspace' }
+        }
+        return { available: true }
+      }
     ),
     makeAction(
       'pelago-open-integrations',
