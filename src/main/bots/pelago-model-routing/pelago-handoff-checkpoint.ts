@@ -24,7 +24,8 @@ const MAX_INPUT_TRANSCRIPT_CHARS = 48_000
 
 export type HandoffCheckpointRunner = (
   prompt: string,
-  signal: AbortSignal
+  signal: AbortSignal,
+  meta?: { botId?: string }
 ) => Promise<{ text: string; modelUsed: string } | null>
 
 let registeredRunner: HandoffCheckpointRunner | null = null
@@ -108,6 +109,7 @@ export async function resolveSmartHandoffCheckpoint(input: {
   messageCount: number
   excerptText: string
   modifiedFiles: readonly string[]
+  botId?: string
   smartCheckpoint?: boolean
   timeoutMs?: number
   runner?: HandoffCheckpointRunner | null
@@ -145,7 +147,10 @@ export async function resolveSmartHandoffCheckpoint(input: {
   }
   const prompt = buildCheckpointPrompt(input.excerptText, input.modifiedFiles)
   const timeoutMs = Math.max(50, Math.min(30_000, input.timeoutMs ?? HANDOFF_CHECKPOINT_TIMEOUT_MS))
-  const generated = await runWithTimeout((signal) => activeRunner(prompt, signal), timeoutMs)
+  const generated = await runWithTimeout(
+    (signal) => activeRunner(prompt, signal, input.botId ? { botId: input.botId } : undefined),
+    timeoutMs
+  )
   if (!generated || !generated.text.trim()) {
     return null
   }

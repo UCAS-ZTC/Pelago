@@ -151,6 +151,10 @@ export function PelagoIdeExplorerSidebar({
                     onClick={() => {
                       if (tab.id === 'worktrees') {
                         useAppStore.getState().setSidebarOpen(true)
+                      } else if (tab.id === 'explorer') {
+                        useAppStore.getState().setRightSidebarExplorerView('files')
+                      } else if (tab.id === 'search') {
+                        useAppStore.getState().setRightSidebarExplorerView('search')
                       }
                       setPelagoIdeLeftTab(tab.id)
                     }}

@@ -18,6 +18,7 @@ import {
 export type AgentLaunchPreferences = Readonly<{
   defaultTuiAgent: GlobalSettings['defaultTuiAgent'] | undefined
   disabledTuiAgents: GlobalSettings['disabledTuiAgents'] | undefined
+  pelagoEnabledExternalAgents?: GlobalSettings['pelagoEnabledExternalAgents']
   agentLaunchChoices?: GlobalSettings['agentLaunchChoices']
   agentDefaultArgs?: GlobalSettings['agentDefaultArgs']
   agentPermissionDefault?: GlobalSettings['agentPermissionDefault']

@@ -1,9 +1,14 @@
 import type { GlobalSettings } from '../../settings/global-settings-types'
 import type { TuiAgent } from '../../agent-launch/catalog/tui-agent'
-import { isTuiAgentEnabled } from '../../agent-launch/catalog/tui-agent-selection'
+import { isExternalAgentVisibleInPelago } from '../../agent-launch/catalog/pelago-external-agent-policy'
 
 export type AgentStatusHooksSettings =
-  | Partial<Pick<GlobalSettings, 'agentStatusHooksEnabled' | 'disabledTuiAgents'>>
+  | Partial<
+      Pick<
+        GlobalSettings,
+        'agentStatusHooksEnabled' | 'disabledTuiAgents' | 'pelagoEnabledExternalAgents'
+      >
+    >
   | null
   | undefined
 
@@ -14,12 +19,10 @@ export function isAgentStatusHooksEnabled(
   return settings?.agentStatusHooksEnabled !== false
 }
 
-// Why: turning an agent off removes its hooks, so any install that reads only the global switch writes them back.
+// Why: turning an agent off (or not opting into an external CLI) skips its hooks so startup never mutates global configs.
 export function isAgentStatusHooksEnabledForAgent(
   settings: AgentStatusHooksSettings,
   agent: TuiAgent
 ): boolean {
-  return (
-    isAgentStatusHooksEnabled(settings) && isTuiAgentEnabled(agent, settings?.disabledTuiAgents)
-  )
+  return isAgentStatusHooksEnabled(settings) && isExternalAgentVisibleInPelago(agent, settings)
 }

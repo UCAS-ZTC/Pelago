@@ -6,10 +6,16 @@ import type {
 } from '../../shared/pelago-a2a/pelago-a2a-contract'
 import type {
   PelagoPipelineDefinition,
-  PelagoPipelineRun
+  PelagoPipelineRun,
+  PelagoPipelineTrajectoryEvent
 } from '../../shared/ztc-bots/pelago-pipeline-contract'
 import type { PelagoVerifiedArtifact } from '../../shared/ztc-bots/pelago-verified-artifact-contract'
 import { buildPelagoAgentCard, projectPipelineRunToA2aTask } from './pelago-a2a-card-projector'
+import {
+  createPelagoA2aRateLimitPersistence,
+  type PelagoA2aRateLimitPersistence,
+  type PelagoA2aRateLimitStore
+} from './pelago-a2a-rate-limit-store'
 import {
   PelagoA2aHttpError,
   PelagoA2aIpRateLimiter,
@@ -43,7 +49,9 @@ export type PelagoA2aServerDeps = {
   getRun: (runId: string) => Promise<PelagoPipelineRun | null>
   cancelRun: (runId: string, reason: string) => Promise<PelagoPipelineRun | null>
   getArtifacts: (artifactIds: readonly string[]) => Promise<PelagoVerifiedArtifact[]>
+  listTrajectory?: (runId: string) => Promise<PelagoPipelineTrajectoryEvent[]>
   collectSecrets: () => Promise<string[]>
+  rateLimitStore?: PelagoA2aRateLimitStore
   onTokenUsed?: (tokenId: string) => void
   onRunProgressSubscribe?: (listener: () => void) => () => void
   vault: PelagoA2aSecretVault
@@ -57,13 +65,19 @@ export class PelagoA2aHttpServer {
   private lastError: string | null = null
   private lifecycleChain: Promise<void> = Promise.resolve()
   private lifecycleEpoch = 0
-  private readonly rateLimiter = new PelagoA2aTokenRateLimiter()
+  private readonly rateLimitPersist: PelagoA2aRateLimitPersistence
+  private readonly rateLimiter: PelagoA2aTokenRateLimiter
   private readonly ipLimiter = new PelagoA2aIpRateLimiter()
   private readonly digestCache = new PelagoA2aTokenDigestCache()
   private readonly activeStreams = new Map<ServerResponse, ActiveA2aSseStream>()
   private readonly reserveStreamSlot = createA2aStreamSlotReserver(this.activeStreams)
 
-  constructor(private readonly deps: PelagoA2aServerDeps) {}
+  constructor(private readonly deps: PelagoA2aServerDeps) {
+    this.rateLimitPersist = createPelagoA2aRateLimitPersistence(deps.rateLimitStore)
+    this.rateLimiter = new PelagoA2aTokenRateLimiter((snap) =>
+      this.rateLimitPersist.enqueueSave(snap)
+    )
+  }
 
   getStatus() {
     const listening = this.server !== null && this.listeningPort !== null
@@ -125,6 +139,7 @@ export class PelagoA2aHttpServer {
       if (myEpoch !== this.lifecycleEpoch) {
         return
       }
+      await this.rateLimitPersist.hydrate(this.rateLimiter)
       await this.startInternal(config.bindHost, config.port, myEpoch)
     })
   }
@@ -182,7 +197,7 @@ export class PelagoA2aHttpServer {
       entry.close()
     }
     this.activeStreams.clear()
-    this.rateLimiter.prune()
+    await this.rateLimitPersist.flush()
     this.ipLimiter.clear()
     this.digestCache.invalidate()
     const running = this.server
@@ -206,11 +221,12 @@ export class PelagoA2aHttpServer {
   }
 
   private async toTask(run: PelagoPipelineRun): Promise<PelagoA2aTask> {
-    const [artifacts, secrets] = await Promise.all([
+    const [artifacts, secrets, trajectory] = await Promise.all([
       run.artifactIds.length > 0 ? this.deps.getArtifacts(run.artifactIds).catch(() => []) : [],
-      this.deps.collectSecrets().catch(() => [])
+      this.deps.collectSecrets().catch(() => []),
+      this.deps.listTrajectory ? this.deps.listTrajectory(run.runId).catch(() => []) : []
     ])
-    return projectPipelineRunToA2aTask({ run, artifacts, secrets })
+    return projectPipelineRunToA2aTask({ run, artifacts, secrets, trajectory })
   }
 
   private async handleHttp(req: IncomingMessage, res: ServerResponse): Promise<void> {

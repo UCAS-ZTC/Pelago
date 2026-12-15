@@ -16,6 +16,7 @@ import { scrubDirectToolText } from '../../pelago-direct/pelago-direct-output-sa
 import { verifyClaimsDeterministically } from '../../pelago-grounding/pelago-grounded-artifact-builder'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { resolveArtifactSourceInput } from '../pelago-artifacts/pelago-artifact-source-reader'
+import { isPureOwnerEvalReplayRun } from './pelago-pipeline-dryrun-artifacts'
 import type { RemoteStepExecOutcome } from './pelago-pipeline-signals'
 
 function scrubRemoteValue(value: unknown, secrets: readonly string[], depth = 6): unknown {
@@ -207,8 +208,10 @@ export async function runPelagoRemoteAgentStep(args: {
       ? (runtime.bots.list().find((b) => b.id === run.initiatedByBotId) ?? null)
       : null
     const rawSourcePathTemplate = node.verifyAgainstSourcePathTemplate?.trim() ?? ''
+    const isPureOwnerEvalReplay =
+      run.triggerKind === 'eval_replay' && isPureOwnerEvalReplayRun(run.runId)
     const isOwnerDirectInputSource =
-      run.triggerKind === 'owner' &&
+      (run.triggerKind === 'owner' || isPureOwnerEvalReplay) &&
       run.provenance === 'owner' &&
       run.actsForOwner &&
       run.initiatedByBotId === null &&
@@ -222,7 +225,11 @@ export async function runPelagoRemoteAgentStep(args: {
       sourceLabel: sourcePath,
       worktreeId: run.worktreeId ?? undefined,
       isAgentCaller:
-        !run.actsForOwner || run.initiatedByBotId !== null || hasAgentTemplatedSourcePath,
+        !run.actsForOwner ||
+        run.provenance !== 'owner' ||
+        run.initiatedByBotId !== null ||
+        (run.triggerKind === 'eval_replay' && !isPureOwnerEvalReplay) ||
+        hasAgentTemplatedSourcePath,
       callerBotId: callerBot?.id ?? run.initiatedByBotId,
       callerBotFolder: callerBot?.folder ?? null,
       includeSharedBrain: false

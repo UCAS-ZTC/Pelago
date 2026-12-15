@@ -1,6 +1,7 @@
-// Bounded in-memory composer drafts for Coding IDE right-sidebar agent panel.
+// Bounded in-memory + localStorage persisted composer drafts for Coding IDE right-sidebar agent panel.
 import { useCallback, useSyncExternalStore } from 'react'
 import type { TuiAgent } from '../../../shared/agent-launch/catalog/tui-agent'
+import { ALL_TUI_AGENTS } from '../../../shared/agent-launch/catalog/tui-agent-display-names'
 import type { ExecutionHostId } from '../../../shared/execution-host/execution-host'
 import { pelagoIdeAgentWorkspaceKey } from './pelago-ide-agent-session-storage'
 
@@ -11,10 +12,93 @@ export type PelagoIdeAgentComposerDraft = {
 }
 
 const MAX_COMPOSER_DRAFTS = 64
+const MAX_STORAGE_BYTES = 64_000
+const MAX_DRAFT_CHARS = 16_000
+const COMPOSER_DRAFTS_STORAGE_KEY = 'pelago.ide.composerDrafts.v1'
 const EMPTY_COMPOSER_DRAFT: PelagoIdeAgentComposerDraft = Object.freeze({ draft: '' })
 
 const composerDraftByWorkspaceKey = new Map<string, PelagoIdeAgentComposerDraft>()
 const draftListeners = new Set<() => void>()
+
+function isValidMode(value: unknown): value is 'agent' | 'plan' | 'ask' {
+  return value === 'agent' || value === 'plan' || value === 'ask'
+}
+
+function persistDraftsToStorage(): void {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) {
+      return
+    }
+    const entries = [...composerDraftByWorkspaceKey.entries()].slice(-MAX_COMPOSER_DRAFTS)
+    let serialized = entries.length > 0 ? JSON.stringify(entries) : ''
+    while (entries.length > 0 && serialized.length > MAX_STORAGE_BYTES) {
+      if (entries.length === 1) {
+        // Single heavily escaped entry exceeds byte cap; skip persisting without wiping the active in-memory draft.
+        entries.shift()
+        serialized = ''
+        break
+      }
+      const evicted = entries.shift()
+      if (evicted) {
+        composerDraftByWorkspaceKey.delete(evicted[0])
+      }
+      serialized = JSON.stringify(entries)
+    }
+    if (entries.length === 0) {
+      window.localStorage.removeItem(COMPOSER_DRAFTS_STORAGE_KEY)
+      return
+    }
+    window.localStorage.setItem(COMPOSER_DRAFTS_STORAGE_KEY, serialized)
+  } catch {
+    // Ignore storage quota or private-mode denials.
+  }
+}
+
+export function hydratePelagoIdeAgentComposerDraftsFromStorage(): void {
+  composerDraftByWorkspaceKey.clear()
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) {
+      return
+    }
+    const raw = window.localStorage.getItem(COMPOSER_DRAFTS_STORAGE_KEY)
+    if (!raw || raw.length > MAX_STORAGE_BYTES) {
+      return
+    }
+    const parsed: unknown = JSON.parse(raw)
+    if (!Array.isArray(parsed)) {
+      return
+    }
+    for (const pair of parsed.slice(-MAX_COMPOSER_DRAFTS)) {
+      if (!Array.isArray(pair) || pair.length !== 2) {
+        continue
+      }
+      const [key, value] = pair
+      if (typeof key !== 'string' || !key || key.length > 512) {
+        continue
+      }
+      if (!value || typeof value !== 'object' || Array.isArray(value)) {
+        continue
+      }
+      const rec = value as Record<string, unknown>
+      const draftText =
+        typeof rec.draft === 'string' ? rec.draft.slice(0, MAX_DRAFT_CHARS) : ''
+      const selectedAgent =
+        typeof rec.selectedAgent === 'string'
+          ? ALL_TUI_AGENTS.find((candidate) => candidate === rec.selectedAgent)
+          : undefined
+      const agentMode = isValidMode(rec.agentMode) ? rec.agentMode : undefined
+      composerDraftByWorkspaceKey.set(key, {
+        draft: draftText,
+        ...(selectedAgent ? { selectedAgent } : {}),
+        ...(agentMode ? { agentMode } : {})
+      })
+    }
+  } catch {
+    // Ignore corrupt persisted entries.
+  }
+}
+
+hydratePelagoIdeAgentComposerDraftsFromStorage()
 
 function notifyDraftListeners(): void {
   for (const listener of draftListeners) {
@@ -52,7 +136,9 @@ export function updatePelagoIdeAgentComposerDraft(
   }
   const key = pelagoIdeAgentWorkspaceKey(hostId, worktreeId)
   const prev = composerDraftByWorkspaceKey.get(key) ?? EMPTY_COMPOSER_DRAFT
-  const next: PelagoIdeAgentComposerDraft = { ...prev, ...patch }
+  const nextDraft =
+    patch.draft !== undefined ? patch.draft.slice(0, MAX_DRAFT_CHARS) : prev.draft
+  const next: PelagoIdeAgentComposerDraft = { ...prev, ...patch, draft: nextDraft }
   composerDraftByWorkspaceKey.delete(key)
   if (composerDraftByWorkspaceKey.size >= MAX_COMPOSER_DRAFTS) {
     const oldest = composerDraftByWorkspaceKey.keys().next().value
@@ -61,11 +147,13 @@ export function updatePelagoIdeAgentComposerDraft(
     }
   }
   composerDraftByWorkspaceKey.set(key, next)
+  persistDraftsToStorage()
   notifyDraftListeners()
 }
 
 export function clearPelagoIdeAgentComposerDrafts(): void {
   composerDraftByWorkspaceKey.clear()
+  persistDraftsToStorage()
   notifyDraftListeners()
 }
 
@@ -75,7 +163,7 @@ export function usePelagoIdeAgentComposerDraft(
   availableAgents: readonly TuiAgent[]
 ): {
   draft: string
-  effectiveAgent: TuiAgent
+  effectiveAgent: TuiAgent | null
   agentMode: 'agent' | 'plan' | 'ask'
   setDraft: (next: string) => void
   setSelectedAgent: (next: TuiAgent) => void
@@ -89,7 +177,7 @@ export function usePelagoIdeAgentComposerDraft(
   const effectiveAgent =
     persisted.selectedAgent && availableAgents.includes(persisted.selectedAgent)
       ? persisted.selectedAgent
-      : (availableAgents[0] ?? 'pelago-direct')
+      : (availableAgents[0] ?? null)
   const setDraft = useCallback(
     (next: string) => updatePelagoIdeAgentComposerDraft(hostId, worktreeId, { draft: next }),
     [hostId, worktreeId]

@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { PelagoConfigureBotParams } from '../../../../shared/ztc-bots/pelago-governance-contract'
 import { botHomeFolder, localBotHomeFilesystem } from '../../../bots/bot-home'
 import { linkBotOwnSkills } from '../../../bots/bot-own-skills'
+import { releaseHeldBotMail } from '../../../bots/bot-paused-mail'
 import { syncBotActiveSessionsAfterModelUpdate } from '../../../bots/pelago-bot-provider-switch'
 import { syncZtcSharedSkillsForBot } from '../../../bots/ztc-shared/ztc-shared-defaults-and-skills'
 import { ztcBotSharedSkillsEnabled } from '../../../../shared/ztc-bots/ztc-shared-bot-contract'
@@ -163,6 +164,12 @@ export const PELAGO_CONFIGURE_BOT_METHOD = defineMethod({
         target.id,
         `Subordinate ${target.name} was paused.`
       )
+      context.runtime.pelagoPipelines.onBotUnavailable(
+        target.id,
+        `Subordinate ${target.name} was paused.`
+      )
+    } else if (params.paused === false && !bot.paused) {
+      releaseHeldBotMail(context.runtime, bot)
     }
 
     await context.runtime.pelagoOrg.recordAudit({
@@ -179,6 +186,7 @@ export const PELAGO_CONFIGURE_BOT_METHOD = defineMethod({
         agent: target.agent,
         launch: target.launch ?? null,
         launchByAgent: target.launchByAgent ?? null,
+        modelFabric: target.modelFabric ?? null,
         soulText: prevSoul,
         paused: target.paused ?? false,
         inheritSharedSoul: target.inheritSharedSoul,
@@ -189,6 +197,7 @@ export const PELAGO_CONFIGURE_BOT_METHOD = defineMethod({
         agent: bot.agent,
         launch: bot.launch ?? null,
         launchByAgent: bot.launchByAgent ?? null,
+        modelFabric: bot.modelFabric ?? null,
         soulText: nextSoul ?? prevSoul,
         paused: bot.paused ?? false,
         inheritSharedSoul: bot.inheritSharedSoul,

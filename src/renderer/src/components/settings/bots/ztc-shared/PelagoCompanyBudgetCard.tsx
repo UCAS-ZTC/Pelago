@@ -186,7 +186,14 @@ function CompanyBudgetFormInner({
           />
         </div>
         <div className="space-y-1">
-          <Label variant="dialog-muted" htmlFor={`${idPrefix}-dq`}>
+          <Label
+            variant="dialog-muted"
+            htmlFor={`${idPrefix}-dq`}
+            title={t(
+              'ztc.modelRegistry.dailyHardQuotaHint',
+              'Weighted request units across Pelago Direct, Model Fabric API, and subscription calls (excludes free local models).'
+            )}
+          >
             {t('ztc.modelRegistry.dailyHardQuota', 'Daily hard quota (u)')}
           </Label>
           <Input

@@ -15,6 +15,7 @@ import { browserManager } from '../../browser/guest-lifecycle/manager/browser-ma
 import type { DesktopCore } from '../../core-desktop/desktop-core'
 import type { Store } from '../../persistence/loading-store/store'
 import { areFloatingWorkspaceShortcutsActive } from '../../../shared/settings/floating-workspace-cohort'
+import { isExternalAgentVisibleInPelago } from '../../../shared/agent-launch/catalog/pelago-external-agent-policy'
 import { createDesktopOrcaAccountService } from '../desktop-orca-account-service'
 import { installOrcaServerSignIn } from '../../orca-profiles/orca-server-sign-in-slot'
 import { installGoogleConnect } from '../../google/google-connect-slot'
@@ -49,11 +50,24 @@ export async function initializeMainProcessAccountServices(
   const importSetting = (): string =>
     `${store.getSettings().codexSessionSourceHome?.host ?? ''}\0${store.getSettings().codexShareHistoryAcrossAccounts}`
   let lastImportSetting = importSetting()
-  store.onSettingsChanged(() => {
+  let codexMigrationScheduled = false
+  const scheduleCodexMigrationOnce = (): void => {
+    if (codexMigrationScheduled || !isExternalAgentVisibleInPelago('codex', store.getSettings())) {
+      return
+    }
+    codexMigrationScheduled = true
+    core.codexSessionMigration?.scheduleInitialRun()
+  }
+  store.onSettingsChanged((updates) => {
+    if ('pelagoEnabledExternalAgents' in updates || 'disabledTuiAgents' in updates) {
+      scheduleCodexMigrationOnce()
+    }
     const next = importSetting()
     if (next !== lastImportSetting) {
       lastImportSetting = next
-      services.codexRuntimeHome.importCodexHistoryInBackground({ settingChanged: true })
+      if (isExternalAgentVisibleInPelago('codex', store.getSettings())) {
+        services.codexRuntimeHome.importCodexHistoryInBackground({ settingChanged: true })
+      }
     }
   })
   core.codexAccounts = services.codexAccounts
@@ -71,8 +85,8 @@ export async function initializeMainProcessAccountServices(
     return new GoogleConnect({ openBrowser: openExternal })
   })
   setBotToolSignInBrowser(openExternal)
-  // Defer shared-home migration; compatibility launches re-arm non-destructive scans for new rollouts (#4444, #8612, #12480).
-  core.codexSessionMigration.scheduleInitialRun()
+  // Defer shared-home migration only when Codex is opted in; compatibility launches re-arm scans for new rollouts.
+  scheduleCodexMigrationOnce()
   installProviderAccountCatalogWarmup(store)
   await store.migrateLegacyOpenCodeGoApiKey({
     has: hasOpenCodeGoApiKey,

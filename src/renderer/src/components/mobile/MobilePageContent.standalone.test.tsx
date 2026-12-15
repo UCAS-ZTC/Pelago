@@ -152,7 +152,29 @@ describe('Mobile standalone surfaces (no dead orca://pair QR trap or fake App St
     expect(screen.getByText(/Control Pelago from your phone/i)).toBeTruthy()
   })
 
-  it('removes fake App Store/APK links and dead Classic Rail sidebar toggle from MobileSettingsPane', () => {
+  it('hides dead native QR MobilePane in standalone MobileSettingsPane and links to IM Channels + Share this Pelago server', () => {
+    render(
+      <TooltipProvider>
+        <MobileSettingsPane />
+      </TooltipProvider>
+    )
+
+    expect(screen.queryByTestId('mobile-pane-stub')).toBeNull()
+    expect(screen.getByRole('button', { name: /Configure IM Channels/i })).toBeTruthy()
+    expect(screen.getByRole('button', { name: /Share this Pelago server/i })).toBeTruthy()
+    expect(screen.queryByText(/Show Orca Mobile button/i)).toBeNull()
+    expect(screen.queryByText(/App Store/i)).toBeNull()
+    expect(screen.queryByText(/Android APK/i)).toBeNull()
+  })
+
+  it('shows honest upstream Orca compatibility links without fake Pelago APK URL when cloudCompatEnabled is true', () => {
+    setCloudCompat(true)
+    const ios = getInstallCopy('ios', undefined, true)
+    const android = getInstallCopy('android', undefined, true)
+    expect(ios.ctaLabel).toMatch(/Upstream Orca iOS/i)
+    expect(android.ctaLabel).toMatch(/Upstream Orca Android/i)
+    expect(android.url).not.toContain('github.com/UCAS-ZTC/Pelago/releases')
+
     render(
       <TooltipProvider>
         <MobileSettingsPane />
@@ -160,9 +182,8 @@ describe('Mobile standalone surfaces (no dead orca://pair QR trap or fake App St
     )
 
     expect(screen.getByTestId('mobile-pane-stub')).toBeTruthy()
-    expect(screen.getByRole('button', { name: /Configure IM Channels/i })).toBeTruthy()
-    expect(screen.queryByText(/Show Orca Mobile button/i)).toBeNull()
-    expect(screen.queryByText(/App Store/i)).toBeNull()
+    expect(screen.getByRole('button', { name: /Upstream Orca iOS/i })).toBeTruthy()
+    expect(screen.getByRole('button', { name: /Upstream Orca Android/i })).toBeTruthy()
     expect(screen.queryByText(/Android APK/i)).toBeNull()
   })
 

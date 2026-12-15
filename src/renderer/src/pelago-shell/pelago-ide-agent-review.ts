@@ -1,4 +1,4 @@
-// Opens the first non-deleted changed file (preserving staged renames and conflicts) and reveals Source Control when multiple files changed.
+// Opens the combined workspace diff view cleanly (or conflict editor for a single unresolved merge conflict), falling back to Source Control when no path is available.
 import { openUncommittedEntry } from '@/components/right-sidebar/source-control/listing/open-uncommitted-entry'
 import { useAppStore } from '@/store/index'
 import type { GitStatusEntry } from '../../../shared/git/status/git-status-types'
@@ -16,14 +16,19 @@ export function openPelagoIdeReviewChanges({
   if (!worktreeId) {
     return
   }
-  const firstChanged = gitEntries.find((entry) => entry.status !== 'deleted')
-  if (firstChanged && worktreePath) {
-    const normalizedEntry: GitStatusEntry = {
-      ...firstChanged,
-      path: firstChanged.path.replaceAll('\\', '/'),
-      ...(firstChanged.oldPath ? { oldPath: firstChanged.oldPath.replaceAll('\\', '/') } : {})
+  const state = useAppStore.getState()
+  if (worktreePath && gitEntries.length > 0) {
+    if (gitEntries.length === 1 && gitEntries[0].conflictStatus === 'unresolved') {
+      const onlyConflict = gitEntries[0]
+      const normalizedEntry: GitStatusEntry = {
+        ...onlyConflict,
+        path: onlyConflict.path.replaceAll('\\', '/'),
+        ...(onlyConflict.oldPath ? { oldPath: onlyConflict.oldPath.replaceAll('\\', '/') } : {})
+      }
+      openUncommittedEntry(state, worktreeId, worktreePath, normalizedEntry)
+      return
     }
-    openUncommittedEntry(useAppStore.getState(), worktreeId, worktreePath, normalizedEntry)
+    state.openAllDiffs(worktreeId, worktreePath)
     if (gitEntries.length > 1) {
       setPelagoIdeLeftOpen(true)
       setPelagoIdeLeftTab('source-control')

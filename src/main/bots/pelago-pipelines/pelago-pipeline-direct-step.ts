@@ -22,6 +22,7 @@ import { readModelCatalogOverrides } from '../pelago-model-routing/pelago-model-
 import { resolveBotModelRouteRuntime } from '../pelago-model-routing/pelago-model-router-runtime'
 import { sanitizeUntrustedSubrunText } from '../pelago-model-routing/pelago-model-subrun-io'
 import { recordSubrunModelUsageSafe } from '../pelago-model-routing/pelago-model-usage-recorder'
+import { isUntrustedEventPipelineRun } from './pelago-pipeline-signals'
 import type { StepDriverOutcome } from './pelago-pipeline-step-driver'
 
 function parseModelSpecParts(spec: string): { providerId?: string; modelId?: string } {
@@ -54,12 +55,13 @@ export async function tryExecuteDirectHttpPipelineStep(args: {
       signal.reason instanceof Error ? signal.reason.message : 'Pipeline step aborted.'
     )
   }
+  const allowOwnerModelTier = run.actsForOwner && !isUntrustedEventPipelineRun(run)
   const route = await resolveBotModelRouteRuntime(runtime, bot, {
     tier: args.effectiveTier,
     specialty: node.specialty,
     requiresTools: false,
     allowHttpDirect: true,
-    actsForOwner: run.actsForOwner
+    actsForOwner: allowOwnerModelTier
   })
   const specParts = args.effectiveModelSpec ? parseModelSpecParts(args.effectiveModelSpec) : {}
   const providerId = specParts.providerId ?? route.decision.providerId
@@ -96,11 +98,11 @@ export async function tryExecuteDirectHttpPipelineStep(args: {
     const result = await svc.completeIrText(
       {
         sessionId: syntheticSessionId,
-        botId: bot.id,
+        ...(run.dryRunSinks ? {} : { botId: bot.id }),
         agent: route.decision.agent,
         selection,
         tier: args.effectiveTier ?? route.decision.tier,
-        routingSource: run.actsForOwner ? 'user' : 'bot-self',
+        routingSource: allowOwnerModelTier ? 'user' : 'bot-self',
         explicit: Boolean(args.effectiveModelSpec || args.effectiveTier),
         signal: stepController.signal
       },
@@ -139,18 +141,20 @@ export async function tryExecuteDirectHttpPipelineStep(args: {
     ])
     const isLocal = isLocalModelFabricProvider(provider)
     const effectiveModelId = result.modelId || modelId
-    await recordSubrunModelUsageSafe({
-      bot,
-      sessionId: syntheticSessionId,
-      agent: route.decision.agent,
-      model: effectiveModelId,
-      tier: args.effectiveTier ?? route.decision.tier,
-      billingKindOverride: isLocal ? 'local' : 'api',
-      ...(isLocal ? { reportedCostUsd: 0 } : {}),
-      inputChars: prompt.length,
-      outputChars: cleanText.length,
-      isOwner: run.actsForOwner
-    })
+    if (!run.dryRunSinks) {
+      await recordSubrunModelUsageSafe({
+        bot,
+        sessionId: syntheticSessionId,
+        agent: route.decision.agent,
+        model: effectiveModelId,
+        tier: args.effectiveTier ?? route.decision.tier,
+        billingKindOverride: isLocal ? 'local' : 'api',
+        ...(isLocal ? { reportedCostUsd: 0 } : {}),
+        inputChars: prompt.length,
+        outputChars: cleanText.length,
+        isOwner: allowOwnerModelTier
+      })
+    }
     const entry = provider?.models.find(
       (m) => m.id.toLowerCase() === effectiveModelId.toLowerCase()
     )

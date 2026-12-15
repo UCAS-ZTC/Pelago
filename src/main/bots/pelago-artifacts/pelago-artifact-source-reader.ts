@@ -176,15 +176,17 @@ export async function resolveArtifactSourceInput(args: {
     callerBotFolder,
     includeSharedBrain = true
   } = args
-  if (filePath && text) {
+  const normalizedFilePath = filePath?.trim() ? filePath : undefined
+  const normalizedText = text?.trim() ? text : undefined
+  if (normalizedFilePath && normalizedText) {
     throw new Error('Pass either `filePath` or `text`, not both.')
   }
-  if (!filePath && !text) {
+  if (!normalizedFilePath && !normalizedText) {
     throw new Error('Either `filePath` or `text` is required.')
   }
 
-  if (text !== undefined) {
-    const byteLength = Buffer.byteLength(text, 'utf8')
+  if (normalizedText !== undefined) {
+    const byteLength = Buffer.byteLength(normalizedText, 'utf8')
     if (byteLength > PELAGO_ARTIFACT_MAX_SOURCE_BYTES) {
       throw new Error(
         `Source text exceeds ${PELAGO_ARTIFACT_MAX_SOURCE_BYTES} bytes (${byteLength} bytes).`
@@ -193,12 +195,12 @@ export async function resolveArtifactSourceInput(args: {
     return {
       kind: 'inline_text',
       label: sourceLabel?.trim() || 'inline-text',
-      text,
+      text: normalizedText,
       ...(worktreeId ? { worktreeId } : {})
     }
   }
 
-  const requestedPath = filePath!
+  const requestedPath = normalizedFilePath!
   assertSafeSourceFilePath(requestedPath)
 
   const { worktreeRoot, allowedRoots } = await resolveAllowedRoots({

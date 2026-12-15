@@ -9,6 +9,7 @@ import {
   filterEnabledTuiAgents,
   TUI_AGENT_AUTO_PICK_ORDER
 } from '../../agent-launch/catalog/tui-agent-selection'
+import { isTuiAgent } from '../../agent-launch/catalog/tui-agent-config'
 import type { GlobalSettings } from '../../settings/global-settings-types'
 import type { Repo } from '../../repository/repo-types'
 import type { TuiAgent } from '../../agent-launch/catalog/tui-agent'
@@ -25,12 +26,26 @@ export function pickSourceControlLaunchAgent(args: {
   defaultAgent: TuiAgent | 'blank' | null | undefined
   detectedAgents: TuiAgent[]
   disabledAgents?: TuiAgent[]
+  enabledExternalAgents?: readonly TuiAgent[] | null
   chosenOpensAsChat?: (agent: TuiAgent) => boolean
 }): TuiAgent | null {
-  const enabledAgents = filterEnabledTuiAgents(args.detectedAgents, args.disabledAgents)
+  const externalAllowSet =
+    args.enabledExternalAgents !== undefined && args.enabledExternalAgents !== null
+      ? new Set(
+          args.enabledExternalAgents.filter(
+            (agent) => isTuiAgent(agent) && agent !== 'pelago-direct'
+          )
+        )
+      : null
+  const allowedByExternalPolicy = (agent: TuiAgent): boolean =>
+    agent === 'pelago-direct' || externalAllowSet === null || externalAllowSet.has(agent)
+  const enabledAgents = filterEnabledTuiAgents(args.detectedAgents, args.disabledAgents).filter(
+    allowedByExternalPolicy
+  )
   const usable = (agent: TuiAgent): boolean =>
     enabledAgents.includes(agent) ||
-    (filterEnabledTuiAgents([agent], args.disabledAgents).length > 0 &&
+    (allowedByExternalPolicy(agent) &&
+      filterEnabledTuiAgents([agent], args.disabledAgents).length > 0 &&
       args.chosenOpensAsChat?.(agent) === true)
   if (args.savedAgent && usable(args.savedAgent)) {
     return args.savedAgent
@@ -38,7 +53,15 @@ export function pickSourceControlLaunchAgent(args: {
   if (args.defaultAgent && args.defaultAgent !== 'blank' && usable(args.defaultAgent)) {
     return args.defaultAgent
   }
-  return TUI_AGENT_AUTO_PICK_ORDER.find((agent) => enabledAgents.includes(agent)) ?? null
+  const detectedPick = TUI_AGENT_AUTO_PICK_ORDER.find((agent) => enabledAgents.includes(agent))
+  if (detectedPick) {
+    return detectedPick
+  }
+  // Allow built-in Pelago Direct when no enabled external CLI is present and the workspace supports structured chat.
+  if (usable('pelago-direct')) {
+    return 'pelago-direct'
+  }
+  return null
 }
 
 export type SourceControlLaunchAgentScope = {

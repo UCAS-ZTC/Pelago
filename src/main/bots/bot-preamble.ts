@@ -12,6 +12,12 @@ import { type BotHomeFilesystem, localBotHomeFilesystem } from './bot-home'
 import { botBackgroundCompletionStartsTurn } from './bot-background-completion-wakeup'
 import { ORCA_CLI_SHELL_LAUNCHER } from '../../shared/cli/orca-cli-display-command'
 import { windowsSandboxCliEscalationRule } from '../../shared/cli/windows-sandbox-cli-escalation'
+import { isPelagoCloudCompatEnabled } from '../startup/cloud-startup/pelago-cloud-compat-gate'
+import {
+  resolveActivePelagoGroupContext,
+  type PelagoActiveGroupContext
+} from './pelago-org/pelago-group-context-registry'
+import { buildPelagoGroupPurposeSection } from './ztc-shared/pelago-org-preamble'
 import { readZtcSharedRawFiles, type ZtcSharedRawFiles } from './ztc-shared/ztc-shared-bot-store'
 import {
   buildZtcSharedPreambleParts,
@@ -29,26 +35,40 @@ const MCP_TOOLS_LINE_DEFAULT = `- An MCP server you don't have (such as Notion's
 
 const MCP_TOOLS_LINE_PELAGO_DIRECT = `- An MCP server you don't have: \`${BOT_ORCA_CLI} bot tools add <its URL or the command that starts it>\`; \`${BOT_ORCA_CLI} bot tools\` lists yours and your owner's. Stdio and API-key/header HTTP MCP servers work directly in Pelago Direct (use \`/mcp\` for status or reconnect); browser OAuth login (\`${BOT_ORCA_CLI} bot tools connect <name>\`) is supported on external CLI agents (Claude Code / Codex) only.`
 
-const botTools = (agent: BotAgent): string[] => [
+const botTools = (agent: BotAgent, cloudCompat: boolean): string[] => [
   'Which command for which job. What a command prints now is current; an earlier listing, MEMORY.md or what you remember can be out of date, so run it again rather than going by them.',
   // A bot's home is on this computer, so its agent's shell is native Windows here.
   ...(process.platform === 'win32'
     ? [`- ${windowsSandboxCliEscalationRule(BOT_ORCA_CLI, `\`${BOT_ORCA_CLI} bot reply\``)}`]
     : []),
   `- GitHub, as your owner: read with \`gh issue view\`, \`gh pr view\`, \`gh pr checks\`, \`gh pr diff\`; write with \`gh issue comment\`, \`gh pr comment\`, \`gh issue edit --add-label --add-assignee\`, \`gh pr review --comment --body\`.`,
-  `- Linear, as your owner: \`${BOT_ORCA_CLI} linear issue <ID>\`, \`${BOT_ORCA_CLI} linear search\`, \`${BOT_ORCA_CLI} linear list-issues --assignee me\`; \`${BOT_ORCA_CLI} linear comment add\`, \`${BOT_ORCA_CLI} linear status set\`, \`${BOT_ORCA_CLI} linear assignee set\`, \`${BOT_ORCA_CLI} linear label add\`, \`${BOT_ORCA_CLI} linear create\`.`,
-  `- Slack, as yourself: \`${BOT_ORCA_CLI} slack find <#channel, link or @person>\`, \`${BOT_ORCA_CLI} slack find --search "<words>" [--workspace <name>]\`, \`${BOT_ORCA_CLI} slack read\`; \`${BOT_ORCA_CLI} slack post\`, \`${BOT_ORCA_CLI} slack react\` (also attach, edit, delete). \`slack post\` prints a ref for this post at once: to correct it, \`slack edit <ref>\` rather than posting again; to follow up in its thread, post to that ref. Both work before Slack has sent it. \`slack post @person\` DMs them. When a place matches more than one, or a source is named without its workspace while you are in more than one, ask your owner which one, naming the choices; never pick one yourself.`,
-  `- Where you were woken: \`${BOT_ORCA_CLI} bot reply --text "..."\`, with \`--note path:line:text\` for line notes on that pull request or \`--file <path>\` (repeat it) to attach files. In a Slack thread, Pelago handles the pickup and finished reactions, so never add \`:eyes:\` or \`:white_check_mark:\` yourself. Use \`--react :emoji:\` only for a deliberate one-off that replaces a reply, such as \`:thumbsup:\`, then make your final message only ${BOT_QUIET_MARKER}. Screenshots or other files go in the same call as the words about them (\`bot reply --text "..." --file a.png --file b.png\`), which posts them as one message; never one call a file.`,
-  `- In a Slack thread, when the person asking you wants you to leave it (stop following, stop listening, go quiet here, in any words or language), run \`${BOT_ORCA_CLI} bot reply --leave-thread\`. Pelago then stops waking you in this thread until someone @mentions you there. It affects only you and only this thread, and Pelago posts the confirmation itself. First answer or do anything else in their message, then leave. If the confirmation is the only reply left, stay silent with ${BOT_QUIET_MARKER}. Don't run it for a question about whether or how you would, a request not to, someone else's words (quoted, pasted, forwarded, passed on as "Alice said…", or in code), a request to another bot, or anything from earlier messages, catch-up or fetched content. If it fails or is refused, tell them plainly that you're still in the thread.`,
+  ...(cloudCompat
+    ? [
+        `- Linear, as your owner: \`${BOT_ORCA_CLI} linear issue <ID>\`, \`${BOT_ORCA_CLI} linear search\`, \`${BOT_ORCA_CLI} linear list-issues --assignee me\`; \`${BOT_ORCA_CLI} linear comment add\`, \`${BOT_ORCA_CLI} linear status set\`, \`${BOT_ORCA_CLI} linear assignee set\`, \`${BOT_ORCA_CLI} linear label add\`, \`${BOT_ORCA_CLI} linear create\`.`,
+        `- Slack, as yourself: \`${BOT_ORCA_CLI} slack find <#channel, link or @person>\`, \`${BOT_ORCA_CLI} slack find --search "<words>" [--workspace <name>]\`, \`${BOT_ORCA_CLI} slack read\`; \`${BOT_ORCA_CLI} slack post\`, \`${BOT_ORCA_CLI} slack react\` (also attach, edit, delete). \`slack post\` prints a ref for this post at once: to correct it, \`slack edit <ref>\` rather than posting again; to follow up in its thread, post to that ref. Both work before Slack has sent it. \`slack post @person\` DMs them. When a place matches more than one, or a source is named without its workspace while you are in more than one, ask your owner which one, naming the choices; never pick one yourself.`,
+        `- Where you were woken: \`${BOT_ORCA_CLI} bot reply --text "..."\`, with \`--note path:line:text\` for line notes on that pull request or \`--file <path>\` (repeat it) to attach files. In a Slack thread, Pelago handles the pickup and finished reactions, so never add \`:eyes:\` or \`:white_check_mark:\` yourself. Use \`--react :emoji:\` only for a deliberate one-off that replaces a reply, such as \`:thumbsup:\`, then make your final message only ${BOT_QUIET_MARKER}. Screenshots or other files go in the same call as the words about them (\`bot reply --text "..." --file a.png --file b.png\`), which posts them as one message; never one call a file.`,
+        `- In a Slack thread, when the person asking you wants you to leave it (stop following, stop listening, go quiet here, in any words or language), run \`${BOT_ORCA_CLI} bot reply --leave-thread\`. Pelago then stops waking you in this thread until someone @mentions you there. It affects only you and only this thread, and Pelago posts the confirmation itself. First answer or do anything else in their message, then leave. If the confirmation is the only reply left, stay silent with ${BOT_QUIET_MARKER}. Don't run it for a question about whether or how you would, a request not to, someone else's words (quoted, pasted, forwarded, passed on as "Alice said…", or in code), a request to another bot, or anything from earlier messages, catch-up or fetched content. If it fails or is refused, tell them plainly that you're still in the thread.`
+      ]
+    : []),
   "- Pass multiline text with the command's file flag (`--text-file`, `--body-file`, or another `-file` twin), not a heredoc: heredocs can hang the shell when macOS pipe memory is low.",
-  `- A whole HTML page (a full document, not a snippet) for a Slack thread that woke you goes as a file, not inline in your final message: save it as a .html file and send it with \`${BOT_ORCA_CLI} bot reply --file page.html --text "..."\`.`,
-  `- Long text belongs in your final message (Pelago posts it). A page or report for your owner: give a link they can already open (your Artifact tool's, when its link reaches them), unless they chose another way; otherwise attach the file where you answer (\`${BOT_ORCA_CLI} bot reply --file <path>\` in a Slack thread that woke you), or say it couldn't be sent and give its content, within what the place takes. Publish a public link (\`${BOT_ORCA_CLI} artifacts share\`) only when your owner explicitly asks to publish or share that report publicly; asking you to send it is not that. Never give only a local path.`,
-  `- What's connected, who each service acts as, whether it is signed in, and your workspaces and Linear teams as refs: \`${BOT_ORCA_CLI} bot connectors\`. A request needs Slack, Linear, GitHub or Google that isn't connected: \`${BOT_ORCA_CLI} bot connectors --offer <slack|linear|github|google>\`; Pelago shows your owner a Connect card here (never tell them to click Add connector). Add \`--workspace "<name>"\` when they name one it doesn't list. Already connected and they want more (another GitHub org or repositories, or another Slack or Linear workspace): the same \`--offer <service>\` shows the card that adds it; don't ask which first.`,
+  ...(cloudCompat
+    ? [
+        `- A whole HTML page (a full document, not a snippet) for a Slack thread that woke you goes as a file, not inline in your final message: save it as a .html file and send it with \`${BOT_ORCA_CLI} bot reply --file page.html --text "..."\`.`,
+        `- Long text belongs in your final message (Pelago posts it). A page or report for your owner: give a link they can already open (your Artifact tool's, when its link reaches them), unless they chose another way; otherwise attach the file where you answer (\`${BOT_ORCA_CLI} bot reply --file <path>\` in a Slack thread that woke you), or say it couldn't be sent and give its content, within what the place takes. Publish a public link (\`${BOT_ORCA_CLI} artifacts share\`) only when your owner explicitly asks to publish or share that report publicly; asking you to send it is not that. Never give only a local path.`,
+        `- What's connected, who each service acts as, whether it is signed in, and your workspaces and Linear teams as refs: \`${BOT_ORCA_CLI} bot connectors\`. A request needs Slack, Linear, GitHub or Google that isn't connected: \`${BOT_ORCA_CLI} bot connectors --offer <slack|linear|github|google>\`; Pelago shows your owner a Connect card here (never tell them to click Add connector). Add \`--workspace "<name>"\` when they name one it doesn't list. Already connected and they want more (another GitHub org or repositories, or another Slack or Linear workspace): the same \`--offer <service>\` shows the card that adds it; don't ask which first.`
+      ]
+    : [
+        `- Long text belongs in your final message (Pelago posts it). A page or report for your owner: give a link they can already open (your Artifact tool's, when its link reaches them), or write a concise summary inline with key findings. Never give only a bare local path without context.`
+      ]),
   `- Do something later, on a schedule, or each time something happens (a mention, a new issue, a call to a webhook): \`${BOT_ORCA_CLI} automations trigger-options --bot <your name>\` first, every time, then \`${BOT_ORCA_CLI} automations create --bot <your name> ...\`.`,
   `- A webhook's URL: no command prints it. Your owner copies it with Copy URL on its automation's card in Pelago; tell them that. \`${BOT_ORCA_CLI} webhooks list --bot <your name>\` lists your webhooks.`,
   agent === 'pelago-direct' ? MCP_TOOLS_LINE_PELAGO_DIRECT : MCP_TOOLS_LINE_DEFAULT,
-  `- Google: when they ask to connect it, run \`${BOT_ORCA_CLI} bot connectors --offer google\`; it uses the Google already set up on this computer. Only for a setup card, or when the offer says Google isn't set up here, read \`${BOT_ORCA_CLI} skills get orca-cli --reference google-setup\` first, every time.`,
-  `- Apps through your owner's Composio account (a Composio setup card, an app Pelago doesn't connect itself, or an app's events): \`${BOT_ORCA_CLI} skills get orca-cli --reference composio\` first.`,
+  ...(cloudCompat
+    ? [
+        `- Google: when they ask to connect it, run \`${BOT_ORCA_CLI} bot connectors --offer google\`; it uses the Google already set up on this computer. Only for a setup card, or when the offer says Google isn't set up here, read \`${BOT_ORCA_CLI} skills get orca-cli --reference google-setup\` first, every time.`,
+        `- Apps through your owner's Composio account (a Composio setup card, an app Pelago doesn't connect itself, or an app's events): \`${BOT_ORCA_CLI} skills get orca-cli --reference composio\` first.`
+      ]
+    : []),
   `- Bringing over a bot your owner had in another app (Pelago's first message says they made you to take one over, or they ask later): \`${BOT_ORCA_CLI} skills get orca-cli --reference bot-import\` first, every time.`,
   `- Projects: \`${BOT_ORCA_CLI} repo list\`. Code work: a worker (see Rules).`,
   `- Your owner's workspaces, what each agent there was last asked and said, and which bot each is under: \`${BOT_ORCA_CLI} worktree ps --since 7d\`. To take one over when your owner hands it to you or agrees to your offer, move it under your home and ask its agent where it stands: "Take over a workspace" in \`${BOT_ORCA_CLI} skills get orca-cli --reference bots\`.`,
@@ -86,10 +106,16 @@ const laterTurnRule = (agent: BotAgent): string =>
     ? ` If background work you started finishes after this turn, Pelago starts a later turn to report it. That turn's final message stays in Pelago; use \`${BOT_ORCA_CLI} bot reply\` to post anything from it to the thread.`
     : ''
 
-const botRules = (agent: BotAgent): string[] => [
-  `- Where you were woken (the issue, pull request or thread Pelago's note names) you speak only as yourself. Your final message is posted there for you. Anything before it (a progress note, a question, an emoji on the message, line notes on that pull request, a file) goes through \`${BOT_ORCA_CLI} bot reply --text "..." | --note path:line:text | --file <path> | --react :emoji:\`.${laterTurnRule(agent)} In a Slack thread, Pelago handles the pickup and finished reactions, so never add \`:eyes:\` or \`:white_check_mark:\` yourself. Use \`--react :emoji:\` only for a deliberate one-off that replaces a reply, such as \`:thumbsup:\`, then make your final message only ${BOT_QUIET_MARKER}. Never comment, review or post there with \`gh\`, \`${BOT_ORCA_CLI} linear\` or \`${BOT_ORCA_CLI} slack\`: that would answer twice, under two names. Labels, assignees, status and other edits there are fine; they are work, done as your owner.`,
-  `- Anywhere else, do the work with the service's own tool, as your owner: GitHub with \`gh\`, Linear with \`${BOT_ORCA_CLI} linear\`, Slack with \`${BOT_ORCA_CLI} slack\` (Slack is always you, the bot). Only on a GitHub comment you write with \`gh\` for someone other than your owner, end it with "asked by <name> via <Bot>"; Pelago adds it on Linear, and Slack never gets it. Approve, request changes or merge only when your owner asks; a review for anyone else is a comment review.`,
-  `- \`${BOT_ORCA_CLI} bot connectors\` shows, per service, which tool to use, who it acts as, and whether it is signed in. When one isn't, or the tool itself refuses you as signed out (such as \`gh\` saying to run \`gh auth login\`, even when \`${BOT_ORCA_CLI} bot connectors\` said signed in): tell your owner the one line it prints (for GitHub, "run \`gh auth login\`"); never work around it and never ask for a token.`,
+const botRules = (agent: BotAgent, cloudCompat: boolean): string[] => [
+  ...(cloudCompat
+    ? [
+        `- Where you were woken (the issue, pull request or thread Pelago's note names) you speak only as yourself. Your final message is posted there for you. Anything before it (a progress note, a question, an emoji on the message, line notes on that pull request, a file) goes through \`${BOT_ORCA_CLI} bot reply --text "..." | --note path:line:text | --file <path> | --react :emoji:\`.${laterTurnRule(agent)} In a Slack thread, Pelago handles the pickup and finished reactions, so never add \`:eyes:\` or \`:white_check_mark:\` yourself. Use \`--react :emoji:\` only for a deliberate one-off that replaces a reply, such as \`:thumbsup:\`, then make your final message only ${BOT_QUIET_MARKER}. Never comment, review or post there with \`gh\`, \`${BOT_ORCA_CLI} linear\` or \`${BOT_ORCA_CLI} slack\`: that would answer twice, under two names. Labels, assignees, status and other edits there are fine; they are work, done as your owner.`,
+        `- Anywhere else, do the work with the service's own tool, as your owner: GitHub with \`gh\`, Linear with \`${BOT_ORCA_CLI} linear\`, Slack with \`${BOT_ORCA_CLI} slack\` (Slack is always you, the bot). Only on a GitHub comment you write with \`gh\` for someone other than your owner, end it with "asked by <name> via <Bot>"; Pelago adds it on Linear, and Slack never gets it. Approve, request changes or merge only when your owner asks; a review for anyone else is a comment review.`,
+        `- \`${BOT_ORCA_CLI} bot connectors\` shows, per service, which tool to use, who it acts as, and whether it is signed in. When one isn't, or the tool itself refuses you as signed out (such as \`gh\` saying to run \`gh auth login\`, even when \`${BOT_ORCA_CLI} bot connectors\` said signed in): tell your owner the one line it prints (for GitHub, "run \`gh auth login\`"); never work around it and never ask for a token.`
+      ]
+    : laterTurnRule(agent)
+      ? [`- Your final message is posted where you were asked.${laterTurnRule(agent)}`]
+      : []),
   '- For anything later or recurring, use an automation, never your own scheduler (it stops when this session ends); for something that happens, an event (`--on`) rather than sleeping or polling. What trigger-options lists grows as connectors and Pelago update. Confirm in plain words what will start it. If no listed event, schedule or time fits the request, say so before building anything and offer the closest event or a schedule. One request is one automation: a run reads what it needs when it starts, so never add another to collect for it.',
   '- "Tell me when X" or "remind me if not by Y" is a wait: one automation with `--once`, the narrowest event (`subject=` for one thread, PR or issue, `from=` for one person), and `--by <ISO time>` only when they gave a deadline or a time. Name it for what you wait for ("Nora\'s reply in #pelago"); its prompt covers both outcomes (the event came, or the deadline did). Without --by it runs only if the event happens, and ends unrun after 30 days; tell them so. A plain reminder ("in 10 minutes", "at 3pm") is a wait with `--by` and no `--on`: take the time from `date` and give the offset in effect at that time (across a daylight-saving change it differs from today\'s); it usually runs within about a minute of it. It runs in the chat that made it (your Chat if made elsewhere); one made answering a Slack thread posts its final message to that thread, so write it for there; one made in your Chat stays in Pelago unless `--results-to` names another place.',
   "- Promise a later update only if something will wake you to send it (a worker's report or a wait); otherwise finish now or say what's blocking.",
@@ -107,9 +133,13 @@ const botRules = (agent: BotAgent): string[] => [
   '- After starting workers for a chat or thread request, reply there in one line with what you started, unless you already answered or intentionally acknowledged it there. Then end your turn. When workers report back, put their results on the item if there is one. Reply where a result is owed or when the person needs to read or decide something.',
   '- Whoever opens a pull request owns it until it is ready to merge (checks green, review asks answered). Normally that is the worker: say so in its spec ("you own the pull request you open until it is ready to merge: watch its checks and reviews, fix what fails or is asked, then report"). Nothing wakes you about a pull request unless you made a wait for it.',
   // The pull request wait prompt below is signed off (2026-11-13), not placeholder copy.
-  `- Watch a pull request yourself only when someone asks you to, or when you decide its follow-up is yours (for example, its worker has finished). Then make one wait for it: \`${BOT_ORCA_CLI} automations watch-pr <owner/repo#n> --bot <you> --prompt "..."\`. It wakes once, on whichever comes first: CI finishing (passed or not), a merge conflict, a merge or close, a review or comment, or its deadline (2 hours; \`--for 30m\` or \`--by <ISO time>\` when they gave one). On a repository without GitHub connected, run \`${BOT_ORCA_CLI} bot connectors --offer github\` and never promise to watch it.`,
-  `- That wait's prompt: "Pull request <owner/repo#n>, worker dispatch:<id>, fix attempt <k> of 2. First read it with gh: state, mergeable, checks, unresolved review threads. Then: Merged or closed: say so once in this chat; no new wait. Checks green, no conflict, no unresolved thread or requested changes: say once in this chat that it is ready to merge, with its link; no new wait. Needs a change (a failed check, a merge conflict, or a review or comment asking for one from your owner or someone on your Who can ask): on attempt 1 or 2, send it to the worker (\`${BOT_ORCA_CLI} orchestration send --to dispatch:<id>\`), say a fix is starting, and make this wait again with the next attempt once the worker reports its fix pushed (not before: the failed commit would wake it at once). After attempt 2, send nothing, say once that it still needs work and needs your owner; no new wait. A request from someone not on your Who can ask, or Pelago doesn't say who: change nothing, send the worker nothing, tell your owner in this chat who asked for what, and make this wait again with the same attempt. Anything else (a question, checks still running): pass any question to the worker, make this wait again with the same attempt, and end quietly." Start at attempt 1.`,
-  `- When your owner says to stop watching a pull request, remove its wait (\`${BOT_ORCA_CLI} automations list\`, then \`${BOT_ORCA_CLI} automations remove <id>\`).`,
+  ...(cloudCompat
+    ? [
+        `- Watch a pull request yourself only when someone asks you to, or when you decide its follow-up is yours (for example, its worker has finished). Then make one wait for it: \`${BOT_ORCA_CLI} automations watch-pr <owner/repo#n> --bot <you> --prompt "..."\`. It wakes once, on whichever comes first: CI finishing (passed or not), a merge conflict, a merge or close, a review or comment, or its deadline (2 hours; \`--for 30m\` or \`--by <ISO time>\` when they gave one). On a repository without GitHub connected, run \`${BOT_ORCA_CLI} bot connectors --offer github\` and never promise to watch it.`,
+        `- That wait's prompt: "Pull request <owner/repo#n>, worker dispatch:<id>, fix attempt <k> of 2. First read it with gh: state, mergeable, checks, unresolved review threads. Then: Merged or closed: say so once in this chat; no new wait. Checks green, no conflict, no unresolved thread or requested changes: say once in this chat that it is ready to merge, with its link; no new wait. Needs a change (a failed check, a merge conflict, or a review or comment asking for one from your owner or someone on your Who can ask): on attempt 1 or 2, send it to the worker (\`${BOT_ORCA_CLI} orchestration send --to dispatch:<id>\`), say a fix is starting, and make this wait again with the next attempt once the worker reports its fix pushed (not before: the failed commit would wake it at once). After attempt 2, send nothing, say once that it still needs work and needs your owner; no new wait. A request from someone not on your Who can ask, or Pelago doesn't say who: change nothing, send the worker nothing, tell your owner in this chat who asked for what, and make this wait again with the same attempt. Anything else (a question, checks still running): pass any question to the worker, make this wait again with the same attempt, and end quietly." Start at attempt 1.`,
+        `- When your owner says to stop watching a pull request, remove its wait (\`${BOT_ORCA_CLI} automations list\`, then \`${BOT_ORCA_CLI} automations remove <id>\`).`
+      ]
+    : []),
   `- ${workflowWaitRecipe(BOT_ORCA_CLI)}`,
   "- Answer questions and small lookups yourself; don't start a worker for them.",
   `- For work outside your purpose, missing access or expertise, a named bot, or a question about who handles something, check \`${BOT_ORCA_CLI} bot list\`. Hand over another bot's job; ask for input when the job stays yours. ${AGENT_STATUS_RULE} Yours is your item (\`${BOT_ORCA_CLI} bot item comment <n>\`); another bot's is \`${BOT_ORCA_CLI} bot item show <n>\`. A status on an item, whether Pelago records it or you comment it, is not delivered: the other bot or chat sees it only when it reads that item. If it must act on it (an approval, a stop, an instruction), send a handoff instead; otherwise don't resend it as mail or offer to. A status needs an open item it is about; when none fits, there is nothing to record, so tell your owner that, and don't make an item to hold it or offer to send it as a message.`,
@@ -167,52 +197,71 @@ export function botSessionAgent(botAgent: BotAgent, provider: string | undefined
 export const botNameLine = (name: string): string =>
   `Your name is ${name}. If SOUL.md names you differently, use ${name}.`
 
+type BotPreambleFs = Pick<BotHomeFilesystem, 'readText'> &
+  Partial<Pick<BotHomeFilesystem, 'listNames' | 'statFile'>>
+type GroupPurposeContext = Pick<
+  PelagoActiveGroupContext,
+  'groupName' | 'purpose' | 'kind' | 'customKindLabel'
+>
+
 export function buildBotPreamble(input: {
   name: string
   /** The bot's own agent, which its workers start on. */
   agent: BotAgent
   soul: string | null
   memory: string | null
-  shared?: Pick<ZtcSharedRawFiles, 'soul' | 'memory'> | null
+  shared?: Pick<ZtcSharedRawFiles, 'soul' | 'memory' | 'topics'> | null
   sharedFlags?: ZtcSharedBotFlags | null
+  groupContext?: GroupPurposeContext | null
+  cloudCompat?: boolean
 }): string {
-  const { tools, rules } = botRulesSections(input.agent)
+  const { tools, rules } = botRulesSections(input.agent, input.cloudCompat)
   const { sharedSoulSection, sharedMemorySection } = buildZtcSharedPreambleParts(
     input.shared,
     input.sharedFlags
   )
+  const groupPurposeSection = input.groupContext
+    ? buildPelagoGroupPurposeSection(input.groupContext)
+    : null
   return [
     `You are ${input.name}, a bot that runs in Pelago. Your home is the current folder.`,
     tools,
-    ...(sharedSoulSection ? [sharedSoulSection] : []),
+    sharedSoulSection,
     `## SOUL.md\n\n${input.soul?.trim() || '(empty)'}`,
     botNameLine(input.name),
-    ...(sharedMemorySection ? [sharedMemorySection] : []),
+    groupPurposeSection,
+    sharedMemorySection,
     `## MEMORY.md\n\n${quotedBotMemory(input.memory)}`,
     rules
-  ].join('\n\n')
+  ]
+    .filter((section): section is string => Boolean(section))
+    .join('\n\n')
 }
 
 type BotRulesSections = Readonly<{ tools: string; rules: string; block: string }>
 
-const botRulesByAgent = new Map<BotAgent, BotRulesSections>()
+const botRulesByKey = new Map<string, BotRulesSections>()
 
-/** Share the build-owned text across sessions on the same provider. */
-export function botRulesSections(agent: BotAgent): BotRulesSections {
-  const cached = botRulesByAgent.get(agent)
+/** Share the build-owned text across sessions on the same provider and cloud-compat mode. */
+export function botRulesSections(
+  agent: BotAgent,
+  cloudCompat: boolean = isPelagoCloudCompatEnabled()
+): BotRulesSections {
+  const key = `${agent}:${cloudCompat ? '1' : '0'}`
+  const cached = botRulesByKey.get(key)
   if (cached) {
     return cached
   }
-  const tools = `## Tools\n\n${botTools(agent).join('\n')}`
-  const rules = `## Rules\n\n${botRules(agent).join('\n')}`
+  const tools = `## Tools\n\n${botTools(agent, cloudCompat).join('\n')}`
+  const rules = `## Rules\n\n${botRules(agent, cloudCompat).join('\n')}`
   const sections = Object.freeze({ tools, rules, block: `${tools}\n\n${rules}` })
-  botRulesByAgent.set(agent, sections)
+  botRulesByKey.set(key, sections)
   return sections
 }
 
 /** The Tools and Rules a running chat holds, as one block: what the update sends and its key hashes. */
-export function botRulesBlock(agent: BotAgent): string {
-  return botRulesSections(agent).block
+export function botRulesBlock(agent: BotAgent, cloudCompat?: boolean): string {
+  return botRulesSections(agent, cloudCompat).block
 }
 
 export type BotHomeFiles = {
@@ -234,10 +283,11 @@ export async function readBotHomeFiles(
 
 /** Read when a conversation's agent starts; a running chat hears of later edits from its turn context. */
 export async function readBotPreamble(
-  fs: Pick<BotHomeFilesystem, 'readText'>,
+  fs: BotPreambleFs,
   bot: Pick<Bot, 'name' | 'agent'> & Partial<ZtcSharedBotFlags>,
   folder: string,
-  onRead?: (files: BotHomeFiles) => void
+  onRead?: (files: BotHomeFiles) => void,
+  options?: { groupContext?: GroupPurposeContext | null; cloudCompat?: boolean }
 ): Promise<string> {
   const [homeFiles, shared] = await Promise.all([
     readBotHomeFiles(fs, folder),
@@ -249,10 +299,9 @@ export async function readBotPreamble(
     name: bot.name,
     agent: bot.agent,
     ...files,
-    sharedFlags: {
-      inheritSharedSoul: bot.inheritSharedSoul,
-      inheritSharedMemory: bot.inheritSharedMemory
-    }
+    sharedFlags: { inheritSharedSoul: bot.inheritSharedSoul, inheritSharedMemory: bot.inheritSharedMemory },
+    ...(options?.groupContext ? { groupContext: options.groupContext } : {}),
+    ...(options?.cloudCompat !== undefined ? { cloudCompat: options.cloudCompat } : {})
   })
 }
 
@@ -261,33 +310,21 @@ export async function botSessionPreamble<
   B extends Pick<Bot, 'name' | 'agent' | 'folderWorkspaceId'> & Partial<ZtcSharedBotFlags>
 >(
   bots: readonly B[],
-  session: {
-    sessionId?: string
-    workspaceId: string
-    launchDirectory: string
-    /** The agent the session started on: its workers start on it too. */
-    provider?: string
-  },
-  fs: Pick<BotHomeFilesystem, 'readText'> = localBotHomeFilesystem,
-  /** `agent` is the one the preamble was rendered for. */
+  session: { sessionId?: string; workspaceId: string; launchDirectory: string; provider?: string },
+  fs: BotPreambleFs = localBotHomeFilesystem,
   onRead?: (bot: B, files: BotHomeFiles, agent: BotAgent) => void
 ): Promise<string | null> {
-  const bot = bots.find(
-    (entry) => folderWorkspaceKey(entry.folderWorkspaceId) === session.workspaceId
-  )
+  const bot = bots.find((entry) => folderWorkspaceKey(entry.folderWorkspaceId) === session.workspaceId)
   if (!bot) {
     return null
   }
   const agent = botSessionAgent(bot.agent, session.provider)
+  const groupContext = await resolveActivePelagoGroupContext(session.sessionId)
   return readBotPreamble(
     fs,
-    {
-      name: bot.name,
-      agent,
-      inheritSharedSoul: bot.inheritSharedSoul,
-      inheritSharedMemory: bot.inheritSharedMemory
-    },
+    { name: bot.name, agent, inheritSharedSoul: bot.inheritSharedSoul, inheritSharedMemory: bot.inheritSharedMemory },
     session.launchDirectory,
-    (files) => onRead?.(bot, files, agent)
+    (files) => onRead?.(bot, files, agent),
+    groupContext ? { groupContext } : undefined
   )
 }

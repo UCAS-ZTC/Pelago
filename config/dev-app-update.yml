@@ -1,4 +1,4 @@
 provider: github
-owner: stablyai
-repo: orca
+owner: UCAS-ZTC
+repo: Pelago
 updaterCacheDirName: orca-updater

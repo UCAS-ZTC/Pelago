@@ -12,6 +12,7 @@ import { isTuiAgentEnabled } from '../../../../../../shared/agent-launch/catalog
 import { getAgentCatalog } from '@/lib/agent-catalog/agent-catalog'
 import type { AgentLaunchSurface } from '@/lib/agent-session/launch/routing/agent-session-launch-plan'
 import { useAgentDetectionTargetForWorktree } from '@/lib/agent-session/launch/inventory/useAgentDetectionTarget'
+import { useAppStore } from '@/store/index'
 import { useAgentMenuObservation } from '@/components/agent/launch-menu/use-new-tab-agent-menu-rows'
 import {
   sourceControlRepoAgentRows,
@@ -69,6 +70,7 @@ export function useSourceControlActionAgentChoice(args: {
       : (detectedIds ?? NO_AGENTS)
   const detecting = detectedIds === null && !detectionFailed && !needsServerUpdate
   const { preferences } = observation
+  const pelagoEnabledExternalAgents = useAppStore((s) => s.settings?.pelagoEnabledExternalAgents)
   const disabledAgents = preferences.disabledTuiAgents
   const selectedAgent =
     recipe.agentId && !isCustomAgentId(recipe.agentId)
@@ -77,6 +79,7 @@ export function useSourceControlActionAgentChoice(args: {
           defaultAgent: preferences.defaultTuiAgent,
           detectedAgents: detectedIds ?? NO_AGENTS,
           disabledAgents,
+          enabledExternalAgents: pelagoEnabledExternalAgents,
           chosenOpensAsChat: (agent) =>
             !args.terminalOnly &&
             observation.model.state === 'settled' &&

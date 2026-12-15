@@ -17,6 +17,9 @@ import {
   type PelagoDirectInteractionMode,
   type PelagoDirectPermissionMode
 } from './pelago-direct-tool-definitions'
+import { isSafeSingleBotReportCommand } from './pelago-direct-bot-report-command'
+
+export { isSafeSingleBotReportCommand } from './pelago-direct-bot-report-command'
 
 const STRICT_READ_ONLY_TOOLS = new Set(['read_file', 'list_files', 'grep'])
 const READ_ONLY_TOOLS = new Set(['read_file', 'list_files', 'grep', 'extract_grounded'])
@@ -90,6 +93,8 @@ export function classifyDirectToolPolicy(
     alwaysAllowed: ReadonlySet<string>
     platform?: NodeJS.Platform
     mcpToolMeta?: ReadonlyMap<string, PelagoDirectMcpToolMeta>
+    isBotSession?: boolean
+    actsForOwner?: boolean
   }
 ): DirectToolPolicyVerdict {
   const mcpMeta = ctx.mcpToolMeta?.get(toolName)
@@ -178,6 +183,16 @@ export function classifyDirectToolPolicy(
   const rawPath = readStr(args, 'path')
   const rawCmd = readStr(args, 'command')
   const rawCwd = readStr(args, 'cwd')
+  // Prevent delegated subordinate bots in `ask`/`accept-edits` mode from deadlocking when reporting back.
+  if (
+    toolName === 'run_shell' &&
+    ctx.isBotSession === true &&
+    ctx.actsForOwner !== false &&
+    (ctx.permissionMode === 'accept-edits' || ctx.permissionMode === 'ask') &&
+    isSafeSingleBotReportCommand(rawCmd)
+  ) {
+    return { decision: 'allow' }
+  }
   const approvalKey =
     toolName === 'run_shell'
       ? shellApprovalKey(rawCmd, rawCwd)

@@ -36,7 +36,42 @@ describe('web pairing input', () => {
     expect(readPairingInputFromLocation(location)).toBeNull()
   })
 
-  it('rejects orca URLs outside the exact pairing route', () => {
+  it('accepts both pelago://pair and legacy orca://pair URLs across input and location hash', () => {
+    const code = encodeOffer({ scope: 'runtime' })
+    const expected: WebPairingOffer = { ...offer, scope: 'runtime' }
+
+    expect(parseWebPairingInput(`pelago://pair?code=${code}`)).toEqual(expected)
+    expect(parseWebPairingInput(`PELAGO://pair?code=${code}`)).toEqual(expected)
+    expect(parseWebPairingInput(`pelago://pair/#${code}`)).toEqual(expected)
+    expect(parseWebPairingInput(`orca://pair?code=${code}`)).toEqual(expected)
+    expect(parseWebPairingInput(`ORCA://pair?code=${code}`)).toEqual(expected)
+
+    const hashParamInput = readPairingInputFromLocation({
+      search: '',
+      hash: `#pairing=pelago://pair?code=${code}`
+    })
+    expect(hashParamInput).toBe(`pelago://pair?code=${code}`)
+    expect(parseWebPairingInput(hashParamInput!)).toEqual(expected)
+
+    const rawHashInput = readPairingInputFromLocation({
+      search: '',
+      hash: `#pelago://pair?code=${code}`
+    })
+    expect(rawHashInput).toBe(`pelago://pair?code=${code}`)
+    expect(parseWebPairingInput(rawHashInput!)).toEqual(expected)
+
+    const legacyHashInput = readPairingInputFromLocation({
+      search: '',
+      hash: `#orca://pair?code=${code}`
+    })
+    expect(legacyHashInput).toBe(`orca://pair?code=${code}`)
+    expect(parseWebPairingInput(legacyHashInput!)).toEqual(expected)
+  })
+
+  it('rejects pelago and orca URLs outside the exact pairing route', () => {
+    expect(parseWebPairingInput(`pelago://pairing?code=${encodeOffer()}`)).toBeNull()
+    expect(parseWebPairingInput(`pelago://pair-extra?code=${encodeOffer()}`)).toBeNull()
+    expect(parseWebPairingInput(`pelago://pair/extra?code=${encodeOffer()}`)).toBeNull()
     expect(parseWebPairingInput(`orca://pairing?code=${encodeOffer()}`)).toBeNull()
     expect(parseWebPairingInput(`orca://pair-extra?code=${encodeOffer()}`)).toBeNull()
   })

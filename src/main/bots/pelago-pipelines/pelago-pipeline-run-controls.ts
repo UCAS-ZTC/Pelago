@@ -2,9 +2,13 @@
 import { randomUUID } from 'node:crypto'
 import type {
   PelagoPipelineDefinition,
-  PelagoPipelineNode,
   PelagoPipelineRun
 } from '../../../shared/ztc-bots/pelago-pipeline-contract'
+import {
+  buildResumedPipelineCursor,
+  expireApprovalRunIfTimedOut,
+  findEnclosingLoopId
+} from './pelago-pipeline-approval-timeout'
 import type { PelagoPipelineEngineDeps } from './pelago-pipeline-engine'
 import {
   applyPersistedCostCapForResume,
@@ -24,46 +28,6 @@ export type PipelineControlContext = {
     alreadyClaimed?: boolean
   ) => void
   now: () => number
-}
-
-function findEnclosingLoopId(
-  node: PelagoPipelineNode,
-  targetId: string,
-  enclosingLoopId: string | null = null
-): string | null {
-  if (node.id === targetId) {
-    return enclosingLoopId
-  }
-  if (node.kind === 'sequence') {
-    for (const child of node.steps) {
-      const hit = findEnclosingLoopId(child, targetId, enclosingLoopId)
-      if (hit) {
-        return hit
-      }
-    }
-  } else if (node.kind === 'parallel') {
-    for (const branch of node.branches) {
-      const hit = findEnclosingLoopId(branch, targetId, enclosingLoopId)
-      if (hit) {
-        return hit
-      }
-    }
-  } else if (node.kind === 'loop') {
-    for (const child of node.body) {
-      const hit = findEnclosingLoopId(child, targetId, node.id)
-      if (hit) {
-        return hit
-      }
-    }
-  } else if (node.kind === 'branch') {
-    for (const child of [...node.thenSteps, ...(node.elseSteps ?? [])]) {
-      const hit = findEnclosingLoopId(child, targetId, enclosingLoopId)
-      if (hit) {
-        return hit
-      }
-    }
-  }
-  return null
 }
 
 export async function pausePipelineRun(
@@ -96,7 +60,8 @@ export async function pausePipelineRun(
 export async function resumePipelineRun(
   ctx: PipelineControlContext,
   runId: string,
-  note?: string
+  note?: string,
+  options?: { mode?: 'retry' | 'accept' }
 ): Promise<PelagoPipelineRun | null> {
   const store = ctx.deps.store()
   const run = await store.getRun(runId)
@@ -109,25 +74,31 @@ export async function resumePipelineRun(
   if (run.status !== 'input-required') {
     return run
   }
+  const ts = ctx.now()
   if (run.pausedReason === 'human_approval') {
-    throw new Error(
-      'This run is awaiting explicit human gate approval; use decideGate instead of resume.'
-    )
+    if (await expireApprovalRunIfTimedOut(ctx, run, ts)) {
+      throw new Error('Human approval gate timed out and the run has failed.')
+    }
+    throw new Error('This run is awaiting explicit human gate approval; use decideGate instead of resume.')
+  }
+  if (run.cursor.pendingGateStepExecId) {
+    const gateStep = await store.getStepExecution(run.cursor.pendingGateStepExecId)
+    if (gateStep?.gateResult?.gateKind === 'human_approval') {
+      throw new Error('This run is awaiting explicit human gate approval; use decideGate instead of resume.')
+    }
+    return decidePipelineGate(ctx, runId, 'approved', note)
   }
   const def = await store.getDefinition(run.pipelineId)
   if (!def) {
     throw new Error(`Pipeline definition ${run.pipelineId} no longer exists.`)
   }
   await ctx.awaitInactiveRun(run.runId)
-  const ts = ctx.now()
   const prevProposalId = run.cursor.pendingApprovalProposalId
-  const nextCursor = {
-    ...run.cursor,
-    ...(note?.trim() ? { lastFeedback: note.trim() } : {}),
-    pendingGateStepExecId: null,
-    pendingGateNodeId: null,
-    pendingApprovalProposalId: null
-  }
+  const { nextCursor, trimmedNote, escalatedLoopId, shouldRetryLoop } = buildResumedPipelineCursor(
+    run.cursor,
+    note,
+    options
+  )
   const claimed = await ctx.withAdmitLock(async () => {
     await assertPipelineConcurrencyForResume(store, def)
     return store.updateRunState(run.runId, ['input-required'], {
@@ -149,11 +120,18 @@ export async function resumePipelineRun(
     eventId: `ptraj_${randomUUID().slice(0, 12)}`,
     runId: claimed.runId,
     stepExecId: null,
-    nodeId: claimed.cursor.activeNodeId ?? null,
-    iteration: null,
+    nodeId: escalatedLoopId ?? claimed.cursor.activeNodeId ?? null,
+    iteration: shouldRetryLoop && escalatedLoopId ? nextCursor.loopIterations[escalatedLoopId] : null,
     kind: 'run_resumed',
-    summary: note?.trim() ? `Resumed with note: ${note.trim().slice(0, 160)}` : 'Resumed run',
-    data: note?.trim() ? { note: note.trim() } : null,
+    summary: shouldRetryLoop
+      ? `Feedback & Retry loop pass: ${nextCursor.lastFeedback?.slice(0, 140) ?? ''}`
+      : trimmedNote
+        ? `Resumed with note: ${trimmedNote.slice(0, 160)}`
+        : 'Resumed run',
+    data: {
+      ...(trimmedNote ? { note: trimmedNote } : {}),
+      ...(shouldRetryLoop ? { mode: 'retry', loopNodeId: escalatedLoopId } : {})
+    },
     createdAt: ts
   })
   ctx.launchRun(claimed, applyPersistedCostCapForResume(def, claimed), false, true)
@@ -175,6 +153,10 @@ export async function decidePipelineGate(
     return run
   }
   const ts = ctx.now()
+  const expired = await expireApprovalRunIfTimedOut(ctx, run, ts)
+  if (expired) {
+    throw new Error('Human approval gate timed out and the run has failed.')
+  }
   const stepExecId = run.cursor.pendingGateStepExecId
   const prevProposalId = run.cursor.pendingApprovalProposalId
   const def = await store.getDefinition(run.pipelineId)
@@ -219,8 +201,13 @@ export async function decidePipelineGate(
   nextCursor.pendingGateStepExecId = null
   nextCursor.pendingGateNodeId = null
   nextCursor.pendingApprovalProposalId = null
+  nextCursor.pendingApprovalTimeoutAt = null
+  const finalCursor =
+    decision === 'approved' && nextCursor.escalatedLoopNodeId
+      ? buildResumedPipelineCursor(nextCursor, note, { mode: 'accept' }).nextCursor
+      : nextCursor
   if (decision === 'approved' && note?.trim()) {
-    nextCursor.lastFeedback = note.trim()
+    finalCursor.lastFeedback = note.trim()
   }
 
   if (decision === 'approved') {
@@ -234,7 +221,7 @@ export async function decidePipelineGate(
         status: 'working',
         pausedReason: null,
         pauseRequested: false,
-        cursor: nextCursor,
+        cursor: finalCursor,
         startedAt: run.startedAt ?? ts,
         updatedAt: ts
       })

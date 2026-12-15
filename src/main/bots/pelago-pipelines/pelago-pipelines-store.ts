@@ -125,6 +125,10 @@ export class PelagoPipelinesStore {
     return upsertPipelineDefinition(this.db, def)
   }
 
+  upsertDefinitionsAtomic(defs: readonly PelagoPipelineDefinition[]): PelagoPipelineDefinition[] {
+    return this.runInTransaction(() => defs.map((def) => upsertPipelineDefinition(this.db, def)))
+  }
+
   toggleDefinition(
     pipelineId: string,
     enabled: boolean,
@@ -307,16 +311,12 @@ export class PelagoPipelinesStore {
     return Number(res.changes)
   }
 
-  appendTrajectory(
-    event: Omit<PelagoPipelineTrajectoryEvent, 'seq'>
-  ): PelagoPipelineTrajectoryEvent {
+  appendTrajectory(event: Omit<PelagoPipelineTrajectoryEvent, 'seq'>): PelagoPipelineTrajectoryEvent {
     return insertTrajectoryEvent(this.db, event)
   }
-
   listTrajectory(runId: string, limit?: number): PelagoPipelineTrajectoryEvent[] {
     return selectTrajectoryEvents(this.db, runId, limit)
   }
-
   saveEvalReport(report: PelagoPipelineEvalReport): PelagoPipelineEvalReport {
     return this.runInTransaction(() => {
       const saved = upsertEvalReport(this.db, report)
@@ -324,16 +324,7 @@ export class PelagoPipelinesStore {
       return saved
     })
   }
-
-  getEvalReport(evalId: string): PelagoPipelineEvalReport | null {
-    return selectEvalReport(this.db, evalId)
-  }
-
-  listEvalReports(pipelineId?: string, limit?: number): PelagoPipelineEvalReport[] {
-    return selectEvalReports(this.db, pipelineId, limit)
-  }
-
-  pruneRetention(now = Date.now()): number {
-    return this.runInTransaction(() => prunePipelineRunsRetention(this.db, now))
-  }
+  getEvalReport(evalId: string): PelagoPipelineEvalReport | null { return selectEvalReport(this.db, evalId) }
+  listEvalReports(pipelineId?: string, limit?: number): PelagoPipelineEvalReport[] { return selectEvalReports(this.db, pipelineId, limit) }
+  pruneRetention(now = Date.now()): number { return this.runInTransaction(() => prunePipelineRunsRetention(this.db, now)) }
 }

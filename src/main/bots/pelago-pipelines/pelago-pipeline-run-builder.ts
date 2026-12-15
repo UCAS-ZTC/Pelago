@@ -1,6 +1,7 @@
 // Input validation and initial run record builder for Pelago SOP pipeline launches.
 import { randomUUID } from 'node:crypto'
 import type {
+  PelagoPipelineCursor,
   PelagoPipelineDefinition,
   PelagoPipelineRun
 } from '../../../shared/ztc-bots/pelago-pipeline-contract'
@@ -43,6 +44,22 @@ export function buildInitialPipelineRun(params: {
         }
       : def
 
+  const cursor: PelagoPipelineCursor = {
+    completedNodeIds: [],
+    loopIterations: {},
+    ...(input.a2aCallerTokenId ? { a2aCallerTokenId: input.a2aCallerTokenId } : {}),
+    ...(typeof input.maxTotalCostUsdOverride === 'number' &&
+    Number.isFinite(input.maxTotalCostUsdOverride) &&
+    typeof effectiveDef.maxTotalCostUsd === 'number'
+      ? { effectiveMaxTotalCostUsd: effectiveDef.maxTotalCostUsd }
+      : {}),
+    ancestorPipelineIds: [...(input.ancestorPipelineIds ?? [])],
+    totalStepExecutions: 0
+  }
+  if (typeof input.untrustedEventSource === 'boolean') {
+    Reflect.set(cursor, 'untrustedEventSource', input.untrustedEventSource)
+  }
+
   const run: PelagoPipelineRun = {
     runId: `prun_${randomUUID().replace(/-/g, '').slice(0, 16)}`,
     pipelineId: def.pipelineId,
@@ -63,18 +80,7 @@ export function buildInitialPipelineRun(params: {
     worktreeId: input.worktreeId ?? null,
     input: effectiveInput,
     state: structuredClone(clonedDefaultState),
-    cursor: {
-      completedNodeIds: [],
-      loopIterations: {},
-      ...(input.a2aCallerTokenId ? { a2aCallerTokenId: input.a2aCallerTokenId } : {}),
-      ...(typeof input.maxTotalCostUsdOverride === 'number' &&
-      Number.isFinite(input.maxTotalCostUsdOverride) &&
-      typeof effectiveDef.maxTotalCostUsd === 'number'
-        ? { effectiveMaxTotalCostUsd: effectiveDef.maxTotalCostUsd }
-        : {}),
-      ancestorPipelineIds: [...(input.ancestorPipelineIds ?? [])],
-      totalStepExecutions: 0
-    },
+    cursor,
     artifactIds: [],
     output: null,
     errorMessage: null,

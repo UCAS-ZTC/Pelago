@@ -5,6 +5,12 @@ import type {
   RightSidebarExplorerView
 } from '../../../../../shared/ui-chrome/ui-chrome-types'
 import { defaultFileSearchState } from '../editor/search/file-search-state'
+import {
+  isPelagoIdeDedicatedEditorActive,
+  requestPelagoIdeNarrowSheet,
+  setPelagoIdeLeftOpen,
+  setPelagoIdeLeftTab
+} from '@/pelago-shell/pelago-ide-layout-store'
 
 export type RightSidebarState = {
   rightSidebarOpen: boolean
@@ -86,9 +92,11 @@ export function createRightSidebarState(set: EditorSet, _get: EditorGet): RightS
             }
           : {})
       })),
-    showRightSidebarFiles: () =>
+    showRightSidebarFiles: () => {
+      const activeWorktreeId = _get().activeWorktreeId
+      const ideDedicated = isPelagoIdeDedicatedEditorActive(activeWorktreeId)
       set((s) => ({
-        rightSidebarOpen: true,
+        ...(ideDedicated ? {} : { rightSidebarOpen: true }),
         rightSidebarTab: 'explorer',
         rightSidebarExplorerView: 'files',
         rightSidebarRouteRequestId: s.rightSidebarRouteRequestId + 1,
@@ -100,11 +108,19 @@ export function createRightSidebarState(set: EditorSet, _get: EditorGet): RightS
               }
             }
           : {})
-      })),
-    showRightSidebarSearch: (payload) =>
+      }))
+      if (ideDedicated) {
+        setPelagoIdeLeftOpen(true)
+        setPelagoIdeLeftTab('explorer')
+        requestPelagoIdeNarrowSheet('left')
+      }
+    },
+    showRightSidebarSearch: (payload) => {
+      const activeWorktreeId = _get().activeWorktreeId
+      const ideDedicated = isPelagoIdeDedicatedEditorActive(activeWorktreeId)
       set((s) => {
         const next = {
-          rightSidebarOpen: true,
+          ...(ideDedicated ? {} : { rightSidebarOpen: true }),
           rightSidebarTab: 'explorer' as const,
           rightSidebarExplorerView: 'search' as const,
           rightSidebarRouteRequestId: s.rightSidebarRouteRequestId + 1,
@@ -149,7 +165,14 @@ export function createRightSidebarState(set: EditorSet, _get: EditorGet): RightS
             [s.activeWorktreeId]: nextSearchState
           }
         }
-      }),
+      })
+      // Keep Engineering Mode's left sidebar tab synchronized so Explorer click never locks up and Search reveals when closed.
+      if (ideDedicated) {
+        setPelagoIdeLeftOpen(true)
+        setPelagoIdeLeftTab('search')
+        requestPelagoIdeNarrowSheet('left')
+      }
+    },
     // Settings sends the user here; the panel owns scope, so this asks rather than writes.
     showAiVaultSearch: () =>
       set((s) => ({

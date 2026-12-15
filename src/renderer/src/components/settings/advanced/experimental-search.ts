@@ -1,3 +1,5 @@
+import { normalizePelagoEnabledExternalAgents } from '../../../../../shared/agent-launch/catalog/pelago-external-agent-policy'
+import type { TuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent'
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
 import type { SettingsSearchEntry } from '../search/settings-search'
 import { createLocalizedCatalog } from '@/i18n/localized-catalog'
@@ -265,12 +267,25 @@ const getAvailableExperimentalSearchEntries = createLocalizedCatalog(
 )
 
 export function getExperimentalPaneSearchEntries(
-  optInOnlyVisibility: OptInOnlyExperimentVisibility
+  optInOnlyVisibility: OptInOnlyExperimentVisibility,
+  options?: { enabledExternalAgents?: readonly TuiAgent[] | null }
 ): SettingsSearchEntry[] {
+  const enabledExternalAgents = normalizePelagoEnabledExternalAgents(options?.enabledExternalAgents)
+  const hasExternalAgents = enabledExternalAgents.length > 0
+  const codexEnabled = enabledExternalAgents.includes('codex')
   return [
-    ...getAvailableExperimentalSearchEntries().flatMap(([key, entry]) =>
-      isOptInOnlyExperimentKey(key) && !optInOnlyVisibility[key] ? [] : [entry]
-    ),
+    ...getAvailableExperimentalSearchEntries().flatMap(([key, entry]) => {
+      if (isOptInOnlyExperimentKey(key) && !optInOnlyVisibility[key]) {
+        return []
+      }
+      if ((key === 'accountSwitching' || key === 'agentHibernation') && !hasExternalAgents) {
+        return []
+      }
+      if (key === 'sharedCodexServers' && !codexEnabled) {
+        return []
+      }
+      return [entry]
+    }),
     // Index WSL toggles only on Windows desktops that expose them.
     ...(typeof window !== 'undefined' && window.api?.runtimeEnvironments?.wslHosts
       ? [getWslHostsExperimentalSearchEntry()]

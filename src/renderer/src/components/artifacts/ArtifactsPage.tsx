@@ -3,6 +3,7 @@ import { useAppStore } from '@/store'
 import { useTranslate } from '@/i18n/use-translate'
 import { useOrcaTeamFeatureBlocked } from '@/lib/orca-team-policy'
 import { ORCA_CLOUD_TEAM_POLICY_FLAGS } from '../../../../shared/orca-profiles/orca-cloud-team-policy'
+import { Button } from '@/components/ui/button'
 import { ArtifactCollection } from './ArtifactCollection'
 import { RailPage } from '@/components/rail-page/RailPage'
 import { RailPageHeader, RailPageRefreshButton } from '@/components/rail-page/RailPageHeader'
@@ -37,13 +38,47 @@ function focusIfDropped(
 }
 
 export default function ArtifactsPage(): React.JSX.Element {
+  const t = useTranslate()
   const cloudCompatEnabled = useAppStore(
     (state) => state.settings?.pelagoCloudCompatEnabled === true
   )
+  const [activeTab, setActiveTab] = useState<'local' | 'cloud'>('local')
   if (!cloudCompatEnabled) {
     return <PelagoLocalArtifactsView />
   }
-  return <CloudArtifactsPage />
+  return (
+    <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden">
+      <div
+        role="tablist"
+        aria-label={t('pelago.artifacts.sourceTabsAria', 'Artifact views')}
+        className="flex shrink-0 items-center gap-1 border-b border-border bg-background/95 px-4 py-1.5"
+      >
+        <Button
+          type="button"
+          size="xs"
+          role="tab"
+          aria-selected={activeTab === 'local'}
+          variant={activeTab === 'local' ? 'secondary' : 'ghost'}
+          onClick={() => setActiveTab('local')}
+        >
+          {t('pelago.artifacts.localVerifiedTab', 'Local Verified Artifacts')}
+        </Button>
+        <Button
+          type="button"
+          size="xs"
+          role="tab"
+          aria-selected={activeTab === 'cloud'}
+          variant={activeTab === 'cloud' ? 'secondary' : 'ghost'}
+          onClick={() => setActiveTab('cloud')}
+        >
+          {t('pelago.artifacts.cloudArtifactsTab', 'Cloud Artifacts')}
+        </Button>
+      </div>
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+        {activeTab === 'local' ? <PelagoLocalArtifactsView /> : <CloudArtifactsPage />}
+      </div>
+    </div>
+  )
 }
 
 function CloudArtifactsPage(): React.JSX.Element {

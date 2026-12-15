@@ -84,12 +84,13 @@ export async function importSnapshotModelFabricRouteGroups(
   knownProviderIds: ReadonlySet<string>,
   mode: PelagoSnapshotImportMode,
   target: PelagoOrgRpcTarget
-): Promise<{ applied: number; skippedLegacy: number }> {
+): Promise<{ applied: number; skippedLegacy: number; appliedIds: Set<string> }> {
+  const appliedIds = new Set<string>()
   if (!groups || groups.length === 0) {
-    return { applied: 0, skippedLegacy: 0 }
+    return { applied: 0, skippedLegacy: 0, appliedIds }
   }
   if (liveGroupIds === null) {
-    return { applied: 0, skippedLegacy: groups.length }
+    return { applied: 0, skippedLegacy: groups.length, appliedIds }
   }
   let applied = 0
   let skippedLegacy = 0
@@ -119,9 +120,10 @@ export async function importSnapshotModelFabricRouteGroups(
     )
     if (ok) {
       applied += 1
+      appliedIds.add(group.id)
     } else {
       skippedLegacy += 1
     }
   }
-  return { applied, skippedLegacy }
+  return { applied, skippedLegacy, appliedIds }
 }

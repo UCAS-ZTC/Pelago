@@ -8,18 +8,21 @@ import {
   SnapshotBotSchema,
   SnapshotDepartmentSchema,
   SnapshotSharedDefaultsSchema,
+  SnapshotSharedSkillFileSchema,
   SnapshotSharedTopicSchema,
   type PelagoSnapshotBot,
   type PelagoSnapshotDepartment,
   type PelagoSnapshotSharedDefaults,
+  type PelagoSnapshotSharedSkillFile,
   type PelagoSnapshotSharedTopic
 } from './pelago-company-snapshot-sections'
-
-export type {
-  PelagoSnapshotBot,
-  PelagoSnapshotDepartment,
-  PelagoSnapshotSharedDefaults,
-  PelagoSnapshotSharedTopic
+export {
+  SnapshotSharedSkillFileSchema,
+  type PelagoSnapshotBot,
+  type PelagoSnapshotDepartment,
+  type PelagoSnapshotSharedDefaults,
+  type PelagoSnapshotSharedSkillFile,
+  type PelagoSnapshotSharedTopic
 }
 import {
   MODEL_FABRIC_MAX_PROVIDERS,
@@ -69,8 +72,9 @@ export const PELAGO_SNAPSHOT_MAX_BYTES = 2 * 1024 * 1024
 export const PELAGO_SNAPSHOT_MAX_DEPARTMENTS = 100
 export const PELAGO_SNAPSHOT_MAX_RULES = 100
 export const PELAGO_SNAPSHOT_MAX_PIPELINES = 50
-export const PELAGO_SNAPSHOT_MAX_TOPICS = 50
-export const PELAGO_SNAPSHOT_MAX_BOTS = 50
+export const PELAGO_SNAPSHOT_MAX_TOPICS = 200
+export const PELAGO_SNAPSHOT_MAX_BOTS = 200
+export const PELAGO_SNAPSHOT_MAX_SKILL_FILES = 200
 
 export const SnapshotEventRuleSchema = lazyZodSchema(() =>
   ZtcEventRuleUpsertParams.omit({ callerSessionId: true, botToken: true, reason: true })
@@ -166,6 +170,10 @@ export const PelagoCompanySnapshotSchema = lazyZodSchema(() =>
       sharedSoul: z.string().max(100_000).optional(),
       sharedMemory: z.string().max(100_000).optional(),
       sharedTopics: z.array(SnapshotSharedTopicSchema).max(PELAGO_SNAPSHOT_MAX_TOPICS).optional(),
+      sharedSkills: z
+        .array(SnapshotSharedSkillFileSchema)
+        .max(PELAGO_SNAPSHOT_MAX_SKILL_FILES)
+        .optional(),
       bots: z.array(SnapshotBotSchema).max(PELAGO_SNAPSHOT_MAX_BOTS).optional(),
       sharedDefaults: SnapshotSharedDefaultsSchema.optional(),
       eventRules: z.array(SnapshotEventRuleSchema).max(PELAGO_SNAPSHOT_MAX_RULES).optional(),
@@ -220,6 +228,22 @@ export const PelagoCompanySnapshotSchema = lazyZodSchema(() =>
       checkUnique(snapshot.a2aPeers, 'a2aPeers', 'peerId', 'A2A peer id')
       checkUnique(snapshot.sharedTopics, 'sharedTopics', 'name', 'shared topic filename', true)
       checkUnique(snapshot.bots, 'bots', 'name', 'employee name', true)
+      if (snapshot.sharedSkills) {
+        const seenSkillFiles = new Set<string>()
+        for (let i = 0; i < snapshot.sharedSkills.length; i += 1) {
+          const item = snapshot.sharedSkills[i]!
+          const norm = `${item.skillName.trim().toLowerCase()}/${item.relativePath.trim().toLowerCase()}`
+          if (seenSkillFiles.has(norm)) {
+            ctx.addIssue({
+              code: 'custom',
+              path: ['sharedSkills', i, 'relativePath'],
+              message: `Duplicate shared skill file "${item.skillName}/${item.relativePath}".`
+            })
+            return
+          }
+          seenSkillFiles.add(norm)
+        }
+      }
     })
 )
 export type PelagoCompanySnapshot = z.infer<typeof PelagoCompanySnapshotSchema>
@@ -253,10 +277,7 @@ export function parsePelagoCompanySnapshot(jsonText: string): PelagoSnapshotPars
     return { ok: false, error: 'Snapshot root must be a JSON object.' }
   }
   if (hasForbiddenJsonKey(raw)) {
-    return {
-      ok: false,
-      error: 'Snapshot contains forbidden prototype keys or exceeds maximum nesting depth.'
-    }
+    return { ok: false, error: 'Snapshot contains forbidden prototype keys or exceeds maximum nesting depth.' }
   }
   const checked = PelagoCompanySnapshotSchema.safeParse(raw)
   if (!checked.success) {
@@ -264,11 +285,7 @@ export function parsePelagoCompanySnapshot(jsonText: string): PelagoSnapshotPars
     const path = issue?.path?.length ? `${issue.path.join('.')}: ` : ''
     return { ok: false, error: `${path}${issue?.message ?? 'Invalid company snapshot.'}` }
   }
-  return {
-    ok: true,
-    snapshot: checked.data,
-    secretFindings: scanPelagoSnapshotSecrets(checked.data)
-  }
+  return { ok: true, snapshot: checked.data, secretFindings: scanPelagoSnapshotSecrets(checked.data) }
 }
 
 export function redactPelagoCompanySnapshot(
@@ -285,6 +302,7 @@ export function serializePelagoCompanySnapshot(snapshot: PelagoCompanySnapshot):
 
 export {
   computePelagoSnapshotDiff,
+  countCrossHostPipelines,
   countCrossHostRules,
   countShellCommandRules,
   type PelagoSnapshotDiffSummary

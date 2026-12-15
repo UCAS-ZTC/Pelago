@@ -51,15 +51,25 @@ export function PelagoRunTrajectoryActions({
   const isActive = run.status === 'submitted' || run.status === 'working'
   const isWaitingHuman = run.status === 'input-required'
   const hasPendingGate = Boolean(run.cursor.pendingGateStepExecId)
+  const isEscalatedLoop =
+    run.pausedReason === 'gate_escalated' && Boolean(run.cursor.escalatedLoopNodeId) && !hasPendingGate
   const isTerminal =
     run.status === 'completed' || run.status === 'failed' || run.status === 'canceled'
 
   const approveOrResume = (note?: string) =>
     void onRunAction(
-      () =>
-        hasPendingGate
-          ? decidePelagoPipelineGate(run.runId, 'approved', note, target)
-          : resumePelagoPipelineRun(run.runId, note, target),
+      async () => {
+        const res = hasPendingGate
+          ? await decidePelagoPipelineGate(run.runId, 'approved', note, target)
+          : await resumePelagoPipelineRun(run.runId, note, target)
+        if (res.run && (res.run.status === 'failed' || res.run.status === 'canceled')) {
+          throw new Error(
+            res.run.errorMessage ||
+              t('pelago.pipelines.runEndedBeforeResume', 'Pipeline run is no longer waiting for input.')
+          )
+        }
+        return res
+      },
       hasPendingGate
         ? t('pelago.pipelines.gateApprovedResumed', 'Gate approved & resumed.')
         : note
@@ -112,7 +122,9 @@ export function PelagoRunTrajectoryActions({
             )}
             {hasPendingGate
               ? t('pelago.pipelines.approveContinue', 'Approve & Continue')
-              : t('pelago.pipelines.resume', 'Resume')}
+              : isEscalatedLoop
+                ? t('pelago.pipelines.acceptContinue', 'Accept & Continue')
+                : t('pelago.pipelines.resume', 'Resume')}
           </Button>
           <Popover open={feedbackOpen} onOpenChange={setFeedbackOpen}>
             <PopoverTrigger asChild>
@@ -153,7 +165,7 @@ export function PelagoRunTrajectoryActions({
                   ) : null}
                   <Button
                     size="xs"
-                    disabled={offline || busy}
+                    disabled={offline || busy || (isEscalatedLoop && feedbackNote.trim().length === 0)}
                     onClick={() => {
                       setFeedbackOpen(false)
                       approveOrResume(feedbackNote)
@@ -167,7 +179,9 @@ export function PelagoRunTrajectoryActions({
                     )}
                     {hasPendingGate
                       ? t('pelago.pipelines.approveContinue', 'Approve & Continue')
-                      : t('pelago.pipelines.resume', 'Resume')}
+                      : isEscalatedLoop
+                        ? t('pelago.pipelines.sendFeedbackRetry', 'Send Feedback & Retry')
+                        : t('pelago.pipelines.resume', 'Resume')}
                   </Button>
                 </div>
               </div>
@@ -220,7 +234,11 @@ export function PelagoRunTrajectoryActions({
               void onRunAction(
                 async () => {
                   const res = await startPelagoPipelineRun(
-                    { pipelineId: run.pipelineId, input: run.input },
+                    {
+                      pipelineId: run.pipelineId,
+                      input: run.input,
+                      ...(run.worktreeId ? { worktreeId: run.worktreeId } : {})
+                    },
                     target
                   )
                   onSelectRun(res.run.runId)

@@ -136,6 +136,14 @@ export function structuredChatNamingDeps(
           throw new Error('The naming agent returned an empty title')
         } catch (error) {
           logger.warn('Native chat naming failed', { ...log, error })
+          if (record.provider === 'pelago-direct') {
+            const detail = error instanceof Error && error.message.trim() ? error.message.trim() : null
+            return {
+              error: detail
+                ? `Pelago Direct could not name this chat: ${detail}`
+                : 'Pelago Direct could not name this chat. Try generating the name again.'
+            }
+          }
           return chatNamingFailure(record.provider === 'grok' ? 'grokFailed' : 'antigravityFailed')
         }
       }

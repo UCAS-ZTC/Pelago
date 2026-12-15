@@ -2,6 +2,7 @@ import type React from 'react'
 import { PanelLeftOpen, Space, WrapText } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useAppStore } from '@/store'
+import { usePelagoIdeDedicatedEditorActive } from '@/pelago-shell/pelago-ide-layout-store'
 import { editorViewTab } from '@/store/slices/editor/tabs/editor-view-placement'
 import { cn } from '@/lib/class-names'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -87,7 +88,10 @@ export function CombinedDiffToolbar({
   toggleSideBySide: () => void
 }): React.JSX.Element {
   const t = useTranslate()
-  const openRequestTabId = useAppStore((s) => editorViewTab(s, file.id, viewStateScopeId)?.id)
+  const dedicatedEditorActive = usePelagoIdeDedicatedEditorActive(file.worktreeId)
+  const editorTabId = useAppStore((s) => editorViewTab(s, file.id, viewStateScopeId)?.id)
+  const openRequestTabId =
+    editorTabId ?? (dedicatedEditorActive ? (viewStateScopeId ?? file.id) : undefined)
   const hasSections = sectionCount > 0
   const summary = changedFilesSummary(
     sectionCount,

@@ -109,6 +109,7 @@ export function resolveModelRoute(
     effectiveCeiling,
     requiresTools,
     allowHttpDirect: request.allowHttpDirect,
+    preferredAgent: request.fallbackAgent,
     normalizedExcludes,
     excludeAgents: request.excludeAgents,
     excludeProviders: request.excludeProviders

@@ -123,6 +123,13 @@ export function PelagoPipelineRunInputDialog({
   const vars = pipeline
     ? extractPipelineInputVariables(pipeline.rootNode, pipeline.defaultState)
     : []
+  const hasDualSource =
+    vars.some((v) => v.key === 'filePath') && vars.some((v) => v.key === 'sourceText')
+  const [sourceMode, setSourceMode] = useState<'filePath' | 'sourceText'>(() => {
+    const fileDef = vars.find((v) => v.key === 'filePath')?.defaultValue?.trim() ?? ''
+    const textDef = vars.find((v) => v.key === 'sourceText')?.defaultValue?.trim() ?? ''
+    return !fileDef && textDef ? 'sourceText' : 'filePath'
+  })
   const [drafts, setDrafts] = useState<Record<string, string>>(() =>
     Object.fromEntries(vars.map((spec) => [spec.key, spec.defaultValue]))
   )
@@ -154,7 +161,17 @@ export function PelagoPipelineRunInputDialog({
     if (!pipeline || busy || offline) {
       return
     }
-    const input = buildPipelineRunInputRecord(vars, drafts, pipeline.defaultState)
+    const effectiveDrafts = hasDualSource
+      ? { ...drafts, [sourceMode === 'filePath' ? 'sourceText' : 'filePath']: '' }
+      : drafts
+    const effectiveDefaultState = hasDualSource
+      ? Object.fromEntries(
+          Object.entries(pipeline.defaultState).filter(
+            ([k]) => k !== (sourceMode === 'filePath' ? 'sourceText' : 'filePath')
+          )
+        )
+      : pipeline.defaultState
+    const input = buildPipelineRunInputRecord(vars, effectiveDrafts, effectiveDefaultState)
     const worktreeId =
       selectedWorktreeId === SHARED_EXPORTS_WORKTREE_VALUE ? null : selectedWorktreeId
     const ok = await onRun(pipeline, input, worktreeId)
@@ -208,7 +225,47 @@ export function PelagoPipelineRunInputDialog({
                 )}
               </p>
             </div>
-            {vars.map((spec) => {
+            {hasDualSource ? (
+              <div className="flex flex-col gap-1">
+                <span className="text-2xs font-medium text-foreground">
+                  {t('pelago.pipelines.sourceInputModeLabel', 'Source Input Mode')}
+                </span>
+                <div
+                  role="radiogroup"
+                  aria-label={t('pelago.pipelines.sourceInputModeLabel', 'Source Input Mode')}
+                  className="grid grid-cols-2 gap-1.5"
+                >
+                  <Button
+                    type="button"
+                    size="xs"
+                    role="radio"
+                    aria-checked={sourceMode === 'filePath'}
+                    variant={sourceMode === 'filePath' ? 'default' : 'outline'}
+                    onClick={() => setSourceMode('filePath')}
+                  >
+                    {t('pelago.pipelines.sourceModeFile', 'Local File (filePath)')}
+                  </Button>
+                  <Button
+                    type="button"
+                    size="xs"
+                    role="radio"
+                    aria-checked={sourceMode === 'sourceText'}
+                    variant={sourceMode === 'sourceText' ? 'default' : 'outline'}
+                    onClick={() => setSourceMode('sourceText')}
+                  >
+                    {t('pelago.pipelines.sourceModeText', 'Paste Text (sourceText)')}
+                  </Button>
+                </div>
+              </div>
+            ) : null}
+            {vars
+              .filter(
+                (spec) =>
+                  !hasDualSource ||
+                  (spec.key !== 'filePath' && spec.key !== 'sourceText') ||
+                  spec.key === sourceMode
+              )
+              .map((spec) => {
               const value = drafts[spec.key] ?? spec.defaultValue
               return (
                 <div key={spec.key} className="flex flex-col gap-1">

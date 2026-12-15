@@ -55,6 +55,9 @@ export function ShortcutsPane(): React.JSX.Element {
   const agentDashboardEnabled = useAppStore(
     (state) => state.settings?.experimentalAgentDashboardPopout === true
   )
+  const cloudCompatEnabled = useAppStore(
+    (state) => state.settings?.pelagoCloudCompatEnabled === true
+  )
   const [recordingActionId, setRecordingActionId] = useState<KeybindingActionId | null>(null)
   const [recordingBindingIndex, setRecordingBindingIndex] = useState<number | null>(null)
   const [disableMemory, setDisableMemory] = useState<Partial<Record<KeybindingActionId, string[]>>>(
@@ -83,6 +86,7 @@ export function ShortcutsPane(): React.JSX.Element {
           managedBrowserCreationEnabled,
           mobileEmulatorCreationEnabled,
           agentDashboardEnabled,
+          cloudCompatEnabled,
           settingsSearchQuery: searchQuery,
           shortcutQuery,
           shortcutFilter
@@ -91,6 +95,7 @@ export function ShortcutsPane(): React.JSX.Element {
       ),
     [
       agentDashboardEnabled,
+      cloudCompatEnabled,
       conflictByAction,
       groups,
       keybindings,

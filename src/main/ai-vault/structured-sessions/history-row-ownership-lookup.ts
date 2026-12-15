@@ -188,7 +188,11 @@ for (const { definition, sessionHistory } of STRUCTURED_AGENT_RUNTIME_METADATA) 
 }
 
 export function historyRowOwners(rowAgent: string): readonly StructuredAgentId[] {
-  return HISTORY_ROW_OWNERS.get(rowAgent) ?? []
+  const registered = HISTORY_ROW_OWNERS.get(rowAgent)
+  if (registered) {
+    return registered
+  }
+  return rowAgent === 'pelago-direct' ? ['pelago-direct'] : []
 }
 /** Match path-derived ownership only within the request's local or WSL distro namespace. */
 export function ownershipMatchesResumePath(

@@ -71,13 +71,14 @@ export const MASK_BY_KIND: Partial<Record<PelagoSnapshotSecretKind, string>> = {
 }
 
 export const STRICT_IDENTIFIER_PATH =
-  /(?:^departments\[\d+\]\.(?:deptId|parentDeptId|headBotId)$|^sharedTopics\[\d+\]\.name$|^bots\[\d+\]\.(?:agent|role|departmentId)$|^eventRules\[\d+\]\.(?:id|eventTypes\[\d+\]|routes\[\d+\]\.id|routes\[\d+\]\.action\.(?:eventType|emitResultEventType))$|^modelFabricProviders\[\d+\]\.(?:id|baseUrl)$|^modelFabricRouteGroups\[\d+\]\.(?:id|targets\[\d+\]\.providerId)$|^a2aPeers\[\d+\]\.(?:peerId|cardUrl|endpointUrl)$|^pipelines\[\d+\]\.(?:pipelineId|ownerBotId|schedule\.(?:cron|timezone))$|^pipelines\[\d+\]\.rootNode(?:\.(?:steps|branches|body|thenSteps|elseSteps)\[\d+\])*\.(?:id|pipelineId|peerId|outputKey)$|^(?:companyModelPolicy|(?:departments|bots)\[\d+\]\.modelPolicy)\.(?:tierChains|specialtyChains)\.[^.[]+\[\d+\]\.providerId$)/
+  /(?:^departments\[\d+\]\.(?:deptId|parentDeptId|headBotId)$|^sharedTopics\[\d+\]\.name$|^sharedSkills\[\d+\]\.(?:skillName|relativePath)$|^bots\[\d+\]\.(?:snapshotBotId|agent|role|departmentId|permissionMode|modelFabric\.(?:providerId|modelId))$|^eventRules\[\d+\]\.(?:id|eventTypes\[\d+\]|routes\[\d+\]\.id|routes\[\d+\]\.action\.(?:eventType|emitResultEventType))$|^modelFabricProviders\[\d+\]\.(?:id|baseUrl)$|^modelFabricRouteGroups\[\d+\]\.(?:id|targets\[\d+\]\.providerId)$|^a2aPeers\[\d+\]\.(?:peerId|cardUrl|endpointUrl)$|^pipelines\[\d+\]\.(?:pipelineId|ownerBotId|schedule\.(?:cron|timezone))$|^pipelines\[\d+\]\.rootNode(?:\.(?:steps|branches|body|thenSteps|elseSteps)\[\d+\])*\.(?:id|pipelineId|peerId|outputKey)$|^(?:companyModelPolicy|(?:departments|bots)\[\d+\]\.modelPolicy)\.(?:tierChains|specialtyChains)\.[^.[]+\[\d+\]\.providerId$)/
 
 const PIPELINE_NODE_PREFIX =
   'pipelines\\[\\d+\\]\\.rootNode(?:\\.(?:steps|branches|body|thenSteps|elseSteps)\\[\\d+\\])*'
 
 export const MAX_LEN_RULES: readonly [RegExp, number][] = [
   [/^orgTerminology\.chiefShortLabel$/, 12],
+  [/^bots\[\d+\]\.level$/, 16],
   [
     /^(?:orgTerminology\.(?:chiefLabel|leadLabel|memberLabel|departmentLabel|squadLabel)|departments\[\d+\]\.kindLabel)$/,
     24
@@ -163,7 +164,7 @@ export const MAX_LEN_RULES: readonly [RegExp, number][] = [
     20_000
   ],
   [/^bots\[\d+\]\.soul$/, 50_000],
-  [/^shared(?:Soul|Memory)$/, 100_000],
+  [/^(?:shared(?:Soul|Memory)|sharedSkills\[\d+\]\.content)$/, 100_000],
   [/^departments\[\d+\]\.memory$/, 120_000],
   [/^sharedTopics\[\d+\]\.content$/, 200_000]
 ]

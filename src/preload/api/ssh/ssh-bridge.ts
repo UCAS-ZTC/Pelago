@@ -159,16 +159,10 @@ export const sshApi = {
     return () => ipcRenderer.removeListener('ssh:port-forwards-changed', handler)
   },
 
+  // Retired IPC channel (no main-process emitter); ports are polled via ssh:listDetectedPorts.
   onDetectedPortsChanged: (
-    callback: (data: { targetId: string; ports: EnrichedDetectedPort[] }) => void
-  ): (() => void) => {
-    const handler = (
-      _event: Electron.IpcRendererEvent,
-      data: { targetId: string; ports: unknown }
-    ) => callback({ targetId: data.targetId, ports: admitSshDetectedPorts(data.ports) })
-    ipcRenderer.on('ssh:detected-ports-changed', handler)
-    return () => ipcRenderer.removeListener('ssh:detected-ports-changed', handler)
-  },
+    _callback: (data: { targetId: string; ports: EnrichedDetectedPort[] }) => void
+  ): (() => void) => () => {},
 
   browseDir: (args: {
     targetId: string

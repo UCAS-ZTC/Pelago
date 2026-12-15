@@ -1,12 +1,16 @@
 // DNS-pinned HTTP/HTTPS upstream transport: handles decompression, NO_PROXY, IP SNI & SSRF redirects.
-import { request as httpRequest, type IncomingMessage } from 'node:http'
+import { request as httpRequest } from 'node:http'
 import { request as httpsRequest } from 'node:https'
 import { isIP } from 'node:net'
-import { PassThrough, Readable, pipeline } from 'node:stream'
-import { createBrotliDecompress, createGunzip, createInflate } from 'node:zlib'
-import { matchesProxyBypassRules } from '../../shared/network/proxy-bypass-rules'
+import { Readable } from 'node:stream'
 import type { AddressLookup } from '../bots/tool-oauth/oauth-endpoint-address'
 import { assertUpstreamUrlAllowed } from './model-fabric-address-guard'
+import {
+  createDefaultEnvProxyFetch,
+  incomingHeadersToWeb,
+  maybeDecompressResponse,
+  resolveEnvProxyUrl
+} from './model-fabric-env-proxy'
 
 export type UpstreamFetchInput = {
   url: string
@@ -24,72 +28,11 @@ const DEFAULT_CONNECT_TIMEOUT_MS = 30_000
 const NULL_BODY_STATUSES = new Set([101, 204, 205, 304])
 
 function shouldUseProxyEnv(url: URL): boolean {
-  const keys =
-    url.protocol === 'https:'
-      ? ['HTTPS_PROXY', 'https_proxy', 'ALL_PROXY', 'all_proxy']
-      : ['HTTP_PROXY', 'http_proxy', 'ALL_PROXY', 'all_proxy']
-  if (!keys.some((k) => Boolean(process.env[k]?.trim()))) {
-    return false
-  }
-  const noProxy = (process.env.NO_PROXY ?? process.env.no_proxy ?? '').trim()
-  if (!noProxy) {
-    return true
-  }
-  const port = url.port ? Number.parseInt(url.port, 10) : url.protocol === 'https:' ? 443 : 80
-  return !matchesProxyBypassRules(
-    { host: url.hostname, port },
-    noProxy.replace(/,/g, ';'),
-    'no-proxy'
-  )
+  return resolveEnvProxyUrl(url) !== null
 }
 
 function hasHeaderCaseInsensitive(headers: Record<string, string>, lowerName: string): boolean {
   return Object.keys(headers).some((k) => k.toLowerCase() === lowerName)
-}
-
-function incomingHeadersToWeb(raw: IncomingMessage['headers']): Headers {
-  const headers = new Headers()
-  for (const [k, v] of Object.entries(raw)) {
-    if (v === undefined) {
-      continue
-    }
-    if (Array.isArray(v)) {
-      for (const item of v) {
-        headers.append(k, item)
-      }
-    } else {
-      headers.set(k, v)
-    }
-  }
-  return headers
-}
-
-function maybeDecompressResponse(res: IncomingMessage, webHeaders: Headers): Readable {
-  const rawEncoding = webHeaders.get('content-encoding')?.split(',')[0]?.trim().toLowerCase() ?? ''
-  if (!rawEncoding || rawEncoding === 'identity') {
-    return res
-  }
-  const decoder =
-    rawEncoding === 'gzip' || rawEncoding === 'x-gzip'
-      ? createGunzip()
-      : rawEncoding === 'deflate'
-        ? createInflate()
-        : rawEncoding === 'br'
-          ? createBrotliDecompress()
-          : null
-  if (!decoder) {
-    return res
-  }
-  webHeaders.delete('content-encoding')
-  webHeaders.delete('content-length')
-  const out = new PassThrough()
-  pipeline(res, decoder, out, () => undefined)
-  out.once('close', () => {
-    if (!res.destroyed) {
-      res.destroy()
-    }
-  })
-  return out
 }
 
 function abortReasonOf(signal: AbortSignal): Error {
@@ -238,19 +181,22 @@ function sendPinnedNodeRequest(
   })
 }
 
-/** Creates the SSRF-checked upstream fetcher (DNS-pinned when direct; respects `NO_PROXY`). */
+/** Creates the SSRF-checked upstream fetcher (DNS-pinned when direct; honors env proxy & `NO_PROXY`). */
 export function createGuardedUpstreamFetch(
   options: {
     resolveDns?: AddressLookup
-    proxyFetch?: (url: string, init?: RequestInit) => Promise<Response>
+    /** Custom proxy transport, `null` to force direct-only, or omit for built-in env-proxy support. */
+    proxyFetch?: ((url: string, init?: RequestInit) => Promise<Response>) | null
   } = {}
 ): UpstreamFetchFn {
+  const proxyFetch =
+    options.proxyFetch === undefined ? createDefaultEnvProxyFetch() : options.proxyFetch
   return async (input) => {
     const checked = await assertUpstreamUrlAllowed(input.url, {
       allowPrivateNetwork: input.allowPrivateNetwork,
       resolve: options.resolveDns
     })
-    if (!checked.isLoopback && options.proxyFetch && shouldUseProxyEnv(checked.url)) {
+    if (!checked.isLoopback && proxyFetch && shouldUseProxyEnv(checked.url)) {
       const timeoutMs = input.connectTimeoutMs ?? DEFAULT_CONNECT_TIMEOUT_MS
       const timeoutCtrl = new AbortController()
       const timer = setTimeout(() => {
@@ -262,7 +208,7 @@ export function createGuardedUpstreamFetch(
         : timeoutCtrl.signal
       let response: Response
       try {
-        response = await options.proxyFetch(checked.url.toString(), {
+        response = await proxyFetch(checked.url.toString(), {
           method: input.method,
           headers: input.headers,
           body: input.body ? Buffer.from(input.body) : undefined,

@@ -17,7 +17,7 @@ export type PelagoDirectEventSink = Pick<
   StructuredAgentSessionEventSink,
   'appendItem' | 'publish' | 'bindLiveText' | 'publishLiveText'
 > &
-  Partial<Pick<StructuredAgentSessionEventSink, 'tryAppendItem'>>
+  Partial<Pick<StructuredAgentSessionEventSink, 'tryAppendItem' | 'setContextUsage'>>
 
 export type PendingDirectToolCall = {
   callId: string

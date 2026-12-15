@@ -12,6 +12,17 @@ import {
   sharedCodexServersEnabled,
   withEffectiveSharedCodexServersSetting
 } from '../../codex/app-server/shared-servers/codex-shared-server-rollout'
+import { normalizePelagoEnabledExternalAgents } from '../../../shared/agent-launch/catalog/pelago-external-agent-policy'
+import { haveSameDisabledTuiAgents } from '../../../shared/agent-launch/catalog/tui-agent-selection'
+
+function haveSameEnabledExternalAgents(
+  before: GlobalSettings['pelagoEnabledExternalAgents'],
+  after: GlobalSettings['pelagoEnabledExternalAgents']
+): boolean {
+  const prev = normalizePelagoEnabledExternalAgents(before).sort()
+  const next = normalizePelagoEnabledExternalAgents(after).sort()
+  return prev.length === next.length && prev.every((agent, index) => agent === next[index])
+}
 
 const registryRoot = getRuntimeEnvironmentRegistryRoot
 
@@ -88,10 +99,35 @@ export function registerSettingsHandlers(
       const { applyAppIcon } = await import('../../window/desktop-integration/app-icon')
       applyAppIcon(result.appIcon)
     }
+    const externalAgentVisibilityChanged =
+      ('pelagoEnabledExternalAgents' in sanitizedArgs &&
+        !haveSameEnabledExternalAgents(
+          before.pelagoEnabledExternalAgents,
+          result.pelagoEnabledExternalAgents
+        )) ||
+      ('disabledTuiAgents' in sanitizedArgs &&
+        !haveSameDisabledTuiAgents(before.disabledTuiAgents, result.disabledTuiAgents))
     if ('aiVaultSearch' in sanitizedArgs) {
       const { applySessionSearchSettingsChange } =
         await import('../../ai-vault-search/session-search-enablement')
       applySessionSearchSettingsChange(before, result)
+    }
+    if (externalAgentVisibilityChanged) {
+      const [
+        { changedAiVaultSearchSettings },
+        { sessionSearchServiceInit },
+        { updateSessionSearchInService }
+      ] = await Promise.all([
+        import('../../../shared/ai-vault/search/ai-vault-search-settings'),
+        import('../../ai-vault-search/session-search-service-init'),
+        import('../../ai-vault/scan-service/session-scanner-service-spawn')
+      ])
+      if (!('aiVaultSearch' in sanitizedArgs && changedAiVaultSearchSettings(before, result))) {
+        const init = sessionSearchServiceInit()
+        if (init) {
+          updateSessionSearchInService(init)
+        }
+      }
     }
     return withEffectiveSharedCodexServersSetting(store.getSettings())
   })

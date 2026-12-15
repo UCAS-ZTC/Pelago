@@ -11,30 +11,35 @@ const SAMPLE_OFFER: PairingOffer = {
 }
 
 describe('pairing URL encoding and parsing', () => {
-  it('encodes mobile-compatible orca://pair URLs and decodes both pelago:// and orca:// URLs', () => {
-    const orcaUrl = encodePairingOffer(SAMPLE_OFFER)
-    expect(orcaUrl.startsWith('orca://pair?code=')).toBe(true)
+  it('encodes pelago://pair URLs and decodes both pelago:// and legacy orca:// URLs', () => {
+    const pelagoUrl = encodePairingOffer(SAMPLE_OFFER)
+    expect(pelagoUrl.startsWith('pelago://pair?code=')).toBe(true)
 
-    const code = new URL(orcaUrl).searchParams.get('code')
+    const code = new URL(pelagoUrl).searchParams.get('code')
     expect(code).toBeTruthy()
-    const pelagoUrl = `pelago://pair?code=${code}`
     const pelagoUpperUrl = `PELAGO://pair?code=${code}`
     const pelagoFragmentUrl = `pelago://pair/#${code}`
+    const legacyOrcaUrl = `orca://pair?code=${code}`
+    const legacyOrcaUpperUrl = `ORCA://pair?code=${code}`
+    const legacyOrcaFragmentUrl = `orca://pair/#${code}`
 
-    expect(decodePairingOffer(orcaUrl)).toEqual(SAMPLE_OFFER)
     expect(decodePairingOffer(pelagoUrl)).toEqual(SAMPLE_OFFER)
     expect(decodePairingOffer(pelagoUpperUrl)).toEqual(SAMPLE_OFFER)
     expect(decodePairingOffer(pelagoFragmentUrl)).toEqual(SAMPLE_OFFER)
+    expect(decodePairingOffer(legacyOrcaUrl)).toEqual(SAMPLE_OFFER)
+    expect(decodePairingOffer(legacyOrcaUpperUrl)).toEqual(SAMPLE_OFFER)
+    expect(decodePairingOffer(legacyOrcaFragmentUrl)).toEqual(SAMPLE_OFFER)
 
-    expect(parsePairingCode(orcaUrl)).toEqual(SAMPLE_OFFER)
     expect(parsePairingCode(pelagoUrl)).toEqual(SAMPLE_OFFER)
+    expect(parsePairingCode(legacyOrcaUrl)).toEqual(SAMPLE_OFFER)
     expect(parsePairingCode(`  ${pelagoUpperUrl}  `)).toEqual(SAMPLE_OFFER)
+    expect(parsePairingCode(`  ${legacyOrcaUpperUrl}  `)).toEqual(SAMPLE_OFFER)
     expect(parsePairingCode(code!)).toEqual(SAMPLE_OFFER)
   })
 
   it('rejects spoofed hosts, extra paths, unsupported schemes, and oversized inputs', () => {
-    const orcaUrl = encodePairingOffer(SAMPLE_OFFER)
-    const code = new URL(orcaUrl).searchParams.get('code')!
+    const pelagoUrl = encodePairingOffer(SAMPLE_OFFER)
+    const code = new URL(pelagoUrl).searchParams.get('code')!
 
     expect(() => decodePairingOffer(`pelago://pairing?code=${code}`)).toThrow(/Invalid pairing URL/)
     expect(() => decodePairingOffer(`orca://pairing?code=${code}`)).toThrow(/Invalid pairing URL/)

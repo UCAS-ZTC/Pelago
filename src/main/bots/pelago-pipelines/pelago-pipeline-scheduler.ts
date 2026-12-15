@@ -14,6 +14,14 @@ const MAX_TIMER_SLICE_MS = 6 * 60 * 60_000
 const TRANSIENT_RETRY_DELAY_MS = 60_000
 export const PELAGO_MAX_SCHEDULED_PIPELINES = 50
 
+function tryComputeNextRun(cron: string, fromMs: number, tz?: string | null): number | null {
+  try { return computeNextPipelineCronRun(cron, fromMs, tz) } catch { return null }
+}
+
+function tryComputeLatestInWindow(cron: string, floorMs: number, nowMs: number, tz?: string | null): number | null {
+  try { return computeLatestPipelineCronRunInWindow(cron, floorMs, nowMs, tz) } catch { return null }
+}
+
 type ArmedScheduleEntry = {
   cronKey: string
   nextRunAt: number
@@ -28,6 +36,7 @@ export type PelagoPipelineSchedulerDeps = {
   listEnabledDefinitions: () => Promise<PelagoPipelineDefinition[]>
   countActiveRuns: (pipelineId: string) => Promise<number>
   startScheduledRun: (def: PelagoPipelineDefinition) => Promise<unknown>
+  checkApprovalTimeouts?: () => Promise<{ expiredCount: number; nextTimeoutAt: number | null }>
   stateStore?: PelagoPipelineCronStateStore
   now?: () => number
 }
@@ -180,6 +189,14 @@ export class PelagoPipelineScheduler {
       return
     }
 
+    const approvalCheck = this.deps.checkApprovalTimeouts
+      ? await this.deps
+          .checkApprovalTimeouts()
+          .catch(() => ({ expiredCount: 0, nextTimeoutAt: null as number | null }))
+      : { expiredCount: 0, nextTimeoutAt: null as number | null }
+    if (this.disposed) {
+      return
+    }
     const scheduled = defs
       .filter(
         (def) => def.enabled && def.schedule?.enabled === true && Boolean(def.schedule.cron?.trim())
@@ -190,6 +207,9 @@ export class PelagoPipelineScheduler {
       this.armedByPipeline.clear()
       this.lastFiredSlotByPipeline.clear()
       this.stateLoaded = false
+      if (approvalCheck.nextTimeoutAt !== null && !this.disposed) {
+        this.armTimerAt(approvalCheck.nextTimeoutAt - this.now())
+      }
       return
     }
 
@@ -231,30 +251,11 @@ export class PelagoPipelineScheduler {
       let armed = this.armedByPipeline.get(def.pipelineId)
 
       if (!armed || armed.cronKey !== cronKey) {
-        let coldCatchUpSlot: number | null = null
-        if (!armed && catchUpMinutes > 0 && dedupStateReady) {
-          const floorMs = Math.max(now - catchUpMinutes * MINUTE_MS, def.updatedAt)
-          try {
-            const missed = computeLatestPipelineCronRunInWindow(
-              sched.cron,
-              floorMs,
-              now,
-              sched.timezone
-            )
-            if (missed !== null) {
-              coldCatchUpSlot = Math.floor(missed / MINUTE_MS)
-            }
-          } catch {
-            coldCatchUpSlot = null
-          }
-        }
-        let nextRunAt: number | null = null
-        try {
-          nextRunAt = computeNextPipelineCronRun(sched.cron, now, sched.timezone)
-        } catch {
-          this.armedByPipeline.delete(def.pipelineId)
-          continue
-        }
+        const missedMs = !armed && catchUpMinutes > 0 && dedupStateReady
+          ? tryComputeLatestInWindow(sched.cron, Math.max(now - catchUpMinutes * MINUTE_MS, def.updatedAt), now, sched.timezone)
+          : null
+        const coldCatchUpSlot = missedMs !== null ? Math.floor(missedMs / MINUTE_MS) : null
+        const nextRunAt = tryComputeNextRun(sched.cron, now, sched.timezone)
         if (nextRunAt === null) {
           this.armedByPipeline.delete(def.pipelineId)
           continue
@@ -275,35 +276,24 @@ export class PelagoPipelineScheduler {
         const effectiveWindowMs = Math.max(MAX_LATE_FIRE_WINDOW_MS, catchUpMinutes * MINUTE_MS)
         let targetDueAt: number | null = null
         if (catchUpMinutes > 0) {
-          try {
-            const latest = computeLatestPipelineCronRunInWindow(
-              sched.cron,
-              Math.max(dueAt, now - effectiveWindowMs),
-              now,
-              sched.timezone
-            )
-            if (latest !== null && latest >= dueAt) {
-              targetDueAt = latest
-            }
-          } catch {
-            targetDueAt = null
+          const latest = tryComputeLatestInWindow(
+            sched.cron,
+            Math.max(dueAt, now - effectiveWindowMs),
+            now,
+            sched.timezone
+          )
+          if (latest !== null && latest >= dueAt) {
+            targetDueAt = latest
           }
         } else if (now - dueAt <= MAX_LATE_FIRE_WINDOW_MS) {
           targetDueAt = dueAt
         }
-
-        let nextRunAt: number | null = null
-        try {
-          nextRunAt = computeNextPipelineCronRun(sched.cron, Math.max(now, dueAt), sched.timezone)
-        } catch {
-          nextRunAt = null
-        }
+        const nextRunAt = tryComputeNextRun(sched.cron, Math.max(now, dueAt), sched.timezone)
         if (nextRunAt !== null) {
           this.armedByPipeline.set(def.pipelineId, { cronKey, nextRunAt })
         } else {
           this.armedByPipeline.delete(def.pipelineId)
         }
-
         if (targetDueAt !== null) {
           await this.firePipelineIfAllowed(def, Math.floor(targetDueAt / MINUTE_MS))
         }
@@ -315,6 +305,12 @@ export class PelagoPipelineScheduler {
       }
     }
 
+    if (
+      approvalCheck.nextTimeoutAt !== null &&
+      (earliestNextTs === null || approvalCheck.nextTimeoutAt < earliestNextTs)
+    ) {
+      earliestNextTs = approvalCheck.nextTimeoutAt
+    }
     if (earliestNextTs !== null && !this.disposed) {
       this.armTimerAt(earliestNextTs - this.now())
     }

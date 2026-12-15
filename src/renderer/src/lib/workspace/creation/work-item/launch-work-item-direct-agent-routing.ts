@@ -79,15 +79,35 @@ export async function resolveDirectWorkItemAgent(args: {
     await ensureDetectedAgentsForNewWorktree(args.latestStore, args.worktreeId, args.repoHost)
   ).filter(isTuiAgent)
   const current = useAppStore.getState()
-  const wanted =
-    args.agentOverride ??
-    (args.agentLaunchPreferences ?? readAgentLaunchPreferencesForWorkspace(current, workspace))
-      .defaultTuiAgent
-  // Chat facts can only change the pick when the wanted agent's CLI is not detected.
-  const choices =
-    wanted && wanted !== 'blank' && !ids.includes(wanted)
-      ? await acquireAgentLaunchChoices(workspace, async () => ids)
-      : null
+  const initialPreferences =
+    args.agentLaunchPreferences ?? readAgentLaunchPreferencesForWorkspace(current, workspace)
+  const wanted = args.agentOverride ?? initialPreferences.defaultTuiAgent
+  const initialExternalAllow = initialPreferences.pelagoEnabledExternalAgents
+  const isAllowedByExternalPolicy = (id: TuiAgent): boolean =>
+    initialExternalAllow === undefined ||
+    initialExternalAllow === null ||
+    id === 'pelago-direct' ||
+    initialExternalAllow.includes(id)
+  const hasEnabledDetectedCli = ids.some(
+    (id) =>
+      isTuiAgentEnabled(id, initialPreferences.disabledTuiAgents) && isAllowedByExternalPolicy(id)
+  )
+  const wantedAvailableAsCli =
+    wanted !== undefined &&
+    wanted !== null &&
+    wanted !== 'blank' &&
+    ids.includes(wanted) &&
+    isTuiAgentEnabled(wanted, initialPreferences.disabledTuiAgents) &&
+    isAllowedByExternalPolicy(wanted)
+  // Acquire chat availability when the wanted CLI is absent/filtered out or when no enabled CLI is present so Pelago Direct can serve as default.
+  const needsChatChoices =
+    (wanted !== undefined && wanted !== null && wanted !== 'blank' && !wantedAvailableAsCli) ||
+    (!wanted &&
+      !hasEnabledDetectedCli &&
+      isTuiAgentEnabled('pelago-direct', initialPreferences.disabledTuiAgents))
+  const choices = needsChatChoices
+    ? await acquireAgentLaunchChoices(workspace, async () => ids)
+    : null
   const store = useAppStore.getState()
   const preferences =
     args.agentLaunchPreferences ?? readAgentLaunchPreferencesForWorkspace(store, workspace)
@@ -116,6 +136,7 @@ export async function resolveDirectWorkItemAgent(args: {
       defaultTuiAgent: preferences?.defaultTuiAgent,
       detectedAgentIds: detected,
       disabledTuiAgents: preferences?.disabledTuiAgents,
+      pelagoEnabledExternalAgents: preferences?.pelagoEnabledExternalAgents,
       chatIn: { store, workspace }
     }),
     unavailable: false

@@ -250,7 +250,7 @@ function TerminologyForm({
         <DialogDescription>
           {t(
             'ztc.org.terms.desc',
-            'Pick an organization style preset or rename any role/unit freely. Updates UI and Bot command preambles immediately.'
+            'Pick an organization style preset or rename any role/unit freely. Updates the UI immediately and syncs into Bot sessions on their next turn or new session.'
           )}
         </DialogDescription>
       </DialogHeader>

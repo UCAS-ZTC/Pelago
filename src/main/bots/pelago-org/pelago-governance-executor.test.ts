@@ -1,8 +1,12 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type {
   PelagoGovernanceAuditRecord,
   PelagoGovernanceProposalRecord
 } from '../../../shared/ztc-bots/pelago-governance-contract'
+import type * as BotHomeModule from '../bot-home'
 
 const cleanupMocks = vi.hoisted(() => ({
   composioWillDelete: vi.fn<(...args: unknown[]) => Promise<void>>(async () => {}),
@@ -11,7 +15,9 @@ const cleanupMocks = vi.hoisted(() => ({
   pruneDeletedBotAcl: vi.fn<(...args: unknown[]) => Promise<void>>(async () => {}),
   releaseDeletedBotLinks: vi.fn<(...args: unknown[]) => void>(),
   dropUnreadBotRequests: vi.fn<(...args: unknown[]) => Promise<void>>(async () => {}),
-  googleSetupForget: vi.fn<(...args: unknown[]) => void>()
+  googleSetupForget: vi.fn<(...args: unknown[]) => void>(),
+  applyDepartmentMemberAssign: vi.fn<(...args: unknown[]) => Promise<unknown>>(async () => ({})),
+  botsRootOverride: null as string | null
 }))
 
 vi.mock('../../runtime/rpc/methods/bots-composio', () => ({
@@ -37,12 +43,39 @@ vi.mock('../../runtime/rpc/methods/orchestration/messaging/bot-request-outcome',
 vi.mock('../../google/google-setup-runs', () => ({
   googleSetupRuns: () => ({ forget: cleanupMocks.googleSetupForget })
 }))
+vi.mock('./pelago-department-mutations', () => ({
+  applyDepartmentDelete: vi.fn(),
+  applyDepartmentMemberAssign: (...args: unknown[]) =>
+    cleanupMocks.applyDepartmentMemberAssign(...args),
+  applyDepartmentUpsert: vi.fn()
+}))
+vi.mock('../bot-home', async () => {
+  const actual = await vi.importActual<typeof BotHomeModule>('../bot-home')
+  return {
+    ...actual,
+    botsRootFolder: () => cleanupMocks.botsRootOverride ?? actual.botsRootFolder()
+  }
+})
 
 import {
   applyApprovedPelagoProposal,
   rollbackPelagoAuditRecord
 } from './pelago-governance-executor'
+import {
+  readZtcSharedDefaults,
+  writeZtcSharedDefaults
+} from '../ztc-shared/ztc-shared-defaults-and-skills'
+import { localBotHomeFilesystem } from '../bot-home'
 import { PelagoOrgStore } from './pelago-org-store'
+
+const tempDirs: string[] = []
+
+afterEach(() => {
+  cleanupMocks.botsRootOverride = null
+  while (tempDirs.length > 0) {
+    rmSync(tempDirs.pop()!, { recursive: true, force: true })
+  }
+})
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -258,5 +291,112 @@ describe('pelago-governance-executor bot.create validation, audit & full securit
       /do not support share/i
     )
     expect(createMock).not.toHaveBeenCalled()
+  })
+
+  it('binds departmentId when executing an approved bot.create proposal', async () => {
+    const store = PelagoOrgStore.open(':memory:')
+    const runtime = {
+      bots: {
+        create: vi.fn(async (input: { name: string }) => ({
+          id: 'bot-dept-1',
+          name: input.name,
+          folderWorkspaceId: 'fw-dept-1'
+        })),
+        list: () => []
+      },
+      pelagoOrg: {
+        recordAudit: vi.fn(async (input: Parameters<PelagoOrgStore['appendAudit']>[0]) =>
+          store.appendAudit(input)
+        )
+      }
+    }
+    const proposal: PelagoGovernanceProposalRecord = {
+      proposalId: 'P-create-dept',
+      actorBotId: 'chief-1',
+      actorBotName: 'Chief',
+      authorizedByBotId: null,
+      delegationId: null,
+      action: 'bot.create',
+      targetId: 'qa-bot',
+      summary: 'Create QA Engineer in dept-qa',
+      reason: 'Expand QA',
+      payloadJson: JSON.stringify({
+        name: 'QA Engineer',
+        agent: 'pelago-direct',
+        departmentId: 'dept-qa'
+      }),
+      status: 'approved',
+      decisionNote: null,
+      createdAt: 100,
+      decidedAt: 101
+    }
+
+    const audit = await applyApprovedPelagoProposal(runtime as never, proposal)
+    expect(cleanupMocks.applyDepartmentMemberAssign).toHaveBeenCalledWith(
+      runtime,
+      'dept-qa',
+      ['bot-dept-1'],
+      true
+    )
+    expect(JSON.parse(audit.afterJson ?? '{}')).toMatchObject({
+      botId: 'bot-dept-1',
+      departmentId: 'dept-qa'
+    })
+    store.dispose()
+  })
+
+  it('merges nested orgTerminology fields safely when executing shared_defaults.set proposals', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'pelago-exec-defaults-'))
+    tempDirs.push(dir)
+    cleanupMocks.botsRootOverride = dir
+    await writeZtcSharedDefaults(
+      {
+        orgTerminology: {
+          preset: 'corporate',
+          companyName: 'Acme Labs',
+          chiefLabel: 'VP Engineering',
+          leadLabel: 'Director'
+        }
+      },
+      localBotHomeFilesystem,
+      dir
+    )
+
+    const store = PelagoOrgStore.open(':memory:')
+    const runtime = {
+      bots: { list: () => [] },
+      pelagoOrg: {
+        recordAudit: vi.fn(async (input: Parameters<PelagoOrgStore['appendAudit']>[0]) =>
+          store.appendAudit(input)
+        )
+      }
+    }
+    const proposal: PelagoGovernanceProposalRecord = {
+      proposalId: 'P-defaults-1',
+      actorBotId: 'chief-1',
+      actorBotName: 'Chief',
+      authorizedByBotId: null,
+      delegationId: null,
+      action: 'shared_defaults.set',
+      targetId: 'shared-defaults',
+      summary: 'Update company name',
+      reason: 'Rebrand',
+      payloadJson: JSON.stringify({
+        defaults: {
+          orgTerminology: { companyName: 'Acme Robotics' }
+        }
+      }),
+      status: 'approved',
+      decisionNote: null,
+      createdAt: 100,
+      decidedAt: 101
+    }
+
+    await applyApprovedPelagoProposal(runtime as never, proposal)
+    const after = await readZtcSharedDefaults(localBotHomeFilesystem, dir)
+    expect(after.orgTerminology.companyName).toBe('Acme Robotics')
+    expect(after.orgTerminology.chiefLabel).toBe('VP Engineering')
+    expect(after.orgTerminology.leadLabel).toBe('Director')
+    store.dispose()
   })
 })

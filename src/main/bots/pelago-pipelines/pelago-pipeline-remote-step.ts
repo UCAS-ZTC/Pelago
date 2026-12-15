@@ -14,6 +14,7 @@ import { scrubA2aOutboundText } from '../../pelago-a2a/pelago-a2a-card-projector
 import { markPipelineNodeCompleted } from './pelago-pipeline-branch-node'
 import {
   applyStepSinksSafely,
+  resolveSinkArtifactFallback,
   type PelagoPipelineSinkWarningRecord
 } from './pelago-pipeline-sink-safety'
 import {
@@ -144,7 +145,8 @@ export async function executeRemoteAgentStepNode(
           remoteTaskId: `dryrun_${stepExecId}`,
           output: {
             summary: `[dry-run] simulated remote A2A call to ${node.peerId}`,
-            dryRun: true
+            dryRun: true,
+            simulated: true
           },
           artifactIds: [] as string[],
           verification: null,
@@ -180,6 +182,15 @@ export async function executeRemoteAgentStepNode(
     })
     await deps.saveStep(stepRecord)
 
+    const sinkEvidence = resolveSinkArtifactFallback({
+      stepArtifactIds: outcome.artifactIds,
+      stepVerification: outcome.verification,
+      priorArtifactIds: ctx.lastArtifactIds,
+      priorVerification: ctx.lastVerification,
+      runArtifactIds: ctx.run.artifactIds,
+      cursorVerification: ctx.run.cursor.lastAgentVerification
+    })
+
     ctx.lastOutput = safeOutput
     ctx.lastArtifactIds = outcome.artifactIds
     ctx.lastVerification = outcome.verification
@@ -202,7 +213,9 @@ export async function executeRemoteAgentStepNode(
     ctx.run.totalCostUsd = Number((ctx.run.totalCostUsd + outcome.costUsd).toFixed(6))
     ctx.run.cursor.lastAgentOutput = safeOutput
     ctx.run.cursor.lastAgentArtifactIds = [...outcome.artifactIds]
-    ctx.run.cursor.lastAgentVerification = outcome.verification
+    if (outcome.verification !== null || outcome.artifactIds.length > 0) {
+      ctx.run.cursor.lastAgentVerification = outcome.verification
+    }
     await deps.appendTrajectory({
       runId: ctx.run.runId,
       stepExecId,
@@ -235,8 +248,8 @@ export async function executeRemoteAgentStepNode(
         ctx,
         node,
         evalRoot,
-        outcome.artifactIds,
-        outcome.verification
+        sinkEvidence.artifactIds,
+        sinkEvidence.verification
       )
       sinkWarnings = out.warnings
       const allMsgs = [...out.messages, ...sinkWarnings.map((w) => w.warning)]

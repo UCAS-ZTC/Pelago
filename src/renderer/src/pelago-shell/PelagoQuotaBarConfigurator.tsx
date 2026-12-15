@@ -20,6 +20,10 @@ import { SearchableSetting } from '@/components/settings/section-layout/Searchab
 import { Switch } from '@/components/ui/switch'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
+import {
+  EXTERNAL_STATUS_BAR_USAGE_PROVIDERS,
+  isStatusBarProviderAllowedByPelagoPolicy
+} from '../../../shared/agent-launch/catalog/pelago-external-agent-policy'
 import { useAppStore } from '@/store/index'
 import {
   setPelagoStatusBarQuietMeta,
@@ -81,18 +85,44 @@ export function PelagoQuotaBarConfigurator(): React.JSX.Element {
   const quietMeta = usePelagoStatusBarQuietMeta()
   const experienceMode = usePelagoExperienceMode()
   const workspaceTier = usePelagoWorkspaceTier()
+  const enabledExternalAgents = useAppStore((s) => s.settings?.pelagoEnabledExternalAgents)
+  const enabledProviderCount = EXTERNAL_STATUS_BAR_USAGE_PROVIDERS.filter((provider) =>
+    isStatusBarProviderAllowedByPelagoPolicy(provider, enabledExternalAgents)
+  ).length
   const styleAppliesLive = workspaceTier === 'simple'
 
   const styleTitle = t('pelago.quotaBar.styleTitle', 'Quota bar style')
-  const styleDesc = t(
-    'pelago.quotaBar.styleDesc',
-    'Choose how the 12-provider model quota strip sits inside Company Desk (dock tray, floating capsule, or compact bar).'
-  )
+  const styleDesc =
+    enabledProviderCount > 0
+      ? t(
+          'pelago.quotaBar.styleDescEnabled',
+          'Choose how the {{count}}-provider model quota strip sits inside Company Desk (dock tray, floating capsule, or compact bar).',
+          {
+            count: enabledProviderCount,
+            defaultValue_one:
+              'Choose how the {{count}}-provider model quota strip sits inside Company Desk (dock tray, floating capsule, or compact bar).'
+          }
+        )
+      : t(
+          'pelago.quotaBar.styleDescStandalone',
+          'Choose how the Company Desk status bar sits along the bottom (dock tray, floating capsule, or compact bar). External provider quotas appear once you enable external CLI agents in Settings → Agents.'
+        )
   const modeTitle = t('pelago.statusBarMode.title', 'Model quota status bar')
-  const modeDesc = t(
-    'pelago.statusBarMode.description',
-    'Show remaining quotas for all 12 AI model providers always, only in Projects, or hide behind the sidebar Quotas pill.'
-  )
+  const modeDesc =
+    enabledProviderCount > 0
+      ? t(
+          'pelago.statusBarMode.descriptionEnabled',
+          'Show remaining quotas for your {{count}} enabled AI model providers always, only in Projects, or hide behind the sidebar Quotas pill.',
+          {
+            count: enabledProviderCount,
+            defaultValue_one:
+              'Show remaining quotas for your {{count}} enabled AI model provider always, only in Projects, or hide behind the sidebar Quotas pill.'
+          }
+        )
+      : t(
+          'pelago.statusBarMode.descriptionStandalone',
+          'Show the bottom status bar always, only in Projects, or hide it. External provider quotas and the sidebar Quotas pill appear once external CLI agents are enabled in Settings → Agents.'
+        )
   const quietTitle = t('pelago.quotaBar.quietTitle', 'Collapse idle status items')
   const quietDesc = t(
     'pelago.quotaBar.quietDesc',

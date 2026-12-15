@@ -215,7 +215,9 @@ export async function executeSubpipelineNode(
     }
     ctx.run.cursor.lastAgentOutput = outcome.output
     ctx.run.cursor.lastAgentArtifactIds = [...outcome.artifactIds]
-    ctx.run.cursor.lastAgentVerification = outcome.verification
+    if (outcome.verification !== null || outcome.artifactIds.length > 0) {
+      ctx.run.cursor.lastAgentVerification = outcome.verification
+    }
     markPipelineNodeCompleted(ctx, node.id, inLoop)
     await deps.persistRunProgress(ctx.run)
     await deps.appendTrajectory({

@@ -95,14 +95,25 @@ export class PelagoPipelineEvalRunner {
         const base = baselines[i]!
         const baseMetrics = summarizeRunMetrics(base.run, base.steps)
         try {
+          const isPureOwnerBaseline =
+            options.actsForOwner &&
+            options.initiatedByBotId === null &&
+            base.run.triggerKind === 'owner' &&
+            base.run.provenance === 'owner' &&
+            base.run.actsForOwner &&
+            base.run.initiatedByBotId === null &&
+            base.run.parentRunId === null
           const started = await this.deps.engine.startRun({
             pipelineId: report.pipelineId,
             input: base.run.input,
             worktreeId: base.run.worktreeId,
             triggerKind: 'eval_replay',
-            provenance: options.actsForOwner ? 'owner' : 'external',
-            actsForOwner: options.actsForOwner,
-            initiatedByBotId: options.initiatedByBotId,
+            provenance: isPureOwnerBaseline ? 'owner' : base.run.provenance,
+            actsForOwner: isPureOwnerBaseline,
+            initiatedByBotId: isPureOwnerBaseline
+              ? null
+              : (base.run.initiatedByBotId ?? '__non_owner_baseline__'),
+            pureOwnerBaselineReplay: isPureOwnerBaseline,
             dryRunSinks: true,
             skipShellGates: options.skipShellGates,
             modelOverrides: report.overrides
@@ -124,7 +135,7 @@ export class PelagoPipelineEvalRunner {
             settled = canceled ?? settled
           }
           const candSteps = await store.listStepExecutions(settled.runId)
-          cases[i] = buildSettledEvalCase(cases[i]!, baseMetrics, settled, candSteps)
+          cases[i] = buildSettledEvalCase(cases[i]!, baseMetrics, settled, candSteps, base)
         } catch (error) {
           cases[i] = {
             ...cases[i]!,

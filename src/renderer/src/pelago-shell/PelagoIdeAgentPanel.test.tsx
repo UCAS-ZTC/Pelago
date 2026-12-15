@@ -55,6 +55,11 @@ vi.mock('@/components/ui/activity-portal-container', () => ({
 import { PelagoIdeAgentPanel } from './PelagoIdeAgentPanel'
 import { openPelagoIdeReviewChanges } from './pelago-ide-agent-review'
 import {
+  getPelagoIdeAgentComposerDraft,
+  hydratePelagoIdeAgentComposerDraftsFromStorage,
+  updatePelagoIdeAgentComposerDraft
+} from './pelago-ide-agent-composer-drafts'
+import {
   resetPelagoIdeAgentSessionRegistryForTest,
   setPelagoIdeAgentSession
 } from './pelago-ide-agent-session-registry'
@@ -109,11 +114,11 @@ describe('PelagoIdeAgentPanel', () => {
     expect(mocks.toastWarning).toHaveBeenCalledTimes(2)
   })
 
-  it('passes staged area, staged rename oldPath, and unresolved conflicts through openUncommittedEntry and reveals Source Control on multi-file diffs', () => {
-    const openDiff = vi.fn()
+  it('opens combined diff view via openAllDiffs for changes and preserves conflict editor for a single unresolved merge conflict', () => {
+    const openAllDiffs = vi.fn()
     const openConflictFile = vi.fn()
     const trackConflictPath = vi.fn()
-    useAppStore.setState({ openDiff, openConflictFile, trackConflictPath })
+    useAppStore.setState({ openAllDiffs, openConflictFile, trackConflictPath })
 
     const singleStaged: GitStatusEntry[] = [
       { path: 'src/a.ts', status: 'modified', area: 'staged' }
@@ -123,18 +128,11 @@ describe('PelagoIdeAgentPanel', () => {
       worktreePath: '/repo',
       gitEntries: singleStaged
     })
-    expect(openDiff).toHaveBeenCalledWith(
-      'wt-1',
-      '/repo/src/a.ts',
-      'src/a.ts',
-      'typescript',
-      true,
-      {}
-    )
+    expect(openAllDiffs).toHaveBeenCalledWith('wt-1', '/repo')
     expect(getPelagoIdeLayoutState().leftTab).toBe('explorer')
 
-    // Staged rename preserves oldPath and reveals Source Control when multiple files changed
-    openDiff.mockClear()
+    // Multi-file changes open combined diff view and reveal Source Control sidebar.
+    openAllDiffs.mockClear()
     const multiChanged: GitStatusEntry[] = [
       { path: 'src/new.ts', oldPath: 'src/old.ts', status: 'renamed', area: 'staged' },
       { path: 'src/b.ts', status: 'modified', area: 'unstaged' }
@@ -144,19 +142,12 @@ describe('PelagoIdeAgentPanel', () => {
       worktreePath: '/repo',
       gitEntries: multiChanged
     })
-    expect(openDiff).toHaveBeenCalledWith(
-      'wt-1',
-      '/repo/src/new.ts',
-      'src/new.ts',
-      'typescript',
-      true,
-      { oldPath: 'src/old.ts' }
-    )
+    expect(openAllDiffs).toHaveBeenCalledWith('wt-1', '/repo')
     expect(getPelagoIdeLayoutState().leftOpen).toBe(true)
     expect(getPelagoIdeLayoutState().leftTab).toBe('source-control')
 
-    // Unresolved merge conflict opens the conflict editor instead of plain diff
-    openDiff.mockClear()
+    // Single unresolved merge conflict still opens the conflict editor cleanly.
+    openAllDiffs.mockClear()
     const conflictEntry: GitStatusEntry = {
       path: 'src/conflict.ts',
       status: 'modified',
@@ -171,7 +162,105 @@ describe('PelagoIdeAgentPanel', () => {
     })
     expect(trackConflictPath).toHaveBeenCalledWith('wt-1', 'src/conflict.ts', 'both_modified')
     expect(openConflictFile).toHaveBeenCalledWith('wt-1', '/repo', conflictEntry, 'typescript', {})
-    expect(openDiff).not.toHaveBeenCalled()
+    expect(openAllDiffs).not.toHaveBeenCalled()
+  })
+
+  it('inserts @activeFile reference on Turn 1, persists drafts across reloads, and prompts honestly on WSL when no external CLI is enabled', () => {
+    useAppStore.setState({
+      openFiles: [
+        {
+          id: 'file-app',
+          worktreeId: 'wt-1',
+          filePath: '/repo/src/app.ts',
+          relativePath: 'src/app.ts',
+          language: 'typescript',
+          isDirty: false,
+          mode: 'edit'
+        }
+      ],
+      activeFileId: 'file-app',
+      activeFileIdByWorktree: { 'wt-1': 'file-app' }
+    })
+
+    render(
+      <TooltipProvider>
+        <PelagoIdeAgentPanel worktreeId="wt-1" width={360} />
+      </TooltipProvider>
+    )
+
+    const insertBtn = document.querySelector('[data-pelago-ide-insert-active-file]')
+    expect(insertBtn).not.toBeNull()
+    fireEvent.click(insertBtn as Element)
+
+    const textarea = screen.getByLabelText(
+      'Plan, Build, or describe a code change…'
+    ) as HTMLTextAreaElement
+    expect(textarea.value).toBe('@src/app.ts ')
+
+    // Simulate reload: re-hydrate from localStorage and verify draft & mode survive.
+    updatePelagoIdeAgentComposerDraft(LOCAL_EXECUTION_HOST_ID, 'wt-1', { agentMode: 'ask' })
+    hydratePelagoIdeAgentComposerDraftsFromStorage()
+    const restored = getPelagoIdeAgentComposerDraft(LOCAL_EXECUTION_HOST_ID, 'wt-1')
+    expect(restored.draft).toBe('@src/app.ts ')
+    expect(restored.agentMode).toBe('ask')
+
+    cleanup()
+
+    // On a WSL worktree with no external CLIs enabled, do not pretend Claude is available; show honest setup banner.
+    const openSettingsPage = vi.fn()
+    const openSettingsTarget = vi.fn()
+    useAppStore.setState({
+      openSettingsPage,
+      openSettingsTarget,
+      repos: [
+        {
+          id: 'repo-wsl',
+          path: '\\\\wsl.localhost\\Ubuntu\\home\\dev\\app',
+          displayName: 'app',
+          badgeColor: '#000',
+          addedAt: 0,
+          executionHostId: LOCAL_EXECUTION_HOST_ID
+        }
+      ],
+      worktreesByRepo: {
+        'repo-wsl': [
+          {
+            id: 'repo-wsl::\\\\wsl.localhost\\Ubuntu\\home\\dev\\app',
+            repoId: 'repo-wsl',
+            path: '\\\\wsl.localhost\\Ubuntu\\home\\dev\\app',
+            head: 'abc',
+            branch: 'refs/heads/main',
+            isBare: false,
+            isMainWorktree: true,
+            displayName: 'main',
+            comment: '',
+            linkedIssue: null,
+            linkedPR: null,
+            linkedLinearIssue: null,
+            isArchived: false,
+            isUnread: false,
+            isPinned: false,
+            sortOrder: 0,
+            lastActivityAt: 0,
+            hostId: LOCAL_EXECUTION_HOST_ID
+          }
+        ]
+      }
+    })
+    const wslWorktreeId = 'repo-wsl::\\\\wsl.localhost\\Ubuntu\\home\\dev\\app'
+    render(
+      <TooltipProvider>
+        <PelagoIdeAgentPanel worktreeId={wslWorktreeId} width={360} />
+      </TooltipProvider>
+    )
+
+    const remoteBanner = document.querySelector('[data-pelago-ide-remote-cli-setup]')
+    expect(remoteBanner).not.toBeNull()
+    const openAgentsBtn = document.querySelector('[data-pelago-ide-open-agent-settings]')
+    expect(openAgentsBtn).not.toBeNull()
+    fireEvent.click(openAgentsBtn as Element)
+    expect(openSettingsPage).toHaveBeenCalledTimes(1)
+    expect(openSettingsTarget).toHaveBeenCalledWith({ pane: 'agents', repoId: null })
   })
 
   it('shows non-blocking Model Fabric setup warning banner for restored pelago-direct session when keys are missing', () => {

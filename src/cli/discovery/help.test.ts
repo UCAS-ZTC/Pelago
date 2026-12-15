@@ -70,4 +70,37 @@ describe('formatHelp Pelago CLI branding', () => {
     )
     expect(backtickSpecHelp).toContain('Run `orca` directly (orca).')
   })
+
+  it('prominently lists Pelago organization/event commands and tags slim-omitted, cloud-only, and non-Windows entries', () => {
+    delete process.env.ORCA_CLI_COMMAND
+    const help = formatHelp(COMMAND_SPECS, [])
+
+    for (const command of [
+      'bot dispatch',
+      'bot report',
+      'bot escalate',
+      'bot pipeline',
+      'bot artifact',
+      'bot dept',
+      'bot org',
+      'bot model',
+      'bot card',
+      'bot shared-memory',
+      'bot tools host-mcp',
+      'event emit',
+      'event log|trace|replay',
+      'event rules'
+    ]) {
+      expect(help).toContain(command)
+    }
+
+    expect(help).toMatch(/plugin test\s+\[full build only; omitted in slim releases\]/)
+    expect(help).toMatch(/Browser DOM Automation \[full build only; requires bundled agent-browser/)
+    expect(help).toMatch(/skills share\s+\[cloud-compat only\]/)
+    expect(help).toMatch(/artifacts\s+\[cloud-compat only\]/)
+    expect(help).toMatch(/bot connectors\s+\[cloud-compat only\]/)
+    expect(help).toMatch(/slack find\|check\s+\[cloud-compat only\]/)
+    expect(help).toMatch(/claude-teams\s+\[macOS\/Linux only\]/)
+    expect(help).toMatch(/serve service: macOS\/Linux only/)
+  })
 })

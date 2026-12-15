@@ -1,6 +1,10 @@
 // Inverted-index windowed LCS fuzzy token alignment with density & numeric integrity gates.
 import type { PelagoAlignmentStatus } from '../../shared/ztc-bots/pelago-verified-artifact-contract'
-import { hasNumericIntegrity, type GroundingToken } from './pelago-grounding-tokenizer'
+import {
+  hasNegationIntegrity,
+  hasNumericIntegrity,
+  type GroundingToken
+} from './pelago-grounding-tokenizer'
 import type { AlignmentResult, SourceAlignmentIndex } from './pelago-word-aligner'
 
 export const FUZZY_ALIGNMENT_MIN_THRESHOLD = 0.75
@@ -233,7 +237,10 @@ export function findFuzzyLcsMatch(
     const charStart = index.tokens[firstMatched]!.start
     const charEnd = index.tokens[lastMatched]!.end
     const matchedText = index.sourceText.slice(charStart, charEnd)
-    if (!hasNumericIntegrity(extractionText, matchedText)) {
+    if (
+      !hasNumericIntegrity(extractionText, matchedText) ||
+      !hasNegationIntegrity(extractionText, matchedText)
+    ) {
       continue
     }
     const afterCursor = firstMatched >= tokenCursor

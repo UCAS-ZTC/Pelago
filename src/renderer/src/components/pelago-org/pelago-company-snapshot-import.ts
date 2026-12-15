@@ -10,29 +10,28 @@ import {
   isDefaultZtcSharedMemory,
   isDefaultZtcSharedSoul
 } from '../../../../shared/ztc-bots/ztc-shared-bot-contract'
-import type { ZtcEventRule } from '../../../../shared/ztc-events/ztc-event-types'
-import { listModelFabricProviders } from '@/components/settings/bots/ztc-shared/pelago-model-fabric-client'
-import { fetchPelagoModelCatalog } from '@/components/settings/bots/ztc-shared/pelago-model-registry-client'
 import {
-  readZtcSharedHub,
+  pipelineContainsShellGate,
+  pipelineContainsWriteFileSink
+} from '../../../../shared/ztc-bots/pelago-pipeline-ast-checks'
+import { listPelagoPipelines } from '@/components/pelago-pipelines/pelago-pipelines-client'
+import {
   saveZtcSharedDefaults,
   saveZtcSharedSoul
 } from '@/components/settings/bots/ztc-shared/ztc-shared-bot-client'
-import { listZtcEventRules, upsertZtcEventRule } from '@/components/ztc-events/ztc-events-client'
-import {
-  fetchPelagoA2aStatus,
-  isLegacyA2aRpcError
-} from '@/components/pelago-a2a/pelago-a2a-client'
-import {
-  isLegacyPipelinesRpcError,
-  listPelagoPipelines
-} from '@/components/pelago-pipelines/pelago-pipelines-client'
 import { importSnapshotDepartments } from './pelago-company-snapshot-departments'
 import {
   importSnapshotTopicsAndBots,
   listLiveHostBotsForSnapshot
 } from './pelago-company-snapshot-bots-topics'
 import { importSnapshotPipelinesToHost } from './pelago-company-snapshot-pipelines'
+import {
+  importRemappedSnapshotEventRules,
+  sortSnapshotPipelinesChildrenFirst,
+  type SnapshotIdRemapContext
+} from './pelago-company-snapshot-remap'
+import { fetchLiveSnapshotState } from './pelago-company-snapshot-live-state'
+import { importSnapshotSharedSkills } from './pelago-company-snapshot-skills'
 import {
   buildSnapshotGovernancePatch,
   detectAutonomousGovernanceEscalation,
@@ -45,62 +44,12 @@ import {
   importSnapshotModelFabricProviders,
   importSnapshotModelFabricRouteGroups,
   importSnapshotModelRegistry,
-  isLegacySnapshotRpcError,
   pickDefaultsPatch,
   readDefinedDefaultKeys
 } from './pelago-company-snapshot-patch'
-import {
-  fetchPelagoOrgState,
-  savePelagoGovernanceSettings,
-  type PelagoOrgRpcTarget
-} from './pelago-org-client'
+import { savePelagoGovernanceSettings, type PelagoOrgRpcTarget } from './pelago-org-client'
 
 export { isLegacySnapshotRpcError } from './pelago-company-snapshot-patch'
-
-function ignoreLegacy<T>(fallback: T, extraCheck?: (err: unknown) => boolean) {
-  return (err: unknown): T => {
-    if (isLegacySnapshotRpcError(err) || extraCheck?.(err)) {
-      return fallback
-    }
-    throw err
-  }
-}
-
-async function fetchLiveSnapshotState(target: PelagoOrgRpcTarget) {
-  const [
-    orgState,
-    sharedHub,
-    modelCatalog,
-    rulesRes,
-    modelFabricRes,
-    pipelinesRes,
-    a2aRes,
-    liveBots
-  ] = await Promise.all([
-    fetchPelagoOrgState(target),
-    readZtcSharedHub(target),
-    fetchPelagoModelCatalog({ includeExcluded: true }, target).catch(ignoreLegacy(null)),
-    listZtcEventRules(target).catch(ignoreLegacy<{ rules: ZtcEventRule[] }>({ rules: [] })),
-    listModelFabricProviders(target).catch(ignoreLegacy(null)),
-    listPelagoPipelines(target, false).catch(
-      ignoreLegacy({ pipelines: [] }, isLegacyPipelinesRpcError)
-    ),
-    target.kind === 'environment'
-      ? Promise.resolve(null)
-      : fetchPelagoA2aStatus(target).catch(ignoreLegacy(null, isLegacyA2aRpcError)),
-    listLiveHostBotsForSnapshot(target)
-  ])
-  return {
-    orgState,
-    sharedHub,
-    modelCatalog,
-    rulesRes,
-    modelFabricRes,
-    pipelinesRes,
-    a2aRes,
-    liveBots
-  }
-}
 
 export type PelagoSnapshotPreviewSummary = PelagoSnapshotDiffSummary & {
   autonomousPolicyEscalation?: PelagoAutonomousPolicyEscalation | null
@@ -121,7 +70,8 @@ export async function previewPelagoSnapshotImport(
     modelFabricRes,
     pipelinesRes,
     a2aRes,
-    liveBots
+    liveBots,
+    liveSharedSkills
   } = await fetchLiveSnapshotState(target)
   const liveDepts = orgState.departments ?? []
   const liveProviders = modelFabricRes?.providers ?? []
@@ -141,6 +91,10 @@ export async function previewPelagoSnapshotImport(
       liveMemoryFacts: new Set(existingFacts),
       hasCompanyPolicy: Boolean(modelCatalog?.companyPolicy),
       hasCustomTerminology: !isFactoryDefaultOrgTerminology(orgState.orgTerminology),
+      liveGovernancePolicy: orgState.governancePolicy,
+      liveDefaultDelegationTimeoutMinutes: orgState.defaultDelegationTimeoutMinutes,
+      liveChiefGroupTriage: orgState.chiefGroupTriage,
+      allowAutonomousPolicy: options?.includeAutonomousPolicy === true,
       definedDefaultKeys: readDefinedDefaultKeys(sharedHub.defaults),
       supportsModelFabric: modelFabricRes !== null,
       liveProviderIds: new Set(liveProviders.map((p) => p.id)),
@@ -149,8 +103,14 @@ export async function previewPelagoSnapshotImport(
       ),
       liveRouteGroupIds: new Set((modelFabricRes?.routeGroups ?? []).map((g) => g.id)),
       liveA2aPeerIds: new Set((a2aRes?.peers ?? []).map((p) => p.peerId)),
+      isRemoteHost: target.kind === 'environment',
       liveSharedTopicNamesLower: new Set(
         (sharedHub.topics ?? []).map((topic) => topic.trim().toLowerCase())
+      ),
+      liveSharedSkillKeysLower: new Set(
+        liveSharedSkills.map(
+          (item) => `${item.skillName.trim().toLowerCase()}/${item.relativePath.trim().toLowerCase()}`
+        )
       ),
       liveBotNamesLower: new Set(liveBots.map((bot) => bot.name.trim().toLowerCase()))
     },
@@ -178,11 +138,14 @@ export async function applyPelagoSnapshotImport(params: {
   pipelinesApplied: number
   factsAdded: number
   topicsApplied: number
+  skillsApplied: number
   botsApplied: number
   providersApplied: number
   providersSkippedLegacy: number
   routeGroupsApplied: number
   routeGroupsSkippedLegacy: number
+  unresolvedRuleRefs: number
+  unresolvedPipelineRefs: number
 }> {
   const {
     incoming,
@@ -192,7 +155,7 @@ export async function applyPelagoSnapshotImport(params: {
     includePrivateNetwork = false,
     includeAutonomousPolicy = false
   } = params
-  const { orgState, sharedHub, modelCatalog, rulesRes, modelFabricRes, liveBots } =
+  const { orgState, sharedHub, modelCatalog, rulesRes, modelFabricRes, pipelinesRes, liveBots } =
     await fetchLiveSnapshotState(target)
   const preExistingBotIds = new Set(liveBots.map((bot) => bot.id))
 
@@ -206,13 +169,19 @@ export async function applyPelagoSnapshotImport(params: {
     includePrivateNetwork
   )
   const knownProviderIds = new Set([...(liveProviderIds ?? []), ...providerImport.appliedIds])
+  const liveRouteGroupIds =
+    modelFabricRes === null ? null : new Set((modelFabricRes.routeGroups ?? []).map((g) => g.id))
   const routeGroupImport = await importSnapshotModelFabricRouteGroups(
     incoming.modelFabricRouteGroups,
-    modelFabricRes === null ? null : new Set((modelFabricRes.routeGroups ?? []).map((g) => g.id)),
+    liveRouteGroupIds,
     knownProviderIds,
     mode,
     target
   )
+  const knownRouteGroupIds = new Set([
+    ...(liveRouteGroupIds ?? []),
+    ...routeGroupImport.appliedIds
+  ])
 
   const defaultsPatch = pickDefaultsPatch(incoming.sharedDefaults, sharedHub.defaults, mode)
   if (Object.keys(defaultsPatch).length > 0) {
@@ -247,10 +216,14 @@ export async function applyPelagoSnapshotImport(params: {
     target
   })
 
-  const { topicsApplied, botsApplied } = await importSnapshotTopicsAndBots({
+  const skillsApplied = await importSnapshotSharedSkills(incoming, mode, target)
+
+  const { topicsApplied, botsApplied, botIdMap } = await importSnapshotTopicsAndBots({
     incoming,
     existingTopics: sharedHub.topics ?? [],
     departmentIdMap: snapshotIdToLiveId,
+    knownProviderIds,
+    knownRouteGroupIds,
     target,
     mode
   })
@@ -265,42 +238,77 @@ export async function applyPelagoSnapshotImport(params: {
 
   await importSnapshotModelRegistry(incoming, modelCatalog, mode, target)
 
-  const liveRuleById = new Map(rulesRes.rules.map((r) => [r.id, r]))
-  const liveRuleByName = new Map(rulesRes.rules.map((r) => [r.name.trim().toLowerCase(), r]))
-  let rulesApplied = 0
-  for (const rule of incoming.eventRules ?? []) {
-    const hasShell = rule.routes.some((route) => route.action.kind === 'run_command')
-    if (hasShell && !includeShellRules) {
+  const postImportBots =
+    (incoming.eventRules?.length ?? 0) > 0 || (incoming.pipelines?.length ?? 0) > 0
+      ? await listLiveHostBotsForSnapshot(target)
+      : liveBots
+  const livePipes = pipelinesRes.pipelines
+  const livePipeById = new Map<string, string>()
+  const livePipeByName = new Map<string, string>()
+  for (const p of livePipes) {
+    livePipeById.set(p.pipelineId, p.pipelineId)
+    livePipeByName.set(p.name.trim().toLowerCase(), p.pipelineId)
+  }
+  const pipelineIdMap = new Map<string, string>()
+  const livePipelineIds = new Set<string>(livePipeById.keys())
+  const orderedPipelines = sortSnapshotPipelinesChildrenFirst(incoming.pipelines ?? [])
+  const isRemoteHost = target.kind === 'environment'
+  for (const rawPipe of orderedPipelines) {
+    const matchId = (rawPipe.pipelineId ? livePipeById.get(rawPipe.pipelineId) : undefined) ?? livePipeByName.get(rawPipe.name.trim().toLowerCase())
+    if (matchId) {
+      if (rawPipe.pipelineId) { pipelineIdMap.set(rawPipe.pipelineId, matchId) }
+      livePipelineIds.add(matchId)
       continue
     }
-    const match =
-      (rule.id !== undefined ? liveRuleById.get(rule.id) : undefined) ??
-      liveRuleByName.get(rule.name.trim().toLowerCase())
-    if (match && mode === 'merge') {
-      continue
+    const skippedPriv = (pipelineContainsShellGate(rawPipe.rootNode) || pipelineContainsWriteFileSink(rawPipe.rootNode)) && (!includeShellRules || isRemoteHost)
+    if (!skippedPriv && rawPipe.pipelineId) {
+      pipelineIdMap.set(rawPipe.pipelineId, rawPipe.pipelineId)
+      livePipelineIds.add(rawPipe.pipelineId)
     }
-    await upsertZtcEventRule(match ? { ...rule, id: match.id } : rule, target)
-    rulesApplied += 1
+  }
+  const remapContext: SnapshotIdRemapContext = {
+    botIdMap: botIdMap ?? new Map(),
+    departmentIdMap: snapshotIdToLiveId,
+    liveBotIds: new Set(postImportBots.map((b) => b.id)),
+    liveBotNamesLower: new Set(postImportBots.map((b) => b.name.trim().toLowerCase())),
+    liveDepartmentIds: new Set([...(orgState.departments ?? []).map((d) => d.deptId), ...snapshotIdToLiveId.values()]),
+    pipelineIdMap,
+    livePipelineIds
   }
 
-  const pipelinesApplied = await importSnapshotPipelinesToHost({
-    incoming,
-    mode,
-    includeShellRules,
-    includePrivateNetwork,
-    target
+  // Import pipelines (children before parents) BEFORE eventRules so run_pipeline refs resolve cleanly.
+  const pipeResult = await importSnapshotPipelinesToHost({
+    incoming: orderedPipelines.length > 0 ? { ...incoming, pipelines: orderedPipelines } : incoming,
+    mode, includeShellRules, includePrivateNetwork, remapContext, target
+  })
+  const pipelinesApplied = typeof pipeResult === 'number' ? pipeResult : pipeResult.pipelinesApplied
+  const unresolvedPipelineRefs = typeof pipeResult === 'number' ? 0 : pipeResult.unresolvedPipelineRefs
+
+  if (orderedPipelines.length > 0 && (incoming.eventRules?.length ?? 0) > 0) {
+    const postPipesRes = await listPelagoPipelines(target, false).catch(() => null)
+    if (postPipesRes) {
+      const postById = new Map(postPipesRes.pipelines.map((p) => [p.pipelineId, p]))
+      const postByName = new Map(postPipesRes.pipelines.map((p) => [p.name.trim().toLowerCase(), p]))
+      for (const p of postPipesRes.pipelines) { livePipelineIds.add(p.pipelineId) }
+      for (const rawPipe of orderedPipelines) {
+        if (!rawPipe.pipelineId) { continue }
+        const liveMatch = postById.get(rawPipe.pipelineId) ?? postByName.get(rawPipe.name.trim().toLowerCase())
+        if (liveMatch) {
+          pipelineIdMap.set(rawPipe.pipelineId, liveMatch.pipelineId)
+          livePipelineIds.add(liveMatch.pipelineId)
+        }
+      }
+    }
+  }
+
+  const { rulesApplied, unresolvedRuleRefs } = await importRemappedSnapshotEventRules({
+    incomingRules: incoming.eventRules, liveRules: rulesRes.rules, mode, includeShellRules, remapContext, target
   })
 
   return {
-    departmentsApplied,
-    rulesApplied,
-    pipelinesApplied,
-    factsAdded,
-    topicsApplied,
-    botsApplied,
-    providersApplied: providerImport.applied,
-    providersSkippedLegacy: providerImport.skippedLegacy,
-    routeGroupsApplied: routeGroupImport.applied,
-    routeGroupsSkippedLegacy: routeGroupImport.skippedLegacy
+    departmentsApplied, rulesApplied, pipelinesApplied, factsAdded, topicsApplied, skillsApplied, botsApplied,
+    providersApplied: providerImport.applied, providersSkippedLegacy: providerImport.skippedLegacy,
+    routeGroupsApplied: routeGroupImport.applied, routeGroupsSkippedLegacy: routeGroupImport.skippedLegacy,
+    unresolvedRuleRefs, unresolvedPipelineRefs
   }
 }

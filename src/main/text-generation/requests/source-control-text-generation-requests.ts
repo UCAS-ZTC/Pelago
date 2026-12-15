@@ -56,7 +56,9 @@ function fitPromptToLocalCommandLine(
 ): string {
   const prompt = build()
   // The WSL launcher re-wraps argv in a login-shell script, so this plan's size does not bound it; keep the guard's verdict.
+  // In-process Pelago Direct runs over HTTP JSON with no OS argv limit.
   if (
+    params.agentId === 'pelago-direct' ||
     target.kind !== 'local' ||
     target.wslDistro ||
     (process.platform !== 'win32' && process.platform !== 'linux')

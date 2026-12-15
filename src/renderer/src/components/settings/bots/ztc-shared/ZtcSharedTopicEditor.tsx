@@ -28,6 +28,7 @@ function normalizeTopicFilename(raw: string): string {
 type ZtcSharedTopicEditorProps = {
   topics: readonly string[]
   target?: ZtcSharedRuntimeTarget
+  offline?: boolean
   onSaved: () => Promise<void>
 }
 
@@ -40,6 +41,7 @@ export function ZtcSharedTopicEditor(props: ZtcSharedTopicEditorProps): React.JS
 function ZtcSharedTopicEditorInner({
   topics,
   target,
+  offline = false,
   onSaved
 }: ZtcSharedTopicEditorProps): React.JSX.Element {
   const t = useTranslate()
@@ -53,6 +55,9 @@ function ZtcSharedTopicEditorInner({
   const loadSeqRef = useRef(0)
 
   const openTopic = async (name: string): Promise<void> => {
+    if (offline) {
+      return
+    }
     const seq = ++loadSeqRef.current
     setActiveTopic(name)
     setConfirmDelete(false)
@@ -86,6 +91,9 @@ function ZtcSharedTopicEditorInner({
   }
 
   const handleCreateTopic = async (): Promise<void> => {
+    if (offline) {
+      return
+    }
     const filename = normalizeTopicFilename(newTopicInput)
     if (!filename || !isValidZtcSharedTopicName(filename)) {
       toast.error(
@@ -141,7 +149,7 @@ function ZtcSharedTopicEditorInner({
   }
 
   const handleSave = async (): Promise<void> => {
-    if (!activeTopic) {
+    if (!activeTopic || offline) {
       return
     }
     setSaving(true)
@@ -166,7 +174,7 @@ function ZtcSharedTopicEditorInner({
   }
 
   const handleDelete = async (): Promise<void> => {
-    if (!activeTopic) {
+    if (!activeTopic || offline) {
       return
     }
     const targetName = activeTopic
@@ -206,6 +214,7 @@ function ZtcSharedTopicEditorInner({
             type="button"
             variant={activeTopic === topic ? 'secondary' : 'outline'}
             size="xs"
+            disabled={offline}
             onClick={() => void openTopic(topic)}
           >
             <FileText className="size-3" />
@@ -213,7 +222,13 @@ function ZtcSharedTopicEditorInner({
           </Button>
         ))}
         {!creating ? (
-          <Button type="button" variant="ghost" size="xs" onClick={() => setCreating(true)}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="xs"
+            disabled={offline}
+            onClick={() => setCreating(true)}
+          >
             <Plus className="size-3" />
             {t('ztc.shared.memory.newTopic', 'New topic')}
           </Button>
@@ -223,6 +238,7 @@ function ZtcSharedTopicEditorInner({
               density="compact"
               variant="code"
               className="h-6 w-40"
+              disabled={offline || saving}
               value={newTopicInput}
               onChange={(e) => setNewTopicInput(e.target.value)}
               onKeyDown={(e) => {
@@ -240,7 +256,7 @@ function ZtcSharedTopicEditorInner({
             <Button
               type="button"
               size="xs"
-              disabled={saving || !newTopicInput.trim()}
+              disabled={offline || saving || !newTopicInput.trim()}
               onClick={() => void handleCreateTopic()}
             >
               {saving ? <Loader2 className="size-3 animate-spin" /> : null}
@@ -271,7 +287,7 @@ function ZtcSharedTopicEditorInner({
               <Button
                 type="button"
                 size="xs"
-                disabled={saving || loading}
+                disabled={offline || saving || loading}
                 onClick={() => void handleSave()}
               >
                 {saving ? <Loader2 className="size-3 animate-spin" /> : <Save className="size-3" />}
@@ -282,7 +298,7 @@ function ZtcSharedTopicEditorInner({
                   type="button"
                   size="xs"
                   variant="destructive"
-                  disabled={saving || loading}
+                  disabled={offline || saving || loading}
                   onClick={() => void handleDelete()}
                 >
                   <Trash2 className="size-3" />
@@ -293,7 +309,7 @@ function ZtcSharedTopicEditorInner({
                   type="button"
                   size="icon-xs"
                   variant="ghost"
-                  disabled={saving || loading}
+                  disabled={offline || saving || loading}
                   aria-label={t('ztc.shared.memory.deleteTopicAria', 'Delete topic')}
                   onClick={() => setConfirmDelete(true)}
                 >
@@ -324,6 +340,7 @@ function ZtcSharedTopicEditorInner({
             <Textarea
               variant="code"
               rows={6}
+              disabled={offline || saving}
               value={draft}
               onChange={(event) => setDraft(event.target.value)}
               aria-label={`memory/${activeTopic}`}

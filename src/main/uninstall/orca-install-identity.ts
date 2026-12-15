@@ -23,13 +23,16 @@ export type OrcaInstallIdentityInput = {
   listDir?: (path: string) => Promise<string[]>
 }
 
-// Every channel (stable, RC, dev builds) ships this bundle id; see config/electron-builder.config.cjs.
-const ORCA_BUNDLE_ID = 'com.stablyai.orca'
-// Cask tokens from Casks/orca.rb and Casks/orca@rc.rb.
-const ORCA_CASKS = ['orca', 'orca@rc']
+// Every channel (stable, RC, dev builds) ships one of these bundle ids; see config/electron-builder.config.cjs.
+const INSTALL_BUNDLE_IDS = ['com.stablyai.orca', 'com.pelago.app']
+// Cask tokens: detect Pelago cask plus legacy upstream Orca cask fallbacks.
+const INSTALL_CASKS = ['pelago', 'orca', 'orca@rc']
 const CASKROOMS = ['/opt/homebrew/Caskroom', '/usr/local/Caskroom']
-const LINUX_PACKAGE_NAME = 'orca-ide'
-const LINUX_PACKAGE_EXECUTABLE = '/opt/Orca/orca-ide'
+const LINUX_PACKAGES = [
+  { name: 'pelago', executable: '/opt/Pelago/pelago' },
+  { name: 'orca-ide', executable: '/opt/Orca/orca-ide' }
+] as const
+const WINDOWS_EXE_NAMES = ['Pelago.exe', 'Orca.exe'] as const
 
 function pathExists(path: string): Promise<boolean> {
   return access(path).then(
@@ -62,7 +65,7 @@ async function otherMacBuild(
         continue
       }
       const plist = await input.readText(posix.join(bundle, 'Contents', 'Info.plist'))
-      if (plist?.includes(`<string>${ORCA_BUNDLE_ID}</string>`)) {
+      if (plist && INSTALL_BUNDLE_IDS.some((id) => plist.includes(`<string>${id}</string>`))) {
         return basename(name, '.app')
       }
     }
@@ -72,29 +75,33 @@ async function otherMacBuild(
 
 function windowsInstallDirs(env: NodeJS.ProcessEnv): string[] {
   return [
+    env.LOCALAPPDATA ? win32.join(env.LOCALAPPDATA, 'Programs', 'Pelago') : null,
+    env.ProgramFiles ? win32.join(env.ProgramFiles, 'Pelago') : null,
     env.LOCALAPPDATA ? win32.join(env.LOCALAPPDATA, 'Programs', 'Orca') : null,
     env.ProgramFiles ? win32.join(env.ProgramFiles, 'Orca') : null
   ].filter((dir): dir is string => dir !== null)
 }
 
-// Mirrors config/nsis/orca-other-install-check.nsh: the other registration is the other install dir.
+// Mirrors config/nsis/orca-other-install-check.nsh: check both Pelago and legacy Orca install dirs.
 async function otherWindowsBuild(
   input: Required<OrcaInstallIdentityInput>,
   own: string | null
 ): Promise<string | null> {
   for (const dir of windowsInstallDirs(input.env)) {
-    if (
-      dir.toLowerCase() !== own?.toLowerCase() &&
-      (await input.exists(win32.join(dir, 'Orca.exe')))
-    ) {
-      return `Orca in ${dir}`
+    if (dir.toLowerCase() === own?.toLowerCase()) {
+      continue
+    }
+    for (const exeName of WINDOWS_EXE_NAMES) {
+      if (await input.exists(win32.join(dir, exeName))) {
+        return `Pelago in ${dir}`
+      }
     }
   }
   return null
 }
 
 async function homebrewCask(input: Required<OrcaInstallIdentityInput>): Promise<string | null> {
-  for (const cask of ORCA_CASKS) {
+  for (const cask of INSTALL_CASKS) {
     for (const root of CASKROOMS) {
       if (await input.exists(posix.join(root, cask))) {
         return cask
@@ -105,7 +112,12 @@ async function homebrewCask(input: Required<OrcaInstallIdentityInput>): Promise<
 }
 
 async function hasLinuxPackage(input: Required<OrcaInstallIdentityInput>): Promise<string | null> {
-  return (await input.exists(LINUX_PACKAGE_EXECUTABLE)) ? 'Orca (system package)' : null
+  for (const pkg of LINUX_PACKAGES) {
+    if (await input.exists(pkg.executable)) {
+      return 'Pelago (system package)'
+    }
+  }
+  return null
 }
 
 export async function resolveOrcaInstallIdentity(
@@ -156,10 +168,14 @@ export async function resolveOrcaInstallIdentity(
     }
     if (input.isPackaged && input.linuxPackageType) {
       const manager = input.linuxPackageType === 'deb' ? 'apt' : 'dnf'
+      const isPelagoPackage =
+        basename(input.exePath).toLowerCase() === 'pelago' ||
+        (await input.exists(LINUX_PACKAGES[0].executable))
+      const packageName = isPelagoPackage ? LINUX_PACKAGES[0].name : LINUX_PACKAGES[1].name
       return {
         installKind: 'linux-package',
         appPath: dirname(input.exePath),
-        removeAppCommand: `sudo ${manager} remove ${LINUX_PACKAGE_NAME}`,
+        removeAppCommand: `sudo ${manager} remove ${packageName}`,
         otherOrcaBuildName: null
       }
     }

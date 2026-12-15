@@ -1,5 +1,6 @@
 import { cancelUnreadResponseBody } from '../lib/unread-response-body'
 import { getGiteaAuthConfig, giteaAuthHeadersForBaseUrl } from './auth-config'
+import { ensureGiteaCredentialLoaded } from './credential-store'
 
 const REQUEST_TIMEOUT_MS = 5000
 
@@ -31,6 +32,7 @@ export async function requestJsonAtBase<T>(
   // Creation needs transport/auth failures distinguished from confirmed absence.
   throwOnFailure = false
 ): Promise<T | null> {
+  await ensureGiteaCredentialLoaded()
   const config = getGiteaAuthConfig()
   try {
     const response = await fetch(apiUrl(baseUrl, path, options.searchParams), {

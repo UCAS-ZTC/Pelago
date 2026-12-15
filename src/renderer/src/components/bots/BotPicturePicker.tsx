@@ -1,4 +1,4 @@
-import React, { useId, useRef, useState } from 'react'
+import React, { useEffect, useId, useRef, useState } from 'react'
 import { Trans } from 'react-i18next'
 import { ImageUp } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -27,7 +27,10 @@ import {
   type GenerateFaceDraft
 } from './AvatarGenerateFace'
 import { BotPictureRowFold } from './BotPictureRowFold'
-import { useAvatarCapability } from './avatar-generation-capability-store'
+import {
+  refreshAvatarCapability,
+  useAvatarCapability
+} from './avatar-generation-capability-store'
 import {
   CUSTOM_FACE,
   GENERATE_FACE,
@@ -158,7 +161,11 @@ export function BotPicturePicker({
   const intake = sharedIntake ?? ownIntake
   const outlinePicker = useBotAvatarIntakeHost(rootRef, intake)
   // Reactive so lazy capability probes reveal the Generate face as soon as the first answer lands.
+  // Refresh on open so newly added Model Fabric providers unlock Generate immediately without restart.
   const avatarCapability = useAvatarCapability()
+  useEffect(() => {
+    refreshAvatarCapability()
+  }, [])
   const withGenerate = (avatarCapability?.length ?? 0) > 0
   // With Generate, the user's own picture lives in its slot: one tile, never two. An older
   // picture with no image (an emoji) keeps its own face.

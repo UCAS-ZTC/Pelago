@@ -26,6 +26,7 @@ import {
   SkillsScanErrorBand
 } from './catalog/skills-page-states'
 import { SkillsPageDialogs } from './SkillsPageDialogs'
+import { CreateLocalSkillDialog } from './creation/CreateLocalSkillDialog'
 import { RailPage, RailPageScroll } from '@/components/rail-page/RailPage'
 import { RailPageRefreshButton } from '@/components/rail-page/RailPageHeader'
 import { scannedSkillSourceCount, summarizeSkillSources } from './catalog/skill-source-inventory'
@@ -89,6 +90,9 @@ export default function SkillsPage(): React.JSX.Element {
   const [installOpen, setInstallOpen] = useState(false)
   const [installLink, setInstallLink] = useState('')
   const [managementOpen, setManagementOpen] = useState(false)
+  const [createSkillOpen, setCreateSkillOpen] = useState(false)
+  const [createSkillDefaultScope, setCreateSkillDefaultScope] = useState<'project' | 'shared'>('project')
+  const [sharedSkillsDir, setSharedSkillsDir] = useState<string | null>(null)
   const [sharedSkillsRefreshNonce, setSharedSkillsRefreshNonce] = useState(0)
   const [filters, setFilters] = useState<SkillsFilterState>(NO_FILTERS)
   const [view, setView] = useState<SkillsPageView>('skills')
@@ -225,6 +229,10 @@ export default function SkillsPage(): React.JSX.Element {
       ? addDeletableSkillResults(current, skills, results)
       : addShareableSkillResults(current, skills, results, local)
   const openInstallDialog = (): void => { setInstallLink(''); setInstallOpen(true) }
+  const openCreateLocalSkill = (scope: 'project' | 'shared' = 'project'): void => {
+    setCreateSkillDefaultScope(scope)
+    setCreateSkillOpen(true)
+  }
   const closeShare = (): void => { setShareSkills([]); exitSelection() }
   const changeInstallOpen = (next: boolean): void => { setInstallOpen(next); if (!next) { setInstallLink('') } }
   const totalCount =
@@ -304,6 +312,7 @@ export default function SkillsPage(): React.JSX.Element {
           deleteUnsupportedReason={deleteFlow.unsupportedReason}
           onStartDelete={() => startSelection('delete')}
           onInstallFromLink={openInstallDialog}
+          onCreateLocalSkill={local ? () => openCreateLocalSkill('project') : undefined}
           onManageInstalls={() => setManagementOpen(true)}
           onOpenSharedLinks={openSharedLinks}
           cloudCompatEnabled={cloudCompatEnabled}
@@ -350,6 +359,8 @@ export default function SkillsPage(): React.JSX.Element {
               <PelagoSharedSkillsCard
                 runtimeTarget={runtimeTarget}
                 refreshNonce={sharedSkillsRefreshNonce}
+                onSharedSkillsDirResolved={setSharedSkillsDir}
+                onCreateLocalSkill={local ? () => openCreateLocalSkill('shared') : undefined}
               />
               {loading && skills.length === 0 ? (
                 <SkillsListSkeleton />
@@ -388,6 +399,7 @@ export default function SkillsPage(): React.JSX.Element {
                 <SkillsEmptyState
                   onRefresh={refreshSkills}
                   onInstallFromLink={cloudCompatEnabled ? openInstallDialog : undefined}
+                  onCreateLocalSkill={local ? () => openCreateLocalSkill('project') : undefined}
                 />
               ) : null}
             </>
@@ -403,6 +415,16 @@ export default function SkillsPage(): React.JSX.Element {
         onCloseShare={closeShare}
         onInstallOpenChange={changeInstallOpen}
         onManagementOpenChange={setManagementOpen}
+      />
+      <CreateLocalSkillDialog
+        open={createSkillOpen}
+        onOpenChange={setCreateSkillOpen}
+        sharedSkillsDir={sharedSkillsDir}
+        defaultScope={createSkillDefaultScope}
+        onCreated={() => {
+          setSharedSkillsRefreshNonce((n) => n + 1)
+          void loadSkills(true)
+        }}
       />
     </RailPage>
   )

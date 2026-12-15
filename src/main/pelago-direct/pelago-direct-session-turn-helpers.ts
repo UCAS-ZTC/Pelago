@@ -199,7 +199,10 @@ export async function prepareDirectSessionLaunchContext(args: {
   record: AgentSessionRecord
   launchDirectory: string
   spawnToken: string
-  initialBot: (Pick<Bot, 'id' | 'paused'> & Partial<Pick<Bot, 'inheritSharedSkills'>>) | null
+  initialBot:
+    | (Pick<Bot, 'id' | 'paused'> &
+        Partial<Pick<Bot, 'inheritSharedSkills' | 'inheritSharedMemory'>>)
+    | null
   actsForOwner: boolean
   signal?: AbortSignal
   sources: StructuredAgentLaunchSources

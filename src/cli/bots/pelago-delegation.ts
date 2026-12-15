@@ -68,6 +68,23 @@ export const PELAGO_DELEGATION_HANDLERS: Record<string, CommandHandler> = {
     }
     const criteria = getOptionalStringFlag(flags, 'criteria')?.trim()
     const batchId = getOptionalStringFlag(flags, 'batch')?.trim()
+    const expectedCountRaw = getOptionalStringFlag(flags, 'expected-count')?.trim()
+    let expectedCount: number | undefined
+    if (expectedCountRaw !== undefined) {
+      if (!/^\d+$/.test(expectedCountRaw)) {
+        throw new RuntimeClientError(
+          'invalid_argument',
+          '--expected-count must be a positive integer between 1 and 200.'
+        )
+      }
+      expectedCount = Number.parseInt(expectedCountRaw, 10)
+      if (!Number.isSafeInteger(expectedCount) || expectedCount < 1 || expectedCount > 200) {
+        throw new RuntimeClientError(
+          'invalid_argument',
+          '--expected-count must be a positive integer between 1 and 200.'
+        )
+      }
+    }
     const parentDelegationId = getOptionalStringFlag(flags, 'parent')?.trim()
     const notifyPolicy = getOptionalStringFlag(flags, 'notify')?.trim()
     const grantScopes = parseGrantScopes(getOptionalStringFlag(flags, 'grant'))
@@ -102,6 +119,7 @@ export const PELAGO_DELEGATION_HANDLERS: Record<string, CommandHandler> = {
         body,
         ...(criteria ? { acceptanceCriteria: criteria } : {}),
         ...(batchId ? { batchId } : {}),
+        ...(expectedCount !== undefined ? { expectedCount } : {}),
         ...(parentDelegationId ? { parentDelegationId } : {}),
         ...(notifyPolicy ? { notifyPolicy } : {}),
         ...(grantScopes ? { grantScopes } : {}),

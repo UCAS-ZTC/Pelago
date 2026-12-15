@@ -135,7 +135,18 @@ describe('pelago-ide-agent-readiness', () => {
         pelagoDirectReady: true,
         fabricLoading: false
       })
-    ).toEqual(['claude'])
+    ).toEqual([])
+
+    expect(
+      resolvePelagoIdeAvailableAgents({
+        detectedAgents: ['claude', 'codex'],
+        hostId: LOCAL_EXECUTION_HOST_ID,
+        isWslWorktree: true,
+        pelagoDirectReady: true,
+        fabricLoading: false,
+        pelagoEnabledExternalAgents: []
+      })
+    ).toEqual([])
 
     expect(
       resolvePelagoIdeAvailableAgents({
@@ -145,5 +156,29 @@ describe('pelago-ide-agent-readiness', () => {
         fabricLoading: false
       })
     ).toEqual(['opencode'])
+  })
+
+  it('respects explicitly disabled pelago-direct even when no external agents are enabled', () => {
+    expect(
+      resolvePelagoIdeAvailableAgents({
+        detectedAgents: [],
+        hostId: LOCAL_EXECUTION_HOST_ID,
+        pelagoDirectReady: true,
+        fabricLoading: false,
+        disabledTuiAgents: ['pelago-direct'],
+        pelagoEnabledExternalAgents: []
+      })
+    ).toEqual([])
+
+    expect(
+      resolvePelagoIdeAvailableAgents({
+        detectedAgents: ['cursor', 'claude'],
+        hostId: LOCAL_EXECUTION_HOST_ID,
+        pelagoDirectReady: true,
+        fabricLoading: false,
+        disabledTuiAgents: ['pelago-direct'],
+        pelagoEnabledExternalAgents: ['cursor']
+      })
+    ).toEqual(['cursor'])
   })
 })

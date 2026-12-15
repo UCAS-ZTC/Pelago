@@ -29,11 +29,15 @@ export function isCatalogEntryHealthyForRouting(
   options: { requiresTools?: boolean; allowWarning?: boolean; allowHttpDirect?: boolean } = {}
 ): boolean {
   const requiresTools = options.requiresTools !== false
-  const httpDirectOk = (options.allowHttpDirect ?? !requiresTools) && Boolean(entry.providerId)
+  // Built-in `pelago-direct` is an in-process full-tool agent whenever backed by a Model Fabric provider.
+  const isBuiltInDirect = entry.agent === 'pelago-direct' && Boolean(entry.providerId)
+  const httpDirectOk =
+    (options.allowHttpDirect ?? !requiresTools) &&
+    Boolean(entry.providerId) &&
+    (!requiresTools || isBuiltInDirect)
   if (
     entry.tier === 'excluded' ||
-    (entry.agent === 'pelago-direct' && options.allowHttpDirect === false) ||
-    (!entry.installed && !httpDirectOk) ||
+    (!entry.installed && !httpDirectOk && !isBuiltInDirect) ||
     (requiresTools && entry.botToolsOff)
   ) {
     return false
@@ -41,7 +45,7 @@ export function isCatalogEntryHealthyForRouting(
   if (
     entry.health === 'unauthenticated' ||
     entry.health === 'rate_limited' ||
-    (entry.health === 'not_installed' && !httpDirectOk)
+    (entry.health === 'not_installed' && !httpDirectOk && !isBuiltInDirect)
   ) {
     return false
   }

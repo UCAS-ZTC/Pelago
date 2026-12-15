@@ -21,6 +21,7 @@ import type {
 } from '../storage/session-search-store-types'
 
 export const SELF_CONTAINED_TRANSCRIPT_AGENTS = {
+  'pelago-direct': false, // Stored in Pelago's SQLite chat journal.
   claude: true,
   qoder: true,
   codebuddy: true,

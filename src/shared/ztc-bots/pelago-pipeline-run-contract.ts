@@ -23,6 +23,8 @@ export type PelagoPipelineModelOverride = {
 export type PelagoPipelineGateResult = {
   gateKind: PelagoPipelineGateSpec['kind']
   passed: boolean
+  simulated?: boolean
+  skipped?: boolean
   reason: string
   ungroundedTexts?: string[]
   staleSources?: string[]
@@ -88,9 +90,13 @@ export type PelagoPipelineCursor = {
   /** Completed child node IDs within the active loop iteration (cleared on next iteration). */
   completedLoopChildIds?: Record<string, string[]>
   loopIterations: Record<string, number>
+  /** Extra revision passes granted by owner Feedback & Retry on an escalated loop. */
+  loopExtraIterations?: Record<string, number>
   pendingGateStepExecId?: string | null
   pendingGateNodeId?: string | null
   pendingApprovalProposalId?: string | null
+  /** Epoch ms deadline for a pending human_approval gate with timeoutMs configured. */
+  pendingApprovalTimeoutAt?: number | null
   escalatedLoopNodeId?: string | null
   lastFeedback?: string | null
   lastUngroundedTexts?: string[]
@@ -154,6 +160,10 @@ export type PelagoPipelineEvalCaseDiff = {
   baselineIterations: number
   candidateIterations: number
   trajectoryMatchRate: number
+  /** Semantic output consistency score in [0, 1] comparing baseline vs candidate outputs. */
+  outputSimilarityScore?: number | null
+  skippedShellGates?: number
+  simulatedRemoteSteps?: number
   baselineDurationMs: number
   candidateDurationMs: number
   baselineCostUsd: number
@@ -170,6 +180,9 @@ export type PelagoPipelineEvalAggregate = {
   candidateGatePassRate: number | null
   avgIterationsDelta: number
   avgTrajectoryMatchRate: number
+  avgOutputSimilarityScore?: number | null
+  skippedShellGatesTotal?: number
+  simulatedRemoteStepsTotal?: number
   totalBaselineCostUsd: number
   totalCandidateCostUsd: number
   totalCostSavingsPct: number | null

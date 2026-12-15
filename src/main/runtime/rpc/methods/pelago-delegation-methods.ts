@@ -75,6 +75,7 @@ export const PELAGO_DELEGATION_METHODS = [
           body: `${params.body}${routingHint}`,
           acceptanceCriteria: params.acceptanceCriteria,
           batchId: params.batchId,
+          expectedCount: params.expectedCount,
           parentDelegationId: params.parentDelegationId,
           notifyPolicy: params.notifyPolicy,
           grantScopes: params.grantScopes,

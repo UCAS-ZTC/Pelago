@@ -1,4 +1,4 @@
-import { Download, History, Link2, Share2, Trash2 } from 'lucide-react'
+import { Download, History, Link2, Plus, Share2, Trash2 } from 'lucide-react'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import {
@@ -26,6 +26,7 @@ export function SkillsPageHeader({
   deleteUnsupportedReason,
   onStartDelete,
   onInstallFromLink,
+  onCreateLocalSkill,
   onManageInstalls,
   onOpenSharedLinks,
   cloudCompatEnabled
@@ -43,6 +44,7 @@ export function SkillsPageHeader({
   deleteUnsupportedReason: string | null
   onStartDelete: () => void
   onInstallFromLink: () => void
+  onCreateLocalSkill?: () => void
   onManageInstalls: () => void
   onOpenSharedLinks: () => void
   cloudCompatEnabled?: boolean
@@ -51,6 +53,7 @@ export function SkillsPageHeader({
   const storeCloudCompat = useAppStore((s) => s.settings?.pelagoCloudCompatEnabled === true)
   const sharingEnabled = cloudCompatEnabled ?? storeCloudCompat
   const installLabel = t('auto.components.skills.SkillsPage.aee7b99cc6', 'Install from link')
+  const createLocalLabel = t('pelago.skills.createLocalSkill', 'Create Local Skill')
   const shareLabel = t(
     'auto.components.skills.SkillShareSelectionControls.01c5a15e02',
     'Share skills'
@@ -131,6 +134,23 @@ export function SkillsPageHeader({
               aria-label={installLabel}
               onClick={onInstallFromLink}
             />
+          ) : null}
+          {onCreateLocalSkill ? (
+            sharingEnabled ? (
+              <RailPageSecondaryButton
+                icon={<Plus className="size-3.5" />}
+                label={createLocalLabel}
+                aria-label={createLocalLabel}
+                onClick={onCreateLocalSkill}
+              />
+            ) : (
+              <RailPagePrimaryButton
+                icon={<Plus className="size-3.5" />}
+                label={createLocalLabel}
+                aria-label={createLocalLabel}
+                onClick={onCreateLocalSkill}
+              />
+            )
           ) : null}
         </>
       }

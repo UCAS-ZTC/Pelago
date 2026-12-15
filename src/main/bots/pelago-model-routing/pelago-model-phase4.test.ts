@@ -160,7 +160,8 @@ describe('PelagoModelLedgerStore & FinOps aggregation', () => {
     expect(summary.totalCalls).toBe(3)
     expect(summary.measuredCostUsd).toBe(0.5)
     expect(summary.estimatedCostUsd).toBe(0.08)
-    expect(summary.totalQuotaUnits).toBe(0.5)
+    // Unified non-local quota units include both subscription (0.5) and API (4.0) calls, excluding local (0).
+    expect(summary.totalQuotaUnits).toBe(4.5)
     expect(summary.savedQuotaUnits).toBe(4.5)
     expect(summary.failoverCalls).toBe(1)
     expect(summary.estimatedSavingsPercent).toBeGreaterThan(50)
@@ -170,7 +171,7 @@ describe('PelagoModelLedgerStore & FinOps aggregation', () => {
 
     const totals = store.readBotSpendTotals('bot-1', now)
     expect(totals.dailyUsd).toBeCloseTo(0.58, 3)
-    expect(totals.dailyQuotaUnits).toBe(0.5)
+    expect(totals.dailyQuotaUnits).toBe(4.5)
   })
 
   it('prunes checkpoints >30d and usage >90d', () => {

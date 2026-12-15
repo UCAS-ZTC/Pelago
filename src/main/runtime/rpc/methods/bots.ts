@@ -267,7 +267,10 @@ export const BOT_METHODS = [
     name: 'bots.delete',
     permission: 'workspace',
     params: BotDelete,
-    handler: async (params, { runtime }) => deleteBotWithSecurityCleanup(runtime, params)
+    handler: async (params, context) => {
+      ownerOnly(context, 'Only the owner can delete a bot, in Orca.')
+      return deleteBotWithSecurityCleanup(context.runtime, params)
+    }
   }),
   ...BOT_KICKOFF_METHODS,
   defineMethod({

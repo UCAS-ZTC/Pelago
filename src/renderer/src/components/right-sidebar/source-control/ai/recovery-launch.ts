@@ -37,7 +37,15 @@ import type { SourceControlLaunchActionId } from '../../../../../../shared/sourc
 import { buildSourceControlRecoveryAgentCommandInput } from '../../../../../../shared/source-control/recovery/source-control-recovery-agent-command'
 import { translate } from '@/i18n/i18n'
 import { agentChoiceMayOpenAsChat } from '@/lib/agent-session/launch/inventory/host-chat-program'
-import { worktreeLaunchWorkspace } from '@/lib/agent-session/launch/routing/agent-launch-route-input'
+import {
+  buildAgentLaunchRouteInput,
+  worktreeLaunchWorkspace
+} from '@/lib/agent-session/launch/routing/agent-launch-route-input'
+import { findFirstIndexedWorktree } from '@/lib/workspace/ownership/worktree-runtime-owner-index'
+import { selectWorktreesByRepo } from '@/store/workspaces/catalog/workspace-record-fields'
+import { LOCAL_EXECUTION_HOST_ID } from '../../../../../../shared/execution-host/execution-host'
+import { parseWslUncPath } from '../../../../../../shared/file-access/wsl-paths'
+import { revealPelagoIdeBottomTerminal } from '@/pelago-shell/pelago-ide-layout-store'
 
 type SourceControlAiLaunchStoreSnapshot = Pick<AppState, 'settings'> & WorktreeAgentInventoryState
 
@@ -172,9 +180,28 @@ export async function launchSourceControlRecoveryAgentWithDefault({
       ? placementWorkspaceId
       : undefined
 
-  // A saved or default agent may open as a chat without its CLI.
+  // A saved or default agent may open as a chat without its CLI; Pelago Direct stays strictly local native.
+  const isLocalNativeForDirect = (): boolean => {
+    const route = buildAgentLaunchRouteInput(liveStore, { agent: 'pelago-direct', workspace })
+    if (
+      route.executionHostId !== LOCAL_EXECUTION_HOST_ID ||
+      route.projectExecutionKind === 'ssh' ||
+      route.projectRuntime?.status === 'repair-required' ||
+      route.projectRuntime?.runtime.kind === 'wsl'
+    ) {
+      return false
+    }
+    const wtPath = findFirstIndexedWorktree(
+      selectWorktreesByRepo(liveStore) ?? {},
+      activeWorktreeId
+    )?.path
+    return !(wtPath && parseWslUncPath(wtPath))
+  }
+  const enabledExternalAgents =
+    preferences.pelagoEnabledExternalAgents ?? liveStore.settings?.pelagoEnabledExternalAgents
   const opensAsChat = (agent: TuiAgent): boolean =>
     !placementWorkspaceId &&
+    (agent !== 'pelago-direct' || isLocalNativeForDirect()) &&
     agentChoiceMayOpenAsChat(
       useAppStore.getState(),
       agent,
@@ -196,6 +223,7 @@ export async function launchSourceControlRecoveryAgentWithDefault({
     defaultAgent: preferences.defaultTuiAgent,
     detectedAgents,
     disabledAgents: preferences.disabledTuiAgents,
+    enabledExternalAgents,
     chosenOpensAsChat: opensAsChat
   })
   if (!agent) {
@@ -249,6 +277,9 @@ export async function launchSourceControlRecoveryAgentWithDefault({
 
   if (result.surface.kind === 'local-terminal' && (!placementWorkspaceId || inPlace)) {
     focusTerminalTabSurface(result.surface.tabId)
+  }
+  if (!placementWorkspaceId || inPlace) {
+    revealPelagoIdeBottomTerminal(inPlace ?? activeWorktreeId)
   }
   if (placementWorkspaceId && !inPlace) {
     showSourceControlAgentStartedIn(activeWorktreeId, executionHostId)

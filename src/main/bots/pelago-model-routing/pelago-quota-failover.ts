@@ -239,13 +239,18 @@ async function executeQuotaFailover(
     }
   }
 
+  const allowHttpDirect =
+    bot.agent === 'pelago-direct' ||
+    failedAgent === 'pelago-direct' ||
+    Boolean(bot.modelFabric) ||
+    Boolean(liveRecord?.modelFabric)
   let route: Awaited<ReturnType<typeof resolveBotModelRouteRuntime>>
   try {
     route = await resolveBotModelRouteRuntime(runtime, bot, {
       tier: options.tier ?? 'balanced',
       actsForOwner: options.actsForOwner,
       requiresTools: true,
-      allowHttpDirect: false,
+      allowHttpDirect,
       ...(excludeAgents.size > 0 ? { excludeAgents } : {}),
       excludeProviders,
       ...(excludeKeys.size > 0 ? { excludeKeys } : {})

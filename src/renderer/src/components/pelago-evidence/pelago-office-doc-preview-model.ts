@@ -17,21 +17,41 @@ export type OfficeSlidePreview = {
 const MAX_PREVIEW_COLS = 40
 const MAX_PREVIEW_DOC_LINES = 1_500
 
+function isConsistentTabularBlock(rows: readonly { cells: string[] }[]): boolean {
+  if (rows.length === 0) {
+    return false
+  }
+  if (rows.length === 1) {
+    // Never misclassify a single-tab narrative paragraph (only 2 parts) as a table; require >= 3 tab-separated columns.
+    return rows[0]!.cells.length >= 3
+  }
+  const counts = rows.map((r) => r.cells.length)
+  const minCols = Math.min(...counts)
+  const maxCols = Math.max(...counts)
+  return minCols >= 2 && maxCols - minCols <= 2
+}
+
 function groupLinesToDocBlocks(
   entries: readonly { lineNumber: number; text: string }[]
 ): OfficeDocBlock[] {
   const blocks: OfficeDocBlock[] = []
-  let tableRows: { lineNumber: number; cells: string[] }[] = []
+  let tableRows: { lineNumber: number; text: string; cells: string[] }[] = []
   const flushTable = () => {
     if (tableRows.length === 0) {
       return
     }
-    blocks.push({
-      kind: 'table',
-      startLine: tableRows[0]!.lineNumber,
-      endLine: tableRows.at(-1)!.lineNumber,
-      rows: tableRows
-    })
+    if (isConsistentTabularBlock(tableRows)) {
+      blocks.push({
+        kind: 'table',
+        startLine: tableRows[0]!.lineNumber,
+        endLine: tableRows.at(-1)!.lineNumber,
+        rows: tableRows.map(({ lineNumber, cells }) => ({ lineNumber, cells }))
+      })
+    } else {
+      for (const row of tableRows) {
+        blocks.push({ kind: 'paragraph', lineNumber: row.lineNumber, text: row.text })
+      }
+    }
     tableRows = []
   }
 
@@ -43,6 +63,7 @@ function groupLinesToDocBlocks(
     if (entry.text.includes('\t')) {
       tableRows.push({
         lineNumber: entry.lineNumber,
+        text: entry.text,
         cells: entry.text.split('\t').slice(0, MAX_PREVIEW_COLS)
       })
     } else {

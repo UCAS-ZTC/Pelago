@@ -10,13 +10,19 @@ import {
   pickTuiAgent
 } from '../../../../../../shared/agent-launch/catalog/tui-agent-selection'
 import type { TuiAgent } from '../../../../../../shared/agent-launch/catalog/tui-agent'
+import type { Worktree } from '../../../../../../shared/worktree/types'
 import type { AppState } from '@/store/types'
 import { loadDetectedAgentsForWorktree } from '@/lib/agent-session/launch/inventory/agent-detection-target-inventory'
 import {
+  buildAgentLaunchRouteInput,
   type AgentLaunchRouteStore,
   type ProspectiveWorkspace,
   worktreeLaunchWorkspace
 } from '@/lib/agent-session/launch/routing/agent-launch-route-input'
+import { findFirstIndexedWorktree } from '@/lib/workspace/ownership/worktree-runtime-owner-index'
+import { selectWorktreesByRepo } from '@/store/workspaces/catalog/workspace-record-fields'
+import { LOCAL_EXECUTION_HOST_ID } from '../../../../../../shared/execution-host/execution-host'
+import { parseWslUncPath } from '../../../../../../shared/file-access/wsl-paths'
 import { agentChoiceMayOpenAsChat } from '@/lib/agent-session/launch/inventory/host-chat-program'
 import {
   ensureAgentLaunchPreferences,
@@ -50,11 +56,37 @@ export function listBoundAgentTabActions(
   return bound
 }
 
+function isLocalNativeWorkspaceForDirect(
+  store: AgentLaunchRouteStore,
+  workspace: ProspectiveWorkspace
+): boolean {
+  const route = buildAgentLaunchRouteInput(store, { agent: 'pelago-direct', workspace })
+  if (
+    route.executionHostId !== LOCAL_EXECUTION_HOST_ID ||
+    route.projectExecutionKind === 'ssh' ||
+    route.projectRuntime?.status === 'repair-required' ||
+    route.projectRuntime?.runtime.kind === 'wsl'
+  ) {
+    return false
+  }
+  const worktreePath = workspace.worktreeId
+    ? findFirstIndexedWorktree<Worktree>(selectWorktreesByRepo(store) ?? {}, workspace.worktreeId)
+        ?.path
+    : undefined
+  const repoPath =
+    !worktreePath && workspace.repoId
+      ? store.repos?.find((entry) => entry.id === workspace.repoId)?.path
+      : undefined
+  const candidatePath = worktreePath ?? repoPath
+  return !(candidatePath && parseWslUncPath(candidatePath))
+}
+
 /** Use the enabled/detected or chat-capable default, then auto-pick; blank applies only to workspace creation, so explicit agent chords still launch. */
 export function resolveDefaultAgentForNewTab(args: {
   defaultTuiAgent: TuiAgent | 'blank' | null | undefined
   detectedAgentIds: readonly TuiAgent[] | null | undefined
   disabledTuiAgents: readonly TuiAgent[] | null | undefined
+  pelagoEnabledExternalAgents?: readonly TuiAgent[] | null
   chatIn?: { store: AgentLaunchRouteStore; worktreeId: string }
 }): TuiAgent | null {
   const { chatIn } = args
@@ -70,17 +102,38 @@ export function resolveDefaultAgentForWorkspace(args: {
   defaultTuiAgent: TuiAgent | 'blank' | null | undefined
   detectedAgentIds: readonly TuiAgent[] | null | undefined
   disabledTuiAgents: readonly TuiAgent[] | null | undefined
+  pelagoEnabledExternalAgents?: readonly TuiAgent[] | null
   chatIn?: { store: AgentLaunchRouteStore; workspace: ProspectiveWorkspace }
 }): TuiAgent | null {
   const { chatIn } = args
-  const chosenUsable = (agent: TuiAgent): boolean =>
-    !!chatIn &&
-    agentChoiceMayOpenAsChat(chatIn.store, agent, chatIn.workspace, args.detectedAgentIds ?? null)
+  const isLocalNative = chatIn ? isLocalNativeWorkspaceForDirect(chatIn.store, chatIn.workspace) : false
+  const chosenUsable = (agent: TuiAgent): boolean => {
+    if (!chatIn) {
+      return false
+    }
+    if (agent === 'pelago-direct' && !isLocalNative) {
+      return false
+    }
+    return agentChoiceMayOpenAsChat(
+      chatIn.store,
+      agent,
+      chatIn.workspace,
+      args.detectedAgentIds ?? null
+    )
+  }
+  const settingsExternal = (
+    chatIn?.store.settings as { pelagoEnabledExternalAgents?: readonly TuiAgent[] } | null | undefined
+  )?.pelagoEnabledExternalAgents
+  const enabledExternalAgents =
+    args.pelagoEnabledExternalAgents !== undefined
+      ? args.pelagoEnabledExternalAgents
+      : settingsExternal
   return pickTuiAgent(
     args.defaultTuiAgent,
     args.detectedAgentIds ?? [],
     args.disabledTuiAgents,
-    chosenUsable
+    chosenUsable,
+    enabledExternalAgents
   )
 }
 

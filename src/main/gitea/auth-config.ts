@@ -1,3 +1,5 @@
+import { getCachedGiteaCredential } from './credential-store'
+
 export type GiteaAuthConfig = {
   apiBaseUrl: string | null
   token: string | null
@@ -31,13 +33,22 @@ function isHttpOrHttpsUrl(rawUrl: string): boolean {
 }
 
 export function getGiteaAuthConfig(): GiteaAuthConfig {
+  const stored = getCachedGiteaCredential()
   const configured =
-    giteaEnvValue('ORCA_GITEA_API_BASE_URL') ?? (giteaApiBaseUrlResolver?.()?.trim() || null)
+    giteaEnvValue('PELAGO_GITEA_API_BASE_URL') ??
+    giteaEnvValue('ORCA_GITEA_API_BASE_URL') ??
+    (giteaApiBaseUrlResolver?.()?.trim() || null) ??
+    stored?.apiBaseUrl ??
+    null
   const apiBaseUrl =
     configured && isHttpOrHttpsUrl(configured) ? normalizeGiteaApiBaseUrl(configured) : null
   return {
     apiBaseUrl,
-    token: giteaEnvValue('ORCA_GITEA_TOKEN')
+    token:
+      giteaEnvValue('PELAGO_GITEA_TOKEN') ??
+      giteaEnvValue('ORCA_GITEA_TOKEN') ??
+      stored?.token ??
+      null
   }
 }
 
@@ -61,7 +72,8 @@ export function giteaApiBaseUrlForRepo(repo: {
   apiBaseUrl: string
   explicitHttpRemote?: boolean
 }): string {
-  const env = giteaEnvValue('ORCA_GITEA_API_BASE_URL')
+  const env =
+    giteaEnvValue('PELAGO_GITEA_API_BASE_URL') ?? giteaEnvValue('ORCA_GITEA_API_BASE_URL')
   if (env) {
     return isHttpOrHttpsUrl(env) ? normalizeGiteaApiBaseUrl(env) : repo.apiBaseUrl
   }

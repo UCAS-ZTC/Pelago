@@ -36,6 +36,7 @@ function isRouteActionKind(value: string): value is ZtcEventRouteAction['kind'] 
 function defaultActionForKind(
   kind: ZtcEventRouteAction['kind'],
   botId: string,
+  cards: readonly ZtcCardRecord[],
   t: Translate
 ): ZtcEventRouteAction {
   switch (kind) {
@@ -48,15 +49,20 @@ function defaultActionForKind(
           'Event {{event.type}} triggered with result: {{result}}'
         )
       }
-    case 'patch_card':
+    case 'patch_card': {
+      const firstChartCard = cards.find((c) => c.blocks.some((b) => b.type === 'chart'))
+      const firstChartBlock = firstChartCard?.blocks.find((b) => b.type === 'chart')
+      const firstSeriesId =
+        firstChartBlock?.type === 'chart' ? firstChartBlock.series[0]?.id : undefined
       return {
         kind: 'patch_card',
-        cardId: 'ztc-demo-command-metrics',
+        cardId: firstChartCard?.cardId ?? '',
         shared: true,
-        seriesId: 'accuracy',
+        seriesId: firstSeriesId ?? 'score',
         xTemplate: '{{payload.runId}}',
         yPath: 'result.score'
       }
+    }
     case 'upsert_card':
       return {
         kind: 'upsert_card',
@@ -156,7 +162,7 @@ export function ZtcEventRouteEditor({
               }
               onChange({
                 ...route,
-                action: defaultActionForKind(value, firstBotId, t)
+                action: defaultActionForKind(value, firstBotId, cards, t)
               })
             }}
           >

@@ -41,6 +41,7 @@ import {
   loadHostDescriptor,
   publishHostDescriptor
 } from '../../hosts/platform-probe/host-descriptor'
+import { clearRuntimeMetadataForBotCli } from './bot-cli-auth-tokens'
 
 export class RuntimeRpcLifecycle extends RuntimeRpcWebSocketDispatch {
   async start(): Promise<void> {
@@ -171,6 +172,7 @@ export class RuntimeRpcLifecycle extends RuntimeRpcWebSocketDispatch {
       // Without metadata CLI cannot discover runtime; close transports rather than serve invisibly.
       this.activeTransports = []
       this.transports = []
+      clearRuntimeMetadataForBotCli(this.userDataPath, this.runtime.getRuntimeId())
       await Promise.all(activeTransports.map((t) => t.stop().catch(() => {}))).catch(() => {})
       throw error
     }

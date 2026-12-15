@@ -71,6 +71,8 @@ export type SourceControlAiSettingsInput = Partial<
     | 'commitMessageAi'
     | 'sourceControlAi'
     | 'disabledTuiAgents'
+    | 'pelagoEnabledExternalAgents'
+    | 'pelagoDefaultModelFabric'
   >
 >
 
@@ -157,11 +159,14 @@ export function resolveSourceControlAiForOperation(
   if (!actionRecipe.commandInputTemplate.trim()) {
     return resolveFailure(textGenerationFailure(COMMAND_TEMPLATE_EMPTY[input.operation]))
   }
+  const hasDefaultModelFabric = Boolean(input.settings.pelagoDefaultModelFabric)
   const preferredAgent = hasActionAgentRecipe(actionRecipe) ? actionRecipe.agentId : source.agentId
   const agentChoice = resolveCommitMessageAgentChoice(
     preferredAgent,
     input.settings.defaultTuiAgent,
-    input.settings.disabledTuiAgents
+    input.settings.disabledTuiAgents,
+    input.settings.pelagoEnabledExternalAgents,
+    hasDefaultModelFabric
   )
   if (!agentChoice) {
     return agentUnsupported()
@@ -205,7 +210,9 @@ export function resolveSourceControlAiForOperation(
       : resolveCommitMessageAgentChoice(
           actionAgentId,
           input.settings.defaultTuiAgent,
-          input.settings.disabledTuiAgents
+          input.settings.disabledTuiAgents,
+          input.settings.pelagoEnabledExternalAgents,
+          hasDefaultModelFabric
         )
   if (!resolvedAgent || isCustomAgentId(resolvedAgent)) {
     return agentUnsupported()

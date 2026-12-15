@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ArrowUpRight, BookOpen, Download, RefreshCw, Sparkles } from 'lucide-react'
+import { ArrowUpRight, BookOpen, Download, FolderOpen, Plus, RefreshCw, Sparkles } from 'lucide-react'
 import { RailPageNotice } from '@/components/rail-page/RailPage'
 import { readZtcSharedHub } from '@/components/settings/bots/ztc-shared/ztc-shared-bot-client'
 import { Badge } from '@/components/ui/badge'
@@ -9,7 +9,13 @@ import { useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store/index'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import type { ZtcSharedSkillSummary } from '../../../../../shared/ztc-bots/ztc-shared-defaults-schema'
+import { openLocalSkillsFolder } from '../creation/CreateLocalSkillDialog'
 import { SKILLS_PAGE_COLUMN } from './skills-page-column'
+
+function joinDisplayPath(base: string, child: string): string {
+  const sep = base.includes('\\') ? '\\' : '/'
+  return `${base.replace(/[\\/]+$/, '')}${sep}${child}`
+}
 
 const SKELETON_ROWS = [0, 1, 2, 3, 4, 5, 6, 7]
 
@@ -68,10 +74,12 @@ export function SkillsNoMatchesState({
 
 export function SkillsEmptyState({
   onRefresh,
-  onInstallFromLink
+  onInstallFromLink,
+  onCreateLocalSkill
 }: {
   onRefresh: () => void
   onInstallFromLink?: () => void
+  onCreateLocalSkill?: () => void
 }): React.JSX.Element {
   const t = useTranslate()
   return (
@@ -92,18 +100,28 @@ export function SkillsEmptyState({
                 )
               : t(
                   'pelago.skills.emptyLocalCopy',
-                  'The scanned skill folders are empty. Add a local skill folder, then refresh.'
+                  'The scanned skill folders are empty. Create a local skill or add one to your shared skills folder, then refresh.'
                 )}
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          {onCreateLocalSkill ? (
+            <Button variant="default" size="sm" onClick={onCreateLocalSkill}>
+              <Plus className="size-4" aria-hidden="true" />
+              {t('pelago.skills.createLocalSkill', 'Create Local Skill')}
+            </Button>
+          ) : null}
           {onInstallFromLink ? (
             <Button variant="outline" size="sm" onClick={onInstallFromLink}>
               <Download className="size-4" aria-hidden="true" />
               {t('auto.components.skills.SkillsPage.aee7b99cc6', 'Install from link')}
             </Button>
           ) : null}
-          <Button variant={onInstallFromLink ? 'ghost' : 'outline'} size="sm" onClick={onRefresh}>
+          <Button
+            variant={onInstallFromLink || onCreateLocalSkill ? 'ghost' : 'outline'}
+            size="sm"
+            onClick={onRefresh}
+          >
             <RefreshCw className="size-4" aria-hidden="true" />
             {t('auto.components.skills.SkillsPage.cb142070b4', 'Refresh')}
           </Button>
@@ -151,10 +169,14 @@ export function SkillsScanErrorBand({
 /** Pelago Direct shared skills banner/card listing `bots/_shared/skills` and linking directly to Shared Brain. */
 export function PelagoSharedSkillsCard({
   runtimeTarget,
-  refreshNonce = 0
+  refreshNonce = 0,
+  onSharedSkillsDirResolved,
+  onCreateLocalSkill
 }: {
   runtimeTarget: RuntimeClientTarget | null
   refreshNonce?: number
+  onSharedSkillsDirResolved?: (skillsDir: string | null) => void
+  onCreateLocalSkill?: () => void
 }): React.JSX.Element {
   const t = useTranslate()
   const [localRetryNonce, setLocalRetryNonce] = useState(0)
@@ -162,11 +184,13 @@ export function PelagoSharedSkillsCard({
     target: RuntimeClientTarget | null
     status: 'loading' | 'ready' | 'error'
     skills: ZtcSharedSkillSummary[]
+    folder: string | null
     error: string | null
-  }>({ target: null, status: 'loading', skills: [], error: null })
+  }>({ target: null, status: 'loading', skills: [], folder: null, error: null })
 
   useEffect(() => {
     if (!runtimeTarget) {
+      onSharedSkillsDirResolved?.(null)
       return
     }
     let live = true
@@ -174,17 +198,21 @@ export function PelagoSharedSkillsCard({
       target: runtimeTarget,
       status: 'loading',
       skills: prev.target === runtimeTarget ? prev.skills : [],
+      folder: prev.target === runtimeTarget ? prev.folder : null,
       error: null
     }))
     void readZtcSharedHub(runtimeTarget)
       .then((hub) => {
         if (live) {
+          const hubFolder = typeof hub?.folder === 'string' && hub.folder.trim() ? hub.folder : null
           setLoadState({
             target: runtimeTarget,
             status: 'ready',
             skills: Array.isArray(hub?.sharedSkills) ? hub.sharedSkills : [],
+            folder: hubFolder,
             error: null
           })
+          onSharedSkillsDirResolved?.(hubFolder ? joinDisplayPath(hubFolder, 'skills') : null)
         }
       })
       .catch((err: unknown) => {
@@ -193,21 +221,37 @@ export function PelagoSharedSkillsCard({
             target: runtimeTarget,
             status: 'error',
             skills: [],
+            folder: null,
             error: err instanceof Error ? err.message : String(err)
           })
+          onSharedSkillsDirResolved?.(null)
         }
       })
     return () => {
       live = false
     }
-  }, [runtimeTarget, refreshNonce, localRetryNonce])
+  }, [onSharedSkillsDirResolved, runtimeTarget, refreshNonce, localRetryNonce])
 
   const effectiveState = !runtimeTarget
-    ? { status: 'offline' as const, skills: [] as ZtcSharedSkillSummary[], error: null }
+    ? {
+        status: 'offline' as const,
+        skills: [] as ZtcSharedSkillSummary[],
+        folder: null as string | null,
+        error: null
+      }
     : loadState.target === runtimeTarget
       ? loadState
-      : { status: 'loading' as const, skills: [] as ZtcSharedSkillSummary[], error: null }
+      : {
+          status: 'loading' as const,
+          skills: [] as ZtcSharedSkillSummary[],
+          folder: null as string | null,
+          error: null
+        }
   const sharedSkills = effectiveState.skills
+  const sharedSkillsPath = effectiveState.folder
+    ? joinDisplayPath(effectiveState.folder, 'skills')
+    : null
+  const isLocalHost = runtimeTarget?.kind === 'local'
 
   const openSharedBrainSkills = () => {
     const state = useAppStore.getState()
@@ -242,10 +286,36 @@ export function PelagoSharedSkillsCard({
               </p>
             </div>
           </div>
-          <Button type="button" size="xs" variant="outline" onClick={openSharedBrainSkills}>
-            <span>{t('pelago.skills.openSharedBrainBtn', 'Open Shared Brain → Skills')}</span>
-            <ArrowUpRight className="size-3" aria-hidden="true" />
-          </Button>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {isLocalHost && sharedSkillsPath ? (
+              <Button
+                type="button"
+                size="xs"
+                variant="outline"
+                data-pelago-shared-skills-open-folder=""
+                onClick={() => void openLocalSkillsFolder(sharedSkillsPath)}
+              >
+                <FolderOpen className="size-3" aria-hidden="true" />
+                <span>{t('pelago.skills.openFolder', 'Open Folder')}</span>
+              </Button>
+            ) : null}
+            {isLocalHost && onCreateLocalSkill ? (
+              <Button
+                type="button"
+                size="xs"
+                variant="outline"
+                data-pelago-shared-skills-create=""
+                onClick={onCreateLocalSkill}
+              >
+                <Plus className="size-3" aria-hidden="true" />
+                <span>{t('pelago.skills.createLocalSkill', 'Create Local Skill')}</span>
+              </Button>
+            ) : null}
+            <Button type="button" size="xs" variant="outline" onClick={openSharedBrainSkills}>
+              <span>{t('pelago.skills.openSharedBrainBtn', 'Open Shared Brain → Skills')}</span>
+              <ArrowUpRight className="size-3" aria-hidden="true" />
+            </Button>
+          </div>
         </div>
 
         {effectiveState.status === 'offline' ? (

@@ -8,6 +8,8 @@ import {
   BOTS_CREATE_OFFER_DESTINATION_RUNTIME_CAPABILITY
 } from '../../shared/bot-runtime-capabilities'
 import { BOT_TEMPLATES, botTemplate } from '../../shared/bots/bot-templates'
+import type { PelagoDepartmentRecord } from '../../shared/ztc-bots/pelago-department-schema'
+import { resolveDepartmentBySelector } from '../../shared/ztc-bots/pelago-department-tree'
 import type { HandedWorkspace } from '../../shared/bots/bot-made-for-workspaces'
 import type {
   RuntimeWorktreePsSummary,
@@ -15,6 +17,7 @@ import type {
 } from '../../shared/worktree/catalog/runtime-worktree-contracts'
 import type { CommandHandler } from '../dispatch/dispatch'
 import {
+  getBooleanFlag,
   getOptionalStringFlag,
   getRepeatedStringFlag,
   getRequiredStringFlag
@@ -23,6 +26,7 @@ import { printResult } from '../output/command-result-output'
 import { RuntimeClientError } from '../runtime/connection/types'
 import type { RuntimeClient } from '../runtime/client'
 import { callBots } from './bot'
+import { pelagoCliBotCaller } from './pelago-governance'
 import { WORKTREE_PS_SINCE_READ_LIMIT } from '../workspaces/worktree-ps-recent'
 import { readWorktreePsAcrossServers } from '../workspaces/worktree-ps-fleet'
 
@@ -172,15 +176,86 @@ async function offer({ flags, client, json }: Parameters<CommandHandler>[0]): Pr
   printResult(result, json, (value) => value.message)
 }
 
+async function createGovernedBot({
+  flags,
+  client,
+  json
+}: Parameters<CommandHandler>[0]): Promise<void> {
+  const name = getOptionalStringFlag(flags, 'name')?.trim()
+  if (!name) {
+    throw new RuntimeClientError(
+      'invalid_argument',
+      'Missing --name <name>. Pass --offer to show a proposal card, or --name for governed subordinate creation.'
+    )
+  }
+  const agent = agentFlag(getOptionalStringFlag(flags, 'agent'))
+  const purpose = getOptionalStringFlag(flags, 'purpose')?.trim()
+  const watches = getOptionalStringFlag(flags, 'watches')?.trim()
+  const does = getOptionalStringFlag(flags, 'does')?.trim()
+  const reports = getOptionalStringFlag(flags, 'reports')?.trim()
+  const roleRaw = getOptionalStringFlag(flags, 'role')?.trim()
+  if (roleRaw !== undefined && roleRaw !== 'member' && roleRaw !== 'lead') {
+    throw new RuntimeClientError('invalid_argument', '--role must be "member" or "lead".')
+  }
+  const title = getOptionalStringFlag(flags, 'title')?.trim()
+  const deptSelector = getOptionalStringFlag(flags, 'dept')?.trim()
+  let departmentId: string | undefined
+  if (deptSelector) {
+    const orgState = await callBots<{ departments?: PelagoDepartmentRecord[] }>(
+      client,
+      'bots.org.state',
+      {}
+    )
+    const matched = resolveDepartmentBySelector(orgState.result.departments ?? [], deptSelector)
+    if (!matched) {
+      throw new RuntimeClientError('not_found', `Department not found: ${deptSelector}`)
+    }
+    departmentId = matched.deptId
+  }
+  const reason = getOptionalStringFlag(flags, 'reason')?.trim()
+  const skipFirstRun = getBooleanFlag(flags, 'skip-first-run')
+  const seed = purpose
+    ? {
+        purpose,
+        ...(watches ? { watches } : {}),
+        ...(does ? { does } : {}),
+        ...(reports ? { reports } : {})
+      }
+    : undefined
+  const org =
+    roleRaw || title
+      ? {
+          role: roleRaw ?? 'member',
+          ...(title ? { title } : {})
+        }
+      : undefined
+  const result = await callBots<{
+    bot?: { id: string; name: string }
+    pendingApproval?: boolean
+    proposal?: { proposalId: string }
+  }>(client, 'bots.create', {
+    name,
+    ...(agent ? { agent } : {}),
+    ...(seed ? { seed } : {}),
+    ...(departmentId ? { departmentId } : {}),
+    ...(org ? { org } : {}),
+    ...(skipFirstRun ? { skipFirstRun: true as const } : {}),
+    ...pelagoCliBotCaller(),
+    ...(reason ? { reason } : {})
+  })
+  printResult(result, json, (value) =>
+    value.pendingApproval
+      ? `Queued creation of bot "${name}" for owner approval (${value.proposal?.proposalId ?? 'pending'}).`
+      : `Created bot ${value.bot?.name ?? name} (id=${value.bot?.id ?? 'unknown'}).`
+  )
+}
+
 export const BOT_CREATE_HANDLERS: Record<string, CommandHandler> = {
   'bot create': async (context) => {
-    // Only the owner creates a bot, in Orca; from the CLI a bot can only propose one.
-    if (!context.flags.has('offer')) {
-      throw new RuntimeClientError(
-        'invalid_argument',
-        'A bot can’t create a bot. Propose one with --offer; your owner creates it from the card.'
-      )
+    if (context.flags.has('offer')) {
+      await offer(context)
+      return
     }
-    await offer(context)
+    await createGovernedBot(context)
   }
 }

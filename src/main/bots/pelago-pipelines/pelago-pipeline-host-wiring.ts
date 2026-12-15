@@ -3,7 +3,10 @@ import { resolve } from 'node:path'
 import { botMemoryDate } from '../../../shared/bot-memory-lines'
 import { quickAddBotMemoryChange } from '../../../shared/bot-memory-quick-add'
 import { parseWorkspaceKey } from '../../../shared/workspace/identity/workspace-scope'
-import type { PelagoPipelineRun } from '../../../shared/ztc-bots/pelago-pipeline-contract'
+import type {
+  PelagoPipelineRun,
+  PelagoPipelineTriggerKind
+} from '../../../shared/ztc-bots/pelago-pipeline-contract'
 import { ZTC_SHARED_FOLDER_NAME } from '../../../shared/ztc-bots/ztc-shared-bot-contract'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { botHomeFolder, botsRootFolder } from '../bot-home'
@@ -17,7 +20,8 @@ const TURN_WRAPPER_KEYS = new Set(['outcome', 'ok', 'outputPreview', 'error'])
 
 export async function resolvePipelineShellCwdRoots(
   runtime: OrcaRuntimeService,
-  worktreeId: string | null
+  worktreeId: string | null,
+  triggerKind?: PelagoPipelineTriggerKind
 ): Promise<{ fallbackCwd?: string; allowedRoots: string[] }> {
   const roots: string[] = []
   let fallbackCwd: string | undefined
@@ -44,6 +48,14 @@ export async function resolvePipelineShellCwdRoots(
         // Worktree catalog unavailable.
       }
     }
+  }
+  if (triggerKind === 'event') {
+    if (!fallbackCwd) {
+      throw new Error(
+        'Event-triggered shell gate requires an active workspace worktreeId and cannot access _shared or bot home directories.'
+      )
+    }
+    return { fallbackCwd, allowedRoots: roots }
   }
   const botsRoot = botsRootFolder()
   roots.push(resolve(botsRoot, ZTC_SHARED_FOLDER_NAME))

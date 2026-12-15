@@ -8,12 +8,14 @@ import {
   type PelagoPipelineStepExecution
 } from '../../../shared/ztc-bots/pelago-pipeline-contract'
 import { hasForbiddenJsonKey } from '../../../shared/ztc-events/ztc-json-path-evaluator'
+import { runAgentStepWithRetry } from './pelago-pipeline-approval-timeout'
 import { executeBranchNode } from './pelago-pipeline-branch-node'
 import { executeLoopNode, executeParallelNode } from './pelago-pipeline-control-nodes'
 import { executeGateStepNode } from './pelago-pipeline-gate-node'
 import { executeRemoteAgentStepNode } from './pelago-pipeline-remote-step'
 import {
   applyStepSinksSafely,
+  resolveSinkArtifactFallback,
   type PelagoPipelineSinkWarningRecord
 } from './pelago-pipeline-sink-safety'
 import { executeSubpipelineNode } from './pelago-pipeline-subpipeline-node'
@@ -176,8 +178,10 @@ async function executeAgentStepNode(
     summary: `Dispatched "${node.title}" (${node.botTarget})`
   })
 
+  const priorArtifactIds = ctx.lastArtifactIds
+  const priorVerification = ctx.lastVerification
   try {
-    const outcome = await deps.executeAgentStep(ctx, node, stepExecId, buildPipelineEvalRoot(ctx))
+    const outcome = await runAgentStepWithRetry({ deps, ctx, node, stepRecord, iteration, now })
     const finishedAt = now()
     Object.assign(stepRecord, {
       status: 'completed' as const,
@@ -196,6 +200,15 @@ async function executeAgentStepNode(
     })
     await deps.saveStep(stepRecord)
 
+    const sinkEvidence = resolveSinkArtifactFallback({
+      stepArtifactIds: outcome.artifactIds,
+      stepVerification: outcome.verification,
+      priorArtifactIds,
+      priorVerification,
+      runArtifactIds: ctx.run.artifactIds,
+      cursorVerification: ctx.run.cursor.lastAgentVerification
+    })
+
     ctx.lastOutput = outcome.output
     ctx.lastArtifactIds = outcome.artifactIds
     ctx.lastVerification = outcome.verification
@@ -213,7 +226,9 @@ async function executeAgentStepNode(
     ctx.run.totalCostUsd = Number((ctx.run.totalCostUsd + outcome.costUsd).toFixed(6))
     ctx.run.cursor.lastAgentOutput = outcome.output
     ctx.run.cursor.lastAgentArtifactIds = [...outcome.artifactIds]
-    ctx.run.cursor.lastAgentVerification = outcome.verification
+    if (outcome.verification !== null || outcome.artifactIds.length > 0) {
+      ctx.run.cursor.lastAgentVerification = outcome.verification
+    }
     await deps.appendTrajectory({
       runId: ctx.run.runId,
       stepExecId,
@@ -237,7 +252,14 @@ async function executeAgentStepNode(
     let sinkWarnings: PelagoPipelineSinkWarningRecord[] = []
     if (node.sinks && node.sinks.length > 0) {
       const evalRoot = buildPipelineEvalRoot(ctx)
-      const out = await applyStepSinksSafely(deps, ctx, node, evalRoot, outcome.artifactIds, outcome.verification)
+      const out = await applyStepSinksSafely(
+        deps,
+        ctx,
+        node,
+        evalRoot,
+        sinkEvidence.artifactIds,
+        sinkEvidence.verification
+      )
       sinkWarnings = out.warnings
       const allMsgs = [...out.messages, ...sinkWarnings.map((w) => w.warning)]
       if (allMsgs.length > 0) {

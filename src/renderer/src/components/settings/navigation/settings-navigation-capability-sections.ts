@@ -90,8 +90,8 @@ export function buildCapabilitySettingsSections(
       id: 'accounts',
       title: t('auto.hooks.useSettingsNavigationMetadata.f70ac54d38', 'AI Provider Accounts'),
       description: t(
-        'settings.navigation.accounts.description',
-        'Optional account switching and usage setup for Claude, Codex, Antigravity, OpenCode Go, MiniMax, and Grok.'
+        'pelago.settings.navigation.accounts.description',
+        'Optional account switching and usage setup for Claude, Codex, Antigravity, OpenCode Go, and Grok.'
       ),
       icon: UserCog,
       searchEntries: buildPlanAAccountsSearchEntries(pelagoEnabledExternalAgents, t),

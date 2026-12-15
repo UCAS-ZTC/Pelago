@@ -63,13 +63,37 @@ export function registerSettingsAndSidebarIpcBridge(unsubs: (() => void)[]): voi
       .catch(() => {})
   }
 
-  unsubs.push(window.api.ui.onOpenPluginInstallLink?.(openPluginInstallLink) ?? (() => {}))
+  const handlePluginInstallLink = (link: string): void => {
+    if (useAppStore.getState().settings?.pelagoCloudCompatEnabled !== true) {
+      toast.info(
+        translate('pelago.deepLink.cloudCompatRequiredTitle', 'Cloud Compatibility is off'),
+        {
+          id: 'pelago-plugin-deep-link-blocked',
+          description: translate(
+            'pelago.deepLink.pluginLinkBlocked',
+            'Enable Cloud Compatibility in Settings → Advanced to open plugin install links.'
+          ),
+          action: {
+            label: translate('pelago.deepLink.openAdvancedAction', 'Open Advanced Settings'),
+            onClick: () => {
+              const store = useAppStore.getState()
+              store.openSettingsTarget({ pane: 'advanced', repoId: null })
+              store.openSettingsPage()
+            }
+          }
+        }
+      )
+      return
+    }
+    openPluginInstallLink(link)
+  }
+  unsubs.push(window.api.ui.onOpenPluginInstallLink?.(handlePluginInstallLink) ?? (() => {}))
   const pendingPluginLink = window.api.ui.consumePendingPluginInstallLink?.()
   if (pendingPluginLink && typeof pendingPluginLink.then === 'function') {
     void pendingPluginLink
       .then((link) => {
         if (link) {
-          openPluginInstallLink(link)
+          handlePluginInstallLink(link)
         }
       })
       .catch(() => {})

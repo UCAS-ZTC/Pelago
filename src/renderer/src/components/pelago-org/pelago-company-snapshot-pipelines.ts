@@ -27,6 +27,10 @@ import {
   upsertPelagoPipeline,
   type PelagoPipelinesRpcTarget
 } from '../pelago-pipelines/pelago-pipelines-client'
+import {
+  remapSnapshotPipeline,
+  type SnapshotIdRemapContext
+} from './pelago-company-snapshot-remap'
 
 function stripLocalPathsFromNode(node: PelagoPipelineNode): PelagoPipelineNode {
   if (node.kind === 'gate_step' && node.gate.kind === 'shell') {
@@ -151,8 +155,9 @@ export async function importSnapshotPipelinesToHost(args: {
   mode: PelagoSnapshotImportMode
   includeShellRules: boolean
   includePrivateNetwork?: boolean
+  remapContext?: SnapshotIdRemapContext
   target: PelagoPipelinesRpcTarget
-}): Promise<number> {
+}): Promise<{ pipelinesApplied: number; unresolvedPipelineRefs: number }> {
   await importSnapshotA2aPeersToHost({
     incoming: args.incoming,
     mode: args.mode,
@@ -161,7 +166,7 @@ export async function importSnapshotPipelinesToHost(args: {
   })
   const incomingPipes = args.incoming.pipelines ?? []
   if (incomingPipes.length === 0) {
-    return 0
+    return { pipelinesApplied: 0, unresolvedPipelineRefs: 0 }
   }
   let liveRes: { pipelines: PelagoPipelineDefinition[] } | null = null
   try {
@@ -172,25 +177,32 @@ export async function importSnapshotPipelinesToHost(args: {
     }
   }
   if (!liveRes) {
-    return 0
+    return { pipelinesApplied: 0, unresolvedPipelineRefs: 0 }
   }
   const liveById = new Map(liveRes.pipelines.map((p) => [p.pipelineId, p]))
   const liveByName = new Map(liveRes.pipelines.map((p) => [p.name.trim().toLowerCase(), p]))
   const isRemoteHost = args.target.kind === 'environment'
   let applied = 0
-  for (const pipe of incomingPipes) {
+  let unresolvedPipelineRefs = 0
+  for (const rawPipe of incomingPipes) {
     if (
-      (pipelineContainsShellGate(pipe.rootNode) || pipelineContainsWriteFileSink(pipe.rootNode)) &&
+      (pipelineContainsShellGate(rawPipe.rootNode) ||
+        pipelineContainsWriteFileSink(rawPipe.rootNode)) &&
       (!args.includeShellRules || isRemoteHost)
     ) {
       continue
     }
     const match =
-      (pipe.pipelineId ? liveById.get(pipe.pipelineId) : undefined) ??
-      liveByName.get(pipe.name.trim().toLowerCase())
+      (rawPipe.pipelineId ? liveById.get(rawPipe.pipelineId) : undefined) ??
+      liveByName.get(rawPipe.name.trim().toLowerCase())
     if (match && args.mode === 'merge') {
       continue
     }
+    const remapped = args.remapContext
+      ? remapSnapshotPipeline(rawPipe, args.remapContext)
+      : { pipeline: rawPipe, unresolvedRefs: 0 }
+    unresolvedPipelineRefs += remapped.unresolvedRefs
+    const pipe = remapped.pipeline
     // Fail-safe: strip any static local file paths on import AND never auto-arm cron schedules.
     const sanitizedRoot = stripLocalPathsFromSequence(pipe.rootNode)
     const safeSchedule = pipe.schedule
@@ -217,7 +229,7 @@ export async function importSnapshotPipelinesToHost(args: {
     }
     applied += 1
   }
-  return applied
+  return { pipelinesApplied: applied, unresolvedPipelineRefs }
 }
 
 export async function importSnapshotA2aPeersToHost(args: {

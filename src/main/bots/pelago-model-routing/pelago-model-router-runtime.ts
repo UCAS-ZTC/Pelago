@@ -200,12 +200,33 @@ export async function resolveBackgroundTaskBot(
       buildPelagoModelCatalog(runtime, { includeExcluded: true }),
       readModelCatalogOverrides().catch(() => [])
     ])
-    const supportedEntries = fullCatalog.entries.filter(
-      (entry) =>
-        entry.tier !== 'excluded' &&
-        entry.installed &&
-        (supportsAgent(entry.agent) || Boolean(entry.compatibleAgents?.some(supportsAgent)))
-    )
+    const supportedEntries = fullCatalog.entries.flatMap((entry) => {
+      if (entry.tier === 'excluded') {
+        return []
+      }
+      const isDirectFabric = entry.agent === 'pelago-direct' && Boolean(entry.providerId)
+      if (!entry.installed && !isDirectFabric) {
+        return []
+      }
+      const candidates =
+        entry.providerId && entry.compatibleAgents?.length ? entry.compatibleAgents : [entry.agent]
+      const supported = candidates.filter(supportsAgent)
+      if (supported.length === 0) {
+        return []
+      }
+      const nextAgent =
+        bot.agent === 'pelago-direct' && supported.includes('pelago-direct')
+          ? 'pelago-direct'
+          : supported.includes(entry.agent)
+            ? entry.agent
+            : supported[0]!
+      return [
+        nextAgent === entry.agent &&
+        (!entry.compatibleAgents || supported.length === entry.compatibleAgents.length)
+          ? entry
+          : { ...entry, agent: nextAgent, compatibleAgents: supported }
+      ]
+    })
     if (supportedEntries.length === 0) {
       if (budgetHardLocked) {
         throw new Error(`Bot ${bot.name} is budget hard-locked and has no supported economy model.`)
@@ -217,13 +238,17 @@ export async function resolveBackgroundTaskBot(
       fullCatalog.entries,
       overrides
     )
+    const allowHttpDirect =
+      bot.agent === 'pelago-direct' ||
+      supportsAgent('pelago-direct') ||
+      Boolean(bot.modelFabric)
     const decision = resolveModelRoute(
       {
         taskKind,
         tier: targetTier,
         ...(rule?.specialty ? { specialty: rule.specialty } : {}),
         requiresTools: taskKind === 'look_around',
-        allowHttpDirect: false,
+        allowHttpDirect,
         actsForOwner: true,
         budgetHardLocked,
         fallbackAgent: bot.agent,

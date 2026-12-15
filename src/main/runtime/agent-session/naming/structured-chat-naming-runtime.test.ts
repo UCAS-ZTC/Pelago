@@ -49,4 +49,40 @@ describe('Antigravity chat naming consent', () => {
     settings.antigravityChatNaming = false
     expect(shouldExecute?.()).toBe(false)
   })
+
+  it('does not report antigravityFailed when Pelago Direct chat naming fails', async () => {
+    const generateText = vi.fn(async () => {
+      throw new Error('Model Fabric provider returned 503')
+    })
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: naming reads only the adapter's generateText
+    vi.mocked(getStructuredAgentSessionHost).mockReturnValue({
+      deps: { adapter: { generateText } }
+    } as never)
+    const deps = structuredChatNamingDeps(
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: defaults suffice for naming test
+      () => ({ getSettings: () => ({}) }) as never,
+      {
+        resolveWorkspace: async () => ({ path: '/repo', executionHostId: LOCAL_EXECUTION_HOST_ID }),
+        resolveNamingEnvironment: async () => ({}),
+        getAgentEnvResolvers: () => undefined,
+        workerTaskTitle: () => null,
+        retitleOpenTab: () => {}
+      },
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: naming only warns
+      { warn: vi.fn() } as never
+    )
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: naming reads only these record fields
+    const record = {
+      sessionId: 'chat-direct-1',
+      provider: 'pelago-direct',
+      accountHome: { variable: 'PELAGO_DIRECT_HOME', path: '/tmp/direct' },
+      location: { workspaceId: 'ws-1', wslDistro: null }
+    } as never
+
+    const outcome = await deps.generate(record, 'refactor model routing')
+    expect(outcome).toMatchObject({
+      error: expect.stringContaining('Pelago Direct')
+    })
+    expect((outcome as { errorCode?: string })?.errorCode).not.toBe('antigravityFailed')
+  })
 })

@@ -1,21 +1,12 @@
 // Static Layer 0 built-in exact & heuristic model classification rules (ordered specific -> general).
 // Important: "gemini" and "minimax" contain "mini", and words like "pro3"/"foo3" contain "o3" — always match
 // explicit model families & separator-anchored tokens before generic `*mini*` / `*max*` / `*o3*` rules.
-import type {
-  PelagoBillingKind,
-  PelagoModelPricing,
-  PelagoModelSpecialty,
-  PelagoModelTier
-} from './pelago-model-registry-schema'
+import {
+  BUILTIN_HEURISTIC_RULES_EXTRA,
+  type BuiltinModelRule
+} from './pelago-model-registry-table-extra'
 
-export type BuiltinModelRule = {
-  pattern: string
-  tier: PelagoModelTier
-  specialties: PelagoModelSpecialty[]
-  billingKind?: PelagoBillingKind
-  quotaWeight?: number
-  pricing?: PelagoModelPricing
-}
+export type { BuiltinModelRule } from './pelago-model-registry-table-extra'
 
 export const BUILTIN_EXACT_RULES: Readonly<Record<string, Omit<BuiltinModelRule, 'pattern'>>> = {
   'codebuddy::fast-model': { tier: 'economy', specialties: ['speed'] },
@@ -70,13 +61,15 @@ export const BUILTIN_HEURISTIC_RULES: readonly BuiltinModelRule[] = [
     pattern: '*::*gemini*deep-think*',
     tier: 'frontier',
     specialties: ['reasoning', 'debugging', 'coding', 'long_context'],
-    quotaWeight: 5
+    quotaWeight: 5,
+    pricing: { inputPer1MUsd: 2.5, outputPer1MUsd: 15, cacheReadPer1MUsd: 0.625 }
   },
   {
     pattern: '*::*gemini*ultra*',
     tier: 'frontier',
     specialties: ['reasoning', 'coding', 'vision', 'long_context'],
-    quotaWeight: 5
+    quotaWeight: 5,
+    pricing: { inputPer1MUsd: 2.5, outputPer1MUsd: 15, cacheReadPer1MUsd: 0.625 }
   },
   {
     pattern: '*::*gemini*flash*think*',
@@ -98,11 +91,36 @@ export const BUILTIN_HEURISTIC_RULES: readonly BuiltinModelRule[] = [
   },
 
   // Compound mini / balanced exceptions BEFORE generic `*-mini*`
-  { pattern: '*::*o4-mini*', tier: 'balanced', specialties: ['reasoning', 'coding', 'speed'] },
-  { pattern: '*::*o3-mini*', tier: 'balanced', specialties: ['reasoning', 'coding', 'speed'] },
-  { pattern: '*::*codex*mini*', tier: 'economy', specialties: ['coding', 'speed'] },
-  { pattern: '*::*minimax*', tier: 'balanced', specialties: ['coding', 'writing', 'tool_use'] },
-  { pattern: '*::*flash*think*', tier: 'balanced', specialties: ['reasoning', 'speed'] },
+  {
+    pattern: '*::*o4-mini*',
+    tier: 'balanced',
+    specialties: ['reasoning', 'coding', 'speed'],
+    pricing: { inputPer1MUsd: 1.1, outputPer1MUsd: 4.4, cacheReadPer1MUsd: 0.275 }
+  },
+  {
+    pattern: '*::*o3-mini*',
+    tier: 'balanced',
+    specialties: ['reasoning', 'coding', 'speed'],
+    pricing: { inputPer1MUsd: 1.1, outputPer1MUsd: 4.4, cacheReadPer1MUsd: 0.55 }
+  },
+  {
+    pattern: '*::*codex*mini*',
+    tier: 'economy',
+    specialties: ['coding', 'speed'],
+    pricing: { inputPer1MUsd: 1.5, outputPer1MUsd: 6, cacheReadPer1MUsd: 0.375 }
+  },
+  {
+    pattern: '*::*minimax*',
+    tier: 'balanced',
+    specialties: ['coding', 'writing', 'tool_use'],
+    pricing: { inputPer1MUsd: 0.3, outputPer1MUsd: 1.2, cacheReadPer1MUsd: 0.03 }
+  },
+  {
+    pattern: '*::*flash*think*',
+    tier: 'balanced',
+    specialties: ['reasoning', 'speed'],
+    pricing: { inputPer1MUsd: 0.3, outputPer1MUsd: 3.5, cacheReadPer1MUsd: 0.075 }
+  },
 
   // Explicit flagship families
   {
@@ -141,7 +159,8 @@ export const BUILTIN_HEURISTIC_RULES: readonly BuiltinModelRule[] = [
     pattern: '*::*deepseek-r1*',
     tier: 'frontier',
     specialties: ['reasoning', 'debugging', 'coding'],
-    quotaWeight: 3
+    quotaWeight: 3,
+    pricing: { inputPer1MUsd: 0.55, outputPer1MUsd: 2.19, cacheReadPer1MUsd: 0.14 }
   },
   {
     pattern: '*::*gpt-6*',
@@ -153,23 +172,65 @@ export const BUILTIN_HEURISTIC_RULES: readonly BuiltinModelRule[] = [
     pattern: '*::*gpt-5*-pro*',
     tier: 'frontier',
     specialties: ['reasoning', 'coding', 'debugging', 'tool_use'],
-    quotaWeight: 6
+    quotaWeight: 6,
+    pricing: { inputPer1MUsd: 15, outputPer1MUsd: 120, cacheReadPer1MUsd: 3.75 }
   },
   // Compact variants of frontier/balanced families MUST precede broader parent globs.
-  { pattern: '*::*gpt-5.4-nano*', tier: 'economy', specialties: ['speed'] },
-  { pattern: '*::*gpt-5.4-mini*', tier: 'economy', specialties: ['speed', 'coding', 'tool_use'] },
-  { pattern: '*::*grok-4*-fast*', tier: 'economy', specialties: ['speed', 'coding'] },
+  {
+    pattern: '*::*gpt-5*-nano*',
+    tier: 'economy',
+    specialties: ['speed'],
+    pricing: { inputPer1MUsd: 0.05, outputPer1MUsd: 0.4, cacheReadPer1MUsd: 0.005 }
+  },
+  {
+    pattern: '*::*gpt-5*-mini*',
+    tier: 'economy',
+    specialties: ['speed', 'coding', 'tool_use'],
+    pricing: { inputPer1MUsd: 0.25, outputPer1MUsd: 2, cacheReadPer1MUsd: 0.025 }
+  },
+  {
+    pattern: '*::*gpt-4.1-nano*',
+    tier: 'economy',
+    specialties: ['speed'],
+    pricing: { inputPer1MUsd: 0.1, outputPer1MUsd: 0.4, cacheReadPer1MUsd: 0.025 }
+  },
+  {
+    pattern: '*::*gpt-4.1-mini*',
+    tier: 'economy',
+    specialties: ['speed', 'coding', 'tool_use'],
+    pricing: { inputPer1MUsd: 0.4, outputPer1MUsd: 1.6, cacheReadPer1MUsd: 0.1 }
+  },
+  {
+    pattern: '*::*gpt-4o-mini*',
+    tier: 'economy',
+    specialties: ['speed', 'coding', 'vision'],
+    pricing: { inputPer1MUsd: 0.15, outputPer1MUsd: 0.6, cacheReadPer1MUsd: 0.075 }
+  },
+  {
+    pattern: '*::*grok-4*-fast*',
+    tier: 'economy',
+    specialties: ['speed', 'coding'],
+    pricing: { inputPer1MUsd: 0.2, outputPer1MUsd: 0.5, cacheReadPer1MUsd: 0.05 }
+  },
+  {
+    pattern: '*::*grok*mini*',
+    tier: 'economy',
+    specialties: ['speed', 'reasoning'],
+    pricing: { inputPer1MUsd: 0.3, outputPer1MUsd: 0.5, cacheReadPer1MUsd: 0.075 }
+  },
   {
     pattern: '*::*gpt-5.4*',
     tier: 'frontier',
     specialties: ['coding', 'debugging', 'reasoning', 'tool_use', 'vision'],
-    quotaWeight: 4
+    quotaWeight: 4,
+    pricing: { inputPer1MUsd: 2.5, outputPer1MUsd: 15, cacheReadPer1MUsd: 0.25 }
   },
   {
     pattern: '*::*codex*',
     tier: 'frontier',
     specialties: ['coding', 'debugging', 'tool_use'],
-    quotaWeight: 4
+    quotaWeight: 4,
+    pricing: { inputPer1MUsd: 1.5, outputPer1MUsd: 6, cacheReadPer1MUsd: 0.375 }
   },
 
   // Separator-anchored `o3` rules (never match `pro3`/`foo3`/`nemo3`)
@@ -177,126 +238,44 @@ export const BUILTIN_HEURISTIC_RULES: readonly BuiltinModelRule[] = [
     pattern: '*::o3',
     tier: 'frontier',
     specialties: ['reasoning', 'debugging', 'coding'],
-    quotaWeight: 4
+    quotaWeight: 4,
+    pricing: { inputPer1MUsd: 2, outputPer1MUsd: 8, cacheReadPer1MUsd: 0.5 }
   },
   {
     pattern: '*::o3-*',
     tier: 'frontier',
     specialties: ['reasoning', 'debugging', 'coding'],
-    quotaWeight: 4
+    quotaWeight: 4,
+    pricing: { inputPer1MUsd: 2, outputPer1MUsd: 8, cacheReadPer1MUsd: 0.5 }
   },
   {
     pattern: '*::*/o3',
     tier: 'frontier',
     specialties: ['reasoning', 'debugging', 'coding'],
-    quotaWeight: 4
+    quotaWeight: 4,
+    pricing: { inputPer1MUsd: 2, outputPer1MUsd: 8, cacheReadPer1MUsd: 0.5 }
   },
   {
     pattern: '*::*/o3-*',
     tier: 'frontier',
     specialties: ['reasoning', 'debugging', 'coding'],
-    quotaWeight: 4
+    quotaWeight: 4,
+    pricing: { inputPer1MUsd: 2, outputPer1MUsd: 8, cacheReadPer1MUsd: 0.5 }
   },
   {
     pattern: '*::*-o3',
     tier: 'frontier',
     specialties: ['reasoning', 'debugging', 'coding'],
-    quotaWeight: 4
+    quotaWeight: 4,
+    pricing: { inputPer1MUsd: 2, outputPer1MUsd: 8, cacheReadPer1MUsd: 0.5 }
   },
   {
     pattern: '*::*-o3-*',
     tier: 'frontier',
     specialties: ['reasoning', 'debugging', 'coding'],
-    quotaWeight: 4
+    quotaWeight: 4,
+    pricing: { inputPer1MUsd: 2, outputPer1MUsd: 8, cacheReadPer1MUsd: 0.5 }
   },
 
-  // Explicit balanced families BEFORE generic `*think*`/`*max*` (preserves coding/tool_use!)
-  {
-    pattern: '*::*sonnet*',
-    tier: 'balanced',
-    specialties: ['coding', 'tool_use', 'writing', 'vision'],
-    pricing: { inputPer1MUsd: 3, outputPer1MUsd: 15, cacheReadPer1MUsd: 0.3 }
-  },
-  {
-    pattern: '*::*qwen*coder*',
-    tier: 'balanced',
-    specialties: ['coding', 'debugging', 'tool_use']
-  },
-  {
-    pattern: '*::*kimi-k2*',
-    tier: 'balanced',
-    specialties: ['coding', 'long_context', 'writing', 'tool_use']
-  },
-  { pattern: '*::*glm-4*', tier: 'balanced', specialties: ['writing', 'coding', 'tool_use'] },
-  { pattern: '*::*grok-4*', tier: 'balanced', specialties: ['coding', 'reasoning', 'speed'] },
-
-  // Explicit economy families (separator-anchored `mini` so unrelated substrings never match)
-  {
-    pattern: '*::*haiku*',
-    tier: 'economy',
-    specialties: ['speed', 'tool_use'],
-    pricing: { inputPer1MUsd: 0.8, outputPer1MUsd: 4, cacheReadPer1MUsd: 0.08 }
-  },
-  {
-    pattern: '*::*flash*',
-    tier: 'economy',
-    specialties: ['speed', 'vision', 'long_context'],
-    pricing: { inputPer1MUsd: 0.3, outputPer1MUsd: 2.5, cacheReadPer1MUsd: 0.075 }
-  },
-  { pattern: '*::*-nano*', tier: 'economy', specialties: ['speed'] },
-  { pattern: '*::*-lite*', tier: 'economy', specialties: ['speed'] },
-  { pattern: '*::*-mini', tier: 'economy', specialties: ['speed', 'coding'] },
-  { pattern: '*::*-mini-*', tier: 'economy', specialties: ['speed', 'coding'] },
-  { pattern: '*::*_mini*', tier: 'economy', specialties: ['speed', 'coding'] },
-  { pattern: '*::mini-*', tier: 'economy', specialties: ['speed', 'coding'] },
-  { pattern: '*::*/mini-*', tier: 'economy', specialties: ['speed', 'coding'] },
-  { pattern: '*::*-fast*', tier: 'economy', specialties: ['speed'] },
-  {
-    pattern: '*::*deepseek-chat*',
-    tier: 'economy',
-    specialties: ['speed', 'coding', 'writing'],
-    pricing: { inputPer1MUsd: 0.27, outputPer1MUsd: 1.1, cacheReadPer1MUsd: 0.07 }
-  },
-  {
-    pattern: '*::*deepseek-v3*',
-    tier: 'economy',
-    specialties: ['speed', 'coding'],
-    pricing: { inputPer1MUsd: 0.27, outputPer1MUsd: 1.1, cacheReadPer1MUsd: 0.07 }
-  },
-
-  // Generic balanced GPT families (checked after `-mini`/`-nano`/`-pro`/`5.4`)
-  { pattern: '*::*gpt-5*', tier: 'balanced', specialties: ['coding', 'tool_use', 'vision'] },
-  { pattern: '*::*gpt-4o*', tier: 'balanced', specialties: ['writing', 'vision', 'tool_use'] },
-
-  // Generic frontier reasoning/max fallbacks (preserve coding/tool_use!)
-  {
-    pattern: '*::*think*',
-    tier: 'frontier',
-    specialties: ['reasoning', 'debugging', 'coding', 'tool_use'],
-    quotaWeight: 4
-  },
-  {
-    pattern: '*::*reason*',
-    tier: 'frontier',
-    specialties: ['reasoning', 'debugging', 'coding', 'tool_use'],
-    quotaWeight: 4
-  },
-  {
-    pattern: '*::*-ultra*',
-    tier: 'frontier',
-    specialties: ['reasoning', 'coding', 'tool_use'],
-    quotaWeight: 5
-  },
-  {
-    pattern: '*::*-max',
-    tier: 'frontier',
-    specialties: ['coding', 'reasoning', 'tool_use'],
-    quotaWeight: 5
-  },
-  {
-    pattern: '*::*-max-*',
-    tier: 'frontier',
-    specialties: ['coding', 'reasoning', 'tool_use'],
-    quotaWeight: 5
-  }
+  ...BUILTIN_HEURISTIC_RULES_EXTRA
 ]

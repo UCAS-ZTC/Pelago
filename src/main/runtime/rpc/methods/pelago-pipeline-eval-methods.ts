@@ -1,6 +1,10 @@
 // RPC methods for Pelago SOP Pipeline Model-Swap Replay Eval (`pelago.pipelines.eval.*`).
 import { resolveDynamicOrgBotTarget } from '../../../../shared/ztc-bots/pelago-org-tree'
-import { applyModelOverridesToPipelineAst } from '../../../../shared/ztc-bots/pelago-pipeline-model-apply'
+import type { PelagoPipelineDefinition } from '../../../../shared/ztc-bots/pelago-pipeline-contract'
+import {
+  applyModelOverridesAcrossPipelines,
+  type PipelineOverrideApplyPlanEntry
+} from '../../../../shared/ztc-bots/pelago-pipeline-model-apply'
 import {
   PelagoPipelineEvalApplyParams,
   PelagoPipelineEvalCompareParams,
@@ -101,46 +105,111 @@ export const PELAGO_PIPELINE_EVAL_METHODS = [
           `Eval report "${report.evalId}" has not completed successfully (status: ${report.status}).`
         )
       }
-      const existing = await context.runtime.pelagoPipelines.getDefinition(report.pipelineId)
+      const store = context.runtime.pelagoPipelines.store()
+      const allDefs = await store.listDefinitions(false)
+      const existing =
+        allDefs.find((d) => d.pipelineId === report.pipelineId) ??
+        (await context.runtime.pelagoPipelines.getDefinition(report.pipelineId))
       if (!existing) {
         throw new InvalidArgumentError(`Pipeline not found: ${report.pipelineId}`)
       }
+      const defsForPlan = allDefs.some((d) => d.pipelineId === existing.pipelineId)
+        ? allDefs
+        : [existing, ...allDefs]
       const bots = context.runtime.bots.list()
       const departments = context.runtime.pelagoOrg.listDepartmentsCached()
-      const applied = applyModelOverridesToPipelineAst(existing.rootNode, report.overrides, {
-        stepIds: params.stepIds,
-        resolveBotId: (target) =>
-          resolveDynamicOrgBotTarget(bots, target, existing.ownerBotId, departments)?.id ?? null
-      })
-      if (applied.updatedStepIds.length === 0) {
+      const plan = applyModelOverridesAcrossPipelines(
+        existing.pipelineId,
+        defsForPlan,
+        report.overrides,
+        {
+          stepIds: params.stepIds,
+          resolveBotId: (target, ownerBotId) =>
+            resolveDynamicOrgBotTarget(bots, target, ownerBotId, departments)?.id ?? null
+        }
+      )
+      if (plan.totalUpdatedSteps === 0) {
         throw new InvalidArgumentError(
-          'Eval overrides did not match any agent steps in the current pipeline definition.'
+          'Eval overrides did not match any agent steps in the current pipeline or its referenced subpipelines.'
         )
       }
-      const saved = await context.runtime.pelagoPipelines.store().upsertDefinition({
-        ...existing,
-        rootNode: applied.rootNode,
-        updatedAt: Date.now()
-      })
+      const targetsToSave: PipelineOverrideApplyPlanEntry[] = []
+      if (plan.rootPlan && plan.rootPlan.updatedStepIds.length > 0) {
+        targetsToSave.push(plan.rootPlan)
+      }
+      for (const child of plan.childPlans) {
+        if (child.updatedStepIds.length > 0) {
+          targetsToSave.push(child)
+        }
+      }
+      const now = Date.now()
+      const nextDefs: PelagoPipelineDefinition[] = targetsToSave.map((entry) => ({
+        ...entry.pipeline,
+        rootNode: entry.rootNode,
+        updatedAt: now
+      }))
+      let savedDefs: PelagoPipelineDefinition[]
+      if (typeof store.upsertDefinitionsAtomic === 'function') {
+        savedDefs = await store.upsertDefinitionsAtomic(nextDefs)
+      } else {
+        savedDefs = []
+        try {
+          for (const def of nextDefs) {
+            savedDefs.push(await store.upsertDefinition(def))
+          }
+        } catch (err) {
+          for (let i = savedDefs.length - 1; i >= 0; i -= 1) {
+            const orig = targetsToSave[i]?.pipeline
+            if (orig) {
+              await store.upsertDefinition(orig).catch(() => undefined)
+            }
+          }
+          throw err
+        }
+      }
       await context.runtime.pelagoPipelines.syncSchedule()
       const overrideLabel = report.overrides
         .map((o) => o.modelSpec || o.tier || 'override')
         .join(', ')
-      const audit = await context.runtime.pelagoOrg.recordAudit({
-        actorKind: 'owner',
-        actorBotId: null,
-        actorBotName: null,
-        authorizedByBotId: null,
-        delegationId: null,
-        action: 'pipeline.upsert',
-        targetId: saved.pipelineId,
-        summary: `Applied eval ${report.evalId} (${overrideLabel}) to ${applied.updatedStepIds.length} step(s) in "${saved.name}"`,
-        reason: params.reason ?? null,
-        beforeJson: JSON.stringify({ pipeline: existing }),
-        afterJson: JSON.stringify({ pipeline: saved })
-      })
+      const savedById = new Map(savedDefs.map((d) => [d.pipelineId, d]))
+      const savedRoot = savedById.get(existing.pipelineId) ?? existing
+      let primaryAudit: Awaited<ReturnType<typeof context.runtime.pelagoOrg.recordAudit>> | null =
+        null
+      for (const entry of targetsToSave) {
+        const after = savedById.get(entry.pipeline.pipelineId) ?? entry.pipeline
+        const audit = await context.runtime.pelagoOrg.recordAudit({
+          actorKind: 'owner',
+          actorBotId: null,
+          actorBotName: null,
+          authorizedByBotId: null,
+          delegationId: null,
+          action: 'pipeline.upsert',
+          targetId: after.pipelineId,
+          summary: `Applied eval ${report.evalId} (${overrideLabel}) to ${entry.updatedStepIds.length} step(s) in "${after.name}"`,
+          reason: params.reason ?? null,
+          beforeJson: JSON.stringify({ pipeline: entry.pipeline }),
+          afterJson: JSON.stringify({ pipeline: after })
+        })
+        if (entry.isRoot || !primaryAudit) {
+          primaryAudit = audit
+        }
+      }
       context.runtime.notifyBotsChanged({ kinds: ['pipelines'] })
-      return { pipeline: saved, updatedStepIds: applied.updatedStepIds, audit }
+      const updatedPipelines = targetsToSave.map((entry) => {
+        const after = savedById.get(entry.pipeline.pipelineId) ?? entry.pipeline
+        return {
+          pipelineId: after.pipelineId,
+          name: after.name,
+          version: after.version,
+          updatedStepIds: entry.updatedStepIds
+        }
+      })
+      return {
+        pipeline: savedRoot,
+        updatedStepIds: plan.updatedLabels,
+        updatedPipelines,
+        audit: primaryAudit
+      }
     }
   })
 ] as const

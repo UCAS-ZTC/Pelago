@@ -1,14 +1,23 @@
 // Zero-dependency registry so runtime construction and lazy IPC registration can configure
 // AI Vault session sources without eagerly importing scanner modules at startup.
+import type { PelagoAgentVisibilitySettings } from '../../../shared/agent-launch/catalog/pelago-external-agent-policy'
+
 export type AiVaultSessionSources = {
   getAdditionalCodexHomePaths?: () => readonly string[]
   getFolderWorkspacePathsById?: () => Readonly<Record<string, string>>
+  getAgentVisibilitySettings?: () => PelagoAgentVisibilitySettings | null | undefined
 }
 
 let sources: AiVaultSessionSources = {}
 
 export function configureAiVaultSessionSources(next: AiVaultSessionSources): void {
-  sources = next
+  sources = {
+    ...sources,
+    ...next,
+    ...(next.getAgentVisibilitySettings === undefined && sources.getAgentVisibilitySettings
+      ? { getAgentVisibilitySettings: sources.getAgentVisibilitySettings }
+      : {})
+  }
 }
 
 export function getAiVaultSessionSources(): AiVaultSessionSources {
@@ -34,13 +43,21 @@ export function folderWorkspacePathsFromList(
 }
 
 export function configureRuntimeAiVaultSessionSources(
-  store: { getFolderWorkspaces?: () => readonly { id: string; folderPath: string }[] } | null,
+  store: {
+    getFolderWorkspaces?: () => readonly { id: string; folderPath: string }[]
+    getSettings?: () => PelagoAgentVisibilitySettings | null | undefined
+  } | null,
   getAdditionalCodexHomePaths?: () => readonly string[]
 ): void {
   const getFolderWorkspacePathsById = store?.getFolderWorkspaces
     ? () => folderWorkspacePathsFromList(store.getFolderWorkspaces?.() ?? [])
     : undefined
-  if (getAdditionalCodexHomePaths || getFolderWorkspacePathsById) {
-    configureAiVaultSessionSources({ getAdditionalCodexHomePaths, getFolderWorkspacePathsById })
+  const getAgentVisibilitySettings = store?.getSettings ? () => store.getSettings?.() : undefined
+  if (getAdditionalCodexHomePaths || getFolderWorkspacePathsById || getAgentVisibilitySettings) {
+    configureAiVaultSessionSources({
+      getAdditionalCodexHomePaths,
+      getFolderWorkspacePathsById,
+      getAgentVisibilitySettings
+    })
   }
 }

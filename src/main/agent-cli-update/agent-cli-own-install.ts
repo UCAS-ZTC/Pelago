@@ -21,6 +21,7 @@ export type AgentCliUpdateSettings = LaunchEnvironmentSettings &
       GlobalSettings,
       | 'agentCmdOverrides'
       | 'disabledTuiAgents'
+      | 'pelagoEnabledExternalAgents'
       | 'checkAgentCliUpdates'
       | 'pelagoCloudCompatEnabled'
     >

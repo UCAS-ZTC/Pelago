@@ -6,6 +6,7 @@ import { useTranslate } from '@/i18n/use-translate'
 import { basename } from '@/lib/path'
 import type { RuntimeFileReadArgs } from '@/runtime/files/runtime-file-client-types'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
+import { useAppStore } from '@/store/index'
 import type { PendingEditorReveal } from '@/store/slices/editor/types/pending-editor-reveal'
 import { BinaryFileDefaultAppButton } from '../editor/document-media/BinaryFileDefaultAppButton'
 import { ExternalFileChangeBanner } from '../editor/external-changes/ExternalFileChangeBanner'
@@ -35,6 +36,10 @@ export function PelagoEditorOfficeViewer({
   const { filePath, worktreeId, runtimeEnvironmentId } = file
   const t = useTranslate()
   const [reloadNonce, setReloadNonce] = useState(0)
+  const [latchedReveal, setLatchedReveal] = useState<{
+    filePath: string
+    reveal: PendingEditorReveal
+  } | null>(null)
   const [state, setState] = useState<{
     key: string
     data: OfficePreviewRpcResult | null
@@ -71,6 +76,22 @@ export function PelagoEditorOfficeViewer({
   }, [filePath, requestKey, runtimeEnvironmentId, worktreeId])
 
   const current = state?.key === requestKey ? state : null
+  const activeReveal =
+    reveal ?? (latchedReveal?.filePath === filePath ? latchedReveal.reveal : null)
+
+  useEffect(() => {
+    if (!current?.data || !reveal) {
+      return
+    }
+    const timer = window.setTimeout(() => {
+      setLatchedReveal({ filePath, reveal })
+      if (useAppStore.getState().pendingEditorReveal === reveal) {
+        useAppStore.getState().setPendingEditorReveal(null)
+      }
+    }, 0)
+    return () => window.clearTimeout(timer)
+  }, [current?.data, filePath, reveal])
+
   const kind = detectOfficePreviewKind(current?.data?.mediaType, filePath) ?? 'docx'
   const fileName = basename(filePath)
   const Icon = kind === 'xlsx' ? FileSpreadsheet : kind === 'pptx' ? Presentation : FileText
@@ -99,13 +120,13 @@ export function PelagoEditorOfficeViewer({
           <Badge variant="secondary">
             {t('pelago.evidence.officeReadOnly', 'Read-only preview')}
           </Badge>
-          {reveal?.rowNumber != null && reveal.columnName ? (
+          {activeReveal?.rowNumber != null && activeReveal.columnName ? (
             <Badge variant="outline">
-              <span className="font-mono tabular-nums">{`R${reveal.rowNumber} · ${reveal.columnName}`}</span>
+              <span className="font-mono tabular-nums">{`R${activeReveal.rowNumber} · ${activeReveal.columnName}`}</span>
             </Badge>
-          ) : reveal?.pageNumber != null ? (
+          ) : activeReveal?.pageNumber != null ? (
             <Badge variant="outline">
-              <span className="font-mono tabular-nums">{`Slide ${reveal.pageNumber}`}</span>
+              <span className="font-mono tabular-nums">{`Slide ${activeReveal.pageNumber}`}</span>
             </Badge>
           ) : null}
         </div>
@@ -135,13 +156,13 @@ export function PelagoEditorOfficeViewer({
             label={current.data.label || fileName}
             maxHeightClass="flex-1 min-h-0"
             reveal={
-              reveal
+              activeReveal
                 ? {
-                    lineNumber: reveal.line,
-                    pageNumber: reveal.pageNumber,
-                    rowNumber: reveal.rowNumber,
-                    columnName: reveal.columnName,
-                    matchedText: reveal.matchedText
+                    lineNumber: activeReveal.line,
+                    pageNumber: activeReveal.pageNumber,
+                    rowNumber: activeReveal.rowNumber,
+                    columnName: activeReveal.columnName,
+                    matchedText: activeReveal.matchedText
                   }
                 : null
             }

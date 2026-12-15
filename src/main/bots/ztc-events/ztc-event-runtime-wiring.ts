@@ -58,10 +58,14 @@ export class ZtcEventsHost {
         return { exitCode, stdout, stderr, timedOut }
       },
       notifyIm: async (input) => deps.runtime().imBridge.notifyOwnerIm(input),
-      runPipeline: async ({ pipelineId, input, worktreeId, event }) => {
-        // Never launder external webhook or untrusted bot events into owner provenance!
+      runPipeline: async ({ pipelineId, input, worktreeId, event, ruleId }) => {
+        // Stored Event Rules passed Owner governance checks on save; honor rule owner authority
+        // for deterministic steps & sinks, while marking non-owner sources (webhooks, bots,
+        // automations, delegations, workers) so tool-capable sessions never inherit OWNER_ACTS_FOR.
         const isTrustedOwnerSource =
           event.source === 'cli' || event.source === 'owner' || event.source.startsWith('card:')
+        const isOwnerAuthorizedRule = Boolean(ruleId) || isTrustedOwnerSource
+        const isUntrustedEventSource = !isTrustedOwnerSource
         const rawAncestors = Array.isArray(event.payload.ancestorPipelineIds)
           ? event.payload.ancestorPipelineIds.filter((x): x is string => typeof x === 'string')
           : []
@@ -70,9 +74,12 @@ export class ZtcEventsHost {
           input,
           worktreeId: worktreeId ?? null,
           triggerKind: 'event',
-          provenance: isTrustedOwnerSource ? 'owner' : 'external',
-          actsForOwner: isTrustedOwnerSource,
-          initiatedByBotId: event.actorBotId ?? null,
+          provenance: isOwnerAuthorizedRule ? 'owner' : 'external',
+          actsForOwner: isOwnerAuthorizedRule,
+          initiatedByBotId: isUntrustedEventSource
+            ? (event.actorBotId ?? `event:${event.source}`)
+            : (event.actorBotId ?? null),
+          untrustedEventSource: isUntrustedEventSource,
           correlationId: event.correlationId,
           pipelineDepth: Math.max(0, event.depth) + 1,
           ancestorPipelineIds: rawAncestors
@@ -309,16 +316,10 @@ export class ZtcEventsHost {
       return
     }
     this.onBotItemsChanged(
-      Object.entries(scope.itemUids).flatMap(([ownerBotId, uids]) =>
-        uids.map((uid) => ({ uid, ownerBotId }))
-      )
+      Object.entries(scope.itemUids).flatMap(([ownerBotId, uids]) => uids.map((uid) => ({ uid, ownerBotId })))
     )
   }
 }
 
-export const createRuntimeZtcEvents = (
-  runtime: OrcaRuntimeService,
-  db: Pick<BotsDbWorkerClient, 'events'>,
-  botCards: ZtcCardsHost,
-  notify: () => void
-): ZtcEventsHost => new ZtcEventsHost({ db, botCards, runtime: () => runtime, notify })
+export const createRuntimeZtcEvents = (runtime: OrcaRuntimeService, db: Pick<BotsDbWorkerClient, 'events'>, botCards: ZtcCardsHost, notify: () => void): ZtcEventsHost =>
+  new ZtcEventsHost({ db, botCards, runtime: () => runtime, notify })

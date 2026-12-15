@@ -30,17 +30,27 @@ export function buildPelagoDirectivePrompt(
   ].join('\n')
 }
 
+export type PelagoSuperiorWakeKind =
+  | 'reported'
+  | 'auto_captured'
+  | 'failed'
+  | 'stalled'
+  | 'escalated'
+  | 'late_recovery'
+
 export function buildPelagoSuperiorWakePrompt(
   delegation: PelagoDelegationRecord,
   assigneeName: string,
-  kind: 'reported' | 'auto_captured' | 'failed' | 'stalled' | 'escalated',
+  kind: PelagoSuperiorWakeKind,
   detail: string
 ): string {
   const who = inlineUntrusted(assigneeName)
   const header =
     kind === 'auto_captured'
       ? `[Pelago Auto-Captured Report · ${delegation.delegationId} · ${who} ended its turn without explicit report]`
-      : `[Pelago Delegation ${kind.toUpperCase()} · ${delegation.delegationId} · ${who}]`
+      : kind === 'late_recovery'
+        ? `[Pelago Late Batch Recovery · ${delegation.batchId ? `Batch ${inlineUntrusted(delegation.batchId)} · ` : ''}${delegation.delegationId} · ${who} recovered with a deliverable]`
+        : `[Pelago Delegation ${kind.toUpperCase()} · ${delegation.delegationId} · ${who}]`
   return [
     header,
     `Task: ${inlineUntrusted(delegation.title)}`,

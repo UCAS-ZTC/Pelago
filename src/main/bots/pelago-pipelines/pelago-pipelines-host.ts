@@ -43,7 +43,10 @@ export class PelagoPipelinesHost {
         runtime: deps.runtime,
         store: () => this.store(),
         engine: () => this.engine,
-        notifyChanged: deps.notify
+        notifyChanged: deps.notify,
+        onApprovalTimeoutScheduled: () => {
+          void this.syncSchedule()
+        }
       })
     )
 
@@ -57,6 +60,10 @@ export class PelagoPipelinesHost {
       listEnabledDefinitions: () => this.listDefinitions(true),
       countActiveRuns: async (pipelineId) =>
         (await this.hasActiveStore()) ? this.store().countActiveRuns(pipelineId) : 0,
+      checkApprovalTimeouts: async () =>
+        (await this.hasActiveStore())
+          ? this.engine.expireTimedOutApprovals()
+          : { expiredCount: 0, nextTimeoutAt: null },
       stateStore: createCronStateFileStore(),
       startScheduledRun: (def) =>
         this.engine.startRun({

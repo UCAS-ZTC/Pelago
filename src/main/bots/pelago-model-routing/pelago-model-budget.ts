@@ -113,6 +113,7 @@ function measuredPricingFor(agent: BotAgent, modelId: string): PelagoModelPricin
 
 export function computeUsageEventCost(input: {
   agent: BotAgent
+  providerId?: string
   model?: string
   overrideLookupModel?: string
   tierOverride?: PelagoRoutableTier
@@ -135,10 +136,13 @@ export function computeUsageEventCost(input: {
   costBasis: PelagoCostBasis
 } {
   const modelId = input.overrideLookupModel?.trim() || input.model?.trim() || 'default'
-  const cls = resolveModelClassification(input.agent, modelId, input.overrides)
+  const cls = resolveModelClassification(input.agent, modelId, input.overrides, input.providerId)
   const billingKind: PelagoBillingKind = input.billingKindOverride ?? cls.billingKind
+  // Honor explicit user/pattern classification overrides (e.g. `agent@provider::model`) over provider defaults.
   const tier: PelagoRoutableTier =
-    input.tierOverride ?? (cls.tier === 'excluded' ? 'balanced' : cls.tier)
+    cls.source !== 'default' && cls.tier !== 'excluded'
+      ? cls.tier
+      : (input.tierOverride ?? (cls.tier === 'excluded' ? 'balanced' : cls.tier))
   const useTierFallback = !input.model?.trim() && input.tierOverride !== undefined
   const quotaWeight =
     billingKind === 'local'
@@ -147,7 +151,11 @@ export function computeUsageEventCost(input: {
         ? defaultQuotaWeightForTier(tier, billingKind)
         : cls.quotaWeight
 
+  const useUserPricingOverride = Boolean(
+    input.isModelFabric && cls.pricingSource === 'user' && cls.pricing && billingKind !== 'local'
+  )
   if (
+    !useUserPricingOverride &&
     typeof input.reportedCostUsd === 'number' &&
     Number.isFinite(input.reportedCostUsd) &&
     input.reportedCostUsd >= 0

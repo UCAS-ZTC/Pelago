@@ -2,6 +2,7 @@ import {
   isAgentStatusHooksEnabled,
   isAgentStatusHooksEnabledForAgent
 } from '../../../shared/agent-hook-listener/configuration/agent-status-hooks-setting'
+import { hasAnyEnabledExternalAgents } from '../../../shared/agent-launch/catalog/pelago-external-agent-policy'
 import { recordManagedHookInstallFailure } from './install-telemetry'
 import type { installManagedAgentHooks } from './managed-agent-hook-controls'
 
@@ -12,7 +13,12 @@ export function reconcileStartupManagedAgentHooks(host: {
   isQuitting: () => boolean
   shouldHydrateShellPath: boolean
 }): void {
-  if (!isAgentStatusHooksEnabled(host.getSettings())) {
+  const initialSettings = host.getSettings()
+  if (
+    !isAgentStatusHooksEnabled(initialSettings) ||
+    (initialSettings.pelagoEnabledExternalAgents !== undefined &&
+      !hasAnyEnabledExternalAgents(initialSettings.pelagoEnabledExternalAgents))
+  ) {
     return
   }
   void import('./managed-agent-hook-controls')

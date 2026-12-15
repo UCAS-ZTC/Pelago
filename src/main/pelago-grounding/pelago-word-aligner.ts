@@ -1,7 +1,9 @@
 // Pure-TypeScript 4-tier deterministic WordAligner (exact -> boundary -> windowed LCS fuzzy -> ungrounded).
 import type { PelagoAlignmentStatus } from '../../shared/ztc-bots/pelago-verified-artifact-contract'
 import {
+  hasNegationIntegrity,
   hasNumericIntegrity,
+  isAccountingNegativeParen,
   tokenizeForGrounding,
   type GroundingToken
 } from './pelago-grounding-tokenizer'
@@ -19,6 +21,9 @@ const MAX_EXACT_TOKEN_PROBES = 2_000
 const ASCII_WORD_CHAR = /^[A-Za-z0-9\uFF10-\uFF19\uFF21-\uFF3A\uFF41-\uFF5A]$/
 const DIGIT_CHAR = /^[0-9\uFF10-\uFF19]$/
 const SIGN_CHAR = /^[-−－]$/
+const CURRENCY_CHAR = /^[$¥€£\uFF04\uFFE5]$/
+const OPEN_PAREN_CHAR = /^[(（]$/
+const CLOSE_PAREN_CHAR = /^[)）]$/
 
 export type AlignmentResult = {
   charStart: number | null
@@ -82,6 +87,31 @@ function isCleanRawSubstringBoundary(source: string, start: number, end: number)
   const last = source[end - 1] ?? ''
   const prev = start > 0 ? (source[start - 1] ?? '') : ''
   const next = end < source.length ? (source[end] ?? '') : ''
+
+  if ((DIGIT_CHAR.test(first) || CURRENCY_CHAR.test(first)) && prev && next) {
+    const openIdx = OPEN_PAREN_CHAR.test(prev)
+      ? start - 1
+      : DIGIT_CHAR.test(first) &&
+          CURRENCY_CHAR.test(prev) &&
+          start >= 2 &&
+          OPEN_PAREN_CHAR.test(source[start - 2] ?? '')
+        ? start - 2
+        : -1
+    const closeIdx = CLOSE_PAREN_CHAR.test(next)
+      ? end
+      : (next === '%' || next === '\uFF05') &&
+          end + 1 < source.length &&
+          CLOSE_PAREN_CHAR.test(source[end + 1] ?? '')
+        ? end + 1
+        : -1
+    if (
+      openIdx !== -1 &&
+      closeIdx !== -1 &&
+      isAccountingNegativeParen(source.slice(openIdx, closeIdx + 1))
+    ) {
+      return false
+    }
+  }
 
   if (ASCII_WORD_CHAR.test(first) && prev) {
     if (ASCII_WORD_CHAR.test(prev)) {
@@ -241,7 +271,7 @@ function findBoundaryAdjustedMatch(
       }
       const sub = extTokens.slice(trimLeft, m - trimRight)
       const hit = findExactTokenSequence(index, sub, extractionText, tokenCursor)
-      if (!hit || !hit.matchedText) {
+      if (!hit || !hit.matchedText || !hasNegationIntegrity(extractionText, hit.matchedText)) {
         continue
       }
       return {

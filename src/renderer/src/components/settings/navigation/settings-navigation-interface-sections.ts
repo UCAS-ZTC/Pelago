@@ -33,7 +33,10 @@ export function buildInterfaceSettingsSections(
     mobileEmulatorCreationEnabled,
     showWorkspaceCardLayout,
     worktreeCardStyleInSettings,
-    floatingWorkspaceShortcutsActive
+    floatingWorkspaceShortcutsActive,
+    pelagoEnabledExternalAgents = [],
+    pelagoCloudCompatEnabled = false,
+    dashboardToggleShortcutVisible = false
   }: SettingsNavigationBuildOptions,
   t: Translate = translate
 ): SettingsNavSection[] {
@@ -56,7 +59,8 @@ export function buildInterfaceSettingsSections(
           showSystemTray: showDesktopOnlySettings && isWindows,
           showMenuBarIcon: showDesktopOnlySettings && isMac,
           showTilingWindowMode: showDesktopOnlySettings && !isMac && !isWindows,
-          showWorkspaceCardLayout
+          showWorkspaceCardLayout,
+          pelagoEnabledExternalAgents
         }),
         ...(worktreeCardStyleInSettings ? [getWorktreeCardStyleEntry()] : [])
       ],
@@ -76,7 +80,10 @@ export function buildInterfaceSettingsSections(
           (entry) => hostQueuesMessages || entry.targetSectionId !== 'chat-queue-follow-ups'
         ),
         ...(showDesktopOnlySettings
-          ? [getChatNamingSearchEntry(), getChatInlineVisualsSearchEntry()]
+          ? [
+              getChatNamingSearchEntry({ enabledExternalAgents: pelagoEnabledExternalAgents }),
+              getChatInlineVisualsSearchEntry()
+            ]
           : [])
       ],
       group: 'interface'
@@ -118,7 +125,9 @@ export function buildInterfaceSettingsSections(
       searchEntries: getShortcutsPaneSearchEntries({
         includeManagedBrowser: managedBrowserCreationEnabled,
         includeMobileEmulator: mobileEmulatorCreationEnabled,
-        includeFloatingWorkspace: floatingWorkspaceShortcutsActive
+        includeFloatingWorkspace: floatingWorkspaceShortcutsActive,
+        includePlugins: pelagoCloudCompatEnabled,
+        includeAgentDashboard: dashboardToggleShortcutVisible
       }),
       group: 'interface'
     },

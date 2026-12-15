@@ -1,7 +1,10 @@
 // Sub-section diff helpers (Model Fabric, Shared Topics, AI Employee Blueprints) for `.pelago.json` snapshots.
+import { collectPipelineBotTargets } from './pelago-pipeline-ast-checks'
+import type { PelagoPipelineNode } from './pelago-pipeline-contract'
 import type {
   PelagoCompanySnapshot,
-  PelagoSnapshotImportMode
+  PelagoSnapshotImportMode,
+  PelagoSnapshotPipeline
 } from './pelago-company-snapshot-schema'
 
 export type SnapshotLiveFabricAndV2State = {
@@ -10,7 +13,60 @@ export type SnapshotLiveFabricAndV2State = {
   liveProviderIdsWithKeys?: ReadonlySet<string>
   liveRouteGroupIds?: ReadonlySet<string>
   liveSharedTopicNamesLower?: ReadonlySet<string>
+  liveSharedSkillKeysLower?: ReadonlySet<string>
   liveBotNamesLower?: ReadonlySet<string>
+}
+
+function isDynamicOrTemplateRef(ref: string): boolean {
+  const trimmed = ref.trim()
+  return trimmed.startsWith('$') || trimmed.includes('{{')
+}
+
+function pipelineHasDepartmentMemorySink(node: PelagoPipelineNode): boolean {
+  if (node.kind === 'agent_step' || node.kind === 'remote_agent_step') {
+    return (node.sinks ?? []).some(
+      (sink) =>
+        sink.kind === 'append_memory' &&
+        sink.scope === 'department' &&
+        Boolean(sink.departmentId?.trim()) &&
+        !isDynamicOrTemplateRef(sink.departmentId!)
+    )
+  }
+  if (node.kind === 'sequence') {
+    return node.steps.some(pipelineHasDepartmentMemorySink)
+  }
+  if (node.kind === 'parallel') {
+    return node.branches.some(pipelineHasDepartmentMemorySink)
+  }
+  if (node.kind === 'loop') {
+    return node.body.some(pipelineHasDepartmentMemorySink)
+  }
+  if (node.kind === 'branch') {
+    return (
+      node.thenSteps.some(pipelineHasDepartmentMemorySink) ||
+      (node.elseSteps ?? []).some(pipelineHasDepartmentMemorySink)
+    )
+  }
+  return false
+}
+
+/** Counts pipelines referencing concrete bot/department IDs that require remapping or verification on another host. */
+export function countCrossHostPipelines(
+  pipelines: readonly PelagoSnapshotPipeline[] | undefined
+): number {
+  if (!pipelines) {
+    return 0
+  }
+  return pipelines.filter((pipe) => {
+    if (pipe.ownerBotId && !isDynamicOrTemplateRef(pipe.ownerBotId)) {
+      return true
+    }
+    const targets = collectPipelineBotTargets(pipe.rootNode)
+    if (targets.some((target) => !isDynamicOrTemplateRef(target))) {
+      return true
+    }
+    return pipelineHasDepartmentMemorySink(pipe.rootNode)
+  }).length
 }
 
 export function diffSnapshotModelFabricAndV2(
@@ -74,6 +130,18 @@ export function diffSnapshotModelFabricAndV2(
     }
   }
 
+  let sharedSkillsToAdd = 0
+  let sharedSkillsToUpdate = 0
+  for (const file of incoming.sharedSkills ?? []) {
+    const key = `${file.skillName.trim().toLowerCase()}/${file.relativePath.trim().toLowerCase()}`
+    const exists = live.liveSharedSkillKeysLower?.has(key) ?? false
+    if (!exists) {
+      sharedSkillsToAdd += 1
+    } else if (mode === 'replace') {
+      sharedSkillsToUpdate += 1
+    }
+  }
+
   let botsToAdd = 0
   let botsToUpdate = 0
   let botsChiefOrSoulCount = 0
@@ -87,7 +155,10 @@ export function diffSnapshotModelFabricAndV2(
     }
     if (
       willApply &&
-      (bot.role === 'chief' || (typeof bot.soul === 'string' && bot.soul.trim().length > 0))
+      (bot.role === 'chief' ||
+        bot.permissionMode === 'full-access' ||
+        Boolean(bot.authority?.allowShellEventRules || bot.authority?.allowAutoCreateSubordinates) ||
+        (typeof bot.soul === 'string' && bot.soul.trim().length > 0))
     ) {
       botsChiefOrSoulCount += 1
     }
@@ -96,6 +167,8 @@ export function diffSnapshotModelFabricAndV2(
   return {
     sharedTopicsToAdd,
     sharedTopicsToUpdate,
+    sharedSkillsToAdd,
+    sharedSkillsToUpdate,
     botsToAdd,
     botsToUpdate,
     botsChiefOrSoulCount,

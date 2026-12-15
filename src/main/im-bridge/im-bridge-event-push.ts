@@ -47,6 +47,31 @@ export function classifyBuiltInImPush(
   event: ZtcEventEnvelope,
   secrets: readonly string[] = []
 ): BuiltinPushClassification | null {
+  if (event.type === 'pipeline.run.paused' && event.payload.pausedReason === 'gate_escalated') {
+    const rawName =
+      readStringField(event.payload, 'pipelineName') ||
+      readStringField(event.payload, 'pipelineId') ||
+      'SOP Pipeline'
+    const rawRunId = readStringField(event.payload, 'runId') || event.subject || 'run'
+    const rawDetail =
+      readStringField(event.payload, 'prompt') ||
+      readStringField(event.result, 'prompt') ||
+      readStringField(event.payload, 'title') ||
+      'Loop or gate escalated for owner review.'
+    const safeName = sanitizeImInlineText(scrub(rawName, secrets), 80)
+    const safeRunId = sanitizeImInlineText(scrub(rawRunId, secrets), 48)
+    const safeDetail = sliceAtCodeUnitLimit(scrub(rawDetail, secrets).trim(), 520)
+    return {
+      toggle: 'failFastAlerts',
+      severity: 'warning',
+      title: `Pipeline Escalated · ${safeName}`,
+      body: [
+        `**Run**: \`${safeRunId}\``,
+        `**Detail**: ${safeDetail}`,
+        `**Actions**: \`/pipeline approve ${safeRunId}\` · \`/pipeline resume ${safeRunId} <feedback>\` · \`/pipeline reject ${safeRunId}\``
+      ].join('\n')
+    }
+  }
   if (FAIL_FAST_EVENTS.has(event.type)) {
     if (event.type === 'bot.turn.failed' && event.payload.delegationHandled === true) {
       return null
@@ -137,6 +162,9 @@ export function classifyBuiltInImPush(
 }
 
 function toggleForEventType(event: ZtcEventEnvelope): keyof ImBridgePushSubscriptions | null {
+  if (event.type === 'pipeline.run.paused' && event.payload.pausedReason === 'gate_escalated') {
+    return 'failFastAlerts'
+  }
   if (FAIL_FAST_EVENTS.has(event.type)) {
     return event.type === 'bot.turn.failed' && event.payload.delegationHandled === true
       ? null

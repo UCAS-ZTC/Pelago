@@ -27,6 +27,7 @@ import {
   isMarkdownReviewNotesEnabled,
   withoutMarkdownReviewNotes
 } from '@/lib/editor/markdown/review-notes/markdown-review-notes-setting'
+import { isPelagoIdeDedicatedEditorActive } from '@/pelago-shell/pelago-ide-layout-store'
 
 let agentSendTargetModeInstanceCounter = 0
 
@@ -132,23 +133,32 @@ export function createUiAgentActions(
 
       // Reopening an existing Changes tab would replace its entry snapshots and comparison.
       const changesTab = changesFile ? editorViewTab(state, changesId) : undefined
+      const dedicatedIdeEditor = isPelagoIdeDedicatedEditorActive(worktreeId)
       if (changesTab) {
         get().activateTab(changesTab.id, { worktreeId })
+        get().setActiveFile(changesId, worktreeId)
+      } else if (dedicatedIdeEditor && changesFile) {
         get().setActiveFile(changesId, worktreeId)
       } else {
         get().openAllDiffs(worktreeId, worktree.path)
       }
       const requestSendMenu = (): boolean => {
-        const openedTab = editorViewTab(get(), changesId)
-        if (!openedTab) {
+        const latest = get()
+        const openedTab = editorViewTab(latest, changesId)
+        const dedicatedFile =
+          !openedTab && isPelagoIdeDedicatedEditorActive(worktreeId)
+            ? latest.openFiles.find((file) => file.id === changesId)
+            : undefined
+        const targetTabId = openedTab?.id ?? dedicatedFile?.id
+        if (!targetTabId) {
           return false
         }
-        const nonce = (get().diffNotesSendMenuOpenRequest?.nonce ?? 0) + 1
+        const nonce = (latest.diffNotesSendMenuOpenRequest?.nonce ?? 0) + 1
         set({
           diffNotesSendMenuOpenRequest: {
             worktreeId,
             fileId: changesId,
-            tabId: openedTab.id,
+            tabId: targetTabId,
             nonce,
             issuedAt: Date.now()
           }
@@ -168,10 +178,16 @@ export function createUiAgentActions(
         return false
       }
       set({ diffNotesSendMenuOpenRequest: null })
+      const matchesTab =
+        editorViewTab(state, request.fileId)?.id === request.tabId ||
+        (isPelagoIdeDedicatedEditorActive(request.worktreeId) &&
+          request.tabId === request.fileId &&
+          state.openFiles.some((file) => file.id === request.fileId))
       return (
         state.activeWorktreeId === request.worktreeId &&
-        state.activeFileId === request.fileId &&
-        editorViewTab(state, request.fileId)?.id === request.tabId
+        (state.activeFileId === request.fileId ||
+          state.activeFileIdByWorktree[request.worktreeId] === request.fileId) &&
+        matchesTab
       )
     },
     closeAgentSendPopoverTargetMode: (id, instanceId) =>

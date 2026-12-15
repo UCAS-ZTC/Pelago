@@ -2,6 +2,7 @@
 import * as z from 'zod'
 import { AGENT_CHAT_PERMISSION_MODES } from '../agent-launch/permissions/agent-chat-permission-mode'
 import { BOT_AGENTS } from '../bots/bot-record-schemas'
+import { ModelFabricSelectionSchema } from '../model-fabric/model-fabric-schemas'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
 import {
   PELAGO_DEPARTMENT_ACCENTS,
@@ -9,10 +10,55 @@ import {
   isValidPelagoDepartmentId
 } from './pelago-department-schema'
 import { PelagoModelPolicySchema } from './pelago-model-registry-schema'
-import { PELAGO_ORG_ROLES } from './pelago-org-schema'
+import { PelagoBotAuthorityInputSchema, PELAGO_ORG_ROLES } from './pelago-org-schema'
 import { isValidZtcSharedTopicName } from './ztc-shared-bot-contract'
 
 const CONTROL_CHAR_PATTERN = /\p{Cc}/u
+const SAFE_SKILL_NAME_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/
+const WINDOWS_RESERVED_SEGMENT_RE =
+  /^(?:con|prn|aux|nul|clock\$|conin\$|conout\$|com[0-9]|lpt[0-9])(?:[ .]|$)/i
+const FORBIDDEN_SNAPSHOT_PATH_CHARS_RE = /[:*?"<>|]/
+
+export function isValidSnapshotSkillName(name: string): boolean {
+  if (name !== name.trim() || name.endsWith('.') || name.endsWith(' ')) {
+    return false
+  }
+  return (
+    SAFE_SKILL_NAME_RE.test(name) &&
+    name !== '.' &&
+    name !== '..' &&
+    !WINDOWS_RESERVED_SEGMENT_RE.test(name)
+  )
+}
+
+export function isValidSnapshotSkillRelPath(relPath: string): boolean {
+  if (
+    relPath.length === 0 ||
+    relPath.length > 180 ||
+    relPath !== relPath.trim() ||
+    relPath.startsWith('/') ||
+    relPath.includes('\\') ||
+    FORBIDDEN_SNAPSHOT_PATH_CHARS_RE.test(relPath) ||
+    CONTROL_CHAR_PATTERN.test(relPath)
+  ) {
+    return false
+  }
+  const segments = relPath.split('/')
+  if (segments.length > 8) {
+    return false
+  }
+  return segments.every(
+    (seg) =>
+      seg.length > 0 &&
+      seg.length <= 64 &&
+      seg !== '.' &&
+      seg !== '..' &&
+      !seg.startsWith('.') &&
+      !seg.endsWith('.') &&
+      !seg.endsWith(' ') &&
+      !WINDOWS_RESERVED_SEGMENT_RE.test(seg)
+  )
+}
 
 export const SnapshotDepartmentSchema = lazyZodSchema(() =>
   z.strictObject({
@@ -104,9 +150,29 @@ export const SnapshotSharedTopicSchema = lazyZodSchema(() =>
 )
 export type PelagoSnapshotSharedTopic = z.infer<typeof SnapshotSharedTopicSchema>
 
+export const SnapshotSharedSkillFileSchema = lazyZodSchema(() =>
+  z.strictObject({
+    skillName: z
+      .string()
+      .refine(isValidSnapshotSkillName, 'Invalid shared skill folder name in snapshot.'),
+    relativePath: z
+      .string()
+      .refine(isValidSnapshotSkillRelPath, 'Invalid shared skill relative file path in snapshot.'),
+    content: z.string().max(100_000)
+  })
+)
+export type PelagoSnapshotSharedSkillFile = z.infer<typeof SnapshotSharedSkillFileSchema>
+
 /** Portable zero-secret AI employee blueprint entry for `.pelago.json` v2 migration. */
 export const SnapshotBotSchema = lazyZodSchema(() =>
   z.strictObject({
+    snapshotBotId: z
+      .string()
+      .trim()
+      .min(1)
+      .max(128)
+      .refine((v) => !CONTROL_CHAR_PATTERN.test(v), 'snapshotBotId cannot contain control chars.')
+      .optional(),
     name: z
       .string()
       .trim()
@@ -122,6 +188,15 @@ export const SnapshotBotSchema = lazyZodSchema(() =>
       .refine((v) => !CONTROL_CHAR_PATTERN.test(v), 'Bot title cannot contain control chars.')
       .nullable()
       .optional(),
+    level: z
+      .string()
+      .trim()
+      .max(16)
+      .refine((v) => !CONTROL_CHAR_PATTERN.test(v), 'Bot level cannot contain control chars.')
+      .nullable()
+      .optional(),
+    authority: PelagoBotAuthorityInputSchema.nullable().optional(),
+    permissionMode: z.enum(AGENT_CHAT_PERMISSION_MODES).nullable().optional(),
     departmentId: z
       .string()
       .trim()
@@ -140,7 +215,8 @@ export const SnapshotBotSchema = lazyZodSchema(() =>
     inheritSharedSoul: z.boolean().optional(),
     inheritSharedMemory: z.boolean().optional(),
     inheritSharedSkills: z.boolean().optional(),
-    modelPolicy: PelagoModelPolicySchema.nullable().optional()
+    modelPolicy: PelagoModelPolicySchema.nullable().optional(),
+    modelFabric: ModelFabricSelectionSchema.nullable().optional()
   })
 )
 export type PelagoSnapshotBot = z.infer<typeof SnapshotBotSchema>

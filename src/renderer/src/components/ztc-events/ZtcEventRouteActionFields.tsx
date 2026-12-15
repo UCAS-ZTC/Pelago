@@ -1,21 +1,17 @@
 // Action-specific fields and live pickers (Bots, Cards/Series, Automations, SOP Pipelines, template variable chips) for event routes.
-import { useEffect, useMemo, useState } from 'react'
 import { AlertTriangle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
-import { useSelectedPelagoHostId } from '@/components/ztc-dashboard/use-pelago-host-selection'
 import { useTranslate } from '@/i18n/use-translate'
-import { botHostTarget } from '@/lib/bot-hosts'
 import type { Automation } from '../../../../shared/automations/automation-definition'
 import type { Bot } from '../../../../shared/bot-types'
 import { findChiefBot } from '../../../../shared/ztc-bots/pelago-org-tree'
-import type { PelagoPipelineDefinition } from '../../../../shared/ztc-bots/pelago-pipeline-contract'
 import type { ZtcCardRecord } from '../../../../shared/ztc-cards/ztc-card-types'
 import type { ZtcEventRouteAction } from '../../../../shared/ztc-events/ztc-event-types'
-import { listPelagoPipelines } from '../pelago-pipelines/pelago-pipelines-client'
 import { ZtcEventNotifyImActionFields } from './ZtcEventNotifyImActionFields'
+import { ZtcEventRunPipelineActionFields } from './ZtcEventRunPipelineActionFields'
 
 const TEMPLATE_VAR_CHIPS = [
   '{{result.status}}', '{{result.score}}', '{{result.summary}}', '{{result.outputPreview}}',
@@ -68,77 +64,6 @@ function CardPickerSelect({
         ))}
       </SelectContent>
     </Select>
-  )
-}
-
-function RunPipelineActionFields({
-  action,
-  onChange
-}: {
-  action: Extract<ZtcEventRouteAction, { kind: 'run_pipeline' }>
-  onChange: (next: ZtcEventRouteAction) => void
-}): React.JSX.Element {
-  const t = useTranslate()
-  const hostId = useSelectedPelagoHostId()
-  const target = useMemo(() => botHostTarget(hostId), [hostId])
-  const [pipelines, setPipelines] = useState<PelagoPipelineDefinition[]>([])
-
-  useEffect(() => {
-    let live = true
-    void listPelagoPipelines(target)
-      .then((res) => {
-        if (live) {
-          setPipelines(res.pipelines)
-        }
-      })
-      .catch(() => {
-        if (live) {
-          setPipelines([])
-        }
-      })
-    return () => {
-      live = false
-    }
-  }, [target])
-
-  const selectPh = t('ztc.events.editor.route.selectPipeline', 'Select SOP pipeline…')
-  const idPh = t('pelago.pipelines.pipelineIdPlaceholder', 'SOP Pipeline ID')
-  const matched = pipelines.some((p) => p.pipelineId === action.pipelineId)
-
-  return (
-    <div className="flex flex-col gap-1.5">
-      {pipelines.length > 0 ? (
-        <Select
-          value={matched ? action.pipelineId : undefined}
-          onValueChange={(pipelineId) => onChange({ ...action, pipelineId })}
-        >
-          <SelectTrigger size="sm" density="compact" className="w-full" aria-label={selectPh}>
-            <SelectValue placeholder={selectPh} />
-          </SelectTrigger>
-          <SelectContent>
-            {pipelines.map((p) => (
-              <SelectItem key={p.pipelineId} value={p.pipelineId}>
-                {p.name} ({p.pipelineId})
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      ) : (
-        <p className="text-3xs text-muted-foreground">
-          {t(
-            'ztc.events.editor.route.noPipelinesHint',
-            'No SOP pipelines deployed on this host yet — enter a pipeline ID manually or deploy a blueprint in SOP Pipelines.'
-          )}
-        </p>
-      )}
-      <Input
-        density="compact"
-        aria-label={idPh}
-        value={action.pipelineId}
-        onChange={(e) => onChange({ ...action, pipelineId: e.target.value })}
-        placeholder={idPh}
-      />
-    </div>
   )
 }
 
@@ -370,7 +295,7 @@ export function ZtcEventRouteActionFields({
     return <ZtcEventNotifyImActionFields action={action} onChange={onChange} />
   }
   if (action.kind === 'run_pipeline') {
-    return <RunPipelineActionFields action={action} onChange={onChange} />
+    return <ZtcEventRunPipelineActionFields action={action} onChange={onChange} />
   }
   const chainedPlaceholder = t('ztc.events.editor.route.chainedEventPlaceholder', 'Chained eventType')
   return <Input density="compact" aria-label={chainedPlaceholder} value={action.eventType} onChange={(e) => onChange({ ...action, eventType: e.target.value })} placeholder={chainedPlaceholder} />

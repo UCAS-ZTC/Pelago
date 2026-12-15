@@ -1,4 +1,5 @@
 import { isAgentStatusHooksEnabledForAgent } from '../../../shared/agent-hook-listener/configuration/agent-status-hooks-setting'
+import { isExternalAgentVisibleInPelago } from '../../../shared/agent-launch/catalog/pelago-external-agent-policy'
 import type { ManagedHookDetectionSettings } from '../../agent-hooks/installation/managed-hook-detection-commands'
 import { openCode2HookService, openCodeHookService } from './hook-service'
 
@@ -6,10 +7,16 @@ import { openCode2HookService, openCodeHookService } from './hook-service'
 export function refreshInstalledOpenCodeStatusPlugins(
   settings: ManagedHookDetectionSettings
 ): void {
-  if (isAgentStatusHooksEnabledForAgent(settings, 'opencode')) {
+  if (
+    isExternalAgentVisibleInPelago('opencode', settings) &&
+    isAgentStatusHooksEnabledForAgent(settings, 'opencode')
+  ) {
     openCodeHookService.refreshInstalledPlugins()
   }
-  if (isAgentStatusHooksEnabledForAgent(settings, 'opencode2')) {
+  if (
+    isExternalAgentVisibleInPelago('opencode2', settings) &&
+    isAgentStatusHooksEnabledForAgent(settings, 'opencode2')
+  ) {
     openCode2HookService.refreshInstalledPlugins()
   }
 }

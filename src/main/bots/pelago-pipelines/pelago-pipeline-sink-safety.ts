@@ -16,6 +16,30 @@ export type PelagoPipelineSinkWarningRecord = {
   warning: string
 }
 
+/** Resolves effective artifact IDs & verification for post-step sinks, falling back to prior/run artifacts when a downstream step produces none. */
+export function resolveSinkArtifactFallback(args: {
+  stepArtifactIds: readonly string[]
+  stepVerification: PelagoVerificationSummary | null
+  priorArtifactIds: readonly string[]
+  priorVerification: PelagoVerificationSummary | null
+  runArtifactIds: readonly string[]
+  cursorVerification?: PelagoVerificationSummary | null
+}): { artifactIds: readonly string[]; verification: PelagoVerificationSummary | null } {
+  if (args.stepArtifactIds.length > 0) {
+    return { artifactIds: args.stepArtifactIds, verification: args.stepVerification }
+  }
+  if (args.priorArtifactIds.length > 0) {
+    return {
+      artifactIds: [...args.priorArtifactIds],
+      verification: args.stepVerification ?? args.priorVerification
+    }
+  }
+  return {
+    artifactIds: [...args.runArtifactIds],
+    verification: args.stepVerification ?? args.priorVerification ?? args.cursorVerification ?? null
+  }
+}
+
 /** Runs post-step sinks, downgrading only unpaired `notify_im` errors to non-fatal warnings while preserving ACL errors and sibling sinks. */
 export async function applyStepSinksSafely(
   deps: Pick<PipelineNodeExecutorDeps, 'applySinks'>,

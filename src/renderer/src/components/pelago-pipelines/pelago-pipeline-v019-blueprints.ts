@@ -168,7 +168,7 @@ export function buildA2aReadOnlyBriefRoot(
         outputMode: 'json',
         outputKey: 'brief',
         promptTemplate:
-          'Prepare a concise read-only executive brief on "{{input.topic}}" (context: {{input.context}}). Return strict JSON: {"summary": "...", "keyPoints": ["..."], "confidence": "high|medium|low"}.'
+          'Prepare a concise read-only executive brief on "{{input.topic}}". Additional context (optional): {{input.context}}\nReturn strict JSON: {"summary": "...", "keyPoints": ["..."], "confidence": "high|medium|low"}.'
       },
       {
         id: 'a2a-brief-gate',

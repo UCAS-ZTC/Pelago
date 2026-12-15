@@ -63,7 +63,7 @@ export function resolvePelagoIdeAvailableAgents({
 }): TuiAgent[] {
   const isNativeLocal = hostId === LOCAL_EXECUTION_HOST_ID && !isWslWorktree
   const visibilitySettings =
-    isNativeLocal && (pelagoEnabledExternalAgents !== undefined || disabledTuiAgents !== undefined)
+    pelagoEnabledExternalAgents !== undefined || disabledTuiAgents !== undefined
       ? {
           ...(disabledTuiAgents !== undefined
             ? { disabledTuiAgents: disabledTuiAgents ? [...disabledTuiAgents] : [] }
@@ -83,17 +83,17 @@ export function resolvePelagoIdeAvailableAgents({
     if (
       id !== 'pelago-direct' &&
       !external.includes(id) &&
-      (!isNativeLocal || isExternalAgentVisibleInPelago(id, visibilitySettings))
+      isExternalAgentVisibleInPelago(id, visibilitySettings)
     ) {
       external.push(id)
     }
   }
   if (!isNativeLocal) {
-    return external.length > 0 ? external : ['claude']
+    return external
   }
   const directAllowed = isExternalAgentVisibleInPelago('pelago-direct', visibilitySettings)
   if (!directAllowed) {
-    return external.length > 0 ? external : ['pelago-direct']
+    return external
   }
   if (pelagoDirectReady || (fabricLoading && external.length === 0)) {
     return ['pelago-direct', ...external]

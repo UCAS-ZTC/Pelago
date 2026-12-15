@@ -16,6 +16,7 @@ type SavedServerIdentity = Pick<StoredWebRuntimeEnvironment, 'hostDescriptor'> &
 }
 
 const PAIRING_OFFER_VERSION = 2
+const WEB_PAIRING_URL_PROTOCOLS = new Set(['pelago:', 'orca:'])
 
 export type WebPairingOffer = {
   v: typeof PAIRING_OFFER_VERSION
@@ -43,7 +44,8 @@ export function parseWebPairingInput(input: string): WebPairingOffer | null {
   }
 
   try {
-    if (trimmed.toLowerCase().startsWith('orca://')) {
+    const lower = trimmed.toLowerCase()
+    if (lower.startsWith('pelago://') || lower.startsWith('orca://')) {
       const code = extractPairingCodeFromUrl(trimmed)
       return code ? decodePairingPayload(code) : null
     }
@@ -71,7 +73,8 @@ export function readPairingInputFromLocation(
   if (!hash) {
     return null
   }
-  if (hash.startsWith('orca://pair')) {
+  const lowerHash = hash.toLowerCase()
+  if (lowerHash.startsWith('pelago://pair') || lowerHash.startsWith('orca://pair')) {
     return hash
   }
   const hashParams = new URLSearchParams(hash)
@@ -179,9 +182,9 @@ function extractPairingCodeFromUrl(url: string): string | null {
   } catch {
     return null
   }
-  // Why: prefix checks accepted routes like `orca://pairing?...`; only the
-  // pairing deep-link host may carry runtime auth material.
-  if (parsed.protocol !== 'orca:' || parsed.hostname !== 'pair') {
+  // Why: prefix checks accepted routes like `pelago://pairing?...` or `orca://pairing?...`; only
+  // the exact pairing deep-link host may carry runtime auth material.
+  if (!WEB_PAIRING_URL_PROTOCOLS.has(parsed.protocol) || parsed.hostname !== 'pair') {
     return null
   }
   if (parsed.pathname !== '' && parsed.pathname !== '/') {

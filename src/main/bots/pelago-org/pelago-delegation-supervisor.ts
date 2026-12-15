@@ -87,6 +87,7 @@ export class PelagoDelegationSupervisor {
     body: string
     acceptanceCriteria?: string
     batchId?: string
+    expectedCount?: number
     parentDelegationId?: string
     notifyPolicy?: PelagoDelegationNotifyPolicy
     grantScopes?: readonly PelagoDelegationGrantScope[]
@@ -160,11 +161,18 @@ export class PelagoDelegationSupervisor {
     if (notifyPolicy !== 'each' && !input.batchId?.trim()) {
       throw new Error(`batchId is required when notifyPolicy is "${notifyPolicy}".`)
     }
+    const expectedCount =
+      typeof input.expectedCount === 'number' &&
+      Number.isInteger(input.expectedCount) &&
+      input.expectedCount > 0
+        ? input.expectedCount
+        : null
     const timeoutMinutes =
       input.timeoutMinutes ?? defaultTimeoutMinutes ?? PELAGO_DEFAULT_DELEGATION_TIMEOUT_MINUTES
     const created = await store.createDelegation(
       {
         batchId: input.batchId?.trim() || null,
+        expectedCount,
         parentDelegationId: parent?.delegationId ?? null,
         issuerBotId: input.issuerBot?.id ?? null,
         issuerSessionId: input.issuerSessionId ?? null,

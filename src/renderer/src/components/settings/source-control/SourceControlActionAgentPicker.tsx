@@ -78,7 +78,9 @@ export function canSaveSourceControlActionSurface(
 
 export function sourceControlActionAgentPreview(
   observation: ReturnType<typeof useAgentMenuObservation>,
-  agent: TuiAgent | null
+  agent: TuiAgent | null,
+  enabledExternalAgents: readonly TuiAgent[] | null | undefined = useAppStore.getState().settings
+    ?.pelagoEnabledExternalAgents
 ) {
   return observation.preferencesPending || observation.detection.detectedIds === null
     ? { status: 'pending' as const }
@@ -88,6 +90,7 @@ export function sourceControlActionAgentPreview(
           savedAgent: agent,
           defaultAgent: observation.preferences.defaultTuiAgent,
           disabledAgents: observation.preferences.disabledTuiAgents,
+          enabledExternalAgents,
           detectedAgents: observation.detection.detectedIds
         })
       }
@@ -153,10 +156,13 @@ const SelectedSourceControlActionAgentPicker = memo(
   }) {
     const t = useTranslate()
     useUiLanguageRevision()
+    const enabledExternalAgents = useAppStore(
+      (state) => state.settings?.pelagoEnabledExternalAgents
+    )
     const selection =
       props.selection ??
       canonicalSourceControlActionSelection({ agentId: props.agent, surface: props.surface })
-    const preview = sourceControlActionAgentPreview(observation, props.agent)
+    const preview = sourceControlActionAgentPreview(observation, props.agent, enabledExternalAgents)
     return (
       <AgentLaunchPicker
         draftScope={props.draftScope}

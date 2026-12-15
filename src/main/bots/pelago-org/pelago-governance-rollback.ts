@@ -205,6 +205,7 @@ export async function rollbackPelagoAuditRecord(
         if (before.paused === true && !target.paused) {
           await dropUnreadBotRequests(runtime, restored.id, 'paused')
           await runtime.pelagoOrg.onBotUnavailable(restored.id, `${restored.name} was paused.`)
+          runtime.pelagoPipelines?.onBotUnavailable?.(restored.id, `${restored.name} was paused.`)
         } else if (before.paused === false && target.paused && !restored.paused) {
           releaseHeldBotMail(runtime, restored)
         }

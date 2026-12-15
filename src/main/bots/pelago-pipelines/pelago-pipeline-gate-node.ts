@@ -11,7 +11,7 @@ import {
   buildPipelineEvalRoot,
   type PipelineNodeExecutorDeps,
   type PipelineNodeRuntimeState
-} from './pelago-pipeline-node-executor'
+} from './pelago-pipeline-signals'
 
 export async function executeGateStepNode(
   deps: PipelineNodeExecutorDeps,
@@ -30,6 +30,7 @@ export async function executeGateStepNode(
   const gateResult = await deps.evaluateGate(ctx, node, evalRoot)
   const finishedAt = now()
   const isHumanApproval = node.gate.kind === 'human_approval'
+  const isSimulatedSkip = gateResult.skipped === true || gateResult.simulated === true
 
   const stepRecord: PelagoPipelineStepExecution = {
     stepExecId,
@@ -39,19 +40,27 @@ export async function executeGateStepNode(
     nodeKind: 'gate_step',
     iteration,
     attempt: 1,
-    status: isHumanApproval ? 'input-required' : gateResult.passed ? 'completed' : 'failed',
+    status: isHumanApproval
+      ? 'input-required'
+      : gateResult.passed || isSimulatedSkip
+        ? 'completed'
+        : 'failed',
     executionMode: 'gate',
     botId: null,
     modelUsed: '0-token-gate',
     delegationId: null,
     sessionId: null,
     input: { gateKind: node.gate.kind, onFail: node.onFail },
-    output: gateResult.capturedJson ?? { passed: gateResult.passed, reason: gateResult.reason },
+    output: gateResult.capturedJson ?? {
+      passed: gateResult.passed,
+      ...(isSimulatedSkip ? { simulated: true, skipped: true } : {}),
+      reason: gateResult.reason
+    },
     artifactIds: [],
     verification: ctx.lastVerification,
     gateResult,
-    feedback: gateResult.passed ? null : gateResult.reason,
-    errorMessage: gateResult.passed || isHumanApproval ? null : gateResult.reason,
+    feedback: gateResult.passed || isSimulatedSkip ? null : gateResult.reason,
+    errorMessage: gateResult.passed || isSimulatedSkip || isHumanApproval ? null : gateResult.reason,
     costUsd: 0,
     startedAt,
     finishedAt: isHumanApproval ? null : finishedAt,
@@ -66,25 +75,45 @@ export async function executeGateStepNode(
     nodeId: node.id,
     iteration,
     kind: 'gate_evaluated',
-    summary: `${node.title}: ${gateResult.passed ? 'PASSED' : isHumanApproval ? 'WAITING APPROVAL' : 'MISSED'} — ${gateResult.reason}`,
+    summary: `${node.title}: ${
+      isSimulatedSkip
+        ? 'SKIPPED (simulated)'
+        : gateResult.passed
+          ? 'PASSED'
+          : isHumanApproval
+            ? 'WAITING APPROVAL'
+            : 'MISSED'
+    } — ${gateResult.reason}`,
     data: {
       gateKind: node.gate.kind,
       passed: gateResult.passed,
+      ...(isSimulatedSkip ? { simulated: true, skipped: true } : {}),
       ungroundedTexts: gateResult.ungroundedTexts
     }
   })
 
   if (isHumanApproval && node.gate.kind === 'human_approval') {
+    const renderedTitle =
+      renderSafeJsonTemplate(node.gate.title, evalRoot, finishedAt).trim() || node.gate.title
     const renderedPrompt = node.gate.promptTemplate
       ? renderSafeJsonTemplate(node.gate.promptTemplate, evalRoot, finishedAt)
       : gateResult.reason
+    const timeoutAt =
+      typeof node.gate.timeoutMs === 'number' &&
+      Number.isFinite(node.gate.timeoutMs) &&
+      node.gate.timeoutMs > 0
+        ? finishedAt + node.gate.timeoutMs
+        : null
     ctx.run.cursor.pendingGateStepExecId = stepExecId
     ctx.run.cursor.pendingGateNodeId = node.id
+    ctx.run.cursor.pendingApprovalTimeoutAt = timeoutAt
     await deps.persistRunProgress(ctx.run)
-    throw new PipelinePauseSignal('human_approval', stepExecId, node.gate.title, renderedPrompt)
+    throw new PipelinePauseSignal('human_approval', stepExecId, renderedTitle, renderedPrompt, {
+      approvalTimeoutAt: timeoutAt
+    })
   }
 
-  if (gateResult.passed) {
+  if (gateResult.passed || isSimulatedSkip) {
     if (!inLoop) {
       if (!ctx.run.cursor.completedNodeIds.includes(node.id)) {
         ctx.run.cursor.completedNodeIds.push(node.id)

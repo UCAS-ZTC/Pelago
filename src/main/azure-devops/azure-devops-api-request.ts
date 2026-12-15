@@ -1,6 +1,10 @@
 import { Buffer } from 'node:buffer'
 import type { AzureDevOpsRepoRef } from './repository-ref'
 import { cancelUnreadResponseBody } from '../lib/unread-response-body'
+import {
+  ensureAzureDevOpsCredentialLoaded,
+  getCachedAzureDevOpsCredential
+} from './credential-store'
 
 const REQUEST_TIMEOUT_MS = 5000
 // Newest first: older on-prem Servers reject newer versions with VssVersionOutOfRangeException.
@@ -87,11 +91,30 @@ export function normalizeAzureDevOpsApiBaseUrl(value: string): string {
 }
 
 export function getAzureDevOpsAuthConfig(): AzureDevOpsAuthConfig {
+  const stored = getCachedAzureDevOpsCredential()
   return {
-    apiBaseUrl: envValue('ORCA_AZURE_DEVOPS_API_BASE_URL'),
-    pat: envValue('ORCA_AZURE_DEVOPS_TOKEN') ?? envValue('ORCA_AZURE_DEVOPS_PAT'),
-    accessToken: envValue('ORCA_AZURE_DEVOPS_ACCESS_TOKEN'),
-    username: envValue('ORCA_AZURE_DEVOPS_USERNAME')
+    apiBaseUrl:
+      envValue('PELAGO_AZURE_DEVOPS_API_BASE_URL') ??
+      envValue('ORCA_AZURE_DEVOPS_API_BASE_URL') ??
+      stored?.apiBaseUrl ??
+      null,
+    pat:
+      envValue('PELAGO_AZURE_DEVOPS_TOKEN') ??
+      envValue('PELAGO_AZURE_DEVOPS_PAT') ??
+      envValue('ORCA_AZURE_DEVOPS_TOKEN') ??
+      envValue('ORCA_AZURE_DEVOPS_PAT') ??
+      stored?.pat ??
+      null,
+    accessToken:
+      envValue('PELAGO_AZURE_DEVOPS_ACCESS_TOKEN') ??
+      envValue('ORCA_AZURE_DEVOPS_ACCESS_TOKEN') ??
+      stored?.accessToken ??
+      null,
+    username:
+      envValue('PELAGO_AZURE_DEVOPS_USERNAME') ??
+      envValue('ORCA_AZURE_DEVOPS_USERNAME') ??
+      stored?.username ??
+      null
   }
 }
 
@@ -99,15 +122,61 @@ export function azureDevOpsTokenConfigured(config: AzureDevOpsAuthConfig): boole
   return Boolean(config.pat || config.accessToken)
 }
 
-function authHeaders(config: AzureDevOpsAuthConfig): Record<string, string> {
+function isOfficialAzureDevOpsCloudOrigin(target: URL): boolean {
+  if (target.protocol !== 'https:' || target.port !== '') {
+    return false
+  }
+  const host = target.hostname.toLowerCase()
+  if (host === 'dev.azure.com') {
+    return true
+  }
+  const suffix = '.visualstudio.com'
+  if (!host.endsWith(suffix)) {
+    return false
+  }
+  const org = host.slice(0, -suffix.length)
+  return org.length > 0 && !org.includes('.')
+}
+
+// Strict origin binding: attach Azure DevOps credentials ONLY to the configured `apiBaseUrl.origin`
+// (or official HTTPS Azure DevOps cloud hosts when no custom `apiBaseUrl` is configured).
+export function azureDevOpsAuthHeadersForBaseUrl(
+  baseUrl: string,
+  config: AzureDevOpsAuthConfig = getAzureDevOpsAuthConfig()
+): Record<string, string> {
+  if (!config.accessToken && !config.pat) {
+    return {}
+  }
+  let target: URL
+  try {
+    target = new URL(baseUrl)
+  } catch {
+    return {}
+  }
+  if (target.protocol !== 'http:' && target.protocol !== 'https:') {
+    return {}
+  }
+  if (config.apiBaseUrl) {
+    let configured: URL
+    try {
+      configured = new URL(config.apiBaseUrl)
+    } catch {
+      return {}
+    }
+    if (
+      (configured.protocol !== 'http:' && configured.protocol !== 'https:') ||
+      target.origin !== configured.origin
+    ) {
+      return {}
+    }
+  } else if (!isOfficialAzureDevOpsCloudOrigin(target)) {
+    return {}
+  }
   if (config.accessToken) {
     return { Authorization: `Bearer ${config.accessToken}` }
   }
-  if (config.pat) {
-    const encoded = Buffer.from(`${config.username ?? ''}:${config.pat}`).toString('base64')
-    return { Authorization: `Basic ${encoded}` }
-  }
-  return {}
+  const encoded = Buffer.from(`${config.username ?? ''}:${config.pat}`).toString('base64')
+  return { Authorization: `Basic ${encoded}` }
 }
 
 function isUrlPathAncestor(ancestor: string, descendant: string): boolean {
@@ -158,12 +227,13 @@ export async function requestAzureDevOpsJsonAtBase<T>(
   // Creation preflight must distinguish lookup failure from an absent PR.
   throwOnFailure = false
 ): Promise<T | null> {
+  await ensureAzureDevOpsCredentialLoaded()
   const config = getAzureDevOpsAuthConfig()
   const doFetch = (url: URL): Promise<Response> =>
     fetch(url, {
       headers: {
         Accept: 'application/json',
-        ...authHeaders(config)
+        ...azureDevOpsAuthHeadersForBaseUrl(url.toString(), config)
       },
       signal: AbortSignal.timeout(options.timeoutMs ?? REQUEST_TIMEOUT_MS)
     })

@@ -19,14 +19,25 @@ export type LineColumn = {
 }
 
 // Matches:
-// 1. Signed/unsigned decimals & thousand-grouped numbers (preserving `-` sign, e.g. -18.5, .5, 1,250.50)
+// 1. Genuine financial accounting-negative parentheses (currency like ($2.4)/(¥100), or decimal/thousands like (18.5)/(1,200))
+//    and signed/unsigned decimals & thousand-grouped numbers (never years like (2025), footnotes like (1), or (100%))
 // 2. Latin/Unicode words (excluding Han/Hiragana/Katakana/Hangul matched per-char) without gluing CJK commas
 // 3. Individual CJK/Hiragana/Katakana/Hangul characters (character-level Chinese alignment)
 // 4. Semantic currency/unit symbols (%, $, ¥, €, £, ℃, °C, °F, ‰)
 const TOKEN_PATTERN =
-  /(?<![A-Za-z0-9\uFF10-\uFF19])[-−－](?:[0-9\uFF10-\uFF19]+(?:[,\uFF0C][0-9\uFF10-\uFF19]{3}(?![0-9\uFF10-\uFF19]))*(?:[.\uFF0E][0-9\uFF10-\uFF19]+)?|[.\uFF0E][0-9\uFF10-\uFF19]+)|[0-9\uFF10-\uFF19]+(?:[,\uFF0C][0-9\uFF10-\uFF19]{3}(?![0-9\uFF10-\uFF19]))*(?:[.\uFF0E][0-9\uFF10-\uFF19]+)?|(?<![A-Za-z0-9\uFF10-\uFF19])[.\uFF0E][0-9\uFF10-\uFF19]+|(?:(?!\p{Script=Han}|\p{Script=Hiragana}|\p{Script=Katakana}|\p{Script=Hangul})[\p{L}\p{N}])+(?:[._\-\uFF0E](?:(?!\p{Script=Han}|\p{Script=Hiragana}|\p{Script=Katakana}|\p{Script=Hangul})[\p{L}\p{N}])+)*|[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]|°[CcFf]|[%$¥€£℃‰\uFF05\uFF04\uFFE5]/gu
+  /[(（]\s*(?:[$¥€£\uFF04\uFFE5]\s*(?:[0-9\uFF10-\uFF19]+(?:[,\uFF0C][0-9\uFF10-\uFF19]{3}(?![0-9\uFF10-\uFF19]))*(?:[.\uFF0E][0-9\uFF10-\uFF19]+)?|[.\uFF0E][0-9\uFF10-\uFF19]+)|[0-9\uFF10-\uFF19]{1,3}(?:[,\uFF0C][0-9\uFF10-\uFF19]{3}(?![0-9\uFF10-\uFF19]))+(?:[.\uFF0E][0-9\uFF10-\uFF19]+)?|[0-9\uFF10-\uFF19]+[.\uFF0E][0-9\uFF10-\uFF19]+|[.\uFF0E][0-9\uFF10-\uFF19]+)\s*[%\uFF05]?\s*[)）]|(?<![A-Za-z0-9\uFF10-\uFF19])[-−－](?:[0-9\uFF10-\uFF19]+(?:[,\uFF0C][0-9\uFF10-\uFF19]{3}(?![0-9\uFF10-\uFF19]))*(?:[.\uFF0E][0-9\uFF10-\uFF19]+)?|[.\uFF0E][0-9\uFF10-\uFF19]+)|[0-9\uFF10-\uFF19]+(?:[,\uFF0C][0-9\uFF10-\uFF19]{3}(?![0-9\uFF10-\uFF19]))*(?:[.\uFF0E][0-9\uFF10-\uFF19]+)?|(?<![A-Za-z0-9\uFF10-\uFF19])[.\uFF0E][0-9\uFF10-\uFF19]+|(?:(?!\p{Script=Han}|\p{Script=Hiragana}|\p{Script=Katakana}|\p{Script=Hangul})[\p{L}\p{N}])+(?:[._\-\uFF0E](?:(?!\p{Script=Han}|\p{Script=Hiragana}|\p{Script=Katakana}|\p{Script=Hangul})[\p{L}\p{N}])+)*|[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]|°[CcFf]|[%$¥€£℃‰\uFF05\uFF04\uFFE5]/gu
 
 const SYMBOL_ONLY_PATTERN = /^(?:[%$¥€£℃‰]+|°[cf])$/
+
+const ACCOUNTING_PAREN_EXACT_RE =
+  /^\(\s*(?:([$¥€£])\s*(\d{1,3}(?:,\d{3})*(?:\.\d+)?|\d+(?:\.\d+)?|\.\d+)|(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+\.\d+|\.\d+))\s*%?\s*\)$/
+const ACCOUNTING_PAREN_EXTRACT_RE =
+  /\(\s*(?:([$¥€£])\s*(\d{1,3}(?:,\d{3})*(?:\.\d+)?|\d+(?:\.\d+)?|\.\d+)|(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+\.\d+|\.\d+))\s*%?\s*\)/g
+
+/** Returns true only for genuine financial accounting-negative parentheses (currency, decimal, or thousands-grouped). */
+export function isAccountingNegativeParen(raw: string): boolean {
+  return ACCOUNTING_PAREN_EXACT_RE.test(raw.normalize('NFKC'))
+}
 
 function canonicalizeAsciiNumber(raw: string): string {
   const signed = raw.startsWith('-')
@@ -48,6 +59,18 @@ export function normalizeGroundingToken(raw: string): string {
     .normalize('NFKC')
     .replace(/[\u2212\uFF0D]/g, '-')
     .toLowerCase()
+  if (isAccountingNegativeParen(nfkc)) {
+    const inner = nfkc
+      .slice(1, -1)
+      .trim()
+      .replace(/^[$¥€£]\s*/, '')
+      .replace(/%$/, '')
+      .trim()
+    const numeric = `-${inner.replace(/(?<=\d),(?=\d{3}(?!\d))/g, '')}`
+    if (/^-(?:\d+(?:\.\d+)?|\.\d+)$/.test(numeric)) {
+      return canonicalizeAsciiNumber(numeric)
+    }
+  }
   const numeric = nfkc.replace(/(?<=\d),(?=\d{3}(?!\d))/g, '')
   if (/^-?(?:\d+(?:\.\d+)?|\.\d+)$/.test(numeric)) {
     return canonicalizeAsciiNumber(numeric)
@@ -80,10 +103,16 @@ export function tokenizeForGrounding(text: string): GroundingToken[] {
   return tokens
 }
 
-/** Extracts canonical signed numeric literals (NFKC + comma-stripped + leading decimals) for the Numeric Integrity Gate. */
+/** Extracts canonical signed numeric literals (NFKC + comma-stripped + accounting parentheses `(18.5)` -> `-18.5`). */
 export function extractCanonicalNumbers(text: string): string[] {
   const nfkc = text.normalize('NFKC').replace(/[\u2212\uFF0D]/g, '-')
-  const collapsed = nfkc.replace(/(?<=\d),(?=\d{3}(?!\d))/g, '')
+  const collapsed = nfkc
+    .replace(
+      ACCOUNTING_PAREN_EXTRACT_RE,
+      (_match, _cur: string | undefined, curNum: string | undefined, finNum: string | undefined) =>
+        ` -${curNum ?? finNum ?? ''} `
+    )
+    .replace(/(?<=\d),(?=\d{3}(?!\d))/g, '')
   const matches = collapsed.match(
     /(?<![A-Za-z0-9.])-\d+(?:\.\d+)?|(?<![A-Za-z0-9.])-?\.\d+|\d+(?:\.\d+)?/g
   )
@@ -101,12 +130,45 @@ function extractChineseNumerals(text: string): string[] {
   return matches ? [...matches] : []
 }
 
-const UNIT_MARKER_REGEX = /°[cf]|[%‰$¥€£万亿]/g
+const ZH_NON_UNIT_WORDS_REGEX = /事半功倍|千方百计|元旦|元素|单元|百货|万一|千万/g
+const HONORIFIC_MS_REGEX = /(?<![A-Za-z0-9])Ms\.(?![A-Za-z0-9])/g
+const UNIT_MARKER_REGEX =
+  /°[cf]|[%‰$¥€£]|美元|欧元|[万亿千百元倍]|(?<![a-z0-9])(?:trillion|billion|million|thousand|usd|eur|cny|rmb|gbp|jpy|tb|gb|mb|kb|ms|kg|lb)(?![a-z0-9])/g
 
 function extractUnitMarkers(text: string): string[] {
-  const nfkc = text.normalize('NFKC').toLowerCase()
-  const matches = nfkc.match(UNIT_MARKER_REGEX)
+  const scrubbed = text
+    .normalize('NFKC')
+    .replace(ZH_NON_UNIT_WORDS_REGEX, ' ')
+    .replace(HONORIFIC_MS_REGEX, ' ')
+    .toLowerCase()
+  const matches = scrubbed.match(UNIT_MARKER_REGEX)
   return matches ? [...matches] : []
+}
+
+const ZH_NON_NEGATING_COMPOUNDS_REGEX =
+  /不可否认|无人机|未来|不错|不断|不少|无论|无线|无损|无疑|无关|不难|不乏|不禁|不仅/g
+const NEGATION_MARKER_REGEX =
+  /没有|并非|绝不|[不未无]|(?<![a-z0-9'])(?:not|no|never|without|neither|nor|cannot|can't|don't|didn't|doesn't|won't|isn't|aren't|wasn't|weren't|shouldn't|wouldn't|couldn't|haven't|hasn't|hadn't)(?![a-z0-9'])/g
+
+/** Extracts English & CJK negation/polarity markers in canonical form. */
+export function extractNegationMarkers(text: string): string[] {
+  const normalized = text
+    .normalize('NFKC')
+    .replace(/[\u2018\u2019\u02BC\uFF07]/g, "'")
+    .replace(ZH_NON_NEGATING_COMPOUNDS_REGEX, ' ')
+    .toLowerCase()
+  const matches = normalized.match(NEGATION_MARKER_REGEX)
+  return matches ? [...matches] : []
+}
+
+/** Verifies symmetric negation/polarity parity so dropping OR inserting a negation never passes grounding. */
+export function hasNegationIntegrity(extractionText: string, matchedSourceText: string): boolean {
+  const claimed = extractNegationMarkers(extractionText)
+  const source = extractNegationMarkers(matchedSourceText)
+  if (claimed.length !== source.length) {
+    return false
+  }
+  return multisetContains(source, claimed) && multisetContains(claimed, source)
 }
 
 function multisetContains(

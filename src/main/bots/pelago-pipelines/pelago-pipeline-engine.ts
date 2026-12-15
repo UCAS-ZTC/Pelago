@@ -4,11 +4,11 @@ import {
   PELAGO_MAX_PIPELINE_DEPTH,
   PELAGO_PIPELINE_MAX_CONCURRENT_RUNS,
   type PelagoPipelineDefinition,
-  type PelagoPipelineModelOverride,
-  type PelagoPipelineRun,
-  type PelagoPipelineTriggerKind
+  type PelagoPipelineRun
 } from '../../../shared/ztc-bots/pelago-pipeline-contract'
-import type { PipelineNodeExecutorDeps } from './pelago-pipeline-signals'
+import type { PelagoPipelineEngineDeps, StartPipelineRunInput } from './pelago-pipeline-signals'
+import { expireTimedOutApprovalRuns } from './pelago-pipeline-approval-timeout'
+import { markPureOwnerEvalReplayRun } from './pelago-pipeline-dryrun-artifacts'
 import { buildInitialPipelineRun } from './pelago-pipeline-run-builder'
 import {
   cancelPipelineRun,
@@ -24,57 +24,8 @@ import {
   type PipelineSessionSettlement
 } from './pelago-pipeline-session-waiters'
 import { executeSubpipelineChildRun } from './pelago-pipeline-subpipeline-runner'
-import type { PelagoPipelinesRemote } from './pelago-pipelines-ops'
 
-export type StartPipelineRunInput = {
-  pipelineId: string
-  input?: Record<string, unknown>
-  worktreeId?: string | null
-  triggerKind: PelagoPipelineTriggerKind
-  provenance: 'owner' | 'external'
-  actsForOwner: boolean
-  initiatedByBotId?: string | null
-  correlationId?: string
-  parentRunId?: string | null
-  pipelineDepth?: number
-  ancestorPipelineIds?: readonly string[]
-  dryRunSinks?: boolean
-  skipShellGates?: boolean
-  modelOverrides?: PelagoPipelineModelOverride[]
-  maxTotalCostUsdOverride?: number | null
-  a2aCallerTokenId?: string | null
-}
-
-export type PelagoPipelineEngineDeps = {
-  store: () => PelagoPipelinesRemote
-  executeAgentStep: PipelineNodeExecutorDeps['executeAgentStep']
-  executeRemoteAgentStep?: PipelineNodeExecutorDeps['executeRemoteAgentStep']
-  evaluateGate: PipelineNodeExecutorDeps['evaluateGate']
-  applySinks: PipelineNodeExecutorDeps['applySinks']
-  emitEvent: (input: {
-    type: string
-    source: string
-    subject: string
-    correlationId: string
-    depth?: number
-    payload: Record<string, unknown>
-    result: Record<string, unknown>
-  }) => Promise<unknown>
-  canBotInvokePrivilegedPipeline?: (botId: string) => Promise<boolean>
-  createApprovalProposal?: (input: {
-    run: PelagoPipelineRun
-    title: string
-    prompt: string
-    stepExecId?: string
-  }) => Promise<string | null>
-  settleApprovalProposal?: (
-    proposalId: string,
-    decision: 'approved' | 'rejected',
-    note?: string
-  ) => Promise<void>
-  notifyChanged: () => void
-  now?: () => number
-}
+export type { PelagoPipelineEngineDeps, StartPipelineRunInput }
 
 export class PelagoPipelineEngine {
   private readonly opLocks = new Map<string, Promise<unknown>>()
@@ -241,6 +192,16 @@ export class PelagoPipelineEngine {
         )
       }
       const { run, effectiveDef } = buildInitialPipelineRun({ def, input, depth, now })
+      if (
+        input.triggerKind === 'eval_replay' &&
+        input.pureOwnerBaselineReplay === true &&
+        run.provenance === 'owner' &&
+        run.actsForOwner &&
+        run.initiatedByBotId === null &&
+        run.parentRunId === null
+      ) {
+        markPureOwnerEvalReplayRun(run.runId)
+      }
       await store.createRun(run)
       this.lastRunByPipeline.set(def.pipelineId, now)
       await store.appendTrajectory({
@@ -268,9 +229,18 @@ export class PelagoPipelineEngine {
       pausePipelineRun(this.controlContext(), runId, interrupt)
     )
   }
-  resumeRun(runId: string, note?: string): Promise<PelagoPipelineRun | null> {
+  resumeRun(
+    runId: string,
+    note?: string,
+    options?: { mode?: 'retry' | 'accept' }
+  ): Promise<PelagoPipelineRun | null> {
     return this.withKeyLock(`pipe:${runId}`, () =>
-      resumePipelineRun(this.controlContext(), runId, note)
+      resumePipelineRun(this.controlContext(), runId, note, options)
+    )
+  }
+  expireTimedOutApprovals(): Promise<{ expiredCount: number; nextTimeoutAt: number | null }> {
+    return expireTimedOutApprovalRuns(this.controlContext(), (runId, fn) =>
+      this.withKeyLock(`pipe:${runId}`, fn)
     )
   }
   decideGate(

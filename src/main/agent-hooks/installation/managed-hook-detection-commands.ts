@@ -4,7 +4,7 @@ import {
   isSafeOverrideExecutableToken
 } from '../../../shared/agent-launch/installation/managed-agent-command-token'
 import { MANAGED_AGENT_HOOK_TARGETS } from '../../../shared/agent-hook-listener/configuration/managed-agent-hook-targets'
-import { normalizeDisabledTuiAgents } from '../../../shared/agent-launch/catalog/tui-agent-selection'
+import { isExternalAgentVisibleInPelago } from '../../../shared/agent-launch/catalog/pelago-external-agent-policy'
 import type { GlobalSettings } from '../../../shared/settings/global-settings-types'
 import type { TuiAgentDetectionCommand } from '../../../shared/agent-launch/catalog/tui-agent-detection-commands'
 import { parseClaudeCliVersionOutput } from '../../claude/cli-capabilities/claude-hook-event-versions'
@@ -14,6 +14,7 @@ export type ManagedHookDetectionSettings = Partial<
     GlobalSettings,
     | 'agentCmdOverrides'
     | 'disabledTuiAgents'
+    | 'pelagoEnabledExternalAgents'
     | 'agentStatusHooksEnabled'
     | 'claudeSubagentNavigationEnabled'
   >
@@ -23,9 +24,9 @@ export function buildManagedHookDetectionCommands(
   settings: ManagedHookDetectionSettings,
   platform: NodeJS.Platform
 ): TuiAgentDetectionCommand[] {
-  const disabled = new Set(normalizeDisabledTuiAgents(settings?.disabledTuiAgents))
-  return MANAGED_AGENT_HOOK_TARGETS.filter((target) => !disabled.has(target.tuiAgent)).flatMap(
-    (target) => {
+  return MANAGED_AGENT_HOOK_TARGETS.filter((target) =>
+    isExternalAgentVisibleInPelago(target.tuiAgent, settings)
+  ).flatMap((target) => {
       const commands = new Set(target.executableCandidates)
       const override = extractExecutableToken(settings?.agentCmdOverrides?.[target.tuiAgent], {
         platform

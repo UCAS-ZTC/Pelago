@@ -26,6 +26,7 @@ import {
 import { findLinksForSession } from '../../../external-conversations/external-conversation-links'
 import { runtimeChatHost } from '../../../external-conversations/external-conversation-chat'
 import { CONNECTOR_OFFER_NO_DIRECTIONS } from '../../../../shared/bots/connector-offer-directions'
+import { isPelagoCloudCompatEnabled } from '../../../startup/cloud-startup/pelago-cloud-compat-gate'
 
 /** The bot whose own chat on this host asks; never one a paired device or a Look around names. */
 function offeringBot(
@@ -135,6 +136,25 @@ export const BOT_CONNECTOR_OFFER_METHOD = defineMethod({
   params: BotConnectorOffer,
   handler: async ({ callerSessionId, source, workspace }, { runtime, pairedDeviceId }) => {
     runtime.bots.assertEnabled()
+    const storeSettings = (() => {
+      try {
+        const store = runtime.requireStore() as {
+          getSettings?: () => { pelagoCloudCompatEnabled?: boolean }
+        }
+        return store.getSettings?.()
+      } catch {
+        return undefined
+      }
+    })()
+    const cloudCompatAllowed =
+      storeSettings !== undefined
+        ? isPelagoCloudCompatEnabled(storeSettings)
+        : isPelagoCloudCompatEnabled(null) || Boolean(runtime.getConnectorCloud?.())
+    if (!cloudCompatAllowed) {
+      throw new InvalidArgumentError(
+        'Cloud connector offers are disabled in standalone Pelago mode. Enable Orca Cloud compatibility in Settings → Advanced to connect Slack, Linear, GitHub, or Google.'
+      )
+    }
     const bot = offeringBot(runtime, callerSessionId, pairedDeviceId)
     const signIn = signInOfferReply(
       bot,

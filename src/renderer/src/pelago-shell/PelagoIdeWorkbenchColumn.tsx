@@ -23,6 +23,7 @@ export function PelagoIdeWorkbenchColumn({
   activePage: React.ReactNode
 }): React.JSX.Element {
   const keepAliveTarget = usePelagoIdeKeepAliveTarget()
+
   // Only keep the hidden IDE editor mounted when the worktree still has open files AND Company Mode is not showing its own code editor.
   const keepAliveWorktreeId = keepAliveTarget?.worktreeId ?? null
   const keepAliveHasOpenFiles = useAppStore(

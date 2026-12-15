@@ -3,7 +3,7 @@ import { ExternalLink, Loader2, Mail, Users } from 'lucide-react'
 import type { AccountDeletionTeamBlocker } from '../../../../../../shared/orca-profiles/account-deletion'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
-import { ACCOUNT_DELETION_SUPPORT_MAILTO } from './DeleteAccountErrorNotices'
+import { ACCOUNT_DELETION_SUPPORT_URL } from './DeleteAccountErrorNotices'
 
 export const ACCOUNT_DELETION_EMAIL_SLOT = '\uE000'
 const EMAIL_SLOT_PATTERN = /<([A-Za-z][A-Za-z0-9_-]*)>\uE000<\/\1>|\uE000/
@@ -52,13 +52,13 @@ export function AccountDeletionBlockersBox({
           <Mail aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
           <p className="min-w-0 flex-1 text-xs leading-[18px] text-muted-foreground">
             {t(
-              'settings.deleteAccount.blocker.manualSupportDetail',
-              'We’ll help you delete it by email.'
+              'pelago.settings.deleteAccount.blocker.manualSupportDetail',
+              'We’ll help you delete it via Pelago Support.'
             )}
           </p>
           <Button asChild variant="outline" size="xs" className="shrink-0">
-            <a href={ACCOUNT_DELETION_SUPPORT_MAILTO}>
-              {t('settings.deleteAccount.blocker.emailSupport', 'Email help@stably.ai')}
+            <a href={ACCOUNT_DELETION_SUPPORT_URL} target="_blank" rel="noreferrer">
+              {t('pelago.settings.deleteAccount.blocker.openSupport', 'Open Pelago Support')}
             </a>
           </Button>
         </div>

@@ -1,7 +1,6 @@
 // Presentational secret-warning and dry-run import preview panels inside PelagoCompanySnapshotDialog.
 import { useId } from 'react'
 import { AlertTriangle, Info, ShieldAlert } from 'lucide-react'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
@@ -10,6 +9,7 @@ import type {
   PelagoSnapshotImportMode,
   PelagoSnapshotSecretFinding
 } from '../../../../shared/ztc-bots/pelago-company-snapshot-schema'
+import { PelagoSnapshotDiffBadges } from './PelagoCompanySnapshotDiffBadges'
 import type { PelagoSnapshotPreviewSummary } from './pelago-company-snapshot-import'
 
 const MAX_VISIBLE_FINDINGS = 12
@@ -127,11 +127,20 @@ export function PelagoSnapshotImportPreviewPanel({
             >
               {mode === 'merge'
                 ? t('pelago.snapshot.modeMerge', 'Merge (fill missing)')
-                : t('pelago.snapshot.modeReplace', 'Replace (overwrite)')}
+                : t('pelago.snapshot.modeReplace', 'Replace (overwrite matching)')}
             </Button>
           ))}
         </div>
       </div>
+
+      {importMode === 'replace' ? (
+        <p className="text-3xs text-muted-foreground">
+          {t(
+            'pelago.snapshot.modeReplaceHint',
+            'Updates matching records and overwrites shared SOUL/MEMORY and model overrides without deleting unrelated local records.'
+          )}
+        </p>
+      ) : null}
 
       <div className="grid grid-cols-3 gap-2 text-2xs tabular-nums">
         <div className="rounded-md border border-border/70 bg-background/80 px-2.5 py-1.5">
@@ -160,102 +169,7 @@ export function PelagoSnapshotImportPreviewPanel({
         </div>
       </div>
 
-      <div className="flex flex-wrap gap-1.5">
-        {diff.modelOverridesCount > 0 ? (
-          <Badge variant="outline">
-            {t('pelago.snapshot.diffOverrides', '{{count}} model override(s)', {
-              count: diff.modelOverridesCount
-            })}
-          </Badge>
-        ) : null}
-        {diff.willUpdateGovernance ? (
-          <Badge variant="secondary">
-            {t('pelago.snapshot.diffGovernance', 'Governance settings')}
-          </Badge>
-        ) : null}
-        {diff.willUpdateDefaults ? (
-          <Badge variant="secondary">{t('pelago.snapshot.diffDefaults', 'Shared defaults')}</Badge>
-        ) : null}
-        {diff.willUpdateSoul ? <Badge variant="secondary">SOUL.md</Badge> : null}
-        {diff.willUpdateMemory ? (
-          <Badge variant="secondary">
-            {diff.memoryFactsToAdd > 0 ? `MEMORY.md (+${diff.memoryFactsToAdd})` : 'MEMORY.md'}
-          </Badge>
-        ) : null}
-        {diff.sharedTopicsToAdd > 0 || diff.sharedTopicsToUpdate > 0 ? (
-          <Badge variant="outline">
-            <span className="tabular-nums">
-              {t('pelago.snapshot.diffTopics', 'Topics: +{{add}} / ~{{update}}', {
-                add: diff.sharedTopicsToAdd,
-                update: diff.sharedTopicsToUpdate
-              })}
-            </span>
-          </Badge>
-        ) : null}
-        {diff.botsToAdd > 0 || diff.botsToUpdate > 0 ? (
-          <Badge variant="outline">
-            <span className="tabular-nums">
-              {t('pelago.snapshot.diffEmployees', 'Employees: +{{add}} / ~{{update}}', {
-                add: diff.botsToAdd,
-                update: diff.botsToUpdate
-              })}
-            </span>
-          </Badge>
-        ) : null}
-        {diff.willUpdateCompanyPolicy ? (
-          <Badge variant="secondary">
-            {t('pelago.snapshot.diffCompanyPolicy', 'Routing policy')}
-          </Badge>
-        ) : null}
-        {diff.modelFabricProvidersToAdd > 0 || diff.modelFabricProvidersToUpdate > 0 ? (
-          <Badge variant="outline">
-            <span className="tabular-nums">
-              {t('pelago.snapshot.diffProviders', 'Providers: +{{add}} / ~{{update}}', {
-                add: diff.modelFabricProvidersToAdd,
-                update: diff.modelFabricProvidersToUpdate
-              })}
-            </span>
-          </Badge>
-        ) : null}
-        {diff.modelFabricRouteGroupsToAdd > 0 || diff.modelFabricRouteGroupsToUpdate > 0 ? (
-          <Badge variant="outline">
-            <span className="tabular-nums">
-              {t('pelago.snapshot.diffRouteGroups', 'Route groups: +{{add}} / ~{{update}}', {
-                add: diff.modelFabricRouteGroupsToAdd,
-                update: diff.modelFabricRouteGroupsToUpdate
-              })}
-            </span>
-          </Badge>
-        ) : null}
-        {diff.a2aPeersToAdd > 0 || diff.a2aPeersToUpdate > 0 ? (
-          <Badge variant="outline">
-            <span className="tabular-nums">
-              {t('pelago.snapshot.diffA2aPeers', 'A2A Peers: +{{add}} / ~{{update}}', {
-                add: diff.a2aPeersToAdd,
-                update: diff.a2aPeersToUpdate
-              })}
-            </span>
-          </Badge>
-        ) : null}
-        {diff.remoteAgentPipelineCount > 0 ? (
-          <Badge variant="outline">
-            <span className="tabular-nums">
-              {t('pelago.snapshot.diffRemoteSteps', '{{count}} remote A2A pipeline(s)', {
-                count: diff.remoteAgentPipelineCount
-              })}
-            </span>
-          </Badge>
-        ) : null}
-        {diff.scheduledPipelineCount > 0 ? (
-          <Badge variant="outline">
-            <span className="tabular-nums">
-              {t('pelago.snapshot.diffSchedulesDisarmed', '{{count}} schedule(s) (imported off)', {
-                count: diff.scheduledPipelineCount
-              })}
-            </span>
-          </Badge>
-        ) : null}
-      </div>
+      <PelagoSnapshotDiffBadges diff={diff} />
 
       {diff.modelFabricProvidersMissingKeys > 0 ? (
         <div
@@ -285,14 +199,30 @@ export function PelagoSnapshotImportPreviewPanel({
         </div>
       ) : null}
 
-      {diff.crossHostRuleCount > 0 ? (
+      {diff.remoteSkippedA2aPeerCount > 0 || diff.remoteSkippedPrivilegedPipelineCount > 0 ? (
         <div className="flex items-start gap-1.5 text-3xs text-muted-foreground">
           <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden />
           <span>
             {t(
-              'pelago.snapshot.crossHostRulesHint',
-              '{{count}} event rule(s) reference specific employee or automation IDs — re-select targets after importing onto a different host.',
-              { count: diff.crossHostRuleCount }
+              'pelago.snapshot.remoteHostSkippedHint',
+              'Remote host safety: {{peers}} A2A peer(s) and {{pipelines}} shell/file-writing pipeline(s) are skipped on remote hosts.',
+              {
+                peers: diff.remoteSkippedA2aPeerCount,
+                pipelines: diff.remoteSkippedPrivilegedPipelineCount
+              }
+            )}
+          </span>
+        </div>
+      ) : null}
+
+      {diff.crossHostRuleCount > 0 || diff.crossHostPipelineCount > 0 ? (
+        <div className="flex items-start gap-1.5 text-3xs text-muted-foreground">
+          <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+          <span>
+            {t(
+              'pelago.snapshot.crossHostRefsHint',
+              '{{rules}} event rule(s) and {{pipelines}} pipeline(s) reference specific employee/department/automation IDs — known employees and departments are auto-remapped, and any unresolved targets will be flagged after import.',
+              { rules: diff.crossHostRuleCount, pipelines: diff.crossHostPipelineCount }
             )}
           </span>
         </div>
@@ -363,7 +293,9 @@ export function PelagoSnapshotImportPreviewPanel({
         </div>
       ) : null}
 
-      {diff.shellCommandRuleCount + diff.shellGatePipelineCount > 0 ? (
+      {diff.shellCommandRuleCount +
+        Math.max(0, diff.shellGatePipelineCount - diff.remoteSkippedPrivilegedPipelineCount) >
+      0 ? (
         <div className="flex items-start gap-2 rounded-md border border-border bg-background/80 p-2">
           <Checkbox
             id={shellCheckboxId}
@@ -377,7 +309,14 @@ export function PelagoSnapshotImportPreviewPanel({
               {t(
                 'pelago.snapshot.includeShellRulesAndPipelines',
                 'Include {{count}} shell command rule(s) / shell-gate SOP pipeline(s) (skipped by default for safety)',
-                { count: diff.shellCommandRuleCount + diff.shellGatePipelineCount }
+                {
+                  count:
+                    diff.shellCommandRuleCount +
+                    Math.max(
+                      0,
+                      diff.shellGatePipelineCount - diff.remoteSkippedPrivilegedPipelineCount
+                    )
+                }
               )}
             </span>
           </Label>

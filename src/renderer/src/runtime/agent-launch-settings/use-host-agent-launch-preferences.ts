@@ -30,6 +30,9 @@ function preferencesForWorkspace(state: AppState, workspace: ProspectiveWorkspac
   const desktop: AgentLaunchPreferences = {
     defaultTuiAgent: state.settings?.defaultTuiAgent,
     disabledTuiAgents: state.settings?.disabledTuiAgents,
+    ...(state.settings?.pelagoEnabledExternalAgents !== undefined
+      ? { pelagoEnabledExternalAgents: state.settings.pelagoEnabledExternalAgents }
+      : {}),
     ...(state.settings?.agentLaunchChoices !== undefined
       ? { agentLaunchChoices: state.settings.agentLaunchChoices }
       : {})
@@ -201,8 +204,8 @@ export function useHostAgentMenuSettings(
       ...desktopSettings,
       defaultTuiAgent,
       disabledTuiAgents,
-      // Local desktop opt-in external IDE filter and default Model Fabric never override remote hosts.
-      pelagoEnabledExternalAgents: undefined,
+      // Preserve the user's opt-in external CLI filter from global settings while keeping default Model Fabric local-only.
+      pelagoEnabledExternalAgents: desktopSettings?.pelagoEnabledExternalAgents,
       pelagoDefaultModelFabric: null,
       agentLaunchChoices,
       agentDefaultArgs,

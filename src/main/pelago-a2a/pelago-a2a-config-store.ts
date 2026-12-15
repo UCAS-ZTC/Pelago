@@ -67,6 +67,7 @@ function runKeyedOp<T>(filePath: string, task: () => Promise<T>): Promise<T> {
 }
 
 export type PelagoA2aConfigStore = {
+  readonly filePath?: string
   read: () => Promise<PelagoA2aPersistedConfig>
   readIfExists: () => Promise<PelagoA2aPersistedConfig | null>
   write: (config: PelagoA2aPersistedConfig) => Promise<void>
@@ -81,6 +82,7 @@ export function createPelagoA2aConfigStore(
   filePath: string = defaultPelagoA2aConfigPath()
 ): PelagoA2aConfigStore {
   return {
+    filePath,
     read: () =>
       runKeyedOp(filePath, async () => {
         const res = await readLastGoodJson(filePath, validatePersistedConfig)

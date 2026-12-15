@@ -311,4 +311,41 @@ describe('pelago-governance-gate security boundaries', () => {
       }).verdict
     ).toBe('deny')
   })
+
+  it('requires owner approval in Mode C (approval) even when temporary manage_own_soul grant exists', () => {
+    const modeCResult = evaluatePelagoGovernanceAccess({
+      isOwnerCaller: false,
+      callerBot: WORKER,
+      turnActsForOwner: true,
+      bots: BOTS,
+      policy: 'approval',
+      activeDelegation: makeDelegation(['manage_own_soul']),
+      request: {
+        action: 'bot.configure',
+        targetBotId: 'fe',
+        touchesSoul: true
+      }
+    })
+    expect(modeCResult.verdict).toBe('propose')
+    if (modeCResult.verdict === 'propose') {
+      expect(modeCResult.authorizedByBotId).toBe('chief')
+      expect(modeCResult.delegationId).toBe('D-1')
+    }
+
+    // In balanced mode, the same temporary manage_own_soul grant still allows direct self-SOUL edits.
+    const modeAResult = evaluatePelagoGovernanceAccess({
+      isOwnerCaller: false,
+      callerBot: WORKER,
+      turnActsForOwner: true,
+      bots: BOTS,
+      policy: 'balanced',
+      activeDelegation: makeDelegation(['manage_own_soul']),
+      request: {
+        action: 'bot.configure',
+        targetBotId: 'fe',
+        touchesSoul: true
+      }
+    })
+    expect(modeAResult.verdict).toBe('allow')
+  })
 })

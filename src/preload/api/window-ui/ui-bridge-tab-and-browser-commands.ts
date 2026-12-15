@@ -180,11 +180,8 @@ export const uiTabAndBrowserCommandsApi = {
     ipcRenderer.on('ui:toggleStatusBar', listener)
     return () => ipcRenderer.removeListener('ui:toggleStatusBar', listener)
   },
-  onExportPdfRequested: (callback: () => void): (() => void) => {
-    const listener = (_event: Electron.IpcRendererEvent) => callback()
-    ipcRenderer.on('export:requestPdf', listener)
-    return () => ipcRenderer.removeListener('export:requestPdf', listener)
-  },
+  // Retired IPC channel (no main-process emitter); retained as no-op for PreloadApi compatibility.
+  onExportPdfRequested: (_callback: () => void): (() => void) => () => {},
   onAppMenuPaste: (callback: () => void): (() => void) => {
     const listener = (_event: Electron.IpcRendererEvent) => callback()
     ipcRenderer.on('ui:appMenuPaste', listener)

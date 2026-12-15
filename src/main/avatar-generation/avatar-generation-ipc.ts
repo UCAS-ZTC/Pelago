@@ -8,7 +8,8 @@ import {
   AVATAR_IMAGE_AGENTS,
   MAX_AVATAR_DESCRIPTION_CHARS,
   type AvatarGenerationCapability,
-  type AvatarGenerationResult
+  type AvatarGenerationResult,
+  type AvatarImageAgent
 } from '../../shared/avatar-generation/avatar-generation-contract'
 import { avatarGenerationPrompt } from '../../shared/avatar-generation/avatar-generation-prompt'
 import {
@@ -22,11 +23,13 @@ import {
 import { abortWhenOwnerDocumentEnds } from './avatar-run-owner-lifetime'
 import { runAvatarImageAgent } from './avatar-image-agent-run'
 
+const ACCEPTED_AVATAR_IMAGE_AGENTS = [...AVATAR_IMAGE_AGENTS, 'pelago-direct'] as const
+
 const GenerateArgs = lazyZodSchema(() =>
   z.object({
     requestId: z.string().min(1).max(128),
     description: z.string().trim().min(1).max(MAX_AVATAR_DESCRIPTION_CHARS),
-    agent: z.enum(AVATAR_IMAGE_AGENTS)
+    agent: z.enum(ACCEPTED_AVATAR_IMAGE_AGENTS)
   })
 )
 const CancelArgs = lazyZodSchema(() => z.object({ requestId: z.string().min(1).max(128) }))
@@ -79,8 +82,9 @@ export function registerAvatarGenerationHandlers(
       runs.set(requestId, controller)
       const releaseOwner = abortWhenOwnerDocumentEnds(event.sender, controller)
       // The picker offers only agents the probe found; a stale pick is refused, not swapped.
+      const agentId = agent as AvatarImageAgent
       const found = (await capability().catch(() => null))?.agents.find(
-        (entry) => entry.agent === agent
+        (entry) => entry.agent === agentId
       )
       if (!found || found.status === 'signed-out') {
         releaseOwner()
@@ -90,17 +94,17 @@ export function registerAvatarGenerationHandlers(
         if (found) {
           // The next click probes again, so signing in elsewhere takes effect at once.
           cached = null
-          return { ok: false, error: 'signed-out', agent }
+          return { ok: false, error: 'signed-out', agent: agentId }
         }
-        return { ok: false, error: 'unavailable', agent }
+        return { ok: false, error: 'unavailable', agent: agentId }
       }
       try {
-        const env = await envFor(agent)
+        const env = agent === 'pelago-direct' ? undefined : await envFor(agent)
         if (controller.signal.aborted) {
-          return { ok: false, error: 'canceled', agent }
+          return { ok: false, error: 'canceled', agent: agentId }
         }
         if (env === null) {
-          return { ok: false, error: 'failed', agent }
+          return { ok: false, error: 'failed', agent: agentId }
         }
         const prompt = avatarGenerationPrompt(description)
         const outcome = await runAvatarImageAgent({
@@ -110,15 +114,15 @@ export function registerAvatarGenerationHandlers(
           signal: controller.signal
         })
         if (controller.signal.aborted) {
-          return { ok: false, error: 'canceled', agent }
+          return { ok: false, error: 'canceled', agent: agentId }
         }
         if (outcome.ok) {
-          return { ok: true, agent, image: outcome.image }
+          return { ok: true, agent: agentId, image: outcome.image }
         }
         if (outcome.error === 'signed-out') {
           cached = null
         }
-        return { ok: false, error: outcome.error, agent }
+        return { ok: false, error: outcome.error, agent: agentId }
       } finally {
         releaseOwner()
         if (runs.get(requestId) === controller) {

@@ -121,10 +121,10 @@ export function parseXlsxSheetsForPreview(text: string): {
       sheets.push(current)
       continue
     }
-    if (!line.trim()) {
-      continue
-    }
     if (!current) {
+      if (!line.trim()) {
+        continue
+      }
       current = {
         name: 'Sheet1',
         headers: [],
@@ -136,14 +136,17 @@ export function parseXlsxSheetsForPreview(text: string): {
       sheets.push(current)
     }
     sheetRowCount += 1
+    if (!line.trim()) {
+      continue
+    }
     const rawCells = line.split('\t')
     if (rawCells.length > MAX_PREVIEW_COLS) {
       truncated = true
     }
     const cells = rawCells.slice(0, MAX_PREVIEW_COLS)
-    if (sheetRowCount === 1) {
+    if (current.headers.length === 0) {
       current.headers = cells.map((c, idx) => c.trim().slice(0, 32) || `col_${idx + 1}`)
-      current.headerRowNumber = 1
+      current.headerRowNumber = sheetRowCount
       current.headerLineNumber = lineNumber
     } else if (current.rows.length < MAX_PREVIEW_ROWS_PER_SHEET) {
       current.rows.push({ rowNumber: sheetRowCount, lineNumber, cells })

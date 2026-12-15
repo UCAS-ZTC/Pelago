@@ -9,6 +9,7 @@ import {
 import { resolveGrokHomeDir } from '../../shared/agent-hook-listener/providers/grok/grok-session-paths'
 import { spawnSourceControlAgent } from '../text-generation/execution/source-control-agent-launch'
 import { killSourceControlAgentProcess } from '../text-generation/execution/source-control-agent-termination'
+import { isModelFabricAvatarGenerationReady } from './model-fabric-avatar-generation'
 
 const PROBE_TIMEOUT_MS = 10_000
 
@@ -98,18 +99,26 @@ const AGENT_PROBES: Record<
 export async function probeAvatarGenerationCapability(
   envFor: AvatarAgentEnv
 ): Promise<AvatarGenerationCapability> {
-  const probes = await Promise.all(
-    AVATAR_IMAGE_AGENTS.map(async (agent) => {
-      const env = await envFor(agent)
-      if (env === null) {
-        return { agent, probe: 'unavailable' as const }
-      }
-      return { agent, probe: await AGENT_PROBES[agent](env) }
-    })
+  const [probes, directReady] = await Promise.all([
+    Promise.all(
+      AVATAR_IMAGE_AGENTS.map(async (agent) => {
+        const env = await envFor(agent)
+        if (env === null) {
+          return { agent, probe: 'unavailable' as const }
+        }
+        return { agent, probe: await AGENT_PROBES[agent](env) }
+      })
+    ),
+    isModelFabricAvatarGenerationReady().catch(() => false)
+  ])
+  const cliAgents = probes.flatMap(({ agent, probe }) =>
+    probe === 'unavailable' ? [] : [{ agent, status: probe }]
   )
+  // Expose built-in Pelago Direct when a compatible OpenAI / OpenAI-compatible Model Fabric provider is ready.
+  const directAgents = directReady
+    ? [{ agent: 'pelago-direct' as unknown as AvatarImageAgent, status: 'ready' as const }]
+    : []
   return {
-    agents: probes.flatMap(({ agent, probe }) =>
-      probe === 'unavailable' ? [] : [{ agent, status: probe }]
-    )
+    agents: [...directAgents, ...cliAgents]
   }
 }

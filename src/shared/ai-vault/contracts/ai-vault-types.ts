@@ -4,6 +4,7 @@ import type { AgentSessionAccountHome } from '../../agent-session/lifecycle/acco
 import type { ExecutionHostId, ExecutionHostScope } from '../../execution-host/execution-host'
 
 export const AI_VAULT_AGENTS = [
+  'pelago-direct',
   'claude',
   'codebuddy',
   'qoder',
@@ -67,6 +68,7 @@ export type AiVaultSearchSort = (typeof AI_VAULT_SEARCH_SORTS)[number]
 export type AiVaultGroup = 'project' | 'folder' | 'agent'
 
 export const AI_VAULT_AGENT_LABELS = {
+  'pelago-direct': 'Pelago Direct',
   claude: 'Claude',
   codebuddy: 'CodeBuddy',
   qoder: 'Qoder',

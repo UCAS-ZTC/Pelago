@@ -1,4 +1,5 @@
 // Executes and settles one Pelago Direct turn row (`running` -> `completed` | `interrupted`).
+import type { AgentSessionContextUsage } from '../../shared/agent-session/conversation-context/agent-session-context-usage'
 import type { NativeChatBlock } from '../../shared/native-chat/native-chat-types'
 import { readCompanyModelPolicy } from '../bots/pelago-model-routing/pelago-model-registry-store'
 import { getHostModelFabricService } from '../model-fabric/model-fabric-runtime-service'
@@ -47,6 +48,7 @@ export async function executePelagoDirectSessionTurn(
 ): Promise<void> {
   let outcome: 'completed' | 'interrupted' | 'failed' = 'failed'
   let errorMessage: string | undefined
+  let contextUsage: AgentSessionContextUsage | undefined
   let vaultSecrets: readonly string[] = []
   let mcpPrepared = false
   try {
@@ -192,6 +194,7 @@ export async function executePelagoDirectSessionTurn(
       sessionId: args.sessionId,
       agent: 'pelago-direct',
       ...(liveBot ? { botId: liveBot.id } : {}),
+      actsForOwner,
       worktreeId: args.worktreeId ?? null,
       fence: args.fence,
       spawnToken: args.spawnToken,
@@ -199,6 +202,7 @@ export async function executePelagoDirectSessionTurn(
       turnScope: args.turnScope,
       selection: policyResult.selection,
       explicitSelection: policyResult.downgraded ? false : args.explicit,
+      ...(args.reasoningEffort ? { reasoningEffort: args.reasoningEffort } : {}),
       policyVerified: true,
       systemPrompts,
       history: scrubbedHistory,
@@ -242,6 +246,7 @@ export async function executePelagoDirectSessionTurn(
     })
     outcome = res.outcome
     errorMessage = res.errorMessage
+    contextUsage = res.contextUsage
   } catch (error) {
     outcome = args.controller.signal.aborted ? 'interrupted' : 'failed'
     const raw = error instanceof Error ? error.message : 'Pelago Direct turn failed.'
@@ -251,7 +256,7 @@ export async function executePelagoDirectSessionTurn(
       args.mcpBridge?.endTurn()
     }
     args.prompts.cancelAll()
-    settlePelagoDirectTurn({ ...args, outcome, errorMessage })
+    settlePelagoDirectTurn({ ...args, outcome, errorMessage, contextUsage })
     args.onDone()
   }
 }

@@ -61,27 +61,21 @@ export type ZtcEventActionExecutorDeps = {
     input: Record<string, unknown>
     worktreeId?: string
     event: ZtcEventEnvelope
+    ruleId?: string
   }) => Promise<string>
 }
 
 function asCardStatus(raw: string | undefined): ZtcCardStatus | undefined {
-  if (!raw) {
-    return undefined
-  }
-  const trimmed = raw.trim()
-  return ZTC_CARD_STATUSES.find((status) => status === trimmed)
+  const trimmed = raw?.trim()
+  return trimmed ? ZTC_CARD_STATUSES.find((status) => status === trimmed) : undefined
 }
 
 function parseStrictFiniteNumber(raw: unknown): number | null {
   if (typeof raw === 'number') {
     return Number.isFinite(raw) ? raw : null
   }
-  if (typeof raw === 'string') {
-    const trimmed = raw.trim()
-    if (!trimmed) {
-      return null
-    }
-    const num = Number(trimmed)
+  if (typeof raw === 'string' && raw.trim() !== '') {
+    const num = Number(raw.trim())
     return Number.isFinite(num) ? num : null
   }
   return null
@@ -92,12 +86,33 @@ function resolveCardOwnerBotId(
   action: { shared?: boolean; ownerBotId?: string },
   event: ZtcEventEnvelope
 ): string {
-  const raw = action.shared
-    ? ZTC_CARD_SHARED_OWNER_ID
-    : (action.ownerBotId ?? ZTC_CARD_SHARED_OWNER_ID)
+  const raw = action.shared ? ZTC_CARD_SHARED_OWNER_ID : (action.ownerBotId ?? ZTC_CARD_SHARED_OWNER_ID)
   return raw === ZTC_CARD_SHARED_OWNER_ID
     ? ZTC_CARD_SHARED_OWNER_ID
     : (deps.resolveBotId?.(raw, event.actorBotId) ?? raw)
+}
+
+function renderRunPipelineInput(
+  inputTemplate: Record<string, unknown> | undefined,
+  event: ZtcEventEnvelope
+): Record<string, unknown> {
+  if (inputTemplate) {
+    return renderZtcObjectTemplate(inputTemplate, event)
+  }
+  const safeResult: Record<string, unknown> = {}
+  if (event.result && typeof event.result === 'object' && !Array.isArray(event.result)) {
+    for (const [k, v] of Object.entries(event.result)) {
+      if (k !== '__proto__' && k !== 'constructor' && k !== 'prototype') {
+        safeResult[k] = v
+      }
+    }
+  }
+  return {
+    ...safeResult,
+    eventType: event.type,
+    subject: event.subject ?? (typeof safeResult.subject === 'string' ? safeResult.subject : ''),
+    result: event.result
+  }
 }
 
 function eventEnvVars(event: ZtcEventEnvelope): Record<string, string> {
@@ -147,47 +162,30 @@ export async function executeZtcEventRoute(
       const x =
         renderZtcTemplate(action.xTemplate, event).trim() ||
         new Date(event.occurredAt).toISOString()
-      const detailMd = action.detailMarkdownTemplate
-        ? renderZtcTemplate(action.detailMarkdownTemplate, event)
-        : undefined
-      const ownerBotId = resolveCardOwnerBotId(deps, action, event)
+      const detailMd = action.detailMarkdownTemplate ? renderZtcTemplate(action.detailMarkdownTemplate, event) : undefined
       const card = await deps.botCards.patchPoint({
         cardId: action.cardId,
-        ownerBotId,
+        ownerBotId: resolveCardOwnerBotId(deps, action, event),
         blockId: action.blockId,
         seriesId: action.seriesId,
         seriesName: action.seriesName,
         x,
         y,
-        status: asCardStatus(
-          action.statusTemplate ? renderZtcTemplate(action.statusTemplate, event) : undefined
-        ),
-        subtitle: action.subtitleTemplate
-          ? renderZtcTemplate(action.subtitleTemplate, event)
-          : undefined,
+        status: asCardStatus(action.statusTemplate ? renderZtcTemplate(action.statusTemplate, event) : undefined),
+        subtitle: action.subtitleTemplate ? renderZtcTemplate(action.subtitleTemplate, event) : undefined,
         drillDown: detailMd
-          ? {
-              title: action.detailTitleTemplate
-                ? renderZtcTemplate(action.detailTitleTemplate, event)
-                : `${action.seriesId} @ ${x}`,
-              markdown: detailMd
-            }
+          ? { title: action.detailTitleTemplate ? renderZtcTemplate(action.detailTitleTemplate, event) : `${action.seriesId} @ ${x}`, markdown: detailMd }
           : undefined,
         maxPoints: action.maxPoints
       })
       summary = `Patched card "${card.cardId}" (${action.seriesId} @ ${x} = ${y}) -> v${card.version}`
     } else if (action.kind === 'upsert_card') {
-      const ownerBotId = resolveCardOwnerBotId(deps, action, event)
       const card = await deps.botCards.upsert({
         cardId: action.cardId,
-        ownerBotId,
+        ownerBotId: resolveCardOwnerBotId(deps, action, event),
         title: renderZtcTemplate(action.titleTemplate, event),
-        subtitle: action.subtitleTemplate
-          ? renderZtcTemplate(action.subtitleTemplate, event)
-          : undefined,
-        status: asCardStatus(
-          action.statusTemplate ? renderZtcTemplate(action.statusTemplate, event) : undefined
-        ),
+        subtitle: action.subtitleTemplate ? renderZtcTemplate(action.subtitleTemplate, event) : undefined,
+        status: asCardStatus(action.statusTemplate ? renderZtcTemplate(action.statusTemplate, event) : undefined),
         tags: action.tags,
         blocks: [{ type: 'markdown', content: renderZtcTemplate(action.markdownTemplate, event) }]
       })
@@ -209,19 +207,14 @@ export async function executeZtcEventRoute(
             : `Command failed (exitCode=${outcome.exitCode ?? 'null'}): ${outcome.stderr.trim().slice(0, 240)}`
         )
       }
-      let parsedResult: Record<string, unknown> = {
-        exitCode: outcome.exitCode,
-        stdout: outcome.stdout.trim()
-      }
+      let parsedResult: Record<string, unknown> = { exitCode: outcome.exitCode, stdout: outcome.stdout.trim() }
       try {
         const maybeJson: unknown = JSON.parse(outcome.stdout.trim())
         if (maybeJson && typeof maybeJson === 'object' && !Array.isArray(maybeJson)) {
           // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: verified plain JSON object.
           parsedResult = maybeJson as Record<string, unknown>
         }
-      } catch {
-        // Plain text stdout: keep default wrapper.
-      }
+      } catch { /* Plain text stdout: keep default wrapper. */ }
       summary = `Command exited 0 (${outcome.stdout.trim().slice(0, 80)})`
       if (action.emitResultEventType) {
         await deps.emitChained({
@@ -229,11 +222,7 @@ export async function executeZtcEventRoute(
           source: `rule:${rule.id}`,
           subject: event.subject,
           actorBotId: event.actorBotId,
-          payload: {
-            parentType: event.type,
-            command: action.command,
-            exitCode: outcome.exitCode
-          },
+          payload: { parentType: event.type, command: action.command, exitCode: outcome.exitCode },
           result: parsedResult,
           correlationId: event.correlationId,
           parentEventId: event.eventId,
@@ -242,15 +231,11 @@ export async function executeZtcEventRoute(
         })
       }
     } else if (action.kind === 'emit_event') {
-      const payload = action.payloadTemplate
-        ? renderZtcObjectTemplate(action.payloadTemplate, event)
-        : {}
+      const payload = action.payloadTemplate ? renderZtcObjectTemplate(action.payloadTemplate, event) : {}
       await deps.emitChained({
         type: action.eventType,
         source: `rule:${rule.id}`,
-        subject: action.subjectTemplate
-          ? renderZtcTemplate(action.subjectTemplate, event)
-          : event.subject,
+        subject: action.subjectTemplate ? renderZtcTemplate(action.subjectTemplate, event) : event.subject,
         actorBotId: event.actorBotId,
         payload,
         result: payload,
@@ -264,9 +249,7 @@ export async function executeZtcEventRoute(
       if (!deps.notifyIm) {
         throw new Error('IM Bridge notification handler is unavailable on this host.')
       }
-      const title = action.titleTemplate
-        ? renderZtcTemplate(action.titleTemplate, event).trim()
-        : undefined
+      const title = action.titleTemplate ? renderZtcTemplate(action.titleTemplate, event).trim() : undefined
       const message = renderZtcTemplate(action.messageTemplate, event).trim()
       if (!message) {
         throw new Error('notify_im messageTemplate rendered to empty text.')
@@ -282,14 +265,12 @@ export async function executeZtcEventRoute(
       if (!deps.runPipeline) {
         throw new Error('SOP Pipeline runner is unavailable on this host.')
       }
-      const renderedInput = action.inputTemplate
-        ? renderZtcObjectTemplate(action.inputTemplate, event)
-        : { eventType: event.type, subject: event.subject ?? '', result: event.result }
       summary = await deps.runPipeline({
         pipelineId: action.pipelineId,
-        input: renderedInput,
+        input: renderRunPipelineInput(action.inputTemplate, event),
         worktreeId: action.worktreeId,
-        event
+        event,
+        ruleId: rule.id
       })
     }
     return {

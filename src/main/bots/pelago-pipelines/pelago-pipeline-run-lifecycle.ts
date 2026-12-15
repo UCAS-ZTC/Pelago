@@ -5,7 +5,9 @@ import {
   type PelagoPipelineDefinition,
   type PelagoPipelineRun
 } from '../../../shared/ztc-bots/pelago-pipeline-contract'
+import { clearDryRunArtifacts } from './pelago-pipeline-dryrun-artifacts'
 import type { PelagoPipelineEngineDeps } from './pelago-pipeline-engine'
+import { settlePausedPipelineRun } from './pelago-pipeline-pause-settlement'
 import {
   PipelinePauseSignal,
   executePipelineNode,
@@ -216,54 +218,7 @@ export async function executePipelineRunLifecycle(args: {
     }
     const ts = now()
     if (error instanceof PipelinePauseSignal) {
-      if (
-        error.reason === 'human_approval' &&
-        deps.createApprovalProposal &&
-        !claimed.dryRunSinks
-      ) {
-        const proposalId = await deps
-          .createApprovalProposal({
-            run: claimed,
-            title: error.approvalTitle ?? 'Pipeline approval required',
-            prompt: error.approvalPrompt ?? 'Approve to continue pipeline.',
-            stepExecId: error.stepExecId
-          })
-          .catch(() => null)
-        if (proposalId) {
-          claimed.cursor.pendingApprovalProposalId = proposalId
-        }
-      }
-      const paused = await store.updateRunState(claimed.runId, ['working'], {
-        status: 'input-required',
-        pausedReason: error.reason,
-        pauseRequested: false,
-        state: claimed.state,
-        cursor: claimed.cursor,
-        artifactIds: claimed.artifactIds,
-        totalCostUsd: claimed.totalCostUsd,
-        updatedAt: ts
-      })
-      if (!paused) {
-        return (await store.getRun(claimed.runId)) ?? claimed
-      }
-      await store.appendTrajectory({
-        eventId: `ptraj_${randomUUID().slice(0, 12)}`,
-        runId: claimed.runId,
-        stepExecId: error.stepExecId ?? null,
-        nodeId: claimed.cursor.activeNodeId ?? null,
-        iteration: null,
-        kind: 'run_paused',
-        summary: `Paused (${error.reason}): ${error.approvalPrompt ?? error.message}`,
-        data: { pausedReason: error.reason },
-        createdAt: ts
-      })
-      deps.notifyChanged()
-      await emitIfLive(
-        'pipeline.run.paused',
-        { pausedReason: error.reason },
-        { ok: false, status: 'input-required', pausedReason: error.reason }
-      )
-      return paused
+      return settlePausedPipelineRun({ deps, claimed, def, error, ts, emitIfLive })
     }
 
     const current = await store.getRun(claimed.runId)
@@ -304,6 +259,9 @@ export async function executePipelineRunLifecycle(args: {
     return failed
   } finally {
     clearTimeout(runTimer)
+    if (claimed.dryRunSinks) {
+      clearDryRunArtifacts(claimed.runId)
+    }
     if (activeControllers.get(claimed.runId) === controller) {
       activeControllers.delete(claimed.runId)
     }

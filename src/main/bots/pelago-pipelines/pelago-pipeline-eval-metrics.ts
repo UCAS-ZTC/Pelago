@@ -5,11 +5,15 @@ import type {
   PelagoPipelineRun,
   PelagoPipelineStepExecution
 } from '../../../shared/ztc-bots/pelago-pipeline-contract'
+import { computeEvalOutputSimilarity } from './pelago-pipeline-eval-similarity'
 
 export type SummarizedRunMetrics = {
   groundingRate: number | null
   gatesPassed: number
   gatesTotal: number
+  skippedShellGates: number
+  simulatedRemoteSteps: number
+  simulatedRemoteNodeIds: string[]
   iterations: number
   durationMs: number
   costUsd: number
@@ -31,15 +35,29 @@ export function summarizeRunMetrics(
     .filter((s) => s.nodeKind === 'agent_step')
     .map((s) => s.verification?.groundingRate)
     .filter((v): v is number => typeof v === 'number' && Number.isFinite(v))
-  const gates = steps.filter((s) => s.nodeKind === 'gate_step' && s.gateResult)
-  const gatesPassed = gates.filter((s) => s.gateResult?.passed).length
+  const allGates = steps.filter((s) => s.nodeKind === 'gate_step' && s.gateResult)
+  const skippedShellGates = allGates.filter(
+    (s) => s.gateResult?.skipped === true || s.gateResult?.simulated === true
+  ).length
+  const realGates = allGates.filter(
+    (s) => s.gateResult?.skipped !== true && s.gateResult?.simulated !== true
+  )
+  const gatesPassed = realGates.filter((s) => s.gateResult?.passed).length
+  const simulatedRemotes = steps.filter(
+    (s) =>
+      s.nodeKind === 'remote_agent_step' &&
+      (s.output?.dryRun === true || s.output?.simulated === true)
+  )
   const maxIter = steps.reduce((acc, s) => Math.max(acc, s.iteration), 1)
   const durationMs = run.settledAt && run.startedAt ? Math.max(0, run.settledAt - run.startedAt) : 0
   const sequence = steps.map((s) => `${s.nodeId}:${s.status}`)
   return {
     groundingRate: average(groundingRates),
     gatesPassed,
-    gatesTotal: gates.length,
+    gatesTotal: realGates.length,
+    skippedShellGates,
+    simulatedRemoteSteps: simulatedRemotes.length,
+    simulatedRemoteNodeIds: [...new Set(simulatedRemotes.map((s) => s.nodeId))],
     iterations: maxIter,
     durationMs,
     costUsd: run.totalCostUsd,
@@ -72,12 +90,16 @@ export function computeTrajectoryMatchRate(
   return Number((dp[m][n] / Math.max(m, n)).toFixed(4))
 }
 
+export type EvalCaseDiffWithComparable = PelagoPipelineEvalCaseDiff & {
+  comparableBaselineCost?: number
+}
+
 export function buildInitialEvalCase(
   run: PelagoPipelineRun,
   steps: readonly PelagoPipelineStepExecution[]
 ): PelagoPipelineEvalCaseDiff {
   const m = summarizeRunMetrics(run, steps)
-  return {
+  const initial: EvalCaseDiffWithComparable = {
     baselineRunId: run.runId,
     candidateRunId: null,
     candidateStatus: 'submitted',
@@ -91,33 +113,60 @@ export function buildInitialEvalCase(
     baselineIterations: m.iterations,
     candidateIterations: 0,
     trajectoryMatchRate: 0,
+    outputSimilarityScore: null,
+    skippedShellGates: 0,
+    simulatedRemoteSteps: 0,
     baselineDurationMs: m.durationMs,
     candidateDurationMs: 0,
     baselineCostUsd: m.costUsd,
+    comparableBaselineCost: m.costUsd,
     candidateCostUsd: 0,
     costSavingsPct: null,
     errorMessage: null
   }
+  return initial
 }
 
 export function buildSettledEvalCase(
   prev: PelagoPipelineEvalCaseDiff,
   baseMetrics: SummarizedRunMetrics,
   settled: PelagoPipelineRun,
-  candSteps: readonly PelagoPipelineStepExecution[]
+  candSteps: readonly PelagoPipelineStepExecution[],
+  baselineContext?: {
+    run: PelagoPipelineRun
+    steps: readonly PelagoPipelineStepExecution[]
+  }
 ): PelagoPipelineEvalCaseDiff {
   const candMetrics = summarizeRunMetrics(settled, candSteps)
   const groundingDelta =
     baseMetrics.groundingRate !== null && candMetrics.groundingRate !== null
       ? Number((candMetrics.groundingRate - baseMetrics.groundingRate).toFixed(4))
       : null
+  // Exclude baseline costs of remote A2A steps that were dry-run simulated so savings are never inflated.
+  let comparableBaselineCost = baseMetrics.costUsd
+  if (candMetrics.simulatedRemoteNodeIds.length > 0 && baselineContext) {
+    const simSet = new Set(candMetrics.simulatedRemoteNodeIds)
+    const excludedCost = baselineContext.steps
+      .filter((s) => s.nodeKind === 'remote_agent_step' && simSet.has(s.nodeId))
+      .reduce((sum, s) => sum + s.costUsd, 0)
+    comparableBaselineCost = Math.max(0, Number((baseMetrics.costUsd - excludedCost).toFixed(6)))
+  }
   const costSavingsPct =
-    baseMetrics.costUsd > 0
+    comparableBaselineCost > 0
       ? Number(
-          (((baseMetrics.costUsd - candMetrics.costUsd) / baseMetrics.costUsd) * 100).toFixed(1)
+          (
+            ((comparableBaselineCost - candMetrics.costUsd) / comparableBaselineCost) *
+            100
+          ).toFixed(1)
         )
       : null
-  return {
+  const outputSimilarityScore =
+    baselineContext && settled.status === 'completed'
+      ? computeEvalOutputSimilarity(baselineContext.run, baselineContext.steps, settled, candSteps)
+      : settled.status === 'failed' || settled.status === 'canceled'
+        ? 0
+        : null
+  const settledCase: EvalCaseDiffWithComparable = {
     ...prev,
     candidateRunId: settled.runId,
     candidateStatus: settled.status,
@@ -127,11 +176,16 @@ export function buildSettledEvalCase(
     candidateGatesTotal: candMetrics.gatesTotal,
     candidateIterations: candMetrics.iterations,
     trajectoryMatchRate: computeTrajectoryMatchRate(baseMetrics.sequence, candMetrics.sequence),
+    outputSimilarityScore,
+    skippedShellGates: candMetrics.skippedShellGates,
+    simulatedRemoteSteps: candMetrics.simulatedRemoteSteps,
     candidateDurationMs: candMetrics.durationMs,
+    comparableBaselineCost,
     candidateCostUsd: candMetrics.costUsd,
     costSavingsPct,
     errorMessage: settled.errorMessage
   }
+  return settledCase
 }
 
 export function aggregateEvalCases(
@@ -148,7 +202,12 @@ export function aggregateEvalCases(
   const baseGatesPassed = settled.reduce((s, c) => s + c.baselineGatesPassed, 0)
   const candGatesTotal = settled.reduce((s, c) => s + c.candidateGatesTotal, 0)
   const candGatesPassed = settled.reduce((s, c) => s + c.candidateGatesPassed, 0)
-  const totalBaseCost = settled.reduce((s, c) => s + c.baselineCostUsd, 0)
+  const totalBaseCost = settled.reduce((s, c) => {
+    const rawComp: unknown = Reflect.get(c, 'comparableBaselineCost')
+    const comp =
+      typeof rawComp === 'number' && Number.isFinite(rawComp) ? rawComp : c.baselineCostUsd
+    return s + comp
+  }, 0)
   const totalCandCost = settled.reduce((s, c) => s + c.candidateCostUsd, 0)
   const savingsPct =
     totalBaseCost > 0
@@ -167,6 +226,11 @@ export function aggregateEvalCases(
     settled.length > 0
       ? Number((settled.reduce((s, c) => s + c.trajectoryMatchRate, 0) / settled.length).toFixed(4))
       : 0
+  const simScores = settled
+    .map((c) => c.outputSimilarityScore)
+    .filter((v): v is number => typeof v === 'number' && Number.isFinite(v))
+  const skippedShellGatesTotal = settled.reduce((s, c) => s + (c.skippedShellGates ?? 0), 0)
+  const simulatedRemoteStepsTotal = settled.reduce((s, c) => s + (c.simulatedRemoteSteps ?? 0), 0)
   const avgLatencyDelta =
     settled.length > 0
       ? Math.round(
@@ -185,6 +249,9 @@ export function aggregateEvalCases(
       candGatesTotal > 0 ? Number((candGatesPassed / candGatesTotal).toFixed(4)) : null,
     avgIterationsDelta: avgIterDelta,
     avgTrajectoryMatchRate: avgTraj,
+    avgOutputSimilarityScore: average(simScores),
+    skippedShellGatesTotal,
+    simulatedRemoteStepsTotal,
     totalBaselineCostUsd: Number(totalBaseCost.toFixed(6)),
     totalCandidateCostUsd: Number(totalCandCost.toFixed(6)),
     totalCostSavingsPct: savingsPct,

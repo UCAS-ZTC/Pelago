@@ -20,6 +20,7 @@ import { openCodeVariantRetryPlan } from '../../shared/text-generation/launch/op
 import { copilotUnavailableModelRetryPlan } from './failures/copilot-unavailable-model-retry'
 import { codexUnavailableModelRetryPlan } from './failures/codex-unavailable-model-retry'
 import { runLocalPlanForAgent } from './execution/source-control-local-generation'
+import { runPelagoDirectTextGeneration } from './execution/pelago-direct-text-generation'
 import { managedGenerationBinary } from './execution/managed-generation-binary'
 import { runCancelableLocalGeneration } from './execution/source-control-generation-lanes'
 import { runOpenCodeTextTask } from '../opencode/text-tasks/opencode-text-task'
@@ -58,6 +59,15 @@ export async function runGenerationRequest(input: {
     input.operation === 'conversation-name'
       ? conversationNameTaskPrompt(input.prompt)
       : input.prompt
+  if (input.params.agentId === 'pelago-direct') {
+    return runPelagoDirectTextGeneration({
+      params: input.params,
+      prompt,
+      target: input.target,
+      operation: input.operation,
+      shouldExecute: input.shouldExecute
+    })
+  }
   const planned = planCommitMessageGeneration(params, prompt)
   if (!planned.ok) {
     return { success: false, error: planned.error, ...textGenerationFailureCodeFields(planned) }

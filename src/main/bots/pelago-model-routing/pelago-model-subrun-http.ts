@@ -1,6 +1,5 @@
 // Zero-CLI in-process Model Fabric HTTP fast paths for `--no-tools` subruns & Tier 3 checkpoints.
 import { randomUUID } from 'node:crypto'
-import { isManagedModelFabricAgent } from '../../../shared/model-fabric/model-fabric-harness-capabilities'
 import type { ModelFabricSelection } from '../../../shared/model-fabric/model-fabric-schemas'
 import { inlineUntrusted } from '../../../shared/quoted-text-fence'
 import { sliceAtCodeUnitLimit } from '../../../shared/text/surrogate-safe-text-slice'
@@ -135,10 +134,11 @@ export async function runDirectHttpSubrun(args: {
   }
 }
 
-/** Picks the lightest enabled ready local/cloud Model Fabric model (`economy` -> `balanced` only). */
+/** Picks the lightest enabled ready local/cloud Model Fabric model (`economy` -> `balanced` -> `frontier`). */
 export async function tryRunHandoffCheckpointViaModelFabric(
   prompt: string,
-  signal: AbortSignal
+  signal: AbortSignal,
+  options?: { botId?: string }
 ): Promise<{ text: string; modelUsed: string } | null> {
   if (signal.aborted) {
     return null
@@ -162,9 +162,9 @@ export async function tryRunHandoffCheckpointViaModelFabric(
     if (readyProviders.length === 0) {
       return null
     }
-    const agent = isManagedModelFabricAgent('claude') ? 'claude' : 'codex'
+    const agent = 'pelago-direct' as const
     let chosen: { providerId: string; modelId: string; tier: PelagoRoutableTier } | null = null
-    for (const tierPref of ['economy', 'balanced'] as const) {
+    for (const tierPref of ['economy', 'balanced', 'frontier'] as const) {
       for (const provider of readyProviders) {
         const isLocal = isLocalModelFabricProvider(provider)
         const hit = provider.models.find((m) => {
@@ -192,6 +192,7 @@ export async function tryRunHandoffCheckpointViaModelFabric(
     const res = await svc.completeIrText(
       {
         sessionId: `pelago-ckpt:${randomUUID()}`,
+        ...(options?.botId ? { botId: options.botId } : {}),
         agent,
         selection: { providerId: chosen.providerId, modelId: chosen.modelId },
         tier: chosen.tier,

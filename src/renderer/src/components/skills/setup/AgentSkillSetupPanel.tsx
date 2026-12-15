@@ -29,6 +29,8 @@ import {
 import { useBundledSkillInstallAction } from '@/hooks/skills/installation/use-bundled-skill-install-action'
 import { cn } from '@/lib/class-names'
 import { useTranslate } from '@/i18n/use-translate'
+import { useAppStore } from '@/store/index'
+import { hasAnyEnabledExternalAgents } from '../../../../../shared/agent-launch/catalog/pelago-external-agent-policy'
 
 function BundledAgentSkillSetupPanel({
   title,
@@ -59,6 +61,9 @@ function BundledAgentSkillSetupPanel({
   const t = useTranslate()
   const mountedRef = useMountedRef()
   const [rechecking, setRechecking] = useState(false)
+  const enabledExternalAgents = useAppStore((s) => s.settings?.pelagoEnabledExternalAgents)
+  const noExternalCliEnabled =
+    enabledExternalAgents !== undefined && !hasAnyEnabledExternalAgents(enabledExternalAgents)
   const resolvedInstallLabel =
     installLabel ?? t('auto.components.settings.AgentSkillSetupPanel.installLabel', 'Install')
   const resolvedInstalledInstallLabel =
@@ -219,6 +224,18 @@ function BundledAgentSkillSetupPanel({
     </div>
   )
 
+  const externalCliOnlyNote = noExternalCliEnabled ? (
+    <p
+      data-pelago-external-cli-skill-note=""
+      className="mt-2 text-xs leading-snug text-muted-foreground"
+    >
+      {t(
+        'pelago.skills.externalCliOnlyNote',
+        'This bundled skill installs for external coding CLIs (such as Claude Code or Codex). In default Pelago Direct mode without external CLIs enabled, enable an external CLI in Settings → Agents or add shared skills under Shared Brain → Skills.'
+      )}
+    </p>
+  ) : null
+
   // A footer render prop can return nothing; skip the ruled block so it leaves no empty band.
   const footerContent =
     typeof footer === 'function' ? footer('plan' in action ? action.plan : undefined) : footer
@@ -249,6 +266,7 @@ function BundledAgentSkillSetupPanel({
           className="mt-2"
         />
         {actionHint}
+        {externalCliOnlyNote}
         {footerContent}
       </SkillSetupRow>
     )
@@ -331,6 +349,7 @@ function BundledAgentSkillSetupPanel({
             className="mt-2"
           />
           {actionHint ? <div className="mt-2">{actionHint}</div> : null}
+          {externalCliOnlyNote}
         </div>
         {footerContent ? (
           <div className="mt-5 border-t border-border/60 pt-5">{footerContent}</div>

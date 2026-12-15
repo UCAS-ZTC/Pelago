@@ -69,9 +69,7 @@ export function readSafeJsonPath(root: Record<string, unknown>, rawPath: string)
 }
 
 function toFiniteNumber(value: unknown): number | null {
-  if (typeof value === 'number' && Number.isFinite(value)) {
-    return value
-  }
+  if (typeof value === 'number' && Number.isFinite(value)) { return value }
   if (typeof value === 'string' && value.trim() !== '') {
     const num = Number(value)
     return Number.isFinite(num) ? num : null
@@ -80,79 +78,37 @@ function toFiniteNumber(value: unknown): number | null {
 }
 
 function isEqualValue(actual: unknown, expected: unknown): boolean {
-  if (actual === expected) {
-    return true
-  }
-  if (typeof actual === 'number' && typeof expected === 'string') {
-    return Number.isFinite(actual) && String(actual) === expected.trim()
-  }
-  if (typeof expected === 'number' && typeof actual === 'string') {
-    return Number.isFinite(expected) && String(expected) === actual.trim()
-  }
-  if (typeof actual === 'boolean' && typeof expected === 'string') {
-    return String(actual) === expected.trim().toLowerCase()
-  }
-  if (typeof expected === 'boolean' && typeof actual === 'string') {
-    return String(expected) === actual.trim().toLowerCase()
-  }
+  if (actual === expected) { return true }
+  if (typeof actual === 'number' && typeof expected === 'string') { return Number.isFinite(actual) && String(actual) === expected.trim() }
+  if (typeof expected === 'number' && typeof actual === 'string') { return Number.isFinite(expected) && String(expected) === actual.trim() }
+  if (typeof actual === 'boolean' && typeof expected === 'string') { return String(actual) === expected.trim().toLowerCase() }
+  if (typeof expected === 'boolean' && typeof actual === 'string') { return String(expected) === actual.trim().toLowerCase() }
   return false
 }
 
 export function isSafeRegexPattern(pattern: string): boolean {
-  if (pattern.length === 0 || pattern.length > MAX_SAFE_REGEX_LENGTH) {
-    return false
-  }
-  if (
-    NESTED_QUANTIFIER_RE.test(pattern) ||
-    NESTED_GROUP_RE.test(pattern) ||
-    QUANTIFIED_ALT_GROUP_RE.test(pattern)
-  ) {
-    return false
-  }
+  if (pattern.length === 0 || pattern.length > MAX_SAFE_REGEX_LENGTH) { return false }
+  if (NESTED_QUANTIFIER_RE.test(pattern) || NESTED_GROUP_RE.test(pattern) || QUANTIFIED_ALT_GROUP_RE.test(pattern)) { return false }
   const wildcardRuns = pattern.match(/\.[*+]/g)
-  if (wildcardRuns && wildcardRuns.length > 2) {
-    return false
-  }
-  return true
+  return !(wildcardRuns && wildcardRuns.length > 2)
 }
 
 function evaluateJsonLeaf(leaf: ZtcEventConditionLeaf, root: Record<string, unknown>): boolean {
   const actual = readSafeJsonPath(root, leaf.path)
   switch (leaf.op) {
-    case 'exists':
-      return actual !== undefined && actual !== null
-    case '!exists':
-      return actual === undefined || actual === null
-    case '=':
-      return isEqualValue(actual, leaf.value)
-    case '!=':
-      return !isEqualValue(actual, leaf.value)
-    case 'in':
-      return Array.isArray(leaf.value) && leaf.value.some((entry) => isEqualValue(actual, entry))
-    case 'not_in':
-      return Array.isArray(leaf.value) && !leaf.value.some((entry) => isEqualValue(actual, entry))
+    case 'exists': return actual !== undefined && actual !== null
+    case '!exists': return actual === undefined || actual === null
+    case '=': return isEqualValue(actual, leaf.value)
+    case '!=': return !isEqualValue(actual, leaf.value)
+    case 'in': return Array.isArray(leaf.value) && leaf.value.some((entry) => isEqualValue(actual, entry))
+    case 'not_in': return Array.isArray(leaf.value) && !leaf.value.some((entry) => isEqualValue(actual, entry))
     case 'contains':
-      if (Array.isArray(actual)) {
-        return actual.some((entry) => isEqualValue(entry, leaf.value))
-      }
-      if (typeof actual === 'string' && typeof leaf.value === 'string') {
-        return actual.toLowerCase().includes(leaf.value.toLowerCase())
-      }
-      return false
+      if (Array.isArray(actual)) { return actual.some((entry) => isEqualValue(entry, leaf.value)) }
+      return typeof actual === 'string' && typeof leaf.value === 'string' && actual.toLowerCase().includes(leaf.value.toLowerCase())
     case 'startsWith':
-      return (
-        typeof actual === 'string' &&
-        typeof leaf.value === 'string' &&
-        actual.startsWith(leaf.value)
-      )
+      return typeof actual === 'string' && typeof leaf.value === 'string' && actual.startsWith(leaf.value)
     case 'matches': {
-      if (
-        typeof actual !== 'string' ||
-        typeof leaf.value !== 'string' ||
-        !isSafeRegexPattern(leaf.value)
-      ) {
-        return false
-      }
+      if (typeof actual !== 'string' || typeof leaf.value !== 'string' || !isSafeRegexPattern(leaf.value)) { return false }
       try {
         // Bounded input length + nested-quantifier rejection protect against ReDoS.
         return new RegExp(leaf.value).test(actual.slice(0, MAX_SAFE_REGEX_INPUT_LENGTH))
@@ -166,40 +122,19 @@ function evaluateJsonLeaf(leaf: ZtcEventConditionLeaf, root: Record<string, unkn
     case '<=': {
       const left = toFiniteNumber(actual)
       const right = toFiniteNumber(leaf.value)
-      if (left === null || right === null) {
-        return false
-      }
-      if (leaf.op === '>') {
-        return left > right
-      }
-      if (leaf.op === '>=') {
-        return left >= right
-      }
-      if (leaf.op === '<') {
-        return left < right
-      }
-      return left <= right
+      if (left === null || right === null) { return false }
+      if (leaf.op === '>') { return left > right }
+      if (leaf.op === '>=') { return left >= right }
+      return leaf.op === '<' ? left < right : left <= right
     }
   }
 }
 
-export function evaluateJsonCondition(
-  condition: ZtcEventCondition | undefined,
-  root: Record<string, unknown>
-): boolean {
-  if (!condition) {
-    return true
-  }
-  if ('all' in condition && Array.isArray(condition.all)) {
-    return condition.all.every((child) => evaluateJsonCondition(child as ZtcEventCondition, root))
-  }
-  if ('any' in condition && Array.isArray(condition.any)) {
-    return condition.any.some((child) => evaluateJsonCondition(child as ZtcEventCondition, root))
-  }
-  if ('path' in condition && 'op' in condition) {
-    return evaluateJsonLeaf(condition, root)
-  }
-  return false
+export function evaluateJsonCondition(condition: ZtcEventCondition | undefined, root: Record<string, unknown>): boolean {
+  if (!condition) { return true }
+  if ('all' in condition && Array.isArray(condition.all)) { return condition.all.every((c) => evaluateJsonCondition(c as ZtcEventCondition, root)) }
+  if ('any' in condition && Array.isArray(condition.any)) { return condition.any.some((c) => evaluateJsonCondition(c as ZtcEventCondition, root)) }
+  return 'path' in condition && 'op' in condition ? evaluateJsonLeaf(condition, root) : false
 }
 
 export function resolveSafeJsonTemplateValue(
@@ -266,6 +201,7 @@ export function renderSafeShellFromContext(
 /**
  * Binds every `{{expr}}` placeholder in a shell command into read-only environment variables
  * (`PELAGO_ARG_0`, ...) instead of interpolating untrusted text into shell syntax.
+ * Tracks quote state so double-quoted placeholders never emit extra quotes, and rejects single-quoted ones.
  */
 export function bindSafeShellTemplateEnv(
   template: string,
@@ -275,25 +211,69 @@ export function bindSafeShellTemplateEnv(
 ): { command: string; envVars: Record<string, string> } {
   const envVars: Record<string, string> = {}
   let idx = 0
-  // Replace quoted or unquoted `{{expr}}` with a single shell env-var reference.
-  const command = template.replace(
-    /(['"]?)\{\{\s*([^}]+?)\s*\}\}\1/g,
-    (_match, _quote: string, expr: string) => {
-      const varName = `PELAGO_ARG_${idx}`
-      idx += 1
-      const raw = resolveSafeJsonTemplateValue(expr.trim(), root, nowMs)
-      // On Windows `cmd.exe` expands `%VAR%` before parsing quotes/metacharacters, so scrub metachars too.
-      envVars[varName] =
-        platform === 'win32'
-          ? raw
-              .replace(/[\r\n\0]/g, ' ')
-              .replace(/[%!"^&|<>()]/g, '')
-              .replace(/\\+$/, (slashes) => `${slashes}${slashes}`)
-          : raw.replace(/\0/g, '')
-      return platform === 'win32' ? `"%${varName}%"` : `"$${varName}"`
+  let inDoubleQuotes = false
+  let inSingleQuotes = false
+  let out = ''
+  let i = 0
+  while (i < template.length) {
+    const ch = template[i]!
+    if (platform !== 'win32' && ch === '\\' && !inSingleQuotes && i + 1 < template.length) {
+      out += template.slice(i, i + 2)
+      i += 2
+      continue
     }
-  )
-  return { command, envVars }
+    if (ch === "'" && !inDoubleQuotes) {
+      inSingleQuotes = !inSingleQuotes
+      out += ch
+      i += 1
+      continue
+    }
+    if (ch === '"' && !inSingleQuotes) {
+      inDoubleQuotes = !inDoubleQuotes
+      out += ch
+      i += 1
+      continue
+    }
+    if (ch === '{' && template[i + 1] === '{') {
+      const closeIdx = template.indexOf('}}', i + 2)
+      const inner = closeIdx !== -1 ? template.slice(i + 2, closeIdx) : ''
+      const expr = inner.trim()
+      if (closeIdx !== -1 && expr.length > 0 && !inner.includes('}')) {
+        if (inSingleQuotes) {
+          throw new Error(
+            'Shell template placeholders ({{...}}) cannot be embedded inside single quotes; use double quotes or unquoted placeholders.'
+          )
+        }
+        const varName = `PELAGO_ARG_${idx}`
+        idx += 1
+        const raw = resolveSafeJsonTemplateValue(expr, root, nowMs)
+        // On Windows `cmd.exe` expands `%VAR%` before parsing quotes/metacharacters, so scrub metachars too.
+        envVars[varName] =
+          platform === 'win32'
+            ? raw
+                .replace(/[\r\n\0]/g, ' ')
+                .replace(/[%!"^&|<>()]/g, '')
+                .replace(/\\+$/, (slashes) => `${slashes}${slashes}`)
+            : raw.replace(/\0/g, '')
+        if (inDoubleQuotes) {
+          const nextCh = template[closeIdx + 2] ?? ''
+          out +=
+            platform === 'win32'
+              ? `%${varName}%`
+              : /^[A-Za-z0-9_]$/.test(nextCh)
+                ? `\${${varName}}`
+                : `$${varName}`
+        } else {
+          out += platform === 'win32' ? `"%${varName}%"` : `"$${varName}"`
+        }
+        i = closeIdx + 2
+        continue
+      }
+    }
+    out += ch
+    i += 1
+  }
+  return { command: out, envVars }
 }
 
 function renderObjectEntryValue(

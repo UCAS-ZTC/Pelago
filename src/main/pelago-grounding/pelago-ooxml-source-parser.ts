@@ -2,7 +2,7 @@
 import { extname } from 'node:path'
 import { PELAGO_ARTIFACT_MAX_SOURCE_BYTES } from '../../shared/ztc-bots/pelago-verified-artifact-contract'
 import { sha256Buffer } from './pelago-document-source-constants'
-import { decodeXmlEntities, scanXmlElements } from './pelago-ooxml-xml-scan'
+import { decodeXmlEntities, scanXmlElements, stripXmlElements } from './pelago-ooxml-xml-scan'
 import { openOoxmlZipArchive } from './pelago-ooxml-zip'
 
 import { isPptxFilePath } from './pelago-pptx-source-parser'
@@ -24,6 +24,7 @@ const DOCX_TR_TAGS = new Set(['tr'])
 const DOCX_TC_TAGS = new Set(['tc'])
 const DOCX_P_TAGS = new Set(['p'])
 const DOCX_INLINE_TAGS = new Set(['t', 'tab', 'br', 'cr'])
+const FALLBACK_TAGS = new Set(['Fallback'])
 
 export function isDocxFilePath(filePath: string): boolean {
   return extname(filePath).toLowerCase() === '.docx'
@@ -118,8 +119,9 @@ export function extractDocxGroundingSource(
     return true
   }
 
+  const cleanDocXml = stripXmlElements(docXml, FALLBACK_TAGS)
   scanXmlElements(
-    docXml,
+    cleanDocXml,
     DOCX_BLOCK_TAGS,
     (block) => {
       if (byteBudget <= 0) {

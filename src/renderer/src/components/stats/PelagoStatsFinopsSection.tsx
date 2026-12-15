@@ -20,6 +20,7 @@ import { useBots } from '@/lib/bot-catalog'
 import { useAppStore } from '@/store/index'
 import { tuiAgentDisplayName } from '../../../../shared/agent-launch/catalog/tui-agent-display-names'
 import type { RuntimeClientTarget } from '../../../../shared/remote-runtime/host-catalog/runtime-client-target'
+import { PELAGO_DIRECT_UNASSIGNED_BOT_ID } from '../../../../shared/ztc-bots/pelago-finops-roi'
 import type { PelagoModelFinopsSummary } from '../../../../shared/ztc-bots/pelago-model-finops-types'
 import { StatCard } from './StatCard'
 
@@ -110,16 +111,30 @@ export function PelagoStatsFinopsSection({
 
   const totalTokens = data ? data.totalInputTokens + data.totalOutputTokens : 0
   const totalUsd = data ? data.measuredCostUsd + data.estimatedCostUsd : 0
-  const sortedAgents = useMemo(
-    () => (data ? [...data.byAgent].toSorted((a, b) => b.calls - a.calls) : []),
-    [data]
-  )
+  const sortedModels = useMemo(() => {
+    if (!data) {
+      return []
+    }
+    if (data.byModel && data.byModel.length > 0) {
+      return [...data.byModel].toSorted((a, b) => b.calls - a.calls)
+    }
+    return [...data.byAgent]
+      .toSorted((a, b) => b.calls - a.calls)
+      .map((row) => ({ ...row, model: row.agent }))
+  }, [data])
   const sortedBots = useMemo(
     () => (data ? [...data.byBot].toSorted((a, b) => b.calls - a.calls) : []),
     [data]
   )
-  const maxAgentCalls = Math.max(1, ...sortedAgents.map((row) => row.calls))
+  const maxModelCalls = Math.max(1, ...sortedModels.map((row) => row.calls))
   const maxBotCalls = Math.max(1, ...sortedBots.map((row) => row.calls))
+
+  const displayBotLabel = (botId: string, fallbackName?: string): string => {
+    if (botId === PELAGO_DIRECT_UNASSIGNED_BOT_ID) {
+      return t('pelago.stats.directUnassigned', 'Direct IDE / Unassigned')
+    }
+    return fallbackName ?? botNameById.get(botId) ?? botId
+  }
 
   const handleOpenModelRouting = (): void => {
     const store = useAppStore.getState()
@@ -198,7 +213,7 @@ export function PelagoStatsFinopsSection({
           {data.budgetAlerts.length > 0 ? (
             <div className="space-y-1.5">
               {data.budgetAlerts.map((alert) => {
-                const name = alert.botName ?? botNameById.get(alert.botId) ?? alert.botId
+                const name = displayBotLabel(alert.botId, alert.botName)
                 return (
                   <div
                     key={alert.botId}
@@ -217,8 +232,8 @@ export function PelagoStatsFinopsSection({
                     <span className="min-w-0">
                       {alert.hardLocked
                         ? t(
-                            'ztc.finops.hardLockedBanner',
-                            '{{bot}} reached hard budget cap (auto-routing locked to Economy).',
+                            'pelago.stats.hardLockedBanner',
+                            '{{bot}} reached hard budget cap — new requests are blocked until spend resets or caps are raised.',
                             { bot: name }
                           )
                         : t(
@@ -280,16 +295,19 @@ export function PelagoStatsFinopsSection({
                   <h4 className="text-xs font-semibold text-foreground">
                     {t('pelago.stats.byModelTitle', 'Breakdown by Model / Provider')}
                   </h4>
-                  <Badge variant="outline">{sortedAgents.length}</Badge>
+                  <Badge variant="outline">{sortedModels.length}</Badge>
                 </div>
                 <div className="space-y-2">
-                  {sortedAgents.slice(0, 8).map((row) => {
-                    const label = tuiAgentDisplayName(row.agent as never) ?? row.agent
+                  {sortedModels.slice(0, 8).map((row) => {
+                    const label =
+                      row.model === row.agent
+                        ? (tuiAgentDisplayName(row.agent as never) ?? row.agent)
+                        : row.model
                     const rowTokens = row.inputTokens + row.outputTokens
                     const rowUsd = row.measuredCostUsd + row.estimatedCostUsd
-                    const widthPct = Math.max(4, Math.round((row.calls / maxAgentCalls) * 100))
+                    const widthPct = Math.max(4, Math.round((row.calls / maxModelCalls) * 100))
                     return (
-                      <div key={row.agent} className="space-y-1 text-xs">
+                      <div key={row.model} className="space-y-1 text-xs">
                         <div className="flex items-center justify-between gap-2">
                           <span className="truncate font-medium text-foreground" title={label}>
                             {label}
@@ -330,7 +348,7 @@ export function PelagoStatsFinopsSection({
                 ) : (
                   <div className="space-y-2">
                     {sortedBots.slice(0, 8).map((row) => {
-                      const label = botNameById.get(row.botId) ?? row.botId
+                      const label = displayBotLabel(row.botId)
                       const rowUsd = row.measuredCostUsd + row.estimatedCostUsd
                       const widthPct = Math.max(4, Math.round((row.calls / maxBotCalls) * 100))
                       return (

@@ -77,12 +77,8 @@ export const ptyStreamAndSerializationApi = {
     ipcRenderer.on('pty:data', listener)
     return () => ipcRenderer.removeListener('pty:data', listener)
   },
-  onReplay: (callback: (data: { id: string; data: string }) => void): (() => void) => {
-    const listener = (_event: Electron.IpcRendererEvent, data: { id: string; data: string }) =>
-      callback(data)
-    ipcRenderer.on('pty:replay', listener)
-    return () => ipcRenderer.removeListener('pty:replay', listener)
-  },
+  // Retired IPC channel (no main-process emitter); replay arrives inline via pty:data/legacy-relay transport.
+  onReplay: (_callback: (data: { id: string; data: string }) => void): (() => void) => () => {},
   onModelRestoreNeeded: (callback: (event: PtyModelRestoreNeededEvent) => void): (() => void) => {
     const listener = (_event: Electron.IpcRendererEvent, event: PtyModelRestoreNeededEvent) =>
       callback(event)

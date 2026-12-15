@@ -5,6 +5,7 @@ import { getRepoRoutingConnectionId } from '../../../shared/execution-host/execu
 import type { Repo } from '../../../shared/repository/repo-types'
 import type { BotCreateParams } from '../../../shared/rpc-contract/bots-params'
 import type { PelagoDepartmentRecord } from '../../../shared/ztc-bots/pelago-department-schema'
+import { ancestorDepartmentsOf } from '../../../shared/ztc-bots/pelago-department-tree'
 import { PELAGO_DEFAULT_DELEGATION_TIMEOUT_MINUTES } from '../../../shared/ztc-bots/pelago-org-schema'
 import {
   normalizeOrgTerminology,
@@ -237,7 +238,8 @@ export async function buildZtcTeamRosterSection(
   allBots: readonly Bot[],
   fs: Pick<BotHomeFilesystem, 'readText'> = localBotHomeFilesystem,
   botsRoot: string = botsRootFolder(),
-  departments?: readonly PelagoDepartmentRecord[]
+  departments?: readonly PelagoDepartmentRecord[],
+  locale?: string
 ): Promise<string | null> {
   const defaults = await readZtcSharedDefaults(fs, botsRoot)
   if (!defaults.injectTeamRoster) {
@@ -248,6 +250,7 @@ export async function buildZtcTeamRosterSection(
     allBots,
     departments,
     orgTerminology: defaults.orgTerminology,
+    locale,
     policy: defaults.governancePolicy,
     fs,
     botsRoot
@@ -258,7 +261,8 @@ export async function appendZtcTeamRoster(
   base: string | null,
   bot: Bot | null,
   allBots: readonly Bot[],
-  listDepartments?: () => Promise<readonly PelagoDepartmentRecord[]>
+  listDepartments?: () => Promise<readonly PelagoDepartmentRecord[]>,
+  locale?: string
 ): Promise<string | null> {
   if (!base || !bot) {
     return base
@@ -266,9 +270,15 @@ export async function appendZtcTeamRoster(
   const departments = listDepartments ? await listDepartments().catch(() => []) : undefined
   const selfDeptId =
     bot.org?.departmentId ?? departments?.find((d) => d.headBotId === bot.id)?.deptId ?? null
+  const deptLineage =
+    selfDeptId && departments
+      ? [selfDeptId, ...ancestorDepartmentsOf(departments, selfDeptId).map((d) => d.deptId)]
+      : selfDeptId
   const [roster, vaultSection] = await Promise.all([
-    buildZtcTeamRosterSection(bot.id, allBots, undefined, undefined, departments).catch(() => null),
-    buildPelagoVaultMetadataSection(bot.id, selfDeptId).catch(() => null)
+    buildZtcTeamRosterSection(bot.id, allBots, undefined, undefined, departments, locale).catch(
+      () => null
+    ),
+    buildPelagoVaultMetadataSection(bot.id, deptLineage).catch(() => null)
   ])
   const extras = [roster, vaultSection].filter((part): part is string => Boolean(part))
   return extras.length > 0 ? `${base}\n\n${extras.join('\n\n')}` : base

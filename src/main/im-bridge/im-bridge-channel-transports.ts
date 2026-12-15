@@ -113,16 +113,8 @@ export class ImBridgeChannelTransports {
     secrets: Record<ImBridgeChannelId, string | null>,
     forceChannel?: ImBridgeChannelId | 'all'
   ): void {
-    this.reconcileFeishu(
-      config.feishu,
-      secrets.feishu,
-      forceChannel === 'feishu' || forceChannel === 'all'
-    )
-    this.reconcileTelegram(
-      config.telegram,
-      secrets.telegram,
-      forceChannel === 'telegram' || forceChannel === 'all'
-    )
+    this.reconcileFeishu(config.feishu, secrets.feishu, forceChannel === 'feishu' || forceChannel === 'all')
+    this.reconcileTelegram(config.telegram, secrets.telegram, forceChannel === 'telegram' || forceChannel === 'all')
   }
 
   private reconcileFeishu(
@@ -138,19 +130,17 @@ export class ImBridgeChannelTransports {
       this.stopFeishu('error', 'Feishu App ID and App Secret are required.')
       return
     }
-    const fp = JSON.stringify([
-      cfg.domain,
-      cfg.appId,
-      sha256(appSecret),
-      cfg.customBaseUrl ?? '',
-      cfg.allowPrivateNetwork
-    ])
+    const useSystemProxy =
+      'useSystemProxy' in cfg && typeof (cfg as { useSystemProxy?: unknown }).useSystemProxy === 'boolean'
+        ? (cfg as { useSystemProxy: boolean }).useSystemProxy
+        : true
+    const fp = JSON.stringify([cfg.domain, cfg.appId, sha256(appSecret), cfg.customBaseUrl ?? '', cfg.allowPrivateNetwork, useSystemProxy])
     if (!force && this.feishuFingerprint === fp && this.feishuWs && this.feishuRest) {
       return
     }
     this.stopFeishu('disconnected')
     this.feishuFingerprint = fp
-    const fetchUpstream = createImUpstreamFetch({ useSystemProxy: false })
+    const fetchUpstream = createImUpstreamFetch({ useSystemProxy })
     this.feishuRest = new FeishuRestClient({
       appId: cfg.appId,
       appSecret,

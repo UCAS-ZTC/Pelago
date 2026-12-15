@@ -168,4 +168,19 @@ describe('bots.connector.offer', () => {
     state.written = false
     expect(await offer()).toEqual({ offered: false, message: CONNECTOR_OFFER_NOT_SHOWN })
   })
+
+  it('refuses cloud connector offers in standalone Pelago when pelagoCloudCompat is disabled', async () => {
+    const standaloneRuntime = {
+      ...context.runtime,
+      requireStore: () => ({
+        getSettings: () => ({ pelagoCloudCompat: false })
+      })
+    }
+    await expect(
+      BOT_CONNECTOR_OFFER_METHOD.handler(
+        { callerSessionId: 'session-1', source: 'slack' },
+        { ...context, runtime: standaloneRuntime } as never
+      )
+    ).rejects.toThrow(/disabled in standalone Pelago/i)
+  })
 })

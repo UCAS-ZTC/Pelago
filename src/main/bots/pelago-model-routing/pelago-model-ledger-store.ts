@@ -2,6 +2,7 @@
 // Stored at `~/.orca/bots/_shared/pelago-model-ledger.sqlite` so upstream journal schemas stay untouched.
 import { mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
+import type { PelagoDepartmentRecord } from '../../../shared/ztc-bots/pelago-department-schema'
 import type {
   PelagoHandoffCheckpointSummary,
   PelagoModelFinopsSummary,
@@ -28,6 +29,10 @@ import {
   MODEL_LEDGER_SCHEMA_SQL,
   queryChunkedDepartmentSpend
 } from './pelago-model-ledger-schema'
+import {
+  collectSubtreeDepartmentIds,
+  readOrgDepartmentsReadOnly
+} from './pelago-org-departments-readonly'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const CHECKPOINT_RETENTION_MS = 30 * DAY_MS
@@ -264,7 +269,15 @@ export class PelagoModelLedgerStore {
   readCompanySpendTotals = (now = Date.now()) => this.readScopedSpendTotals('', [], now)
 
   summarizeUsage(
-    options: { windowDays?: number; botId?: string; deptId?: string; now?: number } = {}
+    options: {
+      windowDays?: number
+      botId?: string
+      deptId?: string
+      deptIds?: readonly string[]
+      memberBotIds?: readonly string[]
+      departments?: readonly PelagoDepartmentRecord[]
+      now?: number
+    } = {}
   ): Omit<PelagoModelFinopsSummary, 'budgetAlerts'> {
     const rawDays = options.windowDays
     const finiteDays = typeof rawDays === 'number' && Number.isFinite(rawDays) ? rawDays : 7
@@ -280,9 +293,37 @@ export class PelagoModelLedgerStore {
       clauses.push('bot_id = ?')
       params.push(options.botId)
     }
-    if (options.deptId) {
-      clauses.push('dept_id = ?')
-      params.push(options.deptId)
+    if (options.deptId || (options.deptIds && options.deptIds.length > 0)) {
+      const departments = options.departments ?? readOrgDepartmentsReadOnly()
+      const resolvedDeptIds = [
+        ...new Set(
+          [
+            ...(options.deptIds ?? []),
+            ...(options.deptId ? collectSubtreeDepartmentIds(departments, options.deptId) : [])
+          ].filter(Boolean)
+        )
+      ]
+      const subtreeSet = new Set(resolvedDeptIds)
+      const headBotIds = departments
+        .filter((d) => subtreeSet.has(d.deptId) && d.headBotId)
+        .map((d) => d.headBotId!)
+      const resolvedMemberBotIds = [
+        ...new Set([...(options.memberBotIds ?? []), ...headBotIds].filter(Boolean))
+      ]
+      const deptBranches: string[] = []
+      if (resolvedDeptIds.length > 0) {
+        deptBranches.push(`dept_id IN (${resolvedDeptIds.map(() => '?').join(', ')})`)
+        params.push(...resolvedDeptIds)
+      }
+      if (resolvedMemberBotIds.length > 0) {
+        deptBranches.push(
+          `(dept_id IS NULL AND bot_id IN (${resolvedMemberBotIds.map(() => '?').join(', ')}))`
+        )
+        params.push(...resolvedMemberBotIds)
+      }
+      if (deptBranches.length > 0) {
+        clauses.push(`(${deptBranches.join(' OR ')})`)
+      }
     }
     const rows = this.db
       .prepare(buildSummarizeUsageSql(clauses.join(' AND ')))

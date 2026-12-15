@@ -1,4 +1,5 @@
 import { delimiter } from 'node:path'
+import { isExternalAgentVisibleInPelago } from '../../../shared/agent-launch/catalog/pelago-external-agent-policy'
 import type {
   AiVaultAgent,
   AiVaultScanIssue
@@ -17,6 +18,13 @@ import { configureOpenCodeWslReaders } from '../scanners/opencode/reader-transpo
 import { scopeOnlyScan, scopeWalksAgentFiles } from '../scope/session-scope-cwd'
 import type { AiVaultScanOptions, SessionFileDiscovery } from '../session-scanner-types'
 
+export function isAiVaultAgentEnabledByScanOptions(
+  agent: AiVaultAgent,
+  options: Pick<AiVaultScanOptions, 'pelagoEnabledExternalAgents' | 'disabledTuiAgents'>
+): boolean {
+  return isExternalAgentVisibleInPelago(agent, options)
+}
+
 export async function discoverAiVaultSessionSources(args: {
   options: AiVaultScanOptions
   limitPerAgent: number
@@ -27,31 +35,34 @@ export async function discoverAiVaultSessionSources(args: {
     configureOpenCodeWslReaders(options.wslOpenCodeReaders)
   }
   const wslHomeDirs = normalizedWslHomeDirs(options.wslHomeDirs)
+  const allowed = (agent: AiVaultAgent): boolean =>
+    isAiVaultAgentEnabledByScanOptions(agent, options)
 
   const [custom, agents] = await Promise.all([
     Promise.all([
-      ...opencodeDiscoveries(options, wslHomeDirs, limitPerAgent, issues),
-      ...zcodeDiscoveries(options, wslHomeDirs, limitPerAgent, issues),
-      ...hermesDiscoveries(options, wslHomeDirs, limitPerAgent, issues),
-      ...devinDatabaseDiscoveries(options, wslHomeDirs, limitPerAgent, issues),
-      ...antigravityDiscoveries(options, wslHomeDirs, limitPerAgent, issues),
-      ...cursorAcpDiscoveries(options, wslHomeDirs, limitPerAgent, issues)
+      ...(allowed('opencode') || allowed('opencode2')
+        ? opencodeDiscoveries(options, wslHomeDirs, limitPerAgent, issues)
+        : []),
+      ...(allowed('zcode') ? zcodeDiscoveries(options, wslHomeDirs, limitPerAgent, issues) : []),
+      ...(allowed('hermes') ? hermesDiscoveries(options, wslHomeDirs, limitPerAgent, issues) : []),
+      ...(allowed('devin')
+        ? devinDatabaseDiscoveries(options, wslHomeDirs, limitPerAgent, issues)
+        : []),
+      ...(allowed('antigravity')
+        ? antigravityDiscoveries(options, wslHomeDirs, limitPerAgent, issues)
+        : []),
+      ...(allowed('cursor')
+        ? cursorAcpDiscoveries(options, wslHomeDirs, limitPerAgent, issues)
+        : [])
     ]),
     Promise.all(
-      Object.entries(AI_VAULT_AGENT_SOURCES).flatMap(([agent, source]) =>
-        source
-          ? [
-              agentDiscoveries(
-                agent as AiVaultAgent,
-                source,
-                options,
-                wslHomeDirs,
-                limitPerAgent,
-                issues
-              )
-            ]
-          : []
-      )
+      Object.entries(AI_VAULT_AGENT_SOURCES).flatMap(([agent, source]) => {
+        const vaultAgent = agent as AiVaultAgent
+        if (!source || !allowed(vaultAgent)) {
+          return []
+        }
+        return [agentDiscoveries(vaultAgent, source, options, wslHomeDirs, limitPerAgent, issues)]
+      })
     )
   ])
   const native = [...custom, ...agents.flat()]

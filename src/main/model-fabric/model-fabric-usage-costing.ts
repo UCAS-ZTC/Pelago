@@ -209,6 +209,7 @@ export async function persistModelFabricUsageRecord(
     fallbackBotId: record.botId ?? '__direct__',
     sessionId: record.sessionId,
     agent: record.agent,
+    providerId: record.providerId,
     model: `${record.providerId}/${record.modelId}`,
     overrideLookupModel: record.modelId,
     tier: resolvedTier,

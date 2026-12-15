@@ -110,6 +110,10 @@ export async function prepareLocalCommitMessageAgentEnv(
   resolvers: CommitMessageAgentEnvironmentResolvers | undefined,
   target?: CommitMessageAgentRuntimeTarget
 ): Promise<{ ok: true; env?: NodeJS.ProcessEnv } | { ok: false; error: string }> {
+  // Pelago Direct runs in-process over Model Fabric and needs no CLI shell environment.
+  if (agentId === 'pelago-direct') {
+    return { ok: true }
+  }
   // Host agents need shell proxies/tokens; WSL resolves them in the guest.
   const hostBase = target?.runtime === 'wsl' ? undefined : await resolveHostBaseEnv(resolvers)
   // Shell-config agents short-circuit below; never put a Codex/Claude-style resolver agent on this path.

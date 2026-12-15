@@ -1,4 +1,4 @@
-// JSON-RPC 2.0 method dispatcher for Pelago A2A HTTP Server (`message/send`, `message/stream`, `tasks/get`, `tasks/cancel`).
+// JSON-RPC 2.0 method dispatcher for Pelago A2A HTTP Server (`message/send`, `message/stream`, `tasks/get`, `tasks/cancel`, `tasks/resubscribe`).
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import {
   PELAGO_A2A_MAX_SSE_STREAMS,
@@ -120,6 +120,40 @@ export async function dispatchA2aJsonRpc(
         : existing
     res.writeHead(200, jsonHeaders)
     res.end(formatA2aJsonRpcResult(rpcId, await ctx.toTask(finalRun)))
+    return
+  }
+
+  if (method === 'tasks/resubscribe') {
+    const taskId = typeof params.id === 'string' ? params.id.trim() : ''
+    if (!taskId) {
+      throw new PelagoA2aHttpError(400, -32602, 'Missing task `id`.', { rpcId })
+    }
+    const releaseSlot = ctx.reserveStreamSlot(token.tokenId)
+    if (!releaseSlot) {
+      throw new PelagoA2aHttpError(429, -32029, 'Too many active A2A SSE streams on this host.', {
+        rpcId
+      })
+    }
+    let existing: PelagoPipelineRun | null
+    try {
+      existing = await deps.getRun(taskId)
+    } finally {
+      releaseSlot()
+    }
+    if (!existing || existing.cursor.a2aCallerTokenId !== token.tokenId) {
+      throw new PelagoA2aHttpError(404, -32004, 'Task not found.', { rpcId })
+    }
+    await streamA2aTaskUpdates({
+      res,
+      rpcId,
+      tokenId: token.tokenId,
+      initialRun: existing,
+      activeStreams: ctx.activeStreams,
+      toTask: ctx.toTask,
+      getRun: (id) => deps.getRun(id),
+      waitForRun: (id) => deps.waitForRun(id),
+      onRunProgressSubscribe: deps.onRunProgressSubscribe
+    })
     return
   }
 

@@ -5,7 +5,7 @@ import { getAppEnvironment } from '../../../shared/app-lifecycle/app-environment
 import { windowsPowerShellPath } from '@orca/process-host/windows-system-binary'
 import { writeShellWrapperFiles } from '../../pty/shell-startup/shell-wrapper-file-writer'
 import {
-  getBundledLauncherPath,
+  getBundledLauncherCandidates,
   LINUX_CLI_COMMAND_NAME
 } from '../packaged-assets/bundled-cli-launcher-path'
 import { DEV_COMMAND_NAME } from '../installation/cli-install-constants'
@@ -27,10 +27,15 @@ export function getManagedWslCliDir(opts: {
   const cliEntryPath = opts.isPackaged
     ? undefined
     : join(getAppEnvironment().getAppPath(), 'out', 'cli', 'index.js')
-  const launcherPath = opts.isPackaged
-    ? opts.resourcesPath && getBundledLauncherPath('win32', opts.resourcesPath)
-    : process.execPath
-  if (!launcherPath || !existsSync(cliEntryPath ?? launcherPath)) {
+  const candidates =
+    opts.isPackaged && opts.resourcesPath
+      ? getBundledLauncherCandidates('win32', opts.resourcesPath)
+      : opts.isPackaged
+        ? []
+        : [cliEntryPath ?? process.execPath]
+  const matchedPath = candidates.find((candidate) => existsSync(candidate)) ?? null
+  const launcherPath = matchedPath ? (opts.isPackaged ? matchedPath : process.execPath) : null
+  if (!launcherPath) {
     if (!warnedMissingRuntime) {
       warnedMissingRuntime = true
       console.warn('[WSL CLI] Orca CLI runtime is missing; WSL terminals will not provide it.')

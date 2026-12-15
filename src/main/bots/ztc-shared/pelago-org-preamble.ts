@@ -25,6 +25,12 @@ import { botHomeFolder, type BotHomeFilesystem } from '../bot-home'
 import { BOT_ORCA_CLI } from '../bot-preamble'
 import { readPelagoDepartmentMemory } from '../pelago-org/pelago-department-memory'
 import { listAuthorizedVaultMetadataForBot } from '../pelago-vault/pelago-credential-vault-store'
+import {
+  buildPelagoGroupPurposeSection,
+  resolveActiveOrgPreambleLocale
+} from './ztc-shared-topics-preamble'
+
+export { buildPelagoGroupPurposeSection, resolveActiveOrgPreambleLocale }
 
 const MAX_DEPARTMENT_MEMORY_CHARS = 4000
 
@@ -72,12 +78,12 @@ async function formatBotLine(
  * Builds the Team Roster, Department Context & Organization Position section personalized for `selfBotId`.
  * Falls back to a compact flat roster if no bot on this host uses hierarchical roles or departments yet.
  */
-/** Builds a fenced, metadata-only index of vault accounts authorized for `selfBotId` (independent of org hierarchy). */
+/** Builds a fenced, metadata-only index of vault accounts authorized for `selfBotId` (including ancestor department ACLs). */
 export async function buildPelagoVaultMetadataSection(
   selfBotId: string,
-  departmentId: string | null
+  departmentIds: string | readonly string[] | null
 ): Promise<string | null> {
-  const vaultMeta = await listAuthorizedVaultMetadataForBot(selfBotId, departmentId)
+  const vaultMeta = await listAuthorizedVaultMetadataForBot(selfBotId, departmentIds)
   if (vaultMeta.length === 0) {
     return null
   }
@@ -98,14 +104,24 @@ export async function buildPelagoOrgRosterSection(input: {
   allBots: readonly Bot[]
   departments?: readonly PelagoDepartmentRecord[]
   orgTerminology?: PelagoOrgTerminology
+  locale?: string
   policy: PelagoGovernancePolicy
   fs: Pick<BotHomeFilesystem, 'readText'>
   botsRoot: string
 }): Promise<string | null> {
-  const { selfBotId, allBots, departments = [], orgTerminology, policy, fs, botsRoot } = input
+  const {
+    selfBotId,
+    allBots,
+    departments = [],
+    orgTerminology,
+    locale,
+    policy,
+    fs,
+    botsRoot
+  } = input
   const self = allBots.find((entry) => entry.id === selfBotId)
   const deptById = new Map(departments.map((entry) => [entry.deptId, entry]))
-  const terms = resolvePelagoOrgTerminology(orgTerminology, 'en')
+  const terms = resolvePelagoOrgTerminology(orgTerminology, resolveActiveOrgPreambleLocale(locale))
   const others = allBots.filter((entry) => entry.id !== selfBotId && !entry.paused).slice(0, 20)
 
   if (!self || !hasAnyOrgHierarchy(allBots, departments)) {

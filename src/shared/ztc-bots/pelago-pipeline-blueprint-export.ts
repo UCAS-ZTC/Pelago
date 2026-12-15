@@ -15,6 +15,7 @@ import {
   pipelineContainsImSink,
   pipelineContainsSharedSink,
   pipelineContainsShellGate,
+  pipelineContainsWriteFileSink,
   validatePipelineAstStructure,
   type PelagoPipelineShellGatePreview
 } from './pelago-pipeline-ast-checks'
@@ -67,6 +68,7 @@ export type PelagoPipelineBlueprintParseResult =
       subpipelineIds: string[]
       hasSharedSink: boolean
       hasImSink: boolean
+      hasWriteFileSink: boolean
       concreteBotTargets: string[]
       hasSchedule: boolean
       secretFindings: PelagoSnapshotSecretFinding[]
@@ -288,6 +290,7 @@ export function parsePelagoPipelineBlueprintJson(
     subpipelineIds,
     hasSharedSink: pipelineContainsSharedSink(cleaned.rootNode),
     hasImSink: pipelineContainsImSink(cleaned.rootNode),
+    hasWriteFileSink: pipelineContainsWriteFileSink(cleaned.rootNode),
     concreteBotTargets,
     hasSchedule,
     secretFindings: redacted.findings

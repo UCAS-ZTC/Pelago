@@ -4,6 +4,7 @@ import {
   parseOmpModelList
 } from '../../../agent-session/options/model-catalog/omp-model-list-probe'
 import type { TuiAgent } from '../../../agent-launch/catalog/tui-agent'
+import { normalizePelagoEnabledExternalAgents } from '../../../agent-launch/catalog/pelago-external-agent-policy'
 import { isTuiAgentEnabled } from '../../../agent-launch/catalog/tui-agent-selection'
 import { labelFromModelId } from '../../../agent-session/options/model-catalog/model-id-label'
 import { buildPrimaryCommitMessageAgentSpecs } from './commit-message-agent-specs-primary'
@@ -115,6 +116,19 @@ export type CommitMessageAgentCapability = {
 }
 
 export const COMMIT_MESSAGE_AGENT_SPECS: Partial<Record<TuiAgent, CommitMessageAgentSpec>> = {
+  'pelago-direct': {
+    id: 'pelago-direct',
+    label: 'Pelago Direct',
+    binary: 'pelago-direct',
+    promptDelivery: 'stdin',
+    buildArgs: ({ model }) => (model && model !== 'default' ? ['--model', model] : []),
+    singletonOptions: [['--model']],
+    modelFlag: [{ aliases: ['--model'] }],
+    effortFlag: [],
+    modelSource: 'dynamic',
+    models: [{ id: 'default', label: 'Default Model Fabric model' }],
+    defaultModelId: 'default'
+  },
   omp: {
     id: 'omp',
     label: 'OMP',
@@ -184,17 +198,46 @@ export function getCommitMessageAgentSpec(agentId: TuiAgent): CommitMessageAgent
 export function resolveCommitMessageAgentChoice(
   configuredAgentId: CommitMessageAgentChoice | null | undefined,
   defaultTuiAgent: DefaultTuiAgentPreference,
-  disabledTuiAgents?: Iterable<unknown> | null
+  disabledTuiAgents?: Iterable<unknown> | null,
+  pelagoEnabledExternalAgents?: readonly TuiAgent[] | null,
+  hasDefaultModelFabric?: boolean
 ): CommitMessageAgentChoice | null {
   if (configuredAgentId) {
     return configuredAgentId
   }
-  if (
-    defaultTuiAgent &&
-    defaultTuiAgent !== 'blank' &&
-    isTuiAgentEnabled(defaultTuiAgent, disabledTuiAgents)
-  ) {
+  const hasExternalPolicy = pelagoEnabledExternalAgents !== undefined
+  const enabledExternals = hasExternalPolicy
+    ? normalizePelagoEnabledExternalAgents(pelagoEnabledExternalAgents)
+    : null
+  const isAllowed = (agent: TuiAgent): boolean => {
+    if (!isTuiAgentEnabled(agent, disabledTuiAgents)) {
+      return false
+    }
+    if (enabledExternals !== null && agent !== 'pelago-direct') {
+      return enabledExternals.includes(agent)
+    }
+    return true
+  }
+  if (defaultTuiAgent && defaultTuiAgent !== 'blank' && isAllowed(defaultTuiAgent)) {
     return getCommitMessageAgentSpec(defaultTuiAgent) ? defaultTuiAgent : null
+  }
+  if (hasExternalPolicy) {
+    if (isAllowed('pelago-direct') && (hasDefaultModelFabric || enabledExternals!.length === 0)) {
+      return 'pelago-direct'
+    }
+    if (isAllowed(DEFAULT_COMMIT_MESSAGE_AGENT_ID)) {
+      return DEFAULT_COMMIT_MESSAGE_AGENT_ID
+    }
+    const firstEnabledExternal = enabledExternals!.find(
+      (agent) => isAllowed(agent) && Boolean(getCommitMessageAgentSpec(agent))
+    )
+    if (firstEnabledExternal) {
+      return firstEnabledExternal
+    }
+    return isAllowed('pelago-direct') ? 'pelago-direct' : null
+  }
+  if (hasDefaultModelFabric && isTuiAgentEnabled('pelago-direct', disabledTuiAgents)) {
+    return 'pelago-direct'
   }
   return isTuiAgentEnabled(DEFAULT_COMMIT_MESSAGE_AGENT_ID, disabledTuiAgents)
     ? DEFAULT_COMMIT_MESSAGE_AGENT_ID

@@ -25,6 +25,18 @@ export type PelagoModelAgentUsageRow = {
   quotaUnits: number
 }
 
+export type PelagoModelBreakdownRow = {
+  /** Provider-qualified model ID (e.g. `openai/gpt-5`) or agent fallback when model is absent. */
+  model: string
+  agent: string
+  calls: number
+  inputTokens: number
+  outputTokens: number
+  measuredCostUsd: number
+  estimatedCostUsd: number
+  quotaUnits: number
+}
+
 export type PelagoModelBotUsageRow = {
   botId: string
   calls: number
@@ -79,6 +91,8 @@ export type PelagoModelFinopsSummary = {
   failoverCalls: number
   byTier: PelagoModelTierUsageBucket[]
   byAgent: PelagoModelAgentUsageRow[]
+  /** Real provider/model breakdown (absent on older remote hosts before v0.1.19). */
+  byModel?: PelagoModelBreakdownRow[]
   byBot: PelagoModelBotUsageRow[]
   budgetAlerts: PelagoBotBudgetStatus[]
 }

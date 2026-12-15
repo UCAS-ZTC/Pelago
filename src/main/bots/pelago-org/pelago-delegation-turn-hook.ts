@@ -76,7 +76,7 @@ export async function reportPelagoDelegationLocked(
     },
     result: { status: 'submitted', summary: input.summary, ...input.result }
   })
-  await notifySuperiorOnDelegationSettlement(deps, updated, now)
+  await notifySuperiorOnDelegationSettlement(deps, updated, now, { previousStatus: record.status })
   return updated
 }
 
@@ -186,6 +186,6 @@ export async function handleSubordinateTurnFinished(
       ...input.structuredResult
     }
   })
-  await notifySuperiorOnDelegationSettlement(deps, captured, now)
+  await notifySuperiorOnDelegationSettlement(deps, captured, now, { previousStatus: record.status })
   return captured
 }

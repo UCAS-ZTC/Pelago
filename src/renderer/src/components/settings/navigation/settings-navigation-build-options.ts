@@ -33,6 +33,10 @@ export type SettingsNavigationBuildOptions = {
   mcpServersAvailable?: boolean
   /** Plan A opt-in external CLI/IDE harnesses enabled by the user. */
   pelagoEnabledExternalAgents?: readonly TuiAgent[]
+  /** Optional Cloud Compatibility flag; hides cloud-only shortcuts like `view.plugins` when off. */
+  pelagoCloudCompatEnabled?: boolean
+  /** Mirrors `shortcut-row-visibility.ts`: true when Agent Dashboard is enabled or `dashboard.toggle` has a binding. */
+  dashboardToggleShortcutVisible?: boolean
   projectGroups?: readonly ProjectGroupSettingsEntry[]
   repos: readonly Repo[]
   bots: readonly Bot[]

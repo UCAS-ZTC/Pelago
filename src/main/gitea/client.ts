@@ -21,6 +21,7 @@ import {
   giteaAuthHeadersForBaseUrl,
   normalizeGiteaApiBaseUrl
 } from './auth-config'
+import { ensureGiteaCredentialLoaded } from './credential-store'
 
 export { giteaAuthHeadersForBaseUrl, normalizeGiteaApiBaseUrl }
 
@@ -110,6 +111,7 @@ async function findPullRequestByHead(
 }
 
 export async function getGiteaAuthStatus(): Promise<GiteaAuthStatus> {
+  await ensureGiteaCredentialLoaded()
   const config = getGiteaAuthConfig()
   const tokenConfigured = config.token !== null
   if (!config.apiBaseUrl && !tokenConfigured) {

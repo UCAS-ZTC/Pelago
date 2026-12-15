@@ -150,7 +150,7 @@ export function AppearancePane({
       title: windowSidebarTitle,
       description: windowSidebarSummary
     },
-    ...getStatusBarEntries(),
+    ...getStatusBarEntries({ enabledExternalAgents: settings.pelagoEnabledExternalAgents }),
     ...getPelagoQuotaBarSearchEntries(),
     ...getPelagoShellAppearanceSearchEntries(),
     ...getSidebarEntries(),

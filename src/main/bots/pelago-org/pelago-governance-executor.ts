@@ -8,10 +8,12 @@ import type { ZtcSharedBotDefaults } from '../../../shared/ztc-bots/ztc-shared-d
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { InvalidArgumentError } from '../../runtime/rpc/core'
 import {
+  mergeZtcSharedDefaultsPatch,
   readZtcSharedDefaults,
   writeZtcSharedDefaults
 } from '../ztc-shared/ztc-shared-defaults-and-skills'
 import { readZtcSharedSnapshot, writeZtcSharedSoul } from '../ztc-shared/ztc-shared-bot-store'
+import { applyDepartmentMemberAssign } from './pelago-department-mutations'
 import { applyApprovedDepartmentProposal } from './pelago-department-rollback'
 import {
   applyApprovedBotConfigureProposal,
@@ -59,8 +61,8 @@ export async function applyApprovedPelagoProposal(
     case 'shared_defaults.set': {
       const before = await readZtcSharedDefaults()
       beforeJson = JSON.stringify({ defaults: before })
-      const next = (payload.defaults ?? {}) as ZtcSharedBotDefaults
-      const saved = await writeZtcSharedDefaults({ ...before, ...next })
+      const next = (payload.defaults ?? {}) as Partial<ZtcSharedBotDefaults>
+      const saved = await writeZtcSharedDefaults(mergeZtcSharedDefaultsPatch(before, next))
       afterJson = JSON.stringify({ defaults: saved })
       break
     }
@@ -127,11 +129,19 @@ export async function applyApprovedPelagoProposal(
           'Governance bot.create proposals do not support share, offer, template, hand-off, or import payloads.'
         )
       }
-      const { departmentId: _departmentId, ...safeCreateInput } = parsed.data
-      const created = await runtime.bots.create(safeCreateInput)
+      const { departmentId, ...safeCreateInput } = parsed.data
+      let created = await runtime.bots.create(safeCreateInput)
+      if (departmentId) {
+        await applyDepartmentMemberAssign(runtime, departmentId, [created.id], true)
+        created = runtime.bots.list().find((entry) => entry.id === created.id) ?? created
+      }
       auditTargetId = created.id
       beforeJson = JSON.stringify({ existed: false })
-      afterJson = JSON.stringify({ botId: created.id, name: created.name })
+      afterJson = JSON.stringify({
+        botId: created.id,
+        name: created.name,
+        ...(departmentId ? { departmentId } : {})
+      })
       break
     }
     case 'department.assign':

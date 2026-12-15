@@ -168,6 +168,7 @@ export class PelagoDirectSession {
     const interactionMode: PelagoDirectInteractionMode =
       input.executionOptions?.interactionMode ??
       (this.selected.get('interactionMode') === 'plan' ? 'plan' : 'default')
+    const effort = (input.executionOptions?.effort ?? this.selected.get('effort'))?.trim() || undefined
     if (resolved) {
       this.selected.set(
         'model',
@@ -175,6 +176,9 @@ export class PelagoDirectSession {
       )
     }
     this.selected.set('interactionMode', interactionMode)
+    if (effort) {
+      this.selected.set('effort', effort)
+    }
 
     this.heldSends.add(input.clientMessageId)
     try {
@@ -233,6 +237,7 @@ export class PelagoDirectSession {
         userBlocks: input.body.blocks,
         selection: resolved.selection,
         explicit: resolved.explicit,
+        ...(effort ? { reasoningEffort: effort } : {}),
         interactionMode,
         skipIds: new Set([userItemId]),
         bot,

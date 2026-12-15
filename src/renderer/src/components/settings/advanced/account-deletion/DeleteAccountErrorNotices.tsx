@@ -4,8 +4,7 @@ import { Trans } from 'react-i18next'
 import { i18n } from '@/i18n/i18n'
 import { useTranslate } from '@/i18n/use-translate'
 
-export const ACCOUNT_DELETION_SUPPORT_EMAIL = 'help@stably.ai'
-export const ACCOUNT_DELETION_SUPPORT_MAILTO = `mailto:${ACCOUNT_DELETION_SUPPORT_EMAIL}`
+export const ACCOUNT_DELETION_SUPPORT_URL = 'https://github.com/UCAS-ZTC/Pelago/issues'
 
 export type AccountDeletionPreviewErrorReason = 'rate-limited' | 'reconnect-required' | 'failed'
 export type AccountDeletionSubmitFailure =
@@ -15,13 +14,16 @@ export type AccountDeletionSubmitFailure =
   | 'after-freeze'
   | 'unknown-outcome'
 
-export function SupportEmailLink(): React.JSX.Element {
+export function SupportLink(): React.JSX.Element {
+  const t = useTranslate()
   return (
     <a
-      href={ACCOUNT_DELETION_SUPPORT_MAILTO}
+      href={ACCOUNT_DELETION_SUPPORT_URL}
+      target="_blank"
+      rel="noreferrer"
       className="text-foreground underline underline-offset-2 transition-opacity hover:opacity-80"
     >
-      {ACCOUNT_DELETION_SUPPORT_EMAIL}
+      {t('pelago.settings.deleteAccount.supportLabel', 'Pelago Support')}
     </a>
   )
 }
@@ -70,9 +72,9 @@ export function AccountDeletionPreviewErrorNotice({
     ) : (
       <Trans
         i18n={i18n}
-        i18nKey="settings.deleteAccount.error.previewDetail"
-        defaults="Try again, or email <mail>help@stably.ai</mail>."
-        components={{ mail: <SupportEmailLink /> }}
+        i18nKey="pelago.settings.deleteAccount.error.previewDetail"
+        defaults="Try again, or contact <support>Pelago Support</support>."
+        components={{ support: <SupportLink /> }}
       />
     )
   return <AccountDeletionErrorNotice title={title} detail={detail} />
@@ -102,9 +104,9 @@ export function AccountDeletionSubmitFailureNotice({
         detail={
           <Trans
             i18n={i18n}
-            i18nKey="settings.deleteAccount.error.alreadyFrozenDetail"
-            defaults="Email <mail>help@stably.ai</mail> for help."
-            components={{ mail: <SupportEmailLink /> }}
+            i18nKey="pelago.settings.deleteAccount.error.alreadyFrozenDetail"
+            defaults="Contact <support>Pelago Support</support> for help."
+            components={{ support: <SupportLink /> }}
           />
         }
       />
@@ -120,9 +122,9 @@ export function AccountDeletionSubmitFailureNotice({
         detail={
           <Trans
             i18n={i18n}
-            i18nKey="settings.deleteAccount.error.afterFreezeDetail"
-            defaults="We’ve been notified. Check your email or contact <mail>help@stably.ai</mail>."
-            components={{ mail: <SupportEmailLink /> }}
+            i18nKey="pelago.settings.deleteAccount.error.afterFreezeDetail"
+            defaults="We’ve been notified. Check your email or contact <support>Pelago Support</support>."
+            components={{ support: <SupportLink /> }}
           />
         }
       />
@@ -135,9 +137,9 @@ export function AccountDeletionSubmitFailureNotice({
         detail={
           <Trans
             i18n={i18n}
-            i18nKey="settings.deleteAccount.error.unknownOutcomeDetail"
-            defaults="Check your email or check again before retrying. Questions: <mail>help@stably.ai</mail>."
-            components={{ mail: <SupportEmailLink /> }}
+            i18nKey="pelago.settings.deleteAccount.error.unknownOutcomeDetail"
+            defaults="Check your email or check again before retrying. Questions: <support>Pelago Support</support>."
+            components={{ support: <SupportLink /> }}
           />
         }
       />
@@ -149,9 +151,9 @@ export function AccountDeletionSubmitFailureNotice({
       detail={
         <Trans
           i18n={i18n}
-          i18nKey="settings.deleteAccount.error.startDetail"
-          defaults="Nothing was changed. Try again, or email <mail>help@stably.ai</mail>."
-          components={{ mail: <SupportEmailLink /> }}
+          i18nKey="pelago.settings.deleteAccount.error.startDetail"
+          defaults="Nothing was changed. Try again, or contact <support>Pelago Support</support>."
+          components={{ support: <SupportLink /> }}
         />
       }
     />

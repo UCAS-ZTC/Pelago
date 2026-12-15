@@ -10,10 +10,14 @@ import { i18n } from '@/i18n/i18n'
 import { useTranslate } from '@/i18n/use-translate'
 import { tokenProviderStatusLabel } from './token-source-control-status'
 import { GiteaServerUrlForm } from './GiteaServerUrlForm'
+import { AzureDevOpsCredentialForm, GiteaCredentialForm } from './TokenForgeCredentialForm'
 import { openAppHttpLink } from '@/lib/browser/navigation/app-http-link-open'
 
 // Why: placeholders keep env var names verbatim in every language; tags let translators move them.
-const GITEA_ENV_NAMES = { tokenEnv: 'ORCA_GITEA_TOKEN', baseUrlEnv: 'ORCA_GITEA_API_BASE_URL' }
+const GITEA_ENV_NAMES = {
+  tokenEnv: 'PELAGO_GITEA_TOKEN',
+  baseUrlEnv: 'PELAGO_GITEA_API_BASE_URL'
+}
 const GITEA_ENV_COMPONENTS = {
   tokenEnv: <span className="font-mono text-[11px]" />,
   baseUrlEnv: <span className="font-mono text-[11px]" />
@@ -63,6 +67,11 @@ export function AzureDevOpsIntegrationCard(): React.JSX.Element {
         t
       )}
     >
+      {status !== 'checking' && configured ? (
+        <IntegrationCardDetails>
+          <AzureDevOpsCredentialForm onSaved={refresh} />
+        </IntegrationCardDetails>
+      ) : null}
       {status !== 'checking' && !configured ? (
         <IntegrationCardDetails>
           <p className="text-xs text-muted-foreground">
@@ -75,12 +84,12 @@ export function AzureDevOpsIntegrationCard(): React.JSX.Element {
               <>
                 {t(
                   'auto.components.settings.token.source.control.integration.cards.7bbc9c64f0',
-                  'Set'
+                  'Enter a Personal Access Token below (encrypted locally, no restart needed) or set'
                 )}{' '}
                 <span className="font-mono text-[11px]">
                   {t(
                     'auto.components.settings.token.source.control.integration.cards.48842720d2',
-                    'ORCA_AZURE_DEVOPS_TOKEN'
+                    'PELAGO_AZURE_DEVOPS_TOKEN'
                   )}
                 </span>
                 {t(
@@ -90,7 +99,7 @@ export function AzureDevOpsIntegrationCard(): React.JSX.Element {
                 <span className="font-mono text-[11px]">
                   {t(
                     'auto.components.settings.token.source.control.integration.cards.fbfd237f5e',
-                    'ORCA_AZURE_DEVOPS_ACCESS_TOKEN'
+                    'PELAGO_AZURE_DEVOPS_ACCESS_TOKEN'
                   )}
                 </span>
                 {t(
@@ -100,21 +109,22 @@ export function AzureDevOpsIntegrationCard(): React.JSX.Element {
                 <span className="font-mono text-[11px]">
                   {t(
                     'auto.components.settings.token.source.control.integration.cards.186a6689df',
-                    'ORCA_AZURE_DEVOPS_API_BASE_URL'
+                    'PELAGO_AZURE_DEVOPS_API_BASE_URL'
                   )}
                 </span>{' '}
                 {t(
                   'auto.components.settings.token.source.control.integration.cards.7bd345e3f6',
-                  'only when Orca cannot derive the API base URL from the git remote.'
+                  'only when Pelago cannot derive the API base URL from the git remote (legacy ORCA_AZURE_DEVOPS_* env vars also work).'
                 )}
               </>
             ) : (
               t(
                 'auto.components.settings.token.source.control.integration.cards.40f678df73',
-                'Azure DevOps credentials are configured but could not authenticate. Check the token, API base URL, and repository permissions, then restart Orca if environment variables changed.'
+                'Azure DevOps credentials are configured but could not authenticate. Update the token or API URL below and re-check (or verify environment variables).'
               )
             )}
           </p>
+          {status !== 'unavailable' ? <AzureDevOpsCredentialForm onSaved={refresh} /> : null}
           <div className="flex items-center gap-2">
             <Button
               variant="outline"
@@ -195,6 +205,7 @@ export function GiteaIntegrationCard(): React.JSX.Element {
       {status !== 'checking' && configured ? (
         <IntegrationCardDetails>
           <GiteaServerUrlForm onSaved={refresh} />
+          <GiteaCredentialForm onSaved={refresh} />
         </IntegrationCardDetails>
       ) : null}
       {status !== 'checking' && !configured ? (
@@ -212,12 +223,12 @@ export function GiteaIntegrationCard(): React.JSX.Element {
                   statuses.giteaTokenConfigured && !statuses.giteaBaseUrl
                     ? t(
                         'settings.integrations.gitea.tokenNeedsServerUrlMessage',
-                        '<tokenEnv>{{tokenEnv}}</tokenEnv> is set. Enter your Gitea server URL below (or set <baseUrlEnv>{{baseUrlEnv}}</baseUrlEnv>) so Orca only sends your token to your Gitea host.',
+                        '<tokenEnv>{{tokenEnv}}</tokenEnv> is set. Enter your Gitea server URL below (or set <baseUrlEnv>{{baseUrlEnv}}</baseUrlEnv>) so Pelago only sends your token to your Gitea host.',
                         GITEA_ENV_NAMES
                       )
                     : t(
                         'settings.integrations.gitea.configureServerUrlMessage',
-                        'Public repositories are detected from their git remote. Set <tokenEnv>{{tokenEnv}}</tokenEnv> and enter your Gitea server URL below (or set <baseUrlEnv>{{baseUrlEnv}}</baseUrlEnv>) for private repositories.',
+                        'Public repositories are detected from their git remote. Enter your Gitea server URL and Personal Access Token below (encrypted locally, no restart needed), or set <tokenEnv>{{tokenEnv}}</tokenEnv> and <baseUrlEnv>{{baseUrlEnv}}</baseUrlEnv> for private repositories.',
                         GITEA_ENV_NAMES
                       )
                 }
@@ -227,11 +238,16 @@ export function GiteaIntegrationCard(): React.JSX.Element {
             ) : (
               t(
                 'auto.components.settings.token.source.control.integration.cards.19fb419c12',
-                'Gitea credentials are configured but could not authenticate. Check the token, API base URL, and repository permissions, then restart Orca if environment variables changed.'
+                'Gitea credentials are configured but could not authenticate. Update your server URL or token below and re-check (or verify environment variables).'
               )
             )}
           </p>
-          {status !== 'unavailable' ? <GiteaServerUrlForm onSaved={refresh} /> : null}
+          {status !== 'unavailable' ? (
+            <>
+              <GiteaServerUrlForm onSaved={refresh} />
+              <GiteaCredentialForm onSaved={refresh} />
+            </>
+          ) : null}
           <div className="flex items-center gap-2">
             <Button
               variant="outline"

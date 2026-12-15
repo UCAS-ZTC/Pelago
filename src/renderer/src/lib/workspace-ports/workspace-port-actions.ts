@@ -9,6 +9,7 @@ import { browserUrlForPort } from './workspace-port-urls'
 import { BROWSER_SCREENCAST_RUNTIME_CAPABILITY } from '../../../../shared/browser/runtime/browser-runtime-capabilities'
 import { canOpenWorkspaceBrowserTabOnRuntime } from '@/lib/browser/workspace/workspace-browser-route-eligibility'
 import { openWorkspaceBrowserTab } from '@/lib/browser/workspace/workspace-browser-tab-open'
+import { revealPelagoIdeBottomTerminal } from '@/pelago-shell/pelago-ide-layout-store'
 import { useAppStore } from '@/store/index'
 import { openWorkspacePortInStreamedBrowser } from './workspace-port-remote-browser-open'
 import type { RuntimeClientTarget } from '../../../../shared/remote-runtime/host-catalog/runtime-client-target'
@@ -139,6 +140,7 @@ export async function openWorkspacePortInBrowser(args: {
           intent: { kind: 'url' },
           expectedRuntimeEnvironmentId: args.runtimeTarget.environmentId
         })
+        revealPelagoIdeBottomTerminal(worktreeId)
         return { ok: true }
       }
       await openWorkspacePortInStreamedBrowser({
@@ -148,6 +150,7 @@ export async function openWorkspacePortInBrowser(args: {
         createBrowserTab: args.createBrowserTab,
         setRemoteBrowserPageHandle: args.setRemoteBrowserPageHandle
       })
+      revealPelagoIdeBottomTerminal(worktreeId)
       return { ok: true }
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
@@ -156,6 +159,7 @@ export async function openWorkspacePortInBrowser(args: {
   }
   try {
     args.createBrowserTab(worktreeId, url, { activate: true })
+    revealPelagoIdeBottomTerminal(worktreeId)
     return { ok: true }
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)

@@ -100,6 +100,7 @@ export type RunPelagoDirectSessionTurnParams = {
   userBlocks?: readonly NativeChatBlock[]
   selection: { providerId: string; modelId: string }
   explicit: boolean
+  reasoningEffort?: string
   interactionMode: PelagoDirectInteractionMode
   skipIds: ReadonlySet<string>
   bot: Bot | null

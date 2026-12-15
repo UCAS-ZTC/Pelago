@@ -137,8 +137,13 @@ const NATIVE_CHAT_AGENT_PROFILES: Record<NativeChatAgent, NativeChatAgentProfile
   },
   // DSH ACP exposes no slash command protocol; prompts go directly to the model.
   dsh: null,
-  // Built-in HTTP agent; prompts go directly to Model Fabric in-process.
-  'pelago-direct': null
+  // Built-in HTTP agent; discovers workspace `.agents/skills`, `.claude/skills`, and company shared skills.
+  'pelago-direct': {
+    skillPrefix: '/',
+    skillSourceOwner: 'pelago-direct',
+    readsProjectSkillFoldersOf: ['claude'],
+    keepsScannedSkills: true
+  }
 }
 
 /** Whether `skill` under `source` reaches `profile`'s agent: shared roots unless the profile sets

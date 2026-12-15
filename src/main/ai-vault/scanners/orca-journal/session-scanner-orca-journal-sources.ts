@@ -1,5 +1,6 @@
 import { access } from 'node:fs/promises'
 import { basename, dirname } from 'node:path'
+import { isExternalAgentVisibleInPelago } from '../../../../shared/agent-launch/catalog/pelago-external-agent-policy'
 import type {
   AiVaultAgent,
   AiVaultScanIssue
@@ -16,8 +17,8 @@ import { scopeOnlyScan } from '../../scope/session-scope-cwd'
 import type { OrcaJournalDiscoveryRow } from './orca-journal-sqlite-protocol'
 import { discoverOrcaJournalRowsViaWorker } from './session-scanner-orca-journal-worker'
 
-// Embedded ACP sessions for these providers do not write searchable external transcript files.
-const JOURNAL_PRIMARY_AGENTS = new Set<AiVaultAgent>(['devin', 'cursor'])
+// Embedded native/ACP sessions for these providers do not write searchable external transcript files.
+const JOURNAL_PRIMARY_AGENTS = new Set<AiVaultAgent>(['devin', 'cursor', 'pelago-direct'])
 
 type NativePathIndex = {
   hashIds: Set<string>
@@ -119,6 +120,9 @@ export async function orcaJournalDiscoveries(
     signal: options.signal
   })
   const rows = rawRows.filter((row) => {
+    if (!isExternalAgentVisibleInPelago(row.agent, options)) {
+      return false
+    }
     const matchesScope = inScope ? inScope(row.cwd, dbPath) : false
     if (scopeOnly && !matchesScope) {
       return false

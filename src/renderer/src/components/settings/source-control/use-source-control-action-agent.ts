@@ -24,6 +24,7 @@ export function useSourceControlActionAgent(
   defaultAgent: GlobalSettings['defaultTuiAgent']
 ): ActionAgent & { resolve: (agent: SourceControlActionRecipe['agentId']) => ActionAgent } {
   const disabledAgents = useAppStore((state) => state.settings?.disabledTuiAgents)
+  const enabledExternalAgents = useAppStore((state) => state.settings?.pelagoEnabledExternalAgents)
   const detected = useAppStore(readNativeDetectedAgents)
   const resolve = (selected: SourceControlActionRecipe['agentId']): ActionAgent =>
     detected === null
@@ -34,7 +35,8 @@ export function useSourceControlActionAgent(
             savedAgent: selected && !isCustomAgentId(selected) ? selected : null,
             defaultAgent,
             detectedAgents: detected,
-            disabledAgents
+            disabledAgents,
+            enabledExternalAgents
           })
         }
   return { ...resolve(selected), resolve }

@@ -11,8 +11,8 @@ if not exist "%LAUNCHER%" (
 
 REM Why: cmd.exe reparses %%* and can execute/truncate embedded newlines or metacharacters.
 REM Scan all arguments (global flags like --json or --environment can precede the subcommand)
-REM without tilde-unquoting, and require the native launcher for orchestration
-REM messaging commands. Note: SHIFT does not modify %%*.
+REM without tilde-unquoting, and require calling the native pelago.exe launcher directly for
+REM orchestration messaging commands. Note: SHIFT does not modify %%*.
 set "SAW_ORCH="
 set "SAW_MSG_SUB="
 :scan_args
@@ -34,5 +34,5 @@ goto :scan_args
 exit /b %ERRORLEVEL%
 
 :unsafe_body
-echo pelago.cmd cannot safely forward orchestration message bodies. Use "%LAUNCHER%" instead. 1>&2
+echo pelago.cmd cannot safely forward orchestration message bodies. Run pelago.exe directly ("%LAUNCHER%") instead (cmd.exe mangles newlines). 1>&2
 exit /b 2

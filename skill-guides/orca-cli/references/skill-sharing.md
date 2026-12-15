@@ -2,9 +2,15 @@
 
 # Skill sharing commands
 
-Agents can publish one or more installed skills behind one unlisted link through the
-signed-in Orca account. The user must first grant the separate, default-off permission in
-Settings → Share Skills ("Allow agents and the Orca CLI to publish skill links"). There is
+> **Cloud Compatibility only (`skills share`):** Publishing unlisted skill links with
+> `ORCA skills share` requires Pelago Cloud Compatibility mode (`pelagoCloudCompatEnabled`)
+> and cloud account sign-in; it is unavailable in standalone Pelago (the default).
+> Local skill commands (`ORCA skills installed`, `ORCA skills list`, `ORCA skills get`,
+> `ORCA skills install`, `ORCA skills update`) work completely offline with no cloud dependency.
+
+When Cloud Compatibility mode is enabled, agents can publish one or more installed skills behind one unlisted link through the
+signed-in account. The user must first grant the separate, default-off permission in
+Settings → Share Skills ("Allow agents and the Pelago CLI to publish skill links"). There is
 no CLI or RPC way to grant it. Manual publishing from the reviewed desktop flow remains
 available without this agent permission.
 

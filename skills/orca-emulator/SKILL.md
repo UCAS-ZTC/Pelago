@@ -21,25 +21,27 @@ handles device scoping, helper lifecycle, and worktree context.
 
 Choose the executable once and reuse it for every later command:
 
-- If the `ORCA_CLI_COMMAND` environment variable is set, use its value. Orca exports it
+- If the `ORCA_CLI_COMMAND` environment variable is set, use its value. Pelago exports it
   in sessions it starts when it knows their executable, such as WSL terminals and agent
   chats.
 - Otherwise, in a dev checkout whose session exposes `ORCA_DEV_REPO_ROOT`, use `orca-dev`.
-- Otherwise, on Linux outside an Orca-managed terminal, use `orca-ide`. Never run bare
-  `orca` there — outside Orca's terminals it normally resolves to the
-  GNOME Orca screen reader (`/usr/bin/orca`) and starts speech on the user's machine.
-- Otherwise, use `orca`.
+- Otherwise, prefer `pelago` when it is available on PATH (on Windows packaged installs,
+  prefer `pelago.exe` directly over `pelago.cmd` when passing multiline message bodies).
+- If `pelago` is not installed, fall back to `orca` on macOS/Windows, or `orca-ide` on Linux
+  outside a Pelago-managed terminal. Never run bare `orca` outside Pelago's terminals on Linux —
+  it normally resolves to the GNOME Orca screen reader (`/usr/bin/orca`) and starts speech on
+  the user's machine.
 
-Below, `ORCA` is a placeholder for the executable you resolved. Substitute it before
-running anything; do not create a shell variable or run `ORCA` literally. This works the
-same way in POSIX shells, PowerShell, and cmd.exe.
+Below, `ORCA` is a placeholder for the executable you resolved (`pelago` by default, or the
+fallback above). Substitute it before running anything; do not create a shell variable or run
+`ORCA` literally. This works the same way in POSIX shells, PowerShell, and cmd.exe.
 
 If the selected executable cannot run, report its exact error and stop. Do not fall through
-to another executable, which could silently target a different Orca build. Exception: on
-Windows, when `ORCA_CLI_COMMAND` or `ORCA_TERMINAL_HANDLE` is set (Orca supplied the
-executable), a sandboxed shell that reports it as not recognized or access denied before
-Orca itself runs cannot read Orca's install. Re-run that command, and later Orca commands,
-with escalated permissions before giving up.
+to another build once an explicit executable was chosen. Exception: on Windows, when
+`ORCA_CLI_COMMAND` or `ORCA_TERMINAL_HANDLE` is set (Pelago supplied the executable), a
+sandboxed shell that reports it as not recognized or access denied before Pelago itself runs
+cannot read Pelago's install. Re-run that command, and later Pelago commands, with escalated
+permissions before giving up.
 
 ## Load the version-matched guide before running Orca commands
 

@@ -97,10 +97,12 @@ export async function authenticateA2aBearerToken(
   return matched
 }
 
-/** Sliding 1-hour window per-token rate limiter with periodic stale-entry eviction. */
+/** Sliding 1-hour window per-token rate limiter with periodic stale-entry eviction and persistence snapshots. */
 export class PelagoA2aTokenRateLimiter {
   private readonly hitsByToken = new Map<string, number[]>()
   private ops = 0
+
+  constructor(private readonly onMutated?: (snapshot: Record<string, number[]>) => void) {}
 
   admit(tokenId: string, maxPerHour: number, now = Date.now()): boolean {
     const cap = Number.isFinite(maxPerHour) && maxPerHour >= 1 ? maxPerHour : 1
@@ -123,7 +125,32 @@ export class PelagoA2aTokenRateLimiter {
     }
     recent.push(now)
     this.hitsByToken.set(tokenId, recent)
+    this.onMutated?.(this.exportSnapshot(now))
     return true
+  }
+
+  exportSnapshot(now = Date.now()): Record<string, number[]> {
+    const cutoff = now - HOUR_MS
+    const out: Record<string, number[]> = {}
+    for (const [tokenId, list] of this.hitsByToken) {
+      const kept = list.filter((ts) => ts > cutoff)
+      if (kept.length > 0) {
+        out[tokenId] = kept
+      }
+    }
+    return out
+  }
+
+  hydrate(snapshot: Record<string, number[]>, now = Date.now()): void {
+    const cutoff = now - HOUR_MS
+    for (const [tokenId, list] of Object.entries(snapshot)) {
+      const merged = [...(this.hitsByToken.get(tokenId) ?? []), ...list]
+        .filter((ts) => Number.isFinite(ts) && ts > cutoff)
+        .sort((a, b) => a - b)
+      if (merged.length > 0) {
+        this.hitsByToken.set(tokenId, merged)
+      }
+    }
   }
 
   prune(tokenId?: string): void {
@@ -132,6 +159,7 @@ export class PelagoA2aTokenRateLimiter {
     } else {
       this.hitsByToken.clear()
     }
+    this.onMutated?.(this.exportSnapshot())
   }
 }
 

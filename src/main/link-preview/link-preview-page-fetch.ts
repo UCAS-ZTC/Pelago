@@ -1,6 +1,8 @@
 import http from 'node:http'
 import https from 'node:https'
 import type { LookupFunction } from 'node:net'
+import { assertUpstreamUrlAllowed } from '../model-fabric/model-fabric-address-guard'
+import { resolveEnvProxyUrl, sendEnvProxyRequest } from '../model-fabric/model-fabric-env-proxy'
 import { guardedLookup, linkPreviewTarget } from './link-preview-address-guard'
 
 const MAX_REDIRECTS = 4
@@ -29,7 +31,7 @@ type Hop =
   | { kind: 'redirect'; location: string }
   | { kind: 'resource'; resource: LinkPreviewResource }
 
-/** GET without cookies or proxy (the guard must see the real peer), re-guarding every redirect hop. */
+/** GET without cookies, re-guarding every redirect hop; honors env proxy safely when configured. */
 export async function fetchLinkPreviewResource(
   target: string,
   request: LinkPreviewResourceRequest
@@ -45,7 +47,101 @@ export async function fetchLinkPreviewResource(
   return null
 }
 
+async function requestOnceViaEnvProxy(
+  url: URL,
+  proxyUrl: URL,
+  request: LinkPreviewResourceRequest
+): Promise<Hop | null> {
+  try {
+    await assertUpstreamUrlAllowed(url.toString(), { allowPrivateNetwork: false })
+  } catch {
+    return null
+  }
+  let response: Response
+  try {
+    response = await sendEnvProxyRequest(url, proxyUrl, {
+      method: 'GET',
+      headers: {
+        accept: request.kind === 'page' ? 'text/html' : 'image/*',
+        'user-agent': USER_AGENT
+      },
+      signal: request.signal
+    })
+  } catch {
+    return null
+  }
+  const status = response.status
+  const contentType = response.headers.get('content-type') ?? ''
+  const mimeType = contentType.split(';')[0].trim().toLowerCase()
+  const declaredBytes = Number(response.headers.get('content-length'))
+  const location = response.headers.get('location')
+  if (REDIRECT_STATUSES.has(status) || status < 200 || status >= 300) {
+    await response.body?.cancel().catch(() => undefined)
+    return REDIRECT_STATUSES.has(status) && location ? { kind: 'redirect', location } : null
+  }
+  if (
+    !request.mimeTypes.has(mimeType) ||
+    (request.kind === 'image' && declaredBytes > request.maxBytes)
+  ) {
+    await response.body?.cancel().catch(() => undefined)
+    return null
+  }
+  if (!response.body) {
+    return { kind: 'resource', resource: { url, mimeType, contentType, body: Buffer.alloc(0) } }
+  }
+  const reader = response.body.getReader()
+  const chunks: Buffer[] = []
+  let size = 0
+  let headTail = ''
+  try {
+    while (true) {
+      const { value, done } = await reader.read()
+      if (done) {
+        break
+      }
+      if (!value || value.byteLength === 0) {
+        continue
+      }
+      const chunk = Buffer.from(value)
+      size += chunk.length
+      if (size > request.maxBytes) {
+        if (request.kind === 'image') {
+          await reader.cancel().catch(() => undefined)
+          return null
+        }
+        chunks.push(chunk.subarray(0, chunk.length - (size - request.maxBytes)))
+        await reader.cancel().catch(() => undefined)
+        break
+      }
+      chunks.push(chunk)
+      if (request.kind === 'page') {
+        const window = headTail + chunk.toString('latin1')
+        if (/<\/head\s*>/i.test(window)) {
+          await reader.cancel().catch(() => undefined)
+          break
+        }
+        headTail = window.slice(-8)
+      }
+    }
+    return {
+      kind: 'resource',
+      resource: { url, mimeType, contentType, body: Buffer.concat(chunks) }
+    }
+  } catch {
+    await reader.cancel().catch(() => undefined)
+    return null
+  } finally {
+    reader.releaseLock()
+  }
+}
+
 function requestOnce(url: URL, request: LinkPreviewResourceRequest): Promise<Hop | null> {
+  if (!request.lookup) {
+    const proxyUrl = resolveEnvProxyUrl(url)
+    if (proxyUrl) {
+      return requestOnceViaEnvProxy(url, proxyUrl, request)
+    }
+  }
   return new Promise((resolve) => {
     let settled = false
     const settle = (hop: Hop | null): void => {

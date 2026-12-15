@@ -1,5 +1,4 @@
 // RPC methods for ZTC Event Engine rule CRUD (`events.rules.*`) with Pelago governance & audit hooks.
-import { pipelineContainsShellGate } from '../../../../shared/ztc-bots/pelago-pipeline-ast-checks'
 import {
   ZtcEventRuleDeleteParams,
   ZtcEventRuleToggleParams,
@@ -8,6 +7,7 @@ import {
 } from '../../../../shared/ztc-events/ztc-event-schema'
 import type { ZtcEventRoute } from '../../../../shared/ztc-events/ztc-event-types'
 import { authorizePelagoGovernance } from '../../../bots/pelago-org/pelago-governance-runtime-auth'
+import { analyzePipelineSecurityScope } from '../../../bots/pelago-pipelines/pelago-pipeline-security-scope'
 import { defineMethod, InvalidArgumentError } from '../core'
 
 type RuleAction = 'event_rule.upsert' | 'event_rule.toggle' | 'event_rule.delete'
@@ -30,9 +30,28 @@ async function routesTargetShellPipeline(
       pipelineIds.add(route.action.pipelineId)
     }
   }
+  if (pipelineIds.size === 0) {
+    return false
+  }
+  const allDefs = await context.runtime.pelagoPipelines.listDefinitions(false).catch(() => null)
+  if (!allDefs) {
+    // Fail closed if pipeline definitions cannot be enumerated.
+    return true
+  }
+  const byId = new Map(allDefs.map((entry) => [entry.pipelineId, entry]))
   for (const id of pipelineIds) {
-    const def = await context.runtime.pelagoPipelines.getDefinition(id).catch(() => null)
-    if (def && pipelineContainsShellGate(def.rootNode)) {
+    const def = byId.get(id)
+    if (!def) {
+      // Fail closed on missing or unregistered target pipeline IDs.
+      return true
+    }
+    const scope = analyzePipelineSecurityScope(allDefs, def.rootNode, def.pipelineId)
+    if (
+      scope.hasShell ||
+      scope.hasWriteFile ||
+      scope.hasRemote ||
+      scope.unresolvedChildIds.length > 0
+    ) {
       return true
     }
   }

@@ -192,7 +192,10 @@ export function evaluatePelagoGovernanceAccess(
         return { verdict: 'propose', ...authMeta, authorizedByBotId: null, delegationId: null }
       }
       if (ownSoul) {
-        return { verdict: 'allow', ...authMeta }
+        return {
+          verdict: auth.requiresOwnerApprovalForGlobalConfig ? 'propose' : 'allow',
+          ...authMeta
+        }
       }
     }
     const canManage =

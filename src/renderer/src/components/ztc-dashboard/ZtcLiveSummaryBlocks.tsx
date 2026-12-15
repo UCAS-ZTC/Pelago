@@ -21,6 +21,8 @@ import type { ZtcCardsRuntimeTarget } from './ztc-cards-client'
 
 type TaskRow = { botId: string; botName: string; item: BotItem }
 
+const LIVE_TASKS_FETCH_CONCURRENCY = 8
+
 export function ZtcLiveTasksBlock({
   botId,
   hostId,
@@ -35,6 +37,7 @@ export function ZtcLiveTasksBlock({
   const t = useTranslate()
   const bots = useBots(true)
   const [rows, setRows] = useState<TaskRow[]>([])
+  const [showAll, setShowAll] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
@@ -51,34 +54,38 @@ export function ZtcLiveTasksBlock({
       async () => {
         let failedCount = 0
         let firstError: string | null = null
-        const lists = await Promise.all(
-          targetBots.slice(0, 8).map(async (bot) => {
-            try {
-              const res = await callRuntimeRpc<{ items: BotItem[] }>(
-                botTarget(bot),
-                'bots.items.owner.list',
-                {
-                  botId: bot.id,
-                  summary: true
+        const lists: TaskRow[][] = []
+        for (let i = 0; i < targetBots.length; i += LIVE_TASKS_FETCH_CONCURRENCY) {
+          const chunk = targetBots.slice(i, i + LIVE_TASKS_FETCH_CONCURRENCY)
+          const batch = await Promise.all(
+            chunk.map(async (bot) => {
+              try {
+                const res = await callRuntimeRpc<{ items: BotItem[] }>(
+                  botTarget(bot),
+                  'bots.items.owner.list',
+                  {
+                    botId: bot.id,
+                    summary: true
+                  }
+                )
+                return res.items.map((item) => ({ botId: bot.id, botName: bot.name, item }))
+              } catch (err) {
+                failedCount += 1
+                if (firstError === null) {
+                  firstError =
+                    err instanceof Error
+                      ? err.message
+                      : t('ztc.cards.liveTasks.loadFailed', 'Failed to load bot tasks.')
                 }
-              )
-              return res.items.map((item) => ({ botId: bot.id, botName: bot.name, item }))
-            } catch (err) {
-              failedCount += 1
-              if (firstError === null) {
-                firstError =
-                  err instanceof Error
-                    ? err.message
-                    : t('ztc.cards.liveTasks.loadFailed', 'Failed to load bot tasks.')
+                return []
               }
-              return []
-            }
-          })
-        )
+            })
+          )
+          lists.push(...batch)
+        }
         const merged = lists
           .flat()
           .toSorted((a, b) => b.item.lastActivityAt - a.item.lastActivityAt)
-          .slice(0, limit)
         setRows(merged)
         setError(
           failedCount > 0 && merged.length === 0
@@ -88,7 +95,7 @@ export function ZtcLiveTasksBlock({
       },
       () => setLoading(false)
     )
-  }, [botId, bots, hostId, limit, t])
+  }, [botId, bots, hostId, t])
 
   useEffect(() => {
     void refresh()
@@ -124,9 +131,11 @@ export function ZtcLiveTasksBlock({
     )
   }
 
+  const visibleRows = showAll ? rows : rows.slice(0, limit)
+
   return (
     <div className="flex flex-col divide-y divide-border/60">
-      {rows.map(({ botId: ownerId, botName, item }) => (
+      {visibleRows.map(({ botId: ownerId, botName, item }) => (
         <button
           key={`${ownerId}-${item.uid}`}
           type="button"
@@ -168,6 +177,21 @@ export function ZtcLiveTasksBlock({
           </div>
         </button>
       ))}
+      {rows.length > limit ? (
+        <div className="flex items-center justify-between pt-2 text-2xs text-muted-foreground">
+          <span className="tabular-nums">
+            {t('ztc.cards.liveTasks.showingCount', 'Showing {{shown}} of {{total}}', {
+              shown: visibleRows.length,
+              total: rows.length
+            })}
+          </span>
+          <Button type="button" size="xs" variant="ghost" onClick={() => setShowAll((v) => !v)}>
+            {showAll
+              ? t('ztc.cards.liveTasks.showLess', 'Show less')
+              : t('ztc.cards.liveTasks.showAll', 'Show all')}
+          </Button>
+        </div>
+      ) : null}
     </div>
   )
 }

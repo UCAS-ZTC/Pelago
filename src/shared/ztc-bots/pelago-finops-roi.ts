@@ -5,6 +5,13 @@ import type { PelagoModelPolicy, PelagoRoutableTier } from './pelago-model-regis
 export const PELAGO_ROI_MIN_CALLS = 5
 export const PELAGO_ROI_FRONTIER_SHARE_THRESHOLD = 0.7
 export const PELAGO_ROI_FAILOVER_RATE_THRESHOLD = 0.25
+export const PELAGO_DIRECT_UNASSIGNED_BOT_ID = '__direct__'
+
+/** True for internal pseudo-bot buckets (e.g. `__direct__`) that cannot hold a per-bot routing policy. */
+export function isPseudoFinopsBotId(botId: string): boolean {
+  const trimmed = botId.trim()
+  return !trimmed || trimmed === PELAGO_DIRECT_UNASSIGNED_BOT_ID || /^__.*__$/.test(trimmed)
+}
 
 const TIER_RANK: Record<PelagoRoutableTier, number> = {
   economy: 0,
@@ -78,6 +85,9 @@ export function analyzePelagoFinopsRoi(
   const failoverItems: Extract<PelagoFinopsRoiRecommendation, { kind: 'high_failover' }>[] = []
 
   for (const row of summary.byBot) {
+    if (isPseudoFinopsBotId(row.botId)) {
+      continue
+    }
     const calls = Math.floor(safeNonNeg(row.calls))
     if (calls < PELAGO_ROI_MIN_CALLS) {
       continue

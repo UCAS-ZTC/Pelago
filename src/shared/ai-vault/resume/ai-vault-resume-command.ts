@@ -32,6 +32,9 @@ export function buildAiVaultResumeCommand(args: {
 }): string {
   const { agent, sessionId, cwd, platform, commandOverride, codexHome, resumeFilePath, shell } =
     args
+  if (agent === 'pelago-direct') {
+    return ''
+  }
   const baseCommand = commandOverride?.trim() || defaultAiVaultResumeCommandBase(agent)
   // OMP/Prime --resume accepts absolute transcript paths across custom roots/WSL; default-store ID lookup would miss them. Fall back to ID without a path.
   const resumeTarget =
@@ -256,6 +259,8 @@ function buildAgentResumeInvocation(
       return `${baseCommand} --resume-id ${sessionArg}`
     case 'dsh':
       return `${baseCommand} --backend=dsh --resume ${sessionArg}`
+    case 'pelago-direct':
+      return ''
   }
 }
 

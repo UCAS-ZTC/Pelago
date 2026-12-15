@@ -25,6 +25,8 @@ import { AGENT_HOOK_RUNTIME_ENV_KEYS } from '../../../ipc/pty/host-env/spawn-env
 import { REMOTE_RUNTIME_SELECTOR_ENV_KEYS } from '../../../ipc/pty/host-env/inherited-orca-identity-env'
 import { resolveStructuredWorkerIdentityForSession } from '../../orchestration/terminal-authority/structured-sessions/structured-worker-authority'
 import { LAYOUT_OWNER_ENV_KEYS } from '../../../../shared/workspace-layout/layout-owner-startup'
+import { RUNTIME_SOURCE_PROFILE_PATH_ENV } from '../../../../shared/remote-runtime/host-catalog/runtime-source-env'
+import { provisionBotCliRuntimeProfile } from '../../rpc/server/bot-cli-auth-tokens'
 
 /** Substituted by the dark builds (config/dark-build-switches.cjs); undeclared elsewhere. */
 declare const ORCA_LAYOUT_OWNER: 'window' | 'main' | undefined
@@ -110,7 +112,11 @@ export function sealStructuredSessionChild(input: {
   const identity = childIdentity(input.sessionId, paired)
   const named = new Set([...Object.keys(identity.commandEnv), ORCA_AGENT_SESSION_SPAWN_TOKEN_ENV])
   const deleteList = [
-    ...new Set([...input.inheritedEnvToDelete, ...collectDynamicImEnvKeys(process.env)])
+    ...new Set([
+      ...input.inheritedEnvToDelete,
+      ...identity.extraEnvToDelete,
+      ...collectDynamicImEnvKeys(process.env)
+    ])
   ]
   return {
     env: { ...identity.env, [ORCA_AGENT_SESSION_SPAWN_TOKEN_ENV]: input.spawnToken },
@@ -136,7 +142,11 @@ export async function sealStructuredSessionChildAsync(input: {
   const identity = childIdentity(input.sessionId, paired)
   const named = new Set([...Object.keys(identity.commandEnv), ORCA_AGENT_SESSION_SPAWN_TOKEN_ENV])
   const deleteList = [
-    ...new Set([...input.inheritedEnvToDelete, ...collectDynamicImEnvKeys(process.env)])
+    ...new Set([
+      ...input.inheritedEnvToDelete,
+      ...identity.extraEnvToDelete,
+      ...collectDynamicImEnvKeys(process.env)
+    ])
   ]
   return {
     env: { ...identity.env, [ORCA_AGENT_SESSION_SPAWN_TOKEN_ENV]: input.spawnToken },
@@ -148,7 +158,7 @@ export async function sealStructuredSessionChildAsync(input: {
 function childIdentity(
   sessionId: string,
   childEnv: Record<string, string>
-): { env: Record<string, string>; commandEnv: Record<string, string> } {
+): { env: Record<string, string>; commandEnv: Record<string, string>; extraEnvToDelete: string[] } {
   const identity = resolveStructuredWorkerIdentityForSession(sessionId, null)
   const named: Record<string, string> = {
     ...(identity ? { ORCA_TERMINAL_HANDLE: identity.handle } : {}),
@@ -156,19 +166,40 @@ function childIdentity(
     [ORCA_STRUCTURED_SESSION_ENV]: '1'
   }
   const env = { ...childEnv, ...named }
-  return { env, commandEnv: { ...named, ...applyThisAppCli(env) } }
+  const cli = applyThisAppCli(env, sessionId)
+  return {
+    env,
+    commandEnv: { ...named, ...cli.commandEnv },
+    extraEnvToDelete: cli.extraEnvToDelete
+  }
 }
 
 /** Without an installed app environment, no user-data root is known; inventing one would write the CLI shim into the wrong directory. */
-function applyThisAppCli(env: Record<string, string>): Record<string, string> {
+function applyThisAppCli(
+  env: Record<string, string>,
+  sessionId: string | null
+): { commandEnv: Record<string, string>; extraEnvToDelete: string[] } {
   delete env.ORCA_CLI_COMMAND
   if (!hasAppEnvironment()) {
-    return {}
+    return { commandEnv: {}, extraEnvToDelete: [] }
   }
   const app = getAppEnvironment()
   const userDataPath = app.getPath('userData')
   const isPackaged = app.isPackaged()
-  const set: Record<string, string> = { ORCA_USER_DATA_PATH: userDataPath }
+  const botCliProfile = provisionBotCliRuntimeProfile(userDataPath, sessionId)
+  const set: Record<string, string> = {}
+  const extraEnvToDelete: string[] = []
+  if (botCliProfile) {
+    set.ORCA_USER_DATA_PATH = botCliProfile.profileDir
+    if (env[RUNTIME_SOURCE_PROFILE_PATH_ENV]) {
+      set[RUNTIME_SOURCE_PROFILE_PATH_ENV] = botCliProfile.profileDir
+    }
+  } else {
+    // Fail closed: never expose the owner's userDataPath (containing the owner runtime authToken) to a bot/tool child.
+    delete env.ORCA_USER_DATA_PATH
+    delete env[RUNTIME_SOURCE_PROFILE_PATH_ENV]
+    extraEnvToDelete.push('ORCA_USER_DATA_PATH', RUNTIME_SOURCE_PROFILE_PATH_ENV)
+  }
   for (const key of REMOTE_RUNTIME_SELECTOR_ENV_KEYS) {
     set[key] = ''
   }
@@ -176,6 +207,7 @@ function applyThisAppCli(env: Record<string, string>): Record<string, string> {
   const launcher = prependOrcaCliDirToChildPath(env, {
     isPackaged,
     userDataPath,
+    runtimeUserDataPath: botCliProfile ? botCliProfile.profileDir : null,
     resourcesPath: process.resourcesPath ?? null
   })
   if (launcher) {
@@ -186,7 +218,7 @@ function applyThisAppCli(env: Record<string, string>): Record<string, string> {
       "[structured-session] This app's CLI launcher did not resolve; the session's child has no ORCA_CLI_COMMAND."
     )
   }
-  return set
+  return { commandEnv: set, extraEnvToDelete }
 }
 
 /** A sealed child's environment without its caller identity; the structured marker stays, so
@@ -211,10 +243,11 @@ export function sealSharedToolProcessChild(
     ...stripPrefixedImEnv(env),
     [ORCA_STRUCTURED_SESSION_ENV]: '1'
   }
-  applyThisAppCli(sealed)
+  const cli = applyThisAppCli(sealed, null)
   return withoutCallerIdentity(sealed, [
     ...envToDelete,
     ...STRUCTURED_CHILD_ENV_TO_DELETE,
+    ...cli.extraEnvToDelete,
     ...collectDynamicImEnvKeys(process.env)
   ])
 }

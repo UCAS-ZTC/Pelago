@@ -97,16 +97,16 @@ export const getPelagoQuotaBarSearchEntries = createLocalizedCatalog((): Setting
   {
     title: translate('pelago.quotaBar.styleTitle', 'Quota bar style'),
     description: translate(
-      'pelago.quotaBar.styleDesc',
-      'Choose how the 12-provider model quota strip sits inside Company Desk (dock tray, floating capsule, or compact bar).'
+      'pelago.quotaBar.styleDescStandalone',
+      'Choose how the Company Desk status bar sits along the bottom (dock tray, floating capsule, or compact bar). External provider quotas appear once you enable external CLI agents in Settings → Agents.'
     ),
     keywords: [...PELAGO_QUOTA_STYLE_KEYWORDS]
   },
   {
     title: translate('pelago.statusBarMode.title', 'Model quota status bar'),
     description: translate(
-      'pelago.statusBarMode.description',
-      'Show remaining quotas for all 12 AI model providers always, only in Projects, or hide behind the sidebar Quotas pill.'
+      'pelago.statusBarMode.descriptionStandalone',
+      'Show the bottom status bar always, only in Projects, or hide it. External provider quotas and the sidebar Quotas pill appear once external CLI agents are enabled in Settings → Agents.'
     ),
     keywords: [...PELAGO_QUOTA_MODE_KEYWORDS]
   },

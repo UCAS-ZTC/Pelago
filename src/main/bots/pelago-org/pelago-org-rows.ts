@@ -77,7 +77,8 @@ CREATE TABLE IF NOT EXISTS pelago_delegations (
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL,
   settled_at INTEGER,
-  batch_notified_at INTEGER
+  batch_notified_at INTEGER,
+  expected_count INTEGER
 );
 CREATE INDEX IF NOT EXISTS idx_pelago_del_session ON pelago_delegations (assignee_session_id, status);
 CREATE INDEX IF NOT EXISTS idx_pelago_del_assignee ON pelago_delegations (assignee_bot_id, status, updated_at DESC);
@@ -153,6 +154,7 @@ export function delegationRowToRecord(row: Record<string, unknown>): PelagoDeleg
   return {
     delegationId: String(row.delegation_id),
     batchId: optStr(row.batch_id),
+    expectedCount: optNum(row.expected_count),
     parentDelegationId: optStr(row.parent_delegation_id),
     issuerBotId: optStr(row.issuer_bot_id),
     issuerSessionId: optStr(row.issuer_session_id),

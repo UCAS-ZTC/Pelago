@@ -20,9 +20,16 @@ Your `composio` tool can't connect apps itself; Orca's Connect card does. When i
 
 Use your `composio` tool: search for the app's tools, then run them. Act as your owner asked. Draft rather than send unless they asked you to send. When a call says Composio's rate or plan limit is reached, tell your owner once and stop; don't retry. Orca shows the limit on the Composio apps row in your Tools.
 
-## Starting work on an app event
+## Starting work on an app event (`[cloud-compat only]`)
 
-A Composio trigger (for example "New Outlook Message") can start you through a webhook. A Composio project sends every event to one address, so Orca keeps one "Composio events" automation for it and hands each event to the automation of the bot it's for, by your Composio user and your automation's filter. Never edit or delete "Composio events".
+> **Standalone Pelago note:** Composio **Tools / MCP** (`ORCA bot composio setup` and `composio`
+> tool calls) work locally with the owner's own Composio API key. However, **Composio Event
+> Triggers** (`ORCA bot composio events`) depend on cloud webhook ingress and are unavailable in
+> standalone Pelago (they return `"Webhooks aren't available on this computer."`). For local
+> event-driven workflows without cloud webhooks, use Pelago's local loopback webhook listener
+> (`ORCA event webhook enable`, `ORCA event rules upsert`, `ORCA bot pipeline run`).
+
+When Cloud Compatibility mode is enabled, a Composio trigger (for example "New Outlook Message") can start you through a webhook. A Composio project sends every event to one address, so Pelago keeps one "Composio events" automation for it and hands each event to the automation of the bot it's for, by your Composio user and your automation's filter. Never edit or delete "Composio events".
 
 1. Run `ORCA automations trigger-options --bot <your name>`, then make the automation: `ORCA automations create --bot <your name> --name "<name>" --on 'webhook.call where="body.metadata.trigger_slug = <TRIGGER_SLUG>" where="body.metadata.user_id = <your Composio user>"' ...`. `ORCA bot composio setup` prints your Composio user. The trigger keeps out the project's other triggers; the user is how Orca knows the event is yours. Orca adds the user filter itself when you ask for the events card, if it's missing.
 2. Run `ORCA bot composio events --hook <hook id> --trigger <TRIGGER_SLUG>`, with `--config '<json>'` when the trigger takes settings. `ORCA webhooks list --bot <your name>` gives the hook id. On the card, one click turns the trigger on and, the first time, points the project's events at Orca's "Composio events" hook. Your other bots on this computer share that hook, so setting up one never moves another's events. When the project sends its events to another address, such as another computer's Orca or another tool, the card asks your owner first, and that address stops getting them.

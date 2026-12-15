@@ -153,6 +153,14 @@ export function PelagoPipelineBlueprintImportDialog({
         )
       )
     }
+    if (parsed.hasWriteFileSink) {
+      capabilityNotices.push(
+        t(
+          'pelago.pipelines.importCapabilityWriteFileSink',
+          'Writes files into your workspace or shared exports folder (write_file sink).'
+        )
+      )
+    }
     if (parsed.hasImSink) {
       capabilityNotices.push(
         t(

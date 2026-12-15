@@ -18,6 +18,7 @@ import {
   giteaApiBaseUrlForRepo,
   giteaAuthHeadersForBaseUrl
 } from './auth-config'
+import { ensureGiteaCredentialLoaded } from './credential-store'
 import { getGiteaPullRequestForBranch, invalidateGiteaPullRequestScanForRepo } from './client'
 import { mapGiteaPullRequest, type RawGiteaPullRequest } from './pull-request-mappers'
 import { getGiteaRepoRef, type GiteaRepoRef } from './repository-ref'
@@ -62,7 +63,7 @@ function classifyCreateError(error: unknown): CreateHostedReviewResult {
       ok: false,
       code: 'auth_required',
       error:
-        'Create PR failed: Gitea is not authenticated. Next step: set ORCA_GITEA_TOKEN and configure your Gitea server URL in Settings > Integrations (or set ORCA_GITEA_API_BASE_URL).',
+        'Create PR failed: Gitea is not authenticated. Next step: set PELAGO_GITEA_TOKEN (or ORCA_GITEA_TOKEN) and configure your Gitea server URL in Settings > Integrations (or set PELAGO_GITEA_API_BASE_URL).',
       reason: 'auth_required'
     }
   }
@@ -173,6 +174,7 @@ export async function createGiteaPullRequest(
   }
 
   try {
+    await ensureGiteaCredentialLoaded()
     const targetBaseUrl = giteaApiBaseUrlForRepo(repo)
     const raw = await requestHostedReviewJson<RawGiteaPullRequest>(
       apiUrl(targetBaseUrl, `/repos/${encodedRepoPath(repo)}/pulls`),

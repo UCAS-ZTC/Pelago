@@ -1,100 +1,32 @@
 // Multi-iteration streaming IR agent loop for Pelago Direct (`streamIr` + live text + sandboxed tools).
-import type { AgentJournalTurnScope } from '../../shared/agent-session/journal/agent-session-journal-turn-scope'
-import type { BotAgent } from '../../shared/bot-types'
-import type { PelagoRoutableTier } from '../../shared/ztc-bots/pelago-model-registry-schema'
-import type { PelagoVerifiedArtifact } from '../../shared/ztc-bots/pelago-verified-artifact-contract'
-import type { ModelFabricSelectionRef } from '../../shared/model-fabric/model-fabric-identifiers'
-import type { ReadOnlySessionMode } from '../bots/bot-look-around-policy'
 import type { ModelFabricInProcessStreamResult } from '../model-fabric/model-fabric-inprocess-dispatch'
 import type {
   ModelFabricIrMessage,
-  ModelFabricIrPart,
   ModelFabricIrRequest,
   ModelFabricIrUsage
 } from '../model-fabric/model-fabric-ir-types'
-import type { ModelFabricRuntimeService } from '../model-fabric/model-fabric-runtime-service'
 import { rememberSessionExecutedModel } from '../native-chat/agent-session-wire/journal-ingress/pelago-turn-routing-cache'
-import { addDirectIrUsage } from './pelago-direct-journal-input'
 import { withDirectBotTokenSecret } from './pelago-direct-bot-token'
+import { parseDirectReasoningEffort } from './pelago-direct-context-usage'
+import { addDirectIrUsage } from './pelago-direct-journal-input'
 import { resolveDirectLoopPolicySelection } from './pelago-direct-model-policy'
 import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
-import type { PelagoDirectPromptRegistry } from './pelago-direct-prompt-registry'
 import {
   streamDirectIteration,
-  type DirectStreamIterationResult,
-  type PelagoDirectEventSink
+  type DirectStreamIterationResult
 } from './pelago-direct-stream-iteration'
-import { dispatchDirectToolCall } from './pelago-direct-tool-dispatch'
-import type { PelagoDirectMcpToolMeta } from './pelago-direct-mcp-schema'
-import type { DirectReadSandboxOptions } from './pelago-direct-path-sandbox'
-import type {
-  PelagoDirectInteractionMode,
-  PelagoDirectPermissionMode
-} from './pelago-direct-tool-definitions'
 import { toolsForDirectMode } from './pelago-direct-tool-policy'
+import {
+  collectHistoryCallIds,
+  createDirectContextUsageRecorder,
+  executeDirectIterationTools,
+  type PelagoDirectTurnParams,
+  type PelagoDirectTurnResult
+} from './pelago-direct-turn-loop-helpers'
+
+export type { PelagoDirectTurnParams, PelagoDirectTurnResult } from './pelago-direct-turn-loop-helpers'
 
 export const PELAGO_DIRECT_MAX_ITERATIONS = 32
-
-export type PelagoDirectTurnParams = DirectReadSandboxOptions & {
-  sessionId: string
-  agent: BotAgent
-  botId?: string
-  worktreeId?: string | null
-  fence?: number
-  spawnToken?: string
-  botToolsToken?: string
-  getBotToolsToken?: () => string | undefined
-  launchDirectory: string
-  turnScope: AgentJournalTurnScope
-  selection: ModelFabricSelectionRef
-  explicitSelection?: boolean
-  systemPrompts: readonly string[]
-  history: readonly ModelFabricIrMessage[]
-  userParts: readonly ModelFabricIrPart[]
-  permissionMode: PelagoDirectPermissionMode
-  getPermissionMode?: () => PelagoDirectPermissionMode
-  interactionMode: PelagoDirectInteractionMode
-  readOnlyMode: ReadOnlySessionMode | null
-  alwaysAllowed: Set<string>
-  prompts: PelagoDirectPromptRegistry
-  sink: PelagoDirectEventSink
-  modelFabricService: Pick<ModelFabricRuntimeService, 'streamIr'> &
-    Partial<Pick<ModelFabricRuntimeService, 'completeIrText' | 'store'>>
-  signal: AbortSignal
-  maxIterations?: number
-  vaultSecrets?: readonly string[]
-  allowedTiers?: readonly PelagoRoutableTier[]
-  policyVerified?: boolean
-  baseEnv?: Readonly<Record<string, string | undefined>>
-  checkBudgetHardLocked?: () => Promise<string | null> | string | null
-  saveVerifiedArtifact?: (artifact: PelagoVerifiedArtifact) => Promise<PelagoVerifiedArtifact>
-  mcpTools?: readonly PelagoDirectMcpToolMeta[]
-  callMcpTool?: (
-    qualifiedName: string,
-    args: Record<string, unknown>,
-    signal: AbortSignal
-  ) => Promise<{ text: string; isError: boolean }>
-}
-
-export type PelagoDirectTurnResult = {
-  outcome: 'completed' | 'interrupted' | 'failed'
-  iterations: number
-  executedModel?: string
-  usage: ModelFabricIrUsage
-  errorMessage?: string
-}
-
-function collectHistoryCallIds(history: readonly ModelFabricIrMessage[]): Set<string> {
-  const seen = new Set<string>()
-  for (const msg of history) {
-    for (const part of msg.parts) {
-      if (part.kind === 'tool_call' && part.id) {
-        seen.add(part.id)
-      }
-    }
-  }
-  return seen
-}
 
 /** Runs one complete Pelago Direct user turn (up to `maxIterations` streaming tool cycles). */
 export async function runPelagoDirectTurnLoop(
@@ -126,19 +58,29 @@ export async function runPelagoDirectTurnLoop(
     cacheCreationTokens: 0
   }
   let executedModel: string | undefined
-  const interrupted = (iterations: number): PelagoDirectTurnResult => ({
-    outcome: 'interrupted',
-    iterations,
-    executedModel,
-    usage: totalUsage
-  })
-  const failed = (iterations: number, errorMessage: string): PelagoDirectTurnResult => ({
-    outcome: 'failed',
-    iterations,
-    executedModel,
-    usage: totalUsage,
-    errorMessage
-  })
+  const contextUsage = createDirectContextUsageRecorder(params)
+  const reasoningEffort = parseDirectReasoningEffort(params.reasoningEffort)
+  const interrupted = (iterations: number): PelagoDirectTurnResult => {
+    const latest = contextUsage.getLatest()
+    return {
+      outcome: 'interrupted',
+      iterations,
+      executedModel,
+      usage: totalUsage,
+      ...(latest ? { contextUsage: latest } : {})
+    }
+  }
+  const failed = (iterations: number, errorMessage: string): PelagoDirectTurnResult => {
+    const latest = contextUsage.getLatest()
+    return {
+      outcome: 'failed',
+      iterations,
+      executedModel,
+      usage: totalUsage,
+      ...(latest ? { contextUsage: latest } : {}),
+      errorMessage
+    }
+  }
 
   const policyCheck = await resolveDirectLoopPolicySelection(params, secrets)
   if (!policyCheck.ok) {
@@ -176,6 +118,7 @@ export async function runPelagoDirectTurnLoop(
       system: [...params.systemPrompts],
       messages: messages.map((m) => ({ role: m.role, parts: [...m.parts] })),
       tools: [...tools],
+      ...(reasoningEffort ? { reasoningEffort } : {}),
       stream: true
     }
     let stream: ModelFabricInProcessStreamResult
@@ -220,7 +163,9 @@ export async function runPelagoDirectTurnLoop(
         seenCallIds
       })
     } catch (error) {
-      addDirectIrUsage(totalUsage, stream.getUsage())
+      const iterUsage = stream.getUsage()
+      addDirectIrUsage(totalUsage, iterUsage)
+      await contextUsage.record(stream.providerId, stream.modelId, iterUsage)
       if (params.signal.aborted) {
         return interrupted(iteration)
       }
@@ -232,7 +177,9 @@ export async function runPelagoDirectTurnLoop(
         )
       )
     }
-    addDirectIrUsage(totalUsage, stream.getUsage())
+    const iterUsage = stream.getUsage()
+    addDirectIrUsage(totalUsage, iterUsage)
+    await contextUsage.record(stream.providerId, stream.modelId, iterUsage)
     if (params.signal.aborted) {
       return interrupted(iteration)
     }
@@ -251,58 +198,27 @@ export async function runPelagoDirectTurnLoop(
       rememberSessionExecutedModel(params.sessionId, params.fence, iterOut.modelLabel)
     }
     if (iterOut.toolCalls.length === 0) {
-      return { outcome: 'completed', iterations: iteration, executedModel, usage: totalUsage }
+      const latest = contextUsage.getLatest()
+      return {
+        outcome: 'completed',
+        iterations: iteration,
+        executedModel,
+        usage: totalUsage,
+        ...(latest ? { contextUsage: latest } : {})
+      }
     }
 
-    const assistantParts: ModelFabricIrPart[] = [
-      ...iterOut.thinkingParts,
-      ...iterOut.textParts,
-      ...iterOut.toolCalls.map((call): ModelFabricIrPart => ({
-        kind: 'tool_call',
-        id: call.callId,
-        name: call.name,
-        argsJson: call.argsJson,
-        callKind: 'function',
-        ...(call.thoughtSignature ? { thoughtSignature: call.thoughtSignature } : {})
-      }))
-    ]
-    messages.push({ role: 'assistant', parts: assistantParts })
-
-    const resultParts: ModelFabricIrPart[] = []
-    for (const call of iterOut.toolCalls) {
-      if (params.signal.aborted) {
-        return interrupted(iteration)
-      }
-      const dispatched = await dispatchDirectToolCall(call, {
-        ...params,
-        permissionMode: params.getPermissionMode
-          ? params.getPermissionMode()
-          : params.permissionMode,
-        secrets,
-        modelFabricService:
-          params.modelFabricService.completeIrText && params.modelFabricService.store
-            ? {
-                streamIr: params.modelFabricService.streamIr,
-                completeIrText: params.modelFabricService.completeIrText,
-                store: params.modelFabricService.store
-              }
-            : undefined,
-        mcpToolMeta
-      })
-      if (dispatched.kind === 'interrupted') {
-        return interrupted(iteration)
-      }
-      resultParts.push(dispatched.part)
+    const batchOutcome = await executeDirectIterationTools({
+      params,
+      iterOut,
+      messages,
+      secrets,
+      mcpToolMeta
+    })
+    if (batchOutcome === 'interrupted') {
+      return interrupted(iteration)
     }
-    messages.push({ role: 'user', parts: resultParts })
   }
 
-  const limitMsg = `Reached maximum tool loop iterations (${maxIterations}).`
-  return {
-    outcome: 'failed',
-    iterations: maxIterations,
-    executedModel,
-    usage: totalUsage,
-    errorMessage: limitMsg
-  }
+  return failed(maxIterations, `Reached maximum tool loop iterations (${maxIterations}).`)
 }

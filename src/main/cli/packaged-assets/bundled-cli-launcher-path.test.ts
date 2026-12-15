@@ -32,15 +32,26 @@ afterEach(() => {
 })
 
 describe('bundled CLI launcher path resolution', () => {
-  it('keeps synchronous getBundledLauncherPath pure path-only without disk probing', () => {
+  it('keeps synchronous getBundledLauncherPath pure path-only, preferring bin/pelago(.exe) with optional exists fallback', () => {
     expect(getBundledLauncherPath('win32', '/nonexistent/resources')).toBe(
-      join('/nonexistent/resources', 'bin', 'orca.exe')
+      join('/nonexistent/resources', 'bin', 'pelago.exe')
     )
     expect(getBundledLauncherPath('darwin', '/nonexistent/resources')).toBe(
-      join('/nonexistent/resources', 'bin', 'orca')
+      join('/nonexistent/resources', 'bin', 'pelago')
     )
     expect(getBundledLauncherPath('linux', '/nonexistent/resources')).toBe(
       join('/nonexistent/resources', 'bin', 'orca-ide')
+    )
+
+    const onlyLegacyOrca = (candidate: string): boolean => candidate.endsWith('orca.exe')
+    expect(
+      getBundledLauncherPath('win32', '/legacy/resources', { exists: onlyLegacyOrca })
+    ).toBe(join('/legacy/resources', 'bin', 'orca.exe'))
+
+    const bothPresent = (candidate: string): boolean =>
+      candidate.endsWith('pelago.exe') || candidate.endsWith('orca.exe')
+    expect(getBundledLauncherPath('win32', '/modern/resources', { exists: bothPresent })).toBe(
+      join('/modern/resources', 'bin', 'pelago.exe')
     )
   })
 

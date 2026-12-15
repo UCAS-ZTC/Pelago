@@ -1,7 +1,7 @@
 import { getSystemLanguageDetection } from '../i18n/system-language'
 import { setMainUiLanguage } from '../i18n/main-i18n'
 import { rebuildAppMenu } from '../menu/register-app-menu'
-import { existsSync } from 'node:fs'
+import { stat } from 'node:fs/promises'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { app, BrowserWindow, dialog, ipcMain, type IpcMainInvokeEvent } from 'electron'
@@ -94,10 +94,22 @@ async function pickFloatingWorkspaceDirectory(
   return selectedDir
 }
 
-function getFeatureWallAssetBaseUrl(): string {
+async function directoryExists(dirPath: string): Promise<boolean> {
+  try {
+    return (await stat(dirPath)).isDirectory()
+  } catch {
+    return false
+  }
+}
+
+async function getFeatureWallAssetBaseUrl(): Promise<string | null> {
   const assetDir = app.isPackaged
     ? path.join(process.resourcesPath, 'onboarding', 'feature-wall')
-    : resolveDevFeatureWallAssetDir()
+    : await resolveDevFeatureWallAssetDir()
+
+  if (!assetDir || (app.isPackaged && !(await directoryExists(assetDir)))) {
+    return null
+  }
 
   if (!app.isPackaged && process.env.ELECTRON_RENDERER_URL) {
     const vitePath = assetDir.split(path.sep).join('/')
@@ -109,7 +121,7 @@ function getFeatureWallAssetBaseUrl(): string {
   return `${pathToFileURL(assetDir).toString()}/`
 }
 
-function resolveDevFeatureWallAssetDir(): string {
+async function resolveDevFeatureWallAssetDir(): Promise<string | null> {
   const relativeDir = path.join('resources', 'onboarding', 'feature-wall')
   const candidates = [
     path.join(app.getAppPath(), relativeDir),
@@ -118,7 +130,12 @@ function resolveDevFeatureWallAssetDir(): string {
   ]
 
   // E2E app paths can be out/main while resources remain at the repository root.
-  return candidates.find((candidate) => existsSync(candidate)) ?? candidates[0]
+  for (const candidate of candidates) {
+    if (await directoryExists(candidate)) {
+      return candidate
+    }
+  }
+  return null
 }
 
 export function registerAppHandlers(store: Store, options: RegisterAppHandlersOptions): void {
@@ -180,7 +197,9 @@ export function registerAppHandlers(store: Store, options: RegisterAppHandlersOp
     return getMacosUpgradeSupport(minimumMacosVersion)
   })
 
-  ipcMain.handle('app:getFeatureWallAssetBaseUrl', (): string => getFeatureWallAssetBaseUrl())
+  ipcMain.handle('app:getFeatureWallAssetBaseUrl', (): Promise<string | null> =>
+    getFeatureWallAssetBaseUrl()
+  )
 
   ipcMain.handle('app:getIdentity', (): AppIdentity => {
     const identity = getDevInstanceIdentity(!app.isPackaged)

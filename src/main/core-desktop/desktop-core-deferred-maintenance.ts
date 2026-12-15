@@ -2,7 +2,6 @@ import type { DesktopCore } from './desktop-core'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import type { Store } from '../persistence/loading-store/store'
 import { registerLazyIpcHandleGroup } from '../ipc/lazy-ipc-handle-group'
-import type { StarNagService } from '../star-nag/service'
 import type { WorkspaceCleanupRunner } from '../workspaces/cleanup/workspace-cleanup-runner'
 import { registerWorkspaceCleanupRunnerLoader } from '../workspaces/cleanup/workspace-cleanup-runner-registry'
 import { worktreeRemovalLifetime } from '../workspaces/removal/worktree-removal-lifetime'
@@ -25,7 +24,7 @@ const STAR_NAG_IPC_CHANNELS = [
 export const WORKTREE_TRASH_SWEEP_FALLBACK_MS = 15_000
 
 export function registerDeferredDesktopCoreServices(
-  core: DesktopCore,
+  _core: DesktopCore,
   runtime: OrcaRuntimeService,
   store: Store,
   isQuitting: () => boolean,
@@ -38,17 +37,19 @@ export function registerDeferredDesktopCoreServices(
     ))
   registerWorkspaceCleanupRunnerLoader(runtime, ensureCleanupRunner)
 
-  let starNagPromise: Promise<StarNagService> | null = null
-  const ensureStarNag = () =>
-    (starNagPromise ??= import('../star-nag/service').then(({ StarNagService }) => {
-      const starNag = new StarNagService(store, core.stats!)
-      core.starNag = starNag
-      starNag.start()
-      return starNag
-    }))
+  // StarNagService is retired in Pelago (StarNagToastHost/StarNagCard were removed): never start
+  // background `gh api` subprocesses or emit unhandled `star-nag:show` events, while keeping
+  // preload IPC channels safely no-op.
   registerLazyIpcHandleGroup(STAR_NAG_IPC_CHANNELS, async (ipc) => {
-    const starNag = await ensureStarNag()
-    starNag.registerIpcHandlers(ipc)
+    for (const channel of STAR_NAG_IPC_CHANNELS) {
+      if (channel === 'star-nag:starOrca') {
+        ipc.handle(channel, () => false)
+      } else if (channel === 'star-nag:agentValueMoment') {
+        ipc.handle(channel, () => ({ status: 'skipped' as const }))
+      } else {
+        ipc.handle(channel, () => undefined)
+      }
+    }
   })
 
   void providerMaintenanceReady.then(async () => {
@@ -59,9 +60,6 @@ export function registerDeferredDesktopCoreServices(
       import('../plugins/installation/plugin-git-temp-sweep'),
       ensureCleanupRunner().catch((error: unknown) =>
         console.warn('[workspace-cleanup] deferred startup failed:', error)
-      ),
-      ensureStarNag().catch((error: unknown) =>
-        console.warn('[star-nag] deferred startup failed:', error)
       )
     ])
     if (!isQuitting()) {

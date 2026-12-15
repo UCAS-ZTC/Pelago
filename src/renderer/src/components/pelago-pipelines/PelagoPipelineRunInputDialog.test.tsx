@@ -116,4 +116,57 @@ describe('PelagoPipelineRunInputDialog', () => {
     )
     expect(screen.queryByRole('button', { name: /browse/i })).toBeNull()
   })
+
+  it('shows a Source Input Mode radio toggle for dual filePath/sourceText pipelines and clears the inactive field on submit', async () => {
+    const dualPipeline: PelagoPipelineDefinition = {
+      ...makePipeline(),
+      pipelineId: 'pipe_dual_source',
+      rootNode: {
+        id: 'root',
+        kind: 'sequence',
+        steps: [
+          {
+            id: 's1',
+            kind: 'agent_step',
+            title: 'Extract',
+            botTarget: '$chief',
+            outputMode: 'verified_artifact',
+            promptTemplate: 'Review {{input.topic}}',
+            extractConfig: {
+              filePathTemplate: '{{input.filePath}}',
+              textTemplate: '{{input.sourceText}}'
+            }
+          }
+        ]
+      }
+    }
+    const onRun = vi.fn().mockResolvedValue(true)
+    render(
+      <PelagoPipelineRunInputDialog
+        pipeline={dualPipeline}
+        hostId="local"
+        offline={false}
+        busy={false}
+        onClose={() => {}}
+        onRun={onRun}
+      />
+    )
+
+    expect(screen.getByRole('radiogroup', { name: /source input mode/i })).toBeTruthy()
+    const fileInput = screen.getByPlaceholderText(/document file path/i)
+    fireEvent.change(fileInput, { target: { value: 'C:\\docs\\ignored.pdf' } })
+
+    // Switch to Paste Text mode and fill sourceText — filePath must NOT leak into submitted payload!
+    fireEvent.click(screen.getByRole('radio', { name: /paste text/i }))
+    const textInput = screen.getByPlaceholderText(/enter value for sourcetext/i)
+    fireEvent.change(textInput, { target: { value: 'Revenue grew 18.5%' } })
+    fireEvent.click(screen.getByRole('button', { name: /^run$/i }))
+
+    await waitFor(() => expect(onRun).toHaveBeenCalledTimes(1))
+    expect(onRun).toHaveBeenCalledWith(
+      expect.objectContaining({ pipelineId: 'pipe_dual_source' }),
+      { topic: 'Q4 Report', sourceText: 'Revenue grew 18.5%' },
+      null
+    )
+  })
 })

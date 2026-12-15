@@ -15,10 +15,8 @@ import {
   ComposioSetupCard,
   ComposioStartSetup
 } from '../../../../shared/rpc-contract/bots-composio-params'
-import { botOfCaller } from '../../../bots/bot-of-caller'
 import { runtimeBotChats } from '../../../bots/bot-chat-session'
 import { noteInChat, writeInChat } from '../../../bots/bot-chat-status-line'
-import { LOOK_AROUND_REFUSAL } from '../../../bots/bot-look-around-policy'
 import { ComposioBots } from '../../../composio/composio-bots'
 import {
   clearComposioKey,
@@ -27,21 +25,31 @@ import {
 } from '../../../composio/composio-key-store'
 import { ComposioSetup } from '../../../composio/composio-setup'
 import { ComposioEvents } from '../../../composio/composio-events'
+import {
+  assertOwnerOrSelfBotForComposio,
+  composioTargetBotOf as botOf,
+  setupBot
+} from './bots-composio-auth'
 import { createComposioIngress } from './bots-composio-ingress'
 import type { OrcaRuntimeService } from '../../orca-runtime'
 import { defineMethod, InvalidArgumentError, type RpcContext } from '../core'
 import { ownerOnly } from './bots-caller-gates'
 import { botToolsHome } from './bots-tools'
 
+export { setupBot } from './bots-composio-auth'
+
 const instances = new WeakMap<
   OrcaRuntimeService,
   { bots: ComposioBots; setup: ComposioSetup; events: ComposioEvents }
 >()
 
+export const COMPOSIO_EVENTS_STANDALONE_UNAVAILABLE_MESSAGE =
+  'Composio Cloud Event Triggers are unavailable in Pelago standalone local-only mode. Composio Tools and MCP work locally with your API key, while Cloud Event Triggers require optional Cloud Compatibility mode.'
+
 export function webhooksOf(runtime: OrcaRuntimeService) {
   const service = runtime.getWebhooks()
   if (!service) {
-    throw new InvalidArgumentError('Webhooks aren’t available on this computer.')
+    throw new InvalidArgumentError(COMPOSIO_EVENTS_STANDALONE_UNAVAILABLE_MESSAGE)
   }
   return service
 }
@@ -113,40 +121,12 @@ export function composioBotsOf(runtime: OrcaRuntimeService): ComposioBots {
   return instanceOf(runtime).bots
 }
 
-function botOf(runtime: OrcaRuntimeService, botId: string) {
-  const bot = runtime.bots.list().find((entry) => entry.id === botId)
-  if (!bot) {
-    throw new InvalidArgumentError('bot_not_found')
-  }
-  return bot
-}
-
 export function composio(context: RpcContext, botId?: string): ComposioBots {
   context.runtime.bots.assertEnabled()
   if (botId) {
     botOf(context.runtime, botId)
   }
   return composioBotsOf(context.runtime)
-}
-
-/** The bot a setup card is for: the chat the command ran from, or the bot named. */
-export function setupBot(
-  params: { callerSessionId?: string; botId?: string },
-  context: RpcContext
-) {
-  const { runtime } = context
-  runtime.bots.assertEnabled()
-  const bot = botOfCaller(runtime, params.callerSessionId, context.pairedDeviceId)
-  if (bot) {
-    if (params.callerSessionId && runtime.lookAround.botOfLook(params.callerSessionId)) {
-      throw new InvalidArgumentError(LOOK_AROUND_REFUSAL)
-    }
-    return bot
-  }
-  if (!params.botId) {
-    throw new InvalidArgumentError("Run this from a bot's chat, or name the bot.")
-  }
-  return botOf(runtime, params.botId)
 }
 
 export const BOT_COMPOSIO_METHODS = [
@@ -162,7 +142,7 @@ export const BOT_COMPOSIO_METHODS = [
     params: ComposioSetKey,
     handler: async ({ key, botId, app }, context) => {
       // The key goes from the owner's dialog to this host; a bot never handles it.
-      ownerOnly(context, 'Your owner adds the Composio key in Orca.')
+      ownerOnly(context, 'Your owner adds the Composio key in Pelago.')
       const bots = composio(context, botId)
       // In the events lane, so no events setup or upkeep is part way through on the old key.
       await instanceOf(context.runtime).events.exclusive(() => bots.setKey(key))
@@ -186,11 +166,11 @@ export const BOT_COMPOSIO_METHODS = [
     permission: 'workspace',
     params: ComposioRemoveKey,
     handler: async (params, context) => {
-      ownerOnly(context, 'Your owner removes the Composio key in Orca.')
+      ownerOnly(context, 'Your owner removes the Composio key in Pelago.')
       const bots = composio(context)
       const { events } = instanceOf(context.runtime)
       await events.exclusive(async () => {
-        if (params?.alsoEvents) {
+        if (params?.alsoEvents && context.runtime.getWebhooks()) {
           // While the key still works.
           await events.turnOffNow(context.runtime.bots.list().map((bot) => bot.id))
         }
@@ -231,14 +211,17 @@ export const BOT_COMPOSIO_METHODS = [
     name: 'bots.composio.connect',
     permission: 'workspace',
     params: ComposioConnect,
-    handler: ({ botId, app, card }, context) =>
-      composio(context, botId).connect(botId, app, card ?? null)
+    handler: ({ botId, app, card }, context) => {
+      assertOwnerOrSelfBotForComposio(context, botId)
+      return composio(context, botId).connect(botId, app, card ?? null)
+    }
   }),
   defineMethod({
     name: 'bots.composio.cancelConnect',
     permission: 'workspace',
     params: ComposioApp,
     handler: ({ botId, app }, context) => {
+      assertOwnerOrSelfBotForComposio(context, botId)
       composio(context, botId).cancelConnect(botId, app)
       return { cancelled: app }
     }
@@ -248,6 +231,7 @@ export const BOT_COMPOSIO_METHODS = [
     permission: 'workspace',
     params: ComposioDisconnect,
     handler: async ({ botId, accountId }, context) => {
+      assertOwnerOrSelfBotForComposio(context, botId)
       await composio(context, botId).disconnect(botId, accountId)
       return { disconnected: accountId }
     }
@@ -257,6 +241,7 @@ export const BOT_COMPOSIO_METHODS = [
     permission: 'workspace',
     params: ComposioBot,
     handler: async ({ botId }, context) => {
+      assertOwnerOrSelfBotForComposio(context, botId)
       await composio(context, botId).ensureTool(botId)
       return { added: true }
     }
@@ -266,6 +251,7 @@ export const BOT_COMPOSIO_METHODS = [
     permission: 'workspace',
     params: ComposioBot,
     handler: async ({ botId }, context) => {
+      assertOwnerOrSelfBotForComposio(context, botId)
       await composio(context, botId).removeFromBot(botId)
       return { removed: true }
     }
@@ -275,7 +261,7 @@ export const BOT_COMPOSIO_METHODS = [
     permission: 'workspace',
     params: ComposioStartSetup,
     handler: async ({ botId, from, app }, context) => {
-      ownerOnly(context, 'Your owner starts Composio setup from Orca.')
+      ownerOnly(context, 'Your owner starts Composio setup from Pelago.')
       composio(context, botId)
       await instanceOf(context.runtime).setup.start(botId, from, app)
       return { started: true }
@@ -300,7 +286,7 @@ export const BOT_COMPOSIO_METHODS = [
     permission: 'workspace',
     params: ComposioKeyDeclined,
     handler: async ({ botId }, context) => {
-      ownerOnly(context, 'Only your owner answers setup cards, in Orca.')
+      ownerOnly(context, 'Only your owner answers setup cards, in Pelago.')
       composio(context, botId)
       await instanceOf(context.runtime).setup.keyDeclined(botId)
       return { declined: true }

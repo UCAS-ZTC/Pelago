@@ -5,7 +5,10 @@ import type {
   PelagoSnapshotImportMode,
   PelagoSnapshotSharedDefaults
 } from '../../../../shared/ztc-bots/pelago-company-snapshot-schema'
-import type { ZtcSharedBotDefaults } from '../../../../shared/ztc-bots/ztc-shared-defaults-schema'
+import {
+  DEFAULT_ZTC_SHARED_BOT_DEFAULTS,
+  type ZtcSharedBotDefaults
+} from '../../../../shared/ztc-bots/ztc-shared-defaults-schema'
 import {
   importPelagoModelOverrides,
   savePelagoModelPolicy
@@ -26,14 +29,39 @@ export {
 } from './pelago-company-snapshot-fabric-import'
 import type { PelagoOrgRpcTarget } from './pelago-org-client'
 
+const SNAPSHOT_BOOLEAN_DEFAULT_KEYS = [
+  'linkAllLocalProjects',
+  'defaultGoogleEnabled',
+  'defaultHostMcpEnabled',
+  'defaultInheritSharedSoul',
+  'defaultInheritSharedMemory',
+  'defaultInheritSharedSkills',
+  'injectTeamRoster'
+] as const
+
+type SnapshotBooleanDefaultKey = (typeof SNAPSHOT_BOOLEAN_DEFAULT_KEYS)[number]
+
+/**
+ * Returns default keys that are actively customized on the live host.
+ * Boolean defaults are always normalized to factory values on live hosts, so they only count as
+ * customized when they differ from `DEFAULT_ZTC_SHARED_BOT_DEFAULTS`.
+ */
 export function readDefinedDefaultKeys(defaults: ZtcSharedBotDefaults): Set<string> {
-  const defined = new Set<string>()
+  const customized = new Set<string>()
+  const factory = DEFAULT_ZTC_SHARED_BOT_DEFAULTS as Record<string, unknown>
   for (const [key, val] of Object.entries(defaults)) {
-    if (val !== undefined && val !== null) {
-      defined.add(key)
+    if (val === undefined || val === null) {
+      continue
     }
+    if (typeof val === 'boolean' && key in factory) {
+      if (val !== factory[key]) {
+        customized.add(key)
+      }
+      continue
+    }
+    customized.add(key)
   }
-  return defined
+  return customized
 }
 
 export function pickDefaultsPatch(
@@ -47,38 +75,30 @@ export function pickDefaultsPatch(
   if (mode === 'replace') {
     return incoming
   }
-  const defined = readDefinedDefaultKeys(live)
-  return {
-    ...(incoming.defaultAgent !== undefined && !defined.has('defaultAgent')
+  const customized = readDefinedDefaultKeys(live)
+  const patch: PelagoSnapshotSharedDefaults = {
+    ...(incoming.defaultAgent !== undefined &&
+    incoming.defaultAgent !== null &&
+    !customized.has('defaultAgent')
       ? { defaultAgent: incoming.defaultAgent }
       : {}),
-    ...(incoming.defaultPermissionMode !== undefined && !defined.has('defaultPermissionMode')
+    ...(incoming.defaultPermissionMode !== undefined &&
+    incoming.defaultPermissionMode !== null &&
+    !customized.has('defaultPermissionMode')
       ? { defaultPermissionMode: incoming.defaultPermissionMode }
-      : {}),
-    ...(incoming.linkAllLocalProjects !== undefined && !defined.has('linkAllLocalProjects')
-      ? { linkAllLocalProjects: incoming.linkAllLocalProjects }
-      : {}),
-    ...(incoming.defaultGoogleEnabled !== undefined && !defined.has('defaultGoogleEnabled')
-      ? { defaultGoogleEnabled: incoming.defaultGoogleEnabled }
-      : {}),
-    ...(incoming.defaultHostMcpEnabled !== undefined && !defined.has('defaultHostMcpEnabled')
-      ? { defaultHostMcpEnabled: incoming.defaultHostMcpEnabled }
-      : {}),
-    ...(incoming.defaultInheritSharedSoul !== undefined && !defined.has('defaultInheritSharedSoul')
-      ? { defaultInheritSharedSoul: incoming.defaultInheritSharedSoul }
-      : {}),
-    ...(incoming.defaultInheritSharedMemory !== undefined &&
-    !defined.has('defaultInheritSharedMemory')
-      ? { defaultInheritSharedMemory: incoming.defaultInheritSharedMemory }
-      : {}),
-    ...(incoming.defaultInheritSharedSkills !== undefined &&
-    !defined.has('defaultInheritSharedSkills')
-      ? { defaultInheritSharedSkills: incoming.defaultInheritSharedSkills }
-      : {}),
-    ...(incoming.injectTeamRoster !== undefined && !defined.has('injectTeamRoster')
-      ? { injectTeamRoster: incoming.injectTeamRoster }
       : {})
   }
+  for (const key of SNAPSHOT_BOOLEAN_DEFAULT_KEYS) {
+    const nextVal = incoming[key]
+    if (
+      nextVal !== undefined &&
+      !customized.has(key) &&
+      nextVal !== DEFAULT_ZTC_SHARED_BOT_DEFAULTS[key]
+    ) {
+      ;(patch as Record<SnapshotBooleanDefaultKey, boolean>)[key] = nextVal
+    }
+  }
+  return patch
 }
 
 export function topologicallySortDepartments(
@@ -199,21 +219,57 @@ export {
   type SnapshotImportToastSummary
 } from './pelago-company-snapshot-merge-helpers'
 
+export type SnapshotExportTruncationCounts = {
+  truncatedBotsCount?: number
+  truncatedTopicsCount?: number
+  truncatedSkillsCount?: number
+}
+
 export function formatSnapshotExportToasts(
   t: (key: string, fallback: string, vars?: Record<string, string | number>) => string,
   redacted: boolean,
-  skippedRuleCount: number
+  skippedRuleCount: number,
+  truncation?: SnapshotExportTruncationCounts
 ): { success: string; warning?: string } {
   const success = redacted
     ? t('pelago.snapshot.exportedRedactedToast', 'Exported redacted .pelago.json snapshot.')
     : t('pelago.snapshot.exportedToast', 'Exported clean .pelago.json snapshot.')
-  const warning =
-    skippedRuleCount > 0
-      ? t(
-          'pelago.snapshot.skippedLegacyRulesToast',
-          'Skipped {{count}} incompatible legacy event rule(s) during export.',
-          { count: skippedRuleCount }
-        )
-      : undefined
-  return { success, ...(warning ? { warning } : {}) }
+  const warnings: string[] = []
+  if (skippedRuleCount > 0) {
+    warnings.push(
+      t(
+        'pelago.snapshot.skippedLegacyRulesToast',
+        'Skipped {{count}} incompatible legacy event rule(s) during export.',
+        { count: skippedRuleCount }
+      )
+    )
+  }
+  const truncatedBots = truncation?.truncatedBotsCount ?? 0
+  const truncatedTopics = truncation?.truncatedTopicsCount ?? 0
+  const truncatedSkills = truncation?.truncatedSkillsCount ?? 0
+  if (truncatedBots > 0 || truncatedTopics > 0 || truncatedSkills > 0) {
+    const parts = [
+      ...(truncatedBots > 0
+        ? [t('pelago.snapshot.truncatedBots', '{{count}} employee(s)', { count: truncatedBots })]
+        : []),
+      ...(truncatedTopics > 0
+        ? [t('pelago.snapshot.truncatedTopics', '{{count}} topic(s)', { count: truncatedTopics })]
+        : []),
+      ...(truncatedSkills > 0
+        ? [
+            t('pelago.snapshot.truncatedSkills', '{{count}} shared skill file(s)', {
+              count: truncatedSkills
+            })
+          ]
+        : [])
+    ]
+    warnings.push(
+      t(
+        'pelago.snapshot.truncatedExportToast',
+        'Snapshot export hit size caps and omitted {{items}}.',
+        { items: parts.join(', ') }
+      )
+    )
+  }
+  return { success, ...(warnings.length > 0 ? { warning: warnings.join(' ') } : {}) }
 }

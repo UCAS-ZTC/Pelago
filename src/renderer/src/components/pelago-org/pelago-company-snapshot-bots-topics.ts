@@ -1,27 +1,27 @@
 // Zero-secret exporter and two-pass importer for `.pelago.json` v2 Shared Topics & AI Employee roster.
 import type { Bot } from '../../../../shared/bot-types'
-import type {
-  PelagoCompanySnapshot,
-  PelagoSnapshotBot,
-  PelagoSnapshotImportMode,
-  PelagoSnapshotSharedTopic
+import {
+  PELAGO_SNAPSHOT_MAX_BOTS,
+  PELAGO_SNAPSHOT_MAX_TOPICS,
+  type PelagoCompanySnapshot,
+  type PelagoSnapshotBot,
+  type PelagoSnapshotImportMode,
+  type PelagoSnapshotSharedTopic
 } from '../../../../shared/ztc-bots/pelago-company-snapshot-schema'
+import { PELAGO_ROUTE_GROUP_PROVIDER_ID } from '../../../../shared/model-fabric/model-fabric-schemas'
 import {
   readZtcSharedTopic,
   saveZtcSharedTopic
 } from '@/components/settings/bots/ztc-shared/ztc-shared-bot-client'
-import { readBotHomeFile } from '@/components/settings/bots/bot-home-files'
-import { readRuntimeFileContent } from '@/runtime/files/reads/runtime-file-read-client'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
-import { getRuntimeTargetHostId } from '@/runtime/rpc/targets/runtime-client-target'
-import { useAppStore } from '@/store'
-import { selectFolderWorkspaceOnHost } from '@/store/folder-workspaces/folder-workspace-record-index'
 import { sliceAtCodeUnitLimit } from '../../../../shared/text/surrogate-safe-text-slice'
-import { folderWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
 import { isLegacySnapshotRpcError } from './pelago-company-snapshot-patch'
+import {
+  mapBoundedSnapshotReads,
+  readBotSoulForSnapshot
+} from './pelago-company-snapshot-skills'
 import type { PelagoOrgRpcTarget } from './pelago-org-client'
 
-const MAX_BOT_SOUL_EXPORT_CHARS = 50_000
 const MAX_SHARED_TOPIC_EXPORT_CHARS = 200_000
 const SNAPSHOT_READ_CONCURRENCY = 6
 
@@ -36,63 +36,6 @@ export async function listLiveHostBotsForSnapshot(target: PelagoOrgRpcTarget): P
   }
 }
 
-async function mapBounded<T, R>(
-  items: readonly T[],
-  limit: number,
-  mapper: (item: T) => Promise<R>
-): Promise<R[]> {
-  const results: R[] = Array.from({ length: items.length })
-  for (let start = 0; start < items.length; start += limit) {
-    const slice = items.slice(start, start + limit)
-    const batch = await Promise.all(slice.map(mapper))
-    for (let offset = 0; offset < batch.length; offset += 1) {
-      results[start + offset] = batch[offset]!
-    }
-  }
-  return results
-}
-
-async function readBotSoulForSnapshot(
-  bot: Bot,
-  target: PelagoOrgRpcTarget
-): Promise<string | undefined> {
-  if (!bot.folderWorkspaceId) {
-    return undefined
-  }
-  try {
-    let raw: string
-    if (target.kind === 'environment') {
-      const read = await readRuntimeFileContent({
-        target,
-        worktreeId: folderWorkspaceKey(bot.folderWorkspaceId),
-        filePath: 'SOUL.md',
-        relativePath: 'SOUL.md'
-      })
-      if (read.isBinary) {
-        return undefined
-      }
-      raw = read.content
-    } else {
-      const hostId = getRuntimeTargetHostId(target)
-      const folderPath = selectFolderWorkspaceOnHost(
-        useAppStore.getState(),
-        bot.folderWorkspaceId,
-        hostId
-      )?.folderPath
-      if (!folderPath) {
-        return undefined
-      }
-      raw = await readBotHomeFile(
-        { bot: { hostId, folderWorkspaceId: bot.folderWorkspaceId }, folderPath },
-        'SOUL.md'
-      )
-    }
-    return raw.trim().length > 0 ? sliceAtCodeUnitLimit(raw, MAX_BOT_SOUL_EXPORT_CHARS) : undefined
-  } catch {
-    return undefined
-  }
-}
-
 /** Exports `_shared/memory/*.md` topics and portable zero-secret employee metadata + custom SOUL.md (no keys/paths). */
 export async function exportSnapshotTopicsAndBots(
   target: PelagoOrgRpcTarget,
@@ -100,10 +43,13 @@ export async function exportSnapshotTopicsAndBots(
 ): Promise<{
   sharedTopics: PelagoSnapshotSharedTopic[] | undefined
   bots: PelagoSnapshotBot[] | undefined
+  truncatedTopicsCount: number
+  truncatedBotsCount: number
 }> {
+  const truncatedTopicsCount = Math.max(0, topicNames.length - PELAGO_SNAPSHOT_MAX_TOPICS)
   const [topicResults, liveBots] = await Promise.all([
-    mapBounded(
-      topicNames.slice(0, 50),
+    mapBoundedSnapshotReads(
+      topicNames.slice(0, PELAGO_SNAPSHOT_MAX_TOPICS),
       SNAPSHOT_READ_CONCURRENCY,
       async (name): Promise<PelagoSnapshotSharedTopic | null> => {
         try {
@@ -120,18 +66,23 @@ export async function exportSnapshotTopicsAndBots(
   ])
 
   const sharedTopics = topicResults.filter((t): t is PelagoSnapshotSharedTopic => t !== null)
-  const cappedBots = liveBots.slice(0, 50)
-  const botSouls = await mapBounded(cappedBots, SNAPSHOT_READ_CONCURRENCY, (bot) =>
+  const truncatedBotsCount = Math.max(0, liveBots.length - PELAGO_SNAPSHOT_MAX_BOTS)
+  const cappedBots = liveBots.slice(0, PELAGO_SNAPSHOT_MAX_BOTS)
+  const botSouls = await mapBoundedSnapshotReads(cappedBots, SNAPSHOT_READ_CONCURRENCY, (bot) =>
     readBotSoulForSnapshot(bot, target)
   )
   const nameById = new Map(liveBots.map((b) => [b.id, b.name]))
   const bots: PelagoSnapshotBot[] = cappedBots.map((bot, idx) => {
     const soul = botSouls[idx]
     return {
+      snapshotBotId: bot.id,
       name: bot.name,
       agent: bot.agent,
       ...(bot.org?.role ? { role: bot.org.role } : {}),
       ...(bot.org?.title ? { title: bot.org.title.slice(0, 48) } : {}),
+      ...(bot.org?.level ? { level: bot.org.level.slice(0, 16) } : {}),
+      ...(bot.org?.authority ? { authority: bot.org.authority } : {}),
+      ...(bot.permissionMode ? { permissionMode: bot.permissionMode } : {}),
       ...(bot.org?.departmentId !== undefined ? { departmentId: bot.org.departmentId } : {}),
       ...(bot.org?.managerBotId && nameById.has(bot.org.managerBotId)
         ? { managerName: nameById.get(bot.org.managerBotId)! }
@@ -144,13 +95,16 @@ export async function exportSnapshotTopicsAndBots(
       ...(bot.inheritSharedSkills !== undefined
         ? { inheritSharedSkills: bot.inheritSharedSkills }
         : {}),
-      ...(bot.modelPolicy != null ? { modelPolicy: bot.modelPolicy } : {})
+      ...(bot.modelPolicy != null ? { modelPolicy: bot.modelPolicy } : {}),
+      ...(bot.modelFabric != null ? { modelFabric: bot.modelFabric } : {})
     }
   })
 
   return {
     sharedTopics: sharedTopics.length > 0 ? sharedTopics : undefined,
-    bots: bots.length > 0 ? bots : undefined
+    bots: bots.length > 0 ? bots : undefined,
+    truncatedTopicsCount,
+    truncatedBotsCount
   }
 }
 
@@ -193,15 +147,36 @@ function orderBotsManagersFirst(
   return ordered
 }
 
+function canApplyModelFabricSelection(
+  selection: NonNullable<PelagoSnapshotBot['modelFabric']>,
+  knownProviderIds?: ReadonlySet<string> | null,
+  knownRouteGroupIds?: ReadonlySet<string> | null
+): boolean {
+  if (selection.providerId === PELAGO_ROUTE_GROUP_PROVIDER_ID) {
+    return knownRouteGroupIds ? knownRouteGroupIds.has(selection.modelId) : false
+  }
+  return knownProviderIds ? knownProviderIds.has(selection.providerId) : false
+}
+
 /** Applies incoming Shared Topics & AI Employees with two-pass manager linking (merge or replace). */
 export async function importSnapshotTopicsAndBots(args: {
   incoming: PelagoCompanySnapshot
   existingTopics: readonly string[]
   departmentIdMap?: ReadonlyMap<string, string>
+  knownProviderIds?: ReadonlySet<string> | null
+  knownRouteGroupIds?: ReadonlySet<string> | null
   target: PelagoOrgRpcTarget
   mode: PelagoSnapshotImportMode
-}): Promise<{ topicsApplied: number; botsApplied: number }> {
-  const { incoming, existingTopics, departmentIdMap, target, mode } = args
+}): Promise<{ topicsApplied: number; botsApplied: number; botIdMap: Map<string, string> }> {
+  const {
+    incoming,
+    existingTopics,
+    departmentIdMap,
+    knownProviderIds,
+    knownRouteGroupIds,
+    target,
+    mode
+  } = args
   const existingTopicSet = new Set(existingTopics.map((n) => n.trim().toLowerCase()))
   let topicsApplied = 0
   for (const topic of incoming.sharedTopics ?? []) {
@@ -214,9 +189,10 @@ export async function importSnapshotTopicsAndBots(args: {
     topicsApplied += 1
   }
 
+  const botIdMap = new Map<string, string>()
   const incomingBots = incoming.bots ?? []
   if (incomingBots.length === 0) {
-    return { topicsApplied, botsApplied: 0 }
+    return { topicsApplied, botsApplied: 0, botIdMap }
   }
 
   const liveBots = await listLiveHostBotsForSnapshot(target)
@@ -239,7 +215,13 @@ export async function importSnapshotTopicsAndBots(args: {
     } else if (mode === 'replace') {
       botId = existing.id
     } else {
+      if (spec.snapshotBotId) {
+        botIdMap.set(spec.snapshotBotId, existing.id)
+      }
       continue
+    }
+    if (spec.snapshotBotId) {
+      botIdMap.set(spec.snapshotBotId, botId)
     }
 
     await callRuntimeRpc(target, 'bots.org.configureBot', {
@@ -261,10 +243,27 @@ export async function importSnapshotTopicsAndBots(args: {
       }
     })
 
+    const botUpdates: Record<string, unknown> = {}
     if (spec.modelPolicy !== undefined) {
+      botUpdates.modelPolicy = spec.modelPolicy
+    }
+    if (spec.permissionMode !== undefined) {
+      botUpdates.permissionMode = spec.permissionMode
+    }
+    if (spec.modelFabric === null) {
+      if (mode === 'replace') {
+        botUpdates.modelFabric = null
+      }
+    } else if (
+      spec.modelFabric &&
+      canApplyModelFabricSelection(spec.modelFabric, knownProviderIds, knownRouteGroupIds)
+    ) {
+      botUpdates.modelFabric = spec.modelFabric
+    }
+    if (Object.keys(botUpdates).length > 0) {
       await callRuntimeRpc(target, 'bots.update', {
         botId,
-        updates: { modelPolicy: spec.modelPolicy }
+        updates: botUpdates
       }).catch((err: unknown) => {
         if (!isLegacySnapshotRpcError(err)) {
           throw err
@@ -275,12 +274,14 @@ export async function importSnapshotTopicsAndBots(args: {
     appliedBots.push({ spec, botId })
   }
 
-  // Pass 2: Wire org roles, remapped departments, and reporting lines topologically.
+  // Pass 2: Wire org roles, remapped departments, authority, level, and reporting lines topologically.
   for (const { spec, botId } of orderBotsManagersFirst(appliedBots)) {
     const hasOrgFields =
       spec.role !== undefined ||
       spec.departmentId !== undefined ||
       spec.title !== undefined ||
+      spec.level !== undefined ||
+      spec.authority !== undefined ||
       spec.managerName !== undefined
     if (!hasOrgFields && mode !== 'replace') {
       continue
@@ -299,6 +300,8 @@ export async function importSnapshotTopicsAndBots(args: {
       botId,
       role,
       title: spec.title ? spec.title.slice(0, 48) : mode === 'replace' ? null : undefined,
+      level: spec.level ? spec.level.slice(0, 16) : mode === 'replace' ? null : undefined,
+      authority: spec.authority !== undefined ? spec.authority : mode === 'replace' ? null : undefined,
       departmentId: mappedDeptId ?? (mode === 'replace' ? null : undefined),
       managerBotId: safeManagerBotId
     }).catch((err: unknown) => {
@@ -308,5 +311,5 @@ export async function importSnapshotTopicsAndBots(args: {
     })
   }
 
-  return { topicsApplied, botsApplied: appliedBots.length }
+  return { topicsApplied, botsApplied: appliedBots.length, botIdMap }
 }

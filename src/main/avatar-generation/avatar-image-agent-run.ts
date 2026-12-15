@@ -35,6 +35,7 @@ import {
   codexThreadId,
   grokImagePaths
 } from './avatar-image-agent-output'
+import { generateAvatarViaModelFabric } from './model-fabric-avatar-generation'
 
 const PROMPT_FILE = 'prompt.txt'
 
@@ -174,9 +175,9 @@ async function readGeneratedImage(
   return null
 }
 
-/** Runs the agent once in an empty temp folder; `signal` stops it and its process tree. */
+/** Runs the agent once (or calls Model Fabric directly for `pelago-direct`); `signal` stops it. */
 export async function runAvatarImageAgent(input: {
-  agent: AvatarImageAgent
+  agent: AvatarImageAgent | 'pelago-direct'
   prompt: string
   env: NodeJS.ProcessEnv | undefined
   signal: AbortSignal
@@ -184,6 +185,9 @@ export async function runAvatarImageAgent(input: {
   const { agent, prompt, env, signal } = input
   if (signal.aborted) {
     return { ok: false, error: 'canceled' }
+  }
+  if (agent === 'pelago-direct') {
+    return generateAvatarViaModelFabric({ prompt, signal })
   }
   const cwd = await mkdtemp(join(tmpdir(), 'orca-avatar-'))
   let cleanup: string[] = []

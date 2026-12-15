@@ -85,24 +85,33 @@ export function registerMainProcessIpcHandlers(): void {
   )
   ipcMain.handle('ui:consumePendingSkillShare', () => state.deepLinks.consumeSkillShare())
   ipcMain.handle('ui:consumePendingBotLink', async () => {
-    // Bots off: the link only brings Orca forward.
-    if (!areHostBotsEnabled(state.store?.getSettings())) {
+    const settings = state.store?.getSettings()
+    // Bots off: the link only brings Pelago forward.
+    if (!areHostBotsEnabled(settings)) {
       state.deepLinks.discardConnectorLinks()
       state.deepLinks.consumeBotLink()
       return null
     }
+    const cloudCompatEnabled = settings?.pelagoCloudCompatEnabled === true
     // Rides the bot link's doorbell; the renderer pulls again for any link pending beside it.
+    // Cloud Compatibility off: strip cloud tokens in main while still notifying renderer to show an explanatory toast.
     const connectorLink = state.deepLinks.consumeConnectorLink()
     if (connectorLink) {
-      return { kind: 'connector-link', ...connectorLink }
+      return cloudCompatEnabled
+        ? { kind: 'connector-link', ...connectorLink }
+        : { kind: 'connector-link', source: connectorLink.source, token: '' }
     }
     const accessRequest = state.deepLinks.consumeAccessRequest()
     if (accessRequest) {
-      return { kind: 'access-request', ...accessRequest }
+      return cloudCompatEnabled
+        ? { kind: 'access-request', ...accessRequest }
+        : { kind: 'access-request', token: '' }
     }
     const botShareId = state.deepLinks.consumeBotShare()
     if (botShareId) {
-      return { kind: 'bot-share', shareId: botShareId }
+      return cloudCompatEnabled
+        ? { kind: 'bot-share', shareId: botShareId }
+        : { kind: 'bot-share', shareId: '' }
     }
     const link = state.deepLinks.consumeBotLink()
     if (!link) {

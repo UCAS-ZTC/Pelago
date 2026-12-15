@@ -17,10 +17,22 @@ import type {
   BotMemoryHistoryRow,
   BotMemoryHistoryView
 } from '../../../../shared/bots/bot-memory-history'
+import {
+  ZtcSharedSkillsExportParams,
+  ZtcSharedSkillsImportParams
+} from '../../../../shared/ztc-bots/pelago-org-rpc-params'
 import { botHomeFolder } from '../../../bots/bot-home'
+import {
+  exportZtcSharedSkillFiles,
+  importAndSyncZtcSharedSkillFiles
+} from '../../../bots/ztc-shared/ztc-shared-skills-snapshot'
+import { resolveBotForZtcEventSession } from '../../../bots/ztc-events/ztc-event-producers'
+import { isAgentRpcCaller } from '../callers/rpc-caller-identity'
+import { getContextBotCliAuth } from '../server/bot-cli-auth-tokens'
 import { namedOrCallerBot } from './bots-caller-bot'
+import { ownerOnly } from './bots-caller-gates'
 import { readBotChats } from './bots-chats'
-import { defineMethod, InvalidArgumentError } from '../core'
+import { defineMethod, InvalidArgumentError, type RpcContext } from '../core'
 
 // Requests waiting on one history read share one view: a stalled disk holds no work per request.
 const historyViews = new WeakMap<
@@ -43,6 +55,61 @@ async function historyView(
   }))
 }
 
+function authorizeBotMemoryMutation(
+  params: { botId?: string; callerSessionId?: string },
+  context: RpcContext
+): {
+  bot: ReturnType<typeof namedOrCallerBot>['bot']
+  by: { kind: 'owner' } | { kind: 'bot'; sessionId: string }
+} {
+  const botCliAuth = getContextBotCliAuth(context)
+  const effectiveCallerSessionId =
+    params.callerSessionId?.trim() ||
+    (botCliAuth?.kind === 'session' ? botCliAuth.sessionId : undefined)
+  const { bot, caller, callerBot } = namedOrCallerBot(
+    { botId: params.botId, callerSessionId: effectiveCallerSessionId },
+    context
+  )
+  const isAgent = Boolean(botCliAuth || isAgentRpcCaller(context.caller))
+  if (!isAgent) {
+    return { bot, by: { kind: 'owner' } }
+  }
+  if (botCliAuth) {
+    if (botCliAuth.kind !== 'session') {
+      throw new InvalidArgumentError('Only the owner or the bot itself can modify bot memory.')
+    }
+    if (params.callerSessionId?.trim() && params.callerSessionId.trim() !== botCliAuth.sessionId) {
+      throw new InvalidArgumentError('callerSessionId does not match the authenticated bot session.')
+    }
+    const authBot = resolveBotForZtcEventSession(
+      context.runtime,
+      botCliAuth.sessionId,
+      context.pairedDeviceId
+    )
+    if (!authBot) {
+      throw new InvalidArgumentError('Only the owner or the bot itself can modify bot memory.')
+    }
+    if (bot.id !== authBot.id) {
+      throw new InvalidArgumentError('A bot can only modify its own memory.')
+    }
+    return { bot, by: { kind: 'bot', sessionId: botCliAuth.sessionId } }
+  }
+  if (caller) {
+    if (!callerBot) {
+      throw new InvalidArgumentError('Only the owner or the bot itself can modify bot memory.')
+    }
+    if (bot.id !== callerBot.id) {
+      throw new InvalidArgumentError('A bot can only modify its own memory.')
+    }
+    return { bot, by: { kind: 'bot', sessionId: caller } }
+  }
+  // Local human terminal CLI (no bot-cli token, no callerSessionId, not paired).
+  if (context.pairedDeviceId === undefined && context.caller?.kind === 'local-cli') {
+    return { bot, by: { kind: 'owner' } }
+  }
+  throw new InvalidArgumentError('Only the owner or the bot itself can modify bot memory.')
+}
+
 export const BOT_MEMORY_METHODS = [
   defineMethod({
     // The one way a fact leaves a bot's MEMORY.md: a turn end puts back any other removal.
@@ -51,13 +118,13 @@ export const BOT_MEMORY_METHODS = [
     params: BotMemoryForget,
     handler: async (params, context) => {
       context.runtime.bots.assertEnabled()
-      const { bot, caller } = namedOrCallerBot(params, context)
+      const { bot, by } = authorizeBotMemoryMutation(params, context)
       return {
         forgot: await context.runtime.bots.memory.forget(
           bot.id,
           botHomeFolder(bot),
           params.fact,
-          caller ? { kind: 'bot', sessionId: caller } : { kind: 'owner' }
+          by
         )
       }
     }
@@ -68,7 +135,7 @@ export const BOT_MEMORY_METHODS = [
     params: BotMemoryEdit,
     handler: async (params, context) => {
       context.runtime.bots.assertEnabled()
-      const { bot } = namedOrCallerBot(params, context)
+      const { bot, by } = authorizeBotMemoryMutation(params, context)
       if (params.fact === undefined && params.text.trim() === '') {
         throw new InvalidArgumentError('Missing text')
       }
@@ -77,7 +144,7 @@ export const BOT_MEMORY_METHODS = [
       await context.runtime.bots.memory.change(
         bot.id,
         botHomeFolder(bot),
-        { kind: 'owner' },
+        by,
         (file) => {
           if (params.fact === undefined) {
             const asked = quickAddBotMemoryChange(file, params.text, botMemoryDate(new Date()))
@@ -119,10 +186,28 @@ export const BOT_MEMORY_METHODS = [
     params: BotMemoryUndo,
     handler: async (params, context) => {
       context.runtime.bots.assertEnabled()
-      const { bot } = namedOrCallerBot(params, context)
+      const { bot } = authorizeBotMemoryMutation(params, context)
       return {
         undone: await context.runtime.bots.memory.undo(bot.id, botHomeFolder(bot), params.id)
       }
+    }
+  }),
+  defineMethod({
+    name: 'bots.shared.skills.export',
+    permission: 'workspace',
+    params: ZtcSharedSkillsExportParams,
+    handler: async (_params, context) => {
+      ownerOnly(context, 'Only the owner can export shared skills.')
+      return exportZtcSharedSkillFiles()
+    }
+  }),
+  defineMethod({
+    name: 'bots.shared.skills.import',
+    permission: 'workspace',
+    params: ZtcSharedSkillsImportParams,
+    handler: async (params, context) => {
+      ownerOnly(context, 'Only the owner can import shared skills.')
+      return importAndSyncZtcSharedSkillFiles(params.mode, params.files, context.runtime.bots.list())
     }
   })
 ]

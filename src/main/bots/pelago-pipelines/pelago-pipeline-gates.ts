@@ -1,8 +1,5 @@
 // 0-Token deterministic Quality Gates (grounding, json_path, shell, human_approval) for Pelago SOP Pipelines.
 import { spawn } from 'node:child_process'
-import { realpathSync } from 'node:fs'
-import { homedir } from 'node:os'
-import { isAbsolute, normalize, resolve, sep } from 'node:path'
 import { createOutputSink } from '@orca/process-host/bounded-output-sink'
 import { childProcessHasExited } from '@orca/process-host/process-tree-termination'
 import type {
@@ -13,7 +10,8 @@ import {
   bindSafeShellTemplateEnv,
   evaluateJsonCondition,
   hasForbiddenJsonKey,
-  readSafeJsonPath
+  readSafeJsonPath,
+  renderSafeJsonTemplate
 } from '../../../shared/ztc-events/ztc-json-path-evaluator'
 import { killLocalPrecheckProcessTree } from '../../automations/dispatch/precheck-runner'
 import { collectActiveModelFabricVaultSecrets } from '../../pelago-direct/pelago-direct-model-catalog'
@@ -24,8 +22,12 @@ import {
   evaluateGroundingGate,
   type GroundingGateDeps
 } from './pelago-pipeline-grounding-gate'
+import {
+  resolveSafePipelineCwd,
+  resolveSafePipelineCwdAsync
+} from './pelago-pipeline-shell-cwd'
 
-export { aggregateVerificationSummaries }
+export { aggregateVerificationSummaries, resolveSafePipelineCwd }
 
 export type PipelineGateDeps = GroundingGateDeps & {
   runShell?: (input: {
@@ -42,67 +44,6 @@ const SHELL_ENV_ALLOWLIST = new Set([
   'PATH', 'Path', 'HOME', 'USERPROFILE', 'HOMEDRIVE', 'HOMEPATH', 'SystemRoot', 'SYSTEMROOT',
   'WINDIR', 'COMSPEC', 'ComSpec', 'PATHEXT', 'TEMP', 'TMP', 'TMPDIR', 'LANG', 'LC_ALL', 'TERM'
 ])
-const CONTROL_CHAR_RE = /\p{Cc}/u
-const MIXED_UNC_OR_DEVICE_RE = /^(?:[/\\]{2}|\\\?\?\\)/
-const WIN_DRIVE_RELATIVE_RE = /^[A-Za-z]:(?![\\/])/
-
-function tryRealpath(dir: string): string {
-  try {
-    return realpathSync(dir)
-  } catch {
-    return resolve(dir)
-  }
-}
-
-function isPathWithinRoot(rootPath: string, targetPath: string): boolean {
-  const r = normalize(tryRealpath(rootPath))
-  const t = normalize(tryRealpath(targetPath))
-  const normRoot = process.platform === 'win32' ? r.toLowerCase() : r
-  const normTarget = process.platform === 'win32' ? t.toLowerCase() : t
-  if (normTarget === normRoot) {
-    return true
-  }
-  const prefix = normRoot.endsWith(sep) ? normRoot : `${normRoot}${sep}`
-  return normTarget.startsWith(prefix)
-}
-
-/** Validates shell gate cwd against NUL/control chars, UNC/device paths, Windows ADS, and root escapes. */
-export function resolveSafePipelineCwd(
-  rawCwd?: string | null,
-  fallbackDir?: string,
-  allowedRoots?: readonly string[]
-): string {
-  const base = resolve(fallbackDir || homedir())
-  const candidate = rawCwd?.trim()
-  if (!candidate) {
-    return base
-  }
-  if (
-    candidate.includes('\0') ||
-    CONTROL_CHAR_RE.test(candidate) ||
-    MIXED_UNC_OR_DEVICE_RE.test(candidate)
-  ) {
-    throw new Error('Shell gate cwd cannot contain NUL/control chars or UNC/device paths.')
-  }
-  if (process.platform === 'win32' && WIN_DRIVE_RELATIVE_RE.test(candidate)) {
-    throw new Error('Shell gate cwd cannot use Windows drive-relative paths.')
-  }
-  const segments = candidate.replace(/\\/g, '/').split('/').filter(Boolean)
-  for (let i = 0; i < segments.length; i += 1) {
-    const seg = segments[i]!
-    const isDrive = i === 0 && /^[A-Za-z]:$/.test(seg)
-    if (seg.includes(':') && !isDrive) {
-      throw new Error('Shell gate cwd cannot contain alternate data stream syntax.')
-    }
-  }
-  const resolved = isAbsolute(candidate) ? resolve(candidate) : resolve(base, candidate)
-  const roots = [base, ...(allowedRoots ?? [])].filter((r) => r.trim().length > 0)
-  const insideAny = roots.some((root) => isPathWithinRoot(root, resolved))
-  if (!insideAny) {
-    throw new Error('Shell gate cwd must remain within the active workspace or allowed bot roots.')
-  }
-  return resolved
-}
 
 function buildAllowlistedShellEnv(
   runId: string,
@@ -185,15 +126,22 @@ async function evaluateShellGate(
   if (options.dryRunSkipShell) {
     return {
       gateKind: 'shell',
-      passed: true,
-      reason: 'Dry-run eval mode: shell gate simulated pass without executing local command.',
-      exitCode: 0,
+      passed: false,
+      simulated: true,
+      skipped: true,
+      reason: 'Dry-run eval mode: shell gate skipped (not executed).',
+      exitCode: null,
       evaluatedAt: options.now
     }
   }
   const vaultSecrets = await collectActiveModelFabricVaultSecrets().catch(() => [])
   const bound = bindSafeShellTemplateEnv(gate.command, evalRoot, process.platform, options.now)
-  const cwd = resolveSafePipelineCwd(gate.cwd, options.fallbackCwd, options.allowedRoots)
+  const renderedCwd = gate.cwd ? renderSafeJsonTemplate(gate.cwd, evalRoot, options.now) : undefined
+  const cwd = await resolveSafePipelineCwdAsync(
+    renderedCwd,
+    options.fallbackCwd,
+    options.allowedRoots
+  )
   const timeoutMs = Math.max(500, Math.min(120_000, gate.timeoutMs ?? 30_000))
   const env = buildAllowlistedShellEnv(options.runId, bound.envVars)
   const execFn = deps.runShell ?? runIsolatedShellCommand
@@ -235,13 +183,7 @@ async function evaluateShellGate(
 }
 
 const RESERVED_EVAL_ROOT_KEYS = new Set([
-  'input',
-  'state',
-  'steps',
-  'prev',
-  'output',
-  'verification',
-  'loop'
+  'input', 'state', 'steps', 'prev', 'output', 'verification', 'loop'
 ])
 
 function readRequiredGateKey(evalRoot: Record<string, unknown>, key: string): unknown {

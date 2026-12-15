@@ -148,6 +148,34 @@ describe('pelago-finops-roi', () => {
     expect(report.recommendations).toEqual([])
   })
 
+  it('filters out pseudo-bot IDs like __direct__ from ROI policy recommendations', () => {
+    const report = analyzePelagoFinopsRoi(
+      makeSummary([
+        {
+          botId: '__direct__',
+          calls: 25,
+          measuredCostUsd: 12,
+          estimatedCostUsd: 0,
+          quotaUnits: 25,
+          failoverCalls: 10,
+          tierCalls: { frontier: 24, balanced: 1 },
+          tierMeasuredCostUsd: { frontier: 11.8 }
+        },
+        {
+          botId: 'real-bot',
+          calls: 10,
+          measuredCostUsd: 4,
+          estimatedCostUsd: 0,
+          quotaUnits: 10,
+          failoverCalls: 0,
+          tierCalls: { frontier: 8, balanced: 2 },
+          tierMeasuredCostUsd: { frontier: 3.5 }
+        }
+      ])
+    )
+    expect(report.recommendations.map((r) => r.botId)).toEqual(['real-bot'])
+  })
+
   it('merges ROI patch without dropping budgets and refuses widening a stricter economy cap', () => {
     const existing: PelagoModelPolicy = {
       routingMode: 'fixed',

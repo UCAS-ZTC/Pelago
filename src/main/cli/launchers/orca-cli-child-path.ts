@@ -10,9 +10,26 @@ import { DEV_COMMAND_NAME } from '../installation/cli-install-constants'
 export type OrcaCliChildPathOptions = {
   isPackaged: boolean
   userDataPath: string
+  /** Optional isolated profile dir for ORCA_USER_DATA_PATH (e.g., bot-cli sessions). Pass `null` to fail closed and delete ORCA_USER_DATA_PATH. */
+  runtimeUserDataPath?: string | null
   resourcesPath?: string | null
   /** Test seam — production reads the real platform, which is what every branch below assumes. */
   platform?: NodeJS.Platform
+}
+
+function applyRuntimeUserDataPath(
+  env: Record<string, string>,
+  opts: OrcaCliChildPathOptions
+): void {
+  if (opts.runtimeUserDataPath === null) {
+    delete env.ORCA_USER_DATA_PATH
+    return
+  }
+  if (typeof opts.runtimeUserDataPath === 'string' && opts.runtimeUserDataPath.length > 0) {
+    env.ORCA_USER_DATA_PATH = opts.runtimeUserDataPath
+    return
+  }
+  env.ORCA_USER_DATA_PATH = opts.userDataPath
 }
 
 /** Return the launcher path so children can bypass login shells that reorder PATH; null if unavailable. */
@@ -22,6 +39,9 @@ export function prependOrcaCliDirToChildPath(
 ): string | null {
   const platform = opts.platform ?? process.platform
   delete env.ORCA_CLI_BIN_DIR
+  if (opts.runtimeUserDataPath === null) {
+    delete env.ORCA_USER_DATA_PATH
+  }
   // Honor injected Windows platforms when tests run on another host.
   const pathDelimiter = platform === 'win32' ? ';' : delimiter
   const hostLauncher = hasAppEnvironment() ? getAppEnvironment().getCliLauncherPath?.() : null
@@ -34,7 +54,7 @@ export function prependOrcaCliDirToChildPath(
     if (platform !== 'win32') {
       env.ORCA_CLI_BIN_DIR = binDir
     }
-    env.ORCA_USER_DATA_PATH = opts.userDataPath
+    applyRuntimeUserDataPath(env, opts)
     env.ORCA_CLI_COMMAND = hostLauncher
     return hostLauncher
   }
@@ -61,7 +81,7 @@ export function prependOrcaCliDirToChildPath(
       env.PATH = [shimDir, ...inheritedEntries].join(pathDelimiter)
       const launcher = join(shimDir, 'orca')
       env.ORCA_CLI_COMMAND = launcher
-      env.ORCA_USER_DATA_PATH = opts.userDataPath
+      applyRuntimeUserDataPath(env, opts)
       return launcher
     }
   } else if (opts.resourcesPath && (platform === 'darwin' || platform === 'win32')) {

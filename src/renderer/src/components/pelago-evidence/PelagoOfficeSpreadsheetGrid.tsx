@@ -26,6 +26,63 @@ export function renderOfficeInlineHighlight(text: string, needle?: string | null
   )
 }
 
+function resolveColumnIndexForSheet(
+  sheet: OfficeSheetPreview,
+  args: {
+    colHeader: string | null
+    rowNumber: number | null
+    colStart?: number | null
+    matchedText?: string | null
+  }
+): number {
+  const { colHeader, rowNumber, colStart, matchedText } = args
+  const rowCells =
+    rowNumber === sheet.headerRowNumber
+      ? sheet.headers
+      : (sheet.rows.find((r) => r.rowNumber === rowNumber)?.cells ?? null)
+  const matchingCols: number[] = []
+  if (colHeader) {
+    for (let i = 0; i < sheet.headers.length; i += 1) {
+      if (sheet.headers[i] === colHeader) {
+        matchingCols.push(i)
+      }
+    }
+  }
+  if (matchingCols.length === 1) {
+    return matchingCols[0]!
+  }
+  if (colHeader) {
+    const colFallback = /^col_(\d+)$/.exec(colHeader)
+    if (colFallback) {
+      const idx = Number.parseInt(colFallback[1]!, 10) - 1
+      if (idx >= 0) {
+        return idx
+      }
+    }
+  }
+  if (rowCells && typeof colStart === 'number' && colStart >= 1) {
+    let cursor = 1
+    for (let i = 0; i < rowCells.length; i += 1) {
+      const cellLen = rowCells[i]?.length ?? 0
+      if (colStart >= cursor && colStart <= cursor + cellLen) {
+        if (matchingCols.length === 0 || matchingCols.includes(i)) {
+          return i
+        }
+      }
+      cursor += cellLen + 1
+    }
+  }
+  if (rowCells && matchedText?.trim()) {
+    const needle = matchedText.trim().toLowerCase()
+    const candidates = matchingCols.length > 0 ? matchingCols : rowCells.map((_, i) => i)
+    const textHit = candidates.find((idx) => (rowCells[idx] ?? '').toLowerCase().includes(needle))
+    if (textHit !== undefined) {
+      return textHit
+    }
+  }
+  return matchingCols[0] ?? -1
+}
+
 export function PelagoOfficeSpreadsheetGrid({
   sheets,
   spans,
@@ -97,7 +154,12 @@ export function PelagoOfficeSpreadsheetGrid({
       if (sheetName && sheetName !== activeSheet.name) {
         continue
       }
-      const colIdx = colHeader ? activeSheet.headers.indexOf(colHeader) : -1
+      const colIdx = resolveColumnIndexForSheet(activeSheet, {
+        colHeader,
+        rowNumber: span.rowNumber,
+        colStart: span.colStart,
+        matchedText: span.matchedText
+      })
       const key = `${span.rowNumber}:${colIdx}`
       if (!map.has(key) || span.spanId === activeSpanId) {
         map.set(key, span)
@@ -106,8 +168,14 @@ export function PelagoOfficeSpreadsheetGrid({
     return map
   }, [activeSheet, activeSpanId, spans])
 
-  const targetColIndex =
-    activeSheet && targetColHeader ? activeSheet.headers.indexOf(targetColHeader) : -1
+  const targetColIndex = activeSheet
+    ? resolveColumnIndexForSheet(activeSheet, {
+        colHeader: targetColHeader,
+        rowNumber: targetRowNumber,
+        colStart: activeSpan?.colStart ?? null,
+        matchedText: targetMatchedText
+      })
+    : -1
 
   useEffect(() => {
     if (!activeCellRef.current) {
@@ -184,9 +252,12 @@ export function PelagoOfficeSpreadsheetGrid({
                   targetRowNumber === activeSheet.headerRowNumber &&
                   (targetColIndex === -1 || targetColIndex === colIdx) &&
                   (!targetSheetName || targetSheetName === activeSheet.name)
+                const isPrimaryActiveHeader =
+                  isActiveHeader && (targetColIndex === colIdx || (targetColIndex === -1 && colIdx === 0))
                 return (
                   <th
                     key={colIdx}
+                    ref={isPrimaryActiveHeader ? activeCellRef : undefined}
                     className={cn(
                       'max-w-64 truncate border-r border-b border-border/70 px-2.5 py-1.5 font-semibold text-foreground last:border-r-0',
                       isActiveHeader &&

@@ -103,6 +103,8 @@ let lastActiveIdeTarget: PelagoIdeKeepAliveTarget | null = null
 let narrowLeftSheetOpen = false
 const listeners = new Set<() => void>()
 const dedicatedListeners = new Set<() => void>()
+export type PelagoIdeNarrowSheetTarget = 'left' | 'right' | null
+const narrowSheetRequestListeners = new Set<(side: PelagoIdeNarrowSheetTarget) => void>()
 
 function getState(): PelagoIdeLayoutState {
   if (cachedState === null) {
@@ -128,25 +130,17 @@ function persistAndNotify(next: PelagoIdeLayoutState, persist = true): void {
 
 function subscribe(listener: () => void): () => void {
   listeners.add(listener)
-  return () => {
-    listeners.delete(listener)
-  }
+  return () => listeners.delete(listener)
 }
 
 function subscribeDedicated(listener: () => void): () => void {
   dedicatedListeners.add(listener)
-  return () => {
-    dedicatedListeners.delete(listener)
-  }
+  return () => dedicatedListeners.delete(listener)
 }
 
-export function getPelagoIdeLayoutState(): PelagoIdeLayoutState {
-  return getState()
-}
-
-export function usePelagoIdeLayout(): PelagoIdeLayoutState {
-  return useSyncExternalStore(subscribe, getState, () => DEFAULT_STATE)
-}
+export const getPelagoIdeLayoutState = (): PelagoIdeLayoutState => getState()
+export const usePelagoIdeLayout = (): PelagoIdeLayoutState =>
+  useSyncExternalStore(subscribe, getState, () => DEFAULT_STATE)
 
 export function setPelagoIdeLeftOpen(open: boolean): void {
   const cur = getState()
@@ -258,31 +252,30 @@ export function setPelagoIdeDedicatedEditorWorktree(
 }
 
 /** Retains the last active Engineering IDE worktree & host so the editor stays CSS-mounted across Company <-> Engineering switches. */
-export function usePelagoIdeKeepAliveTarget(): PelagoIdeKeepAliveTarget | null {
-  return useSyncExternalStore(
-    subscribeDedicated,
-    () => lastActiveIdeTarget,
-    () => null
-  )
-}
+export const usePelagoIdeKeepAliveTarget = (): PelagoIdeKeepAliveTarget | null =>
+  useSyncExternalStore(subscribeDedicated, () => lastActiveIdeTarget, () => null)
 
 export function isPelagoIdeDedicatedEditorActive(worktreeId?: string | null): boolean {
-  if (!dedicatedEditorEnabled) {
-    return false
-  }
-  return !worktreeId || worktreeId === dedicatedEditorWorktreeId || dedicatedEditorEnabled
+  return dedicatedEditorEnabled && (!worktreeId || worktreeId === dedicatedEditorWorktreeId)
 }
 
 export function usePelagoIdeDedicatedEditorActive(worktreeId?: string | null): boolean {
   const active = useSyncExternalStore(
     subscribeDedicated,
-    () => (dedicatedEditorEnabled ? (dedicatedEditorWorktreeId ?? '*') : null),
+    () => (dedicatedEditorEnabled ? (dedicatedEditorWorktreeId ?? '') : null),
     () => null
   )
-  return (
-    active !== null &&
-    (!worktreeId || active === '*' || active === worktreeId || dedicatedEditorEnabled)
-  )
+  return active !== null && (!worktreeId || active === worktreeId)
+}
+
+/** Reveals the Engineering Mode bottom dock on the Terminal/Browser tab when active for this worktree. */
+export function revealPelagoIdeBottomTerminal(worktreeId?: string | null): boolean {
+  if (!isPelagoIdeDedicatedEditorActive(worktreeId)) {
+    return false
+  }
+  setPelagoIdeBottomOpen(true)
+  setPelagoIdeBottomTab('terminal')
+  return true
 }
 
 export function setPelagoIdeNarrowLeftSheetOpen(open: boolean): void {
@@ -295,13 +288,22 @@ export function setPelagoIdeNarrowLeftSheetOpen(open: boolean): void {
   }
 }
 
-export function usePelagoIdeNarrowLeftSheetOpen(): boolean {
-  return useSyncExternalStore(
-    subscribeDedicated,
-    () => narrowLeftSheetOpen,
-    () => false
-  )
+/** Requests the narrow-viewport Engineering IDE shell to open (or close) its left/right overlay sheet. */
+export function requestPelagoIdeNarrowSheet(side: PelagoIdeNarrowSheetTarget): void {
+  for (const listener of narrowSheetRequestListeners) {
+    listener(side)
+  }
 }
+
+export function subscribePelagoIdeNarrowSheetRequests(
+  listener: (side: PelagoIdeNarrowSheetTarget) => void
+): () => void {
+  narrowSheetRequestListeners.add(listener)
+  return () => narrowSheetRequestListeners.delete(listener)
+}
+
+export const usePelagoIdeNarrowLeftSheetOpen = (): boolean =>
+  useSyncExternalStore(subscribeDedicated, () => narrowLeftSheetOpen, () => false)
 
 /** True when Engineering Mode's Left Explorer Sidebar is actively displaying FileExplorer (Files or Search). */
 export function usePelagoIdeExplorerVisible(): boolean {

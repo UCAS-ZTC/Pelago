@@ -1,11 +1,12 @@
 import { readBrowserTabLiveRowFields } from '../browser/guest-lifecycle/manager/browser-tab-live-row-fields'
 import { ORCA_LAYOUT_OWNER_IS_MAIN } from '../../shared/workspace-layout/layout-owner-switch'
 import { app, nativeTheme, shell, webContents } from 'electron'
-import { existsSync } from 'node:fs'
+import { access } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { performance } from 'node:perf_hooks'
 import { initializeSharedCodexServerRollout } from '../codex/app-server/shared-servers/codex-shared-server-rollout'
+import { isExternalAgentVisibleInPelago } from '../../shared/agent-launch/catalog/pelago-external-agent-policy'
 import type { AgentBrowserBridge } from '../browser/agent-browser/agent-browser-bridge'
 import { setAgentBrowserBridgeRef } from '../ipc/browser/browser'
 import { browserManager } from '../browser/guest-lifecycle/manager/browser-manager'
@@ -131,14 +132,24 @@ function startThemeAndSpeech(store: Store, fallbackMs: number): void {
   }, fallbackMs)
   runAfterFirstWindowShown(() => {
     let claudeThemeSyncStarted = false
-    const startClaudeThemeSyncOnce = (): void => {
-      if (claudeThemeSyncStarted) {
+    let claudeThemeSyncChecking = false
+    const startClaudeThemeSyncOnce = async (): Promise<void> => {
+      if (claudeThemeSyncStarted || claudeThemeSyncChecking) {
         return
       }
-      const needsSync =
-        store.getSettings().claudeCodeThemeSync === true ||
-        existsSync(join(homedir(), '.orca', 'claude-theme-sync.json'))
+      const settings = store.getSettings()
+      if (!isExternalAgentVisibleInPelago('claude', settings)) {
+        return
+      }
+      claudeThemeSyncChecking = true
+      let needsSync = settings.claudeCodeThemeSync === true
       if (!needsSync) {
+        needsSync = await access(join(homedir(), '.orca', 'claude-theme-sync.json'))
+          .then(() => true)
+          .catch(() => false)
+      }
+      claudeThemeSyncChecking = false
+      if (!needsSync || claudeThemeSyncStarted || !isExternalAgentVisibleInPelago('claude', store.getSettings())) {
         return
       }
       claudeThemeSyncStarted = true
@@ -159,11 +170,15 @@ function startThemeAndSpeech(store: Store, fallbackMs: number): void {
         })
     }
     store.onSettingsChanged((updates) => {
-      if ('claudeCodeThemeSync' in updates) {
-        startClaudeThemeSyncOnce()
+      if (
+        'claudeCodeThemeSync' in updates ||
+        'pelagoEnabledExternalAgents' in updates ||
+        'disabledTuiAgents' in updates
+      ) {
+        void startClaudeThemeSyncOnce()
       }
     })
-    startClaudeThemeSyncOnce()
+    void startClaudeThemeSyncOnce()
   }, fallbackMs)
   nativeTheme.themeSource = store.getSettings().theme ?? 'system'
 }
@@ -237,10 +252,23 @@ export async function initializeReadyRuntimeServices(): Promise<void> {
   if (!store) {
     throw new Error('Store must be initialized before ready services')
   }
-  const codexRolloutReady = initializeSharedCodexServerRollout(
-    app.getVersion(),
-    store.getSettings().telemetry?.installId ?? null
-  )
+  let codexRolloutInitialized = false
+  const ensureCodexRollout = (): Promise<void> => {
+    if (codexRolloutInitialized || !isExternalAgentVisibleInPelago('codex', store.getSettings())) {
+      return Promise.resolve()
+    }
+    codexRolloutInitialized = true
+    return initializeSharedCodexServerRollout(
+      app.getVersion(),
+      store.getSettings().telemetry?.installId ?? null
+    )
+  }
+  const codexRolloutReady = ensureCodexRollout()
+  store.onSettingsChanged((updates) => {
+    if ('pelagoEnabledExternalAgents' in updates || 'disabledTuiAgents' in updates) {
+      void ensureCodexRollout()
+    }
+  })
   // Renderers fork from zygotes that exist already, so this must land before the first window.
   if (process.platform === 'linux') {
     const { refuseRealtimeSchedulingUnderZeroRtTime } =

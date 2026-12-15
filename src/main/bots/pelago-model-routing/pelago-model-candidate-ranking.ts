@@ -69,6 +69,7 @@ export function filterEligibleCatalogEntries(args: {
   effectiveCeiling: PelagoRoutableTier
   requiresTools: boolean
   allowHttpDirect?: boolean
+  preferredAgent?: BotAgent
   normalizedExcludes?: ReadonlySet<string>
   excludeAgents?: ReadonlySet<BotAgent>
   excludeProviders?: ReadonlySet<string>
@@ -88,7 +89,7 @@ export function filterEligibleCatalogEntries(args: {
       entry.providerId && entry.compatibleAgents?.length ? entry.compatibleAgents : [entry.agent]
     const allowed = candidates.filter(
       (a) =>
-        !(a === 'pelago-direct' && args.allowHttpDirect === false) &&
+        !(a === 'pelago-direct' && !entry.providerId && args.allowHttpDirect === false) &&
         isAgentAllowedByPolicy(policy, a) &&
         !args.excludeAgents?.has(a) &&
         !(requiresTools && isBotToolsOffAgent(a))
@@ -96,7 +97,12 @@ export function filterEligibleCatalogEntries(args: {
     if (allowed.length === 0) {
       return []
     }
-    const boundAgent = allowed.includes(entry.agent) ? entry.agent : allowed[0]!
+    const boundAgent =
+      args.preferredAgent === 'pelago-direct' && allowed.includes('pelago-direct')
+        ? 'pelago-direct'
+        : allowed.includes(entry.agent)
+          ? entry.agent
+          : allowed[0]!
     const bound: PelagoModelCatalogEntry =
       boundAgent === entry.agent &&
       (!entry.compatibleAgents || allowed.length === entry.compatibleAgents.length)

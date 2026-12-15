@@ -16,15 +16,16 @@ export function createDelegationRow(
   const delegationId = `D-${randomUUID().slice(0, 8)}`
   db.prepare(
     `INSERT INTO pelago_delegations (
-       delegation_id, batch_id, parent_delegation_id, issuer_bot_id, issuer_session_id,
+       delegation_id, batch_id, expected_count, parent_delegation_id, issuer_bot_id, issuer_session_id,
        assignee_bot_id, assignee_session_id, title, body, acceptance_criteria,
        notify_policy, grant_scopes_json, status, auto_captured, depth, revision_count,
        max_revisions, timeout_ms, stall_notified_at, summary, result_json, last_error,
        feedback, last_activity_at, created_at, updated_at, settled_at, batch_notified_at
-     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'assigned', 0, ?, 0, ?, ?, NULL, NULL, NULL, NULL, NULL, ?, ?, ?, NULL, NULL)`
+     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'assigned', 0, ?, 0, ?, ?, NULL, NULL, NULL, NULL, NULL, ?, ?, ?, NULL, NULL)`
   ).run(
     delegationId,
     input.batchId ?? null,
+    input.expectedCount ?? null,
     input.parentDelegationId ?? null,
     input.issuerBotId ?? null,
     input.issuerSessionId ?? null,
@@ -181,9 +182,21 @@ export function claimBatchNotificationRow(
     .prepare(
       `UPDATE pelago_delegations
        SET batch_notified_at = ?
-       WHERE batch_id = ? AND issuer_bot_id IS ? AND parent_delegation_id IS ? AND batch_notified_at IS NULL`
+       WHERE batch_id = ? AND issuer_bot_id IS ? AND parent_delegation_id IS ? AND batch_notified_at IS NULL
+         AND NOT EXISTS (
+           SELECT 1 FROM pelago_delegations
+           WHERE batch_id = ? AND issuer_bot_id IS ? AND parent_delegation_id IS ? AND batch_notified_at IS NOT NULL
+         )`
     )
-    .run(scope.now ?? Date.now(), scope.batchId, scope.issuerBotId, scope.parentDelegationId)
+    .run(
+      scope.now ?? Date.now(),
+      scope.batchId,
+      scope.issuerBotId,
+      scope.parentDelegationId,
+      scope.batchId,
+      scope.issuerBotId,
+      scope.parentDelegationId
+    )
   return changed.changes > 0
 }
 

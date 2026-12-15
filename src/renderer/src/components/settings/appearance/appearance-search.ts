@@ -1,3 +1,8 @@
+import {
+  hasAnyEnabledExternalAgents,
+  isStatusBarProviderAllowedByPelagoPolicy
+} from '../../../../../shared/agent-launch/catalog/pelago-external-agent-policy'
+import type { TuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent'
 import type { SettingsSearchEntry } from '../search/settings-search'
 import { getTerminalAppearanceSearchEntries } from '../terminal/terminal-search'
 import { getSidebarEntries, getWorkspaceCardLayoutEntry } from './appearance-sidebar-search'
@@ -238,16 +243,32 @@ export function getTilingWindowModeEntry(t: Translate = translate): SettingsSear
   }
 }
 
-/** Search entries for every Status Bar control, including the per-provider toggles. */
-export const getStatusBarEntries = createLocalizedCatalog((): SettingsSearchEntry[] => [
-  getUsagePercentageDisplayEntry(),
-  getStatusBarUsageFormatEntry(),
-  ...getStatusBarToggles().map(({ title, description, keywords }) => ({
-    title,
-    description,
-    keywords
-  }))
-])
+type StatusBarSearchOptions = {
+  enabledExternalAgents?: readonly TuiAgent[] | null
+}
+
+/** Search entries for visible Status Bar controls, respecting Plan A external agent opt-in. */
+export function getStatusBarEntries(options: StatusBarSearchOptions = {}): SettingsSearchEntry[] {
+  const enabledExternalAgents = options.enabledExternalAgents ?? []
+  const hasExternalAgents = hasAnyEnabledExternalAgents(enabledExternalAgents)
+  const visibleToggles = getStatusBarToggles()
+    .filter(
+      (toggle) =>
+        toggle.id !== 'minimax' &&
+        isStatusBarProviderAllowedByPelagoPolicy(toggle.id, enabledExternalAgents)
+    )
+    .map(({ title, description, keywords }) => ({
+      title,
+      description,
+      keywords
+    }))
+  return [
+    ...(hasExternalAgents
+      ? [getUsagePercentageDisplayEntry(), getStatusBarUsageFormatEntry()]
+      : []),
+    ...visibleToggles
+  ]
+}
 
 const getAppearanceSectionEntries = createLocalizedCatalog((): SettingsSearchEntry[] => [
   {
@@ -271,6 +292,7 @@ type AppearancePaneSearchOptions = {
   showMenuBarIcon?: boolean
   showTilingWindowMode?: boolean
   showWorkspaceCardLayout?: boolean
+  pelagoEnabledExternalAgents?: readonly TuiAgent[] | null
 }
 
 export function getAppearancePaneSearchEntries(
@@ -287,7 +309,7 @@ export function getAppearancePaneSearchEntries(
     ...getLayoutEntries(),
     ...(options.showTilingWindowMode ? [getTilingWindowModeEntry()] : []),
     ...getReduceVisualEffectsEntries(),
-    ...getStatusBarEntries(),
+    ...getStatusBarEntries({ enabledExternalAgents: options.pelagoEnabledExternalAgents }),
     ...getSidebarEntries(),
     ...(options.showWorkspaceCardLayout ? [getWorkspaceCardLayoutEntry()] : []),
     ...getAppIconEntries(),

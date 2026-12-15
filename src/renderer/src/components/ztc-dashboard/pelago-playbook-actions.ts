@@ -232,11 +232,11 @@ export async function executePelagoPlaybook(
         id: 'pelago-playbook-hierarchy-escalation',
         name: t(
           'ztc.events.editor.route.presetHierarchyName',
-          'Subordinate Failure / Stall → Wake Direct Manager'
+          'Subordinate Failure / Stall → Escalation Briefing Card'
         ),
         description: t(
           'ztc.events.editor.route.presetHierarchyDesc',
-          'Automatically route failed, stalled, or escalated subordinate delegations upward to $manager.'
+          'Log failed, stalled, or escalated subordinate delegations to a 0-token shared Command Center briefing card (superiors are already woken by PelagoDelegationSupervisor).'
         ),
         eventTypes: ['delegation.failed', 'delegation.stalled', 'delegation.escalated'],
         matchMode: 'first',
@@ -244,18 +244,26 @@ export async function executePelagoPlaybook(
         cooldownMs: 5_000,
         routes: [
           {
-            id: 'wake-direct-manager',
+            id: 'log-escalation-briefing',
             name: t(
               'ztc.events.editor.route.presetHierarchyRoute',
-              'Wake direct active manager ($manager)'
+              'Update shared escalation briefing card (0-token)'
             ),
             action: {
-              kind: 'wake_bot',
-              botId: '$manager',
-              promptTemplate: t(
+              kind: 'upsert_card',
+              cardId: 'pelago-hierarchy-escalations',
+              shared: true,
+              titleTemplate: t(
+                'ztc.events.editor.route.presetHierarchyCardTitle',
+                'Delegation Escalation Alert'
+              ),
+              subtitleTemplate: '{{event.type}} · {{payload.delegationId}}',
+              statusTemplate: 'attention',
+              markdownTemplate: t(
                 'ztc.events.editor.route.presetHierarchyPrompt',
-                'Subordinate {{payload.actor.name}} triggered {{event.type}} on delegation {{payload.delegationId}}. Detail: {{result}}. Please triage or reassign.'
-              )
+                'Subordinate **{{payload.actor.name}}** triggered `{{event.type}}` on delegation `{{payload.delegationId}}`.\n\nDetail: {{result}}'
+              ),
+              tags: ['hierarchy', 'escalation']
             }
           }
         ]
@@ -266,7 +274,7 @@ export async function executePelagoPlaybook(
     toast.success(
       t(
         'ztc.commandCenter.guide.scenarios.hierarchyDone',
-        'Hierarchy $manager escalation rule enabled.'
+        '0-token hierarchy escalation briefing rule enabled.'
       )
     )
     onNavigateSection('events')

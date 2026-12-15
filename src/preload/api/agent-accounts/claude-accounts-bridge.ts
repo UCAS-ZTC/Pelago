@@ -29,10 +29,6 @@ export const claudeAccountsApi = {
     heldPtyIds: string[]
   }): Promise<ClaudeHostRunningSessionsMove | undefined> =>
     ipcRenderer.invoke('claudeAccounts:moveUnheldRunningSessions', args),
-  onSelectedElsewhere: (callback: (change: ClaudeAccountSelectionChange) => void) => {
-    const listener = (_event: Electron.IpcRendererEvent, change: ClaudeAccountSelectionChange) =>
-      callback(change)
-    ipcRenderer.on('claudeAccounts:selectedElsewhere', listener)
-    return () => ipcRenderer.removeListener('claudeAccounts:selectedElsewhere', listener)
-  }
+  // Retired IPC channel (no main-process emitter); retained as no-op for PreloadApi compatibility.
+  onSelectedElsewhere: (_callback: (change: ClaudeAccountSelectionChange) => void) => () => {}
 } satisfies PreloadApi['claudeAccounts']

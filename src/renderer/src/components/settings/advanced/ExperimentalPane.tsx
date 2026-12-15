@@ -1,3 +1,4 @@
+import { normalizePelagoEnabledExternalAgents } from '../../../../../shared/agent-launch/catalog/pelago-external-agent-policy'
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
 import { Label } from '../../ui/label'
 import { Switch } from '../../ui/switch'
@@ -64,18 +65,24 @@ export function ExperimentalPane({
     updateLocalSettings: updateSettingsOrThrow,
     updateFailedMessage: getHostSettingUpdateFailedMessage(hostLabel, t)
   })
-  // PetOverlay is retired in v0.1.4 slim mode.
-  const showPet = false
+  const enabledExternalAgents = normalizePelagoEnabledExternalAgents(
+    settings.pelagoEnabledExternalAgents
+  )
+  const hasExternalAgents = enabledExternalAgents.length > 0
+  const codexEnabled = enabledExternalAgents.includes('codex')
+  const showAccountSwitching =
+    hasExternalAgents && matchesSettingsSearch(searchQuery, [accountSwitchingEntry])
   const showAgentDashboard =
     optInOnlyExperimentRows.agentDashboard &&
     matchesSettingsSearch(searchQuery, [getExperimentalSearchEntry().agentDashboard])
   const showTerminalAttention =
     optInOnlyExperimentRows.terminalAttention &&
     matchesSettingsSearch(searchQuery, [getExperimentalSearchEntry().terminalAttention])
-  const showAgentHibernation = matchesSettingsSearch(searchQuery, [
-    getExperimentalSearchEntry().agentHibernation
-  ])
+  const showAgentHibernation =
+    hasExternalAgents &&
+    matchesSettingsSearch(searchQuery, [getExperimentalSearchEntry().agentHibernation])
   const showSharedCodexServers =
+    codexEnabled &&
     sharedCodexServersSettingAvailable() &&
     matchesSettingsSearch(searchQuery, [getExperimentalSearchEntry().sharedCodexServers])
   const sharedCodexServersEnabled = settings.experimentalSharedCodexServers === true
@@ -88,7 +95,7 @@ export function ExperimentalPane({
   return (
     <div className="space-y-8">
       <SettingsGroup>
-        {matchesSettingsSearch(searchQuery, [accountSwitchingEntry]) ? (
+        {showAccountSwitching ? (
           <SearchableSetting {...accountSwitchingEntry} className="py-3">
             <SettingsSwitchRow
               label={accountSwitchingEntry.title}
@@ -105,38 +112,6 @@ export function ExperimentalPane({
         ) : null}
         {showAgentDashboard ? (
           <AgentDashboardExperimentalSetting settings={settings} updateSettings={updateSettings} />
-        ) : null}
-
-        {showPet ? (
-          <SearchableSetting
-            title={t('auto.components.settings.ExperimentalPane.dd6f0a1d45', 'Pet')}
-            description={t(
-              'auto.components.settings.ExperimentalPane.0e89a574ae',
-              'Floating animated pet in the bottom-right corner.'
-            )}
-            keywords={getExperimentalSearchEntry().pet.keywords}
-            className="space-y-3 py-3"
-            id="experimental-pet"
-          >
-            <div className="flex items-start justify-between gap-4">
-              <div className="min-w-0 shrink space-y-1.5">
-                <Label>{t('auto.components.settings.ExperimentalPane.dd6f0a1d45', 'Pet')}</Label>
-                <p className="text-xs text-muted-foreground">
-                  {t(
-                    'auto.components.settings.ExperimentalPane.ca2219fe5e',
-                    'Shows a small animated pet pinned to the bottom-right corner. Pick a character (Claudino, OpenCode, Gremlin) or upload your own PNG, APNG, GIF, WebP, JPG, or SVG from the status-bar pet menu. Hide it any time from the same menu without disabling this setting.'
-                  )}
-                </p>
-              </div>
-              <Switch
-                aria-label={t('auto.components.settings.ExperimentalPane.dd6f0a1d45', 'Pet')}
-                checked={settings.experimentalPet}
-                onCheckedChange={(checked) => {
-                  updateSettings({ experimentalPet: checked })
-                }}
-              />
-            </div>
-          </SearchableSetting>
         ) : null}
 
         {showTerminalAttention ? (

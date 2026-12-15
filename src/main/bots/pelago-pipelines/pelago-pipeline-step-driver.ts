@@ -8,17 +8,12 @@ import { resolveDynamicOrgBotTarget } from '../../../shared/ztc-bots/pelago-org-
 import {
   PELAGO_PIPELINE_DEFAULT_STEP_TIMEOUT_MS,
   type PelagoPipelineAgentStepNode,
-  type PelagoPipelineModelOverride,
   type PelagoPipelineResolvedExecutionMode,
   type PelagoPipelineRun,
   type PelagoPipelineStepUsage
 } from '../../../shared/ztc-bots/pelago-pipeline-contract'
 import type { PelagoVerificationSummary } from '../../../shared/ztc-bots/pelago-verified-artifact-contract'
-import { extractZtcStructuredResult } from '../../../shared/ztc-events/ztc-event-matcher'
-import {
-  hasForbiddenJsonKey,
-  renderSafePromptFromContext
-} from '../../../shared/ztc-events/ztc-json-path-evaluator'
+import { hasForbiddenJsonKey } from '../../../shared/ztc-events/ztc-json-path-evaluator'
 import { stopChat } from '../../external-conversations/external-conversation-chat'
 import { collectActiveModelFabricVaultSecrets } from '../../pelago-direct/pelago-direct-model-catalog'
 import { scrubDirectToolText } from '../../pelago-direct/pelago-direct-output-sanitizer'
@@ -31,6 +26,15 @@ import { loadEffectiveModelPolicyForBot } from '../pelago-model-routing/pelago-m
 import { tryExecuteDirectHttpPipelineStep } from './pelago-pipeline-direct-step'
 import { tryExecuteGroundedExtractStep } from './pelago-pipeline-extract-step'
 import { aggregateVerificationSummaries } from './pelago-pipeline-gates'
+import { isUntrustedEventPipelineRun } from './pelago-pipeline-signals'
+import {
+  parseJsonOrTextOutput,
+  renderPipelineStepPrompt,
+  resolveModelOverrideForStep,
+  scrubStructuredValue
+} from './pelago-pipeline-step-prompt'
+
+export { renderPipelineStepPrompt, resolveModelOverrideForStep } from './pelago-pipeline-step-prompt'
 
 export type StepDriverOutcome = {
   executionMode: PelagoPipelineResolvedExecutionMode
@@ -56,73 +60,6 @@ export type StepSessionWaiter = (
   structuredResult: Record<string, unknown> | null
   error?: string
 }>
-
-export function resolveModelOverrideForStep(
-  overrides: readonly PelagoPipelineModelOverride[],
-  nodeId: string,
-  botId: string
-): PelagoPipelineModelOverride | null {
-  return (
-    overrides.find((o) => o.targetKind === 'step' && o.targetId === nodeId) ??
-    overrides.find((o) => o.targetKind === 'bot' && o.targetId === botId) ??
-    overrides.find((o) => o.targetKind === 'all') ??
-    null
-  )
-}
-
-function scrubStructuredValue(value: unknown, secrets: readonly string[], depth = 8): unknown {
-  if (depth < 0) {
-    return null
-  }
-  if (typeof value === 'string') {
-    return scrubDirectToolText(value, secrets)
-  }
-  if (Array.isArray(value)) {
-    return value.map((item) => scrubStructuredValue(item, secrets, depth - 1))
-  }
-  if (value && typeof value === 'object') {
-    const out: Record<string, unknown> = {}
-    for (const [k, v] of Object.entries(value)) {
-      if (k !== '__proto__' && k !== 'constructor' && k !== 'prototype') {
-        out[k] = scrubStructuredValue(v, secrets, depth - 1)
-      }
-    }
-    return out
-  }
-  return value
-}
-
-function parseJsonOrTextOutput(rawText: string): Record<string, unknown> {
-  const fenced = extractZtcStructuredResult(rawText)
-  if (fenced && !hasForbiddenJsonKey(fenced)) {
-    return {
-      ...fenced,
-      summary: typeof fenced.summary === 'string' ? fenced.summary : rawText.slice(0, 2_000)
-    }
-  }
-  const trimmed = rawText.trim()
-  if (trimmed.startsWith('{') && trimmed.endsWith('}')) {
-    try {
-      const parsed: unknown = JSON.parse(trimmed)
-      if (
-        parsed &&
-        typeof parsed === 'object' &&
-        !Array.isArray(parsed) &&
-        !hasForbiddenJsonKey(parsed)
-      ) {
-        // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: verified plain JSON object.
-        const obj = parsed as Record<string, unknown>
-        return {
-          ...obj,
-          summary: typeof obj.summary === 'string' ? obj.summary : trimmed.slice(0, 2_000)
-        }
-      }
-    } catch {
-      // Plain text response.
-    }
-  }
-  return { summary: rawText, text: rawText }
-}
 
 function shouldPreferDelegation(node: PelagoPipelineAgentStepNode): boolean {
   if (node.executionMode === 'delegation' || node.executionMode === 'headless') {
@@ -177,7 +114,9 @@ export async function executePipelineAgentStep(args: {
       `Bot "${bot.name}" hit budget hard cap (${layeredBudget.reasons.join('; ') || 'hard cap'}).`
     )
   }
-  const policyCeiling = run.actsForOwner
+  const isUntrustedEventRun = isUntrustedEventPipelineRun(run)
+  const hasInteractiveOwnerAuthority = run.actsForOwner && !isUntrustedEventRun
+  const policyCeiling = hasInteractiveOwnerAuthority
     ? policy.effective.maxTier
     : clampTier(policy.effective.externalMaxTier, policy.effective.maxTier)
   const override = resolveModelOverrideForStep(run.modelOverrides, node.id, bot.id)
@@ -186,7 +125,7 @@ export async function executePipelineAgentStep(args: {
   const effectiveModelSpec = override ? override.modelSpec : node.modelSpec
   const vaultSecrets = await collectActiveModelFabricVaultSecrets().catch(() => [])
   const timeoutMs = node.timeoutMs ?? PELAGO_PIPELINE_DEFAULT_STEP_TIMEOUT_MS
-  const prompt = renderSafePromptFromContext(node.promptTemplate, evalRoot)
+  const prompt = renderPipelineStepPrompt(node.promptTemplate, evalRoot)
   const extracted = await tryExecuteGroundedExtractStep({
     runtime,
     run,
@@ -239,10 +178,15 @@ export async function executePipelineAgentStep(args: {
       `External pipeline run cannot launch tool-capable bot session for step "${node.title}". Configure direct_http mode for external/A2A pipelines.`
     )
   }
+  if (isUntrustedEventRun) {
+    throw new Error(
+      `Event-triggered pipeline run from an untrusted source cannot launch a tool-capable owner bot session for step "${node.title}". Configure direct_http or verified_artifact mode instead.`
+    )
+  }
 
-  // Tool-capable background bot session: strictly preserves `actsForOwner` provenance.
+  // Tool-capable background bot session: strictly requires interactive owner provenance.
   const stepStartedAtMs = Date.now()
-  const actsFor = run.actsForOwner
+  const actsFor = hasInteractiveOwnerAuthority
     ? { actsFor: [...OWNER_ACTS_FOR] }
     : { actsFor: [{ kind: 'unknown' as const }] }
   const sessionId = await startBotSession(runtime, bot, {

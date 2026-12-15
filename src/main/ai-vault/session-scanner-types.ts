@@ -1,4 +1,5 @@
 import type { Dirent } from 'node:fs'
+import type { TuiAgent } from '../../shared/agent-launch/catalog/tui-agent'
 import type {
   AiVaultAgent,
   AiVaultScanIssue,
@@ -68,6 +69,9 @@ export type AiVaultScanOptions = {
   orcaJournalDbPath?: string
   /** Folder workspace id -> directory path for journal records without a pinned launchDirectory. */
   folderWorkspacePathsById?: Readonly<Record<string, string>>
+  /** Pelago external-agent opt-in filter; empty array restricts discovery to native Pelago Direct sessions. */
+  pelagoEnabledExternalAgents?: readonly TuiAgent[]
+  disabledTuiAgents?: readonly TuiAgent[]
   limit?: number
   unlimited?: boolean
   limitPerAgent?: number

@@ -3,6 +3,7 @@ import type { RefObject } from 'react'
 import { useCallback, useMemo } from 'react'
 import { useAppStore } from '@/store/index'
 import { createNewTerminalTab } from '@/components/terminal/tab-lifecycle/terminal-tab-create'
+import { revealPelagoIdeBottomTerminal } from '@/pelago-shell/pelago-ide-layout-store'
 import type { Repo } from '../../../../../../shared/repository/repo-types'
 import {
   buildAddProjectFromFolderModalData,
@@ -168,6 +169,7 @@ export function useFileExplorerNodeCommands({
         return
       }
       createNewTerminalTab(activeWorktreeId, undefined, { startupCwd: node.path })
+      revealPelagoIdeBottomTerminal(activeWorktreeId)
     },
     [activeWorktreeId]
   )

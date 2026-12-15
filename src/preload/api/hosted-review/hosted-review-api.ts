@@ -34,3 +34,49 @@ export type BitbucketApi = {
   disconnect: () => Promise<void>
   status: () => Promise<BitbucketConnectionStatus>
 }
+
+export type AzureDevOpsCredentialSaveArgs = {
+  pat?: string | null
+  accessToken?: string | null
+  apiBaseUrl?: string | null
+  username?: string | null
+}
+
+export type AzureDevOpsCredentialStatus = {
+  configured: boolean
+  hasStoredCredential: boolean
+  hasPat: boolean
+  hasAccessToken: boolean
+  apiBaseUrl: string | null
+  username: string | null
+  source: 'environment' | 'stored' | 'none'
+}
+
+export type GiteaCredentialSaveArgs = {
+  token?: string | null
+  apiBaseUrl?: string | null
+}
+
+export type GiteaCredentialStatus = {
+  configured: boolean
+  hasStoredCredential: boolean
+  hasToken: boolean
+  apiBaseUrl: string | null
+  source: 'environment' | 'stored' | 'none'
+}
+
+export type AzureDevOpsApi = {
+  saveCredential: (
+    args: AzureDevOpsCredentialSaveArgs
+  ) => Promise<{ ok: true; status: AzureDevOpsCredentialStatus } | { ok: false; error: string }>
+  clearCredential: () => Promise<void>
+  credentialStatus: () => Promise<AzureDevOpsCredentialStatus>
+}
+
+export type GiteaApi = {
+  saveCredential: (
+    args: GiteaCredentialSaveArgs
+  ) => Promise<{ ok: true; status: GiteaCredentialStatus } | { ok: false; error: string }>
+  clearCredential: () => Promise<void>
+  credentialStatus: () => Promise<GiteaCredentialStatus>
+}

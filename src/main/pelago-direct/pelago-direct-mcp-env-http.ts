@@ -107,8 +107,11 @@ function capResponseBodyBytes(response: Response, maxBytes: number): Response {
   })
 }
 
-export function createGuardedMcpHttpFetch(): typeof fetch {
+export function createGuardedMcpHttpFetch(options?: {
+  allowPrivateNetwork?: boolean
+}): typeof fetch {
   const guarded = createGuardedUpstreamFetch()
+  const allowPrivateNetwork = options?.allowPrivateNetwork === true
   return async (input, init) => {
     const rawUrl =
       typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
@@ -142,7 +145,7 @@ export function createGuardedMcpHttpFetch(): typeof fetch {
       headers,
       body,
       signal: init?.signal ?? undefined,
-      allowPrivateNetwork: false
+      allowPrivateNetwork
     })
     return capResponseBodyBytes(res, MAX_HTTP_RESPONSE_BYTES)
   }

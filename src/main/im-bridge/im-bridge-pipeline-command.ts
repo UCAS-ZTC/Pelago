@@ -22,6 +22,11 @@ export type ImPipelineCommandDeps = {
   startRun: (pipelineId: string, input?: Record<string, unknown>) => Promise<PelagoPipelineRun>
   pauseRun: (runId: string) => Promise<PelagoPipelineRun | null>
   resumeRun: (runId: string, note?: string) => Promise<PelagoPipelineRun | null>
+  decideGate?: (
+    runId: string,
+    decision: 'approved' | 'rejected',
+    note?: string
+  ) => Promise<PelagoPipelineRun | null>
   cancelRun: (runId: string) => Promise<PelagoPipelineRun | null>
 }
 
@@ -227,6 +232,24 @@ export async function handleImPipelineCommand(
           : `Run not found: ${safeArg}`
       }
     }
+    if ((sub === 'approve' || sub === 'reject') && arg) {
+      if (!deps.decideGate) {
+        return {
+          handled: true,
+          replyText: 'Pipeline gate approval commands are unavailable on this host.'
+        }
+      }
+      const rawNote = cmd.args.slice(2).join(' ').trim()
+      const note = rawNote ? rawNote.slice(0, MAX_IM_PIPELINE_RESUME_NOTE_LEN) : undefined
+      const decision = sub === 'approve' ? 'approved' : 'rejected'
+      const run = await deps.decideGate(arg, decision, note)
+      return {
+        handled: true,
+        replyText: run
+          ? `${decision === 'approved' ? 'Approved' : 'Rejected'} ${sanitizeImInlineText(run.runId, 48)} (${sanitizeImInlineText(run.status, 24)}).`
+          : `Run not found: ${safeArg}`
+      }
+    }
     if (sub === 'cancel' && arg) {
       const run = await deps.cancelRun(arg)
       return {
@@ -245,6 +268,6 @@ export async function handleImPipelineCommand(
     handled: true,
     markdown: true,
     replyText:
-      'Usage: `/pipeline list | run <pipeline-id> [key=value ...] | status <run-id> | pause <run-id> | resume <run-id> [note] | cancel <run-id>`'
+      'Usage: `/pipeline list | run <pipeline-id> [key=value ...] | status <run-id> | pause <run-id> | resume <run-id> [note] | approve <run-id> [note] | reject <run-id> [note] | cancel <run-id>`'
   }
 }

@@ -12,6 +12,7 @@ import {
   SelectValue
 } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
 import { runWithFinally } from '@/lib/run-with-finally'
 import type { PelagoA2aStatusSnapshot } from '../../../../shared/pelago-a2a/pelago-a2a-contract'
@@ -309,12 +310,25 @@ export function PelagoA2aServerCard({
             {pipelines.map((p) => {
               const selected = server.exposedPipelineIds.includes(p.pipelineId)
               const published = agentCard.skills.some((s) => s.id === p.pipelineId)
-              return (
+              const blockedReason =
+                selected && !published
+                  ? !p.enabled
+                    ? t(
+                        'pelago.a2a.skillDisabledReason',
+                        'Not published on Agent Card: this pipeline is currently disabled.'
+                      )
+                    : t(
+                        'pelago.a2a.skillUnsafeReason',
+                        'Not published on Agent Card: A2A skills must be enabled, read-only direct_http pipelines with no shell gates, sinks, file extraction, tool sessions, or remote A2A hops.'
+                      )
+                  : null
+              const buttonEl = (
                 <button
                   key={p.pipelineId}
                   type="button"
                   disabled={busy || offline}
                   aria-pressed={selected}
+                  title={blockedReason ?? undefined}
                   onClick={() => toggleExposedPipeline(p.pipelineId)}
                   className={
                     selected
@@ -323,8 +337,19 @@ export function PelagoA2aServerCard({
                   }
                 >
                   {p.name}
-                  {selected && !published ? ' (!)' : ''}
+                  {blockedReason ? ' (!)' : ''}
                 </button>
+              )
+              if (!blockedReason) {
+                return buttonEl
+              }
+              return (
+                <Tooltip key={p.pipelineId}>
+                  <TooltipTrigger asChild>{buttonEl}</TooltipTrigger>
+                  <TooltipContent side="top" sideOffset={4} className="max-w-xs">
+                    {blockedReason}
+                  </TooltipContent>
+                </Tooltip>
               )
             })}
           </div>

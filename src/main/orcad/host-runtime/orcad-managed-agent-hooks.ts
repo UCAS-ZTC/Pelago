@@ -7,6 +7,7 @@ import {
   isAgentStatusHooksEnabled,
   isAgentStatusHooksEnabledForAgent
 } from '../../../shared/agent-hook-listener/configuration/agent-status-hooks-setting'
+import { isExternalAgentVisibleInPelago } from '../../../shared/agent-launch/catalog/pelago-external-agent-policy'
 import { reconcileStartupManagedAgentHooks } from '../../agent-hooks/installation/managed-agent-hook-startup'
 import { refreshInstalledOpenCodeStatusPlugins } from '../../opencode/status-hooks/opencode-status-plugin-startup-refresh'
 import type { ProfilePreferences } from '../../persistence/loading-store/profile-preferences/profile-preferences'
@@ -73,8 +74,23 @@ export function startOrcadManagedAgentHooks(
       shouldHydrateShellPath
     })
   )
-  // Grok's, Cursor's and Droid's own MCP files follow this host's list.
-  void published.promise.then(() => registerCleanup(startMcpAgentFileSync()))
+  // Grok's, Cursor's and Droid's own MCP files follow this host's list only when opted in.
+  void published.promise.then(() => {
+    if (stopping) {
+      return
+    }
+    registerCleanup(
+      startMcpAgentFileSync({
+        isAgentEnabled: (agent) => isExternalAgentVisibleInPelago(agent, getSettings()),
+        onPolicyChanged: (listener) =>
+          store.onSettingsChanged((updates) => {
+            if ('pelagoEnabledExternalAgents' in updates || 'disabledTuiAgents' in updates) {
+              listener()
+            }
+          })
+      })
+    )
+  })
   try {
     refreshInstalledOpenCodeStatusPlugins(getSettings())
   } catch (error) {

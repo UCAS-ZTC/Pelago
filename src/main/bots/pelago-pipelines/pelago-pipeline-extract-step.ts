@@ -24,6 +24,8 @@ import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { resolveArtifactSourceInput } from '../pelago-artifacts/pelago-artifact-source-reader'
 import { evaluateLayeredBotBudgetStatus } from '../pelago-model-routing/pelago-layered-budget'
 import { computeUsageEventCost } from '../pelago-model-routing/pelago-model-budget'
+import { isPureOwnerEvalReplayRun, storeDryRunArtifact } from './pelago-pipeline-dryrun-artifacts'
+import { isUntrustedEventPipelineRun } from './pelago-pipeline-signals'
 import type { StepDriverOutcome } from './pelago-pipeline-step-driver'
 
 export async function tryExecuteGroundedExtractStep(args: {
@@ -56,17 +58,21 @@ export async function tryExecuteGroundedExtractStep(args: {
       `External pipeline runs cannot extract local files for step "${node.title}". Use inline textTemplate instead.`
     )
   }
-  const text = cfg.textTemplate
+  const rawText = cfg.textTemplate
     ? renderSafeJsonTemplate(cfg.textTemplate, evalRoot).trim() || undefined
     : undefined
+  // Prefer filePath when both templates are configured and populated so dual-input blueprints never trap runs.
+  const text = filePath ? undefined : rawText
   if (!filePath && !text) {
     throw new Error(
       `Grounded extraction step "${node.title}" resolved neither source filePath nor source text.`
     )
   }
   const rawFilePathTemplate = cfg.filePathTemplate?.trim() ?? ''
+  const isPureOwnerEvalReplay =
+    run.triggerKind === 'eval_replay' && isPureOwnerEvalReplayRun(run.runId)
   const isOwnerDirectInputTemplate =
-    run.triggerKind === 'owner' &&
+    (run.triggerKind === 'owner' || isPureOwnerEvalReplay) &&
     run.provenance === 'owner' &&
     run.actsForOwner &&
     run.initiatedByBotId === null &&
@@ -80,15 +86,21 @@ export async function tryExecuteGroundedExtractStep(args: {
     text,
     sourceLabel: filePath ?? node.title,
     worktreeId: run.worktreeId ?? undefined,
-    isAgentCaller: !run.actsForOwner || run.initiatedByBotId !== null || hasAgentTemplatedFilePath,
+    isAgentCaller:
+      !run.actsForOwner ||
+      run.provenance !== 'owner' ||
+      run.initiatedByBotId !== null ||
+      (run.triggerKind === 'eval_replay' && !isPureOwnerEvalReplay) ||
+      hasAgentTemplatedFilePath,
     callerBotId: bot.id,
     callerBotFolder: bot.folder
   })
   const svc = getHostModelFabricService()
   svc.setBotResolver((id) => runtime.bots.list().find((b) => b.id === id))
-  const policyCeiling = run.actsForOwner
-    ? policy.maxTier
-    : clampTier(policy.externalMaxTier, policy.maxTier)
+  const policyCeiling =
+    run.actsForOwner && !isUntrustedEventPipelineRun(run)
+      ? policy.maxTier
+      : clampTier(policy.externalMaxTier, policy.maxTier)
   const clampedTier = clampTier(args.effectiveTier ?? policyCeiling, policyCeiling)
   const allowedTiers: PelagoRoutableTier[] =
     clampedTier === 'economy'
@@ -117,22 +129,31 @@ export async function tryExecuteGroundedExtractStep(args: {
     modelSpec: args.effectiveModelSpec,
     allowedTiers,
     modelFabricService: svc,
+    dryRun: run.dryRunSinks,
     signal: args.signal,
-    checkBudgetHardLocked: () => {
-      const check = evaluateLayeredBotBudgetStatus({
-        bot,
-        companyPolicy: args.companyPolicy,
-        departments: args.departments,
-        departmentsUnavailable: args.departmentsUnavailable,
-        allBots: runtime.bots.list(),
-        effectiveBudget: policy.budget
-      })
-      return check.hardLocked
-        ? `Bot "${bot.name}" hit configured model budget hard cap (${check.reasons.join('; ') || 'hard cap'}).`
-        : null
-    }
+    checkBudgetHardLocked: run.dryRunSinks
+      ? undefined
+      : () => {
+          const check = evaluateLayeredBotBudgetStatus({
+            bot,
+            companyPolicy: args.companyPolicy,
+            departments: args.departments,
+            departmentsUnavailable: args.departmentsUnavailable,
+            allBots: runtime.bots.list(),
+            effectiveBudget: policy.budget
+          })
+          return check.hardLocked
+            ? `Bot "${bot.name}" hit configured model budget hard cap (${check.reasons.join('; ') || 'hard cap'}).`
+            : null
+        }
   })
-  const saved = await runtime.pelagoArtifacts.save(artifact)
+  let saved: PelagoVerifiedArtifact
+  if (run.dryRunSinks) {
+    storeDryRunArtifact(run.runId, artifact)
+    saved = artifact
+  } else {
+    saved = await runtime.pelagoArtifacts.save(artifact)
+  }
   const dataPart = saved.parts.find((p) => p.kind === 'data')
   const summaryPart = saved.parts.find((p) => p.kind === 'text')
   const summaryText = summaryPart?.kind === 'text' ? summaryPart.text : saved.title

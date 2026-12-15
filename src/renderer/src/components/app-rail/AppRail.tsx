@@ -48,6 +48,7 @@ export function AppRail({
   const { listShowsWorkspaces } = decodeRailListState(useAppStore(selectRailListState))
   const activeView = useAppStore((s) => s.activeView)
   const ztcSection = useAppStore((s) => s.ztcDashboardSection)
+  const cloudCompatEnabled = useAppStore((s) => s.settings?.pelagoCloudCompatEnabled === true)
   const isBotWorkspaceActive = useActiveTeamChatHostId() !== null
   const listRegionPresent = useWorkspaceListRegionPresent()
   const attention = usePelagoRailAttention()
@@ -158,6 +159,9 @@ export function AppRail({
 
   const navigationLabel = t('appRail.navigationLabel', 'App navigation')
   const toolsLabel = t('appRail.toolsLabel', 'App tools')
+  const hubFullLabel = cloudCompatEnabled
+    ? t('ztc.rail.hubFull', 'Hub — Automation, Events, Skills & Plugins')
+    : t('ztc.rail.hubFullStandalone', 'Hub — Automation, Events & Skills')
 
   return (
     <nav
@@ -238,7 +242,7 @@ export function AppRail({
             />
           </RailItem>
 
-          <RailItem tooltip={t('ztc.rail.hubFull', 'Hub — Automation, Events, Skills & Plugins')}>
+          <RailItem tooltip={hubFullLabel}>
             <AppRailButton
               itemId="pelago-hub"
               icon={
@@ -248,7 +252,7 @@ export function AppRail({
                   aria-hidden
                 />
               }
-              label={t('ztc.rail.hubFull', 'Hub — Automation, Events, Skills & Plugins')}
+              label={hubFullLabel}
               shortLabel={t('ztc.rail.hub', 'Hub')}
               active={hubActive}
               tabStop={tabStopItem === 'pelago-hub'}

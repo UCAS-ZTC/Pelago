@@ -1,4 +1,5 @@
 // In-memory Model Fabric catalog probe, readiness check & selection resolver for Pelago Direct.
+import type { AgentSessionOptionChoice } from '../../shared/agent-session/agent-session-wire'
 import type { AgentSessionModelOption } from '../../shared/agent-session/options/model-catalog/agent-session-model-option'
 import {
   isSafeModelFabricModelId,
@@ -18,10 +19,9 @@ import {
   isModelFabricRouteGroupRunnable
 } from '../../shared/model-fabric/model-fabric-readiness'
 import { getHostModelFabricProviderStore } from '../model-fabric/model-fabric-provider-store'
-import { collectAllImBridgeVaultSecrets } from '../im-bridge/im-bridge-vault'
-import { collectAllPelagoA2aVaultSecrets } from '../pelago-a2a/pelago-a2a-vault'
-import { collectAllPelagoCredentialVaultSecrets } from '../bots/pelago-vault/pelago-credential-vault-store'
 import type { AgentModelCatalogProbe } from '../native-chat/agent-model-catalog/agent-model-catalog-discovery'
+
+export { collectActiveModelFabricVaultSecrets } from './pelago-direct-vault-secrets'
 
 let hostGlobalDefaultModelFabricReader: (() => ModelFabricSelectionRef | null) | null = null
 
@@ -107,6 +107,39 @@ export async function isPelagoDirectReady(): Promise<boolean> {
   }
 }
 
+const STANDARD_REASONING_EFFORTS: AgentSessionOptionChoice[] = [
+  { value: 'low', label: 'Low' },
+  { value: 'medium', label: 'Medium' },
+  { value: 'high', label: 'High' }
+]
+
+const EXTENDED_REASONING_EFFORTS: AgentSessionOptionChoice[] = [
+  ...STANDARD_REASONING_EFFORTS,
+  { value: 'max', label: 'Max' }
+]
+
+const CLAUDE_THINKING_RE = /claude-(?:opus-4|sonnet-4|3[.-]7)/i
+const GENERAL_REASONING_RE =
+  /(?:^|[/:_-])(?:o1|o3|o4|gpt-5|gemini-(?:2\.5|3)|deepseek-r1|deepseek-reasoner|qwq|reasoner|thinking)(?:$|[.:_-])/i
+
+/** Infers supported reasoning effort levels for reasoning-capable Model Fabric models. */
+export function inferPelagoDirectModelEfforts(modelId: string): {
+  efforts: AgentSessionOptionChoice[]
+  defaultEffort?: string
+} {
+  const trimmed = modelId.trim()
+  if (!trimmed) {
+    return { efforts: [] }
+  }
+  if (CLAUDE_THINKING_RE.test(trimmed)) {
+    return { efforts: EXTENDED_REASONING_EFFORTS.map((e) => ({ ...e })), defaultEffort: 'medium' }
+  }
+  if (GENERAL_REASONING_RE.test(trimmed)) {
+    return { efforts: STANDARD_REASONING_EFFORTS.map((e) => ({ ...e })), defaultEffort: 'medium' }
+  }
+  return { efforts: [] }
+}
+
 /** Builds structured chat model picker entries purely from the in-memory Model Fabric store. */
 export async function listPelagoDirectModelOptions(
   preferredDefault?: ModelFabricSelectionRef | null
@@ -151,12 +184,14 @@ export async function listPelagoDirectModelOptions(
       if (!preferredOptionId && isDefault) {
         defaultSelection = { providerId: provider.id, modelId }
       }
+      const effortMeta = inferPelagoDirectModelEfforts(modelId)
       models.push({
         id: optionId,
         label: entry.displayName?.trim() || modelId,
         description: providerLabel,
         isDefault,
-        efforts: []
+        efforts: effortMeta.efforts,
+        ...(effortMeta.defaultEffort ? { defaultEffort: effortMeta.defaultEffort } : {})
       })
     }
   }
@@ -247,49 +282,4 @@ export async function resolvePelagoDirectSelection(input: {
   }
   const { defaultSelection } = await listPelagoDirectModelOptions(effectiveGlobalDefault)
   return defaultSelection ? { selection: defaultSelection, explicit: false } : null
-}
-
-/** Single-pass read of ALL stored Model Fabric & IM Bridge secrets for shell sealing & scrubbing. */
-export async function collectActiveModelFabricVaultSecrets(): Promise<string[]> {
-  const combined = new Set<string>()
-  for (const secret of [
-    ...(await collectAllImBridgeVaultSecrets()),
-    ...(await collectAllPelagoA2aVaultSecrets()),
-    ...(await collectAllPelagoCredentialVaultSecrets())
-  ]) {
-    const trimmed = secret.trim()
-    if (trimmed.length >= 3) {
-      combined.add(trimmed)
-    }
-  }
-  try {
-    const store = getHostModelFabricProviderStore()
-    if (store.listAllVaultSecrets) {
-      for (const secret of await store.listAllVaultSecrets()) {
-        const trimmed = secret.trim()
-        if (trimmed.length >= 3) {
-          combined.add(trimmed)
-        }
-      }
-      return [...combined]
-    }
-    const snapshot = await store.listProviders()
-    const activeProviders = snapshot.providers.filter(
-      (provider) => provider.authHeaderMode !== 'none' && provider.keys.length > 0
-    )
-    const allKeyGroups = await Promise.all(
-      activeProviders.map((provider) => store.resolveActiveKeySecrets(provider.id).catch(() => []))
-    )
-    for (const keys of allKeyGroups) {
-      for (const k of keys) {
-        const trimmed = k.secret.trim()
-        if (trimmed.length >= 3) {
-          combined.add(trimmed)
-        }
-      }
-    }
-  } catch {
-    // Return any already-collected secrets on partial failure.
-  }
-  return [...combined]
 }

@@ -40,6 +40,7 @@ import { isTuiAgentEnabled } from '../../../../../shared/agent-launch/catalog/tu
 import type { TuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent'
 import { translate } from '@/i18n/i18n'
 import { projectSourceControlActionLaunch } from '../../../../../shared/source-control/ai/recipes/source-control-action-launch-preferences'
+import { revealPelagoIdeBottomTerminal } from '@/pelago-shell/pelago-ide-layout-store'
 
 type SavedAgentOverrideResult =
   | { kind: 'agent'; agent: TuiAgent }
@@ -126,7 +127,7 @@ async function pickExistingWorktreeAgent(
           )
         : translate(
             'auto.lib.fix.checks.agent.launch.2ebf794906',
-            'No enabled AI agent was detected on this workspace host.'
+            'No enabled AI agent is ready on this workspace host. Configure Model Fabric for Pelago Direct or enable an external coding CLI in Settings.'
           )
     )
   }
@@ -248,6 +249,7 @@ async function launchFixChecksAgent(args: StartFixChecksAgentArgs): Promise<bool
     if (result.surface.kind === 'local-terminal') {
       focusTerminalTabSurface(result.surface.tabId)
     }
+    revealPelagoIdeBottomTerminal(targetWorktreeId)
     return true
   }
 

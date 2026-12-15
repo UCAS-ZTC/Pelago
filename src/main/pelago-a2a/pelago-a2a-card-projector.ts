@@ -4,6 +4,7 @@ import {
   PELAGO_A2A_PROTOCOL_VERSION,
   type PelagoA2aAgentCard,
   type PelagoA2aAgentSkill,
+  type PelagoA2aMessage,
   type PelagoA2aMessagePart,
   type PelagoA2aServerConfig,
   type PelagoA2aTask,
@@ -12,13 +13,19 @@ import {
 import type {
   PelagoPipelineDefinition,
   PelagoPipelineNode,
-  PelagoPipelineRun
+  PelagoPipelineRun,
+  PelagoPipelineTrajectoryEvent
 } from '../../shared/ztc-bots/pelago-pipeline-contract'
 import type { PelagoVerifiedArtifact } from '../../shared/ztc-bots/pelago-verified-artifact-contract'
 import { analyzePipelineSecurityScope } from '../bots/pelago-pipelines/pelago-pipeline-security-scope'
 import { scrubDirectToolText } from '../pelago-direct/pelago-direct-output-sanitizer'
 
-const FALLBACK_PELAGO_APP_VERSION = '0.1.11'
+const FALLBACK_PELAGO_APP_VERSION = '0.1.19'
+const MAX_HISTORY_MESSAGES = 50
+
+export type PelagoA2aProjectedTask = PelagoA2aTask & {
+  history?: PelagoA2aMessage[]
+}
 
 /** Resolves the live Pelago app version for A2A Agent Cards with safe fallback in headless tests. */
 export function resolvePelagoA2aAppVersion(explicit?: string): string {
@@ -181,13 +188,80 @@ function scrubOutboundValue(value: unknown, secrets: readonly string[], depth = 
   return value
 }
 
+function buildTaskHistory(
+  run: PelagoPipelineRun,
+  trajectory: readonly PelagoPipelineTrajectoryEvent[] | undefined,
+  secrets: readonly string[]
+): PelagoA2aMessage[] {
+  const history: PelagoA2aMessage[] = []
+  const rawPrompt =
+    typeof run.input.text === 'string' && run.input.text.trim()
+      ? run.input.text.trim()
+      : typeof run.input.prompt === 'string' && run.input.prompt.trim()
+        ? run.input.prompt.trim()
+        : typeof run.input.topic === 'string' && run.input.topic.trim()
+          ? run.input.topic.trim()
+          : ''
+  if (rawPrompt) {
+    history.push({
+      role: 'user',
+      messageId: `${run.runId}:input`,
+      taskId: run.runId,
+      contextId: run.correlationId,
+      parts: [{ kind: 'text', text: scrubA2aOutboundText(rawPrompt, secrets).slice(0, 2_000) }],
+      metadata: { timestamp: new Date(run.createdAt || run.startedAt || Date.now()).toISOString() }
+    })
+  }
+  const events = trajectory && trajectory.length > 0 ? trajectory.slice(-MAX_HISTORY_MESSAGES) : []
+  for (const ev of events) {
+    history.push({
+      role: 'agent',
+      messageId: ev.eventId,
+      taskId: run.runId,
+      contextId: run.correlationId,
+      parts: [{ kind: 'text', text: scrubA2aOutboundText(ev.summary, secrets).slice(0, 1_000) }],
+      metadata: {
+        kind: ev.kind,
+        ...(ev.nodeId ? { nodeId: ev.nodeId } : {}),
+        ...(ev.iteration !== null ? { iteration: ev.iteration } : {}),
+        timestamp: new Date(ev.createdAt || Date.now()).toISOString()
+      }
+    })
+  }
+  if (events.length === 0) {
+    history.push({
+      role: 'agent',
+      messageId: `${run.runId}:status`,
+      taskId: run.runId,
+      contextId: run.correlationId,
+      parts: [
+        {
+          kind: 'text',
+          text: scrubA2aOutboundText(
+            run.errorMessage
+              ? `Task ${run.status}: ${run.errorMessage}`
+              : `Task transitioned to ${run.status}.`,
+            secrets
+          ).slice(0, 1_000)
+        }
+      ],
+      metadata: {
+        state: run.status,
+        timestamp: new Date(run.updatedAt || run.settledAt || Date.now()).toISOString()
+      }
+    })
+  }
+  return history
+}
+
 /** Projects a local `PelagoPipelineRun` + verified artifacts into a sanitized standard `PelagoA2aTask`. */
 export function projectPipelineRunToA2aTask(input: {
   run: PelagoPipelineRun
   artifacts: readonly PelagoVerifiedArtifact[]
   secrets: readonly string[]
-}): PelagoA2aTask {
-  const { run, artifacts, secrets } = input
+  trajectory?: readonly PelagoPipelineTrajectoryEvent[]
+}): PelagoA2aProjectedTask {
+  const { run, artifacts, secrets, trajectory } = input
   const msgParts: PelagoA2aMessagePart[] = []
   if (run.errorMessage) {
     msgParts.push({ kind: 'text', text: scrubA2aOutboundText(run.errorMessage, secrets) })
@@ -234,6 +308,7 @@ export function projectPipelineRunToA2aTask(input: {
       timestamp: new Date(run.updatedAt || Date.now()).toISOString(),
       ...(msgParts.length > 0 ? { message: { role: 'agent', parts: msgParts } } : {})
     },
+    history: buildTaskHistory(run, trajectory, secrets),
     ...(a2aArtifacts.length > 0 ? { artifacts: a2aArtifacts } : {}),
     metadata: {
       pipelineId: run.pipelineId,

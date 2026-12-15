@@ -64,6 +64,7 @@ export type PelagoProposalCreateInput = {
 
 export type PelagoDelegationCreateInput = {
   batchId?: string | null
+  expectedCount?: number | null
   parentDelegationId?: string | null
   issuerBotId?: string | null
   issuerSessionId?: string | null
@@ -111,6 +112,9 @@ export class PelagoOrgStore {
     const cols = db.prepare('PRAGMA table_info(pelago_delegations)').all() as { name?: string }[]
     if (!cols.some((col) => col.name === 'batch_notified_at')) {
       db.exec('ALTER TABLE pelago_delegations ADD COLUMN batch_notified_at INTEGER')
+    }
+    if (!cols.some((col) => col.name === 'expected_count')) {
+      db.exec('ALTER TABLE pelago_delegations ADD COLUMN expected_count INTEGER')
     }
     const deptCols = db.prepare('PRAGMA table_info(pelago_departments)').all() as {
       name?: string

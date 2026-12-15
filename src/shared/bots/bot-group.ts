@@ -140,6 +140,42 @@ export function botGroupCompletedReply(
   return full ? { text: full.slice(-16_000), full, completedAt } : null
 }
 
+/** Extracts failure/interruption diagnostics from a turn's status items (tone === 'error', failure, orcaStop) or partial assistant output. */
+export function botTurnFailureText(items: readonly AgentJournalRenderItem[]): string | null {
+  const errorLines: string[] = []
+  for (const item of items) {
+    if (item.body.kind !== 'status') {
+      continue
+    }
+    const isErrorStatus =
+      item.body.tone === 'error' ||
+      Boolean(item.body.failure) ||
+      Boolean(item.body.orcaStop)
+    if (!isErrorStatus) {
+      continue
+    }
+    const text = item.body.text?.trim()
+    if (text) {
+      errorLines.push(text)
+    } else if (item.body.orcaStop?.cause) {
+      errorLines.push(`Stopped (${item.body.orcaStop.cause})`)
+    }
+  }
+  if (errorLines.length > 0) {
+    return errorLines.join('\n').slice(0, 2_000)
+  }
+  // Fallback: partial assistant text from an interrupted/failed turn when no error status row was written.
+  const partialAssistant = items
+    .flatMap((item) =>
+      item.body.kind === 'message' && item.body.role === 'assistant'
+        ? item.body.blocks.flatMap((block) => (block.type === 'text' ? [block.text] : []))
+        : []
+    )
+    .join('\n')
+    .trim()
+  return partialAssistant ? partialAssistant.slice(-2_000) : null
+}
+
 /** What a member has not seen: posts and replies since it was last asked (all, if new), newest kept
  *  under the cap. Local replies are keyed by operation; remote answers ride on their post. */
 export function botGroupContext(

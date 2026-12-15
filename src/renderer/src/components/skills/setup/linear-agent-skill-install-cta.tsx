@@ -28,6 +28,8 @@ import { BundledSkillInstallStatus } from './BundledSkillInstallStatus'
 import { BundledSkillReplaceHint } from './BundledSkillReplaceHint'
 import { recheckSurfacesAfterAgentSkillInstall } from './agent-skill-recheck-surface-sync'
 import { useTranslate } from '@/i18n/use-translate'
+import { useAppStore } from '@/store/index'
+import { hasAnyEnabledExternalAgents } from '../../../../../shared/agent-launch/catalog/pelago-external-agent-policy'
 
 type LinearAgentSkillInstallCtaProps = {
   settings: LinearAgentSkillPromptSettings | null | undefined
@@ -38,6 +40,9 @@ function BundledLinearAgentSkillInstallCta({
   settings
 }: LinearAgentSkillInstallCtaProps): React.JSX.Element {
   const t = useTranslate()
+  const enabledExternalAgents = useAppStore((s) => s.settings?.pelagoEnabledExternalAgents)
+  const noExternalCliEnabled =
+    enabledExternalAgents !== undefined && !hasAnyEnabledExternalAgents(enabledExternalAgents)
   // Match sidebar runtime resolution so both surfaces scan/install on the same host or WSL distro.
   const remote = Boolean(settings?.activeRuntimeEnvironmentId?.trim())
   const activeRuntime = useActiveProjectSkillRuntime()
@@ -156,7 +161,7 @@ function BundledLinearAgentSkillInstallCta({
                   : replacePaths
                     ? t(
                         'auto.components.settings.AgentSkillSetupPanel.replaceWithOrcaCopy',
-                        'Replace with Orca’s'
+                        'Replace with Pelago’s'
                       )
                     : action.kind === 'run' && action.changes
                       ? bundledSkillSetupActionLabel(action.changes, t)
@@ -182,6 +187,17 @@ function BundledLinearAgentSkillInstallCta({
             }
             buttonSize="xs"
           />
+          {noExternalCliEnabled ? (
+            <p
+              data-pelago-external-cli-skill-note=""
+              className="text-[11px] leading-snug text-muted-foreground"
+            >
+              {t(
+                'pelago.skills.externalCliOnlyNote',
+                'This bundled skill installs for external coding CLIs (such as Claude Code or Codex). In default Pelago Direct mode without external CLIs enabled, enable an external CLI in Settings → Agents or add shared skills under Shared Brain → Skills.'
+              )}
+            </p>
+          ) : null}
           {remote || agentRuntime.runtime === 'wsl' ? (
             <p className="text-[11px] text-muted-foreground/70">
               {getLinearAgentSkillSetupInlineRuntimeCopy(remote, agentRuntime, t)}

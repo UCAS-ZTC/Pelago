@@ -249,4 +249,36 @@ describe('PelagoCredentialVaultStore', () => {
       'Could not decrypt or parse credential vault.'
     )
   })
+
+  it('inherits parent and ancestor department vault ACLs for sub-department bots', async () => {
+    const file = join(dir, 'vault-subdept.enc')
+    const store = createPelagoCredentialVaultStore(file)
+    const parentEntry = await store.upsertEntry({
+      label: 'Engineering Staging Account',
+      category: 'dev_service',
+      serviceName: 'Staging',
+      loginIdentifier: 'eng-staging@example.com',
+      visibility: 'departments',
+      authorizedDepartmentIds: ['dept-eng'],
+      secretValue: ['stg', 'pw', '112233'].join('-')
+    })
+    const siblingEntry = await store.upsertEntry({
+      label: 'Sales CRM',
+      category: 'other',
+      serviceName: 'CRM',
+      loginIdentifier: 'sales@example.com',
+      visibility: 'departments',
+      authorizedDepartmentIds: ['dept-sales'],
+      secretValue: ['crm', 'pw', '445566'].join('-')
+    })
+
+    // Sub-department bot passes lineage [selfDept, parentDept, rootDept] -> inherits dept-eng vault ACL!
+    const inherited = await store.listAuthorizedMetadataForBot('bot-fe', [
+      'dept-fe-squad',
+      'dept-eng',
+      'dept-root'
+    ])
+    expect(inherited.map((item) => item.id)).toEqual([parentEntry.id])
+    expect(inherited.map((item) => item.id)).not.toContain(siblingEntry.id)
+  })
 })

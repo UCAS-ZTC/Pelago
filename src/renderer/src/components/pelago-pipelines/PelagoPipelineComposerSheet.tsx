@@ -102,7 +102,7 @@ export function PelagoPipelineComposerSheet({
   const hostId = resolvePipelineTargetHostId(target, selectedHostId)
   const { options: workspaceOptions, defaultWorktreeId } = usePelagoPipelineWorkspaceOptions(hostId)
   const [runWorktreeId, setRunWorktreeId] = useState<string>(
-    () => defaultWorktreeId ?? SHARED_EXPORTS_WORKTREE_VALUE
+    () => editing?.schedule?.worktreeId ?? defaultWorktreeId ?? SHARED_EXPORTS_WORKTREE_VALUE
   )
   const [name, setName] = useState(() => editing?.name ?? '')
   const [description, setDescription] = useState(() => editing?.description ?? '')
@@ -191,8 +191,10 @@ export function PelagoPipelineComposerSheet({
       toast.error(astError)
       return
     }
+    const chosenWorktreeId =
+      runWorktreeId === SHARED_EXPORTS_WORKTREE_VALUE ? null : runWorktreeId
     let nextSchedule: PelagoPipelineSchedule | null = editing?.schedule
-      ? { ...editing.schedule, enabled: false }
+      ? { ...editing.schedule, enabled: false, worktreeId: chosenWorktreeId }
       : null
     if (scheduleEnabled) {
       const cronTrim = scheduleCron.trim()
@@ -209,7 +211,8 @@ export function PelagoPipelineComposerSheet({
         cron: cronTrim,
         ...(tzTrim ? { timezone: tzTrim } : {}),
         ...(scheduleCatchUpMinutes > 0 ? { catchUpWindowMinutes: scheduleCatchUpMinutes } : {}),
-        skipIfRunning: editing?.schedule?.skipIfRunning ?? true
+        skipIfRunning: editing?.schedule?.skipIfRunning ?? true,
+        worktreeId: chosenWorktreeId
       }
     }
     setSaving(true)
@@ -244,8 +247,6 @@ export function PelagoPipelineComposerSheet({
           const pid = res.pipeline?.pipelineId ?? editing?.pipelineId ?? ''
           if (runAfterSave && pid) {
             const savedPipeline = res.pipeline
-            const chosenWorktreeId =
-              runWorktreeId === SHARED_EXPORTS_WORKTREE_VALUE ? null : runWorktreeId
             if (
               savedPipeline &&
               onRunPipeline &&

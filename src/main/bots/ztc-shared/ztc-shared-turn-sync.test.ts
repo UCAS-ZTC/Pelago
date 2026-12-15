@@ -1,18 +1,21 @@
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { PelagoDepartmentRecord } from '../../../shared/ztc-bots/pelago-department-schema'
 import { localBotHomeFilesystem } from '../bot-home'
 import { createBotMemoryRecord } from '../bot-memory-record'
-import { buildBotPreamble } from '../bot-preamble'
+import { botRulesSections, buildBotPreamble } from '../bot-preamble'
 import { writePelagoDepartmentMemory } from '../pelago-org/pelago-department-memory'
+import { registerPelagoGroupContextResolver } from '../pelago-org/pelago-group-context-registry'
 import {
   addZtcSharedMemoryFact,
   ensureZtcSharedBotFolder,
   readZtcSharedRawFiles,
   writeZtcSharedSoul
 } from './ztc-shared-bot-store'
+import { writeZtcSharedDefaults } from './ztc-shared-defaults-and-skills'
+import { buildPelagoOrgRosterSection } from './pelago-org-preamble'
 import { createZtcSharedTurnTracker } from './ztc-shared-turn-sync'
 
 const dirs: string[] = []
@@ -290,5 +293,157 @@ describe('ZTC shared prompt and shared memory engine', () => {
     expect(deletedPlan?.text).toContain('previous department shared memory was cleared')
     deletedPlan?.commit()
     expect(await tracker.plan('s-head')).toBeNull()
+  })
+
+  it('injects existing _shared/memory/*.md topic knowledge at session start with budget/index and seeds turn tracker baseline', async () => {
+    const root = tempRoot()
+    await ensureZtcSharedBotFolder(localBotHomeFilesystem, root)
+    const topicsDir = join(root, '_shared', 'memory')
+    mkdirSync(topicsDir, { recursive: true })
+    writeFileSync(
+      join(topicsDir, 'architecture.md'),
+      '# Architecture\n\nAll services talk via SQLite WAL + JSON-RPC.\n',
+      'utf8'
+    )
+    writeFileSync(join(topicsDir, 'overflow.md'), 'z'.repeat(9_000), 'utf8')
+
+    const shared = await readZtcSharedRawFiles(localBotHomeFilesystem, root)
+    expect((shared.topics ?? []).map((t) => t.name)).toEqual(['architecture.md', 'overflow.md'])
+
+    // Even when MEMORY.md is still factory seed, existing topic files ARE injected at session start!
+    const preamble = buildBotPreamble({
+      name: 'NewHire',
+      agent: 'pelago-direct',
+      soul: 'Backend engineer.',
+      memory: null,
+      shared
+    })
+    expect(preamble).toContain('### Shared Topic Knowledge')
+    expect(preamble).toContain('memory/architecture.md')
+    expect(preamble).toContain('All services talk via SQLite WAL + JSON-RPC.')
+    expect(preamble).toContain('...(truncated)')
+
+    // Opting out of shared memory suppresses topic knowledge too.
+    const optedOut = buildBotPreamble({
+      name: 'Isolated',
+      agent: 'pelago-direct',
+      soul: 'Isolated',
+      memory: null,
+      shared,
+      sharedFlags: { inheritSharedMemory: false }
+    })
+    expect(optedOut).not.toContain('memory/architecture.md')
+
+    // Turn tracker seeded from delivered topics emits nothing until a topic actually changes.
+    const tracker = createZtcSharedTurnTracker(localBotHomeFilesystem, () => null, root)
+    tracker.launched('sess-topics', 'bot-1', shared, true)
+    expect(await tracker.plan('sess-topics')).toBeNull()
+
+    writeFileSync(
+      join(topicsDir, 'architecture.md'),
+      '# Architecture\n\nAll services talk via SQLite WAL + JSON-RPC + Model Fabric.\n',
+      'utf8'
+    )
+    const update = await tracker.plan('sess-topics')
+    expect(update?.text).toContain('architecture.md')
+    expect(update?.text).toContain('Model Fabric')
+  })
+
+  it('injects groupMeta.purpose at session start, hot-reloads purpose/terminology updates, resolves locale, and guards cloud connectors', async () => {
+    const root = tempRoot()
+    await ensureZtcSharedBotFolder(localBotHomeFilesystem, root)
+    await writeZtcSharedDefaults(
+      { orgTerminology: { preset: 'pragmatic', companyName: 'Pelago Alpha' } },
+      localBotHomeFilesystem,
+      root
+    )
+
+    // 1. Session-start groupMeta.purpose injection
+    const preambleStandalone = buildBotPreamble({
+      name: 'Ops',
+      agent: 'claude',
+      soul: 'Ops lead.',
+      memory: null,
+      groupContext: {
+        groupName: 'Release War Room',
+        purpose: 'Coordinate v0.1.19 release blockers and cutoffs.',
+        kind: 'war_room',
+        customKindLabel: null
+      },
+      cloudCompat: false
+    })
+    expect(preambleStandalone).toContain('## Channel Purpose (Release War Room · war_room)')
+    expect(preambleStandalone).toContain('Coordinate v0.1.19 release blockers and cutoffs.')
+    // Standalone mode never instructs bots to run cloud connectors (`orca slack`/`linear`/`--offer`)
+    expect(preambleStandalone).not.toContain('orca slack')
+    expect(preambleStandalone).not.toContain('orca linear')
+    expect(preambleStandalone).not.toContain('bot connectors --offer')
+    expect(botRulesSections('claude', true).tools).toContain('orca slack')
+    expect(botRulesSections('claude', false).tools).not.toContain('orca slack')
+
+    // 2. Mid-session groupMeta.purpose + orgTerminology hot-reload
+    let livePurpose = 'Initial channel purpose'
+    const unregister = registerPelagoGroupContextResolver(async () => ({
+      groupId: 'grp-1',
+      groupName: 'Release War Room',
+      purpose: livePurpose,
+      kind: 'war_room',
+      customKindLabel: null
+    }))
+    try {
+      const initial = await readZtcSharedRawFiles(localBotHomeFilesystem, root)
+      const tracker = createZtcSharedTurnTracker(localBotHomeFilesystem, () => null, root)
+      const groupMemberSession = 'bot-group-member-grp-1-bot-ops'
+      tracker.launched(groupMemberSession, 'bot-ops', initial, true)
+      expect(await tracker.plan(groupMemberSession)).toBeNull()
+
+      livePurpose = 'Updated war-room purpose: freeze merges at 18:00 UTC.'
+      await writeZtcSharedDefaults(
+        { orgTerminology: { preset: 'corporate', companyName: 'Pelago Beta' } },
+        localBotHomeFilesystem,
+        root
+      )
+      const plan = await tracker.plan(groupMemberSession)
+      expect(plan?.text).toContain('Channel purpose updated')
+      expect(plan?.text).toContain('freeze merges at 18:00 UTC')
+      expect(plan?.text).toContain('Organization terminology updated (Pelago Beta)')
+      plan?.commit()
+      expect(await tracker.plan(groupMemberSession)).toBeNull()
+    } finally {
+      unregister()
+    }
+
+    // 3. Org roster preamble respects active locale (zh-CN) instead of hardcoded 'en'
+    const zhRoster = await buildPelagoOrgRosterSection({
+      selfBotId: 'chief-1',
+      allBots: [
+        {
+          id: 'chief-1',
+          name: 'Ada',
+          hostId: 'local',
+          folder: 'ada',
+          folderWorkspaceId: 'fw-ada',
+          agent: 'pelago-direct',
+          avatar: null,
+          chatSessionId: null,
+          paused: false,
+          members: [],
+          notifications: { needsPermission: true, taskComplete: true, couldNotFinish: true },
+          slack: null,
+          linear: null,
+          github: null,
+          org: { role: 'chief', managerBotId: null },
+          createdAt: 1,
+          updatedAt: 1
+        }
+      ],
+      orgTerminology: { preset: 'pragmatic' },
+      policy: 'balanced',
+      locale: 'zh-CN',
+      fs: { readText: async () => null },
+      botsRoot: root
+    })
+    expect(zhRoster).toContain('总裁助理')
+    expect(zhRoster).toContain('创始人')
   })
 })

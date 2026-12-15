@@ -112,6 +112,24 @@ export function PelagoOrgGovernanceRail({
   const tierShares = useMemo(() => (finops ? computeFinopsTierShares(finops) : []), [finops])
   const barSegments = useMemo(() => computeNormalizedBarWidths(tierShares), [tierShares])
   const totalSpend = finops ? finops.measuredCostUsd + finops.estimatedCostUsd : 0
+  const hasMeasuredSpend = Boolean(finops && finops.measuredCostUsd > 0)
+  const hasEstimatedSpend = Boolean(finops && finops.estimatedCostUsd > 0)
+  const spendBasisTag =
+    finops && totalSpend === 0
+      ? finops.totalQuotaUnits > 0
+        ? t('pelago.finops.basis.quotaOnly', 'Quota units')
+        : t('pelago.finops.basis.localFree', 'Local / Free')
+      : hasMeasuredSpend && hasEstimatedSpend
+        ? t('pelago.finops.basis.mixed', 'Measured + Estimated')
+        : hasEstimatedSpend
+          ? t('ztc.finops.basis.estimated', 'Estimated')
+          : hasMeasuredSpend
+            ? t('pelago.finops.basis.measured', 'Measured API')
+            : null
+  const mixedSpendSplit =
+    finops && hasMeasuredSpend && hasEstimatedSpend
+      ? `${t('pelago.finops.basis.measuredShort', 'Measured')} ${formatFinopsUsd(finops.measuredCostUsd)} · ${t('pelago.finops.basis.estimatedShort', 'Est.')} ${formatFinopsUsd(finops.estimatedCostUsd)}`
+      : null
   const savingsPct =
     finops && Number.isFinite(finops.estimatedSavingsPercent) && finops.estimatedSavingsPercent > 0
       ? Math.round(finops.estimatedSavingsPercent)
@@ -299,14 +317,24 @@ export function PelagoOrgGovernanceRail({
             </span>
             {finops && finops.totalCalls > 0 ? (
               <>
-                <span className="text-sm font-semibold text-foreground tabular-nums">
-                  {formatFinopsUsd(totalSpend)}
-                  <span className="ml-1.5 text-2xs font-normal text-muted-foreground">
+                <span className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 text-sm font-semibold text-foreground tabular-nums">
+                  <span>{formatFinopsUsd(totalSpend)}</span>
+                  {spendBasisTag ? (
+                    <span className="text-3xs font-normal text-muted-foreground">
+                      {spendBasisTag}
+                    </span>
+                  ) : null}
+                  <span className="text-2xs font-normal text-muted-foreground">
                     {t('pelago.org.rail.callsShort', '· {{calls}} calls', {
                       calls: finops.totalCalls
                     })}
                   </span>
                 </span>
+                {mixedSpendSplit ? (
+                  <span className="text-3xs text-muted-foreground tabular-nums">
+                    {mixedSpendSplit}
+                  </span>
+                ) : null}
                 <span
                   className="flex h-1.5 w-full overflow-hidden rounded-full bg-muted"
                   aria-hidden

@@ -16,6 +16,7 @@ import {
   sourceControlActionAgentPreview
 } from '../../source-control/SourceControlActionAgentPicker'
 import { memo, useMemo, type JSX } from 'react'
+import { useAppStore } from '@/store/index'
 import { invalidateAgentPickerDrafts } from '../../../agent/agent-launch-picker-drafts'
 
 import { isCustomAgentId } from '../../../../../../shared/source-control/ai/generation/commit-message-agent-spec'
@@ -97,6 +98,9 @@ const SelectedRepositoryActionRows = memo(
   }): JSX.Element {
     const t = useTranslate()
     useUiLanguageRevision()
+    const enabledExternalAgents = useAppStore(
+      (state) => state.settings?.pelagoEnabledExternalAgents
+    )
     const selections = useMemo(
       () =>
         new Map(
@@ -146,7 +150,7 @@ const SelectedRepositoryActionRows = memo(
             effectiveAgent && !isCustomAgentId(effectiveAgent) ? effectiveAgent : null
           const isLaunchAction = !SOURCE_CONTROL_TEXT_ACTION_ID_SET.has(actionId)
           const actual = isLaunchAction
-            ? sourceControlActionAgentPreview(observation, selectedAgent)
+            ? sourceControlActionAgentPreview(observation, selectedAgent, enabledExternalAgents)
             : nativeDetectedAgents === null
               ? { status: 'pending' as const }
               : {
@@ -155,7 +159,8 @@ const SelectedRepositoryActionRows = memo(
                     savedAgent: selectedAgent,
                     defaultAgent: defaultTuiAgent,
                     detectedAgents: nativeDetectedAgents,
-                    disabledAgents
+                    disabledAgents,
+                    enabledExternalAgents
                   })
                 }
           const pickerAgent =

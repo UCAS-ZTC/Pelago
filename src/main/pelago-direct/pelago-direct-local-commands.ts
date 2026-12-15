@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { access } from 'node:fs/promises'
 import type { AgentChatPermissionChoice } from '../../shared/agent-launch/permissions/agent-chat-permission-mode'
 import { hasAppEnvironment } from '../../shared/app-lifecycle/app-environment'
+import type { AgentSessionContextUsage } from '../../shared/agent-session/conversation-context/agent-session-context-usage'
 import type { AgentJournalTurnScope } from '../../shared/agent-session/journal/agent-session-journal-turn-scope'
 import { AGENT_SESSION_TURN_NOTICE_PRESENTATION } from '../../shared/agent-session/journal/agent-session-turn-notice'
 import type { Bot } from '../../shared/bot-types'
@@ -32,7 +33,7 @@ export const PELAGO_DIRECT_HELP_TEXT = [
   '- `/mcp` — Inspect connected Host & Bot-private MCP servers or reconnect them.',
   '- `@mentions` — Mention workspace files or another bot directly in your message.',
   '- **Attachments** — Attach images (PNG, JPEG, WebP, GIF) or files (`.txt`, `.md`, `.csv`, `.json`, `.log`, `.pdf`, `.docx`, `.xlsx`) for inspection.',
-  '- **Modes** — Use the toolbar to switch between Default / Plan mode and Ask / Auto / Accept Edits / Full Access permissions.'
+  '- **Modes** — Use the toolbar to switch between Default / Plan mode and Ask / Accept Edits / Full Access permissions.'
 ].join('\n')
 
 export function isPelagoDirectHelpCommand(
@@ -246,6 +247,7 @@ export function settlePelagoDirectTurn(args: {
   isEnded: () => boolean
   outcome: 'completed' | 'interrupted' | 'failed'
   errorMessage?: string
+  contextUsage?: AgentSessionContextUsage
 }): void {
   if (args.isEnded()) {
     return
@@ -274,7 +276,8 @@ export function settlePelagoDirectTurn(args: {
       startedAt: args.startedAt,
       requestedAt: args.requestedAt,
       completedAt,
-      durationMs: Math.max(0, completedAt - args.startedAt)
+      durationMs: Math.max(0, completedAt - args.startedAt),
+      ...(args.contextUsage ? { contextUsage: args.contextUsage } : {})
     },
     { turnScope: args.turnScope }
   )

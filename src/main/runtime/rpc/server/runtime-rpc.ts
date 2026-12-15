@@ -1,5 +1,6 @@
 // Why: the single security boundary for the bundled CLI — auth-token enforcement, metadata publication, transport orchestration.
 import { RuntimeRpcMobilePairing } from './runtime-rpc-mobile-pairing'
+import { clearRuntimeMetadataForBotCli } from './bot-cli-auth-tokens'
 import { publishHostDescriptor } from '../../hosts/platform-probe/host-descriptor'
 import type { OrcaRuntimeRpcServerOptions } from './runtime-rpc-pairing-types'
 import {
@@ -66,6 +67,7 @@ export class OrcaRuntimeRpcServer extends RuntimeRpcMobilePairing {
     this.transports = []
     this.metadataOwnershipWatch?.stop()
     this.metadataOwnershipWatch = null
+    clearRuntimeMetadataForBotCli(this.userDataPath, this.runtime.getRuntimeId())
     if (this.hostDescriptor) {
       publishHostDescriptor(this.runtime.getRuntimeId(), null)
     }

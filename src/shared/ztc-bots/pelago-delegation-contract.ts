@@ -39,6 +39,7 @@ export type PelagoDelegationNotifyPolicy = (typeof PELAGO_DELEGATION_NOTIFY_POLI
 export type PelagoDelegationRecord = {
   delegationId: string
   batchId: string | null
+  expectedCount?: number | null
   parentDelegationId: string | null
   issuerBotId: string | null
   issuerSessionId: string | null
@@ -74,6 +75,7 @@ export const PelagoDelegationDispatchParams = lazyZodSchema(() =>
       body: z.string().trim().min(1).max(32_000),
       acceptanceCriteria: z.string().trim().max(2_000).optional(),
       batchId: z.string().trim().min(1).max(64).optional(),
+      expectedCount: z.number().int().min(1).max(200).optional(),
       parentDelegationId: z.string().trim().min(1).max(64).optional(),
       notifyPolicy: z.enum(PELAGO_DELEGATION_NOTIFY_POLICIES).optional(),
       grantScopes: z.array(z.enum(PELAGO_DELEGATION_GRANT_SCOPES)).max(5).optional(),

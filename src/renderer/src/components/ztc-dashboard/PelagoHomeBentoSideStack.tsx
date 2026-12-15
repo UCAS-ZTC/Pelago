@@ -72,15 +72,22 @@ export function PelagoHomeBentoSideStack({
   const hasMeasured = Boolean(finops && finops.measuredCostUsd > 0)
   const hasEstimated = Boolean(finops && finops.estimatedCostUsd > 0)
   const quotaOnly = Boolean(finops && totalSpend === 0 && finops.totalQuotaUnits > 0)
-  const spendBasisLabel = quotaOnly
-    ? t('pelago.finops.basis.quotaOnly', 'Subscription quota')
-    : hasMeasured && hasEstimated
-      ? t('pelago.finops.basis.mixed', 'Measured + Estimated')
-      : hasEstimated
-        ? t('ztc.finops.basis.estimated', 'Estimated')
-        : hasMeasured
-          ? t('pelago.finops.basis.measured', 'Measured API')
-          : t('ztc.home.bento.spendLabel', '7d spend')
+  const localFreeOnly = Boolean(finops && finops.totalCalls > 0 && totalSpend === 0 && !quotaOnly)
+  const spendBasisLabel = localFreeOnly
+    ? t('pelago.finops.basis.localFree', 'Local / Free')
+    : quotaOnly
+      ? t('pelago.finops.basis.quotaOnly', 'Quota units')
+      : hasMeasured && hasEstimated
+        ? t('pelago.finops.basis.mixed', 'Measured + Estimated')
+        : hasEstimated
+          ? t('ztc.finops.basis.estimated', 'Estimated')
+          : hasMeasured
+            ? t('pelago.finops.basis.measured', 'Measured API')
+            : t('ztc.home.bento.spendLabel', '7d spend')
+  const mixedSpendDetail =
+    finops && hasMeasured && hasEstimated
+      ? `${t('pelago.finops.basis.measuredShort', 'Measured')} ${formatFinopsUsd(finops.measuredCostUsd)} · ${t('pelago.finops.basis.estimatedShort', 'Est.')} ${formatFinopsUsd(finops.estimatedCostUsd)}`
+      : null
   const savingsPct =
     finops && Number.isFinite(finops.estimatedSavingsPercent) && finops.estimatedSavingsPercent > 0
       ? Math.round(finops.estimatedSavingsPercent)
@@ -236,15 +243,22 @@ export function PelagoHomeBentoSideStack({
           ) : hasRealFinops && finops ? (
             <div className="flex flex-col gap-2.5">
               <div className="flex items-baseline justify-between gap-2">
-                <div className="flex items-baseline gap-1.5">
-                  <span className="text-lg font-semibold text-foreground tabular-nums">
-                    {quotaOnly
-                      ? finops.totalQuotaUnits < 0.05
-                        ? '<0.1×'
-                        : `${Number(finops.totalQuotaUnits.toFixed(1))}×`
-                      : formatFinopsUsd(totalSpend)}
-                  </span>
-                  <span className="text-3xs text-muted-foreground">{spendBasisLabel}</span>
+                <div className="flex flex-col gap-0.5">
+                  <div className="flex items-baseline gap-1.5">
+                    <span className="text-lg font-semibold text-foreground tabular-nums">
+                      {quotaOnly
+                        ? finops.totalQuotaUnits < 0.05
+                          ? '<0.1×'
+                          : `${Number(finops.totalQuotaUnits.toFixed(1))}×`
+                        : formatFinopsUsd(totalSpend)}
+                    </span>
+                    <span className="text-3xs text-muted-foreground">{spendBasisLabel}</span>
+                  </div>
+                  {mixedSpendDetail ? (
+                    <span className="text-3xs text-muted-foreground tabular-nums">
+                      {mixedSpendDetail}
+                    </span>
+                  ) : null}
                 </div>
                 {savingsPct > 0 ? (
                   <Badge variant="secondary">

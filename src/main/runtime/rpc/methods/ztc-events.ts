@@ -114,7 +114,8 @@ export const ZTC_EVENTS_METHODS = [
     params: ZtcBotReturnSetParams,
     handler: async (params, context) => {
       const resolved = resolveCallerBotFromRpc(context, params)
-      const key = params.callerSessionId?.trim() || params.runId?.trim()
+      const key =
+        params.callerSessionId?.trim() || params.runId?.trim() || resolved.verifiedSessionId
       if (!key) {
         throw new InvalidArgumentError(
           'events.return.set must be called from an active bot session or with callerSessionId / runId.'

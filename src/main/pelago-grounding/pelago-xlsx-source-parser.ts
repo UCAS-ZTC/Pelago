@@ -176,10 +176,7 @@ function readCellText(
     found.value = v.inner ? decodeXmlEntities(v.inner) : ''
     return false
   })
-  if (found.value === null) {
-    return ''
-  }
-  const trimmedRaw = found.value.trim()
+  const trimmedRaw = found.value?.trim() ?? ''
   if (trimmedRaw.length === 0) {
     return ''
   }
@@ -194,21 +191,18 @@ function readCellText(
   }
   if ((type === '' || type === 'n') && dateStyles.styleDateKinds.size > 0) {
     const styleRaw = extractXmlAttr(cellAttrs, 's')
-    if (styleRaw) {
-      const styleIdx = Number.parseInt(styleRaw, 10)
-      const dateKind = Number.isInteger(styleIdx)
-        ? dateStyles.styleDateKinds.get(styleIdx)
-        : undefined
-      if (dateKind) {
-        const serial = Number(trimmedRaw)
-        const formatted = formatExcelSerialDate(serial, dateKind, dateStyles.date1904)
-        if (formatted) {
-          return formatted
-        }
-      }
+    const styleIdx = styleRaw ? Number.parseInt(styleRaw, 10) : Number.NaN
+    const dateKind = Number.isInteger(styleIdx)
+      ? dateStyles.styleDateKinds.get(styleIdx)
+      : undefined
+    const formatted = dateKind
+      ? formatExcelSerialDate(Number(trimmedRaw), dateKind, dateStyles.date1904)
+      : null
+    if (formatted) {
+      return formatted
     }
   }
-  return cleanInlineCell(found.value)
+  return cleanInlineCell(found.value!)
 }
 
 function sanitizeSheetRowLine(line: string): string {
@@ -255,11 +249,18 @@ export function extractXlsxGroundingSource(
     if (!appendLine(`=== Sheet: ${safeSheetName} ===`)) {
       break
     }
+    let expectedRowNum = 1
     let rowCount = 0
     scanXmlElements(xml, ROW_TAGS, (row) => {
       if (rowCount >= MAX_XLSX_ROWS_PER_SHEET || byteBudget <= 0) {
         return false
       }
+      const rawRowAttr = extractXmlAttr(row.attrs, 'r')
+      const parsedRowNum = rawRowAttr ? Number.parseInt(rawRowAttr, 10) : Number.NaN
+      const excelRowNum =
+        Number.isInteger(parsedRowNum) && parsedRowNum >= expectedRowNum
+          ? parsedRowNum
+          : expectedRowNum
       if (!row.inner) {
         return true
       }
@@ -287,7 +288,18 @@ export function extractXlsxGroundingSource(
         MAX_XLSX_CELLS_PER_ROW
       )
       if (cols.some(Boolean)) {
+        if (excelRowNum > MAX_XLSX_ROWS_PER_SHEET) {
+          return false
+        }
+        while (expectedRowNum < excelRowNum) {
+          if (!appendLine('')) {
+            return false
+          }
+          expectedRowNum += 1
+          rowCount += 1
+        }
         rowCount += 1
+        expectedRowNum += 1
         if (!appendLine(sanitizeSheetRowLine(cols.join('\t')))) {
           return false
         }

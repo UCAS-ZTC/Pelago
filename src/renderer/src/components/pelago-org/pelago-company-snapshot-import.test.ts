@@ -27,7 +27,9 @@ const mocks = vi.hoisted(() => ({
   listLiveHostBotsForSnapshot: vi.fn(),
   importSnapshotPipelinesToHost: vi.fn(),
   exportSnapshotPipelinesFromHost: vi.fn(),
-  exportSnapshotA2aPeersFromHost: vi.fn()
+  exportSnapshotA2aPeersFromHost: vi.fn(),
+  exportSnapshotSharedSkills: vi.fn(),
+  importSnapshotSharedSkills: vi.fn()
 }))
 
 vi.mock('./pelago-org-client', () => ({
@@ -78,6 +80,10 @@ vi.mock('./pelago-company-snapshot-pipelines', () => ({
     mocks.exportSnapshotPipelinesFromHost(...args),
   exportSnapshotA2aPeersFromHost: (...args: unknown[]) =>
     mocks.exportSnapshotA2aPeersFromHost(...args)
+}))
+vi.mock('./pelago-company-snapshot-skills', () => ({
+  exportSnapshotSharedSkills: (...args: unknown[]) => mocks.exportSnapshotSharedSkills(...args),
+  importSnapshotSharedSkills: (...args: unknown[]) => mocks.importSnapshotSharedSkills(...args)
 }))
 
 import { exportPelagoCompanySnapshotFromHost } from './pelago-company-snapshot-client'
@@ -147,7 +153,15 @@ beforeEach(() => {
   mocks.exportSnapshotTopicsAndBots.mockResolvedValue({ sharedTopics: undefined, bots: undefined })
   mocks.exportSnapshotPipelinesFromHost.mockResolvedValue(undefined)
   mocks.exportSnapshotA2aPeersFromHost.mockResolvedValue(undefined)
-  mocks.importSnapshotPipelinesToHost.mockResolvedValue(0)
+  mocks.exportSnapshotSharedSkills.mockResolvedValue({
+    sharedSkills: undefined,
+    truncatedSkillsCount: 0
+  })
+  mocks.importSnapshotSharedSkills.mockResolvedValue(0)
+  mocks.importSnapshotPipelinesToHost.mockResolvedValue({
+    pipelinesApplied: 0,
+    unresolvedPipelineRefs: 0
+  })
   mocks.savePelagoGovernanceSettings.mockResolvedValue({})
   mocks.upsertPelagoDepartment.mockResolvedValue({})
 })
@@ -191,7 +205,7 @@ describe('Pelago Company Snapshot headBotId preservation, merge defaults, and im
     expect(redacted.departments?.[0]?.headBotName).not.toContain(syntheticToken.slice(0, 12))
   })
 
-  it('never weakens governancePolicy or disables chiefGroupTriage in merge mode, and requires opt-in for autonomous escalation', () => {
+  it('never weakens governancePolicy in merge mode, applies factory-default chiefGroupTriage, and requires opt-in for autonomous escalation', () => {
     expect(isFactoryDefaultOrgTerminology({ preset: 'pragmatic' })).toBe(true)
     expect(isFactoryDefaultOrgTerminology({ preset: 'corporate' })).toBe(false)
     expect(isFactoryDefaultOrgTerminology({ preset: 'pragmatic', companyName: 'Acme Corp' })).toBe(
@@ -208,14 +222,23 @@ describe('Pelago Company Snapshot headBotId preservation, merge defaults, and im
     expect(freshPatch).toEqual({
       governancePolicy: 'approval',
       defaultDelegationTimeoutMinutes: 45,
+      chiefGroupTriage: false,
       orgTerminology: { preset: 'corporate', companyName: 'Acme' }
     })
 
-    // Merge mode never auto-downgrades balanced -> autonomous or approval -> balanced/autonomous.
+    // Merge mode never auto-downgrades balanced -> autonomous or approval -> balanced/autonomous,
+    // while non-factory chiefGroupTriage applies when live host is still at factory default (true).
     expect(
       buildSnapshotGovernancePatch(
         { governancePolicy: 'autonomous', chiefGroupTriage: false },
         makeDefaultOrgState({ governancePolicy: 'balanced', chiefGroupTriage: true }),
+        'merge'
+      )
+    ).toEqual({ chiefGroupTriage: false })
+    expect(
+      buildSnapshotGovernancePatch(
+        { governancePolicy: 'autonomous', chiefGroupTriage: true },
+        makeDefaultOrgState({ governancePolicy: 'balanced', chiefGroupTriage: false }),
         'merge'
       )
     ).toEqual({})
@@ -384,6 +407,7 @@ describe('Pelago Company Snapshot headBotId preservation, merge defaults, and im
       {
         governancePolicy: 'approval',
         defaultDelegationTimeoutMinutes: 45,
+        chiefGroupTriage: false,
         orgTerminology: { preset: 'corporate', companyName: 'NewCo' }
       },
       { kind: 'local' }

@@ -43,7 +43,7 @@ function getInstallDescription(platform: string): string {
     return 'Register the Pelago CLI (`pelago`) in /usr/local/bin.'
   }
   if (platform === 'linux') {
-    return 'Register the Pelago CLI (`orca-ide`) in ~/.local/bin.'
+    return 'Register the Pelago CLI (`pelago`) in ~/.local/bin.'
   }
   if (platform === 'win32') {
     return 'Register the Pelago CLI (`pelago`) in your user PATH.'
@@ -51,8 +51,8 @@ function getInstallDescription(platform: string): string {
   return 'CLI registration is not yet available on this platform.'
 }
 
-function getFallbackCommandName(platform: string): string {
-  return platform === 'linux' ? 'orca-ide' : 'pelago'
+function getFallbackCommandName(): string {
+  return 'pelago'
 }
 
 export function CliSection({
@@ -103,7 +103,7 @@ export function CliSection({
   )
 
   const closeDialog = useCallback((): void => setDialogOpen(false), [])
-  const commandName = status?.commandName ?? getFallbackCommandName(currentPlatform)
+  const commandName = status?.commandName ?? getFallbackCommandName()
   const { busyAction, installFailure, clearInstallFailure, install, remove } =
     useCliRegistrationActions({
       commandName,

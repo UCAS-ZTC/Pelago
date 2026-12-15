@@ -127,6 +127,23 @@ import { matchModelGlob, selectMatchingModelOverride } from './pelago-model-over
 export { matchModelGlob } from './pelago-model-override-matching'
 import { BUILTIN_EXACT_RULES, BUILTIN_HEURISTIC_RULES } from './pelago-model-registry-table'
 
+export function lookupBuiltinModelPricing(
+  agent: BotAgent,
+  modelId: string
+): PelagoModelPricing | undefined {
+  const lowerKey = formatModelRegistryKey(agent, modelId).toLowerCase()
+  const exact = BUILTIN_EXACT_RULES[lowerKey]
+  const matched =
+    exact ?? BUILTIN_HEURISTIC_RULES.find((rule) => matchModelGlob(rule.pattern, lowerKey))
+  if (!matched) {
+    return undefined
+  }
+  if (matched.billingKind === 'local') {
+    return { inputPer1MUsd: 0, outputPer1MUsd: 0, cacheReadPer1MUsd: 0 }
+  }
+  return matched.pricing
+}
+
 export function classifyModelBuiltin(agent: BotAgent, modelId: string): BuiltinClassification {
   const key = formatModelRegistryKey(agent, modelId)
   const lowerKey = key.toLowerCase()

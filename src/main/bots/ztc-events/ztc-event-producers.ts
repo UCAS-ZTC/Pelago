@@ -2,7 +2,7 @@
 import type { Bot } from '../../../shared/bot-types'
 import { BoundedMap } from '../../../shared/collections/bounded-map'
 import { isFinalAutomationRunStatus } from '../../../shared/automations/history/automation-run'
-import { botGroupCompletedReply } from '../../../shared/bots/bot-group'
+import { botGroupCompletedReply, botTurnFailureText } from '../../../shared/bots/bot-group'
 import type { Repo } from '../../../shared/repository/repo-types'
 import type { AutomationService } from '../../automations/automation-service'
 import type { TurnEndedVerdict } from '../../native-chat/agent-session-wire/structured-agent-session-turn-context'
@@ -87,6 +87,13 @@ export function emitBotTurnEndedToZtcEvents(
           : []
         const reply = botGroupCompletedReply(turnItems)
         assistantText = reply?.full ?? reply?.text ?? undefined
+        if (
+          !assistantText &&
+          (outcome !== 'success' ||
+            (turnRow?.body.kind === 'turn' && turnRow.body.state !== 'completed'))
+        ) {
+          assistantText = botTurnFailureText(turnItems) ?? undefined
+        }
       } catch {
         // Optional text extraction; Tier 1 explicit return & Tier 3 metadata still run.
       }

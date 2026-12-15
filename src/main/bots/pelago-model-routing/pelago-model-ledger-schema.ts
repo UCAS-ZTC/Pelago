@@ -47,7 +47,7 @@ CREATE INDEX IF NOT EXISTS idx_pelago_affinity_provider ON pelago_cache_affinity
 `
 
 export function buildSummarizeUsageSql(whereClause: string): string {
-  return `SELECT bot_id, agent, tier, billing_kind, cost_basis, routing_source,
+  return `SELECT bot_id, agent, model, tier, billing_kind, cost_basis, routing_source,
                  COUNT(*) AS calls,
                  COALESCE(SUM(quota_weight), 0) AS quota_weight,
                  COALESCE(SUM(input_tokens), 0) AS input_tokens,
@@ -55,12 +55,16 @@ export function buildSummarizeUsageSql(whereClause: string): string {
                  COALESCE(SUM(cache_read_tokens), 0) AS cache_read_tokens,
                  COALESCE(SUM(cache_creation_tokens), 0) AS cache_creation_tokens,
                  COALESCE(SUM(cost_usd), 0) AS cost_usd,
-                 COALESCE(SUM(CASE WHEN tier = 'frontier' THEN cost_usd ELSE MAX(cost_usd,
-                   ((input_tokens + cache_creation_tokens) / 1000000.0) * ? + (output_tokens / 1000000.0) * ? + (cache_read_tokens / 1000000.0) * ?
-                 ) END), 0) AS baseline_usd
+                 COALESCE(SUM(CASE
+                   WHEN billing_kind = 'local' OR (cost_basis = 'free' AND cost_usd <= 0) THEN 0
+                   WHEN tier = 'frontier' THEN cost_usd
+                   ELSE MAX(cost_usd,
+                     ((input_tokens + cache_creation_tokens) / 1000000.0) * ? + (output_tokens / 1000000.0) * ? + (cache_read_tokens / 1000000.0) * ?
+                   )
+                 END), 0) AS baseline_usd
           FROM pelago_model_usage_events
           WHERE ${whereClause}
-          GROUP BY bot_id, agent, tier, billing_kind, cost_basis, routing_source`
+          GROUP BY bot_id, agent, model, tier, billing_kind, cost_basis, routing_source`
 }
 
 export function buildScopedSpendTotalsSql(extraWhere: string): string {
@@ -68,7 +72,7 @@ export function buildScopedSpendTotalsSql(extraWhere: string): string {
   return `SELECT
             COALESCE(SUM(CASE WHEN created_at >= ? THEN cost_usd ELSE 0 END), 0) AS daily_usd,
             COALESCE(SUM(cost_usd), 0) AS weekly_usd,
-            COALESCE(SUM(CASE WHEN created_at >= ? AND billing_kind = 'subscription' THEN quota_weight ELSE 0 END), 0) AS daily_quota
+            COALESCE(SUM(CASE WHEN created_at >= ? AND billing_kind != 'local' THEN CASE WHEN quota_weight > 0 THEN quota_weight ELSE 1 END ELSE 0 END), 0) AS daily_quota
           FROM pelago_model_usage_events
           WHERE ${whereClause}`
 }

@@ -112,6 +112,9 @@ export function parseInboundA2aSendParams(
     const joined = textParts.join('\n\n')
     mergedInput.text = joined
     mergedInput.prompt = joined
+    if (mergedInput.topic === undefined || mergedInput.topic === '') {
+      mergedInput.topic = joined
+    }
   }
   return { skillId, input: mergedInput, blocking, contextId }
 }
@@ -191,7 +194,28 @@ export async function streamA2aTaskUpdates(args: {
           return
         }
         lastSentUpdatedAt = Math.max(lastSentUpdatedAt, run.updatedAt)
-        safeWrite(formatA2aSseFrame(formatA2aJsonRpcResult(rpcId, { ...task, final })))
+        if (final && Array.isArray(task.artifacts) && task.artifacts.length > 0) {
+          for (const artifact of task.artifacts) {
+            const artifactEvent = {
+              kind: 'artifact-update' as const,
+              taskId: task.id,
+              contextId: task.contextId,
+              artifact,
+              append: false,
+              lastChunk: true
+            }
+            safeWrite(formatA2aSseFrame(formatA2aJsonRpcResult(rpcId, artifactEvent)))
+          }
+        }
+        const statusEvent = {
+          kind: 'status-update' as const,
+          taskId: task.id,
+          contextId: task.contextId,
+          status: task.status,
+          final,
+          ...(task.metadata ? { metadata: task.metadata } : {})
+        }
+        safeWrite(formatA2aSseFrame(formatA2aJsonRpcResult(rpcId, statusEvent)))
       })
       .catch(() => {
         cleanup()
@@ -223,11 +247,16 @@ export async function streamA2aTaskUpdates(args: {
   activeStreams.set(res, { tokenId, close: cleanup })
   res.once('close', cleanup)
 
-  await writeTask(initialRun, false)
+  const initiallyActive = initialRun.status === 'submitted' || initialRun.status === 'working'
   try {
-    const settled = await Promise.race([args.waitForRun(initialRun.runId), disconnectPromise])
-    if (!closed && settled) {
-      await writeTask(settled, true)
+    if (!initiallyActive) {
+      await writeTask(initialRun, true)
+    } else {
+      await writeTask(initialRun, false)
+      const settled = await Promise.race([args.waitForRun(initialRun.runId), disconnectPromise])
+      if (!closed && settled) {
+        await writeTask(settled, true)
+      }
     }
   } finally {
     cleanup()

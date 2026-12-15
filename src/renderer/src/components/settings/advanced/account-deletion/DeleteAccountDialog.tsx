@@ -214,8 +214,8 @@ function DeleteAccountDialogSession({ onClose }: { onClose: () => void }): React
             ),
             {
               description: t(
-                'settings.deleteAccount.error.afterFreezeToast',
-                'We’ve been notified. Check your email or contact help@stably.ai.'
+                'pelago.settings.deleteAccount.error.afterFreezeToast',
+                'We’ve been notified. Check your email or contact Pelago Support.'
               )
             }
           )

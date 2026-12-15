@@ -6,6 +6,7 @@ import {
   getManagedAgentHookTarget,
   isManagedAgentHookTarget
 } from '../../../shared/agent-hook-listener/configuration/managed-agent-hook-targets'
+import { isExternalAgentVisibleInPelago } from '../../../shared/agent-launch/catalog/pelago-external-agent-policy'
 import { normalizeDisabledTuiAgents } from '../../../shared/agent-launch/catalog/tui-agent-selection'
 import type { GlobalSettings } from '../../../shared/settings/global-settings-types'
 import {
@@ -25,7 +26,10 @@ import {
 } from './managed-agent-hook-registry'
 
 type ManagedHookSettings = Partial<
-  Pick<GlobalSettings, 'agentCmdOverrides' | 'agentStatusHooksEnabled' | 'disabledTuiAgents'>
+  Pick<
+    GlobalSettings,
+    'agentCmdOverrides' | 'agentStatusHooksEnabled' | 'disabledTuiAgents' | 'pelagoEnabledExternalAgents'
+  >
 > | null
 
 type InstallOptions = {
@@ -134,10 +138,19 @@ export async function installManagedAgentHooks(
   settings: ManagedHookSettings = null,
   options: InstallOptions = {}
 ): Promise<AgentHookInstallStatus[]> {
-  await refreshExistingManagedScripts(options)
   const installers = selectedInstallers(options)
-  const disabled = new Set(normalizeDisabledTuiAgents(settings?.disabledTuiAgents))
-  const enabledInstallers = installers.filter(([agent]) => !disabled.has(agent))
+  const enabledInstallers = installers.filter(([agent]) =>
+    isExternalAgentVisibleInPelago(agent, settings)
+  )
+  if (enabledInstallers.length === 0) {
+    return installers.map(([agent]) =>
+      skippedStatus(agent, 'agent_disabled', 'Agent is disabled in Settings.')
+    )
+  }
+  await refreshExistingManagedScripts({
+    ...options,
+    agents: enabledInstallers.map(([agent]) => agent)
+  })
   const targets = enabledInstallers.flatMap(([agent]) => {
     const target = getManagedAgentHookTarget(agent)
     return target ? [target] : []
@@ -150,7 +163,7 @@ export async function installManagedAgentHooks(
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error)
     return installers.map(([agent]) =>
-      disabled.has(agent)
+      !isExternalAgentVisibleInPelago(agent, settings)
         ? skippedStatus(agent, 'agent_disabled', 'Agent is disabled in Settings.')
         : skippedStatus(agent, 'cli_presence_unknown', detail)
     )
@@ -160,7 +173,7 @@ export async function installManagedAgentHooks(
   const results: AgentHookInstallStatus[] = []
   for (const entry of installers) {
     const [agent] = entry
-    if (disabled.has(agent)) {
+    if (!isExternalAgentVisibleInPelago(agent, settings)) {
       results.push(skippedStatus(agent, 'agent_disabled', 'Agent is disabled in Settings.'))
       continue
     }

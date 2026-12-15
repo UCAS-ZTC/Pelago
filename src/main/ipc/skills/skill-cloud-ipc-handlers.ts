@@ -38,7 +38,25 @@ import {
   skillSharePrepareIpcSchema,
   skillSharePublishIpcSchema
 } from './skill-share-publishing-ipc-schemas'
+import { isPelagoCloudCompatEnabled } from '../../startup/cloud-startup/pelago-cloud-compat-gate'
 import { getRuntimeEnvironmentRegistryRoot } from '../runtime-environments/catalog/runtime-environment-registry-root'
+
+const CLOUD_SKILL_COMPAT_DISABLED_ERROR =
+  'Cloud skill sharing is disabled in standalone Pelago. Enable Cloud Compatibility in Settings to use this action.'
+
+function handleCloudSkillIpc<Args extends unknown[], Result>(
+  runtime: OrcaRuntimeService,
+  channel: string,
+  listener: (event: Electron.IpcMainInvokeEvent, ...args: Args) => Result
+): void {
+  handleMainWindowSkillIpc(channel, (event, ...args: Args) => {
+    const settings = runtime.requireStore?.()?.getSettings?.() as { pelagoCloudCompatEnabled?: boolean } | null | undefined
+    if (!isPelagoCloudCompatEnabled(settings ?? null)) {
+      throw new Error(CLOUD_SKILL_COMPAT_DISABLED_ERROR)
+    }
+    return listener(event, ...args)
+  })
+}
 
 /** Discovery for Share; `skillDirectories` limits which stopped WSL roots it may read. */
 export type SkillShareDiscover = (
@@ -56,7 +74,7 @@ function registerSharingHandlers(runtime: OrcaRuntimeService, discover: SkillSha
     },
     { installStateDirectory: join(app.getPath('userData'), 'skill-installs') }
   )
-  handleMainWindowSkillIpc('skills:prepareShare', async (_event, value: unknown) => {
+  handleCloudSkillIpc(runtime, 'skills:prepareShare', async (_event, value: unknown) => {
     const input = skillSharePrepareIpcSchema.parse(value)
     const result = await discover(input.target, input.skillDirectories)
     const requested = new Set(input.skillIds)
@@ -72,7 +90,7 @@ function registerSharingHandlers(runtime: OrcaRuntimeService, discover: SkillSha
       packageId: input.packageId
     })
   })
-  handleMainWindowSkillIpc('skills:publishShare', async (event, value: unknown) => {
+  handleCloudSkillIpc(runtime, 'skills:publishShare', async (event, value: unknown) => {
     const input = skillSharePublishIpcSchema.parse(value)
     return preparations.publish(input, (progress) => {
       if (!event.sender.isDestroyed()) {
@@ -80,10 +98,10 @@ function registerSharingHandlers(runtime: OrcaRuntimeService, discover: SkillSha
       }
     })
   })
-  handleMainWindowSkillIpc('skills:cancelShare', (_event, id: unknown) => {
+  handleCloudSkillIpc(runtime, 'skills:cancelShare', (_event, id: unknown) => {
     preparations.cancel(z.string().uuid().parse(id))
   })
-  handleMainWindowSkillIpc('skills:releaseShare', async (_event, id: unknown) => {
+  handleCloudSkillIpc(runtime, 'skills:releaseShare', async (_event, id: unknown) => {
     await preparations.release(z.string().uuid().parse(id))
   })
 }
@@ -143,112 +161,91 @@ function registerCloudInstallHandlers(runtime: OrcaRuntimeService): void {
       remoteInstallCancellation.finish(operationId, signal)
     }
   }
-  handleMainWindowSkillIpc('skills:resolveShare', (_event, shareId: unknown) =>
+  const runAuthorizedInstall = async <
+    TInput extends { operationId?: string; environmentId?: string; versionId: string; destination: Parameters<typeof classifySkillCloudInstallTarget>[1]['destination'] }
+  >(
+    event: Electron.IpcMainInvokeEvent,
+    parsed: TInput,
+    options: {
+      bundle: boolean
+      requestGrant: (
+        input: TInput & { operationId: string },
+        installTarget: Awaited<ReturnType<typeof classifySkillCloudInstallTarget>>
+      ) => ReturnType<OrcaRuntimeService['createSkillDownloadGrant']>
+      install: (grant: SkillCloudDownloadGrant, input: TInput & { operationId: string }) => Promise<unknown>
+    }
+  ) => {
+    const input = { ...parsed, operationId: parsed.operationId ?? randomUUID() }
+    sendSkillInstallProgress(event, { operationId: input.operationId, phase: 'authorizing' })
+    const needsCheck = options.bundle
+      ? Boolean(input.environmentId && !input.environmentId.startsWith('ssh:'))
+      : Boolean(input.environmentId)
+    if (
+      needsCheck &&
+      input.environmentId &&
+      !(await (options.bundle ? supportsSkillRuntimeBundleInstall : supportsSkillRuntimeInstall)(
+        getRuntimeEnvironmentRegistryRoot(),
+        input.environmentId
+      ))
+    ) {
+      return { status: 'unsupported' as const, message: SKILL_INSTALL_UPDATE_REQUIRED_MESSAGE }
+    }
+    const installTarget = await classifySkillCloudInstallTarget(runtime, input)
+    const grant = await options.requestGrant(input, installTarget)
+    if (grant.status === 'ok') {
+      assertSkillCloudGrantVersion(grant.value, input.versionId)
+      sendSkillInstallProgress(event, { operationId: input.operationId, phase: 'installing' })
+      return options.install(grant.value, input)
+    }
+    return grant
+  }
+
+  handleCloudSkillIpc(runtime, 'skills:resolveShare', (_event, shareId: unknown) =>
     runtime.resolveSkillShare(z.string().min(1).max(128).parse(shareId), {})
   )
-  handleMainWindowSkillIpc('skills:installShare', async (event, value: unknown) => {
-    const parsed = skillCloudShareInstallSchema.parse(value)
-    const input = { ...parsed, operationId: parsed.operationId ?? randomUUID() }
-    sendSkillInstallProgress(event, { operationId: input.operationId, phase: 'authorizing' })
-    if (
-      input.environmentId &&
-      !(await supportsSkillRuntimeInstall(getRuntimeEnvironmentRegistryRoot(), input.environmentId))
-    ) {
-      return { status: 'unsupported' as const, message: SKILL_INSTALL_UPDATE_REQUIRED_MESSAGE }
-    }
-    const installTarget = await classifySkillCloudInstallTarget(runtime, input)
-    const grant = await runtime.createSkillDownloadGrant(input.shareId, {
-      versionId: input.versionId,
-      installTarget
+  handleCloudSkillIpc(runtime, 'skills:installShare', (event, value: unknown) =>
+    runAuthorizedInstall(event, skillCloudShareInstallSchema.parse(value), {
+      bundle: false,
+      requestGrant: (input, installTarget) =>
+        runtime.createSkillDownloadGrant(input.shareId, { versionId: input.versionId, installTarget }),
+      install: (grant, input) => installAuthorizedGrant(grant, input)
     })
-    if (grant.status === 'ok') {
-      assertSkillCloudGrantVersion(grant.value, input.versionId)
-      sendSkillInstallProgress(event, { operationId: input.operationId, phase: 'installing' })
-    }
-    return grant.status === 'ok' ? installAuthorizedGrant(grant.value, input) : grant
-  })
-  handleMainWindowSkillIpc('skills:installBundleShare', async (event, value: unknown) => {
-    const parsed = skillCloudBundleShareInstallSchema.parse(value)
-    const input = { ...parsed, operationId: parsed.operationId ?? randomUUID() }
-    sendSkillInstallProgress(event, { operationId: input.operationId, phase: 'authorizing' })
-    if (
-      input.environmentId &&
-      !input.environmentId.startsWith('ssh:') &&
-      !(await supportsSkillRuntimeBundleInstall(
-        getRuntimeEnvironmentRegistryRoot(),
-        input.environmentId
-      ))
-    ) {
-      return { status: 'unsupported' as const, message: SKILL_INSTALL_UPDATE_REQUIRED_MESSAGE }
-    }
-    const installTarget = await classifySkillCloudInstallTarget(runtime, input)
-    const grant = await runtime.createSkillDownloadGrant(input.shareId, {
-      versionId: input.versionId,
-      installTarget
-    })
-    if (grant.status === 'ok') {
-      assertSkillCloudGrantVersion(grant.value, input.versionId)
-      sendSkillInstallProgress(event, { operationId: input.operationId, phase: 'installing' })
-    }
-    return grant.status === 'ok'
-      ? installAuthorizedBundleGrant(grant.value, input, (progress) =>
+  )
+  handleCloudSkillIpc(runtime, 'skills:installBundleShare', (event, value: unknown) =>
+    runAuthorizedInstall(event, skillCloudBundleShareInstallSchema.parse(value), {
+      bundle: true,
+      requestGrant: (input, installTarget) =>
+        runtime.createSkillDownloadGrant(input.shareId, { versionId: input.versionId, installTarget }),
+      install: (grant, input) =>
+        installAuthorizedBundleGrant(grant, input, (progress) =>
           sendBundleInstallProgress(event, progress)
         )
-      : grant
-  })
-  handleMainWindowSkillIpc('skills:installPackageVersion', async (event, value: unknown) => {
-    const parsed = skillCloudPackageVersionInstallSchema.parse(value)
-    const input = { ...parsed, operationId: parsed.operationId ?? randomUUID() }
-    sendSkillInstallProgress(event, { operationId: input.operationId, phase: 'authorizing' })
-    if (
-      input.environmentId &&
-      !(await supportsSkillRuntimeInstall(getRuntimeEnvironmentRegistryRoot(), input.environmentId))
-    ) {
-      return { status: 'unsupported' as const, message: SKILL_INSTALL_UPDATE_REQUIRED_MESSAGE }
-    }
-    const installTarget = await classifySkillCloudInstallTarget(runtime, input)
-    const grant = await runtime.createSkillPackageVersionDownloadGrant(
-      input.packageId,
-      input.versionId,
-      { installTarget }
-    )
-    if (grant.status === 'ok') {
-      assertSkillCloudGrantVersion(grant.value, input.versionId)
-      sendSkillInstallProgress(event, { operationId: input.operationId, phase: 'installing' })
-    }
-    return grant.status === 'ok' ? installAuthorizedGrant(grant.value, input) : grant
-  })
-  handleMainWindowSkillIpc('skills:installBundlePackageVersion', async (event, value: unknown) => {
-    const parsed = skillCloudBundlePackageVersionInstallSchema.parse(value)
-    const input = { ...parsed, operationId: parsed.operationId ?? randomUUID() }
-    sendSkillInstallProgress(event, { operationId: input.operationId, phase: 'authorizing' })
-    if (
-      input.environmentId &&
-      !input.environmentId.startsWith('ssh:') &&
-      !(await supportsSkillRuntimeBundleInstall(
-        getRuntimeEnvironmentRegistryRoot(),
-        input.environmentId
-      ))
-    ) {
-      return { status: 'unsupported' as const, message: SKILL_INSTALL_UPDATE_REQUIRED_MESSAGE }
-    }
-    const installTarget = await classifySkillCloudInstallTarget(runtime, input)
-    const grant = await runtime.createSkillPackageVersionDownloadGrant(
-      input.packageId,
-      input.versionId,
-      { installTarget }
-    )
-    if (grant.status === 'ok') {
-      assertSkillCloudGrantVersion(grant.value, input.versionId)
-      sendSkillInstallProgress(event, { operationId: input.operationId, phase: 'installing' })
-    }
-    return grant.status === 'ok'
-      ? installAuthorizedBundleGrant(grant.value, input, (progress) =>
+    })
+  )
+  handleCloudSkillIpc(runtime, 'skills:installPackageVersion', (event, value: unknown) =>
+    runAuthorizedInstall(event, skillCloudPackageVersionInstallSchema.parse(value), {
+      bundle: false,
+      requestGrant: (input, installTarget) =>
+        runtime.createSkillPackageVersionDownloadGrant(input.packageId, input.versionId, {
+          installTarget
+        }),
+      install: (grant, input) => installAuthorizedGrant(grant, input)
+    })
+  )
+  handleCloudSkillIpc(runtime, 'skills:installBundlePackageVersion', (event, value: unknown) =>
+    runAuthorizedInstall(event, skillCloudBundlePackageVersionInstallSchema.parse(value), {
+      bundle: true,
+      requestGrant: (input, installTarget) =>
+        runtime.createSkillPackageVersionDownloadGrant(input.packageId, input.versionId, {
+          installTarget
+        }),
+      install: (grant, input) =>
+        installAuthorizedBundleGrant(grant, input, (progress) =>
           sendBundleInstallProgress(event, progress)
         )
-      : grant
-  })
-  handleMainWindowSkillIpc('skills:cancelInstall', async (_event, value: unknown) => {
+    })
+  )
+  handleCloudSkillIpc(runtime, 'skills:cancelInstall', async (_event, value: unknown) => {
     const input = z
       .object({
         operationId: z.string().min(1).max(128),
@@ -281,14 +278,14 @@ function registerCloudInstallHandlers(runtime: OrcaRuntimeService): void {
         : false
     return { cancelled: transferCancelled || installCancelled }
   })
-  handleMainWindowSkillIpc('skills:getPackage', (_event, packageId: unknown) =>
+  handleCloudSkillIpc(runtime, 'skills:getPackage', (_event, packageId: unknown) =>
     runtime.getSkillPackage(z.string().min(1).max(128).parse(packageId), {})
   )
-  handleMainWindowSkillIpc('skills:listOwnedShares', () => runtime.listOwnedSkillShares({}))
-  handleMainWindowSkillIpc('skills:revokeShare', (_event, shareId: unknown) =>
+  handleCloudSkillIpc(runtime, 'skills:listOwnedShares', () => runtime.listOwnedSkillShares({}))
+  handleCloudSkillIpc(runtime, 'skills:revokeShare', (_event, shareId: unknown) =>
     runtime.revokeSkillShare(z.string().min(1).max(128).parse(shareId), {})
   )
-  handleMainWindowSkillIpc('skills:deletePackage', (_event, packageId: unknown) =>
+  handleCloudSkillIpc(runtime, 'skills:deletePackage', (_event, packageId: unknown) =>
     runtime.deleteSkillPackage(z.string().min(1).max(128).parse(packageId), {})
   )
 }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Bot } from '../../../shared/bot-types'
+import { botTurnFailureText } from '../../../shared/bots/bot-group'
 import { PelagoDelegationSupervisor } from './pelago-delegation-supervisor'
 import { inProcessPelagoOrg } from './pelago-org-ops'
 import { PelagoOrgStore } from './pelago-org-store'
@@ -519,5 +520,103 @@ describe('PelagoDelegationSupervisor (zero-token event-driven supervision)', () 
     } finally {
       store.dispose()
     }
+  })
+
+  it('waits for expectedCount in batch_all and sends a late-recovery supplement wake when a stalled sibling recovers', async () => {
+    const chief = makeBot('chief', 'Chief', { role: 'chief', managerBotId: null })
+    const fe = makeBot('fe', 'Frontend', { role: 'member', managerBotId: 'chief' })
+    const be = makeBot('be', 'Backend', { role: 'member', managerBotId: 'chief' })
+    const h = createHarness([chief, fe, be])
+    try {
+      // 1. expectedCount=2 prevents premature batch firing if sibling #1 finishes before sibling #2 is dispatched!
+      const d1 = await h.supervisor.dispatch({
+        issuerBot: chief,
+        issuerSessionId: 'sess-chief',
+        toBot: 'Frontend',
+        title: 'Part 1',
+        body: 'Fast work',
+        batchId: 'expected-batch',
+        expectedCount: 2,
+        notifyPolicy: 'batch_all',
+        timeoutMinutes: 5
+      })
+      await h.supervisor.report({
+        callerBot: fe,
+        delegationId: d1.delegationId,
+        summary: 'Part 1 done'
+      })
+      // Still only 1/2 rows in batch -> MUST NOT fire batch barrier yet!
+      expect(h.woken).toHaveLength(0)
+
+      // Dispatch sibling #2, then let it stall so batch barrier fires with 1 submitted + 1 stalled.
+      const d2 = await h.supervisor.dispatch({
+        issuerBot: chief,
+        issuerSessionId: 'sess-chief',
+        toBot: 'Backend',
+        title: 'Part 2',
+        body: 'Slow work',
+        batchId: 'expected-batch',
+        expectedCount: 2,
+        notifyPolicy: 'batch_all',
+        timeoutMinutes: 5
+      })
+      h.setNow(10_000 + 6 * 60_000)
+      const stalled = await h.supervisor.sweepStalledDelegations()
+      expect(stalled).toHaveLength(1)
+      expect(stalled[0]?.delegationId).toBe(d2.delegationId)
+      expect(h.woken).toHaveLength(1)
+      expect(h.woken[0]?.prompt).toContain('Batch Complete')
+
+      // 2. Now the stalled sibling recovers and submits its real deliverable AFTER batch already fired!
+      const recovered = await h.supervisor.report({
+        callerBot: be,
+        delegationId: d2.delegationId,
+        summary: 'Recovered Part 2 deliverable with schema migration SQL'
+      })
+      expect(recovered.status).toBe('submitted')
+      // Manager MUST receive a late-recovery supplement wake instead of silently losing the deliverable!
+      expect(h.woken).toHaveLength(2)
+      expect(h.woken[1]?.botId).toBe('chief')
+      expect(h.woken[1]?.prompt).toContain('Late Batch Recovery')
+      expect(h.woken[1]?.prompt).toContain('Recovered Part 2 deliverable with schema migration SQL')
+    } finally {
+      h.store.dispose()
+    }
+  })
+
+  it('extracts real error reasons from failed turn status items via botTurnFailureText', () => {
+    expect(
+      botTurnFailureText([
+        {
+          id: 'i1',
+          body: {
+            kind: 'message',
+            role: 'assistant',
+            blocks: [{ type: 'text', text: 'Working...' }]
+          }
+        },
+        {
+          id: 'i2',
+          body: {
+            kind: 'status',
+            tone: 'error',
+            text: 'API 429 rate limit exceeded on provider'
+          }
+        }
+      ] as never)
+    ).toBe('API 429 rate limit exceeded on provider')
+
+    expect(
+      botTurnFailureText([
+        {
+          id: 'i3',
+          body: {
+            kind: 'status',
+            tone: 'info',
+            orcaStop: { cause: 'process_exited_137' }
+          }
+        }
+      ] as never)
+    ).toBe('Stopped (process_exited_137)')
   })
 })

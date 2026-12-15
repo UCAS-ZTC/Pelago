@@ -12,10 +12,12 @@ import type {
 import type { StructuredAgentSessionRequestFailure } from '../../native-chat/agent-session-wire/observations/structured-agent-session-request-failures'
 import { getProfileUserDataPath } from '../../orca-profiles/profile-storage-paths'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
+import { botGroupRoomOfSession } from '../bot-group-runtime'
 import { botOfSession } from '../bot-session-tabs'
 import type { BotsDbWorkerClient } from '../db-worker/bots-db-worker-client'
 import { buildPelagoSupervisorDeps } from './pelago-delegation-session-cancel'
 import { PelagoDelegationSupervisor } from './pelago-delegation-supervisor'
+import { bindPelagoGroupContextResolver } from './pelago-group-context-registry'
 import { pelagoOrgStoreFile, type PelagoOrgRemote } from './pelago-org-ops'
 import type {
   PelagoDepartmentUpsertRowInput,
@@ -36,6 +38,7 @@ export class PelagoOrgHost {
   private readonly proposalListeners = new Set<(event: PelagoProposalLifecycleEvent) => void>()
   private disposed = false
   private stallTimer: ReturnType<typeof setTimeout> | null = null
+  private readonly unregisterGroupContext: () => void
   readonly supervisor: PelagoDelegationSupervisor
 
   constructor(
@@ -53,6 +56,11 @@ export class PelagoOrgHost {
         notify: deps.notify
       })
     )
+    this.unregisterGroupContext = bindPelagoGroupContextResolver({
+      isDisposed: () => this.disposed,
+      findRoom: (sessionId) => botGroupRoomOfSession(this.deps.runtime(), sessionId),
+      getGroupMeta: (groupId) => this.getGroupMeta(groupId)
+    })
   }
 
   private storeAt(path: string): PelagoOrgRemote {
@@ -283,6 +291,7 @@ export class PelagoOrgHost {
 
   dispose(): void {
     this.disposed = true
+    this.unregisterGroupContext()
     if (this.stallTimer) {
       clearTimeout(this.stallTimer)
       this.stallTimer = null

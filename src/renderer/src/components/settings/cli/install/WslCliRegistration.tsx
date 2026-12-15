@@ -79,7 +79,7 @@ export function WslCliRegistration({
 
   const isEnabled = status?.state === 'installed'
   const isSupported = status?.supported ?? false
-  const commandName = status?.commandName ?? 'orca-ide'
+  const commandName = status?.commandName ?? 'pelago'
 
   const handleInstall = async (): Promise<void> => {
     setBusyAction('install')
@@ -170,8 +170,9 @@ export function WslCliRegistration({
                   )
                 : formatCliUserFacingDetail(status?.detail) ||
                   t(
-                    'auto.components.settings.WslCliRegistration.7aa456a460',
-                    'Register `orca-ide` in ~/.local/bin inside WSL.'
+                    'pelago.settings.wslCliRegistration.registerDesc',
+                    'Register `{{value0}}` in ~/.local/bin inside WSL.',
+                    { value0: commandName }
                   )}
             </p>
           </div>

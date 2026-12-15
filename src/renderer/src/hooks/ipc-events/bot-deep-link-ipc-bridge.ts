@@ -14,7 +14,26 @@ import { isConnectorSetupOpen } from '@/lib/connector-setup-open'
 import { botHostTarget } from '@/lib/bot-hosts'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host/execution-host'
 
+function showCloudCompatDeepLinkToast(id: string, description: string): void {
+  toast.info(
+    translate('pelago.deepLink.cloudCompatRequiredTitle', 'Cloud Compatibility is off'),
+    {
+      id,
+      description,
+      action: {
+        label: translate('pelago.deepLink.openAdvancedAction', 'Open Advanced Settings'),
+        onClick: () => {
+          const store = useAppStore.getState()
+          store.openSettingsTarget({ pane: 'advanced', repoId: null })
+          store.openSettingsPage()
+        }
+      }
+    }
+  )
+}
+
 function openBotLink(outcome: BotDeepLinkOutcome): void {
+  const cloudCompatEnabled = useAppStore.getState().settings?.pelagoCloudCompatEnabled === true
   if (outcome.kind === 'chat') {
     // The chat path every session list uses: it reveals a closed tab and explains its own failures.
     // Main found the link in this app's own store, so the chat is this app's, whatever is selected.
@@ -32,12 +51,42 @@ function openBotLink(outcome: BotDeepLinkOutcome): void {
   } else if (outcome.kind === 'missing') {
     toast.info(translate('bots.deepLink.missing', "That conversation isn't open on this computer."))
   } else if (outcome.kind === 'bot-share') {
+    if (!cloudCompatEnabled || !outcome.shareId) {
+      showCloudCompatDeepLinkToast(
+        'pelago-bot-share-blocked',
+        translate(
+          'pelago.deepLink.botShareBlocked',
+          'Enable Cloud Compatibility in Settings → Advanced to open shared cloud bot links.'
+        )
+      )
+      return
+    }
     // Straight to the review: no model turn, nothing created until the owner's Create.
     openBotShareLink(outcome.shareId)
   } else if (outcome.kind === 'access-request') {
+    if (!cloudCompatEnabled || !outcome.token) {
+      showCloudCompatDeepLinkToast(
+        'pelago-bot-access-request-blocked',
+        translate(
+          'pelago.deepLink.botAccessRequestBlocked',
+          'Enable Cloud Compatibility in Settings → Advanced to review cloud bot access requests.'
+        )
+      )
+      return
+    }
     void openAccessRequestLink(outcome.token)
   } else if (outcome.kind === 'connector-link') {
-    // The "Open Orca" fallback of a connect trip: redeemed at once; an open setup dialog carries on.
+    if (!cloudCompatEnabled || !outcome.token) {
+      showCloudCompatDeepLinkToast(
+        'pelago-connector-link-blocked',
+        translate(
+          'pelago.deepLink.connectorLinkBlocked',
+          'Enable Cloud Compatibility in Settings → Advanced to finish cloud GitHub or Linear connector links.'
+        )
+      )
+      return
+    }
+    // The "Open Pelago" fallback of a connect trip: redeemed at once; an open setup dialog carries on.
     const { source, token } = outcome
     void redeemConnectorLink(source, token).then((result) => {
       if (isConnectorSetupOpen()) {

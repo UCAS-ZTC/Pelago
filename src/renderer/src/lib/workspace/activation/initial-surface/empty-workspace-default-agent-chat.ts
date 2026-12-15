@@ -81,11 +81,14 @@ export function openDefaultAgentChatInEmptyWorkspace(
     return null
   }
   const detected = readDetectedAgentsForTarget(state, host.target)
+  const enabledExternalAgents =
+    host.preferences.pelagoEnabledExternalAgents ?? state.settings?.pelagoEnabledExternalAgents
   const agent = pickTuiAgent(
     host.preferences.defaultTuiAgent,
     detected ?? [],
     host.preferences.disabledTuiAgents,
-    (chosen) => agentChoiceOpensAsChat(state, chosen, worktreeLaunchWorkspace(worktreeId), detected)
+    (chosen) => agentChoiceOpensAsChat(state, chosen, worktreeLaunchWorkspace(worktreeId), detected),
+    enabledExternalAgents
   )
   if (!agent) {
     return null

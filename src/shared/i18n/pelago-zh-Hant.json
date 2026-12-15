@@ -9,7 +9,9 @@
         "skillTitle": "供代理程式使用的 Pelago 技能",
         "description": "Pelago 內建終端機已提供該命令。",
         "otherTerminals": "在其他終端機中使用 {{command}}"
-      }
+      },
+      "diffEncodingKeywordGbk": "GBK",
+      "diffEncodingKeywordGb18030": "GB18030"
     },
     "mcpServers": {
       "refresh": "重新整理",
@@ -20,13 +22,18 @@
         "moved": "已將 {{name}} 移至 Pelago",
         "movedPartial": "發生錯誤前已移動 {{moved}} / {{total}} 個伺服器：{{reason}}",
         "moveAll": "全部移至 Pelago",
-        "movedMany_other": "已將 {{count}} 個伺服器移至 Pelago"
+        "movedMany_other": "已將 {{count}} 個伺服器移至 Pelago",
+        "movedMany_one": "已將 {{count}} 個伺服器移至 Pelago",
+        "summary_one": "在 {{agents}} 中找到 {{count}} 個伺服器",
+        "summary_other": "在 {{agents}} 中找到 {{count}} 個伺服器"
       },
       "move": {
         "title": "要將 {{name}} 移至 Pelago 嗎？",
         "allTitle": "要將 {{count}} 個伺服器移至 Pelago 嗎？",
         "line": "Pelago 會將它從 {{agents}} 的設定中移除，並保留備份。",
-        "allLine": "Pelago 會將它們從 {{agents}} 的設定中移除，並保留備份。"
+        "allLine": "Pelago 會將它們從 {{agents}} 的設定中移除，並保留備份。",
+        "allTitle_one": "要將 {{count}} 個伺服器移至 Pelago 嗎？",
+        "allTitle_other": "要將 {{count}} 個伺服器移至 Pelago 嗎？"
       },
       "fileAgent": {
         "title": "要讓 Pelago 編輯 {{agent}} 的 MCP 檔案嗎？",
@@ -38,9 +45,80 @@
         "staleTerminalsRestartManual_one": "請自行重新啟動該終端機以重新連線 Pelago 的 MCP 伺服器。",
         "staleTerminalsRestart_one": "重新啟動該終端機以重新連線 Pelago 的 MCP 伺服器。",
         "staleTerminalsAllBusy_one": "仍有 {{count}} 個執行中的工作階段正在運作，請在閒置時重新啟動以重新連線 Pelago 的 MCP 伺服器。",
-        "staleTerminalsAllBusy_other": "仍有 {{count}} 個執行中的工作階段正在運作，請在閒置時重新啟動以重新連線 Pelago 的 MCP 伺服器。"
+        "staleTerminalsAllBusy_other": "仍有 {{count}} 個執行中的工作階段正在運作，請在閒置時重新啟動以重新連線 Pelago 的 MCP 伺服器。",
+        "restart_one": "重新啟動 {{count}} 個工作階段",
+        "staleTerminals_one": "{{count}} 個代理程式終端機使用的是舊的 MCP 設定",
+        "staleTerminalsOnHost_one": "{{host}} 上有 {{count}} 個代理程式終端機使用的是舊的 MCP 設定",
+        "staleTerminalsRestartSome_one": "其中 {{restartable}} 個可在此繼續，其餘 1 個請手動重新啟動。",
+        "someOn_one": "已對 {{count}} 個代理程式開啟 {{name}}",
+        "someOn_other": "已對 {{count}} 個代理程式開啟 {{name}}",
+        "someOff_one": "已對 {{count}} 個代理程式關閉 {{name}}",
+        "someOff_other": "已對 {{count}} 個代理程式關閉 {{name}}",
+        "addedMany_one": "已新增 {{count}} 個伺服器",
+        "addedMany_other": "已新增 {{count}} 個伺服器",
+        "newSessionsAllBusy_one": "適用於新工作階段。仍有 {{count}} 個執行中的工作階段正在運作。",
+        "newSessionsAllBusy_other": "適用於新工作階段。仍有 {{count}} 個執行中的工作階段正在運作。",
+        "newSessionsSomeBusy_one": "適用於新工作階段。仍有 {{count}} 個正在運作。",
+        "newSessionsSomeBusy_other": "適用於新工作階段。仍有 {{count}} 個正在運作。",
+        "staleTerminalsRestartSomeAndBusy_one": "其中 {{restartable}} 個閒置工作階段可在此繼續，{{busy}} 個仍在運作，另有 1 個請手動重新啟動。",
+        "staleTerminalsRestartSomeAndBusy_other": "其中 {{restartable}} 個閒置工作階段可在此繼續，{{busy}} 個仍在運作，另有 {{count}} 個請手動重新啟動。",
+        "staleTerminalsRestartIdleBusy_one": "其中 {{restartable}} 個閒置工作階段可在此繼續，另有 {{count}} 個仍在運作。",
+        "staleTerminalsRestartIdleBusy_other": "其中 {{restartable}} 個閒置工作階段可在此繼續，另有 {{count}} 個仍在運作。",
+        "restarted_one": "已重新啟動 {{count}} 個工作階段",
+        "restarted_other": "已重新啟動 {{count}} 個工作階段",
+        "restartedSkippedDetail_one": "已略過 {{count}} 個工作階段，因為它仍在運作或無法繼續。",
+        "restartedSkippedDetail_other": "已略過 {{count}} 個工作階段，因為它們仍在運作或無法繼續。",
+        "restartNone": "沒有工作階段被重新啟動",
+        "restartIdle_one": "重新啟動 {{count}} 個閒置工作階段",
+        "restartIdle_other": "重新啟動 {{count}} 個閒置工作階段"
       },
-      "backToList": "返回 MCP 服務清單"
+      "backToList": "返回 MCP 服務清單",
+      "custom": {
+        "addMany_one": "新增 {{count}} 個伺服器",
+        "addMany_other": "新增 {{count}} 個伺服器",
+        "found_one": "找到 {{count}} 個伺服器",
+        "found_other": "找到 {{count}} 個伺服器"
+      },
+      "empty": {
+        "copying": "正在複製…",
+        "copyNote": "僅從 {{host}} 複製位址與命令，不會複製已儲存的金鑰與登入資訊。",
+        "copied_one": "已從 {{host}} 複製 {{count}} 個伺服器",
+        "copied_other": "已從 {{host}} 複製 {{count}} 個伺服器",
+        "copiedPartial": "發生錯誤前已複製 {{copied}} / {{total}} 個伺服器：{{reason}}",
+        "copyProgress": "正在從 {{host}} 複製伺服器（{{done}} / {{total}}）… 不會複製已儲存的金鑰與登入資訊。"
+      },
+      "agents": {
+        "someOff_one": "{{count}} 個代理程式已關閉",
+        "someOff_other": "{{count}} 個代理程式已關閉"
+      },
+      "launch": {
+        "loading": "正在讀取伺服器詳情…",
+        "argsFixedHint": "這些參數包含特殊字元或換行符號，無法內嵌編輯。",
+        "name": "名稱",
+        "argsInvalid": "請檢查是否有未閉合的引號或不支援的 Shell 運算子。"
+      },
+      "status": {
+        "ready": "連線已驗證",
+        "notChecked": "尚未檢查",
+        "startFailed": "無法在 {{host}} 上啟動"
+      },
+      "remove": {
+        "removing": "正在移除…"
+      },
+      "retry": "重試",
+      "unreadableOnHost": "無法在 {{host}} 上讀取已儲存的登入資訊或金鑰",
+      "checkingConnection": "正在檢查連線…",
+      "checkConnection": "檢查連線",
+      "serverFallbackTitle": "MCP 伺服器",
+      "openServer": "開啟 {{name}}",
+      "signInStarting": "正在啟動登入…",
+      "signInChecking": "正在檢查 {{app}}…",
+      "unreachable": "無法連線至 {{host}}。請確認該主機在線且連線正常，然後再試一次。",
+      "folder": {
+        "on": "在此資料夾中開啟",
+        "add": "為此資料夾新增伺服器",
+        "files": "來自此資料夾中的檔案"
+      }
     },
     "appearance": {
       "worktreeCardStyle": {
@@ -54,18 +132,28 @@
         "description": "選擇 Pelago 介面使用的語言。"
       },
       "statusBar": {
-        "sshToggleDescription": "當有可用的 SSH 和遠端 Pelago 主機時顯示它們。"
+        "sshToggleDescription": "當有可用的 SSH 和遠端 Pelago 主機時顯示它們。",
+        "deepseekToggleDescription": "顯示 DeepSeek API 預付餘額。",
+        "copilotToggleDescription": "顯示你的 GitHub Copilot CLI 帳戶剩餘的 AI 額度。"
       }
     },
     "browser": {
       "passwords": {
-        "deleteAllFailed": "無法刪除已儲存的密碼資料"
+        "deleteAllFailed": "無法刪除已儲存的密碼資料",
+        "neverHeading_one": "{{count}} 個網站設為永不儲存",
+        "importInvalid_one": "{{count}} 列無法讀取",
+        "imported_one": "已匯入 {{count}} 個密碼"
       }
     },
     "agents": {
       "cliUpdateCheck": {
         "title": "檢查編碼 Agent CLI 更新",
-        "description": "定期檢查已安裝的編碼 Agent CLI 是否有新版本可用。"
+        "description": "定期檢查已安裝的編碼 Agent CLI 是否有新版本可用。",
+        "keywordCli": "cli",
+        "keywordUpdate": "更新",
+        "keywordUpdates": "更新",
+        "keywordCheck": "檢查",
+        "keywordVersion": "版本"
       },
       "defaultAgentTitle": "預設代理",
       "defaultAgentAuto": "自動",
@@ -89,11 +177,42 @@
       "workspacePathMissing": "磁碟上找不到此工作區路徑。"
     },
     "bots": {
-      "agentModelLosslessDescription": "該員工的預設模型來源與參數。切換後會原地保留目前對話上下文，並為每個來源記住上次所選模型，同時同步已加入的小組會話。"
+      "agentModelLosslessDescription": "該員工的預設模型來源與參數。切換後會原地保留目前對話上下文，並為每個來源記住上次所選模型，同時同步已加入的小組會話。",
+      "memoryHistory": {
+        "tidied_one": "已整理 {{count}} 行"
+      },
+      "connectorRequests_one": "{{count}} 個請求",
+      "lookAround": {
+        "suggestions_one": "{{count}} 項建議"
+      },
+      "tools": {
+        "details": {
+          "hideValue": "隱藏值",
+          "showValue": "顯示值"
+        },
+        "hostMcpOffForAgent": "所有主機伺服器均已對 {{agent}} 關閉",
+        "hostMcpWorkspaceOnly": "主機伺服器僅限特定工作區使用",
+        "hostMcpManage": "管理"
+      },
+      "skills": {
+        "count_one": "{{count}} 個技能"
+      },
+      "tidyUp": {
+        "readChats_one": "讀取了 {{count}} 則聊天",
+        "merged_one": "已合併 {{count}} 行重複內容",
+        "filed_one": "已將 {{count}} 行歸入 memory/{{topic}}.md",
+        "moved_one": "已將 {{count}} 行舊內容移至 memory/archive.md",
+        "changes_one": "{{count}} 項變更"
+      }
     },
     "integrations": {
       "gitea": {
-        "tokenNeedsServerUrlMessage": "已設定 <tokenEnv>{{tokenEnv}}</tokenEnv>。請在下方輸入 Gitea 伺服器位址（或設定 <baseUrlEnv>{{baseUrlEnv}}</baseUrlEnv>），確保 Pelago 僅向你的 Gitea 主機傳送權杖。"
+        "tokenNeedsServerUrlMessage": "已設定 <tokenEnv>{{tokenEnv}}</tokenEnv>。請在下方輸入 Gitea 伺服器位址（或設定 <baseUrlEnv>{{baseUrlEnv}}</baseUrlEnv>），確保 Pelago 僅向你的 Gitea 主機傳送權杖。",
+        "invalidServerUrl": "請輸入有效的 http:// 或 https:// Gitea 伺服器位址。",
+        "serverUrlPlaceholder": "https://git.company.com",
+        "serverUrlLabel": "Gitea 伺服器位址",
+        "saveServerUrl": "儲存",
+        "configureServerUrlMessage": "公開存放庫會自動從其 Git 遠端位址偵測。對於私有存放庫，請設定 <tokenEnv>{{tokenEnv}}</tokenEnv> 並在下方輸入你的 Gitea 伺服器位址（或設定 <baseUrlEnv>{{baseUrlEnv}}</baseUrlEnv>）。"
       }
     },
     "windowMaterial": {
@@ -119,13 +238,118 @@
     },
     "uninstall": {
       "summary": {
-        "service": "<cmd>pelago serve</cmd> 伺服器"
+        "service": "<cmd>pelago serve</cmd> 伺服器",
+        "problems_one": "刪除應用程式前，還有 1 個項目需要你處理。"
+      },
+      "hookTargets": {
+        "agents_one": "1 個代理程式",
+        "sshHosts_one": "1 個 SSH 主機"
+      }
+    },
+    "notifications": {
+      "dockUnreadBadge": {
+        "label": "Dock 圖示未讀計數",
+        "description": "在 Dock 圖示上顯示有多少個工作區有未讀活動。預設關閉。",
+        "search": {
+          "dock": "Dock",
+          "badge": "徽章",
+          "unread": "未讀"
+        }
+      }
+    },
+    "automaticUpdates": {
+      "modeOff": "關閉",
+      "modeNotify": "僅檢查",
+      "modeAuto": "自動安裝",
+      "modeOffDescription": "不進行背景檢查，可隨時手動檢查更新。",
+      "modeNotifyDescription": "在背景檢查更新，並在更新就緒時通知你。",
+      "modeAutoDescription": "自動下載符合條件的更新，並在重新啟動時自動安裝。",
+      "teamDisabled": "已由團隊停用",
+      "teamRequired": "由團隊強制要求"
+    },
+    "keepAwake": {
+      "teamDisabled": "你的團隊已關閉「保持電腦喚醒」功能。"
+    },
+    "artifacts": {
+      "hostReadFailed": "無法從 {{host}} 載入產物發佈設定。",
+      "hostUnsupported": "{{host}} 上無法使用產物發佈功能。"
+    },
+    "deleteAccount": {
+      "groupTitle": "Pelago 雲端帳戶",
+      "error": {
+        "rateLimitedTitle": "請求過於頻繁",
+        "expiredTitle": "工作階段已過期",
+        "previewTitle": "無法檢查你的帳戶",
+        "previewDetail": "請重試，或聯絡 <mail>Pelago 支援</mail>。",
+        "rateLimitedDetail": "請稍候一分鐘後再試。",
+        "expiredDetail": "請重新登入以檢查你的帳戶。若你已發起刪除，請查看電子郵件。",
+        "startRateLimitedDetail": "未做任何變更。請稍候一分鐘後再試。",
+        "alreadyFrozenTitle": "帳戶已鎖定",
+        "alreadyFrozenDetail": "請聯絡 <mail>Pelago 支援</mail> 尋求協助。",
+        "afterFreezeTitle": "刪除已啟動，但發生問題",
+        "afterFreezeDetail": "我們已收到通知。請查看電子郵件或聯絡 <mail>Pelago 支援</mail>。",
+        "afterFreezeToast": "我們已收到通知。請查看電子郵件或聯絡 Pelago 支援。",
+        "unknownOutcomeDetail": "重試前請先查看電子郵件或重新檢查。如有疑問請聯絡：<mail>Pelago 支援</mail>。",
+        "startTitle": "無法啟動刪除流程",
+        "startDetail": "未做任何變更。請重試，或聯絡 <mail>Pelago 支援</mail>。",
+        "unknownOutcomeTitle": "無法確認刪除結果"
+      },
+      "toast": {
+        "title": "正在刪除你的 Pelago 雲端帳戶",
+        "description": "你已登出，我們已寄送電子郵件至 {{email}}。",
+        "descriptionSignOutFailed": "我們已寄送電子郵件至 {{email}}。請手動登出以清除此裝置上的登入資訊。"
+      },
+      "dialogTitle": "要刪除你的 Pelago 雲端帳戶嗎？",
+      "dialogDescription": "此操作將永久刪除你的 Pelago 雲端帳戶（<email>{{email}}</email>）及其雲端資料，且無法復原。",
+      "teamBlockedDescription": "自助刪除僅適用於尚未加入任何團隊的帳戶。",
+      "catchAllBlockedDescription": "無法自動刪除此帳戶。",
+      "dialogDescriptionNoEmail": "此操作將永久刪除你的 Pelago 雲端帳戶及其雲端資料，且無法復原。",
+      "localDataStays": "此電腦上的專案與檔案會完整保留。",
+      "confirmEmailLabel": "輸入 <email>{{email}}</email> 以確認",
+      "close": "關閉",
+      "cancel": "取消",
+      "checkAgain": "重新檢查",
+      "tryAgain": "重試",
+      "confirmButton": "刪除帳戶",
+      "checking": "正在檢查你的帳戶…",
+      "readyAnnouncement": "帳戶檢查完成。請輸入你的電子郵件以確認。",
+      "blocker": {
+        "manualSupportDetail": "我們將透過 Pelago 支援協助你完成刪除。",
+        "emailSupport": "聯絡 Pelago 支援",
+        "ownerTitle": "你是 {{name}} 的擁有者",
+        "ownerTitleGeneric": "你是某個團隊的擁有者",
+        "memberTitle": "你仍是 {{name}} 的成員",
+        "memberTitleGeneric": "你仍屬於某個團隊",
+        "ownerDetail": "請先將擁有者權限轉移給他人並請對方將你移出團隊，或直接刪除該團隊。",
+        "memberDetail": "請先請 {{name}} 的管理員將你移出團隊，然後再刪除你的帳戶。",
+        "memberDetailGeneric": "請先請團隊管理員將你移出團隊，然後再刪除你的帳戶。",
+        "openTeam": "開啟團隊"
+      },
+      "title": "刪除 Pelago 雲端帳戶",
+      "description": "永久刪除你的 Pelago 雲端帳戶及其雲端資料。",
+      "triggerButton": "刪除帳戶…",
+      "keywords": {
+        "deleteAccount": "刪除帳戶",
+        "removeAccount": "移除帳戶",
+        "erase": "清除",
+        "closeAccount": "註銷帳戶",
+        "gdpr": "GDPR"
+      },
+      "nativeConfirm": {
+        "confirm": "刪除帳戶",
+        "cancel": "取消",
+        "message": "要刪除 Pelago 帳戶 {{email}} 嗎？",
+        "detail": "此操作將永久刪除你的 Pelago 雲端帳戶，並在所有裝置上登出，且無法復原。"
       }
     }
   },
   "updates": {
     "installOnQuit": {
       "quit": "結束 Pelago"
+    },
+    "failure": {
+      "rateLimitedInMinutes_one": "已達 GitHub 速率限制。請約 {{count}} 分鐘後再試。",
+      "rateLimitedInMinutesSignedOut_one": "已達 GitHub 速率限制。請約 {{count}} 分鐘後再試，或執行 `gh auth login`，讓 Pelago 使用你帳戶的較高額度。"
     }
   },
   "auto": {
@@ -159,7 +383,8 @@
           "artifactsDescription": "發佈 HTML 與 Markdown 檔案，並在 Pelago 中統一管理所有分享連結。",
           "relayTitle": "雲端中繼（Cloud Relay）",
           "relayDescription": "透過行動網路或任意 Wi-Fi 將行動端伴侶 App 連線至本機桌面端。",
-          "searchDescription": "登入或登出可選的上游相容雲端帳號（onorca.dev），用於分享產物與雲端中繼。"
+          "searchDescription": "登入或登出可選的上游相容雲端帳號（onorca.dev），用於分享產物與雲端中繼。",
+          "mdmManaged": "你的組織要求在此裝置上登入。"
         },
         "AppearancePane": {
           "d2b4ddbea0": "顯示行動端協同按鈕",
@@ -212,7 +437,9 @@
           "installHostPlaceholder": "選擇尚未安裝 Pelago 的 SSH 主機",
           "setUpDone": "已在 {{name}} 上完成 Pelago 設定。",
           "settingUpInBackground": "正在背景中設定 {{name}} 上的 Pelago。完成後會顯示在清單中。",
-          "setUpOnSshHost": "在 SSH 主機上設定 Pelago"
+          "setUpOnSshHost": "在 SSH 主機上設定 Pelago",
+          "updatesCount_one": "有 {{count}} 項可用更新",
+          "sharedLinks_one": "已共用 · {{count}} 條連結"
         },
         "managedServers": {
           "outcome": {
@@ -288,7 +515,20 @@
         },
         "appearance": {
           "search": {
-            "aff6e6afdf": "IDE 字型"
+            "aff6e6afdf": "IDE 字型",
+            "deepseekTitle": "DeepSeek 餘額",
+            "deepseekDescription": "在狀態列中顯示你的 DeepSeek API 預付餘額。",
+            "deepseek": "deepseek",
+            "balance": "餘額",
+            "copilot": {
+              "title": "GitHub Copilot 用量",
+              "description": "在狀態列中顯示 GitHub Copilot CLI 的 AI 額度。",
+              "kw": {
+                "copilot": "copilot",
+                "github": "github",
+                "aic": "AI 額度"
+              }
+            }
           }
         },
         "GeneralEditorSettingsSection": {
@@ -355,11 +595,57 @@
           "detailsUnavailable": "DeepSeek API 金鑰詳情僅可在執行 Pelago 的電腦上讀取。",
           "usingEnvHelp": "Pelago 從此電腦的環境變數讀取 DEEPSEEK_API_KEY。在下方儲存金鑰即可覆寫。",
           "usingEnvOnHostHelp": "Pelago 從 {{host}} 的環境變數讀取 DEEPSEEK_API_KEY。在下方儲存金鑰即可覆寫。",
-          "hostOnly": "請在執行 Pelago 的電腦上的桌面應用程式中變更 DeepSeek API 金鑰。"
+          "hostOnly": "請在執行 Pelago 的電腦上的桌面應用程式中變更 DeepSeek API 金鑰。",
+          "title": "DeepSeek API",
+          "subtitle": "在狀態列與手機上追蹤你的 DeepSeek API 預付餘額。",
+          "consoleLink": "取得 API 金鑰",
+          "keyStored": "API 金鑰已儲存",
+          "keyStoredHelp": "儲存於本機，只會傳送至 api.deepseek.com 用於查詢餘額，優先順序高於 DEEPSEEK_API_KEY。",
+          "keyStoredOnHostHelp": "儲存於 {{host}} 上，只會從該主機傳送至 api.deepseek.com 用於查詢餘額，優先順序高於 DEEPSEEK_API_KEY。",
+          "usingEnv": "正在使用環境變數中的 DEEPSEEK_API_KEY",
+          "notConfigured": "尚未連結 DeepSeek API 金鑰",
+          "notConfiguredHelp": "在下方儲存 DeepSeek API 金鑰，或在環境變數中設定 DEEPSEEK_API_KEY。",
+          "notConfiguredOnHostHelp": "在下方儲存 DeepSeek API 金鑰，或在 {{host}} 上設定 DEEPSEEK_API_KEY。",
+          "refreshBalance": "重新整理餘額",
+          "keyTitle": "API 金鑰",
+          "saved": "已儲存",
+          "notSaved": "未儲存",
+          "keyPlaceholder": "貼上你的 DeepSeek API 金鑰（sk-...）",
+          "replace": "取代",
+          "save": "儲存",
+          "forgetKey": "忘記金鑰",
+          "keyHelp": "僅以唯讀方式請求 GET api.deepseek.com/user/balance，用於顯示你剩餘的美元或人民幣餘額。",
+          "balanceTitle": "帳戶餘額",
+          "balanceDescription": "已連結 DeepSeek API 帳戶的即時預付餘額。",
+          "keyDescription": "貼上來自 platform.deepseek.com 的 API 金鑰。金鑰儲存於本機（系統支援時加密），只會傳送至 api.deepseek.com 用於查詢餘額。",
+          "keyOnHostDescription": "貼上來自 platform.deepseek.com 的 API 金鑰。金鑰儲存於 {{host}} 上，只會從該主機傳送至 api.deepseek.com 用於查詢餘額。",
+          "keySaved": "DeepSeek API 金鑰已儲存。",
+          "keySaveFailed": "DeepSeek API 金鑰更新失敗。"
         },
         "CopilotAccountsSection": {
           "subtitle": "顯示此電腦上 Copilot CLI 登入帳戶的 AI 額度用量。Pelago 絕不會使用或儲存你的 GitHub 權杖。",
-          "signedInFrom": "已登入。Pelago 從 {{source}} 讀取 AI 額度。"
+          "signedInFrom": "已登入。Pelago 從 {{source}} 讀取 AI 額度。",
+          "source": {
+            "ghCli": "GitHub CLI",
+            "cliCache": "Copilot CLI 快取"
+          },
+          "title": "GitHub Copilot",
+          "settingsLink": "Copilot 設定",
+          "loading": "載入中…",
+          "signedIn": "已登入",
+          "signedInGeneric": "已透過此電腦上的 Copilot CLI 登入。",
+          "ghMismatch": "GitHub CLI 已以 @{{ghLogin}} 身分登入；目前使用 @{{copilotLogin}} 的 Copilot CLI 快取。",
+          "signedOut": "在此電腦上找不到 GitHub Copilot CLI 登入資訊",
+          "signedOutHelp": "請在終端機中執行 copilot login，然後點選此處的「重新整理用量」。",
+          "statusLoadFailed": "無法讀取 Copilot CLI 登入狀態",
+          "refreshUsage": "重新整理用量",
+          "usageTitle": "AI 額度",
+          "usageDescription": "狀態列顯示你剩餘的 AI 額度。Chat 與 Completions 會顯示在用量詳情中。",
+          "aicRemaining": "剩餘 AI 額度",
+          "resets": "{{when}} 重設",
+          "staleUsage": "上次已知用量 — 最近一次重新整理失敗：{{reason}}",
+          "usageLabel": "用量",
+          "noAllowance": "Copilot 回報此帳戶沒有 AI 額度。"
         },
         "ShortcutTerminalPolicyControl": {
           "0f55c6f15c": "快捷鍵衝突時，選擇由 Pelago 或目前焦點終端機優先處理。",
@@ -531,7 +817,9 @@
           "title": "重新啟動 Pelago 伺服器",
           "description": "Pelago 會透過目前的連線，重新啟動此主機上的伺服器。只有主機上沒有終端機正在執行時，才能重新啟動，因為仍開啟的終端機會持續處於斷線狀態。請先關閉終端機。",
           "terminalsUnknown": "Pelago 無法確認此主機上是否有終端機正在執行，因此未重新啟動 Pelago 伺服器。",
-          "terminalsRunning_other": "此主機上仍有 {{count}} 個終端機正在執行。請先關閉，再重新啟動 Pelago 伺服器。"
+          "terminalsRunning_other": "此主機上仍有 {{count}} 個終端機正在執行。請先關閉，再重新啟動 Pelago 伺服器。",
+          "terminalsRunning_one": "此主機上仍有 {{count}} 個終端機正在執行。請先關閉它，再重新啟動 Pelago 伺服器。",
+          "keptChatsRunning": "此主機上仍有保留的聊天。請先關閉這些聊天與所有執行中的終端機，再重新啟動 Pelago 伺服器。"
         },
         "SshRestoreRemovedHosts": {
           "description": "在 Pelago 中移除的 ~/.ssh/config 主機，將重新出現在「設定」與所有主機選取器中。"
@@ -556,6 +844,76 @@
         "WslCliRegistration": {
           "d8216eb22e": "這會移除 WSL shell 命令，Pelago 本身仍安裝在 Windows 上。",
           "7ee4e52b99": "Pelago 將註冊 {{value0}}，以便該命令能從 WSL 終端機執行。"
+        },
+        "BrowserProfileRow": {
+          "removeFailed": "無法移除設定檔「{{value0}}」。"
+        },
+        "ExperimentalPane": {
+          "activityCenter": {
+            "title": "活動中心",
+            "description": "應用程式導覽列上的統一收件匣，彙整需要你關注的代理程式與機器人。",
+            "copy": "在應用程式導覽列中新增「活動」收件匣，彙整等待你處理的代理程式、未讀的完成通知與機器人請求。需要啟用應用程式導覽列。",
+            "toggleLabel": "切換活動中心",
+            "confirmAppRailTitle": "要為活動中心開啟應用程式導覽列嗎？",
+            "confirmAppRailDescription": "活動中心位於應用程式導覽列上。開啟它也會一併開啟「應用程式導覽列」實驗性功能。",
+            "confirmAppRailCancel": "取消",
+            "confirmAppRailConfirm": "同時開啟"
+          }
+        },
+        "RuntimeEnvironmentsPane": {
+          "removeDefaultServerRowMenuDescription": "此伺服器目前是新專案的預設主機。移除前請先從其他伺服器的 ⋯ 選單變更預設主機。現有的主機工作階段不會受到影響。",
+          "connectedNewProjectsRowMenuHint": "已連線至 {{value0}}。若要預設在此處建立新專案，請在它的 ⋯ 選單中選擇「在此開啟新專案」。",
+          "removeDefaultServerRowMenuBlocked": "此伺服器目前是新專案的預設主機。移除前請先從其他伺服器的 ⋯ 選單變更預設主機。"
+        },
+        "accounts": {
+          "search": {
+            "deepseek": {
+              "title": "DeepSeek API",
+              "description": "在狀態列與手機上追蹤你的 DeepSeek API 預付餘額。",
+              "kw": {
+                "deepseek": "deepseek",
+                "dsh": "dsh",
+                "balance": "餘額"
+              }
+            },
+            "copilot": {
+              "title": "GitHub Copilot 用量",
+              "description": "從此電腦上的 Copilot CLI 登入資訊讀取的 AI 額度。",
+              "kw": {
+                "copilot": "copilot",
+                "github": "github",
+                "aic": "aic",
+                "credits": "AI 額度"
+              }
+            }
+          }
+        },
+        "experimental": {
+          "search": {
+            "activityCenter": {
+              "title": "活動中心",
+              "description": "應用程式導覽列上的統一收件匣，彙整需要你關注的代理程式與機器人。",
+              "activity": "活動",
+              "activityCenter": "活動中心",
+              "inbox": "收件匣",
+              "notifications": "通知",
+              "agents": "代理程式",
+              "bots": "機器人"
+            }
+          }
+        },
+        "RemoteServerUpdateStatus": {
+          "pinnedUpdateUnsupportedHelp": "遠端更新已關閉：此伺服器版本過舊，無法套用團隊的更新原則。請先在伺服器上手動更新一次 Pelago，以啟用自動更新。",
+          "updatesDisabledByPolicyHelp": "遠端更新已關閉：你的團隊已停用 Pelago 更新。",
+          "managedOverSshRowMenuHelp": "此桌面端透過 SSH 更新此伺服器。請在「遠端 Pelago 伺服器」中開啟它的 ⋯ 選單，然後選擇「更新此主機上的 Pelago」。"
+        },
+        "SshPaneToolbar": {
+          "hostCount_one": "{{count}} 台主機"
+        },
+        "RepositoryRemoveProjectSection": {
+          "hostCount_one": "{{count}} 台主機",
+          "checkoutCount_one": "{{count}} 個檢出副本",
+          "terminalWarning_one": "此專案中 {{count}} 個已開啟的終端機將被關閉。"
         }
       },
       "sidebar": {
@@ -566,7 +924,9 @@
         },
         "SidebarWorkspaceOptionsMenu": {
           "folderPathOnly": "資料夾路徑",
-          "clearProjectFilter": "清除專案篩選"
+          "clearProjectFilter": "清除專案篩選",
+          "optionsActiveFilters_one": "工作區選項（{{count}} 個篩選條件已啟用）",
+          "optionsFilterCount_one": "工作區選項（{{count}} 個篩選條件）"
         },
         "WorktreeCardMeta": {
           "cliCreated": "由 CLI 建立"
@@ -575,14 +935,18 @@
           "removeDescriptionSsh": "此操作僅將 {{name}} 從 Pelago 中移除。檔案仍保留在 {{host}} 上 — 重新新增該 SSH 主機即可恢復。",
           "removeDescriptionLocal": "此操作僅將 {{name}} 從 Pelago 中移除。檔案仍保留在你的磁碟上。",
           "removeDescriptionVmRecipe": "這會從 Pelago 中移除 {{name}}。其虛擬機器環境範本決定是否永久刪除環境及其檔案。",
-          "linkedWorkspaceWarning_other": "此專案中的 {{count}} 個工作區也會從 Pelago 中移除。"
+          "linkedWorkspaceWarning_other": "此專案中的 {{count}} 個工作區也會從 Pelago 中移除。",
+          "linkedWorkspaceWarning_one": "此專案中的 {{count}} 個工作區也會從 Pelago 中移除。",
+          "openTerminalWarning_one": "此專案中開啟的 {{count}} 個終端機將會關閉。"
         },
         "HostRemoveDialog": {
           "4d5e6f7a8b": "這會開啟 Pelago 伺服器設定，你可以在那裡移除此伺服器。",
           "alsoForgetLocalHint": "僅從 Pelago 中清除。遠端檔案、工作樹和分支不受影響。",
           "wslHostEndsTerminalsUnlessShared": "從 Pelago 移除 {{value0}}。除非此電腦上開啟的另一個 Pelago 正在使用它，否則也會結束其開啟的終端機，並停止該發行版中的 Pelago 伺服器。發行版中的檔案不受影響。",
           "hostKeepsWorkspaces_other": "從這部電腦移除 {{host}} 及其憑證。其 {{count}} 個工作區會保留在 Pelago 中，遠端檔案不會受到影響。",
-          "alsoRemoveWorkspaces_other": "同時從 Pelago 移除這 {{count}} 個工作區"
+          "alsoRemoveWorkspaces_other": "同時從 Pelago 移除這 {{count}} 個工作區",
+          "hostKeepsWorkspaces_one": "從這部電腦移除 {{host}} 及其憑證。其 {{count}} 個工作區會保留在 Pelago 中，遠端檔案不會受到影響。",
+          "alsoRemoveWorkspaces_one": "同時從 Pelago 移除此工作區"
         },
         "AddRemoteHostDialog": {
           "serverDescription": "與同一網路中另一台電腦上的 Pelago 配對。",
@@ -596,10 +960,93 @@
           "identityFileFromConfigHint": "刻意留空：Pelago 會使用 ~/.ssh/config 為 {{value0}} 解析出的所有金鑰。輸入路徑即可只使用該金鑰。",
           "pairingHelpShareComputer": "在另一台電腦的「設定 → 遠端 Pelago 伺服器 → 共用此電腦」中建立。",
           "sshImportSynced_other": "已將 {{count}} 個主機新增至 Pelago。",
-          "pairingCodePlaceholder": "pelago://pair?code=..."
+          "pairingCodePlaceholder": "pelago://pair?code=...",
+          "sshImportSynced_one": "已將 {{count}} 個主機新增至 Pelago。"
         },
         "ForgetSshWorkspaceDialog": {
           "forget": "從 Pelago 中移除"
+        },
+        "local": {
+          "base": {
+            "ref": {
+              "suggestion": {
+                "toast": {
+                  "promptBody_one": "本機 {{branch}} 落後 <count>{{count}} 個提交</count>。Pelago 可以自動同步，讓 AI 差異比較保持準確。"
+                }
+              }
+            }
+          }
+        },
+        "AddRepoNestedImportStep": {
+          "foundRepositories_one": "在 {{path}} 中找到 {{count}} 個存放庫。"
+        },
+        "DeleteWorktreeDialog": {
+          "removeBatchFolder_one": "從 Pelago 移除 <target>{{count}} 個工作區</target>。磁碟上的專案資料夾不會被刪除。",
+          "removeBatchMixed_one": "從 Pelago 移除 <target>{{count}} 個工作區</target>。Git 工作樹也會從 git 和磁碟中移除；資料夾工作區只會移除 Pelago 中的工作區項目。",
+          "removeBatchGit_one": "刪除 {{count}} 個工作樹及其分支（未合併的分支會保留）。"
+        },
+        "DeleteWorktreeDirtyChangeHint": {
+          "moreLoadedPaths_one": "以及另外 {{count}} 個已載入的路徑"
+        },
+        "ImportedWorktreesVisibilityLine": {
+          "moreLocations_one": "另有 {{count}} 個位置"
+        },
+        "ProjectGroupDeleteDialog": {
+          "removeContainedProjects_one": "移除內含的 {{count}} 個專案",
+          "moreProjects_one": "另有 {{count}} 個"
+        },
+        "SetupScriptCodeBlock": {
+          "showMore_one": "再顯示 {{count}} 行"
+        },
+        "SidebarRepositoryFilterSection": {
+          "selectedProjects_one": "{{count}} 個專案"
+        },
+        "sidebarHostOptions": {
+          "visibleHosts_one": "{{count}} 個主機"
+        },
+        "WorkspaceKanbanDrawerHeader": {
+          "selectedCount_one": "已選取 {{count}} 項"
+        },
+        "WorktreeCardPorts": {
+          "livePorts_one": "{{count}} 個作用中的連接埠"
+        },
+        "WorktreeList": {
+          "groupCreateFailed": "無法建立專案群組",
+          "groupCreateFailedDesc": "Pelago 無法向專案所在的主機確認新的專案群組。請在重新連線後先核對專案群組，再重試。",
+          "showChildWorkspaces_one": "顯示 {{count}} 個子工作區",
+          "hideChildWorkspaces_one": "隱藏 {{count}} 個子工作區",
+          "childCount_one": "{{count}} 個子項目",
+          "groupProjectsRemained_one": "刪除群組後，原先內含的 {{count}} 個專案中仍保留了 {{remaining}} 個。",
+          "projectGroupRefreshSuccess_one": "已將 {{count}} 個專案新增至 {{group}}"
+        },
+        "WorktreeVisibilityDialog": {
+          "searchHiddenPlaceholder_one": "搜尋 {{count}} 個工作樹…"
+        },
+        "NewExternalWorktreesInboxLine": {
+          "hiddenWorktreesNoun_one": "隱藏的工作樹",
+          "reviewHiddenWorktrees_one": "檢視 {{scope}} 中 {{count}} 個隱藏的工作樹"
+        },
+        "WorkspaceKanbanSearchField": {
+          "workspacesMatch_one": "{{count}} 個工作區中有 {{matchCount}} 個符合"
+        },
+        "RepoScanUnavailableIndicator": {
+          "cardTitle": "無法掃描工作樹",
+          "xcodeLicenseCause": "請先接受 Xcode 授權協議再執行 Git。",
+          "developerToolsCause": "缺少 Apple 開發者工具。",
+          "architectureMismatchCause": "Git 與此主機的 CPU 架構不相符。",
+          "details": "詳情",
+          "retryButton": "重試",
+          "copyDetails": "複製詳情",
+          "copied": "已複製"
+        },
+        "LocalGitToolchainScanBanner": {
+          "affectedProjects_one": "{{count}} 個專案的工作樹掃描已暫停"
+        },
+        "worktreeCardModel": {
+          "sparsePreviewMore_one": "{{preview}}，另有 {{count}} 個"
+        },
+        "HostSectionHeader": {
+          "workspaceCount_one": "{{count}} 個工作區"
         }
       },
       "setup": {
@@ -620,6 +1067,66 @@
           },
           "SshStatusSegment": {
             "runtime_unavailable_transport_up": "Pelago 不可用"
+          },
+          "PortsStatusSegment": {
+            "portsAria_one": "連接埠，{{count}} 個工作區連接埠",
+            "portsTooltipWithExternal_one": "連接埠 — {{count}} 個工作區連接埠 · {{externalCount}} 個外部連接埠",
+            "portsTooltip_one": "連接埠 — {{count}} 個工作區連接埠"
+          },
+          "StatusBar": {
+            "rateLimitResetsUnsupportedWsl_one": "可重設速率限制 {{count}} 次 · 尚不支援 WSL",
+            "rateLimitResetsAvailable_one": "可重設速率限制 {{count}} 次",
+            "staleCodexSessions_one": "{{count}} 個 Codex 工作階段仍在使用舊帳戶。",
+            "deepseekUsageMenu": "DeepSeek 餘額",
+            "copilotUsageMenu": "Copilot 用量"
+          },
+          "SkillUpdateStatusSegment": {
+            "runningSkills_one": "正在更新 {{count}} 個技能…"
+          },
+          "WorkspaceSpaceManagerPanel": {
+            "removedFromSpace_one": "已從空間中移除 {{count}} 個工作區。",
+            "topLevelItems_one": "{{formattedCount}} 個頂層項目",
+            "selectedCount_one": "已選取 {{count}} 項"
+          },
+          "tooltip": {
+            "rateLimitResetsAvailable_one": "可重設速率限制 {{count}} 次",
+            "deepseek": {
+              "expired": {
+                "apiKey": "DeepSeek API 金鑰遭到拒絕，請在「設定」中更換。"
+              }
+            }
+          },
+          "RemoteServerUpdateStatusSegment": {
+            "failedCount_one": "{{count}} 個伺服器更新失敗",
+            "updatedCount_one": "已更新 {{count}} 個伺服器"
+          },
+          "NativeChatResumeStatusSegment": {
+            "chatsFailedLabel_one": "{{count}} 個代理程式恢復失敗",
+            "resumedLabelCount_one": "已恢復 {{count}} 個代理程式",
+            "checkLabelCount_one": "{{count}} 個代理程式待檢查",
+            "labelCount_one": "{{count}} 個代理程式待恢復"
+          },
+          "workspaceSpaceDecision": {
+            "activeAgents_one": "{{count}} 個作用中的代理程式",
+            "liveTerminalTabs_one": "{{count}} 個終端機分頁中有 {{live}} 個執行中",
+            "changedFiles_one": "{{count}} 個已變更的檔案",
+            "editorFilesOpen_one": "編輯器中開啟了 {{count}} 個檔案",
+            "dirtyEditorBuffers_one": "{{count}} 個未儲存的編輯器緩衝區",
+            "openFiles_one": "{{count}} 個開啟的檔案",
+            "browserTabsOpen_one": "開啟了 {{count}} 個瀏覽器分頁"
+          },
+          "workspaceSpaceFormat": {
+            "scanningRepos_one": "正在掃描 {{scanned}} / {{count}} 個存放庫 · {{current}}"
+          },
+          "prepaidBalance": {
+            "balanceTitle": "餘額",
+            "noBalanceEntries": "未回傳餘額資訊",
+            "insufficientBalance": "餘額不足，無法呼叫 API",
+            "currencyBalance": "餘額（{{currency}}）",
+            "toppedUp": "儲值餘額 {{amount}}",
+            "granted": "贈金餘額 {{amount}}",
+            "splitShort": "（儲值 {{toppedUp}} · 贈金 {{granted}}）",
+            "insufficientShort": "餘額不足"
           }
         }
       },
@@ -632,7 +1139,10 @@
           "shareSignInCopy": "登入可選的雲端帳戶即可託管公開產物連結；全部本機核心功能均免帳戶使用。",
           "signIn": "登入雲端帳戶（可選）",
           "unconfiguredCopy": "本機尚未設定可選的雲端登入；本機工作區產物無需帳戶即可正常使用。",
-          "signInAgain": "請重新登入可選的雲端帳戶以載入線上產物。"
+          "signInAgain": "請重新登入可選的雲端帳戶以載入線上產物。",
+          "deleteManyDescription_one": "{{count}} 個成品將無法再透過其公開連結存取。",
+          "deleteBatchStopped_one": "無法刪除「{{name}}」。另有 {{count}} 個未刪除。",
+          "deleted_one": "已刪除 {{count}} 個產出物"
         },
         "ArtifactPublishButton": {
           "accountTitle": "雲端帳戶（可選）"
@@ -640,6 +1150,9 @@
         "artifact-publish-flow": {
           "bba20daa6d": "請先登入可選的雲端帳戶後再試。",
           "e2ed5acd8c": "Pelago 無法讀取此檔案，請從工作區重新開啟後再試。"
+        },
+        "ArtifactListSelectionBar": {
+          "selected_one": "已選取 {{count}} 項"
         }
       },
       "onboarding": {
@@ -650,7 +1163,8 @@
           "ff92d15436": "當 AI 員工完成任務或需要你拍板時，Pelago 會及時通知你。"
         },
         "AgentStep": {
-          "agentNotOnPath": "<agent>{{agent}}</agent> 尚未安裝到 PATH 中。Pelago 將先將其設為預設引擎，您隨時可以安裝。"
+          "agentNotOnPath": "<agent>{{agent}}</agent> 尚未安裝到 PATH 中。Pelago 將先將其設為預設引擎，您隨時可以安裝。",
+          "showMoreAgents_one": "再顯示 {{count}} 個代理程式 →"
         }
       },
       "mobile": {
@@ -676,6 +1190,33 @@
         },
         "CustomNetworkAddressDialog": {
           "placeholder": "home.example.com:8443 或 https://example.com/pelago"
+        },
+        "DesktopPairingNotificationToast": {
+          "dismiss": "關閉",
+          "revokedTitle": "存取權限已撤銷",
+          "revokedOfferBody": "此配對連結已失效，無法再使用。",
+          "revokedDeviceBody": "{{deviceName}} 已中斷連線，且無法再重新連線。",
+          "cliMobileTitle": "已建立手機配對連結",
+          "cliRuntimeTitle": "已建立遠端存取連結",
+          "pairedMobileTitle": "手機已配對",
+          "pairedRuntimeTitle": "遠端用戶端已配對",
+          "cliBadge": "CLI",
+          "localBadge": "本機",
+          "relayBadge": "中繼",
+          "cliBody": "透過此電腦上的命令列建立。若你並未執行過 <code>orca pair</code>，請立即撤銷。",
+          "pairedLoopbackBody": "{{deviceName}} 已從此電腦連線。若這並非你的預期操作，請撤銷存取權限。",
+          "pairedPublicBody": "{{deviceName}} 已從外部網路連線。若這並非你的預期操作，請撤銷存取權限。",
+          "pairedRelayBody": "{{deviceName}} 已透過 Pelago Relay 連線。",
+          "pairedLocalNetworkBody": "{{deviceName}} 已在區域網路中連線。",
+          "revokeError": "無法撤銷存取權限。請開啟「設定」檢視已連線的裝置。",
+          "manage": "管理",
+          "revoking": "正在撤銷…",
+          "revoke": "撤銷",
+          "publicBadge": "外部網路",
+          "defaultDeviceName": "一台裝置",
+          "tailnetBadge": "Tailnet",
+          "pairedTailnetBody": "{{deviceName}} 已透過 Tailnet 連線。",
+          "okay": "知道了"
         }
       },
       "crash": {
@@ -703,13 +1244,52 @@
         "install": {
           "reconnectBeforeInstalling": "安裝雲端託管技能前，請重新連線可選的雲端帳戶。",
           "reconnectForVersionHistory": "請重新連線可選的雲端帳戶以載入雲端版本歷史。",
-          "reconnectBeforeVersionChange": "切換雲端技能版本前，請重新連線可選的雲端帳戶。"
+          "reconnectBeforeVersionChange": "切換雲端技能版本前，請重新連線可選的雲端帳戶。",
+          "agentCount_one": "{{count}} 個代理程式",
+          "runnableWarningOfSelected_one": "所選的 {{count}} 個技能中有 {{affectedCount}} 個包含指令碼或二進位檔案：{{affected}}。"
         },
         "SkillInstallManagementDialog": {
           "44d118a8f7": "由 Pelago 安裝"
         },
         "SkillInstallReviewContent": {
           "66cff7a804": "貼上技能分享連結…"
+        },
+        "SkillFreshnessNudge": {
+          "title_one": "{{count}} 個已安裝的 Pelago 技能不是最新版本"
+        },
+        "SkillFreshnessUpdateDialog": {
+          "update_one": "有 {{count}} 項可用更新",
+          "current_one": "{{count}} 個技能已是最新",
+          "updated_one": "已更新 {{count}} 個技能",
+          "updateAction_one": "更新 {{count}} 個技能",
+          "upToDate_one": "{{count}} 個技能已是最新。"
+        },
+        "SkillBundleInstallOutcome": {
+          "selectedChecked_one": "已檢查 {{count}} 個所選技能。"
+        },
+        "count": {
+          "delete_one": "刪除 {{count}} 個技能",
+          "deleteFolder_one": "{{count}} 個資料夾",
+          "deleteLink_one": "{{count}} 個連結",
+          "skill_one": "{{count}} 個技能",
+          "source_one": "{{count}} 個來源",
+          "file_one": "{{count}} 個檔案",
+          "link_one": "{{count}} 個連結",
+          "result_one": "{{count}} 個結果",
+          "share_one": "分享 {{count}} 個技能",
+          "install_one": "安裝 {{count}} 個技能",
+          "retry_one": "重試 {{count}} 個技能",
+          "deleted_one": "已刪除 {{count}} 個技能"
+        },
+        "share": {
+          "script_one": "{{count}} 個指令碼",
+          "executable_one": "{{count}} 個執行檔"
+        },
+        "SkillDelete": {
+          "nothing_one": "所選的 {{count}} 個技能無法從這裡刪除。"
+        },
+        "managedRemoval": {
+          "removedPreserved_one": "已移除 {{removed}} 個 · 已保留 {{count}} 個已修改的技能。"
         }
       },
       "linear": {
@@ -718,6 +1298,18 @@
             "dialog": {
               "d56d3629f4": "若希望 Pelago 顯示該帳號在該工作區可存取的全部團隊，建議使用完整存取權限。受限金鑰僅暴露已授權團隊，私密團隊需金鑰擁有者具備權限。"
             }
+          }
+        },
+        "project": {
+          "view": {
+            "surfaces": {
+              "scopedIssueCount_one": "範圍內有 {{count}} 個議題"
+            }
+          }
+        },
+        "scope": {
+          "selector": {
+            "teamCount_one": "{{count}} 個團隊"
           }
         }
       },
@@ -737,6 +1329,10 @@
           "ProjectViewWrapper": {
             "1850fceac8": "{{value0}}/{{value1}} 尚未新增至 Pelago。新增即可開始工作，或在 GitHub 中開啟。"
           }
+        },
+        "PRFilterSections": {
+          "labelCount_one": "{{count}} 個標籤",
+          "authorCount_one": "{{count}} 位作者"
         }
       },
       "stats": {
@@ -770,16 +1366,103 @@
         "MuseUsagePane": {
           "disabledDescription": "讀取本機 Muse 工作階段日誌以顯示 Token、模型與工作階段統計資訊。",
           "noCostNote": "Muse 工作階段日誌僅記錄 Token 而不記錄費用，因此不顯示費用估算。"
+        },
+        "UsageOverviewPane": {
+          "sessionCount_one": "{{formatted}} 個工作階段"
+        },
+        "usage": {
+          "overview": {
+            "sections": {
+              "sessionCount_one": "{{formatted}} 個工作階段",
+              "turnCount_one": "{{formatted}} 輪",
+              "eventCount_one": "{{formatted}} 個事件"
+            }
+          }
         }
       },
       "WorktreeJumpPalette": {
         "f65d992a11": "Enter",
-        "f7fda8d562": "在 Pelago 中建立工作樹或開啟分頁即可開始。"
+        "f7fda8d562": "在 Pelago 中建立工作樹或開啟分頁即可開始。",
+        "resultsFound_one": "找到 {{count}} 個結果。",
+        "itemsAvailable_one": "有 {{count}} 個可用項目。"
       },
       "right": {
         "sidebar": {
           "FileExplorerRow": {
             "a06551beee": "Enter 鍵"
+          },
+          "BulkActionBar": {
+            "selectedCount_one": "已選取 {{count}} 項"
+          },
+          "CreateHostedReviewComposer": {
+            "stopGeneratingDetails": "停止"
+          },
+          "SourceControl": {
+            "discardFailedSampleMore_one": "{{paths}}，另有 +{{count}} 個",
+            "discardFailed_one": "無法捨棄 {{count}} 個檔案的變更",
+            "compareBaseCommitsAhead_one": "領先 {{ref}} {{count}} 個提交",
+            "compareBaseCommitsBehind_one": "落後 {{ref}} {{count}} 個提交",
+            "branchFilesChangedVsBase_one": "與 {{ref}} 相比，{{count}} 個檔案已變更",
+            "noteCount_one": "{{count}} 則筆記",
+            "commitsAheadShort_one": "領先 {{count}} 個",
+            "clearNotesFromWorkspace_one": "清除此工作區中的 {{count}} 則筆記？",
+            "clearNotesFromFile_one": "清除 {{path}} 中的 {{count}} 則筆記？"
+          },
+          "checks": {
+            "panel": {
+              "content": {
+                "passingCount_one": "{{count}} 個通過",
+                "failingCount_one": "{{count}} 個失敗",
+                "pendingCount_one": "{{count}} 個等待中",
+                "unresolvedCount_one": "{{count}} 個未解決"
+              }
+            }
+          },
+          "source": {
+            "control": {
+              "compare": {
+                "summary": {
+                  "commitsAhead_one": "領先 {{ref}} {{count}} 個提交"
+                }
+              }
+            }
+          },
+          "useFileDeletion": {
+            "deleteItems_one": "刪除 {{count}} 個項目？",
+            "permanentlyDeleteItems_one": "永久刪除 {{count}} 個項目？"
+          },
+          "useFileExplorerImport": {
+            "importFailedCount_one": "無法匯入 {{count}} 個檔案。",
+            "importSkippedCount_one": "已略過 {{count}} 個檔案。"
+          },
+          "AiVaultPanel": {
+            "transcriptsSkippedCount_one": "已略過 {{count}} 份對話記錄"
+          },
+          "AiVaultSessionDetails": {
+            "recoverableEmptyDetailCount_one": "此工作階段沒有已儲存的對話，但仍有 {{count}} 個可復原項目。",
+            "queuedMessageCount_one": "{{count}} 則佇列中的訊息",
+            "subagentTranscriptCount_one": "{{count}} 份子代理程式對話記錄"
+          },
+          "github": {
+            "pr": {
+              "stack": {
+                "confirmation": {
+                  "queueDescription_one": "{{included}}GitHub 會將 {{count}} 個 PR 一起加入合併佇列。佇列會選擇合併方法，並可能分成不同群組合併。",
+                  "queueConfirm_one": "將 {{count}} 個 PR 加入佇列",
+                  "mergeDescription_one": "{{included}}GitHub 將使用 {{method}} 以原子方式合併 {{count}} 個 PR。若無法合併，則不會合併任何內容。",
+                  "mergeConfirm_one": "合併 {{count}} 個 PR"
+                },
+                "merge": {
+                  "mergeThroughLabel_one": "合併至 #{{pr}} 為止（含）· {{count}} 個 PR"
+                }
+              }
+            }
+          },
+          "AiVaultScanProgressStrip": {
+            "agentCheckedCount_one": "{{agent}}：已檢查 {{settled}} / {{total}} 筆候選歷史記錄"
+          },
+          "fileExplorerMultiDrag": {
+            "moreItems_one": "另有 +{{count}} 項"
           }
         }
       },
@@ -806,6 +1489,17 @@
           },
           "TerminalLinkActionPopover": {
             "orcaBrowser": "Pelago 瀏覽器"
+          },
+          "terminal": {
+            "drop": {
+              "handler": {
+                "skippedSymlinks_one": "已略過 {{count}} 個符號連結。",
+                "skippedItems_one": "已略過 {{count}} 個項目。",
+                "failedUploads_one": "{{count}} 個檔案上傳失敗。",
+                "uploadingFiles_one": "正在將 {{count}} 個檔案上傳至執行環境…",
+                "uploadingFilesToRemote_one": "正在將 {{count}} 個檔案上傳至遠端…"
+              }
+            }
           }
         }
       },
@@ -823,6 +1517,216 @@
         "alreadyOpen": "另一個 Pelago 視窗已開啟連線至此主機的一般 SSH 終端機。",
         "terminalUnavailable": "Pelago 無法在此處開啟終端機。",
         "openHint": "在 Pelago 無法於主機上完成設定時，仍可繼續在主機上工作。"
+      },
+      "GitHubItemDialog": {
+        "reactionCount_one": "{{count}} 個「{{reaction}}」反應",
+        "filesViewed_one": "已檢視 {{viewed}} / {{count}} 個檔案"
+      },
+      "GitLabItemDialog": {
+        "approvalsRemainingOfRequired_one": "共需 {{required}} 次核准，還差 {{count}} 次",
+        "approvalsRemaining_one": "還需 {{count}} 次核准"
+      },
+      "PullRequestPage": {
+        "statusMergedInto": "已合併至 {{base}}",
+        "statusChecksFailing_one": "{{count}} 項檢查失敗",
+        "statusChecksFailing_other": "{{count}} 項檢查失敗",
+        "statusNeedsLocalRepo": "需要本機存放庫",
+        "readyForReview": "可供審查",
+        "mergeOptions": "合併選項",
+        "moreActions": "更多操作",
+        "markedReady": "已將拉取請求標記為可供審查",
+        "markReadyFailed": "無法標記為可供審查",
+        "filesTab": "檔案",
+        "hideWhitespace": "隱藏空白字元",
+        "diffUnified": "統一",
+        "diffSplit": "並排",
+        "filesViewedShort": "已檢視 {{viewed}}/{{count}}",
+        "diffOptions": "差異選項",
+        "wrapLines": "自動換行",
+        "openFileOnGitHub": "在 GitHub 上開啟檔案",
+        "review": "審查",
+        "reviewOnGitHub": "在 GitHub 上審查"
+      },
+      "QuickOpen": {
+        "filesFound_one": "找到 {{count}} 個檔案"
+      },
+      "NativeChatResumeOnRestartModal": {
+        "activityMonitorCount_one": "正在監控 {{count}} 個背景工作",
+        "activitySubagentCount_one": "{{count}} 個子代理程式正在執行"
+      },
+      "TaskPage": {
+        "projectsFailedToLoad_one": "{{count}} 個專案中有 {{failed}} 個載入失敗",
+        "labelCount_one": "{{count}} 個標籤",
+        "memberCount_one": "{{count}} 位成員",
+        "changedFileCount_one": "{{count}} 個檔案",
+        "shownCount_one": "已顯示 {{count}} 項"
+      },
+      "repo": {
+        "NestedRepoScanLimitNotice": {
+          "seconds_one": "{{count}} 秒",
+          "folderLevels_one": "{{count}} 層資料夾",
+          "repositories_one": "{{count}} 個存放庫"
+        }
+      },
+      "new": {
+        "workspace": {
+          "manageSettings": {
+            "discardTitle": "要捨棄未儲存的變更嗎？",
+            "discardForProjectsDescription": "開啟專案設定將會關閉此表單並捨棄未儲存的變更。",
+            "discardForHostsDescription": "開啟主機設定將會關閉此表單並捨棄未儲存的變更。"
+          }
+        }
+      },
+      "editor": {
+        "CombinedDiffViewer": {
+          "changedFilesVs_one": "相較於 {{baseRef}}，有 {{count}} 個檔案變更",
+          "changedFilesIn_one": "{{compareRef}} 中有 {{count}} 個檔案變更",
+          "changedFiles_one": "{{count}} 個變更的檔案"
+        },
+        "CsvViewer": {
+          "rowCount_one": "{{formatted}} 列",
+          "columnCount_one": "{{formatted}} 欄"
+        },
+        "DiffSectionHeader": {
+          "expandSection": "展開 {{name}}",
+          "collapseSection": "摺疊 {{name}}"
+        },
+        "IpynbViewer": {
+          "cellCount_one": "{{count}} 個儲存格"
+        },
+        "CheckRunJobs": {
+          "stepsSucceeded_one": "{{count}} 個成功",
+          "stepsSkipped_one": "{{count}} 個已略過",
+          "stepsPending_one": "{{count}} 個待處理",
+          "stepsFailedOfTotal_one": "{{failed}} / {{count}} 個步驟失敗"
+        }
+      },
+      "dashboard": {
+        "DashboardAgentChildDisclosure": {
+          "hideChildAgents_one": "隱藏 {{count}} 個子代理程式",
+          "showChildAgents_one": "顯示 {{count}} 個子代理程式"
+        },
+        "DashboardAgentRow": {
+          "dispatchedAgents_one": "{{agentType}} - 已指派 {{count}} 個代理程式"
+        }
+      },
+      "automations": {
+        "AutomationDetail": {
+          "graceMinutes_one": "{{count}} 分鐘",
+          "graceHours_one": "{{count}} 小時",
+          "usageDetail_one": "{{tokens}} token · 已回報 {{known}}/{{count}} 次執行"
+        },
+        "AutomationsPage": {
+          "runUsageSummaryTokens_one": "預估 {{cost}} · {{tokens}} token"
+        },
+        "ExternalAutomationManagers": {
+          "automationCount_one": "{{count}} 個自動化"
+        },
+        "externalScope": {
+          "uncheckedHostCount_one": "無法檢查 {{count}} 台主機"
+        },
+        "AutomationRunsDashboard": {
+          "historyUnavailable_one": "{{count}} 個自動化的執行歷程無法使用。計數僅包含可用的歷程記錄。"
+        },
+        "runHistory": {
+          "runCountSummary_one": "執行 {{count}} 次 · 已完成 {{completed}} 次",
+          "occurrencesCount_one": "{{count}} 次",
+          "occurrencesWithLatestCount_one": "{{count}} 次，最近一次為 {{date}}"
+        },
+        "usage": {
+          "tokensAndCost_one": "{{tokens}} token · {{cost}}",
+          "tokens_one": "{{tokens}} token"
+        },
+        "hostSummary": {
+          "partialFailureOfHosts_one": "{{count}} 台主機中有 {{failed}} 台無法載入"
+        },
+        "recentRuns": {
+          "allRuns_one": "全部 {{count}} 次執行"
+        }
+      },
+      "activity": {
+        "ActivityPrototypePage": {
+          "threadListOptionsActiveFilters_one": "討論串清單選項（{{count}} 個篩選條件已啟用）",
+          "activityOptionsFilterCount_one": "活動選項（{{count}} 個篩選條件）"
+        },
+        "clearCompleted": {
+          "cleared_one": "已清除 {{count}} 個已完成的代理程式"
+        },
+        "ActivityTitlebarControls": {
+          "unreadCount_one": "{{count}} 則未讀"
+        }
+      },
+      "rightSidebar": {
+        "FolderWorkspaceWorktreesPanel": {
+          "attachedCount_one": "{{count}} 個附加的工作樹"
+        },
+        "FolderWorkspacePrChecksPanel": {
+          "worktreeCountLabel_one": "{{count}} 個工作樹",
+          "failingCountLabel_one": "{{count}} 個失敗",
+          "pendingCountLabel_one": "{{count}} 個等待中"
+        },
+        "FolderWorkspaceSourceControl": {
+          "changeCount_one": "{{count}} 項變更"
+        }
+      },
+      "task": {
+        "project": {
+          "source": {
+            "combobox": {
+              "hostCount_one": "{{count}} 台主機"
+            }
+          }
+        }
+      },
+      "taskSourceContextSummary": {
+        "projectCount_one": "{{count}} 個專案",
+        "selectedProjectCount_one": "已選取 {{count}} 個專案",
+        "sourceHostCount_one": "{{count}} 台來源主機",
+        "unavailableCount_one": "{{count}} 項無法使用"
+      },
+      "web": {
+        "preloadApi": {
+          "copilotAccounts": {
+            "hostOnly": "Copilot CLI 登入詳情僅可在執行 Pelago 的電腦上讀取。"
+          }
+        }
+      },
+      "prCheckCounts": {
+        "checksFailing_one": "{{count}} 項檢查失敗",
+        "checksNeedAction_one": "{{count}} 項檢查需要處理",
+        "checksPending_one": "{{count}} 項檢查待完成",
+        "checksPassingOfTotal_one": "{{count}} 項檢查中有 {{passing}} 項通過"
+      },
+      "NativeChatResumeToast": {
+        "resuming_one": "正在恢復 {{count}} 個代理程式…",
+        "stoppedOn_one": "{{machine}} 上有 {{count}} 個代理程式已停止。",
+        "stoppedUpdate_one": "Pelago 更新時有 {{count}} 個代理程式已停止。",
+        "stoppedRestart_one": "Pelago 關閉時有 {{count}} 個代理程式已停止。",
+        "failedSome_one": "無法恢復：{{total}} 個中的 {{count}} 個",
+        "resumedMany_one": "已恢復 {{count}} 個代理程式",
+        "needYou_one": "{{count}} 個需要你",
+        "resumedCount_one": "已恢復 {{count}} 個"
+      },
+      "ManagedSignInGate": {
+        "invalidTitle": "組織原則錯誤",
+        "invalidDescription": "此裝置的 Pelago 託管設定無效。請聯絡你的 IT 管理員修正此原則。",
+        "orgMismatchTitle": "需要使用組織帳戶",
+        "orgMismatchDescription": "你目前的帳戶不屬於此裝置核准的組織。請使用核准的工作帳戶登入。",
+        "offlineExpiredTitle": "重新整理你的組織工作階段",
+        "offlineExpiredDescription": "Pelago 需要線上確認你的組織工作階段。請連線至網際網路後重新整理或重新登入。",
+        "signInTitle": "登入以使用 Pelago",
+        "signInDescriptionWithDomain": "此裝置由你的組織管理。請使用你的 {{domain}} 帳戶登入以繼續。",
+        "signInDescription": "此裝置由你的組織管理。請使用工作帳戶登入以繼續。",
+        "managedBadge": "組織託管",
+        "signedInAs": "目前登入帳號：{{email}}。",
+        "refreshSession": "重新整理工作階段",
+        "signInAgain": "重新登入",
+        "signInAction": "使用組織帳戶登入",
+        "signOut": "登出",
+        "orgSwitchTitle": "切換至已核准的組織",
+        "orgSwitchDescription": "你目前所在的組織未獲此裝置核准。請切換至已核准的組織以繼續。",
+        "switchToNamedOrg": "切換至 {{org}}",
+        "switchOrg": "切換組織"
       }
     },
     "App": {
@@ -858,6 +1762,72 @@
     "web": {
       "WebConnect": {
         "27393856e4": "pelago://pair?code=..."
+      }
+    },
+    "store": {
+      "slices": {
+        "worktrees": {
+          "localBaseRefLocalOnlyCommits_one": "{{count}} 個提交僅存在於本機 {{value0}}。",
+          "localBaseRefLocalOnlyCommits_other": "{{count}} 個提交僅存在於本機 {{value0}}。",
+          "localBaseRefSync": "同步",
+          "localBaseRefSyncing": "正在同步…",
+          "localBaseRefSyncTooltip_one": "將 {{count}} 個提交移至新分支，然後與 {{value0}} 對齊",
+          "localBaseRefSyncTooltip_other": "將 {{count}} 個提交移至新分支，然後與 {{value0}} 對齊",
+          "localBaseRefStopChecking": "停止檢查 {{value0}}",
+          "localBaseRefSynced": "{{value0}} 已同步",
+          "localBaseRefSyncedMoved_one": "新分支 {{value0}} 包含你的 {{count}} 個提交",
+          "localBaseRefSyncedMoved_other": "新分支 {{value0}} 包含你的 {{count}} 個提交",
+          "localBaseRefSyncedDetail": "{{value0}} 現在與 {{value1}} 一致。",
+          "localBaseRefUndo": "復原",
+          "localBaseRefUndoing": "正在復原…",
+          "localBaseRefSyncFailed": "{{value0}} 同步失敗",
+          "localBaseRefSyncChanged": "自上次檢查以來，本機 {{value0}} 已發生變更。",
+          "localBaseRefSyncCheckedOut": "{{value0}} 目前已被檢出。",
+          "localBaseRefUndoFailed": "{{value0}} 未能還原",
+          "localBaseRefUndoUncertainTitle": "{{value0}} 還原未確認",
+          "localBaseRefUndoChanged": "自同步以來 {{value0}} 已移動。",
+          "localBaseRefUndoFailedKept": "你的提交仍保留在 {{value0}} 上。",
+          "localBaseRefSyncedCheckedOutAfter": "已開啟的 {{value0}} 檢出目錄中的檔案未被變更。",
+          "localBaseRefRestored": "已還原 {{value0}}",
+          "localBaseRefRestoredKept": "你的提交保留在 {{value0}} 上",
+          "localBaseRefSyncUncertainTitle": "{{value0}} 同步未確認",
+          "localBaseRefSyncUncertainNamed": "{{value0}} 可能包含你的提交",
+          "localBaseRefSyncUncertain": "你的提交可能位於以 {{value0}}-backup 開頭的新分支上",
+          "localBaseRefChecking": "正在檢查…",
+          "localBaseRefCheckAgain": "重新檢查",
+          "localBaseRefSyncBusy": "Pelago 仍在完成其他同步工作，請重試。",
+          "localBaseRefUndoUncertain": "{{value0}} 仍包含你的提交",
+          "localBaseRefSyncUnverifiable": "Pelago 無法確認 {{value0}} 是否未被佔用。",
+          "localBaseRefSyncNotEligible": "本機 {{value0}} 已不再符合同步條件。",
+          "localBaseRefUndoUnavailable": "復原操作已不可用。"
+        }
+      }
+    },
+    "lib": {
+      "agent": {
+        "catalog": {
+          "reasonix_label": "Reasonix"
+        }
+      },
+      "floating": {
+        "workspace": {
+          "availability": {
+            "desktopOnly": "僅限桌面應用程式使用。"
+          }
+        }
+      },
+      "feedback": {
+        "image": {
+          "attachments": {
+            "additionalErrors_one": "還有 {{count}} 張圖片無法附加。"
+          }
+        }
+      }
+    },
+    "runtime": {
+      "remoteServerUpdateErrors": {
+        "policyBlocked": "目前的更新原則不允許執行此伺服器更新。",
+        "versionMismatch": "已下載的伺服器更新在安裝前發生變動。請重新檢查後再試。"
       }
     }
   },
@@ -2581,6 +3551,47 @@
         "cancel": "取消通行金鑰",
         "openInBrowser": "在系統瀏覽器中開啟"
       }
+    },
+    "cookieImport": {
+      "errors": {
+        "fileNoValidCookies_one": "找不到有效的 Cookie。因欄位缺漏或無效，已略過 {{count}} 筆資料。"
+      },
+      "notice": {
+        "importedCount_one": "已匯入 {{countLabel}} 個 Cookie"
+      }
+    },
+    "annotatePalette": {
+      "annotateHint": "點選元素 · Shift+點選多選 · ↑↓ 瀏覽 DOM",
+      "grabHint": "點選或懸停 · Shift+點選多選 · ↑↓ 瀏覽 · C 複製 · S 截圖"
+    },
+    "grabToast": {
+      "copiedElements_one": "已複製",
+      "copiedElements_other": "已複製 {{count}} 個元素",
+      "cutElements_one": "已剪下",
+      "cutElements_other": "已剪下 {{count}} 個元素",
+      "selectedElements_one": "已選取 1 個元素",
+      "selectedElements_other": "已選取 {{count}} 個元素",
+      "removedElement": "已從選取項目中移除",
+      "selectionLimit": "每次最多選取 {{max}} 個元素"
+    },
+    "annotateNav": {
+      "parent": "選取父元素",
+      "child": "選取子元素"
+    },
+    "annotateSelection": {
+      "label": "已選元素",
+      "remove": "移除元素 {{index}}",
+      "addMore": "再新增一個元素",
+      "annotateCount": "註解（{{count}}）",
+      "copy": "複製所選元素",
+      "copyTooltip": "複製所選元素（{{mod}}C）",
+      "cut": "剪下所選元素",
+      "cutTooltip": "剪下所選元素（{{mod}}X）",
+      "clear": "清除選取",
+      "multiPlaceholder": "描述代理程式應如何修改這 {{count}} 個元素…"
+    },
+    "annotateTray": {
+      "elementCount": "{{count}} 個元素"
     }
   },
   "queueBatch": {
@@ -2644,7 +3655,39 @@
         "removalUnrecorded": "Pelago 無法記錄此次移除後仍在執行的項目：{{detail}}",
         "installLockWait_other": "正在等待此發行版中的另一個 Pelago 安裝完成。若未完成，Pelago 將在約 {{count}} 分鐘後接手。",
         "installLockWaitGivesUp_other": "正在等待此發行版中的另一個 Pelago 安裝完成。若未完成，Pelago 將在約 {{count}} 分鐘後停止等待。",
-        "installLockWaitHolderGone": "此發行版中的另一個 Pelago 安裝已停止。Pelago 將在幾秒內接手。"
+        "installLockWaitHolderGone": "此發行版中的另一個 Pelago 安裝已停止。Pelago 將在幾秒內接手。",
+        "restartGaveUp_one": "嘗試 {{count}} 次後仍無法重新啟動 {{distro}} 中的 Pelago 伺服器",
+        "installLockWait_one": "正在等待此發行版中的另一個 Pelago 安裝完成。若未完成，Pelago 將在約 {{count}} 分鐘後接手。",
+        "installLockWaitGivesUp_one": "正在等待此發行版中的另一個 Pelago 安裝完成。若未完成，Pelago 將在約 {{count}} 分鐘後停止等待。"
+      }
+    },
+    "agentSummary": {
+      "agentCount_one": "{{count}} 個代理程式",
+      "stateCount": {
+        "waiting_one": "{{count}} 個等待中",
+        "blocked_one": "{{count}} 個已阻塞",
+        "interrupted_one": "{{count}} 個已中斷",
+        "failed_one": "{{count}} 個失敗",
+        "working_one": "{{count}} 個執行中",
+        "monitoring_one": "{{count}} 個監控中",
+        "done_one": "{{count}} 個已完成",
+        "idle_one": "{{count}} 個閒置",
+        "notReporting_one": "{{count}} 個未回報狀態",
+        "unconfirmed_one": "{{count}} 個未確認",
+        "needsAttention_one": "{{count}} 個需要處理"
+      },
+      "allInState": {
+        "waiting_one": "{{count}} 個代理程式等待中",
+        "blocked_one": "{{count}} 個代理程式已阻塞",
+        "interrupted_one": "{{count}} 個代理程式已中斷",
+        "failed_one": "{{count}} 個代理程式失敗",
+        "working_one": "{{count}} 個代理程式執行中",
+        "monitoring_one": "{{count}} 個代理程式監控中",
+        "done_one": "{{count}} 個代理程式已完成",
+        "idle_one": "{{count}} 個代理程式閒置",
+        "notReporting_one": "{{count}} 個代理程式未回報狀態",
+        "unconfirmed_one": "{{count}} 個代理程式未確認",
+        "needsAttention_one": "{{count}} 個代理程式需要處理"
       }
     }
   },
@@ -2694,11 +3737,16 @@
       "secret": {
         "generateNote": "此金鑰由 Pelago 產生。接下來請將其複製到 {{sender}} 中。",
         "modeGenerate": "由 Pelago 產生"
+      },
+      "hookCount_one": "{{count}} 個 Hook",
+      "rotate": {
+        "stopCancels_one": "用於已外洩的金鑰。它放行的 {{count}} 個等待中的呼叫會被取消。"
       }
     },
     "failures": {
       "toolSignInManaged": "該工具的登入由 Pelago 管理，請在此重新登入或登出。",
-      "toolSourceManaged": "該工具由 Pelago 管理，請前往對應設定處修改。"
+      "toolSourceManaged": "該工具由 Pelago 管理，請前往對應設定處修改。",
+      "itemsReadOnly": "目前的 Pelago 版本低於上次修改這些項目時的版本。請更新 Pelago 後再編輯。"
     },
     "palette": {
       "section": "AI 員工",
@@ -2715,7 +3763,8 @@
       "footerBots": "員工",
       "scopedStatus_one": "僅顯示員工，找到 {{count}} 個結果。",
       "scopedStatus_other": "僅顯示員工，找到 {{count}} 個結果。",
-      "sidebarSearchLabel": "搜尋員工、工作區與瀏覽器分頁"
+      "sidebarSearchLabel": "搜尋員工、工作區與瀏覽器分頁",
+      "upNext_one": "{{count}} 則新建議"
     },
     "templates": {
       "title": "員工範本",
@@ -3149,8 +4198,96 @@
     "share": {
       "receive": {
         "linkPlaceholder": "貼上員工分享連結…"
+      },
+      "review": {
+        "files_one": "{{count}} 個檔案"
       }
-    }
+    },
+    "new": {
+      "parts": {
+        "skillsKept_one": "{{kept}}/{{count}} 個技能",
+        "skills_one": "{{count}} 個技能",
+        "automations_one": "{{count}} 個自動化",
+        "schedules_one": "{{count}} 個排程",
+        "needsApps_one": "需要 {{count}} 個應用程式"
+      },
+      "agentAsked": "{{bot}} 要求使用 {{agent}}。",
+      "agentAskedUnavailable": "{{bot}} 要求使用 {{agent}}，但此電腦無法執行該代理程式。",
+      "offerUnavailable": "無法在 {{host}} 上接受此提議。請在該主機上檢查其名稱、代理程式與帳戶。",
+      "staysBehind": "留在發起提議的主機上"
+    },
+    "slack": {
+      "setup": {
+        "prepare": "繼續為此機器人設定 Slack 應用程式，然後在 Slack 中核准。",
+        "continue": "繼續設定"
+      }
+    },
+    "deepLink": {
+      "itemMissing": "該項目不在此電腦上。",
+      "itemNotOwner": "此工作由其擁有者的 Pelago 追蹤，僅該代理程式的擁有者可以開啟。"
+    },
+    "workspaces": {
+      "moreAgents_one": "另有 {{count}} 個代理程式"
+    },
+    "connectors": {
+      "needYou_one": "{{count}} 個需要你"
+    },
+    "github": {
+      "setup": {
+        "repoCount_one": "{{count}} 個存放庫"
+      },
+      "pill": {
+        "addedRepositories_one": "已新增 {{count}} 個存放庫"
+      },
+      "repositoryCount_one": "{{accounts}} 中有 {{count}} 個存放庫"
+    },
+    "upNext": {
+      "newSuggestions_one": "{{count}} 則新建議 · 點選查看"
+    },
+    "options": {
+      "activeFilters_one": "機器人選項（已啟用 {{count}} 個篩選條件）",
+      "hideSleepingBots": "隱藏休眠中的機器人",
+      "hideSleepingBotsAria": "隱藏沒有執行中任務、沒有待你處理事項，也沒有未讀內容的機器人",
+      "noneMatch": "沒有符合這些篩選條件的機器人。"
+    },
+    "panel": {
+      "showNeedYou_one": "顯示面板 · {{count}} 項需要你"
+    },
+    "chats": {
+      "moreMatches_one": "還有 {{count}} 個符合項目。請輸入更多名稱內容來縮小搜尋範圍。",
+      "showMoreWorkers_one": "再顯示 {{count}} 個工作者"
+    },
+    "settingsView": {
+      "memoryFiles_one": "{{count}} 個檔案",
+      "youAndOthers_one": "你和另外 {{count}} 人"
+    },
+    "items": {
+      "pill": {
+        "moveCount_one": "將 {{count}} 個項目移到"
+      },
+      "stale": {
+        "confirm_one": "要取消 {{count}} 個已停滯的項目嗎？"
+      },
+      "snooze": {
+        "inHours_one": "{{count}} 小時後"
+      },
+      "ask": {
+        "other": "其他…",
+        "yourAnswer": "你的回答…",
+        "otherLabel": "其他回答",
+        "otherToBox": "按 Shift+Enter 改在評論框中回答，以便附加檔案",
+        "sendOther": "傳送回答",
+        "answered": "已回答",
+        "answeredCount": "已回答 {{count}} / {{total}}",
+        "change": "變更"
+      },
+      "chatDeletedFallback": "原始聊天已刪除，將開啟 Home Chat。"
+    },
+    "search": {
+      "pausedMatches_one": "{{count}} 個已暫停的機器人符合搜尋條件",
+      "matchCount_one": "{{count}} 個符合項目"
+    },
+    "offline": "離線"
   },
   "components": {
     "native-chat": {
@@ -3161,6 +4298,163 @@
         "switchTo": "切換至 {{agent}}",
         "pendingNextTurn": "下一則訊息將切換至 {{agent}}",
         "failed": "無法切換模型代理"
+      },
+      "failureWords": {
+        "claudeBackgroundSessionOwned": "Claude 已在背景工作階段中執行此對話；若要在此繼續，請使用 `claude agents` 找到並停止該工作階段（這會中斷其目前的工作）。",
+        "autoPermissionUnavailable": "{{agent}} 在此電腦或帳戶上不支援「替我核准」。請選擇其他權限模式，然後重試你的訊息。",
+        "sessionBackendChanged": "Antigravity 目前的登入狀態已變更，因此本次聊天將在包含先前訊息的新對話中繼續。",
+        "sessionRestoredWithHistory": "{{agent}} 無法重新開啟先前的工作階段，因此本次聊天將在包含先前訊息的新對話中繼續。"
+      },
+      "writeNotice": {
+        "goalsDisabled": "此代理程式的設定中已關閉「目標」功能，因此未變更目標。"
+      },
+      "taskList": {
+        "progress_one": "已完成 {{completed}}/{{count}} 項任務"
+      },
+      "turnDiff": {
+        "changedFiles_one": "{{count}} 個已變更的檔案",
+        "showDiff": "顯示差異：{{path}}",
+        "deleted": "已刪除"
+      },
+      "composer": {
+        "botCount_one": "{{count}} 個 bot",
+        "fileCount_one": "{{count}} 個檔案"
+      },
+      "tool": {
+        "runRead_one": "已讀取 {{count}} 個檔案",
+        "runSearch_one": "已搜尋 {{count}} 次",
+        "runListFiles_one": "已列出 {{count}} 個目錄",
+        "runCommand_one": "已執行 {{count}} 個命令",
+        "runFileChange_one": "已編輯 {{count}} 個檔案",
+        "runWebSearch_one": "已搜尋網路 {{count}} 次",
+        "runIntegration_one": "已使用 {{count}} 個整合服務",
+        "runAgent_one": "已執行 {{count}} 個代理程式",
+        "runTool_one": "已使用 {{count}} 個工具",
+        "runLiveRead_one": "正在讀取 {{count}} 個檔案",
+        "runLiveSearch_one": "正在進行 {{count}} 次搜尋",
+        "runLiveListFiles_one": "正在列出 {{count}} 個目錄",
+        "runLiveCommand_one": "正在執行 {{count}} 個命令",
+        "runLiveFileChange_one": "正在編輯 {{count}} 個檔案",
+        "runLiveWebSearch_one": "正在進行 {{count}} 次網路搜尋",
+        "runLiveIntegration_one": "正在使用 {{count}} 個整合服務",
+        "runLiveAgent_one": "正在執行 {{count}} 個代理程式",
+        "runLiveTool_one": "正在使用 {{count}} 個工具",
+        "callCount_one": "{{count}} 次工具呼叫",
+        "runBrowser_one": "已使用瀏覽器 {{count}} 次",
+        "runPlan_one": "已更新計畫 {{count}} 次",
+        "runLiveBrowser_one": "正在使用瀏覽器（{{count}} 次）",
+        "runLivePlan_one": "正在進行 {{count}} 次計畫更新",
+        "openCurrentFile": "{{action}}（目前版本）"
+      },
+      "providerFrame": {
+        "byteCount_one": "{{count}} 位元組"
+      },
+      "status": {
+        "waitingFor": "正在等待 {{agent}}…"
+      },
+      "backgroundTasks": {
+        "countAgents_one": "{{count}} 個代理程式",
+        "countShell_one": "{{count}} 個 Shell",
+        "countMonitors_one": "{{count}} 個監控項目",
+        "countWorkflows_one": "{{count}} 個工作流程",
+        "countTasks_one": "{{count}} 個任務",
+        "headerTotal_one": "{{count}} 個背景任務",
+        "stateWorkingCount_one": "處理中：{{value0}}",
+        "stateMonitoringCount_one": "監控中：{{value0}}",
+        "stateWaitingCount_one": "等待中：{{value0}}",
+        "stateBlockedCount_one": "受阻：{{value0}}",
+        "stateDoneCount_one": "已完成：{{value0}}",
+        "stateIdleCount_one": "已停止：{{value0}}",
+        "stateUnverifiableCount_one": "狀態不可用：{{value0}}"
+      },
+      "find": {
+        "incomplete": "聊天搜尋不完整"
+      },
+      "ask": {
+        "questionCount_one": "{{count}} 個問題"
+      },
+      "subagents": {
+        "state": {
+          "workingCount_one": "{{count}} 個執行中",
+          "idleCount_one": "{{count}} 個閒置",
+          "failedCount_one": "{{count}} 個失敗",
+          "stoppedCount_one": "{{count}} 個已停止",
+          "unverifiableCount_one": "{{count}} 個狀態不可用"
+        },
+        "started_one": "已啟動 {{count}} 個子代理程式",
+        "ran_one": "已執行 {{count}} 個子代理程式"
+      },
+      "agentMessage": {
+        "foldedCount": "{{count}} 則訊息",
+        "foldedCount_one": "{{count}} 則訊息",
+        "foldedCount_other": "{{count}} 則訊息",
+        "foldedSinglePreview": "{{subject}}，以及另外 {{more}} 項"
+      },
+      "goal": {
+        "checks_one": "{{count}} 次檢查"
+      },
+      "fileLinks": {
+        "orcaBrowserFailed": "無法在 Pelago 瀏覽器中開啟 {{value0}}"
+      },
+      "contextUsage": {
+        "percentLabel": "上下文已用 {{percent}}%"
+      },
+      "promptSuggestion": {
+        "accept": "接受建議"
+      },
+      "queuedMessages": {
+        "sendAll": "全部傳送",
+        "queuedCount_one": "{{count}} 則已排隊"
+      },
+      "workers": {
+        "stopHelperUnconfirmed": "Pelago 無法確認 {{agent}} 的輔助行程是否已停止。"
+      },
+      "connectorAsker": {
+        "earlierMessages_one": "討論串中有 {{count}} 則較早的訊息"
+      },
+      "botCreateOffer": {
+        "runsOn": "執行於 {{agent}}",
+        "runsOnLike": "與 {{bot}} 相同，執行於 {{agent}}",
+        "asksFor": "要求使用 {{agent}}",
+        "agentUnavailable": "要求使用 {{agent}} · {{reason}}。編輯以選擇其他代理程式。",
+        "agentOff": "已在代理程式設定中關閉",
+        "pairedComputer": "已配對的電腦",
+        "recover": "檢查建立結果"
+      },
+      "mcp": {
+        "summary": {
+          "needsAuth_one": "{{count}} 個需要登入"
+        },
+        "status": {
+          "tools_one": "{{count}} 個工具"
+        },
+        "checking": "檢查中…",
+        "notAvailable": "此聊天無法使用"
+      },
+      "attachment": {
+        "preview": "預覽附件"
+      },
+      "tidyUp": {
+        "changes_one": "{{count}} 項變更",
+        "reviewChanges_one": "檢視 {{count}} 項變更"
+      },
+      "workerDock": {
+        "copyCommand": "複製命令",
+        "clearAllLabel_one": "清除失敗的工作者",
+        "subagentResultUnavailable": "無法取得子代理程式結果",
+        "subagentsRegion": "子代理程式",
+        "workersAndSubagentsRegion": "工作者與子代理程式",
+        "workerCount_one": "{{count}} 個工作者",
+        "subagentCount_one": "{{count}} 個子代理程式",
+        "subagentCount_other": "{{count}} 個子代理程式",
+        "newQuestions_one": "{{count}} 個新的工作者問題等待你回覆",
+        "backgroundCommandCount_one": "{{count}} 個背景命令",
+        "commandCount_one": "{{count}} 個命令",
+        "subagentsAndCommandsRegion": "子代理程式與背景命令",
+        "allMixedRegion": "工作者、子代理程式與背景命令",
+        "elsewhereRow_one": "{{chat}}，{{count}} 個工作者正在執行，開啟聊天",
+        "elsewhereRowStatic_one": "{{chat}}，{{count}} 個工作者正在執行",
+        "elsewhereSpoken_one": "其他聊天中有 {{count}} 個工作者正在執行"
       }
     },
     "onboarding": {
@@ -3197,6 +4491,59 @@
         "server": {
           "unsupported": "請更新 {{host}} 上的 Pelago，才能在這裡變更其通知。"
         }
+      },
+      "nativeChat": {
+        "displayFolderAndBranchDetailsTitle": "顯示資料夾與分支詳情",
+        "composerDetailsSearchComposer": "輸入框",
+        "composerDetailsSearchRow": "底列",
+        "composerDetailsSearchBranch": "分支",
+        "composerDetailsSearchFolder": "資料夾"
+      },
+      "workspaceCleanup": {
+        "rules": {
+          "inactiveDescription_one": "1 天沒有活動。",
+          "matchesCount_one": "目前有 1 個工作區符合",
+          "botWorkspaces": "刪除已完成的機器人工作區",
+          "botWorkspacesDescription": "機器人建立的暫時工作區，在其工作完成且不會遺失任何本機內容後自動清理。"
+        },
+        "activity": {
+          "notListed_one": "另有 1 個保留的工作區未列出。",
+          "chatsDeletedCount_one": "已刪除 1 個聊天",
+          "chatsDeleted_one": "已從刪除的工作區中刪除 1 個聊天",
+          "chatsFailed_one": "1 個聊天無法刪除"
+        },
+        "enable": {
+          "description_one": "目前有 1 個工作區符合。開啟此規則幾秒後就會刪除該工作區。"
+        },
+        "reason": {
+          "botWorkspace": "機器人工作區"
+        },
+        "keep": {
+          "botWorkActive": "機器人工作仍在進行中",
+          "botWorkspaceShared": "仍有機器人需要此工作區",
+          "botStorageUnverified": "無法驗證機器人狀態",
+          "openPr": "拉取請求仍處於開啟狀態"
+        },
+        "search": {
+          "bots": "機器人"
+        },
+        "status": {
+          "lastRunFreed_one": "上次執行（{{when}}）移除了 1 個工作區，釋放 {{size}}。",
+          "lastRunRemoved_one": "上次執行（{{when}}）移除了 1 個工作區。",
+          "lastRunChats_one": "上次執行（{{when}}）從已刪除的工作區中刪除了 1 個聊天。"
+        },
+        "change": {
+          "description_one": "此變更會讓目前多出 1 個符合的工作區。套用幾秒後就會刪除該工作區。"
+        },
+        "summary": {
+          "botWorkspaces": "已完成的機器人工作區"
+        },
+        "disableIgnoredFiles": {
+          "matches_one": "若不固定，關閉保護幾秒後將額外刪除 {{count}} 個工作區。"
+        }
+      },
+      "hostScope": {
+        "loadFailed": "無法載入此主機的設定。"
       }
     },
     "crash": {
@@ -3220,6 +4567,54 @@
     "sidebar": {
       "ForgetSshWorkspaceDialog": {
         "removeFromOrcaTitle": "要從 Pelago 中移除 {{name}}？"
+      }
+    },
+    "workspace": {
+      "cleanup": {
+        "browse": {
+          "selectionVanishedCount_one": "所選的 {{count}} 個工作區已不存在。",
+          "selectionWithheldCount_one": "所選的 {{count}} 個工作區已被目前的篩選條件隱藏，因此已取消選取。",
+          "workspaceCount_one": "{{count}} 個工作區"
+        },
+        "scan": {
+          "multipleErrorsWithMore_one": "無法檢查 {{count}} 個存放庫（{{names}}，另有 {{moreCount}} 個）。部分工作區可能未顯示。請重新整理後再試一次。",
+          "multipleErrorsCount_one": "無法檢查 {{count}} 個存放庫（{{names}}）。部分工作區可能未顯示。請重新整理後再試一次。",
+          "readyCount_one": "找到 {{count}} 個工作區。"
+        },
+        "candidateRow": {
+          "botWorkActiveBlocker": "機器人工作進行中",
+          "botWorkspaceSharedBlocker": "有機器人需要此工作區",
+          "botStorageUnverifiedBlocker": "機器人狀態未驗證",
+          "openPrBlocker": "存在開啟中的拉取請求"
+        },
+        "confirm": {
+          "title_one": "刪除 {{count}} 個工作區？"
+        },
+        "row": {
+          "uncommittedFiles_one": "{{count}} 個未提交的檔案"
+        },
+        "footer": {
+          "delete_one": "刪除 {{count}} 個工作區"
+        },
+        "runCard": {
+          "minimize": "最小化",
+          "restoreAria": "正在刪除工作區 {{done}}/{{total}}"
+        },
+        "done": {
+          "failedLine_one": "{{count}} 個無法刪除。"
+        },
+        "deleting": {
+          "title_one": "正在刪除 {{count}} 個工作區"
+        }
+      }
+    },
+    "notes": {
+      "sendButton": {
+        "sendCommentsToAgent_one": "將 {{count}} 則留言傳送給代理程式",
+        "clearPageNotes_one": "清除此頁面中的 {{count}} 則備註？",
+        "sendNotesToAgent_one": "將 {{count}} 則備註傳送給代理程式",
+        "sendNotes_one": "傳送 {{count}} 則備註",
+        "sendComments_one": "傳送 {{count}} 則留言"
       }
     }
   },
@@ -3578,7 +4973,9 @@
       "copiedAtFileShort": "已複製",
       "copiedAtFileRef": "已複製 {{ref}} — 貼到對話中即可引用。",
       "copyAtFileFailed": "無法複製檔案引用。",
-      "activeFileContextHint": "首輪後編輯器檔案不會自動附加，點擊可複製 @路徑 以便在對話中引用。"
+      "activeFileContextHint": "首輪後編輯器檔案不會自動附加，點擊可複製 @路徑 以便在對話中引用。",
+      "changedFilesCount_one": "{{count}} 個變更檔案",
+      "changedFilesCount_other": "{{count}} 個變更檔案"
     },
     "settings": {
       "shellLayoutTitle": "工作台殼層版面",
@@ -3640,6 +5037,21 @@
         "notConnectedDesc": "請先在「整合」中新增 Linear API Key，或設定任務來源。連接後即可安裝 Linear 代理技能、瀏覽工單並關聯工作區。",
         "connectBtn": "連接 Linear",
         "openTasksBtn": "任務來源設定"
+      },
+      "deleteAccount": {
+        "supportLabel": "Pelago 支援",
+        "error": {
+          "previewDetail": "請重試，或聯絡 <support>Pelago 支援</support>。",
+          "alreadyFrozenDetail": "請聯絡 <support>Pelago 支援</support> 尋求協助。",
+          "afterFreezeDetail": "我們已收到通知。請查看電子郵件或聯絡 <support>Pelago 支援</support>。",
+          "afterFreezeToast": "我們已收到通知。請查看電子郵件或聯絡 Pelago 支援。",
+          "unknownOutcomeDetail": "重試前請先查看電子郵件或重新檢查。如有疑問請聯絡：<support>Pelago 支援</support>。",
+          "startDetail": "未做任何變更。請重試，或聯絡 <support>Pelago 支援</support>。"
+        },
+        "blocker": {
+          "manualSupportDetail": "我們將透過 Pelago 支援協助你完成刪除。",
+          "openSupport": "開啟 Pelago 支援"
+        }
       }
     },
     "cmdJ": {
@@ -3792,7 +5204,11 @@
         "tierNone": "暫無",
         "ledgerTitle": "7 天路由帳本",
         "ledgerEmpty": "過去 7 天暫無路由呼叫記錄。",
-        "manageRoutingBtn": "管理路由"
+        "manageRoutingBtn": "管理路由",
+        "itemsCount_one": "{{count}} 條",
+        "itemsCount_other": "{{count}} 條",
+        "tierModelsCount_one": "{{count}} 個模型",
+        "tierModelsCount_other": "{{count}} 個模型"
       },
       "tabVault": "憑證檔案"
     },
@@ -5199,7 +6615,16 @@
       "resultsToThreadUnsupported": "事件所在的話題（可選雲端中繼暫不支援）"
     },
     "webhooksOffScheduled": "僅按排程執行：可選雲端中繼暫不支援雲端 Webhook（可改用 Pelago 本地 Webhook）",
-    "webhooksOff": "無法執行：可選雲端中繼暫不支援雲端 Webhook（可改用 Pelago 本地 Webhook）"
+    "webhooksOff": "無法執行：可選雲端中繼暫不支援雲端 Webhook（可改用 Pelago 本地 Webhook）",
+    "botEvents": {
+      "orMore_one": "{{names}} 或另外 {{count}} 人",
+      "unnamed": {
+        "slackChannel_one": "一個 Slack 頻道",
+        "githubRepo_one": "一個存放庫",
+        "linearTeam_one": "一個 Linear 團隊",
+        "people_one": "{{count}} 個人"
+      }
+    }
   },
   "taskProviders": {
     "linear": {
@@ -5210,12 +6635,52 @@
   "workspaceSpace": {
     "delete": {
       "unmanaged": "此工作區已不再由 Pelago 管理。"
+    },
+    "compact": {
+      "linkedAndScannedCount_one": "連結的工作樹佔用 {{size}} · {{count}} 個工作區",
+      "rescan": "重新掃描",
+      "notScanned": "未掃描",
+      "scanFailed": "掃描失敗"
     }
   },
   "accounts": {
     "antigravity": {
       "settingsLoadFailed": "Pelago 無法載入 Antigravity 登入設定，請重試。",
-      "settingsSaveFailed": "Pelago 無法儲存 Antigravity 登入設定，請重試。"
+      "settingsSaveFailed": "Pelago 無法儲存 Antigravity 登入設定，請重試。",
+      "switchSessions": {
+        "body_one": "{{count}} 個 Antigravity 工作階段仍使用 {{previous}} 執行。重新啟動後，對話將使用 {{next}} 繼續。忙碌的工作階段會中斷目前的工作並立即重新啟動。",
+        "bodyFreshCount_one": "其中 {{count}} 個會開始新的對話，因為 Pelago 不知道它原本的對話。",
+        "reviewBody_one": "{{count}} 個 Antigravity 工作階段未移至 {{next}}。",
+        "freshRestarts_one": "{{count}} 個會開始新的對話，因為 Pelago 不知道它原本的對話。"
+      }
+    },
+    "experiment": {
+      "title": "帳戶排序與自動切換",
+      "description": "重新排序已儲存的帳戶並啟用自動切換。"
+    },
+    "claude": {
+      "switchSessions": {
+        "reasonHooksOff": "Claude 狀態勾點已關閉",
+        "reviewBody_one": "{{count}} 個 Claude 工作階段未移至 {{next}}。",
+        "body_one": "{{count}} 個 Claude 工作階段仍在 {{previous}} 上執行。重新啟動後，該對話將在 {{next}} 上繼續。忙碌的工作階段會中斷目前的工作並立即重新啟動。",
+        "restartCount_one": "重新啟動 {{count}} 個工作階段"
+      }
+    },
+    "lastSignedInTooltip": "上次登入：{{value0}}",
+    "order": {
+      "handle": "調整 {{account}} 的順序",
+      "moveDown": "下移",
+      "moveUp": "上移",
+      "saveFailed": "無法儲存帳戶順序"
+    },
+    "search": {
+      "placeholder": "搜尋帳戶…",
+      "ariaLabel": "搜尋帳戶",
+      "noMatches": "沒有符合「{{value0}}」的帳戶",
+      "resultsStatus": "第 {{value0}} / {{value1}} 個帳戶",
+      "matchCount": "{{value0}} / {{value1}}",
+      "clear": "清除搜尋",
+      "clearButton": "清除"
     }
   },
   "terminal": {
@@ -5267,6 +6732,10 @@
   "sessionHistory": {
     "settings": {
       "remoteServers": "Pelago 遠端伺服器"
+    },
+    "status": {
+      "unreadable_one": "無法讀取 {{count}} 個工作階段，稍後會重試。",
+      "roots_one": "無法檢查 {{count}} 個工作階段資料夾。"
     }
   },
   "runtime": {
@@ -5293,9 +6762,212 @@
     "terminalUnverifiable": "Pelago 無法確認 WSL 發行版 {{distro}} 是否正在執行，因此沒有啟動此終端機。請啟動該發行版後重試。"
   },
   "common": {
-    "loading": "載入中…"
+    "loading": "載入中…",
+    "close": "關閉"
   },
   "languages": {
-    "browseOnlineLabel": "前往 GitHub（UCAS-ZTC/Pelago）檢視 Pelago 語言在地化說明"
+    "browseOnlineLabel": "前往 GitHub（UCAS-ZTC/Pelago）檢視 Pelago 語言在地化說明",
+    "pluginsDisabledCount_one": "{{count}} 個社群翻譯需要開啟外掛。"
+  },
+  "worktreeJumpPalette": {
+    "filter": {
+      "ariaActiveCount_one": "篩選：已啟用 {{count}} 個。"
+    }
+  },
+  "sourceControl": {
+    "discard": {
+      "deleteUntrackedFilesDescription_one": "這將永久刪除 {{count}} 個未追蹤的檔案。此操作無法復原。",
+      "unstagedFilesIncludingUntrackedDescription_one": "這將還原 {{count}} 個檔案中未暫存的變更，並永久刪除其中的未追蹤檔案。此操作無法復原。"
+    },
+    "createReviewFailure": {
+      "authRequiredGitea": "Gitea 尚未完成驗證。下一步：請在此環境中設定 ORCA_GITEA_TOKEN，並在「設定 > 整合」中填入 Gitea 伺服器位址（或設定 ORCA_GITEA_API_BASE_URL）。",
+      "signInHintGitea": "請設定 ORCA_GITEA_TOKEN 並在「設定 > 整合」中填入你的 Gitea 伺服器位址"
+    }
+  },
+  "sessionSearch": {
+    "panel": {
+      "resultCount_one": "{{count}} 筆結果",
+      "sessionCount_one": "{{count}} 個工作階段",
+      "sessionsShownOfLoaded_one": "{{shown}} / {{count}} 個工作階段"
+    }
+  },
+  "aiVault": {
+    "scanIssues": {
+      "invalidResultsSkipped_one": "已跳過代理程式工作階段歷史中的 {{count}} 筆無效結果項目。"
+    }
+  },
+  "worktree": {
+    "delete": {
+      "loss": {
+        "uncommittedPlusShort": "{{count}}+ 項未提交"
+      },
+      "notCheckedCount": "{{count}} 項未檢查"
+    }
+  },
+  "projectViews": {
+    "error": {
+      "tooLargeCount_one": "此檢視有 {{count}} 個項目，超過 Pelago 可呈現的數量。請在 GitHub 上縮小檢視的篩選範圍。"
+    }
+  },
+  "workspace": {
+    "links": {
+      "showLinked_one": "顯示 {{count}} 個關聯的審查或任務",
+      "linkedCount_one": "已連結 {{count}} 項"
+    }
+  },
+  "jira": {
+    "workspace": {
+      "linkedCount_one": "{{count}} 個工作區已連結至 {{key}}"
+    }
+  },
+  "resourceManager": {
+    "pty": {
+      "agentRunning": "代理程式執行中",
+      "workStarted": "偵測到有工作開始執行，請再次點選「全部結束」以覆核。",
+      "project": "專案",
+      "process": "上次偵測到的行程",
+      "notInTab": "不在分頁中",
+      "count_one": "{{count}} 個 PTY",
+      "count_other": "{{count}} 個 PTY",
+      "endAllNamed": "結束 {{group}} 中的所有 PTY",
+      "endAll": "全部結束",
+      "endAllConfirmTitle": "要結束所有終端機嗎？",
+      "endAllRunningCount_one": "{{count}} 個工作階段正在執行代理程式或其他程式。",
+      "endAllRunningCount_other": "{{count}} 個工作階段正在執行代理程式或其他程式。",
+      "endAllUnverifiableCount_one": "無法檢查 {{count}} 個終端機中是否有正在執行的工作。",
+      "endAllUnverifiableCount_other": "無法檢查 {{count}} 個終端機中是否有正在執行的工作。",
+      "checkingProcesses": "正在檢查行程…",
+      "endAllConfirmWarning": "結束這些終端機會停止其行程，並可能導致未儲存的工作遺失。",
+      "refreshFailed": "重新整理失敗，目前顯示上次偵測到的 PTY。",
+      "selected": "已選取",
+      "selectedCount": "已選取 {{count}} 個",
+      "clearSelection": "清除",
+      "endCount": "結束 {{count}} 個",
+      "notEnded": "未結束",
+      "endRefusedCount_one": "無法結束 {{count}} 個終端機。",
+      "endRefusedCount_other": "無法結束 {{count}} 個終端機。"
+    },
+    "moreActions": "更多操作",
+    "homeFolder": "主資料夾",
+    "stale": "已過時",
+    "restartLocalMenu": "重新啟動本機常駐程式…",
+    "noWorkspacesRunning": "目前沒有執行中的工作區或代理程式",
+    "terminalsWithNoTab_one": "{{count}} 個無分頁終端機",
+    "terminalsWithNoTab_other": "{{count}} 個無分頁終端機",
+    "endTerminalsWithNoTab_one": "結束 {{count}} 個無分頁終端機",
+    "endTerminalsWithNoTab_other": "結束 {{count}} 個無分頁終端機",
+    "killAllSessionsMenu": "終止所有工作階段…"
+  },
+  "browserExtensions": {
+    "permission": {
+      "manyOtherSites_one": "讀取及變更你在 {{hosts}} 和其他 {{count}} 個網站上的資料"
+    }
+  },
+  "files": {
+    "changedFile": {
+      "openInOrcaBrowserToSide": "在側邊 Pelago 瀏覽器中開啟",
+      "openMarkdownPreviewToSide": "在側邊開啟 Markdown 預覽"
+    }
+  },
+  "agentCliUpdate": {
+    "statusCount_one": "{{count}} 個 CLI 更新",
+    "toastUpdating_one": "正在更新第 {{current}} 個 CLI，共 {{count}} 個",
+    "toastDone_one": "已更新 {{count}} 個 CLI",
+    "toastFailedCount_one": "{{count}} 個更新失敗",
+    "sectionHeading": "CLI 工具",
+    "failedStatus": "失敗",
+    "cliOnHost": "{{host}} 上的 {{cli}}"
+  },
+  "perfNotices": {
+    "hiddenTabs": {
+      "description_one": "你有 {{count}} 個分頁超過 {{hours}} 小時沒有檢視。開啟「記憶體節省模式」即可釋放它佔用的記憶體。",
+      "descriptionOneHour_one": "你有 {{count}} 個分頁超過一小時沒有檢視。開啟「記憶體節省模式」即可釋放它佔用的記憶體。"
+    }
+  },
+  "activityInbox": {
+    "openInBotMacHint": "在機器人中開啟（⌘-點選）",
+    "openInBotOtherHint": "在機器人中開啟（Ctrl-點選）",
+    "openInBot": "在機器人中開啟",
+    "showRead": "顯示已讀活動",
+    "select": "選取",
+    "markRead": "標為已讀",
+    "markUnread": "標為未讀",
+    "clear": "清除",
+    "selectRows": "選取列",
+    "selectMenu": "選取方式",
+    "pickAll": "全部",
+    "pickNone": "無",
+    "pickRead": "已讀",
+    "pickUnread": "未讀",
+    "pickedCount": "已選取 {{count}} 項",
+    "unreads": "未讀",
+    "rowUnread": "未讀",
+    "rowRead": "已讀",
+    "noMatchingActivity": "沒有符合的活動",
+    "clearFilters": "清除篩選",
+    "statusAll": "全部",
+    "statusAttention": "需要你處理",
+    "statusDone": "已完成",
+    "statusFailed": "失敗",
+    "filterByStatus": "依狀態篩選",
+    "statusAllFull": "全部狀態",
+    "search": "搜尋活動",
+    "searchPlaceholder": "篩選活動…",
+    "clearSearch": "清除搜尋",
+    "filterByStatusActive": "篩選：{{status}}"
+  },
+  "statusBar": {
+    "attention": {
+      "agents": "代理程式",
+      "updates": "更新",
+      "resume": "繼續",
+      "resumeAll": "全部繼續",
+      "retry": "重試",
+      "open": "開啟",
+      "orca": "Pelago",
+      "servers": "伺服器",
+      "skills": "技能",
+      "resumingProgress": "正在繼續 {{done}}/{{total}}",
+      "updatesCount_one": "{{count}} 個更新",
+      "updatesCount_other": "{{count}} 個更新",
+      "ariaWithMore": "{{headline}}，還有更多待處理項目",
+      "popoverLabel": "代理程式與更新",
+      "actionFor": "{{action}}，{{name}}",
+      "toCheck_one": "{{count}} 項待檢查",
+      "toCheck_other": "{{count}} 項待檢查",
+      "failed_one": "{{count}} 項失敗",
+      "failed_other": "{{count}} 項失敗",
+      "resumed_one": "已繼續 {{count}} 項",
+      "resumed_other": "已繼續 {{count}} 項",
+      "showAgents": "顯示代理程式",
+      "updatesNeedAttention_one": "{{count}} 個更新需要處理",
+      "updatesNeedAttention_other": "{{count}} 個更新需要處理",
+      "updatesWithAttention": "{{updates}}，{{attention}}",
+      "needAttention_one": "{{count}} 項需要處理",
+      "needAttention_other": "{{count}} 項需要處理",
+      "busy": "忙碌中",
+      "busyOn": "忙碌中：{{names}}"
+    }
+  },
+  "orchestration": {
+    "progressNote": {
+      "earlierSuffix": "（較早備註）",
+      "fromSuffix": "（{{clock}} 的備註）"
+    }
+  },
+  "workspaceCleanup": {
+    "removal": {
+      "replacementCheckoutKept": "新的檢出副本正在使用此資料夾，因此已保留"
+    }
+  },
+  "wslMove": {
+    "blockerHint": {
+      "unverifiable": "請稍候，然後重新檢查。Pelago 不會為了移動而停止任何項目。"
+    }
+  },
+  "chats": {
+    "delete": {
+      "updateHost": "請更新 {{host}} 上的 Pelago，才能刪除聊天"
+    }
   }
 }

@@ -20,21 +20,25 @@ export function getBundledLauncherCandidates(
   return []
 }
 
-// Pure path-only helper (zero sync fs); async callers needing pelago->orca fallback use resolveBundledCliLauncherPath.
+// Pure path-only helper (zero sync fs); callers needing disk existence probing pass `options.exists` or use async `resolveBundledCliLauncherPath`.
 export function getBundledLauncherPath(
   platform: NodeJS.Platform,
-  resourcesPath: string
+  resourcesPath: string,
+  options?: { exists?: (candidatePath: string) => boolean }
 ): string | null {
-  if (platform === 'darwin') {
-    return join(resourcesPath, 'bin', 'orca')
+  const candidates = getBundledLauncherCandidates(platform, resourcesPath)
+  if (candidates.length === 0) {
+    return null
   }
-  if (platform === 'linux') {
-    return join(resourcesPath, 'bin', LINUX_CLI_COMMAND_NAME)
+  if (options?.exists) {
+    for (const candidate of candidates) {
+      if (options.exists(candidate)) {
+        return candidate
+      }
+    }
+    return candidates.at(-1) ?? null
   }
-  if (platform === 'win32') {
-    return join(resourcesPath, 'bin', 'orca.exe')
-  }
-  return null
+  return candidates[0] ?? null
 }
 
 /** Async launcher resolver preferring `pelago(.exe)` over legacy `orca(.exe)` without blocking the event loop. */

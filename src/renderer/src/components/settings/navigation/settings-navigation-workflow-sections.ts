@@ -39,8 +39,8 @@ export function buildWorkflowSettingsSections(
       id: 'automations',
       title: t('auto.hooks.useSettingsNavigationMetadata.automationsTitle', 'Automations'),
       description: t(
-        'auto.hooks.useSettingsNavigationMetadata.automationsDescription',
-        'Schedule agent work and choose whether Automations appears in the sidebar.'
+        'pelago.settings.automations.description',
+        'Schedule recurring agent work and configure automation behavior.'
       ),
       icon: CalendarClock,
       searchEntries: getAutomationsSettingsSearchEntries(),

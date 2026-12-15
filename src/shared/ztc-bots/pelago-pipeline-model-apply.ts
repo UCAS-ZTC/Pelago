@@ -1,5 +1,6 @@
 // Pure immutable AST updater for applying winning Model-Swap Eval overrides to a pipeline definition.
 import type {
+  PelagoPipelineDefinition,
   PelagoPipelineModelOverride,
   PelagoPipelineNode,
   PelagoPipelineSequenceNode
@@ -115,4 +116,114 @@ export function applyModelOverridesToPipelineAst(
     throw new Error('Root pipeline node must remain a sequence node.')
   }
   return { rootNode: nextRoot, updatedStepIds }
+}
+
+/** Collects all unique child `subpipeline` IDs referenced anywhere in an AST. */
+export function collectReferencedSubpipelineIds(node: PelagoPipelineNode): string[] {
+  const out = new Set<string>()
+  const walk = (cur: PelagoPipelineNode): void => {
+    if (cur.kind === 'subpipeline') {
+      out.add(cur.pipelineId)
+    } else if (cur.kind === 'sequence') {
+      cur.steps.forEach(walk)
+    } else if (cur.kind === 'parallel') {
+      cur.branches.forEach(walk)
+    } else if (cur.kind === 'loop') {
+      cur.body.forEach(walk)
+    } else if (cur.kind === 'branch') {
+      cur.thenSteps.forEach(walk)
+      cur.elseSteps?.forEach(walk)
+    }
+  }
+  walk(node)
+  return [...out]
+}
+
+export type PipelineOverrideApplyPlanEntry = {
+  pipeline: PelagoPipelineDefinition
+  rootNode: PelagoPipelineSequenceNode
+  updatedStepIds: string[]
+  isRoot: boolean
+}
+
+/** Plans immutable model-override updates across a root pipeline AND any recursively referenced child subpipelines. */
+export function applyModelOverridesAcrossPipelines(
+  rootPipelineId: string,
+  allPipelines: readonly PelagoPipelineDefinition[],
+  overrides: readonly PelagoPipelineModelOverride[],
+  options?: {
+    stepIds?: readonly string[]
+    resolveBotId?: (target: string, ownerBotId: string | null) => string | null
+  }
+): {
+  rootPlan: PipelineOverrideApplyPlanEntry | null
+  childPlans: PipelineOverrideApplyPlanEntry[]
+  totalUpdatedSteps: number
+  updatedLabels: string[]
+} {
+  const byId = new Map(allPipelines.map((p) => [p.pipelineId, p]))
+  const rootDef = byId.get(rootPipelineId)
+  if (!rootDef) {
+    return { rootPlan: null, childPlans: [], totalUpdatedSteps: 0, updatedLabels: [] }
+  }
+  const resolveForDef = (def: PelagoPipelineDefinition) =>
+    options?.resolveBotId
+      ? {
+          stepIds: options.stepIds,
+          resolveBotId: (target: string) => options.resolveBotId!(target, def.ownerBotId)
+        }
+      : { stepIds: options?.stepIds }
+  const visited = new Set<string>([rootDef.pipelineId])
+  const rootApplied = applyModelOverridesToPipelineAst(
+    rootDef.rootNode,
+    overrides,
+    resolveForDef(rootDef)
+  )
+  const rootPlan: PipelineOverrideApplyPlanEntry = {
+    pipeline: rootDef,
+    rootNode: rootApplied.rootNode,
+    updatedStepIds: rootApplied.updatedStepIds,
+    isRoot: true
+  }
+  const childPlans: PipelineOverrideApplyPlanEntry[] = []
+  const queue = collectReferencedSubpipelineIds(rootDef.rootNode)
+  while (queue.length > 0) {
+    const nextId = queue.shift()!
+    if (visited.has(nextId)) {
+      continue
+    }
+    visited.add(nextId)
+    const childDef = byId.get(nextId)
+    if (!childDef) {
+      continue
+    }
+    const applied = applyModelOverridesToPipelineAst(
+      childDef.rootNode,
+      overrides,
+      resolveForDef(childDef)
+    )
+    if (applied.updatedStepIds.length > 0) {
+      childPlans.push({
+        pipeline: childDef,
+        rootNode: applied.rootNode,
+        updatedStepIds: applied.updatedStepIds,
+        isRoot: false
+      })
+    }
+    for (const nestedId of collectReferencedSubpipelineIds(childDef.rootNode)) {
+      if (!visited.has(nestedId)) {
+        queue.push(nestedId)
+      }
+    }
+  }
+  const updatedLabels = [
+    ...rootPlan.updatedStepIds,
+    ...childPlans.flatMap((c) => c.updatedStepIds.map((id) => `${c.pipeline.name}/${id}`))
+  ]
+  return {
+    rootPlan,
+    childPlans,
+    totalUpdatedSteps: updatedLabels.length,
+    updatedLabels
+  }
 }

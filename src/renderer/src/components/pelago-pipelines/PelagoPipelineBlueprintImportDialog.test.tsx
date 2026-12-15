@@ -148,4 +148,49 @@ describe('PelagoPipelineBlueprintImportDialog', () => {
       }
     }
   })
+
+  it('displays an explicit write_file capability warning when importing blueprints with write_file sinks', () => {
+    const rawWriteBlueprint = JSON.stringify({
+      schemaVersion: 1,
+      kind: 'pelago-pipeline-blueprint',
+      exportedAt: '2026-04-01T00:00:00.000Z',
+      pipeline: {
+        name: 'Export Report',
+        rootNode: {
+          id: 'root',
+          kind: 'sequence',
+          steps: [
+            {
+              id: 's1',
+              kind: 'agent_step',
+              title: 'Write',
+              botTarget: '$chief',
+              promptTemplate: 'Summarize',
+              sinks: [
+                {
+                  kind: 'write_file',
+                  pathTemplate: 'reports/brief.md',
+                  contentTemplate: '{{prev.summary}}'
+                }
+              ]
+            }
+          ]
+        }
+      }
+    })
+    render(
+      <PelagoPipelineBlueprintImportDialog
+        open
+        target={{ kind: 'local' }}
+        offline={false}
+        existingPipelines={[]}
+        onClose={() => {}}
+        onImported={() => {}}
+      />
+    )
+    fireEvent.change(screen.getByPlaceholderText(/pelago-pipeline\.json/i), {
+      target: { value: rawWriteBlueprint }
+    })
+    expect(screen.getByText(/write_file sink/i)).toBeTruthy()
+  })
 })

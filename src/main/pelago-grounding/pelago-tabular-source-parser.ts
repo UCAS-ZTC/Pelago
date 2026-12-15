@@ -222,24 +222,26 @@ export function buildXlsxCellIndex(text: string): TabularCellRange[] {
       sheetName = headerMatch[1]!.trim().slice(0, 32) || 'Sheet'
       headers = null
       rowNumber = 0
-    } else if (line.trim().length > 0) {
+    } else {
       rowNumber += 1
-      const parts = line.split('\t')
-      if (headers === null) {
-        headers = parts.map((p, idx) => p.trim().slice(0, 32) || `col_${idx + 1}`)
-      }
-      let colOffset = offset
-      for (let col = 0; col < parts.length; col += 1) {
-        const part = parts[col]!
-        if (part.length > 0) {
-          index.push({
-            charStart: colOffset,
-            charEnd: colOffset + part.length,
-            rowNumber,
-            columnName: `${sheetName} · ${headers[col] ?? `col_${col + 1}`}`
-          })
+      if (line.trim().length > 0) {
+        const parts = line.split('\t')
+        if (headers === null) {
+          headers = parts.map((p, idx) => p.trim().slice(0, 32) || `col_${idx + 1}`)
         }
-        colOffset += part.length + 1
+        let colOffset = offset
+        for (let col = 0; col < parts.length; col += 1) {
+          const part = parts[col]!
+          if (part.length > 0) {
+            index.push({
+              charStart: colOffset,
+              charEnd: colOffset + part.length,
+              rowNumber,
+              columnName: `${sheetName} · ${headers[col] ?? `col_${col + 1}`}`
+            })
+          }
+          colOffset += part.length + 1
+        }
       }
     }
     offset = lineEnd + 1

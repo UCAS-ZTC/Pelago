@@ -100,4 +100,17 @@ describe('ZTC Local Webhook snippet formatting, preset matching & route action f
     )
     expect(screen.getAllByLabelText('Chart seriesId')).toHaveLength(1)
   })
+
+  it('replaces dead ztc-demo-command-metrics presets with upsert_card and removes duplicate $manager wake on delegation failure', () => {
+    const presets = buildZtcEventPresets('$chief', identityT as never)
+    const allJson = JSON.stringify(presets)
+    expect(allJson).not.toContain('ztc-demo-command-metrics')
+
+    const delegationPreset = presets.find((p) =>
+      p.draft.eventTypes.includes('delegation.failed')
+    )
+    expect(delegationPreset).toBeTruthy()
+    expect(delegationPreset!.draft.routes.some((r) => r.action.kind === 'wake_bot')).toBe(false)
+    expect(delegationPreset!.draft.routes.some((r) => r.action.kind === 'upsert_card')).toBe(true)
+  })
 })

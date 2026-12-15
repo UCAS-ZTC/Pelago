@@ -53,6 +53,7 @@ export type GroundedExtractionRequest = GroundingMetaInput & {
   modelSpec?: string
   allowedTiers?: readonly PelagoRoutableTier[]
   modelFabricService: ModelFabricRuntimeService
+  dryRun?: boolean
   checkBudgetHardLocked?: () => Promise<string | null> | string | null
   signal?: AbortSignal
 }
@@ -252,7 +253,7 @@ export async function extractGroundedWithModelFabric(
       const res = await request.modelFabricService.completeIrText(
         {
           sessionId: request.sessionId ?? `pelago-extract:${randomUUID()}`,
-          ...(request.producerBotId ? { botId: request.producerBotId } : {}),
+          ...(!request.dryRun && request.producerBotId ? { botId: request.producerBotId } : {}),
           agent: resolvedModel.agent,
           selection: resolvedModel.selection,
           tier: resolvedModel.tier,

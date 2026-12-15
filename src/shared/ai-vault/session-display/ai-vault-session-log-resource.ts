@@ -36,6 +36,7 @@ const jsonLog: LogFileResolver = (filePath) => (/\.json$/i.test(filePath) ? file
 
 // Storage locators may name metadata or a shared database, rather than one conversation's log.
 const logFileResolvers = {
+  'pelago-direct': () => null,
   claude: jsonlLog,
   codebuddy: jsonlLog,
   qoder: jsonlLog,

@@ -28,7 +28,7 @@ fn main() {
     administrator_status::run_if_requested();
     let launcher = match env::current_exe() {
         Ok(path) => path,
-        Err(error) => fail(&format!("Unable to start the Orca CLI: {error}")),
+        Err(error) => fail(&format!("Unable to start the Pelago CLI: {error}")),
     };
     if let Some(config) = launcher
         .parent()
@@ -40,24 +40,23 @@ fn main() {
 
     let Some(resources_directory) = launcher.parent().and_then(Path::parent) else {
         fail(&format!(
-            "Unable to locate Orca.exe next to \"{}\"",
+            "Unable to locate Pelago.exe or Orca.exe next to \"{}\"",
             launcher.display()
         ))
     };
     let Some(app_directory) = resources_directory.parent() else {
         fail(&format!(
-            "Unable to locate Orca.exe next to \"{}\"",
+            "Unable to locate Pelago.exe or Orca.exe next to \"{}\"",
             resources_directory.display()
         ))
     };
 
-    let electron_path = app_directory.join("Orca.exe");
-    if !electron_path.is_file() {
+    let Some(electron_path) = resolve_electron_executable(app_directory) else {
         fail(&format!(
-            "Unable to locate Orca.exe next to \"{}\"",
+            "Unable to locate Pelago.exe or Orca.exe next to \"{}\"",
             resources_directory.display()
-        ));
-    }
+        ))
+    };
 
     let cli_path: PathBuf = resources_directory
         .join("app.asar.unpacked")
@@ -66,7 +65,7 @@ fn main() {
         .join("index.js");
     if !cli_path.is_file() {
         fail(&format!(
-            "Unable to locate the Orca CLI entrypoint at \"{}\"",
+            "Unable to locate the Pelago CLI entrypoint at \"{}\"",
             cli_path.display()
         ));
     }
@@ -79,17 +78,41 @@ fn main() {
     );
     env::set_var("ELECTRON_RUN_AS_NODE", "1");
     env::set_var("ORCA_WINDOWS_PACKAGED_CLI_LAUNCHER", "1");
-    let requested_command = env::var("ORCA_CLI_COMMAND").unwrap_or_default();
+    let requested_command = env::var("ORCA_CLI_COMMAND").ok();
     env::set_var(
         "ORCA_CLI_COMMAND",
-        if requested_command == "orca-ide" {
-            "orca-ide"
-        } else {
-            "orca"
-        },
+        resolve_cli_command(requested_command.as_deref(), &launcher),
     );
 
     run_cli(&electron_path, &cli_path)
+}
+
+fn resolve_electron_executable(app_directory: &Path) -> Option<PathBuf> {
+    ["Pelago.exe", "Orca.exe"]
+        .into_iter()
+        .map(|name| app_directory.join(name))
+        .find(|candidate| candidate.is_file())
+}
+
+fn default_cli_command(launcher: &Path) -> &'static str {
+    let is_orca = matches!(
+        launcher.file_stem().and_then(|stem| stem.to_str()),
+        Some(stem) if stem.eq_ignore_ascii_case("orca")
+    );
+    if is_orca {
+        "orca"
+    } else {
+        "pelago"
+    }
+}
+
+fn resolve_cli_command(requested: Option<&str>, launcher: &Path) -> &'static str {
+    match requested.map(str::trim) {
+        Some("orca-ide") => "orca-ide",
+        Some("orca") => "orca",
+        Some("pelago") => "pelago",
+        _ => default_cli_command(launcher),
+    }
 }
 
 /// The server mode: the pinned Node runs the active slot's CLI under the
@@ -205,4 +228,50 @@ fn move_environment_variable(source_name: &str, target_name: &str) {
 fn fail(message: &str) -> ! {
     eprintln!("{message}");
     exit(1)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn detects_pelago_vs_orca_launcher_stem() {
+        assert_eq!(
+            resolve_cli_command(None, Path::new(r"C:\Program Files\Pelago\resources\bin\pelago.exe")),
+            "pelago"
+        );
+        assert_eq!(
+            resolve_cli_command(None, Path::new(r"C:\Program Files\Pelago\resources\bin\PELAGO.EXE")),
+            "pelago"
+        );
+        assert_eq!(
+            resolve_cli_command(None, Path::new(r"C:\Program Files\Pelago\resources\bin\orca.exe")),
+            "orca"
+        );
+        assert_eq!(
+            resolve_cli_command(
+                Some("orca-ide"),
+                Path::new(r"C:\Program Files\Pelago\resources\bin\pelago.exe")
+            ),
+            "orca-ide"
+        );
+    }
+
+    #[test]
+    fn prefers_pelago_exe_and_falls_back_to_orca_exe() {
+        let dir = env::temp_dir().join(format!("pelago-launcher-test-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        assert_eq!(resolve_electron_executable(&dir), None);
+
+        let orca = dir.join("Orca.exe");
+        fs::write(&orca, b"orca").unwrap();
+        assert_eq!(resolve_electron_executable(&dir), Some(orca));
+
+        let pelago = dir.join("Pelago.exe");
+        fs::write(&pelago, b"pelago").unwrap();
+        assert_eq!(resolve_electron_executable(&dir), Some(pelago));
+
+        let _ = fs::remove_dir_all(&dir);
+    }
 }

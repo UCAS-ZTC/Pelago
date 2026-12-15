@@ -14,6 +14,7 @@ import { InvalidArgumentError } from '../../runtime/rpc/core'
 import { dropUnreadBotRequests } from '../../runtime/rpc/methods/orchestration/messaging/bot-request-outcome'
 import { botHomeFolder, localBotHomeFilesystem } from '../bot-home'
 import { linkBotOwnSkills } from '../bot-own-skills'
+import { releaseHeldBotMail } from '../bot-paused-mail'
 import { syncBotActiveSessionsAfterModelUpdate } from '../pelago-bot-provider-switch'
 import { syncZtcSharedSkillsForBot } from '../ztc-shared/ztc-shared-defaults-and-skills'
 import { syncAffectedPelagoDepartmentChannels } from './pelago-department-channel-sync'
@@ -182,6 +183,8 @@ export async function applyApprovedBotConfigureProposal(
     await dropUnreadBotRequests(runtime, botId, 'paused')
     await runtime.pelagoOrg.onBotUnavailable(botId, `Subordinate ${prev.name} was paused.`)
     runtime.pelagoPipelines.onBotUnavailable(botId, `Bot ${prev.name} was paused.`)
+  } else if (payload.paused === false && !saved.paused) {
+    releaseHeldBotMail(runtime, saved)
   }
   return {
     beforeJson,

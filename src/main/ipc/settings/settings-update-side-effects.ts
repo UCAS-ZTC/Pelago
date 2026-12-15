@@ -17,8 +17,18 @@ import { applyProxyToElectronUpdaterSession } from '../../updater/lifecycle/elec
 import { browserSessionRegistry } from '../../browser/sessions/profiles/browser-session-registry'
 import { prepareLocalWorktreeRootsForRepos } from '../../workspaces/creation/worktree-root-preparation'
 import { scheduleCurrentWorktreeBaseDirectoryWatcherSync } from '../worktrees/creation/worktree-base-directory-watcher'
+import { normalizePelagoEnabledExternalAgents } from '../../../shared/agent-launch/catalog/pelago-external-agent-policy'
 import { haveSameDisabledTuiAgents } from '../../../shared/agent-launch/catalog/tui-agent-selection'
 import { normalizeComputerAwakeMode } from '../../../shared/app-lifecycle/computer-awake-mode'
+
+function haveSameEnabledExternalAgents(
+  before: GlobalSettings['pelagoEnabledExternalAgents'],
+  after: GlobalSettings['pelagoEnabledExternalAgents']
+): boolean {
+  const prev = normalizePelagoEnabledExternalAgents(before).sort()
+  const next = normalizePelagoEnabledExternalAgents(after).sort()
+  return prev.length === next.length && prev.every((agent, index) => agent === next[index])
+}
 
 const SETTINGS_CHANGED_WHITELIST_SET = new Set<string>(SETTINGS_CHANGED_WHITELIST)
 
@@ -76,6 +86,11 @@ export async function applySettingsUpdateSideEffects(args: {
     ('agentStatusHooksEnabled' in sanitizedArgs &&
       (result.agentStatusHooksEnabled ||
         before.agentStatusHooksEnabled !== result.agentStatusHooksEnabled)) ||
+    ('pelagoEnabledExternalAgents' in sanitizedArgs &&
+      !haveSameEnabledExternalAgents(
+        before.pelagoEnabledExternalAgents,
+        result.pelagoEnabledExternalAgents
+      )) ||
     ('disabledTuiAgents' in sanitizedArgs &&
       !haveSameDisabledTuiAgents(before.disabledTuiAgents, result.disabledTuiAgents))
   if (hookSettingChanged) {

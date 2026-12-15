@@ -13,6 +13,7 @@ import {
 } from '../../../shared/text-generation/launch/claude-background-run-isolation'
 import type { TuiAgent } from '../../../shared/agent-launch/catalog/tui-agent'
 import { resolveCodexHomeProcessLockKeyForSpawnEnv } from '../../codex-cli/codex-home-process-lock'
+import { listPelagoDirectModelOptions } from '../../pelago-direct/pelago-direct-model-catalog'
 import {
   finalizeModelDiscoveryOutput,
   planModelDiscovery,
@@ -60,6 +61,40 @@ type DiscoverModelsLocalInput = {
 export async function discoverModelsLocal(
   input: DiscoverModelsLocalInput
 ): Promise<DiscoverCommitMessageModelsResult> {
+  if (input.agentId === 'pelago-direct') {
+    const spec = getAgentModelProbeSpec('pelago-direct')
+    const { models, defaultModelId } = await listPelagoDirectModelOptions()
+    const mapped =
+      models.length > 0
+        ? models.map((m) => ({
+            id: m.id,
+            label: m.label,
+            ...(m.description ? { description: m.description } : {}),
+            ...(m.isDefault ? { isDefault: true } : {}),
+            ...(m.efforts.length > 0
+              ? { thinkingLevels: m.efforts.map((e) => ({ id: e.value, label: e.label })) }
+              : {}),
+            ...(m.defaultEffort ? { defaultThinkingLevel: m.defaultEffort } : {})
+          }))
+        : [{ id: 'default', label: 'Default Model Fabric model', isDefault: true }]
+    const resolvedDefault = defaultModelId ?? mapped[0]?.id ?? 'default'
+    if (spec) {
+      return staticModelDiscoveryResult(spec, mapped, resolvedDefault, 'probe')
+    }
+    return {
+      success: true,
+      capability: {
+        id: 'pelago-direct',
+        label: 'Pelago Direct',
+        modelSource: 'dynamic',
+        defaultModelId: resolvedDefault,
+        models: mapped
+      },
+      models: mapped,
+      defaultModelId: resolvedDefault,
+      catalogOrigin: 'probe'
+    }
+  }
   const spec = getAgentModelProbeSpec(input.agentId)
   if (!spec) {
     return { success: false, error: `Agent "${input.agentId}" does not support model discovery.` }

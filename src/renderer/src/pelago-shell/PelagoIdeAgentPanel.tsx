@@ -114,20 +114,25 @@ export function PelagoIdeAgentPanel({
         isWslWorktree,
         pelagoDirectReady,
         fabricLoading,
-        ...(isNativeLocalHost
-          ? { disabledTuiAgents, pelagoEnabledExternalAgents: enabledExternalAgents ?? [] }
-          : {})
+        disabledTuiAgents,
+        pelagoEnabledExternalAgents: enabledExternalAgents ?? []
       }),
-    [detectedAgents, disabledTuiAgents, effectiveHostId, enabledExternalAgents, fabricLoading, isNativeLocalHost, isWslWorktree, pelagoDirectReady]
+    [detectedAgents, disabledTuiAgents, effectiveHostId, enabledExternalAgents, fabricLoading, isWslWorktree, pelagoDirectReady]
   )
   const { draft, effectiveAgent, agentMode, setDraft, setSelectedAgent, setAgentMode } =
     usePelagoIdeAgentComposerDraft(effectiveHostId, worktreeId, availableAgents)
+  const needsRemoteExternalCliSetup = !isNativeLocalHost && availableAgents.length === 0
   const needsModelFabricSetup =
     isNativeLocalHost && effectiveAgent === 'pelago-direct' && !fabricLoading && !pelagoDirectReady
   const waitingForFabricReadiness =
     isNativeLocalHost && effectiveAgent === 'pelago-direct' && fabricLoading
   const handleOpenModelFabricSettings = useCallback(() => {
     useAppStore.getState().openZtcDashboardPage('shared', { sharedTab: 'models' })
+  }, [])
+  const handleOpenAgentSettings = useCallback(() => {
+    const state = useAppStore.getState()
+    state.openSettingsPage()
+    state.openSettingsTarget({ pane: 'agents', repoId: null })
   }, [])
   const [starting, setStarting] = useState(false)
   const [launchError, setLaunchError] = useState<string | null>(null)
@@ -161,7 +166,7 @@ export function PelagoIdeAgentPanel({
   const startSessionWithPrompt = useCallback(
     async (rawPrompt: string) => {
       const trimmed = rawPrompt.trim()
-      if (!trimmed || !worktreeId || !target || starting || waitingForFabricReadiness) {
+      if (!trimmed || !worktreeId || !target || !effectiveAgent || starting || waitingForFabricReadiness) {
         return
       }
       if (needsModelFabricSetup) {
@@ -348,7 +353,11 @@ export function PelagoIdeAgentPanel({
             <div className="space-y-1.5">
               <div className="inline-flex items-center gap-1.5 rounded-full border border-sidebar-border bg-sidebar-accent/55 px-2.5 py-0.5 text-3xs font-medium text-sidebar-foreground/85">
                 <BotIcon className="size-3 text-primary" aria-hidden />
-                <span>{getAgentLabel(effectiveAgent)}</span>
+                <span>
+                  {effectiveAgent
+                    ? getAgentLabel(effectiveAgent)
+                    : t('pelago.ide.noCodingAgent', 'No coding agent')}
+                </span>
               </div>
               <h2 className="text-sm font-semibold tracking-tight text-sidebar-foreground">
                 {t('pelago.ide.agentWelcomeTitle', 'Build, edit & review in this workspace')}
@@ -366,7 +375,13 @@ export function PelagoIdeAgentPanel({
                 <button
                   key={prompt}
                   type="button"
-                  disabled={!worktreeId || !target || starting || waitingForFabricReadiness}
+                  disabled={
+                    !worktreeId ||
+                    !target ||
+                    !effectiveAgent ||
+                    starting ||
+                    waitingForFabricReadiness
+                  }
                   onClick={() => void startSessionWithPrompt(prompt)}
                   className="w-full cursor-pointer rounded-lg border border-sidebar-border/80 bg-background/60 px-3 py-2 text-left text-xs text-sidebar-foreground/85 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring disabled:opacity-50"
                 >
@@ -378,13 +393,15 @@ export function PelagoIdeAgentPanel({
 
           <PelagoIdeAgentComposer
             worktreeId={worktreeId}
-            canSend={target !== null && !waitingForFabricReadiness}
+            canSend={target !== null && effectiveAgent !== null && !waitingForFabricReadiness}
             draft={draft}
             starting={starting}
             launchError={launchError}
             needsModelFabricSetup={needsModelFabricSetup}
+            needsRemoteExternalCliSetup={needsRemoteExternalCliSetup}
             setupAttentionCount={setupAttentionCount}
             gitChangedCount={gitEntries.length}
+            activeFileRelativePath={activeFile?.relativePath ?? null}
             agentMode={agentMode}
             selectedAgent={effectiveAgent}
             availableAgents={availableAgents}
@@ -398,6 +415,7 @@ export function PelagoIdeAgentPanel({
             onSubmit={() => void startSessionWithPrompt(draft)}
             onReviewChanges={handleReviewChanges}
             onOpenModelFabricSettings={handleOpenModelFabricSettings}
+            onOpenAgentSettings={handleOpenAgentSettings}
           />
         </div>
       )}

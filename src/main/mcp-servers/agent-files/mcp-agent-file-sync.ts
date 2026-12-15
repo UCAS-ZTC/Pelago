@@ -58,33 +58,33 @@ export type McpAgentFileSyncDeps = {
   context: AgentMcpConfigContext
   ledger: McpAgentFileLedger
   log: (message: string) => void
+  /** Optional external-agent policy filter; omitted agents are never scanned or modified. */
+  isAgentEnabled?: (agent: McpFileAgent) => boolean
 }
 
 export async function syncMcpAgentFiles(deps: McpAgentFileSyncDeps): Promise<void> {
+  const agents = deps.isAgentEnabled ? MCP_FILE_AGENTS.filter(deps.isAgentEnabled) : MCP_FILE_AGENTS
+  if (agents.length === 0) {
+    return
+  }
   const { servers, agentFiles } = await readMcpHostList(deps.folder)
-  for (const agent of MCP_FILE_AGENTS) {
-    if (agentFiles[agent] && deps.launcher === null) {
+  for (const agent of agents) {
+    const { launcher } = deps
+    if (agentFiles[agent] && launcher === null) {
       deps.log(`[mcp-servers] Orca's CLI wasn't found, so ${agent}'s MCP file is left as it is`)
       continue
     }
-    const launcher = deps.launcher
-    const wanted = new Map<string, McpAgentFileEntry>(
+    const entries =
       agentFiles[agent] && launcher !== null
         ? servers
-            .filter((server) => !server.agentsOff.includes(agent))
-            .map((server) => [
-              mcpAgentFileEntryName(server.name, deps.userDataPath),
-              mcpAgentFileEntry(
-                { userDataPath: deps.userDataPath, launcher },
-                server.id,
-                agent,
-                deps.context.platform
-              )
+            .filter((s) => !s.agentsOff.includes(agent))
+            .map((s): [string, McpAgentFileEntry] => [
+              mcpAgentFileEntryName(s.name, deps.userDataPath),
+              mcpAgentFileEntry({ userDataPath: deps.userDataPath, launcher }, s.id, agent, deps.context.platform)
             ])
         : []
-    )
     try {
-      await syncAgentFile(agent, wanted, deps)
+      await syncAgentFile(agent, new Map(entries), deps)
     } catch (error) {
       deps.log(`[mcp-servers] couldn't update ${agent}'s MCP file: ${String(error)}`)
     }
@@ -100,17 +100,12 @@ async function syncAgentFile(
   if (!location) {
     return
   }
-  const edit: McpAgentFileEdit = {
-    agent,
-    format: location.format,
-    markers: mcpAgentFileMarkers(deps.userDataPath)
-  }
+  const edit: McpAgentFileEdit = { agent, format: location.format, markers: mcpAgentFileMarkers(deps.userDataPath) }
   // A file Orca wrote where GROK_HOME (or the others) used to point loses its entries too.
-  const retired = Object.entries((await deps.ledger.read()).files)
-    .filter(([path, record]) => record.agent === agent && path !== location.path)
-    .map(([path]) => path)
-  for (const path of retired) {
-    await syncFile(path, edit, new Map(), deps)
+  for (const [path, record] of Object.entries((await deps.ledger.read()).files)) {
+    if (record.agent === agent && path !== location.path) {
+      await syncFile(path, edit, new Map(), deps)
+    }
   }
   await syncFile(location.path, edit, wanted, deps)
 }
@@ -298,14 +293,12 @@ async function publish(
     : await writeAgentConfigIfUnchanged(path, next, current)
 }
 
-/**
- * Syncs now and after every change to this host's list, one run at a time; a change during a run
- * runs it once more. Returns the stop.
- */
-export function startMcpAgentFileSync(): () => void {
+export function startMcpAgentFileSync(options?: {
+  isAgentEnabled?: (agent: McpFileAgent) => boolean
+  onPolicyChanged?: (listener: () => void) => () => void
+}): () => void {
   const folder = mcpHostListFolder()
   const userDataPath = getAppEnvironment().getPath('userData')
-  // Once: this run of Orca's launcher doesn't move.
   const launcher = thisAppOrcaCliLauncher(userDataPath)
   const deps = (): McpAgentFileSyncDeps => ({
     folder,
@@ -313,7 +306,8 @@ export function startMcpAgentFileSync(): () => void {
     launcher,
     context: { homeDir: homedir(), env: process.env, platform: process.platform },
     ledger: new McpAgentFileLedger(join(folder, '.orca', 'agent-files-ledger.json')),
-    log: (message) => console.warn(message)
+    log: (message) => console.warn(message),
+    ...(options?.isAgentEnabled ? { isAgentEnabled: options.isAgentEnabled } : {})
   })
   let running = false
   let again = false
@@ -334,7 +328,11 @@ export function startMcpAgentFileSync(): () => void {
       running = false
     }
   }
-  const stop = onMcpHostListChanged(() => void run())
+  const stopList = onMcpHostListChanged(() => void run())
+  const stopPolicy = options?.onPolicyChanged?.(() => void run())
   void run()
-  return stop
+  return () => {
+    stopList()
+    stopPolicy?.()
+  }
 }

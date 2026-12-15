@@ -15,7 +15,7 @@ import { runtimeEnvironmentIdOrLocalUnlessTwin } from '@/lib/workspace/ownership
 import { useAppStore } from '@/store/index'
 import { useActiveWorktree } from '@/store/workspaces/selection/use-selected-worktree'
 import { detectLanguage } from '../../../shared/editor-language/editor-language-detect'
-import { setPelagoIdeBottomOpen } from './pelago-ide-layout-store'
+import { setPelagoIdeBottomTab } from './pelago-ide-layout-store'
 import { PelagoIdeNewFileBar } from './PelagoIdeNewFileBar'
 
 const EditorPanel = lazy(() => import('@/components/editor/EditorPanel'))
@@ -404,7 +404,7 @@ export function PelagoIdeEditorStage({
                 type="button"
                 size="xs"
                 variant="outline"
-                onClick={() => setPelagoIdeBottomOpen(true)}
+                onClick={() => setPelagoIdeBottomTab('terminal')}
               >
                 <TerminalSquare className="size-3.5" aria-hidden />
                 <span>{t('pelago.ide.tabTerminal', 'Terminal')}</span>

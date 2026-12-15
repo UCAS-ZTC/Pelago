@@ -19,6 +19,7 @@ import {
 } from '../../../shared/ztc-bots/ztc-shared-bot-contract'
 import { botsRootFolder, localBotHomeFilesystem, type BotHomeFilesystem } from '../bot-home'
 import type { BotMemoryRecord } from '../bot-memory-record'
+import { readBotMemoryTopics } from '../bot-turn-memory-update'
 import { readSafeZtcSharedFile, writeSafeZtcSharedFile } from './ztc-shared-safe-fs'
 import { readZtcSharedTopic } from './ztc-shared-topic-store'
 
@@ -58,23 +59,40 @@ export async function ensureZtcSharedBotFolder(
   return folder
 }
 
+export type ZtcSharedTopicSnapshot = {
+  name: string
+  content: string | null
+  fingerprint?: string
+}
+
 export type ZtcSharedRawFiles = {
   folder: string
   soul: string | null
   memory: string | null
+  topics?: readonly ZtcSharedTopicSnapshot[]
 }
 
-/** Non-mutating read of shared global SOUL.md and MEMORY.md (returns nulls if folder not yet created). */
+/** Non-mutating read of shared global SOUL.md, MEMORY.md, and memory/*.md topic files (returns nulls if folder not yet created). */
 export async function readZtcSharedRawFiles(
-  fs: Pick<BotHomeFilesystem, 'readText'> = localBotHomeFilesystem,
+  fs: Pick<BotHomeFilesystem, 'readText'> &
+    Partial<Pick<BotHomeFilesystem, 'listNames' | 'statFile'>> = localBotHomeFilesystem,
   botsRoot: string = botsRootFolder()
 ): Promise<ZtcSharedRawFiles> {
   const folder = ztcSharedBotsFolder(botsRoot)
-  const [soul, memory] = await Promise.all([
+  const [soul, memory, topicsMap] = await Promise.all([
     fs.readText(join(folder, ZTC_SHARED_SOUL_FILE)),
-    fs.readText(join(folder, ZTC_SHARED_MEMORY_FILE))
+    fs.readText(join(folder, ZTC_SHARED_MEMORY_FILE)),
+    fs.listNames ? readBotMemoryTopics(fs, folder).catch(() => null) : Promise.resolve(null)
   ])
-  return { folder, soul, memory }
+  const topics: ZtcSharedTopicSnapshot[] | undefined =
+    topicsMap && topicsMap.size > 0
+      ? [...topicsMap.entries()].map(([name, entry]) => ({
+          name,
+          content: entry.text,
+          fingerprint: entry.fingerprint
+        }))
+      : undefined
+  return { folder, soul, memory, ...(topics ? { topics } : {}) }
 }
 
 /** Ensures _shared exists and returns a full snapshot for Settings UI and CLI reads. */

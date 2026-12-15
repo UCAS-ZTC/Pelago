@@ -16,7 +16,7 @@ export function encodePairingOffer(offer: PairingOffer): string {
     throw new Error('Pairing offer exceeds safe size')
   }
   // Android camera intents and Expo Router retain custom-scheme query parameters more reliably than fragments.
-  return `orca://pair?code=${base64url}`
+  return `pelago://pair?code=${base64url}`
 }
 
 const PAIRING_URL_PROTOCOLS = new Set(['orca:', 'pelago:'])

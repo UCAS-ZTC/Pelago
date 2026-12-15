@@ -2,6 +2,7 @@
 import type { Bot } from '../../../shared/bot-types'
 import { InvalidArgumentError, type RpcContext } from '../../runtime/rpc/core'
 import { isAgentRpcCaller } from '../../runtime/rpc/callers/rpc-caller-identity'
+import { getContextBotCliAuth } from '../../runtime/rpc/server/bot-cli-auth-tokens'
 import { BOT_TOKEN_ENDED, botOfToken } from '../bot-of-caller'
 import { botTurnFor } from '../bot-turn-for'
 import { resolveBotForZtcEventSession } from '../ztc-events/ztc-event-producers'
@@ -14,6 +15,7 @@ import {
 
 export type PelagoResolvedCaller = {
   isAgent: boolean
+  isBotCli?: boolean
   callerBot: Bot | null
   verifiedSessionId: string | undefined
 }
@@ -23,11 +25,42 @@ export function resolveCallerBotFromRpc(
   callerFields: { callerSessionId?: string; botToken?: string }
 ): PelagoResolvedCaller {
   const { runtime } = context
-  const isAgent = Boolean(context.caller && isAgentRpcCaller(context.caller))
+  const botCliAuth = getContextBotCliAuth(context)
+  const isAgent = Boolean(botCliAuth || (context.caller && isAgentRpcCaller(context.caller)))
   if (!isAgent) {
     return { isAgent: false, callerBot: null, verifiedSessionId: undefined }
   }
   const sessionId = callerFields.callerSessionId?.trim() || undefined
+
+  // Transport-bound bot-cli token: even if the child clears ORCA_AGENT_SESSION_ID/ORCA_BOT_TOOLS_TOKEN,
+  // identity stays permanently pinned to the sealed session and can NEVER escalate to human local-cli.
+  if (botCliAuth?.kind === 'session') {
+    if (sessionId && sessionId !== botCliAuth.sessionId) {
+      throw new InvalidArgumentError('callerSessionId does not match the authenticated bot session.')
+    }
+    const transportBot = resolveBotForZtcEventSession(
+      runtime,
+      botCliAuth.sessionId,
+      context.pairedDeviceId
+    )
+    if (callerFields.botToken) {
+      const tokenCaller = botOfToken(runtime, callerFields.botToken, context.pairedDeviceId)
+      if (tokenCaller.kind === 'ended') {
+        throw new InvalidArgumentError(BOT_TOKEN_ENDED)
+      }
+      if (tokenCaller.kind === 'bot' && (!transportBot || transportBot.id !== tokenCaller.bot.id)) {
+        throw new InvalidArgumentError('botToken does not match the authenticated bot session.')
+      }
+    }
+    return {
+      isAgent: true,
+      isBotCli: true,
+      callerBot: transportBot,
+      verifiedSessionId: transportBot ? botCliAuth.sessionId : undefined
+    }
+  }
+
+  const isBotCli = Boolean(botCliAuth)
   const sessionBot = sessionId
     ? resolveBotForZtcEventSession(runtime, sessionId, context.pairedDeviceId)
     : null
@@ -46,21 +79,30 @@ export function resolveCallerBotFromRpc(
       }
       return {
         isAgent: true,
+        ...(isBotCli ? { isBotCli: true } : {}),
         callerBot: tokenCaller.bot,
         verifiedSessionId: sessionBot ? sessionId : undefined
       }
     }
   }
   // Fail closed: never authenticate a bot purely from caller-supplied `callerSessionId` without a verified `botToken`.
-  return { isAgent: true, callerBot: null, verifiedSessionId: undefined }
+  return {
+    isAgent: true,
+    ...(isBotCli ? { isBotCli: true } : {}),
+    callerBot: null,
+    verifiedSessionId: undefined
+  }
 }
 
-/** True when an agent RPC caller came from the local human terminal CLI (no bot token/session, not paired). */
+/** True when an agent RPC caller came from the local human terminal CLI (never a bot-cli transport token). */
 export function isLocalHumanCliCaller(
   context: RpcContext,
   callerFields: { callerSessionId?: string; botToken?: string },
   resolved: PelagoResolvedCaller
 ): boolean {
+  if (resolved.isBotCli || getContextBotCliAuth(context) !== null) {
+    return false
+  }
   return (
     resolved.isAgent &&
     !resolved.callerBot &&

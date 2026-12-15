@@ -77,25 +77,43 @@ export function pickTuiAgent(
   preferred: TuiAgent | 'blank' | null | undefined,
   detected: Iterable<TuiAgent>,
   disabled?: Iterable<unknown> | null,
-  chosenUsable?: (agent: TuiAgent) => boolean
+  chosenUsable?: (agent: TuiAgent) => boolean,
+  enabledExternalAgents?: readonly TuiAgent[] | null
 ): TuiAgent | null {
   if (preferred === 'blank') {
     return null
   }
   const disabledSet = new Set(normalizeDisabledTuiAgents(disabled))
   const detectedSet = detected instanceof Set ? detected : new Set(detected)
+  const externalAllowSet =
+    enabledExternalAgents !== undefined && enabledExternalAgents !== null
+      ? new Set(
+          enabledExternalAgents.filter((agent) => isTuiAgent(agent) && agent !== 'pelago-direct')
+        )
+      : null
+  const allowedByExternalPolicy = (agent: TuiAgent): boolean =>
+    agent === 'pelago-direct' || externalAllowSet === null || externalAllowSet.has(agent)
   // An older host can still name a removed agent (Gemini CLI) as its default.
   if (
     isTuiAgent(preferred) &&
-    (detectedSet.has(preferred) || chosenUsable?.(preferred)) &&
-    !disabledSet.has(preferred)
+    !disabledSet.has(preferred) &&
+    allowedByExternalPolicy(preferred) &&
+    (detectedSet.has(preferred) || chosenUsable?.(preferred))
   ) {
     return preferred
   }
   for (const agent of TUI_AGENT_AUTO_PICK_ORDER) {
-    if (detectedSet.has(agent) && !disabledSet.has(agent)) {
+    if (detectedSet.has(agent) && !disabledSet.has(agent) && allowedByExternalPolicy(agent)) {
       return agent
     }
+  }
+  // When no enabled external CLI is detected, fall back to built-in Pelago Direct only for Auto/Direct (never silently replacing an explicit external default).
+  if (
+    (!isTuiAgent(preferred) || preferred === 'pelago-direct') &&
+    !disabledSet.has('pelago-direct') &&
+    chosenUsable?.('pelago-direct')
+  ) {
+    return 'pelago-direct'
   }
   return null
 }

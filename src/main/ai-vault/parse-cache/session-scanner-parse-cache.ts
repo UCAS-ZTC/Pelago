@@ -97,6 +97,7 @@ function resumableStateFactoryFor(
     case 'opencode2':
     case 'zcode':
     case 'rovo':
+    case 'pelago-direct':
       return null
   }
 }

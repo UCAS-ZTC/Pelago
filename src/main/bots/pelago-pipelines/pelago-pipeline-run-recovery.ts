@@ -175,6 +175,7 @@ export async function resumeTerminalPipelineRun(
   nextCursor.pendingGateStepExecId = null
   nextCursor.pendingGateNodeId = null
   nextCursor.pendingApprovalProposalId = null
+  nextCursor.pendingApprovalTimeoutAt = null
   nextCursor.pendingSubpipelineRunIds = undefined
   if (note?.trim()) {
     nextCursor.lastFeedback = note.trim()

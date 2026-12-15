@@ -23,6 +23,11 @@ function readOwnLoopIter(map: Record<string, number>, key: string): number {
   return typeof val === 'number' && Number.isFinite(val) ? Math.max(1, Math.floor(val)) : 1
 }
 
+function readOwnExtraIter(map: Record<string, number> | undefined, key: string): number {
+  const val = map && Object.hasOwn(map, key) ? map[key] : undefined
+  return typeof val === 'number' && Number.isFinite(val) ? Math.max(0, Math.floor(val)) : 0
+}
+
 function finalizeLoopCursor(
   ctx: PipelineNodeRuntimeState,
   node: PelagoPipelineLoopNode,
@@ -33,6 +38,12 @@ function finalizeLoopCursor(
   ctx.run.cursor.lastUngroundedTexts = []
   if (Object.hasOwn(ctx.run.cursor.loopIterations, node.id)) {
     delete ctx.run.cursor.loopIterations[node.id]
+  }
+  if (
+    ctx.run.cursor.loopExtraIterations &&
+    Object.hasOwn(ctx.run.cursor.loopExtraIterations, node.id)
+  ) {
+    delete ctx.run.cursor.loopExtraIterations[node.id]
   }
   if (
     ctx.run.cursor.completedLoopChildIds &&
@@ -66,12 +77,14 @@ export async function executeLoopNode(
   }
 
   const startIter = readOwnLoopIter(ctx.run.cursor.loopIterations, node.id)
+  const effectiveMaxIterations =
+    node.maxIterations + readOwnExtraIter(ctx.run.cursor.loopExtraIterations, node.id)
   let feedback = ctx.run.cursor.lastFeedback ?? ''
   let ungroundedTexts = ctx.run.cursor.lastUngroundedTexts ?? []
   const prevLoop = ctx.loopContext
 
   try {
-    for (let iter = startIter; iter <= node.maxIterations; iter += 1) {
+    for (let iter = startIter; iter <= effectiveMaxIterations; iter += 1) {
       const hasSavedChildren = Boolean(
         ctx.run.cursor.completedLoopChildIds &&
         Object.hasOwn(ctx.run.cursor.completedLoopChildIds, node.id)
@@ -93,7 +106,7 @@ export async function executeLoopNode(
       ctx.loopContext = {
         loopNodeId: node.id,
         iteration: iter,
-        maxIterations: node.maxIterations,
+        maxIterations: effectiveMaxIterations,
         feedback: node.injectFeedback === false ? '' : feedback,
         ungroundedTexts: node.injectFeedback === false ? [] : ungroundedTexts
       }
@@ -128,9 +141,9 @@ export async function executeLoopNode(
               iteration: iter,
               kind: 'loop_rework',
               summary:
-                iter < node.maxIterations
-                  ? `Loop "${node.title}" iter ${iter}/${node.maxIterations} bounced -> retrying with 0-token feedback`
-                  : `Loop "${node.title}" exhausted ${node.maxIterations}/${node.maxIterations} iterations`,
+                iter < effectiveMaxIterations
+                  ? `Loop "${node.title}" iter ${iter}/${effectiveMaxIterations} bounced -> retrying with 0-token feedback`
+                  : `Loop "${node.title}" exhausted ${effectiveMaxIterations}/${effectiveMaxIterations} iterations`,
               data: { feedback, ungroundedTexts }
             })
             break
@@ -153,7 +166,7 @@ export async function executeLoopNode(
         feedback = `Loop exit condition not yet satisfied after iteration ${iter}.`
       }
 
-      if (iter === node.maxIterations) {
+      if (iter === effectiveMaxIterations) {
         if (node.onExhausted === 'accept_last') {
           ctx.loopContext = prevLoop
           finalizeLoopCursor(ctx, node, inLoop)
@@ -167,12 +180,18 @@ export async function executeLoopNode(
           throw new PipelinePauseSignal(
             'gate_escalated',
             undefined,
-            `${node.title} exhausted ${node.maxIterations} revisions`,
-            feedback || 'Maker-Checker loop exhausted max revisions and needs owner review.'
+            `${node.title} exhausted ${effectiveMaxIterations} revisions`,
+            feedback || 'Maker-Checker loop exhausted max revisions and needs owner review.',
+            {
+              escalateBotTarget: node.escalateBotTarget,
+              escalateLoopNodeId: node.id,
+              escalateLoopTitle: node.title,
+              escalateMaxIterations: effectiveMaxIterations
+            }
           )
         }
         throw new Error(
-          `Loop "${node.title}" exhausted ${node.maxIterations} iterations: ${feedback}`
+          `Loop "${node.title}" exhausted ${effectiveMaxIterations} iterations: ${feedback}`
         )
       }
     }

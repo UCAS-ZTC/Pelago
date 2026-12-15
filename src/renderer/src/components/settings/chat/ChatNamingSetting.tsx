@@ -95,7 +95,9 @@ export function ChatNamingSetting({
     : cliRecipe
       ? t('settings.chat.names.configuredCliAgentUnknown', 'Use configured CLI agent')
       : t('settings.chat.names.useChatAgent', 'Use chat agent')
-  const searchEntry = getChatNamingSearchEntry()
+  const searchEntry = getChatNamingSearchEntry({
+    enabledExternalAgents: settings.pelagoEnabledExternalAgents
+  })
   // Skip the whole group, not just its row, so a filtered-out row leaves no titled empty card.
   if (!forceVisible && !dirty && !matchesSettingsSearch(query, [searchEntry])) {
     return null

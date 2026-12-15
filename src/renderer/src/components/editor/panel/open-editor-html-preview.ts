@@ -4,6 +4,10 @@ import {
   editorViewPlacement,
   editorViewTab
 } from '@/store/slices/editor/tabs/editor-view-placement'
+import {
+  isPelagoIdeDedicatedEditorActive,
+  revealPelagoIdeBottomTerminal
+} from '@/pelago-shell/pelago-ide-layout-store'
 import { openFileInBrowserTab } from '@/lib/browser/documents/file-preview'
 import { resolveFileBrowserLinkExecutionHostId } from '@/lib/browser/documents/file-preview-link-open'
 import { captureBrowserLinkReveal } from '@/lib/browser/navigation/browser-link-reveal'
@@ -18,23 +22,37 @@ export async function openEditorHtmlPreview(
 ): Promise<void> {
   const initial = useAppStore.getState()
   const file = initial.openFiles.find((candidate) => candidate.id === fileId)
-  const source = file && editorViewTab(initial, file.id, viewStateId)
-  if (
-    !file ||
-    !source ||
-    initial.activeWorktreeId !== source.worktreeId ||
-    initial.groupsByWorktree[source.worktreeId]?.find((group) => group.id === source.groupId)
-      ?.activeTabId !== source.id
-  ) {
+  if (!file) {
+    return
+  }
+  const source = editorViewTab(initial, file.id, viewStateId)
+  const isDedicatedEditor = !source && isPelagoIdeDedicatedEditorActive(file.worktreeId)
+  if (source) {
+    if (
+      initial.activeWorktreeId !== source.worktreeId ||
+      initial.groupsByWorktree[source.worktreeId]?.find((group) => group.id === source.groupId)
+        ?.activeTabId !== source.id
+    ) {
+      return
+    }
+  } else if (isDedicatedEditor) {
+    const activeDedicatedFileId =
+      initial.activeFileIdByWorktree[file.worktreeId] ?? initial.activeFileId
+    if (initial.activeWorktreeId !== file.worktreeId || activeDedicatedFileId !== file.id) {
+      return
+    }
+  } else {
     return
   }
   const fileExecutionHostId =
-    editorViewPlacement(initial, file, source.id).executionHostId ??
+    editorViewPlacement(initial, file, source?.id ?? null).executionHostId ??
     resolveFileBrowserLinkExecutionHostId(initial, file.worktreeId)
   if (!fileExecutionHostId) {
     return
   }
-  initial.focusGroup(source.worktreeId, source.groupId)
+  if (source) {
+    initial.focusGroup(source.worktreeId, source.groupId)
+  }
   const isCurrentRequest = beginLinkOpenRequest()
   let checkedState: typeof initial | null = null
   let sourceIsSelected = false
@@ -43,6 +61,18 @@ export async function openEditorHtmlPreview(
       return false
     }
     const state = useAppStore.getState()
+    if (!source) {
+      if (!isPelagoIdeDedicatedEditorActive(file.worktreeId)) {
+        return false
+      }
+      const activeDedicatedFileId =
+        state.activeFileIdByWorktree[file.worktreeId] ?? state.activeFileId
+      return (
+        state.activeWorktreeId === file.worktreeId &&
+        activeDedicatedFileId === file.id &&
+        state.openFiles.some((candidate) => candidate.id === file.id)
+      )
+    }
     const tabs = state.unifiedTabsByWorktree[source.worktreeId]
     const groups = state.groupsByWorktree[source.worktreeId]
     const groupId = state.activeGroupIdByWorktree[source.worktreeId]
@@ -81,7 +111,7 @@ export async function openEditorHtmlPreview(
     if (!currentFile || currentFile.worktreeId !== file.worktreeId) {
       return
     }
-    const placement = editorViewPlacement(state, currentFile, source.id)
+    const placement = editorViewPlacement(state, currentFile, source?.id ?? null)
     if (
       !createBrowserLinkHostMatcher(
         state,
@@ -98,16 +128,25 @@ export async function openEditorHtmlPreview(
         fileExecutionHostId,
         placementWorkspaceId: placement.placementWorkspaceId,
         linkContext: {
-          linkIntent: captureLinkOpenIntent(state, placement.placementWorkspaceId, source.id, {
-            explicitSourceGroup: true
-          }),
+          linkIntent: source
+            ? captureLinkOpenIntent(state, placement.placementWorkspaceId, source.id, {
+                explicitSourceGroup: true
+              })
+            : null,
           isCurrentRequest,
           canReveal: reveal.canReveal
         },
-        onLinkOutcome: () => resolve()
+        onLinkOutcome: (outcome) => {
+          if (outcome.status === 'opened') {
+            revealPelagoIdeBottomTerminal(currentFile.worktreeId)
+          }
+          resolve()
+        }
       })
       if (plan.status === 'unsupported') {
         toast.error(plan.message)
+      } else if (isDedicatedEditor) {
+        revealPelagoIdeBottomTerminal(currentFile.worktreeId)
       }
     })
   } finally {

@@ -261,7 +261,6 @@ import {
   BotAccessDecide,
   BotAccessRedeem,
   BotAgentChoices,
-  BotCreate,
   BotCreateOfferRequest,
   BotDelete,
   BotSkillProjectsScan,
@@ -1272,6 +1271,11 @@ import {
   PelagoModelsCatalogParams
 } from '../ztc-bots/pelago-model-routing-rpc-params'
 import {
+  PelagoBotCreateParams,
+  ZtcSharedSkillsExportParams,
+  ZtcSharedSkillsImportParams
+} from '../ztc-bots/pelago-org-rpc-params'
+import {
   PelagoPipelineDeleteParams,
   PelagoPipelineEvalApplyParams,
   PelagoPipelineEvalCompareParams,
@@ -1558,7 +1562,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.connect.wait': ConnectorConnectWait,
   'bots.connector.offer': BotConnectorOffer,
   'bots.connectors': BotConnectors,
-  'bots.create': BotCreate,
+  'bots.create': PelagoBotCreateParams,
   'bots.createOffer': BotCreateOfferRequest,
   'bots.delegation.action': PelagoDelegationActionParams,
   'bots.delegation.dispatch': PelagoDelegationDispatchParams,
@@ -1654,6 +1658,8 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.shared.memory.undo': ZtcSharedMemoryUndoParams,
   'bots.shared.saveDefaults': ZtcSharedSaveDefaultsParams,
   'bots.shared.saveSoul': ZtcSharedSaveSoulParams,
+  'bots.shared.skills.export': ZtcSharedSkillsExportParams,
+  'bots.shared.skills.import': ZtcSharedSkillsImportParams,
   'bots.shared.topic.delete': ZtcSharedTopicDeleteParams,
   'bots.shared.topic.read': ZtcSharedTopicReadParams,
   'bots.shared.topic.write': ZtcSharedTopicWriteParams,

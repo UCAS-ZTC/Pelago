@@ -2,7 +2,12 @@
 import { extname, posix } from 'node:path'
 import { PELAGO_ARTIFACT_MAX_SOURCE_BYTES } from '../../shared/ztc-bots/pelago-verified-artifact-contract'
 import { sha256Buffer } from './pelago-document-source-constants'
-import { decodeXmlEntities, extractXmlAttr, scanXmlElements } from './pelago-ooxml-xml-scan'
+import {
+  decodeXmlEntities,
+  extractXmlAttr,
+  scanXmlElements,
+  stripXmlElements
+} from './pelago-ooxml-xml-scan'
 import { openOoxmlZipArchive } from './pelago-ooxml-zip'
 import type { DocumentPageLineRange } from './pelago-pdf-page-ranges'
 
@@ -19,6 +24,7 @@ const TR_TAGS = new Set(['tr'])
 const TC_TAGS = new Set(['tc'])
 const P_TAGS = new Set(['p'])
 const INLINE_TAGS = new Set(['t', 'tab', 'br'])
+const FALLBACK_TAGS = new Set(['Fallback'])
 
 export function isPptxFilePath(filePath: string): boolean {
   return extname(filePath).toLowerCase() === '.pptx'
@@ -171,8 +177,9 @@ export function extractPptxGroundingSource(
       break
     }
 
+    const cleanSlideXml = stripXmlElements(xml, FALLBACK_TAGS)
     scanXmlElements(
-      xml,
+      cleanSlideXml,
       SLIDE_BLOCK_TAGS,
       (block) => {
         if (byteBudget <= 0) {

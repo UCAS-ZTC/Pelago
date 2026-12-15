@@ -31,14 +31,18 @@ export function registerDefaultHandoffCheckpointHooks(runtime: OrcaRuntimeServic
     if (smartCheckpoint === false) {
       return null
     }
-    const hit = await resolveSmartHandoffCheckpoint({ ...args, smartCheckpoint })
+    const hit = await resolveSmartHandoffCheckpoint({
+      ...args,
+      ...(bot ? { botId: bot.id } : {}),
+      smartCheckpoint
+    })
     return hit ? { formattedText: hit.formattedText } : null
   })
-  registerHandoffCheckpointRunner(async (prompt, signal) => {
+  registerHandoffCheckpointRunner(async (prompt, signal, meta) => {
     if (signal.aborted) {
       return null
     }
-    const directHit = await tryRunHandoffCheckpointViaModelFabric(prompt, signal)
+    const directHit = await tryRunHandoffCheckpointViaModelFabric(prompt, signal, meta)
     if (directHit || signal.aborted) {
       return directHit
     }

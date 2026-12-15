@@ -1,10 +1,36 @@
+import { readFileSync } from 'node:fs'
 import i18next from 'i18next'
 import { describe, expect, it } from 'vitest'
 import { pluginHostVersion } from '../plugins/installation/plugin-host-version'
 import { PELAGO_UPSTREAM_ORCA_VERSION } from '../updater/ztc-release-repo'
 import { applyPelagoLocaleOverlay } from './pelago-locale-overlay'
+import { mergeLocaleCatalogWithOverlay } from './pelago-locale-overlay-apply'
+import pelagoEn from './pelago-en.json'
 import pelagoZhHant from './pelago-zh-Hant.json'
 import pelagoZh from './pelago-zh.json'
+
+function readJsonRelative(relPath: string): Record<string, unknown> {
+  return JSON.parse(readFileSync(new URL(relPath, import.meta.url), 'utf8')) as Record<
+    string,
+    unknown
+  >
+}
+
+function collectLeafValues(
+  obj: Record<string, unknown>,
+  prefix = '',
+  out: Record<string, string> = {}
+): Record<string, string> {
+  for (const [key, value] of Object.entries(obj)) {
+    const full = prefix ? `${prefix}.${key}` : key
+    if (value && typeof value === 'object' && !Array.isArray(value)) {
+      collectLeafValues(value as Record<string, unknown>, full, out)
+    } else {
+      out[full] = String(value)
+    }
+  }
+  return out
+}
 
 function collectLeafKeys(obj: Record<string, unknown>, prefix = ''): string[] {
   const keys: string[] = []
@@ -125,5 +151,45 @@ describe('applyPelagoLocaleOverlay', () => {
       'Message or instruct, @ to mention teammates or files, / for commands'
     )
     expect(instance.getResource('en', 'translation', 'ztc.commandCenter.title')).toBeUndefined()
+  })
+
+  it('achieves 100% English leaf-key parity and placeholder parity across merged zh and zh-Hant catalogs', () => {
+    const mergedEn = collectLeafValues(
+      mergeLocaleCatalogWithOverlay(
+        readJsonRelative('../../renderer/src/i18n/locales/en.json'),
+        pelagoEn as Record<string, unknown>
+      )
+    )
+    const mergedZh = collectLeafValues(
+      mergeLocaleCatalogWithOverlay(
+        readJsonRelative('../../renderer/src/i18n/locales/zh.json'),
+        pelagoZh as Record<string, unknown>
+      )
+    )
+    const mergedZhHant = collectLeafValues(
+      mergeLocaleCatalogWithOverlay(
+        readJsonRelative('../../renderer/src/i18n/locales/zh-Hant.json'),
+        pelagoZhHant as Record<string, unknown>
+      )
+    )
+
+    const enKeys = Object.keys(mergedEn)
+    expect(enKeys.filter((key) => !(key in mergedZh))).toEqual([])
+    expect(enKeys.filter((key) => !(key in mergedZhHant))).toEqual([])
+
+    const placeholders = (text: string) =>
+      [...text.matchAll(/\{\{[^}]+\}\}/g)].map((m) => m[0]).toSorted().join(',')
+    const zhOverlayMap = collectLeafValues(pelagoZh as Record<string, unknown>)
+    const zhHantOverlayMap = collectLeafValues(pelagoZhHant as Record<string, unknown>)
+
+    const mismatchedZh = Object.keys(zhOverlayMap).filter(
+      (key) => key in mergedEn && placeholders(mergedEn[key]) !== placeholders(zhOverlayMap[key])
+    )
+    const mismatchedZhHant = Object.keys(zhHantOverlayMap).filter(
+      (key) =>
+        key in mergedEn && placeholders(mergedEn[key]) !== placeholders(zhHantOverlayMap[key])
+    )
+    expect(mismatchedZh).toEqual([])
+    expect(mismatchedZhHant).toEqual([])
   })
 })

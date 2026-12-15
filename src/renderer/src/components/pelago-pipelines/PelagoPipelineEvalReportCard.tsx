@@ -49,7 +49,7 @@ export function PelagoPipelineEvalReportCard({
         </Badge>
       </div>
 
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
         <div className="rounded-lg border bg-muted/20 p-2">
           <div className="text-3xs text-muted-foreground">
             {t('pelago.pipelines.evalSavings', 'FinOps Savings')}
@@ -58,6 +58,16 @@ export function PelagoPipelineEvalReportCard({
             className={cn('mt-0.5 font-mono text-sm font-semibold tabular-nums', savingsToneClass)}
           >
             {savingsText}
+          </div>
+        </div>
+        <div className="rounded-lg border bg-muted/20 p-2">
+          <div className="text-3xs text-muted-foreground">
+            {t('pelago.pipelines.evalOutputSimilarity', 'Output Match')}
+          </div>
+          <div className="mt-0.5 font-mono text-sm font-semibold tabular-nums text-foreground">
+            {report.aggregate.avgOutputSimilarityScore != null
+              ? `${(report.aggregate.avgOutputSimilarityScore * 100).toFixed(0)}%`
+              : '—'}
           </div>
         </div>
         <div className="rounded-lg border bg-muted/20 p-2">
@@ -90,6 +100,28 @@ export function PelagoPipelineEvalReportCard({
         </div>
       </div>
 
+      {(report.aggregate.skippedShellGatesTotal ?? 0) > 0 ||
+      (report.aggregate.simulatedRemoteStepsTotal ?? 0) > 0 ? (
+        <div className="flex flex-wrap items-center gap-1.5 text-3xs">
+          {(report.aggregate.skippedShellGatesTotal ?? 0) > 0 ? (
+            <Badge variant="outline">
+              {t('pelago.pipelines.evalShellSkippedBadge', '{{n}} shell gate(s) skipped (not executed)', {
+                n: report.aggregate.skippedShellGatesTotal ?? 0
+              })}
+            </Badge>
+          ) : null}
+          {(report.aggregate.simulatedRemoteStepsTotal ?? 0) > 0 ? (
+            <Badge variant="outline">
+              {t(
+                'pelago.pipelines.evalRemoteSimBadge',
+                '{{n}} remote A2A step(s) simulated (excluded from savings)',
+                { n: report.aggregate.simulatedRemoteStepsTotal ?? 0 }
+              )}
+            </Badge>
+          ) : null}
+        </div>
+      ) : null}
+
       {report.cases.length > 0 ? (
         <ul className="flex flex-col gap-1 border-t border-border/60 pt-2">
           {report.cases.map((c) => (
@@ -105,7 +137,19 @@ export function PelagoPipelineEvalReportCard({
                 <span>
                   {c.baselineGatesPassed}/{c.baselineGatesTotal} → {c.candidateGatesPassed}/
                   {c.candidateGatesTotal}
+                  {(c.skippedShellGates ?? 0) > 0 ? ` (${c.skippedShellGates} skip)` : ''}
                 </span>
+                {c.outputSimilarityScore != null ? (
+                  <span className="font-mono">
+                    {t('pelago.pipelines.evalSimShort', 'Match')}{' '}
+                    {(c.outputSimilarityScore * 100).toFixed(0)}%
+                  </span>
+                ) : null}
+                {(c.simulatedRemoteSteps ?? 0) > 0 ? (
+                  <Badge variant="outline">
+                    {t('pelago.pipelines.evalRemoteSimShort', 'A2A sim')}
+                  </Badge>
+                ) : null}
                 <span className="font-mono">
                   ${c.baselineCostUsd.toFixed(4)} → ${c.candidateCostUsd.toFixed(4)}
                 </span>

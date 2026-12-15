@@ -163,6 +163,12 @@ const OPENCODE_COMMANDS: readonly SlashCommandSuggestion[] = [
   { name: 'export', description: 'Export the session in Terminal', opensInTerminal: true }
 ]
 
+const PELAGO_DIRECT_COMMANDS: readonly SlashCommandSuggestion[] = [
+  { name: 'clear', description: 'Clear conversation context and start fresh' },
+  { name: 'mcp', description: 'Inspect or reconnect MCP servers' },
+  { name: 'help', description: 'Show Pelago Direct commands and capabilities' }
+]
+
 const COMMANDS_BY_AGENT: Partial<Record<AgentType, readonly SlashCommandSuggestion[]>> = {
   claude: [
     ...CLAUDE_COMMANDS,
@@ -172,7 +178,8 @@ const COMMANDS_BY_AGENT: Partial<Record<AgentType, readonly SlashCommandSuggesti
   codex: CODEX_COMMANDS,
   omp: OMP_COMMANDS,
   opencode: OPENCODE_COMMANDS,
-  opencode2: OPENCODE_COMMANDS
+  opencode2: OPENCODE_COMMANDS,
+  'pelago-direct': PELAGO_DIRECT_COMMANDS
 }
 
 /** Known slash commands for an agent, falling back to a small common set so the

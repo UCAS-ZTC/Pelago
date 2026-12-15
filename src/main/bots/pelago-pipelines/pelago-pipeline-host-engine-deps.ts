@@ -3,8 +3,13 @@ import { randomUUID } from 'node:crypto'
 import { effectiveBotAuthority } from '../../../shared/ztc-bots/pelago-org-authority'
 import { resolveDynamicOrgBotTarget } from '../../../shared/ztc-bots/pelago-org-tree'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
+import { runtimeBotChats } from '../bot-chat-session'
 import { readZtcSharedDefaults } from '../ztc-shared/ztc-shared-defaults-and-skills'
 import type { PelagoPipelineEngine, PelagoPipelineEngineDeps } from './pelago-pipeline-engine'
+import {
+  getDryRunArtifact,
+  getDryRunArtifactSummaries
+} from './pelago-pipeline-dryrun-artifacts'
 import { evaluatePipelineGate } from './pelago-pipeline-gates'
 import {
   appendPipelineScopedMemory,
@@ -13,6 +18,7 @@ import {
 } from './pelago-pipeline-host-wiring'
 import { runPelagoRemoteAgentStep } from './pelago-pipeline-remote-driver'
 import { writePipelineSinkFile } from './pelago-pipeline-file-sink'
+import { isUntrustedEventPipelineRun } from './pelago-pipeline-signals'
 import { applyPipelineStepSinks } from './pelago-pipeline-sinks'
 import { executePipelineAgentStep } from './pelago-pipeline-step-driver'
 import type { PelagoPipelinesRemote } from './pelago-pipelines-ops'
@@ -22,6 +28,7 @@ export function buildPelagoPipelineEngineDeps(args: {
   store: () => PelagoPipelinesRemote
   engine: () => PelagoPipelineEngine
   notifyChanged: () => void
+  onApprovalTimeoutScheduled?: (timeoutAt: number) => void
 }): PelagoPipelineEngineDeps {
   return {
     store: args.store,
@@ -71,12 +78,28 @@ export function buildPelagoPipelineEngineDeps(args: {
       }
       const cwdRoots =
         node.gate.kind === 'shell'
-          ? await resolvePipelineShellCwdRoots(runtime, ctx.run.worktreeId)
+          ? await resolvePipelineShellCwdRoots(
+              runtime,
+              ctx.run.worktreeId,
+              isUntrustedEventPipelineRun(ctx.run) ? 'event' : ctx.run.triggerKind
+            )
           : undefined
       return evaluatePipelineGate(
         {
-          getArtifact: (id) => runtime.pelagoArtifacts.get(id, true),
-          getManyArtifactSummaries: (ids) => runtime.pelagoArtifacts.getManySummaries(ids),
+          getArtifact: async (id) =>
+            (ctx.run.dryRunSinks ? getDryRunArtifact(ctx.run.runId, id) : null) ??
+            runtime.pelagoArtifacts.get(id, true),
+          getManyArtifactSummaries: async (ids) => {
+            if (!ctx.run.dryRunSinks) {
+              return runtime.pelagoArtifacts.getManySummaries(ids)
+            }
+            const inMem = getDryRunArtifactSummaries(ctx.run.runId, ids)
+            const hitIds = new Set(inMem.map((a) => a.artifactId))
+            const missing = ids.filter((id) => !hitIds.has(id))
+            const fromDb =
+              missing.length > 0 ? await runtime.pelagoArtifacts.getManySummaries(missing) : []
+            return [...inMem, ...fromDb]
+          },
           checkSourceFreshness: (art) => runtime.pelagoArtifacts.checkSourceFreshness(art)
         },
         {
@@ -181,8 +204,35 @@ export function buildPelagoPipelineEngineDeps(args: {
     },
     settleApprovalProposal: async (proposalId, decision, note) => {
       const runtime = args.runtime()
-      await runtime.pelagoOrg.decideProposal(proposalId, decision, note ?? null, { silent: true })
+      const saved = await runtime.pelagoOrg.decideProposal(proposalId, decision, note ?? null, {
+        silent: true
+      })
+      if (saved) {
+        runtime.pelagoOrg.notifyProposalDecided(saved)
+      }
     },
+    notifyEscalationBot: async ({ run, botTarget, loopTitle, feedback, maxIterations }) => {
+      const runtime = args.runtime()
+      const departments = runtime.pelagoOrg.listDepartmentsCached()
+      const bot = resolveDynamicOrgBotTarget(
+        runtime.bots.list(),
+        botTarget,
+        run.initiatedByBotId,
+        departments
+      )
+      if (!bot || bot.paused) {
+        return null
+      }
+      const prompt = [
+        `[SOP Pipeline Escalation] "${run.pipelineName}" (run ${run.runId})`,
+        `Loop "${loopTitle}" exhausted ${maxIterations} revision(s) and is paused awaiting review.`,
+        `Latest gate/reviewer feedback: ${feedback.slice(0, 800)}`,
+        'Please review the run trajectory and advise the owner on whether to accept or retry with guidance.'
+      ].join('\n')
+      const delivered = await runtimeBotChats(runtime).sendToChat(bot.id, prompt, 'connector')
+      return `Escalated to ${bot.name} (${delivered.sessionId})`
+    },
+    onApprovalTimeoutScheduled: args.onApprovalTimeoutScheduled,
     notifyChanged: args.notifyChanged
   }
 }

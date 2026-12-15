@@ -4,25 +4,100 @@ import type {
   PelagoPipelineDefinition,
   PelagoPipelineGateResult,
   PelagoPipelineGateStepNode,
+  PelagoPipelineModelOverride,
   PelagoPipelinePausedReason,
   PelagoPipelineRemoteAgentStepNode,
   PelagoPipelineRun,
   PelagoPipelineStepExecution,
   PelagoPipelineSubpipelineNode,
-  PelagoPipelineTrajectoryKind
+  PelagoPipelineTrajectoryKind,
+  PelagoPipelineTriggerKind
 } from '../../../shared/ztc-bots/pelago-pipeline-contract'
 import type {
   PelagoTaskState,
   PelagoVerificationSummary
 } from '../../../shared/ztc-bots/pelago-verified-artifact-contract'
 import type { StepDriverOutcome } from './pelago-pipeline-step-driver'
+import type { PelagoPipelinesRemote } from './pelago-pipelines-ops'
+
+export type StartPipelineRunInput = {
+  pipelineId: string
+  input?: Record<string, unknown>
+  worktreeId?: string | null
+  triggerKind: PelagoPipelineTriggerKind
+  provenance: 'owner' | 'external'
+  actsForOwner: boolean
+  initiatedByBotId?: string | null
+  correlationId?: string
+  parentRunId?: string | null
+  pipelineDepth?: number
+  ancestorPipelineIds?: readonly string[]
+  dryRunSinks?: boolean
+  skipShellGates?: boolean
+  /** True only when `eval_replay` replays a pure interactive owner baseline run. */
+  pureOwnerBaselineReplay?: boolean
+  /** True when an `event`-triggered run originated from a non-owner source (webhook, bot, worker, automation). */
+  untrustedEventSource?: boolean
+  modelOverrides?: PelagoPipelineModelOverride[]
+  maxTotalCostUsdOverride?: number | null
+  a2aCallerTokenId?: string | null
+}
+
+export type PelagoPipelineEngineDeps = {
+  store: () => PelagoPipelinesRemote
+  executeAgentStep: PipelineNodeExecutorDeps['executeAgentStep']
+  executeRemoteAgentStep?: PipelineNodeExecutorDeps['executeRemoteAgentStep']
+  evaluateGate: PipelineNodeExecutorDeps['evaluateGate']
+  applySinks: PipelineNodeExecutorDeps['applySinks']
+  emitEvent: (input: {
+    type: string
+    source: string
+    subject: string
+    correlationId: string
+    depth?: number
+    payload: Record<string, unknown>
+    result: Record<string, unknown>
+  }) => Promise<unknown>
+  canBotInvokePrivilegedPipeline?: (botId: string) => Promise<boolean>
+  createApprovalProposal?: (input: {
+    run: PelagoPipelineRun
+    title: string
+    prompt: string
+    stepExecId?: string
+  }) => Promise<string | null>
+  settleApprovalProposal?: (
+    proposalId: string,
+    decision: 'approved' | 'rejected',
+    note?: string
+  ) => Promise<void>
+  notifyEscalationBot?: (input: {
+    run: PelagoPipelineRun
+    botTarget: string
+    loopNodeId: string
+    loopTitle: string
+    feedback: string
+    maxIterations: number
+  }) => Promise<string | null>
+  onApprovalTimeoutScheduled?: (timeoutAt: number) => void
+  notifyChanged: () => void
+  now?: () => number
+}
+
+export type PipelinePauseSignalOptions = {
+  escalateBotTarget?: string
+  escalateLoopNodeId?: string
+  escalateLoopTitle?: string
+  escalateMaxIterations?: number
+  approvalTimeoutAt?: number | null
+}
 
 export class PipelinePauseSignal extends Error {
   constructor(
     readonly reason: PelagoPipelinePausedReason,
     readonly stepExecId?: string,
     readonly approvalTitle?: string,
-    readonly approvalPrompt?: string
+    readonly approvalPrompt?: string,
+    readonly options?: PipelinePauseSignalOptions
   ) {
     super(`Pipeline paused (${reason})`)
     this.name = 'PipelinePauseSignal'
@@ -131,6 +206,18 @@ export type PipelineNodeExecutorDeps = {
   ) => Promise<void>
   isPauseRequested: (runId: string) => Promise<boolean>
   now?: () => number
+}
+
+/** Returns true when a pipeline run originated from an untrusted event source (webhook, bot, worker, automation). */
+export function isUntrustedEventPipelineRun(run: PelagoPipelineRun): boolean {
+  const cursorFlag: unknown = Reflect.get(run.cursor, 'untrustedEventSource')
+  if (cursorFlag === true) {
+    return true
+  }
+  if (run.initiatedByBotId?.startsWith('event:')) {
+    return true
+  }
+  return run.triggerKind === 'event' && cursorFlag !== false
 }
 
 export function buildPipelineEvalRoot(ctx: PipelineNodeRuntimeState): Record<string, unknown> {

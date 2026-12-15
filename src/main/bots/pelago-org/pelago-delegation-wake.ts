@@ -8,7 +8,8 @@ import type { PelagoDepartmentRecord } from '../../../shared/ztc-bots/pelago-dep
 import { resolveEscalationTargetBot } from '../../../shared/ztc-bots/pelago-org-tree'
 import {
   buildPelagoBatchCompletePrompt,
-  buildPelagoSuperiorWakePrompt
+  buildPelagoSuperiorWakePrompt,
+  type PelagoSuperiorWakeKind
 } from './pelago-delegation-prompts'
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor'
 
@@ -49,7 +50,7 @@ export function resolveSuperiorTargetForDelegation(
 export async function wakeDelegationSuperior(
   deps: PelagoSupervisorDeps,
   delegation: PelagoDelegationRecord,
-  kind: 'reported' | 'auto_captured' | 'failed' | 'stalled' | 'escalated',
+  kind: PelagoSuperiorWakeKind,
   detail: string
 ): Promise<void> {
   const bots = deps.listBots()
@@ -151,8 +152,14 @@ export async function notifyBatchBarrierIfComplete(
   }
   const store = deps.store()
   const siblings = await store.listBatchDelegations(scope)
+  const expectedCount = siblings.reduce(
+    (max, item) =>
+      typeof item.expectedCount === 'number' && item.expectedCount > max ? item.expectedCount : max,
+    0
+  )
   if (
     siblings.length === 0 ||
+    (expectedCount > 0 && siblings.length < expectedCount) ||
     siblings.some((item) => ACTIVE_DELEGATION_STATUS_SET.has(item.status))
   ) {
     return 'pending'
@@ -194,10 +201,21 @@ export async function notifyBatchBarrierIfComplete(
 export async function notifySuperiorOnDelegationSettlement(
   deps: PelagoSupervisorDeps,
   delegation: PelagoDelegationRecord,
-  now = Date.now()
+  now = Date.now(),
+  _options?: { previousStatus?: PelagoDelegationStatus }
 ): Promise<void> {
   if (isBatchDelegationPolicy(delegation.notifyPolicy) && delegation.batchId) {
-    await notifyBatchBarrierIfComplete(deps, delegation, now)
+    const barrierStatus = await notifyBatchBarrierIfComplete(deps, delegation, now)
+    // When a stalled or reworked sibling submits a real deliverable AFTER the batch barrier already fired,
+    // send a late-recovery supplement wake instead of silently swallowing the deliverable.
+    if (barrierStatus === 'already_notified' && delegation.status === 'submitted') {
+      await wakeDelegationSuperior(
+        deps,
+        delegation,
+        'late_recovery',
+        delegation.summary ?? '(no summary)'
+      )
+    }
     return
   }
   await wakeDelegationSuperior(

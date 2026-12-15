@@ -5,7 +5,9 @@ import type { Translate } from '@/i18n/use-translate'
 export type InstallCopy = { ctaLabel: string; url: string }
 
 export const PELAGO_RELEASES_URL = 'https://github.com/UCAS-ZTC/Pelago/releases'
-export const ANDROID_INSTALL_GUIDE_URL = PELAGO_RELEASES_URL
+export const ORCA_UPSTREAM_IOS_APP_STORE_URL = 'https://apps.apple.com/app/orca-ide/id6766130217'
+export const ORCA_UPSTREAM_ANDROID_DOWNLOAD_URL = 'https://orca.dev/download/android'
+export const ANDROID_INSTALL_GUIDE_URL = 'https://orca.dev/docs/android-apk'
 
 export function getInstallCopy(
   platform: Platform,
@@ -20,11 +22,19 @@ export function getInstallCopy(
   }
   return platform === 'ios'
     ? {
-        ctaLabel: t('auto.components.mobile.mobile.platform.copy.openAppStore', 'Open App Store'),
-        url: 'https://apps.apple.com/app/orca-ide/id6766130217'
+        ctaLabel: t(
+          'pelago.mobile.upstreamIosAppStore',
+          'Open Upstream {{client}} iOS (App Store)',
+          { client: 'Orca' }
+        ),
+        url: ORCA_UPSTREAM_IOS_APP_STORE_URL
       }
     : {
-        ctaLabel: t('auto.components.mobile.mobile.platform.copy.downloadApk', 'Download APK'),
-        url: PELAGO_RELEASES_URL
+        ctaLabel: t(
+          'pelago.mobile.upstreamAndroidDownload',
+          'Open Upstream {{client}} Android Download',
+          { client: 'Orca' }
+        ),
+        url: ORCA_UPSTREAM_ANDROID_DOWNLOAD_URL
       }
 }

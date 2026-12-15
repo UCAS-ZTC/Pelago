@@ -108,6 +108,59 @@ function scanNameEnd(xml: string, start: number): number {
   return end
 }
 
+/** Finds matching closing tag `{ closeStart, closeEnd }` for `localName` starting at `from`, tracking nested depth. */
+function findMatchingCloseTag(
+  xml: string,
+  localName: string,
+  from: number
+): { closeStart: number; closeEnd: number } | null {
+  const len = xml.length
+  let depth = 1
+  let scan = from
+  while (scan < len && depth > 0) {
+    const nlt = xml.indexOf('<', scan)
+    if (nlt === -1 || nlt + 1 >= len) {
+      break
+    }
+    const nSkip = skipNonTagMarkup(xml, nlt)
+    if (nSkip === -1) {
+      break
+    }
+    if (nSkip >= 0) {
+      scan = nSkip
+      continue
+    }
+    if (xml.charCodeAt(nlt + 1) === 47) {
+      const ce = scanNameEnd(xml, nlt + 2)
+      const gt = xml.indexOf('>', ce)
+      if (gt === -1) {
+        break
+      }
+      if (splitLocalName(xml.slice(nlt + 2, ce)) === localName) {
+        depth -= 1
+        if (depth === 0) {
+          return { closeStart: nlt, closeEnd: gt }
+        }
+      }
+      scan = gt + 1
+      continue
+    }
+    const oe = scanNameEnd(xml, nlt + 1)
+    const gt = findTagEnd(xml, oe)
+    if (gt === -1) {
+      break
+    }
+    if (
+      !(gt > oe && xml.charCodeAt(gt - 1) === 47) &&
+      splitLocalName(xml.slice(nlt + 1, oe)) === localName
+    ) {
+      depth += 1
+    }
+    scan = gt + 1
+  }
+  return null
+}
+
 /**
  * Single-pass linear O(N) XML scanner for top-level occurrences of `targetLocalNames`.
  * Handles self-closing tags, arbitrary namespace prefixes, nested same-name tags, comments, and CDATA.
@@ -167,61 +220,15 @@ export function scanXmlElements(
       pos = tagEnd + 1
       continue
     }
-    let depth = 1
-    let scan = tagEnd + 1
-    let closeStart = -1
-    let closeEnd = -1
-    while (scan < len && depth > 0) {
-      const nlt = xml.indexOf('<', scan)
-      if (nlt === -1 || nlt + 1 >= len) {
-        break
-      }
-      const nSkip = skipNonTagMarkup(xml, nlt)
-      if (nSkip === -1) {
-        break
-      }
-      if (nSkip >= 0) {
-        scan = nSkip
-        continue
-      }
-      if (xml.charCodeAt(nlt + 1) === 47) {
-        const ce = scanNameEnd(xml, nlt + 2)
-        const gt = xml.indexOf('>', ce)
-        if (gt === -1) {
-          break
-        }
-        if (splitLocalName(xml.slice(nlt + 2, ce)) === localName) {
-          depth -= 1
-          if (depth === 0) {
-            closeStart = nlt
-            closeEnd = gt
-            break
-          }
-        }
-        scan = gt + 1
-        continue
-      }
-      const oe = scanNameEnd(xml, nlt + 1)
-      const gt = findTagEnd(xml, oe)
-      if (gt === -1) {
-        break
-      }
-      if (
-        !(gt > oe && xml.charCodeAt(gt - 1) === 47) &&
-        splitLocalName(xml.slice(nlt + 1, oe)) === localName
-      ) {
-        depth += 1
-      }
-      scan = gt + 1
-    }
-    if (closeStart === -1) {
+    const matched = findMatchingCloseTag(xml, localName, tagEnd + 1)
+    if (!matched) {
       return
     }
     count += 1
-    if (onElement({ localName, attrs, inner: xml.slice(tagEnd + 1, closeStart) }) === false) {
+    if (onElement({ localName, attrs, inner: xml.slice(tagEnd + 1, matched.closeStart) }) === false) {
       return
     }
-    pos = closeEnd + 1
+    pos = matched.closeEnd + 1
   }
 }
 
@@ -296,25 +303,8 @@ export function stripXmlElements(xml: string, stripLocalNames: ReadonlySet<strin
       pos = gt + 1
       continue
     }
-    let scan = gt + 1
-    let found = -1
-    while (scan < xml.length) {
-      const idx = xml.indexOf('</', scan)
-      if (idx === -1) {
-        break
-      }
-      const ce = scanNameEnd(xml, idx + 2)
-      const cgt = xml.indexOf('>', ce)
-      if (cgt === -1) {
-        break
-      }
-      if (splitLocalName(xml.slice(idx + 2, ce)) === localName) {
-        found = cgt + 1
-        break
-      }
-      scan = cgt + 1
-    }
-    pos = found === -1 ? xml.length : found
+    const matched = findMatchingCloseTag(xml, localName, gt + 1)
+    pos = matched ? matched.closeEnd + 1 : xml.length
   }
   return chunks.join('')
 }

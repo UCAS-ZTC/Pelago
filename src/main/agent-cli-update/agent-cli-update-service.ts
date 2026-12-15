@@ -10,7 +10,7 @@ import {
   type AgentCliUpdateRunResult
 } from '../../shared/agent-launch/installation/agent-cli-update'
 import { compareAppVersions } from '../../shared/app-lifecycle/identity/app-version'
-import { isTuiAgentEnabled } from '../../shared/agent-launch/catalog/tui-agent-selection'
+import { isExternalAgentVisibleInPelago } from '../../shared/agent-launch/catalog/pelago-external-agent-policy'
 import { readAgentCliVersion } from '../agent-launch/preflight/agent-cli-version-probe'
 import { agentModelCatalogInputStamp } from '../native-chat/agent-model-catalog/agent-model-catalog-input-stamp'
 import { agentModelCatalogStore } from '../native-chat/agent-model-catalog/agent-model-catalog-store'
@@ -172,7 +172,7 @@ export async function checkAgentCliUpdates(
   }
   const agents = [...new Set(requested)].filter(
     (agent): agent is AgentCliUpdateAgent =>
-      isAgentCliUpdateAgent(agent) && isTuiAgentEnabled(agent, settings.disabledTuiAgents)
+      isAgentCliUpdateAgent(agent) && isExternalAgentVisibleInPelago(agent, settings)
   )
   const call = { agents, updated: new Set<AgentCliUpdateAgent>() }
   answering.add(call)

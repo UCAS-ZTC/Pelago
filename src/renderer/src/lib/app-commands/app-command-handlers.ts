@@ -264,9 +264,12 @@ export function createAppCommandHandlers(
     ],
     [
       'view.plugins',
-      createPluginsSettingsShortcutHandler(input?.target, () =>
-        claim('view.plugins', openPluginsFromShortcut)
-      )
+      createPluginsSettingsShortcutHandler(input?.target, () => {
+        if (useAppStore.getState().settings?.pelagoCloudCompatEnabled !== true) {
+          return false
+        }
+        return claim('view.plugins', openPluginsFromShortcut)
+      })
     ],
     ...createRightSidebarCommandEntries({
       activeWorktreeId: state.activeWorktreeId,

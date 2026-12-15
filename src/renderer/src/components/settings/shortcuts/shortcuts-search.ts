@@ -1,5 +1,7 @@
 import { isFloatingWorkspaceKeybindingActionId } from '../../../../../shared/settings/floating-workspace-cohort'
 import { KEYBINDING_DEFINITIONS } from '../../../../../shared/keybindings/definitions'
+import { getEffectiveKeybindingsForDefinition } from '../../../../../shared/keybindings/effective'
+import type { KeybindingOverrides } from '../../../../../shared/keybindings/types'
 import type { SettingsSearchEntry } from '../search/settings-search'
 import { translate } from '@/i18n/i18n'
 import { translateSearchKeyword } from '../search/settings-search-keywords'
@@ -51,15 +53,39 @@ const getShortcutDefinitionSearchEntries = createLocalizedCatalog(() =>
   }))
 )
 
+const DASHBOARD_TOGGLE_KEYBINDING_DEF = KEYBINDING_DEFINITIONS.find(
+  (def) => def.id === 'dashboard.toggle'
+)
+
+/** Mirrors `shortcut-row-visibility.ts`: true when Agent Dashboard is active or has an explicit binding. */
+export function isDashboardToggleShortcutVisible(
+  agentDashboardEnabled: boolean,
+  platform: NodeJS.Platform,
+  keybindings: KeybindingOverrides
+): boolean {
+  return (
+    agentDashboardEnabled ||
+    (DASHBOARD_TOGGLE_KEYBINDING_DEF !== undefined &&
+      getEffectiveKeybindingsForDefinition(DASHBOARD_TOGGLE_KEYBINDING_DEF, platform, keybindings)
+        .length > 0)
+  )
+}
+
 export function getShortcutsPaneSearchEntries(options?: {
   includeManagedBrowser?: boolean
   includeMobileEmulator?: boolean
   /** Fail-closed: inactive floating actions have no rows, so search must not find them. */
   includeFloatingWorkspace?: boolean
+  /** Fail-closed: `view.plugins` is hidden when Cloud Compatibility is off. */
+  includePlugins?: boolean
+  /** Fail-closed: `dashboard.toggle` is hidden unless Agent Dashboard is active or bound. */
+  includeAgentDashboard?: boolean
 }): SettingsSearchEntry[] {
   const includeManagedBrowser = options?.includeManagedBrowser !== false
   const includeMobileEmulator = options?.includeMobileEmulator !== false
   const includeFloatingWorkspace = options?.includeFloatingWorkspace === true
+  const includePlugins = options?.includePlugins === true
+  const includeAgentDashboard = options?.includeAgentDashboard === true
   return [
     ...getShortcutDefinitionSearchEntries()
       .filter(
@@ -67,7 +93,9 @@ export function getShortcutsPaneSearchEntries(options?: {
           (includeManagedBrowser ||
             (actionId !== 'tab.newBrowser' && actionId !== 'tab.newBrowserSplitRight')) &&
           (includeMobileEmulator || actionId !== 'tab.newSimulator') &&
-          (includeFloatingWorkspace || !isFloatingWorkspaceKeybindingActionId(actionId))
+          (includeFloatingWorkspace || !isFloatingWorkspaceKeybindingActionId(actionId)) &&
+          (includePlugins || actionId !== 'view.plugins') &&
+          (includeAgentDashboard || actionId !== 'dashboard.toggle')
       )
       .map(({ searchEntry }) => searchEntry),
     getTerminalShortcutPolicySearchEntry()

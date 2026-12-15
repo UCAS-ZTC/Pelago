@@ -438,4 +438,26 @@ describe('ArtifactsPage standalone local verified artifacts browser', () => {
     expect(payload.filePath).toBe('C:\\docs\\report.md')
     expect(payload.worktreeId).toBeUndefined()
   })
+
+  it('renders Local Verified Artifacts and Cloud Artifacts tabs when pelagoCloudCompatEnabled is true', async () => {
+    mocks.listArtifacts.mockResolvedValue({ artifacts: [sampleArtifact] })
+    const prevSettings = useAppStore.getState().settings
+    useAppStore.setState({
+      settings: { ...(prevSettings ?? ({} as never)), pelagoCloudCompatEnabled: true }
+    })
+    try {
+      render(
+        <TooltipProvider>
+          <ArtifactsPage />
+        </TooltipProvider>
+      )
+      expect(screen.getByRole('tab', { name: /Local Verified Artifacts/i })).toBeTruthy()
+      expect(screen.getByRole('tab', { name: /Cloud Artifacts/i })).toBeTruthy()
+      await waitFor(() => {
+        expect(screen.getByText('Q1 Revenue Audit')).toBeTruthy()
+      })
+    } finally {
+      useAppStore.setState({ settings: prevSettings })
+    }
+  })
 })

@@ -1,4 +1,9 @@
 import { join } from 'node:path'
+import {
+  hasAnyEnabledExternalAgents,
+  normalizePelagoEnabledExternalAgents
+} from '../../../shared/agent-launch/catalog/pelago-external-agent-policy'
+import { normalizeDisabledTuiAgents } from '../../../shared/agent-launch/catalog/tui-agent-selection'
 import { isWslUncPath } from '../../../shared/file-access/wsl-paths'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../shared/execution-host/execution-host'
 import { claudeProfileHistoryDirs } from '../../claude-accounts/profiles/routing/claude-profile-installed-router'
@@ -37,6 +42,8 @@ type LocalAiVaultScanRoots = Required<
     | 'antigravityChatBrainDir'
     | 'orcaJournalDbPath'
     | 'folderWorkspacePathsById'
+    | 'pelagoEnabledExternalAgents'
+    | 'disabledTuiAgents'
   >
 
 /** Resolve fresh WSL roots for both listing and indexing; distros can start or stop between scans. */
@@ -49,6 +56,42 @@ export async function resolveLocalAiVaultScanRoots(): Promise<{
   roots: LocalAiVaultScanRoots
   wslConfirmed: boolean
 }> {
+  const visibility = getAiVaultSessionSources().getAgentVisibilitySettings?.()
+  const hasExplicitExternalPolicy = visibility?.pelagoEnabledExternalAgents !== undefined
+  const enabledExternalAgents = hasExplicitExternalPolicy
+    ? normalizePelagoEnabledExternalAgents(visibility?.pelagoEnabledExternalAgents)
+    : undefined
+  const disabledTuiAgents =
+    visibility?.disabledTuiAgents !== undefined
+      ? normalizeDisabledTuiAgents(visibility.disabledTuiAgents)
+      : undefined
+  const policyFields: Pick<
+    LocalAiVaultScanRoots,
+    'pelagoEnabledExternalAgents' | 'disabledTuiAgents'
+  > = {
+    ...(enabledExternalAgents !== undefined
+      ? { pelagoEnabledExternalAgents: enabledExternalAgents }
+      : {}),
+    ...(disabledTuiAgents !== undefined ? { disabledTuiAgents } : {})
+  }
+  const folderFields = getAiVaultSessionSources().getFolderWorkspacePathsById
+    ? { folderWorkspacePathsById: getAiVaultSessionSources().getFolderWorkspacePathsById!() }
+    : {}
+
+  if (hasExplicitExternalPolicy && !hasAnyEnabledExternalAgents(enabledExternalAgents)) {
+    return {
+      wslConfirmed: true,
+      roots: {
+        additionalCodexSessionsDirs: [],
+        wslHomeDirs: [],
+        orcaJournalDbPath: journalDomainDatabasePath(getProfileUserDataPath()),
+        ...folderFields,
+        ...policyFields,
+        executionHostId: LOCAL_EXECUTION_HOST_ID
+      }
+    }
+  }
+
   const [additionalCodexHomes, wsl] = await Promise.all([
     // Confirmed only: a stale list could name a distro that stopped; a failed probe drops WSL homes.
     filterPathsToRunningWslDistrosAsync(configuredAdditionalCodexHomePaths(), {
@@ -71,9 +114,8 @@ export async function resolveLocalAiVaultScanRoots(): Promise<{
       // The chat host's state root, as structured-session-account-home resolves it.
       antigravityChatBrainDir: antigravityChatBrainDir(getProfileUserDataPath()),
       orcaJournalDbPath: journalDomainDatabasePath(getProfileUserDataPath()),
-      ...(getAiVaultSessionSources().getFolderWorkspacePathsById
-        ? { folderWorkspacePathsById: getAiVaultSessionSources().getFolderWorkspacePathsById!() }
-        : {}),
+      ...folderFields,
+      ...policyFields,
       wslOpenCodeReaders: await prepareOpenCodeWslReaders(
         wsl.homes,
         [defaultDevinCliDirectory(), ...devinAccountCliDirs].map((dir) => join(dir, 'sessions.db'))

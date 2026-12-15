@@ -8,8 +8,10 @@ import {
 } from './pelago-atelier-preferences'
 import {
   isPelagoIdeDedicatedEditorActive,
+  requestPelagoIdeNarrowSheet,
   setPelagoIdeBottomTab,
   setPelagoIdeLeftTab,
+  subscribePelagoIdeNarrowSheetRequests,
   togglePelagoIdeLeftOpen,
   togglePelagoIdeRightAgentOpen,
   type PelagoIdeLayoutState
@@ -112,8 +114,12 @@ export function runPelagoIdeSidebarCommand(
   }
   if (command === 'right') {
     togglePelagoIdeRightAgentOpen()
-  } else if (command === 'explorer' || command === 'search' || command === 'source-control') {
+  } else if (command === 'search') {
+    useAppStore.getState().showRightSidebarSearch()
+    setPelagoIdeLeftTab('search')
+  } else if (command === 'explorer' || command === 'source-control') {
     setPelagoIdeLeftTab(command)
+    requestPelagoIdeNarrowSheet('left')
   } else {
     setPelagoIdeBottomTab(command)
   }
@@ -177,6 +183,20 @@ export function usePelagoShellChromeActions({
 } {
   const [rawNarrowIdeSheet, setNarrowIdeSheet] = useState<'left' | 'right' | null>(null)
   const narrowIdeSheet = narrowMode && showCursorIdeChrome ? rawNarrowIdeSheet : null
+
+  useEffect(
+    () =>
+      subscribePelagoIdeNarrowSheetRequests((side) => {
+        if (!narrowMode || !showCursorIdeChrome) {
+          return
+        }
+        if (side !== null) {
+          setDrawerOpen(false)
+        }
+        setNarrowIdeSheet(side)
+      }),
+    [narrowMode, setDrawerOpen, showCursorIdeChrome]
+  )
 
   const handleManualSidebarMode = (next: PelagoSidebarMode) => {
     autoCollapsedForTreeRef.current = false

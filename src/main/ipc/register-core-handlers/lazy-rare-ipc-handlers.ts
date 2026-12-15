@@ -31,6 +31,15 @@ export const BITBUCKET_IPC_CHANNELS = [
   'bitbucket:status'
 ] as const
 
+export const TOKEN_FORGE_CREDENTIAL_IPC_CHANNELS = [
+  'azureDevOps:saveCredential',
+  'azureDevOps:clearCredential',
+  'azureDevOps:credentialStatus',
+  'gitea:saveCredential',
+  'gitea:clearCredential',
+  'gitea:credentialStatus'
+] as const
+
 export const EXPORT_IPC_CHANNELS = ['export:html-to-pdf'] as const
 export const FEEDBACK_IPC_CHANNELS = ['feedback:submit'] as const
 export const LINK_PREVIEW_IPC_CHANNELS = ['linkPreview:get'] as const
@@ -43,6 +52,11 @@ export function registerLazyRareIpcHandlers(store: Store): void {
   registerLazyIpcHandleGroup(BITBUCKET_IPC_CHANNELS, async (ipc) => {
     const { registerBitbucketHandlers } = await import('../source-control/bitbucket')
     registerBitbucketHandlers(ipc)
+  })
+  registerLazyIpcHandleGroup(TOKEN_FORGE_CREDENTIAL_IPC_CHANNELS, async (ipc) => {
+    const { registerTokenForgeCredentialHandlers } =
+      await import('../source-control/token-forge-credentials')
+    registerTokenForgeCredentialHandlers(ipc)
   })
   registerLazyIpcHandleGroup(FEEDBACK_IPC_CHANNELS, async (ipc) => {
     const { registerFeedbackHandlers } = await import('../feedback/feedback')

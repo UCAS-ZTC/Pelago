@@ -46,8 +46,8 @@ export const PELAGO_ARTIFACTS_OFFICE_PREVIEW_METHOD = defineMethod({
         runtime: context.runtime,
         filePath: params.filePath,
         worktreeId: params.worktreeId,
-        // Always confine agents, paired remote devices, and worktree-scoped preview requests.
-        isAgentCaller: isAgentCaller || isPairedRemote || Boolean(params.worktreeId),
+        // Confine agent callers and paired remote devices; local desktop/CLI owners may preview external verified Office files.
+        isAgentCaller: isAgentCaller || isPairedRemote,
         callerBotId: resolved.callerBot?.id ?? null,
         callerBotFolder: resolved.callerBot?.folder ?? null,
         includeSharedBrain: !isPairedRemote

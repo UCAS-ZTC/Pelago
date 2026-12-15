@@ -87,6 +87,7 @@ export function AutomationEditorSettingsSidebar({
   onManageProjects
 }: AutomationEditorSettingsSidebarProps): React.JSX.Element {
   const t = useTranslate()
+  const cloudCompatEnabled = settings?.pelagoCloudCompatEnabled === true
   const botTarget = draft.bot
   // Edit drafts carry no botHostId, so they match by id alone.
   const targetBot = botTarget
@@ -180,7 +181,7 @@ export function AutomationEditorSettingsSidebar({
         {targetPicker}
         {schedulePicker(
           t('automations.botTarget.when', 'When'),
-          askInChat
+          cloudCompatEnabled && askInChat
             ? () =>
                 askInChat(
                   saved

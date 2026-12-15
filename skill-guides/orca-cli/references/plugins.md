@@ -10,7 +10,7 @@ ORCA plugin types <dir> --json
 ORCA plugin validate <dir|orca-plugin.json|orca-catalog.json> --json
 ORCA plugin inspect <dir> --json
 ORCA plugin release-entry <dir> --json
-ORCA plugin test [dir] --json
+ORCA plugin test [dir] --json          # full build only (omitted in slim Pelago releases)
 ORCA plugin check [dir] --json
 ORCA plugin dev watch <dir> [--check] [--shot <out-dir> [--shot-panel <id>]] [--approve <fingerprint>] --json
 ORCA plugin dev load <dir> [--approve <fingerprint>] --json
@@ -48,9 +48,10 @@ Exit codes: `0` ok, `1` error, `2` `plugin_invalid`, `3` `approval_required` or 
    `plugin-theme-tokens.md`, `plugin-syntax.md` and `plugin-authoring.md` in the Orca repository.
 3. `plugin validate` until it passes. It is offline and never runs plugin code. For components
    panels, `plugin check` also renders each panel once in Node and reports runtime errors with
-   file:line, and `plugin test` runs the plugin's `*.test.ts(x)` files with `orca/testing`
-   (see `docs/reference/plugin-declarative-ui.md`, "Testing"). Both run the plugin's code
-   unsandboxed on this machine: use them only on code you trust.
+   file:line. In full builds that bundle the test harness, `plugin test` runs the plugin's
+   `*.test.ts(x)` files with `orca/testing` (omitted in slim Pelago releases; use `plugin validate`
+   and `plugin check` there). Both run the plugin's code unsandboxed on this machine: use them
+   only on code you trust.
 4. `plugin dev load <dir>` adds the folder to Settings → Plugins → Development folders on the
    Orca host and loads it. Orca reloads it, and restarts its worker, when its files change; run
    `plugin dev reload <dir>` if a change was missed. `plugin restart <plugin-key>` stops a
@@ -187,8 +188,8 @@ There is no publish command. Use Git and `gh` with the user's own credentials:
    repository that will own it (its owner becomes the publisher).
 2. Set `version` in `orca-plugin.json`, commit, then tag that commit `v<version>` and push the
    tag: `git tag -a v1.2.0 -m v1.2.0 && git push origin v1.2.0`.
-3. Add the `orca-plugin` topic to the repository: `gh repo edit <owner>/<repo> --add-topic orca-plugin`.
-4. Check the listing status at `https://www.onorca.dev/plugins/<owner>/<repo>`.
+3. Add the `pelago-plugin` (or `orca-plugin`) topic to the repository: `gh repo edit <owner>/<repo> --add-topic pelago-plugin`.
+4. Verify your plugin release directly via `ORCA plugin install <owner>/<repo>@v<version> --json` or your catalog repository (see `https://github.com/UCAS-ZTC/Pelago` for Pelago documentation).
 
 For a catalog (`orca-catalog.json`), commit the plugin and run `plugin release-entry <dir>`: it
 prints the `releases` entry for `HEAD` (and the `source.path` for a plugin in a subdirectory) to

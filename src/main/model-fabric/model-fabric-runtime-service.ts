@@ -6,50 +6,25 @@ import {
   type ModelFabricSelection
 } from '../../shared/model-fabric/model-fabric-schemas'
 import type { CacheAffinityPersistenceStore } from './model-fabric-cache-affinity'
-import {
-  extractGrantPlanLaunchMeta,
-  resolveGatewayGrantPlan
-} from './model-fabric-gateway-target-resolution'
+import { extractGrantPlanLaunchMeta, resolveGatewayGrantPlan } from './model-fabric-gateway-target-resolution'
 import { trackInFlightBudgetRequest } from '../bots/pelago-model-routing/pelago-layered-budget'
-import {
-  clearTrackedModelFabricUsage,
-  trackPendingModelFabricUsage
-} from '../bots/pelago-model-routing/pelago-model-usage-recorder'
+import { clearTrackedModelFabricUsage, trackPendingModelFabricUsage } from '../bots/pelago-model-routing/pelago-model-usage-recorder'
 import { buildModelFabricGatewayStatus } from './model-fabric-gateway-status'
 import { persistModelFabricUsageRecord } from './model-fabric-usage-costing'
-export {
-  isBotRecordEligibleForModelFabric,
-  resolveEffectiveRecordModelFabric,
-  type ModelFabricSessionRecordRef
-} from './model-fabric-usage-costing'
-import {
-  assertHarnessSupportsManagedProtocol,
-  buildHarnessModelFabricEnv,
-  type SessionModelFabricLaunchEnv
-} from './model-fabric-harness-env'
+export { isBotRecordEligibleForModelFabric, resolveEffectiveRecordModelFabric, type ModelFabricSessionRecordRef } from './model-fabric-usage-costing'
+import { assertHarnessSupportsManagedProtocol, buildHarnessModelFabricEnv, type SessionModelFabricLaunchEnv } from './model-fabric-harness-env'
 export type { SessionModelFabricLaunchEnv } from './model-fabric-harness-env'
-import {
-  completeIrInProcess,
-  streamIrInProcess,
-  type GatewayInflightMeta,
-  type ModelFabricInProcessRequestMeta
-} from './model-fabric-inprocess-dispatch'
+import { completeIrInProcess, streamIrInProcess, type GatewayInflightMeta, type ModelFabricInProcessRequestMeta } from './model-fabric-inprocess-dispatch'
 import type { ModelFabricIrRequest } from './model-fabric-ir-types'
-import {
-  ModelFabricLoopbackGateway,
-  type ModelFabricUsageRecord
-} from './model-fabric-loopback-gateway'
+import { ModelFabricLoopbackGateway, type ModelFabricUsageRecord } from './model-fabric-loopback-gateway'
 import { createGuardedUpstreamFetch, type UpstreamFetchFn } from './model-fabric-pinned-fetch'
 import type { ModelFabricProviderStore } from './model-fabric-provider-store'
-import {
-  buildLaunchEpochKeys,
-  SessionGrantRegistry,
-  type ActiveSessionGrant
-} from './model-fabric-session-grants'
+import { buildLaunchEpochKeys, SessionGrantRegistry, type ActiveSessionGrant } from './model-fabric-session-grants'
 
 export class ModelFabricRuntimeService {
   readonly gateway: ModelFabricLoopbackGateway
   private readonly grants = new SessionGrantRegistry()
+  private readonly inFlightBudgetReleasers = new Set<() => void>()
   private botResolver: ((botId: string) => Bot | undefined) | null = null
   private budgetLockChecker: ((botId?: string) => Promise<string | null>) | null = null
   private readonly persistNonBotUsage: boolean
@@ -218,33 +193,70 @@ export class ModelFabricRuntimeService {
       e.providerId === PELAGO_ROUTE_GROUP_PROVIDER_ID && e.modelId === gid
     this.bumpAndRevoke(`g:${gid}`, match, match)
   }
-  streamIr = async (m: ModelFabricInProcessRequestMeta, ir: ModelFabricIrRequest) => {
-    const lockReason = await this.checkBudgetLock(m.botId)
+  private assertBudgetUnlocked = async (botId?: string): Promise<void> => {
+    const lockReason = await this.checkBudgetLock(botId)
     if (lockReason) {
       throw new Error(`Pelago budget hard cap reached: ${lockReason}`)
     }
+  }
+  streamIr = async (m: ModelFabricInProcessRequestMeta, ir: ModelFabricIrRequest) => {
+    await this.assertBudgetUnlocked(m.botId)
     const release = trackInFlightBudgetRequest(m.botId)
+    let released = false
+    let started = false
+    const releaseInFlight = (): void => {
+      if (released) {
+        return
+      }
+      released = true
+      this.inFlightBudgetReleasers.delete(releaseInFlight)
+      m.signal?.removeEventListener('abort', releaseInFlight)
+      release()
+    }
+    this.inFlightBudgetReleasers.add(releaseInFlight)
     let res: Awaited<ReturnType<typeof streamIrInProcess>>
     try {
       res = await streamIrInProcess(this.gateway.inProcessDeps(), m, ir)
     } catch (err) {
-      release()
+      releaseInFlight()
       throw err
     }
-    const wrappedEvents = (async function* () {
+    if (m.signal?.aborted) {
+      releaseInFlight()
+    } else {
+      m.signal?.addEventListener('abort', releaseInFlight, { once: true })
+    }
+    const inner = (async function* () {
       try {
         yield* res.events
       } finally {
-        release()
+        releaseInFlight()
       }
     })()
-    return { ...res, events: wrappedEvents }
+    const settle = <R>(run: () => R): R => {
+      if (!started) {
+        releaseInFlight()
+      }
+      return run()
+    }
+    const events: typeof res.events = {
+      [Symbol.asyncIterator]() {
+        return this
+      },
+      async [Symbol.asyncDispose]() {
+        await this.return(undefined)
+      },
+      next(...args) {
+        started = true
+        return inner.next(...args)
+      },
+      return: (v) => settle(() => (started ? inner : res.events).return(v)),
+      throw: (e) => settle(() => (started ? inner : res.events).throw(e))
+    }
+    return { ...res, events }
   }
   completeIrText = async (m: ModelFabricInProcessRequestMeta, ir: ModelFabricIrRequest) => {
-    const lockReason = await this.checkBudgetLock(m.botId)
-    if (lockReason) {
-      throw new Error(`Pelago budget hard cap reached: ${lockReason}`)
-    }
+    await this.assertBudgetUnlocked(m.botId)
     const release = trackInFlightBudgetRequest(m.botId)
     try {
       return await completeIrInProcess(this.gateway.inProcessDeps(), m, ir)
@@ -268,6 +280,10 @@ export class ModelFabricRuntimeService {
 
   close = (): void => {
     this.closed = true
+    for (const release of this.inFlightBudgetReleasers) {
+      release()
+    }
+    this.inFlightBudgetReleasers.clear()
     this.grants.clear()
     clearTrackedModelFabricUsage()
     this.gateway.close()

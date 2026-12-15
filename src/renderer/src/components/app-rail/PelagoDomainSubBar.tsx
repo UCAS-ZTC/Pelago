@@ -85,7 +85,11 @@ export function PelagoDomainSubBar(): React.JSX.Element | null {
       <div
         role="navigation"
         data-pelago-domain-subbar="hub"
-        aria-label={t('ztc.rail.hubFull', 'Hub — Automation, Events, Skills & Plugins')}
+        aria-label={
+          cloudCompatEnabled
+            ? t('ztc.rail.hubFull', 'Hub — Automation, Events, Skills & Plugins')
+            : t('ztc.rail.hubFullStandalone', 'Hub — Automation, Events & Skills')
+        }
         className={subBarClass}
       >
         <div className="flex flex-wrap items-center gap-1">

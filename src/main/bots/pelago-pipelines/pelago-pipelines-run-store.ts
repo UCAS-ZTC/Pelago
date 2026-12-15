@@ -156,6 +156,7 @@ export function upsertStepExecution(
       feedback, error_message, cost_usd, usage_json, started_at, finished_at, updated_at
     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(step_exec_id) DO UPDATE SET
+      attempt = excluded.attempt,
       status = excluded.status,
       execution_mode = excluded.execution_mode,
       bot_id = excluded.bot_id,

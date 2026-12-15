@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from 'node:crypto'
 import type { RuntimeMetadata } from '../../../../shared/remote-runtime/bootstrap/runtime-bootstrap'
 import { watchRuntimeMetadataOwnership } from './runtime-metadata-ownership-watch'
 import { writeRuntimeMetadata } from './runtime-metadata'
@@ -8,6 +9,12 @@ import { RuntimeRpcBinaryRouting } from './runtime-rpc-binary-routing'
 import { classifyRuntimeLongPoll, type RuntimeLongPollClass } from './runtime-rpc-long-poll'
 import { OWNER_RPC_CALLER_SCOPE, type RpcCallerScope } from '../callers/rpc-caller-scope'
 import { LOCAL_CLI_RPC_CALLER } from '../callers/rpc-caller-identity'
+import {
+  registerRuntimeMetadataForBotCli,
+  runWithBotCliAuth,
+  verifyBotCliAuthToken,
+  type BotCliAuthSession
+} from './bot-cli-auth-tokens'
 
 // Short calls that stop on disconnect without long-poll keepalives or admission slots.
 const DISCONNECT_FORWARDED_METHODS = new Set([
@@ -15,6 +22,12 @@ const DISCONNECT_FORWARDED_METHODS = new Set([
   'linear.commentEdit',
   'linear.commentDelete'
 ])
+
+function constantTimeTokenMatch(candidate: string, expected: string): boolean {
+  const candidateDigest = createHash('sha256').update(candidate).digest()
+  const expectedDigest = createHash('sha256').update(expected).digest()
+  return timingSafeEqual(candidateDigest, expectedDigest)
+}
 
 export class RuntimeRpcRequestAdmission extends RuntimeRpcBinaryRouting {
   // One-shot Unix requests use shared tokens from mode-0600 metadata (design §3.1).
@@ -34,7 +47,7 @@ export class RuntimeRpcRequestAdmission extends RuntimeRpcBinaryRouting {
     if ('error' in parsed) {
       return parsed.error
     }
-    const { request, callerScope } = parsed
+    const { request, callerScope, botCliSession } = parsed
 
     // Only long polls consume admission slots; short RPCs bypass (design §7).
     const longPoll = classifyRuntimeLongPoll(request)
@@ -48,21 +61,23 @@ export class RuntimeRpcRequestAdmission extends RuntimeRpcBinaryRouting {
     }
 
     try {
-      return await this.dispatcher.dispatch(request, {
-        signal:
-          longPoll ||
-          request.method.startsWith('linear.') ||
-          DISCONNECT_FORWARDED_METHODS.has(request.method)
-            ? context?.signal
-            : undefined,
-        connectionSignal: context?.signal,
-        caller: LOCAL_CLI_RPC_CALLER,
-        callerScope,
-        pairingAdmin:
-          callerScope.kind === 'owner' && request.method.startsWith('pairing.')
-            ? this.ownerPairingAdmin()
-            : undefined
-      })
+      return await runWithBotCliAuth(botCliSession, () =>
+        this.dispatcher.dispatch(request, {
+          signal:
+            longPoll ||
+            request.method.startsWith('linear.') ||
+            DISCONNECT_FORWARDED_METHODS.has(request.method)
+              ? context?.signal
+              : undefined,
+          connectionSignal: context?.signal,
+          caller: LOCAL_CLI_RPC_CALLER,
+          callerScope,
+          pairingAdmin:
+            !botCliSession && callerScope.kind === 'owner' && request.method.startsWith('pairing.')
+              ? this.ownerPairingAdmin()
+              : undefined
+        })
+      )
     } finally {
       this.releaseLongPoll(longPoll)
     }
@@ -150,9 +165,9 @@ export class RuntimeRpcRequestAdmission extends RuntimeRpcBinaryRouting {
     }
   }
 
-  protected parseAndAuth(
-    rawMessage: string
-  ): { request: RpcRequest; callerScope: RpcCallerScope } | { error: RpcResponse } {
+  protected parseAndAuth(rawMessage: string):
+    | { request: RpcRequest; callerScope: RpcCallerScope; botCliSession: BotCliAuthSession | null }
+    | { error: RpcResponse } {
     let request: RpcRequest
     try {
       request = JSON.parse(rawMessage) as RpcRequest
@@ -169,8 +184,12 @@ export class RuntimeRpcRequestAdmission extends RuntimeRpcBinaryRouting {
     if (typeof request.authToken !== 'string' || request.authToken.length === 0) {
       return { error: this.buildError(request.id, 'unauthorized', 'Missing auth token') }
     }
-    if (request.authToken === this.authToken) {
-      return { request, callerScope: OWNER_RPC_CALLER_SCOPE }
+    if (constantTimeTokenMatch(request.authToken, this.authToken)) {
+      return { request, callerScope: OWNER_RPC_CALLER_SCOPE, botCliSession: null }
+    }
+    const botCliSession = verifyBotCliAuthToken(request.authToken)
+    if (botCliSession) {
+      return { request, callerScope: OWNER_RPC_CALLER_SCOPE, botCliSession }
     }
     return { error: this.buildError(request.id, 'unauthorized', 'Invalid auth token') }
   }
@@ -216,5 +235,6 @@ export class RuntimeRpcRequestAdmission extends RuntimeRpcBinaryRouting {
       startedAt: this.runtime.getStartedAt()
     }
     writeRuntimeMetadata(this.userDataPath, metadata)
+    registerRuntimeMetadataForBotCli(this.userDataPath, metadata)
   }
 }

@@ -25,7 +25,7 @@ export function renderOrcaAccountSettingsSection(
 ): React.JSX.Element | null {
   const { model, navigation, view } = context
   const serverName = getSettingsHostServerName(model, t)
-  return model.showDesktopOnlySettings ? (
+  return model.showDesktopOnlySettings && model.settings.pelagoCloudCompatEnabled === true ? (
     <SettingsSection
       id="orca-account"
       title={t('auto.components.settings.orcaAccount.title', 'Orca Account')}
@@ -176,8 +176,8 @@ export function renderAutomationsSettingsSection(
       id="automations"
       title={t('auto.components.settings.automations.title', 'Automations')}
       description={t(
-        'auto.components.settings.automations.description',
-        'Schedule agent work and choose whether Automations appears in the sidebar.'
+        'pelago.settings.automations.description',
+        'Schedule recurring agent work and configure automation behavior.'
       )}
       searchEntries={navigation.getSectionSearchEntries('automations')}
     >
@@ -191,8 +191,11 @@ export function renderAutomationsSettingsSection(
 export function renderArtifactsSettingsSection(
   context: SettingsRenderContext,
   t: Translate = translate
-): React.JSX.Element {
+): React.JSX.Element | null {
   const { model, navigation, view } = context
+  if (model.settings.pelagoCloudCompatEnabled !== true) {
+    return null
+  }
   return (
     <SettingsSection
       id="artifacts"
@@ -218,8 +221,11 @@ export function renderArtifactsSettingsSection(
 export function renderShareSkillsSettingsSection(
   context: SettingsRenderContext,
   t: Translate = translate
-): React.JSX.Element {
-  const { navigation, view } = context
+): React.JSX.Element | null {
+  const { model, navigation, view } = context
+  if (model.settings.pelagoCloudCompatEnabled !== true) {
+    return null
+  }
   return (
     <SettingsSection
       id="share-skills"
@@ -240,8 +246,11 @@ export function renderSharedLinksSettingsSection(
   context: SettingsRenderContext,
   t: Translate = translate
 ): React.JSX.Element | null {
-  const { navigation, view } = context
-  if (!navigation.navSections.some((section) => section.id === 'shared-links')) {
+  const { model, navigation, view } = context
+  if (
+    model.settings.pelagoCloudCompatEnabled !== true ||
+    !navigation.navSections.some((section) => section.id === 'shared-links')
+  ) {
     return null
   }
   return (

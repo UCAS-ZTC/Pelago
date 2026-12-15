@@ -1,6 +1,8 @@
 # Built-in browser commands
 
-Pin one page, snapshot it once, then act on it. Each action reports what it changed, so you rarely need to snapshot again:
+> **Slim release vs. full build:** Tab and profile management commands (`tab list|create|show|current|switch|close|annotations`, `tab profile *`, `extension list|reload`) work locally in all desktop builds. DOM inspection and interaction commands (`snapshot`, `goto`, `click`, `fill`, `type`, `screenshot`, `eval`, `exec`, etc.) require a **full build with bundled `agent-browser`** (`PELAGO_BUNDLE_AGENT_BROWSER=1`). Standard Pelago slim release installers omit `agent-browser` and return `browser_unavailable` for DOM commands — do not retry DOM commands if `browser_unavailable` reports a missing `agent-browser` binary.
+
+Pin one page, snapshot it once, then act on it (full build). Each action reports what it changed, so you rarely need to snapshot again:
 
 ```text
 ORCA tab current --json

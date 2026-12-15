@@ -224,12 +224,13 @@ export const uiTerminalAndSessionTabsApi = {
   onCloseSessionTab: (
     callback: (data: { tabId: string; worktreeId: string }) => void
   ): (() => void) => {
+    // Main emits `ui:sessionTabCloseRequest`; subscribe to that channel so legacy callers receive tab close requests.
     const listener = (
       _event: Electron.IpcRendererEvent,
       data: { tabId: string; worktreeId: string }
-    ) => callback(data)
-    ipcRenderer.on('ui:closeSessionTab', listener)
-    return () => ipcRenderer.removeListener('ui:closeSessionTab', listener)
+    ) => callback({ tabId: data.tabId, worktreeId: data.worktreeId })
+    ipcRenderer.on('ui:sessionTabCloseRequest', listener)
+    return () => ipcRenderer.removeListener('ui:sessionTabCloseRequest', listener)
   },
   onSessionTabCloseRequest: (callback) => {
     const listener = (_event: Electron.IpcRendererEvent, request: Parameters<typeof callback>[0]) =>

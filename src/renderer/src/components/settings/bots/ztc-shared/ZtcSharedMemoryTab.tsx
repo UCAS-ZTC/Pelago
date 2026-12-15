@@ -366,7 +366,12 @@ export function ZtcSharedMemoryTab({
         onClose={() => setActiveEvidence(null)}
       />
 
-      <ZtcSharedTopicEditor topics={topics} target={target} onSaved={onReload} />
+      <ZtcSharedTopicEditor
+        topics={topics}
+        target={target}
+        offline={offline}
+        onSaved={onReload}
+      />
 
       {showHistory ? (
         <ZtcSharedMemoryHistoryList

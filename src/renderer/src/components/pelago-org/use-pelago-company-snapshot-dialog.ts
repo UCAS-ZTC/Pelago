@@ -12,7 +12,8 @@ import {
 } from '../../../../shared/ztc-bots/pelago-company-snapshot-schema'
 import {
   formatSnapshotExportToasts,
-  formatSnapshotImportedToast
+  formatSnapshotImportedToast,
+  type SnapshotExportTruncationCounts
 } from './pelago-company-snapshot-patch'
 import {
   applyPelagoSnapshotImport,
@@ -28,6 +29,9 @@ export type PendingSnapshotExport = {
   snapshot: PelagoCompanySnapshot
   findings: PelagoSnapshotSecretFinding[]
   skippedRuleCount: number
+  truncatedBotsCount?: number
+  truncatedTopicsCount?: number
+  truncatedSkillsCount?: number
 }
 export type PendingSnapshotImport = {
   fileName: string
@@ -135,8 +139,12 @@ export function usePelagoCompanySnapshotDialog(props: {
     )
   }
 
-  const notifyExportSuccess = (redacted: boolean, skippedRuleCount: number): void => {
-    const msgs = formatSnapshotExportToasts(t, redacted, skippedRuleCount)
+  const notifyExportSuccess = (
+    redacted: boolean,
+    skippedRuleCount: number,
+    truncation?: SnapshotExportTruncationCounts
+  ): void => {
+    const msgs = formatSnapshotExportToasts(t, redacted, skippedRuleCount, truncation)
     toast.success(msgs.success)
     if (msgs.warning) {
       toast.warning(msgs.warning)
@@ -156,10 +164,10 @@ export function usePelagoCompanySnapshotDialog(props: {
       }
       if (result.findings.length > 0) {
         setPendingExport(result)
-      } else {
-        triggerSnapshotDownload(result.snapshot, false)
-        notifyExportSuccess(false, result.skippedRuleCount)
+        return
       }
+      triggerSnapshotDownload(result.snapshot, false)
+      notifyExportSuccess(false, result.skippedRuleCount, result)
     })
   }
 
@@ -256,6 +264,15 @@ export function usePelagoCompanySnapshotDialog(props: {
           return
         }
         toast.success(formatSnapshotImportedToast(t, summary))
+        if (summary.unresolvedRuleRefs > 0 || summary.unresolvedPipelineRefs > 0) {
+          toast.warning(
+            t(
+              'pelago.snapshot.unresolvedCrossHostRefsToast',
+              'Imported with {{rules}} unresolved event rule target(s) and {{pipelines}} unresolved pipeline target(s) — please review bindings.',
+              { rules: summary.unresolvedRuleRefs, pipelines: summary.unresolvedPipelineRefs }
+            )
+          )
+        }
         resetState()
         onOpenChange(false)
         await Promise.resolve(onImported?.()).catch(() => {})
@@ -270,43 +287,27 @@ export function usePelagoCompanySnapshotDialog(props: {
       return
     }
     try {
-      const { snapshot, skippedRuleCount } = pendingExport
+      const { snapshot, skippedRuleCount, ...truncation } = pendingExport
       triggerSnapshotDownload(snapshot, true)
       setPendingExport(null)
       setError(null)
-      notifyExportSuccess(true, skippedRuleCount)
+      notifyExportSuccess(true, skippedRuleCount, truncation)
     } catch (err) {
-      const fallback = t('pelago.snapshot.exportFailed', 'Failed to export company snapshot.')
-      setError(err instanceof Error ? err.message : fallback)
+      setError(
+        err instanceof Error ? err.message : t('pelago.snapshot.exportFailed', 'Failed to export company snapshot.')
+      )
     }
   }
 
   return {
-    bindFileInput: (el: HTMLInputElement | null) => {
-      fileInputRef.current = el
-    },
+    bindFileInput: (el: HTMLInputElement | null) => { fileInputRef.current = el },
     openFilePicker: () => fileInputRef.current?.click(),
-    busyAction,
-    busy,
-    error,
-    pendingExport,
-    setPendingExport,
-    pendingImport,
-    importMode,
+    busyAction, busy, error, pendingExport, setPendingExport, pendingImport, importMode,
     includeShellRules: optIns.shell,
     includePrivateNetwork: optIns.privateNet,
     includeAutonomousPolicy: optIns.autonomous,
     setIncludePrivateNetwork,
-    closeDialog: () => {
-      if (!busy) {
-        resetState()
-        onOpenChange(false)
-      }
-    },
-    handleExport,
-    handleFilePicked,
-    handleApplyImport,
-    handleRedactAndExport,
-    refreshImportDiff
+    closeDialog: () => { if (!busy) { resetState(); onOpenChange(false) } },
+    handleExport, handleFilePicked, handleApplyImport, handleRedactAndExport, refreshImportDiff
   }
 }

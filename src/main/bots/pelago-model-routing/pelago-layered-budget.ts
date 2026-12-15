@@ -18,22 +18,41 @@ export type LayeredBudgetCheckResult = {
   reasons: string[]
 }
 
-const inFlightQuotaByScope = new Map<string, number>()
+export const DEFAULT_INFLIGHT_RESERVE_USD = 0.05
 
-function incScope(key: string, delta: number): void {
-  const next = Math.max(0, (inFlightQuotaByScope.get(key) ?? 0) + delta)
-  if (next === 0) {
-    inFlightQuotaByScope.delete(key)
+const inFlightQuotaByScope = new Map<string, number>()
+const inFlightUsdByScope = new Map<string, number>()
+
+function incScope(map: Map<string, number>, key: string, delta: number): void {
+  const next = Math.max(0, (map.get(key) ?? 0) + delta)
+  if (next < 1e-9) {
+    map.delete(key)
   } else {
-    inFlightQuotaByScope.set(key, next)
+    map.set(key, next)
   }
 }
 
-/** Tracks an in-flight upstream request so concurrent bursts cannot overshoot hard quota caps. */
-export function trackInFlightBudgetRequest(botId?: string): () => void {
+/** Tracks an in-flight upstream request (quota + estimated USD reserve) so concurrent bursts cannot overshoot hard caps. */
+export function trackInFlightBudgetRequest(
+  botId?: string,
+  options?: { estimatedUsd?: number; quotaUnits?: number }
+): () => void {
+  const quotaDelta =
+    typeof options?.quotaUnits === 'number' &&
+    Number.isFinite(options.quotaUnits) &&
+    options.quotaUnits >= 0
+      ? options.quotaUnits
+      : 1
+  const usdDelta =
+    typeof options?.estimatedUsd === 'number' &&
+    Number.isFinite(options.estimatedUsd) &&
+    options.estimatedUsd >= 0
+      ? options.estimatedUsd
+      : DEFAULT_INFLIGHT_RESERVE_USD
   const keys = botId ? ['company', `bot:${botId}`] : ['company']
   for (const k of keys) {
-    incScope(k, 1)
+    incScope(inFlightQuotaByScope, k, quotaDelta)
+    incScope(inFlightUsdByScope, k, usdDelta)
   }
   let released = false
   return () => {
@@ -42,7 +61,8 @@ export function trackInFlightBudgetRequest(botId?: string): () => void {
     }
     released = true
     for (const k of keys) {
-      incScope(k, -1)
+      incScope(inFlightQuotaByScope, k, -quotaDelta)
+      incScope(inFlightUsdByScope, k, -usdDelta)
     }
   }
 }
@@ -51,13 +71,23 @@ function inFlightQuotaFor(key: string): number {
   return inFlightQuotaByScope.get(key) ?? 0
 }
 
+function inFlightUsdFor(key: string): number {
+  return inFlightUsdByScope.get(key) ?? 0
+}
+
 function withInFlight(
   totals: { dailyUsd: number; weeklyUsd: number; dailyQuotaUnits: number },
-  extraQuota: number
+  extraQuota: number,
+  extraUsd: number
 ) {
-  return extraQuota > 0
-    ? { ...totals, dailyQuotaUnits: totals.dailyQuotaUnits + extraQuota }
-    : totals
+  if (extraQuota <= 0 && extraUsd <= 0) {
+    return totals
+  }
+  return {
+    dailyUsd: Math.round((totals.dailyUsd + extraUsd) * 1_000_000) / 1_000_000,
+    weeklyUsd: Math.round((totals.weeklyUsd + extraUsd) * 1_000_000) / 1_000_000,
+    dailyQuotaUnits: Math.round((totals.dailyQuotaUnits + extraQuota) * 100) / 100
+  }
 }
 
 function hasAnyHardCap(budget: PelagoModelBudget | undefined): boolean {
@@ -212,7 +242,8 @@ export function evaluateLayeredBotBudgetStatus(input: {
     if (bot && hasAnyCap(botBudget)) {
       const totals = withInFlight(
         store.readBotSpendTotals(bot.id, now),
-        inFlightQuotaFor(`bot:${bot.id}`)
+        inFlightQuotaFor(`bot:${bot.id}`),
+        inFlightUsdFor(`bot:${bot.id}`)
       )
       const status = evaluateBotBudgetStatus(bot.id, botBudget, totals, bot.name)
       if (status.hardLocked) {
@@ -231,9 +262,11 @@ export function evaluateLayeredBotBudgetStatus(input: {
       const subtreeIds = collectDepartmentSubtreeIds(departments, dept.deptId)
       const memberBotIds = collectSubtreeMemberBotIds(departments, subtreeIds, allBots, bot)
       const extraQuota = memberBotIds.reduce((sum, id) => sum + inFlightQuotaFor(`bot:${id}`), 0)
+      const extraUsd = memberBotIds.reduce((sum, id) => sum + inFlightUsdFor(`bot:${id}`), 0)
       const totals = withInFlight(
         store.readDepartmentSpendTotals(subtreeIds, now, memberBotIds),
-        extraQuota
+        extraQuota,
+        extraUsd
       )
       const status = evaluateBotBudgetStatus(dept.deptId, deptBudget, totals, dept.name)
       if (status.hardLocked) {
@@ -247,7 +280,11 @@ export function evaluateLayeredBotBudgetStatus(input: {
     }
 
     if (hasAnyCap(companyBudget)) {
-      const totals = withInFlight(store.readCompanySpendTotals(now), inFlightQuotaFor('company'))
+      const totals = withInFlight(
+        store.readCompanySpendTotals(now),
+        inFlightQuotaFor('company'),
+        inFlightUsdFor('company')
+      )
       const status = evaluateBotBudgetStatus('company', companyBudget, totals, 'Company')
       if (status.hardLocked) {
         hardLocked = true

@@ -1,5 +1,9 @@
 // Cmd+J quick actions for switching Pelago's Company Mode status bar style (Dock / Floating / Compact).
 import { Gauge } from 'lucide-react'
+import {
+  EXTERNAL_STATUS_BAR_USAGE_PROVIDERS,
+  isStatusBarProviderAllowedByPelagoPolicy
+} from '../../../../shared/agent-launch/catalog/pelago-external-agent-policy'
 import { getEffectivePelagoWorkspaceTier } from '@/app-shell/appearance/pelago-experience-mode-store'
 import { translate } from '@/i18n/i18n'
 import {
@@ -10,17 +14,26 @@ import { setPelagoStatusBarMode } from '@/pelago-shell/pelago-shell-preferences'
 import { useAppStore } from '@/store/index'
 import type { CmdJQuickAction } from './quick-actions'
 
+function getEnabledExternalQuotaProviderCount(): number {
+  const enabledExternalAgents = useAppStore.getState().settings?.pelagoEnabledExternalAgents
+  return EXTERNAL_STATUS_BAR_USAGE_PROVIDERS.filter((provider) =>
+    isStatusBarProviderAllowedByPelagoPolicy(provider, enabledExternalAgents)
+  ).length
+}
+
 function quotaStyleAction(
   style: PelagoStatusBarStyle,
   title: string,
-  description: string,
+  getDescription: (enabledProviderCount: number) => string,
   verbKeywords: string[]
 ): CmdJQuickAction {
   return {
     id: `pelago-statusbar-style-${style}`,
     kind: 'action',
     title,
-    description,
+    get description() {
+      return getDescription(getEnabledExternalQuotaProviderCount())
+    },
     icon: Gauge,
     verbKeywords,
     // Company Mode-only styles: never silently yank the user out of Engineering Mode.
@@ -45,10 +58,21 @@ export function getPelagoQuotaStyleQuickActions(): CmdJQuickAction[] {
     quotaStyleAction(
       'dock',
       translate('pelago.cmdJ.companyStatusBarDockTitle', 'Company Mode Status Bar: Capsule Dock'),
-      translate(
-        'pelago.cmdJ.quotaStyleDockDesc',
-        'Render 12-provider quotas as elevated rounded pills along the bottom tray.'
-      ),
+      (count) =>
+        count > 0
+          ? translate(
+              'pelago.cmdJ.quotaStyleDockCountDesc',
+              'Render {{count}} enabled provider quotas as elevated rounded pills along the bottom tray.',
+              {
+                count,
+                defaultValue_one:
+                  'Render {{count}} enabled provider quota as elevated rounded pills along the bottom tray.'
+              }
+            )
+          : translate(
+              'pelago.cmdJ.quotaStyleDockStandaloneDesc',
+              'Render the Company Mode status bar as elevated rounded pills along the bottom tray (external quotas appear after opting into CLI agents in Settings → Agents).'
+            ),
       ['quota', 'dock', 'capsule', 'style', 'company', '胶囊', '额度', '样式', '膠囊', '額度']
     ),
     quotaStyleAction(
@@ -57,22 +81,31 @@ export function getPelagoQuotaStyleQuickActions(): CmdJQuickAction[] {
         'pelago.cmdJ.companyStatusBarFloatingTitle',
         'Company Mode Status Bar: Floating Pill'
       ),
-      translate(
-        'pelago.cmdJ.quotaStyleFloatingDesc',
-        'Float a compact frosted quota capsule at the bottom-left with zero bottom bar height.'
-      ),
+      (count) =>
+        count > 0
+          ? translate(
+              'pelago.cmdJ.quotaStyleFloatingDesc',
+              'Float a compact frosted quota capsule at the bottom-left with zero bottom bar height.'
+            )
+          : translate(
+              'pelago.cmdJ.quotaStyleFloatingStandaloneDesc',
+              'Float a compact frosted status capsule at the bottom-left with zero bottom bar height.'
+            ),
       ['quota', 'floating', 'pill', 'glass', 'company', '悬浮', '磨砂', '额度', '懸浮', '額度']
     ),
     quotaStyleAction(
       'compact',
-      translate(
-        'pelago.cmdJ.companyStatusBarCompactTitle',
-        'Company Mode Status Bar: Compact Bar'
-      ),
-      translate(
-        'pelago.cmdJ.quotaStyleCompactDesc',
-        'Use the classic high-density 24px full-width model quota status bar.'
-      ),
+      translate('pelago.cmdJ.companyStatusBarCompactTitle', 'Company Mode Status Bar: Compact Bar'),
+      (count) =>
+        count > 0
+          ? translate(
+              'pelago.cmdJ.quotaStyleCompactDesc',
+              'Use the classic high-density 24px full-width model quota status bar.'
+            )
+          : translate(
+              'pelago.cmdJ.quotaStyleCompactStandaloneDesc',
+              'Use the classic high-density 24px full-width status bar.'
+            ),
       ['quota', 'compact', 'classic', 'bar', 'company', '紧凑', '经典', '额度', '緊湊', '額度']
     )
   ]

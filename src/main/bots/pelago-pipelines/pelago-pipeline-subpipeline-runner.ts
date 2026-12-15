@@ -6,7 +6,11 @@ import {
 } from '../../../shared/ztc-bots/pelago-pipeline-contract'
 import type { PelagoPipelineEngineDeps, StartPipelineRunInput } from './pelago-pipeline-engine'
 import { analyzePipelineSecurityScope } from './pelago-pipeline-security-scope'
-import type { PipelineNodeRuntimeState, SubpipelineExecOutcome } from './pelago-pipeline-signals'
+import {
+  isUntrustedEventPipelineRun,
+  type PipelineNodeRuntimeState,
+  type SubpipelineExecOutcome
+} from './pelago-pipeline-signals'
 
 export type SubpipelineRunnerHost = {
   deps: PelagoPipelineEngineDeps
@@ -99,6 +103,7 @@ export async function executeSubpipelineChildRun(
       ancestorPipelineIds: ancestors,
       dryRunSinks: ctx.run.dryRunSinks,
       skipShellGates: ctx.skipShellGates,
+      ...(isUntrustedEventPipelineRun(ctx.run) ? { untrustedEventSource: true } : {}),
       modelOverrides: inheritedOverrides,
       maxTotalCostUsdOverride: parentRemainingCostUsd
     })

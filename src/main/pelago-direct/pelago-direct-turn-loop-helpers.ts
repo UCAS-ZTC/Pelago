@@ -1,0 +1,176 @@
+// Helper types, context-usage tracker, and tool-batch executor for Pelago Direct's turn loop.
+import type { AgentSessionContextUsage } from '../../shared/agent-session/conversation-context/agent-session-context-usage'
+import type { AgentJournalTurnScope } from '../../shared/agent-session/journal/agent-session-journal-turn-scope'
+import type { BotAgent } from '../../shared/bot-types'
+import type { ModelFabricSelectionRef } from '../../shared/model-fabric/model-fabric-identifiers'
+import type { PelagoRoutableTier } from '../../shared/ztc-bots/pelago-model-registry-schema'
+import type { PelagoVerifiedArtifact } from '../../shared/ztc-bots/pelago-verified-artifact-contract'
+import type { ReadOnlySessionMode } from '../bots/bot-look-around-policy'
+import type {
+  ModelFabricIrMessage,
+  ModelFabricIrPart,
+  ModelFabricIrUsage
+} from '../model-fabric/model-fabric-ir-types'
+import type { ModelFabricRuntimeService } from '../model-fabric/model-fabric-runtime-service'
+import {
+  buildDirectContextUsage,
+  resolveDirectContextWindowTokens
+} from './pelago-direct-context-usage'
+import type { PelagoDirectMcpToolMeta } from './pelago-direct-mcp-schema'
+import type { DirectReadSandboxOptions } from './pelago-direct-path-sandbox'
+import type { PelagoDirectPromptRegistry } from './pelago-direct-prompt-registry'
+import type {
+  DirectStreamIterationResult,
+  PelagoDirectEventSink
+} from './pelago-direct-stream-iteration'
+import type {
+  PelagoDirectInteractionMode,
+  PelagoDirectPermissionMode
+} from './pelago-direct-tool-definitions'
+import { dispatchDirectToolCall } from './pelago-direct-tool-dispatch'
+
+export type PelagoDirectTurnParams = DirectReadSandboxOptions & {
+  sessionId: string
+  agent: BotAgent
+  botId?: string
+  actsForOwner?: boolean
+  worktreeId?: string | null
+  fence?: number
+  spawnToken?: string
+  botToolsToken?: string
+  getBotToolsToken?: () => string | undefined
+  launchDirectory: string
+  turnScope: AgentJournalTurnScope
+  selection: ModelFabricSelectionRef
+  explicitSelection?: boolean
+  reasoningEffort?: string
+  systemPrompts: readonly string[]
+  history: readonly ModelFabricIrMessage[]
+  userParts: readonly ModelFabricIrPart[]
+  permissionMode: PelagoDirectPermissionMode
+  getPermissionMode?: () => PelagoDirectPermissionMode
+  interactionMode: PelagoDirectInteractionMode
+  readOnlyMode: ReadOnlySessionMode | null
+  alwaysAllowed: Set<string>
+  prompts: PelagoDirectPromptRegistry
+  sink: PelagoDirectEventSink
+  modelFabricService: Pick<ModelFabricRuntimeService, 'streamIr'> &
+    Partial<Pick<ModelFabricRuntimeService, 'completeIrText' | 'store'>>
+  signal: AbortSignal
+  maxIterations?: number
+  vaultSecrets?: readonly string[]
+  allowedTiers?: readonly PelagoRoutableTier[]
+  policyVerified?: boolean
+  baseEnv?: Readonly<Record<string, string | undefined>>
+  checkBudgetHardLocked?: () => Promise<string | null> | string | null
+  saveVerifiedArtifact?: (artifact: PelagoVerifiedArtifact) => Promise<PelagoVerifiedArtifact>
+  mcpTools?: readonly PelagoDirectMcpToolMeta[]
+  callMcpTool?: (
+    qualifiedName: string,
+    args: Record<string, unknown>,
+    signal: AbortSignal
+  ) => Promise<{ text: string; isError: boolean }>
+}
+
+export type PelagoDirectTurnResult = {
+  outcome: 'completed' | 'interrupted' | 'failed'
+  iterations: number
+  executedModel?: string
+  usage: ModelFabricIrUsage
+  contextUsage?: AgentSessionContextUsage
+  errorMessage?: string
+}
+
+export function collectHistoryCallIds(history: readonly ModelFabricIrMessage[]): Set<string> {
+  const seen = new Set<string>()
+  for (const msg of history) {
+    for (const part of msg.parts) {
+      if (part.kind === 'tool_call' && part.id) {
+        seen.add(part.id)
+      }
+    }
+  }
+  return seen
+}
+
+export function createDirectContextUsageRecorder(params: PelagoDirectTurnParams): {
+  record: (providerId: string, modelId: string, iterUsage: ModelFabricIrUsage) => Promise<void>
+  getLatest: () => AgentSessionContextUsage | undefined
+} {
+  let latestContextUsage: AgentSessionContextUsage | undefined
+  const windowCache = new Map<string, number>()
+  return {
+    record: async (
+      providerId: string,
+      modelId: string,
+      iterUsage: ModelFabricIrUsage
+    ): Promise<void> => {
+      const cacheKey = `${providerId}/${modelId}`
+      let windowTokens = windowCache.get(cacheKey)
+      if (windowTokens === undefined) {
+        windowTokens = await resolveDirectContextWindowTokens(
+          providerId,
+          modelId,
+          params.modelFabricService.store
+        )
+        windowCache.set(cacheKey, windowTokens)
+      }
+      const next = buildDirectContextUsage(iterUsage, windowTokens)
+      if (next) {
+        latestContextUsage = next
+        params.sink.setContextUsage?.(next)
+      }
+    },
+    getLatest: () => latestContextUsage
+  }
+}
+
+export async function executeDirectIterationTools(input: {
+  params: PelagoDirectTurnParams
+  iterOut: DirectStreamIterationResult
+  messages: ModelFabricIrMessage[]
+  secrets: readonly string[]
+  mcpToolMeta?: ReadonlyMap<string, PelagoDirectMcpToolMeta>
+}): Promise<'continue' | 'interrupted'> {
+  const { params, iterOut, messages, secrets, mcpToolMeta } = input
+  const assistantParts: ModelFabricIrPart[] = [
+    ...iterOut.thinkingParts,
+    ...iterOut.textParts,
+    ...iterOut.toolCalls.map((call): ModelFabricIrPart => ({
+      kind: 'tool_call',
+      id: call.callId,
+      name: call.name,
+      argsJson: call.argsJson,
+      callKind: 'function',
+      ...(call.thoughtSignature ? { thoughtSignature: call.thoughtSignature } : {})
+    }))
+  ]
+  messages.push({ role: 'assistant', parts: assistantParts })
+
+  const resultParts: ModelFabricIrPart[] = []
+  for (const call of iterOut.toolCalls) {
+    if (params.signal.aborted) {
+      return 'interrupted'
+    }
+    const dispatched = await dispatchDirectToolCall(call, {
+      ...params,
+      permissionMode: params.getPermissionMode ? params.getPermissionMode() : params.permissionMode,
+      secrets,
+      modelFabricService:
+        params.modelFabricService.completeIrText && params.modelFabricService.store
+          ? {
+              streamIr: params.modelFabricService.streamIr,
+              completeIrText: params.modelFabricService.completeIrText,
+              store: params.modelFabricService.store
+            }
+          : undefined,
+      mcpToolMeta
+    })
+    if (dispatched.kind === 'interrupted') {
+      return 'interrupted'
+    }
+    resultParts.push(dispatched.part)
+  }
+  messages.push({ role: 'user', parts: resultParts })
+  return 'continue'
+}

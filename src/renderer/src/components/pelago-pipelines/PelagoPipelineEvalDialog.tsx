@@ -66,6 +66,7 @@ export function PelagoPipelineEvalDialog({
   )
   const [tier, setTier] = useState<PelagoRoutableTier>('economy')
   const [customModelSpec, setCustomModelSpec] = useState('')
+  const [skipShellGates, setSkipShellGates] = useState(true)
   const [reports, setReports] = useState<PelagoPipelineEvalReport[]>([])
   const [starting, setStarting] = useState(false)
   const [applying, setApplying] = useState(false)
@@ -83,9 +84,9 @@ export function PelagoPipelineEvalDialog({
     const load = () => {
       const seq = (seqRef.current += 1)
       void listPelagoPipelineEvals(pipelineId, stableTarget)
-        .then((res) => {
+        .then((evalRes) => {
           if (seq === seqRef.current) {
-            setReports(res.reports)
+            setReports(evalRes.reports)
           }
         })
         .catch(() => undefined)
@@ -122,7 +123,7 @@ export function PelagoPipelineEvalDialog({
               pipelineId,
               baselineRunIds: selectedRunIds,
               overrides: [{ targetKind: 'all', ...(spec ? { modelSpec: spec } : { tier }) }],
-              skipShellGates: true
+              skipShellGates
             },
             target
           )
@@ -158,12 +159,44 @@ export function PelagoPipelineEvalDialog({
       async () => {
         try {
           const res = await applyPelagoPipelineEval(latestReport.evalId, undefined, target)
-          toast.success(
-            t(
-              'pelago.pipelines.evalApplied',
-              'Applied candidate model to {{n}} step(s) (v{{v}}). Rollback anytime in Governance Audit.',
-              { n: res.updatedStepIds.length, v: res.pipeline.version }
+          const updatedLabels = res.updatedStepIds ?? []
+          const rawUpdatedPipelines: unknown = Reflect.get(res, 'updatedPipelines')
+          const updatedPipelinesCount = Array.isArray(rawUpdatedPipelines)
+            ? rawUpdatedPipelines.length
+            : 1
+          if (updatedLabels.length === 0) {
+            toast.error(
+              t(
+                'pelago.pipelines.evalApplyNoMatches',
+                'No matching agent steps were updated. Check governance approvals or pipeline steps.'
+              )
             )
+            return
+          }
+          const summaryList = updatedLabels.slice(0, 6).join(', ')
+          const suffix = updatedLabels.length > 6 ? ` +${updatedLabels.length - 6}` : ''
+          const rootOnly =
+            updatedPipelinesCount <= 1 && !updatedLabels.some((label) => label.includes('/'))
+          toast.success(
+            rootOnly
+              ? t(
+                  'pelago.pipelines.evalApplied',
+                  'Applied candidate model to {{n}} step(s) (v{{v}}): {{nodes}}',
+                  {
+                    n: updatedLabels.length,
+                    v: res.pipeline.version,
+                    nodes: `${summaryList}${suffix}`
+                  }
+                )
+              : t(
+                  'pelago.pipelines.evalAppliedMulti',
+                  'Applied candidate model to {{n}} step(s) across {{p}} pipeline(s): {{nodes}}',
+                  {
+                    n: updatedLabels.length,
+                    p: updatedPipelinesCount,
+                    nodes: `${summaryList}${suffix}`
+                  }
+                )
           )
           onClose()
         } catch (err) {
@@ -208,14 +241,30 @@ export function PelagoPipelineEvalDialog({
         </DialogHeader>
 
         <div className="scrollbar-sleek flex max-h-[65vh] flex-col gap-3 overflow-y-auto py-1">
-          <div className="flex items-center gap-2 rounded-lg border border-[var(--status-success-border)] bg-[var(--status-success-background)] px-3 py-2 text-2xs text-foreground">
-            <ShieldCheck className="size-3.5 shrink-0 text-[var(--status-success)]" aria-hidden />
-            <span>
-              {t(
-                'pelago.pipelines.evalSandboxGuarantee',
-                'Sandbox isolated: Live Card upserts, Shared Brain writes, IM alerts, and Shell gates are simulated with zero production side effects.'
-              )}
-            </span>
+          <div className="flex flex-col gap-2 rounded-lg border border-[var(--status-success-border)] bg-[var(--status-success-background)] px-3 py-2 text-2xs text-foreground">
+            <div className="flex items-center gap-2">
+              <ShieldCheck className="size-3.5 shrink-0 text-[var(--status-success)]" aria-hidden />
+              <span>
+                {t(
+                  'pelago.pipelines.evalSandboxGuarantee',
+                  'Sandbox isolated: Live Cards, Shared Brain, Verified Artifact writes, FinOps ledger, and IM alerts are disabled with zero production side effects.'
+                )}
+              </span>
+            </div>
+            <label className="flex cursor-pointer items-center gap-2 text-3xs text-muted-foreground">
+              <input
+                type="checkbox"
+                checked={skipShellGates}
+                onChange={(e) => setSkipShellGates(e.target.checked)}
+                className="size-3.5 rounded border-border accent-primary"
+              />
+              <span>
+                {t(
+                  'pelago.pipelines.evalSkipShellToggle',
+                  'Skip shell gates in sandbox (marked honestly as skipped, not counted as passed)'
+                )}
+              </span>
+            </label>
           </div>
 
           {/* Candidate Tier or provider@model */}

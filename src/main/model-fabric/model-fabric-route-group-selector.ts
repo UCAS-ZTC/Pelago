@@ -1,6 +1,7 @@
 // Cross-provider Route Group candidate ordering (`Order`/`Rotate`/`Smart`/`Pace`/`Cheapest`).
 import type { ModelFabricRouteGroup } from '../../shared/model-fabric/model-fabric-routing-schemas'
 import type { ModelFabricProvider } from '../../shared/model-fabric/model-fabric-schemas'
+import { lookupBuiltinModelPricing } from '../../shared/ztc-bots/pelago-model-registry-defaults'
 import type { CacheAffinityEntry } from './model-fabric-cache-affinity'
 import type { KeyCooldownTracker } from './model-fabric-key-cooldown'
 import {
@@ -24,7 +25,7 @@ export type ResolvedRouteGroupTarget = {
 const WARM_CACHE_HIT_RATIO = 0.7
 const OUTPUT_TO_INPUT_WEIGHT = 0.25
 
-/** Estimates effective USD per 1M prompt-equivalent tokens; local = 0, unpriced cloud = +Infinity. */
+/** Estimates effective USD per 1M prompt-equivalent tokens; local = 0, unpriced unknown cloud = +Infinity. */
 export function estimateTargetEffectiveCostPer1M(
   provider: ModelFabricProvider,
   modelId: string,
@@ -34,7 +35,7 @@ export function estimateTargetEffectiveCostPer1M(
     return 0
   }
   const entry = provider.models.find((m) => m.id.toLowerCase() === modelId.toLowerCase())
-  const pricing = entry?.pricing
+  const pricing = entry?.pricing ?? lookupBuiltinModelPricing('pelago-direct', modelId)
   if (!pricing) {
     return Number.POSITIVE_INFINITY
   }

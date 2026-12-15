@@ -105,6 +105,8 @@ export function createRuntimeImBridgeCommandRouter(args: {
         }),
       pauseRun: (runId) => args.runtime().pelagoPipelines.engine.pauseRun(runId, false),
       resumeRun: (runId, note) => args.runtime().pelagoPipelines.engine.resumeRun(runId, note),
+      decideGate: (runId, decision, note) =>
+        args.runtime().pelagoPipelines.engine.decideGate(runId, decision, note),
       cancelRun: (runId) =>
         args.runtime().pelagoPipelines.engine.cancelRun(runId, 'Canceled via IM')
     },

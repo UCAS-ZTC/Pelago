@@ -9,6 +9,7 @@ import { normalizeBotOrg } from '../../../shared/ztc-bots/pelago-org-tree'
 import { computeUsageEventCost } from './pelago-model-budget'
 import { getHostModelLedgerStore } from './pelago-model-ledger-store'
 import { readModelCatalogOverrides } from './pelago-model-registry-store'
+import { resolveDepartmentIdForHeadBot } from './pelago-org-departments-readonly'
 
 const MAX_TRACKED_SUBRUNS = 1024
 const MAX_TRACKED_MEASURED_SESSIONS = 2048
@@ -96,6 +97,7 @@ export async function recordSubrunModelUsageSafe(input: {
   bot: Bot
   sessionId: string
   agent: BotAgent
+  providerId?: string
   model?: string
   tier: PelagoRoutableTier
   billingKindOverride?: PelagoBillingKind
@@ -113,6 +115,7 @@ export async function recordSubrunModelUsageSafe(input: {
     bot: input.bot,
     sessionId: input.sessionId,
     agent: input.agent,
+    providerId: input.providerId,
     model: input.model,
     tier: input.tier,
     billingKindOverride: input.billingKindOverride,
@@ -129,8 +132,10 @@ export async function recordBotModelUsageSafe(input: {
   id: string
   bot: Bot | null
   fallbackBotId?: string
+  deptId?: string | null
   sessionId: string
   agent: BotAgent
+  providerId?: string
   model?: string
   overrideLookupModel?: string
   tier?: PelagoRoutableTier
@@ -149,6 +154,7 @@ export async function recordBotModelUsageSafe(input: {
     const overrides = await readModelCatalogOverrides().catch(() => [])
     const computed = computeUsageEventCost({
       agent: input.agent,
+      providerId: input.providerId,
       model: input.model,
       overrideLookupModel: input.overrideLookupModel,
       tierOverride: input.tier,
@@ -163,7 +169,12 @@ export async function recordBotModelUsageSafe(input: {
       reportedCostUsd: input.reportedCostUsd,
       tokensEstimated: input.tokensEstimated
     })
-    const deptId = input.bot ? (normalizeBotOrg(input.bot).departmentId ?? null) : null
+    const deptId =
+      input.deptId !== undefined
+        ? input.deptId
+        : input.bot
+          ? (normalizeBotOrg(input.bot).departmentId ?? resolveDepartmentIdForHeadBot(input.bot.id))
+          : null
     const ledger = getHostModelLedgerStore()
     if (input.id.startsWith('turn:') && ledger.hasUsageEvent(`subrun:${input.sessionId}`)) {
       return false

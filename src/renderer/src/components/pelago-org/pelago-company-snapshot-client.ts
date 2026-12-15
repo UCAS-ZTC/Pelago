@@ -27,6 +27,7 @@ import {
   exportSnapshotTopicsAndBots,
   listLiveHostBotsForSnapshot
 } from './pelago-company-snapshot-bots-topics'
+import { exportSnapshotSharedSkills } from './pelago-company-snapshot-skills'
 import {
   fetchPelagoDepartmentMemory,
   fetchPelagoOrgState,
@@ -84,6 +85,9 @@ export async function exportPelagoCompanySnapshotFromHost(target: PelagoOrgRpcTa
   snapshot: PelagoCompanySnapshot
   findings: PelagoSnapshotSecretFinding[]
   skippedRuleCount: number
+  truncatedBotsCount: number
+  truncatedTopicsCount: number
+  truncatedSkillsCount: number
 }> {
   const [
     orgState,
@@ -119,7 +123,7 @@ export async function exportPelagoCompanySnapshotFromHost(target: PelagoOrgRpcTa
   ])
 
   const liveDepts = orgState.departments ?? []
-  const [deptMemories, topicsAndBots, liveBots] = await Promise.all([
+  const [deptMemories, topicsAndBots, skillsExport, liveBots] = await Promise.all([
     Promise.all(
       liveDepts.map(async (dept) => {
         try {
@@ -134,6 +138,7 @@ export async function exportPelagoCompanySnapshotFromHost(target: PelagoOrgRpcTa
       })
     ),
     exportSnapshotTopicsAndBots(target, sharedHub.topics ?? []),
+    exportSnapshotSharedSkills(target),
     listLiveHostBotsForSnapshot(target)
   ])
 
@@ -220,6 +225,7 @@ export async function exportPelagoCompanySnapshotFromHost(target: PelagoOrgRpcTa
     sharedSoul: sharedHub.soul,
     sharedMemory: sharedHub.memory,
     ...(topicsAndBots.sharedTopics ? { sharedTopics: topicsAndBots.sharedTopics } : {}),
+    ...(skillsExport.sharedSkills ? { sharedSkills: skillsExport.sharedSkills } : {}),
     ...(topicsAndBots.bots ? { bots: topicsAndBots.bots } : {}),
     // Omit machine-local `defaultSkillProjects` repo IDs/paths.
     sharedDefaults: {
@@ -253,7 +259,14 @@ export async function exportPelagoCompanySnapshotFromHost(target: PelagoOrgRpcTa
   }
 
   const snapshot = PelagoCompanySnapshotSchema.parse(rawSnapshot)
-  return { snapshot, findings: scanPelagoSnapshotSecrets(snapshot), skippedRuleCount }
+  return {
+    snapshot,
+    findings: scanPelagoSnapshotSecrets(snapshot),
+    skippedRuleCount,
+    truncatedBotsCount: topicsAndBots.truncatedBotsCount ?? 0,
+    truncatedTopicsCount: topicsAndBots.truncatedTopicsCount ?? 0,
+    truncatedSkillsCount: skillsExport.truncatedSkillsCount
+  }
 }
 
 export function triggerSnapshotDownload(snapshot: PelagoCompanySnapshot, redact: boolean): void {

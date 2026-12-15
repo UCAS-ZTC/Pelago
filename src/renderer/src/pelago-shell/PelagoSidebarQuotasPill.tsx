@@ -1,4 +1,4 @@
-// Quiet sidebar-footer Quotas pill reusing the real 12-provider UsageRosterPanel when the bottom status bar is hidden.
+// Quiet sidebar-footer Quotas pill reusing UsageRosterPanel for opted-in external providers when the bottom status bar is hidden.
 import { useEffect, useMemo, useRef } from 'react'
 import { Gauge } from 'lucide-react'
 import {

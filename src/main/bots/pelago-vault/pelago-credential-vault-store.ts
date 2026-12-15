@@ -55,7 +55,7 @@ export type PelagoCredentialVaultStore = {
   listAudit: (limit?: number) => Promise<PelagoCredentialVaultAuditEntry[]>
   listAuthorizedMetadataForBot: (
     botId: string,
-    departmentId: string | null
+    departmentIds: string | readonly string[] | null
   ) => Promise<PelagoCredentialVaultBotMeta[]>
   listAllSecretValues: () => Promise<string[]>
   pruneDeletedDepartmentAcl: (deptId: string) => Promise<number>
@@ -223,7 +223,7 @@ export function createPelagoCredentialVaultStore(
         return payload.audits.slice(0, Math.min(VAULT_MAX_AUDITS, Math.max(1, limit)))
       }),
 
-    listAuthorizedMetadataForBot: (botId, departmentId) =>
+    listAuthorizedMetadataForBot: (botId, departmentIds) =>
       inCredentialFileOrder(vaultPath, async () => {
         if (!checkStrongVaultSealing().available) {
           return []
@@ -232,13 +232,20 @@ export function createPelagoCredentialVaultStore(
           payload: emptyVaultPayload(),
           raw: null
         }))
+        const deptSet = new Set(
+          Array.isArray(departmentIds)
+            ? departmentIds.filter((id): id is string => typeof id === 'string' && id.length > 0)
+            : typeof departmentIds === 'string' && departmentIds.length > 0
+              ? [departmentIds]
+              : []
+        )
         return payload.entries
           .filter((entry) =>
             entry.visibility === 'bots'
               ? entry.authorizedBotIds.includes(botId)
               : entry.visibility === 'departments' &&
-                departmentId !== null &&
-                entry.authorizedDepartmentIds.includes(departmentId)
+                deptSet.size > 0 &&
+                entry.authorizedDepartmentIds.some((deptId) => deptSet.has(deptId))
           )
           .slice(0, 20)
           .map(projectBotVaultMeta)
@@ -284,12 +291,12 @@ export async function collectAllPelagoCredentialVaultSecrets(): Promise<string[]
 
 export async function listAuthorizedVaultMetadataForBot(
   botId: string,
-  departmentId: string | null
+  departmentIds: string | readonly string[] | null
 ): Promise<PelagoCredentialVaultBotMeta[]> {
   try {
     return await getHostPelagoCredentialVaultStore().listAuthorizedMetadataForBot(
       botId,
-      departmentId
+      departmentIds
     )
   } catch {
     return []

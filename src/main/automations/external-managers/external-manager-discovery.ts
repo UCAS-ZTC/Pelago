@@ -2,6 +2,10 @@ import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
+import {
+  isExternalAgentVisibleInPelago,
+  type PelagoAgentVisibilitySettings
+} from '../../../shared/agent-launch/catalog/pelago-external-agent-policy'
 import type {
   ExternalAutomationManager,
   ExternalAutomationProvider
@@ -12,6 +16,30 @@ import { isExternalAutomationCommandOnPath } from './external-manager-local-comm
 const OPENCLAW_JOBS_FILE = join(homedir(), '.openclaw', 'cron', 'jobs.json')
 const PROVIDER_LABELS: Record<ExternalAutomationProvider, string> = {
   openclaw: 'OpenClaw'
+}
+
+let externalManagerPolicyReader: (() => PelagoAgentVisibilitySettings | null | undefined) | null =
+  null
+
+export function setExternalAutomationManagerPolicyReader(
+  reader: (() => PelagoAgentVisibilitySettings | null | undefined) | null
+): void {
+  externalManagerPolicyReader = reader
+}
+
+export function isLocalExternalAutomationManagerEnabled(
+  provider: ExternalAutomationProvider,
+  settings?: PelagoAgentVisibilitySettings | null
+): boolean {
+  if (process.env.PELAGO_ENABLE_EXTERNAL_AUTOMATION_MANAGERS === '1') {
+    return true
+  }
+  const resolved = settings !== undefined ? settings : externalManagerPolicyReader?.()
+  if (!resolved) {
+    // Fail closed in standalone Pelago when no external automation manager has been opted in.
+    return false
+  }
+  return isExternalAgentVisibleInPelago(provider, resolved)
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -28,8 +56,12 @@ async function readLocalOpenClawJobs(): Promise<unknown[]> {
 }
 
 export async function listLocalManager(
-  provider: ExternalAutomationProvider
+  provider: ExternalAutomationProvider,
+  options?: { settings?: PelagoAgentVisibilitySettings | null }
 ): Promise<ExternalAutomationManager | null> {
+  if (!isLocalExternalAutomationManagerEnabled(provider, options?.settings)) {
+    return null
+  }
   const [availableResult, jobsResult] = await Promise.allSettled([
     isExternalAutomationCommandOnPath(provider),
     readLocalOpenClawJobs()

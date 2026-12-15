@@ -48,6 +48,7 @@ import {
   getOptInOnlyExperimentVisibility,
   type OptInOnlyExperimentVisibility
 } from '../advanced/experimental-search'
+import { isDashboardToggleShortcutVisible } from '../shortcuts/shortcuts-search'
 import { isOrcaAccountSelfDeleteAvailable } from '../../../../../shared/orca-profiles/account-deletion'
 import { isFloatingWorkspaceInSettings } from '../../../../../shared/settings/floating-workspace-cohort'
 import { selectFloatingWorkspaceShortcutsActive } from '../../../store/slices/keybindings/floating-workspace-shortcuts-selector'
@@ -92,6 +93,8 @@ export function buildSettingsNavigationMetadata(
     accountSelfDeleteAvailable = false,
     mcpServersAvailable = false,
     pelagoEnabledExternalAgents = [],
+    pelagoCloudCompatEnabled = false,
+    dashboardToggleShortcutVisible = showAgentDashboardExperiment,
     repos,
     bots = [],
     projectGroups,
@@ -136,6 +139,8 @@ export function buildSettingsNavigationMetadata(
     accountSelfDeleteAvailable,
     mcpServersAvailable,
     pelagoEnabledExternalAgents,
+    pelagoCloudCompatEnabled,
+    dashboardToggleShortcutVisible,
     repos,
     bots,
     projectGroups,
@@ -173,6 +178,7 @@ export function useSettingsNavigationMetadata(
   const bots = useBots(botsEnabled)
   const projectHostSetupProjection = useProjectHostSetupProjection()
   const settings = useAppStore((state) => state.settings)
+  const keybindings = useAppStore((state) => state.keybindings)
   const optInOnlyExperiments = optInOnlyExperimentRows ?? getOptInOnlyExperimentVisibility(settings)
   const [managedBrowserCreationEnabled, mobileEmulatorCreationEnabled] =
     useAppStoreWithHostStatuses((state, statuses) => {
@@ -191,6 +197,12 @@ export function useSettingsNavigationMetadata(
   const isMac = isMacUserAgent()
   const isWindows = isWindowsUserAgent()
   const isWebClient = isWebClientLocation()
+  const pelagoCloudCompatEnabled = settings?.pelagoCloudCompatEnabled === true
+  const dashboardToggleShortcutVisible = isDashboardToggleShortcutVisible(
+    settings?.experimentalAgentDashboardPopout === true,
+    isMac ? 'darwin' : isWindows ? 'win32' : 'linux',
+    keybindings
+  )
   const isLinearConnected = useLinearProviderConnected()
   const accountSelfDeleteAvailable = useAppStore(
     (state) => !isWebClient && isOrcaAccountSelfDeleteAvailable(state.orcaProfileAuthStatus)
@@ -212,18 +224,11 @@ export function useSettingsNavigationMetadata(
     capabilityLoadTarget
   )
   const isLocalWindowsHost = isWindowsTerminalCapabilityHost({
-    isWindowsRenderer: isWindows,
-    isWebClient,
-    target: { kind: 'local' },
-    hostPlatform:
-      isWebClient || runtimeTarget.kind === 'local'
-        ? windowsTerminalCapabilities.hostPlatform
-        : null
+    isWindowsRenderer: isWindows, isWebClient, target: { kind: 'local' },
+    hostPlatform: isWebClient || runtimeTarget.kind === 'local' ? windowsTerminalCapabilities.hostPlatform : null
   })
   const isWindowsTerminalHost = isWindowsTerminalCapabilityHost({
-    isWindowsRenderer: isWindows,
-    isWebClient,
-    target: runtimeTarget,
+    isWindowsRenderer: isWindows, isWebClient, target: runtimeTarget,
     hostPlatform: windowsTerminalCapabilities.hostPlatform
   })
 
@@ -253,6 +258,8 @@ export function useSettingsNavigationMetadata(
               accountSelfDeleteAvailable,
               mcpServersAvailable,
               pelagoEnabledExternalAgents: settings?.pelagoEnabledExternalAgents,
+              pelagoCloudCompatEnabled,
+              dashboardToggleShortcutVisible,
               repos,
               bots,
               projectGroups,
@@ -286,6 +293,8 @@ export function useSettingsNavigationMetadata(
       accountSelfDeleteAvailable,
       mcpServersAvailable,
       settings?.pelagoEnabledExternalAgents,
+      pelagoCloudCompatEnabled,
+      dashboardToggleShortcutVisible,
       repos,
       bots,
       projectGroups,

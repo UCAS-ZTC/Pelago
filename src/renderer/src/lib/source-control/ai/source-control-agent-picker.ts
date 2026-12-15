@@ -1,7 +1,12 @@
 import type { AppState } from '@/store/types'
 import type { AgentLaunchPreferences } from '@/runtime/agent-launch-settings/host-agent-launch-preferences-resource'
-import type { ProspectiveWorkspace } from '@/lib/agent-session/launch/routing/agent-launch-route-input'
+import {
+  buildAgentLaunchRouteInput,
+  type ProspectiveWorkspace
+} from '@/lib/agent-session/launch/routing/agent-launch-route-input'
 import { readAgentLaunchChoice } from '@/lib/agent-session/launch/inventory/host-chat-program'
+import { findFirstIndexedWorktree } from '@/lib/workspace/ownership/worktree-runtime-owner-index'
+import { selectWorktreesByRepo } from '@/store/workspaces/catalog/workspace-record-fields'
 import { resolveSourceControlActionRecipe } from '../../../../../shared/source-control/ai/source-control-ai-operation-policy'
 import type {
   SourceControlActionId,
@@ -15,8 +20,10 @@ import { isTuiAgentEnabled } from '../../../../../shared/agent-launch/catalog/tu
 import type { Repo } from '../../../../../shared/repository/repo-types'
 import {
   getRepoExecutionHostId,
+  LOCAL_EXECUTION_HOST_ID,
   parseExecutionHostId
 } from '../../../../../shared/execution-host/execution-host'
+import { parseWslUncPath } from '../../../../../shared/file-access/wsl-paths'
 import { isFolderRepo } from '../../../../../shared/repository/repo-kind'
 import type { TuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent'
 import type { AgentDetectionTarget } from '@/lib/agent-session/launch/inventory/useDetectedAgents'
@@ -97,6 +104,27 @@ export function sourceControlAgentPickerSelection(
   }
 }
 
+function isLocalNativeWorkspaceForPelagoDirect(
+  state: AppState,
+  workspace: ProspectiveWorkspace,
+  repo?: Pick<Repo, 'path'> | null
+): boolean {
+  const route = buildAgentLaunchRouteInput(state, { agent: 'pelago-direct', workspace })
+  if (
+    route.executionHostId !== LOCAL_EXECUTION_HOST_ID ||
+    route.projectExecutionKind === 'ssh' ||
+    route.projectRuntime?.status === 'repair-required' ||
+    route.projectRuntime?.runtime.kind === 'wsl'
+  ) {
+    return false
+  }
+  const worktreePath = workspace.worktreeId
+    ? findFirstIndexedWorktree(selectWorktreesByRepo(state) ?? {}, workspace.worktreeId)?.path
+    : undefined
+  const candidatePath = worktreePath ?? repo?.path
+  return !(candidatePath && parseWslUncPath(candidatePath))
+}
+
 /** Button gates and execution use the same recipe and preserve strict saved Checks choices. */
 export function resolveChecksActionAgent(
   state: AppState,
@@ -112,16 +140,35 @@ export function resolveChecksActionAgent(
   const recipe =
     capturedRecipe ?? resolveSourceControlActionRecipe({ settings: state.settings, repo, actionId })
   const savedAgent = readSourceControlLaunchRecipeAgentId(recipe)
-  const usable = (agent: TuiAgent): boolean =>
-    isTuiAgentEnabled(agent, policy?.disabledTuiAgents) &&
-    (detected?.includes(agent) === true ||
+  const isLocalNative = isLocalNativeWorkspaceForPelagoDirect(state, workspace, repo)
+  const enabledExternalAgents =
+    preferences?.pelagoEnabledExternalAgents ?? state.settings?.pelagoEnabledExternalAgents
+  const usable = (agent: TuiAgent): boolean => {
+    if (!isTuiAgentEnabled(agent, policy?.disabledTuiAgents)) {
+      return false
+    }
+    if (agent === 'pelago-direct' && !isLocalNative) {
+      return false
+    }
+    if (
+      agent !== 'pelago-direct' &&
+      enabledExternalAgents !== undefined &&
+      enabledExternalAgents !== null &&
+      !enabledExternalAgents.includes(agent)
+    ) {
+      return false
+    }
+    return (
+      detected?.includes(agent) === true ||
       readAgentLaunchChoice(
         state,
         agent,
         workspace,
         detected,
         resolveSourceControlActionPreferredSurface(recipe, agent)
-      ).chatEligibility !== 'no')
+      ).chatEligibility !== 'no'
+    )
+  }
   if (savedAgent && actionId === 'fixChecks') {
     return usable(savedAgent) ? savedAgent : null
   }
@@ -130,6 +177,7 @@ export function resolveChecksActionAgent(
     defaultAgent: policy?.defaultTuiAgent,
     detectedAgents: [...(detected ?? [])],
     disabledAgents: policy?.disabledTuiAgents,
+    enabledExternalAgents,
     chosenOpensAsChat: usable
   })
 }

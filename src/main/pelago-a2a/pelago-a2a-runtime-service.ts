@@ -1,6 +1,5 @@
 // Runtime service orchestrating Pelago A2A Server, OS-keyring token vault, and Outbound Peer Registry (zero-idle).
 import type {
-  PelagoA2aClientTokenMeta,
   PelagoA2aPeerConfig,
   PelagoA2aServerConfig,
   PelagoA2aStatusSnapshot,
@@ -11,7 +10,15 @@ import { isReferencedByRootPipelines } from '../bots/pelago-pipelines/pelago-pip
 import { collectActiveModelFabricVaultSecrets } from '../pelago-direct/pelago-direct-model-catalog'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { buildPelagoAgentCard, resolvePelagoA2aAppVersion } from './pelago-a2a-card-projector'
-import { createPelagoA2aConfigStore, type PelagoA2aConfigStore } from './pelago-a2a-config-store'
+import {
+  createPelagoA2aConfigStore,
+  defaultPelagoA2aConfigPath,
+  type PelagoA2aConfigStore
+} from './pelago-a2a-config-store'
+import {
+  resolvePelagoA2aRateLimitStore,
+  type PelagoA2aRateLimitStore
+} from './pelago-a2a-rate-limit-store'
 import {
   probePelagoA2aPeer,
   removePelagoA2aPeer,
@@ -41,11 +48,18 @@ export class PelagoA2aRuntimeService {
       notifyChanged: () => void
       appVersion?: string
       configStore?: PelagoA2aConfigStore
+      rateLimitStore?: PelagoA2aRateLimitStore
       vault?: PelagoA2aSecretVault
     }
   ) {
     this.configStore = deps.configStore ?? createPelagoA2aConfigStore()
     this.vault = deps.vault ?? getHostPelagoA2aSecretVault()
+    const rateLimitStore = resolvePelagoA2aRateLimitStore({
+      explicit: deps.rateLimitStore,
+      configStoreFilePath: this.configStore.filePath,
+      hasCustomConfigStore: Boolean(deps.configStore),
+      defaultConfigPath: defaultPelagoA2aConfigPath
+    })
     this.httpServer = new PelagoA2aHttpServer({
       getConfig: async () => (await this.configStore.read()).server,
       listDefinitions: () => this.deps.runtime().pelagoPipelines.listDefinitions(false),
@@ -75,6 +89,9 @@ export class PelagoA2aRuntimeService {
         )
         return list.filter((a): a is NonNullable<typeof a> => a !== null)
       },
+      listTrajectory: (runId) =>
+        this.deps.runtime().pelagoPipelines.listTrajectory(runId, 100),
+      rateLimitStore,
       collectSecrets: async () => {
         const [globalSecrets, localSecrets] = await Promise.all([
           collectActiveModelFabricVaultSecrets().catch(() => []),
@@ -95,19 +112,12 @@ export class PelagoA2aRuntimeService {
   }
 
   private peerDeps(): PelagoA2aPeerOpsDeps {
-    return {
-      configStore: this.configStore,
-      vault: this.vault,
-      notifyChanged: this.deps.notifyChanged
-    }
+    return { configStore: this.configStore, vault: this.vault, notifyChanged: this.deps.notifyChanged }
   }
 
   private enqueueServerSync(task: () => Promise<void>): Promise<void> {
     const run = this.serverSyncChain.then(task, task)
-    this.serverSyncChain = run.then(
-      () => undefined,
-      () => undefined
-    )
+    this.serverSyncChain = run.then(() => undefined, () => undefined)
     return run
   }
 
@@ -124,10 +134,7 @@ export class PelagoA2aRuntimeService {
   ): Promise<boolean> {
     const existing = await this.configStore.readIfExists().catch(() => null)
     const exposed = existing?.server.exposedPipelineIds ?? []
-    if (exposed.length === 0) {
-      return false
-    }
-    return isReferencedByRootPipelines(allDefinitions, exposed, pipelineId)
+    return exposed.length > 0 && isReferencedByRootPipelines(allDefinitions, exposed, pipelineId)
   }
 
   async startIfEnabled(): Promise<void> {
@@ -146,11 +153,12 @@ export class PelagoA2aRuntimeService {
   }
 
   private async touchTokenLastUsed(tokenId: string): Promise<void> {
-    if (this.disposed || this.pendingLastUsed.has(tokenId)) {
-      return
-    }
     const now = Date.now()
-    if (now - (this.lastUsedPersistedAt.get(tokenId) ?? 0) < LAST_USED_THROTTLE_MS) {
+    if (
+      this.disposed ||
+      this.pendingLastUsed.has(tokenId) ||
+      now - (this.lastUsedPersistedAt.get(tokenId) ?? 0) < LAST_USED_THROTTLE_MS
+    ) {
       return
     }
     this.pendingLastUsed.add(tokenId)
@@ -159,9 +167,7 @@ export class PelagoA2aRuntimeService {
         ...cfg,
         server: {
           ...cfg.server,
-          tokens: cfg.server.tokens.map((t) =>
-            t.tokenId === tokenId ? { ...t, lastUsedAt: now } : t
-          )
+          tokens: cfg.server.tokens.map((t) => (t.tokenId === tokenId ? { ...t, lastUsedAt: now } : t))
         }
       }))
       this.lastUsedPersistedAt.set(tokenId, now)
@@ -225,22 +231,22 @@ export class PelagoA2aRuntimeService {
           : updates.publicBaseUrl !== undefined
             ? new URL(updates.publicBaseUrl.trim()).toString().replace(/\/+$/, '')
             : cfg.server.publicBaseUrl
-      const nextServer: PelagoA2aServerConfig = {
-        ...cfg.server,
-        ...updates,
-        bindHost: nextBindHost,
-        publicCard: nextPublicCard,
-        publicBaseUrl: canonicalBase
+      return {
+        ...cfg,
+        server: {
+          ...cfg.server,
+          ...updates,
+          bindHost: nextBindHost,
+          publicCard: nextPublicCard,
+          publicBaseUrl: canonicalBase
+        }
       }
-      return { ...cfg, server: nextServer }
     })
     try {
       await this.enqueueServerSync(async () => {
-        if (this.disposed) {
-          return
+        if (!this.disposed) {
+          await this.httpServer.applyConfig((await this.configStore.read()).server)
         }
-        const latest = await this.configStore.read()
-        await this.httpServer.applyConfig(latest.server)
       })
     } finally {
       this.deps.notifyChanged()
@@ -248,9 +254,7 @@ export class PelagoA2aRuntimeService {
     return this.getSnapshot()
   }
 
-  createClientToken(
-    input: Parameters<typeof createPelagoA2aClientToken>[1]
-  ): Promise<{ token: PelagoA2aClientTokenMeta; rawToken: string }> {
+  createClientToken(input: Parameters<typeof createPelagoA2aClientToken>[1]) {
     return createPelagoA2aClientToken(
       {
         configStore: this.configStore,
@@ -311,8 +315,5 @@ export function createRuntimePelagoA2a(
   runtime: OrcaRuntimeService,
   notifyChanged: () => void
 ): PelagoA2aRuntimeService {
-  return new PelagoA2aRuntimeService({
-    runtime: () => runtime,
-    notifyChanged
-  })
+  return new PelagoA2aRuntimeService({ runtime: () => runtime, notifyChanged })
 }

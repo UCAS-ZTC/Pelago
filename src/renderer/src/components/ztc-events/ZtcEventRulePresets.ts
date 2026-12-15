@@ -106,22 +106,25 @@ export function buildZtcEventPresets(
         cooldownMs: 0,
         routes: [
           {
-            id: 'patch-eval-card',
+            id: 'upsert-eval-card',
             name: t(
               'ztc.events.editor.route.presetEvalRoute1',
-              'Append score to Dashboard chart (0-token)'
+              'Update Eval Summary card on Dashboard (0-token)'
             ),
             action: {
-              kind: 'patch_card',
-              cardId: 'ztc-demo-command-metrics',
+              kind: 'upsert_card',
+              cardId: 'eval-regression-summary',
               shared: true,
-              seriesId: 'accuracy',
-              xTemplate: '{{payload.runId}}',
-              yPath: 'result.score',
-              detailMarkdownTemplate: t(
+              titleTemplate: t(
+                'ztc.events.editor.route.presetEvalCardTitle',
+                'Eval Summary · {{payload.automationName}}'
+              ),
+              statusTemplate: 'ok',
+              markdownTemplate: t(
                 'ztc.events.editor.route.presetEvalDetail',
-                'Run `{{payload.runId}}` finished with score **{{result.score}}**.'
-              )
+                'Run `{{payload.runId}}` finished with score **{{result.score}}** (`{{result.status}}`).'
+              ),
+              tags: ['eval', 'metrics']
             }
           },
           {
@@ -171,10 +174,10 @@ export function buildZtcEventPresets(
     {
       label: t('ztc.events.editor.presetWebhook', 'Local Webhook -> Live Card'),
       draft: {
-        name: t('ztc.events.editor.route.presetWebhookName', 'Local Training Webhook -> Card'),
+        name: t('ztc.events.editor.route.presetWebhookName', 'Local Webhook -> Live Card'),
         description: t(
           'ztc.events.editor.route.presetWebhookDesc',
-          'Update a live chart card at 0 LLM cost whenever a local script posts JSON.'
+          'Auto-create and update a shared live card at 0 LLM cost whenever a local script posts JSON.'
         ),
         eventTypes: ['local.webhook', 'custom', 'training'],
         matchMode: 'all',
@@ -182,37 +185,40 @@ export function buildZtcEventPresets(
         cooldownMs: 0,
         routes: [
           {
-            id: 'patch-from-webhook',
+            id: 'upsert-from-webhook',
             name: t(
               'ztc.events.editor.route.presetWebhookRoute',
-              'Patch chart point from webhook result'
+              'Upsert live card from webhook payload'
             ),
             action: {
-              kind: 'patch_card',
-              cardId: 'ztc-demo-command-metrics',
+              kind: 'upsert_card',
+              cardId: 'local-webhook-live',
               shared: true,
-              seriesId: 'accuracy',
-              xTemplate: '{{result.step}}',
-              yPath: 'result.value',
-              detailMarkdownTemplate: t(
+              titleTemplate: t(
+                'ztc.events.editor.route.presetWebhookCardTitle',
+                'Local Webhook · {{event.type}}'
+              ),
+              statusTemplate: 'ok',
+              markdownTemplate: t(
                 'ztc.events.editor.route.presetWebhookDetail',
-                'Step **{{result.step}}** reported `{{result.value}}`.'
-              )
+                'Latest event **{{event.type}}** (`{{subject}}`): step **{{result.step}}**, value `{{result.value}}`.\n\n{{result.summary}}'
+              ),
+              tags: ['webhook', 'live']
             }
           }
         ]
       }
     },
     {
-      label: t('ztc.events.editor.presetHierarchy', 'Subordinate Fail/Stall -> $manager'),
+      label: t('ztc.events.editor.presetHierarchy', 'Delegation Fail/Stall -> Alert Card'),
       draft: {
         name: t(
           'ztc.events.editor.route.presetHierarchyName',
-          'Subordinate Failure / Stall → Wake Direct Manager'
+          'Delegation Failure / Stall → Live Alert Card'
         ),
         description: t(
           'ztc.events.editor.route.presetHierarchyDesc',
-          'Automatically route failed, stalled, or escalated subordinate delegations upward to $manager.'
+          'Record failed, stalled, or escalated subordinate delegations on a shared Live Alert Card (managers are already notified automatically by the Delegation Supervisor).'
         ),
         eventTypes: ['delegation.failed', 'delegation.stalled', 'delegation.escalated'],
         matchMode: 'first',
@@ -220,18 +226,25 @@ export function buildZtcEventPresets(
         cooldownMs: 5_000,
         routes: [
           {
-            id: 'wake-direct-manager',
+            id: 'upsert-delegation-alert-card',
             name: t(
               'ztc.events.editor.route.presetHierarchyRoute',
-              'Wake direct active manager ($manager)'
+              'Update shared Delegation Alert card (0-token)'
             ),
             action: {
-              kind: 'wake_bot',
-              botId: '$manager',
-              promptTemplate: t(
+              kind: 'upsert_card',
+              cardId: 'delegation-alerts',
+              shared: true,
+              titleTemplate: t(
+                'ztc.events.editor.route.presetHierarchyCardTitle',
+                'Delegation Alert · {{event.type}}'
+              ),
+              statusTemplate: 'alert',
+              markdownTemplate: t(
                 'ztc.events.editor.route.presetHierarchyPrompt',
-                'Subordinate {{payload.actor.name}} triggered {{event.type}} on delegation {{payload.delegationId}}. Detail: {{result}}. Please triage or reassign.'
-              )
+                'Subordinate **{{payload.actor.name}}** triggered `{{event.type}}` on delegation `{{payload.delegationId}}`.\n\nDetail: {{result}}'
+              ),
+              tags: ['delegation', 'alert']
             }
           }
         ]

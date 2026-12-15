@@ -8,6 +8,7 @@ import {
   PELAGO_DEFAULT_DELEGATION_TIMEOUT_MINUTES,
   type PelagoGovernancePolicy
 } from '../../../../shared/ztc-bots/pelago-org-schema'
+import { DEFAULT_ZTC_SHARED_BOT_DEFAULTS } from '../../../../shared/ztc-bots/ztc-shared-defaults-schema'
 import {
   DEFAULT_PELAGO_ORG_TERMINOLOGY_PRESET,
   type PelagoOrgTerminology,
@@ -109,13 +110,15 @@ export function buildSnapshotGovernancePatch(
     }
   }
 
-  // Merge mode never silently weakens governance policy or disables chiefGroupTriage.
+  // Merge mode never silently weakens governancePolicy, while factory-default preferences (timeout,
+  // chiefGroupTriage, terminology) apply when the live host has not yet customized them.
   const canTightenFactoryDefaultPolicy =
     incoming.governancePolicy !== undefined &&
     liveOrg.governancePolicy === 'balanced' &&
     GOVERNANCE_POLICY_STRICTNESS[incoming.governancePolicy] >
       GOVERNANCE_POLICY_STRICTNESS[liveOrg.governancePolicy]
   const applyAutonomousOptIn = asksAutonomousEscalation && allowAutonomous
+  const defaultChiefTriage = DEFAULT_ZTC_SHARED_BOT_DEFAULTS.chiefGroupTriage
   return {
     ...(applyAutonomousOptIn || canTightenFactoryDefaultPolicy
       ? { governancePolicy: incoming.governancePolicy }
@@ -124,6 +127,11 @@ export function buildSnapshotGovernancePatch(
     liveOrg.defaultDelegationTimeoutMinutes === PELAGO_DEFAULT_DELEGATION_TIMEOUT_MINUTES &&
     incoming.defaultDelegationTimeoutMinutes !== PELAGO_DEFAULT_DELEGATION_TIMEOUT_MINUTES
       ? { defaultDelegationTimeoutMinutes: incoming.defaultDelegationTimeoutMinutes }
+      : {}),
+    ...(incoming.chiefGroupTriage !== undefined &&
+    liveOrg.chiefGroupTriage === defaultChiefTriage &&
+    incoming.chiefGroupTriage !== defaultChiefTriage
+      ? { chiefGroupTriage: incoming.chiefGroupTriage }
       : {}),
     ...(incoming.orgTerminology !== undefined &&
     isFactoryDefaultOrgTerminology(liveOrg.orgTerminology) &&
@@ -141,6 +149,7 @@ export type SnapshotImportToastSummary = {
   providersSkippedLegacy: number
   botsApplied?: number
   topicsApplied?: number
+  skillsApplied?: number
   pipelinesApplied?: number
   routeGroupsApplied?: number
   routeGroupsSkippedLegacy?: number
@@ -152,12 +161,14 @@ export function formatSnapshotImportedToast(
 ): string {
   const botsApplied = summary.botsApplied ?? 0
   const topicsApplied = summary.topicsApplied ?? 0
+  const skillsApplied = summary.skillsApplied ?? 0
   const pipelinesApplied = summary.pipelinesApplied ?? 0
   const routeGroupsApplied = summary.routeGroupsApplied ?? 0
   const routeGroupsSkippedLegacy = summary.routeGroupsSkippedLegacy ?? 0
   const hasExtendedCounts =
     botsApplied > 0 ||
     topicsApplied > 0 ||
+    skillsApplied > 0 ||
     pipelinesApplied > 0 ||
     routeGroupsApplied > 0 ||
     routeGroupsSkippedLegacy > 0
@@ -166,6 +177,7 @@ export function formatSnapshotImportedToast(
     const optionalItems: readonly [number, string, string][] = [
       [botsApplied, 'pelago.snapshot.count.bots', '{{count}} employees'],
       [topicsApplied, 'pelago.snapshot.count.topics', '{{count}} topics'],
+      [skillsApplied, 'pelago.snapshot.count.skills', '{{count}} skill files'],
       [pipelinesApplied, 'pelago.snapshot.count.pipelines', '{{count}} pipelines']
     ]
     const parts: string[] = [

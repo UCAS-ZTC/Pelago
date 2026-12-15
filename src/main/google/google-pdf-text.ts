@@ -1,6 +1,42 @@
 // A PDF's text, extracted off-main-thread with streaming decompression-bomb caps & per-page cleanup.
+import { access } from 'node:fs/promises'
+import { createRequire } from 'node:module'
+import { dirname, join } from 'node:path'
 import { clampUtf8TextPrefix } from '../../shared/text/utf8-byte-limits'
 import type { PdfPageLineRange, PdfTextExtractOptions } from './google-pdf-text-worker-protocol'
+
+type PdfJsAssetPaths = {
+  cMapUrl?: string
+  standardFontDataUrl?: string
+}
+
+let cachedAssetPathsPromise: Promise<PdfJsAssetPaths> | null = null
+
+async function resolvePdfJsAssetPaths(): Promise<PdfJsAssetPaths> {
+  if (cachedAssetPathsPromise) {
+    return cachedAssetPathsPromise
+  }
+  cachedAssetPathsPromise = (async () => {
+    try {
+      const req = createRequire(import.meta.url)
+      const pkgDir = dirname(req.resolve('pdfjs-dist/package.json'))
+      const cmapsDir = join(pkgDir, 'cmaps')
+      const fontsDir = join(pkgDir, 'standard_fonts')
+      const [hasCmaps, hasFonts] = await Promise.all([
+        access(cmapsDir).then(() => true, () => false),
+        access(fontsDir).then(() => true, () => false)
+      ])
+      const toSlashDir = (dir: string) => `${dir.replace(/\\/g, '/').replace(/\/?$/, '/')}`
+      return {
+        ...(hasCmaps ? { cMapUrl: toSlashDir(cmapsDir) } : {}),
+        ...(hasFonts ? { standardFontDataUrl: toSlashDir(fontsDir) } : {})
+      }
+    } catch {
+      return {}
+    }
+  })()
+  return cachedAssetPathsPromise
+}
 
 const DEFAULT_MAX_PAGES = 500
 const DEFAULT_MAX_TEXT_BYTES = 2 * 1024 * 1024
@@ -81,10 +117,13 @@ export async function pdfText(
     Reflect.set(globalThis, 'pdfjsWorker', await import('pdfjs-dist/legacy/build/pdf.worker.mjs'))
   }
   const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs')
+  const assetPaths = await resolvePdfJsAssetPaths()
   const copy = new Uint8Array(data.byteLength)
   copy.set(data)
   const task = pdfjs.getDocument({
     data: copy,
+    ...(assetPaths.cMapUrl ? { cMapUrl: assetPaths.cMapUrl, cMapPacked: true } : {}),
+    ...(assetPaths.standardFontDataUrl ? { standardFontDataUrl: assetPaths.standardFontDataUrl } : {}),
     disableFontFace: true,
     useSystemFonts: false,
     useWasm: false,

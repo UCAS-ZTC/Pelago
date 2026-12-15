@@ -2,6 +2,7 @@
 import type {
   PelagoModelAgentUsageRow,
   PelagoModelBotUsageRow,
+  PelagoModelBreakdownRow,
   PelagoModelFinopsSummary,
   PelagoModelTierUsageBucket
 } from '../../../shared/ztc-bots/pelago-model-finops-types'
@@ -19,6 +20,7 @@ export const FRONTIER_REF_QUOTA_WEIGHT = 5
 export type RawUsageEventRow = {
   bot_id: string
   agent: string
+  model?: string | null
   tier: string
   billing_kind: string
   quota_weight: number
@@ -86,6 +88,7 @@ export function aggregateUsageEventRows(
     ])
   )
   const agentMap = new Map<string, PelagoModelAgentUsageRow>()
+  const modelMap = new Map<string, PelagoModelBreakdownRow>()
   const botMap = new Map<string, PelagoModelBotUsageRow>()
 
   let totalCalls = 0
@@ -109,13 +112,13 @@ export function aggregateUsageEventRows(
     const cost = safeNonNegNumber(r.cost_usd)
     const measured = r.cost_basis === 'measured' ? cost : 0
     const estimated = r.cost_basis === 'estimated' ? cost : 0
-    const quota = r.billing_kind === 'subscription' ? safeNonNegNumber(r.quota_weight) : 0
-    const isFailover = r.routing_source === 'failover'
-
+    const rawQuota = safeNonNegNumber(r.quota_weight)
     const callCount = r.calls === undefined ? 1 : safeNonNegInt(r.calls)
     if (callCount <= 0) {
       continue
     }
+    const quota = r.billing_kind !== 'local' ? (rawQuota > 0 ? rawQuota : callCount) : 0
+    const isFailover = r.routing_source === 'failover'
     totalCalls += callCount
     totalInputTokens += inTok + cacheCreateTok
     totalOutputTokens += outTok
@@ -126,20 +129,24 @@ export function aggregateUsageEventRows(
     if (isFailover) {
       failoverCalls += callCount
     }
-    if (r.billing_kind === 'subscription') {
+    if (r.billing_kind !== 'local') {
       frontierBaselineQuotaUnits +=
         tier === 'frontier' ? quota : Math.max(quota, FRONTIER_REF_QUOTA_WEIGHT * callCount)
     }
-    if (r.baseline_usd !== undefined) {
-      frontierBaselineUsd += safeNonNegNumber(r.baseline_usd)
-    } else if (tier === 'frontier') {
-      frontierBaselineUsd += cost
-    } else {
-      const tokenBaseline =
-        ((inTok + cacheCreateTok) / 1_000_000) * FRONTIER_REF_INPUT_PER_1M +
-        (outTok / 1_000_000) * FRONTIER_REF_OUTPUT_PER_1M +
-        (cacheTok / 1_000_000) * FRONTIER_REF_CACHE_READ_PER_1M
-      frontierBaselineUsd += Math.max(cost, tokenBaseline)
+    // Only compute frontier baseline on priced non-local calls so free local models don't inflate savings to 99%.
+    const isPricedCall = r.billing_kind !== 'local' && !(r.cost_basis === 'free' && cost <= 0)
+    if (isPricedCall) {
+      if (r.baseline_usd !== undefined) {
+        frontierBaselineUsd += safeNonNegNumber(r.baseline_usd)
+      } else if (tier === 'frontier') {
+        frontierBaselineUsd += cost
+      } else {
+        const tokenBaseline =
+          ((inTok + cacheCreateTok) / 1_000_000) * FRONTIER_REF_INPUT_PER_1M +
+          (outTok / 1_000_000) * FRONTIER_REF_OUTPUT_PER_1M +
+          (cacheTok / 1_000_000) * FRONTIER_REF_CACHE_READ_PER_1M
+        frontierBaselineUsd += Math.max(cost, tokenBaseline)
+      }
     }
 
     const tb = tierMap.get(tier)!
@@ -167,6 +174,25 @@ export function aggregateUsageEventRows(
     ab.estimatedCostUsd += estimated
     ab.quotaUnits += quota
     agentMap.set(r.agent, ab)
+
+    const modelKey = r.model?.trim() || r.agent
+    const mb = modelMap.get(modelKey) ?? {
+      model: modelKey,
+      agent: r.agent,
+      calls: 0,
+      inputTokens: 0,
+      outputTokens: 0,
+      measuredCostUsd: 0,
+      estimatedCostUsd: 0,
+      quotaUnits: 0
+    }
+    mb.calls += callCount
+    mb.inputTokens += inTok + cacheCreateTok
+    mb.outputTokens += outTok
+    mb.measuredCostUsd += measured
+    mb.estimatedCostUsd += estimated
+    mb.quotaUnits += quota
+    modelMap.set(modelKey, mb)
 
     const bb = botMap.get(r.bot_id) ?? {
       botId: r.bot_id,
@@ -241,6 +267,14 @@ export function aggregateUsageEventRows(
         measuredCostUsd: roundUsd(a.measuredCostUsd),
         estimatedCostUsd: roundUsd(a.estimatedCostUsd),
         quotaUnits: roundQuota(a.quotaUnits)
+      })),
+    byModel: [...modelMap.values()]
+      .toSorted((a, b) => b.calls - a.calls)
+      .map((m) => ({
+        ...m,
+        measuredCostUsd: roundUsd(m.measuredCostUsd),
+        estimatedCostUsd: roundUsd(m.estimatedCostUsd),
+        quotaUnits: roundQuota(m.quotaUnits)
       })),
     byBot: [...botMap.values()]
       .toSorted((a, b) => b.calls - a.calls)
