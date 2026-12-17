@@ -1,6 +1,6 @@
 // Fail-closed `.pelago-pipeline.json` Blueprint Import dialog (decoded shell-gate preview, capability notices, schedule-disarmed).
 import { useMemo, useRef, useState } from 'react'
-import { AlertTriangle, FileUp, ShieldAlert, ShieldCheck } from 'lucide-react'
+import { AlertTriangle, FileUp, ShieldCheck } from 'lucide-react'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -16,18 +16,34 @@ import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { useTranslate } from '@/i18n/use-translate'
 import { runWithFinally } from '@/lib/run-with-finally'
+import { usePelagoOrgState } from '@/components/pelago-org/pelago-org-client'
+import { usePelagoHostDepartments } from '@/pelago-shell/pelago-topbar-context'
+import { getRuntimeTargetHostId } from '@/runtime/rpc/targets/runtime-client-target'
+import type { Bot } from '../../../../shared/bot-types'
+import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
+import type { PelagoDepartmentRecord } from '../../../../shared/ztc-bots/pelago-department-schema'
 import { countPipelineNodes } from '../../../../shared/ztc-bots/pelago-pipeline-ast-checks'
 import {
   PELAGO_PIPELINE_BLUEPRINT_MAX_BYTES,
   blueprintToUpsertPayload,
   collectTransitiveBlueprintShellGates,
-  parsePelagoPipelineBlueprintJson
+  parsePelagoPipelineBlueprintJson,
+  type PelagoBlueprintMemorySinkBinding
 } from '../../../../shared/ztc-bots/pelago-pipeline-blueprint-export'
 import type { PelagoPipelineDefinition } from '../../../../shared/ztc-bots/pelago-pipeline-contract'
+import {
+  PelagoPipelineBlueprintCapabilityCard,
+  PelagoPipelineBlueprintMemoryRebindCard
+} from './PelagoPipelineBlueprintMemoryRebindCard'
 import { upsertPelagoPipeline, type PelagoPipelinesRpcTarget } from './pelago-pipelines-client'
+
+const EMPTY_BOTS: readonly Bot[] = []
 
 export function PelagoPipelineBlueprintImportDialog({
   open,
+  hostId: hostIdProp,
+  bots = EMPTY_BOTS,
+  departments: departmentsProp,
   target,
   offline,
   existingPipelines,
@@ -35,6 +51,9 @@ export function PelagoPipelineBlueprintImportDialog({
   onImported
 }: {
   open: boolean
+  hostId?: ExecutionHostId
+  bots?: readonly Bot[]
+  departments?: readonly PelagoDepartmentRecord[]
   target: PelagoPipelinesRpcTarget
   offline: boolean
   existingPipelines: readonly PelagoPipelineDefinition[]
@@ -45,12 +64,33 @@ export function PelagoPipelineBlueprintImportDialog({
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const [rawJson, setRawJson] = useState('')
   const [allowShellGates, setAllowShellGates] = useState(false)
+  const [memoryBindings, setMemoryBindings] = useState<
+    Record<string, PelagoBlueprintMemorySinkBinding>
+  >({})
   const [importing, setImporting] = useState(false)
 
   const parsed = useMemo(() => {
     const trimmed = rawJson.trim()
     return trimmed ? parsePelagoPipelineBlueprintJson(trimmed) : null
   }, [rawJson])
+
+  const unboundMemorySinks = parsed?.ok ? parsed.unboundMemorySinks : []
+  const resolvedHostId = hostIdProp ?? getRuntimeTargetHostId(target)
+  const needsDepartments =
+    departmentsProp === undefined && open && !offline && unboundMemorySinks.length > 0
+  const contextDepartments = usePelagoHostDepartments(resolvedHostId)
+  const orgState = usePelagoOrgState({
+    hostId: resolvedHostId,
+    target,
+    enabled: needsDepartments
+  })
+  const departments = useMemo(
+    () =>
+      (departmentsProp ?? orgState.state?.departments ?? contextDepartments).filter((d) =>
+        Boolean(d.deptId)
+      ),
+    [contextDepartments, departmentsProp, orgState.state?.departments]
+  )
 
   const allShellGates = useMemo(() => {
     if (!parsed || !parsed.ok) {
@@ -64,6 +104,7 @@ export function PelagoPipelineBlueprintImportDialog({
   const resetAndClose = () => {
     setRawJson('')
     setAllowShellGates(false)
+    setMemoryBindings({})
     onClose()
   }
 
@@ -83,6 +124,7 @@ export function PelagoPipelineBlueprintImportDialog({
       const text = await file.text()
       setRawJson(text)
       setAllowShellGates(false)
+      setMemoryBindings({})
     } catch {
       toast.error(t('pelago.pipelines.importReadFailed', 'Failed to read blueprint file.'))
     }
@@ -99,7 +141,11 @@ export function PelagoPipelineBlueprintImportDialog({
     await runWithFinally(
       async () => {
         try {
-          const payload = blueprintToUpsertPayload(parsed.file, { allowShellGates })
+          const payload = blueprintToUpsertPayload(parsed.file, {
+            allowShellGates,
+            memorySinkBindings: memoryBindings,
+            fallbackUnboundMemoryToShared: true
+          })
           const res = await upsertPelagoPipeline(payload, target)
           if (res.proposed) {
             toast.info(
@@ -127,57 +173,6 @@ export function PelagoPipelineBlueprintImportDialog({
       },
       () => setImporting(false)
     )
-  }
-
-  const capabilityNotices: string[] = []
-  if (parsed?.ok) {
-    if (parsed.hasRemoteAgent) {
-      capabilityNotices.push(
-        t('pelago.pipelines.importCapabilityRemote', 'Calls external A2A peer(s): {{ids}}', {
-          ids: parsed.remotePeerIds.join(', ')
-        })
-      )
-    }
-    if (parsed.hasSubpipeline) {
-      capabilityNotices.push(
-        t('pelago.pipelines.importCapabilitySubpipeline', 'Invokes local subpipeline(s): {{ids}}', {
-          ids: parsed.subpipelineIds.join(', ')
-        })
-      )
-    }
-    if (parsed.hasSharedSink) {
-      capabilityNotices.push(
-        t(
-          'pelago.pipelines.importCapabilitySharedSink',
-          'Writes to Shared Brain memory or global Live Cards.'
-        )
-      )
-    }
-    if (parsed.hasWriteFileSink) {
-      capabilityNotices.push(
-        t(
-          'pelago.pipelines.importCapabilityWriteFileSink',
-          'Writes files into your workspace or shared exports folder (write_file sink).'
-        )
-      )
-    }
-    if (parsed.hasImSink) {
-      capabilityNotices.push(
-        t(
-          'pelago.pipelines.importCapabilityImSink',
-          'Sends outbound IM notifications (Feishu / Telegram).'
-        )
-      )
-    }
-    if (parsed.concreteBotTargets.length > 0) {
-      capabilityNotices.push(
-        t(
-          'pelago.pipelines.importCapabilityConcreteBots',
-          'References host-specific bot target(s): {{ids}}',
-          { ids: parsed.concreteBotTargets.join(', ') }
-        )
-      )
-    }
   }
 
   const canSubmit = Boolean(parsed?.ok) && (!requiresShellApproval || allowShellGates) && !offline
@@ -224,6 +219,7 @@ export function PelagoPipelineBlueprintImportDialog({
             onChange={(e) => {
               setRawJson(e.target.value)
               setAllowShellGates(false)
+              setMemoryBindings({})
             }}
             placeholder={t(
               'pelago.pipelines.importPastePlaceholder',
@@ -274,21 +270,16 @@ export function PelagoPipelineBlueprintImportDialog({
                   </span>
                 </div>
               ) : null}
-              {capabilityNotices.length > 0 ? (
-                <div className="flex flex-col gap-1 rounded-md border border-border/80 bg-background/70 p-2 text-3xs text-foreground">
-                  <div className="flex items-center gap-1.5 font-medium">
-                    <ShieldAlert className="size-3.5 shrink-0 text-primary" aria-hidden />
-                    <span>
-                      {t('pelago.pipelines.importCapabilitiesTitle', 'Privileged Capabilities')}
-                    </span>
-                  </div>
-                  <ul className="list-disc space-y-0.5 pl-4 text-muted-foreground">
-                    {capabilityNotices.map((notice) => (
-                      <li key={notice}>{notice}</li>
-                    ))}
-                  </ul>
-                </div>
-              ) : null}
+              <PelagoPipelineBlueprintCapabilityCard parsed={parsed} />
+              <PelagoPipelineBlueprintMemoryRebindCard
+                sinks={unboundMemorySinks}
+                bindings={memoryBindings}
+                departments={departments}
+                bots={bots}
+                onChangeBinding={(key, next) =>
+                  setMemoryBindings((prev) => ({ ...prev, [key]: next }))
+                }
+              />
               {requiresShellApproval ? (
                 <div className="flex flex-col gap-2 rounded-md border border-[var(--status-warning-border)] bg-[var(--status-warning-background)] p-2.5 text-3xs text-foreground">
                   <div className="flex items-start gap-2">

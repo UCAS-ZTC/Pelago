@@ -1,15 +1,13 @@
 // Right AI Coding Agent Sidebar mounting Pelago's real structured NativeChatView, live Git Changed Files Review bar, and coding composer.
 import { useCallback, useMemo, useRef, useState } from 'react'
-import { Bot as BotIcon, Sparkles, X } from 'lucide-react'
+import { Sparkles, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { useModelFabricProviders } from '@/components/bots/use-model-fabric-providers'
-import { resolvePaneWslDistro } from '@/components/terminal-pane/host-state/terminal-pane-wsl-distro'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
-import { getAgentLabel } from '@/lib/agent-catalog/agent-catalog'
+import { cn } from '@/lib/class-names'
 import { readDetectedAgentsForWorktree } from '@/lib/agent-session/launch/inventory/agent-detection-target-inventory'
-import { basename } from '@/lib/path'
 import { closeStructuredAgentSession } from '@/runtime/native-chat/requests/structured-agent-session-close'
 import {
   resolveStructuredAgentSessionOwner,
@@ -19,14 +17,19 @@ import { useAppStore } from '@/store/index'
 import { useActiveWorktree } from '@/store/workspaces/selection/use-selected-worktree'
 import type { TuiAgent } from '../../../shared/agent-launch/catalog/tui-agent'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../shared/execution-host/execution-host'
-import { parseWslUncPath } from '../../../shared/file-access/wsl-paths'
 import { isModelFabricSelectionRunnable } from '../../../shared/model-fabric/model-fabric-readiness'
 import { PelagoIdeActiveAgentBody } from './PelagoIdeActiveAgentBody'
 import { PelagoIdeAgentComposer } from './PelagoIdeAgentComposer'
 import {
   PelagoIdeActiveFileChip,
+  PelagoIdeAgentEmptyWelcome,
   PelagoIdeAgentResetControl
 } from './PelagoIdeAgentHeaderControls'
+import {
+  buildPelagoIdeAgentQuickPrompts,
+  isPelagoIdeGitWorkspace,
+  resolvePelagoIdeWslDistro
+} from './pelago-ide-agent-quick-prompts'
 import { isModelFabricReady, resolvePelagoIdeAvailableAgents } from './pelago-ide-agent-readiness'
 import { openPelagoIdeReviewChanges } from './pelago-ide-agent-review'
 import { launchPelagoIdeAgentSession } from './pelago-ide-agent-session-launch'
@@ -36,6 +39,7 @@ import {
   usePelagoIdeAgentSession
 } from './pelago-ide-agent-session-registry'
 import { setPelagoIdeRightAgentOpen, setPelagoIdeRightAgentWidth } from './pelago-ide-layout-store'
+import { switchPelagoWorkspaceTier } from './pelago-mode-workspace-memory'
 import { usePelagoIdePaneResize } from './use-pelago-ide-pane-resize'
 
 export function PelagoIdeAgentPanel({
@@ -43,12 +47,14 @@ export function PelagoIdeAgentPanel({
   width,
   maxWidth = 560,
   resizable = true,
+  hidden = false,
   onClose
 }: {
   worktreeId: string | null
   width: number
   maxWidth?: number
   resizable?: boolean
+  hidden?: boolean
   onClose?: () => void
 }): React.JSX.Element {
   const t = useTranslate()
@@ -70,21 +76,12 @@ export function PelagoIdeAgentPanel({
   )
   const effectiveHostId = ownerHostId ?? LOCAL_EXECUTION_HOST_ID
   const isLocalHost = effectiveHostId === LOCAL_EXECUTION_HOST_ID
-  const wslDistro = useAppStore((s) => {
-    if (!isLocalHost || !worktreeId) {
-      return null
-    }
-    const wtPath =
-      activeWorktree?.id === worktreeId
-        ? activeWorktree.path
-        : (s.getKnownWorktreeById?.(worktreeId, effectiveHostId)?.path ??
-          worktreeId.split('::')[1] ??
-          '')
-    return (
-      resolvePaneWslDistro(s, worktreeId, wtPath) ??
-      (wtPath ? (parseWslUncPath(wtPath)?.distro ?? null) : null)
-    )
-  })
+  const wslDistro = useAppStore((s) =>
+    resolvePelagoIdeWslDistro(s, worktreeId, activeWorktree, effectiveHostId)
+  )
+  const isGitWorkspace = useAppStore((s) =>
+    isPelagoIdeGitWorkspace(s, worktreeId, activeWorktree, effectiveHostId)
+  )
   const isWslWorktree = Boolean(wslDistro)
   const isNativeLocalHost = isLocalHost && !isWslWorktree
   const target = useMemo(() => structuredAgentSessionTargetForHost(ownerHostId), [ownerHostId])
@@ -127,6 +124,7 @@ export function PelagoIdeAgentPanel({
   const waitingForFabricReadiness =
     isNativeLocalHost && effectiveAgent === 'pelago-direct' && fabricLoading
   const handleOpenModelFabricSettings = useCallback(() => {
+    switchPelagoWorkspaceTier('simple', { exitZen: true, skipRestore: true })
     useAppStore.getState().openZtcDashboardPage('shared', { sharedTab: 'models' })
   }, [])
   const handleOpenAgentSettings = useCallback(() => {
@@ -257,18 +255,15 @@ export function PelagoIdeAgentPanel({
     [conversationKey, currentSession, worktreeId]
   )
 
-  const quickPrompts = useMemo(() => {
-    const fileLabel = activeFile ? basename(activeFile.relativePath) : null
-    return [
-      fileLabel
-        ? t('pelago.ide.promptExplainFile', 'Explain {{file}} and its key flow', {
-            file: fileLabel
-          })
-        : t('pelago.ide.promptRepoOverview', 'Summarize this repository structure'),
-      t('pelago.ide.promptReviewDiff', 'Review current Git changes for bugs'),
-      t('pelago.ide.promptWriteTests', 'Write focused unit tests for this module')
-    ]
-  }, [activeFile, t])
+  const quickPrompts = useMemo(
+    () =>
+      buildPelagoIdeAgentQuickPrompts({
+        activeRelativePath: activeFile?.relativePath ?? null,
+        isGitWorkspace,
+        t
+      }),
+    [activeFile?.relativePath, isGitWorkspace, t]
+  )
 
   return (
     <aside
@@ -280,7 +275,10 @@ export function PelagoIdeAgentPanel({
           setPanelHasFocus(false)
         }
       }}
-      className="relative flex h-full shrink-0 flex-col overflow-hidden border-l border-sidebar-border bg-sidebar text-sidebar-foreground"
+      className={cn(
+        'relative flex h-full shrink-0 flex-col overflow-hidden border-l border-sidebar-border bg-sidebar text-sidebar-foreground',
+        hidden && 'hidden'
+      )}
       style={{ width }}
     >
       {resizable ? (
@@ -339,7 +337,7 @@ export function PelagoIdeAgentPanel({
             viewTab={viewTab}
             conversationKey={conversationKey}
             target={target}
-            panelHasFocus={panelHasFocus}
+            panelHasFocus={panelHasFocus && !hidden}
             gitChangedCount={gitEntries.length}
             needsModelFabricSetup={activeSessionNeedsModelFabricSetup}
             onReviewChanges={handleReviewChanges}
@@ -349,47 +347,14 @@ export function PelagoIdeAgentPanel({
         </>
       ) : (
         <div className="flex min-h-0 flex-1 flex-col justify-between overflow-hidden">
-          <div className="scrollbar-sleek flex min-h-0 flex-1 flex-col justify-end gap-4 overflow-y-auto px-4 py-5">
-            <div className="space-y-1.5">
-              <div className="inline-flex items-center gap-1.5 rounded-full border border-sidebar-border bg-sidebar-accent/55 px-2.5 py-0.5 text-3xs font-medium text-sidebar-foreground/85">
-                <BotIcon className="size-3 text-primary" aria-hidden />
-                <span>
-                  {effectiveAgent
-                    ? getAgentLabel(effectiveAgent)
-                    : t('pelago.ide.noCodingAgent', 'No coding agent')}
-                </span>
-              </div>
-              <h2 className="text-sm font-semibold tracking-tight text-sidebar-foreground">
-                {t('pelago.ide.agentWelcomeTitle', 'Build, edit & review in this workspace')}
-              </h2>
-              <p className="text-xs leading-relaxed text-sidebar-foreground/70">
-                {t(
-                  'pelago.ide.agentWelcomeDesc',
-                  'Ask the coding agent to edit files, run checks, or review diffs. Switching to Company Mode keeps tasks running uninterrupted.'
-                )}
-              </p>
-            </div>
-
-            <div className="flex flex-col gap-1.5">
-              {quickPrompts.map((prompt) => (
-                <button
-                  key={prompt}
-                  type="button"
-                  disabled={
-                    !worktreeId ||
-                    !target ||
-                    !effectiveAgent ||
-                    starting ||
-                    waitingForFabricReadiness
-                  }
-                  onClick={() => void startSessionWithPrompt(prompt)}
-                  className="w-full cursor-pointer rounded-lg border border-sidebar-border/80 bg-background/60 px-3 py-2 text-left text-xs text-sidebar-foreground/85 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring disabled:opacity-50"
-                >
-                  {prompt}
-                </button>
-              ))}
-            </div>
-          </div>
+          <PelagoIdeAgentEmptyWelcome
+            effectiveAgent={effectiveAgent}
+            quickPrompts={quickPrompts}
+            disabled={
+              !worktreeId || !target || !effectiveAgent || starting || waitingForFabricReadiness
+            }
+            onSelectPrompt={(prompt) => void startSessionWithPrompt(prompt)}
+          />
 
           <PelagoIdeAgentComposer
             worktreeId={worktreeId}

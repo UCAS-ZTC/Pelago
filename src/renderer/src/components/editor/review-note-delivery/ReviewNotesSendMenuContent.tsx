@@ -24,10 +24,7 @@ import {
   getStructuredChatTabNames
 } from '@/runtime/native-chat/naming/structured-chat-name-observation'
 import { QuickLaunchAgentMenuItems } from '@/components/agent/launch-menu/AgentMenuItems'
-import { AgentStateDot, agentStateLabel } from '@/components/agent/status/AgentStateDot'
-import { AgentTypeIcon } from '@/components/agent/icons/agent-type-icon'
 import {
-  DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator
 } from '@/components/ui/dropdown-menu'
@@ -43,38 +40,31 @@ import {
   type NotesSendAgentTarget
 } from '@/lib/agent-session/messaging/notes-send-agent-targets'
 import { agentKindForAgentType } from '@/lib/agent-status/aggregation/worktree-agent-status'
-import { formatAgentTypeLabel } from '../../../../../shared/agent-status/presentation/agent-type-label'
 import { track } from '@/diagnostics/telemetry/telemetry'
 import { useNow } from '@/lib/window-activity/use-now'
-import type { DashboardAgentRow as DashboardAgentRowData } from '@/components/dashboard/rows/dashboard-agent-row'
-import { lastEnteredDoneAt } from '@/components/dashboard/rows/agent-finished-timestamp'
 import { useWorktreeAgentRows } from '@/components/sidebar/workspace-card/activity/useWorktreeAgentRows'
-import { useAgentRowConversationName } from '@/components/dashboard/rows/use-agent-row-conversation-name'
-import { getAgentRowPrimaryText } from '../../../../../shared/agent-status/presentation/agent-row-primary-text'
 import type { LaunchSource } from '../../../../../shared/telemetry/schemas/telemetry-property-schemas'
-import { agentRowDisplayDotState } from '../../../../../shared/agent-row-dot-state'
 import { translate } from '@/i18n/i18n'
-import { useTranslate, type Translate } from '@/i18n/use-translate'
+import { useTranslate } from '@/i18n/use-translate'
 import { agentSendDisabledReasonLabel } from '@/lib/agent-session/messaging/agent-send-disabled-reason-label'
 import { addQuoteToAgent } from '@/components/native-chat/selection-quotes/native-chat-workspace-selection'
-import { appendQuoteToChatDraft } from '@/components/native-chat/drafts/native-chat-selection-quote-draft'
-import { structuredAgentSessionDraftScopeKey } from '@/components/native-chat/drafts/native-chat-draft-scope'
-import { requestNativeChatComposerFocus } from '@/components/native-chat/composer/focus/native-chat-composer-focus-intent'
-import { sendStructuredAgentSessionMessage } from '@/components/native-chat/session/structured/delivery/structured-agent-session-message-sender'
-import {
-  resolveStructuredAgentSessionOwner,
-  structuredAgentSessionTargetForHost
-} from '@/runtime/native-chat/session-ownership/structured-agent-session-owner'
+import { resolveStructuredAgentSessionOwner } from '@/runtime/native-chat/session-ownership/structured-agent-session-owner'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../../shared/execution-host/execution-host'
+import { usePelagoIdeAgentSession } from '@/pelago-shell/pelago-ide-agent-session-registry'
 import {
-  getPelagoIdeAgentSession,
-  usePelagoIdeAgentSession
-} from '@/pelago-shell/pelago-ide-agent-session-registry'
-import { setPelagoIdeRightAgentOpen } from '@/pelago-shell/pelago-ide-layout-store'
+  revealPelagoIdeBottomTerminal,
+  usePelagoIdeDedicatedEditorActive
+} from '@/pelago-shell/pelago-ide-layout-store'
 import React, { useCallback, useMemo } from 'react'
+import {
+  buildPelagoIdeSendTarget,
+  deliverToPelagoIdeAgentTarget,
+  isPelagoIdeSendTarget,
+  PELAGO_IDE_PANE_KEY_PREFIX,
+  resolvePelagoIdeSendTargetEligibility
+} from './pelago-ide-review-note-delivery'
+import { AgentRowTargetMenuItem, AgentTargetMenuItem } from './ReviewNotesSendTargetItem'
 import { orderSendTargetsByWorktreeAgentRows } from './review-notes-send-target-order'
-
-const PELAGO_IDE_PANE_KEY_PREFIX = 'pelago-ide:'
 
 export function ReviewNotesSendMenuContent({
   worktreeId,
@@ -123,6 +113,11 @@ export function ReviewNotesSendMenuContent({
     (state) => resolveStructuredAgentSessionOwner(state, worktreeId) ?? LOCAL_EXECUTION_HOST_ID
   )
   const ideAgentSession = usePelagoIdeAgentSession(ideOwnerHostId, worktreeId)
+  const isEngineeringIde = usePelagoIdeDedicatedEditorActive(worktreeId)
+  const pelagoEnabledExternalAgents = useAppStateValue(
+    (state) => state.settings?.pelagoEnabledExternalAgents
+  )
+  const disabledTuiAgents = useAppStateValue((state) => state.settings?.disabledTuiAgents)
   const chatNames = useWorktreeStructuredChatTabNames(worktree, tabsKey, true)
   const selectTargets = useMemo(() => {
     let inputs: unknown[] = []
@@ -168,27 +163,42 @@ export function ReviewNotesSendMenuContent({
   const sendTargets = useAppStateValueWithHostStatuses(selectTargets)
   const orderedSendTargets = useMemo(() => {
     const ordered = orderSendTargetsByWorktreeAgentRows(sendTargets, agentRows)
-    if (!ideAgentSession) {
+    const ideTarget = buildPelagoIdeSendTarget({
+      state: store.getState(),
+      hostId: ideOwnerHostId,
+      worktreeId,
+      ideAgentSession,
+      isEngineeringIde,
+      disabledTuiAgents,
+      pelagoEnabledExternalAgents,
+      t
+    })
+    if (!ideTarget) {
       return ordered
     }
-    const alreadyPresent = ordered.some(
-      ({ target }) =>
-        target.messageTarget.kind === 'structured-session' &&
-        target.messageTarget.sessionId === ideAgentSession.sessionId
-    )
+    const alreadyPresent =
+      ideAgentSession !== null &&
+      ordered.some(
+        ({ target }) =>
+          target.messageTarget.kind === 'structured-session' &&
+          target.messageTarget.sessionId === ideAgentSession.sessionId
+      )
     if (alreadyPresent) {
       return ordered
     }
-    const ideTarget: NotesSendAgentTarget = {
-      paneKey: `${PELAGO_IDE_PANE_KEY_PREFIX}${ideAgentSession.sessionId}`,
-      tabId: ideAgentSession.tabId,
-      messageTarget: { kind: 'structured-session', sessionId: ideAgentSession.sessionId },
-      agentType: ideAgentSession.agent,
-      tabTitle: ideAgentSession.title || t('pelago.ide.agentTitle', 'AI Coding Agent'),
-      status: 'eligible'
-    }
     return [{ target: ideTarget, agent: null }, ...ordered]
-  }, [agentRows, ideAgentSession, sendTargets, t])
+  }, [
+    agentRows,
+    disabledTuiAgents,
+    ideAgentSession,
+    ideOwnerHostId,
+    isEngineeringIde,
+    pelagoEnabledExternalAgents,
+    sendTargets,
+    store,
+    t,
+    worktreeId
+  ])
 
   const runNotesSend = useCallback(
     (
@@ -258,64 +268,21 @@ export function ReviewNotesSendMenuContent({
       toast.message(currentEligibility.disabledReason)
       return
     }
-    if (
-      target.paneKey.startsWith(PELAGO_IDE_PANE_KEY_PREFIX) &&
-      target.messageTarget.kind === 'structured-session'
-    ) {
-      const state = useAppStore.getState()
-      const hostId = resolveStructuredAgentSessionOwner(state, worktreeId) ?? LOCAL_EXECUTION_HOST_ID
-      const liveIdeSession = getPelagoIdeAgentSession(hostId, worktreeId)
-      if (!liveIdeSession || liveIdeSession.sessionId !== target.messageTarget.sessionId) {
-        toast.message(
-          translate('auto.components.editor.ReviewNotesSendMenu.chatGone', 'Chat is no longer open')
-        )
-        return
-      }
-      if (mode === 'add-to-chat') {
-        appendQuoteToChatDraft(structuredAgentSessionDraftScopeKey(liveIdeSession.sessionId), prompt)
-        setPelagoIdeRightAgentOpen(true)
-        requestNativeChatComposerFocus(liveIdeSession.tabId)
-        return
-      }
-      if (canSendPrompt && !canSendPrompt()) {
-        return
-      }
-      setPelagoIdeRightAgentOpen(true)
-      const runtimeTarget = structuredAgentSessionTargetForHost(liveIdeSession.hostId)
-      runNotesSend(
-        async (): Promise<ActiveAgentNotesSendResult> => {
-          if (!runtimeTarget) {
-            return { status: 'not-writable', code: 'session-send-refused' }
-          }
-          const sent = sendStructuredAgentSessionMessage({
-            sessionId: liveIdeSession.sessionId,
-            target: runtimeTarget,
-            text: prompt.trim(),
-            callerKeepsText: true
-          })
-          if (!sent) {
-            return { status: 'not-ready', code: 'session-send-refused' }
-          }
-          const outcome = await sent.outcome
-          return outcome === 'recorded'
-            ? { status: 'sent' }
-            : outcome === 'unconfirmed'
-              ? { status: 'unconfirmed', code: 'runtime-unverifiable' }
-              : { status: 'not-writable', code: 'session-send-refused' }
-        },
-        () => {
-          onPromptDelivered?.()
-          track('agent_prompt_sent', {
-            agent_kind: agentKindForAgentType(target.agentType),
-            launch_source: launchSource,
-            request_kind: 'followup'
-          })
-        },
-        { explicitTarget: true, structured: true }
-      )
+    if (isPelagoIdeSendTarget(target)) {
+      deliverToPelagoIdeAgentTarget({
+        target,
+        worktreeId,
+        prompt,
+        mode,
+        launchSource,
+        canSendPrompt,
+        onPromptDelivered,
+        runNotesSend
+      })
       return
     }
     if (mode === 'add-to-chat') {
+      revealPelagoIdeBottomTerminal(worktreeId)
       void addQuoteToAgent(worktreeId, target.messageTarget, prompt).then((result) => {
         if (result.status !== 'sent') {
           toast.info(
@@ -332,6 +299,7 @@ export function ReviewNotesSendMenuContent({
     if (canSendPrompt && !canSendPrompt()) {
       return
     }
+    revealPelagoIdeBottomTerminal(worktreeId)
     runNotesSend(
       () => sendMessageToAgent({ worktreeId, prompt, target: target.messageTarget }),
       () => {
@@ -346,6 +314,21 @@ export function ReviewNotesSendMenuContent({
       { explicitTarget: true, structured: target.messageTarget.kind === 'structured-session' }
     )
   }
+
+  const handleFocusLaunchedTerminal = useCallback(
+    (tabId: string) => {
+      revealPelagoIdeBottomTerminal(worktreeId)
+      focusTerminalTabSurface(tabId)
+    },
+    [worktreeId]
+  )
+  const handleQuickLaunchCanSendPrompt = useCallback(() => {
+    if (canSendPrompt && !canSendPrompt()) {
+      return false
+    }
+    revealPelagoIdeBottomTerminal(worktreeId)
+    return true
+  }, [canSendPrompt, worktreeId])
 
   return (
     <>
@@ -383,11 +366,11 @@ export function ReviewNotesSendMenuContent({
       <QuickLaunchAgentMenuItems
         worktreeId={worktreeId}
         groupId={groupId}
-        onFocusTerminal={focusTerminalTabSurface}
+        onFocusTerminal={handleFocusLaunchedTerminal}
         prompt={prompt}
         promptDelivery={mode === 'add-to-chat' ? 'draft' : promptDelivery}
         launchSource={launchSource}
-        canSendPrompt={canSendPrompt}
+        canSendPrompt={handleQuickLaunchCanSendPrompt}
         onPromptDelivered={onPromptDelivered}
         onPromptHandedOff={onPromptHandedOff}
         disabled={!hasPrompt}
@@ -400,6 +383,9 @@ function resolveCurrentSendTargetEligibility(
   target: NotesSendAgentTarget,
   worktreeId: string
 ): { status: 'eligible' } | { status: 'disabled'; disabledReason: string } {
+  if (isPelagoIdeSendTarget(target)) {
+    return resolvePelagoIdeSendTargetEligibility(target, worktreeId)
+  }
   const goneReason =
     target.messageTarget.kind === 'terminal'
       ? translate(
@@ -408,16 +394,6 @@ function resolveCurrentSendTargetEligibility(
         )
       : translate('auto.components.editor.ReviewNotesSendMenu.chatGone', 'Chat is no longer open')
   const state = useAppStore.getState()
-  if (
-    target.paneKey.startsWith(PELAGO_IDE_PANE_KEY_PREFIX) &&
-    target.messageTarget.kind === 'structured-session'
-  ) {
-    const hostId = resolveStructuredAgentSessionOwner(state, worktreeId) ?? LOCAL_EXECUTION_HOST_ID
-    const liveIdeSession = getPelagoIdeAgentSession(hostId, worktreeId)
-    return liveIdeSession?.sessionId === target.messageTarget.sessionId
-      ? { status: 'eligible' }
-      : { status: 'disabled', disabledReason: goneReason }
-  }
   const currentTarget = deriveNotesSendAgentTargets(
     state,
     worktreeId,
@@ -435,107 +411,4 @@ function resolveCurrentSendTargetEligibility(
   }
 
   return { status: 'disabled', disabledReason: goneReason }
-}
-
-type AgentTargetMenuItemProps = {
-  target: NotesSendAgentTarget
-  agent: DashboardAgentRowData | null
-  now: number
-  disabled: boolean
-  onSend: (target: NotesSendAgentTarget) => void
-}
-
-function AgentRowTargetMenuItem(
-  props: AgentTargetMenuItemProps & { agent: DashboardAgentRowData }
-): React.JSX.Element {
-  const conversationName = useAgentRowConversationName(props.agent)
-  // Same name as the agent's sidebar row, so same-type agents stay distinguishable.
-  const name = conversationName ?? getAgentRowPrimaryText(props.agent.entry)
-  return <AgentTargetMenuItem {...props} name={name} />
-}
-
-function AgentTargetMenuItem({
-  target,
-  agent,
-  name,
-  now,
-  disabled,
-  onSend
-}: AgentTargetMenuItemProps & { name: string }): React.JSX.Element {
-  const t = useTranslate()
-  const tabTitle = target.tabTitle.trim()
-  const typeLabel = formatAgentTypeLabel(target.agentType ?? agent?.agentType)
-  // Use the sidebar’s display state so failed/stopped agents agree across surfaces.
-  const state = agent ? agentRowDisplayDotState(agent) : 'idle'
-  const timeAgo = agent ? formatAgentRelativeTime(agent, now, t) : null
-  const disabledReason =
-    target.status === 'disabled' && target.disabledReason
-      ? agentSendDisabledReasonLabel(target.disabledReason, t)
-      : undefined
-  const secondaryParts = [
-    ...(name ? [typeLabel] : []),
-    agentStateLabel(state),
-    ...(timeAgo ? [timeAgo] : []),
-    // Why: unnamed rows keep the raw tab title as their only differentiator.
-    ...(!name && tabTitle ? [tabTitle] : [])
-  ]
-  return (
-    <DropdownMenuItem
-      disabled={disabled}
-      onSelect={() => onSend(target)}
-      // Match dashboard tooltips for disabled reasons; otherwise show the full, possibly truncated, name.
-      title={disabledReason ?? (name || undefined)}
-      className="min-w-[240px] gap-2 rounded-[7px] px-2 py-1.5 text-[12px] leading-5 font-medium"
-    >
-      {/* Why: the ancestor's actionable disabled reason must win on every hit area. */}
-      <AgentStateDot
-        state={state}
-        size="sm"
-        className="shrink-0"
-        title={disabledReason ? null : undefined}
-      />
-      <AgentTypeIcon agentType={target.agentType ?? agent?.agentType} size={14} />
-      <span className="grid max-w-[300px] min-w-0 flex-1 text-left">
-        <span className="truncate">{name || typeLabel}</span>
-        <span className="truncate text-[11px] font-normal text-muted-foreground">
-          {secondaryParts.join(' · ')}
-        </span>
-      </span>
-    </DropdownMenuItem>
-  )
-}
-
-function formatAgentRelativeTime(
-  agent: DashboardAgentRowData,
-  now: number,
-  t?: Translate
-): string | null {
-  const doneAt = lastEnteredDoneAt(agent)
-  if (doneAt !== null) {
-    return `${formatTimeAgo(doneAt, now, t)}`
-  }
-  const startedAt = agent.startedAt > 0 ? agent.startedAt : agent.entry.stateStartedAt
-  return startedAt > 0 ? `${formatTimeAgo(startedAt, now, t)}` : null
-}
-
-function formatTimeAgo(ts: number, now: number, t: Translate = translate): string {
-  const delta = now - ts
-  if (delta < 60_000) {
-    return t('auto.components.editor.ReviewNotesSendMenu.justNow', 'just now')
-  }
-  const minutes = Math.floor(delta / 60_000)
-  if (minutes < 60) {
-    return t('auto.components.editor.ReviewNotesSendMenu.minutesAgo', '{{minutes}}m ago', {
-      minutes
-    })
-  }
-  const hours = Math.floor(minutes / 60)
-  if (hours < 24) {
-    return t('auto.components.editor.ReviewNotesSendMenu.hoursAgo', '{{hours}}h ago', {
-      hours
-    })
-  }
-  return t('auto.components.editor.ReviewNotesSendMenu.daysAgo', '{{days}}d ago', {
-    days: Math.floor(hours / 24)
-  })
 }

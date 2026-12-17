@@ -7,7 +7,7 @@ import type {
 import {
   defaultEstimatedPricing,
   defaultQuotaWeightForTier,
-  resolveModelClassification
+  type ModelClassificationDefaultOverrides
 } from '../../../shared/ztc-bots/pelago-model-registry-defaults'
 import type {
   PelagoBillingKind,
@@ -20,7 +20,10 @@ import {
   MODEL_PRICING as CODEX_MODEL_PRICING,
   normalizeModelForPricing
 } from '../../codex-usage/codex-model-pricing'
+import { resolveEffectiveModelClassification } from './pelago-model-effective-classification'
 import { getHostModelLedgerStore, type PelagoModelLedgerStore } from './pelago-model-ledger-store'
+
+export { resolveEffectiveModelClassification } from './pelago-model-effective-classification'
 
 export function evaluateBotBudgetStatus(
   botId: string,
@@ -136,23 +139,40 @@ export function computeUsageEventCost(input: {
   costBasis: PelagoCostBasis
 } {
   const modelId = input.overrideLookupModel?.trim() || input.model?.trim() || 'default'
-  const cls = resolveModelClassification(input.agent, modelId, input.overrides, input.providerId)
-  const billingKind: PelagoBillingKind = input.billingKindOverride ?? cls.billingKind
+  const defaultOverrides: ModelClassificationDefaultOverrides | undefined =
+    input.tierOverride !== undefined || input.billingKindOverride !== undefined
+      ? {
+          ...(input.tierOverride !== undefined ? { tier: input.tierOverride } : {}),
+          ...(input.billingKindOverride !== undefined
+            ? { billingKind: input.billingKindOverride }
+            : {})
+        }
+      : undefined
+  const cls = resolveEffectiveModelClassification(
+    input.agent,
+    modelId,
+    input.overrides,
+    input.providerId,
+    defaultOverrides,
+    input.isModelFabric === true
+  )
+  const billingKind: PelagoBillingKind = cls.billingKind
   // Honor explicit user/pattern classification overrides (e.g. `agent@provider::model`) over provider defaults.
   const tier: PelagoRoutableTier =
-    cls.source !== 'default' && cls.tier !== 'excluded'
-      ? cls.tier
-      : (input.tierOverride ?? (cls.tier === 'excluded' ? 'balanced' : cls.tier))
+    cls.tier === 'excluded' ? (input.tierOverride ?? 'balanced') : cls.tier
   const useTierFallback = !input.model?.trim() && input.tierOverride !== undefined
   const quotaWeight =
     billingKind === 'local'
       ? 0
-      : billingKind !== cls.billingKind || useTierFallback
+      : useTierFallback
         ? defaultQuotaWeightForTier(tier, billingKind)
         : cls.quotaWeight
 
+  if (billingKind === 'local') {
+    return { tier, billingKind: 'local', quotaWeight: 0, costUsd: 0, costBasis: 'free' }
+  }
   const useUserPricingOverride = Boolean(
-    input.isModelFabric && cls.pricingSource === 'user' && cls.pricing && billingKind !== 'local'
+    input.isModelFabric && cls.pricingSource === 'user' && cls.pricing
   )
   if (
     !useUserPricingOverride &&
@@ -165,11 +185,8 @@ export function computeUsageEventCost(input: {
       billingKind,
       quotaWeight,
       costUsd: input.reportedCostUsd,
-      costBasis: billingKind === 'local' && input.reportedCostUsd === 0 ? 'free' : 'measured'
+      costBasis: 'measured'
     }
-  }
-  if (billingKind === 'local') {
-    return { tier, billingKind: 'local', quotaWeight: 0, costUsd: 0, costBasis: 'free' }
   }
   const inTok = Math.max(0, Number.isFinite(input.inputTokens) ? input.inputTokens : 0)
   const outTok = Math.max(0, Number.isFinite(input.outputTokens) ? input.outputTokens : 0)

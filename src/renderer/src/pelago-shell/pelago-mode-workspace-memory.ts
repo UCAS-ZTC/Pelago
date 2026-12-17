@@ -226,7 +226,7 @@ function restoreCompanySurface(seq: number): void {
 /** Switches Company ('simple') <-> Engineering ('pro') while preserving all running tasks and per-mode view memory. */
 export function switchPelagoWorkspaceTier(
   nextTier: PelagoWorkspaceTier,
-  options?: { exitZen?: boolean }
+  options?: { exitZen?: boolean; skipRestore?: boolean }
 ): void {
   const currentTier = getEffectivePelagoWorkspaceTier()
   if (currentTier === nextTier) {
@@ -242,6 +242,12 @@ export function switchPelagoWorkspaceTier(
     setPelagoExperienceMode(nextTier)
   } else {
     setPelagoWorkspaceTier(nextTier)
+  }
+  if (options?.skipRestore) {
+    if (nextTier === 'simple') {
+      useAppStore.getState().setRightSidebarOpen(lastCompanyRightSidebarOpen)
+    }
+    return
   }
   if (nextTier === 'pro') {
     restoreEngineeringSurface(seq)

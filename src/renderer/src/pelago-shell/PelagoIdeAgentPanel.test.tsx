@@ -53,6 +53,10 @@ vi.mock('@/components/ui/activity-portal-container', () => ({
 }))
 
 import { PelagoIdeAgentPanel } from './PelagoIdeAgentPanel'
+import {
+  getEffectivePelagoWorkspaceTier,
+  setPelagoWorkspaceTier
+} from '@/app-shell/appearance/pelago-experience-mode-store'
 import { openPelagoIdeReviewChanges } from './pelago-ide-agent-review'
 import {
   getPelagoIdeAgentComposerDraft,
@@ -263,7 +267,8 @@ describe('PelagoIdeAgentPanel', () => {
     expect(openSettingsTarget).toHaveBeenCalledWith({ pane: 'agents', repoId: null })
   })
 
-  it('shows non-blocking Model Fabric setup warning banner for restored pelago-direct session when keys are missing', () => {
+  it('shows non-blocking Model Fabric setup warning banner for restored pelago-direct session when keys are missing and switches to Company Mode on Configure click', () => {
+    setPelagoWorkspaceTier('pro')
     const openZtcDashboardPage = vi.fn()
     useAppStore.setState({ openZtcDashboardPage })
     setPelagoIdeAgentSession({
@@ -288,7 +293,86 @@ describe('PelagoIdeAgentPanel', () => {
     const configureBtn = activeBanner?.querySelector('[data-pelago-ide-open-model-fabric]')
     expect(configureBtn).not.toBeNull()
     fireEvent.click(configureBtn as Element)
+    expect(getEffectivePelagoWorkspaceTier()).toBe('simple')
     expect(openZtcDashboardPage).toHaveBeenCalledWith('shared', { sharedTab: 'models' })
+  })
+
+  it('[P3-59a] hides Git diff quick prompt on plain non-Git local folders and shows general folder analysis prompts', () => {
+    const folderWorktreeId = 'folder:/tmp/notes'
+    useAppStore.setState({
+      activeWorktreeId: folderWorktreeId,
+      folderWorkspaces: [
+        {
+          id: folderWorktreeId,
+          folderPath: '/tmp/notes',
+          displayName: 'notes',
+          executionHostId: LOCAL_EXECUTION_HOST_ID,
+          addedAt: 0
+        } as never
+      ]
+    })
+
+    const { rerender } = render(
+      <TooltipProvider>
+        <PelagoIdeAgentPanel worktreeId={folderWorktreeId} width={360} />
+      </TooltipProvider>
+    )
+
+    expect(screen.queryByRole('button', { name: 'Review current Git changes for bugs' })).toBeNull()
+    expect(
+      screen.getByRole('button', { name: 'Summarize the files and structure of this folder' })
+    ).toBeTruthy()
+    expect(
+      screen.getByRole('button', {
+        name: 'Find key issues, TODOs, or improvements in this workspace'
+      })
+    ).toBeTruthy()
+
+    // Non-Git folder repo (repo.kind === 'folder') also hides the Git diff quick prompt.
+    useAppStore.setState({
+      activeWorktreeId: 'wt-folder-repo',
+      repos: [
+        {
+          id: 'repo-folder',
+          path: '/tmp/docs',
+          displayName: 'docs',
+          badgeColor: '#000',
+          addedAt: 0,
+          kind: 'folder',
+          executionHostId: LOCAL_EXECUTION_HOST_ID
+        }
+      ],
+      worktreesByRepo: {
+        'repo-folder': [
+          {
+            id: 'wt-folder-repo',
+            repoId: 'repo-folder',
+            path: '/tmp/docs',
+            head: '',
+            branch: '',
+            isBare: false,
+            isMainWorktree: true,
+            displayName: 'docs',
+            comment: '',
+            linkedIssue: null,
+            linkedPR: null,
+            linkedLinearIssue: null,
+            isArchived: false,
+            isUnread: false,
+            isPinned: false,
+            sortOrder: 0,
+            lastActivityAt: 0,
+            hostId: LOCAL_EXECUTION_HOST_ID
+          }
+        ]
+      }
+    })
+    rerender(
+      <TooltipProvider>
+        <PelagoIdeAgentPanel worktreeId="wt-folder-repo" width={360} />
+      </TooltipProvider>
+    )
+    expect(screen.queryByRole('button', { name: 'Review current Git changes for bugs' })).toBeNull()
   })
 
   it('requires 2-step confirmation before resetting an active session and shows an active-file context chip', () => {

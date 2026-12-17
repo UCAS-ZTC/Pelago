@@ -32,6 +32,7 @@ export const PelagoImUpdateFeishuParams = lazyZodSchema(() =>
     defaultBotId: z.string().trim().max(128).refine(noControlChars).nullable().optional(),
     customBaseUrl: z.string().trim().max(512).nullable().optional(),
     allowPrivateNetwork: z.boolean().optional(),
+    useSystemProxy: z.boolean().optional(),
     briefingTime: z.string().trim().regex(IM_BRIEFING_TIME_RE).nullable().optional(),
     pushSubscriptions: PushSubscriptionsPatchSchema.optional()
   })

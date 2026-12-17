@@ -1,0 +1,151 @@
+// Model Fabric tier-aware selection helper for source-grounded artifact extraction.
+import { isManagedModelFabricAgent } from '../../shared/model-fabric/model-fabric-harness-capabilities'
+import {
+  isSafeModelFabricModelId,
+  isSafeModelFabricProviderId
+} from '../../shared/model-fabric/model-fabric-identifiers'
+import type { ModelFabricSelection } from '../../shared/model-fabric/model-fabric-schemas'
+import { resolveModelClassification } from '../../shared/ztc-bots/pelago-model-registry-defaults'
+import type { PelagoRoutableTier } from '../../shared/ztc-bots/pelago-model-registry-schema'
+import { readModelCatalogOverrides } from '../bots/pelago-model-routing/pelago-model-registry-store'
+import type { ModelFabricRuntimeService } from '../model-fabric/model-fabric-runtime-service'
+import { isLocalModelFabricProvider } from '../model-fabric/model-fabric-usage-costing'
+
+const TIER_MODEL_SPEC_RE = /^tier:(economy|balanced|frontier)$/i
+
+export function buildPreferredTierOrder(
+  preferredTier?: PelagoRoutableTier,
+  allowedTiers?: readonly PelagoRoutableTier[]
+): PelagoRoutableTier[] {
+  if (preferredTier) {
+    const base: readonly PelagoRoutableTier[] =
+      preferredTier === 'frontier'
+        ? ['frontier', 'balanced', 'economy']
+        : preferredTier === 'balanced'
+          ? ['balanced', 'economy']
+          : ['economy']
+    return allowedTiers ? base.filter((t) => allowedTiers.includes(t)) : [...base]
+  }
+  if (allowedTiers) {
+    return [...new Set(allowedTiers)]
+  }
+  return ['economy', 'balanced', 'frontier']
+}
+
+export async function resolveExtractionModelSelection(
+  svc: ModelFabricRuntimeService,
+  modelSpec?: string,
+  allowedTiers?: readonly PelagoRoutableTier[],
+  preferredTier?: PelagoRoutableTier
+): Promise<{
+  selection: ModelFabricSelection
+  tier: PelagoRoutableTier
+  agent: 'claude' | 'codex'
+}> {
+  const [snapshot, overrides] = await Promise.all([
+    svc.store.listProviders(),
+    readModelCatalogOverrides().catch(() => [])
+  ])
+  const readyProviders = snapshot.providers
+    .filter(
+      (p) =>
+        p.enabled &&
+        p.models.length > 0 &&
+        (p.authHeaderMode === 'none' || p.keys.some((k) => k.enabled))
+    )
+    .toSorted(
+      (a, b) => (isLocalModelFabricProvider(a) ? 0 : 1) - (isLocalModelFabricProvider(b) ? 0 : 1)
+    )
+  const agent: 'claude' | 'codex' = isManagedModelFabricAgent('claude') ? 'claude' : 'codex'
+  const tierAllowed = (tier: PelagoRoutableTier): boolean =>
+    !allowedTiers || allowedTiers.includes(tier)
+
+  const rawSpec = modelSpec?.trim()
+  const tierMatch = rawSpec ? TIER_MODEL_SPEC_RE.exec(rawSpec) : null
+  const effectivePreferredTier: PelagoRoutableTier | undefined = tierMatch
+    ? (tierMatch[1]!.toLowerCase() as PelagoRoutableTier)
+    : preferredTier
+  const trimmedSpec = tierMatch ? undefined : rawSpec
+  if (trimmedSpec) {
+    const atIndex = trimmedSpec.indexOf('@')
+    if (atIndex > 0) {
+      const providerId = trimmedSpec.slice(0, atIndex).trim()
+      const modelId = trimmedSpec.slice(atIndex + 1).trim()
+      if (!isSafeModelFabricProviderId(providerId) || !isSafeModelFabricModelId(modelId)) {
+        throw new Error(`Invalid modelSpec "${trimmedSpec}".`)
+      }
+      const provider = readyProviders.find((p) => p.id === providerId)
+      if (!provider) {
+        throw new Error(`Model Fabric provider "${providerId}" is not enabled or ready.`)
+      }
+      const listed = provider.models.find((m) => m.id === modelId)
+      if (!listed || listed.enabled === false) {
+        throw new Error(
+          `Model "${modelId}" on provider "${providerId}" is unavailable or disabled.`
+        )
+      }
+      const resolved = resolveModelClassification(agent, modelId, overrides, provider.id, {
+        ...(listed?.tier ? { tier: listed.tier } : {}),
+        billingKind: isLocalModelFabricProvider(provider) ? 'local' : 'api'
+      })
+      if (resolved.tier === 'excluded' || !tierAllowed(resolved.tier)) {
+        throw new Error(
+          `Model "${trimmedSpec}" (${resolved.tier}) is disallowed by bot model policy.`
+        )
+      }
+      return { selection: { providerId: provider.id, modelId }, tier: resolved.tier, agent }
+    }
+    if (!isSafeModelFabricModelId(trimmedSpec)) {
+      throw new Error(`Invalid modelSpec "${trimmedSpec}".`)
+    }
+    for (const provider of readyProviders) {
+      const hit = provider.models.find((m) => m.enabled !== false && m.id === trimmedSpec)
+      if (hit) {
+        const resolved = resolveModelClassification(agent, hit.id, overrides, provider.id, {
+          ...(hit.tier ? { tier: hit.tier } : {}),
+          billingKind: isLocalModelFabricProvider(provider) ? 'local' : 'api'
+        })
+        if (resolved.tier === 'excluded' || !tierAllowed(resolved.tier)) {
+          throw new Error(
+            `Model "${trimmedSpec}" (${resolved.tier}) is disallowed by bot model policy.`
+          )
+        }
+        return {
+          selection: { providerId: provider.id, modelId: hit.id },
+          tier: resolved.tier,
+          agent
+        }
+      }
+    }
+    throw new Error(
+      `Requested modelSpec "${trimmedSpec}" was not found on any ready Model Fabric provider.`
+    )
+  }
+
+  const tierSearchOrder = buildPreferredTierOrder(effectivePreferredTier, allowedTiers)
+  for (const tierPref of tierSearchOrder) {
+    if (!tierAllowed(tierPref)) {
+      continue
+    }
+    for (const provider of readyProviders) {
+      const isLocal = isLocalModelFabricProvider(provider)
+      const hit = provider.models.find((m) => {
+        if (m.enabled === false || !m.id.trim()) {
+          return false
+        }
+        const resolved = resolveModelClassification(agent, m.id, overrides, provider.id, {
+          ...(m.tier ? { tier: m.tier } : {}),
+          billingKind: isLocal ? 'local' : 'api'
+        })
+        return resolved.tier === tierPref
+      })
+      if (hit) {
+        return { selection: { providerId: provider.id, modelId: hit.id }, tier: tierPref, agent }
+      }
+    }
+  }
+
+  throw new Error(
+    'No ready Model Fabric provider matching the bot model policy is configured for LLM extraction. Configure a provider in Shared Brain -> Model Routing, or use 0-Token verification (`pelago.artifacts.verify`).'
+  )
+}

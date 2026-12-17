@@ -181,4 +181,61 @@ describe('SkillsPage & PelagoDomainSubBar dead cloud skill sharing gate', () => 
     expect(screen.queryByText('ops-audit')).toBeNull()
     expect(document.querySelector('[data-pelago-shared-skills-status="offline"]')).not.toBeNull()
   })
+
+  it('opens SkillDetailDialog from a shared skill card and edits/saves SKILL.md in-app (P2-54a)', async () => {
+    const readFile = vi.fn().mockResolvedValue({
+      isBinary: false,
+      content: '---\nname: "daily-briefing"\n---\n\nInitial instructions\n'
+    })
+    const writeFile = vi.fn().mockResolvedValue({ ok: true })
+    mocks.readZtcSharedHub.mockResolvedValue({
+      folder: '/home/user/.orca/bots/_shared',
+      sharedSkills: [
+        {
+          name: 'daily-briefing',
+          description: 'Summarize team metrics and risks.',
+          folder: 'daily-briefing'
+        }
+      ]
+    })
+    window.api = {
+      ...window.api,
+      fs: { readFile, writeFile },
+      shell: { openInFileManager: vi.fn().mockResolvedValue({ ok: true }) },
+      ui: { writeClipboardText: vi.fn().mockResolvedValue(undefined) }
+    } as unknown as typeof window.api
+
+    render(
+      <TooltipProvider>
+        <SkillsPage />
+      </TooltipProvider>
+    )
+
+    const cardButton = await screen.findByRole('button', { name: /daily-briefing/i })
+    fireEvent.click(cardButton)
+
+    await waitFor(() => {
+      expect(readFile).toHaveBeenCalledWith({
+        filePath: '/home/user/.orca/bots/_shared/skills/daily-briefing/SKILL.md',
+        access: { kind: 'user-file' }
+      })
+    })
+    expect(await screen.findByText(/Initial instructions/)).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: /Edit SKILL\.md/i }))
+    const editor = screen.getByRole('textbox', { name: /Edit SKILL\.md/i })
+    fireEvent.change(editor, {
+      target: { value: '---\nname: "daily-briefing"\n---\n\nUpdated instructions\n' }
+    })
+    fireEvent.click(screen.getByRole('button', { name: /Save SKILL\.md/i }))
+
+    await waitFor(() => {
+      expect(writeFile).toHaveBeenCalledWith({
+        filePath: '/home/user/.orca/bots/_shared/skills/daily-briefing/SKILL.md',
+        content: '---\nname: "daily-briefing"\n---\n\nUpdated instructions\n',
+        access: { kind: 'user-file' }
+      })
+    })
+    expect(await screen.findByText(/Updated instructions/)).toBeTruthy()
+  })
 })

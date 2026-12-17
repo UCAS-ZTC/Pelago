@@ -2,15 +2,10 @@
 import { randomUUID } from 'node:crypto'
 import { fenceQuotedText, inlineUntrusted } from '../../../shared/quoted-text-fence'
 import {
-  ZTC_CARD_SHARED_OWNER_ID,
-  ZTC_CARD_STATUSES,
-  type ZtcCardStatus
-} from '../../../shared/ztc-cards/ztc-card-types'
-import {
+  bindZtcShellTemplateEnv,
   readZtcEventPath,
   renderZtcObjectTemplate,
   renderZtcSafePromptTemplate,
-  renderZtcShellTemplate,
   renderZtcTemplate
 } from '../../../shared/ztc-events/ztc-event-matcher'
 import type {
@@ -20,6 +15,13 @@ import type {
   ZtcEventRule
 } from '../../../shared/ztc-events/ztc-event-types'
 import type { ZtcCardsHost } from '../ztc-cards/ztc-cards-host'
+import {
+  asCardStatus,
+  buildEventEnvVars,
+  parseStrictFiniteNumber,
+  renderRunPipelineInput,
+  resolveCardOwnerBotId
+} from './ztc-event-route-helpers'
 
 export type ZtcEventActionExecutorDeps = {
   botCards: Pick<ZtcCardsHost, 'upsert' | 'patchPoint'>
@@ -34,6 +36,7 @@ export type ZtcEventActionExecutorDeps = {
   runCommand: (input: {
     command: string
     cwd?: string
+    worktreeId?: string
     timeoutMs?: number
     env?: Record<string, string>
   }) => Promise<{ exitCode: number | null; stdout: string; stderr: string; timedOut: boolean }>
@@ -62,70 +65,7 @@ export type ZtcEventActionExecutorDeps = {
     worktreeId?: string
     event: ZtcEventEnvelope
     ruleId?: string
-  }) => Promise<string>
-}
-
-function asCardStatus(raw: string | undefined): ZtcCardStatus | undefined {
-  const trimmed = raw?.trim()
-  return trimmed ? ZTC_CARD_STATUSES.find((status) => status === trimmed) : undefined
-}
-
-function parseStrictFiniteNumber(raw: unknown): number | null {
-  if (typeof raw === 'number') {
-    return Number.isFinite(raw) ? raw : null
-  }
-  if (typeof raw === 'string' && raw.trim() !== '') {
-    const num = Number(raw.trim())
-    return Number.isFinite(num) ? num : null
-  }
-  return null
-}
-
-function resolveCardOwnerBotId(
-  deps: ZtcEventActionExecutorDeps,
-  action: { shared?: boolean; ownerBotId?: string },
-  event: ZtcEventEnvelope
-): string {
-  const raw = action.shared ? ZTC_CARD_SHARED_OWNER_ID : (action.ownerBotId ?? ZTC_CARD_SHARED_OWNER_ID)
-  return raw === ZTC_CARD_SHARED_OWNER_ID
-    ? ZTC_CARD_SHARED_OWNER_ID
-    : (deps.resolveBotId?.(raw, event.actorBotId) ?? raw)
-}
-
-function renderRunPipelineInput(
-  inputTemplate: Record<string, unknown> | undefined,
-  event: ZtcEventEnvelope
-): Record<string, unknown> {
-  if (inputTemplate) {
-    return renderZtcObjectTemplate(inputTemplate, event)
-  }
-  const safeResult: Record<string, unknown> = {}
-  if (event.result && typeof event.result === 'object' && !Array.isArray(event.result)) {
-    for (const [k, v] of Object.entries(event.result)) {
-      if (k !== '__proto__' && k !== 'constructor' && k !== 'prototype') {
-        safeResult[k] = v
-      }
-    }
-  }
-  return {
-    ...safeResult,
-    eventType: event.type,
-    subject: event.subject ?? (typeof safeResult.subject === 'string' ? safeResult.subject : ''),
-    result: event.result
-  }
-}
-
-function eventEnvVars(event: ZtcEventEnvelope): Record<string, string> {
-  return {
-    ORCA_EVENT_ID: event.eventId,
-    ORCA_EVENT_TYPE: event.type,
-    ORCA_EVENT_SOURCE: event.source,
-    ORCA_EVENT_SUBJECT: event.subject ?? '',
-    ORCA_EVENT_CORRELATION_ID: event.correlationId,
-    ORCA_EVENT_DEPTH: String(event.depth),
-    ORCA_EVENT_RESULT_JSON: JSON.stringify(event.result).slice(0, 16_384),
-    ORCA_EVENT_JSON: JSON.stringify(event).slice(0, 32_768)
-  }
+  }) => Promise<string | { summary: string; runId?: string; pipelineId?: string; warning?: string }>
 }
 
 export async function executeZtcEventRoute(
@@ -138,6 +78,7 @@ export async function executeZtcEventRoute(
   const { action } = route
   try {
     let summary = ''
+    let metadata: Record<string, unknown> | undefined
     if (action.kind === 'wake_bot') {
       const rendered = renderZtcSafePromptTemplate(action.promptTemplate, event)
       const header = `[Event: ${inlineUntrusted(event.type)} · rule: ${inlineUntrusted(rule.name)} · correlation: ${inlineUntrusted(event.correlationId)} · depth: ${event.depth}]`
@@ -165,7 +106,7 @@ export async function executeZtcEventRoute(
       const detailMd = action.detailMarkdownTemplate ? renderZtcTemplate(action.detailMarkdownTemplate, event) : undefined
       const card = await deps.botCards.patchPoint({
         cardId: action.cardId,
-        ownerBotId: resolveCardOwnerBotId(deps, action, event),
+        ownerBotId: resolveCardOwnerBotId(deps.resolveBotId, action, event),
         blockId: action.blockId,
         seriesId: action.seriesId,
         seriesName: action.seriesName,
@@ -182,7 +123,7 @@ export async function executeZtcEventRoute(
     } else if (action.kind === 'upsert_card') {
       const card = await deps.botCards.upsert({
         cardId: action.cardId,
-        ownerBotId: resolveCardOwnerBotId(deps, action, event),
+        ownerBotId: resolveCardOwnerBotId(deps.resolveBotId, action, event),
         title: renderZtcTemplate(action.titleTemplate, event),
         subtitle: action.subtitleTemplate ? renderZtcTemplate(action.subtitleTemplate, event) : undefined,
         status: asCardStatus(action.statusTemplate ? renderZtcTemplate(action.statusTemplate, event) : undefined),
@@ -193,12 +134,14 @@ export async function executeZtcEventRoute(
     } else if (action.kind === 'run_automation') {
       summary = await deps.runAutomation(action.automationId)
     } else if (action.kind === 'run_command') {
-      const command = renderZtcShellTemplate(action.command, event)
+      const bound = bindZtcShellTemplateEnv(action.command, event, process.platform)
+      const renderedCwd = action.cwd ? renderZtcTemplate(action.cwd, event).trim() || undefined : undefined
       const outcome = await deps.runCommand({
-        command,
-        cwd: action.cwd,
+        command: bound.command,
+        cwd: renderedCwd,
+        worktreeId: action.worktreeId,
         timeoutMs: action.timeoutMs,
-        env: eventEnvVars(event)
+        env: { ...buildEventEnvVars(event), ...bound.envVars }
       })
       if (outcome.timedOut || outcome.exitCode !== 0) {
         throw new Error(
@@ -265,13 +208,23 @@ export async function executeZtcEventRoute(
       if (!deps.runPipeline) {
         throw new Error('SOP Pipeline runner is unavailable on this host.')
       }
-      summary = await deps.runPipeline({
+      const pipeOutcome = await deps.runPipeline({
         pipelineId: action.pipelineId,
         input: renderRunPipelineInput(action.inputTemplate, event),
         worktreeId: action.worktreeId,
         event,
         ruleId: rule.id
       })
+      if (typeof pipeOutcome === 'string') {
+        summary = pipeOutcome
+      } else {
+        summary = pipeOutcome.summary
+        metadata = {
+          ...(pipeOutcome.runId ? { runId: pipeOutcome.runId } : {}),
+          ...(pipeOutcome.pipelineId ? { pipelineId: pipeOutcome.pipelineId } : {}),
+          ...(pipeOutcome.warning ? { warning: pipeOutcome.warning } : {})
+        }
+      }
     }
     return {
       dispatchId: `dsp-${randomUUID()}`,
@@ -284,6 +237,7 @@ export async function executeZtcEventRoute(
       actionKind: action.kind,
       status: 'ok',
       summary,
+      ...(metadata && Object.keys(metadata).length > 0 ? { metadata } : {}),
       startedAt,
       finishedAt: Date.now()
     }

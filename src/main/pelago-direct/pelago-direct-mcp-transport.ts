@@ -52,8 +52,8 @@ export function shouldAllowPrivateMcpNetwork(
   if (typeof options?.allowPrivateNetwork === 'boolean') {
     return options.allowPrivateNetwork
   }
-  const serverOpt = (options?.server as { allowPrivateNetwork?: unknown } | undefined)
-    ?.allowPrivateNetwork
+  const serverOpt =
+    options?.server && 'url' in options.server ? options.server.allowPrivateNetwork : undefined
   if (typeof serverOpt === 'boolean') {
     return serverOpt
   }

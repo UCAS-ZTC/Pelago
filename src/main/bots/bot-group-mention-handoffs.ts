@@ -10,8 +10,14 @@ import { botGroupReplyMentions } from '../../shared/bots/bot-group-mentions'
 import { startsBotGroupRequest } from '../../shared/bots/bot-group-schema'
 import { runKeyedSerializedOperation } from '../../shared/concurrency/keyed-serialized-operations'
 import { deliverTurn } from './bot-group-delivery'
+import {
+  MAX_GROUP_MENTION_HANDOFF_HOPS,
+  collectRootRequestHandoffState
+} from './bot-group-mention-handoff-guard'
 import { reserveGroupTurns } from './bot-group-turn-reservation'
 import type { BotGroupRuntime } from './bot-group-runtime'
+
+export { MAX_GROUP_MENTION_HANDOFF_HOPS }
 
 type MarkdownParser = { parse(value: string): Nodes }
 let markdownLoader: Promise<MarkdownParser> | null = null
@@ -106,18 +112,53 @@ export async function handOffGroupMentions(
       mailed.add(requester.id)
     }
     const bots = groups.runtime.bots.list()
-    const named = active(turn.botId, turn.sessionId)
+    const candidates = active(turn.botId, turn.sessionId)
       ? botGroupReplyMentions(await blankMarkdownCode(reply.full), room, bots, turn.botId).filter(
           ({ id }) =>
             active(id) && !mailed.has(id) && bots.some((bot) => bot.id === id && !bot.paused)
         )
       : []
+    const { currentHops, visitedBotIds } = collectRootRequestHandoffState(groups.store, {
+      groupId,
+      threadId,
+      rootRequestId,
+      rootSequence,
+      root,
+      message,
+      speakerBotId: turn.botId
+    })
+    if (candidates.length > 0 && currentHops >= MAX_GROUP_MENTION_HANDOFF_HOPS) {
+      console.warn('[bot-groups] mention handoff stopped: max hop limit reached', {
+        groupId,
+        threadId: threadId ?? null,
+        rootRequestId,
+        speakerBotId: turn.botId,
+        currentHops,
+        maxHops: MAX_GROUP_MENTION_HANDOFF_HOPS,
+        skippedBotIds: candidates.map(({ id }) => id)
+      })
+      markHandedOff(groups, message.id, turn.operationId, [])
+      return []
+    }
+    const loopBlocked = candidates.filter(({ id }) => visitedBotIds.has(id))
+    if (loopBlocked.length > 0) {
+      console.warn('[bot-groups] mention handoff skipped already-visited bot(s) to prevent loop', {
+        groupId,
+        threadId: threadId ?? null,
+        rootRequestId,
+        speakerBotId: turn.botId,
+        currentHops,
+        skippedBotIds: loopBlocked.map(({ id }) => id)
+      })
+    }
+    const named = candidates.filter(({ id }) => !visitedBotIds.has(id))
     const targets = named.map(({ id }) => id)
     if (targets.length === 0) {
       // Saved empty too: a replay after a named member resumes or joins still wakes no one.
       markHandedOff(groups, message.id, turn.operationId, [])
       return []
     }
+    const nextHops = currentHops + 1
     const { turns, contexts } = await reserveGroupTurns(groups, room, threadId, bots, targets)
     // Each woken member sees the part of the reply that named it, however long the reply or late
     // its history was taken.
@@ -131,9 +172,9 @@ export async function handOffGroupMentions(
     const place = { groupId, ...(threadId ? { threadId } : {}), rootRequestId, rootSequence }
     const speaker = { kind: 'bot' as const, id: turn.botId, name: turn.botName }
     const stored: BotGroupMessage[] = []
-    // The marker and each woken line with its owed delivery commit together.
+    // The marker, root hop counter, and each woken line with its owed delivery commit together.
     groups.store.transaction(() => {
-      markHandedOff(groups, message.id, turn.operationId, targets)
+      markHandedOff(groups, message.id, turn.operationId, targets, rootRequestId, nextHops)
       for (const woken of turns) {
         stored.push(
           groups.store.append(
@@ -146,6 +187,7 @@ export async function handOffGroupMentions(
               createdAt: Date.now(),
               requester: { id: turn.botId, name: turn.botName },
               mentioned: true,
+              handoffs: nextHops,
               turns: [woken]
             },
             contexts
@@ -187,16 +229,25 @@ function markHandedOff(
   groups: BotGroupRuntime,
   messageId: string,
   operationId: string,
-  handedOff: string[]
+  handedOff: string[],
+  rootRequestId?: string,
+  nextHops?: number
 ): void {
   const source = groups.store.message(messageId)
   if (source) {
     groups.store.update({
       ...source,
+      ...(rootRequestId === messageId && nextHops !== undefined ? { handoffs: nextHops } : {}),
       turns: source.turns.map((turn) =>
         turn.operationId === operationId ? { ...turn, handedOff } : turn
       )
     })
+  }
+  if (rootRequestId && rootRequestId !== messageId && nextHops !== undefined) {
+    const root = groups.store.message(rootRequestId)
+    if (root) {
+      groups.store.update({ ...root, handoffs: nextHops })
+    }
   }
 }
 

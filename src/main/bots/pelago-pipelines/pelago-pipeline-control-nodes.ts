@@ -7,7 +7,9 @@ import type { PelagoVerificationSummary } from '../../../shared/ztc-bots/pelago-
 import { markPipelineNodeCompleted } from './pelago-pipeline-branch-node'
 import { aggregateVerificationSummaries } from './pelago-pipeline-gates'
 import {
+  buildParallelStepExecution,
   computeMergedParallelState,
+  isParallelBranchCompleted,
   isSafeParallelKey,
   mergeBranchCursorDelta,
   restoreSkippedBranchResult,
@@ -37,6 +39,7 @@ export async function executeParallelNode(
   now: () => number,
   runChild: RunChildNodeFn
 ): Promise<void> {
+  const startedAt = now()
   const maxConc = Math.max(1, Math.min(node.branches.length, node.maxConcurrency ?? 4))
   const joinPolicy = node.joinPolicy ?? 'all'
   const initialState = structuredClone(ctx.run.state)
@@ -64,6 +67,12 @@ export async function executeParallelNode(
       }
       cursorIdx += 1
       const branch = node.branches[branchIdx]!
+      const skippedBeforeRun = isParallelBranchCompleted(ctx, branch, inLoop)
+      const initialLastOutput = ctx.lastOutput ? structuredClone(ctx.lastOutput) : null
+      const branchInitArtifactIds = [...ctx.lastArtifactIds]
+      const initialLastVerification = ctx.lastVerification
+        ? structuredClone(ctx.lastVerification)
+        : null
       const branchCtx: PipelineNodeRuntimeState = {
         ...ctx,
         run: {
@@ -74,9 +83,9 @@ export async function executeParallelNode(
           totalCostUsd: initialCostUsd
         },
         stepsById: { ...initialSteps },
-        lastOutput: null,
-        lastArtifactIds: [],
-        lastVerification: null,
+        lastOutput: initialLastOutput,
+        lastArtifactIds: branchInitArtifactIds,
+        lastVerification: initialLastVerification,
         signal: groupController.signal
       }
       const branchDeps: PipelineNodeExecutorDeps = {
@@ -85,42 +94,60 @@ export async function executeParallelNode(
       }
       try {
         await runChild(branchDeps, branchCtx, branch, inLoop)
+        const branchProducedOutput = branchCtx.lastOutput !== initialLastOutput
+        const branchUpdatedArtifacts = branchCtx.lastArtifactIds !== branchInitArtifactIds
+        const branchUpdatedVerification = branchCtx.lastVerification !== initialLastVerification
         const restored =
-          branchCtx.lastOutput === null && branchCtx.lastArtifactIds.length === 0
+          skippedBeforeRun || (!branchProducedOutput && !branchUpdatedArtifacts)
             ? restoreSkippedBranchResult(branchCtx, branch)
             : null
         const existingOut = Object.hasOwn(branchCtx.stepsById, branch.id)
           ? branchCtx.stepsById[branch.id]
           : undefined
-        const resolvedOutput = branchCtx.lastOutput ?? existingOut ?? restored?.output ?? {}
-        const artifactIds =
-          branchCtx.lastArtifactIds.length > 0
-            ? [...branchCtx.lastArtifactIds]
-            : [...(restored?.artifactIds ?? [])]
+        const resolvedOutput =
+          (branchProducedOutput ? branchCtx.lastOutput : undefined) ??
+          existingOut ??
+          restored?.output ??
+          {}
+        const artifactIds = branchUpdatedArtifacts
+          ? [...branchCtx.lastArtifactIds]
+          : [...(restored?.artifactIds ?? [])]
+        const verification =
+          branchProducedOutput || branchUpdatedArtifacts || branchUpdatedVerification
+            ? branchCtx.lastVerification
+            : (restored?.verification ?? null)
         results[branchIdx] = {
           branchId: branch.id,
           branchCtx,
           status: 'completed',
           resolvedOutput,
           artifactIds,
-          verification: branchCtx.lastVerification ?? restored?.verification ?? null,
+          verification,
           deltaCost: Math.max(0, branchCtx.run.totalCostUsd - initialCostUsd)
         }
       } catch (err) {
         const deltaCost = Math.max(0, branchCtx.run.totalCostUsd - initialCostUsd)
-        if (err instanceof PipelinePauseSignal || err instanceof PipelineLoopBounceSignal) {
+        const pauseFromAbort =
+          ctx.signal.aborted && ctx.signal.reason instanceof PipelinePauseSignal
+            ? ctx.signal.reason
+            : null
+        const ctrlErr =
+          err instanceof PipelinePauseSignal || err instanceof PipelineLoopBounceSignal
+            ? err
+            : pauseFromAbort
+        if (ctrlErr) {
           results[branchIdx] = {
             branchId: branch.id,
             branchCtx,
-            status: err instanceof PipelinePauseSignal ? 'paused' : 'bounced',
+            status: ctrlErr instanceof PipelinePauseSignal ? 'paused' : 'bounced',
             resolvedOutput: {},
             artifactIds: [],
             verification: null,
-            controlSignal: err,
+            controlSignal: ctrlErr,
             deltaCost
           }
           if (!groupController.signal.aborted) {
-            groupController.abort(err)
+            groupController.abort(ctrlErr)
           }
           return
         }
@@ -161,6 +188,10 @@ export async function executeParallelNode(
     if (res.error) {
       errors.push(res.error)
     }
+  }
+
+  if (!controlSignal && ctx.signal.aborted && ctx.signal.reason instanceof PipelinePauseSignal) {
+    controlSignal = ctx.signal.reason
   }
 
   // Validate merged state deterministically BEFORE mutating ctx.stepsById or ctx.run.state.
@@ -218,18 +249,14 @@ export async function executeParallelNode(
     ctx.run.state = validatedNextState
   }
 
-  if (controlSignal) {
+  if (controlSignal || (errors.length > 0 && joinPolicy === 'all')) {
     try {
       ctx.run.state = computeMergedParallelState(initialState, initialStateKeys, results)
     } catch {
-      // Preserve initial state if completed branch deltas exceeded budget during a pause.
+      // Preserve initial state if completed branch deltas exceeded budget during a pause/failure.
     }
     await deps.persistRunProgress(ctx.run)
-    throw controlSignal
-  }
-  if (errors.length > 0 && joinPolicy === 'all') {
-    await deps.persistRunProgress(ctx.run)
-    throw errors[0]
+    throw controlSignal ?? errors[0]
   }
 
   const mergedOutput: Record<string, unknown> = {
@@ -239,6 +266,7 @@ export async function executeParallelNode(
     failedBranches: errors.length,
     ok: errors.length === 0
   }
+  const finishedAt = now()
   ctx.stepsById[node.id] = mergedOutput
   ctx.lastOutput = mergedOutput
   ctx.lastArtifactIds = branchArtifactIds
@@ -248,7 +276,19 @@ export async function executeParallelNode(
   if (ctx.lastVerification !== null || branchArtifactIds.length > 0) {
     ctx.run.cursor.lastAgentVerification = ctx.lastVerification
   }
+  await deps.saveStep(
+    buildParallelStepExecution({
+      ctx,
+      node,
+      joinPolicy,
+      mergedOutput,
+      artifactIds: branchArtifactIds,
+      verification: ctx.lastVerification,
+      startedAt,
+      finishedAt
+    })
+  )
   markPipelineNodeCompleted(ctx, node.id, inLoop)
-  ctx.run.updatedAt = now()
+  ctx.run.updatedAt = finishedAt
   await deps.persistRunProgress(ctx.run)
 }

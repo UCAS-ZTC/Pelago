@@ -256,4 +256,82 @@ describe('Pelago Shared Memory & Topic Governance Proposal Executor', () => {
       )
     ).rejects.toThrow(/No previous shared memory snapshot/i)
   })
+
+  it('preserves concurrent memory additions and restores snapshotted provenance when rolling back a forget audit (P1-25b)', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'pelago-rollback-merge-'))
+    tempDirs.push(dir)
+    const memoryRecord = createBotMemoryRecord(localBotHomeFilesystem)
+    const unlinkMock = vi.fn(async () => true)
+    const linkMock = vi.fn(async (input: Record<string, unknown>) => ({
+      ...input,
+      factHash: 'restored-hash',
+      updatedAt: 2
+    }))
+    const fakeRuntime = {
+      bots: {
+        assertEnabled: () => undefined,
+        memory: memoryRecord
+      },
+      pelagoArtifacts: {
+        unlinkMemoryProvenance: unlinkMock,
+        linkMemoryProvenance: linkMock
+      }
+    } as never
+
+    await ensureZtcSharedBotFolder(undefined, dir)
+    const beforeForget = '# Shared Memory\n\n- 2026-12-10 Q3 revenue target is $10M\n- 2026-12-11 Deploy on Tuesdays\n'
+    const afterForget = '# Shared Memory\n\n- 2026-12-11 Deploy on Tuesdays\n'
+    const afterConcurrentAdd =
+      '# Shared Memory\n\n- 2026-12-12 Brand new concurrent fact from Ops\n- 2026-12-11 Deploy on Tuesdays\n'
+
+    await memoryRecord.restoreExact('_shared', join(dir, '_shared'), { kind: 'owner' }, afterConcurrentAdd)
+
+    const forgetAudit = {
+      auditId: 'aud_forget_1',
+      createdAt: 10,
+      actorKind: 'bot' as const,
+      actorBotId: 'bot-1',
+      actorBotName: 'Chief',
+      authorizedByBotId: null,
+      delegationId: null,
+      proposalId: null,
+      action: 'shared_memory.edit' as const,
+      targetId: '_shared/MEMORY.md',
+      summary: 'Forgot revenue target',
+      reason: null,
+      beforeJson: JSON.stringify({
+        memory: beforeForget,
+        provenance: [
+          {
+            factText: 'Q3 revenue target is $10M',
+            artifactId: 'part_abc12345',
+            spanIds: ['sp_9']
+          }
+        ]
+      }),
+      afterJson: JSON.stringify({ forgot: true, fact: 'Q3 revenue target is $10M', memory: afterForget }),
+      rolledBackAt: null
+    }
+
+    await rollbackSharedMemoryAudit(
+      fakeRuntime,
+      forgetAudit,
+      JSON.parse(forgetAudit.beforeJson) as Record<string, unknown>,
+      dir
+    )
+    const restored = (await readZtcSharedSnapshot(undefined, dir)).memory
+    // Both the forgotten fact AND the concurrent later addition must coexist!
+    expect(restored).toContain('Q3 revenue target is $10M')
+    expect(restored).toContain('Brand new concurrent fact from Ops')
+    expect(restored).toContain('Deploy on Tuesdays')
+    // Provenance for the concurrent addition must NOT be unlinked!
+    expect(unlinkMock).not.toHaveBeenCalledWith('shared', 'Brand new concurrent fact from Ops')
+    // Provenance for the forgotten fact MUST be restored!
+    expect(linkMock).toHaveBeenCalledWith({
+      scopeKey: 'shared',
+      factText: 'Q3 revenue target is $10M',
+      artifactId: 'part_abc12345',
+      spanIds: ['sp_9']
+    })
+  })
 })

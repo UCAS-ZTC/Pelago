@@ -263,6 +263,7 @@ export async function sendToPelagoA2aPeer(
       text: input.text,
       data: input.data,
       timeoutMs: input.timeoutMs,
+      preferStreaming: peer.cachedCard ? peer.cachedCard.capabilities.streaming : true,
       signal: input.signal
     })
     return { peer, task }

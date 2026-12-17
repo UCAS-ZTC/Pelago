@@ -23,6 +23,7 @@ import type { buildDirectJournalIdentity } from './pelago-direct-journal-input'
 import type { PelagoDirectAttachedFilesCache } from './pelago-direct-local-commands'
 import type { PelagoDirectMcpBridge } from './pelago-direct-mcp-bridge'
 import type { PelagoDirectPromptRegistry } from './pelago-direct-prompt-registry'
+import type { DirectStandingInstructionsSnapshot } from './pelago-direct-standing-instructions'
 import type { PelagoDirectInteractionMode } from './pelago-direct-tool-definitions'
 
 export type PelagoDirectSessionDeps = {
@@ -46,6 +47,7 @@ export type PelagoDirectSessionDeps = {
   saveVerifiedArtifact?: (artifact: PelagoVerifiedArtifact) => Promise<PelagoVerifiedArtifact>
   readOnlyMode: ReadOnlySessionMode | null
   standingInstructions: string | null
+  refreshStandingInstructions?: () => Promise<DirectStandingInstructionsSnapshot | string | null>
   readonlyAllowedDirs?: readonly string[]
   attachmentStoreRoot?: string | null
   isAttachmentUploadClaimed?: SessionUploadClaimChecker
@@ -66,6 +68,7 @@ export type PelagoDirectAdapterDeps = {
   resolveBotAllowedTiers?: (bot: Bot) => Promise<readonly PelagoRoutableTier[]>
   listDepartments?: () => Promise<readonly PelagoDepartmentRecord[]>
   listBots?: () => readonly Bot[]
+  readUiLanguage?: () => string | undefined
   attachmentStoreRoot?: string | null
   isAttachmentUploadClaimed?: AttachmentUploadClaimChecker
   readSessionActsForOwner?: (sessionId: string) => boolean
@@ -84,6 +87,7 @@ export type RunPelagoDirectSessionTurnParams = {
   alwaysAllowed: Set<string>
   readOnlyMode: ReadOnlySessionMode | null
   standingInstructions: string | null
+  refreshStandingInstructions?: () => Promise<DirectStandingInstructionsSnapshot | string | null>
   readonlyAllowedDirs?: readonly string[]
   attachmentStoreRoot?: string | null
   isAttachmentUploadClaimed?: SessionUploadClaimChecker

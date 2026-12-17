@@ -92,11 +92,17 @@ export function entriesToDefaultState(
 export function PelagoPipelineDefaultStateEditor({
   entries,
   suggestedKeys,
-  onChange
+  onChange,
+  titleLabel,
+  emptyHint,
+  addLabel
 }: {
   entries: readonly PelagoDefaultStateEntry[]
   suggestedKeys: readonly string[]
   onChange: (next: PelagoDefaultStateEntry[]) => void
+  titleLabel?: string
+  emptyHint?: string
+  addLabel?: string
 }): React.JSX.Element {
   const t = useTranslate()
   const [expanded, setExpanded] = useState(entries.length > 0)
@@ -123,14 +129,15 @@ export function PelagoPipelineDefaultStateEditor({
             <ChevronRight className="size-3.5 text-muted-foreground" aria-hidden />
           )}
           <span>
-            {t('pelago.pipelines.defaultInputsTitle', 'Default Runtime Inputs ({{n}})', {
-              n: validKeys.size
-            })}
+            {titleLabel ??
+              t('pelago.pipelines.defaultInputsTitle', 'Default Runtime Inputs ({{n}})', {
+                n: validKeys.size
+              })}
           </span>
         </button>
         <Button type="button" size="xs" variant="ghost" onClick={() => addEntry()}>
           <Plus className="size-3" aria-hidden />
-          {t('pelago.pipelines.addDefaultInput', 'Add Default')}
+          {addLabel ?? t('pelago.pipelines.addDefaultInput', 'Add Default')}
         </Button>
       </div>
 
@@ -158,10 +165,11 @@ export function PelagoPipelineDefaultStateEditor({
 
           {entries.length === 0 ? (
             <p className="text-3xs text-muted-foreground">
-              {t(
-                'pelago.pipelines.defaultInputsEmpty',
-                'Optional fallback values for {{input.*}} variables when running manually or on a Cron schedule.'
-              )}
+              {emptyHint ??
+                t(
+                  'pelago.pipelines.defaultInputsEmpty',
+                  'Optional fallback values for {{input.*}} variables when running manually or on a Cron schedule.'
+                )}
             </p>
           ) : (
             entries.map((entry, idx) => (

@@ -7,7 +7,6 @@ import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { useTranslate } from '@/i18n/use-translate'
 import { runWithFinally } from '@/lib/run-with-finally'
-import { isValidZtcSharedTopicName } from '../../../../../../shared/ztc-bots/ztc-shared-bot-contract'
 import {
   deleteZtcSharedTopic,
   readZtcSharedTopic,
@@ -15,14 +14,44 @@ import {
   type ZtcSharedRuntimeTarget
 } from './ztc-shared-bot-client'
 
-function normalizeTopicFilename(raw: string): string {
-  const cleaned = raw
+const INVALID_TOPIC_FILENAME_CHARS = /[<>:"/\\|?*\p{Cc}]+/gu
+const WINDOWS_RESERVED_TOPIC_STEM = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])$/i
+const MAX_TOPIC_STEM_CODEPOINTS = 60
+
+export function normalizeTopicFilename(raw: string): string {
+  const stem = raw
     .trim()
     .replace(/\.md$/i, '')
-    .replace(/[^a-z0-9_-]+/gi, '-')
-    .replace(/^[-_]+|[-_]+$/g, '')
-    .slice(0, 60)
-  return cleaned ? `${cleaned}.md` : ''
+    .replace(/\.\.+/g, '-')
+    .replace(INVALID_TOPIC_FILENAME_CHARS, '-')
+    .replace(/\s+/g, '-')
+    .replace(/-{2,}/g, '-')
+    .replace(/^[._-]+|[._-]+$/g, '')
+  const clipped = Array.from(stem)
+    .slice(0, MAX_TOPIC_STEM_CODEPOINTS)
+    .join('')
+    .replace(/^[._-]+|[._-]+$/g, '')
+  if (!clipped || WINDOWS_RESERVED_TOPIC_STEM.test(clipped)) {
+    return ''
+  }
+  return `${clipped}.md`
+}
+
+export function isValidTopicFilename(filename: string): boolean {
+  if (!filename.endsWith('.md')) {
+    return false
+  }
+  const stem = filename.slice(0, -3)
+  if (
+    !stem ||
+    stem.includes('..') ||
+    /^[._-]|[._-]$/.test(stem) ||
+    /[<>:"/\\|?*\p{Cc}\s]/u.test(stem) ||
+    WINDOWS_RESERVED_TOPIC_STEM.test(stem)
+  ) {
+    return false
+  }
+  return Array.from(stem).length <= MAX_TOPIC_STEM_CODEPOINTS
 }
 
 type ZtcSharedTopicEditorProps = {
@@ -95,11 +124,11 @@ function ZtcSharedTopicEditorInner({
       return
     }
     const filename = normalizeTopicFilename(newTopicInput)
-    if (!filename || !isValidZtcSharedTopicName(filename)) {
+    if (!filename || !isValidTopicFilename(filename)) {
       toast.error(
         t(
           'ztc.shared.memory.topicNameInvalid',
-          'Use letters, digits, hyphens, or underscores for the topic name.'
+          'Topic name cannot be empty or contain invalid filename characters.'
         )
       )
       return

@@ -41,6 +41,7 @@ import {
 } from './bot-cli-auth-tokens'
 import { prependOrcaCliDirToChildPath } from '../../../cli/launchers/orca-cli-child-path'
 import {
+  getBotCliDeniedProfileDir,
   sealSharedToolProcessChild,
   sealStructuredSessionChild
 } from '../../agent-session/environment/structured-session-child-env'
@@ -273,23 +274,26 @@ describe('bot-cli transport auth security, bots.delete ownerOnly, and bots.memor
     } as unknown as AppEnvironment)
 
     try {
-      // 1. No runtime metadata registered -> provisionBotCliRuntimeProfile returns null -> MUST fail closed (delete ORCA_USER_DATA_PATH)
+      // 1. No runtime metadata registered -> provisionBotCliRuntimeProfile returns null -> MUST fail closed (pin to _denied profile dir, never fall back to owner userData)
+      const deniedDir = getBotCliDeniedProfileDir(ownerUserData)
       const failClosed = sealStructuredSessionChild({
         sessionId: 'sess-unregistered',
         spawnToken: 'spawn-1',
         env: { ORCA_USER_DATA_PATH: ownerUserData, PATH: '/usr/bin' },
         inheritedEnvToDelete: []
       })
-      expect(failClosed.env.ORCA_USER_DATA_PATH).toBeUndefined()
-      expect(failClosed.commandEnv.ORCA_USER_DATA_PATH).toBeUndefined()
-      expect(failClosed.envToDelete).toContain('ORCA_USER_DATA_PATH')
+      expect(failClosed.env.ORCA_USER_DATA_PATH).toBe(deniedDir)
+      expect(failClosed.commandEnv.ORCA_USER_DATA_PATH).toBe(deniedDir)
+      expect(failClosed.env.ORCA_USER_DATA_PATH).not.toBe(ownerUserData)
+      expect(failClosed.envToDelete).not.toContain('ORCA_USER_DATA_PATH')
 
       const failClosedTool = sealSharedToolProcessChild(
         { ORCA_USER_DATA_PATH: ownerUserData, PATH: '/usr/bin' },
         []
       )
-      expect(failClosedTool.env.ORCA_USER_DATA_PATH).toBeUndefined()
-      expect(failClosedTool.envToDelete).toContain('ORCA_USER_DATA_PATH')
+      expect(failClosedTool.env.ORCA_USER_DATA_PATH).toBe(deniedDir)
+      expect(failClosedTool.env.ORCA_USER_DATA_PATH).not.toBe(ownerUserData)
+      expect(failClosedTool.envToDelete).not.toContain('ORCA_USER_DATA_PATH')
 
       // 2. Runtime metadata registered -> ORCA_USER_DATA_PATH stays pinned to isolated bot-cli profile dir even with hostLauncher
       registerRuntimeMetadataForBotCli(ownerUserData, {

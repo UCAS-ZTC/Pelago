@@ -9,6 +9,7 @@ import {
   useBotShareReceiveRequest
 } from '@/components/bots/sharing/bot-share-receive-open'
 import { closeHandToBot, useHandToBotRequest } from '@/components/bots/hand-to-bot/hand-to-bot-open'
+import { canShowRightSidebarForState } from '@/components/right-sidebar/visibility/right-sidebar-visibility'
 import { useSelectedPelagoHostId } from '@/components/ztc-dashboard/use-pelago-host-selection'
 import { pendingCreationOpensNativeChat } from '@/lib/workspace/creation/pending-worktree-creation'
 import Sidebar from '../components/sidebar/index'
@@ -279,7 +280,17 @@ export function AppWorkspaceShell(props: {
     />
   ) : null
 
-  const rightSidebarNode = layout.showRightSidebarControls ? (
+  const showRightSidebar =
+    layout.showRightSidebarControls ||
+    canShowRightSidebarForState({
+      activeView: layout.activeView,
+      hasActiveWorktree: layout.hasActiveWorktree,
+      creationLayoutActive: layout.creationLayoutActive,
+      rightSidebarOpen: layout.rightSidebarOpen,
+      rightSidebarTab: layout.rightSidebarTab
+    })
+
+  const rightSidebarNode = showRightSidebar ? (
     <RecoverableRenderErrorBoundary
       boundaryId="right-sidebar"
       surface="right-sidebar"

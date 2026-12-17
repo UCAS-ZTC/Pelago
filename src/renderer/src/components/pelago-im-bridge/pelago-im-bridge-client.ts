@@ -20,6 +20,7 @@ export type UpdateFeishuImInput = Partial<{
   defaultBotId: string | null
   customBaseUrl: string | null
   allowPrivateNetwork: boolean
+  useSystemProxy: boolean
   briefingTime: string | null
   pushSubscriptions: Partial<ImBridgePushSubscriptions>
 }>

@@ -22,93 +22,18 @@ import {
 } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import { INSTALLED_AGENT_SKILLS_CHANGED_EVENT } from '@/hooks/skills/discovery/installed-agent-skills-change-event'
-import { translate } from '@/i18n/i18n'
 import { useTranslate } from '@/i18n/use-translate'
-import { joinPath } from '@/lib/path'
 import { useAppStore } from '@/store/index'
+import { getRepoRoutingConnectionId } from '../../../../../shared/execution-host/execution-host'
 import {
-  getRepoRoutingConnectionId,
-  LOCAL_EXECUTION_HOST_ID
-} from '../../../../../shared/execution-host/execution-host'
+  buildLocalSkillMarkdown,
+  openLocalSkillsFolder,
+  toLocalSkillSlug,
+  writeProjectLocalSkill,
+  writeSharedOrCustomLocalSkill
+} from './local-skill-creation-io'
 
-const MAX_SKILL_SLUG_LENGTH = 64
-
-export function toLocalSkillSlug(raw: string): string {
-  return raw
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, MAX_SKILL_SLUG_LENGTH)
-}
-
-export function buildLocalSkillMarkdown(input: {
-  slug: string
-  name: string
-  description: string
-  instructions: string
-}): string {
-  const safeName = (input.name.trim() || input.slug).replace(/[\r\n]+/g, ' ')
-  const safeDesc = input.description.trim().replace(/[\r\n]+/g, ' ')
-  const body =
-    input.instructions.trim() ||
-    `# ${safeName}\n\nDescribe when to activate this skill and the exact steps the agent should follow.\n`
-  return [
-    '---',
-    `name: ${JSON.stringify(safeName)}`,
-    `description: ${JSON.stringify(safeDesc || `Local Pelago skill for ${safeName}`)}`,
-    '---',
-    '',
-    body,
-    ''
-  ].join('\n')
-}
-
-export async function openLocalSkillsFolder(folderPath: string): Promise<boolean> {
-  const trimmed = folderPath.trim()
-  if (!trimmed) {
-    return false
-  }
-  try {
-    if (window.api?.shell?.openInFileManager) {
-      const result = await window.api.shell.openInFileManager(trimmed, LOCAL_EXECUTION_HOST_ID)
-      if (result.ok) {
-        return true
-      }
-    } else if (window.api?.shell?.openPath) {
-      await window.api.shell.openPath(trimmed, LOCAL_EXECUTION_HOST_ID)
-      return true
-    }
-    toast.error(
-      translate(
-        'pelago.skills.openFolderFailed',
-        'Could not open the skills folder on this machine.'
-      )
-    )
-    return false
-  } catch (error: unknown) {
-    toast.error(
-      error instanceof Error
-        ? error.message
-        : translate(
-            'pelago.skills.openFolderFailed',
-            'Could not open the skills folder on this machine.'
-          )
-    )
-    return false
-  }
-}
-
-async function ensureDirectoryExists(dirPath: string): Promise<void> {
-  try {
-    await window.api.fs.createDir({ dirPath })
-  } catch (error: unknown) {
-    const message = error instanceof Error ? error.message.toLowerCase() : String(error).toLowerCase()
-    if (!message.includes('exist')) {
-      throw error
-    }
-  }
-}
+export { buildLocalSkillMarkdown, openLocalSkillsFolder, toLocalSkillSlug }
 
 export function CreateLocalSkillDialog({
   open,
@@ -157,7 +82,8 @@ export function CreateLocalSkillDialog({
   }, [defaultScope, localRepos, open])
 
   const effectiveSlug = toLocalSkillSlug(customSlug || name)
-  const selectedRepo = localRepos.find((repo) => repo.id === selectedRepoId) ?? localRepos[0] ?? null
+  const selectedRepo =
+    localRepos.find((repo) => repo.id === selectedRepoId) ?? localRepos[0] ?? null
   const canCreate = Boolean(
     !creating && effectiveSlug && (scope === 'shared' || selectedRepo !== null)
   )
@@ -198,32 +124,28 @@ export function CreateLocalSkillDialog({
         instructions
       })
       if (scope === 'project' && selectedRepo) {
-        const agentsDir = joinPath(selectedRepo.path, '.agents')
-        const skillsRoot = joinPath(agentsDir, 'skills')
-        const skillDir = joinPath(skillsRoot, effectiveSlug)
-        await ensureDirectoryExists(agentsDir)
-        await ensureDirectoryExists(skillsRoot)
-        await ensureDirectoryExists(skillDir)
-        const skillFilePath = joinPath(skillDir, 'SKILL.md')
-        await window.api.fs.writeFile({ filePath: skillFilePath, content })
-        finishSuccess(skillFilePath, skillDir)
+        const result = await writeProjectLocalSkill({
+          repoPath: selectedRepo.path,
+          slug: effectiveSlug,
+          content
+        })
+        finishSuccess(result.skillFilePath, result.folderToReveal)
         return
       }
 
-      // Shared pool / custom folder: let the user pick or create the target folder via the OS dialog, then write SKILL.md safely.
       const pickedDir = await window.api.shell.pickDirectory({
         defaultPath: sharedSkillsDir ?? undefined
       })
       if (!pickedDir) {
         return
       }
-      const skillFilePath = joinPath(pickedDir, 'SKILL.md')
-      await window.api.fs.writeFile({
-        filePath: skillFilePath,
-        content,
-        access: { kind: 'user-file' }
+      const result = await writeSharedOrCustomLocalSkill({
+        pickedDir,
+        sharedSkillsDir,
+        slug: effectiveSlug,
+        content
       })
-      finishSuccess(skillFilePath, pickedDir)
+      finishSuccess(result.skillFilePath, result.folderToReveal)
     } catch (err: unknown) {
       setError(
         err instanceof Error
@@ -308,9 +230,9 @@ export function CreateLocalSkillDialog({
               <p className="text-2xs text-muted-foreground">
                 {sharedSkillsDir
                   ? t(
-                      'pelago.skills.sharedFolderPickHint',
-                      'You will choose or create a subfolder inside {{path}} to save SKILL.md.',
-                      { path: sharedSkillsDir }
+                      'pelago.skills.sharedFolderAutoSlugHint',
+                      'Select {{path}} (Pelago automatically creates a "{{slug}}" subfolder for SKILL.md) or pick another local folder.',
+                      { path: sharedSkillsDir, slug: effectiveSlug || 'my-skill' }
                     )
                   : t(
                       'pelago.skills.customFolderPickHint',

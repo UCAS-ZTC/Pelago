@@ -67,7 +67,8 @@ export function LanguageBrowser({
   })
   const busy = selecting !== null || selection.busy !== null
   const current = catalogError ? null : settings?.uiLanguage
-  const pluginsEnabled = settings?.pluginSystemEnabled === true
+  const cloudCompatEnabled = settings?.pelagoCloudCompatEnabled === true
+  const pluginsEnabled = cloudCompatEnabled && settings?.pluginSystemEnabled === true
   const available = availableCatalogPacks(entries, catalog.packs)
   // Why the shared helper: settings, the toast and this pinned row must offer the same pack.
   const offer =
@@ -250,7 +251,7 @@ export function LanguageBrowser({
       busy={busy}
       footerBusy={selecting !== null || installing}
       onRefresh={() => void catalog.refresh()}
-      pluginsDisabled={settings?.pluginSystemEnabled === false}
+      pluginsDisabled={cloudCompatEnabled && settings?.pluginSystemEnabled === false}
       failedLanguage={failedId ? { name: failedName } : null}
       onRetryLanguage={() => {
         if (failedId) {
@@ -270,7 +271,7 @@ export function LanguageBrowser({
       onRequest={isWebClientLocation() ? undefined : (draft = '') => setRequestDraft(draft)}
       onRequestBack={() => setRequestDraft(null)}
       onManagePlugins={
-        onboarding || !catalogSupported
+        onboarding || !catalogSupported || !pluginsEnabled
           ? undefined
           : () => {
               onClose()

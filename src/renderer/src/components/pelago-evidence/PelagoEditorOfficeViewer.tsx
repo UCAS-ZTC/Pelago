@@ -159,6 +159,7 @@ export function PelagoEditorOfficeViewer({
               activeReveal
                 ? {
                     lineNumber: activeReveal.line,
+                    colStart: activeReveal.column,
                     pageNumber: activeReveal.pageNumber,
                     rowNumber: activeReveal.rowNumber,
                     columnName: activeReveal.columnName,

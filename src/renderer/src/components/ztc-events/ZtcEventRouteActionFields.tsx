@@ -11,6 +11,7 @@ import { findChiefBot } from '../../../../shared/ztc-bots/pelago-org-tree'
 import type { ZtcCardRecord } from '../../../../shared/ztc-cards/ztc-card-types'
 import type { ZtcEventRouteAction } from '../../../../shared/ztc-events/ztc-event-types'
 import { ZtcEventNotifyImActionFields } from './ZtcEventNotifyImActionFields'
+import { ZtcEventRunCommandActionFields } from './ZtcEventRunCommandActionFields'
 import { ZtcEventRunPipelineActionFields } from './ZtcEventRunPipelineActionFields'
 
 const TEMPLATE_VAR_CHIPS = [
@@ -281,14 +282,7 @@ export function ZtcEventRouteActionFields({
   }
 
   if (action.kind === 'run_command') {
-    const cmdPlaceholder = t('ztc.events.editor.route.commandPlaceholder', 'Command template')
-    const nextPlaceholder = t('ztc.events.editor.route.followUpEventPlaceholder', 'Follow-up event type (optional)')
-    return (
-      <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
-        <Input density="compact" aria-label={cmdPlaceholder} value={action.command} onChange={(e) => onChange({ ...action, command: e.target.value })} placeholder={cmdPlaceholder} />
-        <Input density="compact" aria-label={nextPlaceholder} value={action.emitResultEventType ?? ''} onChange={(e) => onChange({ ...action, emitResultEventType: e.target.value.trim() || undefined })} placeholder={nextPlaceholder} />
-      </div>
-    )
+    return <ZtcEventRunCommandActionFields action={action} onChange={onChange} />
   }
 
   if (action.kind === 'notify_im') {

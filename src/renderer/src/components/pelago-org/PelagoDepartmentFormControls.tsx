@@ -4,6 +4,13 @@ import { BotAvatar } from '@/components/bots/BotAvatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue
+} from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
@@ -338,6 +345,40 @@ export function DepartmentInspectorFooter({
         {saving ? <Loader2 className="size-3.5 animate-spin" /> : null}
         <span>{t('ztc.org.edit.save', 'Save')}</span>
       </Button>
+    </div>
+  )
+}
+
+export function DepartmentInspectorSelect({
+  id,
+  label,
+  value,
+  options,
+  size = 'xs',
+  onValueChange
+}: {
+  id: string
+  label: string
+  value: string
+  options: readonly { value: string; label: string }[]
+  size?: 'xs' | 'sm'
+  onValueChange: (value: string) => void
+}): React.JSX.Element {
+  return (
+    <div className="flex flex-col gap-1">
+      <Label htmlFor={id}>{label}</Label>
+      <Select value={value} onValueChange={onValueChange}>
+        <SelectTrigger id={id} className="w-full" size={size} density="compact">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {options.map((opt) => (
+            <SelectItem key={opt.value} value={opt.value}>
+              {opt.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
     </div>
   )
 }

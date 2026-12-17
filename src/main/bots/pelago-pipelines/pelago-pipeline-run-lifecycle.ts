@@ -90,10 +90,14 @@ export async function executePipelineRunLifecycle(args: {
     const priorSteps = await store.listStepExecutions(claimed.runId)
     const stepsById: Record<string, Record<string, unknown>> = {}
     const priorCompletedStepsByNodeId = new Map<string, (typeof priorSteps)[number]>()
+    const priorPausedStepsByNodeId = new Map<string, (typeof priorSteps)[number]>()
     let restoredOutput = claimed.cursor.lastAgentOutput ?? claimed.output
     let restoredArtifactIds = claimed.cursor.lastAgentArtifactIds ?? [...claimed.artifactIds]
     let restoredVerification = claimed.cursor.lastAgentVerification ?? null
     for (const s of priorSteps) {
+      if (s.status === 'input-required') {
+        priorPausedStepsByNodeId.set(s.nodeId, s)
+      }
       if (s.status !== 'completed') {
         continue
       }
@@ -117,6 +121,7 @@ export async function executePipelineRunLifecycle(args: {
       definition: def,
       stepsById,
       priorCompletedStepsByNodeId,
+      priorPausedStepsByNodeId,
       lastOutput: restoredOutput,
       lastArtifactIds: restoredArtifactIds,
       lastVerification: restoredVerification,
@@ -142,13 +147,20 @@ export async function executePipelineRunLifecycle(args: {
         if (!isActiveOwner()) {
           return
         }
-        await store.updateRunState(runState.runId, ['working'], {
+        const patch = {
           state: runState.state,
           cursor: runState.cursor,
           artifactIds: runState.artifactIds,
           totalCostUsd: runState.totalCostUsd,
           updatedAt: now()
-        })
+        }
+        const updated = await store.updateRunState(runState.runId, ['working'], patch)
+        if (!updated && isActiveOwner()) {
+          const latest = await store.getRun(runState.runId)
+          if (latest?.status === 'input-required' && latest.pausedReason === 'owner_paused') {
+            await store.updateRunState(runState.runId, ['input-required'], patch)
+          }
+        }
         deps.notifyChanged()
       },
       appendTrajectory: async (ev) => {

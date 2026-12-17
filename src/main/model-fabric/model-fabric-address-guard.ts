@@ -176,11 +176,16 @@ export type CheckedUpstreamUrl = {
   isLoopback: boolean
 }
 
-/** Validates an upstream provider URL against SSRF, cloud IMDS, and DNS-rebinding attacks. */
-export async function assertUpstreamUrlAllowed(
+/**
+ * Fast DNS-free syntactic & IP-literal SSRF precheck for upstream URLs.
+ * Allows proxy mode to enforce scheme, credential, forbidden-hostname, and literal IP
+ * (IMDS / private LAN / loopback) blocks without running a local OS DNS lookup that would
+ * be broken by regional DNS pollution or corporate intranet DNS isolation.
+ */
+export function assertUpstreamUrlSyntacticallyAllowed(
   rawUrl: string,
-  options: { allowPrivateNetwork?: boolean; resolve?: AddressLookup } = {}
-): Promise<CheckedUpstreamUrl> {
+  options: { allowPrivateNetwork?: boolean } = {}
+): { url: URL; isLoopback: boolean } {
   let url: URL
   try {
     url = new URL(rawUrl)
@@ -197,6 +202,37 @@ export async function assertUpstreamUrlAllowed(
     throw new ModelFabricAddressBlockedError(`Blocked upstream hostname: ${url.hostname}`)
   }
   if (isExplicitLoopbackHost(url.hostname)) {
+    return { url, isLoopback: true }
+  }
+  const bare = stripBracketsAndZone(url.hostname)
+  if (isIP(bare) !== 0) {
+    const kind = classifyAddress(bare, [bare], false)
+    if (kind === 'forbidden') {
+      throw new ModelFabricAddressBlockedError(
+        `Upstream host ${url.hostname} resolves to a blocked address range.`
+      )
+    }
+    if (kind === 'loopback') {
+      throw new ModelFabricAddressBlockedError(
+        `Public upstream host ${url.hostname} resolved to loopback (blocked DNS rebinding).`
+      )
+    }
+    if (kind === 'private' && !options.allowPrivateNetwork) {
+      throw new ModelFabricAddressBlockedError(
+        `Upstream host ${url.hostname} resolves to a private LAN address (enable private network access to allow).`
+      )
+    }
+  }
+  return { url, isLoopback: false }
+}
+
+/** Validates an upstream provider URL against SSRF, cloud IMDS, and DNS-rebinding attacks. */
+export async function assertUpstreamUrlAllowed(
+  rawUrl: string,
+  options: { allowPrivateNetwork?: boolean; resolve?: AddressLookup } = {}
+): Promise<CheckedUpstreamUrl> {
+  const { url, isLoopback } = assertUpstreamUrlSyntacticallyAllowed(rawUrl, options)
+  if (isLoopback) {
     const bare = stripBracketsAndZone(url.hostname)
     return {
       url,

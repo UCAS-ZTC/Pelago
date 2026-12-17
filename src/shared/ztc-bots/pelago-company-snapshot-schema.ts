@@ -7,23 +7,22 @@ import { PELAGO_MAX_DEPARTMENT_DEPTH } from './pelago-department-schema'
 import {
   SnapshotBotSchema,
   SnapshotDepartmentSchema,
+  SnapshotGroupMetaSchema,
   SnapshotSharedDefaultsSchema,
   SnapshotSharedSkillFileSchema,
   SnapshotSharedTopicSchema,
+  type PelagoSnapshotDepartment
+} from './pelago-company-snapshot-sections'
+export {
+  SnapshotGroupMetaSchema,
+  SnapshotSharedSkillFileSchema,
   type PelagoSnapshotBot,
   type PelagoSnapshotDepartment,
+  type PelagoSnapshotGroupMeta,
   type PelagoSnapshotSharedDefaults,
   type PelagoSnapshotSharedSkillFile,
   type PelagoSnapshotSharedTopic
 } from './pelago-company-snapshot-sections'
-export {
-  SnapshotSharedSkillFileSchema,
-  type PelagoSnapshotBot,
-  type PelagoSnapshotDepartment,
-  type PelagoSnapshotSharedDefaults,
-  type PelagoSnapshotSharedSkillFile,
-  type PelagoSnapshotSharedTopic
-}
 import {
   MODEL_FABRIC_MAX_PROVIDERS,
   MODEL_FABRIC_MAX_ROUTE_GROUPS
@@ -75,6 +74,7 @@ export const PELAGO_SNAPSHOT_MAX_PIPELINES = 50
 export const PELAGO_SNAPSHOT_MAX_TOPICS = 200
 export const PELAGO_SNAPSHOT_MAX_BOTS = 200
 export const PELAGO_SNAPSHOT_MAX_SKILL_FILES = 200
+export const PELAGO_SNAPSHOT_MAX_GROUP_META = 200
 
 export const SnapshotEventRuleSchema = lazyZodSchema(() =>
   ZtcEventRuleUpsertParams.omit({ callerSessionId: true, botToken: true, reason: true })
@@ -175,6 +175,7 @@ export const PelagoCompanySnapshotSchema = lazyZodSchema(() =>
         .max(PELAGO_SNAPSHOT_MAX_SKILL_FILES)
         .optional(),
       bots: z.array(SnapshotBotSchema).max(PELAGO_SNAPSHOT_MAX_BOTS).optional(),
+      groupMeta: z.array(SnapshotGroupMetaSchema).max(PELAGO_SNAPSHOT_MAX_GROUP_META).optional(),
       sharedDefaults: SnapshotSharedDefaultsSchema.optional(),
       eventRules: z.array(SnapshotEventRuleSchema).max(PELAGO_SNAPSHOT_MAX_RULES).optional(),
       pipelines: z.array(SnapshotPipelineSchema).max(PELAGO_SNAPSHOT_MAX_PIPELINES).optional(),
@@ -228,6 +229,7 @@ export const PelagoCompanySnapshotSchema = lazyZodSchema(() =>
       checkUnique(snapshot.a2aPeers, 'a2aPeers', 'peerId', 'A2A peer id')
       checkUnique(snapshot.sharedTopics, 'sharedTopics', 'name', 'shared topic filename', true)
       checkUnique(snapshot.bots, 'bots', 'name', 'employee name', true)
+      checkUnique(snapshot.groupMeta, 'groupMeta', 'groupId', 'group metadata id')
       if (snapshot.sharedSkills) {
         const seenSkillFiles = new Set<string>()
         for (let i = 0; i < snapshot.sharedSkills.length; i += 1) {

@@ -249,13 +249,16 @@ export function PelagoWelcomeReadyStep({
       badge: t('ztc.mode.recommended', 'Default'),
       hint: t(
         'ztc.onboarding.step3.simpleHint',
-        'Company Desk sidebar + 12-provider model quota dock.'
+        'Company Desk sidebar + Pelago Model Fabric cost & quota workspace.'
       )
     },
     {
       id: 'pro',
       title: t('ztc.mode.proTitle', 'Engineering Mode'),
-      hint: t('ztc.onboarding.step3.proHint', 'Multi-Worktree tree & full 16-item status bar.')
+      hint: t(
+        'ztc.onboarding.step3.proHint',
+        'Multi-Worktree engineering tree & full developer status bar.'
+      )
     }
   ]
 

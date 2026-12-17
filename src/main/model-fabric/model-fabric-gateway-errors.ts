@@ -47,6 +47,15 @@ export function resolveGatewayErrorStyle(rawUrl: string): GatewayErrorStyle {
   return pathname.startsWith('/v1beta/') ? 'gemini' : 'openai'
 }
 
+const STATUS_PREFIXED_ERRORS = new Set([402, 429, 503, 529])
+
+function withStatusPrefix(message: string, status: number): string {
+  if (!STATUS_PREFIXED_ERRORS.has(status) || new RegExp(`\\b${status}\\b`).test(message)) {
+    return message
+  }
+  return `[HTTP ${status}] ${message}`
+}
+
 /** Extracts a concise human-readable error message from a redacted upstream error body. */
 export function extractUpstreamErrorMessage(redactedBody: string, status: number): string {
   const trimmed = redactedBody.trim()
@@ -60,14 +69,14 @@ export function extractUpstreamErrorMessage(redactedBody: string, status: number
           typeof root.error.message === 'string' &&
           root.error.message
         ) {
-          return root.error.message.slice(0, 1000)
+          return withStatusPrefix(root.error.message.slice(0, 1000), status)
         }
         if (typeof root.message === 'string' && root.message) {
-          return root.message.slice(0, 1000)
+          return withStatusPrefix(root.message.slice(0, 1000), status)
         }
       }
     } catch {
-      return trimmed.slice(0, 500)
+      return withStatusPrefix(trimmed.slice(0, 500), status)
     }
   }
   return `Upstream request failed with HTTP ${status}.`

@@ -23,6 +23,7 @@ import { ORCA_LAYOUT_OWNER_IS_MAIN } from '../../../../../../shared/workspace-la
 import { openBrowserTabThroughLayoutOwner } from './browser-tab-open-through-layout-owner'
 import { browserTabOpenView } from './browser-tab-open-view'
 import { resolveWebRuntimeBrowserClientTargetGroup } from '@/runtime/browser/creation/web-runtime-browser-client-target-group'
+import { revealPelagoIdeBottomTerminal } from '@/pelago-shell/pelago-ide-layout-store'
 import type { BrowserSlice, BrowserSliceGet, BrowserSliceSet } from '../browser-slice-contract'
 
 export function createBrowserTabActions(
@@ -143,6 +144,9 @@ export function createBrowserTabActions(
             get().focusGroup(worktreeId, created.groupId)
           }
         }
+        if (options?.activate ?? true) {
+          revealPelagoIdeBottomTerminal(worktreeId)
+        }
         admitLinkPageMount()
       }
       // Switch point: main opens the tab under these ids and its frame draws it.
@@ -155,6 +159,9 @@ export function createBrowserTabActions(
           options,
           showView: () => {
             set((s) => browserTabOpenView(s, worktreeId, browserTab, page, options))
+            if (options?.activate ?? true) {
+              revealPelagoIdeBottomTerminal(worktreeId)
+            }
             admitLinkPageMount()
           },
           drawHere
@@ -212,6 +219,7 @@ export function createBrowserTabActions(
             )
           })
           if (created) {
+            revealPelagoIdeBottomTerminal(worktreeId)
             get().recordFeatureInteraction('browser-tab-created')
             return
           }
@@ -254,12 +262,16 @@ export function createBrowserTabActions(
         const createPairedBrowserTab =
           getRegisteredPairedBrowserTabCreator() ?? (await loadPairedBrowserTabCreator())
         try {
-          return await createPairedBrowserTab({
+          const created = await createPairedBrowserTab({
             worktreeId,
             environmentId: runtimeEnvironmentId,
             url,
             profileId
           })
+          if (created) {
+            revealPelagoIdeBottomTerminal(worktreeId)
+          }
+          return created
         } catch (error) {
           console.warn(
             '[browser] remote profile tab creation failed:',

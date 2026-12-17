@@ -28,6 +28,7 @@ import {
 } from './im-bridge-inbound-types'
 import type { ImRenderedCardPayload } from './im-bridge-prompt-cards'
 import { createImUpstreamFetch } from './im-bridge-proxy-fetch'
+import type { TelegramOffsetStore } from './im-bridge-state-store'
 import { TelegramBotClient } from './telegram-bot-client'
 
 export type ImChannelLiveMetrics = {
@@ -50,6 +51,7 @@ export type ImChannelTransportsDeps = {
   }) => Promise<ImCallbackTapOutcome>
   onTelegramUsernameLearned: (username: string) => void
   onStatusChanged: () => void
+  telegramOffsetStore?: TelegramOffsetStore
 }
 
 const sha256 = (value: string): string => createHash('sha256').update(value).digest('hex')
@@ -130,10 +132,7 @@ export class ImBridgeChannelTransports {
       this.stopFeishu('error', 'Feishu App ID and App Secret are required.')
       return
     }
-    const useSystemProxy =
-      'useSystemProxy' in cfg && typeof (cfg as { useSystemProxy?: unknown }).useSystemProxy === 'boolean'
-        ? (cfg as { useSystemProxy: boolean }).useSystemProxy
-        : true
+    const useSystemProxy = cfg.useSystemProxy !== false
     const fp = JSON.stringify([cfg.domain, cfg.appId, sha256(appSecret), cfg.customBaseUrl ?? '', cfg.allowPrivateNetwork, useSystemProxy])
     if (!force && this.feishuFingerprint === fp && this.feishuWs && this.feishuRest) {
       return
@@ -155,6 +154,7 @@ export class ImBridgeChannelTransports {
       domain: cfg.domain,
       customBaseUrl: cfg.customBaseUrl,
       allowPrivateNetwork: cfg.allowPrivateNetwork,
+      useSystemProxy,
       fetchUpstream,
       callbacks: {
         onStatus: (st, err) => this.setStatus('feishu', st, err, cfg.appId),
@@ -207,6 +207,7 @@ export class ImBridgeChannelTransports {
       customBaseUrl: cfg.customBaseUrl,
       allowPrivateNetwork: cfg.allowPrivateNetwork,
       fetchUpstream,
+      offsetStore: this.deps.telegramOffsetStore,
       commands: TELEGRAM_IM_BOT_COMMANDS,
       callbacks: {
         onStatus: (st, err, username) => {

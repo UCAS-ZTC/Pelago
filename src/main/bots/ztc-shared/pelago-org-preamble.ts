@@ -105,6 +105,7 @@ export async function buildPelagoOrgRosterSection(input: {
   departments?: readonly PelagoDepartmentRecord[]
   orgTerminology?: PelagoOrgTerminology
   locale?: string
+  includeTeamRoster?: boolean
   policy: PelagoGovernancePolicy
   fs: Pick<BotHomeFilesystem, 'readText'>
   botsRoot: string
@@ -115,6 +116,7 @@ export async function buildPelagoOrgRosterSection(input: {
     departments = [],
     orgTerminology,
     locale,
+    includeTeamRoster = true,
     policy,
     fs,
     botsRoot
@@ -125,7 +127,7 @@ export async function buildPelagoOrgRosterSection(input: {
   const others = allBots.filter((entry) => entry.id !== selfBotId && !entry.paused).slice(0, 20)
 
   if (!self || !hasAnyOrgHierarchy(allBots, departments)) {
-    if (others.length === 0) {
+    if (!includeTeamRoster || others.length === 0) {
       return null
     }
     const lines = await Promise.all(
@@ -206,7 +208,7 @@ export async function buildPelagoOrgRosterSection(input: {
     }
   }
 
-  if (departments.length > 0 && (selfOrg.role === 'chief' || auth.manageSharedHub)) {
+  if (includeTeamRoster && departments.length > 0 && (selfOrg.role === 'chief' || auth.manageSharedHub)) {
     const deptLines = departments.slice(0, 20).map((dept) => {
       const headName = dept.headBotId
         ? (allBots.find((b) => b.id === dept.headBotId)?.name ?? dept.headBotId)
@@ -234,7 +236,7 @@ export async function buildPelagoOrgRosterSection(input: {
     )
   }
 
-  if (peers.length > 0) {
+  if (includeTeamRoster && peers.length > 0) {
     const peerLines = await Promise.all(
       peers.slice(0, 12).map((bot) => formatBotLine(bot, fs, botsRoot, deptById))
     )
@@ -248,7 +250,7 @@ export async function buildPelagoOrgRosterSection(input: {
   const commandHints: string[] = []
   if (auth.manageSubordinates && directReports.length > 0) {
     commandHints.push(
-      `- **Dispatch directives downward**: \`${BOT_ORCA_CLI} bot dispatch --to <subordinate|dept:Name> --title "<task>" --body "<details>" [--criteria "<done check>"] [--batch <batch-id> --notify each|batch_all] [--grant manage_own_rules,manage_own_soul]\`. Pelago's event engine automatically supervises subordinate runs and wakes you upon completion, failure, or stall — never poll subordinates.`,
+      `- **Dispatch directives downward**: \`${BOT_ORCA_CLI} bot dispatch --to <subordinate|dept:Name> --title "<task>" --body "<details>" [--criteria "<done check>"] [--batch <batch-id> --expected-count <N> --notify each|batch_all|fail_fast_cancel] [--grant manage_own_rules,manage_own_soul]\` (pass \`--expected-count <N>\` for multi-task fan-out batches; use \`--notify fail_fast_cancel\` to abort active siblings and short-circuit wake immediately on any failure/escalation). Pelago's event engine automatically supervises subordinate runs and wakes you upon completion, failure, or stall — never poll subordinates.`,
       `- **Supervise & accept/reject**: \`${BOT_ORCA_CLI} bot delegation list\`, \`${BOT_ORCA_CLI} bot delegation accept --id <D-xxx>\`, \`${BOT_ORCA_CLI} bot delegation reject --id <D-xxx> --feedback "<reason>"\`, \`${BOT_ORCA_CLI} bot delegation cancel --id <D-xxx>\`.`,
       `- **Configure subordinates**: \`${BOT_ORCA_CLI} bot configure --bot <subordinate> --append-soul "<rule>" [--inherit-soul true|false] [--paused true|false]\`.`
     )

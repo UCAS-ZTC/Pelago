@@ -104,6 +104,9 @@ export async function writeConcealedSecretClipboardText(text: string): Promise<v
         items['electron application/osclipboard;format="CanIncludeInClipboardHistory"'] = new Blob([
           new Uint8Array([0, 0, 0, 0])
         ])
+        items['electron application/osclipboard;format="CanUploadToCloudClipboard"'] = new Blob([
+          new Uint8Array([0, 0, 0, 0])
+        ])
       } else {
         items['electron application/osclipboard;format="org.nspasteboard.ConcealedType"'] =
           new Blob([new Uint8Array(0)])

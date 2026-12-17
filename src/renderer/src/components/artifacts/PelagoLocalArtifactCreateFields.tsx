@@ -1,10 +1,21 @@
-// Mode switcher and Verify/Extract form fields for PelagoLocalArtifactCreateDialog.
-import { FileCheck2, Sparkles } from 'lucide-react'
+// Mode switcher, source input selector, and Verify/Extract form fields for PelagoLocalArtifactCreateDialog.
+import { FileCheck2, FileText, FolderOpen, Sparkles } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useTranslate } from '@/i18n/use-translate'
-import type { ArtifactCreateMode } from './pelago-local-artifact-create-helpers'
+import { cn } from '@/lib/class-names'
+import { PELAGO_ROUTABLE_TIERS } from '../../../../shared/ztc-bots/pelago-model-registry-schema'
+import {
+  pelagoTierActiveClass,
+  pelagoTierLabel
+} from '@/components/settings/bots/ztc-shared/pelago-model-registry-labels'
+import type {
+  ArtifactCreateMode,
+  ArtifactExtractModelTier,
+  ArtifactSourceInputMode
+} from './pelago-local-artifact-create-helpers'
 
 const TAB_ACTIVE_CLASS =
   'flex items-center justify-between gap-2 rounded-lg border border-primary bg-accent/70 px-3 py-2 text-left text-xs font-medium text-foreground'
@@ -61,24 +72,79 @@ export function PelagoLocalArtifactCreateModeTabs({
   )
 }
 
+export function PelagoLocalArtifactSourceToggle({
+  sourceMode,
+  busy,
+  onSelectSourceMode
+}: {
+  sourceMode: ArtifactSourceInputMode
+  busy: boolean
+  onSelectSourceMode: (next: ArtifactSourceInputMode) => void
+}): React.JSX.Element {
+  const t = useTranslate()
+  return (
+    <div className="space-y-1.5">
+      <Label>{t('pelago.artifacts.sourceInputLabel', 'Source Input')}</Label>
+      <div
+        role="radiogroup"
+        aria-label={t('pelago.artifacts.sourceInputLabel', 'Source Input')}
+        className="grid grid-cols-2 gap-1.5"
+      >
+        <Button
+          type="button"
+          size="xs"
+          role="radio"
+          aria-checked={sourceMode === 'file'}
+          variant={sourceMode === 'file' ? 'default' : 'outline'}
+          disabled={busy}
+          onClick={() => onSelectSourceMode('file')}
+        >
+          <FolderOpen className="size-3" aria-hidden />
+          {t('pelago.artifacts.sourceModeFile', 'Local File')}
+        </Button>
+        <Button
+          type="button"
+          size="xs"
+          role="radio"
+          aria-checked={sourceMode === 'text'}
+          variant={sourceMode === 'text' ? 'default' : 'outline'}
+          disabled={busy}
+          onClick={() => onSelectSourceMode('text')}
+        >
+          <FileText className="size-3" aria-hidden />
+          {t('pelago.artifacts.sourceModeText', 'Paste Text')}
+        </Button>
+      </div>
+    </div>
+  )
+}
+
 export function PelagoLocalArtifactCreateModeFields({
   mode,
   busy,
   claimsText,
   instructions,
   classesText,
+  modelTier,
+  customModelSpec,
   onClaimsChange,
   onInstructionsChange,
-  onClassesChange
+  onClassesChange,
+  onModelTierChange,
+  onCustomModelSpecChange
 }: {
   mode: ArtifactCreateMode
   busy: boolean
   claimsText: string
   instructions: string
   classesText: string
+  modelTier: ArtifactExtractModelTier
+  customModelSpec: string
   onClaimsChange: (next: string) => void
   onInstructionsChange: (next: string) => void
   onClassesChange: (next: string) => void
+  onModelTierChange: (next: ArtifactExtractModelTier) => void
+  onCustomModelSpecChange: (next: string) => void
 }): React.JSX.Element {
   const t = useTranslate()
   if (mode === 'verify') {
@@ -138,6 +204,69 @@ export function PelagoLocalArtifactCreateModeFields({
           onChange={(e) => onClassesChange(e.target.value)}
           disabled={busy}
           placeholder={t('pelago.artifacts.classesPlaceholder', 'metric, date, risk, owner')}
+        />
+      </div>
+      <div className="space-y-1.5">
+        <Label>{t('pelago.artifacts.modelTierLabel', 'Extraction Model Tier')}</Label>
+        <div
+          role="radiogroup"
+          aria-label={t('pelago.artifacts.modelTierLabel', 'Extraction Model Tier')}
+          className="flex flex-wrap items-center gap-1.5"
+        >
+          <button
+            type="button"
+            role="radio"
+            aria-checked={!customModelSpec.trim() && modelTier === 'auto'}
+            disabled={busy}
+            onClick={() => {
+              onModelTierChange('auto')
+              onCustomModelSpecChange('')
+            }}
+            className={cn(
+              'rounded-md border px-2 py-0.5 text-2xs transition-colors',
+              !customModelSpec.trim() && modelTier === 'auto'
+                ? 'border-primary/50 bg-primary/10 font-medium text-primary'
+                : 'border-border text-muted-foreground hover:text-foreground'
+            )}
+          >
+            {t('pelago.artifacts.modelTierAuto', 'Auto')}
+          </button>
+          {PELAGO_ROUTABLE_TIERS.map((tier) => {
+            const active = !customModelSpec.trim() && modelTier === tier
+            return (
+              <button
+                key={tier}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                disabled={busy}
+                onClick={() => {
+                  onModelTierChange(tier)
+                  onCustomModelSpecChange('')
+                }}
+                className={cn(
+                  'rounded-md border px-2 py-0.5 text-2xs transition-colors',
+                  active
+                    ? pelagoTierActiveClass(tier)
+                    : 'border-border text-muted-foreground hover:text-foreground'
+                )}
+              >
+                {pelagoTierLabel(t, tier)}
+              </button>
+            )
+          })}
+        </div>
+        <Input
+          variant="code"
+          density="compact"
+          aria-label={t('pelago.artifacts.customModelSpecLabel', 'Custom model spec (optional)')}
+          value={customModelSpec}
+          onChange={(e) => onCustomModelSpecChange(e.target.value)}
+          disabled={busy}
+          placeholder={t(
+            'pelago.artifacts.customModelSpecPlaceholder',
+            'Or pin provider@model (e.g. openai@gpt-5-mini)'
+          )}
         />
       </div>
     </>

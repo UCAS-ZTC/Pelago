@@ -198,25 +198,18 @@ export function countPipelineNodes(root: PelagoPipelineNode): number {
 export function validatePipelineAstStructure(
   root: PelagoPipelineSequenceNode,
   defaultState?: Record<string, unknown>,
-  selfPipelineId?: string
+  selfPipelineId?: string,
+  options?: { allowUnboundMemorySinks?: boolean }
 ): string | null {
-  if (hasForbiddenJsonKey(root)) {
-    return 'Pipeline AST contains forbidden prototype keys.'
-  }
-  if (defaultState && hasForbiddenJsonKey(defaultState)) {
-    return 'Pipeline defaultState contains forbidden keys.'
-  }
-  if (root.steps.length === 0) {
-    return 'Pipeline must define at least one step.'
-  }
+  if (hasForbiddenJsonKey(root)) { return 'Pipeline AST contains forbidden prototype keys.' }
+  if (defaultState && hasForbiddenJsonKey(defaultState)) { return 'Pipeline defaultState contains forbidden keys.' }
+  if (root.steps.length === 0) { return 'Pipeline must define at least one step.' }
   const seenIds = new Set<string>()
   let totalNodes = 0
   let error: string | null = null
 
   walkPipelineNodes(root, (node, depth) => {
-    if (error) {
-      return
-    }
+    if (error) { return }
     totalNodes += 1
     if (totalNodes > PELAGO_MAX_AST_NODES) {
       error = `Pipeline exceeds maximum node limit (${PELAGO_MAX_AST_NODES}).`
@@ -231,12 +224,7 @@ export function validatePipelineAstStructure(
       error = 'Every pipeline node must have a non-empty id.'
       return
     }
-    if (
-      id === '__proto__' ||
-      id === 'constructor' ||
-      id === 'prototype' ||
-      id in Object.prototype
-    ) {
+    if (id === '__proto__' || id === 'constructor' || id === 'prototype' || id in Object.prototype) {
       error = `Forbidden pipeline node id "${id}".`
       return
     }
@@ -260,11 +248,7 @@ export function validatePipelineAstStructure(
         error = `Loop node "${id}" must contain at least one body step.`
         return
       }
-      if (
-        !Number.isInteger(node.maxIterations) ||
-        node.maxIterations < 1 ||
-        node.maxIterations > PELAGO_MAX_LOOP_ITERATIONS
-      ) {
+      if (!Number.isInteger(node.maxIterations) || node.maxIterations < 1 || node.maxIterations > PELAGO_MAX_LOOP_ITERATIONS) {
         error = `Loop node "${id}" maxIterations must be between 1 and ${PELAGO_MAX_LOOP_ITERATIONS}.`
         return
       }
@@ -290,7 +274,7 @@ export function validatePipelineAstStructure(
         error = `Grounding gate "${id}" minGroundingRate must be between 0 and 1.`
       }
     }
-    if ((node.kind === 'agent_step' || node.kind === 'remote_agent_step') && node.sinks) {
+    if (!options?.allowUnboundMemorySinks && (node.kind === 'agent_step' || node.kind === 'remote_agent_step') && node.sinks) {
       for (const sink of node.sinks) {
         if (sink.kind === 'append_memory') {
           if (sink.scope === 'department' && !sink.departmentId?.trim()) {

@@ -324,7 +324,8 @@ describe('[P0-8] Plan A Settings Alignment across Accounts, Stats, Agents, Chat,
       expect(screen.getByText('42')).toBeTruthy()
     })
     expect(mocks.fetchFinops).toHaveBeenCalledWith({ windowDays: 7 }, { kind: 'local' })
-    expect(screen.getByText('150.0k')).toBeTruthy()
+    // Total tokens includes input (120k) + output (30k) + cacheRead (15k) = 165.0k (P2-44).
+    expect(screen.getByText('165.0k')).toBeTruthy()
     expect(screen.getByText('$1.40')).toBeTruthy()
     expect(screen.getByText('60% ($2.10)')).toBeTruthy()
     expect(screen.getByText('Chief of Staff')).toBeTruthy()
@@ -387,7 +388,7 @@ describe('[P0-8] Plan A Settings Alignment across Accounts, Stats, Agents, Chat,
     expect(screen.getByText(/Generate chat titles with Antigravity/i)).toBeTruthy()
   })
 
-  it('SessionHistorySettingsPane shows honest Plan A notice, disables Open without a code worktree, and switches to Engineering Mode when one exists', async () => {
+  it('SessionHistorySettingsPane shows accurate Pelago Direct + CLI notice and opens Vault sidebar without forcing Engineering Mode', async () => {
     const { rerender } = render(
       <TooltipProvider>
         <SessionHistorySettingsPane
@@ -397,9 +398,12 @@ describe('[P0-8] Plan A Settings Alignment across Accounts, Stats, Agents, Chat,
       </TooltipProvider>
     )
 
-    expect(screen.getByText(/Session History indexes external CLI transcripts/i)).toBeTruthy()
-    const disabledOpenBtn = screen.getByRole('button', { name: /^Open$/i }) as HTMLButtonElement
-    expect(disabledOpenBtn.disabled).toBe(true)
+    expect(
+      screen.getByText(/Session History indexes Pelago Direct & external CLI sessions/i)
+    ).toBeTruthy()
+    // Pure Company mode with Pelago Direct bots (0 code worktrees) still enables Open.
+    const companyOpenBtn = screen.getByRole('button', { name: /^Open$/i }) as HTMLButtonElement
+    expect(companyOpenBtn.disabled).toBe(false)
 
     useAppStore.setState({
       worktreesByRepo: {
@@ -426,8 +430,7 @@ describe('[P0-8] Plan A Settings Alignment across Accounts, Stats, Agents, Chat,
     const enabledOpenBtn = screen.getByRole('button', { name: /^Open$/i }) as HTMLButtonElement
     expect(enabledOpenBtn.disabled).toBe(false)
     fireEvent.click(enabledOpenBtn)
-    expect(mocks.switchTier).toHaveBeenCalledWith('pro', { exitZen: true })
-    expect(mocks.openCodeWorkspace).toHaveBeenCalled()
+    expect(mocks.switchTier).not.toHaveBeenCalled()
     await waitFor(() => {
       expect(useAppStore.getState().rightSidebarTab).toBe('vault')
       expect(useAppStore.getState().rightSidebarOpen).toBe(true)

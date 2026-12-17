@@ -7,8 +7,8 @@
 For local, source-grounded evidence artifacts (works offline with zero cloud sign-in), use `bot artifact`:
 
 ```text
-ORCA bot artifact extract --file <path> [--title <text>] [--json]
-ORCA bot artifact verify <artifact-id> [--json]
+ORCA bot artifact extract (--file <path> | --text <str>) --instructions "<prompt>" [--title <text>] [--json]
+ORCA bot artifact verify --title "<title>" (--file <path> | --text <str>) (--claims-file <path|-> | --claims-json '<json>') [--json]
 ORCA bot artifact list [--json]
 ORCA bot artifact show <artifact-id> --json
 ORCA bot artifact remove <artifact-id> --json

@@ -18,6 +18,7 @@ import {
   endedChatTurnRow,
   readEndedChatTurnOpener
 } from '../external-conversations/external-conversation-turn-opener'
+import { scrubDirectToolText } from '../pelago-direct/pelago-direct-output-sanitizer'
 import {
   sendAgentTurn,
   type StructuredAgentTurnHost,
@@ -234,5 +235,61 @@ export function removePendingImDelivery(
     map.delete(sessionId)
   } else {
     map.set(sessionId, next)
+  }
+}
+
+export type ImReplyDeliverFn = (input: {
+  channel: ImBridgeChannelId
+  dmChatId: string
+  replyToMessageId?: string
+  botName: string
+  text: string
+  failed?: boolean
+  plainTextFallback?: boolean
+}) => Promise<void>
+
+/** Delivers completed turn replies and sends a scrubbed plain-text fallback when primary delivery rejects. */
+export async function deliverCompletedImReplies(args: {
+  entries: readonly PendingImDelivery[]
+  safeReply: string
+  failed: boolean
+  secrets: readonly string[]
+  deliverReply: ImReplyDeliverFn
+}): Promise<void> {
+  const outcomes = await Promise.allSettled(
+    args.entries.map((entry) =>
+      args.deliverReply({
+        channel: entry.channel,
+        dmChatId: entry.dmChatId,
+        replyToMessageId: entry.replyToMessageId,
+        botName: entry.botName,
+        text: args.safeReply,
+        failed: args.failed
+      })
+    )
+  )
+  for (let i = 0; i < outcomes.length; i += 1) {
+    const outcome = outcomes[i]!
+    if (outcome.status !== 'rejected') {
+      continue
+    }
+    const entry = args.entries[i]!
+    const rawReason =
+      outcome.reason instanceof Error ? outcome.reason.message : String(outcome.reason)
+    const safeReason = scrubDirectToolText(rawReason, args.secrets).slice(0, 200)
+    console.warn(
+      `[im-bridge] turn reply delivery failed (${entry.channel}/${entry.botName}): ${safeReason}`
+    )
+    await args
+      .deliverReply({
+        channel: entry.channel,
+        dmChatId: entry.dmChatId,
+        replyToMessageId: entry.replyToMessageId,
+        botName: entry.botName,
+        text: `[Pelago] Failed to deliver reply from ${entry.botName} (${safeReason || 'transport error'}). Open Pelago Desktop to view the full output.`,
+        failed: true,
+        plainTextFallback: true
+      })
+      .catch(() => undefined)
   }
 }

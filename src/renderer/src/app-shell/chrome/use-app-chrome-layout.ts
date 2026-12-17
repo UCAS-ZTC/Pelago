@@ -139,11 +139,13 @@ export function useAppChromeLayout() {
     rightSidebarTab,
     shouldMountTerminalWorkbench,
     showSidebar,
-    // Suppress empty right sidebar on the empty Code landing screen; reappears automatically once a workspace opens.
+    // Suppress empty right sidebar on the empty Code landing screen; reappears once a workspace or Vault search opens.
     showRightSidebarControls: canShowRightSidebarForState({
       activeView,
       hasActiveWorktree,
-      creationLayoutActive
+      creationLayoutActive,
+      rightSidebarOpen,
+      rightSidebarTab
     }),
     showTitlebarAppName: settings?.showTitlebarAppName !== false,
     showTitlebarExpandButton: workspaceChromeActive && !hasTabBar && effectiveActiveTabExpanded,

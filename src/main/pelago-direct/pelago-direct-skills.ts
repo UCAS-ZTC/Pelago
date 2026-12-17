@@ -1,7 +1,7 @@
 // Discovers Bot Own Skills, Company Shared Skills, and Verified Linked Project Skill dirs for Pelago Direct.
 import { lstat, realpath } from 'node:fs/promises'
 import { basename, dirname, join, relative, resolve } from 'node:path'
-import { hasAppEnvironment } from '../../shared/app-lifecycle/app-environment'
+import { getAppEnvironment, hasAppEnvironment } from '../../shared/app-lifecycle/app-environment'
 import type { Bot } from '../../shared/bot-types'
 import { BOT_OWN_SKILLS_FOLDER } from '../../shared/bots/bot-package'
 import {
@@ -86,15 +86,24 @@ export async function discoverPelagoDirectSkills(input: {
     | null
   linkedProjects: readonly LinkedSkillProject[]
   botsRoot?: string
+  homeDir?: string | null
 }): Promise<{ skillsPrompt: string | null; readonlyAllowedDirs: string[] }> {
   const allowedDirSet = new Set<string>()
   let ownSkills: DirectDiscoveredSkill[] = []
   let sharedSkills: DirectDiscoveredSkill[] = []
+  let globalSkills: DirectDiscoveredSkill[] = []
   const realLaunch = await realpath(input.launchDirectory).catch(() => null)
   const resolvedBotsRoot = input.botsRoot ?? (hasAppEnvironment() ? botsRootFolder() : null)
   const realBotsRoot = resolvedBotsRoot
     ? await realpath(resolvedBotsRoot).catch(() => null)
     : null
+  const resolvedHomeDir =
+    input.homeDir !== undefined
+      ? input.homeDir
+      : input.botsRoot === undefined && hasAppEnvironment()
+        ? getAppEnvironment().getPath('home')
+        : null
+  const realHomeDir = resolvedHomeDir ? await realpath(resolvedHomeDir).catch(() => null) : null
 
   const scanSharedSkills = async (): Promise<void> => {
     if (!realBotsRoot) {
@@ -170,6 +179,36 @@ export async function discoverPelagoDirectSkills(input: {
       ownSkills = workspaceSkills
     }
     await scanSharedSkills()
+    // Engineering Mode (owner only, never bots): also discover user-managed global skills (`~/.agents/skills`, `~/.claude/skills`).
+    if (realHomeDir && realHomeDir !== realLaunch) {
+      const seenGlobal = new Set<string>([
+        ...ownSkills.map((s) => s.name.toLowerCase()),
+        ...sharedSkills.map((s) => s.name.toLowerCase())
+      ])
+      const discoveredGlobal: DirectDiscoveredSkill[] = []
+      for (const relSub of ENGINEERING_SKILL_SUBDIRS) {
+        const subDir = await resolveSafeContainedSubdir(realHomeDir, join(realHomeDir, relSub))
+        if (!subDir) {
+          continue
+        }
+        const scanned = await scanContainedSkillsDir(subDir)
+        if (!scanned) {
+          continue
+        }
+        for (const dir of scanned.skillDirs) {
+          allowedDirSet.add(dir)
+        }
+        for (const skill of scanned.skills) {
+          const key = skill.name.toLowerCase()
+          if (!seenGlobal.has(key)) {
+            seenGlobal.add(key)
+            discoveredGlobal.push(skill)
+          }
+        }
+      }
+      discoveredGlobal.sort((a, b) => a.name.localeCompare(b.name))
+      globalSkills = discoveredGlobal
+    }
   }
 
   for (const linkedDir of await collectVerifiedLinkedSkillDirs(input.linkedProjects)) {
@@ -179,7 +218,8 @@ export async function discoverPelagoDirectSkills(input: {
   const directSection = formatDirectSkillsSection(
     ownSkills,
     sharedSkills,
-    input.initialBot === null ? '### Workspace Skills' : '### Your Skills'
+    input.initialBot === null ? '### Workspace Skills' : '### Your Skills',
+    globalSkills
   )
   const linkedSection = linkedSkillsSection(input.linkedProjects, input.linkedProjects)
   const sections = [directSection, linkedSection].filter((part): part is string => Boolean(part))

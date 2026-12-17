@@ -9,6 +9,7 @@ import {
   SelectTrigger,
   SelectValue
 } from '@/components/ui/select'
+import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
@@ -268,6 +269,20 @@ export function PelagoPipelineAgentStepFields({
           </Button>
         ) : null}
       </div>
+
+      <label className="flex w-fit cursor-pointer items-center gap-2 text-3xs text-muted-foreground">
+        <Switch
+          checked={node.retryable === true}
+          onCheckedChange={(checked) => onChange({ ...node, retryable: checked ? true : undefined })}
+          aria-label={t('pelago.pipelines.stepRetryableLabel', 'Retry once on transient error')}
+        />
+        <span>
+          {t(
+            'pelago.pipelines.stepRetryableLabel',
+            'Auto-retry once on transient network/rate-limit error (retryable)'
+          )}
+        </span>
+      </label>
 
       <Textarea
         rows={2}

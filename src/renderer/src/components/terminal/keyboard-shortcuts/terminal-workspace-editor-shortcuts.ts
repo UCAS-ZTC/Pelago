@@ -1,4 +1,10 @@
-import { isPelagoIdeDedicatedEditorActive } from '@/pelago-shell/pelago-ide-layout-store'
+import { focusTerminalTabSurface } from '@/components/terminal-pane/input/focus/focus-terminal-tab-surface'
+import {
+  getPelagoIdeLayoutState,
+  isPelagoIdeDedicatedEditorActive,
+  togglePelagoIdeBottomTerminal
+} from '@/pelago-shell/pelago-ide-layout-store'
+import { matchesPelagoIdeBottomTerminalShortcut } from '../../../../../shared/keybindings/pelago-ide-shortcuts'
 import type { KeybindingActionId } from '../../../../../shared/keybindings/types'
 import { useAppStore } from '../../../store/index'
 import {
@@ -11,19 +17,41 @@ import { runAfterEditorFramesFlush } from '../../editor/save/flush/editor-pendin
 import { canToggleChangesModeForFile } from '../../editor/view-mode/editor-panel-file-mode'
 
 type EditorShortcutContext = {
+  activeWorktreeId: string
   event: KeyboardEvent
   floatingWorkspaceFocused: boolean
   matchShortcut: (actionId: KeybindingActionId) => boolean
   notifyTerminalCapture: (actionId: KeybindingActionId) => void
+  shortcutPlatform: NodeJS.Platform
 }
 
 // Return false for unclaimed chords so remaining workspace shortcuts can handle them.
 export function handleTerminalWorkspaceEditorShortcut({
+  activeWorktreeId,
   event,
   floatingWorkspaceFocused,
   matchShortcut,
-  notifyTerminalCapture
+  notifyTerminalCapture,
+  shortcutPlatform
 }: EditorShortcutContext): boolean {
+  if (
+    !event.repeat &&
+    !floatingWorkspaceFocused &&
+    matchesPelagoIdeBottomTerminalShortcut(event, shortcutPlatform) &&
+    togglePelagoIdeBottomTerminal(activeWorktreeId)
+  ) {
+    event.preventDefault()
+    event.stopPropagation()
+    const layout = getPelagoIdeLayoutState()
+    if (layout.bottomOpen && layout.bottomTab === 'terminal') {
+      const state = useAppStore.getState()
+      const activeTabId = state.activeTabIdByWorktree[activeWorktreeId] ?? state.activeTabId
+      if (activeTabId) {
+        focusTerminalTabSurface(activeTabId)
+      }
+    }
+    return true
+  }
   // Save fallback for focus outside the editor; editor-local handlers own focused saves.
   if (!event.repeat && matchShortcut('editor.save')) {
     const target = event.target instanceof HTMLElement ? event.target : null

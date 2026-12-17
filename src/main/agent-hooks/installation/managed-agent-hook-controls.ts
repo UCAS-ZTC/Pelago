@@ -268,9 +268,18 @@ export async function applyAgentStatusHooksEnabled(
       ? getManagedAgentHookStatuses()
       : await removeManagedAgentHooks()
   }
-  const disabled = normalizeDisabledTuiAgents(settings?.disabledTuiAgents).filter(
-    isManagedAgentHookTarget
+  const candidateTargets = options.agents
+    ? [...new Set(options.agents)]
+    : MANAGED_AGENT_HOOK_REMOVERS.map(([agent]) => agent)
+  const disabledSet = new Set<AgentHookTarget>(
+    normalizeDisabledTuiAgents(settings?.disabledTuiAgents).filter(isManagedAgentHookTarget)
   )
+  for (const agent of candidateTargets) {
+    if (!isExternalAgentVisibleInPelago(agent, settings)) {
+      disabledSet.add(agent)
+    }
+  }
+  const disabled = [...disabledSet]
   const installed = await installManagedAgentHooks(settings, options)
   const disabledToRemove = options.shouldContinue
     ? disabled.filter((agent) => !options.shouldContinue?.(agent))

@@ -13,17 +13,77 @@ import {
   isImBotSessionWorking,
   switchImBotModel
 } from './im-bridge-bot-controls'
-import type { ImBridgeChannelTransports } from './im-bridge-channel-transports'
+import { ImBridgeChannelTransports } from './im-bridge-channel-transports'
 import { ImBridgeChatRouter } from './im-bridge-chat-router'
 import { ImBridgeCommandRouter } from './im-bridge-command-router'
 import { defaultImBridgeConfigPath, type ImBridgeConfigStore } from './im-bridge-config-store'
+import { dispatchInboundImMessage } from './im-bridge-owner-dispatch'
 import type { ImBridgePairingStore } from './im-bridge-pairing-store'
+import {
+  createImBridgeApprovalStateStore,
+  createTelegramOffsetStore,
+  defaultImBridgeApprovalsStatePath,
+  defaultImBridgeTelegramOffsetPath
+} from './im-bridge-state-store'
+
+export function createRuntimeImBridgeTransports(args: {
+  configStore: ImBridgeConfigStore
+  getCommandRouter: () => ImBridgeCommandRouter
+  getChatRouter: () => ImBridgeChatRouter
+  getApprovalSync: () => ImBridgeApprovalSync
+  getBriefingScheduler: () => ImBridgeBriefingScheduler
+  isDisposed: () => boolean
+  notifyChanged: () => void
+  persistState: boolean
+}): ImBridgeChannelTransports {
+  const transports = new ImBridgeChannelTransports({
+    onInboundMessage: (msg) =>
+      args.isDisposed()
+        ? Promise.resolve()
+        : dispatchInboundImMessage(
+            {
+              configStore: args.configStore,
+              commandRouter: args.getCommandRouter(),
+              chatRouter: args.getChatRouter(),
+              transports,
+              notifyChanged: () => {
+                args.notifyChanged()
+                void args.configStore
+                  .readConfig()
+                  .then(({ config }) => {
+                    if (!args.isDisposed()) {
+                      args.getBriefingScheduler().sync(config)
+                    }
+                  })
+                  .catch(() => undefined)
+              }
+            },
+            msg
+          ),
+    onCallbackTap: (input) => args.getApprovalSync().handleCallbackTap(input),
+    onTelegramUsernameLearned: (username) => {
+      if (!args.isDisposed()) {
+        void args.configStore.setTelegramBotUsername(username).catch(() => undefined)
+      }
+    },
+    onStatusChanged: () => args.notifyChanged(),
+    ...(args.persistState
+      ? {
+          telegramOffsetStore: createTelegramOffsetStore(
+            defaultImBridgeTelegramOffsetPath(defaultImBridgeConfigPath())
+          )
+        }
+      : {})
+  })
+  return transports
+}
 
 export function createRuntimeImBridgeApprovalSync(args: {
   runtime: () => OrcaRuntimeService
   configStore: ImBridgeConfigStore
   transports: ImBridgeChannelTransports
   collectSecrets: () => Promise<string[]>
+  persistState: boolean
 }): ImBridgeApprovalSync {
   return new ImBridgeApprovalSync({
     readConfig: async () => (await args.configStore.readConfig()).config,
@@ -33,7 +93,14 @@ export function createRuntimeImBridgeApprovalSync(args: {
     botNameForSession: (sid) => botOfSession(args.runtime().bots, sid)?.name,
     sendApprovalCard: (input) => args.transports.sendApprovalCard(input),
     updateApprovalCard: (input) => args.transports.updateApprovalCard(input),
-    collectSecrets: args.collectSecrets
+    collectSecrets: args.collectSecrets,
+    ...(args.persistState
+      ? {
+          stateStore: createImBridgeApprovalStateStore(
+            defaultImBridgeApprovalsStatePath(defaultImBridgeConfigPath())
+          )
+        }
+      : {})
   })
 }
 
@@ -47,14 +114,22 @@ export function createRuntimeImBridgeChatRouter(args: {
     listDepartments: () => args.runtime().pelagoOrg.listDepartments(),
     ensureBotChatSession: (botId) => runtimeBotChats(args.runtime()).ensure(botId),
     requireHost: () => requireStructuredHost(args.runtime()),
-    deliverReply: async ({ channel, dmChatId, replyToMessageId, botName, text, failed }) => {
+    deliverReply: async ({
+      channel,
+      dmChatId,
+      replyToMessageId,
+      botName,
+      text,
+      failed,
+      plainTextFallback
+    }) => {
       await args.transports.sendTextOrMarkdown({
         channel,
         dmChatId,
         replyToMessageId,
-        title: failed ? `${botName} · Error` : botName,
+        ...(plainTextFallback ? {} : { title: failed ? `${botName} · Error` : botName }),
         text,
-        markdown: true,
+        markdown: !plainTextFallback,
         template: failed ? 'red' : 'blue'
       })
     },

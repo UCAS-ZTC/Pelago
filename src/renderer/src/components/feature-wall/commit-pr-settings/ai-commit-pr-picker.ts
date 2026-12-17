@@ -20,14 +20,16 @@ export function aiCommitPrPickerEntry(
 ): AgentPickerEntry {
   const model = resolveCommitMessageSelectedModel(config, capability)
   const effort = resolveCommitMessageSelectedThinking(config, model)
+  const isDirect = capability.id === 'pelago-direct'
+  const choices = { model: model.id, ...(effort ? { options: { effort } } : {}) }
   return {
     agent: capability.id,
     label: commitMessageAgentLabel(capability.id, capability),
-    rows: [{ agent: capability.id, kind: 'cli' }],
-    surfaces: ['terminal'],
-    defaultSurface: 'terminal',
-    terminal: { model: model.id, ...(effort ? { options: { effort } } : {}) },
-    structured: {},
+    rows: [{ agent: capability.id, kind: isDirect ? 'chat' : 'cli' }],
+    surfaces: [isDirect ? 'chat' : 'terminal'],
+    defaultSurface: isDirect ? 'chat' : 'terminal',
+    terminal: choices,
+    structured: isDirect ? choices : {},
     arguments: '',
     textGeneration: {
       modelInArguments: false,

@@ -1,6 +1,7 @@
 import { SkillShareDialog } from './sharing/SkillShareDialog'
 import { SkillInstallDialog } from './installation/SkillInstallDialog'
 import { SkillInstallManagementDialog } from './installation/SkillInstallManagementDialog'
+import { CreateLocalSkillDialog } from './creation/CreateLocalSkillDialog'
 import type { DiscoveredSkill } from '../../../../shared/skills/discovery/skills'
 
 export function SkillsPageDialogs({
@@ -8,17 +9,27 @@ export function SkillsPageDialogs({
   installLink,
   installOpen,
   managementOpen,
+  createSkillOpen,
+  createSkillDefaultScope,
+  sharedSkillsDir,
   onCloseShare,
   onInstallOpenChange,
-  onManagementOpenChange
+  onManagementOpenChange,
+  onCreateSkillOpenChange,
+  onSkillCreated
 }: {
   shareSkills: DiscoveredSkill[]
   installLink: string
   installOpen: boolean
   managementOpen: boolean
+  createSkillOpen: boolean
+  createSkillDefaultScope: 'project' | 'shared'
+  sharedSkillsDir: string | null
   onCloseShare: () => void
   onInstallOpenChange: (open: boolean) => void
   onManagementOpenChange: (open: boolean) => void
+  onCreateSkillOpenChange: (open: boolean) => void
+  onSkillCreated: () => void
 }): React.JSX.Element {
   return (
     <>
@@ -38,6 +49,13 @@ export function SkillsPageDialogs({
         onOpenChange={onInstallOpenChange}
       />
       <SkillInstallManagementDialog open={managementOpen} onOpenChange={onManagementOpenChange} />
+      <CreateLocalSkillDialog
+        open={createSkillOpen}
+        onOpenChange={onCreateSkillOpenChange}
+        sharedSkillsDir={sharedSkillsDir}
+        defaultScope={createSkillDefaultScope}
+        onCreated={onSkillCreated}
+      />
     </>
   )
 }

@@ -1,5 +1,6 @@
 import {
   canLaunchSourceControlSectionAgentInPlace,
+  resolveNestedFolderDirectLaunch,
   showSourceControlAgentStartedIn
 } from './section-agent-placement'
 import type { ExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
@@ -28,6 +29,7 @@ import {
   pickSourceControlLaunchAgent,
   readSourceControlLaunchRecipeAgentId
 } from '../../../../../../shared/source-control/ai/source-control-launch-agent-selection'
+import { isExternalAgentVisibleInPelago } from '../../../../../../shared/agent-launch/catalog/pelago-external-agent-policy'
 import { isTuiAgentEnabled } from '../../../../../../shared/agent-launch/catalog/tui-agent-selection'
 import {
   projectSelectedSourceControlActionLaunch,
@@ -198,9 +200,11 @@ export async function launchSourceControlRecoveryAgentWithDefault({
     return !(wtPath && parseWslUncPath(wtPath))
   }
   const enabledExternalAgents =
-    preferences.pelagoEnabledExternalAgents ?? liveStore.settings?.pelagoEnabledExternalAgents
+    preferences.pelagoEnabledExternalAgents ??
+    liveStore.settings?.pelagoEnabledExternalAgents ??
+    []
   const opensAsChat = (agent: TuiAgent): boolean =>
-    !placementWorkspaceId &&
+    (!placementWorkspaceId || agent === 'pelago-direct') &&
     (agent !== 'pelago-direct' || isLocalNativeForDirect()) &&
     agentChoiceMayOpenAsChat(
       useAppStore.getState(),
@@ -213,7 +217,11 @@ export async function launchSourceControlRecoveryAgentWithDefault({
   if (
     savedAgent &&
     ((!detectedAgents.includes(savedAgent) && !opensAsChat(savedAgent)) ||
-      !isTuiAgentEnabled(savedAgent, preferences.disabledTuiAgents))
+      !isTuiAgentEnabled(savedAgent, preferences.disabledTuiAgents) ||
+      !isExternalAgentVisibleInPelago(savedAgent, {
+        disabledTuiAgents: preferences.disabledTuiAgents,
+        pelagoEnabledExternalAgents: enabledExternalAgents
+      }))
   ) {
     toast.error(copy.savedAgentUnavailable)
     return false
@@ -230,11 +238,18 @@ export async function launchSourceControlRecoveryAgentWithDefault({
     toast.error(copy.noEnabledAgent)
     return false
   }
+  const nestedLaunch = resolveNestedFolderDirectLaunch({
+    placementWorkspaceId,
+    inPlace,
+    initialCwd,
+    agent,
+    prompt
+  })
   const { commandInput, ...projection } = projectSelectedSourceControlActionLaunch(
     savedRecipe,
     agent,
     {
-      renderedPrompt: prompt,
+      renderedPrompt: nestedLaunch.prompt,
       settings: store.settings
     }
   )
@@ -251,10 +266,12 @@ export async function launchSourceControlRecoveryAgentWithDefault({
           activeGroupId ??
           placementWorkspaceId ??
           activeWorktreeId),
-    ...((!placementWorkspaceId || inPlace) && initialCwd ? { initialCwd } : {}),
+    ...(nestedLaunch.initialCwd ? { initialCwd: nestedLaunch.initialCwd } : {}),
     prompt: commandInput,
     ...projection,
-    ...(placementWorkspaceId ? { requestedSurface: 'terminal' as const } : {}),
+    ...(placementWorkspaceId && !nestedLaunch.isNestedFolderDirect
+      ? { requestedSurface: 'terminal' as const }
+      : {}),
     ...(executionHostId ? { selectedExecutionHostId: executionHostId } : {}),
     promptDelivery: 'submit-after-ready',
     launchPlatform: activeSourceControlLaunchPlatform,

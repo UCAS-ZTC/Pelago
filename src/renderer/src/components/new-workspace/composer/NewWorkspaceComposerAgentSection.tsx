@@ -42,10 +42,35 @@ export function NewWorkspaceComposerAgentSection({
   advancedOpen,
   advancedLocked = false,
   onToggleAdvanced,
+  visibleQuickAgents,
   defaultTuiAgent,
   handleSetDefaultAgent
 }: NewWorkspaceComposerAgentSectionProps): React.JSX.Element {
   const t = useTranslate()
+  const visibleAgentIds = React.useMemo(
+    () => new Set(visibleQuickAgents.map((agent) => agent.id)),
+    [visibleQuickAgents]
+  )
+  const filteredModel = React.useMemo(() => {
+    const baseModel = agentSurfaceRows?.model
+    if (!baseModel) {
+      return {
+        state: 'loading' as const,
+        placeholderCount: Math.max(visibleQuickAgents.length, 2)
+      }
+    }
+    if (baseModel.state !== 'settled') {
+      return baseModel
+    }
+    return {
+      ...baseModel,
+      rows: baseModel.rows.filter((row) => visibleAgentIds.has(row.agent))
+    }
+  }, [agentSurfaceRows?.model, visibleAgentIds, visibleQuickAgents.length])
+  const visibleQuickAgent =
+    quickAgent && (filteredModel.state !== 'settled' || visibleAgentIds.has(quickAgent))
+      ? quickAgent
+      : null
   return (
     <>
       <div className="min-w-0 space-y-1" data-contextual-tour-target="workspace-creation-agent">
@@ -76,8 +101,8 @@ export function NewWorkspaceComposerAgentSection({
           </Tooltip>
         </div>
         <AgentLaunchPicker
-          model={agentSurfaceRows?.model ?? { state: 'loading', placeholderCount: 2 }}
-          agent={quickAgent}
+          model={filteredModel}
+          agent={visibleQuickAgent}
           value={agentPickerDraft}
           cli={agentSurfaceRows?.selection.cli === true}
           setupDisabled={agentSetupDisabled}

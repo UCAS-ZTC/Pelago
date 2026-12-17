@@ -2,30 +2,20 @@
 // Supports optional bounded wake/restart catch-up (`catchUpWindowMinutes`) with persisted deduplication.
 import type { PelagoPipelineDefinition } from '../../../shared/ztc-bots/pelago-pipeline-contract'
 import {
-  computeLatestPipelineCronRunInWindow,
-  computeNextPipelineCronRun
-} from '../../../shared/ztc-bots/pelago-pipeline-cron'
+  MAX_TIMER_SLICE_MS,
+  PELAGO_MAX_SCHEDULED_PIPELINES,
+  STATE_READ_RETRY_DELAY_MS,
+  TRANSIENT_RETRY_DELAY_MS,
+  buildSlotSnapshot,
+  minTimestamp,
+  pruneInactivePipelineSlots,
+  resolveColdCatchUpSlot,
+  resolveDueTargetSlot,
+  tryComputeNextRun,
+  type ArmedScheduleEntry
+} from './pelago-pipeline-scheduler-helpers'
 
-const MINUTE_MS = 60_000
-/** Catch normal timer jitter up to 2 minutes when catch-up is disabled. */
-const MAX_LATE_FIRE_WINDOW_MS = 2 * MINUTE_MS
-/** Cap single setTimeout slice at 6 hours to survive OS sleep/wake and 32-bit timer limits. */
-const MAX_TIMER_SLICE_MS = 6 * 60 * 60_000
-const TRANSIENT_RETRY_DELAY_MS = 60_000
-export const PELAGO_MAX_SCHEDULED_PIPELINES = 50
-
-function tryComputeNextRun(cron: string, fromMs: number, tz?: string | null): number | null {
-  try { return computeNextPipelineCronRun(cron, fromMs, tz) } catch { return null }
-}
-
-function tryComputeLatestInWindow(cron: string, floorMs: number, nowMs: number, tz?: string | null): number | null {
-  try { return computeLatestPipelineCronRunInWindow(cron, floorMs, nowMs, tz) } catch { return null }
-}
-
-type ArmedScheduleEntry = {
-  cronKey: string
-  nextRunAt: number
-}
+export { PELAGO_MAX_SCHEDULED_PIPELINES }
 
 export type PelagoPipelineCronStateStore = {
   read: () => Promise<Record<string, number>>
@@ -49,6 +39,7 @@ export class PelagoPipelineScheduler {
   private stateLoaded = false
   private readonly armedByPipeline = new Map<string, ArmedScheduleEntry>()
   private readonly lastFiredSlotByPipeline = new Map<string, number>()
+  private readonly pendingColdCatchUp = new Set<string>()
 
   constructor(private readonly deps: PelagoPipelineSchedulerDeps) {}
 
@@ -91,14 +82,8 @@ export class PelagoPipelineScheduler {
   }
 
   private async persistSlots(): Promise<void> {
-    if (!this.deps.stateStore || this.disposed) {
-      return
-    }
-    const snapshot = Object.create(null) as Record<string, number>
-    for (const [pipelineId, slot] of this.lastFiredSlotByPipeline) {
-      snapshot[pipelineId] = slot
-    }
-    await this.deps.stateStore.write(snapshot).catch(() => undefined)
+    if (!this.deps.stateStore || this.disposed) { return }
+    await this.deps.stateStore.write(buildSlotSnapshot(this.lastFiredSlotByPipeline)).catch(() => undefined)
   }
 
   /** Re-computes next due timestamps and awaits completion (even when concurrent syncs overlap). */
@@ -204,9 +189,15 @@ export class PelagoPipelineScheduler {
       .slice(0, PELAGO_MAX_SCHEDULED_PIPELINES)
 
     if (scheduled.length === 0) {
+      const shouldPersistCleanup =
+        this.lastFiredSlotByPipeline.size > 0 || this.armedByPipeline.size > 0
       this.armedByPipeline.clear()
       this.lastFiredSlotByPipeline.clear()
+      this.pendingColdCatchUp.clear()
       this.stateLoaded = false
+      if (shouldPersistCleanup) {
+        await this.persistSlots()
+      }
       if (approvalCheck.nextTimeoutAt !== null && !this.disposed) {
         this.armTimerAt(approvalCheck.nextTimeoutAt - this.now())
       }
@@ -219,19 +210,14 @@ export class PelagoPipelineScheduler {
     }
 
     const activeIds = new Set(scheduled.map((d) => d.pipelineId))
-    let prunedSlots = false
-    for (const id of this.armedByPipeline.keys()) {
-      if (!activeIds.has(id)) {
-        this.armedByPipeline.delete(id)
-      }
-    }
-    for (const id of this.lastFiredSlotByPipeline.keys()) {
-      if (!activeIds.has(id)) {
-        this.lastFiredSlotByPipeline.delete(id)
-        prunedSlots = true
-      }
-    }
-    if (prunedSlots) {
+    if (
+      pruneInactivePipelineSlots(
+        activeIds,
+        this.armedByPipeline,
+        this.lastFiredSlotByPipeline,
+        this.pendingColdCatchUp
+      )
+    ) {
       await this.persistSlots()
     }
 
@@ -239,78 +225,63 @@ export class PelagoPipelineScheduler {
     let earliestNextTs: number | null = null
 
     for (const def of scheduled) {
-      if (this.disposed) {
-        return
-      }
+      if (this.disposed) { return }
       const sched = def.schedule!
-      const catchUpMinutes = Math.max(
-        0,
-        Math.min(1440, Math.floor(sched.catchUpWindowMinutes ?? 0))
-      )
+      const catchUpMinutes = Math.max(0, Math.min(1440, Math.floor(sched.catchUpWindowMinutes ?? 0)))
       const cronKey = `${sched.cron.trim()}|${sched.timezone?.trim() ?? ''}`
       let armed = this.armedByPipeline.get(def.pipelineId)
 
       if (!armed || armed.cronKey !== cronKey) {
-        const missedMs = !armed && catchUpMinutes > 0 && dedupStateReady
-          ? tryComputeLatestInWindow(sched.cron, Math.max(now - catchUpMinutes * MINUTE_MS, def.updatedAt), now, sched.timezone)
-          : null
-        const coldCatchUpSlot = missedMs !== null ? Math.floor(missedMs / MINUTE_MS) : null
         const nextRunAt = tryComputeNextRun(sched.cron, now, sched.timezone)
         if (nextRunAt === null) {
           this.armedByPipeline.delete(def.pipelineId)
+          this.pendingColdCatchUp.delete(def.pipelineId)
           continue
         }
+        const isColdArm = !armed
         armed = { cronKey, nextRunAt }
         this.armedByPipeline.set(def.pipelineId, armed)
-        if (coldCatchUpSlot !== null) {
-          await this.firePipelineIfAllowed(def, coldCatchUpSlot)
+        if (isColdArm && catchUpMinutes > 0) {
+          if (dedupStateReady) {
+            this.pendingColdCatchUp.delete(def.pipelineId)
+            const coldSlot = resolveColdCatchUpSlot(def, catchUpMinutes, now)
+            if (coldSlot !== null) { await this.firePipelineIfAllowed(def, coldSlot) }
+          } else {
+            this.pendingColdCatchUp.add(def.pipelineId)
+          }
+        } else {
+          this.pendingColdCatchUp.delete(def.pipelineId)
         }
-        if (earliestNextTs === null || armed.nextRunAt < earliestNextTs) {
-          earliestNextTs = armed.nextRunAt
-        }
+        earliestNextTs = minTimestamp(earliestNextTs, armed.nextRunAt)
         continue
+      }
+
+      if (dedupStateReady && this.pendingColdCatchUp.has(def.pipelineId)) {
+        this.pendingColdCatchUp.delete(def.pipelineId)
+        const coldSlot = resolveColdCatchUpSlot(def, catchUpMinutes, now)
+        if (coldSlot !== null) { await this.firePipelineIfAllowed(def, coldSlot) }
       }
 
       if (armed.nextRunAt <= now) {
         const dueAt = armed.nextRunAt
-        const effectiveWindowMs = Math.max(MAX_LATE_FIRE_WINDOW_MS, catchUpMinutes * MINUTE_MS)
-        let targetDueAt: number | null = null
-        if (catchUpMinutes > 0) {
-          const latest = tryComputeLatestInWindow(
-            sched.cron,
-            Math.max(dueAt, now - effectiveWindowMs),
-            now,
-            sched.timezone
-          )
-          if (latest !== null && latest >= dueAt) {
-            targetDueAt = latest
-          }
-        } else if (now - dueAt <= MAX_LATE_FIRE_WINDOW_MS) {
-          targetDueAt = dueAt
-        }
+        const targetSlot = resolveDueTargetSlot(def, dueAt, catchUpMinutes, now)
         const nextRunAt = tryComputeNextRun(sched.cron, Math.max(now, dueAt), sched.timezone)
         if (nextRunAt !== null) {
           this.armedByPipeline.set(def.pipelineId, { cronKey, nextRunAt })
         } else {
           this.armedByPipeline.delete(def.pipelineId)
         }
-        if (targetDueAt !== null) {
-          await this.firePipelineIfAllowed(def, Math.floor(targetDueAt / MINUTE_MS))
-        }
-        if (nextRunAt !== null && (earliestNextTs === null || nextRunAt < earliestNextTs)) {
-          earliestNextTs = nextRunAt
-        }
-      } else if (earliestNextTs === null || armed.nextRunAt < earliestNextTs) {
-        earliestNextTs = armed.nextRunAt
+        if (targetSlot !== null) { await this.firePipelineIfAllowed(def, targetSlot) }
+        earliestNextTs = minTimestamp(earliestNextTs, nextRunAt)
+      } else {
+        earliestNextTs = minTimestamp(earliestNextTs, armed.nextRunAt)
       }
     }
 
-    if (
-      approvalCheck.nextTimeoutAt !== null &&
-      (earliestNextTs === null || approvalCheck.nextTimeoutAt < earliestNextTs)
-    ) {
-      earliestNextTs = approvalCheck.nextTimeoutAt
+    if (!dedupStateReady && this.pendingColdCatchUp.size > 0) {
+      earliestNextTs = minTimestamp(earliestNextTs, this.now() + STATE_READ_RETRY_DELAY_MS)
     }
+    earliestNextTs = minTimestamp(earliestNextTs, approvalCheck.nextTimeoutAt)
     if (earliestNextTs !== null && !this.disposed) {
       this.armTimerAt(earliestNextTs - this.now())
     }
@@ -322,5 +293,6 @@ export class PelagoPipelineScheduler {
     this.clearTimer()
     this.armedByPipeline.clear()
     this.lastFiredSlotByPipeline.clear()
+    this.pendingColdCatchUp.clear()
   }
 }

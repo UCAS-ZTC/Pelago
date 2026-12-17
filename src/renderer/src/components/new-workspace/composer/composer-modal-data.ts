@@ -40,6 +40,39 @@ export type ComposerModalData = {
   setupGuideTourRequestId?: string
 }
 
+export function buildComposerRecoverySnapshot(
+  modalData: ComposerModalData,
+  cardProps: {
+    name: string
+    repoId: string
+    baseBranch?: string
+    selectedProjectId?: string | null
+    selectedRepoExecutionHostId?: WorkspaceCreationTargetHint['hostId'] | null
+    selectedProjectHostSetupId?: string | null
+    linkedWorkItem?: LinkedWorkItemSummary | null
+    note: string
+  },
+  quickAgentPick: Omit<NonNullable<ComposerModalData['recovery']>, 'note'>,
+  quickAgent: TuiAgent | null
+): ComposerModalData {
+  return {
+    ...modalData,
+    prefilledName: cardProps.name,
+    initialRepoId: cardProps.repoId,
+    initialBaseBranch: cardProps.baseBranch,
+    initialWorkspaceTarget:
+      cardProps.selectedProjectId && cardProps.selectedRepoExecutionHostId
+        ? {
+            projectId: cardProps.selectedProjectId,
+            hostId: cardProps.selectedRepoExecutionHostId,
+            projectHostSetupId: cardProps.selectedProjectHostSetupId ?? null
+          }
+        : modalData.initialWorkspaceTarget,
+    linkedWorkItem: cardProps.linkedWorkItem,
+    recovery: { ...quickAgentPick, agent: quickAgent, note: cardProps.note }
+  }
+}
+
 export function hasComposerModalUnsavedDraft(
   cardProps: {
     name: string

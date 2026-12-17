@@ -1,11 +1,13 @@
 // Header reset 2-step confirmation control and active-editor file context chip for PelagoIdeAgentPanel.
 import { useEffect, useState } from 'react'
-import { Check, Copy, FileCode2, MessageSquarePlus } from 'lucide-react'
+import { Bot as BotIcon, Check, Copy, FileCode2, MessageSquarePlus } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
+import { getAgentLabel } from '@/lib/agent-catalog/agent-catalog'
 import { basename } from '@/lib/path'
+import type { TuiAgent } from '../../../shared/agent-launch/catalog/tui-agent'
 
 /** Two-step inline confirmation for resetting an active IDE agent session so accidental clicks never wipe chat history. */
 export function PelagoIdeAgentResetControl({
@@ -157,6 +159,58 @@ export function PelagoIdeActiveFileChip({
           )}
         </TooltipContent>
       </Tooltip>
+    </div>
+  )
+}
+
+/** Empty-state welcome block and quick starter prompts for PelagoIdeAgentPanel before Turn 1. */
+export function PelagoIdeAgentEmptyWelcome({
+  effectiveAgent,
+  quickPrompts,
+  disabled,
+  onSelectPrompt
+}: {
+  effectiveAgent: TuiAgent | null
+  quickPrompts: readonly string[]
+  disabled: boolean
+  onSelectPrompt: (prompt: string) => void
+}): React.JSX.Element {
+  const t = useTranslate()
+  return (
+    <div className="scrollbar-sleek flex min-h-0 flex-1 flex-col justify-end gap-4 overflow-y-auto px-4 py-5">
+      <div className="space-y-1.5">
+        <div className="inline-flex items-center gap-1.5 rounded-full border border-sidebar-border bg-sidebar-accent/55 px-2.5 py-0.5 text-3xs font-medium text-sidebar-foreground/85">
+          <BotIcon className="size-3 text-primary" aria-hidden />
+          <span>
+            {effectiveAgent
+              ? getAgentLabel(effectiveAgent)
+              : t('pelago.ide.noCodingAgent', 'No coding agent')}
+          </span>
+        </div>
+        <h2 className="text-sm font-semibold tracking-tight text-sidebar-foreground">
+          {t('pelago.ide.agentWelcomeTitle', 'Build, edit & review in this workspace')}
+        </h2>
+        <p className="text-xs leading-relaxed text-sidebar-foreground/70">
+          {t(
+            'pelago.ide.agentWelcomeDesc',
+            'Ask the coding agent to edit files, run checks, or review diffs. Switching to Company Mode keeps tasks running uninterrupted.'
+          )}
+        </p>
+      </div>
+
+      <div className="flex flex-col gap-1.5">
+        {quickPrompts.map((prompt) => (
+          <button
+            key={prompt}
+            type="button"
+            disabled={disabled}
+            onClick={() => onSelectPrompt(prompt)}
+            className="w-full cursor-pointer rounded-lg border border-sidebar-border/80 bg-background/60 px-3 py-2 text-left text-xs text-sidebar-foreground/85 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring disabled:opacity-50"
+          >
+            {prompt}
+          </button>
+        ))}
+      </div>
     </div>
   )
 }

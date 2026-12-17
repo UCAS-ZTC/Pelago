@@ -11,7 +11,10 @@ import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import type { DashboardCard } from '../../../../shared/agent-status/presentation/dashboard-snapshot'
 import type { Bot } from '../../../../shared/bot-types'
 import type { BotItem } from '../../../../shared/bots/bot-items'
-import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
+import {
+  LOCAL_EXECUTION_HOST_ID,
+  type ExecutionHostId
+} from '../../../../shared/execution-host/execution-host'
 import type { PelagoDelegationRecord } from '../../../../shared/ztc-bots/pelago-delegation-contract'
 import type { PelagoGovernanceProposalRecord } from '../../../../shared/ztc-bots/pelago-governance-contract'
 import type { PelagoOrgStateSnapshot } from '../pelago-org/pelago-org-client'
@@ -110,13 +113,14 @@ export function usePelagoNeedsYouInbox({
     botsRef.current = bots
   }, [bots, hostId])
 
+  const liveBotById = useMemo(() => new Map(bots.map((b) => [b.id, b])), [bots])
   const botNameById = useMemo(() => new Map(bots.map((b) => [b.id, b.name])), [bots])
 
-  // Key on bots that may actually have needs_you items (skip bots known to have 0) so unrelated bot metadata updates never spam RPCs.
+  // Key on active (non-paused) bots that may actually have needs_you items so paused bots match rail attention counts.
   const candidateBotsKey = useMemo(
     () =>
       bots
-        .filter((bot) => readBotItemsNeedingOwner(bot) !== 0)
+        .filter((bot) => !bot.paused && readBotItemsNeedingOwner(bot) !== 0)
         .map((bot) => `${bot.id}:${readBotItemsNeedingOwner(bot) ?? '?'}`)
         .join('\0'),
     [bots]
@@ -125,7 +129,7 @@ export function usePelagoNeedsYouInbox({
   const refreshBotItems = useCallback(async () => {
     const seq = ++seqRef.current
     const currentBots = botsRef.current.filter(
-      (bot) => bot.hostId === hostId && readBotItemsNeedingOwner(bot) !== 0
+      (bot) => bot.hostId === hostId && !bot.paused && readBotItemsNeedingOwner(bot) !== 0
     )
     if (currentBots.length === 0) {
       setBotNeedsYou([])
@@ -236,20 +240,27 @@ export function usePelagoNeedsYouInbox({
     }
 
     for (const { bot, item } of botNeedsYou) {
+      const liveBot = liveBotById.get(bot.id)
+      if (!liveBot || liveBot.paused) {
+        continue
+      }
       out.push({
-        id: `bot-item:${bot.id}:${item.uid}`,
+        id: `bot-item:${liveBot.id}:${item.uid}`,
         kind: 'bot-item',
         priority: 4,
         createdAt: item.lastActivityAt,
         title: item.title,
-        subtitle: `${bot.name} · #${item.number}`,
-        bot,
+        subtitle: `${liveBot.name} · #${item.number}`,
+        bot: liveBot,
         item
       })
     }
 
     for (const card of dashboard.cards) {
       if (card.bucket !== 'attention') {
+        continue
+      }
+      if ((card.executionHostId ?? LOCAL_EXECUTION_HOST_ID) !== hostId) {
         continue
       }
       const title = card.conversationName || card.task || `${card.repoName} / ${card.worktreeName}`
@@ -267,7 +278,7 @@ export function usePelagoNeedsYouInbox({
     }
 
     return out.toSorted((a, b) => a.priority - b.priority || b.createdAt - a.createdAt)
-  }, [accessRequests, botNameById, botNeedsYou, dashboard.cards, hostId, orgState])
+  }, [accessRequests, botNameById, botNeedsYou, dashboard.cards, hostId, liveBotById, orgState])
 
   return { items, botItemsLoading, refreshBotItems }
 }

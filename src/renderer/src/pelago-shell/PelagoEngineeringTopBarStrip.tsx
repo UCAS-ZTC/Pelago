@@ -6,6 +6,7 @@ import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { keepPaneFocusPressProps } from '@/lib/overlay-interaction/focus-keeping-press'
 import { useAppStore } from '@/store/index'
+import { formatPelagoIdeBottomTerminalShortcut } from '../../../shared/keybindings/pelago-ide-shortcuts'
 import {
   setPelagoIdeBottomOpen,
   setPelagoIdeLeftOpen,
@@ -118,6 +119,17 @@ export function PelagoEngineeringTopBarStrip({
         : 'text-sidebar-foreground/65 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground'
     )
 
+  const bottomShortcutHint = formatPelagoIdeBottomTerminalShortcut(
+    typeof navigator !== 'undefined' && navigator.userAgent.includes('Mac')
+      ? 'darwin'
+      : typeof navigator !== 'undefined' && navigator.userAgent.includes('Windows')
+        ? 'win32'
+        : 'linux'
+  )
+  const bottomPaneLabel = bottomShortcutHint
+    ? `${t('pelago.ide.toggleBottomPane', 'Toggle Bottom Terminal Panel')} (${bottomShortcutHint})`
+    : t('pelago.ide.toggleBottomPane', 'Toggle Bottom Terminal Panel')
+
   const leftActive =
     isCodeProjectView && (narrowMode ? narrowIdeSheet === 'left' : ideLayout.leftOpen)
   const bottomActive = isCodeProjectView && ideLayout.bottomOpen
@@ -178,7 +190,7 @@ export function PelagoEngineeringTopBarStrip({
               type="button"
               data-pelago-eng-action="bottom-terminal"
               aria-pressed={bottomActive}
-              aria-label={t('pelago.ide.toggleBottomPane', 'Toggle Bottom Terminal Panel')}
+              aria-label={bottomPaneLabel}
               {...keepPaneFocusPressProps}
               onClick={handleBottomPaneClick}
               className={layoutBtnClass(bottomActive)}
@@ -187,7 +199,7 @@ export function PelagoEngineeringTopBarStrip({
             </button>
           </TooltipTrigger>
           <TooltipContent side="bottom" sideOffset={4}>
-            {t('pelago.ide.toggleBottomPane', 'Toggle Bottom Terminal Panel')}
+            {bottomPaneLabel}
           </TooltipContent>
         </Tooltip>
 

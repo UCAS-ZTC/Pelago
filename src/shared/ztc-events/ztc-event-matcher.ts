@@ -1,6 +1,7 @@
 // Prototype-safe JSON-path predicate matcher, template renderer, and structured result extractor for ZTC Events.
 import type { ZtcEventCondition, ZtcEventEnvelope } from './ztc-event-types'
 import {
+  bindSafeShellTemplateEnv,
   evaluateJsonCondition,
   readSafeJsonPath,
   renderSafeJsonTemplate,
@@ -82,6 +83,15 @@ export function renderZtcShellTemplate(
     platform,
     envelope.occurredAt
   )
+}
+
+/** Binds every `{{expr}}` placeholder in an event shell command to quote-safe `PELAGO_ARG_*` env vars. */
+export function bindZtcShellTemplateEnv(
+  template: string,
+  envelope: ZtcEventEnvelope,
+  platform: NodeJS.Platform = process.platform
+): { command: string; envVars: Record<string, string> } {
+  return bindSafeShellTemplateEnv(template, envelopeToRoot(envelope), platform, envelope.occurredAt)
 }
 
 export function renderZtcObjectTemplate(

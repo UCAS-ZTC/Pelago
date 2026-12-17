@@ -13,6 +13,7 @@ import {
 import { getAgentSessionAttachmentStore } from '../native-chat/agent-session-attachments/agent-session-attachment-store-registry'
 import { journalDomainDatabasePath } from '../native-chat/agent-session-journal/database/journal-host-database'
 import SyncDatabase, { isSqliteAvailable } from '../sqlite/sync-database'
+import { collectPelagoDirectLocalOwnerAttachmentFiles } from './pelago-direct-local-attachment-files'
 import { assertNoSymlinkBetween } from './pelago-direct-path-sandbox'
 
 export type AttachmentUploadClaimChecker = (
@@ -94,7 +95,9 @@ function extractCandidatesForRoot(
 
 /**
  * Collects exact canonical regular-file paths inside Pelago's `agent-session-attachments` store
- * claimed by this session. Fails closed when `actsForOwner === false` or `isUploadClaimed` is absent.
+ * claimed by this session, plus explicit `@<absPath>` regular files referenced by local owner
+ * user messages (`actsForOwner === true`). Fails closed when `actsForOwner === false`; paths
+ * inside `agent-session-attachments` always require `isUploadClaimed`.
  */
 export async function collectPelagoDirectSessionAttachmentFiles(input: {
   attachmentStoreRoot?: string | null
@@ -103,73 +106,100 @@ export async function collectPelagoDirectSessionAttachmentFiles(input: {
   actsForOwner?: boolean
   isUploadClaimed?: SessionUploadClaimChecker
 }): Promise<string[]> {
-  if (input.actsForOwner === false || !input.isUploadClaimed) {
+  if (input.actsForOwner === false) {
     return []
   }
-  const rawRoot = resolvePelagoDirectAttachmentStoreRoot(input.attachmentStoreRoot)
-  if (!rawRoot) {
-    return []
-  }
-  const realRoot = await realpath(rawRoot).catch(() => null)
-  if (!realRoot) {
-    return []
-  }
+  const currentTextBlocks: NativeChatBlock[] = input.blocks.filter((b) => b.type === 'text')
   const textBlocks: NativeChatBlock[] = [
-    ...input.blocks.filter((b) => b.type === 'text'),
+    ...currentTextBlocks,
     ...(input.historyUserTexts ?? []).map((text): NativeChatBlock => ({ type: 'text', text }))
   ]
   if (textBlocks.length === 0) {
     return []
   }
 
-  const rootsToScan = rawRoot === realRoot ? [realRoot] : [rawRoot, realRoot]
-  const seenKey = new Set<string>()
-  const claimedCache = new Map<string, boolean>()
-  const verifiedFiles: string[] = []
+  const rawRoot = resolvePelagoDirectAttachmentStoreRoot(input.attachmentStoreRoot)
+  const realRoot = rawRoot ? await realpath(rawRoot).catch(() => null) : null
+  const storeRoots = [
+    ...(rawRoot ? [normalize(rawRoot)] : []),
+    ...(realRoot && realRoot !== rawRoot ? [normalize(realRoot)] : [])
+  ]
 
-  for (const scanRoot of rootsToScan) {
-    for (const ref of extractCandidatesForRoot(scanRoot, textBlocks)) {
-      const dedupeKey = `${ref.uploadId}\0${ref.name}`
-      if (seenKey.has(dedupeKey)) {
-        continue
-      }
-      seenKey.add(dedupeKey)
-      let claimed = claimedCache.get(ref.uploadId)
-      if (claimed === undefined) {
-        claimed = await checkClaimed(input.isUploadClaimed, ref.uploadId)
-        claimedCache.set(ref.uploadId, claimed)
-      }
-      if (!claimed) {
-        continue
-      }
-      const candidatePath = join(realRoot, ref.uploadId, ref.name)
-      const parsedCand = parseAgentSessionAttachmentStorePath(realRoot, candidatePath)
-      if (!parsedCand || parsedCand.uploadId !== ref.uploadId) {
-        continue
-      }
-      const noSymlinks = await assertNoSymlinkBetween(realRoot, candidatePath)
-        .then(() => true)
-        .catch(() => false)
-      if (!noSymlinks) {
-        continue
-      }
-      const fileStat = await lstat(candidatePath).catch(() => null)
-      if (!fileStat || fileStat.isSymbolicLink() || !fileStat.isFile()) {
-        continue
-      }
-      const realFile = await realpath(candidatePath).catch(() => null)
-      const parsedReal = realFile ? parseAgentSessionAttachmentStorePath(realRoot, realFile) : null
-      if (
-        !realFile ||
-        !isDescendantOrEqual(realFile, realRoot) ||
-        !parsedReal ||
-        parsedReal.uploadId !== ref.uploadId
-      ) {
-        continue
-      }
+  const verifiedFiles: string[] = []
+  const seenReal = new Set<string>()
+  const pushVerified = (realFile: string): void => {
+    const key = process.platform === 'win32' ? realFile.toLowerCase() : realFile
+    if (!seenReal.has(key)) {
+      seenReal.add(key)
       verifiedFiles.push(realFile)
     }
   }
+
+  if (input.isUploadClaimed && rawRoot && realRoot) {
+    const rootsToScan = rawRoot === realRoot ? [realRoot] : [rawRoot, realRoot]
+    const seenKey = new Set<string>()
+    const claimedCache = new Map<string, boolean>()
+
+    for (const scanRoot of rootsToScan) {
+      for (const ref of extractCandidatesForRoot(scanRoot, textBlocks)) {
+        const dedupeKey = `${ref.uploadId}\0${ref.name}`
+        if (seenKey.has(dedupeKey)) {
+          continue
+        }
+        seenKey.add(dedupeKey)
+        let claimed = claimedCache.get(ref.uploadId)
+        if (claimed === undefined) {
+          claimed = await checkClaimed(input.isUploadClaimed, ref.uploadId)
+          claimedCache.set(ref.uploadId, claimed)
+        }
+        if (!claimed) {
+          continue
+        }
+        const candidatePath = join(realRoot, ref.uploadId, ref.name)
+        const parsedCand = parseAgentSessionAttachmentStorePath(realRoot, candidatePath)
+        if (!parsedCand || parsedCand.uploadId !== ref.uploadId) {
+          continue
+        }
+        const noSymlinks = await assertNoSymlinkBetween(realRoot, candidatePath)
+          .then(() => true)
+          .catch(() => false)
+        if (!noSymlinks) {
+          continue
+        }
+        const fileStat = await lstat(candidatePath).catch(() => null)
+        if (!fileStat || fileStat.isSymbolicLink() || !fileStat.isFile()) {
+          continue
+        }
+        const realFile = await realpath(candidatePath).catch(() => null)
+        const parsedReal = realFile
+          ? parseAgentSessionAttachmentStorePath(realRoot, realFile)
+          : null
+        if (
+          !realFile ||
+          !isDescendantOrEqual(realFile, realRoot) ||
+          !parsedReal ||
+          parsedReal.uploadId !== ref.uploadId
+        ) {
+          continue
+        }
+        pushVerified(realFile)
+      }
+    }
+  }
+
+  if (input.actsForOwner === true && currentTextBlocks.length > 0) {
+    // Only scan explicit current-turn owner blocks (never replayed/compacted historyUserTexts);
+    // prior owner-turn local attachments are safely retained via `sessionAttachedCache`.
+    const localOwnerFiles = await collectPelagoDirectLocalOwnerAttachmentFiles({
+      textBlocks: currentTextBlocks,
+      actsForOwner: input.actsForOwner,
+      storeRoots
+    })
+    for (const filePath of localOwnerFiles) {
+      pushVerified(filePath)
+    }
+  }
+
   return verifiedFiles
 }
 

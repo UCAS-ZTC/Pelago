@@ -22,6 +22,7 @@ import {
   generateDirectShortText,
   prepareDirectSessionLaunchContext
 } from './pelago-direct-session-turn-helpers'
+import { refreshDirectStandingInstructions } from './pelago-direct-standing-instructions'
 import type { PelagoDirectAdapterDeps } from './pelago-direct-session-types'
 
 export type { PelagoDirectAdapterDeps }
@@ -126,6 +127,20 @@ export class PelagoDirectSessionAdapter implements StructuredAgentRuntimeAdapter
         readActsForOwner,
         readOnlyMode,
         standingInstructions,
+        refreshStandingInstructions: () =>
+          refreshDirectStandingInstructions({
+            sessionId: id,
+            record: this.deps.readRecord(id) ?? record,
+            launchDirectory,
+            readOnlyMode,
+            liveBot: readBot(),
+            fallbackStandingInstructions: standingInstructions,
+            fallbackReadonlyAllowedDirs: readonlyAllowedDirs,
+            sources: this.deps.sources,
+            listBots: this.deps.listBots,
+            listDepartments: this.deps.listDepartments,
+            readUiLanguage: this.deps.readUiLanguage
+          }),
         readonlyAllowedDirs,
         initialOptions: input.options ?? {},
         initialPermissionMode: input.permissionMode

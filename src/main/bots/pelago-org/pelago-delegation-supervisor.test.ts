@@ -584,6 +584,52 @@ describe('PelagoDelegationSupervisor (zero-token event-driven supervision)', () 
     }
   })
 
+  it('short-circuits fail_fast_cancel barrier even before expectedCount is reached when a sibling fails early (P2-47a)', async () => {
+    const chief = makeBot('chief', 'Chief', { role: 'chief', managerBotId: null })
+    const fe = makeBot('fe', 'Frontend', { role: 'member', managerBotId: 'chief' })
+    const be = makeBot('be', 'Backend', { role: 'member', managerBotId: 'chief' })
+    const h = createHarness([chief, fe, be])
+    try {
+      // Planned batch of 3 tasks, only 2 dispatched so far before task 1 fails!
+      const d1 = await h.supervisor.dispatch({
+        issuerBot: chief,
+        issuerSessionId: 'sess-chief',
+        toBot: 'Frontend',
+        title: 'Task 1 of 3',
+        body: 'Fails fast',
+        batchId: 'ff-short-batch',
+        expectedCount: 3,
+        notifyPolicy: 'fail_fast_cancel'
+      })
+      const d2 = await h.supervisor.dispatch({
+        issuerBot: chief,
+        issuerSessionId: 'sess-chief',
+        toBot: 'Backend',
+        title: 'Task 2 of 3',
+        body: 'In flight',
+        batchId: 'ff-short-batch',
+        expectedCount: 3,
+        notifyPolicy: 'fail_fast_cancel'
+      })
+
+      await h.supervisor.onSubordinateTurnFinished({
+        botId: 'fe',
+        sessionId: d1.assigneeSessionId!,
+        outcome: 'error',
+        assistantText: 'Fatal schema error'
+      })
+
+      // Task 2 must be canceled and chief MUST be woken immediately instead of hanging forever waiting for task 3!
+      expect(h.store.getDelegation(d2.delegationId)?.status).toBe('canceled')
+      expect(h.woken).toHaveLength(1)
+      expect(h.woken[0]?.botId).toBe('chief')
+      expect(h.woken[0]?.prompt).toContain('Batch Fail-Fast Aborted')
+      expect(h.woken[0]?.prompt).toContain('Fatal schema error')
+    } finally {
+      h.store.dispose()
+    }
+  })
+
   it('extracts real error reasons from failed turn status items via botTurnFailureText', () => {
     expect(
       botTurnFailureText([

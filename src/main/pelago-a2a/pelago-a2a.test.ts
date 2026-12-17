@@ -499,34 +499,40 @@ describe('Pelago A2A HTTP/SSE Server & SSRF-Guarded Client', () => {
     })
     expect(idorGet.status).toBe(404)
 
-    // 6. Token B unauthorized skill rejected (403) + 3rd request hits rate limit (429)
-    const forb = await fetch(status.endpointUrl!, {
-      method: 'POST',
-      headers: {
-        authorization: `Bearer ${tokB}`,
-        'content-type': 'application/json'
-      },
-      body: JSON.stringify({
-        jsonrpc: '2.0',
-        id: 2,
-        method: 'message/send',
-        params: {
-          metadata: { skillId: 'pipe-safe' },
-          message: { role: 'user', parts: [{ kind: 'text', text: 'hi' }] }
-        }
+    // 6. Token B unauthorized skill rejected (403); tasks/get uses generous read limiter; 3rd submission hits 429
+    const sendAsTokenB = (id: number) =>
+      fetch(status.endpointUrl!, {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${tokB}`,
+          'content-type': 'application/json'
+        },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id,
+          method: 'message/send',
+          params: {
+            metadata: { skillId: 'pipe-safe' },
+            message: { role: 'user', parts: [{ kind: 'text', text: 'hi' }] }
+          }
+        })
       })
-    })
-    expect(forb.status).toBe(403)
+    expect((await sendAsTokenB(2)).status).toBe(403)
+    expect((await sendAsTokenB(3)).status).toBe(403)
 
-    const limited = await fetch(status.endpointUrl!, {
+    // Read calls (tasks/get) must NOT burn submission quota or be blocked by tight maxRequestsPerHour=2
+    const readStillAllowed = await fetch(status.endpointUrl!, {
       method: 'POST',
       headers: {
         authorization: `Bearer ${tokB}`,
         'content-type': 'application/json'
       },
-      body: JSON.stringify({ jsonrpc: '2.0', id: 3, method: 'tasks/get', params: { id: taskA.id } })
+      body: JSON.stringify({ jsonrpc: '2.0', id: 4, method: 'tasks/get', params: { id: taskA.id } })
     })
-    expect(limited.status).toBe(429)
+    expect(readStillAllowed.status).toBe(404)
+
+    // 3rd submission (maxRequestsPerHour=2) hits 429
+    expect((await sendAsTokenB(5)).status).toBe(429)
 
     // 7. Prototype pollution keys rejected (400)
     const protoRes = await fetch(status.endpointUrl!, {

@@ -14,6 +14,7 @@ import { Input } from '@/components/ui/input'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { useScrollEdgeFades } from '@/lib/list-interaction/use-scroll-edge-fades'
+import { useAppStore } from '@/store'
 import { isLanguageSearchEmpty, LanguageList, type LanguageListProps } from './LanguageList'
 import { LANGUAGE_PICKER_FOOTER_CLASS, LanguageRequestForm } from './LanguageRequestForm'
 
@@ -44,6 +45,12 @@ const QUIET_LABEL =
 /** The picker dialog's content, props in, so every state renders without the plugin catalog. */
 export function LanguagePickerView(props: LanguagePickerViewProps): React.JSX.Element {
   const t = useTranslate()
+  const settings = useAppStore((state) => state.settings)
+  const canBrowsePlugins =
+    Boolean(props.onManagePlugins) &&
+    !props.pluginsDisabled &&
+    settings?.pelagoCloudCompatEnabled === true &&
+    settings?.pluginSystemEnabled === true
   const { onboarding, busy, footerBusy, requesting, switchBackTo } = props
   const fades = useScrollEdgeFades<HTMLDivElement>()
   const listRef = useRef<HTMLDivElement | null>(null)
@@ -124,7 +131,7 @@ export function LanguagePickerView(props: LanguagePickerViewProps): React.JSX.El
                       'languages.pluginsDisabled',
                       'Community translations need plugins turned on.'
                     )}
-                {props.onManagePlugins && (
+                {canBrowsePlugins && props.onManagePlugins && (
                   <Button
                     size="xs"
                     variant="link"
@@ -206,7 +213,7 @@ export function LanguagePickerView(props: LanguagePickerViewProps): React.JSX.El
                   </Button>
                 )
               )}
-              {props.onManagePlugins && !searchEmpty && (
+              {canBrowsePlugins && props.onManagePlugins && !searchEmpty && (
                 // Why hidden when narrow: an icon-only Plugins link would read as a stray glyph.
                 <span className="@max-[28rem]:hidden">
                   <Button

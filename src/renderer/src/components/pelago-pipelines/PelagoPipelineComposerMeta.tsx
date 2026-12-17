@@ -7,6 +7,10 @@ import { Switch } from '@/components/ui/switch'
 import { getIntlLocale } from '@/i18n/i18n'
 import { useTranslate } from '@/i18n/use-translate'
 import { computeNextPipelineCronRun } from '../../../../shared/ztc-bots/pelago-pipeline-cron'
+import {
+  PelagoPipelineDefaultStateEditor,
+  type PelagoDefaultStateEntry
+} from './PelagoPipelineDefaultStateEditor'
 
 const CRON_PRESETS: readonly { expr: string; labelKey: string; fallback: string }[] = [
   { expr: '@hourly', labelKey: 'pelago.pipelines.cronHourly', fallback: 'Hourly' },
@@ -57,6 +61,9 @@ export function PelagoPipelineComposerMeta({
   scheduleCron,
   scheduleTimezone,
   scheduleCatchUpMinutes,
+  scheduleSkipIfRunning,
+  scheduleInputEntries,
+  suggestedInputKeys,
   onName,
   onDescription,
   onMaxTotalCostUsd,
@@ -64,7 +71,9 @@ export function PelagoPipelineComposerMeta({
   onScheduleEnabled,
   onScheduleCron,
   onScheduleTimezone,
-  onScheduleCatchUpMinutes
+  onScheduleCatchUpMinutes,
+  onScheduleSkipIfRunning,
+  onScheduleInputEntries
 }: {
   name: string
   description: string
@@ -74,6 +83,9 @@ export function PelagoPipelineComposerMeta({
   scheduleCron: string
   scheduleTimezone: string
   scheduleCatchUpMinutes: number
+  scheduleSkipIfRunning: boolean
+  scheduleInputEntries: readonly PelagoDefaultStateEntry[]
+  suggestedInputKeys: readonly string[]
   onName: (v: string) => void
   onDescription: (v: string) => void
   onMaxTotalCostUsd: (v: string) => void
@@ -82,6 +94,8 @@ export function PelagoPipelineComposerMeta({
   onScheduleCron: (v: string) => void
   onScheduleTimezone: (v: string) => void
   onScheduleCatchUpMinutes: (v: number) => void
+  onScheduleSkipIfRunning: (v: boolean) => void
+  onScheduleInputEntries: (v: PelagoDefaultStateEntry[]) => void
 }): React.JSX.Element {
   const t = useTranslate()
   const localTz = useMemo(() => detectLocalTimezone(), [])
@@ -265,6 +279,37 @@ export function PelagoPipelineComposerMeta({
                 </Button>
               ))}
             </div>
+            <label className="flex w-fit cursor-pointer items-center gap-2 text-3xs text-foreground">
+              <Switch
+                checked={scheduleSkipIfRunning}
+                onCheckedChange={onScheduleSkipIfRunning}
+                aria-label={t(
+                  'pelago.pipelines.skipIfRunningLabel',
+                  'Skip scheduled trigger if a run is already active'
+                )}
+              />
+              <span>
+                {t(
+                  'pelago.pipelines.skipIfRunningLabel',
+                  'Skip scheduled trigger if a run is already active (skipIfRunning)'
+                )}
+              </span>
+            </label>
+            <PelagoPipelineDefaultStateEditor
+              entries={scheduleInputEntries}
+              suggestedKeys={suggestedInputKeys}
+              onChange={onScheduleInputEntries}
+              titleLabel={t(
+                'pelago.pipelines.scheduleInputTitle',
+                'Scheduled Run Inputs ({{n}})',
+                { n: scheduleInputEntries.filter((e) => e.key.trim()).length }
+              )}
+              addLabel={t('pelago.pipelines.addScheduleInput', 'Add Schedule Input')}
+              emptyHint={t(
+                'pelago.pipelines.scheduleInputEmpty',
+                'Optional inputs injected only on Cron-triggered runs (overrides Default Runtime Inputs).'
+              )}
+            />
             {schedulePreview ? (
               schedulePreview.ok ? (
                 <div className="flex flex-wrap items-center gap-1.5 rounded-md border border-border/60 bg-background px-2 py-1 text-3xs text-muted-foreground">

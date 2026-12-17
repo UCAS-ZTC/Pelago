@@ -15,6 +15,10 @@ import {
 } from './openai-compatible-speech-provider-store'
 
 export const OPENAI_TRANSCRIPTION_URL = 'https://api.openai.com/v1/audio/transcriptions'
+const GROQ_DEFAULT_TRANSCRIPTION_MODEL = 'whisper-large-v3-turbo'
+const OPENAI_COMPAT_DEFAULT_TRANSCRIPTION_MODEL = 'whisper-1'
+const TRANSCRIPTION_MODEL_ID_RE =
+  /(?:^|[-_/])(whisper|transcribe|sensevoice|paraformer|fun-asr|asr|stt)(?:[-_/0-9.]|$)/i
 
 const OPENAI_TRANSCRIPTION_MODEL_BY_ID: Record<string, string> = {
   'openai-gpt-transcribe': 'gpt-transcribe'
@@ -29,6 +33,28 @@ export type CloudTranscriptionTarget = {
   label: string
 }
 
+function providerHostname(baseUrl: string): string | null {
+  try {
+    return new URL(baseUrl).hostname.toLowerCase()
+  } catch {
+    return null
+  }
+}
+
+function isOpenAiProtocolProvider(provider: ModelFabricProvider): boolean {
+  return provider.protocol === 'openai-chat' || provider.protocol === 'openai-responses'
+}
+
+function hasUsableProviderAuth(provider: ModelFabricProvider): boolean {
+  if (!provider.enabled) {
+    return false
+  }
+  if (provider.authHeaderMode === 'none') {
+    return true
+  }
+  return provider.keys.some((key) => key.enabled)
+}
+
 function isOfficialOpenAiProvider(provider: ModelFabricProvider): boolean {
   if (!provider.enabled || provider.authHeaderMode === 'none') {
     return false
@@ -39,19 +65,84 @@ function isOfficialOpenAiProvider(provider: ModelFabricProvider): boolean {
   if (provider.presetId === 'openai') {
     return true
   }
+  return providerHostname(provider.baseUrl) === 'api.openai.com'
+}
+
+function isGroqProvider(provider: ModelFabricProvider): boolean {
+  return providerHostname(provider.baseUrl) === 'api.groq.com'
+}
+
+function findConfiguredTranscriptionModelId(provider: ModelFabricProvider): string | null {
+  for (const model of provider.models) {
+    if (model.enabled === false) {
+      continue
+    }
+    const id = model.id.trim()
+    if (id && TRANSCRIPTION_MODEL_ID_RE.test(id)) {
+      return id
+    }
+  }
+  return null
+}
+
+type CompatibleModelFabricCandidate = {
+  provider: ModelFabricProvider
+  model: string
+  priority: number
+}
+
+function toCompatibleTranscriptionCandidate(
+  provider: ModelFabricProvider
+): CompatibleModelFabricCandidate | null {
+  if (!isOpenAiProtocolProvider(provider) || !hasUsableProviderAuth(provider)) {
+    return null
+  }
+  const explicitModel = findConfiguredTranscriptionModelId(provider)
+  if (explicitModel) {
+    return { provider, model: explicitModel, priority: 0 }
+  }
+  if (isGroqProvider(provider) && provider.authHeaderMode !== 'none') {
+    return { provider, model: GROQ_DEFAULT_TRANSCRIPTION_MODEL, priority: 1 }
+  }
+  if (isOfficialOpenAiProvider(provider)) {
+    return { provider, model: OPENAI_COMPAT_DEFAULT_TRANSCRIPTION_MODEL, priority: 2 }
+  }
+  return null
+}
+
+async function listModelFabricProvidersSafe(): Promise<ModelFabricProvider[]> {
   try {
-    return new URL(provider.baseUrl).hostname.toLowerCase() === 'api.openai.com'
+    const snapshot = await getHostModelFabricProviderStore().listProviders()
+    return snapshot.providers
   } catch {
-    return false
+    return []
   }
 }
 
 async function listOpenAiModelFabricFallbackProviders(): Promise<ModelFabricProvider[]> {
+  return (await listModelFabricProvidersSafe()).filter(isOfficialOpenAiProvider)
+}
+
+async function listCompatibleModelFabricFallbackCandidates(): Promise<
+  CompatibleModelFabricCandidate[]
+> {
+  const providers = await listModelFabricProvidersSafe()
+  return providers
+    .map(toCompatibleTranscriptionCandidate)
+    .filter((entry): entry is CompatibleModelFabricCandidate => entry !== null)
+    .toSorted((left, right) => left.priority - right.priority)
+}
+
+async function resolveProviderSecret(provider: ModelFabricProvider): Promise<string | null> {
+  if (provider.authHeaderMode === 'none') {
+    return ''
+  }
   try {
-    const snapshot = await getHostModelFabricProviderStore().listProviders()
-    return snapshot.providers.filter(isOfficialOpenAiProvider)
+    const secrets = await getHostModelFabricProviderStore().resolveActiveKeySecrets(provider.id)
+    const active = secrets.find((entry) => entry.secret.trim().length > 0)
+    return active ? active.secret.trim() : null
   } catch {
-    return []
+    return null
   }
 }
 
@@ -61,30 +152,43 @@ async function resolveOpenAiModelFabricFallback(): Promise<{
   label: string
 } | null> {
   const providers = await listOpenAiModelFabricFallbackProviders()
-  if (providers.length === 0) {
-    return null
-  }
-  const store = getHostModelFabricProviderStore()
   for (const provider of providers) {
+    const apiKey = await resolveProviderSecret(provider)
+    if (!apiKey) {
+      continue
+    }
+    let url = OPENAI_TRANSCRIPTION_URL
     try {
-      const secrets = await store.resolveActiveKeySecrets(provider.id)
-      const active = secrets.find((entry) => entry.secret.trim().length > 0)
-      if (!active) {
-        continue
-      }
-      let url = OPENAI_TRANSCRIPTION_URL
-      try {
-        url = openAiCompatibleTranscriptionUrl(provider.baseUrl)
-      } catch {
-        url = OPENAI_TRANSCRIPTION_URL
-      }
+      url = openAiCompatibleTranscriptionUrl(provider.baseUrl)
+    } catch {
+      url = OPENAI_TRANSCRIPTION_URL
+    }
+    return {
+      apiKey,
+      url,
+      label: provider.label.trim() || 'OpenAI'
+    }
+  }
+  return null
+}
+
+async function resolveOpenAiCompatibleModelFabricFallback(): Promise<CloudTranscriptionTarget | null> {
+  const candidates = await listCompatibleModelFabricFallbackCandidates()
+  for (const candidate of candidates) {
+    const apiKey = await resolveProviderSecret(candidate.provider)
+    if (apiKey === null) {
+      continue
+    }
+    try {
+      const url = openAiCompatibleTranscriptionUrl(candidate.provider.baseUrl)
       return {
-        apiKey: active.secret.trim(),
         url,
-        label: provider.label.trim() || 'OpenAI'
+        model: candidate.model,
+        apiKey,
+        label: candidate.provider.label.trim() || new URL(url).host
       }
     } catch {
-      // Try next matching provider if key decryption failed for this one.
+      // Skip invalid base URLs and try the next candidate.
     }
   }
   return null
@@ -92,7 +196,10 @@ async function resolveOpenAiModelFabricFallback(): Promise<{
 
 export async function hasCloudSpeechCredentials(provider: SpeechModelProvider): Promise<boolean> {
   if (provider === 'openai-compatible') {
-    return await hasOpenAiCompatibleSpeechProvider()
+    if (await hasOpenAiCompatibleSpeechProvider()) {
+      return true
+    }
+    return (await listCompatibleModelFabricFallbackCandidates()).length > 0
   }
   if (await hasOpenAiSpeechApiKey()) {
     return true
@@ -105,7 +212,10 @@ export async function canReadCloudSpeechCredentials(
   provider: SpeechModelProvider
 ): Promise<boolean> {
   if (provider === 'openai-compatible') {
-    return await canReadOpenAiCompatibleSpeechProvider()
+    if (await canReadOpenAiCompatibleSpeechProvider()) {
+      return true
+    }
+    return (await resolveOpenAiCompatibleModelFabricFallback()) !== null
   }
   if (await canReadOpenAiSpeechApiKey()) {
     return true
@@ -119,11 +229,15 @@ export async function resolveCloudTranscriptionTarget(
 ): Promise<CloudTranscriptionTarget> {
   if (getCatalogModel(modelId)?.provider === 'openai-compatible') {
     const provider = await readOpenAiCompatibleSpeechProvider()
-    if (!provider) {
-      throw new Error('The OpenAI-compatible speech provider is not set up')
+    if (provider) {
+      const url = openAiCompatibleTranscriptionUrl(provider.baseUrl)
+      return { url, model: provider.model, apiKey: provider.apiKey, label: new URL(url).host }
     }
-    const url = openAiCompatibleTranscriptionUrl(provider.baseUrl)
-    return { url, model: provider.model, apiKey: provider.apiKey, label: new URL(url).host }
+    const fallback = await resolveOpenAiCompatibleModelFabricFallback()
+    if (fallback) {
+      return fallback
+    }
+    throw new Error('The OpenAI-compatible speech provider is not set up')
   }
   // Settings load already moves retired ids; this catches a caller still holding one.
   const model = OPENAI_TRANSCRIPTION_MODEL_BY_ID[replaceRetiredSpeechModelId(modelId)]

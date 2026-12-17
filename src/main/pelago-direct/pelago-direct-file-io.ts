@@ -2,8 +2,9 @@
 import { randomUUID } from 'node:crypto'
 import { constants as fsConstants } from 'node:fs'
 import { lstat, open, realpath } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
+import { dirname, extname, join } from 'node:path'
 import { createTwoFilesPatch } from 'diff'
+import iconv from 'iconv-lite'
 import { isENOENT } from '../filesystem/local-file-io/filesystem-path-containment'
 import { readLocalFileBounded } from '../filesystem/local-file-io/local-regular-file-read'
 import { windowsFsPath } from '../wsl/filesystem/wsl-unc-drive-fs-path'
@@ -13,6 +14,106 @@ export const MAX_DIRECT_READ_FILE_BYTES = 2 * 1024 * 1024
 export const MAX_DIRECT_WRITE_FILE_BYTES = 4 * 1024 * 1024
 const MAX_DIFF_COMBINED_BYTES = 512 * 1024
 const UTF8_FATAL_DECODER = new TextDecoder('utf-8', { fatal: true })
+const UTF16LE_FATAL_DECODER = new TextDecoder('utf-16le', { fatal: true })
+const UTF16BE_FATAL_DECODER = new TextDecoder('utf-16be', { fatal: true })
+
+const LEGACY_OFFICE_MODERN_EXT: Readonly<Record<string, string>> = {
+  '.doc': '.docx',
+  '.xls': '.xlsx',
+  '.ppt': '.pptx'
+}
+const GB18030_FALLBACK_EXTS = new Set(['.csv', '.tsv', '.txt'])
+
+function hasOle2CompoundHeader(buf: Buffer): boolean {
+  return (
+    buf.byteLength >= 8 &&
+    buf[0] === 0xd0 &&
+    buf[1] === 0xcf &&
+    buf[2] === 0x11 &&
+    buf[3] === 0xe0 &&
+    buf[4] === 0xa1 &&
+    buf[5] === 0xb1 &&
+    buf[6] === 0x1a &&
+    buf[7] === 0xe1
+  )
+}
+
+function legacyOfficeError(displayPath: string, ext: string, modernExt: string): Error {
+  return new Error(
+    `Legacy binary Office file "${displayPath}" (${ext}) is not directly supported; please re-save it as ${modernExt} and try again. / 暂不支持直接读取旧版二进制 Office 格式（${ext}），请先另存为 ${modernExt} 后再试。`
+  )
+}
+
+function tryDecodeUtf16WithBom(buf: Buffer): string | null {
+  if (buf.byteLength < 2) {
+    return null
+  }
+  const isLeBom =
+    buf[0] === 0xff &&
+    buf[1] === 0xfe &&
+    !(buf.byteLength >= 4 && buf[2] === 0x00 && buf[3] === 0x00)
+  const isBeBom = buf[0] === 0xfe && buf[1] === 0xff
+  if (!isLeBom && !isBeBom) {
+    return null
+  }
+  const payload = buf.subarray(2)
+  if (payload.byteLength % 2 !== 0) {
+    return null
+  }
+  try {
+    const decoded = (isLeBom ? UTF16LE_FATAL_DECODER : UTF16BE_FATAL_DECODER).decode(payload)
+    return decoded.includes('\0') ? null : decoded
+  } catch {
+    return null
+  }
+}
+
+function isPlausibleDecodedText(text: string): boolean {
+  if (text.includes('\0') || text.includes('\uFFFD')) {
+    return false
+  }
+  let badControls = 0
+  for (let i = 0; i < text.length; i += 1) {
+    const code = text.charCodeAt(i)
+    if ((code < 0x20 && code !== 0x09 && code !== 0x0a && code !== 0x0d) || code === 0x7f) {
+      badControls += 1
+    }
+  }
+  const limit = Math.max(2, Math.floor(text.length * 0.01))
+  return badControls <= limit
+}
+
+function decodeDirectTextBuffer(buf: Buffer, targetPath: string, displayPath: string): string {
+  const ext = (extname(displayPath) || extname(targetPath)).toLowerCase()
+  const modernExt = LEGACY_OFFICE_MODERN_EXT[ext]
+  if (modernExt && hasOle2CompoundHeader(buf)) {
+    throw legacyOfficeError(displayPath, ext, modernExt)
+  }
+  const utf16Text = tryDecodeUtf16WithBom(buf)
+  if (utf16Text !== null) {
+    return utf16Text
+  }
+  if (buf.includes(0)) {
+    if (modernExt) {
+      throw legacyOfficeError(displayPath, ext, modernExt)
+    }
+    throw new Error(`File "${displayPath}" appears to be binary (${buf.byteLength} bytes).`)
+  }
+  try {
+    return UTF8_FATAL_DECODER.decode(buf)
+  } catch {
+    if (GB18030_FALLBACK_EXTS.has(ext)) {
+      const decoded = iconv.decode(buf, 'gb18030')
+      if (isPlausibleDecodedText(decoded)) {
+        return decoded
+      }
+    }
+    if (modernExt) {
+      throw legacyOfficeError(displayPath, ext, modernExt)
+    }
+    throw new Error(`File "${displayPath}" is not valid UTF-8 text.`)
+  }
+}
 
 export type DirectToolDiff = {
   path: string
@@ -69,14 +170,7 @@ export async function readDirectRegularTextFile(
       }
     }
     const buf = await readLocalFileBounded(handle, maxBytes, Number(stats.size))
-    if (buf.includes(0)) {
-      throw new Error(`File "${displayPath}" appears to be binary (${buf.byteLength} bytes).`)
-    }
-    try {
-      return UTF8_FATAL_DECODER.decode(buf)
-    } catch {
-      throw new Error(`File "${displayPath}" is not valid UTF-8 text.`)
-    }
+    return decodeDirectTextBuffer(buf, targetPath, displayPath)
   } finally {
     await handle.close()
   }

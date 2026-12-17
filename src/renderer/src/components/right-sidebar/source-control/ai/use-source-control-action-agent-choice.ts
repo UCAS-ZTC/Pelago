@@ -8,6 +8,7 @@ import { pickSourceControlLaunchAgent } from '../../../../../../shared/source-co
 import type { SelectedSourceControlActionRecipe } from '../../../../../../shared/source-control/ai/recipes/source-control-action-selection'
 import type { Repo } from '../../../../../../shared/repository/repo-types'
 import type { TuiAgent } from '../../../../../../shared/agent-launch/catalog/tui-agent'
+import { filterVisiblePelagoAgents } from '../../../../../../shared/agent-launch/catalog/pelago-external-agent-policy'
 import { isTuiAgentEnabled } from '../../../../../../shared/agent-launch/catalog/tui-agent-selection'
 import { getAgentCatalog } from '@/lib/agent-catalog/agent-catalog'
 import type { AgentLaunchSurface } from '@/lib/agent-session/launch/routing/agent-session-launch-plan'
@@ -57,8 +58,31 @@ export function useSourceControlActionAgentChoice(args: {
     wakeOnOpen: true
   })
   const { detectedIds, detectionFailed, needsServerUpdate } = observation.detection
+  const detecting = detectedIds === null && !detectionFailed && !needsServerUpdate
+  const { preferences } = observation
+  const pelagoEnabledExternalAgents = useAppStore((s) => s.settings?.pelagoEnabledExternalAgents)
+  const enabledExternalAgents = pelagoEnabledExternalAgents ?? NO_AGENTS
+  const disabledAgents = preferences.disabledTuiAgents
+  const visibleDetectedIds = useMemo(
+    () =>
+      detectedIds
+        ? filterVisiblePelagoAgents(detectedIds, {
+            disabledTuiAgents: disabledAgents,
+            pelagoEnabledExternalAgents: enabledExternalAgents
+          })
+        : NO_AGENTS,
+    [detectedIds, disabledAgents, enabledExternalAgents]
+  )
+  const directChatAvailable =
+    observation.model.state === 'settled' &&
+    observation.model.rows.some((row) => row.kind === 'chat' && row.agent === 'pelago-direct')
   const detectedAgents = args.terminalOnly
-    ? (detectedIds ?? NO_AGENTS)
+    ? [
+        ...new Set([
+          ...(directChatAvailable ? (['pelago-direct'] as const) : []),
+          ...visibleDetectedIds
+        ])
+      ]
     : observation.model.state === 'settled'
       ? [
           ...new Set(
@@ -67,32 +91,29 @@ export function useSourceControlActionAgentChoice(args: {
               .map((row) => row.agent)
           )
         ]
-      : (detectedIds ?? NO_AGENTS)
-  const detecting = detectedIds === null && !detectionFailed && !needsServerUpdate
-  const { preferences } = observation
-  const pelagoEnabledExternalAgents = useAppStore((s) => s.settings?.pelagoEnabledExternalAgents)
-  const disabledAgents = preferences.disabledTuiAgents
+      : visibleDetectedIds
   const selectedAgent =
     recipe.agentId && !isCustomAgentId(recipe.agentId)
       ? recipe.agentId
       : pickSourceControlLaunchAgent({
           defaultAgent: preferences.defaultTuiAgent,
-          detectedAgents: detectedIds ?? NO_AGENTS,
+          detectedAgents: visibleDetectedIds,
           disabledAgents,
-          enabledExternalAgents: pelagoEnabledExternalAgents,
+          enabledExternalAgents,
           chosenOpensAsChat: (agent) =>
-            !args.terminalOnly &&
+            (!args.terminalOnly || agent === 'pelago-direct') &&
             observation.model.state === 'settled' &&
             observation.model.rows.some((row) => row.kind === 'chat' && row.agent === agent)
         })
+  const forceTerminal = Boolean(args.terminalOnly && selectedAgent !== 'pelago-direct')
   const savedSurface = recipe.agentId === selectedAgent ? recipe.surface : undefined
-  const liveSurface = args.terminalOnly ? 'terminal' : (args.livePick ?? savedSurface)
+  const liveSurface = forceTerminal ? 'terminal' : (args.livePick ?? savedSurface)
   const selection = observation.selectionFor(
     selectedAgent,
-    args.terminalOnly
+    forceTerminal
       ? 'terminal'
       : (args.livePick ?? (savedSurface === 'terminal' ? 'terminal' : undefined)),
-    !args.terminalOnly && savedSurface === 'chat' ? 'chat' : undefined
+    !forceTerminal && savedSurface === 'chat' ? 'chat' : undefined
   )
   const enabledDetectedAgents = detectedAgents.filter((agent) =>
     isTuiAgentEnabled(agent, disabledAgents)

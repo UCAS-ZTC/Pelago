@@ -7,6 +7,11 @@ import {
 } from '@/app-shell/appearance/pelago-experience-mode-store'
 import { AppearanceStatusBarSection } from '@/components/settings/appearance/AppearanceStatusBarSection'
 import { useWorktreeJumpPaletteProjectTargets } from '@/components/worktree-jump/workspaces/use-worktree-jump-palette-project-targets'
+import {
+  getPelagoIdeLayoutState,
+  setPelagoIdeLeftOpen,
+  setPelagoIdeLeftTab
+} from '@/pelago-shell/pelago-ide-layout-store'
 import { useAppStore } from '@/store/index'
 import { getDefaultSettings } from '../../../../shared/orca-profiles/constants'
 import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
@@ -78,10 +83,67 @@ describe('[P1-13] Ctrl+K quick actions & Appearance Status Bar Plan A / Company 
 
     useAppStore.setState((state) => ({
       settings: state.settings
-        ? { ...state.settings, pelagoCloudCompatEnabled: true }
+        ? { ...state.settings, pelagoCloudCompatEnabled: true, pluginSystemEnabled: false }
+        : state.settings
+    }))
+    expect(openPlugins.isAvailable(makeContext())).toEqual({
+      available: false,
+      reason: 'client-action-unsupported'
+    })
+
+    useAppStore.setState((state) => ({
+      settings: state.settings
+        ? { ...state.settings, pelagoCloudCompatEnabled: true, pluginSystemEnabled: true }
         : state.settings
     }))
     expect(openPlugins.isAvailable(makeContext())).toEqual({ available: true })
+
+    // In Engineering Mode, Toggle Code Sidebar Mode is only available when leftTab === 'worktrees'.
+    setPelagoWorkspaceTier('pro')
+    setPelagoIdeLeftTab('explorer')
+    expect(
+      toggleSidebar.isAvailable(
+        makeContext({ activeView: 'terminal', activeWorktreeId: 'wt-project-1' })
+      )
+    ).toEqual({ available: false, reason: 'no-active-workspace' })
+
+    setPelagoIdeLeftTab('worktrees')
+    setPelagoIdeLeftOpen(false)
+    expect(
+      toggleSidebar.isAvailable(
+        makeContext({ activeView: 'terminal', activeWorktreeId: 'wt-project-1' })
+      )
+    ).toEqual({ available: true })
+    void toggleSidebar.run(makeContext({ activeView: 'terminal', activeWorktreeId: 'wt-project-1' }))
+    expect(getPelagoIdeLayoutState().leftOpen).toBe(true)
+  })
+
+  it('[P2-51b] switches from Engineering Mode to Company Mode when navigating to Company pages via Ctrl+K', async () => {
+    setPelagoWorkspaceTier('pro')
+    useAppStore.setState({ activeView: 'terminal', ztcDashboardSection: 'cards' })
+
+    const actions = getPelagoNavigationQuickActions()
+    const openSharedBrain = actions.find((a) => a.id === 'pelago-open-shared-brain')!
+    await openSharedBrain.run(makeContext({ activeView: 'terminal', activeWorktreeId: 'wt-1' }))
+    expect(getEffectivePelagoWorkspaceTier()).toBe('simple')
+    expect(useAppStore.getState().activeView).toBe('ztc-dashboard')
+    expect(useAppStore.getState().ztcDashboardSection).toBe('shared')
+
+    // Standalone Pelago mode routes pelago-open-schedules to unified SOP Pipelines; cloud-compat opens legacy Automations.
+    setPelagoWorkspaceTier('pro')
+    const openSchedules = actions.find((a) => a.id === 'pelago-open-schedules')!
+    await openSchedules.run(makeContext({ activeView: 'terminal', activeWorktreeId: 'wt-1' }))
+    expect(getEffectivePelagoWorkspaceTier()).toBe('simple')
+    expect(useAppStore.getState().activeView).toBe('ztc-dashboard')
+    expect(useAppStore.getState().ztcDashboardSection).toBe('pipelines')
+
+    useAppStore.setState((state) => ({
+      settings: state.settings
+        ? { ...state.settings, pelagoCloudCompatEnabled: true }
+        : state.settings
+    }))
+    await openSchedules.run(makeContext())
+    expect(useAppStore.getState().activeView).toBe('automations')
   })
 
   it('omits Sidebar Quotas Pill copy in pelago-statusbar-hidden when pelagoEnabledExternalAgents is empty', () => {

@@ -200,7 +200,7 @@ export function useStatusBarControllerWithOwner(
     // Why: the usage row clips from the end, so placeholders give way first.
     .sort((a, b) => Number(isOwnerNotSetUpPlaceholder(a)) - Number(isOwnerNotSetUpPlaceholder(b)))
   const hasVisibleUsageMeters = rosterProviders.length > 0
-  const anyVisible = hasVisibleUsageMeters || showResourceUsage
+  const anyVisible = hasEnabledExternalUsageProviders && hasVisibleUsageMeters
   const isEmptyUsageState =
     hasEnabledExternalUsageProviders && isUsageEmptyState(rateLimits, usageSettings)
   const showEmptyUsageCta = isEmptyUsageState && !usageEmptyStateDismissed

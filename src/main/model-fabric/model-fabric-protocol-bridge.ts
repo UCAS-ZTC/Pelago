@@ -1,5 +1,4 @@
 // Unified 4x4 hub-and-spoke protocol bridge for requests, responses, and SSE streaming.
-import { redactSecretsFromText } from './model-fabric-auth-headers'
 import type { ModelFabricCacheSignal } from './model-fabric-cache-signal'
 import type { ModelFabricProtocol } from '../../shared/model-fabric/model-fabric-identifiers'
 import {
@@ -22,10 +21,12 @@ import {
   encodeIrToGeminiResponse,
   parseGeminiResponseToIr
 } from './model-fabric-gemini-response-codec'
-import type {
-  ModelFabricIrRequest,
-  ModelFabricIrResponse,
-  ModelFabricIrUsage
+import {
+  emptyIrUsage,
+  hasAnyIrUsage,
+  type ModelFabricIrRequest,
+  type ModelFabricIrResponse,
+  type ModelFabricIrUsage
 } from './model-fabric-ir-types'
 import {
   encodeIrToOpenAiChatRequest,
@@ -35,6 +36,7 @@ import {
   encodeIrToOpenAiChatResponse,
   parseOpenAiChatResponseToIr
 } from './model-fabric-openai-response-codec'
+import { stripUnsupportedReasoningFromIr } from './model-fabric-reasoning-support'
 import {
   encodeIrToOpenAiResponsesRequest,
   parseOpenAiResponsesRequestToIr
@@ -51,12 +53,17 @@ import { emitOpenAiChatSseStream } from './model-fabric-sse-openai-chat-emitter'
 import { parseOpenAiChatSseStream } from './model-fabric-sse-openai-chat-parser'
 import { emitOpenAiResponsesSseStream } from './model-fabric-sse-responses-emitter'
 import { parseOpenAiResponsesSseStream } from './model-fabric-sse-responses-parser'
-import type {
-  ModelFabricStreamEmitterFn,
-  ModelFabricStreamEvent,
-  ModelFabricStreamParserFn,
-  ModelFabricStreamWriteFn
+import {
+  isCumulativePromptProtocol,
+  mergeStreamUsage,
+  type ModelFabricStreamEmitterFn,
+  type ModelFabricStreamEvent,
+  type ModelFabricStreamParserFn,
+  type ModelFabricStreamWriteFn
 } from './model-fabric-stream-ir-types'
+import { irResponseToStreamEvents, redactStreamErrors } from './model-fabric-stream-synthesis'
+
+export { irResponseToStreamEvents, redactStreamErrors } from './model-fabric-stream-synthesis'
 
 export function parseRequestToIr(
   protocol: ModelFabricProtocol,
@@ -81,18 +88,16 @@ export function encodeIrForProtocol(
   targetModel: string,
   options: { resolveThoughtSignature?: (callId: string) => string | undefined } = {}
 ): Record<string, unknown> {
-  switch (protocol) {
-    case 'anthropic-messages':
-      return encodeIrToAnthropicRequest(ir, targetModel)
-    case 'openai-chat':
-      return encodeIrToOpenAiChatRequest(ir, targetModel)
-    case 'openai-responses':
-      return encodeIrToOpenAiResponsesRequest(ir, targetModel)
-    case 'gemini':
-      return encodeIrToGeminiRequest(ir, {
-        resolveThoughtSignature: options.resolveThoughtSignature
-      })
-  }
+  const effectiveIr = stripUnsupportedReasoningFromIr(ir, targetModel)
+  return protocol === 'anthropic-messages'
+    ? encodeIrToAnthropicRequest(effectiveIr, targetModel)
+    : protocol === 'openai-chat'
+      ? encodeIrToOpenAiChatRequest(effectiveIr, targetModel)
+      : protocol === 'openai-responses'
+        ? encodeIrToOpenAiResponsesRequest(effectiveIr, targetModel)
+        : encodeIrToGeminiRequest(effectiveIr, {
+            resolveThoughtSignature: options.resolveThoughtSignature
+          })
 }
 
 export function parseResponseToIr(
@@ -191,82 +196,6 @@ function getStreamEmitter(protocol: ModelFabricProtocol): ModelFabricStreamEmitt
   }
 }
 
-export async function* redactStreamErrors(
-  events: AsyncIterable<ModelFabricStreamEvent>,
-  secrets: readonly string[]
-): AsyncGenerator<ModelFabricStreamEvent> {
-  try {
-    for await (const ev of events) {
-      yield ev.kind === 'stream_error'
-        ? { ...ev, message: redactSecretsFromText(ev.message, secrets) }
-        : ev
-    }
-  } catch (error) {
-    if (error instanceof Error) {
-      const safeMsg = redactSecretsFromText(error.message, secrets)
-      if (safeMsg !== error.message) {
-        const wrapped = new Error(safeMsg)
-        wrapped.name = error.name
-        throw wrapped
-      }
-    }
-    throw error
-  }
-}
-
-export async function* irResponseToStreamEvents(
-  ir: ModelFabricIrResponse
-): AsyncGenerator<ModelFabricStreamEvent> {
-  yield { kind: 'stream_start', id: ir.id, model: ir.model, usage: ir.usage }
-  let seq = 0
-  for (const part of ir.parts) {
-    const blockKey = `syn:${seq++}`
-    if (part.kind === 'thinking') {
-      yield { kind: 'block_start', blockKey, blockKind: 'thinking', itemId: part.itemId }
-      if (part.text) {
-        yield { kind: 'block_delta', blockKey, deltaType: 'thinking', text: part.text }
-      }
-      yield {
-        kind: 'block_stop',
-        blockKey,
-        ...(part.signature ? { signature: part.signature, signedBy: part.signedBy } : {}),
-        ...(part.sealed ? { sealed: part.sealed, sealedBy: part.sealedBy } : {})
-      }
-    } else if (part.kind === 'text') {
-      yield { kind: 'block_start', blockKey, blockKind: 'text', phase: part.phase }
-      if (part.text) {
-        yield { kind: 'block_delta', blockKey, deltaType: 'text', text: part.text }
-      }
-      yield {
-        kind: 'block_stop',
-        blockKey,
-        ...(part.thoughtSignature ? { thoughtSignature: part.thoughtSignature } : {})
-      }
-    } else if (part.kind === 'tool_call') {
-      const callKind = part.callKind === 'custom' ? 'custom' : 'function'
-      yield {
-        kind: 'block_start',
-        blockKey,
-        blockKind: 'tool_call',
-        callId: part.id,
-        itemId: part.itemId,
-        name: part.name,
-        callKind
-      }
-      if (part.argsJson) {
-        yield { kind: 'block_delta', blockKey, deltaType: 'tool_args', text: part.argsJson }
-      }
-      yield {
-        kind: 'block_stop',
-        blockKey,
-        argsJson: part.argsJson,
-        ...(part.thoughtSignature ? { thoughtSignature: part.thoughtSignature } : {})
-      }
-    }
-  }
-  yield { kind: 'stream_end', stopReason: ir.stopReason, usage: ir.usage }
-}
-
 /** Synthesizes a dialect-native SSE stream when a cross-protocol upstream returns JSON for `stream: true`. */
 export async function emitIrResponseAsSse(params: {
   incomingProtocol: ModelFabricProtocol
@@ -296,17 +225,33 @@ export async function streamCrossProtocolSse(params: {
   redactSecrets?: readonly string[]
   onThoughtSignature?: (callId: string, signature: string) => void
   onCacheSignal?: (signal: ModelFabricCacheSignal) => void
+  onUsageSnapshot?: (usage: ModelFabricIrUsage) => void
 }): Promise<ModelFabricIrUsage> {
   const parser = getStreamParser(params.upstreamProtocol)
   const emitter = getStreamEmitter(params.incomingProtocol)
+  const cumulative = isCumulativePromptProtocol(params.upstreamProtocol)
+  const accUsage = emptyIrUsage()
   const rawEvents = parser(params.body, {
     model: params.model,
     signal: params.signal,
     stallMs: params.stallMs,
     onCacheSignal: params.onCacheSignal
   })
-  const events = redactStreamErrors(rawEvents, params.redactSecrets ?? [])
-  return emitter(events, params.writeText, {
+  const trackedEvents = (async function* (): AsyncGenerator<ModelFabricStreamEvent> {
+    try {
+      for await (const ev of redactStreamErrors(rawEvents, params.redactSecrets ?? [])) {
+        if ((ev.kind === 'stream_start' || ev.kind === 'usage_delta' || ev.kind === 'stream_end') && ev.usage) {
+          mergeStreamUsage(accUsage, ev.usage, cumulative)
+        }
+        yield ev
+      }
+    } finally {
+      if (hasAnyIrUsage(accUsage)) {
+        params.onUsageSnapshot?.({ ...accUsage })
+      }
+    }
+  })()
+  return emitter(trackedEvents, params.writeText, {
     model: params.model,
     customToolNames: params.customToolNames,
     onThoughtSignature: params.onThoughtSignature

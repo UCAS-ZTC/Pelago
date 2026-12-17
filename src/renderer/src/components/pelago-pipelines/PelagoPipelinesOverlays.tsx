@@ -89,6 +89,8 @@ export function PelagoPipelinesOverlays({
       <PelagoPipelineBlueprintImportDialog
         key={hostId}
         open={importOpen}
+        hostId={hostId}
+        bots={bots}
         target={target}
         offline={offline}
         existingPipelines={pipelines}
@@ -114,10 +116,12 @@ export function PelagoPipelinesOverlays({
       <PelagoPipelineEvalDialog
         key={evalTarget ? `${evalTarget.pipelineId}:${evalTarget.runId}` : 'closed'}
         open={evalTarget !== null}
+        pipeline={pipelines.find((p) => p.pipelineId === evalTarget?.pipelineId) ?? null}
         pipelineId={evalTarget?.pipelineId ?? null}
         pipelineName={evalTarget?.pipelineName ?? ''}
         candidateRuns={runs.filter(
-          (r) => r.pipelineId === evalTarget?.pipelineId && !r.dryRunSinks
+          (r) =>
+            r.pipelineId === evalTarget?.pipelineId && !r.dryRunSinks && r.status === 'completed'
         )}
         initialRunId={evalTarget?.runId ?? null}
         hostId={hostId}

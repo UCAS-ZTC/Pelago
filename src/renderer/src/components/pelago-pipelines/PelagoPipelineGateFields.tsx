@@ -16,65 +16,48 @@ import type {
   PelagoPipelineGateSpec,
   PelagoPipelineGateStepNode
 } from '../../../../shared/ztc-bots/pelago-pipeline-contract'
-import {
-  ZTC_EVENT_PREDICATE_OPS,
-  type ZtcEventCondition,
-  type ZtcEventConditionLeaf,
-  type ZtcEventPredicateOp
-} from '../../../../shared/ztc-events/ztc-event-types'
+import { PelagoPipelineJsonPathGateFields } from './PelagoPipelineJsonPathGateFields'
 
-const GATE_KINDS: readonly PelagoPipelineGateSpec['kind'][] = ['grounding', 'json_path', 'shell', 'human_approval']
-const GATE_ON_FAIL_MODES: readonly PelagoPipelineGateStepNode['onFail'][] = ['fail', 'pause', 'loop_continue']
+const GATE_KINDS: readonly PelagoPipelineGateSpec['kind'][] = [
+  'grounding',
+  'json_path',
+  'shell',
+  'human_approval'
+]
+const GATE_ON_FAIL_MODES: readonly PelagoPipelineGateStepNode['onFail'][] = [
+  'fail',
+  'pause',
+  'loop_continue'
+]
 
 const parseGateKind = (raw: string): PelagoPipelineGateSpec['kind'] =>
   GATE_KINDS.find((k) => k === raw) ?? 'grounding'
 const parseOnFail = (raw: string): PelagoPipelineGateStepNode['onFail'] =>
   GATE_ON_FAIL_MODES.find((m) => m === raw) ?? 'pause'
-const parsePredicateOp = (raw: string): ZtcEventPredicateOp =>
-  ZTC_EVENT_PREDICATE_OPS.find((op) => op === raw) ?? '='
 
-function extractPrimaryLeaf(
-  gate: Extract<PelagoPipelineGateSpec, { kind: 'json_path' }>
-): ZtcEventConditionLeaf {
-  if ('path' in gate.condition) {
-    return gate.condition
+function parseBoundedTimeoutMs(raw: string, min: number, max: number): number | undefined {
+  const trimmed = raw.trim()
+  if (!trimmed) {
+    return undefined
   }
-  const list = 'all' in gate.condition ? gate.condition.all : gate.condition.any
-  const first = list[0]
-  if (first && 'path' in first) {
-    return first
-  }
-  return { path: 'output.ok', op: '=', value: true }
+  const num = Math.round(Number(trimmed))
+  return Number.isFinite(num) ? Math.max(min, Math.min(max, num)) : undefined
 }
 
-/** Updates only the primary leaf in-place so sibling clauses inside compound `all`/`any` conditions are preserved. */
-function updatePrimaryLeaf(
-  condition: ZtcEventCondition,
-  nextLeaf: ZtcEventConditionLeaf
-): ZtcEventCondition {
-  if ('all' in condition && Array.isArray(condition.all) && condition.all.length > 0) {
-    return { all: [nextLeaf, ...condition.all.slice(1)] }
+function parseInRangeTimeoutMs(
+  raw: string,
+  min: number,
+  max: number
+): { commit: boolean; value: number | undefined } {
+  const trimmed = raw.trim()
+  if (!trimmed) {
+    return { commit: true, value: undefined }
   }
-  if ('any' in condition && Array.isArray(condition.any) && condition.any.length > 0) {
-    return { any: [nextLeaf, ...condition.any.slice(1)] }
-  }
-  return nextLeaf
+  const num = Math.round(Number(trimmed))
+  return Number.isFinite(num) && num >= min && num <= max
+    ? { commit: true, value: num }
+    : { commit: false, value: undefined }
 }
-
-const parseScalarValue = (raw: string): string | number | boolean =>
-  raw === 'true'
-    ? true
-    : raw === 'false'
-      ? false
-      : raw.trim() !== '' && Number.isFinite(Number(raw))
-        ? Number(raw)
-        : raw
-
-const parseRequiredKeys = (raw: string): string[] =>
-  raw
-    .split(',')
-    .map((part) => part.trim())
-    .filter(Boolean)
 
 export function PelagoPipelineGateFields({
   node,
@@ -87,11 +70,36 @@ export function PelagoPipelineGateFields({
 }): React.JSX.Element {
   const t = useTranslate()
   const { gate } = node
-  const [reqKeysDraft, setReqKeysDraft] = useState<string | null>(null)
+  const [timeoutDraft, setTimeoutDraft] = useState<{ key: string; value: string } | null>(null)
+  const timeoutDraftKey = `${node.id}:${gate.kind}`
+  const activeTimeoutDraft = timeoutDraft?.key === timeoutDraftKey ? timeoutDraft.value : null
+
+  const handleTimeoutChange = (raw: string, min: number, max: number) => {
+    if (gate.kind !== 'shell' && gate.kind !== 'human_approval') {
+      return
+    }
+    setTimeoutDraft({ key: timeoutDraftKey, value: raw })
+    const parsed = parseInRangeTimeoutMs(raw, min, max)
+    if (parsed.commit) {
+      onChange({ ...node, gate: { ...gate, timeoutMs: parsed.value } })
+    }
+  }
+
+  const handleTimeoutBlur = (min: number, max: number) => {
+    if ((gate.kind !== 'shell' && gate.kind !== 'human_approval') || activeTimeoutDraft === null) {
+      return
+    }
+    const clamped = parseBoundedTimeoutMs(activeTimeoutDraft, min, max)
+    setTimeoutDraft(null)
+    if (clamped !== gate.timeoutMs) {
+      onChange({ ...node, gate: { ...gate, timeoutMs: clamped } })
+    }
+  }
 
   const applyPreset = (
     preset: 'grounding90' | 'zeroUngrounded' | 'score90' | 'okTrue' | 'approval'
   ) => {
+    setTimeoutDraft(null)
     if (preset === 'grounding90') {
       onChange({
         ...node,
@@ -141,6 +149,7 @@ export function PelagoPipelineGateFields({
   }
 
   const switchGateKind = (kind: PelagoPipelineGateSpec['kind']) => {
+    setTimeoutDraft(null)
     if (kind === 'grounding') {
       onChange({ ...node, gate: { kind: 'grounding', minGroundingRate: 0.9, requireSchemaValid: true } })
     } else if (kind === 'json_path') {
@@ -286,111 +295,52 @@ export function PelagoPipelineGateFields({
           </label>
         </div>
       ) : gate.kind === 'json_path' ? (
-        (() => {
-          const leaf = extractPrimaryLeaf(gate)
-          const isUnary = leaf.op === 'exists' || leaf.op === '!exists'
-          const isListOp = leaf.op === 'in' || leaf.op === 'not_in'
-          const displayVal = Array.isArray(leaf.value)
-            ? leaf.value.join(', ')
-            : leaf.value === undefined
-              ? ''
-              : String(leaf.value)
-          const requiredKeysText = reqKeysDraft ?? (gate.requiredKeys ?? []).join(', ')
-          return (
-            <div className="flex flex-col gap-2">
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_5.5rem_minmax(0,1fr)]">
-                <Input
-                  variant="code"
-                  density="compact"
-                  value={leaf.path}
-                  placeholder="output.score"
-                  onChange={(e) =>
-                    onChange({
-                      ...node,
-                      gate: { ...gate, condition: updatePrimaryLeaf(gate.condition, { ...leaf, path: e.target.value }) }
-                    })
-                  }
-                />
-                <Select
-                  value={leaf.op}
-                  onValueChange={(op) => {
-                    const parsedOp = parsePredicateOp(op)
-                    const nextLeaf: ZtcEventConditionLeaf =
-                      parsedOp === 'exists' || parsedOp === '!exists'
-                        ? { path: leaf.path, op: parsedOp }
-                        : { ...leaf, op: parsedOp }
-                    onChange({
-                      ...node,
-                      gate: { ...gate, condition: updatePrimaryLeaf(gate.condition, nextLeaf) }
-                    })
-                  }}
-                >
-                  <SelectTrigger size="sm" density="compact" className="w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {ZTC_EVENT_PREDICATE_OPS.map((op) => (
-                      <SelectItem key={op} value={op}>
-                        {op}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                {isUnary ? null : (
-                  <Input
-                    variant="code"
-                    density="compact"
-                    value={displayVal}
-                    placeholder={isListOp ? 'ok, verified' : '90'}
-                    onChange={(e) => {
-                      const raw = e.target.value
-                      const val = isListOp
-                        ? parseRequiredKeys(raw).map(parseScalarValue)
-                        : parseScalarValue(raw)
-                      onChange({
-                        ...node,
-                        gate: { ...gate, condition: updatePrimaryLeaf(gate.condition, { ...leaf, value: val }) }
-                      })
-                    }}
-                  />
-                )}
-              </div>
-              <label className="flex flex-col gap-1">
-                <span className="text-3xs text-muted-foreground">
-                  {t(
-                    'pelago.pipelines.requiredKeysLabel',
-                    'Required JSON keys (comma-separated, optional)'
-                  )}
-                </span>
-                <Input
-                  variant="code"
-                  density="compact"
-                  value={requiredKeysText}
-                  placeholder="prev.summary, prev.keyPoints"
-                  onBlur={() => setReqKeysDraft(null)}
-                  onChange={(e) => {
-                    const raw = e.target.value
-                    setReqKeysDraft(raw)
-                    const keys = parseRequiredKeys(raw)
-                    onChange({
-                      ...node,
-                      gate: { ...gate, requiredKeys: keys.length > 0 ? keys : undefined }
-                    })
-                  }}
-                />
-              </label>
-            </div>
-          )
-        })()
+        <PelagoPipelineJsonPathGateFields key={node.id} node={node} gate={gate} onChange={onChange} />
       ) : gate.kind === 'shell' ? (
-        <div className="flex flex-col gap-1.5">
+        <div className="flex flex-col gap-2">
           <Input
             variant="code"
             density="compact"
+            aria-label={t('pelago.pipelines.shellCommandLabel', 'Shell command')}
             value={gate.command}
             placeholder="pnpm test --run"
             onChange={(e) => onChange({ ...node, gate: { ...gate, command: e.target.value } })}
           />
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <label className="flex flex-col gap-1">
+              <span className="text-3xs text-muted-foreground">
+                {t('pelago.pipelines.shellCwdLabel', 'Working Subfolder (optional)')}
+              </span>
+              <Input
+                variant="code"
+                density="compact"
+                value={gate.cwd ?? ''}
+                placeholder="packages/app"
+                onChange={(e) =>
+                  onChange({
+                    ...node,
+                    gate: { ...gate, cwd: e.target.value.trim() || undefined }
+                  })
+                }
+              />
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="text-3xs text-muted-foreground">
+                {t('pelago.pipelines.shellTimeoutLabel', 'Timeout (ms, 500–120000)')}
+              </span>
+              <Input
+                density="compact"
+                type="number"
+                min={500}
+                max={120_000}
+                step={500}
+                value={activeTimeoutDraft ?? gate.timeoutMs ?? ''}
+                placeholder="30000"
+                onChange={(e) => handleTimeoutChange(e.target.value, 500, 120_000)}
+                onBlur={() => handleTimeoutBlur(500, 120_000)}
+              />
+            </label>
+          </div>
           <p className="text-3xs text-muted-foreground">
             {t(
               'pelago.pipelines.shellGateGovernanceNote',
@@ -399,12 +349,57 @@ export function PelagoPipelineGateFields({
           </p>
         </div>
       ) : (
-        <Input
-          density="compact"
-          value={gate.title}
-          placeholder={t('pelago.pipelines.approvalTitlePlaceholder', 'Approval prompt title')}
-          onChange={(e) => onChange({ ...node, gate: { ...gate, title: e.target.value } })}
-        />
+        <div className="flex flex-col gap-2">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_11rem]">
+            <label className="flex flex-col gap-1">
+              <span className="text-3xs text-muted-foreground">
+                {t('pelago.pipelines.approvalTitleLabel', 'Approval Title')}
+              </span>
+              <Input
+                density="compact"
+                value={gate.title}
+                placeholder={t(
+                  'pelago.pipelines.approvalTitlePlaceholder',
+                  'Approval prompt title'
+                )}
+                onChange={(e) => onChange({ ...node, gate: { ...gate, title: e.target.value } })}
+              />
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="text-3xs text-muted-foreground">
+                {t('pelago.pipelines.approvalTimeoutLabel', 'Auto-Timeout (ms, optional)')}
+              </span>
+              <Input
+                density="compact"
+                type="number"
+                min={5_000}
+                max={7 * 24 * 60 * 60_000}
+                step={60_000}
+                value={activeTimeoutDraft ?? gate.timeoutMs ?? ''}
+                placeholder="3600000 (1h)"
+                onChange={(e) => handleTimeoutChange(e.target.value, 5_000, 7 * 24 * 60 * 60_000)}
+                onBlur={() => handleTimeoutBlur(5_000, 7 * 24 * 60 * 60_000)}
+              />
+            </label>
+          </div>
+          <label className="flex flex-col gap-1">
+            <span className="text-3xs text-muted-foreground">
+              {t('pelago.pipelines.approvalPromptLabel', 'Prompt Summary Template (optional)')}
+            </span>
+            <Input
+              variant="code"
+              density="compact"
+              value={gate.promptTemplate ?? ''}
+              placeholder="{{prev.summary}}"
+              onChange={(e) =>
+                onChange({
+                  ...node,
+                  gate: { ...gate, promptTemplate: e.target.value || undefined }
+                })
+              }
+            />
+          </label>
+        </div>
       )}
     </div>
   )

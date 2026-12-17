@@ -28,11 +28,7 @@ import {
 import { FeishuDataFrameDispatcher } from './feishu-ws-frame-dispatcher'
 import { parseJsonRecord, toJsonRecord } from './feishu-ws-frame-reassembler'
 
-export type {
-  FeishuCardActionResponse,
-  FeishuWsCallbacks,
-  FeishuWsClientOptions
-} from './feishu-ws-endpoint'
+export type { FeishuCardActionResponse, FeishuWsCallbacks, FeishuWsClientOptions } from './feishu-ws-endpoint'
 
 const PONG_TIMEOUT_MS = 12_000
 const textDecoder = new TextDecoder('utf-8', { fatal: false })
@@ -41,6 +37,7 @@ export class FeishuWsClient {
   private readonly baseUrl: string
   private readonly fetchUpstream: UpstreamFetchFn
   private readonly allowPrivateNetwork: boolean
+  private readonly useSystemProxy: boolean
   private readonly dispatcher: FeishuDataFrameDispatcher
   private cfg: FeishuClientConfig = { ...DEFAULT_FEISHU_CLIENT_CONFIG }
   private socket: WebSocket | null = null
@@ -58,6 +55,7 @@ export class FeishuWsClient {
     this.baseUrl = resolveFeishuBaseUrl(opts.domain, opts.customBaseUrl)
     this.fetchUpstream = opts.fetchUpstream ?? createGuardedUpstreamFetch()
     this.allowPrivateNetwork = opts.allowPrivateNetwork === true
+    this.useSystemProxy = opts.useSystemProxy !== false
     this.dispatcher = new FeishuDataFrameDispatcher(opts.callbacks)
   }
 
@@ -158,6 +156,7 @@ export class FeishuWsClient {
         appId: this.opts.appId,
         appSecret: this.opts.appSecret,
         allowPrivateNetwork: this.allowPrivateNetwork,
+        useSystemProxy: this.useSystemProxy,
         fetchUpstream: this.fetchUpstream,
         signal: ctrl.signal,
         redactSecret: (t) => this.redactSecret(t)
@@ -176,7 +175,8 @@ export class FeishuWsClient {
       const ws = openFeishuWebSocket(
         endpoint.url,
         this.opts.createWebSocket,
-        endpoint.pinnedAddress
+        endpoint.pinnedAddress,
+        endpoint.proxyEnv
       )
       this.socket = ws
       let wsHadError = false

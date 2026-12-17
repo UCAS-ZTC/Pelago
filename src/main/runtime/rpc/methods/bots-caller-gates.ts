@@ -1,8 +1,10 @@
 // Which bot changes an agent's CLI may not make; the owner's Orca and phone make them all.
 import { InvalidArgumentError, type RpcContext } from '../core'
 import { isAgentRpcCaller } from '../callers/rpc-caller-identity'
+import { getContextBotCliAuth } from '../server/bot-cli-auth-tokens'
 import type { BotUpdateParams } from '../../../../shared/rpc-contract/bots-params'
 import type { BotItemOwnerActor } from '../../../bots/bot-items-input'
+import { resolveBotForZtcEventSession } from '../../../bots/ztc-events/ztc-event-producers'
 
 const WHO_CAN_ASK_KEYS = [
   'members',
@@ -24,9 +26,83 @@ const GOVERNED_BOT_KEYS = [
   'inheritSharedSkills'
 ] as const
 
-/** Buttons in the owner's Orca; an agent's CLI never presses them. */
+const OWNER_ONLY_BOT_KEYS = [
+  'name',
+  'skillProjects',
+  'slack',
+  'slackApps',
+  'linear',
+  'linearWorkspaces',
+  'github',
+  'lookAround',
+  'tidyUp',
+  'offerAnswer'
+] as const
+
+/** Buttons in the owner's Orca; an agent's CLI or bot-cli token never presses them. */
 export function ownerOnly(context: RpcContext, refusal: string): void {
-  if (isAgentRpcCaller(context.caller)) {
+  if (getContextBotCliAuth(context) !== null || isAgentRpcCaller(context.caller)) {
+    throw new InvalidArgumentError(refusal)
+  }
+}
+
+/** Rejects any bot-cli session attempting to mutate a different bot record (lateral escalation). */
+export function assertBotCliSelfTarget(
+  targetBotId: string,
+  context: RpcContext,
+  refusal = 'A bot CLI session cannot modify another bot.'
+): void {
+  const botCliAuth = getContextBotCliAuth(context)
+  if (botCliAuth === null) {
+    return
+  }
+  if (botCliAuth.kind !== 'session') {
+    throw new InvalidArgumentError(refusal)
+  }
+  const callerBot = resolveBotForZtcEventSession(
+    context.runtime,
+    botCliAuth.sessionId,
+    context.pairedDeviceId
+  )
+  if (!callerBot || callerBot.id !== targetBotId) {
+    throw new InvalidArgumentError(refusal)
+  }
+}
+
+/** Validates transport-layer bot-cli session binding on `bots.chat.reset` params before target lookup. */
+export function resolveBotCliResetParams<T extends { botId?: string; callerSessionId?: string }>(
+  params: T,
+  context: RpcContext,
+  refusal: string
+): T {
+  const botCliAuth = getContextBotCliAuth(context)
+  if (botCliAuth === null) {
+    return params
+  }
+  if (botCliAuth.kind !== 'session') {
+    throw new InvalidArgumentError(refusal)
+  }
+  if (params.callerSessionId !== undefined && params.callerSessionId !== botCliAuth.sessionId) {
+    throw new InvalidArgumentError(refusal)
+  }
+  return params.callerSessionId ? params : { ...params, callerSessionId: botCliAuth.sessionId }
+}
+
+/** Enforces transport-layer self-target & Home Chat session match for `bots.chat.reset`. */
+export function assertBotCliHomeChatReset(
+  bot: { id: string; chatSessionId: string | null },
+  context: RpcContext,
+  refusal: string
+): void {
+  const botCliAuth = getContextBotCliAuth(context)
+  if (botCliAuth === null) {
+    return
+  }
+  if (botCliAuth.kind !== 'session') {
+    throw new InvalidArgumentError(refusal)
+  }
+  assertBotCliSelfTarget(bot.id, context, refusal)
+  if (botCliAuth.sessionId !== bot.chatSessionId) {
     throw new InvalidArgumentError(refusal)
   }
 }
@@ -45,8 +121,16 @@ export function localDesktopOwnerOnly(context: RpcContext, refusal: string): voi
 
 export function assertBotUpdateOwnerGates(
   updates: BotUpdateParams['updates'],
-  context: RpcContext
+  context: RpcContext,
+  targetBotId?: string
 ): void {
+  if (targetBotId !== undefined) {
+    assertBotCliSelfTarget(
+      targetBotId,
+      context,
+      'A bot CLI session cannot modify another bot via bots.update.'
+    )
+  }
   if (updates.slackMirror !== undefined) {
     ownerOnly(context, 'Only the owner can change what posts to Slack')
   }
@@ -58,6 +142,12 @@ export function assertBotUpdateOwnerGates(
   }
   if (GOVERNED_BOT_KEYS.some((k) => updates[k] !== undefined)) {
     ownerOnly(context, 'Only the owner or bots.org.configureBot can modify this bot setting.')
+  }
+  if (OWNER_ONLY_BOT_KEYS.some((k) => updates[k] !== undefined)) {
+    ownerOnly(
+      context,
+      'Only the owner can modify bot name, skill projects, integrations, schedules, or offer answers, in Orca.'
+    )
   }
 }
 

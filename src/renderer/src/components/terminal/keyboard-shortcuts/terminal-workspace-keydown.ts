@@ -165,10 +165,12 @@ export function handleTerminalWorkspaceKeyDown(
   }
   if (
     handleTerminalWorkspaceEditorShortcut({
+      activeWorktreeId,
       event,
       floatingWorkspaceFocused,
       matchShortcut,
-      notifyTerminalCapture
+      notifyTerminalCapture,
+      shortcutPlatform
     })
   ) {
     return

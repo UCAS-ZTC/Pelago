@@ -19,6 +19,7 @@ export const DOCX_MEDIA_TYPE =
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
 
 const MAX_DOCX_BLOCKS = 20_000
+const MAX_DOCX_HEADER_FOOTER_PARTS = 16
 const DOCX_BLOCK_TAGS = new Set(['tbl', 'p'])
 const DOCX_TR_TAGS = new Set(['tr'])
 const DOCX_TC_TAGS = new Set(['tc'])
@@ -87,50 +88,28 @@ function extractDocxParagraphText(innerXml: string | null): string {
     .trim()
 }
 
-/** Extracts normalized paragraphs and table rows from a local `.docx` buffer (0-token grounding ready). */
-export function extractDocxGroundingSource(
-  data: Uint8Array,
-  label = 'document.docx',
-  maxTextBytes = PELAGO_ARTIFACT_MAX_SOURCE_BYTES
-): { text: string; mediaType: string; rawFileSha256: string } {
-  const zip = openOoxmlZipArchive(data, label)
-  const docXml = zip.readXmlEntry('word/document.xml')
-  if (!docXml) {
-    throw new Error(`"${label}" is not a valid Word .docx document (missing word/document.xml).`)
-  }
-  const lines: string[] = []
-  let byteBudget = maxTextBytes
-  const pushLine = (line: string): boolean => {
-    const clean = line.replace(/\p{Cc}/gu, (ch) => (ch === '\t' || ch === '\n' ? ch : '')).trim()
-    if (!clean) {
-      return true
-    }
-    const cost = Buffer.byteLength(clean, 'utf8') + 1
-    if (cost > byteBudget) {
-      const clipped = clampUtf8Text(clean, Math.max(0, byteBudget - 1)).trim()
-      if (clipped) {
-        lines.push(clipped)
-      }
-      byteBudget = 0
-      return false
-    }
-    lines.push(clean)
-    byteBudget -= cost
-    return true
-  }
+function partNumericSortKey(entryPath: string): number {
+  const m = /(\d+)\.xml$/i.exec(entryPath)
+  return m ? Number.parseInt(m[1]!, 10) : Number.MAX_SAFE_INTEGER
+}
 
-  const cleanDocXml = stripXmlElements(docXml, FALLBACK_TAGS)
+function extractDocxPartBlocks(
+  rawXml: string,
+  pushLine: (line: string) => boolean,
+  hasBudget: () => boolean
+): void {
+  const cleanDocXml = stripXmlElements(rawXml, FALLBACK_TAGS)
   scanXmlElements(
     cleanDocXml,
     DOCX_BLOCK_TAGS,
     (block) => {
-      if (byteBudget <= 0) {
+      if (!hasBudget()) {
         return false
       }
       if (block.localName === 'tbl' && block.inner) {
         scanXmlElements(block.inner, DOCX_TR_TAGS, (row) => {
-          if (!row.inner || byteBudget <= 0) {
-            return byteBudget > 0
+          if (!row.inner || !hasBudget()) {
+            return hasBudget()
           }
           const cellTexts: string[] = []
           scanXmlElements(row.inner, DOCX_TC_TAGS, (cell) => {
@@ -158,14 +137,83 @@ export function extractDocxGroundingSource(
           return false
         }
       }
-      return byteBudget > 0
+      return hasBudget()
     },
     MAX_DOCX_BLOCKS
   )
+}
+
+/** Extracts normalized paragraphs, tables, headers, and footers from a local `.docx` buffer (0-token grounding ready). */
+export function extractDocxGroundingSource(
+  data: Uint8Array,
+  label = 'document.docx',
+  maxTextBytes = PELAGO_ARTIFACT_MAX_SOURCE_BYTES
+): { text: string; mediaType: string; rawFileSha256: string; truncated?: boolean } {
+  const zip = openOoxmlZipArchive(data, label)
+  const docXml = zip.readXmlEntry('word/document.xml')
+  if (!docXml) {
+    throw new Error(`"${label}" is not a valid Word .docx document (missing word/document.xml).`)
+  }
+  const lines: string[] = []
+  let byteBudget = maxTextBytes
+  let truncated = false
+  const pushLine = (line: string): boolean => {
+    const clean = line.replace(/\p{Cc}/gu, (ch) => (ch === '\t' || ch === '\n' ? ch : '')).trim()
+    if (!clean) {
+      return true
+    }
+    const cost = Buffer.byteLength(clean, 'utf8') + 1
+    if (cost > byteBudget) {
+      const clipped = clampUtf8Text(clean, Math.max(0, byteBudget - 1)).trim()
+      if (clipped) {
+        lines.push(clipped)
+      }
+      byteBudget = 0
+      truncated = true
+      return false
+    }
+    lines.push(clean)
+    byteBudget -= cost
+    return true
+  }
+  const hasBudget = () => byteBudget > 0
+
+  const entries = zip.listEntries()
+  const headerPaths = entries
+    .filter((e) => /^word\/header\d+\.xml$/i.test(e))
+    .toSorted((a, b) => partNumericSortKey(a) - partNumericSortKey(b))
+    .slice(0, MAX_DOCX_HEADER_FOOTER_PARTS)
+  const footerPaths = entries
+    .filter((e) => /^word\/footer\d+\.xml$/i.test(e))
+    .toSorted((a, b) => partNumericSortKey(a) - partNumericSortKey(b))
+    .slice(0, MAX_DOCX_HEADER_FOOTER_PARTS)
+
+  for (const hp of headerPaths) {
+    if (!hasBudget()) {
+      break
+    }
+    const xml = zip.readXmlEntry(hp)
+    if (xml) {
+      extractDocxPartBlocks(xml, pushLine, hasBudget)
+    }
+  }
+  if (hasBudget()) {
+    extractDocxPartBlocks(docXml, pushLine, hasBudget)
+  }
+  for (const fp of footerPaths) {
+    if (!hasBudget()) {
+      break
+    }
+    const xml = zip.readXmlEntry(fp)
+    if (xml) {
+      extractDocxPartBlocks(xml, pushLine, hasBudget)
+    }
+  }
 
   return {
     text: lines.join('\n'),
     mediaType: DOCX_MEDIA_TYPE,
-    rawFileSha256: sha256Buffer(data)
+    rawFileSha256: sha256Buffer(data),
+    ...(truncated ? { truncated: true } : {})
   }
 }

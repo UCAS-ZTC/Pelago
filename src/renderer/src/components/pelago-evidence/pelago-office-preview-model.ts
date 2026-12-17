@@ -1,8 +1,18 @@
 // Pure data models for rendering XLSX/CSV/TSV grids, DOCX blocks, and PPTX slides without HTML injection.
+import {
+  REVEAL_ROW_MARGIN,
+  isInsideFarRevealWindow,
+  needsFarSheetRevealScan,
+  resolveSheetRowCap,
+  type OfficeSheetParseOptions
+} from './pelago-office-doc-preview-model'
+
 export {
   parseDocxBlocksForPreview,
   parsePptxSlidesForPreview,
   type OfficeDocBlock,
+  type OfficeDocParseOptions,
+  type OfficeSheetParseOptions,
   type OfficeSlidePreview
 } from './pelago-office-doc-preview-model'
 
@@ -23,7 +33,6 @@ export type OfficeSheetPreview = {
 }
 
 const MAX_PREVIEW_SHEETS = 32
-const MAX_PREVIEW_ROWS_PER_SHEET = 500
 const MAX_PREVIEW_COLS = 40
 
 const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
@@ -91,7 +100,10 @@ export function extractSheetAndColumn(columnName?: string | null): {
 }
 
 /** Parses `=== Sheet: <name> ===` TSV snapshots into structured workbook sheets aligned with `buildXlsxCellIndex`. */
-export function parseXlsxSheetsForPreview(text: string): {
+export function parseXlsxSheetsForPreview(
+  text: string,
+  options?: OfficeSheetParseOptions
+): {
   sheets: OfficeSheetPreview[]
   truncated: boolean
 } {
@@ -99,6 +111,7 @@ export function parseXlsxSheetsForPreview(text: string): {
   let truncated = false
   let current: OfficeSheetPreview | null = null
   let sheetRowCount = 0
+  const rowCap = resolveSheetRowCap(options)
   const lines = text.split('\n')
 
   for (let i = 0; i < lines.length; i += 1) {
@@ -148,7 +161,10 @@ export function parseXlsxSheetsForPreview(text: string): {
       current.headers = cells.map((c, idx) => c.trim().slice(0, 32) || `col_${idx + 1}`)
       current.headerRowNumber = sheetRowCount
       current.headerLineNumber = lineNumber
-    } else if (current.rows.length < MAX_PREVIEW_ROWS_PER_SHEET) {
+    } else if (
+      current.rows.length < rowCap ||
+      isInsideFarRevealWindow(sheetRowCount, lineNumber, options)
+    ) {
       current.rows.push({ rowNumber: sheetRowCount, lineNumber, cells })
     } else {
       truncated = true
@@ -162,13 +178,17 @@ export function parseXlsxSheetsForPreview(text: string): {
 export function parseDelimitedTableForPreview(
   text: string,
   delimiter: ',' | '\t',
-  sheetLabel: string
+  sheetLabel: string,
+  options?: OfficeSheetParseOptions
 ): { sheets: OfficeSheetPreview[]; truncated: boolean } {
   const rows: OfficeSheetRow[] = []
   let headers: string[] | null = null
   let headerRowNumber = 1
   let headerLineNumber = 1
   let truncated = false
+  const rowCap = resolveSheetRowCap(options)
+  const maxFarRevealRow = Math.max(options?.revealRowNumber ?? 0, options?.revealLineNumber ?? 0)
+  const needsFarScan = needsFarSheetRevealScan(options)
 
   let i = text.startsWith('\uFEFF') ? 1 : 0
   const len = text.length
@@ -241,11 +261,16 @@ export function parseDelimitedTableForPreview(
         )
         headerRowNumber = rowNumber
         headerLineNumber = startLine
-      } else if (rows.length < MAX_PREVIEW_ROWS_PER_SHEET) {
+      } else if (
+        rows.length < rowCap ||
+        isInsideFarRevealWindow(rowNumber, startLine, options)
+      ) {
         rows.push({ rowNumber, lineNumber: startLine, cells })
       } else {
         truncated = true
-        break
+        if (!needsFarScan || (rowNumber > maxFarRevealRow + REVEAL_ROW_MARGIN && startLine > maxFarRevealRow + REVEAL_ROW_MARGIN)) {
+          break
+        }
       }
     }
     rowNumber += 1

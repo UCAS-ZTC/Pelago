@@ -7,8 +7,13 @@ import type {
 } from '../model-fabric/model-fabric-ir-types'
 import { rememberSessionExecutedModel } from '../native-chat/agent-session-wire/journal-ingress/pelago-turn-routing-cache'
 import { withDirectBotTokenSecret } from './pelago-direct-bot-token'
+import {
+  compactLiveTurnMessages,
+  DEFAULT_LIVE_TURN_MAX_BYTES
+} from './pelago-direct-context-compaction'
 import { parseDirectReasoningEffort } from './pelago-direct-context-usage'
 import { addDirectIrUsage } from './pelago-direct-journal-input'
+import { sanitizePelagoDirectEffortForModel } from './pelago-direct-session-options'
 import { resolveDirectLoopPolicySelection } from './pelago-direct-model-policy'
 import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
 import {
@@ -59,7 +64,6 @@ export async function runPelagoDirectTurnLoop(
   }
   let executedModel: string | undefined
   const contextUsage = createDirectContextUsageRecorder(params)
-  const reasoningEffort = parseDirectReasoningEffort(params.reasoningEffort)
   const interrupted = (iterations: number): PelagoDirectTurnResult => {
     const latest = contextUsage.getLatest()
     return {
@@ -87,6 +91,12 @@ export async function runPelagoDirectTurnLoop(
     return failed(0, policyCheck.error)
   }
   const { selection: activeSelection, explicitSelection: activeExplicit } = policyCheck
+  const effectiveEffortStr = sanitizePelagoDirectEffortForModel(
+    activeSelection.modelId,
+    params.reasoningEffort,
+    activeSelection.providerId
+  )
+  const reasoningEffort = parseDirectReasoningEffort(effectiveEffortStr)
 
   for (let iteration = 1; iteration <= maxIterations; iteration += 1) {
     if (params.signal.aborted) {
@@ -112,6 +122,15 @@ export async function runPelagoDirectTurnLoop(
     }
     if (lockReason) {
       return failed(iteration - 1, lockReason)
+    }
+    if (iteration > 1) {
+      const compacted = compactLiveTurnMessages(
+        messages,
+        params.maxContextBytes ?? DEFAULT_LIVE_TURN_MAX_BYTES
+      )
+      if (compacted.compactedMessages > 0) {
+        messages.splice(0, messages.length, ...compacted.messages)
+      }
     }
     const ir: ModelFabricIrRequest = {
       model: activeSelection.modelId,

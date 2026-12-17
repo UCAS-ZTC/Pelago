@@ -1,7 +1,9 @@
 // Host runtime adapters for shell-gate CWD roots, scoped memory sinks, and structured turn decoding.
+import { realpath } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { botMemoryDate } from '../../../shared/bot-memory-lines'
 import { quickAddBotMemoryChange } from '../../../shared/bot-memory-quick-add'
+import { isPathInsideOrEqual } from '../../../shared/file-access/cross-platform-path'
 import { parseWorkspaceKey } from '../../../shared/workspace/identity/workspace-scope'
 import type {
   PelagoPipelineRun,
@@ -18,6 +20,40 @@ import { addZtcSharedMemoryFact } from '../ztc-shared/ztc-shared-bot-store'
 
 const TURN_WRAPPER_KEYS = new Set(['outcome', 'ok', 'outputPreview', 'error'])
 
+function safeBotsRootFolder(): string | null {
+  try {
+    return botsRootFolder()
+  } catch {
+    return null
+  }
+}
+
+/** Returns true when a folder workspace or path belongs to a hidden bot home or lives under `botsRootFolder()`. */
+export async function isBotOwnedOrHiddenWorkspace(
+  runtime: OrcaRuntimeService,
+  candidate: { folderWorkspaceId?: string; folderPath: string }
+): Promise<boolean> {
+  const bots = runtime.bots?.list?.() ?? []
+  if (
+    candidate.folderWorkspaceId &&
+    bots.some((bot) => bot?.folderWorkspaceId === candidate.folderWorkspaceId)
+  ) {
+    return true
+  }
+  const botsRoot = safeBotsRootFolder()
+  if (!botsRoot) {
+    return false
+  }
+  const resolvedBotsRoot = resolve(botsRoot)
+  const realBotsRoot = await realpath(resolvedBotsRoot).catch(() => null)
+  const resolvedCandidate = resolve(candidate.folderPath)
+  const realCandidate = await realpath(resolvedCandidate).catch(() => null)
+  const isInside = (root: string): boolean =>
+    isPathInsideOrEqual(root, resolvedCandidate) ||
+    (realCandidate !== null && isPathInsideOrEqual(root, realCandidate))
+  return isInside(resolvedBotsRoot) || (realBotsRoot !== null && isInside(realBotsRoot))
+}
+
 export async function resolvePipelineShellCwdRoots(
   runtime: OrcaRuntimeService,
   worktreeId: string | null,
@@ -28,10 +64,19 @@ export async function resolvePipelineShellCwdRoots(
   if (worktreeId) {
     const parsed = parseWorkspaceKey(worktreeId)
     if (parsed?.type === 'folder') {
-      const folder = runtime
-        .listFolderWorkspaces?.()
-        .find((entry) => entry.id === parsed.folderWorkspaceId)
-      if (folder?.folderPath) {
+      const folders =
+        triggerKind === 'event'
+          ? (runtime.listVisibleFolderWorkspaces?.() ?? runtime.listFolderWorkspaces?.() ?? [])
+          : (runtime.listFolderWorkspaces?.() ?? [])
+      const folder = folders.find((entry) => entry.id === parsed.folderWorkspaceId)
+      if (
+        folder?.folderPath &&
+        (triggerKind !== 'event' ||
+          !(await isBotOwnedOrHiddenWorkspace(runtime, {
+            folderWorkspaceId: folder.id,
+            folderPath: folder.folderPath
+          })))
+      ) {
         fallbackCwd = folder.folderPath
         roots.push(folder.folderPath)
       }
@@ -40,7 +85,11 @@ export async function resolvePipelineShellCwdRoots(
       try {
         const { worktrees } = await runtime.listManagedWorktrees(undefined, Number.MAX_SAFE_INTEGER)
         const hit = worktrees.find((wt) => wt.id === targetId || wt.id === worktreeId)
-        if (hit?.path) {
+        if (
+          hit?.path &&
+          (triggerKind !== 'event' ||
+            !(await isBotOwnedOrHiddenWorkspace(runtime, { folderPath: hit.path })))
+        ) {
           fallbackCwd = hit.path
           roots.push(hit.path)
         }

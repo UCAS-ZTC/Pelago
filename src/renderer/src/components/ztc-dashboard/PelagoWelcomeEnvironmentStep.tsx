@@ -171,7 +171,7 @@ export function PelagoWelcomeEnvironmentStep({
           <p className="text-2xs text-muted-foreground">
             {t(
               'ztc.onboarding.step1.cliScanFailed',
-              'Could not inspect agent CLIs on this host right now. Retry or check your connection in Settings → AI Engine.'
+              'Could not inspect agent CLIs on this host right now. Retry or check your connection in Settings → Agents.'
             )}
           </p>
         ) : !detectingAgents && !hasReadyFabric ? (
@@ -179,7 +179,7 @@ export function PelagoWelcomeEnvironmentStep({
             <p className="text-2xs text-muted-foreground">
               {t(
                 'ztc.onboarding.step1.cliEmpty',
-                'No coding CLI detected on PATH yet. You can install or connect Claude Code, Codex, OpenCode, or Grok anytime in Settings → AI Engine.'
+                'No coding CLI detected on PATH yet. Connect an API key in Settings → Models & Keys, or enable Claude Code, Codex, OpenCode, or Grok anytime in Settings → Agents.'
               )}
             </p>
           </div>

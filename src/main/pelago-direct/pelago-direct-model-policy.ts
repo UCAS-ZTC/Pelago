@@ -13,15 +13,22 @@ import {
   type ModelFabricProvider,
   type ModelFabricRouteGroup
 } from '../../shared/model-fabric/model-fabric-schemas'
-import { compareRoutableTiers } from '../../shared/ztc-bots/pelago-model-policy-resolution'
+import {
+  compareRoutableTiers,
+  isFailClosedLocked
+} from '../../shared/ztc-bots/pelago-model-policy-resolution'
 import { resolveModelClassification } from '../../shared/ztc-bots/pelago-model-registry-defaults'
 import {
   PELAGO_ROUTABLE_TIERS,
   type PelagoModelClassificationOverride,
+  type PelagoModelPolicy,
   type PelagoModelTier,
   type PelagoRoutableTier
 } from '../../shared/ztc-bots/pelago-model-registry-schema'
-import { readModelCatalogOverrides } from '../bots/pelago-model-routing/pelago-model-registry-store'
+import {
+  readCompanyModelPolicy,
+  readModelCatalogOverrides
+} from '../bots/pelago-model-routing/pelago-model-registry-store'
 import { getHostModelFabricProviderStore } from '../model-fabric/model-fabric-provider-store'
 import { isLocalModelFabricProvider } from '../model-fabric/model-fabric-usage-costing'
 import { buildDirectJournalIdentity } from './pelago-direct-journal-input'
@@ -32,6 +39,16 @@ export type DirectModelPolicyEnforcementResult =
   | { ok: true; selection: ModelFabricSelectionRef; downgraded: false }
   | { ok: true; selection: ModelFabricSelectionRef; downgraded: true; notice: string }
   | { ok: false; error: string }
+
+/** Derives permitted routable tiers from company-level `maxTier` (fail-closed to `economy` if corrupt). */
+export function resolveCompanyAllowedTiers(
+  companyPolicy: PelagoModelPolicy | null | undefined
+): readonly PelagoRoutableTier[] {
+  const maxTier: PelagoRoutableTier = isFailClosedLocked(companyPolicy)
+    ? 'economy'
+    : (companyPolicy?.maxTier ?? 'frontier')
+  return PELAGO_ROUTABLE_TIERS.filter((tier) => compareRoutableTiers(tier, maxTier) <= 0)
+}
 
 /** True only when `allowedTiers` explicitly restricts at least one routable tier. */
 export function isRestrictedAllowedTiers(
@@ -157,20 +174,25 @@ export type DirectPolicyProviderStore = {
 }
 
 /**
- * Validates `selection` against `allowedTiers` (and org-excluded overrides) before streaming.
- * Unconstrained turns (`allowedTiers === undefined`) pass through untouched.
- * Disallowed or excluded selections downgrade to the highest permitted runnable model or fail closed clearly.
+ * Validates `selection` against `allowedTiers` (or company `maxTier`) and org-excluded overrides
+ * before streaming. Disallowed or excluded selections downgrade to the highest permitted runnable
+ * model or fail closed clearly — for both bot and non-bot Pelago Direct sessions.
  */
 export async function enforcePelagoDirectModelPolicy(input: {
   selection: ModelFabricSelectionRef
   allowedTiers?: readonly PelagoRoutableTier[]
+  companyPolicy?: PelagoModelPolicy | null
   providerStore?: DirectPolicyProviderStore
   overrides?: readonly PelagoModelClassificationOverride[]
 }): Promise<DirectModelPolicyEnforcementResult> {
-  if (input.allowedTiers === undefined) {
-    return { ok: true, selection: input.selection, downgraded: false }
-  }
-  const allowedSet = new Set(input.allowedTiers)
+  const effectiveAllowedTiers =
+    input.allowedTiers ??
+    resolveCompanyAllowedTiers(
+      input.companyPolicy !== undefined
+        ? input.companyPolicy
+        : await readCompanyModelPolicy().catch(() => null)
+    )
+  const allowedSet = new Set(effectiveAllowedTiers)
   const orderedAllowed = [...allowedSet].sort((a, b) => compareRoutableTiers(b, a))
   const store: DirectPolicyProviderStore = input.providerStore ?? getHostModelFabricProviderStore()
   const emptySnapshot: DirectPolicyProviderSnapshot = { providers: [], routeGroups: [] }
@@ -187,6 +209,13 @@ export async function enforcePelagoDirectModelPolicy(input: {
           'Organization model classification overrides could not be read; failing closed while model policy enforcement is active. Fix or reset overrides in Settings → Model Routing.'
       }
     }
+  }
+  if (
+    input.allowedTiers === undefined &&
+    !isRestrictedAllowedTiers(effectiveAllowedTiers) &&
+    !overrides.some((entry) => entry.tier === 'excluded')
+  ) {
+    return { ok: true, selection: input.selection, downgraded: false }
   }
   const snapshot = await store.listProviders().catch(() => emptySnapshot)
   const byId = new Map<string, ModelFabricProvider>(
@@ -259,7 +288,7 @@ export async function resolveDirectLoopPolicySelection(
   | { ok: true; selection: ModelFabricSelectionRef; explicitSelection: boolean | undefined }
   | { ok: false; error: string }
 > {
-  if (input.policyVerified || input.allowedTiers === undefined) {
+  if (input.policyVerified) {
     return { ok: true, selection: input.selection, explicitSelection: input.explicitSelection }
   }
   const enforced = await enforcePelagoDirectModelPolicy({

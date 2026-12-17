@@ -1,4 +1,4 @@
-// DNS-pinned SSRF-guarded A2A Outbound Client: Agent Card discovery, message/send, tasks/get & tasks/cancel.
+// Proxy-aware SSRF-guarded A2A Outbound Client: Agent Card discovery, SSE-first `message/stream`, `message/send`, `tasks/get` & `tasks/cancel`.
 import { randomUUID } from 'node:crypto'
 import { isExplicitLoopbackHost } from '../../shared/model-fabric/model-fabric-url-normalization'
 import type {
@@ -6,15 +6,14 @@ import type {
   PelagoA2aMessagePart,
   PelagoA2aTask
 } from '../../shared/pelago-a2a/pelago-a2a-contract'
-import {
-  createGuardedUpstreamFetch,
-  type UpstreamFetchFn
-} from '../model-fabric/model-fabric-pinned-fetch'
+import type { UpstreamFetchFn } from '../model-fabric/model-fabric-pinned-fetch'
 import {
   readBoundedA2aResponseJson,
   validateRemoteA2aCard,
   validateRemoteA2aTask
 } from './pelago-a2a-client-codec'
+import { attemptA2aStreamSend } from './pelago-a2a-client-sse'
+import { createA2aDefaultUpstreamFetch } from './pelago-a2a-network'
 
 const DEFAULT_PROBE_TIMEOUT_MS = 15_000
 const DEFAULT_SEND_TIMEOUT_MS = 120_000
@@ -22,7 +21,7 @@ const CANCEL_TIMEOUT_MS = 5_000
 const INITIAL_POLL_DELAY_MS = 600
 const MAX_POLL_DELAY_MS = 4_000
 
-const defaultA2aFetch: UpstreamFetchFn = createGuardedUpstreamFetch()
+const defaultA2aFetch: UpstreamFetchFn = createA2aDefaultUpstreamFetch()
 
 function assertA2aNetworkPolicy(rawUrl: string, allowPrivateNetwork: boolean): void {
   let parsed: URL
@@ -41,15 +40,17 @@ function assertA2aNetworkPolicy(rawUrl: string, allowPrivateNetwork: boolean): v
   }
 }
 
-function buildAuthHeaders(bearerToken?: string | null): Record<string, string> {
-  const headers: Record<string, string> = { accept: 'application/json' }
+function buildAuthHeaders(
+  bearerToken?: string | null,
+  accept = 'application/json'
+): Record<string, string> {
+  const headers: Record<string, string> = { accept }
   if (bearerToken?.trim()) {
     headers.authorization = `Bearer ${bearerToken.trim()}`
   }
   return headers
 }
 
-/** Runs `fn` under a total-request AbortSignal bounded by `timeoutMs` (covering headers AND body read). */
 async function withDeadlineSignal<T>(
   timeoutMs: number,
   outerSignal: AbortSignal | undefined,
@@ -58,9 +59,7 @@ async function withDeadlineSignal<T>(
 ): Promise<T> {
   const ctrl = new AbortController()
   const timer = setTimeout(
-    () => {
-      ctrl.abort(new Error(`${label} timed out after ${timeoutMs}ms.`))
-    },
+    () => ctrl.abort(new Error(`${label} timed out after ${timeoutMs}ms.`)),
     Math.max(250, timeoutMs)
   )
   timer.unref?.()
@@ -72,7 +71,7 @@ async function withDeadlineSignal<T>(
   }
 }
 
-/** Discovers and validates a remote A2A Agent Card over DNS-pinned SSRF-guarded HTTP(S). */
+/** Discovers and validates a remote A2A Agent Card over proxy-aware SSRF-guarded HTTP(S). */
 export async function probePelagoA2aPeerCard(input: {
   cardUrl: string
   allowPrivateNetwork: boolean
@@ -98,8 +97,7 @@ export async function probePelagoA2aPeerCard(input: {
       throw new Error(`Remote Agent Card probe failed with HTTP ${res.status}.`)
     }
     const raw = await readBoundedA2aResponseJson(res)
-    const fallbackEndpoint = new URL('/a2a', input.cardUrl).toString()
-    return validateRemoteA2aCard(raw, fallbackEndpoint)
+    return validateRemoteA2aCard(raw, new URL('/a2a', input.cardUrl).toString())
   })
 }
 
@@ -130,10 +128,7 @@ async function sendA2aJsonRpc(input: {
       const res = await fetcher({
         url: input.endpointUrl,
         method: 'POST',
-        headers: {
-          ...buildAuthHeaders(input.bearerToken),
-          'content-type': 'application/json'
-        },
+        headers: { ...buildAuthHeaders(input.bearerToken), 'content-type': 'application/json' },
         body: Buffer.from(payload, 'utf8'),
         allowPrivateNetwork: input.allowPrivateNetwork,
         connectTimeoutMs: headerTimeout,
@@ -177,7 +172,7 @@ function sleepAbortable(ms: number, signal?: AbortSignal): Promise<void> {
   })
 }
 
-/** Sends a task to an external A2A peer, polls until terminal state, and cascades `tasks/cancel` on abort/timeout. */
+/** Sends a task via SSE `message/stream` first (falling back to `message/send` + `tasks/get`), cascading `tasks/cancel` on abort/timeout. */
 export async function sendPelagoA2aPeerTask(input: {
   endpointUrl: string
   allowPrivateNetwork: boolean
@@ -186,6 +181,7 @@ export async function sendPelagoA2aPeerTask(input: {
   text: string
   data?: Record<string, unknown>
   timeoutMs?: number
+  preferStreaming?: boolean
   signal?: AbortSignal
   fetchFn?: UpstreamFetchFn
 }): Promise<PelagoA2aTask> {
@@ -195,43 +191,79 @@ export async function sendPelagoA2aPeerTask(input: {
   if (input.data && Object.keys(input.data).length > 0) {
     parts.push({ kind: 'data', data: input.data })
   }
+  const sendParams: Record<string, unknown> = {
+    message: { role: 'user', messageId: `msg_${randomUUID().slice(0, 12)}`, parts },
+    ...(input.skillId ? { metadata: { skillId: input.skillId } } : {}),
+    configuration: { blocking: true }
+  }
 
-  let task = await sendA2aJsonRpc({
-    endpointUrl: input.endpointUrl,
-    allowPrivateNetwork: input.allowPrivateNetwork,
-    bearerToken: input.bearerToken,
-    method: 'message/send',
-    params: {
-      message: {
-        role: 'user',
-        messageId: `msg_${randomUUID().slice(0, 12)}`,
-        parts
-      },
-      ...(input.skillId ? { metadata: { skillId: input.skillId } } : {}),
-      configuration: { blocking: true }
-    },
-    timeoutMs: Math.min(timeoutMs, 60_000),
-    signal: input.signal,
-    fetchFn: input.fetchFn
-  })
-
-  const bestEffortCancel = () =>
+  const bestEffortCancel = (taskId: string) =>
     sendA2aJsonRpc({
       endpointUrl: input.endpointUrl,
       allowPrivateNetwork: input.allowPrivateNetwork,
       bearerToken: input.bearerToken,
       method: 'tasks/cancel',
-      params: { id: task.id },
+      params: { id: taskId },
       timeoutMs: CANCEL_TIMEOUT_MS,
       signal: AbortSignal.timeout(CANCEL_TIMEOUT_MS),
       fetchFn: input.fetchFn
     }).catch(() => undefined)
 
+  let task: PelagoA2aTask | null = null
+  if (input.preferStreaming !== false) {
+    assertA2aNetworkPolicy(input.endpointUrl, input.allowPrivateNetwork)
+    let streamedTaskId: string | null = null
+    try {
+      const streamed = await withDeadlineSignal(
+        timeoutMs,
+        input.signal,
+        'Remote A2A message/stream',
+        (signal) =>
+          attemptA2aStreamSend({
+            endpointUrl: input.endpointUrl,
+            allowPrivateNetwork: input.allowPrivateNetwork,
+            headers: {
+              ...buildAuthHeaders(input.bearerToken, 'text/event-stream, application/json'),
+              'content-type': 'application/json'
+            },
+            params: sendParams,
+            timeoutMs,
+            signal,
+            fetcher: input.fetchFn ?? defaultA2aFetch,
+            onTaskId: (id) => {
+              streamedTaskId = id
+            }
+          })
+      )
+      if (!streamed.unsupported) {
+        task = streamed.task
+      }
+    } catch (streamErr) {
+      if (streamedTaskId) {
+        await bestEffortCancel(streamedTaskId)
+      }
+      throw streamErr
+    }
+  }
+
+  if (!task) {
+    task = await sendA2aJsonRpc({
+      endpointUrl: input.endpointUrl,
+      allowPrivateNetwork: input.allowPrivateNetwork,
+      bearerToken: input.bearerToken,
+      method: 'message/send',
+      params: sendParams,
+      timeoutMs: Math.min(Math.max(250, deadline - Date.now()), 60_000),
+      signal: input.signal,
+      fetchFn: input.fetchFn
+    })
+  }
+
   let delay = INITIAL_POLL_DELAY_MS
   while (task.status.state === 'submitted' || task.status.state === 'working') {
     const remaining = deadline - Date.now()
     if (remaining <= 0) {
-      await bestEffortCancel()
+      await bestEffortCancel(task.id)
       throw new Error(`Remote A2A task "${task.id}" timed out after ${timeoutMs}ms.`)
     }
     try {
@@ -251,7 +283,7 @@ export async function sendPelagoA2aPeerTask(input: {
         fetchFn: input.fetchFn
       })
     } catch (pollErr) {
-      await bestEffortCancel()
+      await bestEffortCancel(task.id)
       throw pollErr
     }
     delay = Math.min(Math.round(delay * 1.5), MAX_POLL_DELAY_MS)

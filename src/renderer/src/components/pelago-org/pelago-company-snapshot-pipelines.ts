@@ -101,6 +101,7 @@ export async function exportSnapshotPipelinesFromHost(
       pipelineId: pipe.pipelineId,
       name: pipe.name,
       ...(pipe.description ? { description: pipe.description } : {}),
+      ...(pipe.ownerBotId ? { ownerBotId: pipe.ownerBotId } : {}),
       enabled: pipe.enabled,
       rootNode: sanitizedRoot,
       ...(safeSchedule ? { schedule: safeSchedule } : {}),

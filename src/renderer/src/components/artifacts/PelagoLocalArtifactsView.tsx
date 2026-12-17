@@ -14,7 +14,6 @@ import { translate } from '@/i18n/i18n'
 import { useTranslate } from '@/i18n/use-translate'
 import { useMountedRef } from '@/hooks/useMountedRef'
 import { useBots } from '@/lib/bot-catalog'
-import { ownBotHost } from '@/lib/bot-hosts'
 import { onBotsChanged } from '@/lib/bots-changed-window-event'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import { useAppStore } from '@/store'
@@ -23,6 +22,7 @@ import type {
   PelagoVerifiedArtifactSummary
 } from '../../../../shared/ztc-bots/pelago-verified-artifact-contract'
 import { ArtifactsPageSkeleton } from './ArtifactsPageSkeleton'
+import { useSelectedArtifactsHost } from './pelago-local-artifact-create-helpers'
 import {
   PelagoLocalArtifactDeleteDialog,
   PelagoLocalArtifactRow,
@@ -37,16 +37,15 @@ export function PelagoLocalArtifactsView(): React.JSX.Element {
   const t = useTranslate()
   const closePage = useAppStore((state) => state.closeArtifactsPage)
   const bots = useBots()
-  const botNameById = useMemo(() => new Map(bots.map((bot) => [bot.id, bot.name])), [bots])
-  const rawHost = ownBotHost()
-  const hostId = rawHost.hostId
-  const envId = rawHost.target.kind === 'environment' ? rawHost.target.environmentId : null
-  const hostTarget = useMemo(
+  const { hostId, hostTarget } = useSelectedArtifactsHost()
+  const botNameById = useMemo(
     () =>
-      envId === null
-        ? ({ kind: 'local' } as const)
-        : ({ kind: 'environment', environmentId: envId } as const),
-    [envId]
+      new Map(
+        bots
+          .filter((bot) => !bot.hostId || bot.hostId === hostId)
+          .map((bot) => [bot.id, bot.name])
+      ),
+    [bots, hostId]
   )
   const pageId = useId()
   const searchInputRef = useRef<HTMLInputElement>(null)

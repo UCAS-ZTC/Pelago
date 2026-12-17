@@ -4,6 +4,7 @@
  * Empty remote selectors to mask the parent env; explicit flags still work, and login profiles can re-export selectors.
  * Omit pane identity: hooks and mobile status assume a live PTY leaf. Resolve worker identity at every spawn, including recovery and clear. */
 
+import { join } from 'node:path'
 import {
   getAppEnvironment,
   hasAppEnvironment
@@ -174,6 +175,11 @@ function childIdentity(
   }
 }
 
+/** Dedicated fail-closed profile path (guaranteed devoid of owner authToken) when bot-cli provisioning fails. */
+export function getBotCliDeniedProfileDir(userDataPath: string): string {
+  return join(userDataPath, 'bot-cli-sessions', '_denied')
+}
+
 /** Without an installed app environment, no user-data root is known; inventing one would write the CLI shim into the wrong directory. */
 function applyThisAppCli(
   env: Record<string, string>,
@@ -187,18 +193,22 @@ function applyThisAppCli(
   const userDataPath = app.getPath('userData')
   const isPackaged = app.isPackaged()
   const botCliProfile = provisionBotCliRuntimeProfile(userDataPath, sessionId)
-  const set: Record<string, string> = {}
+  // Fail closed: when provisioning fails, pin ORCA_USER_DATA_PATH to an empty denied directory
+  // instead of deleting it, so CLI metadata lookup never falls back to %APPDATA%\orca (owner token).
+  const isolatedProfileDir = botCliProfile
+    ? botCliProfile.profileDir
+    : getBotCliDeniedProfileDir(userDataPath)
+  const set: Record<string, string> = {
+    ORCA_USER_DATA_PATH: isolatedProfileDir
+  }
   const extraEnvToDelete: string[] = []
   if (botCliProfile) {
-    set.ORCA_USER_DATA_PATH = botCliProfile.profileDir
     if (env[RUNTIME_SOURCE_PROFILE_PATH_ENV]) {
       set[RUNTIME_SOURCE_PROFILE_PATH_ENV] = botCliProfile.profileDir
     }
   } else {
-    // Fail closed: never expose the owner's userDataPath (containing the owner runtime authToken) to a bot/tool child.
-    delete env.ORCA_USER_DATA_PATH
     delete env[RUNTIME_SOURCE_PROFILE_PATH_ENV]
-    extraEnvToDelete.push('ORCA_USER_DATA_PATH', RUNTIME_SOURCE_PROFILE_PATH_ENV)
+    extraEnvToDelete.push(RUNTIME_SOURCE_PROFILE_PATH_ENV)
   }
   for (const key of REMOTE_RUNTIME_SELECTOR_ENV_KEYS) {
     set[key] = ''
@@ -207,7 +217,7 @@ function applyThisAppCli(
   const launcher = prependOrcaCliDirToChildPath(env, {
     isPackaged,
     userDataPath,
-    runtimeUserDataPath: botCliProfile ? botCliProfile.profileDir : null,
+    runtimeUserDataPath: isolatedProfileDir,
     resourcesPath: process.resourcesPath ?? null
   })
   if (launcher) {
@@ -244,10 +254,14 @@ export function sealSharedToolProcessChild(
     [ORCA_STRUCTURED_SESSION_ENV]: '1'
   }
   const cli = applyThisAppCli(sealed, null)
-  return withoutCallerIdentity(sealed, [
-    ...envToDelete,
-    ...STRUCTURED_CHILD_ENV_TO_DELETE,
-    ...cli.extraEnvToDelete,
-    ...collectDynamicImEnvKeys(process.env)
-  ])
+  const keepKeys = new Set(Object.keys(cli.commandEnv))
+  return withoutCallerIdentity(
+    sealed,
+    [
+      ...envToDelete,
+      ...STRUCTURED_CHILD_ENV_TO_DELETE,
+      ...cli.extraEnvToDelete,
+      ...collectDynamicImEnvKeys(process.env)
+    ].filter((key) => !keepKeys.has(key))
+  )
 }

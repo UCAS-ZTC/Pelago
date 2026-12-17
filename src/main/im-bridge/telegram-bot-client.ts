@@ -1,4 +1,5 @@
-// Pure-TypeScript Telegram official Bot API client & `getUpdates` long-poller (wake-safe).
+// Pure-TypeScript Telegram official Bot API client & `getUpdates` long-poller (wake-safe, persisted offset).
+import { createHash } from 'node:crypto'
 import { withReconnectJitter } from '../../shared/network/reconnect-jitter'
 import { TelegramBotRpcTransport } from './telegram-bot-rpc'
 import {
@@ -30,21 +31,26 @@ const CONFLICT_BACKOFF_MS = 15_000
 
 export class TelegramBotClient {
   private readonly rpc: TelegramBotRpcTransport
+  private readonly tokenHash: string
   private stopped = true
   private runEpoch = 0
   private offset = 0
+  private offsetLoaded = false
+  private currentState: 'connecting' | 'connected' | 'disconnected' | 'error' = 'disconnected'
   private pollAbort: AbortController | null = null
   private cancelRetry: ((wake?: boolean) => void) | null = null
   private botUsername: string | undefined
 
   constructor(private readonly opts: TelegramBotClientOptions) {
     this.rpc = new TelegramBotRpcTransport(opts)
+    this.tokenHash = createHash('sha256').update(opts.botToken).digest('hex').slice(0, 32)
   }
 
   private emitStatus(
     state: 'connecting' | 'connected' | 'disconnected' | 'error',
     error?: string
   ): void {
+    this.currentState = state
     try {
       this.opts.callbacks.onStatus(state, error, this.botUsername)
     } catch {
@@ -178,6 +184,16 @@ export class TelegramBotClient {
     let failures = 0
     let initialized = false
     while (this.isActive(epoch)) {
+      if (!this.offsetLoaded && this.opts.offsetStore) {
+        this.offsetLoaded = true
+        const saved = await this.opts.offsetStore.load(this.tokenHash).catch(() => 0)
+        if (saved > this.offset) {
+          this.offset = saved
+        }
+        if (!this.isActive(epoch)) {
+          break
+        }
+      }
       const ctrl = new AbortController()
       this.pollAbort = ctrl
       const hardDeadline = setTimeout(() => ctrl.abort('poll-deadline'), POLL_HTTP_TIMEOUT_MS)
@@ -221,9 +237,14 @@ export class TelegramBotClient {
           break
         }
         failures = 0
+        if (this.currentState !== 'connected') {
+          this.emitStatus('connected')
+        }
+        let offsetAdvanced = false
         for (const update of updates) {
           if (update.update_id >= this.offset) {
             this.offset = update.update_id + 1
+            offsetAdvanced = true
           }
           if (update.message) {
             const msg = update.message
@@ -237,6 +258,9 @@ export class TelegramBotClient {
               .then(() => this.opts.callbacks.onCallbackQuery(cq))
               .catch(() => undefined)
           }
+        }
+        if (offsetAdvanced && this.opts.offsetStore) {
+          void this.opts.offsetStore.save(this.tokenHash, this.offset).catch(() => undefined)
         }
       } catch (err) {
         if (!this.isActive(epoch)) {

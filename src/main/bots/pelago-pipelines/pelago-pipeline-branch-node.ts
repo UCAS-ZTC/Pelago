@@ -1,4 +1,5 @@
 // 0-token conditional Branch AST executor & descendant cursor cleanup helpers.
+import { randomUUID } from 'node:crypto'
 import type {
   PelagoPipelineBranchNode,
   PelagoPipelineNode
@@ -87,6 +88,7 @@ export async function executeBranchNode(
   now: () => number,
   runChild: RunChildNodeFn
 ): Promise<void> {
+  const startedAt = now()
   const choices = ctx.run.cursor.branchChoices
   const existingChoice = choices && Object.hasOwn(choices, node.id) ? choices[node.id] : undefined
   let choice: 'then' | 'else'
@@ -116,11 +118,39 @@ export async function executeBranchNode(
     await runChild(deps, ctx, child, inLoop)
   }
 
-  ctx.stepsById[node.id] = { matched: choice === 'then', branch: choice }
+  const branchOutput = { matched: choice === 'then', branch: choice }
+  ctx.stepsById[node.id] = branchOutput
+  const finishedAt = now()
+  await deps.saveStep({
+    stepExecId: `pstep_${randomUUID().replace(/-/g, '').slice(0, 12)}`,
+    runId: ctx.run.runId,
+    nodeId: node.id,
+    nodeTitle: node.title ?? node.id,
+    nodeKind: 'branch',
+    iteration: ctx.loopContext?.iteration ?? 1,
+    attempt: 1,
+    status: 'completed',
+    executionMode: 'gate',
+    botId: null,
+    modelUsed: null,
+    delegationId: null,
+    sessionId: null,
+    input: { branch: choice },
+    output: branchOutput,
+    artifactIds: [],
+    verification: null,
+    gateResult: null,
+    feedback: null,
+    errorMessage: null,
+    costUsd: 0,
+    startedAt,
+    finishedAt,
+    updatedAt: finishedAt
+  })
   if (ctx.run.cursor.branchChoices && Object.hasOwn(ctx.run.cursor.branchChoices, node.id)) {
     delete ctx.run.cursor.branchChoices[node.id]
   }
   markPipelineNodeCompleted(ctx, node.id, inLoop)
-  ctx.run.updatedAt = now()
+  ctx.run.updatedAt = finishedAt
   await deps.persistRunProgress(ctx.run)
 }

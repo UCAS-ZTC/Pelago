@@ -157,9 +157,12 @@ export async function notifyBatchBarrierIfComplete(
       typeof item.expectedCount === 'number' && item.expectedCount > max ? item.expectedCount : max,
     0
   )
+  const failFastTriggered =
+    siblings.some((item) => item.notifyPolicy === 'fail_fast_cancel') &&
+    siblings.some((item) => item.status === 'failed' || item.status === 'escalated')
   if (
     siblings.length === 0 ||
-    (expectedCount > 0 && siblings.length < expectedCount) ||
+    (expectedCount > 0 && siblings.length < expectedCount && !failFastTriggered) ||
     siblings.some((item) => ACTIVE_DELEGATION_STATUS_SET.has(item.status))
   ) {
     return 'pending'

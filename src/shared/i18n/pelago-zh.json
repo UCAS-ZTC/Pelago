@@ -118,6 +118,10 @@
         "on": "在此文件夹中开启",
         "add": "为此文件夹添加服务器",
         "files": "来自此文件夹中的文件"
+      },
+      "connection": {
+        "allowPrivateNetwork": "允许内网 / 局域网访问",
+        "allowPrivateNetworkHint": "当内网域名解析到私有 IP（如 10.x / 192.168.x / Tailscale）时启用此项。云端元数据端点仍会保持拦截。"
       }
     },
     "appearance": {
@@ -212,7 +216,25 @@
         "serverUrlPlaceholder": "https://git.company.com",
         "serverUrlLabel": "Gitea 服务器地址",
         "saveServerUrl": "保存",
-        "configureServerUrlMessage": "公开仓库将自动从其 Git 远程地址检测。对于私有仓库，请设置 <tokenEnv>{{tokenEnv}}</tokenEnv> 并在下方输入你的 Gitea 服务器地址（或设置 <baseUrlEnv>{{baseUrlEnv}}</baseUrlEnv>）。"
+        "configureServerUrlMessage": "公开仓库将自动从其 Git 远程地址检测。对于私有仓库，请设置 <tokenEnv>{{tokenEnv}}</tokenEnv> 并在下方输入你的 Gitea 服务器地址（或设置 <baseUrlEnv>{{baseUrlEnv}}</baseUrlEnv>）。",
+        "clearToken": "清除",
+        "replaceTokenPlaceholder": "令牌已保存在本地（输入新令牌以替换）",
+        "savedEncryptedLocally": "已在本地加密保存，正在重新检查 Gitea 状态…",
+        "saveToken": "保存令牌",
+        "tokenLabel": "Gitea 个人访问令牌",
+        "tokenPlaceholder": "Gitea 个人访问令牌",
+        "tokenRequired": "请输入 Gitea 个人访问令牌。"
+      },
+      "azureDevOps": {
+        "baseUrlLabel": "Azure DevOps API URL",
+        "baseUrlPlaceholder": "可选 API URL（https://dev.azure.com/org）",
+        "clearToken": "清除",
+        "replaceTokenPlaceholder": "已保存在本地（输入新 PAT 以替换）",
+        "savedEncryptedLocally": "已在本地加密保存，正在重新检查 Azure DevOps 状态…",
+        "saveToken": "保存令牌",
+        "tokenLabel": "Azure DevOps 令牌",
+        "tokenPlaceholder": "Azure DevOps 个人访问令牌 (PAT)",
+        "tokenRequired": "请输入 Azure DevOps 个人访问令牌。"
       }
     },
     "windowMaterial": {
@@ -696,7 +718,7 @@
         "SshTargetForm": {
           "reconnectOnLaunchHelp": "关闭后，Pelago 启动时会让此主机及通过它访问的 Pelago 服务器保持断开，直到你手动连接",
           "allowRemoteCliControl": "允许此主机控制其工作区中的 Pelago 浏览器标签页",
-          "allowRemoteCliControlHelp": "新主机默认开启。此主机上的智能体和 orca 命令可以打开、读取和使用此桌面上的 Pelago 浏览器标签页，但仅限此主机的工作区，且仅在主机连接期间。它控制的标签页会显示其名称。此主机上由旧版 Pelago 启动的终端也需要开启此项才能运行 orca 编排命令。它无法读取你的文件、剪贴板或 Cookie"
+          "allowRemoteCliControlHelp": "新主机默认开启。此主机上的智能体和 pelago 命令可以打开、读取和使用此桌面上的 Pelago 浏览器标签页，但仅限此主机的工作区，且仅在主机连接期间。它控制的标签页会显示其名称。此主机上由旧版 Pelago 启动的终端也需要开启此项才能运行 pelago 编排命令。它无法读取你的文件、剪贴板或 Cookie"
         },
         "TerminalAppearanceSection": {
           "d455f2ef4f": "Pelago 终端窗格的默认光标外观"
@@ -1203,7 +1225,7 @@
           "cliBadge": "CLI",
           "localBadge": "本机",
           "relayBadge": "中继",
-          "cliBody": "通过此电脑上的命令行创建。如果你未运行过 <code>orca pair</code>，请立即撤销。",
+          "cliBody": "通过此电脑上的命令行创建。如果你未运行过 <code>pelago pair</code>，请立即撤销。",
           "pairedLoopbackBody": "{{deviceName}} 已从此电脑连接。如果这并非你的预期操作，请撤销访问权限。",
           "pairedPublicBody": "{{deviceName}} 已从外部网络连接。如果这并非你的预期操作，请撤销访问权限。",
           "pairedRelayBody": "{{deviceName}} 已通过 Pelago Relay 连接。",
@@ -2025,7 +2047,10 @@
         "empty": "当前没有待处理的员工任务。",
         "loadFailed": "加载员工任务失败。",
         "openBot": "打开 {{name}}",
-        "statusLabel": "状态：**{{status}}**"
+        "statusLabel": "状态：**{{status}}**",
+        "showAll": "查看全部",
+        "showingCount": "正显示 {{shown}} / {{total}} 项",
+        "showLess": "收起"
       },
       "liveRoutines": {
         "loading": "正在加载例程与自动化…",
@@ -2129,7 +2154,9 @@
         "curlCopied": "已复制本地 Webhook 测试 curl 命令。",
         "updateFailed": "更新本地 Webhook 配置失败。",
         "revealFailed": "获取鉴权令牌失败。",
-        "copyFailed": "复制 curl 命令失败。"
+        "copyFailed": "复制 curl 命令失败。",
+        "copyPowerShell": "复制 PowerShell",
+        "powershellCopied": "已复制本地 Webhook PowerShell 命令。"
       },
       "trace": {
         "srTitle": "事件因果追踪",
@@ -2143,7 +2170,8 @@
         "dispatches": "命中与派发记录（{{count}}）",
         "noDispatches": "没有启用的规则命中此事件。",
         "loadFailed": "加载事件追踪失败。",
-        "replayFailed": "事件重放失败。"
+        "replayFailed": "事件重放失败。",
+        "openPipelineRun": "打开流水线运行"
       },
       "editor": {
         "editTitle": "编辑事件联动规则",
@@ -2284,7 +2312,19 @@
           "imMessagePlaceholder": "发送至所有者私聊的消息模板（支持 {{result.*}}、{{payload.*}}）",
           "actionRunPipeline": "运行 SOP 产线",
           "selectPipeline": "选择 SOP 流水线…",
-          "noPipelinesHint": "当前主机尚未部署 SOP 流水线 — 请手动输入流水线 ID，或先在“SOP 流水线”中部署蓝图。"
+          "noPipelinesHint": "当前主机尚未部署 SOP 流水线 — 请手动输入流水线 ID，或先在“SOP 流水线”中部署蓝图。",
+          "addInputField": "添加字段",
+          "cwdPlaceholder": "工作区内子目录（可选）",
+          "inputKeyPlaceholder": "输入键名",
+          "inputTemplateLabel": "输入映射（可选 — 留空时将自动透传 Webhook 负载字段）",
+          "inputValuePlaceholder": "值模板",
+          "pipelineWorktreeLabel": "工作区（可选）",
+          "presetEvalCardTitle": "评测摘要 · {{payload.automationName}}",
+          "presetHierarchyCardTitle": "委派升级告警",
+          "presetWebhookCardTitle": "本地 Webhook · {{event.type}}",
+          "removeInputField": "移除输入字段",
+          "suggestedInputs": "检测到的输入：",
+          "timeoutPlaceholder": "超时毫秒 (30000)"
         },
         "notifyImMessageRequired": "IM 通知消息模板不能为空。"
       }
@@ -2819,7 +2859,8 @@
         "diskSpace": "工作区磁盘空间",
         "remoteServers": "远端服务器",
         "sshHosts": "SSH 主机"
-      }
+      },
+      "hubFullStandalone": "中枢 — 自动化、事件与技能"
     },
     "home": {
       "title": "总控台",
@@ -3109,10 +3150,10 @@
         "cliTitle": "已探测到的 Agent CLI",
         "cliScanning": "扫描中…",
         "cliCount": "{{count}} 个就绪",
-        "cliEmpty": "暂未在 PATH 中检测到编码 CLI。可随时前往「设置 → AI 引擎与账户」安装或连接 Claude Code、Codex、OpenCode、Grok 等。",
+        "cliEmpty": "暂未在 PATH 中检测到编程 CLI。可前往「设置 → 模型与密钥」连接 API 密钥，或随时在「设置 → 外部代理」中启用 Claude Code、Codex、OpenCode、Grok 等。",
         "langLabel": "界面语言",
         "focusHeading": "你最常使用 Pelago 做什么？",
-        "cliScanFailed": "暂时无法探测当前主机的编码 CLI，请重试或前往「设置 → AI 引擎与账户」检查连接。"
+        "cliScanFailed": "暂时无法探测当前主机的代理 CLI，请重试或前往「设置 → 外部代理」检查连接。"
       },
       "focus": {
         "bothTitle": "两者都要",
@@ -3147,8 +3188,8 @@
       "step3": {
         "subtitle": "基础设置已就绪。确认偏好的界面密度即可开始使用（随时可在底部状态栏切换）。",
         "densityTitle": "选择界面密度",
-        "simpleHint": "Company Desk 侧栏 + 12 家模型额度 Dock。",
-        "proHint": "完整多 Worktree 树 + 全量 16 项自定义状态栏。",
+        "simpleHint": "Company Desk 侧栏 + Pelago Model Fabric 成本与额度工作台。",
+        "proHint": "多 Worktree 工程树与完整开发者状态栏。",
         "summaryStart": "默认入口",
         "summaryChief": "总裁助理",
         "summaryProjects": "已添加项目",
@@ -3458,7 +3499,8 @@
       "dailySoftUsd": "每日软告警 ($)",
       "dailyHardUsd": "每日硬上限 ($)",
       "weeklyHardUsd": "每周硬上限 ($)",
-      "dailyHardQuota": "每日硬配额 (u)"
+      "dailyHardQuota": "每日硬配额 (u)",
+      "dailyHardQuotaHint": "统计 Pelago Direct、Model Fabric API 与订阅调用的加权请求单位（不含免费本地模型）。"
     },
     "finops": {
       "title": "多模型成本与路由 FinOps",
@@ -4662,14 +4704,19 @@
       "save": "保存",
       "retry": "重试",
       "delete": "删除",
-      "create": "创建"
+      "create": "创建",
+      "disabled": "已停用",
+      "edit": "编辑"
     },
     "finops": {
       "basis": {
         "quotaOnly": "订阅配额次数",
         "mixed": "实测 + 估算",
         "measured": "实测 API",
-        "free": "本地 / 免费"
+        "free": "本地 / 免费",
+        "estimatedShort": "估算",
+        "localFree": "本地 / 免费",
+        "measuredShort": "实测"
       },
       "clearBtn": "清空账本",
       "confirmClear": "确认清空",
@@ -4846,7 +4893,9 @@
       "menuAria": "模型额度状态条显示模式",
       "always": "始终显示",
       "projectsOnly": "仅项目视图",
-      "hidden": "隐藏"
+      "hidden": "隐藏",
+      "descriptionEnabled": "设置 {{count}} 家已启用 AI 模型厂商剩余额度的展示方式：始终显示、仅在项目视图显示，或收纳于侧边栏额度胶囊中。",
+      "descriptionStandalone": "设置底部状态栏的展示方式：始终显示、仅在项目视图显示，或隐藏。在「设置 → 外部代理」中启用外部 CLI 后，将显示外部厂商额度与侧边栏额度胶囊。"
     },
     "shell": {
       "switchClassic": "切换回经典窄图标轨",
@@ -4895,7 +4944,8 @@
       "sheetTabs": "工作表",
       "officePreviewTruncated": "为保持流畅已截断预览，如需完整查看请使用系统默认应用打开。",
       "emptySlide": "此页幻灯片无文本内容。",
-      "emptyOfficeDoc": "未能从此文档提取到文本内容。"
+      "emptyOfficeDoc": "未能从此文档提取到文本内容。",
+      "scrollToReveal": "滚动到对应行"
     },
     "ide": {
       "activityBarAria": "工程 IDE 导航",
@@ -4975,7 +5025,19 @@
       "copyAtFileFailed": "无法复制文件引用。",
       "activeFileContextHint": "首轮后编辑器文件不会自动附加，点击可复制 @路径 以便在对话中引用。",
       "changedFilesCount_one": "{{count}} 个变更文件",
-      "changedFilesCount_other": "{{count}} 个变更文件"
+      "changedFilesCount_other": "{{count}} 个变更文件",
+      "insertActiveFileAria": "插入 @{{file}}",
+      "insertActiveFileTooltip": "将 @{{file}} 插入提示词",
+      "modeAgentTooltip": "代理模式 — 可编辑文件并运行工作区工具",
+      "modeAskTooltip": "问答模式 — 只读问答与规划，不修改文件",
+      "modePlanTooltip": "规划模式 — 修改前先输出实施方案",
+      "noCodingAgent": "未配置编程代理",
+      "openAgentSettings": "打开代理设置",
+      "promptFolderOverview": "总结此文件夹的文件与目录结构",
+      "promptImproveWorkspace": "起草或优化此文件夹中的文档与代码",
+      "promptReviewWorkspace": "排查此工作区中的关键问题、TODO 或可改进项",
+      "remoteNeedsExternalCli": "Pelago Direct 仅在本地原生工作区运行。对于远程 SSH 或 WSL 工作区，请在「设置 → 外部代理」中安装并启用外部编程 CLI（如 Claude Code 或 Codex）。",
+      "reviewChangesTooltip": "查看当前工作区全部变更的合并 Diff"
     },
     "settings": {
       "shellLayoutTitle": "工作台壳层布局",
@@ -5052,6 +5114,17 @@
           "manualSupportDetail": "我们将通过 Pelago 支持协助你完成删除。",
           "openSupport": "打开 Pelago 支持"
         }
+      },
+      "automations": {
+        "description": "安排周期性代理任务并配置自动化行为。"
+      },
+      "navigation": {
+        "accounts": {
+          "description": "Claude、Codex、Antigravity、OpenCode Go 与 Grok 的可选账号切换与额度配置。"
+        }
+      },
+      "wslCliRegistration": {
+        "registerDesc": "在 WSL 内的 ~/.local/bin 中注册 `{{value0}}`。"
       }
     },
     "cmdJ": {
@@ -5076,7 +5149,11 @@
       "statusBarProjectsSimpleDesc": "在简报、员工工位和组织架构页隐藏底部栏，仅在代码项目中显示。",
       "companyStatusBarDockTitle": "公司模式状态栏：胶囊托盘",
       "companyStatusBarFloatingTitle": "公司模式状态栏：悬浮胶囊",
-      "companyStatusBarCompactTitle": "公司模式状态栏：紧凑底栏"
+      "companyStatusBarCompactTitle": "公司模式状态栏：紧凑底栏",
+      "quotaStyleCompactStandaloneDesc": "使用经典高密度 24px 全宽底部状态栏。",
+      "quotaStyleDockCountDesc": "将 {{count}} 家已启用厂商的模型额度以悬浮圆角胶囊呈现于底部托盘。",
+      "quotaStyleDockStandaloneDesc": "将公司模式状态栏以悬浮圆角胶囊呈现于底部托盘（在「设置 → 外部代理」中启用外部 CLI 后将自动显示对应额度）。",
+      "quotaStyleFloatingStandaloneDesc": "在左下角以紧凑磨砂悬浮胶囊展示状态，不占用底部栏高度。"
     },
     "founder": {
       "pendingApproval": "名称修改已提交治理审批队列。",
@@ -5157,7 +5234,9 @@
       "unitRemaining": "显示剩余 %",
       "unitUsed": "显示已用 %",
       "inactiveHint": "选择任一形态将切换至公司模式，改动立即生效。",
-      "modelFabric": "模型路由中心"
+      "modelFabric": "模型路由中心",
+      "styleDescEnabled": "选择 {{count}} 家已启用模型厂商的额度条在 Company Desk 中的展示样式（底部托盘、悬浮胶囊或紧凑栏）。",
+      "styleDescStandalone": "选择 Company Desk 底部状态栏的展示样式（底部托盘、悬浮胶囊或紧凑栏）。在「设置 → 外部代理」中启用外部 CLI 后将显示对应厂商额度。"
     },
     "org": {
       "viewModeAria": "组织架构视图模式",
@@ -5279,7 +5358,17 @@
       "cmdTo": "私信指定员工",
       "cmdStatus": "实时团队状态",
       "badgeZeroPublicIp": "零公网 IP · 主动出站长连接",
-      "badgeLocalAllowlist": "本地 6 位配对码与会话白名单"
+      "badgeLocalAllowlist": "本地 6 位配对码与会话白名单",
+      "settingsCloudCompatIntro": "Pelago 不提供独立移动端 APK。如需使用上游 {{client}} 移动端兼容功能，请前往此处安装上游客户端：",
+      "settingsImBridgeDesc": "直接通过飞书或 Telegram 与 AI 员工对话、执行 0-token 指令与审批操作，无需公网 IP，也无需额外安装移动端 App。",
+      "settingsStandaloneSummary": "可通过飞书或 Telegram 即时通讯通道在手机上操控 Pelago（无需公网 IP 与额外 App），或通过局域网 / Tailscale 共享链接在手机浏览器打开完整 Pelago Web 端。",
+      "settingsWebShareCta": "共享此 Pelago 服务器",
+      "settingsWebShareDesc": "前往「设置 → 运行环境 → 共享此 Pelago 服务器」生成浏览器访问链接，即可在手机或平板浏览器中使用完整 Pelago Web 应用。",
+      "settingsWebShareTitle": "浏览器 Web 客户端（局域网 / Tailscale 共享）",
+      "upstreamAndroidDownload": "打开上游 {{client}} Android 下载页",
+      "upstreamAndroidShort": "上游 {{client}} Android 版",
+      "upstreamIosAppStore": "打开上游 {{client}} iOS (App Store)",
+      "upstreamIosAppStoreShort": "上游 {{client}} iOS (App Store)"
     },
     "crashReport": {
       "close": "关闭",
@@ -5516,7 +5605,16 @@
       "importedSummaryToast": "已导入公司快照（{{details}}）。",
       "importedSummaryWithLegacyToast": "已导入公司快照（{{details}}；旧版主机已跳过 {{skipped}} 项 Model Fabric 配置）。",
       "autonomousPolicyWarn": "警告：此快照会将治理策略从 {{from}} 放宽为 {{to}}（员工可在无需主人审批的情况下执行更多组织与配置变更）。",
-      "includeAutonomousPolicy": "允许将治理策略从 {{from}} 切换为 {{to}}（默认出于安全跳过）"
+      "includeAutonomousPolicy": "允许将治理策略从 {{from}} 切换为 {{to}}（默认出于安全跳过）",
+      "crossHostRefsHint": "{{rules}} 条事件规则和 {{pipelines}} 条流水线引用了特定员工/部门/自动化 ID —— 已知员工和部门会自动重映射，未解析的目标将在导入后标出。",
+      "diffSharedSkills": "共享技能：+{{add}} / ~{{update}}",
+      "modeReplaceHint": "更新匹配记录并覆盖共享 SOUL/MEMORY 与模型覆盖配置，不会删除无关的本地记录。",
+      "remoteHostSkippedHint": "远程主机安全保护：在远程主机上已跳过 {{peers}} 个 A2A 节点和 {{pipelines}} 条含 Shell/文件写入的流水线。",
+      "truncatedBots": "{{count}} 位员工",
+      "truncatedExportToast": "快照导出达到大小上限，已省略 {{items}}。",
+      "truncatedSkills": "{{count}} 个共享技能文件",
+      "truncatedTopics": "{{count}} 个主题文档",
+      "unresolvedCrossHostRefsToast": "导入完成，但存在 {{rules}} 个未解析的事件规则目标和 {{pipelines}} 个未解析的流水线目标，请检查绑定关系。"
     },
     "direct": {
       "agentName": "Pelago Direct",
@@ -5854,7 +5952,8 @@
         "advancedNetwork": "高级接口地址选项",
         "customBaseUrlLabel": "自定义 API 基础地址（可选）",
         "allowPrivateNetLabel": "允许局域网 / 本机私有地址",
-        "vaultStored": "密钥已存入系统保险库"
+        "vaultStored": "密钥已存入系统保险库",
+        "useSystemProxyLabel": "使用系统 / 应用 HTTP 代理（用于 WebSocket 与 API）"
       },
       "feishu": {
         "title": "飞书 / Lark",
@@ -6093,7 +6192,7 @@
       "extractFilePathPlaceholder": "源文件路径模板（如 {{input.filePath}}）",
       "extractTextPlaceholder": "或源文本模板（如 {{input.sourceText}}）",
       "evalApplyBtn": "应用候选模型到产线",
-      "evalApplied": "已将候选模型应用到 {{n}} 个步骤（v{{v}}），可随时在治理审计中一键回滚。",
+      "evalApplied": "已将候选模型应用到 {{n}} 个步骤（v{{v}}）：{{nodes}}。可随时在治理审计中一键回滚。",
       "evalApplyFailed": "应用候选模型失败。",
       "scheduleTitle": "定时 Cron 触发（零空转）",
       "scheduleTzPlaceholder": "时区（可选，如 Asia/Shanghai）",
@@ -6261,7 +6360,65 @@
       "clearModelSpec": "清除固定模型",
       "runWorkspaceLabel": "目标工作区（可选）",
       "runWorkspaceSharedExports": "共享导出目录 (_shared/exports/)",
-      "runWorkspaceHint": "供 write_file 输出槽和 Shell 门控使用；保持默认“共享导出目录”时将写入 _shared/exports/。"
+      "runWorkspaceHint": "供 write_file 输出槽和 Shell 门控使用；保持默认“共享导出目录”时将写入 _shared/exports/。",
+      "acceptContinue": "通过并继续",
+      "addInputEntry": "添加输入项",
+      "addScheduleInput": "添加定时输入参数",
+      "approvalPromptLabel": "审批提示摘要模板（可选）",
+      "approvalTimeoutLabel": "自动超时（毫秒，可选）",
+      "approvalTitleLabel": "审批标题",
+      "escalateTargetDefault": "所有者 / 默认升级目标",
+      "escalateTargetLabel": "升级给：",
+      "evalAppliedMulti": "已将候选模型应用到 {{p}} 条流水线的 {{n}} 个步骤：{{nodes}}",
+      "evalApplyNoMatches": "未更新任何匹配的代理步骤。请检查治理审批或流水线步骤配置。",
+      "evalHistoryTitle": "评测历史 ({{n}})",
+      "evalNoCompletedRuns": "请先至少完成一次该流水线的正式运行。",
+      "evalOutputSimilarity": "输出一致性",
+      "evalOutputSimilarityDims": "词汇 · 数值 · 极性",
+      "evalOutputSimilarityTooltip": "零 Token 确定性一致性评分，综合词汇重合度、数值接近度与肯定/否定极性一致度。",
+      "evalPreflightApproval": "包含 {{n}} 个人工审批闸门：沙盒回放无法自动批准人工闸门，可能会暂停或失败。",
+      "evalPreflightDelegation": "包含 {{n}} 个委派/无头代理步骤：完整工具会话的副作用无法像纯大模型轮次一样隔离。",
+      "evalPreflightRemote": "包含 {{n}} 个远程 A2A 步骤：远程调用在沙盒试运行中将被模拟，且不计入成本节省。",
+      "evalPreflightTitle": "沙盒回放兼容性提示",
+      "evalRemoteSimBadge": "{{n}} 个远程 A2A 步骤已模拟（不计入节省）",
+      "evalRemoteSimShort": "A2A 模拟",
+      "evalShellSkippedBadge": "{{n}} 个 Shell 闸门已跳过（未执行）",
+      "evalSimShort": "一致率",
+      "evalSkipShellToggle": "在沙盒中跳过 Shell 闸门（如实标记为跳过，不计入通过）",
+      "importCapabilityWriteFileSink": "将文件写入你的工作区或共享导出目录（write_file 落点）。",
+      "importMemoryBotOption": "员工：{{name}}",
+      "importMemoryDeptOption": "部门：{{name}}",
+      "importMemoryFallbackShared": "共享大脑（默认回退）",
+      "importMemoryRebindNotice": "已从 {{n}} 个 append_memory 写入落点中剥离原主机专属的部门/员工 ID。请在下方重新绑定目标，或保留“共享大脑”回退，避免运行时失败。",
+      "importMemoryTargetSelect": "{{title}} 的记忆写入目标",
+      "jsonPathAddClause": "添加条件",
+      "jsonPathAll": "全部满足 (AND)",
+      "jsonPathAny": "任一满足 (OR)",
+      "jsonPathCombinator": "匹配方式：",
+      "jsonPathConditionsLabel": "条件列表",
+      "jsonPathField": "条件路径 {{n}}",
+      "jsonPathRemoveClause": "移除条件",
+      "jsonPathValue": "条件值 {{n}}",
+      "removeInputEntry": "移除输入项",
+      "runEndedBeforeResume": "该流水线运行已不再等待输入。",
+      "scheduleInputEmpty": "仅在 Cron 定时触发时注入的可选输入（会覆盖默认运行输入）。",
+      "scheduleInputTitle": "定时运行输入 ({{n}})",
+      "sendFeedbackRetry": "发送反馈并重试",
+      "shellCommandLabel": "Shell 命令",
+      "shellCwdLabel": "工作子目录（可选）",
+      "shellTimeoutLabel": "超时时间（毫秒，500–120000）",
+      "sinkImAllChannels": "（全部已配对通道）",
+      "sinkImChannels": "通道：",
+      "sinkImTitle": "IM 标题模板",
+      "skipIfRunningLabel": "若已有运行中的实例，则跳过本次定时触发",
+      "sourceInputModeLabel": "源输入方式",
+      "sourceModeFile": "本地文件 (filePath)",
+      "sourceModeText": "粘贴文本 (sourceText)",
+      "stepRetryableLabel": "遇到瞬时错误时自动重试一次",
+      "subpipelineInputKey": "子流水线输入键",
+      "subpipelineInputTemplateEmpty": "尚未配置映射覆盖。添加“键 / 模板”对（例如 topic -> {{prev.summary}}）以向子流水线传递 {{input.*}} 变量。",
+      "subpipelineInputTemplateLabel": "子流水线输入模板映射（可选）",
+      "subpipelineInputValue": "子流水线输入模板"
     },
     "a2a": {
       "loadFailed": "加载跨团队 A2A 配置失败。",
@@ -6327,7 +6484,20 @@
       "tokenScopedSkillsCount": "{{n}} 个技能",
       "tokenSkillScopeRequired": "请至少选择一个暴露技能，或选择全部技能 (*)。",
       "invalidTokenRateLimit": "每小时最大请求数必须是 1 到 1000 之间的整数。",
-      "invalidTokenCostLimit": "单次运行花费上限必须是 0.001 到 100 之间的数字。"
+      "invalidTokenCostLimit": "单次运行花费上限必须是 0.001 到 100 之间的数字。",
+      "clearPeerToken": "清除令牌",
+      "editingPeerBanner": "正在编辑节点“{{name}}”({{id}})",
+      "peerDisabled": "已停用 A2A 节点“{{name}}”。",
+      "peerEnabled": "已启用 A2A 节点“{{name}}”。",
+      "peerTokenKeepPlaceholder": "留空以保留已保存的 Bearer 令牌 ({{tail}})",
+      "peerUpdated": "已更新 A2A 节点“{{name}}”。",
+      "ping": "连通检测",
+      "pingZeroCostTooltip": "通过 Agent Card 进行零成本连通性检查（不会调用远程大模型技能）",
+      "skillDisabledReason": "未发布到 Agent Card：此流水线当前已停用。",
+      "skillUnsafeReason": "未发布到 Agent Card：A2A 技能必须是已启用且只读的 direct_http 流水线，不得包含 Shell 闸门、数据写入落点、文件提取、工具会话或远程 A2A 跳转。",
+      "testRun": "试运行",
+      "testRunTooltip": "调用远程技能任务（可能产生远程大模型费用）",
+      "togglePeerEnabled": "启用节点 {{name}}"
     },
     "onboarding": {
       "directTitle": "内置 Pelago Direct（自有 API / Ollama）",
@@ -6347,6 +6517,9 @@
         "blueprintBotsOnlyToast": "已为“{{name}}”创建 {{bots}} 名初始员工。",
         "chiefSkippedNoModel": "尚未配置可用模型提供商，已跳过自动创建总助。请在“模型与密钥”中添加后随时招募。",
         "fabricNotReadyNotice": "尚未配置可用的 Model Fabric 提供商——请在“模型与密钥”中添加 API 密钥或本地模型后再与直连员工对话。"
+      },
+      "theme": {
+        "hintBuiltIn": "内置 Pelago 标志主题（象牙白 / 岩板暗）及精选内置配色，可随时在「设置 → 外观」中调整。"
       }
     },
     "meta": {
@@ -6465,7 +6638,9 @@
       "clearSavedSecret": "清除已存密文",
       "willClearSecret": "保存时清除（撤销）",
       "willClearPlaceholder": "保存后将清除原有加密内容",
-      "selectAclTarget": "请至少选择一个部门或员工，或将可见范围改回「仅创始人私存」。"
+      "selectAclTarget": "请至少选择一个部门或员工，或将可见范围改回「仅创始人私存」。",
+      "copiedPlainToast": "已复制到剪贴板（使用完毕后请手动清理）。",
+      "copyRecoveryNotes": "复制 2FA / 备注（30 秒后清除）"
     },
     "modal": {
       "botTemplatesCrash": "打开新建员工弹窗失败，请重试。"
@@ -6492,7 +6667,40 @@
       "openSharedBrainBtn": "打开共享大脑 → 技能",
       "sharedTeamOffline": "连接主机以加载 Pelago 团队共享技能。",
       "sharedTeamLoading": "正在加载 Pelago 共享技能…",
-      "sharedTeamError": "无法加载 Pelago 共享技能：{{detail}}"
+      "sharedTeamError": "无法加载 Pelago 共享技能：{{detail}}",
+      "createLocalDesc": "为当前项目或 Pelago 团队共享技能池创建本地 SKILL.md 指南。",
+      "createLocalDestination": "保存位置",
+      "createLocalError": "无法创建本地技能。",
+      "createLocalSkill": "新建本地技能",
+      "createLocalSuccess": "已创建本地技能“{{slug}}”。",
+      "createLocalTitle": "新建本地技能",
+      "createSkillAction": "创建 SKILL.md",
+      "createSubdirOutsideRootsError": "无法在已注册工作区之外创建子文件夹“{{slug}}”。请在文件夹选择器中先新建并选中“{{slug}}”文件夹，或选择 Pelago 共享技能池。",
+      "customFolderPickHint": "接下来将选择或新建一个本地文件夹以保存 SKILL.md。",
+      "destinationProject": "项目目录 (.agents/skills)",
+      "destinationShared": "共享技能池 / 自定义目录",
+      "editMarkdownAction": "编辑 SKILL.md",
+      "editMarkdownLabel": "编辑 SKILL.md",
+      "externalCliOnlyNote": "此内置技能用于外部编程 CLI（如 Claude Code 或 Codex）。在默认未开启外部 CLI 的 Pelago Direct 模式下，请前往「设置 → 外部代理」启用外部 CLI，或在「共享大脑 → 技能」中添加共享技能。",
+      "loadingMarkdown": "正在加载 SKILL.md…",
+      "openFolder": "打开文件夹",
+      "openFolderFailed": "无法在此设备上打开技能文件夹。",
+      "openSharedFolder": "打开共享目录",
+      "pickFolderAndCreate": "选择目录并创建",
+      "readFileFailed": "无法读取 SKILL.md。",
+      "saveConflictError": "文件已在磁盘上被修改，无法保存 SKILL.md。",
+      "saveFailed": "无法保存 SKILL.md。",
+      "saveMarkdownAction": "保存 SKILL.md",
+      "saveSuccess": "已保存 SKILL.md。",
+      "selectProject": "项目",
+      "sharedFolderAutoSlugHint": "选择 {{path}}（Pelago 会自动创建“{{slug}}”子文件夹保存 SKILL.md），或选择其他本地文件夹。",
+      "skillDescLabel": "简要说明",
+      "skillDescPlaceholder": "代理应在什么场景下调用此技能？",
+      "skillInstructionsLabel": "技能说明 (SKILL.md)",
+      "skillInstructionsPlaceholder": "填写供代理遵循的操作步骤、命令或检查清单…",
+      "skillNameLabel": "技能名称",
+      "skillNamePlaceholder": "发布检查清单",
+      "skillSlugLabel": "目录标识 (slug)"
     },
     "artifacts": {
       "localTitle": "可信产物",
@@ -6551,7 +6759,20 @@
       "createClaimsRequired": "请至少输入一条要核验的原文或论断（每行一条）。",
       "createInstructionsRequired": "请输入提取指令，说明需要溯源提取哪些结构化事实。",
       "createFailed": "无法创建已核验产物。",
-      "createdToast": "已保存核验产物（{{grounded}}/{{total}} 条已溯源）"
+      "createdToast": "已保存核验产物（{{grounded}}/{{total}} 条已溯源）",
+      "cloudArtifactsTab": "云端产物",
+      "createTextRequired": "请粘贴用于核验或提取的源文本。",
+      "customModelSpecLabel": "自定义模型规格（可选）",
+      "customModelSpecPlaceholder": "或指定 provider@model（如 openai@gpt-5-mini）",
+      "localVerifiedTab": "本地核验产物",
+      "modelTierAuto": "自动",
+      "modelTierLabel": "提取模型档位",
+      "sourceInputLabel": "来源输入",
+      "sourceModeFile": "本地文件",
+      "sourceModeText": "粘贴文本",
+      "sourceTabsAria": "产物视图",
+      "sourceTextLabel": "源文本",
+      "sourceTextPlaceholder": "粘贴报告摘录、会议纪要或合同文本，用于核验论据溯源…"
     },
     "privacy": {
       "telemetryDisabledTitle": "匿名使用遥测",
@@ -6565,7 +6786,11 @@
       "searchOverviewDescription": "本地隐私状态与脱敏诊断日志包。"
     },
     "languages": {
-      "contributeTranslations": "前往 GitHub 查看语言本地化说明…"
+      "contributeTranslations": "前往 GitHub 查看语言本地化说明…",
+      "openRequestIssue": "打开 GitHub Issue",
+      "requestCopied": "已复制语言支持申请内容。",
+      "requestGitHubHint": "复制语言支持申请内容，并在 UCAS-ZTC/Pelago 打开预填好的 GitHub Issue。",
+      "requestOpenedIssue": "已复制语言申请内容并打开 Pelago GitHub Issues。"
     },
     "accounts": {
       "modelFabricTitle": "Pelago 模型织网与 API 密钥",
@@ -6585,12 +6810,15 @@
       "kpiSavings": "预计节省",
       "byModelTitle": "按模型 / 提供方分布",
       "byEmployeeTitle": "按 AI 员工分布",
-      "byEmployeeEmpty": "AI 员工完成模型织网对话轮次后，将在此显示按员工统计的明细。"
+      "byEmployeeEmpty": "AI 员工完成模型织网对话轮次后，将在此显示按员工统计的明细。",
+      "cacheHitHint": "{{cached}} 缓存命中",
+      "directUnassigned": "直接 IDE / 未分配",
+      "hardLockedBanner": "{{bot}} 已触达硬预算上限 —— 在消费周期重置或提高预算上限前，新请求将被拦截。"
     },
     "sessionHistory": {
-      "directNoticeTitle": "会话历史索引面向外部 CLI 聊天记录",
-      "directNoticeBody": "Pelago Direct 的员工对话与工作区聊天会直接保存在各自的 AI 员工与工作区中。如需额外索引外部 CLI 聊天记录，请在「设置 → 外部代理」中启用外部工具。",
-      "noCodeWorktreeTooltip": "请先打开或添加一个代码项目，才能在右侧边栏中浏览会话历史。"
+      "directNoticeTitle": "会话历史同时索引 Pelago Direct 与外部 CLI 会话",
+      "directNoticeBody": "开箱即可检索 Pelago Direct AI 员工对话与工作区聊天记录；如需将外部 CLI 会话一并纳入索引，请在「设置 → 外部代理」中启用对应工具。",
+      "noCodeWorktreeTooltip": "请先发起一次 Pelago Direct 对话或添加一个项目，再在右侧边栏中浏览会话历史。"
     },
     "hub": {
       "integrations": {
@@ -6601,6 +6829,32 @@
       "botTarget": {
         "resultsToThreadUnsupported": "事件所属线程（需启用事件线程回复）"
       }
+    },
+    "computerUse": {
+      "enableDescOff": "打开此开关前，所有桌面控制 RPC 操作都会被拦截。",
+      "enableDescOn": "已授权的本地所有者会话可以查看并操作桌面窗口。",
+      "enableLabel": "启用本地 Computer Use（桌面操控）",
+      "localControlTitle": "本地桌面操控",
+      "macMasterDesc": "此 Mac 上本地桌面查看与自动化操控的总开关。",
+      "nonMacMasterDesc": "{{platform}} 没有系统级隐私弹窗；除非明确允许本地代理操作桌面窗口，否则请保持关闭。隔离的 Bot CLI 会话始终禁止桌面操控。",
+      "platformLinux": "Linux 桌面自动化",
+      "platformMac": "macOS 本地桌面控制",
+      "platformWindows": "Windows 桌面 UI 自动化",
+      "statusDisabled": "已停用",
+      "statusEnabled": "已启用"
+    },
+    "deepLink": {
+      "botAccessRequestBlocked": "请在「设置 → 高级」中开启云端兼容模式，以审核云端 Bot 访问请求。",
+      "botShareBlocked": "请在「设置 → 高级」中开启云端兼容模式，以打开云端共享 Bot 链接。",
+      "cloudCompatRequiredTitle": "未开启云端兼容模式",
+      "connectorLinkBlocked": "请在「设置 → 高级」中开启云端兼容模式，以完成云端 GitHub 或 Linear 连接器绑定。",
+      "openAdvancedAction": "打开高级设置",
+      "pluginLinkBlocked": "请在「设置 → 高级」中开启云端兼容模式，以打开插件安装链接。"
+    },
+    "dictation": {
+      "cloudNotReady": "语音模型尚未就绪。请在「设置 > 语音」中配置云端转写端点或 API 密钥。",
+      "enableInVoiceSettings": "在「设置 → 语音」中启用语音听写",
+      "noCloudModel": "尚未选择语音模型。请在「设置 > 语音」中配置云端转写端点或 API 密钥。"
     }
   },
   "crashReport": {
@@ -6741,12 +6995,12 @@
   "runtime": {
     "remoteServerPairingErrors": {
       "selfPairingCode": "这是当前 Pelago 的配对码。请改在另一台计算机上生成配对码",
-      "managedDeployment": "Pelago 为你在 SSH 主机上运行此服务器；无法在此替换或移除其配对。要停用它，请运行 `orca environment stop --environment <name> --yes`，或前往设置 > SSH 主机上的 Pelago；如果主机已不存在，请运行 `orca environment forget --environment <name> --yes`",
-      "wslHostDeployment": "Pelago 会在 WSL 发行版中为你运行此服务器，无法在这里替换或移除它的配对。请在 Pelago 中移除该 WSL 主机，或运行 `orca environment forget --environment <name> --yes` 在不联系其发行版的情况下移除它",
+      "managedDeployment": "Pelago 为你在 SSH 主机上运行此服务器；无法在此替换或移除其配对。要停用它，请运行 `pelago environment stop --environment <name> --yes`，或前往设置 > SSH 主机上的 Pelago；如果主机已不存在，请运行 `pelago environment forget --environment <name> --yes`",
+      "wslHostDeployment": "Pelago 会在 WSL 发行版中为你运行此服务器，无法在这里替换或移除它的配对。请在 Pelago 中移除该 WSL 主机，或运行 `pelago environment forget --environment <name> --yes` 在不联系其发行版的情况下移除它",
       "sshAccessChangePending": "此服务器的 SSH 访问更改未完成。替换配对或移除此服务器之前，请在设置 > 远程 Pelago 服务器 > 已配对服务器的 SSH 访问下重试或取消更改",
       "sshAccessLinked": "替换配对或移除此服务器之前，请在设置 > 远程 Pelago 服务器 > 已配对服务器的 SSH 访问下解除此服务器的 SSH 访问关联",
       "alreadyPairedWslHost": "此服务器已作为“{{name}}”配对。Pelago 将其作为 WSL 主机管理，因此无法在此替换其配对",
-      "alreadyPairedManagedDeployment": "此服务器已作为“{{name}}”配对。Pelago 为你在 SSH 主机上运行此服务器；无法在此替换或移除其配对。要停用它，请运行 `orca environment stop --environment <name> --yes`，或前往设置 > SSH 主机上的 Pelago；如果主机已不存在，请运行 `orca environment forget --environment <name> --yes`",
+      "alreadyPairedManagedDeployment": "此服务器已作为“{{name}}”配对。Pelago 为你在 SSH 主机上运行此服务器；无法在此替换或移除其配对。要停用它，请运行 `pelago environment stop --environment <name> --yes`，或前往设置 > SSH 主机上的 Pelago；如果主机已不存在，请运行 `pelago environment forget --environment <name> --yes`",
       "alreadyPairedSshAccessChangePending": "此服务器已作为“{{name}}”配对。此服务器的 SSH 访问更改未完成。替换配对或移除此服务器之前，请在设置 > 远程 Pelago 服务器 > 已配对服务器的 SSH 访问下重试或取消更改",
       "alreadyPairedSshAccessLinked": "此服务器已作为“{{name}}”配对。替换配对或移除此服务器之前，请在设置 > 远程 Pelago 服务器 > 已配对服务器的 SSH 访问下解除此服务器的 SSH 访问关联",
       "alreadyPairedAddAgain": "此服务器已作为“{{name}}”配对。要更新其连接，请在设置 > 远程 Pelago 服务器下重新添加",

@@ -27,6 +27,7 @@ import {
 import { CustomEditorExternalChangeBanner } from '../external-changes/CustomEditorExternalChangeBanner'
 import { PluginFileTypeSuggestion } from '../plugin-editors/PluginFileTypeSuggestion'
 import { BinaryFileDefaultAppButton } from '../document-media/BinaryFileDefaultAppButton'
+import { PelagoCsvRevealBridge } from '../../pelago-evidence/PelagoCsvRevealBridge'
 import { PelagoEditorOfficeViewer } from '../../pelago-evidence/PelagoEditorOfficeViewer'
 import { isOfficeBinaryPath } from '../../pelago-evidence/pelago-office-preview-model'
 import type { useMarkdownDocuments } from '../markdown/documents/useMarkdownDocuments'
@@ -108,11 +109,7 @@ export function EditorEditFileSurface({
   markdownAnnotationsEnabled: boolean
   pendingEditorReveal: PendingEditorReveal | null
   markdownDocuments: MarkdownDocumentsController
-  getConflictNavigation: (
-    file: OpenFile,
-    content: string,
-    viewStateId: string
-  ) => EditorConflictNavigation | undefined
+  getConflictNavigation: (file: OpenFile, content: string, viewStateId: string) => EditorConflictNavigation | undefined
   getMarkdownSourceLineOffset: (frontMatterRaw: string) => number
   handleContentChange: (content: string) => void
   handleDirtyStateHint: (dirty: boolean) => void
@@ -130,15 +127,20 @@ export function EditorEditFileSurface({
       </div>
     )
   }
+  const matchedReveal = matchesPendingEditorReveal(pendingEditorReveal, activeFile, viewStateScopeId)
+    ? pendingEditorReveal
+    : null
   if (fileContent.csvPreview) {
     return (
-      <CsvPagedViewer
-        key={activeFile.id}
-        file={fileContent.csvPreview}
-        preferenceKey={pdfPreferenceKey}
-        filePath={activeFile.filePath}
-        onReload={() => reloadContent(activeFile)}
-      />
+      <PelagoCsvRevealBridge filePath={activeFile.filePath} reveal={matchedReveal}>
+        <CsvPagedViewer
+          key={activeFile.id}
+          file={fileContent.csvPreview}
+          preferenceKey={pdfPreferenceKey}
+          filePath={activeFile.filePath}
+          onReload={() => reloadContent(activeFile)}
+        />
+      </PelagoCsvRevealBridge>
     )
   }
   if (fileContent.loadError) {
@@ -164,13 +166,6 @@ export function EditorEditFileSurface({
       />
     )
   }
-  const matchedReveal = matchesPendingEditorReveal(
-    pendingEditorReveal,
-    activeFile,
-    viewStateScopeId
-  )
-    ? pendingEditorReveal
-    : null
   if (fileContent.isBinary) {
     if (fileContent.mediaUrl && !fileContent.isImage) {
       return (
@@ -238,14 +233,9 @@ export function EditorEditFileSurface({
   }
 
   const currentContent = editBuffer ?? fileContent.content
-  const externalChangeBanner =
-    activeFile.externalMutation === 'changed' ? (
-      <CustomEditorExternalChangeBanner
-        file={activeFile}
-        currentContent={currentContent}
-        reloadContent={reloadContent}
-      />
-    ) : null
+  const externalChangeBanner = activeFile.externalMutation === 'changed' ? (
+    <CustomEditorExternalChangeBanner file={activeFile} currentContent={currentContent} reloadContent={reloadContent} />
+  ) : null
 
   if (isChangesMode) {
     const changesView = (
@@ -265,13 +255,8 @@ export function EditorEditFileSurface({
     )
     // ChangesModeView sizes itself with flex-1, which a block parent ignores.
     return externalChangeBanner ? (
-      <div className="flex flex-1 min-h-0 flex-col">
-        {externalChangeBanner}
-        <div className="flex min-h-0 flex-1 flex-col">{changesView}</div>
-      </div>
-    ) : (
-      changesView
-    )
+      <div className="flex flex-1 min-h-0 flex-col">{externalChangeBanner}<div className="flex min-h-0 flex-1 flex-col">{changesView}</div></div>
+    ) : changesView
   }
 
   // Remount per pane/path so cleanup snapshots scroll instead of reusing an instance across files.
@@ -295,15 +280,9 @@ export function EditorEditFileSurface({
         language={monacoLanguage}
         readOnly={activeFile.readOnly === true}
         liveTail={activeFile.liveTail === true}
-        onContentChange={
-          activeFile.readOnly === true ? noopEditorContentChange : handleContentChange
-        }
+        onContentChange={activeFile.readOnly === true ? noopEditorContentChange : handleContentChange}
         onSave={
-          activeFile.readOnly === true
-            ? noopEditorSave
-            : isMarkdown
-              ? markdownDocuments.mdSave
-              : handleSave
+          activeFile.readOnly === true ? noopEditorSave : isMarkdown ? markdownDocuments.mdSave : handleSave
         }
         worktreeId={activeFile.worktreeId}
         markdownAnnotationsEnabled={markdownAnnotationsEnabled && isMarkdown}

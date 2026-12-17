@@ -21,10 +21,14 @@ export function BotHostSignInButton({
   onClose: () => void
 }): React.JSX.Element | null {
   const t = useTranslate()
+  const cloudCompatEnabled = useAppStore((state) => state.settings?.pelagoCloudCompatEnabled === true)
   const host = useBotHostLabel(bot.hostId)
   const openSettingsTarget = useAppStore((state) => state.openSettingsTarget)
   const openSettingsPage = useAppStore((state) => state.openSettingsPage)
   const signInFromHere = useBotHostSignInFromHere(bot.hostId)
+  if (!cloudCompatEnabled) {
+    return null
+  }
   if (host && signInFromHere !== 'start') {
     return signInFromHere === null ? null : (
       <div className="flex flex-col gap-1 text-sm text-muted-foreground">

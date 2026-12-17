@@ -13,11 +13,9 @@ import {
 } from '../../../../../shared/execution-host/execution-host'
 import { folderWorkspaceKey } from '../../../../../shared/workspace/identity/workspace-scope'
 import { isWorktreeRetiredByRemoval } from '../../../../../shared/worktree/removal/removal-visibility'
-import { getEffectivePelagoWorkspaceTier } from '@/app-shell/appearance/pelago-experience-mode-store'
-import {
-  isBotOrGroupHomeWorkspace,
-  openCodeWorkspaceFromRail
-} from '@/components/app-rail/pelago-code-workspace-switch'
+import { returnToTerminalView } from '@/components/app-rail/app-rail-navigation'
+import { isBotOrGroupHomeWorkspace } from '@/components/app-rail/pelago-code-workspace-switch'
+import { canShowRightSidebarForView } from '@/components/right-sidebar/visibility/right-sidebar-visibility'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
@@ -26,7 +24,6 @@ import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import { translate } from '@/i18n/i18n'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { useBots } from '@/lib/bot-catalog'
-import { switchPelagoWorkspaceTier } from '@/pelago-shell/pelago-mode-workspace-memory'
 import { useAppStore } from '@/store/index'
 import { selectFolderWorkspaces } from '@/store/workspaces/catalog/workspace-record-fields'
 import { SettingsRow } from '../form-controls/SettingsFormControls'
@@ -214,24 +211,18 @@ export function SessionHistorySettingsPane({
         : sessionSearchCheckingMessage(t)
   }
 
+  const hasIndexedSessions = (localStatus?.filesIndexed ?? 0) > 0
+  const canOpenInSidebar = hasCodeWorktree || bots.length > 0 || hasIndexedSessions
+
   const handleOpenInSidebar = (): void => {
-    if (!hasCodeWorktree) {
+    if (!canOpenInSidebar) {
       return
     }
     closeSettingsPage()
-    if (getEffectivePelagoWorkspaceTier() !== 'pro') {
-      switchPelagoWorkspaceTier('pro', { exitZen: true })
+    if (!canShowRightSidebarForView(useAppStore.getState().activeView)) {
+      returnToTerminalView(useAppStore)
     }
-    void openCodeWorkspaceFromRail(useAppStore, { ensureOpen: true })
-      .catch((err: unknown) => {
-        console.error(
-          '[session-history] Failed to open code workspace before AI Vault search:',
-          err
-        )
-      })
-      .finally(() => {
-        useAppStore.getState().showAiVaultSearch()
-      })
+    useAppStore.getState().showAiVaultSearch()
   }
 
   return (
@@ -246,13 +237,13 @@ export function SessionHistorySettingsPane({
             <p className="font-medium text-foreground">
               {t(
                 'pelago.sessionHistory.directNoticeTitle',
-                'Session History indexes external CLI transcripts'
+                'Session History indexes Pelago Direct & external CLI sessions'
               )}
             </p>
             <p className="leading-relaxed">
               {t(
                 'pelago.sessionHistory.directNoticeBody',
-                'Pelago Direct employee conversations and workspace chats are saved directly inside each AI employee and workspace. Enable external CLI harnesses in Settings → Agents if you also want to index external transcripts.'
+                'Search covers Pelago Direct AI employee conversations and workspace chats out of the box. Enable external CLI harnesses in Settings → Agents to include their transcripts in the same index.'
               )}
             </p>
           </div>
@@ -266,7 +257,7 @@ export function SessionHistorySettingsPane({
           {isWebClient
             ? t(
                 'sessionHistory.settings.webUnsupported',
-                'Turn on session search from the Orca desktop app on that computer.'
+                'Turn on session search from the Pelago desktop app on that computer.'
               )
             : t(
                 'sessionHistory.settings.computersConsent',
@@ -321,7 +312,7 @@ export function SessionHistorySettingsPane({
             'Type what you remember, or ask an agent: “find the session where we fixed the login timeout.”'
           )}
           control={
-            hasCodeWorktree ? (
+            canOpenInSidebar ? (
               <Button type="button" variant="outline" size="sm" onClick={handleOpenInSidebar}>
                 {t('sessionHistory.settings.open', 'Open')}
               </Button>
@@ -338,7 +329,7 @@ export function SessionHistorySettingsPane({
                   <TooltipContent side="left" sideOffset={6} className="max-w-xs">
                     {t(
                       'pelago.sessionHistory.noCodeWorktreeTooltip',
-                      'Open or add a code project first to browse Session History in the right sidebar.'
+                      'Start a Pelago Direct conversation or add a project first to browse Session History in the right sidebar.'
                     )}
                   </TooltipContent>
                 </Tooltip>

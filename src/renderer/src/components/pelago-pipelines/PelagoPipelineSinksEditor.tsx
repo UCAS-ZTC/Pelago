@@ -274,6 +274,19 @@ export function PelagoPipelineSinksEditor({
                   </Select>
                   <Input
                     density="compact"
+                    aria-label={t('pelago.pipelines.sinkImTitle', 'IM title template')}
+                    value={sink.titleTemplate ?? ''}
+                    placeholder={t('pelago.pipelines.sinkImTitle', 'IM title template (optional)')}
+                    onChange={(e) =>
+                      updateAt(idx, {
+                        ...sink,
+                        titleTemplate: e.target.value || undefined
+                      })
+                    }
+                  />
+                  <Input
+                    density="compact"
+                    className="sm:col-span-2"
                     value={sink.messageTemplate}
                     placeholder={t(
                       'pelago.pipelines.sinkImMessage',
@@ -281,12 +294,40 @@ export function PelagoPipelineSinksEditor({
                     )}
                     onChange={(e) => updateAt(idx, { ...sink, messageTemplate: e.target.value })}
                   />
-                  <p className="text-3xs text-muted-foreground sm:col-span-2">
-                    {t(
-                      'pelago.pipelines.sinkImPairHint',
-                      'Requires a paired Feishu or Telegram IM Bridge channel to deliver alerts. If unpaired, the run still completes with a non-fatal warning.'
-                    )}
-                  </p>
+                  <div className="flex flex-wrap items-center gap-1.5 sm:col-span-2">
+                    <span className="text-3xs text-muted-foreground">
+                      {t('pelago.pipelines.sinkImChannels', 'Channels:')}
+                    </span>
+                    {(['feishu', 'telegram'] as const).map((channel) => {
+                      const active = sink.channels?.includes(channel) === true
+                      return (
+                        <Button
+                          key={channel}
+                          type="button"
+                          size="xs"
+                          variant={active ? 'secondary' : 'outline'}
+                          aria-pressed={active}
+                          onClick={() => {
+                            const current = sink.channels ?? []
+                            const next = active
+                              ? current.filter((c) => c !== channel)
+                              : [...current, channel]
+                            updateAt(idx, {
+                              ...sink,
+                              channels: next.length > 0 ? next : undefined
+                            })
+                          }}
+                        >
+                          {channel === 'feishu' ? 'Feishu' : 'Telegram'}
+                        </Button>
+                      )
+                    })}
+                    <span className="text-3xs text-muted-foreground">
+                      {!sink.channels || sink.channels.length === 0
+                        ? t('pelago.pipelines.sinkImAllChannels', '(All paired channels)')
+                        : ''}
+                    </span>
+                  </div>
                 </div>
               ) : sink.kind === 'write_file' ? (
                 <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-[8rem_minmax(0,1fr)]">

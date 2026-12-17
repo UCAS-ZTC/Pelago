@@ -1,6 +1,6 @@
 import { isPelagoIdeDedicatedEditorActive } from '@/pelago-shell/pelago-ide-layout-store'
 import { closedEditorFileSnapshot } from './closed-editor-file-snapshot'
-import { workspaceEditorFiles } from '../tabs/workspace-editor-files'
+import { scopedWorkspaceEditorFiles, workspaceEditorFiles } from '../tabs/workspace-editor-files'
 import type { EditorGet, EditorSet } from '../types/editor-set-get'
 import type { EditorSlice } from '../types/editor-slice'
 import {
@@ -82,7 +82,7 @@ export function createRecentlyClosedEditorTabs(
       )
       const untitledIdsToDelete = new Set(untitledToDelete.map((file) => file.id))
       const closingFiles = activeWorktreeId
-        ? workspaceEditorFiles(state.openFiles, state.unifiedTabsByWorktree[activeWorktreeId])
+        ? scopedWorkspaceEditorFiles(state.openFiles, state.unifiedTabsByWorktree, activeWorktreeId)
         : state.openFiles
       // closeAll bypasses closeFile; notify removed mirrors’ hosts or next snapshot reopens them.
       for (const file of closingFiles) {
@@ -167,6 +167,7 @@ export function createRecentlyClosedEditorTabs(
           const closedFileIds = new Set(closingFiles.map((f) => f.id))
           const closedTabOrderIds = new Set([...closedFileIds, ...closingItemIds])
           const shouldDeactivateWorktree =
+            !isPelagoIdeDedicatedEditorActive(activeWorktreeId) &&
             browserTabsForWorktree.length === 0 &&
             terminalTabsForWorktree.length === 0 &&
             !unifiedTabsKeepWorktreeSelected(

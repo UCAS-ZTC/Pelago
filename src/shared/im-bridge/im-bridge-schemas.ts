@@ -139,6 +139,7 @@ export type FeishuChannelStoredConfig = {
   defaultBotId?: string
   customBaseUrl?: string
   allowPrivateNetwork: boolean
+  useSystemProxy?: boolean
   briefingTime?: string
   pushSubscriptions: ImBridgePushSubscriptions
   pairedOwner: ImBridgeOwnerBinding | null
@@ -152,6 +153,7 @@ export const FeishuChannelStoredConfigSchema = lazyZodSchema(() =>
     defaultBotId: z.string().trim().min(1).max(128).refine(noControlChars).optional(),
     customBaseUrl: z.string().trim().min(1).max(512).refine(isValidCustomBaseUrl).optional(),
     allowPrivateNetwork: z.boolean().default(false),
+    useSystemProxy: z.boolean().optional(),
     briefingTime: z.string().trim().regex(IM_BRIEFING_TIME_RE).optional(),
     pushSubscriptions: ImBridgePushSubscriptionsSchema.default(defaultImBridgePushSubscriptions),
     pairedOwner: ImBridgeOwnerBindingSchema.nullable().default(null)
@@ -206,6 +208,7 @@ export function defaultImBridgeConfigFile(): ImBridgeConfigFile {
       domain: 'feishu',
       appId: '',
       allowPrivateNetwork: false,
+      useSystemProxy: true,
       pushSubscriptions: defaultImBridgePushSubscriptions(),
       pairedOwner: null
     },

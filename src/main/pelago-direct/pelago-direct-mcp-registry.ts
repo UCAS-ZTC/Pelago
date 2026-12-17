@@ -68,6 +68,33 @@ export function buildDirectMcpTurnCatalog(
   return { tools, metaByName, failedServers, extraSecrets }
 }
 
+/** Rebuilds `toolOwners` entries for one freshly reconnected server without clobbering sibling servers. */
+export function rebuildDirectMcpServerToolOwners(
+  serverName: string,
+  handle: PelagoDirectMcpServerHandle | undefined,
+  toolOwners: Map<string, { serverName: string; rawToolName: string }>,
+  vaultSecrets: readonly string[]
+): void {
+  if (!handle || !handle.isAlive()) {
+    return
+  }
+  const allSecrets = [...vaultSecrets, ...handle.extraSecrets]
+  const usedNames = new Set<string>(toolOwners.keys())
+  for (const rawTool of handle.tools) {
+    if (toolOwners.size >= PELAGO_DIRECT_MAX_MCP_TOOLS_TOTAL) {
+      return
+    }
+    const meta = buildPelagoDirectMcpToolMeta({
+      serverName,
+      serverDigest: handle.digest,
+      rawTool,
+      usedNames,
+      secrets: allSecrets
+    })
+    toolOwners.set(meta.qualifiedName, { serverName, rawToolName: rawTool.name })
+  }
+}
+
 export type PelagoDirectMcpLaunchSnapshot = {
   servers: BotToolServer[]
   serverIds?: ReadonlyMap<string, string | null>

@@ -6,7 +6,28 @@ import { workspaceNavigationToastAction } from '@/lib/workspace/activation/works
 import type { ExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
 import { resolveOwner } from '@/lib/workspace/ownership/resolve-owner'
 import type { WorktreeOperationRouteState } from '@/lib/workspace/ownership/worktree-operation-route'
+import type { TuiAgent } from '../../../../../../shared/agent-launch/catalog/tui-agent'
 import { authorityKey } from '../../../../../../shared/execution-host/host-authority'
+
+/** Folder-nested Git repos run Pelago Direct as a structured chat in-place with directory context instead of forcing a CLI terminal. */
+export function resolveNestedFolderDirectLaunch(args: {
+  placementWorkspaceId?: string
+  inPlace?: string
+  initialCwd?: string
+  agent: TuiAgent
+  prompt: string
+}): { isNestedFolderDirect: boolean; prompt: string; initialCwd?: string } {
+  const isNestedFolderDirect = Boolean(args.placementWorkspaceId) && args.agent === 'pelago-direct'
+  const prompt =
+    isNestedFolderDirect && args.inPlace && args.initialCwd && !args.prompt.includes(args.initialCwd)
+      ? `Repository directory: ${args.initialCwd}\n\n${args.prompt}`
+      : args.prompt
+  const initialCwd =
+    (!args.placementWorkspaceId || args.inPlace) && args.initialCwd && !isNestedFolderDirect
+      ? args.initialCwd
+      : undefined
+  return { isNestedFolderDirect, prompt, initialCwd }
+}
 
 /** Terminal content still belongs to its placement workspace; a cwd cannot move execution to another host. */
 export function canLaunchSourceControlSectionAgentInPlace(
@@ -21,6 +42,42 @@ export function canLaunchSourceControlSectionAgentInPlace(
     placement.kind === 'resolved' &&
     authorityKey(content.owner) === authorityKey(placement.owner)
   )
+}
+
+export function resolveSourceControlActionLaunchGroupId(args: {
+  activeGroupIdByWorktree: Readonly<Record<string, string | undefined>>
+  worktreeId: string
+  placementWorkspaceId?: string
+  inPlace?: string
+  groupId?: string | null
+}): string {
+  if (args.placementWorkspaceId && !args.inPlace) {
+    return args.activeGroupIdByWorktree[args.worktreeId] ?? args.worktreeId
+  }
+  return (
+    (args.inPlace ? args.activeGroupIdByWorktree[args.inPlace] : undefined) ??
+    args.groupId ??
+    args.placementWorkspaceId ??
+    args.worktreeId
+  )
+}
+
+export function persistSourceControlActionRecipeInBackground(
+  save: () => void | Promise<void>
+): void {
+  void (async () => {
+    try {
+      await save()
+    } catch (error) {
+      console.error('onSaveAgentDefault failed', error)
+      toast.error(
+        translate(
+          'sourceControl.actionSaveFailed',
+          'Could not save this action. Try saving it again in Settings.'
+        )
+      )
+    }
+  })()
 }
 
 export function showSourceControlAgentStartedIn(

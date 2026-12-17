@@ -473,6 +473,8 @@ module.exports = applyZtcElectronBuilderOverrides({
     'out/main/chunks/node-*.js',
     'out/main/chunks/!(*.js)',
     'out/renderer/**',
+    'out/renderer/cmaps/**',
+    'out/renderer/standard_fonts/**',
     'out/mobile-web/**',
     'resources/**'
   ],

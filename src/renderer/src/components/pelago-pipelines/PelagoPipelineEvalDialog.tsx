@@ -2,7 +2,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { CheckCircle2, FlaskConical, ShieldCheck } from 'lucide-react'
 import { toast } from 'sonner'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -23,6 +22,7 @@ import {
   type PelagoRoutableTier
 } from '../../../../shared/ztc-bots/pelago-model-registry-schema'
 import type {
+  PelagoPipelineDefinition,
   PelagoPipelineEvalReport,
   PelagoPipelineRun
 } from '../../../../shared/ztc-bots/pelago-pipeline-contract'
@@ -36,11 +36,17 @@ import {
   startPelagoPipelineEval,
   type PelagoPipelinesRpcTarget
 } from './pelago-pipelines-client'
+import { analyzeEvalBlueprintCompatibility } from './pelago-pipeline-eval-preflight'
 import { PelagoPipelineEvalReportCard } from './PelagoPipelineEvalReportCard'
-import { pelagoTaskStateBadgeVariant, pelagoTaskStateLabel } from './pelago-pipeline-status-styles'
+import {
+  PelagoPipelineEvalHistoryStrip,
+  PelagoPipelineEvalPreflightBanner,
+  PelagoPipelineEvalRunPicker
+} from './PelagoPipelineEvalStatusBanners'
 
 export function PelagoPipelineEvalDialog({
   open,
+  pipeline,
   pipelineId,
   pipelineName,
   candidateRuns,
@@ -51,6 +57,7 @@ export function PelagoPipelineEvalDialog({
   onClose
 }: {
   open: boolean
+  pipeline?: PelagoPipelineDefinition | null
   pipelineId: string | null
   pipelineName: string
   candidateRuns: readonly PelagoPipelineRun[]
@@ -61,15 +68,24 @@ export function PelagoPipelineEvalDialog({
   onClose: () => void
 }): React.JSX.Element {
   const t = useTranslate()
-  const [selectedRunIds, setSelectedRunIds] = useState<string[]>(() =>
-    initialRunId ? [initialRunId] : []
+  const replayableRuns = useMemo(
+    () => candidateRuns.filter((r) => !r.dryRunSinks && r.status === 'completed'),
+    [candidateRuns]
   )
+  const [selectedRunIds, setSelectedRunIds] = useState<string[]>(() => {
+    if (initialRunId && replayableRuns.some((r) => r.runId === initialRunId)) {
+      return [initialRunId]
+    }
+    return replayableRuns[0] ? [replayableRuns[0].runId] : []
+  })
   const [tier, setTier] = useState<PelagoRoutableTier>('economy')
   const [customModelSpec, setCustomModelSpec] = useState('')
   const [skipShellGates, setSkipShellGates] = useState(true)
   const [reports, setReports] = useState<PelagoPipelineEvalReport[]>([])
+  const [selectedEvalId, setSelectedEvalId] = useState<string | null>(null)
   const [starting, setStarting] = useState(false)
   const [applying, setApplying] = useState(false)
+  const preflight = useMemo(() => analyzeEvalBlueprintCompatibility(pipeline), [pipeline])
   const seqRef = useRef(0)
   const envId = target.kind === 'environment' ? target.environmentId : null
   const stableTarget = useMemo<PelagoPipelinesRpcTarget>(
@@ -128,6 +144,7 @@ export function PelagoPipelineEvalDialog({
             target
           )
           setReports((prev) => [res.report, ...prev.filter((r) => r.evalId !== res.report.evalId)])
+          setSelectedEvalId(res.report.evalId)
           toast.success(
             t(
               'pelago.pipelines.evalStarted',
@@ -147,18 +164,21 @@ export function PelagoPipelineEvalDialog({
     )
   }
 
-  const latestReport = reports[0] ?? null
-  const canApplyLatest = latestReport?.status === 'completed' && !offline && !applying
+  const activeReport = useMemo(
+    () => (selectedEvalId ? reports.find((r) => r.evalId === selectedEvalId) : null) ?? reports[0] ?? null,
+    [reports, selectedEvalId]
+  )
+  const canApplyActive = activeReport?.status === 'completed' && !offline && !applying
 
   const handleApplyEval = async () => {
-    if (!latestReport || latestReport.status !== 'completed' || applying) {
+    if (!activeReport || activeReport.status !== 'completed' || applying) {
       return
     }
     setApplying(true)
     await runWithFinally(
       async () => {
         try {
-          const res = await applyPelagoPipelineEval(latestReport.evalId, undefined, target)
+          const res = await applyPelagoPipelineEval(activeReport.evalId, undefined, target)
           const updatedLabels = res.updatedStepIds ?? []
           const rawUpdatedPipelines: unknown = Reflect.get(res, 'updatedPipelines')
           const updatedPipelinesCount = Array.isArray(rawUpdatedPipelines)
@@ -212,13 +232,13 @@ export function PelagoPipelineEvalDialog({
   }
 
   const displayedRuns = useMemo(() => {
-    const top = candidateRuns.slice(0, 10)
+    const top = replayableRuns.slice(0, 10)
     if (!initialRunId || top.some((r) => r.runId === initialRunId)) {
       return top
     }
-    const extra = candidateRuns.find((r) => r.runId === initialRunId)
+    const extra = replayableRuns.find((r) => r.runId === initialRunId)
     return extra ? [extra, ...top.slice(0, 9)] : top
-  }, [candidateRuns, initialRunId])
+  }, [replayableRuns, initialRunId])
 
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
@@ -267,6 +287,8 @@ export function PelagoPipelineEvalDialog({
             </label>
           </div>
 
+          <PelagoPipelineEvalPreflightBanner summary={preflight} />
+
           {/* Candidate Tier or provider@model */}
           <div className="flex flex-col gap-2 rounded-xl border bg-muted/20 p-3">
             <span className="text-2xs font-semibold text-foreground">
@@ -310,60 +332,32 @@ export function PelagoPipelineEvalDialog({
           </div>
 
           {/* Select 1-5 Baseline Runs */}
-          <div className="flex flex-col gap-1.5">
-            <span className="text-2xs font-semibold text-foreground">
-              {t('pelago.pipelines.evalPickRuns', 'Baseline Runs to Replay ({{n}}/5)', {
-                n: selectedRunIds.length
-              })}
-            </span>
-            <div className="scrollbar-sleek flex max-h-36 flex-col gap-1 overflow-y-auto rounded-lg border p-2">
-              {candidateRuns.length === 0 ? (
-                <p className="text-2xs text-muted-foreground">
-                  {t('pelago.pipelines.evalNoRuns', 'Run this pipeline at least once first.')}
-                </p>
-              ) : (
-                displayedRuns.map((r) => {
-                  const checked = selectedRunIds.includes(r.runId)
-                  return (
-                    <button
-                      key={r.runId}
-                      type="button"
-                      aria-pressed={checked}
-                      onClick={() => toggleRun(r.runId)}
-                      className={cn(
-                        'flex items-center justify-between gap-2 rounded-md border px-2.5 py-1.5 text-left text-2xs transition-colors',
-                        checked
-                          ? 'border-primary/50 bg-primary/10 text-foreground'
-                          : 'border-transparent text-muted-foreground hover:bg-muted/40'
-                      )}
-                    >
-                      <span className="font-mono">{r.runId}</span>
-                      <span className="flex items-center gap-2 tabular-nums">
-                        <Badge variant={pelagoTaskStateBadgeVariant(r.status)}>
-                          <span>{pelagoTaskStateLabel(t, r.status)}</span>
-                        </Badge>
-                        <span>${r.totalCostUsd.toFixed(4)}</span>
-                      </span>
-                    </button>
-                  )
-                })
-              )}
-            </div>
-          </div>
+          <PelagoPipelineEvalRunPicker
+            replayableRuns={replayableRuns}
+            displayedRuns={displayedRuns}
+            selectedRunIds={selectedRunIds}
+            onToggleRun={toggleRun}
+          />
 
-          {/* Latest Comparison Report */}
-          {latestReport ? <PelagoPipelineEvalReportCard report={latestReport} /> : null}
+          <PelagoPipelineEvalHistoryStrip
+            reports={reports}
+            activeEvalId={activeReport?.evalId ?? null}
+            onSelect={setSelectedEvalId}
+          />
+
+          {/* Selected / Latest Comparison Report */}
+          {activeReport ? <PelagoPipelineEvalReportCard report={activeReport} /> : null}
         </div>
 
         <DialogFooter>
           <Button variant="ghost" size="sm" onClick={onClose}>
             {t('pelago.pipelines.close', 'Close')}
           </Button>
-          {latestReport?.status === 'completed' ? (
+          {activeReport?.status === 'completed' ? (
             <Button
               variant="outline"
               size="sm"
-              disabled={!canApplyLatest}
+              disabled={!canApplyActive}
               onClick={() => void handleApplyEval()}
             >
               <CheckCircle2 className="size-3.5 text-[var(--status-success)]" aria-hidden />

@@ -46,6 +46,11 @@ export class ZtcEventsStore {
     db.pragma('journal_mode = WAL')
     db.pragma('busy_timeout = 5000')
     db.exec(ZTC_EVENTS_SCHEMA)
+    try {
+      db.exec('ALTER TABLE event_dispatches ADD COLUMN metadata_json TEXT')
+    } catch {
+      // Column already exists on fresh or already-migrated databases.
+    }
     hardenSqliteDatabaseFiles(path)
     return new ZtcEventsStore(db)
   }
@@ -219,8 +224,8 @@ export class ZtcEventsStore {
       .prepare(
         `INSERT INTO event_dispatches (
            dispatch_id, event_id, correlation_id, rule_id, rule_name, route_id, route_name,
-           action_kind, status, summary, error, started_at, finished_at
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+           action_kind, status, summary, error, metadata_json, started_at, finished_at
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         record.dispatchId,
@@ -234,6 +239,7 @@ export class ZtcEventsStore {
         record.status,
         record.summary ?? null,
         record.error ?? null,
+        record.metadata ? JSON.stringify(record.metadata) : null,
         record.startedAt,
         record.finishedAt
       )

@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises'
+import { isExternalAgentVisibleInPelago } from '../../../shared/agent-launch/catalog/pelago-external-agent-policy'
 import type { GlobalSettings } from '../../../shared/settings/global-settings-types'
 import { resolveTerminalPalette } from '../../../shared/terminal-themes/terminal-theme-selection'
 import { claudeCodeThemeFromTerminal } from './claude-code-theme'
@@ -17,6 +18,7 @@ const RELOAD_RETRY_DELAYS_MS = [1_500, 5_000, 15_000, 45_000, 120_000, 300_000]
 const FOCUS_RESYNC_MS = 60_000
 
 type SyncSettings = Pick<GlobalSettings, 'claudeCodeThemeSync'> &
+  Partial<Pick<GlobalSettings, 'pelagoEnabledExternalAgents' | 'disabledTuiAgents'>> &
   Parameters<typeof resolveTerminalPalette>[0]
 
 /** Replaces the file again with the theme it holds; odd attempts add a newline so the size changes too.
@@ -29,11 +31,14 @@ async function republishThemeFile(path: string, attempt: number): Promise<void> 
   }
 }
 
-/** Null while on but the palette has no readable colors: Orca then leaves Claude Code as it is. */
+/** Null while Claude is hidden by external-agent policy or the palette has no readable colors. */
 function syncTarget(
   settings: SyncSettings,
   systemPrefersDark: boolean
 ): ClaudeCodeThemeSyncTarget | null {
+  if (!isExternalAgentVisibleInPelago('claude', settings)) {
+    return null
+  }
   const theme = claudeCodeThemeFromTerminal(
     resolveTerminalPalette(settings, systemPrefersDark).theme
   )
@@ -45,6 +50,8 @@ function syncTarget(
 
 const SYNC_SETTING_KEYS: readonly (keyof GlobalSettings)[] = [
   'claudeCodeThemeSync',
+  'pelagoEnabledExternalAgents',
+  'disabledTuiAgents',
   'theme',
   'terminalThemeDark',
   'terminalThemeLight',
@@ -81,6 +88,11 @@ export function startClaudeCodeThemeSync(host: {
     retryTimers.get(path)?.forEach(clearTimeout)
     retryTimers.delete(path)
   }
+  const cancelAllReloadRetries = (): void => {
+    for (const path of Array.from(retryTimers.keys())) {
+      cancelReloadRetries(path)
+    }
+  }
   const scheduleReloadRetries = (path: string): void => {
     cancelReloadRetries(path)
     retryTimers.set(
@@ -88,7 +100,13 @@ export function startClaudeCodeThemeSync(host: {
       RELOAD_RETRY_DELAYS_MS.map((delay, attempt) =>
         setTimeout(() => {
           queue = queue
-            .then(() => withClaudeThemeFileLock(() => republishThemeFile(path, attempt)))
+            .then(async () => {
+              if (!isExternalAgentVisibleInPelago('claude', host.getSettings())) {
+                cancelAllReloadRetries()
+                return
+              }
+              await withClaudeThemeFileLock(() => republishThemeFile(path, attempt))
+            })
             .catch(warnSyncFailed)
         }, delay)
       )
@@ -96,7 +114,13 @@ export function startClaudeCodeThemeSync(host: {
   }
   const sync = (force = false): void => {
     timer = null
-    const target = syncTarget(host.getSettings(), host.systemPrefersDark())
+    const settings = host.getSettings()
+    if (!isExternalAgentVisibleInPelago('claude', settings)) {
+      lastSynced = null
+      cancelAllReloadRetries()
+      return
+    }
+    const target = syncTarget(settings, host.systemPrefersDark())
     const key = JSON.stringify(target)
     if (!target || (key === lastSynced && !force)) {
       return
@@ -104,6 +128,11 @@ export function startClaudeCodeThemeSync(host: {
     lastSynced = key
     queue = queue
       .then(async () => {
+        if (!isExternalAgentVisibleInPelago('claude', host.getSettings())) {
+          lastSynced = null
+          cancelAllReloadRetries()
+          return
+        }
         const result = await syncClaudeCodeThemeConfigDirs(target, host.userDataPath)
         restorePending = result.restorePending
         if (!target.enabled) {
@@ -126,13 +155,21 @@ export function startClaudeCodeThemeSync(host: {
   }
   host.onSettingsChanged((updates) => {
     if (SYNC_SETTING_KEYS.some((key) => key in updates)) {
+      if (!isExternalAgentVisibleInPelago('claude', host.getSettings())) {
+        lastSynced = null
+        cancelAllReloadRetries()
+      }
       schedule()
     }
   })
   host.onSystemThemeChanged(schedule)
   host.onAppFocused(() => {
+    const settings = host.getSettings()
+    if (!isExternalAgentVisibleInPelago('claude', settings)) {
+      return
+    }
     if (
-      (host.getSettings().claudeCodeThemeSync !== false || restorePending) &&
+      (settings.claudeCodeThemeSync !== false || restorePending) &&
       Date.now() - lastForcedAt > FOCUS_RESYNC_MS
     ) {
       lastForcedAt = Date.now()

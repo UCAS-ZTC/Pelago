@@ -1,4 +1,8 @@
-import { hasComposerModalUnsavedDraft, type ComposerModalData } from './composer-modal-data'
+import {
+  buildComposerRecoverySnapshot,
+  hasComposerModalUnsavedDraft,
+  type ComposerModalData
+} from './composer-modal-data'
 import { toast } from 'sonner'
 import {
   formatWorkspaceCreateError,
@@ -195,6 +199,7 @@ function QuickTabBody({
       disabledTuiAgents: observation.preferencesInherited
         ? settings?.disabledTuiAgents
         : observation.preferences.disabledTuiAgents,
+      pelagoEnabledExternalAgents: settings?.pelagoEnabledExternalAgents ?? [],
       quickAgentOverride,
       choicePending
     })
@@ -241,22 +246,12 @@ function QuickTabBody({
         if (isSubmissionCancelled()) {
           return
         }
-        const snapshot = {
-          ...modalData,
-          prefilledName: cardProps.name,
-          initialRepoId: cardProps.repoId,
-          initialBaseBranch: cardProps.baseBranch,
-          initialWorkspaceTarget:
-            cardProps.selectedProjectId && cardProps.selectedRepoExecutionHostId
-              ? {
-                  projectId: cardProps.selectedProjectId,
-                  hostId: cardProps.selectedRepoExecutionHostId,
-                  projectHostSetupId: cardProps.selectedProjectHostSetupId ?? null
-                }
-              : modalData.initialWorkspaceTarget,
-          linkedWorkItem: cardProps.linkedWorkItem,
-          recovery: { ...quickAgentPick, agent: quickAgent, note: cardProps.note }
-        }
+        const snapshot = buildComposerRecoverySnapshot(
+          modalData,
+          cardProps,
+          quickAgentPick,
+          quickAgent
+        )
         toast.error(getWorkspaceCreateErrorToastMessage(formatWorkspaceCreateError(error)), {
           action: {
             label: translate('auto.lib.composerCreateHandoff.reopen', 'Reopen'),

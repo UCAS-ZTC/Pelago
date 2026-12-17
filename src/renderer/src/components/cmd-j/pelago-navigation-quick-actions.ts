@@ -16,11 +16,17 @@ import {
   Zap,
   type LucideIcon
 } from 'lucide-react'
+import { getEffectivePelagoWorkspaceTier } from '@/app-shell/appearance/pelago-experience-mode-store'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import { navigateFromRail } from '@/components/app-rail/app-rail-navigation'
 import { isBotOrGroupHomeWorkspace } from '@/components/app-rail/pelago-code-workspace-switch'
 import { togglePelagoCodeSidebarMode } from '@/components/sidebar/pelago-code-sidebar-mode-store'
 import { translate } from '@/i18n/i18n'
+import {
+  getPelagoIdeLayoutState,
+  setPelagoIdeLeftOpen
+} from '@/pelago-shell/pelago-ide-layout-store'
+import { switchPelagoWorkspaceTier } from '@/pelago-shell/pelago-mode-workspace-memory'
 import { useAppStore } from '@/store/index'
 import { getPelagoExperienceModeQuickActions } from './pelago-experience-mode-quick-actions'
 import type { CmdJQuickAction } from './quick-actions'
@@ -29,6 +35,9 @@ type StoreState = ReturnType<typeof useAppStore.getState>
 
 function navigatePelago(fn: (state: StoreState) => void): void {
   navigateFromRail(() => {
+    if (getEffectivePelagoWorkspaceTier() !== 'simple') {
+      switchPelagoWorkspaceTier('simple', { exitZen: true, skipRestore: true })
+    }
     const state = useAppStore.getState()
     if (state.activeView === 'settings') {
       state.closeSettingsPage()
@@ -125,7 +134,11 @@ export function getPelagoNavigationQuickActions(): CmdJQuickAction[] {
       'Create and manage recurring scheduled agent routines.',
       CalendarClock,
       'automations schedules cron 定时例程 自动化 例程 定時排程 自動化',
-      nav((s) => s.openAutomationsPage())
+      nav((s) =>
+        s.settings?.pelagoCloudCompatEnabled === true
+          ? s.openAutomationsPage()
+          : s.openZtcDashboardPage('pipelines')
+      )
     ),
     makeAction(
       'pelago-open-skills',
@@ -148,10 +161,13 @@ export function getPelagoNavigationQuickActions(): CmdJQuickAction[] {
             Blocks,
             'plugins extensions 插件 扩展 外掛 擴充',
             nav((s) => s.openPluginsPage()),
-            () =>
-              useAppStore.getState().settings?.pelagoCloudCompatEnabled === true
+            () => {
+              const settings = useAppStore.getState().settings
+              return settings?.pelagoCloudCompatEnabled === true &&
+                settings?.pluginSystemEnabled === true
                 ? { available: true }
                 : { available: false, reason: 'client-action-unsupported' }
+            }
           )
         ]
       : []),
@@ -197,13 +213,24 @@ export function getPelagoNavigationQuickActions(): CmdJQuickAction[] {
       'Switch between flat Projects -> Sessions view and full multi-worktree Pro tree.',
       GitBranch,
       'simple pro worktree sessions sidebar 简洁 专业 簡潔 專業 模式',
-      () => togglePelagoCodeSidebarMode(),
+      () => {
+        if (getEffectivePelagoWorkspaceTier() === 'pro') {
+          setPelagoIdeLeftOpen(true)
+        }
+        togglePelagoCodeSidebarMode()
+      },
       (ctx) => {
         if (ctx.activeView !== 'terminal') {
           return { available: false, reason: 'no-active-workspace' }
         }
         const hostId = useAppStore.getState().activeWorkspaceExecutionHostId
         if (isBotOrGroupHomeWorkspace(ctx.activeWorktreeId, hostId)) {
+          return { available: false, reason: 'no-active-workspace' }
+        }
+        if (
+          getEffectivePelagoWorkspaceTier() === 'pro' &&
+          getPelagoIdeLayoutState().leftTab !== 'worktrees'
+        ) {
           return { available: false, reason: 'no-active-workspace' }
         }
         return { available: true }

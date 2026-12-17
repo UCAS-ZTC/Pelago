@@ -1,17 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Share2, Trash2 } from 'lucide-react'
-import { readIpcErrorDetail } from '@/runtime/errors/ipc-error'
 import { useAppStore } from '@/store/index'
-import { discoverSkillsForRuntimeTarget } from '@/runtime/skills/configuration/runtime-skills-client'
-import type { RuntimeClientTarget } from '../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import { useActiveSkillDiscoveryRuntimeTarget } from '@/hooks/skills/discovery/use-active-skill-discovery-runtime-target'
-import { useMountedRef } from '@/hooks/useMountedRef'
 import { getRuntimeTargetHostId } from '@/runtime/rpc/targets/runtime-client-target'
 import { UNRESOLVED_OWNER_HOST_ID } from '../../../../shared/execution-host/execution-host'
-import type {
-  DiscoveredSkill,
-  SkillDiscoveryResult
-} from '../../../../shared/skills/discovery/skills'
+import type { DiscoveredSkill } from '../../../../shared/skills/discovery/skills'
 import { MAX_SKILL_DELETE_BATCH } from '../../../../shared/skills/deletion/skill-delete-contract'
 import { SkillsList } from './catalog/SkillsList'
 import { SkillsPageHeader } from './catalog/SkillsPageHeader'
@@ -26,7 +19,7 @@ import {
   SkillsScanErrorBand
 } from './catalog/skills-page-states'
 import { SkillsPageDialogs } from './SkillsPageDialogs'
-import { CreateLocalSkillDialog } from './creation/CreateLocalSkillDialog'
+import { useSkillsPageScan } from './use-skills-page-scan'
 import { RailPage, RailPageScroll } from '@/components/rail-page/RailPage'
 import { RailPageRefreshButton } from '@/components/rail-page/RailPageHeader'
 import { scannedSkillSourceCount, summarizeSkillSources } from './catalog/skill-source-inventory'
@@ -39,10 +32,7 @@ import { useSkillsPageCloudDeepLinks } from './sharing/use-skills-page-cloud-dee
 import type { SkillsPageView } from './catalog/skills-page-view'
 import { useSkillsPageKeyboardNavigation } from './catalog/use-skills-page-keyboard-navigation'
 import { useTranslate } from '@/i18n/use-translate'
-import {
-  INSTALLED_AGENT_SKILLS_CHANGED_EVENT,
-  INSTALLED_AGENT_SKILLS_REFRESHED_EVENT
-} from '@/hooks/skills/discovery/installed-agent-skills-change-event'
+import { INSTALLED_AGENT_SKILLS_REFRESHED_EVENT } from '@/hooks/skills/discovery/installed-agent-skills-change-event'
 import {
   addShareableSkillResults,
   eligibleShareSkillCount,
@@ -66,24 +56,12 @@ const NO_FILTERS: SkillsFilterState = {
   agent: 'all'
 }
 
-type SkillScanState = {
-  runtimeTarget: RuntimeClientTarget
-  result: SkillDiscoveryResult | null
-  error: { detail?: string } | null
-}
-
 export default function SkillsPage(): React.JSX.Element {
   const t = useTranslate()
   const cloudCompatEnabled = useAppStore((s) => s.settings?.pelagoCloudCompatEnabled === true)
   const closeSkillsPage = useAppStore((s) => s.closeSkillsPage)
   const runtimeTarget = useActiveSkillDiscoveryRuntimeTarget()
   const hostLabel = useSkillDiscoveryHostLabel(runtimeTarget)
-  const [scanState, setScanState] = useState<SkillScanState | null>(null)
-  // Target identity changes on host switches and same-ID re-pairs.
-  const currentScan = scanState?.runtimeTarget === runtimeTarget ? scanState : null
-  const result = currentScan?.result ?? null
-  const [loading, setLoading] = useState(true)
-  const scanError = currentScan?.error ?? null
   const [shareSkills, setShareSkills] = useState<DiscoveredSkill[]>([])
   const [selectionMode, setSelectionMode] = useState<'share' | 'delete' | null>(null)
   const [selectedSkillIds, setSelectedSkillIds] = useState<Set<string>>(() => new Set())
@@ -100,67 +78,22 @@ export default function SkillsPage(): React.JSX.Element {
   const effectiveView: SkillsPageView = cloudCompatEnabled ? view : 'skills'
   const effectiveSelectionMode =
     !cloudCompatEnabled && selectionMode === 'share' ? null : selectionMode
-  const mountedRef = useMountedRef()
-  const scanGenerationRef = useRef(0)
   // Keep selection mode in a ref so changing modes cannot trigger discovery; mode changes already clear selection.
   const selectionModeRef = useRef(selectionMode)
   useEffect(() => {
     selectionModeRef.current = selectionMode
   }, [selectionMode])
 
-  const loadSkills = useCallback(
-    async (refresh = false): Promise<void> => {
-      setLoading(true)
-      // Guard generations because a cold local scan can resolve after a newer remote scan.
-      const scanGeneration = ++scanGenerationRef.current
-      const isCurrentScan = (): boolean =>
-        mountedRef.current && scanGeneration === scanGenerationRef.current
-      if (!runtimeTarget) {
-        // Wait for the owner instead of substituting client-local skills for an unresolved remote target.
-        return
-      }
-      try {
-        const nextResult = await discoverSkillsForRuntimeTarget(
-          runtimeTarget,
-          refresh ? { refresh: true } : undefined
-        )
-        const local = runtimeTarget.kind === 'local'
-        if (isCurrentScan()) {
-          setScanState({ runtimeTarget, result: nextResult, error: null })
-          setSelectedSkillIds((current) =>
-            selectionModeRef.current === 'delete'
-              ? retainedDeletableSkillSelection(current, nextResult.skills)
-              : retainedShareableSkillSelection(current, nextResult.skills, local)
-          )
-        }
-      } catch (error) {
-        console.error('Failed to discover skills:', error)
-        if (isCurrentScan()) {
-          // Persist scan errors with retry because toasts disappear before the user can act.
-          setScanState((current) => ({
-            runtimeTarget,
-            result: current?.runtimeTarget === runtimeTarget ? current.result : null,
-            error: { detail: readIpcErrorDetail(error) }
-          }))
-        }
-      } finally {
-        if (isCurrentScan()) {
-          setLoading(false)
-        }
-      }
-    },
-    [mountedRef, runtimeTarget]
-  )
-
-  useEffect(() => {
-    void loadSkills()
-  }, [loadSkills])
-
-  useEffect(() => {
-    const refresh = (): void => void loadSkills()
-    window.addEventListener(INSTALLED_AGENT_SKILLS_CHANGED_EVENT, refresh)
-    return () => window.removeEventListener(INSTALLED_AGENT_SKILLS_CHANGED_EVENT, refresh)
-  }, [loadSkills])
+  const { result, loading, scanError, loadSkills } = useSkillsPageScan({
+    runtimeTarget,
+    onDiscovered: (discovered, isLocal) => {
+      setSelectedSkillIds((current) =>
+        selectionModeRef.current === 'delete'
+          ? retainedDeletableSkillSelection(current, discovered)
+          : retainedShareableSkillSelection(current, discovered, isLocal)
+      )
+    }
+  })
 
   const handleDeepLinkSharedView = useCallback(
     (nextView: SkillsPageView, nextFilters: SkillsFilterState): void => {
@@ -392,6 +325,10 @@ export default function SkillsPage(): React.JSX.Element {
                   }
                   onShare={cloudCompatEnabled ? (skill) => setShareSkills([skill]) : undefined}
                   onDelete={(skill) => void deleteFlow.requestDelete([skill])}
+                  onSkillSaved={() => {
+                    setSharedSkillsRefreshNonce((n) => n + 1)
+                    void loadSkills(true)
+                  }}
                 />
               ) : skills.length > 0 ? (
                 <SkillsNoMatchesState onClearFilters={() => setFilters(NO_FILTERS)} />
@@ -412,16 +349,14 @@ export default function SkillsPage(): React.JSX.Element {
         installLink={cloudCompatEnabled ? installLink : ''}
         installOpen={cloudCompatEnabled && installOpen}
         managementOpen={cloudCompatEnabled && managementOpen}
+        createSkillOpen={createSkillOpen}
+        createSkillDefaultScope={createSkillDefaultScope}
+        sharedSkillsDir={sharedSkillsDir}
         onCloseShare={closeShare}
         onInstallOpenChange={changeInstallOpen}
         onManagementOpenChange={setManagementOpen}
-      />
-      <CreateLocalSkillDialog
-        open={createSkillOpen}
-        onOpenChange={setCreateSkillOpen}
-        sharedSkillsDir={sharedSkillsDir}
-        defaultScope={createSkillDefaultScope}
-        onCreated={() => {
+        onCreateSkillOpenChange={setCreateSkillOpen}
+        onSkillCreated={() => {
           setSharedSkillsRefreshNonce((n) => n + 1)
           void loadSkills(true)
         }}

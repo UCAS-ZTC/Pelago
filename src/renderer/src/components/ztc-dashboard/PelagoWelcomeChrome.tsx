@@ -145,6 +145,7 @@ export function PelagoWelcomeWizardFooter({
   busy,
   primaryCtaLabel,
   onSkipAll,
+  onSkipStep,
   onGoToStep,
   onFinish
 }: {
@@ -152,6 +153,7 @@ export function PelagoWelcomeWizardFooter({
   busy: boolean
   primaryCtaLabel: string
   onSkipAll: () => void
+  onSkipStep?: () => void
   onGoToStep: (next: PelagoWizardStep) => void
   onFinish: () => void
 }): React.JSX.Element {
@@ -185,7 +187,7 @@ export function PelagoWelcomeWizardFooter({
               size="sm"
               variant="ghost"
               disabled={busy}
-              onClick={() => onGoToStep(4)}
+              onClick={() => (onSkipStep ? onSkipStep() : onGoToStep(4))}
             >
               {t('ztc.onboarding.skipStepBtn', 'Skip step')}
             </Button>

@@ -1,8 +1,9 @@
-// Always-mounted lightweight hook keeping left-rail Home, Team, and Engineering Company-Pulse counts live across every view & host.
+// Always-mounted lightweight hook keeping left-rail Home, Team, and Engineering Company-Pulse counts aligned with the active host.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useLiveAccessRequests } from '@/components/activity/inbox/use-live-access-requests'
-import { useAgentBucketCounts } from '@/components/dashboard/bucket-counts/useAgentBucketCounts'
+import { useLiveDashboardSnapshot } from '@/components/dashboard/snapshot/useLiveDashboardSnapshot'
 import { fetchPelagoOrgState } from '@/components/pelago-org/pelago-org-client'
+import { useSelectedPelagoHostId } from '@/components/ztc-dashboard/use-pelago-host-selection'
 import { useBots } from '@/lib/bot-catalog'
 import {
   readBotHostState,
@@ -10,8 +11,12 @@ import {
   readBots,
   subscribeToBotChanges
 } from '@/lib/bot-catalog-snapshot'
-import { useLiveBotHosts } from '@/lib/bot-hosts'
+import { ownBotHost, useLiveBotHosts } from '@/lib/bot-hosts'
 import { onBotsChanged } from '@/lib/bots-changed-window-event'
+import {
+  LOCAL_EXECUTION_HOST_ID,
+  type ExecutionHostId
+} from '../../../../shared/execution-host/execution-host'
 import type { PelagoDelegationRecord } from '../../../../shared/ztc-bots/pelago-delegation-contract'
 
 const ATTENTION_DELEGATION_STATUSES = new Set<PelagoDelegationRecord['status']>([
@@ -67,10 +72,10 @@ function subscribePublishedAttention(listener: () => void): () => void {
   }
 }
 
-function readLiveBotNeedsYouCount(): number {
+function readLiveBotNeedsYouCountForHost(hostId: ExecutionHostId): number {
   let total = 0
   for (const bot of readBots()) {
-    if (bot.paused || readBotHostState(bot.hostId) !== 'live') {
+    if (bot.hostId !== hostId || bot.paused || readBotHostState(bot.hostId) !== 'live') {
       continue
     }
     total += readBotItemsNeedingOwner(bot) ?? 0
@@ -88,37 +93,45 @@ export function usePelagoPublishedAttention(): PelagoRailAttentionCounts {
 }
 
 export function usePelagoRailAttention(): PelagoRailAttentionCounts {
-  const agentCounts = useAgentBucketCounts()
+  const dashboard = useLiveDashboardSnapshot()
   const allBots = useBots(true)
   const liveHosts = useLiveBotHosts()
+  const selectedHostId = useSelectedPelagoHostId()
   const accessRequests = useLiveAccessRequests()
 
-  // Reactive zero-RPC bot needs_you count synced even when publishBotNeedsYou updates in place.
+  const activeHost = useMemo(
+    () => liveHosts.find((entry) => entry.hostId === selectedHostId) ?? liveHosts[0] ?? ownBotHost(),
+    [liveHosts, selectedHostId]
+  )
+  const activeHostId = activeHost.hostId
+  const activeHostIsLive = useMemo(
+    () => liveHosts.some((entry) => entry.hostId === activeHostId),
+    [activeHostId, liveHosts]
+  )
+  const activeHostHasBots = useMemo(
+    () => allBots.some((bot) => bot.hostId === activeHostId),
+    [activeHostId, allBots]
+  )
+
+  // Reactive zero-RPC bot needs_you count scoped to active host & non-paused bots (matches inbox).
   const botNeedsYouCount = useSyncExternalStore(
     subscribeToBotChanges,
-    readLiveBotNeedsYouCount,
+    () => readLiveBotNeedsYouCountForHost(activeHostId),
     () => 0
   )
 
-  const hostsWithBotsKey = useMemo(() => {
-    const botHosts = new Set<string>(allBots.map((bot) => bot.hostId))
-    return liveHosts
-      .filter((host) => botHosts.has(host.hostId))
-      .map((host) => host.hostId)
-      .sort()
-      .join('|')
-  }, [allBots, liveHosts])
-
-  const liveHostsRef = useRef(liveHosts)
+  const activeHostRef = useRef(activeHost)
   useLayoutEffect(() => {
-    liveHostsRef.current = liveHosts
-  }, [liveHosts])
+    activeHostRef.current = activeHost
+  }, [activeHost])
 
   const [orgCounts, setOrgCounts] = useState<{
+    hostId: ExecutionHostId
     approvals: number
     delegations: number
     activeDelegations: number
   }>({
+    hostId: activeHostId,
     approvals: 0,
     delegations: 0,
     activeDelegations: 0
@@ -127,91 +140,101 @@ export function usePelagoRailAttention(): PelagoRailAttentionCounts {
 
   useEffect(() => {
     let active = true
-    if (!hostsWithBotsKey) {
+    if (!activeHostIsLive || !activeHostHasBots) {
       seqRef.current += 1
       setOrgCounts((prev) =>
-        prev.approvals === 0 && prev.delegations === 0 && prev.activeDelegations === 0
+        prev.hostId === activeHostId &&
+        prev.approvals === 0 &&
+        prev.delegations === 0 &&
+        prev.activeDelegations === 0
           ? prev
-          : { approvals: 0, delegations: 0, activeDelegations: 0 }
+          : { hostId: activeHostId, approvals: 0, delegations: 0, activeDelegations: 0 }
       )
       return () => {
         active = false
       }
     }
 
-    const hostIdSet = new Set(hostsWithBotsKey.split('|'))
-    const targetHosts = liveHostsRef.current.filter((host) => hostIdSet.has(host.hostId))
-
+    const hostTarget = activeHostRef.current.target
     const load = () => {
       const seq = ++seqRef.current
-      void Promise.allSettled(targetHosts.map((host) => fetchPelagoOrgState(host.target))).then(
-        (results) => {
+      void fetchPelagoOrgState(hostTarget)
+        .then((snapshot) => {
           if (!active || seq !== seqRef.current) {
             return
           }
-          let approvals = 0
-          let delegations = 0
-          let activeDelegations = 0
-          let anyFulfilled = false
-          for (const result of results) {
-            if (result.status !== 'fulfilled') {
-              continue
-            }
-            anyFulfilled = true
-            approvals += result.value.pendingProposals.length
-            delegations += result.value.delegations.filter((d) =>
-              ATTENTION_DELEGATION_STATUSES.has(d.status)
-            ).length
-            activeDelegations += result.value.delegations.filter((d) =>
-              ACTIVE_DELEGATION_STATUSES.has(d.status)
-            ).length
-          }
-          if (!anyFulfilled) {
-            return
-          }
+          const approvals = snapshot.pendingProposals.length
+          const delegations = snapshot.delegations.filter((d) =>
+            ATTENTION_DELEGATION_STATUSES.has(d.status)
+          ).length
+          const activeDelegations = snapshot.delegations.filter((d) =>
+            ACTIVE_DELEGATION_STATUSES.has(d.status)
+          ).length
           setOrgCounts((prev) =>
+            prev.hostId === activeHostId &&
             prev.approvals === approvals &&
             prev.delegations === delegations &&
             prev.activeDelegations === activeDelegations
               ? prev
-              : { approvals, delegations, activeDelegations }
+              : { hostId: activeHostId, approvals, delegations, activeDelegations }
           )
-        }
-      )
+        })
+        .catch(() => {})
     }
 
     load()
-    const unsubscribers = targetHosts.map((host) =>
-      onBotsChanged(load, host.hostId, { kinds: ['org', 'bot', 'events'] })
-    )
+    const unsub = onBotsChanged(load, activeHostId, { kinds: ['org', 'bot', 'events'] })
     return () => {
       active = false
-      for (const unsub of unsubscribers) {
-        unsub()
+      unsub()
+    }
+  }, [activeHostHasBots, activeHostId, activeHostIsLive])
+
+  const hostAccessRequestCount = useMemo(
+    () => accessRequests.filter((req) => req.hostId === activeHostId).length,
+    [accessRequests, activeHostId]
+  )
+  const { attentionAgents, workingAgents } = useMemo(() => {
+    let attention = 0
+    let working = 0
+    for (const card of dashboard.cards) {
+      if ((card.executionHostId ?? LOCAL_EXECUTION_HOST_ID) !== activeHostId) {
+        continue
+      }
+      if (card.bucket === 'attention') {
+        attention += 1
+      } else if (card.bucket === 'working') {
+        working += 1
       }
     }
-  }, [hostsWithBotsKey])
+    return { attentionAgents: attention, workingAgents: working }
+  }, [activeHostId, dashboard.cards])
+
+  const scopedOrg =
+    orgCounts.hostId === activeHostId
+      ? orgCounts
+      : { approvals: 0, delegations: 0, activeDelegations: 0 }
 
   const counts = useMemo(
     () => ({
       homeNeedsYou:
-        orgCounts.approvals +
-        orgCounts.delegations +
+        scopedOrg.approvals +
+        scopedOrg.delegations +
         botNeedsYouCount +
-        accessRequests.length +
-        agentCounts.attention,
-      teamPendingApprovals: orgCounts.approvals,
-      activeDelegations: orgCounts.activeDelegations,
-      workingAgents: agentCounts.working
+        hostAccessRequestCount +
+        attentionAgents,
+      teamPendingApprovals: scopedOrg.approvals,
+      activeDelegations: scopedOrg.activeDelegations,
+      workingAgents
     }),
     [
-      accessRequests.length,
-      agentCounts.attention,
-      agentCounts.working,
+      attentionAgents,
       botNeedsYouCount,
-      orgCounts.activeDelegations,
-      orgCounts.approvals,
-      orgCounts.delegations
+      hostAccessRequestCount,
+      scopedOrg.activeDelegations,
+      scopedOrg.approvals,
+      scopedOrg.delegations,
+      workingAgents
     ]
   )
 

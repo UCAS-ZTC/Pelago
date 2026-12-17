@@ -9,7 +9,7 @@ import { subscribeSystemPowerLifecycle } from '../power/system-power-lifecycle'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import type { ImBridgeApprovalSync } from './im-bridge-approval-sync'
 import type { ImBridgeBriefingScheduler } from './im-bridge-briefing-scheduler'
-import { ImBridgeChannelTransports } from './im-bridge-channel-transports'
+import type { ImBridgeChannelTransports } from './im-bridge-channel-transports'
 import type { ImBridgeChatRouter } from './im-bridge-chat-router'
 import type { ImBridgeCommandRouter } from './im-bridge-command-router'
 import {
@@ -24,15 +24,15 @@ import {
   buildImBridgeSnapshot,
   collectMergedImSecrets,
   deliverOwnerImEventNotice,
-  deliverOwnerImTestMessage,
-  dispatchInboundImMessage
+  deliverOwnerImTestMessage
 } from './im-bridge-owner-dispatch'
 import { ImBridgePairingStore } from './im-bridge-pairing-store'
 import {
   createRuntimeImBridgeApprovalSync,
   createRuntimeImBridgeBriefingScheduler,
   createRuntimeImBridgeChatRouter,
-  createRuntimeImBridgeCommandRouter
+  createRuntimeImBridgeCommandRouter,
+  createRuntimeImBridgeTransports
 } from './im-bridge-runtime-wiring'
 
 export class ImBridgeRuntimeService {
@@ -60,44 +60,23 @@ export class ImBridgeRuntimeService {
 
     const collectSecrets = () => collectMergedImSecrets(this.configStore)
 
-    this.transports = new ImBridgeChannelTransports({
-      onInboundMessage: (msg) =>
-        this.disposed
-          ? Promise.resolve()
-          : dispatchInboundImMessage(
-              {
-                configStore: this.configStore,
-                commandRouter: this.commandRouter,
-                chatRouter: this.chatRouter,
-                transports: this.transports,
-                notifyChanged: () => {
-                  this.notifyChanged()
-                  void this.configStore
-                    .readConfig()
-                    .then(({ config }) => {
-                      if (!this.disposed) {
-                        this.briefingScheduler.sync(config)
-                      }
-                    })
-                    .catch(() => undefined)
-                }
-              },
-              msg
-            ),
-      onCallbackTap: (input) => this.approvalSync.handleCallbackTap(input),
-      onTelegramUsernameLearned: (username) => {
-        if (!this.disposed) {
-          void this.configStore.setTelegramBotUsername(username).catch(() => undefined)
-        }
-      },
-      onStatusChanged: () => this.notifyChanged()
+    this.transports = createRuntimeImBridgeTransports({
+      configStore: this.configStore,
+      getCommandRouter: () => this.commandRouter,
+      getChatRouter: () => this.chatRouter,
+      getApprovalSync: () => this.approvalSync,
+      getBriefingScheduler: () => this.briefingScheduler,
+      isDisposed: () => this.disposed,
+      notifyChanged: this.notifyChanged,
+      persistState: !options?.configStore
     })
 
     this.approvalSync = createRuntimeImBridgeApprovalSync({
       runtime: this.runtime,
       configStore: this.configStore,
       transports: this.transports,
-      collectSecrets
+      collectSecrets,
+      persistState: !options?.configStore
     })
 
     this.chatRouter = createRuntimeImBridgeChatRouter({

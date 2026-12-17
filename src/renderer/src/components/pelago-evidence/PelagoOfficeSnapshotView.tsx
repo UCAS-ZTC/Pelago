@@ -19,6 +19,7 @@ import {
 
 export type OfficeRevealTarget = {
   lineNumber?: number | null
+  colStart?: number | null
   pageNumber?: number | null
   rowNumber?: number | null
   columnName?: string | null
@@ -172,29 +173,37 @@ export function PelagoOfficeSnapshotView({
   const activeSlideRef = useRef<HTMLDivElement | null>(null)
   const activeSpan = activeSpanId ? (spans.find((s) => s.spanId === activeSpanId) ?? null) : null
   const revealLine = activeSpan?.lineStart ?? reveal?.lineNumber ?? null
+  const revealRow = activeSpan?.rowNumber ?? reveal?.rowNumber ?? null
   const revealPage = activeSpan?.pageNumber ?? reveal?.pageNumber ?? null
   const revealText = activeSpan?.matchedText ?? reveal?.matchedText ?? null
 
   const parsedSheets = useMemo(() => {
+    const opts = { revealRowNumber: revealRow, revealLineNumber: revealLine }
     if (kind === 'xlsx') {
-      return parseXlsxSheetsForPreview(text)
+      return parseXlsxSheetsForPreview(text, opts)
     }
     if (kind === 'csv') {
-      return parseDelimitedTableForPreview(text, ',', label)
+      return parseDelimitedTableForPreview(text, ',', label, opts)
     }
     if (kind === 'tsv') {
-      return parseDelimitedTableForPreview(text, '\t', label)
+      return parseDelimitedTableForPreview(text, '\t', label, opts)
     }
     return null
-  }, [kind, label, text])
+  }, [kind, label, revealLine, revealRow, text])
 
   const parsedDocx = useMemo(
-    () => (kind === 'docx' ? parseDocxBlocksForPreview(text) : null),
-    [kind, text]
+    () => (kind === 'docx' ? parseDocxBlocksForPreview(text, { revealLineNumber: revealLine }) : null),
+    [kind, revealLine, text]
   )
   const parsedPptx = useMemo(
-    () => (kind === 'pptx' ? parsePptxSlidesForPreview(text) : null),
-    [kind, text]
+    () =>
+      kind === 'pptx'
+        ? parsePptxSlidesForPreview(text, {
+            revealLineNumber: revealLine,
+            revealPageNumber: revealPage
+          })
+        : null,
+    [kind, revealLine, revealPage, text]
   )
 
   useEffect(() => {

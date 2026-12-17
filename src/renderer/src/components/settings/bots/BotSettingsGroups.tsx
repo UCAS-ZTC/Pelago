@@ -4,6 +4,7 @@ import React, { useState } from 'react'
 import { ChevronDown, ChevronRight, Laptop, Server, UserRound } from 'lucide-react'
 import {
   ACCOUNT_CONNECTORS,
+  isCloudOnlyBotConnector,
   type BotConnector,
   useBotConnectorAvailable
 } from '@/components/bots/bot-connectors'
@@ -143,10 +144,14 @@ function connectorSummary(
 /** Where people can reach one computer's bots, and why not when its server isn't signed in. */
 function ComputerConnectors({ computer }: { computer: BotSettingsComputer }): React.JSX.Element {
   const t = useTranslate()
+  const cloudCompatEnabled = useAppStore((state) => state.settings?.pelagoCloudCompatEnabled === true)
   const bots = useHostBots(computer.hostId)
   const available = useBotConnectorAvailable(computer.hostId)
   const google = useGoogleHost(botHostTarget(computer.hostId))
   const googleConnected = google.status === 'ready' && google.google.accounts.length > 0
+  const visibleConnectors = cloudCompatEnabled
+    ? ACCOUNT_CONNECTORS
+    : ACCOUNT_CONNECTORS.filter((connector) => !isCloudOnlyBotConnector(connector.id))
   return (
     <section className="space-y-3">
       <SettingsSubsectionHeader
@@ -159,11 +164,11 @@ function ComputerConnectors({ computer }: { computer: BotSettingsComputer }): Re
               })
         }
       />
-      {computer.local ? null : (
+      {computer.local || !cloudCompatEnabled ? null : (
         <BotHostSignInNotice hostId={computer.hostId} host={computer.name} />
       )}
       <ul className="divide-y divide-border rounded-md border border-border">
-        {ACCOUNT_CONNECTORS.map((connector) => (
+        {visibleConnectors.map((connector) => (
           <li
             key={connector.id}
             aria-disabled={!available(connector)}
@@ -241,8 +246,9 @@ function ServerEnableRow({
 /** The account a live server runs as, or why it has none. */
 function useServerAccountLine(computer: BotSettingsComputer): string | null {
   const t = useTranslate()
+  const cloudCompatEnabled = useAppStore((state) => state.settings?.pelagoCloudCompatEnabled === true)
   const account = useBotHostOrcaAccount(computer.hostId)
-  if (!account || account.state === 'unconfigured') {
+  if (!cloudCompatEnabled || !account || account.state === 'unconfigured') {
     return null
   }
   if (account.state === 'signed-in') {
@@ -349,7 +355,10 @@ function ComposioKeySection({
 /** This computer's group: its connectors, Google and Composio key; its switch is at the top. */
 function LocalGroup({ computer }: { computer: BotSettingsComputer }): React.JSX.Element {
   const t = useTranslate()
-  const email = useAppStore((state) => state.orcaProfileAuthStatus?.cloud?.email ?? null)
+  const cloudCompatEnabled = useAppStore((state) => state.settings?.pelagoCloudCompatEnabled === true)
+  const email = useAppStore((state) =>
+    cloudCompatEnabled ? (state.orcaProfileAuthStatus?.cloud?.email ?? null) : null
+  )
   return (
     <SettingsGroup icon={Laptop} title={computer.name} detail={email}>
       <ComputerBots computer={computer} />

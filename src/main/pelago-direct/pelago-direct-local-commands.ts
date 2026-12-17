@@ -169,6 +169,8 @@ export function resolveLiveDirectPermissionMode(input: {
   return normalizeDirectPermissionMode(input.getPermissionChoice?.() ?? input.permissionChoice)
 }
 
+const COMPACTED_HISTORY_DIGEST_PREFIX = '[Compacted Earlier Session Context'
+
 /** Collects and caches canonical claimed session-attached files; clears cache on `/clear` floor advance. */
 export async function resolveTurnReadonlyAttachedFiles(input: {
   attachmentStoreRoot?: string | null
@@ -191,9 +193,16 @@ export async function resolveTurnReadonlyAttachedFiles(input: {
   if (!input.actsForOwner) {
     return []
   }
+  // Skip untrusted compacted history digests so summarized assistant/tool logs never feed attachment extraction.
   const historyUserTexts = input.replayedMessages
     .filter((msg) => msg.role === 'user')
-    .flatMap((msg) => msg.parts.filter((p) => p.kind === 'text').map((p) => p.text))
+    .flatMap((msg) =>
+      msg.parts.flatMap((p) =>
+        p.kind === 'text' && !p.text.trimStart().startsWith(COMPACTED_HISTORY_DIGEST_PREFIX)
+          ? [p.text]
+          : []
+      )
+    )
   const found = await collectPelagoDirectSessionAttachmentFiles({
     attachmentStoreRoot: input.attachmentStoreRoot,
     blocks: input.blocks,

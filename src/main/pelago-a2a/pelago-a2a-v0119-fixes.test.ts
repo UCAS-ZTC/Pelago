@@ -235,21 +235,37 @@ describe('v0.1.19 A2A v0.2.5 Compliance & Persistence Fixes', () => {
     expect(body).toContain('"final":true')
     await server1.stop()
 
-    // Restart with a fresh server instance backed by the same rateLimitStore: 2nd request must hit 429!
+    // Restart with a fresh server instance backed by the same rateLimitStore:
+    // read/poll (`tasks/get`) stays allowed on the separate read limiter, while a 2nd submission hits 429!
     const server2 = mkServer()
     closers.push(() => server2.stop())
     await server2.applyConfig(serverConfig)
-    const afterRestart = await fetch(server2.getStatus().endpointUrl!, {
+    const pollAfterRestart = await fetch(server2.getStatus().endpointUrl!, {
       method: 'POST',
       headers: { authorization: `Bearer ${rawToken}`, 'content-type': 'application/json' },
       body: JSON.stringify({
         jsonrpc: '2.0',
-        id: 'after-restart',
+        id: 'after-restart-poll',
         method: 'tasks/get',
         params: { id: 'run-sse-1' }
       })
     })
-    expect(afterRestart.status).toBe(429)
+    expect(pollAfterRestart.status).toBe(200)
+
+    const submitAfterRestart = await fetch(server2.getStatus().endpointUrl!, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${rawToken}`, 'content-type': 'application/json' },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 'after-restart-send',
+        method: 'message/send',
+        params: {
+          metadata: { skillId: 'a2a-readonly-brief' },
+          message: { role: 'user', parts: [{ kind: 'text', text: 'Second run' }] }
+        }
+      })
+    })
+    expect(submitAfterRestart.status).toBe(429)
   })
 
   it('handles tasks/resubscribe with spec-clean status-update and artifact-update SSE frames', async () => {

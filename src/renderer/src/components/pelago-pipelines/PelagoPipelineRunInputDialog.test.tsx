@@ -165,8 +165,82 @@ describe('PelagoPipelineRunInputDialog', () => {
     await waitFor(() => expect(onRun).toHaveBeenCalledTimes(1))
     expect(onRun).toHaveBeenCalledWith(
       expect.objectContaining({ pipelineId: 'pipe_dual_source' }),
-      { topic: 'Q4 Report', sourceText: 'Revenue grew 18.5%' },
+      { topic: 'Q4 Report', sourceText: 'Revenue grew 18.5%', filePath: '' },
       null
     )
+  })
+
+  it('[P1-29] explicitly clears defaultState.filePath when switching to Paste Text and clears defaultState.sourceText when switching to Local File', async () => {
+    const dualWithDefaults: PelagoPipelineDefinition = {
+      ...makePipeline(),
+      pipelineId: 'pipe_dual_defaults',
+      defaultState: {
+        topic: 'Board Deck',
+        filePath: 'C:\\defaults\\board.pdf',
+        sourceText: 'Default pasted text'
+      },
+      rootNode: {
+        id: 'root',
+        kind: 'sequence',
+        steps: [
+          {
+            id: 's1',
+            kind: 'agent_step',
+            title: 'Extract',
+            botTarget: '$chief',
+            outputMode: 'verified_artifact',
+            promptTemplate: 'Review {{input.topic}}',
+            extractConfig: {
+              filePathTemplate: '{{input.filePath}}',
+              textTemplate: '{{input.sourceText}}'
+            }
+          }
+        ]
+      }
+    }
+    const onRun = vi.fn().mockResolvedValue(true)
+    const { rerender } = render(
+      <PelagoPipelineRunInputDialog
+        pipeline={dualWithDefaults}
+        hostId="local"
+        offline={false}
+        busy={false}
+        onClose={() => {}}
+        onRun={onRun}
+      />
+    )
+
+    // Switch to Paste Text mode -> must emit filePath: '' so backend defaultState.filePath is NOT resurrected!
+    fireEvent.click(screen.getByRole('radio', { name: /paste text/i }))
+    fireEvent.change(screen.getByPlaceholderText(/enter value for sourcetext/i), {
+      target: { value: 'Fresh pasted excerpt' }
+    })
+    fireEvent.click(screen.getByRole('button', { name: /^run$/i }))
+    await waitFor(() => expect(onRun).toHaveBeenCalledTimes(1))
+    expect(onRun.mock.calls[0]?.[1]).toEqual({
+      topic: 'Board Deck',
+      sourceText: 'Fresh pasted excerpt',
+      filePath: ''
+    })
+
+    // Switch back to Local File mode -> must emit sourceText: '' so backend defaultState.sourceText is cleared!
+    rerender(
+      <PelagoPipelineRunInputDialog
+        pipeline={dualWithDefaults}
+        hostId="local"
+        offline={false}
+        busy={false}
+        onClose={() => {}}
+        onRun={onRun}
+      />
+    )
+    fireEvent.click(screen.getByRole('radio', { name: /local file/i }))
+    fireEvent.click(screen.getByRole('button', { name: /^run$/i }))
+    await waitFor(() => expect(onRun).toHaveBeenCalledTimes(2))
+    expect(onRun.mock.calls[1]?.[1]).toEqual({
+      topic: 'Board Deck',
+      filePath: 'C:\\defaults\\board.pdf',
+      sourceText: ''
+    })
   })
 })

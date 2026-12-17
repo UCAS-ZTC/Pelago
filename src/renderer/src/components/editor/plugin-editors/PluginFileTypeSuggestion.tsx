@@ -30,6 +30,7 @@ export function PluginFileTypeSuggestion({
   const dismissed = settings?.pluginDismissedFileTypes ?? []
   const active =
     fileType !== null &&
+    settings?.pelagoCloudCompatEnabled === true &&
     settings?.pluginSystemEnabled === true &&
     settings.pluginFileTypeSuggestions !== false &&
     !dismissed.includes(fileType) &&

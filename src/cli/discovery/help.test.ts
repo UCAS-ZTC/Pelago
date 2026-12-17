@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { findCommandSpec, isCommandGroup } from '../arguments/args'
 import { COMMAND_SPECS } from '../specs'
+import { suggestCommands, unknownCommandData } from './command-suggestion'
 import { formatGroupHelp, formatHelp } from './help'
 
 const originalCliCommand = process.env.ORCA_CLI_COMMAND
@@ -95,6 +96,16 @@ describe('formatHelp Pelago CLI branding', () => {
     }
 
     expect(help).toMatch(/plugin test\s+\[full build only; omitted in slim releases\]/)
+    expect(help).toMatch(/plugin check\s+\[full build only; omitted in slim releases\]/)
+    expect(help).toContain('pelago bot dispatch --to <bot> --title <text> --body <text> [--json]')
+    expect(help).toContain(
+      'pelago bot report [--delegation <delegation-id>] --summary <text> [--json]'
+    )
+    expect(help).toContain(
+      'pelago bot artifact verify --title <title> (--file <path> | --text <text>) (--claims-file <path> | --claims-json <json>) [--json]'
+    )
+    expect(help).not.toContain('pelago bot dispatch --to <bot> --title <text> --prompt')
+    expect(help).not.toContain('pelago bot report --id <delegation-id>')
     expect(help).toMatch(/Browser DOM Automation \[full build only; requires bundled agent-browser/)
     expect(help).toMatch(/skills share\s+\[cloud-compat only\]/)
     expect(help).toMatch(/artifacts\s+\[cloud-compat only\]/)
@@ -102,5 +113,21 @@ describe('formatHelp Pelago CLI branding', () => {
     expect(help).toMatch(/slack find\|check\s+\[cloud-compat only\]/)
     expect(help).toMatch(/claude-teams\s+\[macOS\/Linux only\]/)
     expect(help).toMatch(/serve service: macOS\/Linux only/)
+  })
+
+  it('suggests nested bot subcommands when users omit the bot prefix or mistype event/group commands', () => {
+    delete process.env.ORCA_CLI_COMMAND
+    expect(suggestCommands(COMMAND_SPECS, ['org'])).toContain('bot org')
+    expect(suggestCommands(COMMAND_SPECS, ['org', 'tree'])).toContain('bot org tree')
+    expect(suggestCommands(COMMAND_SPECS, ['pipeline'])).toContain('bot pipeline')
+    expect(suggestCommands(COMMAND_SPECS, ['pipeline', 'run'])).toContain('bot pipeline run')
+    expect(suggestCommands(COMMAND_SPECS, ['delegation'])).toContain('bot delegation')
+    expect(suggestCommands(COMMAND_SPECS, ['events'])).toContain('event')
+    expect(suggestCommands(COMMAND_SPECS, ['bot', 'event'])).toContain('event')
+    expect(suggestCommands(COMMAND_SPECS, ['event', 'rule'])).toContain('event rules')
+
+    const errData = unknownCommandData(COMMAND_SPECS, ['pipeline'])
+    expect(errData.suggestions[0]).toBe('bot pipeline')
+    expect(errData.nextSteps[0]).toContain('pelago bot pipeline')
   })
 })

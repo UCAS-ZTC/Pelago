@@ -77,6 +77,7 @@ function buildActionSchema() {
       kind: z.literal('run_command'),
       command: z.string().trim().min(1).max(2_000),
       cwd: z.string().max(500).optional(),
+      worktreeId: z.string().trim().min(1).max(200).optional(),
       timeoutMs: z.number().int().min(500).max(120_000).optional(),
       emitResultEventType: z.string().trim().regex(EventTypePattern).optional()
     }),

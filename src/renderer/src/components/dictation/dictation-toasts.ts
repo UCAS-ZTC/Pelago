@@ -50,12 +50,19 @@ export function dictationStartFailureKind(message: string): DictationFailureKind
   return 'settings'
 }
 
-export function showDictationNoModelToast(): void {
+export function showDictationNoModelToast(options?: { hasLocalModels?: boolean }): void {
+  const message =
+    options?.hasLocalModels === false
+      ? translate(
+          'pelago.dictation.noCloudModel',
+          'No speech model selected. Configure a cloud transcription endpoint or API key in Settings > Voice.'
+        )
+      : translate(
+          'auto.components.dictation.DictationController.noModel',
+          'No speech model selected. Download one in Settings > Voice.'
+        )
   toast(
-    translate(
-      'auto.components.dictation.DictationController.noModel',
-      'No speech model selected. Download one in Settings > Voice.'
-    ),
+    message,
     // Held keys and repeated presses replace this toast instead of stacking it.
     { id: 'dictation-no-model', action: openVoiceSettingsAction() }
   )
@@ -126,7 +133,10 @@ export function showMicrophoneDisconnectedToast(): void {
   )
 }
 
-export function showDictationStartErrorToast(message: string): void {
+export function showDictationStartErrorToast(
+  message: string,
+  options?: { hasLocalModels?: boolean }
+): void {
   const { kind, detail } = classifyDictationStartError(message)
   const hostMessage = hostDictationErrorMessage(detail)
   if (hostMessage) {
@@ -148,10 +158,15 @@ export function showDictationStartErrorToast(message: string): void {
     )
   } else if (kind === 'model-not-ready') {
     toast(
-      translate(
-        'auto.components.dictation.DictationController.notReady',
-        'Speech model not ready. Download it in Settings > Voice.'
-      ),
+      options?.hasLocalModels === false
+        ? translate(
+            'pelago.dictation.cloudNotReady',
+            'Speech model not ready. Configure a cloud transcription endpoint or API key in Settings > Voice.'
+          )
+        : translate(
+            'auto.components.dictation.DictationController.notReady',
+            'Speech model not ready. Download it in Settings > Voice.'
+          ),
       { action: openVoiceSettingsAction() }
     )
   } else if (kind === 'unknown-model') {

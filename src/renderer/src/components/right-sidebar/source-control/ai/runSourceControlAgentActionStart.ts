@@ -3,6 +3,9 @@ import { getRepoExecutionHostId } from '../../../../../../shared/execution-host/
 import { useAppStore } from '@/store'
 import {
   canLaunchSourceControlSectionAgentInPlace,
+  persistSourceControlActionRecipeInBackground,
+  resolveNestedFolderDirectLaunch,
+  resolveSourceControlActionLaunchGroupId,
   showSourceControlAgentStartedIn
 } from './section-agent-placement'
 import type { DirectWorkItemLaunchResult } from '@/lib/workspace/creation/work-item/direct-work-item-setup'
@@ -34,6 +37,7 @@ import { translate } from '@/i18n/i18n'
 import { sourceControlActionRecipeSaveMatchesTarget } from './source-control-action-recipe-match'
 import { resolveSourceControlAgentSaveTarget } from './source-control-agent-action-dialog-support'
 import { projectSelectedSourceControlActionLaunch } from '../../../../../../shared/source-control/ai/recipes/source-control-action-launch-preferences'
+import { revealPelagoIdeBottomTerminal } from '@/pelago-shell/pelago-ide-layout-store'
 import { admitSourceControlRecovery } from './source-control-recovery-admission'
 
 export type RunSourceControlAgentActionStartArgs = {
@@ -162,11 +166,20 @@ export async function runSourceControlAgentActionStart({
     canLaunchSourceControlSectionAgentInPlace(store, worktreeId, placementWorkspaceId)
       ? placementWorkspaceId
       : undefined
+  const nestedLaunch = resolveNestedFolderDirectLaunch({
+    placementWorkspaceId,
+    inPlace,
+    initialCwd,
+    agent: selectedAgent,
+    prompt: trimmedCommandInput
+  })
   const projection = projectSelectedSourceControlActionLaunch(
     launchRecipe,
     selectedAgent,
-    { renderedPrompt: trimmedCommandInput, settings },
-    placementWorkspaceId ? { ...launchChoice, requestedSurface: 'terminal' } : launchChoice
+    { renderedPrompt: nestedLaunch.prompt, settings },
+    placementWorkspaceId && !nestedLaunch.isNestedFolderDirect
+      ? { ...launchChoice, requestedSurface: 'terminal' }
+      : launchChoice
   )
   const {
     commandInput: _prompt,
@@ -189,19 +202,9 @@ export async function runSourceControlAgentActionStart({
   )
   if (saveTarget && onSaveAgentDefault && !launchRecipeAlreadySaved) {
     // Saving the selected recipe and delivering its prompt are independent user actions.
-    void (async () => {
-      try {
-        await onSaveAgentDefault(saveTarget, actionId, recipeToSave)
-      } catch (error) {
-        console.error('onSaveAgentDefault failed', error)
-        toast.error(
-          translate(
-            'sourceControl.actionSaveFailed',
-            'Could not save this action. Try saving it again in Settings.'
-          )
-        )
-      }
-    })()
+    persistSourceControlActionRecipeInBackground(() =>
+      onSaveAgentDefault(saveTarget, actionId, recipeToSave)
+    )
   }
 
   const notifyLaunchAccepted = (): void => {
@@ -240,15 +243,15 @@ export async function runSourceControlAgentActionStart({
       agent: selectedAgent,
       worktreeId: inPlace ?? worktreeId,
       ...(inPlace && inPlace !== worktreeId ? { trustWorktreeId: worktreeId } : {}),
-      groupId:
-        placementWorkspaceId && !inPlace
-          ? (store.activeGroupIdByWorktree[worktreeId] ?? worktreeId)
-          : ((inPlace ? store.activeGroupIdByWorktree[inPlace] : undefined) ??
-            groupId ??
-            placementWorkspaceId ??
-            worktreeId),
-      ...((!placementWorkspaceId || inPlace) && initialCwd ? { initialCwd } : {}),
-      prompt: trimmedCommandInput,
+      groupId: resolveSourceControlActionLaunchGroupId({
+        activeGroupIdByWorktree: store.activeGroupIdByWorktree,
+        worktreeId,
+        placementWorkspaceId,
+        inPlace,
+        groupId
+      }),
+      ...(nestedLaunch.initialCwd ? { initialCwd: nestedLaunch.initialCwd } : {}),
+      prompt: nestedLaunch.prompt,
       agentArgs: launchAgentArgs,
       ...launchOptions,
       requestedSurface,
@@ -264,6 +267,9 @@ export async function runSourceControlAgentActionStart({
     launched = true
     if (result.surface.kind === 'local-terminal' && (!placementWorkspaceId || inPlace)) {
       focusTerminalTabSurface(result.surface.tabId)
+    }
+    if (!placementWorkspaceId || inPlace) {
+      revealPelagoIdeBottomTerminal(inPlace ?? worktreeId)
     }
     // Park launch state before slow submit-after-ready completes; host writes still wait for delivery.
     if (launched) {

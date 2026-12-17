@@ -60,7 +60,7 @@ export const ROOT_HELP_TEXT_PRIMARY = [
   '  plugin inspect            Show what a plugin would get and its content hash',
   '  plugin release-entry      Print the catalog release entry for HEAD',
   "  plugin test               [full build only; omitted in slim releases] Run a plugin's tests unsandboxed",
-  '  plugin check              Validate, then render each panel on this machine, unsandboxed',
+  '  plugin check              [full build only; omitted in slim releases] Validate, then render each panel on this machine, unsandboxed',
   '  plugin list               List plugins on the Pelago host',
   "  plugin logs               Print a plugin's recent log lines",
   '  plugin install            Install from a catalog, Git repo or folder (code needs --approve)',

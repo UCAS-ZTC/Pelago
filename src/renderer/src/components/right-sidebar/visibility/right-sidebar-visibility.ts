@@ -23,19 +23,24 @@ export function canShowRightSidebarForView(activeView: ActiveView): boolean {
   return !RIGHT_SIDEBAR_SUPPRESSED_VIEWS.has(activeView)
 }
 
-/** Suppresses the empty right sidebar on the empty Code landing screen until a workspace or creation flow opens. */
+/** Suppresses the empty right sidebar on the empty Code landing screen until a workspace, creation flow, or Vault search opens. */
 export function canShowRightSidebarForState({
   activeView,
   hasActiveWorktree,
-  creationLayoutActive = false
+  creationLayoutActive = false,
+  rightSidebarOpen = false,
+  rightSidebarTab
 }: {
   activeView: ActiveView
   hasActiveWorktree: boolean
   creationLayoutActive?: boolean
+  rightSidebarOpen?: boolean
+  rightSidebarTab?: AppState['rightSidebarTab']
 }): boolean {
+  const showingVault = rightSidebarOpen && rightSidebarTab === 'vault'
   return (
     canShowRightSidebarForView(activeView) &&
-    (activeView !== 'terminal' || hasActiveWorktree || creationLayoutActive)
+    (activeView !== 'terminal' || hasActiveWorktree || creationLayoutActive || showingVault)
   )
 }
 
@@ -44,11 +49,15 @@ export function canShowRightSidebar(state: {
   activeView: ActiveView
   activeWorktreeId: string | null
   creationLayoutActive?: boolean
+  rightSidebarOpen?: boolean
+  rightSidebarTab?: AppState['rightSidebarTab']
 }): boolean {
   return canShowRightSidebarForState({
     activeView: state.activeView,
     hasActiveWorktree: state.activeWorktreeId !== null,
-    creationLayoutActive: state.creationLayoutActive
+    creationLayoutActive: state.creationLayoutActive,
+    rightSidebarOpen: state.rightSidebarOpen,
+    rightSidebarTab: state.rightSidebarTab
   })
 }
 

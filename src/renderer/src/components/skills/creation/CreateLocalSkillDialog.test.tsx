@@ -168,4 +168,91 @@ describe('Local skill workflow & Shared Skills folder open (Item 4)', () => {
       )
     })
   })
+
+  it('preserves effectiveSlug subfolder when user picks the shared skills pool root directly (P1-38a)', async () => {
+    mocks.pickDirectory.mockResolvedValue('/home/user/.orca/bots/_shared/skills')
+    const runtimeCall = vi.fn().mockResolvedValue({ ok: true, result: { filesApplied: 1 } })
+    window.api = {
+      ...window.api,
+      runtime: { call: runtimeCall }
+    } as unknown as typeof window.api
+
+    const onCreated = vi.fn()
+    const { rerender } = render(
+      <CreateLocalSkillDialog
+        open
+        onOpenChange={vi.fn()}
+        sharedSkillsDir="/home/user/.orca/bots/_shared/skills"
+        defaultScope="shared"
+        onCreated={onCreated}
+      />
+    )
+
+    fireEvent.change(screen.getByLabelText('Skill name'), { target: { value: 'Daily Brief' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Choose Folder & Create' }))
+
+    await waitFor(() => {
+      expect(runtimeCall).toHaveBeenCalledWith(
+        expect.objectContaining({
+          method: 'bots.shared.skills.import',
+          params: expect.objectContaining({
+            mode: 'replace',
+            files: [
+              expect.objectContaining({
+                skillName: 'daily-brief',
+                relativePath: 'SKILL.md'
+              })
+            ]
+          })
+        })
+      )
+    })
+    expect(onCreated).toHaveBeenCalledWith('/home/user/.orca/bots/_shared/skills/daily-brief/SKILL.md')
+
+    // Second creation in the same shared root writes to its own distinct slug folder without overwriting.
+    rerender(
+      <CreateLocalSkillDialog
+        open
+        onOpenChange={vi.fn()}
+        sharedSkillsDir="/home/user/.orca/bots/_shared/skills"
+        defaultScope="shared"
+        onCreated={onCreated}
+      />
+    )
+    fireEvent.change(screen.getByLabelText('Skill name'), { target: { value: 'Ops Audit' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Choose Folder & Create' }))
+
+    await waitFor(() => {
+      expect(onCreated).toHaveBeenCalledWith('/home/user/.orca/bots/_shared/skills/ops-audit/SKILL.md')
+    })
+  })
+
+  it('creates slug subfolder via fs.createDir + fs.writeFile when picking a custom parent folder without runtime RPC', async () => {
+    mocks.pickDirectory.mockResolvedValue('/work/custom-skills')
+    const onCreated = vi.fn()
+
+    render(
+      <CreateLocalSkillDialog
+        open
+        onOpenChange={vi.fn()}
+        sharedSkillsDir="/home/user/.orca/bots/_shared/skills"
+        defaultScope="shared"
+        onCreated={onCreated}
+      />
+    )
+
+    fireEvent.change(screen.getByLabelText('Skill name'), { target: { value: 'Deploy Check' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Choose Folder & Create' }))
+
+    await waitFor(() => {
+      expect(mocks.createDir).toHaveBeenCalledWith({ dirPath: '/work/custom-skills/deploy-check' })
+      expect(mocks.writeFile).toHaveBeenCalledWith(
+        expect.objectContaining({
+          filePath: '/work/custom-skills/deploy-check/SKILL.md',
+          access: { kind: 'user-file' }
+        })
+      )
+    })
+    expect(onCreated).toHaveBeenCalledWith('/work/custom-skills/deploy-check/SKILL.md')
+  })
 })

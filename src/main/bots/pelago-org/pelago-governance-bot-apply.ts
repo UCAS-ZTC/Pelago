@@ -135,9 +135,9 @@ export async function applyApprovedBotConfigureProposal(
       modelFabric: b.modelFabric ?? null,
       soulText: soul,
       paused: b.paused ?? false,
-      inheritSharedSoul: b.inheritSharedSoul,
-      inheritSharedMemory: b.inheritSharedMemory,
-      inheritSharedSkills: b.inheritSharedSkills
+      inheritSharedSoul: b.inheritSharedSoul ?? true,
+      inheritSharedMemory: b.inheritSharedMemory ?? true,
+      inheritSharedSkills: b.inheritSharedSkills ?? true
     })
   const beforeJson = snapBot(prev, prevSoul)
   const saved = await runtime.bots.update(botId, {

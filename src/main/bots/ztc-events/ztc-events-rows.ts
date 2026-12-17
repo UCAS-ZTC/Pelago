@@ -52,6 +52,7 @@ CREATE TABLE IF NOT EXISTS event_dispatches (
   status TEXT NOT NULL,
   summary TEXT,
   error TEXT,
+  metadata_json TEXT,
   started_at INTEGER NOT NULL,
   finished_at INTEGER NOT NULL
 );
@@ -107,6 +108,7 @@ export function eventRowToEnvelope(row: Record<string, unknown>): ZtcEventEnvelo
 }
 
 export function dispatchRowToRecord(row: Record<string, unknown>): ZtcEventDispatchRecord {
+  const metadata = parseJson<Record<string, unknown> | null>(row.metadata_json, null)
   return {
     dispatchId: String(row.dispatch_id),
     eventId: String(row.event_id),
@@ -121,6 +123,7 @@ export function dispatchRowToRecord(row: Record<string, unknown>): ZtcEventDispa
     status: String(row.status) as ZtcEventDispatchRecord['status'],
     ...(typeof row.summary === 'string' ? { summary: row.summary } : {}),
     ...(typeof row.error === 'string' ? { error: row.error } : {}),
+    ...(metadata && typeof metadata === 'object' && !Array.isArray(metadata) ? { metadata } : {}),
     startedAt: Number(row.started_at),
     finishedAt: Number(row.finished_at)
   }

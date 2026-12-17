@@ -6,6 +6,7 @@ import { getHostModelFabricProviderStore } from '../model-fabric/model-fabric-pr
 import { runGenerationRequest } from './agent-generation-request'
 import { prepareLocalCommitMessageAgentEnv } from './execution/commit-message-agent-environment'
 import { discoverModelsLocal } from './models/commit-message-model-discovery'
+import { generatePullRequestFields } from './requests/source-control-text-generation-requests'
 import type { SpawnSourceControlAgent } from './source-control-text-generation-types'
 
 afterEach(() => {
@@ -137,5 +138,71 @@ describe('Pelago Direct AI text generation parity [一.11]', () => {
     }
     expect(completeSpy).toHaveBeenCalledTimes(1)
     expect(completeSpy.mock.calls[0]![1].reasoningEffort).toBe('low')
+  })
+
+  it('[P1-19b] strips prefilled and paired <think> reasoning blocks during pelago-direct PR generation', async () => {
+    const store = getHostModelFabricProviderStore()
+    vi.spyOn(store, 'listProviders').mockResolvedValue({
+      providers: [
+        {
+          id: 'deepseek-main',
+          label: 'DeepSeek',
+          presetId: 'deepseek',
+          protocol: 'openai-chat',
+          baseUrl: 'https://api.deepseek.com/v1',
+          authHeaderMode: 'bearer',
+          enabled: true,
+          keys: [
+            { keyId: 'k1', label: 'k', maskedTail: '…1', enabled: true, order: 0, addedAt: 1 }
+          ],
+          models: [{ id: 'deepseek-reasoner', enabled: true }],
+          failover: { cooldownMs: 60_000, maxAttempts: 1 },
+          createdAt: 1,
+          updatedAt: 1
+        }
+      ],
+      routeGroups: [],
+      recoveredFromBackup: false
+    })
+
+    const prContext = {
+      branch: 'feat/fix-pr',
+      base: 'main',
+      branchChangedByPreparation: false,
+      currentTitle: '',
+      currentBody: '',
+      currentDraft: false,
+      commitSummary: 'fix: strip think tags',
+      changeSummary: '1 file changed',
+      patch: '+const ok = true'
+    }
+    const spawnSpy = vi.fn() as unknown as SpawnSourceControlAgent
+
+    vi.spyOn(getHostModelFabricService(), 'completeIrText').mockResolvedValueOnce({
+      providerId: 'deepseek-main',
+      modelId: 'deepseek-reasoner',
+      protocol: 'openai-chat',
+      text: 'Let me analyze {code} changes carefully.</think>\n{"base":"main","title":"Strip reasoning tags in PR output","body":"## Problem\\nThink tags broke JSON.\\n## Solution\\nStrip reasoning preamble.","draft":false}',
+      response: {
+        id: 'resp-pr-1',
+        model: 'deepseek-reasoner',
+        parts: [],
+        stopReason: 'end_turn',
+        usage: { inputTokens: 50, outputTokens: 30, cacheReadTokens: 0, cacheCreationTokens: 0 }
+      },
+      usage: { inputTokens: 50, outputTokens: 30, cacheReadTokens: 0, cacheCreationTokens: 0 }
+    })
+
+    const res = await generatePullRequestFields({
+      context: prContext,
+      params: { agentId: 'pelago-direct', model: 'deepseek-main/deepseek-reasoner' },
+      target: { kind: 'local', cwd: '/tmp/repo' },
+      spawnAgent: spawnSpy
+    })
+    expect(res.success).toBe(true)
+    if (res.success) {
+      expect(res.fields.title).toBe('Strip reasoning tags in PR output')
+      expect(res.fields.base).toBe('main')
+    }
   })
 })

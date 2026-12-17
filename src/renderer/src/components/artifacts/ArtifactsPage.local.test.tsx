@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TooltipProvider } from '@/components/ui/tooltip'
+import { setSharedPelagoHostId } from '@/components/ztc-dashboard/use-pelago-host-selection'
 import { useAppStore } from '@/store'
 import type {
   PelagoVerifiedArtifact,
@@ -150,6 +151,7 @@ function setCloudCompat(enabled: boolean): void {
 }
 
 beforeEach(() => {
+  setSharedPelagoHostId('local')
   setCloudCompat(false)
   mocks.listArtifacts.mockReset()
   mocks.verifyArtifact.mockReset()
@@ -159,6 +161,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  setSharedPelagoHostId('local')
   setCloudCompat(false)
 })
 
@@ -459,5 +462,54 @@ describe('ArtifactsPage standalone local verified artifacts browser', () => {
     } finally {
       useAppStore.setState({ settings: prevSettings })
     }
+  })
+
+  it('[P3-58] queries the currently selected Pelago Host and supports Paste Text source & Extraction Model Tier selection', async () => {
+    setSharedPelagoHostId('runtime:env-remote-42')
+    mocks.listArtifacts.mockResolvedValue({ artifacts: [] })
+    mocks.extractArtifact.mockResolvedValue({
+      artifact: makeFullArtifact('art-pasted-tier', 'Pasted Memo', 'Pasted Memo')
+    })
+
+    render(
+      <TooltipProvider>
+        <ArtifactsPage />
+      </TooltipProvider>
+    )
+
+    await waitFor(() => {
+      expect(mocks.listArtifacts).toHaveBeenCalledWith(
+        { limit: 200 },
+        { kind: 'environment', environmentId: 'env-remote-42' }
+      )
+    })
+
+    fireEvent.click(screen.getAllByRole('button', { name: /Verify \/ Extract File/i })[0]!)
+    fireEvent.click(screen.getByRole('tab', { name: /AI Grounded Extract/i }))
+    fireEvent.click(screen.getByRole('radio', { name: /Paste Text/i }))
+    fireEvent.change(screen.getByLabelText(/Source text/i), {
+      target: { value: 'Q4 revenue hit $8.5M with 22% YoY growth.' }
+    })
+    fireEvent.change(screen.getByLabelText(/Artifact title/i), {
+      target: { value: 'Pasted Memo' }
+    })
+    fireEvent.change(screen.getByLabelText(/Extraction instructions/i), {
+      target: { value: 'Extract revenue and growth' }
+    })
+    fireEvent.click(screen.getByRole('radio', { name: /Frontier/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Extract & ground/i }))
+
+    await waitFor(() => {
+      expect(mocks.extractArtifact).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: 'Pasted Memo',
+          text: 'Q4 revenue hit $8.5M with 22% YoY growth.',
+          sourceLabel: 'Pasted Memo',
+          modelSpec: 'tier:frontier',
+          instructions: 'Extract revenue and growth'
+        }),
+        { kind: 'environment', environmentId: 'env-remote-42' }
+      )
+    })
   })
 })

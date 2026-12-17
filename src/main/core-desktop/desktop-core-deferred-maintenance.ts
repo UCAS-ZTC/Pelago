@@ -1,6 +1,8 @@
 import type { DesktopCore } from './desktop-core'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import type { Store } from '../persistence/loading-store/store'
+import { isAgentStatusHooksEnabledForAgent } from '../../shared/agent-hook-listener/configuration/agent-status-hooks-setting'
+import { isExternalAgentVisibleInPelago } from '../../shared/agent-launch/catalog/pelago-external-agent-policy'
 import { registerLazyIpcHandleGroup } from '../ipc/lazy-ipc-handle-group'
 import type { WorkspaceCleanupRunner } from '../workspaces/cleanup/workspace-cleanup-runner'
 import { registerWorkspaceCleanupRunnerLoader } from '../workspaces/cleanup/workspace-cleanup-runner-registry'
@@ -68,6 +70,55 @@ export function registerDeferredDesktopCoreServices(
   })
 }
 
+/** Refreshes installed OpenCode/OpenCode 2 status plugins on startup and whenever either is enabled live. */
+export function registerOpenCodeStatusPluginRefresh(
+  store: Pick<Store, 'getSettings' | 'onSettingsChanged'>
+): () => void {
+  const isReady = (
+    settings: ReturnType<Store['getSettings']>,
+    agent: 'opencode' | 'opencode2'
+  ): boolean =>
+    isExternalAgentVisibleInPelago(agent, settings) &&
+    isAgentStatusHooksEnabledForAgent(settings, agent)
+
+  let prevOpenCode = false
+  let prevOpenCode2 = false
+
+  const triggerRefresh = (settings: ReturnType<Store['getSettings']>): void => {
+    void import('../opencode/status-hooks/opencode-status-plugin-startup-refresh')
+      .then(({ refreshInstalledOpenCodeStatusPlugins }) =>
+        refreshInstalledOpenCodeStatusPlugins(settings)
+      )
+      .catch((error) => console.warn('[opencode] Failed to refresh status plugins:', error))
+  }
+
+  const sync = (forceInitial: boolean): void => {
+    const settings = store.getSettings()
+    const nextOpenCode = isReady(settings, 'opencode')
+    const nextOpenCode2 = isReady(settings, 'opencode2')
+    const newlyEnabled =
+      (nextOpenCode && !prevOpenCode) || (nextOpenCode2 && !prevOpenCode2)
+    prevOpenCode = nextOpenCode
+    prevOpenCode2 = nextOpenCode2
+    if (forceInitial || newlyEnabled) {
+      if (nextOpenCode || nextOpenCode2) {
+        triggerRefresh(settings)
+      }
+    }
+  }
+
+  sync(true)
+  return store.onSettingsChanged((updates) => {
+    if (
+      'pelagoEnabledExternalAgents' in updates ||
+      'disabledTuiAgents' in updates ||
+      'agentStatusHooksEnabled' in updates
+    ) {
+      sync(false)
+    }
+  })
+}
+
 export function scheduleDeferredMaintenance(
   runtime: OrcaRuntimeService,
   store: Store,
@@ -97,13 +148,9 @@ export function scheduleDeferredMaintenance(
       })
     worktreeRemovalLifetime.resume(() => runtime.finishInterruptedWorktreeRemovals())
   })
-  // Defer noncritical plugin-file refresh past first paint.
+  // Defer noncritical plugin-file refresh past first paint, and re-run live when OpenCode is toggled on.
   afterFirstWindow(() => {
-    void import('../opencode/status-hooks/opencode-status-plugin-startup-refresh')
-      .then(({ refreshInstalledOpenCodeStatusPlugins }) =>
-        refreshInstalledOpenCodeStatusPlugins(store.getSettings())
-      )
-      .catch((error) => console.warn('[opencode] Failed to refresh status plugins:', error))
+    registerOpenCodeStatusPluginRefresh(store)
   })
   if (process.platform === 'win32') {
     afterFirstWindow(() => {

@@ -2,6 +2,7 @@
 import {
   CRON_MINUTE_MS,
   cronWallTupleEquals,
+  isRepeatedDstWallMinute,
   readCronWallParts,
   safeCronJumpForward,
   validateCronTimezone
@@ -154,13 +155,7 @@ export function parsePipelineCron(rawExpression: string): ParsedPelagoCron {
       'Cron expression must have 5 fields (`minute hour day-of-month month day-of-week`) or a supported alias.'
     )
   }
-  const [minRaw, hourRaw, domRaw, monRaw, dowRaw] = fields as [
-    string,
-    string,
-    string,
-    string,
-    string
-  ]
+  const [minRaw, hourRaw, domRaw, monRaw, dowRaw] = fields as [string, string, string, string, string]
   const minutes = parseCronField(minRaw, 0, 59)
   const hours = parseCronField(hourRaw, 0, 23)
   const dom = parseCronField(domRaw, 1, 31)
@@ -232,7 +227,10 @@ export function computeNextPipelineCronRun(
       cursor += CRON_MINUTE_MS
       continue
     }
-    if (!parsed.hoursWildcard && cronWallTupleEquals(p, fromWall)) {
+    if (
+      !parsed.hoursWildcard &&
+      (cronWallTupleEquals(p, fromWall) || isRepeatedDstWallMinute(cursor, p, tz))
+    ) {
       cursor += CRON_MINUTE_MS
       continue
     }
@@ -266,7 +264,8 @@ export function computeLatestPipelineCronRunInWindow(
       parsed.months.has(p.month) &&
       matchesDay(parsed, p.day, p.dow) &&
       parsed.hours.has(p.hour) &&
-      parsed.minutes.has(p.minute)
+      parsed.minutes.has(p.minute) &&
+      (parsed.hoursWildcard || !isRepeatedDstWallMinute(cursor, p, tz))
     ) {
       return cursor
     }

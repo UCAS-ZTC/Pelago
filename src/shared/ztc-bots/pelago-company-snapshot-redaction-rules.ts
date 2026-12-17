@@ -71,7 +71,7 @@ export const MASK_BY_KIND: Partial<Record<PelagoSnapshotSecretKind, string>> = {
 }
 
 export const STRICT_IDENTIFIER_PATH =
-  /(?:^departments\[\d+\]\.(?:deptId|parentDeptId|headBotId)$|^sharedTopics\[\d+\]\.name$|^sharedSkills\[\d+\]\.(?:skillName|relativePath)$|^bots\[\d+\]\.(?:snapshotBotId|agent|role|departmentId|permissionMode|modelFabric\.(?:providerId|modelId))$|^eventRules\[\d+\]\.(?:id|eventTypes\[\d+\]|routes\[\d+\]\.id|routes\[\d+\]\.action\.(?:eventType|emitResultEventType))$|^modelFabricProviders\[\d+\]\.(?:id|baseUrl)$|^modelFabricRouteGroups\[\d+\]\.(?:id|targets\[\d+\]\.providerId)$|^a2aPeers\[\d+\]\.(?:peerId|cardUrl|endpointUrl)$|^pipelines\[\d+\]\.(?:pipelineId|ownerBotId|schedule\.(?:cron|timezone))$|^pipelines\[\d+\]\.rootNode(?:\.(?:steps|branches|body|thenSteps|elseSteps)\[\d+\])*\.(?:id|pipelineId|peerId|outputKey)$|^(?:companyModelPolicy|(?:departments|bots)\[\d+\]\.modelPolicy)\.(?:tierChains|specialtyChains)\.[^.[]+\[\d+\]\.providerId$)/
+  /(?:^departments\[\d+\]\.(?:deptId|parentDeptId|headBotId)$|^groupMeta\[\d+\]\.(?:groupId|departmentId|kind|leaderBotId)$|^sharedTopics\[\d+\]\.name$|^sharedSkills\[\d+\]\.(?:skillName|relativePath)$|^bots\[\d+\]\.(?:snapshotBotId|agent|role|departmentId|permissionMode|modelFabric\.(?:providerId|modelId))$|^eventRules\[\d+\]\.(?:id|eventTypes\[\d+\]|routes\[\d+\]\.id|routes\[\d+\]\.action\.(?:eventType|emitResultEventType))$|^modelFabricProviders\[\d+\]\.(?:id|baseUrl)$|^modelFabricRouteGroups\[\d+\]\.(?:id|targets\[\d+\]\.providerId)$|^a2aPeers\[\d+\]\.(?:peerId|cardUrl|endpointUrl)$|^pipelines\[\d+\]\.(?:pipelineId|ownerBotId|schedule\.(?:cron|timezone))$|^pipelines\[\d+\]\.rootNode(?:\.(?:steps|branches|body|thenSteps|elseSteps)\[\d+\])*\.(?:id|pipelineId|peerId|outputKey)$|^(?:companyModelPolicy|(?:departments|bots)\[\d+\]\.modelPolicy)\.(?:tierChains|specialtyChains)\.[^.[]+\[\d+\]\.providerId$)/
 
 const PIPELINE_NODE_PREFIX =
   'pipelines\\[\\d+\\]\\.rootNode(?:\\.(?:steps|branches|body|thenSteps|elseSteps)\\[\\d+\\])*'
@@ -80,7 +80,7 @@ export const MAX_LEN_RULES: readonly [RegExp, number][] = [
   [/^orgTerminology\.chiefShortLabel$/, 12],
   [/^bots\[\d+\]\.level$/, 16],
   [
-    /^(?:orgTerminology\.(?:chiefLabel|leadLabel|memberLabel|departmentLabel|squadLabel)|departments\[\d+\]\.kindLabel)$/,
+    /^(?:orgTerminology\.(?:chiefLabel|leadLabel|memberLabel|departmentLabel|squadLabel)|departments\[\d+\]\.kindLabel|groupMeta\[\d+\]\.customKindLabel)$/,
     24
   ],
   [
@@ -90,7 +90,7 @@ export const MAX_LEN_RULES: readonly [RegExp, number][] = [
     40
   ],
   [
-    /^(?:orgTerminology\.companyName|departments\[\d+\]\.(?:name|headBotName)|bots\[\d+\]\.(?:name|title|managerName))$/,
+    /^(?:orgTerminology\.companyName|departments\[\d+\]\.(?:name|headBotName)|bots\[\d+\]\.(?:name|title|managerName)|groupMeta\[\d+\]\.leaderBotName)$/,
     48
   ],
   [
@@ -105,7 +105,7 @@ export const MAX_LEN_RULES: readonly [RegExp, number][] = [
     ),
     80
   ],
-  [/^a2aPeers\[\d+\]\.name$/, 100],
+  [/^(?:a2aPeers\[\d+\]\.name|groupMeta\[\d+\]\.groupName)$/, 100],
   [
     new RegExp(
       `^(?:modelCatalogOverrides\\[\\d+\\]\\.note|eventRules\\[\\d+\\]\\.name|pipelines\\[\\d+\\]\\.name|eventRules\\[\\d+\\]\\.routes\\[\\d+\\]\\.(?:name|action\\.(?:botId|ownerBotId|automationId))|${PIPELINE_NODE_PREFIX}\\.(?:title|botTarget|escalateBotTarget|skillId|sinks\\[\\d+\\]\\.(?:ownerBotId|botId|departmentId)|gate\\.requiredKeys\\[\\d+\\]))$`
@@ -130,7 +130,7 @@ export const MAX_LEN_RULES: readonly [RegExp, number][] = [
   ],
   [
     new RegExp(
-      `^(?:(?:eventRules|pipelines)\\[\\d+\\]\\.description|eventRules\\[\\d+\\]\\.routes\\[\\d+\\]\\.action\\.cwd|${PIPELINE_NODE_PREFIX}\\.gate\\.cwd)$`
+      `^(?:(?:eventRules|pipelines)\\[\\d+\\]\\.description|groupMeta\\[\\d+\\]\\.purpose|eventRules\\[\\d+\\]\\.routes\\[\\d+\\]\\.action\\.cwd|${PIPELINE_NODE_PREFIX}\\.gate\\.cwd)$`
     ),
     500
   ],
@@ -163,7 +163,7 @@ export const MAX_LEN_RULES: readonly [RegExp, number][] = [
     ),
     20_000
   ],
-  [/^bots\[\d+\]\.soul$/, 50_000],
+  [/^bots\[\d+\]\.(?:soul|memory)$/, 50_000],
   [/^(?:shared(?:Soul|Memory)|sharedSkills\[\d+\]\.content)$/, 100_000],
   [/^departments\[\d+\]\.memory$/, 120_000],
   [/^sharedTopics\[\d+\]\.content$/, 200_000]

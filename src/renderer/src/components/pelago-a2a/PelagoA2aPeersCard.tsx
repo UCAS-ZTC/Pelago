@@ -1,8 +1,7 @@
-// Outbound A2A Peer Registry card: register external teams, probe Agent Cards, test-send, and remove.
+// Outbound A2A Peer Registry card: register external teams, probe Agent Cards, zero-cost Ping, Test Run, and remove.
 import { useState } from 'react'
-import { Globe, Pencil, Plus, RefreshCw, Save, Send, Trash2, X } from 'lucide-react'
+import { Globe, Plus, Save, X } from 'lucide-react'
 import { toast } from 'sonner'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
@@ -16,6 +15,8 @@ import {
   upsertPelagoA2aPeerRpc,
   type PelagoA2aRpcTarget
 } from './pelago-a2a-client'
+import { formatA2aPingSummary, formatA2aTaskResultSummary } from './pelago-a2a-peer-format'
+import { PelagoA2aPeerRow } from './PelagoA2aPeerRow'
 
 export function PelagoA2aPeersCard({
   peers,
@@ -238,7 +239,7 @@ export function PelagoA2aPeersCard({
       {testResult ? (
         <div className="rounded-lg border border-border bg-muted/30 p-2.5 text-3xs">
           <div className="font-semibold text-foreground">{testResult.peerName}</div>
-          <p className="mt-1 line-clamp-4 whitespace-pre-wrap font-mono text-muted-foreground">
+          <p className="mt-1 line-clamp-6 whitespace-pre-wrap font-mono text-muted-foreground">
             {testResult.summary}
           </p>
         </div>
@@ -251,130 +252,61 @@ export function PelagoA2aPeersCard({
       ) : (
         <ul className="flex flex-col gap-2">
           {peers.map((peer) => (
-            <li
+            <PelagoA2aPeerRow
               key={peer.peerId}
-              className="flex flex-col gap-1.5 rounded-lg border bg-background p-3 text-2xs"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="font-semibold text-foreground">{peer.name}</span>
-                    {!peer.enabled ? (
-                      <Badge variant="secondary">
-                        <span>{t('pelago.common.disabled', 'Disabled')}</span>
-                      </Badge>
-                    ) : null}
-                    <Badge variant="outline">
-                      <span className="font-mono">{peer.peerId}</span>
-                    </Badge>
-                    {peer.hasToken ? (
-                      <Badge variant="secondary">
-                        <span className="font-mono">Bearer {peer.tokenTail}</span>
-                      </Badge>
-                    ) : null}
-                  </div>
-                  <div className="mt-0.5 truncate font-mono text-3xs text-muted-foreground">
-                    {peer.cardUrl}
-                  </div>
-                </div>
-                <div className="flex shrink-0 items-center gap-1.5">
-                  <Switch
-                    checked={peer.enabled}
-                    disabled={busyId !== null || offline}
-                    aria-label={t('pelago.a2a.togglePeerEnabled', 'Enable peer {{name}}', {
-                      name: peer.name
-                    })}
-                    onCheckedChange={(checked) => handleTogglePeerEnabled(peer, checked)}
-                  />
-                  <Button
-                    size="icon-xs"
-                    variant="ghost"
-                    disabled={busyId !== null || offline}
-                    aria-label={t('pelago.common.edit', 'Edit')}
-                    onClick={() => startEditPeer(peer)}
-                  >
-                    <Pencil className="size-3" aria-hidden />
-                  </Button>
-                  <Button
-                    size="xs"
-                    variant="outline"
-                    disabled={busyId !== null || offline}
-                    onClick={() =>
-                      void runPeerOp(peer.peerId, async () => {
-                        const res = await probePelagoA2aPeerRpc(peer.peerId, target)
-                        toast.success(
-                          t('pelago.a2a.probedOk', 'Discovered {{n}} skill(s) on "{{name}}".', {
-                            n: res.peer.cachedCard?.skills.length ?? 0,
-                            name: res.peer.name
-                          })
-                        )
-                      })
-                    }
-                  >
-                    <RefreshCw className="size-3" aria-hidden />
-                    {t('pelago.a2a.probe', 'Probe')}
-                  </Button>
-                  <Button
-                    size="xs"
-                    variant="ghost"
-                    disabled={busyId !== null || offline || !peer.enabled}
-                    onClick={() =>
-                      void runPeerOp(peer.peerId, async () => {
-                        const firstSkill = peer.cachedCard?.skills[0]?.id
-                        const res = await sendPelagoA2aPeerTaskRpc(
-                          {
-                            peerId: peer.peerId,
-                            ...(firstSkill ? { skillId: firstSkill } : {}),
-                            text: 'Health ping from Pelago Cross-Team A2A.'
-                          },
-                          target
-                        )
-                        const part = res.task.status.message?.parts.find((p) => p.kind === 'text')
-                        setTestResult({
-                          peerName: `${peer.name} (${res.task.status.state})`,
-                          summary:
-                            part && part.kind === 'text'
-                              ? part.text
-                              : JSON.stringify(res.task.status)
-                        })
-                      })
-                    }
-                  >
-                    <Send className="size-3" aria-hidden />
-                    {t('pelago.a2a.testSend', 'Ping')}
-                  </Button>
-                  <Button
-                    size="icon-xs"
-                    variant="ghost"
-                    disabled={busyId !== null || offline}
-                    aria-label={t('pelago.common.delete', 'Delete')}
-                    onClick={() =>
-                      void runPeerOp(peer.peerId, async () => {
-                        await removePelagoA2aPeerRpc(peer.peerId, target)
-                        if (editingPeerId === peer.peerId) {
-                          resetForm()
-                        }
-                        toast.success(t('pelago.a2a.peerRemoved', 'Peer removed.'))
-                      })
-                    }
-                  >
-                    <Trash2 className="size-3" aria-hidden />
-                  </Button>
-                </div>
-              </div>
-              {peer.lastProbeError ? (
-                <div className="text-3xs text-destructive">{peer.lastProbeError}</div>
-              ) : null}
-              {peer.cachedCard && peer.cachedCard.skills.length > 0 ? (
-                <div className="flex flex-wrap gap-1 pt-0.5">
-                  {peer.cachedCard.skills.map((s) => (
-                    <Badge key={s.id} variant="outline">
-                      <span className="font-mono">{s.id}</span>
-                    </Badge>
-                  ))}
-                </div>
-              ) : null}
-            </li>
+              peer={peer}
+              disabled={busyId !== null || offline}
+              onToggleEnabled={(checked) => handleTogglePeerEnabled(peer, checked)}
+              onEdit={() => startEditPeer(peer)}
+              onProbe={() =>
+                void runPeerOp(peer.peerId, async () => {
+                  const res = await probePelagoA2aPeerRpc(peer.peerId, target)
+                  toast.success(
+                    t('pelago.a2a.probedOk', 'Discovered {{n}} skill(s) on "{{name}}".', {
+                      n: res.peer.cachedCard?.skills.length ?? 0,
+                      name: res.peer.name
+                    })
+                  )
+                })
+              }
+              onPing={() =>
+                void runPeerOp(`ping:${peer.peerId}`, async () => {
+                  const startedAt = performance.now()
+                  const res = await probePelagoA2aPeerRpc(peer.peerId, target)
+                  const latencyMs = Math.max(1, Math.round(performance.now() - startedAt))
+                  setTestResult({
+                    peerName: `${res.peer.name} (Ping OK)`,
+                    summary: formatA2aPingSummary(res.peer, latencyMs)
+                  })
+                })
+              }
+              onTestRun={() =>
+                void runPeerOp(`run:${peer.peerId}`, async () => {
+                  const firstSkill = peer.cachedCard?.skills[0]?.id
+                  const res = await sendPelagoA2aPeerTaskRpc(
+                    {
+                      peerId: peer.peerId,
+                      ...(firstSkill ? { skillId: firstSkill } : {}),
+                      text: 'Test run from Pelago Cross-Team A2A.'
+                    },
+                    target
+                  )
+                  setTestResult({
+                    peerName: `${peer.name} (${res.task.status.state})`,
+                    summary: formatA2aTaskResultSummary(res.task)
+                  })
+                })
+              }
+              onDelete={() =>
+                void runPeerOp(peer.peerId, async () => {
+                  await removePelagoA2aPeerRpc(peer.peerId, target)
+                  if (editingPeerId === peer.peerId) {
+                    resetForm()
+                  }
+                  toast.success(t('pelago.a2a.peerRemoved', 'Peer removed.'))
+                })
+              }
+            />
           ))}
         </ul>
       )}

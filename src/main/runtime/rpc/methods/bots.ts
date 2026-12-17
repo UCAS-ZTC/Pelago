@@ -24,7 +24,12 @@ import { readPairedBotRosters, withPairedBotRosters } from '../../../bots/paired
 import { connectedClientRosters } from '../../orchestration/federation/client-asks/client-ask-listeners'
 import { botOfSession } from '../../../bots/bot-session-tabs'
 import { openEmptyBotChat, runtimeBotChatTreeHost } from '../../../bots/bot-chat-tree-host'
-import { assertBotUpdateOwnerGates, ownerOnly } from './bots-caller-gates'
+import {
+  assertBotCliHomeChatReset,
+  assertBotUpdateOwnerGates,
+  ownerOnly,
+  resolveBotCliResetParams
+} from './bots-caller-gates'
 import { BOT_CREATE_METHOD } from './bots-create'
 import { BOT_AGENT_CHOICES_METHOD } from './bots-agent-choices'
 import { BOT_CHATS_METHODS, botChatsSummary, readBotChats } from './bots-chats'
@@ -45,7 +50,7 @@ import { orcaSignInServer } from '../../../bots/orca-sign-in-server'
 
 async function updateBot(params: BotUpdateParams, context: RpcContext) {
   const u = params.updates
-  assertBotUpdateOwnerGates(u, context)
+  assertBotUpdateOwnerGates(u, context, params.botId)
   let previous: Bot | undefined
   const bot = await context.runtime.bots.update(params.botId, (current) => {
     previous = current
@@ -94,10 +99,15 @@ async function updateBot(params: BotUpdateParams, context: RpcContext) {
 async function newHomeChat(params: BotChatResetParams, context: RpcContext) {
   const { runtime } = context
   runtime.bots.assertEnabled()
-  const { bot, caller, callerBot } = namedOrCallerBot(params, context)
+  const refusal = 'Only the bot’s own Home Chat can start a new Home Chat.'
+  const { bot, caller, callerBot } = namedOrCallerBot(
+    resolveBotCliResetParams(params, context, refusal),
+    context
+  )
+  assertBotCliHomeChatReset(bot, context, refusal)
   // Another chat ending this one's Home Chat would cut off a conversation it isn't part of.
   if (caller && callerBot && (callerBot.id !== bot.id || caller !== bot.chatSessionId)) {
-    throw new InvalidArgumentError('Only the bot’s own Home Chat can start a new Home Chat.')
+    throw new InvalidArgumentError(refusal)
   }
   // Its old Chat's queued messages move over; bot requests it never read are dropped.
   const sessionId = await runtimeBotChats(runtime).reset(bot.id)
@@ -219,14 +229,17 @@ export const BOT_METHODS = [
     name: 'bots.avatar.upload',
     permission: 'workspace',
     params: BotAvatarUpload,
-    handler: async (params, { runtime }) => ({
-      bot: await runtime.bots.setAvatarImage(
-        params.botId,
-        Buffer.from(params.png, 'base64'),
-        params.expectedAvatarRevision,
-        params.expectedAvatarEpoch
-      )
-    })
+    handler: async (params, context) => {
+      ownerOnly(context, 'Only the owner can upload a bot avatar, in Orca.')
+      return {
+        bot: await context.runtime.bots.setAvatarImage(
+          params.botId,
+          Buffer.from(params.png, 'base64'),
+          params.expectedAvatarRevision,
+          params.expectedAvatarEpoch
+        )
+      }
+    }
   }),
   defineMethod({
     name: 'bots.avatar.read',
@@ -247,13 +260,16 @@ export const BOT_METHODS = [
     name: 'bots.avatar.slackIcon.upload',
     permission: 'workspace',
     params: BotSlackIconUpload,
-    handler: async (params, { runtime }) => ({
-      stored: await runtime.bots.slackIcons.store(
-        params.botId,
-        params.look,
-        Buffer.from(params.png, 'base64')
-      )
-    })
+    handler: async (params, context) => {
+      ownerOnly(context, 'Only the owner can upload a bot Slack icon, in Orca.')
+      return {
+        stored: await context.runtime.bots.slackIcons.store(
+          params.botId,
+          params.look,
+          Buffer.from(params.png, 'base64')
+        )
+      }
+    }
   }),
   defineMethod({
     name: 'bots.activity',

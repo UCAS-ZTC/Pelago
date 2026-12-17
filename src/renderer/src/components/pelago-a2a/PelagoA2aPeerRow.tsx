@@ -1,0 +1,119 @@
+// Single A2A peer row with Probe, zero-cost Ping, explicit Test Run, edit, toggle & delete controls.
+import { Activity, Pencil, RefreshCw, Send, Trash2 } from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Switch } from '@/components/ui/switch'
+import { useTranslate } from '@/i18n/use-translate'
+import type { PelagoA2aPeerConfig } from '../../../../shared/pelago-a2a/pelago-a2a-contract'
+
+export function PelagoA2aPeerRow(props: {
+  peer: PelagoA2aPeerConfig
+  disabled: boolean
+  onToggleEnabled: (enabled: boolean) => void
+  onEdit: () => void
+  onProbe: () => void
+  onPing: () => void
+  onTestRun: () => void
+  onDelete: () => void
+}): React.JSX.Element {
+  const t = useTranslate()
+  const { peer, disabled } = props
+
+  return (
+    <li className="flex flex-col gap-1.5 rounded-lg border bg-background p-3 text-2xs">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="font-semibold text-foreground">{peer.name}</span>
+            {!peer.enabled ? (
+              <Badge variant="secondary">
+                <span>{t('pelago.common.disabled', 'Disabled')}</span>
+              </Badge>
+            ) : null}
+            <Badge variant="outline">
+              <span className="font-mono">{peer.peerId}</span>
+            </Badge>
+            {peer.hasToken ? (
+              <Badge variant="secondary">
+                <span className="font-mono">Bearer {peer.tokenTail}</span>
+              </Badge>
+            ) : null}
+          </div>
+          <div className="mt-0.5 truncate font-mono text-3xs text-muted-foreground">
+            {peer.cardUrl}
+          </div>
+        </div>
+        <div className="flex shrink-0 items-center gap-1.5">
+          <Switch
+            checked={peer.enabled}
+            disabled={disabled}
+            aria-label={t('pelago.a2a.togglePeerEnabled', 'Enable peer {{name}}', {
+              name: peer.name
+            })}
+            onCheckedChange={props.onToggleEnabled}
+          />
+          <Button
+            size="icon-xs"
+            variant="ghost"
+            disabled={disabled}
+            aria-label={t('pelago.common.edit', 'Edit')}
+            onClick={props.onEdit}
+          >
+            <Pencil className="size-3" aria-hidden />
+          </Button>
+          <Button size="xs" variant="outline" disabled={disabled} onClick={props.onProbe}>
+            <RefreshCw className="size-3" aria-hidden />
+            {t('pelago.a2a.probe', 'Probe')}
+          </Button>
+          <Button
+            size="xs"
+            variant="ghost"
+            disabled={disabled}
+            title={t(
+              'pelago.a2a.pingZeroCostTooltip',
+              'Zero-cost reachability check via Agent Card (does not invoke remote LLM skills)'
+            )}
+            onClick={props.onPing}
+          >
+            <Activity className="size-3" aria-hidden />
+            {t('pelago.a2a.ping', 'Ping')}
+          </Button>
+          <Button
+            size="xs"
+            variant="ghost"
+            disabled={disabled || !peer.enabled}
+            title={t(
+              'pelago.a2a.testRunTooltip',
+              'Invoke a remote skill task (may incur remote LLM cost)'
+            )}
+            onClick={props.onTestRun}
+          >
+            <Send className="size-3" aria-hidden />
+            {t('pelago.a2a.testRun', 'Test Run')}
+          </Button>
+          <Button
+            size="icon-xs"
+            variant="ghost"
+            disabled={disabled}
+            aria-label={t('pelago.common.delete', 'Delete')}
+            onClick={props.onDelete}
+          >
+            <Trash2 className="size-3" aria-hidden />
+          </Button>
+        </div>
+      </div>
+      {peer.lastProbeError ? (
+        <div className="text-3xs text-destructive">{peer.lastProbeError}</div>
+      ) : null}
+      {peer.cachedCard && peer.cachedCard.skills.length > 0 ? (
+        <div className="flex flex-wrap gap-1 pt-0.5">
+          {peer.cachedCard.skills.map((s) => (
+            <Badge key={s.id} variant="outline">
+              <span className="font-mono">{s.id}</span>
+            </Badge>
+          ))}
+        </div>
+      ) : null}
+    </li>
+  )
+}

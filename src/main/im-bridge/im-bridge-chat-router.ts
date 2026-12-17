@@ -3,10 +3,7 @@ import { randomUUID } from 'node:crypto'
 import type { AgentSessionTurnCompletionEvent } from '../../shared/agent-session/view/agent-session-turn-completion-wire'
 import type { Bot } from '../../shared/bot-types'
 import { runKeyedSerializedOperation } from '../../shared/concurrency/keyed-serialized-operations'
-import type {
-  ImBridgeChannelId,
-  ImBridgeOwnerBinding
-} from '../../shared/im-bridge/im-bridge-schemas'
+import type { ImBridgeOwnerBinding } from '../../shared/im-bridge/im-bridge-schemas'
 import type { PelagoDepartmentRecord } from '../../shared/ztc-bots/pelago-department-schema'
 import type { StructuredAgentSessionHost } from '../native-chat/agent-session-wire/host/structured-agent-session-host'
 import {
@@ -25,11 +22,13 @@ import {
 import { isVerifiedPairedOwnerMessage } from './im-bridge-pairing-store'
 import {
   buildVerifiedOwnerImAsker,
+  deliverCompletedImReplies,
   formatCompletedImTurnText,
   prunePendingImDeliveries,
   readCompletedImTurnSnapshot,
   removePendingImDelivery,
   sendVerifiedOwnerConnectorTurn,
+  type ImReplyDeliverFn,
   type ImTurnJournalReader,
   type PendingImDelivery
 } from './im-bridge-turn-reply'
@@ -56,14 +55,7 @@ export type ImChatRouterDeps = {
   requireHost: () => Promise<ImChatRouterHost>
   getHost?: () => ImChatRouterHost | null
   onHostChanged?: (listener: () => void) => () => void
-  deliverReply: (input: {
-    channel: ImBridgeChannelId
-    dmChatId: string
-    replyToMessageId?: string
-    botName: string
-    text: string
-    failed?: boolean
-  }) => Promise<void>
+  deliverReply: ImReplyDeliverFn
   collectSecrets?: () => Promise<string[]>
 }
 
@@ -291,17 +283,12 @@ export class ImBridgeChatRouter {
       return
     }
     const safeReply = scrubDirectToolText(combined, secrets)
-    await Promise.allSettled(
-      matched.map((entry) =>
-        this.deps.deliverReply({
-          channel: entry.channel,
-          dmChatId: entry.dmChatId,
-          replyToMessageId: entry.replyToMessageId,
-          botName: entry.botName,
-          text: safeReply,
-          failed
-        })
-      )
-    )
+    await deliverCompletedImReplies({
+      entries: matched,
+      safeReply,
+      failed,
+      secrets,
+      deliverReply: this.deps.deliverReply
+    })
   }
 }

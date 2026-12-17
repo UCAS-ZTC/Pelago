@@ -5,7 +5,15 @@ import {
   redactPelagoCompanySnapshot,
   scanPelagoSnapshotSecrets
 } from '../../../../shared/ztc-bots/pelago-company-snapshot-schema'
-import { exportSnapshotTopicsAndBots } from './pelago-company-snapshot-bots-topics'
+import {
+  exportSnapshotTopicsAndBots,
+  importSnapshotTopicsAndBots
+} from './pelago-company-snapshot-bots-topics'
+import {
+  exportSnapshotGroupMetaFromHost,
+  importSnapshotGroupMetaToHost
+} from './pelago-company-snapshot-group-meta'
+import { exportSnapshotPipelinesFromHost } from './pelago-company-snapshot-pipelines'
 
 const callRuntimeRpcMock = vi.fn()
 const readBotHomeFileMock = vi.fn()
@@ -154,5 +162,180 @@ describe('exportSnapshotTopicsAndBots per-bot SOUL.md export', () => {
     expect(soul).not.toContain('dXNlcjpzZWNyZXRwYXNz')
     expect(soul).not.toContain('supersecretvalue123')
     expect(soul).not.toContain('eyJhbGciOiJIUzI1NiJ9')
+  })
+
+  it('exports pipeline ownerBotId, resets default bot fields in replace mode, and migrates bot MEMORY.md & groupMeta zero-secret (P1-27)', async () => {
+    // 1. Pipeline exporter preserves ownerBotId
+    callRuntimeRpcMock.mockImplementation(async (_target: unknown, method: string) => {
+      if (method === 'pelago.pipelines.list') {
+        return {
+          pipelines: [
+            {
+              pipelineId: 'pipe-daily',
+              name: 'Daily Brief',
+              ownerBotId: 'bot-chief-1',
+              enabled: true,
+              rootNode: {
+                id: 'root',
+                kind: 'sequence',
+                steps: [
+                  {
+                    id: 's1',
+                    kind: 'agent_step',
+                    title: 'Summarize',
+                    botTarget: 'bot-chief-1',
+                    promptTemplate: 'Summarize'
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+      if (method === 'bots.list') {
+        return {
+          bots: [
+            {
+              id: 'live-b1',
+              name: 'Analyst',
+              agent: 'pelago-direct',
+              folderWorkspaceId: 'fw-live-1',
+              inheritSharedSoul: false,
+              inheritSharedMemory: false,
+              inheritSharedSkills: false,
+              permissionMode: 'full-access',
+              modelPolicy: { routingMode: 'fixed', maxTier: 'economy' },
+              modelFabric: { providerId: 'prov-old', modelId: 'old-m' }
+            }
+          ]
+        }
+      }
+      if (method === 'bots.groups.list') {
+        return { groups: [{ id: 'grp-live-1', name: 'Release Room' }] }
+      }
+      if (method === 'bots.org.state') {
+        return { departments: [], groupMeta: [] }
+      }
+      return {}
+    })
+    selectFolderWorkspaceMock.mockReturnValue({ folderPath: '/bots/fw-live-1' })
+    readBotHomeFileMock.mockImplementation(async (_home: unknown, relPath: string) => {
+      if (relPath === 'MEMORY.md') {
+        return '# Memory\n- 2026-12-01 Stale target fact\n'
+      }
+      return ''
+    })
+
+    const exportedPipes = await exportSnapshotPipelinesFromHost({ kind: 'local' })
+    expect(exportedPipes?.[0]?.ownerBotId).toBe('bot-chief-1')
+
+    // 2. Replace mode resets omitted inheritShared*, modelPolicy, permissionMode, modelFabric AND syncs bot private MEMORY.md
+    await importSnapshotTopicsAndBots({
+      incoming: {
+        schemaVersion: PELAGO_SNAPSHOT_SCHEMA_VERSION,
+        exportedAt: 1,
+        bots: [
+          {
+            snapshotBotId: 'snap-b1',
+            name: 'Analyst',
+            agent: 'pelago-direct',
+            memory: '# Memory\n- 2026-12-10 Portable fact from snapshot\n'
+          }
+        ]
+      },
+      existingTopics: [],
+      mode: 'replace',
+      target: { kind: 'local' }
+    })
+
+    expect(callRuntimeRpcMock).toHaveBeenCalledWith(
+      { kind: 'local' },
+      'bots.org.configureBot',
+      expect.objectContaining({
+        botId: 'live-b1',
+        inheritSharedSoul: true,
+        inheritSharedMemory: true,
+        inheritSharedSkills: true
+      })
+    )
+    expect(callRuntimeRpcMock).toHaveBeenCalledWith(
+      { kind: 'local' },
+      'bots.update',
+      expect.objectContaining({
+        botId: 'live-b1',
+        updates: {
+          modelPolicy: null,
+          permissionMode: null,
+          modelFabric: null
+        }
+      })
+    )
+    expect(callRuntimeRpcMock).toHaveBeenCalledWith(
+      { kind: 'local' },
+      'bots.memory.edit',
+      expect.objectContaining({
+        botId: 'live-b1',
+        text: 'Portable fact from snapshot'
+      })
+    )
+    expect(callRuntimeRpcMock).toHaveBeenCalledWith(
+      { kind: 'local' },
+      'bots.memory.forget',
+      expect.objectContaining({
+        botId: 'live-b1',
+        fact: 'Stale target fact'
+      })
+    )
+
+    // 3. groupMeta export + secret redaction + portable import
+    const syntheticToken = ['sk', 'proj', 'groupmetasecret1234567890abcd'].join('-')
+    const exportedMeta = await exportSnapshotGroupMetaFromHost(
+      { kind: 'local' },
+      [
+        {
+          groupId: 'grp-old',
+          kind: 'committee',
+          customKindLabel: null,
+          leaderBotId: 'snap-b1',
+          purpose: `Release triage ${syntheticToken}`,
+          updatedAt: 1
+        }
+      ],
+      [],
+      new Map([['snap-b1', 'Analyst']])
+    )
+    expect(exportedMeta?.[0]).toMatchObject({
+      groupId: 'grp-old',
+      kind: 'committee',
+      leaderBotName: 'Analyst'
+    })
+    const redactedSnap = redactPelagoCompanySnapshot(
+      PelagoCompanySnapshotSchema.parse({
+        schemaVersion: PELAGO_SNAPSHOT_SCHEMA_VERSION,
+        exportedAt: 1,
+        groupMeta: [{ ...exportedMeta![0]!, groupName: 'Release Room' }]
+      })
+    )
+    expect(redactedSnap.groupMeta?.[0]?.purpose).not.toContain(syntheticToken)
+
+    const appliedMeta = await importSnapshotGroupMetaToHost({
+      incoming: redactedSnap,
+      existingGroupMeta: [],
+      departmentIdMap: new Map(),
+      botIdMap: new Map([['snap-b1', 'live-b1']]),
+      liveBots: [{ id: 'live-b1', name: 'Analyst' } as never],
+      mode: 'replace',
+      target: { kind: 'local' }
+    })
+    expect(appliedMeta).toBe(1)
+    expect(callRuntimeRpcMock).toHaveBeenCalledWith(
+      { kind: 'local' },
+      'bots.org.groupMeta.set',
+      expect.objectContaining({
+        groupId: 'grp-live-1',
+        kind: 'committee',
+        leaderBotId: 'live-b1'
+      })
+    )
   })
 })

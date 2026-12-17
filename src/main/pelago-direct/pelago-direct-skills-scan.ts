@@ -109,9 +109,10 @@ export async function resolveSafeContainedSubdir(
 export function formatDirectSkillsSection(
   ownSkills: readonly DirectDiscoveredSkill[],
   sharedSkills: readonly DirectDiscoveredSkill[],
-  ownHeading = '### Your Skills'
+  ownHeading = '### Your Skills',
+  globalSkills: readonly DirectDiscoveredSkill[] = []
 ): string | null {
-  if (ownSkills.length === 0 && sharedSkills.length === 0) {
+  if (ownSkills.length === 0 && sharedSkills.length === 0 && globalSkills.length === 0) {
     return null
   }
   const lines: string[] = [
@@ -148,5 +149,6 @@ export function formatDirectSkillsSection(
   }
   appendGroup(ownHeading, ownSkills)
   appendGroup('### Shared Company Skills', sharedSkills)
+  appendGroup('### User Global Skills', globalSkills)
   return lines.join('\n')
 }

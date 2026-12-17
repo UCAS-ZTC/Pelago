@@ -4,6 +4,9 @@ import type { ModelFabricIrMessage, ModelFabricIrPart } from '../model-fabric/mo
 import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
 
 export const DEFAULT_COMPACTION_DIGEST_MAX_BYTES = 6 * 1024
+export const DEFAULT_LIVE_TURN_MAX_BYTES = 220 * 1024
+const MIN_IMAGE_ESTIMATE_BYTES = 4 * 1024
+const MAX_IMAGE_ESTIMATE_BYTES = 64 * 1024
 const MAX_GOALS = 5
 const MAX_FILES = 16
 const MAX_DECISIONS = 4
@@ -141,7 +144,121 @@ function estimateIrPartBytes(part: ModelFabricIrPart): number {
       return Buffer.byteLength(part.argsJson, 'utf8') + part.name.length + part.id.length + 32
     case 'tool_result':
       return Buffer.byteLength(part.text, 'utf8') + part.callId.length + 32
+    case 'image': {
+      const payloadBytes = part.data
+        ? Buffer.byteLength(part.data, 'utf8')
+        : part.url
+          ? Buffer.byteLength(part.url, 'utf8')
+          : 0
+      return Math.max(
+        MIN_IMAGE_ESTIMATE_BYTES,
+        Math.min(MAX_IMAGE_ESTIMATE_BYTES, payloadBytes + part.mediaType.length + 32)
+      )
+    }
+    case 'document': {
+      const payloadBytes = part.data ? Buffer.byteLength(part.data, 'utf8') : 0
+      return Math.max(
+        MIN_IMAGE_ESTIMATE_BYTES,
+        Math.min(MAX_IMAGE_ESTIMATE_BYTES, payloadBytes + part.mediaType.length + 32)
+      )
+    }
     default:
       return 64
   }
+}
+
+function mergeIntoRoleList(
+  out: ModelFabricIrMessage[],
+  role: 'user' | 'assistant',
+  parts: readonly ModelFabricIrPart[]
+): void {
+  if (parts.length === 0) {
+    return
+  }
+  const prev = out.at(-1)
+  if (prev && prev.role === role) {
+    prev.parts.push(...parts)
+    return
+  }
+  out.push({ role, parts: [...parts] })
+}
+
+/**
+ * 0-Token in-turn compaction for long multi-step tool loops (up to 32 iterations).
+ * Keeps atomic `(assistant tool_call, user tool_result)` pairs intact, always preserves the
+ * latest unit, and summarizes older dropped messages into a concise user digest.
+ */
+export function compactLiveTurnMessages(
+  messages: readonly ModelFabricIrMessage[],
+  maxBytes = DEFAULT_LIVE_TURN_MAX_BYTES
+): { messages: ModelFabricIrMessage[]; compactedMessages: number } {
+  const limit = Number.isFinite(maxBytes) ? Math.max(512, Math.floor(maxBytes)) : DEFAULT_LIVE_TURN_MAX_BYTES
+  const totalBytes = messages.reduce((sum, msg) => sum + estimateIrMessageBytes(msg), 0)
+  if (totalBytes <= limit || messages.length <= 1) {
+    return {
+      messages: messages.map((m) => ({ role: m.role, parts: [...m.parts] })),
+      compactedMessages: 0
+    }
+  }
+  const units: { messages: ModelFabricIrMessage[]; bytes: number }[] = []
+  for (let i = 0; i < messages.length; i += 1) {
+    const cur = messages[i]!
+    const next = messages[i + 1]
+    const isToolPair =
+      cur.role === 'assistant' &&
+      cur.parts.some((p) => p.kind === 'tool_call') &&
+      next?.role === 'user' &&
+      next.parts.some((p) => p.kind === 'tool_result')
+    if (isToolPair && next) {
+      units.push({
+        messages: [cur, next],
+        bytes: estimateIrMessageBytes(cur) + estimateIrMessageBytes(next)
+      })
+      i += 1
+    } else {
+      units.push({ messages: [cur], bytes: estimateIrMessageBytes(cur) })
+    }
+  }
+  if (units.length <= 1) {
+    return {
+      messages: messages.map((m) => ({ role: m.role, parts: [...m.parts] })),
+      compactedMessages: 0
+    }
+  }
+  const digestBudget = Math.min(DEFAULT_COMPACTION_DIGEST_MAX_BYTES, Math.floor(limit * 0.25))
+  const recentBudget = Math.max(256, limit - digestBudget)
+  const keptUnits: { messages: ModelFabricIrMessage[]; bytes: number }[] = []
+  let usedBytes = 0
+  let cutIndex = units.length
+  for (let i = units.length - 1; i >= 0; i -= 1) {
+    const unit = units[i]!
+    if (keptUnits.length > 0 && usedBytes + unit.bytes > recentBudget) {
+      break
+    }
+    keptUnits.push(unit)
+    usedBytes += unit.bytes
+    cutIndex = i
+  }
+  keptUnits.reverse()
+
+  const droppedMessages = units.slice(0, cutIndex).flatMap((u) => u.messages)
+  const keptFlat = keptUnits.flatMap((u) => u.messages)
+  while (keptFlat.length > 1 && keptFlat[0]!.parts.some((p) => p.kind === 'tool_result')) {
+    droppedMessages.push(keptFlat.shift()!)
+  }
+  if (droppedMessages.length === 0) {
+    return {
+      messages: keptFlat.map((m) => ({ role: m.role, parts: [...m.parts] })),
+      compactedMessages: 0
+    }
+  }
+  const digestText = buildCompactedHistoryDigest(droppedMessages, digestBudget)
+  const compacted: ModelFabricIrMessage[] = []
+  if (digestText) {
+    mergeIntoRoleList(compacted, 'user', [{ kind: 'text', text: digestText }])
+  }
+  for (const msg of keptFlat) {
+    mergeIntoRoleList(compacted, msg.role, msg.parts)
+  }
+  return { messages: compacted, compactedMessages: droppedMessages.length }
 }

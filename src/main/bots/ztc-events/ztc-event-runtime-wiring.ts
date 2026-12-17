@@ -1,12 +1,10 @@
 // Runtime assembly and producer hooks connecting Orca subsystems to ZtcEventEngine.
 import { access } from 'node:fs/promises'
-import { homedir } from 'node:os'
 import type { Automation } from '../../../shared/automations/automation-definition'
 import type { AutomationRun } from '../../../shared/automations/history/automation-run'
 import type { BotChangeScope } from '../../../shared/bots/bot-change-scope'
 import { extractZtcStructuredResult } from '../../../shared/ztc-events/ztc-event-matcher'
 import { resolveDynamicOrgBotTarget } from '../../../shared/ztc-bots/pelago-org-tree'
-import { runAutomationPrecheck } from '../../automations/dispatch/precheck-runner'
 import {
   enrichPelagoEventActor,
   notifyPelagoWorkerFailure,
@@ -17,6 +15,7 @@ import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import type { BotsDbWorkerClient } from '../db-worker/bots-db-worker-client'
 import type { ZtcCardsHost } from '../ztc-cards/ztc-cards-host'
 import { wakeBotFromZtcEvent } from './ztc-event-bot-wake'
+import { runEventPipelineRoute, runSandboxedEventCommand } from './ztc-event-command-runner'
 import { ZtcEventEngine } from './ztc-event-engine'
 import { ztcEventsStoreFile, type ZtcEventsRemote } from './ztc-events-ops'
 import { ZtcLocalWebhookServer } from './ztc-local-webhook'
@@ -49,43 +48,9 @@ export class ZtcEventsHost {
         const run = await deps.runtime().runAutomationNow(automationId)
         return `Triggered automation ${automationId} (run ${run.id})`
       },
-      runCommand: async ({ command, cwd, timeoutMs, env }) => {
-        const timeoutSeconds = Math.max(1, Math.min(120, Math.ceil((timeoutMs ?? 30_000) / 1000)))
-        const { exitCode, stdout, stderr, timedOut } = await runAutomationPrecheck({
-          precheck: { command, timeoutSeconds },
-          target: { type: 'local', cwd: cwd || homedir(), ...(env ? { env } : {}) }
-        })
-        return { exitCode, stdout, stderr, timedOut }
-      },
+      runCommand: (input) => runSandboxedEventCommand(deps.runtime(), input),
       notifyIm: async (input) => deps.runtime().imBridge.notifyOwnerIm(input),
-      runPipeline: async ({ pipelineId, input, worktreeId, event, ruleId }) => {
-        // Stored Event Rules passed Owner governance checks on save; honor rule owner authority
-        // for deterministic steps & sinks, while marking non-owner sources (webhooks, bots,
-        // automations, delegations, workers) so tool-capable sessions never inherit OWNER_ACTS_FOR.
-        const isTrustedOwnerSource =
-          event.source === 'cli' || event.source === 'owner' || event.source.startsWith('card:')
-        const isOwnerAuthorizedRule = Boolean(ruleId) || isTrustedOwnerSource
-        const isUntrustedEventSource = !isTrustedOwnerSource
-        const rawAncestors = Array.isArray(event.payload.ancestorPipelineIds)
-          ? event.payload.ancestorPipelineIds.filter((x): x is string => typeof x === 'string')
-          : []
-        const run = await deps.runtime().pelagoPipelines.engine.startRun({
-          pipelineId,
-          input,
-          worktreeId: worktreeId ?? null,
-          triggerKind: 'event',
-          provenance: isOwnerAuthorizedRule ? 'owner' : 'external',
-          actsForOwner: isOwnerAuthorizedRule,
-          initiatedByBotId: isUntrustedEventSource
-            ? (event.actorBotId ?? `event:${event.source}`)
-            : (event.actorBotId ?? null),
-          untrustedEventSource: isUntrustedEventSource,
-          correlationId: event.correlationId,
-          pipelineDepth: Math.max(0, event.depth) + 1,
-          ancestorPipelineIds: rawAncestors
-        })
-        return `Started pipeline "${pipelineId}" (${run.runId})`
-      },
+      runPipeline: (input) => runEventPipelineRoute(deps.runtime(), input),
       notifyChanged: deps.notify
     })
 

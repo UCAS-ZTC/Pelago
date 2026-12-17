@@ -32,6 +32,7 @@ import { publishDictationMeter } from './dictation-meter-store'
 import { useDictationSilenceStop } from './use-dictation-silence-stop'
 import { stopAfterSilenceSeconds } from '../../../../shared/speech/dictation/dictation-silence-stop'
 import { useDictationSpeechEvents } from './use-dictation-speech-events'
+import { loadSpeechCatalog } from './speech-model-update-check'
 import { useDictationSpeechModelSetup } from './use-dictation-speech-model-setup'
 import { shouldHoldForCleanup, useDictationCleanup } from './use-dictation-cleanup'
 import { NO_DICTATION_LIVE_TEXT } from '@/store/slices/dictation/dictation'
@@ -209,7 +210,9 @@ export function DictationController() {
 
     const modelId = settings?.voice?.sttModel
     if (!modelId) {
-      showDictationNoModelToast()
+      const catalog = await loadSpeechCatalog()
+      const hasLocalModels = catalog.some((model) => model.provider === 'local')
+      showDictationNoModelToast({ hasLocalModels })
       return
     }
 
@@ -323,7 +326,12 @@ export function DictationController() {
         dispatch({ type: 'cancel' })
         return
       }
-      showFailure(dictationStartFailureKind(message), () => showDictationStartErrorToast(message))
+      showFailure(dictationStartFailureKind(message), () => {
+        void loadSpeechCatalog().then((catalog) => {
+          const hasLocalModels = catalog.some((model) => model.provider === 'local')
+          showDictationStartErrorToast(message, { hasLocalModels })
+        })
+      })
     }
   }, [
     settings,

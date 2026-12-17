@@ -6,17 +6,25 @@ import {
   verifyPelagoArtifact,
   type PelagoArtifactsRuntimeTarget
 } from '@/components/pelago-evidence/pelago-artifacts-client'
+import { useSelectedPelagoHostId } from '@/components/ztc-dashboard/use-pelago-host-selection'
+import { ownBotHost } from '@/lib/bot-hosts'
 import { basename } from '@/lib/path'
 import { useAppStore } from '@/store/index'
 import { folderWorkspaceMatchesHost } from '@/store/slices/worktrees/listing/detected-worktree-meta'
 import { selectFolderWorkspaces } from '@/store/workspaces/catalog/workspace-record-fields'
-import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
+import {
+  parseRoutableExecutionHostId,
+  type ExecutionHostId
+} from '../../../../shared/execution-host/execution-host'
+import type { PelagoRoutableTier } from '../../../../shared/ztc-bots/pelago-model-registry-schema'
 import type {
   PelagoClaimInput,
   PelagoVerifiedArtifactSummary
 } from '../../../../shared/ztc-bots/pelago-verified-artifact-contract'
 
 export type ArtifactCreateMode = 'verify' | 'extract'
+export type ArtifactSourceInputMode = 'file' | 'text'
+export type ArtifactExtractModelTier = 'auto' | PelagoRoutableTier
 
 export const NO_WORKSPACE_VALUE = '__none__'
 
@@ -49,6 +57,27 @@ export function parseExtractClasses(raw: string): string[] | undefined {
     .map((entry) => entry.trim())
     .filter((entry) => entry.length > 0)
   return items.length > 0 ? items.slice(0, 24) : undefined
+}
+
+export function useSelectedArtifactsHost(): {
+  hostId: ExecutionHostId
+  hostTarget: PelagoArtifactsRuntimeTarget
+} {
+  const selectedHostId = useSelectedPelagoHostId()
+  const parsed = parseRoutableExecutionHostId(selectedHostId)
+  const fallback = ownBotHost()
+  const hostId = parsed ? selectedHostId : fallback.hostId
+  const envId =
+    parsed?.kind === 'runtime'
+      ? parsed.environmentId
+      : !parsed && fallback.target.kind === 'environment'
+        ? fallback.target.environmentId
+        : null
+  const hostTarget = useMemo<PelagoArtifactsRuntimeTarget>(
+    () => (envId === null ? { kind: 'local' } : { kind: 'environment', environmentId: envId }),
+    [envId]
+  )
+  return { hostId, hostTarget }
 }
 
 export function useArtifactWorkspaceOptions(hostId: ExecutionHostId): {
@@ -101,12 +130,18 @@ export function useArtifactWorkspaceOptions(hostId: ExecutionHostId): {
 
 export function validateManualArtifactCreateInput(args: {
   mode: ArtifactCreateMode
+  sourceMode?: ArtifactSourceInputMode
   filePath: string
+  sourceText?: string
   claimsText: string
   instructions: string
-}): 'missing-file' | 'missing-claims' | 'missing-instructions' | null {
-  if (!args.filePath.trim()) {
+}): 'missing-file' | 'missing-text' | 'missing-claims' | 'missing-instructions' | null {
+  const sourceMode = args.sourceMode ?? 'file'
+  if (sourceMode === 'file' && !args.filePath.trim()) {
     return 'missing-file'
+  }
+  if (sourceMode === 'text' && !(args.sourceText ?? '').trim()) {
+    return 'missing-text'
   }
   if (args.mode === 'verify' && parseManualVerifyClaims(args.claimsText).length === 0) {
     return 'missing-claims'
@@ -117,28 +152,59 @@ export function validateManualArtifactCreateInput(args: {
   return null
 }
 
+export function resolveArtifactExtractModelSpec(
+  modelTier: ArtifactExtractModelTier | undefined,
+  customModelSpec?: string
+): string | undefined {
+  const custom = customModelSpec?.trim()
+  if (custom) {
+    return custom
+  }
+  if (modelTier && modelTier !== 'auto') {
+    return `tier:${modelTier}`
+  }
+  return undefined
+}
+
 export async function runManualLocalArtifactCreate(args: {
   mode: ArtifactCreateMode
+  sourceMode?: ArtifactSourceInputMode
   filePath: string
+  sourceText?: string
   title: string
   workspaceId: string
   claimsText: string
   instructions: string
   classesText: string
+  modelTier?: ArtifactExtractModelTier
+  customModelSpec?: string
   hostTarget: PelagoArtifactsRuntimeTarget
 }): Promise<PelagoVerifiedArtifactSummary> {
-  const isAbsoluteFilePath = ABSOLUTE_FILE_PATH_RE.test(args.filePath)
+  const sourceMode = args.sourceMode ?? 'file'
+  const isTextSource = sourceMode === 'text'
+  const trimmedFilePath = args.filePath.trim()
+  const trimmedText = (args.sourceText ?? '').trim()
+  const isAbsoluteFilePath = ABSOLUTE_FILE_PATH_RE.test(trimmedFilePath)
   const effectiveWorktreeId =
-    !isAbsoluteFilePath && args.workspaceId !== NO_WORKSPACE_VALUE ? args.workspaceId : undefined
-  const effectiveTitle = args.title.trim() || basename(args.filePath) || args.filePath
+    !isTextSource && !isAbsoluteFilePath && args.workspaceId !== NO_WORKSPACE_VALUE
+      ? args.workspaceId
+      : undefined
+  const effectiveTitle =
+    args.title.trim() ||
+    (isTextSource ? 'Pasted Source Text' : basename(trimmedFilePath) || trimmedFilePath)
+  const sourceFields = isTextSource
+    ? { text: trimmedText, sourceLabel: effectiveTitle }
+    : {
+        filePath: trimmedFilePath,
+        ...(effectiveWorktreeId ? { worktreeId: effectiveWorktreeId } : {})
+      }
 
   if (args.mode === 'verify') {
     const claims = parseManualVerifyClaims(args.claimsText)
     const res = await verifyPelagoArtifact(
       {
         title: effectiveTitle,
-        filePath: args.filePath,
-        ...(effectiveWorktreeId ? { worktreeId: effectiveWorktreeId } : {}),
+        ...sourceFields,
         claims,
         groundingPolicy: 'annotate',
         producerKind: 'user_manual'
@@ -148,13 +214,17 @@ export async function runManualLocalArtifactCreate(args: {
     return toPelagoArtifactSummary(res.artifact)
   }
 
+  const effectiveModelSpec = resolveArtifactExtractModelSpec(
+    args.modelTier,
+    args.customModelSpec
+  )
   const res = await extractPelagoArtifact(
     {
       title: effectiveTitle,
-      filePath: args.filePath,
-      ...(effectiveWorktreeId ? { worktreeId: effectiveWorktreeId } : {}),
+      ...sourceFields,
       instructions: args.instructions.trim(),
       classes: parseExtractClasses(args.classesText),
+      ...(effectiveModelSpec ? { modelSpec: effectiveModelSpec } : {}),
       groundingPolicy: 'annotate',
       producerKind: 'user_manual'
     },

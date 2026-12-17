@@ -34,22 +34,12 @@ function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, Math.round(value)))
 }
 
-function isLeftTab(value: unknown): value is PelagoIdeLeftTab {
-  return (
-    value === 'explorer' ||
-    value === 'search' ||
-    value === 'source-control' ||
-    value === 'worktrees'
-  )
-}
-
-function isBottomTab(value: unknown): value is PelagoIdeBottomTab {
-  return value === 'terminal' || value === 'ports' || value === 'checks'
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
+const isLeftTab = (v: unknown): v is PelagoIdeLeftTab =>
+  v === 'explorer' || v === 'search' || v === 'source-control' || v === 'worktrees'
+const isBottomTab = (v: unknown): v is PelagoIdeBottomTab =>
+  v === 'terminal' || v === 'ports' || v === 'checks'
+const isRecord = (v: unknown): v is Record<string, unknown> =>
+  v !== null && typeof v === 'object' && !Array.isArray(v)
 
 function readStoredLayout(): PelagoIdeLayoutState {
   if (typeof window === 'undefined') {
@@ -144,29 +134,20 @@ export const usePelagoIdeLayout = (): PelagoIdeLayoutState =>
 
 export function setPelagoIdeLeftOpen(open: boolean): void {
   const cur = getState()
-  if (cur.leftOpen !== open) {
-    persistAndNotify({ ...cur, leftOpen: open })
-  }
+  if (cur.leftOpen !== open) { persistAndNotify({ ...cur, leftOpen: open }) }
 }
-
 export function togglePelagoIdeLeftOpen(): void {
   const cur = getState()
   persistAndNotify({ ...cur, leftOpen: !cur.leftOpen })
 }
-
 export function setPelagoIdeLeftTab(tab: PelagoIdeLeftTab): void {
   const cur = getState()
-  if (cur.leftTab !== tab || !cur.leftOpen) {
-    persistAndNotify({ ...cur, leftOpen: true, leftTab: tab })
-  }
+  if (cur.leftTab !== tab || !cur.leftOpen) { persistAndNotify({ ...cur, leftOpen: true, leftTab: tab }) }
 }
-
 export function setPelagoIdeLeftWidth(width: number, persist = true): void {
   const cur = getState()
   const clamped = clamp(width, 188, 420)
-  if (cur.leftWidth !== clamped || persist) {
-    persistAndNotify({ ...cur, leftWidth: clamped }, persist)
-  }
+  if (cur.leftWidth !== clamped || persist) { persistAndNotify({ ...cur, leftWidth: clamped }, persist) }
 }
 
 export function setPelagoIdeBottomOpen(open: boolean): void {
@@ -200,9 +181,16 @@ export function setPelagoIdeBottomHeight(height: number, persist = true): void {
   }
 }
 
-export function togglePelagoIdeBottomMaximized(): void {
+export function setPelagoIdeBottomMaximized(maximized: boolean): void {
   const cur = getState()
-  persistAndNotify({ ...cur, bottomOpen: true, bottomMaximized: !cur.bottomMaximized }, false)
+  const nextOpen = maximized ? true : cur.bottomOpen
+  if (cur.bottomMaximized !== maximized || cur.bottomOpen !== nextOpen) {
+    persistAndNotify({ ...cur, bottomOpen: nextOpen, bottomMaximized: maximized }, false)
+  }
+}
+
+export function togglePelagoIdeBottomMaximized(): void {
+  setPelagoIdeBottomMaximized(!getState().bottomMaximized)
 }
 
 export function setPelagoIdeRightAgentOpen(open: boolean): void {
@@ -235,7 +223,9 @@ export function setPelagoIdeDedicatedEditorWorktree(
     ? lastActiveIdeTarget?.worktreeId === worktreeId && lastActiveIdeTarget.hostId === hostId
       ? lastActiveIdeTarget
       : { worktreeId, hostId }
-    : lastActiveIdeTarget
+    : enabled
+      ? null
+      : lastActiveIdeTarget
   if (
     dedicatedEditorWorktreeId === worktreeId &&
     dedicatedEditorEnabled === enabled &&
@@ -275,6 +265,20 @@ export function revealPelagoIdeBottomTerminal(worktreeId?: string | null): boole
   }
   setPelagoIdeBottomOpen(true)
   setPelagoIdeBottomTab('terminal')
+  return true
+}
+
+/** Toggles the Engineering Mode bottom integrated terminal dock (opening/switching to Terminal, or collapsing when already shown). */
+export function togglePelagoIdeBottomTerminal(worktreeId?: string | null): boolean {
+  if (!isPelagoIdeDedicatedEditorActive(worktreeId)) {
+    return false
+  }
+  const cur = getState()
+  if (!cur.bottomOpen || cur.bottomTab !== 'terminal') {
+    persistAndNotify({ ...cur, bottomOpen: true, bottomTab: 'terminal' })
+  } else {
+    setPelagoIdeBottomOpen(false)
+  }
   return true
 }
 

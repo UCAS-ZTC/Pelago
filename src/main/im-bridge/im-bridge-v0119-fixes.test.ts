@@ -1,8 +1,10 @@
 // Regression tests for v0.1.19 IM Bridge fixes: gate_escalated push alerts, /pipeline approve & reject, and Feishu proxy honoring.
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { defaultImBridgeConfigFile } from '../../shared/im-bridge/im-bridge-schemas'
 import type { PelagoPipelineRun } from '../../shared/ztc-bots/pelago-pipeline-contract'
 import type { ZtcEventEnvelope } from '../../shared/ztc-events/ztc-event-types'
+import * as envProxyMod from '../model-fabric/model-fabric-env-proxy'
+import * as mainHttpClientMod from '../network/http-client'
 import { classifyBuiltInImPush } from './im-bridge-event-push'
 import { parseImSlashCommand } from './im-bridge-inbound-types'
 import {
@@ -130,4 +132,71 @@ describe('v0.1.19 IM Bridge Fixes', () => {
     transports.stopAll()
     spy.mockRestore()
   })
+
+  it('always routes env-proxy requests through defaultEnvProxyFetch even when Electron proxySession exists and returns DIRECT or useSystemProxy is false', async () => {
+    const prevHttpsProxy = process.env.HTTPS_PROXY
+    const prevNoProxy = process.env.NO_PROXY
+    process.env.HTTPS_PROXY = 'http://127.0.0.1:7890'
+    delete process.env.NO_PROXY
+    try {
+      const envFetchSpy = vi.fn(async () => new Response('env-proxy-ok', { status: 200 }))
+      vi.spyOn(envProxyMod, 'createDefaultEnvProxyFetch').mockReturnValue(envFetchSpy)
+
+      const httpClientFetchSpy = vi.fn(async () => new Response('electron-net-ok', { status: 200 }))
+      const resolveProxySpy = vi.fn(async () => 'DIRECT')
+      vi.spyOn(mainHttpClientMod, 'getMainHttpClient').mockReturnValue({
+        proxySession: () => ({ resolveProxy: resolveProxySpy }),
+        fetch: httpClientFetchSpy
+      } as never)
+
+      // 1. useSystemProxy=true, proxySession returns DIRECT -> MUST use defaultEnvProxyFetch (NOT httpClient.fetch!)
+      const fetchWithSystem = proxyFetchMod.createImUpstreamFetch({ useSystemProxy: true })
+      const resDirect = await fetchWithSystem({
+        url: 'https://api.telegram.org/bot123/getMe',
+        method: 'GET',
+        headers: {}
+      })
+      expect(await resDirect.text()).toBe('env-proxy-ok')
+      expect(resolveProxySpy).toHaveBeenCalledTimes(1)
+      expect(envFetchSpy).toHaveBeenCalledTimes(1)
+      expect(httpClientFetchSpy).not.toHaveBeenCalled()
+
+      // 2. useSystemProxy=false, proxySession present -> MUST still use defaultEnvProxyFetch (NOT httpClient.fetch!)
+      resolveProxySpy.mockResolvedValue('PROXY 127.0.0.1:9999')
+      const fetchNoSystem = proxyFetchMod.createImUpstreamFetch({ useSystemProxy: false })
+      const resNoSystem = await fetchNoSystem({
+        url: 'https://open.feishu.cn/open-apis/auth/v3/tenant_access_token/internal',
+        method: 'POST',
+        headers: {}
+      })
+      expect(await resNoSystem.text()).toBe('env-proxy-ok')
+      expect(envFetchSpy).toHaveBeenCalledTimes(2)
+      expect(httpClientFetchSpy).not.toHaveBeenCalled()
+
+      // 3. useSystemProxy=true, proxySession returns non-DIRECT proxy -> uses httpClient.fetch
+      const resSystem = await fetchWithSystem({
+        url: 'https://api.telegram.org/bot123/getMe',
+        method: 'GET',
+        headers: {}
+      })
+      expect(await resSystem.text()).toBe('electron-net-ok')
+      expect(httpClientFetchSpy).toHaveBeenCalledTimes(1)
+      expect(envFetchSpy).toHaveBeenCalledTimes(2)
+    } finally {
+      if (prevHttpsProxy === undefined) {
+        delete process.env.HTTPS_PROXY
+      } else {
+        process.env.HTTPS_PROXY = prevHttpsProxy
+      }
+      if (prevNoProxy === undefined) {
+        delete process.env.NO_PROXY
+      } else {
+        process.env.NO_PROXY = prevNoProxy
+      }
+    }
+  })
+})
+
+afterEach(() => {
+  vi.restoreAllMocks()
 })

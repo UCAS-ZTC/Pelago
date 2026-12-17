@@ -220,7 +220,9 @@ export function registerSettingsAndSidebarIpcBridge(unsubs: (() => void)[]): voi
         !canShowRightSidebarForState({
           activeView: store.activeView,
           hasActiveWorktree: store.activeWorktreeId !== null,
-          creationLayoutActive: selectWorktreeCreationSurfaceShown(store)
+          creationLayoutActive: selectWorktreeCreationSurfaceShown(store),
+          rightSidebarOpen: store.rightSidebarOpen,
+          rightSidebarTab: store.rightSidebarTab
         })
       ) {
         return

@@ -21,8 +21,13 @@ import { useAppStore } from '@/store/index'
 import { tuiAgentDisplayName } from '../../../../shared/agent-launch/catalog/tui-agent-display-names'
 import type { RuntimeClientTarget } from '../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import { PELAGO_DIRECT_UNASSIGNED_BOT_ID } from '../../../../shared/ztc-bots/pelago-finops-roi'
-import type { PelagoModelFinopsSummary } from '../../../../shared/ztc-bots/pelago-model-finops-types'
+import type {
+  PelagoModelBreakdownRow,
+  PelagoModelFinopsSummary
+} from '../../../../shared/ztc-bots/pelago-model-finops-types'
 import { StatCard } from './StatCard'
+
+type BreakdownModelRow = PelagoModelBreakdownRow & { cacheReadTokens?: number }
 
 function formatUsd(value: number): string {
   if (!Number.isFinite(value) || value === 0) {
@@ -109,9 +114,10 @@ export function PelagoStatsFinopsSection({
     void loadSummary(windowDays)
   }, [loadSummary, refreshSeq, windowDays])
 
-  const totalTokens = data ? data.totalInputTokens + data.totalOutputTokens : 0
+  const totalCacheRead = data?.totalCacheReadTokens ?? 0
+  const totalTokens = data ? data.totalInputTokens + data.totalOutputTokens + totalCacheRead : 0
   const totalUsd = data ? data.measuredCostUsd + data.estimatedCostUsd : 0
-  const sortedModels = useMemo(() => {
+  const sortedModels = useMemo<BreakdownModelRow[]>(() => {
     if (!data) {
       return []
     }
@@ -255,7 +261,11 @@ export function PelagoStatsFinopsSection({
               icon={<Cpu className="size-4" />}
             />
             <StatCard
-              label={t('pelago.stats.kpiTokens', 'Total tokens')}
+              label={
+                totalCacheRead > 0
+                  ? `${t('pelago.stats.kpiTokens', 'Total tokens')} (${t('pelago.stats.cacheHitHint', '{{cached}} cache', { cached: formatCompactTokens(totalCacheRead) })})`
+                  : t('pelago.stats.kpiTokens', 'Total tokens')
+              }
               value={formatCompactTokens(totalTokens)}
               icon={<Layers className="size-4" />}
             />
@@ -303,7 +313,12 @@ export function PelagoStatsFinopsSection({
                       row.model === row.agent
                         ? (tuiAgentDisplayName(row.agent as never) ?? row.agent)
                         : row.model
-                    const rowTokens = row.inputTokens + row.outputTokens
+                    const rowCacheRead = row.cacheReadTokens ?? 0
+                    const rowTokens = row.inputTokens + row.outputTokens + rowCacheRead
+                    const rowCacheHint =
+                      rowCacheRead > 0
+                        ? ` (${t('pelago.stats.cacheHitHint', '{{cached}} cache', { cached: formatCompactTokens(rowCacheRead) })})`
+                        : ''
                     const rowUsd = row.measuredCostUsd + row.estimatedCostUsd
                     const widthPct = Math.max(4, Math.round((row.calls / maxModelCalls) * 100))
                     return (
@@ -312,8 +327,11 @@ export function PelagoStatsFinopsSection({
                           <span className="truncate font-medium text-foreground" title={label}>
                             {label}
                           </span>
-                          <span className="shrink-0 font-mono text-2xs text-muted-foreground tabular-nums">
-                            {`${row.calls.toLocaleString(intlLocale)} · ${formatCompactTokens(rowTokens)} · ${formatUsd(rowUsd)}`}
+                          <span
+                            className="shrink-0 font-mono text-2xs text-muted-foreground tabular-nums"
+                            title={`in ${row.inputTokens.toLocaleString(intlLocale)} · out ${row.outputTokens.toLocaleString(intlLocale)}${rowCacheRead > 0 ? ` · cache ${rowCacheRead.toLocaleString(intlLocale)}` : ''}`}
+                          >
+                            {`${row.calls.toLocaleString(intlLocale)} · ${formatCompactTokens(rowTokens)}${rowCacheHint} · ${formatUsd(rowUsd)}`}
                           </span>
                         </div>
                         <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">

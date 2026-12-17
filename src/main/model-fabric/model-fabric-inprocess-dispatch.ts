@@ -19,6 +19,7 @@ import {
 import { openInProcessUpstream } from './model-fabric-inprocess-upstream'
 import {
   emptyIrUsage,
+  hasAnyIrUsage,
   type ModelFabricIrRequest,
   type ModelFabricIrResponse,
   type ModelFabricIrUsage
@@ -65,26 +66,29 @@ function recordInProcessAffinityAndUsage(
   meta: ModelFabricInProcessRequestMeta,
   opened: OpenedInProcessResponse,
   usage: ModelFabricIrUsage | null,
-  cacheAcc: ModelFabricCacheSignal
+  cacheAcc: ModelFabricCacheSignal,
+  recordAffinity = true
 ): void {
   const { provider, modelId } = opened.target
   const hasSig = cacheAcc.ephemeral5mTokens > 0 || cacheAcc.ephemeral1hTokens > 0
   const cacheSignal = hasSig ? { ...cacheAcc } : undefined
-  const ttlMs = resolveMeasuredCacheTtlMs({
-    protocol: provider.protocol,
-    baseUrl: provider.baseUrl,
-    usage,
-    cacheSignal,
-    approxInputTokens: opened.approxInputTokens
-  })
-  if (ttlMs !== null && opened.scopeKey) {
-    deps.affinity.record({
-      scopeKey: opened.scopeKey,
-      providerId: provider.id,
-      modelId,
-      keyId: opened.usedKeyId ?? '__keyless__',
-      ttlMs
+  if (recordAffinity) {
+    const ttlMs = resolveMeasuredCacheTtlMs({
+      protocol: provider.protocol,
+      baseUrl: provider.baseUrl,
+      usage,
+      cacheSignal,
+      approxInputTokens: opened.approxInputTokens
     })
+    if (ttlMs !== null && opened.scopeKey) {
+      deps.affinity.record({
+        scopeKey: opened.scopeKey,
+        providerId: provider.id,
+        modelId,
+        keyId: opened.usedKeyId ?? '__keyless__',
+        ttlMs
+      })
+    }
   }
   deps.emitUsage(meta, {
     providerId: provider.id,
@@ -171,9 +175,14 @@ export async function streamIrInProcess(
     disposed = true
     clearPreStartAbort()
     if (finishedCleanly && isAlive()) {
-      recordInProcessAffinityAndUsage(deps, meta, opened, accUsage, cacheAcc)
-    } else if (!finishedCleanly) {
-      void opened.response.body?.cancel().catch(() => undefined)
+      recordInProcessAffinityAndUsage(deps, meta, opened, accUsage, cacheAcc, true)
+    } else {
+      if (!finishedCleanly) {
+        void opened.response.body?.cancel().catch(() => undefined)
+      }
+      if (hasAnyIrUsage(accUsage)) {
+        recordInProcessAffinityAndUsage(deps, meta, opened, { ...accUsage }, cacheAcc, false)
+      }
     }
     opened.release()
   }

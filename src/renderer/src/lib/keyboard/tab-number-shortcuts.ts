@@ -8,6 +8,10 @@ import { activateWebRuntimeSessionTab } from '@/runtime/web-session-tabs-sync/ac
 import { isWebRuntimeSessionActive } from '@/runtime/web-session-tabs-sync/identity/web-runtime-session-environment'
 import { cancelPendingBotThreadOpen } from '@/lib/agent-session/open/bot-thread-open-lifecycle'
 import { cancelPendingChatOpen } from '@/lib/agent-session/open/chat-open-intent'
+import {
+  resolvePelagoIdeEditorFileByIndex,
+  shouldTargetPelagoIdeDedicatedEditorTabs
+} from '@/pelago-shell/pelago-ide-editor-continuity'
 import { displayedTabOrder } from '@/components/bots/bot-home-tab-order'
 import type { HomeBotLookup } from '@/components/tab-bar/model/pinned-home-tab'
 
@@ -60,8 +64,31 @@ export function resolveTabNumberShortcutTarget(
 
 export function activateTabNumberShortcut(index: number): boolean {
   const store = useAppStore.getState()
+  if (
+    store.activeView === 'terminal' &&
+    store.activeWorktreeId &&
+    shouldTargetPelagoIdeDedicatedEditorTabs(store, store.activeWorktreeId)
+  ) {
+    const ideFile = resolvePelagoIdeEditorFileByIndex(store, index)
+    if (!ideFile) {
+      return false
+    }
+    cancelPendingBotThreadOpen()
+    cancelPendingChatOpen()
+    store.setActiveFile(ideFile.id, store.activeWorktreeId)
+    return true
+  }
   const target = resolveTabNumberShortcutTarget(store, index)
   if (!target) {
+    if (store.activeView === 'terminal' && store.activeWorktreeId) {
+      const ideFile = resolvePelagoIdeEditorFileByIndex(store, index)
+      if (ideFile) {
+        cancelPendingBotThreadOpen()
+        cancelPendingChatOpen()
+        store.setActiveFile(ideFile.id, store.activeWorktreeId)
+        return true
+      }
+    }
     return false
   }
 

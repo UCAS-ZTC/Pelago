@@ -3,6 +3,7 @@ import { createWebRuntimeSessionTerminal } from '@/runtime/hosted-terminals/crea
 import { isWebRuntimeSessionActive } from '@/runtime/web-session-tabs-sync/identity/web-runtime-session-environment'
 import { resolveTerminalWorktreeRoute } from '@/lib/workspace/ownership/terminal-worktree-route'
 import { persistAgentLaunchTabOrder } from '@/lib/agent-session/launch/pane/launch-agent-tab-order'
+import { revealPelagoIdeBottomTerminal } from '@/pelago-shell/pelago-ide-layout-store'
 import { createNonSecureContextUuid as createBrowserUuid } from '../../../../../shared/identifiers/non-secure-context-uuid'
 
 export function createNewTerminalTab(
@@ -40,12 +41,15 @@ export function createNewTerminalTab(
       },
       { userAct: true, ...(onSettled ? { notifyFailure: false } : {}) }
     )
-    if (onSettled) {
-      void launch.then(
-        (outcome) => onSettled(outcome.status === 'created'),
-        () => onSettled(false)
-      )
-    }
+    void launch.then(
+      (outcome) => {
+        if (outcome.status === 'created') {
+          revealPelagoIdeBottomTerminal(activeWorktreeId)
+        }
+        onSettled?.(outcome.status === 'created')
+      },
+      () => onSettled?.(false)
+    )
     return
   }
   const tabId = createBrowserUuid()
@@ -57,5 +61,6 @@ export function createNewTerminalTab(
   state.setActiveTabType('terminal', activeWorktreeId)
   // Save visual order with the new terminal last or fallback ordering puts terminals first.
   persistAgentLaunchTabOrder(activeWorktreeId, tabId)
+  revealPelagoIdeBottomTerminal(activeWorktreeId)
   options?.onSettled?.(true)
 }

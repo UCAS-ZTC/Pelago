@@ -3,7 +3,6 @@ import type { Bot, BotAgent } from '../../../shared/bot-types'
 import { isBotGroupMemberSession } from '../../../shared/bots/bot-group'
 import { formatModelRegistryKey } from '../../../shared/ztc-bots/pelago-model-registry-defaults'
 import type { PelagoRoutableTier } from '../../../shared/ztc-bots/pelago-model-registry-schema'
-import { resolveEffectiveRecordModelFabric } from '../../model-fabric/model-fabric-usage-costing'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { requireStructuredHost } from '../bot-structured-host'
 import { switchBotSessionProviderInPlace } from '../pelago-bot-provider-switch'
@@ -13,100 +12,27 @@ import { resolveBotModelRouteRuntime } from './pelago-model-router-runtime'
 import { isTrackedModelSubrunSession } from './pelago-model-usage-recorder'
 import {
   finalizeFailoverNoticeAndRetry,
-  resetQuotaFailoverRetryForTest,
   type FailoverAutoRetryContext
 } from './pelago-quota-failover-retry'
+import {
+  canTriggerQuotaFailover,
+  handledFailoverRequests,
+  inFlightFailovers,
+  MAX_FAILOVER_PER_TURN,
+  recentFailoverEntries,
+  recordQuotaFailoverAttempt,
+  rememberHandledFailoverRequest,
+  resetQuotaFailoverForTest,
+  resolveFailedModelFabricTarget
+} from './pelago-quota-failover-state'
 
 export { isRateLimitFailureText } from './pelago-quota-failover-retry'
-
-export const MAX_FAILOVER_PER_TURN = 2
-const FAILOVER_WINDOW_MS = 15 * 60 * 1000
-const MAX_TRACKED_SESSIONS = 1024
-const MAX_HANDLED_REQUESTS = 2048
-
-type FailoverEntry = {
-  ts: number
-  agent?: BotAgent
-  providerScope?: string
-  modelKey?: string
-}
-
-const sessionFailovers = new Map<string, FailoverEntry[]>()
-const inFlightFailovers = new Set<string>()
-const handledFailoverRequests = new Set<string>()
-
-function recentEntries(sessionId: string, now: number): FailoverEntry[] {
-  return (sessionFailovers.get(sessionId) ?? []).filter(
-    (entry) => now - entry.ts < FAILOVER_WINDOW_MS
-  )
-}
-
-export function canTriggerQuotaFailover(
-  sessionId: string,
-  now = Date.now()
-): { allowed: true; attempt: number } | { allowed: false; retryAfterMs: number } {
-  const recent = recentEntries(sessionId, now)
-  if (recent.length >= MAX_FAILOVER_PER_TURN) {
-    sessionFailovers.set(sessionId, recent)
-    return {
-      allowed: false,
-      retryAfterMs: Math.max(1000, FAILOVER_WINDOW_MS - (now - recent[0].ts))
-    }
-  }
-  return { allowed: true, attempt: recent.length + 1 }
-}
-
-export function recordQuotaFailoverAttempt(
-  sessionId: string,
-  now = Date.now(),
-  failedAgent?: BotAgent,
-  failedModel?: string,
-  failedProviderId?: string
-): void {
-  const recent = recentEntries(sessionId, now)
-  const providerScope = failedAgent
-    ? modelRouteProviderScope(failedAgent, failedProviderId)
-    : undefined
-  const modelKey =
-    failedAgent && failedModel
-      ? formatModelRegistryKey(failedAgent, failedModel, failedProviderId).toLowerCase()
-      : undefined
-  recent.push({
-    ts: now,
-    ...(failedAgent ? { agent: failedAgent } : {}),
-    ...(providerScope ? { providerScope } : {}),
-    ...(modelKey ? { modelKey } : {})
-  })
-  sessionFailovers.delete(sessionId)
-  if (sessionFailovers.size >= MAX_TRACKED_SESSIONS) {
-    const oldest = sessionFailovers.keys().next().value
-    if (oldest !== undefined) {
-      sessionFailovers.delete(oldest)
-    }
-  }
-  sessionFailovers.set(sessionId, recent)
-}
-
-export function resetQuotaFailoverForTest(sessionId?: string): void {
-  if (sessionId) {
-    sessionFailovers.delete(sessionId)
-    inFlightFailovers.delete(sessionId)
-  } else {
-    sessionFailovers.clear()
-    inFlightFailovers.clear()
-    handledFailoverRequests.clear()
-    resetQuotaFailoverRetryForTest()
-  }
-}
-
-function rememberHandledRequest(dedupKey: string): void {
-  if (handledFailoverRequests.size >= MAX_HANDLED_REQUESTS) {
-    const oldest = handledFailoverRequests.values().next().value
-    if (oldest !== undefined) {
-      handledFailoverRequests.delete(oldest)
-    }
-  }
-  handledFailoverRequests.add(dedupKey)
+export {
+  canTriggerQuotaFailover,
+  MAX_FAILOVER_PER_TURN,
+  recordQuotaFailoverAttempt,
+  resetQuotaFailoverForTest,
+  resolveFailedModelFabricTarget
 }
 
 export type QuotaFailoverResult =
@@ -173,7 +99,7 @@ export async function attemptBotQuotaFailover(
       guard.attempt
     )
     if (res.switched && dedupKey) {
-      rememberHandledRequest(dedupKey)
+      rememberHandledFailoverRequest(dedupKey)
     }
     return res
   } finally {
@@ -200,30 +126,47 @@ async function executeQuotaFailover(
   }
   const host = await requireStructuredHost(runtime).catch(() => null)
   const liveRecord = host?.deps.store.getRecord(sessionId)
-  const liveEffectiveProviderId = liveRecord
-    ? resolveEffectiveRecordModelFabric(bot, liveRecord)?.selection.providerId
-    : bot.modelFabric?.providerId
+  const liveResolved = resolveFailedModelFabricTarget({
+    bot,
+    failedAgent,
+    record: liveRecord
+  })
+  const liveEffectiveProviderId = liveResolved.providerId
   if (
     liveRecord &&
     (liveRecord.provider !== failedAgent ||
       Boolean(liveRecord.pendingProviderSwitch) ||
       (options.expectedFence !== undefined &&
         liveRecord.lease.runtimeFence !== options.expectedFence) ||
-      ('failedProviderId' in options && liveEffectiveProviderId !== options.failedProviderId))
+      ('failedProviderId' in options &&
+        options.failedProviderId !== undefined &&
+        liveEffectiveProviderId !== options.failedProviderId))
   ) {
     return { switched: false, reason: 'stale_provider_state' }
   }
 
   // Chain all prior in-window failed provider scopes & model keys so attempt 2 never ping-pongs A -> B -> A,
   // while still allowing same-harness failover across distinct Model Fabric providers (e.g. native -> BYOK).
-  const failedProviderId =
-    'failedProviderId' in options ? options.failedProviderId : liveEffectiveProviderId
+  const failedTarget = resolveFailedModelFabricTarget({
+    bot,
+    failedAgent,
+    record: liveRecord,
+    failedModel: options.failedModel,
+    explicitProviderId: options.failedProviderId
+  })
+  const failedProviderId = failedTarget.providerId
+  const failedBareModel = failedTarget.bareModel
   const failedScope = modelRouteProviderScope(failedAgent, failedProviderId)
-  const prior = recentEntries(sessionId, Date.now())
+  const prior = recentFailoverEntries(sessionId, Date.now())
   const excludeAgents = new Set<BotAgent>(options.excludeAgents ?? [])
   const excludeProviders = new Set<string>([failedScope])
   const excludeKeys = new Set<string>()
-  if (options.failedModel) {
+  if (failedBareModel) {
+    excludeKeys.add(
+      formatModelRegistryKey(failedAgent, failedBareModel, failedProviderId).toLowerCase()
+    )
+  }
+  if (options.failedModel && options.failedModel !== failedBareModel) {
     excludeKeys.add(
       formatModelRegistryKey(failedAgent, options.failedModel, failedProviderId).toLowerCase()
     )
@@ -299,7 +242,7 @@ async function executeQuotaFailover(
     sessionId,
     Date.now(),
     failedAgent,
-    options.failedModel,
+    failedBareModel ?? options.failedModel,
     failedProviderId
   )
 

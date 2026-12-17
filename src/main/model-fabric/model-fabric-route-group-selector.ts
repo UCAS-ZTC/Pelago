@@ -1,7 +1,10 @@
 // Cross-provider Route Group candidate ordering (`Order`/`Rotate`/`Smart`/`Pace`/`Cheapest`).
+import type { BotAgent } from '../../shared/bot-types'
 import type { ModelFabricRouteGroup } from '../../shared/model-fabric/model-fabric-routing-schemas'
 import type { ModelFabricProvider } from '../../shared/model-fabric/model-fabric-schemas'
 import { lookupBuiltinModelPricing } from '../../shared/ztc-bots/pelago-model-registry-defaults'
+import type { PelagoModelClassificationOverride } from '../../shared/ztc-bots/pelago-model-registry-schema'
+import { resolveEffectiveModelClassification } from '../bots/pelago-model-routing/pelago-model-budget'
 import type { CacheAffinityEntry } from './model-fabric-cache-affinity'
 import type { KeyCooldownTracker } from './model-fabric-key-cooldown'
 import {
@@ -29,13 +32,30 @@ const OUTPUT_TO_INPUT_WEIGHT = 0.25
 export function estimateTargetEffectiveCostPer1M(
   provider: ModelFabricProvider,
   modelId: string,
-  isWarmSticky: boolean
+  isWarmSticky: boolean,
+  overrides: readonly PelagoModelClassificationOverride[] = [],
+  agent: BotAgent = 'pelago-direct'
 ): number {
-  if (isLocalModelFabricProvider(provider)) {
+  const defaultLocal = isLocalModelFabricProvider(provider)
+  const cls =
+    overrides.length > 0
+      ? resolveEffectiveModelClassification(
+          agent,
+          modelId,
+          overrides,
+          provider.id,
+          { billingKind: defaultLocal ? 'local' : 'api' },
+          true
+        )
+      : null
+  if (cls ? cls.billingKind === 'local' : defaultLocal) {
     return 0
   }
   const entry = provider.models.find((m) => m.id.toLowerCase() === modelId.toLowerCase())
-  const pricing = entry?.pricing ?? lookupBuiltinModelPricing('pelago-direct', modelId)
+  const pricing =
+    (cls?.pricingSource === 'user' ? cls.pricing : undefined) ??
+    entry?.pricing ??
+    lookupBuiltinModelPricing('pelago-direct', modelId)
   if (!pricing) {
     return Number.POSITIVE_INFINITY
   }
@@ -150,6 +170,8 @@ export function selectRouteGroupCandidates(params: {
   health: KeyHealthTracker
   approxInputTokens?: number
   now?: number
+  overrides?: readonly PelagoModelClassificationOverride[]
+  agent?: BotAgent
 }): { ordered: ResolvedRouteGroupTarget[]; paceWaitMs: number } {
   const { group, resolvedProviders, sticky, cooldowns, health } = params
   const now = params.now ?? Date.now()
@@ -209,7 +231,13 @@ export function selectRouteGroupCandidates(params: {
     const scored = ready.map((target, idx) => ({
       target,
       idx,
-      cost: estimateTargetEffectiveCostPer1M(target.provider, target.modelId, idx === stickyIndex)
+      cost: estimateTargetEffectiveCostPer1M(
+        target.provider,
+        target.modelId,
+        idx === stickyIndex,
+        params.overrides,
+        params.agent
+      )
     }))
     scored.sort((a, b) => {
       if (a.cost !== b.cost) {

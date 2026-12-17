@@ -174,20 +174,28 @@ export async function rollbackPelagoAuditRecord(
             : parsedPrevFabric?.success
               ? parsedPrevFabric.data
               : undefined
+        const after = parseSnapshot(audit.afterJson)
+        const prevInheritFlag = (
+          key: 'inheritSharedSoul' | 'inheritSharedMemory' | 'inheritSharedSkills'
+        ): boolean | undefined =>
+          typeof before[key] === 'boolean' ? before[key] : after[key] === false ? true : undefined
+        const prevInheritSharedSoul = prevInheritFlag('inheritSharedSoul')
+        const prevInheritSharedMemory = prevInheritFlag('inheritSharedMemory')
+        const prevInheritSharedSkills = prevInheritFlag('inheritSharedSkills')
         const restored = await runtime.bots.update(audit.targetId, {
           ...(prevAgent !== undefined ? { agent: prevAgent } : {}),
           ...(prevLaunch !== undefined ? { launch: prevLaunch } : {}),
           ...(prevFabric !== undefined ? { modelFabric: prevFabric } : {}),
           ...(launchByAgentPatch !== undefined ? { launchByAgent: launchByAgentPatch } : {}),
           ...(typeof before.paused === 'boolean' ? { paused: before.paused } : {}),
-          ...(typeof before.inheritSharedSoul === 'boolean'
-            ? { inheritSharedSoul: before.inheritSharedSoul }
+          ...(prevInheritSharedSoul !== undefined
+            ? { inheritSharedSoul: prevInheritSharedSoul }
             : {}),
-          ...(typeof before.inheritSharedMemory === 'boolean'
-            ? { inheritSharedMemory: before.inheritSharedMemory }
+          ...(prevInheritSharedMemory !== undefined
+            ? { inheritSharedMemory: prevInheritSharedMemory }
             : {}),
-          ...(typeof before.inheritSharedSkills === 'boolean'
-            ? { inheritSharedSkills: before.inheritSharedSkills }
+          ...(prevInheritSharedSkills !== undefined
+            ? { inheritSharedSkills: prevInheritSharedSkills }
             : {})
         })
         if (prevAgent !== undefined && prevAgent !== target.agent) {
@@ -195,7 +203,7 @@ export async function rollbackPelagoAuditRecord(
         }
         if (
           (prevAgent !== undefined && prevAgent !== target.agent) ||
-          typeof before.inheritSharedSkills === 'boolean'
+          prevInheritSharedSkills !== undefined
         ) {
           await syncZtcSharedSkillsForBot(
             botHomeFolder(restored),

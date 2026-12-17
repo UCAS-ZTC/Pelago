@@ -89,6 +89,7 @@ export type PipelinePauseSignalOptions = {
   escalateLoopTitle?: string
   escalateMaxIterations?: number
   approvalTimeoutAt?: number | null
+  skipApprovalProposal?: boolean
 }
 
 export class PipelinePauseSignal extends Error {
@@ -120,6 +121,7 @@ export type PipelineNodeRuntimeState = {
   definition: PelagoPipelineDefinition
   stepsById: Record<string, Record<string, unknown>>
   priorCompletedStepsByNodeId?: ReadonlyMap<string, PelagoPipelineStepExecution>
+  priorPausedStepsByNodeId?: ReadonlyMap<string, PelagoPipelineStepExecution>
   lastOutput: Record<string, unknown> | null
   lastArtifactIds: string[]
   lastVerification: PelagoVerificationSummary | null
@@ -143,6 +145,7 @@ export type SubpipelineExecOutcome = {
   costUsd: number
   errorMessage?: string | null
   pausedReason?: string | null
+  pendingApprovalProposalId?: string | null
 }
 
 export type RemoteStepExecOutcome = {

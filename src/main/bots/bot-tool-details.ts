@@ -39,6 +39,7 @@ export function botToolDetailsOf(
             name: server.name,
             url: server.url,
             transport: 'http',
+            ...(server.allowPrivateNetwork === true ? { allowPrivateNetwork: true } : {}),
             headers: server.credential
               ? botToolCredentialHeaderNames(folder, server.credential).map((key) => ({
                   key,
@@ -105,6 +106,7 @@ export function resolveBotToolInput(
         name: draft.name,
         url: draft.url,
         transport: 'http',
+        ...(draft.allowPrivateNetwork === true ? { allowPrivateNetwork: true } : {}),
         headers: secrets,
         ...(signIn ? { credential: signIn } : {})
       }

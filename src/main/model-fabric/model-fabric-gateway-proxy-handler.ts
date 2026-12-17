@@ -1,14 +1,7 @@
 // Authenticated pass-through proxying, Route-Group failover, cache affinity & 4x4 IR streaming.
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import type { ModelFabricProtocol } from '../../shared/model-fabric/model-fabric-identifiers'
 import type { CacheAffinityCoordinator } from './model-fabric-cache-affinity'
-import {
-  emptyCacheSignal,
-  estimateApproxInputTokens,
-  mergeCacheSignalMax,
-  resolveMeasuredCacheTtlMs,
-  type ModelFabricCacheSignal
-} from './model-fabric-cache-signal'
+import { estimateApproxInputTokens } from './model-fabric-cache-signal'
 import {
   resolveGatewayErrorStyle,
   sendGatewayJsonError,
@@ -33,6 +26,10 @@ import {
   type ResolvedGrantPlan
 } from './model-fabric-gateway-target-resolution'
 import { isJsonRecord, type ModelFabricIrUsage } from './model-fabric-ir-types'
+import {
+  createGatewayUsageFinisher,
+  type ProxyUsageReport
+} from './model-fabric-gateway-usage-finisher'
 import type { KeyCooldownTracker } from './model-fabric-key-cooldown'
 import type { KeyHealthTracker } from './model-fabric-key-health'
 import type { UpstreamFetchFn } from './model-fabric-pinned-fetch'
@@ -57,13 +54,7 @@ const SSE_RESPONSE_HEADERS = {
   connection: 'keep-alive'
 }
 
-export type ProxyUsageReport = {
-  providerId: string
-  modelId: string
-  protocol: ModelFabricProtocol
-  usage: ModelFabricIrUsage | null
-  cacheSignal?: ModelFabricCacheSignal
-}
+export type { ProxyUsageReport } from './model-fabric-gateway-usage-finisher'
 
 export async function proxyAuthenticatedGatewayRequest(params: {
   req: IncomingMessage
@@ -154,41 +145,20 @@ export async function proxyAuthenticatedGatewayRequest(params: {
   const secrets = plan.allSecrets
   const contentType = (upRes.headers.get('content-type') ?? '').toLowerCase()
   const isSse = contentType.includes('text/event-stream')
-  const cacheAcc = emptyCacheSignal()
-  const onCacheSignal = (sig: ModelFabricCacheSignal) => mergeCacheSignalMax(cacheAcc, sig)
-
-  const finishSuccess = (usage: ModelFabricIrUsage | null) => {
-    if (params.signal.aborted) {
-      return
-    }
-    const hasCacheSig = cacheAcc.ephemeral5mTokens > 0 || cacheAcc.ephemeral1hTokens > 0
-    const cacheSignal = hasCacheSig ? { ...cacheAcc } : undefined
-    if (route.kind === 'infer') {
-      const ttlMs = resolveMeasuredCacheTtlMs({
-        protocol: provider.protocol,
-        baseUrl: provider.baseUrl,
-        usage,
-        cacheSignal,
-        approxInputTokens
-      })
-      if (ttlMs !== null && scopeKey) {
-        params.affinity.record({
-          scopeKey,
-          providerId: provider.id,
-          modelId,
-          keyId: usedKeyId ?? '__keyless__',
-          ttlMs
-        })
-      }
-      params.onUsage({
-        providerId: provider.id,
-        modelId,
-        protocol: provider.protocol,
-        usage,
-        ...(cacheSignal ? { cacheSignal } : {})
-      })
-    }
-  }
+  const { onCacheSignal, onUsageSnapshot, finishSuccess, flushPartialUsage } =
+    createGatewayUsageFinisher({
+      routeKind: route.kind,
+      providerId: provider.id,
+      providerBaseUrl: provider.baseUrl,
+      protocol: provider.protocol,
+      modelId,
+      usedKeyId,
+      scopeKey,
+      approxInputTokens,
+      signal: params.signal,
+      affinity: params.affinity,
+      onUsage: params.onUsage
+    })
 
   const readSafeBuf = async (): Promise<Buffer | null> => {
     const buf = await readBoundedResponseBuffer(upRes, MAX_NON_STREAM_RESPONSE_BYTES, params.signal)
@@ -216,14 +186,18 @@ export async function proxyAuthenticatedGatewayRequest(params: {
       const headers: Record<string, string> = { 'cache-control': 'no-cache' }
       copySafeUpstreamHeaders(upRes, headers)
       res.writeHead(upRes.status, headers)
-      const usage = await tapPassThroughSseUsage(
-        upRes.body,
-        provider.protocol,
-        (chunk) => writeGatewayChunk(res, chunk),
-        { signal: params.signal, stallMs: params.stallMs, onCacheSignal }
-      )
-      finishSuccess(usage)
-      res.end()
+      try {
+        const usage = await tapPassThroughSseUsage(
+          upRes.body,
+          provider.protocol,
+          (chunk) => writeGatewayChunk(res, chunk),
+          { signal: params.signal, stallMs: params.stallMs, onCacheSignal, onUsageSnapshot }
+        )
+        finishSuccess(usage)
+        res.end()
+      } finally {
+        flushPartialUsage()
+      }
       return
     }
     const buf = await readSafeBuf()
@@ -237,7 +211,7 @@ export async function proxyAuthenticatedGatewayRequest(params: {
       try {
         const parsed: unknown = JSON.parse(buf.toString('utf8'))
         usage = extractJsonBodyUsage(parsed, provider.protocol)
-        mergeCacheSignalMax(cacheAcc, extractJsonCacheSignal(parsed, provider.protocol))
+        onCacheSignal(extractJsonCacheSignal(parsed, provider.protocol))
       } catch {}
     }
     finishSuccess(usage)
@@ -248,21 +222,26 @@ export async function proxyAuthenticatedGatewayRequest(params: {
 
   if (built.wantStream && isSse && upRes.body) {
     res.writeHead(200, SSE_RESPONSE_HEADERS)
-    const usage = await streamCrossProtocolSse({
-      incomingProtocol: route.protocol,
-      upstreamProtocol: provider.protocol,
-      body: upRes.body,
-      writeText: (txt) => writeGatewayChunk(res, txt),
-      model: modelId,
-      signal: params.signal,
-      stallMs: params.stallMs,
-      customToolNames: built.customToolNames,
-      redactSecrets: secrets,
-      onThoughtSignature: params.saveThoughtSignature,
-      onCacheSignal
-    })
-    finishSuccess(usage)
-    res.end()
+    try {
+      const usage = await streamCrossProtocolSse({
+        incomingProtocol: route.protocol,
+        upstreamProtocol: provider.protocol,
+        body: upRes.body,
+        writeText: (txt) => writeGatewayChunk(res, txt),
+        model: modelId,
+        signal: params.signal,
+        stallMs: params.stallMs,
+        customToolNames: built.customToolNames,
+        redactSecrets: secrets,
+        onThoughtSignature: params.saveThoughtSignature,
+        onCacheSignal,
+        onUsageSnapshot
+      })
+      finishSuccess(usage)
+      res.end()
+    } finally {
+      flushPartialUsage()
+    }
     return
   }
 
@@ -283,7 +262,7 @@ export async function proxyAuthenticatedGatewayRequest(params: {
     sendGatewayJsonError(res, 502, 'Upstream returned non-object JSON payload.', errStyle)
     return
   }
-  mergeCacheSignalMax(cacheAcc, extractJsonCacheSignal(normalizedObj, provider.protocol))
+  onCacheSignal(extractJsonCacheSignal(normalizedObj, provider.protocol))
   const irResp = parseResponseToIr(provider.protocol, normalizedObj, modelId)
   recordResponseThoughtSignatures(irResp, params.saveThoughtSignature)
   if (built.wantStream) {

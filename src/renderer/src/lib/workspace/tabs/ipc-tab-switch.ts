@@ -12,6 +12,7 @@ import {
 import { activateCycledTabOnOwner } from '@/lib/workspace/tabs/cycled-tab-owner-activation'
 import { cancelPendingBotThreadOpen } from '@/lib/agent-session/open/bot-thread-open-lifecycle'
 import { cancelPendingChatOpen } from '@/lib/agent-session/open/chat-open-intent'
+import { trySwitchPelagoIdeDedicatedEditorTab } from '@/pelago-shell/pelago-ide-editor-continuity'
 
 type AppStoreState = ReturnType<typeof useAppStore.getState>
 
@@ -86,14 +87,22 @@ export function activateCyclableTab(store: AppStoreState, next: TypeCyclableTab)
   activateCycledTabOnOwner(worktreeId, next)
 }
 
-/** Cycle the current type. Fresh installs use Cmd/Ctrl+Alt+[ / ]; migrated bindings may retain the inverse and remain rebindable. */
-export function handleSwitchTab(direction: number): boolean {
+function switchTabInDirection(
+  direction: number,
+  picker: typeof getNextTabWithinActiveType
+): boolean {
+  const state = useAppStore.getState()
+  if (trySwitchPelagoIdeDedicatedEditorTab(state, direction)) {
+    return true
+  }
   const ctx = resolveCycleContext()
   if (!ctx) {
-    return false
+    return trySwitchPelagoIdeDedicatedEditorTab(state, direction, {
+      fallbackWhenUnifiedCannotCycle: true
+    })
   }
   const { store, allTabIds, groupTabIdInNav } = ctx
-  const next = getNextTabWithinActiveType({
+  const next = picker({
     tabs: allTabIds,
     activeTabType: store.activeTabType,
     activeTabId: store.activeTabId,
@@ -103,33 +112,22 @@ export function handleSwitchTab(direction: number): boolean {
     direction
   })
   if (!next) {
-    return false
+    return trySwitchPelagoIdeDedicatedEditorTab(store, direction, {
+      fallbackWhenUnifiedCannotCycle: true
+    })
   }
   activateCyclableTab(store, next)
   return true
 }
 
+/** Cycle the current type. Fresh installs use Cmd/Ctrl+Alt+[ / ]; migrated bindings may retain the inverse and remain rebindable. */
+export function handleSwitchTab(direction: number): boolean {
+  return switchTabInDirection(direction, getNextTabWithinActiveType)
+}
+
 /** Cycle all visible types. Fresh installs use Cmd/Ctrl+Shift+[ / ]; migrated bindings may retain the inverse and remain rebindable. */
 export function handleSwitchTabAcrossAllTypes(direction: number): boolean {
-  const ctx = resolveCycleContext()
-  if (!ctx) {
-    return false
-  }
-  const { store, allTabIds, groupTabIdInNav } = ctx
-  const next = getNextTabAcrossAllTypes({
-    tabs: allTabIds,
-    activeTabType: store.activeTabType,
-    activeTabId: store.activeTabId,
-    activeFileId: store.activeFileId,
-    activeBrowserTabId: store.activeBrowserTabId,
-    activeGroupTabId: groupTabIdInNav,
-    direction
-  })
-  if (!next) {
-    return false
-  }
-  activateCyclableTab(store, next)
-  return true
+  return switchTabInDirection(direction, getNextTabAcrossAllTypes)
 }
 
 /** Build a stable worktree-wide terminal order for a temporarily incomplete group projection. */
@@ -253,9 +251,15 @@ function shouldUseWorktreeTerminalFallback(
 
 /** Ctrl+Tab quick-toggles MRU across visible types in the active group. */
 export function handleSwitchRecentTab(): boolean {
+  const state = useAppStore.getState()
+  if (trySwitchPelagoIdeDedicatedEditorTab(state, -1)) {
+    return true
+  }
   const ctx = resolveCycleContext()
   if (!ctx) {
-    return false
+    return trySwitchPelagoIdeDedicatedEditorTab(state, -1, {
+      fallbackWhenUnifiedCannotCycle: true
+    })
   }
   const { store, worktreeId, allTabIds, groupTabIdInNav } = ctx
   const groupId = store.activeGroupIdByWorktree[worktreeId]

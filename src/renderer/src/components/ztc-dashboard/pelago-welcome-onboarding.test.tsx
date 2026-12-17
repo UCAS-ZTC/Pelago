@@ -55,7 +55,10 @@ vi.mock('@/store/index', () => ({
 
 import { deployBlueprintStarterRoles } from './pelago-blueprint-role-deployer'
 import { PelagoWelcomeBlueprintStep } from './PelagoWelcomeBlueprintStep'
+import { PelagoWelcomeWizardFooter } from './PelagoWelcomeChrome'
+import { PelagoWelcomeEnvironmentStep } from './PelagoWelcomeEnvironmentStep'
 import { PelagoWelcomeReadyStep } from './PelagoWelcomeSetupSteps'
+import { PelagoWelcomeThemeStep } from './PelagoWelcomeThemeStep'
 import { executeWelcomeLaunchOps } from './pelago-welcome-setup-ops'
 import {
   checkWelcomeModelFabricReady,
@@ -123,7 +126,84 @@ describe('Pelago Welcome Onboarding & Blueprint Starter Deployment', () => {
       />
     )
     expect(screen.queryByText(/compact 3-step quick-start bar/i)).toBeNull()
+    expect(screen.queryByText(/12-provider model quota dock/i)).toBeNull()
+    expect(screen.getByText(/Model Fabric/i)).toBeTruthy()
     expect(screen.getByText(/Start from Briefing/i)).toBeTruthy()
+  })
+
+  it('shows honest built-in theme copy without promising unloaded Nebula Aura plugins (P1-38b)', () => {
+    render(
+      <PelagoWelcomeThemeStep
+        settings={
+          {
+            theme: 'dark',
+            uiLanguage: 'en',
+            pluginSystemEnabled: false,
+            terminalThemeDark: 'Ghostty Default Style Dark',
+            terminalThemeLight: 'Builtin Tango Light',
+            terminalUseSeparateLightTheme: false
+          } as never
+        }
+        baseline={
+          {
+            theme: 'dark',
+            pluginAppThemeDark: null,
+            pluginAppThemeLight: null,
+            terminalThemeDark: 'Ghostty Default Style Dark',
+            terminalThemeLight: 'Builtin Tango Light',
+            terminalUseSeparateLightTheme: false,
+            terminalColorOverrides: undefined,
+            terminalColorOverridesLight: undefined,
+            terminalPluginPalettes: []
+          } as never
+        }
+        busy={false}
+        onApplySettings={vi.fn()}
+        onSelectLanguage={vi.fn()}
+      />
+    )
+    expect(screen.queryByText(/Nebula Aura/i)).toBeNull()
+    expect(screen.getByText(/Pelago Ivory/i)).toBeTruthy()
+    expect(screen.getByText(/Pelago Slate/i)).toBeTruthy()
+    expect(screen.getByText(/built-in Pelago Signature themes/i)).toBeTruthy()
+  })
+
+  it('invokes onSkipStep on step 3 and uses real Settings paths on step 2 (P2-54c)', () => {
+    const onSkipStep = vi.fn()
+    const onGoToStep = vi.fn()
+    render(
+      <PelagoWelcomeWizardFooter
+        step={3}
+        busy={false}
+        primaryCtaLabel="Launch Company"
+        onSkipAll={vi.fn()}
+        onSkipStep={onSkipStep}
+        onGoToStep={onGoToStep}
+        onFinish={vi.fn()}
+      />
+    )
+    fireEvent.click(screen.getByRole('button', { name: /Skip step/i }))
+    expect(onSkipStep).toHaveBeenCalledTimes(1)
+    expect(onGoToStep).not.toHaveBeenCalled()
+
+    cleanup()
+    render(
+      <PelagoWelcomeEnvironmentStep
+        detectedAgents={[]}
+        detectingAgents={false}
+        detectionFailed={false}
+        onRetryDetect={vi.fn()}
+        uiLanguage="en"
+        onSelectLanguage={vi.fn()}
+        hideLanguageBar
+        focus="both"
+        onSelectFocus={vi.fn()}
+        hasReadyFabric={false}
+      />
+    )
+    expect(screen.queryByText(/Settings → AI Engine/i)).toBeNull()
+    expect(screen.getByText(/Settings → Models & Keys/i)).toBeTruthy()
+    expect(screen.getByText(/Settings → Agents/i)).toBeTruthy()
   })
 
   it('deploys blueprint starter roles by default without creating a duplicate generic Chief', async () => {

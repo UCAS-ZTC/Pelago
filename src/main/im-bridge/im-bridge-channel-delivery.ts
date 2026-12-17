@@ -154,16 +154,22 @@ export async function deliverImTextOrMarkdown(
     }
     let res: { messageId: string }
     if (input.markdown || input.title) {
-      const card = buildFeishuCard20({
-        title: input.title ?? 'Pelago',
-        markdown: input.text,
-        template: input.template ?? 'blue'
-      })
-      res = input.replyToMessageId
-        ? await rest
-            .replyMessage(input.replyToMessageId, 'interactive', card)
-            .catch(() => rest.sendInteractiveCard(input.dmChatId, card))
-        : await rest.sendInteractiveCard(input.dmChatId, card)
+      const fallbackPlain = input.title ? `${input.title}\n\n${input.text}` : input.text
+      try {
+        const card = buildFeishuCard20({
+          title: input.title ?? 'Pelago',
+          markdown: input.text,
+          template: input.template ?? 'blue'
+        })
+        res = input.replyToMessageId
+          ? await rest
+              .replyMessage(input.replyToMessageId, 'interactive', card)
+              .catch(() => rest.sendInteractiveCard(input.dmChatId, card))
+          : await rest.sendInteractiveCard(input.dmChatId, card)
+      } catch {
+        // Automatic plain-text fallback when Feishu rejects interactive card rendering.
+        res = await rest.sendTextMessage(input.dmChatId, fallbackPlain)
+      }
     } else {
       res = await rest.sendTextMessage(input.dmChatId, input.text)
     }

@@ -55,7 +55,12 @@ export type PdfTextExtractorFn = (
   data: Uint8Array,
   options?: PdfTextExtractOptions,
   timeoutMs?: number
-) => Promise<{ text: string; pages: number; pageLineRanges: PdfPageLineRange[] }>
+) => Promise<{
+  text: string
+  pages: number
+  pageLineRanges: PdfPageLineRange[]
+  truncated?: boolean
+}>
 
 export type ParsedDocumentSource = {
   text: string
@@ -63,6 +68,8 @@ export type ParsedDocumentSource = {
   pageCount?: number
   rawFileSha256?: string
   pageLineRanges?: readonly DocumentPageLineRange[]
+  truncated?: boolean
+  truncationWarning?: string
 }
 
 function buildSafeReadOpenFlags(): number {
@@ -127,12 +134,22 @@ export async function extractPdfGroundingSource(
     },
     PDF_GROUNDING_TIMEOUT_MS
   )
+  const isTruncated =
+    extracted.truncated === true ||
+    (extracted.pages > 0 && extracted.pageLineRanges.length < extracted.pages) ||
+    Buffer.byteLength(extracted.text, 'utf8') >= Math.max(1, maxTextBytes - 4)
   return {
     text: extracted.text,
     mediaType: 'application/pdf',
     pageCount: extracted.pages,
     rawFileSha256,
-    pageLineRanges: extracted.pageLineRanges
+    pageLineRanges: extracted.pageLineRanges,
+    ...(isTruncated
+      ? {
+          truncated: true,
+          truncationWarning: `PDF "${label}" exceeded ${maxTextBytes} text bytes or page cap and was truncated (${extracted.pageLineRanges.length}/${extracted.pages} pages included).`
+        }
+      : {})
   }
 }
 

@@ -61,6 +61,7 @@ export type FeishuConfigUpdateInput = Partial<{
   defaultBotId: string | null
   customBaseUrl: string | null
   allowPrivateNetwork: boolean
+  useSystemProxy: boolean
   briefingTime: string | null
   pushSubscriptions: Partial<ImBridgePushSubscriptions>
 }>
@@ -222,6 +223,9 @@ export function createImBridgeConfigStore(options?: {
             ...(patch.appId !== undefined ? { appId: patch.appId.trim() } : {}),
             ...(patch.allowPrivateNetwork !== undefined
               ? { allowPrivateNetwork: patch.allowPrivateNetwork }
+              : {}),
+            ...(patch.useSystemProxy !== undefined
+              ? { useSystemProxy: patch.useSystemProxy }
               : {}),
             ...(patch.pushSubscriptions
               ? { pushSubscriptions: { ...prev.pushSubscriptions, ...patch.pushSubscriptions } }

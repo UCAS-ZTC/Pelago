@@ -118,12 +118,19 @@ export function buildPelagoGroupPurposeSection(input: {
 
 export function resolveActiveOrgPreambleLocale(explicitLocale?: string): string {
   const candidate = explicitLocale?.trim()
-  if (candidate) {
-    return candidate
+  if (candidate && candidate.toLowerCase() !== 'system') {
+    if (!candidate.startsWith('plugin:')) {
+      return candidate
+    }
+    const slash = candidate.lastIndexOf('/')
+    const pluginLocale = slash !== -1 ? candidate.slice(slash + 1).trim() : ''
+    if (pluginLocale) {
+      return pluginLocale
+    }
   }
   try {
-    const resolved = Intl.DateTimeFormat().resolvedOptions().locale
-    if (resolved && resolved.trim().length > 0) {
+    const resolved = Intl.DateTimeFormat().resolvedOptions().locale?.trim()
+    if (resolved) {
       return resolved
     }
   } catch {
@@ -132,8 +139,16 @@ export function resolveActiveOrgPreambleLocale(explicitLocale?: string): string 
   return 'en'
 }
 
-export function formatOrgTerminologyHotUpdate(orgTerminology: PelagoOrgTerminology): string {
-  const resolved = resolvePelagoOrgTerminology(orgTerminology, resolveActiveOrgPreambleLocale())
+export const orgTerminologyTurnKey = (
+  orgTerminology: PelagoOrgTerminology,
+  locale?: string
+): string => `${resolveActiveOrgPreambleLocale(locale)}:${JSON.stringify(orgTerminology)}`
+
+export function formatOrgTerminologyHotUpdate(
+  orgTerminology: PelagoOrgTerminology,
+  locale?: string
+): string {
+  const resolved = resolvePelagoOrgTerminology(orgTerminology, resolveActiveOrgPreambleLocale(locale))
   const companyPart = resolved.companyName ? ` (${resolved.companyName})` : ''
   return `[Organization terminology updated${companyPart}: owner=${resolved.ownerLabel}, chief=${resolved.chiefLabel}, lead=${resolved.leadLabel}, member=${resolved.memberLabel}, department=${resolved.departmentLabel}, channel=${resolved.squadLabel}.]`
 }
@@ -211,32 +226,30 @@ export function buildSharedFilesTurnUpdates(args: {
 }
 
 export function buildGroupAndTerminologyTurnUpdates(args: {
-  curGroupCtx: {
-    groupName: string
-    purpose: string | null
-    kind?: string
-    customKindLabel?: string | null
-  } | null
+  curGroupCtx: { groupName: string; purpose: string | null; kind?: string; customKindLabel?: string | null } | null
   prevGroupPurpose: string | null
   curOrgTerminology: PelagoOrgTerminology | null
   prevTerminologyKey: string | null
+  locale?: string
 }): { parts: string[]; curGroupPurpose: string | null; curTerminologyKey: string | null } {
   const parts: string[] = []
   const curGroupPurpose = args.curGroupCtx?.purpose?.trim() || null
-  if (args.curGroupCtx && curGroupPurpose !== args.prevGroupPurpose && curGroupPurpose !== null) {
-    const section = buildPelagoGroupPurposeSection(args.curGroupCtx)
-    if (section) {
-      parts.push(`[Channel purpose updated for this group chat.]\n\n${section}`)
+  if (curGroupPurpose !== args.prevGroupPurpose) {
+    if (curGroupPurpose !== null && args.curGroupCtx) {
+      const section = buildPelagoGroupPurposeSection(args.curGroupCtx)
+      if (section) {
+        parts.push(`[Channel purpose updated for this group chat.]\n\n${section}`)
+      }
+    } else if (args.prevGroupPurpose !== null) {
+      const label = args.curGroupCtx?.groupName ? ` for ${inlineUntrusted(args.curGroupCtx.groupName)}` : ' for this group chat'
+      parts.push(`[Channel purpose cleared${label}: the previous channel purpose note no longer applies.]`)
     }
   }
-  const curTerminologyKey = args.curOrgTerminology ? JSON.stringify(args.curOrgTerminology) : null
-  if (
-    args.curOrgTerminology &&
-    curTerminologyKey !== null &&
-    args.prevTerminologyKey !== null &&
-    curTerminologyKey !== args.prevTerminologyKey
-  ) {
-    parts.push(formatOrgTerminologyHotUpdate(args.curOrgTerminology))
+  const curTerminologyKey = args.curOrgTerminology
+    ? orgTerminologyTurnKey(args.curOrgTerminology, args.locale)
+    : null
+  if (args.curOrgTerminology && curTerminologyKey !== null && args.prevTerminologyKey !== null && curTerminologyKey !== args.prevTerminologyKey) {
+    parts.push(formatOrgTerminologyHotUpdate(args.curOrgTerminology, args.locale))
   }
   return { parts, curGroupPurpose, curTerminologyKey }
 }
@@ -290,7 +303,7 @@ export function formatZtcSharedTopicsPreamble(
   }
   if (indexedOnly.length > 0) {
     sections.push(
-      `Additional shared topic files (use \`orca bot shared-memory search\` or read \`~/.orca/bots/_shared/memory/<file>\` when relevant):\n${indexedOnly.join('\n')}`
+      `Additional shared topic files (use \`${BOT_ORCA_CLI} bot shared-memory search\` or read \`~/.orca/bots/_shared/memory/<file>\` when relevant):\n${indexedOnly.join('\n')}`
     )
   }
   return sections.join('\n\n')

@@ -53,6 +53,7 @@ export function StatusBarUsageArea({
     handleRefresh,
     handleUsageDetails,
     handleUsageMenuOpenChange,
+    hasEnabledExternalUsageProviders,
     hasVisibleUsageMeters,
     isEmptyUsageState,
     isRefreshing,
@@ -241,7 +242,10 @@ export function StatusBarUsageArea({
             </DropdownMenu>
           </StatusBarUsageChangeNotices>
         ) : null}
-        {anyVisible && !isEmptyUsageState && (
+        {anyVisible &&
+          hasEnabledExternalUsageProviders &&
+          hasVisibleUsageMeters &&
+          !isEmptyUsageState && (
           <Tooltip>
             <TooltipTrigger asChild>
               <button

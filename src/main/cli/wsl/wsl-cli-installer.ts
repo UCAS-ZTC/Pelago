@@ -231,14 +231,21 @@ export class WslCliInstaller {
     if (!status.supported || !status.commandPath) {
       return status
     }
-    const legacyCommandPath = `${getPosixDirname(status.commandPath)}/${LEGACY_WSL_COMMAND_NAME}`
+    const commandDir = getPosixDirname(status.commandPath)
+    const legacyCommandPath = `${commandDir}/${LEGACY_WSL_COMMAND_NAME}`
+    const pelagoAliasPath = `${commandDir}/pelago`
+    const pelagoCleanup =
+      pelagoAliasPath !== status.commandPath
+        ? [buildManagedLegacyRemoveCommand(quotePosixShellDoubleQuotedApostrophe(pelagoAliasPath))]
+        : []
     if (status.state === 'not_installed') {
       // A leftover managed legacy command would let startup reconciliation undo removal.
       await this.run(
         this.distro as string,
         [
           'set -eu',
-          buildManagedLegacyRemoveCommand(quotePosixShellDoubleQuotedApostrophe(legacyCommandPath))
+          buildManagedLegacyRemoveCommand(quotePosixShellDoubleQuotedApostrophe(legacyCommandPath)),
+          ...pelagoCleanup
         ].join('\n')
       )
       return status
@@ -249,7 +256,7 @@ export class WslCliInstaller {
 
     await this.run(
       this.distro as string,
-      buildSafeRemoveCommand(status.commandPath, legacyCommandPath)
+      [buildSafeRemoveCommand(status.commandPath, legacyCommandPath), ...pelagoCleanup].join('\n')
     )
     return this.getStatus()
   }

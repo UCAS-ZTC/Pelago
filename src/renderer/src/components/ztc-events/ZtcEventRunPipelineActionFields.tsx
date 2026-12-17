@@ -1,5 +1,5 @@
 // SOP Pipeline target, worktree picker, and inputTemplate mapping fields for `run_pipeline` event routes.
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Plus, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -91,8 +91,20 @@ export function ZtcEventRunPipelineActionFields({
   const hostId = useSelectedPelagoHostId()
   const target = useMemo(() => botHostTarget(hostId), [hostId])
   const [pipelines, setPipelines] = useState<PelagoPipelineDefinition[]>([])
+  const serializedTemplate = useMemo(
+    () => JSON.stringify(action.inputTemplate ?? null),
+    [action.inputTemplate]
+  )
   const [rows, setRows] = useState<InputTemplateRow[]>(() => templateToRows(action.inputTemplate))
+  const lastEmittedTemplateRef = useRef(serializedTemplate)
   const { options: workspaceOptions } = usePelagoPipelineWorkspaceOptions(hostId)
+
+  useEffect(() => {
+    if (serializedTemplate !== lastEmittedTemplateRef.current) {
+      lastEmittedTemplateRef.current = serializedTemplate
+      setRows(templateToRows(action.inputTemplate))
+    }
+  }, [action.inputTemplate, serializedTemplate])
 
   useEffect(() => {
     let live = true
@@ -128,6 +140,7 @@ export function ZtcEventRunPipelineActionFields({
   const commitRows = (nextRows: InputTemplateRow[]) => {
     setRows(nextRows)
     const inputTemplate = rowsToTemplate(nextRows)
+    lastEmittedTemplateRef.current = JSON.stringify(inputTemplate ?? null)
     onChange({
       ...action,
       ...(inputTemplate ? { inputTemplate } : { inputTemplate: undefined })

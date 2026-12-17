@@ -11,6 +11,8 @@ type RightSidebarActivityVisibilityState = {
   isGroupHome?: boolean
   /** The focused native chat has started orchestration workers, which the Activity panel lists. */
   hasChatWorkers?: boolean
+  /** Keep Session History (Vault) reachable on bot/group surfaces when explicitly opened. */
+  includeVault?: boolean
 }
 
 export function getVisibleRightSidebarActivityItems(
@@ -21,18 +23,19 @@ export function getVisibleRightSidebarActivityItems(
     hasRemoteHost,
     isBot,
     isGroupHome = false,
-    hasChatWorkers = false
+    hasChatWorkers = false,
+    includeVault = false
   }: RightSidebarActivityVisibilityState
 ): ActivityBarItem[] {
   if (isGroupHome) {
     // A group's page keeps its Items; its folder panels are always empty.
-    return items.filter((item) => item.botOnly)
+    return items.filter((item) => item.botOnly || (includeVault && item.id === 'vault'))
   }
   if (isBot) {
     // A bot's own tabs lead; Files comes last.
     return [
       ...items.filter((item) => item.botOnly || item.botPageOnly),
-      ...items.filter((item) => item.onBotPage)
+      ...items.filter((item) => item.onBotPage || (includeVault && item.id === 'vault'))
     ]
   }
   return items.filter(

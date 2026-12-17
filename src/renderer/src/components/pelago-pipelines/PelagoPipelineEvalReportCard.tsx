@@ -60,7 +60,13 @@ export function PelagoPipelineEvalReportCard({
             {savingsText}
           </div>
         </div>
-        <div className="rounded-lg border bg-muted/20 p-2">
+        <div
+          className="rounded-lg border bg-muted/20 p-2"
+          title={t(
+            'pelago.pipelines.evalOutputSimilarityTooltip',
+            'Deterministic 0-token consistency score combining lexical overlap, numeric proximity, and polarity/negation agreement.'
+          )}
+        >
           <div className="text-3xs text-muted-foreground">
             {t('pelago.pipelines.evalOutputSimilarity', 'Output Match')}
           </div>
@@ -68,6 +74,9 @@ export function PelagoPipelineEvalReportCard({
             {report.aggregate.avgOutputSimilarityScore != null
               ? `${(report.aggregate.avgOutputSimilarityScore * 100).toFixed(0)}%`
               : '—'}
+          </div>
+          <div className="mt-0.5 text-[10px] leading-tight text-muted-foreground">
+            {t('pelago.pipelines.evalOutputSimilarityDims', 'Lexical · Numeric · Polarity')}
           </div>
         </div>
         <div className="rounded-lg border bg-muted/20 p-2">

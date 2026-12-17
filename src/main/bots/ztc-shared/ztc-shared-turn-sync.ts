@@ -2,6 +2,7 @@
 import { isBotGroupMemberSession } from '../../../shared/bots/bot-group'
 import { BoundedMap } from '../../../shared/collections/bounded-map'
 import type { PelagoDepartmentRecord } from '../../../shared/ztc-bots/pelago-department-schema'
+import { normalizeOrgTerminology } from '../../../shared/ztc-bots/pelago-org-terminology'
 import {
   ztcBotSharedMemoryEnabled,
   ztcBotSharedSoulEnabled
@@ -37,6 +38,7 @@ import {
   hasMeaningfulSharedMemory,
   hasMeaningfulSharedSoul,
   mergeSharedTurnPlans,
+  orgTerminologyTurnKey,
   quotedZtcSharedMemory,
   type ZtcSharedBotFlags
 } from './ztc-shared-topics-preamble'
@@ -54,6 +56,7 @@ type SharedTurnFs = Pick<BotHomeFilesystem, 'readText'> &
 
 export type ZtcSharedTurnTrackerOptions = {
   listDepartments?: () => Promise<readonly PelagoDepartmentRecord[]>
+  getLocale?: () => string | undefined
 }
 
 type SharedSessionGiven = {
@@ -101,9 +104,17 @@ export function createZtcSharedTurnTracker(
   options?: ZtcSharedTurnTrackerOptions
 ) {
   const sessions = new BoundedMap<string, SharedSessionGiven>({ maxEntries: 500 })
-  const listDepartments = options?.listDepartments
+  const { listDepartments, getLocale } = options ?? {}
   const readTopics = (): Promise<BotMemoryTopics> =>
     readBotMemoryTopics(fs, ztcSharedBotsFolder(botsRoot))
+  const readDept = (botId: string, flags: ZtcSharedBotFlags | null) =>
+    readBotDepartmentTurnSnapshot({
+      botId,
+      orgDepartmentId: flags?.org?.departmentId,
+      fs,
+      botsRoot,
+      listDepartments
+    })
 
   return {
     forget(sessionId: string): void {
@@ -116,76 +127,58 @@ export function createZtcSharedTurnTracker(
       shared: ZtcSharedRawFiles | null,
       delivered: boolean
     ): void {
+      if (!delivered && sessions.get(sessionId)?.botId === botId) {
+        return
+      }
       const flags = getFlags(botId)
       const useSoul = ztcBotSharedSoulEnabled(flags)
       const useMem = ztcBotSharedMemoryEnabled(flags)
       const seededTopics: BotMemoryTopics | null =
         delivered && useMem && shared?.topics
           ? new Map(
-              shared.topics.map((topic) => [
-                topic.name,
-                { fingerprint: topic.fingerprint ?? fingerprint(topic.content), text: topic.content }
+              shared.topics.map((t) => [
+                t.name,
+                { fingerprint: t.fingerprint ?? fingerprint(t.content), text: t.content }
               ])
             )
-          : null
+          : !delivered && useMem
+            ? new Map()
+            : null
       const entry: SharedSessionGiven = {
         botId,
-        soul:
-          delivered && useSoul && hasMeaningfulSharedSoul(shared?.soul)
-            ? fingerprint(shared?.soul ?? null)
-            : null,
-        memory:
-          delivered && useMem && hasMeaningfulSharedMemory(shared?.memory)
-            ? fingerprint(shared?.memory ?? null)
-            : null,
-        memoryText:
-          delivered && useMem && hasMeaningfulSharedMemory(shared?.memory)
-            ? botMemoryKnown(null, shared?.memory ?? null)
-            : null,
+        soul: delivered && useSoul && hasMeaningfulSharedSoul(shared?.soul) ? fingerprint(shared?.soul ?? null) : null,
+        memory: delivered && useMem && hasMeaningfulSharedMemory(shared?.memory) ? fingerprint(shared?.memory ?? null) : null,
+        memoryText: delivered && useMem && hasMeaningfulSharedMemory(shared?.memory) ? botMemoryKnown(null, shared?.memory ?? null) : null,
         topics: seededTopics,
         topicsPromise:
-          useMem && seededTopics === null
-            ? readTopics().then((topics) => {
-                if (entry.topics === null) {
-                  entry.topics = topics
-                }
-                return topics
-              })
+          delivered && useMem && seededTopics === null
+            ? readTopics().then((t) => ((entry.topics ??= t), t))
             : null,
         dept: delivered ? null : { ...EMPTY_DEPT_TURN_BASELINE },
         deptPromise: delivered
-          ? readBotDepartmentTurnSnapshot({
-              botId,
-              orgDepartmentId: flags?.org?.departmentId,
-              fs,
-              botsRoot,
-              listDepartments
-            }).then((snap) => {
+          ? readDept(botId, flags).then((snap) => {
               const baseline = deptBaselineFromSnapshot(snap)
-              if (entry.dept === null) {
-                entry.dept = baseline
-              }
+              entry.dept ??= baseline
               return baseline
             })
           : null,
         groupPurpose: null,
-        groupPurposePromise: isBotGroupMemberSession(sessionId)
-          ? resolveActivePelagoGroupContext(sessionId).then((ctx) => {
-              const val = ctx?.purpose?.trim() || null
-              if (entry.groupPurpose === null) {
-                entry.groupPurpose = val
-              }
-              return val
-            })
-          : null,
-        terminologyKey: null,
+        groupPurposePromise:
+          delivered && isBotGroupMemberSession(sessionId)
+            ? resolveActivePelagoGroupContext(sessionId).then((ctx) => {
+                const val = ctx?.purpose?.trim() || null
+                entry.groupPurpose ??= val
+                return val
+              })
+            : null,
+        terminologyKey: delivered
+          ? null
+          : orgTerminologyTurnKey(normalizeOrgTerminology(undefined), getLocale?.()),
         terminologyPromise: delivered
           ? readZtcSharedDefaults(fs, botsRoot)
-              .then((defaults) => {
-                const key = JSON.stringify(defaults.orgTerminology)
-                if (entry.terminologyKey === null) {
-                  entry.terminologyKey = key
-                }
+              .then((d) => {
+                const key = orgTerminologyTurnKey(d.orgTerminology, getLocale?.())
+                entry.terminologyKey ??= key
                 return key
               })
               .catch(() => null)
@@ -207,13 +200,7 @@ export function createZtcSharedTurnTracker(
       const [files, topics, curDept, curGroupCtx, curDefaults] = await Promise.all([
         useSoul || useMem ? readZtcSharedRawFiles(fs, botsRoot) : Promise.resolve(null),
         useMem ? readTopics() : Promise.resolve(null),
-        readBotDepartmentTurnSnapshot({
-          botId: entry.botId,
-          orgDepartmentId: flags?.org?.departmentId,
-          fs,
-          botsRoot,
-          listDepartments
-        }),
+        readDept(entry.botId, flags),
         isBotGroupMemberSession(sessionId)
           ? resolveActivePelagoGroupContext(sessionId)
           : Promise.resolve(null),
@@ -241,7 +228,8 @@ export function createZtcSharedTurnTracker(
         curGroupCtx,
         prevGroupPurpose: entry.groupPurpose,
         curOrgTerminology: curDefaults?.orgTerminology ?? null,
-        prevTerminologyKey: entry.terminologyKey
+        prevTerminologyKey: entry.terminologyKey,
+        locale: getLocale?.()
       })
       parts.push(...orgHot.parts)
       const { curGroupPurpose, curTerminologyKey } = orgHot
@@ -267,7 +255,7 @@ export function createZtcSharedTurnTracker(
             }
           }
           live.dept = deptBaselineFromSnapshot(curDept, prevDept)
-          if (curGroupCtx) {
+          if (isBotGroupMemberSession(sessionId)) {
             live.groupPurpose = curGroupPurpose
           }
           if (curTerminologyKey !== null) {

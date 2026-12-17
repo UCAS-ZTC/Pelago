@@ -6,9 +6,9 @@ import type {
 import type { PelagoRoutableTier } from '../../../shared/ztc-bots/pelago-model-registry-schema'
 import { isSubagentProducerLinkage } from '../../native-chat/agent-session-wire/journal-ingress/pelago-assistant-message-attribution'
 
-// Require HTTP/status/code context around 429 so line numbers, ports, or counts do not false-trigger.
+// Require HTTP/status/code context around 429/503/529 so line numbers, ports, or counts do not false-trigger.
 const RATE_LIMIT_RE =
-  /usage.?limit|rate.?limit|quota.?exceed|too many requests|\b(?:http|status|code|error)\s*[:=]?\s*429\b/i
+  /usage.?limit|rate.?limit|quota.?exceed|too many requests|insufficient.?(?:balance|quota|credit)|credit.?balance|overloaded(?:_error)?|resource.?exhausted|server is busy|temporarily unavailable|throttl|\b(?:http|status|code|error)\s*[:=]?\s*(?:429|503|529)\b|限流|频率限制|请求过于频繁|请求太频繁|超出配额|配额用尽|配额不足|余额不足|额度不足|额度已用完|服务繁忙|系统繁忙|服务器繁忙|负载过高|并发限制|并发超限/i
 
 export function isRateLimitFailureText(text: string | null | undefined): boolean {
   if (typeof text !== 'string' || text.length === 0) {

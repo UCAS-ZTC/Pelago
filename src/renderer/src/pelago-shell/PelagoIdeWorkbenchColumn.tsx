@@ -1,13 +1,16 @@
 // Stable center workspace column hosting Top Code Editor, Bottom Integrated Terminal Dock (zero-unmount PTY), and active pages.
+import { useEffect } from 'react'
 import { cn } from '@/lib/class-names'
 import { useAppStore } from '@/store/index'
 import { PelagoIdeBottomAuxPanel, PelagoIdeBottomDockHeader } from './PelagoIdeBottomDock'
 import { PelagoIdeEditorStage } from './PelagoIdeEditorStage'
+import { syncDedicatedIdeOpenFilesToUnifiedTabs } from './pelago-ide-editor-continuity'
 import { usePelagoIdeKeepAliveTarget, type PelagoIdeLayoutState } from './pelago-ide-layout-store'
 
 export function PelagoIdeWorkbenchColumn({
   pageColumnRef,
   showCursorIdeLayout,
+  showDedicatedIdeEditor,
   isCompanyCodeProjectView = false,
   activeWorktreeId,
   ideLayout,
@@ -16,6 +19,7 @@ export function PelagoIdeWorkbenchColumn({
 }: {
   pageColumnRef: React.RefObject<HTMLDivElement | null>
   showCursorIdeLayout: boolean
+  showDedicatedIdeEditor?: boolean
   isCompanyCodeProjectView?: boolean
   activeWorktreeId: string | null
   ideLayout: PelagoIdeLayoutState
@@ -23,8 +27,16 @@ export function PelagoIdeWorkbenchColumn({
   activePage: React.ReactNode
 }): React.JSX.Element {
   const keepAliveTarget = usePelagoIdeKeepAliveTarget()
+  const dedicatedEditorActive = showDedicatedIdeEditor ?? showCursorIdeLayout
 
-  // Only keep the hidden IDE editor mounted when the worktree still has open files AND Company Mode is not showing its own code editor.
+  // When switching from Engineering Mode to Company Mode's code view, project open IDE files into unified tabs.
+  useEffect(() => {
+    if (isCompanyCodeProjectView && !dedicatedEditorActive && activeWorktreeId) {
+      syncDedicatedIdeOpenFilesToUnifiedTabs(activeWorktreeId)
+    }
+  }, [activeWorktreeId, dedicatedEditorActive, isCompanyCodeProjectView])
+
+  // Keep the hidden IDE editor mounted across non-code pages; in Engineering Zen mode keep it visible full-stage.
   const keepAliveWorktreeId = keepAliveTarget?.worktreeId ?? null
   const keepAliveHasOpenFiles = useAppStore(
     (s) =>
@@ -32,12 +44,13 @@ export function PelagoIdeWorkbenchColumn({
       s.openFiles.some((file) => file.worktreeId === keepAliveWorktreeId)
   )
   const canKeepAliveHidden =
-    !showCursorIdeLayout && !isCompanyCodeProjectView && keepAliveHasOpenFiles
-  const editorWorktreeId = showCursorIdeLayout ? activeWorktreeId : keepAliveWorktreeId
-  const editorHostOverride = showCursorIdeLayout ? null : (keepAliveTarget?.hostId ?? null)
-  const shouldMountEditorStage = showCursorIdeLayout || canKeepAliveHidden
+    !dedicatedEditorActive && !isCompanyCodeProjectView && keepAliveHasOpenFiles
+  const editorWorktreeId = dedicatedEditorActive ? activeWorktreeId : keepAliveWorktreeId
+  const editorHostOverride = dedicatedEditorActive ? null : (keepAliveTarget?.hostId ?? null)
+  const shouldMountEditorStage = dedicatedEditorActive || canKeepAliveHidden
   const editorStageHidden =
-    !showCursorIdeLayout || (ideLayout.bottomOpen && ideLayout.bottomMaximized)
+    !dedicatedEditorActive ||
+    (showCursorIdeLayout && ideLayout.bottomOpen && ideLayout.bottomMaximized)
 
   return (
     <div
@@ -66,7 +79,9 @@ export function PelagoIdeWorkbenchColumn({
                     : 'max-h-[calc(100%-7.5rem)] shrink-0'
                   : 'hidden'
               )
-            : 'contents'
+            : dedicatedEditorActive
+              ? 'hidden'
+              : 'contents'
         }
         style={
           showCursorIdeLayout && ideLayout.bottomOpen && !ideLayout.bottomMaximized

@@ -274,6 +274,10 @@ export async function dispatchWithKeyFailover(params: {
         cooldowns.markCooldown(provider.id, metricKeyId, provider.failover.cooldownMs, now)
         health?.recordFailure(provider.id, metricKeyId, 2, now)
         params.onAuthFailureKey?.(metricKeyId)
+        if (hasMore) {
+          await res.body?.cancel().catch(() => undefined)
+          continue
+        }
       } else if (res.ok) {
         health?.recordSuccess(provider.id, metricKeyId, now - startedAt, now)
         if (rlSnap?.preemptiveCooldownMs !== undefined) {

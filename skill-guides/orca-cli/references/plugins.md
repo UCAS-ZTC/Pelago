@@ -93,12 +93,12 @@ Exit codes: `0` ok, `1` error, `2` `plugin_invalid`, `3` `approval_required` or 
    Both need the desktop app with a workspace showing and never raise the window.
 6. `plugin dev unload <dir>` when done.
 
-Paths are on the machine that runs Orca. With `--environment <server>`, pass an absolute path
-on that server. From an SSH or WSL shell that forwards `orca` to another machine, the authoring
-and dev commands refuse; work on the Orca host instead.
+Paths are on the machine that runs Pelago. With `--environment <server>`, pass an absolute path
+on that server. From an SSH or WSL shell that forwards `pelago` (or `orca`) to another machine, the authoring
+and dev commands refuse; work on the Pelago host instead.
 
 `plugin_system_disabled` means plugins are off on that host. Ask the user to click "Turn on
-plugins" in Settings → Plugins, or on a host with no window (`orca serve`) to run
+plugins" in Settings → Plugins, or on a host with no window (`pelago serve`) to run
 `plugin system on` with the same `--environment`. It approves nothing; only plugins approved
 earlier start.
 
@@ -139,8 +139,8 @@ returns `approval_required` with a `cat1-…` fingerprint for that exact URL and
 
 ## Private repositories
 
-Git runs on the Orca host (the `--environment` server when given) with that machine's own Git
-credentials and never prompts. Nothing to pass to `orca`; set up Git there once:
+Git runs on the Pelago host (the `--environment` server when given) with that machine's own Git
+credentials and never prompts. Nothing to pass to `pelago`; set up Git there once:
 
 - HTTPS on GitHub: `gh auth login` then `gh auth setup-git`. GitLab: `glab auth login`. Elsewhere:
   any credential helper (Git Credential Manager, osxkeychain, libsecret).

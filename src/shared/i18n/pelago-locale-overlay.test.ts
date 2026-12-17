@@ -192,4 +192,21 @@ describe('applyPelagoLocaleOverlay', () => {
     expect(mismatchedZh).toEqual([])
     expect(mismatchedZhHant).toEqual([])
   })
+
+  it('[P1-6] interpolates {{n}}, {{v}}, and {{nodes}} for pelago.pipelines.evalApplied across en, zh, and zh-Hant', async () => {
+    const params = { n: 2, v: 4, nodes: 'Draft, Review' }
+    const catalogs: ['en' | 'zh' | 'zh-Hant', Record<string, unknown>][] = [
+      ['en', pelagoEn as Record<string, unknown>],
+      ['zh', pelagoZh as Record<string, unknown>],
+      ['zh-Hant', pelagoZhHant as Record<string, unknown>]
+    ]
+    for (const [lng, catalog] of catalogs) {
+      const instance = i18next.createInstance()
+      await instance.init({ lng, resources: { [lng]: { translation: catalog } } })
+      const rendered = instance.t('pelago.pipelines.evalApplied', params)
+      expect(rendered).toContain('2')
+      expect(rendered).toContain('v4')
+      expect(rendered).toContain('Draft, Review')
+    }
+  })
 })

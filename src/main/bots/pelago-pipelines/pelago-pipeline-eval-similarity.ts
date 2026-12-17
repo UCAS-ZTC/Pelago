@@ -3,6 +3,12 @@ import type {
   PelagoPipelineRun,
   PelagoPipelineStepExecution
 } from '../../../shared/ztc-bots/pelago-pipeline-contract'
+import {
+  evaluatePolarityConsistency,
+  type PolarityPenaltyResult
+} from './pelago-pipeline-eval-polarity'
+
+const NEUTRAL_POLARITY: PolarityPenaltyResult = { reversed: false, multiplier: 1, maxCap: 1 }
 
 const META_ONLY_KEYS = new Set(['summary', 'text', 'artifactId', 'dryRun', 'simulated'])
 const CJK_CHAR_RE = /[\u3400-\u9FFF\uF900-\uFAFF]/
@@ -31,22 +37,26 @@ function tokenizeText(raw: string): string[] {
   return tokens
 }
 
-function tokenOverlapScore(aText: string, bText: string): number {
+function tokenOverlapScore(
+  aText: string,
+  bText: string
+): { score: number; rawLexical: number; polarity: PolarityPenaltyResult } {
   const aTrim = aText.trim()
   const bTrim = bText.trim()
   if (!aTrim && !bTrim) {
-    return 1
+    return { score: 1, rawLexical: 1, polarity: NEUTRAL_POLARITY }
   }
   if (!aTrim || !bTrim) {
-    return 0
+    return { score: 0, rawLexical: 0, polarity: NEUTRAL_POLARITY }
   }
   const aTokens = tokenizeText(aTrim)
   const bTokens = tokenizeText(bTrim)
   if (aTokens.length === 0 && bTokens.length === 0) {
-    return aTrim.toLowerCase() === bTrim.toLowerCase() ? 1 : 0
+    const rawLexical = aTrim.toLowerCase() === bTrim.toLowerCase() ? 1 : 0
+    return { score: rawLexical, rawLexical, polarity: NEUTRAL_POLARITY }
   }
   if (aTokens.length === 0 || bTokens.length === 0) {
-    return 0
+    return { score: 0, rawLexical: 0, polarity: evaluatePolarityConsistency(aTrim, bTrim, 0) }
   }
   const aCounts = new Map<string, number>()
   for (const tok of aTokens) {
@@ -72,7 +82,12 @@ function tokenOverlapScore(aText: string, bText: string): number {
   }
   const setUnion = aCounts.size + bCounts.size - setIntersect
   const jaccard = setUnion > 0 ? setIntersect / setUnion : 0
-  return 0.6 * f1 + 0.4 * jaccard
+  const rawLexical = 0.6 * f1 + 0.4 * jaccard
+  const polarity = evaluatePolarityConsistency(aTrim, bTrim, rawLexical)
+  const score = polarity.reversed
+    ? Math.min(polarity.maxCap, rawLexical * polarity.multiplier)
+    : rawLexical
+  return { score, rawLexical, polarity }
 }
 
 function extractPrimaryText(output: Record<string, unknown> | null): string {
@@ -103,7 +118,10 @@ function compareStructuredValue(a: unknown, b: unknown): number {
     return String(a).toLowerCase() === String(b).toLowerCase() ? 1 : 0
   }
   if (typeof a === 'number' && typeof b === 'number' && Number.isFinite(a) && Number.isFinite(b)) {
-    const scale = Math.max(1, Math.abs(a), Math.abs(b))
+    if ((a > 0 && b < 0) || (a < 0 && b > 0)) {
+      return 0
+    }
+    const scale = Math.max(Math.abs(a), Math.abs(b), 1e-9)
     const diff = Math.abs(a - b) / scale
     return diff <= 0.05 ? 1 : Math.max(0, 1 - diff)
   }
@@ -111,7 +129,7 @@ function compareStructuredValue(a: unknown, b: unknown): number {
     if (a.trim().toLowerCase() === b.trim().toLowerCase()) {
       return 1
     }
-    return tokenOverlapScore(a, b)
+    return tokenOverlapScore(a, b).score
   }
   if (Array.isArray(a) && Array.isArray(b)) {
     if (a.length === 0 && b.length === 0) {
@@ -120,10 +138,10 @@ function compareStructuredValue(a: unknown, b: unknown): number {
     if (a.length === 0 || b.length === 0) {
       return 0
     }
-    return tokenOverlapScore(JSON.stringify(a), JSON.stringify(b))
+    return tokenOverlapScore(JSON.stringify(a), JSON.stringify(b)).score
   }
   if (typeof a === 'object' && typeof b === 'object') {
-    return tokenOverlapScore(JSON.stringify(a), JSON.stringify(b))
+    return tokenOverlapScore(JSON.stringify(a), JSON.stringify(b)).score
   }
   return 0
 }
@@ -166,13 +184,17 @@ export function compareSingleOutputRecord(
   if (!candText.trim()) {
     return 0
   }
-  const textScore = tokenOverlapScore(baseText, candText)
+  const { score: textScore, polarity } = tokenOverlapScore(baseText, candText)
   const structScore =
     baseOut && candOut ? compareStructuredJson(baseOut, candOut) : null
   if (structScore === null) {
     return Number(textScore.toFixed(4))
   }
-  return Number((0.5 * textScore + 0.5 * structScore).toFixed(4))
+  const combined = 0.5 * textScore + 0.5 * structScore
+  const finalScore = polarity.reversed
+    ? Math.min(polarity.maxCap, combined * polarity.multiplier)
+    : combined
+  return Number(finalScore.toFixed(4))
 }
 
 function collectLastAgentOutputs(

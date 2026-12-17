@@ -10,6 +10,12 @@ import { activateStructuredAgentSessionTab } from '../../../agent-session/struct
 import { clearClientHostedBrowserRowSelection } from '../../../../runtime/browser/client-hosting/client-hosted-browser-row-state'
 import { isEditorTabContentType } from '@/store/slices/editor/tabs/editor-tab-content-type'
 import {
+  getPelagoIdeLayoutState,
+  isPelagoIdeDedicatedEditorActive,
+  revealPelagoIdeBottomTerminal,
+  setPelagoIdeBottomMaximized
+} from '@/pelago-shell/pelago-ide-layout-store'
+import {
   findAmbiguousWorktreeIds,
   getPaletteOwnershipWorktreeIds,
   hasOpenFileExecutionHostEvidence,
@@ -63,10 +69,13 @@ function validateTarget(
   if (!worktree) {
     return 'missing-worktree'
   }
+  const isDedicatedIdeEditor =
+    isEditorTabContentType(result.contentType) &&
+    isPelagoIdeDedicatedEditorActive(result.worktreeId)
   const group = (state.groupsByWorktree[result.worktreeId] ?? []).find(
     (candidate) => candidate.id === result.groupId
   )
-  if (!group) {
+  if (!group && !isDedicatedIdeEditor) {
     return 'missing-group'
   }
   const tabs = (state.unifiedTabsByWorktree[result.worktreeId] ?? []).filter(
@@ -80,7 +89,7 @@ function validateTarget(
       candidate.contentType === result.contentType &&
       isUnifiedTabOwnedByWorktree(candidate, worktree, ambiguousWorktreeIds)
   )
-  if (tabs.length !== 1 || !tab) {
+  if ((tabs.length !== 1 || !tab) && !isDedicatedIdeEditor) {
     return 'missing-tab'
   }
   if (isEditorTabContentType(result.contentType)) {
@@ -127,9 +136,29 @@ export function activateWorkspaceTabPaletteResult(
     // Same path as clicking the chat's tab: drops a paired-device placeholder over it, focuses the
     // composer and tells the chat's host.
     clearClientHostedBrowserRowSelection()
-    return activateStructuredAgentSessionTab({ worktreeId: result.worktreeId, tabId: result.tabId })
-      ? { status: 'activated' }
-      : { status: 'failed', reason: 'missing-tab' }
+    const activatedSession = activateStructuredAgentSessionTab({
+      worktreeId: result.worktreeId,
+      tabId: result.tabId
+    })
+    if (!activatedSession) {
+      return { status: 'failed', reason: 'missing-tab' }
+    }
+    revealPelagoIdeBottomTerminal(result.worktreeId)
+    return { status: 'activated' }
+  }
+
+  const isDedicatedIdeEditor =
+    isEditorTabContentType(result.contentType) &&
+    isPelagoIdeDedicatedEditorActive(result.worktreeId)
+  const hasUnifiedTab = (state.unifiedTabsByWorktree[result.worktreeId] ?? []).some(
+    (candidate) => candidate.id === result.tabId
+  )
+  if (isDedicatedIdeEditor && !hasUnifiedTab) {
+    if (getPelagoIdeLayoutState().bottomMaximized) {
+      setPelagoIdeBottomMaximized(false)
+    }
+    state.setActiveFile(result.entityId)
+    return { status: 'activated' }
   }
 
   const runtimeEnvironmentId = runtimeEnvironmentIdOrLocalUnlessTwin(state, result.worktreeId)
@@ -149,10 +178,14 @@ export function activateWorkspaceTabPaletteResult(
     }
     state.setActiveTab(result.entityId)
     state.setActiveTabType('terminal', result.worktreeId)
+    revealPelagoIdeBottomTerminal(result.worktreeId)
     focusTerminalTabSurface(result.entityId, activeLeafId)
     return { status: 'activated' }
   }
 
+  if (isDedicatedIdeEditor && getPelagoIdeLayoutState().bottomMaximized) {
+    setPelagoIdeBottomMaximized(false)
+  }
   state.setActiveFile(result.entityId)
   // setActiveFile may pick an editor tab for the same entity instead of this diff.
   state.activateTab(result.tabId, { worktreeId: result.worktreeId })

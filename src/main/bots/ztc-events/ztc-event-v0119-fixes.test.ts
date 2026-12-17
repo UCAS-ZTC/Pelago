@@ -1,10 +1,16 @@
 // Regression tests for v0.1.19 Event Rules -> run_pipeline authority, webhook payload spreading, and dead preset cleanup.
+import { mkdir, mkdtemp, realpath, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type {
   ZtcEventEnvelope,
   ZtcEventRoute,
   ZtcEventRule
 } from '../../../shared/ztc-events/ztc-event-types'
+import { botsRootFolder } from '../bot-home'
+import { resolvePipelineShellCwdRoots } from '../pelago-pipelines/pelago-pipeline-host-wiring'
+import { resolveEventCommandCwd } from './ztc-event-command-runner'
 import { executeZtcEventRoute } from './ztc-event-route-runner'
 import { ZtcEventsHost } from './ztc-event-runtime-wiring'
 import { inProcessZtcEvents } from './ztc-events-ops'
@@ -14,9 +20,13 @@ import { attachBotCliAuthToContext } from '../../runtime/rpc/server/bot-cli-auth
 import type { PelagoPipelineDefinition } from '../../../shared/ztc-bots/pelago-pipeline-contract'
 
 const stores: ZtcEventsStore[] = []
-afterEach(() => {
+const tempDirs: string[] = []
+afterEach(async () => {
   while (stores.length > 0) {
     stores.pop()?.dispose()
+  }
+  while (tempDirs.length > 0) {
+    await rm(tempDirs.pop()!, { recursive: true, force: true }).catch(() => undefined)
   }
 })
 
@@ -308,5 +318,76 @@ describe('v0.1.19 Event Rules -> run_pipeline & Preset Fixes', () => {
       ).rejects.toThrow()
       expect(upsertRule).not.toHaveBeenCalled()
     }
+  })
+
+  it('excludes hidden bot home workspaces and botsRootFolder paths from event run_command and event-triggered pipeline CWD roots', async () => {
+    const tmpRoot = await mkdtemp(join(tmpdir(), 'ztc-ev-cwd-'))
+    tempDirs.push(tmpRoot)
+    const userProject = join(tmpRoot, 'real-project')
+    const botExternalLikeFolder = join(tmpRoot, 'bot-owned-folder')
+    const botHomeUnderBotsRoot = join(botsRootFolder(), `ev-cwd-test-${Date.now()}`)
+    await Promise.all([
+      mkdir(userProject, { recursive: true }),
+      mkdir(botExternalLikeFolder, { recursive: true }),
+      mkdir(botHomeUnderBotsRoot, { recursive: true })
+    ])
+    tempDirs.push(botHomeUnderBotsRoot)
+
+    const bot = {
+      id: 'bot-hidden-1',
+      folder: 'bot-hidden-1',
+      folderWorkspaceId: 'fw-bot-hidden-1'
+    }
+
+    // 1. Only hidden bot homes exist (even if listVisibleFolderWorkspaces returns them) -> must reject!
+    const onlyBotHomesRuntime = {
+      bots: { list: () => [bot] },
+      listVisibleFolderWorkspaces: () => [
+        { id: 'fw-bot-hidden-1', folderPath: botExternalLikeFolder },
+        { id: 'fw-under-bots-root', folderPath: botHomeUnderBotsRoot }
+      ],
+      listFolderWorkspaces: () => [
+        { id: 'fw-bot-hidden-1', folderPath: botExternalLikeFolder },
+        { id: 'fw-under-bots-root', folderPath: botHomeUnderBotsRoot }
+      ],
+      listManagedWorktrees: async () => ({ worktrees: [] })
+    } as never
+
+    await expect(resolveEventCommandCwd(onlyBotHomesRuntime)).rejects.toThrow(
+      /requires a registered workspace/i
+    )
+    await expect(
+      resolvePipelineShellCwdRoots(onlyBotHomesRuntime, 'folder:fw-bot-hidden-1', 'event')
+    ).rejects.toThrow(/cannot access _shared or bot home/i)
+    await expect(
+      resolvePipelineShellCwdRoots(onlyBotHomesRuntime, 'folder:fw-under-bots-root', 'event')
+    ).rejects.toThrow(/cannot access _shared or bot home/i)
+
+    // 2. When listVisibleFolderWorkspaces omits hidden entries while listFolderWorkspaces keeps them,
+    //    prefer listVisibleFolderWorkspaces and select only the real user workspace.
+    const mixedRuntime = {
+      bots: { list: () => [bot] },
+      listVisibleFolderWorkspaces: () => [
+        { id: 'fw-bot-hidden-1', folderPath: botExternalLikeFolder },
+        { id: 'fw-user-proj', folderPath: userProject }
+      ],
+      listFolderWorkspaces: () => [
+        { id: 'fw-bot-hidden-1', folderPath: botExternalLikeFolder },
+        { id: 'fw-under-bots-root', folderPath: botHomeUnderBotsRoot },
+        { id: 'fw-user-proj', folderPath: userProject }
+      ],
+      listManagedWorktrees: async () => ({ worktrees: [] })
+    } as never
+
+    const resolvedDefault = await resolveEventCommandCwd(mixedRuntime)
+    expect(await realpath(resolvedDefault)).toBe(await realpath(userProject))
+
+    const resolvedScoped = await resolvePipelineShellCwdRoots(
+      mixedRuntime,
+      'folder:fw-user-proj',
+      'event'
+    )
+    expect(resolvedScoped.fallbackCwd).toBe(userProject)
+    expect(resolvedScoped.allowedRoots).toEqual([userProject])
   })
 })

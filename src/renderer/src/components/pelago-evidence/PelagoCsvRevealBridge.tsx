@@ -1,0 +1,192 @@
+// Bridge wrapping CsvPagedViewer to scroll & highlight a PendingEditorReveal target row/cell.
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Crosshair, X } from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { useTranslate } from '@/i18n/use-translate'
+import { useAppStore } from '@/store/index'
+import type { PendingEditorReveal } from '@/store/slices/editor/types/pending-editor-reveal'
+
+const CSV_GRID_ROW_HEIGHT = 28
+const REVEAL_ATTR = 'data-pelago-csv-reveal'
+
+function clearCsvRevealHighlights(root: HTMLElement): void {
+  const prev = root.querySelectorAll<HTMLElement>(`[${REVEAL_ATTR}]`)
+  for (const el of prev) {
+    el.removeAttribute(REVEAL_ATTR)
+    el.style.removeProperty('background-color')
+    el.style.removeProperty('outline')
+    el.style.removeProperty('outline-offset')
+  }
+}
+
+export function applyCsvPagedRevealToDom(
+  root: HTMLElement,
+  reveal: PendingEditorReveal
+): { scrolled: boolean; highlighted: boolean } {
+  const scrollEl = root.querySelector<HTMLElement>('[data-testid="csv-scroll"]')
+  if (!scrollEl) {
+    return { scrolled: false, highlighted: false }
+  }
+  const targetRow = Math.max(1, Math.floor(reveal.rowNumber ?? reveal.line))
+  const dataRowIdx = Math.max(0, targetRow - 2)
+  const targetTop = Math.max(
+    0,
+    dataRowIdx * CSV_GRID_ROW_HEIGHT - Math.floor(scrollEl.clientHeight / 2) + CSV_GRID_ROW_HEIGHT
+  )
+  if (Math.abs(scrollEl.scrollTop - targetTop) > CSV_GRID_ROW_HEIGHT) {
+    scrollEl.scrollTop = targetTop
+  }
+
+  const rowEl = root.querySelector<HTMLElement>(`[role="row"][aria-rowindex="${targetRow}"]`)
+  if (!rowEl) {
+    return { scrolled: true, highlighted: false }
+  }
+  clearCsvRevealHighlights(root)
+  rowEl.setAttribute(REVEAL_ATTR, 'row')
+  rowEl.style.backgroundColor = 'rgba(250, 204, 21, 0.24)'
+  rowEl.style.outline = '1px solid rgba(234, 179, 8, 0.8)'
+  rowEl.style.outlineOffset = '-1px'
+
+  const needle = reveal.matchedText?.trim().toLowerCase()
+  if (needle) {
+    const cells = rowEl.querySelectorAll<HTMLElement>('[data-csv-column]')
+    for (const cell of cells) {
+      if ((cell.textContent ?? '').toLowerCase().includes(needle)) {
+        cell.setAttribute(REVEAL_ATTR, 'cell')
+        cell.style.backgroundColor = 'rgba(250, 204, 21, 0.48)'
+        cell.style.outline = '2px solid rgba(234, 179, 8, 0.95)'
+        cell.style.outlineOffset = '-2px'
+        break
+      }
+    }
+  }
+  return { scrolled: true, highlighted: true }
+}
+
+export function PelagoCsvRevealBridge({
+  filePath,
+  reveal,
+  children
+}: {
+  filePath: string
+  reveal: PendingEditorReveal | null
+  children: React.ReactNode
+}): React.JSX.Element {
+  const t = useTranslate()
+  const containerRef = useRef<HTMLDivElement>(null)
+  const [latched, setLatched] = useState<{
+    filePath: string
+    reveal: PendingEditorReveal
+  } | null>(null)
+  const activeReveal = reveal ?? (latched?.filePath === filePath ? latched.reveal : null)
+
+  const jumpToReveal = useCallback(
+    (target: PendingEditorReveal) => {
+      const root = containerRef.current
+      if (!root) {
+        return false
+      }
+      const res = applyCsvPagedRevealToDom(root, target)
+      return res.highlighted
+    },
+    []
+  )
+
+  useEffect(() => {
+    if (!reveal) {
+      return
+    }
+    const timer = window.setTimeout(() => {
+      setLatched({ filePath, reveal })
+      if (useAppStore.getState().pendingEditorReveal === reveal) {
+        useAppStore.getState().setPendingEditorReveal(null)
+      }
+    }, 0)
+    return () => window.clearTimeout(timer)
+  }, [filePath, reveal])
+
+  useEffect(() => {
+    const root = containerRef.current
+    if (!root || !activeReveal) {
+      return
+    }
+    let settled = jumpToReveal(activeReveal)
+    if (settled) {
+      return
+    }
+    const observer = new MutationObserver(() => {
+      if (!settled && jumpToReveal(activeReveal)) {
+        settled = true
+        observer.disconnect()
+      }
+    })
+    observer.observe(root, { childList: true, subtree: true })
+    const fallbackTimer = window.setTimeout(() => {
+      jumpToReveal(activeReveal)
+      observer.disconnect()
+    }, 3_000)
+    return () => {
+      observer.disconnect()
+      window.clearTimeout(fallbackTimer)
+    }
+  }, [activeReveal, jumpToReveal])
+
+  useEffect(() => {
+    const root = containerRef.current
+    return () => {
+      if (root) {
+        clearCsvRevealHighlights(root)
+      }
+    }
+  }, [filePath])
+
+  const targetRow = activeReveal ? Math.max(1, Math.floor(activeReveal.rowNumber ?? activeReveal.line)) : null
+
+  return (
+    <div ref={containerRef} className="flex h-full min-h-0 flex-col">
+      {activeReveal && targetRow !== null ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-annotation-highlight/35 bg-annotation-highlight/10 px-3 py-1 text-3xs text-foreground">
+          <div className="flex min-w-0 items-center gap-1.5">
+            <Crosshair className="size-3 shrink-0 text-annotation-highlight" aria-hidden />
+            <Badge variant="outline">
+              <span className="font-mono tabular-nums">
+                {activeReveal.columnName ? `R${targetRow} · ${activeReveal.columnName}` : `R${targetRow}`}
+              </span>
+            </Badge>
+            {activeReveal.matchedText ? (
+              <span className="truncate font-mono text-muted-foreground">
+                {activeReveal.matchedText}
+              </span>
+            ) : null}
+          </div>
+          <div className="flex items-center gap-1">
+            <Button
+              type="button"
+              size="xs"
+              variant="ghost"
+              onClick={() => jumpToReveal(activeReveal)}
+            >
+              {t('pelago.evidence.scrollToReveal', 'Scroll to row')}
+            </Button>
+            <Button
+              type="button"
+              size="icon-xs"
+              variant="ghost"
+              aria-label={t('pelago.common.dismiss', 'Dismiss')}
+              onClick={() => {
+                setLatched(null)
+                if (containerRef.current) {
+                  clearCsvRevealHighlights(containerRef.current)
+                }
+              }}
+            >
+              <X className="size-3" aria-hidden />
+            </Button>
+          </div>
+        </div>
+      ) : null}
+      <div className="min-h-0 flex-1">{children}</div>
+    </div>
+  )
+}

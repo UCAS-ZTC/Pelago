@@ -8,8 +8,78 @@ import { InvalidArgumentError } from '../../runtime/rpc/core'
 import { runtimeBotGroups } from '../bot-group-runtime'
 import { getHostPelagoCredentialVaultStore } from '../pelago-vault/pelago-credential-vault-store'
 import { syncAffectedPelagoDepartmentChannels } from './pelago-department-channel-sync'
+import {
+  deletePelagoDepartmentMemory,
+  readPelagoDepartmentMemory
+} from './pelago-department-memory'
 
 export type BotOrgSnap = { botId: string; org: PelagoBotOrg | null }
+export type DepartmentVaultAclSnap = {
+  entryId: string
+  visibility: 'owner_only' | 'departments' | 'bots'
+  authorizedDepartmentIds: string[]
+}
+
+async function snapshotDepartmentVaultAcl(deptId: string): Promise<DepartmentVaultAclSnap[]> {
+  try {
+    const listing = await getHostPelagoCredentialVaultStore().listEntries()
+    if (!listing.available) {
+      return []
+    }
+    return listing.entries
+      .filter((entry) => entry.authorizedDepartmentIds.includes(deptId))
+      .map((entry) => ({
+        entryId: entry.id,
+        visibility: entry.visibility,
+        authorizedDepartmentIds: [...entry.authorizedDepartmentIds]
+      }))
+  } catch {
+    return []
+  }
+}
+
+/** Restores department credential vault ACL grants captured before `applyDepartmentDelete`. */
+export async function restoreDepartmentVaultAcl(
+  deptId: string,
+  rawSnaps: unknown
+): Promise<void> {
+  if (!Array.isArray(rawSnaps) || rawSnaps.length === 0) {
+    return
+  }
+  const vault = getHostPelagoCredentialVaultStore()
+  const listing = await vault.listEntries().catch(() => null)
+  if (!listing?.available) {
+    return
+  }
+  const byId = new Map(listing.entries.map((entry) => [entry.id, entry]))
+  for (const item of rawSnaps) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) {
+      continue
+    }
+    const entryId = typeof (item as Record<string, unknown>).entryId === 'string'
+      ? (item as Record<string, unknown>).entryId as string
+      : ''
+    const live = entryId ? byId.get(entryId) : undefined
+    if (!live || live.visibility === 'bots' || live.authorizedDepartmentIds.includes(deptId)) {
+      continue
+    }
+    await vault
+      .upsertEntry({
+        id: live.id,
+        label: live.label,
+        category: live.category,
+        serviceName: live.serviceName,
+        loginIdentifier: live.loginIdentifier,
+        url: live.url,
+        notesNonSecret: live.notesNonSecret,
+        tags: live.tags,
+        visibility: 'departments',
+        authorizedDepartmentIds: [...new Set([...live.authorizedDepartmentIds, deptId])],
+        authorizedBotIds: live.authorizedBotIds
+      })
+      .catch(() => {})
+  }
+}
 
 export function buildBotOrgRecord(
   base: ReturnType<typeof normalizeBotOrg>,
@@ -66,10 +136,15 @@ export async function applyDepartmentDelete(
   const prevGroupMeta = existing.linkedGroupId
     ? await runtime.pelagoOrg.getGroupMeta(existing.linkedGroupId)
     : null
+  const [vaultAclSnapshots, prevDepartmentMemory] = await Promise.all([
+    snapshotDepartmentVaultAcl(deptId),
+    readPelagoDepartmentMemory(deptId).catch(() => '')
+  ])
   const result = await runtime.pelagoOrg.deleteDepartment(deptId)
   await getHostPelagoCredentialVaultStore()
     .pruneDeletedDepartmentAcl(deptId)
     .catch(() => {})
+  await deletePelagoDepartmentMemory(deptId).catch(() => {})
   const botSnapshots: BotOrgSnap[] = []
   for (const bot of runtime.bots.list()) {
     const org = normalizeBotOrg(bot)
@@ -101,7 +176,9 @@ export async function applyDepartmentDelete(
       department: { ...existing, ...(deleteLinkedChannel ? { linkedGroupId: null } : {}) },
       childIds,
       botSnapshots,
-      groupMeta: deleteLinkedChannel ? null : prevGroupMeta
+      groupMeta: deleteLinkedChannel ? null : prevGroupMeta,
+      departmentMemory: prevDepartmentMemory,
+      vaultAclSnapshots
     }
   }
 }

@@ -15,6 +15,7 @@ import { quotePosixShellDoubleQuotedApostrophe } from '../../../shared/shell/lau
 const MANAGED_MARKER = getWslLauncherMarker()
 const BRIDGE_MANAGED_MARKER = getWslBridgeMarker()
 const LEGACY_WSL_COMMAND_NAME = 'orca'
+const PELAGO_WSL_COMMAND_NAME = 'pelago'
 
 export function buildWslCliInstallCommand(
   status: CliInstallStatus & { commandPath: string; launcherPath: string }
@@ -22,6 +23,14 @@ export function buildWslCliInstallCommand(
   const bridgePath = getBridgePathFromCommandPath(status.commandPath)
   const commandDirectory = getPosixDirname(status.commandPath)
   const legacyCommandPath = `${commandDirectory}/${LEGACY_WSL_COMMAND_NAME}`
+  const pelagoCommandPath = `${commandDirectory}/${PELAGO_WSL_COMMAND_NAME}`
+  const installPelagoAlias = status.commandPath !== pelagoCommandPath
+  const pelagoAliasLines = installPelagoAlias
+    ? [
+        `pelago_command_path=${quotePosixShellDoubleQuotedApostrophe(pelagoCommandPath)}`,
+        `if [ ! -e "$pelago_command_path" ] && [ ! -L "$pelago_command_path" ]; then cp -p ${quotePosixShellDoubleQuotedApostrophe(status.commandPath)} "$pelago_command_path" && chmod 755 "$pelago_command_path"; elif [ -f "$pelago_command_path" ] && [ ! -L "$pelago_command_path" ] && grep -Fq ${quotePosixShellDoubleQuotedApostrophe(MANAGED_MARKER)} "$pelago_command_path"; then cp -p ${quotePosixShellDoubleQuotedApostrophe(status.commandPath)} "$pelago_command_path" && chmod 755 "$pelago_command_path"; fi`
+      ]
+    : []
   return [
     // Runs under sh; Ubuntu 20.04 dash lacks pipefail, and no pipeline here needs it.
     'set -eu',
@@ -64,6 +73,7 @@ export function buildWslCliInstallCommand(
     `mv -f "$command_tmp" ${quotePosixShellDoubleQuotedApostrophe(status.commandPath)}`,
     'committed=1',
     'rm -f "$bridge_backup"',
+    ...pelagoAliasLines,
     buildManagedLegacyRemoveCommand('"$legacy_command_path"'),
     'trap - EXIT'
   ].join('\n')

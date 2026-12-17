@@ -1,8 +1,11 @@
 // Deterministic state, cursor, and skipped-branch merge helpers for parallel SOP pipeline execution.
+import { randomUUID } from 'node:crypto'
 import {
   PELAGO_PIPELINE_MAX_STATE_BYTES,
   type PelagoPipelineCursor,
-  type PelagoPipelineNode
+  type PelagoPipelineNode,
+  type PelagoPipelineParallelNode,
+  type PelagoPipelineStepExecution
 } from '../../../shared/ztc-bots/pelago-pipeline-contract'
 import type { PelagoVerificationSummary } from '../../../shared/ztc-bots/pelago-verified-artifact-contract'
 import { hasForbiddenJsonKey } from '../../../shared/ztc-events/ztc-json-path-evaluator'
@@ -27,6 +30,62 @@ export type ParallelBranchResult = {
 
 export const isSafeParallelKey = (k: string): boolean =>
   k !== '__proto__' && k !== 'constructor' && k !== 'prototype'
+
+export function isParallelBranchCompleted(
+  ctx: PipelineNodeRuntimeState,
+  branch: PelagoPipelineNode,
+  inLoop: boolean
+): boolean {
+  if (!inLoop) {
+    return ctx.run.cursor.completedNodeIds.includes(branch.id)
+  }
+  const loopId = ctx.loopContext?.loopNodeId
+  if (!loopId) {
+    return false
+  }
+  const loopMap = ctx.run.cursor.completedLoopChildIds
+  const doneInLoop =
+    loopMap && Object.hasOwn(loopMap, loopId) ? (loopMap[loopId] ?? []) : []
+  return doneInLoop.includes(branch.id)
+}
+
+export function buildParallelStepExecution(args: {
+  ctx: PipelineNodeRuntimeState
+  node: PelagoPipelineParallelNode
+  joinPolicy: string
+  mergedOutput: Record<string, unknown>
+  artifactIds: string[]
+  verification: PelagoVerificationSummary | null
+  startedAt: number
+  finishedAt: number
+}): PelagoPipelineStepExecution {
+  return {
+    stepExecId: `pstep_${randomUUID().replace(/-/g, '').slice(0, 12)}`,
+    runId: args.ctx.run.runId,
+    nodeId: args.node.id,
+    nodeTitle: args.node.title ?? args.node.id,
+    nodeKind: 'parallel',
+    iteration: args.ctx.loopContext?.iteration ?? 1,
+    attempt: 1,
+    status: 'completed',
+    executionMode: 'gate',
+    botId: null,
+    modelUsed: null,
+    delegationId: null,
+    sessionId: null,
+    input: { joinPolicy: args.joinPolicy, totalBranches: args.node.branches.length },
+    output: args.mergedOutput,
+    artifactIds: args.artifactIds,
+    verification: args.verification,
+    gateResult: null,
+    feedback: null,
+    errorMessage: null,
+    costUsd: 0,
+    startedAt: args.startedAt,
+    finishedAt: args.finishedAt,
+    updatedAt: args.finishedAt
+  }
+}
 
 function collectBranchNodeIds(node: PelagoPipelineNode, out: string[]): void {
   out.push(node.id)

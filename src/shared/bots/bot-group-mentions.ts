@@ -25,6 +25,10 @@ const MENTION_START =
 // Allow whitespace, ASCII/CJK punctuation & brackets, or following CJK text without space (e.g. `@运营助理帮我看下`).
 const MENTION_END =
   /^(?:$|[\s,:;!?()[\]]|\.(?:\s|$)|[，：。！？；、（）【】《》「」『』〈〉〔〕～…]|[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}])/u
+// Allow CJK-ending member names followed directly by ASCII alphanumerics (e.g. `@财务总监Q3财报`, `@运营助理2026计划`),
+// while still rejecting ASCII prefix continuations like `@AliceTeam` or `@Alice2`.
+const CJK_CHAR_END = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]$/u
+const ASCII_ALNUM_START = /^[A-Za-z0-9]/
 const LEADING_GAP = /^[\s,:;!?，：；、！？]*$/u
 // A member's reply addresses `@Name` wherever the name is not run into more non-CJK word chars or a domain-like `.word` suffix.
 const REPLY_MENTION_END =
@@ -59,11 +63,13 @@ export function botGroupMentions(
     }
     const rest = text.slice(start)
     const leading: boolean = leadingEnd !== null && LEADING_GAP.test(text.slice(leadingEnd, start))
-    const named = members.filter(
-      (bot) =>
-        rest.slice(1, 1 + bot.name.length).toLocaleLowerCase() === bot.name.toLocaleLowerCase() &&
-        nameEnd.test(rest.slice(1 + bot.name.length))
-    )
+    const named = members.filter((bot) => {
+      if (rest.slice(1, 1 + bot.name.length).toLocaleLowerCase() !== bot.name.toLocaleLowerCase()) {
+        return false
+      }
+      const after = rest.slice(1 + bot.name.length)
+      return nameEnd.test(after) || (CJK_CHAR_END.test(bot.name) && ASCII_ALNUM_START.test(after))
+    })
     const longest = Math.max(0, ...named.map((bot) => bot.name.length))
     const best = named.filter((bot) => bot.name.length === longest)
     const broadcast = /^@everyone/iu.test(rest) && nameEnd.test(rest.slice(EVERYONE.length))

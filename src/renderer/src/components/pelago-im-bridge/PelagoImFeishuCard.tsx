@@ -1,13 +1,6 @@
 // Feishu / Lark official WebSocket Long Connection channel configuration & pairing card.
 import { useState } from 'react'
-import {
-  AlertTriangle,
-  ChevronDown,
-  ChevronRight,
-  MessageSquare,
-  RefreshCw,
-  Save
-} from 'lucide-react'
+import { AlertTriangle, MessageSquare, RefreshCw, Save } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -30,6 +23,7 @@ import type {
   ImBridgeSnapshot
 } from '../../../../shared/im-bridge/im-bridge-schemas'
 import type { UpdateFeishuImInput } from './pelago-im-bridge-client'
+import { PelagoImFeishuAdvancedFields } from './PelagoImFeishuAdvancedFields'
 import { PelagoImPairingBanner } from './PelagoImPairingBanner'
 import { PelagoImPushToggles } from './PelagoImPushToggles'
 import { PelagoImStatusBadge } from './PelagoImStatusBadge'
@@ -42,6 +36,7 @@ type FeishuFormDraft = {
   defaultBotId?: string
   customBaseUrl?: string
   allowPrivateNetwork?: boolean
+  useSystemProxy?: boolean
 }
 
 export function PelagoImFeishuCard({
@@ -77,7 +72,7 @@ export function PelagoImFeishuCard({
   const [draft, setDraft] = useState<FeishuFormDraft>({})
   const [appSecret, setAppSecret] = useState('')
   const [showAdvanced, setShowAdvanced] = useState(
-    Boolean(cfg.customBaseUrl) || cfg.allowPrivateNetwork
+    Boolean(cfg.customBaseUrl) || cfg.allowPrivateNetwork || cfg.useSystemProxy === false
   )
 
   const domain = draft.domain ?? cfg.domain
@@ -89,6 +84,8 @@ export function PelagoImFeishuCard({
       : AUTO_BOT_VALUE
   const customBaseUrl = draft.customBaseUrl ?? cfg.customBaseUrl ?? ''
   const allowPrivateNetwork = draft.allowPrivateNetwork ?? cfg.allowPrivateNetwork
+  const savedUseSystemProxy = cfg.useSystemProxy !== false
+  const useSystemProxy = draft.useSystemProxy ?? savedUseSystemProxy
 
   const isDirty =
     Boolean(appSecret.trim()) ||
@@ -96,7 +93,8 @@ export function PelagoImFeishuCard({
     appId.trim() !== cfg.appId ||
     (defaultBotId === AUTO_BOT_VALUE ? undefined : defaultBotId) !== cfg.defaultBotId ||
     (customBaseUrl.trim() || undefined) !== cfg.customBaseUrl ||
-    allowPrivateNetwork !== cfg.allowPrivateNetwork
+    allowPrivateNetwork !== cfg.allowPrivateNetwork ||
+    useSystemProxy !== savedUseSystemProxy
 
   const credentialsReady = Boolean(appId.trim()) && (cfg.hasSecret || Boolean(appSecret.trim()))
 
@@ -106,7 +104,8 @@ export function PelagoImFeishuCard({
       appId: appId.trim(),
       defaultBotId: defaultBotId === AUTO_BOT_VALUE ? null : defaultBotId,
       customBaseUrl: customBaseUrl.trim() || null,
-      allowPrivateNetwork
+      allowPrivateNetwork,
+      useSystemProxy
     }
     if (appSecret.trim()) {
       patch.appSecret = appSecret.trim()
@@ -149,10 +148,6 @@ export function PelagoImFeishuCard({
   const regionLabel = t('pelago.imBridge.feishu.regionLabel', 'Platform region')
   const defaultBotLabel = t('pelago.imBridge.common.defaultBotLabel', 'Default employee')
   const reconnectLabel = t('pelago.imBridge.common.reconnect', 'Reconnect')
-  const allowPrivateLabel = t(
-    'pelago.imBridge.common.allowPrivateNetLabel',
-    'Allow private LAN / localhost endpoint'
-  )
 
   return (
     <section
@@ -309,56 +304,21 @@ export function PelagoImFeishuCard({
         </div>
       </div>
 
-      <div className="flex flex-col gap-2">
-        <button
-          type="button"
-          onClick={() => setShowAdvanced((prev) => !prev)}
-          aria-expanded={showAdvanced}
-          className="inline-flex w-fit items-center gap-1 rounded-sm text-2xs font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          {showAdvanced ? (
-            <ChevronDown className="size-3.5" aria-hidden />
-          ) : (
-            <ChevronRight className="size-3.5" aria-hidden />
-          )}
-          <span>{t('pelago.imBridge.common.advancedNetwork', 'Advanced endpoint options')}</span>
-        </button>
-
-        {showAdvanced ? (
-          <div className="flex flex-col gap-2.5 rounded-lg border border-border bg-muted/20 p-3">
-            <div className="flex min-w-0 flex-col gap-1">
-              <label
-                className="text-2xs font-medium text-muted-foreground"
-                htmlFor="im-feishu-baseurl"
-              >
-                {t('pelago.imBridge.common.customBaseUrlLabel', 'Custom API Base URL (optional)')}
-              </label>
-              <Input
-                id="im-feishu-baseurl"
-                density="compact"
-                disabled={disabled}
-                value={customBaseUrl}
-                onChange={(e) => setDraft((prev) => ({ ...prev, customBaseUrl: e.target.value }))}
-                placeholder="https://open.feishu.cn"
-              />
-            </div>
-            <div className="flex items-center justify-between gap-3">
-              <label className="text-2xs text-muted-foreground" htmlFor="im-feishu-allow-private">
-                {allowPrivateLabel}
-              </label>
-              <Switch
-                id="im-feishu-allow-private"
-                checked={allowPrivateNetwork}
-                disabled={disabled}
-                onCheckedChange={(checked) =>
-                  setDraft((prev) => ({ ...prev, allowPrivateNetwork: checked }))
-                }
-                aria-label={allowPrivateLabel}
-              />
-            </div>
-          </div>
-        ) : null}
-      </div>
+      <PelagoImFeishuAdvancedFields
+        showAdvanced={showAdvanced}
+        disabled={disabled}
+        customBaseUrl={customBaseUrl}
+        allowPrivateNetwork={allowPrivateNetwork}
+        useSystemProxy={useSystemProxy}
+        onToggleShow={() => setShowAdvanced((prev) => !prev)}
+        onCustomBaseUrlChange={(val) => setDraft((prev) => ({ ...prev, customBaseUrl: val }))}
+        onAllowPrivateChange={(checked) =>
+          setDraft((prev) => ({ ...prev, allowPrivateNetwork: checked }))
+        }
+        onUseSystemProxyChange={(checked) =>
+          setDraft((prev) => ({ ...prev, useSystemProxy: checked }))
+        }
+      />
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1.5">

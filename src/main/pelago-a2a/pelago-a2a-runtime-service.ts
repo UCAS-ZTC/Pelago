@@ -1,13 +1,11 @@
 // Runtime service orchestrating Pelago A2A Server, OS-keyring token vault, and Outbound Peer Registry (zero-idle).
 import type {
   PelagoA2aPeerConfig,
-  PelagoA2aServerConfig,
   PelagoA2aStatusSnapshot,
   PelagoA2aTask
 } from '../../shared/pelago-a2a/pelago-a2a-contract'
 import type { PelagoPipelineDefinition } from '../../shared/ztc-bots/pelago-pipeline-contract'
 import { isReferencedByRootPipelines } from '../bots/pelago-pipelines/pelago-pipeline-security-scope'
-import { collectActiveModelFabricVaultSecrets } from '../pelago-direct/pelago-direct-model-catalog'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { buildPelagoAgentCard, resolvePelagoA2aAppVersion } from './pelago-a2a-card-projector'
 import {
@@ -15,10 +13,7 @@ import {
   defaultPelagoA2aConfigPath,
   type PelagoA2aConfigStore
 } from './pelago-a2a-config-store'
-import {
-  resolvePelagoA2aRateLimitStore,
-  type PelagoA2aRateLimitStore
-} from './pelago-a2a-rate-limit-store'
+import { detectActiveLanIpv4 } from './pelago-a2a-network'
 import {
   probePelagoA2aPeer,
   removePelagoA2aPeer,
@@ -26,6 +21,15 @@ import {
   upsertPelagoA2aPeer,
   type PelagoA2aPeerOpsDeps
 } from './pelago-a2a-peer-ops'
+import {
+  resolvePelagoA2aRateLimitStore,
+  type PelagoA2aRateLimitStore
+} from './pelago-a2a-rate-limit-store'
+import {
+  applyPelagoA2aServerConfigUpdates,
+  buildPelagoA2aServerDeps,
+  type PelagoA2aServerConfigUpdates
+} from './pelago-a2a-runtime-helpers'
 import { PelagoA2aHttpServer } from './pelago-a2a-server'
 import { createPelagoA2aClientToken, revokePelagoA2aClientToken } from './pelago-a2a-token-ops'
 import { getHostPelagoA2aSecretVault, type PelagoA2aSecretVault } from './pelago-a2a-vault'
@@ -60,55 +64,22 @@ export class PelagoA2aRuntimeService {
       hasCustomConfigStore: Boolean(deps.configStore),
       defaultConfigPath: defaultPelagoA2aConfigPath
     })
-    this.httpServer = new PelagoA2aHttpServer({
-      getConfig: async () => (await this.configStore.read()).server,
-      listDefinitions: () => this.deps.runtime().pelagoPipelines.listDefinitions(false),
-      startExternalPipelineRun: (input) =>
-        this.deps.runtime().pelagoPipelines.engine.startRun({
-          pipelineId: input.pipelineId,
-          input: input.input,
-          triggerKind: 'a2a',
-          provenance: 'external',
-          actsForOwner: false,
-          correlationId: input.correlationId,
-          maxTotalCostUsdOverride: input.maxCostUsd,
-          a2aCallerTokenId: input.callerTokenId
-        }),
-      waitForRun: (runId) => this.deps.runtime().pelagoPipelines.engine.waitForRun(runId),
-      getRun: (runId) => this.deps.runtime().pelagoPipelines.getRun(runId),
-      cancelRun: (runId, reason) =>
-        this.deps.runtime().pelagoPipelines.engine.cancelRun(runId, reason),
-      getArtifacts: async (ids) => {
-        const list = await Promise.all(
-          ids.map((id) =>
-            this.deps
-              .runtime()
-              .pelagoArtifacts.get(id, false)
-              .catch(() => null)
-          )
-        )
-        return list.filter((a): a is NonNullable<typeof a> => a !== null)
-      },
-      listTrajectory: (runId) =>
-        this.deps.runtime().pelagoPipelines.listTrajectory(runId, 100),
-      rateLimitStore,
-      collectSecrets: async () => {
-        const [globalSecrets, localSecrets] = await Promise.all([
-          collectActiveModelFabricVaultSecrets().catch(() => []),
-          this.vault.listAllSecrets().catch(() => [])
-        ])
-        return [...new Set([...globalSecrets, ...localSecrets])]
-      },
-      onTokenUsed: (tokenId) => {
-        void this.touchTokenLastUsed(tokenId).catch(() => undefined)
-      },
-      onRunProgressSubscribe: (listener) => {
-        this.progressListeners.add(listener)
-        return () => this.progressListeners.delete(listener)
-      },
-      vault: this.vault,
-      appVersion: resolvePelagoA2aAppVersion(deps.appVersion)
-    })
+    this.httpServer = new PelagoA2aHttpServer(
+      buildPelagoA2aServerDeps({
+        runtime: deps.runtime,
+        configStore: this.configStore,
+        vault: this.vault,
+        rateLimitStore,
+        appVersion: deps.appVersion,
+        onTokenUsed: (tokenId) => {
+          void this.touchTokenLastUsed(tokenId).catch(() => undefined)
+        },
+        onRunProgressSubscribe: (listener) => {
+          this.progressListeners.add(listener)
+          return () => this.progressListeners.delete(listener)
+        }
+      })
+    )
   }
 
   private peerDeps(): PelagoA2aPeerOpsDeps {
@@ -127,7 +98,6 @@ export class PelagoA2aRuntimeService {
     }
   }
 
-  /** Returns true iff `pipelineId` is directly or transitively exposed by the A2A server config. */
   async isPipelineExposed(
     allDefinitions: readonly PelagoPipelineDefinition[],
     pipelineId: string
@@ -183,11 +153,13 @@ export class PelagoA2aRuntimeService {
       this.vault.protection().catch(() => null)
     ])
     const status = this.httpServer.getStatus()
+    const fallbackHost =
+      cfg.server.bindHost === '0.0.0.0' ? (detectActiveLanIpv4() ?? '127.0.0.1') : cfg.server.bindHost
     const base =
       cfg.server.publicBaseUrl?.trim().replace(/\/+$/, '') ||
       (status.endpointUrl
         ? status.endpointUrl.replace(/\/a2a$/, '')
-        : `http://127.0.0.1:${cfg.server.port}`)
+        : `http://${fallbackHost}:${cfg.server.port}`)
     const agentCard = buildPelagoAgentCard({
       config: cfg.server,
       allDefinitions: defs,
@@ -202,55 +174,33 @@ export class PelagoA2aRuntimeService {
     }
   }
 
-  async configureServer(
-    updates: Partial<
-      Pick<
-        PelagoA2aServerConfig,
-        | 'enabled'
-        | 'bindHost'
-        | 'port'
-        | 'publicBaseUrl'
-        | 'publicCard'
-        | 'companyName'
-        | 'companyDescription'
-        | 'exposedPipelineIds'
-      >
-    >
-  ): Promise<PelagoA2aStatusSnapshot> {
-    await this.configStore.mutate((cfg) => {
-      const nextBindHost = updates.bindHost ?? cfg.server.bindHost
-      const nextPublicCard =
-        updates.publicCard !== undefined
-          ? updates.publicCard
-          : updates.bindHost === '0.0.0.0' && cfg.server.bindHost !== '0.0.0.0'
-            ? false
-            : cfg.server.publicCard
-      const canonicalBase =
-        updates.publicBaseUrl === '' || updates.publicBaseUrl === null
-          ? null
-          : updates.publicBaseUrl !== undefined
-            ? new URL(updates.publicBaseUrl.trim()).toString().replace(/\/+$/, '')
-            : cfg.server.publicBaseUrl
-      return {
+  async configureServer(updates: PelagoA2aServerConfigUpdates): Promise<PelagoA2aStatusSnapshot> {
+    await this.enqueueServerSync(async () => {
+      if (this.disposed) {
+        return
+      }
+      const prevServer = (await this.configStore.read()).server
+      const nextCfg = await this.configStore.mutate((cfg) => ({
         ...cfg,
-        server: {
-          ...cfg.server,
-          ...updates,
-          bindHost: nextBindHost,
-          publicCard: nextPublicCard,
-          publicBaseUrl: canonicalBase
+        server: applyPelagoA2aServerConfigUpdates(cfg.server, updates)
+      }))
+      try {
+        await this.httpServer.applyConfig(nextCfg.server)
+      } catch (err) {
+        await this.configStore
+          .mutate((cfg) => ({
+            ...cfg,
+            server: { ...prevServer, tokens: cfg.server.tokens }
+          }))
+          .catch(() => undefined)
+        if (prevServer.enabled && !this.httpServer.getStatus().listening) {
+          await this.httpServer.applyConfig(prevServer).catch(() => undefined)
         }
+        throw err
+      } finally {
+        this.deps.notifyChanged()
       }
     })
-    try {
-      await this.enqueueServerSync(async () => {
-        if (!this.disposed) {
-          await this.httpServer.applyConfig((await this.configStore.read()).server)
-        }
-      })
-    } finally {
-      this.deps.notifyChanged()
-    }
     return this.getSnapshot()
   }
 

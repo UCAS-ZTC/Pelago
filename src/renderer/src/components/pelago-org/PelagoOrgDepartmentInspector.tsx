@@ -3,13 +3,6 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue
-} from '@/components/ui/select'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useTranslate } from '@/i18n/use-translate'
 import { runWithFinally } from '@/lib/run-with-finally'
@@ -31,6 +24,7 @@ import {
   DepartmentAccentSwatches,
   DepartmentInspectorFooter,
   DepartmentInspectorHeader,
+  DepartmentInspectorSelect,
   DepartmentMemberChipPicker,
   DepartmentOptionsSwitches
 } from './PelagoDepartmentFormControls'
@@ -43,42 +37,15 @@ import {
   type PelagoOrgRpcTarget
 } from './pelago-org-client'
 import { defaultKindOptions } from './pelago-org-display'
+import {
+  emptyDepartmentMemberEdits,
+  liveDepartmentMemberIds,
+  resolveDepartmentMemberIds,
+  toggleDepartmentMemberEdit,
+  type DepartmentMemberEditDelta
+} from './pelago-department-member-edits'
 
 const NONE_VALUE = '__none__'
-
-function InspectorSelect({
-  id,
-  label,
-  value,
-  options,
-  size = 'xs',
-  onValueChange
-}: {
-  id: string
-  label: string
-  value: string
-  options: readonly { value: string; label: string }[]
-  size?: 'xs' | 'sm'
-  onValueChange: (value: string) => void
-}): React.JSX.Element {
-  return (
-    <div className="flex flex-col gap-1">
-      <Label htmlFor={id}>{label}</Label>
-      <Select value={value} onValueChange={onValueChange}>
-        <SelectTrigger id={id} className="w-full" size={size} density="compact">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {options.map((opt) => (
-            <SelectItem key={opt.value} value={opt.value}>
-              {opt.label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </div>
-  )
-}
 
 export function PelagoOrgDepartmentInspector({
   department,
@@ -119,15 +86,10 @@ export function PelagoOrgDepartmentInspector({
   const [charterDraft, setCharterDraft] = useState<string | null>(null)
   const charter = charterDraft ?? department.charter ?? ''
   const setCharter = (next: string) => setCharterDraft(next)
-  const [memberIds, setMemberIds] = useState<string[]>(() =>
-    bots
-      .filter(
-        (b) =>
-          normalizeBotOrg(b).departmentId === department.deptId &&
-          normalizeBotOrg(b).role !== 'chief'
-      )
-      .map((b) => b.id)
+  const [memberEdits, setMemberEdits] = useState<DepartmentMemberEditDelta>(() =>
+    emptyDepartmentMemberEdits(department.deptId)
   )
+  const liveMemberIds = liveDepartmentMemberIds(bots, department.deptId)
   const [saving, setSaving] = useState(false)
   const [syncing, setSyncing] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
@@ -151,6 +113,12 @@ export function PelagoOrgDepartmentInspector({
     parentDeptId: department.deptId
   }).ok
   const assignableBots = bots.filter((bot) => normalizeBotOrg(bot).role !== 'chief')
+  const memberIds = resolveDepartmentMemberIds(
+    liveMemberIds,
+    assignableBots,
+    memberEdits,
+    department.deptId
+  )
   const selectedHeadBot = headBotId ? (bots.find((b) => b.id === headBotId) ?? null) : null
   const showPromoteHead =
     selectedHeadBot !== null &&
@@ -206,6 +174,7 @@ export function PelagoOrgDepartmentInspector({
       )
       toast.success(t('ztc.org.dept.saved', 'Department updated.'))
       await onChanged()
+      setMemberEdits(emptyDepartmentMemberEdits(department.deptId))
       setCharterDraft(null)
       setLinkedGroupIdDraft(undefined)
     })
@@ -265,7 +234,7 @@ export function PelagoOrgDepartmentInspector({
                     }}
                   />
                 </div>
-                <InspectorSelect
+                <DepartmentInspectorSelect
                   id="pelago-di-kind"
                   label={t('ztc.org.dept.kindLabel', 'Unit Type')}
                   value={kind}
@@ -296,7 +265,7 @@ export function PelagoOrgDepartmentInspector({
               ) : null}
 
               <div className="grid grid-cols-1 gap-2 @sm:grid-cols-2">
-                <InspectorSelect
+                <DepartmentInspectorSelect
                   id="pelago-di-parent"
                   label={t('ztc.org.dept.parentLabel', 'Reports To')}
                   value={parentDeptId ?? NONE_VALUE}
@@ -306,7 +275,7 @@ export function PelagoOrgDepartmentInspector({
                   ]}
                   onValueChange={(v) => setParentDeptId(v === NONE_VALUE ? null : v)}
                 />
-                <InspectorSelect
+                <DepartmentInspectorSelect
                   id="pelago-di-head"
                   label={terms.leadLabel}
                   size="sm"
@@ -327,8 +296,14 @@ export function PelagoOrgDepartmentInspector({
                 headBotId={headBotId}
                 onAddEmployee={onAddEmployee}
                 onToggle={(botId) =>
-                  setMemberIds((prev) =>
-                    prev.includes(botId) ? prev.filter((id) => id !== botId) : [...prev, botId]
+                  setMemberEdits((prev) =>
+                    toggleDepartmentMemberEdit(
+                      prev,
+                      department.deptId,
+                      botId,
+                      liveMemberIds,
+                      memberIds
+                    )
                   )
                 }
               />

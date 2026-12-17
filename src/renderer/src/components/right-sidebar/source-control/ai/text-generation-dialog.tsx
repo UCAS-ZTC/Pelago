@@ -1,6 +1,7 @@
 import { textGenerationErrorText } from '@/lib/text-generation/text-generation-error-copy'
 import React, { useMemo } from 'react'
 import { TriangleAlert } from 'lucide-react'
+import { useAppStore } from '@/store/index'
 import {
   Dialog,
   DialogContent,
@@ -140,11 +141,19 @@ export function SourceControlTextGenerationDialog({
 }: SourceControlTextGenerationDialogProps): React.JSX.Element {
   const t = useTranslate()
   const languageRevision = useUiLanguageRevision()
+  const pelagoEnabledExternalAgents = useAppStore(
+    (state) => state.settings?.pelagoEnabledExternalAgents
+  )
+  const pelagoDefaultModelFabric = useAppStore((state) => state.settings?.pelagoDefaultModelFabric)
   const resolved = useMemo(
     () =>
       settings
         ? resolveSourceControlAiForOperation({
-            settings,
+            settings: {
+              ...settings,
+              pelagoEnabledExternalAgents: pelagoEnabledExternalAgents ?? [],
+              pelagoDefaultModelFabric: pelagoDefaultModelFabric ?? null
+            },
             repo: repo ?? null,
             operation: actionId,
             discoveryHostKey
@@ -157,7 +166,16 @@ export function SourceControlTextGenerationDialog({
             )
           },
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- translate() reads the UI language implicitly.
-    [actionId, discoveryHostKey, repo, settings, languageRevision, t]
+    [
+      actionId,
+      discoveryHostKey,
+      pelagoDefaultModelFabric,
+      pelagoEnabledExternalAgents,
+      repo,
+      settings,
+      languageRevision,
+      t
+    ]
   )
   const baseParams = resolved.ok ? resolved.value.params : null
   const saveTargets: SourceControlTextGenerationSaveTarget[] = repo?.id

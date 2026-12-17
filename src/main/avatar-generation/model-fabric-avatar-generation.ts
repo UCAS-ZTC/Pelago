@@ -5,7 +5,7 @@ import type {
 } from '../../shared/avatar-generation/avatar-generation-contract'
 import { MAX_BOT_AVATAR_SOURCE_BYTES } from '../../shared/bot-avatar'
 import type { ModelFabricProvider } from '../../shared/model-fabric/model-fabric-schemas'
-import { normalizeProviderBaseUrl } from '../../shared/model-fabric/model-fabric-url-normalization'
+import { trackInFlightBudgetRequest } from '../bots/pelago-model-routing/pelago-layered-budget'
 import { readBoundedResponseBuffer } from '../model-fabric/model-fabric-gateway-http'
 import { isJsonRecord } from '../model-fabric/model-fabric-ir-types'
 import { KeyCooldownTracker } from '../model-fabric/model-fabric-key-cooldown'
@@ -18,11 +18,21 @@ import {
   type ModelFabricProviderStore
 } from '../model-fabric/model-fabric-provider-store'
 import { dispatchWithKeyFailover } from '../model-fabric/model-fabric-upstream-dispatch'
+import {
+  buildImagesGenerationsUrl,
+  checkAvatarBudgetLock,
+  decodeBase64Avatar,
+  detectImageMimeType,
+  IMAGE_MODEL_PATTERN,
+  recordAvatarGenerationUsage,
+  type AvatarBudgetLockChecker,
+  type AvatarUsageRecorder
+} from './model-fabric-avatar-finops'
+
+export { buildImagesGenerationsUrl, IMAGE_MODEL_PATTERN } from './model-fabric-avatar-finops'
 
 const IMAGE_GEN_TIMEOUT_MS = 120_000
 const MAX_JSON_RESPONSE_BYTES = 24 * 1024 * 1024
-const IMAGE_MODEL_PATTERN =
-  /^(?:gpt-image|dall-e|flux|grok-2-image|imagen|sdxl|stable-diffusion|qwen-image|kolors)|(?:^|[-_/])image(?:[-_/.]|$)/i
 
 export type ModelFabricAvatarOutcome =
   | { ok: true; image: GeneratedAvatarImage }
@@ -90,67 +100,6 @@ function candidateImageModels(provider: ModelFabricProvider): string[] {
   return ['gpt-image-1', 'dall-e-3']
 }
 
-function detectImageMimeType(buf: Buffer): string | null {
-  if (buf.byteLength < 12) {
-    return null
-  }
-  // PNG: 89 50 4E 47 0D 0A 1A 0A
-  if (
-    buf[0] === 0x89 &&
-    buf[1] === 0x50 &&
-    buf[2] === 0x4e &&
-    buf[3] === 0x47 &&
-    buf[4] === 0x0d &&
-    buf[5] === 0x0a &&
-    buf[6] === 0x1a &&
-    buf[7] === 0x0a
-  ) {
-    return 'image/png'
-  }
-  // JPEG: FF D8 FF
-  if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) {
-    return 'image/jpeg'
-  }
-  // WebP: RIFF....WEBP
-  if (
-    buf[0] === 0x52 &&
-    buf[1] === 0x49 &&
-    buf[2] === 0x46 &&
-    buf[3] === 0x46 &&
-    buf[8] === 0x57 &&
-    buf[9] === 0x45 &&
-    buf[10] === 0x42 &&
-    buf[11] === 0x50
-  ) {
-    return 'image/webp'
-  }
-  return null
-}
-
-function decodeBase64Avatar(rawB64: string): GeneratedAvatarImage | null {
-  const trimmed = rawB64.trim()
-  if (!trimmed) {
-    return null
-  }
-  const bytes = Buffer.from(trimmed, 'base64')
-  if (bytes.byteLength === 0 || bytes.byteLength > MAX_BOT_AVATAR_SOURCE_BYTES) {
-    return null
-  }
-  const mimeType = detectImageMimeType(bytes)
-  if (!mimeType) {
-    return null
-  }
-  return { mimeType, base64: bytes.toString('base64') }
-}
-
-function buildImagesGenerationsUrl(provider: ModelFabricProvider): string | null {
-  const normalized = normalizeProviderBaseUrl(provider.baseUrl, provider.protocol)
-  if (!normalized.ok) {
-    return null
-  }
-  return `${normalized.normalized.replace(/\/+$/, '')}/images/generations`
-}
-
 function classifyHttpFailure(status: number): AvatarGenerationFailure {
   if (status === 401 || status === 403) {
     return 'signed-out'
@@ -167,6 +116,8 @@ export async function generateAvatarViaModelFabric(input: {
   signal: AbortSignal
   store?: ModelFabricProviderStore
   fetchUpstream?: UpstreamFetchFn
+  checkBudgetLock?: AvatarBudgetLockChecker
+  recordUsage?: AvatarUsageRecorder
 }): Promise<ModelFabricAvatarOutcome> {
   if (input.signal.aborted) {
     return { ok: false, error: 'canceled' }
@@ -175,6 +126,10 @@ export async function generateAvatarViaModelFabric(input: {
   const provider = await findModelFabricImageProvider(store)
   if (!provider) {
     return { ok: false, error: 'unavailable' }
+  }
+  const budgetLockReason = await checkAvatarBudgetLock(input.checkBudgetLock)
+  if (budgetLockReason) {
+    return { ok: false, error: 'usage-limit' }
   }
   const endpointUrl = buildImagesGenerationsUrl(provider)
   if (!endpointUrl) {
@@ -188,6 +143,10 @@ export async function generateAvatarViaModelFabric(input: {
     return { ok: false, error: 'signed-out' }
   }
 
+  const releaseInflight = trackInFlightBudgetRequest(undefined, {
+    estimatedUsd: 0.04,
+    quotaUnits: 1
+  })
   const timeoutCtrl = new AbortController()
   let timedOut = false
   const timer = setTimeout(() => {
@@ -214,7 +173,8 @@ export async function generateAvatarViaModelFabric(input: {
         size: '1024x1024'
       }
       // OpenAI `gpt-image-*` returns base64 by default and rejects `response_format`.
-      if (!model.toLowerCase().startsWith('gpt-image')) {
+      const bareModel = model.includes('/') ? model.slice(model.lastIndexOf('/') + 1) : model
+      if (!bareModel.toLowerCase().startsWith('gpt-image')) {
         bodyObj.response_format = 'b64_json'
       }
       const dispatched = await dispatchWithKeyFailover({
@@ -263,7 +223,17 @@ export async function generateAvatarViaModelFabric(input: {
       }
       if (typeof first.b64_json === 'string' && first.b64_json.trim()) {
         const decoded = decodeBase64Avatar(first.b64_json)
-        return decoded ? { ok: true, image: decoded } : { ok: false, error: 'no-image' }
+        if (!decoded) {
+          return { ok: false, error: 'no-image' }
+        }
+        await recordAvatarGenerationUsage({
+          provider,
+          model,
+          prompt: input.prompt,
+          parsedResponse: parsed,
+          recordUsage: input.recordUsage
+        })
+        return { ok: true, image: decoded }
       }
       if (typeof first.url === 'string' && first.url.trim()) {
         const imgRes = await fetchUpstream({
@@ -286,6 +256,13 @@ export async function generateAvatarViaModelFabric(input: {
         if (!mimeType || imgBuf.byteLength === 0) {
           return { ok: false, error: 'no-image' }
         }
+        await recordAvatarGenerationUsage({
+          provider,
+          model,
+          prompt: input.prompt,
+          parsedResponse: parsed,
+          recordUsage: input.recordUsage
+        })
         return { ok: true, image: { mimeType, base64: imgBuf.toString('base64') } }
       }
       return { ok: false, error: 'no-image' }
@@ -300,6 +277,7 @@ export async function generateAvatarViaModelFabric(input: {
     }
     return { ok: false, error: 'failed' }
   } finally {
+    releaseInflight()
     clearTimeout(timer)
   }
 }

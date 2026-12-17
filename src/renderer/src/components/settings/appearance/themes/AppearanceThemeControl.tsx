@@ -58,9 +58,22 @@ function noThemesLabel(t: Translate = translate): string {
   )
 }
 
-/** Desktop only: the web client has no plugin catalog to open. */
-function browseThemesActions(t?: Translate): SettingsSearchableSelectAction[] {
-  return isWebClientLocation()
+function canBrowsePluginThemes(
+  settings: Pick<GlobalSettings, 'pelagoCloudCompatEnabled' | 'pluginSystemEnabled'>
+): boolean {
+  return (
+    !isWebClientLocation() &&
+    settings.pelagoCloudCompatEnabled === true &&
+    settings.pluginSystemEnabled === true
+  )
+}
+
+/** Desktop with Cloud Compat + Plugins enabled only: standalone mode has no plugin catalog pane. */
+function browseThemesActions(
+  enabled: boolean,
+  t?: Translate
+): SettingsSearchableSelectAction[] {
+  return !enabled
     ? []
     : [
         {
@@ -123,15 +136,16 @@ export function AppearanceThemeControl({
   applyTheme: (theme: BuiltInTheme) => void
 }): React.JSX.Element {
   const t = useTranslate()
+  const showBrowseThemes = canBrowsePluginThemes(settings)
   return (
     <div className="flex items-center gap-2">
-      {/* Why desktop only: the web client has no plugin catalog to open. */}
-      {isWebClientLocation() ? null : (
+      {/* Why gated: standalone Pelago isolates the plugin catalog pane; clicking it would bounce back to General. */}
+      {showBrowseThemes ? (
         <Button variant="outline" size="sm" onClick={() => requestPluginBrowse('themes')}>
           <Store />
           {browseThemesLabel(t)}
         </Button>
-      )}
+      ) : null}
       <SettingsSegmentedControl
         ariaLabel={label}
         value={settings.theme}
@@ -174,7 +188,8 @@ export function AppearanceThemeSlotSelect({
   const t = useTranslate()
   const allThemes = usePluginThemes()
   const themes = allThemes.filter((theme) => theme.base === base)
-  const catalog = useCatalogAppThemes(base, allThemes, settings.pluginSystemEnabled === true)
+  const canBrowsePlugins = canBrowsePluginThemes(settings)
+  const catalog = useCatalogAppThemes(base, allThemes, canBrowsePlugins)
   const pluginTerminalThemes = usePluginTerminalThemes()
   const selectedId = base === 'dark' ? settings.pluginAppThemeDark : settings.pluginAppThemeLight
   const active = themes.find((theme) => theme.id === selectedId)
@@ -258,7 +273,7 @@ export function AppearanceThemeSlotSelect({
             </div>
           ) : null
         }
-        actions={browseThemesActions(t)}
+        actions={browseThemesActions(canBrowsePlugins, t)}
       />
       {catalog.installing ? (
         <span className="flex items-center gap-1.5 text-xs text-muted-foreground">

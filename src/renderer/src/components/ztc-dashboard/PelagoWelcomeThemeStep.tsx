@@ -36,6 +36,12 @@ const NEBULA_ORDER: readonly string[] = [
   'nebula-aura-violet',
   'nebula-aura-midnight'
 ]
+const FALLBACK_BUILTIN_PALETTES: readonly string[] = [
+  'Catppuccin Latte',
+  'Rose Pine Dawn',
+  'Catppuccin Mocha',
+  'Tokyo Night'
+]
 
 const LANGUAGE_CHOICES: readonly { id: BuiltInUiLanguage; label: string }[] = [
   { id: UI_LANGUAGE_CHINESE, label: '简体中文' },
@@ -102,9 +108,12 @@ export function PelagoWelcomeThemeStep({
       ? i18n.language
       : settings.uiLanguage
 
-  const curatedLooks = useMemo<ThemeLook[]>(() => {
+  const { curatedLooks, hasNebulaLooks } = useMemo<{
+    curatedLooks: ThemeLook[]
+    hasNebulaLooks: boolean
+  }>(() => {
     if (!settings) {
-      return []
+      return { curatedLooks: [], hasNebulaLooks: false }
     }
     const lookBaseline: GlobalSettings = baseline ? { ...settings, ...baseline } : settings
     const labels = {
@@ -128,9 +137,20 @@ export function PelagoWelcomeThemeStep({
     const nebulaLooks = [...lightLooks, ...darkLooks]
       .filter((l) => l.kind === 'plugin' && l.theme.pluginKey === NEBULA_PLUGIN_KEY)
       .toSorted((a, b) => nebulaSortRank(a.id) - nebulaSortRank(b.id))
-    return [builtInLight, builtInDark, ...nebulaLooks].filter(
-      (entry): entry is ThemeLook => entry !== undefined
-    )
+    const fallbackPalettes =
+      nebulaLooks.length > 0
+        ? []
+        : FALLBACK_BUILTIN_PALETTES.map((name) =>
+            [...lightLooks, ...darkLooks].find(
+              (l) => l.kind === 'terminal' && l.terminalThemeName === name
+            )
+          ).filter((entry): entry is ThemeLook => entry !== undefined)
+    const looks = [
+      builtInLight,
+      builtInDark,
+      ...(nebulaLooks.length > 0 ? nebulaLooks : fallbackPalettes)
+    ].filter((entry): entry is ThemeLook => entry !== undefined)
+    return { curatedLooks: looks, hasNebulaLooks: nebulaLooks.length > 0 }
   }, [baseline, pluginTerminalThemes, pluginThemes, settings, t])
 
   const effectiveBase: ThemeLookBase =
@@ -330,10 +350,15 @@ export function PelagoWelcomeThemeStep({
       </div>
 
       <p className="text-2xs text-muted-foreground">
-        {t(
-          'ztc.onboarding.theme.hint',
-          'Includes Pelago Signature (Archipelago) and all 4 bundled Nebula Aura variants. More palettes are available anytime in Settings → Appearance.'
-        )}
+        {hasNebulaLooks
+          ? t(
+              'ztc.onboarding.theme.hint',
+              'Includes Pelago Signature (Archipelago) and all 4 bundled Nebula Aura variants. More palettes are available anytime in Settings → Appearance.'
+            )
+          : t(
+              'pelago.onboarding.theme.hintBuiltIn',
+              'Includes built-in Pelago Signature themes (Ivory & Slate) and curated built-in palettes. Customize colors anytime in Settings → Appearance.'
+            )}
       </p>
     </div>
   )

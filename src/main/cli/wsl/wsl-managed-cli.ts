@@ -11,9 +11,20 @@ import {
 import { DEV_COMMAND_NAME } from '../installation/cli-install-constants'
 import { buildColocatedWslLauncher, buildWslBridgeScript } from './wsl-cli-scripts'
 
-/** Packaged builds share `orca-ide` with guest registration; dev builds get their own name. */
+export const PELAGO_WSL_CLI_COMMAND_NAME = 'pelago'
+
+/** Packaged builds expose `pelago` as the primary command (keeping `orca-ide` for compatibility); dev builds use `DEV_COMMAND_NAME`. */
 export function getWslCliCommandName(isPackaged: boolean): string {
-  return isPackaged ? LINUX_CLI_COMMAND_NAME : DEV_COMMAND_NAME
+  return isPackaged ? PELAGO_WSL_CLI_COMMAND_NAME : DEV_COMMAND_NAME
+}
+
+/** Command shims published inside the managed WSL CLI directory (primary + legacy compatibility aliases). */
+export function getWslCliCommandNames(isPackaged: boolean): readonly string[] {
+  const primary = getWslCliCommandName(isPackaged)
+  const aliases = isPackaged
+    ? [LINUX_CLI_COMMAND_NAME]
+    : [PELAGO_WSL_CLI_COMMAND_NAME, LINUX_CLI_COMMAND_NAME]
+  return [...new Set([primary, ...aliases])]
 }
 
 let warnedMissingRuntime = false
@@ -38,20 +49,27 @@ export function getManagedWslCliDir(opts: {
   if (!launcherPath) {
     if (!warnedMissingRuntime) {
       warnedMissingRuntime = true
-      console.warn('[WSL CLI] Orca CLI runtime is missing; WSL terminals will not provide it.')
+      console.warn('[WSL CLI] Pelago CLI runtime is missing; WSL terminals will not provide it.')
     }
     return null
   }
+  const commandNames = getWslCliCommandNames(opts.isPackaged)
   const launcher = buildColocatedWslLauncher(launcherPath, windowsPowerShellPath())
   const bridge = buildWslBridgeScript({ userDataPath: opts.userDataPath, cliEntryPath })
-  const digest = createHash('sha256').update(launcher).update(bridge).digest('hex').slice(0, 20)
+  const digest = createHash('sha256')
+    .update(commandNames.join(','))
+    .update('\0')
+    .update(launcher)
+    .update(bridge)
+    .digest('hex')
+    .slice(0, 20)
   const directory = join(opts.userDataPath, 'wsl-managed-cli', digest)
-  const files = [
-    [join(directory, getWslCliCommandName(opts.isPackaged)), launcher],
-    [join(directory, 'orca-wsl-bridge.ps1'), bridge]
-  ] as const
+  const files: readonly (readonly [string, string])[] = [
+    ...commandNames.map((name) => [join(directory, name), launcher] as const),
+    [join(directory, 'orca-wsl-bridge.ps1'), bridge] as const
+  ]
   const ready =
     files.every(([path]) => existsSync(path)) ||
-    writeShellWrapperFiles(files, '[WSL CLI]', 'WSL terminals will start without the Orca CLI')
+    writeShellWrapperFiles(files, '[WSL CLI]', 'WSL terminals will start without the Pelago CLI')
   return ready ? directory : null
 }

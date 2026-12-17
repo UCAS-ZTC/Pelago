@@ -242,15 +242,13 @@ export async function buildZtcTeamRosterSection(
   locale?: string
 ): Promise<string | null> {
   const defaults = await readZtcSharedDefaults(fs, botsRoot)
-  if (!defaults.injectTeamRoster) {
-    return null
-  }
   return buildPelagoOrgRosterSection({
     selfBotId,
     allBots,
     departments,
     orgTerminology: defaults.orgTerminology,
     locale,
+    includeTeamRoster: defaults.injectTeamRoster,
     policy: defaults.governancePolicy,
     fs,
     botsRoot

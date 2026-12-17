@@ -7,6 +7,7 @@ import { lazyZodSchema } from '../schema/lazy-zod-schema'
 import {
   PELAGO_DEPARTMENT_ACCENTS,
   PELAGO_DEPARTMENT_KINDS,
+  PELAGO_GROUP_KINDS,
   isValidPelagoDepartmentId
 } from './pelago-department-schema'
 import { PelagoModelPolicySchema } from './pelago-model-registry-schema'
@@ -212,6 +213,7 @@ export const SnapshotBotSchema = lazyZodSchema(() =>
       .nullable()
       .optional(),
     soul: z.string().max(50_000).optional(),
+    memory: z.string().max(50_000).optional(),
     inheritSharedSoul: z.boolean().optional(),
     inheritSharedMemory: z.boolean().optional(),
     inheritSharedSkills: z.boolean().optional(),
@@ -220,3 +222,57 @@ export const SnapshotBotSchema = lazyZodSchema(() =>
   })
 )
 export type PelagoSnapshotBot = z.infer<typeof SnapshotBotSchema>
+
+/** Portable zero-secret channel/group purpose & metadata entry for `.pelago.json` v2 migration. */
+export const SnapshotGroupMetaSchema = lazyZodSchema(() =>
+  z.strictObject({
+    groupId: z
+      .string()
+      .trim()
+      .min(1)
+      .max(128)
+      .refine((v) => !CONTROL_CHAR_PATTERN.test(v), 'Group id cannot contain control chars.'),
+    groupName: z
+      .string()
+      .trim()
+      .min(1)
+      .max(100)
+      .refine((v) => !CONTROL_CHAR_PATTERN.test(v), 'Group name cannot contain control chars.')
+      .optional(),
+    departmentId: z
+      .string()
+      .trim()
+      .refine(isValidPelagoDepartmentId, 'Invalid departmentId on snapshot groupMeta.')
+      .nullable()
+      .optional(),
+    kind: z.enum(PELAGO_GROUP_KINDS),
+    customKindLabel: z
+      .string()
+      .trim()
+      .max(24)
+      .refine(
+        (v) => !CONTROL_CHAR_PATTERN.test(v),
+        'Group kind label cannot contain control chars.'
+      )
+      .nullable()
+      .optional(),
+    leaderBotId: z
+      .string()
+      .trim()
+      .min(1)
+      .max(128)
+      .refine((v) => !CONTROL_CHAR_PATTERN.test(v), 'Leader bot id cannot contain control chars.')
+      .nullable()
+      .optional(),
+    leaderBotName: z
+      .string()
+      .trim()
+      .min(1)
+      .max(48)
+      .refine((v) => !CONTROL_CHAR_PATTERN.test(v), 'Leader bot name cannot contain control chars.')
+      .nullable()
+      .optional(),
+    purpose: z.string().trim().max(500).nullable().optional()
+  })
+)
+export type PelagoSnapshotGroupMeta = z.infer<typeof SnapshotGroupMetaSchema>

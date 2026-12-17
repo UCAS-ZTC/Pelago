@@ -58,6 +58,7 @@ export type PelagoDirectTurnParams = DirectReadSandboxOptions & {
     Partial<Pick<ModelFabricRuntimeService, 'completeIrText' | 'store'>>
   signal: AbortSignal
   maxIterations?: number
+  maxContextBytes?: number
   vaultSecrets?: readonly string[]
   allowedTiers?: readonly PelagoRoutableTier[]
   policyVerified?: boolean

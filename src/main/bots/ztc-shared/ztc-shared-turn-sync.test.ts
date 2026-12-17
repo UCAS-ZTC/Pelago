@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import type { PelagoDepartmentRecord } from '../../../shared/ztc-bots/pelago-department-schema'
 import { localBotHomeFilesystem } from '../bot-home'
 import { createBotMemoryRecord } from '../bot-memory-record'
-import { botRulesSections, buildBotPreamble } from '../bot-preamble'
+import { BOT_ORCA_CLI, botRulesSections, buildBotPreamble } from '../bot-preamble'
 import { writePelagoDepartmentMemory } from '../pelago-org/pelago-department-memory'
 import { registerPelagoGroupContextResolver } from '../pelago-org/pelago-group-context-registry'
 import {
@@ -14,8 +14,14 @@ import {
   readZtcSharedRawFiles,
   writeZtcSharedSoul
 } from './ztc-shared-bot-store'
-import { writeZtcSharedDefaults } from './ztc-shared-defaults-and-skills'
-import { buildPelagoOrgRosterSection } from './pelago-org-preamble'
+import {
+  buildZtcTeamRosterSection,
+  writeZtcSharedDefaults
+} from './ztc-shared-defaults-and-skills'
+import {
+  buildPelagoOrgRosterSection,
+  resolveActiveOrgPreambleLocale
+} from './pelago-org-preamble'
 import { createZtcSharedTurnTracker } from './ztc-shared-turn-sync'
 
 const dirs: string[] = []
@@ -374,15 +380,16 @@ describe('ZTC shared prompt and shared memory engine', () => {
     })
     expect(preambleStandalone).toContain('## Channel Purpose (Release War Room · war_room)')
     expect(preambleStandalone).toContain('Coordinate v0.1.19 release blockers and cutoffs.')
-    // Standalone mode never instructs bots to run cloud connectors (`orca slack`/`linear`/`--offer`)
-    expect(preambleStandalone).not.toContain('orca slack')
-    expect(preambleStandalone).not.toContain('orca linear')
+    // Standalone mode never instructs bots to run cloud connectors (`pelago/orca slack`/`linear`/`--offer`)
+    expect(preambleStandalone).not.toContain(`${BOT_ORCA_CLI} slack`)
+    expect(preambleStandalone).not.toContain(`${BOT_ORCA_CLI} linear`)
     expect(preambleStandalone).not.toContain('bot connectors --offer')
-    expect(botRulesSections('claude', true).tools).toContain('orca slack')
-    expect(botRulesSections('claude', false).tools).not.toContain('orca slack')
+    expect(botRulesSections('claude', true).tools).toContain(`${BOT_ORCA_CLI} slack`)
+    expect(botRulesSections('claude', false).tools).not.toContain(`${BOT_ORCA_CLI} slack`)
 
-    // 2. Mid-session groupMeta.purpose + orgTerminology hot-reload
-    let livePurpose = 'Initial channel purpose'
+    // 2. Mid-session groupMeta.purpose + orgTerminology hot-reload (including purpose clearing & UI locale switch)
+    let livePurpose: string | null = 'Initial channel purpose'
+    let activeLocale = 'en'
     const unregister = registerPelagoGroupContextResolver(async () => ({
       groupId: 'grp-1',
       groupName: 'Release War Room',
@@ -392,7 +399,9 @@ describe('ZTC shared prompt and shared memory engine', () => {
     }))
     try {
       const initial = await readZtcSharedRawFiles(localBotHomeFilesystem, root)
-      const tracker = createZtcSharedTurnTracker(localBotHomeFilesystem, () => null, root)
+      const tracker = createZtcSharedTurnTracker(localBotHomeFilesystem, () => null, root, {
+        getLocale: () => activeLocale
+      })
       const groupMemberSession = 'bot-group-member-grp-1-bot-ops'
       tracker.launched(groupMemberSession, 'bot-ops', initial, true)
       expect(await tracker.plan(groupMemberSession)).toBeNull()
@@ -407,7 +416,17 @@ describe('ZTC shared prompt and shared memory engine', () => {
       expect(plan?.text).toContain('Channel purpose updated')
       expect(plan?.text).toContain('freeze merges at 18:00 UTC')
       expect(plan?.text).toContain('Organization terminology updated (Pelago Beta)')
+      expect(plan?.text).toContain('owner=CEO')
       plan?.commit()
+      expect(await tracker.plan(groupMemberSession)).toBeNull()
+
+      // Clearing channel purpose (non-null -> null) and switching UI language both emit hot updates!
+      livePurpose = null
+      activeLocale = 'zh'
+      const clearedAndZh = await tracker.plan(groupMemberSession)
+      expect(clearedAndZh?.text).toContain('Channel purpose cleared for Release War Room')
+      expect(clearedAndZh?.text).toContain('owner=董事长 / CEO')
+      clearedAndZh?.commit()
       expect(await tracker.plan(groupMemberSession)).toBeNull()
     } finally {
       unregister()
@@ -445,5 +464,154 @@ describe('ZTC shared prompt and shared memory engine', () => {
     })
     expect(zhRoster).toContain('总裁助理')
     expect(zhRoster).toContain('创始人')
+  })
+
+  it('resolves Pelago UI language codes (including system/plugin), decouples injectTeamRoster from dept charter/memory, documents batch dispatch flags, and hot-reloads resumed sessions (P2-47a/b)', async () => {
+    const root = tempRoot()
+    await ensureZtcSharedBotFolder(localBotHomeFilesystem, root)
+
+    // 1. UI language resolution handles built-in, plugin:<pkg>/<locale>, and 'system' fallback.
+    expect(resolveActiveOrgPreambleLocale('zh')).toBe('zh')
+    expect(resolveActiveOrgPreambleLocale('zh-Hant')).toBe('zh-Hant')
+    expect(resolveActiveOrgPreambleLocale('plugin:pelago.i18n/zh-CN')).toBe('zh-CN')
+    expect(resolveActiveOrgPreambleLocale('system')).not.toBe('system')
+
+    // 2. Disabling injectTeamRoster hides full roster/directory/peers while preserving dept charter, dept memory, reporting line, and batch dispatch hints.
+    await writeZtcSharedDefaults(
+      { injectTeamRoster: false, orgTerminology: { preset: 'pragmatic' } },
+      localBotHomeFilesystem,
+      root
+    )
+    await writePelagoDepartmentMemory(
+      'dept-eng',
+      '- Release freeze is Friday 17:00 UTC',
+      localBotHomeFilesystem,
+      root
+    )
+    const makeBot = (
+      id: string,
+      name: string,
+      org: { role: 'chief' | 'lead' | 'member'; managerBotId: string | null; departmentId?: string }
+    ) => ({
+      id,
+      name,
+      hostId: 'local' as const,
+      folder: id,
+      folderWorkspaceId: `fw-${id}`,
+      agent: 'pelago-direct' as const,
+      avatar: null,
+      chatSessionId: null,
+      paused: false,
+      members: [],
+      notifications: { needsPermission: true, taskComplete: true, couldNotFinish: true },
+      slack: null,
+      linear: null,
+      github: null,
+      org,
+      createdAt: 1,
+      updatedAt: 1
+    })
+    const chief = makeBot('chief-1', 'Ada', { role: 'chief', managerBotId: null })
+    const lead = makeBot('lead-1', 'Lin', {
+      role: 'lead',
+      managerBotId: 'chief-1',
+      departmentId: 'dept-eng'
+    })
+    const engMember = makeBot('mem-1', 'Kai', {
+      role: 'member',
+      managerBotId: 'lead-1',
+      departmentId: 'dept-eng'
+    })
+    const peer = makeBot('peer-1', 'Mira', { role: 'member', managerBotId: 'chief-1' })
+    const engDept: PelagoDepartmentRecord = {
+      deptId: 'dept-eng',
+      name: 'Engineering',
+      kind: 'department',
+      kindLabel: null,
+      parentDeptId: null,
+      headBotId: 'lead-1',
+      linkedGroupId: null,
+      autoSyncChannel: false,
+      charter: 'Ship reliable releases with full test coverage.',
+      accentToken: 'primary',
+      sortOrder: 0,
+      modelPolicy: null,
+      createdAt: 1,
+      updatedAt: 1
+    }
+
+    const leadSection = await buildZtcTeamRosterSection(
+      lead.id,
+      [chief, lead, engMember, peer],
+      localBotHomeFilesystem,
+      root,
+      [engDept],
+      'en'
+    )
+    expect(leadSection).not.toBeNull()
+    expect(leadSection).toContain('Reports To**: **Ada**')
+    expect(leadSection).toContain('Ship reliable releases with full test coverage.')
+    expect(leadSection).toContain('Release freeze is Friday 17:00 UTC')
+    expect(leadSection).toContain('Your Direct Reports')
+    expect(leadSection).toContain('--expected-count <N>')
+    expect(leadSection).toContain('fail_fast_cancel')
+    expect(leadSection).not.toContain('Peers & Other Teammates')
+    expect(leadSection).not.toContain('Mira')
+    expect(leadSection).not.toContain('Company Department Directory')
+
+    // Flat (non-hierarchy) roster IS suppressed when injectTeamRoster=false.
+    const flatMemberA = makeBot('flat-a', 'FlatA', { role: 'member', managerBotId: null })
+    const flatMemberB = makeBot('flat-b', 'FlatB', { role: 'member', managerBotId: null })
+    expect(
+      await buildZtcTeamRosterSection(
+        flatMemberA.id,
+        [flatMemberA, flatMemberB],
+        localBotHomeFilesystem,
+        root,
+        [],
+        'en'
+      )
+    ).toBeNull()
+
+    // 3. Resumed session (delivered=false) delivers changed shared topics, group purpose, and custom terminology on cold resume.
+    const topicsDir = join(root, '_shared', 'memory')
+    mkdirSync(topicsDir, { recursive: true })
+    writeFileSync(join(topicsDir, 'runbook.md'), '# Runbook\n\nCheck SQLite WAL before deploy.\n', 'utf8')
+    await writeZtcSharedDefaults(
+      { orgTerminology: { preset: 'corporate', companyName: 'Acme Resume' } },
+      localBotHomeFilesystem,
+      root
+    )
+    let resumedPurpose: string | null = 'Handle urgent production hotfixes.'
+    const unregister = registerPelagoGroupContextResolver(async () => ({
+      groupId: 'grp-resume',
+      groupName: 'Hotfix Room',
+      purpose: resumedPurpose,
+      kind: 'war_room',
+      customKindLabel: null
+    }))
+    try {
+      const tracker = createZtcSharedTurnTracker(localBotHomeFilesystem, () => null, root, {
+        getLocale: () => 'en'
+      })
+      const sessionId = 'bot-group-member-grp-resume-bot-1'
+      tracker.launched(sessionId, 'bot-1', null, false)
+      const firstResumedPlan = await tracker.plan(sessionId)
+      expect(firstResumedPlan).not.toBeNull()
+      expect(firstResumedPlan?.text).toContain('runbook.md')
+      expect(firstResumedPlan?.text).toContain('Handle urgent production hotfixes.')
+      expect(firstResumedPlan?.text).toContain('Organization terminology updated (Acme Resume)')
+      firstResumedPlan?.commit()
+
+      // In-process reconnect with delivered=false preserves prior baseline and still detects subsequent clearing.
+      resumedPurpose = null
+      tracker.launched(sessionId, 'bot-1', null, false)
+      const secondResumedPlan = await tracker.plan(sessionId)
+      expect(secondResumedPlan?.text).toContain('Channel purpose cleared for Hotfix Room')
+      secondResumedPlan?.commit()
+      expect(await tracker.plan(sessionId)).toBeNull()
+    } finally {
+      unregister()
+    }
   })
 })

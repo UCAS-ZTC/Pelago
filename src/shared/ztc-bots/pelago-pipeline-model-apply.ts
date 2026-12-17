@@ -146,6 +146,57 @@ export type PipelineOverrideApplyPlanEntry = {
   isRoot: boolean
 }
 
+function scopeOverridesForPipeline(
+  overrides: readonly PelagoPipelineModelOverride[],
+  pipelineId: string,
+  isRoot: boolean
+): PelagoPipelineModelOverride[] {
+  const out: PelagoPipelineModelOverride[] = []
+  const slashPrefix = `${pipelineId}/`
+  const colonPrefix = `${pipelineId}:`
+  for (const override of overrides) {
+    if (override.targetKind !== 'step') {
+      out.push(override)
+      continue
+    }
+    const targetId = override.targetId ?? ''
+    if (targetId.startsWith(slashPrefix)) {
+      out.push({ ...override, targetId: targetId.slice(slashPrefix.length) })
+    } else if (targetId.startsWith(colonPrefix)) {
+      out.push({ ...override, targetId: targetId.slice(colonPrefix.length) })
+    } else if (isRoot && !targetId.includes('/') && !targetId.includes(':')) {
+      out.push(override)
+    }
+  }
+  return out
+}
+
+function scopeStepIdsForPipeline(
+  stepIds: readonly string[] | undefined,
+  pipeline: PelagoPipelineDefinition,
+  isRoot: boolean
+): string[] | undefined {
+  if (stepIds === undefined) {
+    return undefined
+  }
+  const idSlash = `${pipeline.pipelineId}/`
+  const idColon = `${pipeline.pipelineId}:`
+  const nameSlash = `${pipeline.name}/`
+  const matched: string[] = []
+  for (const raw of stepIds) {
+    if (raw.startsWith(idSlash)) {
+      matched.push(raw.slice(idSlash.length))
+    } else if (raw.startsWith(idColon)) {
+      matched.push(raw.slice(idColon.length))
+    } else if (raw.startsWith(nameSlash)) {
+      matched.push(raw.slice(nameSlash.length))
+    } else if (isRoot && !raw.includes('/') && !raw.includes(':')) {
+      matched.push(raw)
+    }
+  }
+  return matched
+}
+
 /** Plans immutable model-override updates across a root pipeline AND any recursively referenced child subpipelines. */
 export function applyModelOverridesAcrossPipelines(
   rootPipelineId: string,
@@ -166,18 +217,21 @@ export function applyModelOverridesAcrossPipelines(
   if (!rootDef) {
     return { rootPlan: null, childPlans: [], totalUpdatedSteps: 0, updatedLabels: [] }
   }
-  const resolveForDef = (def: PelagoPipelineDefinition) =>
-    options?.resolveBotId
+  const resolveForDef = (def: PelagoPipelineDefinition, isRoot: boolean) => {
+    const scopedStepIds = scopeStepIdsForPipeline(options?.stepIds, def, isRoot)
+    return options?.resolveBotId
       ? {
-          stepIds: options.stepIds,
+          stepIds: scopedStepIds,
           resolveBotId: (target: string) => options.resolveBotId!(target, def.ownerBotId)
         }
-      : { stepIds: options?.stepIds }
+      : { stepIds: scopedStepIds }
+  }
   const visited = new Set<string>([rootDef.pipelineId])
+  const rootOverrides = scopeOverridesForPipeline(overrides, rootDef.pipelineId, true)
   const rootApplied = applyModelOverridesToPipelineAst(
     rootDef.rootNode,
-    overrides,
-    resolveForDef(rootDef)
+    rootOverrides,
+    resolveForDef(rootDef, true)
   )
   const rootPlan: PipelineOverrideApplyPlanEntry = {
     pipeline: rootDef,
@@ -197,18 +251,22 @@ export function applyModelOverridesAcrossPipelines(
     if (!childDef) {
       continue
     }
-    const applied = applyModelOverridesToPipelineAst(
-      childDef.rootNode,
-      overrides,
-      resolveForDef(childDef)
-    )
-    if (applied.updatedStepIds.length > 0) {
-      childPlans.push({
-        pipeline: childDef,
-        rootNode: applied.rootNode,
-        updatedStepIds: applied.updatedStepIds,
-        isRoot: false
-      })
+    // Never propagate unscoped step-level overrides into shared child subpipelines.
+    const childOverrides = scopeOverridesForPipeline(overrides, childDef.pipelineId, false)
+    if (childOverrides.length > 0) {
+      const applied = applyModelOverridesToPipelineAst(
+        childDef.rootNode,
+        childOverrides,
+        resolveForDef(childDef, false)
+      )
+      if (applied.updatedStepIds.length > 0) {
+        childPlans.push({
+          pipeline: childDef,
+          rootNode: applied.rootNode,
+          updatedStepIds: applied.updatedStepIds,
+          isRoot: false
+        })
+      }
     }
     for (const nestedId of collectReferencedSubpipelineIds(childDef.rootNode)) {
       if (!visited.has(nestedId)) {

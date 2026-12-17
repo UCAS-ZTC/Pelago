@@ -11,6 +11,7 @@ import {
 import { LOCAL_COMMIT_MESSAGE_HOST_KEY } from '../../../../../shared/source-control/ai/generation/commit-message-host-key'
 import { getDefaultSourceControlAiSettings } from '../../../../../shared/source-control/ai/settings/source-control-ai-settings'
 import { getTextGenerationModels } from '../../../../../shared/source-control/ai/settings/source-control-ai-model-selection'
+import { isExternalAgentVisibleInPelago } from '../../../../../shared/agent-launch/catalog/pelago-external-agent-policy'
 import { isTuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent-config'
 import { getAgentCatalog } from '@/lib/agent-catalog/agent-catalog'
 import { useAppStore } from '@/store/index'
@@ -46,6 +47,7 @@ export type AiCommitPrSettingsViewModel = {
 }
 
 const EMPTY_SOURCE_CONTROL_AI = getDefaultSourceControlAiSettings()
+const EMPTY_EXTERNAL_AGENTS: readonly TuiAgent[] = []
 
 export function useAiCommitPrSettings(): AiCommitPrSettingsViewModel {
   const settings = useAppStore((s) => s.settings)
@@ -58,6 +60,11 @@ export function useAiCommitPrSettings(): AiCommitPrSettingsViewModel {
   }, [])
 
   const config = settings ? readCommitMessageAiSettings(settings) : EMPTY_COMMIT_MESSAGE_AI_SETTINGS
+  const enabledExternalAgents = settings?.pelagoEnabledExternalAgents ?? EMPTY_EXTERNAL_AGENTS
+  const hasDefaultModelFabric = Boolean(settings?.pelagoDefaultModelFabric)
+  const disabledTuiAgents = settings?.disabledTuiAgents
+  const preservedConfiguredAgentId =
+    config.agentId && !isCustomAgentId(config.agentId) ? config.agentId : null
   const sourceModels = settings?.sourceControlAi?.discoveredModelsByAgent
   const sourceHostModels =
     settings?.sourceControlAi?.discoveredModelsByAgentByHost?.[LOCAL_COMMIT_MESSAGE_HOST_KEY]
@@ -75,21 +82,40 @@ export function useAiCommitPrSettings(): AiCommitPrSettingsViewModel {
       discoveredModelsByAgentByHost: { [LOCAL_COMMIT_MESSAGE_HOST_KEY]: legacyHostModels }
     }
     // This legacy agent choice runs both commit messages and PR details.
-    return listCommitMessageAgentCapabilities('commitMessage').map((capability) => ({
-      ...capability,
-      models: getTextGenerationModels(
-        capability.models,
-        source,
-        legacy,
-        LOCAL_COMMIT_MESSAGE_HOST_KEY,
-        capability.id
+    return listCommitMessageAgentCapabilities('commitMessage')
+      .filter(
+        (capability) =>
+          capability.id === preservedConfiguredAgentId ||
+          isExternalAgentVisibleInPelago(capability.id, {
+            disabledTuiAgents,
+            pelagoEnabledExternalAgents: enabledExternalAgents
+          })
       )
-    }))
-  }, [sourceModels, sourceHostModels, legacyModels, legacyHostModels])
+      .map((capability) => ({
+        ...capability,
+        models: getTextGenerationModels(
+          capability.models,
+          source,
+          legacy,
+          LOCAL_COMMIT_MESSAGE_HOST_KEY,
+          capability.id
+        )
+      }))
+  }, [
+    sourceModels,
+    sourceHostModels,
+    legacyModels,
+    legacyHostModels,
+    disabledTuiAgents,
+    enabledExternalAgents,
+    preservedConfiguredAgentId
+  ])
   const resolvedAgentId = resolveCommitMessageAgentChoice(
     config.agentId,
     settings?.defaultTuiAgent,
-    settings?.disabledTuiAgents
+    settings?.disabledTuiAgents,
+    enabledExternalAgents,
+    hasDefaultModelFabric
   )
   const isCustom = isCustomAgentId(resolvedAgentId)
   const activeCapability =
@@ -143,7 +169,9 @@ export function useAiCommitPrSettings(): AiCommitPrSettingsViewModel {
     const seedAgentId = resolveCommitMessageAgentChoice(
       config.agentId,
       settings?.defaultTuiAgent,
-      settings?.disabledTuiAgents
+      settings?.disabledTuiAgents,
+      enabledExternalAgents,
+      hasDefaultModelFabric
     )
     if (!seedAgentId || isNamingOnlyTextAgent(seedAgentId)) {
       writeConfig({ enabled: true, agentId: null })
@@ -179,7 +207,9 @@ export function useAiCommitPrSettings(): AiCommitPrSettingsViewModel {
       resolveCommitMessageAgentChoice(
         latest.agentId,
         latestSettings.defaultTuiAgent,
-        latestSettings.disabledTuiAgents
+        latestSettings.disabledTuiAgents,
+        latestSettings.pelagoEnabledExternalAgents ?? [],
+        Boolean(latestSettings.pelagoDefaultModelFabric)
       ) !== agent
     const modelChanged = draft?.textChanges?.includes('model')
     const effortChanged = draft?.textChanges?.includes('effort')

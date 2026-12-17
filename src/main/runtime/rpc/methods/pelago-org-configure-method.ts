@@ -189,9 +189,9 @@ export const PELAGO_CONFIGURE_BOT_METHOD = defineMethod({
         modelFabric: target.modelFabric ?? null,
         soulText: prevSoul,
         paused: target.paused ?? false,
-        inheritSharedSoul: target.inheritSharedSoul,
-        inheritSharedMemory: target.inheritSharedMemory,
-        inheritSharedSkills: target.inheritSharedSkills
+        inheritSharedSoul: target.inheritSharedSoul ?? true,
+        inheritSharedMemory: target.inheritSharedMemory ?? true,
+        inheritSharedSkills: target.inheritSharedSkills ?? true
       }),
       afterJson: JSON.stringify({
         agent: bot.agent,
@@ -200,9 +200,9 @@ export const PELAGO_CONFIGURE_BOT_METHOD = defineMethod({
         modelFabric: bot.modelFabric ?? null,
         soulText: nextSoul ?? prevSoul,
         paused: bot.paused ?? false,
-        inheritSharedSoul: bot.inheritSharedSoul,
-        inheritSharedMemory: bot.inheritSharedMemory,
-        inheritSharedSkills: bot.inheritSharedSkills
+        inheritSharedSoul: bot.inheritSharedSoul ?? true,
+        inheritSharedMemory: bot.inheritSharedMemory ?? true,
+        inheritSharedSkills: bot.inheritSharedSkills ?? true
       })
     })
     return { bot, soulUpdated: nextSoul !== undefined }

@@ -23,16 +23,27 @@ import {
   PELAGO_MAX_PIPELINE_DEPTH,
   type PelagoPipelineDefinition,
   type PelagoPipelineNode,
-  type PelagoPipelineSequenceNode,
-  type PelagoPipelineStepSink
+  type PelagoPipelineSequenceNode
 } from './pelago-pipeline-contract'
+import {
+  applyMemorySinkRebindings,
+  buildPipelineBlueprintFilename,
+  collectUnboundMemorySinks,
+  sanitizeNodeHostRefs,
+  type PelagoBlueprintMemorySinkBinding,
+  type PelagoBlueprintUnboundMemorySink
+} from './pelago-pipeline-blueprint-memory'
 import { PelagoPipelineUpsertParams } from './pelago-pipeline-rpc-params'
+
+export { buildPipelineBlueprintFilename }
+export type {
+  PelagoBlueprintMemorySinkBinding,
+  PelagoBlueprintUnboundMemorySink
+} from './pelago-pipeline-blueprint-memory'
 
 export const PELAGO_PIPELINE_BLUEPRINT_SCHEMA_VERSION = 1 as const
 export const PELAGO_PIPELINE_BLUEPRINT_KIND = 'pelago-pipeline-blueprint' as const
 export const PELAGO_PIPELINE_BLUEPRINT_MAX_BYTES = 256 * 1024
-
-const WINDOWS_RESERVED_BASENAME_RE = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i
 
 export const PelagoBlueprintPipelinePayloadSchema = lazyZodSchema(() =>
   PelagoPipelineUpsertParams.omit({ callerSessionId: true, botToken: true, reason: true })
@@ -70,45 +81,11 @@ export type PelagoPipelineBlueprintParseResult =
       hasImSink: boolean
       hasWriteFileSink: boolean
       concreteBotTargets: string[]
+      unboundMemorySinks: PelagoBlueprintUnboundMemorySink[]
       hasSchedule: boolean
       secretFindings: PelagoSnapshotSecretFinding[]
     }
   | { ok: false; error: string }
-
-function stripHostLocalSinkIds(sink: PelagoPipelineStepSink): PelagoPipelineStepSink {
-  if (sink.kind === 'upsert_card' || sink.kind === 'patch_card') {
-    const { ownerBotId: _ignored, ...rest } = sink
-    return rest
-  }
-  if (sink.kind === 'append_memory') {
-    const { botId: _ignoredBot, departmentId: _ignoredDept, ...rest } = sink
-    return rest
-  }
-  return sink
-}
-
-function sanitizeNodeHostRefs<T extends PelagoPipelineNode>(node: T): T {
-  if (node.kind === 'agent_step' || node.kind === 'remote_agent_step') {
-    return node.sinks?.length ? { ...node, sinks: node.sinks.map(stripHostLocalSinkIds) } : node
-  }
-  if (node.kind === 'sequence') {
-    return { ...node, steps: node.steps.map(sanitizeNodeHostRefs) }
-  }
-  if (node.kind === 'parallel') {
-    return { ...node, branches: node.branches.map(sanitizeNodeHostRefs) }
-  }
-  if (node.kind === 'loop') {
-    return { ...node, body: node.body.map(sanitizeNodeHostRefs) }
-  }
-  if (node.kind === 'branch') {
-    return {
-      ...node,
-      thenSteps: node.thenSteps.map(sanitizeNodeHostRefs),
-      ...(node.elseSteps ? { elseSteps: node.elseSteps.map(sanitizeNodeHostRefs) } : {})
-    }
-  }
-  return node
-}
 
 function sanitizeBlueprintPipeline(
   pipeline: PelagoBlueprintPipelinePayload
@@ -137,18 +114,6 @@ function redactBlueprintPipeline(
     return { ok: false, error: `${path}${issue?.message ?? 'Invalid blueprint after redaction.'}` }
   }
   return { ok: true, cleaned: parsed.data, findings }
-}
-
-/** Formats a safe filename slug for a single-blueprint download (guards dotfiles & Windows reserved basenames). */
-export function buildPipelineBlueprintFilename(name: string): string {
-  const slug = name
-    .toLowerCase()
-    .replace(/[^a-z0-9._-]+/g, '-')
-    .replace(/^[-.]+|[-.]+$/g, '')
-    .slice(0, 48)
-    .replace(/^[-.]+|[-.]+$/g, '')
-  const safe = !slug || WINDOWS_RESERVED_BASENAME_RE.test(slug) ? 'pipeline' : slug
-  return `${safe}.pelago-pipeline.json`
 }
 
 /** Collects direct AND transitive shell gates invoked via referenced local subpipelines (cycle-safe). */
@@ -209,7 +174,9 @@ export function exportPelagoPipelineBlueprint(
   }
   const astError = validatePipelineAstStructure(
     redacted.cleaned.rootNode,
-    redacted.cleaned.defaultState
+    redacted.cleaned.defaultState,
+    undefined,
+    { allowUnboundMemorySinks: true }
   )
   if (astError) {
     throw new Error(astError)
@@ -268,7 +235,8 @@ export function parsePelagoPipelineBlueprintJson(
   const astError = validatePipelineAstStructure(
     cleaned.rootNode,
     cleaned.defaultState,
-    cleaned.pipelineId
+    cleaned.pipelineId,
+    { allowUnboundMemorySinks: true }
   )
   if (astError) {
     return { ok: false, error: astError }
@@ -279,6 +247,7 @@ export function parsePelagoPipelineBlueprintJson(
   const concreteBotTargets = collectPipelineBotTargets(cleaned.rootNode).filter(
     (target) => !target.startsWith('$')
   )
+  const unboundMemorySinks = collectUnboundMemorySinks(cleaned.rootNode)
   return {
     ok: true,
     file: { ...checked.data, pipeline: cleaned },
@@ -292,6 +261,7 @@ export function parsePelagoPipelineBlueprintJson(
     hasImSink: pipelineContainsImSink(cleaned.rootNode),
     hasWriteFileSink: pipelineContainsWriteFileSink(cleaned.rootNode),
     concreteBotTargets,
+    unboundMemorySinks,
     hasSchedule,
     secretFindings: redacted.findings
   }
@@ -300,7 +270,12 @@ export function parsePelagoPipelineBlueprintJson(
 /** Converts a parsed blueprint into a safe `pelago.pipelines.upsert` payload (blocks shell gates unless explicitly approved). */
 export function blueprintToUpsertPayload(
   file: PelagoPipelineBlueprintFile,
-  options?: { allowShellGates?: boolean; preservePipelineId?: boolean }
+  options?: {
+    allowShellGates?: boolean
+    preservePipelineId?: boolean
+    memorySinkBindings?: Readonly<Record<string, PelagoBlueprintMemorySinkBinding>>
+    fallbackUnboundMemoryToShared?: boolean
+  }
 ): PelagoBlueprintPipelinePayload {
   const { pipeline } = file
   if (pipelineContainsShellGate(pipeline.rootNode) && options?.allowShellGates !== true) {
@@ -309,9 +284,15 @@ export function blueprintToUpsertPayload(
     )
   }
   const sanitized = sanitizeBlueprintPipeline(pipeline)
+  const reboundRoot = applyMemorySinkRebindings(
+    sanitized.rootNode,
+    options?.memorySinkBindings ?? {},
+    options?.fallbackUnboundMemoryToShared ?? true
+  )
+  const ready: PelagoBlueprintPipelinePayload = { ...sanitized, rootNode: reboundRoot }
   if (options?.preservePipelineId) {
-    return sanitized
+    return ready
   }
-  const { pipelineId: _ignoredId, ...withoutId } = sanitized
+  const { pipelineId: _ignoredId, ...withoutId } = ready
   return withoutId
 }

@@ -1,11 +1,14 @@
 // Verifies Model Fabric OpenAI-compatible avatar generation (`POST /v1/images/generations`) & capability probe [一.11].
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ModelFabricProvider } from '../../shared/model-fabric/model-fabric-schemas'
+import { closeHostModelLedgerStore } from '../bots/pelago-model-routing/pelago-model-ledger-store'
 import type { ModelFabricProviderStore } from '../model-fabric/model-fabric-provider-store'
 import type { UpstreamFetchInput } from '../model-fabric/model-fabric-pinned-fetch'
 import {
+  buildImagesGenerationsUrl,
   findModelFabricImageProvider,
   generateAvatarViaModelFabric,
+  IMAGE_MODEL_PATTERN,
   isModelFabricAvatarGenerationReady
 } from './model-fabric-avatar-generation'
 
@@ -50,6 +53,7 @@ function makeFakeStore(providers: ModelFabricProvider[]): ModelFabricProviderSto
 }
 
 afterEach(() => {
+  closeHostModelLedgerStore()
   vi.restoreAllMocks()
 })
 
@@ -191,5 +195,82 @@ describe('Model Fabric OpenAI-compatible avatar generation [一.11]', () => {
       fetchUpstream: async () => new Response('too many requests', { status: 429 })
     })
     expect(rateLimited).toEqual({ ok: false, error: 'usage-limit' })
+  })
+
+  it('[P1-18] enforces budget hard cap, records FinOps usage, normalizes /v1 gateway URLs, and matches namespaced image models', async () => {
+    const namespacedModels = [
+      'black-forest-labs/FLUX.1-schnell',
+      'Kwai-Kolors/Kolors',
+      'stabilityai/stable-diffusion-3.5-large',
+      'Qwen/Qwen-Image',
+      'wanx2.1-t2i-turbo'
+    ]
+    for (const model of namespacedModels) {
+      expect(IMAGE_MODEL_PATTERN.test(model), `must match image model: ${model}`).toBe(true)
+    }
+
+    const customGateway = makeOpenAiProvider({
+      id: 'siliconflow',
+      presetId: 'custom',
+      baseUrl: 'https://gw.example.com',
+      models: [{ id: 'black-forest-labs/FLUX.1-schnell', enabled: true }]
+    })
+    expect(buildImagesGenerationsUrl(customGateway)).toBe(
+      'https://gw.example.com/v1/images/generations'
+    )
+    expect(
+      buildImagesGenerationsUrl(makeOpenAiProvider({ baseUrl: 'https://gw.example.com/proxy' }))
+    ).toBe('https://gw.example.com/proxy/v1/images/generations')
+    expect(
+      buildImagesGenerationsUrl(makeOpenAiProvider({ baseUrl: 'https://gw.example.com/v2' }))
+    ).toBe('https://gw.example.com/v2/images/generations')
+
+    const store = makeFakeStore([customGateway])
+    expect((await findModelFabricImageProvider(store))?.id).toBe('siliconflow')
+
+    // Hard budget lock blocks upstream before fetchUpstream is ever invoked
+    const blockedFetch = vi.fn()
+    const locked = await generateAvatarViaModelFabric({
+      prompt: 'Robot portrait',
+      signal: new AbortController().signal,
+      store,
+      fetchUpstream: blockedFetch,
+      checkBudgetLock: async () => 'Company daily cap reached'
+    })
+    expect(locked).toEqual({ ok: false, error: 'usage-limit' })
+    expect(blockedFetch).not.toHaveBeenCalled()
+
+    // Successful call invokes /v1/images/generations and records FinOps usage
+    const recorded: unknown[] = []
+    const ok = await generateAvatarViaModelFabric({
+      prompt: 'Cyberpunk owl badge',
+      signal: new AbortController().signal,
+      store,
+      checkBudgetLock: async () => null,
+      recordUsage: async (input) => {
+        recorded.push(input)
+        return true
+      },
+      fetchUpstream: async (req) => {
+        expect(req.url).toBe('https://gw.example.com/v1/images/generations')
+        return new Response(
+          JSON.stringify({
+            data: [{ b64_json: SAMPLE_PNG_BASE64 }],
+            usage: { input_tokens: 120, output_tokens: 64 }
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } }
+        )
+      }
+    })
+    expect(ok.ok).toBe(true)
+    expect(recorded).toHaveLength(1)
+    expect(recorded[0]).toMatchObject({
+      agent: 'pelago-direct',
+      providerId: 'siliconflow',
+      model: 'siliconflow/black-forest-labs/FLUX.1-schnell',
+      inputTokens: 120,
+      outputTokens: 64,
+      routingSource: 'avatar-generation'
+    })
   })
 })

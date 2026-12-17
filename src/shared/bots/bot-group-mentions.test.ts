@@ -103,6 +103,35 @@ describe('botGroupMentions CJK & punctuation boundaries', () => {
     expect(botGroupAudience('@运营帮我看下', overlapGroup, overlapBots)).toEqual([OPS_SHORT.id])
   })
 
+  it('supports CJK member names followed directly by ASCII letters or digits without blocking send (P2-47b)', () => {
+    const finDir = { id: 'bot-fin-dir', name: '财务总监' }
+    const ops2 = { id: 'bot-ops-2', name: '运营助理2' }
+    const mixBots = [finDir, OPS, ALICE]
+    const mixGroup = makeGroup(mixBots.map((b) => b.id))
+
+    expect(botGroupAudience('@财务总监Q3财报请核对', mixGroup, mixBots)).toEqual([finDir.id])
+    expect(botGroupAudience('@运营助理2026计划安排一下', mixGroup, mixBots)).toEqual([OPS.id])
+    expect(botGroupAudience('请@运营助理v2版本核对', mixGroup, mixBots)).toEqual([OPS.id])
+    expect(botGroupDraftAudience('@财务总监Q3财报', mixGroup, mixBots)).toEqual({
+      ids: [finDir.id],
+      addressed: true
+    })
+    expect(botGroupMentionSegments('请@财务总监Q3财报', [finDir.name])).toEqual([
+      { text: '请', mention: false },
+      { text: '@财务总监', mention: true },
+      { text: 'Q3财报', mention: false }
+    ])
+    expect(
+      botGroupReplyMentions('请@财务总监Q3财报核对并同步。', mixGroup, mixBots, OPS.id)
+    ).toEqual([{ id: finDir.id, start: 1 }])
+
+    // Longest-match still wins when a member name itself ends with a digit (`运营助理2`).
+    const withOps2 = [OPS, ops2]
+    const withOps2Group = makeGroup([OPS.id, ops2.id])
+    expect(botGroupAudience('@运营助理2 帮我看下', withOps2Group, withOps2)).toEqual([ops2.id])
+    expect(botGroupAudience('@运营助理2026计划', withOps2Group, withOps2)).toEqual([OPS.id])
+  })
+
   it('supports ASCII member names followed immediately by CJK text or punctuation, without prefix leaks', () => {
     expect(botGroupAudience('@Alice帮我看下', group, bots)).toEqual([ALICE.id])
     expect(botGroupAudience('@Alice，帮我看下', group, bots)).toEqual([ALICE.id])

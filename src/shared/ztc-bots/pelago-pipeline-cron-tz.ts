@@ -120,6 +120,18 @@ export function cronWallTupleEquals(a: CronWallParts, b: CronWallParts): boolean
   )
 }
 
+/** True when `cursor` falls on the second (post-fallback) occurrence of an ambiguous DST wall-clock minute. */
+export function isRepeatedDstWallMinute(
+  cursor: number,
+  wall: CronWallParts,
+  tz: string | null
+): boolean {
+  return (
+    cronWallTupleEquals(wall, readCronWallParts(cursor - 60 * CRON_MINUTE_MS, tz)) ||
+    cronWallTupleEquals(wall, readCronWallParts(cursor - 30 * CRON_MINUTE_MS, tz))
+  )
+}
+
 /** Halves a multi-minute jump if a DST spring-forward overshoots past the start of the target day/hour. */
 export function safeCronJumpForward(
   cursor: number,

@@ -25,7 +25,6 @@ import { resolveBotForZtcEventSession } from '../ztc-events/ztc-event-producers'
 import { registerDefaultHandoffCheckpointHooks } from './pelago-handoff-checkpoint-runner'
 import {
   consumeSessionModelFabricMeasuredUsage,
-  resolveEffectiveRecordModelFabric,
   setHostModelFabricBotResolver,
   setHostModelFabricBudgetLockChecker
 } from '../../model-fabric/model-fabric-runtime-service'
@@ -35,7 +34,11 @@ import {
   isTrackedModelSubrunSession,
   recordBotModelUsageSafe
 } from './pelago-model-usage-recorder'
-import { attemptBotQuotaFailover, isRateLimitFailureText } from './pelago-quota-failover'
+import {
+  attemptBotQuotaFailover,
+  isRateLimitFailureText,
+  resolveFailedModelFabricTarget
+} from './pelago-quota-failover'
 import {
   extractSafeFailoverRetryContext,
   extractTurnUsageStats,
@@ -187,9 +190,12 @@ export function recordAndHandleBotTurnEnd(
           ? record.provider
           : null
       if (isQuota && candidateAgent && !(await isBotHardBudgetLocked(runtime, bot))) {
-        const failedProviderId = record
-          ? resolveEffectiveRecordModelFabric(bot, record)?.selection.providerId
-          : undefined
+        const failedTarget = resolveFailedModelFabricTarget({
+          bot,
+          failedAgent: candidateAgent,
+          record,
+          failedModel: resolvedModel
+        })
         const retryContext =
           extractSafeFailoverRetryContext({
             turnItemId: turnRow.itemId,
@@ -199,8 +205,8 @@ export function recordAndHandleBotTurnEnd(
             allItems: snapshot.items
           }) ?? undefined
         await attemptBotQuotaFailover(runtime, bot, sessionId, candidateAgent, {
-          failedModel: resolvedModel,
-          failedProviderId,
+          failedModel: failedTarget.bareModel ?? resolvedModel,
+          failedProviderId: failedTarget.providerId,
           ...(record ? { expectedFence: record.lease.runtimeFence } : {}),
           tier: resolvedTier,
           actsForOwner: retryContext ? true : await resolveTurnActsForOwner(runtime, sessionId),
@@ -280,13 +286,16 @@ export function handleBotRequestFailureFailover(
     }
     const record = snapRecord ?? host?.deps.store.getRecord(failure.sessionId)
     const fence = record?.lease?.runtimeFence ?? 0
-    const failedProviderId = record
-      ? resolveEffectiveRecordModelFabric(bot, record)?.selection.providerId
-      : undefined
+    const failedTarget = resolveFailedModelFabricTarget({
+      bot,
+      failedAgent,
+      record,
+      failedModel: record?.options?.model
+    })
     const cachedTier = readRememberedTurnRouting(failure.sessionId, fence, failedAgent)?.tier
     await attemptBotQuotaFailover(runtime, bot, failure.sessionId, failedAgent, {
-      failedModel: record?.options?.model,
-      failedProviderId,
+      failedModel: failedTarget.bareModel ?? record?.options?.model,
+      failedProviderId: failedTarget.providerId,
       ...(record ? { expectedFence: record.lease.runtimeFence } : {}),
       tier: turnTier ?? (isRoutableTier(cachedTier) ? cachedTier : undefined),
       actsForOwner: retryContext ? true : await resolveTurnActsForOwner(runtime, failure.sessionId),

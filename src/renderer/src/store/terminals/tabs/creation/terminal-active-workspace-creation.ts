@@ -3,6 +3,7 @@ import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../../../../shared/workspac
 import { parseExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
 import { parseWorkspaceKey } from '../../../../../../shared/workspace/identity/workspace-scope'
 import { focusTerminalTabSurface } from '@/components/terminal-pane/input/focus/focus-terminal-tab-surface'
+import { revealPelagoIdeBottomTerminal } from '@/pelago-shell/pelago-ide-layout-store'
 import { runtimeEnvironmentIdOrLocalUnlessTwin } from '@/lib/workspace/ownership/worktree-runtime-owner'
 import { resolveWorktreeOperationRouteResult } from '@/lib/workspace/ownership/worktree-operation-route'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
@@ -70,7 +71,7 @@ export async function openNewTerminalTabInWorkspace(
     try {
       const { createWebRuntimeSessionTerminal } =
         await import('@/runtime/hosted-terminals/creation/web-runtime-terminal-creation')
-      await createWebRuntimeSessionTerminal(
+      const created = await createWebRuntimeSessionTerminal(
         {
           worktreeId,
           environmentId: runtimeEnvironmentId,
@@ -80,6 +81,9 @@ export async function openNewTerminalTabInWorkspace(
         },
         { userAct: true }
       )
+      if (created.status === 'created') {
+        revealPelagoIdeBottomTerminal(worktreeId)
+      }
     } finally {
       // Host acceptance can settle before its tab is mirrored; keep only a populated split.
       closeEmptySplit()
@@ -122,5 +126,6 @@ export async function openNewTerminalTabInWorkspace(
   }
   // Why: Cmd+J shares the titlebar-button creation path, so append the new terminal after mixed editor/browser tabs, not first.
   get().setTabBarOrder(worktreeId, [...base.filter((id) => id !== terminal.id), terminal.id])
+  revealPelagoIdeBottomTerminal(worktreeId)
   focusTerminalTabSurface(terminal.id)
 }

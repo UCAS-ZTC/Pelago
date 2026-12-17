@@ -31,11 +31,14 @@ import {
   runManualLocalArtifactCreate,
   useArtifactWorkspaceOptions,
   validateManualArtifactCreateInput,
-  type ArtifactCreateMode
+  type ArtifactCreateMode,
+  type ArtifactExtractModelTier,
+  type ArtifactSourceInputMode
 } from './pelago-local-artifact-create-helpers'
 import {
   PelagoLocalArtifactCreateModeFields,
-  PelagoLocalArtifactCreateModeTabs
+  PelagoLocalArtifactCreateModeTabs,
+  PelagoLocalArtifactSourceToggle
 } from './PelagoLocalArtifactCreateFields'
 
 export { parseManualVerifyClaims } from './pelago-local-artifact-create-helpers'
@@ -59,12 +62,16 @@ export function PelagoLocalArtifactCreateDialog({
   const { workspaceOptions, defaultWorkspaceId } = useArtifactWorkspaceOptions(hostId)
 
   const [mode, setMode] = useState<ArtifactCreateMode>('verify')
+  const [sourceMode, setSourceMode] = useState<ArtifactSourceInputMode>('file')
   const [workspaceId, setWorkspaceId] = useState<string>(defaultWorkspaceId)
   const [filePath, setFilePath] = useState('')
+  const [sourceText, setSourceText] = useState('')
   const [title, setTitle] = useState('')
   const [claimsText, setClaimsText] = useState('')
   const [instructions, setInstructions] = useState('')
   const [classesText, setClassesText] = useState('')
+  const [modelTier, setModelTier] = useState<ArtifactExtractModelTier>('auto')
+  const [customModelSpec, setCustomModelSpec] = useState('')
   const [busy, setBusy] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
 
@@ -75,10 +82,13 @@ export function PelagoLocalArtifactCreateDialog({
 
   const resetForm = (): void => {
     setFilePath('')
+    setSourceText('')
     setTitle('')
     setClaimsText('')
     setInstructions('')
     setClassesText('')
+    setModelTier('auto')
+    setCustomModelSpec('')
     setFormError(null)
     setWorkspaceId(defaultWorkspaceId)
   }
@@ -104,13 +114,21 @@ export function PelagoLocalArtifactCreateDialog({
     }
     const validationError = validateManualArtifactCreateInput({
       mode,
+      sourceMode,
       filePath,
+      sourceText,
       claimsText,
       instructions
     })
     if (validationError === 'missing-file') {
       setFormError(
         t('pelago.artifacts.createFileRequired', 'Enter or select a local file path to verify.')
+      )
+      return
+    }
+    if (validationError === 'missing-text') {
+      setFormError(
+        t('pelago.artifacts.createTextRequired', 'Paste source text to verify or extract against.')
       )
       return
     }
@@ -137,12 +155,16 @@ export function PelagoLocalArtifactCreateDialog({
     try {
       const summary = await runManualLocalArtifactCreate({
         mode,
+        sourceMode,
         filePath: filePath.trim(),
+        sourceText,
         title,
         workspaceId,
         claimsText,
         instructions,
         classesText,
+        modelTier,
+        customModelSpec,
         hostTarget
       })
       if (!mountedRef.current) {
@@ -210,75 +232,102 @@ export function PelagoLocalArtifactCreateDialog({
             }}
           />
 
-          {workspaceOptions.length > 0 ? (
-            <div className="space-y-1.5">
-              <Label htmlFor="pelago-artifact-workspace">
-                {t('pelago.artifacts.workspaceLabel', 'Workspace (optional)')}
-              </Label>
-              <Select value={workspaceId} onValueChange={setWorkspaceId} disabled={busy}>
-                <SelectTrigger id="pelago-artifact-workspace">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={NO_WORKSPACE_VALUE}>
-                    {t('pelago.artifacts.workspaceNone', 'Any local file (absolute path)')}
-                  </SelectItem>
-                  {workspaceOptions.map((option) => (
-                    <SelectItem key={option.id} value={option.id}>
-                      {option.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          ) : null}
+          <PelagoLocalArtifactSourceToggle
+            sourceMode={sourceMode}
+            busy={busy}
+            onSelectSourceMode={(next) => {
+              setSourceMode(next)
+              setFormError(null)
+            }}
+          />
 
-          <div className="space-y-1.5">
-            <Label htmlFor="pelago-artifact-file-path">
-              {t('pelago.artifacts.filePathLabel', 'Local file path')}
-            </Label>
-            <div className="flex items-center gap-2">
-              <Input
-                id="pelago-artifact-file-path"
-                value={filePath}
+          {sourceMode === 'file' ? (
+            <>
+              {workspaceOptions.length > 0 ? (
+                <div className="space-y-1.5">
+                  <Label htmlFor="pelago-artifact-workspace">
+                    {t('pelago.artifacts.workspaceLabel', 'Workspace (optional)')}
+                  </Label>
+                  <Select value={workspaceId} onValueChange={setWorkspaceId} disabled={busy}>
+                    <SelectTrigger id="pelago-artifact-workspace">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={NO_WORKSPACE_VALUE}>
+                        {t('pelago.artifacts.workspaceNone', 'Any local file (absolute path)')}
+                      </SelectItem>
+                      {workspaceOptions.map((option) => (
+                        <SelectItem key={option.id} value={option.id}>
+                          {option.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              ) : null}
+
+              <div className="space-y-1.5">
+                <Label htmlFor="pelago-artifact-file-path">
+                  {t('pelago.artifacts.filePathLabel', 'Local file path')}
+                </Label>
+                <div className="flex items-center gap-2">
+                  <Input
+                    id="pelago-artifact-file-path"
+                    value={filePath}
+                    onChange={(e) => {
+                      setFilePath(e.target.value)
+                      if (formError) { setFormError(null) }
+                    }}
+                    disabled={busy}
+                    placeholder={
+                      workspaceId !== NO_WORKSPACE_VALUE
+                        ? t('pelago.artifacts.filePathRelPlaceholder', 'e.g. docs/q1-report.md')
+                        : t(
+                            'pelago.artifacts.filePathAbsPlaceholder',
+                            'e.g. /path/to/report.pdf or C:\\docs\\notes.md'
+                          )
+                    }
+                  />
+                  {canBrowseLocalFile ? (
+                    <>
+                      <input ref={fileInputRef} type="file" className="hidden" onChange={handleFilePicked} />
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={busy}
+                        onClick={() => fileInputRef.current?.click()}
+                      >
+                        <FolderOpen className="size-3.5" aria-hidden />
+                        <span>{t('pelago.artifacts.browseFile', 'Browse')}</span>
+                      </Button>
+                    </>
+                  ) : null}
+                </div>
+              </div>
+            </>
+          ) : (
+            <div className="space-y-1.5">
+              <Label htmlFor="pelago-artifact-source-text">
+                {t('pelago.artifacts.sourceTextLabel', 'Source text')}
+              </Label>
+              <textarea
+                id="pelago-artifact-source-text"
+                rows={4}
+                value={sourceText}
                 onChange={(e) => {
-                  setFilePath(e.target.value)
-                  if (formError) {
-                    setFormError(null)
-                  }
+                  setSourceText(e.target.value)
+                  if (formError) { setFormError(null) }
                 }}
                 disabled={busy}
-                placeholder={
-                  workspaceId !== NO_WORKSPACE_VALUE
-                    ? t('pelago.artifacts.filePathRelPlaceholder', 'e.g. docs/q1-report.md')
-                    : t(
-                        'pelago.artifacts.filePathAbsPlaceholder',
-                        'e.g. /path/to/report.pdf or C:\\docs\\notes.md'
-                      )
-                }
+                placeholder={t(
+                  'pelago.artifacts.sourceTextPlaceholder',
+                  'Paste report excerpts, meeting notes, or contract text to ground claims against...'
+                )}
+                className="w-full rounded-md border border-input bg-background px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               />
-              {canBrowseLocalFile ? (
-                <>
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    className="hidden"
-                    onChange={handleFilePicked}
-                  />
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={busy}
-                    onClick={() => fileInputRef.current?.click()}
-                  >
-                    <FolderOpen className="size-3.5" aria-hidden />
-                    <span>{t('pelago.artifacts.browseFile', 'Browse')}</span>
-                  </Button>
-                </>
-              ) : null}
             </div>
-          </div>
+          )}
 
           <div className="space-y-1.5">
             <Label htmlFor="pelago-artifact-title">
@@ -302,6 +351,8 @@ export function PelagoLocalArtifactCreateDialog({
             claimsText={claimsText}
             instructions={instructions}
             classesText={classesText}
+            modelTier={modelTier}
+            customModelSpec={customModelSpec}
             onClaimsChange={(next) => {
               setClaimsText(next)
               setFormError(null)
@@ -311,6 +362,8 @@ export function PelagoLocalArtifactCreateDialog({
               setFormError(null)
             }}
             onClassesChange={setClassesText}
+            onModelTierChange={setModelTier}
+            onCustomModelSpecChange={setCustomModelSpec}
           />
 
           {formError ? (

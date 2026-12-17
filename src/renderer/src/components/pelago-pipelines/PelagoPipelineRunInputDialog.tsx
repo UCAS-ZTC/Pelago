@@ -161,17 +161,13 @@ export function PelagoPipelineRunInputDialog({
     if (!pipeline || busy || offline) {
       return
     }
-    const effectiveDrafts = hasDualSource
-      ? { ...drafts, [sourceMode === 'filePath' ? 'sourceText' : 'filePath']: '' }
-      : drafts
-    const effectiveDefaultState = hasDualSource
-      ? Object.fromEntries(
-          Object.entries(pipeline.defaultState).filter(
-            ([k]) => k !== (sourceMode === 'filePath' ? 'sourceText' : 'filePath')
-          )
-        )
-      : pipeline.defaultState
-    const input = buildPipelineRunInputRecord(vars, effectiveDrafts, effectiveDefaultState)
+    const inactiveKey = sourceMode === 'filePath' ? 'sourceText' : 'filePath'
+    const effectiveDrafts = hasDualSource ? { ...drafts, [inactiveKey]: '' } : drafts
+    const input = buildPipelineRunInputRecord(vars, effectiveDrafts, pipeline.defaultState)
+    if (hasDualSource) {
+      // Explicitly clear the inactive source key so backend defaultState cannot resurrect it.
+      input[inactiveKey] = ''
+    }
     const worktreeId =
       selectedWorktreeId === SHARED_EXPORTS_WORKTREE_VALUE ? null : selectedWorktreeId
     const ok = await onRun(pipeline, input, worktreeId)

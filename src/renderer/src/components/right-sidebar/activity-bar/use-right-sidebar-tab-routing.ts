@@ -39,7 +39,7 @@ export function useRightSidebarTabRouting({
   const setRightSidebarEffectiveTab = useAppStore((s) => s.setRightSidebarEffectiveTab)
 
   const rememberedFolderTabByWorkspaceKeyRef = useRef<Record<string, ActiveRightSidebarTab>>({})
-  const lastRightSidebarRouteRequestIdRef = useRef(seenRouteRequestId ?? rightSidebarRouteRequestId)
+  const lastRightSidebarRouteRequestIdRef = useRef(seenRouteRequestId ?? 0)
 
   // Preserve stored routes when hidden; folder effective-tab memory keeps parent overviews, while authoritative installed-panel keys discard uninstalled plugin routes.
   const normalizedActiveTab = normalizeRightSidebarRoute(rightSidebarTab, undefined, {
@@ -51,7 +51,8 @@ export function useRightSidebarTabRouting({
     : null
   const requestedFolderTab =
     activeFolderWorkspaceKey &&
-    rightSidebarRouteRequestId !== lastRightSidebarRouteRequestIdRef.current
+    (rightSidebarRouteRequestId !== lastRightSidebarRouteRequestIdRef.current ||
+      normalizedActiveTab === 'vault')
       ? normalizedActiveTab
       : null
   const effectiveTab = resolveRightSidebarEffectiveTab({

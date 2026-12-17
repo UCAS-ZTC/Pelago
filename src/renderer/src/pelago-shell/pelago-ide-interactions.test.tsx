@@ -16,6 +16,10 @@ import {
   setPelagoIdeLeftTab,
   subscribePelagoIdeNarrowSheetRequests
 } from './pelago-ide-layout-store'
+import {
+  resolvePelagoIdeAgentPanelMount,
+  syncDedicatedIdeOpenFilesToUnifiedTabs
+} from './pelago-ide-editor-continuity'
 import { PelagoIdeWorkbenchColumn } from './PelagoIdeWorkbenchColumn'
 
 const htmlMocks = vi.hoisted(() => ({
@@ -365,5 +369,92 @@ describe('Engineering Mode IDE interactions (Item 1)', () => {
     expect(revealPelagoIdeBottomTerminal('wt-1')).toBe(true)
     expect(getPelagoIdeLayoutState().bottomOpen).toBe(true)
     expect(getPelagoIdeLayoutState().bottomTab).toBe('terminal')
+  })
+
+  it('[P1-21] preserves dedicated editor in Engineering Zen Mode, syncs open files into Company Code View, and keeps PelagoIdeAgentPanel mounted across mode switches', () => {
+    seedLocalWorktree()
+    setPelagoIdeDedicatedEditorWorktree('wt-1', true, LOCAL_EXECUTION_HOST_ID)
+    useAppStore.setState({
+      activeWorktreeId: 'wt-1',
+      activeFileId: 'file-zen',
+      activeFileIdByWorktree: { 'wt-1': 'file-zen' },
+      openFiles: [
+        {
+          id: 'file-zen',
+          filePath: '/repo/src/main.ts',
+          relativePath: 'src/main.ts',
+          worktreeId: 'wt-1',
+          language: 'typescript',
+          isDirty: false,
+          mode: 'edit'
+        }
+      ],
+      unifiedTabsByWorktree: { 'wt-1': [] },
+      groupsByWorktree: {
+        'wt-1': [{ id: 'grp-1', worktreeId: 'wt-1', activeTabId: null, tabOrder: [] }]
+      },
+      activeGroupIdByWorktree: { 'wt-1': 'grp-1' }
+    })
+
+    // 1) Engineering Zen Mode (showCursorIdeLayout=false, showDedicatedIdeEditor=true) keeps PelagoIdeEditorStage visible and hides terminalWorkbench without unmounting.
+    const ref = { current: null }
+    const { getByTestId } = render(
+      <PelagoIdeWorkbenchColumn
+        pageColumnRef={ref}
+        showCursorIdeLayout={false}
+        showDedicatedIdeEditor
+        activeWorktreeId="wt-1"
+        ideLayout={getPelagoIdeLayoutState()}
+        terminalWorkbench={<div data-testid="mock-terminal-workbench" />}
+        activePage={null}
+      />
+    )
+    const editorStage = getByTestId('mock-ide-editor-stage')
+    expect(editorStage.closest('.hidden')).toBeNull()
+    const terminalNode = getByTestId('mock-terminal-workbench')
+    expect(terminalNode.closest('.hidden')).not.toBeNull()
+
+    // 2) Switching to Company Mode Code View disables dedicated editor and projects open files into unifiedTabsByWorktree.
+    setPelagoIdeDedicatedEditorWorktree(null, false)
+    syncDedicatedIdeOpenFilesToUnifiedTabs('wt-1')
+    const syncedTabs = useAppStore.getState().unifiedTabsByWorktree['wt-1'] ?? []
+    expect(syncedTabs.some((tab) => tab.entityId === 'file-zen')).toBe(true)
+
+    // 3) resolvePelagoIdeAgentPanelMount keeps PelagoIdeAgentPanel CSS-mounted with hidden=true when switching to Company Mode or Zen Mode.
+    const keptAlive = resolvePelagoIdeAgentPanelMount({
+      narrowMode: false,
+      showCursorIdeLayout: false,
+      rightAgentOpen: true,
+      activeWorktreeId: 'wt-1',
+      activeHostId: LOCAL_EXECUTION_HOST_ID,
+      keepAliveTarget: { worktreeId: 'wt-1', hostId: LOCAL_EXECUTION_HOST_ID }
+    })
+    expect(keptAlive).toEqual({
+      key: `${LOCAL_EXECUTION_HOST_ID}:wt-1`,
+      worktreeId: 'wt-1',
+      hidden: true
+    })
+
+    // Unmounts cleanly when no workspace exists or in narrowMode.
+    expect(
+      resolvePelagoIdeAgentPanelMount({
+        narrowMode: false,
+        showCursorIdeLayout: false,
+        rightAgentOpen: true,
+        activeWorktreeId: null,
+        activeHostId: LOCAL_EXECUTION_HOST_ID,
+        keepAliveTarget: null
+      })
+    ).toBeNull()
+    expect(
+      resolvePelagoIdeAgentPanelMount({
+        narrowMode: true,
+        showCursorIdeLayout: true,
+        rightAgentOpen: true,
+        activeWorktreeId: 'wt-1',
+        activeHostId: LOCAL_EXECUTION_HOST_ID,
+        keepAliveTarget: { worktreeId: 'wt-1', hostId: LOCAL_EXECUTION_HOST_ID }
+      })
+    ).toBeNull()
   })
 })

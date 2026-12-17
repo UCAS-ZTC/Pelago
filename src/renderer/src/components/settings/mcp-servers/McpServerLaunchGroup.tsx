@@ -29,6 +29,7 @@ import { formatMcpLaunchArgs, parseMcpLaunchArgs } from './mcp-server-launch-arg
 import { mcpServerTitle } from './mcp-server-words'
 import { showMcpServerChangeToast } from './mcp-server-change-toast'
 import { McpServerSharedProcessDisclosure } from './McpServerSharedProcessDisclosure'
+import { McpPrivateNetworkToggle } from './McpPrivateNetworkToggle'
 
 function Field({
   label,
@@ -66,6 +67,7 @@ export function McpServerLaunchGroup({
   const t = useTranslate()
   const [details, setDetails] = useState<McpServerDetails | null>(null)
   const [draft, setDraft] = useState<BotToolDraft | null>(null)
+  const [allowPrivateNetwork, setAllowPrivateNetwork] = useState(false)
   const [argsLine, setArgsLine] = useState('')
   const [revision, setRevision] = useState(0)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -91,6 +93,7 @@ export function McpServerLaunchGroup({
         setDetails(read)
         const next = draftFromServer(read.server)
         setDraft(next)
+        setAllowPrivateNetwork('url' in read.server && read.server.allowPrivateNetwork === true)
         setArgsLine(
           formatMcpLaunchArgs(
             next.args.map((arg) => arg.value),
@@ -130,7 +133,14 @@ export function McpServerLaunchGroup({
             platform
           ) ?? '')
         : ''
-    return { inputJson: JSON.stringify(botToolDraftInput(savedDraft)), argsLine: savedArgs }
+    const savedPrivateNet =
+      'url' in details.server && details.server.allowPrivateNetwork === true
+    const savedInput = botToolDraftInput(savedDraft)
+    const normalizedSaved =
+      'url' in savedInput && savedPrivateNet
+        ? { ...savedInput, allowPrivateNetwork: true }
+        : savedInput
+    return { inputJson: JSON.stringify(normalizedSaved), argsLine: savedArgs }
   }, [details, platform])
 
   const command = draft?.mode === 'command'
@@ -164,8 +174,11 @@ export function McpServerLaunchGroup({
     if (command && !argsFixed && argsLine !== savedSnapshot.argsLine) {
       return true
     }
-    return JSON.stringify(botToolDraftInput(nextDraft)) !== savedSnapshot.inputJson
-  }, [argsFixed, argsLine, command, draft, nextDraft, readOnly, savedSnapshot])
+    const built = botToolDraftInput(nextDraft)
+    const withPrivateNet =
+      'url' in built && allowPrivateNetwork ? { ...built, allowPrivateNetwork: true } : built
+    return JSON.stringify(withPrivateNet) !== savedSnapshot.inputJson
+  }, [allowPrivateNetwork, argsFixed, argsLine, command, draft, nextDraft, readOnly, savedSnapshot])
   useEffect(() => {
     dirtyRef.current = dirty
   }, [dirty])
@@ -210,6 +223,7 @@ export function McpServerLaunchGroup({
   const discard = (): void => {
     const restored = draftFromServer(details.server)
     setDraft(restored)
+    setAllowPrivateNetwork('url' in details.server && details.server.allowPrivateNetwork === true)
     setArgsLine(
       formatMcpLaunchArgs(
         restored.args.map((arg) => arg.value),
@@ -228,7 +242,10 @@ export function McpServerLaunchGroup({
       return
     }
     setSaving(true)
-    void updateMcpServer(target, id, details.version, botToolDraftInput(nextDraft))
+    const built = botToolDraftInput(nextDraft)
+    const payload =
+      'url' in built && allowPrivateNetwork ? { ...built, allowPrivateNetwork: true } : built
+    void updateMcpServer(target, id, details.version, payload)
       .then((updated) => {
         onSaved?.(updated)
         // Read the saved details back: saved values come back masked.
@@ -356,6 +373,11 @@ export function McpServerLaunchGroup({
                   />
                 )}
               </Field>
+              <McpPrivateNetworkToggle
+                checked={allowPrivateNetwork}
+                disabled={readOnly || saving}
+                onChange={setAllowPrivateNetwork}
+              />
             </>
           )}
           {validationError ? (

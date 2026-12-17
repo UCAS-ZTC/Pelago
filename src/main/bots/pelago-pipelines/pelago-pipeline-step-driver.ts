@@ -26,6 +26,11 @@ import { loadEffectiveModelPolicyForBot } from '../pelago-model-routing/pelago-m
 import { tryExecuteDirectHttpPipelineStep } from './pelago-pipeline-direct-step'
 import { tryExecuteGroundedExtractStep } from './pelago-pipeline-extract-step'
 import { aggregateVerificationSummaries } from './pelago-pipeline-gates'
+import {
+  preRegisterSessionTurnRouting,
+  resolveDelegationSessionRoute,
+  syncLiveSessionTurnRouting
+} from './pelago-pipeline-session-routing'
 import { isUntrustedEventPipelineRun } from './pelago-pipeline-signals'
 import {
   parseJsonOrTextOutput,
@@ -186,17 +191,30 @@ export async function executePipelineAgentStep(args: {
 
   // Tool-capable background bot session: strictly requires interactive owner provenance.
   const stepStartedAtMs = Date.now()
+  const sessionRoute = await resolveDelegationSessionRoute({
+    runtime,
+    bot,
+    node,
+    policyCeiling,
+    effectiveTier,
+    effectiveModelSpec,
+    hasInteractiveOwnerAuthority
+  })
+  preRegisterSessionTurnRouting(sessionRoute)
   const actsFor = hasInteractiveOwnerAuthority
     ? { actsFor: [...OWNER_ACTS_FOR] }
     : { actsFor: [{ kind: 'unknown' as const }] }
-  const sessionId = await startBotSession(runtime, bot, {
+  const sessionId = await startBotSession(runtime, sessionRoute.bot, {
+    ...(sessionRoute.sessionId ? { sessionId: sessionRoute.sessionId } : {}),
     background: true,
     actsFor,
+    ...(sessionRoute.modelFabric !== undefined ? { modelFabric: sessionRoute.modelFabric } : {}),
     message: {
       text: prompt,
       clientMessageId: `pelago-pipe-${stepExecId}-${randomUUID().slice(0, 8)}`
     }
   })
+  await syncLiveSessionTurnRouting(runtime, sessionId, sessionRoute)
   await args.onSessionBound(sessionId, bot.id)
 
   const onAbort = () => {
@@ -245,7 +263,7 @@ export async function executePipelineAgentStep(args: {
     return {
       executionMode: node.executionMode === 'headless' ? 'headless' : 'delegation',
       botId: bot.id,
-      modelUsed: bot.launch?.model ?? bot.agent,
+      modelUsed: sessionRoute.modelUsed,
       sessionId,
       delegationId: null,
       output,

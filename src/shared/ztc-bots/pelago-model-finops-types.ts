@@ -32,6 +32,7 @@ export type PelagoModelBreakdownRow = {
   calls: number
   inputTokens: number
   outputTokens: number
+  cacheReadTokens?: number
   measuredCostUsd: number
   estimatedCostUsd: number
   quotaUnits: number

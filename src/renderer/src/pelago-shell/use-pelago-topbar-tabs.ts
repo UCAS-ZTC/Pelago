@@ -203,12 +203,16 @@ export function buildPelagoTopBarSubNav({
         active: activeView === 'ztc-dashboard' && ztcSection === 'integrations',
         onClick: () => runNav((s) => s.openZtcDashboardPage('integrations'))
       },
-      {
-        id: 'automations',
-        label: t('pelago.nav.schedules', 'Schedules'),
-        active: activeView === 'automations',
-        onClick: () => runNav((s) => s.openAutomationsPage())
-      },
+      ...(effectiveCloudCompat
+        ? [
+            {
+              id: 'automations',
+              label: t('pelago.nav.schedules', 'Schedules'),
+              active: activeView === 'automations',
+              onClick: () => runNav((s) => s.openAutomationsPage())
+            }
+          ]
+        : []),
       {
         id: 'skills',
         label: t('pelago.nav.skills', 'Skills'),

@@ -27,6 +27,10 @@ import { readPdfScalePreference, writePdfScalePreference } from './pdf-scale-pre
 import { EditorCommandOwnerContext } from '../commands/editor-command-owner-context'
 import { listenForViewerZoomRequests } from '../viewer-viewport/viewer-zoom-request'
 import { runSyncWithFinally } from '@/lib/run-with-finally'
+import {
+  clearPdfRevealHighlights,
+  highlightPdfPageMatchedText
+} from '../../pelago-evidence/pelago-pdf-text-highlight'
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = workerUrl
 
@@ -53,6 +57,23 @@ type PdfViewerProps = {
   focusPane?: ViewerFocusPane | null
   /** Optional 1-based page target (e.g., from Evidence Drawer) to scroll into view. */
   revealPageNumber?: number
+  /** Optional matched quote text to highlight inside the target page's PDF text layer. */
+  revealMatchedText?: string
+}
+
+function clearMatchingPendingPdfReveal(
+  targetPage: number,
+  editFileId: string | null,
+  filePath: string
+): void {
+  const cur = useAppStore.getState().pendingEditorReveal
+  if (
+    cur &&
+    cur.pageNumber === targetPage &&
+    (cur.fileId ? cur.fileId === editFileId : cur.filePath === filePath)
+  ) {
+    useAppStore.getState().setPendingEditorReveal(null)
+  }
 }
 
 export default function PdfViewer(props: PdfViewerProps): JSX.Element {
@@ -74,7 +95,8 @@ function PdfDocumentViewer({
   scrollCacheKey = null,
   editFileId = null,
   focusPane = null,
-  revealPageNumber
+  revealPageNumber,
+  revealMatchedText
 }: PdfViewerProps): JSX.Element {
   const t = useTranslate()
   const rootRef = useRef<HTMLDivElement>(null)
@@ -91,12 +113,21 @@ function PdfDocumentViewer({
   const [findOpen, setFindOpen] = useState(false)
   const [scale, setScale] = useState(1)
   const keybindings = useAppStore((state) => state.keybindings)
+  const storeRevealMatchedText = useAppStore((state) => {
+    const cur = state.pendingEditorReveal
+    if (!cur) { return undefined }
+    const matches = cur.fileId ? cur.fileId === editFileId : cur.filePath === filePath
+    return matches ? cur.matchedText : undefined
+  })
+  const effectiveRevealText = revealMatchedText ?? storeRevealMatchedText
   const findShortcutLabel = useShortcutLabel('editor.find')
   const isCommandOwner = useContext(EditorCommandOwnerContext)
   const eventBusRef = useRef<InstanceType<typeof EventBus> | null>(null)
   const findControllerRef = useRef<InstanceType<typeof PDFFindController> | null>(null)
   const pdfViewerRef = useRef<InstanceType<typeof PdfJsViewer> | null>(null)
   const pendingRevealPageRef = useRef<number | undefined>(undefined)
+  const pendingRevealTextRef = useRef<string | undefined>(undefined)
+  const activeHighlightRef = useRef<{ pageNumber: number; text: string } | null>(null)
   const pagesReadyRef = useRef(false)
   // Retain zoom through viewer rebuilds; durable preferences restore it after remount or restart.
   const scalePreferenceRef = useRef<PdfScalePreference>('page-width')
@@ -108,9 +139,7 @@ function PdfDocumentViewer({
   const recordScalePreference = useCallback(
     (preference: PdfScalePreference) => {
       scalePreferenceRef.current = preference
-      if (preferenceKey) {
-        writePdfScalePreference(preferenceKey, preference)
-      }
+      if (preferenceKey) { writePdfScalePreference(preferenceKey, preference) }
     },
     [preferenceKey]
   )
@@ -126,16 +155,6 @@ function PdfDocumentViewer({
     scalePreferenceRef.current = preferenceKey
       ? (readPdfScalePreference(preferenceKey) ?? 'page-width')
       : 'page-width'
-    const clearMatchingReveal = (target: number) => {
-      const cur = useAppStore.getState().pendingEditorReveal
-      if (
-        cur &&
-        cur.pageNumber === target &&
-        (cur.fileId ? cur.fileId === editFileId : cur.filePath === filePath)
-      ) {
-        useAppStore.getState().setPendingEditorReveal(null)
-      }
-    }
     const loader = createPdfDocumentLoader({
       onError: setPdfError,
       display: (doc) => {
@@ -144,19 +163,18 @@ function PdfDocumentViewer({
         let activeViewer: InstanceType<typeof PdfJsViewer> | null = null
         const applyPendingPage = () => {
           const target = pendingRevealPageRef.current
-          if (
-            target === undefined ||
-            !Number.isFinite(target) ||
-            !activeViewer ||
-            activeViewer.pagesCount <= 0
-          ) {
+          if (target === undefined || !Number.isFinite(target) || !activeViewer || activeViewer.pagesCount <= 0) {
             return
           }
           const clamped = Math.max(1, Math.min(activeViewer.pagesCount, Math.floor(target)))
+          const revealText = pendingRevealTextRef.current?.trim() || ''
           pendingRevealPageRef.current = undefined
+          pendingRevealTextRef.current = undefined
           activeViewer.scrollPageIntoView({ pageNumber: clamped })
           activeViewer.update()
-          clearMatchingReveal(target)
+          activeHighlightRef.current = revealText ? { pageNumber: clamped, text: revealText } : null
+          if (revealText) { highlightPdfPageMatchedText(viewerDiv, clamped, revealText) }
+          clearMatchingPendingPdfReveal(target, editFileId, filePath)
         }
         const session = createPdfViewerSession({
           container,
@@ -174,12 +192,22 @@ function PdfDocumentViewer({
             applyPendingPage()
           }
         })
+        const handleTextLayerRendered = (evt: { pageNumber?: number }): void => {
+          const pending = activeHighlightRef.current
+          if (pending && evt.pageNumber === pending.pageNumber) {
+            highlightPdfPageMatchedText(viewerDiv, pending.pageNumber, pending.text)
+          }
+        }
+        session.eventBus.on('textlayerrendered', handleTextLayerRendered)
         activeViewer = session.viewer
         eventBusRef.current = session.eventBus
         findControllerRef.current = session.findController
         pdfViewerRef.current = session.viewer
         return () => {
           pagesReadyRef.current = false
+          activeHighlightRef.current = null
+          session.eventBus.off('textlayerrendered', handleTextLayerRendered)
+          clearPdfRevealHighlights(viewerDiv)
           runSyncWithFinally(
             () => session.dispose(),
             () => {
@@ -218,7 +246,9 @@ function PdfDocumentViewer({
 
   useEffect(() => {
     pendingRevealPageRef.current = revealPageNumber
+    pendingRevealTextRef.current = effectiveRevealText
     const viewer = pdfViewerRef.current
+    const viewerDiv = viewerDivRef.current
     if (
       revealPageNumber === undefined ||
       !Number.isFinite(revealPageNumber) ||
@@ -229,33 +259,25 @@ function PdfDocumentViewer({
       return
     }
     const clamped = Math.max(1, Math.min(viewer.pagesCount, Math.floor(revealPageNumber)))
+    const revealText = effectiveRevealText?.trim() || ''
     pendingRevealPageRef.current = undefined
+    pendingRevealTextRef.current = undefined
     viewer.scrollPageIntoView({ pageNumber: clamped })
     viewer.update()
-    const cur = useAppStore.getState().pendingEditorReveal
-    if (
-      cur &&
-      cur.pageNumber === revealPageNumber &&
-      (cur.fileId ? cur.fileId === editFileId : cur.filePath === filePath)
-    ) {
-      useAppStore.getState().setPendingEditorReveal(null)
-    }
-  }, [editFileId, filePath, revealPageNumber])
+    activeHighlightRef.current = revealText ? { pageNumber: clamped, text: revealText } : null
+    if (revealText && viewerDiv) { highlightPdfPageMatchedText(viewerDiv, clamped, revealText) }
+    clearMatchingPendingPdfReveal(revealPageNumber, editFileId, filePath)
+  }, [editFileId, effectiveRevealText, filePath, revealPageNumber])
 
   const closeFindBar = useCallback(() => {
-    const eventBus = eventBusRef.current
-    if (eventBus) {
-      eventBus.dispatch('findbarclose', { source: null })
-    }
+    eventBusRef.current?.dispatch('findbarclose', { source: null })
     setFindOpen(false)
   }, [])
 
   const stepZoom = useCallback(
     (direction: 'in' | 'out') => {
       const viewer = pdfViewerRef.current
-      if (!viewer) {
-        return
-      }
+      if (!viewer) { return }
       const next = stepPdfScalePreference(viewer.currentScale, direction, SCALE_BOUNDS)
       viewer.currentScale = next.scale
       recordScalePreference(next.preference)
@@ -268,9 +290,7 @@ function PdfDocumentViewer({
 
   const zoomReset = useCallback(() => {
     const viewer = pdfViewerRef.current
-    if (!viewer) {
-      return
-    }
+    if (!viewer) { return }
     applyPdfScalePreference(viewer, 'page-width', SCALE_BOUNDS)
     recordScalePreference('page-width')
   }, [recordScalePreference])

@@ -3,6 +3,7 @@ import { toast } from 'sonner'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useAppStore } from '@/store/index'
 import { useTranslate } from '@/i18n/use-translate'
+import { usePelagoIdeDedicatedEditorActive } from '@/pelago-shell/pelago-ide-layout-store'
 import { getRuntimeGitCommitCompare } from '@/runtime/source-control/git/runtime-git-diff-client'
 import { useFocusedLineBlame, type FocusedLineBlame } from '../editor/blame/git-blame-line-store'
 import {
@@ -39,14 +40,20 @@ async function openBlamedCommit(blame: FocusedLineBlame, failureMessage: string)
 export function GitBlameStatusSegment(): React.JSX.Element | null {
   const t = useTranslate()
   const blame = useFocusedLineBlame()
+  const activeWorktreeId = useAppStore((state) => state.activeWorktreeId)
+  const dedicatedIdeEditor = usePelagoIdeDedicatedEditorActive(activeWorktreeId)
   // Derived, not stored: only the visible editor's blame shows, so switching worktrees or tabs hides it.
-  const visible = useAppStore(
-    (state) =>
-      !!blame &&
-      !blame.released &&
-      state.activeTabType === 'editor' &&
-      state.activeFileId === blame.fileId
-  )
+  const visible = useAppStore((state) => {
+    if (!blame || blame.released) {
+      return false
+    }
+    if (dedicatedIdeEditor && state.activeWorktreeId) {
+      const activeIdeFileId =
+        state.activeFileIdByWorktree[state.activeWorktreeId] ?? state.activeFileId
+      return activeIdeFileId === blame.fileId
+    }
+    return state.activeTabType === 'editor' && state.activeFileId === blame.fileId
+  })
   if (!blame || !visible) {
     return null
   }

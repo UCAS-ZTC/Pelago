@@ -1,10 +1,16 @@
 // Targeted verification suite for Pelago Direct runtime parity & polish [一.3, 一.5, 一.18, 二.5, 二.6, 三.4].
-import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
+import { execFileSync } from 'node:child_process'
+import { copyFile, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { Bot } from '../../shared/bot-types'
+import { LOCAL_EXECUTION_HOST_ID } from '../../shared/execution-host/execution-host'
+import type { AgentSessionRecord } from '../../shared/agent-session/lifecycle/agent-session-record'
 import { getNativeChatAgentProfile } from '../../shared/native-chat/input/commands/native-chat-agent-profiles'
 import { getAgentSlashCommands } from '../../shared/native-chat/input/commands/native-chat-slash-commands'
+import { botStructuredSessionWiring } from '../bots/bot-structured-session-wiring'
+import * as ztcSharedDefaults from '../bots/ztc-shared/ztc-shared-defaults-and-skills'
 import type { ModelFabricIrRequest } from '../model-fabric/model-fabric-ir-types'
 import { PELAGO_DIRECT_AGENT } from './pelago-direct-agent-definition'
 import { PELAGO_DIRECT_HELP_TEXT, settlePelagoDirectTurn } from './pelago-direct-local-commands'
@@ -13,7 +19,12 @@ import { shouldAllowPrivateMcpNetwork } from './pelago-direct-mcp-transport'
 import { inferPelagoDirectModelEfforts } from './pelago-direct-model-catalog'
 import { PelagoDirectPromptRegistry } from './pelago-direct-prompt-registry'
 import { discoverPelagoDirectSkills } from './pelago-direct-skills'
-import { classifyDirectToolPolicy, isSafeSingleBotReportCommand } from './pelago-direct-tool-policy'
+import { refreshDirectStandingInstructions } from './pelago-direct-standing-instructions'
+import {
+  classifyDirectToolPolicy,
+  isSafeSingleBotReportCommand,
+  isSafeSingleGovernedBotCommand
+} from './pelago-direct-tool-policy'
 import { runPelagoDirectTurnLoop } from './pelago-direct-turn-loop'
 
 const tempDirs: string[] = []
@@ -368,5 +379,198 @@ describe('Pelago Direct reasoningEffort, /help text, and real contextUsage repor
         typeof b === 'object' && b !== null && (b as { kind?: string }).kind === 'turn'
     )
     expect(turnRow?.contextUsage).toEqual(res.contextUsage)
+  })
+})
+
+describe('Windows .cmd %* reparsing injection guard & bot wrapper refusal', () => {
+  it('blocks cmd.exe metacharacters [&|<>%^!] inside quotes and nested double quotes inside single quotes while allowing safe UTF-8 summaries', () => {
+    const safeCommands = [
+      'pelago bot report --delegation D-1 --summary "已完成核验（Q4_2025-v1.2），结果：通过！详见 ./report.md。"',
+      "orca bot report --task t-1 --summary 'Summary: step (1) done, see ./out/result_2025-12.md'",
+      'pelago bot dispatch --to bot-b --title "周报汇总：Q4、利润/成本" --body "请检查 (a_1) - (b_2)。" --json',
+      'orca bot delegation accept --id D-9 --feedback "核验通过，数据准确。"'
+    ]
+    for (const cmd of safeCommands) {
+      expect(isSafeSingleGovernedBotCommand(cmd), `must allow: ${cmd}`).toBe(true)
+    }
+
+    const cmdInjections = [
+      'orca bot report --summary "done & whoami"',
+      'orca bot report --summary "done | calc"',
+      'orca bot report --summary "done > leak.txt"',
+      'orca bot report --summary "done < secret.txt"',
+      'orca bot report --summary "env %COMSPEC%"',
+      'orca bot report --summary "escape ^& whoami"',
+      'orca bot report --summary "delayed !PATH!"',
+      "pelago bot report --summary 'done & whoami'",
+      "pelago bot report --summary 'done | calc'",
+      "pelago bot report --summary 'done > leak.txt'",
+      "pelago bot report --summary 'done < secret.txt'",
+      "pelago bot report --summary '%COMSPEC%'",
+      "pelago bot report --summary 'a^b'",
+      "pelago bot report --summary '!PATH!'",
+      `pelago bot report --summary 'a" & calc.exe'`,
+      `pelago bot dispatch --to b1 --body 'quote " break'`,
+      'pelago bot report --summary (whoami)'
+    ]
+    for (const payload of cmdInjections) {
+      expect(isSafeSingleGovernedBotCommand(payload), `must reject: ${payload}`).toBe(false)
+      expect(isSafeSingleBotReportCommand(payload), `must reject report: ${payload}`).toBe(false)
+    }
+  })
+
+  it('refuses bot report/escalate/dispatch/delegation in resources/win32/bin/orca.cmd and pelago.cmd', async () => {
+    const repoRoot = resolve(process.cwd())
+    const scripts = [
+      { name: 'orca.cmd', exe: 'orca.exe' },
+      { name: 'pelago.cmd', exe: 'pelago.exe' }
+    ]
+    for (const { name, exe } of scripts) {
+      const srcPath = join(repoRoot, 'resources', 'win32', 'bin', name)
+      const text = await readFile(srcPath, 'utf8')
+      for (const token of ['[bot]', '[report]', '[escalate]', '[dispatch]', '[delegation]']) {
+        expect(text).toContain(token)
+      }
+      if (process.platform === 'win32') {
+        const dir = await makeTempDir()
+        const copiedCmd = join(dir, name)
+        await copyFile(srcPath, copiedCmd)
+        await writeFile(join(dir, exe), '', 'utf8')
+        for (const argv of [
+          ['bot', 'report', '--summary', 'ok'],
+          ['--json', 'bot', 'escalate', '--reason', 'x'],
+          ['bot', 'dispatch', '--to', 'b1'],
+          ['bot', 'delegation', 'accept', '--id', 'D-1'],
+          ['orchestration', 'send', '--body', 'hi']
+        ]) {
+          let exitCode: number | null = null
+          let stderr = ''
+          try {
+            execFileSync('cmd.exe', ['/d', '/c', copiedCmd, ...argv], {
+              encoding: 'utf8',
+              stdio: ['ignore', 'pipe', 'pipe']
+            })
+            exitCode = 0
+          } catch (err) {
+            const e = err as { status?: number; stderr?: string }
+            exitCode = e.status ?? -1
+            stderr = String(e.stderr ?? '')
+          }
+          expect(exitCode, `${name} ${argv.join(' ')}`).toBe(2)
+          expect(stderr).toContain('cannot safely forward')
+        }
+      }
+    }
+  })
+})
+
+describe('Pelago Direct standing instructions UI language passthrough', () => {
+  it('forwards readUiLanguage() as the 5th locale argument to appendZtcTeamRoster on per-turn refresh and wires it via botStructuredSessionWiring', async () => {
+    const dir = await makeTempDir()
+    const botHome = join(dir, 'bots', 'bot-1')
+    await mkdir(botHome, { recursive: true })
+    await writeFile(join(botHome, 'SOUL.md'), '# Bot Soul\n', 'utf8')
+
+    const bot: Bot = {
+      id: 'bot-1',
+      name: 'Chief',
+      hostId: LOCAL_EXECUTION_HOST_ID,
+      folder: 'bot-1',
+      folderWorkspaceId: 'fw-bot-1',
+      agent: 'pelago-direct',
+      avatar: null,
+      chatSessionId: 'sess-ui-lang',
+      paused: false,
+      members: [],
+      notifications: { needsPermission: true, taskComplete: true, couldNotFinish: true },
+      slack: null,
+      linear: null,
+      github: null,
+      createdAt: 1,
+      updatedAt: 1
+    }
+    const record = {
+      sessionId: 'sess-ui-lang',
+      provider: 'pelago-direct',
+      location: { workspaceId: 'folder:fw-bot-1', hostId: LOCAL_EXECUTION_HOST_ID },
+      title: 'Chief',
+      createdAt: 1,
+      updatedAt: 1
+    } as unknown as AgentSessionRecord
+
+    let currentLang: string | undefined = 'zh-CN'
+    const appendSpy = vi
+      .spyOn(ztcSharedDefaults, 'appendZtcTeamRoster')
+      .mockImplementation(async (base, _bot, _allBots, _listDepts, locale) => `${base}\nLOCALE=${locale ?? 'default'}`)
+
+    const refreshedZh = await refreshDirectStandingInstructions({
+      sessionId: record.sessionId,
+      record,
+      launchDirectory: botHome,
+      readOnlyMode: null,
+      liveBot: bot,
+      fallbackStandingInstructions: null,
+      sources: {
+        store: {} as never,
+        resolveWorkspacePath: async () => botHome,
+        resolveBaseEnvironment: async () => ({}),
+        resolveAgentEnvironment: async () => ({})
+      },
+      listBots: () => [bot],
+      readUiLanguage: () => currentLang,
+      botsRoot: join(dir, 'bots')
+    })
+
+    expect(appendSpy).toHaveBeenLastCalledWith(
+      expect.any(String),
+      bot,
+      [bot],
+      undefined,
+      'zh-CN'
+    )
+    expect(refreshedZh.standingInstructions).toContain('LOCALE=zh-CN')
+
+    // Switching UI language takes effect immediately on the next refresh.
+    currentLang = 'en'
+    const refreshedEn = await refreshDirectStandingInstructions({
+      sessionId: record.sessionId,
+      record,
+      launchDirectory: botHome,
+      readOnlyMode: null,
+      liveBot: bot,
+      fallbackStandingInstructions: null,
+      sources: {
+        store: {} as never,
+        resolveWorkspacePath: async () => botHome,
+        resolveBaseEnvironment: async () => ({}),
+        resolveAgentEnvironment: async () => ({})
+      },
+      listBots: () => [bot],
+      readUiLanguage: () => currentLang,
+      botsRoot: join(dir, 'bots')
+    })
+    expect(appendSpy).toHaveBeenLastCalledWith(expect.any(String), bot, [bot], undefined, 'en')
+    expect(refreshedEn.standingInstructions).toContain('LOCALE=en')
+
+    // Verify botStructuredSessionWiring exposes live readUiLanguage() from settings.
+    const wiring = botStructuredSessionWiring({
+      store: () => ({
+        getBots: () => [bot],
+        getRepos: () => [],
+        getSettings: () => ({ uiLanguage: currentLang })
+      }),
+      bots: { endFirstRun: vi.fn(), memory: {} as never },
+      chats: { readTurnRows: vi.fn() } as never,
+      work: { turnNote: vi.fn(), handedOver: vi.fn(), turnEnded: vi.fn() },
+      lookAround: {
+        botOfLook: () => null,
+        botOfTidyUp: () => null,
+        lookTurnIsQuiet: () => false
+      },
+      turnReplied: vi.fn()
+    })
+    expect(wiring.readUiLanguage?.()).toBe('en')
+    currentLang = 'zh-TW'
+    expect(wiring.readUiLanguage?.()).toBe('zh-TW')
   })
 })

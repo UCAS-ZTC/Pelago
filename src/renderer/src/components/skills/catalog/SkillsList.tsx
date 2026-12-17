@@ -40,7 +40,8 @@ export function SkillsList({
   onSelectedChange,
   onSelectResults,
   onShare,
-  onDelete
+  onDelete,
+  onSkillSaved
 }: {
   skills: readonly DiscoveredSkill[]
   allSkills: readonly DiscoveredSkill[]
@@ -57,6 +58,7 @@ export function SkillsList({
   onSelectResults: (results: readonly DiscoveredSkill[]) => void
   onShare?: (skill: DiscoveredSkill) => void
   onDelete: (skill: DiscoveredSkill) => void
+  onSkillSaved?: () => void
 }): React.JSX.Element {
   const t = useTranslate()
   const listRef = useRef<HTMLDivElement>(null)
@@ -150,6 +152,7 @@ export function SkillsList({
             void revealSkill(detailSkill)
           }
         }}
+        onSaved={onSkillSaved}
       />
       <div
         ref={listRef}

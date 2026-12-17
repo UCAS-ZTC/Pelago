@@ -140,14 +140,24 @@ export function PelagoCredentialVaultEntryCard({
       const res = await copyPelagoVaultSecret(entry.id, field, target)
       if (res.copied && res.value) {
         const clearAfterMs = res.clearAfterSeconds * 1000
-        await (window.api?.ui?.writeSecretClipboardText
-          ? window.api.ui.writeSecretClipboardText(res.value, { clearAfterMs })
-          : navigator.clipboard.writeText(res.value))
+        const writeSecret = window.api?.ui?.writeSecretClipboardText
+        let clearsLater = false
+        if (writeSecret) {
+          const writeResult = await writeSecret(res.value, { clearAfterMs })
+          clearsLater = writeResult?.clearsLater === true
+        } else {
+          await navigator.clipboard.writeText(res.value)
+        }
         if (mountedRef.current) {
           toast.success(
-            t('pelago.vault.copiedToast', 'Copied to clipboard (auto-clears in {{sec}}s).', {
-              sec: res.clearAfterSeconds
-            })
+            clearsLater
+              ? t('pelago.vault.copiedToast', 'Copied to clipboard (auto-clears in {{sec}}s).', {
+                  sec: res.clearAfterSeconds
+                })
+              : t(
+                  'pelago.vault.copiedPlainToast',
+                  'Copied to clipboard (clear manually when finished).'
+                )
           )
         }
       }
@@ -322,6 +332,18 @@ export function PelagoCredentialVaultEntryCard({
               >
                 <Copy className="size-3" aria-hidden />
                 <span>{t('pelago.vault.copyToken', 'Copy Token (30s)')}</span>
+              </Button>
+            ) : null}
+            {entry.hasRecoveryNotes ? (
+              <Button
+                type="button"
+                size="xs"
+                variant="outline"
+                disabled={offline || busy}
+                onClick={() => void handleCopyField('recoveryNotes')}
+              >
+                <Copy className="size-3" aria-hidden />
+                <span>{t('pelago.vault.copyRecoveryNotes', 'Copy 2FA / Note (30s)')}</span>
               </Button>
             ) : null}
             <Button

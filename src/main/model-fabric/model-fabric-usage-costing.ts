@@ -138,9 +138,11 @@ export function isBotRecordEligibleForModelFabric(
     return false
   }
   const sessionModel = record.options?.model?.trim()
+  const qualifiedBotModel = `${bot.modelFabric.providerId}/${bot.modelFabric.modelId}`
   if (
     sessionModel &&
     sessionModel !== bot.modelFabric.modelId &&
+    sessionModel !== qualifiedBotModel &&
     sessionModel !== bot.launch?.model
   ) {
     return false

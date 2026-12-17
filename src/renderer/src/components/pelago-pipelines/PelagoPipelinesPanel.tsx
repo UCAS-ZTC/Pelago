@@ -30,6 +30,7 @@ import { PelagoPipelineCard } from './PelagoPipelineCard'
 import { PelagoPipelinesOverlays } from './PelagoPipelinesOverlays'
 import { PelagoRecentRunsList } from './PelagoRecentRunsList'
 import { PelagoRunTrajectoryPanel } from './PelagoRunTrajectoryPanel'
+import { consumeFocusedPipelineRun, subscribeFocusPipelineRun } from './pelago-pipeline-run-focus'
 import { usePelagoPipelinesData, type PelagoPipelinesRpcTarget } from './pelago-pipelines-client'
 import { usePelagoPipelineActions } from './use-pelago-pipeline-actions'
 
@@ -59,6 +60,7 @@ function PelagoPipelinesWorkspace({
   const isCompanyDesk = usePelagoCompanyDeskMounted()
   const containerRef = useRef<HTMLDivElement | null>(null)
   const [isWide, setIsWide] = useState(true)
+  const isWideRef = useRef(true)
   const [blueprintsNeedsA2a, setBlueprintsNeedsA2a] = useState(false)
 
   const { pipelines, runs, loading, unsupported, error, refresh } = usePelagoPipelinesData({
@@ -101,6 +103,7 @@ function PelagoPipelinesWorkspace({
     }
     const update = (width: number) => {
       const nextWide = width >= WIDE_SPLIT_PX
+      isWideRef.current = nextWide
       setIsWide(nextWide)
       if (nextWide) {
         setNarrowRunSheetOpen(false)
@@ -116,6 +119,17 @@ function PelagoPipelinesWorkspace({
     observer.observe(el)
     return () => observer.disconnect()
   }, [unsupported])
+
+  useEffect(() => {
+    const openFocused = (runId: string) => {
+      setSelectedRunId(runId)
+      if (!isWideRef.current) { setNarrowRunSheetOpen(true) }
+      void refresh()
+    }
+    const pending = consumeFocusedPipelineRun()
+    if (pending) { openFocused(pending) }
+    return subscribeFocusPipelineRun((runId) => openFocused(runId))
+  }, [refresh])
 
   const existingIds = useMemo(() => new Set(pipelines.map((p) => p.pipelineId)), [pipelines])
   const lastRunByPipeline = useMemo(() => {
@@ -212,25 +226,12 @@ function PelagoPipelinesWorkspace({
               </Badge>
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
-              <Button
-                size="xs"
-                variant="ghost"
-                onClick={() => setBlueprintsExpanded(!showBlueprints)}
-              >
-                {showBlueprints ? (
-                  <ChevronDown className="size-3" aria-hidden />
-                ) : (
-                  <ChevronRight className="size-3" aria-hidden />
-                )}
+              <Button size="xs" variant="ghost" onClick={() => setBlueprintsExpanded(!showBlueprints)}>
+                {showBlueprints ? <ChevronDown className="size-3" aria-hidden /> : <ChevronRight className="size-3" aria-hidden />}
                 <Sparkles className="size-3" aria-hidden />
                 {t('pelago.pipelines.blueprintsToggle', 'Blueprints')}
               </Button>
-              <Button
-                size="xs"
-                variant="outline"
-                disabled={offline}
-                onClick={() => setImportOpen(true)}
-              >
+              <Button size="xs" variant="outline" disabled={offline} onClick={() => setImportOpen(true)}>
                 <Upload className="size-3" aria-hidden />
                 {t('pelago.pipelines.importBlueprint', 'Import')}
               </Button>
@@ -241,17 +242,12 @@ function PelagoPipelinesWorkspace({
                 onClick={() => void refresh()}
                 aria-label={t('pelago.pipelines.refresh', 'Refresh')}
               >
-                <RefreshCw
-                  className={cn('size-3', loading && 'animate-spin motion-reduce:animate-none')}
-                  aria-hidden
-                />
+                <RefreshCw className={cn('size-3', loading && 'animate-spin motion-reduce:animate-none')} aria-hidden />
               </Button>
               <Button
                 size="xs"
                 disabled={offline}
-                onClick={() =>
-                  setComposerState((prev) => ({ open: true, editing: null, key: prev.key + 1 }))
-                }
+                onClick={() => setComposerState((prev) => ({ open: true, editing: null, key: prev.key + 1 }))}
               >
                 <Plus className="size-3" aria-hidden />
                 {t('pelago.pipelines.newPipeline', 'New Pipeline')}

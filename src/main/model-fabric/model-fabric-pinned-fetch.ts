@@ -4,7 +4,11 @@ import { request as httpsRequest } from 'node:https'
 import { isIP } from 'node:net'
 import { Readable } from 'node:stream'
 import type { AddressLookup } from '../bots/tool-oauth/oauth-endpoint-address'
-import { assertUpstreamUrlAllowed } from './model-fabric-address-guard'
+import { getMainHttpClient } from '../network/http-client'
+import {
+  assertUpstreamUrlAllowed,
+  assertUpstreamUrlSyntacticallyAllowed
+} from './model-fabric-address-guard'
 import {
   createDefaultEnvProxyFetch,
   incomingHeadersToWeb,
@@ -29,6 +33,41 @@ const NULL_BODY_STATUSES = new Set([101, 204, 205, 304])
 
 function shouldUseProxyEnv(url: URL): boolean {
   return resolveEnvProxyUrl(url) !== null
+}
+
+function isDirectProxyResolution(resolved: string): boolean {
+  return resolved
+    .split(';')
+    .map((s) => s.trim().toUpperCase())
+    .filter((s) => s.length > 0)
+    .every((p) => p === 'DIRECT')
+}
+
+async function resolveActiveProxyFetch(
+  url: URL,
+  customProxyFetch: ((url: string, init?: RequestInit) => Promise<Response>) | null | undefined,
+  envProxyFetch: ((url: string, init?: RequestInit) => Promise<Response>) | null
+): Promise<((url: string, init?: RequestInit) => Promise<Response>) | null> {
+  if (customProxyFetch === null) {
+    return null
+  }
+  if (shouldUseProxyEnv(url)) {
+    return customProxyFetch ?? envProxyFetch
+  }
+  if (customProxyFetch !== undefined) {
+    return null
+  }
+  try {
+    const httpClient = getMainHttpClient()
+    const proxySession = httpClient.proxySession()
+    if (!proxySession) {
+      return null
+    }
+    const resolved = await proxySession.resolveProxy(url.toString()).catch(() => 'DIRECT')
+    return isDirectProxyResolution(resolved) ? null : (u, init) => httpClient.fetch(u, init)
+  } catch {
+    return null
+  }
 }
 
 function hasHeaderCaseInsensitive(headers: Record<string, string>, lowerName: string): boolean {
@@ -181,22 +220,23 @@ function sendPinnedNodeRequest(
   })
 }
 
-/** Creates the SSRF-checked upstream fetcher (DNS-pinned when direct; honors env proxy & `NO_PROXY`). */
+/** Creates the SSRF-checked upstream fetcher (DNS-pinned when direct; honors env & Electron/system proxy). */
 export function createGuardedUpstreamFetch(
   options: {
     resolveDns?: AddressLookup
-    /** Custom proxy transport, `null` to force direct-only, or omit for built-in env-proxy support. */
+    /** Custom proxy transport, `null` to force direct-only, or omit for env + Electron/system proxy support. */
     proxyFetch?: ((url: string, init?: RequestInit) => Promise<Response>) | null
   } = {}
 ): UpstreamFetchFn {
-  const proxyFetch =
-    options.proxyFetch === undefined ? createDefaultEnvProxyFetch() : options.proxyFetch
+  const defaultEnvProxyFetch = options.proxyFetch === undefined ? createDefaultEnvProxyFetch() : null
   return async (input) => {
-    const checked = await assertUpstreamUrlAllowed(input.url, {
-      allowPrivateNetwork: input.allowPrivateNetwork,
-      resolve: options.resolveDns
+    const precheck = assertUpstreamUrlSyntacticallyAllowed(input.url, {
+      allowPrivateNetwork: input.allowPrivateNetwork
     })
-    if (!checked.isLoopback && proxyFetch && shouldUseProxyEnv(checked.url)) {
+    const activeProxyFetch = !precheck.isLoopback
+      ? await resolveActiveProxyFetch(precheck.url, options.proxyFetch, defaultEnvProxyFetch)
+      : null
+    if (activeProxyFetch) {
       const timeoutMs = input.connectTimeoutMs ?? DEFAULT_CONNECT_TIMEOUT_MS
       const timeoutCtrl = new AbortController()
       const timer = setTimeout(() => {
@@ -208,7 +248,7 @@ export function createGuardedUpstreamFetch(
         : timeoutCtrl.signal
       let response: Response
       try {
-        response = await proxyFetch(checked.url.toString(), {
+        response = await activeProxyFetch(precheck.url.toString(), {
           method: input.method,
           headers: input.headers,
           body: input.body ? Buffer.from(input.body) : undefined,
@@ -232,6 +272,10 @@ export function createGuardedUpstreamFetch(
       }
       return response
     }
+    const checked = await assertUpstreamUrlAllowed(input.url, {
+      allowPrivateNetwork: input.allowPrivateNetwork,
+      resolve: options.resolveDns
+    })
     return sendPinnedNodeRequest(checked.url, checked.dialableAddresses[0]!, input)
   }
 }

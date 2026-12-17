@@ -151,6 +151,13 @@ export const BOT_CREATE_METHOD = defineMethod({
       }
     }
 
+    if (departmentId && !fromOffer && !botGate) {
+      const departments = await runtime.pelagoOrg.listDepartments()
+      if (!departments.some((entry) => entry.deptId === departmentId)) {
+        throw new InvalidArgumentError(`Department not found: ${departmentId}`)
+      }
+    }
+
     let bot
     if (fromShare) {
       bot = await createBotFromShare(botShareCreateDeps(runtime), {
@@ -189,9 +196,12 @@ export const BOT_CREATE_METHOD = defineMethod({
     }
     if (departmentId) {
       // Assign department & sync reporting line / channel BEFORE first-run kickoff so turn 1 sees the charter & vault ACL.
-      await applyDepartmentMemberAssign(runtime, departmentId, [bot.id], true).catch(
-        (error: unknown) => console.warn('[bots] initial department assignment failed:', error)
-      )
+      try {
+        await applyDepartmentMemberAssign(runtime, departmentId, [bot.id], true)
+      } catch (error) {
+        await runtime.bots.delete({ botId: bot.id, deleteFolder: true }).catch(() => {})
+        throw error
+      }
       bot = runtime.bots.list().find((entry) => entry.id === bot.id) ?? bot
     }
     if (botGate) {

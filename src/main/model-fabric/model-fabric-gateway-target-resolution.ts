@@ -23,13 +23,11 @@ import {
   type IncomingGatewayRoute
 } from './model-fabric-gateway-route-payload'
 import { isFailoverStatusCode, type KeyCooldownTracker } from './model-fabric-key-cooldown'
-import { waitCancellable, type KeyHealthTracker } from './model-fabric-key-health'
+import type { KeyHealthTracker } from './model-fabric-key-health'
 import type { UpstreamFetchFn } from './model-fabric-pinned-fetch'
 import type { ActiveKeySecret, ModelFabricProviderStore } from './model-fabric-provider-store'
-import {
-  resolveTargetKeyDispatchOptions,
-  selectRouteGroupCandidates
-} from './model-fabric-route-group-selector'
+import { orderRouteGroupTargetsWithPace } from './model-fabric-route-group-order'
+import { resolveTargetKeyDispatchOptions } from './model-fabric-route-group-selector'
 import { dispatchWithKeyFailover } from './model-fabric-upstream-dispatch'
 
 export type GatewayGrantTarget = {
@@ -184,28 +182,23 @@ export async function dispatchAcrossGrantTargets(params: {
   if (plan.kind === 'single') {
     ordered = [plan.target]
   } else {
-    const pick = () =>
-      selectRouteGroupCandidates({
-        group: plan.group,
-        resolvedProviders: plan.targets,
-        sticky,
-        cooldowns,
-        health,
-        approxInputTokens: params.approxInputTokens
-      })
-    let selected = pick()
-    if (selected.paceWaitMs > 0) {
-      waitedForPace = true
-      const ok = await waitCancellable(selected.paceWaitMs, params.signal)
-      if (!ok || params.signal.aborted) {
-        throw params.signal.reason instanceof Error
+    const res = await orderRouteGroupTargetsWithPace({
+      group: plan.group,
+      targets: plan.targets,
+      scopeKey,
+      affinity,
+      cooldowns,
+      health,
+      approxInputTokens: params.approxInputTokens,
+      signal: params.signal,
+      onPaceAbort: () =>
+        params.signal.reason instanceof Error
           ? params.signal.reason
           : new Error('Request aborted during pace backoff.')
-      }
-      sticky = affinity.lookup(scopeKey)
-      selected = pick()
-    }
-    ordered = selected.ordered
+    })
+    ordered = res.ordered
+    sticky = res.sticky
+    waitedForPace = res.waitedForPace
   }
 
   let lastError: unknown = null

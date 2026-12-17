@@ -72,7 +72,9 @@ export const BotToolServerSchema = lazyZodSchema(() =>
       credential: z
         .string()
         .regex(/^[A-Za-z0-9_-]{8,64}$/)
-        .optional()
+        .optional(),
+      /** Explicit opt-in permitting private LAN / intranet IPs for this HTTP MCP server. */
+      allowPrivateNetwork: z.boolean().optional()
     }),
     z.object({
       name: BotToolName,
@@ -103,7 +105,8 @@ export const BotToolInputSchema = lazyZodSchema(() =>
       name: BotToolName,
       url: BotToolUrl,
       transport: z.literal('http'),
-      headers: Secrets
+      headers: Secrets,
+      allowPrivateNetwork: z.boolean().optional()
     }),
     z.strictObject({
       name: BotToolName,
@@ -152,7 +155,12 @@ export type BotToolMaskedSecret = { key: string; configured: boolean }
 export type BotToolDetails = {
   version: string
   server: { name: string } & (
-    | { url: string; transport: 'http'; headers: BotToolMaskedSecret[] }
+    | {
+        url: string
+        transport: 'http'
+        headers: BotToolMaskedSecret[]
+        allowPrivateNetwork?: boolean
+      }
     | { command: string; args: string[]; env: BotToolMaskedSecret[] }
   )
 }

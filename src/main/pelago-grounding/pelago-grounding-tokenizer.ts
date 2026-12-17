@@ -19,20 +19,23 @@ export type LineColumn = {
 }
 
 // Matches:
-// 1. Genuine financial accounting-negative parentheses (currency like ($2.4)/(¥100), or decimal/thousands like (18.5)/(1,200))
-//    and signed/unsigned decimals & thousand-grouped numbers (never years like (2025), footnotes like (1), or (100%))
+// 1. Genuine financial accounting-negative parentheses (currency like ($2.4)/(¥100), decimal/thousands like (18.5)/(1,200),
+//    or >=3-digit non-year integer like (500) — never years (1900)-(2099), footnotes (1)-(99), or percentages (12.5%)/(100%))
 // 2. Latin/Unicode words (excluding Han/Hiragana/Katakana/Hangul matched per-char) without gluing CJK commas
 // 3. Individual CJK/Hiragana/Katakana/Hangul characters (character-level Chinese alignment)
 // 4. Semantic currency/unit symbols (%, $, ¥, €, £, ℃, °C, °F, ‰)
 const TOKEN_PATTERN =
-  /[(（]\s*(?:[$¥€£\uFF04\uFFE5]\s*(?:[0-9\uFF10-\uFF19]+(?:[,\uFF0C][0-9\uFF10-\uFF19]{3}(?![0-9\uFF10-\uFF19]))*(?:[.\uFF0E][0-9\uFF10-\uFF19]+)?|[.\uFF0E][0-9\uFF10-\uFF19]+)|[0-9\uFF10-\uFF19]{1,3}(?:[,\uFF0C][0-9\uFF10-\uFF19]{3}(?![0-9\uFF10-\uFF19]))+(?:[.\uFF0E][0-9\uFF10-\uFF19]+)?|[0-9\uFF10-\uFF19]+[.\uFF0E][0-9\uFF10-\uFF19]+|[.\uFF0E][0-9\uFF10-\uFF19]+)\s*[%\uFF05]?\s*[)）]|(?<![A-Za-z0-9\uFF10-\uFF19])[-−－](?:[0-9\uFF10-\uFF19]+(?:[,\uFF0C][0-9\uFF10-\uFF19]{3}(?![0-9\uFF10-\uFF19]))*(?:[.\uFF0E][0-9\uFF10-\uFF19]+)?|[.\uFF0E][0-9\uFF10-\uFF19]+)|[0-9\uFF10-\uFF19]+(?:[,\uFF0C][0-9\uFF10-\uFF19]{3}(?![0-9\uFF10-\uFF19]))*(?:[.\uFF0E][0-9\uFF10-\uFF19]+)?|(?<![A-Za-z0-9\uFF10-\uFF19])[.\uFF0E][0-9\uFF10-\uFF19]+|(?:(?!\p{Script=Han}|\p{Script=Hiragana}|\p{Script=Katakana}|\p{Script=Hangul})[\p{L}\p{N}])+(?:[._\-\uFF0E](?:(?!\p{Script=Han}|\p{Script=Hiragana}|\p{Script=Katakana}|\p{Script=Hangul})[\p{L}\p{N}])+)*|[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]|°[CcFf]|[%$¥€£℃‰\uFF05\uFF04\uFFE5]/gu
+  /[(（]\s*(?:[$¥€£\uFF04\uFFE5]\s*(?:[0-9\uFF10-\uFF19]+(?:[,\uFF0C][0-9\uFF10-\uFF19]{3}(?![0-9\uFF10-\uFF19]))*(?:[.\uFF0E][0-9\uFF10-\uFF19]+)?|[.\uFF0E][0-9\uFF10-\uFF19]+)|[0-9\uFF10-\uFF19]{1,3}(?:[,\uFF0C][0-9\uFF10-\uFF19]{3}(?![0-9\uFF10-\uFF19]))+(?:[.\uFF0E][0-9\uFF10-\uFF19]+)?|[0-9\uFF10-\uFF19]+[.\uFF0E][0-9\uFF10-\uFF19]+|[.\uFF0E][0-9\uFF10-\uFF19]+|(?:(?!(?:19|20)[0-9\uFF10-\uFF19]{2}\s*[)）])[0-9\uFF10-\uFF19]{3,}))\s*[)）]|(?<![A-Za-z0-9\uFF10-\uFF19])[-−－][$¥€£\uFF04\uFFE5]\s*(?:[0-9\uFF10-\uFF19]+(?:[,\uFF0C][0-9\uFF10-\uFF19]{3}(?![0-9\uFF10-\uFF19]))*(?:[.\uFF0E][0-9\uFF10-\uFF19]+)?|[.\uFF0E][0-9\uFF10-\uFF19]+)|(?<![A-Za-z0-9\uFF10-\uFF19])[-−－](?:[0-9\uFF10-\uFF19]+(?:[,\uFF0C][0-9\uFF10-\uFF19]{3}(?![0-9\uFF10-\uFF19]))*(?:[.\uFF0E][0-9\uFF10-\uFF19]+)?|[.\uFF0E][0-9\uFF10-\uFF19]+)|[0-9\uFF10-\uFF19]+(?:[,\uFF0C][0-9\uFF10-\uFF19]{3}(?![0-9\uFF10-\uFF19]))*(?:[.\uFF0E][0-9\uFF10-\uFF19]+)?|(?<![A-Za-z0-9\uFF10-\uFF19])[.\uFF0E][0-9\uFF10-\uFF19]+|(?:(?!\p{Script=Han}|\p{Script=Hiragana}|\p{Script=Katakana}|\p{Script=Hangul})[\p{L}\p{N}])+(?:[._\-\uFF0E](?:(?!\p{Script=Han}|\p{Script=Hiragana}|\p{Script=Katakana}|\p{Script=Hangul})[\p{L}\p{N}])+)*|[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]|°[CcFf]|[%$¥€£℃‰\uFF05\uFF04\uFFE5]/gu
 
 const SYMBOL_ONLY_PATTERN = /^(?:[%$¥€£℃‰]+|°[cf])$/
 
 const ACCOUNTING_PAREN_EXACT_RE =
-  /^\(\s*(?:([$¥€£])\s*(\d{1,3}(?:,\d{3})*(?:\.\d+)?|\d+(?:\.\d+)?|\.\d+)|(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+\.\d+|\.\d+))\s*%?\s*\)$/
+  /^\(\s*(?:([$¥€£])\s*(\d{1,3}(?:,\d{3})*(?:\.\d+)?|\d+(?:\.\d+)?|\.\d+)|(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+\.\d+|\.\d+|(?!(?:19|20)\d\d\s*\))\d{3,}))\s*\)$/
 const ACCOUNTING_PAREN_EXTRACT_RE =
-  /\(\s*(?:([$¥€£])\s*(\d{1,3}(?:,\d{3})*(?:\.\d+)?|\d+(?:\.\d+)?|\.\d+)|(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+\.\d+|\.\d+))\s*%?\s*\)/g
+  /\(\s*(?:([$¥€£])\s*(\d{1,3}(?:,\d{3})*(?:\.\d+)?|\d+(?:\.\d+)?|\.\d+)|(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+\.\d+|\.\d+|(?!(?:19|20)\d\d\s*\))\d{3,}))\s*\)/g
+const NEGATIVE_CURRENCY_EXACT_RE = /^-[$¥€£]\s*(\d+(?:,\d{3}(?!\d))*(?:\.\d+)?|\.\d+)$/
+const NEGATIVE_CURRENCY_EXTRACT_RE =
+  /(?<![A-Za-z0-9.])-[$¥€£]\s*(\d+(?:,\d{3}(?!\d))*(?:\.\d+)?|\.\d+)/g
 
 /** Returns true only for genuine financial accounting-negative parentheses (currency, decimal, or thousands-grouped). */
 export function isAccountingNegativeParen(raw: string): boolean {
@@ -67,6 +70,13 @@ export function normalizeGroundingToken(raw: string): string {
       .replace(/%$/, '')
       .trim()
     const numeric = `-${inner.replace(/(?<=\d),(?=\d{3}(?!\d))/g, '')}`
+    if (/^-(?:\d+(?:\.\d+)?|\.\d+)$/.test(numeric)) {
+      return canonicalizeAsciiNumber(numeric)
+    }
+  }
+  const negCurMatch = NEGATIVE_CURRENCY_EXACT_RE.exec(nfkc)
+  if (negCurMatch) {
+    const numeric = `-${negCurMatch[1]!.replace(/(?<=\d),(?=\d{3}(?!\d))/g, '')}`
     if (/^-(?:\d+(?:\.\d+)?|\.\d+)$/.test(numeric)) {
       return canonicalizeAsciiNumber(numeric)
     }
@@ -112,6 +122,7 @@ export function extractCanonicalNumbers(text: string): string[] {
       (_match, _cur: string | undefined, curNum: string | undefined, finNum: string | undefined) =>
         ` -${curNum ?? finNum ?? ''} `
     )
+    .replace(NEGATIVE_CURRENCY_EXTRACT_RE, (_match, curNum: string) => ` -${curNum} `)
     .replace(/(?<=\d),(?=\d{3}(?!\d))/g, '')
   const matches = collapsed.match(
     /(?<![A-Za-z0-9.])-\d+(?:\.\d+)?|(?<![A-Za-z0-9.])-?\.\d+|\d+(?:\.\d+)?/g
@@ -130,10 +141,13 @@ function extractChineseNumerals(text: string): string[] {
   return matches ? [...matches] : []
 }
 
-const ZH_NON_UNIT_WORDS_REGEX = /事半功倍|千方百计|元旦|元素|单元|百货|万一|千万/g
+const ZH_NON_UNIT_WORDS_REGEX =
+  /事半功倍|千方百计|元旦|元素|单元|百货|万一|千万|公元|元年|多元|一元化|百科|百姓/g
 const HONORIFIC_MS_REGEX = /(?<![A-Za-z0-9])Ms\.(?![A-Za-z0-9])/g
 const UNIT_MARKER_REGEX =
   /°[cf]|[%‰$¥€£]|美元|欧元|[万亿千百元倍]|(?<![a-z0-9])(?:trillion|billion|million|thousand|usd|eur|cny|rmb|gbp|jpy|tb|gb|mb|kb|ms|kg|lb)(?![a-z0-9])/g
+const CRITICAL_UNIT_MARKER_REGEX =
+  /[%‰$¥€£]|美元|欧元|[万亿千百元倍]|(?<![a-z0-9])(?:trillion|billion|million|thousand|usd|eur|cny|rmb|gbp|jpy|tb|gb|mb|kb)(?![a-z0-9])/g
 
 function extractUnitMarkers(text: string): string[] {
   const scrubbed = text
@@ -145,10 +159,20 @@ function extractUnitMarkers(text: string): string[] {
   return matches ? [...matches] : []
 }
 
+function extractCriticalUnitMarkers(text: string): string[] {
+  const scrubbed = text
+    .normalize('NFKC')
+    .replace(ZH_NON_UNIT_WORDS_REGEX, ' ')
+    .replace(HONORIFIC_MS_REGEX, ' ')
+    .toLowerCase()
+  const matches = scrubbed.match(CRITICAL_UNIT_MARKER_REGEX)
+  return matches ? [...matches] : []
+}
+
 const ZH_NON_NEGATING_COMPOUNDS_REGEX =
-  /不可否认|无人机|未来|不错|不断|不少|无论|无线|无损|无疑|无关|不难|不乏|不禁|不仅/g
+  /不可否认|不可逆|不动产|不锈钢|无人机|不同|不错|不断|不少|不凡|不俗|不菲|不难|不乏|不禁|不仅|无论|无线|无损|无疑|无关|无缝|无限|未来|未必|未知|非常|非洲|是否|否则/g
 const NEGATION_MARKER_REGEX =
-  /没有|并非|绝不|[不未无]|(?<![a-z0-9'])(?:not|no|never|without|neither|nor|cannot|can't|don't|didn't|doesn't|won't|isn't|aren't|wasn't|weren't|shouldn't|wouldn't|couldn't|haven't|hasn't|hadn't)(?![a-z0-9'])/g
+  /没有|并非|绝不|否认|否定|否决|禁止|严禁|缺乏|[不未无非否]|(?<![a-z0-9'])(?:not|no|never|without|neither|nor|none|nothing|fail|failed|fails|failing|deny|denied|denies|unable|zero|cannot|can't|don't|didn't|doesn't|won't|isn't|aren't|wasn't|weren't|shouldn't|wouldn't|couldn't|haven't|hasn't|hadn't)(?![a-z0-9'])/g
 
 /** Extracts English & CJK negation/polarity markers in canonical form. */
 export function extractNegationMarkers(text: string): string[] {
@@ -202,16 +226,30 @@ function multisetContains(
  */
 export function hasNumericIntegrity(extractionText: string, matchedSourceText: string): boolean {
   const claimedNums = extractCanonicalNumbers(extractionText)
-  if (!multisetContains(extractCanonicalNumbers(matchedSourceText), claimedNums)) {
+  const sourceNums = extractCanonicalNumbers(matchedSourceText)
+  if (!multisetContains(sourceNums, claimedNums)) {
     return false
   }
   const claimedZhNums = extractChineseNumerals(extractionText)
-  if (!multisetContains(extractChineseNumerals(matchedSourceText), claimedZhNums)) {
+  const sourceZhNums = extractChineseNumerals(matchedSourceText)
+  if (!multisetContains(sourceZhNums, claimedZhNums)) {
     return false
   }
-  if (claimedNums.length > 0 || claimedZhNums.length > 0) {
+  if (
+    claimedNums.length > 0 ||
+    claimedZhNums.length > 0 ||
+    sourceNums.length > 0 ||
+    sourceZhNums.length > 0
+  ) {
     const claimedUnits = extractUnitMarkers(extractionText)
-    if (!multisetContains(extractUnitMarkers(matchedSourceText), claimedUnits)) {
+    const sourceUnits = extractUnitMarkers(matchedSourceText)
+    if (!multisetContains(sourceUnits, claimedUnits)) {
+      return false
+    }
+    // Bidirectional check on critical magnitude/percentage/currency units so dropping `亿`/`万`/`million`/`%`/`$` never passes.
+    const claimedCritical = extractCriticalUnitMarkers(extractionText)
+    const sourceCritical = extractCriticalUnitMarkers(matchedSourceText)
+    if (!multisetContains(claimedCritical, sourceCritical)) {
       return false
     }
   }

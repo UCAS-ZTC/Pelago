@@ -13,6 +13,73 @@ export function escapeTelegramHtml(text: string): string {
     .replaceAll('"', '&quot;')
 }
 
+const MARKDOWN_LINK_RE = /\[([^\]\n]+)\]\((https?:\/\/[^\s)<>"]+)\)/g
+
+function isSafeHttpUrl(raw: string): boolean {
+  try {
+    const parsed = new URL(raw)
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:'
+  } catch {
+    return false
+  }
+}
+
+function formatTelegramTextRun(text: string, allowBold: boolean): string {
+  const escaped = escapeTelegramHtml(text)
+  return allowBold ? escaped.replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>') : escaped
+}
+
+function formatTelegramInline(segment: string, allowBold: boolean): string {
+  const out: string[] = []
+  for (const part of segment.split(/(`[^`\n]+`)/g)) {
+    if (part.startsWith('`') && part.endsWith('`') && part.length >= 2) {
+      out.push(`<code>${escapeTelegramHtml(part.slice(1, -1))}</code>`)
+      continue
+    }
+    let lastIndex = 0
+    MARKDOWN_LINK_RE.lastIndex = 0
+    let match = MARKDOWN_LINK_RE.exec(part)
+    while (match !== null) {
+      if (match.index > lastIndex) {
+        out.push(formatTelegramTextRun(part.slice(lastIndex, match.index), allowBold))
+      }
+      const label = match[1]!
+      const href = match[2]!
+      if (isSafeHttpUrl(href)) {
+        out.push(
+          `<a href="${escapeTelegramHtml(href)}">${formatTelegramTextRun(label, allowBold)}</a>`
+        )
+      } else {
+        out.push(formatTelegramTextRun(match[0], allowBold))
+      }
+      lastIndex = match.index + match[0].length
+      match = MARKDOWN_LINK_RE.exec(part)
+    }
+    if (lastIndex < part.length) {
+      out.push(formatTelegramTextRun(part.slice(lastIndex), allowBold))
+    }
+  }
+  return out.join('')
+}
+
+function formatTelegramProseBlock(block: string): string {
+  return block
+    .split('\n')
+    .map((line) => {
+      const heading = /^\s*#{1,6}\s+(.+?)\s*#*$/.exec(line)
+      if (heading) {
+        const cleanHeading = heading[1]!.replace(/\*\*([^*\n]+)\*\*/g, '$1')
+        return `<b>${formatTelegramInline(cleanHeading, false)}</b>`
+      }
+      const bullet = /^(\s*)[-*]\s+(.+)$/.exec(line)
+      if (bullet) {
+        return `${bullet[1]}• ${formatTelegramInline(bullet[2]!, true)}`
+      }
+      return formatTelegramInline(line, true)
+    })
+    .join('\n')
+}
+
 /** Converts lightweight markdown prose into guaranteed-valid Telegram HTML (never triggers 400 parse errors). */
 export function markdownToTelegramHtml(input: string): string {
   const parts = input.split(/(```[\s\S]*?```)/g)
@@ -25,15 +92,7 @@ export function markdownToTelegramHtml(input: string): string {
       }
       continue
     }
-    const inlineParts = part.split(/(`[^`\n]+`)/g)
-    for (const seg of inlineParts) {
-      if (seg.startsWith('`') && seg.endsWith('`') && seg.length >= 2) {
-        out.push(`<code>${escapeTelegramHtml(seg.slice(1, -1))}</code>`)
-      } else {
-        const escaped = escapeTelegramHtml(seg)
-        out.push(escaped.replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>'))
-      }
-    }
+    out.push(formatTelegramProseBlock(part))
   }
   return out.join('')
 }

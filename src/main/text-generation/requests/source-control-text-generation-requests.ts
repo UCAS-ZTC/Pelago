@@ -201,7 +201,16 @@ function parsePullRequestFieldsOutput(
   try {
     return parseGeneratedPullRequestFields(raw, context)
   } catch (error) {
-    const answer = isCustomAgentId(agentId) ? stripPrefilledReasoningPreamble(raw) : raw
+    if (!isCustomAgentId(agentId) && agentId !== 'pelago-direct') {
+      throw error
+    }
+    let answer = stripPrefilledReasoningPreamble(raw)
+    if (answer === raw) {
+      answer = raw
+        .replace(/<think>[\s\S]*?<\/think>/gi, '')
+        .replace(/◁think▷[\s\S]*?◁\/think▷/g, '')
+        .trim()
+    }
     if (answer === raw) {
       throw error
     }

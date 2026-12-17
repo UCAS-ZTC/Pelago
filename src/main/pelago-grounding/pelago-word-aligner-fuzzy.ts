@@ -6,6 +6,10 @@ import {
   type GroundingToken
 } from './pelago-grounding-tokenizer'
 import type { AlignmentResult, SourceAlignmentIndex } from './pelago-word-aligner'
+import {
+  hasCleanLeadingNegationBoundary,
+  hasCleanNumericUnitBoundary
+} from './pelago-word-aligner-boundary'
 
 export const FUZZY_ALIGNMENT_MIN_THRESHOLD = 0.75
 export const FUZZY_ALIGNMENT_MIN_DENSITY = 1 / 3
@@ -238,8 +242,10 @@ export function findFuzzyLcsMatch(
     const charEnd = index.tokens[lastMatched]!.end
     const matchedText = index.sourceText.slice(charStart, charEnd)
     if (
+      !hasCleanNumericUnitBoundary(index.sourceText, charStart, charEnd) ||
       !hasNumericIntegrity(extractionText, matchedText) ||
-      !hasNegationIntegrity(extractionText, matchedText)
+      !hasNegationIntegrity(extractionText, matchedText) ||
+      !hasCleanLeadingNegationBoundary(index.sourceText, charStart, charEnd, extractionText)
     ) {
       continue
     }

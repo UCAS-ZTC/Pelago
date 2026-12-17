@@ -12,6 +12,7 @@ import type { PelagoDirectMcpServerHandle } from './pelago-direct-mcp-client'
 import {
   buildDirectMcpTurnCatalog,
   defaultLoadDirectMcpLaunchServers,
+  rebuildDirectMcpServerToolOwners,
   registerDirectMcpBridge,
   unregisterDirectMcpBridge,
   type PelagoDirectMcpLaunchSnapshot,
@@ -270,6 +271,7 @@ export class PelagoDirectMcpBridge {
             lastFailedErrors: this.lastFailedErrors,
             createTransport: this.deps.createTransport
           })
+          rebuildDirectMcpServerToolOwners(operation.server, this.handles.get(operation.server), this.toolOwners, input.vaultSecrets ?? [])
           if (this.activeTurns === 0) {
             this.scheduleIdleClose()
           }

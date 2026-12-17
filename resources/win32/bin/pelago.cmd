@@ -12,20 +12,29 @@ if not exist "%LAUNCHER%" (
 REM Why: cmd.exe reparses %%* and can execute/truncate embedded newlines or metacharacters.
 REM Scan all arguments (global flags like --json or --environment can precede the subcommand)
 REM without tilde-unquoting, and require calling the native pelago.exe launcher directly for
-REM orchestration messaging commands. Note: SHIFT does not modify %%*.
+REM orchestration messaging and bot delegation/reporting commands. Note: SHIFT does not modify %%*.
 set "SAW_ORCH="
-set "SAW_MSG_SUB="
+set "SAW_BOT="
 :scan_args
 if [%1]==[] goto :scan_done
+if defined SAW_ORCH if /I [%1]==[send] goto :unsafe_body
+if defined SAW_ORCH if /I [%1]==["send"] goto :unsafe_body
+if defined SAW_ORCH if /I [%1]==[reply] goto :unsafe_body
+if defined SAW_ORCH if /I [%1]==["reply"] goto :unsafe_body
+if defined SAW_ORCH if /I [%1]==[ask] goto :unsafe_body
+if defined SAW_ORCH if /I [%1]==["ask"] goto :unsafe_body
+if defined SAW_BOT if /I [%1]==[report] goto :unsafe_body
+if defined SAW_BOT if /I [%1]==["report"] goto :unsafe_body
+if defined SAW_BOT if /I [%1]==[escalate] goto :unsafe_body
+if defined SAW_BOT if /I [%1]==["escalate"] goto :unsafe_body
+if defined SAW_BOT if /I [%1]==[dispatch] goto :unsafe_body
+if defined SAW_BOT if /I [%1]==["dispatch"] goto :unsafe_body
+if defined SAW_BOT if /I [%1]==[delegation] goto :unsafe_body
+if defined SAW_BOT if /I [%1]==["delegation"] goto :unsafe_body
 if /I [%1]==[orchestration] set "SAW_ORCH=1"
 if /I [%1]==["orchestration"] set "SAW_ORCH=1"
-if /I [%1]==[send] set "SAW_MSG_SUB=1"
-if /I [%1]==["send"] set "SAW_MSG_SUB=1"
-if /I [%1]==[reply] set "SAW_MSG_SUB=1"
-if /I [%1]==["reply"] set "SAW_MSG_SUB=1"
-if /I [%1]==[ask] set "SAW_MSG_SUB=1"
-if /I [%1]==["ask"] set "SAW_MSG_SUB=1"
-if defined SAW_ORCH if defined SAW_MSG_SUB goto :unsafe_body
+if /I [%1]==[bot] set "SAW_BOT=1"
+if /I [%1]==["bot"] set "SAW_BOT=1"
 shift
 goto :scan_args
 :scan_done
@@ -34,5 +43,5 @@ goto :scan_args
 exit /b %ERRORLEVEL%
 
 :unsafe_body
-echo pelago.cmd cannot safely forward orchestration message bodies. Run pelago.exe directly ("%LAUNCHER%") instead (cmd.exe mangles newlines). 1>&2
+echo pelago.cmd cannot safely forward orchestration message bodies. Run pelago.exe directly ("%LAUNCHER%") instead (also required for bot report/delegation commands; cmd.exe mangles newlines). 1>&2
 exit /b 2

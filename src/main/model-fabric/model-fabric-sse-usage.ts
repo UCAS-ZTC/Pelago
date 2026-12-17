@@ -168,6 +168,7 @@ export async function tapPassThroughSseUsage(
     signal?: AbortSignal
     stallMs?: number
     onCacheSignal?: (sig: ModelFabricCacheSignal) => void
+    onUsageSnapshot?: (usage: ModelFabricIrUsage) => void
   } = {}
 ): Promise<ModelFabricIrUsage | null> {
   const acc = emptyIrUsage()
@@ -201,32 +202,38 @@ export async function tapPassThroughSseUsage(
     return true
   }
 
-  for await (const chunk of readChunksWithStallWatch(body, options)) {
-    await writeChunk(chunk)
-    if (sniffDisabled) {
-      continue
-    }
-    pending += decoder.decode(chunk, { stream: true })
-    if (pending.length > DEFAULT_MAX_EVENT_BYTES) {
-      disableSniff()
-      continue
-    }
-    for (let nl = pending.indexOf('\n'); nl !== -1; nl = pending.indexOf('\n')) {
-      const line = pending.slice(0, nl).replace(/\r$/, '')
-      pending = pending.slice(nl + 1)
-      if (line === '') {
-        flushData()
-      } else if (line.startsWith('data:') && !pushDataLine(line)) {
-        break
+  try {
+    for await (const chunk of readChunksWithStallWatch(body, options)) {
+      await writeChunk(chunk)
+      if (sniffDisabled) {
+        continue
+      }
+      pending += decoder.decode(chunk, { stream: true })
+      if (pending.length > DEFAULT_MAX_EVENT_BYTES) {
+        disableSniff()
+        continue
+      }
+      for (let nl = pending.indexOf('\n'); nl !== -1; nl = pending.indexOf('\n')) {
+        const line = pending.slice(0, nl).replace(/\r$/, '')
+        pending = pending.slice(nl + 1)
+        if (line === '') {
+          flushData()
+        } else if (line.startsWith('data:') && !pushDataLine(line)) {
+          break
+        }
       }
     }
-  }
-  if (!sniffDisabled) {
-    const clean = (pending + decoder.decode()).replace(/\r$/, '')
-    if (clean.startsWith('data:')) {
-      pushDataLine(clean)
+    if (!sniffDisabled) {
+      const clean = (pending + decoder.decode()).replace(/\r$/, '')
+      if (clean.startsWith('data:')) {
+        pushDataLine(clean)
+      }
+      flushData()
     }
-    flushData()
+  } finally {
+    if (hasAnyIrUsage(acc)) {
+      options.onUsageSnapshot?.({ ...acc })
+    }
   }
   return hasAnyIrUsage(acc) ? acc : null
 }

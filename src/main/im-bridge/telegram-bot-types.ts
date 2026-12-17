@@ -2,6 +2,7 @@
 import { z } from 'zod'
 import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 import type { UpstreamFetchFn } from '../model-fabric/model-fabric-pinned-fetch'
+import type { TelegramOffsetStore } from './im-bridge-state-store'
 
 export type TelegramUser = {
   id: number
@@ -132,6 +133,7 @@ export type TelegramBotClientOptions = {
   allowPrivateNetwork?: boolean
   commands?: readonly TelegramBotCommand[]
   fetchUpstream?: UpstreamFetchFn
+  offsetStore?: TelegramOffsetStore
   callbacks: TelegramPollerCallbacks
 }
 

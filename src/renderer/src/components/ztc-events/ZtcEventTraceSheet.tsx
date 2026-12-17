@@ -1,13 +1,28 @@
 // Causal event trace drawer showing correlation chain, extracted result JSON, dispatches, and Replay.
 import { useCallback, useEffect, useState } from 'react'
-import { Play, RefreshCw } from 'lucide-react'
+import { AlertTriangle, ExternalLink, Play, RefreshCw } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { runWithFinally } from '@/lib/run-with-finally'
-import type { ZtcEventTrace } from '../../../../shared/ztc-events/ztc-event-types'
+import { useAppStore } from '@/store'
+import type { ZtcEventDispatchRecord, ZtcEventTrace } from '../../../../shared/ztc-events/ztc-event-types'
+import { requestFocusPipelineRun } from '../pelago-pipelines/pelago-pipeline-run-focus'
 import { getZtcEventTrace, replayZtcEvent, type ZtcEventsRpcTarget } from './ztc-events-client'
+
+function extractLinkedPipelineRunId(dsp: ZtcEventDispatchRecord): string | null {
+  if (typeof dsp.metadata?.runId === 'string' && dsp.metadata.runId.trim()) {
+    return dsp.metadata.runId.trim()
+  }
+  if (dsp.actionKind === 'run_pipeline' && dsp.summary) {
+    const match = /\((prun_[A-Za-z0-9_-]+)\)/.exec(dsp.summary)
+    if (match?.[1]) {
+      return match[1]
+    }
+  }
+  return null
+}
 
 function dispatchBadgeVariant(
   status: 'ok' | 'failed' | 'skipped'
@@ -211,26 +226,61 @@ export function ZtcEventTraceSheet({
                         {t('ztc.events.trace.noDispatches', 'No enabled rules matched this event.')}
                       </div>
                     ) : (
-                      eventDispatches.map((dsp) => (
-                        <div
-                          key={dsp.dispatchId}
-                          className="flex flex-col gap-0.5 rounded border border-border/60 bg-background px-2.5 py-1.5 text-2xs"
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="font-medium text-foreground">
-                              {dsp.ruleName} → {dsp.routeName}
-                            </span>
-                            <div className="flex items-center gap-1">
-                              <Badge variant="referenceLabel">{dsp.actionKind}</Badge>
-                              <Badge variant={dispatchBadgeVariant(dsp.status)}>{dsp.status}</Badge>
+                      eventDispatches.map((dsp) => {
+                        const linkedRunId = extractLinkedPipelineRunId(dsp)
+                        const warning =
+                          typeof dsp.metadata?.warning === 'string' && dsp.metadata.warning.trim()
+                            ? dsp.metadata.warning.trim()
+                            : null
+                        return (
+                          <div
+                            key={dsp.dispatchId}
+                            className="flex flex-col gap-1 rounded border border-border/60 bg-background px-2.5 py-1.5 text-2xs"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-medium text-foreground">
+                                {dsp.ruleName} → {dsp.routeName}
+                              </span>
+                              <div className="flex items-center gap-1">
+                                <Badge variant="referenceLabel">{dsp.actionKind}</Badge>
+                                <Badge variant={dispatchBadgeVariant(dsp.status)}>
+                                  {dsp.status}
+                                </Badge>
+                              </div>
                             </div>
+                            {dsp.summary ? (
+                              <div className="text-muted-foreground">{dsp.summary}</div>
+                            ) : null}
+                            {warning ? (
+                              <div className="flex items-start gap-1 rounded border border-amber-500/30 bg-amber-500/10 px-2 py-1 text-3xs text-amber-700 dark:text-amber-300">
+                                <AlertTriangle className="mt-0.5 size-3 shrink-0" aria-hidden />
+                                <span>{warning}</span>
+                              </div>
+                            ) : null}
+                            {linkedRunId ? (
+                              <div className="flex items-center justify-between gap-2 pt-0.5">
+                                <code className="text-3xs text-muted-foreground">{linkedRunId}</code>
+                                <Button
+                                  type="button"
+                                  size="xs"
+                                  variant="outline"
+                                  onClick={() => {
+                                    requestFocusPipelineRun(linkedRunId)
+                                    useAppStore.getState().openZtcDashboardPage('pipelines')
+                                    onClose()
+                                  }}
+                                >
+                                  <ExternalLink className="size-3" aria-hidden />
+                                  <span>
+                                    {t('ztc.events.trace.openPipelineRun', 'Open Pipeline Run')}
+                                  </span>
+                                </Button>
+                              </div>
+                            ) : null}
+                            {dsp.error ? <div className="text-destructive">{dsp.error}</div> : null}
                           </div>
-                          {dsp.summary ? (
-                            <div className="text-muted-foreground">{dsp.summary}</div>
-                          ) : null}
-                          {dsp.error ? <div className="text-destructive">{dsp.error}</div> : null}
-                        </div>
-                      ))
+                        )
+                      })
                     )}
                   </div>
                 </div>

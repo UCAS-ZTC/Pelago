@@ -33,10 +33,17 @@ export type A2aRpcDispatchContext = {
   config: PelagoA2aServerConfig
   jsonHeaders: Record<string, string>
   rateLimiter: PelagoA2aTokenRateLimiter
+  /** Separate generous in-memory limiter for read/control methods (`tasks/get`, `tasks/cancel`, `tasks/resubscribe`). */
+  readRateLimiter?: PelagoA2aTokenRateLimiter
   digestCache: PelagoA2aTokenDigestCache
   activeStreams: Map<ServerResponse, ActiveA2aSseStream>
   reserveStreamSlot: (tokenId: string) => (() => void) | null
   toTask: (run: PelagoPipelineRun) => Promise<PelagoA2aTask>
+}
+
+export function resolveA2aReadRateLimitPerHour(maxRequestsPerHour: number): number {
+  const base = Number.isFinite(maxRequestsPerHour) && maxRequestsPerHour >= 1 ? maxRequestsPerHour : 1
+  return Math.max(1200, base * 20)
 }
 
 export function createA2aStreamSlotReserver(
@@ -91,10 +98,6 @@ export async function dispatchA2aJsonRpc(
   if (!token) {
     throw new PelagoA2aHttpError(401, -32001, 'Unauthorized: valid A2A Bearer token required.')
   }
-  if (!ctx.rateLimiter.admit(token.tokenId, token.maxRequestsPerHour)) {
-    throw new PelagoA2aHttpError(429, -32029, 'Rate limit exceeded for this A2A token.')
-  }
-  deps.onTokenUsed?.(token.tokenId)
 
   const rawBody = await readBoundedA2aJsonBody(req)
   const parsed = PelagoA2aJsonRpcRequestSchema.safeParse(rawBody)
@@ -104,6 +107,23 @@ export async function dispatchA2aJsonRpc(
   const { method } = parsed.data
   const rpcId = parsed.data.id ?? null
   const params = parsed.data.params ?? {}
+
+  const isTaskSubmission = method === 'message/send' || method === 'message/stream'
+  if (isTaskSubmission) {
+    if (!ctx.rateLimiter.admit(token.tokenId, token.maxRequestsPerHour)) {
+      throw new PelagoA2aHttpError(429, -32029, 'Rate limit exceeded for this A2A token.', {
+        rpcId
+      })
+    }
+  } else {
+    const readCap = resolveA2aReadRateLimitPerHour(token.maxRequestsPerHour)
+    if (ctx.readRateLimiter && !ctx.readRateLimiter.admit(token.tokenId, readCap)) {
+      throw new PelagoA2aHttpError(429, -32029, 'Read rate limit exceeded for this A2A token.', {
+        rpcId
+      })
+    }
+  }
+  deps.onTokenUsed?.(token.tokenId)
 
   if (method === 'tasks/get' || method === 'tasks/cancel') {
     const taskId = typeof params.id === 'string' ? params.id.trim() : ''

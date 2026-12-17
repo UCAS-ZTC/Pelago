@@ -54,12 +54,96 @@ function rankByDistance(scored: { label: string; distance: number }[]): string[]
     .map((entry) => entry.label)
 }
 
-// Match depth to avoid suggesting parent groups or unrelated commands.
+function suggestNestedSubcommands(
+  specs: CommandSpec[],
+  commandPath: string[],
+  families: Map<string, Set<string>>
+): { label: string; distance: number }[] {
+  if (commandPath.length === 0) {
+    return []
+  }
+  const input = commandPath.join(' ')
+  const seen = new Set<string>()
+  const scored: { label: string; distance: number }[] = []
+  const record = (label: string, distance: number): void => {
+    if (seen.has(label)) {
+      return
+    }
+    seen.add(label)
+    scored.push({ label, distance })
+  }
+
+  for (const spec of specs) {
+    if (spec.hidden) {
+      continue
+    }
+    if (
+      spec.destructive &&
+      !intendsDestruction(finalToken(commandPath), families.get(finalToken(spec.path)))
+    ) {
+      continue
+    }
+    for (const path of specPaths(spec)) {
+      // Recover omitted parent group, e.g. `pelago org` -> `bot org`, `pelago pipeline run` -> `bot pipeline run`.
+      if (path.length > commandPath.length) {
+        const shifted = path.slice(1, 1 + commandPath.length)
+        if (shifted.length === commandPath.length) {
+          const shiftedJoined = shifted.join(' ')
+          if (shiftedJoined === input) {
+            record(path.slice(0, 1 + commandPath.length).join(' '), 0)
+          } else if (
+            commandPath.length === 1 &&
+            input.length >= 4 &&
+            Math.abs(input.length - shiftedJoined.length) <= 1 &&
+            levenshtein(input, shiftedJoined) <= 1
+          ) {
+            record(path.slice(0, 2).join(' '), 1)
+          }
+        }
+        // Recover typos in nested group names sharing the same root, e.g. `pelago event rule` -> `event rules`.
+        if (commandPath.length >= 2 && path[0] === commandPath[0]) {
+          const prefix = path.slice(0, commandPath.length).join(' ')
+          if (Math.abs(input.length - prefix.length) <= SUGGESTION_THRESHOLD) {
+            const distance = levenshtein(input, prefix)
+            if (distance > 0 && distance <= SUGGESTION_THRESHOLD) {
+              record(prefix, distance)
+            }
+          }
+        }
+      }
+      // Recover an extra `bot` prefix before top-level groups like `pelago bot event` -> `event`.
+      if (commandPath[0] === 'bot' && commandPath.length >= 2) {
+        const stripped = commandPath.slice(1)
+        if (
+          path.length >= stripped.length &&
+          path.slice(0, stripped.length).join(' ') === stripped.join(' ')
+        ) {
+          record(path.slice(0, stripped.length).join(' '), 0)
+        }
+      }
+    }
+  }
+  return scored
+}
+
+// Match depth to avoid suggesting parent groups or unrelated commands, while recovering omitted parent prefixes like `bot`.
 export function suggestCommands(specs: CommandSpec[], commandPath: string[]): string[] {
   const input = commandPath.join(' ')
   const families = destructiveVerbFamilies(specs)
-  const seen = new Set<string>()
+  const nested = suggestNestedSubcommands(specs, commandPath, families)
+  const exactNested = nested
+    .filter((entry) => entry.distance === 0)
+    .sort((a, b) => a.label.localeCompare(b.label))
+    .map((entry) => entry.label)
+
+  const seen = new Set<string>(exactNested)
   const scored: { label: string; distance: number }[] = []
+  for (const entry of nested) {
+    if (entry.distance > 0 && !seen.has(entry.label)) {
+      seen.add(entry.label)
+      scored.push(entry)
+    }
+  }
   for (const spec of specs) {
     if (spec.hidden) {
       continue
@@ -87,7 +171,7 @@ export function suggestCommands(specs: CommandSpec[], commandPath: string[]): st
       }
     }
   }
-  return rankByDistance(scored)
+  return [...exactNested, ...rankByDistance(scored)].slice(0, MAX_SUGGESTIONS)
 }
 
 // A positional terminal handle lands in the command path; point at the flag form instead.

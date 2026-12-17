@@ -8,6 +8,7 @@ import {
   exportPelagoPipelineBlueprint,
   parsePelagoPipelineBlueprintJson
 } from './pelago-pipeline-blueprint-export'
+import { validatePipelineAstStructure } from './pelago-pipeline-ast-checks'
 import type { PelagoPipelineDefinition } from './pelago-pipeline-contract'
 
 function makeSamplePipeline(
@@ -286,5 +287,116 @@ describe('pelago-pipeline-blueprint-export', () => {
       command: 'echo secret-child',
       sourcePipelineId: 'pipe_child_shell'
     })
+  })
+
+  it('[P1-5] detects and rebinds append_memory sinks nested at AST depths 4 and 5 (PELAGO_MAX_AST_NESTING)', () => {
+    const deepSample = makeSamplePipeline({
+      rootNode: {
+        id: 'root',
+        kind: 'sequence',
+        steps: [
+          {
+            id: 'branch_1',
+            kind: 'branch',
+            title: 'Depth 1 Branch',
+            when: { path: 'input.run', op: '=', value: true },
+            thenSteps: [
+              {
+                id: 'loop_2',
+                kind: 'loop',
+                title: 'Depth 2 Loop',
+                maxIterations: 2,
+                onExhausted: 'fail',
+                body: [
+                  {
+                    id: 'parallel_3',
+                    kind: 'parallel',
+                    title: 'Depth 3 Parallel',
+                    branches: [
+                      {
+                        id: 'step_depth4',
+                        kind: 'agent_step',
+                        title: 'Depth 4 Step',
+                        botTarget: '$chief',
+                        promptTemplate: 'Analyze depth 4',
+                        sinks: [
+                          {
+                            kind: 'append_memory',
+                            scope: 'department',
+                            departmentId: 'dept_origin_4',
+                            factTemplate: 'Depth 4 finding'
+                          }
+                        ]
+                      },
+                      {
+                        id: 'seq_4',
+                        kind: 'sequence',
+                        steps: [
+                          {
+                            id: 'step_depth5',
+                            kind: 'agent_step',
+                            title: 'Depth 5 Step',
+                            botTarget: '$chief',
+                            promptTemplate: 'Analyze depth 5',
+                            sinks: [
+                              {
+                                kind: 'append_memory',
+                                scope: 'bot',
+                                botId: 'bot_origin_5',
+                                factTemplate: 'Depth 5 finding'
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    })
+
+    const exported = exportPelagoPipelineBlueprint(deepSample)
+    const parsed = parsePelagoPipelineBlueprintJson(exported.json)
+    expect(parsed.ok).toBe(true)
+    if (!parsed.ok) {
+      return
+    }
+    expect(parsed.unboundMemorySinks.map((s) => `${s.key}:${s.scope}`)).toEqual([
+      'step_depth4:0:department',
+      'step_depth5:0:bot'
+    ])
+
+    const rebound = blueprintToUpsertPayload(parsed.file, {
+      memorySinkBindings: {
+        'step_depth4:0': { scope: 'department', departmentId: 'dept_target_4' },
+        'step_depth5:0': { scope: 'bot', botId: 'bot_target_5' }
+      }
+    })
+    expect(validatePipelineAstStructure(rebound.rootNode, rebound.defaultState)).toBeNull()
+    const parallel =
+      rebound.rootNode.steps[0]?.kind === 'branch' &&
+      rebound.rootNode.steps[0].thenSteps[0]?.kind === 'loop' &&
+      rebound.rootNode.steps[0].thenSteps[0].body[0]?.kind === 'parallel'
+        ? rebound.rootNode.steps[0].thenSteps[0].body[0]
+        : null
+    const step4 = parallel?.branches[0]
+    const step5 = parallel?.branches[1]?.kind === 'sequence' ? parallel.branches[1].steps[0] : null
+    expect(
+      step4?.kind === 'agent_step' &&
+        step4.sinks?.[0]?.kind === 'append_memory' &&
+        step4.sinks[0].departmentId
+    ).toBe('dept_target_4')
+    expect(
+      step5?.kind === 'agent_step' &&
+        step5.sinks?.[0]?.kind === 'append_memory' &&
+        step5.sinks[0].botId
+    ).toBe('bot_target_5')
+
+    const fallback = blueprintToUpsertPayload(parsed.file)
+    expect(validatePipelineAstStructure(fallback.rootNode, fallback.defaultState)).toBeNull()
   })
 })

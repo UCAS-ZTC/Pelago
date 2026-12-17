@@ -15,6 +15,7 @@ export type BotToolDraft = {
   name: string
   mode: 'url' | 'command'
   url: string
+  allowPrivateNetwork?: boolean
   command: string
   args: { id: string; value: string }[]
   headers: SecretDraft[]
@@ -24,6 +25,7 @@ export const emptyBotToolDraft = (): BotToolDraft => ({
   name: '',
   mode: 'url',
   url: '',
+  allowPrivateNetwork: false,
   command: '',
   args: [],
   headers: [],
@@ -43,7 +45,12 @@ export function draftFromServer(server: BotToolServer | BotToolDetails['server']
           configured: false
         }))
   return 'url' in server
-    ? { ...draft, url: server.url, headers: rows(server.headers) }
+    ? {
+        ...draft,
+        url: server.url,
+        allowPrivateNetwork: server.allowPrivateNetwork === true,
+        headers: rows(server.headers)
+      }
     : {
         ...draft,
         mode: 'command',
@@ -58,7 +65,13 @@ export function botToolDraftInput(draft: BotToolDraft): BotToolInput {
       configured && value === '' ? { key, keep: true as const } : { key, value }
     )
   return draft.mode === 'url'
-    ? { name: draft.name, url: draft.url, transport: 'http', headers: rows(draft.headers) }
+    ? {
+        name: draft.name,
+        url: draft.url,
+        transport: 'http',
+        ...(draft.allowPrivateNetwork ? { allowPrivateNetwork: true } : {}),
+        headers: rows(draft.headers)
+      }
     : {
         name: draft.name,
         command: draft.command,

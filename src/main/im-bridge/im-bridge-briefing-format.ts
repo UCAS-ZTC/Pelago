@@ -1,4 +1,6 @@
-// Pure slot computation, channel filtering, and 0-token digest builder for IM Bridge daily briefings.
+// Pure slot computation, channel filtering, state IO, and 0-token digest builder for IM Bridge daily briefings.
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { dirname } from 'node:path'
 import {
   DEFAULT_IM_BRIEFING_TIME,
   IM_BRIDGE_CHANNELS,
@@ -114,5 +116,39 @@ export async function buildDailyBriefingText(
   return {
     text: scrubDirectToolText(formatImBriefingReply('daily', stats, degraded), secrets),
     secrets
+  }
+}
+
+export async function loadDeliveredBriefingDates(
+  stateFilePath: string | undefined,
+  out: Map<ImBridgeChannelId, string>
+): Promise<void> {
+  if (!stateFilePath) {
+    return
+  }
+  try {
+    const parsed = JSON.parse(await readFile(stateFilePath, 'utf8')) as Record<string, unknown>
+    for (const ch of IM_BRIDGE_CHANNELS) {
+      if (typeof parsed[ch] === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(parsed[ch])) {
+        out.set(ch, parsed[ch])
+      }
+    }
+  } catch {
+    // Missing or unreadable state file defaults cleanly to empty dedup map.
+  }
+}
+
+export async function saveDeliveredBriefingDates(
+  stateFilePath: string | undefined,
+  delivered: ReadonlyMap<ImBridgeChannelId, string>
+): Promise<void> {
+  if (!stateFilePath) {
+    return
+  }
+  try {
+    await mkdir(dirname(stateFilePath), { recursive: true })
+    await writeFile(stateFilePath, JSON.stringify(Object.fromEntries(delivered.entries())), 'utf8')
+  } catch {
+    // Best-effort dedup state persistence must never break delivery.
   }
 }

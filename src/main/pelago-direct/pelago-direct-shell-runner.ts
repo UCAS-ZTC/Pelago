@@ -2,174 +2,33 @@
 import { access } from 'node:fs/promises'
 import { join } from 'node:path'
 import { runProcess } from '@orca/process-host'
-import { BOT_TOOLS_TOKEN_ENV } from '../../shared/agent-session/lifecycle/launch/agent-session-caller-env'
-import {
-  sealStructuredSessionChildAsync,
-  STRUCTURED_CHILD_ENV_TO_DELETE
-} from '../runtime/agent-session/environment/structured-session-child-env'
 import { decodeWindowsShellOutput } from '../windows/windows-shell-output-decoding'
 import { windowsFsPath } from '../wsl/filesystem/wsl-unc-drive-fs-path'
 import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
 import { resolveSandboxedDirPath } from './pelago-direct-path-sandbox'
+import {
+  BLOCKED_SECRET_ENV_NAMES,
+  buildSealedDirectShellEnv,
+  dedupeWin32EnvKeys,
+  DIRECT_SHELL_DENIED_USER_DATA_PATH,
+  isBlockedSecretEnvName,
+  matchesActiveSecret
+} from './pelago-direct-shell-env'
+
+export {
+  BLOCKED_SECRET_ENV_NAMES,
+  buildSealedDirectShellEnv,
+  dedupeWin32EnvKeys,
+  DIRECT_SHELL_DENIED_USER_DATA_PATH,
+  isBlockedSecretEnvName,
+  matchesActiveSecret
+}
 
 export const DIRECT_SHELL_DEFAULT_TIMEOUT_MS = 30_000
 export const DIRECT_SHELL_MAX_TIMEOUT_MS = 300_000
 const DIRECT_SHELL_MAX_CAPTURE_BYTES = 512 * 1024
 
-/** Sensitive key/token env names scrubbed unconditionally from Pelago Direct child shells. */
-export const BLOCKED_SECRET_ENV_NAMES = new Set([
-  'ANTHROPIC_API_KEY',
-  'ANTHROPIC_AUTH_TOKEN',
-  'ANTHROPIC_CUSTOM_HEADERS',
-  'CLAUDE_CODE_OAUTH_TOKEN',
-  'OPENAI_API_KEY',
-  'AZURE_OPENAI_API_KEY',
-  'CODEX_API_KEY',
-  'OPENCODE_API_KEY',
-  'GEMINI_API_KEY',
-  'GOOGLE_API_KEY',
-  'OPENROUTER_API_KEY',
-  'DEEPSEEK_API_KEY',
-  'DASHSCOPE_API_KEY',
-  'MOONSHOT_API_KEY',
-  'ZHIPU_API_KEY',
-  'MINIMAX_API_KEY',
-  'SILICONFLOW_API_KEY',
-  'VOLCENGINE_API_KEY',
-  'ARK_API_KEY',
-  'GROQ_API_KEY',
-  'XAI_API_KEY',
-  'AWS_BEARER_TOKEN_BEDROCK',
-  'PELAGO_MODEL_FABRIC_TOKEN',
-  'ORCA_MODEL_FABRIC_TOKEN',
-  'ORCA_BOT_TOOLS_TOKEN',
-  'ORCA_MCP_TOKEN',
-  'ORCA_AGENT_TEAMS_TOKEN',
-  'ORCA_AGENT_SESSION_TOOL_TOKEN',
-  'ORCA_PAIRING_CODE',
-  'ORCA_REMOTE_PAIRING',
-  'FEISHU_APP_SECRET',
-  'FEISHU_APP_ID',
-  'FEISHU_ENCRYPT_KEY',
-  'FEISHU_VERIFICATION_TOKEN',
-  'LARK_APP_SECRET',
-  'LARK_APP_ID',
-  'LARK_ENCRYPT_KEY',
-  'LARK_VERIFICATION_TOKEN',
-  'TELEGRAM_BOT_TOKEN'
-])
-
-const BLOCKED_SECRET_ENV_PREFIXES = [
-  'PELAGO_MODEL_FABRIC_',
-  'ORCA_MODEL_FABRIC_',
-  'PELAGO_IM_',
-  'ORCA_IM_',
-  'PELAGO_A2A_',
-  'ORCA_A2A_',
-  'AGY_LLM_GATEWAY_'
-]
-
 let cachedShellProgram: string | null = null
-
-export function isBlockedSecretEnvName(key: string): boolean {
-  const upper = key.toUpperCase()
-  return (
-    BLOCKED_SECRET_ENV_NAMES.has(upper) ||
-    BLOCKED_SECRET_ENV_PREFIXES.some((prefix) => upper.startsWith(prefix))
-  )
-}
-
-export function matchesActiveSecret(
-  val: string,
-  shortSecrets: readonly string[],
-  longSecrets: readonly string[]
-): boolean {
-  const trimmed = val.trim()
-  if (shortSecrets.some((sec) => trimmed === sec)) {
-    return true
-  }
-  return longSecrets.some((sec) => val.includes(sec))
-}
-
-export function dedupeWin32EnvKeys(
-  env: Record<string, string>,
-  extraDeleteUpper: ReadonlySet<string>
-): Record<string, string> {
-  if (process.platform !== 'win32') {
-    for (const key of Object.keys(env)) {
-      if (extraDeleteUpper.has(key.toUpperCase())) {
-        delete env[key]
-      }
-    }
-    return env
-  }
-  const seen = new Map<string, string>()
-  const out: Record<string, string> = {}
-  for (const [key, val] of Object.entries(env)) {
-    const upper = key.toUpperCase()
-    if (extraDeleteUpper.has(upper) || isBlockedSecretEnvName(key)) {
-      continue
-    }
-    const prev = seen.get(upper)
-    if (prev !== undefined) {
-      delete out[prev]
-    }
-    seen.set(upper, key)
-    out[key] = val
-  }
-  return out
-}
-
-/** Builds a clean child env free of pane hooks, gateway tokens, vendor keys & active vault secrets.
- *  Exposes `ORCA_BOT_TOOLS_TOKEN` ONLY when explicitly passed for a bot session (never inherited from `baseEnv`/`process.env`). */
-export async function buildSealedDirectShellEnv(args: {
-  sessionId: string
-  spawnToken?: string
-  botToolsToken?: string
-  baseEnv?: Readonly<Record<string, string | undefined>>
-  vaultSecrets?: readonly string[]
-}): Promise<Record<string, string>> {
-  const source = args.baseEnv ?? process.env
-  const normalizedSecrets = (args.vaultSecrets ?? [])
-    .map((s) => s.trim())
-    .filter((s) => s.length >= 3)
-  const shortSecrets = normalizedSecrets.filter((s) => s.length < 6)
-  const longSecrets = normalizedSecrets.filter((s) => s.length >= 6)
-  const deleteNames = new Set(STRUCTURED_CHILD_ENV_TO_DELETE.map((k) => k.toUpperCase()))
-  const clean: Record<string, string> = {}
-
-  for (const [key, val] of Object.entries(source)) {
-    if (typeof val !== 'string') {
-      continue
-    }
-    if (deleteNames.has(key.toUpperCase()) || isBlockedSecretEnvName(key)) {
-      continue
-    }
-    if (matchesActiveSecret(val, shortSecrets, longSecrets)) {
-      continue
-    }
-    clean[key] = val
-  }
-
-  let sealedEnv: Record<string, string>
-  if (args.spawnToken) {
-    const sealed = await sealStructuredSessionChildAsync({
-      sessionId: args.sessionId,
-      spawnToken: args.spawnToken,
-      env: clean,
-      inheritedEnvToDelete: STRUCTURED_CHILD_ENV_TO_DELETE
-    })
-    const sealedDeletes = new Set(sealed.envToDelete.map((k) => k.toUpperCase()))
-    sealedEnv = dedupeWin32EnvKeys(sealed.env, sealedDeletes)
-  } else {
-    sealedEnv = dedupeWin32EnvKeys(clean, deleteNames)
-  }
-  const sessionBotToken = args.botToolsToken?.trim() || undefined
-  if (sessionBotToken) {
-    sealedEnv[BOT_TOOLS_TOKEN_ENV] = sessionBotToken
-  }
-  return sealedEnv
-}
 
 async function fileExistsAsync(path: string): Promise<boolean> {
   try {

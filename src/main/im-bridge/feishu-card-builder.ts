@@ -29,6 +29,10 @@ function safeCardElementId(index: number, rawId: string): string {
   return `b${index}_${suffix}`.slice(0, 20)
 }
 
+function escapeFeishuCardFontText(text: string): string {
+  return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+}
+
 function assembleCard20(params: {
   title: string
   markdown: string
@@ -62,7 +66,7 @@ function assembleCard20(params: {
   if (params.footerNote) {
     elements.push({
       tag: 'markdown',
-      content: `<font color="grey">${sliceAtCodeUnitLimit(params.footerNote, 300)}</font>`
+      content: `<font color="grey">${escapeFeishuCardFontText(sliceAtCodeUnitLimit(params.footerNote, 300))}</font>`
     })
   }
   return {

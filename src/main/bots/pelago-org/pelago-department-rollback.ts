@@ -23,6 +23,7 @@ import {
   applyDepartmentDelete,
   applyDepartmentMemberAssign,
   buildBotOrgRecord,
+  restoreDepartmentVaultAcl,
   type BotOrgSnap
 } from './pelago-department-mutations'
 import { readPelagoDepartmentMemory, writePelagoDepartmentMemory } from './pelago-department-memory'
@@ -272,6 +273,10 @@ export async function rollbackDepartmentAudit(
     if (prevMeta && safe.linkedGroupId === prevMeta.groupId) {
       await runtime.pelagoOrg.upsertGroupMeta(prevMeta)
     }
+    if (typeof before.departmentMemory === 'string' && before.departmentMemory.length > 0) {
+      await writePelagoDepartmentMemory(safe.deptId, before.departmentMemory)
+    }
+    await restoreDepartmentVaultAcl(safe.deptId, before.vaultAclSnapshots)
     await restoreBots(before.botSnapshots)
     await syncAffectedPelagoDepartmentChannels(runtime, [safe.deptId])
     return

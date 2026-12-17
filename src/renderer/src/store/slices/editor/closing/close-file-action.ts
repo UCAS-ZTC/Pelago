@@ -1,3 +1,4 @@
+import { isPelagoIdeDedicatedEditorActive } from '@/pelago-shell/pelago-ide-layout-store'
 import { closedEditorFileSnapshot } from './closed-editor-file-snapshot'
 import { closedEditorTabOrder } from './recently-closed-editor-tabs'
 import { findAdjacentOpenFileId } from '../tabs/editor-tab-close-target'
@@ -162,11 +163,7 @@ export function createCloseFileAction(
 
           const closedWorktreeId = placementId ?? closedFile?.worktreeId
           if (closedWorktreeId) {
-            const worktreeFiles = scopedWorkspaceEditorFiles(
-              s.openFiles,
-              s.unifiedTabsByWorktree,
-              closedWorktreeId
-            )
+            const worktreeFiles = scopedWorkspaceEditorFiles(s.openFiles, s.unifiedTabsByWorktree, closedWorktreeId)
             const worktreeActiveFileId = s.activeFileIdByWorktree[closedWorktreeId]
             if (worktreeActiveFileId && fileIdsToClose.has(worktreeActiveFileId)) {
               newActiveFileIdByWorktree[closedWorktreeId] = findAdjacentOpenFileId(
@@ -221,6 +218,7 @@ export function createCloseFileAction(
             )
           const shouldDeactivateWorktree =
             activeWorktreeId !== null &&
+            !isPelagoIdeDedicatedEditorActive(activeWorktreeId) &&
             !closesBackgroundFile &&
             remainingForWorktree.length === 0 &&
             browserTabsForWorktree.length === 0 &&

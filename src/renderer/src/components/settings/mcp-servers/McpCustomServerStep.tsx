@@ -1,6 +1,6 @@
 // Custom server: the tool editor bots use, in Settings' words. One field takes a URL, a start command
 // or a pasted config; a paste that names several servers lists them to add together.
-import React from 'react'
+import React, { useState } from 'react'
 import { DialogTitle } from '@/components/ui/dialog'
 import { useTranslate } from '@/i18n/use-translate'
 import { BotToolEditor } from '@/components/bots/BotToolEditor'
@@ -10,6 +10,7 @@ import type { McpServerWorkspaces } from '../../../../../shared/mcp-servers/mcp-
 import { parseMcpServersPaste } from '../../../../../shared/bot-tool-paste'
 import { addMcpServer, type McpServerView } from '@/runtime/mcp-servers/mcp-servers-client'
 import { useMcpHostPlatform } from './mcp-server-agents'
+import { McpPrivateNetworkToggle } from './McpPrivateNetworkToggle'
 import { useMountedRef } from '@/hooks/useMountedRef'
 
 const NO_PREFIXES: Readonly<Record<string, string>> = {}
@@ -37,6 +38,9 @@ export function McpCustomServerStep({
 }): React.JSX.Element {
   const t = useTranslate()
   const platform = useMcpHostPlatform(target)
+  const [allowPrivateNetwork, setAllowPrivateNetwork] = useState(
+    Boolean(initial && 'url' in initial && initial.allowPrivateNetwork)
+  )
   // A save that answers after the dialog closed leaves it closed.
   const mounted = useMountedRef()
   const done = (servers: McpServerView[]): void => {
@@ -48,6 +52,9 @@ export function McpCustomServerStep({
     'url' in config
       ? {
           ...config,
+          ...(allowPrivateNetwork || config.allowPrivateNetwork
+            ? { allowPrivateNetwork: true }
+            : {}),
           headers: config.headers.map((row) => {
             const prefix = headerPrefixes[row.key]
             // Only the catalog app's own address, and only a bare token: a value that already
@@ -107,6 +114,7 @@ export function McpCustomServerStep({
           done(added)
         }}
       />
+      <McpPrivateNetworkToggle checked={allowPrivateNetwork} onChange={setAllowPrivateNetwork} />
     </div>
   )
 }

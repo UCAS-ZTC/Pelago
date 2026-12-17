@@ -603,7 +603,7 @@
         "SshTargetForm": {
           "reconnectOnLaunchHelp": "When off, Pelago leaves this host, and any Pelago server reached through it, disconnected at launch until you connect it.",
           "allowRemoteCliControl": "Allow this host to control Pelago browser tabs in its workspaces",
-          "allowRemoteCliControlHelp": "On by default for new hosts. Agents and orca commands on this host can open, read and use Pelago browser tabs on this desktop, only in this host's workspaces and only while it is connected. Tabs it controls show its name. Terminals started on this host by an older Pelago also need this on to run orca orchestration commands. It cannot read your files, clipboard or cookies."
+          "allowRemoteCliControlHelp": "On by default for new hosts. Agents and pelago commands on this host can open, read and use Pelago browser tabs on this desktop, only in this host's workspaces and only while it is connected. Tabs it controls show its name. Terminals started on this host by an older Pelago also need this on to run pelago orchestration commands. It cannot read your files, clipboard or cookies."
         },
         "TerminalAppearanceSection": {
           "d455f2ef4f": "Default cursor appearance for Pelago terminal panes."
@@ -781,6 +781,9 @@
         },
         "CustomNetworkAddressDialog": {
           "placeholder": "home.example.com:8443 or https://example.com/pelago"
+        },
+        "DesktopPairingNotificationToast": {
+          "cliBody": "Created from the command line on this computer. Revoke it if you did not run <code>pelago pair</code>."
         }
       },
       "crash": {
@@ -2767,7 +2770,7 @@
       "extractFilePathPlaceholder": "Source file template (e.g. {{input.filePath}})",
       "extractTextPlaceholder": "Or source text template (e.g. {{input.sourceText}})",
       "evalApplyBtn": "Apply Model to Pipeline",
-      "evalApplied": "Applied candidate model to {{n}} step(s) (v{{v}}). Rollback anytime in Governance Audit.",
+      "evalApplied": "Applied candidate model to {{n}} step(s) (v{{v}}): {{nodes}}. Rollback anytime in Governance Audit.",
       "evalApplyFailed": "Failed to apply candidate model.",
       "scheduleTitle": "Cron Schedule (Zero-Idle)",
       "scheduleTzPlaceholder": "Timezone (optional, e.g. Asia/Shanghai)",
@@ -3427,12 +3430,12 @@
   "runtime": {
     "remoteServerPairingErrors": {
       "selfPairingCode": "This pairing code is for this Pelago itself. Generate the code on the other computer instead.",
-      "managedDeployment": "Pelago runs this server on an SSH host for you; its pairing cannot be replaced or removed here. To decommission it, run `orca environment stop --environment <name> --yes` or use Settings > Pelago on your SSH hosts; for a host that is gone, run `orca environment forget --environment <name> --yes`.",
-      "wslHostDeployment": "Pelago runs this server in a WSL distro for you; its pairing cannot be replaced or removed here. Remove the WSL host in Pelago, or run `orca environment forget --environment <name> --yes` to remove it without contacting its distro.",
+      "managedDeployment": "Pelago runs this server on an SSH host for you; its pairing cannot be replaced or removed here. To decommission it, run `pelago environment stop --environment <name> --yes` or use Settings > Pelago on your SSH hosts; for a host that is gone, run `pelago environment forget --environment <name> --yes`.",
+      "wslHostDeployment": "Pelago runs this server in a WSL distro for you; its pairing cannot be replaced or removed here. Remove the WSL host in Pelago, or run `pelago environment forget --environment <name> --yes` to remove it without contacting its distro.",
       "sshAccessChangePending": "This server's SSH access change didn't finish. Retry or cancel it under Settings > Remote Pelago Servers > SSH access for paired servers before replacing its pairing or removing it.",
       "sshAccessLinked": "Unlink this server's SSH access under Settings > Remote Pelago Servers > SSH access for paired servers before replacing its pairing or removing it.",
       "alreadyPairedWslHost": "This server is already paired as \"{{name}}\". Pelago manages it as a WSL host, so its pairing cannot be replaced here.",
-      "alreadyPairedManagedDeployment": "This server is already paired as \"{{name}}\". Pelago runs this server on an SSH host for you; its pairing cannot be replaced or removed here. To decommission it, run `orca environment stop --environment <name> --yes` or use Settings > Pelago on your SSH hosts; for a host that is gone, run `orca environment forget --environment <name> --yes`.",
+      "alreadyPairedManagedDeployment": "This server is already paired as \"{{name}}\". Pelago runs this server on an SSH host for you; its pairing cannot be replaced or removed here. To decommission it, run `pelago environment stop --environment <name> --yes` or use Settings > Pelago on your SSH hosts; for a host that is gone, run `pelago environment forget --environment <name> --yes`.",
       "alreadyPairedSshAccessChangePending": "This server is already paired as \"{{name}}\". This server's SSH access change didn't finish. Retry or cancel it under Settings > Remote Pelago Servers > SSH access for paired servers before replacing its pairing or removing it.",
       "alreadyPairedSshAccessLinked": "This server is already paired as \"{{name}}\". Unlink this server's SSH access under Settings > Remote Pelago Servers > SSH access for paired servers before replacing its pairing or removing it.",
       "alreadyPairedAddAgain": "This server is already paired as \"{{name}}\". To update its connection, add it again under Settings > Remote Pelago Servers.",

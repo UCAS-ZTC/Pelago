@@ -19,11 +19,13 @@ import {
   type PelagoDirectAttachedFilesCache
 } from './pelago-direct-local-commands'
 import { PelagoDirectMcpBridge } from './pelago-direct-mcp-bridge'
-import {
-  formatPelagoDirectModelOptionId,
-  resolvePelagoDirectSelection
-} from './pelago-direct-model-catalog'
+import { resolvePelagoDirectSelection } from './pelago-direct-model-catalog'
 import { PelagoDirectPromptRegistry } from './pelago-direct-prompt-registry'
+import {
+  applyPelagoDirectOption,
+  resolveAndSyncDirectDispatchOptions,
+  syncPelagoDirectSelectedEffort
+} from './pelago-direct-session-options'
 import {
   buildDirectProviderHandleLink,
   executePelagoDirectSessionTurn,
@@ -37,7 +39,6 @@ import {
   raceWithUnrefTimeout
 } from './pelago-direct-session-turn-helpers'
 import type { PelagoDirectSessionDeps } from './pelago-direct-session-types'
-import type { PelagoDirectInteractionMode } from './pelago-direct-tool-definitions'
 
 export type { PelagoDirectSessionDeps }
 
@@ -91,6 +92,7 @@ export class PelagoDirectSession {
     })
     if (nextModel) {
       this.selected.set('model', nextModel)
+      syncPelagoDirectSelectedEffort(this.selected, nextModel)
     }
     this.opened = true
     return {
@@ -107,13 +109,7 @@ export class PelagoDirectSession {
     if (key === 'model') {
       this.userPickedModel = true
     }
-    const trimmed = value.trim()
-    if (trimmed) {
-      this.selected.set(key, trimmed)
-    } else {
-      this.selected.delete(key)
-    }
-    return Object.fromEntries(this.selected)
+    return applyPelagoDirectOption(this.selected, key, value)
   }
 
   async dispatch(input: DirectDispatchInput): Promise<AgentSessionDispatchOutcome> {
@@ -165,20 +161,11 @@ export class PelagoDirectSession {
     if (!isLocalHelp && !resolved) {
       return rejectDirectDispatch('modelNotSelected')
     }
-    const interactionMode: PelagoDirectInteractionMode =
-      input.executionOptions?.interactionMode ??
-      (this.selected.get('interactionMode') === 'plan' ? 'plan' : 'default')
-    const effort = (input.executionOptions?.effort ?? this.selected.get('effort'))?.trim() || undefined
-    if (resolved) {
-      this.selected.set(
-        'model',
-        formatPelagoDirectModelOptionId(resolved.selection.providerId, resolved.selection.modelId)
-      )
-    }
-    this.selected.set('interactionMode', interactionMode)
-    if (effort) {
-      this.selected.set('effort', effort)
-    }
+    const { interactionMode, effort } = resolveAndSyncDirectDispatchOptions(
+      this.selected,
+      resolved?.selection ?? null,
+      input.executionOptions
+    )
 
     this.heldSends.add(input.clientMessageId)
     try {

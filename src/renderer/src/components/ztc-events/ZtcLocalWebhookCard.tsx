@@ -12,6 +12,7 @@ import { runWithFinally } from '@/lib/run-with-finally'
 import type { ZtcLocalWebhookStatus } from '../../../../shared/ztc-events/ztc-event-types'
 import {
   buildLocalWebhookCurlSnippet,
+  resolveWebhookCurlPlatform,
   ZTC_LOCAL_WEBHOOK_DEFAULT_PORT,
   ZTC_LOCAL_WEBHOOK_DEFAULT_TOPIC
 } from './ZtcEventRulePresets'
@@ -36,6 +37,7 @@ export function ZtcLocalWebhookCard({
   const [busy, setBusy] = useState(false)
 
   const displayPort = portDraft ?? String(webhook?.port ?? ZTC_LOCAL_WEBHOOK_DEFAULT_PORT)
+  const isWindows = resolveWebhookCurlPlatform() === 'win32'
 
   const applyConfig = async (
     params: { enabled: boolean; port?: number; rotateToken?: boolean },
@@ -102,7 +104,7 @@ export function ZtcLocalWebhookCard({
     )
   }
 
-  const handleCopyCurl = async () => {
+  const handleCopySnippet = async (format: 'powershell' | 'curl') => {
     setBusy(true)
     await runWithFinally(
       async () => {
@@ -125,15 +127,20 @@ export function ZtcLocalWebhookCard({
           const snippet = buildLocalWebhookCurlSnippet({
             endpoint,
             token,
-            body: { ok: true, source: 'local' }
+            body: { ok: true, source: 'local' },
+            platform: format === 'powershell' ? 'win32' : 'linux'
           })
           await navigator.clipboard.writeText(snippet)
-          toast.success(t('ztc.events.webhook.curlCopied', 'Copied local webhook curl command.'))
+          toast.success(
+            format === 'powershell'
+              ? t('ztc.events.webhook.powershellCopied', 'Copied local webhook PowerShell command.')
+              : t('ztc.events.webhook.curlCopied', 'Copied local webhook curl command.')
+          )
         } catch (err) {
           toast.error(
             err instanceof Error
               ? err.message
-              : t('ztc.events.webhook.copyFailed', 'Failed to copy curl command.')
+              : t('ztc.events.webhook.copyFailed', 'Failed to copy webhook command.')
           )
         }
       },
@@ -240,15 +247,38 @@ export function ZtcLocalWebhookCard({
                 <RotateCw className="size-3" />
                 <span>{t('ztc.events.webhook.rotate', 'Rotate')}</span>
               </Button>
-              <Button
-                size="xs"
-                variant="outline"
-                disabled={busy}
-                onClick={() => void handleCopyCurl()}
-              >
-                <Copy className="size-3" />
-                <span>{t('ztc.events.webhook.copyCurl', 'Copy curl')}</span>
-              </Button>
+              {isWindows ? (
+                <>
+                  <Button
+                    size="xs"
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() => void handleCopySnippet('powershell')}
+                  >
+                    <Copy className="size-3" />
+                    <span>{t('ztc.events.webhook.copyPowerShell', 'Copy PowerShell')}</span>
+                  </Button>
+                  <Button
+                    size="xs"
+                    variant="ghost"
+                    disabled={busy}
+                    onClick={() => void handleCopySnippet('curl')}
+                  >
+                    <Copy className="size-3" />
+                    <span>{t('ztc.events.webhook.copyCurl', 'Copy curl')}</span>
+                  </Button>
+                </>
+              ) : (
+                <Button
+                  size="xs"
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => void handleCopySnippet('curl')}
+                >
+                  <Copy className="size-3" />
+                  <span>{t('ztc.events.webhook.copyCurl', 'Copy curl')}</span>
+                </Button>
+              )}
             </div>
           </div>
         </div>

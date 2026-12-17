@@ -5,9 +5,15 @@ import { sliceAtCodeUnitLimit } from '../../shared/text/surrogate-safe-text-slic
 import type { PelagoDepartmentRecord } from '../../shared/ztc-bots/pelago-department-schema'
 import { resolveDynamicOrgBotTarget } from '../../shared/ztc-bots/pelago-org-tree'
 import { parseJsonRecord, toJsonRecord } from './feishu-ws-frame-reassembler'
+import {
+  classifyFeishuUnsupportedAttachment,
+  classifyTelegramUnsupportedAttachment,
+  extractFeishuPost,
+  type ImUnsupportedAttachmentKind
+} from './im-bridge-inbound-media'
 import type { TelegramMessage } from './telegram-bot-types'
 
-export type ImUnsupportedAttachmentKind = 'image' | 'file' | 'audio' | 'video' | 'sticker' | 'media'
+export type { ImUnsupportedAttachmentKind }
 
 export const IM_UNSUPPORTED_ATTACHMENT_NOTICE =
   '当前 IM 桥接仅支持文本消息；请发送文字指令，或回到 Pelago 桌面端处理图片与文件。\n' +
@@ -60,80 +66,6 @@ function parseFeishuTimestampMs(raw: unknown): number {
   return Date.now()
 }
 
-function extractPostBlock(block: Record<string, unknown>): string {
-  const lines: string[] = []
-  const title = typeof block.title === 'string' ? block.title.trim() : ''
-  if (title) {
-    lines.push(title)
-  }
-  const paragraphs = Array.isArray(block.content) ? block.content : []
-  for (const para of paragraphs) {
-    if (!Array.isArray(para)) {
-      continue
-    }
-    const segments: string[] = []
-    for (const node of para) {
-      const rec = toJsonRecord(node)
-      if (typeof rec?.text === 'string') {
-        segments.push(rec.text)
-      }
-    }
-    const line = segments.join('').trim()
-    if (line) {
-      lines.push(line)
-    }
-  }
-  return lines.join('\n').trim()
-}
-
-function extractFeishuPostText(contentObj: Record<string, unknown>): string {
-  if (Array.isArray(contentObj.content)) {
-    return extractPostBlock(contentObj)
-  }
-  for (const val of Object.values(contentObj)) {
-    const sub = toJsonRecord(val)
-    if (sub && Array.isArray(sub.content)) {
-      const text = extractPostBlock(sub)
-      if (text) {
-        return text
-      }
-    }
-  }
-  return ''
-}
-
-const FEISHU_UNSUPPORTED_TYPE_MAP: Readonly<Record<string, ImUnsupportedAttachmentKind>> = {
-  image: 'image', file: 'file', audio: 'audio', media: 'video', video: 'video', sticker: 'sticker'
-}
-
-function classifyFeishuUnsupportedAttachment(msgType: string): ImUnsupportedAttachmentKind | null {
-  const kind = msgType.trim().toLowerCase()
-  if (!kind || kind === 'text' || kind === 'system') {
-    return null
-  }
-  return Object.hasOwn(FEISHU_UNSUPPORTED_TYPE_MAP, kind)
-    ? FEISHU_UNSUPPORTED_TYPE_MAP[kind]!
-    : 'media'
-}
-
-function classifyTelegramUnsupportedAttachment(
-  msg: TelegramMessage
-): ImUnsupportedAttachmentKind | null {
-  return msg.photo
-    ? 'image'
-    : msg.document
-      ? 'file'
-      : msg.audio || msg.voice
-        ? 'audio'
-        : msg.video || msg.video_note || msg.animation
-          ? 'video'
-          : msg.sticker
-            ? 'sticker'
-            : msg.contact || msg.location || msg.venue || msg.poll
-              ? 'media'
-              : null
-}
-
 /** Extracts a normalized user message from a Feishu `im.message.receive_v1` event payload. */
 export function parseFeishuInboundMessage(
   eventType: string,
@@ -159,13 +91,17 @@ export function parseFeishuInboundMessage(
   const contentRaw = typeof message.content === 'string' ? message.content : ''
   const contentObj = parseJsonRecord(contentRaw)
   let text = ''
+  let embeddedAttachment: ImUnsupportedAttachmentKind | null = null
   if (msgType === 'text' && typeof contentObj?.text === 'string') {
     text = contentObj.text
   } else if (msgType === 'post' && contentObj) {
-    text = extractFeishuPostText(contentObj)
+    const post = extractFeishuPost(contentObj)
+    text = post.text
+    embeddedAttachment = post.embeddedAttachment
   }
   text = text.replace(FEISHU_MENTION_TAG_RE, '').trim()
-  const unsupportedAttachment = text ? null : classifyFeishuUnsupportedAttachment(msgType)
+  const unsupportedAttachment =
+    embeddedAttachment ?? (text ? null : classifyFeishuUnsupportedAttachment(msgType))
   if (!text && !unsupportedAttachment) {
     return null
   }

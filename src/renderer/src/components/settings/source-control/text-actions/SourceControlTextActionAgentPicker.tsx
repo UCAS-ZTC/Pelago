@@ -18,28 +18,20 @@ import {
   LOCAL_COMMIT_MESSAGE_HOST_KEY
 } from '../../../../../../shared/source-control/ai/generation/commit-message-host-key'
 import {
-  getCommitMessageAgentCapability,
   isCustomAgentId,
   resolveCommitMessageAgentChoice
 } from '../../../../../../shared/source-control/ai/generation/commit-message-agent-spec'
-import {
-  getDiscoveredModels,
-  getTextGenerationModels,
-  readSourceControlAiModelChoiceForHost,
-  resolveThinkingLevel
-} from '../../../../../../shared/source-control/ai/settings/source-control-ai-model-selection'
+import { readSourceControlAiModelChoiceForHost } from '../../../../../../shared/source-control/ai/settings/source-control-ai-model-selection'
 import { normalizeSourceControlAiSettings } from '../../../../../../shared/source-control/ai/settings/source-control-ai-settings'
-import { projectSourceControlAiToLegacyCommitMessageAi } from '../../../../../../shared/source-control/ai/settings/source-control-ai-legacy-projection'
-import { resolveSourceControlAiActionModelDefault } from '../../../../../../shared/source-control/ai/source-control-ai-operation-resolution'
 import { saveSourceControlTextPickerDraft } from './source-control-text-action-picker-save'
 import { registeredRepoTextModelHostKeys } from './source-control-text-action-model-replay'
 
 import { useTextActionModelDiscovery } from './use-text-action-model-discovery'
-import { textActionPickerEntryView } from './source-control-text-action-picker-entries'
 import {
-  AI_TEXT_ACTION_IDS,
-  isGlobalAiTextAction
-} from '../../../../../../shared/source-control/ai/recipes/source-control-ai-actions'
+  buildTextActionPickerCatalogEntries,
+  textActionPickerEntryView
+} from './source-control-text-action-picker-entries'
+import { AI_TEXT_ACTION_IDS } from '../../../../../../shared/source-control/ai/recipes/source-control-ai-actions'
 import type { SourceControlAiSettingsPatch } from '../../../../../../shared/source-control/ai/settings/source-control-ai-settings-types'
 import {
   agentPickerDraft,
@@ -47,8 +39,10 @@ import {
   type AgentPickerEntry,
   type AgentPickerDraft
 } from '../../../../../../shared/agent-launch/picker/agent-launch-picker'
+import type { TuiAgent } from '../../../../../../shared/agent-launch/catalog/tui-agent'
 import { AgentLaunchPicker } from '@/components/agent/AgentLaunchPicker'
-import { getAgentCatalogForAction } from '../source-control-action-recipe-options'
+
+const EMPTY_EXTERNAL_AGENTS: readonly TuiAgent[] = []
 
 export function SourceControlTextActionAgentPicker(props: TextActionPickerProps) {
   const current = useRef(props)
@@ -86,7 +80,9 @@ const TextActionPicker = memo(
             sourceControlAi: state.settings.sourceControlAi,
             commitMessageAi: state.settings.commitMessageAi,
             defaultTuiAgent: state.settings.defaultTuiAgent,
-            disabledTuiAgents: state.settings.disabledTuiAgents
+            disabledTuiAgents: state.settings.disabledTuiAgents,
+            pelagoEnabledExternalAgents: state.settings.pelagoEnabledExternalAgents,
+            pelagoDefaultModelFabric: state.settings.pelagoDefaultModelFabric
           }
       )
     )
@@ -118,143 +114,43 @@ const TextActionPicker = memo(
     const choice = props.draft.modelChoice
     const defaultAgent = settings?.defaultTuiAgent
     const disabledAgents = settings?.disabledTuiAgents
+    const enabledExternalAgents = settings?.pelagoEnabledExternalAgents ?? EMPTY_EXTERNAL_AGENTS
+    const pelagoDefaultModelFabric = settings?.pelagoDefaultModelFabric
+    const hasDefaultModelFabric = Boolean(pelagoDefaultModelFabric)
+    const preservedAgent = props.agent
     const legacy = settings?.commitMessageAi
     const repoAi = props.repoAi
-    const catalogEntries = useMemo(() => {
-      const inheritedChoices = { ...source.modelOverridesByOperation }
-      if (scope === 'global') {
-        delete inheritedChoices[operation]
-      }
-      const inheritedSource = { ...source, modelOverridesByOperation: inheritedChoices }
-      const repoChoices = { ...repoAi?.modelOverridesByOperation }
-      if (!isGlobalAiTextAction(operation)) {
-        delete repoChoices[operation]
-      }
-      const inheritedRepo = { ...repoAi, modelOverridesByOperation: repoChoices }
-      const inheritedLegacy = projectSourceControlAiToLegacyCommitMessageAi(inheritedSource, legacy)
-      // The card's draft choice is what Save writes, so defaults preview clears against it.
-      const ownSource =
-        scope === 'global'
-          ? {
-              ...source,
-              modelOverridesByOperation: {
-                ...source.modelOverridesByOperation,
-                [operation]: choice
-              }
-            }
-          : source
-      const ownRepo =
-        scope === 'repo'
-          ? {
-              ...repoAi,
-              modelOverridesByOperation: {
-                ...repoAi?.modelOverridesByOperation,
-                [operation]: choice
-              }
-            }
-          : undefined
-      return getAgentCatalogForAction(operation, null).flatMap((agent): AgentPickerEntry[] => {
-        const capability = getCommitMessageAgentCapability(agent.id)
-        if (!capability) {
-          return []
-        }
-        const discovered = getDiscoveredModels(source, legacy, hostKey, agent.id)
-        const forcedSource = {
-          ...ownSource,
-          discoveredModelsByAgent: {},
-          discoveredModelsByAgentByHost: { [hostKey]: { [agent.id]: discovered } },
-          actions: {
-            ...source.actions,
-            [operation]: { ...source.actions?.[operation], agentId: agent.id }
-          }
-        }
-        const forcedRepo = !isGlobalAiTextAction(operation)
-          ? {
-              sourceControlAi: {
-                ...(ownRepo ?? repoAi),
-                actionOverrides: {
-                  ...repoAi?.actionOverrides,
-                  [operation]: { ...repoAi?.actionOverrides?.[operation], agentId: agent.id }
-                }
-              }
-            }
-          : null
-        const inherited = resolveSourceControlAiActionModelDefault(
-          {
-            settings: {
-              sourceControlAi: forcedSource,
-              commitMessageAi: legacy,
-              defaultTuiAgent: defaultAgent
-            },
-            repo: forcedRepo,
-            operation,
-            discoveryHostKey: hostKey
-          },
-          scope
-        )
-        const params = inherited.ok ? inherited.value.params : undefined
-        const models = new Map(
-          getTextGenerationModels(capability.models, source, legacy, hostKey, agent.id).map(
-            (model) => [model.id, model]
-          )
-        )
-        const effortByModel = Object.fromEntries(
-          [...models.values()].map((model) => [
-            model.id,
-            resolveThinkingLevel({
-              model,
-              source: ownSource,
-              legacy,
-              repoOverrides: ownRepo,
-              operation
-            })
-          ])
-        )
-        return [
-          {
-            agent: agent.id,
-            label: agent.label,
-            rows: [{ agent: agent.id, kind: 'cli' }],
-            surfaces: ['terminal'],
-            defaultSurface: 'terminal',
-            arguments: '',
-            terminal: {
-              model: params?.model ?? capability.defaultModelId,
-              ...(params?.thinkingLevel ? { options: { effort: params.thinkingLevel } } : {})
-            },
-            structured: {},
-            textGeneration: {
-              defaultLabel: '',
-              effortByModel,
-              modelInArguments: false,
-              effortInArguments: false,
-              modelArgumentsUnrecognized: false,
-              effortArgumentsUnrecognized: false,
-              effortInModel: false
-            },
-            catalog: {
-              origin: 'probe',
-              fetchedAt: 0,
-              models: [...models.values()].map((model) => ({
-                id: model.id,
-                label: model.label,
-                isDefault: model.id === params?.model,
-                efforts:
-                  model.thinkingLevels?.map((level) => ({ value: level.id, label: level.label })) ??
-                  [],
-                defaultEffort: resolveThinkingLevel({
-                  model,
-                  source: inheritedSource,
-                  legacy: inheritedLegacy,
-                  repoOverrides: inheritedRepo,
-                  operation
-                })
-              }))
-            }
-          }
-        ]
-      })
-    }, [source, repoAi, operation, scope, hostKey, choice, defaultAgent, legacy])
+    const catalogEntries = useMemo(
+      () =>
+        buildTextActionPickerCatalogEntries({
+          source,
+          repoAi,
+          operation,
+          scope,
+          hostKey,
+          choice,
+          defaultAgent,
+          disabledAgents,
+          enabledExternalAgents,
+          pelagoDefaultModelFabric,
+          preservedAgent,
+          legacy
+        }),
+      [
+        source,
+        repoAi,
+        operation,
+        scope,
+        hostKey,
+        choice,
+        defaultAgent,
+        disabledAgents,
+        enabledExternalAgents,
+        pelagoDefaultModelFabric,
+        preservedAgent,
+        legacy
+      ]
+    )
     const agentArgs = props.draft.agentArgs ?? ''
     const ownerKey = JSON.stringify([operation, hostKey, agentArgs])
     const entries = catalogEntries.map((entry) =>
@@ -276,7 +172,13 @@ const TextActionPicker = memo(
         }
       }
     }
-    const resolvedAgent = resolveCommitMessageAgentChoice(props.agent, defaultAgent, disabledAgents)
+    const resolvedAgent = resolveCommitMessageAgentChoice(
+      props.agent,
+      defaultAgent,
+      disabledAgents,
+      enabledExternalAgents,
+      hasDefaultModelFabric
+    )
     const activeAgent = resolvedAgent && !isCustomAgentId(resolvedAgent) ? resolvedAgent : null
     const active = entries.find((entry) => entry.agent === activeAgent)
     const effective = active

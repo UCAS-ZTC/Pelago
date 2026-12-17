@@ -67,11 +67,17 @@ function roundTierRecord(
   return out
 }
 
+export type PelagoModelBreakdownRowWithCache = PelagoModelBreakdownRow & {
+  cacheReadTokens: number
+}
+
 export function aggregateUsageEventRows(
   rows: readonly RawUsageEventRow[],
   windowDays: number,
   now: number
-): Omit<PelagoModelFinopsSummary, 'budgetAlerts'> {
+): Omit<PelagoModelFinopsSummary, 'budgetAlerts' | 'byModel'> & {
+  byModel: PelagoModelBreakdownRowWithCache[]
+} {
   const tierMap = new Map<PelagoRoutableTier, PelagoModelTierUsageBucket>(
     PELAGO_ROUTABLE_TIERS.map((tier) => [
       tier,
@@ -88,7 +94,7 @@ export function aggregateUsageEventRows(
     ])
   )
   const agentMap = new Map<string, PelagoModelAgentUsageRow>()
-  const modelMap = new Map<string, PelagoModelBreakdownRow>()
+  const modelMap = new Map<string, PelagoModelBreakdownRowWithCache>()
   const botMap = new Map<string, PelagoModelBotUsageRow>()
 
   let totalCalls = 0
@@ -182,6 +188,7 @@ export function aggregateUsageEventRows(
       calls: 0,
       inputTokens: 0,
       outputTokens: 0,
+      cacheReadTokens: 0,
       measuredCostUsd: 0,
       estimatedCostUsd: 0,
       quotaUnits: 0
@@ -189,6 +196,7 @@ export function aggregateUsageEventRows(
     mb.calls += callCount
     mb.inputTokens += inTok + cacheCreateTok
     mb.outputTokens += outTok
+    mb.cacheReadTokens += cacheTok
     mb.measuredCostUsd += measured
     mb.estimatedCostUsd += estimated
     mb.quotaUnits += quota

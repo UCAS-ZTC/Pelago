@@ -42,11 +42,17 @@ import {
   readLiveTabLabel,
   readLiveTerminalTabTitle
 } from '@/store/keyed-subscriptions/live-tab-title-store'
+import { appendDedicatedIdeOpenFileEntries } from '@/pelago-shell/pelago-ide-palette-entries'
 
 /** One workspace's entries in tab order; `seenTabIdentities` drops a tab an earlier entry already listed. */
 export function buildWorktreeTabEntries(
   worktree: Worktree,
-  {
+  options: BuildSearchableWorkspaceTabsOptions,
+  scope: WorkspaceTabBuildScope,
+  seenTabIdentities: Set<string>,
+  entries: SearchableWorkspaceTab[]
+): void {
+  const {
     repoMap,
     repoMapByHostIdentity,
     worktreeOrder,
@@ -68,11 +74,8 @@ export function buildWorktreeTabEntries(
     chatNames,
     terminalLayoutsByTabId,
     paneForegroundAgentByPaneKey
-  }: BuildSearchableWorkspaceTabsOptions,
-  { openFilesById, agentIndex, documentFor, ambiguousWorktreeIds }: WorkspaceTabBuildScope,
-  seenTabIdentities: Set<string>,
-  entries: SearchableWorkspaceTab[]
-): void {
+  } = options
+  const { openFilesById, agentIndex, documentFor, ambiguousWorktreeIds } = scope
   const repoName =
     resolvePaletteRepoForWorktree(worktree, repoMap, repoMapByHostIdentity)?.displayName ?? ''
   const worktreeName = resolveWorktreeDisplayName(worktree)
@@ -106,6 +109,7 @@ export function buildWorktreeTabEntries(
 
   const unifiedTabs = unifiedTabsByWorktree[worktree.id] ?? []
   const duplicateTabIds = findDuplicateIds(unifiedTabs)
+  const seenEditorFileIds = new Set<string>()
   for (const rawTab of unifiedTabs) {
     if (
       duplicateTabIds.has(rawTab.id) ||
@@ -244,6 +248,7 @@ export function buildWorktreeTabEntries(
       continue
     }
     const title = getEditorDisplayLabel(file)
+    seenEditorFileIds.add(file.id)
     seenTabIdentities.add(tabIdentity)
     entries.push({
       ...baseEntry,
@@ -265,6 +270,19 @@ export function buildWorktreeTabEntries(
       occupantAgent: null
     })
   }
+  appendDedicatedIdeOpenFileEntries({
+    worktree,
+    options,
+    scope,
+    repoName,
+    worktreeName,
+    branch,
+    worktreeSortIndex,
+    isCurrentWorktree,
+    seenEditorFileIds,
+    seenTabIdentities,
+    entries
+  })
 }
 
 export function buildSearchableWorkspaceTabEntries(

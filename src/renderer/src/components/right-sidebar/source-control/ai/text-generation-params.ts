@@ -1,14 +1,52 @@
+import { isExternalAgentVisibleInPelago } from '../../../../../../shared/agent-launch/catalog/pelago-external-agent-policy'
+import type { TuiAgent } from '../../../../../../shared/agent-launch/catalog/tui-agent'
+import type { AgentPickerEntry } from '../../../../../../shared/agent-launch/picker/agent-launch-picker'
 import {
   CUSTOM_AGENT_ID,
   getCommitMessageAgentCapability,
-  isCustomAgentId
+  isCustomAgentId,
+  listCommitMessageAgentCapabilities
 } from '../../../../../../shared/source-control/ai/generation/commit-message-agent-spec'
+import type { SourceControlTextActionId } from '../../../../../../shared/source-control/ai/recipes/source-control-ai-actions'
 import type { ResolvedSourceControlAiGenerationParams } from '../../../../../../shared/source-control/ai/source-control-ai-operation-resolution'
 import type { GlobalSettings } from '../../../../../../shared/settings/global-settings-types'
+import { getAgentCatalog } from '@/lib/agent-catalog/agent-catalog'
 
 export type CommitMessageGenerationAgentChoice =
   | ResolvedSourceControlAiGenerationParams['agentId']
   | ''
+
+export function buildTextGenerationDialogEntries(args: {
+  actionId: SourceControlTextActionId
+  disabledTuiAgents?: readonly TuiAgent[]
+  pelagoEnabledExternalAgents?: readonly TuiAgent[]
+  preservedAgentId: TuiAgent | null
+}): AgentPickerEntry[] {
+  const catalog = getAgentCatalog()
+  return listCommitMessageAgentCapabilities(args.actionId)
+    .filter(
+      (capability) =>
+        capability.id === args.preservedAgentId ||
+        isExternalAgentVisibleInPelago(capability.id, {
+          disabledTuiAgents: args.disabledTuiAgents,
+          pelagoEnabledExternalAgents: args.pelagoEnabledExternalAgents ?? []
+        })
+    )
+    .map((capability) => {
+      const isDirect = capability.id === 'pelago-direct'
+      return {
+        agent: capability.id,
+        label: catalog.find((agent) => agent.id === capability.id)?.label ?? capability.id,
+        rows: [{ agent: capability.id, kind: isDirect ? 'chat' : 'cli' }],
+        surfaces: [isDirect ? 'chat' : 'terminal'],
+        defaultSurface: isDirect ? 'chat' : 'terminal',
+        terminal: {},
+        structured: {},
+        catalog: { origin: 'unknown' },
+        arguments: ''
+      }
+    })
+}
 
 export function buildCommitMessageGenerationParams(args: {
   agentId: CommitMessageGenerationAgentChoice

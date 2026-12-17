@@ -337,6 +337,10 @@ export function PelagoWelcomeDialog({
           busy={actions.busy}
           primaryCtaLabel={primaryCtaLabel}
           onSkipAll={() => actions.markSeenAndClose('dismissed')}
+          onSkipStep={() => {
+            setSelectedBlueprintId(null)
+            goToStep(4)
+          }}
           onGoToStep={goToStep}
           onFinish={() => void actions.handleLaunch()}
         />

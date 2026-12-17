@@ -1,6 +1,8 @@
 import { useCallback } from 'react'
 import { hasUnsentBrowserNotes } from '@/store/slices/browser/annotations/browser-page-annotation'
 import { useAppStore } from '../../../store/index'
+import { isPelagoIdeDedicatedEditorActive } from '@/pelago-shell/pelago-ide-layout-store'
+import { needsSavePromptOnClose } from '@/store/slices/editor/buffers/editor-buffer-close-rule'
 import { editorTabsNeedingSavePrompt } from '@/store/slices/editor/tabs/editor-tab-close-target'
 import { isEditorTabContentType } from '@/store/slices/editor/tabs/editor-tab-content-type'
 import { afterPendingTabs } from '@/runtime/workspace-layout/intents/layout-owner-pending-tabs'
@@ -22,7 +24,8 @@ export function useTerminalBulkCloseActions(
     'activeWorktreeId' | 'closeBrowserTab' | 'closeFile' | 'closeTab' | 'queueEditorCloseRequests'
   >
 ) {
-  const { activeWorktreeId, closeBrowserTab, closeTab, queueEditorCloseRequests } = controller
+  const { activeWorktreeId, closeBrowserTab, closeFile, closeTab, queueEditorCloseRequests } =
+    controller
   const confirmBulkClose = useBulkTabCloseConfirmation()
   const closeTabBarTabsNow = useCallback(
     (tabIds: string[]) => {
@@ -45,6 +48,31 @@ export function useTerminalBulkCloseActions(
       const closingEditorIds = selectedEditors
         .filter((tab) => !promptIds.has(tab.id))
         .map((tab) => tab.id)
+      const dedicatedCleanFileIds: string[] = []
+      const dedicatedDirtyFileIds: string[] = []
+      if (isPelagoIdeDedicatedEditorActive(activeWorktreeId)) {
+        const openFilesById = new Map(
+          state.openFiles
+            .filter((file) => file.worktreeId === activeWorktreeId)
+            .map((file) => [file.id, file])
+        )
+        const seenDedicated = new Set<string>()
+        for (const id of tabIds) {
+          if (byId.has(id) || byEntity.has(id) || seenDedicated.has(id)) {
+            continue
+          }
+          const file = openFilesById.get(id)
+          if (!file) {
+            continue
+          }
+          seenDedicated.add(file.id)
+          if (needsSavePromptOnClose(state, file.id)) {
+            dedicatedDirtyFileIds.push(file.id)
+          } else {
+            dedicatedCleanFileIds.push(file.id)
+          }
+        }
+      }
       for (const id of tabIds) {
         const unifiedTab = byId.get(id) ?? byEntity.get(id)
         // Bulk closes keep pinned tabs and tabs holding unsent browser notes open.
@@ -101,11 +129,15 @@ export function useTerminalBulkCloseActions(
         }
       }
       state.closeUnifiedTabs(closingEditorIds)
-      if (promptIds.size > 0) {
-        afterPendingTabs(closingEditorIds, () => queueEditorCloseRequests([...promptIds]))
+      for (const fileId of dedicatedCleanFileIds) {
+        closeFile(fileId)
+      }
+      const allPromptIds = [...promptIds, ...dedicatedDirtyFileIds]
+      if (allPromptIds.length > 0) {
+        afterPendingTabs(closingEditorIds, () => queueEditorCloseRequests(allPromptIds))
       }
     },
-    [activeWorktreeId, closeBrowserTab, closeTab, queueEditorCloseRequests]
+    [activeWorktreeId, closeBrowserTab, closeFile, closeTab, queueEditorCloseRequests]
   )
   const closeTabBarTabs = useCallback(
     (tabIds: string[]) => {
@@ -171,10 +203,22 @@ export function useTerminalBulkCloseActions(
     }
     confirmBulkClose(
       'editors',
-      () =>
-        (useAppStore.getState().unifiedTabsByWorktree[activeWorktreeId] ?? [])
-          .filter((tab) => isEditorTabContentType(tab.contentType) && !tab.isPinned)
-          .map((tab) => tab.id),
+      () => {
+        const state = useAppStore.getState()
+        const unifiedEditors = (state.unifiedTabsByWorktree[activeWorktreeId] ?? []).filter(
+          (tab) => isEditorTabContentType(tab.contentType) && !tab.isPinned
+        )
+        const ids = unifiedEditors.map((tab) => tab.id)
+        if (isPelagoIdeDedicatedEditorActive(activeWorktreeId)) {
+          const seenEntities = new Set(unifiedEditors.map((tab) => tab.entityId))
+          for (const file of state.openFiles) {
+            if (file.worktreeId === activeWorktreeId && !seenEntities.has(file.id)) {
+              ids.push(file.id)
+            }
+          }
+        }
+        return ids
+      },
       closeTabBarTabs
     )
   }, [activeWorktreeId, closeTabBarTabs, confirmBulkClose])

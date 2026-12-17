@@ -3,10 +3,14 @@ import type { PelagoAlignmentStatus } from '../../shared/ztc-bots/pelago-verifie
 import {
   hasNegationIntegrity,
   hasNumericIntegrity,
-  isAccountingNegativeParen,
   tokenizeForGrounding,
   type GroundingToken
 } from './pelago-grounding-tokenizer'
+import {
+  hasCleanLeadingNegationBoundary,
+  hasCleanNumericUnitBoundary,
+  isCleanRawSubstringBoundary
+} from './pelago-word-aligner-boundary'
 import {
   FUZZY_ALIGNMENT_MIN_DENSITY,
   FUZZY_ALIGNMENT_MIN_THRESHOLD,
@@ -18,12 +22,6 @@ export { FUZZY_ALIGNMENT_MIN_DENSITY, FUZZY_ALIGNMENT_MIN_THRESHOLD }
 const BOUNDARY_MIN_COVERAGE = 0.85
 const MAX_RAW_SUBSTRING_PROBES = 32
 const MAX_EXACT_TOKEN_PROBES = 2_000
-const ASCII_WORD_CHAR = /^[A-Za-z0-9\uFF10-\uFF19\uFF21-\uFF3A\uFF41-\uFF5A]$/
-const DIGIT_CHAR = /^[0-9\uFF10-\uFF19]$/
-const SIGN_CHAR = /^[-−－]$/
-const CURRENCY_CHAR = /^[$¥€£\uFF04\uFFE5]$/
-const OPEN_PAREN_CHAR = /^[(（]$/
-const CLOSE_PAREN_CHAR = /^[)）]$/
 
 export type AlignmentResult = {
   charStart: number | null
@@ -82,77 +80,6 @@ function firstTokenAtOrAfterChar(tokens: readonly GroundingToken[], charOffset: 
   return lo
 }
 
-function isCleanRawSubstringBoundary(source: string, start: number, end: number): boolean {
-  const first = source[start] ?? ''
-  const last = source[end - 1] ?? ''
-  const prev = start > 0 ? (source[start - 1] ?? '') : ''
-  const next = end < source.length ? (source[end] ?? '') : ''
-
-  if ((DIGIT_CHAR.test(first) || CURRENCY_CHAR.test(first)) && prev && next) {
-    const openIdx = OPEN_PAREN_CHAR.test(prev)
-      ? start - 1
-      : DIGIT_CHAR.test(first) &&
-          CURRENCY_CHAR.test(prev) &&
-          start >= 2 &&
-          OPEN_PAREN_CHAR.test(source[start - 2] ?? '')
-        ? start - 2
-        : -1
-    const closeIdx = CLOSE_PAREN_CHAR.test(next)
-      ? end
-      : (next === '%' || next === '\uFF05') &&
-          end + 1 < source.length &&
-          CLOSE_PAREN_CHAR.test(source[end + 1] ?? '')
-        ? end + 1
-        : -1
-    if (
-      openIdx !== -1 &&
-      closeIdx !== -1 &&
-      isAccountingNegativeParen(source.slice(openIdx, closeIdx + 1))
-    ) {
-      return false
-    }
-  }
-
-  if (ASCII_WORD_CHAR.test(first) && prev) {
-    if (ASCII_WORD_CHAR.test(prev)) {
-      return false
-    }
-    // Reject matching `"18.5"` inside `"-18.5"` or `".5"` inside `"1.5"`.
-    if (DIGIT_CHAR.test(first)) {
-      if (SIGN_CHAR.test(prev) && (start < 2 || !ASCII_WORD_CHAR.test(source[start - 2] ?? ''))) {
-        return false
-      }
-      if (
-        (prev === '.' || prev === '\uFF0E') &&
-        start >= 2 &&
-        DIGIT_CHAR.test(source[start - 2] ?? '')
-      ) {
-        return false
-      }
-    }
-  }
-
-  if (ASCII_WORD_CHAR.test(last) && next) {
-    if (ASCII_WORD_CHAR.test(next)) {
-      return false
-    }
-    // Reject truncating decimals (`"18"` inside `"18.5"`) or thousand groups (`"1,25"` inside `"1,250"`).
-    if (DIGIT_CHAR.test(last)) {
-      const nextAfter = end + 1 < source.length ? (source[end + 1] ?? '') : ''
-      if ((next === '.' || next === '\uFF0E') && DIGIT_CHAR.test(nextAfter)) {
-        return false
-      }
-      if (
-        (next === ',' || next === '\uFF0C') &&
-        /^\d{3}(?!\d)/.test(source.slice(end + 1, end + 5))
-      ) {
-        return false
-      }
-    }
-  }
-  return true
-}
-
 function findRawExactSubstring(
   index: SourceAlignmentIndex,
   extractionText: string,
@@ -183,7 +110,10 @@ function findRawExactSubstring(
       const end = pos + trimmed.length
       if (isCleanRawSubstringBoundary(index.sourceText, pos, end)) {
         const matchedText = index.sourceText.slice(pos, end)
-        if (hasNumericIntegrity(trimmed, matchedText)) {
+        if (
+          hasNumericIntegrity(trimmed, matchedText) &&
+          hasCleanLeadingNegationBoundary(index.sourceText, pos, end, trimmed)
+        ) {
           return {
             charStart: pos,
             charEnd: end,
@@ -232,7 +162,11 @@ function findExactTokenSequence(
       const charStart = index.tokens[startPos]!.start
       const charEnd = index.tokens[startPos + m - 1]!.end
       const matchedText = index.sourceText.slice(charStart, charEnd)
-      if (!hasNumericIntegrity(extractionText, matchedText)) {
+      if (
+        !hasCleanNumericUnitBoundary(index.sourceText, charStart, charEnd) ||
+        !hasNumericIntegrity(extractionText, matchedText) ||
+        !hasCleanLeadingNegationBoundary(index.sourceText, charStart, charEnd, extractionText)
+      ) {
         continue
       }
       return {

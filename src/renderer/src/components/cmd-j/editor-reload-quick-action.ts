@@ -1,6 +1,7 @@
 import { RefreshCw } from 'lucide-react'
 import { translate } from '@/i18n/i18n'
 import type { AppState } from '@/store/types'
+import { isPelagoIdeDedicatedEditorActive } from '@/pelago-shell/pelago-ide-layout-store'
 import { isEditorReloadEligible } from '@/components/editor/external-changes/reload-from-disk/editor-reload-tab-state'
 import { requestEditorReloadFromDisk } from '@/components/editor/external-changes/reload-from-disk/useEditorPanelReloadFromDisk'
 import type { CmdJQuickAction } from './quick-actions'
@@ -10,11 +11,26 @@ export const RELOAD_FILE_FROM_DISK_ACTION_ID = 'reload-file-from-disk'
 
 /** The file of the active group's active tab, when it is an edit or Markdown preview tab that can reload. */
 export function resolveActiveEditorReloadFileId(
-  state: Pick<AppState, 'activeView' | 'groupsByWorktree' | 'unifiedTabsByWorktree' | 'openFiles'>,
+  state: Pick<AppState, 'activeView' | 'groupsByWorktree' | 'unifiedTabsByWorktree' | 'openFiles'> &
+    Partial<Pick<AppState, 'activeFileId' | 'activeFileIdByWorktree'>>,
   worktreeId: string | null,
   groupId: string | null
 ): string | null {
-  if (state.activeView !== 'terminal' || !worktreeId || !groupId) {
+  if (state.activeView !== 'terminal' || !worktreeId) {
+    return null
+  }
+  if (isPelagoIdeDedicatedEditorActive(worktreeId)) {
+    const dedicatedFileId = state.activeFileIdByWorktree?.[worktreeId] ?? state.activeFileId ?? null
+    if (dedicatedFileId) {
+      const dedicatedFile = state.openFiles.find(
+        (entry) => entry.id === dedicatedFileId && entry.worktreeId === worktreeId
+      )
+      if (dedicatedFile && isEditorReloadEligible(dedicatedFile)) {
+        return dedicatedFile.id
+      }
+    }
+  }
+  if (!groupId) {
     return null
   }
   const group = (state.groupsByWorktree?.[worktreeId] ?? []).find((entry) => entry.id === groupId)

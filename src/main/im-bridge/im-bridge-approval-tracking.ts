@@ -13,6 +13,7 @@ import type {
 } from './im-bridge-approval-executor'
 import type { ImBridgeCallbackRegistry, StoredImCallbackEntry } from './im-bridge-callback-registry'
 import { buildGovernanceProposalCard, type ImRenderedCardPayload } from './im-bridge-prompt-cards'
+import type { ImBridgeApprovalStateStore } from './im-bridge-state-store'
 
 export type ImApprovalDeliveryMessage = {
   channel: ImBridgeChannelId
@@ -54,6 +55,7 @@ export type ImApprovalSyncDeps = {
   sendApprovalCard: ImApprovalCardSender
   updateApprovalCard: ImApprovalCardUpdater
   collectSecrets?: () => Promise<string[]>
+  stateStore?: ImBridgeApprovalStateStore
 }
 
 export function buildResolvedApprovalCard(

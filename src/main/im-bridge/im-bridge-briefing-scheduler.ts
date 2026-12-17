@@ -1,16 +1,15 @@
-// Zero-idle daily morning operating digest scheduler (configurable local HH:MM) for paired IM channels.
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
-import { dirname } from 'node:path'
-import {
-  IM_BRIDGE_CHANNELS,
-  type ImBridgeChannelId,
-  type ImBridgeConfigFile
+// Zero-idle daily morning operating digest scheduler (configurable local HH:MM, wake retry backoff).
+import type {
+  ImBridgeChannelId,
+  ImBridgeConfigFile
 } from '../../shared/im-bridge/im-bridge-schemas'
 import { scrubDirectToolText } from '../pelago-direct/pelago-direct-output-sanitizer'
 import {
   buildDailyBriefingText,
   computeDailyBriefingSlot,
+  loadDeliveredBriefingDates,
   localDateKey,
+  saveDeliveredBriefingDates,
   subscribedBriefingChannels,
   type BriefingDigestDataDeps
 } from './im-bridge-briefing-format'
@@ -19,6 +18,17 @@ export { computeDailyBriefingSlot }
 
 const MAX_SLICE_MS = 6 * 60 * 60_000
 const MORNING_CATCHUP_WINDOW_MS = 3 * 60 * 60_000
+export const DEFAULT_BRIEFING_RETRY_DELAYS_MS: readonly number[] = [
+  2 * 60_000,
+  5 * 60_000,
+  15 * 60_000
+]
+
+type BriefingRetryState = {
+  dateKey: string
+  attempts: number
+  nextRetryAt: number
+}
 
 export type ImBridgeBriefingSchedulerDeps = BriefingDigestDataDeps & {
   readConfig: () => Promise<ImBridgeConfigFile>
@@ -30,6 +40,7 @@ export type ImBridgeBriefingSchedulerDeps = BriefingDigestDataDeps & {
   }) => Promise<unknown>
   stateFilePath?: string
   now?: () => number
+  retryDelaysMs?: readonly number[]
 }
 
 export class ImBridgeBriefingScheduler {
@@ -41,8 +52,19 @@ export class ImBridgeBriefingScheduler {
   private stateLoaded = false
   private activeConfig: ImBridgeConfigFile | null = null
   private readonly deliveredDateByChannel = new Map<ImBridgeChannelId, string>()
+  private readonly retryStateByChannel = new Map<ImBridgeChannelId, BriefingRetryState>()
 
   constructor(private readonly deps: ImBridgeBriefingSchedulerDeps) {}
+
+  private currentTime(): number {
+    return this.deps.now ? this.deps.now() : Date.now()
+  }
+
+  private retryDelays(): readonly number[] {
+    return this.deps.retryDelaysMs && this.deps.retryDelaysMs.length > 0
+      ? this.deps.retryDelaysMs
+      : DEFAULT_BRIEFING_RETRY_DELAYS_MS
+  }
 
   sync(config: ImBridgeConfigFile): void {
     this.syncGen += 1
@@ -52,18 +74,13 @@ export class ImBridgeBriefingScheduler {
     }
     this.clearTimer()
     const targets = subscribedBriefingChannels(config)
+    // Config or transport reconcile supersedes any pre-reconcile failure backoff.
+    this.retryStateByChannel.clear()
     if (targets.length === 0) {
       return
     }
-    const now = this.deps.now ? this.deps.now() : Date.now()
-    const needsCatchup = targets.some((t) => {
-      const { todayKey, todaySlotMs } = computeDailyBriefingSlot(now, t.briefingTime)
-      return (
-        now >= todaySlotMs &&
-        now - todaySlotMs <= MORNING_CATCHUP_WINDOW_MS &&
-        this.deliveredDateByChannel.get(t.channel) !== todayKey
-      )
-    })
+    const now = this.currentTime()
+    const needsCatchup = targets.some((t) => this.isTargetDueNow(t.channel, t.briefingTime, now))
     if (needsCatchup) {
       if (this.running) {
         this.pendingResync = true
@@ -83,6 +100,8 @@ export class ImBridgeBriefingScheduler {
       this.clearTimer()
       return
     }
+    // Wake immediately attempts catchup without waiting for a prior pre-sleep retry backoff.
+    this.retryStateByChannel.clear()
     if (this.running) {
       this.pendingResync = true
       return
@@ -93,6 +112,7 @@ export class ImBridgeBriefingScheduler {
   dispose(): void {
     this.disposed = true
     this.syncGen += 1
+    this.retryStateByChannel.clear()
     this.clearTimer()
   }
 
@@ -106,7 +126,7 @@ export class ImBridgeBriefingScheduler {
     if (!cfg.pairedOwner?.dmChatId) {
       throw new Error(`Channel "${channel}" is not paired to an owner DM yet.`)
     }
-    const now = this.deps.now ? this.deps.now() : Date.now()
+    const now = this.currentTime()
     const todayKey = localDateKey(now)
     const { text } = await buildDailyBriefingText(this.deps, now)
     const sent = await this.deps.deliverBriefing({
@@ -128,17 +148,68 @@ export class ImBridgeBriefingScheduler {
     }
   }
 
+  private isTargetDueNow(
+    channel: ImBridgeChannelId,
+    briefingTime: string | undefined,
+    now: number
+  ): boolean {
+    const { todayKey, todaySlotMs } = computeDailyBriefingSlot(now, briefingTime)
+    if (
+      now < todaySlotMs ||
+      now - todaySlotMs > MORNING_CATCHUP_WINDOW_MS ||
+      this.deliveredDateByChannel.get(channel) === todayKey
+    ) {
+      return false
+    }
+    const retry = this.retryStateByChannel.get(channel)
+    return !retry || retry.dateKey !== todayKey || now >= retry.nextRetryAt
+  }
+
+  private recordDeliveryFailure(
+    channel: ImBridgeChannelId,
+    todayKey: string,
+    todaySlotMs: number,
+    now: number
+  ): void {
+    const prev = this.retryStateByChannel.get(channel)
+    const attempts = (prev?.dateKey === todayKey ? prev.attempts : 0) + 1
+    const delays = this.retryDelays()
+    const delayMs = delays[Math.min(attempts - 1, delays.length - 1)]!
+    const nextRetryAt = now + delayMs
+    const windowEnd = todaySlotMs + MORNING_CATCHUP_WINDOW_MS
+    if (nextRetryAt <= windowEnd) {
+      this.retryStateByChannel.set(channel, { dateKey: todayKey, attempts, nextRetryAt })
+    } else {
+      this.retryStateByChannel.delete(channel)
+    }
+  }
+
   private armNextTimer(): void {
     this.clearTimer()
     const targets = this.activeConfig ? subscribedBriefingChannels(this.activeConfig) : []
     if (this.disposed || targets.length === 0) {
       return
     }
-    const now = this.deps.now ? this.deps.now() : Date.now()
-    const nextSlotMs = Math.min(
-      ...targets.map((t) => computeDailyBriefingSlot(now, t.briefingTime).nextSlotMs)
-    )
-    const delay = Math.max(1_000, Math.min(MAX_SLICE_MS, nextSlotMs - now))
+    const now = this.currentTime()
+    const wakeCandidates: number[] = []
+    for (const target of targets) {
+      const slot = computeDailyBriefingSlot(now, target.briefingTime)
+      wakeCandidates.push(slot.nextSlotMs)
+      const retry = this.retryStateByChannel.get(target.channel)
+      const windowEnd = slot.todaySlotMs + MORNING_CATCHUP_WINDOW_MS
+      if (
+        retry &&
+        retry.dateKey === slot.todayKey &&
+        this.deliveredDateByChannel.get(target.channel) !== slot.todayKey &&
+        retry.nextRetryAt <= windowEnd
+      ) {
+        wakeCandidates.push(retry.nextRetryAt)
+      } else if (retry && (retry.dateKey !== slot.todayKey || retry.nextRetryAt > windowEnd)) {
+        this.retryStateByChannel.delete(target.channel)
+      }
+    }
+    const nextWakeMs = Math.min(...wakeCandidates)
+    const delay = Math.max(1_000, Math.min(MAX_SLICE_MS, nextWakeMs - now))
     this.timer = setTimeout(() => {
       this.timer = null
       void this.tick()
@@ -147,40 +218,15 @@ export class ImBridgeBriefingScheduler {
   }
 
   private async hydrateDeliveredState(): Promise<void> {
-    if (this.stateLoaded || !this.deps.stateFilePath) {
-      this.stateLoaded = true
+    if (this.stateLoaded) {
       return
     }
     this.stateLoaded = true
-    try {
-      const parsed = JSON.parse(await readFile(this.deps.stateFilePath, 'utf8')) as Record<
-        string,
-        unknown
-      >
-      for (const ch of IM_BRIDGE_CHANNELS) {
-        if (typeof parsed[ch] === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(parsed[ch])) {
-          this.deliveredDateByChannel.set(ch, parsed[ch])
-        }
-      }
-    } catch {
-      // Missing or unreadable state file defaults cleanly to empty dedup map.
-    }
+    await loadDeliveredBriefingDates(this.deps.stateFilePath, this.deliveredDateByChannel)
   }
 
-  private async persistDeliveredState(): Promise<void> {
-    if (!this.deps.stateFilePath) {
-      return
-    }
-    try {
-      await mkdir(dirname(this.deps.stateFilePath), { recursive: true })
-      await writeFile(
-        this.deps.stateFilePath,
-        JSON.stringify(Object.fromEntries(this.deliveredDateByChannel.entries())),
-        'utf8'
-      )
-    } catch {
-      // Best-effort dedup state persistence must never break delivery.
-    }
+  private persistDeliveredState(): Promise<void> {
+    return saveDeliveredBriefingDates(this.deps.stateFilePath, this.deliveredDateByChannel)
   }
 
   async tick(): Promise<void> {
@@ -200,16 +246,9 @@ export class ImBridgeBriefingScheduler {
       if (targets.length === 0) {
         return
       }
-      const now = this.deps.now ? this.deps.now() : Date.now()
+      const now = this.currentTime()
       const todayKey = localDateKey(now)
-      const dueTargets = targets.filter((t) => {
-        const { todaySlotMs } = computeDailyBriefingSlot(now, t.briefingTime)
-        return (
-          now >= todaySlotMs &&
-          now - todaySlotMs <= MORNING_CATCHUP_WINDOW_MS &&
-          this.deliveredDateByChannel.get(t.channel) !== todayKey
-        )
-      })
+      const dueTargets = targets.filter((t) => this.isTargetDueNow(t.channel, t.briefingTime, now))
       if (dueTargets.length === 0) {
         return
       }
@@ -227,6 +266,7 @@ export class ImBridgeBriefingScheduler {
         ) {
           continue
         }
+        const { todaySlotMs } = computeDailyBriefingSlot(now, target.briefingTime)
         try {
           const sent = await this.deps.deliverBriefing({
             channel: target.channel,
@@ -236,9 +276,15 @@ export class ImBridgeBriefingScheduler {
           })
           if (sent !== null && sent !== false) {
             this.deliveredDateByChannel.set(target.channel, todayKey)
+            this.retryStateByChannel.delete(target.channel)
             await this.persistDeliveredState()
+          } else if (this.syncGen === gen) {
+            this.recordDeliveryFailure(target.channel, todayKey, todaySlotMs, now)
           }
         } catch (err) {
+          if (this.syncGen === gen) {
+            this.recordDeliveryFailure(target.channel, todayKey, todaySlotMs, now)
+          }
           const safeMsg = scrubDirectToolText(
             err instanceof Error ? err.message : String(err),
             secrets

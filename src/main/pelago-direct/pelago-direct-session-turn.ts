@@ -3,14 +3,20 @@ import type { AgentSessionContextUsage } from '../../shared/agent-session/conver
 import type { NativeChatBlock } from '../../shared/native-chat/native-chat-types'
 import { readCompanyModelPolicy } from '../bots/pelago-model-routing/pelago-model-registry-store'
 import { getHostModelFabricService } from '../model-fabric/model-fabric-runtime-service'
-import { resolveDirectUserMessageParts } from './pelago-direct-attachments'
+import {
+  MAX_DIRECT_IMAGES_PER_TURN,
+  resolveDirectUserMessageParts
+} from './pelago-direct-attachments'
 import {
   replayJournalToIrMessagesWithMeta,
   scrubReplayedIrMessages
 } from './pelago-direct-journal-replay'
 import { sanitizeMcpSingleLineLabel } from './pelago-direct-mcp-schema'
 import { collectActiveModelFabricVaultSecrets } from './pelago-direct-model-catalog'
-import { enforcePelagoDirectModelPolicy } from './pelago-direct-model-policy'
+import {
+  enforcePelagoDirectModelPolicy,
+  resolveCompanyAllowedTiers
+} from './pelago-direct-model-policy'
 import { resolveLiveDirectBotToolsToken, withDirectBotTokenSecret } from './pelago-direct-bot-token'
 import {
   createDirectTurnNoticeEmitter,
@@ -26,6 +32,7 @@ import {
   extractDirectUserText,
   rejectDirectDispatch
 } from './pelago-direct-session-turn-helpers'
+import { resolveStandingInstructionsSnapshot } from './pelago-direct-standing-instructions'
 import type { RunPelagoDirectSessionTurnParams } from './pelago-direct-session-types'
 import { runPelagoDirectTurnLoop } from './pelago-direct-turn-loop'
 
@@ -73,45 +80,79 @@ export async function executePelagoDirectSessionTurn(
     const blocks: readonly NativeChatBlock[] = args.userBlocks ?? [
       { type: 'text', text: args.text }
     ]
-    const [replay, resolvedInput, effectiveBudget, companyPolicy, allowedTiers, deptSnap, mcpSnap] =
-      await Promise.all([
-        replayJournalToIrMessagesWithMeta(args.reads(), {
-          signal: args.controller.signal,
-          skipItemIds: args.skipIds
-        }),
-        resolveDirectUserMessageParts(blocks, {
-          launchDirectory: args.launchDirectory,
-          actsForOwner,
-          attachmentStoreRoot: args.attachmentStoreRoot,
-          isUploadClaimed: args.isAttachmentUploadClaimed,
-          signal: args.controller.signal
-        }),
-        liveBot
-          ? (args.resolveBotBudget?.(liveBot) ?? Promise.resolve(liveBot.modelPolicy?.budget))
-          : Promise.resolve(undefined),
-        readCompanyModelPolicy().catch(() => null),
-        liveBot && args.resolveBotAllowedTiers
-          ? args.resolveBotAllowedTiers(liveBot).catch(() => ['economy'] as const)
-          : Promise.resolve(undefined),
-        resolveTurnDepartments(liveBot !== null, args.listDepartments),
-        args.mcpBridge
-          ? ((mcpPrepared = true),
-            args.mcpBridge.prepareForTurn({
-              bot: liveBot,
-              readBot: args.readBot,
-              readActsForOwner: args.readActsForOwner,
-              worktreeId: args.worktreeId ?? null,
-              readOnlyMode: args.readOnlyMode,
-              vaultSecrets,
-              signal: args.controller.signal
-            }))
-          : Promise.resolve({
-              tools: [],
-              metaByName: new Map(),
-              failedServers: [],
-              extraSecrets: []
-            })
-      ])
+    const currentImageCount = blocks.filter((b) => b.type === 'image-ref').length
+    const replayImageLimit = Math.min(2, Math.max(0, MAX_DIRECT_IMAGES_PER_TURN - currentImageCount))
+    const [
+      replay,
+      resolvedInput,
+      effectiveBudget,
+      companyPolicy,
+      botAllowedTiers,
+      deptSnap,
+      mcpSnap,
+      refreshedStanding
+    ] = await Promise.all([
+      replayJournalToIrMessagesWithMeta(args.reads(), {
+        signal: args.controller.signal,
+        skipItemIds: args.skipIds,
+        ...(replayImageLimit > 0
+          ? {
+              imageReplay: {
+                launchDirectory: args.launchDirectory,
+                actsForOwner,
+                attachmentStoreRoot: args.attachmentStoreRoot,
+                isUploadClaimed: args.isAttachmentUploadClaimed,
+                maxImages: replayImageLimit,
+                signal: args.controller.signal
+              }
+            }
+          : {})
+      }),
+      resolveDirectUserMessageParts(blocks, {
+        launchDirectory: args.launchDirectory,
+        actsForOwner,
+        attachmentStoreRoot: args.attachmentStoreRoot,
+        isUploadClaimed: args.isAttachmentUploadClaimed,
+        signal: args.controller.signal
+      }),
+      liveBot
+        ? (args.resolveBotBudget?.(liveBot) ?? Promise.resolve(liveBot.modelPolicy?.budget))
+        : Promise.resolve(undefined),
+      readCompanyModelPolicy().catch(() => null),
+      liveBot && args.resolveBotAllowedTiers
+        ? args.resolveBotAllowedTiers(liveBot).catch(() => ['economy'] as const)
+        : Promise.resolve(undefined),
+      resolveTurnDepartments(liveBot !== null, args.listDepartments),
+      args.mcpBridge
+        ? ((mcpPrepared = true),
+          args.mcpBridge.prepareForTurn({
+            bot: liveBot,
+            readBot: args.readBot,
+            readActsForOwner: args.readActsForOwner,
+            worktreeId: args.worktreeId ?? null,
+            readOnlyMode: args.readOnlyMode,
+            vaultSecrets,
+            signal: args.controller.signal
+          }))
+        : Promise.resolve({
+            tools: [],
+            metaByName: new Map(),
+            failedServers: [],
+            extraSecrets: []
+          }),
+      args.refreshStandingInstructions
+        ? args.refreshStandingInstructions().catch(() => null)
+        : Promise.resolve(null)
+    ])
+    const allowedTiers = botAllowedTiers ?? resolveCompanyAllowedTiers(companyPolicy)
+    const {
+      standingInstructions: liveStandingInstructions,
+      readonlyAllowedDirs: liveReadonlyAllowedDirs
+    } = resolveStandingInstructionsSnapshot(
+      refreshedStanding,
+      args.standingInstructions,
+      args.readonlyAllowedDirs
+    )
     if (mcpSnap.extraSecrets.length > 0) {
       vaultSecrets = [...vaultSecrets, ...mcpSnap.extraSecrets]
     }
@@ -151,7 +192,11 @@ export async function executePelagoDirectSessionTurn(
       )
     }
     const [policyResult, readonlyAllowedFiles] = await Promise.all([
-      enforcePelagoDirectModelPolicy({ selection: args.selection, allowedTiers }),
+      enforcePelagoDirectModelPolicy({
+        selection: args.selection,
+        allowedTiers,
+        companyPolicy
+      }),
       resolveTurnReadonlyAttachedFiles({
         attachmentStoreRoot: args.attachmentStoreRoot,
         actsForOwner,
@@ -177,7 +222,7 @@ export async function executePelagoDirectSessionTurn(
     const systemPrompts = [
       BASE_SYSTEM_PROMPT,
       ...(mcpHint ? [mcpHint] : []),
-      ...(args.standingInstructions?.trim() ? [args.standingInstructions.trim()] : [])
+      ...(liveStandingInstructions?.trim() ? [liveStandingInstructions.trim()] : [])
     ]
     const checkBudgetHardLocked = buildDirectBudgetCheck(
       liveBot,
@@ -228,9 +273,7 @@ export async function executePelagoDirectSessionTurn(
       modelFabricService: getHostModelFabricService(),
       signal: args.controller.signal,
       vaultSecrets,
-      ...(args.readonlyAllowedDirs?.length
-        ? { readonlyAllowedDirs: args.readonlyAllowedDirs }
-        : {}),
+      ...(liveReadonlyAllowedDirs?.length ? { readonlyAllowedDirs: liveReadonlyAllowedDirs } : {}),
       ...(readonlyAllowedFiles.length > 0 ? { readonlyAllowedFiles } : {}),
       ...(getBotToolsToken ? { getBotToolsToken } : {}),
       ...(allowedTiers ? { allowedTiers } : {}),

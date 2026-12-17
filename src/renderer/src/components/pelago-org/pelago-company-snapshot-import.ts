@@ -24,6 +24,7 @@ import {
   importSnapshotTopicsAndBots,
   listLiveHostBotsForSnapshot
 } from './pelago-company-snapshot-bots-topics'
+import { importSnapshotGroupMetaToHost } from './pelago-company-snapshot-group-meta'
 import { importSnapshotPipelinesToHost } from './pelago-company-snapshot-pipelines'
 import {
   importRemappedSnapshotEventRules,
@@ -239,16 +240,19 @@ export async function applyPelagoSnapshotImport(params: {
   await importSnapshotModelRegistry(incoming, modelCatalog, mode, target)
 
   const postImportBots =
-    (incoming.eventRules?.length ?? 0) > 0 || (incoming.pipelines?.length ?? 0) > 0
+    (incoming.eventRules?.length ?? 0) > 0 ||
+    (incoming.pipelines?.length ?? 0) > 0 ||
+    (incoming.groupMeta?.length ?? 0) > 0
       ? await listLiveHostBotsForSnapshot(target)
       : liveBots
-  const livePipes = pipelinesRes.pipelines
-  const livePipeById = new Map<string, string>()
-  const livePipeByName = new Map<string, string>()
-  for (const p of livePipes) {
-    livePipeById.set(p.pipelineId, p.pipelineId)
-    livePipeByName.set(p.name.trim().toLowerCase(), p.pipelineId)
+  if ((incoming.groupMeta?.length ?? 0) > 0) {
+    await importSnapshotGroupMetaToHost({
+      incoming, existingGroupMeta: orgState.groupMeta, departmentIdMap: snapshotIdToLiveId,
+      botIdMap, liveBots: postImportBots, mode, target
+    })
   }
+  const livePipeById = new Map(pipelinesRes.pipelines.map((p): [string, string] => [p.pipelineId, p.pipelineId]))
+  const livePipeByName = new Map(pipelinesRes.pipelines.map((p): [string, string] => [p.name.trim().toLowerCase(), p.pipelineId]))
   const pipelineIdMap = new Map<string, string>()
   const livePipelineIds = new Set<string>(livePipeById.keys())
   const orderedPipelines = sortSnapshotPipelinesChildrenFirst(incoming.pipelines ?? [])

@@ -6,6 +6,10 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { performance } from 'node:perf_hooks'
 import { initializeSharedCodexServerRollout } from '../codex/app-server/shared-servers/codex-shared-server-rollout'
+import {
+  readComputerUseEnabled,
+  setComputerUseEnabledResolver
+} from '../computer/computer-team-policy'
 import { isExternalAgentVisibleInPelago } from '../../shared/agent-launch/catalog/pelago-external-agent-policy'
 import type { AgentBrowserBridge } from '../browser/agent-browser/agent-browser-bridge'
 import { setAgentBrowserBridgeRef } from '../ipc/browser/browser'
@@ -252,6 +256,7 @@ export async function initializeReadyRuntimeServices(): Promise<void> {
   if (!store) {
     throw new Error('Store must be initialized before ready services')
   }
+  setComputerUseEnabledResolver(() => readComputerUseEnabled(store.getSettings()))
   let codexRolloutInitialized = false
   const ensureCodexRollout = (): Promise<void> => {
     if (codexRolloutInitialized || !isExternalAgentVisibleInPelago('codex', store.getSettings())) {

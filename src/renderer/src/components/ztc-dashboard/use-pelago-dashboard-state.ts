@@ -85,7 +85,10 @@ export function usePelagoDashboardState(section: ZtcDashboardSection) {
   }
 
   const botNameById = useMemo(() => new Map(bots.map((bot) => [bot.id, bot.name])), [bots])
-  const chiefBot = useMemo(() => findChiefBot(bots, { activeOnly: true }), [bots])
+  const chiefBot = useMemo(
+    () => findChiefBot(bots, { activeOnly: true }) ?? findChiefBot(bots, { activeOnly: false }),
+    [bots]
+  )
   const pendingApprovalCount = org.state?.pendingProposals.length ?? 0
   const activeRuleCount = eventsData.rules.filter((r) => r.enabled && !r.circuitBroken).length
   const allTags = [...new Set(cards.flatMap((c) => c.tags))].toSorted((a, b) => a.localeCompare(b))

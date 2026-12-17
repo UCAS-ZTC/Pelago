@@ -13,6 +13,7 @@ import type { PelagoPipelineEngineDeps } from './pelago-pipeline-engine'
 import {
   applyPersistedCostCapForResume,
   assertPipelineConcurrencyForResume,
+  clearEscalatedLoopCursor,
   resumeTerminalPipelineRun
 } from './pelago-pipeline-run-recovery'
 
@@ -28,33 +29,6 @@ export type PipelineControlContext = {
     alreadyClaimed?: boolean
   ) => void
   now: () => number
-}
-
-export async function pausePipelineRun(
-  ctx: PipelineControlContext,
-  runId: string,
-  interrupt: boolean
-): Promise<PelagoPipelineRun | null> {
-  const store = ctx.deps.store()
-  const ts = ctx.now()
-  const updated = await store.requestRunPause(runId, ts)
-  if (!updated) {
-    return store.getRun(runId)
-  }
-  if (interrupt) {
-    ctx.activeControllers.get(runId)?.abort(new Error('Paused by owner'))
-    const paused = await store.updateRunState(runId, ['submitted', 'working'], {
-      status: 'input-required',
-      pausedReason: 'owner_paused',
-      pauseRequested: false,
-      updatedAt: ts
-    })
-    await store.settleActiveStepsForRun(runId, 'canceled', 'Paused by owner', ts)
-    ctx.deps.notifyChanged()
-    return paused ?? updated
-  }
-  ctx.deps.notifyChanged()
-  return updated
 }
 
 export async function resumePipelineRun(
@@ -93,9 +67,10 @@ export async function resumePipelineRun(
     throw new Error(`Pipeline definition ${run.pipelineId} no longer exists.`)
   }
   await ctx.awaitInactiveRun(run.runId)
-  const prevProposalId = run.cursor.pendingApprovalProposalId
+  const freshRun = (await store.getRun(run.runId)) ?? run
+  const prevProposalId = freshRun.cursor.pendingApprovalProposalId
   const { nextCursor, trimmedNote, escalatedLoopId, shouldRetryLoop } = buildResumedPipelineCursor(
-    run.cursor,
+    freshRun.cursor,
     note,
     options
   )
@@ -251,6 +226,7 @@ export async function decidePipelineGate(
     return claimed
   }
 
+  clearEscalatedLoopCursor(nextCursor)
   const errMsg = note?.trim() ? `Gate rejected: ${note.trim()}` : 'Gate rejected by owner.'
   const rejected = await store.updateRunState(runId, ['input-required'], {
     status: 'failed',
@@ -293,4 +269,8 @@ export async function decidePipelineGate(
   return rejected ?? store.getRun(runId)
 }
 
-export { cancelPipelineRun, recoverInterruptedPipelineRuns } from './pelago-pipeline-run-recovery'
+export {
+  cancelPipelineRun,
+  pausePipelineRun,
+  recoverInterruptedPipelineRuns
+} from './pelago-pipeline-run-recovery'

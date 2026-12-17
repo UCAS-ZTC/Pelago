@@ -65,14 +65,27 @@ export async function executeSubpipelineNode(
     throw new Error(`Subpipeline execution is not configured for node "${node.title}".`)
   }
   const iteration = ctx.loopContext?.iteration ?? 1
-  const stepExecId = `pstep_${randomUUID().replace(/-/g, '').slice(0, 12)}`
-  const startedAt = now()
+  const pendingMap = ctx.run.cursor.pendingSubpipelineRunIds
+  const existingChildRunId =
+    pendingMap && Object.hasOwn(pendingMap, node.id) ? (pendingMap[node.id] ?? null) : null
+  const priorPaused = existingChildRunId ? ctx.priorPausedStepsByNodeId?.get(node.id) : undefined
+  const reusableStep =
+    priorPaused && (!priorPaused.delegationId || priorPaused.delegationId === existingChildRunId)
+      ? priorPaused
+      : null
+  const stepExecId = reusableStep
+    ? reusableStep.stepExecId
+    : `pstep_${randomUUID().replace(/-/g, '').slice(0, 12)}`
+  const nowTs = now()
+  const startedAt = reusableStep?.startedAt ?? nowTs
   ctx.run.cursor.activeNodeId = node.id
-  ctx.run.cursor.totalStepExecutions += 1
+  if (!reusableStep) {
+    ctx.run.cursor.totalStepExecutions += 1
+  }
 
   const evalRoot = buildPipelineEvalRoot(ctx)
   const renderedRaw = node.inputTemplate
-    ? renderTemplateValue(node.inputTemplate, evalRoot, startedAt)
+    ? renderTemplateValue(node.inputTemplate, evalRoot, nowTs)
     : {}
   const renderedInput =
     renderedRaw && typeof renderedRaw === 'object' && !Array.isArray(renderedRaw)
@@ -88,10 +101,6 @@ export async function executeSubpipelineNode(
     )
   }
 
-  const pendingMap = ctx.run.cursor.pendingSubpipelineRunIds
-  const existingChildRunId =
-    pendingMap && Object.hasOwn(pendingMap, node.id) ? (pendingMap[node.id] ?? null) : null
-
   const stepRecord: PelagoPipelineStepExecution = {
     stepExecId,
     runId: ctx.run.runId,
@@ -99,7 +108,7 @@ export async function executeSubpipelineNode(
     nodeTitle: node.title,
     nodeKind: 'subpipeline',
     iteration,
-    attempt: 1,
+    attempt: reusableStep ? reusableStep.attempt + 1 : 1,
     status: 'working',
     executionMode: 'subpipeline',
     botId: null,
@@ -113,10 +122,10 @@ export async function executeSubpipelineNode(
     gateResult: null,
     feedback: ctx.loopContext?.feedback || null,
     errorMessage: null,
-    costUsd: 0,
+    costUsd: reusableStep?.costUsd ?? 0,
     startedAt,
     finishedAt: null,
-    updatedAt: startedAt
+    updatedAt: nowTs
   }
   await deps.saveStep(stepRecord)
   await deps.persistRunProgress(ctx.run)
@@ -162,12 +171,24 @@ export async function executeSubpipelineNode(
         [node.id]: outcome.childRunId
       }
       await deps.persistRunProgress(ctx.run)
+      const childAlreadyOwnsApproval = Boolean(
+        outcome.pendingApprovalProposalId ||
+          reusableStep ||
+          outcome.pausedReason === 'human_approval' ||
+          outcome.pausedReason === 'gate_escalated'
+      )
       throw new PipelinePauseSignal(
         'gate_escalated',
         stepExecId,
         `Subpipeline "${node.title}" paused`,
-        `Child pipeline run "${outcome.childRunId}" is waiting for input (${outcome.pausedReason ?? 'approval'}). Resume after resolving the child run.`
+        `Child pipeline run "${outcome.childRunId}" is waiting for input (${outcome.pausedReason ?? 'approval'}). Resume after resolving the child run.`,
+        { skipApprovalProposal: childAlreadyOwnsApproval }
       )
+    }
+
+    if (ctx.signal.aborted && ctx.signal.reason instanceof PipelinePauseSignal) {
+      stepRecord.delegationId = outcome.childRunId
+      throw ctx.signal.reason
     }
 
     // Roll up child cost and artifacts even if child failed/canceled so FinOps totals stay accurate.
@@ -243,8 +264,29 @@ export async function executeSubpipelineNode(
       verification: outcome.verification
     })
   } catch (error) {
-    if (error instanceof PipelinePauseSignal) {
-      throw error
+    const pauseSignal =
+      error instanceof PipelinePauseSignal
+        ? error
+        : ctx.signal.aborted && ctx.signal.reason instanceof PipelinePauseSignal
+          ? ctx.signal.reason
+          : null
+    if (pauseSignal) {
+      if (stepRecord.status === 'working') {
+        const pausedAt = now()
+        stepRecord.status = 'canceled'
+        stepRecord.errorMessage = 'Paused by owner'
+        stepRecord.finishedAt = pausedAt
+        stepRecord.updatedAt = pausedAt
+        await deps.saveStep(stepRecord)
+        if (stepRecord.delegationId) {
+          ctx.run.cursor.pendingSubpipelineRunIds = {
+            ...ctx.run.cursor.pendingSubpipelineRunIds,
+            [node.id]: stepRecord.delegationId
+          }
+          await deps.persistRunProgress(ctx.run)
+        }
+      }
+      throw pauseSignal
     }
     clearPendingChildPointer(ctx, node.id)
     const finishedAt = now()

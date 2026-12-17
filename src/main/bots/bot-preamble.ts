@@ -26,8 +26,8 @@ import {
   type ZtcSharedBotFlags
 } from './ztc-shared/ztc-shared-turn-sync'
 
-// Windows shells don't expand the launcher's form.
-export const BOT_ORCA_CLI = process.platform === 'win32' ? 'orca' : ORCA_CLI_SHELL_LAUNCHER
+// Windows shells don't expand the launcher's form; prefer the Pelago CLI shim.
+export const BOT_ORCA_CLI = process.platform === 'win32' ? 'pelago' : ORCA_CLI_SHELL_LAUNCHER
 
 // Which command does which job, ahead of SOUL.md and MEMORY.md so a remembered listing never outranks it.
 // Workflow only: the soul owns style.

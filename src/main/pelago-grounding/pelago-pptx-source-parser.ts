@@ -10,6 +10,7 @@ import {
 } from './pelago-ooxml-xml-scan'
 import { openOoxmlZipArchive } from './pelago-ooxml-zip'
 import type { DocumentPageLineRange } from './pelago-pdf-page-ranges'
+import { extractPptxNotesLines, resolveSlideNotesPath } from './pelago-pptx-notes-helper'
 
 export const PPTX_MEDIA_TYPE =
   'application/vnd.openxmlformats-officedocument.presentationml.presentation'
@@ -131,7 +132,7 @@ function sanitizeSlideLine(line: string): string {
   return /^--- Slide \d+ ---$/.test(line) ? line.replace(/^---/, '- --') : line
 }
 
-/** Extracts slide-delimited text + exact 1-based slide line ranges from a local `.pptx` buffer. */
+/** Extracts slide-delimited text, speaker notes, and 1-based slide line ranges from a local `.pptx` buffer. */
 export function extractPptxGroundingSource(
   data: Uint8Array,
   label = 'presentation.pptx',
@@ -142,6 +143,7 @@ export function extractPptxGroundingSource(
   pageCount: number
   rawFileSha256: string
   pageLineRanges: DocumentPageLineRange[]
+  truncated?: boolean
 } {
   const zip = openOoxmlZipArchive(data, label)
   const slidePaths = resolvePresentationSlides(zip)
@@ -152,10 +154,12 @@ export function extractPptxGroundingSource(
   const outLines: string[] = []
   const pageLineRanges: DocumentPageLineRange[] = []
   let byteBudget = maxTextBytes
+  let truncated = false
   const pushLine = (line: string): boolean => {
     const cost = Buffer.byteLength(line, 'utf8') + 1
     if (cost > byteBudget) {
       byteBudget = 0
+      truncated = true
       return false
     }
     outLines.push(line)
@@ -221,6 +225,25 @@ export function extractPptxGroundingSource(
       MAX_PPTX_BLOCKS_PER_SLIDE
     )
 
+    if (byteBudget > 0) {
+      const notesPath = resolveSlideNotesPath(zip, slidePaths[sIdx]!)
+      const notesXml = notesPath ? zip.readXmlEntry(notesPath) : null
+      if (notesXml) {
+        const notesLines = extractPptxNotesLines(
+          notesXml,
+          extractSlideParagraphText,
+          MAX_PPTX_BLOCKS_PER_SLIDE
+        )
+        if (notesLines.length > 0 && pushLine('[Speaker Notes]')) {
+          for (const nl of notesLines) {
+            if (!pushLine(sanitizeSlideLine(nl))) {
+              break
+            }
+          }
+        }
+      }
+    }
+
     pageLineRanges.push({
       page: slideNum,
       lineStart,
@@ -233,6 +256,7 @@ export function extractPptxGroundingSource(
     mediaType: PPTX_MEDIA_TYPE,
     pageCount: slidePaths.length,
     rawFileSha256: sha256Buffer(data),
-    pageLineRanges
+    pageLineRanges,
+    ...(truncated ? { truncated: true } : {})
   }
 }

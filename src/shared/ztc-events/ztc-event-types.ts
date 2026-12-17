@@ -118,6 +118,7 @@ export type ZtcEventRouteAction =
       kind: 'run_command'
       command: string
       cwd?: string
+      worktreeId?: string
       timeoutMs?: number
       emitResultEventType?: string
     }
@@ -194,6 +195,7 @@ export type ZtcEventDispatchRecord = {
   status: ZtcEventDispatchStatus
   summary?: string
   error?: string
+  metadata?: Record<string, unknown>
   startedAt: number
   finishedAt: number
 }

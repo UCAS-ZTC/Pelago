@@ -1,4 +1,5 @@
 // Executes owner-approved Pelago governance proposals and performs 1-click audit rollbacks.
+import type { Bot } from '../../../shared/bot-types'
 import { BotCreate } from '../../../shared/rpc-contract/bots-params'
 import type {
   PelagoGovernanceAuditRecord,
@@ -14,6 +15,7 @@ import {
 } from '../ztc-shared/ztc-shared-defaults-and-skills'
 import { readZtcSharedSnapshot, writeZtcSharedSoul } from '../ztc-shared/ztc-shared-bot-store'
 import { applyDepartmentMemberAssign } from './pelago-department-mutations'
+import { assertBotConfiguredModelAllowed } from './pelago-department-policy-guard'
 import { applyApprovedDepartmentProposal } from './pelago-department-rollback'
 import {
   applyApprovedBotConfigureProposal,
@@ -129,10 +131,37 @@ export async function applyApprovedPelagoProposal(
           'Governance bot.create proposals do not support share, offer, template, hand-off, or import payloads.'
         )
       }
-      const { departmentId, ...safeCreateInput } = parsed.data
+      const { departmentId: rawDepartmentId, ...safeCreateInput } = parsed.data
+      const departmentId = rawDepartmentId ?? safeCreateInput.org?.departmentId ?? undefined
+      if (departmentId) {
+        const departments = await runtime.pelagoOrg.listDepartments()
+        if (!departments.some((entry) => entry.deptId === departmentId)) {
+          throw new InvalidArgumentError(`Department not found: ${departmentId}`)
+        }
+      }
+      const requestedAgent = safeCreateInput.agent ?? 'pelago-direct'
+      const effectiveOrg = departmentId
+        ? { ...(safeCreateInput.org ?? { role: 'member' as const }), departmentId }
+        : safeCreateInput.org
+      await assertBotConfiguredModelAllowed(
+        runtime,
+        {
+          id: '__pending_subordinate__',
+          name: safeCreateInput.name,
+          agent: requestedAgent,
+          org: effectiveOrg
+        } as Bot,
+        requestedAgent,
+        safeCreateInput.launch?.model
+      )
       let created = await runtime.bots.create(safeCreateInput)
       if (departmentId) {
-        await applyDepartmentMemberAssign(runtime, departmentId, [created.id], true)
+        try {
+          await applyDepartmentMemberAssign(runtime, departmentId, [created.id], true)
+        } catch (assignErr) {
+          await runtime.bots.delete({ botId: created.id, deleteFolder: true }).catch(() => {})
+          throw assignErr
+        }
         created = runtime.bots.list().find((entry) => entry.id === created.id) ?? created
       }
       auditTargetId = created.id

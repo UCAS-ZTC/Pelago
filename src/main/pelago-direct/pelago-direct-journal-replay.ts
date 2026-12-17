@@ -17,8 +17,12 @@ import {
   scrubReplayedIrMessages
 } from './pelago-direct-context-compaction'
 import { boundUtf8HeadTail } from './pelago-direct-output-sanitizer'
+import {
+  hydrateRecentReplayImages,
+  type DirectJournalImageReplayOptions
+} from './pelago-direct-replay-images'
 
-export { scrubReplayedIrMessages }
+export { scrubReplayedIrMessages, type DirectJournalImageReplayOptions }
 
 const DEFAULT_MAX_REPLAY_BYTES = 180 * 1024
 const PER_MESSAGE_REPLAY_BYTES = 24 * 1024
@@ -271,7 +275,12 @@ export function journalItemsToIrMessages(
 export async function replayJournalToIrMessagesWithMeta(
   reads: Pick<AgentSessionJournalReads, 'contextFloor' | 'visitItems'> &
     Partial<Pick<AgentSessionJournalReads, 'cursor'>>,
-  options: { maxBytes?: number; signal?: AbortSignal; skipItemIds?: ReadonlySet<string> } = {}
+  options: {
+    maxBytes?: number
+    signal?: AbortSignal
+    skipItemIds?: ReadonlySet<string>
+    imageReplay?: DirectJournalImageReplayOptions
+  } = {}
 ): Promise<DirectJournalReplayResult> {
   for (let attempt = 0; attempt < 2; attempt += 1) {
     const beforeEpoch = (await reads.cursor?.())?.epoch
@@ -293,7 +302,16 @@ export async function replayJournalToIrMessagesWithMeta(
     collected.sort(
       (a, b) => a.sequence - b.sequence || (a.sequenceIndex ?? 0) - (b.sequenceIndex ?? 0)
     )
-    return journalItemsToIrMessagesWithMeta(collected, options)
+    const result = journalItemsToIrMessagesWithMeta(collected, options)
+    if (options.imageReplay && result.messages.length > 0) {
+      await hydrateRecentReplayImages({
+        items: collected,
+        messages: result.messages,
+        skipItemIds: options.skipItemIds,
+        imageReplay: { ...options.imageReplay, signal: options.imageReplay.signal ?? options.signal }
+      })
+    }
+    return result
   }
   return { messages: [], compactedMessages: 0 }
 }

@@ -172,7 +172,7 @@ export function PelagoOfficeSpreadsheetGrid({
     ? resolveColumnIndexForSheet(activeSheet, {
         colHeader: targetColHeader,
         rowNumber: targetRowNumber,
-        colStart: activeSpan?.colStart ?? null,
+        colStart: activeSpan?.colStart ?? reveal?.colStart ?? null,
         matchedText: targetMatchedText
       })
     : -1

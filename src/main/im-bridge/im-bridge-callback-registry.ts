@@ -59,9 +59,42 @@ export class ImBridgeCallbackRegistry {
     }
   })
   private readonly now: () => number
+  private onChange?: () => void
 
-  constructor(options?: { now?: () => number }) {
+  constructor(options?: { now?: () => number; onChange?: () => void }) {
     this.now = options?.now ?? Date.now
+    this.onChange = options?.onChange
+  }
+
+  setOnChange(listener?: () => void): void {
+    this.onChange = listener
+  }
+
+  /** Exports all non-expired callback entries for atomic disk persistence. */
+  exportEntries(now = this.now()): StoredImCallbackEntry[] {
+    const out: StoredImCallbackEntry[] = []
+    for (const entry of this.byToken.values()) {
+      if (entry.expiresAt > now) {
+        out.push({ ...entry })
+      }
+    }
+    return out
+  }
+
+  /** Hydrates persisted non-expired callback entries on startup without overwriting newer live tokens. */
+  hydrateEntries(entries: readonly StoredImCallbackEntry[], now = this.now()): void {
+    for (const entry of entries) {
+      if (entry.expiresAt <= now || this.byToken.has(entry.token)) {
+        continue
+      }
+      this.byToken.set(entry.token, { ...entry })
+      let set = this.tokensByTarget.get(entry.targetKey)
+      if (!set) {
+        set = new Set()
+        this.tokensByTarget.set(entry.targetKey, set)
+      }
+      set.add(entry.token)
+    }
   }
 
   /** Mints an opaque CSPRNG `im:<12-char-base64url>` token (15 bytes, well below Telegram's 64-byte limit). */
@@ -90,6 +123,7 @@ export class ImBridgeCallbackRegistry {
       this.tokensByTarget.set(payload.targetKey, set)
     }
     set.add(token)
+    this.onChange?.()
     return token
   }
 
@@ -124,6 +158,7 @@ export class ImBridgeCallbackRegistry {
       this.byToken.delete(tok)
     }
     this.tokensByTarget.delete(targetKey)
+    this.onChange?.()
   }
 
   /** Invalidates every issued token bound to a specific channel (e.g. on revokePairing / re-pair). */
@@ -146,6 +181,9 @@ export class ImBridgeCallbackRegistry {
           }
         }
       }
+    }
+    if (tokensToRemove.length > 0) {
+      this.onChange?.()
     }
   }
 

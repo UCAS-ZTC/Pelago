@@ -62,7 +62,7 @@ export function botStructuredSessionWiring(deps: {
   store: () => {
     getBots?: () => readonly Bot[]
     getRepos: () => readonly Repo[]
-    getSettings?: () => { pelagoDefaultModelFabric?: ModelFabricSelectionRef | null }
+    getSettings?: () => { pelagoDefaultModelFabric?: ModelFabricSelectionRef | null; uiLanguage?: string }
   }
   /** First-run setup's end, and each bot's MEMORY.md as Orca last recorded it. */
   bots: Pick<BotController, 'endFirstRun' | 'memory'>
@@ -112,7 +112,7 @@ export function botStructuredSessionWiring(deps: {
   >
 > &
   ReturnType<typeof createBotModelFabricSessionWiring> &
-  Pick<StructuredAgentSessionRuntimeDeps, 'readSessionActsForOwner'> {
+  Pick<StructuredAgentSessionRuntimeDeps, 'readSessionActsForOwner' | 'readUiLanguage'> {
   const lookup = createBotLookupIndex(() => deps.store().getBots?.() ?? [])
   const botById = (botId: string): Bot | undefined => lookup.byId(botId)
   /** Only a new bot's Chat runs first run; its automations and threads run in the same home without. */
@@ -125,6 +125,7 @@ export function botStructuredSessionWiring(deps: {
   const launchedTools = new BoundedMap<string, SessionLaunchedTools>({ maxEntries: 2_000 })
   /** Chats whose agent loaded the bot's folder and rereads it: a change needs only the names. */
   const liveSkills = new Set<string>()
+  const readUiLanguage = (): string | undefined => deps.store().getSettings?.()?.uiLanguage
   const turnContext = withZtcSharedTurnContext(
     createBotTurnContext(
       localBotHomeFilesystem,
@@ -149,11 +150,7 @@ export function botStructuredSessionWiring(deps: {
             return linkedSkillsSection(linked, linked)
           }
           // The running agent rereads the folder, so it is brought up to date before the names go.
-          const linked = await linkedSkillProjects(
-            { skillProjects: [...projects] },
-            repos,
-            botLinkedSkillsFolder(botId)
-          )
+          const linked = await linkedSkillProjects({ skillProjects: [...projects] }, repos, botLinkedSkillsFolder(botId))
           return linkedSkillsSection(linked.projects, [], true)
         }
       },
@@ -164,7 +161,7 @@ export function botStructuredSessionWiring(deps: {
     localBotHomeFilesystem,
     (botId) => botById(botId) ?? null,
     undefined,
-    deps.listDepartments ? { listDepartments: deps.listDepartments } : undefined
+    { ...(deps.listDepartments ? { listDepartments: deps.listDepartments } : {}), getLocale: readUiLanguage }
   )
   // The host's bots at install move their saved values out now, not when each next launches.
   const scrub = deps.scrubToolSecrets
@@ -172,10 +169,7 @@ export function botStructuredSessionWiring(deps: {
     void Promise.allSettled((deps.botsAtInstall ?? []).map((bot) => scrub(bot))).then((results) => {
       for (const r of results) {
         if (r.status === 'rejected') {
-          console.warn(
-            "[bots] moving a bot's saved tool values failed; retry next launch",
-            r.reason
-          )
+          console.warn("[bots] moving a bot's saved tool values failed; retry next launch", r.reason)
         }
       }
     })
@@ -206,7 +200,7 @@ export function botStructuredSessionWiring(deps: {
         launchDirectory,
         linkedSkills
       )
-      return appendZtcTeamRoster(base, bot, deps.store().getBots?.() ?? [], deps.listDepartments)
+      return appendZtcTeamRoster(base, bot, deps.store().getBots?.() ?? [], deps.listDepartments, readUiLanguage())
     },
     // The agent turned its roots down after launch: its next turn gets the list.
     reportSessionLinkedSkills: (sessionId, linkedSkills) => {
@@ -240,6 +234,7 @@ export function botStructuredSessionWiring(deps: {
     ...(deps.readSessionActsForOwner
       ? { readSessionActsForOwner: deps.readSessionActsForOwner }
       : {}),
+    readUiLanguage,
     // Every session: a bot's own tools in its home, and the host's MCP servers where they're on.
     resolveSessionToolServers: async (record, launchDirectory, relays, spawnToken) => {
       const bot = botOfRecord(record)
@@ -263,14 +258,7 @@ export function botStructuredSessionWiring(deps: {
     launchTools: {
       changed: async (id) => {
         const l = launchedTools.get(id)
-        return Boolean(
-          l &&
-          (await sessionLaunchToolsChanged(
-            l,
-            sessionHostMcpDelivered(id),
-            liveDisabledHostMcpIds(id)
-          ))
-        )
+        return Boolean(l && (await sessionLaunchToolsChanged(l, sessionHostMcpDelivered(id), liveDisabledHostMcpIds(id))))
       },
       outdated: (id) => {
         const l = launchedTools.get(id)
@@ -278,9 +266,7 @@ export function botStructuredSessionWiring(deps: {
       },
       hostChanges: async (id) => {
         const l = launchedTools.get(id)
-        return l
-          ? sessionHostMcpChanges(l, sessionHostMcpDelivered(id), liveDisabledHostMcpIds(id))
-          : new Map()
+        return l ? sessionHostMcpChanges(l, sessionHostMcpDelivered(id), liveDisabledHostMcpIds(id)) : new Map()
       }
     },
     prepareSessionLinkedSkills: async (record) => {

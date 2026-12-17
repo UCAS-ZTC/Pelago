@@ -39,7 +39,8 @@ export async function settlePausedPipelineRun(args: {
   if (
     (error.reason === 'human_approval' || error.reason === 'gate_escalated') &&
     deps.createApprovalProposal &&
-    !claimed.dryRunSinks
+    !claimed.dryRunSinks &&
+    !error.options?.skipApprovalProposal
   ) {
     const proposalId = await deps
       .createApprovalProposal({

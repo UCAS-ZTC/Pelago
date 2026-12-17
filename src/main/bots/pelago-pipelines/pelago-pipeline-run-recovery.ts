@@ -3,10 +3,46 @@ import { randomUUID } from 'node:crypto'
 import {
   PELAGO_MAX_STEPS_PER_RUN,
   PELAGO_PIPELINE_MAX_CONCURRENT_RUNS,
+  type PelagoPipelineCursor,
   type PelagoPipelineDefinition,
   type PelagoPipelineRun
 } from '../../../shared/ztc-bots/pelago-pipeline-contract'
 import type { PipelineControlContext } from './pelago-pipeline-run-controls'
+import { PipelinePauseSignal } from './pelago-pipeline-signals'
+
+export async function pausePipelineRun(
+  ctx: PipelineControlContext,
+  runId: string,
+  interrupt: boolean
+): Promise<PelagoPipelineRun | null> {
+  const store = ctx.deps.store()
+  const ts = ctx.now()
+  const updated = await store.requestRunPause(runId, ts)
+  if (!updated) {
+    return store.getRun(runId)
+  }
+  if (interrupt) {
+    const activeCtrl = ctx.activeControllers.get(runId)
+    activeCtrl?.abort(new PipelinePauseSignal('owner_paused'))
+    if (activeCtrl) {
+      await Promise.race([
+        ctx.awaitInactiveRun(runId),
+        new Promise<void>((resolve) => setTimeout(resolve, 250))
+      ])
+    }
+    const paused = await store.updateRunState(runId, ['submitted', 'working'], {
+      status: 'input-required',
+      pausedReason: 'owner_paused',
+      pauseRequested: false,
+      updatedAt: ts
+    })
+    await store.settleActiveStepsForRun(runId, 'canceled', 'Paused by owner', ts)
+    ctx.deps.notifyChanged()
+    return (await store.getRun(runId)) ?? paused ?? updated
+  }
+  ctx.deps.notifyChanged()
+  return updated
+}
 
 export async function cancelPipelineRun(
   ctx: PipelineControlContext,
@@ -137,6 +173,18 @@ export function applyPersistedCostCapForResume(
   return bounded === def.maxTotalCostUsd ? def : { ...def, maxTotalCostUsd: bounded }
 }
 
+export function clearEscalatedLoopCursor(cursor: PelagoPipelineCursor): void {
+  const escalatedId = cursor.escalatedLoopNodeId
+  if (
+    escalatedId &&
+    cursor.completedLoopChildIds &&
+    Object.hasOwn(cursor.completedLoopChildIds, escalatedId)
+  ) {
+    delete cursor.completedLoopChildIds[escalatedId]
+  }
+  cursor.escalatedLoopNodeId = null
+}
+
 /** Resumes a failed or canceled SOP run in-place from its last completed step checkpoint. */
 export async function resumeTerminalPipelineRun(
   ctx: PipelineControlContext,
@@ -170,12 +218,14 @@ export async function resumeTerminalPipelineRun(
     )
   }
   await ctx.awaitInactiveRun(run.runId)
+  const latestRun = (await store.getRun(run.runId)) ?? run
   const ts = ctx.now()
-  const nextCursor = structuredClone(run.cursor)
+  const nextCursor = structuredClone(latestRun.cursor)
   nextCursor.pendingGateStepExecId = null
   nextCursor.pendingGateNodeId = null
   nextCursor.pendingApprovalProposalId = null
   nextCursor.pendingApprovalTimeoutAt = null
+  clearEscalatedLoopCursor(nextCursor)
   nextCursor.pendingSubpipelineRunIds = undefined
   if (note?.trim()) {
     nextCursor.lastFeedback = note.trim()

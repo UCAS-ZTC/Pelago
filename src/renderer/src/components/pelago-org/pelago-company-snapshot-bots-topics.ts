@@ -16,8 +16,10 @@ import {
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import { sliceAtCodeUnitLimit } from '../../../../shared/text/surrogate-safe-text-slice'
 import { isLegacySnapshotRpcError } from './pelago-company-snapshot-patch'
+import { importBotPrivateMemory } from './pelago-company-snapshot-group-meta'
 import {
   mapBoundedSnapshotReads,
+  readBotMemoryForSnapshot,
   readBotSoulForSnapshot
 } from './pelago-company-snapshot-skills'
 import type { PelagoOrgRpcTarget } from './pelago-org-client'
@@ -68,12 +70,18 @@ export async function exportSnapshotTopicsAndBots(
   const sharedTopics = topicResults.filter((t): t is PelagoSnapshotSharedTopic => t !== null)
   const truncatedBotsCount = Math.max(0, liveBots.length - PELAGO_SNAPSHOT_MAX_BOTS)
   const cappedBots = liveBots.slice(0, PELAGO_SNAPSHOT_MAX_BOTS)
-  const botSouls = await mapBoundedSnapshotReads(cappedBots, SNAPSHOT_READ_CONCURRENCY, (bot) =>
-    readBotSoulForSnapshot(bot, target)
-  )
+  const [botSouls, botMemories] = await Promise.all([
+    mapBoundedSnapshotReads(cappedBots, SNAPSHOT_READ_CONCURRENCY, (bot) =>
+      readBotSoulForSnapshot(bot, target)
+    ),
+    mapBoundedSnapshotReads(cappedBots, SNAPSHOT_READ_CONCURRENCY, (bot) =>
+      readBotMemoryForSnapshot(bot, target)
+    )
+  ])
   const nameById = new Map(liveBots.map((b) => [b.id, b.name]))
   const bots: PelagoSnapshotBot[] = cappedBots.map((bot, idx) => {
     const soul = botSouls[idx]
+    const memory = botMemories[idx]
     return {
       snapshotBotId: bot.id,
       name: bot.name,
@@ -88,6 +96,7 @@ export async function exportSnapshotTopicsAndBots(
         ? { managerName: nameById.get(bot.org.managerBotId)! }
         : {}),
       ...(soul !== undefined ? { soul } : {}),
+      ...(memory !== undefined ? { memory } : {}),
       ...(bot.inheritSharedSoul !== undefined ? { inheritSharedSoul: bot.inheritSharedSoul } : {}),
       ...(bot.inheritSharedMemory !== undefined
         ? { inheritSharedMemory: bot.inheritSharedMemory }
@@ -204,6 +213,7 @@ export async function importSnapshotTopicsAndBots(args: {
     const key = spec.name.trim().toLowerCase()
     const existing = botByLowerName.get(key)
     let botId: string
+    let targetBot: Bot
     if (!existing) {
       const created = await callRuntimeRpc<{ bot: Bot }>(target, 'bots.create', {
         name: spec.name,
@@ -211,9 +221,11 @@ export async function importSnapshotTopicsAndBots(args: {
         skipFirstRun: true
       })
       botId = created.bot.id
+      targetBot = created.bot
       botByLowerName.set(key, created.bot)
     } else if (mode === 'replace') {
       botId = existing.id
+      targetBot = existing
     } else {
       if (spec.snapshotBotId) {
         botIdMap.set(spec.snapshotBotId, existing.id)
@@ -224,51 +236,51 @@ export async function importSnapshotTopicsAndBots(args: {
       botIdMap.set(spec.snapshotBotId, botId)
     }
 
+    const inheritSharedSoul = spec.inheritSharedSoul ?? (mode === 'replace' ? true : undefined)
+    const inheritSharedMemory = spec.inheritSharedMemory ?? (mode === 'replace' ? true : undefined)
+    const inheritSharedSkills = spec.inheritSharedSkills ?? (mode === 'replace' ? true : undefined)
     await callRuntimeRpc(target, 'bots.org.configureBot', {
       botId,
       agent: spec.agent,
       ...(spec.soul !== undefined ? { soulText: spec.soul } : {}),
-      ...(spec.inheritSharedSoul !== undefined
-        ? { inheritSharedSoul: spec.inheritSharedSoul }
-        : {}),
-      ...(spec.inheritSharedMemory !== undefined
-        ? { inheritSharedMemory: spec.inheritSharedMemory }
-        : {}),
-      ...(spec.inheritSharedSkills !== undefined
-        ? { inheritSharedSkills: spec.inheritSharedSkills }
-        : {})
+      ...(inheritSharedSoul !== undefined ? { inheritSharedSoul } : {}),
+      ...(inheritSharedMemory !== undefined ? { inheritSharedMemory } : {}),
+      ...(inheritSharedSkills !== undefined ? { inheritSharedSkills } : {})
     }).catch((err: unknown) => {
       if (!isLegacySnapshotRpcError(err)) {
         throw err
       }
     })
 
-    const botUpdates: Record<string, unknown> = {}
-    if (spec.modelPolicy !== undefined) {
-      botUpdates.modelPolicy = spec.modelPolicy
-    }
-    if (spec.permissionMode !== undefined) {
-      botUpdates.permissionMode = spec.permissionMode
-    }
-    if (spec.modelFabric === null) {
-      if (mode === 'replace') {
-        botUpdates.modelFabric = null
-      }
-    } else if (
-      spec.modelFabric &&
+    const botUpdates: Record<string, unknown> = {
+      ...(spec.modelPolicy !== undefined
+        ? { modelPolicy: spec.modelPolicy }
+        : mode === 'replace'
+          ? { modelPolicy: null }
+          : {}),
+      ...(spec.permissionMode !== undefined
+        ? { permissionMode: spec.permissionMode }
+        : mode === 'replace'
+          ? { permissionMode: null }
+          : {}),
+      ...(spec.modelFabric &&
       canApplyModelFabricSelection(spec.modelFabric, knownProviderIds, knownRouteGroupIds)
-    ) {
-      botUpdates.modelFabric = spec.modelFabric
+        ? { modelFabric: spec.modelFabric }
+        : mode === 'replace'
+          ? { modelFabric: null }
+          : {})
     }
     if (Object.keys(botUpdates).length > 0) {
-      await callRuntimeRpc(target, 'bots.update', {
-        botId,
-        updates: botUpdates
-      }).catch((err: unknown) => {
-        if (!isLegacySnapshotRpcError(err)) {
-          throw err
+      await callRuntimeRpc(target, 'bots.update', { botId, updates: botUpdates }).catch(
+        (err: unknown) => {
+          if (!isLegacySnapshotRpcError(err)) {
+            throw err
+          }
         }
-      })
+      )
+    }
+    if (typeof spec.memory === 'string') {
+      await importBotPrivateMemory({ bot: targetBot, incomingMemory: spec.memory, mode, target })
     }
 
     appliedBots.push({ spec, botId })

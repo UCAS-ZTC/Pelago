@@ -1,6 +1,7 @@
 // Regression tests for v0.1.19 Grounding integrity (units/scale, accounting negatives, negation), OOXML Fallback stripping, XLSX row numbers & preview models.
 import { crc32, deflateRawSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
+import { alignClaimsAgainstText } from './pelago-extraction-resolver'
 import { extractCanonicalNumbers, hasNegationIntegrity } from './pelago-grounding-tokenizer'
 import {
   extractDocxGroundingSource,
@@ -12,6 +13,7 @@ import {
   resolveTabularCellForOffset
 } from './pelago-tabular-source-parser'
 import { alignExtractionToSource, buildSourceAlignmentIndex } from './pelago-word-aligner'
+import { isCleanRawSubstringBoundary } from './pelago-word-aligner-boundary'
 
 function align(src: string, claim: string) {
   return alignExtractionToSource(buildSourceAlignmentIndex(src), claim)
@@ -117,7 +119,8 @@ describe('v0.1.19 Grounding Numeric, Unit, Accounting Sign & Negation Integrity'
     expect(align('Cash flow ($2.4) million', '$2.4').alignmentStatus).toBe('ungrounded')
     expect(align('Net delta (¥100) recorded', '¥100').alignmentStatus).toBe('ungrounded')
     expect(align('Adjusted loss (1,200) USD', '1,200').alignmentStatus).toBe('ungrounded')
-    expect(align('Margin change (18.5%)', '18.5%').alignmentStatus).toBe('ungrounded')
+    expect(align('Operating loss (500) USD', '500').alignmentStatus).toBe('ungrounded')
+    expect(align('同比增长 (12.5%) 表现稳健', '12.5%').alignmentStatus).toBe('exact')
 
     // Chinese non-negating lexical compounds pass grounding cleanly
     expect(hasNegationIntegrity('市场不断波动', '市场波动')).toBe(true)
@@ -148,6 +151,46 @@ describe('v0.1.19 Grounding Numeric, Unit, Accounting Sign & Negation Integrity'
     expect(align('Revenue reached 5 million USD.', 'Revenue reached 5 billion USD.').alignmentStatus).toBe(
       'ungrounded'
     )
+  })
+
+  it('recognizes leading-minus negative currency formats (-$18.50, -¥1,200, -€50, -£10), blocks sign stripping, and verifies equivalent negative forms', () => {
+    expect(extractCanonicalNumbers('-$18.50 -¥1,200 -€50 -£10 -$10000 -$.50')).toEqual([
+      '-18.5',
+      '-1200',
+      '-50',
+      '-10',
+      '-10000',
+      '-0.5'
+    ])
+
+    const tabRow = 'Net Income\t-$18.50'
+    // Raw substring boundary blocks matching "$18.50" inside "-$18.50".
+    const dollarIdx = tabRow.indexOf('$18.50')
+    expect(isCleanRawSubstringBoundary(tabRow, dollarIdx, dollarIdx + '$18.50'.length)).toBe(false)
+
+    // Positive sign tampering MUST be blocked via alignClaimsAgainstText.
+    const tampered = alignClaimsAgainstText({
+      fullSourceText: tabRow,
+      claims: [{ extractionClass: 'metric', extractionText: '$18.50' }]
+    })
+    expect(tampered[0]?.alignmentStatus).toBe('ungrounded')
+
+    // Valid negative currency forms verify cleanly.
+    expect(align(tabRow, '-$18.50').alignmentStatus).toBe('exact')
+    expect(align(tabRow, '($18.50)').alignmentStatus).toBe('exact')
+    expect(align('Net Income\t($18.50)', '-$18.50').alignmentStatus).toBe('exact')
+    expect(align('Net Income\t-18.50', '-18.50').alignmentStatus).toBe('exact')
+
+    // Multi-currency negative formats & currency-unit integrity.
+    expect(align('亏损合计\t-¥1,200', '¥1,200').alignmentStatus).toBe('ungrounded')
+    expect(align('亏损合计\t-¥1,200', '-¥1,200').alignmentStatus).toBe('exact')
+    expect(align('亏损合计\t-¥1,200', '(¥1,200)').alignmentStatus).toBe('exact')
+    expect(align('亏损合计\t-¥1,200', '-$1,200').alignmentStatus).toBe('ungrounded')
+
+    expect(align('Delta: -€50 and -£10', '€50').alignmentStatus).toBe('ungrounded')
+    expect(align('Delta: -€50 and -£10', '£10').alignmentStatus).toBe('ungrounded')
+    expect(align('Delta: -€50 and -£10', '-€50').alignmentStatus).toBe('exact')
+    expect(align('Delta: -€50 and -£10', '-£10').alignmentStatus).toBe('exact')
   })
 })
 

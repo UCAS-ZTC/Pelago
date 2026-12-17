@@ -9,7 +9,7 @@ import {
 } from '../../../shared/ztc-bots/pelago-pipeline-contract'
 import { hasForbiddenJsonKey } from '../../../shared/ztc-events/ztc-json-path-evaluator'
 import { runAgentStepWithRetry } from './pelago-pipeline-approval-timeout'
-import { executeBranchNode } from './pelago-pipeline-branch-node'
+import { executeBranchNode, markPipelineNodeCompleted } from './pelago-pipeline-branch-node'
 import { executeLoopNode, executeParallelNode } from './pelago-pipeline-control-nodes'
 import { executeGateStepNode } from './pelago-pipeline-gate-node'
 import { executeRemoteAgentStepNode } from './pelago-pipeline-remote-step'
@@ -31,26 +31,6 @@ import {
 export { PipelineLoopBounceSignal, PipelinePauseSignal, buildPipelineEvalRoot }
 export type { PipelineNodeExecutorDeps, PipelineNodeRuntimeState, SubpipelineExecOutcome }
 
-function markNodeCompleted(ctx: PipelineNodeRuntimeState, nodeId: string, inLoop: boolean): void {
-  if (!inLoop) {
-    if (!ctx.run.cursor.completedNodeIds.includes(nodeId)) {
-      ctx.run.cursor.completedNodeIds.push(nodeId)
-    }
-    return
-  }
-  const loopId = ctx.loopContext?.loopNodeId
-  if (!loopId) {
-    return
-  }
-  const list = ctx.run.cursor.completedLoopChildIds?.[loopId] ?? []
-  if (!list.includes(nodeId)) {
-    ctx.run.cursor.completedLoopChildIds = {
-      ...ctx.run.cursor.completedLoopChildIds,
-      [loopId]: [...list, nodeId]
-    }
-  }
-}
-
 function assertStateBudget(state: Record<string, unknown>): void {
   if (hasForbiddenJsonKey(state)) {
     throw new Error('Pipeline state contains forbidden prototype keys.')
@@ -63,6 +43,9 @@ function assertStateBudget(state: Record<string, unknown>): void {
 
 function checkRunGuards(ctx: PipelineNodeRuntimeState): void {
   if (ctx.signal.aborted) {
+    if (ctx.signal.reason instanceof PipelinePauseSignal) {
+      throw ctx.signal.reason
+    }
     throw new Error(
       ctx.signal.reason instanceof Error ? ctx.signal.reason.message : 'Pipeline run canceled.'
     )
@@ -108,7 +91,7 @@ export async function executePipelineNode(
       for (const step of node.steps) {
         await executePipelineNode(deps, ctx, step, inLoop)
       }
-      markNodeCompleted(ctx, node.id, inLoop)
+      markPipelineNodeCompleted(ctx, node.id, inLoop)
       return
     case 'parallel':
       return executeParallelNode(deps, ctx, node, inLoop, now, executePipelineNode)
@@ -274,7 +257,7 @@ async function executeAgentStepNode(
         })
       }
     }
-    markNodeCompleted(ctx, node.id, inLoop)
+    markPipelineNodeCompleted(ctx, node.id, inLoop)
     await deps.persistRunProgress(ctx.run)
     await deps.emitStepEvent('pipeline.step.completed', ctx.run, {
       nodeId: node.id,
@@ -287,11 +270,21 @@ async function executeAgentStepNode(
     })
   } catch (error) {
     const finishedAt = now()
-    stepRecord.status = 'failed'
-    stepRecord.errorMessage = error instanceof Error ? error.message : String(error)
+    const pauseSignal =
+      error instanceof PipelinePauseSignal
+        ? error
+        : ctx.signal.aborted && ctx.signal.reason instanceof PipelinePauseSignal
+          ? ctx.signal.reason
+          : null
+    stepRecord.status = pauseSignal ? 'canceled' : 'failed'
+    stepRecord.errorMessage = pauseSignal
+      ? 'Paused by owner'
+      : error instanceof Error
+        ? error.message
+        : String(error)
     stepRecord.finishedAt = finishedAt
     stepRecord.updatedAt = finishedAt
     await deps.saveStep(stepRecord)
-    throw error
+    throw pauseSignal ?? error
   }
 }

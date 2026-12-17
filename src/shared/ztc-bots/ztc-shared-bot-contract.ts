@@ -12,7 +12,9 @@ export const ZTC_SHARED_MEMORY_FILE = 'MEMORY.md'
 export const ZTC_SHARED_DEFAULTS_FILE = 'defaults.json'
 export const ZTC_SHARED_MEMORY_BOT_ID = '__ztc_shared__'
 export const ZTC_SHARED_MEMORY_LINE_CAP = 120
-export const ZTC_SHARED_TOPIC_NAME_PATTERN = /^[a-z0-9][a-z0-9_-]{0,63}\.md$/i
+// Allow ASCII or Unicode/CJK characters in topic names while blocking path separators, control chars, and Windows-illegal characters.
+export const ZTC_SHARED_TOPIC_NAME_PATTERN =
+  /^[^\s./\\<>:"|?*\p{Cc}][^\r\n/\\<>:"|?*\p{Cc}]{0,63}\.md$/iu
 const WINDOWS_RESERVED_DEVICE_RE = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])$/i
 
 export {

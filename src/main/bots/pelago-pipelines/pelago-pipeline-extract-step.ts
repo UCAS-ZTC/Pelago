@@ -101,11 +101,17 @@ export async function tryExecuteGroundedExtractStep(args: {
     run.actsForOwner && !isUntrustedEventPipelineRun(run)
       ? policy.maxTier
       : clampTier(policy.externalMaxTier, policy.maxTier)
-  const clampedTier = clampTier(args.effectiveTier ?? policyCeiling, policyCeiling)
-  const allowedTiers: PelagoRoutableTier[] =
-    clampedTier === 'economy'
+  const requestedTier = args.effectiveTier ? clampTier(args.effectiveTier, policyCeiling) : undefined
+  const clampedTier = requestedTier ?? policyCeiling
+  const allowedTiers: PelagoRoutableTier[] = requestedTier
+    ? requestedTier === 'economy'
       ? ['economy']
-      : clampedTier === 'balanced'
+      : requestedTier === 'balanced'
+        ? ['balanced', 'economy']
+        : ['frontier', 'balanced', 'economy']
+    : policyCeiling === 'economy'
+      ? ['economy']
+      : policyCeiling === 'balanced'
         ? ['economy', 'balanced']
         : ['economy', 'balanced', 'frontier']
   const instructions = cfg.instructions
@@ -127,6 +133,7 @@ export async function tryExecuteGroundedExtractStep(args: {
     classes: cfg.classes,
     passes: cfg.passes,
     modelSpec: args.effectiveModelSpec,
+    ...(requestedTier ? { preferredTier: requestedTier } : {}),
     allowedTiers,
     modelFabricService: svc,
     dryRun: run.dryRunSinks,
@@ -157,6 +164,11 @@ export async function tryExecuteGroundedExtractStep(args: {
   const dataPart = saved.parts.find((p) => p.kind === 'data')
   const summaryPart = saved.parts.find((p) => p.kind === 'text')
   const summaryText = summaryPart?.kind === 'text' ? summaryPart.text : saved.title
+  const rawSavedTier = saved.modelUsed?.tier
+  const costTier: PelagoRoutableTier =
+    rawSavedTier === 'economy' || rawSavedTier === 'balanced' || rawSavedTier === 'frontier'
+      ? rawSavedTier
+      : clampedTier
   const estimatedCost =
     saved.modelUsed?.costUsd && saved.modelUsed.costUsd > 0
       ? saved.modelUsed.costUsd
@@ -164,7 +176,7 @@ export async function tryExecuteGroundedExtractStep(args: {
         ? computeUsageEventCost({
             agent: bot.agent,
             model: saved.modelUsed.modelId,
-            tierOverride: clampedTier,
+            tierOverride: costTier,
             overrides: [],
             inputTokens: Math.ceil((source.text.length + instructions.length) / 4),
             outputTokens: Math.ceil(

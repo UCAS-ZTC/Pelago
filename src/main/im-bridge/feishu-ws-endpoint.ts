@@ -1,12 +1,19 @@
-// Feishu/Lark WebSocket endpoint bootstrap, ClientConfig parser, and shared WS types.
+// Feishu/Lark WebSocket endpoint bootstrap, Electron system-proxy resolution, ClientConfig parser & shared WS types.
 import type { LookupFunction } from 'node:net'
 import { isIP } from 'node:net'
 import type WebSocket from 'ws'
 import type { FeishuDomain } from '../../shared/im-bridge/im-bridge-schemas'
-import { isExplicitLoopbackHost } from '../../shared/model-fabric/model-fabric-url-normalization'
-import { createEnvProxiedWebSocket } from '../../shared/network/websocket/env-proxy-websocket-agent'
+import {
+  isExplicitLoopbackHost,
+  isForbiddenHostLabel
+} from '../../shared/model-fabric/model-fabric-url-normalization'
+import {
+  createEnvProxiedWebSocket,
+  resolveEnvProxyUrlForWebSocket
+} from '../../shared/network/websocket/env-proxy-websocket-agent'
 import { assertUpstreamUrlAllowed } from '../model-fabric/model-fabric-address-guard'
 import type { UpstreamFetchFn } from '../model-fabric/model-fabric-pinned-fetch'
+import { getMainHttpClient } from '../network/http-client'
 import { parseJsonRecord, toJsonRecord } from './feishu-ws-frame-reassembler'
 
 export function wsRawDataToBytes(data: WebSocket.RawData): Uint8Array {
@@ -27,26 +34,87 @@ function createPinnedWsLookup(pinnedAddress: string): LookupFunction {
   }
 }
 
+/** Parses Chromium PAC/system proxy result (e.g. `PROXY 127.0.0.1:7890; DIRECT`) into an HTTP(S) proxy URL. */
+export function parseElectronProxyStringForWs(resolved: string): string | null {
+  for (const rawEntry of resolved.split(';')) {
+    const trimmed = rawEntry.trim()
+    if (!trimmed || trimmed.toUpperCase() === 'DIRECT') {
+      continue
+    }
+    const parts = trimmed.split(/\s+/)
+    if (parts.length < 2) {
+      continue
+    }
+    const scheme = parts[0]!.toUpperCase()
+    const hostPort = parts[1]!
+    if (scheme === 'PROXY' || scheme === 'HTTP') {
+      return `http://${hostPort}`
+    }
+    if (scheme === 'HTTPS') {
+      return `https://${hostPort}`
+    }
+  }
+  return null
+}
+
+/** Resolves Electron desktop system proxy (when `useSystemProxy` is enabled) into an env map for `createEnvProxiedWebSocket`. */
+export async function resolveFeishuWsProxyEnv(
+  wsUrl: string,
+  useSystemProxy: boolean
+): Promise<Record<string, string | undefined>> {
+  const parsed = new URL(wsUrl)
+  if (isExplicitLoopbackHost(parsed.hostname)) {
+    return {}
+  }
+  const baseEnv: Record<string, string | undefined> = { ...process.env }
+  if (!useSystemProxy) {
+    return baseEnv
+  }
+  const proxySession = getMainHttpClient().proxySession()
+  if (!proxySession) {
+    return baseEnv
+  }
+  const probeUrl = new URL(wsUrl)
+  probeUrl.protocol = probeUrl.protocol === 'wss:' ? 'https:' : 'http:'
+  const resolved = await proxySession.resolveProxy(probeUrl.toString()).catch(() => 'DIRECT')
+  const proxyUrl = parseElectronProxyStringForWs(resolved)
+  if (!proxyUrl) {
+    return baseEnv
+  }
+  return {
+    ...baseEnv,
+    HTTPS_PROXY: proxyUrl,
+    HTTP_PROXY: proxyUrl,
+    https_proxy: proxyUrl,
+    http_proxy: proxyUrl,
+    NO_PROXY: '',
+    no_proxy: ''
+  }
+}
+
 export function openFeishuWebSocket(
   url: string,
   customFactory?: (url: string) => WebSocket,
-  pinnedAddress?: string
+  pinnedAddress?: string,
+  proxyEnv?: Record<string, string | undefined>
 ): WebSocket {
   if (customFactory) {
     return customFactory(url)
   }
   const isLoopbackWs = isExplicitLoopbackHost(new URL(url).hostname)
+  const effectiveEnv = isLoopbackWs ? {} : (proxyEnv ?? process.env)
+  const usesProxy = !isLoopbackWs && resolveEnvProxyUrlForWebSocket(url, effectiveEnv) !== null
   return createEnvProxiedWebSocket(
     url,
     {
       handshakeTimeout: 15_000,
       maxPayload: 4 * 1024 * 1024,
       followRedirects: false,
-      ...(pinnedAddress && isIP(pinnedAddress) !== 0
+      ...(!usesProxy && pinnedAddress && isIP(pinnedAddress) !== 0
         ? { lookup: createPinnedWsLookup(pinnedAddress) }
         : {})
     },
-    isLoopbackWs ? {} : process.env
+    effectiveEnv
   )
 }
 
@@ -86,6 +154,7 @@ export type FeishuWsClientOptions = {
   domain: FeishuDomain
   customBaseUrl?: string
   allowPrivateNetwork?: boolean
+  useSystemProxy?: boolean
   fetchUpstream?: UpstreamFetchFn
   createWebSocket?: (url: string) => WebSocket
   callbacks: FeishuWsCallbacks
@@ -152,6 +221,7 @@ export async function fetchFeishuWsEndpoint(args: {
   appId: string
   appSecret: string
   allowPrivateNetwork: boolean
+  useSystemProxy?: boolean
   fetchUpstream: UpstreamFetchFn
   signal: AbortSignal
   redactSecret: (text: string) => string
@@ -160,6 +230,7 @@ export async function fetchFeishuWsEndpoint(args: {
   serviceId: number
   clientConfig: Record<string, unknown> | null
   pinnedAddress?: string
+  proxyEnv?: Record<string, string | undefined>
 }> {
   const res = await args.fetchUpstream({
     url: `${args.baseUrl}/callback/ws/endpoint`,
@@ -179,16 +250,30 @@ export async function fetchFeishuWsEndpoint(args: {
       args.redactSecret(`Feishu ws endpoint failed (${String(parsed?.code ?? res.status)}): ${msg}`)
     )
   }
-  const checked = await assertUpstreamUrlAllowed(
-    normalizeWsUrlForGuard(wsUrl, args.allowPrivateNetwork),
-    { allowPrivateNetwork: args.allowPrivateNetwork }
-  )
+  const guardUrl = normalizeWsUrlForGuard(wsUrl, args.allowPrivateNetwork)
+  const parsedGuard = new URL(guardUrl)
+  if (parsedGuard.username || parsedGuard.password || isForbiddenHostLabel(parsedGuard.hostname)) {
+    throw new Error(`Blocked Feishu WebSocket hostname: ${parsedGuard.hostname}`)
+  }
+  const proxyEnv = await resolveFeishuWsProxyEnv(wsUrl, args.useSystemProxy !== false)
+  const willUseProxy =
+    !isExplicitLoopbackHost(parsedGuard.hostname) &&
+    resolveEnvProxyUrlForWebSocket(wsUrl, proxyEnv) !== null
+  const bareHost = parsedGuard.hostname.replace(/^\[(.*)\]$/, '$1')
+  let pinnedAddress: string | undefined
+  if (!willUseProxy || isIP(bareHost) !== 0) {
+    const checked = await assertUpstreamUrlAllowed(guardUrl, {
+      allowPrivateNetwork: args.allowPrivateNetwork
+    })
+    pinnedAddress = willUseProxy ? undefined : checked.dialableAddresses[0]
+  }
   const sid = Number.parseInt(new URL(wsUrl).searchParams.get('service_id') ?? '0', 10)
   return {
     url: wsUrl,
     serviceId: Number.isFinite(sid) ? sid : 0,
     clientConfig: toJsonRecord(data?.ClientConfig),
-    ...(checked.dialableAddresses[0] ? { pinnedAddress: checked.dialableAddresses[0] } : {})
+    ...(pinnedAddress ? { pinnedAddress } : {}),
+    proxyEnv
   }
 }
 

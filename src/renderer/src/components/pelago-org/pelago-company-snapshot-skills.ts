@@ -1,5 +1,6 @@
 // Owner-only RPC client wrappers for `_shared/skills/*` sync and bounded host bot/SOUL snapshot reads.
 import type { Bot } from '../../../../shared/bot-types'
+import { parseBotMemoryFacts } from '../../../../shared/bot-memory-lines'
 import { sliceAtCodeUnitLimit } from '../../../../shared/text/surrogate-safe-text-slice'
 import { folderWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
 import type {
@@ -17,6 +18,7 @@ import { isLegacySnapshotRpcError } from './pelago-company-snapshot-patch'
 import type { PelagoOrgRpcTarget } from './pelago-org-client'
 
 const MAX_BOT_SOUL_EXPORT_CHARS = 50_000
+const MAX_BOT_MEMORY_EXPORT_CHARS = 50_000
 
 type SharedSkillsExportResponse = {
   files?: PelagoSnapshotSharedSkillFile[]
@@ -40,9 +42,11 @@ export async function mapBoundedSnapshotReads<T, R>(
   return results
 }
 
-export async function readBotSoulForSnapshot(
+async function readBotHomeTextForSnapshot(
   bot: Bot,
-  target: PelagoOrgRpcTarget
+  target: PelagoOrgRpcTarget,
+  relativePath: 'SOUL.md' | 'MEMORY.md',
+  maxChars: number
 ): Promise<string | undefined> {
   if (!bot.folderWorkspaceId) {
     return undefined
@@ -53,8 +57,8 @@ export async function readBotSoulForSnapshot(
       const read = await readRuntimeFileContent({
         target,
         worktreeId: folderWorkspaceKey(bot.folderWorkspaceId),
-        filePath: 'SOUL.md',
-        relativePath: 'SOUL.md'
+        filePath: relativePath,
+        relativePath
       })
       if (read.isBinary) {
         return undefined
@@ -72,13 +76,33 @@ export async function readBotSoulForSnapshot(
       }
       raw = await readBotHomeFile(
         { bot: { hostId, folderWorkspaceId: bot.folderWorkspaceId }, folderPath },
-        'SOUL.md'
+        relativePath
       )
     }
-    return raw.trim().length > 0 ? sliceAtCodeUnitLimit(raw, MAX_BOT_SOUL_EXPORT_CHARS) : undefined
+    if (raw.trim().length === 0) {
+      return undefined
+    }
+    if (relativePath === 'MEMORY.md' && parseBotMemoryFacts(raw).length === 0) {
+      return undefined
+    }
+    return sliceAtCodeUnitLimit(raw, maxChars)
   } catch {
     return undefined
   }
+}
+
+export function readBotSoulForSnapshot(
+  bot: Bot,
+  target: PelagoOrgRpcTarget
+): Promise<string | undefined> {
+  return readBotHomeTextForSnapshot(bot, target, 'SOUL.md', MAX_BOT_SOUL_EXPORT_CHARS)
+}
+
+export function readBotMemoryForSnapshot(
+  bot: Bot,
+  target: PelagoOrgRpcTarget
+): Promise<string | undefined> {
+  return readBotHomeTextForSnapshot(bot, target, 'MEMORY.md', MAX_BOT_MEMORY_EXPORT_CHARS)
 }
 
 export async function exportSnapshotSharedSkills(target: PelagoOrgRpcTarget): Promise<{

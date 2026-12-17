@@ -1,7 +1,7 @@
 // Upstream target resolution, Pace backoff, key failover & TOCTOU-safe revocation for in-process IR.
 import { randomUUID } from 'node:crypto'
 import { redactSecretsFromText } from './model-fabric-auth-headers'
-import { buildCacheAffinityScopeKey, type CacheAffinityEntry } from './model-fabric-cache-affinity'
+import { buildCacheAffinityScopeKey } from './model-fabric-cache-affinity'
 import { computePromptPrefixHash, estimateApproxInputTokens } from './model-fabric-cache-signal'
 import { extractUpstreamErrorMessage } from './model-fabric-gateway-errors'
 import { readBoundedResponseBuffer } from './model-fabric-gateway-http'
@@ -19,15 +19,12 @@ import {
 } from './model-fabric-inprocess-body'
 import { CrossProtocolUnsupportedError, type ModelFabricIrRequest } from './model-fabric-ir-types'
 import { isFailoverStatusCode } from './model-fabric-key-cooldown'
-import { waitCancellable } from './model-fabric-key-health'
 import {
   encodeIrForProtocol,
   resolveCrossProtocolUpstreamUrl
 } from './model-fabric-protocol-bridge'
-import {
-  resolveTargetKeyDispatchOptions,
-  selectRouteGroupCandidates
-} from './model-fabric-route-group-selector'
+import { orderRouteGroupTargetsWithPace } from './model-fabric-route-group-order'
+import { resolveTargetKeyDispatchOptions } from './model-fabric-route-group-selector'
 import { dispatchWithKeyFailover } from './model-fabric-upstream-dispatch'
 
 export {
@@ -60,34 +57,24 @@ async function orderPlanTargets(
   approxInputTokens: number,
   signal: AbortSignal
 ) {
-  let sticky: CacheAffinityEntry | null = deps.affinity.lookup(scopeKey)
   if (plan.kind === 'single') {
     return {
       ordered: [{ ...plan.target, primaryKeyId: null }],
-      sticky,
+      sticky: deps.affinity.lookup(scopeKey),
       waitedForPace: false
     }
   }
-  const pick = () =>
-    selectRouteGroupCandidates({
-      group: plan.group,
-      resolvedProviders: plan.targets,
-      sticky,
-      cooldowns: deps.cooldowns,
-      health: deps.health,
-      approxInputTokens
-    })
-  let selected = pick()
-  let waitedForPace = false
-  if (selected.paceWaitMs > 0) {
-    waitedForPace = true
-    if (!(await waitCancellable(selected.paceWaitMs, signal)) || signal.aborted) {
-      throw new ModelFabricInProcessError('Request aborted during pace backoff.', 499)
-    }
-    sticky = deps.affinity.lookup(scopeKey)
-    selected = pick()
-  }
-  return { ordered: selected.ordered, sticky, waitedForPace }
+  return orderRouteGroupTargetsWithPace({
+    group: plan.group,
+    targets: plan.targets,
+    scopeKey,
+    affinity: deps.affinity,
+    cooldowns: deps.cooldowns,
+    health: deps.health,
+    approxInputTokens,
+    signal,
+    onPaceAbort: () => new ModelFabricInProcessError('Request aborted during pace backoff.', 499)
+  })
 }
 
 /** Resolves route plan and opens an upstream HTTP response in-process without binding a TCP port. */

@@ -20,23 +20,22 @@ import { useTranslate } from '@/i18n/use-translate'
 import { runWithFinally } from '@/lib/run-with-finally'
 import type { Bot } from '../../../../shared/bot-types'
 import type { PelagoA2aPeerConfig } from '../../../../shared/pelago-a2a/pelago-a2a-contract'
-import { validatePipelineAstStructure } from '../../../../shared/ztc-bots/pelago-pipeline-ast-checks'
 import { extractPipelineInputVariables } from '../../../../shared/ztc-bots/pelago-pipeline-input-vars'
-import { validatePipelineCron } from '../../../../shared/ztc-bots/pelago-pipeline-cron'
 import type {
   PelagoPipelineDefinition,
-  PelagoPipelineSchedule,
   PelagoPipelineSequenceNode
 } from '../../../../shared/ztc-bots/pelago-pipeline-contract'
 import { PelagoPipelineComposerMeta } from './PelagoPipelineComposerMeta'
 import {
   PelagoPipelineDefaultStateEditor,
-  defaultStateToEntries,
-  entriesToDefaultState,
-  validateDefaultStateEntries
+  defaultStateToEntries
 } from './PelagoPipelineDefaultStateEditor'
 import { PelagoPipelineWorkspaceSelect } from './PelagoPipelineRunInputDialog'
 import { PelagoPipelineStepEditor } from './PelagoPipelineStepEditor'
+import {
+  buildComposerUpsertPayload,
+  resolveInitialComposerWorktreeId
+} from './pelago-pipeline-composer-payload'
 import {
   createComposerTopLevelNode,
   createDefaultAgentStep,
@@ -49,7 +48,6 @@ import {
 } from './pelago-pipelines-client'
 import {
   resolvePipelineTargetHostId,
-  SHARED_EXPORTS_WORKTREE_VALUE,
   usePelagoPipelineWorkspaceOptions
 } from './use-pelago-pipeline-actions'
 
@@ -101,8 +99,8 @@ export function PelagoPipelineComposerSheet({
   const selectedHostId = useSelectedPelagoHostId()
   const hostId = resolvePipelineTargetHostId(target, selectedHostId)
   const { options: workspaceOptions, defaultWorktreeId } = usePelagoPipelineWorkspaceOptions(hostId)
-  const [runWorktreeId, setRunWorktreeId] = useState<string>(
-    () => editing?.schedule?.worktreeId ?? defaultWorktreeId ?? SHARED_EXPORTS_WORKTREE_VALUE
+  const [runWorktreeId, setRunWorktreeId] = useState<string>(() =>
+    resolveInitialComposerWorktreeId(editing, defaultWorktreeId)
   )
   const [name, setName] = useState(() => editing?.name ?? '')
   const [description, setDescription] = useState(() => editing?.description ?? '')
@@ -117,6 +115,12 @@ export function PelagoPipelineComposerSheet({
   const [scheduleTimezone, setScheduleTimezone] = useState(() => editing?.schedule?.timezone ?? '')
   const [scheduleCatchUpMinutes, setScheduleCatchUpMinutes] = useState(
     () => editing?.schedule?.catchUpWindowMinutes ?? 0
+  )
+  const [scheduleSkipIfRunning, setScheduleSkipIfRunning] = useState(
+    () => editing?.schedule?.skipIfRunning ?? true
+  )
+  const [scheduleInputEntries, setScheduleInputEntries] = useState(() =>
+    defaultStateToEntries(editing?.schedule?.input)
   )
   const [rootNode, setRootNode] = useState<PelagoPipelineSequenceNode>(() =>
     buildInitialRoot(editing)
@@ -160,80 +164,39 @@ export function PelagoPipelineComposerSheet({
   }
 
   const handleSave = async (runAfterSave: boolean) => {
-    const trimmedName = name.trim()
-    if (!trimmedName) {
-      toast.error(t('pelago.pipelines.nameRequired', 'Please enter a pipeline name.'))
-      return
-    }
-    const trimmedCost = maxTotalCostUsd.trim()
-    let validatedCost: number | null = null
-    if (trimmedCost !== '') {
-      const parsedCost = Number(trimmedCost)
-      if (!Number.isFinite(parsedCost) || parsedCost < 0.001 || parsedCost > 500) {
-        toast.error(
-          t(
-            'pelago.pipelines.invalidCostCap',
-            'Cost cap must be empty (unlimited) or between $0.001 and $500.'
-          )
+    const built = buildComposerUpsertPayload({
+      editing,
+      name,
+      description,
+      maxTotalCostUsd,
+      maxConcurrentRuns,
+      runWorktreeId,
+      scheduleEnabled,
+      scheduleCron,
+      scheduleTimezone,
+      scheduleCatchUpMinutes,
+      scheduleSkipIfRunning,
+      scheduleInputEntries,
+      defaultStateEntries,
+      rootNode,
+      messages: {
+        nameRequired: t('pelago.pipelines.nameRequired', 'Please enter a pipeline name.'),
+        invalidCostCap: t(
+          'pelago.pipelines.invalidCostCap',
+          'Cost cap must be empty (unlimited) or between $0.001 and $500.'
         )
-        return
       }
-      validatedCost = parsedCost
-    }
-    const defaultStateError = validateDefaultStateEntries(defaultStateEntries)
-    if (defaultStateError) {
-      toast.error(defaultStateError)
+    })
+    if (!built.ok) {
+      toast.error(built.error)
       return
     }
-    const defaultState = entriesToDefaultState(defaultStateEntries)
-    const astError = validatePipelineAstStructure(rootNode, defaultState, editing?.pipelineId)
-    if (astError) {
-      toast.error(astError)
-      return
-    }
-    const chosenWorktreeId =
-      runWorktreeId === SHARED_EXPORTS_WORKTREE_VALUE ? null : runWorktreeId
-    let nextSchedule: PelagoPipelineSchedule | null = editing?.schedule
-      ? { ...editing.schedule, enabled: false, worktreeId: chosenWorktreeId }
-      : null
-    if (scheduleEnabled) {
-      const cronTrim = scheduleCron.trim()
-      const tzTrim = scheduleTimezone.trim() || undefined
-      const cronCheck = validatePipelineCron(cronTrim, tzTrim)
-      if (!cronCheck.ok) {
-        toast.error(cronCheck.error)
-        return
-      }
-      const { timezone: _tz, catchUpWindowMinutes: _cu, ...preserved } = editing?.schedule ?? {}
-      nextSchedule = {
-        ...preserved,
-        enabled: true,
-        cron: cronTrim,
-        ...(tzTrim ? { timezone: tzTrim } : {}),
-        ...(scheduleCatchUpMinutes > 0 ? { catchUpWindowMinutes: scheduleCatchUpMinutes } : {}),
-        skipIfRunning: editing?.schedule?.skipIfRunning ?? true,
-        worktreeId: chosenWorktreeId
-      }
-    }
+    const { chosenWorktreeId, payload } = built
     setSaving(true)
     await runWithFinally(
       async () => {
         try {
-          const parsedConc = Math.max(1, Math.min(10, Math.round(Number(maxConcurrentRuns) || 2)))
-          const res = await upsertPelagoPipeline(
-            {
-              ...(editing?.pipelineId ? { pipelineId: editing.pipelineId } : {}),
-              name: trimmedName,
-              description: description.trim() || null,
-              enabled: editing?.enabled ?? true,
-              rootNode,
-              defaultState,
-              schedule: nextSchedule,
-              maxTotalCostUsd: validatedCost,
-              maxConcurrentRuns: parsedConc
-            },
-            target
-          )
+          const res = await upsertPelagoPipeline(payload, target)
           if (res.proposed) {
             toast.info(
               t(
@@ -315,6 +278,9 @@ export function PelagoPipelineComposerSheet({
             scheduleCron={scheduleCron}
             scheduleTimezone={scheduleTimezone}
             scheduleCatchUpMinutes={scheduleCatchUpMinutes}
+            scheduleSkipIfRunning={scheduleSkipIfRunning}
+            scheduleInputEntries={scheduleInputEntries}
+            suggestedInputKeys={suggestedInputKeys}
             onName={setName}
             onDescription={setDescription}
             onMaxTotalCostUsd={setMaxTotalCostUsd}
@@ -323,6 +289,8 @@ export function PelagoPipelineComposerSheet({
             onScheduleCron={setScheduleCron}
             onScheduleTimezone={setScheduleTimezone}
             onScheduleCatchUpMinutes={setScheduleCatchUpMinutes}
+            onScheduleSkipIfRunning={setScheduleSkipIfRunning}
+            onScheduleInputEntries={setScheduleInputEntries}
           />
 
           <PelagoPipelineDefaultStateEditor

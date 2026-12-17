@@ -27,6 +27,7 @@ import {
   exportSnapshotTopicsAndBots,
   listLiveHostBotsForSnapshot
 } from './pelago-company-snapshot-bots-topics'
+import { exportSnapshotGroupMetaFromHost } from './pelago-company-snapshot-group-meta'
 import { exportSnapshotSharedSkills } from './pelago-company-snapshot-skills'
 import {
   fetchPelagoDepartmentMemory,
@@ -143,6 +144,12 @@ export async function exportPelagoCompanySnapshotFromHost(target: PelagoOrgRpcTa
   ])
 
   const botNameById = new Map(liveBots.map((bot) => [bot.id, bot.name]))
+  const snapshotGroupMeta = await exportSnapshotGroupMetaFromHost(
+    target,
+    orgState.groupMeta,
+    liveDepts,
+    botNameById
+  )
   const departments: PelagoSnapshotDepartment[] = liveDepts.map((dept, idx) => {
     const rawHeadName = dept.headBotId ? botNameById.get(dept.headBotId)?.trim() : undefined
     const headBotName = rawHeadName ? sliceAtCodeUnitLimit(rawHeadName, 48) : undefined
@@ -227,6 +234,7 @@ export async function exportPelagoCompanySnapshotFromHost(target: PelagoOrgRpcTa
     ...(topicsAndBots.sharedTopics ? { sharedTopics: topicsAndBots.sharedTopics } : {}),
     ...(skillsExport.sharedSkills ? { sharedSkills: skillsExport.sharedSkills } : {}),
     ...(topicsAndBots.bots ? { bots: topicsAndBots.bots } : {}),
+    ...(snapshotGroupMeta ? { groupMeta: snapshotGroupMeta } : {}),
     // Omit machine-local `defaultSkillProjects` repo IDs/paths.
     sharedDefaults: {
       ...(d.defaultAgent !== undefined ? { defaultAgent: d.defaultAgent } : {}),

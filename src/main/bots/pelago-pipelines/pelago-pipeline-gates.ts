@@ -40,12 +40,12 @@ export type PipelineGateDeps = GroundingGateDeps & {
 }
 
 const MAX_GATE_OUTPUT_BYTES = 16_384
-const SHELL_ENV_ALLOWLIST = new Set([
+export const SHELL_ENV_ALLOWLIST = new Set([
   'PATH', 'Path', 'HOME', 'USERPROFILE', 'HOMEDRIVE', 'HOMEPATH', 'SystemRoot', 'SYSTEMROOT',
   'WINDIR', 'COMSPEC', 'ComSpec', 'PATHEXT', 'TEMP', 'TMP', 'TMPDIR', 'LANG', 'LC_ALL', 'TERM'
 ])
 
-function buildAllowlistedShellEnv(
+export function buildAllowlistedShellEnv(
   runId: string,
   boundVars: Record<string, string>
 ): Record<string, string> {
@@ -55,14 +55,16 @@ function buildAllowlistedShellEnv(
       env[k] = v
     }
   }
-  env.PELAGO_PIPELINE_RUN_ID = runId
+  if (runId) {
+    env.PELAGO_PIPELINE_RUN_ID = runId
+  }
   for (const [k, v] of Object.entries(boundVars)) {
     env[k] = v
   }
   return env
 }
 
-function runIsolatedShellCommand(args: {
+export function runIsolatedShellCommand(args: {
   command: string
   cwd: string
   timeoutMs: number
