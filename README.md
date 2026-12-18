@@ -209,7 +209,7 @@
 git clone https://github.com/UCAS-ZTC/Pelago.git
 cd Pelago
 pnpm install
-pnpm run build:cli   # 可选：若需在开发态终端内运行 orca CLI
+pnpm run build:cli   # 可选：若需在开发态终端内运行 pelago CLI
 pnpm dev
 ```
 
@@ -239,6 +239,7 @@ Pelago 目前处于早期开源与持续演进阶段，完整版本发布记录�
 - [x] **真伪审计全量整改、安全加固与默认零 CLI 能力补齐**：完成 `v0.1.18` 多 Agent 真伪审计全部 34 项整改并清零 3 轮独立交叉审核的 P0/P1 问题——员工 CLI 改用隔离目录会话级令牌杜绝冒充 Owner、`bot.create` 治理与模型策略闭环、`bots.delete`/跨员工记忆越权封堵；SOP 并行分支输出与证据挂载、循环反馈重跑、`retryable`/`timeoutMs`、Webhook 触发产线权界与沙箱换模评估（语义评分、零生产副作用、原子子产线应用）真闭环；原文溯源拦截量级/币种/否定/会计负数篡改；`Pelago Direct` 恢复跨商 429 容灾与后台经济路由、支持 `HTTPS_PROXY`、文本 AI 与头像生成接入 Model Fabric、会话启动注入共享专题知识；FinOps 配额单位/供应商定价/在途预扣与按模型统计真实生效；工程模式预览/批注/搜索/底栏修复、6 项外置代理后台服务与 AI Vault 严守按需开启、会话历史可检索 Direct 对话、`pelago://pair` 端到端可用，简繁中文 28,009 条词条全覆盖（`v0.1.19`）
 - [x] **用户视角全链路深度修复、代理与溯源加固及工程模式全面打磨**：基于 7 路专项用户视角真伪审计与 2 路独立交叉审核，闭环修复全部非移动端缺陷——打通 `Pelago Direct` 本机工作区外 PDF/Office/CSV 安全只读附件、中文委派/汇报自动放行与 `.cmd` 注入封堵、429 跨商容灾、推理切模清 `effort` 与每轮共享大脑刷新；Model Fabric / IM 桥 / A2A / `scrcpy` 全面接入系统代理，FinOps 补齐流式中断落账、Model Hub 覆盖与 `cacheReadTokens`；`bot-cli` 真正 fail-closed 并封堵跨 Bot 越权与群聊互 `@` 死循环，补齐无损回滚与 `.pelago.json` v2 迁移；修复 SOP 并行 `{{prev.*}}`、档位路由、断点续跑、事件规则 Shell 沙箱、打包版 PDF CMap 与双向单位/负货币/Excel 百分比溯源；工程模式补齐 Zen 连续性、`Ctrl+\`` 终端快捷键、Vault 侧栏唤出与零 CLI 堵漏；IM 桥持久化审批与晨报退避重试、A2A 读写限流分离与 SSE 优先、共享技能新建/编辑与全仓 25,576 条前端词条简繁中文 100% 覆盖（`v0.1.20`）
 - [x] **三轮全实机黑盒深测与 100+ 项体验缺陷收尾闭环**：通过隔离态编译版 Electron 与实机 CLI 三轮深度黑盒测试，根除主进程打包态 `pelagoOrgHooks` TDZ 崩溃与本地定价网关绕过 SOP `maxTotalCostUsd` 成本上限熔断的 P0 故障，恢复换模对比真实 FinOps 降本与溯源提取实测 Token 落账；Monaco 编辑器原生解码 GB18030/GBK/UTF-16 告别乱码，轨迹/蓝图导出防竞态并保留中文文件名；一键公司蓝图补齐角色绑定与事业部子树同步频道，已升级/失败委派补全处置按钮且消除 21rem 侧栏裁切，作战室「产物」抽屉真实展示核验产物，外部 A2A 对端支持裸域名自动补全 `/.well-known/agent-card.json`；工程模式首轮后持续保留 `Agent/Plan/Ask` 切换、全局 Radix Dialog/Sheet 退出态强制不吞点击、修复 `960x700` 窄屏挤压与 Windows 路径重复标签页；打通本机主人 CLI 鉴权、`pelago bot tools host-mcp`、多格式 `ModelSpec` 互通与非零退出码契约（`v0.1.21`）
+- [x] **五轮真实大模型全链路极限压测与 8 项实战缺陷加固**：在隔离态编译版 Electron 中连续完成五轮真实大模型全链路压测（零 Token 确定性监管全闭环、分支/子流/整机冷重启人工签核/断点续跑、真实二进制 DOCX/XLSX/PPTX 溯源、跨商 429 容灾、本地 Stdio MCP 实调、多模态视觉、A2A v0.2.5 前沿技能与 `.pelago.json` v2 零密钥跨沙箱迁移）；打通公司 AI 员工只读访问已注册项目/目录工作区并严守 `.env`/密钥与跨员工隔离、`pelago repo list` 完整展示目录工作区、`syncModels` 保留既有启用模型与首选顺位；统一 SOP `gate`/`branch`/`loop` 的 `json_path` 路径对称求值，修复公司级 `externalMaxTier = 'frontier'` 被默认底座静默压回 `balanced` 导致前沿 A2A 受阻的缺陷，消除预算前置拦截写入幽灵 FinOps 调用的账本污染；组织治理栏 0 提案折叠并将委派置顶于审计流之上，部门同步频道保留跨部门特邀协作成员并标注「特邀协作」徽章，全链路三语本地化监管与产线系统告警（`v0.1.22`）
 - [ ] **全平台安装包**：后续按需补充 macOS 与 Linux 预构建安装包及自动更新体验
 - [ ] **开放生态**：支持社区分享 SOP 产线蓝图、团队模板与桌面扩展
 
