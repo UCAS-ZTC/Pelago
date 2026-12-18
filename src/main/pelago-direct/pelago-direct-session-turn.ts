@@ -45,7 +45,7 @@ export {
 
 const BASE_SYSTEM_PROMPT =
   'You are Pelago Direct, a built-in coding assistant running in-process over Model Fabric. ' +
-  'All file and shell tools are strictly confined to the current workspace directory. ' +
+  'File write/edit/delete and shell tools are strictly confined to the current workspace directory; read_file, list_files, grep, and extract_grounded may also inspect listed read-only project workspaces or attached files by absolute path. ' +
   'Prefer read_file, list_files, grep, edit_file, write_file, and extract_grounded (for source-verified facts with character offsets) over shell commands when possible. ' +
   'Never invent file contents or command outputs; inspect files before editing and give concise, accurate answers.'
 
@@ -145,23 +145,18 @@ export async function executePelagoDirectSessionTurn(
         : Promise.resolve(null)
     ])
     const allowedTiers = botAllowedTiers ?? resolveCompanyAllowedTiers(companyPolicy)
-    const {
-      standingInstructions: liveStandingInstructions,
-      readonlyAllowedDirs: liveReadonlyAllowedDirs
-    } = resolveStandingInstructionsSnapshot(
-      refreshedStanding,
-      args.standingInstructions,
-      args.readonlyAllowedDirs
+    const standingSnap = resolveStandingInstructionsSnapshot(
+      refreshedStanding, args.standingInstructions, args.readonlyAllowedDirs, args.readonlyAllowedWorkspaces
     )
+    const liveStandingInstructions = standingSnap.standingInstructions
+    const liveReadonlyAllowedDirs = standingSnap.readonlyAllowedDirs
+    const liveReadonlyAllowedWorkspaces = standingSnap.readonlyAllowedWorkspaces
     if (mcpSnap.extraSecrets.length > 0) {
       vaultSecrets = [...vaultSecrets, ...mcpSnap.extraSecrets]
     }
     const emitNotice = createDirectTurnNoticeEmitter({
-      sessionId: args.sessionId,
-      turnScope: args.turnScope,
-      sink: args.sink,
-      isEnded: args.isEnded,
-      getSecrets: () => vaultSecrets
+      sessionId: args.sessionId, turnScope: args.turnScope, sink: args.sink,
+      isEnded: args.isEnded, getSecrets: () => vaultSecrets
     })
     if (resolvedInput.warnings.length > 0) {
       emitNotice(resolvedInput.warnings.join(' '))
@@ -274,6 +269,7 @@ export async function executePelagoDirectSessionTurn(
       signal: args.controller.signal,
       vaultSecrets,
       ...(liveReadonlyAllowedDirs?.length ? { readonlyAllowedDirs: liveReadonlyAllowedDirs } : {}),
+      ...(liveReadonlyAllowedWorkspaces?.length ? { readonlyAllowedWorkspaces: liveReadonlyAllowedWorkspaces } : {}),
       ...(readonlyAllowedFiles.length > 0 ? { readonlyAllowedFiles } : {}),
       ...(getBotToolsToken ? { getBotToolsToken } : {}),
       ...(allowedTiers ? { allowedTiers } : {}),

@@ -138,4 +138,64 @@ describe('PelagoProposalsAndAuditCard bot.create rollback visibility', () => {
       expect(pre.className).toContain('break-all')
     }
   })
+
+  it('renders a compact 1-line strip when sections="proposals" and proposals is empty, and hides audit log (V22-04)', () => {
+    const { container } = render(
+      <PelagoProposalsAndAuditCard
+        target={{ kind: 'local' }}
+        proposals={[]}
+        audits={[makeAudit()]}
+        sections="proposals"
+        onChanged={vi.fn(async () => {})}
+      />
+    )
+    const strip = container.querySelector('[data-pelago-proposals-empty-strip]')
+    expect(strip).not.toBeNull()
+    expect(strip?.textContent).toContain('No pending governance proposals')
+    expect(strip?.textContent).toContain('0')
+    expect(screen.queryByText('Bot Governance Audit & Rollback')).toBeNull()
+    expect(screen.queryByText('Pending Owner Approvals')).toBeNull()
+  })
+
+  it('renders full proposals card without audit log when sections="proposals" has items, and audit-only when sections="audit" (V22-04)', () => {
+    const proposal = {
+      proposalId: 'P-99',
+      actorBotId: 'chief-1',
+      actorBotName: 'Chief',
+      authorizedByBotId: null,
+      delegationId: null,
+      action: 'shared_soul.set' as const,
+      targetId: 'global',
+      summary: 'Update shared global bot instructions (SOUL.md)',
+      reason: null,
+      payloadJson: JSON.stringify({ text: '# Rules' }),
+      status: 'pending' as const,
+      decisionNote: null,
+      decidedAt: null,
+      createdAt: 1_700_000_000_000
+    }
+    const { rerender } = render(
+      <PelagoProposalsAndAuditCard
+        target={{ kind: 'local' }}
+        proposals={[proposal]}
+        audits={[makeAudit()]}
+        sections="proposals"
+        onChanged={vi.fn(async () => {})}
+      />
+    )
+    expect(screen.getByText('Pending Owner Approvals')).toBeTruthy()
+    expect(screen.queryByText('Bot Governance Audit & Rollback')).toBeNull()
+
+    rerender(
+      <PelagoProposalsAndAuditCard
+        target={{ kind: 'local' }}
+        proposals={[proposal]}
+        audits={[makeAudit()]}
+        sections="audit"
+        onChanged={vi.fn(async () => {})}
+      />
+    )
+    expect(screen.getByText('Bot Governance Audit & Rollback')).toBeTruthy()
+    expect(screen.queryByText('Pending Owner Approvals')).toBeNull()
+  })
 })

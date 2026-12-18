@@ -14,6 +14,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
 import type { PelagoDelegationRecord } from '../../../../shared/ztc-bots/pelago-delegation-contract'
 import type { PelagoDelegationGrantScope } from '../../../../shared/ztc-bots/pelago-org-schema'
+import { formatLocalizedDelegationNote } from './pelago-delegation-localized-messages'
 
 const GRANT_FALLBACKS: Record<PelagoDelegationGrantScope, string> = {
   manage_own_rules: 'Own Event Rules',
@@ -275,7 +276,7 @@ export function PelagoDelegationRow({
               : 'line-clamp-2 min-w-0 break-words text-xs text-destructive'
           }
         >
-          {item.lastError}
+          {formatLocalizedDelegationNote(t, item.lastError)}
         </p>
       ) : null}
 
@@ -300,7 +301,9 @@ export function PelagoDelegationRow({
               <span className="font-medium text-muted-foreground">
                 {t('ztc.org.delegation.feedbackLabel', 'Feedback: ')}
               </span>
-              <span className="text-foreground">{item.feedback}</span>
+              <span className="text-foreground">
+                {formatLocalizedDelegationNote(t, item.feedback)}
+              </span>
             </div>
           ) : null}
           {item.resultJson ? (

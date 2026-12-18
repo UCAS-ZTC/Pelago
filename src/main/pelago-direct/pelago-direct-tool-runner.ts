@@ -30,6 +30,7 @@ import {
 } from './pelago-direct-path-sandbox'
 import type { PelagoRoutableTier } from '../../shared/ztc-bots/pelago-model-registry-schema'
 import type { PelagoVerifiedArtifact } from '../../shared/ztc-bots/pelago-verified-artifact-contract'
+import type { RegisteredReadableWorkspace } from '../bots/pelago-registered-workspaces'
 import type { ModelFabricRuntimeService } from '../model-fabric/model-fabric-runtime-service'
 import { execDirectExtractGrounded } from './pelago-direct-extract-tool'
 import { execDirectGrep, execDirectListFiles } from './pelago-direct-search-tools'
@@ -57,6 +58,7 @@ export type DirectToolRunContext = {
   vaultSecrets?: readonly string[]
   readonlyAllowedDirs?: readonly string[]
   readonlyAllowedFiles?: readonly string[]
+  readonlyAllowedWorkspaces?: readonly RegisteredReadableWorkspace[]
   allowedTiers?: readonly PelagoRoutableTier[]
   modelFabricService?: Pick<ModelFabricRuntimeService, 'streamIr' | 'completeIrText' | 'store'>
   checkBudgetHardLocked?: () => Promise<string | null> | string | null

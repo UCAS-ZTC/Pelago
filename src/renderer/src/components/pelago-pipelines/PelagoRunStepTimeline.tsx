@@ -25,7 +25,10 @@ import type {
   ZtcEvidenceRef
 } from '../../../../shared/ztc-bots/pelago-verified-artifact-contract'
 import { PelagoVerificationBadge } from '../pelago-evidence/PelagoEvidenceDrawer'
-import { formatLocalizedGateReason } from './pelago-pipeline-localized-messages'
+import {
+  formatLocalizedGateReason,
+  formatLocalizedPipelineRunError
+} from './pelago-pipeline-localized-messages'
 import { formatStepOutputText } from './pelago-pipeline-run-export'
 import { formatPipelineDuration, formatPipelineDurationMs } from './pelago-pipeline-status-styles'
 
@@ -353,7 +356,7 @@ export function PelagoRunStepTimeline({
 
               {active.errorMessage && !active.gateResult ? (
                 <p className="rounded-md bg-destructive/10 px-2.5 py-1.5 text-2xs text-destructive">
-                  {active.errorMessage}
+                  {formatLocalizedPipelineRunError(t, active.errorMessage)}
                 </p>
               ) : null}
             </div>

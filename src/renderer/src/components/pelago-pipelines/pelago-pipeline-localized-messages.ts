@@ -1,170 +1,146 @@
-// Localized UI formatters for SOP pipeline gate reasons and blueprint import validation errors.
+// Localized UI formatters for SOP pipeline gate reasons, run errors, and blueprint import errors.
 import type { Translate } from '@/i18n/use-translate'
 import type { PelagoBlueprintParseErrorCode } from '../../../../shared/ztc-bots/pelago-pipeline-blueprint-memory'
-import type { PelagoPipelineGateResult } from '../../../../shared/ztc-bots/pelago-pipeline-contract'
+import { formatLocalizedGateReason } from './pelago-pipeline-gate-reason-messages'
 
-function formatByGateReasonCode(
-  t: Translate,
-  code: string,
-  params: Readonly<Record<string, string | number>> | undefined
-): string | null {
-  const p = params ?? {}
-  switch (code) {
-    case 'json_passed':
-      return t('pelago.pipelines.gateReason.jsonPassed', 'JSON condition gate passed (0 tokens).')
-    case 'json_missing_keys':
-      return t('pelago.pipelines.gateReason.jsonMissingKeys', 'Missing required keys: {{keys}}', {
-        keys: String(p.keys ?? '')
-      })
-    case 'json_failed':
-      return t('pelago.pipelines.gateReason.jsonFailed', 'JSON condition evaluated to false.')
-    case 'shell_skipped_dry_run':
-      return t(
-        'pelago.pipelines.gateReason.shellSkippedDryRun',
-        'Dry-run eval mode: shell gate skipped (not executed).'
-      )
-    case 'shell_passed':
-      return t('pelago.pipelines.gateReason.shellPassed', 'Shell gate exited {{code}}.', {
-        code: String(p.code ?? 0)
-      })
-    case 'shell_timed_out':
-      return t('pelago.pipelines.gateReason.shellTimedOut', 'Shell gate timed out after {{ms}}ms.', {
-        ms: String(p.ms ?? 0)
-      })
-    case 'shell_failed':
-      return t(
-        'pelago.pipelines.gateReason.shellFailed',
-        'Shell gate exited {{code}} (expected {{expected}}): {{detail}}',
-        {
-          code: String(p.code ?? 'null'),
-          expected: String(p.expected ?? 0),
-          detail: String(p.detail ?? '')
-        }
-      )
-    case 'awaiting_approval':
-      return t('pelago.pipelines.gateReason.awaitingApproval', 'Awaiting human approval: {{title}}', {
-        title: String(p.title ?? '')
-      })
-    case 'grounding_no_artifact':
-      return t(
-        'pelago.pipelines.gateReason.groundingNoArtifact',
-        'No VerifiedArtifact produced for grounding check.'
-      )
-    case 'grounding_missing_artifacts':
-      return t(
-        'pelago.pipelines.gateReason.groundingMissingArtifacts',
-        'Referenced VerifiedArtifacts missing or expired ({{found}}/{{total}} found).',
-        { found: String(p.found ?? 0), total: String(p.total ?? 0) }
-      )
-    case 'grounding_summary_failed':
-      return t(
-        'pelago.pipelines.gateReason.groundingSummaryFailed',
-        'Could not compute grounding verification summary.'
-      )
-    case 'grounding_passed':
-      return t(
-        'pelago.pipelines.gateReason.groundingPassed',
-        'Passed · grounding rate {{pct}}% ({{grounded}}/{{total}} claims)',
-        {
-          pct: String(p.pct ?? 0),
-          grounded: String(p.grounded ?? 0),
-          total: String(p.total ?? 0)
-        }
-      )
-    case 'grounding_failed':
-      return t('pelago.pipelines.gateReason.groundingFailed', 'Grounding gate missed: {{detail}}', {
-        detail: String(p.detail ?? '')
-      })
-    default:
-      return null
+export { formatLocalizedGateReason }
+
+function formatRunErrorInternal(t: Translate, errorMessage: string, depth: number): string {
+  const trimmed = errorMessage.trim()
+  if (!trimmed) {
+    return errorMessage
   }
+  const gateFailed = /^Gate "([\s\S]+?)" failed: ([\s\S]+)$/.exec(trimmed)
+  if (gateFailed) {
+    return t('pelago.pipelines.runError.gateFailed', 'Gate "{{title}}" failed: {{reason}}', {
+      title: gateFailed[1]!,
+      reason: formatLocalizedGateReason(t, { reason: gateFailed[2]! })
+    })
+  }
+  if (trimmed === 'Gate rejected by owner.') {
+    return t('pelago.pipelines.runError.gateRejected', 'Gate rejected by owner.')
+  }
+  const gateRejected = /^Gate rejected: ([\s\S]+)$/.exec(trimmed)
+  if (gateRejected) {
+    return t('pelago.pipelines.runError.gateRejectedWithNote', 'Gate rejected: {{note}}', {
+      note: gateRejected[1]!
+    })
+  }
+  if (
+    trimmed === 'Human approval gate timed out.' ||
+    trimmed === 'Human approval gate timed out and the run has failed.'
+  ) {
+    return t('pelago.pipelines.runError.approvalTimedOut', 'Human approval gate timed out.')
+  }
+  const costCap = /^Pipeline cost \$([0-9.]+) reached maxTotalCostUsd \(\$([0-9.]+)\)\.$/.exec(
+    trimmed
+  )
+  if (costCap) {
+    return t(
+      'pelago.pipelines.runError.costCapExceeded',
+      'Pipeline cost ${{cost}} reached cost cap (${{cap}}).',
+      { cost: costCap[1]!, cap: costCap[2]! }
+    )
+  }
+  const maxDuration = /^Pipeline run exceeded maxDurationMs \((\d+)ms\)\.$/.exec(trimmed)
+  if (maxDuration) {
+    return t(
+      'pelago.pipelines.runError.maxDurationExceeded',
+      'Pipeline run exceeded max duration ({{ms}}ms).',
+      { ms: maxDuration[1]! }
+    )
+  }
+  const maxSteps = /^Pipeline run exceeded max step executions \((\d+)\)\.$/.exec(trimmed)
+  if (maxSteps) {
+    return t(
+      'pelago.pipelines.runError.maxStepsExceeded',
+      'Pipeline run exceeded max step executions ({{max}}).',
+      { max: maxSteps[1]! }
+    )
+  }
+  if (/^Canceled by owner\.?$/.test(trimmed)) {
+    return t('pelago.pipelines.runError.canceledByOwner', 'Canceled by owner.')
+  }
+  if (trimmed === 'Pipeline run canceled.') {
+    return t('pelago.pipelines.runError.runCanceled', 'Pipeline run canceled.')
+  }
+  const parentCanceled = /^Parent pipeline canceled: ([\s\S]+)$/.exec(trimmed)
+  if (parentCanceled) {
+    const innerReason =
+      depth < 3 ? formatRunErrorInternal(t, parentCanceled[1]!, depth + 1) : parentCanceled[1]!
+    return t('pelago.pipelines.runError.parentCanceled', 'Parent pipeline canceled: {{reason}}', {
+      reason: innerReason
+    })
+  }
+  if (/^Paused by owner\.?$/.test(trimmed)) {
+    return t('pelago.pipelines.runError.pausedByOwner', 'Paused by owner.')
+  }
+  if (trimmed === 'Host restarted while step was in flight.') {
+    return t(
+      'pelago.pipelines.runError.hostRestarted',
+      'Host restarted while step was in flight.'
+    )
+  }
+  const loopExhausted = /^Loop "([\s\S]+?)" exhausted (\d+) iterations: ([\s\S]*)$/.exec(trimmed)
+  if (loopExhausted) {
+    const rawFeedback = loopExhausted[3]!.trim()
+    const feedback = rawFeedback ? formatLocalizedGateReason(t, { reason: rawFeedback }) : ''
+    return t(
+      'pelago.pipelines.runError.loopExhausted',
+      'Loop "{{title}}" exhausted {{max}} iterations: {{feedback}}',
+      { title: loopExhausted[1]!, max: loopExhausted[2]!, feedback }
+    )
+  }
+  const botNotFound = /^Step "([\s\S]+?)" target bot not found: ([\s\S]+)$/.exec(trimmed)
+  if (botNotFound) {
+    return t(
+      'pelago.pipelines.runError.stepBotNotFound',
+      'Step "{{title}}" target bot not found: {{target}}',
+      { title: botNotFound[1]!, target: botNotFound[2]! }
+    )
+  }
+  const botPaused = /^Step "([\s\S]+?)" cannot run because bot "([\s\S]+?)" is paused\.$/.exec(
+    trimmed
+  )
+  if (botPaused) {
+    return t(
+      'pelago.pipelines.runError.stepBotPaused',
+      'Step "{{title}}" cannot run because bot "{{bot}}" is paused.',
+      { title: botPaused[1]!, bot: botPaused[2]! }
+    )
+  }
+  const tierExceeded =
+    /^Model "([\s\S]+?)" \(tier ([a-z]+)\) exceeds policy ceiling \(([a-z]+)\)\.$/.exec(trimmed)
+  if (tierExceeded) {
+    return t(
+      'pelago.pipelines.runError.modelExceedsTierCeiling',
+      'Model "{{model}}" (tier {{tier}}) exceeds policy ceiling ({{ceiling}}).',
+      { model: tierExceeded[1]!, tier: tierExceeded[2]!, ceiling: tierExceeded[3]! }
+    )
+  }
+  const noModelInCeiling =
+    /^No authorized, healthy model is available within tier ceiling "([a-z]+)"( \(budget locked to economy\))?\./.exec(
+      trimmed
+    )
+  if (noModelInCeiling) {
+    return noModelInCeiling[2]
+      ? t(
+          'pelago.pipelines.runError.noModelInTierCeilingBudgetLocked',
+          'No authorized, healthy model is available within tier ceiling "{{ceiling}}" (budget locked to economy). Check Models & Routing -> Model Tiers & Routing.',
+          { ceiling: noModelInCeiling[1]! }
+        )
+      : t(
+          'pelago.pipelines.runError.noModelInTierCeiling',
+          'No authorized, healthy model is available within tier ceiling "{{ceiling}}". Check Models & Routing -> Model Tiers & Routing.',
+          { ceiling: noModelInCeiling[1]! }
+        )
+  }
+  return errorMessage
 }
 
-function inferLegacyGateReason(
-  reason: string
-): { code: string; params?: Record<string, string | number> } | null {
-  if (reason === 'JSON condition gate passed (0 tokens).') {
-    return { code: 'json_passed' }
-  }
-  if (reason === 'JSON condition evaluated to false.') {
-    return { code: 'json_failed' }
-  }
-  if (reason.startsWith('Missing required keys: ')) {
-    return { code: 'json_missing_keys', params: { keys: reason.slice('Missing required keys: '.length) } }
-  }
-  if (reason === 'Dry-run eval mode: shell gate skipped (not executed).') {
-    return { code: 'shell_skipped_dry_run' }
-  }
-  const shellTimeout = /^Shell gate timed out after (\d+)ms$/.exec(reason)
-  if (shellTimeout) {
-    return { code: 'shell_timed_out', params: { ms: shellTimeout[1]! } }
-  }
-  const shellFailed = /^Shell gate exited (\S+) \(expected (-?\d+)\): ([\s\S]*)$/.exec(reason)
-  if (shellFailed) {
-    return {
-      code: 'shell_failed',
-      params: { code: shellFailed[1]!, expected: shellFailed[2]!, detail: shellFailed[3]! }
-    }
-  }
-  const shellPassed = /^Shell gate exited (-?\d+)$/.exec(reason)
-  if (shellPassed) {
-    return { code: 'shell_passed', params: { code: shellPassed[1]! } }
-  }
-  if (reason.startsWith('Awaiting human approval: ')) {
-    return {
-      code: 'awaiting_approval',
-      params: { title: reason.slice('Awaiting human approval: '.length) }
-    }
-  }
-  if (reason === 'No VerifiedArtifact produced for grounding check.') {
-    return { code: 'grounding_no_artifact' }
-  }
-  const missingArts =
-    /^Referenced VerifiedArtifacts missing or expired \((\d+)\/(\d+) found\)\.$/.exec(reason)
-  if (missingArts) {
-    return {
-      code: 'grounding_missing_artifacts',
-      params: { found: missingArts[1]!, total: missingArts[2]! }
-    }
-  }
-  if (reason === 'Could not compute grounding verification summary.') {
-    return { code: 'grounding_summary_failed' }
-  }
-  const groundingPass = /^Passed · groundingRate (\d+)% \((\d+)\/(\d+) claims\)$/.exec(reason)
-  if (groundingPass) {
-    return {
-      code: 'grounding_passed',
-      params: { pct: groundingPass[1]!, grounded: groundingPass[2]!, total: groundingPass[3]! }
-    }
-  }
-  if (reason.startsWith('Grounding gate missed: ')) {
-    return {
-      code: 'grounding_failed',
-      params: { detail: reason.slice('Grounding gate missed: '.length) }
-    }
-  }
-  return null
-}
-
-/** Localizes both structured `reasonCode` gate results and legacy persisted English gate reason strings. */
-export function formatLocalizedGateReason(
-  t: Translate,
-  gateResult: Pick<PelagoPipelineGateResult, 'reason' | 'reasonCode' | 'reasonParams'>
-): string {
-  if (gateResult.reasonCode) {
-    const formatted = formatByGateReasonCode(t, gateResult.reasonCode, gateResult.reasonParams)
-    if (formatted !== null) {
-      return formatted
-    }
-  }
-  const inferred = inferLegacyGateReason(gateResult.reason)
-  if (inferred) {
-    const formatted = formatByGateReasonCode(t, inferred.code, inferred.params)
-    if (formatted !== null) {
-      return formatted
-    }
-  }
-  return gateResult.reason
+/** Localizes common backend pipeline run/step error strings while preserving custom/unknown errors verbatim. */
+export function formatLocalizedPipelineRunError(t: Translate, errorMessage: string): string {
+  return formatRunErrorInternal(t, errorMessage, 0)
 }
 
 /** Localizes blueprint JSON parse/validation errors in the Import dialog while preserving backend error details. */

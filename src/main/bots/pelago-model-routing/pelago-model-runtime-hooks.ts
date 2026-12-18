@@ -158,9 +158,12 @@ export function recordAndHandleBotTurnEnd(
     const resolvedTier = stats.tier ?? (isRoutableTier(cachedTier) ? cachedTier : undefined)
 
     const hadMeasuredFabricUsage = await consumeSessionModelFabricMeasuredUsage(sessionId)
+    const isPreFlightFailureWithoutOutput =
+      ended?.outcome === 'failure' && stats.outputChars === 0
     if (
       !hadMeasuredFabricUsage &&
       !isTrackedModelSubrunSession(sessionId) &&
+      !isPreFlightFailureWithoutOutput &&
       (stats.inputChars > 0 || stats.outputChars > 0)
     ) {
       await recordBotModelUsageSafe({

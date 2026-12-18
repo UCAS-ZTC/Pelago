@@ -11,6 +11,7 @@ import type {
 } from '../../shared/ztc-bots/pelago-model-registry-schema'
 import type { PelagoVerifiedArtifact } from '../../shared/ztc-bots/pelago-verified-artifact-contract'
 import type { ReadOnlySessionMode } from '../bots/bot-look-around-policy'
+import type { RegisteredReadableWorkspace } from '../bots/pelago-registered-workspaces'
 import type { AgentSessionJournalReads } from '../native-chat/agent-session-journal/journal-reads'
 import type { StructuredAgentSessionEventSink } from '../native-chat/agent-session-wire/journal-ingress/structured-agent-session-event-sink'
 import type { StructuredAgentSessionLifecycleEvent } from '../native-chat/agent-session-wire/providers/structured-agent-session-adapter'
@@ -49,6 +50,7 @@ export type PelagoDirectSessionDeps = {
   standingInstructions: string | null
   refreshStandingInstructions?: () => Promise<DirectStandingInstructionsSnapshot | string | null>
   readonlyAllowedDirs?: readonly string[]
+  readonlyAllowedWorkspaces?: readonly RegisteredReadableWorkspace[]
   attachmentStoreRoot?: string | null
   isAttachmentUploadClaimed?: SessionUploadClaimChecker
   initialOptions: Readonly<Record<string, string>>
@@ -68,6 +70,7 @@ export type PelagoDirectAdapterDeps = {
   resolveBotAllowedTiers?: (bot: Bot) => Promise<readonly PelagoRoutableTier[]>
   listDepartments?: () => Promise<readonly PelagoDepartmentRecord[]>
   listBots?: () => readonly Bot[]
+  listRegisteredWorkspaces?: () => Promise<readonly RegisteredReadableWorkspace[]>
   readUiLanguage?: () => string | undefined
   attachmentStoreRoot?: string | null
   isAttachmentUploadClaimed?: AttachmentUploadClaimChecker
@@ -89,6 +92,7 @@ export type RunPelagoDirectSessionTurnParams = {
   standingInstructions: string | null
   refreshStandingInstructions?: () => Promise<DirectStandingInstructionsSnapshot | string | null>
   readonlyAllowedDirs?: readonly string[]
+  readonlyAllowedWorkspaces?: readonly RegisteredReadableWorkspace[]
   attachmentStoreRoot?: string | null
   isAttachmentUploadClaimed?: SessionUploadClaimChecker
   sessionAttachedCache?: PelagoDirectAttachedFilesCache

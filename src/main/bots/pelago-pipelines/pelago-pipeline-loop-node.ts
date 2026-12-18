@@ -1,6 +1,6 @@
 // Bounded Maker-Checker Loop AST executor for PelagoPipelineEngine.
 import type { PelagoPipelineLoopNode } from '../../../shared/ztc-bots/pelago-pipeline-contract'
-import { evaluateJsonCondition } from '../../../shared/ztc-events/ztc-json-path-evaluator'
+import { evaluatePipelineJsonCondition } from './pelago-pipeline-condition-eval'
 import {
   clearDescendantLoopTransientState,
   markPipelineNodeCompleted
@@ -154,7 +154,7 @@ export async function executeLoopNode(
 
       if (!bounced) {
         const exitMet = node.exitWhen
-          ? evaluateJsonCondition(node.exitWhen, buildPipelineEvalRoot(ctx))
+          ? evaluatePipelineJsonCondition(node.exitWhen, buildPipelineEvalRoot(ctx))
           : true
         if (exitMet) {
           ctx.loopContext = prevLoop

@@ -4,6 +4,7 @@ import { Badge } from '@/components/ui/badge'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import type { PelagoPipelineEvalReport } from '../../../../shared/ztc-bots/pelago-pipeline-contract'
+import { formatLocalizedPipelineRunError } from './pelago-pipeline-localized-messages'
 import { pelagoTaskStateBadgeVariant, pelagoTaskStateLabel } from './pelago-pipeline-status-styles'
 
 export function PelagoPipelineEvalReportCard({
@@ -163,7 +164,9 @@ export function PelagoPipelineEvalReportCard({
                   ${c.baselineCostUsd.toFixed(4)} → ${c.candidateCostUsd.toFixed(4)}
                 </span>
                 {c.errorMessage ? (
-                  <span className="max-w-44 truncate text-destructive">{c.errorMessage}</span>
+                  <span className="max-w-44 truncate text-destructive">
+                    {formatLocalizedPipelineRunError(t, c.errorMessage)}
+                  </span>
                 ) : null}
               </div>
             </li>

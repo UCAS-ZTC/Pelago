@@ -32,6 +32,7 @@ function createPelagoDirectAdapter(
     resolveBotAllowedTiers: context.deps.resolveEffectiveBotAllowedTiers,
     listDepartments: context.deps.listDepartments,
     listBots: context.deps.listBots,
+    listRegisteredWorkspaces: context.deps.listRegisteredWorkspaces,
     readUiLanguage: context.deps.readUiLanguage,
     attachmentStoreRoot: agentSessionAttachmentStoreRoot(context.deps.stateDirectory),
     isAttachmentUploadClaimed,

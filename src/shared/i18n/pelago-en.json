@@ -238,7 +238,8 @@
         "desc": "Configure this employee’s title, department, and founder-only governance authority overrides."
       },
       "proposals": {
-        "title": "Governance proposals awaiting founder review"
+        "title": "Governance proposals awaiting founder review",
+        "emptyCompact": "No pending governance proposals"
       },
       "role": {
         "member": "Member"
@@ -264,7 +265,12 @@
         "empty": "No delegations yet. Click \"Dispatch\" on any employee above or let your Chief of Staff dispatch tasks.",
         "dismiss": "Close",
         "dismissedToast": "Delegation closed.",
-        "canceledToast": "Delegation canceled."
+        "canceledToast": "Delegation canceled.",
+        "systemError": {
+          "botPaused": "{{bot}} was paused.",
+          "stalled": "No progress for {{elapsed}} min (timeout {{timeout}}m).",
+          "failFastCanceled": "Canceled by batch fail-fast ({{triggerId}}): {{reason}}"
+        }
       },
       "saveBtn": "Save",
       "dept": {
@@ -1923,7 +1929,8 @@
       "artifactsLoading": "Loading verified artifacts…",
       "artifactsEmpty": "No verified artifacts yet. Deliverables verified or extracted by channel members will appear here.",
       "openAllArtifacts": "Open Artifacts",
-      "viewAllArtifactsCount": "View all {{count}} artifacts"
+      "viewAllArtifactsCount": "View all {{count}} artifacts",
+      "invitedCollaborator": "Invited"
     },
     "quotaBar": {
       "styleTitle": "Quota bar style",
@@ -3094,7 +3101,27 @@
       "importErrorForbiddenKeys": "Pipeline blueprint contains forbidden prototype keys or exceeds max nesting depth.",
       "importErrorSchemaInvalid": "Invalid pipeline blueprint format: {{detail}}",
       "importErrorRedactionInvalid": "Invalid blueprint after redaction: {{detail}}",
-      "importErrorAstInvalid": "Invalid pipeline structure: {{detail}}"
+      "importErrorAstInvalid": "Invalid pipeline structure: {{detail}}",
+      "runError": {
+        "gateFailed": "Gate \"{{title}}\" failed: {{reason}}",
+        "gateRejected": "Gate rejected by owner.",
+        "gateRejectedWithNote": "Gate rejected: {{note}}",
+        "approvalTimedOut": "Human approval gate timed out.",
+        "costCapExceeded": "Pipeline cost ${{cost}} reached cost cap (${{cap}}).",
+        "maxDurationExceeded": "Pipeline run exceeded max duration ({{ms}}ms).",
+        "maxStepsExceeded": "Pipeline run exceeded max step executions ({{max}}).",
+        "canceledByOwner": "Canceled by owner.",
+        "runCanceled": "Pipeline run canceled.",
+        "parentCanceled": "Parent pipeline canceled: {{reason}}",
+        "pausedByOwner": "Paused by owner.",
+        "hostRestarted": "Host restarted while step was in flight.",
+        "loopExhausted": "Loop \"{{title}}\" exhausted {{max}} iterations: {{feedback}}",
+        "stepBotNotFound": "Step \"{{title}}\" target bot not found: {{target}}",
+        "stepBotPaused": "Step \"{{title}}\" cannot run because bot \"{{bot}}\" is paused.",
+        "modelExceedsTierCeiling": "Model \"{{model}}\" (tier {{tier}}) exceeds policy ceiling ({{ceiling}}).",
+        "noModelInTierCeiling": "No authorized, healthy model is available within tier ceiling \"{{ceiling}}\". Check Models & Routing -> Model Tiers & Routing.",
+        "noModelInTierCeilingBudgetLocked": "No authorized, healthy model is available within tier ceiling \"{{ceiling}}\" (budget locked to economy). Check Models & Routing -> Model Tiers & Routing."
+      }
     },
     "a2a": {
       "loadFailed": "Failed to load Cross-Team A2A settings.",

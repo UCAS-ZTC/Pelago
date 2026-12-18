@@ -2605,7 +2605,8 @@
         "approve": "核准生效",
         "reject": "駁回",
         "approvedToast": "治理提案已核准並立即生效。",
-        "rejectedToast": "已駁回該治理提案。"
+        "rejectedToast": "已駁回該治理提案。",
+        "emptyCompact": "暫無待審批治理提案"
       },
       "audit": {
         "title": "員工設定變更稽核與一鍵回滾",
@@ -2665,7 +2666,12 @@
         },
         "dismiss": "關閉",
         "dismissedToast": "委派已關閉。",
-        "canceledToast": "委派已中止。"
+        "canceledToast": "委派已中止。",
+        "systemError": {
+          "botPaused": "{{bot}} 已被暫停。",
+          "stalled": "已超過 {{elapsed}} 分鐘無進展（逾時門檻 {{timeout}} 分鐘）。",
+          "failFastCanceled": "同批任務（{{triggerId}}）觸發快速熔斷取消：{{reason}}"
+        }
       },
       "reportsToOwnerNamed": "直屬{{owner}}",
       "setAsChiefNamed": "設為{{label}}",
@@ -5297,7 +5303,8 @@
       "artifactsLoading": "正在載入核驗產物…",
       "artifactsEmpty": "暫無核驗產物。頻道成員提取或核驗的交付物將自動彙總於此。",
       "openAllArtifacts": "前往產物庫",
-      "viewAllArtifactsCount": "檢視全部 {{count}} 份產物"
+      "viewAllArtifactsCount": "檢視全部 {{count}} 份產物",
+      "invitedCollaborator": "特邀協作"
     },
     "quotaBar": {
       "styleTitle": "額度狀態列形態",
@@ -6548,7 +6555,27 @@
       "importErrorForbiddenKeys": "產線藍圖包含非法原型鍵或超過最大巢狀深度。",
       "importErrorSchemaInvalid": "產線藍圖格式無效：{{detail}}",
       "importErrorRedactionInvalid": "去識別化後藍圖驗證失敗：{{detail}}",
-      "importErrorAstInvalid": "產線結構無效：{{detail}}"
+      "importErrorAstInvalid": "產線結構無效：{{detail}}",
+      "runError": {
+        "gateFailed": "閘門「{{title}}」未通過：{{reason}}",
+        "gateRejected": "審批閘門已被負責人駁回。",
+        "gateRejectedWithNote": "審批閘門已駁回：{{note}}",
+        "approvalTimedOut": "人工審批閘門已逾時，本次執行失敗。",
+        "costCapExceeded": "產線累計成本 ${{cost}} 已達到成本上限（${{cap}}）。",
+        "maxDurationExceeded": "產線執行超出最大時長限制（{{ms}}ms）。",
+        "maxStepsExceeded": "產線執行超出最大步驟執行次數限制（{{max}}）。",
+        "canceledByOwner": "已由負責人取消。",
+        "runCanceled": "產線執行已取消。",
+        "parentCanceled": "父產線已取消：{{reason}}",
+        "pausedByOwner": "已由負責人暫停。",
+        "hostRestarted": "步驟執行期間主機重啟，已中斷。",
+        "loopExhausted": "迴圈「{{title}}」已耗盡 {{max}} 次疊代：{{feedback}}",
+        "stepBotNotFound": "步驟「{{title}}」未找到目標成員：{{target}}",
+        "stepBotPaused": "步驟「{{title}}」無法執行：成員「{{bot}}」已暫停。",
+        "modelExceedsTierCeiling": "模型「{{model}}」（{{tier}} 檔）超出目前策略檔位上限（{{ceiling}} 檔）。",
+        "noModelInTierCeiling": "在目前檔位上限（{{ceiling}} 檔）內找不到可用且已授權的模型，請前往「模型與路由 → 模型分級與路由策略」檢查設定。",
+        "noModelInTierCeilingBudgetLocked": "在目前檔位上限（{{ceiling}} 檔，因預算硬上限已鎖定為經濟檔）內找不到可用且已授權的模型，請前往「模型與路由 → 模型分級與路由策略」檢查設定。"
+      }
     },
     "a2a": {
       "loadFailed": "載入跨團隊 A2A 設定失敗。",

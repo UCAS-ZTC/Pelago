@@ -91,46 +91,67 @@ function parseDiscoveredPage(
     : null
 }
 
-/** Merges discovered models with user edits, reserving capacity so manual models are never dropped at cap. */
+/**
+ * Merges discovered models without hijacking existing order or selection.
+ * Preserves all existing models and settings in order; appends new models with `enabled: false`
+ * whenever at least one existing model is already enabled (`enabled: true` only when 0 are enabled).
+ */
 export function mergeDiscoveredModels(
   existing: readonly ModelFabricModelEntry[],
   discovered: readonly ModelFabricModelEntry[]
 ): ModelFabricModelEntry[] {
-  const byFolded = new Map(existing.map((entry) => [entry.id.trim().toLowerCase(), entry]))
-  const discoveredFolded = new Set<string>()
+  const discoveredByFolded = new Map<string, ModelFabricModelEntry>()
   const uniqueDiscovered: ModelFabricModelEntry[] = []
 
   for (const item of discovered) {
     const folded = item.id.trim().toLowerCase()
-    if (!folded || discoveredFolded.has(folded)) {
+    if (!folded || discoveredByFolded.has(folded)) {
       continue
     }
-    discoveredFolded.add(folded)
+    discoveredByFolded.set(folded, item)
     uniqueDiscovered.push(item)
   }
 
-  const manualOnly = existing.filter(
-    (entry) => entry.discovered !== true && !discoveredFolded.has(entry.id.trim().toLowerCase())
-  )
-  const discoveredBudget = Math.max(0, MAX_DISCOVERED_MODELS - manualOnly.length)
+  const hasExistingEnabled = existing.some((entry) => entry.enabled !== false)
+  const seenFolded = new Set<string>()
   const merged: ModelFabricModelEntry[] = []
 
-  for (const item of uniqueDiscovered.slice(0, discoveredBudget)) {
-    const prior = byFolded.get(item.id.trim().toLowerCase())
+  for (const entry of existing) {
+    if (merged.length >= MAX_DISCOVERED_MODELS) {
+      break
+    }
+    const folded = entry.id.trim().toLowerCase()
+    if (!folded || seenFolded.has(folded)) {
+      continue
+    }
+    seenFolded.add(folded)
+    const hit = discoveredByFolded.get(folded)
     merged.push(
-      prior
+      hit
         ? {
-            ...prior,
-            id: item.id,
-            discovered: true,
-            ...(!prior.displayName && item.displayName ? { displayName: item.displayName } : {}),
-            ...(item.isRouteGroup ? { isRouteGroup: true } : {})
+            ...entry,
+            ...(!entry.displayName && hit.displayName ? { displayName: hit.displayName } : {}),
+            ...(hit.isRouteGroup ? { isRouteGroup: true } : {})
           }
-        : item
+        : entry
     )
   }
-  for (const entry of manualOnly.slice(0, MAX_DISCOVERED_MODELS - merged.length)) {
-    merged.push(entry)
+
+  const defaultNewEnabled = !hasExistingEnabled
+  for (const item of uniqueDiscovered) {
+    if (merged.length >= MAX_DISCOVERED_MODELS) {
+      break
+    }
+    const folded = item.id.trim().toLowerCase()
+    if (seenFolded.has(folded)) {
+      continue
+    }
+    seenFolded.add(folded)
+    merged.push({
+      ...item,
+      discovered: true,
+      enabled: defaultNewEnabled
+    })
   }
   return merged
 }

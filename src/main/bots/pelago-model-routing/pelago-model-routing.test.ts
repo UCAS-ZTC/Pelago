@@ -203,6 +203,28 @@ describe('pelago 3-layer policy inheritance & model router', () => {
     expect(effective.externalMaxTier).toBe('balanced')
   })
 
+  it('honors explicit company externalMaxTier=frontier while still clamping downward across child layers and maxTier', () => {
+    const frontierRoot = resolveEffectiveModelPolicy({
+      company: { maxTier: 'frontier', externalMaxTier: 'frontier' }
+    })
+    expect(frontierRoot.externalMaxTier).toBe('frontier')
+
+    const clampedByCompanyMax = resolveEffectiveModelPolicy({
+      company: { maxTier: 'economy', externalMaxTier: 'frontier' }
+    })
+    expect(clampedByCompanyMax.externalMaxTier).toBe('economy')
+
+    const defaultWhenUnset = resolveEffectiveModelPolicy({ company: {} })
+    expect(defaultWhenUnset.externalMaxTier).toBe('balanced')
+
+    const tightenedByDept = resolveEffectiveModelPolicy({
+      company: { maxTier: 'frontier', externalMaxTier: 'frontier' },
+      departmentChain: [{ externalMaxTier: 'balanced' }],
+      bot: { externalMaxTier: 'frontier' }
+    })
+    expect(tightenedByDept.externalMaxTier).toBe('balanced')
+  })
+
   it('caps external non-owner turns at externalMaxTier and locks budgetHardLocked to economy', () => {
     const policy = resolveEffectiveModelPolicy({
       company: { maxTier: 'frontier', externalMaxTier: 'balanced' }

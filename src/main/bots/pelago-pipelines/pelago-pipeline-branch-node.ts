@@ -4,7 +4,7 @@ import type {
   PelagoPipelineBranchNode,
   PelagoPipelineNode
 } from '../../../shared/ztc-bots/pelago-pipeline-contract'
-import { evaluateJsonCondition } from '../../../shared/ztc-events/ztc-json-path-evaluator'
+import { evaluatePipelineJsonCondition } from './pelago-pipeline-condition-eval'
 import type { RunChildNodeFn } from './pelago-pipeline-control-nodes'
 import {
   buildPipelineEvalRoot,
@@ -95,7 +95,7 @@ export async function executeBranchNode(
   if (existingChoice === 'then' || existingChoice === 'else') {
     choice = existingChoice
   } else {
-    const matched = evaluateJsonCondition(node.when, buildPipelineEvalRoot(ctx))
+    const matched = evaluatePipelineJsonCondition(node.when, buildPipelineEvalRoot(ctx))
     choice = matched ? 'then' : 'else'
     ctx.run.cursor.branchChoices = {
       ...choices,

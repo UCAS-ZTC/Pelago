@@ -86,27 +86,17 @@ export class PelagoDirectSessionAdapter implements StructuredAgentRuntimeAdapter
         readLiveBot: readBot,
         readSessionActsForOwner: this.deps.readSessionActsForOwner
       })
-      const { readOnlyMode, standingInstructions, botToolsToken, readonlyAllowedDirs } =
-        await prepareDirectSessionLaunchContext({
-          sessionId: id,
-          record,
-          launchDirectory,
-          spawnToken: input.spawnToken,
-          initialBot,
-          actsForOwner: readActsForOwner(),
-          signal: startAbort.signal,
-          sources: this.deps.sources
-        })
+      const launchCtx = await prepareDirectSessionLaunchContext({
+        sessionId: id, record, launchDirectory, spawnToken: input.spawnToken, initialBot,
+        actsForOwner: readActsForOwner(), signal: startAbort.signal,
+        sources: this.deps.sources, listRegisteredWorkspaces: this.deps.listRegisteredWorkspaces
+      })
+      const { readOnlyMode, standingInstructions, botToolsToken, readonlyAllowedDirs, readonlyAllowedWorkspaces } = launchCtx
       if (startAbort.signal.aborted) {
         throw new AgentSessionPreSpawnError(new Error('Pelago Direct closed while starting'))
       }
       const generation = randomUUID()
-      const processIdentity = {
-        pid: process.pid,
-        hostId: input.identity.hostId,
-        spawnToken: input.spawnToken,
-        processStartTimeMs: null
-      }
+      const processIdentity = { pid: process.pid, hostId: input.identity.hostId, spawnToken: input.spawnToken, processStartTimeMs: null }
       const { isAttachmentUploadClaimed: checkUploadClaimed, ...restDeps } = this.deps
       const session = new PelagoDirectSession({
         ...restDeps,
@@ -129,19 +119,16 @@ export class PelagoDirectSessionAdapter implements StructuredAgentRuntimeAdapter
         standingInstructions,
         refreshStandingInstructions: () =>
           refreshDirectStandingInstructions({
-            sessionId: id,
-            record: this.deps.readRecord(id) ?? record,
-            launchDirectory,
-            readOnlyMode,
-            liveBot: readBot(),
+            sessionId: id, record: this.deps.readRecord(id) ?? record, launchDirectory, readOnlyMode,
+            liveBot: readBot(), actsForOwner: readActsForOwner(),
             fallbackStandingInstructions: standingInstructions,
             fallbackReadonlyAllowedDirs: readonlyAllowedDirs,
-            sources: this.deps.sources,
-            listBots: this.deps.listBots,
-            listDepartments: this.deps.listDepartments,
-            readUiLanguage: this.deps.readUiLanguage
+            fallbackReadonlyAllowedWorkspaces: readonlyAllowedWorkspaces,
+            sources: this.deps.sources, listBots: this.deps.listBots, listDepartments: this.deps.listDepartments,
+            listRegisteredWorkspaces: this.deps.listRegisteredWorkspaces, readUiLanguage: this.deps.readUiLanguage
           }),
         readonlyAllowedDirs,
+        readonlyAllowedWorkspaces,
         initialOptions: input.options ?? {},
         initialPermissionMode: input.permissionMode
       })

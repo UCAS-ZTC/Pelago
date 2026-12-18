@@ -12,10 +12,61 @@ export type PelagoGroupMetaUpsertRowInput = {
   customKindLabel?: string | null
   leaderBotId?: string | null
   purpose?: string | null
+  syncedDeptBotIds?: readonly string[] | null
 }
 
 function optStr(value: unknown): string | null {
   return typeof value === 'string' && value.length > 0 ? value : null
+}
+
+function normalizeSyncedDeptBotIds(ids: readonly string[] | null): string[] | null {
+  if (ids === null) {
+    return null
+  }
+  const unique: string[] = []
+  const seen = new Set<string>()
+  for (const raw of ids) {
+    const trimmed = typeof raw === 'string' ? raw.trim() : ''
+    if (!trimmed || seen.has(trimmed)) {
+      continue
+    }
+    seen.add(trimmed)
+    unique.push(trimmed)
+  }
+  return unique
+}
+
+function parseSyncedDeptBotIds(raw: unknown): string[] | null {
+  if (typeof raw !== 'string' || !raw.trim()) {
+    return null
+  }
+  try {
+    const parsed: unknown = JSON.parse(raw)
+    if (!Array.isArray(parsed)) {
+      return null
+    }
+    return normalizeSyncedDeptBotIds(
+      parsed.filter((entry): entry is string => typeof entry === 'string')
+    )
+  } catch {
+    return null
+  }
+}
+
+/** Idempotent column migrations for pelago_departments and pelago_group_meta on existing SQLite DBs. */
+export function ensureDepartmentAndGroupMetaMigrations(db: SyncDatabase): void {
+  const deptCols = db.prepare('PRAGMA table_info(pelago_departments)').all() as {
+    name?: string
+  }[]
+  if (!deptCols.some((col) => col.name === 'model_policy_json')) {
+    db.exec('ALTER TABLE pelago_departments ADD COLUMN model_policy_json TEXT')
+  }
+  const groupMetaCols = db.prepare('PRAGMA table_info(pelago_group_meta)').all() as {
+    name?: string
+  }[]
+  if (!groupMetaCols.some((col) => col.name === 'synced_dept_bot_ids_json')) {
+    db.exec('ALTER TABLE pelago_group_meta ADD COLUMN synced_dept_bot_ids_json TEXT')
+  }
 }
 
 function groupMetaRowToRecord(row: unknown): PelagoGroupMetaRecord {
@@ -28,6 +79,7 @@ function groupMetaRowToRecord(row: unknown): PelagoGroupMetaRecord {
     customKindLabel: optStr(r.custom_kind_label),
     leaderBotId: optStr(r.leader_bot_id),
     purpose: optStr(r.purpose),
+    syncedDeptBotIds: parseSyncedDeptBotIds(r.synced_dept_bot_ids_json),
     updatedAt: Number(r.updated_at ?? 0)
   }
 }
@@ -50,14 +102,22 @@ export function upsertGroupMetaRow(
   now = Date.now()
 ): PelagoGroupMetaRecord {
   const existing = getGroupMetaRow(db, input.groupId)
+  const syncedDeptBotIds =
+    input.syncedDeptBotIds !== undefined
+      ? normalizeSyncedDeptBotIds(input.syncedDeptBotIds)
+      : (existing?.syncedDeptBotIds ?? null)
+  const syncedDeptBotIdsJson =
+    syncedDeptBotIds !== null ? JSON.stringify(syncedDeptBotIds) : null
   db.prepare(
-    `INSERT INTO pelago_group_meta (group_id, kind, custom_kind_label, leader_bot_id, purpose, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?)
+    `INSERT INTO pelago_group_meta (
+       group_id, kind, custom_kind_label, leader_bot_id, purpose, synced_dept_bot_ids_json, updated_at
+     ) VALUES (?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(group_id) DO UPDATE SET
        kind = excluded.kind,
        custom_kind_label = excluded.custom_kind_label,
        leader_bot_id = excluded.leader_bot_id,
        purpose = excluded.purpose,
+       synced_dept_bot_ids_json = excluded.synced_dept_bot_ids_json,
        updated_at = excluded.updated_at`
   ).run(
     input.groupId,
@@ -69,6 +129,7 @@ export function upsertGroupMetaRow(
       ? input.leaderBotId?.trim() || null
       : (existing?.leaderBotId ?? null),
     input.purpose !== undefined ? input.purpose?.trim() || null : (existing?.purpose ?? null),
+    syncedDeptBotIdsJson,
     now
   )
   return getGroupMetaRow(db, input.groupId)!

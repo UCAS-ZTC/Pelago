@@ -99,10 +99,25 @@ describe('PelagoOrgStore persistence', () => {
         groupId: 'grp-social',
         kind: 'department',
         leaderBotId: 'bot-lead',
-        purpose: '日常选题协作'
+        purpose: '日常选题协作',
+        syncedDeptBotIds: ['bot-lead', 'bot-writer', 'bot-lead']
       })
       expect(store.listDepartments()).toHaveLength(3)
       expect(store.getGroupMeta('grp-social')?.leaderBotId).toBe('bot-lead')
+      expect(store.getGroupMeta('grp-social')?.syncedDeptBotIds).toEqual([
+        'bot-lead',
+        'bot-writer'
+      ])
+
+      // Editing purpose/leader without syncedDeptBotIds must preserve existing syncedDeptBotIds.
+      store.upsertGroupMeta({
+        groupId: 'grp-social',
+        purpose: '更新频道职责'
+      })
+      expect(store.getGroupMeta('grp-social')?.syncedDeptBotIds).toEqual([
+        'bot-lead',
+        'bot-writer'
+      ])
 
       store.clearDepartmentHeadBot('bot-lead')
       expect(store.getDepartment(mid.deptId)?.headBotId).toBeNull()

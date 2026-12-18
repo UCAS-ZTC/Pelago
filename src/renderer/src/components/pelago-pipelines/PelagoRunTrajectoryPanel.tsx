@@ -16,6 +16,7 @@ import {
   usePelagoPipelineRunDetail,
   type PelagoPipelinesRpcTarget
 } from './pelago-pipelines-client'
+import { formatLocalizedPipelineRunError } from './pelago-pipeline-localized-messages'
 import {
   formatPipelineDuration,
   pelagoTaskStateBadgeVariant,
@@ -86,7 +87,7 @@ export function PelagoRunTrajectoryPanel({
         } catch (err) {
           toast.error(
             err instanceof Error
-              ? err.message
+              ? formatLocalizedPipelineRunError(t, err.message)
               : t('pelago.pipelines.actionFailed', 'Action failed.')
           )
         }
@@ -164,7 +165,7 @@ export function PelagoRunTrajectoryPanel({
 
       {run?.errorMessage ? (
         <div className="rounded-lg border border-destructive/30 bg-destructive/10 px-2.5 py-2 text-2xs text-destructive">
-          {run.errorMessage}
+          {formatLocalizedPipelineRunError(t, run.errorMessage)}
         </div>
       ) : null}
 

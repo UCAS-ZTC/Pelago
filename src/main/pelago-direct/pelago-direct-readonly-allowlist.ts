@@ -1,4 +1,4 @@
-// Strict read-only external allowlist resolver for Pelago Direct (`read_file` ONLY; never writes/deletes).
+// Strict read-only external allowlist resolver for Pelago Direct (`read_file`/`list_files`/`grep`/`extract_grounded` ONLY; never writes/deletes).
 import { lstat } from 'node:fs/promises'
 import { basename, dirname, isAbsolute, relative, resolve } from 'node:path'
 import {
@@ -16,58 +16,60 @@ import {
 } from './pelago-direct-path-primitives'
 
 export type DirectReadSandboxOptions = {
-  /** Canonical directories allowed ONLY for read-only inspection (e.g. shared/own/linked skill dirs). */
+  /** Canonical directories allowed ONLY for read-only inspection (e.g. skill dirs, registered workspaces). */
   readonlyAllowedDirs?: readonly string[]
   /** Exact canonical regular file paths allowed ONLY for read-only inspection (e.g. session attachments). */
   readonlyAllowedFiles?: readonly string[]
 }
 
 const SENSITIVE_EXTERNAL_NAMES = new Set([
-  '.env',
-  '.envrc',
-  '.npmrc',
-  '.netrc',
-  '.pypirc',
-  'id_rsa',
-  'id_ed25519',
-  'id_ecdsa',
-  'id_dsa',
-  'credentials',
-  'auth.json',
-  'bot-tool-credentials.json'
+  '.env', '.envrc', '.npmrc', '.netrc', '.pypirc', '.pgpass', '.gitconfig',
+  '.ssh', '.aws', '.kube', '.docker', '.gnupg', '.history', 'consolehost_history.txt',
+  'id_rsa', 'id_ed25519', 'id_ecdsa', 'id_dsa',
+  'credentials', 'auth.json', 'bot-tool-credentials.json',
+  'orca-runtime.json', 'pelago-model-providers.json'
 ])
 
 const SENSITIVE_EXTERNAL_EXTS = [
-  '.pem',
-  '.key',
-  '.p12',
-  '.pfx',
-  '.p8',
-  '.ppk',
-  '.kdbx',
-  '.jks',
-  '.keystore',
-  '.sqlite',
-  '.sqlite3',
-  '.db'
+  '.pem', '.key', '.p12', '.pfx', '.p8', '.ppk',
+  '.kdbx', '.jks', '.keystore', '.sqlite', '.sqlite3', '.db'
 ]
 
-function assertSafeExternalSkillSegments(realRoot: string, targetPath: string): void {
+export const EXTERNAL_SEARCH_EXCLUDE_PATTERN =
+  '.env,.env.*,.envrc,.npmrc,.netrc,.pypirc,.pgpass,.gitconfig,.ssh/**,.aws/**,.kube/**,.docker/**,.gnupg/**,' +
+  'id_rsa,id_ed25519,id_ecdsa,id_dsa,credentials,auth.json,bot-tool-credentials*,pelago-model-fabric-keys*,' +
+  'model-fabric-vault*,pelago-secrets*,pelago-vault*,runtime-auth*,orca-runtime.json,pelago-model-providers.json,' +
+  '*_history,*_history.txt,*.pem,*.key,*.p12,*.pfx,*.p8,*.ppk,*.kdbx,*.jks,*.keystore,*.sqlite,*.sqlite3,*.db'
+
+export function isSensitiveExternalPathSegment(segment: string): boolean {
+  const lower = segment.toLowerCase()
+  return (
+    lower === '.git' ||
+    lower.startsWith('.env.') ||
+    lower.startsWith('bot-tool-credentials') ||
+    lower.startsWith('pelago-model-fabric-keys') ||
+    lower.startsWith('model-fabric-vault') ||
+    lower.startsWith('pelago-secrets') ||
+    lower.startsWith('pelago-vault') ||
+    lower.startsWith('runtime-auth') ||
+    lower.endsWith('_history') ||
+    lower.endsWith('_history.txt') ||
+    SENSITIVE_EXTERNAL_NAMES.has(lower) ||
+    SENSITIVE_EXTERNAL_EXTS.some((ext) => lower.endsWith(ext))
+  )
+}
+
+export function hasSensitiveExternalRelativePath(relPath: string): boolean {
+  const segments = relPath.split(/[\\/]+/).filter(Boolean)
+  return segments.some(isSensitiveExternalPathSegment)
+}
+
+function assertSafeExternalReadSegments(realRoot: string, targetPath: string): void {
   const rel = relative(realRoot, targetPath)
-  const segments = rel.split(/[\\/]+/).filter(Boolean)
-  for (const segment of segments) {
-    const lower = segment.toLowerCase()
-    if (
-      lower === '.git' ||
-      lower.startsWith('.env.') ||
-      lower.startsWith('bot-tool-credentials') ||
-      SENSITIVE_EXTERNAL_NAMES.has(lower) ||
-      SENSITIVE_EXTERNAL_EXTS.some((ext) => lower.endsWith(ext))
-    ) {
-      throw new PathSandboxError(
-        `Refusing to read sensitive file "${toDisplayRelPath(realRoot, targetPath)}" from external read-only directory.`
-      )
-    }
+  if (hasSensitiveExternalRelativePath(rel)) {
+    throw new PathSandboxError(
+      `Refusing to read sensitive file "${toDisplayRelPath(realRoot, targetPath)}" from external read-only directory.`
+    )
   }
 }
 
@@ -146,10 +148,10 @@ async function tryResolveAllowedFile(
   return null
 }
 
-async function tryResolveAllowedDir(
+async function matchAllowedDirCandidate(
   cleaned: string,
   allowedDirs: readonly string[]
-): Promise<{ realRoot: string; targetPath: string; displayPath: string } | null> {
+): Promise<{ realAllowedDir: string; realTarget: string; fsTarget: string } | null> {
   const candidateAbs = resolve(windowsFsPath(cleaned))
   const realCandidate = await canonicalAcrossWsl(candidateAbs).catch(() => null)
   for (const allowedDir of allowedDirs) {
@@ -180,32 +182,71 @@ async function tryResolveAllowedDir(
         `Path "${cleaned}" escapes allowed read-only directory "${allowedDir}".`
       )
     }
-    if (isSameCanonicalPath(realTarget, realAllowedDir)) {
-      throw new PathSandboxError('Cannot read an allowed read-only directory as a file.')
-    }
     assertSafeRelativeSegments(realAllowedDir, realTarget)
     await assertNoSymlinkBetween(realAllowedDir, realTarget)
-    assertSafeExternalSkillSegments(realAllowedDir, realTarget)
+    assertSafeExternalReadSegments(realAllowedDir, realTarget)
     if (rebased !== null) {
       await assertNoSymlinkBetween(realAllowedDir, rebased)
-      assertSafeExternalSkillSegments(realAllowedDir, rebased)
+      assertSafeExternalReadSegments(realAllowedDir, rebased)
     }
     await assertNoSymlinkUpToCanonicalDir(candidateAbs, realAllowedDir, cleaned)
-    const fsTarget = windowsFsPath(realTarget)
-    const info = await lstat(fsTarget)
-    if (info.isSymbolicLink()) {
-      throw new PathSandboxError(`Refusing to read through symbolic link "${cleaned}".`)
-    }
-    if (!info.isFile()) {
-      throw new PathSandboxError(`Path "${cleaned}" is not a regular file.`)
-    }
-    return {
-      realRoot: realAllowedDir,
-      targetPath: fsTarget,
-      displayPath: toDisplayRelPath(realAllowedDir, realTarget)
-    }
+    return { realAllowedDir, realTarget, fsTarget: windowsFsPath(realTarget) }
   }
   return null
+}
+
+async function tryResolveAllowedDir(
+  cleaned: string,
+  allowedDirs: readonly string[]
+): Promise<{ realRoot: string; targetPath: string; displayPath: string } | null> {
+  const match = await matchAllowedDirCandidate(cleaned, allowedDirs)
+  if (!match) {
+    return null
+  }
+  const { realAllowedDir, realTarget, fsTarget } = match
+  if (isSameCanonicalPath(realTarget, realAllowedDir)) {
+    throw new PathSandboxError('Cannot read an allowed read-only directory as a file.')
+  }
+  const info = await lstat(fsTarget)
+  if (info.isSymbolicLink()) {
+    throw new PathSandboxError(`Refusing to read through symbolic link "${cleaned}".`)
+  }
+  if (!info.isFile()) {
+    throw new PathSandboxError(`Path "${cleaned}" is not a regular file.`)
+  }
+  return {
+    realRoot: realAllowedDir,
+    targetPath: fsTarget,
+    displayPath: toDisplayRelPath(realAllowedDir, realTarget)
+  }
+}
+
+/** Resolves an absolute directory strictly inside `readonlyAllowedDirs` (never follows symlinks or sensitive dirs). */
+export async function resolveAllowedExternalReadDirPath(
+  rawPath: string,
+  options: DirectReadSandboxOptions
+): Promise<{ realRoot: string; dirPath: string; displayPath: string } | null> {
+  const cleaned = assertCleanRawPath(rawPath)
+  if (!isAbsolute(cleaned) || !options.readonlyAllowedDirs?.length) {
+    return null
+  }
+  const match = await matchAllowedDirCandidate(cleaned, options.readonlyAllowedDirs)
+  if (!match) {
+    return null
+  }
+  const { realAllowedDir, realTarget, fsTarget } = match
+  const info = await lstat(fsTarget)
+  if (info.isSymbolicLink()) {
+    throw new PathSandboxError(`Refusing to inspect through symbolic link "${cleaned}".`)
+  }
+  if (!info.isDirectory()) {
+    throw new PathSandboxError(`Path "${cleaned}" is not a directory.`)
+  }
+  return {
+    realRoot: realAllowedDir,
+    dirPath: fsTarget,
+    displayPath: toDisplayRelPath(realAllowedDir, realTarget)
+  }
 }
 
 /** Resolves an absolute path strictly inside an explicit read-only file or directory allowlist. */

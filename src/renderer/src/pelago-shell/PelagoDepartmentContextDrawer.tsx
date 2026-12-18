@@ -21,6 +21,7 @@ import type {
   PelagoDepartmentRecord,
   PelagoGroupMetaRecord
 } from '../../../shared/ztc-bots/pelago-department-schema'
+import { listDepartmentSubtreeBotIds } from '../../../shared/ztc-bots/pelago-department-subtree'
 import {
   PelagoDepartmentMemoryTab,
   PelagoDepartmentWorkspaceTab
@@ -67,13 +68,21 @@ export function PelagoDepartmentContextDrawer({
     [group.id, groupMetaList]
   )
   const botById = useMemo(() => new Map(sameHostBots.map((bot) => [bot.id, bot])), [sameHostBots])
+  const deptSubtreeBotIds = useMemo(
+    () =>
+      linkedDept?.autoSyncChannel
+        ? new Set(listDepartmentSubtreeBotIds(linkedDept, departments, sameHostBots))
+        : null,
+    [departments, linkedDept, sameHostBots]
+  )
   const memberEntries = useMemo(
     () =>
       roomGroup.members.map((member) => ({
         botId: member.botId,
-        bot: botById.get(member.botId) ?? null
+        bot: botById.get(member.botId) ?? null,
+        invited: deptSubtreeBotIds !== null && !deptSubtreeBotIds.has(member.botId)
       })),
-    [botById, roomGroup.members]
+    [botById, deptSubtreeBotIds, roomGroup.members]
   )
   const remoteMembers = roomGroup.remoteMembers ?? EMPTY_REMOTE_MEMBERS
   const totalCount = roomGroup.members.length + remoteMembers.length
@@ -254,7 +263,7 @@ export function PelagoDepartmentContextDrawer({
                     </p>
                   ) : (
                     <>
-                      {memberEntries.map(({ botId, bot }) =>
+                      {memberEntries.map(({ botId, bot, invited }) =>
                         bot ? (
                           <button
                             key={bot.id}
@@ -283,8 +292,15 @@ export function PelagoDepartmentContextDrawer({
                                 {getAgentLabel(bot.agent)}
                               </span>
                             </span>
+                            {invited ? (
+                              <Badge variant="outline" className="shrink-0">
+                                {t('pelago.warroom.invitedCollaborator', 'Invited')}
+                              </Badge>
+                            ) : null}
                             {bot.paused ? (
-                              <Badge variant="outline">{t('pelago.desk.paused', 'Paused')}</Badge>
+                              <Badge variant="outline" className="shrink-0">
+                                {t('pelago.desk.paused', 'Paused')}
+                              </Badge>
                             ) : null}
                           </button>
                         ) : (
@@ -325,6 +341,11 @@ export function PelagoDepartmentContextDrawer({
                               {member.computer}
                             </span>
                           </span>
+                          {deptSubtreeBotIds !== null ? (
+                            <Badge variant="outline" className="shrink-0">
+                              {t('pelago.warroom.invitedCollaborator', 'Invited')}
+                            </Badge>
+                          ) : null}
                         </div>
                       ))}
                     </>

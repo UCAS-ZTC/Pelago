@@ -63,6 +63,7 @@ export type PelagoGroupMetaRecord = {
   customKindLabel: string | null
   leaderBotId: string | null
   purpose: string | null
+  syncedDeptBotIds?: string[] | null
   updatedAt: number
 }
 

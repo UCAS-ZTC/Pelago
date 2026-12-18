@@ -4,6 +4,11 @@ import type { Bot } from '../../shared/bot-types'
 import type { PelagoDepartmentRecord } from '../../shared/ztc-bots/pelago-department-schema'
 import { toolFreeSession, type ReadOnlySessionMode } from '../bots/bot-look-around-policy'
 import { botSessionPreamble } from '../bots/bot-preamble'
+import {
+  appendRegisteredWorkspacesSection,
+  mergeReadonlyAllowedDirs,
+  type RegisteredReadableWorkspace
+} from '../bots/pelago-registered-workspaces'
 import { appendZtcTeamRoster } from '../bots/ztc-shared/ztc-shared-defaults-and-skills'
 import type { StructuredAgentLaunchSources } from '../runtime/agent-session/launch/structured-agent-launch-composition'
 import { discoverPelagoDirectSkills } from './pelago-direct-skills'
@@ -11,23 +16,38 @@ import { discoverPelagoDirectSkills } from './pelago-direct-skills'
 export type DirectStandingInstructionsSnapshot = {
   standingInstructions: string | null
   readonlyAllowedDirs?: readonly string[]
+  readonlyAllowedWorkspaces?: readonly RegisteredReadableWorkspace[]
 }
 
 export function resolveStandingInstructionsSnapshot(
   refreshed: DirectStandingInstructionsSnapshot | string | null,
   fallbackInstructions: string | null,
-  fallbackDirs: readonly string[] | undefined
-): { standingInstructions: string | null; readonlyAllowedDirs: readonly string[] | undefined } {
+  fallbackDirs: readonly string[] | undefined,
+  fallbackWorkspaces?: readonly RegisteredReadableWorkspace[]
+): {
+  standingInstructions: string | null
+  readonlyAllowedDirs: readonly string[] | undefined
+  readonlyAllowedWorkspaces: readonly RegisteredReadableWorkspace[] | undefined
+} {
   if (typeof refreshed === 'string') {
-    return { standingInstructions: refreshed, readonlyAllowedDirs: fallbackDirs }
+    return {
+      standingInstructions: refreshed,
+      readonlyAllowedDirs: fallbackDirs,
+      readonlyAllowedWorkspaces: fallbackWorkspaces
+    }
   }
   if (refreshed && typeof refreshed === 'object') {
     return {
       standingInstructions: refreshed.standingInstructions,
-      readonlyAllowedDirs: refreshed.readonlyAllowedDirs ?? fallbackDirs
+      readonlyAllowedDirs: refreshed.readonlyAllowedDirs ?? fallbackDirs,
+      readonlyAllowedWorkspaces: refreshed.readonlyAllowedWorkspaces ?? fallbackWorkspaces
     }
   }
-  return { standingInstructions: fallbackInstructions, readonlyAllowedDirs: fallbackDirs }
+  return {
+    standingInstructions: fallbackInstructions,
+    readonlyAllowedDirs: fallbackDirs,
+    readonlyAllowedWorkspaces: fallbackWorkspaces
+  }
 }
 
 /**
@@ -42,11 +62,14 @@ export async function refreshDirectStandingInstructions(args: {
   launchDirectory: string
   readOnlyMode: ReadOnlySessionMode | null
   liveBot: Bot | null
+  actsForOwner?: boolean
   fallbackStandingInstructions: string | null
   fallbackReadonlyAllowedDirs?: readonly string[]
+  fallbackReadonlyAllowedWorkspaces?: readonly RegisteredReadableWorkspace[]
   sources: StructuredAgentLaunchSources
   listBots?: () => readonly Bot[]
   listDepartments?: () => Promise<readonly PelagoDepartmentRecord[]>
+  listRegisteredWorkspaces?: () => Promise<readonly RegisteredReadableWorkspace[]>
   readUiLanguage?: () => string | undefined
   botsRoot?: string
 }): Promise<DirectStandingInstructionsSnapshot> {
@@ -54,11 +77,13 @@ export async function refreshDirectStandingInstructions(args: {
   if (!record) {
     return {
       standingInstructions: args.fallbackStandingInstructions,
-      readonlyAllowedDirs: args.fallbackReadonlyAllowedDirs
+      readonlyAllowedDirs: args.fallbackReadonlyAllowedDirs,
+      readonlyAllowedWorkspaces: args.fallbackReadonlyAllowedWorkspaces
     }
   }
   let skillsPrompt: string | null = null
   let readonlyAllowedDirs: readonly string[] = args.fallbackReadonlyAllowedDirs ?? []
+  let readonlyAllowedWorkspaces: readonly RegisteredReadableWorkspace[] = []
   if (!toolFreeSession(readOnlyMode)) {
     try {
       const linked = args.sources.resolveLinkedSkills
@@ -74,6 +99,12 @@ export async function refreshDirectStandingInstructions(args: {
       readonlyAllowedDirs = discovered.readonlyAllowedDirs
     } catch {
       // Keep prior readonlyAllowedDirs on transient filesystem error.
+    }
+    if (liveBot !== null && args.actsForOwner !== false && args.listRegisteredWorkspaces) {
+      readonlyAllowedWorkspaces = await args
+        .listRegisteredWorkspaces()
+        .catch(() => args.fallbackReadonlyAllowedWorkspaces ?? [])
+      readonlyAllowedDirs = mergeReadonlyAllowedDirs(readonlyAllowedDirs, readonlyAllowedWorkspaces)
     }
   } else {
     readonlyAllowedDirs = []
@@ -98,8 +129,12 @@ export async function refreshDirectStandingInstructions(args: {
           args.readUiLanguage?.()
         )
         return {
-          standingInstructions: refreshed ?? withSkills,
-          readonlyAllowedDirs
+          standingInstructions: appendRegisteredWorkspacesSection(
+            refreshed ?? withSkills,
+            readonlyAllowedWorkspaces
+          ),
+          readonlyAllowedDirs,
+          readonlyAllowedWorkspaces
         }
       }
     } catch {
@@ -107,7 +142,8 @@ export async function refreshDirectStandingInstructions(args: {
     }
     return {
       standingInstructions: args.fallbackStandingInstructions,
-      readonlyAllowedDirs
+      readonlyAllowedDirs,
+      readonlyAllowedWorkspaces
     }
   }
 
@@ -116,17 +152,19 @@ export async function refreshDirectStandingInstructions(args: {
       const refreshed =
         (await args.sources.resolveInstructions(record, launchDirectory, skillsPrompt, true)) ??
         null
-      return { standingInstructions: refreshed, readonlyAllowedDirs }
+      return { standingInstructions: refreshed, readonlyAllowedDirs, readonlyAllowedWorkspaces }
     } catch {
       return {
         standingInstructions: args.fallbackStandingInstructions,
-        readonlyAllowedDirs
+        readonlyAllowedDirs,
+        readonlyAllowedWorkspaces
       }
     }
   }
 
   return {
     standingInstructions: skillsPrompt ?? args.fallbackStandingInstructions,
-    readonlyAllowedDirs
+    readonlyAllowedDirs,
+    readonlyAllowedWorkspaces
   }
 }

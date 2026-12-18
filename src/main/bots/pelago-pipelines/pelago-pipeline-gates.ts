@@ -8,15 +8,18 @@ import type {
 } from '../../../shared/ztc-bots/pelago-pipeline-contract'
 import {
   bindSafeShellTemplateEnv,
-  evaluateJsonCondition,
   hasForbiddenJsonKey,
-  readSafeJsonPath,
   renderSafeJsonTemplate
 } from '../../../shared/ztc-events/ztc-json-path-evaluator'
 import { killLocalPrecheckProcessTree } from '../../automations/dispatch/precheck-runner'
 import { collectActiveModelFabricVaultSecrets } from '../../pelago-direct/pelago-direct-model-catalog'
 import { scrubDirectToolText } from '../../pelago-direct/pelago-direct-output-sanitizer'
 import { decodeWindowsShellOutput } from '../../windows/windows-shell-output-decoding'
+import {
+  evaluatePipelineJsonCondition,
+  readPipelineEvalPath,
+  resolvePipelineConditionForEvalRoot
+} from './pelago-pipeline-condition-eval'
 import {
   aggregateVerificationSummaries,
   evaluateGroundingGate,
@@ -27,7 +30,12 @@ import {
   resolveSafePipelineCwdAsync
 } from './pelago-pipeline-shell-cwd'
 
-export { aggregateVerificationSummaries, resolveSafePipelineCwd }
+export {
+  aggregateVerificationSummaries,
+  evaluatePipelineJsonCondition,
+  resolvePipelineConditionForEvalRoot,
+  resolveSafePipelineCwd
+}
 
 export type PipelineGateDeps = GroundingGateDeps & {
   runShell?: (input: {
@@ -192,25 +200,6 @@ async function evaluateShellGate(
   }
 }
 
-const RESERVED_EVAL_ROOT_KEYS = new Set([
-  'input', 'state', 'steps', 'prev', 'output', 'verification', 'loop'
-])
-
-function readRequiredGateKey(evalRoot: Record<string, unknown>, key: string): unknown {
-  const direct = readSafeJsonPath(evalRoot, key)
-  if (direct !== undefined && direct !== null) {
-    return direct
-  }
-  if (!key.includes('.') && !RESERVED_EVAL_ROOT_KEYS.has(key)) {
-    const fromPrev = readSafeJsonPath(evalRoot, `prev.${key}`)
-    if (fromPrev !== undefined && fromPrev !== null) {
-      return fromPrev
-    }
-    return readSafeJsonPath(evalRoot, `output.${key}`)
-  }
-  return direct
-}
-
 export async function evaluatePipelineGate(
   deps: PipelineGateDeps,
   input: {
@@ -232,10 +221,10 @@ export async function evaluatePipelineGate(
   }
   if (gate.kind === 'json_path') {
     const missingKeys = (gate.requiredKeys ?? []).filter((key) => {
-      const val = readRequiredGateKey(evalRoot, key)
+      const val = readPipelineEvalPath(evalRoot, key)
       return val === undefined || val === null
     })
-    const condOk = evaluateJsonCondition(gate.condition, evalRoot)
+    const condOk = evaluatePipelineJsonCondition(gate.condition, evalRoot)
     const passed = missingKeys.length === 0 && condOk
     const keysJoined = missingKeys.join(', ')
     return {

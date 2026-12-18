@@ -245,4 +245,263 @@ describe('syncPelagoDepartmentChannel default replyMode (P1 B-08)', () => {
       })
     )
   })
+
+  it('preserves manually invited collaborators (e.g. Chief & peer-dept bot) when a new bot joins the department (V22-05)', async () => {
+    const dept = makeDept({
+      deptId: 'dept-eng',
+      name: '产研中心',
+      headBotId: 'lead-1',
+      linkedGroupId: 'grp-eng'
+    })
+    const chief = {
+      id: 'chief-1',
+      name: '工程幕僚长',
+      hostId: 'local',
+      agent: 'pelago-direct',
+      org: { role: 'chief', departmentId: null }
+    } as unknown as Bot
+    const peer = makeBot('peer-ops', 'Ops Lead', 'dept-ops')
+    const bots = [
+      chief,
+      peer,
+      makeBot('lead-1', 'Alice', 'dept-eng'),
+      makeBot('dev-1', 'Bob', 'dept-eng'),
+      makeBot('dev-2', 'Carol', 'dept-eng')
+    ]
+    mocks.groups = [
+      {
+        id: 'grp-eng',
+        name: '产研中心',
+        hostId: 'local',
+        revision: 3,
+        members: [
+          { botId: 'lead-1', sessionId: 's-lead' },
+          { botId: 'dev-1', sessionId: 's-dev1' },
+          { botId: 'chief-1', sessionId: 's-chief' },
+          { botId: 'peer-ops', sessionId: 's-peer' }
+        ],
+        replyMode: { kind: 'bot', botId: 'lead-1' }
+      } as unknown as BotGroup
+    ]
+    mocks.updateGroup.mockResolvedValue({})
+    const upsertGroupMeta = vi.fn(async () => ({}))
+    const runtime = {
+      bots: { enabled: () => true, list: () => bots },
+      pelagoOrg: {
+        listDepartments: async () => [dept],
+        getDepartment: async () => dept,
+        getGroupMeta: async () => ({
+          groupId: 'grp-eng',
+          leaderBotId: 'lead-1',
+          syncedDeptBotIds: ['lead-1', 'dev-1']
+        }),
+        upsertDepartment: vi.fn(async () => dept),
+        upsertGroupMeta
+      }
+    }
+
+    const res = await syncPelagoDepartmentChannel(runtime as never, dept)
+    expect(res.status).toBe('synced')
+    expect(res.memberCount).toBe(5)
+    expect(mocks.updateGroup).toHaveBeenCalledWith(
+      expect.objectContaining({
+        groupId: 'grp-eng',
+        botIds: ['lead-1', 'dev-1', 'dev-2', 'chief-1', 'peer-ops']
+      })
+    )
+    expect(upsertGroupMeta).toHaveBeenCalledWith(
+      expect.objectContaining({
+        groupId: 'grp-eng',
+        syncedDeptBotIds: ['lead-1', 'dev-1', 'dev-2']
+      })
+    )
+  })
+
+  it('treats non-subtree bots on legacy channels (missing syncedDeptBotIds) as manually invited collaborators (V22-05)', async () => {
+    const dept = makeDept({
+      deptId: 'dept-eng',
+      name: '产研中心',
+      headBotId: 'lead-1',
+      linkedGroupId: 'grp-legacy'
+    })
+    const chief = {
+      id: 'chief-1',
+      name: '工程幕僚长',
+      hostId: 'local',
+      agent: 'pelago-direct',
+      org: { role: 'chief', departmentId: null }
+    } as unknown as Bot
+    const bots = [
+      chief,
+      makeBot('lead-1', 'Alice', 'dept-eng'),
+      makeBot('dev-1', 'Bob', 'dept-eng')
+    ]
+    mocks.groups = [
+      {
+        id: 'grp-legacy',
+        name: '产研中心',
+        hostId: 'local',
+        revision: 1,
+        members: [
+          { botId: 'lead-1', sessionId: 's-lead' },
+          { botId: 'chief-1', sessionId: 's-chief' }
+        ],
+        replyMode: { kind: 'bot', botId: 'lead-1' }
+      } as unknown as BotGroup
+    ]
+    mocks.updateGroup.mockResolvedValue({})
+    const upsertGroupMeta = vi.fn(async () => ({}))
+    const runtime = {
+      bots: { enabled: () => true, list: () => bots },
+      pelagoOrg: {
+        listDepartments: async () => [dept],
+        getDepartment: async () => dept,
+        getGroupMeta: async () => ({
+          groupId: 'grp-legacy',
+          leaderBotId: 'lead-1'
+        }),
+        upsertDepartment: vi.fn(async () => dept),
+        upsertGroupMeta
+      }
+    }
+
+    await syncPelagoDepartmentChannel(runtime as never, dept)
+    expect(mocks.updateGroup).toHaveBeenCalledWith(
+      expect.objectContaining({
+        groupId: 'grp-legacy',
+        botIds: ['lead-1', 'dev-1', 'chief-1']
+      })
+    )
+    expect(upsertGroupMeta).toHaveBeenCalledWith(
+      expect.objectContaining({
+        groupId: 'grp-legacy',
+        syncedDeptBotIds: ['lead-1', 'dev-1']
+      })
+    )
+  })
+
+  it('cleanly removes a previously synced department bot that left the department while keeping invited collaborators (V22-05)', async () => {
+    const dept = makeDept({
+      deptId: 'dept-eng',
+      name: '产研中心',
+      headBotId: 'lead-1',
+      linkedGroupId: 'grp-eng'
+    })
+    const chief = {
+      id: 'chief-1',
+      name: '工程幕僚长',
+      hostId: 'local',
+      agent: 'pelago-direct',
+      org: { role: 'chief', departmentId: null }
+    } as unknown as Bot
+    // dev-1 moved to dept-ops; it must be removed because it was in syncedDeptBotIds!
+    const bots = [
+      chief,
+      makeBot('lead-1', 'Alice', 'dept-eng'),
+      makeBot('dev-1', 'Bob', 'dept-ops'),
+      makeBot('dev-2', 'Carol', 'dept-eng')
+    ]
+    mocks.groups = [
+      {
+        id: 'grp-eng',
+        name: '产研中心',
+        hostId: 'local',
+        revision: 4,
+        members: [
+          { botId: 'lead-1', sessionId: 's-lead' },
+          { botId: 'dev-1', sessionId: 's-dev1' },
+          { botId: 'dev-2', sessionId: 's-dev2' },
+          { botId: 'chief-1', sessionId: 's-chief' }
+        ],
+        replyMode: { kind: 'bot', botId: 'lead-1' }
+      } as unknown as BotGroup
+    ]
+    mocks.updateGroup.mockResolvedValue({})
+    const upsertGroupMeta = vi.fn(async () => ({}))
+    const runtime = {
+      bots: { enabled: () => true, list: () => bots },
+      pelagoOrg: {
+        listDepartments: async () => [dept],
+        getDepartment: async () => dept,
+        getGroupMeta: async () => ({
+          groupId: 'grp-eng',
+          leaderBotId: 'lead-1',
+          syncedDeptBotIds: ['lead-1', 'dev-1', 'dev-2']
+        }),
+        upsertDepartment: vi.fn(async () => dept),
+        upsertGroupMeta
+      }
+    }
+
+    const res = await syncPelagoDepartmentChannel(runtime as never, dept)
+    expect(res.status).toBe('synced')
+    expect(res.memberCount).toBe(3)
+    expect(mocks.updateGroup).toHaveBeenCalledWith(
+      expect.objectContaining({
+        groupId: 'grp-eng',
+        botIds: ['lead-1', 'dev-2', 'chief-1']
+      })
+    )
+    expect(upsertGroupMeta).toHaveBeenCalledWith(
+      expect.objectContaining({
+        groupId: 'grp-eng',
+        syncedDeptBotIds: ['lead-1', 'dev-2']
+      })
+    )
+  })
+
+  it('prunes a deleted bot on sync even if it was manually invited (V22-05)', async () => {
+    const dept = makeDept({
+      deptId: 'dept-eng',
+      name: '产研中心',
+      headBotId: 'lead-1',
+      linkedGroupId: 'grp-eng'
+    })
+    // ghost-guest is no longer in bots (deleted); chief-1 is still alive.
+    const chief = {
+      id: 'chief-1',
+      name: '工程幕僚长',
+      hostId: 'local',
+      agent: 'pelago-direct',
+      org: { role: 'chief', departmentId: null }
+    } as unknown as Bot
+    const bots = [chief, makeBot('lead-1', 'Alice', 'dept-eng')]
+    mocks.groups = [
+      {
+        id: 'grp-eng',
+        name: '产研中心',
+        hostId: 'local',
+        revision: 5,
+        members: [
+          { botId: 'lead-1', sessionId: 's-lead' },
+          { botId: 'chief-1', sessionId: 's-chief' },
+          { botId: 'ghost-guest', sessionId: 's-ghost' }
+        ],
+        replyMode: { kind: 'bot', botId: 'lead-1' }
+      } as unknown as BotGroup
+    ]
+    mocks.updateGroup.mockResolvedValue({})
+    const runtime = {
+      bots: { enabled: () => true, list: () => bots },
+      pelagoOrg: {
+        listDepartments: async () => [dept],
+        getDepartment: async () => dept,
+        getGroupMeta: async () => ({
+          groupId: 'grp-eng',
+          leaderBotId: 'lead-1',
+          syncedDeptBotIds: ['lead-1']
+        }),
+        upsertDepartment: vi.fn(async () => dept),
+        upsertGroupMeta: vi.fn(async () => ({}))
+      }
+    }
+
+    await syncPelagoDepartmentChannel(runtime as never, dept)
+    expect(mocks.updateGroup).toHaveBeenCalledWith(
+      expect.objectContaining({
+        groupId: 'grp-eng',
+        botIds: ['lead-1', 'chief-1']
+      })
+    )
+  })
 })

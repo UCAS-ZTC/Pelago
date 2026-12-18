@@ -85,14 +85,11 @@ export function PelagoOrgGovernanceRail({
 
   const approvalsMounted = visited.approvals || activeTab === 'approvals'
   const finopsMounted = visited.finops || activeTab === 'finops'
-
-  useEffect(() => {
-    if (activeTab === 'approvals' && !visited.approvals) {
-      setVisited((prev) => ({ ...prev, approvals: true }))
-    } else if (activeTab === 'finops' && !visited.finops) {
-      setVisited((prev) => ({ ...prev, finops: true }))
-    }
-  }, [activeTab, visited.approvals, visited.finops])
+  if (activeTab === 'approvals' && !visited.approvals) {
+    setVisited((prev) => ({ ...prev, approvals: true }))
+  } else if (activeTab === 'finops' && !visited.finops) {
+    setVisited((prev) => ({ ...prev, finops: true }))
+  }
 
   useEffect(() => {
     if (!focusRequest || activeTab !== 'approvals') {
@@ -247,6 +244,7 @@ export function PelagoOrgGovernanceRail({
                 target={target}
                 proposals={pendingProposals}
                 audits={recentAudits}
+                sections="proposals"
                 onChanged={onRefresh}
               />
             </div>
@@ -255,6 +253,15 @@ export function PelagoOrgGovernanceRail({
                 target={target}
                 delegations={delegations}
                 botNameById={botNameById}
+                onChanged={onRefresh}
+              />
+            </div>
+            <div data-pelago-rail-section="audit" className="min-w-0">
+              <PelagoProposalsAndAuditCard
+                target={target}
+                proposals={pendingProposals}
+                audits={recentAudits}
+                sections="audit"
                 onChanged={onRefresh}
               />
             </div>

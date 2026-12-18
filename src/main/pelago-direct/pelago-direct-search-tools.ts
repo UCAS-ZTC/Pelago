@@ -5,6 +5,10 @@ import { spawnBundledRipgrep } from '../ripgrep/bundled-ripgrep-spawn'
 import { runBundledRipgrepTextSearch } from '../ripgrep/bundled-ripgrep-text-search'
 import { resolveBundledRipgrepWslRouting } from '../ripgrep/bundled-ripgrep-wsl-routing'
 import { resolveSandboxedDirPath, toDisplayRelPath } from './pelago-direct-path-sandbox'
+import {
+  EXTERNAL_SEARCH_EXCLUDE_PATTERN,
+  hasSensitiveExternalRelativePath
+} from './pelago-direct-readonly-allowlist'
 
 const MAX_LIST_RESULTS = 1000
 const DEFAULT_LIST_RESULTS = 200
@@ -35,6 +39,7 @@ export type DirectSearchToolOutput = {
 
 export type DirectSearchToolContext = {
   launchDirectory: string
+  readonlyAllowedDirs?: readonly string[]
   signal?: AbortSignal
 }
 
@@ -146,9 +151,10 @@ export async function execDirectListFiles(
   if (ctx.signal?.aborted) {
     return { text: 'list_files aborted.', isError: true }
   }
-  const { realRoot, dirPath, displayPath } = await resolveSandboxedDirPath(
+  const { realRoot, dirPath, displayPath, isExternalReadonly } = await resolveSandboxedDirPath(
     ctx.launchDirectory,
-    optionalString(args, 'path')
+    optionalString(args, 'path'),
+    ctx.readonlyAllowedDirs?.length ? { readonlyAllowedDirs: ctx.readonlyAllowedDirs } : undefined
   )
   const query = optionalString(args, 'query')?.trim().toLowerCase()
   const limit = Math.min(
@@ -201,6 +207,7 @@ export async function execDirectListFiles(
     .filter(Boolean)
     .map((line) => line.replace(/^\.[\\/]/, '').replaceAll('\\', '/'))
     .map((line) => `${prefix}${line}`)
+    .filter((line) => !isExternalReadonly || !hasSensitiveExternalRelativePath(line))
     .filter((line) => !query || line.toLowerCase().includes(query))
     .toSorted()
   const shown = all.slice(0, limit)
@@ -215,7 +222,11 @@ export async function execDirectListFiles(
     notes.push(`[warning: some paths unreadable: ${res.stderr.trim().slice(0, 200)}]`)
   }
   const suffix = notes.length > 0 ? `\n${notes.join('\n')}` : ''
-  const relLabel = toDisplayRelPath(realRoot, dirPath)
+  const relLabel = isExternalReadonly
+    ? displayPath === '.'
+      ? realRoot
+      : `${realRoot} (${displayPath})`
+    : toDisplayRelPath(realRoot, dirPath)
   if (shown.length === 0) {
     return { text: `No files found under ${relLabel}.${suffix}`, isError: false }
   }
@@ -237,9 +248,10 @@ export async function execDirectGrep(
   if (typeof rawPattern !== 'string' || !rawPattern) {
     throw new Error('Missing or empty string argument "pattern".')
   }
-  const { dirPath, displayPath } = await resolveSandboxedDirPath(
+  const { dirPath, displayPath, isExternalReadonly } = await resolveSandboxedDirPath(
     ctx.launchDirectory,
-    optionalString(args, 'path')
+    optionalString(args, 'path'),
+    ctx.readonlyAllowedDirs?.length ? { readonlyAllowedDirs: ctx.readonlyAllowedDirs } : undefined
   )
   const maxResults = Math.min(
     MAX_GREP_RESULTS,
@@ -254,6 +266,7 @@ export async function execDirectGrep(
       caseSensitive: args.case_sensitive === true,
       useRegex: args.regex === true,
       ...(includePattern ? { includePattern } : {}),
+      ...(isExternalReadonly ? { excludePattern: EXTERNAL_SEARCH_EXCLUDE_PATTERN } : {}),
       maxResults
     },
     rootPath: dirPath,
@@ -263,14 +276,14 @@ export async function execDirectGrep(
     signal: ctx.signal,
     onSpawn: () => () => undefined
   })
-  if (result.totalMatches === 0) {
-    return { text: `No matches found for "${rawPattern}".`, isError: false }
-  }
   const prefix = displayPath === '.' ? '' : `${displayPath}/`
   const lines: string[] = []
   for (const file of result.files) {
     const cleanRel = file.relativePath.replace(/^\.[\\/]/, '').replaceAll('\\', '/')
     const rel = `${prefix}${cleanRel}`
+    if (isExternalReadonly && hasSensitiveExternalRelativePath(rel)) {
+      continue
+    }
     for (const m of file.matches) {
       const content =
         m.lineContent.length > MAX_GREP_LINE_CHARS
@@ -278,6 +291,9 @@ export async function execDirectGrep(
           : m.lineContent
       lines.push(`${rel}:${m.line}:${m.column}: ${content}`)
     }
+  }
+  if (lines.length === 0) {
+    return { text: `No matches found for "${rawPattern}".`, isError: false }
   }
   const tail = result.truncated ? `\n… (results truncated at ${maxResults} matches)` : ''
   return { text: `${lines.join('\n')}${tail}`, isError: false }

@@ -15,6 +15,10 @@ import type {
   PelagoModelPolicy
 } from '../../shared/ztc-bots/pelago-model-registry-schema'
 import { toolFreeSession, type ReadOnlySessionMode } from '../bots/bot-look-around-policy'
+import {
+  mergeReadonlyAllowedDirs,
+  type RegisteredReadableWorkspace
+} from '../bots/pelago-registered-workspaces'
 import { evaluateLayeredBotBudgetStatus } from '../bots/pelago-model-routing/pelago-layered-budget'
 import { getHostModelFabricService } from '../model-fabric/model-fabric-runtime-service'
 import type {
@@ -37,14 +41,10 @@ export function buildDirectEndedLifecycleEvent(args: {
   reason: string
 }): StructuredAgentSessionLifecycleEvent {
   return {
-    type: 'ended',
-    sessionId: args.sessionId,
-    reason: args.reason,
+    type: 'ended', sessionId: args.sessionId, reason: args.reason,
     cause: args.requested ? 'requested-close' : 'unexpected-exit',
     processExit: { root: 'exited', workload: 'exited' },
-    fence: args.fence,
-    acquisitionGeneration: args.generation,
-    observedAt: Date.now()
+    fence: args.fence, acquisitionGeneration: args.generation, observedAt: Date.now()
   }
 }
 
@@ -206,17 +206,20 @@ export async function prepareDirectSessionLaunchContext(args: {
   actsForOwner: boolean
   signal?: AbortSignal
   sources: StructuredAgentLaunchSources
+  listRegisteredWorkspaces?: () => Promise<readonly RegisteredReadableWorkspace[]>
   botsRoot?: string
 }): Promise<{
   readOnlyMode: ReadOnlySessionMode | null
   standingInstructions: string | null
   botToolsToken: string | undefined
   readonlyAllowedDirs: string[]
+  readonlyAllowedWorkspaces: readonly RegisteredReadableWorkspace[]
 }> {
   await args.sources.prepareLaunch?.(args.record, args.launchDirectory)
   const readOnlyMode = args.sources.readOnlySession?.(args.sessionId) ?? null
   let skillsPrompt: string | null = null
   let readonlyAllowedDirs: string[] = []
+  let readonlyAllowedWorkspaces: readonly RegisteredReadableWorkspace[] = []
   if (!toolFreeSession(readOnlyMode)) {
     const linked = args.sources.resolveLinkedSkills
       ? await args.sources.resolveLinkedSkills(args.record)
@@ -229,6 +232,10 @@ export async function prepareDirectSessionLaunchContext(args: {
     })
     skillsPrompt = discovered.skillsPrompt
     readonlyAllowedDirs = discovered.readonlyAllowedDirs
+    if (args.initialBot !== null && args.actsForOwner === true && args.listRegisteredWorkspaces) {
+      readonlyAllowedWorkspaces = await args.listRegisteredWorkspaces().catch(() => [])
+      readonlyAllowedDirs = mergeReadonlyAllowedDirs(readonlyAllowedDirs, readonlyAllowedWorkspaces)
+    }
   }
   const standingInstructions =
     (await args.sources.resolveInstructions?.(
@@ -239,31 +246,19 @@ export async function prepareDirectSessionLaunchContext(args: {
     )) ?? null
   let botToolsToken: string | undefined
   if (
-    !args.signal?.aborted &&
-    args.initialBot !== null &&
-    !args.initialBot.paused &&
-    args.actsForOwner === true &&
-    readOnlyMode === null &&
-    args.sources.resolveToolServers
+    !args.signal?.aborted && args.initialBot !== null && !args.initialBot.paused &&
+    args.actsForOwner === true && readOnlyMode === null && args.sources.resolveToolServers
   ) {
     try {
-      const tools = await args.sources.resolveToolServers(
-        args.record,
-        args.launchDirectory,
-        false,
-        args.spawnToken
-      )
+      const tools = await args.sources.resolveToolServers(args.record, args.launchDirectory, false, args.spawnToken)
       botToolsToken =
         (tools?.env ? readInjectedBotToken(tools.env) : undefined) ??
         (tools?.commandEnv ? readInjectedBotToken(tools.commandEnv) : undefined)
     } catch (error) {
-      console.warn(
-        '[pelago-direct] bot tools token could not be resolved; continuing without bot CLI token',
-        error
-      )
+      console.warn('[pelago-direct] bot tools token could not be resolved; continuing without bot CLI token', error)
     }
   }
-  return { readOnlyMode, standingInstructions, botToolsToken, readonlyAllowedDirs }
+  return { readOnlyMode, standingInstructions, botToolsToken, readonlyAllowedDirs, readonlyAllowedWorkspaces }
 }
 
 /** CLI-free short text generation (e.g., automatic chat naming) over Model Fabric `completeIrText`. */

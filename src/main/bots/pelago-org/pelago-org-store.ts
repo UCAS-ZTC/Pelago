@@ -34,6 +34,7 @@ import type {
   PelagoGroupMetaRecord
 } from '../../../shared/ztc-bots/pelago-department-schema'
 import * as deptQ from './pelago-department-queries'
+import { ensureDepartmentAndGroupMetaMigrations } from './pelago-group-meta-queries'
 import { PELAGO_ORG_SCHEMA, auditRowToRecord, proposalRowToRecord } from './pelago-org-rows'
 
 export type PelagoAuditAppendInput = {
@@ -116,12 +117,7 @@ export class PelagoOrgStore {
     if (!cols.some((col) => col.name === 'expected_count')) {
       db.exec('ALTER TABLE pelago_delegations ADD COLUMN expected_count INTEGER')
     }
-    const deptCols = db.prepare('PRAGMA table_info(pelago_departments)').all() as {
-      name?: string
-    }[]
-    if (!deptCols.some((col) => col.name === 'model_policy_json')) {
-      db.exec('ALTER TABLE pelago_departments ADD COLUMN model_policy_json TEXT')
-    }
+    ensureDepartmentAndGroupMetaMigrations(db)
     hardenSqliteDatabaseFiles(path)
     return new PelagoOrgStore(db)
   }

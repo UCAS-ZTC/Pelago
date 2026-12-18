@@ -45,11 +45,18 @@ import {
   NO_LINKED_SKILLS,
   type LinkedSkills
 } from '../native-chat/native-chat-skill-roots'
+import type { FolderWorkspace } from '../../shared/folder-workspaces/folder-workspace-types'
+import type { ProjectGroup } from '../../shared/project/groups/project-group-types'
 import type { Repo } from '../../shared/repository/repo-types'
 import type { PelagoDepartmentRecord } from '../../shared/ztc-bots/pelago-department-schema'
 import type { PelagoVerifiedArtifact } from '../../shared/ztc-bots/pelago-verified-artifact-contract'
 import type { AgentSessionRecord } from '../../shared/agent-session/lifecycle/agent-session-record'
 import { mintPelagoDirectBotIdentityTools } from '../pelago-direct/pelago-direct-bot-token'
+import {
+  appendRegisteredWorkspacesSection,
+  createStoreRegisteredWorkspacesLister,
+  type RegisteredReadableWorkspace
+} from './pelago-registered-workspaces'
 
 /** The agents that reload a watched skills folder mid-chat (checked on Claude 2.1.319, Codex 0.163). */
 const LIVE_SKILLS_PROVIDERS = new Set(['claude', 'codex'])
@@ -62,6 +69,8 @@ export function botStructuredSessionWiring(deps: {
   store: () => {
     getBots?: () => readonly Bot[]
     getRepos: () => readonly Repo[]
+    getFolderWorkspaces?: () => readonly FolderWorkspace[]
+    getProjectGroups?: () => readonly ProjectGroup[]
     getSettings?: () => { pelagoDefaultModelFabric?: ModelFabricSelectionRef | null; uiLanguage?: string }
   }
   /** First-run setup's end, and each bot's MEMORY.md as Orca last recorded it. */
@@ -91,6 +100,8 @@ export function botStructuredSessionWiring(deps: {
   scrubToolSecrets?: (bot: Bot) => Promise<void>
   /** Pelago company departments for effective reporting line & department charter/memory injection. */
   listDepartments?: () => Promise<readonly PelagoDepartmentRecord[]>
+  /** Owner-registered non-bot local workspaces readable by bot sessions (read-only). */
+  listRegisteredWorkspaces?: () => Promise<readonly RegisteredReadableWorkspace[]>
   /** Persists a VerifiedArtifact produced inside Pelago Direct turns. */
   saveVerifiedArtifact?: (artifact: PelagoVerifiedArtifact) => Promise<PelagoVerifiedArtifact>
   /** Returns false when a bot session acts for an external teammate or connector origin. */
@@ -112,7 +123,10 @@ export function botStructuredSessionWiring(deps: {
   >
 > &
   ReturnType<typeof createBotModelFabricSessionWiring> &
-  Pick<StructuredAgentSessionRuntimeDeps, 'readSessionActsForOwner' | 'readUiLanguage'> {
+  Pick<
+    StructuredAgentSessionRuntimeDeps,
+    'readSessionActsForOwner' | 'readUiLanguage' | 'listRegisteredWorkspaces'
+  > {
   const lookup = createBotLookupIndex(() => deps.store().getBots?.() ?? [])
   const botById = (botId: string): Bot | undefined => lookup.byId(botId)
   /** Only a new bot's Chat runs first run; its automations and threads run in the same home without. */
@@ -126,6 +140,8 @@ export function botStructuredSessionWiring(deps: {
   /** Chats whose agent loaded the bot's folder and rereads it: a change needs only the names. */
   const liveSkills = new Set<string>()
   const readUiLanguage = (): string | undefined => deps.store().getSettings?.()?.uiLanguage
+  const listRegisteredWorkspaces =
+    deps.listRegisteredWorkspaces ?? createStoreRegisteredWorkspacesLister(deps.store)
   const turnContext = withZtcSharedTurnContext(
     createBotTurnContext(
       localBotHomeFilesystem,
@@ -193,14 +209,12 @@ export function botStructuredSessionWiring(deps: {
   return {
     resolveSessionInstructions: async (record, launchDirectory, linkedSkills, eachStart) => {
       const bot = botOfRecord(record)
-      const base = await botSessionInstructions(
-        turnContext,
-        bot ? [bot] : [],
-        { ...record, instructionsEachStart: eachStart },
-        launchDirectory,
-        linkedSkills
-      )
-      return appendZtcTeamRoster(base, bot, deps.store().getBots?.() ?? [], deps.listDepartments, readUiLanguage())
+      const base = await botSessionInstructions(turnContext, bot ? [bot] : [], { ...record, instructionsEachStart: eachStart }, launchDirectory, linkedSkills)
+      const withRoster = await appendZtcTeamRoster(base, bot, deps.store().getBots?.() ?? [], deps.listDepartments, readUiLanguage())
+      if (!withRoster || !bot || (deps.readSessionActsForOwner && !deps.readSessionActsForOwner(record.sessionId))) {
+        return withRoster
+      }
+      return appendRegisteredWorkspacesSection(withRoster, await listRegisteredWorkspaces().catch(() => []))
     },
     // The agent turned its roots down after launch: its next turn gets the list.
     reportSessionLinkedSkills: (sessionId, linkedSkills) => {
@@ -235,6 +249,7 @@ export function botStructuredSessionWiring(deps: {
       ? { readSessionActsForOwner: deps.readSessionActsForOwner }
       : {}),
     readUiLanguage,
+    listRegisteredWorkspaces,
     // Every session: a bot's own tools in its home, and the host's MCP servers where they're on.
     resolveSessionToolServers: async (record, launchDirectory, relays, spawnToken) => {
       const bot = botOfRecord(record)

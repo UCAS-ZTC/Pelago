@@ -20,6 +20,7 @@ import type { PelagoDelegationRecord } from '../../../../shared/ztc-bots/pelago-
 import type { PelagoGovernanceProposalRecord } from '../../../../shared/ztc-bots/pelago-governance-contract'
 import type { PelagoOrgStateSnapshot } from '../pelago-org/pelago-org-client'
 import { labelDelegationStatus } from '../pelago-org/PelagoDelegationRow'
+import { formatLocalizedDelegationNote } from '../pelago-org/pelago-delegation-localized-messages'
 import { formatGovernanceRecordDisplay } from '../pelago-org/pelago-governance-format'
 
 export type PelagoNeedsYouItem =
@@ -211,7 +212,10 @@ export function usePelagoNeedsYouInbox({
         continue
       }
       const assignee = botNameById.get(del.assigneeBotId) ?? del.assigneeBotId
-      const detail = del.lastError || del.summary || labelDelegationStatus(del.status, t)
+      const detail =
+        (del.lastError ? formatLocalizedDelegationNote(t, del.lastError) : '') ||
+        del.summary ||
+        labelDelegationStatus(del.status, t)
       out.push({
         id: `delegation:${del.delegationId}`,
         kind: 'delegation',

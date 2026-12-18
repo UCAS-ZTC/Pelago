@@ -155,7 +155,8 @@ function mergeBudgetsTightening(
 
 function mergeTwoPolicies(
   base: EffectivePelagoModelPolicy,
-  layer: PelagoModelPolicy | null | undefined
+  layer: PelagoModelPolicy | null | undefined,
+  isCompanyRoot = false
 ): EffectivePelagoModelPolicy {
   if (!layer) {
     return base
@@ -194,8 +195,10 @@ function mergeTwoPolicies(
     externalMaxTier: locked
       ? 'economy'
       : layer.externalMaxTier
-        ? clampTier(layer.externalMaxTier, base.externalMaxTier)
-        : base.externalMaxTier,
+        ? isCompanyRoot
+          ? clampTier(layer.externalMaxTier, layer.maxTier ?? base.maxTier)
+          : clampTier(layer.externalMaxTier, base.externalMaxTier)
+        : clampTier(base.externalMaxTier, layer.maxTier ?? base.maxTier),
     quotaFailover: locked ? false : (layer.quotaFailover ?? base.quotaFailover),
     escalateOnFailure: locked ? false : (layer.escalateOnFailure ?? base.escalateOnFailure),
     smartCheckpoint: layer.smartCheckpoint ?? base.smartCheckpoint,
@@ -225,7 +228,7 @@ export function resolveEffectiveModelPolicy(input: {
   departmentChain?: readonly (PelagoModelPolicy | null | undefined)[]
   bot?: PelagoModelPolicy | null
 }): EffectivePelagoModelPolicy {
-  let acc = mergeTwoPolicies(BASE_PELAGO_MODEL_POLICY, input.company)
+  let acc = mergeTwoPolicies(BASE_PELAGO_MODEL_POLICY, input.company, true)
   for (const deptPolicy of input.departmentChain ?? []) {
     acc = mergeTwoPolicies(acc, deptPolicy)
   }

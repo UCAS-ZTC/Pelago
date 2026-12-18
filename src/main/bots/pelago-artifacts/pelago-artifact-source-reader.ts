@@ -1,9 +1,9 @@
 // Async confined source-file reader for Pelago Verified Artifacts (zero sync fs, UNC/ADS/symlink/TOCTOU safe).
-import { basename, isAbsolute, relative, resolve, sep } from 'node:path'
+import { basename, isAbsolute, relative, resolve } from 'node:path'
 import { PELAGO_ARTIFACT_MAX_SOURCE_BYTES } from '../../../shared/ztc-bots/pelago-verified-artifact-contract'
-import { parseWorkspaceKey } from '../../../shared/workspace/identity/workspace-scope'
-import { ZTC_SHARED_FOLDER_NAME } from '../../../shared/ztc-bots/ztc-shared-bot-contract'
 import { assertWindowsUsableEntryName } from '../../filesystem/windows-entry-name'
+import { assertNoSymlinkBetween } from '../../pelago-direct/pelago-direct-path-primitives'
+import { hasSensitiveExternalRelativePath } from '../../pelago-direct/pelago-direct-readonly-allowlist'
 import { readGroundedDocumentFile } from '../../pelago-grounding/pelago-document-source-parser'
 import type { GroundingSourceInput } from '../../pelago-grounding/pelago-grounded-artifact-builder'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
@@ -11,7 +11,12 @@ import {
   realpathAcrossWslDriveMount,
   windowsFsPath
 } from '../../wsl/filesystem/wsl-unc-drive-fs-path'
-import { botHomeFolder, botsRootFolder } from '../bot-home'
+import { findRegisteredWorkspaceForPath } from '../pelago-registered-workspaces'
+import {
+  assertNotInOtherBotHome,
+  findMostSpecificArtifactRoot,
+  resolveArtifactAllowedRoots
+} from './pelago-artifact-source-roots'
 
 const CONTROL_CHAR_RE = /\p{Cc}/u
 const UNC_OR_DEVICE_RE = /^[\\/]{2}/
@@ -53,106 +58,9 @@ export function assertSafeSourceFilePath(rawPath: string): void {
   }
 }
 
-function isInsideRoot(rootReal: string, candidateReal: string): boolean {
-  const normRoot = process.platform === 'win32' ? rootReal.toLowerCase() : rootReal
-  const normCand = process.platform === 'win32' ? candidateReal.toLowerCase() : candidateReal
-  if (normCand === normRoot) {
-    return true
-  }
-  const prefix = normRoot.endsWith(sep) ? normRoot : `${normRoot}${sep}`
-  return normCand.startsWith(prefix)
-}
-
-async function resolveWorktreeRootPath(
-  runtime: OrcaRuntimeService,
-  worktreeId: string | null | undefined,
-  isAgentCaller: boolean,
-  callerBotId: string | null | undefined
-): Promise<string | null> {
-  if (!worktreeId) {
-    return null
-  }
-  const parsed = parseWorkspaceKey(worktreeId)
-  if (parsed?.type === 'folder') {
-    if (isAgentCaller) {
-      const bots = runtime.bots?.list?.() ?? []
-      const otherBotHome = bots.some(
-        (b) => b.folderWorkspaceId === parsed.folderWorkspaceId && b.id !== callerBotId
-      )
-      if (otherBotHome) {
-        throw new Error('Agents cannot read files from another bot home folder workspace.')
-      }
-    }
-    const folders = runtime.listFolderWorkspaces?.() ?? []
-    const folder = folders.find((entry) => entry.id === parsed.folderWorkspaceId)
-    return folder?.folderPath ?? null
-  }
-
-  const targetWorktreeId = parsed?.type === 'worktree' ? parsed.worktreeId : worktreeId
-  try {
-    const { worktrees } = await runtime.listManagedWorktrees(undefined, Number.MAX_SAFE_INTEGER)
-    const hit = worktrees.find((wt) => wt.id === targetWorktreeId || wt.id === worktreeId)
-    if (hit?.path) {
-      return hit.path
-    }
-  } catch {
-    // Worktree catalog unavailable; fall through.
-  }
-  return null
-}
-
-async function resolveAllowedRoots(args: {
-  runtime: OrcaRuntimeService
-  worktreeId: string | null | undefined
-  isAgentCaller: boolean
-  callerBotId: string | null | undefined
-  botFolder: string | null
-  includeSharedBrain?: boolean
-}): Promise<{ worktreeRoot: string | null; allowedRoots: string[] }> {
-  const {
-    runtime,
-    worktreeId,
-    isAgentCaller,
-    callerBotId,
-    botFolder,
-    includeSharedBrain = true
-  } = args
-  const rawWtRoot = await resolveWorktreeRootPath(runtime, worktreeId, isAgentCaller, callerBotId)
-  if (worktreeId && !rawWtRoot) {
-    throw new Error(`Workspace "${worktreeId}" could not be resolved.`)
-  }
-  const candidates: string[] = []
-  if (rawWtRoot) {
-    candidates.push(rawWtRoot)
-  }
-  const botsRoot = botsRootFolder()
-  if (botFolder) {
-    candidates.push(botHomeFolder({ folder: botFolder }, botsRoot))
-  }
-  if (includeSharedBrain) {
-    candidates.push(resolve(botsRoot, ZTC_SHARED_FOLDER_NAME))
-  }
-
-  const settled = await Promise.all(
-    candidates.map(async (dir) => {
-      try {
-        return resolve(await realpathAcrossWslDriveMount(windowsFsPath(dir)))
-      } catch {
-        return null
-      }
-    })
-  )
-  const allowedRoots = settled.filter((root): root is string => root !== null)
-  const worktreeRoot = rawWtRoot ? (settled[0] ?? null) : null
-  if (worktreeId && !worktreeRoot) {
-    throw new Error(`Workspace root directory for "${worktreeId}" does not exist.`)
-  }
-  return { worktreeRoot, allowedRoots }
-}
-
 /**
  * Resolves either inline text or a confined local file into a `GroundingSourceInput`.
- * Agent callers are strictly confined to their bot home, shared brain, or registered worktree root.
+ * Agent callers are confined to their bot home, shared brain, active worktree, or registered non-bot workspaces.
  */
 export async function resolveArtifactSourceInput(args: {
   runtime: OrcaRuntimeService
@@ -203,14 +111,15 @@ export async function resolveArtifactSourceInput(args: {
   const requestedPath = normalizedFilePath!
   assertSafeSourceFilePath(requestedPath)
 
-  const { worktreeRoot, allowedRoots } = await resolveAllowedRoots({
-    runtime,
-    worktreeId,
-    isAgentCaller,
-    callerBotId,
-    botFolder: callerBotFolder,
-    includeSharedBrain
-  })
+  const { worktreeRoot, botOwnRoot, allowedRoots, registeredWorkspaces } =
+    await resolveArtifactAllowedRoots({
+      runtime,
+      worktreeId,
+      isAgentCaller,
+      callerBotId,
+      botFolder: callerBotFolder,
+      includeSharedBrain
+    })
   const primaryRoot = worktreeRoot ?? allowedRoots[0] ?? null
   let resolvedCandidate: string
   if (isAbsolute(requestedPath)) {
@@ -225,36 +134,48 @@ export async function resolveArtifactSourceInput(args: {
   }
 
   // Enforce lexical containment BEFORE any filesystem stat/realpath call to prevent existence oracle / SMB probing.
-  if (isAgentCaller && !allowedRoots.some((root) => isInsideRoot(root, resolvedCandidate))) {
+  const lexicalRoot = findMostSpecificArtifactRoot(allowedRoots, resolvedCandidate)
+  if (isAgentCaller && !lexicalRoot) {
     throw new Error(
       'Agent file reads are confined to the active workspace, bot home, or shared brain.'
     )
   }
+  if (isAgentCaller && lexicalRoot) {
+    await assertNoSymlinkBetween(lexicalRoot, resolvedCandidate)
+  }
 
   const realCandidate = resolve(await realpathAcrossWslDriveMount(windowsFsPath(resolvedCandidate)))
-  const matchedRoot = allowedRoots.find((root) => isInsideRoot(root, realCandidate)) ?? null
+  const matchedRoot = findMostSpecificArtifactRoot(allowedRoots, realCandidate)
   if (isAgentCaller && !matchedRoot) {
     throw new Error(
       'Agent file reads are confined to the active workspace, bot home, or shared brain.'
     )
   }
   if (isAgentCaller) {
-    const otherBotDirs = (runtime.bots?.list?.() ?? [])
-      .filter((b) => b.id !== callerBotId && b.folder)
-      .map((b) => botHomeFolder({ folder: b.folder }, botsRootFolder()))
-    const otherRealDirs = await Promise.all(
-      otherBotDirs.map((dir) =>
-        realpathAcrossWslDriveMount(windowsFsPath(dir)).then(resolve, () => null)
-      )
-    )
-    if (otherRealDirs.some((dir) => dir !== null && isInsideRoot(dir, realCandidate))) {
-      throw new Error('Agents cannot read files inside another bot home directory.')
-    }
+    await assertNotInOtherBotHome(runtime, callerBotId, realCandidate)
   }
 
   const workspacePath = matchedRoot
     ? relative(matchedRoot, realCandidate).replace(/\\/g, '/')
     : undefined
+  const matchedRegistered = matchedRoot
+    ? findRegisteredWorkspaceForPath(registeredWorkspaces, matchedRoot)
+    : null
+  if (
+    isAgentCaller &&
+    matchedRegistered &&
+    matchedRoot !== botOwnRoot &&
+    workspacePath &&
+    hasSensitiveExternalRelativePath(workspacePath)
+  ) {
+    throw new Error(
+      `Refusing to read sensitive file "${workspacePath}" from registered workspace.`
+    )
+  }
+  const effectiveWorktreeId =
+    matchedRegistered && (!worktreeId || !worktreeRoot || matchedRoot !== worktreeRoot)
+      ? matchedRegistered.worktreeId
+      : worktreeId
   const displayLabel = sourceLabel?.trim() || workspacePath || basename(realCandidate)
   const parsedDoc = await readGroundedDocumentFile(
     realCandidate,
@@ -272,6 +193,6 @@ export async function resolveArtifactSourceInput(args: {
     ...(parsedDoc.pageLineRanges ? { pageLineRanges: parsedDoc.pageLineRanges } : {}),
     ...(workspacePath ? { workspacePath } : {}),
     absolutePath: realCandidate,
-    ...(worktreeId ? { worktreeId } : {})
+    ...(effectiveWorktreeId ? { worktreeId: effectiveWorktreeId } : {})
   }
 }

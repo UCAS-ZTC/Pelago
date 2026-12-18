@@ -7,6 +7,7 @@ import { untrustedContent } from '../../shared/quoted-text-fence'
 import type { PelagoRoutableTier } from '../../shared/ztc-bots/pelago-model-registry-schema'
 import type { PelagoVerifiedArtifact } from '../../shared/ztc-bots/pelago-verified-artifact-contract'
 import type { ReadOnlySessionMode } from '../bots/bot-look-around-policy'
+import type { RegisteredReadableWorkspace } from '../bots/pelago-registered-workspaces'
 import type { ModelFabricIrPart } from '../model-fabric/model-fabric-ir-types'
 import type { ModelFabricRuntimeService } from '../model-fabric/model-fabric-runtime-service'
 import {
@@ -55,6 +56,7 @@ export type DirectToolDispatchContext = DirectReadSandboxOptions & {
   signal: AbortSignal
   secrets: readonly string[]
   allowedTiers?: readonly PelagoRoutableTier[]
+  readonlyAllowedWorkspaces?: readonly RegisteredReadableWorkspace[]
   baseEnv?: Readonly<Record<string, string | undefined>>
   modelFabricService?: Pick<ModelFabricRuntimeService, 'streamIr' | 'completeIrText' | 'store'>
   checkBudgetHardLocked?: () => Promise<string | null> | string | null

@@ -30,11 +30,16 @@ export function isPelagoDirectToolName(name: string): name is PelagoDirectToolNa
 export const PELAGO_DIRECT_TOOLS: readonly ModelFabricIrTool[] = [
   {
     name: 'read_file',
-    description: 'Read a UTF-8 text file inside the workspace with optional 1-based line range.',
+    description:
+      'Read a text/document file inside the workspace (or an authorized read-only project workspace / attachment) with optional 1-based line range.',
     inputSchema: {
       type: 'object',
       properties: {
-        path: { type: 'string', description: 'Workspace-relative file path.' },
+        path: {
+          type: 'string',
+          description:
+            'Workspace-relative path, or absolute path inside an authorized read-only project workspace / attachment.'
+        },
         start_line: { type: 'integer', description: '1-based inclusive start line.' },
         end_line: { type: 'integer', description: '1-based inclusive end line.' }
       },
@@ -43,11 +48,16 @@ export const PELAGO_DIRECT_TOOLS: readonly ModelFabricIrTool[] = [
   },
   {
     name: 'list_files',
-    description: 'List files inside the workspace (or subdirectory) respecting ignore rules.',
+    description:
+      'List files inside the workspace (or an authorized read-only project workspace directory) respecting ignore rules.',
     inputSchema: {
       type: 'object',
       properties: {
-        path: { type: 'string', description: 'Optional relative subdirectory (default ".").' },
+        path: {
+          type: 'string',
+          description:
+            'Optional relative subdirectory (default "."), or absolute path inside an authorized read-only project workspace.'
+        },
         query: { type: 'string', description: 'Optional case-insensitive path substring filter.' },
         max_results: { type: 'integer', description: 'Maximum files to return (default 200).' }
       }
@@ -55,12 +65,17 @@ export const PELAGO_DIRECT_TOOLS: readonly ModelFabricIrTool[] = [
   },
   {
     name: 'grep',
-    description: 'Search text or regex matches across files inside the workspace.',
+    description:
+      'Search text or regex matches across files inside the workspace (or an authorized read-only project workspace directory).',
     inputSchema: {
       type: 'object',
       properties: {
         pattern: { type: 'string', description: 'Search text or regular expression pattern.' },
-        path: { type: 'string', description: 'Optional relative subdirectory (default ".").' },
+        path: {
+          type: 'string',
+          description:
+            'Optional relative subdirectory (default "."), or absolute path inside an authorized read-only project workspace.'
+        },
         glob: { type: 'string', description: 'Optional file glob filter (e.g. "*.ts").' },
         case_sensitive: { type: 'boolean', description: 'Match case strictly (default false).' },
         regex: { type: 'boolean', description: 'Treat pattern as regex (default false).' },
@@ -153,7 +168,11 @@ export const PELAGO_DIRECT_TOOLS: readonly ModelFabricIrTool[] = [
     inputSchema: {
       type: 'object',
       properties: {
-        file_path: { type: 'string', description: 'Workspace-relative source file path.' },
+        file_path: {
+          type: 'string',
+          description:
+            'Workspace-relative source file path, or absolute path inside an authorized read-only project workspace / attachment.'
+        },
         text: { type: 'string', description: 'Inline source text (alternative to file_path).' },
         source_label: { type: 'string', description: 'Optional display label for the source.' },
         title: { type: 'string', description: 'Short artifact title.' },

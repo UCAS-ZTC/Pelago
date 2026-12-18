@@ -16,6 +16,7 @@ import {
   toDisplayRelPath
 } from './pelago-direct-path-primitives'
 import {
+  resolveAllowedExternalReadDirPath,
   resolveAllowedExternalReadPath,
   type DirectReadSandboxOptions
 } from './pelago-direct-readonly-allowlist'
@@ -94,17 +95,35 @@ export async function resolveSandboxedReadPath(
   return { realRoot, targetPath: fsTarget, displayPath: toDisplayRelPath(realRoot, resolved) }
 }
 
-/** Resolves an existing directory strictly inside `launchDirectory` (defaults to workspace root). */
+/** Resolves an existing directory inside `launchDirectory` or explicit read-only allowlists (defaults to workspace root). */
 export async function resolveSandboxedDirPath(
   launchDirectory: string,
-  rawPath?: string
-): Promise<{ realRoot: string; dirPath: string; displayPath: string }> {
+  rawPath?: string,
+  options?: DirectReadSandboxOptions
+): Promise<{
+  realRoot: string
+  dirPath: string
+  displayPath: string
+  isExternalReadonly?: boolean
+}> {
   const rootAbs = resolve(windowsFsPath(launchDirectory))
   const realRoot = await canonicalAcrossWsl(rootAbs)
   if (rawPath === undefined || rawPath === '.') {
     return { realRoot, dirPath: windowsFsPath(realRoot), displayPath: '.' }
   }
-  const { resolved, realTarget } = await resolveRootAndCandidate(launchDirectory, rawPath)
+  let rootResult: { realRoot: string; resolved: string; realTarget: string }
+  try {
+    rootResult = await resolveRootAndCandidate(launchDirectory, rawPath)
+  } catch (error) {
+    if (error instanceof PathSandboxError && options?.readonlyAllowedDirs?.length) {
+      const allowed = await resolveAllowedExternalReadDirPath(rawPath, options)
+      if (allowed) {
+        return { ...allowed, isExternalReadonly: true }
+      }
+    }
+    throw error
+  }
+  const { resolved, realTarget } = rootResult
   await assertNoSymlinkBetween(realRoot, resolved)
   const fsDir = windowsFsPath(realTarget)
   const info = await stat(fsDir)

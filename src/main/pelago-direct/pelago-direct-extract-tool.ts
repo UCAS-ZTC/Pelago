@@ -6,6 +6,7 @@ import {
   type PelagoSpanAttributeValue,
   type PelagoVerifiedArtifact
 } from '../../shared/ztc-bots/pelago-verified-artifact-contract'
+import { findRegisteredWorkspaceForPath } from '../bots/pelago-registered-workspaces'
 import type { ModelFabricRuntimeService } from '../model-fabric/model-fabric-runtime-service'
 import {
   extractGroundedWithModelFabric,
@@ -173,9 +174,11 @@ export async function execDirectExtractGrounded(
   let pageCount: number | undefined
   let rawFileSha256: string | undefined
   let pageLineRanges: Awaited<ReturnType<typeof readGroundedDocumentFile>>['pageLineRanges']
+  let effectiveWorktreeId: string | null = ctx.worktreeId ?? null
 
   if (rawFilePath) {
     const resolved = await resolveSandboxedReadPath(ctx.launchDirectory, rawFilePath, {
+      readonlyAllowedDirs: ctx.readonlyAllowedDirs,
       readonlyAllowedFiles: ctx.readonlyAllowedFiles
     })
     const parsedDoc = await readGroundedDocumentFile(
@@ -183,6 +186,13 @@ export async function execDirectExtractGrounded(
       resolved.displayPath,
       PELAGO_ARTIFACT_MAX_SOURCE_BYTES
     )
+    const matchedWorkspace = findRegisteredWorkspaceForPath(
+      ctx.readonlyAllowedWorkspaces,
+      resolved.realRoot
+    )
+    if (matchedWorkspace) {
+      effectiveWorktreeId = matchedWorkspace.worktreeId
+    }
     sourceText = parsedDoc.text
     mediaType = parsedDoc.mediaType
     pageCount = parsedDoc.pageCount
@@ -219,7 +229,7 @@ export async function execDirectExtractGrounded(
       producerKind: 'pelago_direct',
       producerBotId: ctx.botId ?? null,
       sessionId: ctx.sessionId,
-      worktreeId: ctx.worktreeId ?? null,
+      worktreeId: effectiveWorktreeId,
       groundingPolicy,
       vaultSecrets: ctx.vaultSecrets,
       source: {
@@ -232,7 +242,7 @@ export async function execDirectExtractGrounded(
         ...(pageLineRanges ? { pageLineRanges } : {}),
         ...(workspacePath ? { workspacePath } : {}),
         ...(absolutePath ? { absolutePath } : {}),
-        ...(ctx.worktreeId ? { worktreeId: ctx.worktreeId } : {})
+        ...(effectiveWorktreeId ? { worktreeId: effectiveWorktreeId } : {})
       },
       claims
     })
@@ -256,7 +266,7 @@ export async function execDirectExtractGrounded(
       producerKind: 'pelago_direct',
       producerBotId: ctx.botId ?? null,
       sessionId: ctx.sessionId,
-      worktreeId: ctx.worktreeId ?? null,
+      worktreeId: effectiveWorktreeId,
       groundingPolicy,
       vaultSecrets: ctx.vaultSecrets,
       source: {
@@ -269,7 +279,7 @@ export async function execDirectExtractGrounded(
         ...(pageLineRanges ? { pageLineRanges } : {}),
         ...(workspacePath ? { workspacePath } : {}),
         ...(absolutePath ? { absolutePath } : {}),
-        ...(ctx.worktreeId ? { worktreeId: ctx.worktreeId } : {})
+        ...(effectiveWorktreeId ? { worktreeId: effectiveWorktreeId } : {})
       },
       instructions,
       classes: parseClassesArg(args.classes),

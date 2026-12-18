@@ -15,13 +15,7 @@ import {
 } from '../../../shared/ztc-bots/pelago-model-registry-schema'
 import { planDepartmentDeletePromotions } from '../../../shared/ztc-bots/pelago-department-tree'
 import type SyncDatabase from '../../sqlite/sync-database'
-export {
-  deleteGroupMetaRow,
-  getGroupMetaRow,
-  listGroupMetaRows,
-  upsertGroupMetaRow,
-  type PelagoGroupMetaUpsertRowInput
-} from './pelago-group-meta-queries'
+export { deleteGroupMetaRow, getGroupMetaRow, listGroupMetaRows, upsertGroupMetaRow, type PelagoGroupMetaUpsertRowInput } from './pelago-group-meta-queries'
 
 export const PELAGO_DEPARTMENTS_SCHEMA = `
 CREATE TABLE IF NOT EXISTS pelago_departments (
@@ -49,6 +43,7 @@ CREATE TABLE IF NOT EXISTS pelago_group_meta (
   custom_kind_label TEXT,
   leader_bot_id TEXT,
   purpose TEXT,
+  synced_dept_bot_ids_json TEXT,
   updated_at INTEGER NOT NULL
 );
 `

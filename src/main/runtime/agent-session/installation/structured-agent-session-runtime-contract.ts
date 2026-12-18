@@ -4,6 +4,7 @@ import type { PelagoDepartmentRecord } from '../../../../shared/ztc-bots/pelago-
 import type { PelagoRoutableTier } from '../../../../shared/ztc-bots/pelago-model-registry-schema'
 import type { PelagoVerifiedArtifact } from '../../../../shared/ztc-bots/pelago-verified-artifact-contract'
 import type { ReadOnlySessionMode } from '../../../bots/bot-look-around-policy'
+import type { RegisteredReadableWorkspace } from '../../../bots/pelago-registered-workspaces'
 import type { SessionMcpTools } from '../../../mcp-servers/session-mcp-tools'
 import type { SessionModelFabricLaunchEnv } from '../../../model-fabric/model-fabric-harness-env'
 import type { StructuredAgentSessionHostDeps } from '../../../native-chat/agent-session-wire/host/structured-agent-session-host-types'
@@ -107,6 +108,8 @@ export type StructuredAgentSessionRuntimeDeps = StructuredAgentSessionTransportO
   listBots?: () => readonly Bot[]
   /** Lists persisted departments on this host (used by Pelago Direct for department budget evaluation). */
   listDepartments?: () => Promise<readonly PelagoDepartmentRecord[]>
+  /** Lists owner-registered non-bot local workspaces readable by bot sessions (read-only). */
+  listRegisteredWorkspaces?: () => Promise<readonly RegisteredReadableWorkspace[]>
   /** Reads the user's global default Model Fabric provider model or route group from settings. */
   readGlobalDefaultModelFabric?: () => ModelFabricSelectionRef | null
   /** Reads the host UI language locale (used by Pelago Direct per-turn org prompt refresh). */

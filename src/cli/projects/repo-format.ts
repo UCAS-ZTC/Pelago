@@ -4,16 +4,30 @@ import type {
   RuntimeRepoSearchRefs
 } from '../../shared/worktree/catalog/runtime-worktree-contracts'
 
-export function formatRepoList(result: RuntimeRepoList): string {
-  if (result.repos.length === 0) {
+export type FormattedRepoListFolderRow = {
+  id: string
+  workspaceId?: string
+  name: string
+  folderPath: string
+}
+
+export type FormattedRepoListInput = RuntimeRepoList & {
+  folderWorkspaces?: readonly FormattedRepoListFolderRow[]
+}
+
+export function formatRepoList(result: FormattedRepoListInput): string {
+  const folderWorkspaces = result.folderWorkspaces ?? []
+  if (result.repos.length === 0 && folderWorkspaces.length === 0) {
     return 'No repos found.'
   }
-  return result.repos
-    .map(
-      (repo) =>
-        `${repo.id}  ${repo.displayName}  ${repo.path}${typeof repo.hiddenAt === 'number' ? '  (hidden)' : ''}`
-    )
-    .join('\n')
+  const repoLines = result.repos.map(
+    (repo) =>
+      `${repo.id}  ${repo.displayName}  ${repo.path}${typeof repo.hiddenAt === 'number' ? '  (hidden)' : ''}`
+  )
+  const folderLines = folderWorkspaces.map(
+    (fw) => `${fw.workspaceId ?? `folder:${fw.id}`}  ${fw.name}  ${fw.folderPath}  (folder-workspace)`
+  )
+  return [...repoLines, ...folderLines].join('\n')
 }
 
 export function formatRepoShow(result: { repo: Record<string, unknown> }): string {

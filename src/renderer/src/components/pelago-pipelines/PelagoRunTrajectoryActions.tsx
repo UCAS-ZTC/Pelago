@@ -11,6 +11,7 @@ import type {
   PelagoPipelineRun,
   PelagoPipelineStepExecution
 } from '../../../../shared/ztc-bots/pelago-pipeline-contract'
+import { formatLocalizedPipelineRunError } from './pelago-pipeline-localized-messages'
 import { downloadPipelineRunReport } from './pelago-pipeline-run-export'
 import {
   cancelPelagoPipelineRun,
@@ -65,8 +66,9 @@ export function PelagoRunTrajectoryActions({
           : await resumePelagoPipelineRun(run.runId, note, target)
         if (res.run && (res.run.status === 'failed' || res.run.status === 'canceled')) {
           throw new Error(
-            res.run.errorMessage ||
-              t('pelago.pipelines.runEndedBeforeResume', 'Pipeline run is no longer waiting for input.')
+            res.run.errorMessage
+              ? formatLocalizedPipelineRunError(t, res.run.errorMessage)
+              : t('pelago.pipelines.runEndedBeforeResume', 'Pipeline run is no longer waiting for input.')
           )
         }
         return res

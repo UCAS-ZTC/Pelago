@@ -6,6 +6,7 @@ import type { ModelFabricSelectionRef } from '../../shared/model-fabric/model-fa
 import type { PelagoRoutableTier } from '../../shared/ztc-bots/pelago-model-registry-schema'
 import type { PelagoVerifiedArtifact } from '../../shared/ztc-bots/pelago-verified-artifact-contract'
 import type { ReadOnlySessionMode } from '../bots/bot-look-around-policy'
+import type { RegisteredReadableWorkspace } from '../bots/pelago-registered-workspaces'
 import type {
   ModelFabricIrMessage,
   ModelFabricIrPart,
@@ -61,6 +62,7 @@ export type PelagoDirectTurnParams = DirectReadSandboxOptions & {
   maxContextBytes?: number
   vaultSecrets?: readonly string[]
   allowedTiers?: readonly PelagoRoutableTier[]
+  readonlyAllowedWorkspaces?: readonly RegisteredReadableWorkspace[]
   policyVerified?: boolean
   baseEnv?: Readonly<Record<string, string | undefined>>
   checkBudgetHardLocked?: () => Promise<string | null> | string | null

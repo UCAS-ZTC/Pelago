@@ -3,11 +3,8 @@ import {
   stripControlChars,
   type PelagoDepartmentRecord
 } from '../../../shared/ztc-bots/pelago-department-schema'
-import {
-  ancestorDepartmentsOf,
-  listDepartmentDirectBotIds,
-  listSubtreeDepartmentIds
-} from '../../../shared/ztc-bots/pelago-department-tree'
+import { ancestorDepartmentsOf } from '../../../shared/ztc-bots/pelago-department-tree'
+import { listDepartmentSubtreeBotIds } from '../../../shared/ztc-bots/pelago-department-subtree'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { runtimeBotGroups } from '../bot-group-runtime'
 import { readZtcSharedDefaults } from '../ztc-shared/ztc-shared-defaults-and-skills'
@@ -43,29 +40,6 @@ async function withDeptSyncLock<T>(deptId: string, fn: () => Promise<T>): Promis
   }
 }
 
-function listDepartmentSubtreeBotIds(
-  department: PelagoDepartmentRecord,
-  allDepartments: readonly PelagoDepartmentRecord[],
-  bots: ReturnType<OrcaRuntimeService['bots']['list']>
-): string[] {
-  const deptById = new Map(allDepartments.map((entry) => [entry.deptId, entry]))
-  const subtreeIds = [
-    department.deptId,
-    ...listSubtreeDepartmentIds(allDepartments, department.deptId)
-  ]
-  const botIds = new Set<string>()
-  for (const id of subtreeIds) {
-    const node = id === department.deptId ? department : deptById.get(id)
-    if (!node) {
-      continue
-    }
-    for (const botId of listDepartmentDirectBotIds(node, bots)) {
-      botIds.add(botId)
-    }
-  }
-  return [...botIds]
-}
-
 async function runChannelSyncLocked(
   runtime: OrcaRuntimeService,
   deptId: string,
@@ -95,14 +69,16 @@ async function runChannelSyncLocked(
     typeof runtime.pelagoOrg.listDepartments === 'function'
       ? await runtime.pelagoOrg.listDepartments().catch(() => [department])
       : [department]
-  const memberIds = listDepartmentSubtreeBotIds(department, allDepartments, bots).slice(
+  const deptSubtreeIds = listDepartmentSubtreeBotIds(department, allDepartments, bots).slice(
     0,
     MAX_GROUP_MEMBERS
   )
+  const deptSubtreeSet = new Set(deptSubtreeIds)
+  const aliveBotIdSet = new Set(bots.map((bot) => bot.id))
   const sharedDefaults = await readZtcSharedDefaults().catch(() => null)
   const leaderFirstTriage = sharedDefaults?.chiefGroupTriage !== false
   const preferredHeadId =
-    leaderFirstTriage && department.headBotId && memberIds.includes(department.headBotId)
+    leaderFirstTriage && department.headBotId && deptSubtreeSet.has(department.headBotId)
       ? department.headBotId
       : null
   const groupsRuntime = runtimeBotGroups(runtime)
@@ -116,13 +92,15 @@ async function runChannelSyncLocked(
   if (existing) {
     const prevMeta = await runtime.pelagoOrg.getGroupMeta(existing.id).catch(() => null)
     const headChanged = (prevMeta?.leaderBotId ?? null) !== (department.headBotId ?? null)
-    const syncMeta = () =>
+    const prevSyncedSet = new Set(prevMeta?.syncedDeptBotIds ?? [])
+    const syncMeta = (persistSyncedDeptBotIds: boolean) =>
       runtime.pelagoOrg.upsertGroupMeta({
         groupId: existing.id,
         kind: 'department',
         customKindLabel: department.kindLabel ? stripControlChars(department.kindLabel) : null,
         leaderBotId: department.headBotId ?? null,
-        purpose: department.charter ? department.charter.slice(0, 480) : null
+        purpose: department.charter ? department.charter.slice(0, 480) : null,
+        ...(persistSyncedDeptBotIds ? { syncedDeptBotIds: deptSubtreeIds } : {})
       })
 
     // Retry once on optimistic revision conflict from a concurrent group edit.
@@ -132,8 +110,24 @@ async function runChannelSyncLocked(
         break
       }
       const currentLocalIds = latest.members.map((member) => member.botId)
+      const preservedInvitedIds: string[] = []
+      const seenInvited = new Set<string>()
+      for (const botId of currentLocalIds) {
+        if (
+          !aliveBotIdSet.has(botId) ||
+          deptSubtreeSet.has(botId) ||
+          prevSyncedSet.has(botId) ||
+          seenInvited.has(botId)
+        ) {
+          continue
+        }
+        seenInvited.add(botId)
+        preservedInvitedIds.push(botId)
+      }
+      const finalMemberIds = [...deptSubtreeIds, ...preservedInvitedIds].slice(0, MAX_GROUP_MEMBERS)
       const needsRename = latest.name !== safeName
-      const canUpdateMembers = memberIds.length >= 1 && !sameIdSet(currentLocalIds, memberIds)
+      const canUpdateMembers =
+        finalMemberIds.length >= 1 && !sameIdSet(currentLocalIds, finalMemberIds)
       const shouldAlignReplyToHead =
         preferredHeadId !== null &&
         headChanged &&
@@ -143,11 +137,11 @@ async function runChannelSyncLocked(
             latest.replyMode.botId === prevMeta.leaderBotId)) &&
         (latest.replyMode.kind !== 'bot' || latest.replyMode.botId !== preferredHeadId)
       if (!needsRename && !canUpdateMembers && !shouldAlignReplyToHead) {
-        await syncMeta()
+        await syncMeta(finalMemberIds.length >= 1)
         return {
-          status: memberIds.length === 0 ? 'pending_members' : 'synced',
+          status: finalMemberIds.length === 0 ? 'pending_members' : 'synced',
           groupId: latest.id,
-          memberCount: memberIds.length
+          memberCount: finalMemberIds.length
         }
       }
       try {
@@ -155,13 +149,13 @@ async function runChannelSyncLocked(
           groupId: latest.id,
           revision: latest.revision,
           ...(needsRename ? { name: safeName } : {}),
-          ...(canUpdateMembers ? { botIds: memberIds } : {}),
+          ...(canUpdateMembers ? { botIds: finalMemberIds } : {}),
           ...(shouldAlignReplyToHead
             ? { replyMode: { kind: 'bot' as const, botId: preferredHeadId } }
             : {})
         })
-        await syncMeta()
-        return { status: 'synced', groupId: latest.id, memberCount: memberIds.length }
+        await syncMeta(finalMemberIds.length >= 1)
+        return { status: 'synced', groupId: latest.id, memberCount: finalMemberIds.length }
       } catch (error) {
         const msg = error instanceof Error ? error.message : ''
         if (attempt === 0 && /groupChanged|revision/i.test(msg)) {
@@ -180,16 +174,16 @@ async function runChannelSyncLocked(
     })
   }
 
-  if (memberIds.length < MIN_AUTO_CREATE_MEMBERS) {
+  if (deptSubtreeIds.length < MIN_AUTO_CREATE_MEMBERS) {
     return {
       status: 'pending_members',
       groupId: null,
-      memberCount: memberIds.length,
+      memberCount: deptSubtreeIds.length,
       reason: `Department channel auto-activates once at least ${MIN_AUTO_CREATE_MEMBERS} bots belong to it.`
     }
   }
 
-  const created = await groupsRuntime.create({ name: safeName, botIds: memberIds })
+  const created = await groupsRuntime.create({ name: safeName, botIds: deptSubtreeIds })
   // Default auto-synced department channels to the department head when leader-first triage is on.
   const desiredReplyMode = preferredHeadId
     ? ({ kind: 'bot', botId: preferredHeadId } as const)
@@ -217,9 +211,10 @@ async function runChannelSyncLocked(
     kind: 'department',
     customKindLabel: department.kindLabel ? stripControlChars(department.kindLabel) : null,
     leaderBotId: department.headBotId ?? null,
-    purpose: department.charter ? department.charter.slice(0, 480) : null
+    purpose: department.charter ? department.charter.slice(0, 480) : null,
+    syncedDeptBotIds: deptSubtreeIds
   })
-  return { status: 'created', groupId: created.id, memberCount: memberIds.length }
+  return { status: 'created', groupId: created.id, memberCount: deptSubtreeIds.length }
 }
 
 /**

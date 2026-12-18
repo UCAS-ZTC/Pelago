@@ -187,4 +187,80 @@ describe('PelagoArtifactsStore & source-reader security boundaries', () => {
       })
     ).rejects.toThrow(/can't be used|reserved/i)
   })
+
+  it('[V22-01] lets verified bot callers extract from registered non-bot Folder Workspaces with auto-inferred worktreeId while blocking secrets, other bot homes, and non-bot callers', async () => {
+    const projectFolder = await mkdtemp(join(tmpdir(), 'pelago-art-proj-'))
+    const otherBotDir = await mkdtemp(join(tmpdir(), 'pelago-art-otherbot-'))
+    tempDirs.push(projectFolder, otherBotDir)
+
+    const specPath = join(projectFolder, 'product-spec.md')
+    const envPath = join(projectFolder, '.env')
+    const otherBotMem = join(otherBotDir, 'MEMORY.md')
+    await writeFile(specPath, 'ARR reached $12.5M in Q4.\n', 'utf8')
+    await writeFile(envPath, 'API_SECRET=topsecret\n', 'utf8')
+    await writeFile(otherBotMem, 'Private bot B note\n', 'utf8')
+
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: minimal runtime stub for registered Folder Workspace isolation test.
+    const fakeRuntime = {
+      listManagedWorktrees: async () => ({ worktrees: [] }),
+      listVisibleFolderWorkspaces: () => [
+        { id: 'fw-proj-1', name: '项目工作区 1', folderPath: projectFolder, projectGroupId: 'pg-1', isArchived: false },
+        { id: 'fw-botb', name: 'Bot B', folderPath: otherBotDir, projectGroupId: 'pg-bots', isArchived: false }
+      ],
+      listFolderWorkspaces: () => [
+        { id: 'fw-proj-1', name: '项目工作区 1', folderPath: projectFolder, projectGroupId: 'pg-1', isArchived: false },
+        { id: 'fw-botb', name: 'Bot B', folderPath: otherBotDir, projectGroupId: 'pg-bots', isArchived: false }
+      ],
+      bots: { list: () => [{ id: 'bot-b', folderWorkspaceId: 'fw-botb' }] }
+    } as unknown as OrcaRuntimeService
+
+    // Verified bot caller reads from registered Folder Workspace without passing worktreeId -> auto-infers `folder:fw-proj-1`.
+    const fromFolder = await resolveArtifactSourceInput({
+      runtime: fakeRuntime,
+      filePath: specPath,
+      isAgentCaller: true,
+      callerBotId: 'bot-qa',
+      callerBotFolder: null,
+      includeSharedBrain: false
+    })
+    expect(fromFolder.text).toContain('$12.5M')
+    expect(fromFolder.workspacePath).toBe('product-spec.md')
+    expect(fromFolder.worktreeId).toBe('folder:fw-proj-1')
+
+    // Sensitive files in registered Folder Workspace are rejected.
+    await expect(
+      resolveArtifactSourceInput({
+        runtime: fakeRuntime,
+        filePath: envPath,
+        isAgentCaller: true,
+        callerBotId: 'bot-qa',
+        callerBotFolder: null,
+        includeSharedBrain: false
+      })
+    ).rejects.toThrow(/sensitive file/i)
+
+    // Another bot's home folder remains blocked even without passing worktreeId.
+    await expect(
+      resolveArtifactSourceInput({
+        runtime: fakeRuntime,
+        filePath: otherBotMem,
+        isAgentCaller: true,
+        callerBotId: 'bot-qa',
+        callerBotFolder: null,
+        includeSharedBrain: false
+      })
+    ).rejects.toThrow(/confined|another bot home/i)
+
+    // Non-bot confined callers (e.g. paired mobile / plugin where callerBotId is null) do NOT get registered workspaces.
+    await expect(
+      resolveArtifactSourceInput({
+        runtime: fakeRuntime,
+        filePath: specPath,
+        isAgentCaller: true,
+        callerBotId: null,
+        callerBotFolder: null,
+        includeSharedBrain: false
+      })
+    ).rejects.toThrow(/confined/i)
+  })
 })

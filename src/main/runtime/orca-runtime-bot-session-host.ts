@@ -12,6 +12,7 @@ import type { AdmittedMessage } from '../native-chat/agent-session-wire/host/str
 import { isStructuredAttentionMuted } from './agent-session/lifecycle/structured-agent-session-mobile-attention'
 import { readHostBotWorkspacePlace } from '../bots/bot-workspace-place'
 import { loadedBotGroupHomeFolderIds } from '../bots/bot-group-runtime'
+import { collectRuntimeRegisteredNonBotWorkspaces } from '../bots/pelago-registered-workspaces'
 import {
   LOCAL_EXECUTION_HOST_ID,
   type ExecutionHostId
@@ -65,6 +66,13 @@ export abstract class OrcaRuntimeWithBotSessionHost extends OrcaRuntimeWithBots 
         listDepartments: () =>
           // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: concrete runtime subclass owns pelagoOrg.
           (this as unknown as OrcaRuntimeService).pelagoOrg.listDepartments(),
+        listRegisteredWorkspaces: () => {
+          // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: concrete runtime subclass is OrcaRuntimeService.
+          const rt = this as unknown as OrcaRuntimeService
+          return collectRuntimeRegisteredNonBotWorkspaces(rt, {
+            botGroupHomeFolderIds: loadedBotGroupHomeFolderIds(rt)
+          })
+        },
         saveVerifiedArtifact: (artifact) =>
           // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: concrete runtime subclass owns pelagoArtifacts.
           (this as unknown as OrcaRuntimeService).pelagoArtifacts.save(artifact),
