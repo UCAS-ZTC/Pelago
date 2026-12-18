@@ -96,11 +96,11 @@ export function PelagoPlaybookGuideTab({
       icon: <BarChart3 className="size-4 shrink-0 text-primary" aria-hidden />,
       title: t(
         'ztc.commandCenter.guide.scenarios.demoCardTitle',
-        '1. Interactive Hark Metric Card'
+        '1. Interactive Briefing Metric Card'
       ),
       desc: t(
         'ztc.commandCenter.guide.scenarios.demoCardDesc',
-        'Create an interactive card with KPI sparklines, clickable multi-series charts, and a sortable table.'
+        'Create an interactive Briefing card with KPI sparklines, clickable multi-series charts, and a sortable table.'
       ),
       action: t('ztc.commandCenter.guide.scenarios.demoCardAction', 'Generate Demo Card'),
       isSample: true
@@ -173,13 +173,13 @@ export function PelagoPlaybookGuideTab({
       icon: <GitBranch className="size-4 shrink-0 text-ztc-chart-3" aria-hidden />,
       title: t(
         'ztc.commandCenter.guide.scenarios.hierarchyTitle',
-        '7. Hierarchy Failure & Stall Auto-Escalation ($manager)'
+        '7. Hierarchy Failure & Stall Escalation Card (0-Token)'
       ),
       desc: t(
         'ztc.commandCenter.guide.scenarios.hierarchyDesc',
-        'Automatically wake the direct active manager ($manager) whenever any subordinate delegation fails, stalls, or escalates.'
+        'Record failed, stalled, or escalated subordinate delegations on a 0-token shared Briefing escalation card (direct managers are already notified automatically).'
       ),
-      action: t('ztc.commandCenter.guide.scenarios.hierarchyAction', 'Enable $manager Escalation')
+      action: t('ztc.commandCenter.guide.scenarios.hierarchyAction', 'Enable Escalation Card')
     }
   ]
 
@@ -192,14 +192,14 @@ export function PelagoPlaybookGuideTab({
               <div className="flex items-center gap-2">
                 <Sparkles className="size-4 text-primary" aria-hidden />
                 <CardTitle>
-                  {t('ztc.commandCenter.guide.heroTitle', 'Welcome to Pelago Command Center')}
+                  {t('ztc.commandCenter.guide.heroTitle', 'Welcome to Pelago Playbooks')}
                 </CardTitle>
                 <Badge variant="secondary">{t('ztc.brand.name', 'Pelago')}</Badge>
               </div>
               <CardDescription>
                 {t(
                   'ztc.commandCenter.guide.heroDesc',
-                  'Hierarchical Multi-Bot Teams, Shared Brain, Hark Live Cards, and Event-Driven Supervision — unified in one Command Center.'
+                  'Combine hierarchical AI teams, Shared Brain, live metric cards, and zero-token event-driven automation in minutes. Every playbook below can be applied in one click.'
                 )}
               </CardDescription>
             </div>

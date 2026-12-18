@@ -74,5 +74,10 @@ describe('[P2-44] PelagoStatsFinopsSection cacheReadTokens display', () => {
     })
     expect(screen.getAllByText(/880\.0k cache/i)).toHaveLength(2)
     expect(screen.getByText(/1\.0M \(880\.0k cache\)/i)).toBeTruthy()
+    // [P2 A-10] StatCard prevents mid-number wrapping with whitespace-nowrap tabular-nums
+    const kpiValue = screen.getByText('1.0M')
+    expect(kpiValue.className).toContain('whitespace-nowrap')
+    expect(kpiValue.className).toContain('tabular-nums')
+    expect(kpiValue.className).not.toContain('break-words')
   })
 })

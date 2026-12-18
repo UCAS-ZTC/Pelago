@@ -155,10 +155,10 @@ export function getPelagoExperienceModeQuickActions(): CmdJQuickAction[] {
     {
       id: 'pelago-statusbar-always',
       kind: 'action',
-      title: translate('pelago.cmdJ.statusBarAlwaysTitle', 'Status Bar: Always Show Model Quotas'),
+      title: translate('pelago.cmdJ.statusBarAlwaysTitle', 'Status Bar: Always Show Status Strip'),
       description: translate(
         'pelago.cmdJ.statusBarAlwaysDesc',
-        'Keep the configurable model quota bar (Dock, Floating Pill, or Compact Bar) visible across all views for 12 AI providers.'
+        'Keep the configurable bottom status bar (Dock, Floating Pill, or Compact Bar) visible across all views.'
       ),
       icon: Gauge,
       verbKeywords: [

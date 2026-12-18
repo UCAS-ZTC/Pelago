@@ -112,6 +112,25 @@ describe('model-fabric URL normalization, path join & secret scrubbing', () => {
     expect(scrubbed).not.toContain('raw_secret')
     expect(scrubbed).not.toContain('secret99')
   })
+
+  it('[C-01] preserves Chinese/English prose after Token/Basic/Bearer/ApiKey while still redacting real credentials', () => {
+    const prose =
+      '零 Token 简报快照功能 · Zero Token briefing snapshot · Basic authentication flow · Bearer header · ApiKey docs'
+    expect(scrubUrlSecrets(prose)).toBe(prose)
+
+    const synthSk = ['sk', 'abc1234567890xyz'].join('-')
+    const synthGhp = ['ghp', 'abcdefghijkl123456'].join('_')
+    const synthBasic = Buffer.from('user:pass').toString('base64')
+    const synthJwt = ['eyJhbGciOiJIUzI1NiJ9', 'eyJzdWIiOiIxMjMifQ', 'sig12345'].join('.')
+
+    expect(scrubUrlSecrets(`Bearer ${synthSk}`)).toBe('Bearer REDACTED')
+    expect(scrubUrlSecrets(`Token ${synthGhp}`)).toBe('Token REDACTED')
+    expect(scrubUrlSecrets(`Basic ${synthBasic}`)).toBe('Basic REDACTED')
+    expect(scrubUrlSecrets(`ApiKey ${synthJwt}`)).toBe('ApiKey REDACTED')
+    expect(scrubUrlSecrets('Authorization: Bearer id:secret99')).toBe(
+      'Authorization: Bearer REDACTED'
+    )
+  })
 })
 
 describe('model-fabric SSRF address guard (FakeIP & cloud IMDS)', () => {

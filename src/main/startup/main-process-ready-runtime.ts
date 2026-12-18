@@ -34,6 +34,7 @@ import { noteGpuProcessGone } from '../diagnostics/gpu-process-activity'
 import { isNativeUpdateInstallUnderWay } from '../updater/updater-service-slot'
 import { initializeMainProcessObservers, startUsageBackend } from './main-process-observers'
 import { runAfterFirstWindowShown } from './main-window/first-window-deferral'
+import { resolveUserHomePath } from '../keybindings/keybinding-file'
 import {
   composeDesktopCore,
   type DesktopCoreNative
@@ -285,7 +286,7 @@ export async function initializeReadyRuntimeServices(): Promise<void> {
     store,
     paths: {
       userData: app.getPath('userData'),
-      home: app.getPath('home'),
+      home: resolveUserHomePath(app.getPath('home')),
       isPackaged: app.isPackaged
     },
     native: desktopCoreNative(store),

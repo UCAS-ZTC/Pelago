@@ -14,6 +14,7 @@ import {
   readLocalFileBounded
 } from '../../filesystem/local-file-io/local-regular-file-read'
 import { getProfileUserDataPath } from '../../orca-profiles/profile-storage-paths'
+import { decodeDirectTextBuffer } from '../../pelago-direct/pelago-direct-file-io'
 import {
   PELAGO_ARTIFACT_MAX_PDF_BYTES,
   sha256Buffer
@@ -105,7 +106,6 @@ export class PelagoArtifactsHost {
     artifact: PelagoVerifiedArtifact
   ): Promise<PelagoArtifactSourceFreshness[]> {
     const results: PelagoArtifactSourceFreshness[] = []
-    const decoder = new TextDecoder('utf-8', { fatal: true })
 
     for (let sourceIndex = 0; sourceIndex < artifact.sources.length; sourceIndex += 1) {
       const source = artifact.sources[sourceIndex]!
@@ -153,8 +153,7 @@ export class PelagoArtifactsHost {
           continue
         }
 
-        const isRawBinary = Boolean(source.rawFileSha256)
-        const maxBytes = isRawBinary
+        const maxBytes = isBinaryMedia
           ? PELAGO_ARTIFACT_MAX_PDF_BYTES
           : PELAGO_ARTIFACT_MAX_SOURCE_BYTES
         const sizeNum = Number(stats.size)
@@ -164,9 +163,19 @@ export class PelagoArtifactsHost {
         }
 
         const buf = await readLocalFileBounded(handle, maxBytes, sizeNum)
-        const currentHash = source.rawFileSha256
-          ? sha256Buffer(buf)
-          : sha256Text(decoder.decode(buf))
+        let currentHash: string
+        if (source.rawFileSha256) {
+          currentHash = sha256Buffer(buf)
+        } else {
+          try {
+            currentHash = sha256Text(
+              decodeDirectTextBuffer(buf, source.absolutePath, source.label)
+            )
+          } catch {
+            results.push({ sourceIndex, status: 'stale' })
+            continue
+          }
+        }
         const expectedHash = source.rawFileSha256 ?? source.contentSha256
         results.push({ sourceIndex, status: currentHash === expectedHash ? 'fresh' : 'stale' })
       } catch (err) {

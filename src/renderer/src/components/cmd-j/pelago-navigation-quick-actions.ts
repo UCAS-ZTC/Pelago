@@ -188,7 +188,7 @@ export function getPelagoNavigationQuickActions(): CmdJQuickAction[] {
       'ztc.cmdJ.openArtifactsDesc',
       'Browse files, reports, and deliverables produced across workspaces.',
       Files,
-      'artifacts deliverables 产出物 产物 產出物 產物',
+      'artifacts deliverables verified grounding provenance 产出物 产物 可信产物 溯源 核验 產出物 產物 可信產物 核驗',
       nav((s) => s.openArtifactsPage())
     ),
     ...(!webClient

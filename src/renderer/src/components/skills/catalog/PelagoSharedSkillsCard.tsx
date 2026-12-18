@@ -24,14 +24,33 @@ function joinDisplayPath(base: string, child: string): string {
   return `${base.replace(/[\\/]+$/, '')}${sep}${child}`
 }
 
+function isAbsoluteDisplayPath(candidate: string): boolean {
+  return (
+    candidate.startsWith('/') ||
+    candidate.startsWith('\\\\') ||
+    /^[A-Za-z]:[\\/]/.test(candidate)
+  )
+}
+
+function extractDisplayFolderName(rawFolder: string | undefined): string {
+  if (!rawFolder) {
+    return ''
+  }
+  const parts = rawFolder.trim().split(/[\\/]+/).filter(Boolean)
+  return parts.at(-1) ?? ''
+}
+
 function toSharedDiscoveredSkill(
   skill: ZtcSharedSkillSummary,
   sharedSkillsPath: string
 ): DiscoveredSkill {
-  const folderName = skill.folder || skill.name
-  const directoryPath = joinDisplayPath(sharedSkillsPath, folderName)
+  const rawFolder = (skill.folder || skill.name).trim()
+  const directoryPath = isAbsoluteDisplayPath(rawFolder)
+    ? rawFolder.replace(/[\\/]+$/, '')
+    : joinDisplayPath(sharedSkillsPath, rawFolder)
+  const slugKey = extractDisplayFolderName(rawFolder) || skill.name
   return {
-    id: `pelago-shared:${folderName}`,
+    id: `pelago-shared:${slugKey}`,
     name: skill.name,
     description: skill.description || null,
     providers: ['agent-skills'],
@@ -254,25 +273,32 @@ export function PelagoSharedSkillsCard({
           </div>
         ) : sharedSkills.length > 0 ? (
           <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
-            {sharedSkills.map((skill) => (
-              <button
-                key={skill.folder || skill.name}
-                type="button"
-                data-pelago-shared-skill-item={skill.folder || skill.name}
-                onClick={() => openSharedSkillDetail(skill)}
-                className="flex cursor-pointer flex-col gap-0.5 rounded-lg border border-border/70 bg-muted/25 px-2.5 py-2 text-left transition-colors hover:border-foreground/25 hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <div className="flex w-full items-center justify-between gap-2">
-                  <span className="truncate text-xs font-medium text-foreground">{skill.name}</span>
-                  {skill.folder && skill.folder !== skill.name ? (
-                    <code className="shrink-0 text-3xs text-muted-foreground">{skill.folder}</code>
+            {sharedSkills.map((skill) => {
+              const folderSlug = extractDisplayFolderName(skill.folder)
+              return (
+                <button
+                  key={skill.folder || skill.name}
+                  type="button"
+                  data-pelago-shared-skill-item={folderSlug || skill.name}
+                  onClick={() => openSharedSkillDetail(skill)}
+                  className="flex cursor-pointer flex-col gap-0.5 rounded-lg border border-border/70 bg-muted/25 px-2.5 py-2 text-left transition-colors hover:border-foreground/25 hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <div className="flex w-full items-center justify-between gap-2">
+                    <span className="truncate text-xs font-medium text-foreground">
+                      {skill.name}
+                    </span>
+                    {folderSlug && folderSlug !== skill.name ? (
+                      <code className="shrink-0 text-3xs text-muted-foreground">{folderSlug}</code>
+                    ) : null}
+                  </div>
+                  {skill.description ? (
+                    <p className="line-clamp-2 text-2xs text-muted-foreground">
+                      {skill.description}
+                    </p>
                   ) : null}
-                </div>
-                {skill.description ? (
-                  <p className="line-clamp-2 text-2xs text-muted-foreground">{skill.description}</p>
-                ) : null}
-              </button>
-            ))}
+                </button>
+              )
+            })}
           </div>
         ) : null}
       </div>

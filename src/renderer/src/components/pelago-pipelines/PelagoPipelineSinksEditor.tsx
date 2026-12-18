@@ -22,45 +22,12 @@ import type { Bot } from '../../../../shared/bot-types'
 import type { PelagoDepartmentRecord } from '../../../../shared/ztc-bots/pelago-department-schema'
 import type { PelagoPipelineStepSink } from '../../../../shared/ztc-bots/pelago-pipeline-contract'
 import { PelagoPipelineAppendMemorySinkFields } from './PelagoPipelineAppendMemorySinkFields'
+import {
+  createDefaultPipelineSink,
+  pelagoSinkKindLabel,
+  type PelagoCreatableSinkKind
+} from './pelago-pipeline-sink-helpers'
 import type { PelagoPipelinesRpcTarget } from './pelago-pipelines-client'
-
-function createDefaultSink(
-  kind: 'upsert_card' | 'append_memory' | 'notify_im' | 'write_file'
-): PelagoPipelineStepSink {
-  if (kind === 'upsert_card') {
-    return {
-      kind: 'upsert_card',
-      cardId: 'sop-card',
-      shared: true,
-      titleTemplate: 'SOP Output · {{input.topic}}',
-      statusTemplate: 'ok',
-      markdownTemplate: '{{prev.summary}}',
-      attachEvidence: true
-    }
-  }
-  if (kind === 'append_memory') {
-    return {
-      kind: 'append_memory',
-      scope: 'shared',
-      factTemplate: '{{prev.summary}}',
-      linkArtifact: true
-    }
-  }
-  if (kind === 'write_file') {
-    return {
-      kind: 'write_file',
-      pathTemplate: 'reports/sop-output.md',
-      contentTemplate: '{{prev.summary}}',
-      mode: 'overwrite'
-    }
-  }
-  return {
-    kind: 'notify_im',
-    titleTemplate: 'SOP Update',
-    messageTemplate: '{{prev.summary}}',
-    severity: 'info'
-  }
-}
 
 const sinkStableKeys = new WeakMap<PelagoPipelineStepSink, string>()
 let nextSinkKeySeq = 1
@@ -128,9 +95,9 @@ export function PelagoPipelineSinksEditor({
     onChange(sinks.filter((_, i) => i !== index))
   }
 
-  const addSink = (kind: 'upsert_card' | 'append_memory' | 'notify_im' | 'write_file') => {
+  const addSink = (kind: PelagoCreatableSinkKind) => {
     setExpanded(true)
-    onChange([...sinks, createDefaultSink(kind)])
+    onChange([...sinks, createDefaultPipelineSink(kind)])
   }
 
   return (
@@ -205,7 +172,7 @@ export function PelagoPipelineSinksEditor({
               className="space-y-1.5 rounded-md border border-border/70 bg-background p-2"
             >
               <div className="flex items-center justify-between gap-2">
-                <Badge variant="secondary">{sink.kind}</Badge>
+                <Badge variant="secondary">{pelagoSinkKindLabel(sink.kind, t)}</Badge>
                 <Button
                   type="button"
                   size="icon-xs"
@@ -267,9 +234,15 @@ export function PelagoPipelineSinksEditor({
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="info">info</SelectItem>
-                      <SelectItem value="warning">warning</SelectItem>
-                      <SelectItem value="critical">critical</SelectItem>
+                      <SelectItem value="info">
+                        {t('ztc.events.editor.route.imSeverityInfo', 'Info (blue)')}
+                      </SelectItem>
+                      <SelectItem value="warning">
+                        {t('ztc.events.editor.route.imSeverityWarning', 'Warning (orange)')}
+                      </SelectItem>
+                      <SelectItem value="critical">
+                        {t('ztc.events.editor.route.imSeverityCritical', 'Critical (red)')}
+                      </SelectItem>
                     </SelectContent>
                   </Select>
                   <Input

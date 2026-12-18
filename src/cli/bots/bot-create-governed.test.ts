@@ -94,4 +94,45 @@ describe('orca bot create governed CLI flow', () => {
     expect(output).toContain('Created bot Docs Writer')
     expect(output).toContain('bot-docs-1')
   })
+
+  it('forwards --role chief to bots.create and rejects unknown roles', async () => {
+    const calls: { method: string; params: unknown }[] = []
+    await BOT_CREATE_HANDLERS['bot create']({
+      flags: new Map<string, string | boolean>([
+        ['name', 'Chief Ops'],
+        ['role', 'chief'],
+        ['skip-first-run', true]
+      ]),
+      client: {
+        call: async (method: string, params: unknown) => {
+          calls.push({ method, params })
+          return { result: { bot: { id: 'bot-chief-1', name: 'Chief Ops', agent: 'pelago-direct' } } }
+        }
+      } as never,
+      cwd: '/',
+      json: false,
+      rawArgs: []
+    })
+
+    expect(calls[0]).toMatchObject({
+      method: 'bots.create',
+      params: { name: 'Chief Ops', org: { role: 'chief' } }
+    })
+
+    await expect(
+      BOT_CREATE_HANDLERS['bot create']({
+        flags: new Map<string, string | boolean>([
+          ['name', 'Bad Role'],
+          ['role', 'intern']
+        ]),
+        client: { call: async () => ({ result: {} }) } as never,
+        cwd: '/',
+        json: false,
+        rawArgs: []
+      })
+    ).rejects.toMatchObject({
+      code: 'invalid_argument',
+      message: '--role must be "member", "lead", or "chief".'
+    })
+  })
 })

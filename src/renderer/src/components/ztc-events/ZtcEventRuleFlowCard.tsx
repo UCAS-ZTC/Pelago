@@ -27,6 +27,7 @@ import type { Bot } from '../../../../shared/bot-types'
 import { ellipsizeCodeUnits } from '../../../../shared/text/surrogate-safe-text-slice'
 import type { ZtcEventRoute, ZtcEventRule } from '../../../../shared/ztc-events/ztc-event-types'
 import { summarizeZtcEventCondition } from './ztc-event-condition-summary'
+import { translateEventTriggerLabel } from './ZtcEventRulePresets'
 
 function isDynamicBotSelector(botId: string): boolean {
   return botId.startsWith('$') || botId.startsWith('dept:')
@@ -335,14 +336,14 @@ export function ZtcEventRuleFlowCard({
                 >
                   <Zap className="size-3 shrink-0 text-primary" aria-hidden />
                   <span className="truncate">
-                    {t(`ztc.events.editor.triggerLabels.${type}`, type)}
+                    {translateEventTriggerLabel(t, type)}
                   </span>
                 </span>
               ))}
               {hiddenTriggers.length > 0 ? (
                 <span
                   title={hiddenTriggers
-                    .map((type) => t(`ztc.events.editor.triggerLabels.${type}`, type))
+                    .map((type) => translateEventTriggerLabel(t, type))
                     .join(', ')}
                   className="rounded-full border border-border bg-card px-2 py-1 text-3xs text-muted-foreground tabular-nums"
                 >

@@ -15,7 +15,7 @@ export const BOT_COMMAND_SPECS: CommandSpec[] = [
     summary:
       'Propose a new bot as an owner card (--offer) or create a governed subordinate bot',
     usage:
-      'orca bot create --offer --name <name> --purpose <one sentence> [--on <saved Orca server>] [--template <id>] [--agent <agent>] [--watches <text>] [--does <text>] [--reports <text>] [--worktree <selector>]... [--json]\n       orca bot create --name <name> [--agent <agent>] [--purpose <text>] [--watches <text>] [--does <text>] [--reports <text>] [--dept <name|id>] [--role member|lead] [--title <text>] [--reason <text>] [--skip-first-run] [--json]',
+      'orca bot create --offer --name <name> --purpose <one sentence> [--on <saved Orca server>] [--template <id>] [--agent <agent>] [--watches <text>] [--does <text>] [--reports <text>] [--worktree <selector>]... [--json]\n       orca bot create --name <name> [--agent <agent>] [--purpose <text>] [--watches <text>] [--does <text>] [--reports <text>] [--dept <name|id>] [--role member|lead|chief] [--title <text>] [--reason <text>] [--skip-first-run] [--json]',
     allowedFlags: [
       ...GLOBAL_FLAGS,
       'name',
@@ -38,7 +38,7 @@ export const BOT_COMMAND_SPECS: CommandSpec[] = [
     repeatableFlags: ['worktree'],
     notes: [
       "With --offer, proposes a new bot card in the owner's chat; nothing is created until they accept.",
-      'Without --offer, submits governed bot creation with optional --dept, --role (member|lead), --title, --reason, and --skip-first-run.',
+      'Without --offer, submits governed bot creation with optional --dept, --role (member|lead|chief; chief is owner-only), --title, --reason, and --skip-first-run.',
       '--on names the saved Orca server where the bot would live (remote offers cannot include --worktree). --template fills --name, --purpose, --watches, --does and --reports.',
       "--worktree takes id:<id> or name:<workspace name> (repeatable). --agent sets the bot's agent runtime."
     ]

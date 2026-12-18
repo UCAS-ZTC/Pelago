@@ -18,6 +18,37 @@ import type { Translate } from '@/i18n/use-translate'
 export const AI_TEXT_ACTION_ID_SET = new Set<string>(AI_TEXT_ACTION_IDS)
 export const SOURCE_CONTROL_TEXT_ACTION_ID_SET = new Set<string>(SOURCE_CONTROL_TEXT_ACTION_IDS)
 
+export function getSourceControlActionLabel(
+  actionId: AiActionId,
+  t: Translate = translate
+): string {
+  switch (actionId) {
+    case 'conversationName':
+      return t('settings.chat.names.recipe', 'Chat name')
+    case 'dictationCleanup':
+      return t('pelago.settings.sourceControlAi.actions.dictationCleanup', 'Dictation cleanup')
+    case 'commitMessage':
+      return t('pelago.settings.sourceControlAi.actions.commitMessage', 'Commit message')
+    case 'pullRequest':
+      return t('pelago.settings.sourceControlAi.actions.pullRequest', 'Pull request details')
+    case 'branchName':
+      return t('pelago.settings.sourceControlAi.actions.branchName', 'Branch name')
+    case 'fixCommitFailure':
+      return t('pelago.settings.sourceControlAi.actions.fixCommitFailure', 'Commit failure fixes')
+    case 'fixPushFailure':
+      return t('pelago.settings.sourceControlAi.actions.fixPushFailure', 'Push failure fixes')
+    case 'fixChecks':
+      return t('pelago.settings.sourceControlAi.actions.fixChecks', 'Broken checks fixes')
+    case 'resolveConflicts':
+      return t('pelago.settings.sourceControlAi.actions.resolveConflicts', 'Conflict resolution')
+    case 'resolveComments':
+      return t(
+        'pelago.settings.sourceControlAi.actions.resolveComments',
+        'Review comment resolution'
+      )
+  }
+}
+
 function isAiTextActionId(actionId: AiActionId): actionId is AiTextActionId {
   return AI_TEXT_ACTION_ID_SET.has(actionId)
 }

@@ -132,9 +132,9 @@ export const getPelagoIdeLayoutState = (): PelagoIdeLayoutState => getState()
 export const usePelagoIdeLayout = (): PelagoIdeLayoutState =>
   useSyncExternalStore(subscribe, getState, () => DEFAULT_STATE)
 
-export function setPelagoIdeLeftOpen(open: boolean): void {
+export function setPelagoIdeLeftOpen(open: boolean, persist = true): void {
   const cur = getState()
-  if (cur.leftOpen !== open) { persistAndNotify({ ...cur, leftOpen: open }) }
+  if (cur.leftOpen !== open) { persistAndNotify({ ...cur, leftOpen: open }, persist) }
 }
 export function togglePelagoIdeLeftOpen(): void {
   const cur = getState()

@@ -126,7 +126,9 @@ export function PelagoEditorOfficeViewer({
             </Badge>
           ) : activeReveal?.pageNumber != null ? (
             <Badge variant="outline">
-              <span className="font-mono tabular-nums">{`Slide ${activeReveal.pageNumber}`}</span>
+              <span className="font-mono tabular-nums">
+                {t('pelago.evidence.slideNumber', 'Slide {{n}}', { n: activeReveal.pageNumber })}
+              </span>
             </Badge>
           ) : null}
         </div>

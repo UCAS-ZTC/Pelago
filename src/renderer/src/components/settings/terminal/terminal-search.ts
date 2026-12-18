@@ -1,3 +1,5 @@
+import { normalizePelagoEnabledExternalAgents } from '../../../../../shared/agent-launch/catalog/pelago-external-agent-policy'
+import type { TuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent'
 import type { SettingsSearchEntry } from '../search/settings-search'
 import {
   getTerminalAdvancedSearchEntries,
@@ -37,6 +39,7 @@ import { translateSearchKeyword } from '../search/settings-search-keywords'
 
 type TerminalAppearanceSearchOptions = {
   showDesktopThemeImports?: boolean
+  pelagoEnabledExternalAgents?: readonly TuiAgent[] | null
 }
 
 const getTerminalAppearanceSearchEntriesWithoutImports = createLocalizedCatalog(
@@ -52,23 +55,28 @@ const getTerminalAppearanceSearchEntriesWithoutImports = createLocalizedCatalog(
 )
 
 // Compose catalogs because translated titles cannot reliably identify desktop-only entries.
-// Claude Code theme sync writes this computer's Claude config, so web clients do not offer it.
 const getTerminalAppearanceSearchEntriesWithImports = createLocalizedCatalog(
   (): SettingsSearchEntry[] => [
     ...getTerminalAppearanceSearchEntriesWithoutImports(),
     ...getTerminalConfigImportSearchEntries(),
     ...getTerminalWarpImportSearchEntries(),
-    ...getTerminalYamlImportSearchEntries(),
-    ...getClaudeCodeThemeSyncSearchEntry()
+    ...getTerminalYamlImportSearchEntries()
   ]
 )
 
 export function getTerminalAppearanceSearchEntries(
   options: TerminalAppearanceSearchOptions = {}
 ): SettingsSearchEntry[] {
-  return (options.showDesktopThemeImports ?? true)
-    ? getTerminalAppearanceSearchEntriesWithImports()
-    : getTerminalAppearanceSearchEntriesWithoutImports()
+  const showImports = options.showDesktopThemeImports ?? true
+  if (!showImports) {
+    return getTerminalAppearanceSearchEntriesWithoutImports()
+  }
+  const claudeEnabled = normalizePelagoEnabledExternalAgents(
+    options.pelagoEnabledExternalAgents
+  ).includes('claude')
+  return claudeEnabled
+    ? [...getTerminalAppearanceSearchEntriesWithImports(), ...getClaudeCodeThemeSyncSearchEntry()]
+    : getTerminalAppearanceSearchEntriesWithImports()
 }
 
 export function getTerminalPaneSearchEntries(

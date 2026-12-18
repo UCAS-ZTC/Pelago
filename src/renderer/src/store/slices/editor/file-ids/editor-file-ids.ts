@@ -3,6 +3,10 @@ import type { EditorSlice } from '../types/editor-slice'
 import type { EditorOpenTargetOptions, OpenFile } from '../types/open-file'
 import type { DiffSource } from '../../../../../../shared/editor/views/editor-tab-view-types'
 import { toSshExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
+import {
+  isWindowsAbsolutePathLike,
+  normalizeRuntimePathForComparison
+} from '../../../../../../shared/file-access/cross-platform-path'
 import { areLocalWindowsWslPathAliases } from '../../../../../../shared/file-access/wsl-path-aliases'
 import { getConnectionIdForFileFromState } from '@/lib/workspace/ownership/connection-owner-resolution'
 import { isLocalWindowsDesktopClient } from '@/app-shell/chrome/desktop-window-chrome'
@@ -12,6 +16,31 @@ import { ORCA_LAYOUT_OWNER_IS_MAIN } from '../../../../../../shared/workspace-la
 
 export function runtimeOwnerKey(runtimeEnvironmentId: string | null | undefined): string | null {
   return runtimeEnvironmentId?.trim() || null
+}
+
+/** Matches identical paths and Windows drive/UNC separator or drive-letter casing variants (`D:\a` vs `d:/a`). */
+export function areSameEditorFilePath(left: string, right: string): boolean {
+  if (left === right) {
+    return true
+  }
+  if (isWindowsAbsolutePathLike(left) && isWindowsAbsolutePathLike(right)) {
+    return normalizeRuntimePathForComparison(left) === normalizeRuntimePathForComparison(right)
+  }
+  return false
+}
+
+export function findOpenFileById(
+  openFiles: readonly OpenFile[],
+  fileId: string
+): OpenFile | undefined {
+  const exact = openFiles.find((file) => file.id === fileId)
+  if (exact) {
+    return exact
+  }
+  if (!isWindowsAbsolutePathLike(fileId)) {
+    return undefined
+  }
+  return openFiles.find((file) => areSameEditorFilePath(file.id, fileId))
 }
 
 export function isSameEditorOwner(
@@ -27,7 +56,7 @@ export function isSameEditorOwner(
 
 export function mayShareEditorBackingFile(candidate: OpenFile, file: OpenFile): boolean {
   if (
-    candidate.filePath !== file.filePath ||
+    !areSameEditorFilePath(candidate.filePath, file.filePath) ||
     runtimeOwnerKey(candidate.runtimeEnvironmentId) !== runtimeOwnerKey(file.runtimeEnvironmentId)
   ) {
     return false
@@ -111,7 +140,11 @@ export function isEditorFileIdOccupiedByOtherOwner(
   if (isSameEditorOwner(file, worktreeId, runtimeEnvironmentId)) {
     return false
   }
-  return file.id === filePath || file.markdownPreviewSourceFileId === filePath
+  return (
+    areSameEditorFilePath(file.id, filePath) ||
+    (file.markdownPreviewSourceFileId !== undefined &&
+      areSameEditorFilePath(file.markdownPreviewSourceFileId, filePath))
+  )
 }
 
 export function matchesEditorMode(
@@ -135,7 +168,7 @@ export function resolveEditorFileIdForOwner(
 ): string {
   const existing = state.openFiles.find(
     (file) =>
-      file.filePath === filePath &&
+      areSameEditorFilePath(file.filePath, filePath) &&
       matchesEditorMode(file, modes) &&
       isSameEditorOwner(file, worktreeId, runtimeEnvironmentId)
   )
@@ -167,7 +200,7 @@ export function getOpenedEditFileIdAfterOpen(
   const activeFile = state.openFiles.find(
     (file) =>
       file.id === activeFileId &&
-      file.filePath === filePath &&
+      areSameEditorFilePath(file.filePath, filePath) &&
       file.worktreeId === worktreeId &&
       file.mode === 'edit'
   )
@@ -176,7 +209,10 @@ export function getOpenedEditFileIdAfterOpen(
   }
   return (
     state.openFiles.find(
-      (file) => file.filePath === filePath && file.worktreeId === worktreeId && file.mode === 'edit'
+      (file) =>
+        areSameEditorFilePath(file.filePath, filePath) &&
+        file.worktreeId === worktreeId &&
+        file.mode === 'edit'
     )?.id ?? filePath
   )
 }

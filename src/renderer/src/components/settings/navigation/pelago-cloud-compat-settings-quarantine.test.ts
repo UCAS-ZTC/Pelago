@@ -58,6 +58,40 @@ describe('pelago cloud-compat settings quarantine', () => {
       'pelago-open-plugins'
     ])
   })
+
+  it('[E-P2-7] filters Cloud VM (ephemeral-vms) and OpenAI transcription (voice-speech-model) targets when pelagoCloudCompatEnabled is false', () => {
+    const sections = [
+      {
+        id: 'experimental',
+        searchEntries: [
+          { title: 'Cloud VM', targetSectionId: 'ephemeral-vms' },
+          { title: 'WSL hosts', targetSectionId: 'wsl-hosts' }
+        ]
+      },
+      {
+        id: 'voice',
+        searchEntries: [
+          { title: 'Dictation mode', targetSectionId: 'voice-dictation-mode' },
+          { title: 'OpenAI transcription', targetSectionId: 'voice-speech-model' }
+        ]
+      }
+    ]
+    const standalone = filterCloudCompatSettingsSections(sections, false)
+    expect(standalone[0]?.searchEntries?.map((e) => e.targetSectionId)).toEqual(['wsl-hosts'])
+    expect(standalone[1]?.searchEntries?.map((e) => e.targetSectionId)).toEqual([
+      'voice-dictation-mode'
+    ])
+
+    const cloudEnabled = filterCloudCompatSettingsSections(sections, true)
+    expect(cloudEnabled[0]?.searchEntries?.map((e) => e.targetSectionId)).toEqual([
+      'ephemeral-vms',
+      'wsl-hosts'
+    ])
+    expect(cloudEnabled[1]?.searchEntries?.map((e) => e.targetSectionId)).toEqual([
+      'voice-dictation-mode',
+      'voice-speech-model'
+    ])
+  })
 })
 
 describe('buildCapabilitySettingsSections voice copy', () => {

@@ -1,3 +1,5 @@
+import { translate } from '@/i18n/i18n'
+import type { Translate } from '@/i18n/use-translate'
 import { lowerActionArgumentChoices } from '../../../../../../shared/source-control/ai/recipes/source-control-action-argument-document'
 import {
   sourceControlActionSelectedPreferences,
@@ -49,28 +51,36 @@ export function resolveAgentArgsPlaceholderAgent(
   return defaultTuiAgent && defaultTuiAgent !== 'blank' ? defaultTuiAgent : null
 }
 
-export function actionScopeLabel(hasOverride: boolean): string {
-  return hasOverride ? 'Customized for this repository' : 'Using global settings'
+export function actionScopeLabel(hasOverride: boolean, t: Translate = translate): string {
+  return hasOverride
+    ? t('pelago.settings.sourceControlAi.scopeCustomized', 'Customized for this repository')
+    : t('pelago.settings.sourceControlAi.scopeGlobal', 'Using global settings')
 }
 
-export function commandTemplateStateLabel(args: {
-  hasOverride: boolean
-  inheritedTemplate: string
-  actionId: SourceControlActionId
-}): string {
+export function commandTemplateStateLabel(
+  args: {
+    hasOverride: boolean
+    inheritedTemplate: string
+    actionId: SourceControlActionId
+  },
+  t: Translate = translate
+): string {
   if (args.hasOverride) {
-    return 'Repository custom prompt'
+    return t('pelago.settings.sourceControlAi.promptRepoCustom', 'Repository custom prompt')
   }
   return args.inheritedTemplate === DEFAULT_SOURCE_CONTROL_ACTION_COMMAND_TEMPLATES[args.actionId]
-    ? 'Pelago default prompt'
-    : 'Global custom prompt'
+    ? t('pelago.settings.sourceControlAi.promptDefault', 'Pelago default prompt')
+    : t('pelago.settings.sourceControlAi.promptGlobalCustom', 'Global custom prompt')
 }
 
-export function agentArgsStateLabel(args: {
-  recipe: SourceControlActionRecipe
-  agent: TuiAgent | null
-  override: NonNullable<RepoSourceControlAiOverrides['actionOverrides']>[SourceControlActionId]
-}): string {
+export function agentArgsStateLabel(
+  args: {
+    recipe: SourceControlActionRecipe
+    agent: TuiAgent | null
+    override: NonNullable<RepoSourceControlAiOverrides['actionOverrides']>[SourceControlActionId]
+  },
+  t: Translate = translate
+): string {
   const choices = args.agent
     ? sourceControlActionSelectedPreferences(args.recipe, args.agent)
     : undefined
@@ -83,11 +93,11 @@ export function agentArgsStateLabel(args: {
     )?.trim() &&
     !hasChoices
   ) {
-    return 'No args'
+    return t('pelago.settings.sourceControlAi.argsNone', 'No args')
   }
   const ownChoices = args.override?.launchPreferences
   const ownsChoices = Boolean(readActionModelSelection(ownChoices))
   return args.override?.agentArgs !== undefined || ownsChoices
-    ? 'Repository custom args'
-    : 'Global custom args'
+    ? t('pelago.settings.sourceControlAi.argsRepoCustom', 'Repository custom args')
+    : t('pelago.settings.sourceControlAi.argsGlobalCustom', 'Global custom args')
 }

@@ -1,5 +1,5 @@
 // CLI handlers for `orca bot model catalog | run | switch`.
-import { readFile } from 'node:fs/promises'
+import { readUtf8FlagFile } from '../arguments/read-flag-file'
 import { isSafeModelFabricProviderId } from '../../shared/model-fabric/model-fabric-identifiers'
 import type { PelagoModelCatalogEntry } from '../../shared/ztc-bots/pelago-model-registry-schema'
 import {
@@ -98,7 +98,7 @@ async function readPromptInput(flags: Map<string, string | boolean>): Promise<st
     )
   }
   if (filePath) {
-    const content = (await readFile(filePath, 'utf8')).trim()
+    const content = (await readUtf8FlagFile(filePath, '--prompt-file')).trim()
     if (!content) {
       throw new RuntimeClientError('invalid_argument', `Prompt file is empty: ${filePath}`)
     }

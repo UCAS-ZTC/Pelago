@@ -52,4 +52,18 @@ describe('BOT_COMMAND_SPECS bot create governance flags', () => {
       /--skip-first-run does not take a value/
     )
   })
+
+  it('accepts --role chief at the CLI spec layer and documents chief in help usage/notes', () => {
+    const parsed = parseArgs(
+      ['bot', 'create', '--name', 'Chief Bot', '--role', 'chief', '--skip-first-run'],
+      undefined,
+      COMMAND_SPECS
+    )
+    expect(() => validateCommandAndFlags(COMMAND_SPECS, parsed)).not.toThrow()
+    expect(parsed.flags.get('role')).toBe('chief')
+
+    const spec = COMMAND_SPECS.find((entry) => entry.path.join(' ') === 'bot create')
+    expect(spec?.usage).toContain('--role member|lead|chief')
+    expect(spec?.notes?.join('\n')).toContain('member|lead|chief')
+  })
 })

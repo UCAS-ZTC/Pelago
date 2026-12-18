@@ -47,7 +47,8 @@ export function BotToolEditor({
   words,
   parsePaste,
   onSaveMany,
-  initial
+  initial,
+  extraFields
 }: {
   context: BotToolContext | Pick<BotToolContext, 'platform'>
   /** The bot's computer when it is a paired server; null for this one. */
@@ -64,6 +65,8 @@ export function BotToolEditor({
   onSaveMany?: (inputs: BotToolInput[]) => Promise<void>
   /** A new server's details to start from, e.g. a catalog app that needs a token header. */
   initial?: BotToolServer
+  /** Optional host-specific fields rendered inside the form body above the action footer. */
+  extraFields?: React.ReactNode
 }): React.JSX.Element {
   const t = useTranslate()
   const [draft, setDraft] = useState(() =>
@@ -356,6 +359,7 @@ export function BotToolEditor({
                 )}
           </p>
         ) : null}
+        {extraFields}
       </fieldset>
       <div className="flex justify-end gap-2 border-t border-border pt-3">
         <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={onCancel}>

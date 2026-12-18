@@ -1,5 +1,6 @@
 // Unified right-hand context drawer host switching between Employee Desk and War Room Channel dossiers.
 import { useEffect, useRef } from 'react'
+import { useKeepFloatingTerminalTriggerClear } from '@/components/floating-terminal/trigger/floating-terminal-trigger-keep-clear'
 import type { PelagoOrgRpcTarget } from '@/components/pelago-org/pelago-org-client'
 import { useTranslate } from '@/i18n/use-translate'
 import type { Bot } from '../../../shared/bot-types'
@@ -40,7 +41,10 @@ export function PelagoContextDrawerSlot({
 }: PelagoContextDrawerSlotProps): React.JSX.Element | null {
   const t = useTranslate()
   const dialogRef = useRef<HTMLDivElement | null>(null)
+  const inlineDrawerRef = useRef<HTMLDivElement | null>(null)
   const onAfterNavigate = narrow ? onClose : undefined
+  const hasDrawer = activeBot !== null || activeGroup !== null
+  useKeepFloatingTerminalTriggerClear(inlineDrawerRef, !narrow && hasDrawer)
 
   useEffect(() => {
     if (!narrow) {
@@ -87,7 +91,11 @@ export function PelagoContextDrawerSlot({
   }
 
   if (!narrow) {
-    return content
+    return (
+      <div ref={inlineDrawerRef} className="flex h-full shrink-0">
+        {content}
+      </div>
+    )
   }
 
   const aria = activeBot

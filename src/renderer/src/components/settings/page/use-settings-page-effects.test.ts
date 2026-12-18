@@ -7,6 +7,7 @@ import type { SettingsNavigationTarget } from '../navigation/settings-navigation
 import type { SettingsStoreModel } from './use-settings-store-model'
 import type { SettingsInteractionController } from './use-settings-interaction-controller'
 import { useSettingsPageEffects } from './use-settings-page-effects'
+import { resolveInitialSettingsSectionId } from './settings-load-performance'
 
 function runPageEffects(options: {
   cloudCompatEnabled: boolean
@@ -25,6 +26,8 @@ function runPageEffects(options: {
   const consumeSettingsNavigation = vi.fn()
   const setGeneralSubPage = vi.fn()
   const setMcpServerSubPage = vi.fn()
+  const setActiveSectionId = vi.fn()
+  const setSettingsSearchQuery = vi.fn()
   const setHighlightedSettingsTarget = vi.fn()
   const setPendingNavRequestTick = vi.fn()
 
@@ -35,8 +38,10 @@ function runPageEffects(options: {
 
   const model = {
     activeSectionId: options.activeSectionId ?? 'general',
+    setActiveSectionId,
     setGeneralSubPage,
     setMcpServerSubPage,
+    setSettingsSearchQuery,
     settingsHostScope: { target: { kind: 'local' as const }, available: true },
     clearSettingsTarget,
     fetchKeybindings: vi.fn(),
@@ -80,6 +85,7 @@ function runPageEffects(options: {
     pendingScrollTargetRef,
     clearSettingsTarget,
     consumeSettingsNavigation,
+    setActiveSectionId,
     setGeneralSubPage,
     setPendingNavRequestTick
   }
@@ -127,5 +133,26 @@ describe('useSettingsPageEffects deep-link cloud quarantine', () => {
     expect(result.pendingNavSectionRef.current).toBe('orca-account')
     expect(result.pendingScrollTargetRef.current).toBe('orca-account')
     expect(result.mountedSections.has('orca-account')).toBe(true)
+  })
+
+  it('[E-P2-6] resolves deep-link initial section directly to appearance and updates activeSectionId immediately without flashing general', () => {
+    const settings = { ...getDefaultSettings('/Users/test'), pelagoCloudCompatEnabled: false }
+    expect(
+      resolveInitialSettingsSectionId(settings, { pane: 'appearance', repoId: null }, new Map())
+    ).toBe('appearance')
+    expect(
+      resolveInitialSettingsSectionId(
+        settings,
+        { pane: 'appearance', repoId: null, intent: 'toggle' },
+        new Map()
+      )
+    ).toBe('general')
+
+    const result = runPageEffects({
+      cloudCompatEnabled: false,
+      target: { pane: 'appearance', repoId: null }
+    })
+    expect(result.setActiveSectionId).toHaveBeenCalledWith('appearance')
+    expect(result.mountedSections.has('appearance')).toBe(true)
   })
 })

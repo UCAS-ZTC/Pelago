@@ -1,5 +1,9 @@
 // In-process Model Fabric `direct_http` step executor with strict tier ceiling and excluded-model validation.
 import type { Bot } from '../../../shared/bot-types'
+import {
+  parseModelSpecParts,
+  type ParsedModelSpecParts
+} from '../../../shared/model-fabric/model-fabric-spec-parser'
 import type { ModelFabricSelection } from '../../../shared/model-fabric/model-fabric-schemas'
 import { compareRoutableTiers } from '../../../shared/ztc-bots/pelago-model-policy-resolution'
 import { resolveModelClassification } from '../../../shared/ztc-bots/pelago-model-registry-defaults'
@@ -13,6 +17,7 @@ import { getHostModelFabricService } from '../../model-fabric/model-fabric-runti
 import {
   computeProviderModelCostUsd,
   effectiveAnthropicCacheCreateMultiplier,
+  hasExplicitModelPricing,
   isLocalModelFabricProvider
 } from '../../model-fabric/model-fabric-usage-costing'
 import { scrubDirectToolText } from '../../pelago-direct/pelago-direct-output-sanitizer'
@@ -25,13 +30,23 @@ import { recordSubrunModelUsageSafe } from '../pelago-model-routing/pelago-model
 import { isUntrustedEventPipelineRun } from './pelago-pipeline-signals'
 import type { StepDriverOutcome } from './pelago-pipeline-step-driver'
 
-function parseModelSpecParts(spec: string): { providerId?: string; modelId?: string } {
+async function parseDirectModelSpec(spec: string): Promise<ParsedModelSpecParts> {
   const trimmed = spec.trim()
-  const atIdx = trimmed.indexOf('@')
-  if (atIdx > 0 && atIdx < trimmed.length - 1) {
-    return { providerId: trimmed.slice(0, atIdx), modelId: trimmed.slice(atIdx + 1) }
+  if (trimmed.includes('/') && !trimmed.includes('@') && !trimmed.includes('::')) {
+    const snapshot = await getHostModelFabricProviderStore()
+      .listProviders()
+      .catch(() => null)
+    const knownProviderIds = snapshot ? new Set(snapshot.providers.map((p) => p.id)) : undefined
+    const knownSlashModelIds = snapshot
+      ? new Set(
+          snapshot.providers.flatMap((p) =>
+            p.models.filter((m) => m.enabled !== false && m.id.includes('/')).map((m) => m.id)
+          )
+        )
+      : undefined
+    return parseModelSpecParts(trimmed, { knownProviderIds, knownSlashModelIds })
   }
-  return { modelId: trimmed }
+  return parseModelSpecParts(trimmed)
 }
 
 export async function tryExecuteDirectHttpPipelineStep(args: {
@@ -63,7 +78,7 @@ export async function tryExecuteDirectHttpPipelineStep(args: {
     allowHttpDirect: true,
     actsForOwner: allowOwnerModelTier
   })
-  const specParts = args.effectiveModelSpec ? parseModelSpecParts(args.effectiveModelSpec) : {}
+  const specParts = args.effectiveModelSpec ? await parseDirectModelSpec(args.effectiveModelSpec) : {}
   const providerId = specParts.providerId ?? route.decision.providerId
   const modelId = specParts.modelId ?? route.decision.model
   if (!providerId || !modelId) {
@@ -75,8 +90,19 @@ export async function tryExecuteDirectHttpPipelineStep(args: {
     return null
   }
   if (args.effectiveModelSpec) {
-    const overrides = await readModelCatalogOverrides().catch(() => [])
-    const cls = resolveModelClassification(route.decision.agent, modelId, overrides, providerId)
+    const [overrides, specProvider] = await Promise.all([
+      readModelCatalogOverrides().catch(() => []),
+      getHostModelFabricProviderStore()
+        .getProvider(providerId)
+        .catch(() => null)
+    ])
+    const listed = specProvider?.models.find((m) => m.id.toLowerCase() === modelId.toLowerCase())
+    const isFreeLocalSpec =
+      isLocalModelFabricProvider(specProvider) && !hasExplicitModelPricing(listed)
+    const cls = resolveModelClassification(route.decision.agent, modelId, overrides, providerId, {
+      ...(listed?.tier ? { tier: listed.tier } : {}),
+      billingKind: isFreeLocalSpec ? 'local' : 'api'
+    })
     if (cls.tier === 'excluded') {
       throw new Error(`Model "${args.effectiveModelSpec}" is excluded by company model policy.`)
     }
@@ -133,45 +159,50 @@ export async function tryExecuteDirectHttpPipelineStep(args: {
     const outputTokens = hasMeasured ? measured!.outputTokens : Math.ceil(cleanText.length / 4)
     const cacheReadTokens = measured?.cacheReadTokens ?? 0
     const cacheCreationTokens = measured?.cacheCreationTokens ?? 0
+    const resolvedProviderId = result.providerId || providerId
     const [overrides, provider] = await Promise.all([
       readModelCatalogOverrides().catch(() => []),
       getHostModelFabricProviderStore()
-        .getProvider(result.providerId || providerId)
+        .getProvider(resolvedProviderId)
         .catch(() => null)
     ])
-    const isLocal = isLocalModelFabricProvider(provider)
     const effectiveModelId = result.modelId || modelId
-    if (!run.dryRunSinks) {
-      await recordSubrunModelUsageSafe({
-        bot,
-        sessionId: syntheticSessionId,
-        agent: route.decision.agent,
-        model: effectiveModelId,
-        tier: args.effectiveTier ?? route.decision.tier,
-        billingKindOverride: isLocal ? 'local' : 'api',
-        ...(isLocal ? { reportedCostUsd: 0 } : {}),
-        inputChars: prompt.length,
-        outputChars: cleanText.length,
-        isOwner: allowOwnerModelTier
-      })
-    }
     const entry = provider?.models.find(
       (m) => m.id.toLowerCase() === effectiveModelId.toLowerCase()
     )
+    const hasPaidPricing = hasExplicitModelPricing(entry)
+    const isFreeLocal = isLocalModelFabricProvider(provider) && !hasPaidPricing
+    const billingKindOverride = isFreeLocal ? 'local' : 'api'
     const usageForCost = {
       inputTokens,
       outputTokens,
       cacheReadTokens,
       cacheCreationTokens
     }
-    const reportedCostUsd = isLocal
+    const reportedCostUsd = isFreeLocal
       ? 0
       : computeProviderModelCostUsd(entry, provider?.protocol, usageForCost)
+    if (!run.dryRunSinks) {
+      await recordSubrunModelUsageSafe({
+        bot,
+        sessionId: syntheticSessionId,
+        agent: route.decision.agent,
+        providerId: resolvedProviderId,
+        model: effectiveModelId,
+        tier: args.effectiveTier ?? route.decision.tier,
+        billingKindOverride,
+        ...(reportedCostUsd !== undefined ? { reportedCostUsd } : {}),
+        inputChars: prompt.length,
+        outputChars: cleanText.length,
+        isOwner: allowOwnerModelTier
+      })
+    }
     const cost = computeUsageEventCost({
       agent: route.decision.agent,
+      providerId: resolvedProviderId,
       model: effectiveModelId,
       tierOverride: args.effectiveTier ?? route.decision.tier,
-      billingKindOverride: isLocal ? 'local' : 'api',
+      billingKindOverride,
       overrides,
       inputTokens,
       outputTokens,

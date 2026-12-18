@@ -39,13 +39,19 @@ afterEach(() => {
 })
 
 describe('ZtcSharedTopicEditor Unicode / Chinese topic filenames (P3-57)', () => {
-  it('preserves Chinese and Unicode characters while stripping only filesystem-illegal chars and reserved names', () => {
+  it('preserves Chinese and Unicode characters while explicitly rejecting path traversal and separators (C-12)', () => {
     expect(normalizeTopicFilename('架构规范')).toBe('架构规范.md')
     expect(normalizeTopicFilename('Q3 财报规范')).toBe('Q3-财报规范.md')
-    expect(normalizeTopicFilename('  产品需求/Q3:评审?.md  ')).toBe('产品需求-Q3-评审.md')
+    expect(normalizeTopicFilename('  产品需求:Q3评审?.md  ')).toBe('产品需求-Q3评审.md')
     expect(normalizeTopicFilename('日本語ガイド')).toBe('日本語ガイド.md')
     expect(normalizeTopicFilename('architecture')).toBe('architecture.md')
-    expect(normalizeTopicFilename('../逃逸路径/规范')).toBe('逃逸路径-规范.md')
+
+    // Path traversal and path separators MUST be explicitly rejected, never silently stripped.
+    expect(normalizeTopicFilename('../hack')).toBe('')
+    expect(normalizeTopicFilename('..\\hack')).toBe('')
+    expect(normalizeTopicFilename('dir/hack')).toBe('')
+    expect(normalizeTopicFilename('dir\\hack')).toBe('')
+    expect(normalizeTopicFilename('../逃逸路径/规范')).toBe('')
 
     expect(isValidTopicFilename('架构规范.md')).toBe(true)
     expect(isValidTopicFilename('Q3-财报规范.md')).toBe(true)
@@ -57,6 +63,21 @@ describe('ZtcSharedTopicEditor Unicode / Chinese topic filenames (P3-57)', () =>
     expect(isValidTopicFilename('../evil.md')).toBe(false)
     expect(isValidTopicFilename('bad:name.md')).toBe(false)
     expect(isValidTopicFilename('CON.md')).toBe(false)
+  })
+
+  it('[C-12] shows error and refuses to save when user inputs a traversal topic name like ../hack', async () => {
+    const onSaved = vi.fn(async () => {})
+    render(<ZtcSharedTopicEditor topics={[]} onSaved={onSaved} />)
+
+    fireEvent.click(screen.getByRole('button', { name: /New topic/i }))
+    fireEvent.change(screen.getByRole('textbox', { name: /New topic/i }), {
+      target: { value: '../hack' }
+    })
+    fireEvent.click(screen.getByRole('button', { name: /^Create$/i }))
+
+    expect(mocks.saveZtcSharedTopic).not.toHaveBeenCalled()
+    expect(mocks.toastError).toHaveBeenCalledTimes(1)
+    expect(onSaved).not.toHaveBeenCalled()
   })
 
   it('creates a Chinese-named topic file from the editor UI without rejecting it', async () => {

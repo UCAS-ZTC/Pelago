@@ -39,7 +39,8 @@ export async function executeParallelNode(
   now: () => number,
   runChild: RunChildNodeFn
 ): Promise<void> {
-  const startedAt = now()
+  const parallelStartedAt = now()
+  let maxChildFinishedAt = parallelStartedAt
   const maxConc = Math.max(1, Math.min(node.branches.length, node.maxConcurrency ?? 4))
   const joinPolicy = node.joinPolicy ?? 'all'
   const initialState = structuredClone(ctx.run.state)
@@ -94,6 +95,7 @@ export async function executeParallelNode(
       }
       try {
         await runChild(branchDeps, branchCtx, branch, inLoop)
+        maxChildFinishedAt = Math.max(maxChildFinishedAt, now())
         const branchProducedOutput = branchCtx.lastOutput !== initialLastOutput
         const branchUpdatedArtifacts = branchCtx.lastArtifactIds !== branchInitArtifactIds
         const branchUpdatedVerification = branchCtx.lastVerification !== initialLastVerification
@@ -126,6 +128,7 @@ export async function executeParallelNode(
           deltaCost: Math.max(0, branchCtx.run.totalCostUsd - initialCostUsd)
         }
       } catch (err) {
+        maxChildFinishedAt = Math.max(maxChildFinishedAt, now())
         const deltaCost = Math.max(0, branchCtx.run.totalCostUsd - initialCostUsd)
         const pauseFromAbort =
           ctx.signal.aborted && ctx.signal.reason instanceof PipelinePauseSignal
@@ -266,7 +269,7 @@ export async function executeParallelNode(
     failedBranches: errors.length,
     ok: errors.length === 0
   }
-  const finishedAt = now()
+  const finishedAt = Math.max(now(), maxChildFinishedAt)
   ctx.stepsById[node.id] = mergedOutput
   ctx.lastOutput = mergedOutput
   ctx.lastArtifactIds = branchArtifactIds
@@ -284,8 +287,9 @@ export async function executeParallelNode(
       mergedOutput,
       artifactIds: branchArtifactIds,
       verification: ctx.lastVerification,
-      startedAt,
-      finishedAt
+      startedAt: finishedAt,
+      finishedAt,
+      durationMs: Math.max(0, finishedAt - parallelStartedAt)
     })
   )
   markPipelineNodeCompleted(ctx, node.id, inLoop)

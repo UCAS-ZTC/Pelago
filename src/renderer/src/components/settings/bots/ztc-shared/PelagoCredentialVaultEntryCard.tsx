@@ -54,7 +54,8 @@ export function PelagoCredentialVaultEntryCard({
   target,
   offline,
   onEdit,
-  onDelete
+  onDelete,
+  onActivity
 }: {
   entry: PelagoCredentialVaultSummary
   deptNameById: ReadonlyMap<string, string>
@@ -63,6 +64,7 @@ export function PelagoCredentialVaultEntryCard({
   offline?: boolean
   onEdit: (entry: PelagoCredentialVaultSummary) => void
   onDelete: (entry: PelagoCredentialVaultSummary) => Promise<void>
+  onActivity?: () => void
 }): React.JSX.Element {
   const t = useTranslate()
   const [revealedState, setRevealedState] = useState<{
@@ -113,6 +115,7 @@ export function PelagoCredentialVaultEntryCard({
         clearTimeout(hideTimerRef.current)
       }
       setRevealedState({ updatedAt: entry.updatedAt, target, secrets })
+      onActivity?.()
       hideTimerRef.current = setTimeout(() => {
         if (mountedRef.current) {
           setRevealedState(null)
@@ -139,6 +142,7 @@ export function PelagoCredentialVaultEntryCard({
     try {
       const res = await copyPelagoVaultSecret(entry.id, field, target)
       if (res.copied && res.value) {
+        onActivity?.()
         const clearAfterMs = res.clearAfterSeconds * 1000
         const writeSecret = window.api?.ui?.writeSecretClipboardText
         let clearsLater = false

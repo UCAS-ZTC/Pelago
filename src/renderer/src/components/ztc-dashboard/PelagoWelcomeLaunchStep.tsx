@@ -13,6 +13,7 @@ export function PelagoWelcomeLaunchStep({
   themeLabel,
   blueprintLabel,
   terminologyLabel,
+  chiefLabel,
   bots,
   chiefBot,
   repoCount,
@@ -32,6 +33,7 @@ export function PelagoWelcomeLaunchStep({
   themeLabel: string
   blueprintLabel: string
   terminologyLabel: string
+  chiefLabel?: string
   bots: readonly BotRecord[]
   chiefBot: BotRecord | null
   repoCount: number
@@ -89,6 +91,7 @@ export function PelagoWelcomeLaunchStep({
 
       <PelagoWelcomeChiefStep
         focus={focus}
+        chiefLabel={chiefLabel}
         bots={bots}
         chiefBot={chiefBot}
         repoCount={repoCount}
@@ -108,6 +111,7 @@ export function PelagoWelcomeLaunchStep({
         mode={mode}
         onSelectMode={onSelectMode}
         chiefName={chiefBot?.name ?? null}
+        chiefLabel={chiefLabel}
         repoCount={repoCount}
         hideSummaryTiles
       />

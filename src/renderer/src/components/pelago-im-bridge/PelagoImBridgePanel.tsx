@@ -207,6 +207,13 @@ export function PelagoImBridgePanel({
     const chStatus = next.statuses[channel]
     if (chStatus.state === 'error' && chStatus.lastError) {
       toast.error(chStatus.lastError)
+    } else if (!chStatus.configured) {
+      toast.warning(
+        t(
+          'pelago.imBridge.toast.savedMissingCredentials',
+          'Settings saved, but credentials are still missing — add credentials to enable this channel.'
+        )
+      )
     } else {
       toast.success(t('pelago.imBridge.toast.saved', 'IM channel settings saved'))
     }

@@ -194,8 +194,8 @@ async function createGovernedBot({
   const does = getOptionalStringFlag(flags, 'does')?.trim()
   const reports = getOptionalStringFlag(flags, 'reports')?.trim()
   const roleRaw = getOptionalStringFlag(flags, 'role')?.trim()
-  if (roleRaw !== undefined && roleRaw !== 'member' && roleRaw !== 'lead') {
-    throw new RuntimeClientError('invalid_argument', '--role must be "member" or "lead".')
+  if (roleRaw !== undefined && roleRaw !== 'member' && roleRaw !== 'lead' && roleRaw !== 'chief') {
+    throw new RuntimeClientError('invalid_argument', '--role must be "member", "lead", or "chief".')
   }
   const title = getOptionalStringFlag(flags, 'title')?.trim()
   const deptSelector = getOptionalStringFlag(flags, 'dept')?.trim()

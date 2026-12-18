@@ -26,6 +26,8 @@ export type PelagoPipelineGateResult = {
   simulated?: boolean
   skipped?: boolean
   reason: string
+  reasonCode?: string
+  reasonParams?: Record<string, string | number>
   ungroundedTexts?: string[]
   staleSources?: string[]
   exitCode?: number | null

@@ -1,8 +1,6 @@
 // Right-side Sheet Inspector for a selected Bot inside the Company Pyramid Org Chart.
 import { useState } from 'react'
-import { Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
-import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
@@ -14,6 +12,7 @@ import {
 } from '@/components/ui/select'
 import { useTranslate } from '@/i18n/use-translate'
 import { useConfirmBotAgentSwitch } from '@/components/bots/bot-home-chat-confirm'
+import { botErrorMessage } from '@/components/bots/bot-presentation'
 import { useBotAgentMenu } from '@/components/bots/use-bot-agent-choices'
 import { openBotChat, updateBot } from '@/lib/bot-catalog'
 import { useBotHostOffline } from '@/lib/bot-host-views'
@@ -21,6 +20,7 @@ import { isAgentSessionProviderSwitchReleased } from '../../../../shared/agent-s
 import { isBotToolsOffAgent } from '../../../../shared/bots/pelago-bot-agent-capabilities'
 import { runWithFinally } from '@/lib/run-with-finally'
 import type { Bot } from '../../../../shared/bot-types'
+import type { BotUpdateParams } from '../../../../shared/rpc-contract/bots-params'
 import { resolveEffectiveManager } from '../../../../shared/ztc-bots/pelago-department-manager-resolution'
 import type { PelagoDepartmentRecord } from '../../../../shared/ztc-bots/pelago-department-schema'
 import { effectiveBotAuthority } from '../../../../shared/ztc-bots/pelago-org-authority'
@@ -34,7 +34,12 @@ import { listSubtreeBotIds, normalizeBotOrg } from '../../../../shared/ztc-bots/
 import { validateBotOrgAssignment } from '../../../../shared/ztc-bots/pelago-org-tree-validation'
 import { cleanBotAuthorityOverrides, PelagoOrgBotAuthorityList } from './PelagoOrgBotAuthorityList'
 import { PelagoBotModelFabricPicker } from '@/components/bots/PelagoBotModelFabricPicker'
-import { PelagoOrgBotInspectorHeader } from './PelagoOrgBotInspectorHeader'
+import {
+  PelagoOrgBotInspectorFooter,
+  PelagoOrgBotInspectorHeader,
+  PelagoOrgBotReportingFields,
+  removePelagoEmployee
+} from './PelagoOrgBotInspectorHeader'
 import { PelagoModelPolicyOverrideSection } from './PelagoModelPolicyOverrideSection'
 import {
   assignPelagoBotOrg,
@@ -78,6 +83,7 @@ export function PelagoOrgBotInspector({
   const [managerBotId, setManagerBotId] = useState<string | null>(org.managerBotId)
   const [authority, setAuthority] = useState<PelagoBotAuthority>(() => ({ ...org.authority }))
   const [saving, setSaving] = useState(false)
+  const [confirmDelete, setConfirmDelete] = useState(false)
 
   const effective = resolveEffectiveManager(
     { ...bot, org: { ...bot.org, role, departmentId, managerBotId } },
@@ -181,6 +187,31 @@ export function PelagoOrgBotInspector({
       await onChanged()
     })
 
+  const handleUpdateBot = async (updates: BotUpdateParams['updates']): Promise<Bot | null> => {
+    try {
+      const updated = await updateBot(bot, updates)
+      if (updated) {
+        await onChanged()
+      }
+      return updated
+    } catch (err) {
+      toast.error(botErrorMessage(err))
+      return null
+    }
+  }
+
+  const handleConfirmDelete = () =>
+    runOp(async () => {
+      const deleted = await removePelagoEmployee(bot)
+      if (!deleted) {
+        setConfirmDelete(false)
+        return
+      }
+      toast.success(t('pelago.org.inspector.deleted', 'Employee removed.'))
+      onClose()
+      await onChanged()
+    })
+
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="@container scrollbar-sleek flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
@@ -192,6 +223,8 @@ export function PelagoOrgBotInspector({
             effective={effective}
             effectiveMgrName={effectiveMgrName}
             saving={saving}
+            hostOffline={hostOffline}
+            onUpdateBot={handleUpdateBot}
             onDispatch={onDispatch}
             onSetChief={() => void handleSetChief()}
             onTogglePause={() => void handleTogglePause()}
@@ -248,85 +281,31 @@ export function PelagoOrgBotInspector({
           </div>
 
           {role !== 'chief' ? (
-            <div className="grid grid-cols-1 gap-2.5">
-              <div className="flex flex-col gap-1">
-                <Label htmlFor="pelago-insp-dept">{terms.departmentLabel}</Label>
-                <Select
-                  value={departmentId ?? NONE_DEPT}
-                  onValueChange={(v) => {
-                    const nextDept = v === NONE_DEPT ? null : v
-                    setDepartmentId(nextDept)
-                    if (
-                      managerBotId &&
-                      !validateBotOrgAssignment(
-                        bots,
-                        bot.id,
-                        { role, departmentId: nextDept, managerBotId },
-                        departments
-                      ).ok
-                    ) {
-                      setManagerBotId(null)
-                    }
-                  }}
-                  disabled={saving}
-                >
-                  <SelectTrigger
-                    id="pelago-insp-dept"
-                    className="w-full"
-                    size="xs"
-                    density="compact"
-                  >
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value={NONE_DEPT}>
-                      {t('ztc.org.inspector.noDepartment', 'Unassigned')}
-                    </SelectItem>
-                    {departments.map((dept) => (
-                      <SelectItem key={dept.deptId} value={dept.deptId}>
-                        {dept.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="flex flex-col gap-1">
-                <Label htmlFor="pelago-insp-mgr">
-                  {t('ztc.org.inspector.reportingOverride', 'Reporting Line')}
-                </Label>
-                <Select
-                  value={safeManagerValue}
-                  onValueChange={(v) => setManagerBotId(v === AUTO_VALUE ? null : v)}
-                  disabled={saving}
-                >
-                  <SelectTrigger
-                    id="pelago-insp-mgr"
-                    className="w-full"
-                    size="xs"
-                    density="compact"
-                  >
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value={AUTO_VALUE}>
-                      {departmentId
-                        ? t('ztc.org.inspector.followDeptLine', 'Auto (follow {{unit}} {{lead}})', {
-                            unit: terms.departmentLabel,
-                            lead: terms.leadLabel
-                          })
-                        : t('ztc.org.reportsToOwnerNamed', 'Direct to {{owner}}', {
-                            owner: terms.ownerLabel
-                          })}
-                    </SelectItem>
-                    {managerChoices.map((mgr) => (
-                      <SelectItem key={mgr.id} value={mgr.id}>
-                        {t('ztc.org.reportsToBot', '→ {{name}}', { name: mgr.name })}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
+            <PelagoOrgBotReportingFields
+              terms={terms}
+              departmentId={departmentId}
+              departments={departments}
+              safeManagerValue={safeManagerValue}
+              managerChoices={managerChoices}
+              saving={saving}
+              noneDeptValue={NONE_DEPT}
+              autoValue={AUTO_VALUE}
+              onDepartmentChange={(nextDept) => {
+                setDepartmentId(nextDept)
+                if (
+                  managerBotId &&
+                  !validateBotOrgAssignment(
+                    bots,
+                    bot.id,
+                    { role, departmentId: nextDept, managerBotId },
+                    departments
+                  ).ok
+                ) {
+                  setManagerBotId(null)
+                }
+              }}
+              onManagerChange={setManagerBotId}
+            />
           ) : null}
 
           <PelagoOrgBotAuthorityList
@@ -374,15 +353,15 @@ export function PelagoOrgBotInspector({
           onSaved={() => onChanged()}
         />
       </div>
-      <div className="flex shrink-0 justify-end gap-2 border-t border-border bg-dialog-surface px-4 py-2.5">
-        <Button type="button" variant="ghost" size="sm" disabled={saving} onClick={onClose}>
-          {t('ztc.cards.cancel', 'Cancel')}
-        </Button>
-        <Button type="submit" form="pelago-bot-inspector-form" size="sm" disabled={saving}>
-          {saving ? <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" /> : null}
-          <span>{t('ztc.org.edit.save', 'Save')}</span>
-        </Button>
-      </div>
+      <PelagoOrgBotInspectorFooter
+        confirmDelete={confirmDelete}
+        saving={saving}
+        hostOffline={hostOffline}
+        onStartDelete={() => setConfirmDelete(true)}
+        onCancelDelete={() => setConfirmDelete(false)}
+        onConfirmDelete={() => void handleConfirmDelete()}
+        onClose={onClose}
+      />
     </div>
   )
 }

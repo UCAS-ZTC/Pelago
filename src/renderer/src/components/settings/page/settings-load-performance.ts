@@ -1,4 +1,31 @@
+import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
+import { resolveCloudSafeSettingsTarget } from '../navigation/pelago-cloud-compat-settings-quarantine'
+import { getSettingsSectionId } from '../navigation/settings-navigation-foundations'
+import type { SettingsNavigationTarget } from '../navigation/settings-navigation-types'
+
 const EAGER_SECTION_IDS = new Set(['general'])
+
+/** Resolves the initial active section from a pending deep link so opening Settings never flashes General first. */
+export function resolveInitialSettingsSectionId(
+  settings: Pick<GlobalSettings, 'pelagoCloudCompatEnabled'> | null,
+  target: SettingsNavigationTarget | null,
+  repoIdToRepresentative: Map<string, string>
+): string {
+  if (!settings || !target || target.intent === 'toggle') {
+    return 'general'
+  }
+  const rawSectionId = getSettingsSectionId(
+    target.pane,
+    target.repoId,
+    repoIdToRepresentative,
+    target.sectionId
+  )
+  return resolveCloudSafeSettingsTarget(
+    target,
+    rawSectionId,
+    settings.pelagoCloudCompatEnabled === true
+  ).paneSectionId
+}
 
 export function deriveNeededSectionIds(args: {
   navSectionIds: string[]
@@ -35,6 +62,10 @@ export function deriveNeededSectionIds(args: {
   return next
 }
 
-export function getInitialMountedSectionIds(): Set<string> {
-  return new Set(EAGER_SECTION_IDS)
+export function getInitialMountedSectionIds(initialSectionId?: string): Set<string> {
+  const next = new Set(EAGER_SECTION_IDS)
+  if (initialSectionId) {
+    next.add(initialSectionId)
+  }
+  return next
 }

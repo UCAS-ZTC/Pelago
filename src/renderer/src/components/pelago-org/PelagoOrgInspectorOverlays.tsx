@@ -1,6 +1,8 @@
 // Right-side Sheet overlay and modal dialogs owned by PelagoOrgChartCanvas.
+import { hasCustomTitleBar } from '@/app-shell/chrome/app-window-chrome'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import { useTranslate } from '@/i18n/use-translate'
+import { cn } from '@/lib/class-names'
 import type { Bot } from '../../../../shared/bot-types'
 import type { PelagoDepartmentRecord } from '../../../../shared/ztc-bots/pelago-department-schema'
 import type { PelagoGovernancePolicy } from '../../../../shared/ztc-bots/pelago-org-schema'
@@ -57,7 +59,10 @@ export function PelagoOrgInspectorOverlays({
         open={inspectedBot !== null || inspectedDept !== null}
         onOpenChange={(open) => !open && onCloseInspector()}
       >
-        <SheetContent side="right">
+        <SheetContent
+          side="right"
+          className={cn(hasCustomTitleBar && 'pt-9 [&>[data-slot=sheet-close]]:top-11')}
+        >
           <SheetTitle className="sr-only">
             {inspectedBot?.name ??
               inspectedDept?.name ??

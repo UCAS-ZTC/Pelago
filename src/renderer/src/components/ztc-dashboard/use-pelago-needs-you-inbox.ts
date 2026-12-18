@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useLiveAccessRequests } from '@/components/activity/inbox/use-live-access-requests'
 import { useLiveDashboardSnapshot } from '@/components/dashboard/snapshot/useLiveDashboardSnapshot'
+import { useTranslate } from '@/i18n/use-translate'
 import type { HostAccessRequest } from '@/lib/bot-access-requests'
 import { readBotItemsNeedingOwner } from '@/lib/bot-catalog-snapshot'
 import { botTarget } from '@/lib/bot-hosts'
@@ -18,6 +19,8 @@ import {
 import type { PelagoDelegationRecord } from '../../../../shared/ztc-bots/pelago-delegation-contract'
 import type { PelagoGovernanceProposalRecord } from '../../../../shared/ztc-bots/pelago-governance-contract'
 import type { PelagoOrgStateSnapshot } from '../pelago-org/pelago-org-client'
+import { labelDelegationStatus } from '../pelago-org/PelagoDelegationRow'
+import { formatGovernanceRecordDisplay } from '../pelago-org/pelago-governance-format'
 
 export type PelagoNeedsYouItem =
   | {
@@ -101,6 +104,7 @@ export function usePelagoNeedsYouInbox({
   botItemsLoading: boolean
   refreshBotItems: () => Promise<void>
 } {
+  const t = useTranslate()
   const dashboard = useLiveDashboardSnapshot()
   const accessRequests = useLiveAccessRequests()
   const [botNeedsYou, setBotNeedsYou] = useState<BotNeedsYouEntry[]>([])
@@ -190,13 +194,14 @@ export function usePelagoNeedsYouInbox({
     for (const proposal of orgState?.pendingProposals ?? []) {
       const actor =
         proposal.actorBotName || botNameById.get(proposal.actorBotId) || proposal.actorBotId
+      const formatted = formatGovernanceRecordDisplay(proposal, t)
       out.push({
         id: `approval:${proposal.proposalId}`,
         kind: 'approval',
         priority: 0,
         createdAt: proposal.createdAt,
-        title: proposal.summary || proposal.action,
-        subtitle: `${actor} · ${proposal.action}`,
+        title: formatted.title,
+        subtitle: `${actor} · ${formatted.actionLabel}`,
         proposal
       })
     }
@@ -206,7 +211,7 @@ export function usePelagoNeedsYouInbox({
         continue
       }
       const assignee = botNameById.get(del.assigneeBotId) ?? del.assigneeBotId
-      const detail = del.lastError || del.summary || del.status
+      const detail = del.lastError || del.summary || labelDelegationStatus(del.status, t)
       out.push({
         id: `delegation:${del.delegationId}`,
         kind: 'delegation',
@@ -278,7 +283,7 @@ export function usePelagoNeedsYouInbox({
     }
 
     return out.toSorted((a, b) => a.priority - b.priority || b.createdAt - a.createdAt)
-  }, [accessRequests, botNameById, botNeedsYou, dashboard.cards, hostId, liveBotById, orgState])
+  }, [accessRequests, botNameById, botNeedsYou, dashboard.cards, hostId, liveBotById, orgState, t])
 
   return { items, botItemsLoading, refreshBotItems }
 }

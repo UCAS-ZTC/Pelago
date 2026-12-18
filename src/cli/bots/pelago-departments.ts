@@ -1,5 +1,5 @@
 // CLI commands for Pelago Department hierarchy, member assignment, channel sync, and department memory.
-import { readFileSync } from 'node:fs'
+import { readUtf8FlagFileSync } from '../arguments/read-flag-file'
 import type { PelagoDepartmentRecord } from '../../shared/ztc-bots/pelago-department-schema'
 import {
   resolveDepartmentBySelector,
@@ -280,7 +280,7 @@ export const PELAGO_DEPARTMENT_HANDLERS: Record<string, CommandHandler> = {
     const textFile = getOptionalStringFlag(flags, 'text-file')
     const appendText = getOptionalStringFlag(flags, 'append')
     const rawText = getOptionalStringFlagAllowingEmpty(flags, 'text')
-    let text = textFile ? readFileSync(textFile, 'utf8') : rawText
+    let text = textFile ? readUtf8FlagFileSync(textFile, '--text-file') : rawText
     if (text === undefined && appendText === undefined) {
       throw new RuntimeClientError('invalid_argument', 'Provide --text, --text-file, or --append.')
     }

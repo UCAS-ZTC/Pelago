@@ -25,8 +25,9 @@ import type {
   ZtcEvidenceRef
 } from '../../../../shared/ztc-bots/pelago-verified-artifact-contract'
 import { PelagoVerificationBadge } from '../pelago-evidence/PelagoEvidenceDrawer'
+import { formatLocalizedGateReason } from './pelago-pipeline-localized-messages'
 import { formatStepOutputText } from './pelago-pipeline-run-export'
-import { formatPipelineDuration } from './pelago-pipeline-status-styles'
+import { formatPipelineDuration, formatPipelineDurationMs } from './pelago-pipeline-status-styles'
 
 const EMPTY_ARTIFACTS: readonly PelagoVerifiedArtifactSummary[] = []
 
@@ -158,16 +159,29 @@ export function PelagoRunStepTimeline({
                       <span className="font-mono">{active.modelUsed}</span>
                     ) : null}
                     <span className="tabular-nums">
-                      {formatPipelineDuration(active.startedAt, active.finishedAt, nowMs)}
+                      {active.nodeKind === 'parallel' && typeof active.input?.durationMs === 'number'
+                        ? formatPipelineDurationMs(active.input.durationMs)
+                        : formatPipelineDuration(active.startedAt, active.finishedAt, nowMs)}
                     </span>
                     {active.costUsd > 0 ? (
                       <span className="font-mono tabular-nums">${active.costUsd.toFixed(4)}</span>
                     ) : null}
                     {active.usage ? (
                       <span className="font-mono tabular-nums">
-                        {`${active.usage.inputTokens} in / ${active.usage.outputTokens} out${
-                          active.usage.cachedTokens ? ` · ${active.usage.cachedTokens} cached` : ''
-                        }`}
+                        {active.usage.cachedTokens
+                          ? t(
+                              'pelago.pipelines.usageSummaryCached',
+                              '{{in}} in / {{out}} out · {{cached}} cached',
+                              {
+                                in: active.usage.inputTokens,
+                                out: active.usage.outputTokens,
+                                cached: active.usage.cachedTokens
+                              }
+                            )
+                          : t('pelago.pipelines.usageSummary', '{{in}} in / {{out}} out', {
+                              in: active.usage.inputTokens,
+                              out: active.usage.outputTokens
+                            })}
                       </span>
                     ) : null}
                   </div>
@@ -237,7 +251,7 @@ export function PelagoRunStepTimeline({
                         aria-hidden
                       />
                     )}
-                    <span>{active.gateResult.reason}</span>
+                    <span>{formatLocalizedGateReason(t, active.gateResult)}</span>
                   </div>
                   {active.gateResult.ungroundedTexts &&
                   active.gateResult.ungroundedTexts.length > 0 ? (

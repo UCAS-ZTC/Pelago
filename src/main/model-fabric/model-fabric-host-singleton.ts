@@ -34,35 +34,43 @@ export function getHostModelFabricService(): ModelFabricRuntimeService {
   return svc
 }
 
-export const setHostModelFabricBotResolver = (r: (botId: string) => Bot | undefined): void => {
+export function setHostModelFabricBotResolver(r: (botId: string) => Bot | undefined): void {
   registeredBotResolver = r
   sharedService?.setBotResolver(r)
 }
 
-export const setHostModelFabricBudgetLockChecker = (
+export function setHostModelFabricBudgetLockChecker(
   c: (botId?: string) => Promise<string | null>
-): void => {
+): void {
   registeredBudgetLockChecker = c
   sharedService?.setBudgetLockChecker(c)
 }
 
-export const isSessionModelFabricManaged = (sid: string): boolean =>
-  sharedService?.isSessionManaged(sid) === true
-export const consumeSessionModelFabricMeasuredUsage = consumePendingModelFabricUsage
-export const revokeHostModelFabricBotIfActive = (botId: string): void =>
+export function isSessionModelFabricManaged(sid: string): boolean {
+  return sharedService?.isSessionManaged(sid) === true
+}
+export function consumeSessionModelFabricMeasuredUsage(
+  ...args: Parameters<typeof consumePendingModelFabricUsage>
+): ReturnType<typeof consumePendingModelFabricUsage> {
+  return consumePendingModelFabricUsage(...args)
+}
+export function revokeHostModelFabricBotIfActive(botId: string): void {
   sharedService?.revokeBot(botId)
-export const revokeHostModelFabricSpawnToken = (sid: string, tok: string): void =>
+}
+export function revokeHostModelFabricSpawnToken(sid: string, tok: string): void {
   sharedService?.revokeSessionBySpawnToken(sid, tok)
-export const revokeHostModelFabricSessionFence = (sid: string, fence: number): void =>
+}
+export function revokeHostModelFabricSessionFence(sid: string, fence: number): void {
   sharedService?.revokeSessionByFence(sid, fence)
+}
 
-export const revokeHostModelFabricIfBotChanged = (prev: Bot, next: Bot): void => {
+export function revokeHostModelFabricIfBotChanged(prev: Bot, next: Bot): void {
   if (didBotModelFabricBindingChange(prev, next)) {
     sharedService?.revokeBot(prev.id, true)
   }
 }
 
-export const closeHostModelFabricService = (): void => {
+export function closeHostModelFabricService(): void {
   sharedService?.close()
   sharedService = null
 }

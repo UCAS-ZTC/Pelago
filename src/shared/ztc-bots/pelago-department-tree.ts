@@ -133,8 +133,17 @@ export function validateDepartmentUpsert(
   const parentId = candidate.parentDeptId?.trim() || null
   const headId = candidate.headBotId?.trim() || null
 
-  if (headId && !bots.some((bot) => bot.id === headId)) {
-    return { ok: false, message: `Department head bot not found: ${headId}` }
+  if (headId) {
+    const headBot = bots.find((bot) => bot.id === headId)
+    if (!headBot) {
+      return { ok: false, message: `Department head bot not found: ${headId}` }
+    }
+    if ((headBot.org?.role ?? 'member') === 'chief') {
+      return {
+        ok: false,
+        message: `Cannot assign Chief "${headBot.name}" as a department head.`
+      }
+    }
   }
   if (!parentId) {
     return { ok: true, depth: 1 }

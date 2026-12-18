@@ -132,6 +132,7 @@ async function evaluateShellGate(
       simulated: true,
       skipped: true,
       reason: 'Dry-run eval mode: shell gate skipped (not executed).',
+      reasonCode: 'shell_skipped_dry_run',
       exitCode: null,
       evaluatedAt: options.now
     }
@@ -169,6 +170,7 @@ async function evaluateShellGate(
       // Non-JSON stdout is allowed unless caller checks it in downstream json_path gate.
     }
   }
+  const shellDetail = cleanStderr.slice(0, 240) || cleanStdout.slice(0, 240)
   return {
     gateKind: 'shell',
     passed,
@@ -176,7 +178,13 @@ async function evaluateShellGate(
       ? `Shell gate exited ${outcome.exitCode ?? 0}`
       : outcome.timedOut
         ? `Shell gate timed out after ${timeoutMs}ms`
-        : `Shell gate exited ${outcome.exitCode ?? 'null'} (expected ${expectedExit}): ${cleanStderr.slice(0, 240) || cleanStdout.slice(0, 240)}`,
+        : `Shell gate exited ${outcome.exitCode ?? 'null'} (expected ${expectedExit}): ${shellDetail}`,
+    reasonCode: passed ? 'shell_passed' : outcome.timedOut ? 'shell_timed_out' : 'shell_failed',
+    reasonParams: passed
+      ? { code: outcome.exitCode ?? 0 }
+      : outcome.timedOut
+        ? { ms: timeoutMs }
+        : { code: outcome.exitCode ?? 'null', expected: expectedExit, detail: shellDetail },
     exitCode: outcome.exitCode,
     stdoutPreview: cleanStdout.slice(0, 1_500),
     capturedJson,
@@ -229,14 +237,17 @@ export async function evaluatePipelineGate(
     })
     const condOk = evaluateJsonCondition(gate.condition, evalRoot)
     const passed = missingKeys.length === 0 && condOk
+    const keysJoined = missingKeys.join(', ')
     return {
       gateKind: 'json_path',
       passed,
       reason: passed
         ? 'JSON condition gate passed (0 tokens).'
         : missingKeys.length > 0
-          ? `Missing required keys: ${missingKeys.join(', ')}`
+          ? `Missing required keys: ${keysJoined}`
           : 'JSON condition evaluated to false.',
+      reasonCode: passed ? 'json_passed' : missingKeys.length > 0 ? 'json_missing_keys' : 'json_failed',
+      ...(missingKeys.length > 0 ? { reasonParams: { keys: keysJoined } } : {}),
       evaluatedAt: now
     }
   }
@@ -253,6 +264,8 @@ export async function evaluatePipelineGate(
     gateKind: 'human_approval',
     passed: false,
     reason: `Awaiting human approval: ${gate.title}`,
+    reasonCode: 'awaiting_approval',
+    reasonParams: { title: gate.title },
     evaluatedAt: now
   }
 }

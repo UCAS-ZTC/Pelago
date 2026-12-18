@@ -1,13 +1,6 @@
 // Coding IDE AI Agent composer + live Git Changed Files Review strip inside PelagoIdeAgentPanel.
 import { useEffect, useRef } from 'react'
-import {
-  ArrowUp,
-  AtSign,
-  FileDiff,
-  Infinity as InfinityIcon,
-  Loader2,
-  SlidersHorizontal
-} from 'lucide-react'
+import { ArrowUp, AtSign, FileDiff, Loader2, SlidersHorizontal } from 'lucide-react'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -22,8 +15,9 @@ import { cn } from '@/lib/class-names'
 import { basename } from '@/lib/path'
 import { isImeCompositionKeyDown } from '@/lib/text-input/ime/ime-composition-keyboard-event'
 import type { TuiAgent } from '../../../shared/agent-launch/catalog/tui-agent'
+import { PelagoIdeAgentModeSelector, type IdeAgentMode } from './PelagoIdeAgentModeSelector'
 
-export type IdeAgentMode = 'agent' | 'plan' | 'ask'
+export type { IdeAgentMode }
 
 export function PelagoIdeChangedFilesBar({
   gitChangedCount,
@@ -128,21 +122,6 @@ export function PelagoIdeAgentComposer({
   const hasSetupAttention =
     needsModelFabricSetup && (setupAttentionCount > 0 || Boolean(launchError))
 
-  const modeLabel =
-    agentMode === 'plan'
-      ? t('pelago.ide.modePlan', 'Plan')
-      : agentMode === 'ask'
-        ? t('pelago.ide.modeAsk', 'Ask (Read-only)')
-        : t('pelago.ide.modeAgent', 'Agent')
-  const modeTooltip =
-    agentMode === 'plan'
-      ? t('pelago.ide.modePlanTooltip', 'Plan mode — propose an implementation plan before editing')
-      : agentMode === 'ask'
-        ? t(
-            'pelago.ide.modeAskTooltip',
-            'Ask mode — read-only Q&A / plan mode without editing files'
-          )
-        : t('pelago.ide.modeAgentTooltip', 'Agent mode — edit files and run workspace tools')
   const disabled = !worktreeId || !canSend || starting || !selectedAgent
 
   const handleInsertActiveFileRef = (): void => {
@@ -274,66 +253,11 @@ export function PelagoIdeAgentComposer({
 
         <div className="flex items-center justify-between gap-2 pt-0.5">
           <div className="flex min-w-0 flex-wrap items-center gap-1">
-            <DropdownMenu modal={false}>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <DropdownMenuTrigger asChild>
-                    <button
-                      type="button"
-                      aria-label={t('pelago.ide.agentModeAria', 'Agent interaction mode')}
-                      className="inline-flex h-6 cursor-pointer items-center gap-1 rounded-full border border-border bg-muted/60 px-2 text-3xs font-medium text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    >
-                      <InfinityIcon className="size-3" aria-hidden />
-                      <span>{modeLabel}</span>
-                    </button>
-                  </DropdownMenuTrigger>
-                </TooltipTrigger>
-                <TooltipContent side="top" sideOffset={4}>
-                  {modeTooltip}
-                </TooltipContent>
-              </Tooltip>
-              <DropdownMenuContent side="top" align="start" sideOffset={4}>
-                <DropdownMenuRadioGroup
-                  value={agentMode}
-                  onValueChange={(val) => {
-                    if (val === 'agent' || val === 'plan' || val === 'ask') {
-                      onModeChange(val)
-                    }
-                  }}
-                >
-                  <DropdownMenuRadioItem
-                    value="agent"
-                    indicator="check"
-                    title={t(
-                      'pelago.ide.modeAgentTooltip',
-                      'Agent mode — edit files and run workspace tools'
-                    )}
-                  >
-                    {t('pelago.ide.modeAgent', 'Agent')}
-                  </DropdownMenuRadioItem>
-                  <DropdownMenuRadioItem
-                    value="plan"
-                    indicator="check"
-                    title={t(
-                      'pelago.ide.modePlanTooltip',
-                      'Plan mode — propose an implementation plan before editing'
-                    )}
-                  >
-                    {t('pelago.ide.modePlan', 'Plan')}
-                  </DropdownMenuRadioItem>
-                  <DropdownMenuRadioItem
-                    value="ask"
-                    indicator="check"
-                    title={t(
-                      'pelago.ide.modeAskTooltip',
-                      'Ask mode — read-only Q&A / plan mode without editing files'
-                    )}
-                  >
-                    {t('pelago.ide.modeAsk', 'Ask (Read-only)')}
-                  </DropdownMenuRadioItem>
-                </DropdownMenuRadioGroup>
-              </DropdownMenuContent>
-            </DropdownMenu>
+            <PelagoIdeAgentModeSelector
+              agentMode={agentMode}
+              onModeChange={onModeChange}
+              side="top"
+            />
 
             {activeFileRelativePath ? (
               <Tooltip>

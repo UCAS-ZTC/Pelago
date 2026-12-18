@@ -50,6 +50,13 @@ function isLegacyHostError(err: unknown): boolean {
   return /method_not_found|unknown method|not implemented/i.test(msg)
 }
 
+function hasConfiguredPolicyChains(policy: PelagoModelPolicy): boolean {
+  return (
+    Object.values(policy.tierChains ?? {}).some((c) => Array.isArray(c) && c.length > 0) ||
+    Object.values(policy.specialtyChains ?? {}).some((c) => Array.isArray(c) && c.length > 0)
+  )
+}
+
 export function PelagoModelRegistryHubTab({
   target,
   folder,
@@ -295,6 +302,11 @@ export function PelagoModelRegistryHubTab({
   const confirmResetAll = (): void => {
     void withBusy(async () => {
       await resetPelagoModelOverrides(target)
+      if (hasConfiguredPolicyChains(policyRef.current)) {
+        const { tierChains: _t, specialtyChains: _s, ...restPolicy } = policyRef.current
+        const res = await savePelagoModelPolicy({ scope: 'company', policy: restPolicy }, target)
+        policyRef.current = res.policy ?? restPolicy
+      }
       setResetOpen(false)
       await load(false)
       toast.success(
@@ -358,7 +370,7 @@ export function PelagoModelRegistryHubTab({
         entries={snapshot.entries}
         policy={policy}
         busy={readOnly}
-        hasOverrides={snapshot.overrides.length > 0}
+        hasOverrides={snapshot.overrides.length > 0 || hasConfiguredPolicyChains(policy)}
         onUpdatePolicy={updateCompanyPolicy}
         onAutoRecommend={handleAutoRecommend}
         onExportJson={handleExport}

@@ -23,7 +23,6 @@ import { PelagoOrgPyramidStage } from './PelagoOrgPyramidStage'
 import type { PelagoOrgRpcTarget } from './pelago-org-client'
 import {
   ACTIVE_DELEGATION_STATUSES,
-  collectOrgSubtreeIds,
   computeDetachedOwnerBots,
   computeDirectUnderChiefTree,
   computePyramidTaskStats,
@@ -116,11 +115,6 @@ export function PelagoOrgChartCanvas(props: {
     () => computeDirectUnderChiefTree(chiefBot, bots, departments, props.tree),
     [bots, chiefBot, departments, props.tree]
   )
-  const renderedDirectBotIds = useMemo(() => {
-    const set = new Set<string>()
-    collectOrgSubtreeIds(directUnderChiefTree, set)
-    return set
-  }, [directUnderChiefTree])
 
   const inspectedBot = inspector?.kind === 'bot' ? (botById.get(inspector.botId) ?? null) : null
   const inspectedDept =
@@ -147,7 +141,7 @@ export function PelagoOrgChartCanvas(props: {
 
   const poolBots = deptTree.unassignedBotIds
     .map((id) => botById.get(id))
-    .filter((entry): entry is Bot => entry !== undefined && !renderedDirectBotIds.has(entry.id))
+    .filter((entry): entry is Bot => entry !== undefined)
 
   return (
     <>

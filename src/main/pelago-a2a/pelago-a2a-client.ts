@@ -1,6 +1,5 @@
 // Proxy-aware SSRF-guarded A2A Outbound Client: Agent Card discovery, SSE-first `message/stream`, `message/send`, `tasks/get` & `tasks/cancel`.
 import { randomUUID } from 'node:crypto'
-import { isExplicitLoopbackHost } from '../../shared/model-fabric/model-fabric-url-normalization'
 import type {
   PelagoA2aAgentCard,
   PelagoA2aMessagePart,
@@ -12,6 +11,13 @@ import {
   validateRemoteA2aCard,
   validateRemoteA2aTask
 } from './pelago-a2a-client-codec'
+import {
+  assertA2aNetworkPolicy,
+  buildAuthHeaders,
+  resolveWellKnownA2aCardFallbackUrl,
+  sleepAbortable,
+  withDeadlineSignal
+} from './pelago-a2a-client-helpers'
 import { attemptA2aStreamSend } from './pelago-a2a-client-sse'
 import { createA2aDefaultUpstreamFetch } from './pelago-a2a-network'
 
@@ -22,54 +28,6 @@ const INITIAL_POLL_DELAY_MS = 600
 const MAX_POLL_DELAY_MS = 4_000
 
 const defaultA2aFetch: UpstreamFetchFn = createA2aDefaultUpstreamFetch()
-
-function assertA2aNetworkPolicy(rawUrl: string, allowPrivateNetwork: boolean): void {
-  let parsed: URL
-  try {
-    parsed = new URL(rawUrl)
-  } catch {
-    throw new Error('Remote A2A URL is malformed.')
-  }
-  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-    throw new Error(`Unsupported A2A URL scheme: ${parsed.protocol}`)
-  }
-  if (!allowPrivateNetwork && isExplicitLoopbackHost(parsed.hostname)) {
-    throw new Error(
-      `A2A peer host "${parsed.hostname}" is loopback (enable "Allow Private Network" to connect).`
-    )
-  }
-}
-
-function buildAuthHeaders(
-  bearerToken?: string | null,
-  accept = 'application/json'
-): Record<string, string> {
-  const headers: Record<string, string> = { accept }
-  if (bearerToken?.trim()) {
-    headers.authorization = `Bearer ${bearerToken.trim()}`
-  }
-  return headers
-}
-
-async function withDeadlineSignal<T>(
-  timeoutMs: number,
-  outerSignal: AbortSignal | undefined,
-  label: string,
-  fn: (signal: AbortSignal) => Promise<T>
-): Promise<T> {
-  const ctrl = new AbortController()
-  const timer = setTimeout(
-    () => ctrl.abort(new Error(`${label} timed out after ${timeoutMs}ms.`)),
-    Math.max(250, timeoutMs)
-  )
-  timer.unref?.()
-  const combined = outerSignal ? AbortSignal.any([outerSignal, ctrl.signal]) : ctrl.signal
-  try {
-    return await fn(combined)
-  } finally {
-    clearTimeout(timer)
-  }
-}
 
 /** Discovers and validates a remote A2A Agent Card over proxy-aware SSRF-guarded HTTP(S). */
 export async function probePelagoA2aPeerCard(input: {
@@ -83,21 +41,42 @@ export async function probePelagoA2aPeerCard(input: {
   assertA2aNetworkPolicy(input.cardUrl, input.allowPrivateNetwork)
   const timeoutMs = input.timeoutMs ?? DEFAULT_PROBE_TIMEOUT_MS
   const fetcher = input.fetchFn ?? defaultA2aFetch
+  const fallbackUrl = resolveWellKnownA2aCardFallbackUrl(input.cardUrl)
+  const candidates = fallbackUrl ? [input.cardUrl, fallbackUrl] : [input.cardUrl]
   return withDeadlineSignal(timeoutMs, input.signal, 'Remote Agent Card probe', async (signal) => {
-    const res = await fetcher({
-      url: input.cardUrl,
-      method: 'GET',
-      headers: buildAuthHeaders(input.bearerToken),
-      allowPrivateNetwork: input.allowPrivateNetwork,
-      connectTimeoutMs: timeoutMs,
-      signal
-    })
-    if (!res.ok) {
-      await res.body?.cancel().catch(() => undefined)
-      throw new Error(`Remote Agent Card probe failed with HTTP ${res.status}.`)
+    let lastError: Error = new Error('Remote Agent Card probe failed.')
+    for (let i = 0; i < candidates.length; i += 1) {
+      const url = candidates[i]!
+      const res = await fetcher({
+        url,
+        method: 'GET',
+        headers: buildAuthHeaders(input.bearerToken),
+        allowPrivateNetwork: input.allowPrivateNetwork,
+        connectTimeoutMs: timeoutMs,
+        signal
+      })
+      if (!res.ok) {
+        await res.body?.cancel().catch(() => undefined)
+        lastError = new Error(`Remote Agent Card probe failed with HTTP ${res.status}.`)
+        if (res.status === 404 && i < candidates.length - 1) {
+          continue
+        }
+        throw lastError
+      }
+      try {
+        return validateRemoteA2aCard(
+          await readBoundedA2aResponseJson(res),
+          new URL('/a2a', url).toString()
+        )
+      } catch (err) {
+        lastError = err instanceof Error ? err : new Error(String(err))
+        if (i < candidates.length - 1) {
+          continue
+        }
+        throw lastError
+      }
     }
-    const raw = await readBoundedA2aResponseJson(res)
-    return validateRemoteA2aCard(raw, new URL('/a2a', input.cardUrl).toString())
+    throw lastError
   })
 }
 
@@ -150,26 +129,6 @@ async function sendA2aJsonRpc(input: {
       return validateRemoteA2aTask(env.result)
     }
   )
-}
-
-function sleepAbortable(ms: number, signal?: AbortSignal): Promise<void> {
-  if (signal?.aborted) {
-    return Promise.reject(
-      signal.reason instanceof Error ? signal.reason : new Error('A2A request aborted.')
-    )
-  }
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => {
-      signal?.removeEventListener('abort', onAbort)
-      resolve()
-    }, ms)
-    timer.unref?.()
-    const onAbort = () => {
-      clearTimeout(timer)
-      reject(signal?.reason instanceof Error ? signal.reason : new Error('A2A request aborted.'))
-    }
-    signal?.addEventListener('abort', onAbort, { once: true })
-  })
 }
 
 /** Sends a task via SSE `message/stream` first (falling back to `message/send` + `tasks/get`), cascading `tasks/cancel` on abort/timeout. */

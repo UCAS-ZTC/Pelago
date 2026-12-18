@@ -6,6 +6,23 @@ import type { ZtcEventRoute, ZtcEventRule } from '../../../../shared/ztc-events/
 export const ZTC_LOCAL_WEBHOOK_DEFAULT_PORT = 47831
 export const ZTC_LOCAL_WEBHOOK_DEFAULT_TOPIC = 'local.webhook'
 
+const BUILT_IN_EVENT_TRIGGER_FALLBACKS: Readonly<Record<string, string>> = {
+  'pipeline.run.started': 'Pipeline Started',
+  'pipeline.run.completed': 'Pipeline Completed',
+  'pipeline.run.failed': 'Pipeline Failed',
+  'pipeline.run.paused': 'Pipeline Paused',
+  'pipeline.run.canceled': 'Pipeline Canceled',
+  'pipeline.step.completed': 'Pipeline Step Completed',
+  'pipeline.gate.failed': 'Pipeline Gate Missed'
+}
+
+export function translateEventTriggerLabel(t: Translate, eventType: string): string {
+  return t(
+    `ztc.events.editor.triggerLabels.${eventType}`,
+    BUILT_IN_EVENT_TRIGGER_FALLBACKS[eventType] ?? eventType
+  )
+}
+
 export function resolveWebhookCurlPlatform(override?: NodeJS.Platform | null): NodeJS.Platform {
   return override ?? getRendererAppPlatform()
 }

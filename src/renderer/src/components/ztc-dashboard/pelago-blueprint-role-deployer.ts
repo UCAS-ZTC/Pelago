@@ -6,7 +6,7 @@ import { isBotAgent, type Bot, type BotAgent } from '../../../../shared/bot-type
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import { sliceAtCodeUnitLimit } from '../../../../shared/text/surrogate-safe-text-slice'
 import type { PelagoDepartmentRecord } from '../../../../shared/ztc-bots/pelago-department-schema'
-import { findChiefBot } from '../../../../shared/ztc-bots/pelago-org-tree'
+import { findChiefBot, normalizeBotOrg } from '../../../../shared/ztc-bots/pelago-org-tree'
 import {
   assignPelagoBotOrg,
   upsertPelagoDepartment,
@@ -76,7 +76,8 @@ async function backfillDepartmentHead(
   deptId: string,
   botId: string,
   existingById: Map<string, PelagoDepartmentRecord>,
-  target: PelagoOrgRpcTarget
+  target: PelagoOrgRpcTarget,
+  promoteHeadToLead = false
 ): Promise<void> {
   const dept = existingById.get(deptId)
   if (!dept || dept.headBotId) {
@@ -84,7 +85,7 @@ async function backfillDepartmentHead(
   }
   try {
     const updated = await upsertPelagoDepartment(
-      { deptId: dept.deptId, name: dept.name, headBotId: botId },
+      { deptId: dept.deptId, name: dept.name, headBotId: botId, promoteHeadToLead },
       target
     )
     if (updated.department) {
@@ -118,12 +119,17 @@ async function createStarterBotWithFallback(params: {
   role: 'chief' | 'lead' | 'member'
   title: string
   resolvedDeptId: string | null
+  managerBotId?: string | null
   seed: { purpose: string; does: string; reports: string }
 }): Promise<{ bot: Bot; acceptedChief: boolean }> {
+  // Chief sits at the top-level org root with no regular department membership.
+  const effectiveDeptId = params.role === 'chief' ? null : params.resolvedDeptId
+  const effectiveManagerBotId = params.role === 'chief' ? null : (params.managerBotId ?? null)
   const org = {
     role: params.role,
     title: params.title,
-    ...(params.resolvedDeptId ? { departmentId: params.resolvedDeptId } : {})
+    departmentId: effectiveDeptId,
+    ...(effectiveManagerBotId ? { managerBotId: effectiveManagerBotId } : {})
   }
   const agentField = params.agent ? { agent: params.agent } : {}
   const languageField = params.botLanguage ? { botLanguage: params.botLanguage } : {}
@@ -155,7 +161,8 @@ async function createStarterBotWithFallback(params: {
   const orgMissing =
     created.org?.role !== params.role ||
     (params.title.length > 0 && created.org?.title !== params.title) ||
-    (params.resolvedDeptId !== null && created.org?.departmentId !== params.resolvedDeptId)
+    (effectiveDeptId !== null && created.org?.departmentId !== effectiveDeptId) ||
+    (effectiveManagerBotId !== null && created.org?.managerBotId !== effectiveManagerBotId)
   let acceptedChief = created.org?.role === 'chief'
   if (orgMissing) {
     try {
@@ -164,7 +171,8 @@ async function createStarterBotWithFallback(params: {
           botId: created.id,
           role: params.role,
           title: params.title,
-          ...(params.resolvedDeptId ? { departmentId: params.resolvedDeptId } : {})
+          departmentId: effectiveDeptId,
+          ...(effectiveManagerBotId ? { managerBotId: effectiveManagerBotId } : {})
         },
         params.target
       )
@@ -193,7 +201,7 @@ export async function deployBlueprintStarterRoles(params: {
   const liveBots: Bot[] = [...params.serverBots]
   const defaultAgent = await resolveStarterDefaultAgent(params.hostId)
   const botLanguage = resolvePelagoBotLanguage(params.t)
-  let hasChief = findChiefBot(liveBots, { activeOnly: false }) !== null
+  let chiefBotId = findChiefBot(liveBots, { activeOnly: false })?.id ?? null
   let createdBotsCount = 0
   let skippedBotsCount = 0
 
@@ -201,21 +209,30 @@ export async function deployBlueprintStarterRoles(params: {
     if (!params.isSameHost()) {
       break
     }
-    const resolvedDeptId = params.idBySpecId.get(spec.deptId) ?? null
+    const role = spec.role === 'chief' && chiefBotId !== null ? 'lead' : spec.role
+    const targetSpecDeptId = role === 'chief' ? null : (spec.deptId ?? spec.fallbackDeptId ?? null)
+    const resolvedDeptId = targetSpecDeptId ? (params.idBySpecId.get(targetSpecDeptId) ?? null) : null
+    const shouldSetHead =
+      role !== 'chief' &&
+      resolvedDeptId !== null &&
+      Boolean(spec.setAsDeptHead || (spec.role === 'chief' && spec.fallbackDeptId))
     const existing = findMatchingStarterBot(spec, resolvedDeptId, liveBots, params.t)
     if (existing) {
-      if (spec.setAsDeptHead && resolvedDeptId) {
+      if (shouldSetHead && resolvedDeptId && normalizeBotOrg(existing).role !== 'chief') {
         await backfillDepartmentHead(
           resolvedDeptId,
           existing.id,
           params.existingById,
-          params.target
+          params.target,
+          normalizeBotOrg(existing).role === 'member'
         )
       }
       skippedBotsCount += 1
       continue
     }
-    const role = spec.role === 'chief' && hasChief ? 'lead' : spec.role
+    const targetDept = resolvedDeptId ? params.existingById.get(resolvedDeptId) : undefined
+    const managerBotId =
+      shouldSetHead && chiefBotId && targetDept && !targetDept.parentDeptId ? chiefBotId : null
     const name = formatStarterName(params.t(spec.nameKey, spec.nameFallback))
     const title = formatStarterTitle(params.t(spec.titleKey, spec.titleFallback))
     const seed = {
@@ -232,15 +249,22 @@ export async function deployBlueprintStarterRoles(params: {
       role,
       title,
       resolvedDeptId,
+      managerBotId,
       seed
     })
     liveBots.push(created)
     if (acceptedChief) {
-      hasChief = true
+      chiefBotId = created.id
     }
     createdBotsCount += 1
-    if (spec.setAsDeptHead && resolvedDeptId) {
-      await backfillDepartmentHead(resolvedDeptId, created.id, params.existingById, params.target)
+    if (shouldSetHead && resolvedDeptId) {
+      await backfillDepartmentHead(
+        resolvedDeptId,
+        created.id,
+        params.existingById,
+        params.target,
+        role === 'member'
+      )
     }
   }
   return { createdBotsCount, skippedBotsCount }

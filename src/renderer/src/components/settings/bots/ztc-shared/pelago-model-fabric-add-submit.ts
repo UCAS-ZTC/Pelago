@@ -13,7 +13,43 @@ import {
   type ModelFabricProtocol,
   type ModelFabricProvider
 } from '../../../../../../shared/model-fabric/model-fabric-schemas'
+import {
+  isExplicitLoopbackHost,
+  isForbiddenHostLabel
+} from '../../../../../../shared/model-fabric/model-fabric-url-normalization'
 import { localizeKeyValidationError } from './pelago-model-fabric-labels'
+
+const PRIVATE_LAN_HOST_SUFFIX_RE = /\.(?:local|lan|internal|home|corp|localdomain|ts\.net)$/i
+
+/** True when `baseUrl` targets an RFC1918/CGNAT/ULA/intranet host (excluding loopback & cloud IMDS). */
+export function isPrivateLanBaseUrl(baseUrl: string): boolean {
+  const trimmed = baseUrl.trim()
+  if (!trimmed) {
+    return false
+  }
+  try {
+    const rawHost = new URL(trimmed).hostname.replace(/^\[(.*)\]$/, '$1').toLowerCase()
+    if (!rawHost || isExplicitLoopbackHost(rawHost) || isForbiddenHostLabel(rawHost)) {
+      return false
+    }
+    const ipv4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(rawHost)
+    if (ipv4) {
+      const [a, b] = [Number(ipv4[1]), Number(ipv4[2])]
+      return (
+        a === 10 ||
+        (a === 172 && b >= 16 && b <= 31) ||
+        (a === 192 && b === 168) ||
+        (a === 100 && b >= 64 && b <= 127)
+      )
+    }
+    if (rawHost.includes(':')) {
+      return /^f[cd][0-9a-f]{2}:/.test(rawHost)
+    }
+    return !rawHost.includes('.') || PRIVATE_LAN_HOST_SUFFIX_RE.test(rawHost)
+  } catch {
+    return false
+  }
+}
 
 export function formatBatchKeyValidationError(
   parsed: BatchApiKeysParseResult,
@@ -102,6 +138,7 @@ export async function saveNewModelFabricProvider(args: {
   protocol: ModelFabricProtocol
   baseUrl: string
   authHeaderMode: ModelFabricAuthMode
+  allowPrivateNetwork?: boolean
   seededModels: ModelFabricModelEntry[]
   keysToSave: readonly string[]
   target?: ZtcSharedRuntimeTarget
@@ -118,6 +155,7 @@ export async function saveNewModelFabricProvider(args: {
         protocol: args.protocol,
         baseUrl: args.baseUrl,
         authHeaderMode: args.authHeaderMode,
+        ...(args.allowPrivateNetwork ? { allowPrivateNetwork: true } : {}),
         enabled: true,
         // Avoid overwriting models on retry after a partial key-save failure.
         ...(args.isRetry ? {} : { models: args.seededModels })

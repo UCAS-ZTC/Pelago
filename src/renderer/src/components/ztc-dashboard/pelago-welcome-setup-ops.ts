@@ -82,7 +82,8 @@ export async function ensurePelagoChiefCreated(args: {
         t('ztc.onboarding.step2.createFailed', 'Failed to create Chief of Staff bot.')
     )
   }
-  const chiefTitle = t('ztc.onboarding.step2.defaultChiefTitle', 'Chief of Staff')
+  const chiefTitle =
+    defaultChiefName.trim() || t('ztc.onboarding.step2.defaultChiefTitle', 'Chief of Staff')
   const existing = pendingRef.current
   if (existing && existing.hostId === hostId) {
     if (existing.roleConfirmed) {
@@ -142,24 +143,26 @@ export function formatWelcomeBlueprintToast(
   createdBots: number
 ): string | null {
   if (createdUnits > 0 && createdBots > 0) {
-    return t(
-      'pelago.onboarding.launch.blueprintWithBotsToast',
-      'Deployed “{{name}}” ({{units}} units, {{bots}} employees).',
-      { name: blueprintTitle, units: createdUnits, bots: createdBots }
-    )
+    if (createdUnits === 1 && createdBots === 1) {
+      return t('pelago.onboarding.launch.blueprintWithOneUnitOneBotToast', 'Deployed “{{name}}” (1 unit, 1 employee).', { name: blueprintTitle })
+    }
+    if (createdBots === 1) {
+      return t('pelago.onboarding.launch.blueprintWithOneBotToast', 'Deployed “{{name}}” ({{units}} units, 1 employee).', { name: blueprintTitle, units: createdUnits })
+    }
+    if (createdUnits === 1) {
+      return t('pelago.onboarding.launch.blueprintWithOneUnitToast', 'Deployed “{{name}}” (1 unit, {{bots}} employees).', { name: blueprintTitle, bots: createdBots })
+    }
+    return t('pelago.onboarding.launch.blueprintWithBotsToast', 'Deployed “{{name}}” ({{units}} units, {{bots}} employees).', { name: blueprintTitle, units: createdUnits, bots: createdBots })
   }
   if (createdUnits > 0) {
-    return t('ztc.onboarding.launch.blueprintToast', 'Deployed “{{name}}” ({{count}} units).', {
-      name: blueprintTitle,
-      count: createdUnits
-    })
+    return createdUnits === 1
+      ? t('ztc.onboarding.launch.blueprintToastOne', 'Deployed “{{name}}” (1 unit).', { name: blueprintTitle })
+      : t('ztc.onboarding.launch.blueprintToast', 'Deployed “{{name}}” ({{count}} units).', { name: blueprintTitle, count: createdUnits })
   }
   if (createdBots > 0) {
-    return t(
-      'pelago.onboarding.launch.blueprintBotsOnlyToast',
-      'Created {{bots}} starter employees for “{{name}}”.',
-      { name: blueprintTitle, bots: createdBots }
-    )
+    return createdBots === 1
+      ? t('pelago.onboarding.launch.blueprintBotsOnlyToastOne', 'Created 1 starter employee for “{{name}}”.', { name: blueprintTitle })
+      : t('pelago.onboarding.launch.blueprintBotsOnlyToast', 'Created {{bots}} starter employees for “{{name}}”.', { name: blueprintTitle, bots: createdBots })
   }
   return null
 }

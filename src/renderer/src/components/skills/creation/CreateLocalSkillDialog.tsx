@@ -27,13 +27,28 @@ import { useAppStore } from '@/store/index'
 import { getRepoRoutingConnectionId } from '../../../../../shared/execution-host/execution-host'
 import {
   buildLocalSkillMarkdown,
+  deriveLocalSkillSlug,
   openLocalSkillsFolder,
   toLocalSkillSlug,
+  writeDirectSharedPoolSkill,
   writeProjectLocalSkill,
   writeSharedOrCustomLocalSkill
 } from './local-skill-creation-io'
 
-export { buildLocalSkillMarkdown, openLocalSkillsFolder, toLocalSkillSlug }
+export { buildLocalSkillMarkdown, deriveLocalSkillSlug, openLocalSkillsFolder, toLocalSkillSlug }
+
+type LocalSkillScope = 'project' | 'shared' | 'custom'
+
+function resolveInitialScope(
+  defaultScope: 'project' | 'shared',
+  hasLocalRepos: boolean,
+  hasSharedSkillsDir: boolean
+): LocalSkillScope {
+  if (defaultScope === 'project' && hasLocalRepos) {
+    return 'project'
+  }
+  return hasSharedSkillsDir ? 'shared' : 'custom'
+}
 
 export function CreateLocalSkillDialog({
   open,
@@ -59,8 +74,9 @@ export function CreateLocalSkillDialog({
     [repos]
   )
 
-  const [scope, setScope] = useState<'project' | 'shared'>(
-    defaultScope === 'project' && localRepos.length > 0 ? 'project' : 'shared'
+  const hasSharedSkillsDir = Boolean(sharedSkillsDir?.trim())
+  const [scope, setScope] = useState<LocalSkillScope>(() =>
+    resolveInitialScope(defaultScope, localRepos.length > 0, hasSharedSkillsDir)
   )
   const [selectedRepoId, setSelectedRepoId] = useState<string>(localRepos[0]?.id ?? '')
   const [name, setName] = useState('')
@@ -74,18 +90,26 @@ export function CreateLocalSkillDialog({
     if (!open) {
       return
     }
-    setScope(defaultScope === 'project' && localRepos.length > 0 ? 'project' : 'shared')
+    setScope(resolveInitialScope(defaultScope, localRepos.length > 0, hasSharedSkillsDir))
     setSelectedRepoId((current) =>
       localRepos.some((repo) => repo.id === current) ? current : (localRepos[0]?.id ?? '')
     )
     setError(null)
-  }, [defaultScope, localRepos, open])
+  }, [defaultScope, hasSharedSkillsDir, localRepos, open])
 
-  const effectiveSlug = toLocalSkillSlug(customSlug || name)
+  const { slug: effectiveSlug, usedFallback: usingAutoFallbackSlug } = deriveLocalSkillSlug(
+    name,
+    customSlug
+  )
+  const invalidCustomSlug = customSlug.trim().length > 0 && !effectiveSlug
   const selectedRepo =
     localRepos.find((repo) => repo.id === selectedRepoId) ?? localRepos[0] ?? null
   const canCreate = Boolean(
-    !creating && effectiveSlug && (scope === 'shared' || selectedRepo !== null)
+    !creating &&
+      effectiveSlug &&
+      (scope === 'custom' ||
+        (scope === 'shared' && hasSharedSkillsDir) ||
+        (scope === 'project' && selectedRepo !== null))
   )
 
   const finishSuccess = (skillFilePath: string, folderToReveal: string): void => {
@@ -126,6 +150,16 @@ export function CreateLocalSkillDialog({
       if (scope === 'project' && selectedRepo) {
         const result = await writeProjectLocalSkill({
           repoPath: selectedRepo.path,
+          slug: effectiveSlug,
+          content
+        })
+        finishSuccess(result.skillFilePath, result.folderToReveal)
+        return
+      }
+
+      if (scope === 'shared' && sharedSkillsDir?.trim()) {
+        const result = await writeDirectSharedPoolSkill({
+          sharedSkillsDir: sharedSkillsDir.trim(),
           slug: effectiveSlug,
           content
         })
@@ -187,14 +221,25 @@ export function CreateLocalSkillDialog({
                   {t('pelago.skills.destinationProject', 'Project (.agents/skills)')}
                 </Button>
               ) : null}
+              {hasSharedSkillsDir ? (
+                <Button
+                  type="button"
+                  size="xs"
+                  variant={scope === 'shared' ? 'default' : 'outline'}
+                  onClick={() => setScope('shared')}
+                  disabled={creating}
+                >
+                  {t('pelago.skills.destinationSharedPool', 'Shared Pool')}
+                </Button>
+              ) : null}
               <Button
                 type="button"
                 size="xs"
-                variant={scope === 'shared' ? 'default' : 'outline'}
-                onClick={() => setScope('shared')}
+                variant={scope === 'custom' ? 'default' : 'outline'}
+                onClick={() => setScope('custom')}
                 disabled={creating}
               >
-                {t('pelago.skills.destinationShared', 'Shared Pool / Folder')}
+                {t('pelago.skills.destinationCustomFolder', 'Custom Folder…')}
               </Button>
               {sharedSkillsDir ? (
                 <Button
@@ -226,18 +271,20 @@ export function CreateLocalSkillDialog({
                   ))}
                 </SelectContent>
               </Select>
+            ) : scope === 'shared' && sharedSkillsDir ? (
+              <p className="text-2xs text-muted-foreground">
+                {t(
+                  'pelago.skills.sharedPoolDirectHint',
+                  'Saves directly to {{path}}/{{slug}}/SKILL.md and syncs to all employees immediately.',
+                  { path: sharedSkillsDir, slug: effectiveSlug || 'my-skill' }
+                )}
+              </p>
             ) : (
               <p className="text-2xs text-muted-foreground">
-                {sharedSkillsDir
-                  ? t(
-                      'pelago.skills.sharedFolderAutoSlugHint',
-                      'Select {{path}} (Pelago automatically creates a "{{slug}}" subfolder for SKILL.md) or pick another local folder.',
-                      { path: sharedSkillsDir, slug: effectiveSlug || 'my-skill' }
-                    )
-                  : t(
-                      'pelago.skills.customFolderPickHint',
-                      'You will choose or create a local folder to save SKILL.md.'
-                    )}
+                {t(
+                  'pelago.skills.customFolderPickHint',
+                  'You will choose or create a local folder to save SKILL.md.'
+                )}
               </p>
             )}
           </div>
@@ -267,6 +314,22 @@ export function CreateLocalSkillDialog({
                 onChange={(event) => setCustomSlug(event.target.value)}
                 placeholder={effectiveSlug || 'release-checklist'}
               />
+              {usingAutoFallbackSlug ? (
+                <p className="text-2xs text-muted-foreground">
+                  {t(
+                    'pelago.skills.autoAsciiSlugHint',
+                    'Auto-generated ASCII folder slug "{{slug}}". You can customize it above.',
+                    { slug: effectiveSlug }
+                  )}
+                </p>
+              ) : invalidCustomSlug ? (
+                <p className="text-2xs text-destructive">
+                  {t(
+                    'pelago.skills.invalidSlugHint',
+                    'Folder slug must use lowercase letters, numbers, or hyphens (e.g. release-check).'
+                  )}
+                </p>
+              ) : null}
             </div>
           </div>
 
@@ -333,9 +396,9 @@ export function CreateLocalSkillDialog({
               <Plus className="size-3.5" aria-hidden="true" />
             )}
             <span>
-              {scope === 'project'
-                ? t('pelago.skills.createSkillAction', 'Create SKILL.md')
-                : t('pelago.skills.pickFolderAndCreate', 'Choose Folder & Create')}
+              {scope === 'custom'
+                ? t('pelago.skills.pickFolderAndCreate', 'Choose Folder & Create')
+                : t('pelago.skills.createSkillAction', 'Create SKILL.md')}
             </span>
           </Button>
         </DialogFooter>

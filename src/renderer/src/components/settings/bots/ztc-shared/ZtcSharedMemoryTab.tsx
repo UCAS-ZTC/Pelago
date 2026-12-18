@@ -22,6 +22,7 @@ import {
 } from './ZtcSharedMemoryFilterBar'
 import {
   addZtcSharedMemory,
+  editZtcSharedMemory,
   forgetZtcSharedMemory,
   readZtcSharedMemoryHistory,
   undoZtcSharedMemory,
@@ -205,6 +206,30 @@ export function ZtcSharedMemoryTab({
     })
   }
 
+  const handleEdit = async (factText: string, nextText: string): Promise<boolean> => {
+    let saved = false
+    await runAction(async (callTarget) => {
+      try {
+        await editZtcSharedMemory(factText, nextText, target)
+        if (!isCurrent(callTarget)) {
+          return
+        }
+        saved = true
+        toast.success(t('ztc.shared.memory.edited', 'Updated shared memory fact'))
+        await Promise.all([onReload(), refreshHistoryIfOpen(callTarget)])
+      } catch (error: unknown) {
+        if (isCurrent(callTarget)) {
+          toast.error(
+            error instanceof Error
+              ? error.message
+              : t('ztc.shared.memory.editFailed', 'Could not update shared memory fact')
+          )
+        }
+      }
+    })
+    return saved
+  }
+
   const handleForget = async (factText: string): Promise<void> => {
     await runAction(async (callTarget) => {
       try {
@@ -350,6 +375,7 @@ export function ZtcSharedMemoryTab({
             }
           })
         }
+        onEdit={handleEdit}
         onForget={(factText) => void handleForget(factText)}
         onResetFilters={() => {
           setQuery('')

@@ -87,6 +87,7 @@ export function usePelagoFinopsPreview({
   offline,
   botId,
   refreshSeq = 0,
+  pollIntervalMs,
   windowDays = 7
 }: {
   hostId: string
@@ -94,6 +95,7 @@ export function usePelagoFinopsPreview({
   offline: boolean
   botId?: string
   refreshSeq?: number
+  pollIntervalMs?: number
   windowDays?: 7 | 30
 }): { data: PelagoModelFinopsSummary | null; loading: boolean; error: FinopsPreviewError } {
   const targetEnvId = target.kind === 'environment' ? target.environmentId : null
@@ -101,7 +103,30 @@ export function usePelagoFinopsPreview({
     () => (targetEnvId ? { kind: 'environment', environmentId: targetEnvId } : { kind: 'local' }),
     [targetEnvId]
   )
-  const requestKey = `${hostId}:${targetEnvId ?? 'local'}:${botId ?? '*'}:${windowDays}:${refreshSeq}`
+  const [pollTick, setPollTick] = useState(0)
+  useEffect(() => {
+    if (offline || !pollIntervalMs || pollIntervalMs <= 0) {
+      return
+    }
+    const tickIfVisible = (): void => {
+      if (document.visibilityState === 'visible') {
+        setPollTick((n) => n + 1)
+      }
+    }
+    const timer = window.setInterval(tickIfVisible, pollIntervalMs)
+    const onVisibility = (): void => {
+      if (document.visibilityState === 'visible') {
+        setPollTick((n) => n + 1)
+      }
+    }
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => {
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', onVisibility)
+    }
+  }, [offline, pollIntervalMs])
+
+  const requestKey = `${hostId}:${targetEnvId ?? 'local'}:${botId ?? '*'}:${windowDays}:${refreshSeq}:${pollTick}`
   const [state, setState] = useState<{
     scopeKey: string
     settledKey: string | null
@@ -146,9 +171,10 @@ export function usePelagoFinopsPreview({
     return { data: null, loading: false, error: null }
   }
   const sameScope = state.scopeKey === scopeKey
+  const data = sameScope ? state.data : null
   return {
-    data: sameScope ? state.data : null,
-    loading: state.settledKey !== requestKey,
+    data,
+    loading: data === null && state.settledKey !== requestKey,
     error: sameScope ? state.error : null
   }
 }

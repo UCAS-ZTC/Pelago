@@ -99,3 +99,53 @@ export function vaultAuditActionLabel(
       return t('pelago.vault.audit.aclChanged', 'Access updated')
   }
 }
+
+const VAULT_CATEGORY_SET: ReadonlySet<string> = new Set<PelagoVaultCategory>([
+  'email',
+  'google_account',
+  'social_media',
+  'dev_service',
+  'other'
+])
+
+export function formatVaultAuditDetail(
+  detail: string | null | undefined,
+  t: Translate
+): string | null {
+  const raw = detail?.trim()
+  if (!raw) {
+    return null
+  }
+  if (raw.startsWith('field=')) {
+    const field = raw.slice('field='.length)
+    const fieldLabel =
+      field === 'secretValue'
+        ? t('pelago.vault.passwordShort', 'Password')
+        : field === 'secondarySecret'
+          ? t('pelago.vault.tokenShort', 'Token')
+          : field === 'recoveryNotes'
+            ? t('pelago.vault.recoveryShort', '2FA / Note')
+            : field
+    return t('pelago.vault.auditDetailField', 'Field: {{value}}', { value: fieldLabel })
+  }
+  if (raw.startsWith('category=')) {
+    const cat = raw.slice('category='.length)
+    const catLabel = VAULT_CATEGORY_SET.has(cat)
+      ? vaultCategoryLabel(cat as PelagoVaultCategory, t)
+      : cat
+    return t('pelago.vault.auditDetailCategory', 'Category: {{value}}', { value: catLabel })
+  }
+  if (raw.startsWith('visibility=')) {
+    const vis = raw.slice('visibility='.length)
+    const visLabel =
+      vis === 'owner_only'
+        ? t('pelago.vault.aclOwnerOnly', 'Private (Owner only)')
+        : vis === 'departments'
+          ? t('pelago.vault.auditVisDepartments', 'Departments')
+          : vis === 'bots'
+            ? t('pelago.vault.auditVisBots', 'Employees')
+            : vis
+    return t('pelago.vault.auditDetailVisibility', 'Access: {{value}}', { value: visLabel })
+  }
+  return raw
+}

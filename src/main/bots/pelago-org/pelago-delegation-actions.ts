@@ -26,14 +26,20 @@ const ACCEPTABLE_STATUSES: readonly PelagoDelegationStatus[] = [
   'escalated',
   'stalled'
 ]
-const REJECTABLE_STATUSES: readonly PelagoDelegationStatus[] = ['submitted', 'stalled']
+const REJECTABLE_STATUSES: readonly PelagoDelegationStatus[] = [
+  'submitted',
+  'stalled',
+  'escalated',
+  'failed'
+]
 const CANCELABLE_STATUSES: readonly PelagoDelegationStatus[] = [
   'assigned',
   'in_progress',
   'rejected',
   'submitted',
   'stalled',
-  'escalated'
+  'escalated',
+  'failed'
 ]
 
 export async function escalatePelagoDelegation(
@@ -237,6 +243,7 @@ export async function actOnPelagoDelegation(
       status: 'in_progress',
       revisionCount: nextRevision,
       feedback: input.feedback ?? 'Rework requested.',
+      lastError: null,
       stallNotifiedAt: null,
       settledAt: null,
       lastActivityAt: now

@@ -142,6 +142,16 @@ export function usePelagoDigestRunner({
     if (!chiefBot || busyHostsRef.current.has(startedHost) || digestUnavailable) {
       return
     }
+    if (chiefBot.paused) {
+      toast.warning(
+        t(
+          'pelago.home.askChief.pausedToast',
+          '{{name}} is currently paused. Resume {{name}} first to send directives.',
+          { name: chiefBot.name }
+        )
+      )
+      return
+    }
     const targetChief = chiefBot
     const runTarget = target
     busyHostsRef.current.add(startedHost)

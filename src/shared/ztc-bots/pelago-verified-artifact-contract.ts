@@ -157,6 +157,9 @@ export type PelagoArtifactModelUsage = {
   modelId?: string
   tier?: string
   costUsd?: number
+  inputTokens?: number
+  outputTokens?: number
+  cachedInputTokens?: number
 }
 
 export type PelagoVerifiedArtifact = {

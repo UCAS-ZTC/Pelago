@@ -32,7 +32,15 @@
           "evalRouterDoneNoBot": "Metric card and zero-token curve route created (add an employee later for regression triage).",
           "sharedBrainTitle": "4. Initialize team Shared Brain (SOUL + memory)",
           "gitPrDesc": "No cloud webhook needed: watch local Git changes or PR CI results and alert your selected employee automatically.",
-          "needBotHint": "Create at least one employee first, or create the rule and assign a target employee in the editor."
+          "needBotHint": "Create at least one employee first, or create the rule and assign a target employee in the editor.",
+          "demoCardTitle": "1. Interactive Briefing Metric Card",
+          "demoCardDesc": "Create an interactive Briefing card with KPI sparklines, clickable multi-series charts, and a sortable table.",
+          "demoCardDone": "Sample card created. Switching to Briefing.",
+          "sharedBrainDone": "Starter preference added to Shared Brain. Open Shared Brain anytime to edit.",
+          "hierarchyTitle": "7. Hierarchy Failure & Stall Escalation Card (0-Token)",
+          "hierarchyDesc": "Record failed, stalled, or escalated subordinate delegations on a 0-token shared Briefing escalation card (direct managers are already notified automatically).",
+          "hierarchyAction": "Enable Escalation Card",
+          "hierarchyDone": "0-token hierarchy escalation briefing card rule enabled."
         }
       },
       "tabs": {
@@ -45,7 +53,10 @@
       "readiness": {
         "bots": "{{count}} employees"
       },
-      "filterAll": "All"
+      "filterAll": "All",
+      "onboarding": {
+        "card2Title": "Interactive Live Briefing Cards"
+      }
     },
     "mode": {
       "simpleDesc": "Full AI company OS with 256px employee roster, Briefing, Org Chart, Shared Brain & IM Bridge. Switching keeps all coding terminals running in background.",
@@ -81,7 +92,16 @@
     },
     "onboarding": {
       "step3": {
-        "simpleHint": "Company Desk sidebar + 12-provider model quota dock."
+        "simpleHint": "Company Desk sidebar + Pelago Model Fabric cost & quota workspace."
+      },
+      "launch": {
+        "blueprintBlankNamed": "Blank (1 {{chief}})",
+        "blueprintToastOne": "Deployed “{{name}}” (1 unit)."
+      },
+      "step2": {
+        "chiefTitleNamed": "Create or assign your {{chief}}",
+        "chiefReadyNamed": "Ready — {{chief}}: {{name}}",
+        "nameLabelNamed": "{{chief}} name"
       }
     },
     "home": {
@@ -140,8 +160,16 @@
           "pipeline.run.failed": "Pipeline Failed",
           "pipeline.run.paused": "Pipeline Paused",
           "pipeline.step.completed": "Pipeline Step Completed",
-          "pipeline.gate.failed": "Pipeline Gate Missed"
+          "pipeline.gate.failed": "Pipeline Gate Missed",
+          "pipeline.run.canceled": "Pipeline Canceled"
         }
+      },
+      "webhook": {
+        "hide": "Hide",
+        "copyToken": "Copy Token",
+        "tokenCopied": "Copied local webhook bearer token.",
+        "tokenUnavailable": "Webhook bearer token is not available.",
+        "copyTokenFailed": "Failed to copy webhook bearer token."
       }
     },
     "shared": {
@@ -166,7 +194,7 @@
         "added": "Saved to Shared Memory (synced to all employees on next turn)",
         "empty": "No global shared memories yet. Add one here or ask any employee to remember a convention — every employee picks it up on their next turn.",
         "topicLoadFailed": "Could not load topic file",
-        "topicNameInvalid": "Use letters, digits, hyphens, or underscores for the topic name.",
+        "topicNameInvalid": "Topic name cannot be empty or contain path separators or invalid filename characters.",
         "topicCreated": "Created memory/{{topic}}",
         "topicSaveFailed": "Could not save topic file",
         "topicSaved": "Saved memory/{{topic}}",
@@ -180,7 +208,18 @@
         "deleteTopicAria": "Delete topic",
         "closeTopicAria": "Close topic editor",
         "loadingTopic": "Loading topic…",
-        "topicAlreadyExists": "memory/{{topic}} already exists — opened it."
+        "topicAlreadyExists": "memory/{{topic}} already exists — opened it.",
+        "editAria": "Edit shared fact",
+        "editInputAria": "Edit shared memory fact",
+        "saveEditAria": "Save fact",
+        "edited": "Updated shared memory fact",
+        "editFailed": "Could not update shared memory fact",
+        "actorOwner": "Owner",
+        "actorUndo": "Undo",
+        "actorBot": "Employee",
+        "actorChat": "Chat",
+        "actorKept": "Preserved",
+        "actorTidyUp": "Tidy-up"
       },
       "title": "Shared Brain"
     },
@@ -192,7 +231,8 @@
       },
       "tree": {
         "ownerRoot": "Founder (top authority)",
-        "empty": "Create at least one employee to build your organization hierarchy."
+        "empty": "Create at least one employee to build your organization hierarchy.",
+        "autoFollowManager": "Auto (→ {{name}})"
       },
       "edit": {
         "desc": "Configure this employee’s title, department, and founder-only governance authority overrides."
@@ -221,9 +261,24 @@
           "batch_all": "Batch Barrier",
           "fail_fast_cancel": "Fail-Fast Cancel"
         },
-        "empty": "No delegations yet. Click \"Dispatch\" on any employee above or let your Chief of Staff dispatch tasks."
+        "empty": "No delegations yet. Click \"Dispatch\" on any employee above or let your Chief of Staff dispatch tasks.",
+        "dismiss": "Close",
+        "dismissedToast": "Delegation closed.",
+        "canceledToast": "Delegation canceled."
       },
-      "saveBtn": "Save"
+      "saveBtn": "Save",
+      "dept": {
+        "accentTeal": "Teal",
+        "accentIndigo": "Indigo",
+        "accentEmerald": "Emerald"
+      },
+      "summary": {
+        "enabled": "Enable",
+        "disabled": "Disable"
+      },
+      "audit": {
+        "approvedPrefix": "Approved · {{text}}"
+      }
     },
     "modelRegistry": {
       "ownerOnlyFootnote": "Founder editable only. Employees can only inspect permitted models and cannot alter tiers.",
@@ -236,7 +291,10 @@
       "dailySoftUsd": "Daily soft warn ($)",
       "dailyHardUsd": "Daily hard cap ($)",
       "weeklyHardUsd": "Weekly hard cap ($)",
-      "dailyHardQuota": "Daily hard quota (u)"
+      "dailyHardQuota": "Daily hard quota (u)",
+      "resetDialog": {
+        "desc": "This clears every custom tier, specialty tag, billing override, wildcard rule, and configured tier/specialty chain, restoring built-in defaults."
+      }
     },
     "modelSwitch": {
       "botToolsOffWarning": "{{agent}} does not support loading external MCP tools per session; some employee tools are temporarily unavailable."
@@ -1287,6 +1345,9 @@
       "receive": {
         "linkPlaceholder": "Paste a shared bot link…"
       }
+    },
+    "new": {
+      "title": "New AI Employee"
     }
   },
   "browser": {
@@ -1395,9 +1456,9 @@
       }
     },
     "home": {
-      "legacyDemoNotice": "Showing a legacy sample card from an earlier version (sample metrics, not live usage).",
+      "legacyDemoNotice": "Showing a sample demo card (sample metrics, not live usage).",
       "removeLegacyDemo": "Remove sample card",
-      "removeLegacyDemoDone": "Removed legacy sample card.",
+      "removeLegacyDemoDone": "Removed sample card.",
       "removeLegacyDemoFailed": "Failed to remove sample card.",
       "askChief": {
         "openChatBtn": "Open {{label}} Chat",
@@ -1407,7 +1468,8 @@
         "resumeBtn": "Resume",
         "resumedToast": "Resumed {{name}}.",
         "resumeFailed": "Failed to resume {{name}}."
-      }
+      },
+      "sampleCardBadge": "Sample card"
     },
     "playbooks": {
       "sampleBadge": "Sample"
@@ -1448,7 +1510,10 @@
       "collapseToRail": "Collapse to avatar rail",
       "hideSidebar": "Hide sidebar",
       "needsAttentionSr": "needs attention",
-      "channelsAndSquads": "Channels & {{squad}}"
+      "channelsAndSquads": "Channels & {{squad}}",
+      "manageEmployeeAria": "Manage {{name}}",
+      "manageEmployee": "Manage profile & avatar…",
+      "deleteEmployee": "Delete employee…"
     },
     "topbar": {
       "toggleSidebar": "Toggle company sidebar",
@@ -1587,7 +1652,14 @@
       "sheetTabs": "Worksheets",
       "officePreviewTruncated": "Preview capped for responsiveness. Open in your default app to view the complete workbook.",
       "emptySlide": "No text content on this slide.",
-      "emptyOfficeDoc": "No text content extracted from this document."
+      "emptyOfficeDoc": "No text content extracted from this document.",
+      "alignmentExact": "Exact",
+      "alignmentGreater": "Broader",
+      "alignmentLesser": "Partial",
+      "alignmentFuzzy": "Fuzzy",
+      "alignmentUngrounded": "Ungrounded",
+      "slideNumber": "Slide {{n}}",
+      "slideIntro": "Intro"
     },
     "ide": {
       "activityBarAria": "Engineering IDE navigation",
@@ -1667,7 +1739,10 @@
       "copiedAtFileShort": "Copied",
       "copiedAtFileRef": "Copied {{ref}} — paste in chat to reference it.",
       "copyAtFileFailed": "Could not copy file reference.",
-      "activeFileContextHint": "Files are not auto-attached after Turn 1. Click to copy @path to mention this file."
+      "activeFileContextHint": "Files are not auto-attached after Turn 1. Click to copy @path to mention this file.",
+      "activeModeAgentHint": "Edit & run tools",
+      "activeModePlanHint": "Plan before editing",
+      "activeModeAskHint": "Read-only Q&A"
     },
     "settings": {
       "shellLayoutTitle": "Workspace shell layout",
@@ -1713,7 +1788,8 @@
         "searchProviders": "API Keys & Custom Providers",
         "searchProvidersDesc": "Add encrypted API keys for OpenAI, Anthropic, Gemini, DeepSeek, Ollama, OpenRouter, or local Magpie.",
         "searchRouteGroups": "Model Route Groups & Failover",
-        "searchRouteGroupsDesc": "Combine multiple models and keys with Order, Rotate, Smart, Cheapest, or Pace routing."
+        "searchRouteGroupsDesc": "Combine multiple models and keys with Order, Rotate, Smart, Cheapest, or Pace routing.",
+        "openStatsBtn": "Stats & Usage"
       },
       "voice": {
         "description": "Voice dictation using configured speech API endpoints."
@@ -1729,11 +1805,33 @@
         "notConnectedDesc": "Add a Linear API key in Integrations or configure Task Sources first. Once connected, you can install the Linear agent skill, browse issues, and link workspaces.",
         "connectBtn": "Connect Linear",
         "openTasksBtn": "Task sources"
+      },
+      "sourceControlAi": {
+        "scopeCustomized": "Customized for this repository",
+        "scopeGlobal": "Using global settings",
+        "promptRepoCustom": "Repository custom prompt",
+        "promptDefault": "Pelago default prompt",
+        "promptGlobalCustom": "Global custom prompt",
+        "argsNone": "No args",
+        "argsRepoCustom": "Repository custom args",
+        "argsGlobalCustom": "Global custom args",
+        "defaultModelFabricModel": "Default Model Fabric model",
+        "actions": {
+          "commitMessage": "Commit message",
+          "pullRequest": "Pull request details",
+          "branchName": "Branch name",
+          "dictationCleanup": "Dictation cleanup",
+          "fixCommitFailure": "Commit failure fixes",
+          "fixPushFailure": "Push failure fixes",
+          "fixChecks": "Broken checks fixes",
+          "resolveConflicts": "Conflict resolution",
+          "resolveComments": "Review comment resolution"
+        }
       }
     },
     "cmdJ": {
-      "statusBarAlwaysTitle": "Status Bar: Always Show Model Quotas",
-      "statusBarAlwaysDesc": "Keep the configurable model quota bar (Dock, Floating Pill, or Compact Bar) visible across all views for 12 AI providers.",
+      "statusBarAlwaysTitle": "Status Bar: Always Show Status Strip",
+      "statusBarAlwaysDesc": "Keep the configurable bottom status bar (Dock, Floating Pill, or Compact Bar) visible across all views.",
       "statusBarProjectsTitle": "Status Bar: Show in Projects Only",
       "statusBarProjectsDesc": "Hide the bottom bar on Briefing, Employee Desk, and Org Chart; access quotas from the sidebar pill.",
       "statusBarHiddenTitle": "Status Bar: Hide (Use Sidebar Quotas Pill)",
@@ -1743,7 +1841,7 @@
       "whatsNewTitle": "Open What's New (Release Highlights)",
       "whatsNewDesc": "View bundled bilingual Pelago release notes offline.",
       "quotaStyleDockTitle": "Quota Bar Style: Capsule Dock",
-      "quotaStyleDockDesc": "Render 12-provider quotas as elevated rounded pills along the bottom tray.",
+      "quotaStyleDockDesc": "Render active model and status indicators as elevated rounded pills along the bottom tray.",
       "quotaStyleFloatingTitle": "Quota Bar Style: Floating Pill",
       "quotaStyleFloatingDesc": "Float a compact frosted quota capsule at the bottom-left with zero bottom bar height.",
       "quotaStyleCompactTitle": "Quota Bar Style: Compact Bar",
@@ -1785,7 +1883,9 @@
       "filterOwnerGroup": "Scope & employee",
       "filterReset": "Reset",
       "filterTagGroup": "Tags",
-      "filterTitle": "Filter cards"
+      "filterTitle": "Filter cards",
+      "summaryActiveOne": "{{bots}} employee · {{pending}} pending · {{running}} active",
+      "summaryQuietOne": "{{bots}} employee ready · All clear"
     },
     "warroom": {
       "rosterAria": "Channel members",
@@ -1817,11 +1917,17 @@
         "roundupPrompt": "@everyone Please share a brief update covering completed progress, current blockers, and next concrete step."
       },
       "tabsAria": "Channel context sections",
-      "unavailableMember": "Unavailable employee"
+      "unavailableMember": "Unavailable employee",
+      "artifactsSectionTitle": "Verified Artifacts",
+      "artifactsFallbackHint": "No channel-specific artifacts yet — showing recent workspace deliverables.",
+      "artifactsLoading": "Loading verified artifacts…",
+      "artifactsEmpty": "No verified artifacts yet. Deliverables verified or extracted by channel members will appear here.",
+      "openAllArtifacts": "Open Artifacts",
+      "viewAllArtifactsCount": "View all {{count}} artifacts"
     },
     "quotaBar": {
       "styleTitle": "Quota bar style",
-      "styleDesc": "Choose how the 12-provider model quota strip sits inside Company Desk (dock tray, floating capsule, or compact bar).",
+      "styleDesc": "Choose how the Company Desk bottom status strip appears (dock tray, floating capsule, or compact bar).",
       "styleDock": "Capsule Dock",
       "styleFloating": "Floating Pill",
       "styleCompact": "Compact Bar",
@@ -1853,6 +1959,11 @@
         "botUnavailable": "Could not locate {{name}} on this host.",
         "openSession": "Open Session",
         "openChat": "Open Chat"
+      },
+      "inspector": {
+        "deleteBtn": "Delete Employee",
+        "confirmDeleteBtn": "Confirm Delete",
+        "deleted": "Employee removed."
       }
     },
     "shared": {
@@ -2066,10 +2177,10 @@
       "savingOrder": "Saving card order…"
     },
     "digest": {
-      "askChiefBtn": "Ask Chief to review",
+      "askChiefBtn": "Ask {{label}} to review",
       "askChiefFailed": "Failed to prepare Chief digest review.",
-      "askChiefHint": "Open Chief chat with this summary as a draft",
-      "askChiefNoChief": "Appoint a Chief first to request a review",
+      "askChiefHint": "Open {{label}} chat with this summary as a draft",
+      "askChiefNoChief": "Appoint a {{label}} first to request a review",
       "chiefPromptLead": "Please review this real operating digest and highlight concrete next actions:",
       "colEventType": "Event",
       "colSubject": "Subject",
@@ -2119,7 +2230,9 @@
       "scheduleWeekly": "Schedule weekly routine",
       "subtitlePrefix": "Snapshot",
       "weeklyTitle": "Weekly Operating Review",
-      "weeklyWindow": "Last 7d"
+      "weeklyWindow": "Last 7d",
+      "metricDelegationsFailed": "{{count}} failed",
+      "askChiefPaused": "{{name}} is paused — resume {{label}} first to request a review"
     },
     "snapshot": {
       "chooseImportBtn": "Import .pelago.json…",
@@ -2449,7 +2562,10 @@
         "nativeOnly": "Native only",
         "nativeOnlyNote": "This harness runs native CLI only and cannot route through Model Fabric. Choose Pelago Direct, Claude, Codex, or Antigravity below.",
         "applyCustomModelBtn": "Apply",
-        "manualModelAria": "Custom model ID"
+        "manualModelAria": "Custom model ID",
+        "directDefaultBadge": "Pelago Direct",
+        "directDefaultOption": "Use global default Pelago Direct / Model Fabric model",
+        "warnMissingDirect": "Selected provider was deleted. Pick another model or revert to the global default."
       },
       "toggleFailed": "Failed to toggle provider.",
       "validation": {
@@ -2542,7 +2658,8 @@
         "regionGlobal": "Lark Global (open.larksuite.com)",
         "appIdLabel": "App ID",
         "appSecretLabel": "App Secret",
-        "secretPlaceholder": "Enter Feishu App Secret"
+        "secretPlaceholder": "Enter Feishu App Secret",
+        "missingCredentials": "Enter Feishu App ID and App Secret before enabling this channel."
       },
       "telegram": {
         "title": "Telegram Bot",
@@ -2552,7 +2669,8 @@
         "tokenPlaceholder": "Paste BotFather token (123456:ABC...)",
         "useSystemProxyTitle": "Route via system proxy",
         "useSystemProxyDesc": "Automatically reuses OS / Clash / v2rayN / Surge proxy settings on desktop.",
-        "customBaseUrlLabel": "Custom Bot API Base URL / Mirror (optional)"
+        "customBaseUrlLabel": "Custom Bot API Base URL / Mirror (optional)",
+        "missingCredentials": "Enter a Telegram Bot Token (@BotFather) before enabling this channel."
       },
       "pairing": {
         "pairedTitle": "Owner DM paired",
@@ -2590,7 +2708,8 @@
         "saved": "IM channel settings saved",
         "unpaired": "Owner DM unpaired",
         "testSent": "Test message delivered to your DM",
-        "briefingSent": "Operating briefing delivered to your DM"
+        "briefingSent": "Operating briefing delivered to your DM",
+        "savedMissingCredentials": "Settings saved, but credentials are still missing — add credentials to enable this channel."
       },
       "hostOffline": "This host is currently offline. Reconnect the host to manage IM channel settings."
     },
@@ -2938,7 +3057,44 @@
       "clearModelSpec": "Clear pinned model",
       "runWorkspaceLabel": "Target Workspace (optional)",
       "runWorkspaceSharedExports": "Shared exports folder (_shared/exports/)",
-      "runWorkspaceHint": "Used by write_file sinks and shell gates. Leave on Shared exports folder to write under _shared/exports/."
+      "runWorkspaceHint": "Used by write_file sinks and shell gates. Leave on Shared exports folder to write under _shared/exports/.",
+      "actions": {
+        "approveWithNote": "Review with note",
+        "gateNotePlaceholder": "Add approval note or rejection reason..."
+      },
+      "defaultStepTitle": "Step {{n}}",
+      "defaultStepPrompt": "Complete step task using context: {{prev.summary}}",
+      "defaultRemotePrompt": "Analyze and return structured claims for: {{prev.summary}}",
+      "sinkKindCard": "Briefing Card",
+      "sinkKindMemory": "Append Memory",
+      "sinkKindIm": "IM Notification",
+      "sinkKindFile": "Write File",
+      "sinkKindPatchCard": "Patch Chart",
+      "usageSummary": "{{in}} in / {{out}} out",
+      "usageSummaryCached": "{{in}} in / {{out}} out · {{cached}} cached",
+      "exportedReport": "Exported {{file}}.",
+      "exportReportFailed": "Failed to export run report.",
+      "gateReason": {
+        "jsonPassed": "JSON condition gate passed (0 tokens).",
+        "jsonMissingKeys": "Missing required keys: {{keys}}",
+        "jsonFailed": "JSON condition evaluated to false.",
+        "shellSkippedDryRun": "Dry-run eval mode: shell gate skipped (not executed).",
+        "shellPassed": "Shell gate exited {{code}}.",
+        "shellTimedOut": "Shell gate timed out after {{ms}}ms.",
+        "shellFailed": "Shell gate exited {{code}} (expected {{expected}}): {{detail}}",
+        "awaitingApproval": "Awaiting human approval: {{title}}",
+        "groundingNoArtifact": "No VerifiedArtifact produced for grounding check.",
+        "groundingMissingArtifacts": "Referenced VerifiedArtifacts missing or expired ({{found}}/{{total}} found).",
+        "groundingSummaryFailed": "Could not compute grounding verification summary.",
+        "groundingPassed": "Passed · grounding rate {{pct}}% ({{grounded}}/{{total}} claims)",
+        "groundingFailed": "Grounding gate missed: {{detail}}"
+      },
+      "importErrorInvalidJson": "Invalid JSON syntax in pipeline blueprint.",
+      "importErrorNotObject": "Pipeline blueprint root must be a JSON object.",
+      "importErrorForbiddenKeys": "Pipeline blueprint contains forbidden prototype keys or exceeds max nesting depth.",
+      "importErrorSchemaInvalid": "Invalid pipeline blueprint format: {{detail}}",
+      "importErrorRedactionInvalid": "Invalid blueprint after redaction: {{detail}}",
+      "importErrorAstInvalid": "Invalid pipeline structure: {{detail}}"
     },
     "a2a": {
       "loadFailed": "Failed to load Cross-Team A2A settings.",
@@ -3004,7 +3160,34 @@
       "tokenScopedSkillsCount": "{{n}} skill(s)",
       "tokenSkillScopeRequired": "Select at least one exposed skill or choose All Skills (*).",
       "invalidTokenRateLimit": "Max requests / hour must be an integer between 1 and 1000.",
-      "invalidTokenCostLimit": "Max cost USD / run must be a number between 0.001 and 100."
+      "invalidTokenCostLimit": "Max cost USD / run must be a number between 0.001 and 100.",
+      "bindHostLocal": "127.0.0.1 (Local)",
+      "bindHostLan": "0.0.0.0 (LAN)",
+      "pingOkTitle": "{{name}} (Ping OK)",
+      "pingSummary": "Online · {{ms}}ms · {{skills}} skill(s) · {{transport}} (0-cost Agent Card check)",
+      "transportSse": "SSE streaming",
+      "transportJsonRpc": "JSON-RPC",
+      "testRunDefaultPrompt": "Test run from Pelago Cross-Team A2A.",
+      "taskResultTitle": "{{name}} ({{state}})",
+      "artifactHeading": "[Artifact: {{name}}]",
+      "taskState": {
+        "submitted": "Submitted",
+        "working": "Working",
+        "inputRequired": "Input Required",
+        "completed": "Completed",
+        "failed": "Failed",
+        "canceled": "Canceled"
+      },
+      "error": {
+        "unauthorized": "Authentication failed (HTTP 401). Check the peer Bearer token.",
+        "forbidden": "Access denied (HTTP 403). Verify this token is allowed to invoke the requested skill.",
+        "notFound": "Agent Card or A2A endpoint not found (HTTP 404). Check the peer URL.",
+        "privateNetworkBlocked": "Loopback or LAN host is blocked by default. Enable \"Allow LAN / Loopback\" on this peer.",
+        "timeout": "Request to the remote A2A peer timed out.",
+        "portInUse": "The selected port is already in use by another process.",
+        "unreachable": "Could not reach the remote A2A peer. Verify the server is running and reachable.",
+        "invalidCard": "The remote URL did not return a valid A2A Agent Card."
+      }
     },
     "onboarding": {
       "directTitle": "Built-in Pelago Direct (BYOK / Ollama)",
@@ -3017,13 +3200,21 @@
         "starterRolesHint": "Creates {{count}} pre-configured roles and assigns department heads with zero greeting token usage."
       },
       "step3": {
-        "briefingAndOrgNote": "Start from Briefing to give orders to your Chief of Staff, and open Organization anytime to inspect departments, approvals, and FinOps."
+        "briefingAndOrgNote": "Start from Briefing to give orders to your Chief of Staff, and open Organization anytime to inspect departments, approvals, and FinOps.",
+        "briefingAndOrgNoteNamed": "Start from Briefing to give orders to your {{chief}}, and open Organization anytime to inspect departments, approvals, and FinOps."
       },
       "launch": {
         "blueprintWithBotsToast": "Deployed “{{name}}” ({{units}} units, {{bots}} employees).",
         "blueprintBotsOnlyToast": "Created {{bots}} starter employees for “{{name}}”.",
         "chiefSkippedNoModel": "Skipped automatic Chief of Staff creation because no model provider is configured yet. Add a provider in Models & Keys, then hire your Chief anytime.",
-        "fabricNotReadyNotice": "No Model Fabric provider is ready yet — add an API key or local model in Models & Keys before chatting with Pelago Direct employees."
+        "fabricNotReadyNotice": "No Model Fabric provider is ready yet — add an API key or local model in Models & Keys before chatting with Pelago Direct employees.",
+        "blueprintWithOneUnitOneBotToast": "Deployed “{{name}}” (1 unit, 1 employee).",
+        "blueprintWithOneBotToast": "Deployed “{{name}}” ({{units}} units, 1 employee).",
+        "blueprintWithOneUnitToast": "Deployed “{{name}}” (1 unit, {{bots}} employees).",
+        "blueprintBotsOnlyToastOne": "Created 1 starter employee for “{{name}}”."
+      },
+      "theme": {
+        "hintBuiltIn": "Includes built-in Pelago Signature themes (Ivory & Slate) and curated built-in palettes. Customize colors anytime in Settings → Appearance."
       }
     },
     "meta": {
@@ -3142,7 +3333,12 @@
       "clearSavedSecret": "Clear saved value",
       "willClearSecret": "Will clear on save (undo)",
       "willClearPlaceholder": "Saved value will be cleared on save",
-      "selectAclTarget": "Select at least one department or employee, or switch visibility to Founder Private Only."
+      "selectAclTarget": "Select at least one department or employee, or switch visibility to Founder Private Only.",
+      "auditDetailField": "Field: {{value}}",
+      "auditDetailCategory": "Category: {{value}}",
+      "auditDetailVisibility": "Access: {{value}}",
+      "auditVisDepartments": "Departments",
+      "auditVisBots": "Employees"
     },
     "modal": {
       "botTemplatesCrash": "Could not open employee creation dialog. Please try again."
@@ -3169,7 +3365,12 @@
       "openSharedBrainBtn": "Open Shared Brain → Skills",
       "sharedTeamOffline": "Connect a host to load shared Pelago team skills.",
       "sharedTeamLoading": "Loading shared Pelago skills…",
-      "sharedTeamError": "Could not load shared Pelago skills: {{detail}}"
+      "sharedTeamError": "Could not load shared Pelago skills: {{detail}}",
+      "destinationSharedPool": "Shared Pool",
+      "destinationCustomFolder": "Custom Folder…",
+      "sharedPoolDirectHint": "Saves directly to {{path}}/{{slug}}/SKILL.md and syncs to all employees immediately.",
+      "autoAsciiSlugHint": "Auto-generated ASCII folder slug \"{{slug}}\". You can customize it above.",
+      "invalidSlugHint": "Folder slug must use lowercase letters, numbers, or hyphens (e.g. release-check)."
     },
     "artifacts": {
       "localTitle": "Verified Artifacts",

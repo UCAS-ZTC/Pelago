@@ -11,6 +11,7 @@ import type {
   PelagoArtifactSource,
   PelagoGroundingSpan
 } from '../../../../shared/ztc-bots/pelago-verified-artifact-contract'
+import { isBotOrGroupHomeWorkspace } from '@/components/app-rail/pelago-code-workspace-switch'
 import { activateAndRevealWorkspace } from '@/lib/workspace/activation/worktree-activation'
 import { setPelagoWorkspaceTier } from '@/app-shell/appearance/pelago-experience-mode-store'
 import { setPelagoIdeDedicatedEditorWorktree } from '@/pelago-shell/pelago-ide-layout-store'
@@ -64,18 +65,22 @@ function resolveWorkspaceRoot(
   worktreeId: string | null | undefined,
   executionHostId: ExecutionHostId
 ): { root: string; isCodeWorkspace: boolean } | null {
-  if (!worktreeId) {
+  if (!worktreeId || isBotOrGroupHomeWorkspace(worktreeId, executionHostId)) {
     return null
   }
   const store = useAppStore.getState()
   const wt = store.getKnownWorktreeById(worktreeId, executionHostId)
-  if (wt?.path) {
+  if (wt?.path && !wt.isArchived) {
     return { root: wt.path, isCodeWorkspace: true }
   }
   const parsed = parseWorkspaceKey(worktreeId)
   if (parsed?.type === 'folder') {
     const folder = selectFolderWorkspaces(store).find(
-      (f) => f.id === parsed.folderWorkspaceId && folderWorkspaceMatchesHost(f, executionHostId)
+      (f) =>
+        f.id === parsed.folderWorkspaceId &&
+        !f.isArchived &&
+        !f.orcadRetained &&
+        folderWorkspaceMatchesHost(f, executionHostId)
     )
     if (folder?.folderPath) {
       return { root: folder.folderPath, isCodeWorkspace: true }
@@ -85,27 +90,47 @@ function resolveWorkspaceRoot(
 }
 
 function findFallbackWorkspaceForHost(
-  executionHostId: ExecutionHostId
+  executionHostId: ExecutionHostId,
+  filePath?: string
 ): { worktreeId: string; root: string; isCodeWorkspace: boolean } | null {
   const store = useAppStore.getState()
+  const candidates: { worktreeId: string; root: string; isCodeWorkspace: boolean }[] = []
+
   if (store.activeWorktreeId) {
     const active = resolveWorkspaceRoot(store.activeWorktreeId, executionHostId)
     if (active) {
-      return { worktreeId: store.activeWorktreeId, ...active }
+      candidates.push({ worktreeId: store.activeWorktreeId, ...active })
+    }
+  }
+  for (const wt of Object.values(store.worktreesByRepo).flat()) {
+    if (
+      wt.path &&
+      !wt.isArchived &&
+      !isBotOrGroupHomeWorkspace(wt.id, executionHostId) &&
+      store.getKnownWorktreeById(wt.id, executionHostId)?.path
+    ) {
+      candidates.push({ worktreeId: wt.id, root: wt.path, isCodeWorkspace: true })
     }
   }
   for (const folder of selectFolderWorkspaces(store)) {
-    if (folder.folderPath && folderWorkspaceMatchesHost(folder, executionHostId)) {
-      return { worktreeId: `folder:${folder.id}`, root: folder.folderPath, isCodeWorkspace: true }
+    const wsKey = `folder:${folder.id}`
+    if (
+      folder.folderPath &&
+      !folder.isArchived &&
+      !folder.orcadRetained &&
+      !isBotOrGroupHomeWorkspace(wsKey, executionHostId) &&
+      folderWorkspaceMatchesHost(folder, executionHostId)
+    ) {
+      candidates.push({ worktreeId: wsKey, root: folder.folderPath, isCodeWorkspace: true })
     }
   }
-  const firstWt = Object.values(store.worktreesByRepo)
-    .flat()
-    .find((wt) => wt.path && store.getKnownWorktreeById(wt.id, executionHostId)?.path)
-  if (firstWt?.path) {
-    return { worktreeId: firstWt.id, root: firstWt.path, isCodeWorkspace: true }
+  if (filePath) {
+    const containing = candidates.find((cand) => isPathInsideRoot(cand.root, filePath))
+    if (containing) {
+      return containing
+    }
   }
-  return null
+  return candidates[0] ?? null
 }
 
 /**
@@ -134,7 +159,7 @@ export function openEvidenceSourceInEditor(args: {
   let effectiveWorktreeId = source.worktreeId ?? args.worktreeId ?? null
   let resolved = resolveWorkspaceRoot(effectiveWorktreeId, hostId)
   if (!resolved) {
-    const fallback = findFallbackWorkspaceForHost(hostId)
+    const fallback = findFallbackWorkspaceForHost(hostId, filePath)
     if (fallback) {
       effectiveWorktreeId = fallback.worktreeId
       resolved = { root: fallback.root, isCodeWorkspace: fallback.isCodeWorkspace }

@@ -310,6 +310,7 @@ export function ZtcSharedBotHubCard({
       frameless={frameless}
       hideInheritanceToggles
       onUpdated={(next) => setData((prev) => (prev ? { ...prev, defaults: next } : prev))}
+      onSkillsChanged={() => load(true)}
     />
   ) : null
   const modelsNode = data ? (

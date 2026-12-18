@@ -1,23 +1,13 @@
 // CLI commands for `orca bot shared-memory`: list, add, forget, search, and topic read/write.
-import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import type { ZtcSharedBotSnapshot } from '../../shared/ztc-bots/ztc-shared-bot-contract'
 import { getOptionalStringFlag } from '../arguments/flags'
+import { readUtf8FlagFileSync } from '../arguments/read-flag-file'
 import type { CommandHandler } from '../dispatch/dispatch'
 import { printResult } from '../output/command-result-output'
 import { RuntimeClientError } from '../runtime/connection/types'
 import { callBots, findBot } from './bot'
 import { pelagoCliBotCaller } from './pelago-governance'
-
-function readTextFileFlag(path: string): string {
-  try {
-    return readFileSync(path, 'utf8')
-  } catch (error) {
-    throw new RuntimeClientError(
-      'invalid_argument',
-      `Could not read --text-file "${path}": ${error instanceof Error ? error.message : String(error)}`
-    )
-  }
-}
 
 export const ZTC_BOT_SHARED_MEMORY_HANDLERS: Record<string, CommandHandler> = {
   'bot shared-memory list': async ({ client, json }) => {
@@ -25,7 +15,7 @@ export const ZTC_BOT_SHARED_MEMORY_HANDLERS: Record<string, CommandHandler> = {
     printResult(result, json, (value) => {
       const topics =
         value.topics.length > 0
-          ? `\n\nShared topics (${value.folder}/memory):\n- ${value.topics.join('\n- ')}`
+          ? `\n\nShared topics (${join(value.folder, 'memory')}):\n- ${value.topics.join('\n- ')}`
           : ''
       return `${value.memory.trim()}${topics}`
     })
@@ -39,7 +29,7 @@ export const ZTC_BOT_SHARED_MEMORY_HANDLERS: Record<string, CommandHandler> = {
         'Pass either --text or --text-file, not both.'
       )
     }
-    const text = textFile ? readTextFileFlag(textFile).trim() : inlineText?.trim()
+    const text = textFile ? readUtf8FlagFileSync(textFile, '--text-file').trim() : inlineText?.trim()
     if (!text) {
       throw new RuntimeClientError('invalid_argument', 'Missing --text or --text-file')
     }
@@ -121,7 +111,10 @@ export const ZTC_BOT_SHARED_MEMORY_HANDLERS: Record<string, CommandHandler> = {
       'bots.shared.topic.read',
       { name }
     )
-    printResult(result, json, (value) => value.content ?? '(topic not found)')
+    if (result.result.content === null) {
+      throw new RuntimeClientError('not_found', `Shared memory topic not found: ${name}`)
+    }
+    printResult(result, json, (value) => value.content ?? '')
   },
   'bot shared-memory topic-write': async ({ flags, client, json }) => {
     const name = getOptionalStringFlag(flags, 'name')?.trim()
@@ -136,7 +129,7 @@ export const ZTC_BOT_SHARED_MEMORY_HANDLERS: Record<string, CommandHandler> = {
         'Pass either --text or --text-file, not both.'
       )
     }
-    const content = textFile ? readTextFileFlag(textFile) : inlineText
+    const content = textFile ? readUtf8FlagFileSync(textFile, '--text-file') : inlineText
     if (content === undefined) {
       throw new RuntimeClientError('invalid_argument', 'Missing --text or --text-file')
     }

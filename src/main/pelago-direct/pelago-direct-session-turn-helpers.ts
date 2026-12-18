@@ -270,14 +270,17 @@ export async function prepareDirectSessionLaunchContext(args: {
 export async function generateDirectShortText(input: {
   prompt: string
   shouldExecute?: () => boolean
+  botId?: string
+  explicitUserModelOption?: string
+  recordModelFabric?: AgentSessionRecord['modelFabric']
+  botModelFabric?: Bot['modelFabric']
+  savedModelOption?: string
   globalDefaultModelFabric?: ModelFabricSelectionRef | null
 }): Promise<string | null> {
   if (input.shouldExecute && !input.shouldExecute()) {
     return null
   }
-  const resolved = await resolvePelagoDirectSelection({
-    globalDefaultModelFabric: input.globalDefaultModelFabric
-  })
+  const resolved = await resolvePelagoDirectSelection(input)
   if (!resolved) {
     return null
   }
@@ -287,19 +290,12 @@ export async function generateDirectShortText(input: {
   try {
     const res = await getHostModelFabricService().completeIrText(
       {
-        sessionId: `pd-name:${randomUUID()}`,
-        agent: 'pelago-direct',
-        selection: resolved.selection,
-        routingSource: 'pelago-direct-naming',
-        signal: controller.signal
+        sessionId: `pd-name:${randomUUID()}`, ...(input.botId ? { botId: input.botId } : {}),
+        agent: 'pelago-direct', selection: resolved.selection, routingSource: 'pelago-direct-naming', signal: controller.signal
       },
       {
-        model: resolved.selection.modelId,
-        system: [],
-        messages: [{ role: 'user', parts: [{ kind: 'text', text: input.prompt }] }],
-        tools: [],
-        maxTokens: 120,
-        stream: false
+        model: resolved.selection.modelId, system: [], tools: [], maxTokens: 120, stream: false,
+        messages: [{ role: 'user', parts: [{ kind: 'text', text: input.prompt }] }]
       }
     )
     return res.text.trim() || null

@@ -16,12 +16,17 @@ vi.mock('sonner', () => ({
     error: (...args: unknown[]) => mocks.toastError(...args)
   }
 }))
-vi.mock('./pelago-credential-vault-client', () => ({
-  copyPelagoVaultSecret: (...args: unknown[]) => mocks.copySecret(...args),
-  revealPelagoVaultSecret: (...args: unknown[]) => mocks.revealSecret(...args),
-  vaultCategoryLabel: (cat: string) => cat
-}))
+vi.mock('./pelago-credential-vault-client', async (importOriginal) => {
+  const actual = await importOriginal<Record<string, unknown>>()
+  return {
+    ...actual,
+    copyPelagoVaultSecret: (...args: unknown[]) => mocks.copySecret(...args),
+    revealPelagoVaultSecret: (...args: unknown[]) => mocks.revealSecret(...args),
+    vaultCategoryLabel: (cat: string) => cat
+  }
+})
 
+import { formatVaultAuditDetail } from './pelago-credential-vault-client'
 import { PelagoCredentialVaultEntryCard } from './PelagoCredentialVaultEntryCard'
 
 const SAMPLE_ENTRY: PelagoCredentialVaultSummary = {
@@ -116,5 +121,51 @@ describe('PelagoCredentialVaultEntryCard copy fallback & recoveryNotes button (P
       expect(writeSecret).toHaveBeenCalledWith(syntheticPass, { clearAfterMs: 30_000 })
       expect(mocks.toastSuccess).toHaveBeenCalledWith(expect.stringMatching(/auto-clears in 30s/i))
     })
+  })
+
+  it('[C-14] notifies onActivity on reveal/copy and localizes vault audit detail strings', async () => {
+    const onActivity = vi.fn()
+    mocks.revealSecret.mockResolvedValue({
+      secretValue: ['pass', 'word', '5678'].join('-'),
+      secondarySecret: null,
+      recoveryNotes: null
+    })
+    mocks.copySecret.mockResolvedValue({
+      copied: true,
+      value: ['pass', 'word', '5678'].join('-'),
+      clearAfterSeconds: 30
+    })
+    const writeSecret = vi.fn(async () => ({ clearsLater: true }))
+    ;(window as { api?: unknown }).api = { ui: { writeSecretClipboardText: writeSecret } }
+
+    render(
+      <PelagoCredentialVaultEntryCard
+        entry={SAMPLE_ENTRY}
+        deptNameById={new Map()}
+        botNameById={new Map()}
+        onEdit={vi.fn()}
+        onDelete={vi.fn(async () => {})}
+        onActivity={onActivity}
+      />
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: /Reveal/i }))
+    await waitFor(() => {
+      expect(onActivity).toHaveBeenCalledTimes(1)
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: /Copy Password/i }))
+    await waitFor(() => {
+      expect(onActivity).toHaveBeenCalledTimes(2)
+    })
+
+    const fakeT = (_key: string, fallback: string, opts?: Record<string, unknown>) =>
+      fallback.replace(/\{\{(\w+)\}\}/g, (_, k) => String(opts?.[k] ?? ''))
+    expect(formatVaultAuditDetail('field=secretValue', fakeT as never)).toBe('Field: Password')
+    expect(formatVaultAuditDetail('field=secondarySecret', fakeT as never)).toBe('Field: Token')
+    expect(formatVaultAuditDetail('category=email', fakeT as never)).toBe('Category: Email & Mail')
+    expect(formatVaultAuditDetail('visibility=owner_only', fakeT as never)).toBe(
+      'Access: Private (Owner only)'
+    )
   })
 })

@@ -241,6 +241,11 @@ export function ZtcCardItem({
                 aria-hidden
               />
               <CardTitle>{card.title}</CardTitle>
+              {card.tags.includes('playbook-sample') ? (
+                <Badge variant="secondary">
+                  {t('pelago.home.sampleCardBadge', 'Sample card')}
+                </Badge>
+              ) : null}
               {card.evidence ? (
                 <PelagoVerificationBadge
                   verdict={card.evidence.verdict ?? 'unverified'}

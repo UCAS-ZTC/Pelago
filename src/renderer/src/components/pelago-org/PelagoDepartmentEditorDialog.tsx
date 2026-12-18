@@ -343,7 +343,7 @@ function DepartmentCreateForm({
             </SelectTrigger>
             <SelectContent>
               <SelectItem value={NONE_VALUE}>{t('ztc.org.dept.vacantHead', 'Vacant')}</SelectItem>
-              {bots.map((bot) => (
+              {assignableBots.map((bot) => (
                 <SelectItem key={bot.id} value={bot.id}>
                   {bot.name}
                 </SelectItem>

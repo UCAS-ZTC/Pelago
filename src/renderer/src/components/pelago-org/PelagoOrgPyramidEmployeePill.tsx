@@ -39,6 +39,16 @@ export function PyramidEmployeePill({
   const t = useTranslate()
   const org = normalizeBotOrg(bot)
   const meta = deduplicatedBotMeta(bot, terms, { departmentName: null, includeRole: false })
+  const normalizedName = bot.name.trim().toLowerCase()
+  const fallbackRoleLabel =
+    org.role === 'chief'
+      ? terms.chiefLabel.trim().toLowerCase() === normalizedName
+        ? ''
+        : terms.chiefLabel
+      : isHead && terms.leadLabel.trim().toLowerCase() !== normalizedName
+        ? terms.leadLabel
+        : ''
+  const subtitleText = meta.subtitle || fallbackRoleLabel
   const needsYou = readBotItemsNeedingOwner(bot) ?? 0
   const draggable = org.role !== 'chief'
 
@@ -114,21 +124,13 @@ export function PyramidEmployeePill({
           ) : null}
         </span>
         <span className="flex min-w-0 items-center gap-1 text-3xs text-muted-foreground">
-          {meta.subtitle || isHead ? (
-            <span className="min-w-0 truncate">
-              {meta.subtitle || (isHead ? terms.leadLabel : '')}
-            </span>
-          ) : null}
-          {meta.subtitle || isHead ? (
+          {subtitleText ? <span className="min-w-0 truncate">{subtitleText}</span> : null}
+          {subtitleText ? (
             <span className="shrink-0" aria-hidden="true">
               ·
             </span>
           ) : null}
-          <span
-            className={
-              meta.subtitle || isHead ? 'max-w-[55%] min-w-0 truncate' : 'min-w-0 truncate'
-            }
-          >
+          <span className={subtitleText ? 'max-w-[55%] min-w-0 truncate' : 'min-w-0 truncate'}>
             {tuiAgentDisplayName(bot.agent) ?? bot.agent}
             {Object.keys(bot.launchByAgent ?? {}).length > 1
               ? ` +${Object.keys(bot.launchByAgent ?? {}).length - 1}`

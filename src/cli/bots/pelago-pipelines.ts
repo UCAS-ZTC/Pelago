@@ -1,5 +1,5 @@
 // CLI handlers for `bot pipeline` (list, show, upsert, remove, run, runs, status, pause, resume, cancel, compare).
-import { readFile } from 'node:fs/promises'
+import { readUtf8FlagFile } from '../arguments/read-flag-file'
 import type {
   PelagoPipelineDefinition,
   PelagoPipelineRun,
@@ -19,15 +19,7 @@ async function readJsonFromPathOrStdin(
   filePath: string,
   label: string
 ): Promise<Record<string, unknown>> {
-  const raw =
-    filePath === '-'
-      ? await readStdin(label)
-      : await readFile(filePath, 'utf8').catch((err) => {
-          throw new RuntimeClientError(
-            'invalid_argument',
-            `Could not read ${label} "${filePath}": ${err instanceof Error ? err.message : String(err)}`
-          )
-        })
+  const raw = filePath === '-' ? await readStdin(label) : await readUtf8FlagFile(filePath, label)
   let parsed: unknown
   try {
     parsed = JSON.parse(raw)
@@ -47,6 +39,13 @@ async function readJsonFromPathOrStdin(
 function formatRunLine(run: PelagoPipelineRun): string {
   const cost = `$${run.totalCostUsd.toFixed(4)}`
   return `${run.runId} [${run.status}] ${run.pipelineName} v${run.pipelineVersion} · ${cost}${run.dryRunSinks ? ' (dry-run)' : ''}`
+}
+
+function requireFound<T>(value: T | null | undefined, message: string): T {
+  if (value === null || value === undefined) {
+    throw new RuntimeClientError('not_found', message)
+  }
+  return value
 }
 
 export const PELAGO_PIPELINE_HANDLERS: Record<string, CommandHandler> = {
@@ -78,9 +77,8 @@ export const PELAGO_PIPELINE_HANDLERS: Record<string, CommandHandler> = {
       'pelago.pipelines.get',
       { pipelineId, ...pelagoCliBotCaller() }
     )
-    printResult(res, json, ({ pipeline }) =>
-      pipeline ? JSON.stringify(pipeline, null, 2) : `Pipeline not found: ${pipelineId}`
-    )
+    const pipeline = requireFound(res.result.pipeline, `Pipeline not found: ${pipelineId}`)
+    printResult(res, json, () => JSON.stringify(pipeline, null, 2))
   },
 
   'bot pipeline upsert': async ({ flags, client, json }) => {
@@ -115,12 +113,13 @@ export const PELAGO_PIPELINE_HANDLERS: Record<string, CommandHandler> = {
       'pelago.pipelines.delete',
       { pipelineId, ...(reason ? { reason } : {}), ...pelagoCliBotCaller() }
     )
-    printResult(res, json, ({ removed, proposed }) =>
+    if (!res.result.proposed && !res.result.removed) {
+      throw new RuntimeClientError('not_found', `Pipeline not found: ${pipelineId}`)
+    }
+    printResult(res, json, ({ proposed }) =>
       proposed
         ? 'Pipeline removal queued for owner approval.'
-        : removed
-          ? `Removed pipeline ${pipelineId}`
-          : `Pipeline not found: ${pipelineId}`
+        : `Removed pipeline ${pipelineId}`
     )
   },
 
@@ -222,10 +221,8 @@ export const PELAGO_PIPELINE_HANDLERS: Record<string, CommandHandler> = {
       steps: PelagoPipelineStepExecution[]
       trajectory: PelagoPipelineTrajectoryEvent[]
     }>(client, 'pelago.pipelines.runs.get', { runId, includeTrajectory, ...pelagoCliBotCaller() })
-    printResult(res, json, ({ run, steps, trajectory }) => {
-      if (!run) {
-        return `Run not found: ${runId}`
-      }
+    const run = requireFound(res.result.run, `Run not found: ${runId}`)
+    printResult(res, json, ({ steps, trajectory }) => {
       const lines = [formatRunLine(run)]
       for (const s of steps) {
         lines.push(
@@ -252,7 +249,8 @@ export const PELAGO_PIPELINE_HANDLERS: Record<string, CommandHandler> = {
       'pelago.pipelines.runs.pause',
       { runId, interrupt: getBooleanFlag(flags, 'interrupt'), ...pelagoCliBotCaller() }
     )
-    printResult(res, json, ({ run }) => (run ? formatRunLine(run) : `Run not found: ${runId}`))
+    const run = requireFound(res.result.run, `Run not found: ${runId}`)
+    printResult(res, json, () => formatRunLine(run))
   },
 
   'bot pipeline resume': async ({ flags, client, json }) => {
@@ -266,7 +264,8 @@ export const PELAGO_PIPELINE_HANDLERS: Record<string, CommandHandler> = {
       'pelago.pipelines.runs.resume',
       { runId, ...(note ? { note } : {}), ...pelagoCliBotCaller() }
     )
-    printResult(res, json, ({ run }) => (run ? formatRunLine(run) : `Run not found: ${runId}`))
+    const run = requireFound(res.result.run, `Run not found: ${runId}`)
+    printResult(res, json, () => formatRunLine(run))
   },
 
   'bot pipeline cancel': async ({ flags, client, json }) => {
@@ -280,7 +279,8 @@ export const PELAGO_PIPELINE_HANDLERS: Record<string, CommandHandler> = {
       'pelago.pipelines.runs.cancel',
       { runId, ...(reason ? { reason } : {}), ...pelagoCliBotCaller() }
     )
-    printResult(res, json, ({ run }) => (run ? formatRunLine(run) : `Run not found: ${runId}`))
+    const run = requireFound(res.result.run, `Run not found: ${runId}`)
+    printResult(res, json, () => formatRunLine(run))
   },
   ...PELAGO_PIPELINE_V018_HANDLERS
 }

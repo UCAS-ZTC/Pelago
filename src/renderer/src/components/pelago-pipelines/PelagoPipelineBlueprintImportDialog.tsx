@@ -35,6 +35,7 @@ import {
   PelagoPipelineBlueprintCapabilityCard,
   PelagoPipelineBlueprintMemoryRebindCard
 } from './PelagoPipelineBlueprintMemoryRebindCard'
+import { formatLocalizedBlueprintError } from './pelago-pipeline-localized-messages'
 import { upsertPelagoPipeline, type PelagoPipelinesRpcTarget } from './pelago-pipelines-client'
 
 const EMPTY_BOTS: readonly Bot[] = []
@@ -229,7 +230,7 @@ export function PelagoPipelineBlueprintImportDialog({
 
           {parsed && !parsed.ok ? (
             <div className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-2xs text-destructive">
-              {parsed.error}
+              {formatLocalizedBlueprintError(t, parsed)}
             </div>
           ) : null}
 

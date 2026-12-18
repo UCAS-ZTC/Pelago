@@ -18,6 +18,7 @@ import {
   type PelagoOrgRpcTarget,
   type PelagoOrgStateSnapshot
 } from '../pelago-org/pelago-org-client'
+import { requestPelagoOrgRailNavigation } from '../pelago-org/pelago-org-rail-navigation'
 import { PelagoNeedsYouRow } from './PelagoNeedsYouRow'
 import { usePelagoNeedsYouInbox, type PelagoNeedsYouItem } from './use-pelago-needs-you-inbox'
 
@@ -165,6 +166,10 @@ export function PelagoNeedsYouInbox({
 
   const activateItem = async (item: PelagoNeedsYouItem) => {
     if (item.kind === 'approval' || item.kind === 'delegation') {
+      requestPelagoOrgRailNavigation({
+        tab: 'approvals',
+        focus: item.kind === 'approval' ? 'proposals' : 'delegations'
+      })
       onNavigateSection('org')
       return
     }

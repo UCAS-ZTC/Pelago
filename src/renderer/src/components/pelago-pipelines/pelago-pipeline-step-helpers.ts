@@ -1,4 +1,5 @@
 // Pure node factory & list-ordering helpers for the Pelago SOP Pipeline visual composer.
+import type { Translate } from '@/i18n/use-translate'
 import type {
   PelagoPipelineAgentStepNode,
   PelagoPipelineNode
@@ -30,16 +31,24 @@ export function nextPelagoNodeId(prefix: string): string {
 
 export function createDefaultAgentStep(
   index: number,
-  defaultTarget = '$chief'
+  defaultTarget = '$chief',
+  t?: Translate
 ): PelagoPipelineAgentStepNode {
   return {
     id: nextPelagoNodeId(`step${index}`),
     kind: 'agent_step',
-    title: `Step ${index}`,
+    title: t
+      ? t('pelago.pipelines.defaultStepTitle', 'Step {{n}}', { n: index })
+      : `Step ${index}`,
     botTarget: defaultTarget,
     executionMode: 'auto',
     outputMode: 'text',
-    promptTemplate: 'Complete step task using context: {{prev.summary}}'
+    promptTemplate: t
+      ? t(
+          'pelago.pipelines.defaultStepPrompt',
+          'Complete step task using context: {{prev.summary}}'
+        )
+      : 'Complete step task using context: {{prev.summary}}'
   }
 }
 
@@ -55,10 +64,10 @@ export type ComposerTopLevelNodeKind =
 export function createComposerTopLevelNode(
   kind: ComposerTopLevelNodeKind,
   nextIndex: number,
-  t: (key: string, fallback: string) => string
+  t: Translate
 ): PelagoPipelineNode {
   if (kind === 'agent_step') {
-    return createDefaultAgentStep(nextIndex)
+    return createDefaultAgentStep(nextIndex, '$chief', t)
   }
   if (kind === 'branch') {
     return {
@@ -66,7 +75,7 @@ export function createComposerTopLevelNode(
       kind: 'branch',
       title: t('pelago.pipelines.newBranchTitle', 'Conditional Branch'),
       when: { path: 'prev.risk', op: '=', value: 'high' },
-      thenSteps: [createDefaultAgentStep(1)]
+      thenSteps: [createDefaultAgentStep(1, '$chief', t)]
     }
   }
   if (kind === 'subpipeline') {
@@ -84,7 +93,10 @@ export function createComposerTopLevelNode(
       kind: 'remote_agent_step',
       title: t('pelago.pipelines.newRemoteStepTitle', 'Remote A2A Agent'),
       peerId: '',
-      promptTemplate: 'Analyze and return structured claims for: {{prev.summary}}'
+      promptTemplate: t(
+        'pelago.pipelines.defaultRemotePrompt',
+        'Analyze and return structured claims for: {{prev.summary}}'
+      )
     }
   }
   if (kind === 'parallel') {
@@ -93,7 +105,7 @@ export function createComposerTopLevelNode(
       kind: 'parallel',
       title: t('pelago.pipelines.newParallelTitle', 'Parallel Fan-Out'),
       joinPolicy: 'all',
-      branches: [createDefaultAgentStep(1), createDefaultAgentStep(2)]
+      branches: [createDefaultAgentStep(1, '$chief', t), createDefaultAgentStep(2, '$chief', t)]
     }
   }
   if (kind === 'loop') {
@@ -105,7 +117,7 @@ export function createComposerTopLevelNode(
       onExhausted: 'escalate',
       injectFeedback: true,
       body: [
-        createDefaultAgentStep(1),
+        createDefaultAgentStep(1, '$chief', t),
         {
           id: nextPelagoNodeId('gate'),
           kind: 'gate_step',

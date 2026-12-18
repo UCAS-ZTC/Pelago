@@ -19,6 +19,7 @@ import { getDiskBaselineSignature } from '../../../../../../shared/file-write/di
 import { captureEditorFileOperationProvenance } from '@/lib/editor/file-operations/editor-file-operation-provenance'
 import { isSameEditorFileOperationIdentity } from '@/lib/editor/file-operations/editor-file-operation-owner'
 import { editorBufferSiblingViewIds } from '../buffers/editor-buffer-views'
+import { findOpenFileById } from '../file-ids/editor-file-ids'
 import { replaceTabBuckets } from '../../../record-transitions/keyed-record-transitions'
 import type { AppState } from '../../../types'
 
@@ -103,10 +104,12 @@ export function createOpenFileMutations(
       }
       return captured
     },
-    setActiveFile: (fileId, targetWorktreeId) => {
-      if (!get().openFiles.some((file) => file.id === fileId)) {
+    setActiveFile: (rawFileId, targetWorktreeId) => {
+      const matched = findOpenFileById(get().openFiles, rawFileId)
+      if (!matched) {
         return
       }
+      const fileId = matched.id
       set((s) => {
         const file = s.openFiles.find((f) => f.id === fileId)
         const worktreeId = file?.worktreeId

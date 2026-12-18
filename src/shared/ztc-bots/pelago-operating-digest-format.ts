@@ -22,6 +22,7 @@ export type PelagoDigestLabels = {
   metricTeamDelta: (paused: number) => string
   metricDelegations: string
   metricDelegationsDelta: (active: number, stalled: number) => string
+  metricDelegationsFailed: (failed: number) => string
   metricApprovals: string
   metricApprovalsDelta: (pending: number) => string
   metricEvents: string
@@ -56,6 +57,7 @@ export const DEFAULT_PELAGO_DIGEST_LABELS: PelagoDigestLabels = {
   metricDelegations: 'Delegations Done',
   metricDelegationsDelta: (active, stalled) =>
     stalled > 0 ? `${active} active · ${stalled} stalled` : `${active} active`,
+  metricDelegationsFailed: (failed) => `${failed} failed`,
   metricApprovals: 'Pending Approvals',
   metricApprovalsDelta: (pending) => (pending > 0 ? 'Needs founder' : 'Clear'),
   metricEvents: 'Events Logged',
@@ -86,10 +88,7 @@ export function formatDigestUtcStamp(ms: number): string {
 }
 
 function formatDigestUsd(value: number): string {
-  if (value <= 0) {
-    return '$0.00'
-  }
-  return value < 0.01 ? `$${value.toFixed(4)}` : `$${value.toFixed(2)}`
+  return value <= 0 ? '$0.00' : value < 0.01 ? `$${value.toFixed(4)}` : `$${value.toFixed(2)}`
 }
 
 export function formatDigestFinopsCostLine(
@@ -282,7 +281,7 @@ export function formatDigestSummaryMarkdown(
     '',
     `## ${params.title} (${params.windowLabel})`,
     `- ${labels.metricTeam}: ${params.activeBots}/${params.totalBots} (${labels.metricTeamDelta(params.pausedBots)})`,
-    `- ${labels.metricDelegations}: ${params.completedDelegations} (${labels.metricDelegationsDelta(params.activeDelegations, params.stalledDelegations)}, ${params.failedDelegations} failed)`,
+    `- ${labels.metricDelegations}: ${params.completedDelegations} (${labels.metricDelegationsDelta(params.activeDelegations, params.stalledDelegations)}, ${labels.metricDelegationsFailed(params.failedDelegations)})`,
     `- ${labels.metricApprovals}: ${params.pendingProposals}`,
     `- ${labels.metricEvents}: ${eventsValue} (${labels.metricEventsDelta(params.failures.length)})`,
     `- ${labels.metricRules}: ${params.activeRules} (${labels.metricRulesDelta(params.circuitBrokenRules)})`

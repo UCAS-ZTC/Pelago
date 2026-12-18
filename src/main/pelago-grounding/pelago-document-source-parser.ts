@@ -9,7 +9,7 @@ import type {
   PdfPageLineRange,
   PdfTextExtractOptions
 } from '../google/google-pdf-text-worker-protocol'
-import { readDirectRegularTextFile } from '../pelago-direct/pelago-direct-file-io'
+import { readDirectRegularTextFileWithBytes } from '../pelago-direct/pelago-direct-file-io'
 import { windowsFsPath } from '../wsl/filesystem/wsl-unc-drive-fs-path'
 import {
   PELAGO_ARTIFACT_MAX_PDF_BYTES,
@@ -241,13 +241,19 @@ export async function readGroundedDocumentFile(
     return extractPptxGroundingSource(rawBytes, displayLabel, maxTextBytes)
   }
 
-  const text = await readDirectRegularTextFile(absolutePath, displayLabel, maxTextBytes)
+  const { text, rawBytes } = await readDirectRegularTextFileWithBytes(
+    absolutePath,
+    displayLabel,
+    maxTextBytes
+  )
+  const rawFileSha256 = sha256Buffer(rawBytes)
   const delimiter = detectTabularDelimiter(absolutePath)
   if (delimiter) {
     return {
       text,
+      rawFileSha256,
       mediaType: delimiter === ',' ? 'text/csv' : 'text/tab-separated-values'
     }
   }
-  return { text }
+  return { text, rawFileSha256 }
 }

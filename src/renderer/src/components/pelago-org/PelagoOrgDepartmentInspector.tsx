@@ -113,17 +113,21 @@ export function PelagoOrgDepartmentInspector({
     parentDeptId: department.deptId
   }).ok
   const assignableBots = bots.filter((bot) => normalizeBotOrg(bot).role !== 'chief')
+  const effectiveHeadBotId =
+    headBotId && assignableBots.some((bot) => bot.id === headBotId) ? headBotId : null
   const memberIds = resolveDepartmentMemberIds(
     liveMemberIds,
     assignableBots,
     memberEdits,
     department.deptId
   )
-  const selectedHeadBot = headBotId ? (bots.find((b) => b.id === headBotId) ?? null) : null
+  const selectedHeadBot = effectiveHeadBotId
+    ? (assignableBots.find((b) => b.id === effectiveHeadBotId) ?? null)
+    : null
   const showPromoteHead =
     selectedHeadBot !== null &&
     normalizeBotOrg(selectedHeadBot).role === 'member' &&
-    headBotId !== department.headBotId
+    effectiveHeadBotId !== department.headBotId
   const kindOptions = defaultKindOptions(terms, t)
   const handleChannelLinkChange = (nextGroupId: string | null) => {
     setLinkedGroupIdDraft(nextGroupId)
@@ -162,7 +166,7 @@ export function PelagoOrgDepartmentInspector({
           kind,
           kindLabel: kind === 'custom' ? kindLabel.trim() || null : null,
           parentDeptId,
-          headBotId,
+          headBotId: effectiveHeadBotId,
           promoteHeadToLead: showPromoteHead ? promoteHeadToLead : false,
           accentToken,
           ...(linkedGroupId !== department.linkedGroupId ? { linkedGroupId } : {}),
@@ -279,10 +283,10 @@ export function PelagoOrgDepartmentInspector({
                   id="pelago-di-head"
                   label={terms.leadLabel}
                   size="sm"
-                  value={headBotId ?? NONE_VALUE}
+                  value={effectiveHeadBotId ?? NONE_VALUE}
                   options={[
                     { value: NONE_VALUE, label: t('ztc.org.dept.vacantHead', 'Vacant') },
-                    ...bots.map((bot) => ({ value: bot.id, label: bot.name }))
+                    ...assignableBots.map((bot) => ({ value: bot.id, label: bot.name }))
                   ]}
                   onValueChange={(v) => setHeadBotId(v === NONE_VALUE ? null : v)}
                 />
@@ -293,7 +297,7 @@ export function PelagoOrgDepartmentInspector({
               <DepartmentMemberChipPicker
                 bots={assignableBots}
                 memberIds={memberIds}
-                headBotId={headBotId}
+                headBotId={effectiveHeadBotId}
                 onAddEmployee={onAddEmployee}
                 onToggle={(botId) =>
                   setMemberEdits((prev) =>

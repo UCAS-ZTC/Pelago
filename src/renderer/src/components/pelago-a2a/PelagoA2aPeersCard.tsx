@@ -15,7 +15,12 @@ import {
   upsertPelagoA2aPeerRpc,
   type PelagoA2aRpcTarget
 } from './pelago-a2a-client'
-import { formatA2aPingSummary, formatA2aTaskResultSummary } from './pelago-a2a-peer-format'
+import {
+  formatA2aErrorMessage,
+  formatA2aPingSummary,
+  formatA2aTaskResultSummary,
+  labelA2aTaskState
+} from './pelago-a2a-peer-format'
 import { PelagoA2aPeerRow } from './PelagoA2aPeerRow'
 
 export function PelagoA2aPeersCard({
@@ -69,9 +74,7 @@ export function PelagoA2aPeersCard({
           await fn()
           onChanged()
         } catch (err) {
-          toast.error(
-            err instanceof Error ? err.message : t('pelago.a2a.opFailed', 'A2A action failed.')
-          )
+          toast.error(formatA2aErrorMessage(err instanceof Error ? err.message : null, t).message)
         }
       },
       () => setBusyId(null)
@@ -275,8 +278,10 @@ export function PelagoA2aPeersCard({
                   const res = await probePelagoA2aPeerRpc(peer.peerId, target)
                   const latencyMs = Math.max(1, Math.round(performance.now() - startedAt))
                   setTestResult({
-                    peerName: `${res.peer.name} (Ping OK)`,
-                    summary: formatA2aPingSummary(res.peer, latencyMs)
+                    peerName: t('pelago.a2a.pingOkTitle', '{{name}} (Ping OK)', {
+                      name: res.peer.name
+                    }),
+                    summary: formatA2aPingSummary(res.peer, latencyMs, t)
                   })
                 })
               }
@@ -287,13 +292,19 @@ export function PelagoA2aPeersCard({
                     {
                       peerId: peer.peerId,
                       ...(firstSkill ? { skillId: firstSkill } : {}),
-                      text: 'Test run from Pelago Cross-Team A2A.'
+                      text: t(
+                        'pelago.a2a.testRunDefaultPrompt',
+                        'Test run from Pelago Cross-Team A2A.'
+                      )
                     },
                     target
                   )
                   setTestResult({
-                    peerName: `${peer.name} (${res.task.status.state})`,
-                    summary: formatA2aTaskResultSummary(res.task)
+                    peerName: t('pelago.a2a.taskResultTitle', '{{name}} ({{state}})', {
+                      name: peer.name,
+                      state: labelA2aTaskState(res.task.status.state, t)
+                    }),
+                    summary: formatA2aTaskResultSummary(res.task, t)
                   })
                 })
               }

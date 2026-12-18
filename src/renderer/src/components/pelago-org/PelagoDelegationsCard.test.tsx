@@ -8,7 +8,8 @@ const mocks = vi.hoisted(() => ({
   openBotChatTab: vi.fn(),
   openBotHomeTab: vi.fn(),
   readHostBots: vi.fn(),
-  refreshBotHost: vi.fn()
+  refreshBotHost: vi.fn(),
+  actOnPelagoDelegationRpc: vi.fn()
 }))
 
 vi.mock('sonner', () => ({
@@ -23,7 +24,7 @@ vi.mock('@/lib/bot-catalog', () => ({
   refreshBotHost: (...args: unknown[]) => mocks.refreshBotHost(...args)
 }))
 vi.mock('./pelago-org-client', () => ({
-  actOnPelagoDelegationRpc: vi.fn()
+  actOnPelagoDelegationRpc: (...args: unknown[]) => mocks.actOnPelagoDelegationRpc(...args)
 }))
 
 import { PelagoDelegationsCard } from './PelagoDelegationsCard'
@@ -116,5 +117,54 @@ describe('PelagoDelegationsCard session jump', () => {
       expect(mocks.openBotHomeTab).toHaveBeenCalledWith(ASSIGNEE_BOT)
     })
     expect(mocks.openBotChatTab).not.toHaveBeenCalled()
+  })
+
+  it('exposes Accept, Rework, and Close actions for escalated delegations and Close/Rework for failed delegations (G-01 & G-02)', async () => {
+    mocks.actOnPelagoDelegationRpc.mockResolvedValue({})
+    const onChanged = vi.fn(async () => {})
+    const { container } = render(
+      <PelagoDelegationsCard
+        target={{ kind: 'local' }}
+        delegations={[
+          makeDelegation({
+            delegationId: 'D-esc',
+            status: 'escalated',
+            lastError: 'Needs founder sign-off',
+            revisionCount: 0,
+            maxRevisions: 3
+          }),
+          makeDelegation({
+            delegationId: 'D-fail',
+            status: 'failed',
+            lastError: 'Upstream 502 error',
+            revisionCount: 3,
+            maxRevisions: 3
+          })
+        ]}
+        botNameById={new Map([['bot-qa', 'QA Bot']])}
+        onChanged={onChanged}
+      />
+    )
+
+    // Escalated row has Accept + Request Rework + Close; Failed at maxRevisions has Close (no Rework)
+    expect(screen.getByRole('button', { name: /^Accept$/i })).toBeTruthy()
+    expect(screen.getAllByRole('button', { name: /Request Rework/i })).toHaveLength(1)
+    const closeButtons = screen.getAllByRole('button', { name: /^Close$/i })
+    expect(closeButtons).toHaveLength(2)
+
+    // Verify 21rem overflow guards & flex-wrap action bars exist
+    const cardEl = container.querySelector('[data-slot="card"]')
+    expect(cardEl?.className).toContain('min-w-0')
+    expect(cardEl?.className).toContain('overflow-hidden')
+    expect(closeButtons[0]?.parentElement?.className).toContain('flex-wrap')
+
+    fireEvent.click(closeButtons[1]!)
+    await waitFor(() => {
+      expect(mocks.actOnPelagoDelegationRpc).toHaveBeenCalledWith(
+        { delegationId: 'D-fail', action: 'cancel' },
+        { kind: 'local' }
+      )
+    })
+    expect(onChanged).toHaveBeenCalledTimes(1)
   })
 })

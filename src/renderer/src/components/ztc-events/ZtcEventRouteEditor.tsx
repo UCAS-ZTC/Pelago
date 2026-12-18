@@ -20,6 +20,42 @@ import type {
 import { ZtcEventRouteActionFields } from './ZtcEventRouteActionFields'
 import { ZtcEventRouteConditionRow } from './ZtcEventRouteConditionRow'
 
+const ROUTE_ACTION_LABEL_SPECS: Readonly<
+  Record<ZtcEventRouteAction['kind'], readonly [string, string]>
+> = {
+  wake_bot: ['ztc.events.editor.route.actionWakeBot', 'Wake Specific Bot'],
+  patch_card: ['ztc.events.editor.route.actionPatchCard', 'Patch Card Chart Point (0-token)'],
+  upsert_card: ['ztc.events.editor.route.actionUpsertCard', 'Upsert Markdown Card (0-token)'],
+  run_automation: ['ztc.events.editor.route.actionRunAutomation', 'Trigger Automation'],
+  run_command: ['ztc.events.editor.route.actionRunCommand', 'Run Local Command'],
+  emit_event: ['ztc.events.editor.route.actionEmitEvent', 'Emit Chained Event'],
+  notify_im: ['ztc.events.editor.route.actionNotifyIm', 'Notify Owner via IM (0-token)'],
+  run_pipeline: ['ztc.events.editor.route.actionRunPipeline', 'Trigger SOP Pipeline']
+}
+
+function resolveRouteNameOnActionSwitch(
+  currentName: string,
+  nextKind: ZtcEventRouteAction['kind'],
+  t: Translate
+): string {
+  const trimmed = currentName.trim()
+  const [nextKey, nextFallback] = ROUTE_ACTION_LABEL_SPECS[nextKind]
+  const nextLabel = t(nextKey, nextFallback)
+  if (!trimmed) {
+    return nextLabel
+  }
+  const emptyDefault = t('ztc.events.editor.route.emptyRouteName', 'Wake Bot on Match')
+  if (trimmed === 'Wake Bot on Match' || trimmed === emptyDefault) {
+    return nextLabel
+  }
+  for (const [key, fallback] of Object.values(ROUTE_ACTION_LABEL_SPECS)) {
+    if (trimmed === fallback || trimmed === t(key, fallback)) {
+      return nextLabel
+    }
+  }
+  return currentName
+}
+
 function isRouteActionKind(value: string): value is ZtcEventRouteAction['kind'] {
   return (
     value === 'wake_bot' ||
@@ -162,6 +198,7 @@ export function ZtcEventRouteEditor({
               }
               onChange({
                 ...route,
+                name: resolveRouteNameOnActionSwitch(route.name, value, t),
                 action: defaultActionForKind(value, firstBotId, cards, t)
               })
             }}

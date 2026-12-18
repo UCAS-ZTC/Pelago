@@ -118,7 +118,7 @@ export function PelagoPipelineAgentStepFields({
         </Select>
       </div>
 
-      <div className="grid grid-cols-1 items-center gap-2 sm:grid-cols-[12rem_minmax(0,1fr)]">
+      <div className="flex flex-col gap-1">
         <Select
           value={node.executionMode ?? 'auto'}
           onValueChange={(val) => onChange({ ...node, executionMode: parseExecutionMode(val) })}

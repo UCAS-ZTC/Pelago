@@ -119,6 +119,7 @@ export function structuredChatNamingDeps(
           const output = await generateText({
             agent: record.provider,
             accountHome: record.accountHome,
+            sessionId: record.sessionId,
             prompt: renderConversationNamePrompt({ firstPrompt }, recipe),
             // Turning it off stops a run that hasn't sent its prompt yet.
             shouldExecute:

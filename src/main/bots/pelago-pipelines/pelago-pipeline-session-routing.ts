@@ -2,6 +2,7 @@
 import { randomUUID } from 'node:crypto'
 import type { Bot, BotAgent } from '../../../shared/bot-types'
 import { botOnSetup } from '../../../shared/bots/bot-agent-setup'
+import { parseModelSpecParts } from '../../../shared/model-fabric/model-fabric-spec-parser'
 import { compareRoutableTiers } from '../../../shared/ztc-bots/pelago-model-policy-resolution'
 import { resolveModelClassification } from '../../../shared/ztc-bots/pelago-model-registry-defaults'
 import type { PelagoRoutableTier } from '../../../shared/ztc-bots/pelago-model-registry-schema'
@@ -26,13 +27,36 @@ export type DelegationSessionRoute = {
   }
 }
 
-function parseModelSpec(spec: string): { providerId?: string; modelId: string } {
+async function parseDelegationModelSpec(
+  spec: string,
+  botAgent: BotAgent
+): Promise<{ providerId?: string; modelId: string }> {
   const trimmed = spec.trim()
-  const atIdx = trimmed.indexOf('@')
-  if (atIdx > 0 && atIdx < trimmed.length - 1) {
-    return { providerId: trimmed.slice(0, atIdx).trim(), modelId: trimmed.slice(atIdx + 1).trim() }
-  }
-  return { modelId: trimmed }
+  const needsStore =
+    (trimmed.includes('/') && !trimmed.includes('@') && !trimmed.includes('::')) ||
+    (trimmed.includes('::') && !trimmed.includes('@'))
+  const snapshot = needsStore
+    ? await getHostModelFabricProviderStore()
+        .listProviders()
+        .catch(() => null)
+    : null
+  const knownProviderIds = snapshot ? new Set(snapshot.providers.map((p) => p.id)) : undefined
+  const knownSlashModelIds = snapshot
+    ? new Set(
+        snapshot.providers.flatMap((p) =>
+          p.models.filter((m) => m.enabled !== false && m.id.includes('/')).map((m) => m.id)
+        )
+      )
+    : undefined
+  const parsed = parseModelSpecParts(trimmed, { knownProviderIds, knownSlashModelIds })
+  const providerId =
+    parsed.providerId &&
+    parsed.providerId === botAgent &&
+    knownProviderIds &&
+    !knownProviderIds.has(parsed.providerId)
+      ? undefined
+      : parsed.providerId
+  return { ...(providerId ? { providerId } : {}), modelId: parsed.modelId ?? trimmed }
 }
 
 function buildBotWithRouting(
@@ -78,7 +102,7 @@ export async function resolveDelegationSessionRoute(args: {
   const routingSource: 'user' | 'bot-self' = hasInteractiveOwnerAuthority ? 'user' : 'bot-self'
 
   if (effectiveModelSpec?.trim()) {
-    const { providerId, modelId } = parseModelSpec(effectiveModelSpec)
+    const { providerId, modelId } = await parseDelegationModelSpec(effectiveModelSpec, bot.agent)
     const overrides = await readModelCatalogOverrides().catch(() => [])
     let resolvedProviderId = providerId
     if (!resolvedProviderId && bot.modelFabric?.providerId) {

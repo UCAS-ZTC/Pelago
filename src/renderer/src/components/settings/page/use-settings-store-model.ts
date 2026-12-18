@@ -32,7 +32,10 @@ import {
 } from '../appearance/fonts/font-suggestions'
 import { useTerminalConfigImport } from '../terminal/configuration/useTerminalConfigImport'
 import { useWarpThemeImport } from '../terminal/themes/useWarpThemeImport'
-import { getInitialMountedSectionIds } from './settings-load-performance'
+import {
+  getInitialMountedSectionIds,
+  resolveInitialSettingsSectionId
+} from './settings-load-performance'
 import { useOptInOnlyExperimentRows } from '../advanced/use-opt-in-only-experiment-rows'
 import {
   buildRepoIdToHostSelection,
@@ -159,11 +162,13 @@ export function useSettingsStoreModel() {
     () => fontSuggestions.filter((font) => font !== DEFAULT_APP_FONT_FAMILY),
     [fontSuggestions]
   )
-  const [activeSectionId, setActiveSectionId] = useState('general')
+  const [activeSectionId, setActiveSectionId] = useState(() =>
+    resolveInitialSettingsSectionId(settings, settingsNavigationTarget, repoIdToRepresentative)
+  )
   const [generalSubPage, setGeneralSubPage] = useState<GeneralSubPage | null>(null)
   const [mcpServerSubPage, setMcpServerSubPage] = useState<McpServerSubPage | null>(null)
-  const [mountedSectionIds, setMountedSectionIds] = useState<Set<string>>(
-    getInitialMountedSectionIds
+  const [mountedSectionIds, setMountedSectionIds] = useState<Set<string>>(() =>
+    getInitialMountedSectionIds(activeSectionId)
   )
   const [pendingNavRequestTick, setPendingNavRequestTick] = useState(0)
   const [highlightedSettingsTarget, setHighlightedSettingsTarget] = useState<{ id: string } | null>(

@@ -97,14 +97,14 @@ export function PelagoPipelineEvalReportCard({
             {(report.aggregate.avgTrajectoryMatchRate * 100).toFixed(0)}%
           </div>
         </div>
-        <div className="rounded-lg border bg-muted/20 p-2">
+        <div className="min-w-0 rounded-lg border bg-muted/20 p-2">
           <div className="text-3xs text-muted-foreground">
             {t('pelago.pipelines.evalCostCompare', 'Cost (Base → Cand)')}
           </div>
-          <div className="mt-0.5 flex items-center gap-1 font-mono text-2xs font-medium tabular-nums text-foreground">
-            <span>${report.aggregate.totalBaselineCostUsd.toFixed(4)}</span>
-            <ArrowRight className="size-2.5 text-muted-foreground" aria-hidden />
-            <span>${report.aggregate.totalCandidateCostUsd.toFixed(4)}</span>
+          <div className="mt-0.5 flex flex-wrap items-center gap-1 font-mono text-2xs font-medium tabular-nums text-foreground">
+            <span className="min-w-0">${report.aggregate.totalBaselineCostUsd.toFixed(4)}</span>
+            <ArrowRight className="size-2.5 shrink-0 text-muted-foreground" aria-hidden />
+            <span className="min-w-0">${report.aggregate.totalCandidateCostUsd.toFixed(4)}</span>
           </div>
         </div>
       </div>

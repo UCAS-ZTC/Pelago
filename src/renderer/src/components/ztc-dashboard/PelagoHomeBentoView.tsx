@@ -8,7 +8,10 @@ import {
 } from '@/pelago-shell/PelagoBriefingEmptyAndHeader'
 import type { ZtcDashboardSection } from '@/store/slices/ui/ui-slice-contract-core'
 import type { Bot } from '../../../../shared/bot-types'
-import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
+import {
+  LOCAL_EXECUTION_HOST_ID,
+  type ExecutionHostId
+} from '../../../../shared/execution-host/execution-host'
 import type { ZtcCardRecord } from '../../../../shared/ztc-cards/ztc-card-types'
 import type { ZtcEventRule } from '../../../../shared/ztc-events/ztc-event-types'
 import { PelagoDepartmentEfficiencyCard } from '../pelago-org/PelagoDepartmentEfficiencyCard'
@@ -129,19 +132,29 @@ export function PelagoHomeBentoView({
   const activeDelegations = delegations.filter((d) =>
     ACTIVE_DELEGATION_STATUSES.has(d.status)
   ).length
-  const hasAttentionDelegation = delegations.some((d) =>
+  const attentionDelegationCount = delegations.filter((d) =>
     ATTENTION_DELEGATION_STATUSES.has(d.status)
+  ).length
+  const hostAccessRequestCount = accessRequests.filter((request) => request.hostId === hostId).length
+  let botNeedsYouCount = 0
+  for (const count of needsYouByBotId.values()) {
+    botNeedsYouCount += count
+  }
+  const blockedCodingAgentCount = dashboard.cards.filter(
+    (card) =>
+      card.bucket === 'attention' && (card.executionHostId ?? LOCAL_EXECUTION_HOST_ID) === hostId
+  ).length
+  const pendingProposalCount = Math.max(
+    pendingApprovalCount,
+    orgState?.pendingProposals?.length ?? 0
   )
-  const hasHostAccessRequest = accessRequests.some((request) => request.hostId === hostId)
-  const hasBotNeedsYou = needsYouByBotId.size > 0
-  const hasBlockedCodingAgent = dashboard.cards.some((card) => card.bucket === 'attention')
-  const hasNeedsYouInboxItems =
-    pendingApprovalCount > 0 ||
-    (orgState?.pendingProposals?.length ?? 0) > 0 ||
-    hasAttentionDelegation ||
-    hasHostAccessRequest ||
-    hasBotNeedsYou ||
-    hasBlockedCodingAgent
+  const totalNeedsYouCount =
+    pendingProposalCount +
+    attentionDelegationCount +
+    hostAccessRequestCount +
+    botNeedsYouCount +
+    blockedCodingAgentCount
+  const hasNeedsYouInboxItems = totalNeedsYouCount > 0
   const hasOrgActivity = pendingApprovalCount > 0 || activeDelegations > 0 || hasNeedsYouInboxItems
 
   if (initialLoading && cards.length === 0 && !hasOrgActivity && !error) {
@@ -236,6 +249,9 @@ export function PelagoHomeBentoView({
       target={target}
       offline={offline}
       hasChief={chiefBot !== null}
+      chiefPaused={Boolean(chiefBot?.paused)}
+      chiefName={chiefBot?.name ?? null}
+      rawTerminology={orgState?.orgTerminology}
       digestBusy={digestBusy}
       digestUnavailable={digestUnavailable}
       filtersActive={filtersActive}
@@ -263,7 +279,7 @@ export function PelagoHomeBentoView({
           hostId={hostId}
           rawTerminology={orgState?.orgTerminology}
           botCount={bots.length}
-          pendingApprovalCount={pendingApprovalCount}
+          pendingApprovalCount={totalNeedsYouCount}
           activeDelegationCount={activeDelegations}
           showOverview={showOverview}
           refreshBusy={refreshBusy}

@@ -169,22 +169,38 @@ export async function tryExecuteGroundedExtractStep(args: {
     rawSavedTier === 'economy' || rawSavedTier === 'balanced' || rawSavedTier === 'frontier'
       ? rawSavedTier
       : clampedTier
-  const estimatedCost =
-    saved.modelUsed?.costUsd && saved.modelUsed.costUsd > 0
-      ? saved.modelUsed.costUsd
-      : saved.modelUsed?.modelId
-        ? computeUsageEventCost({
-            agent: bot.agent,
-            model: saved.modelUsed.modelId,
-            tierOverride: costTier,
-            overrides: [],
-            inputTokens: Math.ceil((source.text.length + instructions.length) / 4),
-            outputTokens: Math.ceil(
-              (summaryText.length + JSON.stringify(dataPart ?? {}).length) / 4
-            ),
-            isModelFabric: true
-          }).costUsd
-        : 0
+  const hasMeasuredUsage =
+    typeof saved.modelUsed?.inputTokens === 'number' ||
+    typeof saved.modelUsed?.outputTokens === 'number'
+  const fallbackInputTokens = Math.ceil((source.text.length + instructions.length) / 4)
+  const fallbackOutputTokens = Math.ceil(
+    (summaryText.length + JSON.stringify(dataPart ?? {}).length) / 4
+  )
+  const inputTokens = hasMeasuredUsage ? (saved.modelUsed?.inputTokens ?? 0) : fallbackInputTokens
+  const outputTokens = hasMeasuredUsage
+    ? (saved.modelUsed?.outputTokens ?? 0)
+    : fallbackOutputTokens
+  const cachedTokens = saved.modelUsed?.cachedInputTokens ?? 0
+  const hasRecordedCost =
+    typeof saved.modelUsed?.costUsd === 'number' &&
+    Number.isFinite(saved.modelUsed.costUsd) &&
+    saved.modelUsed.costUsd >= 0
+  const estimatedCost = hasRecordedCost
+    ? saved.modelUsed!.costUsd!
+    : saved.modelUsed?.modelId
+      ? computeUsageEventCost({
+          agent: bot.agent,
+          providerId: saved.modelUsed.providerId,
+          model: saved.modelUsed.modelId,
+          tierOverride: costTier,
+          overrides: [],
+          inputTokens,
+          outputTokens,
+          ...(cachedTokens > 0 ? { cacheReadTokens: cachedTokens } : {}),
+          tokensEstimated: !hasMeasuredUsage,
+          isModelFabric: true
+        }).costUsd
+      : 0
   return {
     executionMode: 'direct_http',
     botId: bot.id,
@@ -200,6 +216,16 @@ export async function tryExecuteGroundedExtractStep(args: {
     },
     artifactIds: [saved.artifactId],
     verification: saved.verification,
-    costUsd: estimatedCost
+    costUsd: estimatedCost,
+    ...(hasMeasuredUsage || saved.modelUsed?.modelId
+      ? {
+          usage: {
+            inputTokens,
+            outputTokens,
+            ...(cachedTokens > 0 ? { cachedTokens } : {}),
+            ...(!hasMeasuredUsage ? { estimated: true } : {})
+          }
+        }
+      : {})
   }
 }

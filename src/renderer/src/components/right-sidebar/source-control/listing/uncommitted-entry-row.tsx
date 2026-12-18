@@ -115,13 +115,17 @@ export const UncommittedEntryRow = React.memo(function UncommittedEntryRow({
       }}
     >
       <div
+        role="button"
+        tabIndex={0}
+        aria-current={isOpenFile ? 'true' : undefined}
+        aria-expanded={submoduleExpansion ? submoduleExpansion.isExpanded : undefined}
         data-testid="source-control-entry"
         data-source-control-path={entry.path}
         data-source-control-area={entry.area}
         // Open-file accents outrank bulk selection so the active file stays identifiable.
         data-current={isOpenFile ? 'true' : undefined}
         className={cn(
-          'group relative flex cursor-pointer items-center gap-1 pr-3 py-1 transition-colors',
+          'group relative flex cursor-pointer items-center gap-1 pr-3 py-1 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring',
           getSourceControlRowHighlightClass(isOpenFile),
           !isOpenFile && selected && 'bg-accent/60'
         )}
@@ -138,6 +142,19 @@ export const UncommittedEntryRow = React.memo(function UncommittedEntryRow({
           e.dataTransfer.setData(WORKSPACE_FILE_PATH_MIME, absolutePath)
           writeWorkspaceFileDragSourceForWorkspace(e.dataTransfer, currentWorktreeId)
           e.dataTransfer.effectAllowed = 'copy'
+        }}
+        onKeyDown={(e) => {
+          if (e.target !== e.currentTarget) {
+            return
+          }
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault()
+            if (submoduleExpansion) {
+              submoduleExpansion.onToggle()
+              return
+            }
+            onOpen(entry)
+          }
         }}
         onClick={(e) => {
           if (submoduleExpansion) {

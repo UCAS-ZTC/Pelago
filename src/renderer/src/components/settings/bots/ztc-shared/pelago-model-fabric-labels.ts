@@ -133,11 +133,11 @@ export function modelFabricCacheAffinityLabel(
 }
 
 export function buildUniqueRouteGroupId(seed: string, existingIds: ReadonlySet<string>): string {
-  const base = buildUniqueProviderId(seed || 'group', existingIds)
+  const base = buildUniqueProviderId(seed, existingIds, 'group')
   if (!isReservedRouteGroupProviderId(base)) {
     return base
   }
-  return buildUniqueProviderId('route-group', existingIds)
+  return buildUniqueProviderId('route-group', existingIds, 'route-group')
 }
 
 export function modelFabricPresetLabel(t: Translate, preset: ModelFabricPreset): string {
@@ -274,13 +274,17 @@ export function providerNeedsApiKey(provider: ModelFabricProvider): boolean {
   return provider.authHeaderMode !== 'none' && countActiveProviderKeys(provider) === 0
 }
 
-export function buildUniqueProviderId(seed: string, existingIds: ReadonlySet<string>): string {
+export function buildUniqueProviderId(
+  seed: string,
+  existingIds: ReadonlySet<string>,
+  fallback = 'provider'
+): string {
   const cleaned = seed
     .toLowerCase()
     .replace(/[^a-z0-9_-]+/g, '-')
     .replace(/^[^a-z0-9]+|[-_]+$/g, '')
     .slice(0, 48)
-  const base = cleaned && isSafeModelFabricProviderId(cleaned) ? cleaned : 'provider'
+  const base = cleaned && isSafeModelFabricProviderId(cleaned) ? cleaned : fallback
   if (!existingIds.has(base)) {
     return base
   }

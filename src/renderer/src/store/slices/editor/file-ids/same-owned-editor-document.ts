@@ -1,7 +1,7 @@
 // Which open records show the same document as a closing one, so its close takes them too.
 
 import type { OpenFile } from '../types/open-file'
-import { isSameEditorOwner } from './editor-file-ids'
+import { areSameEditorFilePath, isSameEditorOwner } from './editor-file-ids'
 import { authorityKey } from '../../../../../../shared/execution-host/host-authority'
 
 function isSameDocumentOwner(candidate: OpenFile, closedFile: OpenFile): boolean {
@@ -9,7 +9,7 @@ function isSameDocumentOwner(candidate: OpenFile, closedFile: OpenFile): boolean
   const actualRoute = candidate.operationProvenance?.generation.route
   return (
     isSameEditorOwner(candidate, closedFile.worktreeId, closedFile.runtimeEnvironmentId) &&
-    candidate.filePath === closedFile.filePath &&
+    areSameEditorFilePath(candidate.filePath, closedFile.filePath) &&
     candidate.externalSshTargetId === closedFile.externalSshTargetId &&
     actualRoute?.executionHostId === expectedRoute?.executionHostId &&
     actualRoute?.runtimeEnvironmentId === expectedRoute?.runtimeEnvironmentId

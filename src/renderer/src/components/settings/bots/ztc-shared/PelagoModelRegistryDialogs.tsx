@@ -53,7 +53,7 @@ export function PelagoModelPolicyDefaultsBar({
               value={policy.routingMode ?? 'autonomous'}
               onValueChange={(value) => onUpdate({ routingMode: value as PelagoRoutingMode })}
             >
-              <SelectTrigger id={`${idPrefix}-mode`} size="sm" className="w-32">
+              <SelectTrigger id={`${idPrefix}-mode`} size="sm" className="min-w-36">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

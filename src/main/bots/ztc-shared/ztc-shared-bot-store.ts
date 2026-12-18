@@ -11,6 +11,8 @@ import { getDiskBaselineSignature } from '../../../shared/file-write/disk-baseli
 import {
   buildLocalizedSharedMemorySeed,
   buildLocalizedSharedSoulSeed,
+  isDefaultZtcSharedMemory,
+  isDefaultZtcSharedSoul,
   ZTC_SHARED_FOLDER_NAME,
   ZTC_SHARED_MEMORY_BOT_ID,
   ZTC_SHARED_MEMORY_FILE,
@@ -115,8 +117,31 @@ export async function readZtcSharedSnapshot(
       : fs.readText(join(folder, ZTC_SHARED_MEMORY_FILE)),
     fs.listNames(join(folder, 'memory'))
   ])
-  const soul = soulRaw ?? buildLocalizedSharedSoulSeed(locale)
-  const memory = memoryRaw ?? buildLocalizedSharedMemorySeed(locale)
+  const localizedSoulSeed = buildLocalizedSharedSoulSeed(locale)
+  const localizedMemorySeed = buildLocalizedSharedMemorySeed(locale)
+  const upgradeSeed = async (
+    fileName: typeof ZTC_SHARED_SOUL_FILE | typeof ZTC_SHARED_MEMORY_FILE,
+    raw: string | null,
+    localized: string,
+    isDefault: (text: string | null | undefined) => boolean
+  ): Promise<string> => {
+    if (!locale || raw === null || !isDefault(raw) || raw.trim() === localized.trim()) {
+      return raw ?? localized
+    }
+    try {
+      await (useSafeLocal
+        ? writeSafeZtcSharedFile(fileName, localized, botsRoot)
+        : fs.writeText(join(folder, fileName), localized))
+      return localized
+    } catch {
+      return raw
+    }
+  }
+  const [soul, memory] = await Promise.all([
+    upgradeSeed(ZTC_SHARED_SOUL_FILE, soulRaw, localizedSoulSeed, isDefaultZtcSharedSoul),
+    upgradeSeed(ZTC_SHARED_MEMORY_FILE, memoryRaw, localizedMemorySeed, isDefaultZtcSharedMemory)
+  ])
+
   return {
     folder,
     soul,

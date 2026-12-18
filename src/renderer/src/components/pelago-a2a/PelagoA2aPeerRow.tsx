@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { useTranslate } from '@/i18n/use-translate'
 import type { PelagoA2aPeerConfig } from '../../../../shared/pelago-a2a/pelago-a2a-contract'
+import { formatA2aErrorMessage } from './pelago-a2a-peer-format'
 
 export function PelagoA2aPeerRow(props: {
   peer: PelagoA2aPeerConfig
@@ -103,7 +104,17 @@ export function PelagoA2aPeerRow(props: {
         </div>
       </div>
       {peer.lastProbeError ? (
-        <div className="text-3xs text-destructive">{peer.lastProbeError}</div>
+        (() => {
+          const formatted = formatA2aErrorMessage(peer.lastProbeError, t)
+          return (
+            <div className="min-w-0 break-words text-3xs text-destructive">
+              <div>{formatted.message}</div>
+              {formatted.detail ? (
+                <div className="mt-0.5 break-all font-mono opacity-80">{formatted.detail}</div>
+              ) : null}
+            </div>
+          )
+        })()
       ) : null}
       {peer.cachedCard && peer.cachedCard.skills.length > 0 ? (
         <div className="flex flex-wrap gap-1 pt-0.5">

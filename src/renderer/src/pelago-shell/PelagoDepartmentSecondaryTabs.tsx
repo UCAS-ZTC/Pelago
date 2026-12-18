@@ -19,8 +19,10 @@ import { startBotGroupThread } from '@/lib/bot-group-catalog'
 import { runWithFinally } from '@/lib/run-with-finally'
 import { selectFolderWorkspaceOnHost } from '@/store/folder-workspaces/folder-workspace-record-index'
 import { useAppStore } from '@/store/index'
+import type { Bot } from '../../../shared/bot-types'
 import type { BotGroup } from '../../../shared/bots/bot-group'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../shared/execution-host/execution-host'
+import { PelagoDepartmentArtifactsSection } from './PelagoDepartmentArtifactsSection'
 import type { PelagoDrawerJumpFn } from './PelagoEmployeeOverviewTab'
 
 export function PelagoDepartmentMemoryTab({
@@ -79,6 +81,8 @@ export function PelagoDepartmentMemoryTab({
 
 export function PelagoDepartmentWorkspaceTab({
   group,
+  roomGroup,
+  sameHostBots,
   hostLabel,
   worktreeId,
   offline,
@@ -86,6 +90,8 @@ export function PelagoDepartmentWorkspaceTab({
   onAfterNavigate
 }: {
   group: BotGroup
+  roomGroup?: BotGroup
+  sameHostBots?: readonly Bot[]
   hostLabel: string | null
   worktreeId: string | null
   offline: boolean
@@ -167,6 +173,15 @@ export function PelagoDepartmentWorkspaceTab({
 
   return (
     <>
+      <PelagoDepartmentArtifactsSection
+        group={group}
+        roomGroup={roomGroup}
+        sameHostBots={sameHostBots}
+        worktreeId={worktreeId}
+        offline={offline}
+        onJump={onJump}
+      />
+
       <section className="space-y-2">
         <div className="flex items-center gap-1.5 text-3xs font-semibold uppercase tracking-wider text-muted-foreground">
           <FolderOpen className="size-3" aria-hidden />

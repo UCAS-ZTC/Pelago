@@ -10,6 +10,7 @@ import { useAppStore } from '@/store'
 import type { ZtcEventDispatchRecord, ZtcEventTrace } from '../../../../shared/ztc-events/ztc-event-types'
 import { requestFocusPipelineRun } from '../pelago-pipelines/pelago-pipeline-run-focus'
 import { getZtcEventTrace, replayZtcEvent, type ZtcEventsRpcTarget } from './ztc-events-client'
+import { translateEventTriggerLabel } from './ZtcEventRulePresets'
 
 function extractLinkedPipelineRunId(dsp: ZtcEventDispatchRecord): string | null {
   if (typeof dsp.metadata?.runId === 'string' && dsp.metadata.runId.trim()) {
@@ -168,7 +169,7 @@ export function ZtcEventTraceSheet({
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex min-w-0 items-center gap-1.5">
                       <Badge variant="secondary" title={event.type}>
-                        {t(`ztc.events.editor.triggerLabels.${event.type}`, event.type)}
+                        {translateEventTriggerLabel(t, event.type)}
                       </Badge>
                       <Badge variant="referenceLabel">
                         {t('ztc.events.depthBadge', 'depth {{depth}}', { depth: event.depth })}

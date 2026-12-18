@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { getUnavailableKeybindingActionIds } from './keybinding-feature-gates'
 import { resolveWindowShortcutAction } from '../../shared/keybindings/window-shortcut-policy'
+import { getUserKeybindingsPath, resolveUserHomePath } from './keybinding-file'
 import { KeybindingService } from './keybinding-service'
 
 const homes: string[] = []
@@ -40,5 +41,44 @@ describe('KeybindingService dispatch overrides', () => {
     expect(resolveWindowShortcutAction(chord, 'darwin', service.getOverrides())).toEqual({
       type: 'toggleAgentDashboard'
     })
+  })
+})
+
+describe('[E-05] resolveUserHomePath', () => {
+  it('respects isolated USERPROFILE or Windows HOME instead of leaking the real host profile', () => {
+    expect(
+      resolveUserHomePath(
+        'C:\\Users\\ADMIN',
+        { USERPROFILE: 'D:\\isolated\\profile', HOME: 'D:\\isolated\\profile' },
+        'win32'
+      )
+    ).toBe('D:\\isolated\\profile')
+
+    expect(
+      resolveUserHomePath(
+        'C:\\Users\\ADMIN',
+        { USERPROFILE: 'C:\\Users\\ADMIN', HOME: 'D:\\isolated\\home-only' },
+        'win32'
+      )
+    ).toBe('D:\\isolated\\home-only')
+
+    // Ignores MSYS/Git Bash POSIX-style HOME on Windows when USERPROFILE is the real profile.
+    expect(
+      resolveUserHomePath(
+        'C:\\Users\\ADMIN',
+        { USERPROFILE: 'C:\\Users\\ADMIN', HOME: '/c/Users/ADMIN' },
+        'win32'
+      )
+    ).toBe('C:\\Users\\ADMIN')
+
+    expect(
+      resolveUserHomePath('/home/realuser', { HOME: '/tmp/isolated-home' }, 'linux')
+    ).toBe('/tmp/isolated-home')
+
+    expect(
+      getUserKeybindingsPath(
+        resolveUserHomePath('C:\\Users\\ADMIN', { USERPROFILE: 'D:\\isolated\\qa' }, 'win32')
+      )
+    ).toBe(join('D:\\isolated\\qa', '.orca', 'keybindings.json'))
   })
 })

@@ -85,6 +85,7 @@ export async function evaluateGroundingGate(
       gateKind: 'grounding',
       passed: false,
       reason: 'No VerifiedArtifact produced for grounding check.',
+      reasonCode: 'grounding_no_artifact',
       evaluatedAt: now
     }
   }
@@ -94,6 +95,8 @@ export async function evaluateGroundingGate(
       gateKind: 'grounding',
       passed: false,
       reason: `Referenced VerifiedArtifacts missing or expired (${summaries.length}/${uniqueIds.length} found).`,
+      reasonCode: 'grounding_missing_artifacts',
+      reasonParams: { found: summaries.length, total: uniqueIds.length },
       evaluatedAt: now
     }
   }
@@ -103,6 +106,7 @@ export async function evaluateGroundingGate(
       gateKind: 'grounding',
       passed: false,
       reason: 'Could not compute grounding verification summary.',
+      reasonCode: 'grounding_summary_failed',
       evaluatedAt: now
     }
   }
@@ -146,12 +150,18 @@ export async function evaluateGroundingGate(
     }
   }
   const passed = failures.length === 0
+  const pct = (agg.groundingRate * 100).toFixed(0)
+  const detail = failures.join('; ')
   return {
     gateKind: 'grounding',
     passed,
     reason: passed
-      ? `Passed · groundingRate ${(agg.groundingRate * 100).toFixed(0)}% (${agg.groundedCount}/${agg.totalClaims} claims)`
-      : `Grounding gate missed: ${failures.join('; ')}`,
+      ? `Passed · groundingRate ${pct}% (${agg.groundedCount}/${agg.totalClaims} claims)`
+      : `Grounding gate missed: ${detail}`,
+    reasonCode: passed ? 'grounding_passed' : 'grounding_failed',
+    reasonParams: passed
+      ? { pct, grounded: agg.groundedCount, total: agg.totalClaims }
+      : { detail },
     ...(agg.ungroundedTexts.length > 0 ? { ungroundedTexts: agg.ungroundedTexts } : {}),
     ...(staleSources.length > 0 ? { staleSources } : {}),
     evaluatedAt: now

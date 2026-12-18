@@ -17,47 +17,21 @@ import type {
   PelagoPipelineGateStepNode
 } from '../../../../shared/ztc-bots/pelago-pipeline-contract'
 import { PelagoPipelineJsonPathGateFields } from './PelagoPipelineJsonPathGateFields'
+import {
+  buildGatePresetNode,
+  buildSwitchedGateNode,
+  parseBoundedDecimal,
+  parseBoundedInt,
+  parseBoundedTimeoutMs,
+  parseGateKind,
+  parseGateOnFail,
+  parseInRangeDecimal,
+  parseInRangeInt,
+  parseInRangeTimeoutMs,
+  type PelagoGatePresetId
+} from './pelago-pipeline-gate-helpers'
 
-const GATE_KINDS: readonly PelagoPipelineGateSpec['kind'][] = [
-  'grounding',
-  'json_path',
-  'shell',
-  'human_approval'
-]
-const GATE_ON_FAIL_MODES: readonly PelagoPipelineGateStepNode['onFail'][] = [
-  'fail',
-  'pause',
-  'loop_continue'
-]
-
-const parseGateKind = (raw: string): PelagoPipelineGateSpec['kind'] =>
-  GATE_KINDS.find((k) => k === raw) ?? 'grounding'
-const parseOnFail = (raw: string): PelagoPipelineGateStepNode['onFail'] =>
-  GATE_ON_FAIL_MODES.find((m) => m === raw) ?? 'pause'
-
-function parseBoundedTimeoutMs(raw: string, min: number, max: number): number | undefined {
-  const trimmed = raw.trim()
-  if (!trimmed) {
-    return undefined
-  }
-  const num = Math.round(Number(trimmed))
-  return Number.isFinite(num) ? Math.max(min, Math.min(max, num)) : undefined
-}
-
-function parseInRangeTimeoutMs(
-  raw: string,
-  min: number,
-  max: number
-): { commit: boolean; value: number | undefined } {
-  const trimmed = raw.trim()
-  if (!trimmed) {
-    return { commit: true, value: undefined }
-  }
-  const num = Math.round(Number(trimmed))
-  return Number.isFinite(num) && num >= min && num <= max
-    ? { commit: true, value: num }
-    : { commit: false, value: undefined }
-}
+type ScopedDraft = { key: string; value: string } | null
 
 export function PelagoPipelineGateFields({
   node,
@@ -70,15 +44,26 @@ export function PelagoPipelineGateFields({
 }): React.JSX.Element {
   const t = useTranslate()
   const { gate } = node
-  const [timeoutDraft, setTimeoutDraft] = useState<{ key: string; value: string } | null>(null)
-  const timeoutDraftKey = `${node.id}:${gate.kind}`
-  const activeTimeoutDraft = timeoutDraft?.key === timeoutDraftKey ? timeoutDraft.value : null
+  const [timeoutDraft, setTimeoutDraft] = useState<ScopedDraft>(null)
+  const [minRateDraft, setMinRateDraft] = useState<ScopedDraft>(null)
+  const [maxUngroundedDraft, setMaxUngroundedDraft] = useState<ScopedDraft>(null)
+  const draftKey = `${node.id}:${gate.kind}`
+  const activeTimeoutDraft = timeoutDraft?.key === draftKey ? timeoutDraft.value : null
+  const activeMinRateDraft = minRateDraft?.key === draftKey ? minRateDraft.value : null
+  const activeMaxUngroundedDraft =
+    maxUngroundedDraft?.key === draftKey ? maxUngroundedDraft.value : null
+
+  const clearDrafts = () => {
+    setTimeoutDraft(null)
+    setMinRateDraft(null)
+    setMaxUngroundedDraft(null)
+  }
 
   const handleTimeoutChange = (raw: string, min: number, max: number) => {
     if (gate.kind !== 'shell' && gate.kind !== 'human_approval') {
       return
     }
-    setTimeoutDraft({ key: timeoutDraftKey, value: raw })
+    setTimeoutDraft({ key: draftKey, value: raw })
     const parsed = parseInRangeTimeoutMs(raw, min, max)
     if (parsed.commit) {
       onChange({ ...node, gate: { ...gate, timeoutMs: parsed.value } })
@@ -96,77 +81,58 @@ export function PelagoPipelineGateFields({
     }
   }
 
-  const applyPreset = (
-    preset: 'grounding90' | 'zeroUngrounded' | 'score90' | 'okTrue' | 'approval'
-  ) => {
-    setTimeoutDraft(null)
-    if (preset === 'grounding90') {
-      onChange({
-        ...node,
-        title: t('pelago.pipelines.presetGrounding90', '0-Token Grounding >= 90%'),
-        gate: { kind: 'grounding', minGroundingRate: 0.9, requireSchemaValid: true },
-        onFail: insideLoop ? 'loop_continue' : 'pause'
-      })
-    } else if (preset === 'zeroUngrounded') {
-      onChange({
-        ...node,
-        title: t('pelago.pipelines.presetZeroUngrounded', '0-Token Zero Ungrounded Claims'),
-        gate: {
-          kind: 'grounding',
-          minGroundingRate: 1,
-          maxUngroundedCount: 0,
-          requireSchemaValid: true,
-          requiredVerdict: 'verified'
-        },
-        onFail: insideLoop ? 'loop_continue' : 'fail'
-      })
-    } else if (preset === 'score90') {
-      onChange({
-        ...node,
-        title: t('pelago.pipelines.presetScore90', '0-Token Score >= 90'),
-        gate: { kind: 'json_path', condition: { path: 'output.score', op: '>=', value: 90 } },
-        onFail: insideLoop ? 'loop_continue' : 'fail'
-      })
-    } else if (preset === 'okTrue') {
-      onChange({
-        ...node,
-        title: t('pelago.pipelines.presetOkTrue', '0-Token output.ok = true'),
-        gate: { kind: 'json_path', condition: { path: 'output.ok', op: '=', value: true } },
-        onFail: insideLoop ? 'loop_continue' : 'fail'
-      })
-    } else {
-      onChange({
-        ...node,
-        title: t('pelago.pipelines.presetApproval', 'Founder Approval Gate'),
-        gate: {
-          kind: 'human_approval',
-          title: t('pelago.pipelines.approvalTitleDefault', 'Approve before continuing'),
-          promptTemplate: '{{prev.summary}}'
-        },
-        onFail: 'pause'
-      })
+  const handleMinRateChange = (raw: string) => {
+    if (gate.kind !== 'grounding') {
+      return
+    }
+    setMinRateDraft({ key: draftKey, value: raw })
+    const parsed = parseInRangeDecimal(raw, 0, 1)
+    if (parsed.commit) {
+      onChange({ ...node, gate: { ...gate, minGroundingRate: parsed.value } })
     }
   }
 
-  const switchGateKind = (kind: PelagoPipelineGateSpec['kind']) => {
-    setTimeoutDraft(null)
-    if (kind === 'grounding') {
-      onChange({ ...node, gate: { kind: 'grounding', minGroundingRate: 0.9, requireSchemaValid: true } })
-    } else if (kind === 'json_path') {
-      onChange({ ...node, gate: { kind: 'json_path', condition: { path: 'output.ok', op: '=', value: true } } })
-    } else if (kind === 'shell') {
-      onChange({ ...node, gate: { kind: 'shell', command: 'echo ok', expectedExitCode: 0 } })
-    } else {
-      onChange({
-        ...node,
-        gate: {
-          kind: 'human_approval',
-          title: t('pelago.pipelines.approvalSignoffDefault', 'Owner sign-off'),
-          promptTemplate: '{{prev.summary}}'
-        },
-        onFail: 'pause'
-      })
+  const handleMinRateBlur = () => {
+    if (gate.kind !== 'grounding' || activeMinRateDraft === null) {
+      return
     }
+    const clamped = parseBoundedDecimal(activeMinRateDraft, 0, 1)
+    setMinRateDraft(null)
+    if (clamped !== undefined && clamped !== gate.minGroundingRate) {
+      onChange({ ...node, gate: { ...gate, minGroundingRate: clamped } })
+    }
+  }
+
+  const handleMaxUngroundedChange = (raw: string) => {
+    if (gate.kind !== 'grounding') {
+      return
+    }
+    setMaxUngroundedDraft({ key: draftKey, value: raw })
+    const parsed = parseInRangeInt(raw, 0, 500)
+    if (parsed.commit) {
+      onChange({ ...node, gate: { ...gate, maxUngroundedCount: parsed.value } })
+    }
+  }
+
+  const handleMaxUngroundedBlur = () => {
+    if (gate.kind !== 'grounding' || activeMaxUngroundedDraft === null) {
+      return
+    }
+    const clamped = parseBoundedInt(activeMaxUngroundedDraft, 0, 500)
+    setMaxUngroundedDraft(null)
+    if (clamped !== undefined && clamped !== gate.maxUngroundedCount) {
+      onChange({ ...node, gate: { ...gate, maxUngroundedCount: clamped } })
+    }
+  }
+
+  const applyPreset = (preset: PelagoGatePresetId) => {
+    clearDrafts()
+    onChange(buildGatePresetNode(node, preset, insideLoop, t))
+  }
+
+  const switchGateKind = (kind: PelagoPipelineGateSpec['kind']) => {
+    clearDrafts()
+    onChange(buildSwitchedGateNode(node, kind, t))
   }
 
   return (
@@ -226,7 +192,7 @@ export function PelagoPipelineGateFields({
           </span>
           <Select
             value={node.onFail}
-            onValueChange={(val) => onChange({ ...node, onFail: parseOnFail(val) })}
+            onValueChange={(val) => onChange({ ...node, onFail: parseGateOnFail(val) })}
           >
             <SelectTrigger size="sm" density="compact" className="w-full">
               <SelectValue />
@@ -256,20 +222,12 @@ export function PelagoPipelineGateFields({
             </span>
             <Input
               density="compact"
-              type="number"
-              min={0}
-              max={1}
-              step={0.05}
-              value={gate.minGroundingRate ?? 0.9}
-              onChange={(e) =>
-                onChange({
-                  ...node,
-                  gate: {
-                    ...gate,
-                    minGroundingRate: Math.max(0, Math.min(1, Number(e.target.value) || 0))
-                  }
-                })
-              }
+              type="text"
+              inputMode="decimal"
+              value={activeMinRateDraft ?? String(gate.minGroundingRate ?? 0.9)}
+              placeholder="0.9"
+              onChange={(e) => handleMinRateChange(e.target.value)}
+              onBlur={handleMinRateBlur}
             />
           </label>
           <label className="flex flex-col gap-1">
@@ -278,19 +236,12 @@ export function PelagoPipelineGateFields({
             </span>
             <Input
               density="compact"
-              type="number"
-              min={0}
-              max={500}
-              value={gate.maxUngroundedCount ?? 0}
-              onChange={(e) =>
-                onChange({
-                  ...node,
-                  gate: {
-                    ...gate,
-                    maxUngroundedCount: Math.max(0, Math.round(Number(e.target.value) || 0))
-                  }
-                })
-              }
+              type="text"
+              inputMode="numeric"
+              value={activeMaxUngroundedDraft ?? String(gate.maxUngroundedCount ?? 0)}
+              placeholder="0"
+              onChange={(e) => handleMaxUngroundedChange(e.target.value)}
+              onBlur={handleMaxUngroundedBlur}
             />
           </label>
         </div>

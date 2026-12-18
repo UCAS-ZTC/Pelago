@@ -196,7 +196,17 @@ export function SettingsSidebar({
     if (isSearching) {
       return
     }
-    scrollActiveSettingsNavItemIntoView(navScrollRef.current)
+    const container = navScrollRef.current
+    const focused = document.activeElement
+    if (
+      container &&
+      focused instanceof HTMLElement &&
+      container.contains(focused) &&
+      focused.getAttribute('data-current') !== 'true'
+    ) {
+      focused.blur()
+    }
+    scrollActiveSettingsNavItemIntoView(container)
     const frameId = requestAnimationFrame(() =>
       scrollActiveSettingsNavItemIntoView(navScrollRef.current)
     )

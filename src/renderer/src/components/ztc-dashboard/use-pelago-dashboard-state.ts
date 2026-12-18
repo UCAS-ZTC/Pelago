@@ -136,7 +136,7 @@ export function usePelagoDashboardState(section: ZtcDashboardSection) {
           }
           if (isStillActive() && removedAny) {
             await refresh()
-            toast.success(t('pelago.home.removeLegacyDemoDone', 'Removed legacy sample card.'))
+            toast.success(t('pelago.home.removeLegacyDemoDone', 'Removed sample card.'))
           }
         } catch (err) {
           if (isStillActive()) {

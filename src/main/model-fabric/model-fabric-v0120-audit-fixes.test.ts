@@ -42,6 +42,7 @@ function makeProvider(overrides: Partial<ModelFabricProvider> = {}): ModelFabric
 }
 
 afterEach(() => {
+  vi.useRealTimers()
   vi.restoreAllMocks()
 })
 
@@ -215,6 +216,49 @@ describe('[P1-15] Multi-key 401/403 failover', () => {
     expect(result.usedKeyId).toBe('k3')
     expect(usedHeaders).toHaveLength(3)
     expect(authFailures).toEqual(['k1', 'k2'])
+  })
+
+  it('[P1 A-03] falls back to a soft-cooled key (soonest expiry first) when a ready key fails with 401', async () => {
+    const now = 1_800_000_000_000
+    vi.useFakeTimers()
+    vi.setSystemTime(now)
+    const provider = makeProvider({ failover: { cooldownMs: 60_000, maxAttempts: 3 } })
+    const cooldowns = new KeyCooldownTracker()
+    cooldowns.markCooldown(provider.id, 'k1-slow', 45_000, now)
+    cooldowns.markCooldown(provider.id, 'k1-soon', 5_000, now)
+    const tried: string[] = []
+    const kSlow = ['key', 'slow', '429'].join('-')
+    const kSoon = ['key', 'soon', '200'].join('-')
+    const kBad = ['key', 'ready', '401'].join('-')
+
+    const result = await dispatchWithKeyFailover({
+      provider,
+      keys: [
+        { keyId: 'k1-slow', label: 'slow', secret: kSlow },
+        { keyId: 'k1-soon', label: 'soon', secret: kSoon },
+        { keyId: 'k2-bad', label: 'bad', secret: kBad }
+      ],
+      url: 'https://api.example.com/v1/chat/completions',
+      method: 'POST',
+      extraHeaders: { 'content-type': 'application/json' },
+      body: Buffer.from('{}'),
+      signal: new AbortController().signal,
+      cooldowns,
+      fetchUpstream: async (req) => {
+        const auth = req.headers.authorization ?? ''
+        tried.push(auth)
+        if (auth.includes(kBad)) {
+          return new Response('unauthorized', { status: 401 })
+        }
+        return new Response('{"ok":true}', { status: 200 })
+      }
+    })
+
+    expect(result.response.status).toBe(200)
+    expect(result.usedKeyId).toBe('k1-soon')
+    expect(result.attempts).toBe(2)
+    expect(tried[0]).toContain(kBad)
+    expect(tried[1]).toContain(kSoon)
   })
 })
 

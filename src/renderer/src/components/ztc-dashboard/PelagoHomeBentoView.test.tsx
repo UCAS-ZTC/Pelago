@@ -8,7 +8,8 @@ import type { PelagoOrgStateSnapshot } from '../pelago-org/pelago-org-client'
 const mocks = vi.hoisted(() => ({
   dashboardCards: [] as { bucket: string; paneKey: string }[],
   accessRequests: [] as { hostId: string; requestId: string }[],
-  needsYouMap: new Map<string, number>()
+  needsYouMap: new Map<string, number>(),
+  headerProps: null as null | { pendingApprovalCount: number; activeDelegationCount: number }
 }))
 
 vi.mock('@/pelago-shell/pelago-topbar-context', () => ({
@@ -34,7 +35,16 @@ vi.mock('./use-pelago-digest-runner', () => ({
 }))
 vi.mock('@/pelago-shell/PelagoBriefingEmptyAndHeader', () => ({
   PelagoBriefingEmptyState: () => <div data-testid="empty-state" />,
-  PelagoBriefingHeader: () => <div data-testid="briefing-header" />
+  PelagoBriefingHeader: (props: {
+    pendingApprovalCount: number
+    activeDelegationCount: number
+  }) => {
+    mocks.headerProps = {
+      pendingApprovalCount: props.pendingApprovalCount,
+      activeDelegationCount: props.activeDelegationCount
+    }
+    return <div data-testid="briefing-header" data-pending={props.pendingApprovalCount} />
+  }
 }))
 vi.mock('./PelagoAskChiefBar', () => ({
   PelagoAskChiefBar: () => <div data-testid="ask-chief" />
@@ -121,6 +131,7 @@ beforeEach(() => {
   mocks.dashboardCards = []
   mocks.accessRequests = []
   mocks.needsYouMap = new Map()
+  mocks.headerProps = null
 })
 
 afterEach(() => {
@@ -166,6 +177,7 @@ describe('PelagoHomeBentoView isSereneIdle vs PelagoNeedsYouInbox', () => {
       const { container } = renderBento(makeOrgState({ delegations: [delegation] }))
       expect(container.querySelector('[data-pelago-home-bento="active"]')).not.toBeNull()
       expect(screen.getByTestId('needs-you-inbox')).toBeTruthy()
+      expect(mocks.headerProps?.pendingApprovalCount).toBe(1)
     }
   )
 })

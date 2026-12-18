@@ -158,7 +158,10 @@ export function PelagoPipelineStepEditor({
             onClick={() =>
               onChange({
                 ...node,
-                branches: [...node.branches, createDefaultAgentStep(node.branches.length + 1)]
+                branches: [
+                  ...node.branches,
+                  createDefaultAgentStep(node.branches.length + 1, '$chief', t)
+                ]
               })
             }
           >
@@ -200,7 +203,7 @@ export function PelagoPipelineStepEditor({
         node={node}
         index={index}
         headerControls={headerControls}
-        createDefaultStep={createDefaultAgentStep}
+        createDefaultStep={(stepIdx) => createDefaultAgentStep(stepIdx, '$chief', t)}
         onChange={onChange}
         renderChild={(child, cIdx, childTotal, cb) => (
           <PelagoPipelineStepEditor

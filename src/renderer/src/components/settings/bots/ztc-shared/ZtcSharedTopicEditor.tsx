@@ -19,10 +19,13 @@ const WINDOWS_RESERVED_TOPIC_STEM = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])$/i
 const MAX_TOPIC_STEM_CODEPOINTS = 60
 
 export function normalizeTopicFilename(raw: string): string {
-  const stem = raw
-    .trim()
+  const trimmed = raw.trim()
+  // Explicitly reject path traversal or path separators instead of silently stripping `../`.
+  if (!trimmed || trimmed.includes('..') || trimmed.includes('/') || trimmed.includes('\\')) {
+    return ''
+  }
+  const stem = trimmed
     .replace(/\.md$/i, '')
-    .replace(/\.\.+/g, '-')
     .replace(INVALID_TOPIC_FILENAME_CHARS, '-')
     .replace(/\s+/g, '-')
     .replace(/-{2,}/g, '-')

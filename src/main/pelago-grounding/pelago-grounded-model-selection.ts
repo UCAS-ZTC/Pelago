@@ -4,12 +4,16 @@ import {
   isSafeModelFabricModelId,
   isSafeModelFabricProviderId
 } from '../../shared/model-fabric/model-fabric-identifiers'
+import { parseModelSpecParts } from '../../shared/model-fabric/model-fabric-spec-parser'
 import type { ModelFabricSelection } from '../../shared/model-fabric/model-fabric-schemas'
 import { resolveModelClassification } from '../../shared/ztc-bots/pelago-model-registry-defaults'
 import type { PelagoRoutableTier } from '../../shared/ztc-bots/pelago-model-registry-schema'
 import { readModelCatalogOverrides } from '../bots/pelago-model-routing/pelago-model-registry-store'
 import type { ModelFabricRuntimeService } from '../model-fabric/model-fabric-runtime-service'
-import { isLocalModelFabricProvider } from '../model-fabric/model-fabric-usage-costing'
+import {
+  hasExplicitModelPricing,
+  isLocalModelFabricProvider
+} from '../model-fabric/model-fabric-usage-costing'
 
 const TIER_MODEL_SPEC_RE = /^tier:(economy|balanced|frontier)$/i
 
@@ -67,10 +71,16 @@ export async function resolveExtractionModelSelection(
     : preferredTier
   const trimmedSpec = tierMatch ? undefined : rawSpec
   if (trimmedSpec) {
-    const atIndex = trimmedSpec.indexOf('@')
-    if (atIndex > 0) {
-      const providerId = trimmedSpec.slice(0, atIndex).trim()
-      const modelId = trimmedSpec.slice(atIndex + 1).trim()
+    const knownProviderIds = new Set(snapshot.providers.map((p) => p.id))
+    const knownSlashModelIds = new Set(
+      readyProviders.flatMap((p) =>
+        p.models.filter((m) => m.enabled !== false && m.id.includes('/')).map((m) => m.id)
+      )
+    )
+    const parsedSpec = parseModelSpecParts(trimmedSpec, { knownProviderIds, knownSlashModelIds })
+    if (parsedSpec.providerId) {
+      const providerId = parsedSpec.providerId
+      const modelId = parsedSpec.modelId ?? ''
       if (!isSafeModelFabricProviderId(providerId) || !isSafeModelFabricModelId(modelId)) {
         throw new Error(`Invalid modelSpec "${trimmedSpec}".`)
       }
@@ -84,9 +94,10 @@ export async function resolveExtractionModelSelection(
           `Model "${modelId}" on provider "${providerId}" is unavailable or disabled.`
         )
       }
+      const isFreeLocal = isLocalModelFabricProvider(provider) && !hasExplicitModelPricing(listed)
       const resolved = resolveModelClassification(agent, modelId, overrides, provider.id, {
         ...(listed?.tier ? { tier: listed.tier } : {}),
-        billingKind: isLocalModelFabricProvider(provider) ? 'local' : 'api'
+        billingKind: isFreeLocal ? 'local' : 'api'
       })
       if (resolved.tier === 'excluded' || !tierAllowed(resolved.tier)) {
         throw new Error(
@@ -95,15 +106,17 @@ export async function resolveExtractionModelSelection(
       }
       return { selection: { providerId: provider.id, modelId }, tier: resolved.tier, agent }
     }
-    if (!isSafeModelFabricModelId(trimmedSpec)) {
+    const targetModelId = parsedSpec.modelId ?? trimmedSpec
+    if (!isSafeModelFabricModelId(targetModelId)) {
       throw new Error(`Invalid modelSpec "${trimmedSpec}".`)
     }
     for (const provider of readyProviders) {
-      const hit = provider.models.find((m) => m.enabled !== false && m.id === trimmedSpec)
+      const hit = provider.models.find((m) => m.enabled !== false && m.id === targetModelId)
       if (hit) {
+        const isFreeLocal = isLocalModelFabricProvider(provider) && !hasExplicitModelPricing(hit)
         const resolved = resolveModelClassification(agent, hit.id, overrides, provider.id, {
           ...(hit.tier ? { tier: hit.tier } : {}),
-          billingKind: isLocalModelFabricProvider(provider) ? 'local' : 'api'
+          billingKind: isFreeLocal ? 'local' : 'api'
         })
         if (resolved.tier === 'excluded' || !tierAllowed(resolved.tier)) {
           throw new Error(
@@ -135,7 +148,7 @@ export async function resolveExtractionModelSelection(
         }
         const resolved = resolveModelClassification(agent, m.id, overrides, provider.id, {
           ...(m.tier ? { tier: m.tier } : {}),
-          billingKind: isLocal ? 'local' : 'api'
+          billingKind: isLocal && !hasExplicitModelPricing(m) ? 'local' : 'api'
         })
         return resolved.tier === tierPref
       })

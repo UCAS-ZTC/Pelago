@@ -2,7 +2,14 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Bot } from '../../../shared/bot-types'
-import { groupPelagoRosterBots, PelagoSidebarRosterGroupHeader } from './PelagoSidebarRosterRows'
+import type { PelagoDepartmentRecord } from '../../../shared/ztc-bots/pelago-department-schema'
+import { resolvePelagoOrgTerminology } from '../../../shared/ztc-bots/pelago-org-terminology'
+import {
+  buildPelagoSidebarRoleSubtitle,
+  groupPelagoRosterBots,
+  PelagoSidebarBotRow,
+  PelagoSidebarRosterGroupHeader
+} from './PelagoSidebarRosterRows'
 
 afterEach(() => {
   cleanup()
@@ -81,5 +88,96 @@ describe('PelagoSidebarRosterRows empty departments', () => {
     expect(addBtn.getAttribute('data-pelago-empty-dept-add')).toBeNull()
     fireEvent.click(addBtn)
     expect(onAddEmployee).toHaveBeenCalledWith('dept-eng', 'Engineering')
+  })
+
+  it('never substitutes memberLabel when Chief name matches chiefLabel (P1 B-03)', () => {
+    const zhTerms = resolvePelagoOrgTerminology({ preset: 'advisory' }, 'zh-CN')
+    const chiefSameName = makeBot('b-chief', zhTerms.chiefLabel, {
+      role: 'chief',
+      title: zhTerms.chiefLabel
+    })
+    const chiefCustomName = makeBot('b-jarvis', 'Jarvis', { role: 'chief' })
+
+    expect(buildPelagoSidebarRoleSubtitle(chiefSameName, zhTerms)).not.toContain(
+      zhTerms.memberLabel
+    )
+    expect(buildPelagoSidebarRoleSubtitle(chiefSameName, zhTerms)).toBe('Pelago Direct')
+    expect(buildPelagoSidebarRoleSubtitle(chiefCustomName, zhTerms)).toBe(
+      `${zhTerms.chiefLabel} · Pelago Direct`
+    )
+  })
+
+  it('orders parent departments immediately before indented child sub-departments regardless of alphabet (P1 B-07)', () => {
+    const departments: PelagoDepartmentRecord[] = [
+      {
+        deptId: 'dept-child',
+        name: '前沿架构组',
+        kind: 'squad',
+        kindLabel: null,
+        parentDeptId: 'dept-parent',
+        headBotId: null,
+        linkedGroupId: null,
+        autoSyncChannel: true,
+        charter: null,
+        accentToken: 'chart-1',
+        sortOrder: 0,
+        modelPolicy: null,
+        createdAt: 1,
+        updatedAt: 1
+      },
+      {
+        deptId: 'dept-parent',
+        name: '研发部',
+        kind: 'department',
+        kindLabel: null,
+        parentDeptId: null,
+        headBotId: null,
+        linkedGroupId: null,
+        autoSyncChannel: true,
+        charter: null,
+        accentToken: 'primary',
+        sortOrder: 1,
+        modelPolicy: null,
+        createdAt: 1,
+        updatedAt: 1
+      }
+    ]
+    const groups = groupPelagoRosterBots(
+      [
+        makeBot('b-1', 'Alice', { role: 'member', departmentId: 'dept-parent' }),
+        makeBot('b-2', 'Bob', { role: 'member', departmentId: 'dept-child' })
+      ],
+      { leadership: 'Leadership', unassigned: 'Unassigned' },
+      new Map([
+        ['dept-child', '前沿架构组'],
+        ['dept-parent', '研发部']
+      ]),
+      departments
+    )
+    expect(groups.map((g) => ({ id: g.id, label: g.label, depth: g.depth }))).toEqual([
+      { id: 'dept:id:dept-parent', label: '研发部', depth: 0 },
+      { id: 'dept:id:dept-child', label: '前沿架构组', depth: 1 }
+    ])
+  })
+
+  it('renders a manage menu trigger on sidebar employee rows (P1 B-02)', () => {
+    const terms = resolvePelagoOrgTerminology({ preset: 'pragmatic' }, 'en')
+    const bot = makeBot('b-dev', 'Dev Bot', { role: 'member' })
+    const onInspect = vi.fn()
+    render(
+      <PelagoSidebarBotRow
+        bot={bot}
+        terms={terms}
+        isActive={false}
+        needsYouCount={0}
+        isUnread={false}
+        onOpen={vi.fn()}
+        onInspect={onInspect}
+        onTogglePause={vi.fn()}
+        onDelete={vi.fn()}
+      />
+    )
+    const menuTrigger = screen.getByRole('button', { name: /Manage Dev Bot/i })
+    expect(menuTrigger.getAttribute('data-pelago-employee-menu')).toBe('b-dev')
   })
 })

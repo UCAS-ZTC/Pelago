@@ -11,11 +11,11 @@ import { PelagoIdeExplorerSidebar } from './PelagoIdeExplorerSidebar'
 import { PelagoIdeWorkbenchColumn } from './PelagoIdeWorkbenchColumn'
 import {
   PelagoNarrowIdeSheets,
-  PelagoNarrowProjectsTreeOverlay,
   PelagoNarrowSidebarDrawer,
   PelagoShellDialogs
 } from './PelagoNarrowOverlays'
 import { PelagoPrimarySidebarSlot } from './PelagoPrimarySidebarSlot'
+import { PelagoDesktopRightSidebarSlot, PelagoProjectsTreeSlots } from './PelagoShellSideSlots'
 import {
   setPelagoIdeDedicatedEditorWorktree,
   usePelagoIdeKeepAliveTarget,
@@ -210,6 +210,7 @@ export function PelagoWorkspaceShell({
       hostId={activeHost.hostId}
       bots={shell.hostBots}
       groups={shell.hostGroups}
+      departments={shell.primaryDepartments}
       deptNameById={shell.deptNameById}
       activeBot={activeBot}
       activeGroup={activeGroup}
@@ -307,25 +308,14 @@ export function PelagoWorkspaceShell({
                     />
                   ) : null}
 
-                  {showInlineProjectsTree ? (
-                    <div
-                      data-pelago-projects-tree-slot=""
-                      className={cn(
-                        'flex min-h-0 shrink-0 flex-row sm:mr-2 sm:mb-1.5',
-                        !showDesktopSidebar && 'sm:ml-2'
-                      )}
-                    >
-                      {worktreeSidebar}
-                    </div>
-                  ) : null}
-
-                  {showNarrowProjectsTree ? (
-                    <PelagoNarrowProjectsTreeOverlay
-                      onClose={() => setPelagoProjectsTreeOpen(false)}
-                    >
-                      {worktreeSidebar}
-                    </PelagoNarrowProjectsTreeOverlay>
-                  ) : null}
+                  <PelagoProjectsTreeSlots
+                    showInline={showInlineProjectsTree}
+                    showNarrow={showNarrowProjectsTree}
+                    showDesktopSidebar={showDesktopSidebar}
+                    onCloseNarrow={() => setPelagoProjectsTreeOpen(false)}
+                  >
+                    {worktreeSidebar}
+                  </PelagoProjectsTreeSlots>
 
                   <div
                     data-pelago-stage=""
@@ -333,7 +323,7 @@ export function PelagoWorkspaceShell({
                       hasVisibleBrowserPane || isEngineeringMode ? '' : undefined
                     }
                     className={cn(
-                      'relative flex min-h-0 min-w-0 flex-1 flex-row overflow-hidden bg-background',
+                      'relative flex min-h-0 min-w-0 flex-1 flex-row overflow-clip bg-background',
                       !layout.zenMode &&
                         !isEngineeringMode &&
                         'sm:mr-2 sm:mb-1.5 sm:border sm:border-border sm:shadow-xs',
@@ -355,7 +345,7 @@ export function PelagoWorkspaceShell({
                       activePage={activePage}
                     />
 
-                    {floatingToggle}
+                    {isEngineeringMode ? null : floatingToggle}
                     {showInlineContextDrawer ? (
                       <PelagoContextDrawerSlot
                         {...contextDrawerProps}
@@ -395,13 +385,9 @@ export function PelagoWorkspaceShell({
                     />
                   ) : null}
                   {showDesktopRightSidebar && rightSidebar ? (
-                    <div
-                      data-pelago-right-sidebar-slot=""
-                      className="flex min-h-0 min-w-0 shrink-0 flex-row overflow-visible"
-                      style={{ maxWidth: rightSidebarMaxWidth }}
-                    >
+                    <PelagoDesktopRightSidebarSlot maxWidth={rightSidebarMaxWidth}>
                       {rightSidebar}
-                    </div>
+                    </PelagoDesktopRightSidebarSlot>
                   ) : null}
                 </div>
               </div>

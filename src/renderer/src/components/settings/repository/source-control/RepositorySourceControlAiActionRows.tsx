@@ -24,7 +24,6 @@ import { isCustomAgentId } from '../../../../../../shared/source-control/ai/gene
 import {
   type SourceControlActionId,
   SOURCE_CONTROL_ACTION_IDS,
-  SOURCE_CONTROL_ACTION_LABELS,
   resolveSourceControlActionCommandTemplate
 } from '../../../../../../shared/source-control/ai/recipes/source-control-ai-actions'
 import { Input } from '../../../ui/input'
@@ -37,6 +36,7 @@ import {
   SOURCE_CONTROL_TEXT_ACTION_ID_SET,
   getSourceControlActionAgentSupportText,
   getSourceControlActionAgentWarningText,
+  getSourceControlActionLabel,
   SOURCE_CONTROL_AGENT_ARGS_PLACEHOLDER
 } from '../../source-control/source-control-action-recipe-options'
 import {
@@ -198,17 +198,17 @@ const SelectedRepositoryActionRows = memo(
               <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                 <div className="min-w-0 space-y-0.5">
                   <p className="text-xs font-medium text-foreground">
-                    {SOURCE_CONTROL_ACTION_LABELS[actionId]}
+                    {getSourceControlActionLabel(actionId, t)}
                   </p>
                   <p className="text-[11px] text-muted-foreground">
                     {getActionDescriptions()[actionId]}
                   </p>
                   <div className="flex flex-wrap gap-x-2 gap-y-1 text-[11px] text-muted-foreground">
-                    <span>{actionScopeLabel(hasOverride)}</span>
+                    <span>{actionScopeLabel(hasOverride, t)}</span>
                     <span>
-                      {commandTemplateStateLabel({ hasOverride, inheritedTemplate, actionId })}
+                      {commandTemplateStateLabel({ hasOverride, inheritedTemplate, actionId }, t)}
                     </span>
-                    <span>{agentArgsStateLabel({ recipe, agent: pickerAgent, override })}</span>
+                    <span>{agentArgsStateLabel({ recipe, agent: pickerAgent, override }, t)}</span>
                   </div>
                 </div>
                 <Select

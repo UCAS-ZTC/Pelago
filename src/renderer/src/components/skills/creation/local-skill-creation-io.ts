@@ -17,6 +17,41 @@ export function toLocalSkillSlug(raw: string): string {
     .slice(0, MAX_SKILL_SLUG_LENGTH)
 }
 
+function fnv1a32Hex(input: string): string {
+  let hash = 0x811c9dc5
+  for (let i = 0; i < input.length; i += 1) {
+    hash ^= input.charCodeAt(i)
+    hash = Math.imul(hash, 0x01000193) >>> 0
+  }
+  return hash.toString(16).padStart(8, '0')
+}
+
+/**
+ * Resolves the folder slug from customSlug or skill name.
+ * When a non-ASCII skill name (e.g. pure Chinese) produces an empty ASCII slug, generates a
+ * deterministic `skill-<hash>` fallback so submission works smoothly in one click.
+ */
+export function deriveLocalSkillSlug(
+  name: string,
+  customSlug: string
+): { slug: string; usedFallback: boolean } {
+  if (customSlug.trim().length > 0) {
+    return { slug: toLocalSkillSlug(customSlug), usedFallback: false }
+  }
+  const trimmedName = name.trim()
+  if (!trimmedName) {
+    return { slug: '', usedFallback: false }
+  }
+  const direct = toLocalSkillSlug(trimmedName)
+  if (direct) {
+    return { slug: direct, usedFallback: false }
+  }
+  if (/[\p{L}\p{N}]/u.test(trimmedName)) {
+    return { slug: `skill-${fnv1a32Hex(trimmedName)}`, usedFallback: true }
+  }
+  return { slug: '', usedFallback: false }
+}
+
 export function buildLocalSkillMarkdown(input: {
   slug: string
   name: string
@@ -147,6 +182,26 @@ export async function writeProjectLocalSkill(input: {
   await ensureLocalDirectoryExists(skillDir)
   const skillFilePath = joinPath(skillDir, 'SKILL.md')
   await window.api.fs.writeFile({ filePath: skillFilePath, content: input.content })
+  return { skillFilePath, folderToReveal: skillDir }
+}
+
+/** Saves directly into `bots/_shared/skills/<slug>/SKILL.md` without an OS folder picker. */
+export async function writeDirectSharedPoolSkill(input: {
+  sharedSkillsDir: string
+  slug: string
+  content: string
+}): Promise<{ skillFilePath: string; folderToReveal: string }> {
+  const skillDir = joinPath(input.sharedSkillsDir, input.slug)
+  const skillFilePath = joinPath(skillDir, 'SKILL.md')
+  if (await tryWriteViaSharedPoolRpc(input.slug, input.content)) {
+    return { skillFilePath, folderToReveal: skillDir }
+  }
+  await ensureLocalDirectoryExists(skillDir)
+  await window.api.fs.writeFile({
+    filePath: skillFilePath,
+    content: input.content,
+    access: { kind: 'user-file' }
+  })
   return { skillFilePath, folderToReveal: skillDir }
 }
 

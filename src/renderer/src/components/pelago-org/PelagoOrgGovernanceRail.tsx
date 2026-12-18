@@ -1,7 +1,5 @@
 // Wide-viewport right governance & FinOps rail (Overview | Approvals | FinOps) for PelagoOrgPanel.
-import { useId, useMemo, useRef, useState } from 'react'
-import { BarChart3, ChevronRight, Coins, History, ListChecks, ShieldCheck } from 'lucide-react'
-import { Badge } from '@/components/ui/badge'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import type { Bot } from '../../../../shared/bot-types'
@@ -11,18 +9,21 @@ import type { PelagoModelFinopsSummary } from '../../../../shared/ztc-bots/pelag
 import { PelagoDelegationsCard } from './PelagoDelegationsCard'
 import { PelagoDepartmentEfficiencyCard } from './PelagoDepartmentEfficiencyCard'
 import { PelagoModelFinopsCard } from './PelagoModelFinopsCard'
+import { PelagoOrgRailOverviewTab } from './PelagoOrgRailOverviewTab'
 import { PelagoProposalsAndAuditCard } from './PelagoProposalsAndAuditCard'
 import type { PelagoOrgRpcTarget, PelagoOrgStateSnapshot } from './pelago-org-client'
-import { ACTIVE_DELEGATION_STATUSES } from './pelago-org-pyramid-metrics'
-import {
-  computeFinopsTierShares,
-  computeNormalizedBarWidths,
-  FINOPS_TIER_FILL,
-  formatFinopsUsd
-} from './use-pelago-finops-preview'
+import type {
+  PelagoOrgRailFocusSection,
+  PelagoOrgRailTab
+} from './pelago-org-rail-navigation'
 
-type RailTab = 'overview' | 'approvals' | 'finops'
-const TAB_ORDER: readonly RailTab[] = ['overview', 'approvals', 'finops']
+const TAB_ORDER: readonly PelagoOrgRailTab[] = ['overview', 'approvals', 'finops']
+const ATTENTION_DELEGATION_STATUSES = new Set<PelagoDelegationRecord['status']>([
+  'failed',
+  'escalated',
+  'stalled',
+  'submitted'
+])
 
 export function PelagoOrgGovernanceRail({
   hostId,
@@ -30,6 +31,9 @@ export function PelagoOrgGovernanceRail({
   hostOffline,
   isCompanyDesk,
   fillHeight = false,
+  activeTab: controlledTab,
+  focusRequest,
+  onSelectTab,
   policyBadgeText,
   timeoutText,
   refreshSeq,
@@ -49,6 +53,9 @@ export function PelagoOrgGovernanceRail({
   hostOffline: boolean
   isCompanyDesk: boolean
   fillHeight?: boolean
+  activeTab?: PelagoOrgRailTab
+  focusRequest?: { section: PelagoOrgRailFocusSection; nonce: number } | null
+  onSelectTab?: (tab: PelagoOrgRailTab) => void
   policyBadgeText?: string
   timeoutText?: string
   refreshSeq: number
@@ -65,16 +72,46 @@ export function PelagoOrgGovernanceRail({
 }): React.JSX.Element {
   const t = useTranslate()
   const baseId = useId()
-  const [activeTab, setActiveTab] = useState<RailTab>('overview')
-  const [visited, setVisited] = useState<{ approvals: boolean; finops: boolean }>({
-    approvals: false,
-    finops: false
-  })
-  const tabRefs = useRef<Partial<Record<RailTab, HTMLButtonElement | null>>>({})
+  const [uncontrolledTab, setUncontrolledTab] = useState<PelagoOrgRailTab>(
+    controlledTab ?? 'overview'
+  )
+  const activeTab = controlledTab ?? uncontrolledTab
+  const [visited, setVisited] = useState<{ approvals: boolean; finops: boolean }>(() => ({
+    approvals: activeTab === 'approvals',
+    finops: activeTab === 'finops'
+  }))
+  const tabRefs = useRef<Partial<Record<PelagoOrgRailTab, HTMLButtonElement | null>>>({})
   const panelRef = useRef<HTMLDivElement>(null)
 
-  const selectTab = (next: RailTab, focusTab = false) => {
-    setActiveTab(next)
+  const approvalsMounted = visited.approvals || activeTab === 'approvals'
+  const finopsMounted = visited.finops || activeTab === 'finops'
+
+  useEffect(() => {
+    if (activeTab === 'approvals' && !visited.approvals) {
+      setVisited((prev) => ({ ...prev, approvals: true }))
+    } else if (activeTab === 'finops' && !visited.finops) {
+      setVisited((prev) => ({ ...prev, finops: true }))
+    }
+  }, [activeTab, visited.approvals, visited.finops])
+
+  useEffect(() => {
+    if (!focusRequest || activeTab !== 'approvals') {
+      return
+    }
+    const raf = requestAnimationFrame(() => {
+      const targetEl = panelRef.current?.querySelector<HTMLElement>(
+        `[data-pelago-rail-section="${focusRequest.section}"]`
+      )
+      targetEl?.scrollIntoView?.({ block: 'start', behavior: 'smooth' })
+    })
+    return () => cancelAnimationFrame(raf)
+  }, [activeTab, focusRequest])
+
+  const selectTab = (next: PelagoOrgRailTab, focusTab = false) => {
+    if (controlledTab === undefined) {
+      setUncontrolledTab(next)
+    }
+    onSelectTab?.(next)
     if (next === 'approvals' && !visited.approvals) {
       setVisited((prev) => ({ ...prev, approvals: true }))
     } else if (next === 'finops' && !visited.finops) {
@@ -92,62 +129,26 @@ export function PelagoOrgGovernanceRail({
     () => delegations.filter((d) => d.status !== 'canceled').length,
     [delegations]
   )
+  const attentionDelegations = useMemo(
+    () => delegations.filter((d) => ATTENTION_DELEGATION_STATUSES.has(d.status)).length,
+    [delegations]
+  )
   const hasEfficiency = departments.length > 0 || nonCanceledCount > 0
-  const activeAssigneeNames = useMemo(() => {
-    const names: string[] = []
-    const seen = new Set<string>()
-    for (const item of delegations) {
-      if (!ACTIVE_DELEGATION_STATUSES.has(item.status) || seen.has(item.assigneeBotId)) {
-        continue
-      }
-      seen.add(item.assigneeBotId)
-      names.push(botNameById.get(item.assigneeBotId) ?? item.assigneeBotId)
-      if (names.length >= 3) {
-        break
-      }
-    }
-    return names
-  }, [botNameById, delegations])
+  const approvalsBadgeCount = pendingProposals.length + attentionDelegations
 
-  const tierShares = useMemo(() => (finops ? computeFinopsTierShares(finops) : []), [finops])
-  const barSegments = useMemo(() => computeNormalizedBarWidths(tierShares), [tierShares])
-  const totalSpend = finops ? finops.measuredCostUsd + finops.estimatedCostUsd : 0
-  const hasMeasuredSpend = Boolean(finops && finops.measuredCostUsd > 0)
-  const hasEstimatedSpend = Boolean(finops && finops.estimatedCostUsd > 0)
-  const spendBasisTag =
-    finops && totalSpend === 0
-      ? finops.totalQuotaUnits > 0
-        ? t('pelago.finops.basis.quotaOnly', 'Quota units')
-        : t('pelago.finops.basis.localFree', 'Local / Free')
-      : hasMeasuredSpend && hasEstimatedSpend
-        ? t('pelago.finops.basis.mixed', 'Measured + Estimated')
-        : hasEstimatedSpend
-          ? t('ztc.finops.basis.estimated', 'Estimated')
-          : hasMeasuredSpend
-            ? t('pelago.finops.basis.measured', 'Measured API')
-            : null
-  const mixedSpendSplit =
-    finops && hasMeasuredSpend && hasEstimatedSpend
-      ? `${t('pelago.finops.basis.measuredShort', 'Measured')} ${formatFinopsUsd(finops.measuredCostUsd)} · ${t('pelago.finops.basis.estimatedShort', 'Est.')} ${formatFinopsUsd(finops.estimatedCostUsd)}`
-      : null
-  const savingsPct =
-    finops && Number.isFinite(finops.estimatedSavingsPercent) && finops.estimatedSavingsPercent > 0
-      ? Math.round(finops.estimatedSavingsPercent)
-      : 0
-
-  const tabs: readonly { id: RailTab; label: string; count?: number }[] = [
+  const tabs: readonly { id: PelagoOrgRailTab; label: string; count?: number }[] = [
     { id: 'overview', label: t('pelago.org.rail.overview', 'Overview') },
     {
       id: 'approvals',
       label: t('pelago.org.rail.approvals', 'Approvals'),
-      count: pendingProposals.length > 0 ? pendingProposals.length : undefined
+      count: approvalsBadgeCount > 0 ? approvalsBadgeCount : undefined
     },
     { id: 'finops', label: t('pelago.org.rail.finops', 'FinOps') }
   ]
 
-  const onTabKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>, current: RailTab) => {
+  const onTabKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>, current: PelagoOrgRailTab) => {
     const idx = TAB_ORDER.indexOf(current)
-    let next: RailTab | null = null
+    let next: PelagoOrgRailTab | null = null
     if (event.key === 'ArrowRight') {
       next = TAB_ORDER[(idx + 1) % TAB_ORDER.length] ?? null
     } else if (event.key === 'ArrowLeft') {
@@ -168,7 +169,7 @@ export function PelagoOrgGovernanceRail({
       data-pelago-org-governance-rail=""
       aria-label={t('pelago.org.rail.aria', 'Organization governance and FinOps panel')}
       className={cn(
-        'flex flex-col overflow-hidden rounded-xl border border-border bg-card shadow-xs',
+        'flex min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-card shadow-xs',
         fillHeight
           ? 'h-full min-h-0'
           : cn(
@@ -222,182 +223,41 @@ export function PelagoOrgGovernanceRail({
         role="tabpanel"
         tabIndex={0}
         aria-labelledby={`${baseId}-tab-${activeTab}`}
-        className="scrollbar-sleek @container min-h-0 flex-1 overflow-y-auto p-2.5 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset [&_[data-slot=card]]:border-border [&_[data-slot=card]]:bg-background/70 [&_[data-slot=card-content]]:px-3 [&_[data-slot=card-header]]:px-3"
+        className="scrollbar-sleek @container min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto p-2.5 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset [&_[data-slot=card]]:border-border [&_[data-slot=card]]:bg-background/70 [&_[data-slot=card-content]]:px-3 [&_[data-slot=card-header]]:px-3"
       >
-        <div className={activeTab === 'overview' ? 'flex min-h-full flex-col gap-2.5' : 'hidden'}>
-          <button
-            type="button"
-            onClick={() => selectTab('approvals', true)}
-            className="flex flex-col gap-2 rounded-xl border border-border bg-background/70 p-3 text-left transition-colors hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-          >
-            <span className="flex items-center justify-between gap-2">
-              <span className="flex min-w-0 items-center gap-1.5 text-xs font-semibold text-foreground">
-                <History className="size-3.5 shrink-0 text-primary" aria-hidden />
-                <span className="truncate">
-                  {t('ztc.org.strip.auditSummary', 'Approvals & Audit Rollback')}
-                </span>
-              </span>
-              <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
-            </span>
-            <span className="flex items-center justify-between gap-2 rounded-lg border border-border/80 bg-card px-2.5 py-1.5 text-2xs text-muted-foreground tabular-nums">
-              <span className="truncate">
-                {t('ztc.org.dock.pendingSubtitle', '{{pending}} pending · {{logs}} audit logs', {
-                  pending: pendingProposals.length,
-                  logs: recentAudits.length
-                })}
-              </span>
-              <Badge variant={pendingProposals.length > 0 ? 'default' : 'secondary'}>
-                {pendingProposals.length}
-              </Badge>
-            </span>
-          </button>
+        <PelagoOrgRailOverviewTab
+          visible={activeTab === 'overview'}
+          pendingProposalCount={pendingProposals.length}
+          recentAuditCount={recentAudits.length}
+          delegations={delegations}
+          activeDelegations={activeDelegations}
+          nonCanceledCount={nonCanceledCount}
+          hasEfficiency={hasEfficiency}
+          botNameById={botNameById}
+          finops={finops}
+          policyBadgeText={policyBadgeText}
+          timeoutText={timeoutText}
+          onSelectTab={selectTab}
+        />
 
-          <button
-            type="button"
-            onClick={() => selectTab('approvals', true)}
-            className="flex flex-col gap-2 rounded-xl border border-border bg-background/70 p-3 text-left transition-colors hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-          >
-            <span className="flex items-center justify-between gap-2">
-              <span className="flex min-w-0 items-center gap-1.5 text-xs font-semibold text-foreground">
-                <ListChecks className="size-3.5 shrink-0 text-ztc-chart-2" aria-hidden />
-                <span className="truncate">
-                  {t('ztc.org.strip.delegationsSummary', 'Active & Recent Delegations')}
-                </span>
-              </span>
-              <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
-            </span>
-            <span className="flex items-center justify-between gap-2 text-2xs text-muted-foreground tabular-nums">
-              <span className="truncate">
-                {t('ztc.org.dock.delegationsSubtitle', '{{active}} active · {{total}} total', {
-                  active: activeDelegations,
-                  total: delegations.length
-                })}
-              </span>
-              <Badge variant={activeDelegations > 0 ? 'default' : 'secondary'}>
-                {activeDelegations}
-              </Badge>
-            </span>
-            {activeAssigneeNames.length > 0 ? (
-              <span className="flex flex-wrap gap-1 pt-0.5">
-                {activeAssigneeNames.map((name) => (
-                  <span
-                    key={name}
-                    className="max-w-[7.5rem] truncate rounded-full border border-border/80 bg-card px-2 py-0.5 text-3xs font-medium text-foreground"
-                  >
-                    @{name}
-                  </span>
-                ))}
-              </span>
-            ) : null}
-            {hasEfficiency ? (
-              <span className="inline-flex items-center gap-1 pt-0.5 text-3xs text-muted-foreground tabular-nums">
-                <BarChart3 className="size-3 shrink-0" aria-hidden />
-                <span>
-                  {t('ztc.org.dock.efficiencyBtn', 'Efficiency ({{count}})', {
-                    count: nonCanceledCount
-                  })}
-                </span>
-              </span>
-            ) : null}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => selectTab('finops', true)}
-            className="flex flex-col gap-2 rounded-xl border border-border bg-background/70 p-3 text-left transition-colors hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-          >
-            <span className="flex items-center justify-between gap-2">
-              <span className="flex min-w-0 items-center gap-1.5 text-xs font-semibold text-foreground">
-                <Coins className="size-3.5 shrink-0 text-ztc-chart-3" aria-hidden />
-                <span className="truncate">
-                  {t('pelago.org.rail.finopsShortTitle', '7-day Model FinOps')}
-                </span>
-              </span>
-              <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
-            </span>
-            {finops && finops.totalCalls > 0 ? (
-              <>
-                <span className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 text-sm font-semibold text-foreground tabular-nums">
-                  <span>{formatFinopsUsd(totalSpend)}</span>
-                  {spendBasisTag ? (
-                    <span className="text-3xs font-normal text-muted-foreground">
-                      {spendBasisTag}
-                    </span>
-                  ) : null}
-                  <span className="text-2xs font-normal text-muted-foreground">
-                    {t('pelago.org.rail.callsShort', '· {{calls}} calls', {
-                      calls: finops.totalCalls
-                    })}
-                  </span>
-                </span>
-                {mixedSpendSplit ? (
-                  <span className="text-3xs text-muted-foreground tabular-nums">
-                    {mixedSpendSplit}
-                  </span>
-                ) : null}
-                <span
-                  className="flex h-1.5 w-full overflow-hidden rounded-full bg-muted"
-                  aria-hidden
-                >
-                  {barSegments.map(({ share, widthPct }) => (
-                    <span
-                      key={share.tier}
-                      className="block h-full"
-                      style={{
-                        width: `${widthPct}%`,
-                        backgroundColor: FINOPS_TIER_FILL[share.tier]
-                      }}
-                    />
-                  ))}
-                </span>
-                <span className="flex items-center justify-between gap-2 text-3xs">
-                  {savingsPct > 0 ? (
-                    <span className="font-medium text-primary tabular-nums">
-                      {t('ztc.home.bento.savedBadge', '~{{pct}}% saved', { pct: savingsPct })}
-                    </span>
-                  ) : (
-                    <span className="text-muted-foreground">
-                      {t('ztc.home.bento.window7d', '7d')}
-                    </span>
-                  )}
-                  <span className="text-muted-foreground">
-                    {t('pelago.org.rail.manageLedger', 'Open ledger →')}
-                  </span>
-                </span>
-              </>
-            ) : (
-              <span className="flex items-center justify-between gap-2 text-2xs text-muted-foreground">
-                <span>{t('ztc.finops.stripHint', 'Tier mix · savings · budgets')}</span>
-                <Badge variant="secondary">{t('ztc.home.bento.window7d', '7d')}</Badge>
-              </span>
-            )}
-          </button>
-
-          {policyBadgeText ? (
-            <div className="mt-auto flex items-center justify-between gap-2 rounded-lg border border-border/70 bg-muted/25 px-3 py-2 text-3xs text-muted-foreground tabular-nums">
-              <span className="flex min-w-0 items-center gap-1.5 font-medium text-foreground/85">
-                <ShieldCheck className="size-3.5 shrink-0 text-primary" aria-hidden />
-                <span className="truncate">{policyBadgeText}</span>
-              </span>
-              {timeoutText ? <span className="shrink-0">{timeoutText}</span> : null}
+        {approvalsMounted ? (
+          <div className={activeTab === 'approvals' ? 'flex min-w-0 flex-col gap-3' : 'hidden'}>
+            <div data-pelago-rail-section="proposals" className="min-w-0">
+              <PelagoProposalsAndAuditCard
+                target={target}
+                proposals={pendingProposals}
+                audits={recentAudits}
+                onChanged={onRefresh}
+              />
             </div>
-          ) : null}
-        </div>
-
-        {visited.approvals ? (
-          <div className={activeTab === 'approvals' ? 'flex flex-col gap-3' : 'hidden'}>
-            <PelagoProposalsAndAuditCard
-              target={target}
-              proposals={pendingProposals}
-              audits={recentAudits}
-              onChanged={onRefresh}
-            />
-            <PelagoDelegationsCard
-              target={target}
-              delegations={delegations}
-              botNameById={botNameById}
-              onChanged={onRefresh}
-            />
+            <div data-pelago-rail-section="delegations" className="min-w-0">
+              <PelagoDelegationsCard
+                target={target}
+                delegations={delegations}
+                botNameById={botNameById}
+                onChanged={onRefresh}
+              />
+            </div>
             {hasEfficiency ? (
               <PelagoDepartmentEfficiencyCard
                 hostId={hostId}
@@ -410,8 +270,8 @@ export function PelagoOrgGovernanceRail({
           </div>
         ) : null}
 
-        {visited.finops ? (
-          <div className={activeTab === 'finops' ? 'block' : 'hidden'}>
+        {finopsMounted ? (
+          <div className={activeTab === 'finops' ? 'block min-w-0' : 'hidden'}>
             <PelagoModelFinopsCard
               key={hostId}
               target={target}

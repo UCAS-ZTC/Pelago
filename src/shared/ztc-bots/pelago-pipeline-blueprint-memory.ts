@@ -1,10 +1,26 @@
 // Pure AST helpers for stripping, detecting, and rebinding host-local append_memory sinks in SOP blueprints.
 import {
+  collectPipelineShellGates,
+  collectPipelineSubpipelineIds,
+  type PelagoPipelineShellGatePreview
+} from './pelago-pipeline-ast-checks'
+import {
   PELAGO_MAX_AST_NESTING,
+  PELAGO_MAX_PIPELINE_DEPTH,
+  type PelagoPipelineDefinition,
   type PelagoPipelineNode,
   type PelagoPipelineSequenceNode,
   type PelagoPipelineStepSink
 } from './pelago-pipeline-contract'
+
+export type PelagoBlueprintParseErrorCode =
+  | 'too_large'
+  | 'invalid_json'
+  | 'not_object'
+  | 'forbidden_keys'
+  | 'schema_invalid'
+  | 'redaction_invalid'
+  | 'ast_invalid'
 
 export type PelagoBlueprintUnboundMemorySink = {
   key: string
@@ -191,16 +207,55 @@ export function applyMemorySinkRebindings(
   return walkRebind(rootNode, bindings, fallbackToShared, 0)
 }
 
+/** Collects direct AND transitive shell gates invoked via referenced local subpipelines (cycle-safe). */
+export function collectTransitiveBlueprintShellGates(
+  rootNode: PelagoPipelineSequenceNode,
+  existingPipelines: readonly Pick<PelagoPipelineDefinition, 'pipelineId' | 'rootNode'>[]
+): (PelagoPipelineShellGatePreview & { sourcePipelineId?: string })[] {
+  const byId = new Map(existingPipelines.map((p) => [p.pipelineId, p]))
+  const results: (PelagoPipelineShellGatePreview & { sourcePipelineId?: string })[] =
+    collectPipelineShellGates(rootNode)
+  const visited = new Set<string>()
+  const walkChildren = (node: PelagoPipelineNode, depth: number): void => {
+    if (depth >= PELAGO_MAX_PIPELINE_DEPTH) {
+      return
+    }
+    for (const childId of collectPipelineSubpipelineIds(node)) {
+      if (visited.has(childId)) {
+        continue
+      }
+      visited.add(childId)
+      const child = byId.get(childId)
+      if (!child) {
+        continue
+      }
+      for (const gate of collectPipelineShellGates(child.rootNode)) {
+        results.push({ ...gate, sourcePipelineId: childId })
+      }
+      walkChildren(child.rootNode, depth + 1)
+    }
+  }
+  walkChildren(rootNode, 0)
+  return results
+}
+
 const WINDOWS_RESERVED_BASENAME_RE = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i
 
-/** Formats a safe filename slug for a single-blueprint download (guards dotfiles & Windows reserved basenames). */
+/** Formats a safe filename slug for a single-blueprint download (preserves CJK/Unicode, guards dotfiles & Windows reserved basenames). */
 export function buildPipelineBlueprintFilename(name: string): string {
-  const slug = name
+  const cleaned = name
+    .normalize('NFC')
     .toLowerCase()
-    .replace(/[^a-z0-9._-]+/g, '-')
+    .replace(/[^\p{L}\p{N}._-]+/gu, '-')
+    .replace(/-{2,}/g, '-')
     .replace(/^[-.]+|[-.]+$/g, '')
+  const slug = Array.from(cleaned)
     .slice(0, 48)
+    .join('')
     .replace(/^[-.]+|[-.]+$/g, '')
-  const safe = !slug || WINDOWS_RESERVED_BASENAME_RE.test(slug) ? 'pipeline' : slug
+  const safe =
+    !slug || !/[\p{L}\p{N}]/u.test(slug) || WINDOWS_RESERVED_BASENAME_RE.test(slug)
+      ? 'pipeline'
+      : slug
   return `${safe}.pelago-pipeline.json`
 }

@@ -1,105 +1,35 @@
-// Department grouping & rich 2-line / 64px-rail employee roster rows for PelagoCompanySidebar.
-import { Crown, Plus } from 'lucide-react'
+// Rich 2-line / 64px-rail employee roster rows and department group headers for PelagoCompanySidebar.
+import { useState } from 'react'
+import { Crown, MoreHorizontal, Pause, Play, Plus, SlidersHorizontal, Trash2 } from 'lucide-react'
 import { BotAvatar } from '@/components/bots/BotAvatar'
-import { deduplicatedBotMeta } from '@/components/pelago-org/pelago-org-display'
 import { useWorktreeActivityStatus } from '@/components/sidebar/workspace-card/activity/use-worktree-activity-status'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger
+} from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
-import { getAgentLabel } from '@/lib/agent-catalog/agent-catalog'
 import { cn } from '@/lib/class-names'
 import type { Bot } from '../../../shared/bot-types'
 import { foldBotStatus, type BotRowStatus } from '../../../shared/bots/bot-row-status'
 import { folderWorkspaceKey } from '../../../shared/workspace/identity/workspace-scope'
 import type { ResolvedPelagoOrgTerminology } from '../../../shared/ztc-bots/pelago-org-terminology'
 import { normalizeBotOrg } from '../../../shared/ztc-bots/pelago-org-tree'
+import { buildPelagoSidebarRoleSubtitle } from './pelago-sidebar-roster-grouping'
 
-export type PelagoRosterGroup = {
-  id: string
-  label: string | null
-  bots: Bot[]
-}
-
-const ROLE_ORDER: Record<string, number> = { chief: 0, lead: 1, member: 2 }
-
-function sortBotsInGroup(bots: readonly Bot[]): Bot[] {
-  return [...bots].toSorted((a, b) => {
-    const ra = ROLE_ORDER[normalizeBotOrg(a).role] ?? 2
-    const rb = ROLE_ORDER[normalizeBotOrg(b).role] ?? 2
-    return ra !== rb ? ra - rb : a.name.localeCompare(b.name)
-  })
-}
-
-export function groupPelagoRosterBots(
-  bots: readonly Bot[],
-  labels: { leadership: string; unassigned: string },
-  deptNameById?: ReadonlyMap<string, string>
-): PelagoRosterGroup[] {
-  if (bots.length === 0 && (!deptNameById || deptNameById.size === 0)) {
-    return []
-  }
-  const chiefs: Bot[] = []
-  const byDept = new Map<string, { label: string; bots: Bot[] }>()
-  const unassigned: Bot[] = []
-
-  if (deptNameById) {
-    for (const [deptId, rawName] of deptNameById.entries()) {
-      const trimmed = rawName.trim()
-      if (trimmed) {
-        byDept.set(`id:${deptId}`, { label: trimmed, bots: [] })
-      }
-    }
-  }
-
-  for (const bot of bots) {
-    const org = normalizeBotOrg(bot)
-    if (org.role === 'chief') {
-      chiefs.push(bot)
-      continue
-    }
-    const mappedDept = org.departmentId ? deptNameById?.get(org.departmentId) : undefined
-    const deptLabel = (mappedDept ?? org.department ?? '').trim()
-    if (deptLabel) {
-      const key = org.departmentId ? `id:${org.departmentId}` : `name:${deptLabel.toLowerCase()}`
-      const bucket = byDept.get(key)
-      if (bucket) {
-        bucket.bots.push(bot)
-      } else {
-        byDept.set(key, { label: deptLabel, bots: [bot] })
-      }
-    } else {
-      unassigned.push(bot)
-    }
-  }
-
-  const groups: PelagoRosterGroup[] = []
-  if (chiefs.length > 0) {
-    groups.push({ id: 'leadership', label: labels.leadership, bots: sortBotsInGroup(chiefs) })
-  }
-  const sortedDepts = [...byDept.entries()].toSorted((a, b) => a[1].label.localeCompare(b[1].label))
-  for (const [key, entry] of sortedDepts) {
-    groups.push({ id: `dept:${key}`, label: entry.label, bots: sortBotsInGroup(entry.bots) })
-  }
-  if (unassigned.length > 0) {
-    groups.push({
-      id: 'unassigned',
-      label: groups.length > 0 ? labels.unassigned : null,
-      bots: sortBotsInGroup(unassigned)
-    })
-  }
-  return groups
-}
+export {
+  buildPelagoSidebarRoleSubtitle,
+  groupPelagoRosterBots,
+  type PelagoRosterGroup
+} from './pelago-sidebar-roster-grouping'
 
 export function useBotLiveStatus(bot: Bot): BotRowStatus {
   const workspaceKey = bot.folderWorkspaceId ? folderWorkspaceKey(bot.folderWorkspaceId) : ''
   const raw = useWorktreeActivityStatus(workspaceKey)
   return foldBotStatus(raw, bot.paused)
-}
-
-function buildRoleSubtitle(bot: Bot, terms: ResolvedPelagoOrgTerminology): string {
-  const meta = deduplicatedBotMeta(bot, terms)
-  const agentLabel = getAgentLabel(bot.agent)
-  const roleText = meta.roleBadge || meta.titleLabel || terms.memberLabel
-  return roleText === bot.name ? agentLabel : `${roleText} · ${agentLabel}`
 }
 
 export function PelagoSidebarRosterGroupHeader({
@@ -156,7 +86,10 @@ export function PelagoSidebarBotRow({
   isActive,
   needsYouCount,
   isUnread,
-  onOpen
+  onOpen,
+  onInspect,
+  onTogglePause,
+  onDelete
 }: {
   bot: Bot
   terms: ResolvedPelagoOrgTerminology
@@ -164,13 +97,19 @@ export function PelagoSidebarBotRow({
   needsYouCount: number
   isUnread: boolean
   onOpen: () => void
+  onInspect?: () => void
+  onTogglePause?: () => void
+  onDelete?: () => void
 }): React.JSX.Element {
   const t = useTranslate()
+  const [menuOpen, setMenuOpen] = useState(false)
   const status = useBotLiveStatus(bot)
   const isChief = normalizeBotOrg(bot).role === 'chief'
-  const subtitle = buildRoleSubtitle(bot, terms)
+  const subtitle = buildPelagoSidebarRoleSubtitle(bot, terms)
+  const hasMenu = Boolean(onInspect || onTogglePause || onDelete)
+  const manageLabel = t('pelago.sidebar.manageEmployeeAria', 'Manage {{name}}', { name: bot.name })
 
-  return (
+  const rowButton = (
     <button
       type="button"
       data-pelago-employee-row={bot.id}
@@ -178,6 +117,8 @@ export function PelagoSidebarBotRow({
       onClick={onOpen}
       className={cn(
         'group flex w-full items-center gap-2.5 rounded-xl px-2 py-1.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring',
+        hasMenu && 'group-hover/row:pr-7 group-focus-within/row:pr-7',
+        menuOpen && 'pr-7',
         isActive
           ? 'bg-sidebar-accent text-sidebar-accent-foreground shadow-2xs ring-1 ring-border/80'
           : 'text-sidebar-foreground hover:bg-sidebar-accent/60'
@@ -223,6 +164,67 @@ export function PelagoSidebarBotRow({
       </span>
     </button>
   )
+
+  if (!hasMenu) {
+    return rowButton
+  }
+
+  return (
+    <div
+      className="group/row relative flex items-center"
+      onContextMenu={(event) => {
+        event.preventDefault()
+        setMenuOpen(true)
+      }}
+    >
+      {rowButton}
+      <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
+        <DropdownMenuTrigger asChild>
+          <button
+            type="button"
+            aria-label={manageLabel}
+            title={manageLabel}
+            data-pelago-employee-menu={bot.id}
+            className={cn(
+              'absolute right-1.5 flex size-6 items-center justify-center rounded-md text-sidebar-foreground/75 transition-opacity hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring',
+              menuOpen ? 'opacity-100' : 'opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100'
+            )}
+          >
+            <MoreHorizontal className="size-3.5" aria-hidden />
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" side="right">
+          {onInspect ? (
+            <DropdownMenuItem onSelect={onInspect}>
+              <SlidersHorizontal className="size-3.5" aria-hidden />
+              <span>{t('pelago.sidebar.manageEmployee', 'Manage profile & avatar…')}</span>
+            </DropdownMenuItem>
+          ) : null}
+          {onTogglePause ? (
+            <DropdownMenuItem onSelect={onTogglePause}>
+              {bot.paused ? (
+                <Play className="size-3.5" aria-hidden />
+              ) : (
+                <Pause className="size-3.5" aria-hidden />
+              )}
+              <span>
+                {bot.paused ? t('bots.row.resume', 'Resume bot') : t('bots.row.pause', 'Pause bot')}
+              </span>
+            </DropdownMenuItem>
+          ) : null}
+          {onDelete ? (
+            <>
+              {onInspect || onTogglePause ? <DropdownMenuSeparator /> : null}
+              <DropdownMenuItem variant="destructive" onSelect={onDelete}>
+                <Trash2 className="size-3.5" aria-hidden />
+                <span>{t('pelago.sidebar.deleteEmployee', 'Delete employee…')}</span>
+              </DropdownMenuItem>
+            </>
+          ) : null}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
+  )
 }
 
 export function PelagoSidebarRailBotButton({
@@ -242,7 +244,7 @@ export function PelagoSidebarRailBotButton({
 }): React.JSX.Element {
   const t = useTranslate()
   const status = useBotLiveStatus(bot)
-  const subtitle = buildRoleSubtitle(bot, terms)
+  const subtitle = buildPelagoSidebarRoleSubtitle(bot, terms)
   const baseLabel = `${bot.name} · ${subtitle}`
   const ariaLabel =
     needsYouCount > 0

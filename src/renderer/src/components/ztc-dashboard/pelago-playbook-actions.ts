@@ -43,7 +43,12 @@ export async function executePelagoPlaybook(
   if (id === 'demo-card') {
     await upsertZtcCard(buildZtcDemoCardPayload(t), target)
     await onCardsChanged()
-    toast.success(t('ztc.commandCenter.guide.scenarios.demoCardDone', 'Demo card created.'))
+    toast.success(
+      t(
+        'ztc.commandCenter.guide.scenarios.demoCardDone',
+        'Sample card created. Switching to Briefing.'
+      )
+    )
     onNavigateSection('cards')
     return true
   }
@@ -176,7 +181,7 @@ export async function executePelagoPlaybook(
     toast.success(
       t(
         'ztc.commandCenter.guide.scenarios.sharedBrainDone',
-        'Starter preference added to shared memory.'
+        'Starter preference added to Shared Brain. Open Shared Brain anytime to edit.'
       )
     )
     onNavigateSection('shared')
@@ -236,7 +241,7 @@ export async function executePelagoPlaybook(
         ),
         description: t(
           'ztc.events.editor.route.presetHierarchyDesc',
-          'Log failed, stalled, or escalated subordinate delegations to a 0-token shared Command Center briefing card (superiors are already woken by PelagoDelegationSupervisor).'
+          'Record failed, stalled, or escalated subordinate delegations on a 0-token shared Briefing escalation card (superiors are already woken by PelagoDelegationSupervisor).'
         ),
         eventTypes: ['delegation.failed', 'delegation.stalled', 'delegation.escalated'],
         matchMode: 'first',
@@ -274,7 +279,7 @@ export async function executePelagoPlaybook(
     toast.success(
       t(
         'ztc.commandCenter.guide.scenarios.hierarchyDone',
-        '0-token hierarchy escalation briefing rule enabled.'
+        '0-token hierarchy escalation briefing card rule enabled.'
       )
     )
     onNavigateSection('events')

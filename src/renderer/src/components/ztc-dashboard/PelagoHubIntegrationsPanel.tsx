@@ -1,4 +1,5 @@
 // Unified inline Hub tab consolidating host-scoped MCP Servers, External Services, IM Channels, and Cross-Team A2A.
+import { useState } from 'react'
 import { Blocks, BookOpen, ChevronLeft, Globe, ListChecks, MessageSquare, Plug } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -9,6 +10,7 @@ import type { ExecutionHostId } from '../../../../shared/execution-host/executio
 import type { RuntimeClientTarget } from '../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import { PelagoA2aPanel } from '../pelago-a2a/PelagoA2aPanel'
 import { PelagoImBridgePanel } from '../pelago-im-bridge/PelagoImBridgePanel'
+import { LinearApiKeyDialog } from '../integrations/task-trackers/linear-api-key-dialog'
 import { IntegrationsPane } from '../settings/integrations/IntegrationsPane'
 import type { McpServerSubPage } from '../settings/mcp-servers/mcp-server-sub-page'
 import { McpServersSettings } from '../settings/mcp-servers/McpServersSettings'
@@ -30,6 +32,7 @@ export function PelagoHubIntegrationsPanel({
 }): React.JSX.Element {
   const t = useTranslate()
   const linearConnected = useLinearProviderConnected()
+  const [linearDialogOpen, setLinearDialogOpen] = useState(false)
   const subTab = useAppStore((s) => s.ztcIntegrationsSubTab)
   const setSubTab = useAppStore((s) => s.setZtcIntegrationsSubTab)
 
@@ -99,7 +102,13 @@ export function PelagoHubIntegrationsPanel({
                 type="button"
                 size="xs"
                 variant="ghost"
-                onClick={() => openSettingsPane('linear')}
+                onClick={() => {
+                  if (linearConnected) {
+                    openSettingsPane('linear')
+                  } else {
+                    setLinearDialogOpen(true)
+                  }
+                }}
               >
                 <BookOpen className="size-3.5" aria-hidden />
                 <span>
@@ -151,6 +160,9 @@ export function PelagoHubIntegrationsPanel({
       <TabsContent value="a2a">
         <PelagoA2aPanel hostId={hostId} target={target} offline={offline} />
       </TabsContent>
+      {linearDialogOpen ? (
+        <LinearApiKeyDialog open onOpenChange={setLinearDialogOpen} />
+      ) : null}
     </Tabs>
   )
 }

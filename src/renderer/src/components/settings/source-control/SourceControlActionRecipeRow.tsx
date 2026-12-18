@@ -16,11 +16,10 @@ import { SourceControlActionAgentPicker } from './SourceControlActionAgentPicker
 import type { TuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent'
 import type { CustomAgentId } from '../../../../../shared/source-control/ai/generation/commit-message-agent-spec'
 import { isCustomAgentId } from '../../../../../shared/source-control/ai/generation/commit-message-agent-spec'
-import {
-  SOURCE_CONTROL_ACTION_LABELS,
-  type SourceControlActionRecipe,
-  type AiActionId,
-  type SourceControlActionLaunchPreferences
+import type {
+  SourceControlActionRecipe,
+  AiActionId,
+  SourceControlActionLaunchPreferences
 } from '../../../../../shared/source-control/ai/recipes/source-control-ai-actions'
 import { SourceControlActionVariableChips } from '../../source-control/SourceControlActionVariableChips'
 import { Button } from '../../ui/button'
@@ -32,10 +31,10 @@ import {
   AI_TEXT_ACTION_ID_SET,
   getSourceControlActionAgentSupportText,
   getSourceControlActionAgentWarningText,
+  getSourceControlActionLabel,
   SOURCE_CONTROL_AGENT_ARGS_PLACEHOLDER
 } from './source-control-action-recipe-options'
-import { translate } from '@/i18n/i18n'
-import { useTranslate, type Translate } from '@/i18n/use-translate'
+import { useTranslate } from '@/i18n/use-translate'
 import { SourceControlActionOptionField } from '../../agent/launch-settings/AgentChoiceOptionField'
 
 const DEFAULT_AGENT_VALUE = '__default_agent__'
@@ -82,12 +81,6 @@ type SourceControlActionRecipeRowProps<ActionId extends AiActionId> = {
   onAppendVariable: (actionId: ActionId, variable: string) => void
   onDiscard: (actionId: ActionId) => void
   onSave: (actionId: ActionId) => void
-}
-
-function getActionLabel(actionId: AiActionId, t: Translate = translate): string {
-  return actionId === 'conversationName'
-    ? t('settings.chat.names.recipe', 'Chat name')
-    : SOURCE_CONTROL_ACTION_LABELS[actionId]
 }
 
 export function SourceControlActionRecipeRow<ActionId extends AiActionId>({
@@ -139,7 +132,9 @@ export function SourceControlActionRecipeRow<ActionId extends AiActionId>({
     >
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0 space-y-0.5">
-          <p className="text-xs font-medium text-foreground">{getActionLabel(actionId, t)}</p>
+          <p className="text-xs font-medium text-foreground">
+            {getSourceControlActionLabel(actionId, t)}
+          </p>
           <p className="text-[11px] text-muted-foreground">{getActionDescriptions()[actionId]}</p>
           {actionId === 'commitMessage' ? (
             // The global Commit message model is also the other text actions' fallback.

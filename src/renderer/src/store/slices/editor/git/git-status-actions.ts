@@ -1,3 +1,4 @@
+import { forgetCombinedDiffViewBodiesForWorktree } from '@/components/editor/combined-diff/remember-view/combined-diff-view-cache'
 import type { EditorGet, EditorSet } from '../types/editor-set-get'
 import type { EditorSlice } from '../types/editor-slice'
 import {
@@ -6,9 +7,11 @@ import {
   reconcileOpenFilesForStatus
 } from './git-status-reconciliation'
 import {
+  areBranchLineTotalsEqual,
   branchCompareMatchesStatusHead,
   createLoadingBranchCompareSummary,
-  getKnownGitHead
+  getKnownGitHead,
+  setOrDeleteWorktreeKey
 } from './branch-compare-state'
 import { closeDroppedEditorFileTabsThroughLayoutOwner } from '../tabs/editor-tab-close-through-layout-owner'
 import { ORCA_LAYOUT_OWNER_IS_MAIN } from '../../../../../../shared/workspace-layout/layout-owner-switch'
@@ -77,6 +80,7 @@ export function createGitStatusActions(
         return
       }
       const filesBefore = ORCA_LAYOUT_OWNER_IS_MAIN ? get().openFiles : null
+      let didHeadChange = false
       set((s) => {
         const hadStatusEntry = Object.hasOwn(s.gitStatusByWorktree, worktreeId)
         const prevEntries = s.gitStatusByWorktree[worktreeId] ?? []
@@ -136,11 +140,19 @@ export function createGitStatusActions(
           }
         }
 
+        const prevStatusHead = s.gitStatusHeadByWorktree[worktreeId]
+        const nextStatusHead = getKnownGitHead(status.head)
+        const statusHeadUnchanged = prevStatusHead === nextStatusHead
+        const headChanged = hadStatusEntry && !statusHeadUnchanged && nextStatusHead !== undefined
+        if (headChanged) {
+          didHeadChange = true
+        }
         const nextOpenFiles = reconcileOpenFilesForStatus(
           s.openFiles,
           worktreeId,
           nextEntries,
-          statusIsComplete
+          statusIsComplete,
+          { refreshCombinedDiffs: headChanged }
         )
         const statusUnchanged = hadStatusEntry && areGitStatusEntriesEqual(prevEntries, nextEntries)
         const trackedUnchanged = areTrackedConflictMapsEqual(
@@ -170,27 +182,12 @@ export function createGitStatusActions(
           status.didHitLimit || totalUnavailable
             ? null
             : (status.branchLineTotal ?? prevBranchLineTotal)
-        const branchLineTotalUnchanged =
-          prevBranchLineTotal === nextBranchLineTotal ||
-          (prevBranchLineTotal !== null &&
-            nextBranchLineTotal !== null &&
-            prevBranchLineTotal.added === nextBranchLineTotal.added &&
-            prevBranchLineTotal.removed === nextBranchLineTotal.removed &&
-            prevBranchLineTotal.mergeBase === nextBranchLineTotal.mergeBase &&
-            (prevBranchLineTotal.test?.added ?? null) ===
-              (nextBranchLineTotal.test?.added ?? null) &&
-            (prevBranchLineTotal.test?.removed ?? null) ===
-              (nextBranchLineTotal.test?.removed ?? null) &&
-            (prevBranchLineTotal.generated?.added ?? null) ===
-              (nextBranchLineTotal.generated?.added ?? null) &&
-            (prevBranchLineTotal.generated?.removed ?? null) ===
-              (nextBranchLineTotal.generated?.removed ?? null))
+        const branchLineTotalUnchanged = areBranchLineTotalsEqual(
+          prevBranchLineTotal,
+          nextBranchLineTotal
+        )
 
         const readErrorUnchanged = !Object.hasOwn(s.gitStatusReadErrorByWorktree, worktreeId)
-
-        const prevStatusHead = s.gitStatusHeadByWorktree[worktreeId]
-        const nextStatusHead = getKnownGitHead(status.head)
-        const statusHeadUnchanged = prevStatusHead === nextStatusHead
         const nextMarkerMaps = nextOperationMarkerMaps(s, worktreeId, status)
 
         const prevBranchSummary = s.gitBranchCompareSummaryByWorktree[worktreeId]
@@ -217,35 +214,24 @@ export function createGitStatusActions(
           return s
         }
 
-        const nextBranchLineTotalMap = branchLineTotalUnchanged
-          ? s.gitBranchLineTotalByWorktree
-          : nextBranchLineTotal
-            ? { ...s.gitBranchLineTotalByWorktree, [worktreeId]: nextBranchLineTotal }
-            : (() => {
-                const copy = { ...s.gitBranchLineTotalByWorktree }
-                delete copy[worktreeId]
-                return copy
-              })()
-
-        const nextHugeMap = hugeUnchanged
-          ? s.gitStatusHugeByWorktree
-          : nextHuge
-            ? { ...s.gitStatusHugeByWorktree, [worktreeId]: nextHuge }
-            : (() => {
-                const copy = { ...s.gitStatusHugeByWorktree }
-                delete copy[worktreeId]
-                return copy
-              })()
-
-        const nextStatusHeadMap = statusHeadUnchanged
-          ? s.gitStatusHeadByWorktree
-          : nextStatusHead
-            ? { ...s.gitStatusHeadByWorktree, [worktreeId]: nextStatusHead }
-            : (() => {
-                const copy = { ...s.gitStatusHeadByWorktree }
-                delete copy[worktreeId]
-                return copy
-              })()
+        const nextBranchLineTotalMap = setOrDeleteWorktreeKey(
+          s.gitBranchLineTotalByWorktree,
+          worktreeId,
+          nextBranchLineTotal,
+          branchLineTotalUnchanged
+        )
+        const nextHugeMap = setOrDeleteWorktreeKey(
+          s.gitStatusHugeByWorktree,
+          worktreeId,
+          nextHuge,
+          hugeUnchanged
+        )
+        const nextStatusHeadMap = setOrDeleteWorktreeKey(
+          s.gitStatusHeadByWorktree,
+          worktreeId,
+          nextStatusHead,
+          statusHeadUnchanged
+        )
         const nextBranchCompareSummaries = shouldInvalidateBranchCompare
           ? {
               ...s.gitBranchCompareSummaryByWorktree,
@@ -255,14 +241,12 @@ export function createGitStatusActions(
         const nextBranchChanges = shouldInvalidateBranchCompare
           ? { ...s.gitBranchChangesByWorktree, [worktreeId]: [] }
           : s.gitBranchChangesByWorktree
-
-        const nextReadErrorMap = readErrorUnchanged
-          ? s.gitStatusReadErrorByWorktree
-          : (() => {
-              const copy = { ...s.gitStatusReadErrorByWorktree }
-              delete copy[worktreeId]
-              return copy
-            })()
+        const nextReadErrorMap = setOrDeleteWorktreeKey(
+          s.gitStatusReadErrorByWorktree,
+          worktreeId,
+          undefined,
+          readErrorUnchanged
+        )
 
         return {
           openFiles: nextOpenFiles,
@@ -287,6 +271,9 @@ export function createGitStatusActions(
           gitBranchChangesByWorktree: nextBranchChanges
         }
       })
+      if (didHeadChange) {
+        forgetCombinedDiffViewBodiesForWorktree(worktreeId)
+      }
       // A resolved deleted-side conflict drops its placeholder record; main closes its tab, and its frame drops it.
       if (ORCA_LAYOUT_OWNER_IS_MAIN && filesBefore && filesBefore !== get().openFiles) {
         closeDroppedEditorFileTabsThroughLayoutOwner(get(), filesBefore, worktreeId)

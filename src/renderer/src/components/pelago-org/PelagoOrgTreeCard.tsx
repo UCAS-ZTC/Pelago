@@ -14,6 +14,7 @@ import {
 import { useTranslate } from '@/i18n/use-translate'
 import { runWithFinally } from '@/lib/run-with-finally'
 import type { Bot } from '../../../../shared/bot-types'
+import { resolveEffectiveManager } from '../../../../shared/ztc-bots/pelago-department-manager-resolution'
 import type { PelagoDepartmentRecord } from '../../../../shared/ztc-bots/pelago-department-schema'
 import type {
   PelagoGovernancePolicy,
@@ -94,6 +95,32 @@ export function PelagoOrgTreeCard({
     )
     const busy = busyBotId === node.botId
     const overrideCount = Object.values(node.org.authority).filter((v) => v !== undefined).length
+    const deptList = departments ?? []
+    const hasLiveDept = Boolean(
+      (node.org.departmentId && deptList.some((d) => d.deptId === node.org.departmentId)) ||
+        deptList.some((d) => d.headBotId === node.botId)
+    )
+    const liveBot = bots.find((b) => b.id === node.botId)
+    const autoEffective =
+      node.org.role !== 'chief' && hasLiveDept && liveBot
+        ? resolveEffectiveManager(
+            { ...liveBot, org: { ...liveBot.org, managerBotId: null } },
+            bots,
+            deptList
+          )
+        : null
+    const autoMgrName = autoEffective?.managerBotId
+      ? (bots.find((b) => b.id === autoEffective.managerBotId)?.name ?? autoEffective.managerBotId)
+      : null
+    const autoManagerLabel =
+      node.org.role !== 'chief' && hasLiveDept
+        ? autoMgrName
+          ? t('ztc.org.tree.autoFollowManager', 'Auto (→ {{name}})', { name: autoMgrName })
+          : t('ztc.org.inspector.followDeptLine', 'Auto (follow {{unit}} {{lead}})', {
+              unit: terms.departmentLabel,
+              lead: terms.leadLabel
+            })
+        : t('ztc.org.reportsToOwnerNamed', 'Direct to {{owner}}', { owner: terms.ownerLabel })
     const displayMeta = deduplicatedBotMeta(
       {
         name: node.name,
@@ -201,7 +228,7 @@ export function PelagoOrgTreeCard({
               <SelectTrigger
                 size="sm"
                 density="compact"
-                className="w-36"
+                className="w-44"
                 aria-label={t('ztc.org.tree.managerAria', 'Reporting manager for {{name}}', {
                   name: node.name
                 })}
@@ -209,11 +236,7 @@ export function PelagoOrgTreeCard({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value={OWNER_VALUE}>
-                  {t('ztc.org.reportsToOwnerNamed', 'Direct to {{owner}}', {
-                    owner: terms.ownerLabel
-                  })}
-                </SelectItem>
+                <SelectItem value={OWNER_VALUE}>{autoManagerLabel}</SelectItem>
                 {managerChoices.map((mgr) => (
                   <SelectItem key={mgr.id} value={mgr.id}>
                     {t('ztc.org.reportsToBot', '→ {{name}}', { name: mgr.name })}

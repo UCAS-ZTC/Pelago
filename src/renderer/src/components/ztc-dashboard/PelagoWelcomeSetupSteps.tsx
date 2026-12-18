@@ -19,6 +19,7 @@ const DENSITY_ORDER: readonly ('simple' | 'pro')[] = ['simple', 'pro']
 
 export function PelagoWelcomeChiefStep({
   focus,
+  chiefLabel,
   bots,
   chiefBot,
   repoCount,
@@ -33,6 +34,7 @@ export function PelagoWelcomeChiefStep({
   onAddProject
 }: {
   focus: PelagoPrimaryFocus
+  chiefLabel?: string
   bots: readonly BotRecord[]
   chiefBot: BotRecord | null
   repoCount: number
@@ -47,6 +49,8 @@ export function PelagoWelcomeChiefStep({
   onAddProject: () => void
 }): React.JSX.Element {
   const t = useTranslate()
+  const resolvedChiefLabel =
+    chiefLabel?.trim() || t('ztc.onboarding.step2.defaultChiefName', 'Chief of Staff')
   const hadChiefRef = useRef(chiefBot !== null)
   const readyBannerRef = useRef<HTMLDivElement | null>(null)
 
@@ -64,7 +68,9 @@ export function PelagoWelcomeChiefStep({
           <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
             <Crown className="size-4 text-ztc-chart-3" aria-hidden />
             <span>
-              {t('ztc.onboarding.step2.chiefTitle', 'Create or assign your Chief of Staff Bot')}
+              {t('ztc.onboarding.step2.chiefTitleNamed', 'Create or assign your {{chief}}', {
+                chief: resolvedChiefLabel
+              })}
             </span>
           </div>
           {defaultBotAgent ? (
@@ -91,7 +97,8 @@ export function PelagoWelcomeChiefStep({
           >
             <CheckCircle2 className="size-4 shrink-0 text-ztc-chart-2" aria-hidden />
             <span className="min-w-0 flex-1 break-words font-medium">
-              {t('ztc.onboarding.step2.chiefReady', 'Ready — Chief of Staff: {{name}}', {
+              {t('ztc.onboarding.step2.chiefReadyNamed', 'Ready — {{chief}}: {{name}}', {
+                chief: resolvedChiefLabel,
                 name: chiefBot.name
               })}
             </span>
@@ -133,8 +140,10 @@ export function PelagoWelcomeChiefStep({
                 maxLength={BOT_NAME_MAX_LENGTH}
                 onChange={(e) => onChiefNameChange(e.target.value)}
                 disabled={busy}
-                aria-label={t('ztc.onboarding.step2.nameLabel', 'Chief of Staff name')}
-                placeholder={t('ztc.onboarding.step2.namePlaceholder', 'Chief of Staff')}
+                aria-label={t('ztc.onboarding.step2.nameLabelNamed', '{{chief}} name', {
+                  chief: resolvedChiefLabel
+                })}
+                placeholder={resolvedChiefLabel}
                 className="h-8 min-w-44 flex-1"
               />
               <Button type="submit" size="sm" disabled={busy || chiefName.trim().length === 0}>
@@ -204,6 +213,7 @@ export function PelagoWelcomeReadyStep({
   mode,
   onSelectMode,
   chiefName,
+  chiefLabel,
   repoCount,
   hideSummaryTiles = false
 }: {
@@ -211,10 +221,13 @@ export function PelagoWelcomeReadyStep({
   mode: PelagoExperienceMode
   onSelectMode: (next: 'simple' | 'pro') => void
   chiefName: string | null
+  chiefLabel?: string
   repoCount: number
   hideSummaryTiles?: boolean
 }): React.JSX.Element {
   const t = useTranslate()
+  const resolvedChiefLabel =
+    chiefLabel?.trim() || t('ztc.onboarding.step3.summaryChief', 'Chief of Staff')
   const radioRefs = useRef<(HTMLButtonElement | null)[]>([])
   const destinationLabel =
     focus === 'code'
@@ -329,9 +342,7 @@ export function PelagoWelcomeReadyStep({
             </div>
           </div>
           <div className="min-w-0 rounded-lg border border-border bg-background px-3 py-2">
-            <div className="text-3xs text-muted-foreground">
-              {t('ztc.onboarding.step3.summaryChief', 'Chief of Staff')}
-            </div>
+            <div className="text-3xs text-muted-foreground">{resolvedChiefLabel}</div>
             <div className="mt-0.5 text-xs font-semibold break-words text-foreground">
               {chiefName ?? t('ztc.onboarding.step3.notSetYet', 'Set up anytime')}
             </div>
@@ -347,8 +358,9 @@ export function PelagoWelcomeReadyStep({
 
       <p className="text-2xs text-muted-foreground">
         {t(
-          'pelago.onboarding.step3.briefingAndOrgNote',
-          'Start from Briefing to give orders to your Chief of Staff, and open Organization anytime to inspect departments, approvals, and FinOps.'
+          'pelago.onboarding.step3.briefingAndOrgNoteNamed',
+          'Start from Briefing to give orders to your {{chief}}, and open Organization anytime to inspect departments, approvals, and FinOps.',
+          { chief: resolvedChiefLabel }
         )}
       </p>
     </div>

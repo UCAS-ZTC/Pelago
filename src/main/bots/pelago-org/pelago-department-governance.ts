@@ -203,6 +203,12 @@ export async function applyDepartmentUpsert(
 
   const botSnapshots: BotOrgSnap[] = []
   const touchedDeptIds = new Set<string>([saved.deptId])
+  if (existing?.parentDeptId) {
+    touchedDeptIds.add(existing.parentDeptId)
+  }
+  if (saved.parentDeptId) {
+    touchedDeptIds.add(saved.parentDeptId)
+  }
   try {
     for (const bot of bots) {
       const patch = planBotPatch(bot, saved.deptId, shouldClearHeadMgr)

@@ -12,10 +12,7 @@ import {
   type ExecutionHostId
 } from '../../../../shared/execution-host/execution-host'
 import { sliceAtCodeUnitLimit } from '../../../../shared/text/surrogate-safe-text-slice'
-import {
-  folderWorkspaceKey,
-  getActiveSidebarWorkspaceId
-} from '../../../../shared/workspace/identity/workspace-scope'
+import { folderWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
 import { exportPelagoPipelineBlueprint } from '../../../../shared/ztc-bots/pelago-pipeline-blueprint-export'
 import type { PelagoPipelineDefinition } from '../../../../shared/ztc-bots/pelago-pipeline-contract'
 import {
@@ -47,8 +44,6 @@ export function usePelagoPipelineWorkspaceOptions(hostId: ExecutionHostId): {
   const repos = useAppStore((s) => s.repos)
   const worktreesByRepo = useAppStore((s) => s.worktreesByRepo)
   const folderWorkspaces = useAppStore((s) => s.folderWorkspaces)
-  const activeWorkspaceKey = useAppStore((s) => s.activeWorkspaceKey)
-  const activeWorktreeId = useAppStore((s) => s.activeWorktreeId)
 
   return useMemo(() => {
     const options: PelagoPipelineWorkspaceOption[] = []
@@ -79,11 +74,12 @@ export function usePelagoPipelineWorkspaceOptions(hostId: ExecutionHostId): {
         })
       }
     }
-    const activeId = getActiveSidebarWorkspaceId(activeWorkspaceKey, activeWorktreeId)
-    const defaultWorktreeId = activeId && options.some((opt) => opt.id === activeId) ? activeId : null
-    return { options, defaultWorktreeId }
-  }, [activeWorkspaceKey, activeWorktreeId, folderWorkspaces, hostId, repos, worktreesByRepo])
+    // Default to unbound (_shared/exports/) rather than auto-selecting the sidebar's active workspace (e.g. home dir `~`).
+    return { options, defaultWorktreeId: null }
+  }, [folderWorkspaces, hostId, repos, worktreesByRepo])
 }
+
+const EXPORT_BLOB_REVOKE_DELAY_MS = 60_000
 
 function triggerTextDownload(filename: string, content: string): void {
   const blob = new Blob([content], { type: 'application/json;charset=utf-8' })
@@ -94,7 +90,7 @@ function triggerTextDownload(filename: string, content: string): void {
   document.body.append(link)
   link.click()
   link.remove()
-  setTimeout(() => URL.revokeObjectURL(url), 1_000)
+  setTimeout(() => URL.revokeObjectURL(url), EXPORT_BLOB_REVOKE_DELAY_MS)
 }
 
 export function usePelagoPipelineActions({

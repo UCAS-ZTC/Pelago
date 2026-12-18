@@ -12,6 +12,7 @@ import {
   addZtcSharedMemoryFact,
   ensureZtcSharedBotFolder,
   readZtcSharedRawFiles,
+  readZtcSharedSnapshot,
   writeZtcSharedSoul
 } from './ztc-shared-bot-store'
 import {
@@ -613,5 +614,28 @@ describe('ZTC shared prompt and shared memory engine', () => {
     } finally {
       unregister()
     }
+  })
+
+  it('[C-17] upgrades untouched default English SOUL.md seed to Chinese on locale=zh read without overwriting user edits', async () => {
+    const root = tempRoot()
+    // Simulate earlier initialization without locale (seeds English defaults on disk).
+    await ensureZtcSharedBotFolder(localBotHomeFilesystem, root)
+
+    const zhSnap = await readZtcSharedSnapshot(localBotHomeFilesystem, root, 'zh-CN')
+    expect(zhSnap.soul).toContain('团队共享指令')
+    expect(zhSnap.memory).toContain('团队共享记忆')
+
+    // Subsequent save using returned soulSignature succeeds cleanly (no conflict with disk).
+    const saved = await writeZtcSharedSoul(
+      '# Custom Company Policy\n\nNever overwrite me.',
+      zhSnap.soulSignature,
+      localBotHomeFilesystem,
+      root
+    )
+    expect(saved.ok).toBe(true)
+
+    // User-edited SOUL.md is preserved even if locale changes later.
+    const enSnap = await readZtcSharedSnapshot(localBotHomeFilesystem, root, 'en')
+    expect(enSnap.soul).toContain('Never overwrite me.')
   })
 })

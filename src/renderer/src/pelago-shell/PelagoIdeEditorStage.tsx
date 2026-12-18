@@ -1,167 +1,25 @@
 // Dedicated Center-Top Code Editor Stage with accessible file tab bar, real syntax-highlighted EditorPanel, and smart entry-file auto-open.
-import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, useMemo, useRef, useState } from 'react'
 import { FileCode2, FileDiff, FilePlus2, FolderOpen, TerminalSquare, X } from 'lucide-react'
+import { usePelagoExperienceMode } from '@/app-shell/appearance/pelago-experience-mode-store'
+import { isPairedWebClientWindow } from '@/app-shell/chrome/desktop-window-chrome'
+import { isMacUserAgent } from '@/app-shell/platform/user-agent-platform'
 import { lazyWithRetry as lazy } from '@/app-shell/startup/lazy-with-retry'
 import { requestEditorFileClose } from '@/components/editor/autosave/editor-autosave'
+import { getEditorDisplayLabel } from '@/components/editor/panel/header/editor-labels'
 import { RecoverableRenderErrorBoundary } from '@/components/error-boundaries/RecoverableRenderErrorBoundary'
-import { readFileExplorerDirectory } from '@/components/right-sidebar/file-explorer/tree/file-explorer-directory-listing'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { useShortcutLabel } from '@/lib/keyboard/useShortcutLabel'
-import { basename, joinPath } from '@/lib/path'
-import { runtimeEnvironmentIdOrLocalUnlessTwin } from '@/lib/workspace/ownership/worktree-runtime-owner'
+import { basename } from '@/lib/path'
 import { useAppStore } from '@/store/index'
-import { useActiveWorktree } from '@/store/workspaces/selection/use-selected-worktree'
-import { detectLanguage } from '../../../shared/editor-language/editor-language-detect'
 import { setPelagoIdeBottomTab } from './pelago-ide-layout-store'
 import { PelagoIdeNewFileBar } from './PelagoIdeNewFileBar'
+import { useAutoOpenIdeEntryFile } from './use-pelago-ide-auto-open-file'
 
 const EditorPanel = lazy(() => import('@/components/editor/EditorPanel'))
-
-const PREFERRED_ENTRY_FILENAMES = new Set([
-  'package.json',
-  'readme.md',
-  'index.ts',
-  'index.tsx',
-  'main.ts',
-  'app.tsx',
-  'main.py',
-  'pyproject.toml',
-  'cargo.toml',
-  'go.mod'
-])
-
-const BINARY_EXTENSIONS = new Set([
-  '.png',
-  '.jpg',
-  '.jpeg',
-  '.gif',
-  '.webp',
-  '.ico',
-  '.pdf',
-  '.zip',
-  '.gz',
-  '.tar',
-  '.exe',
-  '.dll',
-  '.so',
-  '.dylib',
-  '.wasm',
-  '.ttf',
-  '.woff',
-  '.woff2',
-  '.mp4',
-  '.mp3'
-])
-
-function isReadableTextName(name: string): boolean {
-  if (!name || name.startsWith('.')) {
-    return false
-  }
-  const dot = name.lastIndexOf('.')
-  if (dot === -1) {
-    return true
-  }
-  return !BINARY_EXTENSIONS.has(name.slice(dot).toLowerCase())
-}
-
-function useAutoOpenIdeEntryFile(
-  worktreeId: string | null,
-  openFileCount: number,
-  enabled: boolean
-): void {
-  const activeWorktree = useActiveWorktree()
-  const attemptedRef = useRef<Set<string>>(new Set())
-
-  useEffect(() => {
-    if (!enabled || !worktreeId || openFileCount > 0 || attemptedRef.current.has(worktreeId)) {
-      return
-    }
-    const worktreePath = activeWorktree?.id === worktreeId ? activeWorktree.path : null
-    if (!worktreePath) {
-      return
-    }
-    let cancelled = false
-
-    const openWithOwner = (rel: string): void => {
-      const state = useAppStore.getState()
-      const runtimeEnvironmentId = runtimeEnvironmentIdOrLocalUnlessTwin(state, worktreeId)
-      state.openFile(
-        {
-          filePath: joinPath(worktreePath, rel),
-          relativePath: rel,
-          worktreeId,
-          runtimeEnvironmentId: runtimeEnvironmentId ?? undefined,
-          language: detectLanguage(rel),
-          mode: 'edit'
-        },
-        {
-          preview: false,
-          suppressActiveRuntimeFallback: runtimeEnvironmentId === null
-        }
-      )
-    }
-
-    const pickAndOpen = async (): Promise<void> => {
-      const state = useAppStore.getState()
-      const gitModified = (state.gitStatusByWorktree[worktreeId] ?? []).find(
-        (entry) => entry.status !== 'deleted' && isReadableTextName(basename(entry.path))
-      )
-      if (gitModified) {
-        attemptedRef.current.add(worktreeId)
-        openWithOwner(gitModified.path.replaceAll('\\', '/'))
-        return
-      }
-
-      try {
-        const listing = await readFileExplorerDirectory(worktreeId, worktreePath, worktreePath)
-        if (cancelled) {
-          return
-        }
-        const entries = listing.entries
-        const srcDir = entries.find((e) => e.isDirectory && e.name === 'src')
-        if (srcDir) {
-          try {
-            const srcListing = await readFileExplorerDirectory(
-              worktreeId,
-              worktreePath,
-              joinPath(worktreePath, 'src')
-            )
-            if (cancelled) {
-              return
-            }
-            const srcFile = srcListing.entries.find(
-              (e) => !e.isDirectory && isReadableTextName(e.name)
-            )
-            if (srcFile) {
-              attemptedRef.current.add(worktreeId)
-              openWithOwner(`src/${srcFile.name}`)
-              return
-            }
-          } catch {
-            // Fall through to root entry files if src cannot be listed.
-          }
-        }
-        const files = entries.filter((e) => !e.isDirectory && isReadableTextName(e.name))
-        const preferred =
-          files.find((f) => PREFERRED_ENTRY_FILENAMES.has(f.name.toLowerCase())) ?? files[0]
-        attemptedRef.current.add(worktreeId)
-        if (preferred) {
-          openWithOwner(preferred.name)
-        }
-      } catch {
-        // Leave unattempted on transient SSH/WSL startup errors so reconnect can populate the editor.
-      }
-    }
-
-    void pickAndOpen()
-    return () => {
-      cancelled = true
-    }
-  }, [activeWorktree?.id, activeWorktree?.path, enabled, openFileCount, worktreeId])
-}
 
 export function PelagoIdeEditorStage({
   worktreeId,
@@ -173,6 +31,9 @@ export function PelagoIdeEditorStage({
   hidden?: boolean
 }): React.JSX.Element {
   const t = useTranslate()
+  const experienceMode = usePelagoExperienceMode()
+  const needsZenWindowControlsInset =
+    experienceMode === 'zen' && !isMacUserAgent() && !isPairedWebClientWindow()
   const quickOpenShortcut = useShortcutLabel('worktree.quickOpen')
   const [newFileOpen, setNewFileOpen] = useState(false)
   const openFiles = useAppStore((s) => s.openFiles)
@@ -239,7 +100,10 @@ export function PelagoIdeEditorStage({
     >
       <div
         data-pelago-ide-editor-tabs=""
-        className="flex h-9 min-h-9 shrink-0 items-center justify-between border-b border-border bg-sidebar/55 select-none"
+        className={cn(
+          'flex h-9 min-h-9 shrink-0 items-center justify-between border-b border-border bg-sidebar/55 select-none',
+          needsZenWindowControlsInset && 'pr-[140px]'
+        )}
       >
         <div
           role="tablist"
@@ -248,7 +112,22 @@ export function PelagoIdeEditorStage({
         >
           {worktreeFiles.map((file, index) => {
             const isSelected = activeFile?.id === file.id
-            const label = basename(file.relativePath) || file.relativePath
+            const isSyntheticTab =
+              file.mode === 'conflict-review' ||
+              file.mode === 'git-graph' ||
+              file.mode === 'check-details' ||
+              (file.mode === 'diff' &&
+                (file.diffSource === 'combined-all' ||
+                  file.diffSource === 'combined-uncommitted' ||
+                  file.diffSource === 'combined-branch' ||
+                  file.diffSource === 'combined-commit' ||
+                  file.relativePath === 'All Changes'))
+            const label =
+              file.mode === 'diff' && !file.diffSource && file.relativePath === 'All Changes'
+                ? t('auto.components.editor.editorLabels.allChanges', 'All Changes')
+                : getEditorDisplayLabel(file, 'fileName', t) ||
+                  basename(file.relativePath) ||
+                  file.relativePath
             const isDiff = file.mode === 'diff'
             return (
               <div
@@ -287,7 +166,7 @@ export function PelagoIdeEditorStage({
                   ) : (
                     <FileCode2 className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
                   )}
-                  <span className="truncate" title={file.relativePath}>
+                  <span className="truncate" title={isSyntheticTab ? label : file.relativePath}>
                     {label}
                   </span>
                   {file.isDirty ? (

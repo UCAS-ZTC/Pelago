@@ -9,6 +9,7 @@ import {
   Save,
   Send
 } from 'lucide-react'
+import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -75,6 +76,7 @@ export function PelagoImTelegramCard({
 
   const [draft, setDraft] = useState<TelegramFormDraft>({})
   const [botToken, setBotToken] = useState('')
+  const [missingCredsNotice, setMissingCredsNotice] = useState(false)
   const [showAdvanced, setShowAdvanced] = useState(
     Boolean(cfg.customBaseUrl) || cfg.allowPrivateNetwork
   )
@@ -111,6 +113,20 @@ export function PelagoImTelegramCard({
   }
 
   const handleSave = () => {
+    if (!credentialsReady) {
+      setMissingCredsNotice(true)
+      if (!isDirty) {
+        toast.warning(
+          t(
+            'pelago.imBridge.telegram.missingCredentials',
+            'Enter a Telegram Bot Token (@BotFather) before enabling this channel.'
+          )
+        )
+        return
+      }
+    } else {
+      setMissingCredsNotice(false)
+    }
     void onUpdate(buildFormPatch()).then((ok) => {
       if (ok) {
         setDraft({})
@@ -342,6 +358,24 @@ export function PelagoImTelegramCard({
           </div>
         ) : null}
       </div>
+
+      {missingCredsNotice && !credentialsReady ? (
+        <div
+          role="status"
+          className="flex items-start gap-2 rounded-lg border border-[var(--status-warning-border)] bg-[var(--status-warning-background)] px-3 py-2 text-2xs text-foreground"
+        >
+          <AlertTriangle
+            className="mt-0.5 size-3.5 shrink-0 text-[var(--status-warning-foreground)]"
+            aria-hidden
+          />
+          <span className="min-w-0 break-words">
+            {t(
+              'pelago.imBridge.telegram.missingCredentials',
+              'Enter a Telegram Bot Token (@BotFather) before enabling this channel.'
+            )}
+          </span>
+        </div>
+      ) : null}
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1.5">

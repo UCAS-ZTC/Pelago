@@ -1,5 +1,5 @@
 // CLI commands for Bot & Owner governance: shared-soul, shared-defaults, org tree/assign, and bot configure.
-import { readFileSync } from 'node:fs'
+import { readUtf8FlagFileSync } from '../arguments/read-flag-file'
 import {
   readInjectedAgentSessionId,
   readInjectedBotToken
@@ -65,7 +65,7 @@ export const PELAGO_GOVERNANCE_HANDLERS: Record<string, CommandHandler> = {
     const reason = getOptionalStringFlag(flags, 'reason')
     const rawText = flags.get('text')
     let text = textFile
-      ? readFileSync(textFile, 'utf8')
+      ? readUtf8FlagFileSync(textFile, '--text-file')
       : typeof rawText === 'string'
         ? rawText
         : undefined
@@ -246,7 +246,7 @@ export const PELAGO_GOVERNANCE_HANDLERS: Record<string, CommandHandler> = {
     const soulFile = getOptionalStringFlag(flags, 'soul-file')
     const rawSoul = flags.get('soul')
     const soulText = soulFile
-      ? readFileSync(soulFile, 'utf8')
+      ? readUtf8FlagFileSync(soulFile, '--soul-file')
       : typeof rawSoul === 'string'
         ? rawSoul
         : undefined

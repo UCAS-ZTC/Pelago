@@ -78,6 +78,7 @@ function AddProviderFormBody({
   const [protocol, setProtocol] = useState<ModelFabricProtocol>(initPreset.defaultProtocol)
   const [baseUrl, setBaseUrl] = useState(initPreset.defaultBaseUrl)
   const [authMode, setAuthMode] = useState<ModelFabricAuthMode>(initPreset.defaultAuthMode)
+  const [allowPrivateNetwork, setAllowPrivateNetwork] = useState(false)
   const [apiKey, setApiKey] = useState('')
   const [multiKeyMode, setMultiKeyMode] = useState(false)
   const [magpiePort, setMagpiePort] = useState('3425')
@@ -191,6 +192,7 @@ function AddProviderFormBody({
     setProtocol(next.defaultProtocol)
     setBaseUrl(next.defaultBaseUrl)
     setAuthMode(next.defaultAuthMode)
+    setAllowPrivateNetwork(false)
     // Clear unsaved API key when switching presets so cloud secrets are never sent to loopback probes.
     setApiKey('')
     setMultiKeyMode(false)
@@ -245,6 +247,7 @@ function AddProviderFormBody({
           protocol,
           baseUrl: norm.normalized,
           authHeaderMode: effectiveAuth,
+          allowPrivateNetwork,
           seededModels,
           keysToSave,
           target,
@@ -306,6 +309,7 @@ function AddProviderFormBody({
         protocol={protocol}
         baseUrl={baseUrl}
         authMode={authMode}
+        allowPrivateNetwork={allowPrivateNetwork}
         apiKey={apiKey}
         multiKeyMode={multiKeyMode}
         keyBatchCount={parsedBatch.keys.length}
@@ -326,6 +330,7 @@ function AddProviderFormBody({
           authTouchedRef.current = true
           setAuthMode(next)
         }}
+        onAllowPrivateNetworkChange={setAllowPrivateNetwork}
         onApiKeyChange={setApiKey}
         onToggleMultiKeyMode={(next) => {
           const targetMode = typeof next === 'boolean' ? next : !multiKeyMode

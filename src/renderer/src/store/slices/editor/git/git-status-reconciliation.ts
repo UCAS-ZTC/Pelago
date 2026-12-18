@@ -1,5 +1,9 @@
 import { translate } from '@/i18n/i18n'
 import type {
+  GitBranchChangeEntry,
+  GitBranchCompareSummary
+} from '../../../../../../shared/git/diff/git-diff-compare-types'
+import type {
   GitConflictKind,
   GitStatusEntry,
   GitUpstreamStatus
@@ -125,15 +129,57 @@ export function areUpstreamStatusesEqual(
   )
 }
 
+function isCombinedUncommittedDiffFile(file: OpenFile): boolean {
+  return (
+    file.mode === 'diff' &&
+    (file.diffSource === 'combined-uncommitted' || file.diffSource === 'combined-all')
+  )
+}
+
+export function reconcileOpenCombinedDiffsForBranchCompare(
+  openFiles: OpenFile[],
+  worktreeId: string,
+  summary: GitBranchCompareSummary,
+  entries: GitBranchChangeEntry[]
+): OpenFile[] {
+  if (summary.status !== 'ready' || !summary.baseOid || !summary.headOid || !summary.mergeBase) {
+    return openFiles
+  }
+  const nextSnapshot = toBranchCompareSnapshot(summary)
+  let changed = false
+  const nextOpenFiles = openFiles.map((file) => {
+    if (
+      file.worktreeId !== worktreeId ||
+      file.mode !== 'diff' ||
+      file.diffSource !== 'combined-all'
+    ) {
+      return file
+    }
+    if (file.branchCompare?.compareVersion === nextSnapshot.compareVersion) {
+      return file
+    }
+    changed = true
+    return {
+      ...file,
+      branchCompare: nextSnapshot,
+      branchEntriesSnapshot: entries,
+      diffContentReloadNonce: (file.diffContentReloadNonce ?? 0) + 1
+    }
+  })
+  return changed ? nextOpenFiles : openFiles
+}
+
 export function reconcileOpenFilesForStatus(
   openFiles: OpenFile[],
   worktreeId: string,
   nextEntries: GitStatusEntry[],
-  statusIsComplete: boolean
+  statusIsComplete: boolean,
+  options?: { refreshCombinedDiffs?: boolean }
 ): OpenFile[] {
   let entriesByPath: Map<string, GitStatusEntry> | undefined
   let stagedEntriesByPath: Map<string, GitStatusEntry> | undefined
   let changed = false
+  const refreshCombinedDiffs = options?.refreshCombinedDiffs === true && statusIsComplete
 
   const nextOpenFiles = openFiles.flatMap((originalFile) => {
     let file = originalFile
@@ -147,6 +193,24 @@ export function reconcileOpenFilesForStatus(
       file.mode === 'git-graph'
     ) {
       return [file]
+    }
+
+    if (refreshCombinedDiffs && isCombinedUncommittedDiffFile(file)) {
+      const relevantEntries = nextEntries.filter(
+        (entry) => file.combinedAreaFilter === undefined || entry.area === file.combinedAreaFilter
+      )
+      const skippedConflicts = relevantEntries
+        .filter((entry) => entry.conflictStatus === 'unresolved' && entry.conflictKind)
+        .map((entry) => ({ path: entry.path, conflictKind: entry.conflictKind! }))
+      changed = true
+      return [
+        {
+          ...file,
+          uncommittedEntriesSnapshot: relevantEntries,
+          skippedConflicts,
+          diffContentReloadNonce: (file.diffContentReloadNonce ?? 0) + 1
+        }
+      ]
     }
 
     if (file.mode === 'diff' && file.diffSource === 'staged') {

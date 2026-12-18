@@ -36,6 +36,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  vi.unstubAllGlobals()
   useAppStore.getState().closeModal()
 })
 
@@ -189,6 +190,36 @@ describe('BotTemplatesDialog with department target (v0.1.16 crash regression)',
     expect(screen.getByRole('button', { name: /From a link/i })).toBeTruthy()
     expect(screen.getAllByRole('option')).toHaveLength(BOT_TEMPLATES.length)
     expect(screen.getAllByText('Pull request review').length).toBeGreaterThan(0)
+
+    unmount()
+  })
+
+  it('[P1 A-09a] prefills Name (not Purpose) when creating a blank employee from an unmatched search query', () => {
+    vi.stubGlobal('api', {
+      preflight: { detectAgents: async () => ['pelago-direct'] }
+    })
+    act(() => {
+      openBotTemplates()
+    })
+    const { unmount } = render(
+      <TooltipProvider>
+        <BotTemplatesDialog />
+      </TooltipProvider>
+    )
+
+    fireEvent.change(screen.getByRole('textbox', { name: /Search templates/i }), {
+      target: { value: '首席财务官' }
+    })
+    fireEvent.click(screen.getByRole('button', { name: /Blank bot for “首席财务官”/i }))
+
+    const nameInput = screen.getByLabelText('Name') as HTMLInputElement
+    expect(nameInput.value).toBe('首席财务官')
+    const identityInput = screen.queryByRole('textbox', { name: /Identity/i }) as
+      | HTMLTextAreaElement
+      | null
+    if (identityInput) {
+      expect(identityInput.value).toBe('')
+    }
 
     unmount()
   })

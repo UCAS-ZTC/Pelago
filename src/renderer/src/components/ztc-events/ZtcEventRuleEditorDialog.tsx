@@ -30,6 +30,7 @@ import {
   buildZtcEventPresets,
   createEmptyRoute,
   createInitialRuleDraft,
+  translateEventTriggerLabel,
   type ZtcRuleDraft
 } from './ZtcEventRulePresets'
 import { upsertZtcEventRule, type ZtcEventsRpcTarget } from './ztc-events-client'
@@ -217,7 +218,7 @@ function ZtcEventRuleEditorForm({
               title={type}
               onClick={() => toggleEventType(type)}
             >
-              {t(`ztc.events.editor.triggerLabels.${type}`, type)}
+              {translateEventTriggerLabel(t, type)}
             </Button>
           ))}
           {customTopics.map((topic) => (

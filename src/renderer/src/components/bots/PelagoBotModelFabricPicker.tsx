@@ -40,7 +40,8 @@ import {
   decodeBotModelFabricSelection,
   encodeBotModelFabricSelection,
   pickBestBotModelFabricAgent,
-  resolveBotModelFabricHarnessCandidates
+  resolveBotModelFabricHarnessCandidates,
+  resolveModelFabricDefaultCopy
 } from './pelago-bot-model-fabric-helpers'
 import { PelagoBotHarnessSelector } from './PelagoBotHarnessSelector'
 import { useModelFabricProviders } from './use-model-fabric-providers'
@@ -138,6 +139,7 @@ function PickerBody({
     : activeProvider
       ? providerNeedsApiKey(activeProvider)
       : false
+  const defaultCopy = resolveModelFabricDefaultCopy(agent, t)
   const providerMissing = Boolean(!loading && value && (isGroup ? !activeGroup : !activeProvider))
   const providerDisabled = Boolean(
     !loading &&
@@ -213,9 +215,7 @@ function PickerBody({
           </Badge>
         ) : (
           <Badge variant="outline">
-            <span className="text-3xs">
-              {t('pelago.modelFabric.picker.nativeBadge', 'Native CLI')}
-            </span>
+            <span className="text-3xs">{defaultCopy.badge}</span>
           </Badge>
         )}
       </div>
@@ -226,9 +226,7 @@ function PickerBody({
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value={NATIVE_VALUE}>
-              {t('pelago.modelFabric.picker.nativeOption', 'Use native CLI model (default)')}
-            </SelectItem>
+            <SelectItem value={NATIVE_VALUE}>{defaultCopy.option}</SelectItem>
             {value && !knownSelected ? (
               <SelectItem value={encodeBotModelFabricSelection(value.providerId, value.modelId)}>
                 {isGroup
@@ -345,10 +343,7 @@ function PickerBody({
           <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden />
           <span>
             {providerMissing
-              ? t(
-                  'pelago.modelFabric.picker.warnMissing',
-                  'Selected provider was deleted. Pick another model or revert to Native CLI.'
-                )
+              ? defaultCopy.warnMissing
               : providerDisabled
                 ? t(
                     'pelago.modelFabric.picker.warnDisabled',

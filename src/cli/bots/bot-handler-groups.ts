@@ -26,7 +26,6 @@ export const BOT_HANDLER_GROUPS: HandlerGroup[] = [
     keys: [
       'bot item add',
       'bot item set',
-      'bot item ask',
       'bot item comment',
       'bot item done',
       'bot item cancel',
@@ -43,7 +42,7 @@ export const BOT_HANDLER_GROUPS: HandlerGroup[] = [
   },
   {
     name: 'bot-tools',
-    keys: ['bot tools', 'bot tools add', 'bot tools rm', 'bot tools connect'],
+    keys: ['bot tools', 'bot tools add', 'bot tools rm', 'bot tools connect', 'bot tools host-mcp'],
     load: async () => (await import('./bot-tools.js')).BOT_TOOLS_HANDLERS
   },
   {

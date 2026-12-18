@@ -142,7 +142,8 @@ export function AppearancePane({
   const terminalSearchEntries = [
     { title: terminalTitle },
     ...getTerminalAppearanceSearchEntries({
-      showDesktopThemeImports: !isWebClient
+      showDesktopThemeImports: !isWebClient,
+      pelagoEnabledExternalAgents: settings.pelagoEnabledExternalAgents
     })
   ]
   const windowSearchEntries = [

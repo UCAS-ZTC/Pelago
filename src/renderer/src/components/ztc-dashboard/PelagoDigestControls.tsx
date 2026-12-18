@@ -12,7 +12,9 @@ import {
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
 import { useTranslate } from '@/i18n/use-translate'
+import { usePelagoOrgTerminology } from '@/components/pelago-org/pelago-org-display'
 import type { PelagoDigestPeriod } from '../../../../shared/ztc-bots/pelago-operating-digest'
+import type { PelagoOrgTerminology } from '../../../../shared/ztc-bots/pelago-org-terminology'
 
 export function PelagoBriefingDigestMenu({
   busy,
@@ -81,6 +83,10 @@ export function PelagoDigestCardFooter({
   period,
   busy,
   hasChief,
+  chiefPaused = false,
+  chiefName,
+  hostId,
+  rawTerminology,
   offline,
   onRegenerate,
   onAskChief,
@@ -89,16 +95,35 @@ export function PelagoDigestCardFooter({
   period: PelagoDigestPeriod
   busy: boolean
   hasChief: boolean
+  chiefPaused?: boolean
+  chiefName?: string | null
+  hostId?: string
+  rawTerminology?: PelagoOrgTerminology | null
   offline: boolean
   onRegenerate: () => void
   onAskChief: () => void
   onScheduleRoutine: () => void
 }): React.JSX.Element {
   const t = useTranslate()
+  const terms = usePelagoOrgTerminology(rawTerminology, hostId)
   const scheduleLabel =
     period === 'daily'
       ? t('pelago.digest.scheduleDaily', 'Schedule daily routine')
       : t('pelago.digest.scheduleWeekly', 'Schedule weekly routine')
+  const askChiefDisabled = !hasChief || chiefPaused || busy || offline
+  const askChiefTitle = !hasChief
+    ? t('pelago.digest.askChiefNoChief', 'Appoint a {{label}} first to request a review', {
+        label: terms.chiefLabel
+      })
+    : chiefPaused
+      ? t(
+          'pelago.digest.askChiefPaused',
+          '{{name}} is paused — resume {{label}} first to request a review',
+          { name: chiefName ?? terms.chiefLabel, label: terms.chiefLabel }
+        )
+      : t('pelago.digest.askChiefHint', 'Open {{label}} chat with this summary as a draft', {
+          label: terms.chiefLabel
+        })
 
   return (
     <div
@@ -119,16 +144,16 @@ export function PelagoDigestCardFooter({
         type="button"
         size="xs"
         variant="secondary"
-        disabled={!hasChief || busy || offline}
-        title={
-          hasChief
-            ? t('pelago.digest.askChiefHint', 'Open Chief chat with this summary as a draft')
-            : t('pelago.digest.askChiefNoChief', 'Appoint a Chief first to request a review')
-        }
+        disabled={askChiefDisabled}
+        title={askChiefTitle}
         onClick={onAskChief}
       >
         <Crown className="size-3" aria-hidden />
-        <span>{t('pelago.digest.askChiefBtn', 'Ask Chief to review')}</span>
+        <span>
+          {t('pelago.digest.askChiefBtn', 'Ask {{label}} to review', {
+            label: terms.chiefLabel
+          })}
+        </span>
       </Button>
       <Button type="button" size="xs" variant="ghost" onClick={onScheduleRoutine}>
         <CalendarClock className="size-3" aria-hidden />

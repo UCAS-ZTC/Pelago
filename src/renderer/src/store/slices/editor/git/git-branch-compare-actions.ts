@@ -5,6 +5,7 @@ import {
   createLoadingBranchCompareSummary,
   getKnownGitHead
 } from './branch-compare-state'
+import { reconcileOpenCombinedDiffsForBranchCompare } from './git-status-reconciliation'
 
 export function createGitBranchCompareActions(
   set: EditorSet,
@@ -76,10 +77,18 @@ export function createGitBranchCompareActions(
           prevSummary.baseOid === result.summary.baseOid &&
           prevSummary.headOid === result.summary.headOid &&
           prevSummary.changedFiles === result.summary.changedFiles
-        if (entriesUnchanged && summaryUnchanged) {
+        const nextOpenFiles = reconcileOpenCombinedDiffsForBranchCompare(
+          s.openFiles,
+          worktreeId,
+          result.summary,
+          result.entries
+        )
+        const openFilesUnchanged = nextOpenFiles === s.openFiles
+        if (entriesUnchanged && summaryUnchanged && openFilesUnchanged) {
           return s
         }
         return {
+          ...(openFilesUnchanged ? {} : { openFiles: nextOpenFiles }),
           gitBranchChangesByWorktree: entriesUnchanged
             ? s.gitBranchChangesByWorktree
             : { ...s.gitBranchChangesByWorktree, [worktreeId]: result.entries },

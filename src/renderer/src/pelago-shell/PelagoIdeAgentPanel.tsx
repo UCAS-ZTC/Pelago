@@ -3,6 +3,7 @@ import { useCallback, useMemo, useRef, useState } from 'react'
 import { Sparkles, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { useModelFabricProviders } from '@/components/bots/use-model-fabric-providers'
+import { useKeepFloatingTerminalTriggerClear } from '@/components/floating-terminal/trigger/floating-terminal-trigger-keep-clear'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
@@ -21,6 +22,7 @@ import { isModelFabricSelectionRunnable } from '../../../shared/model-fabric/mod
 import { PelagoIdeActiveAgentBody } from './PelagoIdeActiveAgentBody'
 import { PelagoIdeAgentComposer } from './PelagoIdeAgentComposer'
 import {
+  isRealWorkspaceFileTab,
   PelagoIdeActiveFileChip,
   PelagoIdeAgentEmptyWelcome,
   PelagoIdeAgentResetControl
@@ -136,15 +138,18 @@ export function PelagoIdeAgentPanel({
   const [launchError, setLaunchError] = useState<string | null>(null)
   const [setupAttentionCount, setSetupAttentionCount] = useState(0)
   const [panelHasFocus, setPanelHasFocus] = useState(false)
+  const panelRef = useRef<HTMLElement | null>(null)
+  useKeepFloatingTerminalTriggerClear(panelRef, !hidden)
   const requestSeqRef = useRef(0)
   const currentSession = usePelagoIdeAgentSession(effectiveHostId, worktreeId)
   const activeSessionNeedsModelFabricSetup =
     isNativeLocalHost && currentSession?.agent === 'pelago-direct' && !fabricLoading && !pelagoDirectReady
 
-  const activeFile = useMemo(
-    () => openFiles.find((f) => f.id === activeFileId && f.worktreeId === worktreeId) ?? null,
-    [activeFileId, openFiles, worktreeId]
-  )
+  const activeFile = useMemo(() => {
+    const candidate =
+      openFiles.find((f) => f.id === activeFileId && f.worktreeId === worktreeId) ?? null
+    return isRealWorkspaceFileTab(candidate) ? candidate : null
+  }, [activeFileId, openFiles, worktreeId])
 
   const resizeHandlers = usePelagoIdePaneResize({
     orientation: 'horizontal',
@@ -267,6 +272,7 @@ export function PelagoIdeAgentPanel({
 
   return (
     <aside
+      ref={panelRef}
       data-pelago-ide-agent-panel=""
       aria-label={t('pelago.ide.agentPanelAria', 'AI Coding Agent panel')}
       onFocusCapture={() => setPanelHasFocus(true)}
@@ -339,7 +345,9 @@ export function PelagoIdeAgentPanel({
             target={target}
             panelHasFocus={panelHasFocus && !hidden}
             gitChangedCount={gitEntries.length}
+            agentMode={agentMode}
             needsModelFabricSetup={activeSessionNeedsModelFabricSetup}
+            onModeChange={setAgentMode}
             onReviewChanges={handleReviewChanges}
             onOpenModelFabricSettings={handleOpenModelFabricSettings}
             onStartNewSession={handleResetSession}

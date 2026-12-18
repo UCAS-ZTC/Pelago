@@ -1,4 +1,5 @@
-// Header step-progress pills and footer navigation controls for Pelago's unified 4-step onboarding wizard.
+// Header step-progress pills, footer navigation controls, and child-modal suspend/resume state for Pelago's 4-step onboarding wizard.
+import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, Check, Loader2 } from 'lucide-react'
 import { navigateFromRail, returnToTerminalView } from '@/components/app-rail/app-rail-navigation'
 import {
@@ -10,8 +11,13 @@ import { DialogFooter } from '@/components/ui/dialog'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { useAppStore } from '@/store/index'
-import type { PelagoPrimaryFocus } from './pelago-onboarding-preferences'
+import {
+  PELAGO_ONBOARDING_VERSION,
+  PELAGO_OPEN_WELCOME_EVENT,
+  type PelagoPrimaryFocus
+} from './pelago-onboarding-preferences'
 import type { PelagoBuiltinTerminologyPreset } from './PelagoWelcomeBlueprintStep'
+import type { ZtcCardsRuntimeTarget } from './ztc-cards-client'
 
 export type PelagoWizardStep = 1 | 2 | 3 | 4
 
@@ -138,6 +144,82 @@ export function PelagoWelcomeStepPills({
       })}
     </nav>
   )
+}
+
+export function usePelagoAutoWelcomeState() {
+  const settings = useAppStore((s) => s.settings)
+  const activeModal = useAppStore((s) => s.activeModal)
+  const [dismissedLocally, setDismissedLocally] = useState(false)
+  const [step, setStep] = useState<PelagoWizardStep>(1)
+  const [manual, setManual] = useState<{ open: boolean; target?: ZtcCardsRuntimeTarget }>({
+    open: false
+  })
+  const [suspendedChild, setSuspendedChild] = useState<{
+    step: PelagoWizardStep
+    sawChild: boolean
+  } | null>(null)
+  const busyRef = useRef(false)
+
+  useEffect(() => {
+    const onOpen = (event: Event) => {
+      if (busyRef.current) {
+        return
+      }
+      const detail = (
+        event as CustomEvent<{ initialStep?: PelagoWizardStep; target?: ZtcCardsRuntimeTarget }>
+      ).detail
+      setStep(normalizeWizardStep(detail?.initialStep))
+      setSuspendedChild(null)
+      setManual({ open: true, target: detail?.target })
+    }
+    window.addEventListener(PELAGO_OPEN_WELCOME_EVENT, onOpen)
+    return () => window.removeEventListener(PELAGO_OPEN_WELCOME_EVENT, onOpen)
+  }, [])
+
+  useEffect(() => {
+    if (!suspendedChild) {
+      return
+    }
+    if (!suspendedChild.sawChild && activeModal !== 'none') {
+      setSuspendedChild((prev) => (prev ? { ...prev, sawChild: true } : null))
+      return
+    }
+    if (suspendedChild.sawChild && activeModal === 'none') {
+      const restoreStep = suspendedChild.step
+      const timer = window.setTimeout(() => {
+        setStep(restoreStep)
+        setDismissedLocally(false)
+        setSuspendedChild(null)
+      }, 0)
+      return () => window.clearTimeout(timer)
+    }
+    return undefined
+  }, [activeModal, suspendedChild])
+
+  const autoOpen =
+    !dismissedLocally &&
+    settings !== null &&
+    activeModal === 'none' &&
+    settings.pelagoOnboardingSeenVersion !== PELAGO_ONBOARDING_VERSION
+
+  return {
+    isOpen: suspendedChild === null && (manual.open || autoOpen),
+    target: manual.open ? manual.target : undefined,
+    step,
+    setStep,
+    setBusy: (next: boolean) => {
+      busyRef.current = next
+    },
+    suspendForChildModal: (savedStep: PelagoWizardStep) =>
+      setSuspendedChild({ step: savedStep, sawChild: false }),
+    handleOpenChange: (next: boolean) => {
+      if (!next) {
+        setSuspendedChild(null)
+        setManual((prev) => (prev.open ? { open: false } : prev))
+        setDismissedLocally(true)
+      }
+    }
+  }
 }
 
 export function PelagoWelcomeWizardFooter({

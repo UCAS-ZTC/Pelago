@@ -44,16 +44,8 @@ export function pelagoTaskStateLabel(t: Translate, status: PelagoTaskState): str
   }
 }
 
-export function formatPipelineDuration(
-  startedAt: number | null,
-  finishedAt: number | null,
-  nowMs?: number
-): string {
-  if (!startedAt) {
-    return '—'
-  }
-  const end = finishedAt ?? nowMs ?? Date.now()
-  const ms = Math.max(0, end - startedAt)
+export function formatPipelineDurationMs(rawMs: number): string {
+  const ms = Math.max(0, Math.round(rawMs))
   if (ms < 1_000) {
     return `${ms}ms`
   }
@@ -63,4 +55,16 @@ export function formatPipelineDuration(
   const min = Math.floor(ms / 60_000)
   const sec = Math.round((ms % 60_000) / 1_000)
   return `${min}m ${sec}s`
+}
+
+export function formatPipelineDuration(
+  startedAt: number | null,
+  finishedAt: number | null,
+  nowMs?: number
+): string {
+  if (!startedAt) {
+    return '—'
+  }
+  const end = finishedAt ?? nowMs ?? Date.now()
+  return formatPipelineDurationMs(end - startedAt)
 }

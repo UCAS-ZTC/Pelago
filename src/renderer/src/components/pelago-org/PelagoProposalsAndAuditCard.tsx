@@ -6,69 +6,22 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
-import { useIntlLocale, useTranslate, type Translate } from '@/i18n/use-translate'
+import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { runWithFinally } from '@/lib/run-with-finally'
 import type {
-  PelagoGovernanceAction,
   PelagoGovernanceAuditRecord,
   PelagoGovernanceProposalRecord
 } from '../../../../shared/ztc-bots/pelago-governance-contract'
+import {
+  formatGovernanceDateTime,
+  formatGovernanceRecordDisplay,
+  formatPrettyJson
+} from './pelago-governance-format'
 import {
   decidePelagoProposal,
   rollbackPelagoAudit,
   type PelagoOrgRpcTarget
 } from './pelago-org-client'
-
-const ACTION_FALLBACKS: Record<PelagoGovernanceAction, string> = {
-  'shared_soul.set': 'Update Shared SOUL',
-  'shared_defaults.set': 'Update Shared Defaults',
-  'shared_memory.edit': 'Edit Shared Memory',
-  'shared_memory.undo': 'Undo Shared Memory',
-  'event_rule.upsert': 'Save Event Rule',
-  'event_rule.toggle': 'Toggle Event Rule',
-  'event_rule.delete': 'Delete Event Rule',
-  'bot.org.assign': 'Update Org Assignment',
-  'bot.configure': 'Configure Bot',
-  'bot.create': 'Create Subordinate Bot',
-  'department.upsert': 'Save Department',
-  'department.delete': 'Delete Department',
-  'department.assign': 'Assign Department Members',
-  'department.memory.set': 'Update Department Memory',
-  'group_meta.set': 'Update Channel Type',
-  'pipeline.upsert': 'Save SOP Pipeline',
-  'pipeline.toggle': 'Toggle SOP Pipeline',
-  'pipeline.delete': 'Delete SOP Pipeline',
-  'pipeline.gate_approval': 'Approve SOP Pipeline Gate'
-}
-
-function labelAction(action: PelagoGovernanceAction, t: Translate): string {
-  return t(`ztc.org.actions.${action}`, ACTION_FALLBACKS[action] ?? action)
-}
-
-function formatDateTime(ms: number, locale: string): string {
-  try {
-    return new Date(ms).toLocaleString(locale, {
-      month: '2-digit',
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit'
-    })
-  } catch {
-    return String(ms)
-  }
-}
-
-function formatPrettyJson(raw: string | null): string {
-  if (!raw) {
-    return '—'
-  }
-  try {
-    return JSON.stringify(JSON.parse(raw), null, 2)
-  } catch {
-    return raw
-  }
-}
 
 export function canRollbackAuditEntry(entry: PelagoGovernanceAuditRecord): boolean {
   return (
@@ -147,9 +100,9 @@ export function PelagoProposalsAndAuditCard({
   }
 
   return (
-    <div className="@container">
-      <div className="grid grid-cols-1 gap-3 @3xl:grid-cols-2">
-        <Card size="sm">
+    <div className="@container min-w-0">
+      <div className="grid min-w-0 grid-cols-1 gap-3 @3xl:grid-cols-2">
+        <Card size="sm" className="min-w-0 overflow-hidden">
           <CardHeader>
             <div className="flex items-center justify-between gap-2">
               <div className="flex min-w-0 items-center gap-2">
@@ -179,19 +132,22 @@ export function PelagoProposalsAndAuditCard({
                 proposals.map((item) => {
                   const busy = busyId === item.proposalId
                   const expanded = expandedProposalId === item.proposalId
+                  const display = formatGovernanceRecordDisplay(item, t)
                   return (
                     <div
                       key={item.proposalId}
-                      className="flex flex-col gap-1.5 rounded-lg border border-border bg-muted/20 p-2.5"
+                      className="flex min-w-0 flex-col gap-1.5 overflow-hidden rounded-lg border border-border bg-muted/20 p-2.5"
                     >
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <Badge variant="outline">{labelAction(item.action, t)}</Badge>
-                          <span className="text-xs font-semibold text-foreground">
+                      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+                        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1.5">
+                          <Badge variant="outline" className="max-w-full">
+                            <span className="truncate">{display.actionLabel}</span>
+                          </Badge>
+                          <span className="max-w-full truncate text-xs font-semibold text-foreground">
                             {item.actorBotName}
                           </span>
                           <span className="text-2xs text-muted-foreground tabular-nums">
-                            {formatDateTime(item.createdAt, locale)}
+                            {formatGovernanceDateTime(item.createdAt, locale)}
                           </span>
                         </div>
                         <div className="flex flex-wrap items-center gap-1">
@@ -232,23 +188,27 @@ export function PelagoProposalsAndAuditCard({
                           </Button>
                         </div>
                       </div>
-                      <div className="text-xs text-foreground">{item.summary}</div>
+                      <div className="min-w-0 break-words text-xs text-foreground">
+                        {display.summary}
+                      </div>
                       {item.reason ? (
-                        <div className="text-2xs text-muted-foreground">{item.reason}</div>
+                        <div className="min-w-0 break-words text-2xs text-muted-foreground">
+                          {item.reason}
+                        </div>
                       ) : null}
                       {expanded ? (
-                        <div className="mt-1 flex flex-col gap-2 border-t border-border/60 pt-2">
+                        <div className="mt-1 flex min-w-0 flex-col gap-2 border-t border-border/60 pt-2">
                           <div className="flex flex-wrap gap-2 text-2xs text-muted-foreground">
-                            <span>
+                            <span className="break-all">
                               {t('ztc.org.proposals.targetLabel', 'Target: {{target}}', {
                                 target: item.targetId
                               })}
                             </span>
                             {item.delegationId ? (
-                              <span className="font-mono">{item.delegationId}</span>
+                              <span className="break-all font-mono">{item.delegationId}</span>
                             ) : null}
                           </div>
-                          <pre className="scrollbar-sleek max-h-48 overflow-auto rounded-md bg-background/80 p-2 font-mono text-2xs text-foreground">
+                          <pre className="scrollbar-sleek max-h-48 overflow-x-auto overflow-y-auto whitespace-pre-wrap break-all rounded-md bg-background/80 p-2 font-mono text-2xs text-foreground">
                             {formatPrettyJson(item.payloadJson)}
                           </pre>
                           <Input
@@ -279,7 +239,7 @@ export function PelagoProposalsAndAuditCard({
           </CardContent>
         </Card>
 
-        <Card size="sm" className="@container">
+        <Card size="sm" className="@container min-w-0 overflow-hidden">
           <CardHeader>
             <div className="flex items-center justify-between gap-2">
               <div className="flex min-w-0 items-center gap-2">
@@ -311,12 +271,13 @@ export function PelagoProposalsAndAuditCard({
                   const expanded = expandedAuditId === entry.auditId
                   const canRollback = canRollbackAuditEntry(entry)
                   const hasSnapshot = entry.beforeJson !== null || entry.afterJson !== null
+                  const display = formatGovernanceRecordDisplay(entry, t)
                   return (
                     <div
                       key={entry.auditId}
-                      className="flex flex-col gap-1.5 rounded-lg border border-border/70 bg-muted/15 px-2.5 py-2"
+                      className="flex min-w-0 flex-col gap-1.5 overflow-hidden rounded-lg border border-border/70 bg-muted/15 px-2.5 py-2"
                     >
-                      <div className="flex flex-wrap items-start justify-between gap-1.5">
+                      <div className="flex min-w-0 flex-wrap items-start justify-between gap-1.5">
                         <div className="min-w-0 flex-1 basis-36 space-y-0.5">
                           <div className="flex flex-wrap items-center gap-1">
                             <Badge variant="secondary" className="max-w-full">
@@ -329,18 +290,21 @@ export function PelagoProposalsAndAuditCard({
                               </span>
                             </Badge>
                             <Badge variant="outline" className="max-w-full">
-                              <span className="truncate">{labelAction(entry.action, t)}</span>
+                              <span className="truncate">{display.actionLabel}</span>
                             </Badge>
                             <span className="text-2xs text-muted-foreground tabular-nums">
-                              {formatDateTime(entry.createdAt, locale)}
+                              {formatGovernanceDateTime(entry.createdAt, locale)}
                             </span>
                           </div>
-                          <div className="truncate text-xs text-foreground" title={entry.summary}>
-                            {entry.summary}
+                          <div
+                            className="line-clamp-2 min-w-0 break-words text-xs text-foreground"
+                            title={display.summary}
+                          >
+                            {display.summary}
                           </div>
                           {entry.reason ? (
                             <div
-                              className="truncate text-2xs text-muted-foreground"
+                              className="line-clamp-2 min-w-0 break-words text-2xs text-muted-foreground"
                               title={entry.reason}
                             >
                               {entry.reason}
@@ -378,20 +342,20 @@ export function PelagoProposalsAndAuditCard({
                         </div>
                       </div>
                       {expanded ? (
-                        <div className="grid grid-cols-1 gap-2 border-t border-border/60 pt-2 @lg:grid-cols-2">
-                          <div>
+                        <div className="grid min-w-0 grid-cols-1 gap-2 border-t border-border/60 pt-2 @lg:grid-cols-2">
+                          <div className="min-w-0">
                             <div className="mb-1 text-3xs font-medium text-muted-foreground">
                               {t('ztc.org.audit.beforeLabel', 'Before')}
                             </div>
-                            <pre className="scrollbar-sleek max-h-40 overflow-auto rounded-md bg-background/80 p-2 font-mono text-3xs text-foreground">
+                            <pre className="scrollbar-sleek max-h-40 overflow-x-auto overflow-y-auto whitespace-pre-wrap break-all rounded-md bg-background/80 p-2 font-mono text-3xs text-foreground">
                               {formatPrettyJson(entry.beforeJson)}
                             </pre>
                           </div>
-                          <div>
+                          <div className="min-w-0">
                             <div className="mb-1 text-3xs font-medium text-muted-foreground">
                               {t('ztc.org.audit.afterLabel', 'After')}
                             </div>
-                            <pre className="scrollbar-sleek max-h-40 overflow-auto rounded-md bg-background/80 p-2 font-mono text-3xs text-foreground">
+                            <pre className="scrollbar-sleek max-h-40 overflow-x-auto overflow-y-auto whitespace-pre-wrap break-all rounded-md bg-background/80 p-2 font-mono text-3xs text-foreground">
                               {formatPrettyJson(entry.afterJson)}
                             </pre>
                           </div>

@@ -25,7 +25,10 @@ import { resolveStandingInstructionsSnapshot } from './pelago-direct-standing-in
 import { classifyDirectToolPolicy } from './pelago-direct-tool-policy'
 import { executeDirectSandboxedTool } from './pelago-direct-tool-runner'
 import { PelagoDirectPromptRegistry } from './pelago-direct-prompt-registry'
+import { generateDirectShortText } from './pelago-direct-session-turn-helpers'
 import { runPelagoDirectTurnLoop } from './pelago-direct-turn-loop'
+import * as modelCatalogModule from './pelago-direct-model-catalog'
+import * as modelFabricServiceModule from '../model-fabric/model-fabric-runtime-service'
 
 const tempDirs: string[] = []
 
@@ -549,5 +552,41 @@ describe('[P2-45 & P3-56] Image byte estimate, mid-turn compaction, multi-turn i
     })
     expect(res.outcome).toBe('completed')
     expect(seenIr[0]?.reasoningEffort).toBeUndefined()
+  })
+})
+
+describe('[P1 A-09c] Pelago Direct background chat auto-naming attributes botId and bot model selection', () => {
+  it('forwards botId and bot modelFabric selection to completeIrText instead of attributing to __direct__', async () => {
+    const resolveSpy = vi.spyOn(modelCatalogModule, 'resolvePelagoDirectSelection').mockResolvedValue({
+      selection: { providerId: 'prov-bot', modelId: 'gpt-4o-mini' },
+      optionId: 'prov-bot/gpt-4o-mini'
+    } as never)
+    const completeIrText = vi.fn(async () => ({ text: 'Q4 Budget Review' }))
+    vi.spyOn(modelFabricServiceModule, 'getHostModelFabricService').mockReturnValue({
+      completeIrText
+    } as unknown as ReturnType<typeof modelFabricServiceModule.getHostModelFabricService>)
+
+    const title = await generateDirectShortText({
+      prompt: 'Name this chat',
+      botId: 'bot-cfo',
+      botModelFabric: { providerId: 'prov-bot', modelId: 'gpt-4o-mini' },
+      globalDefaultModelFabric: { providerId: 'prov-global', modelId: 'other-model' }
+    })
+
+    expect(title).toBe('Q4 Budget Review')
+    expect(resolveSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        botModelFabric: { providerId: 'prov-bot', modelId: 'gpt-4o-mini' }
+      })
+    )
+    expect(completeIrText).toHaveBeenCalledWith(
+      expect.objectContaining({
+        botId: 'bot-cfo',
+        agent: 'pelago-direct',
+        routingSource: 'pelago-direct-naming',
+        selection: { providerId: 'prov-bot', modelId: 'gpt-4o-mini' }
+      }),
+      expect.objectContaining({ model: 'gpt-4o-mini' })
+    )
   })
 })

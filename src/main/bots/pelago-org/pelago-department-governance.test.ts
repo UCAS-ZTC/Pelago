@@ -306,4 +306,30 @@ describe('applyDepartmentUpsert headBotId managerBotId preservation (BUG-H4)', (
     expect(deptTestMocks.vaultEntries[0]?.visibility).toBe('departments')
     expect(deptTestMocks.vaultEntries[0]?.authorizedDepartmentIds).toEqual(['dept-fin'])
   })
+
+  it('rejects assigning a Chief bot as department headBotId (P1 B-06)', async () => {
+    const bots: Bot[] = [
+      makeBot('chief-1', '幕僚长', {
+        role: 'chief',
+        departmentId: null,
+        managerBotId: null
+      })
+    ]
+    const runtime = {
+      bots: { enabled: () => false, list: () => bots, update: vi.fn() },
+      pelagoOrg: {
+        listDepartments: async () => [],
+        getDepartment: async () => null,
+        upsertDepartment: vi.fn()
+      }
+    }
+
+    await expect(
+      applyDepartmentUpsert(runtime as never, {
+        name: 'Engineering',
+        headBotId: 'chief-1'
+      })
+    ).rejects.toThrow(/Cannot assign Chief/i)
+    expect(runtime.pelagoOrg.upsertDepartment).not.toHaveBeenCalled()
+  })
 })

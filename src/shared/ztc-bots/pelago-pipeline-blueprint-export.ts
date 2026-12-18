@@ -19,25 +19,23 @@ import {
   validatePipelineAstStructure,
   type PelagoPipelineShellGatePreview
 } from './pelago-pipeline-ast-checks'
-import {
-  PELAGO_MAX_PIPELINE_DEPTH,
-  type PelagoPipelineDefinition,
-  type PelagoPipelineNode,
-  type PelagoPipelineSequenceNode
-} from './pelago-pipeline-contract'
+import type { PelagoPipelineDefinition } from './pelago-pipeline-contract'
 import {
   applyMemorySinkRebindings,
   buildPipelineBlueprintFilename,
+  collectTransitiveBlueprintShellGates,
   collectUnboundMemorySinks,
   sanitizeNodeHostRefs,
   type PelagoBlueprintMemorySinkBinding,
+  type PelagoBlueprintParseErrorCode,
   type PelagoBlueprintUnboundMemorySink
 } from './pelago-pipeline-blueprint-memory'
 import { PelagoPipelineUpsertParams } from './pelago-pipeline-rpc-params'
 
-export { buildPipelineBlueprintFilename }
+export { buildPipelineBlueprintFilename, collectTransitiveBlueprintShellGates }
 export type {
   PelagoBlueprintMemorySinkBinding,
+  PelagoBlueprintParseErrorCode,
   PelagoBlueprintUnboundMemorySink
 } from './pelago-pipeline-blueprint-memory'
 
@@ -85,7 +83,7 @@ export type PelagoPipelineBlueprintParseResult =
       hasSchedule: boolean
       secretFindings: PelagoSnapshotSecretFinding[]
     }
-  | { ok: false; error: string }
+  | { ok: false; error: string; errorCode?: PelagoBlueprintParseErrorCode; errorDetail?: string }
 
 function sanitizeBlueprintPipeline(
   pipeline: PelagoBlueprintPipelinePayload
@@ -114,38 +112,6 @@ function redactBlueprintPipeline(
     return { ok: false, error: `${path}${issue?.message ?? 'Invalid blueprint after redaction.'}` }
   }
   return { ok: true, cleaned: parsed.data, findings }
-}
-
-/** Collects direct AND transitive shell gates invoked via referenced local subpipelines (cycle-safe). */
-export function collectTransitiveBlueprintShellGates(
-  rootNode: PelagoPipelineSequenceNode,
-  existingPipelines: readonly Pick<PelagoPipelineDefinition, 'pipelineId' | 'rootNode'>[]
-): (PelagoPipelineShellGatePreview & { sourcePipelineId?: string })[] {
-  const byId = new Map(existingPipelines.map((p) => [p.pipelineId, p]))
-  const results: (PelagoPipelineShellGatePreview & { sourcePipelineId?: string })[] =
-    collectPipelineShellGates(rootNode)
-  const visited = new Set<string>()
-  const walkChildren = (node: PelagoPipelineNode, depth: number): void => {
-    if (depth >= PELAGO_MAX_PIPELINE_DEPTH) {
-      return
-    }
-    for (const childId of collectPipelineSubpipelineIds(node)) {
-      if (visited.has(childId)) {
-        continue
-      }
-      visited.add(childId)
-      const child = byId.get(childId)
-      if (!child) {
-        continue
-      }
-      for (const gate of collectPipelineShellGates(child.rootNode)) {
-        results.push({ ...gate, sourcePipelineId: childId })
-      }
-      walkChildren(child.rootNode, depth + 1)
-    }
-  }
-  walkChildren(rootNode, 0)
-  return results
 }
 
 /** Exports a single SOP pipeline definition into a secret-redacted, schedule-disarmed `.pelago-pipeline.json` document. */
@@ -203,20 +169,25 @@ export function parsePelagoPipelineBlueprintJson(
     rawJson.length > PELAGO_PIPELINE_BLUEPRINT_MAX_BYTES ||
     new TextEncoder().encode(rawJson).byteLength > PELAGO_PIPELINE_BLUEPRINT_MAX_BYTES
   ) {
-    return { ok: false, error: 'Pipeline blueprint exceeds the 256 KB size limit.' }
+    return {
+      ok: false,
+      errorCode: 'too_large',
+      error: 'Pipeline blueprint exceeds the 256 KB size limit.'
+    }
   }
   let parsedRaw: unknown
   try {
     parsedRaw = JSON.parse(rawJson)
   } catch {
-    return { ok: false, error: 'Invalid JSON syntax in pipeline blueprint.' }
+    return { ok: false, errorCode: 'invalid_json', error: 'Invalid JSON syntax in pipeline blueprint.' }
   }
   if (!parsedRaw || typeof parsedRaw !== 'object' || Array.isArray(parsedRaw)) {
-    return { ok: false, error: 'Pipeline blueprint root must be a JSON object.' }
+    return { ok: false, errorCode: 'not_object', error: 'Pipeline blueprint root must be a JSON object.' }
   }
   if (hasForbiddenJsonKey(parsedRaw)) {
     return {
       ok: false,
+      errorCode: 'forbidden_keys',
       error: 'Pipeline blueprint contains forbidden prototype keys or exceeds max nesting depth.'
     }
   }
@@ -224,12 +195,13 @@ export function parsePelagoPipelineBlueprintJson(
   if (!checked.success) {
     const issue = checked.error.issues[0]
     const path = issue?.path?.length ? `${issue.path.join('.')}: ` : ''
-    return { ok: false, error: `${path}${issue?.message ?? 'Invalid pipeline blueprint.'}` }
+    const detail = `${path}${issue?.message ?? 'Invalid pipeline blueprint.'}`
+    return { ok: false, errorCode: 'schema_invalid', errorDetail: detail, error: detail }
   }
   const hasSchedule = Boolean(checked.data.pipeline.schedule)
   const redacted = redactBlueprintPipeline(sanitizeBlueprintPipeline(checked.data.pipeline))
   if (!redacted.ok) {
-    return { ok: false, error: redacted.error }
+    return { ok: false, errorCode: 'redaction_invalid', errorDetail: redacted.error, error: redacted.error }
   }
   const cleaned = redacted.cleaned
   const astError = validatePipelineAstStructure(
@@ -239,7 +211,7 @@ export function parsePelagoPipelineBlueprintJson(
     { allowUnboundMemorySinks: true }
   )
   if (astError) {
-    return { ok: false, error: astError }
+    return { ok: false, errorCode: 'ast_invalid', errorDetail: astError, error: astError }
   }
   const shellGates = collectPipelineShellGates(cleaned.rootNode)
   const remotePeerIds = collectPipelineRemotePeerIds(cleaned.rootNode)

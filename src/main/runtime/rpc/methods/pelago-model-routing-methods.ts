@@ -28,7 +28,10 @@ import {
 } from '../../../bots/pelago-model-routing/pelago-model-registry-store'
 import { loadEffectiveModelPolicyForBot } from '../../../bots/pelago-model-routing/pelago-model-router-runtime'
 import { effectiveDepartmentIdForBot } from '../../../bots/pelago-org/pelago-department-policy-guard'
-import { resolveCallerBotFromRpc } from '../../../bots/pelago-org/pelago-governance-runtime-auth'
+import {
+  isLocalHumanCliCaller,
+  resolveCallerBotFromRpc
+} from '../../../bots/pelago-org/pelago-governance-runtime-auth'
 import { defineMethod, InvalidArgumentError } from '../core'
 import { ownerOnly } from './bots-caller-gates'
 import {
@@ -48,8 +51,8 @@ export const PELAGO_MODEL_ROUTING_METHODS = [
     params: PelagoModelsCatalogParams,
     handler: async (params, context) => {
       const resolved = resolveCallerBotFromRpc(context, params)
-      // Only non-agent transports (Desktop IPC / owner paired phone) are treated as owner; CLI callers cannot bypass by unsetting env vars.
-      const isOwner = !resolved.isAgent
+      // Desktop IPC, owner paired phone, or local human terminal CLI (never bot-cli transport tokens).
+      const isOwner = !resolved.isAgent || isLocalHumanCliCaller(context, params, resolved)
       const catalog = await buildPelagoModelCatalog(context.runtime, {
         refresh: isOwner && params.refresh === true,
         includeExcluded: isOwner ? (params.includeExcluded ?? true) : false
@@ -63,7 +66,7 @@ export const PELAGO_MODEL_ROUTING_METHODS = [
       if (!isOwner && !targetBot) {
         if (params.botId) {
           throw new InvalidArgumentError(
-            'Run `orca bot model catalog` from inside a bot session to inspect per-bot policies.'
+            'Run `pelago bot model catalog` from inside a bot session to inspect per-bot policies.'
           )
         }
         const visible = catalog.entries.filter((entry) => entry.tier !== 'excluded')
@@ -163,7 +166,7 @@ export const PELAGO_MODEL_ROUTING_METHODS = [
     params: PelagoModelPolicyGetParams,
     handler: async (params, context) => {
       const resolved = resolveCallerBotFromRpc(context, params)
-      const isOwner = !resolved.isAgent
+      const isOwner = !resolved.isAgent || isLocalHumanCliCaller(context, params, resolved)
       const scope = params.scope ?? 'company'
       if (scope === 'company') {
         return { scope, policy: await readCompanyModelPolicy() }

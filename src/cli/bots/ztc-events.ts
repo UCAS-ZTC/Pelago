@@ -1,5 +1,5 @@
 // CLI commands for `orca event` and `orca bot return` (result-driven event engine).
-import { readFile } from 'node:fs/promises'
+import { readUtf8FlagFile } from '../arguments/read-flag-file'
 import type {
   ZtcEventDispatchRecord,
   ZtcEventEnvelope,
@@ -25,7 +25,7 @@ const READONLY_RULE_EXPORT_KEYS = new Set([
 ])
 
 async function readTextOrStdin(filePath: string, label: string): Promise<string> {
-  return filePath === '-' ? readStdin(label) : readFile(filePath, 'utf8')
+  return filePath === '-' ? readStdin(label) : readUtf8FlagFile(filePath, label)
 }
 
 function parseJsonObj(raw: string, label: string): Record<string, unknown> {

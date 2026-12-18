@@ -19,6 +19,7 @@ import { createNonSecureContextUuid as createBrowserUuid } from '../../../shared
 import type { RuntimeClientTarget } from '../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import type { ModelFabricSelectionRef } from '../../../shared/model-fabric/model-fabric-identifiers'
 import { normalizePelagoDefaultModelFabric } from '../../../shared/agent-launch/catalog/pelago-external-agent-policy'
+import { IDE_ASK_MODE_PROMPT_PREFIX } from '@/components/native-chat/session/options/structured/native-chat-ide-mode-context'
 import type { IdeAgentMode } from './PelagoIdeAgentComposer'
 import {
   claimPelagoIdeAgentSession,
@@ -48,8 +49,7 @@ export async function launchPelagoIdeAgentSession({
   prompt: string
   isCurrent: () => boolean
 }): Promise<{ ok: true } | { ok: false; message: string } | { ok: 'stale' }> {
-  const modePrefix =
-    agentMode === 'ask' ? '[Ask mode — answer concisely without modifying files]\n' : ''
+  const modePrefix = agentMode === 'ask' ? IDE_ASK_MODE_PROMPT_PREFIX : ''
   const fileContext = activeRelativePath ? `[Active file: ${activeRelativePath}]\n` : ''
   const fullText = `${modePrefix}${fileContext}${prompt}`
   const sessionId = createBrowserUuid()

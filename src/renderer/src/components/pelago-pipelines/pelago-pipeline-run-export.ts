@@ -5,15 +5,24 @@ import type {
   PelagoPipelineStepExecution
 } from '../../../../shared/ztc-bots/pelago-pipeline-contract'
 
-function safeReportFilename(name: string, runId: string, ext: 'md' | 'json'): string {
+const EXPORT_BLOB_REVOKE_DELAY_MS = 60_000
+const UNSAFE_FILENAME_CHARS_RE = /[<>:"/\\|?*\p{Cc}\s]+/gu
+const EDGE_FILENAME_TRIM_RE = /^[-.]+|[-.]+$/g
+const WINDOWS_RESERVED_BASENAME_RE = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i
+
+export function safeReportFilename(name: string, runId: string, ext: 'md' | 'json'): string {
+  const cleaned = name
+    .normalize('NFC')
+    .replace(UNSAFE_FILENAME_CHARS_RE, '-')
+    .replace(/-{2,}/g, '-')
+    .replace(EDGE_FILENAME_TRIM_RE, '')
+  const trimmedSlug = Array.from(cleaned).slice(0, 48).join('').replace(EDGE_FILENAME_TRIM_RE, '')
   const slug =
-    name
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-+|-+$/g, '')
-      .slice(0, 40) || 'pipeline'
-  const shortRun = runId.replace(/[^a-z0-9_-]/gi, '').slice(0, 20)
-  return `pelago-${slug}-${shortRun}.${ext}`
+    trimmedSlug && /[\p{L}\p{N}]/u.test(trimmedSlug) && !WINDOWS_RESERVED_BASENAME_RE.test(trimmedSlug)
+      ? trimmedSlug
+      : 'pipeline'
+  const safeRunId = runId.replace(/[^a-z0-9_-]/gi, '').slice(0, 64) || 'run'
+  return `pelago-${slug}-${safeRunId}.${ext}`
 }
 
 export function formatStepOutputText(step: PelagoPipelineStepExecution): string | null {
@@ -104,7 +113,7 @@ export function downloadPipelineRunReport(
   steps: readonly PelagoPipelineStepExecution[],
   bots: readonly Bot[],
   format: 'md' | 'json'
-): void {
+): string {
   const content =
     format === 'md'
       ? formatPipelineRunReportMarkdown(run, steps, bots)
@@ -119,5 +128,6 @@ export function downloadPipelineRunReport(
   document.body.appendChild(anchor)
   anchor.click()
   anchor.remove()
-  setTimeout(() => URL.revokeObjectURL(url), 1_000)
+  setTimeout(() => URL.revokeObjectURL(url), EXPORT_BLOB_REVOKE_DELAY_MS)
+  return filename
 }

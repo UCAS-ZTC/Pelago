@@ -261,7 +261,9 @@ export function PelagoOfficeSnapshotView({
                 <div className="flex items-center justify-between gap-2 border-b border-border/60 pb-1.5">
                   <Badge variant={isTargetSlide ? 'default' : 'outline'}>
                     <span className="font-mono tabular-nums">
-                      {slide.slideNumber > 0 ? `Slide ${slide.slideNumber}` : 'Intro'}
+                      {slide.slideNumber > 0
+                        ? t('pelago.evidence.slideNumber', 'Slide {{n}}', { n: slide.slideNumber })
+                        : t('pelago.evidence.slideIntro', 'Intro')}
                     </span>
                   </Badge>
                 </div>

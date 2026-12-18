@@ -1,4 +1,5 @@
 // Overview tab panel (identity, reporting line, model toolkit, real 7-day FinOps) for PelagoEmployeeContextDrawer.
+import { useEffect, useRef, useState } from 'react'
 import { Coins, Cpu, Crown, GitBranch } from 'lucide-react'
 import { BotAvatar } from '@/components/bots/BotAvatar'
 import type { PelagoOrgRpcTarget } from '@/components/pelago-org/pelago-org-client'
@@ -16,8 +17,11 @@ import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { getAgentLabel } from '@/lib/agent-catalog/agent-catalog'
 import { openBotHomeTab } from '@/lib/bot-catalog'
-import type { useAppStore } from '@/store/index'
+import { onBotsChanged } from '@/lib/bots-changed-window-event'
+import { useAppStore } from '@/store/index'
+import { chatPaneKey } from '../../../shared/agent-session/view/structured-agent-session-projection'
 import type { Bot } from '../../../shared/bot-types'
+import { folderWorkspaceKey } from '../../../shared/workspace/identity/workspace-scope'
 import type { PelagoRoutableTier } from '../../../shared/ztc-bots/pelago-model-registry-schema'
 import type { NormalizedBotOrg } from '../../../shared/ztc-bots/pelago-org-tree'
 
@@ -49,6 +53,53 @@ export function PelagoEmployeeOverviewTab({
   const t = useTranslate()
   const rawTerminology = useRawPelagoOrgTerminology(bot.hostId)
   const founder = usePelagoFounderLabel(bot.hostId, rawTerminology)
+  const [finopsRefreshSeq, setFinopsRefreshSeq] = useState(0)
+  const isWorking = useAppStore((s) => {
+    if (
+      bot.chatSessionId &&
+      s.agentStatusByPaneKey.get(chatPaneKey(bot.chatSessionId))?.state === 'working'
+    ) {
+      return true
+    }
+    const tabs = s.unifiedTabsByWorktree[folderWorkspaceKey(bot.folderWorkspaceId)] ?? []
+    return tabs.some(
+      (tab) =>
+        tab.contentType === 'agent-session' &&
+        s.agentStatusByPaneKey.get(chatPaneKey(tab.entityId))?.state === 'working'
+    )
+  })
+  const turnEndedAt = useAppStore((s) =>
+    bot.chatSessionId
+      ? (s.agentStatusByPaneKey.get(chatPaneKey(bot.chatSessionId))?.turnEndedAt ?? null)
+      : null
+  )
+  const prevWorkingRef = useRef(isWorking)
+  const prevTurnEndedAtRef = useRef(turnEndedAt)
+
+  useEffect(() => {
+    const endedTurn = prevWorkingRef.current && !isWorking
+    const newCompletion =
+      turnEndedAt !== null && prevTurnEndedAtRef.current !== turnEndedAt
+    prevWorkingRef.current = isWorking
+    prevTurnEndedAtRef.current = turnEndedAt
+    if (!endedTurn && !newCompletion) {
+      return
+    }
+    setFinopsRefreshSeq((n) => n + 1)
+    const followUp = window.setTimeout(() => setFinopsRefreshSeq((n) => n + 1), 600)
+    return () => window.clearTimeout(followUp)
+  }, [isWorking, turnEndedAt])
+
+  useEffect(() => {
+    if (offline) {
+      return
+    }
+    return onBotsChanged(() => setFinopsRefreshSeq((n) => n + 1), bot.hostId, {
+      botId: bot.id,
+      kinds: ['chats', 'status', 'threads']
+    })
+  }, [bot.hostId, bot.id, offline])
+
   const {
     data: finops,
     loading: finopsLoading,
@@ -58,6 +109,8 @@ export function PelagoEmployeeOverviewTab({
     target,
     offline,
     botId: bot.id,
+    refreshSeq: finopsRefreshSeq,
+    pollIntervalMs: 15_000,
     windowDays: 7
   })
 

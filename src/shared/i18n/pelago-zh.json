@@ -1952,10 +1952,10 @@
           "prRouteName": "CI 失败时唤醒审查员工",
           "prPrompt": "检测到 PR 检查失败（{{subject}}），详情：{{result}}。请分析失败日志并协助修复。",
           "applyFailed": "装配该玩法失败。",
-          "demoCardTitle": "1. 体验 Hark 交互式指标卡片",
-          "demoCardDesc": "一键创建包含 KPI 迷你折线、可点击下钻多序列曲线与可排序表格的实时卡片，立即体验点击任意数据点查看详情与触发动作。",
+          "demoCardTitle": "1. 体验简报交互式指标卡片",
+          "demoCardDesc": "一键创建包含 KPI 迷你折线、可点击下钻多序列曲线与可排序表格的简报实时卡片，立即体验点击任意数据点查看详情与触发动作。",
           "demoCardAction": "一键生成示例卡片",
-          "demoCardDone": "已生成示例卡片，正在切换到「总览与卡片」查看。",
+          "demoCardDone": "已生成示例卡片，正在切换到「简报」查看。",
           "failureTriageTitle": "2. 例程/Worker 失败自动唤醒排查员工",
           "failureTriageDesc": "当任意定时例程或后台 Worker 异常失败时，自动携带错误摘要唤醒你指定的员工立刻分析定位，告别人工盯日志。",
           "failureTriageAction": "一键启用故障排查联动",
@@ -1968,7 +1968,7 @@
           "sharedBrainTitle": "4. 初始化全员共享大脑（SOUL + 记忆）",
           "sharedBrainDesc": "将回复语言、代码规范与常用目录写入全局共享指令和记忆，已有与新建员工下一轮对话即自动热更新生效。",
           "sharedBrainAction": "一键写入中文默认共享偏好",
-          "sharedBrainDone": "已向全局共享记忆写入基础协作偏好，前往「团队共享中心」可随时编辑。",
+          "sharedBrainDone": "已向全局共享记忆写入基础协作偏好，前往「共享大脑」可随时编辑。",
           "gitPrTitle": "5. 本地 Git 变动 / PR 检查联动",
           "gitPrDesc": "无需云端 Webhook：监听本地 Git 仓库变动或 PR CI 检查完成后，自动提醒指定员工总结变更或排查 CI 失败。",
           "gitPrAction": "一键启用 PR 检查失败提醒",
@@ -1977,10 +1977,10 @@
           "localWebhookDesc": "开启仅监听 127.0.0.1 的本地 HTTP 接收端，让 Python 训练脚本或本地 CI 用一行 curl 把指标实时推送到 Pelago 图表卡片。",
           "localWebhookAction": "一键开启本地接收端并复制示例",
           "localWebhookDone": "已开启本地 Webhook 并复制了测试 curl 命令。",
-          "hierarchyTitle": "7. 层级故障/超时自动上报直属上级（$manager）",
-          "hierarchyDesc": "当任意下级委派失败、看门狗超时或阻塞升级时，自动沿组织汇报树零 Token 唤醒其直属活跃上级（$manager）介入接管。",
-          "hierarchyAction": "一键启用 $manager 上报联动",
-          "hierarchyDone": "已创建「下级故障/超时自动唤醒直属上级」联动规则。",
+          "hierarchyTitle": "7. 层级故障/超时升级简报卡片（零 Token）",
+          "hierarchyDesc": "当任意下级委派失败、超时停滞或升级时，零 Token 记录到共享简报升级卡片（直属上级由委派监督器自动通知，避免重复唤醒）。",
+          "hierarchyAction": "一键启用升级简报卡片",
+          "hierarchyDone": "已启用零 Token 层级故障/超时升级简报卡片规则。",
           "needBotHint": "请先至少创建一名员工，或先创建规则后再在编辑页选择目标员工。"
         }
       },
@@ -1992,7 +1992,7 @@
         "card4Desc": "自由编排总裁助理、多级部门与小组汇报线（支持模式 A/B/C 放权与审计回滚），下级静默完成自动收割、异常零 Token 极速冒泡。",
         "card1Title": "全员工共享大脑与工具",
         "card1Desc": "全局指令、共享记忆、共享技能、宿主 MCP 与 Google 授权全部默认共享，新建员工开箱即用且支持单员工按需静音。",
-        "card2Title": "Hark 风格实时交互卡片",
+        "card2Title": "实时交互简报卡片",
         "card2Desc": "员工可随时刷新折线/面积/柱状/饼图与可排序表格，点击任意数据点即可侧滑下钻详情与触发操作。",
         "card3Title": "返回值驱动事件引擎",
         "card3Desc": "任务结束后按 JSON 返回值自动唤醒指定员工或零 Token 更新图表，支持自然语言积木式配置与本地 Webhook。",
@@ -2156,7 +2156,12 @@
         "revealFailed": "获取鉴权令牌失败。",
         "copyFailed": "复制 curl 命令失败。",
         "copyPowerShell": "复制 PowerShell",
-        "powershellCopied": "已复制本地 Webhook PowerShell 命令。"
+        "powershellCopied": "已复制本地 Webhook PowerShell 命令。",
+        "hide": "隐藏",
+        "copyToken": "复制令牌",
+        "tokenCopied": "已复制本地 Webhook 令牌。",
+        "tokenUnavailable": "当前无法获取 Webhook 令牌。",
+        "copyTokenFailed": "复制 Webhook 令牌失败。"
       },
       "trace": {
         "srTitle": "事件因果追踪",
@@ -2171,7 +2176,7 @@
         "noDispatches": "没有启用的规则命中此事件。",
         "loadFailed": "加载事件追踪失败。",
         "replayFailed": "事件重放失败。",
-        "openPipelineRun": "打开流水线运行"
+        "openPipelineRun": "打开产线运行"
       },
       "editor": {
         "editTitle": "编辑事件联动规则",
@@ -2226,10 +2231,11 @@
           "delegation.batch.completed": "并行批次全部汇总完成",
           "pipeline.run.started": "产线已启动",
           "pipeline.run.completed": "产线已完成",
-          "pipeline.run.failed": "产线失败",
+          "pipeline.run.failed": "产线执行失败",
           "pipeline.run.paused": "产线已暂停",
           "pipeline.step.completed": "产线步骤完成",
-          "pipeline.gate.failed": "产线门控未通过"
+          "pipeline.gate.failed": "产线质量门未通过",
+          "pipeline.run.canceled": "产线已取消"
         },
         "route": {
           "namePlaceholder": "动作名称（例如：分数偏低时唤醒调试员工）",
@@ -2311,8 +2317,8 @@
           "imTitlePlaceholder": "卡片标题模板（可选）",
           "imMessagePlaceholder": "发送至所有者私聊的消息模板（支持 {{result.*}}、{{payload.*}}）",
           "actionRunPipeline": "运行 SOP 产线",
-          "selectPipeline": "选择 SOP 流水线…",
-          "noPipelinesHint": "当前主机尚未部署 SOP 流水线 — 请手动输入流水线 ID，或先在“SOP 流水线”中部署蓝图。",
+          "selectPipeline": "选择 SOP 产线…",
+          "noPipelinesHint": "当前主机尚未部署 SOP 产线 — 请手动输入产线 ID，或先在“SOP 产线”中部署蓝图。",
           "addInputField": "添加字段",
           "cwdPlaceholder": "工作区内子目录（可选）",
           "inputKeyPlaceholder": "输入键名",
@@ -2375,7 +2381,7 @@
         "topicSaved": "已保存专题 memory/{{topic}}",
         "topicLoadFailed": "无法加载专题知识文件",
         "topicSaveFailed": "保存专题知识文件失败",
-        "topicNameInvalid": "专题名称仅支持字母、数字、连字符或下划线。",
+        "topicNameInvalid": "专题名称不能为空，也不能包含路径分隔符或非法文件名字符。",
         "topicCreated": "已创建专题 memory/{{topic}}",
         "topicDeleted": "已删除专题 memory/{{topic}}",
         "topicDeleteFailed": "删除专题知识文件失败",
@@ -2383,7 +2389,18 @@
         "newTopicPlaceholder": "如 architecture",
         "confirmDeleteTopic": "确认删除",
         "deleteTopicAria": "删除专题",
-        "topicAlreadyExists": "专题 memory/{{topic}} 已存在，已直接为您打开。"
+        "topicAlreadyExists": "专题 memory/{{topic}} 已存在，已直接为您打开。",
+        "editAria": "编辑共享事实",
+        "editInputAria": "编辑共享记忆内容",
+        "saveEditAria": "保存修改",
+        "edited": "共享记忆已更新",
+        "editFailed": "更新共享记忆失败",
+        "actorOwner": "创始人",
+        "actorUndo": "撤销操作",
+        "actorBot": "AI 员工",
+        "actorChat": "对话",
+        "actorKept": "自动保留",
+        "actorTidyUp": "自动整理"
       },
       "defaults": {
         "saved": "新建员工共享默认配置已保存",
@@ -2512,7 +2529,8 @@
         "empty": "请先至少创建一名员工，即可在此编排公司金字塔架构与部门汇报线。",
         "ownerRoot": "创始人（最高决策层）",
         "roleAria": "{{name}} 的组织角色",
-        "managerAria": "{{name}} 的汇报上级"
+        "managerAria": "{{name}} 的汇报上级",
+        "autoFollowManager": "自动（→ {{name}}）"
       },
       "edit": {
         "button": "头衔与权限",
@@ -2601,7 +2619,8 @@
         "rolledBack": "已回滚",
         "rolledBackToast": "已回滚到变更前配置。",
         "rollbackFailed": "回滚失败。",
-        "botActorFallback": "员工"
+        "botActorFallback": "员工",
+        "approvedPrefix": "已批准 · {{text}}"
       },
       "delegation": {
         "title": "零 Token 事件驱动委派监管流",
@@ -2643,7 +2662,10 @@
           "escalated": "已向上升级",
           "stalled": "看门狗超时",
           "canceled": "已中止"
-        }
+        },
+        "dismiss": "关闭",
+        "dismissedToast": "委派已关闭。",
+        "canceledToast": "委派已中止。"
       },
       "reportsToOwnerNamed": "直属{{owner}}",
       "setAsChiefNamed": "设为{{label}}",
@@ -2739,7 +2761,10 @@
         "tabMemory": "部门记忆",
         "topLevel": "一级直属（{{chief}} / {{owner}}）",
         "topLevelShort": "一级直属",
-        "vacantHead": "暂缺"
+        "vacantHead": "暂缺",
+        "accentTeal": "青色",
+        "accentIndigo": "靛紫",
+        "accentEmerald": "翠绿"
       },
       "inspector": {
         "effectiveLine": "实际汇报对象：{{manager}}",
@@ -2840,7 +2865,11 @@
       "role": {
         "member": "成员"
       },
-      "saveBtn": "保存"
+      "saveBtn": "保存",
+      "summary": {
+        "enabled": "启用",
+        "disabled": "停用"
+      }
     },
     "rail": {
       "home": "总控",
@@ -3183,7 +3212,10 @@
         "projectCount": "已添加 {{count}} 个",
         "projectDesc": "同时支持 Git 仓库与普通本地文件夹工作区。",
         "addProjectBtn": "添加项目",
-        "nameRequired": "请输入总裁助理名称。"
+        "nameRequired": "请输入总裁助理名称。",
+        "chiefTitleNamed": "创建或指定你的{{chief}}",
+        "chiefReadyNamed": "已就绪 — {{chief}}：{{name}}",
+        "nameLabelNamed": "{{chief}}名称"
       },
       "step3": {
         "subtitle": "基础设置已就绪。确认偏好的界面密度即可开始使用（随时可在底部状态栏切换）。",
@@ -3217,7 +3249,9 @@
         "failed": "完成工作区初始化失败。",
         "summaryEngine": "主力引擎",
         "hostChanged": "初始化期间活动主机已切换，请确认选项后重试。",
-        "termsPendingApproval": "组织称谓变更已按当前治理策略提交审批队列。"
+        "termsPendingApproval": "组织称谓变更已按当前治理策略提交审批队列。",
+        "blueprintBlankNamed": "空白起步（1 名{{chief}}）",
+        "blueprintToastOne": "已部署“{{name}}”（创建 1 个单元）。"
       },
       "theme": {
         "followSystem": "跟随系统",
@@ -3476,7 +3510,7 @@
       },
       "resetDialog": {
         "title": "恢复全部默认分级？",
-        "desc": "此操作将清除所有自定义档位、专长标签、计费覆盖与通配规则，恢复内置默认配置。",
+        "desc": "将清除所有自定义层级、专长标签、计费覆盖、通配符规则及已配置的层级/专长链，并恢复内置默认设置。",
         "confirm": "恢复默认"
       },
       "cancel": "取消",
@@ -4256,7 +4290,8 @@
       "agentAsked": "{{bot}} 请求使用 {{agent}}。",
       "agentAskedUnavailable": "{{bot}} 请求使用 {{agent}}，但此电脑无法运行该智能体。",
       "offerUnavailable": "无法在 {{host}} 上接受该提议。请在该主机上检查其名称、智能体和账户",
-      "staysBehind": "留在发起提议的主机上"
+      "staysBehind": "留在发起提议的主机上",
+      "title": "新建 AI 员工"
     },
     "slack": {
       "setup": {
@@ -4750,9 +4785,9 @@
       }
     },
     "home": {
-      "legacyDemoNotice": "检测到旧版残留示例卡片（静态演示数据，非真实运行统计）。",
+      "legacyDemoNotice": "当前显示示例演示卡片（静态演示数据，非真实运行统计）。",
       "removeLegacyDemo": "移除示例卡片",
-      "removeLegacyDemoDone": "已移除旧版示例卡片。",
+      "removeLegacyDemoDone": "已移除示例卡片。",
       "removeLegacyDemoFailed": "移除示例卡片失败。",
       "askChief": {
         "openChatBtn": "打开{{label}}对话",
@@ -4762,7 +4797,8 @@
         "resumeBtn": "恢复运行",
         "resumedToast": "已恢复 {{name}} 运行。",
         "resumeFailed": "恢复 {{name}} 失败。"
-      }
+      },
+      "sampleCardBadge": "示例卡片"
     },
     "playbooks": {
       "sampleBadge": "示例"
@@ -4803,7 +4839,10 @@
       "collapseToRail": "折叠为头像轨",
       "hideSidebar": "隐藏侧栏",
       "needsAttentionSr": "项待处理",
-      "channelsAndSquads": "频道与{{squad}}"
+      "channelsAndSquads": "频道与{{squad}}",
+      "manageEmployeeAria": "管理 {{name}}",
+      "manageEmployee": "管理资料与头像…",
+      "deleteEmployee": "删除 / 解雇员工…"
     },
     "topbar": {
       "toggleSidebar": "折叠/展开公司侧栏",
@@ -4889,7 +4928,7 @@
     },
     "statusBarMode": {
       "title": "底部模型额度状态条",
-      "description": "控制 12 家 AI 模型剩余额度状态条的显示策略：全视图常驻、仅项目工作区显示，或隐藏并收进左栏底部「模型额度」胶囊。",
+      "description": "设置底部状态条的显示策略：全视图常驻、仅项目工作区显示，或隐藏。",
       "menuAria": "模型额度状态条显示模式",
       "always": "始终显示",
       "projectsOnly": "仅项目视图",
@@ -4945,7 +4984,14 @@
       "officePreviewTruncated": "为保持流畅已截断预览，如需完整查看请使用系统默认应用打开。",
       "emptySlide": "此页幻灯片无文本内容。",
       "emptyOfficeDoc": "未能从此文档提取到文本内容。",
-      "scrollToReveal": "滚动到对应行"
+      "scrollToReveal": "滚动到对应行",
+      "alignmentExact": "精确匹配",
+      "alignmentGreater": "范围匹配",
+      "alignmentLesser": "局部匹配",
+      "alignmentFuzzy": "近似匹配",
+      "alignmentUngrounded": "未落地",
+      "slideNumber": "幻灯片 {{n}}",
+      "slideIntro": "简介"
     },
     "ide": {
       "activityBarAria": "工程 IDE 导航",
@@ -5037,7 +5083,10 @@
       "promptImproveWorkspace": "起草或优化此文件夹中的文档与代码",
       "promptReviewWorkspace": "排查此工作区中的关键问题、TODO 或可改进项",
       "remoteNeedsExternalCli": "Pelago Direct 仅在本地原生工作区运行。对于远程 SSH 或 WSL 工作区，请在「设置 → 外部代理」中安装并启用外部编程 CLI（如 Claude Code 或 Codex）。",
-      "reviewChangesTooltip": "查看当前工作区全部变更的合并 Diff"
+      "reviewChangesTooltip": "查看当前工作区全部变更的合并 Diff",
+      "activeModeAgentHint": "编辑文件与执行工具",
+      "activeModePlanHint": "先规划再编辑",
+      "activeModeAskHint": "只读问答"
     },
     "settings": {
       "shellLayoutTitle": "工作台壳层布局",
@@ -5083,7 +5132,8 @@
         "searchProviders": "API 密钥与自定义厂商",
         "searchProvidersDesc": "为 OpenAI、Anthropic、Gemini、DeepSeek、Ollama、OpenRouter 或本地 Magpie 添加加密 API 密钥。",
         "searchRouteGroups": "模型路由组与故障转移",
-        "searchRouteGroupsDesc": "组合多厂商模型与多密钥池，支持顺序、轮询、智能、最低价与控速路由策略。"
+        "searchRouteGroupsDesc": "组合多厂商模型与多密钥池，支持顺序、轮询、智能、最低价与控速路由策略。",
+        "openStatsBtn": "统计与用量"
       },
       "voice": {
         "description": "使用已配置的语音 API 接口进行语音输入。"
@@ -5125,11 +5175,33 @@
       },
       "wslCliRegistration": {
         "registerDesc": "在 WSL 内的 ~/.local/bin 中注册 `{{value0}}`。"
+      },
+      "sourceControlAi": {
+        "scopeCustomized": "已为此仓库自定义",
+        "scopeGlobal": "使用全局设置",
+        "promptRepoCustom": "仓库自定义提示词",
+        "promptDefault": "Pelago 默认提示词",
+        "promptGlobalCustom": "全局自定义提示词",
+        "argsNone": "无参数",
+        "argsRepoCustom": "仓库自定义参数",
+        "argsGlobalCustom": "全局自定义参数",
+        "defaultModelFabricModel": "默认模型矩阵模型",
+        "actions": {
+          "commitMessage": "提交信息",
+          "pullRequest": "拉取请求详情",
+          "branchName": "分支名称",
+          "dictationCleanup": "听写润色",
+          "fixCommitFailure": "修复提交失败",
+          "fixPushFailure": "修复推送失败",
+          "fixChecks": "修复检查失败",
+          "resolveConflicts": "冲突解决",
+          "resolveComments": "评审意见处理"
+        }
       }
     },
     "cmdJ": {
-      "statusBarAlwaysTitle": "状态栏：始终显示模型剩余额度",
-      "statusBarAlwaysDesc": "在所有视图保留底部模型额度状态条（胶囊 Dock / 悬浮胶囊 / 紧凑条），实时查看 12 家 AI 模型配额。",
+      "statusBarAlwaysTitle": "状态栏：始终显示底部状态条",
+      "statusBarAlwaysDesc": "在所有视图保留底部状态条（胶囊 Dock / 悬浮胶囊 / 紧凑条），随时查看当前工作区与已启用模型状态。",
       "statusBarProjectsTitle": "状态栏：仅在项目工作区显示",
       "statusBarProjectsDesc": "简报、员工工位与组织图隐藏状态条，通过左栏底部胶囊随时查看额度。",
       "statusBarHiddenTitle": "状态栏：隐藏（改用左栏额度胶囊）",
@@ -5139,7 +5211,7 @@
       "whatsNewTitle": "查看本版更新说明（What’s New）",
       "whatsNewDesc": "离线浏览内置的中英双语 Pelago 版本变更摘要。",
       "quotaStyleDockTitle": "额度条形态：圆角胶囊 Dock",
-      "quotaStyleDockDesc": "在底部外托盘以圆角悬浮胶囊呈现 12 家 AI 模型配额。",
+      "quotaStyleDockDesc": "在底部外托盘以圆角悬浮胶囊呈现当前工作区与已启用模型状态。",
       "quotaStyleFloatingTitle": "额度条形态：悬浮磨砂胶囊",
       "quotaStyleFloatingDesc": "左下角悬浮毛玻璃额度胶囊，不占用底部纵向高度。",
       "quotaStyleCompactTitle": "额度条形态：经典紧凑条",
@@ -5177,7 +5249,7 @@
       "greetMorning": "上午好，{{name}}",
       "greetAfternoon": "下午好，{{name}}",
       "greetEvening": "晚上好，{{name}}",
-      "summaryActive": "{{bots}} 位员工 · {{pending}} 项待审批 · {{running}} 项进行中",
+      "summaryActive": "{{bots}} 位员工 · {{pending}} 项待处理 · {{running}} 项进行中",
       "summaryQuiet": "{{bots}} 位员工就绪 · 一切平稳",
       "filterAllPill": "筛选 · 全部",
       "filterAria": "筛选简报卡片",
@@ -5185,7 +5257,9 @@
       "filterOwnerGroup": "范围与员工",
       "filterReset": "重置",
       "filterTagGroup": "标签",
-      "filterTitle": "筛选卡片"
+      "filterTitle": "筛选卡片",
+      "summaryActiveOne": "{{bots}} 位员工 · {{pending}} 项待处理 · {{running}} 项进行中",
+      "summaryQuietOne": "{{bots}} 位员工就绪 · 一切平稳"
     },
     "warroom": {
       "rosterAria": "频道成员",
@@ -5217,11 +5291,17 @@
         "roundupPrompt": "@everyone 请简要同步各自已完成进展、当前阻塞点以及下一步具体动作。"
       },
       "tabsAria": "频道上下文分区",
-      "unavailableMember": "暂不可用的员工"
+      "unavailableMember": "暂不可用的员工",
+      "artifactsSectionTitle": "核验产物",
+      "artifactsFallbackHint": "本频道暂无专属产物，以下展示工作区最近产物。",
+      "artifactsLoading": "正在加载核验产物…",
+      "artifactsEmpty": "暂无核验产物。频道成员提取或核验的交付物将自动汇总于此。",
+      "openAllArtifacts": "前往产物库",
+      "viewAllArtifactsCount": "查看全部 {{count}} 份产物"
     },
     "quotaBar": {
       "styleTitle": "额度状态条形态",
-      "styleDesc": "自由选择 12 家模型额度条在 Company Desk 中的展示形态（圆角胶囊 Dock、悬浮磨砂胶囊或经典紧凑条）。",
+      "styleDesc": "自由选择底部状态条在 Company Desk 中的展示形态（圆角胶囊 Dock、悬浮磨砂胶囊或经典紧凑条）。",
       "styleDock": "圆角胶囊 Dock",
       "styleFloating": "悬浮磨砂胶囊",
       "styleCompact": "经典紧凑条",
@@ -5255,6 +5335,11 @@
         "botUnavailable": "无法在当前主机找到员工 {{name}}。",
         "openSession": "打开会话",
         "openChat": "打开对话"
+      },
+      "inspector": {
+        "deleteBtn": "删除 / 解雇员工",
+        "confirmDeleteBtn": "确认删除",
+        "deleted": "已移除该员工。"
       }
     },
     "shared": {
@@ -5478,10 +5563,10 @@
       "savingOrder": "正在保存排序…"
     },
     "digest": {
-      "askChiefBtn": "请幕僚长解读",
+      "askChiefBtn": "请{{label}}解读",
       "askChiefFailed": "准备幕僚长解读草稿失败。",
-      "askChiefHint": "在幕僚长私聊中预填此真实汇总摘要作为草稿（手动确认后再发送）",
-      "askChiefNoChief": "请先在组织架构中任命幕僚长",
+      "askChiefHint": "在{{label}}私聊中预填此真实汇总摘要作为草稿（手动确认后再发送）",
+      "askChiefNoChief": "请先在组织架构中任命{{label}}",
       "chiefPromptLead": "请解读以下基于真实运行数据汇总的运营简报，并给出具体可执行的下一步建议：",
       "colEventType": "事件类型",
       "colSubject": "摘要对象",
@@ -5531,7 +5616,9 @@
       "scheduleWeekly": "设为每周例程",
       "subtitlePrefix": "快照时间",
       "weeklyTitle": "每周运营复盘",
-      "weeklyWindow": "近 7 天"
+      "weeklyWindow": "近 7 天",
+      "metricDelegationsFailed": "{{count}} 失败",
+      "askChiefPaused": "{{name}} 已暂停 — 请先恢复{{label}}再请求解读"
     },
     "snapshot": {
       "chooseImportBtn": "导入 .pelago.json…",
@@ -5596,7 +5683,7 @@
         "departments": "{{count}} 个部门",
         "bots": "{{count}} 名员工",
         "topics": "{{count}} 个专题",
-        "pipelines": "{{count}} 条流水线",
+        "pipelines": "{{count}} 条产线",
         "rules": "{{count}} 条规则",
         "facts": "{{count}} 条共享记忆",
         "providers": "{{count}} 个提供商",
@@ -5606,15 +5693,15 @@
       "importedSummaryWithLegacyToast": "已导入公司快照（{{details}}；旧版主机已跳过 {{skipped}} 项 Model Fabric 配置）。",
       "autonomousPolicyWarn": "警告：此快照会将治理策略从 {{from}} 放宽为 {{to}}（员工可在无需主人审批的情况下执行更多组织与配置变更）。",
       "includeAutonomousPolicy": "允许将治理策略从 {{from}} 切换为 {{to}}（默认出于安全跳过）",
-      "crossHostRefsHint": "{{rules}} 条事件规则和 {{pipelines}} 条流水线引用了特定员工/部门/自动化 ID —— 已知员工和部门会自动重映射，未解析的目标将在导入后标出。",
+      "crossHostRefsHint": "{{rules}} 条事件规则和 {{pipelines}} 条产线引用了特定员工/部门/自动化 ID —— 已知员工和部门会自动重映射，未解析的目标将在导入后标出。",
       "diffSharedSkills": "共享技能：+{{add}} / ~{{update}}",
       "modeReplaceHint": "更新匹配记录并覆盖共享 SOUL/MEMORY 与模型覆盖配置，不会删除无关的本地记录。",
-      "remoteHostSkippedHint": "远程主机安全保护：在远程主机上已跳过 {{peers}} 个 A2A 节点和 {{pipelines}} 条含 Shell/文件写入的流水线。",
+      "remoteHostSkippedHint": "远程主机安全保护：在远程主机上已跳过 {{peers}} 个 A2A 节点和 {{pipelines}} 条含 Shell/文件写入的产线。",
       "truncatedBots": "{{count}} 位员工",
       "truncatedExportToast": "快照导出达到大小上限，已省略 {{items}}。",
       "truncatedSkills": "{{count}} 个共享技能文件",
       "truncatedTopics": "{{count}} 个主题文档",
-      "unresolvedCrossHostRefsToast": "导入完成，但存在 {{rules}} 个未解析的事件规则目标和 {{pipelines}} 个未解析的流水线目标，请检查绑定关系。"
+      "unresolvedCrossHostRefsToast": "导入完成，但存在 {{rules}} 个未解析的事件规则目标和 {{pipelines}} 个未解析的产线目标，请检查绑定关系。"
     },
     "direct": {
       "agentName": "Pelago Direct",
@@ -5870,7 +5957,10 @@
         "nativeOnly": "仅原生",
         "nativeOnlyNote": "该底座仅支持原生 CLI，无法通过 Model Fabric 路由。请在下方选择 Pelago Direct、Claude、Codex 或 Antigravity。",
         "applyCustomModelBtn": "应用",
-        "manualModelAria": "自定义模型 ID"
+        "manualModelAria": "自定义模型 ID",
+        "directDefaultBadge": "内置直连",
+        "directDefaultOption": "使用全局默认 Model Fabric 模型（内置直连）",
+        "warnMissingDirect": "所选供应商已被删除，请改选其他模型或恢复为全局默认模型。"
       },
       "toggleFailed": "切换供应商状态失败。",
       "validation": {
@@ -5964,7 +6054,8 @@
         "regionGlobal": "Lark 国际版（open.larksuite.com）",
         "appIdLabel": "App ID",
         "appSecretLabel": "App Secret",
-        "secretPlaceholder": "输入飞书应用 App Secret"
+        "secretPlaceholder": "输入飞书应用 App Secret",
+        "missingCredentials": "请先填写飞书 App ID 和 App Secret 后再启用该通道。"
       },
       "telegram": {
         "title": "Telegram 机器人",
@@ -5974,7 +6065,8 @@
         "tokenPlaceholder": "粘贴 @BotFather 令牌（123456:ABC...）",
         "useSystemProxyTitle": "复用桌面系统代理",
         "useSystemProxyDesc": "自动走系统 / Clash / v2rayN / Surge 代理配置，适配国内网络环境。",
-        "customBaseUrlLabel": "自定义 Bot API 基础地址 / 反代镜像（可选）"
+        "customBaseUrlLabel": "自定义 Bot API 基础地址 / 反代镜像（可选）",
+        "missingCredentials": "请先填写 Telegram Bot Token（@BotFather）后再启用该通道。"
       },
       "pairing": {
         "pairedTitle": "已绑定所有者私聊",
@@ -6012,7 +6104,8 @@
         "saved": "IM 通道配置已保存",
         "unpaired": "已解除所有者私聊绑定",
         "testSent": "测试消息已发送至您的私聊",
-        "briefingSent": "运营晨报已发送至您的私聊"
+        "briefingSent": "运营晨报已发送至您的私聊",
+        "savedMissingCredentials": "配置已保存，但尚未填写凭证——请补充凭证后再启用该通道。"
       },
       "hostOffline": "当前主机处于离线状态，请重新连接主机后再管理 IM 通道配置。"
     },
@@ -6238,7 +6331,7 @@
       "cronNoMatch": "该 Cron 表达式在未来 4 年内不会匹配任何日期。",
       "useLocalTz": "本机时区",
       "nextRunsPreview": "接下来 3 次触发：",
-      "pickSubpipeline": "选择已有流水线...",
+      "pickSubpipeline": "选择已有产线...",
       "manualIdOption": "自定义 ID（手动输入）",
       "pickA2aPeer": "选择已注册 A2A 节点...",
       "pickA2aSkill": "选择远端技能...",
@@ -6256,9 +6349,9 @@
       "importTooLarge": "蓝图文件超过 256 KB 大小限制。",
       "importReadFailed": "读取蓝图文件失败。",
       "blueprintImported": "已导入 SOP 蓝图“{{name}}”。",
-      "importFailed": "导入流水线蓝图失败。",
+      "importFailed": "导入产线蓝图失败。",
       "importTitle": "导入 SOP 蓝图（.pelago-pipeline.json）",
-      "importDesc": "加载分享的单条流水线蓝图。内嵌密钥会自动脱敏，定时计划默认以关闭状态导入。",
+      "importDesc": "加载分享的单条产线蓝图。内嵌密钥会自动脱敏，定时计划默认以关闭状态导入。",
       "chooseBlueprintFile": "选择 .pelago-pipeline.json 文件",
       "importPastePlaceholder": "或直接粘贴 `.pelago-pipeline.json` 内容...",
       "nodeCountBadge": "{{n}} 个节点",
@@ -6266,10 +6359,10 @@
       "importSecretsRedacted": "已自动脱敏该蓝图中的 {{n}} 处密钥或本机路径引用。",
       "importShellGateWarning": "该蓝图包含本机 Shell 质检命令，请先仔细审阅 JSON 内容再允许导入。",
       "allowShellGatesImport": "我已审阅并允许导入这些 Shell 质检命令",
-      "importConfirm": "导入流水线",
+      "importConfirm": "导入产线",
       "exportedWithRedaction": "已导出 {{file}}（已自动脱敏 {{n}} 处密钥/路径）。",
       "exportedBlueprint": "已导出蓝图 {{file}}。",
-      "exportFailed": "导出流水线蓝图失败。",
+      "exportFailed": "导出产线蓝图失败。",
       "bpRiskBranchTitle": "工作日风险分级分支简报",
       "bpRiskBranchSummary": "评估每日风险信号并通过 0-Token 条件分支分流：高风险触发幕僚长升级方案 + IM 告警，常规风险发布静默简报。",
       "bpRiskBranchFlow": "@weekdays · 风险评分 → 0-Token 分支 ? [高风险 → 幕僚长+IM | 正常 → 简报]",
@@ -6279,11 +6372,11 @@
       "bpPartnerA2aFlow": "远端 A2A 节点 → 本机 0-Token 落地率 >= 95% ↻2 → 可信简报",
       "importCapabilitiesTitle": "高权限能力提示",
       "importCapabilityRemote": "调用外部 A2A 对端节点：{{ids}}",
-      "importCapabilitySubpipeline": "调用本地子流水线：{{ids}}",
+      "importCapabilitySubpipeline": "调用本地子产线：{{ids}}",
       "importCapabilitySharedSink": "写入团队共享大脑记忆或全局实时卡片。",
       "importCapabilityImSink": "发送外部 IM 通知（飞书 / Telegram）。",
       "importCapabilityConcreteBots": "引用了宿主机特定员工 ID：{{ids}}",
-      "importShellGateTransitive": "（通过子流水线 {{id}} 间接调用）",
+      "importShellGateTransitive": "（通过子产线 {{id}} 间接调用）",
       "bpA2aPeerLabel": "远程 A2A 对端节点",
       "bpNoA2aPeers": "当前主机尚未注册已启用的 A2A 对端。你可以先创建蓝图，待在跨团队 A2A 中配对后再运行。",
       "pickFileFailed": "无法获取本地文件路径。",
@@ -6353,7 +6446,7 @@
       "bpAuditSummaryV2": "零幻觉数值抽取，严格 0 未落地门控（最多 2 轮），创始人签批后发布实时审计卡片并可选推送 IM 告警。",
       "bpAuditFlowV2": "分析师 (extract_grounded) → 零未落地门 ↻2 → 创始人审批 → 实时卡片 + IM",
       "requiredKeysLabel": "必填 JSON 键（逗号分隔，可选）",
-      "sinkImPairHint": "需要已配对的飞书或 Telegram IM 桥接渠道才能发送外部告警；未配对时流水线仍会正常完成并记录非致命警告。",
+      "sinkImPairHint": "需要已配对的飞书或 Telegram IM 桥接渠道才能发送外部告警；未配对时产线仍会正常完成并记录非致命警告。",
       "sinkFileWorkspaceHint": "路径相对于运行所选工作区；未选择工作区时，文件将保存至 _shared/exports/。",
       "modelSpecLabel": "固定模型：",
       "modelSpecPlaceholder": "按层级自动路由（或 provider@model，如 openai@gpt-5-mini）",
@@ -6369,10 +6462,10 @@
       "approvalTitleLabel": "审批标题",
       "escalateTargetDefault": "所有者 / 默认升级目标",
       "escalateTargetLabel": "升级给：",
-      "evalAppliedMulti": "已将候选模型应用到 {{p}} 条流水线的 {{n}} 个步骤：{{nodes}}",
-      "evalApplyNoMatches": "未更新任何匹配的代理步骤。请检查治理审批或流水线步骤配置。",
+      "evalAppliedMulti": "已将候选模型应用到 {{p}} 条产线的 {{n}} 个步骤：{{nodes}}",
+      "evalApplyNoMatches": "未更新任何匹配的代理步骤。请检查治理审批或产线步骤配置。",
       "evalHistoryTitle": "评测历史 ({{n}})",
-      "evalNoCompletedRuns": "请先至少完成一次该流水线的正式运行。",
+      "evalNoCompletedRuns": "请先至少完成一次该产线的正式运行。",
       "evalOutputSimilarity": "输出一致性",
       "evalOutputSimilarityDims": "词汇 · 数值 · 极性",
       "evalOutputSimilarityTooltip": "零 Token 确定性一致性评分，综合词汇重合度、数值接近度与肯定/否定极性一致度。",
@@ -6400,7 +6493,7 @@
       "jsonPathRemoveClause": "移除条件",
       "jsonPathValue": "条件值 {{n}}",
       "removeInputEntry": "移除输入项",
-      "runEndedBeforeResume": "该流水线运行已不再等待输入。",
+      "runEndedBeforeResume": "该产线运行已不再等待输入。",
       "scheduleInputEmpty": "仅在 Cron 定时触发时注入的可选输入（会覆盖默认运行输入）。",
       "scheduleInputTitle": "定时运行输入 ({{n}})",
       "sendFeedbackRetry": "发送反馈并重试",
@@ -6415,10 +6508,47 @@
       "sourceModeFile": "本地文件 (filePath)",
       "sourceModeText": "粘贴文本 (sourceText)",
       "stepRetryableLabel": "遇到瞬时错误时自动重试一次",
-      "subpipelineInputKey": "子流水线输入键",
-      "subpipelineInputTemplateEmpty": "尚未配置映射覆盖。添加“键 / 模板”对（例如 topic -> {{prev.summary}}）以向子流水线传递 {{input.*}} 变量。",
-      "subpipelineInputTemplateLabel": "子流水线输入模板映射（可选）",
-      "subpipelineInputValue": "子流水线输入模板"
+      "subpipelineInputKey": "子产线输入键",
+      "subpipelineInputTemplateEmpty": "尚未配置映射覆盖。添加“键 / 模板”对（例如 topic -> {{prev.summary}}）以向子产线传递 {{input.*}} 变量。",
+      "subpipelineInputTemplateLabel": "子产线输入模板映射（可选）",
+      "subpipelineInputValue": "子产线输入模板",
+      "actions": {
+        "approveWithNote": "带备注审批",
+        "gateNotePlaceholder": "填写审批备注或驳回原因..."
+      },
+      "defaultStepTitle": "步骤 {{n}}",
+      "defaultStepPrompt": "基于以下上下文完成本步骤任务：{{prev.summary}}",
+      "defaultRemotePrompt": "分析以下内容并返回结构化结论：{{prev.summary}}",
+      "sinkKindCard": "简报卡片",
+      "sinkKindMemory": "写入记忆",
+      "sinkKindIm": "IM 通知",
+      "sinkKindFile": "写入文件",
+      "sinkKindPatchCard": "追加图表点",
+      "usageSummary": "输入 {{in}} / 输出 {{out}}",
+      "usageSummaryCached": "输入 {{in}} / 输出 {{out}} · 缓存 {{cached}}",
+      "exportedReport": "已导出 {{file}}。",
+      "exportReportFailed": "导出运行报告失败。",
+      "gateReason": {
+        "jsonPassed": "JSON 条件门已通过（0 Token）。",
+        "jsonMissingKeys": "缺少必填字段：{{keys}}",
+        "jsonFailed": "JSON 条件校验未通过。",
+        "shellSkippedDryRun": "演练评测模式：已跳过 Shell 门（未执行）。",
+        "shellPassed": "Shell 门已通过（退出码 {{code}}）。",
+        "shellTimedOut": "Shell 门执行超时（{{ms}}ms）。",
+        "shellFailed": "Shell 门未通过（退出码 {{code}}，期望 {{expected}}）：{{detail}}",
+        "awaitingApproval": "等待人工审批：{{title}}",
+        "groundingNoArtifact": "未生成可用于溯源校验的 VerifiedArtifact。",
+        "groundingMissingArtifacts": "引用的 VerifiedArtifact 缺失或已过期（已找到 {{found}}/{{total}}）。",
+        "groundingSummaryFailed": "无法计算溯源校验摘要。",
+        "groundingPassed": "已通过 · 溯源率 {{pct}}%（{{grounded}}/{{total}} 条陈述）",
+        "groundingFailed": "溯源校验未达标：{{detail}}"
+      },
+      "importErrorInvalidJson": "产线蓝图 JSON 语法无效。",
+      "importErrorNotObject": "产线蓝图根节点必须为 JSON 对象。",
+      "importErrorForbiddenKeys": "产线蓝图包含非法原型键或超过最大嵌套深度。",
+      "importErrorSchemaInvalid": "产线蓝图格式无效：{{detail}}",
+      "importErrorRedactionInvalid": "脱敏后蓝图校验失败：{{detail}}",
+      "importErrorAstInvalid": "产线结构无效：{{detail}}"
     },
     "a2a": {
       "loadFailed": "加载跨团队 A2A 配置失败。",
@@ -6493,11 +6623,38 @@
       "peerUpdated": "已更新 A2A 节点“{{name}}”。",
       "ping": "连通检测",
       "pingZeroCostTooltip": "通过 Agent Card 进行零成本连通性检查（不会调用远程大模型技能）",
-      "skillDisabledReason": "未发布到 Agent Card：此流水线当前已停用。",
-      "skillUnsafeReason": "未发布到 Agent Card：A2A 技能必须是已启用且只读的 direct_http 流水线，不得包含 Shell 闸门、数据写入落点、文件提取、工具会话或远程 A2A 跳转。",
+      "skillDisabledReason": "未发布到 Agent Card：此产线当前已停用。",
+      "skillUnsafeReason": "未发布到 Agent Card：A2A 技能必须是已启用且只读的 direct_http 产线，不得包含 Shell 闸门、数据写入落点、文件提取、工具会话或远程 A2A 跳转。",
       "testRun": "试运行",
       "testRunTooltip": "调用远程技能任务（可能产生远程大模型费用）",
-      "togglePeerEnabled": "启用节点 {{name}}"
+      "togglePeerEnabled": "启用节点 {{name}}",
+      "bindHostLocal": "127.0.0.1（仅本机）",
+      "bindHostLan": "0.0.0.0（局域网）",
+      "pingOkTitle": "{{name}}（连通正常）",
+      "pingSummary": "在线 · {{ms}}ms · {{skills}} 项技能 · {{transport}}（零成本 Agent Card 检测）",
+      "transportSse": "SSE 流式",
+      "transportJsonRpc": "JSON-RPC",
+      "testRunDefaultPrompt": "来自 Pelago 跨团队 A2A 的试运行探测。",
+      "taskResultTitle": "{{name}}（{{state}}）",
+      "artifactHeading": "[产物：{{name}}]",
+      "taskState": {
+        "submitted": "已提交",
+        "working": "执行中",
+        "inputRequired": "等待输入",
+        "completed": "已完成",
+        "failed": "失败",
+        "canceled": "已取消"
+      },
+      "error": {
+        "unauthorized": "身份认证失败（HTTP 401），请检查对端 Bearer 令牌。",
+        "forbidden": "无权访问（HTTP 403），请确认该令牌拥有调用此技能的权限。",
+        "notFound": "未找到 Agent Card 或 A2A 接口（HTTP 404），请检查对端地址。",
+        "privateNetworkBlocked": "默认拦截本机回环或局域网地址，请为此节点开启「允许局域网/回环」。",
+        "timeout": "请求远端 A2A 节点超时。",
+        "portInUse": "所选端口已被其他进程占用。",
+        "unreachable": "无法连接到远端 A2A 节点，请确认对端服务已启动且网络可达。",
+        "invalidCard": "远端地址未返回有效的 A2A Agent Card。"
+      }
     },
     "onboarding": {
       "directTitle": "内置 Pelago Direct（自有 API / Ollama）",
@@ -6510,16 +6667,21 @@
         "starterRolesHint": "预置 {{count}} 个初始岗位并分配部门负责人（不消耗自动问候 Token）。"
       },
       "step3": {
-        "briefingAndOrgNote": "从简报页向总助下达任务，并可随时在组织页查看部门架构、审批与 FinOps 成本。"
+        "briefingAndOrgNote": "从简报页向总助下达任务，并可随时在组织页查看部门架构、审批与 FinOps 成本。",
+        "briefingAndOrgNoteNamed": "从简报开始向你的{{chief}}下达指令，并可随时打开组织架构查看部门、审批与费用统计。"
       },
       "launch": {
         "blueprintWithBotsToast": "已部署“{{name}}”（{{units}} 个部门，{{bots}} 名员工）。",
         "blueprintBotsOnlyToast": "已为“{{name}}”创建 {{bots}} 名初始员工。",
         "chiefSkippedNoModel": "尚未配置可用模型提供商，已跳过自动创建总助。请在“模型与密钥”中添加后随时招募。",
-        "fabricNotReadyNotice": "尚未配置可用的 Model Fabric 提供商——请在“模型与密钥”中添加 API 密钥或本地模型后再与直连员工对话。"
+        "fabricNotReadyNotice": "尚未配置可用的 Model Fabric 提供商——请在“模型与密钥”中添加 API 密钥或本地模型后再与直连员工对话。",
+        "blueprintWithOneUnitOneBotToast": "已部署“{{name}}”（1 个部门，1 名员工）。",
+        "blueprintWithOneBotToast": "已部署“{{name}}”（{{units}} 个部门，1 名员工）。",
+        "blueprintWithOneUnitToast": "已部署“{{name}}”（1 个部门，{{bots}} 名员工）。",
+        "blueprintBotsOnlyToastOne": "已为“{{name}}”创建 1 名初始员工。"
       },
       "theme": {
-        "hintBuiltIn": "内置 Pelago 标志主题（象牙白 / 岩板暗）及精选内置配色，可随时在「设置 → 外观」中调整。"
+        "hintBuiltIn": "内置 Pelago 标志主题（象牙白 / 深岩灰）及精选内置配色，可随时在「设置 → 外观」中调整。"
       }
     },
     "meta": {
@@ -6640,7 +6802,12 @@
       "willClearPlaceholder": "保存后将清除原有加密内容",
       "selectAclTarget": "请至少选择一个部门或员工，或将可见范围改回「仅创始人私存」。",
       "copiedPlainToast": "已复制到剪贴板（使用完毕后请手动清理）。",
-      "copyRecoveryNotes": "复制 2FA / 备注（30 秒后清除）"
+      "copyRecoveryNotes": "复制 2FA / 备注（30 秒后清除）",
+      "auditDetailField": "字段：{{value}}",
+      "auditDetailCategory": "分类：{{value}}",
+      "auditDetailVisibility": "权限：{{value}}",
+      "auditVisDepartments": "授权部门",
+      "auditVisBots": "授权员工"
     },
     "modal": {
       "botTemplatesCrash": "打开新建员工弹窗失败，请重试。"
@@ -6700,7 +6867,12 @@
       "skillInstructionsPlaceholder": "填写供代理遵循的操作步骤、命令或检查清单…",
       "skillNameLabel": "技能名称",
       "skillNamePlaceholder": "发布检查清单",
-      "skillSlugLabel": "目录标识 (slug)"
+      "skillSlugLabel": "目录标识 (slug)",
+      "destinationSharedPool": "团队共享技能池",
+      "destinationCustomFolder": "自定义文件夹…",
+      "sharedPoolDirectHint": "将直接保存到 {{path}}/{{slug}}/SKILL.md，并立即同步给全部员工。",
+      "autoAsciiSlugHint": "已自动生成英文目录名「{{slug}}」，你也可以在上方自定义。",
+      "invalidSlugHint": "目录标识仅支持小写字母、数字或连字符（如 release-check）。"
     },
     "artifacts": {
       "localTitle": "可信产物",
@@ -6717,7 +6889,7 @@
       "filterUngrounded": "未锚定",
       "producerDirect": "直连模式",
       "producerBot": "AI 员工",
-      "producerPipeline": "流水线",
+      "producerPipeline": "产线",
       "producerRemote": "远程 A2A",
       "producerManual": "手动",
       "spanCount": "{{count}} 条证据片段",

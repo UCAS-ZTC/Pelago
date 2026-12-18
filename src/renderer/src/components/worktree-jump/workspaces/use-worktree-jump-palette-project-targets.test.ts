@@ -26,7 +26,18 @@ function makeInput(cloudCompatEnabled: boolean) {
     makeSection('share-skills', 'Share Skills'),
     makeSection('shared-links', 'Shared links'),
     makeSection('artifacts', 'Artifacts'),
-    makeSection('plugins', 'Plugins')
+    makeSection('plugins', 'Plugins'),
+    {
+      ...makeSection('experimental', 'Experimental'),
+      searchEntries: [{ title: 'Cloud VM', targetSectionId: 'ephemeral-vms' }]
+    },
+    {
+      ...makeSection('voice', 'Voice'),
+      searchEntries: [
+        { title: 'Dictation mode', targetSectionId: 'voice-dictation-mode' },
+        { title: 'OpenAI transcription', targetSectionId: 'voice-speech-model' }
+      ]
+    }
   ]
 
   return {
@@ -67,6 +78,10 @@ describe('useWorktreeJumpPaletteProjectTargets cloud quarantine', () => {
     expect(settingIds).not.toContain('shared-links')
     expect(settingIds).not.toContain('artifacts')
     expect(settingIds).not.toContain('plugins')
+    const targetIds = result.current.settingsResults.map((item) => item.targetSectionId)
+    expect(targetIds).not.toContain('ephemeral-vms')
+    expect(targetIds).not.toContain('voice-speech-model')
+    expect(targetIds).toContain('voice-dictation-mode')
 
     const actionIds = result.current.actionResults.map((action) => action.id)
     expect(actionIds).toContain('pelago-open-artifacts')
@@ -82,6 +97,9 @@ describe('useWorktreeJumpPaletteProjectTargets cloud quarantine', () => {
     expect(settingIds).toContain('shared-links')
     expect(settingIds).toContain('artifacts')
     expect(settingIds).toContain('plugins')
+    const targetIds = result.current.settingsResults.map((item) => item.targetSectionId)
+    expect(targetIds).toContain('ephemeral-vms')
+    expect(targetIds).toContain('voice-speech-model')
 
     const actionIds = result.current.actionResults.map((action) => action.id)
     expect(actionIds).toContain('pelago-open-artifacts')

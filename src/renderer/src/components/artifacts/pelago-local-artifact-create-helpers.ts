@@ -1,5 +1,6 @@
 // Pure claim/class parsers and workspace option helpers for PelagoLocalArtifactCreateDialog.
 import { useMemo } from 'react'
+import { isBotOrGroupHomeWorkspace } from '@/components/app-rail/pelago-code-workspace-switch'
 import {
   extractPelagoArtifact,
   toPelagoArtifactSummary,
@@ -104,12 +105,18 @@ export function useArtifactWorkspaceOptions(hostId: ExecutionHostId): {
       }
     }
     for (const folder of folderWorkspaces ?? []) {
-      if (folder.isArchived || !folder.folderPath) {
+      const wsKey = `folder:${folder.id}`
+      if (
+        folder.isArchived ||
+        folder.orcadRetained ||
+        !folder.folderPath ||
+        isBotOrGroupHomeWorkspace(wsKey, hostId)
+      ) {
         continue
       }
       if (folderWorkspaceMatchesHost(folder, hostId)) {
         options.push({
-          id: `folder:${folder.id}`,
+          id: wsKey,
           label: folder.name || basename(folder.folderPath) || folder.id,
           rootPath: folder.folderPath
         })

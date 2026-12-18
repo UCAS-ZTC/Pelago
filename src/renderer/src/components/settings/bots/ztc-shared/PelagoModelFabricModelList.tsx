@@ -1,5 +1,5 @@
-// Editable provider model list with `group/*` route-group badges, tier tags & CNY-to-USD converter.
-import React, { useMemo, useState } from 'react'
+// Editable provider model list with immediate persistence, route-group badges, tier tags & pricing editor.
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { Layers, Plus, Search, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
@@ -59,8 +59,6 @@ export function PelagoModelFabricModelList({
 }): React.JSX.Element {
   const t = useTranslate()
   const preset = getModelFabricPreset(provider.presetId)
-  const [draft, setDraft] = useState<ModelFabricModelEntry[]>(() => provider.models)
-  const [dirty, setDirty] = useState(false)
   const [search, setSearch] = useState('')
   const [newModelId, setNewModelId] = useState('')
   const [busy, setBusy] = useState(false)
@@ -70,8 +68,16 @@ export function PelagoModelFabricModelList({
   const [inDraft, setInDraft] = useState('')
   const [outDraft, setOutDraft] = useState('')
   const [cacheDraft, setCacheDraft] = useState('')
+  const mountedRef = useRef(true)
 
-  const models = dirty ? draft : provider.models
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+    }
+  }, [])
+
+  const models = provider.models
   const isLocked = Boolean(disabled || busy)
   const numericFx =
     Number.isFinite(Number(fxRate)) && Number(fxRate) > 0
@@ -90,9 +96,44 @@ export function PelagoModelFabricModelList({
     )
   }, [models, search])
 
-  const mutateDraft = (updater: (prev: ModelFabricModelEntry[]) => ModelFabricModelEntry[]) => {
-    setDraft(updater(dirty ? draft : provider.models))
-    setDirty(true)
+  const persistModels = (
+    nextModels: ModelFabricModelEntry[],
+    onSuccess?: () => void
+  ): void => {
+    setBusy(true)
+    void runWithFinally(
+      async () => {
+        try {
+          const res = await replaceModelFabricModels(provider.id, nextModels, target)
+          if (!target || target.kind === 'local') {
+            clearGlobalDefaultModelFabricIf(
+              (cur) =>
+                cur.providerId === provider.id &&
+                !res.provider.models.some(
+                  (m) => m.id.toLowerCase() === cur.modelId.toLowerCase() && m.enabled !== false
+                )
+            )
+          }
+          if (!mountedRef.current) {
+            return
+          }
+          onSuccess?.()
+          onUpdated(res.provider)
+          toast.success(t('pelago.modelFabric.models.saved', 'Model list saved.'))
+        } catch (err: unknown) {
+          toast.error(
+            err instanceof Error
+              ? err.message
+              : t('pelago.modelFabric.models.saveFailed', 'Could not save model list.')
+          )
+        }
+      },
+      () => {
+        if (mountedRef.current) {
+          setBusy(false)
+        }
+      }
+    )
   }
 
   const handleAddModel = (event: React.FormEvent) => {
@@ -113,11 +154,12 @@ export function PelagoModelFabricModelList({
       toast.error(t('pelago.modelFabric.models.duplicate', 'Model ID already exists.'))
       return
     }
-    mutateDraft((prev) => [
-      { id, discovered: false, isRouteGroup: id.toLowerCase().startsWith('group/') },
-      ...prev
-    ])
-    setNewModelId('')
+    const nextEntry: ModelFabricModelEntry = {
+      id,
+      discovered: false,
+      isRouteGroup: id.toLowerCase().startsWith('group/')
+    }
+    persistModels([nextEntry, ...models], () => setNewModelId(''))
   }
 
   const openPricing = (entry: ModelFabricModelEntry) => {
@@ -162,43 +204,10 @@ export function PelagoModelFabricModelList({
       toast.error(result.message)
       return
     }
-    mutateDraft((prev) =>
-      prev.map((m) =>
-        m.id === modelId ? { ...m, pricing: result.kind === 'set' ? result.pricing : undefined } : m
-      )
+    const nextModels = models.map((m) =>
+      m.id === modelId ? { ...m, pricing: result.kind === 'set' ? result.pricing : undefined } : m
     )
-    setPricingModelId(null)
-  }
-
-  const handleSave = () => {
-    setBusy(true)
-    void runWithFinally(
-      async () => {
-        try {
-          const res = await replaceModelFabricModels(provider.id, models, target)
-          if (!target || target.kind === 'local') {
-            clearGlobalDefaultModelFabricIf(
-              (cur) =>
-                cur.providerId === provider.id &&
-                !res.provider.models.some(
-                  (m) => m.id.toLowerCase() === cur.modelId.toLowerCase() && m.enabled !== false
-                )
-            )
-          }
-          setDirty(false)
-          setDraft(res.provider.models)
-          onUpdated(res.provider)
-          toast.success(t('pelago.modelFabric.models.saved', 'Model list saved.'))
-        } catch (err: unknown) {
-          toast.error(
-            err instanceof Error
-              ? err.message
-              : t('pelago.modelFabric.models.saveFailed', 'Could not save model list.')
-          )
-        }
-      },
-      () => setBusy(false)
-    )
+    persistModels(nextModels, () => setPricingModelId(null))
   }
 
   const routeGroups = models.filter((m) => m.isRouteGroup).length
@@ -222,25 +231,6 @@ export function PelagoModelFabricModelList({
             </Badge>
           ) : null}
         </div>
-        {dirty ? (
-          <div className="flex items-center gap-1.5">
-            <Button
-              type="button"
-              size="xs"
-              variant="ghost"
-              disabled={isLocked}
-              onClick={() => {
-                setDraft(provider.models)
-                setDirty(false)
-              }}
-            >
-              {t('pelago.common.cancel', 'Cancel')}
-            </Button>
-            <Button type="button" size="xs" disabled={isLocked} onClick={handleSave}>
-              {t('pelago.modelFabric.models.saveBtn', 'Save models')}
-            </Button>
-          </div>
-        ) : null}
       </div>
 
       <div className="flex flex-wrap items-center gap-1.5">
@@ -312,7 +302,6 @@ export function PelagoModelFabricModelList({
                 </div>
                 <div className="flex shrink-0 flex-wrap items-center gap-1">
                   {(!target || target.kind === 'local') &&
-                  !dirty &&
                   provider.enabled &&
                   !providerNeedsApiKey(provider) &&
                   entry.enabled !== false ? (
@@ -327,8 +316,8 @@ export function PelagoModelFabricModelList({
                     value={entry.tier ?? TIER_UNSET}
                     disabled={isLocked}
                     onValueChange={(val) =>
-                      mutateDraft((prev) =>
-                        prev.map((m) =>
+                      persistModels(
+                        models.map((m) =>
                           m.id === entry.id
                             ? { ...m, tier: val === TIER_UNSET ? undefined : parseTier(val) }
                             : m
@@ -379,7 +368,14 @@ export function PelagoModelFabricModelList({
                     variant="ghost"
                     disabled={isLocked}
                     aria-label={t('pelago.modelFabric.models.removeAria', 'Remove model')}
-                    onClick={() => mutateDraft((prev) => prev.filter((m) => m.id !== entry.id))}
+                    onClick={() => {
+                      const nextModels = models.filter((m) => m.id !== entry.id)
+                      persistModels(nextModels, () => {
+                        if (pricingModelId === entry.id) {
+                          setPricingModelId(null)
+                        }
+                      })
+                    }}
                   >
                     <Trash2 className="size-3 text-muted-foreground" />
                   </Button>

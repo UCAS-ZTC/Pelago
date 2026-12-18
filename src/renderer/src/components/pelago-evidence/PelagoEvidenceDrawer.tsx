@@ -1,8 +1,11 @@
 // Reusable Verification Badge, inline Evidence Section (for Live Card drill-downs), and Sheet Drawer.
 import { useMemo, useState } from 'react'
+import { X } from 'lucide-react'
+import { hasCustomTitleBar } from '@/app-shell/chrome/app-window-chrome'
 import { Badge } from '@/components/ui/badge'
-import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
-import { useTranslate } from '@/i18n/use-translate'
+import { Button } from '@/components/ui/button'
+import { Sheet, SheetClose, SheetContent, SheetTitle } from '@/components/ui/sheet'
+import { useTranslate, type Translate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import type {
@@ -32,6 +35,21 @@ function alignmentBadgeVariant(
     return 'destructive'
   }
   return 'warning'
+}
+
+export function alignmentStatusLabel(status: PelagoAlignmentStatus, t: Translate): string {
+  switch (status) {
+    case 'exact':
+      return t('pelago.evidence.alignmentExact', 'Exact')
+    case 'greater':
+      return t('pelago.evidence.alignmentGreater', 'Broader')
+    case 'lesser':
+      return t('pelago.evidence.alignmentLesser', 'Partial')
+    case 'fuzzy':
+      return t('pelago.evidence.alignmentFuzzy', 'Fuzzy')
+    case 'ungrounded':
+      return t('pelago.evidence.alignmentUngrounded', 'Ungrounded')
+  }
 }
 
 export function PelagoEvidenceSection({
@@ -257,7 +275,7 @@ export function PelagoEvidenceSection({
                     <div className="flex items-center gap-1.5">
                       <Badge variant="outline">{span.extractionClass}</Badge>
                       <Badge variant={alignmentBadgeVariant(span.alignmentStatus)}>
-                        {span.alignmentStatus}
+                        {alignmentStatusLabel(span.alignmentStatus, t)}
                       </Badge>
                     </div>
                     <span className="font-mono text-3xs tabular-nums text-muted-foreground">
@@ -320,24 +338,36 @@ export function PelagoEvidenceDrawer({
   const t = useTranslate()
   return (
     <Sheet open={evidence !== null} onOpenChange={(open) => !open && onClose()}>
-      <SheetContent side="right" className="w-full max-w-xl sm:max-w-xl">
-        <div className="shrink-0 border-b border-border px-4 py-3 pr-10">
-          <SheetTitle>
-            <span className="block truncate">
-              {title ?? t('pelago.evidence.drawerTitle', 'Source Provenance Inspector')}
-            </span>
-          </SheetTitle>
-        </div>
-        <div className="scrollbar-sleek flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pb-4">
-          {evidence ? (
-            <PelagoEvidenceSection
-              key={`${evidence.artifactId}:${evidence.spanIds?.join(',') ?? ''}:${hostId ?? resolveArtifactsTargetHostId(target)}`}
-              evidence={evidence}
-              hostId={hostId}
-              target={target}
-              onJumpedToEditor={onClose}
-            />
-          ) : null}
+      <SheetContent side="right" showCloseButton={false} className="w-full max-w-xl sm:max-w-xl">
+        <div className={cn('flex min-h-0 flex-1 flex-col', hasCustomTitleBar && 'pt-9')}>
+          <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border px-4 py-3">
+            <SheetTitle className="min-w-0 flex-1">
+              <span className="block truncate">
+                {title ?? t('pelago.evidence.drawerTitle', 'Source Provenance Inspector')}
+              </span>
+            </SheetTitle>
+            <SheetClose asChild>
+              <Button
+                type="button"
+                size="icon-xs"
+                variant="ghost"
+                aria-label={t('auto.components.ui.sheet.1189e9fe0a', 'Close')}
+              >
+                <X className="size-3.5" aria-hidden />
+              </Button>
+            </SheetClose>
+          </div>
+          <div className="scrollbar-sleek flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pb-4">
+            {evidence ? (
+              <PelagoEvidenceSection
+                key={`${evidence.artifactId}:${evidence.spanIds?.join(',') ?? ''}:${hostId ?? resolveArtifactsTargetHostId(target)}`}
+                evidence={evidence}
+                hostId={hostId}
+                target={target}
+                onJumpedToEditor={onClose}
+              />
+            ) : null}
+          </div>
         </div>
       </SheetContent>
     </Sheet>

@@ -4,6 +4,7 @@ import { useAppStore } from '@/store/index'
 import type { Bot } from '../../../shared/bot-types'
 import type { BotGroup } from '../../../shared/bots/bot-group'
 import type { ExecutionHostId } from '../../../shared/execution-host/execution-host'
+import type { PelagoDepartmentRecord } from '../../../shared/ztc-bots/pelago-department-schema'
 import type { PelagoSidebarMode } from './pelago-atelier-preferences'
 import { PelagoCompanySidebar } from './PelagoCompanySidebar'
 import { PelagoEngineeringNarrowDrawer } from './PelagoEngineeringNarrowDrawer'
@@ -20,6 +21,7 @@ export function PelagoPrimarySidebarSlot({
   hostId,
   bots,
   groups,
+  departments,
   deptNameById,
   activeBot,
   activeGroup,
@@ -40,6 +42,7 @@ export function PelagoPrimarySidebarSlot({
   hostId: ExecutionHostId
   bots: readonly Bot[]
   groups: readonly BotGroup[]
+  departments?: readonly PelagoDepartmentRecord[]
   deptNameById: ReadonlyMap<string, string>
   activeBot: Bot | null
   activeGroup: BotGroup | null
@@ -79,6 +82,7 @@ export function PelagoPrimarySidebarSlot({
       hostId={hostId}
       bots={bots}
       groups={groups}
+      departments={departments}
       deptNameById={deptNameById}
       activeBotId={activeBot && activeBot.hostId === hostId ? activeBot.id : null}
       activeGroupId={activeGroup && activeGroup.hostId === hostId ? activeGroup.id : null}

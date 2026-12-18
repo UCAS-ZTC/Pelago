@@ -11,6 +11,11 @@ import {
   readLocalFileBounded,
   readLocalFilePrefix
 } from './local-regular-file-read'
+import {
+  decodeLocalTextBuffer,
+  hasUtf16Bom,
+  tryDecodeUtf16WithBom
+} from './local-text-buffer-decoding'
 
 // Monaco degrades features on large files; a 5MB cap would reject ordinary logs and JSON.
 export const MAX_TEXT_FILE_SIZE = 50 * 1024 * 1024
@@ -54,18 +59,22 @@ export async function readLocalFileContent(
         mimeType
       }
     }
-    // Probe large unknown binaries before allocating their whole body.
-    if (
-      stats.size > BINARY_PROBE_BYTES &&
-      isBinaryBuffer(await readLocalFilePrefix(handle, BINARY_PROBE_BYTES))
-    ) {
-      return { content: '', isBinary: true }
+    // Probe large unknown binaries before allocating their whole body (UTF-16 BOM text contains NUL bytes).
+    if (stats.size > BINARY_PROBE_BYTES) {
+      const prefix = await readLocalFilePrefix(handle, BINARY_PROBE_BYTES)
+      if (!hasUtf16Bom(prefix) && isBinaryBuffer(prefix)) {
+        return { content: '', isBinary: true }
+      }
     }
     const buffer = await readLocalFileBounded(handle, sizeLimit, stats.size)
+    const utf16Content = tryDecodeUtf16WithBom(buffer)
+    if (utf16Content !== null) {
+      return { content: utf16Content, isBinary: false }
+    }
     if (isBinaryBuffer(buffer)) {
       return { content: '', isBinary: true }
     }
-    return { content: buffer.toString('utf-8'), isBinary: false }
+    return { content: await decodeLocalTextBuffer(buffer), isBinary: false }
   } finally {
     await handle.close()
   }
@@ -78,11 +87,19 @@ export async function readLocalLogSnapshot(filePath: string): Promise<LocalFileC
       throw fileTooLargeError(stats.size, MAX_TEXT_FILE_SIZE)
     }
     const buffer = await readLocalFileBounded(handle, MAX_TEXT_FILE_SIZE, stats.size)
+    const utf16Content = tryDecodeUtf16WithBom(buffer)
+    if (utf16Content !== null) {
+      return {
+        content: utf16Content,
+        isBinary: false,
+        fileIdentity: localLogFileIdentity(stats)
+      }
+    }
     if (isBinaryBuffer(buffer)) {
       return { content: '', isBinary: true }
     }
     return {
-      content: buffer.toString('utf8'),
+      content: await decodeLocalTextBuffer(buffer),
       isBinary: false,
       fileIdentity: localLogFileIdentity(stats)
     }

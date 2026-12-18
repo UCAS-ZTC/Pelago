@@ -64,7 +64,7 @@ export const PELAGO_DELEGATION_METHODS = [
               .filter(Boolean)
               .join(
                 ', '
-              )}. Use \`orca bot model run\` or \`orca bot model switch\` if this differs from your current model.]`
+              )}. Use \`pelago bot model run\` or \`pelago bot model switch\` if this differs from your current model.]`
           : ''
       try {
         const delegation = await runtime.pelagoOrg.supervisor.dispatch({

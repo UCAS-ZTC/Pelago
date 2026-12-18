@@ -53,7 +53,8 @@ export function ZtcSharedDefaultsTab({
   offline = false,
   frameless = false,
   hideInheritanceToggles = false,
-  onUpdated
+  onUpdated,
+  onSkillsChanged
 }: {
   folder: string
   defaults: ZtcSharedBotDefaults
@@ -63,6 +64,7 @@ export function ZtcSharedDefaultsTab({
   frameless?: boolean
   hideInheritanceToggles?: boolean
   onUpdated: (next: ZtcSharedBotDefaults) => void
+  onSkillsChanged?: () => void | Promise<void>
 }): React.JSX.Element {
   const t = useTranslate()
   const [saving, setSaving] = useState(false)
@@ -113,11 +115,7 @@ export function ZtcSharedDefaultsTab({
 
   const toggleProject = (repoId: string, checked: boolean): void => {
     const next = new Set(selectedProjects)
-    if (checked) {
-      next.add(repoId)
-    } else {
-      next.delete(repoId)
-    }
+    if (checked) { next.add(repoId) } else { next.delete(repoId) }
     void patch({ defaultSkillProjects: [...next] })
   }
 
@@ -185,6 +183,7 @@ export function ZtcSharedDefaultsTab({
             onOpenChange={setCreateSkillOpen}
             sharedSkillsDir={skillsPath}
             defaultScope="shared"
+            onCreated={() => void onSkillsChanged?.()}
           />
         ) : null}
       </div>

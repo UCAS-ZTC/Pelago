@@ -36,6 +36,13 @@ type FlowPill = {
   kind: PelagoPipelineNode['kind']
 }
 
+export function formatPipelineCostCapUsd(usd: number): string {
+  if (usd > 0 && usd < 0.01) {
+    return usd.toFixed(4).replace(/0$/, '')
+  }
+  return usd.toFixed(2)
+}
+
 function summarizeFlowPills(node: PelagoPipelineNode): FlowPill[] {
   if (node.kind === 'sequence') {
     return node.steps.flatMap((child) => summarizeFlowPills(child))
@@ -194,7 +201,7 @@ export function PelagoPipelineCard({
           {pipeline.maxTotalCostUsd !== null ? (
             <span className="tabular-nums">
               {t('pelago.pipelines.costCapLabel', 'Cap ${{usd}}', {
-                usd: pipeline.maxTotalCostUsd.toFixed(2)
+                usd: formatPipelineCostCapUsd(pipeline.maxTotalCostUsd)
               })}
             </span>
           ) : null}

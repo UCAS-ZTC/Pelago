@@ -69,4 +69,67 @@ describe('openAllDiffs whole scope', () => {
       ['wt-1::all-diffs::uncommitted-only', 'combined-uncommitted']
     ])
   })
+
+  it('[E-04] refreshes open combined diff snapshots when git status observes a new HEAD after commit', () => {
+    const store = createEditorTabsStore()
+    store.getState().setGitStatus('wt-1', {
+      entries: [{ path: 'src/a.ts', status: 'modified', area: 'staged' }],
+      conflictOperation: 'unknown',
+      head: 'aaaa1111'
+    })
+    store.getState().openAllDiffs('wt-1', '/repo')
+    const before = store.getState().openFiles[0]
+    expect(before.uncommittedEntriesSnapshot).toHaveLength(1)
+    expect(before.diffContentReloadNonce ?? 0).toBe(0)
+
+    // Staging/unstaging on the same HEAD preserves the snapshot without forced reload.
+    store.getState().setGitStatus('wt-1', {
+      entries: [{ path: 'src/a.ts', status: 'modified', area: 'unstaged' }],
+      conflictOperation: 'unknown',
+      head: 'aaaa1111'
+    })
+    expect(store.getState().openFiles[0].uncommittedEntriesSnapshot).toBe(
+      before.uncommittedEntriesSnapshot
+    )
+
+    // After commit, HEAD advances and the working tree is clean: snapshot updates to 0 entries and reloads.
+    store.getState().setGitStatus('wt-1', {
+      entries: [],
+      conflictOperation: 'unknown',
+      head: 'bbbb2222'
+    })
+    const afterCommit = store.getState().openFiles[0]
+    expect(afterCommit.uncommittedEntriesSnapshot).toEqual([])
+    expect(afterCommit.diffContentReloadNonce).toBe(1)
+  })
+
+  it('[E-04] updates open combined-all tabs when branch compare finishes for the new HEAD', () => {
+    const store = createEditorTabsStore()
+    store.setState({
+      gitStatusByWorktree: { 'wt-1': [] },
+      gitBranchCompareSummaryByWorktree: { 'wt-1': READY },
+      gitBranchChangesByWorktree: { 'wt-1': [{ path: 'b.ts', status: 'modified' }] }
+    })
+    store.getState().openAllDiffs('wt-1', '/repo', undefined, undefined, undefined, {
+      wholeScope: true
+    })
+    store.getState().beginGitBranchCompareRequest('wt-1', 'req-2', 'origin/main')
+    const nextSummary: GitBranchCompareSummary = {
+      ...READY,
+      headOid: '9999999999999999999999999999999999999999',
+      changedFiles: 2
+    }
+    const nextBranchEntries = [
+      { path: 'b.ts', status: 'modified' as const },
+      { path: 'c.ts', status: 'added' as const }
+    ]
+    store.getState().setGitBranchCompareResult('wt-1', 'req-2', {
+      summary: nextSummary,
+      entries: nextBranchEntries
+    })
+    const updated = store.getState().openFiles[0]
+    expect(updated.branchCompare?.headOid).toBe('9999999999999999999999999999999999999999')
+    expect(updated.branchEntriesSnapshot).toEqual(nextBranchEntries)
+    expect(updated.diffContentReloadNonce).toBe(1)
+  })
 })

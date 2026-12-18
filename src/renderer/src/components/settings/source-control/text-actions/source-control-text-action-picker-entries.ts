@@ -210,9 +210,26 @@ export function textActionPickerEntryView(
   const spec = getCommitMessageAgentSpec(entry.agent)!
   const model = removeSourceControlAiArgumentFlag(agentArgs, spec, 'model')
   const effort = removeSourceControlAiArgumentFlag(agentArgs, spec, 'effort')
+  const localizedCatalog =
+    entry.agent === 'pelago-direct' && entry.catalog.origin !== 'unknown'
+      ? {
+          ...entry.catalog,
+          models: entry.catalog.models.map((item) =>
+            item.id === 'default'
+              ? {
+                  ...item,
+                  label: t(
+                    'pelago.settings.sourceControlAi.defaultModelFabricModel',
+                    'Default Model Fabric model'
+                  )
+                }
+              : item
+          )
+        }
+      : entry.catalog
   const defaultModel =
-    entry.catalog.origin !== 'unknown'
-      ? entry.catalog.models.find((model) => model.id === entry.terminal.model)
+    localizedCatalog.origin !== 'unknown'
+      ? localizedCatalog.models.find((item) => item.id === entry.terminal.model)
       : undefined
   const defaultLabel = t('agentPicker.sameAsTextDefault', 'Same as default · {{value0}}', {
     value0: [
@@ -224,7 +241,9 @@ export function textActionPickerEntryView(
   })
   return {
     ...entry,
-    catalog: listing ? { ...entry.catalog, listingInProgress: true as const } : entry.catalog,
+    catalog: listing
+      ? { ...localizedCatalog, listingInProgress: true as const }
+      : localizedCatalog,
     ownerKey,
     textGeneration: {
       ...entry.textGeneration!,

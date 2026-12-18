@@ -142,7 +142,7 @@ export function usePelagoShellContext(activeView: string) {
   const needsPrimaryOrg = useMemo(
     () =>
       botsEnabled &&
-      (hostBots.some((bot) => Boolean(bot.org?.departmentId) && !bot.org?.department?.trim()) ||
+      (hostBots.some((bot) => Boolean(bot.org?.departmentId)) ||
         activeBot?.hostId === activeHost.hostId ||
         activeGroup?.hostId === activeHost.hostId),
     [activeBot?.hostId, activeGroup?.hostId, activeHost.hostId, botsEnabled, hostBots]
@@ -235,6 +235,7 @@ export function usePelagoShellContext(activeView: string) {
     activeWorktreeId,
     hostBots,
     hostGroups,
+    primaryDepartments,
     deptNameById,
     orgContextValue,
     activeBot,

@@ -1,5 +1,5 @@
 // Header reset 2-step confirmation control and active-editor file context chip for PelagoIdeAgentPanel.
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Bot as BotIcon, Check, Copy, FileCode2, MessageSquarePlus } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -7,7 +7,94 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { useTranslate } from '@/i18n/use-translate'
 import { getAgentLabel } from '@/lib/agent-catalog/agent-catalog'
 import { basename } from '@/lib/path'
+import type { OpenFile } from '@/store/slices/editor/types/open-file'
 import type { TuiAgent } from '../../../shared/agent-launch/catalog/tui-agent'
+
+const SYNTHETIC_DIFF_LABELS = new Set([
+  'All Changes',
+  'Uncommitted Changes',
+  'Staged Changes',
+  'Changes',
+  'Untracked Files'
+])
+
+/** True only for editor tabs backed by an actual workspace file (excludes synthetic combined diffs, git graph, check details, conflict review). */
+export function isRealWorkspaceFileTab(
+  file: Pick<OpenFile, 'id' | 'mode' | 'diffSource' | 'relativePath'> | null | undefined
+): boolean {
+  if (!file || !file.relativePath.trim()) {
+    return false
+  }
+  if (
+    file.mode === 'git-graph' ||
+    file.mode === 'check-details' ||
+    file.mode === 'conflict-review'
+  ) {
+    return false
+  }
+  if (file.mode === 'diff') {
+    if (
+      file.diffSource === 'combined-all' ||
+      file.diffSource === 'combined-uncommitted' ||
+      file.diffSource === 'combined-branch' ||
+      file.diffSource === 'combined-commit'
+    ) {
+      return false
+    }
+    if (file.id.includes('::all-diffs::') || SYNTHETIC_DIFF_LABELS.has(file.relativePath)) {
+      return false
+    }
+  }
+  return true
+}
+
+function copyTextWithExecCommand(text: string): boolean {
+  if (typeof document === 'undefined' || !document.body) {
+    return false
+  }
+  const textarea = document.createElement('textarea')
+  textarea.value = text
+  textarea.setAttribute('readonly', '')
+  textarea.style.position = 'fixed'
+  textarea.style.top = '-9999px'
+  textarea.style.left = '-9999px'
+  textarea.style.opacity = '0'
+  document.body.appendChild(textarea)
+  const previousActive = document.activeElement instanceof HTMLElement ? document.activeElement : null
+  try {
+    textarea.focus({ preventScroll: true })
+    textarea.select()
+    return document.execCommand('copy')
+  } catch {
+    return false
+  } finally {
+    textarea.remove()
+    previousActive?.focus({ preventScroll: true })
+  }
+}
+
+async function writeTextToClipboard(text: string): Promise<void> {
+  const electronWrite = window.api?.ui?.writeClipboardText
+  if (typeof electronWrite === 'function') {
+    try {
+      await electronWrite(text)
+      return
+    } catch {
+      // Fall through to browser clipboard APIs if the Electron IPC bridge rejects.
+    }
+  }
+  if (typeof navigator !== 'undefined' && typeof navigator.clipboard?.writeText === 'function') {
+    try {
+      await navigator.clipboard.writeText(text)
+      return
+    } catch {
+      // Unfocused Chromium documents reject async clipboard writes with NotAllowedError; fall back to execCommand.
+    }
+  }
+  if (!copyTextWithExecCommand(text)) {
+    throw new Error('Clipboard write unavailable')
+  }
+}
 
 /** Two-step inline confirmation for resetting an active IDE agent session so accidental clicks never wipe chat history. */
 export function PelagoIdeAgentResetControl({
@@ -94,18 +181,28 @@ export function PelagoIdeActiveFileChip({
   relativePath
 }: {
   relativePath: string
-}): React.JSX.Element {
+}): React.JSX.Element | null {
   const t = useTranslate()
   const [copied, setCopied] = useState(false)
+  const copiedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   useEffect(() => {
     setCopied(false)
+    return () => {
+      if (copiedTimerRef.current !== null) {
+        clearTimeout(copiedTimerRef.current)
+        copiedTimerRef.current = null
+      }
+    }
   }, [relativePath])
+
+  if (!relativePath.trim() || SYNTHETIC_DIFF_LABELS.has(relativePath)) {
+    return null
+  }
 
   const handleCopyRef = () => {
     const refText = `@${relativePath}`
-    void navigator.clipboard
-      ?.writeText(refText)
+    void writeTextToClipboard(refText)
       .then(() => {
         setCopied(true)
         toast.success(
@@ -113,7 +210,13 @@ export function PelagoIdeActiveFileChip({
             ref: refText
           })
         )
-        setTimeout(() => setCopied(false), 1_800)
+        if (copiedTimerRef.current !== null) {
+          clearTimeout(copiedTimerRef.current)
+        }
+        copiedTimerRef.current = setTimeout(() => {
+          copiedTimerRef.current = null
+          setCopied(false)
+        }, 1_800)
       })
       .catch(() => {
         toast.error(t('pelago.ide.copyAtFileFailed', 'Could not copy file reference.'))

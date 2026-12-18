@@ -5,8 +5,16 @@ import type {
   PelagoGroundingSpan,
   PelagoVerifiedArtifact
 } from '../../shared/ztc-bots/pelago-verified-artifact-contract'
+import { computeUsageEventCost } from '../bots/pelago-model-routing/pelago-model-budget'
+import { readModelCatalogOverrides } from '../bots/pelago-model-routing/pelago-model-registry-store'
 import { scrubDirectToolText } from '../pelago-direct/pelago-direct-output-sanitizer'
 import type { ModelFabricRuntimeService } from '../model-fabric/model-fabric-runtime-service'
+import {
+  computeProviderModelCostUsd,
+  effectiveAnthropicCacheCreateMultiplier,
+  hasExplicitModelPricing,
+  isLocalModelFabricProvider
+} from '../model-fabric/model-fabric-usage-costing'
 import { chunkDocumentByBoundary } from './pelago-document-chunker'
 import {
   alignClaimsAgainstText,
@@ -121,6 +129,11 @@ export async function extractGroundedWithModelFabric(
   let anySchemaInvalid = false
   let resolvedProviderId = resolvedModel.selection.providerId
   let resolvedModelId = resolvedModel.selection.modelId
+  let totalInputTokens = 0
+  let totalOutputTokens = 0
+  let totalCacheReadTokens = 0
+  let totalCacheCreationTokens = 0
+  let hasMeasuredUsage = false
   // Serialize chunks when a FinOps budget hard-lock guard is active so parallel chunks cannot overshoot caps.
   const chunkConcurrency = request.checkBudgetHardLocked ? 1 : MAX_CHUNK_CONCURRENCY
 
@@ -165,6 +178,26 @@ export async function extractGroundedWithModelFabric(
       )
       resolvedProviderId = res.providerId
       resolvedModelId = res.modelId
+      const u = res.usage
+      if (
+        u &&
+        (u.inputTokens > 0 ||
+          u.outputTokens > 0 ||
+          (u.cacheReadTokens ?? 0) > 0 ||
+          (u.cacheCreationTokens ?? 0) > 0)
+      ) {
+        hasMeasuredUsage = true
+        totalInputTokens += Math.max(0, Number.isFinite(u.inputTokens) ? u.inputTokens : 0)
+        totalOutputTokens += Math.max(0, Number.isFinite(u.outputTokens) ? u.outputTokens : 0)
+        totalCacheReadTokens += Math.max(
+          0,
+          Number.isFinite(u.cacheReadTokens) ? u.cacheReadTokens : 0
+        )
+        totalCacheCreationTokens += Math.max(
+          0,
+          Number.isFinite(u.cacheCreationTokens) ? u.cacheCreationTokens : 0
+        )
+      }
       const parsed = parseRawExtractionClaims(res.text)
       anySchemaInvalid ||= !parsed.schemaValid
       return alignClaimsAgainstText({
@@ -187,6 +220,46 @@ export async function extractGroundedWithModelFabric(
     scrubbedText,
     request.source.pageLineRanges
   )
+  const provider =
+    (await request.modelFabricService.store.getProvider?.(resolvedProviderId).catch(() => null)) ??
+    (await request.modelFabricService.store
+      .listProviders()
+      .then((snap) => snap.providers.find((p) => p.id === resolvedProviderId) ?? null)
+      .catch(() => null))
+  const entry = provider?.models.find((m) => m.id.toLowerCase() === resolvedModelId.toLowerCase())
+  const isFreeLocal = isLocalModelFabricProvider(provider) && !hasExplicitModelPricing(entry)
+  let costUsd: number | undefined
+  if (isFreeLocal) {
+    costUsd = 0
+  } else if (hasMeasuredUsage) {
+    const usageForCost = {
+      inputTokens: totalInputTokens,
+      outputTokens: totalOutputTokens,
+      cacheReadTokens: totalCacheReadTokens,
+      cacheCreationTokens: totalCacheCreationTokens
+    }
+    const reportedCostUsd = computeProviderModelCostUsd(entry, provider?.protocol, usageForCost)
+    const overrides = await readModelCatalogOverrides().catch(() => [])
+    costUsd = computeUsageEventCost({
+      agent: resolvedModel.agent,
+      providerId: resolvedProviderId,
+      model: resolvedModelId,
+      tierOverride: resolvedModel.tier,
+      billingKindOverride: 'api',
+      overrides,
+      inputTokens: totalInputTokens,
+      outputTokens: totalOutputTokens,
+      cacheReadTokens: totalCacheReadTokens,
+      cacheCreationTokens: totalCacheCreationTokens,
+      cacheCreationMultiplier: effectiveAnthropicCacheCreateMultiplier(
+        provider?.protocol,
+        usageForCost
+      ),
+      reportedCostUsd,
+      tokensEstimated: false,
+      isModelFabric: true
+    }).costUsd
+  }
   return buildVerifiedArtifactRecord({
     meta: request,
     source,
@@ -195,7 +268,15 @@ export async function extractGroundedWithModelFabric(
     modelUsed: {
       providerId: resolvedProviderId,
       modelId: resolvedModelId,
-      tier: resolvedModel.tier
+      tier: resolvedModel.tier,
+      ...(costUsd !== undefined ? { costUsd } : {}),
+      ...(hasMeasuredUsage
+        ? {
+            inputTokens: totalInputTokens,
+            outputTokens: totalOutputTokens,
+            ...(totalCacheReadTokens > 0 ? { cachedInputTokens: totalCacheReadTokens } : {})
+          }
+        : {})
     }
   })
 }

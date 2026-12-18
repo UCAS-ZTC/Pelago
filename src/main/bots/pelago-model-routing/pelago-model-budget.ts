@@ -97,7 +97,7 @@ export function evaluateBotBudgetStatus(
   }
 }
 
-function measuredPricingFor(agent: BotAgent, modelId: string): PelagoModelPricing | undefined {
+export function measuredPricingFor(agent: BotAgent, modelId: string): PelagoModelPricing | undefined {
   const lower = modelId.trim().toLowerCase()
   const bare = lower.includes('/') ? lower.slice(lower.lastIndexOf('/') + 1) : lower
   const normalized = normalizeModelForPricing(bare) ?? bare
@@ -156,7 +156,22 @@ export function computeUsageEventCost(input: {
     defaultOverrides,
     input.isModelFabric === true
   )
-  const billingKind: PelagoBillingKind = cls.billingKind
+  const explicitLocalOverride = Boolean(
+    cls.source !== 'default' &&
+    cls.matchedPattern &&
+    input.overrides.some(
+      (ov) =>
+        ov.pattern.trim().toLowerCase() === cls.matchedPattern!.trim().toLowerCase() &&
+        ov.billingKind === 'local'
+    )
+  )
+  const hasPositiveReportedCost =
+    typeof input.reportedCostUsd === 'number' &&
+    Number.isFinite(input.reportedCostUsd) &&
+    input.reportedCostUsd > 0
+  const promotedFromLocal =
+    cls.billingKind === 'local' && hasPositiveReportedCost && !explicitLocalOverride
+  const billingKind: PelagoBillingKind = promotedFromLocal ? 'api' : cls.billingKind
   // Honor explicit user/pattern classification overrides (e.g. `agent@provider::model`) over provider defaults.
   const tier: PelagoRoutableTier =
     cls.tier === 'excluded' ? (input.tierOverride ?? 'balanced') : cls.tier
@@ -164,7 +179,7 @@ export function computeUsageEventCost(input: {
   const quotaWeight =
     billingKind === 'local'
       ? 0
-      : useTierFallback
+      : useTierFallback || promotedFromLocal
         ? defaultQuotaWeightForTier(tier, billingKind)
         : cls.quotaWeight
 

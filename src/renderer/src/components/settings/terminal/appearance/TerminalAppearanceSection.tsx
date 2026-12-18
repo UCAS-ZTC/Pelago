@@ -1,5 +1,6 @@
 import { Cat } from 'lucide-react'
 import { Fragment, useState, type ReactNode } from 'react'
+import { normalizePelagoEnabledExternalAgents } from '../../../../../../shared/agent-launch/catalog/pelago-external-agent-policy'
 import type { GlobalSettings } from '../../../../../../shared/settings/global-settings-types'
 import type { TerminalThemeSlot } from '../../../../../../shared/terminal-themes/terminal-color-overrides'
 import {
@@ -303,7 +304,10 @@ export function TerminalAppearanceSection({
           )
         : null}
 
-      {showDesktopThemeImports ? (
+      {showDesktopThemeImports &&
+      normalizePelagoEnabledExternalAgents(settings.pelagoEnabledExternalAgents).includes(
+        'claude'
+      ) ? (
         <ClaudeCodeThemeSyncSetting settings={settings} updateSettings={updateSettings} />
       ) : null}
 

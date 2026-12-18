@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, win32 } from 'node:path'
 import { findKeybindingConflicts, formatKeybindingList } from '../../shared/keybindings/formatting'
 import { getKeybindingPlatform, isKeybindingActionId } from '../../shared/keybindings/definitions'
 import {
@@ -25,6 +25,37 @@ import {
   writeJsonDocument,
   type JsonObject
 } from './keybinding-file-parser'
+
+const WINDOWS_ABSOLUTE_HOME_RE = /^(?:[a-zA-Z]:[\\/]|\\\\)/
+
+function isSameWindowsPath(a: string, b: string): boolean {
+  return win32.resolve(a).toLowerCase() === win32.resolve(b).toLowerCase()
+}
+
+/**
+ * Resolves the active user home path respecting isolated `USERPROFILE` / `HOME` env vars.
+ * On Windows, Electron's `app.getPath('home')` queries Win32 `SHGetKnownFolderPath` and ignores
+ * environment overrides, which would otherwise leak the real host user profile into isolated runs.
+ */
+export function resolveUserHomePath(
+  fallbackHomePath: string,
+  env: NodeJS.ProcessEnv = process.env,
+  platform: NodeJS.Platform = process.platform
+): string {
+  const userProfile = env.USERPROFILE?.trim()
+  const homeEnv = env.HOME?.trim()
+  if (platform === 'win32') {
+    const validHomeEnv = homeEnv && WINDOWS_ABSOLUTE_HOME_RE.test(homeEnv) ? homeEnv : ''
+    if (userProfile && !isSameWindowsPath(userProfile, fallbackHomePath)) {
+      return userProfile
+    }
+    if (validHomeEnv && !isSameWindowsPath(validHomeEnv, fallbackHomePath)) {
+      return validHomeEnv
+    }
+    return userProfile || validHomeEnv || fallbackHomePath
+  }
+  return homeEnv || userProfile || fallbackHomePath
+}
 
 export function getUserKeybindingsPath(homePath: string): string {
   return join(homePath, '.orca', 'keybindings.json')

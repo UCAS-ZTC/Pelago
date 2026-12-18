@@ -19,7 +19,7 @@ import {
   shouldDeleteUntouchedUntitledFile
 } from '../tabs/untitled-file-cleanup'
 import { unifiedTabsKeepWorktreeSelected } from '../tabs/unified-tabs-keep-worktree-selected'
-import { mayShareEditorBackingFile } from '../file-ids/editor-file-ids'
+import { findOpenFileById, mayShareEditorBackingFile } from '../file-ids/editor-file-ids'
 import { isSameOwnedDocument } from '../file-ids/same-owned-editor-document'
 import { isEditorTabContentType } from '../tabs/editor-tab-content-type'
 import { closeFileTabsThroughLayoutOwner } from '../tabs/editor-tab-close-through-layout-owner'
@@ -30,9 +30,10 @@ export function createCloseFileAction(
   get: EditorGet
 ): Pick<EditorSlice, 'closeFile'> {
   return {
-    closeFile: (fileId, opts) => {
+    closeFile: (rawFileId, opts) => {
       // Why: capture untitled+dirty state before set() mutates the store, so cleanup of throwaway untitled files can decide after removal.
-      const preClose = get().openFiles.find((f) => f.id === fileId)
+      const preClose = findOpenFileById(get().openFiles, rawFileId)
+      const fileId = preClose?.id ?? rawFileId
       const state = get()
       const owners = editorPlacementIndex(state.unifiedTabsByWorktree).workspacesByEntityId.get(
         fileId

@@ -22,7 +22,7 @@ export function renderSettingsLoading(
   return (
     <div
       ref={interactions.setSettingsRootNode}
-      className="settings-view-shell flex min-h-0 flex-1 overflow-hidden bg-background"
+      className="settings-view-shell flex min-h-0 flex-1 overflow-clip bg-background"
     >
       <div className="flex flex-1 items-center justify-center text-muted-foreground">
         {t('auto.components.settings.Settings.c7ad095d96', 'Loading settings...')}
@@ -39,7 +39,7 @@ export function renderSettingsPage(
   return (
     <div
       ref={interactions.setSettingsRootNode}
-      className="settings-view-shell flex min-h-0 flex-1 overflow-hidden bg-background"
+      className="settings-view-shell flex min-h-0 flex-1 overflow-clip bg-background"
     >
       <SettingsSidebar
         settings={model.settings}
@@ -55,7 +55,7 @@ export function renderSettingsPage(
         onOpenSearchResult={(result) => void actions.openSettingsSearchResult(result)}
       />
 
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-clip">
         <SettingsHeader
           title={
             // A bot's page is under Bots; its view draws its own crumb below.
@@ -100,7 +100,7 @@ export function renderSettingsPage(
             'min-h-0 flex-1',
             // Why a stable gutter: pages that start or stop scrolling must not shift sideways.
             view.isFocusedShortcutsPane
-              ? 'overflow-hidden'
+              ? 'overflow-clip'
               : 'overflow-y-auto scrollbar-sleek [scrollbar-gutter:stable]'
           )}
         >

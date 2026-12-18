@@ -254,7 +254,7 @@ export function PelagoStatsFinopsSection({
             </div>
           ) : null}
 
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <StatCard
               label={t('pelago.stats.kpiCalls', 'Model calls')}
               value={data.totalCalls.toLocaleString(intlLocale)}
@@ -299,7 +299,7 @@ export function PelagoStatsFinopsSection({
               </Button>
             </div>
           ) : (
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
               <div className="space-y-2.5 rounded-lg border border-border bg-card p-3.5">
                 <div className="flex items-center justify-between gap-2">
                   <h4 className="text-xs font-semibold text-foreground">
@@ -323,12 +323,15 @@ export function PelagoStatsFinopsSection({
                     const widthPct = Math.max(4, Math.round((row.calls / maxModelCalls) * 100))
                     return (
                       <div key={row.model} className="space-y-1 text-xs">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="truncate font-medium text-foreground" title={label}>
+                        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+                          <span
+                            className="min-w-36 flex-1 truncate font-medium text-foreground"
+                            title={label}
+                          >
                             {label}
                           </span>
                           <span
-                            className="shrink-0 font-mono text-2xs text-muted-foreground tabular-nums"
+                            className="shrink-0 whitespace-nowrap font-mono text-2xs text-muted-foreground tabular-nums"
                             title={`in ${row.inputTokens.toLocaleString(intlLocale)} · out ${row.outputTokens.toLocaleString(intlLocale)}${rowCacheRead > 0 ? ` · cache ${rowCacheRead.toLocaleString(intlLocale)}` : ''}`}
                           >
                             {`${row.calls.toLocaleString(intlLocale)} · ${formatCompactTokens(rowTokens)}${rowCacheHint} · ${formatUsd(rowUsd)}`}

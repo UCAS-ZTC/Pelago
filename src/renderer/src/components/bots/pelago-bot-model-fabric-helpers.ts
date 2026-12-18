@@ -1,4 +1,5 @@
 // Pure encoding, decoding & opt-in harness helpers for PelagoBotModelFabricPicker.
+import type { Translate } from '@/i18n/use-translate'
 import { isExternalAgentVisibleInPelago } from '../../../../shared/agent-launch/catalog/pelago-external-agent-policy'
 import { BOT_AGENTS, type BotAgent } from '../../../../shared/bot-types'
 import {
@@ -98,4 +99,31 @@ export function pickBestBotModelFabricAgent(args: {
     (!isLocalHost ? pickDefaultHarnessForProtocol(proto) : undefined) ??
     agent
   )
+}
+
+export function resolveModelFabricDefaultCopy(
+  agent: BotAgent,
+  t: Translate
+): { badge: string; option: string; warnMissing: string } {
+  if (agent === 'pelago-direct') {
+    return {
+      badge: t('pelago.modelFabric.picker.directDefaultBadge', 'Pelago Direct'),
+      option: t(
+        'pelago.modelFabric.picker.directDefaultOption',
+        'Use global default Pelago Direct / Model Fabric model'
+      ),
+      warnMissing: t(
+        'pelago.modelFabric.picker.warnMissingDirect',
+        'Selected provider was deleted. Pick another model or revert to the global default.'
+      )
+    }
+  }
+  return {
+    badge: t('pelago.modelFabric.picker.nativeBadge', 'Native CLI'),
+    option: t('pelago.modelFabric.picker.nativeOption', 'Use native CLI model (default)'),
+    warnMissing: t(
+      'pelago.modelFabric.picker.warnMissing',
+      'Selected provider was deleted. Pick another model or revert to Native CLI.'
+    )
+  }
 }

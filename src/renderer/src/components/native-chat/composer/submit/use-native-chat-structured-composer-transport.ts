@@ -22,6 +22,7 @@ import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
 import { structuredAgentLabel } from '@/lib/agent-session/launch/structured-agent-session-launch-label'
 import { useAppStore } from '@/store'
+import { useNativeChatIdeModeSync } from '@/components/native-chat/session/options/structured/native-chat-ide-mode-context'
 import { nativeChatShowsPromptSuggestions } from '../../../../../../shared/native-chat/settings/native-chat-appearance-settings'
 
 function nativeChatSessionAttachmentNotReadyNotice(
@@ -136,6 +137,7 @@ export function useNativeChatStructuredComposerTransport(args: {
   const showsPromptSuggestions = useAppStore((state) =>
     nativeChatShowsPromptSuggestions(state.settings)
   )
+  const ideModeSync = useNativeChatIdeModeSync(controller)
   return useMemo((): NativeChatStructuredComposerTransport => {
     const threadGoal = controller.threadGoal
     const mcpPanel = managesMcp
@@ -177,9 +179,10 @@ export function useNativeChatStructuredComposerTransport(args: {
           onError(nativeChatSessionAttachmentNotReadyNotice(props.agent, true))
           return false
         }
-        return sendThroughLaunch(text, requiresSession, () =>
+        const outgoingText = ideModeSync ? ideModeSync.decorateOutgoingText(text) : text
+        return sendThroughLaunch(outgoingText, requiresSession, () =>
           controller.send(
-            text,
+            outgoingText,
             attachments.map(({ path, connectionId }) => ({
               path,
               previewUri: path,
@@ -265,6 +268,7 @@ export function useNativeChatStructuredComposerTransport(args: {
     onSubmitted,
     captureAdmittedReveal,
     harnessSwitch,
+    ideModeSync,
     optionPickerRequest,
     props.agent,
     props.sessionId,

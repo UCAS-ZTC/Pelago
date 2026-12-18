@@ -30,7 +30,13 @@ import { PelagoPipelineCard } from './PelagoPipelineCard'
 import { PelagoPipelinesOverlays } from './PelagoPipelinesOverlays'
 import { PelagoRecentRunsList } from './PelagoRecentRunsList'
 import { PelagoRunTrajectoryPanel } from './PelagoRunTrajectoryPanel'
-import { consumeFocusedPipelineRun, subscribeFocusPipelineRun } from './pelago-pipeline-run-focus'
+import {
+  consumeFocusedPipelineRun,
+  consumePendingPipelineComposerDraft,
+  subscribeFocusPipelineRun,
+  subscribeOpenPipelineComposerDraft,
+  type PelagoPipelineComposerDraft
+} from './pelago-pipeline-run-focus'
 import { usePelagoPipelinesData, type PelagoPipelinesRpcTarget } from './pelago-pipelines-client'
 import { usePelagoPipelineActions } from './use-pelago-pipeline-actions'
 
@@ -79,8 +85,9 @@ function PelagoPipelinesWorkspace({
   const [composerState, setComposerState] = useState<{
     open: boolean
     editing: PelagoPipelineDefinition | null
+    draft?: PelagoPipelineComposerDraft | null
     key: number
-  }>({ open: false, editing: null, key: 0 })
+  }>({ open: false, editing: null, draft: null, key: 0 })
   const { snapshot: a2aSnapshot } = usePelagoA2aSnapshot({
     hostId,
     target,
@@ -126,10 +133,18 @@ function PelagoPipelinesWorkspace({
       if (!isWideRef.current) { setNarrowRunSheetOpen(true) }
       void refresh()
     }
-    const pending = consumeFocusedPipelineRun()
-    if (pending) { openFocused(pending) }
-    return subscribeFocusPipelineRun((runId) => openFocused(runId))
-  }, [refresh])
+    const openDraft = (draft: PelagoPipelineComposerDraft) => {
+      if (draft.hostId && draft.hostId !== hostId) { return }
+      setComposerState((prev) => ({ open: true, editing: null, draft, key: prev.key + 1 }))
+    }
+    const pendingRun = consumeFocusedPipelineRun()
+    if (pendingRun) { openFocused(pendingRun) }
+    const pendingDraft = consumePendingPipelineComposerDraft(hostId)
+    if (pendingDraft) { openDraft(pendingDraft) }
+    const unsubRun = subscribeFocusPipelineRun((runId) => openFocused(runId))
+    const unsubDraft = subscribeOpenPipelineComposerDraft((draft) => openDraft(draft))
+    return () => { unsubRun(); unsubDraft() }
+  }, [hostId, refresh])
 
   const existingIds = useMemo(() => new Set(pipelines.map((p) => p.pipelineId)), [pipelines])
   const lastRunByPipeline = useMemo(() => {
@@ -247,7 +262,7 @@ function PelagoPipelinesWorkspace({
               <Button
                 size="xs"
                 disabled={offline}
-                onClick={() => setComposerState((prev) => ({ open: true, editing: null, key: prev.key + 1 }))}
+                onClick={() => setComposerState((prev) => ({ open: true, editing: null, draft: null, key: prev.key + 1 }))}
               >
                 <Plus className="size-3" aria-hidden />
                 {t('pelago.pipelines.newPipeline', 'New Pipeline')}
@@ -303,7 +318,7 @@ function PelagoPipelinesWorkspace({
                 onRun={() => handleTriggerRun(pipe)}
                 onToggle={(enabled) => void handleToggle(pipe, enabled)}
                 onEdit={() =>
-                  setComposerState((prev) => ({ open: true, editing: pipe, key: prev.key + 1 }))
+                  setComposerState((prev) => ({ open: true, editing: pipe, draft: null, key: prev.key + 1 }))
                 }
                 onDuplicate={() => void handleDuplicate(pipe)}
                 onExport={() => handleExportBlueprint(pipe)}

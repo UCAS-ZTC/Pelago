@@ -4,7 +4,10 @@ import type { PelagoCompanyBlueprintId } from './pelago-company-blueprints'
 
 export type BlueprintStarterRoleSpec = {
   roleId: string
-  deptId: string
+  /** Target department spec ID for lead/member roles; null for top-level Chief starter roles. */
+  deptId: string | null
+  /** Fallback department spec ID when a Chief starter role is downgraded to Lead because a Chief already exists. */
+  fallbackDeptId?: string
   role: PelagoOrgRole
   setAsDeptHead?: boolean
   nameKey: string
@@ -27,9 +30,9 @@ export const BLUEPRINT_STARTER_ROLES: Record<
   'solo-media': [
     {
       roleId: 'media-chief-editor',
-      deptId: 'bp-media-growth',
+      deptId: null,
+      fallbackDeptId: 'bp-media-growth',
       role: 'chief',
-      setAsDeptHead: true,
       nameKey: 'pelago.blueprints.roles.mediaChief.name',
       nameFallback: 'Chief Editor',
       titleKey: 'pelago.blueprints.roles.mediaChief.title',
@@ -77,9 +80,9 @@ export const BLUEPRINT_STARTER_ROLES: Record<
   'indie-studio': [
     {
       roleId: 'studio-eng-chief',
-      deptId: 'bp-studio-eng',
+      deptId: null,
+      fallbackDeptId: 'bp-studio-eng',
       role: 'chief',
-      setAsDeptHead: true,
       nameKey: 'pelago.blueprints.roles.studioChief.name',
       nameFallback: 'Engineering Chief',
       titleKey: 'pelago.blueprints.roles.studioChief.title',
@@ -125,9 +128,9 @@ export const BLUEPRINT_STARTER_ROLES: Record<
   'research-lab': [
     {
       roleId: 'lab-pi',
-      deptId: 'bp-lab-core',
+      deptId: null,
+      fallbackDeptId: 'bp-lab-core',
       role: 'chief',
-      setAsDeptHead: true,
       nameKey: 'pelago.blueprints.roles.labLead.name',
       nameFallback: 'Research Lead',
       titleKey: 'pelago.blueprints.roles.labLead.title',

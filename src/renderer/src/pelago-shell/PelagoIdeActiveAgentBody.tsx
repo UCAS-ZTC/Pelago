@@ -1,5 +1,5 @@
 // Active structured NativeChatView body rendered inside PelagoIdeAgentPanel's right sidebar.
-import { Suspense } from 'react'
+import { Suspense, useCallback, useMemo, useState } from 'react'
 import { MessageSquarePlus, SlidersHorizontal } from 'lucide-react'
 import { lazyWithRetry as lazy } from '@/app-shell/startup/lazy-with-retry'
 import { RecoverableRenderErrorBoundary } from '@/components/error-boundaries/RecoverableRenderErrorBoundary'
@@ -7,10 +7,12 @@ import { NativeChatComposerEditorOwner } from '@/components/native-chat/composer
 import { NativeChatHostOutageOwner } from '@/components/native-chat/host-access/native-chat-host-outage-owner'
 import { NativeChatPaneLifetime } from '@/components/native-chat/pane/ownership/native-chat-pane-lifetime'
 import { NativeChatViewTabContext } from '@/components/native-chat/pane/ownership/native-chat-view-memory'
+import { NativeChatIdeModeContext } from '@/components/native-chat/session/options/structured/native-chat-ide-mode-context'
 import { ActivityPortalContainer } from '@/components/ui/activity-portal-container'
 import { useTranslate } from '@/i18n/use-translate'
 import type { RuntimeClientTarget } from '../../../shared/remote-runtime/host-catalog/runtime-client-target'
-import { PelagoIdeChangedFilesBar } from './PelagoIdeAgentComposer'
+import { PelagoIdeChangedFilesBar, type IdeAgentMode } from './PelagoIdeAgentComposer'
+import { PelagoIdeAgentModeSelector } from './PelagoIdeAgentModeSelector'
 import type { PelagoIdeAgentSessionRecord } from './pelago-ide-agent-session-registry'
 
 const NativeChatView = lazy(() => import('@/components/native-chat/NativeChatView'))
@@ -22,7 +24,9 @@ export function PelagoIdeActiveAgentBody({
   target,
   panelHasFocus,
   gitChangedCount,
+  agentMode,
   needsModelFabricSetup = false,
+  onModeChange,
   onReviewChanges,
   onOpenModelFabricSettings,
   onStartNewSession
@@ -33,15 +37,71 @@ export function PelagoIdeActiveAgentBody({
   target: RuntimeClientTarget
   panelHasFocus: boolean
   gitChangedCount: number
+  agentMode: IdeAgentMode
   needsModelFabricSetup?: boolean
+  onModeChange: (mode: IdeAgentMode) => void
   onReviewChanges: () => void
   onOpenModelFabricSettings?: () => void
   onStartNewSession?: () => void
 }): React.JSX.Element {
   const t = useTranslate()
+  const [modeChange, setModeChange] = useState<{ sessionId: string; version: number }>({
+    sessionId: session.sessionId,
+    version: 0
+  })
+  const modeChangeVersion = modeChange.sessionId === session.sessionId ? modeChange.version : 0
+
+  const handleModeChange = useCallback(
+    (next: IdeAgentMode) => {
+      onModeChange(next)
+      setModeChange((prev) => ({
+        sessionId: session.sessionId,
+        version: prev.sessionId === session.sessionId ? prev.version + 1 : 1
+      }))
+    },
+    [onModeChange, session.sessionId]
+  )
+
+  const handleInteractionModeSynced = useCallback(
+    (interactionMode: 'default' | 'plan') => {
+      if (interactionMode === 'default' && agentMode !== 'agent') {
+        onModeChange('agent')
+      } else if (interactionMode === 'plan' && agentMode === 'agent') {
+        onModeChange('plan')
+      }
+    },
+    [agentMode, onModeChange]
+  )
+
+  const ideModeBridge = useMemo(
+    () => ({
+      agentMode,
+      modeChangeVersion,
+      onInteractionModeSynced: handleInteractionModeSynced
+    }),
+    [agentMode, handleInteractionModeSynced, modeChangeVersion]
+  )
+
+  const modeHint =
+    agentMode === 'ask'
+      ? t('pelago.ide.activeModeAskHint', 'Read-only Q&A')
+      : agentMode === 'plan'
+        ? t('pelago.ide.activeModePlanHint', 'Plan before editing')
+        : t('pelago.ide.activeModeAgentHint', 'Edit & run tools')
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-background">
+      <div
+        data-pelago-ide-active-mode-bar=""
+        className="flex shrink-0 items-center justify-between gap-2 border-b border-sidebar-border/70 bg-sidebar/40 px-2.5 py-1 text-3xs text-muted-foreground"
+      >
+        <PelagoIdeAgentModeSelector
+          agentMode={agentMode}
+          onModeChange={handleModeChange}
+          side="bottom"
+        />
+        <span className="min-w-0 truncate text-3xs text-muted-foreground">{modeHint}</span>
+      </div>
       {gitChangedCount > 0 ? (
         <div className="shrink-0 border-b border-sidebar-border bg-sidebar/60 px-2.5 py-2">
           <PelagoIdeChangedFilesBar
@@ -100,17 +160,19 @@ export function PelagoIdeActiveAgentBody({
               <NativeChatHostOutageOwner target={target}>
                 <NativeChatComposerEditorOwner>
                   <ActivityPortalContainer visible>
-                    <Suspense fallback={null}>
-                      <NativeChatView
-                        mode="structured"
-                        tabId={session.tabId}
-                        sessionId={session.sessionId}
-                        agent={session.agent}
-                        isVisible
-                        isFocusedGroup={panelHasFocus}
-                        target={target}
-                      />
-                    </Suspense>
+                    <NativeChatIdeModeContext.Provider value={ideModeBridge}>
+                      <Suspense fallback={null}>
+                        <NativeChatView
+                          mode="structured"
+                          tabId={session.tabId}
+                          sessionId={session.sessionId}
+                          agent={session.agent}
+                          isVisible
+                          isFocusedGroup={panelHasFocus}
+                          target={target}
+                        />
+                      </Suspense>
+                    </NativeChatIdeModeContext.Provider>
                   </ActivityPortalContainer>
                 </NativeChatComposerEditorOwner>
               </NativeChatHostOutageOwner>

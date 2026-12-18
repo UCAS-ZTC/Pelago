@@ -1,5 +1,9 @@
 // Aggregates discovered models from agent-model-catalog.db, installed agent detection, live rate-limit
 // health, built-in measured pricing tables (Claude/Codex), and user overrides into `PelagoModelCatalogEntry[]`.
+import {
+  isExternalAgentVisibleInPelago,
+  type PelagoAgentVisibilitySettings
+} from '../../../shared/agent-launch/catalog/pelago-external-agent-policy'
 import { BOT_AGENTS, type BotAgent } from '../../../shared/bot-types'
 import { isBotToolsOffAgent } from '../../../shared/bots/pelago-bot-agent-capabilities'
 import type {
@@ -13,16 +17,12 @@ import {
 import type {
   PelagoModelCatalogEntry,
   PelagoModelClassificationOverride,
-  PelagoModelHealthStatus,
-  PelagoModelPricing
+  PelagoModelHealthStatus
 } from '../../../shared/ztc-bots/pelago-model-registry-schema'
-import {
-  MODEL_PRICING as CODEX_MODEL_PRICING,
-  normalizeModelForPricing
-} from '../../codex-usage/codex-model-pricing'
 import { detectInstalledAgents } from '../../preflight/installed-agent-detection'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { requireStructuredHost } from '../bot-structured-host'
+import { measuredPricingFor } from './pelago-model-budget'
 import { appendModelFabricCatalogEntries } from './pelago-model-catalog-fabric'
 import { readModelCatalogOverrides } from './pelago-model-registry-store'
 
@@ -121,23 +121,6 @@ function readProviderHealthFromRateLimits(
   return { status: 'healthy', usedPercent: maxUsed, resetsAt: earliestReset }
 }
 
-function lookupMeasuredPricing(agent: BotAgent, modelId: string): PelagoModelPricing | undefined {
-  const lower = modelId.trim().toLowerCase()
-  const bare = lower.includes('/') ? lower.slice(lower.lastIndexOf('/') + 1) : lower
-  const normalized = normalizeModelForPricing(bare) ?? bare
-  if (agent === 'codex' || normalized.startsWith('gpt-5') || normalized.startsWith('gpt-6')) {
-    const exact = CODEX_MODEL_PRICING[normalized] ?? CODEX_MODEL_PRICING[bare]
-    if (exact) {
-      return {
-        inputPer1MUsd: exact.input,
-        outputPer1MUsd: exact.output,
-        cacheReadPer1MUsd: exact.cachedInput
-      }
-    }
-  }
-  return undefined
-}
-
 let cachedRateLimitReader: (() => Promise<RateLimitState | null>) | null = null
 
 /** Optional host hook wired at startup so the router reads live `RateLimitService` health without circular deps. */
@@ -167,11 +150,17 @@ export async function buildPelagoModelCatalog(
   options: { refresh?: boolean; includeExcluded?: boolean } = {}
 ): Promise<AggregatedModelCatalog> {
   let detectOpts: Parameters<typeof detectInstalledAgents>[1]
+  let visibility: PelagoAgentVisibilitySettings | null = null
   try {
     const settings = runtime.requireStore?.().getSettings()
     if (settings) {
-      detectOpts = {
+      visibility = {
         disabledTuiAgents: settings.disabledTuiAgents,
+        pelagoEnabledExternalAgents: settings.pelagoEnabledExternalAgents
+      }
+      const hiddenBotAgents = BOT_AGENTS.filter((a) => !isExternalAgentVisibleInPelago(a, visibility))
+      detectOpts = {
+        disabledTuiAgents: [...new Set([...(settings.disabledTuiAgents ?? []), ...hiddenBotAgents])],
         agentCmdOverrides: settings.agentCmdOverrides
       }
     }
@@ -185,7 +174,11 @@ export async function buildPelagoModelCatalog(
     requireStructuredHost(runtime).catch(() => null)
   ])
   const installedSet = new Set<BotAgent>(
-    detectedRaw.filter((id): id is BotAgent => (BOT_AGENTS as readonly string[]).includes(id))
+    detectedRaw.filter(
+      (id): id is BotAgent =>
+        (BOT_AGENTS as readonly string[]).includes(id) &&
+        isExternalAgentVisibleInPelago(id as BotAgent, visibility)
+    )
   )
   const catalogSvc = host?.deps.modelCatalog ?? null
 
@@ -195,8 +188,11 @@ export async function buildPelagoModelCatalog(
   >()
 
   if (catalogSvc) {
+    const cliAgents = BOT_AGENTS.filter(
+      (agent) => agent !== 'pelago-direct' && isExternalAgentVisibleInPelago(agent, visibility)
+    )
     const reads = await Promise.all(
-      BOT_AGENTS.map(async (agent) => {
+      cliAgents.map(async (agent) => {
         try {
           const result = await catalogSvc.read({
             agent,
@@ -244,7 +240,11 @@ export async function buildPelagoModelCatalog(
     }
     const agent = ov.pattern.slice(0, sep) as BotAgent
     const modelId = ov.pattern.slice(sep + 2).trim()
-    if (!(BOT_AGENTS as readonly string[]).includes(agent) || !modelId) {
+    if (
+      !(BOT_AGENTS as readonly string[]).includes(agent) ||
+      !isExternalAgentVisibleInPelago(agent, visibility) ||
+      !modelId
+    ) {
       continue
     }
     const lowerKey = formatModelRegistryKey(agent, modelId).toLowerCase()
@@ -268,7 +268,7 @@ export async function buildPelagoModelCatalog(
         : readProviderHealthFromRateLimits(rateState, item.agent, installed)
     const measured =
       resolved.pricingSource !== 'user' && resolved.billingKind !== 'local'
-        ? lookupMeasuredPricing(item.agent, item.modelId)
+        ? measuredPricingFor(item.agent, item.modelId)
         : undefined
     entries.push({
       key: resolved.key,
@@ -298,7 +298,10 @@ export async function buildPelagoModelCatalog(
     })
   }
 
-  await appendModelFabricCatalogEntries(entries, overrides, installedSet, options)
+  await appendModelFabricCatalogEntries(entries, overrides, installedSet, {
+    ...options,
+    visibility
+  })
   return {
     entries,
     overrides,

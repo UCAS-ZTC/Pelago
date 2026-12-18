@@ -107,28 +107,29 @@ function selectCandidates(params: {
     return { candidates: [null], paceWaitMs: 0 }
   }
   const ready: ActiveKeySecret[] = []
-  let soonest: { entry: ActiveKeySecret; remaining: number } | null = null
+  const cooled: { entry: ActiveKeySecret; remaining: number }[] = []
   for (const entry of keys) {
     const remaining = cooldowns.cooldownRemainingMs(provider.id, entry.keyId, now)
     if (remaining === 0) {
       ready.push(entry)
-    } else if (!soonest || remaining < soonest.remaining) {
-      soonest = { entry, remaining }
+    } else {
+      cooled.push({ entry, remaining })
     }
   }
+  const cooledEntries = cooled
+    .toSorted((a, b) => a.remaining - b.remaining)
+    .map((item) => item.entry)
   const safeMax = Number.isFinite(provider.failover.maxAttempts)
     ? Math.floor(provider.failover.maxAttempts)
     : 1
   const limit = Math.max(1, Math.min(safeMax, keys.length))
   if (ready.length === 0) {
-    return { candidates: soonest ? [soonest.entry] : [], paceWaitMs: 0 }
+    return { candidates: cooledEntries.slice(0, 1), paceWaitMs: 0 }
   }
   const stickyIndex = stickyKeyId ? ready.findIndex((k) => k.keyId === stickyKeyId) : -1
   if (!health) {
-    return {
-      candidates: pinPreferredKey(ready, preferredKeyId ?? stickyKeyId, limit),
-      paceWaitMs: 0
-    }
+    const primary = pinPreferredKey(ready, preferredKeyId ?? stickyKeyId, ready.length)
+    return { candidates: [...primary, ...cooledEntries].slice(0, limit), paceWaitMs: 0 }
   }
   const ordered = health.orderCandidates({
     scopeId: provider.id,
@@ -139,8 +140,9 @@ function selectCandidates(params: {
     approxInputTokens,
     now
   })
+  const primary = pinPreferredKey(ordered.ordered, preferredKeyId, ordered.ordered.length)
   return {
-    candidates: pinPreferredKey(ordered.ordered, preferredKeyId, limit),
+    candidates: [...primary, ...cooledEntries].slice(0, limit),
     paceWaitMs: ordered.paceWaitMs
   }
 }

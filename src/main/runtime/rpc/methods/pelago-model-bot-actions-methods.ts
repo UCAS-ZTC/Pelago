@@ -24,6 +24,7 @@ import { resolveBotModelRouteRuntime } from '../../../bots/pelago-model-routing/
 import { executeBotModelSubrun } from '../../../bots/pelago-model-routing/pelago-model-subrun'
 import {
   authorizePelagoGovernance,
+  isLocalHumanCliCaller,
   resolveCallerBotFromRpc
 } from '../../../bots/pelago-org/pelago-governance-runtime-auth'
 import { defineMethod, InvalidArgumentError, type RpcContext } from '../core'
@@ -64,7 +65,7 @@ function resolveBotActionCaller(
   command: string
 ): { isOwner: boolean; bot: Bot; verifiedSessionId: string | undefined } {
   const resolved = resolveCallerBotFromRpc(context, params)
-  const isOwner = !resolved.isAgent
+  const isOwner = !resolved.isAgent || isLocalHumanCliCaller(context, params, resolved)
   if (!isOwner && !params.botToken?.trim()) {
     throw new InvalidArgumentError(
       `Run \`${command}\` from an active bot session (verified ORCA_BOT_TOOLS_TOKEN required).`
@@ -107,11 +108,11 @@ export const PELAGO_MODEL_BOT_ACTION_METHODS = [
       const { isOwner, bot, verifiedSessionId } = resolveBotActionCaller(
         context,
         params,
-        'orca bot model run'
+        'pelago bot model run'
       )
       if (!isOwner && !verifiedSessionId) {
         throw new InvalidArgumentError(
-          'Run `orca bot model run` inside a verified active bot session (ORCA_AGENT_SESSION_ID required).'
+          'Run `pelago bot model run` inside a verified active bot session (ORCA_AGENT_SESSION_ID required).'
         )
       }
       assertNotBackgroundReadOnlySession(context, verifiedSessionId)
@@ -135,7 +136,7 @@ export const PELAGO_MODEL_BOT_ACTION_METHODS = [
       const { isOwner, bot, verifiedSessionId } = resolveBotActionCaller(
         context,
         params,
-        'orca bot model switch'
+        'pelago bot model switch'
       )
       const scope = params.scope ?? 'session'
       const actsForOwner = await resolvePelagoActsForOwner(context, isOwner, verifiedSessionId)
@@ -248,7 +249,7 @@ export const PELAGO_MODEL_BOT_ACTION_METHODS = [
         const throttle = canAutoSwitch(targetSessionId)
         if (!throttle.allowed) {
           throw new InvalidArgumentError(
-            `Auto-switch limit reached (max 2 per 10 min). Use \`orca bot model run\` for a parallel subtask or retry in ${Math.ceil(throttle.retryAfterMs / 1000)}s.`
+            `Auto-switch limit reached (max 2 per 10 min). Use \`pelago bot model run\` for a parallel subtask or retry in ${Math.ceil(throttle.retryAfterMs / 1000)}s.`
           )
         }
       }

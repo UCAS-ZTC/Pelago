@@ -113,13 +113,10 @@ export function PelagoPipelineRunInputDialog({
   const t = useTranslate()
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const activeFileKeyRef = useRef<string | null>(null)
-  const { options: workspaceOptions, defaultWorktreeId } = usePelagoPipelineWorkspaceOptions(hostId)
-  const [selectedWorktreeId, setSelectedWorktreeId] = useState<string>(() => {
-    if (initialWorktreeId !== undefined) {
-      return initialWorktreeId ?? SHARED_EXPORTS_WORKTREE_VALUE
-    }
-    return defaultWorktreeId ?? SHARED_EXPORTS_WORKTREE_VALUE
-  })
+  const { options: workspaceOptions } = usePelagoPipelineWorkspaceOptions(hostId)
+  const [selectedWorktreeId, setSelectedWorktreeId] = useState<string>(
+    () => initialWorktreeId ?? SHARED_EXPORTS_WORKTREE_VALUE
+  )
   const vars = pipeline
     ? extractPipelineInputVariables(pipeline.rootNode, pipeline.defaultState)
     : []

@@ -34,16 +34,23 @@ export {
 import {
   revokeHostModelFabricBotIfActive,
   revokeHostModelFabricIfBotChanged
-} from '../../model-fabric/model-fabric-runtime-service'
+} from '../../model-fabric/model-fabric-host-singleton'
 import {
   assertPelagoBotOrgUpdate,
   promotePelagoOrphanSubordinates
 } from './pelago-org-controller-hooks'
 export const pelagoOrgHooks = {
-  assertUpdate: assertPelagoBotOrgUpdate,
-  promoteOrphans: promotePelagoOrphanSubordinates,
-  onBotUpdated: revokeHostModelFabricIfBotChanged,
-  onBotDeleting: revokeHostModelFabricBotIfActive
+  assertUpdate: (
+    store: Parameters<typeof assertPelagoBotOrgUpdate>[0],
+    botId: string,
+    org: Parameters<typeof assertPelagoBotOrgUpdate>[2]
+  ): void => assertPelagoBotOrgUpdate(store, botId, org),
+  promoteOrphans: (
+    store: Parameters<typeof promotePelagoOrphanSubordinates>[0],
+    bot: Parameters<typeof promotePelagoOrphanSubordinates>[1]
+  ): void => promotePelagoOrphanSubordinates(store, bot),
+  onBotUpdated: (prev: Bot, next: Bot): void => revokeHostModelFabricIfBotChanged(prev, next),
+  onBotDeleting: (botId: string): void => revokeHostModelFabricBotIfActive(botId)
 }
 
 export function normalizeZtcSharedDefaults(

@@ -12,6 +12,7 @@ import {
   SelectTrigger,
   SelectValue
 } from '@/components/ui/select'
+import { Switch } from '@/components/ui/switch'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import {
@@ -25,6 +26,7 @@ import {
   type ModelFabricProtocol
 } from '../../../../../../shared/model-fabric/model-fabric-schemas'
 import type { NormalizedBaseUrlResult } from '../../../../../../shared/model-fabric/model-fabric-url-normalization'
+import { isPrivateLanBaseUrl } from './pelago-model-fabric-add-submit'
 import {
   DESTRUCTIVE_TEXT_CLASS,
   localizeUrlValidationReason,
@@ -39,6 +41,7 @@ export function PelagoModelFabricAddFields({
   protocol,
   baseUrl,
   authMode,
+  allowPrivateNetwork,
   apiKey,
   multiKeyMode,
   keyBatchCount,
@@ -50,6 +53,7 @@ export function PelagoModelFabricAddFields({
   onProtocolChange,
   onBaseUrlChange,
   onAuthModeChange,
+  onAllowPrivateNetworkChange,
   onApiKeyChange,
   onToggleMultiKeyMode
 }: {
@@ -58,6 +62,7 @@ export function PelagoModelFabricAddFields({
   protocol: ModelFabricProtocol
   baseUrl: string
   authMode: ModelFabricAuthMode
+  allowPrivateNetwork: boolean
   apiKey: string
   multiKeyMode: boolean
   keyBatchCount: number
@@ -69,11 +74,14 @@ export function PelagoModelFabricAddFields({
   onProtocolChange: (raw: string) => void
   onBaseUrlChange: (next: string) => void
   onAuthModeChange: (next: ModelFabricAuthMode) => void
+  onAllowPrivateNetworkChange: (next: boolean) => void
   onApiKeyChange: (next: string) => void
   onToggleMultiKeyMode: (next?: boolean) => void
 }): React.JSX.Element {
   const t = useTranslate()
   const [revealBatchKeys, setRevealBatchKeys] = useState(false)
+  const showPrivateToggle =
+    preset.id === 'custom' || preset.id === 'ollama' || isPrivateLanBaseUrl(baseUrl)
   return (
     <>
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
@@ -136,6 +144,31 @@ export function PelagoModelFabricAddFields({
           </p>
         ) : null}
       </div>
+
+      {showPrivateToggle ? (
+        <div className="flex items-center justify-between gap-2 rounded-md border border-border/70 bg-background/60 px-2.5 py-2">
+          <div className="min-w-0 space-y-0.5">
+            <Label htmlFor="pmf-add-private" variant="control">
+              <span className="text-2xs font-medium text-foreground">
+                {t('pelago.modelFabric.field.allowPrivate', 'Allow private LAN addresses')}
+              </span>
+            </Label>
+            <p className="text-3xs text-muted-foreground">
+              {t(
+                'pelago.modelFabric.field.allowPrivateHint',
+                'Enable only for self-hosted RFC1918/Tailscale gateways. Cloud IMDS stays blocked.'
+              )}
+            </p>
+          </div>
+          <Switch
+            id="pmf-add-private"
+            size="compact"
+            checked={allowPrivateNetwork}
+            disabled={disabled}
+            onCheckedChange={onAllowPrivateNetworkChange}
+          />
+        </div>
+      ) : null}
 
       <div className="space-y-2.5">
         <div className="min-w-0 space-y-1">

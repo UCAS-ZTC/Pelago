@@ -4,6 +4,7 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppWorkspaceShell } from '@/app-shell/AppWorkspaceShell'
 import type { AppChromeLayout } from '@/app-shell/chrome/use-app-chrome-layout'
+import { TooltipProvider } from '@/components/ui/tooltip'
 import { useAppStore } from '@/store/index'
 
 const shellMocks = vi.hoisted(() => ({
@@ -223,5 +224,36 @@ describe('[P1-1] AppWorkspaceShell & PelagoWorkspaceShell Vault right sidebar mo
       />
     )
     expect(container.querySelector('[data-pelago-right-sidebar-slot]')).toBeNull()
+  })
+
+  it('[H-04] hides FloatingTerminalToggleButton in Engineering IDE pro mode while keeping it in Company simple mode', () => {
+    const visibleFloatingStub = {
+      open: false,
+      showToggleButton: true,
+      setOpenWithFocus: vi.fn()
+    } as unknown as Parameters<typeof AppWorkspaceShell>[0]['floatingWorkspace']
+
+    shellMocks.tier = 'pro'
+    shellMocks.activeWorktreeId = 'repo-1::/repo'
+    const { container, rerender } = render(
+      <TooltipProvider>
+        <AppWorkspaceShell
+          layout={makeLayout({ hasActiveWorktree: true, rightSidebarOpen: false })}
+          floatingWorkspace={visibleFloatingStub}
+        />
+      </TooltipProvider>
+    )
+    expect(container.querySelector('[data-floating-terminal-toggle]')).toBeNull()
+
+    shellMocks.tier = 'simple'
+    rerender(
+      <TooltipProvider>
+        <AppWorkspaceShell
+          layout={makeLayout({ hasActiveWorktree: true, rightSidebarOpen: false })}
+          floatingWorkspace={visibleFloatingStub}
+        />
+      </TooltipProvider>
+    )
+    expect(container.querySelector('[data-floating-terminal-toggle]')).not.toBeNull()
   })
 })

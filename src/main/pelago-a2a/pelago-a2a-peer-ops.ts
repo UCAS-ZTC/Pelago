@@ -7,6 +7,7 @@ import {
 } from '../../shared/pelago-a2a/pelago-a2a-contract'
 import { scrubDirectToolText } from '../pelago-direct/pelago-direct-output-sanitizer'
 import { probePelagoA2aPeerCard, sendPelagoA2aPeerTask } from './pelago-a2a-client'
+import { normalizeA2aCardUrl } from './pelago-a2a-client-helpers'
 import type { PelagoA2aConfigStore } from './pelago-a2a-config-store'
 import { maskA2aTokenTail, type PelagoA2aSecretVault } from './pelago-a2a-vault'
 
@@ -67,7 +68,7 @@ export async function upsertPelagoA2aPeer(
 ): Promise<PelagoA2aPeerConfig> {
   const now = Date.now()
   const peerId = input.peerId ?? `a2apeer_${randomUUID().replace(/-/g, '').slice(0, 10)}`
-  const canonicalCardUrl = new URL(input.cardUrl.trim()).toString()
+  const canonicalCardUrl = normalizeA2aCardUrl(input.cardUrl)
   const cardOrigin = originOf(canonicalCardUrl)
   const explicitEndpoint = input.endpointUrl?.trim()
     ? new URL(input.endpointUrl.trim()).toString()

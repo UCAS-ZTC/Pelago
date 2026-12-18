@@ -16,7 +16,7 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import { useSelectedPelagoHostId } from '@/components/ztc-dashboard/use-pelago-host-selection'
-import { useTranslate } from '@/i18n/use-translate'
+import { useTranslate, type Translate } from '@/i18n/use-translate'
 import { runWithFinally } from '@/lib/run-with-finally'
 import type { Bot } from '../../../../shared/bot-types'
 import type { PelagoA2aPeerConfig } from '../../../../shared/pelago-a2a/pelago-a2a-contract'
@@ -41,6 +41,7 @@ import {
   createDefaultAgentStep,
   type ComposerTopLevelNodeKind
 } from './pelago-pipeline-step-helpers'
+import type { PelagoPipelineComposerDraft } from './pelago-pipeline-run-focus'
 import {
   startPelagoPipelineRun,
   upsertPelagoPipeline,
@@ -66,15 +67,24 @@ const TOP_LEVEL_NODE_BUTTONS: readonly {
   { kind: 'remote_agent_step', icon: Globe, labelKey: 'pelago.pipelines.addRemoteStep', fallback: 'Remote A2A' }
 ]
 
-function buildInitialRoot(editing: PelagoPipelineDefinition | null): PelagoPipelineSequenceNode {
-  return editing
-    ? structuredClone(editing.rootNode)
-    : { id: 'root', kind: 'sequence', steps: [createDefaultAgentStep(1, '$chief')] }
+function buildInitialRoot(
+  editing: PelagoPipelineDefinition | null,
+  t: Translate,
+  initialDraft?: PelagoPipelineComposerDraft | null
+): PelagoPipelineSequenceNode {
+  if (editing) {
+    return structuredClone(editing.rootNode)
+  }
+  if (initialDraft) {
+    return structuredClone(initialDraft.rootNode)
+  }
+  return { id: 'root', kind: 'sequence', steps: [createDefaultAgentStep(1, '$chief', t)] }
 }
 
 export function PelagoPipelineComposerSheet({
   open,
   editing,
+  initialDraft,
   bots,
   availablePipelines,
   a2aPeers,
@@ -86,6 +96,7 @@ export function PelagoPipelineComposerSheet({
 }: {
   open: boolean
   editing: PelagoPipelineDefinition | null
+  initialDraft?: PelagoPipelineComposerDraft | null
   bots: readonly Bot[]
   availablePipelines?: readonly PelagoPipelineDefinition[]
   a2aPeers?: readonly PelagoA2aPeerConfig[]
@@ -96,34 +107,35 @@ export function PelagoPipelineComposerSheet({
   onRunPipeline?: (pipeline: PelagoPipelineDefinition, worktreeId?: string | null) => void
 }): React.JSX.Element {
   const t = useTranslate()
+  const seed = editing ?? initialDraft ?? null
   const selectedHostId = useSelectedPelagoHostId()
   const hostId = resolvePipelineTargetHostId(target, selectedHostId)
-  const { options: workspaceOptions, defaultWorktreeId } = usePelagoPipelineWorkspaceOptions(hostId)
+  const { options: workspaceOptions } = usePelagoPipelineWorkspaceOptions(hostId)
   const [runWorktreeId, setRunWorktreeId] = useState<string>(() =>
-    resolveInitialComposerWorktreeId(editing, defaultWorktreeId)
+    resolveInitialComposerWorktreeId(editing, null)
   )
-  const [name, setName] = useState(() => editing?.name ?? '')
-  const [description, setDescription] = useState(() => editing?.description ?? '')
+  const [name, setName] = useState(() => seed?.name ?? '')
+  const [description, setDescription] = useState(() => seed?.description ?? '')
   const [maxTotalCostUsd, setMaxTotalCostUsd] = useState(() =>
     editing ? (editing.maxTotalCostUsd === null ? '' : String(editing.maxTotalCostUsd)) : '2.00'
   )
   const [maxConcurrentRuns, setMaxConcurrentRuns] = useState(() =>
     String(editing?.maxConcurrentRuns ?? 2)
   )
-  const [scheduleEnabled, setScheduleEnabled] = useState(() => editing?.schedule?.enabled === true)
-  const [scheduleCron, setScheduleCron] = useState(() => editing?.schedule?.cron ?? '@daily')
-  const [scheduleTimezone, setScheduleTimezone] = useState(() => editing?.schedule?.timezone ?? '')
+  const [scheduleEnabled, setScheduleEnabled] = useState(() => seed?.schedule?.enabled === true)
+  const [scheduleCron, setScheduleCron] = useState(() => seed?.schedule?.cron ?? '@daily')
+  const [scheduleTimezone, setScheduleTimezone] = useState(() => seed?.schedule?.timezone ?? '')
   const [scheduleCatchUpMinutes, setScheduleCatchUpMinutes] = useState(
-    () => editing?.schedule?.catchUpWindowMinutes ?? 0
+    () => seed?.schedule?.catchUpWindowMinutes ?? 0
   )
   const [scheduleSkipIfRunning, setScheduleSkipIfRunning] = useState(
-    () => editing?.schedule?.skipIfRunning ?? true
+    () => seed?.schedule?.skipIfRunning ?? true
   )
   const [scheduleInputEntries, setScheduleInputEntries] = useState(() =>
-    defaultStateToEntries(editing?.schedule?.input)
+    defaultStateToEntries(seed?.schedule?.input)
   )
   const [rootNode, setRootNode] = useState<PelagoPipelineSequenceNode>(() =>
-    buildInitialRoot(editing)
+    buildInitialRoot(editing, t, initialDraft)
   )
   const [defaultStateEntries, setDefaultStateEntries] = useState(() =>
     defaultStateToEntries(editing?.defaultState)

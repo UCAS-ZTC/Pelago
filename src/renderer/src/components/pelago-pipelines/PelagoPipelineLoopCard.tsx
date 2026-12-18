@@ -174,7 +174,7 @@ export function PelagoPipelineLoopCard({
           onClick={() =>
             onChange({
               ...node,
-              body: [...node.body, createDefaultAgentStep(node.body.length + 1)]
+              body: [...node.body, createDefaultAgentStep(node.body.length + 1, '$chief', t)]
             })
           }
         >

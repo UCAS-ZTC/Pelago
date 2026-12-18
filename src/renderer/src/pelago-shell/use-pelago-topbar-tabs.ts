@@ -11,6 +11,7 @@ import type { TopLevelView } from '../../../shared/ui-chrome/ui-chrome-types'
 export function resolvePelagoTopBarTitle({
   activeView,
   ztcSection,
+  sharedHubTab,
   activeBot,
   activeGroup,
   activeGroupThreadId,
@@ -19,6 +20,7 @@ export function resolvePelagoTopBarTitle({
 }: {
   activeView: TopLevelView
   ztcSection: ZtcDashboardSection
+  sharedHubTab?: ZtcSharedHubTab
   activeBot: Bot | null
   activeGroup: BotGroup | null
   activeGroupThreadId: string | null
@@ -36,6 +38,9 @@ export function resolvePelagoTopBarTitle({
       return t('pelago.nav.organization', 'Organization')
     }
     if (ztcSection === 'shared') {
+      if (sharedHubTab === 'models') {
+        return t('pelago.nav.models', 'Models & Keys')
+      }
       return t('pelago.nav.sharedBrain', 'Shared Brain')
     }
     if (ztcSection === 'pipelines') {

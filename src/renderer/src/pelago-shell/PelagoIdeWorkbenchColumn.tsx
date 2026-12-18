@@ -57,7 +57,7 @@ export function PelagoIdeWorkbenchColumn({
       ref={pageColumnRef}
       data-app-page-column=""
       data-workspace-shell-content=""
-      className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
+      className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-clip"
     >
       {shouldMountEditorStage ? (
         <PelagoIdeEditorStage
@@ -69,6 +69,7 @@ export function PelagoIdeWorkbenchColumn({
 
       <div
         data-pelago-workbench-slot=""
+        data-pelago-ide-bottom-dock={showCursorIdeLayout ? '' : undefined}
         className={
           showCursorIdeLayout
             ? cn(

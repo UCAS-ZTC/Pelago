@@ -22,6 +22,7 @@ import {
   readModalTargetDepartment
 } from '../PelagoNewBotDepartmentBanner'
 import { openBotShareLink } from '../sharing/bot-share-receive-open'
+import { BOT_NAME_MAX_LENGTH } from '../../../../../shared/bot-types'
 import { templateProposal, type BotProposal } from '../../../../../shared/bots/bot-proposal'
 import type { BotTemplate, BotTemplateCategory } from '../../../../../shared/bots/bot-templates'
 import { botTemplateGroups, botTemplateMatches } from '../../../../../shared/bots/bot-template-view'
@@ -50,7 +51,7 @@ export default function BotTemplatesDialog(): React.JSX.Element {
   )
 }
 
-type Creating = { proposal?: BotProposal; purpose?: string }
+type Creating = { proposal?: BotProposal; name?: string }
 
 function BotTemplatesDialogContent({ onClose }: { onClose: () => void }): React.JSX.Element {
   const t = useTranslate()
@@ -289,7 +290,9 @@ function BotTemplatesDialogContent({ onClose }: { onClose: () => void }): React.
                       setQuery('')
                       searchRef.current?.focus()
                     }}
-                    onBlank={() => openNewBot({ purpose: query.trim() })}
+                    onBlank={() =>
+                      openNewBot({ name: query.trim().slice(0, BOT_NAME_MAX_LENGTH) })
+                    }
                   />
                 ) : (
                   <div
@@ -388,7 +391,7 @@ function BotTemplatesDialogContent({ onClose }: { onClose: () => void }): React.
           offerHostId={targetDept?.hostId}
           targetDepartment={targetDept ?? undefined}
           origin={targetDept ? formatNewBotDepartmentOrigin(targetDept.name, t) : undefined}
-          initialPurpose={creating.purpose}
+          initialName={creating.name}
           returnFocusTo={invoker}
         />
       ) : null}

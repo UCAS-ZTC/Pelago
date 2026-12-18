@@ -124,6 +124,7 @@ export function PelagoTopBar({
   const pageTitle = resolvePelagoTopBarTitle({
     activeView,
     ztcSection,
+    sharedHubTab,
     activeBot,
     activeGroup,
     activeGroupThreadId,

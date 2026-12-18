@@ -254,4 +254,23 @@ describe('pelago-operating-digest', () => {
     }
     expect(ZtcCardUpsertParams.safeParse(result.cardPayload).success).toBe(true)
   })
+
+  it('[C-05] localizes failed delegation count in markdown summary via labels.metricDelegationsFailed', () => {
+    const result = buildPelagoOperatingDigest({
+      period: 'daily',
+      now: NOW,
+      bots: [{ id: 'b1', name: 'Chief', paused: false }],
+      delegations: [],
+      pendingProposalCount: 0,
+      events: [],
+      rules: [],
+      labels: {
+        metricDelegations: '已完成委派',
+        metricDelegationsDelta: (active) => `${active} 进行中`,
+        metricDelegationsFailed: (failed) => `${failed} 失败`
+      }
+    })
+    expect(result.summaryText).toContain('0 失败')
+    expect(result.summaryText).not.toContain('0 failed')
+  })
 })

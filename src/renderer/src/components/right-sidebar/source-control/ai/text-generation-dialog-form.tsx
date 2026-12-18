@@ -290,28 +290,30 @@ export function SourceControlTextGenerationDialogForm({
           />
         </div>
 
-        <div className="space-y-2">
-          <Label htmlFor={`source-control-${actionId}-cli-args`} className="text-xs">
-            {t(
-              'auto.components.right.sidebar.SourceControlTextGenerationDialogForm.4eab815004',
-              'CLI arguments'
-            )}
-          </Label>
-          <Input
-            id={`source-control-${actionId}-cli-args`}
-            value={agentArgs}
-            spellCheck={false}
-            placeholder={t(
-              'auto.components.right.sidebar.SourceControlTextGenerationDialogForm.551ffd111b',
-              '--model sonnet'
-            )}
-            onChange={(event) => {
-              setAgentArgs(event.target.value)
-              setGenerationError(null)
-            }}
-            className="h-8 font-mono text-xs"
-          />
-        </div>
+        {agentId !== 'pelago-direct' ? (
+          <div className="space-y-2">
+            <Label htmlFor={`source-control-${actionId}-cli-args`} className="text-xs">
+              {t(
+                'auto.components.right.sidebar.SourceControlTextGenerationDialogForm.4eab815004',
+                'CLI arguments'
+              )}
+            </Label>
+            <Input
+              id={`source-control-${actionId}-cli-args`}
+              value={agentArgs}
+              spellCheck={false}
+              placeholder={t(
+                'auto.components.right.sidebar.SourceControlTextGenerationDialogForm.551ffd111b',
+                '--model sonnet'
+              )}
+              onChange={(event) => {
+                setAgentArgs(event.target.value)
+                setGenerationError(null)
+              }}
+              className="h-8 font-mono text-xs"
+            />
+          </div>
+        ) : null}
 
         <div className="space-y-2">
           <Label htmlFor={commandTemplateId} className="text-xs">

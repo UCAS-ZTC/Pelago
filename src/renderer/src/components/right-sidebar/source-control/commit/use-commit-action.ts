@@ -1,4 +1,7 @@
+import { forgetCombinedDiffViewBodiesForWorktree } from '@/components/editor/combined-diff/remember-view/combined-diff-view-cache'
 import { GIT_GRAPH_REFRESH_EVENT } from '@/lib/source-control/graph/git-graph-refresh-event'
+import { useAppStore } from '@/store/index'
+import { reconcileOpenFilesForStatus } from '@/store/slices/editor/git/git-status-reconciliation'
 import { useCallback } from 'react'
 import { toast } from 'sonner'
 import { requireGitOwnerTarget } from '../sync/worktree-git-owner-target'
@@ -14,6 +17,26 @@ import type { SourceControlWorktreeContext } from '../listing/use-worktree-conte
 import type { SourceControlWorktreeOperationState } from '../panel/use-worktree-operation-state'
 import type { SourceControlStatusRefresh } from '../sync/use-status-refresh'
 import { runWithFinally } from '@/lib/run-with-finally'
+
+function refreshOpenCombinedDiffsIfNeeded(
+  worktreeId: string,
+  prevHead: string | undefined
+): void {
+  const state = useAppStore.getState()
+  const nextHead = state.gitStatusHeadByWorktree[worktreeId]
+  // When setGitStatus already observed the new HEAD, it already refreshed combined diffs.
+  if (prevHead !== undefined && nextHead !== undefined && prevHead !== nextHead) {
+    return
+  }
+  const liveEntries = state.gitStatusByWorktree[worktreeId] ?? []
+  const nextOpenFiles = reconcileOpenFilesForStatus(state.openFiles, worktreeId, liveEntries, true, {
+    refreshCombinedDiffs: true
+  })
+  if (nextOpenFiles !== state.openFiles) {
+    useAppStore.setState({ openFiles: nextOpenFiles })
+    forgetCombinedDiffViewBodiesForWorktree(worktreeId)
+  }
+}
 
 /** Explicit targets keep Create PR commits on their starting worktree after navigation. */
 export function useSourceControlCommitAction({
@@ -88,6 +111,7 @@ export function useSourceControlCommitAction({
       return runWithFinally(
         async () => {
           try {
+            const prevHead = useAppStore.getState().gitStatusHeadByWorktree[target.worktreeId]
             const commitResult = await commitRuntimeGit(
               {
                 // Route commits through workspace ownership rather than focused runtime.
@@ -107,7 +131,9 @@ export function useSourceControlCommitAction({
             updateCommitDraft((current) => (current.trim() !== message ? current : ''))
             operationStore.setState({ commitError: null })
             if (!options?.target) {
-              void refreshActiveGitStatusAfterMutation()
+              void refreshActiveGitStatusAfterMutation().then(() =>
+                refreshOpenCombinedDiffsIfNeeded(target.worktreeId, prevHead)
+              )
             }
             // Set compare loading immediately so No changes cannot flash before the post-commit comparison arrives.
             if (!options?.target && compareBaseRef) {
@@ -164,6 +190,7 @@ export function useSourceControlCommitAction({
       return
     }
     operationStore.setState({ isCommitting: true })
+    const prevHead = useAppStore.getState().gitStatusHeadByWorktree[activeWorktreeId]
     const result = await runWithFinally<{ success: boolean; error?: string }>(
       async () => {
         try {
@@ -181,7 +208,11 @@ export function useSourceControlCommitAction({
         operationStore.setState({ isCommitting: false })
       }
     )
-    void refreshActiveGitStatusAfterMutation()
+    void refreshActiveGitStatusAfterMutation().then(() => {
+      if (result.success) {
+        refreshOpenCombinedDiffsIfNeeded(activeWorktreeId, prevHead)
+      }
+    })
     if (!result.success) {
       // The commit area and its inline error stay hidden while the merge is paused.
       toast.error(

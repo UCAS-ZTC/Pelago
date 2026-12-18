@@ -1,5 +1,5 @@
 // CLI commands for `orca bot card`: list, show, upsert, patch, and remove Hark-style live cards.
-import { readFile } from 'node:fs/promises'
+import { readUtf8FlagFile } from '../arguments/read-flag-file'
 import type { ZtcCardRecord } from '../../shared/ztc-cards/ztc-card-types'
 import { readStdin } from '../arguments/flag-or-stdin-payload'
 import { getBooleanFlag, getOptionalStringFlag } from '../arguments/flags'
@@ -15,7 +15,7 @@ async function readTextOrStdin(filePath: string, label: string): Promise<string>
   if (filePath === '-') {
     return readStdin(label)
   }
-  return readFile(filePath, 'utf8')
+  return readUtf8FlagFile(filePath, label)
 }
 
 function parseJsonObject(raw: string, label: string): Record<string, unknown> {

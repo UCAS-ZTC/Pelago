@@ -31,6 +31,20 @@ export function isLocalModelFabricProvider(provider: ModelFabricProvider | null)
   }
 }
 
+export function hasExplicitModelPricing(entry: ModelFabricModelEntry | undefined): boolean {
+  const pricing = entry?.pricing
+  if (!pricing) {
+    return false
+  }
+  return (
+    (Number.isFinite(pricing.inputPer1MUsd) && pricing.inputPer1MUsd > 0) ||
+    (Number.isFinite(pricing.outputPer1MUsd) && pricing.outputPer1MUsd > 0) ||
+    (pricing.cacheReadPer1MUsd !== undefined &&
+      Number.isFinite(pricing.cacheReadPer1MUsd) &&
+      pricing.cacheReadPer1MUsd > 0)
+  )
+}
+
 function safePosTokenCount(value: number | undefined): number {
   return value !== undefined && Number.isFinite(value) && value > 0 ? value : 0
 }
@@ -199,6 +213,7 @@ export async function persistModelFabricUsageRecord(
   const protocol = provider?.protocol ?? record.protocol
   const entry = provider?.models.find((m) => m.id.toLowerCase() === record.modelId.toLowerCase())
   const resolvedTier = entry?.tier && entry.tier !== 'excluded' ? entry.tier : record.tier
+  const hasPaidPricing = hasExplicitModelPricing(entry)
   const reportedCostUsd = computeProviderModelCostUsd(
     entry,
     protocol,
@@ -215,7 +230,7 @@ export async function persistModelFabricUsageRecord(
     model: `${record.providerId}/${record.modelId}`,
     overrideLookupModel: record.modelId,
     tier: resolvedTier,
-    billingKindOverride: isLocalModelFabricProvider(provider) ? 'local' : 'api',
+    billingKindOverride: isLocalModelFabricProvider(provider) && !hasPaidPricing ? 'local' : 'api',
     isModelFabric: true,
     inputTokens: record.usage.inputTokens,
     outputTokens: record.usage.outputTokens,

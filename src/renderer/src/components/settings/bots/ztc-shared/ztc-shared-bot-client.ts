@@ -55,6 +55,14 @@ export function addZtcSharedMemory(
   return callRuntimeRpc(target, 'bots.shared.memory.add', { text })
 }
 
+export function editZtcSharedMemory(
+  fact: string,
+  text: string,
+  target: ZtcSharedRuntimeTarget = defaultTarget()
+): Promise<{ alreadyInMemory?: boolean }> {
+  return callRuntimeRpc(target, 'bots.shared.memory.edit', { fact, text })
+}
+
 export function forgetZtcSharedMemory(
   fact: string,
   target: ZtcSharedRuntimeTarget = defaultTarget()

@@ -13,7 +13,7 @@ export function buildZtcDemoCardPayload(t: Translate): Record<string, unknown> {
     status: 'ok',
     span: 2,
     pinned: true,
-    tags: ['demo', 'metrics'],
+    tags: ['demo', 'metrics', 'playbook-sample'],
     blocks: [
       {
         type: 'metrics',

@@ -1952,10 +1952,10 @@
           "prRouteName": "CI 失敗時喚醒審閱員工",
           "prPrompt": "偵測到 PR 檢查失敗（{{subject}}），詳情：{{result}}。請分析失敗日誌並協助修復。",
           "applyFailed": "裝配該玩法失敗。",
-          "demoCardTitle": "1. 體驗 Hark 互動式指標卡片",
-          "demoCardDesc": "一鍵建立包含 KPI 迷你折線、可點擊下鑽多序列曲線與可排序表格的即時卡片，立即體驗點擊任意資料點檢視詳情與觸發動作。",
+          "demoCardTitle": "1. 體驗簡報互動式指標卡片",
+          "demoCardDesc": "一鍵建立包含 KPI 迷你折線、可點擊下鑽多序列曲線與可排序表格的簡報即時卡片，立即體驗點擊任意資料點檢視詳情與觸發動作。",
           "demoCardAction": "一鍵產生範例卡片",
-          "demoCardDone": "已產生範例卡片，正在切換至「總覽與卡片」檢視。",
+          "demoCardDone": "已產生範例卡片，正在切換至「簡報」檢視。",
           "failureTriageTitle": "2. 例行任務/Worker 失敗自動喚醒排查員工",
           "failureTriageDesc": "當任意排程例行任務或背景 Worker 異常失敗時，自動攜帶錯誤摘要喚醒你指定的員工立刻分析定位，告別人工盯日誌。",
           "failureTriageAction": "一鍵啟用故障排查聯動",
@@ -1968,7 +1968,7 @@
           "sharedBrainTitle": "4. 初始化全員共享大腦（SOUL + 記憶）",
           "sharedBrainDesc": "將回覆語言、程式碼規範與常用目錄寫入全域共享指令與記憶，現有與新建員工下一輪對話即自動熱更新生效。",
           "sharedBrainAction": "一鍵寫入中文預設共享偏好",
-          "sharedBrainDone": "已向全域共享記憶寫入基礎協作偏好，前往「團隊共享中心」可隨時編輯。",
+          "sharedBrainDone": "已向全域共享記憶寫入基礎協作偏好，前往「共享大腦」可隨時編輯。",
           "gitPrTitle": "5. 本機 Git 變動 / PR 檢查聯動",
           "gitPrDesc": "無需雲端 Webhook：監聽本機 Git 存放庫變動或 PR CI 檢查完成後，自動提醒指定員工總結變更或排查 CI 失敗。",
           "gitPrAction": "一鍵啟用 PR 檢查失敗提醒",
@@ -1977,10 +1977,10 @@
           "localWebhookDesc": "開啟僅監聽 127.0.0.1 的本機 HTTP 接收端，讓 Python 訓練腳本或本機 CI 用一行 curl 把指標即時推送至 Pelago 圖表卡片。",
           "localWebhookAction": "一鍵開啟本機接收端並複製範例",
           "localWebhookDone": "已開啟本機 Webhook 並複製了測試 curl 指令。",
-          "hierarchyTitle": "7. 層級故障/逾時自動上報直屬上級（$manager）",
-          "hierarchyDesc": "當任意下級委派失敗、看門狗逾時或阻塞升級時，自動沿組織彙報樹零 Token 喚醒其直屬活躍上級（$manager）介入接管。",
-          "hierarchyAction": "一鍵啟用 $manager 上報聯動",
-          "hierarchyDone": "已建立「下級故障/逾時自動喚醒直屬上級」聯動規則。",
+          "hierarchyTitle": "7. 層級故障/逾時升級簡報卡片（零 Token）",
+          "hierarchyDesc": "當任意下級委派失敗、逾時停滯或升級時，零 Token 記錄至共享簡報升級卡片（直屬上級由委派監督器自動通知，避免重複喚醒）。",
+          "hierarchyAction": "一鍵啟用升級簡報卡片",
+          "hierarchyDone": "已啟用零 Token 層級故障/逾時升級簡報卡片規則。",
           "needBotHint": "請先至少建立一名員工，或先建立規則後再於編輯頁選擇目標員工。"
         }
       },
@@ -1992,7 +1992,7 @@
         "card4Desc": "自由編排總裁助理、多級部門與小組彙報線（支援模式 A/B/C 放權與審計回滾），下級靜默完成自動收割、異常零 Token 極速冒泡。",
         "card1Title": "全員工共享大腦與工具",
         "card1Desc": "全域指令、共享記憶、共享技能、宿主 MCP 與 Google 授權全部預設共享，新建員工開箱即用且支援單員工按需靜音。",
-        "card2Title": "Hark 風格即時互動卡片",
+        "card2Title": "即時互動簡報卡片",
         "card2Desc": "員工可隨時刷新折線/面積/柱狀/圓餅圖與可排序表格，點擊任意資料點即可側滑下鑽詳情與觸發操作。",
         "card3Title": "回傳值驅動事件引擎",
         "card3Desc": "任務結束後依 JSON 回傳值自動喚醒指定員工或零 Token 更新圖表，支援積木式設定與本機 Webhook。",
@@ -2156,7 +2156,12 @@
         "revealFailed": "取得驗證權杖失敗。",
         "copyFailed": "複製 curl 指令失敗。",
         "copyPowerShell": "複製 PowerShell",
-        "powershellCopied": "已複製本地 Webhook PowerShell 指令。"
+        "powershellCopied": "已複製本地 Webhook PowerShell 指令。",
+        "hide": "隱藏",
+        "copyToken": "複製權杖",
+        "tokenCopied": "已複製本機 Webhook 權杖。",
+        "tokenUnavailable": "目前無法取得 Webhook 權杖。",
+        "copyTokenFailed": "複製 Webhook 權杖失敗。"
       },
       "trace": {
         "srTitle": "事件因果追蹤",
@@ -2226,10 +2231,11 @@
           "delegation.batch.completed": "平行批次全部彙總完成",
           "pipeline.run.started": "產線已啟動",
           "pipeline.run.completed": "產線已完成",
-          "pipeline.run.failed": "產線失敗",
+          "pipeline.run.failed": "產線執行失敗",
           "pipeline.run.paused": "產線已暫停",
           "pipeline.step.completed": "產線步驟完成",
-          "pipeline.gate.failed": "產線門控未通過"
+          "pipeline.gate.failed": "產線品質門未通過",
+          "pipeline.run.canceled": "產線已取消"
         },
         "route": {
           "namePlaceholder": "動作名稱（例如：分數偏低時喚醒除錯員工）",
@@ -2311,8 +2317,8 @@
           "imTitlePlaceholder": "卡片標題範本（選填）",
           "imMessagePlaceholder": "傳送至擁有者私訊的訊息範本（支援 {{result.*}}、{{payload.*}}）",
           "actionRunPipeline": "執行 SOP 產線",
-          "selectPipeline": "選擇 SOP 流水線…",
-          "noPipelinesHint": "目前主機尚未部署 SOP 流水線 — 請手動輸入流水線 ID，或先在「SOP 流水線」中部署藍圖。",
+          "selectPipeline": "選擇 SOP 產線…",
+          "noPipelinesHint": "目前主機尚未部署 SOP 產線 — 請手動輸入產線 ID，或先在「SOP 產線」中部署藍圖。",
           "addInputField": "新增欄位",
           "cwdPlaceholder": "工作區內子目錄（選填）",
           "inputKeyPlaceholder": "輸入鍵名",
@@ -2375,7 +2381,7 @@
         "topicSaved": "已儲存專題 memory/{{topic}}",
         "topicLoadFailed": "無法載入專題知識檔案",
         "topicSaveFailed": "儲存專題知識檔案失敗",
-        "topicNameInvalid": "專題名稱僅支援字母、數字、連字號或底線。",
+        "topicNameInvalid": "專題名稱不能為空，也不能包含路徑分隔符號或非法檔案名稱字元。",
         "topicCreated": "已建立專題 memory/{{topic}}",
         "topicDeleted": "已刪除專題 memory/{{topic}}",
         "topicDeleteFailed": "刪除專題知識檔案失敗",
@@ -2383,7 +2389,18 @@
         "newTopicPlaceholder": "如 architecture",
         "confirmDeleteTopic": "確認刪除",
         "deleteTopicAria": "刪除專題",
-        "topicAlreadyExists": "專題 memory/{{topic}} 已存在，已直接為您開啟。"
+        "topicAlreadyExists": "專題 memory/{{topic}} 已存在，已直接為您開啟。",
+        "editAria": "編輯共用事實",
+        "editInputAria": "編輯共用記憶內容",
+        "saveEditAria": "儲存修改",
+        "edited": "共用記憶已更新",
+        "editFailed": "更新共用記憶失敗",
+        "actorOwner": "創辦人",
+        "actorUndo": "復原操作",
+        "actorBot": "AI 員工",
+        "actorChat": "對話",
+        "actorKept": "自動保留",
+        "actorTidyUp": "自動整理"
       },
       "defaults": {
         "saved": "新建員工共享預設設定已儲存",
@@ -2512,7 +2529,8 @@
         "empty": "請先至少建立一名員工，即可在此編排公司金字塔架構與部門回報線。",
         "ownerRoot": "創辦人（最高決策層）",
         "roleAria": "{{name}} 的組織角色",
-        "managerAria": "{{name}} 的彙報上級"
+        "managerAria": "{{name}} 的彙報上級",
+        "autoFollowManager": "自動（→ {{name}}）"
       },
       "edit": {
         "button": "頭銜與權限",
@@ -2601,7 +2619,8 @@
         "rolledBack": "已回滾",
         "rolledBackToast": "已回滾至變更前設定。",
         "rollbackFailed": "回滾失敗。",
-        "botActorFallback": "員工"
+        "botActorFallback": "員工",
+        "approvedPrefix": "已批准 · {{text}}"
       },
       "delegation": {
         "title": "零 Token 事件驅動委派監管流",
@@ -2643,7 +2662,10 @@
           "escalated": "已向上升級",
           "stalled": "看門狗逾時",
           "canceled": "已中止"
-        }
+        },
+        "dismiss": "關閉",
+        "dismissedToast": "委派已關閉。",
+        "canceledToast": "委派已中止。"
       },
       "reportsToOwnerNamed": "直屬{{owner}}",
       "setAsChiefNamed": "設為{{label}}",
@@ -2739,7 +2761,10 @@
         "tabMemory": "部門記憶",
         "topLevel": "一級直屬（{{chief}} / {{owner}}）",
         "topLevelShort": "一級直屬",
-        "vacantHead": "暫缺"
+        "vacantHead": "暫缺",
+        "accentTeal": "青色",
+        "accentIndigo": "靛紫",
+        "accentEmerald": "翠綠"
       },
       "inspector": {
         "effectiveLine": "實際彙報對象：{{manager}}",
@@ -2840,7 +2865,11 @@
       "role": {
         "member": "成員"
       },
-      "saveBtn": "儲存"
+      "saveBtn": "儲存",
+      "summary": {
+        "enabled": "啟用",
+        "disabled": "停用"
+      }
     },
     "rail": {
       "home": "總控",
@@ -3183,7 +3212,10 @@
         "projectCount": "已新增 {{count}} 個",
         "projectDesc": "同時支援 Git 儲存庫與一般本機資料夾工作區。",
         "addProjectBtn": "新增專案",
-        "nameRequired": "請輸入總裁助理名稱。"
+        "nameRequired": "請輸入總裁助理名稱。",
+        "chiefTitleNamed": "建立或指定你的{{chief}}",
+        "chiefReadyNamed": "已就緒 — {{chief}}：{{name}}",
+        "nameLabelNamed": "{{chief}}名稱"
       },
       "step3": {
         "subtitle": "基礎設定已就緒。確認偏好的介面密度即可開始使用（隨時可在底部狀態列切換）。",
@@ -3217,7 +3249,9 @@
         "failed": "完成工作區初始化失敗。",
         "summaryEngine": "主力引擎",
         "hostChanged": "初始化期間活動主機已切換，請確認選項後重試。",
-        "termsPendingApproval": "組織稱謂變更已依目前治理策略提交審批佇列。"
+        "termsPendingApproval": "組織稱謂變更已依目前治理策略提交審批佇列。",
+        "blueprintBlankNamed": "空白起步（1 名{{chief}}）",
+        "blueprintToastOne": "已部署「{{name}}」（建立 1 個單元）。"
       },
       "theme": {
         "followSystem": "跟隨系統",
@@ -3476,7 +3510,7 @@
       },
       "resetDialog": {
         "title": "恢復全部預設分級？",
-        "desc": "此操作將清除所有自訂檔位、專長標籤、計費覆蓋與萬用字元規則，恢復內建預設設定。",
+        "desc": "將清除所有自訂層級、專長標籤、計費覆寫、萬用字元規則及已設定的層級／專長鏈，並還原內建預設設定。",
         "confirm": "恢復預設"
       },
       "cancel": "取消",
@@ -4256,7 +4290,8 @@
       "agentAsked": "{{bot}} 要求使用 {{agent}}。",
       "agentAskedUnavailable": "{{bot}} 要求使用 {{agent}}，但此電腦無法執行該代理程式。",
       "offerUnavailable": "無法在 {{host}} 上接受此提議。請在該主機上檢查其名稱、代理程式與帳戶。",
-      "staysBehind": "留在發起提議的主機上"
+      "staysBehind": "留在發起提議的主機上",
+      "title": "新建 AI 員工"
     },
     "slack": {
       "setup": {
@@ -4750,9 +4785,9 @@
       }
     },
     "home": {
-      "legacyDemoNotice": "偵測到舊版殘留範例卡片（靜態示範資料，非真實執行統計）。",
+      "legacyDemoNotice": "目前顯示範例示範卡片（靜態示範資料，非真實執行統計）。",
       "removeLegacyDemo": "移除範例卡片",
-      "removeLegacyDemoDone": "已移除舊版範例卡片。",
+      "removeLegacyDemoDone": "已移除範例卡片。",
       "removeLegacyDemoFailed": "移除範例卡片失敗。",
       "askChief": {
         "openChatBtn": "開啟{{label}}對話",
@@ -4762,7 +4797,8 @@
         "resumeBtn": "恢復運作",
         "resumedToast": "已恢復 {{name}} 運作。",
         "resumeFailed": "恢復 {{name}} 失敗。"
-      }
+      },
+      "sampleCardBadge": "範例卡片"
     },
     "playbooks": {
       "sampleBadge": "範例"
@@ -4803,7 +4839,10 @@
       "collapseToRail": "摺疊為頭像軌",
       "hideSidebar": "隱藏側欄",
       "needsAttentionSr": "項待處理",
-      "channelsAndSquads": "頻道與{{squad}}"
+      "channelsAndSquads": "頻道與{{squad}}",
+      "manageEmployeeAria": "管理 {{name}}",
+      "manageEmployee": "管理資料與頭像…",
+      "deleteEmployee": "刪除 / 解僱員工…"
     },
     "topbar": {
       "toggleSidebar": "摺疊/展開公司側欄",
@@ -4889,7 +4928,7 @@
     },
     "statusBarMode": {
       "title": "底部模型額度狀態列",
-      "description": "控制 12 家 AI 模型剩餘額度狀態列的顯示策略：全視圖常駐、僅專案工作區顯示，或隱藏並收進左欄底部「模型額度」膠囊。",
+      "description": "設定底部狀態列的顯示策略：全視圖常駐、僅專案工作區顯示，或隱藏。",
       "menuAria": "模型額度狀態列顯示模式",
       "always": "始終顯示",
       "projectsOnly": "僅專案視圖",
@@ -4945,7 +4984,14 @@
       "officePreviewTruncated": "為保持流暢已截斷預覽，如需完整檢視請使用系統預設應用程式開啟。",
       "emptySlide": "此頁投影片無文字內容。",
       "emptyOfficeDoc": "未能從此文件擷取到文字內容。",
-      "scrollToReveal": "捲動至對應列"
+      "scrollToReveal": "捲動至對應列",
+      "alignmentExact": "精確比對",
+      "alignmentGreater": "範圍比對",
+      "alignmentLesser": "局部比對",
+      "alignmentFuzzy": "近似比對",
+      "alignmentUngrounded": "未落地",
+      "slideNumber": "投影片 {{n}}",
+      "slideIntro": "簡介"
     },
     "ide": {
       "activityBarAria": "工程 IDE 導覽",
@@ -5037,7 +5083,10 @@
       "promptImproveWorkspace": "撰寫或最佳化此資料夾中的文件與程式碼",
       "promptReviewWorkspace": "排查此工作區中的關鍵問題、TODO 或可改進項目",
       "remoteNeedsExternalCli": "Pelago Direct 僅在本地原生工作區執行。對於遠端 SSH 或 WSL 工作區，請在「設定 → 外部代理」中安裝並啟用外部程式設計 CLI（如 Claude Code 或 Codex）。",
-      "reviewChangesTooltip": "檢視目前工作區所有變更的合併 Diff"
+      "reviewChangesTooltip": "檢視目前工作區所有變更的合併 Diff",
+      "activeModeAgentHint": "編輯檔案與執行工具",
+      "activeModePlanHint": "先規劃再編輯",
+      "activeModeAskHint": "唯讀問答"
     },
     "settings": {
       "shellLayoutTitle": "工作台殼層版面",
@@ -5083,7 +5132,8 @@
         "searchProviders": "API 金鑰與自訂廠商",
         "searchProvidersDesc": "為 OpenAI、Anthropic、Gemini、DeepSeek、Ollama、OpenRouter 或本機 Magpie 新增加密 API 金鑰。",
         "searchRouteGroups": "模型路由組與故障轉移",
-        "searchRouteGroupsDesc": "組合多廠商模型與多金鑰池，支援順序、輪詢、智慧、最低價與控速路由策略。"
+        "searchRouteGroupsDesc": "組合多廠商模型與多金鑰池，支援順序、輪詢、智慧、最低價與控速路由策略。",
+        "openStatsBtn": "統計與用量"
       },
       "voice": {
         "description": "使用已設定的語音 API 端點進行語音輸入。"
@@ -5125,11 +5175,33 @@
       },
       "wslCliRegistration": {
         "registerDesc": "在 WSL 內的 ~/.local/bin 中註冊 `{{value0}}`。"
+      },
+      "sourceControlAi": {
+        "scopeCustomized": "已為此存放庫自訂",
+        "scopeGlobal": "使用全域設定",
+        "promptRepoCustom": "存放庫自訂提示詞",
+        "promptDefault": "Pelago 預設提示詞",
+        "promptGlobalCustom": "全域自訂提示詞",
+        "argsNone": "無參數",
+        "argsRepoCustom": "存放庫自訂參數",
+        "argsGlobalCustom": "全域自訂參數",
+        "defaultModelFabricModel": "預設模型矩陣模型",
+        "actions": {
+          "commitMessage": "提交訊息",
+          "pullRequest": "提取要求詳細資訊",
+          "branchName": "分支名稱",
+          "dictationCleanup": "聽寫潤飾",
+          "fixCommitFailure": "修復提交失敗",
+          "fixPushFailure": "修復推送失敗",
+          "fixChecks": "修復檢查失敗",
+          "resolveConflicts": "衝突解決",
+          "resolveComments": "審查意見處理"
+        }
       }
     },
     "cmdJ": {
-      "statusBarAlwaysTitle": "狀態列：始終顯示模型剩餘額度",
-      "statusBarAlwaysDesc": "在所有視圖保留底部模型額度狀態列（膠囊 Dock / 懸浮膠囊 / 緊湊列），即時查看 12 家 AI 模型配額。",
+      "statusBarAlwaysTitle": "狀態列：始終顯示底部狀態列",
+      "statusBarAlwaysDesc": "在所有視圖保留底部狀態列（膠囊 Dock / 懸浮膠囊 / 緊湊列），隨時查看目前工作區與已啟用模型狀態。",
       "statusBarProjectsTitle": "狀態列：僅在專案工作區顯示",
       "statusBarProjectsDesc": "簡報、員工工位與組織圖隱藏狀態列，透過左欄底部膠囊隨時查看額度。",
       "statusBarHiddenTitle": "狀態列：隱藏（改用左欄額度膠囊）",
@@ -5139,7 +5211,7 @@
       "whatsNewTitle": "查看本版更新說明（What’s New）",
       "whatsNewDesc": "離線瀏覽內建的中英雙語 Pelago 版本變更摘要。",
       "quotaStyleDockTitle": "額度列形態：圓角膠囊 Dock",
-      "quotaStyleDockDesc": "在底部外托盤以圓角懸浮膠囊呈現 12 家 AI 模型配額。",
+      "quotaStyleDockDesc": "在底部外托盤以圓角懸浮膠囊呈現目前工作區與已啟用模型狀態。",
       "quotaStyleFloatingTitle": "額度列形態：懸浮磨砂膠囊",
       "quotaStyleFloatingDesc": "左下角懸浮毛玻璃額度膠囊，不佔用底部縱向高度。",
       "quotaStyleCompactTitle": "額度列形態：經典緊湊列",
@@ -5177,7 +5249,7 @@
       "greetMorning": "早安，{{name}}",
       "greetAfternoon": "午安，{{name}}",
       "greetEvening": "晚安，{{name}}",
-      "summaryActive": "{{bots}} 位員工 · {{pending}} 項待審批 · {{running}} 項進行中",
+      "summaryActive": "{{bots}} 位員工 · {{pending}} 項待處理 · {{running}} 項進行中",
       "summaryQuiet": "{{bots}} 位員工就緒 · 一切平穩",
       "filterAllPill": "篩選 · 全部",
       "filterAria": "篩選簡報卡片",
@@ -5185,7 +5257,9 @@
       "filterOwnerGroup": "範圍與員工",
       "filterReset": "重設",
       "filterTagGroup": "標籤",
-      "filterTitle": "篩選卡片"
+      "filterTitle": "篩選卡片",
+      "summaryActiveOne": "{{bots}} 位員工 · {{pending}} 項待處理 · {{running}} 項進行中",
+      "summaryQuietOne": "{{bots}} 位員工就緒 · 一切平穩"
     },
     "warroom": {
       "rosterAria": "頻道成員",
@@ -5217,11 +5291,17 @@
         "roundupPrompt": "@everyone 請簡要同步各自已完成進展、當前阻塞點以及下一步具體動作。"
       },
       "tabsAria": "頻道上下文分區",
-      "unavailableMember": "暫不可用的員工"
+      "unavailableMember": "暫不可用的員工",
+      "artifactsSectionTitle": "核驗產物",
+      "artifactsFallbackHint": "本頻道暫無專屬產物，以下顯示工作區最近產物。",
+      "artifactsLoading": "正在載入核驗產物…",
+      "artifactsEmpty": "暫無核驗產物。頻道成員提取或核驗的交付物將自動彙總於此。",
+      "openAllArtifacts": "前往產物庫",
+      "viewAllArtifactsCount": "檢視全部 {{count}} 份產物"
     },
     "quotaBar": {
       "styleTitle": "額度狀態列形態",
-      "styleDesc": "自由選擇 12 家模型額度列在 Company Desk 中的展示形態（圓角膠囊 Dock、懸浮磨砂膠囊或經典緊湊列）。",
+      "styleDesc": "自由選擇底部狀態列在 Company Desk 中的展示形態（圓角膠囊 Dock、懸浮磨砂膠囊或經典緊湊列）。",
       "styleDock": "圓角膠囊 Dock",
       "styleFloating": "懸浮磨砂膠囊",
       "styleCompact": "經典緊湊列",
@@ -5255,6 +5335,11 @@
         "botUnavailable": "無法在目前主機找到員工 {{name}}。",
         "openSession": "開啟會話",
         "openChat": "開啟對話"
+      },
+      "inspector": {
+        "deleteBtn": "刪除 / 解僱員工",
+        "confirmDeleteBtn": "確認刪除",
+        "deleted": "已移除該員工。"
       }
     },
     "shared": {
@@ -5478,10 +5563,10 @@
       "savingOrder": "正在儲存排序…"
     },
     "digest": {
-      "askChiefBtn": "請幕僚長解讀",
+      "askChiefBtn": "請{{label}}解讀",
       "askChiefFailed": "準備幕僚長解讀草稿失敗。",
-      "askChiefHint": "在幕僚長私訊中預填此真實彙總摘要作為草稿（手動確認後再傳送）",
-      "askChiefNoChief": "請先在組織架構中任命幕僚長",
+      "askChiefHint": "在{{label}}私聊中預填此真實彙總摘要作為草稿（手動確認後再傳送）",
+      "askChiefNoChief": "請先在組織架構中任命{{label}}",
       "chiefPromptLead": "請解讀以下依據真實執行資料彙總的營運簡報，並提出具體可執行的下一步建議：",
       "colEventType": "事件類型",
       "colSubject": "摘要對象",
@@ -5531,7 +5616,9 @@
       "scheduleWeekly": "設為每週例程",
       "subtitlePrefix": "快照時間",
       "weeklyTitle": "每週營運復盤",
-      "weeklyWindow": "近 7 天"
+      "weeklyWindow": "近 7 天",
+      "metricDelegationsFailed": "{{count}} 失敗",
+      "askChiefPaused": "{{name}} 已暫停 — 請先恢復{{label}}再請求解讀"
     },
     "snapshot": {
       "chooseImportBtn": "匯入 .pelago.json…",
@@ -5596,7 +5683,7 @@
         "departments": "{{count}} 個部門",
         "bots": "{{count}} 名員工",
         "topics": "{{count}} 個專題",
-        "pipelines": "{{count}} 條流水線",
+        "pipelines": "{{count}} 條產線",
         "rules": "{{count}} 條規則",
         "facts": "{{count}} 條共享記憶",
         "providers": "{{count}} 個提供商",
@@ -5870,7 +5957,10 @@
         "nativeOnly": "僅原生",
         "nativeOnlyNote": "此底座僅支援原生 CLI，無法透過 Model Fabric 路由。請在下方選擇 Pelago Direct、Claude、Codex 或 Antigravity。",
         "applyCustomModelBtn": "套用",
-        "manualModelAria": "自訂模型 ID"
+        "manualModelAria": "自訂模型 ID",
+        "directDefaultBadge": "內建直連",
+        "directDefaultOption": "使用全域預設 Model Fabric 模型（內建直連）",
+        "warnMissingDirect": "所選供應商已被刪除，請改選其他模型或恢復為全域預設模型。"
       },
       "toggleFailed": "切換供應商狀態失敗。",
       "validation": {
@@ -5964,7 +6054,8 @@
         "regionGlobal": "Lark 國際版（open.larksuite.com）",
         "appIdLabel": "App ID",
         "appSecretLabel": "App Secret",
-        "secretPlaceholder": "輸入飛書應用 App Secret"
+        "secretPlaceholder": "輸入飛書應用 App Secret",
+        "missingCredentials": "請先填寫飛書 App ID 與 App Secret 後再啟用此通道。"
       },
       "telegram": {
         "title": "Telegram 機器人",
@@ -5974,7 +6065,8 @@
         "tokenPlaceholder": "貼上 @BotFather 權杖（123456:ABC...）",
         "useSystemProxyTitle": "沿用桌面系統代理",
         "useSystemProxyDesc": "自動透過系統 / Clash / v2rayN / Surge 代理連線。",
-        "customBaseUrlLabel": "自訂 Bot API 基礎網址 / 鏡像位址（選填）"
+        "customBaseUrlLabel": "自訂 Bot API 基礎網址 / 鏡像位址（選填）",
+        "missingCredentials": "請先填寫 Telegram Bot Token（@BotFather）後再啟用此通道。"
       },
       "pairing": {
         "pairedTitle": "已綁定擁有者私訊",
@@ -6012,7 +6104,8 @@
         "saved": "IM 通道設定已儲存",
         "unpaired": "已解除擁有者私訊綁定",
         "testSent": "測試訊息已送達您的私訊",
-        "briefingSent": "營運晨報已傳送至您的私訊"
+        "briefingSent": "營運晨報已傳送至您的私訊",
+        "savedMissingCredentials": "設定已儲存，但尚未填寫憑證——請補充憑證後再啟用此通道。"
       },
       "hostOffline": "目前主機處於離線狀態，請重新連線主機後再管理 IM 通道設定。"
     },
@@ -6238,7 +6331,7 @@
       "cronNoMatch": "該 Cron 運算式在未來 4 年內不會符合任何日期。",
       "useLocalTz": "本機時區",
       "nextRunsPreview": "接下來 3 次觸發：",
-      "pickSubpipeline": "選擇已有流水線...",
+      "pickSubpipeline": "選擇已有產線...",
       "manualIdOption": "自訂 ID（手動輸入）",
       "pickA2aPeer": "選擇已註冊 A2A 節點...",
       "pickA2aSkill": "選擇遠端技能...",
@@ -6256,9 +6349,9 @@
       "importTooLarge": "藍圖檔案超過 256 KB 大小限制。",
       "importReadFailed": "讀取藍圖檔案失敗。",
       "blueprintImported": "已匯入 SOP 藍圖「{{name}}」。",
-      "importFailed": "匯入流水線藍圖失敗。",
+      "importFailed": "匯入產線藍圖失敗。",
       "importTitle": "匯入 SOP 藍圖（.pelago-pipeline.json）",
-      "importDesc": "載入分享的單條流水線藍圖。內嵌金鑰會自動脫敏，定時計畫預設以關閉狀態匯入。",
+      "importDesc": "載入分享的單條產線藍圖。內嵌金鑰會自動脫敏，定時計畫預設以關閉狀態匯入。",
       "chooseBlueprintFile": "選擇 .pelago-pipeline.json 檔案",
       "importPastePlaceholder": "或直接貼上 `.pelago-pipeline.json` 內容...",
       "nodeCountBadge": "{{n}} 個節點",
@@ -6266,10 +6359,10 @@
       "importSecretsRedacted": "已自動脫敏該藍圖中的 {{n}} 處金鑰或本機路徑引用。",
       "importShellGateWarning": "該藍圖包含本機 Shell 質檢命令，請先仔細審閱 JSON 內容再允許匯入。",
       "allowShellGatesImport": "我已審閱並允許匯入這些 Shell 質檢命令",
-      "importConfirm": "匯入流水線",
+      "importConfirm": "匯入產線",
       "exportedWithRedaction": "已匯出 {{file}}（已自動脫敏 {{n}} 處金鑰/路徑）。",
       "exportedBlueprint": "已匯出藍圖 {{file}}。",
-      "exportFailed": "匯出流水線藍圖失敗。",
+      "exportFailed": "匯出產線藍圖失敗。",
       "bpRiskBranchTitle": "工作日風險分級分支簡報",
       "bpRiskBranchSummary": "評估每日風險訊號並透過 0-Token 條件分支分流：高風險觸發幕僚長升級方案 + IM 告警，常規風險發布靜默簡報。",
       "bpRiskBranchFlow": "@weekdays · 風險評分 → 0-Token 分支 ? [高風險 → 幕僚長+IM | 正常 → 簡報]",
@@ -6279,11 +6372,11 @@
       "bpPartnerA2aFlow": "遠端 A2A 節點 → 本機 0-Token 落地率 >= 95% ↻2 → 可信簡報",
       "importCapabilitiesTitle": "高權限能力提示",
       "importCapabilityRemote": "呼叫外部 A2A 對端節點：{{ids}}",
-      "importCapabilitySubpipeline": "呼叫本地子流水線：{{ids}}",
+      "importCapabilitySubpipeline": "呼叫本地子產線：{{ids}}",
       "importCapabilitySharedSink": "寫入團隊共享大腦記憶或全域即時卡片。",
       "importCapabilityImSink": "發送外部 IM 通知（飛書 / Telegram）。",
       "importCapabilityConcreteBots": "引用了宿主機特定員工 ID：{{ids}}",
-      "importShellGateTransitive": "（透過子流水線 {{id}} 間接呼叫）",
+      "importShellGateTransitive": "（透過子產線 {{id}} 間接呼叫）",
       "bpA2aPeerLabel": "遠端 A2A 對端節點",
       "bpNoA2aPeers": "目前主機尚未註冊已啟用的 A2A 對端。你可以先建立藍圖，待在跨團隊 A2A 中配對後再執行。",
       "pickFileFailed": "無法取得本機檔案路徑。",
@@ -6353,7 +6446,7 @@
       "bpAuditSummaryV2": "零幻覺數值抽取，嚴格 0 未落地門控（最多 2 輪），創辦人簽批後發布即時審計卡片並可選推送 IM 告警。",
       "bpAuditFlowV2": "分析師 (extract_grounded) → 零未落地門 ↻2 → 創辦人審批 → 即時卡片 + IM",
       "requiredKeysLabel": "必填 JSON 鍵（逗號分隔，可選）",
-      "sinkImPairHint": "需要已配對的飛書或 Telegram IM 橋接管道才能發送外部告警；未配對時流水線仍會正常完成並記錄非致命警告。",
+      "sinkImPairHint": "需要已配對的飛書或 Telegram IM 橋接管道才能發送外部告警；未配對時產線仍會正常完成並記錄非致命警告。",
       "sinkFileWorkspaceHint": "路徑相對於執行所選工作區；未選擇工作區時，檔案將儲存至 _shared/exports/。",
       "modelSpecLabel": "固定模型：",
       "modelSpecPlaceholder": "依層級自動路由（或 provider@model，如 openai@gpt-5-mini）",
@@ -6418,7 +6511,44 @@
       "subpipelineInputKey": "子流程輸入鍵",
       "subpipelineInputTemplateEmpty": "尚未設定對應覆寫。新增「鍵 / 範本」配對（例如 topic -> {{prev.summary}}）以向子流程傳遞 {{input.*}} 變數。",
       "subpipelineInputTemplateLabel": "子流程輸入範本對應（選填）",
-      "subpipelineInputValue": "子流程輸入範本"
+      "subpipelineInputValue": "子流程輸入範本",
+      "actions": {
+        "approveWithNote": "帶備註審批",
+        "gateNotePlaceholder": "填寫審批備註或駁回原因..."
+      },
+      "defaultStepTitle": "步驟 {{n}}",
+      "defaultStepPrompt": "根據以下上下文完成本步驟任務：{{prev.summary}}",
+      "defaultRemotePrompt": "分析以下內容並回傳結構化結論：{{prev.summary}}",
+      "sinkKindCard": "簡報卡片",
+      "sinkKindMemory": "寫入記憶",
+      "sinkKindIm": "IM 通知",
+      "sinkKindFile": "寫入檔案",
+      "sinkKindPatchCard": "追加圖表點",
+      "usageSummary": "輸入 {{in}} / 輸出 {{out}}",
+      "usageSummaryCached": "輸入 {{in}} / 輸出 {{out}} · 快取 {{cached}}",
+      "exportedReport": "已匯出 {{file}}。",
+      "exportReportFailed": "匯出執行報告失敗。",
+      "gateReason": {
+        "jsonPassed": "JSON 條件閘門已通過（0 Token）。",
+        "jsonMissingKeys": "缺少必填欄位：{{keys}}",
+        "jsonFailed": "JSON 條件驗證未通過。",
+        "shellSkippedDryRun": "演練評測模式：已略過 Shell 閘門（未執行）。",
+        "shellPassed": "Shell 閘門已通過（結束碼 {{code}}）。",
+        "shellTimedOut": "Shell 閘門執行逾時（{{ms}}ms）。",
+        "shellFailed": "Shell 閘門未通過（結束碼 {{code}}，預期 {{expected}}）：{{detail}}",
+        "awaitingApproval": "等待人工核准：{{title}}",
+        "groundingNoArtifact": "未產生可用於溯源驗證的 VerifiedArtifact。",
+        "groundingMissingArtifacts": "引用的 VerifiedArtifact 遺失或已過期（已找到 {{found}}/{{total}}）。",
+        "groundingSummaryFailed": "無法計算溯源驗證摘要。",
+        "groundingPassed": "已通過 · 溯源率 {{pct}}%（{{grounded}}/{{total}} 條陳述）",
+        "groundingFailed": "溯源驗證未達標：{{detail}}"
+      },
+      "importErrorInvalidJson": "產線藍圖 JSON 語法無效。",
+      "importErrorNotObject": "產線藍圖根節點必須為 JSON 物件。",
+      "importErrorForbiddenKeys": "產線藍圖包含非法原型鍵或超過最大巢狀深度。",
+      "importErrorSchemaInvalid": "產線藍圖格式無效：{{detail}}",
+      "importErrorRedactionInvalid": "去識別化後藍圖驗證失敗：{{detail}}",
+      "importErrorAstInvalid": "產線結構無效：{{detail}}"
     },
     "a2a": {
       "loadFailed": "載入跨團隊 A2A 設定失敗。",
@@ -6497,7 +6627,34 @@
       "skillUnsafeReason": "未發佈至 Agent Card：A2A 技能必須是已啟用且唯讀的 direct_http 流程，不得包含 Shell 閘門、輸出落點、檔案擷取、工具工作階段或遠端 A2A 跳轉。",
       "testRun": "試執行",
       "testRunTooltip": "呼叫遠端技能任務（可能產生遠端模型費用）",
-      "togglePeerEnabled": "啟用節點 {{name}}"
+      "togglePeerEnabled": "啟用節點 {{name}}",
+      "bindHostLocal": "127.0.0.1（僅本機）",
+      "bindHostLan": "0.0.0.0（區域網路）",
+      "pingOkTitle": "{{name}}（連線正常）",
+      "pingSummary": "在線 · {{ms}}ms · {{skills}} 項技能 · {{transport}}（零成本 Agent Card 檢測）",
+      "transportSse": "SSE 串流",
+      "transportJsonRpc": "JSON-RPC",
+      "testRunDefaultPrompt": "來自 Pelago 跨團隊 A2A 的試運行探測。",
+      "taskResultTitle": "{{name}}（{{state}}）",
+      "artifactHeading": "[產物：{{name}}]",
+      "taskState": {
+        "submitted": "已提交",
+        "working": "執行中",
+        "inputRequired": "等待輸入",
+        "completed": "已完成",
+        "failed": "失敗",
+        "canceled": "已取消"
+      },
+      "error": {
+        "unauthorized": "身分認證失敗（HTTP 401），請檢查對端 Bearer 權杖。",
+        "forbidden": "無權存取（HTTP 403），請確認該權杖擁有呼叫此技能的權限。",
+        "notFound": "找不到 Agent Card 或 A2A 介面（HTTP 404），請檢查對端網址。",
+        "privateNetworkBlocked": "預設攔截本機迴路或區域網路位址，請為此節點開啟「允許區域網路/迴路」。",
+        "timeout": "請求遠端 A2A 節點逾時。",
+        "portInUse": "所選連接埠已被其他程序佔用。",
+        "unreachable": "無法連線至遠端 A2A 節點，請確認對端服務已啟動且網路可達。",
+        "invalidCard": "遠端網址未傳回有效的 A2A Agent Card。"
+      }
     },
     "onboarding": {
       "directTitle": "內建 Pelago Direct（自有 API / Ollama）",
@@ -6510,16 +6667,21 @@
         "starterRolesHint": "預置 {{count}} 個初始崗位並指派部門負責人（不消耗自動問候 Token）。"
       },
       "step3": {
-        "briefingAndOrgNote": "從簡報頁向總助下達任務，並可隨時在組織頁檢視部門架構、審批與 FinOps 成本。"
+        "briefingAndOrgNote": "從簡報頁向總助下達任務，並可隨時在組織頁檢視部門架構、審批與 FinOps 成本。",
+        "briefingAndOrgNoteNamed": "從簡報開始向你的{{chief}}下達指令，並可隨時開啟組織架構檢視部門、審批與費用統計。"
       },
       "launch": {
         "blueprintWithBotsToast": "已部署「{{name}}」（{{units}} 個部門，{{bots}} 名員工）。",
         "blueprintBotsOnlyToast": "已為「{{name}}」建立 {{bots}} 名初始員工。",
         "chiefSkippedNoModel": "尚未設定可用模型提供商，已略過自動建立總助。請在「模型與金鑰」中新增後隨時招募。",
-        "fabricNotReadyNotice": "尚未設定可用的 Model Fabric 提供商——請在「模型與金鑰」中新增 API 金鑰或本機模型後再與直連員工對話。"
+        "fabricNotReadyNotice": "尚未設定可用的 Model Fabric 提供商——請在「模型與金鑰」中新增 API 金鑰或本機模型後再與直連員工對話。",
+        "blueprintWithOneUnitOneBotToast": "已部署「{{name}}」（1 個部門，1 名員工）。",
+        "blueprintWithOneBotToast": "已部署「{{name}}」（{{units}} 個部門，1 名員工）。",
+        "blueprintWithOneUnitToast": "已部署「{{name}}」（1 個部門，{{bots}} 名員工）。",
+        "blueprintBotsOnlyToastOne": "已為「{{name}}」建立 1 名初始員工。"
       },
       "theme": {
-        "hintBuiltIn": "內建 Pelago 經典主題（象牙白 / 岩板暗）及精選內建配色，可隨時在「設定 → 外觀」中調整。"
+        "hintBuiltIn": "內建 Pelago 經典主題（象牙白 / 深岩灰）及精選內建配色，可隨時在「設定 → 外觀」中調整。"
       }
     },
     "meta": {
@@ -6640,7 +6802,12 @@
       "willClearPlaceholder": "儲存後將清除原有加密內容",
       "selectAclTarget": "請至少選擇一個部門或員工，或將可見範圍改回「僅創辦人私存」。",
       "copiedPlainToast": "已複製到剪貼簿（使用完畢後請手動清除）。",
-      "copyRecoveryNotes": "複製 2FA / 備註（30 秒後清除）"
+      "copyRecoveryNotes": "複製 2FA / 備註（30 秒後清除）",
+      "auditDetailField": "欄位：{{value}}",
+      "auditDetailCategory": "分類：{{value}}",
+      "auditDetailVisibility": "權限：{{value}}",
+      "auditVisDepartments": "授權部門",
+      "auditVisBots": "授權員工"
     },
     "modal": {
       "botTemplatesCrash": "開啟新增員工彈窗失敗，請重試。"
@@ -6700,7 +6867,12 @@
       "skillInstructionsPlaceholder": "填寫供代理遵循的操作步驟、指令或檢查清單…",
       "skillNameLabel": "技能名稱",
       "skillNamePlaceholder": "發佈檢查清單",
-      "skillSlugLabel": "目錄識別碼 (slug)"
+      "skillSlugLabel": "目錄識別碼 (slug)",
+      "destinationSharedPool": "團隊共用技能池",
+      "destinationCustomFolder": "自訂資料夾…",
+      "sharedPoolDirectHint": "將直接儲存至 {{path}}/{{slug}}/SKILL.md，並立即同步給全部員工。",
+      "autoAsciiSlugHint": "已自動產生英文目錄名「{{slug}}」，你也可以在上方自訂。",
+      "invalidSlugHint": "目錄識別僅支援小寫字母、數字或連字號（如 release-check）。"
     },
     "artifacts": {
       "localTitle": "可信產物",
@@ -6717,7 +6889,7 @@
       "filterUngrounded": "未錨定",
       "producerDirect": "直連模式",
       "producerBot": "AI 員工",
-      "producerPipeline": "流水線",
+      "producerPipeline": "產線",
       "producerRemote": "遠端 A2A",
       "producerManual": "手動",
       "spanCount": "{{count}} 條證據片段",

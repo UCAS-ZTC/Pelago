@@ -1,5 +1,5 @@
 // Dedicated Settings > Models & Keys pane embedding Pelago Model Fabric (API keys, presets, local Magpie & route groups).
-import { ArrowUpRight, Bot, Layers, SlidersHorizontal } from 'lucide-react'
+import { ArrowUpRight, BarChart3, Bot, Layers, SlidersHorizontal } from 'lucide-react'
 import { navigateFromRail } from '@/components/app-rail/app-rail-navigation'
 import { PelagoModelFabricSection } from '@/components/settings/bots/ztc-shared/PelagoModelFabricSection'
 import { Button } from '@/components/ui/button'
@@ -37,6 +37,12 @@ export function ModelsSettingsPane({
     })
   }
 
+  const openStatsPane = (): void => {
+    const store = useAppStore.getState()
+    store.openSettingsTarget({ pane: 'stats', repoId: null, hostScope: hostScope.target })
+    store.openSettingsPage()
+  }
+
   const openExternalAgentsPane = (): void => {
     const store = useAppStore.getState()
     store.openSettingsTarget({ pane: 'agents', repoId: null })
@@ -66,10 +72,16 @@ export function ModelsSettingsPane({
               </p>
             </div>
           </div>
-          <Button type="button" size="xs" variant="outline" onClick={openFullModelHub}>
-            <span>{t('pelago.settings.models.openHubBtn', 'Open Hub')}</span>
-            <ArrowUpRight className="size-3" aria-hidden />
-          </Button>
+          <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
+            <Button type="button" size="xs" variant="outline" onClick={openFullModelHub}>
+              <span>{t('pelago.settings.models.openHubBtn', 'Open Hub')}</span>
+              <ArrowUpRight className="size-3" aria-hidden />
+            </Button>
+            <Button type="button" size="xs" variant="ghost" onClick={openStatsPane}>
+              <BarChart3 className="size-3" aria-hidden />
+              <span>{t('pelago.settings.models.openStatsBtn', 'Stats & Usage')}</span>
+            </Button>
+          </div>
         </div>
 
         {isLocalHost ? (

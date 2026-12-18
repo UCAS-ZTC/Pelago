@@ -1,15 +1,6 @@
 // Top-level Pelago Company Org & Governance panel: Pyramid Org Chart, single-row TopBar controls & adaptive Governance Rail.
-import { useCallback, useMemo, useState } from 'react'
-import {
-  AlertCircle,
-  Building2,
-  GitBranch,
-  Loader2,
-  Plus,
-  RefreshCw,
-  ShieldCheck,
-  SlidersHorizontal
-} from 'lucide-react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { AlertCircle, Loader2, RefreshCw, ShieldCheck } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { useBotHostOffline } from '@/lib/bot-host-views'
@@ -24,6 +15,7 @@ import {
 import { PelagoDepartmentEditorDialog } from './PelagoDepartmentEditorDialog'
 import { PelagoGovernancePolicyCard } from './PelagoGovernancePolicyCard'
 import { PelagoOrgChartCanvas } from './PelagoOrgChartCanvas'
+import { PelagoOrgCompactStrip } from './PelagoOrgCompactStrip'
 import { PelagoOrgGovernanceRail } from './PelagoOrgGovernanceRail'
 import { PelagoOrgOpsDock } from './PelagoOrgOpsDock'
 import { PelagoOrgTerminologyDialog } from './PelagoOrgTerminologyDialog'
@@ -36,6 +28,12 @@ import { PelagoOrgTreeCard } from './PelagoOrgTreeCard'
 import type { PelagoOrgRpcTarget, PelagoOrgStateSnapshot } from './pelago-org-client'
 import { usePelagoOrgTerminology } from './pelago-org-display'
 import { ACTIVE_DELEGATION_STATUSES } from './pelago-org-pyramid-metrics'
+import {
+  consumePelagoOrgRailNavigation,
+  usePendingPelagoOrgRailNavigation,
+  type PelagoOrgRailFocusSection,
+  type PelagoOrgRailTab
+} from './pelago-org-rail-navigation'
 import { usePelagoFinopsPreview } from './use-pelago-finops-preview'
 
 const WIDE_RAIL_MIN_WIDTH = 940
@@ -76,12 +74,47 @@ export function PelagoOrgPanel({
   const [collapsedDeptIds, setCollapsedDeptIds] = useState<Set<string>>(() => new Set())
   const [policyExpanded, setPolicyExpanded] = useState(false)
   const [termsOpen, setTermsOpen] = useState(false)
-  const [auditOpenOverride, setAuditOpenOverride] = useState<boolean | null>(null)
-  const [delegationsOpenOverride, setDelegationsOpenOverride] = useState<boolean | null>(null)
+  const pendingRailNav = usePendingPelagoOrgRailNavigation()
+  const [railTab, setRailTab] = useState<PelagoOrgRailTab>(() => pendingRailNav?.tab ?? 'overview')
+  const [railFocusRequest, setRailFocusRequest] = useState<{
+    section: PelagoOrgRailFocusSection
+    nonce: number
+  } | null>(() =>
+    pendingRailNav?.focus ? { section: pendingRailNav.focus, nonce: pendingRailNav.nonce } : null
+  )
+  const [auditOpenOverride, setAuditOpenOverride] = useState<boolean | null>(() =>
+    pendingRailNav?.tab === 'approvals' && pendingRailNav.focus !== 'delegations' ? true : null
+  )
+  const [delegationsOpenOverride, setDelegationsOpenOverride] = useState<boolean | null>(() =>
+    pendingRailNav?.tab === 'approvals' && pendingRailNav.focus !== 'proposals' ? true : null
+  )
   const [efficiencyOpen, setEfficiencyOpen] = useState(false)
-  const [finopsOpen, setFinopsOpen] = useState(false)
+  const [finopsOpen, setFinopsOpen] = useState(() => pendingRailNav?.tab === 'finops')
   const [previewFinopsSeq, setPreviewFinopsSeq] = useState(0)
   const [cardRefreshSeq, setCardRefreshSeq] = useState(0)
+
+  useEffect(() => {
+    if (!pendingRailNav) {
+      return
+    }
+    setRailTab(pendingRailNav.tab)
+    if (pendingRailNav.focus) {
+      setRailFocusRequest({ section: pendingRailNav.focus, nonce: pendingRailNav.nonce })
+    }
+    if (pendingRailNav.tab === 'approvals') {
+      if (pendingRailNav.focus === 'delegations') {
+        setDelegationsOpenOverride(true)
+      } else if (pendingRailNav.focus === 'proposals') {
+        setAuditOpenOverride(true)
+      } else {
+        setAuditOpenOverride(true)
+        setDelegationsOpenOverride(true)
+      }
+    } else if (pendingRailNav.tab === 'finops') {
+      setFinopsOpen(true)
+    }
+    consumePelagoOrgRailNavigation(pendingRailNav.nonce)
+  }, [pendingRailNav])
 
   const combinedPreviewSeq = refreshSeq + previewFinopsSeq + cardRefreshSeq
   const combinedCardSeq = refreshSeq + cardRefreshSeq
@@ -195,67 +228,20 @@ export function PelagoOrgPanel({
       ) : null}
 
       {!portalControls && !waitingTopBarSlot ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/80 bg-card/80 px-3 py-2 text-2xs">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="flex items-center gap-1.5 font-medium text-foreground">
-              <ShieldCheck className="size-3.5 text-primary" aria-hidden />
-              <span>{policyBadgeText}</span>
-            </span>
-            <span className="text-muted-foreground" aria-hidden>
-              ·
-            </span>
-            <span className="text-muted-foreground tabular-nums">{timeoutText}</span>
-            <span className="text-muted-foreground" aria-hidden>
-              ·
-            </span>
-            <span className="text-muted-foreground">{triageText}</span>
-          </div>
-          <div className="flex flex-wrap items-center gap-1.5">
-            {viewMode === 'list' ? (
-              <>
-                <Button size="xs" variant="outline" onClick={() => setViewMode('pyramid')}>
-                  <GitBranch className="size-3" aria-hidden />
-                  <span>{t('ztc.org.pyramid.viewGraph', 'Org Chart')}</span>
-                </Button>
-                <Button size="xs" onClick={() => setCreateDeptParentId(null)}>
-                  <Plus className="size-3" aria-hidden />
-                  <span>
-                    {t('ztc.org.dept.newBtn', 'New {{unit}}', { unit: terms.departmentLabel })}
-                  </span>
-                </Button>
-              </>
-            ) : null}
-            <Button size="xs" variant="outline" onClick={() => setTermsOpen(true)}>
-              <Building2 className="size-3" aria-hidden />
-              <span>
-                {t('ztc.org.terms.btnLabel', 'Terminology ({{chief}})', {
-                  chief: terms.chiefLabel
-                })}
-              </span>
-            </Button>
-            <Button
-              size="xs"
-              variant={policyExpanded ? 'secondary' : 'outline'}
-              aria-expanded={policyExpanded}
-              onClick={() => setPolicyExpanded((v) => !v)}
-            >
-              <SlidersHorizontal className="size-3" aria-hidden />
-              <span>{t('ztc.org.strip.governanceBtn', 'Governance')}</span>
-            </Button>
-            <Button
-              size="icon-xs"
-              variant="ghost"
-              disabled={loading}
-              aria-label={t('ztc.commandCenter.refresh', 'Refresh dashboard')}
-              onClick={() => void handleRefreshAll()}
-            >
-              <RefreshCw
-                className={cn('size-3', loading && 'animate-spin motion-reduce:animate-none')}
-                aria-hidden
-              />
-            </Button>
-          </div>
-        </div>
+        <PelagoOrgCompactStrip
+          viewMode={viewMode}
+          policyBadgeText={policyBadgeText}
+          timeoutText={timeoutText}
+          triageText={triageText}
+          terms={terms}
+          policyExpanded={policyExpanded}
+          loading={loading}
+          onViewModeChange={setViewMode}
+          onCreateDept={() => setCreateDeptParentId(null)}
+          onOpenTerms={() => setTermsOpen(true)}
+          onTogglePolicy={() => setPolicyExpanded((v) => !v)}
+          onRefresh={() => void handleRefreshAll()}
+        />
       ) : null}
 
       {policyExpanded ? (
@@ -361,6 +347,9 @@ export function PelagoOrgPanel({
             hostOffline={hostOffline}
             isCompanyDesk={isCompanyDesk}
             fillHeight={fillViewport}
+            activeTab={railTab}
+            focusRequest={railFocusRequest}
+            onSelectTab={setRailTab}
             policyBadgeText={policyBadgeText}
             timeoutText={timeoutText}
             refreshSeq={combinedCardSeq}

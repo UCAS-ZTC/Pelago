@@ -1,13 +1,12 @@
 // Unified 256px Executive Atelier left sidebar (department-grouped 2-line roster) & 64px collapsible monogram avatar rail.
 import { useMemo } from 'react'
-import { Brain, Code2, Home, Layers, Network, Plus, Zap } from 'lucide-react'
+import { Brain, Code2, Home, Layers, Network, Zap } from 'lucide-react'
 import { hasMacTrafficLights } from '@/app-shell/chrome/app-window-chrome'
 import { navigateFromRail } from '@/components/app-rail/app-rail-navigation'
 import { openCodeWorkspaceFromRail } from '@/components/app-rail/pelago-code-workspace-switch'
 import { usePelagoPublishedAttention } from '@/components/app-rail/use-pelago-rail-attention'
 import { usePelagoOrgTerminology } from '@/components/pelago-org/pelago-org-display'
 import { useHostBotNeedsYouMap } from '@/components/pelago-org/pelago-team-sidebar-sorting'
-import { openBotTemplates } from '@/components/bots/templates/bot-templates-open'
 import { Badge } from '@/components/ui/badge'
 import { useTranslate } from '@/i18n/use-translate'
 import { openBotHomeTab, useBotHomeWorkspaces } from '@/lib/bot-catalog'
@@ -19,16 +18,14 @@ import type { Bot } from '../../../shared/bot-types'
 import { isBotHome } from '../../../shared/bots/bot-homes'
 import type { BotGroup } from '../../../shared/bots/bot-group'
 import type { ExecutionHostId } from '../../../shared/execution-host/execution-host'
+import type { PelagoDepartmentRecord } from '../../../shared/ztc-bots/pelago-department-schema'
 import logo from '../../../../resources/logo.svg'
 import { PelagoCompanySidebarChannelsSection } from './PelagoCompanySidebarChannelsSection'
 import { PelagoCompanySidebarRail, type PelagoPrimaryNavItem } from './PelagoCompanySidebarRail'
 import { switchPelagoWorkspaceTier } from './pelago-mode-workspace-memory'
+import { PelagoSidebarEmployeesSection } from './PelagoSidebarEmployeeInspectorSheet'
 import { PelagoSidebarFooter } from './PelagoSidebarFooter'
-import {
-  groupPelagoRosterBots,
-  PelagoSidebarBotRow,
-  PelagoSidebarRosterGroupHeader
-} from './PelagoSidebarRosterRows'
+import { groupPelagoRosterBots } from './PelagoSidebarRosterRows'
 
 function runNav(
   fn: (s: ReturnType<typeof useAppStore.getState>) => void,
@@ -48,6 +45,7 @@ export function PelagoCompanySidebar({
   hostId,
   bots,
   groups,
+  departments,
   deptNameById,
   activeBotId,
   activeGroupId,
@@ -66,6 +64,7 @@ export function PelagoCompanySidebar({
   hostId: ExecutionHostId
   bots: readonly Bot[]
   groups: readonly BotGroup[]
+  departments?: readonly PelagoDepartmentRecord[]
   deptNameById?: ReadonlyMap<string, string>
   activeBotId: string | null
   activeGroupId?: string | null
@@ -113,9 +112,10 @@ export function PelagoCompanySidebar({
           leadership: t('pelago.sidebar.groupLeadership', 'Leadership'),
           unassigned: t('pelago.sidebar.groupUnassigned', 'Unassigned')
         },
-        deptNameById
+        deptNameById,
+        departments
       ),
-    [bots, deptNameById, t]
+    [bots, departments, deptNameById, t]
   )
   const flatSortedBots = useMemo(() => rosterGroups.flatMap((group) => group.bots), [rosterGroups])
 
@@ -313,69 +313,24 @@ export function PelagoCompanySidebar({
           })}
         </nav>
 
-        <section className="flex flex-col gap-2.5">
-          <div className="flex items-center justify-between px-2">
-            <span className="text-3xs font-semibold uppercase tracking-wider text-sidebar-foreground/75">
-              {t('pelago.sidebar.employees', 'Employees')}
-              {bots.length > 0 ? ` · ${bots.length}` : ''}
-            </span>
-            <button
-              type="button"
-              aria-label={t('pelago.sidebar.hireEmployee', 'Hire employee')}
-              onClick={() => navAndClose(() => useAppStore.getState().openModal('bot-templates'))}
-              className="rounded p-0.5 text-sidebar-foreground/75 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
-            >
-              <Plus className="size-3.5" aria-hidden />
-            </button>
-          </div>
-
-          {bots.length === 0 ? (
-            <button
-              type="button"
-              data-pelago-hire-first=""
-              onClick={() => navAndClose(() => useAppStore.getState().openModal('bot-templates'))}
-              className="mx-0.5 flex items-center gap-2 rounded-xl border border-dashed border-sidebar-border px-2.5 py-2 text-left text-2xs font-medium text-sidebar-foreground/80 transition-colors hover:border-primary/45 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
-            >
-              <Plus className="size-3.5 shrink-0" aria-hidden />
-              <span>{t('pelago.sidebar.hireFirst', 'Hire first employee')}</span>
-            </button>
-          ) : null}
-          {rosterGroups.map((group) => (
-            <div key={group.id} className="flex flex-col gap-0.5">
-              {group.label ? (
-                <PelagoSidebarRosterGroupHeader
-                  groupId={group.id}
-                  label={group.label}
-                  isEmpty={group.bots.length === 0}
-                  onAddEmployee={(deptId, deptName) =>
-                    navAndClose(() =>
-                      openBotTemplates(undefined, {
-                        departmentId: deptId,
-                        departmentName: deptName,
-                        hostId
-                      })
-                    )
-                  }
-                />
-              ) : null}
-              {group.bots.map((bot) => (
-                <PelagoSidebarBotRow
-                  key={`${bot.hostId}:${bot.id}`}
-                  bot={bot}
-                  terms={terms}
-                  isActive={activeView === 'terminal' && activeBotId === bot.id}
-                  needsYouCount={needsYouByBotId.get(bot.id) ?? 0}
-                  isUnread={unreadByBotKey.get(botRefKey(bot)) === true}
-                  onOpen={() =>
-                    runNav(() => {
-                      void openBotHomeTab(bot)
-                    }, onAfterNavigate)
-                  }
-                />
-              ))}
-            </div>
-          ))}
-        </section>
+        <PelagoSidebarEmployeesSection
+          hostId={hostId}
+          bots={bots}
+          rosterGroups={rosterGroups}
+          departments={departments}
+          terms={terms}
+          activeView={activeView}
+          activeBotId={activeBotId}
+          needsYouByBotId={needsYouByBotId}
+          unreadByBotKey={unreadByBotKey}
+          onOpenBot={(bot) =>
+            runNav(() => {
+              void openBotHomeTab(bot)
+            }, onAfterNavigate)
+          }
+          onHireClick={() => navAndClose(() => useAppStore.getState().openModal('bot-templates'))}
+          onAfterNavigate={onAfterNavigate}
+        />
 
         <PelagoCompanySidebarChannelsSection
           hostId={hostId}

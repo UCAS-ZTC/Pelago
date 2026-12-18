@@ -38,6 +38,7 @@ vi.mock(
 import { PelagoIdeEditorStage } from './PelagoIdeEditorStage'
 import { PelagoIdeNewFileBar } from './PelagoIdeNewFileBar'
 import { createWorkspaceCodeFile, validateNewWorkspaceFilePath } from './pelago-ide-new-file'
+import { setPelagoExperienceMode } from '@/app-shell/appearance/pelago-experience-mode-store'
 
 const initialStoreState = useAppStore.getState()
 
@@ -118,6 +119,7 @@ describe('PelagoIdeEditorStage', () => {
 
   afterEach(() => {
     cleanup()
+    setPelagoExperienceMode('simple')
     useAppStore.setState(initialStoreState, true)
   })
 
@@ -268,5 +270,60 @@ describe('PelagoIdeEditorStage', () => {
     await Promise.resolve()
     await Promise.resolve()
     expect(onClose).not.toHaveBeenCalled()
+  })
+
+  it('[E-01] adds right window-controls inset padding in Zen Mode on non-Mac and uses localized display labels for synthetic diff tabs', () => {
+    const originalUa = navigator.userAgent
+    Object.defineProperty(navigator, 'userAgent', {
+      value: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
+      configurable: true
+    })
+    try {
+      setPelagoExperienceMode('zen')
+      useAppStore.setState({
+        openFiles: [
+          {
+            id: 'wt-1::all-diffs::uncommitted',
+            filePath: '/workspace/demo',
+            relativePath: 'All Changes',
+            worktreeId: 'wt-1',
+            language: 'plaintext',
+            isDirty: false,
+            mode: 'diff',
+            diffSource: 'combined-uncommitted'
+          }
+        ],
+        activeFileId: 'wt-1::all-diffs::uncommitted',
+        activeFileIdByWorktree: { 'wt-1': 'wt-1::all-diffs::uncommitted' }
+      })
+
+      const { rerender } = render(
+        <TooltipProvider>
+          <PelagoIdeEditorStage worktreeId="wt-1" />
+        </TooltipProvider>
+      )
+
+      const tabBar = document.querySelector('[data-pelago-ide-editor-tabs]')
+      expect(tabBar?.className).toContain('pr-[140px]')
+      // Synthetic combined-uncommitted tab renders via getEditorDisplayLabel rather than raw relativePath.
+      const tab = screen.getByRole('tab', { name: 'Uncommitted Changes' })
+      expect(tab).toBeTruthy()
+
+      // Non-Zen mode drops the Zen window-controls inset.
+      setPelagoExperienceMode('pro')
+      rerender(
+        <TooltipProvider>
+          <PelagoIdeEditorStage worktreeId="wt-1" />
+        </TooltipProvider>
+      )
+      expect(document.querySelector('[data-pelago-ide-editor-tabs]')?.className).not.toContain(
+        'pr-[140px]'
+      )
+    } finally {
+      Object.defineProperty(navigator, 'userAgent', {
+        value: originalUa,
+        configurable: true
+      })
+    }
   })
 })

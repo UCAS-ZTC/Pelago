@@ -3,6 +3,7 @@ import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from './dialog'
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from './sheet'
 
 afterEach(cleanup)
 
@@ -98,5 +99,38 @@ describe('DialogHeader close-button spacing', () => {
       .getByRole('heading', { name: 'Busy dialog' })
       .closest('[data-slot="dialog-header"]')
     expect(header?.className).toContain(TITLE_CLOSE_SPACE_CLASS)
+  })
+
+  it('[H-02] disables pointer events while closing on Dialog and Sheet overlays and content', () => {
+    render(
+      <>
+        <Dialog open>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Confirm close</DialogTitle>
+              <DialogDescription>Unsaved changes</DialogDescription>
+            </DialogHeader>
+          </DialogContent>
+        </Dialog>
+        <Sheet open>
+          <SheetContent>
+            <SheetHeader>
+              <SheetTitle>Inspector</SheetTitle>
+              <SheetDescription>Details</SheetDescription>
+            </SheetHeader>
+          </SheetContent>
+        </Sheet>
+      </>
+    )
+
+    const dialogOverlay = document.querySelector('[data-slot="dialog-overlay"]')
+    const dialogContent = document.querySelector('[data-slot="dialog-content"]')
+    const sheetOverlay = document.querySelector('[data-slot="sheet-overlay"]')
+    const sheetContent = document.querySelector('[data-slot="sheet-content"]')
+
+    expect(dialogOverlay?.className).toContain('data-[state=closed]:pointer-events-none!')
+    expect(dialogContent?.className).toContain('data-[state=closed]:pointer-events-none!')
+    expect(sheetOverlay?.className).toContain('data-[state=closed]:pointer-events-none!')
+    expect(sheetContent?.className).toContain('data-[state=closed]:pointer-events-none!')
   })
 })

@@ -90,10 +90,10 @@ export function DepartmentInspectorHeader({
 
 const ACCENT_LABEL_SPEC: Record<PelagoDepartmentAccent, { key: string; fallback: string }> = {
   primary: { key: 'ztc.org.dept.accentPrimary', fallback: 'Brand' },
-  'chart-1': { key: 'ztc.org.dept.accentBlue', fallback: 'Blue' },
-  'chart-2': { key: 'ztc.org.dept.accentGreen', fallback: 'Green' },
+  'chart-1': { key: 'ztc.org.dept.accentTeal', fallback: 'Teal' },
+  'chart-2': { key: 'ztc.org.dept.accentIndigo', fallback: 'Indigo' },
   'chart-3': { key: 'ztc.org.dept.accentAmber', fallback: 'Amber' },
-  'chart-4': { key: 'ztc.org.dept.accentPurple', fallback: 'Purple' },
+  'chart-4': { key: 'ztc.org.dept.accentEmerald', fallback: 'Emerald' },
   'chart-5': { key: 'ztc.org.dept.accentRose', fallback: 'Rose' },
   muted: { key: 'ztc.org.dept.accentNeutral', fallback: 'Neutral' }
 }
@@ -116,6 +116,7 @@ export function DepartmentAccentSwatches({
             <button
               key={token}
               type="button"
+              title={t(spec.key, spec.fallback)}
               aria-label={t(spec.key, spec.fallback)}
               aria-pressed={value === token}
               onClick={() => onChange(token)}

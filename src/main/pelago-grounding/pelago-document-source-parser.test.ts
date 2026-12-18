@@ -2,6 +2,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import iconv from 'iconv-lite'
 import { afterEach, describe, expect, it } from 'vitest'
 import { PelagoArtifactsHost } from '../bots/pelago-artifacts/pelago-artifacts-host'
 import { pdfText } from '../google/google-pdf-text'
@@ -239,5 +240,53 @@ describe('Pelago PDF & CSV/TSV 0-Token Source Grounding', () => {
     )
     expect(scrubbedText).not.toContain('BASE64BODYSECRET')
     expect(scrubbedText.split('\n').length).toBe(pemInput.split('\n').length)
+  })
+
+  it('[C-03] checks untouched GBK Chinese CSV artifacts as fresh (both with rawFileSha256 and legacy fallback)', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'pelago-gbk-csv-'))
+    tempDirs.push(dir)
+    const csvPath = join(dir, 'q4-sales.csv')
+    const gbkContent = '区域,营收,利润率\n华东区,1250000,18.5%\n华南区,980000,15.2%\n'
+    writeFileSync(csvPath, iconv.encode(gbkContent, 'gbk'))
+
+    const parsed = await readGroundedDocumentFile(csvPath, 'q4-sales.csv')
+    expect(parsed.mediaType).toBe('text/csv')
+    expect(parsed.rawFileSha256).toMatch(/^[a-f0-9]{64}$/)
+    expect(parsed.text).toContain('华东区')
+
+    const artifact = verifyClaimsDeterministically({
+      title: 'GBK CSV Audit',
+      producerKind: 'user_manual',
+      source: {
+        kind: 'file',
+        label: 'q4-sales.csv',
+        absolutePath: csvPath,
+        text: parsed.text,
+        mediaType: parsed.mediaType,
+        rawFileSha256: parsed.rawFileSha256
+      },
+      claims: [
+        { extractionClass: 'region', extractionText: '华东区' },
+        { extractionClass: 'revenue', extractionText: '1250000' }
+      ]
+    })
+    expect(artifact.verification.groundedCount).toBe(2)
+
+    const host = new PelagoArtifactsHost({
+      db: { artifacts: () => ({}) as never },
+      notify: () => {}
+    })
+    expect((await host.checkSourceFreshness(artifact))[0]?.status).toBe('fresh')
+
+    // Legacy saved GBK CSV artifact without rawFileSha256 also checks as fresh via encoding-aware decoder.
+    const legacyArtifact = {
+      ...artifact,
+      sources: [{ ...artifact.sources[0]!, rawFileSha256: undefined }]
+    }
+    expect((await host.checkSourceFreshness(legacyArtifact))[0]?.status).toBe('fresh')
+
+    // Modifying the GBK CSV on disk transitions freshness to stale.
+    writeFileSync(csvPath, iconv.encode('区域,营收,利润率\n华东区,1990000,21.0%\n', 'gbk'))
+    expect((await host.checkSourceFreshness(artifact))[0]?.status).toBe('stale')
   })
 })

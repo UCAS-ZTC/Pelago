@@ -3,9 +3,14 @@ import {
   stripControlChars,
   type PelagoDepartmentRecord
 } from '../../../shared/ztc-bots/pelago-department-schema'
-import { listDepartmentDirectBotIds } from '../../../shared/ztc-bots/pelago-department-tree'
+import {
+  ancestorDepartmentsOf,
+  listDepartmentDirectBotIds,
+  listSubtreeDepartmentIds
+} from '../../../shared/ztc-bots/pelago-department-tree'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { runtimeBotGroups } from '../bot-group-runtime'
+import { readZtcSharedDefaults } from '../ztc-shared/ztc-shared-defaults-and-skills'
 
 const MAX_GROUP_MEMBERS = 32
 const MIN_AUTO_CREATE_MEMBERS = 2
@@ -38,6 +43,29 @@ async function withDeptSyncLock<T>(deptId: string, fn: () => Promise<T>): Promis
   }
 }
 
+function listDepartmentSubtreeBotIds(
+  department: PelagoDepartmentRecord,
+  allDepartments: readonly PelagoDepartmentRecord[],
+  bots: ReturnType<OrcaRuntimeService['bots']['list']>
+): string[] {
+  const deptById = new Map(allDepartments.map((entry) => [entry.deptId, entry]))
+  const subtreeIds = [
+    department.deptId,
+    ...listSubtreeDepartmentIds(allDepartments, department.deptId)
+  ]
+  const botIds = new Set<string>()
+  for (const id of subtreeIds) {
+    const node = id === department.deptId ? department : deptById.get(id)
+    if (!node) {
+      continue
+    }
+    for (const botId of listDepartmentDirectBotIds(node, bots)) {
+      botIds.add(botId)
+    }
+  }
+  return [...botIds]
+}
+
 async function runChannelSyncLocked(
   runtime: OrcaRuntimeService,
   deptId: string,
@@ -63,7 +91,20 @@ async function runChannelSyncLocked(
   }
 
   const bots = runtime.bots.list()
-  const memberIds = listDepartmentDirectBotIds(department, bots).slice(0, MAX_GROUP_MEMBERS)
+  const allDepartments =
+    typeof runtime.pelagoOrg.listDepartments === 'function'
+      ? await runtime.pelagoOrg.listDepartments().catch(() => [department])
+      : [department]
+  const memberIds = listDepartmentSubtreeBotIds(department, allDepartments, bots).slice(
+    0,
+    MAX_GROUP_MEMBERS
+  )
+  const sharedDefaults = await readZtcSharedDefaults().catch(() => null)
+  const leaderFirstTriage = sharedDefaults?.chiefGroupTriage !== false
+  const preferredHeadId =
+    leaderFirstTriage && department.headBotId && memberIds.includes(department.headBotId)
+      ? department.headBotId
+      : null
   const groupsRuntime = runtimeBotGroups(runtime)
   const findExisting = () =>
     department.linkedGroupId
@@ -73,6 +114,8 @@ async function runChannelSyncLocked(
   const existing = findExisting()
 
   if (existing) {
+    const prevMeta = await runtime.pelagoOrg.getGroupMeta(existing.id).catch(() => null)
+    const headChanged = (prevMeta?.leaderBotId ?? null) !== (department.headBotId ?? null)
     const syncMeta = () =>
       runtime.pelagoOrg.upsertGroupMeta({
         groupId: existing.id,
@@ -91,7 +134,15 @@ async function runChannelSyncLocked(
       const currentLocalIds = latest.members.map((member) => member.botId)
       const needsRename = latest.name !== safeName
       const canUpdateMembers = memberIds.length >= 1 && !sameIdSet(currentLocalIds, memberIds)
-      if (!needsRename && !canUpdateMembers) {
+      const shouldAlignReplyToHead =
+        preferredHeadId !== null &&
+        headChanged &&
+        (latest.replyMode.kind === 'all' ||
+          (latest.replyMode.kind === 'bot' &&
+            prevMeta?.leaderBotId &&
+            latest.replyMode.botId === prevMeta.leaderBotId)) &&
+        (latest.replyMode.kind !== 'bot' || latest.replyMode.botId !== preferredHeadId)
+      if (!needsRename && !canUpdateMembers && !shouldAlignReplyToHead) {
         await syncMeta()
         return {
           status: memberIds.length === 0 ? 'pending_members' : 'synced',
@@ -104,7 +155,10 @@ async function runChannelSyncLocked(
           groupId: latest.id,
           revision: latest.revision,
           ...(needsRename ? { name: safeName } : {}),
-          ...(canUpdateMembers ? { botIds: memberIds } : {})
+          ...(canUpdateMembers ? { botIds: memberIds } : {}),
+          ...(shouldAlignReplyToHead
+            ? { replyMode: { kind: 'bot' as const, botId: preferredHeadId } }
+            : {})
         })
         await syncMeta()
         return { status: 'synced', groupId: latest.id, memberCount: memberIds.length }
@@ -136,13 +190,20 @@ async function runChannelSyncLocked(
   }
 
   const created = await groupsRuntime.create({ name: safeName, botIds: memberIds })
-  // Switch replyMode to `all` so Pelago's leader-first triage routes unmentioned messages dynamically.
-  if (created.replyMode.kind !== 'all') {
+  // Default auto-synced department channels to the department head when leader-first triage is on.
+  const desiredReplyMode = preferredHeadId
+    ? ({ kind: 'bot', botId: preferredHeadId } as const)
+    : ({ kind: 'all' } as const)
+  const needsReplyModeUpdate =
+    desiredReplyMode.kind === 'bot'
+      ? created.replyMode.kind !== 'bot' || created.replyMode.botId !== desiredReplyMode.botId
+      : created.replyMode.kind !== 'all'
+  if (needsReplyModeUpdate) {
     await groupsRuntime
       .update({
         groupId: created.id,
         revision: created.revision,
-        replyMode: { kind: 'all' }
+        replyMode: desiredReplyMode
       })
       .catch(() => {})
   }
@@ -162,8 +223,8 @@ async function runChannelSyncLocked(
 }
 
 /**
- * Ensures a department with `autoSyncChannel: true` maintains a live `BotGroup` channel once it has
- * at least 2 direct bots (head + members). Serialized per department to prevent duplicate channels.
+ * Ensures a department with `autoSyncChannel: true` maintains a live `BotGroup` channel once its
+ * subtree has at least 2 bots (head + direct/descendant members). Serialized per department to prevent duplicate channels.
  */
 export function syncPelagoDepartmentChannel(
   runtime: OrcaRuntimeService,
@@ -175,12 +236,26 @@ export function syncPelagoDepartmentChannel(
   )
 }
 
-/** Syncs every auto-synced department touched by a set of department IDs (errors logged, never throws). */
+/** Syncs every auto-synced department (and its ancestor divisions) touched by a set of department IDs (never throws). */
 export async function syncAffectedPelagoDepartmentChannels(
   runtime: OrcaRuntimeService,
   deptIds: readonly (string | null | undefined)[]
 ): Promise<void> {
-  for (const deptId of new Set(deptIds.filter((id): id is string => Boolean(id?.trim())))) {
+  const seedIds = [...new Set(deptIds.filter((id): id is string => Boolean(id?.trim())))]
+  if (seedIds.length === 0) {
+    return
+  }
+  const allDepartments =
+    typeof runtime.pelagoOrg.listDepartments === 'function'
+      ? await runtime.pelagoOrg.listDepartments().catch(() => [])
+      : []
+  const expanded = new Set<string>(seedIds)
+  for (const id of seedIds) {
+    for (const ancestor of ancestorDepartmentsOf(allDepartments, id)) {
+      expanded.add(ancestor.deptId)
+    }
+  }
+  for (const deptId of expanded) {
     const dept = await runtime.pelagoOrg.getDepartment(deptId)
     if (!dept || !dept.autoSyncChannel) {
       continue

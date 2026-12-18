@@ -58,6 +58,7 @@ export function buildParallelStepExecution(args: {
   verification: PelagoVerificationSummary | null
   startedAt: number
   finishedAt: number
+  durationMs?: number
 }): PelagoPipelineStepExecution {
   return {
     stepExecId: `pstep_${randomUUID().replace(/-/g, '').slice(0, 12)}`,
@@ -73,7 +74,11 @@ export function buildParallelStepExecution(args: {
     modelUsed: null,
     delegationId: null,
     sessionId: null,
-    input: { joinPolicy: args.joinPolicy, totalBranches: args.node.branches.length },
+    input: {
+      joinPolicy: args.joinPolicy,
+      totalBranches: args.node.branches.length,
+      ...(args.durationMs !== undefined ? { durationMs: args.durationMs } : {})
+    },
     output: args.mergedOutput,
     artifactIds: args.artifactIds,
     verification: args.verification,

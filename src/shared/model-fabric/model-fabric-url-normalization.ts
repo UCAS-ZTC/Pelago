@@ -250,6 +250,48 @@ export function joinGeminiActionEndpoint(
   )
 }
 
+const KNOWN_AUTH_TOKEN_PREFIX_RE =
+  /^(?:sk-|pk-|rk-|gh[pousr]_|github_pat_|glpat-|xox[baprse]-|eyJ|AIza|plg_|AKIA|ya29\.)/
+const AUTH_SCHEME_TOKEN_RE =
+  /\b((?:(?:Proxy-)?Authorization\s*[:=]\s*)?(?:Bearer|Basic|Token|ApiKey)\s+)([A-Za-z0-9._~+/=:-]{6,})(?=$|[\s"',;)}\]])/gi
+
+function looksLikeAuthCredentialToken(token: string, hasAuthHeader: boolean): boolean {
+  if (hasAuthHeader || KNOWN_AUTH_TOKEN_PREFIX_RE.test(token)) {
+    return true
+  }
+  if (token.length < 8) {
+    return false
+  }
+  // Base64 / opaque URL-safe symbols (`~`, `+`, `/`, trailing `=`) or colon-delimited credentials (`id:secret99`).
+  if (/[~+/]/.test(token) || /={1,2}$/.test(token)) {
+    return true
+  }
+  const hasDigit = /\d/.test(token)
+  const hasLetter = /[A-Za-z]/.test(token)
+  const hasTokenPunct = /[_:]|[A-Za-z0-9]\.[A-Za-z0-9]/.test(token)
+  if (hasDigit && hasLetter && (token.length >= 12 || hasTokenPunct || token.includes('-'))) {
+    return true
+  }
+  if (token.length >= 12) {
+    if (hasTokenPunct) {
+      return true
+    }
+    // Base64-encoded credentials without digits/padding (e.g. `dXNlcjpwYXNz`) switch case >= 3 times, unlike prose words.
+    let transitions = 0
+    for (let i = 1; i < token.length; i += 1) {
+      const prevUpper = token.charCodeAt(i - 1) >= 65 && token.charCodeAt(i - 1) <= 90
+      const currUpper = token.charCodeAt(i) >= 65 && token.charCodeAt(i) <= 90
+      if (prevUpper !== currUpper) {
+        transitions += 1
+      }
+    }
+    if (transitions >= 3) {
+      return true
+    }
+  }
+  return false
+}
+
 /** Scrubs API keys/tokens from URLs (including malformed/punctuated URLs) and auth headers. */
 export function scrubUrlSecrets(text: string): string {
   if (!text) {
@@ -281,7 +323,11 @@ export function scrubUrlSecrets(text: string): string {
     }
   })
   return scrubbedUrls
-    .replace(/\b((?:Bearer|Basic|Token|ApiKey)\s+)[^\s"',;)}\]]{6,}/gi, '$1REDACTED')
+    .replace(AUTH_SCHEME_TOKEN_RE, (full, prefix: string, token: string) =>
+      looksLikeAuthCredentialToken(token, /authorization\s*[:=]/i.test(prefix))
+        ? `${prefix}REDACTED`
+        : full
+    )
     .replace(/\b((?:x-api-key|x-goog-api-key|api-key)\s*[:=]\s*)[^\s"',;)}\]]+/gi, '$1REDACTED')
     .replace(/\b(sk-[A-Za-z0-9_-]{10,})/g, 'sk-REDACTED')
     .replace(/\bplg_a2a_[0-9a-f]{24,}\b/gi, 'plg_a2a_REDACTED')

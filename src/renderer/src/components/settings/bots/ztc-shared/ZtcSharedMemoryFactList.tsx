@@ -1,14 +1,36 @@
 // Editorial knowledge fact cards & undoable history list for ZtcSharedMemoryTab.
-import { RotateCcw, Trash2, User } from 'lucide-react'
+import { useState } from 'react'
+import { Check, Pencil, RotateCcw, Trash2, User, X } from 'lucide-react'
 import { BotAvatar } from '@/components/bots/BotAvatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
+import { Input } from '@/components/ui/input'
+import { useIntlLocale, useTranslate, type Translate } from '@/i18n/use-translate'
 import type { BotMemoryFact } from '../../../../../../shared/bot-memory-lines'
 import type { Bot } from '../../../../../../shared/bot-types'
-import type { BotMemoryHistoryRow } from '../../../../../../shared/bots/bot-memory-history'
+import type {
+  BotMemoryAuthor,
+  BotMemoryHistoryRow
+} from '../../../../../../shared/bots/bot-memory-history'
 import type { PelagoMemoryProvenanceRecord } from '../../../../../../shared/ztc-bots/pelago-verified-artifact-contract'
 import { PelagoVerificationBadge } from '@/components/pelago-evidence/PelagoEvidenceDrawer'
+
+export function memoryHistoryActorLabel(author: BotMemoryAuthor, t: Translate): string {
+  switch (author.kind) {
+    case 'owner':
+      return t('ztc.shared.memory.actorOwner', 'Owner')
+    case 'undo':
+      return t('ztc.shared.memory.actorUndo', 'Undo')
+    case 'bot':
+      return t('ztc.shared.memory.actorBot', 'Employee')
+    case 'chat':
+      return t('ztc.shared.memory.actorChat', 'Chat')
+    case 'kept':
+      return t('ztc.shared.memory.actorKept', 'Preserved')
+    case 'tidy-up':
+      return t('ztc.shared.memory.actorTidyUp', 'Tidy-up')
+  }
+}
 
 export function ZtcSharedMemoryFactList({
   totalCount,
@@ -18,6 +40,7 @@ export function ZtcSharedMemoryFactList({
   provenanceByFact,
   disabled,
   onInspectProvenance,
+  onEdit,
   onForget,
   onResetFilters
 }: {
@@ -28,10 +51,44 @@ export function ZtcSharedMemoryFactList({
   provenanceByFact?: Readonly<Record<string, PelagoMemoryProvenanceRecord>>
   disabled: boolean
   onInspectProvenance?: (factText: string, prov: PelagoMemoryProvenanceRecord) => void
+  onEdit?: (factText: string, nextText: string) => Promise<boolean> | void
   onForget: (factText: string) => void
   onResetFilters: () => void
 }): React.JSX.Element {
   const t = useTranslate()
+  const [editingLine, setEditingLine] = useState<number | null>(null)
+  const [editDraft, setEditDraft] = useState('')
+  const [savingEdit, setSavingEdit] = useState(false)
+
+  const startEdit = (fact: BotMemoryFact): void => {
+    setEditingLine(fact.line)
+    setEditDraft(fact.text)
+  }
+
+  const cancelEdit = (): void => {
+    setEditingLine(null)
+    setEditDraft('')
+  }
+
+  const commitEdit = async (fact: BotMemoryFact): Promise<void> => {
+    const trimmed = editDraft.trim()
+    if (!trimmed || !onEdit || savingEdit) {
+      return
+    }
+    if (trimmed === fact.text) {
+      cancelEdit()
+      return
+    }
+    setSavingEdit(true)
+    try {
+      const ok = await onEdit(fact.text, trimmed)
+      if (ok !== false) {
+        cancelEdit()
+      }
+    } finally {
+      setSavingEdit(false)
+    }
+  }
   if (totalCount === 0) {
     return (
       <p className="rounded-xl border border-dashed border-border bg-card/50 px-4 py-8 text-center text-xs text-muted-foreground">
@@ -58,13 +115,56 @@ export function ZtcSharedMemoryFactList({
         const key = fact.source?.toLowerCase()
         const matchedBot = key ? (botById.get(key) ?? botByName.get(key)) : undefined
         const prov = provenanceByFact?.[fact.text]
+        const isEditing = editingLine === fact.line
         return (
           <li
             key={fact.line}
             className="flex items-start justify-between gap-3 rounded-xl border border-border bg-card p-3.5 shadow-2xs transition-colors hover:border-border/90"
           >
             <div className="min-w-0 flex-1 space-y-2">
-              <p className="text-xs leading-relaxed break-words text-foreground">{fact.text}</p>
+              {isEditing ? (
+                <div className="flex items-center gap-1.5">
+                  <Input
+                    density="compact"
+                    value={editDraft}
+                    disabled={disabled || savingEdit}
+                    aria-label={t('ztc.shared.memory.editInputAria', 'Edit shared memory fact')}
+                    onChange={(event) => setEditDraft(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter') {
+                        event.preventDefault()
+                        void commitEdit(fact)
+                      } else if (event.key === 'Escape') {
+                        cancelEdit()
+                      }
+                    }}
+                    className="min-w-0 flex-1"
+                    autoFocus
+                  />
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="icon-xs"
+                    aria-label={t('ztc.shared.memory.saveEditAria', 'Save fact')}
+                    disabled={disabled || savingEdit || !editDraft.trim()}
+                    onClick={() => void commitEdit(fact)}
+                  >
+                    <Check className="size-3.5" aria-hidden />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-xs"
+                    aria-label={t('pelago.common.cancel', 'Cancel')}
+                    disabled={savingEdit}
+                    onClick={cancelEdit}
+                  >
+                    <X className="size-3.5" aria-hidden />
+                  </Button>
+                </div>
+              ) : (
+                <p className="text-xs leading-relaxed break-words text-foreground">{fact.text}</p>
+              )}
               <div className="flex min-w-0 flex-wrap items-center gap-2 text-3xs text-muted-foreground">
                 {matchedBot ? (
                   <span
@@ -96,16 +196,32 @@ export function ZtcSharedMemoryFactList({
                 ) : null}
               </div>
             </div>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-xs"
-              aria-label={t('ztc.shared.memory.removeAria', 'Remove shared fact')}
-              disabled={disabled}
-              onClick={() => onForget(fact.text)}
-            >
-              <Trash2 className="size-3.5 text-muted-foreground" aria-hidden />
-            </Button>
+            {!isEditing ? (
+              <div className="flex shrink-0 items-center gap-0.5">
+                {onEdit ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-xs"
+                    aria-label={t('ztc.shared.memory.editAria', 'Edit shared fact')}
+                    disabled={disabled}
+                    onClick={() => startEdit(fact)}
+                  >
+                    <Pencil className="size-3.5 text-muted-foreground" aria-hidden />
+                  </Button>
+                ) : null}
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label={t('ztc.shared.memory.removeAria', 'Remove shared fact')}
+                  disabled={disabled}
+                  onClick={() => onForget(fact.text)}
+                >
+                  <Trash2 className="size-3.5 text-muted-foreground" aria-hidden />
+                </Button>
+              </div>
+            ) : null}
           </li>
         )
       })}
@@ -142,7 +258,7 @@ export function ZtcSharedMemoryHistoryList({
             >
               <div className="min-w-0 flex-1">
                 <span className="font-mono text-2xs text-muted-foreground">
-                  {new Date(row.at).toLocaleString(locale)} · {row.by.kind}
+                  {new Date(row.at).toLocaleString(locale)} · {memoryHistoryActorLabel(row.by, t)}
                 </span>
                 <p className="truncate text-foreground">
                   {row.change.added.length > 0 ? `+${row.change.added.length} ` : ''}

@@ -142,10 +142,17 @@ export function PelagoBlueprintDeployDialog({
               {includeStarterRoles ? (
                 <div className="mt-2.5 space-y-1.5 border-t border-border/70 pt-2.5">
                   {roles.map((spec) => {
-                    const resolvedDeptId = existingDeptIdBySpec.get(spec.deptId) ?? null
-                    const present = isStarterRoleAlreadyPresent(spec, resolvedDeptId, bots, t)
                     const effectiveRole =
                       spec.role === 'chief' && hasExistingChief ? 'lead' : spec.role
+                    const targetSpecDeptId =
+                      effectiveRole === 'chief' ? null : (spec.deptId ?? spec.fallbackDeptId ?? null)
+                    const resolvedDeptId = targetSpecDeptId
+                      ? (existingDeptIdBySpec.get(targetSpecDeptId) ?? null)
+                      : null
+                    const present = isStarterRoleAlreadyPresent(spec, resolvedDeptId, bots, t)
+                    const unitLabel = targetSpecDeptId
+                      ? (deptNameById.get(targetSpecDeptId) ?? targetSpecDeptId)
+                      : t('ztc.org.dept.topLevelShort', 'Top-level')
                     return (
                       <div
                         key={spec.roleId}
@@ -158,7 +165,7 @@ export function PelagoBlueprintDeployDialog({
                               <span className="text-3xs">{roleLabel(effectiveRole)}</span>
                             </Badge>
                             <span className="text-3xs font-normal text-muted-foreground">
-                              {deptNameById.get(spec.deptId) ?? spec.deptId}
+                              {unitLabel}
                             </span>
                           </div>
                           <p className="text-3xs text-muted-foreground">

@@ -74,4 +74,68 @@ describe('PelagoProposalsAndAuditCard bot.create rollback visibility', () => {
     fireEvent.click(btn)
     expect(rollbackMock).toHaveBeenCalledWith('A-1', { kind: 'local' })
   })
+
+  it('formats distinct localized proposal/audit summaries and wraps JSON snapshot diff blocks (G-05 & G-06)', () => {
+    const { container } = render(
+      <PelagoProposalsAndAuditCard
+        target={{ kind: 'local' }}
+        proposals={[
+          {
+            proposalId: 'P-1',
+            actorBotId: 'chief-1',
+            actorBotName: 'Chief',
+            authorizedByBotId: null,
+            delegationId: null,
+            action: 'shared_soul.set',
+            targetId: 'global',
+            summary: 'Update shared global bot instructions (SOUL.md)',
+            reason: null,
+            payloadJson: JSON.stringify({ text: '# Tone Rules\nRespond concisely' }),
+            status: 'pending',
+            decisionNote: null,
+            decidedAt: null,
+            createdAt: 1_700_000_000_000
+          },
+          {
+            proposalId: 'P-2',
+            actorBotId: 'chief-1',
+            actorBotName: 'Chief',
+            authorizedByBotId: null,
+            delegationId: null,
+            action: 'shared_defaults.set',
+            targetId: 'global',
+            summary: 'Update shared global bot defaults',
+            reason: null,
+            payloadJson: JSON.stringify({ defaults: { chiefGroupTriage: true } }),
+            status: 'pending',
+            decisionNote: null,
+            decidedAt: null,
+            createdAt: 1_700_000_000_001
+          }
+        ]}
+        audits={[
+          makeAudit({
+            auditId: 'A-2',
+            action: 'shared_defaults.set',
+            summary: '[Approved P-2] Update shared global bot defaults',
+            beforeJson: JSON.stringify({ defaults: { chiefGroupTriage: false } }),
+            afterJson: JSON.stringify({ defaults: { chiefGroupTriage: true } })
+          })
+        ]}
+        onChanged={vi.fn(async () => {})}
+      />
+    )
+
+    expect(screen.getByText('Update Shared SOUL · Tone Rules')).toBeTruthy()
+    expect(screen.getByText('Update Shared Defaults · chiefGroupTriage')).toBeTruthy()
+    expect(screen.getByText('Approved · Update Shared Defaults · chiefGroupTriage')).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: /Snapshot/i }))
+    const preBlocks = container.querySelectorAll('pre')
+    expect(preBlocks.length).toBeGreaterThanOrEqual(2)
+    for (const pre of preBlocks) {
+      expect(pre.className).toContain('whitespace-pre-wrap')
+      expect(pre.className).toContain('break-all')
+    }
+  })
 })

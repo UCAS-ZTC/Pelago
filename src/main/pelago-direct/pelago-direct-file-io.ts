@@ -83,7 +83,11 @@ function isPlausibleDecodedText(text: string): boolean {
   return badControls <= limit
 }
 
-function decodeDirectTextBuffer(buf: Buffer, targetPath: string, displayPath: string): string {
+export function decodeDirectTextBuffer(
+  buf: Buffer,
+  targetPath: string,
+  displayPath: string
+): string {
   const ext = (extname(displayPath) || extname(targetPath)).toLowerCase()
   const modernExt = LEGACY_OFFICE_MODERN_EXT[ext]
   if (modernExt && hasOle2CompoundHeader(buf)) {
@@ -135,11 +139,11 @@ function normalizeWinRealpath(target: string): string {
   return target.replace(/^\\\\\?\\/, '').toLowerCase()
 }
 
-export async function readDirectRegularTextFile(
+export async function readDirectRegularTextFileWithBytes(
   targetPath: string,
   displayPath: string,
   maxBytes: number = MAX_DIRECT_READ_FILE_BYTES
-): Promise<string> {
+): Promise<{ text: string; rawBytes: Buffer }> {
   const fsTarget = windowsFsPath(targetPath)
   const isWin = process.platform === 'win32'
   let preLstat: Awaited<ReturnType<typeof lstat>> | null = null
@@ -169,11 +173,19 @@ export async function readDirectRegularTextFile(
         throw new PathSandboxError(`Refusing read: "${displayPath}" changed during open.`)
       }
     }
-    const buf = await readLocalFileBounded(handle, maxBytes, Number(stats.size))
-    return decodeDirectTextBuffer(buf, targetPath, displayPath)
+    const rawBytes = await readLocalFileBounded(handle, maxBytes, Number(stats.size))
+    return { text: decodeDirectTextBuffer(rawBytes, targetPath, displayPath), rawBytes }
   } finally {
     await handle.close()
   }
+}
+
+export async function readDirectRegularTextFile(
+  targetPath: string,
+  displayPath: string,
+  maxBytes: number = MAX_DIRECT_READ_FILE_BYTES
+): Promise<string> {
+  return (await readDirectRegularTextFileWithBytes(targetPath, displayPath, maxBytes)).text
 }
 
 export async function readDirectPriorForWrite(

@@ -265,11 +265,16 @@ export class PelagoDirectSessionAdapter implements StructuredAgentRuntimeAdapter
   }
 
   /** CLI-free independent text generation (e.g. automatic chat naming) over Model Fabric `completeIrText`. */
-  generateText: NonNullable<StructuredAgentSessionAdapter['generateText']> = (input) =>
-    generateDirectShortText({
-      ...input,
+  generateText: NonNullable<StructuredAgentSessionAdapter['generateText']> = (input) => {
+    const sid = input.sessionId
+    const rec = sid ? this.deps.readRecord(sid) : null
+    const bot = sid && rec ? (this.deps.readBotForSession?.(sid, rec) ?? null) : null
+    return generateDirectShortText({
+      ...input, botId: bot?.id, explicitUserModelOption: sid ? this.sessions.get(sid)?.selected.get('model') : undefined,
+      recordModelFabric: rec?.modelFabric, botModelFabric: bot?.modelFabric, savedModelOption: rec?.options?.model,
       globalDefaultModelFabric: this.deps.readGlobalDefaultModelFabric?.()
     })
+  }
 
   holdsDispatch = (id: string): boolean => this.sessions.get(id)?.holdsDispatch ?? false
   heldSends = (id: string): ReadonlySet<string> | undefined => this.sessions.get(id)?.heldSends
@@ -278,10 +283,8 @@ export class PelagoDirectSessionAdapter implements StructuredAgentRuntimeAdapter
     !this.sessions.get(id) || this.sessions.get(id)!.closed || !this.sessions.get(id)!.holdsDispatch
       ? 'idle'
       : 'busy'
-  holdsLiveProviderProcess = (id: string, generation: string): boolean => {
-    const session = this.sessions.get(id)
-    return Boolean(session && session.deps.generation === generation && !session.closed)
-  }
+  holdsLiveProviderProcess = (id: string, generation: string): boolean =>
+    this.sessions.get(id)?.deps.generation === generation && !this.sessions.get(id)?.closed
 
   closeSession = (id: string): Promise<boolean> => this.closeAndRemove(id, true)
   forceCloseSession = (id: string): Promise<boolean> =>

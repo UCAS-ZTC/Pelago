@@ -10,19 +10,21 @@ import {
   isPelagoIdeDedicatedEditorActive,
   requestPelagoIdeNarrowSheet,
   setPelagoIdeBottomTab,
+  setPelagoIdeLeftOpen,
   setPelagoIdeLeftTab,
   subscribePelagoIdeNarrowSheetRequests,
   togglePelagoIdeLeftOpen,
   togglePelagoIdeRightAgentOpen,
   type PelagoIdeLayoutState
 } from './pelago-ide-layout-store'
+import {
+  computePelagoIdeWidthBudget,
+  IDE_COMPACT_VIEWPORT_MAX_WIDTH,
+  type PelagoIdeWidthBudget
+} from './pelago-ide-width-budget'
 import { setPelagoProjectsTreeOpen } from './pelago-shell-preferences'
 
-const MIN_CENTER_WIDTH = 320
-const MIN_LEFT_WIDTH = 188
-const MAX_LEFT_WIDTH = 420
-const MIN_RIGHT_WIDTH = 280
-const MAX_RIGHT_WIDTH = 560
+export { computePelagoIdeWidthBudget, IDE_COMPACT_VIEWPORT_MAX_WIDTH }
 
 let activeLeftSidebarToggleHandler: (() => void) | null = null
 
@@ -46,15 +48,12 @@ export function invokePelagoLeftSidebarToggle(): boolean {
 export function usePelagoIdeWidthBudget(
   ideLayout: PelagoIdeLayoutState,
   enabled: boolean
-): {
-  leftWidth: number
-  rightWidth: number
-  maxLeftWidth: number
-  maxRightWidth: number
-} {
+): PelagoIdeWidthBudget {
   const [viewportWidth, setViewportWidth] = useState(() =>
     typeof window !== 'undefined' ? window.innerWidth : 1440
   )
+  const autoCollapsedLeftRef = useRef(false)
+  const wasCompactRef = useRef(false)
 
   useEffect(() => {
     if (!enabled || typeof window === 'undefined') {
@@ -66,42 +65,32 @@ export function usePelagoIdeWidthBudget(
     return () => window.removeEventListener('resize', onResize)
   }, [enabled])
 
-  const available = Math.max(0, viewportWidth - MIN_CENTER_WIDTH)
-  const leftOpen = ideLayout.leftOpen
-  const rightOpen = ideLayout.rightAgentOpen
+  const isCompactViewport = viewportWidth <= IDE_COMPACT_VIEWPORT_MAX_WIDTH
 
-  let leftWidth = ideLayout.leftWidth
-  let rightWidth = ideLayout.rightAgentWidth
-
-  if (leftOpen && rightOpen && leftWidth + rightWidth > available) {
-    const excess = leftWidth + rightWidth - available
-    const rightSlack = Math.max(0, rightWidth - MIN_RIGHT_WIDTH)
-    const takeRight = Math.min(rightSlack, Math.ceil(excess * 0.6))
-    rightWidth -= takeRight
-    const leftSlack = Math.max(0, leftWidth - MIN_LEFT_WIDTH)
-    const takeLeft = Math.min(leftSlack, excess - takeRight)
-    leftWidth -= takeLeft
-    if (leftWidth + rightWidth > available) {
-      const ratio = available / Math.max(1, leftWidth + rightWidth)
-      leftWidth = Math.max(160, Math.floor(leftWidth * ratio))
-      rightWidth = Math.max(220, Math.floor(rightWidth * ratio))
+  useEffect(() => {
+    if (!enabled) {
+      wasCompactRef.current = false
+      autoCollapsedLeftRef.current = false
+      return
     }
-  } else if (leftOpen && !rightOpen) {
-    leftWidth = Math.min(leftWidth, Math.max(MIN_LEFT_WIDTH, available))
-  } else if (rightOpen && !leftOpen) {
-    rightWidth = Math.min(rightWidth, Math.max(MIN_RIGHT_WIDTH, available))
-  }
+    const enteredCompact = isCompactViewport && !wasCompactRef.current
+    const leftCompact = !isCompactViewport && wasCompactRef.current
+    wasCompactRef.current = isCompactViewport
 
-  const maxLeftWidth = Math.min(
-    MAX_LEFT_WIDTH,
-    Math.max(MIN_LEFT_WIDTH, available - (rightOpen ? rightWidth : 0))
-  )
-  const maxRightWidth = Math.min(
-    MAX_RIGHT_WIDTH,
-    Math.max(MIN_RIGHT_WIDTH, available - (leftOpen ? leftWidth : 0))
-  )
+    if (enteredCompact && ideLayout.leftOpen && ideLayout.rightAgentOpen) {
+      autoCollapsedLeftRef.current = true
+      setPelagoIdeLeftOpen(false, false)
+    } else if (isCompactViewport && ideLayout.leftOpen && autoCollapsedLeftRef.current) {
+      autoCollapsedLeftRef.current = false
+    } else if (leftCompact && autoCollapsedLeftRef.current) {
+      autoCollapsedLeftRef.current = false
+      if (!ideLayout.leftOpen) {
+        setPelagoIdeLeftOpen(true, false)
+      }
+    }
+  }, [enabled, ideLayout.leftOpen, ideLayout.rightAgentOpen, isCompactViewport])
 
-  return { leftWidth, rightWidth, maxLeftWidth, maxRightWidth }
+  return computePelagoIdeWidthBudget(ideLayout, viewportWidth)
 }
 
 /** Routes RightSidebar/Explorer/Search/Git/Checks/Ports shortcuts to the 4-pane Engineering IDE when active. */

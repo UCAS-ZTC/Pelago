@@ -1,6 +1,7 @@
 // Action controls bar (Pause, Resume, Approve/Reject with feedback, Cancel, Re-run, Compare Model) for PelagoRunTrajectoryPanel.
 import { useState } from 'react'
 import { Check, Download, FlaskConical, Pause, Play, RotateCcw, Square, X } from 'lucide-react'
+import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Textarea } from '@/components/ui/textarea'
@@ -129,7 +130,9 @@ export function PelagoRunTrajectoryActions({
           <Popover open={feedbackOpen} onOpenChange={setFeedbackOpen}>
             <PopoverTrigger asChild>
               <Button size="xs" variant="outline" disabled={offline || busy}>
-                {t('pelago.pipelines.feedbackResume', 'Feedback & Retry')}
+                {hasPendingGate
+                  ? t('pelago.pipelines.actions.approveWithNote', 'Review with note')
+                  : t('pelago.pipelines.feedbackResume', 'Feedback & Retry')}
               </Button>
             </PopoverTrigger>
             <PopoverContent className="w-72" align="end">
@@ -138,10 +141,17 @@ export function PelagoRunTrajectoryActions({
                   rows={3}
                   value={feedbackNote}
                   onChange={(e) => setFeedbackNote(e.target.value)}
-                  placeholder={t(
-                    'pelago.pipelines.feedbackPlaceholder',
-                    'Add instructions or rejection reason...'
-                  )}
+                  placeholder={
+                    hasPendingGate
+                      ? t(
+                          'pelago.pipelines.actions.gateNotePlaceholder',
+                          'Add approval note or rejection reason...'
+                        )
+                      : t(
+                          'pelago.pipelines.feedbackPlaceholder',
+                          'Add instructions or rejection reason...'
+                        )
+                  }
                 />
                 <div className="flex items-center justify-end gap-1.5">
                   {hasPendingGate ? (
@@ -266,7 +276,20 @@ export function PelagoRunTrajectoryActions({
               <Button
                 size="xs"
                 variant="ghost"
-                onClick={() => downloadPipelineRunReport(run, steps, bots, 'md')}
+                onClick={() => {
+                  try {
+                    const file = downloadPipelineRunReport(run, steps, bots, 'md')
+                    toast.success(
+                      t('pelago.pipelines.exportedReport', 'Exported {{file}}.', { file })
+                    )
+                  } catch (err) {
+                    toast.error(
+                      err instanceof Error
+                        ? err.message
+                        : t('pelago.pipelines.exportReportFailed', 'Failed to export run report.')
+                    )
+                  }
+                }}
               >
                 <Download className="size-3" aria-hidden />
                 {t('pelago.pipelines.exportMarkdown', 'Export .md')}
@@ -274,7 +297,20 @@ export function PelagoRunTrajectoryActions({
               <Button
                 size="xs"
                 variant="ghost"
-                onClick={() => downloadPipelineRunReport(run, steps, bots, 'json')}
+                onClick={() => {
+                  try {
+                    const file = downloadPipelineRunReport(run, steps, bots, 'json')
+                    toast.success(
+                      t('pelago.pipelines.exportedReport', 'Exported {{file}}.', { file })
+                    )
+                  } catch (err) {
+                    toast.error(
+                      err instanceof Error
+                        ? err.message
+                        : t('pelago.pipelines.exportReportFailed', 'Failed to export run report.')
+                    )
+                  }
+                }}
               >
                 <Download className="size-3" aria-hidden />
                 {t('pelago.pipelines.exportJson', 'Export .json')}

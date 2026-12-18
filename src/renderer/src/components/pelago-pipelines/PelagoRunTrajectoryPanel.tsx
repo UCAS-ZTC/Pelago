@@ -149,7 +149,7 @@ export function PelagoRunTrajectoryPanel({
 
       {run ? (
         <PelagoRunTrajectoryActions
-          key={run.runId}
+          key={`actions-${run.runId}`}
           run={run}
           steps={steps}
           bots={bots}
@@ -178,7 +178,7 @@ export function PelagoRunTrajectoryPanel({
         </div>
       ) : (
         <PelagoRunStepTimeline
-          key={selectedRunId}
+          key={`timeline-${selectedRunId}`}
           steps={steps}
           bots={bots}
           artifacts={matchedDetail?.artifacts ?? []}

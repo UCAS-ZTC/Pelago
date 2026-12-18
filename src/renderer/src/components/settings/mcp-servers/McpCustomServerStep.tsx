@@ -113,8 +113,13 @@ export function McpCustomServerStep({
           }
           done(added)
         }}
+        extraFields={
+          <McpPrivateNetworkToggle
+            checked={allowPrivateNetwork}
+            onChange={setAllowPrivateNetwork}
+          />
+        }
       />
-      <McpPrivateNetworkToggle checked={allowPrivateNetwork} onChange={setAllowPrivateNetwork} />
     </div>
   )
 }

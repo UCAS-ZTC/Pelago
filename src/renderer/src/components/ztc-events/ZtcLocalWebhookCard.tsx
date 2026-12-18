@@ -1,6 +1,6 @@
 // Local loopback webhook configuration card (toggle, port, bearer token reveal/rotate, copy curl).
 import { useState } from 'react'
-import { Copy, RotateCw, Webhook } from 'lucide-react'
+import { Copy, Eye, EyeOff, RotateCw, Webhook } from 'lucide-react'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -97,6 +97,37 @@ export function ZtcLocalWebhookCard({
             err instanceof Error
               ? err.message
               : t('ztc.events.webhook.revealFailed', 'Failed to reveal webhook token.')
+          )
+        }
+      },
+      () => setBusy(false)
+    )
+  }
+
+  const handleCopyToken = async () => {
+    setBusy(true)
+    await runWithFinally(
+      async () => {
+        try {
+          let token = revealedToken
+          if (!token) {
+            const res = await getZtcWebhookStatus(true, target)
+            token = res.webhook.token ?? null
+          }
+          if (!token) {
+            throw new Error(
+              t('ztc.events.webhook.tokenUnavailable', 'Webhook bearer token is not available.')
+            )
+          }
+          await navigator.clipboard.writeText(token)
+          toast.success(
+            t('ztc.events.webhook.tokenCopied', 'Copied local webhook bearer token.')
+          )
+        } catch (err) {
+          toast.error(
+            err instanceof Error
+              ? err.message
+              : t('ztc.events.webhook.copyTokenFailed', 'Failed to copy webhook bearer token.')
           )
         }
       },
@@ -218,21 +249,53 @@ export function ZtcLocalWebhookCard({
               <span className="text-muted-foreground">
                 {t('ztc.events.webhook.token', 'Bearer Token')}
               </span>
-              <code className="max-w-40 truncate text-2xs text-foreground">
-                {revealedToken ?? webhook?.tokenPreview ?? '—'}
-              </code>
-            </div>
-            <div className="flex flex-wrap items-center gap-1.5">
               {!revealedToken ? (
-                <Button
-                  size="xs"
-                  variant="outline"
-                  disabled={busy}
-                  onClick={() => void handleRevealToken()}
-                >
-                  {t('ztc.events.webhook.reveal', 'Reveal')}
-                </Button>
+                <code className="max-w-44 truncate text-2xs text-foreground">
+                  {webhook?.tokenPreview ?? '—'}
+                </code>
               ) : null}
+            </div>
+            {revealedToken ? (
+              <code
+                data-testid="ztc-webhook-revealed-token"
+                className="rounded-md border border-border bg-muted/30 p-2 font-mono text-2xs break-all select-all text-foreground"
+              >
+                {revealedToken}
+              </code>
+            ) : null}
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Button
+                size="xs"
+                variant="outline"
+                disabled={busy}
+                onClick={() => {
+                  if (revealedToken) {
+                    setRevealedToken(null)
+                  } else {
+                    void handleRevealToken()
+                  }
+                }}
+              >
+                {revealedToken ? (
+                  <EyeOff className="size-3" aria-hidden />
+                ) : (
+                  <Eye className="size-3" aria-hidden />
+                )}
+                <span>
+                  {revealedToken
+                    ? t('ztc.events.webhook.hide', 'Hide')
+                    : t('ztc.events.webhook.reveal', 'Reveal')}
+                </span>
+              </Button>
+              <Button
+                size="xs"
+                variant="outline"
+                disabled={busy}
+                onClick={() => void handleCopyToken()}
+              >
+                <Copy className="size-3" aria-hidden />
+                <span>{t('ztc.events.webhook.copyToken', 'Copy Token')}</span>
+              </Button>
               <Button
                 size="xs"
                 variant="outline"

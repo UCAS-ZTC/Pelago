@@ -151,6 +151,12 @@ export const BOT_CREATE_METHOD = defineMethod({
       }
     }
 
+    if (departmentId && effectiveParams.org?.role === 'chief') {
+      throw new InvalidArgumentError(
+        `Cannot assign Chief "${effectiveParams.name}" as a regular department member.`
+      )
+    }
+
     if (departmentId && !fromOffer && !botGate) {
       const departments = await runtime.pelagoOrg.listDepartments()
       if (!departments.some((entry) => entry.deptId === departmentId)) {
@@ -197,7 +203,8 @@ export const BOT_CREATE_METHOD = defineMethod({
     if (departmentId) {
       // Assign department & sync reporting line / channel BEFORE first-run kickoff so turn 1 sees the charter & vault ACL.
       try {
-        await applyDepartmentMemberAssign(runtime, departmentId, [bot.id], true)
+        const followDepartmentLine = !params.org?.managerBotId
+        await applyDepartmentMemberAssign(runtime, departmentId, [bot.id], followDepartmentLine)
       } catch (error) {
         await runtime.bots.delete({ botId: bot.id, deleteFolder: true }).catch(() => {})
         throw error

@@ -117,7 +117,7 @@ export function PelagoImPushToggles({
                           onBriefingTimeChange(val)
                         }
                       }}
-                      className="h-6 rounded border border-border bg-card px-1.5 font-mono text-2xs text-foreground"
+                      className="h-7 min-w-36 rounded border border-border bg-card px-2 font-mono text-2xs text-foreground"
                     />
                   </label>
                 ) : null}

@@ -7,6 +7,7 @@ import {
   isPelagoDigestCardId,
   type PelagoDigestPeriod
 } from '../../../../shared/ztc-bots/pelago-operating-digest'
+import type { PelagoOrgTerminology } from '../../../../shared/ztc-bots/pelago-org-terminology'
 import {
   ZTC_CARD_SHARED_OWNER_ID,
   type ZtcCardRecord
@@ -20,6 +21,7 @@ import { PELAGO_CARD_DRAG_MIME, usePelagoCardReorder } from './use-pelago-card-r
 import type { ZtcCardsRuntimeTarget } from './ztc-cards-client'
 
 export const LEGACY_DEMO_CARD_ID = 'ztc-demo-command-metrics'
+export const PLAYBOOK_SAMPLE_CARD_TAG = 'playbook-sample'
 
 function resolveAdaptiveCardsGridClass(
   cards: readonly ZtcCardRecord[],
@@ -84,6 +86,9 @@ export function PelagoCardsSection({
   target,
   offline = false,
   hasChief = false,
+  chiefPaused = false,
+  chiefName = null,
+  rawTerminology,
   digestBusy = false,
   digestUnavailable = false,
   filtersActive = false,
@@ -106,6 +111,9 @@ export function PelagoCardsSection({
   target: ZtcCardsRuntimeTarget
   offline?: boolean
   hasChief?: boolean
+  chiefPaused?: boolean
+  chiefName?: string | null
+  rawTerminology?: PelagoOrgTerminology | null
   digestBusy?: boolean
   digestUnavailable?: boolean
   filtersActive?: boolean
@@ -147,7 +155,10 @@ export function PelagoCardsSection({
     filteredCards,
     onRefreshCards
   })
-  const hasLegacyDemoCard = cards.some((card) => card.cardId === LEGACY_DEMO_CARD_ID)
+  const hasLegacyDemoCard = cards.some(
+    (card) =>
+      card.cardId === LEGACY_DEMO_CARD_ID && !card.tags.includes(PLAYBOOK_SAMPLE_CARD_TAG)
+  )
 
   const disabledReason = offline
     ? t('pelago.cards.reorderOffline', 'Host is offline')
@@ -172,6 +183,10 @@ export function PelagoCardsSection({
                 period={digestPeriod}
                 busy={digestBusy}
                 hasChief={hasChief}
+                chiefPaused={chiefPaused}
+                chiefName={chiefName}
+                hostId={hostId}
+                rawTerminology={rawTerminology}
                 offline={offline || digestUnavailable}
                 onRegenerate={() => onRegenerateDigest(digestPeriod, card.pinned)}
                 onAskChief={() => onAskChiefDigest(digestPeriod)}
@@ -307,7 +322,7 @@ export function PelagoCardsSection({
           <span>
             {t(
               'pelago.home.legacyDemoNotice',
-              'Showing a legacy sample card from an earlier version (sample metrics, not live usage).'
+              'Showing a sample demo card (sample metrics, not live usage).'
             )}
           </span>
           <Button size="xs" variant="outline" disabled={removingDemo} onClick={onRemoveDemoCards}>

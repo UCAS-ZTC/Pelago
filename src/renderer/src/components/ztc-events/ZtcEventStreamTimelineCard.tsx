@@ -8,6 +8,7 @@ import { cn } from '@/lib/class-names'
 import { ellipsizeCodeUnits } from '../../../../shared/text/surrogate-safe-text-slice'
 import type { ZtcEventEnvelope } from '../../../../shared/ztc-events/ztc-event-types'
 import { formatRelativeCardTime } from '../ztc-dashboard/ztc-cards-client'
+import { translateEventTriggerLabel } from './ZtcEventRulePresets'
 
 const PREVIEW_MAX_CHARS = 200
 
@@ -111,7 +112,7 @@ export function ZtcEventStreamTimelineCard({
         ) : (
           <ol className="flex flex-col gap-0.5">
             {events.map((ev, index) => {
-              const triggerLabel = t(`ztc.events.editor.triggerLabels.${ev.type}`, ev.type)
+              const triggerLabel = translateEventTriggerLabel(t, ev.type)
               const preview = previews.get(ev.eventId) ?? ''
               const hasNext = index < events.length - 1
               return (

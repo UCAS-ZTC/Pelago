@@ -8,6 +8,8 @@ import type { GitStatusEntry } from '../../../shared/git/status/git-status-types
 
 const mocks = vi.hoisted(() => ({
   toastWarning: vi.fn(),
+  toastError: vi.fn(),
+  toastSuccess: vi.fn(),
   fabricState: {
     providers: [] as unknown[],
     routeGroups: [] as unknown[],
@@ -18,8 +20,8 @@ const mocks = vi.hoisted(() => ({
 vi.mock('sonner', () => ({
   toast: {
     warning: mocks.toastWarning,
-    error: vi.fn(),
-    success: vi.fn(),
+    error: mocks.toastError,
+    success: mocks.toastSuccess,
     info: vi.fn()
   }
 }))
@@ -78,6 +80,8 @@ const initialStoreState = useAppStore.getState()
 describe('PelagoIdeAgentPanel', () => {
   beforeEach(() => {
     mocks.toastWarning.mockClear()
+    mocks.toastError.mockClear()
+    mocks.toastSuccess.mockClear()
     mocks.fabricState = { providers: [], routeGroups: [], loading: false }
     resetPelagoIdeAgentSessionRegistryForTest()
     useAppStore.setState(initialStoreState, true)
@@ -428,5 +432,155 @@ describe('PelagoIdeAgentPanel', () => {
     fireEvent.click(document.querySelector('[data-pelago-ide-agent-new]') as Element)
     fireEvent.click(document.querySelector('[data-pelago-ide-agent-new-confirm]') as Element)
     expect(screen.queryByTestId('mock-native-chat-view')).toBeNull()
+  })
+
+  it('[E-03 + E-P2-4] copies @file reliably via Electron IPC or execCommand fallback and hides active-file chip for synthetic tabs', async () => {
+    const writeClipboardText = vi.fn().mockResolvedValue(undefined)
+    const originalApi = (window as unknown as { api?: unknown }).api
+    Object.assign(window, { api: { ui: { writeClipboardText } } })
+    try {
+      useAppStore.setState({
+        openFiles: [
+          {
+            id: 'file-1',
+            worktreeId: 'wt-1',
+            filePath: '/repo/src/index.ts',
+            relativePath: 'src/index.ts',
+            language: 'typescript',
+            isDirty: false,
+            mode: 'edit'
+          },
+          {
+            id: 'wt-1::all-diffs::uncommitted',
+            worktreeId: 'wt-1',
+            filePath: '/repo',
+            relativePath: 'All Changes',
+            language: 'plaintext',
+            isDirty: false,
+            mode: 'diff',
+            diffSource: 'combined-all'
+          },
+          {
+            id: 'wt-1::git-graph',
+            worktreeId: 'wt-1',
+            filePath: '/repo',
+            relativePath: 'Git Graph',
+            language: 'plaintext',
+            isDirty: false,
+            mode: 'git-graph'
+          }
+        ],
+        activeFileId: 'file-1',
+        activeFileIdByWorktree: { 'wt-1': 'file-1' }
+      })
+      setPelagoIdeAgentSession({
+        sessionId: 'sess-copy',
+        tabId: 'tab-copy',
+        agent: 'pelago-direct',
+        title: 'Copy Test',
+        hostId: LOCAL_EXECUTION_HOST_ID,
+        worktreeId: 'wt-1'
+      })
+
+      const { rerender } = render(
+        <TooltipProvider>
+          <PelagoIdeAgentPanel worktreeId="wt-1" width={360} />
+        </TooltipProvider>
+      )
+
+      fireEvent.click(document.querySelector('[data-pelago-ide-copy-file-ref]') as Element)
+      await vi.waitFor(() => {
+        expect(writeClipboardText).toHaveBeenCalledWith('@src/index.ts')
+        expect(mocks.toastSuccess).toHaveBeenCalledTimes(1)
+      })
+      expect(mocks.toastError).not.toHaveBeenCalled()
+
+      // Without window.api.ui.writeClipboardText and with rejecting navigator.clipboard, execCommand('copy') succeeds.
+      Object.assign(window, { api: undefined })
+      const execSpy = vi.fn(() => true)
+      Object.defineProperty(document, 'execCommand', { value: execSpy, configurable: true })
+      Object.defineProperty(navigator, 'clipboard', {
+        value: { writeText: vi.fn().mockRejectedValue(new DOMException('Not focused', 'NotAllowedError')) },
+        configurable: true
+      })
+      fireEvent.click(document.querySelector('[data-pelago-ide-copy-file-ref]') as Element)
+      await vi.waitFor(() => {
+        expect(execSpy).toHaveBeenCalledWith('copy')
+        expect(mocks.toastSuccess).toHaveBeenCalledTimes(2)
+      })
+      expect(mocks.toastError).not.toHaveBeenCalled()
+
+      // Synthetic All Changes and Git Graph tabs must NOT render the active-file chip.
+      useAppStore.setState({
+        activeFileId: 'wt-1::all-diffs::uncommitted',
+        activeFileIdByWorktree: { 'wt-1': 'wt-1::all-diffs::uncommitted' }
+      })
+      rerender(
+        <TooltipProvider>
+          <PelagoIdeAgentPanel worktreeId="wt-1" width={360} />
+        </TooltipProvider>
+      )
+      expect(document.querySelector('[data-pelago-ide-active-file-chip]')).toBeNull()
+
+      useAppStore.setState({
+        activeFileId: 'wt-1::git-graph',
+        activeFileIdByWorktree: { 'wt-1': 'wt-1::git-graph' }
+      })
+      rerender(
+        <TooltipProvider>
+          <PelagoIdeAgentPanel worktreeId="wt-1" width={360} />
+        </TooltipProvider>
+      )
+      expect(document.querySelector('[data-pelago-ide-active-file-chip]')).toBeNull()
+    } finally {
+      Object.assign(window, { api: originalApi })
+    }
+  })
+
+  it('[H-01] keeps Agent / Plan / Ask mode selector visible and interactive after Turn 1', () => {
+    setPelagoIdeAgentSession({
+      sessionId: 'sess-mode-1',
+      tabId: 'tab-mode-1',
+      agent: 'pelago-direct',
+      title: 'Refactor Auth',
+      hostId: LOCAL_EXECUTION_HOST_ID,
+      worktreeId: 'wt-1'
+    })
+
+    const { rerender } = render(
+      <TooltipProvider>
+        <PelagoIdeAgentPanel worktreeId="wt-1" width={340} />
+      </TooltipProvider>
+    )
+
+    const modeBar = document.querySelector('[data-pelago-ide-active-mode-bar]')
+    expect(modeBar).not.toBeNull()
+    const trigger = modeBar?.querySelector('[data-pelago-ide-agent-mode-trigger]')
+    expect(trigger).not.toBeNull()
+    expect(trigger?.getAttribute('data-pelago-ide-agent-mode')).toBe('agent')
+
+    updatePelagoIdeAgentComposerDraft(LOCAL_EXECUTION_HOST_ID, 'wt-1', { agentMode: 'plan' })
+    rerender(
+      <TooltipProvider>
+        <PelagoIdeAgentPanel worktreeId="wt-1" width={340} />
+      </TooltipProvider>
+    )
+    expect(
+      document
+        .querySelector('[data-pelago-ide-active-mode-bar] [data-pelago-ide-agent-mode-trigger]')
+        ?.getAttribute('data-pelago-ide-agent-mode')
+    ).toBe('plan')
+
+    updatePelagoIdeAgentComposerDraft(LOCAL_EXECUTION_HOST_ID, 'wt-1', { agentMode: 'ask' })
+    rerender(
+      <TooltipProvider>
+        <PelagoIdeAgentPanel worktreeId="wt-1" width={340} />
+      </TooltipProvider>
+    )
+    const askTrigger = document.querySelector(
+      '[data-pelago-ide-active-mode-bar] [data-pelago-ide-agent-mode-trigger]'
+    )
+    expect(askTrigger?.getAttribute('data-pelago-ide-agent-mode')).toBe('ask')
+    expect(askTrigger?.textContent).toContain('Ask')
   })
 })

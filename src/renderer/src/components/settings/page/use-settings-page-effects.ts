@@ -35,8 +35,10 @@ export function useSettingsPageEffects(
 ): void {
   const {
     activeSectionId,
+    setActiveSectionId,
     setGeneralSubPage,
     setMcpServerSubPage,
+    setSettingsSearchQuery,
     settingsHostScope,
     clearSettingsTarget,
     fetchKeybindings,
@@ -278,6 +280,8 @@ export function useSettingsPageEffects(
     } else if (target.intent === 'add-remote-orca-server') {
       setRemoteServerAddIntentSignal((signal) => signal + 1)
     }
+    setActiveSectionId?.(paneSectionId)
+    setSettingsSearchQuery?.('')
     setMountedSectionIds((previous) => {
       if (previous.has(paneSectionId)) {
         return previous
@@ -303,8 +307,10 @@ export function useSettingsPageEffects(
     setQuickCommandAddIntentSignal,
     setRemoteServerAddIntentSignal,
     consumeSettingsNavigation,
+    setActiveSectionId,
     setGeneralSubPage,
     setMcpServerSubPage,
+    setSettingsSearchQuery,
     settingsHostScope.target,
     setSettingsProjectHostSelection,
     setSshHostAddIntentSignal,

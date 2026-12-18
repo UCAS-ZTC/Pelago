@@ -98,18 +98,32 @@ export function PelagoBriefingHeader({
 
   const summary =
     pendingApprovalCount > 0 || activeDelegationCount > 0
-      ? t(
-          'pelago.briefing.summaryActive',
-          '{{bots}} employees · {{pending}} pending · {{running}} active',
-          {
-            bots: botCount,
-            pending: pendingApprovalCount,
-            running: activeDelegationCount
-          }
-        )
-      : t('pelago.briefing.summaryQuiet', '{{bots}} employees ready · All clear', {
-          bots: botCount
-        })
+      ? botCount === 1
+        ? t(
+            'pelago.briefing.summaryActiveOne',
+            '{{bots}} employee · {{pending}} pending · {{running}} active',
+            {
+              bots: botCount,
+              pending: pendingApprovalCount,
+              running: activeDelegationCount
+            }
+          )
+        : t(
+            'pelago.briefing.summaryActive',
+            '{{bots}} employees · {{pending}} pending · {{running}} active',
+            {
+              bots: botCount,
+              pending: pendingApprovalCount,
+              running: activeDelegationCount
+            }
+          )
+      : botCount === 1
+        ? t('pelago.briefing.summaryQuietOne', '{{bots}} employee ready · All clear', {
+            bots: botCount
+          })
+        : t('pelago.briefing.summaryQuiet', '{{bots}} employees ready · All clear', {
+            bots: botCount
+          })
 
   return (
     <div

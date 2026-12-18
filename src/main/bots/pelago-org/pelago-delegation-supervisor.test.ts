@@ -665,4 +665,75 @@ describe('PelagoDelegationSupervisor (zero-token event-driven supervision)', () 
       ] as never)
     ).toBe('Stopped (process_exited_137)')
   })
+
+  it('allows owner/superior to accept, rework, or close escalated and failed delegations without zombies (G-01)', async () => {
+    const chief = makeBot('chief', 'Chief', { role: 'chief', managerBotId: null })
+    const fe = makeBot('fe', 'Frontend', { role: 'member', managerBotId: 'chief' })
+    const h = createHarness([chief, fe])
+    try {
+      const dEscRework = await h.supervisor.dispatch({
+        issuerBot: null,
+        toBot: 'Frontend',
+        title: 'Escalated then reworked',
+        body: 'Needs guidance.'
+      })
+      await h.supervisor.escalate({
+        callerBot: fe,
+        delegationId: dEscRework.delegationId,
+        reason: 'Missing API schema'
+      })
+      expect(h.store.getDelegation(dEscRework.delegationId)?.status).toBe('escalated')
+
+      const reworked = await h.supervisor.actOnDelegation({
+        callerBot: null,
+        delegationId: dEscRework.delegationId,
+        action: 'reject',
+        feedback: 'Use v2 OpenAPI schema.'
+      })
+      expect(reworked.status).toBe('in_progress')
+      expect(reworked.revisionCount).toBe(1)
+      expect(reworked.lastError).toBeNull()
+
+      const dEscAccept = await h.supervisor.dispatch({
+        issuerBot: null,
+        toBot: 'Frontend',
+        title: 'Escalated then accepted',
+        body: 'Partial acceptable.'
+      })
+      await h.supervisor.escalate({
+        callerBot: fe,
+        delegationId: dEscAccept.delegationId,
+        reason: 'Blocked on external review'
+      })
+      const accepted = await h.supervisor.actOnDelegation({
+        callerBot: null,
+        delegationId: dEscAccept.delegationId,
+        action: 'accept'
+      })
+      expect(accepted.status).toBe('accepted')
+
+      const dFailed = await h.supervisor.dispatch({
+        issuerBot: null,
+        toBot: 'Frontend',
+        title: 'Failed then closed',
+        body: 'Will crash.'
+      })
+      await h.supervisor.onSubordinateTurnFinished({
+        botId: 'fe',
+        sessionId: dFailed.assigneeSessionId!,
+        outcome: 'error',
+        assistantText: 'Provider 502'
+      })
+      expect(h.store.getDelegation(dFailed.delegationId)?.status).toBe('failed')
+
+      const closed = await h.supervisor.actOnDelegation({
+        callerBot: null,
+        delegationId: dFailed.delegationId,
+        action: 'cancel'
+      })
+      expect(closed.status).toBe('canceled')
+    } finally {
+      h.store.dispose()
+    }
+  })
 })

@@ -47,19 +47,26 @@ vi.mock('@/runtime/rpc/calls/runtime-rpc-call', () => ({
 vi.mock('./pelago-company-blueprint-runner', () => ({
   applyPelagoCompanyBlueprint: (...args: unknown[]) => mocks.applyPelagoCompanyBlueprint(...args)
 }))
+const storeState = vi.hoisted(() => ({
+  settings: { uiLanguage: 'zh', pelagoOnboardingSeenVersion: '0' },
+  activeModal: 'none' as string
+}))
 vi.mock('@/store/index', () => ({
-  useAppStore: {
-    getState: () => ({ settings: { uiLanguage: 'zh' } })
-  }
+  useAppStore: Object.assign(
+    (selector?: (s: typeof storeState) => unknown) =>
+      selector ? selector(storeState) : storeState,
+    { getState: () => storeState }
+  )
 }))
 
 import { deployBlueprintStarterRoles } from './pelago-blueprint-role-deployer'
 import { PelagoWelcomeBlueprintStep } from './PelagoWelcomeBlueprintStep'
-import { PelagoWelcomeWizardFooter } from './PelagoWelcomeChrome'
+import { PelagoWelcomeWizardFooter, usePelagoAutoWelcomeState } from './PelagoWelcomeChrome'
 import { PelagoWelcomeEnvironmentStep } from './PelagoWelcomeEnvironmentStep'
+import { PelagoWelcomeLaunchStep } from './PelagoWelcomeLaunchStep'
 import { PelagoWelcomeReadyStep } from './PelagoWelcomeSetupSteps'
 import { PelagoWelcomeThemeStep } from './PelagoWelcomeThemeStep'
-import { executeWelcomeLaunchOps } from './pelago-welcome-setup-ops'
+import { executeWelcomeLaunchOps, formatWelcomeBlueprintToast } from './pelago-welcome-setup-ops'
 import {
   checkWelcomeModelFabricReady,
   getPelagoBlueprintStarterRoles,
@@ -412,5 +419,84 @@ describe('Pelago Welcome Onboarding & Blueprint Starter Deployment', () => {
     expect(mocks.toastWarning).toHaveBeenCalledWith(
       expect.stringContaining('configure a Model Fabric provider')
     )
+  })
+
+  it('uses Step 3 terminology chiefLabel in Step 4 and formats singular blueprint toasts (P2 B-10/B-16)', () => {
+    render(
+      <PelagoWelcomeLaunchStep
+        focus="both"
+        mode="simple"
+        onSelectMode={vi.fn()}
+        themeLabel="Pelago Ivory"
+        blueprintLabel="Blank (1 COO)"
+        terminologyLabel="Modern Corporate"
+        chiefLabel="COO"
+        bots={[]}
+        chiefBot={null}
+        repoCount={0}
+        defaultBotAgent="pelago-direct"
+        chiefName="COO"
+        onChiefNameChange={vi.fn()}
+        busy={false}
+        error={null}
+        onCreateChief={vi.fn()}
+        onPromoteChief={vi.fn()}
+        onBrowseTemplates={vi.fn()}
+        onAddProject={vi.fn()}
+      />
+    )
+    expect(screen.getByText('Create or assign your COO')).toBeTruthy()
+    expect(screen.getByRole('textbox', { name: 'COO name' }).getAttribute('placeholder')).toBe(
+      'COO'
+    )
+
+    const t = makeT('en') as never
+    expect(formatWelcomeBlueprintToast(t, 'Studio', 1, 1)).toBe(
+      'Deployed “Studio” (1 unit, 1 employee).'
+    )
+    expect(formatWelcomeBlueprintToast(t, 'Studio', 0, 1)).toBe(
+      'Created 1 starter employee for “Studio”.'
+    )
+    expect(formatWelcomeBlueprintToast(t, 'Studio', 1, 0)).toBe('Deployed “Studio” (1 unit).')
+  })
+
+  it('restores Step 4 when suspended for bot-templates and Templates closes (P2 B-12)', async () => {
+    storeState.activeModal = 'none'
+    storeState.settings.pelagoOnboardingSeenVersion = '0'
+
+    function AutoHarness() {
+      const auto = usePelagoAutoWelcomeState()
+      return (
+        <div>
+          <span data-testid="auto-open">{String(auto.isOpen)}</span>
+          <span data-testid="auto-step">{String(auto.step)}</span>
+          <button type="button" onClick={() => auto.setStep(4)}>
+            Go Step 4
+          </button>
+          <button type="button" onClick={() => auto.suspendForChildModal(4)}>
+            Suspend For Templates
+          </button>
+        </div>
+      )
+    }
+
+    const { rerender } = render(<AutoHarness />)
+    expect(screen.getByTestId('auto-open').textContent).toBe('true')
+    fireEvent.click(screen.getByRole('button', { name: 'Go Step 4' }))
+    expect(screen.getByTestId('auto-step').textContent).toBe('4')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Suspend For Templates' }))
+    expect(screen.getByTestId('auto-open').textContent).toBe('false')
+
+    storeState.activeModal = 'bot-templates'
+    rerender(<AutoHarness />)
+    expect(screen.getByTestId('auto-open').textContent).toBe('false')
+
+    storeState.activeModal = 'none'
+    rerender(<AutoHarness />)
+    await waitFor(() => {
+      expect(screen.getByTestId('auto-open').textContent).toBe('true')
+      expect(screen.getByTestId('auto-step').textContent).toBe('4')
+    })
   })
 })

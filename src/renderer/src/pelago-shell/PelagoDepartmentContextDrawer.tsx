@@ -349,6 +349,8 @@ export function PelagoDepartmentContextDrawer({
           ) : (
             <PelagoDepartmentWorkspaceTab
               group={group}
+              roomGroup={roomGroup}
+              sameHostBots={sameHostBots}
               hostLabel={hostLabel}
               worktreeId={worktreeId}
               offline={offline}

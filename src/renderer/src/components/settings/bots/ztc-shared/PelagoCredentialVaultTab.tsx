@@ -22,6 +22,7 @@ import type {
 import type { PelagoDepartmentRecord } from '../../../../../../shared/ztc-bots/pelago-department-schema'
 import {
   deletePelagoVaultEntry,
+  formatVaultAuditDetail,
   listPelagoVaultAudit,
   listPelagoVaultEntries,
   vaultAuditActionLabel,
@@ -293,9 +294,7 @@ export function PelagoCredentialVaultTab({
                   <div className="flex min-w-0 items-center gap-1.5">
                     <Badge variant="outline">{vaultAuditActionLabel(row.action, t)}</Badge>
                     <span className="truncate font-medium text-foreground">{row.entryLabel}</span>
-                    {row.detail ? (
-                      <span className="truncate text-muted-foreground">{row.detail}</span>
-                    ) : null}
+                    {row.detail ? <span className="truncate text-muted-foreground">{formatVaultAuditDetail(row.detail, t)}</span> : null}
                   </div>
                   <span className="shrink-0 font-mono text-3xs text-muted-foreground">
                     {new Date(row.timestamp).toLocaleString(getIntlLocale())}
@@ -392,6 +391,7 @@ export function PelagoCredentialVaultTab({
                     setDialogOpen(true)
                   }}
                   onDelete={handleDelete}
+                  onActivity={showAudit ? () => void loadAudit() : undefined}
                 />
               ))}
             </div>

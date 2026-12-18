@@ -171,7 +171,18 @@ function parseModelUsage(raw: unknown): PelagoArtifactModelUsage | null {
     ...(typeof parsed.providerId === 'string' ? { providerId: parsed.providerId } : {}),
     ...(typeof parsed.modelId === 'string' ? { modelId: parsed.modelId } : {}),
     ...(typeof parsed.tier === 'string' ? { tier: parsed.tier } : {}),
-    ...(typeof parsed.costUsd === 'number' ? { costUsd: parsed.costUsd } : {})
+    ...(typeof parsed.costUsd === 'number' && Number.isFinite(parsed.costUsd)
+      ? { costUsd: parsed.costUsd }
+      : {}),
+    ...(typeof parsed.inputTokens === 'number' && Number.isFinite(parsed.inputTokens)
+      ? { inputTokens: parsed.inputTokens }
+      : {}),
+    ...(typeof parsed.outputTokens === 'number' && Number.isFinite(parsed.outputTokens)
+      ? { outputTokens: parsed.outputTokens }
+      : {}),
+    ...(typeof parsed.cachedInputTokens === 'number' && Number.isFinite(parsed.cachedInputTokens)
+      ? { cachedInputTokens: parsed.cachedInputTokens }
+      : {})
   }
 }
 

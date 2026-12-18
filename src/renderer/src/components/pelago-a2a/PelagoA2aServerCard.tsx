@@ -25,6 +25,7 @@ import {
   revokePelagoA2aToken,
   type PelagoA2aRpcTarget
 } from './pelago-a2a-client'
+import { formatA2aErrorMessage } from './pelago-a2a-peer-format'
 
 export function PelagoA2aServerCard({
   snapshot,
@@ -89,9 +90,7 @@ export function PelagoA2aServerCard({
           onChanged()
           ok = true
         } catch (err) {
-          toast.error(
-            err instanceof Error ? err.message : t('pelago.a2a.opFailed', 'A2A action failed.')
-          )
+          toast.error(formatA2aErrorMessage(err instanceof Error ? err.message : null, t).message)
         }
       },
       () => setBusy(false)
@@ -202,9 +201,19 @@ export function PelagoA2aServerCard({
       </div>
 
       {server.lastError ? (
-        <div className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-2xs text-destructive">
-          {server.lastError}
-        </div>
+        (() => {
+          const formatted = formatA2aErrorMessage(server.lastError, t)
+          return (
+            <div className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-2xs text-destructive">
+              <div>{formatted.message}</div>
+              {formatted.detail ? (
+                <div className="mt-0.5 break-all font-mono text-3xs opacity-80">
+                  {formatted.detail}
+                </div>
+              ) : null}
+            </div>
+          )
+        })()
       ) : null}
 
       <PelagoA2aServerSettingsFields
@@ -236,8 +245,12 @@ export function PelagoA2aServerCard({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="127.0.0.1">127.0.0.1 (Local)</SelectItem>
-              <SelectItem value="0.0.0.0">0.0.0.0 (LAN)</SelectItem>
+              <SelectItem value="127.0.0.1">
+                {t('pelago.a2a.bindHostLocal', '127.0.0.1 (Local)')}
+              </SelectItem>
+              <SelectItem value="0.0.0.0">
+                {t('pelago.a2a.bindHostLan', '0.0.0.0 (LAN)')}
+              </SelectItem>
             </SelectContent>
           </Select>
         </div>
