@@ -158,7 +158,7 @@ function BotSetupSteps({
         )
       : null
   return (
-    <div className="mt-6 w-96 max-w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground">
+    <div className="mt-6 w-full max-w-[min(34rem,100%)] rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground">
       <ol className="flex flex-col">
         {steps.map(({ id, step, label }) => (
           <li key={id} className="flex flex-col gap-0.5 py-1">
@@ -245,7 +245,7 @@ export function BotFirstScreen({
       </span>
       <BotSetupSteps bot={bot} firstScreen={firstScreen} isVisible={isVisible} />
       {rows.length > 0 ? (
-        <div className="flex w-96 max-w-full flex-col gap-2 pt-6">
+        <div className="flex w-full max-w-[min(34rem,100%)] flex-col gap-2 pt-6">
           <span className="text-xs text-chat-foreground-faint">
             {reading || !failed
               ? t('bots.firstScreen.reading', 'Getting to know your setup…')

@@ -210,7 +210,7 @@ export function AutomationEditorDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         surface="panel"
-        className="@container flex h-[min(880px,90vh)] w-[min(1080px,calc(100vw-2rem))] max-w-[calc(100vw-2rem)] flex-col overflow-hidden sm:max-w-[1080px]"
+        className="@container flex h-[min(1040px,90dvh)] w-[min(1280px,calc(100vw-2rem))] max-w-[calc(100vw-2rem)] flex-col overflow-hidden sm:max-w-[min(1280px,calc(100vw-2rem))]"
         aria-describedby={undefined}
         ref={dialogContentRef}
         onPointerDownOutside={guardOutsideDismiss}

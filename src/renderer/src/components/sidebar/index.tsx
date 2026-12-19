@@ -1,16 +1,9 @@
 import React, { useEffect, useMemo } from 'react'
-import {
-  DndContext,
-  MouseSensor,
-  TouchSensor,
-  pointerWithin,
-  useSensor,
-  useSensors,
-  type Modifier
-} from '@dnd-kit/core'
+import { DndContext, MouseSensor, TouchSensor, pointerWithin, useSensor, useSensors, type Modifier } from '@dnd-kit/core'
 import { useAppStore } from '@/store/index'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { useSidebarResize } from '@/hooks/useSidebarResize'
+import { useWindowWidth } from '../right-sidebar/layout/use-window-width'
 import SidebarHeader from './chrome/SidebarHeader'
 import SidebarNav from './chrome/SidebarNav'
 import { setSidebarLiveWidth } from './chrome/sidebar-live-width'
@@ -194,11 +187,18 @@ function Sidebar({
     }
   }, [agentDashboardDrawerOpen, setAgentDashboardDrawerOpen, showAgentDashboard])
 
+  const rightSidebarOpen = useAppStore((s) => s.rightSidebarOpen)
+  const windowWidth = useWindowWidth()
+  const maxWidth =
+    windowWidth !== null
+      ? Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, windowWidth - 480 - (rightSidebarOpen ? 220 : 0)))
+      : MAX_WIDTH
+  const renderedSidebarWidth = Math.min(maxWidth, Math.max(MIN_WIDTH, sidebarWidth))
   const { containerRef, onResizeStart, isResizing } = useSidebarResize<HTMLDivElement>({
     isOpen: sidebarOpen,
-    width: sidebarWidth,
+    width: renderedSidebarWidth,
     minWidth: MIN_WIDTH,
-    maxWidth: MAX_WIDTH,
+    maxWidth,
     deltaSign: 1,
     setWidth: setSidebarWidth,
     onDraftWidthChange: setSidebarLiveWidth

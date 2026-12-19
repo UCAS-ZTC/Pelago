@@ -1,8 +1,11 @@
 // Pure AST builders for the 4 built-in Pelago SOP Pipeline Blueprints.
+import { translate } from '@/i18n/i18n'
+import type { Translate } from '@/i18n/use-translate'
 import type { PelagoPipelineSequenceNode } from '../../../../shared/ztc-bots/pelago-pipeline-contract'
 
 export function buildResearchVerifyCardRoot(
-  roles: Readonly<Record<string, string>>
+  roles: Readonly<Record<string, string>>,
+  t: Translate = translate
 ): PelagoPipelineSequenceNode {
   return {
     id: 'root',
@@ -11,7 +14,7 @@ export function buildResearchVerifyCardRoot(
       {
         id: 'grounded-loop',
         kind: 'loop',
-        title: 'Grounded Research Loop',
+        title: t('pelago.pipelines.bp.research.loopTitle', 'Grounded Research Loop'),
         maxIterations: 2,
         onExhausted: 'escalate',
         injectFeedback: true,
@@ -19,20 +22,24 @@ export function buildResearchVerifyCardRoot(
           {
             id: 'scout-extract',
             kind: 'agent_step',
-            title: 'Extract Grounded Facts',
+            title: t('pelago.pipelines.bp.research.extractTitle', 'Extract Grounded Facts'),
             botTarget: roles.scout ?? '$chief',
             executionMode: 'auto',
             tier: 'balanced',
             specialty: 'long_context',
             outputMode: 'verified_artifact',
             outputKey: 'research',
-            promptTemplate:
-              'Analyze the source material for {{input.topic}} and produce strictly source-grounded findings. {{loop.feedback}}',
+            promptTemplate: t(
+              'pelago.pipelines.bp.research.extractPrompt',
+              'Analyze the source material for {{input.topic}} and produce strictly source-grounded findings. {{loop.feedback}}'
+            ),
             extractConfig: {
               textTemplate: '{{input.sourceText}}',
               filePathTemplate: '{{input.filePath}}',
-              instructions:
-                'Extract key findings, metrics, and dates verbatim from the source. {{loop.feedback}}',
+              instructions: t(
+                'pelago.pipelines.bp.research.extractInstructions',
+                'Extract key findings, metrics, and dates verbatim from the source. {{loop.feedback}}'
+              ),
               classes: ['metric', 'finding', 'date', 'risk'],
               groundingPolicy: 'annotate',
               passes: 1
@@ -41,7 +48,7 @@ export function buildResearchVerifyCardRoot(
           {
             id: 'grounding-gate',
             kind: 'gate_step',
-            title: '0-Token Grounding Gate (>= 90%)',
+            title: t('pelago.pipelines.bp.research.gateTitle', '0-Token Grounding Gate (>= 90%)'),
             gate: {
               kind: 'grounding',
               minGroundingRate: 0.9,
@@ -55,19 +62,24 @@ export function buildResearchVerifyCardRoot(
       {
         id: 'publish-briefing',
         kind: 'agent_step',
-        title: 'Publish Grounded Briefing',
+        title: t('pelago.pipelines.bp.research.publishTitle', 'Publish Grounded Briefing'),
         botTarget: roles.scout ?? '$chief',
         executionMode: 'direct_http',
         tier: 'economy',
         outputMode: 'text',
-        promptTemplate:
-          'Write a crisp executive briefing based ONLY on these verified findings: {{prev.summary}}',
+        promptTemplate: t(
+          'pelago.pipelines.bp.research.publishPrompt',
+          'Write a crisp executive briefing based ONLY on these verified findings: {{prev.summary}}'
+        ),
         sinks: [
           {
             kind: 'upsert_card',
             cardId: 'sop-grounded-briefing',
             shared: true,
-            titleTemplate: 'Grounded Briefing · {{input.topic}}',
+            titleTemplate: t(
+              'pelago.pipelines.bp.research.cardTitle',
+              'Grounded Briefing · {{input.topic}}'
+            ),
             statusTemplate: 'ok',
             markdownTemplate: '{{prev.summary}}',
             tags: ['sop', 'grounded'],
@@ -80,7 +92,8 @@ export function buildResearchVerifyCardRoot(
 }
 
 export function buildCodeReviewLoopRoot(
-  roles: Readonly<Record<string, string>>
+  roles: Readonly<Record<string, string>>,
+  t: Translate = translate
 ): PelagoPipelineSequenceNode {
   return {
     id: 'root',
@@ -89,7 +102,7 @@ export function buildCodeReviewLoopRoot(
       {
         id: 'fix-loop',
         kind: 'loop',
-        title: 'Build-Verify-Fix Loop',
+        title: t('pelago.pipelines.bp.code.loopTitle', 'Build-Verify-Fix Loop'),
         maxIterations: 3,
         onExhausted: 'escalate',
         escalateBotTarget: '$chief',
@@ -98,51 +111,57 @@ export function buildCodeReviewLoopRoot(
           {
             id: 'builder-step',
             kind: 'agent_step',
-            title: 'Implement & Fix',
+            title: t('pelago.pipelines.bp.code.builderTitle', 'Implement & Fix'),
             botTarget: roles.builder ?? '$chief',
             executionMode: 'delegation',
             tier: 'frontier',
             specialty: 'coding',
             outputMode: 'json',
             outputKey: 'build',
-            promptTemplate:
+            promptTemplate: t(
+              'pelago.pipelines.bp.code.builderPrompt',
               'Implement task: {{input.task}}. Previous gate/review feedback (if any): {{loop.feedback}}'
+            )
           },
           {
             id: 'parallel-verify',
             kind: 'parallel',
-            title: 'Parallel Review & Risk Audit',
+            title: t('pelago.pipelines.bp.code.parallelTitle', 'Parallel Review & Risk Audit'),
             joinPolicy: 'all',
             branches: [
               {
                 id: 'qa-review',
                 kind: 'agent_step',
-                title: 'QA Code Review',
+                title: t('pelago.pipelines.bp.code.qaTitle', 'QA Code Review'),
                 botTarget: roles.reviewer ?? '$chief',
                 executionMode: 'direct_http',
                 tier: 'balanced',
                 specialty: 'debugging',
                 outputMode: 'json',
-                promptTemplate:
+                promptTemplate: t(
+                  'pelago.pipelines.bp.code.qaPrompt',
                   'Review changes and return JSON {"ok": boolean, "score": 0-100, "summary": "..."}: {{prev.summary}}'
+                )
               },
               {
                 id: 'sec-audit',
                 kind: 'agent_step',
-                title: 'Security & Regression Check',
+                title: t('pelago.pipelines.bp.code.secTitle', 'Security & Regression Check'),
                 botTarget: roles.reviewer ?? '$chief',
                 executionMode: 'direct_http',
                 tier: 'economy',
                 outputMode: 'json',
-                promptTemplate:
+                promptTemplate: t(
+                  'pelago.pipelines.bp.code.secPrompt',
                   'Check security boundaries and regressions; return JSON {"ok": boolean, "risks": []}: {{prev.summary}}'
+                )
               }
             ]
           },
           {
             id: 'quality-gate',
             kind: 'gate_step',
-            title: '0-Token Score >= 90 Gate',
+            title: t('pelago.pipelines.bp.code.gateTitle', '0-Token Score >= 90 Gate'),
             gate: {
               kind: 'json_path',
               condition: {
@@ -161,7 +180,8 @@ export function buildCodeReviewLoopRoot(
 }
 
 export function buildMultiSourceBriefingRoot(
-  roles: Readonly<Record<string, string>>
+  roles: Readonly<Record<string, string>>,
+  t: Translate = translate
 ): PelagoPipelineSequenceNode {
   return {
     id: 'root',
@@ -170,35 +190,41 @@ export function buildMultiSourceBriefingRoot(
       {
         id: 'parallel-scouts',
         kind: 'parallel',
-        title: 'Parallel Economy Scouts',
+        title: t('pelago.pipelines.bp.briefing.parallelTitle', 'Parallel Economy Scouts'),
         joinPolicy: 'best_effort',
         branches: [
           {
             id: 'scout-a',
             kind: 'agent_step',
-            title: 'Scout Source A',
+            title: t('pelago.pipelines.bp.briefing.scoutATitle', 'Scout Source A'),
             botTarget: roles.scoutA ?? '$chief',
             executionMode: 'direct_http',
             tier: 'economy',
             specialty: 'speed',
-            promptTemplate: 'Summarize top updates for Channel A on {{input.topic}}.'
+            promptTemplate: t(
+              'pelago.pipelines.bp.briefing.scoutAPrompt',
+              'Summarize top updates for Channel A on {{input.topic}}.'
+            )
           },
           {
             id: 'scout-b',
             kind: 'agent_step',
-            title: 'Scout Source B',
+            title: t('pelago.pipelines.bp.briefing.scoutBTitle', 'Scout Source B'),
             botTarget: roles.scoutB ?? '$chief',
             executionMode: 'direct_http',
             tier: 'economy',
             specialty: 'speed',
-            promptTemplate: 'Summarize top updates for Channel B on {{input.topic}}.'
+            promptTemplate: t(
+              'pelago.pipelines.bp.briefing.scoutBPrompt',
+              'Summarize top updates for Channel B on {{input.topic}}.'
+            )
           }
         ]
       },
       {
         id: 'coverage-gate',
         kind: 'gate_step',
-        title: '0-Token Coverage Gate (>= 2 branches)',
+        title: t('pelago.pipelines.bp.briefing.gateTitle', '0-Token Coverage Gate (>= 2 branches)'),
         gate: {
           kind: 'json_path',
           condition: { path: 'steps.parallel-scouts.completedBranches', op: '>=', value: 2 }
@@ -208,19 +234,24 @@ export function buildMultiSourceBriefingRoot(
       {
         id: 'chief-synthesis',
         kind: 'agent_step',
-        title: 'Chief Editor Synthesis',
+        title: t('pelago.pipelines.bp.briefing.synthesisTitle', 'Chief Editor Synthesis'),
         botTarget: roles.editor ?? '$chief',
         executionMode: 'direct_http',
         tier: 'balanced',
         specialty: 'writing',
-        promptTemplate:
-          'Synthesize these parallel reports into 3 crisp executive takeaways:\nA: {{steps.scout-a.summary}}\nB: {{steps.scout-b.summary}}',
+        promptTemplate: t(
+          'pelago.pipelines.bp.briefing.synthesisPrompt',
+          'Synthesize these parallel reports into 3 crisp executive takeaways:\nA: {{steps.scout-a.summary}}\nB: {{steps.scout-b.summary}}'
+        ),
         sinks: [
           {
             kind: 'upsert_card',
             cardId: 'sop-daily-briefing',
             shared: true,
-            titleTemplate: 'Daily Multi-Source Briefing',
+            titleTemplate: t(
+              'pelago.pipelines.bp.briefing.cardTitle',
+              'Daily Multi-Source Briefing'
+            ),
             statusTemplate: 'ok',
             markdownTemplate: '{{prev.summary}}',
             tags: ['briefing', 'sop']

@@ -15,6 +15,7 @@ import { noticeSurfaceTokens } from './notice-surface-tokens'
 import { tabContrastTokens } from './tab-contrast-mix'
 import { themeAccentButtonTokens } from './theme-accent-button-tokens'
 import { isPaintableThemeColorValue } from '../../../../shared/theme/theme-color-value-policy'
+import { luminance } from '../../../../shared/color/rgba-contrast'
 
 export type DocumentThemePreference = GlobalSettings['theme']
 
@@ -114,6 +115,8 @@ export function applyDocumentTheme(
 
 type PluginThemeRoot = {
   style: Pick<CSSStyleDeclaration, 'setProperty' | 'removeProperty'>
+  setAttribute?: (qualifiedName: string, value: string) => void
+  removeAttribute?: (qualifiedName: string) => void
 }
 
 export type CachedPluginAppTheme = {
@@ -138,6 +141,8 @@ type PluginThemePaintOptions = {
 
 const PUBLIC_TOKENS = new Set<string>(PLUGIN_APP_THEME_TOKENS)
 const appliedPluginTokens = new WeakMap<object, readonly string[]>()
+export const PLUGIN_THEME_ATTRIBUTE = 'data-plugin-theme'
+export const PLUGIN_LIGHT_SUNKEN_POPOVER_ATTRIBUTE = 'data-plugin-light-sunken-popover'
 // Why: plugin themes load after discovery and Match Terminal after settings; repainting from
 // this cache before first paint avoids flashing the built-in theme on every launch.
 const PLUGIN_THEME_CACHE_KEY = 'orca.pluginAppTheme.lastApplied'
@@ -165,14 +170,55 @@ function documentBuiltIns(): Record<string, string> {
 }
 
 // Why: menus and dialogs paint a fixed glass tint, which would ignore the theme's --popover
-// (a true-black theme got grey dialogs).
+// (a true-black theme got grey dialogs). In light themes whose --popover sits darker than --card
+// (e.g. VS Code Light Modern or Nebula Aura Light), elevate floating surfaces to --card instead.
 const FLOATING_SURFACE_TOKENS = ['--floating-surface', '--dialog-surface'] as const
 
-function withFloatingSurfaces(tokens: Record<string, string>): Record<string, string> {
+function hasLightSunkenPopover(
+  tokens: Readonly<Record<string, string>>,
+  base: 'light' | 'dark',
+  builtIns: Readonly<Record<string, string>>,
+  probe: ColorProbe
+): boolean {
+  if (base !== 'light') {
+    return false
+  }
+  const popoverValue = tokens['--popover']
+  const cardValue = tokens['--card'] ?? builtIns['--card']
+  if (!popoverValue || !cardValue) {
+    return false
+  }
+  const popoverColor = probe(popoverValue)
+  const cardColor = probe(cardValue)
+  if (!popoverColor || !cardColor || popoverColor[3] < 1 || cardColor[3] < 1) {
+    return false
+  }
+  return luminance(popoverColor) < luminance(cardColor)
+}
+
+function withFloatingSurfaces(
+  tokens: Record<string, string>,
+  sunkenLightPopover: boolean
+): Record<string, string> {
   const popover = tokens['--popover']
-  return popover
-    ? { ...tokens, ...Object.fromEntries(FLOATING_SURFACE_TOKENS.map((token) => [token, popover])) }
-    : tokens
+  if (!popover) {
+    return tokens
+  }
+  if (sunkenLightPopover) {
+    return {
+      ...tokens,
+      ...Object.fromEntries(FLOATING_SURFACE_TOKENS.map((token) => [token, 'var(--card)'])),
+      ...(tokens['--floating-border']
+        ? {}
+        : {
+            '--floating-border': 'color-mix(in srgb, var(--border) 78%, var(--foreground) 22%)'
+          })
+    }
+  }
+  return {
+    ...tokens,
+    ...Object.fromEntries(FLOATING_SURFACE_TOKENS.map((token) => [token, popover]))
+  }
 }
 
 const MAX_WARNED_TOKENS = 8
@@ -205,15 +251,22 @@ function paintPluginTokens(
 ): Record<string, string> {
   const root = options.root ?? document.documentElement
   // Why clear first: built-ins must be read without the previous theme's overrides.
+  root.removeAttribute?.(PLUGIN_THEME_ATTRIBUTE)
+  root.removeAttribute?.(PLUGIN_LIGHT_SUNKEN_POPOVER_ATTRIBUTE)
   setPluginTokens(root, {})
   const builtIns = (options.builtIns ?? documentBuiltIns)()
   const probe = options.probe ?? browserColorProbe
   const safe = safePluginThemeTokens(tokens, base, builtIns, probe)
+  const sunkenLightPopover = hasLightSunkenPopover(safe, base, builtIns, probe)
   if (import.meta.env.DEV) {
     warnUnpaintableTokens(id, tokens)
   }
+  root.setAttribute?.(PLUGIN_THEME_ATTRIBUTE, id)
+  if (sunkenLightPopover) {
+    root.setAttribute?.(PLUGIN_LIGHT_SUNKEN_POPOVER_ATTRIBUTE, '')
+  }
   setPluginTokens(root, {
-    ...withFloatingSurfaces(safe),
+    ...withFloatingSurfaces(safe, sunkenLightPopover),
     [HOST_PILL_OUTLINE_MIX_TOKEN]: `${hostPillOutlineMix(safe, base, builtIns, probe)}%`,
     [CHAT_SELECTION_MIX_TOKEN]: `${chatSelectionMix(safe, base, builtIns, probe)}%`,
     ...tabContrastTokens(safe, base, builtIns, probe),
@@ -243,8 +296,11 @@ export function applyPluginAppTheme(
 ): Record<string, string> {
   const storage = options.storage === undefined ? globalThis.localStorage : options.storage
   if (!theme) {
+    const root = options.root ?? document.documentElement
     lastUnpaintableWarning = ''
-    setPluginTokens(options.root ?? document.documentElement, {})
+    root.removeAttribute?.(PLUGIN_THEME_ATTRIBUTE)
+    root.removeAttribute?.(PLUGIN_LIGHT_SUNKEN_POPOVER_ATTRIBUTE)
+    setPluginTokens(root, {})
     writeCache(storage, null)
     return {}
   }

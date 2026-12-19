@@ -137,7 +137,7 @@ function OpenInMenuRow({
           <OpenInApplicationIcon application={application} size={16} />
         </div>
 
-        <div className="min-w-0 flex-1 sm:min-w-[12rem]">
+        <div className="min-w-0 flex-1 @sm:min-w-[12rem]">
           <div className="flex items-center gap-2">
             <span className="text-sm font-medium leading-none">
               {application.label.trim() ||
@@ -189,14 +189,9 @@ function OpenInMenuRow({
       </div>
 
       {editing && (
-        <div
-          className={cn(
-            'mt-3 grid grid-cols-1 gap-2 pl-10',
-            !isPreset && 'sm:grid-cols-[minmax(12rem,1fr)_minmax(12rem,1fr)]'
-          )}
-        >
+        <div className={cn('mt-3 grid grid-cols-1 gap-2 pl-10', !isPreset && '@lg:grid-cols-2')}>
           {!isPreset && (
-            <div className="space-y-1">
+            <div className="min-w-0 space-y-1">
               <Label className="text-[11px] text-muted-foreground">
                 {t('auto.components.settings.OpenInMenuSetting.e1fc0085c6', 'Menu label')}
               </Label>
@@ -216,7 +211,7 @@ function OpenInMenuRow({
               />
             </div>
           )}
-          <div className="space-y-1">
+          <div className="min-w-0 space-y-1">
             <Label className="text-[11px] text-muted-foreground">
               {t('auto.components.settings.OpenInMenuSetting.ba1422ee07', 'Terminal command')}
             </Label>

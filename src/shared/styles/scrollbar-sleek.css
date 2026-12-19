@@ -3,7 +3,7 @@
 .scrollbar-sleek,
 :where([data-orca-scrollbars='sleek'] *) {
   scrollbar-width: thin;
-  scrollbar-color: color-mix(in srgb, var(--muted-foreground, #737373) 34%, transparent) transparent;
+  scrollbar-color: color-mix(in srgb, var(--muted-foreground, #737373) 44%, transparent) transparent;
 }
 
 .scrollbar-sleek::-webkit-scrollbar,
@@ -19,7 +19,7 @@
 
 .scrollbar-sleek::-webkit-scrollbar-thumb,
 :where([data-orca-scrollbars='sleek'] *)::-webkit-scrollbar-thumb {
-  background: color-mix(in srgb, var(--muted-foreground, #737373) 28%, transparent);
+  background: color-mix(in srgb, var(--muted-foreground, #737373) 42%, transparent);
   border: 3px solid transparent;
   border-radius: 0;
   background-clip: padding-box;
@@ -43,18 +43,18 @@
 
 .scrollbar-sleek::-webkit-scrollbar-thumb:hover,
 :where([data-orca-scrollbars='sleek'] *)::-webkit-scrollbar-thumb:hover {
-  background-color: color-mix(in srgb, var(--muted-foreground, #737373) 48%, transparent);
+  background-color: color-mix(in srgb, var(--muted-foreground, #737373) 62%, transparent);
 }
 
 .scrollbar-sleek::-webkit-scrollbar-thumb:active,
 :where([data-orca-scrollbars='sleek'] *)::-webkit-scrollbar-thumb:active {
-  background-color: color-mix(in srgb, var(--foreground, #171717) 36%, transparent);
+  background-color: color-mix(in srgb, var(--foreground, #171717) 52%, transparent);
 }
 
 .scrollbar-sleek-parent:hover .scrollbar-sleek,
 .scrollbar-sleek:hover,
 :where([data-orca-scrollbars='sleek'] *:hover) {
-  scrollbar-color: color-mix(in srgb, var(--muted-foreground, #737373) 48%, transparent) transparent;
+  scrollbar-color: color-mix(in srgb, var(--muted-foreground, #737373) 62%, transparent) transparent;
 }
 
 /* Opt-in: thumb drawn at rest. Chromium draws ::-webkit-scrollbar only while the standard

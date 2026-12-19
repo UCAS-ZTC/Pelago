@@ -112,7 +112,7 @@ export function ExternalFileChangeCompareDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex h-[80vh] w-[90vw] max-w-5xl flex-col gap-0 overflow-hidden p-0 sm:max-w-5xl">
+      <DialogContent className="flex h-[85dvh] w-[94vw] max-w-[min(92rem,94vw)] flex-col gap-0 overflow-hidden p-0 sm:max-w-[min(92rem,94vw)]">
         <DialogHeader className="border-b border-border/60 p-4">
           <DialogTitle>
             {t(

@@ -5,7 +5,8 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { getIntlLocale } from '@/i18n/i18n'
-import { useTranslate } from '@/i18n/use-translate'
+import { useTranslate, type Translate } from '@/i18n/use-translate'
+import { formatPelagoUiError } from '@/lib/pelago-user-error'
 import { computeNextPipelineCronRun } from '../../../../shared/ztc-bots/pelago-pipeline-cron'
 import {
   PelagoPipelineDefaultStateEditor,
@@ -51,6 +52,42 @@ const CATCH_UP_OPTIONS: readonly { minutes: number; labelKey: string; fallback: 
   { minutes: 180, labelKey: 'pelago.pipelines.catchUp3h', fallback: '3h' },
   { minutes: 720, labelKey: 'pelago.pipelines.catchUp12h', fallback: '12h' }
 ]
+
+function formatCronScheduleError(err: unknown, t: Translate): string {
+  const raw = err instanceof Error ? err.message : String(err)
+  const lower = raw.toLowerCase()
+  if (lower.includes('iana timezone') || lower.includes('timezone identifier is too long')) {
+    return t(
+      'pelago.pipelines.cronInvalidTimezone',
+      'Invalid IANA timezone (e.g. Asia/Shanghai or UTC).'
+    )
+  }
+  if (lower.includes('must have 5 fields')) {
+    return t(
+      'pelago.pipelines.cronInvalidFields',
+      'Cron expression must have 5 fields (minute hour day month weekday) or a preset alias such as @daily.'
+    )
+  }
+  if (lower.includes('month/day combination never occurs')) {
+    return t(
+      'pelago.pipelines.cronUnreachableDate',
+      'Cron month/day combination never occurs on the calendar.'
+    )
+  }
+  if (lower.includes('1–128 characters') || lower.includes('1-128 characters')) {
+    return t(
+      'pelago.pipelines.cronInvalidLength',
+      'Cron expression must be between 1 and 128 characters.'
+    )
+  }
+  if (lower.includes('cron')) {
+    return t(
+      'pelago.pipelines.cronInvalidSyntax',
+      'Invalid cron syntax. Use 5 standard fields (e.g. 0 9 * * 1-5) or @daily / @weekdays.'
+    )
+  }
+  return formatPelagoUiError(err, t)
+}
 
 export function PelagoPipelineComposerMeta({
   name,
@@ -140,14 +177,14 @@ export function PelagoPipelineComposerMeta({
     } catch (err) {
       return {
         ok: false as const,
-        error: err instanceof Error ? err.message : String(err)
+        error: formatCronScheduleError(err, t)
       }
     }
   }, [scheduleEnabled, scheduleCron, scheduleTimezone, referenceNowMs, t])
 
   return (
-    <div className="grid grid-cols-1 gap-2 rounded-xl border bg-muted/20 p-3 sm:grid-cols-2">
-      <label className="flex flex-col gap-1 sm:col-span-2">
+    <div className="grid grid-cols-1 gap-2 rounded-xl border bg-muted/20 p-3 @md:grid-cols-2">
+      <label className="flex flex-col gap-1 @md:col-span-2">
         <span className="text-3xs font-medium text-muted-foreground">
           {t('pelago.pipelines.nameLabel', 'Pipeline Name')}
         </span>
@@ -161,7 +198,7 @@ export function PelagoPipelineComposerMeta({
           onChange={(e) => onName(e.target.value)}
         />
       </label>
-      <label className="flex flex-col gap-1 sm:col-span-2">
+      <label className="flex flex-col gap-1 @md:col-span-2">
         <span className="text-3xs font-medium text-muted-foreground">
           {t('pelago.pipelines.descLabel', 'Description (optional)')}
         </span>
@@ -202,7 +239,7 @@ export function PelagoPipelineComposerMeta({
           onChange={(e) => onMaxConcurrentRuns(e.target.value)}
         />
       </label>
-      <div className="flex flex-col gap-2 border-t border-border/60 pt-2 sm:col-span-2">
+      <div className="flex flex-col gap-2 border-t border-border/60 pt-2 @md:col-span-2">
         <div className="flex items-center justify-between gap-2">
           <span className="inline-flex items-center gap-1.5 text-2xs font-medium text-foreground">
             <Clock className="size-3 text-primary" aria-hidden />
@@ -229,12 +266,12 @@ export function PelagoPipelineComposerMeta({
                 </Button>
               ))}
             </div>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-2 @md:grid-cols-2">
               <Input
                 variant="code"
                 density="compact"
                 value={scheduleCron}
-                placeholder="@daily or 0 9 * * 1-5"
+                placeholder={t('pelago.pipelines.cronPlaceholder', '@daily or 0 9 * * 1-5')}
                 onChange={(e) => onScheduleCron(e.target.value)}
               />
               <div className="flex items-center gap-1">

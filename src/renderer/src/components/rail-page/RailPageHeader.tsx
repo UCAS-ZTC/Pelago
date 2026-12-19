@@ -12,6 +12,9 @@ import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { useAppStore } from '@/store/index'
 import { selectAppRailVisible } from '@/components/app-rail/app-rail-layout'
+import { supportsLinuxTilingWindowMode } from '@/app-shell/chrome/app-window-chrome'
+import { isPairedWebClientWindow } from '@/app-shell/chrome/desktop-window-chrome'
+import { isMacUserAgent } from '@/app-shell/platform/user-agent-platform'
 import { usePelagoTopBarMounted, usePelagoTopBarSlots } from '@/pelago-shell/pelago-topbar-context'
 import { RAIL_PAGE_GUTTER_X } from './RailPage'
 
@@ -24,19 +27,39 @@ type HeadingProps = React.HTMLAttributes<HTMLHeadingElement> & Record<`data-${st
 export function RailPageBand({
   children,
   className,
+  style,
   ...props
 }: {
   children: React.ReactNode
   className?: string
 } & Omit<React.HTMLAttributes<HTMLElement>, 'className' | 'children'>): React.JSX.Element {
+  const topbarMounted = usePelagoTopBarMounted()
+  const isFullScreen = useAppStore((s) => s.isFullScreen)
+  const linuxTilingWindowMode = useAppStore(
+    (s) => supportsLinuxTilingWindowMode && s.settings?.linuxTilingWindowMode === true
+  )
+  const isMac = isMacUserAgent()
+  const needsZenChrome = !topbarMounted && !isPairedWebClientWindow()
+  const needsMacInset = needsZenChrome && isMac && !isFullScreen
+  const needsWindowControlsInset = needsZenChrome && !isMac
+  const zenStyle: React.CSSProperties | undefined = needsMacInset
+    ? { paddingLeft: 'calc(80px / var(--ui-zoom-factor, 1))' }
+    : needsWindowControlsInset
+      ? { paddingRight: 'calc(var(--window-controls-width, 0px) + var(--rail-page-gutter, 16px))' }
+      : undefined
+
   return (
     <header
       data-rail-page-header=""
       className={cn(
         'flex h-13 shrink-0 items-center gap-3 border-b border-border',
         RAIL_PAGE_GUTTER_X,
+        needsZenChrome && !linuxTilingWindowMode && '[-webkit-app-region:drag]',
+        needsZenChrome &&
+          '[&_button]:[-webkit-app-region:no-drag] [&_a]:[-webkit-app-region:no-drag] [&_input]:[-webkit-app-region:no-drag] [&_select]:[-webkit-app-region:no-drag] [&_textarea]:[-webkit-app-region:no-drag] [&_[role=button]]:[-webkit-app-region:no-drag] [&_[role=tab]]:[-webkit-app-region:no-drag] [&_[role=combobox]]:[-webkit-app-region:no-drag]',
         className
       )}
+      style={zenStyle || style ? { ...zenStyle, ...style } : undefined}
       {...props}
     >
       {children}
@@ -143,6 +166,7 @@ export function RailPageHeader({
                 onClick={close.onClose}
                 aria-label={close.label}
                 data-rail-page-close=""
+                data-pelago-nodrag=""
               >
                 <X className="size-4" />
               </Button>
@@ -174,8 +198,11 @@ export function RailPageHeader({
           </div>
         ) : null}
         {scope ? (
-          // Reserve a compact scope before truncating the title, then give the picker spare width.
-          <div className="flex min-w-0 max-w-max grow shrink-0 basis-[min(calc(var(--spacing)*64),70%)] items-center gap-1.5">
+          // Reserve a compact scope before truncating the title, then give the picker spare width without pushing actions off.
+          <div
+            data-pelago-nodrag=""
+            className="flex min-w-0 max-w-max grow shrink basis-[min(calc(var(--spacing)*64),70%)] items-center gap-1.5"
+          >
             {scope}
           </div>
         ) : null}
@@ -188,7 +215,11 @@ export function RailPageHeader({
           </span>
         ) : null}
       </div>
-      {actions ? <div className="flex shrink-0 items-center gap-1.5">{actions}</div> : null}
+      {actions ? (
+        <div data-pelago-nodrag="" className="flex shrink-0 items-center gap-1.5">
+          {actions}
+        </div>
+      ) : null}
     </RailPageBand>
   )
 }

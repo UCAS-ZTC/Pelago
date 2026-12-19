@@ -79,7 +79,7 @@ export function PelagoPipelineAgentStepFields({
 
   return (
     <>
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-2 @md:grid-cols-2">
         <Select
           value={node.botTarget}
           onValueChange={(botTarget) => onChange({ ...node, botTarget })}
@@ -155,7 +155,7 @@ export function PelagoPipelineAgentStepFields({
       </div>
 
       {node.outputMode === 'verified_artifact' ? (
-        <div className="grid grid-cols-1 gap-2 rounded-lg border border-dashed border-border bg-muted/20 p-2 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-2 rounded-lg border border-dashed border-border bg-muted/20 p-2 @md:grid-cols-2">
           <Input
             variant="code"
             density="compact"

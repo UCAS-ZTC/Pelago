@@ -6,6 +6,7 @@ import {
   EyeOff,
   Globe,
   KeyRound,
+  Loader2,
   Lock,
   Mail,
   Pencil,
@@ -141,29 +142,33 @@ export function PelagoCredentialVaultEntryCard({
     setBusy(true)
     try {
       const res = await copyPelagoVaultSecret(entry.id, field, target)
-      if (res.copied && res.value) {
-        onActivity?.()
-        const clearAfterMs = res.clearAfterSeconds * 1000
-        const writeSecret = window.api?.ui?.writeSecretClipboardText
-        let clearsLater = false
-        if (writeSecret) {
-          const writeResult = await writeSecret(res.value, { clearAfterMs })
-          clearsLater = writeResult?.clearsLater === true
-        } else {
-          await navigator.clipboard.writeText(res.value)
-        }
+      if (!res.copied || !res.value) {
         if (mountedRef.current) {
-          toast.success(
-            clearsLater
-              ? t('pelago.vault.copiedToast', 'Copied to clipboard (auto-clears in {{sec}}s).', {
-                  sec: res.clearAfterSeconds
-                })
-              : t(
-                  'pelago.vault.copiedPlainToast',
-                  'Copied to clipboard (clear manually when finished).'
-                )
-          )
+          toast.error(t('pelago.vault.copyEmpty', 'Secret field is empty or unavailable.'))
         }
+        return
+      }
+      onActivity?.()
+      const clearAfterMs = res.clearAfterSeconds * 1000
+      const writeSecret = window.api?.ui?.writeSecretClipboardText
+      let clearsLater = false
+      if (writeSecret) {
+        const writeResult = await writeSecret(res.value, { clearAfterMs })
+        clearsLater = writeResult?.clearsLater === true
+      } else {
+        await navigator.clipboard.writeText(res.value)
+      }
+      if (mountedRef.current) {
+        toast.success(
+          clearsLater
+            ? t('pelago.vault.copiedToast', 'Copied to clipboard (auto-clears in {{sec}}s).', {
+                sec: res.clearAfterSeconds
+              })
+            : t(
+                'pelago.vault.copiedPlainToast',
+                'Copied to clipboard (clear manually when finished).'
+              )
+        )
       }
     } catch (err) {
       if (mountedRef.current) {
@@ -179,6 +184,11 @@ export function PelagoCredentialVaultEntryCard({
   }
 
   const handleCopyLogin = () => {
+    const writeText = navigator.clipboard?.writeText
+    if (typeof writeText !== 'function') {
+      toast.error(t('pelago.vault.copyFailed', 'Copy failed.'))
+      return
+    }
     void navigator.clipboard
       .writeText(entry.loginIdentifier)
       .then(() => {
@@ -233,13 +243,13 @@ export function PelagoCredentialVaultEntryCard({
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="truncate text-xs font-semibold text-foreground">{entry.label}</span>
               <Badge variant="secondary">{vaultCategoryLabel(entry.category, t)}</Badge>
-              <Badge variant="outline">
+              <Badge variant="outline" className="max-w-full">
                 {!hasAuthorizedTargets ? (
-                  <Lock className="size-2.5" aria-hidden />
+                  <Lock className="size-2.5 shrink-0" aria-hidden />
                 ) : (
-                  <Users className="size-2.5" aria-hidden />
+                  <Users className="size-2.5 shrink-0" aria-hidden />
                 )}
-                <span>{aclText}</span>
+                <span className="truncate">{aclText}</span>
               </Badge>
             </div>
             <div className="mt-0.5 flex flex-wrap items-center gap-2 text-2xs text-muted-foreground">
@@ -248,13 +258,17 @@ export function PelagoCredentialVaultEntryCard({
               <button
                 type="button"
                 onClick={handleCopyLogin}
-                className="inline-flex items-center gap-1 font-mono text-foreground/90 hover:text-primary"
+                className="inline-flex min-w-0 max-w-full items-center gap-1 font-mono text-foreground/90 hover:text-primary"
                 title={t('pelago.vault.copyLoginHint', 'Copy account ID')}
               >
-                <span className="max-w-52 truncate">{entry.loginIdentifier}</span>
-                <Copy className="size-2.5 opacity-70" aria-hidden />
+                <span className="min-w-0 max-w-full truncate">{entry.loginIdentifier}</span>
+                <Copy className="size-2.5 shrink-0 opacity-70" aria-hidden />
               </button>
-              {entry.url ? <span className="truncate opacity-75">{entry.url}</span> : null}
+              {entry.url ? (
+                <span className="min-w-0 max-w-full truncate opacity-75" title={entry.url}>
+                  {entry.url}
+                </span>
+              ) : null}
             </div>
           </div>
         </div>
@@ -269,12 +283,16 @@ export function PelagoCredentialVaultEntryCard({
                 disabled={offline || busy}
                 onClick={() => void handleConfirmDelete()}
               >
+                {busy ? (
+                  <Loader2 className="size-3 animate-spin motion-reduce:animate-none" aria-hidden />
+                ) : null}
                 {t('pelago.vault.confirmDelete', 'Delete')}
               </Button>
               <Button
                 type="button"
                 size="xs"
                 variant="ghost"
+                disabled={busy}
                 onClick={() => setConfirmDelete(false)}
               >
                 {t('ztc.cards.cancel', 'Cancel')}
@@ -286,7 +304,7 @@ export function PelagoCredentialVaultEntryCard({
                 type="button"
                 size="icon-xs"
                 variant="ghost"
-                disabled={offline}
+                disabled={offline || busy}
                 aria-label={t('pelago.vault.editAria', 'Edit {{name}}', { name: entry.label })}
                 onClick={() => onEdit(entry)}
               >
@@ -296,7 +314,7 @@ export function PelagoCredentialVaultEntryCard({
                 type="button"
                 size="icon-xs"
                 variant="ghost"
-                disabled={offline}
+                disabled={offline || busy}
                 aria-label={t('pelago.vault.deleteAria', 'Delete {{name}}', { name: entry.label })}
                 onClick={() => setConfirmDelete(true)}
               >
@@ -371,30 +389,20 @@ export function PelagoCredentialVaultEntryCard({
           </div>
           {revealed ? (
             <div className="space-y-1 border-t border-border/60 pt-1.5 font-mono text-2xs text-foreground">
-              {revealed.secretValue ? (
-                <div className="break-all">
-                  <span className="text-muted-foreground">
-                    {t('pelago.vault.passwordShort', 'Password')}:{' '}
-                  </span>
-                  {revealed.secretValue}
-                </div>
-              ) : null}
-              {revealed.secondarySecret ? (
-                <div className="break-all">
-                  <span className="text-muted-foreground">
-                    {t('pelago.vault.tokenShort', 'Token')}:{' '}
-                  </span>
-                  {revealed.secondarySecret}
-                </div>
-              ) : null}
-              {revealed.recoveryNotes ? (
-                <div className="break-all">
-                  <span className="text-muted-foreground">
-                    {t('pelago.vault.recoveryShort', '2FA / Note')}:{' '}
-                  </span>
-                  {revealed.recoveryNotes}
-                </div>
-              ) : null}
+              {(
+                [
+                  [revealed.secretValue, t('pelago.vault.passwordShort', 'Password')],
+                  [revealed.secondarySecret, t('pelago.vault.tokenShort', 'Token')],
+                  [revealed.recoveryNotes, t('pelago.vault.recoveryShort', '2FA / Note')]
+                ] as const
+              ).map(([val, lbl]) =>
+                val ? (
+                  <div key={lbl} className="break-words">
+                    <span className="text-muted-foreground">{lbl}: </span>
+                    {val}
+                  </div>
+                ) : null
+              )}
             </div>
           ) : null}
         </div>

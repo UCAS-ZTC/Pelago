@@ -65,7 +65,7 @@ export function usePelagoPipelinesData(options?: {
         try {
           const [pipesRes, runsRes] = await Promise.all([
             listPelagoPipelines(target, false),
-            listPelagoPipelineRuns({ limit: 40 }, target)
+            listPelagoPipelineRuns({ limit: 100 }, target)
           ])
           if (seq !== seqRef.current || activeHostIdRef.current !== callHostId) {
             return
@@ -138,6 +138,7 @@ export function usePelagoPipelineRunDetail(options: {
   target: PelagoPipelinesRpcTarget
   enabled?: boolean
 }) {
+  const t = useTranslate()
   const { runId, hostId, enabled = true } = options
   const envId = options.target.kind === 'environment' ? options.target.environmentId : null
   const target = useMemo<PelagoPipelinesRpcTarget>(
@@ -151,15 +152,19 @@ export function usePelagoPipelineRunDetail(options: {
     artifacts: PelagoVerifiedArtifactSummary[]
   } | null>(null)
   const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
   const seqRef = useRef(0)
   const activeHostIdRef = useRef(hostId)
   useLayoutEffect(() => {
     activeHostIdRef.current = hostId
   }, [hostId])
 
+  const loadRunFailedLabel = t('pelago.pipelines.loadRunFailed', 'Failed to load run details.')
+
   const refresh = useCallback(async () => {
     if (!runId) {
       setDetail(null)
+      setError(null)
       setLoading(false)
       return
     }
@@ -170,15 +175,19 @@ export function usePelagoPipelineRunDetail(options: {
     const seq = (seqRef.current += 1)
     const callHostId = hostId
     setLoading(true)
+    setError(null)
     await runWithFinally(
       async () => {
         try {
           const res = await getPelagoPipelineRun(runId, target)
           if (seq === seqRef.current && activeHostIdRef.current === callHostId) {
             setDetail(res)
+            setError(null)
           }
-        } catch {
-          // Preserve prior snapshot on transient error.
+        } catch (err) {
+          if (seq === seqRef.current && activeHostIdRef.current === callHostId) {
+            setError(err instanceof Error ? err.message : loadRunFailedLabel)
+          }
         }
       },
       () => {
@@ -187,7 +196,7 @@ export function usePelagoPipelineRunDetail(options: {
         }
       }
     )
-  }, [enabled, hostId, runId, target])
+  }, [enabled, hostId, loadRunFailedLabel, runId, target])
 
   useEffect(() => {
     void refresh()
@@ -200,5 +209,5 @@ export function usePelagoPipelineRunDetail(options: {
     return onBotsChanged(() => void refresh(), hostId, { kinds: ['pipelines', 'artifacts'] })
   }, [enabled, hostId, refresh, runId])
 
-  return { detail, loading, refresh }
+  return { detail, loading, error, refresh, retry: refresh }
 }

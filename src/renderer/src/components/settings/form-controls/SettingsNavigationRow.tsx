@@ -29,7 +29,7 @@ export function SettingsNavigationRow({
           </span>
         ) : null}
       </span>
-      <span className="flex min-w-0 max-w-[45%] items-center gap-2 text-settings-detail text-muted-foreground">
+      <span className="flex min-w-0 max-w-[min(55%,28rem)] items-center gap-2 text-settings-detail text-muted-foreground">
         {value ? (
           <span className="truncate" title={value}>
             {value}

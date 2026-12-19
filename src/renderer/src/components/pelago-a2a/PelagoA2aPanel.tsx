@@ -47,7 +47,7 @@ export function PelagoA2aPanel({
   }
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="@container flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-xs text-muted-foreground">
           {t(
@@ -103,7 +103,7 @@ export function PelagoA2aPanel({
         </div>
       ) : snapshot ? (
         <>
-          <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 @[58rem]:grid-cols-2">
             <PelagoA2aServerCard
               key={hostId}
               snapshot={snapshot}

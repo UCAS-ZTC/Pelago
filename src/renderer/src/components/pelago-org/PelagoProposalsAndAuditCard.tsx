@@ -1,6 +1,6 @@
 // Pending Owner approval proposals (Mode C / high-risk Mode A) and Bot Governance Audit log with 1-click rollback.
-import { useState } from 'react'
-import { Check, ChevronDown, ChevronUp, ShieldQuestion, X } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { Check, ChevronDown, ChevronUp, Loader2, ShieldQuestion, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -39,22 +39,42 @@ export function PelagoProposalsAndAuditCard({
 }): React.JSX.Element {
   const t = useTranslate()
   const locale = useIntlLocale()
-  const [busyId, setBusyId] = useState<string | null>(null)
+  const [busyDecisionById, setBusyDecisionById] = useState<
+    ReadonlyMap<string, 'approved' | 'rejected'>
+  >(() => new Map())
+  const busyIdsRef = useRef<Set<string>>(new Set())
+  const mountedRef = useRef(true)
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+    }
+  }, [])
   const [expandedProposalId, setExpandedProposalId] = useState<string | null>(null)
   const [proposalNotes, setProposalNotes] = useState<Record<string, string>>({})
 
   const handleDecide = async (proposalId: string, decision: 'approved' | 'rejected') => {
-    setBusyId(proposalId)
+    if (busyIdsRef.current.has(proposalId)) {
+      return
+    }
+    busyIdsRef.current.add(proposalId)
+    setBusyDecisionById((prev) => {
+      const next = new Map(prev)
+      next.set(proposalId, decision)
+      return next
+    })
     await runWithFinally(
       async () => {
         try {
           const note = proposalNotes[proposalId]?.trim()
           await decidePelagoProposal({ proposalId, decision, ...(note ? { note } : {}) }, target)
-          setProposalNotes((prev) => {
-            const copy = { ...prev }
-            delete copy[proposalId]
-            return copy
-          })
+          if (mountedRef.current) {
+            setProposalNotes((prev) => {
+              const copy = { ...prev }
+              delete copy[proposalId]
+              return copy
+            })
+          }
           toast.success(
             decision === 'approved'
               ? t('ztc.org.proposals.approvedToast', 'Proposal approved and applied.')
@@ -67,7 +87,19 @@ export function PelagoProposalsAndAuditCard({
           )
         }
       },
-      () => setBusyId(null)
+      () => {
+        busyIdsRef.current.delete(proposalId)
+        if (mountedRef.current) {
+          setBusyDecisionById((prev) => {
+            if (!prev.has(proposalId)) {
+              return prev
+            }
+            const next = new Map(prev)
+            next.delete(proposalId)
+            return next
+          })
+        }
+      }
     )
   }
 
@@ -125,7 +157,8 @@ export function PelagoProposalsAndAuditCard({
             </p>
           ) : (
             proposals.map((item) => {
-              const busy = busyId === item.proposalId
+              const busyDecision = busyDecisionById.get(item.proposalId) ?? null
+              const busy = busyDecision !== null
               const expanded = expandedProposalId === item.proposalId
               const display = formatGovernanceRecordDisplay(item, t)
               return (
@@ -169,7 +202,14 @@ export function PelagoProposalsAndAuditCard({
                         disabled={busy}
                         onClick={() => void handleDecide(item.proposalId, 'approved')}
                       >
-                        <Check className="size-3" aria-hidden />
+                        {busyDecision === 'approved' ? (
+                          <Loader2
+                            className="size-3 animate-spin motion-reduce:animate-none"
+                            aria-hidden
+                          />
+                        ) : (
+                          <Check className="size-3" aria-hidden />
+                        )}
                         <span>{t('ztc.org.proposals.approve', 'Approve')}</span>
                       </Button>
                       <Button
@@ -178,7 +218,14 @@ export function PelagoProposalsAndAuditCard({
                         disabled={busy}
                         onClick={() => void handleDecide(item.proposalId, 'rejected')}
                       >
-                        <X className="size-3" aria-hidden />
+                        {busyDecision === 'rejected' ? (
+                          <Loader2
+                            className="size-3 animate-spin motion-reduce:animate-none"
+                            aria-hidden
+                          />
+                        ) : (
+                          <X className="size-3" aria-hidden />
+                        )}
                         <span>{t('ztc.org.proposals.reject', 'Reject')}</span>
                       </Button>
                     </div>
@@ -194,16 +241,16 @@ export function PelagoProposalsAndAuditCard({
                   {expanded ? (
                     <div className="mt-1 flex min-w-0 flex-col gap-2 border-t border-border/60 pt-2">
                       <div className="flex flex-wrap gap-2 text-2xs text-muted-foreground">
-                        <span className="break-all">
+                        <span className="break-words">
                           {t('ztc.org.proposals.targetLabel', 'Target: {{target}}', {
                             target: item.targetId
                           })}
                         </span>
                         {item.delegationId ? (
-                          <span className="break-all font-mono">{item.delegationId}</span>
+                          <span className="break-words font-mono">{item.delegationId}</span>
                         ) : null}
                       </div>
-                      <pre className="scrollbar-sleek max-h-48 overflow-x-auto overflow-y-auto whitespace-pre-wrap break-all rounded-md bg-background/80 p-2 font-mono text-2xs text-foreground">
+                      <pre className="scrollbar-sleek max-h-48 overflow-x-auto overflow-y-auto whitespace-pre-wrap break-words rounded-md bg-background/80 p-2 font-mono text-2xs text-foreground">
                         {formatPrettyJson(item.payloadJson)}
                       </pre>
                       <Input

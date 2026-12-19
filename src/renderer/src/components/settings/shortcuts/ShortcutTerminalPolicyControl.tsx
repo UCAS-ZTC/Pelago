@@ -49,7 +49,7 @@ export function ShortcutTerminalPolicyControl({
               })
             }
           >
-            <SelectTrigger className="w-[180px]">
+            <SelectTrigger className="w-full sm:w-[180px]">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

@@ -8,6 +8,9 @@ import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { useBotHostOffline } from '@/lib/bot-host-views'
 import { hasVisibleOverlay } from '@/lib/overlay-interaction/visible-overlay'
+import { isImeOwnedKeyboardEvent } from '@/lib/text-input/ime/ime-composition-keyboard-event'
+import { registerWindowCloseGuard } from '@/app-shell/shutdown/window-close-request-coordinator'
+import { isIntentionalAppRestartInProgress } from '@/app-shell/updates/updater-beforeunload'
 import { cn } from '@/lib/class-names'
 import type { Bot } from '../../../../../shared/bot-types'
 import type { BotUpdateParams } from '../../../../../shared/rpc-contract/bots-params'
@@ -130,10 +133,14 @@ function findScrollContainer(screen: HTMLElement, host: BotSettingsHost): HTMLEl
   return document.scrollingElement instanceof HTMLElement ? document.scrollingElement : null
 }
 
+function isInsideInlineEscapeScope(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest('[data-inline-escape-scope]') !== null
+}
+
 /** Imperative bridge so slide-over Sheet hosts enforce unsaved leave guards and subpage Escape navigation. */
 export type BotSettingsSheetControl = {
   askLeave: () => Promise<boolean>
-  handleEscape: () => Promise<void>
+  handleEscape: (target?: EventTarget | null) => Promise<void>
 }
 
 export function BotSettingsView({
@@ -200,7 +207,10 @@ export function BotSettingsView({
     }
     sheetControlRef.current = {
       askLeave: async () => (page ? guards.ask() : true),
-      handleEscape: async () => {
+      handleEscape: async (target) => {
+        if (isInsideInlineEscapeScope(target ?? document.activeElement)) {
+          return
+        }
         await back()
       }
     }
@@ -209,13 +219,28 @@ export function BotSettingsView({
     }
   }, [back, guards, page, sheetControlRef])
 
+  // Protect conflicted subpage edits (e.g. SOUL.md) if the window closes while hosted in Settings or a Sheet.
+  useEffect(() => {
+    if (!page) {
+      return undefined
+    }
+    return registerWindowCloseGuard(() =>
+      isIntentionalAppRestartInProgress() ? true : guards.ask()
+    )
+  }, [guards, page])
+
   // Settings closes on a document-level Escape, so below the root this host takes it first.
   useEffect(() => {
     if (host !== 'page' || !page) {
       return
     }
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) {
+      if (
+        event.key !== 'Escape' ||
+        event.defaultPrevented ||
+        isImeOwnedKeyboardEvent(event) ||
+        isInsideInlineEscapeScope(event.target)
+      ) {
         return
       }
       if (hasVisibleOverlay()) {
@@ -261,7 +286,8 @@ export function BotSettingsView({
           if (
             host !== 'panel' ||
             event.key !== 'Escape' ||
-            event.nativeEvent.isComposing ||
+            isImeOwnedKeyboardEvent(event) ||
+            isInsideInlineEscapeScope(event.target) ||
             event.defaultPrevented ||
             !(event.target instanceof Node && event.currentTarget.contains(event.target))
           ) {
@@ -272,7 +298,9 @@ export function BotSettingsView({
         }}
         className={cn(
           '@container/settings-view flex min-w-0 flex-col',
-          host === 'panel' || host === 'sheet' ? 'min-h-0 flex-1' : 'mx-auto w-full max-w-[680px]'
+          host === 'panel' || host === 'sheet'
+            ? 'min-h-0 flex-1'
+            : 'mx-auto w-full max-w-[min(64rem,100%)]'
         )}
       >
         <Crumb bot={bot} page={page} host={host} go={(to) => void go(to)} />

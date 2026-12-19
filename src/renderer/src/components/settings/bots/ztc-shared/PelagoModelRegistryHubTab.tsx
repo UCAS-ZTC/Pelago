@@ -2,9 +2,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
+import { PelagoModelRoutingRoiStrip } from '@/components/pelago-org/PelagoModelRoutingRoiStrip'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
+import { ownBotHost } from '@/lib/bot-hosts'
+import { onBotsChanged } from '@/lib/bots-changed-window-event'
 import { runWithFinally } from '@/lib/run-with-finally'
+import { getRuntimeTargetHostId } from '@/runtime/rpc/targets/runtime-client-target'
 import type {
   PelagoModelCatalogEntry,
   PelagoModelClassificationOverride,
@@ -21,40 +25,30 @@ import {
   setPelagoModelOverride,
   type PelagoModelCatalogSnapshot
 } from './pelago-model-registry-client'
+import {
+  MAX_MODEL_REGISTRY_IMPORT_BYTES,
+  exportModelOverridesJson,
+  hasConfiguredPolicyChains,
+  isLegacyModelRegistryHostError
+} from './pelago-model-registry-helpers'
 import type { ModelRowPatch } from './PelagoModelCatalogRow'
 import { PelagoModelCatalogTable } from './PelagoModelCatalogTable'
 import {
   PelagoModelCustomRuleDialog,
   type CustomModelRuleInput
 } from './PelagoModelCustomRuleDialog'
+import { PelagoModelFabricSection } from './PelagoModelFabricSection'
 import {
   PelagoModelImportConfirmDialog,
   PelagoModelPolicyDefaultsBar,
   PelagoModelResetConfirmDialog
 } from './PelagoModelRegistryDialogs'
-import { PelagoModelRoutingRoiStrip } from '@/components/pelago-org/PelagoModelRoutingRoiStrip'
-import { ownBotHost } from '@/lib/bot-hosts'
-import { PelagoModelFabricSection } from './PelagoModelFabricSection'
 import { PelagoModelTierSlotsSection } from './PelagoModelTierSlotsSection'
 import type { ZtcSharedRuntimeTarget } from './ztc-shared-bot-client'
-
-const MAX_IMPORT_BYTES = 2 * 1024 * 1024
 
 type PendingImport = {
   overrides: PelagoModelClassificationOverride[]
   policy?: PelagoModelPolicy
-}
-
-function isLegacyHostError(err: unknown): boolean {
-  const msg = err instanceof Error ? err.message : String(err)
-  return /method_not_found|unknown method|not implemented/i.test(msg)
-}
-
-function hasConfiguredPolicyChains(policy: PelagoModelPolicy): boolean {
-  return (
-    Object.values(policy.tierChains ?? {}).some((c) => Array.isArray(c) && c.length > 0) ||
-    Object.values(policy.specialtyChains ?? {}).some((c) => Array.isArray(c) && c.length > 0)
-  )
 }
 
 export function PelagoModelRegistryHubTab({
@@ -81,6 +75,10 @@ export function PelagoModelRegistryHubTab({
   const loadSeqRef = useRef(0)
   const policyRef = useRef<PelagoModelPolicy>({})
   const policyQueueRef = useRef<Promise<void>>(Promise.resolve())
+  const tRef = useRef(t)
+  useEffect(() => {
+    tRef.current = t
+  }, [t])
 
   const busy = busyCount > 0
   const readOnly = busy || Boolean(offline)
@@ -110,14 +108,14 @@ export function PelagoModelRegistryHubTab({
           } catch (err: unknown) {
             if (mountedRef.current && loadSeqRef.current === seq) {
               setError(
-                isLegacyHostError(err)
-                  ? t(
+                isLegacyModelRegistryHostError(err)
+                  ? tRef.current(
                       'ztc.modelRegistry.upgradeRequired',
                       'This remote host needs Pelago v0.0.4 or newer to manage model tiers and routing.'
                     )
                   : err instanceof Error
                     ? err.message
-                    : t('ztc.modelRegistry.loadFailed', 'Failed to load model registry')
+                    : tRef.current('ztc.modelRegistry.loadFailed', 'Failed to load model registry')
               )
             }
           }
@@ -129,7 +127,7 @@ export function PelagoModelRegistryHubTab({
         }
       )
     },
-    [t, target]
+    [target]
   )
 
   useEffect(() => {
@@ -146,13 +144,21 @@ export function PelagoModelRegistryHubTab({
     }
   }, [refreshSignal, load])
 
+  const effectiveHostId = getRuntimeTargetHostId(target ?? ownBotHost().target)
+  useEffect(() => {
+    if (offline) {
+      return
+    }
+    return onBotsChanged(() => void load(false), effectiveHostId, { kinds: ['settings'] })
+  }, [effectiveHostId, load, offline])
+
   const policy: PelagoModelPolicy = snapshot?.companyPolicy ?? {}
   const globRules = useMemo(
     () => (snapshot?.overrides ?? []).filter((o) => o.matchKind === 'glob'),
     [snapshot?.overrides]
   )
 
-  const withBusy = async (fn: () => Promise<void>): Promise<boolean> => {
+  const withBusy = useCallback(async (fn: () => Promise<void>): Promise<boolean> => {
     if (mountedRef.current) {
       setBusyCount((c) => c + 1)
     }
@@ -166,7 +172,7 @@ export function PelagoModelRegistryHubTab({
           toast.error(
             err instanceof Error
               ? err.message
-              : t('ztc.modelRegistry.saveFailed', 'Could not update model registry')
+              : tRef.current('ztc.modelRegistry.saveFailed', 'Could not update model registry')
           )
         }
       },
@@ -177,7 +183,7 @@ export function PelagoModelRegistryHubTab({
       }
     )
     return ok
-  }
+  }, [])
 
   const updateCompanyPolicy = (patch: Partial<PelagoModelPolicy>): void => {
     if (offline) {
@@ -193,32 +199,38 @@ export function PelagoModelRegistryHubTab({
           policyRef.current = saved
           if (mountedRef.current) {
             setSnapshot((prev) => (prev ? { ...prev, companyPolicy: saved } : prev))
-            toast.success(t('ztc.modelRegistry.policySaved', 'Company routing policy saved'))
+            toast.success(tRef.current('ztc.modelRegistry.policySaved', 'Company routing policy saved'))
           }
         })
       })
   }
 
-  const handlePatchRow = (entry: PelagoModelCatalogEntry, patch: ModelRowPatch): void => {
-    if (offline) {
-      return
-    }
-    void withBusy(async () => {
-      await setPelagoModelOverride({ pattern: entry.key, matchKind: 'exact', ...patch }, target)
-      await load(false)
-    })
-  }
+  const handlePatchRow = useCallback(
+    (entry: PelagoModelCatalogEntry, patch: ModelRowPatch): void => {
+      if (offline) {
+        return
+      }
+      void withBusy(async () => {
+        await setPelagoModelOverride({ pattern: entry.key, matchKind: 'exact', ...patch }, target)
+        await load(false)
+      })
+    },
+    [load, offline, target, withBusy]
+  )
 
-  const handleResetPattern = (pattern: string): void => {
-    if (offline) {
-      return
-    }
-    void withBusy(async () => {
-      await deletePelagoModelOverride(pattern, target)
-      await load(false)
-      toast.success(t('ztc.modelRegistry.ruleRemoved', 'Override removed'))
-    })
-  }
+  const handleResetPattern = useCallback(
+    (pattern: string): void => {
+      if (offline) {
+        return
+      }
+      void withBusy(async () => {
+        await deletePelagoModelOverride(pattern, target)
+        await load(false)
+        toast.success(tRef.current('ztc.modelRegistry.ruleRemoved', 'Override removed'))
+      })
+    },
+    [load, offline, target, withBusy]
+  )
 
   const handleAddCustomRule = (rule: CustomModelRuleInput): Promise<boolean> =>
     withBusy(async () => {
@@ -237,31 +249,13 @@ export function PelagoModelRegistryHubTab({
     })
   }
 
-  const handleExport = (): void => {
-    if (!snapshot) {
-      return
-    }
-    const payload = JSON.stringify(
-      { version: 1, overrides: snapshot.overrides, policy: snapshot.companyPolicy ?? {} },
-      null,
-      2
-    )
-    const blob = new Blob([payload], { type: 'application/json' })
-    const url = URL.createObjectURL(blob)
-    const anchor = document.createElement('a')
-    anchor.href = url
-    anchor.download = 'pelago-model-catalog-overrides.json'
-    anchor.click()
-    window.setTimeout(() => URL.revokeObjectURL(url), 30_000)
-  }
-
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>): void => {
     const file = event.target.files?.[0]
     event.target.value = ''
     if (!file) {
       return
     }
-    if (file.size > MAX_IMPORT_BYTES) {
+    if (file.size > MAX_MODEL_REGISTRY_IMPORT_BYTES) {
       toast.error(t('ztc.modelRegistry.fileTooLarge', 'Import file must be 2 MB or smaller.'))
       return
     }
@@ -373,7 +367,7 @@ export function PelagoModelRegistryHubTab({
         hasOverrides={snapshot.overrides.length > 0 || hasConfiguredPolicyChains(policy)}
         onUpdatePolicy={updateCompanyPolicy}
         onAutoRecommend={handleAutoRecommend}
-        onExportJson={handleExport}
+        onExportJson={() => exportModelOverridesJson(snapshot)}
         onImportJson={() => fileInputRef.current?.click()}
         onRequestResetAll={() => setResetOpen(true)}
       />

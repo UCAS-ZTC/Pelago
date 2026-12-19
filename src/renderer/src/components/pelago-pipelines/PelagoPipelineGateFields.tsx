@@ -136,7 +136,7 @@ export function PelagoPipelineGateFields({
   }
 
   return (
-    <div className="flex flex-col gap-2.5 rounded-lg border border-dashed border-primary/40 bg-muted/20 p-2.5">
+    <div className="@container flex flex-col gap-2.5 rounded-lg border border-dashed border-primary/40 bg-muted/20 p-2.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1.5">
           <ShieldCheck className="size-3.5 text-primary" aria-hidden />
@@ -160,7 +160,7 @@ export function PelagoPipelineGateFields({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-2 @md:grid-cols-2">
         <label className="flex flex-col gap-1">
           <span className="text-3xs font-medium text-muted-foreground">
             {t('pelago.pipelines.gateKindLabel', 'Gate Type')}
@@ -257,7 +257,7 @@ export function PelagoPipelineGateFields({
             placeholder="pnpm test --run"
             onChange={(e) => onChange({ ...node, gate: { ...gate, command: e.target.value } })}
           />
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-2 @md:grid-cols-2">
             <label className="flex flex-col gap-1">
               <span className="text-3xs text-muted-foreground">
                 {t('pelago.pipelines.shellCwdLabel', 'Working Subfolder (optional)')}
@@ -301,7 +301,7 @@ export function PelagoPipelineGateFields({
         </div>
       ) : (
         <div className="flex flex-col gap-2">
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_11rem]">
+          <div className="grid grid-cols-1 gap-2 @md:grid-cols-[minmax(0,1fr)_11rem]">
             <label className="flex flex-col gap-1">
               <span className="text-3xs text-muted-foreground">
                 {t('pelago.pipelines.approvalTitleLabel', 'Approval Title')}

@@ -67,7 +67,8 @@
       "proTitle": "Engineering Mode",
       "proDesc": "4-pane coding IDE: Left File Explorer & Git, Center Code Editor, Bottom Integrated Terminal & Right AI Coding Agent.",
       "zenTitle": "Zen Focus",
-      "zenDesc": "Viewport focus only: hides the sidebar and status bar without changing your Company or Engineering tier."
+      "zenDesc": "Viewport focus only: hides the sidebar and status bar without changing your Company or Engineering tier.",
+      "exitZenTooltip": "Exit Zen mode ({{shortcut}})"
     },
     "statusBar": {
       "modeSimpleItem": "Company · AI team OS & roster",
@@ -130,6 +131,10 @@
       },
       "demo": {
         "p3Md": "Enabling Pelago Shared Memory eliminated repeated context drift across bots."
+      },
+      "chart": {
+        "noPositiveData": "No positive data points to display.",
+        "ariaChart": "Chart"
       }
     },
     "events": {
@@ -151,7 +156,18 @@
           "imMessagePlaceholder": "Message template sent to owner DM (supports {{result.*}}, {{payload.*}})",
           "actionRunPipeline": "Run SOP Pipeline",
           "selectPipeline": "Select SOP pipeline…",
-          "noPipelinesHint": "No SOP pipelines deployed on this host yet — enter a pipeline ID manually or deploy a blueprint in SOP Pipelines."
+          "noPipelinesHint": "No SOP pipelines deployed on this host yet — enter a pipeline ID manually or deploy a blueprint in SOP Pipelines.",
+          "opEq": "= (equals)",
+          "opNeq": "!= (not equals)",
+          "opIn": "in (in list)",
+          "opNotIn": "not_in (not in list)",
+          "opContains": "contains",
+          "opStartsWith": "starts with",
+          "opMatches": "matches (regex)",
+          "opExists": "exists",
+          "opNotExists": "not exists",
+          "valuePlaceholder": "Value",
+          "listValuePlaceholder": "a, b, c"
         },
         "notifyImMessageRequired": "IM notification message template cannot be empty.",
         "triggerLabels": {
@@ -162,7 +178,15 @@
           "pipeline.step.completed": "Pipeline Step Completed",
           "pipeline.gate.failed": "Pipeline Gate Missed",
           "pipeline.run.canceled": "Pipeline Canceled"
-        }
+        },
+        "applyPresetConfirm": "Apply preset",
+        "applyPresetDesc": "Applying this preset will overwrite your unsaved event rule edits.",
+        "applyPresetTitle": "Replace current edits with preset?",
+        "automationsLoadFailed": "automations",
+        "cardsLoadFailed": "cards",
+        "depsLoadFailed": "Failed to load {{items}} for route target selectors.",
+        "discardDesc": "Your unsaved triggers and conditional routes will be lost.",
+        "discardTitle": "Discard unsaved event rule?"
       },
       "webhook": {
         "hide": "Hide",
@@ -170,7 +194,29 @@
         "tokenCopied": "Copied local webhook bearer token.",
         "tokenUnavailable": "Webhook bearer token is not available.",
         "copyTokenFailed": "Failed to copy webhook bearer token."
-      }
+      },
+      "trace": {
+        "actionKind": {
+          "wake_bot": "Wake Employee",
+          "patch_card": "Patch Chart Card",
+          "upsert_card": "Update Card",
+          "run_automation": "Run Routine",
+          "run_command": "Run Command",
+          "emit_event": "Emit Event",
+          "notify_im": "IM Alert",
+          "run_pipeline": "Run SOP Pipeline",
+          "guard": "Guard"
+        },
+        "status": {
+          "ok": "Succeeded",
+          "failed": "Failed",
+          "skipped": "Skipped"
+        }
+      },
+      "filterAlerts": "Alerts & Failures",
+      "filterNormal": "Normal",
+      "noEventsForFilter": "No events match your search or status filter.",
+      "searchStreamPlaceholder": "Filter events…"
     },
     "shared": {
       "defaults": {
@@ -219,9 +265,20 @@
         "actorBot": "Employee",
         "actorChat": "Chat",
         "actorKept": "Preserved",
-        "actorTidyUp": "Tidy-up"
+        "actorTidyUp": "Tidy-up",
+        "discardTopicDesc": "You have unsaved edits in memory/{{topic}}. Discard them to continue?",
+        "discardTopicTitle": "Discard unsaved topic edits?",
+        "showMoreFacts": "Show more ({{remaining}} remaining)",
+        "showMoreHistory": "Show more ({{remaining}} remaining)"
       },
-      "title": "Shared Brain"
+      "title": "Shared Brain",
+      "discardSoulDesc": "Your unsaved changes to shared instructions will be lost.",
+      "discardSoulTitle": "Discard unsaved SOUL.md edits?",
+      "soulConflictDetail": "Another session or employee updated SOUL.md since you opened it. Choose whether to overwrite disk with your draft or reload the latest disk version.",
+      "soulConflictOverwrite": "Overwrite with my draft",
+      "soulConflictPreserved": "SOUL.md changed on disk. Your draft was preserved — choose Overwrite or Reload.",
+      "soulConflictReload": "Reload disk version",
+      "soulConflictTitle": "SOUL.md changed on disk — your draft was preserved"
     },
     "org": {
       "loadFailed": "Failed to load organization status.",
@@ -276,14 +333,32 @@
       "dept": {
         "accentTeal": "Teal",
         "accentIndigo": "Indigo",
-        "accentEmerald": "Emerald"
+        "accentEmerald": "Emerald",
+        "discardMemoryDesc": "You have unsaved edits in department MEMORY.md that will be lost.",
+        "discardMemoryTitle": "Discard unsaved department memory?",
+        "memoryExternalUpdate": "Department MEMORY.md changed externally. Your unsaved edits were preserved."
       },
       "summary": {
         "enabled": "Enable",
         "disabled": "Disable"
       },
       "audit": {
-        "approvedPrefix": "Approved · {{text}}"
+        "approvedPrefix": "Approved · {{text}}",
+        "confirmRollback": "Confirm Rollback"
+      },
+      "pyramid": {
+        "dragDeptHandle": "Drag to move {{unit}}",
+        "updating": "Updating organization…"
+      },
+      "searchJumpAria": "Jump to employee or department",
+      "searchJumpPlaceholder": "Jump to employee or {{unit}}…",
+      "clearSearchAria": "Clear search",
+      "searchNoMatches": "No matching employees or departments",
+      "searchMatchCount": "{{count}} matches",
+      "unsaved": {
+        "prompt": "You have unsaved changes. Discard them?",
+        "keepEditing": "Keep Editing",
+        "discard": "Discard"
       }
     },
     "modelRegistry": {
@@ -300,7 +375,9 @@
       "dailyHardQuota": "Daily hard quota (u)",
       "resetDialog": {
         "desc": "This clears every custom tier, specialty tag, billing override, wildcard rule, and configured tier/specialty chain, restoring built-in defaults."
-      }
+      },
+      "showingCount": "Showing {{shown}} / {{total}} models",
+      "showMore": "Show more ({{remaining}} remaining)"
     },
     "modelSwitch": {
       "botToolsOffWarning": "{{agent}} does not support loading external MCP tools per session; some employee tools are temporarily unavailable."
@@ -329,6 +406,11 @@
       "keyringObfuscated": "Your desktop keyring is not active (secrets would only be obfuscated with a built-in key). Unlock gnome-keyring or kwallet (or launch with --password-store=gnome-libsecret / kwallet6) and restart Pelago.",
       "hostKeyOnly": "Only a host-local key is available instead of an OS keychain. Pelago keeps the Credential Archive locked unless real OS keychain / DPAPI encryption is active.",
       "localOwnerOnlyError": "Only the local desktop owner can access or modify the Pelago Credential Archive."
+    },
+    "team": {
+      "sidebar": {
+        "channelMetaLoadFailed": "Could not load channel settings right now."
+      }
     }
   },
   "auto": {
@@ -389,6 +471,12 @@
         },
         "ForgetSshWorkspaceDialog": {
           "forget": "Remove from Pelago"
+        },
+        "AddRepoHostSelector": {
+          "addRemoteHostDetailWithWsl": "SSH host, Pelago server, or WSL distro",
+          "addRemoteHostDetail": "SSH host or Pelago server",
+          "addRemoteServerDetail": "Pelago on another computer, no SSH needed.",
+          "addWslHostDetail": "Run a Pelago server inside a WSL 2 distro. Experimental."
         }
       },
       "settings": {
@@ -1421,7 +1509,11 @@
       "save": "Save",
       "retry": "Retry",
       "delete": "Delete",
-      "create": "Create"
+      "create": "Create",
+      "discardChanges": "Discard changes",
+      "keepEditing": "Keep editing",
+      "unsavedChangesDesc": "You have unsaved edits that will be lost if you continue.",
+      "unsavedChangesTitle": "Discard unsaved changes?"
     },
     "finops": {
       "basis": {
@@ -1519,7 +1611,12 @@
       "channelsAndSquads": "Channels & {{squad}}",
       "manageEmployeeAria": "Manage {{name}}",
       "manageEmployee": "Manage profile & avatar…",
-      "deleteEmployee": "Delete employee…"
+      "deleteEmployee": "Delete employee…",
+      "filterRosterAria": "Filter employees and channels",
+      "filterRosterPlaceholder": "Filter roster…",
+      "clearFilterAria": "Clear roster filter",
+      "noFilterMatches": "No matching employees or channels",
+      "clearFilter": "Clear filter"
     },
     "topbar": {
       "toggleSidebar": "Toggle company sidebar",
@@ -1930,7 +2027,9 @@
       "artifactsEmpty": "No verified artifacts yet. Deliverables verified or extracted by channel members will appear here.",
       "openAllArtifacts": "Open Artifacts",
       "viewAllArtifactsCount": "View all {{count}} artifacts",
-      "invitedCollaborator": "Invited"
+      "invitedCollaborator": "Invited",
+      "showLessMembers": "Show less",
+      "moreMembers": "+{{count}} more"
     },
     "quotaBar": {
       "styleTitle": "Quota bar style",
@@ -1983,7 +2082,11 @@
         "searchPlaceholder": "Search memory…",
         "searchAria": "Search shared memory",
         "sourceFilterAria": "Filter by source",
-        "noMatches": "No shared facts match your filter."
+        "noMatches": "No shared facts match your filter.",
+        "moreSources": "More (+{{count}})",
+        "filterSourcesPlaceholder": "Filter sources…",
+        "filterSourcesAria": "Filter sources",
+        "noMatchingSources": "No matching sources"
       },
       "rail": {
         "aria": "Shared Brain status overview",
@@ -2399,7 +2502,9 @@
         "createdToast": "Provider \"{{label}}\" added.",
         "createFailed": "Could not add provider.",
         "createdAndSyncedToast": "Provider \"{{label}}\" added ({{keys}} key(s), {{models}} model(s) synced).",
-        "createdAndSyncedNoKeysToast": "Provider \"{{label}}\" added ({{models}} model(s) synced)."
+        "createdAndSyncedNoKeysToast": "Provider \"{{label}}\" added ({{models}} model(s) synced).",
+        "discardDesc": "Your unsaved endpoint settings and API keys will be cleared.",
+        "discardTitle": "Discard new provider draft?"
       },
       "sheet": {
         "endpointTitle": "Endpoint & Failover",
@@ -2419,7 +2524,9 @@
         "deleteBtn": "Delete",
         "confirmDeleteBtn": "Confirm delete",
         "deleted": "Provider removed.",
-        "deleteFailed": "Could not delete provider."
+        "deleteFailed": "Could not delete provider.",
+        "discardDesc": "You have unsaved endpoint, key, or model edits in this provider sheet.",
+        "discardTitle": "Discard unsaved provider changes?"
       },
       "strategy": {
         "label": "Key routing strategy",
@@ -2464,7 +2571,9 @@
         "deleted": "Route group removed.",
         "deleteFailed": "Could not delete route group.",
         "badgePrefix": "Group",
-        "pickerHeading": "Route Groups"
+        "pickerHeading": "Route Groups",
+        "discardDesc": "Your unsaved routing rules and targets will be lost.",
+        "discardTitle": "Discard unsaved route group changes?"
       },
       "inline": {
         "title": "Model Fabric / Custom Models",
@@ -2553,7 +2662,9 @@
         "invalidPrice": "Enter valid non-negative prices (0 to 10,000 USD per 1M tokens).",
         "currencyCnyToUsd": "CNY → USD",
         "currencyUsd": "USD",
-        "usdApprox": "≈ ${{in}} / ${{out}} USD"
+        "usdApprox": "≈ ${{in}} / ${{out}} USD",
+        "showingCount": "Showing {{shown}} / {{total}}",
+        "showMore": "Show more ({{remaining}} remaining)"
       },
       "picker": {
         "title": "Model Source (BYOK / Magpie)",
@@ -2572,7 +2683,9 @@
         "manualModelAria": "Custom model ID",
         "directDefaultBadge": "Pelago Direct",
         "directDefaultOption": "Use global default Pelago Direct / Model Fabric model",
-        "warnMissingDirect": "Selected provider was deleted. Pick another model or revert to the global default."
+        "warnMissingDirect": "Selected provider was deleted. Pick another model or revert to the global default.",
+        "searchPlaceholder": "Search provider or model…",
+        "showMoreModels": "Show {{count}} more models…"
       },
       "toggleFailed": "Failed to toggle provider.",
       "validation": {
@@ -2617,7 +2730,8 @@
         "unsetTitle": "Clear global default",
         "setTitle": "Set as global default model",
         "setBtn": "Set default",
-        "staleBadge": "Unavailable · auto-fallback active"
+        "staleBadge": "Unavailable · auto-fallback active",
+        "updateFailed": "Could not update global default model."
       },
       "probeShortBtn": "Test",
       "probe": {
@@ -2718,7 +2832,9 @@
         "briefingSent": "Operating briefing delivered to your DM",
         "savedMissingCredentials": "Settings saved, but credentials are still missing — add credentials to enable this channel."
       },
-      "hostOffline": "This host is currently offline. Reconnect the host to manage IM channel settings."
+      "hostOffline": "This host is currently offline. Reconnect the host to manage IM channel settings.",
+      "channelFeishu": "Feishu",
+      "channelTelegram": "Telegram"
     },
     "voice": {
       "unbundledLocalTitle": "Offline speech runtime is excluded in this slim build",
@@ -3121,7 +3237,102 @@
         "modelExceedsTierCeiling": "Model \"{{model}}\" (tier {{tier}}) exceeds policy ceiling ({{ceiling}}).",
         "noModelInTierCeiling": "No authorized, healthy model is available within tier ceiling \"{{ceiling}}\". Check Models & Routing -> Model Tiers & Routing.",
         "noModelInTierCeilingBudgetLocked": "No authorized, healthy model is available within tier ceiling \"{{ceiling}}\" (budget locked to economy). Check Models & Routing -> Model Tiers & Routing."
-      }
+      },
+      "bp": {
+        "research": {
+          "loopTitle": "Grounded Research Loop",
+          "extractTitle": "Extract Grounded Facts",
+          "extractPrompt": "Analyze the source material for {{input.topic}} and produce strictly source-grounded findings. {{loop.feedback}}",
+          "extractInstructions": "Extract key findings, metrics, and dates verbatim from the source. {{loop.feedback}}",
+          "gateTitle": "0-Token Grounding Gate (>= 90%)",
+          "publishTitle": "Publish Grounded Briefing",
+          "publishPrompt": "Write a crisp executive briefing based ONLY on these verified findings: {{prev.summary}}",
+          "cardTitle": "Grounded Briefing · {{input.topic}}"
+        },
+        "code": {
+          "loopTitle": "Build-Verify-Fix Loop",
+          "builderTitle": "Implement & Fix",
+          "builderPrompt": "Implement task: {{input.task}}. Previous gate/review feedback (if any): {{loop.feedback}}",
+          "parallelTitle": "Parallel Review & Risk Audit",
+          "qaTitle": "QA Code Review",
+          "qaPrompt": "Review changes and return JSON {\"ok\": boolean, \"score\": 0-100, \"summary\": \"...\"}: {{prev.summary}}",
+          "secTitle": "Security & Regression Check",
+          "secPrompt": "Check security boundaries and regressions; return JSON {\"ok\": boolean, \"risks\": []}: {{prev.summary}}",
+          "gateTitle": "0-Token Score >= 90 Gate"
+        },
+        "briefing": {
+          "parallelTitle": "Parallel Economy Scouts",
+          "scoutATitle": "Scout Source A",
+          "scoutAPrompt": "Summarize top updates for Channel A on {{input.topic}}.",
+          "scoutBTitle": "Scout Source B",
+          "scoutBPrompt": "Summarize top updates for Channel B on {{input.topic}}.",
+          "gateTitle": "0-Token Coverage Gate (>= 2 branches)",
+          "synthesisTitle": "Chief Editor Synthesis",
+          "synthesisPrompt": "Synthesize these parallel reports into 3 crisp executive takeaways:\nA: {{steps.scout-a.summary}}\nB: {{steps.scout-b.summary}}",
+          "cardTitle": "Daily Multi-Source Briefing"
+        },
+        "audit": {
+          "loopTitle": "Strict Numeric Audit Loop",
+          "extractTitle": "Grounded Metric Extraction",
+          "extractPrompt": "Audit metrics in source document. {{loop.feedback}}",
+          "extractInstructions": "Extract exact numbers, rates, and anomalies verbatim without rounding. {{loop.feedback}}",
+          "gateTitle": "0-Token Strict Zero-Ungrounded Gate",
+          "signoffTitle": "Founder Sign-off (Desktop / IM)",
+          "approvalTitle": "Approve Grounded Audit Publication",
+          "approvalPrompt": "Verified audit summary ready: {{prev.summary}}",
+          "publishTitle": "Publish Audit Summary & Alert",
+          "publishPrompt": "Summarize the approved grounded numeric audit findings and any flagged anomalies concisely: {{prev.summary}}",
+          "cardTitle": "Grounded Data Audit Summary",
+          "imTitle": "Grounded Data Audit Alert"
+        },
+        "risk": {
+          "scoreTitle": "Score Daily Risk Signals",
+          "scorePrompt": "Analyze incoming daily updates for {{input.topic}} and return strict JSON {\"risk\": \"high\" | \"normal\", \"summary\": \"...\", \"drivers\": []}.",
+          "branchTitle": "High-Risk Escalation Branch",
+          "escalateTitle": "Chief Escalation Plan",
+          "escalatePrompt": "Draft an urgent 3-bullet mitigation action plan for this high-risk signal: {{steps.triage-score.summary}}",
+          "highCardTitle": "Daily Risk Triage · HIGH RISK",
+          "imTitle": "High-Risk Triage Alert",
+          "digestTitle": "Publish Quiet Digest",
+          "digestPrompt": "Write a concise 2-sentence status-normal update from: {{steps.triage-score.summary}}",
+          "normalCardTitle": "Daily Risk Triage · Normal"
+        },
+        "partnerA2a": {
+          "loopTitle": "Partner A2A Grounded Audit Loop",
+          "remoteTitle": "Request Partner A2A Audit",
+          "remotePrompt": "Audit the submitted artifact for {{input.topic}} and quote verbatim evidence from the source.",
+          "gateTitle": "Local 0-Token Grounding Gate (>= 95%)",
+          "briefTitle": "Chief Verified Partner Summary",
+          "briefPrompt": "Summarize the locally verified cross-team partner audit findings into executive takeaways: {{prev.summary}}",
+          "cardTitle": "Verified Partner Audit · {{input.topic}}"
+        },
+        "a2aReadOnly": {
+          "draftTitle": "Synthesize Read-Only Structured Brief",
+          "draftPrompt": "Prepare a concise read-only executive brief on \"{{input.topic}}\". Additional context (optional): {{input.context}}\nReturn strict JSON: {\"summary\": \"...\", \"keyPoints\": [\"...\"], \"confidence\": \"high|medium|low\"}.",
+          "gateTitle": "0-Token JSON Structure Gate"
+        }
+      },
+      "cronPlaceholder": "@daily or 0 9 * * 1-5",
+      "cronInvalidTimezone": "Invalid IANA timezone (e.g. Asia/Shanghai or UTC).",
+      "cronInvalidFields": "Cron expression must have 5 fields (minute hour day month weekday) or a preset alias such as @daily.",
+      "cronUnreachableDate": "Cron month/day combination never occurs on the calendar.",
+      "cronInvalidLength": "Cron expression must be between 1 and 128 characters.",
+      "cronInvalidSyntax": "Invalid cron syntax. Use 5 standard fields (e.g. 0 9 * * 1-5) or @daily / @weekdays.",
+      "memoryScopeDepartment": "Department",
+      "memoryScopeBot": "Employee",
+      "memoryScopeShared": "Shared Brain",
+      "discardComposerDesc": "Your unsaved steps and settings in this pipeline composer will be lost.",
+      "discardComposerTitle": "Discard unsaved SOP pipeline changes?",
+      "filterStatusAria": "Filter runs by status",
+      "loadRunFailed": "Failed to load run details.",
+      "searchRunsPlaceholder": "Search runs…",
+      "showingRunsCount": "Showing {{shown}} / {{total}}",
+      "showMoreRuns": "Show more ({{remaining}} remaining)",
+      "statusFilterActive": "Running",
+      "statusFilterAll": "All statuses",
+      "statusFilterCompleted": "Completed",
+      "statusFilterFailed": "Failed / Canceled",
+      "statusFilterPaused": "Paused / Gate"
     },
     "a2a": {
       "loadFailed": "Failed to load Cross-Team A2A settings.",
@@ -3214,7 +3425,8 @@
         "portInUse": "The selected port is already in use by another process.",
         "unreachable": "Could not reach the remote A2A peer. Verify the server is running and reachable.",
         "invalidCard": "The remote URL did not return a valid A2A Agent Card."
-      }
+      },
+      "taskStatusOnly": "Status: {{state}} (no text payload returned)."
     },
     "onboarding": {
       "directTitle": "Built-in Pelago Direct (BYOK / Ollama)",
@@ -3365,7 +3577,16 @@
       "auditDetailCategory": "Category: {{value}}",
       "auditDetailVisibility": "Access: {{value}}",
       "auditVisDepartments": "Departments",
-      "auditVisBots": "Employees"
+      "auditVisBots": "Employees",
+      "auditLoadFailed": "Could not load vault audit log.",
+      "auditLoading": "Loading vault activity…",
+      "copyEmpty": "Secret field is empty or unavailable.",
+      "discardDesc": "Your unsaved credential details and secret fields will be cleared.",
+      "discardTitle": "Discard unsaved credential changes?",
+      "noAclMatches": "No matching items.",
+      "orgLoadFailed": "Could not load department names; showing department IDs.",
+      "searchBotsPlaceholder": "Filter employees…",
+      "searchDeptsPlaceholder": "Filter departments…"
     },
     "modal": {
       "botTemplatesCrash": "Could not open employee creation dialog. Please try again."
@@ -3456,7 +3677,8 @@
       "createClaimsRequired": "Enter at least one exact quote or claim (one per line) to verify.",
       "createInstructionsRequired": "Enter extraction instructions describing what structured facts to ground.",
       "createFailed": "Could not create verified artifact.",
-      "createdToast": "Verified artifact saved ({{grounded}}/{{total}} grounded)"
+      "createdToast": "Verified artifact saved ({{grounded}}/{{total}} grounded)",
+      "showingFirstLimit": "Showing first {{limit}} artifacts"
     },
     "privacy": {
       "telemetryDisabledTitle": "Anonymous usage telemetry",
@@ -3506,6 +3728,45 @@
       "botTarget": {
         "resultsToThreadUnsupported": "The event's thread (requires event-thread replies)"
       }
+    },
+    "errors": {
+      "connectionRefused": "Connection refused. Verify the target service is running and reachable.",
+      "timeout": "The request timed out. Check network connectivity and try again.",
+      "hostNotFound": "Host address could not be resolved. Check the URL or proxy settings.",
+      "networkError": "Network connection interrupted. Check your network or proxy settings and try again.",
+      "portInUse": "The port is already in use by another process.",
+      "rateLimited": "Rate limit exceeded. Wait a moment and try again.",
+      "unauthorized": "Authentication failed. Check your credentials or token and try again.",
+      "forbidden": "Permission denied. Check access permissions for this resource.",
+      "invalidArgument": "Invalid parameter provided. Check your configuration and try again.",
+      "notFound": "Target file or resource was not found.",
+      "tlsError": "TLS/SSL certificate verification failed. Check the endpoint URL or system proxy."
+    },
+    "runtime": {
+      "projectHostSetupUnsupported": "The selected Pelago server does not support project host setup yet. Update Pelago on the server and try again.",
+      "workspaceRunHostUnsupported": "The selected Pelago server does not support explicit workspace run hosts yet. Update Pelago on the server and try again.",
+      "agentDetectionNeedsServerUpdate": "Update Pelago on this server to list this workspace's agents.",
+      "branchIntentNeedsHostUpdate": "Update Pelago on the workspace host to reuse a branch or explicitly create a separate branch.",
+      "invalidRemoteQuickCommands": "The remote Pelago server returned invalid quick commands.",
+      "loadQuickCommandsFailed": "Failed to load quick commands.",
+      "projectRemainedAfterRemove": "Project remained in Pelago after removeProject completed."
+    },
+    "pluginView": {
+      "statusBarHidden": "Pelago's status bar is hidden; turn on Appearance → Show Status Bar, then shoot again.",
+      "windowNoArea": "Pelago's window has no area to capture.",
+      "editorFlushFailed": "The open editor did not hand over its latest edits, so Pelago did not reload it for the shot. Save or wait, then shoot again.",
+      "editorLoadFailed": "The editor could not be loaded.",
+      "editorUnresponsive": "The editor stopped responding to Pelago.",
+      "replayNotDrawn": "Pelago did not draw the scenario preview in time.",
+      "noWorkspace": "Pelago shows plugin panels and editors beside an open workspace, and none is showing or could be selected.",
+      "noEditorWorkspace": "No workspace shows the file, and Pelago could not open its folder as a folder workspace.",
+      "notShowingWorkspace": "Pelago is not showing a workspace",
+      "rightSidebarClosed": "the right sidebar is closed",
+      "rightSidebarOtherTab": "the right sidebar shows another tab"
+    },
+    "repoKind": {
+      "folder": "Folder",
+      "git": "Git"
     }
   },
   "crashReport": {

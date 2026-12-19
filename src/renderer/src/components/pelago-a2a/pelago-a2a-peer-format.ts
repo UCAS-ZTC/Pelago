@@ -1,4 +1,5 @@
 // Human-readable localized formatters for A2A peer Ping health probes, task states, deliverables, and error banners.
+import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
 import type {
   PelagoA2aMessagePart,
@@ -154,5 +155,11 @@ export function formatA2aTaskResultSummary(task: PelagoA2aTask, t?: Translate): 
       }
     }
   }
-  return sections.length > 0 ? sections.join('\n\n') : JSON.stringify(task.status)
+  if (sections.length > 0) {
+    return sections.join('\n\n')
+  }
+  const tr = t ?? translate
+  return tr('pelago.a2a.taskStatusOnly', 'Status: {{state}} (no text payload returned).', {
+    state: labelA2aTaskState(task.status.state, tr)
+  })
 }

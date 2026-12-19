@@ -123,7 +123,7 @@ export function PelagoDispatchDialog({
 
   return (
     <Dialog open={bot !== null} onOpenChange={(open) => !open && resetAndClose()}>
-      <DialogContent size="form" busy={sending}>
+      <DialogContent size="form" busy={sending} className="@container">
         <form onSubmit={(e) => void handleSubmit(e)} className="flex flex-col gap-3">
           <DialogHeader>
             <DialogTitle>
@@ -166,8 +166,8 @@ export function PelagoDispatchDialog({
                 )}
               />
             </div>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-              <div className="flex flex-col gap-1 sm:col-span-2">
+            <div className="grid grid-cols-1 gap-2 @lg:grid-cols-3">
+              <div className="flex flex-col gap-1 @lg:col-span-2">
                 <Label htmlFor="pelago-dispatch-criteria">
                   {t('ztc.org.dispatchDialog.criteriaLabel', 'Acceptance Criteria (optional)')}
                 </Label>
@@ -198,7 +198,7 @@ export function PelagoDispatchDialog({
                 />
               </div>
             </div>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-2 @md:grid-cols-2">
               <div className="flex flex-col gap-1">
                 <Label htmlFor="pelago-dispatch-batch">
                   {t('ztc.org.dispatchDialog.batchLabel', 'Batch ID (optional)')}

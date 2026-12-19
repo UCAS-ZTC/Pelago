@@ -116,7 +116,7 @@ function CompanyBudgetFormInner({
   return (
     <div className="space-y-2.5 rounded-lg border border-border bg-muted/15 px-3 py-2.5 text-xs">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5">
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
           <Shield className="size-3.5 text-primary" aria-hidden />
           <span className="font-medium text-foreground">
             {t('ztc.modelRegistry.companyBudgetTitle', 'Company Aggregate Budget Guardrails')}
@@ -136,7 +136,7 @@ function CompanyBudgetFormInner({
         ) : null}
       </div>
 
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2 @[36rem]/team-pane:grid-cols-4">
         <div className="space-y-1">
           <Label variant="dialog-muted" htmlFor={`${idPrefix}-ds`}>
             {t('ztc.modelRegistry.dailySoftUsd', 'Daily soft warn ($)')}

@@ -198,8 +198,8 @@ export function PelagoModelBillingPopover({
           <span className="font-mono text-3xs tabular-nums">{formatBillingCompact(t, entry)}</span>
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" collisionPadding={8} className="w-60">
-        {open ? (
+      {open ? (
+        <PopoverContent align="end" collisionPadding={8} className="w-60">
           <div className="p-3">
             <BillingForm
               entry={entry}
@@ -208,8 +208,8 @@ export function PelagoModelBillingPopover({
               onClose={() => setOpen(false)}
             />
           </div>
-        ) : null}
-      </PopoverContent>
+        </PopoverContent>
+      ) : null}
     </Popover>
   )
 }

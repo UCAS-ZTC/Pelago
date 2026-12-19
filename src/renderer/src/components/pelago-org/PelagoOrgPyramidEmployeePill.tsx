@@ -9,9 +9,12 @@ import type { Bot } from '../../../../shared/bot-types'
 import type { ResolvedPelagoOrgTerminology } from '../../../../shared/ztc-bots/pelago-org-terminology'
 import { normalizeBotOrg } from '../../../../shared/ztc-bots/pelago-org-tree'
 import { deduplicatedBotMeta } from './pelago-org-display'
+import { chunkBalancedPyramidRows, usePelagoOrgSearchJump } from './pelago-org-panel-state'
 
 export const DRAG_MIME_BOT = 'application/x-pelago-bot'
 export const DRAG_MIME_DEPT = 'application/x-pelago-dept'
+export const PYRAMID_CONNECTOR_BG = 'bg-foreground/20 dark:bg-foreground/25'
+export const PYRAMID_CONNECTOR_BORDER = 'border-foreground/20 dark:border-foreground/25'
 
 export type PyramidTaskBadge = { active: number; stalled: number }
 
@@ -37,7 +40,10 @@ export function PyramidEmployeePill({
   onHover: (id: string | null) => void
 }): React.JSX.Element {
   const t = useTranslate()
+  const searchJump = usePelagoOrgSearchJump()
   const org = normalizeBotOrg(bot)
+  const isSearchMatch = searchJump.matchedBotIds.has(bot.id)
+  const isJumped = searchJump.selectedJump?.kind === 'bot' && searchJump.selectedJump.id === bot.id
   const meta = deduplicatedBotMeta(bot, terms, { departmentName: null, includeRole: false })
   const normalizedName = bot.name.trim().toLowerCase()
   const fallbackRoleLabel =
@@ -55,6 +61,7 @@ export function PyramidEmployeePill({
   return (
     <button
       type="button"
+      data-pelago-org-bot-node={bot.id}
       draggable={draggable}
       onDragStart={(e) => {
         // Stop propagation even when non-draggable so dragging a Chief acting-head does not drag the whole department card.
@@ -77,9 +84,9 @@ export function PyramidEmployeePill({
       className={cn(
         'group flex w-full min-w-0 items-center gap-2 rounded-md border px-2 py-1.5 text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none',
         isHead ? 'bg-muted/45' : 'bg-card',
-        selected
+        selected || isJumped
           ? 'border-primary bg-primary/10 ring-1 ring-primary/40'
-          : highlighted
+          : highlighted || isSearchMatch
             ? 'border-primary/70 bg-primary/5'
             : 'border-border/80 hover:border-foreground/25 hover:bg-accent',
         draggable ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'
@@ -130,7 +137,7 @@ export function PyramidEmployeePill({
               ·
             </span>
           ) : null}
-          <span className={subtitleText ? 'max-w-[55%] min-w-0 truncate' : 'min-w-0 truncate'}>
+          <span className={subtitleText ? 'max-w-[70%] min-w-0 truncate' : 'min-w-0 truncate'}>
             {tuiAgentDisplayName(bot.agent) ?? bot.agent}
             {Object.keys(bot.launchByAgent ?? {}).length > 1
               ? ` +${Object.keys(bot.launchByAgent ?? {}).length - 1}`
@@ -167,40 +174,73 @@ export function PyramidEmployeePill({
   )
 }
 
-/** Orthogonal hairline brackets connecting one parent card to N sibling child subtrees. */
+/** Orthogonal hairline brackets connecting one parent card to N sibling child subtrees (with balanced multi-row wrapping). */
 export function PyramidChildrenRow({
   count,
   parentHighlighted,
-  items
+  items,
+  maxPerRow
 }: {
   count: number
   parentHighlighted: boolean
   items: readonly { key: string; highlighted: boolean; element: React.JSX.Element }[]
+  maxPerRow?: number
 }): React.JSX.Element {
+  const rows =
+    maxPerRow && items.length > maxPerRow ? chunkBalancedPyramidRows(items, maxPerRow) : [items]
   return (
-    <div className="flex flex-col items-center">
-      <div className={cn('h-5 w-px', parentHighlighted ? 'bg-primary' : 'bg-border')} />
-      <div className="flex items-start justify-center">
-        {items.map((item, idx) => {
-          const isFirst = idx === 0
-          const isLast = idx === count - 1
-          return (
-            <div key={item.key} className="relative flex flex-col items-center px-2.5">
-              {count > 1 ? (
-                <div
-                  aria-hidden
-                  className={cn(
-                    'pointer-events-none absolute top-0 h-px bg-border',
-                    isFirst ? 'right-0 left-1/2' : isLast ? 'right-1/2 left-0' : 'right-0 left-0'
-                  )}
-                />
-              ) : null}
-              <div className={cn('h-5 w-px', item.highlighted ? 'bg-primary' : 'bg-border')} />
-              {item.element}
+    <div className="flex flex-col items-center gap-5">
+      {rows.map((rowItems, rowIndex) => {
+        const rowCount = rowIndex === 0 && rows.length === 1 ? count : rowItems.length
+        const rowHighlighted =
+          rowIndex === 0 ? parentHighlighted : rowItems.some((entry) => entry.highlighted)
+        return (
+          <div
+            key={rowItems[0]?.key ?? `row-${rowIndex}`}
+            data-pelago-pyramid-wrap-row={rows.length > 1 ? rowIndex : undefined}
+            className="flex flex-col items-center"
+          >
+            <div
+              className={cn(
+                rowIndex === 0 ? 'h-5' : 'h-3',
+                'w-px',
+                rowHighlighted ? 'bg-primary' : PYRAMID_CONNECTOR_BG
+              )}
+            />
+            <div className="flex items-start justify-center">
+              {rowItems.map((item, idx) => {
+                const isFirst = idx === 0
+                const isLast = idx === rowCount - 1
+                return (
+                  <div key={item.key} className="relative flex flex-col items-center px-2.5">
+                    {rowCount > 1 ? (
+                      <div
+                        aria-hidden
+                        className={cn(
+                          'pointer-events-none absolute top-0 h-px',
+                          PYRAMID_CONNECTOR_BG,
+                          isFirst
+                            ? 'right-0 left-1/2'
+                            : isLast
+                              ? 'right-1/2 left-0'
+                              : 'right-0 left-0'
+                        )}
+                      />
+                    ) : null}
+                    <div
+                      className={cn(
+                        'h-5 w-px',
+                        item.highlighted ? 'bg-primary' : PYRAMID_CONNECTOR_BG
+                      )}
+                    />
+                    {item.element}
+                  </div>
+                )
+              })}
             </div>
-          )
-        })}
-      </div>
+          </div>
+        )
+      })}
     </div>
   )
 }

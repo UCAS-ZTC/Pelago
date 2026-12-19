@@ -1,5 +1,5 @@
 // War Room top member strip & editorial empty state for Pelago department/team group channels (Company Desk mode).
-import { useCallback, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { ClipboardCheck, Hash, ListTree, Megaphone, Plus, Users } from 'lucide-react'
 import { BotAvatar } from '@/components/bots/BotAvatar'
 import { LazyBotGroupMembersDialog } from '@/components/bots/lazy-bot-dialogs'
@@ -9,7 +9,6 @@ import {
   readNativeChatDraftCache,
   writeNativeChatDraftCache
 } from '@/components/native-chat/drafts/native-chat-draft-views'
-import { scrollStripSidewaysOnWheel } from '@/components/tab-bar/strip/tab-strip-scroll-metrics'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -57,17 +56,6 @@ function insertInlineRoomMention(draftScopeKey: string, tabId: string, name: str
   requestNativeChatComposerFocus(tabId, { revealDraft: true })
 }
 
-function attachSidewaysWheel(el: HTMLDivElement | null): (() => void) | undefined {
-  if (!el) {
-    return undefined
-  }
-  const onWheel = (event: WheelEvent): void => {
-    scrollStripSidewaysOnWheel(el, event)
-  }
-  el.addEventListener('wheel', onWheel, { passive: false })
-  return () => el.removeEventListener('wheel', onWheel)
-}
-
 function LocalMemberChip({
   bot,
   disabled,
@@ -92,7 +80,7 @@ function LocalMemberChip({
           className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full border border-border bg-card pr-2.5 pl-1 text-2xs font-medium text-card-foreground shadow-2xs transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
         >
           <BotAvatar bot={bot} className="size-4.5 shrink-0 rounded-full text-3xs" />
-          <span className="max-w-36 truncate">{bot.name}</span>
+          <span className="max-w-56 truncate">{bot.name}</span>
           <span
             data-pelago-status-dot={dotStatus}
             className="size-1.5 shrink-0 rounded-full"
@@ -138,7 +126,7 @@ function RemoteMemberChip({
           className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full border border-border bg-card pr-2.5 pl-1 text-2xs font-medium text-card-foreground shadow-2xs transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
         >
           <BotAvatar bot={avatarBot} className="size-4.5 shrink-0 rounded-full text-3xs" />
-          <span className="max-w-36 truncate">{member.name}</span>
+          <span className="max-w-56 truncate">{member.name}</span>
         </button>
       </TooltipTrigger>
       <TooltipContent side="bottom" sideOffset={4}>
@@ -147,6 +135,8 @@ function RemoteMemberChip({
     </Tooltip>
   )
 }
+
+const MAX_COLLAPSED_ROSTER_CHIPS = 12
 
 export function PelagoWarRoomRosterStrip({
   group,
@@ -164,12 +154,20 @@ export function PelagoWarRoomRosterStrip({
   const t = useTranslate()
   const offline = useBotHostOffline(group.hostId)
   const [managing, setManaging] = useState(false)
+  const [expanded, setExpanded] = useState(false)
   const { localBots, remoteMembers, totalCount, hasEveryoneNameClash } = useResolvedRoomMembers(
     group,
     bots
   )
-
-  const wheelCleanupRef = useCallback((el: HTMLDivElement | null) => attachSidewaysWheel(el), [])
+  const resolvedCount = localBots.length + remoteMembers.length
+  const hasOverflow = resolvedCount > MAX_COLLAPSED_ROSTER_CHIPS
+  const visibleLocal =
+    expanded || !hasOverflow ? localBots : localBots.slice(0, MAX_COLLAPSED_ROSTER_CHIPS)
+  const visibleRemote =
+    expanded || !hasOverflow
+      ? remoteMembers
+      : remoteMembers.slice(0, Math.max(0, MAX_COLLAPSED_ROSTER_CHIPS - visibleLocal.length))
+  const hiddenCount = resolvedCount - visibleLocal.length - visibleRemote.length
 
   const insertMention = (name: string) => {
     if (offline) {
@@ -181,13 +179,12 @@ export function PelagoWarRoomRosterStrip({
   return (
     <>
       <div
-        ref={wheelCleanupRef}
         data-pelago-warroom-strip=""
         role="region"
         aria-label={t('pelago.warroom.rosterAria', 'Channel members')}
-        className="scrollbar-none flex shrink-0 items-center gap-1.5 overflow-x-auto border-b border-border bg-chat-pane px-4 py-2"
+        className={`scrollbar-sleek flex shrink-0 flex-wrap items-center gap-1.5 overflow-y-auto border-b border-border bg-chat-pane px-4 py-1.5 ${expanded ? 'max-h-36' : 'max-h-[4.5rem]'}`}
       >
-        {localBots.map((bot) => (
+        {visibleLocal.map((bot) => (
           <LocalMemberChip
             key={botRefKey(bot)}
             bot={bot}
@@ -195,7 +192,7 @@ export function PelagoWarRoomRosterStrip({
             onMention={insertMention}
           />
         ))}
-        {remoteMembers.map((member) => (
+        {visibleRemote.map((member) => (
           <RemoteMemberChip
             key={`${member.environmentId}:${member.botId}`}
             member={member}
@@ -203,6 +200,18 @@ export function PelagoWarRoomRosterStrip({
             onMention={insertMention}
           />
         ))}
+        {hasOverflow ? (
+          <button
+            type="button"
+            aria-expanded={expanded}
+            onClick={() => setExpanded((current) => !current)}
+            className="inline-flex h-7 shrink-0 items-center rounded-full border border-border bg-muted/50 px-2.5 text-2xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            {expanded
+              ? t('pelago.warroom.showLessMembers', 'Show less')
+              : t('pelago.warroom.moreMembers', '+{{count}} more', { count: hiddenCount })}
+          </button>
+        ) : null}
         {totalCount > 1 && !hasEveryoneNameClash ? (
           <button
             type="button"
@@ -336,7 +345,7 @@ export function PelagoWarRoomEmptyState({
   return (
     <div
       data-pelago-warroom-empty=""
-      className="@container mx-auto flex w-full max-w-xl flex-col gap-5 px-3 py-10 sm:px-4"
+      className="@container mx-auto flex w-full max-w-[min(56rem,100%)] flex-col gap-5 px-3 py-10 sm:px-4"
     >
       <div className="flex items-start gap-4">
         <div className="flex size-13 shrink-0 items-center justify-center rounded-2xl border border-border bg-card text-primary shadow-xs">
@@ -352,7 +361,7 @@ export function PelagoWarRoomEmptyState({
             </Badge>
             {linkedDept ? (
               <Badge variant="outline">
-                <span className="max-w-40 truncate">{linkedDept.name}</span>
+                <span className="max-w-64 truncate">{linkedDept.name}</span>
               </Badge>
             ) : null}
           </div>

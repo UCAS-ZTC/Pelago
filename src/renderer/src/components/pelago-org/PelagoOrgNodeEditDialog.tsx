@@ -122,7 +122,7 @@ export function PelagoOrgNodeEditDialog({
 
   return (
     <Dialog open={node !== null} onOpenChange={(open) => !open && !saving && onClose()}>
-      <DialogContent size="form" busy={saving}>
+      <DialogContent size="form" busy={saving} className="@container">
         <form onSubmit={(e) => void handleSubmit(e)} className="flex flex-col gap-3">
           <DialogHeader>
             <DialogTitle>
@@ -138,7 +138,7 @@ export function PelagoOrgNodeEditDialog({
             </DialogDescription>
           </DialogHeader>
 
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-2.5 @md:grid-cols-2">
             <div className="flex flex-col gap-1">
               <Label htmlFor="pelago-org-title">
                 {t('ztc.org.edit.titleLabel', 'Title (optional)')}

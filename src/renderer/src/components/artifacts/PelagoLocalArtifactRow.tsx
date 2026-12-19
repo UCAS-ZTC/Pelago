@@ -65,7 +65,7 @@ export function PelagoLocalArtifactRow({
   return (
     <li
       data-pelago-artifact-row={item.artifactId}
-      className="group flex flex-wrap items-start justify-between gap-3 rail-page-row-gutter py-3 transition-colors hover:bg-accent/40"
+      className="group flex h-full flex-wrap items-start justify-between gap-3 rounded-xl border border-border/60 bg-card/60 px-4 py-3 transition-colors hover:bg-accent/40"
     >
       <button
         type="button"
@@ -88,7 +88,7 @@ export function PelagoLocalArtifactRow({
           {shownSources.map((src) => (
             <Badge key={src} variant="outline">
               <FileText className="mr-1 size-2.5 shrink-0" aria-hidden />
-              <span className="max-w-48 truncate">{src}</span>
+              <span className="max-w-72 truncate">{src}</span>
             </Badge>
           ))}
           {extraSources > 0 ? <Badge variant="outline">{`+${extraSources}`}</Badge> : null}
@@ -132,7 +132,7 @@ export function PelagoLocalArtifactsNoMatches({
   const t = useTranslate()
   return (
     <div className="flex items-center justify-center px-4 py-12">
-      <div className="flex w-full max-w-sm flex-col items-center gap-2 rounded-2xl border border-border bg-card p-6 text-center shadow-xs">
+      <div className="flex w-full max-w-[min(28rem,100%)] flex-col items-center gap-2 rounded-2xl border border-border bg-card p-6 text-center shadow-xs">
         <p className="text-sm font-semibold text-foreground">
           {t('pelago.artifacts.noMatchesTitle', 'No matching verified artifacts')}
         </p>
@@ -157,8 +157,8 @@ export function PelagoLocalArtifactsEmpty({
 }): React.JSX.Element {
   const t = useTranslate()
   return (
-    <div className="flex items-center justify-center px-4 py-12">
-      <div className="flex w-full max-w-md flex-col items-center gap-3 rounded-2xl border border-border bg-card p-7 text-center shadow-xs">
+    <div className="flex items-center justify-center px-4 pt-12 pb-2">
+      <div className="flex w-full max-w-[min(32rem,100%)] flex-col items-center gap-3 rounded-2xl border border-border bg-card p-7 text-center shadow-xs">
         <div className="flex size-11 items-center justify-center rounded-xl border border-border/80 bg-muted/45 text-muted-foreground">
           <FileCheck2 className="size-5" aria-hidden />
         </div>

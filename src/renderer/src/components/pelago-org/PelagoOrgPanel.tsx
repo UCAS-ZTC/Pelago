@@ -18,6 +18,10 @@ import { PelagoOrgChartCanvas } from './PelagoOrgChartCanvas'
 import { PelagoOrgCompactStrip } from './PelagoOrgCompactStrip'
 import { PelagoOrgGovernanceRail } from './PelagoOrgGovernanceRail'
 import { PelagoOrgOpsDock } from './PelagoOrgOpsDock'
+import {
+  PelagoOrgSearchJumpBar,
+  usePelagoOrgSearchJumpState
+} from './PelagoOrgSearchJumpBar'
 import { PelagoOrgTerminologyDialog } from './PelagoOrgTerminologyDialog'
 import {
   ORG_TOPBAR_MIN_WIDTH,
@@ -27,16 +31,19 @@ import {
 import { PelagoOrgTreeCard } from './PelagoOrgTreeCard'
 import type { PelagoOrgRpcTarget, PelagoOrgStateSnapshot } from './pelago-org-client'
 import { usePelagoOrgTerminology } from './pelago-org-display'
+import {
+  PelagoOrgSearchJumpContext,
+  usePersistedOrgPanelState
+} from './pelago-org-panel-state'
 import { ACTIVE_DELEGATION_STATUSES } from './pelago-org-pyramid-metrics'
 import {
   consumePelagoOrgRailNavigation,
   usePendingPelagoOrgRailNavigation,
-  type PelagoOrgRailFocusSection,
-  type PelagoOrgRailTab
+  type PelagoOrgRailFocusSection
 } from './pelago-org-rail-navigation'
 import { usePelagoFinopsPreview } from './use-pelago-finops-preview'
 
-const WIDE_RAIL_MIN_WIDTH = 940
+const WIDE_RAIL_MIN_WIDTH = 1040
 
 export function PelagoOrgPanel({
   hostId,
@@ -67,15 +74,18 @@ export function PelagoOrgPanel({
   const hostOffline = useBotHostOffline(normalizeExecutionHostId(hostId) ?? LOCAL_EXECUTION_HOST_ID)
   const terms = usePelagoOrgTerminology(state?.orgTerminology, hostId)
   const botNameById = useMemo(() => new Map(bots.map((bot) => [bot.id, bot.name])), [bots])
-  const [viewMode, setViewMode] = useState<'pyramid' | 'list'>('pyramid')
+  const pendingRailNav = usePendingPelagoOrgRailNavigation()
+  const panelState = usePersistedOrgPanelState(pendingRailNav?.tab)
+  const { viewMode, setViewMode, zoom, setZoom, autoFit, setAutoFit, collapsedDeptIds, setCollapsedDeptIds, railTab, setRailTab } = panelState
   const [createDeptParentId, setCreateDeptParentId] = useState<string | null>()
-  const [zoom, setZoom] = useState(1)
-  const [autoFit, setAutoFit] = useState(true)
-  const [collapsedDeptIds, setCollapsedDeptIds] = useState<Set<string>>(() => new Set())
   const [policyExpanded, setPolicyExpanded] = useState(false)
   const [termsOpen, setTermsOpen] = useState(false)
-  const pendingRailNav = usePendingPelagoOrgRailNavigation()
-  const [railTab, setRailTab] = useState<PelagoOrgRailTab>(() => pendingRailNav?.tab ?? 'overview')
+  const { searchQuery, setSearchQuery, deptNameById, searchJumpContextValue, handleSearchJump } =
+    usePelagoOrgSearchJumpState({
+      bots,
+      departments: state?.departments,
+      setCollapsedDeptIds
+    })
   const [railFocusRequest, setRailFocusRequest] = useState<{
     section: PelagoOrgRailFocusSection
     nonce: number
@@ -114,7 +124,7 @@ export function PelagoOrgPanel({
       setFinopsOpen(true)
     }
     consumePelagoOrgRailNavigation(pendingRailNav.nonce)
-  }, [pendingRailNav])
+  }, [pendingRailNav, setRailTab])
 
   const combinedPreviewSeq = refreshSeq + previewFinopsSeq + cardRefreshSeq
   const combinedCardSeq = refreshSeq + cardRefreshSeq
@@ -260,57 +270,70 @@ export function PelagoOrgPanel({
           'grid grid-cols-1 gap-3',
           isWideRail &&
             (fillViewport
-              ? 'min-h-0 flex-1 grid-cols-[minmax(0,1fr)_21rem] grid-rows-[minmax(0,1fr)] items-stretch'
-              : 'grid-cols-[minmax(0,1fr)_21rem] items-start')
+              ? 'min-h-0 flex-1 grid-cols-[minmax(0,1fr)_clamp(20rem,24%,28rem)] grid-rows-[minmax(0,1fr)] items-stretch'
+              : 'grid-cols-[minmax(0,1fr)_clamp(20rem,24%,28rem)] items-start')
         )}
       >
         <div className={cn('flex min-w-0 flex-col gap-3', fillViewport && 'min-h-0')}>
-          {viewMode === 'pyramid' ? (
-            <PelagoOrgChartCanvas
-              hostId={hostId}
-              target={target}
+          {bots.length + departments.length >= 6 ? (
+            <PelagoOrgSearchJumpBar
+              query={searchQuery}
               bots={bots}
-              tree={state?.tree ?? []}
               departments={departments}
-              delegations={delegations}
-              policy={resolvedPolicy}
+              deptNameById={deptNameById}
               terms={terms}
-              rawTerminology={state?.orgTerminology}
-              viewMode={viewMode}
-              fillHeight={fillViewport}
-              hideHeader={portalControls || waitingTopBarSlot}
-              statusMeta={statusMeta}
-              suppressCreateDeptDialog
-              createDeptParentId={createDeptParentId}
-              onCreateDeptParentIdChange={setCreateDeptParentId}
-              zoom={zoom}
-              autoFit={autoFit}
-              collapsedDeptIds={collapsedDeptIds}
-              onZoomChange={setZoom}
-              onAutoFitChange={setAutoFit}
-              onCollapsedDeptIdsChange={setCollapsedDeptIds}
-              onViewModeChange={setViewMode}
-              onChanged={onRefresh}
+              onQueryChange={setSearchQuery}
+              onJump={handleSearchJump}
             />
-          ) : (
-            <div className="flex flex-col gap-2">
-              {statusMeta ? (
-                <div className="flex items-center gap-1.5 rounded-lg border border-border/70 bg-card/70 px-3 py-1.5 text-3xs text-muted-foreground tabular-nums">
-                  <ShieldCheck className="size-3 shrink-0 text-primary" aria-hidden />
-                  <span>{statusMeta}</span>
-                </div>
-              ) : null}
-              <PelagoOrgTreeCard
+          ) : null}
+          <PelagoOrgSearchJumpContext.Provider value={searchJumpContextValue}>
+            {viewMode === 'pyramid' ? (
+              <PelagoOrgChartCanvas
+                hostId={hostId}
                 target={target}
                 bots={bots}
                 tree={state?.tree ?? []}
                 departments={departments}
-                orgTerminology={state?.orgTerminology}
+                delegations={delegations}
                 policy={resolvedPolicy}
+                terms={terms}
+                rawTerminology={state?.orgTerminology}
+                viewMode={viewMode}
+                fillHeight={fillViewport}
+                hideHeader={portalControls || waitingTopBarSlot}
+                statusMeta={statusMeta}
+                suppressCreateDeptDialog
+                createDeptParentId={createDeptParentId}
+                onCreateDeptParentIdChange={setCreateDeptParentId}
+                zoom={zoom}
+                autoFit={autoFit}
+                collapsedDeptIds={collapsedDeptIds}
+                onZoomChange={setZoom}
+                onAutoFitChange={setAutoFit}
+                onCollapsedDeptIdsChange={setCollapsedDeptIds}
+                onViewModeChange={setViewMode}
                 onChanged={onRefresh}
               />
-            </div>
-          )}
+            ) : (
+              <div className="flex flex-col gap-2">
+                {statusMeta ? (
+                  <div className="flex items-center gap-1.5 rounded-lg border border-border/70 bg-card/70 px-3 py-1.5 text-3xs text-muted-foreground tabular-nums">
+                    <ShieldCheck className="size-3 shrink-0 text-primary" aria-hidden />
+                    <span>{statusMeta}</span>
+                  </div>
+                ) : null}
+                <PelagoOrgTreeCard
+                  target={target}
+                  bots={bots}
+                  tree={state?.tree ?? []}
+                  departments={departments}
+                  orgTerminology={state?.orgTerminology}
+                  policy={resolvedPolicy}
+                  onChanged={onRefresh}
+                />
+              </div>
+            )}
+          </PelagoOrgSearchJumpContext.Provider>
 
           {!isWideRail ? (
             <PelagoOrgOpsDock

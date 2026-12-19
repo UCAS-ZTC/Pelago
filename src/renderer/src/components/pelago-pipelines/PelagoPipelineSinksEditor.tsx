@@ -169,7 +169,7 @@ export function PelagoPipelineSinksEditor({
           {rows.map(({ sink, idx, rowKey }) => (
             <div
               key={rowKey}
-              className="space-y-1.5 rounded-md border border-border/70 bg-background p-2"
+              className="@container space-y-1.5 rounded-md border border-border/70 bg-background p-2"
             >
               <div className="flex items-center justify-between gap-2">
                 <Badge variant="secondary">{pelagoSinkKindLabel(sink.kind, t)}</Badge>
@@ -185,7 +185,7 @@ export function PelagoPipelineSinksEditor({
               </div>
 
               {sink.kind === 'upsert_card' ? (
-                <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-1.5 @md:grid-cols-2">
                   <Input
                     variant="code"
                     density="compact"
@@ -201,7 +201,7 @@ export function PelagoPipelineSinksEditor({
                   />
                   <Input
                     density="compact"
-                    className="sm:col-span-2"
+                    className="@md:col-span-2"
                     value={sink.markdownTemplate}
                     placeholder={t(
                       'pelago.pipelines.sinkMarkdown',
@@ -219,7 +219,7 @@ export function PelagoPipelineSinksEditor({
                   onChange={(nextSink) => updateAt(idx, nextSink)}
                 />
               ) : sink.kind === 'notify_im' ? (
-                <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-[8rem_minmax(0,1fr)]">
+                <div className="grid grid-cols-1 gap-1.5 @md:grid-cols-[8rem_minmax(0,1fr)]">
                   <Select
                     value={sink.severity ?? 'info'}
                     onValueChange={(val) =>
@@ -259,7 +259,7 @@ export function PelagoPipelineSinksEditor({
                   />
                   <Input
                     density="compact"
-                    className="sm:col-span-2"
+                    className="@md:col-span-2"
                     value={sink.messageTemplate}
                     placeholder={t(
                       'pelago.pipelines.sinkImMessage',
@@ -267,7 +267,7 @@ export function PelagoPipelineSinksEditor({
                     )}
                     onChange={(e) => updateAt(idx, { ...sink, messageTemplate: e.target.value })}
                   />
-                  <div className="flex flex-wrap items-center gap-1.5 sm:col-span-2">
+                  <div className="flex flex-wrap items-center gap-1.5 @md:col-span-2">
                     <span className="text-3xs text-muted-foreground">
                       {t('pelago.pipelines.sinkImChannels', 'Channels:')}
                     </span>
@@ -291,7 +291,9 @@ export function PelagoPipelineSinksEditor({
                             })
                           }}
                         >
-                          {channel === 'feishu' ? 'Feishu' : 'Telegram'}
+                          {channel === 'feishu'
+                            ? t('pelago.imBridge.channelFeishu', 'Feishu')
+                            : t('pelago.imBridge.channelTelegram', 'Telegram')}
                         </Button>
                       )
                     })}
@@ -303,7 +305,7 @@ export function PelagoPipelineSinksEditor({
                   </div>
                 </div>
               ) : sink.kind === 'write_file' ? (
-                <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-[8rem_minmax(0,1fr)]">
+                <div className="grid grid-cols-1 gap-1.5 @md:grid-cols-[8rem_minmax(0,1fr)]">
                   <Select
                     value={sink.mode ?? 'overwrite'}
                     onValueChange={(val) =>
@@ -334,7 +336,7 @@ export function PelagoPipelineSinksEditor({
                   />
                   <Input
                     density="compact"
-                    className="sm:col-span-2"
+                    className="@md:col-span-2"
                     value={sink.contentTemplate}
                     placeholder={t(
                       'pelago.pipelines.sinkFileContent',
@@ -342,7 +344,7 @@ export function PelagoPipelineSinksEditor({
                     )}
                     onChange={(e) => updateAt(idx, { ...sink, contentTemplate: e.target.value })}
                   />
-                  <p className="text-3xs text-muted-foreground sm:col-span-2">
+                  <p className="text-3xs text-muted-foreground @md:col-span-2">
                     {t(
                       'pelago.pipelines.sinkFileWorkspaceHint',
                       'Writes relative to the selected run workspace. When no workspace is chosen, files are saved under _shared/exports/.'

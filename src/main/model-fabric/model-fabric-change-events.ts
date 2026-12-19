@@ -7,5 +7,11 @@ export function onModelFabricProvidersChanged(listener: () => void): () => void 
 }
 
 export function notifyModelFabricProvidersChanged(): void {
-  listeners.forEach((listener) => listener())
+  for (const listener of listeners) {
+    try {
+      listener()
+    } catch (err) {
+      console.warn('[model-fabric] provider change listener failed', err)
+    }
+  }
 }

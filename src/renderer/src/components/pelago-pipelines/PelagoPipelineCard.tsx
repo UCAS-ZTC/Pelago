@@ -9,6 +9,7 @@ import {
   GitFork,
   Globe,
   Layers,
+  Loader2,
   Pencil,
   Play,
   RefreshCw,
@@ -29,6 +30,7 @@ import type {
   PelagoPipelineRun
 } from '../../../../shared/ztc-bots/pelago-pipeline-contract'
 import { pelagoTaskStateBadgeVariant, pelagoTaskStateLabel } from './pelago-pipeline-status-styles'
+import type { PelagoPipelineBusyAction } from './use-pelago-pipeline-actions'
 
 type FlowPill = {
   id: string
@@ -65,6 +67,7 @@ export function PelagoPipelineCard({
   bots,
   offline,
   runningBusy,
+  busyAction = null,
   onRun,
   onToggle,
   onEdit,
@@ -78,6 +81,7 @@ export function PelagoPipelineCard({
   bots: readonly Bot[]
   offline: boolean
   runningBusy: boolean
+  busyAction?: PelagoPipelineBusyAction | null
   onRun: () => void
   onToggle: (enabled: boolean) => void
   onEdit: () => void
@@ -97,7 +101,7 @@ export function PelagoPipelineCard({
   return (
     <article
       className={cn(
-        'flex flex-col gap-2.5 rounded-xl border bg-card p-3.5 shadow-xs transition-colors',
+        '@container flex flex-col gap-2.5 rounded-xl border bg-card p-3.5 shadow-xs transition-colors',
         !pipeline.enabled && 'opacity-70'
       )}
     >
@@ -138,7 +142,11 @@ export function PelagoPipelineCard({
             onClick={onRun}
             aria-label={t('pelago.pipelines.runNow', 'Run')}
           >
-            <Play className="size-3" aria-hidden />
+            {runningBusy && (!busyAction || busyAction === 'run') ? (
+              <Loader2 className="size-3 animate-spin motion-reduce:animate-none" aria-hidden />
+            ) : (
+              <Play className="size-3" aria-hidden />
+            )}
             {t('pelago.pipelines.runNow', 'Run')}
           </Button>
           <Switch
@@ -175,7 +183,7 @@ export function PelagoPipelineCard({
               {pill.kind === 'remote_agent_step' ? (
                 <Globe className="size-2.5" aria-hidden />
               ) : null}
-              <span className="max-w-40 truncate">{pill.label}</span>
+              <span className="max-w-[clamp(10rem,22cqi,18rem)] truncate">{pill.label}</span>
             </span>
           </span>
         ))}
@@ -225,7 +233,11 @@ export function PelagoPipelineCard({
             title={t('pelago.pipelines.duplicate', 'Duplicate')}
             aria-label={t('pelago.pipelines.duplicate', 'Duplicate')}
           >
-            <Copy className="size-3" aria-hidden />
+            {runningBusy && busyAction === 'duplicate' ? (
+              <Loader2 className="size-3 animate-spin motion-reduce:animate-none" aria-hidden />
+            ) : (
+              <Copy className="size-3" aria-hidden />
+            )}
           </Button>
           <Button
             size="icon-xs"
@@ -248,9 +260,17 @@ export function PelagoPipelineCard({
                   onDelete()
                 }}
               >
+                {runningBusy && busyAction === 'delete' ? (
+                  <Loader2 className="size-3 animate-spin motion-reduce:animate-none" aria-hidden />
+                ) : null}
                 {t('pelago.pipelines.confirm', 'Confirm')}
               </Button>
-              <Button size="xs" variant="ghost" onClick={() => setConfirmDelete(false)}>
+              <Button
+                size="xs"
+                variant="ghost"
+                disabled={runningBusy}
+                onClick={() => setConfirmDelete(false)}
+              >
                 {t('pelago.common.cancel', 'Cancel')}
               </Button>
             </div>
@@ -263,7 +283,11 @@ export function PelagoPipelineCard({
               title={t('pelago.common.delete', 'Delete')}
               aria-label={t('pelago.common.delete', 'Delete')}
             >
-              <Trash2 className="size-3" aria-hidden />
+              {runningBusy && busyAction === 'delete' ? (
+                <Loader2 className="size-3 animate-spin motion-reduce:animate-none" aria-hidden />
+              ) : (
+                <Trash2 className="size-3" aria-hidden />
+              )}
             </Button>
           )}
         </div>

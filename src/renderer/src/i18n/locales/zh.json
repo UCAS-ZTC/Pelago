@@ -388,7 +388,7 @@
           "openFailed": "请打开一个工作区以浏览 Chrome 应用商店"
         },
         "failure": {
-          "supportDisabled": "请先在“设置 › 浏览器 › 扩展程序”中启用浏览器扩展程序",
+          "supportDisabled": "请先在「设置 → 浏览器 → 扩展程序」中启用浏览器扩展程序",
           "invalidWebStoreInput": "请粘贴 Chrome 应用商店链接或 32 位扩展程序 ID",
           "profileUnavailable": "此浏览器配置文件无法使用扩展程序",
           "alreadyAdded": "{{name}} 已添加"
@@ -714,7 +714,7 @@
         "tabNavigation": "标签页导航",
         "tabs": "标签页",
         "terminalPanes": "终端窗格",
-        "bots": "Bots"
+        "bots": "AI 员工"
       }
     },
     "network": {
@@ -749,7 +749,7 @@
       }
     },
     "editorFormatOnSave": {
-      "description": "在手动保存和自动保存前格式化文本。在设置 > 项目中配置格式化程序命令。默认关闭",
+      "description": "在手动保存和自动保存前格式化文本。在「设置 → 项目」中配置格式化程序命令。默认关闭",
       "keywords": "格式化程序 保存时格式化 prettier biome gofmt",
       "47b45a6179": "保存时格式化"
     },
@@ -780,7 +780,7 @@
       "placeholder": "npx --no-install prettier --stdin-filepath \"${file}\""
     },
     "sharedLinks": {
-      "bots": "Bots",
+      "bots": "AI 员工",
       "skills": "技能",
       "title": "分享链接",
       "description": "你已发布的链接",
@@ -789,7 +789,7 @@
       "keywordShare": "分享"
     },
     "groupHooks": {
-      "title": "项目设置 > {{name}}",
+      "title": "项目设置 → {{name}}",
       "example": "示例：在每个仓库中创建一个工作树（仅限此计算机）",
       "useExample": "使用此示例",
       "description": "创建工作区时在此文件夹中运行的脚本，所有工作区共享此文件夹。本地脚本保存在此计算机上；`orca.yaml` 脚本会与你的团队共享",
@@ -1164,7 +1164,7 @@
       "comingSoon": "即将推出",
       "pageTitle": "Bots > {{name}}",
       "fileSaveFailed": "无法保存文件",
-      "title": "Bots",
+      "title": "AI 员工",
       "description": "你的 AI 队友，拥有名字、记忆和自动化",
       "slackConnected": "已连接",
       "permissionSameAsChats": "与聊天相同",
@@ -1884,12 +1884,12 @@
           "localBaseRefRefreshDisable": "停止",
           "localBaseRefRefreshDisableTooltip": "停止检查 {{value0}}",
           "localBaseRefClose": "关闭",
-          "localBaseRefRefreshTurnOffTooltip": "关闭 Orca 设置 {{value0}}。创建工作区时 Orca 将不再更新本地 {{value1}}，此警告也不会再出现。新工作区不受影响。可随时在设置 › Git 中重新开启",
+          "localBaseRefRefreshTurnOffTooltip": "关闭 Pelago 设置 {{value0}}。创建工作区时 Pelago 将不再更新本地 {{value1}}，此警告也不会再出现。新工作区不受影响。可随时在「设置 → Git」中重新开启",
           "localBaseRefUnshallow": "取消浅克隆",
           "localBaseRefUnshallowFailed": "无法为此工作区打开终端",
           "localBaseRefUnshallowFailedDescription": "请改为在此仓库的终端中运行 {{value0}}",
           "localBaseRefRefreshTurnedOff": "Orca 将不再更新本地 {{value0}}",
-          "localBaseRefRefreshTurnedOffDescription": "可在设置 › {{value0}} 中重新开启",
+          "localBaseRefRefreshTurnedOffDescription": "可在「设置 → {{value0}}」中重新开启",
           "localBaseRefRefreshTurnOffFailed": "无法关闭 {{value0}}",
           "0216895fb5": "删除分支失败",
           "5366d13eec": "工作区已删除，分支已保留",
@@ -2535,7 +2535,7 @@
         "vmChecksFailed": "环境检查失败"
       },
       "duplicatePairedServers": {
-        "ambiguousSameServer": "{{value0}} 和 {{value1}} 是同一台服务器被配对了两次，请在“设置 > 远程 Orca 服务器”中移除其中一个"
+        "ambiguousSameServer": "{{value0}} 和 {{value1}} 是同一台服务器被配对了两次，请在「设置 → 远端服务器」中移除其中一个"
       },
       "bundled": {
         "skill": {
@@ -5699,12 +5699,12 @@
             "contact_note": "主机可能仍在运行，仅 Orca 连接不可用",
             "last_connected": "上次连接于 {{value0}}",
             "reconnect_attempt": "第 {{value0}} 次尝试",
-            "access_revoked": "Access revoked",
+            "access_revoked": "访问权限已撤销",
             "access_revoked_summary": "该服务器已撤销此计算机的访问权限",
             "access_revoked_explanation": "使用服务器新生成的配对链接重新配对，以恢复连接",
             "managed_access_revoked_explanation": "Orca 无法通过 SSH 重新与其配对，请连接以重试",
             "connect_access_revoked_explanation": "请连接以重试",
-            "update_required": "Update required",
+            "update_required": "需要更新",
             "update_required_summary": "Orca 版本不兼容",
             "update_required_explanation": "更新此计算机或服务器上的 Orca，然后重新连接",
             "repair": "Re-pair…",
@@ -6879,10 +6879,10 @@
           "homeFolder": "主文件夹"
         },
         "SleepTwinWorkspaceDialog": {
-          "title": "Sleep Workspace",
+          "title": "休眠工作区",
           "alsoSleeps": "同时休眠 {{hosts}} 上的副本",
-          "cancel": "Cancel",
-          "confirm": "Sleep"
+          "cancel": "取消",
+          "confirm": "休眠"
         },
         "RemoveFolderDialog": {
           "4dc5b5065b": "移除",
@@ -9568,7 +9568,7 @@
           "managedAccessRevoked": "{{value0}} 不再接受这台电脑，且 Orca 无法通过 SSH 重新与其配对，请连接以重试",
           "connectAccessRevoked": "{{value0}} 不再接受这台电脑，请连接以重试",
           "repair": "Re-pair…",
-          "serverAccessRevoked": "Access revoked",
+          "serverAccessRevoked": "访问权限已撤销",
           "pairedTwice": "与 {{value0}} 是同一台服务器，被配对了两次，请移除其中一个，以便编辑其项目",
           "serverReplaced": "{{value0}} 不是此计算机配对的 Orca 服务器：Orca 正以其他 SSH 用户连接主机，或者其服务器已重新安装。请在此处打开 ⋯ 菜单并选择“遗忘…”，然后连接 SSH 主机以配对当前服务器",
           "6f303a89a3": "切换服务器",
@@ -9627,7 +9627,7 @@
           "unusedLinkExpires": "未使用的链接将于 {{time}} 过期"
         },
         "Settings": {
-          "3bf149e873": "项目设置 > {{value0}}",
+          "3bf149e873": "项目设置 → {{value0}}",
           "075341c763": "仍在完善中的新功能，欢迎试用",
           "8b017f2506": "实验性",
           "499c1cd7f9": "排查问题用的底层兼容性设置",
@@ -13374,7 +13374,7 @@
               "apiToken": "API令牌",
               "apiTokenPlaceholder": "Atlassian API 令牌",
               "baseUrlPlaceholder": "https://api.bitbucket.org/2.0",
-              "scopeUser": "显示你的帐户名称",
+              "scopeUser": "显示你的账户名称",
               "scopeRepository": "读取构建状态",
               "scopeReadPullRequest": "读取拉取请求",
               "scopeWritePullRequest": "创建拉取请求",
@@ -13395,7 +13395,7 @@
               "envManaged": "通过环境变量配置，取消设置 ORCA_BITBUCKET_* 变量以在 Orca 中管理此凭证",
               "storedAuthFailed": "保存的 Bitbucket 凭据无法进行身份验证，编辑它，或检查令牌是否仍然具有拉取请求访问权限",
               "storedCredential": "保存在本机上的 Orca 中，ORCA_BITBUCKET_* 环境变量在设置时优先",
-              "notConfigured": "将 Bitbucket Cloud 帐户与 Atlassian API 令牌或访问令牌连接，ORCA_BITBUCKET_* 环境变量也起作用并且优先",
+              "notConfigured": "将 Bitbucket Cloud 账户与 Atlassian API 令牌或访问令牌连接，ORCA_BITBUCKET_* 环境变量也起作用并且优先",
               "disconnectFailed": "无法删除保存的 Bitbucket 凭据",
               "statusLoadFailed": "无法检查是否保存了 Bitbucket 凭据",
               "replaceCredentials": "管理凭据",
@@ -13760,7 +13760,7 @@
         },
         "RuntimeRepairDialog": {
           "title": "Re-pair {{name}}",
-          "submit": "Re-pair",
+          "submit": "重新配对",
           "success": "Re-paired with {{name}}",
           "failed": "Re-pair failed",
           "descriptionShareComputer": "{{name}} 不再接受此电脑，请在 {{name}} 上打开 设置 → 远程 Orca 服务器 → 共享此电脑，为另一个 Orca 创建链接，然后粘贴到这里"
@@ -13785,7 +13785,7 @@
           "title": "使用 Node.js 镜像",
           "description": "Orca 服务器需要 Node.js，但这台电脑和这台主机都无法从 nodejs.org 下载，镜像是 nodejs.org/dist 的副本，Orca 会在两台机器上优先尝试镜像",
           "urlLabel": "镜像 URL",
-          "checksum": "每次下载仍会按 Orca 为此 Node.js 版本固定的校验和进行验证，保存在 设置 > 高级 > 网络 中",
+          "checksum": "每次下载仍会按 Pelago 为此 Node.js 版本固定的校验和进行验证，保存在「设置 → 高级 → 网络」中",
           "cancel": "取消",
           "save": "保存并重试",
           "saveFailed": "Orca 无法保存镜像",
@@ -16332,7 +16332,7 @@
             "jiraSiteNotConnected": "此 Jira 站点尚未连接",
             "jiraRuntimeUpdate": "请更新远程运行时以关联 Jira",
             "jiraReadFailed": "无法加载此 Jira 议题",
-            "chooseJiraAccount": "选择 Jira 帐户",
+            "chooseJiraAccount": "选择 Jira 账户",
             "jiraLoaded": "Jira 议题已加载",
             "openSettings": "设置",
             "retryJira": "重试",
@@ -16464,7 +16464,7 @@
           "9883b58693": "关闭 Orca 手机",
           "fb5f28330e": "在侧边栏中显示",
           "c669abcf8f": "从侧边栏隐藏",
-          "e1c7b4a92d": "在设置 > 移动端中配置",
+          "e1c7b4a92d": "在「设置 → 移动端」中配置",
           "f3d8e5b71a": "将快捷方式添加回左侧边栏"
         },
         "PhoneCarousel": {
@@ -18062,11 +18062,11 @@
           "55127a3706": "听写失败：{{value0}}",
           "bb7f599ee7": "打开设置",
           "2d5b9fabf9": "麦克风访问被拒绝，在系统设置中授予访问权限，然后重新启动 Orca",
-          "noModel": "尚未选择语音模型，请前往“设置 > 语音”下载模型",
-          "disabled": "语音听写已禁用，请前往“设置 > 语音”启用",
-          "notReady": "语音模型尚未就绪，请前往“设置 > 语音”下载模型",
-          "modelNeedsUpdate": "你的语音模型需要更新才能继续使用。请在“设置 > 语音”中更新到更快的版本",
-          "unknownModel": "所选模型已不可用，请前往“设置 > 语音”选择其他模型",
+          "noModel": "尚未选择语音模型，请前往「设置 → 语音」下载模型",
+          "disabled": "语音听写已禁用，请前往「设置 → 语音」启用",
+          "notReady": "语音模型尚未就绪，请前往「设置 → 语音」下载模型",
+          "modelNeedsUpdate": "你的语音模型需要更新才能继续使用。请在「设置 → 语音」中更新到更快的版本",
+          "unknownModel": "所选模型已不可用，请前往「设置 → 语音」选择其他模型",
           "5d2c3e7ae3": "未检测到语音",
           "micFallback": "所选麦克风不可用，改用系统默认",
           "micDisconnected": "麦克风已断开，听写已停止，",
@@ -19662,7 +19662,7 @@
           "title": "产物",
           "refresh": "刷新",
           "shareSignInHeading": "登录以共享产物",
-          "shareSignInCopy": "使用你的 Orca 帐户上传产物并管理其公开链接",
+          "shareSignInCopy": "使用你的 Orca 账户上传产物并管理其公开链接",
           "signIn": "登录 Orca",
           "empty": "没有已分享的产物",
           "emptyCopy": "打开 HTML 或 Markdown 文件并选择分享为产物，或让代理分享",
@@ -20364,7 +20364,7 @@
         "sendToTryAgain": "请发送你的消息以重试",
         "sendAgainToTryOnceMore": "请重新发送你的消息，再试一次",
         "couldNotStart": "{{agent}} 无法启动",
-        "editSavedArguments": "请在设置 > 代理 > 参数中编辑",
+        "editSavedArguments": "请在「设置 → 代理 → 参数」中编辑",
         "couldNotRestart": "{{agent}} 无法重新启动",
         "cliTooOld": "{{host}} 上的 {{agent}} CLI 版本为 {{installedVersion}}。聊天需要 {{minimumVersion}} 或更高版本",
         "startTimedOut": "{{agent}} 启动时间过长（{{seconds}} 秒后 {{method}} 仍无响应）",
@@ -20607,7 +20607,7 @@
         "imageUnavailable": "预览不可用",
         "agents": "智能体",
         "recent": "最近",
-        "bots": "Bots",
+        "bots": "AI 员工",
         "files": "文件",
         "skillPillLabel": "技能：{{name}}",
         "filePillLabel": "文件：{{name}}",
@@ -20657,12 +20657,12 @@
           "none": "无",
           "off": "关闭",
           "fast": "快速",
-          "minimal": "Minimal",
-          "low": "Low",
-          "medium": "Medium",
-          "high": "High",
+          "minimal": "极简",
+          "low": "低",
+          "medium": "中",
+          "high": "高",
           "xhigh": "Extra high",
-          "max": "Max",
+          "max": "最大",
           "ultra": "极致",
           "standard": "标准",
           "ultracode": "Ultracode"
@@ -20719,7 +20719,7 @@
         "optionValueShort": {
           "minimal": "Min",
           "medium": "Med",
-          "xhigh": "XHigh"
+          "xhigh": "超高"
         },
         "sessionAttachmentsFailed": "{{agent}} 聊天无法打开，请在聊天中点击重试，然后重新附加文件",
         "sessionAttachmentsStarting": "{{agent}} 聊天仍在打开中，请等待其打开后再重新附加文件",
@@ -21665,8 +21665,8 @@
       },
       "cardKindHidden": {
         "description": "你可以随时在此处更改",
-        "settingsLink": "设置 > 聊天界面 > 回合活动",
-        "failed": "无法保存。你可以在“设置 > 聊天界面 > 回合活动”中将其关闭"
+        "settingsLink": "设置 → 聊天界面 → 回合活动",
+        "failed": "无法保存。你可以在「设置 → 聊天界面 → 回合活动」中将其关闭"
       },
       "openedPullRequests": {
         "one": "已创建 {{name}}",
@@ -22592,7 +22592,7 @@
       "selectAgent": "选择代理",
       "detectingAgents": "正在此工作区主机上检测代理…",
       "detectionFailed": "无法检测此工作区主机上的代理",
-      "noAgents": "No enabled agents were detected on this workspace host.",
+      "noAgents": "未在此工作区主机上检测到已启用的代理。",
       "onlySourceFamilyDetected": "此工作区主机上可用的智能体均与 {{agent}} 共享使用限额。请启用或安装其他智能体",
       "context": "上下文",
       "starting": "正在启动…",
@@ -23423,8 +23423,8 @@
       "agentOptional": "代理 [可选]",
       "createDescription": "选择项目和工作区名称，如果想启动代理，请选择一个",
       "directSetup": {
-        "run": "Run setup",
-        "skip": "Skip setup",
+        "run": "运行初始化",
+        "skip": "跳过初始化",
         "description": "选择是否在创建此工作区前运行设置",
         "cancel": "取消",
         "retry": "重试",
@@ -23511,7 +23511,7 @@
       "heroBody": "一次性下载 {{size}} MB，由运行此聊天的电脑上的 {{agent}} 聊天共用",
       "heroBodyNoSize": "一次性下载，由运行此聊天的电脑上的 {{agent}} 聊天共用",
       "stripSize": "在运行此聊天的电脑上下载 {{size}} MB",
-      "settingsHint": "也可在 设置 › 智能体 中安装",
+      "settingsHint": "也可在「设置 → 代理」中安装",
       "installShort": "安装",
       "tryAgain": "重试",
       "cancelShort": "取消",
@@ -23670,7 +23670,7 @@
       "useDaemonActions": {
         "restartFailed": "无法重新启动终端服务",
         "killAllSessionsDescription": "结束所有终端会话及其代理，包括没有打开标签页的会话。未保存的工作将会丢失",
-        "someSessionsUnchecked": "Some sessions couldn’t be checked."
+        "someSessionsUnchecked": "部分会话无法完成检查。"
       }
     },
     "ui": {
@@ -23686,7 +23686,7 @@
           "stopAgentInWorkspaceTitle": "要停止“{{name}}”中的代理吗？",
           "stopRunningCommandTitle": "要停止正在运行的命令吗？",
           "agentWorkStops": "当前的工作会停止，且不会继续",
-          "sleepWorkspaceInstead": "Sleep Workspace",
+          "sleepWorkspaceInstead": "改为休眠工作区",
           "stopAgentSentence": "停止代理",
           "stopAndClose": "停止并关闭"
         }
@@ -24742,10 +24742,10 @@
     "createReviewFailure": {
       "authRequiredCommand": "{{providerName}} 未通过身份验证。下一步：在此环境中运行 {{command}}",
       "authRequiredVariable": "{{providerName}} 未通过身份验证。下一步：在此环境中设置 {{variable}}",
-      "authRequiredBitbucket": "Bitbucket 未通过身份验证。下一步：在“设置 > 集成”中连接 Bitbucket，或在此环境中设置 ORCA_BITBUCKET_*",
+      "authRequiredBitbucket": "Bitbucket 未通过身份验证。下一步：在「设置 → 集成」中连接 Bitbucket，或在此环境中设置 ORCA_BITBUCKET_*",
       "signInHintCommand": "在此环境中运行 {{command}}",
       "signInHintVariable": "在此环境中设置 {{variable}}",
-      "signInHintBitbucket": "在“设置 > 集成”中连接 Bitbucket",
+      "signInHintBitbucket": "在「设置 → 集成」中连接 Bitbucket",
       "dirty": "请在创建 {{reviewLabel}} 之前提交或放弃本地更改",
       "detachedHead": "请在创建 {{reviewLabel}} 之前切换到某个分支",
       "defaultBranch": "请在创建 {{reviewLabel}} 之前选择功能分支",
@@ -24794,11 +24794,11 @@
     },
     "thinking": {
       "off": "关闭",
-      "minimal": "Minimal",
-      "low": "Low",
-      "medium": "Medium",
-      "high": "High",
-      "max": "Max",
+      "minimal": "极简",
+      "low": "低",
+      "medium": "中",
+      "high": "高",
+      "max": "最大",
       "xhigh": "Extra High"
     },
     "variables": {
@@ -25028,7 +25028,7 @@
     "tryAgain": "重试",
     "launchFailedMessage": "Orca 无法启动绘制其窗口的进程",
     "launchFailedDetail": "Orca 重试了 {{recoveryCount}} 次，但未成功",
-    "processLimitDetail": "由于你的用户帐户已达到进程数上限，系统拒绝创建新进程，这通常由失控的终端、开发服务器或代理导致，请关闭其中一些，然后点击“重试”",
+    "processLimitDetail": "由于你的用户账户已达到进程数上限，系统拒绝创建新进程，这通常由失控的终端、开发服务器或代理导致，请关闭其中一些，然后点击“重试”",
     "launchFailedGenericDetail": "系统拒绝启动它，请释放内存或关闭其他应用，然后点击“重试”，如果问题持续出现，请重新安装 Orca",
     "lowCommitMessage": "Windows 内存不足",
     "lowCommitDetail": "Windows 只剩下 {{availableMB}} MB 内存供应用程序使用，因此窗口在重新加载后再次耗尽内存",
@@ -25225,11 +25225,11 @@
     "repositoryRoot": "仓库根目录",
     "loadingPaths": "正在读取文件夹…",
     "pathsUnavailable": "无法读取此文件夹，请改为输入路径",
-    "pathAdded": "Added",
-    "openFolder": "Open {{name}}",
+    "pathAdded": "已添加",
+    "openFolder": "打开 {{name}}",
     "findOrTypePath": "查找文件夹，或输入任意路径…",
     "noDirectories": "尚未添加文件夹",
-    "removePath": "Remove {{name}}",
+    "removePath": "移除 {{name}}",
     "addTypedPathCode": "添加 <path/>"
   },
   "accounts": {
@@ -25262,11 +25262,11 @@
       "chatFailed": "登录失败，请重试",
       "chatReadFailed": "无法检查 {{host}} 上的登录",
       "retry": "重试",
-      "changed": "本机帐户已更改，在启动 agy 之前再次选择已保存的帐户",
-      "refresh": "刷新帐户",
-      "saved": "已保存的 Google 帐户",
+      "changed": "本机账户已更改，在启动 agy 之前再次选择已保存的账户",
+      "refresh": "刷新账户",
+      "saved": "已保存的 Google 账户",
       "remove": "移除",
-      "searchDescription": "在执行主机上保存并选择本机 agy Google 帐户",
+      "searchDescription": "在执行主机上保存并选择本机 agy Google 账户",
       "title": "Antigravity",
       "keyword": {
         "antigravity": "反重力",
@@ -25472,7 +25472,7 @@
       "verifying": "正在 {{host}} 上完成登录...",
       "starting": "开始在 {{host}} 上登录...",
       "pasteCodeHelp": "登录后，页面会显示一段代码。请将其粘贴到此处",
-      "waiting": "在此设备上打开此页面并登录。帐户保存在 {{host}} 上",
+      "waiting": "在此设备上打开此页面并登录。账户保存在 {{host}} 上",
       "enterCode": "在该页面输入此代码：",
       "cancelFailed": "暂时无法连接到服务器以取消操作",
       "errors": {
@@ -26566,7 +26566,7 @@
       "45347db2a3": "标签页导航",
       "aab2837fa5": "快捷命令",
       "3492a954c8": "终端窗格",
-      "bots": "Bots"
+      "bots": "AI 员工"
     },
     "searchKeyword": {
       "worktreePaletteFormerTitle": "切换工作树",
@@ -27469,7 +27469,7 @@
       "disabled": "手机模拟器已在设置中禁用",
       "notAvailable": "手机模拟器不可用",
       "noSession": "没有活动的模拟器会话",
-      "noDeviceSpecified": "未指定模拟器设备。请在设置 > 手机模拟器中选择默认设备，或传入设备",
+      "noDeviceSpecified": "未指定模拟器设备。请在「设置 → 手机模拟器」中选择默认设备，或传入设备",
       "workspaceChanged": "模拟器启动期间工作区已更改。请重新连接模拟器",
       "noIosSimulators": "未找到 iOS 模拟器。请在 Xcode Settings > Platforms 中添加一个",
       "simctlUnavailable": "xcrun simctl 不可用",
@@ -27621,12 +27621,12 @@
   },
   "remoteHostBrowserControl": {
     "title": "{{host}} 正在控制一个浏览器标签页",
-    "description": "此 SSH 主机上的智能体可以打开并使用其工作区中的 Orca 浏览器标签页。它控制的标签页会显示其名称。你可以在“设置 > SSH”中更改此项",
+    "description": "此 SSH 主机上的智能体可以打开并使用其工作区中的 Pelago 浏览器标签页。它控制的标签页会显示其名称。你可以在「设置 → SSH 远程主机」中更改此项",
     "stop": "停止",
     "disallow": "不允许",
     "stopped": "在 Orca 重启之前，{{host}} 将不再控制浏览器标签页",
-    "disallowed": "{{host}} 已无法控制浏览器标签页。可在“设置 > SSH”中重新开启",
-    "failed": "无法停止 {{host}}。请在“设置 > SSH”中关闭其浏览器控制"
+    "disallowed": "{{host}} 已无法控制浏览器标签页。可在「设置 → SSH 远程主机」中重新开启",
+    "failed": "无法停止 {{host}}。请在「设置 → SSH 远程主机」中关闭其浏览器控制"
   },
   "macosUpdateRequirement": {
     "title": "Orca 更新现在需要 macOS {{macos}}",
@@ -28792,7 +28792,7 @@
       "custom": {
         "title": "通过 URL 添加应用",
         "line": "{{bot}} 要使用的任意 MCP 服务器",
-        "failedLine": "{{app}} 已添加到 {{bot}}，但尚未登录。请重试，或在“设置 › 工具”中将其移除",
+        "failedLine": "{{app}} 已添加到 {{bot}}，但尚未登录。请重试，或在「设置 → 工具」中将其移除",
         "done": "{{app}} 已添加到 {{bot}}",
         "doneLine": "{{bot}} 从下一轮起即可使用它的工具",
         "name": "自定义",
@@ -30085,7 +30085,7 @@
     },
     "settingsView": {
       "pathCopied": "路径已复制",
-      "computerOnHostFoot": "它的连接器、工具和文件位于 {{host}} 上。可在设置 › Bots 中找到 {{host}} 上所有 bots 的设置",
+      "computerOnHostFoot": "它的连接器、工具和文件位于 {{host}} 上。可在「设置 → AI 员工」中找到 {{host}} 上所有 AI 员工的设置",
       "computerFoot": "它的连接器、工具和文件位于此电脑上",
       "pairedServer": "已配对的服务器 · 运行此 bot 的聊天、工具和自动化",
       "thisComputerDetail": "此电脑",
@@ -30329,7 +30329,7 @@
         "starts": "Webhook · 启动“{{automation}}”"
       },
       "theBot": "该 bot",
-      "fallbackNamed": "Webhook“{{automation}}”已生效。请在电脑上的 Orca 中复制其 URL：设置 › Bots › {{bot}} › Webhook。要暂停或删除它，请在这里告诉 {{bot}}",
+      "fallbackNamed": "Webhook“{{automation}}”已生效。请在电脑上的 Pelago 中复制其 URL：设置 → AI 员工 → {{bot}} → Webhook。要暂停或删除它，请在这里告诉 {{bot}}",
       "fallback": "此 Webhook 已生效。请在电脑上的 Orca 中，从 bot 设置的“Webhook”下复制其 URL。要暂停或删除它，请在这里告诉 bot",
       "copiedNoClear": "用完后请清空剪贴板；此浏览器无法保证会替你清空",
       "pausedSignedOut": "{{hooks}} · 未登录期间已暂停",
@@ -30347,7 +30347,7 @@
       "agents": "它的 {{n}} 个智能体会继续运行，并为该 bot 工作",
       "newBot": "新建 bot…",
       "newBotNote": "为此工作区设置一个 bot",
-      "pick": "Bots",
+      "pick": "AI 员工",
       "hasIt": "当前持有",
       "goal": "希望它如何处理这个工作区？",
       "optional": "（可选）",
@@ -30654,7 +30654,7 @@
     "section": {
       "scrollLeft": "向左滚动 · 隐藏 {{amount}} 个",
       "scrollRight": "向右滚动 · 隐藏 {{amount}} 个",
-      "title": "Bots",
+      "title": "AI 员工",
       "newBot": "新建 bot",
       "startFromScratch": "从空白开始",
       "emptyCardTitle": "你的 AI 队友",
@@ -31580,7 +31580,7 @@
     },
     "disk": {
       "title": "磁盘空间即将用尽",
-      "description": "在“设置 > 工作区清理”中查找你不再需要的工作区",
+      "description": "在「设置 → 工作区清理」中查找你不再需要的工作区",
       "reviewOld": "查看旧工作区"
     },
     "dontShowAgain": "不再显示"

@@ -1,5 +1,5 @@
 // Unified right-hand context drawer host switching between Employee Desk and War Room Channel dossiers.
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useKeepFloatingTerminalTriggerClear } from '@/components/floating-terminal/trigger/floating-terminal-trigger-keep-clear'
 import type { PelagoOrgRpcTarget } from '@/components/pelago-org/pelago-org-client'
 import { useTranslate } from '@/i18n/use-translate'
@@ -26,6 +26,67 @@ export type PelagoContextDrawerSlotProps = {
   onClose: () => void
 }
 
+function PelagoNarrowContextDrawerDialog({
+  ariaLabel,
+  closeAriaLabel,
+  onClose,
+  children
+}: {
+  ariaLabel: string
+  closeAriaLabel: string
+  onClose: () => void
+  children: React.ReactNode
+}): React.JSX.Element {
+  const dialogRef = useRef<HTMLDivElement | null>(null)
+  const [initialActiveElement] = useState<HTMLElement | null>(() =>
+    typeof document !== 'undefined' && document.activeElement instanceof HTMLElement
+      ? document.activeElement
+      : null
+  )
+
+  useEffect(() => {
+    const dialog = dialogRef.current
+    const previous =
+      initialActiveElement &&
+      initialActiveElement.isConnected &&
+      !dialog?.contains(initialActiveElement)
+        ? initialActiveElement
+        : document.activeElement instanceof HTMLElement && !dialog?.contains(document.activeElement)
+          ? document.activeElement
+          : null
+    if (dialog && !dialog.contains(document.activeElement)) {
+      dialog.focus({ preventScroll: true })
+    }
+    return () => {
+      if (previous?.isConnected) {
+        previous.focus({ preventScroll: true })
+      }
+    }
+  }, [initialActiveElement])
+
+  return (
+    <div
+      ref={dialogRef}
+      tabIndex={-1}
+      data-pelago-narrow-drawer=""
+      role="dialog"
+      aria-modal="true"
+      aria-label={ariaLabel}
+      className="fixed inset-0 z-40 flex justify-end outline-none"
+      style={{ paddingTop: 'var(--window-controls-height, 0px)' }}
+    >
+      <button
+        type="button"
+        data-pelago-nodrag=""
+        aria-label={closeAriaLabel}
+        onClick={onClose}
+        className="fixed inset-0 bg-black/55 backdrop-blur-[1px]"
+      />
+      <div className="relative z-10 flex h-full max-w-[85vw] shadow-lg">{children}</div>
+    </div>
+  )
+}
+
 export function PelagoContextDrawerSlot({
   activeBot,
   activeGroup,
@@ -40,24 +101,10 @@ export function PelagoContextDrawerSlot({
   onClose
 }: PelagoContextDrawerSlotProps): React.JSX.Element | null {
   const t = useTranslate()
-  const dialogRef = useRef<HTMLDivElement | null>(null)
   const inlineDrawerRef = useRef<HTMLDivElement | null>(null)
   const onAfterNavigate = narrow ? onClose : undefined
   const hasDrawer = activeBot !== null || activeGroup !== null
   useKeepFloatingTerminalTriggerClear(inlineDrawerRef, !narrow && hasDrawer)
-
-  useEffect(() => {
-    if (!narrow) {
-      return undefined
-    }
-    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null
-    dialogRef.current?.focus({ preventScroll: true })
-    return () => {
-      if (previous?.isConnected) {
-        previous.focus({ preventScroll: true })
-      }
-    }
-  }, [narrow])
 
   const content = activeBot ? (
     <PelagoEmployeeContextDrawer
@@ -106,23 +153,8 @@ export function PelagoContextDrawerSlot({
     : t('pelago.warroom.closeDrawer', 'Close channel context')
 
   return (
-    <div
-      ref={dialogRef}
-      tabIndex={-1}
-      data-pelago-narrow-drawer=""
-      role="dialog"
-      aria-modal="true"
-      aria-label={aria}
-      className="fixed inset-0 z-40 flex justify-end outline-none"
-    >
-      <button
-        type="button"
-        data-pelago-nodrag=""
-        aria-label={closeAria}
-        onClick={onClose}
-        className="fixed inset-0 bg-foreground/20 backdrop-blur-[1px]"
-      />
-      <div className="relative z-10 flex h-full max-w-[85vw] shadow-lg">{content}</div>
-    </div>
+    <PelagoNarrowContextDrawerDialog ariaLabel={aria} closeAriaLabel={closeAria} onClose={onClose}>
+      {content}
+    </PelagoNarrowContextDrawerDialog>
   )
 }

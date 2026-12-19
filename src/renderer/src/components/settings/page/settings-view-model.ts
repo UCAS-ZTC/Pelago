@@ -151,6 +151,27 @@ export function useSettingsNavigationActions(
 
 export type SettingsNavigationActions = ReturnType<typeof useSettingsNavigationActions>
 
+const WIDE_SETTINGS_SECTION_IDS = new Set([
+  'setup-guide',
+  'plugins',
+  'shortcuts',
+  'models',
+  'accounts',
+  'agents',
+  'stats',
+  'servers',
+  'ssh',
+  'quick-commands',
+  'workspace-cleanup',
+  'bots',
+  'dev',
+  'advanced'
+])
+
+export function isWideSettingsSectionId(sectionId: string): boolean {
+  return WIDE_SETTINGS_SECTION_IDS.has(sectionId) || sectionId.startsWith('bot-')
+}
+
 export function buildSettingsViewModel(
   model: Pick<SettingsStoreModel, 'repos' | 'settingsSearchQuery' | 'activeSectionId'>,
   navigation: Pick<SettingsNavigationModel, 'visibleNavSections' | 'neededSectionIds'>,
@@ -181,6 +202,7 @@ export function buildSettingsViewModel(
     model.activeSectionId === 'setup-guide' && model.settingsSearchQuery.trim() === ''
   // Why no query check: search still shows only the active section.
   const isWidePluginsPane = model.activeSectionId === 'plugins'
+  const isWideSettingsPane = isWideSettingsSectionId(model.activeSectionId)
 
   return {
     generalNavGroups,
@@ -188,7 +210,8 @@ export function buildSettingsViewModel(
     isSectionMounted,
     isFocusedShortcutsPane,
     isFocusedSetupGuidePane,
-    isWidePluginsPane
+    isWidePluginsPane,
+    isWideSettingsPane
   }
 }
 

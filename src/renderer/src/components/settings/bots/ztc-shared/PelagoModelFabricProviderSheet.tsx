@@ -1,6 +1,6 @@
 // Right-side slide-over detail drawer for configuring a single Model Fabric provider, keys & models.
-import React, { useState } from 'react'
-import { Trash2, X } from 'lucide-react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
+import { Loader2, Trash2, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -13,7 +13,15 @@ import { clearGlobalDefaultModelFabricIf } from './PelagoModelFabricDefaultStrip
 import { PelagoModelFabricEndpointForm } from './PelagoModelFabricEndpointForm'
 import { PelagoModelFabricKeyList } from './PelagoModelFabricKeyList'
 import { PelagoModelFabricModelList } from './PelagoModelFabricModelList'
+import { usePelagoUnsavedConfirm } from './use-pelago-unsaved-confirm'
 import type { ZtcSharedRuntimeTarget } from './ztc-shared-bot-client'
+
+function isProviderBodyBusy(container: HTMLDivElement | null, deleting: boolean): boolean {
+  if (deleting) {
+    return true
+  }
+  return Boolean(container?.querySelector('button[disabled] svg.animate-spin'))
+}
 
 function ProviderSheetBody({
   provider,
@@ -21,26 +29,39 @@ function ProviderSheetBody({
   inUseCount,
   target,
   offline,
+  bodyRef,
+  deleting,
+  onDeletingChange,
+  onEndpointDirtyChange,
+  onKeysDirtyChange,
+  onModelsDirtyChange,
   onUpdated,
   onDeleted,
-  onClose
+  onRequestClose,
+  onForceClose
 }: {
   provider: ModelFabricProvider
   scopeKey: string
   inUseCount: number
   target?: ZtcSharedRuntimeTarget
   offline?: boolean
+  bodyRef: React.RefObject<HTMLDivElement | null>
+  deleting: boolean
+  onDeletingChange: (next: boolean) => void
+  onEndpointDirtyChange: (dirty: boolean) => void
+  onKeysDirtyChange: (dirty: boolean) => void
+  onModelsDirtyChange: (dirty: boolean) => void
   onUpdated: (next: ModelFabricProvider) => void
   onDeleted: (providerId: string) => void
-  onClose: () => void
+  onRequestClose: () => void
+  onForceClose: () => void
 }): React.JSX.Element {
   const t = useTranslate()
-  const [deleting, setDeleting] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const busy = deleting || Boolean(offline)
 
   const handleDelete = () => {
-    setDeleting(true)
+    onDeletingChange(true)
     void runWithFinally(
       async () => {
         try {
@@ -49,7 +70,7 @@ function ProviderSheetBody({
             clearGlobalDefaultModelFabricIf((cur) => cur.providerId === provider.id)
           }
           onDeleted(provider.id)
-          onClose()
+          onForceClose()
           toast.success(t('pelago.modelFabric.sheet.deleted', 'Provider removed.'))
         } catch (err: unknown) {
           toast.error(
@@ -59,17 +80,19 @@ function ProviderSheetBody({
           )
         }
       },
-      () => setDeleting(false)
+      () => onDeletingChange(false)
     )
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    <div ref={bodyRef} className="flex h-full min-h-0 flex-col">
       <div className="flex shrink-0 items-start justify-between gap-3 border-b border-border px-4 py-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <SheetTitle>
-              <span className="block max-w-64 truncate">{provider.label}</span>
+            <SheetTitle className="min-w-0 max-w-full">
+              <span className="block max-w-full truncate" title={provider.label}>
+                {provider.label}
+              </span>
             </SheetTitle>
             <Badge variant="outline">
               <span className="font-mono text-3xs">{provider.id}</span>
@@ -83,8 +106,9 @@ function ProviderSheetBody({
           type="button"
           size="icon-xs"
           variant="ghost"
+          disabled={deleting}
           aria-label={t('pelago.common.close', 'Close')}
-          onClick={onClose}
+          onClick={onRequestClose}
         >
           <X className="size-4" />
         </Button>
@@ -96,6 +120,7 @@ function ProviderSheetBody({
           provider={provider}
           target={target}
           offline={offline}
+          onDirtyChange={onEndpointDirtyChange}
           onUpdated={onUpdated}
         />
 
@@ -104,6 +129,7 @@ function ProviderSheetBody({
           provider={provider}
           target={target}
           disabled={offline}
+          onDirtyChange={onKeysDirtyChange}
           onUpdated={onUpdated}
         />
 
@@ -112,6 +138,7 @@ function ProviderSheetBody({
           provider={provider}
           target={target}
           disabled={offline}
+          onDirtyChange={onModelsDirtyChange}
           onUpdated={onUpdated}
         />
 
@@ -151,6 +178,9 @@ function ProviderSheetBody({
                 disabled={busy}
                 onClick={handleDelete}
               >
+                {deleting ? (
+                  <Loader2 className="size-3 animate-spin motion-reduce:animate-none" aria-hidden />
+                ) : null}
                 {t('pelago.modelFabric.sheet.confirmDeleteBtn', 'Confirm delete')}
               </Button>
             </div>
@@ -192,10 +222,97 @@ export function PelagoModelFabricProviderSheet({
   onDeleted: (providerId: string) => void
 }): React.JSX.Element {
   const t = useTranslate()
+  const confirmDiscard = usePelagoUnsavedConfirm()
+  const bodyRef = useRef<HTMLDivElement | null>(null)
+  const dirtySectionsRef = useRef({ endpoint: false, keys: false, models: false })
+  const confirmingRef = useRef(false)
+  const [deleting, setDeleting] = useState(false)
   const scopeKey = provider ? `${targetKey}:${provider.id}` : ''
+
+  const clearDirty = useCallback(() => {
+    dirtySectionsRef.current = { endpoint: false, keys: false, models: false }
+  }, [])
+  const setEndpointDirty = useCallback((dirty: boolean) => {
+    dirtySectionsRef.current.endpoint = dirty
+  }, [])
+  const setKeysDirty = useCallback((dirty: boolean) => {
+    dirtySectionsRef.current.keys = dirty
+  }, [])
+  const setModelsDirty = useCallback((dirty: boolean) => {
+    dirtySectionsRef.current.models = dirty
+  }, [])
+
+  useEffect(() => {
+    if (!provider) {
+      clearDirty()
+    }
+  }, [clearDirty, provider])
+
+  const checkBusy = useCallback(
+    () => isProviderBodyBusy(bodyRef.current, deleting),
+    [deleting]
+  )
+
+  const checkDirty = useCallback(() => {
+    if (!provider) {
+      return false
+    }
+    const { endpoint, keys, models } = dirtySectionsRef.current
+    return endpoint || keys || models
+  }, [provider])
+
+  const requestClose = useCallback(async () => {
+    if (checkBusy() || confirmingRef.current) {
+      return
+    }
+    if (!checkDirty()) {
+      clearDirty()
+      onOpenChange(false)
+      return
+    }
+    confirmingRef.current = true
+    try {
+      const ok = await confirmDiscard({
+        title: t('pelago.modelFabric.sheet.discardTitle', 'Discard unsaved provider changes?'),
+        description: t(
+          'pelago.modelFabric.sheet.discardDesc',
+          'You have unsaved endpoint, key, or model edits in this provider sheet.'
+        )
+      })
+      if (ok) {
+        clearDirty()
+        onOpenChange(false)
+      }
+    } finally {
+      confirmingRef.current = false
+    }
+  }, [checkBusy, checkDirty, clearDirty, confirmDiscard, onOpenChange, t])
+
+  const guardCloseEvent = (event: { preventDefault: () => void }) => {
+    if (checkBusy() || checkDirty()) {
+      event.preventDefault()
+      void requestClose()
+    }
+  }
+
   return (
-    <Sheet open={provider !== null} onOpenChange={onOpenChange}>
-      <SheetContent side="right" showCloseButton={false} className="sm:max-w-[540px]">
+    <Sheet
+      open={provider !== null}
+      onOpenChange={(next) => {
+        if (next) {
+          onOpenChange(true)
+        } else {
+          void requestClose()
+        }
+      }}
+    >
+      <SheetContent
+        side="right"
+        showCloseButton={false}
+        onEscapeKeyDown={guardCloseEvent}
+        onPointerDownOutside={guardCloseEvent}
+        className="sm:max-w-[min(640px,92vw)]"
+      >
         {provider ? (
           <ProviderSheetBody
             key={scopeKey}
@@ -204,9 +321,19 @@ export function PelagoModelFabricProviderSheet({
             inUseCount={inUseCount}
             target={target}
             offline={offline}
+            bodyRef={bodyRef}
+            deleting={deleting}
+            onDeletingChange={setDeleting}
+            onEndpointDirtyChange={setEndpointDirty}
+            onKeysDirtyChange={setKeysDirty}
+            onModelsDirtyChange={setModelsDirty}
             onUpdated={onUpdated}
             onDeleted={onDeleted}
-            onClose={() => onOpenChange(false)}
+            onRequestClose={() => void requestClose()}
+            onForceClose={() => {
+              clearDirty()
+              onOpenChange(false)
+            }}
           />
         ) : (
           <>

@@ -37,7 +37,7 @@ export function RunningSessionSwitchSetting({
         'running',
         'session'
       ]}
-      className="flex items-center justify-between gap-4 py-3"
+      className="flex flex-wrap items-center justify-between gap-4 py-3"
     >
       <div className="min-w-0 flex-1 space-y-0.5">
         <Label>{title}</Label>
@@ -51,7 +51,11 @@ export function RunningSessionSwitchSetting({
           }
         }}
       >
-        <SelectTrigger size="sm" className="w-[176px]" aria-label={title}>
+        <SelectTrigger
+          size="sm"
+          className="w-full min-w-0 max-w-[176px] sm:w-[176px]"
+          aria-label={title}
+        >
           <SelectValue />
         </SelectTrigger>
         <SelectContent>

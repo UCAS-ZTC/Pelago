@@ -238,7 +238,7 @@ export function PelagoBotEmptyState({
           fadeClassName
         )}
       >
-        <div className="mx-auto flex w-full max-w-xl shrink-0 flex-col gap-5">
+        <div className="mx-auto flex w-full max-w-[min(56rem,100%)] shrink-0 flex-col gap-5">
           <div className="flex items-start gap-4">
             <BotAvatar
               bot={bot}
@@ -253,12 +253,12 @@ export function PelagoBotEmptyState({
                 {org.role === 'chief' ? <Badge variant="outline">L1</Badge> : null}
                 {meta.roleBadge ? (
                   <Badge variant="secondary">
-                    <span className="max-w-44 truncate">{meta.roleBadge}</span>
+                    <span className="max-w-64 truncate">{meta.roleBadge}</span>
                   </Badge>
                 ) : null}
                 {departmentName ? (
                   <Badge variant="outline">
-                    <span className="max-w-44 truncate">{departmentName}</span>
+                    <span className="max-w-64 truncate">{departmentName}</span>
                   </Badge>
                 ) : null}
               </div>
@@ -283,7 +283,7 @@ export function PelagoBotEmptyState({
                       className="inline-flex h-6 min-w-0 max-w-full items-center gap-1.5 rounded-full border border-border bg-card pr-2 pl-1 text-2xs font-medium text-card-foreground shadow-2xs transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
                     >
                       <BotAvatar bot={report} className="size-4 shrink-0 rounded-full text-3xs" />
-                      <span className="max-w-36 truncate">{report.name}</span>
+                      <span className="max-w-56 truncate">{report.name}</span>
                     </button>
                   </TooltipTrigger>
                   <TooltipContent side="top" sideOffset={4}>

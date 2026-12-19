@@ -119,7 +119,7 @@ export function InlineUsageBars({
                   : `, ${t('auto.components.status.bar.InlineUsageBars.resetsIn', 'resets in {{duration}}', { duration: resetDuration })}`
             }`}
           >
-            <span className="w-8 shrink-0 truncate">{window.label}</span>
+            <span className="min-w-8 max-w-20 shrink-0 truncate">{window.label}</span>
             <div className="h-1 min-w-0 flex-1 overflow-hidden rounded-full bg-muted">
               <div
                 className={`h-full rounded-full ${usageBarClass(window.used)}`}
@@ -129,7 +129,9 @@ export function InlineUsageBars({
             <span className="w-8 shrink-0 text-right tabular-nums">
               {formatBareUsagePercentage(window.used, display, t)}
             </span>
-            <span className="w-11 shrink-0 break-all text-right tabular-nums">{resetDuration}</span>
+            <span className="min-w-11 shrink-0 whitespace-nowrap text-right tabular-nums">
+              {resetDuration}
+            </span>
           </div>
         )
       })}

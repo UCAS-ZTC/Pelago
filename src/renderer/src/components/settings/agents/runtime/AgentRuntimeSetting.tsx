@@ -68,7 +68,7 @@ export function AgentRuntimeSetting({
       alignTop
       description={getDescription(runtimeDefault, wslAvailable, wslCapabilitiesLoading, t)}
       control={
-        <div className="flex w-52 flex-col items-stretch gap-2">
+        <div className="flex w-full min-w-0 max-w-52 flex-col items-stretch gap-2 sm:w-52">
           <SettingsSegmentedControl<AgentRuntimeSegment>
             ariaLabel={t('auto.components.settings.AgentRuntimeSetting.label', 'Agent runtime')}
             value={runtimeDefault.kind}
@@ -98,7 +98,7 @@ export function AgentRuntimeSetting({
               }}
               disabled={wslCapabilitiesLoading || !wslAvailable}
             >
-              <SelectTrigger size="sm" className="w-full min-w-52">
+              <SelectTrigger size="sm" className="w-full min-w-0 sm:min-w-52">
                 <SelectValue
                   placeholder={
                     wslCapabilitiesLoading

@@ -2,6 +2,8 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { useAppStore } from '@/store'
 import { useTranslate } from '@/i18n/use-translate'
 import { useOrcaTeamFeatureBlocked } from '@/lib/orca-team-policy'
+import { hasVisibleOverlay } from '@/lib/overlay-interaction/visible-overlay'
+import { isImeOwnedKeyboardEvent } from '@/lib/text-input/ime/ime-composition-keyboard-event'
 import { ORCA_CLOUD_TEAM_POLICY_FLAGS } from '../../../../shared/orca-profiles/orca-cloud-team-policy'
 import { Button } from '@/components/ui/button'
 import { ArtifactCollection } from './ArtifactCollection'
@@ -51,7 +53,7 @@ export default function ArtifactsPage(): React.JSX.Element {
       <div
         role="tablist"
         aria-label={t('pelago.artifacts.sourceTabsAria', 'Artifact views')}
-        className="flex shrink-0 items-center gap-1 border-b border-border bg-background/95 px-4 py-1.5"
+        className="flex shrink-0 flex-wrap items-center gap-1 border-b border-border bg-background/95 px-4 py-1.5"
       >
         <Button
           type="button"
@@ -136,7 +138,12 @@ function CloudArtifactsPage(): React.JSX.Element {
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent): void {
-      if (event.key !== 'Escape' || event.defaultPrevented) {
+      if (
+        event.key !== 'Escape' ||
+        event.defaultPrevented ||
+        isImeOwnedKeyboardEvent(event) ||
+        hasVisibleOverlay()
+      ) {
         return
       }
       const target = event.target

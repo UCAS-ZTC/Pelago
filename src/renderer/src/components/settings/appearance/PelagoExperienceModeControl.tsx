@@ -161,7 +161,7 @@ export function PelagoExperienceModeControl(): React.JSX.Element {
           role="radiogroup"
           aria-label={groupTitle}
           data-pelago-experience-mode-picker=""
-          className="grid grid-cols-1 gap-2 sm:grid-cols-2"
+          className="grid grid-cols-1 gap-2 @lg:grid-cols-2"
         >
           {TIER_ORDER.map((tier, index) => {
             const opt = options[tier]

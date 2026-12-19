@@ -144,7 +144,7 @@ export function PelagoModelFabricRouteGroupTargets({
                 <span className="w-5 shrink-0 font-mono text-3xs text-muted-foreground tabular-nums">
                   #{idx + 1}
                 </span>
-                <span className="max-w-36 shrink-0 truncate font-medium text-foreground">
+                <span className="max-w-48 shrink-0 truncate font-medium text-foreground">
                   {providerById.get(item.providerId)?.label ?? item.providerId}
                 </span>
                 <span className="text-muted-foreground">/</span>

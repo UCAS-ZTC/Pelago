@@ -334,7 +334,7 @@ export function ZtcLiveOverviewGrid({
 }): React.JSX.Element {
   const t = useTranslate()
   return (
-    <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+    <div className="grid grid-cols-1 gap-3 @[44rem]/rail-page:grid-cols-2 @[76rem]/rail-page:grid-cols-3">
       <Card size="sm">
         <CardHeader>
           <CardTitle>{t('ztc.commandCenter.liveTasksTitle', 'Live Bot Tasks')}</CardTitle>

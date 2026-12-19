@@ -1,6 +1,6 @@
 // Serene 3-pill default status bar for Simple mode (AI usage · Host connection · Needs-You alerts + pinned More/Mode popover).
 import React from 'react'
-import { Bell, CheckCircle2, Laptop } from 'lucide-react'
+import { Bell, CheckCircle2, Gauge, Laptop } from 'lucide-react'
 import { navigateFromRail } from '@/components/app-rail/app-rail-navigation'
 import { usePelagoPublishedAttention } from '@/components/app-rail/use-pelago-rail-attention'
 import { leaveSettingsThen } from '@/components/settings/page/settings-leave-guard'
@@ -58,12 +58,12 @@ export function PelagoCompactStatusBar({
     })
   }
 
-  const openRemoteServers = () => {
+  const openSettingsPane = (pane: 'servers' | 'models') => {
     void leaveSettingsThen(
       () => useAppStore.getState().activeView === 'settings',
       () => {
         const s = useAppStore.getState()
-        s.openSettingsTarget({ pane: 'servers', repoId: null })
+        s.openSettingsTarget({ pane, repoId: null })
         if (s.activeView !== 'settings') {
           s.openSettingsPage()
         }
@@ -74,7 +74,7 @@ export function PelagoCompactStatusBar({
   const localHostButton = (
     <button
       type="button"
-      onClick={openRemoteServers}
+      onClick={() => openSettingsPane('servers')}
       title={t('ztc.statusBar.localHostTip', 'Running locally · Click to connect remote hosts')}
       className="inline-flex h-[18px] cursor-pointer items-center gap-1 rounded px-1.5 text-3xs text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring"
     >
@@ -92,6 +92,20 @@ export function PelagoCompactStatusBar({
       className="relative flex h-6 min-h-[24px] shrink-0 items-center gap-3 overflow-clip border-t border-border bg-[var(--bg-titlebar,var(--card))] px-3 text-xs whitespace-nowrap select-none [overflow-clip-margin:3px]"
       onContextMenuCapture={onContextMenuCapture}
     >
+      {!controller.hasEnabledExternalUsageProviders ? (
+        <button
+          type="button"
+          data-pelago-model-fabric-pill=""
+          onClick={() => openSettingsPane('models')}
+          className="inline-flex h-[18px] shrink-0 cursor-pointer items-center gap-1 rounded px-1.5 text-3xs font-medium whitespace-nowrap text-foreground outline-none transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <Gauge className="size-3 shrink-0 text-primary" aria-hidden />
+          <span className="shrink-0 whitespace-nowrap">
+            {t('pelago.quotaBar.modelFabric', 'Model Fabric')}
+          </span>
+        </button>
+      ) : null}
+
       {/* Pill 1: Aggregated AI provider usage & account switcher */}
       <StatusBarUsageArea controller={controller} />
 

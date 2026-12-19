@@ -270,123 +270,133 @@ export function PelagoFinopsRoiCard({
                   )}
                 </p>
               ) : null}
-              {report.recommendations.map((rec) => {
-                const name = botNameById.get(rec.botId) ?? rec.botId
-                if (rec.kind === 'frontier_overload') {
-                  return (
-                    <div
-                      key={`frontier:${rec.botId}`}
-                      className="flex flex-col gap-2 rounded-lg border border-border bg-background/80 p-2.5"
-                    >
-                      <div className="flex flex-wrap items-start justify-between gap-2">
-                        <div className="min-w-0 space-y-0.5">
+              {report.recommendations.length > 0 ? (
+                <div
+                  className={
+                    report.recommendations.length > 1
+                      ? 'grid grid-cols-1 gap-2 @[64rem]/team-pane:grid-cols-2'
+                      : 'space-y-2'
+                  }
+                >
+                  {report.recommendations.map((rec) => {
+                    const name = botNameById.get(rec.botId) ?? rec.botId
+                    if (rec.kind === 'frontier_overload') {
+                      return (
+                        <div
+                          key={`frontier:${rec.botId}`}
+                          className="flex flex-col gap-2 rounded-lg border border-border bg-background/80 p-2.5"
+                        >
+                          <div className="flex flex-wrap items-start justify-between gap-2">
+                            <div className="min-w-0 flex-1 space-y-0.5">
+                              <div className="flex flex-wrap items-center gap-1.5 text-xs font-medium text-foreground">
+                                <span className="truncate">{name}</span>
+                                <Badge variant="warning">
+                                  <span className="text-3xs tabular-nums">
+                                    {t('pelago.finops.roi.frontierBadge', '{{pct}}% Frontier', {
+                                      pct: rec.frontierSharePct
+                                    })}
+                                  </span>
+                                </Badge>
+                              </div>
+                              <p className="text-2xs text-muted-foreground">
+                                {t(
+                                  'pelago.finops.roi.frontierDesc',
+                                  '{{frontier}} of {{total}} calls in {{days}}d ran on Frontier. Capping routed turns at Balanced helps contain routine spend.',
+                                  {
+                                    frontier: rec.frontierCalls,
+                                    total: rec.totalCalls,
+                                    days: report.windowDays
+                                  }
+                                )}
+                              </p>
+                            </div>
+                            <Button
+                              type="button"
+                              size="xs"
+                              variant="outline"
+                              disabled={offline}
+                              onClick={() => {
+                                setApplyMode('cap_balanced')
+                                setPending({ rec, employeeName: name, targetKey })
+                              }}
+                            >
+                              <ShieldCheck className="size-3" aria-hidden />
+                              <span>{t('pelago.finops.roi.applyBtn', 'Apply (Owner)')}</span>
+                            </Button>
+                          </div>
+                          {rec.frontierMeasuredUsd > 0 ||
+                          rec.frontierEstimatedUsd > 0 ||
+                          rec.frontierQuotaUnits > 0 ? (
+                            <div className="flex flex-wrap items-center gap-1.5 text-3xs text-muted-foreground tabular-nums">
+                              {rec.frontierMeasuredUsd > 0 ? (
+                                <Badge variant="outline">
+                                  <span>
+                                    {t('pelago.finops.roi.basisMeasured', 'Measured: {{value}}', {
+                                      value: formatFinopsUsd(rec.frontierMeasuredUsd)
+                                    })}
+                                  </span>
+                                </Badge>
+                              ) : null}
+                              {rec.frontierEstimatedUsd > 0 ? (
+                                <Badge variant="outline">
+                                  <span>
+                                    {t('pelago.finops.roi.basisEstimated', 'Estimated: {{value}}', {
+                                      value: formatFinopsUsd(rec.frontierEstimatedUsd)
+                                    })}
+                                  </span>
+                                </Badge>
+                              ) : null}
+                              {rec.frontierQuotaUnits > 0 ? (
+                                <Badge variant="outline">
+                                  <span>
+                                    {t('pelago.finops.roi.basisQuota', 'Quota: {{value}}u', {
+                                      value: rec.frontierQuotaUnits
+                                    })}
+                                  </span>
+                                </Badge>
+                              ) : null}
+                            </div>
+                          ) : null}
+                        </div>
+                      )
+                    }
+                    return (
+                      <div
+                        key={`failover:${rec.botId}`}
+                        className="flex flex-wrap items-start justify-between gap-2 rounded-lg border border-border bg-background/80 p-2.5"
+                      >
+                        <div className="min-w-0 flex-1 space-y-0.5">
                           <div className="flex flex-wrap items-center gap-1.5 text-xs font-medium text-foreground">
+                            <AlertTriangle className="size-3.5 shrink-0 text-ztc-chart-3" aria-hidden />
                             <span className="truncate">{name}</span>
-                            <Badge variant="warning">
+                            <Badge variant="secondary">
                               <span className="text-3xs tabular-nums">
-                                {t('pelago.finops.roi.frontierBadge', '{{pct}}% Frontier', {
-                                  pct: rec.frontierSharePct
+                                {t('pelago.finops.roi.failoverBadge', '{{pct}}% failover', {
+                                  pct: rec.failoverRatePct
                                 })}
                               </span>
                             </Badge>
                           </div>
                           <p className="text-2xs text-muted-foreground">
                             {t(
-                              'pelago.finops.roi.frontierDesc',
-                              '{{frontier}} of {{total}} calls in {{days}}d ran on Frontier. Capping routed turns at Balanced helps contain routine spend.',
+                              'pelago.finops.roi.failoverDesc',
+                              '{{failovers}} of {{total}} calls failed over in {{days}}d. Check rate-limited provider accounts or reorder fallback chains.',
                               {
-                                frontier: rec.frontierCalls,
+                                failovers: rec.failoverCalls,
                                 total: rec.totalCalls,
                                 days: report.windowDays
                               }
                             )}
                           </p>
                         </div>
-                        <Button
-                          type="button"
-                          size="xs"
-                          variant="outline"
-                          disabled={offline}
-                          onClick={() => {
-                            setApplyMode('cap_balanced')
-                            setPending({ rec, employeeName: name, targetKey })
-                          }}
-                        >
-                          <ShieldCheck className="size-3" aria-hidden />
-                          <span>{t('pelago.finops.roi.applyBtn', 'Apply (Owner)')}</span>
+                        <Button type="button" size="xs" variant="ghost" onClick={openAccountsSettings}>
+                          <span>{t('pelago.finops.roi.checkAccounts', 'Accounts')}</span>
                         </Button>
                       </div>
-                      {rec.frontierMeasuredUsd > 0 ||
-                      rec.frontierEstimatedUsd > 0 ||
-                      rec.frontierQuotaUnits > 0 ? (
-                        <div className="flex flex-wrap items-center gap-1.5 text-3xs text-muted-foreground tabular-nums">
-                          {rec.frontierMeasuredUsd > 0 ? (
-                            <Badge variant="outline">
-                              <span>
-                                {t('pelago.finops.roi.basisMeasured', 'Measured: {{value}}', {
-                                  value: formatFinopsUsd(rec.frontierMeasuredUsd)
-                                })}
-                              </span>
-                            </Badge>
-                          ) : null}
-                          {rec.frontierEstimatedUsd > 0 ? (
-                            <Badge variant="outline">
-                              <span>
-                                {t('pelago.finops.roi.basisEstimated', 'Estimated: {{value}}', {
-                                  value: formatFinopsUsd(rec.frontierEstimatedUsd)
-                                })}
-                              </span>
-                            </Badge>
-                          ) : null}
-                          {rec.frontierQuotaUnits > 0 ? (
-                            <Badge variant="outline">
-                              <span>
-                                {t('pelago.finops.roi.basisQuota', 'Quota: {{value}}u', {
-                                  value: rec.frontierQuotaUnits
-                                })}
-                              </span>
-                            </Badge>
-                          ) : null}
-                        </div>
-                      ) : null}
-                    </div>
-                  )
-                }
-                return (
-                  <div
-                    key={`failover:${rec.botId}`}
-                    className="flex flex-wrap items-start justify-between gap-2 rounded-lg border border-border bg-background/80 p-2.5"
-                  >
-                    <div className="min-w-0 space-y-0.5">
-                      <div className="flex flex-wrap items-center gap-1.5 text-xs font-medium text-foreground">
-                        <AlertTriangle className="size-3.5 shrink-0 text-ztc-chart-3" aria-hidden />
-                        <span className="truncate">{name}</span>
-                        <Badge variant="secondary">
-                          <span className="text-3xs tabular-nums">
-                            {t('pelago.finops.roi.failoverBadge', '{{pct}}% failover', {
-                              pct: rec.failoverRatePct
-                            })}
-                          </span>
-                        </Badge>
-                      </div>
-                      <p className="text-2xs text-muted-foreground">
-                        {t(
-                          'pelago.finops.roi.failoverDesc',
-                          '{{failovers}} of {{total}} calls failed over in {{days}}d. Check rate-limited provider accounts or reorder fallback chains.',
-                          {
-                            failovers: rec.failoverCalls,
-                            total: rec.totalCalls,
-                            days: report.windowDays
-                          }
-                        )}
-                      </p>
-                    </div>
-                    <Button type="button" size="xs" variant="ghost" onClick={openAccountsSettings}>
-                      <span>{t('pelago.finops.roi.checkAccounts', 'Accounts')}</span>
-                    </Button>
-                  </div>
-                )
-              })}
+                    )
+                  })}
+                </div>
+              ) : null}
             </div>
           ) : null}
         </div>

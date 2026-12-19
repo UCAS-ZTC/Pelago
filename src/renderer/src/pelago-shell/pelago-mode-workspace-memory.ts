@@ -15,19 +15,15 @@ import {
 } from '@/components/app-rail/pelago-code-workspace-switch'
 import { activateWorktreeFromSidebar } from '@/lib/workspace/activation/sidebar-worktree-activation'
 import { useAppStore } from '@/store/index'
-import type { ZtcDashboardSection } from '@/store/slices/ui/ui-slice-contract-core'
-import type { ExecutionHostId } from '../../../shared/execution-host/execution-host'
 import { setPelagoIdeLeftOpen } from './pelago-ide-layout-store'
+import {
+  loadPersistedModeWorkspaceMemory,
+  savePersistedModeWorkspaceMemory,
+  type SavedCompanySurface,
+  type SavedEngineeringSurface
+} from './pelago-mode-workspace-memory-storage'
 
-type SavedCompanySurface =
-  | { kind: 'dashboard'; section: ZtcDashboardSection }
-  | { kind: 'bot-workspace'; worktreeId: string; hostId: ExecutionHostId | null }
-  | { kind: 'view'; activeView: 'automations' | 'skills' | 'plugins' | 'mobile' }
-
-type SavedEngineeringSurface =
-  | { kind: 'code-workspace'; worktreeId: string | null; hostId: ExecutionHostId | null }
-  | { kind: 'view'; activeView: 'tasks' | 'artifacts' | 'plugins' | 'skills' }
-
+let memoryHydrated = false
 let lastCompanySurface: SavedCompanySurface | null = null
 let lastEngineeringSurface: SavedEngineeringSurface | null = null
 let lastCompanyRightSidebarOpen = false
@@ -36,7 +32,29 @@ let modeSwitchSeq = 0
 let pendingTierRestore: PelagoWorkspaceTier | null = null
 let settingsExitUnsubscribe: (() => void) | null = null
 
+function ensureMemoryHydrated(): void {
+  if (memoryHydrated) {
+    return
+  }
+  memoryHydrated = true
+  const loaded = loadPersistedModeWorkspaceMemory()
+  lastCompanySurface = loaded.lastCompanySurface
+  lastEngineeringSurface = loaded.lastEngineeringSurface
+  lastCompanyRightSidebarOpen = loaded.lastCompanyRightSidebarOpen
+  lastEngineeringRightSidebarOpen = loaded.lastEngineeringRightSidebarOpen
+}
+
+function persistMemory(): void {
+  savePersistedModeWorkspaceMemory({
+    lastCompanySurface,
+    lastEngineeringSurface,
+    lastCompanyRightSidebarOpen,
+    lastEngineeringRightSidebarOpen
+  })
+}
+
 function captureCurrentSurfaceForTier(tier: PelagoWorkspaceTier): void {
+  ensureMemoryHydrated()
   const state = useAppStore.getState()
   if (state.activeView === 'settings') {
     return
@@ -45,6 +63,7 @@ function captureCurrentSurfaceForTier(tier: PelagoWorkspaceTier): void {
     lastCompanyRightSidebarOpen = state.rightSidebarOpen
     if (state.activeView === 'ztc-dashboard') {
       lastCompanySurface = { kind: 'dashboard', section: state.ztcDashboardSection }
+      persistMemory()
       return
     }
     if (
@@ -54,6 +73,7 @@ function captureCurrentSurfaceForTier(tier: PelagoWorkspaceTier): void {
       state.activeView === 'mobile'
     ) {
       lastCompanySurface = { kind: 'view', activeView: state.activeView }
+      persistMemory()
       return
     }
     if (
@@ -70,6 +90,7 @@ function captureCurrentSurfaceForTier(tier: PelagoWorkspaceTier): void {
         )
       }
     }
+    persistMemory()
     return
   }
 
@@ -81,6 +102,7 @@ function captureCurrentSurfaceForTier(tier: PelagoWorkspaceTier): void {
     state.activeView === 'skills'
   ) {
     lastEngineeringSurface = { kind: 'view', activeView: state.activeView }
+    persistMemory()
     return
   }
   if (
@@ -99,6 +121,7 @@ function captureCurrentSurfaceForTier(tier: PelagoWorkspaceTier): void {
         : null
     }
   }
+  persistMemory()
 }
 
 function clearPendingSettingsRestore(): void {
@@ -236,6 +259,7 @@ export function switchPelagoWorkspaceTier(
     return
   }
   clearPendingSettingsRestore()
+  ensureMemoryHydrated()
   const seq = ++modeSwitchSeq
   captureCurrentSurfaceForTier(currentTier)
   if (options?.exitZen) {

@@ -1,6 +1,6 @@
 // Outbound A2A Peer Registry card: register external teams, probe Agent Cards, zero-cost Ping, Test Run, and remove.
 import { useState } from 'react'
-import { Globe, Plus, Save, X } from 'lucide-react'
+import { Globe, Loader2, Plus, Save, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -44,6 +44,9 @@ export function PelagoA2aPeersCard({
   const [busyId, setBusyId] = useState<string | null>(null)
   const [testResult, setTestResult] = useState<{ peerName: string; summary: string } | null>(null)
   const editingPeer = editingPeerId ? (peers.find((p) => p.peerId === editingPeerId) ?? null) : null
+  const formLocked = busyId !== null || offline
+  const isSavingForm =
+    busyId === 'add' || (editingPeer !== null && busyId === `edit:${editingPeer.peerId}`)
 
   const resetForm = () => {
     setEditingPeerId(null)
@@ -139,7 +142,7 @@ export function PelagoA2aPeersCard({
   }
 
   return (
-    <section className="flex flex-col gap-3 rounded-xl border bg-card p-4 shadow-xs">
+    <section className="@container flex flex-col gap-3 rounded-xl border bg-card p-4 shadow-xs">
       <div className="flex items-center gap-2">
         <Globe className="size-4 text-primary" aria-hidden />
         <h3 className="text-sm font-semibold text-foreground">
@@ -162,15 +165,22 @@ export function PelagoA2aPeersCard({
                 id: editingPeer.peerId
               })}
             </span>
-            <Button type="button" size="xs" variant="ghost" onClick={resetForm}>
+            <Button
+              type="button"
+              size="xs"
+              variant="ghost"
+              disabled={formLocked}
+              onClick={resetForm}
+            >
               <X className="size-3" aria-hidden />
               {t('pelago.common.cancel', 'Cancel')}
             </Button>
           </div>
         ) : null}
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-2 @sm:grid-cols-2">
           <Input
             density="compact"
+            disabled={formLocked}
             value={name}
             placeholder={t('pelago.a2a.peerNamePlaceholder', 'Peer Name (e.g. Finance AI Team)')}
             onChange={(e) => setName(e.target.value)}
@@ -178,6 +188,7 @@ export function PelagoA2aPeersCard({
           <Input
             variant="code"
             density="compact"
+            disabled={formLocked}
             value={cardUrl}
             placeholder="https://team.example.com/.well-known/agent-card.json"
             onChange={(e) => setCardUrl(e.target.value)}
@@ -188,6 +199,7 @@ export function PelagoA2aPeersCard({
             type="password"
             autoComplete="off"
             density="compact"
+            disabled={formLocked}
             className="min-w-44 flex-1"
             value={bearerToken}
             placeholder={
@@ -211,27 +223,39 @@ export function PelagoA2aPeersCard({
           />
           {editingPeer?.hasToken ? (
             <label className="flex items-center gap-1.5 text-3xs text-muted-foreground">
-              <Switch checked={clearToken} onCheckedChange={setClearToken} />
+              <Switch checked={clearToken} disabled={formLocked} onCheckedChange={setClearToken} />
               <span>{t('pelago.a2a.clearPeerToken', 'Clear token')}</span>
             </label>
           ) : null}
           <label className="flex items-center gap-1.5 text-3xs text-muted-foreground">
-            <Switch checked={allowPrivate} onCheckedChange={setAllowPrivate} />
+            <Switch
+              checked={allowPrivate}
+              disabled={formLocked}
+              onCheckedChange={setAllowPrivate}
+            />
             <span>{t('pelago.a2a.allowPrivateLabel', 'Allow LAN / Loopback')}</span>
           </label>
           <Button
             size="xs"
-            disabled={busyId !== null || offline || !name.trim() || !cardUrl.trim()}
+            disabled={formLocked || !name.trim() || !cardUrl.trim()}
             onClick={handleSavePeer}
           >
             {editingPeer ? (
               <>
-                <Save className="size-3" aria-hidden />
+                {isSavingForm ? (
+                  <Loader2 className="size-3 animate-spin motion-reduce:animate-none" aria-hidden />
+                ) : (
+                  <Save className="size-3" aria-hidden />
+                )}
                 {t('pelago.common.save', 'Save')}
               </>
             ) : (
               <>
-                <Plus className="size-3" aria-hidden />
+                {isSavingForm ? (
+                  <Loader2 className="size-3 animate-spin motion-reduce:animate-none" aria-hidden />
+                ) : (
+                  <Plus className="size-3" aria-hidden />
+                )}
                 {t('pelago.a2a.addPeer', 'Add Peer')}
               </>
             )}
@@ -254,15 +278,29 @@ export function PelagoA2aPeersCard({
         </p>
       ) : (
         <ul className="flex flex-col gap-2">
-          {peers.map((peer) => (
+          {peers.map((peer) => {
+            const peerBusyAction =
+              busyId === `probe:${peer.peerId}`
+                ? 'probe'
+                : busyId === `ping:${peer.peerId}`
+                  ? 'ping'
+                  : busyId === `run:${peer.peerId}`
+                    ? 'test'
+                    : busyId === `delete:${peer.peerId}`
+                      ? 'delete'
+                      : busyId === `toggle:${peer.peerId}`
+                        ? 'toggle'
+                        : null
+            return (
             <PelagoA2aPeerRow
               key={peer.peerId}
               peer={peer}
-              disabled={busyId !== null || offline}
+              disabled={formLocked}
+              busyAction={peerBusyAction}
               onToggleEnabled={(checked) => handleTogglePeerEnabled(peer, checked)}
               onEdit={() => startEditPeer(peer)}
               onProbe={() =>
-                void runPeerOp(peer.peerId, async () => {
+                void runPeerOp(`probe:${peer.peerId}`, async () => {
                   const res = await probePelagoA2aPeerRpc(peer.peerId, target)
                   toast.success(
                     t('pelago.a2a.probedOk', 'Discovered {{n}} skill(s) on "{{name}}".', {
@@ -309,7 +347,7 @@ export function PelagoA2aPeersCard({
                 })
               }
               onDelete={() =>
-                void runPeerOp(peer.peerId, async () => {
+                void runPeerOp(`delete:${peer.peerId}`, async () => {
                   await removePelagoA2aPeerRpc(peer.peerId, target)
                   if (editingPeerId === peer.peerId) {
                     resetForm()
@@ -318,7 +356,8 @@ export function PelagoA2aPeersCard({
                 })
               }
             />
-          ))}
+            )
+          })}
         </ul>
       )}
     </section>

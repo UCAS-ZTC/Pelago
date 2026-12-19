@@ -1,6 +1,6 @@
 // Runtime Input Dialog for SOP Pipelines referencing `{{input.*}}` variables (supports local OS file picker & defaultState prefill).
 import { useRef, useState } from 'react'
-import { FolderOpen, Play } from 'lucide-react'
+import { FolderOpen, Loader2, Play } from 'lucide-react'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -130,6 +130,9 @@ export function PelagoPipelineRunInputDialog({
   const [drafts, setDrafts] = useState<Record<string, string>>(() =>
     Object.fromEntries(vars.map((spec) => [spec.key, spec.defaultValue]))
   )
+  const [submitting, setSubmitting] = useState(false)
+  const submittingRef = useRef(false)
+  const isBusy = busy || submitting
 
   const canBrowseLocal = hostId === 'local' && getLocalFilePathBridge() !== null
 
@@ -155,27 +158,34 @@ export function PelagoPipelineRunInputDialog({
   }
 
   const handleSubmit = async () => {
-    if (!pipeline || busy || offline) {
+    if (!pipeline || isBusy || submittingRef.current || offline) {
       return
     }
-    const inactiveKey = sourceMode === 'filePath' ? 'sourceText' : 'filePath'
-    const effectiveDrafts = hasDualSource ? { ...drafts, [inactiveKey]: '' } : drafts
-    const input = buildPipelineRunInputRecord(vars, effectiveDrafts, pipeline.defaultState)
-    if (hasDualSource) {
-      // Explicitly clear the inactive source key so backend defaultState cannot resurrect it.
-      input[inactiveKey] = ''
-    }
-    const worktreeId =
-      selectedWorktreeId === SHARED_EXPORTS_WORKTREE_VALUE ? null : selectedWorktreeId
-    const ok = await onRun(pipeline, input, worktreeId)
-    if (ok) {
-      onClose()
+    submittingRef.current = true
+    setSubmitting(true)
+    try {
+      const inactiveKey = sourceMode === 'filePath' ? 'sourceText' : 'filePath'
+      const effectiveDrafts = hasDualSource ? { ...drafts, [inactiveKey]: '' } : drafts
+      const input = buildPipelineRunInputRecord(vars, effectiveDrafts, pipeline.defaultState)
+      if (hasDualSource) {
+        // Explicitly clear the inactive source key so backend defaultState cannot resurrect it.
+        input[inactiveKey] = ''
+      }
+      const worktreeId =
+        selectedWorktreeId === SHARED_EXPORTS_WORKTREE_VALUE ? null : selectedWorktreeId
+      const ok = await onRun(pipeline, input, worktreeId)
+      if (ok) {
+        onClose()
+      }
+    } finally {
+      submittingRef.current = false
+      setSubmitting(false)
     }
   }
 
   return (
-    <Dialog open={pipeline !== null} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent size="form">
+    <Dialog open={pipeline !== null} onOpenChange={(open) => !open && !isBusy && onClose()}>
+      <DialogContent size="form" busy={isBusy}>
         <DialogHeader>
           <DialogTitle>
             {pipeline
@@ -309,7 +319,7 @@ export function PelagoPipelineRunInputDialog({
                           type="button"
                           size="xs"
                           variant="outline"
-                          disabled={busy}
+                          disabled={isBusy}
                           onClick={() => handleBrowseClick(spec.key)}
                         >
                           <FolderOpen className="size-3" aria-hidden />
@@ -338,11 +348,15 @@ export function PelagoPipelineRunInputDialog({
         ) : null}
 
         <DialogFooter>
-          <Button variant="ghost" size="sm" onClick={onClose}>
+          <Button variant="ghost" size="sm" disabled={isBusy} onClick={onClose}>
             {t('pelago.common.cancel', 'Cancel')}
           </Button>
-          <Button size="sm" disabled={busy || offline} onClick={() => void handleSubmit()}>
-            <Play className="size-3.5" aria-hidden />
+          <Button size="sm" disabled={isBusy || offline} onClick={() => void handleSubmit()}>
+            {isBusy ? (
+              <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden />
+            ) : (
+              <Play className="size-3.5" aria-hidden />
+            )}
             {t('pelago.pipelines.runNow', 'Run')}
           </Button>
         </DialogFooter>

@@ -1,6 +1,6 @@
 // Zoomable, pannable stage rendering L0 Owner, L1 Chief drop slot, L2+ departments & unassigned pool.
-import { useEffect, useRef, useState } from 'react'
-import { Plus, UserPlus } from 'lucide-react'
+import { useState } from 'react'
+import { Loader2, Plus, UserPlus } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
@@ -19,11 +19,17 @@ import { PelagoOrgFounderPill } from './PelagoOrgFounderPill'
 import {
   DRAG_MIME_BOT,
   DRAG_MIME_DEPT,
+  PYRAMID_CONNECTOR_BG,
   PyramidChildrenRow,
   PyramidEmployeePill,
   type PyramidTaskBadge
 } from './PelagoOrgPyramidEmployeePill'
 import { PelagoOrgPyramidNode } from './PelagoOrgPyramidNode'
+import {
+  usePelagoOrgCanvasMutating,
+  usePelagoOrgSearchJump
+} from './pelago-org-panel-state'
+import { usePelagoPyramidPanZoom } from './use-pelago-pyramid-pan-zoom'
 
 export type PyramidStageProps = {
   hostId: string
@@ -64,76 +70,23 @@ export type PyramidStageProps = {
 
 export function PelagoOrgPyramidStage(props: PyramidStageProps): React.JSX.Element {
   const t = useTranslate()
-  const viewportRef = useRef<HTMLDivElement>(null)
-  const contentRef = useRef<HTMLDivElement>(null)
-  const zoomRef = useRef(props.zoom)
-  useEffect(() => {
-    zoomRef.current = props.zoom
-  }, [props.zoom])
-  const panRef = useRef<{ x: number; y: number; scrollLeft: number; scrollTop: number } | null>(
-    null
-  )
-  const [panning, setPanning] = useState(false)
+  const searchJump = usePelagoOrgSearchJump()
+  const isMutating = usePelagoOrgCanvasMutating(props.hostId)
   const [chiefDropActive, setChiefDropActive] = useState(false)
-  const { autoFit, fitSeq, onAutoFitZoom, onZoomChange } = props
   const hasBranches = props.deptRoots.length > 0 || props.directUnderChiefTree.length > 0
-
-  useEffect(() => {
-    if (!autoFit) {
-      return
-    }
-    const viewportEl = viewportRef.current
-    const contentEl = contentRef.current
-    if (!viewportEl || !contentEl) {
-      return
-    }
-    let rafId = 0
-    const measure = () => {
-      cancelAnimationFrame(rafId)
-      rafId = requestAnimationFrame(() => {
-        const naturalW = contentEl.offsetWidth
-        const naturalH = contentEl.offsetHeight
-        if (naturalW <= 0 || naturalH <= 0) {
-          return
-        }
-        const availW = Math.max(200, viewportEl.clientWidth - 48)
-        const availH = Math.max(200, viewportEl.clientHeight - 56)
-        const maxScale = hasBranches ? 1.08 : 1.04
-        const raw = Math.min(availW / naturalW, availH / naturalH)
-        const clamped = Math.min(maxScale, Math.max(0.35, raw))
-        const next = Math.floor(clamped * 100) / 100
-        if (Math.abs(next - zoomRef.current) >= 0.02) {
-          onAutoFitZoom(next)
-        }
-      })
-    }
-    measure()
-    const observer = new ResizeObserver(measure)
-    observer.observe(viewportEl)
-    observer.observe(contentEl)
-    return () => {
-      cancelAnimationFrame(rafId)
-      observer.disconnect()
-    }
-  }, [autoFit, fitSeq, hasBranches, onAutoFitZoom])
-
-  useEffect(() => {
-    const el = viewportRef.current
-    if (!el) {
-      return
-    }
-    const isMac = typeof navigator !== 'undefined' && navigator.userAgent.includes('Mac')
-    const handleWheel = (event: WheelEvent) => {
-      if ((event.ctrlKey || (isMac && event.metaKey)) && event.deltaY !== 0) {
-        event.preventDefault()
-        onZoomChange((z) =>
-          Math.min(1.4, Math.max(0.35, +(z + (event.deltaY < 0 ? 0.08 : -0.08)).toFixed(2)))
-        )
-      }
-    }
-    el.addEventListener('wheel', handleWheel, { passive: false })
-    return () => el.removeEventListener('wheel', handleWheel)
-  }, [onZoomChange])
+  const { viewportRef, contentRef, panning, spaceHeld, handleViewportMouseDown } =
+    usePelagoPyramidPanZoom({
+      zoom: props.zoom,
+      autoFit: props.autoFit,
+      fitSeq: props.fitSeq,
+      hasBranches,
+      deptRoots: props.deptRoots,
+      selectedJump: searchJump.selectedJump,
+      onZoomChange: props.onZoomChange,
+      onAutoFitZoom: props.onAutoFitZoom,
+      onSelectBot: props.onSelectBot,
+      onSelectDept: props.onSelectDept
+    })
 
   const renderDirectSubNode = (node: OrgTreeNode): React.JSX.Element | null => {
     const bot = props.botById.get(node.botId)
@@ -150,7 +103,7 @@ export function PelagoOrgPyramidStage(props: PyramidStageProps): React.JSX.Eleme
       .filter((entry): entry is NonNullable<typeof entry> => entry !== null)
     return (
       <div className="flex flex-col items-center">
-        <div className="w-[clamp(200px,18vw,256px)]">
+        <div className="w-[clamp(200px,22cqi,272px)]">
           <PyramidEmployeePill
             bot={bot}
             terms={props.terms}
@@ -215,65 +168,45 @@ export function PelagoOrgPyramidStage(props: PyramidStageProps): React.JSX.Eleme
     ...directItems
   ]
 
-  useEffect(() => {
-    if (!panning) {
-      return
-    }
-    const handleWindowMouseMove = (event: MouseEvent) => {
-      if (panRef.current && viewportRef.current) {
-        viewportRef.current.scrollLeft =
-          panRef.current.scrollLeft - (event.clientX - panRef.current.x)
-        viewportRef.current.scrollTop =
-          panRef.current.scrollTop - (event.clientY - panRef.current.y)
-      }
-    }
-    const handleWindowMouseUp = () => {
-      panRef.current = null
-      setPanning(false)
-    }
-    window.addEventListener('mousemove', handleWindowMouseMove)
-    window.addEventListener('mouseup', handleWindowMouseUp)
-    window.addEventListener('blur', handleWindowMouseUp)
-    return () => {
-      window.removeEventListener('mousemove', handleWindowMouseMove)
-      window.removeEventListener('mouseup', handleWindowMouseUp)
-      window.removeEventListener('blur', handleWindowMouseUp)
-    }
-  }, [panning])
-
   return (
     <div
       className={cn(
-        'relative',
-        props.fillHeight ? 'min-h-[240px] flex-1' : 'h-[clamp(420px,62vh,720px)] shrink-0'
+        'relative @container',
+        props.fillHeight ? 'min-h-[240px] flex-1' : 'min-h-[26rem] flex-1'
       )}
     >
+      {isMutating ? (
+        <div
+          role="status"
+          data-pelago-org-mutating=""
+          className="pointer-events-none absolute top-3 right-3 z-20 flex items-center gap-1.5 rounded-full border border-border bg-card/95 px-2.5 py-1 text-3xs font-medium text-foreground shadow-sm backdrop-blur-sm"
+        >
+          <Loader2
+            className="size-3 animate-spin text-primary motion-reduce:animate-none"
+            aria-hidden
+          />
+          <span>{t('ztc.org.pyramid.updating', 'Updating organization…')}</span>
+        </div>
+      ) : null}
       <div
         ref={viewportRef}
         role="region"
         tabIndex={0}
         data-pelago-org-canvas=""
+        data-pelago-pan-mode={panning ? 'panning' : spaceHeld ? 'space' : undefined}
         aria-label={t('ztc.org.pyramid.stageAria', 'Interactive organization chart canvas')}
-        onMouseDown={(event) => {
-          if (event.button !== 0 || !viewportRef.current) {
-            return
+        onMouseDown={handleViewportMouseDown}
+        onAuxClick={(event) => {
+          if (event.button === 1) {
+            event.preventDefault()
           }
-          const targetEl = event.target instanceof HTMLElement ? event.target : null
-          if (targetEl?.closest('button, a, input, select, textarea, [draggable="true"]')) {
-            return
-          }
-          panRef.current = {
-            x: event.clientX,
-            y: event.clientY,
-            scrollLeft: viewportRef.current.scrollLeft,
-            scrollTop: viewportRef.current.scrollTop
-          }
-          setPanning(true)
         }}
         className={cn(
           // Inset-0 decouples viewport clientHeight from zoomed content so Auto-Fit fills the stage without ratcheting.
-          'scrollbar-sleek absolute inset-0 flex flex-col overflow-auto bg-muted/20 px-6 pt-6 pb-14 outline-none select-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
-          panning ? 'cursor-grabbing' : 'cursor-grab'
+          'scrollbar-sleek absolute inset-0 flex flex-col overflow-auto bg-muted/20 px-6 pt-6 pb-[calc(3.5rem+var(--pelago-floating-bar-reserve,0px))] outline-none select-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
+          panning ? 'cursor-grabbing' : 'cursor-grab',
+          spaceHeld && '[&_*]:cursor-grab',
+          panning && '[&_*]:cursor-grabbing'
         )}
       >
         {/* CSS zoom scales layout scroll bounds natively in Chromium so left/bottom edges never clip. */}
@@ -285,7 +218,7 @@ export function PelagoOrgPyramidStage(props: PyramidStageProps): React.JSX.Eleme
               rawTerminology={props.rawTerminology}
               onChanged={props.onChanged}
             />
-            <div className={cn('h-6 w-px', props.focusBotId ? 'bg-primary' : 'bg-border')} />
+            <div className={cn('h-6 w-px', props.focusBotId ? 'bg-primary' : PYRAMID_CONNECTOR_BG)} />
 
             <div
               onDragOver={(event) => {
@@ -326,7 +259,7 @@ export function PelagoOrgPyramidStage(props: PyramidStageProps): React.JSX.Eleme
                 }
               }}
               className={cn(
-                'w-[clamp(260px,24vw,340px)] rounded-xl border bg-card p-3.5 shadow-xs transition-all motion-reduce:transition-none',
+                'w-[clamp(260px,28cqi,360px)] rounded-xl border bg-card p-3.5 shadow-xs transition-all motion-reduce:transition-none',
                 chiefDropActive ? 'border-primary ring-2 ring-primary/40' : 'border-primary/40'
               )}
             >
@@ -360,13 +293,14 @@ export function PelagoOrgPyramidStage(props: PyramidStageProps): React.JSX.Eleme
             {pyramidItems.length > 0 ? (
               <PyramidChildrenRow
                 count={pyramidItems.length}
+                maxPerRow={4}
                 parentHighlighted={
                   props.highlightedBotIds.size > 0 || props.highlightedDeptIds.size > 0
                 }
                 items={pyramidItems}
               />
             ) : (
-              <div className="mt-6 flex w-[clamp(300px,42vw,540px)] flex-col items-center gap-2 rounded-xl border border-dashed border-border/90 bg-card/75 px-8 py-6 text-center shadow-xs">
+              <div className="mt-6 flex w-[clamp(300px,48cqi,560px)] flex-col items-center gap-2 rounded-xl border border-dashed border-border/90 bg-card/75 px-8 py-6 text-center shadow-xs">
                 <p className="text-sm font-medium text-foreground">
                   {t('ztc.org.pyramid.noDeptsYet', 'No {{unit}} created yet', {
                     unit: props.terms.departmentLabel

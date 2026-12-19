@@ -4,28 +4,28 @@ import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { Button } from '../../ui/button'
 
-// Why CSS, not a JS card count: the column count comes from container queries, so the hidden cards
-// track the grid's own breakpoints below (1 column, then 2 from 460px, 3 from 720px, 4 from 1056px).
+// Why CSS, not a JS card count: the column count comes from the auto-fill grid's 16rem min width
+// with gap-4 (1 column < 528px, 2 from 528px, 3 from 800px, 4 from 1072px).
 const GRID_ONE_ROW = [
   '[&>li:nth-child(n+5)]:hidden',
-  '@max-[1056px]/plugin-catalog:[&>li:nth-child(n+4)]:hidden',
-  '@max-[720px]/plugin-catalog:[&>li:nth-child(n+3)]:hidden',
-  '@max-[460px]/plugin-catalog:[&>li:nth-child(n+2)]:hidden'
+  '@max-[1072px]/plugin-catalog:[&>li:nth-child(n+4)]:hidden',
+  '@max-[800px]/plugin-catalog:[&>li:nth-child(n+3)]:hidden',
+  '@max-[528px]/plugin-catalog:[&>li:nth-child(n+2)]:hidden'
 ]
 
 // Per column count c: hide cards past two rows (n+2c+1), and a partial last row after the first.
 // `nth-child(cn+c+1):nth-last-child(-n+c-1)` is the first card of a partial row past row one; it
 // and the cards after it (`~li`) hide.
 const GRID_TWO_FULL_ROWS = [
-  '@max-[460px]/plugin-catalog:[&>li:nth-child(n+3)]:hidden',
-  '@min-[460px]/plugin-catalog:@max-[720px]/plugin-catalog:[&>li:nth-child(n+5)]:hidden',
-  '@min-[460px]/plugin-catalog:@max-[720px]/plugin-catalog:[&>li:nth-child(2n+3):last-child]:hidden',
-  '@min-[720px]/plugin-catalog:@max-[1056px]/plugin-catalog:[&>li:nth-child(n+7)]:hidden',
-  '@min-[720px]/plugin-catalog:@max-[1056px]/plugin-catalog:[&>li:nth-child(3n+4):nth-last-child(-n+2)]:hidden',
-  '@min-[720px]/plugin-catalog:@max-[1056px]/plugin-catalog:[&>li:nth-child(3n+4):nth-last-child(-n+2)~li]:hidden',
-  '@min-[1056px]/plugin-catalog:[&>li:nth-child(n+9)]:hidden',
-  '@min-[1056px]/plugin-catalog:[&>li:nth-child(4n+5):nth-last-child(-n+3)]:hidden',
-  '@min-[1056px]/plugin-catalog:[&>li:nth-child(4n+5):nth-last-child(-n+3)~li]:hidden'
+  '@max-[528px]/plugin-catalog:[&>li:nth-child(n+3)]:hidden',
+  '@min-[528px]/plugin-catalog:@max-[800px]/plugin-catalog:[&>li:nth-child(n+5)]:hidden',
+  '@min-[528px]/plugin-catalog:@max-[800px]/plugin-catalog:[&>li:nth-child(2n+3):last-child]:hidden',
+  '@min-[800px]/plugin-catalog:@max-[1072px]/plugin-catalog:[&>li:nth-child(n+7)]:hidden',
+  '@min-[800px]/plugin-catalog:@max-[1072px]/plugin-catalog:[&>li:nth-child(3n+4):nth-last-child(-n+2)]:hidden',
+  '@min-[800px]/plugin-catalog:@max-[1072px]/plugin-catalog:[&>li:nth-child(3n+4):nth-last-child(-n+2)~li]:hidden',
+  '@min-[1072px]/plugin-catalog:[&>li:nth-child(n+9)]:hidden',
+  '@min-[1072px]/plugin-catalog:[&>li:nth-child(4n+5):nth-last-child(-n+3)]:hidden',
+  '@min-[1072px]/plugin-catalog:[&>li:nth-child(4n+5):nth-last-child(-n+3)~li]:hidden'
 ]
 
 type PluginListGroupProps = {
@@ -97,7 +97,7 @@ export function PluginListGroup({
         <ul
           data-layout={layout}
           className={cn(
-            'list-none data-[layout=grid]:grid data-[layout=grid]:grid-cols-1 data-[layout=grid]:gap-4 data-[layout=grid]:@min-[460px]/plugin-catalog:grid-cols-2 data-[layout=grid]:@min-[720px]/plugin-catalog:grid-cols-3 data-[layout=grid]:@min-[1056px]/plugin-catalog:grid-cols-4',
+            'list-none data-[layout=grid]:grid data-[layout=grid]:grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))] data-[layout=grid]:gap-4',
             maxRows === 1 && GRID_ONE_ROW,
             maxRows === 2 && GRID_TWO_FULL_ROWS
           )}

@@ -195,7 +195,7 @@ export function FontAutocomplete({
   } as React.CSSProperties
 
   return (
-    <div ref={setRootNode} className="relative max-w-sm">
+    <div ref={setRootNode} className="relative w-full max-w-lg">
       <Popover open={open && !disabled} onOpenChange={handleOpenChange}>
         <PopoverAnchor asChild>
           <div className="relative">

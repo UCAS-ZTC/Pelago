@@ -228,7 +228,7 @@ export function RepositoryPane({
             )}
             <span className="block">
               {t('auto.components.settings.RepositoryPane.323debba71', 'Type:')}{' '}
-              <span className="text-foreground">{getRepoKindLabel(repo)}</span>
+              <span className="text-foreground">{getRepoKindLabel(repo, t)}</span>
             </span>
             {isFolder ? (
               <span className="block">

@@ -1,4 +1,5 @@
 // 7 One-Click SOP Pipeline Blueprints with automatic host-roster role matching.
+import type { Translate } from '@/i18n/use-translate'
 import type { Bot } from '../../../../shared/bot-types'
 import type { PelagoDepartmentAccent } from '../../../../shared/ztc-bots/pelago-department-schema'
 import { findChiefBot } from '../../../../shared/ztc-bots/pelago-org-tree'
@@ -41,7 +42,10 @@ export type PelagoPipelineBlueprint = {
   /** Optional disarmed schedule template pre-populated when deploying the blueprint (always enabled: false for zero-idle). */
   defaultSchedule?: PelagoPipelineSchedule
   roles: readonly PelagoPipelineBlueprintRoleSlot[]
-  buildRootNode: (roleTargets: Readonly<Record<string, string>>) => PelagoPipelineSequenceNode
+  buildRootNode: (
+    roleTargets: Readonly<Record<string, string>>,
+    t?: Translate
+  ) => PelagoPipelineSequenceNode
 }
 
 export const PELAGO_PIPELINE_BLUEPRINTS: readonly PelagoPipelineBlueprint[] = [

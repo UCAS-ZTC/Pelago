@@ -203,7 +203,7 @@ export function VoiceMicrophoneSetting({
 
   return (
     <div data-settings-row="" className="space-y-2 py-3">
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="min-w-0 flex-1 space-y-1">
           <Label>{t('components.settings.voice.input.title', 'Input')}</Label>
           <p
@@ -278,7 +278,7 @@ export function VoiceMicrophoneSetting({
           }}
         >
           <SelectTrigger
-            className={`h-7 w-52 shrink-0 text-xs ${!voiceSettings.enabled ? 'opacity-50' : ''}`}
+            className={`h-7 w-full min-w-0 max-w-full shrink-0 text-xs sm:w-52 ${!voiceSettings.enabled ? 'opacity-50' : ''}`}
             aria-label={t('auto.components.settings.VoiceMicrophoneSetting.label', 'Microphone')}
           >
             <SelectValue />

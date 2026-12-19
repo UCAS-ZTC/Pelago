@@ -159,7 +159,7 @@ export function PelagoCardsFilterPopover({
 
   const chipClass = (active: boolean) =>
     cn(
-      'inline-flex h-6 max-w-[9.5rem] cursor-pointer items-center gap-1 rounded-md border px-2 text-xs font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+      'inline-flex h-6 max-w-[14rem] cursor-pointer items-center gap-1 rounded-md border px-2 text-xs font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
       active
         ? 'border-primary/60 bg-accent text-accent-foreground'
         : 'border-border bg-background text-foreground/85 hover:bg-accent/60'
@@ -174,7 +174,7 @@ export function PelagoCardsFilterPopover({
           title={t('pelago.briefing.filterAria', 'Filter briefing cards')}
           aria-label={`${summaryText} — ${t('pelago.briefing.filterAria', 'Filter briefing cards')}`}
           className={cn(
-            'inline-flex h-7 min-w-0 max-w-[12.5rem] items-center gap-1.5 rounded-full border px-2.5 text-2xs font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+            'inline-flex h-7 min-w-0 max-w-[18rem] items-center gap-1.5 rounded-full border px-2.5 text-2xs font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
             activeCount > 0
               ? 'border-primary/60 bg-accent text-accent-foreground'
               : 'border-border/80 bg-card/85 text-foreground/85 hover:bg-accent hover:text-accent-foreground'

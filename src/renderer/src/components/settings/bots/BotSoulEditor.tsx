@@ -7,6 +7,7 @@ import { useConfirmationDialog } from '@/components/dismiss/confirmation/confirm
 import { useBotSettingsLeaveGuard } from '@/components/bots/settings-view/bot-settings-leave-guard'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
+import { isImeOwnedKeyboardEvent } from '@/lib/text-input/ime/ime-composition-keyboard-event'
 import { BotFileChangedNotice } from './BotFileChangedNotice'
 import { BotSoulPreview } from './BotSoulPreview'
 import type { BotHomeFile } from './use-bot-home-file'
@@ -231,7 +232,10 @@ export function BotSoulEditor({
             <BotSoulPreview content={draft} />
           </div>
         ) : (
-          <div className="flex min-h-0 flex-1 px-4 py-3.5">
+          <div
+            data-inline-escape-scope={!changedOnDisk ? '' : undefined}
+            className="flex min-h-0 flex-1 px-4 py-3.5"
+          >
             <Textarea
               ref={textareaRef}
               variant="composite"
@@ -242,7 +246,12 @@ export function BotSoulEditor({
               onFocus={() => void file.refresh()}
               onChange={(event) => setDraft(event.target.value)}
               onKeyDown={(event) => {
-                if (event.key === 'Escape' && !event.nativeEvent.isComposing && !changedOnDisk) {
+                if (
+                  event.key === 'Escape' &&
+                  !isImeOwnedKeyboardEvent(event) &&
+                  !changedOnDisk
+                ) {
+                  event.preventDefault()
                   event.stopPropagation()
                   enterRead()
                 }

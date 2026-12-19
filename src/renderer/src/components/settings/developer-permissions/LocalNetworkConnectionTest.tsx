@@ -158,8 +158,11 @@ export function LocalNetworkConnectionTest(): React.JSX.Element {
               {failureMessage(failure, t)}
             </p>
           )}
-          <form className="mt-3 flex items-end gap-2" onSubmit={(event) => void submit(event)}>
-            <div className="space-y-1">
+          <form
+            className="mt-3 flex flex-wrap items-end gap-2"
+            onSubmit={(event) => void submit(event)}
+          >
+            <div className="min-w-0 flex-1 space-y-1 sm:flex-none">
               <Label htmlFor="local-network-test-host" className="text-[11px]">
                 {t('auto.components.settings.DeveloperPermissionsPane.connectionTestHost', 'Host')}
               </Label>
@@ -169,7 +172,7 @@ export function LocalNetworkConnectionTest(): React.JSX.Element {
                 onChange={(event) => setHost(event.target.value)}
                 placeholder="192.168.1.20"
                 autoComplete="off"
-                className="w-44"
+                className="w-full min-w-0 sm:w-44"
                 disabled={running}
               />
             </div>

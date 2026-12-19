@@ -58,7 +58,7 @@ export function PelagoPipelineSubpipelineCard({
   onChange: (next: PelagoPipelineSubpipelineNode) => void
 }): React.JSX.Element {
   return (
-    <div className="flex flex-col gap-2 rounded-xl border bg-card p-3 shadow-xs">
+    <div className="@container flex flex-col gap-2 rounded-xl border bg-card p-3 shadow-xs">
       <div className="flex items-center gap-2">
         <Badge variant="outline">
           <span className="font-mono tabular-nums">{index + 1}</span>
@@ -106,7 +106,7 @@ export function PelagoPipelineSubpipelineFields({
   }
 
   return (
-    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+    <div className="grid grid-cols-1 gap-2 @md:grid-cols-2">
       <div className="flex flex-col gap-1">
         <span className="text-3xs text-muted-foreground">
           {t('pelago.pipelines.subpipelineIdLabel', 'Target Pipeline ID')}
@@ -167,7 +167,7 @@ export function PelagoPipelineSubpipelineFields({
           onChange={(e) => onChange({ ...node, outputKey: e.target.value.trim() || undefined })}
         />
       </label>
-      <label className="flex items-center gap-2 text-2xs text-foreground sm:col-span-2">
+      <label className="flex items-center gap-2 text-2xs text-foreground @md:col-span-2">
         <Switch
           checked={node.inheritWorktree !== false}
           onCheckedChange={(checked) => onChange({ ...node, inheritWorktree: checked })}
@@ -175,7 +175,7 @@ export function PelagoPipelineSubpipelineFields({
         <span>{t('pelago.pipelines.subpipelineInheritWorktree', 'Inherit parent worktree')}</span>
       </label>
 
-      <div className="flex flex-col gap-1.5 rounded-md border border-border/70 bg-muted/15 p-2 sm:col-span-2">
+      <div className="flex flex-col gap-1.5 rounded-md border border-border/70 bg-muted/15 p-2 @md:col-span-2">
         <div className="flex items-center justify-between gap-2">
           <span className="text-3xs font-medium text-muted-foreground">
             {t(
@@ -210,7 +210,7 @@ export function PelagoPipelineSubpipelineFields({
             {rows.map((row) => (
               <div
                 key={row.id}
-                className="grid grid-cols-1 items-center gap-1.5 sm:grid-cols-[9rem_minmax(0,1fr)_auto]"
+                className="grid grid-cols-1 items-center gap-1.5 @lg:grid-cols-[9rem_minmax(0,1fr)_auto]"
               >
                 <Input
                   variant="code"

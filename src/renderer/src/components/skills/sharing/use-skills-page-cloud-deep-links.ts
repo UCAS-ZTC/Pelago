@@ -29,7 +29,7 @@ export function useSkillsPageCloudDeepLinks({
     }
     if (pendingSkillShareId) {
       if (cloudCompatEnabled) {
-        onOpenInstallLink(`https://app.orca.dev/skills/share/${pendingSkillShareId}`)
+        onOpenInstallLink(`pelago://skills/share/${pendingSkillShareId}`)
       }
       clearPendingSkillShare()
     }

@@ -153,7 +153,7 @@ export function PelagoGovernancePolicyCard({
         </div>
       </CardHeader>
       <CardContent>
-        <div className="flex flex-col gap-3">
+        <div className="@container flex flex-col gap-3">
           <div
             role="radiogroup"
             aria-label={t(
@@ -161,7 +161,7 @@ export function PelagoGovernancePolicyCard({
               '{{label}} Governance Boundary & Event Supervision',
               { label: terms.chiefLabel }
             )}
-            className="grid grid-cols-1 gap-2 md:grid-cols-3"
+            className="grid grid-cols-1 gap-2 @[44rem]:grid-cols-3"
           >
             {POLICY_OPTIONS.map((opt, idx) => {
               const active = policy === opt.id
@@ -234,7 +234,7 @@ export function PelagoGovernancePolicyCard({
             })}
           </div>
 
-          <div className="grid grid-cols-1 gap-2 border-t border-border/60 pt-2.5 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-2 border-t border-border/60 pt-2.5 @[40rem]:grid-cols-2">
             <div className="flex items-center justify-between gap-3 rounded-md border border-border/60 bg-muted/15 px-3 py-2">
               <div className="flex items-start gap-2">
                 <Users className="mt-0.5 size-3.5 shrink-0 text-primary" />
@@ -301,7 +301,7 @@ export function PelagoGovernancePolicyCard({
                 aria-invalid={timeoutInvalid}
                 value={timeoutDraft ?? String(timeoutMinutes)}
                 disabled={saving}
-                className="w-20"
+                className="w-24 shrink-0"
                 onChange={(e) => {
                   setTimeoutInvalid(false)
                   setTimeoutDraft(e.target.value)
@@ -316,7 +316,7 @@ export function PelagoGovernancePolicyCard({
               />
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/70 pt-3 md:col-span-2">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/70 pt-3 @[40rem]:col-span-2">
               <div className="flex min-w-0 items-start gap-2.5">
                 <FileJson className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
                 <div>

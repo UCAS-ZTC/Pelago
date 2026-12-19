@@ -56,7 +56,9 @@ export function NativeChatQuestionCard({
   joinedAbove = null
 }: NativeChatQuestionCardProps): React.JSX.Element {
   const t = useTranslate()
-  const column = usePromptCardColumn('px-3 pb-4 sm:px-4')
+  const column = usePromptCardColumn(
+    'px-3 pb-[calc(1rem+var(--pelago-floating-bar-reserve,0px))] sm:px-4'
+  )
   const cardRef = useRef<HTMLDivElement>(null)
   const surfaceRef = useRef<HTMLDivElement>(null)
   const blocked = isSubmitting || isCancelling

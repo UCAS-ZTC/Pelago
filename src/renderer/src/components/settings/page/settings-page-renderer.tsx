@@ -9,6 +9,7 @@ import type { Translate } from '@/i18n/use-translate'
 import type { SettingsInteractionController } from './use-settings-interaction-controller'
 import type { SettingsRenderContext } from './settings-render-context'
 import { ActiveSettingsSectionContent } from './settings-lazy-section-groups'
+import { isWideSettingsSectionId } from './settings-view-model'
 import { botIdFromSettingsSectionId, isBotsSettingsSection } from '../bots/bot-settings-section-ids'
 import {
   SettingsHostScopePicker,
@@ -106,9 +107,13 @@ export function renderSettingsPage(
         >
           <div
             className={cn(
-              'mx-auto flex w-full flex-col gap-6 px-8 pt-6',
+              'mx-auto flex w-full min-w-0 flex-col gap-6 px-4 pt-6 sm:px-6 lg:px-8',
               view.isFocusedShortcutsPane ? 'h-full pb-6' : 'pb-24',
-              view.isFocusedSetupGuidePane || view.isWidePluginsPane ? 'max-w-6xl' : 'max-w-[784px]'
+              view.isFocusedSetupGuidePane ||
+                view.isWidePluginsPane ||
+                isWideSettingsSectionId(model.activeSectionId)
+                ? 'max-w-[min(88rem,100%)]'
+                : 'max-w-[min(64rem,100%)]'
             )}
           >
             {navigation.visibleNavSections.length === 0 ? (

@@ -139,14 +139,8 @@ export function usePelagoShellContext(activeView: string) {
       ztcSection === 'shared' ||
       ztcSection === 'guide')
 
-  const needsPrimaryOrg = useMemo(
-    () =>
-      botsEnabled &&
-      (hostBots.some((bot) => Boolean(bot.org?.departmentId)) ||
-        activeBot?.hostId === activeHost.hostId ||
-        activeGroup?.hostId === activeHost.hostId),
-    [activeBot?.hostId, activeGroup?.hostId, activeHost.hostId, botsEnabled, hostBots]
-  )
+  // Keep primary org state active whenever the Company Sidebar shell is mounted so empty departments never vanish across views.
+  const needsPrimaryOrg = botsEnabled
 
   const primaryOrg = usePelagoOrgState({
     hostId: activeHost.hostId,

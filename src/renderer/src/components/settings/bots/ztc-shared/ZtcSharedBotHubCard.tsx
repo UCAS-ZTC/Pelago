@@ -1,11 +1,9 @@
 // Unified Shared Bot Hub (~/.orca/bots/_shared): frameless 2-col knowledge OS in Pelago Company Desk.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Loader2 } from 'lucide-react'
-import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { ownBotHost } from '@/lib/bot-hosts'
-import { runWithFinally } from '@/lib/run-with-finally'
 import type { ZtcSharedHubTab } from '@/store/slices/ui/ui-slice-contract-core'
 import { parseBotMemoryFacts } from '../../../../../../shared/bot-memory-lines'
 import { normalizeExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
@@ -20,12 +18,8 @@ import {
 import { ZtcSharedDefaultsTab } from './ZtcSharedDefaultsTab'
 import { ZtcSharedMemoryTab } from './ZtcSharedMemoryTab'
 import { ZtcSharedSoulEditor } from './ZtcSharedSoulEditor'
-import {
-  readZtcSharedHub,
-  saveZtcSharedSoul,
-  type ZtcSharedHubData,
-  type ZtcSharedRuntimeTarget
-} from './ztc-shared-bot-client'
+import { useZtcSharedHubState } from './use-ztc-shared-hub-state'
+import type { ZtcSharedRuntimeTarget } from './ztc-shared-bot-client'
 
 export type ZtcSharedHubTabId = ZtcSharedHubTab
 
@@ -53,13 +47,10 @@ export function ZtcSharedBotHubCard({
   offline?: boolean
 }): React.JSX.Element {
   const t = useTranslate()
-  const tRef = useRef(t)
-  useEffect(() => {
-    tRef.current = t
-  }, [t])
   const memoryInputRef = useRef<HTMLInputElement>(null)
   const pendingFocusMemoryRef = useRef(false)
   const [internalTab, setInternalTab] = useState<ZtcSharedHubTabId>(defaultTab)
+  const [refreshTick, setRefreshTick] = useState(0)
   const rawTab = activeTab ?? internalTab
   const currentTab: ZtcSharedHubTabId =
     rawTab === 'departments' && !departmentMemoriesSlot ? 'memory' : rawTab
@@ -75,10 +66,6 @@ export function ZtcSharedBotHubCard({
           : undefined,
     [hasTarget, targetEnvId]
   )
-  const targetKeyRef = useRef(targetKey)
-  useEffect(() => {
-    targetKeyRef.current = targetKey
-  }, [targetKey])
   const selectTab = useCallback(
     (next: ZtcSharedHubTabId) => {
       if (activeTab === undefined) {
@@ -89,86 +76,21 @@ export function ZtcSharedBotHubCard({
     [activeTab, onTabChange]
   )
 
-  const [data, setData] = useState<ZtcSharedHubData | null>(null)
-  const [soulDraft, setSoulDraft] = useState('')
-  const [loading, setLoading] = useState(true)
-  const [savingSoul, setSavingSoul] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const [refreshTick, setRefreshTick] = useState(0)
-  const dirtyRef = useRef(false)
-  const mountedRef = useRef(true)
-  const loadSeqRef = useRef(0)
-
-  useEffect(() => {
-    mountedRef.current = true
-    return () => {
-      mountedRef.current = false
-    }
-  }, [])
-
-  const soulDirty = data !== null && soulDraft !== data.soul
-  useEffect(() => {
-    dirtyRef.current = soulDirty
-  }, [soulDirty])
-
-  const load = useCallback(
-    async (preserveDirty = false) => {
-      if (offline) {
-        if (mountedRef.current) {
-          setLoading(false)
-        }
-        return
-      }
-      const seq = ++loadSeqRef.current
-      if (mountedRef.current) {
-        setLoading(true)
-        setError(null)
-      }
-      await runWithFinally(
-        async () => {
-          try {
-            const hub = await readZtcSharedHub(stableTarget)
-            if (!mountedRef.current || loadSeqRef.current !== seq) {
-              return
-            }
-            setData(hub)
-            if (!preserveDirty || !dirtyRef.current) {
-              setSoulDraft(hub.soul)
-            }
-          } catch (err: unknown) {
-            if (!mountedRef.current || loadSeqRef.current !== seq) {
-              return
-            }
-            setError(
-              err instanceof Error
-                ? err.message
-                : tRef.current('ztc.shared.loadFailed', 'Failed to load shared bot configuration')
-            )
-          }
-        },
-        () => {
-          if (mountedRef.current && loadSeqRef.current === seq) {
-            setLoading(false)
-          }
-        }
-      )
-    },
-    [offline, stableTarget]
-  )
-
-  const prevLoadTargetRef = useRef(targetKey)
-  useEffect(() => {
-    const switchedTarget = prevLoadTargetRef.current !== targetKey
-    prevLoadTargetRef.current = targetKey
-    if (switchedTarget) {
-      loadSeqRef.current += 1
-      setData(null)
-      setSoulDraft('')
-      setSavingSoul(false)
-      setError(null)
-    }
-    void load(!switchedTarget)
-  }, [load, targetKey])
+  const {
+    data,
+    setData,
+    soulDraft,
+    setSoulDraft,
+    soulConflict,
+    loading,
+    savingSoul,
+    error,
+    load,
+    handleSaveSoul,
+    handleOverwriteConflict,
+    handleReloadConflict,
+    handleDiscardSoul
+  } = useZtcSharedHubState({ hostId, stableTarget, targetKey, offline })
 
   useEffect(() => {
     if (!pendingFocusMemoryRef.current || currentTab !== 'memory' || !data) {
@@ -188,59 +110,6 @@ export function ZtcSharedBotHubCard({
   const handleRefresh = () => {
     setRefreshTick((n) => n + 1)
     void load(true)
-  }
-
-  const handleSaveSoul = async (): Promise<void> => {
-    if (!data || offline) {
-      return
-    }
-    const callTarget = targetKey
-    setSavingSoul(true)
-    await runWithFinally(
-      async () => {
-        try {
-          const result = await saveZtcSharedSoul(soulDraft, data.soulSignature, stableTarget)
-          if (!mountedRef.current || targetKeyRef.current !== callTarget) {
-            return
-          }
-          if (!result.ok) {
-            toast.error(
-              t(
-                'ztc.shared.soulConflict',
-                'Shared SOUL.md changed on disk. Refreshed latest version.'
-              )
-            )
-            setData((prev) =>
-              prev ? { ...prev, soul: result.soul, soulSignature: result.soulSignature } : prev
-            )
-            setSoulDraft(result.soul)
-            return
-          }
-          setData((prev) =>
-            prev ? { ...prev, soul: soulDraft, soulSignature: result.soulSignature } : prev
-          )
-          toast.success(
-            t(
-              'ztc.shared.soulSaved',
-              'Shared global instructions saved (hot-reloads on bots’ next turn)'
-            )
-          )
-        } catch (err: unknown) {
-          if (mountedRef.current && targetKeyRef.current === callTarget) {
-            toast.error(
-              err instanceof Error
-                ? err.message
-                : t('ztc.shared.soulSaveFailed', 'Could not save shared instructions')
-            )
-          }
-        }
-      },
-      () => {
-        if (mountedRef.current && targetKeyRef.current === callTarget) {
-          setSavingSoul(false)
-        }
-      }
-    )
   }
 
   const factCount = useMemo(() => (data ? parseBotMemoryFacts(data.memory).length : 0), [data])
@@ -264,8 +133,12 @@ export function ZtcSharedBotHubCard({
       saving={savingSoul}
       offline={offline}
       frameless={frameless}
+      conflict={soulConflict}
       onChange={setSoulDraft}
       onSave={() => void handleSaveSoul()}
+      onDiscard={handleDiscardSoul}
+      onOverwriteConflict={handleOverwriteConflict}
+      onReloadConflict={handleReloadConflict}
     />
   ) : null
 
@@ -323,7 +196,10 @@ export function ZtcSharedBotHubCard({
   ) : null
 
   return (
-    <div data-pelago-shared-brain={frameless ? 'frameless' : 'inline'} className="space-y-4">
+    <div
+      data-pelago-shared-brain={frameless ? 'frameless' : 'inline'}
+      className="flex min-h-full w-full min-w-0 flex-1 flex-col gap-4"
+    >
       <PelagoSharedBrainTopBarActions
         enabled={frameless}
         showAddMemory={Boolean(data) && currentTab !== 'models' && currentTab !== 'vault'}
@@ -345,11 +221,11 @@ export function ZtcSharedBotHubCard({
       ) : null}
       {statusFallback}
       {data ? (
-        <div role="tabpanel">
+        <div role="tabpanel" className="flex min-w-0 flex-1 flex-col">
           {currentTab === 'models' ? (
             modelsNode
           ) : (
-            <div className="grid grid-cols-1 gap-4 @[58rem]/team-pane:grid-cols-[minmax(0,1fr)_18.5rem] @[58rem]/team-pane:items-start">
+            <div className="grid grid-cols-1 gap-4 @[58rem]/team-pane:grid-cols-[minmax(0,1fr)_clamp(18.5rem,22%,24rem)] @[58rem]/team-pane:items-start">
               <div className="min-w-0">
                 {currentTab === 'memory' ? (
                   memoryNode
@@ -366,7 +242,7 @@ export function ZtcSharedBotHubCard({
                     refreshSignal={refreshTick}
                   />
                 ) : (
-                  <div className="rounded-xl border border-border bg-card p-4 shadow-xs">
+                  <div className="w-full rounded-xl border border-border bg-card p-4 shadow-xs">
                     {defaultsNode}
                   </div>
                 )}

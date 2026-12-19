@@ -9,6 +9,8 @@ import {
 } from '../../../../../shared/agent-status/presentation/dashboard-snapshot'
 import type { RepoIcon } from '../../../../../shared/repository/appearance/repo-icon'
 import { cn } from '@/lib/class-names'
+import { hasVisibleOverlay } from '@/lib/overlay-interaction/visible-overlay'
+import { isImeOwnedKeyboardEvent } from '@/lib/text-input/ime/ime-composition-keyboard-event'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { installWindowVisibilityInterval } from '@/lib/window-activity/window-visibility-interval'
 import { AgentKanbanLaneCardList } from './AgentKanbanLaneCardList'
@@ -137,6 +139,7 @@ export function AgentKanbanBoard({
     [snapshot.showIdle]
   )
   const [query, setQuery] = useState('')
+  const boardRootRef = useRef<HTMLDivElement>(null)
   const searchInputRef = useRef<HTMLInputElement>(null)
   const [filters, setFilters] = useState<DashboardFilters>(EMPTY_DASHBOARD_FILTERS)
   const [projectBoard] = useState(createDashboardBoardProjection)
@@ -159,9 +162,19 @@ export function AgentKanbanBoard({
 
   useEffect(() => {
     const handleSearchShortcut = (event: KeyboardEvent): void => {
-      const usesPlatformModifier = navigator.userAgent.includes('Mac')
-        ? event.metaKey
-        : event.ctrlKey
+      if (
+        event.defaultPrevented ||
+        isImeOwnedKeyboardEvent(event) ||
+        event.shiftKey ||
+        event.altKey ||
+        hasVisibleOverlay(boardRootRef.current ? { ignoreContaining: boardRootRef.current } : undefined)
+      ) {
+        return
+      }
+      const isMac = navigator.userAgent.includes('Mac')
+      const usesPlatformModifier = isMac
+        ? event.metaKey && !event.ctrlKey
+        : event.ctrlKey && !event.metaKey
       if (!usesPlatformModifier || event.key.toLowerCase() !== 'k') {
         return
       }
@@ -227,6 +240,7 @@ export function AgentKanbanBoard({
     // Pop-outs have no app provider; supply the card tooltip provider in either host.
     <TooltipProvider>
       <div
+        ref={boardRootRef}
         className={cn('relative flex flex-col bg-background text-foreground', containerClassName)}
       >
         <div className="flex shrink-0 items-center gap-2 border-b border-border px-4 py-2.5">

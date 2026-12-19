@@ -79,13 +79,13 @@ export function KagiSessionLinkForm(): React.JSX.Element {
         save()
       }}
     >
-      <p className="max-w-72 text-right text-[11px] leading-snug text-muted-foreground">
+      <p className="max-w-full text-right text-[11px] leading-snug text-muted-foreground sm:max-w-72">
         {t(
           'auto.components.settings.KagiSessionLinkForm.81409d9362',
           'Optional private session link for Kagi auth.'
         )}
       </p>
-      <div className="flex items-center gap-2">
+      <div className="flex w-full flex-wrap items-center justify-end gap-2">
         <Input
           type="password"
           value={draft}
@@ -102,7 +102,7 @@ export function KagiSessionLinkForm(): React.JSX.Element {
             'auto.components.settings.KagiSessionLinkForm.ff450194cd',
             'Kagi private session link'
           )}
-          className="h-7 w-72 text-xs"
+          className="h-7 w-full min-w-0 max-w-full flex-1 text-xs sm:w-72 sm:flex-none"
         />
         <Button type="submit" size="sm" variant="outline" className="h-7 text-xs">
           {t('auto.components.settings.KagiSessionLinkForm.d5c8b94c5b', 'Save')}

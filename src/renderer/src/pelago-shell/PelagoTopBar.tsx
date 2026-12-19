@@ -246,7 +246,7 @@ export function PelagoTopBar({
               <h1
                 className={cn(
                   'truncate text-sm font-semibold tracking-tight text-sidebar-foreground',
-                  showInlineSubNav && 'max-w-44 shrink-0'
+                  showInlineSubNav && 'max-w-[clamp(10rem,18vw,22rem)] shrink-0'
                 )}
               >
                 {pageTitle}
@@ -292,9 +292,9 @@ export function PelagoTopBar({
           </div>
 
           {isEngineeringMode && isCodeProjectView && !narrowMode ? (
-            <h1 className="pointer-events-none hidden max-w-64 truncate text-xs font-medium text-sidebar-foreground/80 lg:block">
+            <span className="pointer-events-none hidden max-w-[clamp(12rem,24vw,26rem)] truncate text-xs font-medium text-sidebar-foreground/80 lg:block">
               {pageTitle.split(' · ')[0] || pageTitle}
-            </h1>
+            </span>
           ) : null}
 
           <div className="flex shrink-0 items-center gap-1.5" data-pelago-nodrag="">
@@ -321,7 +321,9 @@ export function PelagoTopBar({
                 value={activeHostId}
                 options={[...hostOptions]}
                 size="xs"
-                className={showWideHost ? 'w-36' : 'w-24'}
+                className={
+                  showWideHost ? 'w-auto min-w-36 max-w-48' : 'w-auto min-w-28 max-w-44'
+                }
                 ariaLabel={t('ztc.commandCenter.hostPickerAria', 'Select execution host')}
                 onChange={onSelectHost}
               />

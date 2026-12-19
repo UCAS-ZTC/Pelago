@@ -141,7 +141,7 @@ export function PelagoTeamSidebarGroupsSection({
                     )}
                     <span className="min-w-0 flex-1 truncate font-medium">{group.name}</span>
                     {kindBadge ? (
-                      <span className="max-w-14 shrink-0 truncate rounded bg-worktree-sidebar-foreground/8 px-1 py-0.5 text-3xs text-muted-foreground">
+                      <span className="max-w-28 shrink-0 truncate rounded bg-worktree-sidebar-foreground/8 px-1 py-0.5 text-3xs text-muted-foreground">
                         {kindBadge}
                       </span>
                     ) : null}

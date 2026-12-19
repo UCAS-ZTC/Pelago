@@ -14,8 +14,13 @@ import type { ZtcDashboardSection } from '@/store/slices/ui/ui-slice-contract-co
 import type { Bot } from '../../../../shared/bot-types'
 import { dispatchPelagoDelegation, type PelagoOrgRpcTarget } from '../pelago-org/pelago-org-client'
 import { usePelagoOrgTerminology } from '../pelago-org/pelago-org-display'
+import {
+  readAskChiefDraft,
+  writeAskChiefDraft,
+  type AskChiefDraftMode
+} from './pelago-dashboard-session-storage'
 
-type AskMode = 'chat' | 'dispatch'
+type AskMode = AskChiefDraftMode
 
 export function PelagoAskChiefBar({
   hostId,
@@ -34,12 +39,19 @@ export function PelagoAskChiefBar({
   const topBarMounted = usePelagoTopBarMounted()
   const terms = usePelagoOrgTerminology(undefined, hostId)
   const openModal = useAppStore((s) => s.openModal)
-  const [prompt, setPrompt] = useState('')
-  const [mode, setMode] = useState<AskMode>('chat')
+  const draftHostKey = hostId ?? 'default'
+  const [initialDraft] = useState(() => readAskChiefDraft(draftHostKey))
+  const [prompt, setPrompt] = useState(initialDraft.prompt)
+  const [mode, setMode] = useState<AskMode>(initialDraft.mode)
   const [submitting, setSubmitting] = useState(false)
   const [resuming, setResuming] = useState(false)
+  const submittingRef = useRef(false)
   const mountedRef = useRef(true)
   const chiefPaused = Boolean(chiefBot?.paused)
+
+  useEffect(() => {
+    writeAskChiefDraft(draftHostKey, prompt, mode)
+  }, [draftHostKey, mode, prompt])
 
   useEffect(() => {
     mountedRef.current = true
@@ -103,7 +115,7 @@ export function PelagoAskChiefBar({
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault()
     const trimmed = prompt.trim()
-    if (!trimmed || !chiefBot || submitting) {
+    if (!trimmed || !chiefBot || submitting || submittingRef.current) {
       return
     }
     if (chiefBot.paused) {
@@ -116,6 +128,7 @@ export function PelagoAskChiefBar({
       )
       return
     }
+    submittingRef.current = true
     setSubmitting(true)
     await runWithFinally(
       async () => {
@@ -134,6 +147,8 @@ export function PelagoAskChiefBar({
             if (mountedRef.current) {
               setPrompt('')
               await onDispatched()
+            } else {
+              writeAskChiefDraft(draftHostKey, '', mode)
             }
             toast.success(
               t(
@@ -147,6 +162,8 @@ export function PelagoAskChiefBar({
             if (opened) {
               if (mountedRef.current) {
                 setPrompt('')
+              } else {
+                writeAskChiefDraft(draftHostKey, '', mode)
               }
             } else {
               toast.error(
@@ -167,6 +184,7 @@ export function PelagoAskChiefBar({
         }
       },
       () => {
+        submittingRef.current = false
         if (mountedRef.current) {
           setSubmitting(false)
         }
@@ -266,10 +284,10 @@ export function PelagoAskChiefBar({
       {chiefPaused ? (
         <div
           role="status"
-          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500/35 bg-amber-500/10 px-3 py-2 text-xs text-foreground"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-status-warning-border bg-status-warning-background px-3 py-2 text-xs text-foreground"
         >
           <span className="inline-flex items-center gap-1.5">
-            <AlertTriangle className="size-3.5 shrink-0 text-amber-500" aria-hidden />
+            <AlertTriangle className="size-3.5 shrink-0 text-status-warning" aria-hidden />
             <span>
               {t(
                 'pelago.home.askChief.pausedBanner',
@@ -295,7 +313,7 @@ export function PelagoAskChiefBar({
         </div>
       ) : null}
 
-      <form onSubmit={(e) => void handleSubmit(e)} className="flex items-center gap-2">
+      <form onSubmit={(e) => void handleSubmit(e)} className="flex flex-wrap items-center gap-2">
         <Input
           value={prompt}
           onChange={(e) => setPrompt(e.target.value)}
@@ -316,14 +334,18 @@ export function PelagoAskChiefBar({
           aria-label={t('ztc.home.askChief.inputAria', 'Directive for {{label}}', {
             label: terms.chiefLabel
           })}
-          className="flex-1"
+          className="min-w-0 flex-1"
         />
         <Button
           type="submit"
           size="sm"
           disabled={submitting || chiefPaused || prompt.trim().length === 0}
         >
-          <Send className="size-3.5" />
+          {submitting ? (
+            <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden />
+          ) : (
+            <Send className="size-3.5" aria-hidden />
+          )}
           <span>
             {mode === 'dispatch'
               ? t('ztc.home.askChief.sendDispatch', 'Dispatch')
@@ -343,7 +365,7 @@ export function PelagoAskChiefBar({
             disabled={submitting}
             onClick={() => setPrompt(chip)}
           >
-            <span className="max-w-[260px] truncate">{chip}</span>
+            <span className="max-w-[min(28rem,100%)] truncate">{chip}</span>
           </Button>
         ))}
       </div>

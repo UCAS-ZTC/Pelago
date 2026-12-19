@@ -161,7 +161,10 @@ export function PelagoModelFabricRouteGroupsBlock({
                   <span className="truncate text-xs font-medium text-foreground">
                     {group.label}
                   </span>
-                  <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-3xs text-muted-foreground">
+                  <code
+                    className="max-w-full truncate rounded bg-muted px-1.5 py-0.5 font-mono text-3xs text-muted-foreground"
+                    title={group.id}
+                  >
                     {group.id}
                   </code>
                   <Badge variant="secondary">
@@ -182,7 +185,7 @@ export function PelagoModelFabricRouteGroupsBlock({
                     : ''}
                 </div>
               </div>
-              <div className="flex shrink-0 items-center gap-1.5">
+              <div className="flex shrink-0 flex-wrap items-center gap-1.5">
                 {(!target || target.kind === 'local') &&
                 isModelFabricRouteGroupRunnable(group, providersById) ? (
                   <PelagoDefaultModelPinButton

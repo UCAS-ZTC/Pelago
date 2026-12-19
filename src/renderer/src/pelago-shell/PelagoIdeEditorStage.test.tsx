@@ -272,7 +272,7 @@ describe('PelagoIdeEditorStage', () => {
     expect(onClose).not.toHaveBeenCalled()
   })
 
-  it('[E-01] adds right window-controls inset padding in Zen Mode on non-Mac and uses localized display labels for synthetic diff tabs', () => {
+  it('[E-01][BS-P0-03] adds Zen window-controls/macOS insets, drag region, and localized display labels for synthetic diff tabs', () => {
     const originalUa = navigator.userAgent
     Object.defineProperty(navigator, 'userAgent', {
       value: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
@@ -281,6 +281,7 @@ describe('PelagoIdeEditorStage', () => {
     try {
       setPelagoExperienceMode('zen')
       useAppStore.setState({
+        isFullScreen: false,
         openFiles: [
           {
             id: 'wt-1::all-diffs::uncommitted',
@@ -297,28 +298,52 @@ describe('PelagoIdeEditorStage', () => {
         activeFileIdByWorktree: { 'wt-1': 'wt-1::all-diffs::uncommitted' }
       })
 
-      const { rerender } = render(
+      const { rerender, unmount } = render(
         <TooltipProvider>
           <PelagoIdeEditorStage worktreeId="wt-1" />
         </TooltipProvider>
       )
 
-      const tabBar = document.querySelector('[data-pelago-ide-editor-tabs]')
-      expect(tabBar?.className).toContain('pr-[140px]')
+      const tabBar = document.querySelector<HTMLElement>('[data-pelago-ide-editor-tabs]')
+      expect(tabBar?.style.paddingRight).toBe('var(--window-controls-width, 0px)')
+      expect(tabBar?.style.paddingLeft).toBe('')
+      expect(tabBar?.className).toContain('[-webkit-app-region:drag]')
+      expect(tabBar?.style.getPropertyValue('-webkit-app-region')).toBe('')
+      expect(
+        document.querySelector('[data-pelago-ide-file-tab]')?.hasAttribute('data-pelago-nodrag')
+      ).toBe(true)
       // Synthetic combined-uncommitted tab renders via getEditorDisplayLabel rather than raw relativePath.
       const tab = screen.getByRole('tab', { name: 'Uncommitted Changes' })
       expect(tab).toBeTruthy()
 
-      // Non-Zen mode drops the Zen window-controls inset.
+      // Non-Zen mode drops the Zen insets and drag region.
       setPelagoExperienceMode('pro')
       rerender(
         <TooltipProvider>
           <PelagoIdeEditorStage worktreeId="wt-1" />
         </TooltipProvider>
       )
-      expect(document.querySelector('[data-pelago-ide-editor-tabs]')?.className).not.toContain(
-        'pr-[140px]'
+      const proTabBar = document.querySelector<HTMLElement>('[data-pelago-ide-editor-tabs]')
+      expect(proTabBar?.style.paddingRight).toBe('')
+      expect(proTabBar?.style.paddingLeft).toBe('')
+      expect(proTabBar?.className).not.toContain('[-webkit-app-region:drag]')
+
+      // macOS Zen mode adds zoom-aware left traffic-light inset instead of right window-controls inset.
+      unmount()
+      Object.defineProperty(navigator, 'userAgent', {
+        value: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0)',
+        configurable: true
+      })
+      setPelagoExperienceMode('zen')
+      render(
+        <TooltipProvider>
+          <PelagoIdeEditorStage worktreeId="wt-1" />
+        </TooltipProvider>
       )
+      const macTabBar = document.querySelector<HTMLElement>('[data-pelago-ide-editor-tabs]')
+      expect(macTabBar?.style.paddingLeft).toBe('calc(80px / var(--ui-zoom-factor, 1))')
+      expect(macTabBar?.style.paddingRight).toBe('')
+      expect(macTabBar?.className).toContain('[-webkit-app-region:drag]')
     } finally {
       Object.defineProperty(navigator, 'userAgent', {
         value: originalUa,

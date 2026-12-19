@@ -1,6 +1,7 @@
 // Department-scoped MEMORY.md hub directory embedded inside Team Shared Memory tab, reusing PelagoDepartmentMemoryTab.
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { AlertCircle, Building2, FileText, GitBranch, Loader2 } from 'lucide-react'
+import { usePelagoUnsavedConfirm } from '@/components/settings/bots/ztc-shared/use-pelago-unsaved-confirm'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
@@ -35,6 +36,7 @@ export function PelagoDepartmentMemoriesHubSection({
   onOpenOrg: () => void
 }): React.JSX.Element {
   const t = useTranslate()
+  const confirmDiscard = usePelagoUnsavedConfirm()
   const terms = usePelagoOrgTerminology(undefined, hostId)
   // Bind selection to hostId + updatedAt epoch of opened dept so deleted-then-recreated depts never pop back open unexpectedly.
   const [selection, setSelection] = useState<{
@@ -42,26 +44,79 @@ export function PelagoDepartmentMemoriesHubSection({
     deptId: string
     createdAt: number
   } | null>(null)
+  const [editorDirty, setEditorDirty] = useState(false)
+  const confirmingRef = useRef(false)
+  const isCardFrame = frame === 'card'
   const activeDept =
     selection && selection.hostId === hostId
       ? (departments.find(
           (entry) => entry.deptId === selection.deptId && entry.createdAt === selection.createdAt
         ) ?? null)
       : null
+  const inlineDept = isCardFrame ? (activeDept ?? departments[0] ?? null) : null
+
+  const confirmLeaveDirty = async (): Promise<boolean> => {
+    if (!editorDirty) {
+      return true
+    }
+    if (confirmingRef.current) {
+      return false
+    }
+    confirmingRef.current = true
+    try {
+      return await confirmDiscard({
+        title: t('ztc.org.dept.discardMemoryTitle', 'Discard unsaved department memory?'),
+        description: t(
+          'ztc.org.dept.discardMemoryDesc',
+          'You have unsaved edits in department MEMORY.md that will be lost.'
+        )
+      })
+    } finally {
+      confirmingRef.current = false
+    }
+  }
+
+  const handleSelectDept = async (dept: PelagoDepartmentRecord): Promise<void> => {
+    const currentId = isCardFrame ? inlineDept?.deptId : activeDept?.deptId
+    if (currentId === dept.deptId) {
+      return
+    }
+    if (!(await confirmLeaveDirty())) {
+      return
+    }
+    setEditorDirty(false)
+    setSelection({ hostId, deptId: dept.deptId, createdAt: dept.createdAt })
+  }
+
+  const handleCloseSheet = async (): Promise<void> => {
+    if (!(await confirmLeaveDirty())) {
+      return
+    }
+    setEditorDirty(false)
+    setSelection(null)
+  }
+
+  const handleOpenOrg = async (): Promise<void> => {
+    if (!(await confirmLeaveDirty())) {
+      return
+    }
+    setEditorDirty(false)
+    onOpenOrg()
+  }
 
   return (
     <div
       className={cn(
-        '@container flex flex-col gap-2.5',
-        frame === 'card'
-          ? 'rounded-xl border border-border bg-card p-4 shadow-xs'
+        '@container flex min-w-0 flex-col gap-2.5',
+        isCardFrame
+          ? 'w-full flex-1 rounded-xl border border-border bg-card p-4 shadow-xs'
           : frame === 'divider'
             ? 'mt-4 border-t border-border pt-4'
             : undefined
       )}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-col gap-0.5">
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <div className="flex flex-wrap items-center gap-1.5 text-xs font-semibold text-foreground">
             <Building2 className="size-3.5 shrink-0 text-primary" aria-hidden />
             <span>
@@ -79,7 +134,7 @@ export function PelagoDepartmentMemoriesHubSection({
             )}
           </p>
         </div>
-        <Button type="button" size="xs" variant="outline" onClick={onOpenOrg}>
+        <Button type="button" size="xs" variant="outline" onClick={() => void handleOpenOrg()}>
           <GitBranch className="size-3" aria-hidden />
           <span>{t('ztc.shared.openOrgChartBtn', 'Manage in Org Chart')}</span>
         </Button>
@@ -109,55 +164,121 @@ export function PelagoDepartmentMemoriesHubSection({
           </span>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-2 @md:grid-cols-2 @2xl:grid-cols-3">
-          {departments.map((dept) => (
-            <button
-              key={dept.deptId}
-              type="button"
-              disabled={offline}
-              onClick={() =>
-                setSelection({ hostId, deptId: dept.deptId, createdAt: dept.createdAt })
-              }
-              className="group flex items-center gap-2.5 rounded-lg border border-border bg-muted/20 px-3 py-2.5 text-left transition-colors outline-none hover:border-foreground/25 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-none"
-            >
-              <span
-                aria-hidden
-                className={cn(
-                  'h-7 w-1 shrink-0 rounded-full',
-                  departmentAccentBarClass(dept.accentToken)
-                )}
-              />
-              <span className="min-w-0 flex-1">
-                <span className="flex items-center gap-1.5">
-                  <span className="truncate text-xs font-semibold text-foreground">
-                    {dept.name}
+        <>
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,18rem),1fr))] gap-2">
+            {departments.map((dept) => {
+              const isSelected = inlineDept?.deptId === dept.deptId
+              return (
+                <button
+                  key={dept.deptId}
+                  type="button"
+                  disabled={offline}
+                  aria-pressed={isCardFrame ? isSelected : undefined}
+                  onClick={() => void handleSelectDept(dept)}
+                  className={cn(
+                    'group flex w-full min-w-0 items-center gap-2.5 rounded-lg border px-3 py-2.5 text-left transition-colors outline-none hover:border-foreground/25 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-none',
+                    isCardFrame && isSelected
+                      ? 'border-primary/50 bg-accent/60'
+                      : 'border-border bg-muted/20'
+                  )}
+                >
+                  <span
+                    aria-hidden
+                    className={cn(
+                      'h-7 w-1 shrink-0 rounded-full',
+                      departmentAccentBarClass(dept.accentToken)
+                    )}
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center gap-1.5">
+                      <span className="truncate text-xs font-semibold text-foreground">
+                        {dept.name}
+                      </span>
+                      <Badge variant="secondary" className="max-w-32 shrink-0">
+                        <span className="truncate">
+                          {departmentKindDisplayLabel(dept, terms, t)}
+                        </span>
+                      </Badge>
+                    </span>
+                    <span className="mt-0.5 block truncate font-mono text-3xs text-muted-foreground">
+                      {`_departments/${dept.deptId}/MEMORY.md`}
+                    </span>
                   </span>
-                  <Badge variant="secondary" className="max-w-16 shrink-0">
-                    <span className="truncate">{departmentKindDisplayLabel(dept, terms, t)}</span>
+                  <FileText
+                    aria-hidden
+                    className="size-3.5 shrink-0 text-muted-foreground group-hover:text-foreground group-focus-visible:text-foreground"
+                  />
+                </button>
+              )
+            })}
+          </div>
+
+          {inlineDept ? (
+            <div
+              data-pelago-dept-memory-inline=""
+              className="mt-1 flex min-w-0 flex-1 flex-col rounded-lg border border-border bg-muted/15 p-3.5"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 pb-2.5">
+                <div className="flex min-w-0 items-center gap-2">
+                  <span
+                    aria-hidden
+                    className={cn(
+                      'h-4 w-1 shrink-0 rounded-full',
+                      departmentAccentBarClass(inlineDept.accentToken)
+                    )}
+                  />
+                  <h3 className="truncate text-sm font-semibold text-foreground">
+                    {inlineDept.name}
+                  </h3>
+                  <Badge variant="secondary" className="shrink-0">
+                    MEMORY.md
                   </Badge>
+                </div>
+                <span className="min-w-0 max-w-full truncate font-mono text-3xs text-muted-foreground">
+                  {`_departments/${inlineDept.deptId}/MEMORY.md`}
                 </span>
-                <span className="mt-0.5 block truncate font-mono text-3xs text-muted-foreground">
-                  {`_departments/${dept.deptId}/MEMORY.md`}
-                </span>
-              </span>
-              <FileText
-                aria-hidden
-                className="size-3.5 shrink-0 text-muted-foreground group-hover:text-foreground group-focus-visible:text-foreground"
-              />
-            </button>
-          ))}
-        </div>
+              </div>
+              {offline ? (
+                <p className="pt-3 text-2xs text-muted-foreground">
+                  {t('pelago.shared.rail.offline', 'Offline')}
+                </p>
+              ) : (
+                <PelagoDepartmentMemoryTab
+                  key={`${hostId}:${inlineDept.deptId}`}
+                  deptId={inlineDept.deptId}
+                  deptName={inlineDept.name}
+                  target={target}
+                  onDirtyChange={setEditorDirty}
+                />
+              )}
+            </div>
+          ) : null}
+        </>
       )}
 
       <Sheet
-        open={activeDept !== null}
+        open={!isCardFrame && activeDept !== null}
         onOpenChange={(open) => {
           if (!open) {
-            setSelection(null)
+            void handleCloseSheet()
           }
         }}
       >
-        <SheetContent side="right">
+        <SheetContent
+          side="right"
+          onEscapeKeyDown={(event) => {
+            if (editorDirty) {
+              event.preventDefault()
+              void handleCloseSheet()
+            }
+          }}
+          onPointerDownOutside={(event) => {
+            if (editorDirty) {
+              event.preventDefault()
+              void handleCloseSheet()
+            }
+          }}
+        >
           <SheetTitle className="sr-only">
             {activeDept
               ? t('ztc.org.dept.memoryAria', '{{name}} MEMORY.md', { name: activeDept.name })
@@ -188,6 +309,7 @@ export function PelagoDepartmentMemoriesHubSection({
                   deptId={activeDept.deptId}
                   deptName={activeDept.name}
                   target={target}
+                  onDirtyChange={setEditorDirty}
                 />
               </div>
             </div>

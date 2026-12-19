@@ -349,7 +349,7 @@ export function PelagoSettingsSidebarDomainFooter({
   return (
     <div
       data-pelago-settings-domain-footer=""
-      className="border-t border-worktree-sidebar-divider px-3 py-2.5"
+      className="shrink-0 border-t border-worktree-sidebar-divider px-3 py-2.5"
     >
       <p className="mb-1.5 px-1 text-2xs text-muted-foreground">
         {webClient

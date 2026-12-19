@@ -7,55 +7,16 @@ import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { useTranslate } from '@/i18n/use-translate'
 import { runWithFinally } from '@/lib/run-with-finally'
+import { usePelagoUnsavedConfirm } from './use-pelago-unsaved-confirm'
 import {
   deleteZtcSharedTopic,
   readZtcSharedTopic,
   saveZtcSharedTopic,
   type ZtcSharedRuntimeTarget
 } from './ztc-shared-bot-client'
+import { isValidTopicFilename, normalizeTopicFilename } from './ztc-shared-topic-filename'
 
-const INVALID_TOPIC_FILENAME_CHARS = /[<>:"/\\|?*\p{Cc}]+/gu
-const WINDOWS_RESERVED_TOPIC_STEM = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])$/i
-const MAX_TOPIC_STEM_CODEPOINTS = 60
-
-export function normalizeTopicFilename(raw: string): string {
-  const trimmed = raw.trim()
-  // Explicitly reject path traversal or path separators instead of silently stripping `../`.
-  if (!trimmed || trimmed.includes('..') || trimmed.includes('/') || trimmed.includes('\\')) {
-    return ''
-  }
-  const stem = trimmed
-    .replace(/\.md$/i, '')
-    .replace(INVALID_TOPIC_FILENAME_CHARS, '-')
-    .replace(/\s+/g, '-')
-    .replace(/-{2,}/g, '-')
-    .replace(/^[._-]+|[._-]+$/g, '')
-  const clipped = Array.from(stem)
-    .slice(0, MAX_TOPIC_STEM_CODEPOINTS)
-    .join('')
-    .replace(/^[._-]+|[._-]+$/g, '')
-  if (!clipped || WINDOWS_RESERVED_TOPIC_STEM.test(clipped)) {
-    return ''
-  }
-  return `${clipped}.md`
-}
-
-export function isValidTopicFilename(filename: string): boolean {
-  if (!filename.endsWith('.md')) {
-    return false
-  }
-  const stem = filename.slice(0, -3)
-  if (
-    !stem ||
-    stem.includes('..') ||
-    /^[._-]|[._-]$/.test(stem) ||
-    /[<>:"/\\|?*\p{Cc}\s]/u.test(stem) ||
-    WINDOWS_RESERVED_TOPIC_STEM.test(stem)
-  ) {
-    return false
-  }
-  return Array.from(stem).length <= MAX_TOPIC_STEM_CODEPOINTS
-}
+export { isValidTopicFilename, normalizeTopicFilename }
 
 type ZtcSharedTopicEditorProps = {
   topics: readonly string[]
@@ -77,8 +38,10 @@ function ZtcSharedTopicEditorInner({
   onSaved
 }: ZtcSharedTopicEditorProps): React.JSX.Element {
   const t = useTranslate()
+  const confirmDiscard = usePelagoUnsavedConfirm()
   const [activeTopic, setActiveTopic] = useState<string | null>(null)
   const [draft, setDraft] = useState('')
+  const [savedContent, setSavedContent] = useState('')
   const [creating, setCreating] = useState(false)
   const [newTopicInput, setNewTopicInput] = useState('')
   const [confirmDelete, setConfirmDelete] = useState(false)
@@ -86,10 +49,23 @@ function ZtcSharedTopicEditorInner({
   const [saving, setSaving] = useState(false)
   const loadSeqRef = useRef(0)
 
-  const openTopic = async (name: string): Promise<void> => {
-    if (offline) {
-      return
+  const dirty = activeTopic !== null && !loading && draft !== savedContent
+
+  const confirmLeaveDirtyTopic = async (): Promise<boolean> => {
+    if (!dirty) {
+      return true
     }
+    return confirmDiscard({
+      title: t('ztc.shared.memory.discardTopicTitle', 'Discard unsaved topic edits?'),
+      description: t(
+        'ztc.shared.memory.discardTopicDesc',
+        'You have unsaved edits in memory/{{topic}}. Discard them to continue?',
+        { topic: activeTopic ?? '' }
+      )
+    })
+  }
+
+  const loadTopicContent = async (name: string): Promise<void> => {
     const seq = ++loadSeqRef.current
     setActiveTopic(name)
     setConfirmDelete(false)
@@ -101,7 +77,9 @@ function ZtcSharedTopicEditorInner({
           if (seq !== loadSeqRef.current) {
             return
           }
-          setDraft(res.content ?? '')
+          const content = res.content ?? ''
+          setDraft(content)
+          setSavedContent(content)
         } catch (error: unknown) {
           if (seq !== loadSeqRef.current) {
             return
@@ -112,6 +90,8 @@ function ZtcSharedTopicEditorInner({
               : t('ztc.shared.memory.topicLoadFailed', 'Could not load topic file')
           )
           setActiveTopic(null)
+          setDraft('')
+          setSavedContent('')
         }
       },
       () => {
@@ -120,6 +100,27 @@ function ZtcSharedTopicEditorInner({
         }
       }
     )
+  }
+
+  const openTopic = async (name: string): Promise<void> => {
+    if (offline || name === activeTopic) {
+      return
+    }
+    if (!(await confirmLeaveDirtyTopic())) {
+      return
+    }
+    await loadTopicContent(name)
+  }
+
+  const handleCloseTopic = async (): Promise<void> => {
+    if (saving || !(await confirmLeaveDirtyTopic())) {
+      return
+    }
+    loadSeqRef.current += 1
+    setActiveTopic(null)
+    setDraft('')
+    setSavedContent('')
+    setConfirmDelete(false)
   }
 
   const handleCreateTopic = async (): Promise<void> => {
@@ -138,6 +139,9 @@ function ZtcSharedTopicEditorInner({
     }
     const existing = topics.find((item) => item.toLowerCase() === filename.toLowerCase())
     if (existing) {
+      if (existing !== activeTopic && !(await confirmLeaveDirtyTopic())) {
+        return
+      }
       setCreating(false)
       setNewTopicInput('')
       toast.info(
@@ -145,7 +149,12 @@ function ZtcSharedTopicEditorInner({
           topic: existing
         })
       )
-      await openTopic(existing)
+      if (existing !== activeTopic) {
+        await loadTopicContent(existing)
+      }
+      return
+    }
+    if (!(await confirmLeaveDirtyTopic())) {
       return
     }
     const seq = ++loadSeqRef.current
@@ -163,6 +172,7 @@ function ZtcSharedTopicEditorInner({
           setNewTopicInput('')
           setActiveTopic(filename)
           setDraft(seed)
+          setSavedContent(seed)
           setConfirmDelete(false)
           toast.success(
             t('ztc.shared.memory.topicCreated', 'Created memory/{{topic}}', { topic: filename })
@@ -184,11 +194,13 @@ function ZtcSharedTopicEditorInner({
     if (!activeTopic || offline) {
       return
     }
+    const contentToSave = draft
     setSaving(true)
     await runWithFinally(
       async () => {
         try {
-          await saveZtcSharedTopic(activeTopic, draft, target)
+          await saveZtcSharedTopic(activeTopic, contentToSave, target)
+          setSavedContent(contentToSave)
           toast.success(
             t('ztc.shared.memory.topicSaved', 'Saved memory/{{topic}}', { topic: activeTopic })
           )
@@ -217,6 +229,7 @@ function ZtcSharedTopicEditorInner({
           await deleteZtcSharedTopic(targetName, target)
           setActiveTopic(null)
           setDraft('')
+          setSavedContent('')
           setConfirmDelete(false)
           toast.success(
             t('ztc.shared.memory.topicDeleted', 'Deleted memory/{{topic}}', { topic: targetName })
@@ -235,7 +248,7 @@ function ZtcSharedTopicEditorInner({
   }
 
   return (
-    <div className="space-y-2">
+    <div data-pelago-unsaved-dirty={dirty ? 'true' : undefined} className="space-y-2">
       <div className="flex flex-wrap items-center gap-1.5 text-2xs text-muted-foreground">
         <span className="font-semibold tracking-wider uppercase">
           {t('ztc.shared.memory.topicsLabel', 'Shared topics:')}
@@ -246,11 +259,13 @@ function ZtcSharedTopicEditorInner({
             type="button"
             variant={activeTopic === topic ? 'secondary' : 'outline'}
             size="xs"
-            disabled={offline}
+            className="max-w-full min-w-0"
+            disabled={offline || saving}
             onClick={() => void openTopic(topic)}
+            title={`memory/${topic}`}
           >
-            <FileText className="size-3" />
-            memory/{topic}
+            <FileText className="size-3 shrink-0" />
+            <span className="truncate">memory/{topic}</span>
           </Button>
         ))}
         {!creating ? (
@@ -258,18 +273,18 @@ function ZtcSharedTopicEditorInner({
             type="button"
             variant="ghost"
             size="xs"
-            disabled={offline}
+            disabled={offline || saving}
             onClick={() => setCreating(true)}
           >
             <Plus className="size-3" />
             {t('ztc.shared.memory.newTopic', 'New topic')}
           </Button>
         ) : (
-          <div className="flex items-center gap-1">
+          <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1">
             <Input
               density="compact"
               variant="code"
-              className="h-6 w-40"
+              className="h-6 w-full max-w-52"
               disabled={offline || saving}
               value={newTopicInput}
               onChange={(e) => setNewTopicInput(e.target.value)}
@@ -298,6 +313,7 @@ function ZtcSharedTopicEditorInner({
               type="button"
               size="icon-xs"
               variant="ghost"
+              disabled={saving}
               aria-label={t('pelago.common.cancel', 'Cancel')}
               onClick={() => {
                 setCreating(false)
@@ -312,14 +328,17 @@ function ZtcSharedTopicEditorInner({
       {activeTopic ? (
         <div className="space-y-2 rounded-lg border border-border bg-muted/20 p-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="font-mono text-2xs font-medium text-foreground">
+            <span
+              className="min-w-0 max-w-full truncate font-mono text-2xs font-medium text-foreground"
+              title={`memory/${activeTopic}`}
+            >
               memory/{activeTopic}
             </span>
             <div className="flex items-center gap-1.5">
               <Button
                 type="button"
                 size="xs"
-                disabled={offline || saving || loading}
+                disabled={offline || saving || loading || !dirty}
                 onClick={() => void handleSave()}
               >
                 {saving ? <Loader2 className="size-3 animate-spin" /> : <Save className="size-3" />}
@@ -352,12 +371,9 @@ function ZtcSharedTopicEditorInner({
                 type="button"
                 size="icon-xs"
                 variant="ghost"
+                disabled={saving}
                 aria-label={t('ztc.shared.memory.closeTopicAria', 'Close topic editor')}
-                onClick={() => {
-                  loadSeqRef.current += 1
-                  setActiveTopic(null)
-                  setConfirmDelete(false)
-                }}
+                onClick={() => void handleCloseTopic()}
               >
                 <X className="size-3.5" />
               </Button>

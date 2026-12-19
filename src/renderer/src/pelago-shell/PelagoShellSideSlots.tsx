@@ -6,9 +6,11 @@ import { PelagoNarrowProjectsTreeOverlay } from './PelagoNarrowOverlays'
 
 export function PelagoDesktopRightSidebarSlot({
   maxWidth,
+  siblingReservePx = 0,
   children
 }: {
   maxWidth: string
+  siblingReservePx?: number
   children: React.ReactNode
 }): React.JSX.Element {
   const slotRef = useRef<HTMLDivElement | null>(null)
@@ -17,6 +19,7 @@ export function PelagoDesktopRightSidebarSlot({
     <div
       ref={slotRef}
       data-pelago-right-sidebar-slot=""
+      data-pelago-right-sidebar-reserve={siblingReservePx}
       className="flex min-h-0 min-w-0 shrink-0 flex-row overflow-visible"
       style={{ maxWidth }}
     >

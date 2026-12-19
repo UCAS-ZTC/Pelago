@@ -192,7 +192,7 @@ export function ZtcCardBlocks({
   onSelectDrillDown?: (drillDown: ZtcDrillDown) => void
 }): React.JSX.Element {
   return (
-    <div className="flex flex-col gap-3">
+    <div className="@container flex flex-col gap-3">
       {blocks.map((block) => {
         const key = stableBlockKey(block)
         if (block.type === 'markdown') {
@@ -202,7 +202,7 @@ export function ZtcCardBlocks({
           return (
             <div
               key={key}
-              className={cn('grid gap-2', compact ? 'grid-cols-2' : 'grid-cols-2 sm:grid-cols-3')}
+              className={cn('grid gap-2', compact ? 'grid-cols-2' : 'grid-cols-2 @md:grid-cols-3')}
             >
               {block.items.map((item) => {
                 const itemKey = `${item.label}:${item.value}`

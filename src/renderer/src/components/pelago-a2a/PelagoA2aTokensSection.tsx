@@ -252,7 +252,7 @@ export function PelagoA2aTokensSection({
 
       {showQuotas ? (
         <div className="flex flex-col gap-2 rounded-lg border bg-muted/20 p-2.5 text-3xs">
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-2 @sm:grid-cols-2">
             <label className="flex flex-col gap-1">
               <span className="text-muted-foreground">
                 {t('pelago.a2a.tokenRateLimitLabel', 'Max Requests / Hour (1–1000)')}

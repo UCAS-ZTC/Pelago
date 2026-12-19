@@ -4,7 +4,7 @@ import type { SkillSourceKind } from '../../../../../../shared/skills/discovery/
 import type { NativeChatPickerItem } from '../../../../../../shared/native-chat/input/composer/native-chat-picker-items'
 // The `@`, `/` and `$` menus' shared pieces: the portaled listbox, an option row and a status line.
 import { createPortal } from 'react-dom'
-import { autoUpdate, computePosition, offset, size } from '@floating-ui/dom'
+import { autoUpdate, computePosition, flip, offset, shift, size } from '@floating-ui/dom'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { cn } from '@/lib/class-names'
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner'
@@ -65,6 +65,8 @@ export function PickerListbox({
         placement: 'top-start',
         middleware: [
           offset(4),
+          flip({ padding: 8 }),
+          shift({ padding: 8 }),
           size({
             padding: 8,
             apply: ({ rects, availableHeight }) => {

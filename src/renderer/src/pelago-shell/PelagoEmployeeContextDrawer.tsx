@@ -121,7 +121,7 @@ export function PelagoEmployeeContextDrawer({
     <aside
       data-pelago-employee-drawer=""
       aria-label={t('pelago.desk.drawerAria', 'Employee context')}
-      className="flex h-full w-72 shrink-0 flex-col border-l border-border bg-card text-card-foreground"
+      className="flex h-full w-[clamp(18rem,22vw,24rem)] shrink-0 flex-col border-l border-border bg-card text-card-foreground"
     >
       <div className="flex items-center justify-between gap-2 border-b border-border px-3 py-2">
         <div

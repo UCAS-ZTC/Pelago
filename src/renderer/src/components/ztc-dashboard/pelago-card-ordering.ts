@@ -6,6 +6,22 @@ export const DEFAULT_PELAGO_CARD_SORT_ORDER = 100
 export const PELAGO_CARD_SORT_STEP = 10
 export const PELAGO_CARD_MIN_SORT_ORDER = -1000
 export const PELAGO_CARD_MAX_SORT_ORDER = 10_000
+export const PELAGO_CARD_REORDER_BATCH_SIZE = 8
+
+export function chunkPelagoCardOrderUpdates(
+  updates: readonly PelagoCardOrderUpdate[],
+  chunkSize = PELAGO_CARD_REORDER_BATCH_SIZE
+): PelagoCardOrderUpdate[][] {
+  if (updates.length === 0) {
+    return []
+  }
+  const size = Math.max(1, Math.floor(chunkSize))
+  const chunks: PelagoCardOrderUpdate[][] = []
+  for (let i = 0; i < updates.length; i += size) {
+    chunks.push(updates.slice(i, i + size))
+  }
+  return chunks
+}
 
 export type PelagoCardOrderUpdate = {
   cardId: string

@@ -206,7 +206,7 @@ export function buildProjectSettingsSections(
       return {
         id: `repo-${representativeRepoId}`,
         title: checkoutLabel ?? project.displayName,
-        description: `${getRepoKindLabel(project)} • ${hostSummary}`,
+        description: `${getRepoKindLabel(project, t)} • ${hostSummary}`,
         icon: SlidersHorizontal,
         searchEntries: getRepositoryPaneSearchEntries(
           representativeRepo,

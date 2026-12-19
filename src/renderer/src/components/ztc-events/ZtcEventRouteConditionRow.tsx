@@ -70,6 +70,34 @@ function describeCompoundCondition(when: ZtcEventCondition, t: Translate): strin
   })
 }
 
+function labelPredicateOp(op: ZtcEventPredicateOp, t: Translate): string {
+  switch (op) {
+    case '=':
+      return t('ztc.events.editor.route.opEq', '= (equals)')
+    case '!=':
+      return t('ztc.events.editor.route.opNeq', '!= (not equals)')
+    case 'in':
+      return t('ztc.events.editor.route.opIn', 'in (in list)')
+    case 'not_in':
+      return t('ztc.events.editor.route.opNotIn', 'not_in (not in list)')
+    case 'contains':
+      return t('ztc.events.editor.route.opContains', 'contains')
+    case 'startsWith':
+      return t('ztc.events.editor.route.opStartsWith', 'starts with')
+    case 'matches':
+      return t('ztc.events.editor.route.opMatches', 'matches (regex)')
+    case 'exists':
+      return t('ztc.events.editor.route.opExists', 'exists')
+    case '!exists':
+      return t('ztc.events.editor.route.opNotExists', 'not exists')
+    case '>':
+    case '>=':
+    case '<':
+    case '<=':
+      return op
+  }
+}
+
 export function ZtcEventRouteConditionRow({
   when,
   onChange
@@ -174,13 +202,13 @@ export function ZtcEventRouteConditionRow({
                 value={leaf.op}
                 onValueChange={(v) => handleOpChange(v as ZtcEventPredicateOp)}
               >
-                <SelectTrigger size="sm" density="compact" className="w-28">
+                <SelectTrigger size="sm" density="compact" className="min-w-32 w-auto">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
                   {ZTC_EVENT_PREDICATE_OPS.map((op) => (
                     <SelectItem key={op} value={op}>
-                      {op}
+                      {labelPredicateOp(op, t)}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -195,7 +223,7 @@ export function ZtcEventRouteConditionRow({
                       onChange({ ...leaf, value: parseListValue(e.target.value) })
                     }}
                     onBlur={() => setListDraft(null)}
-                    placeholder="a, b, c"
+                    placeholder={t('ztc.events.editor.route.listValuePlaceholder', 'a, b, c')}
                     className="w-40"
                   />
                 ) : (
@@ -203,7 +231,7 @@ export function ZtcEventRouteConditionRow({
                     density="compact"
                     value={leaf.value === undefined ? '' : String(leaf.value)}
                     onChange={(e) => onChange({ ...leaf, value: parseScalarValue(e.target.value) })}
-                    placeholder="value"
+                    placeholder={t('ztc.events.editor.route.valuePlaceholder', 'Value')}
                     className="w-32"
                   />
                 )

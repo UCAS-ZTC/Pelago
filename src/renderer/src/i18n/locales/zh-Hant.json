@@ -1084,7 +1084,7 @@
           "openFailed": "請開啟工作區以瀏覽 Chrome Web Store。"
         },
         "failure": {
-          "supportDisabled": "請在「設定 › 瀏覽器 › 擴充功能」中開啟瀏覽器擴充功能",
+          "supportDisabled": "請在「設定 → 瀏覽器 → 擴充功能」中開啟瀏覽器擴充功能",
           "invalidWebStoreInput": "請貼上 Chrome Web Store 連結或 32 個字母的擴充功能 ID",
           "profileUnavailable": "瀏覽器設定檔無法用於擴充功能",
           "alreadyAdded": "{{name}} 已新增"
@@ -1386,7 +1386,7 @@
         "tabNavigation": "分頁導覽",
         "tabs": "分頁",
         "terminalPanes": "終端機窗格",
-        "bots": "機器人"
+        "bots": "AI 員工"
       }
     },
     "ssh": {
@@ -1445,7 +1445,7 @@
       }
     },
     "editorFormatOnSave": {
-      "description": "在手動儲存和自動儲存前格式化文字。請在設定 > 專案中設定格式化工具指令。預設為關閉。",
+      "description": "在手動儲存和自動儲存前格式化文字。請在「設定 → 專案」中設定格式化工具指令。預設為關閉。",
       "keywords": "格式化工具 儲存時格式化 prettier biome gofmt",
       "47b45a6179": "儲存時格式化"
     },
@@ -1537,7 +1537,7 @@
       "comingSoon": "即將推出",
       "pageTitle": "Bots > {{name}}",
       "fileSaveFailed": "無法儲存檔案",
-      "title": "Bots",
+      "title": "AI 員工",
       "description": "你的 AI 隊友，有名字、有記憶，也有自動化。",
       "slackConnected": "已連線",
       "permissionSameAsChats": "與聊天相同",
@@ -1781,7 +1781,7 @@
       "fc2ba9b528": "視窗材質"
     },
     "sharedLinks": {
-      "bots": "Bots",
+      "bots": "AI 員工",
       "skills": "技能",
       "title": "共用連結",
       "description": "你已發布的連結。",
@@ -1806,7 +1806,7 @@
       }
     },
     "groupHooks": {
-      "title": "專案設定 > {{name}}",
+      "title": "專案設定 → {{name}}",
       "example": "範例：在每個存放庫中建立工作樹（僅限這台電腦）",
       "useExample": "使用此範例",
       "description": "建立工作區時在此資料夾中執行的指令碼。所有工作區共用此資料夾。本機指令碼儲存在這台電腦上；`orca.yaml` 指令碼會與你的團隊共用。",
@@ -2576,12 +2576,12 @@
           "localBaseRefRefreshDisable": "停用",
           "localBaseRefRefreshDisableTooltip": "停止檢查 {{value0}}",
           "localBaseRefClose": "關閉",
-          "localBaseRefRefreshTurnOffTooltip": "關閉 Orca 的 {{value0}} 設定。建立工作區時，Orca 將不再更新本機 {{value1}}，也不會再顯示此警告。新工作區不受影響。可隨時在「設定」›「Git」重新開啟。",
+          "localBaseRefRefreshTurnOffTooltip": "關閉 Pelago 的 {{value0}} 設定。建立工作區時，Pelago 將不再更新本機 {{value1}}，也不會再顯示此警告。新工作區不受影響。可隨時在「設定 → Git」中重新開啟。",
           "localBaseRefUnshallow": "取得完整歷史記錄",
           "localBaseRefUnshallowFailed": "無法為此工作區開啟終端機",
           "localBaseRefUnshallowFailedDescription": "請改在此存放庫的終端機中執行 {{value0}}。",
           "localBaseRefRefreshTurnedOff": "Orca 將不再更新本機 {{value0}}",
-          "localBaseRefRefreshTurnedOffDescription": "可在「設定」›「{{value0}}」重新開啟。",
+          "localBaseRefRefreshTurnedOffDescription": "可在「設定 → {{value0}}」中重新開啟。",
           "localBaseRefRefreshTurnOffFailed": "無法關閉 {{value0}}",
           "0216895fb5": "刪除分支失敗",
           "c6cf133786": "該工作區不再可用。",
@@ -10365,7 +10365,7 @@
           "unusedLinkExpires": "未使用的連結將於 {{time}} 過期"
         },
         "Settings": {
-          "3bf149e873": "專案設定 > {{value0}}",
+          "3bf149e873": "專案設定 → {{value0}}",
           "075341c763": "仍在形成的新功能。嘗試一下。",
           "8b017f2506": "實驗性",
           "499c1cd7f9": "用於故障排除的低階相容性設定。",
@@ -14386,7 +14386,7 @@
           "title": "使用 Node.js 鏡像站",
           "description": "Orca 伺服器需要 Node.js，但這台電腦與此主機都無法從 nodejs.org 下載。鏡像站提供 nodejs.org/dist 的副本，Orca 會在兩台電腦上優先嘗試從鏡像站下載。",
           "urlLabel": "鏡像站 URL",
-          "checksum": "每次下載仍會比對 Orca 為此 Node.js 版本固定的檢查碼。設定會儲存至「設定 > 進階 > 網路」。",
+          "checksum": "每次下載仍會比對 Pelago 為此 Node.js 版本固定的檢查碼。設定會儲存至「設定 → 進階 → 網路」。",
           "cancel": "取消",
           "save": "儲存並重試",
           "saveFailed": "Orca 無法儲存鏡像站設定。",
@@ -17060,7 +17060,7 @@
           "9883b58693": "關閉 Orca Mobile",
           "fb5f28330e": "在側邊欄中顯示",
           "c669abcf8f": "從側邊欄隱藏",
-          "e1c7b4a92d": "在設定 > 行動版中設定。",
+          "e1c7b4a92d": "在「設定 → 行動版」中設定。",
           "f3d8e5b71a": "將捷徑新增回左側邊欄。"
         },
         "PhoneCarousel": {
@@ -18658,11 +18658,11 @@
           "55127a3706": "聽寫失敗：{{value0}}",
           "bb7f599ee7": "開啟設定",
           "2d5b9fabf9": "麥克風存取被拒絕。在系統設定中授予存取權限，然後重新啟動 Orca。",
-          "noModel": "未選擇語音模型。請在「設定 > 語音」中下載一個。",
-          "disabled": "語音聽寫已停用。請在「設定 > 語音」中啟用。",
-          "notReady": "語音模型尚未就緒。請在「設定 > 語音」中下載。",
-          "modelNeedsUpdate": "你的語音模型需要更新才能繼續使用。請在「設定 > 語音」中更新到更快的版本。",
-          "unknownModel": "所選模型已無法使用。請在「設定 > 語音」中選擇其他模型。",
+          "noModel": "未選擇語音模型。請在「設定 → 語音」中下載一個。",
+          "disabled": "語音聽寫已停用。請在「設定 → 語音」中啟用。",
+          "notReady": "語音模型尚未就緒。請在「設定 → 語音」中下載。",
+          "modelNeedsUpdate": "你的語音模型需要更新才能繼續使用。請在「設定 → 語音」中更新到更快的版本。",
+          "unknownModel": "所選模型已無法使用。請在「設定 → 語音」中選擇其他模型。",
           "5d2c3e7ae3": "未偵測到語音。",
           "micFallback": "所選麥克風不可用。使用系統預設值。",
           "micDisconnected": "麥克風已中斷連線。聽寫已停止。",
@@ -21183,7 +21183,7 @@
         "argumentsMissingValue": "已儲存的引數需要為 {{option}} 指定一個值。",
         "argumentsMultipleValues": "已儲存的引數為 {{option}} 指定了多個值。",
         "argumentsPositionalPrompt": "已儲存的引數中包含提示詞。",
-        "editSavedArguments": "請在設定 > 代理程式 > 引數中編輯。",
+        "editSavedArguments": "請在「設定 → 代理程式 → 引數」中編輯。",
         "agentCommandNotSignedIn": "請在執行此聊天的電腦上使用 `{{loginCommand}}` 登入 {{agent}}。",
         "interactiveAgentNotSignedIn": "請在執行此聊天的電腦上啟動 `{{loginCommand}}` 並使用 `{{slashCommand}}` 登入 {{agent}}。",
         "agentNotSignedIn": "請登入 {{agent}}。",
@@ -21491,7 +21491,7 @@
         "modelAndEffort": "模型與推理強度",
         "modelsLoading": "正在載入模型…",
         "signInForModels": "登入後即可查看可用的模型。",
-        "bots": "機器人",
+        "bots": "AI 員工",
         "files": "檔案",
         "skillPillLabel": "技能：{{name}}",
         "filePillLabel": "檔案：{{name}}",
@@ -22375,8 +22375,8 @@
       },
       "cardKindHidden": {
         "description": "你可以隨時在此處變更",
-        "settingsLink": "設定 > 聊天介面 > 回合活動",
-        "failed": "無法儲存。你可以在「設定 > 聊天介面 > 回合活動」中將其關閉。"
+        "settingsLink": "設定 → 聊天介面 → 回合活動",
+        "failed": "無法儲存。你可以在「設定 → 聊天介面 → 回合活動」中將其關閉。"
       },
       "ciResultLine": {
         "failingLead": "CI 失敗於",
@@ -24081,7 +24081,7 @@
       "heroBody": "只需下載一次，共 {{size}} MB。執行此聊天的電腦上，所有 {{agent}} 聊天皆可共用。",
       "heroBodyNoSize": "只需下載一次。執行此聊天的電腦上，所有 {{agent}} 聊天皆可共用。",
       "stripSize": "在執行此聊天的電腦上下載 {{size}} MB",
-      "settingsHint": "也可在「設定 › 代理程式」中找到",
+      "settingsHint": "也可在「設定 → 代理程式」中找到",
       "installShort": "安裝",
       "tryAgain": "再試一次",
       "cancelShort": "取消",
@@ -24631,10 +24631,10 @@
     "createReviewFailure": {
       "authRequiredCommand": "{{providerName}} 尚未通過身分驗證。下一步：在此環境中執行 {{command}}。",
       "authRequiredVariable": "{{providerName}} 尚未通過身分驗證。下一步：在此環境中設定 {{variable}}。",
-      "authRequiredBitbucket": "Bitbucket 尚未通過身分驗證。下一步：在「設定 > 整合」中連結 Bitbucket，或在此環境中設定 ORCA_BITBUCKET_*。",
+      "authRequiredBitbucket": "Bitbucket 尚未通過身分驗證。下一步：在「設定 → 整合」中連結 Bitbucket，或在此環境中設定 ORCA_BITBUCKET_*。",
       "signInHintCommand": "在此環境中執行 {{command}}",
       "signInHintVariable": "在此環境中設定 {{variable}}",
-      "signInHintBitbucket": "在「設定 > 整合」中連結 Bitbucket",
+      "signInHintBitbucket": "在「設定 → 整合」中連結 Bitbucket",
       "dirty": "請先提交或捨棄本機變更，再建立 {{reviewLabel}}。",
       "detachedHead": "請先切換至分支，再建立 {{reviewLabel}}。",
       "defaultBranch": "請先選擇功能分支，再建立 {{reviewLabel}}。",
@@ -26435,7 +26435,7 @@
       "45347db2a3": "分頁導覽",
       "aab2837fa5": "快速命令",
       "3492a954c8": "終端機窗格",
-      "bots": "機器人"
+      "bots": "AI 員工"
     },
     "searchKeyword": {
       "worktreePaletteFormerTitle": "切換工作樹",
@@ -27335,7 +27335,7 @@
       "disabled": "手機模擬器已在設定中停用。",
       "notAvailable": "手機模擬器無法使用。",
       "noSession": "沒有作用中的模擬器工作階段",
-      "noDeviceSpecified": "未指定模擬器裝置。請在設定 > 手機模擬器中選擇預設裝置，或傳入裝置。",
+      "noDeviceSpecified": "未指定模擬器裝置。請在「設定 → 手機模擬器」中選擇預設裝置，或傳入裝置。",
       "workspaceChanged": "模擬器啟動期間工作區已變更。請重新連接模擬器。",
       "noIosSimulators": "找不到 iOS 模擬器。請在 Xcode Settings > Platforms 中新增一個。",
       "simctlUnavailable": "無法使用 xcrun simctl。",
@@ -27931,7 +27931,7 @@
       "agents": "它的 {{n}} 個代理程式會繼續執行，並為機器人工作。",
       "newBot": "新增機器人…",
       "newBotNote": "為此工作區設定一個",
-      "pick": "機器人",
+      "pick": "AI 員工",
       "hasIt": "現在由它負責",
       "goal": "它應該怎麼處理這個？",
       "optional": "（選填）",
@@ -28595,7 +28595,7 @@
       "custom": {
         "title": "透過 URL 新增應用程式",
         "line": "{{bot}} 應使用的任何 MCP 伺服器",
-        "failedLine": "{{app}} 已加入 {{bot}}，但尚未登入。請重試，或在「設定 › 工具」中移除。",
+        "failedLine": "{{app}} 已加入 {{bot}}，但尚未登入。請重試，或在「設定 → 工具」中移除。",
         "done": "{{app}} 已加入 {{bot}}",
         "doneLine": "{{bot}} 從下一輪起即可使用它的工具。",
         "name": "自訂",
@@ -29009,7 +29009,7 @@
     "section": {
       "scrollLeft": "向左捲動 · 隱藏 {{amount}} 個",
       "scrollRight": "向右捲動 · 隱藏 {{amount}} 個",
-      "title": "Bots",
+      "title": "AI 員工",
       "newBot": "新機器人",
       "startFromScratch": "從頭開始",
       "emptyCardTitle": "你的 AI 隊友",
@@ -29536,7 +29536,7 @@
         "starts": "Webhook · 啟動「{{automation}}」"
       },
       "theBot": "機器人",
-      "fallbackNamed": "Webhook「{{automation}}」已啟用。請在電腦上的 Orca 複製其 URL：設定 › Bots › {{bot}} › Webhooks。若要暫停或刪除，請在此向 {{bot}} 提出。",
+      "fallbackNamed": "Webhook「{{automation}}」已啟用。請在電腦上的 Pelago 複製其 URL：設定 → AI 員工 → {{bot}} → Webhook。若要暫停或刪除，請在此向 {{bot}} 提出。",
       "fallback": "此 Webhook 已啟用。請在電腦上的 Orca 中，到機器人設定的 Webhooks 下複製其 URL。若要暫停或刪除，請在此向機器人提出。",
       "copiedNoClear": "完成後請清除你的剪貼簿；此瀏覽器無法保證替你清除。",
       "pausedSignedOut": "{{hooks}} · 已登出，因此暫停",
@@ -30196,7 +30196,7 @@
     },
     "settingsView": {
       "pathCopied": "已複製路徑",
-      "computerOnHostFoot": "它的連接器、工具和檔案都在 {{host}} 上。{{host}} 所有機器人的設定位於「設定 › Bots」。",
+      "computerOnHostFoot": "它的連接器、工具和檔案都在 {{host}} 上。可在「設定 → AI 員工」中找到 {{host}} 上所有 AI 員工的設定。",
       "computerFoot": "它的連接器、工具和檔案都在這台電腦上。",
       "pairedServer": "已配對的伺服器 · 執行此機器人的聊天、工具和自動化",
       "thisComputerDetail": "這台電腦",
@@ -30696,12 +30696,12 @@
   },
   "remoteHostBrowserControl": {
     "title": "{{host}} 正在控制一個瀏覽器分頁",
-    "description": "此 SSH 主機上的代理程式可以開啟並使用其工作區中的 Orca 瀏覽器分頁。它控制的分頁會顯示其名稱。你可以在「設定 > SSH」中變更此項。",
+    "description": "此 SSH 主機上的代理程式可以開啟並使用其工作區中的 Pelago 瀏覽器分頁。它控制的分頁會顯示其名稱。你可以在「設定 → SSH 遠端主機」中變更此項。",
     "stop": "停止",
     "disallow": "不允許",
     "stopped": "在 Orca 重新啟動之前，{{host}} 將不再控制瀏覽器分頁。",
-    "disallowed": "{{host}} 已無法控制瀏覽器分頁。可在「設定 > SSH」中重新開啟。",
-    "failed": "無法停止 {{host}}。請在「設定 > SSH」中關閉其瀏覽器控制。"
+    "disallowed": "{{host}} 已無法控制瀏覽器分頁。可在「設定 → SSH 遠端主機」中重新開啟。",
+    "failed": "無法停止 {{host}}。請在「設定 → SSH 遠端主機」中關閉其瀏覽器控制。"
   },
   "macosUpdateRequirement": {
     "title": "Orca 更新現在需要 macOS {{macos}}",
@@ -31035,7 +31035,7 @@
     },
     "disk": {
       "title": "磁碟空間即將用盡",
-      "description": "在「設定 > 工作區清理」中找出不再需要的工作區。",
+      "description": "在「設定 → 工作區清理」中找出不再需要的工作區。",
       "reviewOld": "檢視舊的工作區"
     },
     "dontShowAgain": "不再顯示"

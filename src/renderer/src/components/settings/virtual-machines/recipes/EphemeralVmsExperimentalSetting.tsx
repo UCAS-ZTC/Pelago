@@ -27,10 +27,10 @@ export function EphemeralVmsExperimentalSetting({
       className="max-w-none space-y-4 py-3"
       id="ephemeral-vms"
     >
-      <div className="flex max-w-3xl items-start justify-between gap-4">
-        <div className="min-w-0 shrink space-y-0.5">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0 flex-1 space-y-0.5">
           <Label>{entry.title}</Label>
-          <p className="text-xs text-muted-foreground">
+          <p className="max-w-3xl text-xs text-muted-foreground">
             {t(
               'auto.components.settings.ephemeralVmsExperimentalSetting.description',
               'Shows setup controls and workspace run targets for repo-owned, on-demand environments.'

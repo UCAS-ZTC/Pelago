@@ -13,7 +13,7 @@ const badgeVariants = cva(
         secondary: 'bg-secondary text-secondary-foreground [a&]:hover:bg-secondary/90',
         dot: 'bg-background text-foreground border-border shadow-xs dark:bg-secondary dark:border-white/20',
         destructive:
-          'bg-destructive text-white focus-visible:ring-destructive/20 dark:bg-destructive/60 dark:focus-visible:ring-destructive/40 [a&]:hover:bg-destructive/90',
+          'bg-destructive-solid text-destructive-solid-foreground focus-visible:ring-destructive/20 dark:focus-visible:ring-destructive/40 [a&]:hover:bg-destructive-solid-hover',
         outline:
           'border-border text-foreground [a&]:hover:bg-accent [a&]:hover:text-accent-foreground',
         ghost: '[a&]:hover:bg-accent [a&]:hover:text-accent-foreground',
@@ -34,7 +34,7 @@ const badgeVariants = cva(
           'h-4 rounded border-border px-1.5 text-3xs leading-none text-foreground/70',
         /** An account card's sign-in to fix, such as Needs re-auth. */
         accountAttentionTag:
-          'h-4 rounded bg-destructive px-1.5 text-3xs leading-none text-white dark:bg-destructive/60',
+          'h-4 rounded bg-destructive-solid px-1.5 text-3xs leading-none text-destructive-solid-foreground',
         /** A healthy or connected status pill. */
         success: 'border-status-success-border bg-status-success-background text-status-success',
         /** A caution next to a name, such as a community plugin asking for trust. */
@@ -42,7 +42,7 @@ const badgeVariants = cva(
           'border-status-warning-border bg-status-warning-background text-status-warning-text',
         /** A skill, file or bot sitting inline in the chat message box, ringed while selected. */
         promptPill:
-          'max-w-full border-border bg-secondary px-1.5 py-0 align-baseline text-muted-foreground data-[selected=true]:ring-1 data-[selected=true]:ring-ring data-[muted=true]:border-dashed data-[muted=true]:opacity-70',
+          'max-w-full border-border bg-secondary px-1.5 py-0 align-baseline text-secondary-foreground data-[selected=true]:ring-1 data-[selected=true]:ring-ring data-[muted=true]:border-dashed data-[muted=true]:opacity-75',
         /** Something listed but not offered yet, such as a coming-soon connector. */
         comingSoon: 'border-border font-normal text-muted-foreground',
         /** Who sent a chat message from another app, over its bubble; a button when it opens. */

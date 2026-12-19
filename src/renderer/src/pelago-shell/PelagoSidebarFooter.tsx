@@ -121,14 +121,16 @@ export function PelagoSidebarFooter({
             onClick={openMobile}
             title={t('pelago.nav.mobile', 'Mobile Companion')}
             className={cn(
-              'inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md px-2 text-2xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring',
+              'inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-md px-1.5 text-2xs font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring',
               activeView === 'mobile'
                 ? 'bg-sidebar-accent text-sidebar-accent-foreground ring-1 ring-border/75'
                 : 'text-sidebar-foreground/75 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground'
             )}
           >
             <Smartphone className="size-3.5 shrink-0" aria-hidden />
-            <span className="truncate">{t('pelago.sidebar.mobileShort', 'Mobile')}</span>
+            <span className="whitespace-nowrap">
+              {t('pelago.sidebar.mobileShort', 'Mobile')}
+            </span>
           </button>
 
           {workspaceTier === 'simple' ? (
@@ -145,10 +147,12 @@ export function PelagoSidebarFooter({
                     onAfterNavigate?.()
                     switchPelagoWorkspaceTier('pro')
                   }}
-                  className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-md border border-sidebar-border/80 bg-card/70 px-2 text-2xs font-medium text-sidebar-foreground/85 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+                  className="inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-md border border-sidebar-border/80 bg-card/70 px-1.5 text-2xs font-medium whitespace-nowrap text-sidebar-foreground/85 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
                 >
                   <Code2 className="size-3.5 shrink-0" aria-hidden />
-                  <span>{t('pelago.topbar.engineeringBadge', 'IDE')}</span>
+                  <span className="whitespace-nowrap">
+                    {t('pelago.topbar.engineeringBadge', 'IDE')}
+                  </span>
                 </button>
               </TooltipTrigger>
               <TooltipContent side="top" sideOffset={6}>
@@ -161,7 +165,7 @@ export function PelagoSidebarFooter({
           ) : null}
         </div>
 
-        <div className="flex items-center gap-0.5">
+        <div className="flex shrink-0 items-center gap-0.5">
           <DropdownMenu modal={false}>
             <DropdownMenuTrigger asChild>
               <button
@@ -169,12 +173,16 @@ export function PelagoSidebarFooter({
                 data-pelago-statusbar-menu=""
                 aria-label={t('pelago.statusBarMode.menuAria', 'Model quota bar visibility')}
                 title={t('pelago.statusBarMode.menuAria', 'Model quota bar visibility')}
-                className="inline-flex size-7 items-center justify-center rounded-md text-sidebar-foreground/75 transition-colors hover:bg-sidebar-accent/60 hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+                className="inline-flex size-6 items-center justify-center rounded-md text-sidebar-foreground/75 transition-colors hover:bg-sidebar-accent/60 hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
               >
                 <Gauge className="size-3.5" aria-hidden />
               </button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent side="top" align="end">
+            <DropdownMenuContent
+              side="top"
+              align="start"
+              collisionPadding={{ top: 8, bottom: 32, left: 8, right: 8 }}
+            >
               <DropdownMenuLabel>
                 {t('pelago.statusBarMode.title', 'Model quota status bar')}
               </DropdownMenuLabel>
@@ -223,7 +231,7 @@ export function PelagoSidebarFooter({
               onAfterNavigate?.()
             }}
             className={cn(
-              'inline-flex size-7 items-center justify-center rounded-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring',
+              'inline-flex size-6 items-center justify-center rounded-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring',
               activeView === 'settings'
                 ? 'bg-sidebar-accent text-sidebar-accent-foreground ring-1 ring-border/75'
                 : 'text-sidebar-foreground/75 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground'
@@ -238,12 +246,16 @@ export function PelagoSidebarFooter({
                 type="button"
                 aria-label={t('pelago.sidebar.moreAria', 'Help and shell options')}
                 title={t('pelago.sidebar.moreAria', 'Help and shell options')}
-                className="inline-flex size-7 items-center justify-center rounded-md text-sidebar-foreground/75 transition-colors hover:bg-sidebar-accent/60 hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+                className="inline-flex size-6 items-center justify-center rounded-md text-sidebar-foreground/75 transition-colors hover:bg-sidebar-accent/60 hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
               >
                 <MoreHorizontal className="size-3.5" aria-hidden />
               </button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent side="top" align="end">
+            <DropdownMenuContent
+              side="top"
+              align="start"
+              collisionPadding={{ top: 8, bottom: 32, left: 8, right: 8 }}
+            >
               <DropdownMenuItem
                 onSelect={() => {
                   onAfterNavigate?.()

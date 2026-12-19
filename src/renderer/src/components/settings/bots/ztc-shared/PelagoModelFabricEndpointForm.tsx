@@ -1,5 +1,5 @@
 // Endpoint, protocol, auth-header, private-LAN, failover & probe/sync form inside Provider Sheet.
-import React, { useRef, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
@@ -51,11 +51,13 @@ export function PelagoModelFabricEndpointForm({
   provider,
   target,
   offline,
+  onDirtyChange,
   onUpdated
 }: {
   provider: ModelFabricProvider
   target?: ZtcSharedRuntimeTarget
   offline?: boolean
+  onDirtyChange?: (dirty: boolean) => void
   onUpdated: (next: ModelFabricProvider) => void
 }): React.JSX.Element {
   const t = useTranslate()
@@ -96,6 +98,12 @@ export function PelagoModelFabricEndpointForm({
     (cacheAffinity === 'auto' ? undefined : cacheAffinity) !== provider.cacheAffinity
   const busy = saving || probing || syncing || Boolean(offline)
 
+  useEffect(() => {
+    onDirtyChange?.(isMetaDirty)
+  }, [isMetaDirty, onDirtyChange])
+
+  useEffect(() => () => onDirtyChange?.(false), [onDirtyChange])
+
   const handleProtocolChange = (raw: string) => {
     const nextProto = parseModelFabricProtocol(raw)
     if (!nextProto) {
@@ -134,10 +142,7 @@ export function PelagoModelFabricEndpointForm({
     if (!norm?.ok || !label.trim()) {
       return
     }
-    const cdMs = Math.max(
-      1_000,
-      Math.min(3_600_000, Math.round((Number(cooldownSec) || 60) * 1000))
-    )
+    const cdMs = Math.max(1_000, Math.min(3_600_000, Math.round((Number(cooldownSec) || 60) * 1000)))
     const attempts = Math.max(1, Math.min(32, Math.round(Number(maxAttempts) || 3)))
     runOp(
       setSaving,

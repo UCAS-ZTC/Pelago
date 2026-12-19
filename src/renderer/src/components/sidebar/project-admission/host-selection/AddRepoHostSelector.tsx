@@ -132,7 +132,7 @@ export function AddRepoHostSelector({
                   <Popover open={addHostOpen} onOpenChange={setAddHostOpen}>
                     <PopoverTrigger asChild>
                       <CommandItem
-                        value="Add remote host SSH host Orca server"
+                        value="Add remote host SSH host Pelago server"
                         density="flush"
                         onSelect={() => setAddHostOpen(true)}
                       >
@@ -141,11 +141,11 @@ export function AddRepoHostSelector({
                             onAddWslHost
                               ? t(
                                   'auto.components.sidebar.AddRepoHostSelector.addRemoteHostDetailWithWsl',
-                                  'SSH host, Orca server, or WSL distro'
+                                  'SSH host, Pelago server, or WSL distro'
                                 )
                               : t(
                                   'auto.components.sidebar.AddRepoHostSelector.addRemoteHostDetail',
-                                  'SSH host or Orca server'
+                                  'SSH host or Pelago server'
                                 )
                           }
                         >
@@ -195,7 +195,7 @@ export function AddRepoHostSelector({
                         <FilePathCursorTooltip
                           path={t(
                             'auto.components.sidebar.AddRepoHostSelector.addRemoteServerDetail',
-                            'Orca on another computer, no SSH needed.'
+                            'Pelago on another computer, no SSH needed.'
                           )}
                         >
                           <button
@@ -228,7 +228,7 @@ export function AddRepoHostSelector({
                         <FilePathCursorTooltip
                           path={t(
                             'auto.components.sidebar.AddRepoHostSelector.addWslHostDetail',
-                            'Run an Orca server inside a WSL 2 distro. Experimental.'
+                            'Run a Pelago server inside a WSL 2 distro. Experimental.'
                           )}
                         >
                           <button

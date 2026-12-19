@@ -14,6 +14,10 @@ import { useZtcEventsData } from '../ztc-events/ztc-events-client'
 import { LEGACY_DEMO_CARD_ID } from './PelagoCardsSection'
 import type { ActiveDrillDown } from './ZtcCardDrillDownView'
 import { filterPelagoCards, resolveLivePelagoDrillDown } from './pelago-dashboard-card-filter'
+import {
+  readDashboardFilters,
+  writeDashboardFilters
+} from './pelago-dashboard-session-storage'
 import { usePelagoHostSelection } from './use-pelago-host-selection'
 import { removeZtcCard, useZtcCards } from './ztc-cards-client'
 
@@ -61,10 +65,11 @@ export function usePelagoDashboardState(section: ZtcDashboardSection) {
     enabled: (isHome || isTeam) && !hostOffline
   })
 
-  const [ownerFilter, setOwnerFilter] = useState<string>('all')
-  const [tagFilter, setTagFilter] = useState<string | null>(null)
-  const [search, setSearch] = useState('')
-  const [showOverview, setShowOverview] = useState(false)
+  const [initialFilters] = useState(() => readDashboardFilters(activeHost.hostId))
+  const [ownerFilter, setOwnerFilter] = useState<string>(initialFilters.ownerFilter)
+  const [tagFilter, setTagFilter] = useState<string | null>(initialFilters.tagFilter)
+  const [search, setSearch] = useState(initialFilters.search)
+  const [showOverview, setShowOverview] = useState(initialFilters.showOverview)
   const [activeDrillDown, setActiveDrillDown] = useState<ActiveDrillDown | null>(null)
   const [removingDemoHostIds, setRemovingDemoHostIds] = useState<readonly string[]>([])
   const [inboxRefreshSeq, setInboxRefreshSeq] = useState(0)
@@ -78,11 +83,18 @@ export function usePelagoDashboardState(section: ZtcDashboardSection) {
   }
   if (prevHostId !== activeHost.hostId) {
     setPrevHostId(activeHost.hostId)
-    resetCardFilters()
-    setShowOverview(false)
+    const nextFilters = readDashboardFilters(activeHost.hostId)
+    setOwnerFilter(nextFilters.ownerFilter)
+    setTagFilter(nextFilters.tagFilter)
+    setSearch(nextFilters.search)
+    setShowOverview(nextFilters.showOverview)
     setActiveDrillDown(null)
     setMcpSubPage(null)
   }
+
+  useEffect(() => {
+    writeDashboardFilters(activeHost.hostId, { ownerFilter, tagFilter, search, showOverview })
+  }, [activeHost.hostId, ownerFilter, search, showOverview, tagFilter])
 
   const botNameById = useMemo(() => new Map(bots.map((bot) => [bot.id, bot.name])), [bots])
   const chiefBot = useMemo(
@@ -90,8 +102,14 @@ export function usePelagoDashboardState(section: ZtcDashboardSection) {
     [bots]
   )
   const pendingApprovalCount = org.state?.pendingProposals.length ?? 0
-  const activeRuleCount = eventsData.rules.filter((r) => r.enabled && !r.circuitBroken).length
-  const allTags = [...new Set(cards.flatMap((c) => c.tags))].toSorted((a, b) => a.localeCompare(b))
+  const activeRuleCount = useMemo(
+    () => eventsData.rules.filter((r) => r.enabled && !r.circuitBroken).length,
+    [eventsData.rules]
+  )
+  const allTags = useMemo(
+    () => [...new Set(cards.flatMap((c) => c.tags))].toSorted((a, b) => a.localeCompare(b)),
+    [cards]
+  )
   const effectiveOwnerFilter =
     ownerFilter === 'all' ||
     ownerFilter === ZTC_CARD_SHARED_OWNER_ID ||
@@ -99,7 +117,10 @@ export function usePelagoDashboardState(section: ZtcDashboardSection) {
       ? ownerFilter
       : 'all'
   const effectiveTagFilter = tagFilter && allTags.includes(tagFilter) ? tagFilter : null
-  const filteredCards = filterPelagoCards(cards, effectiveOwnerFilter, effectiveTagFilter, search)
+  const filteredCards = useMemo(
+    () => filterPelagoCards(cards, effectiveOwnerFilter, effectiveTagFilter, search),
+    [cards, effectiveOwnerFilter, effectiveTagFilter, search]
+  )
   const liveDrillDown = resolveLivePelagoDrillDown(activeDrillDown, cards)
   const removingDemo = removingDemoHostIds.includes(activeHost.hostId)
 

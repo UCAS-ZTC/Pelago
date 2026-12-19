@@ -71,7 +71,7 @@ export function QuickCommandsScopeFilter({
             variant="outline"
             role="combobox"
             aria-expanded={scopePopoverOpen}
-            className="h-8 min-w-52 justify-between px-3 text-xs font-normal"
+            className="h-8 min-w-[min(13rem,100%)] justify-between px-3 text-xs font-normal"
           >
             <ScopeTriggerLabel
               showAll={showAll}

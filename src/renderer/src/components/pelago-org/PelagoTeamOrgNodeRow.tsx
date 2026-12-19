@@ -167,7 +167,7 @@ export function PelagoTeamOrgNodeRow({
                   </span>
                 ) : null}
                 <span
-                  className={meta.subtitle ? 'max-w-[55%] min-w-0 truncate' : 'min-w-0 truncate'}
+                  className={meta.subtitle ? 'max-w-[70%] min-w-0 truncate' : 'min-w-0 truncate'}
                 >
                   {tuiAgentDisplayName(bot.agent) ?? bot.agent}
                 </span>

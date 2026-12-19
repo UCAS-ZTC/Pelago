@@ -37,8 +37,14 @@ export function approvalCardFrameClasses({
           ? 'mx-auto max-w-(--chat-content-max-width) px-[5px] pt-2'
           : // Quiet: the transcript scroller's gutters too, which narrow panes show.
             quiet
-            ? 'px-3 pt-2 pb-1 sm:px-4 scrollbar-sleek overflow-hidden [scrollbar-gutter:stable_both-edges]'
-            : 'mx-auto max-w-(--chat-content-max-width) px-3 pt-2 pb-1 sm:px-4',
+            ? cn(
+                'px-3 pt-2 sm:px-4 scrollbar-sleek overflow-hidden [scrollbar-gutter:stable_both-edges]',
+                stacked ? 'pb-1' : 'pb-[calc(1rem+var(--pelago-floating-bar-reserve,0px))]'
+              )
+            : cn(
+                'mx-auto max-w-(--chat-content-max-width) px-3 pt-2 sm:px-4',
+                stacked ? 'pb-1' : 'pb-[calc(1rem+var(--pelago-floating-bar-reserve,0px))]'
+              ),
       fill
     ),
     // Quiet: laid out as the transcript column is, so the card's edges meet its rows' icon and time.

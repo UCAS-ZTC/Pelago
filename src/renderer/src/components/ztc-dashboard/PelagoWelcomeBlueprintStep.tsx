@@ -175,34 +175,44 @@ export function PelagoWelcomeBlueprintStep({
                   className="flex w-full flex-col items-center gap-1 rounded-lg border border-border/70 bg-muted/25 p-2 text-3xs"
                   aria-hidden
                 >
-                  <span className="inline-flex items-center gap-1 rounded border border-primary/35 bg-card px-2 py-0.5 font-medium text-foreground">
-                    <Crown className="size-2.5 text-ztc-chart-3" />
-                    <span className="max-w-28 truncate">{resolvedTerms.chiefShortLabel}</span>
+                  <span
+                    title={resolvedTerms.chiefShortLabel}
+                    className="inline-flex max-w-full items-center gap-1 rounded border border-primary/35 bg-card px-2 py-0.5 font-medium text-foreground"
+                  >
+                    <Crown className="size-2.5 shrink-0 text-ztc-chart-3" />
+                    <span className="max-w-48 truncate">{resolvedTerms.chiefShortLabel}</span>
                   </span>
                   {rootDept ? (
                     <>
                       <span className="h-1.5 w-px bg-border" />
-                      <span className="max-w-full truncate rounded border border-border bg-card px-1.5 py-0.5 text-foreground">
+                      <span
+                        title={t(rootDept.nameKey, rootDept.nameFallback)}
+                        className="max-w-full truncate rounded border border-border bg-card px-1.5 py-0.5 text-foreground"
+                      >
                         {t(rootDept.nameKey, rootDept.nameFallback)}
                       </span>
                     </>
                   ) : null}
                   {childDepts.length > 0 ? (
                     <span className="mt-0.5 flex flex-wrap justify-center gap-1">
-                      {childDepts.map((child) => (
-                        <span
-                          key={child.deptId}
-                          className="inline-flex max-w-24 items-center gap-1 rounded border border-border/80 bg-background px-1.5 py-0.5 text-muted-foreground"
-                        >
+                      {childDepts.map((child) => {
+                        const childName = t(child.nameKey, child.nameFallback)
+                        return (
                           <span
-                            className={cn(
-                              'size-1.5 shrink-0 rounded-full',
-                              departmentAccentBarClass(child.accentToken)
-                            )}
-                          />
-                          <span className="truncate">{t(child.nameKey, child.nameFallback)}</span>
-                        </span>
-                      ))}
+                            key={child.deptId}
+                            title={childName}
+                            className="inline-flex max-w-44 items-center gap-1 rounded border border-border/80 bg-background px-1.5 py-0.5 text-muted-foreground"
+                          >
+                            <span
+                              className={cn(
+                                'size-1.5 shrink-0 rounded-full',
+                                departmentAccentBarClass(child.accentToken)
+                              )}
+                            />
+                            <span className="truncate">{childName}</span>
+                          </span>
+                        )
+                      })}
                     </span>
                   ) : null}
                 </span>

@@ -43,9 +43,14 @@ export function applyCsvPagedRevealToDom(
     return { scrolled: true, highlighted: false }
   }
   clearCsvRevealHighlights(root)
+  const isDark = root.ownerDocument.documentElement.classList.contains('dark')
   rowEl.setAttribute(REVEAL_ATTR, 'row')
-  rowEl.style.backgroundColor = 'rgba(250, 204, 21, 0.24)'
-  rowEl.style.outline = '1px solid rgba(234, 179, 8, 0.8)'
+  rowEl.style.backgroundColor = isDark
+    ? 'color-mix(in srgb, var(--markdown-search-match, #facc15) 14%, transparent)'
+    : 'color-mix(in srgb, var(--markdown-search-match, #facc15) 20%, transparent)'
+  rowEl.style.outline = isDark
+    ? '1px solid color-mix(in srgb, var(--annotation-highlight, #fbbf24) 65%, transparent)'
+    : '1px solid color-mix(in srgb, var(--annotation-highlight, #f59e0b) 75%, transparent)'
   rowEl.style.outlineOffset = '-1px'
 
   const needle = reveal.matchedText?.trim().toLowerCase()
@@ -54,8 +59,12 @@ export function applyCsvPagedRevealToDom(
     for (const cell of cells) {
       if ((cell.textContent ?? '').toLowerCase().includes(needle)) {
         cell.setAttribute(REVEAL_ATTR, 'cell')
-        cell.style.backgroundColor = 'rgba(250, 204, 21, 0.48)'
-        cell.style.outline = '2px solid rgba(234, 179, 8, 0.95)'
+        cell.style.backgroundColor = isDark
+          ? 'color-mix(in srgb, var(--markdown-search-match, #facc15) 24%, transparent)'
+          : 'color-mix(in srgb, var(--markdown-search-match, #facc15) 36%, transparent)'
+        cell.style.outline = isDark
+          ? '2px solid var(--annotation-highlight, #fbbf24)'
+          : '2px solid var(--annotation-highlight, #f59e0b)'
         cell.style.outlineOffset = '-2px'
         break
       }

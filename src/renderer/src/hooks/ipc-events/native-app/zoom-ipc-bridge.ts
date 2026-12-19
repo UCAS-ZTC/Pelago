@@ -74,6 +74,7 @@ export function registerZoomIpcBridge(unsubs: (() => void)[]): void {
       const next = stepUIZoomLevel(current, direction)
 
       applyUIZoom(next)
+      useAppStore.getState().setUIZoomLevel(next)
       void window.api.ui.set({ uiZoomLevel: next })
 
       dispatchZoomLevelChanged('ui', zoomLevelToPercent(next))

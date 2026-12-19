@@ -167,7 +167,7 @@ function BotTemplatesDialogContent({ onClose }: { onClose: () => void }): React.
         showCloseButton={false}
         aria-describedby={undefined}
         className={cn(
-          '@container grid h-[min(780px,calc(100vh-2rem))] w-[min(1080px,calc(100vw-2rem))] max-w-none sm:max-w-none',
+          '@container grid h-[min(920px,calc(100dvh-3rem))] w-[min(1440px,calc(100vw-3rem))] max-w-none sm:max-w-none',
           targetDept ? 'grid-rows-[auto_auto_minmax(0,1fr)]' : 'grid-rows-[auto_minmax(0,1fr)]'
         )}
         onOpenAutoFocus={(event) => {
@@ -187,7 +187,7 @@ function BotTemplatesDialogContent({ onClose }: { onClose: () => void }): React.
         }}
         onKeyDown={onKeyDown}
       >
-        <div className="flex items-center gap-2 border-b border-border py-3.5 pr-4 pl-6">
+        <div className="flex flex-wrap items-center gap-2 border-b border-border py-3.5 pr-4 pl-6">
           <DialogTitle className="min-w-0 flex-1">
             {t('bots.templates.title', 'Bot templates')}
           </DialogTitle>
@@ -359,7 +359,7 @@ function BotTemplatesDialogContent({ onClose }: { onClose: () => void }): React.
             </div>
           ) : null}
           {selected ? (
-            <aside className="w-[30%] min-w-100 shrink-0 border-l border-border @max-[56rem]:hidden">
+            <aside className="w-[clamp(18rem,32%,28rem)] shrink-0 border-l border-border @max-[56rem]:hidden">
               <div className="flex h-full flex-col">
                 <BotTemplateDetail
                   key={selected.id}

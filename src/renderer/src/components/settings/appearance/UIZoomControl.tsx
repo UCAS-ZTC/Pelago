@@ -9,6 +9,7 @@ import {
   zoomLevelToPercent
 } from '../../../../../shared/app-lifecycle/windows/ui-zoom-level'
 import { useTranslate } from '@/i18n/use-translate'
+import { useAppStore } from '@/store/index'
 
 export function UIZoomControl(): React.JSX.Element {
   const t = useTranslate()
@@ -23,6 +24,7 @@ export function UIZoomControl(): React.JSX.Element {
   const applyZoom = useCallback((level: number) => {
     const clamped = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, level))
     applyUIZoom(clamped)
+    useAppStore.getState().setUIZoomLevel(clamped)
     setZoomLevel(clamped)
     window.api.ui.set({ uiZoomLevel: clamped })
   }, [])

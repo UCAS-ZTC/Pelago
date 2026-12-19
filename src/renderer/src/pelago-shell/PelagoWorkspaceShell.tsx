@@ -5,6 +5,7 @@ import { isPairedWebClientWindow } from '@/app-shell/chrome/desktop-window-chrom
 import type { AppChromeLayout } from '@/app-shell/chrome/use-app-chrome-layout'
 import { PelagoRailAttentionPublisher } from '@/components/app-rail/use-pelago-rail-attention'
 import { cn } from '@/lib/class-names'
+import { useAppStore } from '@/store/index'
 import { PelagoContextDrawerSlot } from './PelagoContextDrawerSlot'
 import { PelagoIdeAgentPanel } from './PelagoIdeAgentPanel'
 import { PelagoIdeExplorerSidebar } from './PelagoIdeExplorerSidebar'
@@ -127,7 +128,17 @@ export function PelagoWorkspaceShell({
   const showCursorIdeLayout = showCursorIdeChrome && Boolean(activeWorktreeId)
   const showDedicatedIdeEditor = isEngineeringCodeView && Boolean(activeWorktreeId)
   const keepAliveTarget = usePelagoIdeKeepAliveTarget()
-  const ideWidths = usePelagoIdeWidthBudget(ideLayout, showCursorIdeLayout && !narrowMode)
+  const showVaultRightSidebar = layout.rightSidebarOpen && layout.rightSidebarTab === 'vault'
+  const vaultRightSidebarReservePx = useAppStore((s) =>
+    s.rightSidebarOpen && s.rightSidebarTab === 'vault'
+      ? s.rightSidebarWidth + (s.activityBarPosition === 'side' ? 40 : 0)
+      : 0
+  )
+  const ideWidths = usePelagoIdeWidthBudget(
+    ideLayout,
+    showCursorIdeLayout && !narrowMode,
+    showVaultRightSidebar && !narrowMode ? vaultRightSidebarReservePx : 0
+  )
   const {
     narrowIdeSheet,
     setNarrowIdeSheet,
@@ -138,8 +149,9 @@ export function PelagoWorkspaceShell({
     handleToggleProjectsTree,
     handleNarrowEscape
   } = usePelagoShellChromeActions({
-    narrowMode, wideDrawerViewport, isEngineeringMode, sidebarMode, desktopContextDrawerOpen,
-    showCursorIdeChrome, autoCollapsedForTreeRef, setDrawerOpen, setNarrowContextDrawerOpen
+    narrowMode, zenMode: layout.zenMode, wideDrawerViewport, isEngineeringMode, sidebarMode,
+    desktopContextDrawerOpen, showCursorIdeChrome, drawerOpen, narrowContextDrawerOpen,
+    autoCollapsedForTreeRef, setDrawerOpen, setNarrowContextDrawerOpen
   })
   const agentPanelMount = resolvePelagoIdeAgentPanelMount({
     narrowMode, showCursorIdeLayout, rightAgentOpen: ideLayout.rightAgentOpen,
@@ -164,7 +176,6 @@ export function PelagoWorkspaceShell({
   const showNarrowProjectsTree = showProjectsTree && narrowMode
   const showInlineProjectsTree = showProjectsTree && !narrowMode
   const showInlineContextDrawer = showContextDrawer && !narrowMode
-  const showVaultRightSidebar = layout.rightSidebarOpen && layout.rightSidebarTab === 'vault'
   const showDesktopRightSidebar =
     !narrowMode &&
     ((!isEngineeringMode && activeBot === null && activeGroup === null) || showVaultRightSidebar)
@@ -235,10 +246,16 @@ export function PelagoWorkspaceShell({
     if (matched) { shell.setSelectedHostId(matched.hostId) }
   }
   const onCloseDesktopDrawer = () => setPelagoDrawerOverride(wideDrawerViewport ? 'closed' : 'auto')
+  const isFramedStage = !layout.zenMode && !isEngineeringMode
   const needsLeftStageMargin = !layout.zenMode && !showDesktopSidebar && !showInlineProjectsTree
-  const rightSidebarMaxWidth = showInlineProjectsTree
-    ? `max(220px, calc(100% - ${320 + layout.sidebarWidth + 8}px))`
-    : 'max(220px, calc(100% - 320px))'
+  const ideLeftReservePx = showCursorIdeLayout && !narrowMode && ideLayout.leftOpen ? ideWidths.leftWidth : 0
+  const ideAgentReservePx = showCursorIdeLayout && !narrowMode && ideLayout.rightAgentOpen ? 280 : 0
+  const siblingReservePx =
+    (showInlineProjectsTree ? layout.sidebarWidth + 8 : 0) +
+    (showInlineContextDrawer ? 288 : 0) +
+    ideLeftReservePx +
+    ideAgentReservePx
+  const rightSidebarMaxWidth = `max(220px, calc(100% - ${320 + siblingReservePx}px))`
 
   return (
     <PelagoCompanyDeskMountedContext.Provider value={true}>
@@ -253,6 +270,7 @@ export function PelagoWorkspaceShell({
               data-pelago-floating-bar={showFloatingBar ? '' : undefined}
               data-pelago-web-client={isWebClient ? '' : undefined}
               className="relative flex min-h-0 flex-1 flex-row overflow-hidden bg-sidebar"
+              style={layout.leftSidebarStyle}
             >
               {showDesktopSidebar ? renderSidebar(false) : null}
 
@@ -319,6 +337,7 @@ export function PelagoWorkspaceShell({
 
                   <div
                     data-pelago-stage=""
+                    data-pelago-framed-stage={isFramedStage ? 'true' : undefined}
                     data-pelago-stage-square={
                       hasVisibleBrowserPane || isEngineeringMode ? '' : undefined
                     }
@@ -378,14 +397,10 @@ export function PelagoWorkspaceShell({
                   />
 
                   {showContextDrawer && narrowMode ? (
-                    <PelagoContextDrawerSlot
-                      {...contextDrawerProps}
-                      narrow
-                      onClose={() => setNarrowContextDrawerOpen(false)}
-                    />
+                    <PelagoContextDrawerSlot {...contextDrawerProps} narrow onClose={() => setNarrowContextDrawerOpen(false)} />
                   ) : null}
                   {showDesktopRightSidebar && rightSidebar ? (
-                    <PelagoDesktopRightSidebarSlot maxWidth={rightSidebarMaxWidth}>
+                    <PelagoDesktopRightSidebarSlot maxWidth={rightSidebarMaxWidth} siblingReservePx={siblingReservePx}>
                       {rightSidebar}
                     </PelagoDesktopRightSidebarSlot>
                   ) : null}

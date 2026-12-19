@@ -169,35 +169,36 @@ function RightSidebarInner(): React.JSX.Element {
 
   const activityBarSideWidth = activityBarPosition === 'side' ? ACTIVITY_BAR_SIDE_WIDTH : 0
   const windowWidth = useWindowWidth()
-  const maxWidth = computeMaxRightSidebarPanelWidth(windowWidth, activityBarSideWidth)
-  const renderedRightSidebarWidth = clampRightSidebarPanelWidth(
-    rightSidebarWidth,
-    windowWidth,
-    activityBarSideWidth
-  )
-  const { containerRef, isResizing, onResizeStart } = useSidebarResize<HTMLDivElement>({
-    isOpen: rightSidebarOpen,
-    width: renderedRightSidebarWidth,
-    minWidth: RIGHT_SIDEBAR_MIN_WIDTH,
-    maxWidth,
-    deltaSign: -1,
-    renderedExtraWidth: activityBarSideWidth,
-    setWidth: setRightSidebarWidth
-  })
+  const [parentWidth, setParentWidth] = useState<number | null>(null)
+  const availableWidth = parentWidth ?? windowWidth
+  const maxWidth = computeMaxRightSidebarPanelWidth(availableWidth, activityBarSideWidth)
+  const renderedRightSidebarWidth = clampRightSidebarPanelWidth(rightSidebarWidth, availableWidth, activityBarSideWidth)
+  const { containerRef, isResizing, onResizeStart } = useSidebarResize<HTMLDivElement>({ isOpen: rightSidebarOpen, width: renderedRightSidebarWidth, minWidth: RIGHT_SIDEBAR_MIN_WIDTH, maxWidth, deltaSign: -1, renderedExtraWidth: activityBarSideWidth, setWidth: setRightSidebarWidth })
+  useEffect(() => {
+    const node = containerRef.current
+    const slotEl = node?.closest<HTMLElement>('[data-pelago-right-sidebar-slot]') ?? null
+    const hostRow = slotEl?.parentElement ?? node?.parentElement
+    if (!hostRow) { return }
+    const update = () => {
+      const rowWidth = hostRow.getBoundingClientRect().width
+      if (!rowWidth) { setParentWidth(null); return }
+      const raw = Number(slotEl?.getAttribute('data-pelago-right-sidebar-reserve') || 0)
+      setParentWidth(Math.max(0, rowWidth - (Number.isFinite(raw) && raw > 0 ? raw : 0)))
+    }
+    update()
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(update)
+    ro?.observe(hostRow)
+    const mo = slotEl && typeof MutationObserver !== 'undefined' ? new MutationObserver(update) : null
+    if (slotEl && mo) { mo.observe(slotEl, { attributes: true, attributeFilter: ['data-pelago-right-sidebar-reserve'] }) }
+    return () => { ro?.disconnect(); mo?.disconnect() }
+  }, [containerRef])
   const topActivityStripRef = useMeasuredWidth(setTopActivityStripWidth)
   const resizeHandleRef = useRef<HTMLDivElement | null>(null)
   // The grab continues 4 px past the handle into the panel; the workspace's scrollbars sit right at the seam.
-  const seamBand = useRightSidebarSeamBand({
-    enabled: rightSidebarOpen,
-    containerRef,
-    handleRef: resizeHandleRef,
-    startResize: onResizeStart
-  })
+  const seamBand = useRightSidebarSeamBand({ enabled: rightSidebarOpen, containerRef, handleRef: resizeHandleRef, startResize: onResizeStart })
   const gutterHoverOwnerRef = useRef<HTMLElement | null>(null)
   const onResizeStartRef = useRef(onResizeStart)
-  useLayoutEffect(() => {
-    onResizeStartRef.current = onResizeStart
-  })
+  useLayoutEffect(() => { onResizeStartRef.current = onResizeStart })
   // Stable, so the panels below never re-render for the resize callback's width-dependent identity.
   const gutterResize = useMemo(
     () => ({

@@ -1,6 +1,6 @@
 // Bot Governance Audit log card with snapshot diff viewer and 1-click rollback.
-import { useState } from 'react'
-import { History, RotateCcw } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { History, Loader2, RotateCcw } from 'lucide-react'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -34,15 +34,31 @@ export function PelagoGovernanceAuditCard({
 }): React.JSX.Element {
   const t = useTranslate()
   const locale = useIntlLocale()
-  const [busyId, setBusyId] = useState<string | null>(null)
+  const [busyIds, setBusyIds] = useState<ReadonlySet<string>>(() => new Set())
+  const busyIdsRef = useRef<Set<string>>(new Set())
+  const mountedRef = useRef(true)
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+    }
+  }, [])
+  const [confirmRollbackId, setConfirmRollbackId] = useState<string | null>(null)
   const [expandedAuditId, setExpandedAuditId] = useState<string | null>(null)
 
   const handleRollback = async (auditId: string) => {
-    setBusyId(auditId)
+    if (busyIdsRef.current.has(auditId)) {
+      return
+    }
+    busyIdsRef.current.add(auditId)
+    setBusyIds(new Set(busyIdsRef.current))
     await runWithFinally(
       async () => {
         try {
           await rollbackPelagoAudit(auditId, target)
+          if (mountedRef.current) {
+            setConfirmRollbackId((cur) => (cur === auditId ? null : cur))
+          }
           toast.success(
             t('ztc.org.audit.rolledBackToast', 'Configuration rolled back to previous snapshot.')
           )
@@ -55,7 +71,12 @@ export function PelagoGovernanceAuditCard({
           )
         }
       },
-      () => setBusyId(null)
+      () => {
+        busyIdsRef.current.delete(auditId)
+        if (mountedRef.current) {
+          setBusyIds(new Set(busyIdsRef.current))
+        }
+      }
     )
   }
 
@@ -86,7 +107,8 @@ export function PelagoGovernanceAuditCard({
             </p>
           ) : (
             audits.map((entry) => {
-              const busy = busyId === entry.auditId
+              const busy = busyIds.has(entry.auditId)
+              const confirmingRollback = confirmRollbackId === entry.auditId
               const expanded = expandedAuditId === entry.auditId
               const canRollback = canRollbackAuditEntry(entry)
               const hasSnapshot = entry.beforeJson !== null || entry.afterJson !== null
@@ -148,15 +170,51 @@ export function PelagoGovernanceAuditCard({
                           {t('ztc.org.audit.rolledBack', 'Rolled back')}
                         </Badge>
                       ) : canRollback ? (
-                        <Button
-                          size="xs"
-                          variant="outline"
-                          disabled={busy}
-                          onClick={() => void handleRollback(entry.auditId)}
-                        >
-                          <RotateCcw className="size-3" aria-hidden />
-                          <span>{t('ztc.org.audit.rollback', 'Rollback')}</span>
-                        </Button>
+                        confirmingRollback ? (
+                          <>
+                            <Button
+                              size="xs"
+                              variant="destructive"
+                              disabled={busy}
+                              onClick={() => void handleRollback(entry.auditId)}
+                            >
+                              {busy ? (
+                                <Loader2
+                                  className="size-3 animate-spin motion-reduce:animate-none"
+                                  aria-hidden
+                                />
+                              ) : (
+                                <RotateCcw className="size-3" aria-hidden />
+                              )}
+                              <span>{t('ztc.org.audit.confirmRollback', 'Confirm Rollback')}</span>
+                            </Button>
+                            <Button
+                              size="xs"
+                              variant="ghost"
+                              disabled={busy}
+                              onClick={() => setConfirmRollbackId(null)}
+                            >
+                              {t('ztc.cards.cancel', 'Cancel')}
+                            </Button>
+                          </>
+                        ) : (
+                          <Button
+                            size="xs"
+                            variant="outline"
+                            disabled={busy}
+                            onClick={() => setConfirmRollbackId(entry.auditId)}
+                          >
+                            {busy ? (
+                              <Loader2
+                                className="size-3 animate-spin motion-reduce:animate-none"
+                                aria-hidden
+                              />
+                            ) : (
+                              <RotateCcw className="size-3" aria-hidden />
+                            )}
+                            <span>{t('ztc.org.audit.rollback', 'Rollback')}</span>
+                          </Button>
+                        )
                       ) : null}
                     </div>
                   </div>
@@ -166,7 +224,7 @@ export function PelagoGovernanceAuditCard({
                         <div className="mb-1 text-3xs font-medium text-muted-foreground">
                           {t('ztc.org.audit.beforeLabel', 'Before')}
                         </div>
-                        <pre className="scrollbar-sleek max-h-40 overflow-x-auto overflow-y-auto whitespace-pre-wrap break-all rounded-md bg-background/80 p-2 font-mono text-3xs text-foreground">
+                        <pre className="scrollbar-sleek max-h-40 overflow-x-auto overflow-y-auto whitespace-pre-wrap break-words rounded-md bg-background/80 p-2 font-mono text-3xs text-foreground">
                           {formatPrettyJson(entry.beforeJson)}
                         </pre>
                       </div>
@@ -174,7 +232,7 @@ export function PelagoGovernanceAuditCard({
                         <div className="mb-1 text-3xs font-medium text-muted-foreground">
                           {t('ztc.org.audit.afterLabel', 'After')}
                         </div>
-                        <pre className="scrollbar-sleek max-h-40 overflow-x-auto overflow-y-auto whitespace-pre-wrap break-all rounded-md bg-background/80 p-2 font-mono text-3xs text-foreground">
+                        <pre className="scrollbar-sleek max-h-40 overflow-x-auto overflow-y-auto whitespace-pre-wrap break-words rounded-md bg-background/80 p-2 font-mono text-3xs text-foreground">
                           {formatPrettyJson(entry.afterJson)}
                         </pre>
                       </div>

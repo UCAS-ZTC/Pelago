@@ -676,8 +676,8 @@
 }
 
 .markdown-light .markdown-body pre {
-  background: #f6f8fa;
-  border: 1px solid rgba(0, 0, 0, 0.08);
+  background: var(--muted);
+  border: 1px solid var(--border);
 }
 
 .markdown-body pre code {
@@ -745,7 +745,7 @@
   word-break: inherit;
 }
 .mermaid-error {
-  color: var(--color-warning, #d29922);
+  color: var(--status-warning-text);
   font-size: 0.85em;
   margin-bottom: 0.5em;
 }

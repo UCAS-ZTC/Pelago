@@ -146,7 +146,7 @@ export function SourceControlActionRecipeRow<ActionId extends AiActionId>({
             </p>
           ) : null}
         </div>
-        <div className="w-full shrink-0 space-y-1 sm:w-[220px]">
+        <div className="w-full min-w-0 max-w-full shrink-0 space-y-1 sm:w-[220px]">
           {isLaunchAction ? (
             <SourceControlActionAgentPicker
               draftScope={draftScope}

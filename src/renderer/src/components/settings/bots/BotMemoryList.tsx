@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { ArrowUpRight, ExternalLink, Pencil, Plus, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
@@ -16,6 +16,8 @@ import {
 } from '../../../../../shared/bot-memory-lines'
 import { botMemoryFactHasWords } from '../../../../../shared/bot-memory-quick-add'
 import { openAppHttpLink } from '@/lib/browser/navigation/app-http-link-open'
+import { isImeOwnedKeyboardEvent } from '@/lib/text-input/ime/ime-composition-keyboard-event'
+import { ImeInput } from '@/lib/text-input/ime/ime-text-field'
 import { toast } from 'sonner'
 import { botErrorMessage } from '@/components/bots/bot-presentation'
 import type { BotHomeFile } from './use-bot-home-file'
@@ -68,6 +70,8 @@ export function BotMemoryList({
 }): React.JSX.Element {
   const t = useTranslate()
   const [quickAdd, setQuickAdd] = useState('')
+  const quickAddInputRef = useRef<HTMLInputElement | null>(null)
+  const refocusFactLineRef = useRef<number | null>(null)
   // An edit names its fact by content: the bot may move or remove lines while the owner types.
   const [editing, setEditing] = useState<BotMemoryFact | null>(null)
   const [draft, setDraft] = useState('')
@@ -98,6 +102,15 @@ export function BotMemoryList({
   const openEdit = (fact: BotMemoryFact): void => {
     setEditing(fact)
     setDraft(fact.text)
+  }
+
+  const cancelEdit = (scope?: HTMLElement | null): void => {
+    if (edited) {
+      refocusFactLineRef.current = edited.line
+    } else {
+      ;(scope?.closest<HTMLElement>('[data-settings-screen]') ?? quickAddInputRef.current)?.focus()
+    }
+    setEditing(null)
   }
 
   const submitQuickAdd = async (): Promise<void> => {
@@ -142,7 +155,17 @@ export function BotMemoryList({
   )
 
   const editor = (
-    <div className="space-y-2 bg-background/80 p-2.5 dark:bg-input/40">
+    <div
+      data-inline-escape-scope=""
+      className="space-y-2 bg-background/80 p-2.5 dark:bg-input/40"
+      onKeyDown={(event) => {
+        if (event.key === 'Escape' && !isImeOwnedKeyboardEvent(event)) {
+          event.preventDefault()
+          event.stopPropagation()
+          cancelEdit(event.currentTarget)
+        }
+      }}
+    >
       <Textarea
         autoFocus
         aria-label={t('settings.bots.memoryFact', 'Memory')}
@@ -151,17 +174,19 @@ export function BotMemoryList({
         rows={2}
         onChange={(event) => setDraft(event.target.value)}
         onKeyDown={(event) => {
-          if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+          if (event.key === 'Enter' && !event.shiftKey && !isImeOwnedKeyboardEvent(event)) {
             event.preventDefault()
             void submitEdit()
-          } else if (event.key === 'Escape' && !event.nativeEvent.isComposing) {
-            event.stopPropagation()
-            setEditing(null)
           }
         }}
       />
       <div className="flex justify-end gap-1">
-        <Button type="button" size="xs" variant="ghost" onClick={() => setEditing(null)}>
+        <Button
+          type="button"
+          size="xs"
+          variant="ghost"
+          onClick={(event) => cancelEdit(event.currentTarget)}
+        >
           {t('settings.bots.cancel', 'Cancel')}
         </Button>
         <Button
@@ -182,9 +207,35 @@ export function BotMemoryList({
 
   return (
     <div className="flex flex-col gap-3.5">
-      <div className="flex h-9 items-center gap-2 rounded-lg border border-border bg-background px-3 shadow-xs transition-colors focus-within:border-ring dark:bg-input/50">
+      <div
+        data-inline-escape-scope={quickAdd !== '' ? '' : undefined}
+        className="flex h-9 items-center gap-2 rounded-lg border border-border bg-background px-3 shadow-xs transition-colors focus-within:border-ring dark:bg-input/50"
+        onKeyDown={(event) => {
+          if (event.key !== 'Escape' || isImeOwnedKeyboardEvent(event)) {
+            return
+          }
+          if (quickAdd !== '') {
+            event.preventDefault()
+            event.stopPropagation()
+            setQuickAdd('')
+            if (event.target === quickAddInputRef.current) {
+              const screen = event.currentTarget.closest<HTMLElement>('[data-settings-screen]')
+              if (screen) {
+                screen.focus()
+              } else {
+                quickAddInputRef.current?.blur()
+              }
+            } else {
+              quickAddInputRef.current?.focus()
+            }
+          } else if (event.target === quickAddInputRef.current) {
+            quickAddInputRef.current?.blur()
+          }
+        }}
+      >
         <Plus className="size-3.5 shrink-0 text-muted-foreground" />
-        <input
+        <ImeInput
+          ref={quickAddInputRef}
           type="text"
           aria-label={t('settings.bots.addMemory', 'Add memory')}
           placeholder={t('settings.bots.addMemoryPlaceholder', 'Remember something new…')}
@@ -192,16 +243,9 @@ export function BotMemoryList({
           readOnly={saving}
           onChange={(event) => setQuickAdd(event.target.value)}
           onKeyDown={(event) => {
-            if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+            if (event.key === 'Enter' && !isImeOwnedKeyboardEvent(event)) {
               event.preventDefault()
               void submitQuickAdd()
-            } else if (event.key === 'Escape' && !event.nativeEvent.isComposing) {
-              if (quickAdd !== '') {
-                event.preventDefault()
-                event.stopPropagation()
-                setQuickAdd('')
-              }
-              event.currentTarget.blur()
             }
           }}
           className="min-w-0 flex-1 bg-transparent text-[13px] text-foreground outline-none placeholder:text-muted-foreground"
@@ -269,6 +313,12 @@ export function BotMemoryList({
               className="group relative px-3 py-2 transition-colors hover:bg-accent/50"
             >
               <button
+                ref={(node) => {
+                  if (node && refocusFactLineRef.current === fact.line) {
+                    refocusFactLineRef.current = null
+                    node.focus()
+                  }
+                }}
                 type="button"
                 className="block w-full text-left text-[13px] leading-[18.5px] text-foreground focus-visible:outline-none"
                 onClick={() => openEdit(fact)}
@@ -284,7 +334,7 @@ export function BotMemoryList({
                   {fact.source ? <FactSource source={fact.source} /> : null}
                 </div>
               ) : null}
-              <div className="pointer-events-none absolute top-1.5 right-2 flex items-center gap-0.5 rounded-md bg-sidebar/90 pl-1.5 opacity-0 backdrop-blur-xs transition-opacity group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100">
+              <div className="pointer-events-none absolute top-1.5 right-2 flex items-center gap-0.5 rounded-md bg-card/95 pl-1.5 opacity-0 backdrop-blur-xs transition-opacity group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100">
                 <Button
                   type="button"
                   variant="muted-field-icon"

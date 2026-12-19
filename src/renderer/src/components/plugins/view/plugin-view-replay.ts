@@ -3,6 +3,7 @@ import type {
   PluginViewReply,
   PluginViewRequest
 } from '../../../../../shared/plugins/view/plugin-view-protocol'
+import { translate } from '@/i18n/i18n'
 import { useAppStore } from '@/store'
 import { usePluginShotReplayStore } from '@/store/plugins/capture/plugin-shot-replay'
 import { usePluginViewCaptureStore } from '@/store/plugins/capture/plugin-view-capture'
@@ -16,7 +17,7 @@ let replays = 0
 
 const NOT_DRAWN = 'replay_not_drawn'
 
-/** For the CLI's error output, like the other view replies; never shown in Orca's UI. */
+/** For the CLI's error output, like the other view replies; never shown in Pelago's UI. */
 function fail(requestId: string, code: string, message: string): PluginViewReply {
   return { requestId, ok: false, code, message }
 }
@@ -76,7 +77,14 @@ export async function replayPluginPanel(
   replays += 1
   usePluginShotReplayStore.getState().show({ tree: parsed.tree, width, id: replays })
   if (!(await waitForSurface(replay.timeoutMs))) {
-    return fail(requestId, NOT_DRAWN, 'Orca did not draw the scenario preview in time.')
+    return fail(
+      requestId,
+      NOT_DRAWN,
+      translate(
+        'pelago.pluginView.replayNotDrawn',
+        'Pelago did not draw the scenario preview in time.'
+      )
+    )
   }
   await waitForColorScheme(wantDark)
   const rect = measurePluginShotReplay()

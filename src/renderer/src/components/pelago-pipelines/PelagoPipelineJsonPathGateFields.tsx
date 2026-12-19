@@ -221,7 +221,7 @@ export function PelagoPipelineJsonPathGateFields({
           return (
             <div
               key={`clause-${idx}`}
-              className="grid grid-cols-1 items-center gap-1.5 sm:grid-cols-[minmax(0,1fr)_5.5rem_minmax(0,1fr)_auto]"
+              className="grid grid-cols-1 items-center gap-1.5 @lg:grid-cols-[minmax(0,1fr)_5.5rem_minmax(0,1fr)_auto]"
             >
               <Input
                 variant="code"
@@ -257,7 +257,7 @@ export function PelagoPipelineJsonPathGateFields({
                 </SelectContent>
               </Select>
               {isUnary ? (
-                <div className="hidden sm:block" />
+                <div className="hidden @lg:block" />
               ) : (
                 <Input
                   variant="code"

@@ -32,7 +32,7 @@ export function PelagoCardsFilterToolbar({
   return (
     <RailPageToolbar
       start={
-        <div className="flex w-max flex-nowrap items-center gap-1">
+        <div className="flex flex-wrap items-center gap-1">
           <Button
             size="xs"
             aria-pressed={ownerFilter === 'all'}
@@ -82,7 +82,7 @@ export function PelagoCardsFilterToolbar({
             onChange={(e) => onSearchChange(e.target.value)}
             placeholder={t('ztc.commandCenter.searchPlaceholder', 'Filter cards…')}
             aria-label={t('ztc.commandCenter.searchAria', 'Filter dashboard cards')}
-            className="w-44"
+            className="min-w-40 flex-1 max-w-xs"
           />
         </RailPageSearch>
       }

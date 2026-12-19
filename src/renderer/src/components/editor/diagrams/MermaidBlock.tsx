@@ -4,7 +4,11 @@ import type mermaidNamespace from 'mermaid'
 import { readableMermaidFlowchartSvg } from '../../../../../shared/document-preview/mermaid-flowchart-contrast'
 import { getMermaidConfig } from './mermaid-config'
 import { sanitizeMermaidSvg } from './mermaid-sanitize'
-import { readMermaidThemeColors } from './mermaid-theme-colors'
+import {
+  lightMermaidThemeVariables,
+  readDocumentThemeSignature,
+  readMermaidThemeColors
+} from './mermaid-theme-colors'
 import { translate } from '@/i18n/i18n'
 import { useTranslate } from '@/i18n/use-translate'
 
@@ -54,6 +58,29 @@ function nextMermaidRenderId(): string {
   return `orcaMermaid${renderSequence}`
 }
 
+function useDocumentThemeSignature(): string {
+  const [signature, setSignature] = useState(readDocumentThemeSignature)
+
+  useEffect(() => {
+    if (typeof document === 'undefined' || typeof MutationObserver === 'undefined') {
+      return
+    }
+    const sync = (): void => {
+      const next = readDocumentThemeSignature()
+      setSignature((prev) => (prev === next ? prev : next))
+    }
+    const observer = new MutationObserver(sync)
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['class', 'style', 'data-pelago-theme', 'data-plugin-theme']
+    })
+    sync()
+    return () => observer.disconnect()
+  }, [])
+
+  return signature
+}
+
 /** Render SVG with a source/error fallback so invalid syntax cannot break the preview. */
 export default function MermaidBlock({
   content,
@@ -65,6 +92,7 @@ export default function MermaidBlock({
   onExpand
 }: MermaidBlockProps): React.JSX.Element {
   const t = useTranslate()
+  const themeSignature = useDocumentThemeSignature()
   const [rendered, setRendered] = useState<{
     content: string
     result: RenderedMermaidDiagram | { error: string }
@@ -90,7 +118,16 @@ export default function MermaidBlock({
         }
         // Initialize inside the serialized task because global Mermaid config can otherwise change between initialization and render.
         const colors = readMermaidThemeColors()
-        mermaid.initialize(getMermaidConfig(isDark, isDark ? colors : undefined))
+        const baseConfig = getMermaidConfig(isDark, colors)
+        const config =
+          !isDark && colors
+            ? {
+                ...baseConfig,
+                theme: 'base' as const,
+                themeVariables: lightMermaidThemeVariables(colors)
+              }
+            : baseConfig
+        mermaid.initialize(config)
         const { svg } = await mermaid.render(renderId, content)
         if (!cancelled) {
           // Sanitize explicitly against XSS even if Mermaid’s internal sanitization changes.
@@ -129,7 +166,7 @@ export default function MermaidBlock({
     return () => {
       cancelled = true
     }
-  }, [content, isDark, renderEnabled])
+  }, [content, isDark, renderEnabled, themeSignature])
 
   useLayoutEffect(() => {
     if (renderEnabled && rendered?.content === content) {

@@ -1,5 +1,5 @@
 // Reusable dialog to create a new Pelago Department (or sub-department) with optional head, members & auto channel sync.
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Building2, Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -13,13 +13,6 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue
-} from '@/components/ui/select'
 import { useTranslate } from '@/i18n/use-translate'
 import { runWithFinally } from '@/lib/run-with-finally'
 import type { Bot } from '../../../../shared/bot-types'
@@ -38,9 +31,15 @@ import {
 } from './PelagoDepartmentCharterField'
 import {
   DepartmentAccentSwatches,
+  DepartmentInspectorSelect,
   DepartmentMemberChipPicker,
   DepartmentOptionsSwitches
 } from './PelagoDepartmentFormControls'
+import {
+  PelagoUnsavedDiscardBanner,
+  setsEqual,
+  usePelagoDirtyDialogGuard
+} from './PelagoUnsavedDiscardGuard'
 import { upsertPelagoDepartment, type PelagoOrgRpcTarget } from './pelago-org-client'
 import { defaultKindOptions } from './pelago-org-display'
 
@@ -70,9 +69,17 @@ export function PelagoDepartmentEditorDialog({
   onSaved: () => Promise<void>
 }): React.JSX.Element {
   const [saving, setSaving] = useState(false)
+  const guard = usePelagoDirtyDialogGuard({ saving, onClose })
   return (
-    <Dialog open={open} onOpenChange={(next) => !next && !saving && onClose()}>
-      <DialogContent size="form" scrollable busy={saving}>
+    <Dialog open={open} onOpenChange={(next) => !next && guard.handleRequestClose()}>
+      <DialogContent
+        size="form"
+        scrollable
+        busy={saving}
+        onEscapeKeyDown={guard.blockDirtyDismiss}
+        onPointerDownOutside={guard.blockDirtyDismiss}
+        className="@container"
+      >
         {open ? (
           <DepartmentCreateForm
             key={`${hostId ?? 'default'}:${initialParentDeptId ?? 'root'}:${(initialMemberIds ?? []).join(',')}`}
@@ -83,8 +90,12 @@ export function PelagoDepartmentEditorDialog({
             departments={departments}
             terms={terms}
             saving={saving}
+            confirmDiscard={guard.confirmDiscard}
+            onDirtyChange={guard.setDirty}
+            onKeepEditing={guard.keepEditing}
             onSavingChange={setSaving}
-            onClose={onClose}
+            onRequestClose={guard.handleRequestClose}
+            onForceClose={guard.handleForceClose}
             onSaved={onSaved}
           />
         ) : null}
@@ -93,18 +104,7 @@ export function PelagoDepartmentEditorDialog({
   )
 }
 
-function DepartmentCreateForm({
-  initialParentDeptId,
-  initialMemberIds,
-  target,
-  bots,
-  departments,
-  terms,
-  saving,
-  onSavingChange,
-  onClose,
-  onSaved
-}: {
+function DepartmentCreateForm(props: {
   initialParentDeptId: string | null
   initialMemberIds: readonly string[]
   target: PelagoOrgRpcTarget
@@ -112,10 +112,30 @@ function DepartmentCreateForm({
   departments: readonly PelagoDepartmentRecord[]
   terms: ResolvedPelagoOrgTerminology
   saving: boolean
+  confirmDiscard: boolean
+  onDirtyChange: (dirty: boolean) => void
+  onKeepEditing: () => void
   onSavingChange: (busy: boolean) => void
-  onClose: () => void
+  onRequestClose: () => void
+  onForceClose: () => void
   onSaved: () => Promise<void>
 }): React.JSX.Element {
+  const {
+    initialParentDeptId,
+    initialMemberIds,
+    target,
+    bots,
+    departments,
+    terms,
+    saving,
+    confirmDiscard,
+    onDirtyChange,
+    onKeepEditing,
+    onSavingChange,
+    onRequestClose,
+    onForceClose,
+    onSaved
+  } = props
   const t = useTranslate()
   const parentChoices = departments.filter(
     (dept) =>
@@ -140,12 +160,30 @@ function DepartmentCreateForm({
   const parentDeptName = parentDeptId
     ? (departments.find((d) => d.deptId === parentDeptId)?.name ?? null)
     : null
-  const [memberIds, setMemberIds] = useState<string[]>(() =>
+  const [initialMembers] = useState<string[]>(() =>
     initialMemberIds.filter((id) => {
       const bot = bots.find((b) => b.id === id)
       return bot && normalizeBotOrg(bot).role !== 'chief'
     })
   )
+  const [memberIds, setMemberIds] = useState<string[]>(initialMembers)
+  const isDirty =
+    name.trim() !== '' ||
+    kind !== 'department' ||
+    kindLabel.trim() !== '' ||
+    parentDeptId !== safeInitialParent ||
+    headBotId !== null ||
+    accentToken !== 'primary' ||
+    !autoSyncChannel ||
+    !promoteHeadToLead ||
+    !autoCharterWhenBlank ||
+    charter.trim() !== '' ||
+    !setsEqual(memberIds, initialMembers)
+
+  useEffect(() => {
+    onDirtyChange(isDirty)
+    return () => onDirtyChange(false)
+  }, [isDirty, onDirtyChange])
 
   const assignableBots = bots.filter((bot) => normalizeBotOrg(bot).role !== 'chief')
   const kindOptions = defaultKindOptions(terms, t)
@@ -212,7 +250,7 @@ function DepartmentCreateForm({
               ? t('ztc.org.dept.createdWithChannel', 'Department and linked channel created.')
               : t('ztc.org.dept.created', 'Department created.')
           )
-          onClose()
+          onForceClose()
         } catch (err) {
           toast.error(err instanceof Error ? err.message : t('ztc.org.saveFailed', 'Save failed.'))
         }
@@ -244,7 +282,7 @@ function DepartmentCreateForm({
         </DialogDescription>
       </DialogHeader>
 
-      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-2.5 @md:grid-cols-2">
         <div className="flex flex-col gap-1">
           <Label htmlFor="pelago-dept-name">{t('ztc.org.dept.nameLabel', 'Name')}</Label>
           <Input
@@ -263,30 +301,18 @@ function DepartmentCreateForm({
             placeholder={t('ztc.org.dept.namePlaceholder', 'e.g. Growth & Media')}
           />
         </div>
-        <div className="flex flex-col gap-1">
-          <Label htmlFor="pelago-dept-kind">{t('ztc.org.dept.kindLabel', 'Unit Type')}</Label>
-          <Select
-            value={kind}
-            onValueChange={(v) => {
-              const next = v as PelagoDepartmentKind
-              setKind(next)
-              if (next !== 'custom') {
-                setKindLabel('')
-              }
-            }}
-          >
-            <SelectTrigger id="pelago-dept-kind" className="w-full" size="sm" density="compact">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {kindOptions.map((opt) => (
-                <SelectItem key={opt.value} value={opt.value}>
-                  {opt.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
+        <DepartmentInspectorSelect
+          id="pelago-dept-kind"
+          label={t('ztc.org.dept.kindLabel', 'Unit Type')}
+          size="sm"
+          value={kind}
+          options={kindOptions}
+          onValueChange={(v) => {
+            const next = v as PelagoDepartmentKind
+            setKind(next)
+            if (next !== 'custom') { setKindLabel('') }
+          }}
+        />
       </div>
 
       {kind === 'custom' ? (
@@ -305,52 +331,35 @@ function DepartmentCreateForm({
         </div>
       ) : null}
 
-      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-        <div className="flex flex-col gap-1">
-          <Label htmlFor="pelago-dept-parent">{t('ztc.org.dept.parentLabel', 'Reports To')}</Label>
-          <Select
-            value={parentDeptId ?? NONE_VALUE}
-            onValueChange={(v) => setParentDeptId(v === NONE_VALUE ? null : v)}
-          >
-            <SelectTrigger id="pelago-dept-parent" className="w-full" size="sm" density="compact">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={NONE_VALUE}>
-                {t('ztc.org.dept.topLevel', 'Top-level ({{chief}} / {{owner}})', {
-                  chief: terms.chiefLabel,
-                  owner: terms.ownerLabel
-                })}
-              </SelectItem>
-              {parentChoices.map((dept) => (
-                <SelectItem key={dept.deptId} value={dept.deptId}>
-                  {dept.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-        <div className="flex flex-col gap-1">
-          <Label htmlFor="pelago-dept-head">
-            {t('ztc.org.dept.headLabel', '{{lead}} (Head)', { lead: terms.leadLabel })}
-          </Label>
-          <Select
-            value={headBotId ?? NONE_VALUE}
-            onValueChange={(v) => setHeadBotId(v === NONE_VALUE ? null : v)}
-          >
-            <SelectTrigger id="pelago-dept-head" className="w-full" size="sm" density="compact">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={NONE_VALUE}>{t('ztc.org.dept.vacantHead', 'Vacant')}</SelectItem>
-              {assignableBots.map((bot) => (
-                <SelectItem key={bot.id} value={bot.id}>
-                  {bot.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
+      <div className="grid grid-cols-1 gap-2.5 @md:grid-cols-2">
+        <DepartmentInspectorSelect
+          id="pelago-dept-parent"
+          label={t('ztc.org.dept.parentLabel', 'Reports To')}
+          size="sm"
+          value={parentDeptId ?? NONE_VALUE}
+          options={[
+            {
+              value: NONE_VALUE,
+              label: t('ztc.org.dept.topLevel', 'Top-level ({{chief}} / {{owner}})', {
+                chief: terms.chiefLabel,
+                owner: terms.ownerLabel
+              })
+            },
+            ...parentChoices.map((dept) => ({ value: dept.deptId, label: dept.name }))
+          ]}
+          onValueChange={(v) => setParentDeptId(v === NONE_VALUE ? null : v)}
+        />
+        <DepartmentInspectorSelect
+          id="pelago-dept-head"
+          label={t('ztc.org.dept.headLabel', '{{lead}} (Head)', { lead: terms.leadLabel })}
+          size="sm"
+          value={headBotId ?? NONE_VALUE}
+          options={[
+            { value: NONE_VALUE, label: t('ztc.org.dept.vacantHead', 'Vacant') },
+            ...assignableBots.map((bot) => ({ value: bot.id, label: bot.name }))
+          ]}
+          onValueChange={(v) => setHeadBotId(v === NONE_VALUE ? null : v)}
+        />
       </div>
 
       <DepartmentAccentSwatches value={accentToken} onChange={setAccentToken} />
@@ -390,8 +399,12 @@ function DepartmentCreateForm({
         onAutoCharterWhenBlankChange={setAutoCharterWhenBlank}
       />
 
+      {confirmDiscard ? (
+        <PelagoUnsavedDiscardBanner onKeepEditing={onKeepEditing} onDiscard={onForceClose} />
+      ) : null}
+
       <DialogFooter>
-        <Button type="button" variant="ghost" disabled={saving} onClick={onClose}>
+        <Button type="button" variant="ghost" disabled={saving} onClick={onRequestClose}>
           {t('ztc.cards.cancel', 'Cancel')}
         </Button>
         <Button type="submit" disabled={saving || !name.trim()}>

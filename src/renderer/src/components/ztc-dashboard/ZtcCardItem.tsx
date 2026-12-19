@@ -195,12 +195,12 @@ export function ZtcCardItem({
       onDragLeave={reorder ? reorder.onDragLeave : undefined}
       onDrop={reorder ? reorder.onDrop : undefined}
       className={cn(
-        'rounded-xl transition-shadow',
+        'h-full rounded-xl transition-shadow',
         card.pinned && 'border-t-2 border-t-border',
         reorder?.isDropTarget && 'ring-2 ring-ring'
       )}
     >
-      <Card size="sm">
+      <Card size="sm" className="flex h-full flex-col">
         <CardHeader>
           <div className="flex items-start justify-between gap-2">
             <div className="flex min-w-0 flex-wrap items-center gap-1.5">

@@ -1,5 +1,5 @@
 // Pelago domain page router serving Home (Ask Chief + Needs-You Inbox + Live Cards), Team (Org/Shared/Playbooks), and Hub Events.
-import { useCallback } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
@@ -8,6 +8,7 @@ import {
   usePelagoTopBarMounted
 } from '@/pelago-shell/pelago-topbar-context'
 import { useAppStore } from '@/store/index'
+import { writePersistedZtcDashboardNavState } from '@/store/slices/ui/ui-slice-task-actions'
 import { PelagoDepartmentMemoriesHubSection } from '../pelago-org/PelagoDepartmentMemoriesHubSection'
 import { PelagoOrgPanel } from '../pelago-org/PelagoOrgPanel'
 import { PelagoPipelinesPanel } from '../pelago-pipelines/PelagoPipelinesPanel'
@@ -25,6 +26,10 @@ import { PelagoPlaybookGuideTab } from './PelagoPlaybookGuideTab'
 import { PelagoSectionTabsBar } from './PelagoSectionTabsBar'
 import { ZtcCardDrillDownView } from './ZtcCardDrillDownView'
 import { openPelagoWelcomeWizard } from './pelago-onboarding-preferences'
+import {
+  readDashboardSectionScrollTop,
+  writeDashboardSectionScrollTop
+} from './pelago-dashboard-session-storage'
 import { usePelagoDashboardState } from './use-pelago-dashboard-state'
 import { usePelagoDashboardEscape } from './use-pelago-dashboard-escape'
 
@@ -36,9 +41,18 @@ export default function ZtcDashboardPage(): React.JSX.Element {
   const setSection = useAppStore((s) => s.setZtcDashboardSection)
   const sharedHubTab = useAppStore((s) => s.ztcSharedHubTab)
   const setSharedHubTab = useAppStore((s) => s.setZtcSharedHubTab)
+  const integrationsSubTab = useAppStore((s) => s.ztcIntegrationsSubTab)
   const closePage = useAppStore((s) => s.closeZtcDashboardPage)
   const openModal = useAppStore((s) => s.openModal)
   const detailsFallback = t('ztc.cards.detailsFallback', 'Card Details')
+
+  useEffect(() => {
+    writePersistedZtcDashboardNavState({
+      ztcDashboardSection: section,
+      ztcSharedHubTab: sharedHubTab,
+      ztcIntegrationsSubTab: integrationsSubTab
+    })
+  }, [integrationsSubTab, section, sharedHubTab])
 
   const state = usePelagoDashboardState(section)
   const {
@@ -76,6 +90,29 @@ export default function ZtcDashboardPage(): React.JSX.Element {
     suppressed: liveDrillDown !== null,
     onEscape: handleDashboardEscape
   })
+
+  const scrollRef = useRef<HTMLDivElement | null>(null)
+  const scrollSectionKey =
+    section === 'shared'
+      ? `${activeHost.hostId}:${section}:${sharedHubTab}`
+      : `${activeHost.hostId}:${section}`
+  const scrollSectionKeyRef = useRef(scrollSectionKey)
+
+  useLayoutEffect(() => {
+    scrollSectionKeyRef.current = scrollSectionKey
+    const el = scrollRef.current
+    if (!el) {
+      return
+    }
+    const targetScrollTop = readDashboardSectionScrollTop(scrollSectionKey)
+    el.scrollTop = targetScrollTop
+    const rafId = requestAnimationFrame(() => {
+      if (scrollRef.current && scrollSectionKeyRef.current === scrollSectionKey) {
+        scrollRef.current.scrollTop = targetScrollTop
+      }
+    })
+    return () => cancelAnimationFrame(rafId)
+  }, [scrollSectionKey])
 
   const openModelRegistry = () => {
     setSharedHubTab('models')
@@ -145,7 +182,7 @@ export default function ZtcDashboardPage(): React.JSX.Element {
               {pageHeader}
               <RailPageToolbar
                 start={
-                  <div className="scrollbar-none min-w-0 overflow-x-auto">
+                  <div className="scrollbar-none min-w-0 flex-1 overflow-x-auto pr-2 [mask-image:linear-gradient(to_right,black_0,black_calc(100%-12px),transparent_100%)] @[38rem]/team-pane:pr-0 @[38rem]/team-pane:[mask-image:none]">
                     <PelagoSectionTabsBar
                       section={section}
                       pendingApprovalCount={state.pendingApprovalCount}
@@ -167,16 +204,25 @@ export default function ZtcDashboardPage(): React.JSX.Element {
             </>
           ) : null}
           <RailPageScroll
-            containerGutter
+            ref={scrollRef}
+            onScroll={(event) =>
+              writeDashboardSectionScrollTop(
+                scrollSectionKeyRef.current,
+                event.currentTarget.scrollTop
+              )
+            }
             className={cn(
               'scrollbar-sleek min-w-0 flex-1 overflow-y-auto',
-              section === 'org' && 'flex flex-col'
+              (section === 'org' || section === 'shared') && 'flex flex-col'
             )}
           >
             <div
               className={cn(
                 'flex flex-col gap-3.5 py-4',
-                section === 'org' && 'min-h-0 flex-1 gap-3 py-3',
+                section === 'org'
+                  ? 'min-h-0 flex-1 gap-3 py-3'
+                  : 'mx-auto w-full max-w-[min(108rem,100%)]',
+                section === 'shared' && 'min-h-full min-w-0 flex-1',
                 RAIL_PAGE_GUTTER_X
               )}
             >
@@ -311,7 +357,7 @@ export default function ZtcDashboardPage(): React.JSX.Element {
         open={liveDrillDown !== null}
         onOpenChange={(o) => !o && state.setActiveDrillDown(null)}
       >
-        <SheetContent side="right">
+        <SheetContent side="right" className="w-full sm:max-w-[min(48rem,56vw)]">
           <SheetTitle className="sr-only">
             {liveDrillDown?.drillDown.title ?? detailsFallback}
           </SheetTitle>

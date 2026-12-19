@@ -15,6 +15,8 @@ import { useTranslate } from '@/i18n/use-translate'
 import { useMountedRef } from '@/hooks/useMountedRef'
 import { useBots } from '@/lib/bot-catalog'
 import { onBotsChanged } from '@/lib/bots-changed-window-event'
+import { hasVisibleOverlay } from '@/lib/overlay-interaction/visible-overlay'
+import { isImeOwnedKeyboardEvent } from '@/lib/text-input/ime/ime-composition-keyboard-event'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import { useAppStore } from '@/store'
 import type {
@@ -32,6 +34,8 @@ import {
 import { PelagoLocalArtifactCreateDialog } from './PelagoLocalArtifactCreateDialog'
 
 type VerdictFilter = 'all' | PelagoVerificationVerdict
+const LOCAL_ARTIFACTS_LIMIT = 200
+const SEARCH_DEBOUNCE_MS = 150
 
 export function PelagoLocalArtifactsView(): React.JSX.Element {
   const t = useTranslate()
@@ -58,6 +62,7 @@ export function PelagoLocalArtifactsView(): React.JSX.Element {
   const [error, setError] = useState<string | null>(null)
   const [verdictFilter, setVerdictFilter] = useState<VerdictFilter>('all')
   const [query, setQuery] = useState('')
+  const [debouncedQuery, setDebouncedQuery] = useState('')
   const [selected, setSelected] = useState<PelagoVerifiedArtifactSummary | null>(null)
   const [confirmDelete, setConfirmDelete] = useState<PelagoVerifiedArtifactSummary | null>(null)
   const [deletingId, setDeletingId] = useState<string | null>(null)
@@ -68,7 +73,7 @@ export function PelagoLocalArtifactsView(): React.JSX.Element {
     setLoading(true)
     setError(null)
     try {
-      const result = await listPelagoVerifiedArtifacts({ limit: 200 }, hostTarget)
+      const result = await listPelagoVerifiedArtifacts({ limit: LOCAL_ARTIFACTS_LIMIT }, hostTarget)
       if (!mountedRef.current || seqRef.current !== seq) {
         return
       }
@@ -108,8 +113,20 @@ export function PelagoLocalArtifactsView(): React.JSX.Element {
   }, [hostId, loadArtifacts])
 
   useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedQuery(query), SEARCH_DEBOUNCE_MS)
+    return () => window.clearTimeout(timer)
+  }, [query])
+
+  useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key !== 'Escape' || event.defaultPrevented || confirmDelete || createOpen) {
+      if (
+        event.key !== 'Escape' ||
+        event.defaultPrevented ||
+        isImeOwnedKeyboardEvent(event) ||
+        hasVisibleOverlay() ||
+        confirmDelete ||
+        createOpen
+      ) {
         return
       }
       const target = event.target
@@ -147,8 +164,9 @@ export function PelagoLocalArtifactsView(): React.JSX.Element {
     return tally
   }, [artifacts])
 
+  const effectiveQuery = query === '' ? '' : debouncedQuery
   const visibleArtifacts = useMemo(() => {
-    const q = query.trim().toLowerCase()
+    const q = effectiveQuery.trim().toLowerCase()
     return artifacts.filter((item) => {
       if (verdictFilter !== 'all' && item.verification.verdict !== verdictFilter) {
         return false
@@ -165,7 +183,7 @@ export function PelagoLocalArtifactsView(): React.JSX.Element {
         item.sourceLabels.some((label) => label.toLowerCase().includes(q))
       )
     })
-  }, [artifacts, botNameById, query, verdictFilter])
+  }, [artifacts, botNameById, effectiveQuery, verdictFilter])
 
   const handleDelete = async (item: PelagoVerifiedArtifactSummary): Promise<void> => {
     if (deletingId !== null) {
@@ -315,20 +333,29 @@ export function PelagoLocalArtifactsView(): React.JSX.Element {
           {loading && artifacts.length === 0 ? (
             <ArtifactsPageSkeleton />
           ) : visibleArtifacts.length > 0 ? (
-            <ul className="divide-y divide-border/50">
-              {visibleArtifacts.map((item) => (
-                <PelagoLocalArtifactRow
-                  key={item.artifactId}
-                  item={item}
-                  producerBotName={
-                    item.producerBotId ? (botNameById.get(item.producerBotId) ?? null) : null
-                  }
-                  deleting={deletingId === item.artifactId}
-                  onInspect={() => setSelected(item)}
-                  onDelete={() => setConfirmDelete(item)}
-                />
-              ))}
-            </ul>
+            <>
+              <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,24rem),1fr))] gap-2.5 px-(--rail-page-gutter)">
+                {visibleArtifacts.map((item) => (
+                  <PelagoLocalArtifactRow
+                    key={item.artifactId}
+                    item={item}
+                    producerBotName={
+                      item.producerBotId ? (botNameById.get(item.producerBotId) ?? null) : null
+                    }
+                    deleting={deletingId === item.artifactId}
+                    onInspect={() => setSelected(item)}
+                    onDelete={() => setConfirmDelete(item)}
+                  />
+                ))}
+              </ul>
+              {artifacts.length >= LOCAL_ARTIFACTS_LIMIT ? (
+                <p className="px-(--rail-page-gutter) pt-3 text-center text-2xs text-muted-foreground">
+                  {t('pelago.artifacts.showingFirstLimit', 'Showing first {{limit}} artifacts', {
+                    limit: LOCAL_ARTIFACTS_LIMIT
+                  })}
+                </p>
+              ) : null}
+            </>
           ) : artifacts.length > 0 ? (
             <PelagoLocalArtifactsNoMatches
               onClear={() => {
@@ -337,14 +364,9 @@ export function PelagoLocalArtifactsView(): React.JSX.Element {
               }}
             />
           ) : !error ? (
-            <div className="flex flex-col items-center">
+            <div className="flex flex-col items-center gap-3 pb-8">
               <PelagoLocalArtifactsEmpty onRefresh={() => void loadArtifacts()} />
-              <Button
-                type="button"
-                size="sm"
-                className="-mt-6 mb-8"
-                onClick={() => setCreateOpen(true)}
-              >
+              <Button type="button" size="sm" onClick={() => setCreateOpen(true)}>
                 <FilePlus2 className="size-3.5" aria-hidden />
                 <span>{t('pelago.artifacts.verifyExtractAction', 'Verify / Extract File')}</span>
               </Button>

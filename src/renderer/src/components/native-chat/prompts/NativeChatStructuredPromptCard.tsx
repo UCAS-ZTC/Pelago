@@ -83,7 +83,7 @@ export function NativeChatStructuredPromptCard({
         {/* No composer follows the strip, so it keeps the card's bottom gutter. */}
         {collapsed ? <NativeChatDockDetachedCardSlot card={joined} /> : null}
         {collapsed ? (
-          <div className="shrink-0 bg-chat-pane pb-4">
+          <div className="shrink-0 bg-chat-pane pb-[calc(1rem+var(--pelago-floating-bar-reserve,0px))]">
             <NativeChatPromptStrip
               card={{ kind: 'question', prompt: structuredQuestionCard(questions).prompt }}
               onExpand={() => setCollapsed(false)}

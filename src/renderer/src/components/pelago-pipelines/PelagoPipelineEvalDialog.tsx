@@ -242,7 +242,10 @@ export function PelagoPipelineEvalDialog({
 
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
-      <DialogContent size="form" className="sm:max-w-2xl">
+      <DialogContent
+        size="form"
+        className="flex max-h-[88dvh] flex-col overflow-hidden sm:max-w-[min(60rem,92vw)]"
+      >
         <DialogHeader>
           <DialogTitle>
             <span className="inline-flex items-center gap-2">
@@ -260,7 +263,7 @@ export function PelagoPipelineEvalDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="scrollbar-sleek flex max-h-[65vh] flex-col gap-3 overflow-y-auto py-1">
+        <div className="scrollbar-sleek flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto py-1">
           <div className="flex flex-col gap-2 rounded-lg border border-[var(--status-success-border)] bg-[var(--status-success-background)] px-3 py-2 text-2xs text-foreground">
             <div className="flex items-center gap-2">
               <ShieldCheck className="size-3.5 shrink-0 text-[var(--status-success)]" aria-hidden />

@@ -11,7 +11,7 @@ export function ButtonKeyHint({
   return (
     <span
       aria-hidden
-      className="ml-1 inline-flex items-center gap-0.5 rounded border border-white/20 px-1.5 py-0.5 text-[10px] font-medium leading-none text-current/80"
+      className="ml-1 inline-flex items-center gap-0.5 rounded border border-current/25 px-1.5 py-0.5 text-[10px] font-medium leading-none text-current/80"
     >
       {modifierLabel ? <span>{modifierLabel}</span> : null}
       <CornerDownLeft className="size-3" />

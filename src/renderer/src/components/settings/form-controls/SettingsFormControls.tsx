@@ -147,8 +147,8 @@ export function SettingsSubsectionHeader({
   className
 }: SettingsSubsectionHeaderProps): React.JSX.Element {
   return (
-    <div className={cn('flex items-start justify-between gap-3', className)}>
-      <div className="space-y-1">
+    <div className={cn('flex flex-wrap items-start justify-between gap-3', className)}>
+      <div className="min-w-0 flex-1 space-y-1">
         <h3 data-settings-group-heading="" className="text-sm font-semibold">
           {title}
         </h3>

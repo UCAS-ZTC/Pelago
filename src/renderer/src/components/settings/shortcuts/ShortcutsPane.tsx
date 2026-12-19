@@ -165,7 +165,7 @@ export function ShortcutsPane(): React.JSX.Element {
   const showPolicy = matchesSettingsSearch(searchQuery, getTerminalShortcutPolicySearchEntry())
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-6 overflow-hidden">
+    <div className="@container flex h-full min-h-0 flex-col gap-6 overflow-hidden">
       <section className="flex min-h-0 flex-1 flex-col space-y-3">
         {showPolicy ? (
           <SettingsGroup>
@@ -200,8 +200,8 @@ export function ShortcutsPane(): React.JSX.Element {
 
         <KeybindingFileDiagnostics diagnostics={keybindingSnapshot?.diagnostics ?? []} />
 
-        {/* Below xl, give the rail only content height and the list the remaining space; equal auto rows can overlap. */}
-        <div className="grid min-h-0 flex-1 gap-6 max-xl:grid-rows-[auto_minmax(0,1fr)] xl:grid-cols-[16rem_minmax(0,1fr)]">
+        {/* Below @4xl, give the rail only content height and the list the remaining space; equal auto rows can overlap. */}
+        <div className="grid min-h-0 flex-1 gap-6 @max-4xl:grid-rows-[auto_minmax(0,1fr)] @4xl:grid-cols-[16rem_minmax(0,1fr)]">
           <ShortcutFilterRail
             searchInputRef={shortcutSearchRef}
             query={shortcutQuery}

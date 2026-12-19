@@ -241,7 +241,7 @@ export function PelagoOfficeSpreadsheetGrid({
         )}
       >
         <table className="w-full border-collapse text-left font-mono text-2xs">
-          <thead className="sticky top-0 z-10 bg-muted/95 backdrop-blur-xs">
+          <thead className="sticky top-0 z-10 bg-muted/95 backdrop-blur-xs reduce-effects:bg-muted">
             <tr>
               <th className="w-10 border-r border-b border-border/70 px-2 py-1.5 text-right text-3xs font-medium text-muted-foreground">
                 #
@@ -259,9 +259,9 @@ export function PelagoOfficeSpreadsheetGrid({
                     key={colIdx}
                     ref={isPrimaryActiveHeader ? activeCellRef : undefined}
                     className={cn(
-                      'max-w-64 truncate border-r border-b border-border/70 px-2.5 py-1.5 font-semibold text-foreground last:border-r-0',
+                      'max-w-96 truncate border-r border-b border-border/70 px-2.5 py-1.5 font-semibold text-foreground last:border-r-0',
                       isActiveHeader &&
-                        'bg-search-match/30 ring-1 ring-inset ring-annotation-highlight'
+                        'bg-search-match/30 ring-1 ring-inset ring-annotation-highlight dark:bg-search-match/20'
                     )}
                     title={header}
                   >
@@ -302,7 +302,7 @@ export function PelagoOfficeSpreadsheetGrid({
                           cellSpan && onSelectSpan ? () => onSelectSpan(cellSpan.spanId) : undefined
                         }
                         className={cn(
-                          'max-w-72 border-r border-border/50 px-2.5 py-1 align-top break-words text-foreground/90 last:border-r-0',
+                          'max-w-[28rem] border-r border-border/50 px-2.5 py-1 align-top break-words text-foreground/90 last:border-r-0',
                           cellSpan && onSelectSpan && 'cursor-pointer',
                           isActiveCell
                             ? 'bg-search-match/35 font-medium ring-2 ring-inset ring-annotation-highlight dark:bg-search-match/25'

@@ -272,7 +272,8 @@ export function PelagoSharedSkillsCard({
             </Button>
           </div>
         ) : sharedSkills.length > 0 ? (
-          <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+          <div className="@container">
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,17rem),1fr))] gap-1.5">
             {sharedSkills.map((skill) => {
               const folderSlug = extractDisplayFolderName(skill.folder)
               return (
@@ -299,6 +300,7 @@ export function PelagoSharedSkillsCard({
                 </button>
               )
             })}
+            </div>
           </div>
         ) : null}
       </div>

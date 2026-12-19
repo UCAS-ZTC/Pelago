@@ -82,7 +82,7 @@ export function renderFloatingTerminalPanelSurface(
       data-floating-terminal-panel
       aria-hidden={!open}
       tabIndex={-1}
-      className={`fixed z-[45] flex min-h-[280px] min-w-[420px] rounded-lg bg-transparent text-card-foreground shadow-[0_4px_12px_rgba(0,0,0,0.16),0_24px_64px_rgba(0,0,0,0.32)] outline-none dark:shadow-[0_8px_20px_rgba(0,0,0,0.35),0_28px_72px_rgba(0,0,0,0.58)] ${open ? 'opacity-100' : 'invisible pointer-events-none opacity-0'}`}
+      className={`fixed z-[45] flex min-h-[280px] max-h-[100dvh] min-w-[420px] max-w-[100vw] rounded-lg bg-transparent text-card-foreground shadow-[0_4px_12px_rgba(0,0,0,0.16),0_24px_64px_rgba(0,0,0,0.32)] outline-none dark:shadow-[0_8px_20px_rgba(0,0,0,0.35),0_28px_72px_rgba(0,0,0,0.58)] ${open ? 'opacity-100' : 'invisible pointer-events-none opacity-0'}`}
       style={{
         visibility: open ? 'visible' : 'hidden',
         left: bounds.left,
@@ -259,17 +259,17 @@ export function renderFloatingTerminalPanelSurface(
                 />
               )}
             </div>
+            {renderFloatingTerminalOrchestrationCard(
+              {
+                visible: showOrchestrationSetup && activeTabType === 'terminal',
+                onDismiss: dismissOrchestrationSetup,
+                onEnable: () => setOrchestrationDialogOpen(true)
+              },
+              t
+            )}
           </div>
         )}
       </WorkspaceTabDragLayer>
-      {renderFloatingTerminalOrchestrationCard(
-        {
-          visible: showOrchestrationSetup && activeTabType === 'terminal',
-          onDismiss: dismissOrchestrationSetup,
-          onEnable: () => setOrchestrationDialogOpen(true)
-        },
-        t
-      )}
       {!maximized && (
         <FloatingTerminalResizeHandles
           bounds={bounds}

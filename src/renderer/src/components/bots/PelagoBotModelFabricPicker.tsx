@@ -1,23 +1,13 @@
-// Model-first two-axis selector: pick a custom BYOK / Local Magpie model first, optionally tune Execution Harness.
+// Model-first two-axis selector: searchable BYOK / Local Magpie model picker + optional Execution Harness.
 import React, { useId, useMemo, useState } from 'react'
-import { AlertTriangle, Layers } from 'lucide-react'
+import { AlertTriangle, ChevronsUpDown, Layers } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectLabel,
-  SelectSeparator,
-  SelectTrigger,
-  SelectValue
-} from '@/components/ui/select'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import {
   DESTRUCTIVE_TEXT_CLASS,
-  modelFabricProtocolLabel,
   modelFabricRouteStrategyLabel,
   modelFabricTargetKey,
   providerNeedsApiKey
@@ -35,7 +25,6 @@ import {
   type ModelFabricSelection
 } from '../../../../shared/model-fabric/model-fabric-schemas'
 import {
-  CUSTOM_PREFIX,
   NATIVE_VALUE,
   decodeBotModelFabricSelection,
   encodeBotModelFabricSelection,
@@ -44,6 +33,7 @@ import {
   resolveModelFabricDefaultCopy
 } from './pelago-bot-model-fabric-helpers'
 import { PelagoBotHarnessSelector } from './PelagoBotHarnessSelector'
+import { PelagoBotModelFabricPickerMenu } from './PelagoBotModelFabricPickerMenu'
 import { useModelFabricProviders } from './use-model-fabric-providers'
 
 function PickerBody({
@@ -73,6 +63,7 @@ function PickerBody({
     hostId,
     target
   })
+  const [pickerOpen, setPickerOpen] = useState(false)
   const [harnessOpen, setHarnessOpen] = useState(false)
   const [manualProviderId, setManualProviderId] = useState<string | null>(null)
   const [manualModelId, setManualModelId] = useState('')
@@ -146,6 +137,22 @@ function PickerBody({
     (isGroup ? activeGroup && !activeGroup.enabled : activeProvider && !activeProvider.enabled)
   )
 
+  const unknownOptionLabel = value
+    ? isGroup
+      ? `${t('pelago.modelFabric.groups.badgePrefix', 'Group')} / ${activeGroup?.label ?? value.modelId}`
+      : `${activeProvider?.label ?? value.providerId} / ${value.modelId}`
+    : null
+
+  const triggerLabel = !value
+    ? defaultCopy.option
+    : matchedGroup
+      ? `${matchedGroup.label} · ${modelFabricRouteStrategyLabel(t, matchedGroup.strategy)}`
+      : matchedModel
+        ? matchedModel.displayName
+          ? `${activeProvider?.label ?? value.providerId} · ${matchedModel.displayName} (${matchedModel.id})`
+          : `${activeProvider?.label ?? value.providerId} · ${matchedModel.id}`
+        : (unknownOptionLabel ?? defaultCopy.option)
+
   const pickBestAgent = (providerId: string, modelId?: string): BotAgent =>
     pickBestBotModelFabricAgent({
       agent,
@@ -159,6 +166,7 @@ function PickerBody({
     })
 
   const handlePrimaryChange = (raw: string) => {
+    setPickerOpen(false)
     const decoded = decodeBotModelFabricSelection(raw)
     if (decoded.kind === 'native') {
       setManualProviderId(null)
@@ -208,9 +216,7 @@ function PickerBody({
         {value ? (
           <Badge variant="secondary">
             <span className="max-w-44 truncate font-mono text-3xs">
-              {isGroup
-                ? `${t('pelago.modelFabric.groups.badgePrefix', 'Group')} / ${activeGroup?.label ?? value.modelId}`
-                : `${activeProvider?.label ?? value.providerId} / ${value.modelId}`}
+              {unknownOptionLabel}
             </span>
           </Badge>
         ) : (
@@ -221,82 +227,41 @@ function PickerBody({
       </div>
 
       <div className="min-w-0 overflow-hidden">
-        <Select value={selectValue} disabled={disabled} onValueChange={handlePrimaryChange}>
-          <SelectTrigger id={selectId} size="xs" density="compact" className="w-full min-w-0">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={NATIVE_VALUE}>{defaultCopy.option}</SelectItem>
-            {value && !knownSelected ? (
-              <SelectItem value={encodeBotModelFabricSelection(value.providerId, value.modelId)}>
-                {isGroup
-                  ? `${t('pelago.modelFabric.groups.badgePrefix', 'Group')} / ${activeGroup?.label ?? value.modelId}`
-                  : `${activeProvider?.label ?? value.providerId} / ${value.modelId}`}
-              </SelectItem>
-            ) : null}
-            {enabledGroups.length > 0 ? (
-              <>
-                <SelectSeparator />
-                <SelectGroup>
-                  <SelectLabel>
-                    <span className="text-3xs">
-                      {t('pelago.modelFabric.groups.pickerHeading', 'Route Groups')}
-                    </span>
-                  </SelectLabel>
-                  {enabledGroups.map((group) => (
-                    <SelectItem
-                      key={group.id}
-                      value={encodeBotModelFabricSelection(
-                        PELAGO_ROUTE_GROUP_PROVIDER_ID,
-                        group.id
-                      )}
-                    >
-                      {`${group.label} · ${modelFabricRouteStrategyLabel(t, group.strategy)}`}
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-              </>
-            ) : null}
-            {enabledProviders.map((provider) => {
-              const groups = provider.models.filter((m) => m.isRouteGroup)
-              const normals = provider.models.filter((m) => !m.isRouteGroup)
-              return (
-                <React.Fragment key={provider.id}>
-                  <SelectSeparator />
-                  <SelectGroup>
-                    <SelectLabel>
-                      <span className="flex w-full items-center justify-between gap-2 text-3xs">
-                        <span className="truncate">{provider.label}</span>
-                        <span className="shrink-0 font-normal text-muted-foreground">
-                          {modelFabricProtocolLabel(t, provider.protocol)}
-                        </span>
-                      </span>
-                    </SelectLabel>
-                    {groups.map((m) => (
-                      <SelectItem
-                        key={m.id}
-                        value={encodeBotModelFabricSelection(provider.id, m.id)}
-                      >
-                        {`${m.id} · ${t('pelago.modelFabric.models.routeGroupBadge', 'Route group')}`}
-                      </SelectItem>
-                    ))}
-                    {normals.map((m) => (
-                      <SelectItem
-                        key={m.id}
-                        value={encodeBotModelFabricSelection(provider.id, m.id)}
-                      >
-                        {m.displayName ? `${m.displayName} (${m.id})` : m.id}
-                      </SelectItem>
-                    ))}
-                    <SelectItem value={`${CUSTOM_PREFIX}${provider.id}`}>
-                      {t('pelago.modelFabric.picker.customModelId', 'Enter custom model ID…')}
-                    </SelectItem>
-                  </SelectGroup>
-                </React.Fragment>
-              )
-            })}
-          </SelectContent>
-        </Select>
+        <Popover open={pickerOpen} onOpenChange={setPickerOpen}>
+          <PopoverTrigger asChild>
+            <Button
+              id={selectId}
+              type="button"
+              role="combobox"
+              aria-expanded={pickerOpen}
+              variant="outline"
+              size="xs"
+              disabled={disabled}
+              className="h-7 w-full min-w-0 justify-between text-left"
+            >
+              <span className="min-w-0 truncate text-xs">{triggerLabel}</span>
+              <ChevronsUpDown className="size-3.5 shrink-0 opacity-60" aria-hidden />
+            </Button>
+          </PopoverTrigger>
+          {pickerOpen ? (
+            <PopoverContent
+              align="start"
+              collisionPadding={8}
+              className="w-[var(--radix-popover-trigger-width)] min-w-64"
+            >
+              <PelagoBotModelFabricPickerMenu
+                selectValue={selectValue}
+                defaultOptionLabel={defaultCopy.option}
+                unknownOptionLabel={unknownOptionLabel}
+                value={value}
+                knownSelected={knownSelected}
+                enabledGroups={enabledGroups}
+                enabledProviders={enabledProviders}
+                onSelect={handlePrimaryChange}
+              />
+            </PopoverContent>
+          ) : null}
+        </Popover>
       </div>
 
       {manualProviderId && enabledProviders.some((p) => p.id === manualProviderId) ? (

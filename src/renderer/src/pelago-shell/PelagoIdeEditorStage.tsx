@@ -2,6 +2,7 @@
 import { Suspense, useMemo, useRef, useState } from 'react'
 import { FileCode2, FileDiff, FilePlus2, FolderOpen, TerminalSquare, X } from 'lucide-react'
 import { usePelagoExperienceMode } from '@/app-shell/appearance/pelago-experience-mode-store'
+import { supportsLinuxTilingWindowMode } from '@/app-shell/chrome/app-window-chrome'
 import { isPairedWebClientWindow } from '@/app-shell/chrome/desktop-window-chrome'
 import { isMacUserAgent } from '@/app-shell/platform/user-agent-platform'
 import { lazyWithRetry as lazy } from '@/app-shell/startup/lazy-with-retry'
@@ -32,8 +33,27 @@ export function PelagoIdeEditorStage({
 }): React.JSX.Element {
   const t = useTranslate()
   const experienceMode = usePelagoExperienceMode()
-  const needsZenWindowControlsInset =
-    experienceMode === 'zen' && !isMacUserAgent() && !isPairedWebClientWindow()
+  const isFullScreen = useAppStore((s) => s.isFullScreen)
+  const linuxTilingWindowMode = useAppStore(
+    (s) => supportsLinuxTilingWindowMode && s.settings?.linuxTilingWindowMode === true
+  )
+  const isZen = experienceMode === 'zen'
+  const isWebClient = isPairedWebClientWindow()
+  const isMac = isMacUserAgent()
+  const needsZenWindowControlsInset = isZen && !isMac && !isWebClient
+  const needsZenMacTrafficLightsInset = isZen && isMac && !isFullScreen && !isWebClient
+  const enableZenWindowDrag = isZen && !isWebClient && !linuxTilingWindowMode
+  const tabBarStyle: React.CSSProperties | undefined =
+    needsZenWindowControlsInset || needsZenMacTrafficLightsInset
+      ? {
+          ...(needsZenWindowControlsInset
+            ? { paddingRight: 'var(--window-controls-width, 0px)' }
+            : {}),
+          ...(needsZenMacTrafficLightsInset
+            ? { paddingLeft: 'calc(80px / var(--ui-zoom-factor, 1))' }
+            : {})
+        }
+      : undefined
   const quickOpenShortcut = useShortcutLabel('worktree.quickOpen')
   const [newFileOpen, setNewFileOpen] = useState(false)
   const openFiles = useAppStore((s) => s.openFiles)
@@ -102,8 +122,9 @@ export function PelagoIdeEditorStage({
         data-pelago-ide-editor-tabs=""
         className={cn(
           'flex h-9 min-h-9 shrink-0 items-center justify-between border-b border-border bg-sidebar/55 select-none',
-          needsZenWindowControlsInset && 'pr-[140px]'
+          enableZenWindowDrag && '[-webkit-app-region:drag]'
         )}
+        style={tabBarStyle}
       >
         <div
           role="tablist"
@@ -133,8 +154,9 @@ export function PelagoIdeEditorStage({
               <div
                 key={file.id}
                 data-pelago-ide-file-tab={file.relativePath}
+                data-pelago-nodrag=""
                 className={cn(
-                  'group relative flex h-full max-w-52 shrink-0 items-center border-r border-border/70 pr-1.5 transition-colors',
+                  'group relative flex h-full max-w-52 shrink-0 items-center border-r border-border/70 pr-1.5 transition-colors [-webkit-app-region:no-drag]',
                   isSelected
                     ? 'bg-background text-foreground before:absolute before:top-0 before:right-0 before:left-0 before:h-0.5 before:bg-primary'
                     : 'text-muted-foreground hover:bg-background/50 hover:text-foreground'
@@ -192,7 +214,10 @@ export function PelagoIdeEditorStage({
           })}
         </div>
 
-        <div className="flex shrink-0 items-center gap-0.5 px-2">
+        <div
+          data-pelago-nodrag=""
+          className="flex shrink-0 items-center gap-0.5 px-2 [-webkit-app-region:no-drag]"
+        >
           <Tooltip>
             <TooltipTrigger asChild>
               <Button

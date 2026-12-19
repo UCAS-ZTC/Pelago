@@ -9,6 +9,7 @@ import {
   type PluginEditorCaptureStatus
 } from '@/components/editor/plugin-editors/plugin-editor-capture-status'
 import { flushEditorFrames } from '@/components/editor/save/flush/editor-pending-flush'
+import { translate } from '@/i18n/i18n'
 import { useAppStore } from '@/store'
 import { usePluginViewCaptureStore } from '@/store/plugins/capture/plugin-view-capture'
 import { nextPaintedFrames, waitForColorScheme } from './plugin-view-panel-settle'
@@ -90,7 +91,10 @@ export async function captureOpenEditor(
     return refuse(
       requestId,
       'editor_flush_failed',
-      'The open editor did not hand over its latest edits, so Orca did not reload it for the shot. Save or wait, then shoot again.'
+      translate(
+        'pelago.pluginView.editorFlushFailed',
+        'The open editor did not hand over its latest edits, so Pelago did not reload it for the shot. Save or wait, then shoot again.'
+      )
     )
   }
   const wantDark = capture.colorScheme === undefined ? null : capture.colorScheme === 'dark'
@@ -126,8 +130,11 @@ export async function captureOpenEditor(
       code: 'editor_failed',
       message:
         frame === 'error'
-          ? 'The editor could not be loaded.'
-          : 'The editor stopped responding to Orca.'
+          ? translate('pelago.pluginView.editorLoadFailed', 'The editor could not be loaded.')
+          : translate(
+              'pelago.pluginView.editorUnresponsive',
+              'The editor stopped responding to Pelago.'
+            )
     }
   }
   const subscription = load.met

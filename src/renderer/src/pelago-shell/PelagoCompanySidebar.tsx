@@ -1,5 +1,5 @@
-// Unified 256px Executive Atelier left sidebar (department-grouped 2-line roster) & 64px collapsible monogram avatar rail.
-import { useMemo } from 'react'
+// Unified 256px Executive Atelier left sidebar (pinned primary nav, searchable/collapsible roster) & 64px monogram rail.
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Brain, Code2, Home, Layers, Network, Zap } from 'lucide-react'
 import { hasMacTrafficLights } from '@/app-shell/chrome/app-window-chrome'
 import { navigateFromRail } from '@/components/app-rail/app-rail-navigation'
@@ -7,23 +7,32 @@ import { openCodeWorkspaceFromRail } from '@/components/app-rail/pelago-code-wor
 import { usePelagoPublishedAttention } from '@/components/app-rail/use-pelago-rail-attention'
 import { usePelagoOrgTerminology } from '@/components/pelago-org/pelago-org-display'
 import { useHostBotNeedsYouMap } from '@/components/pelago-org/pelago-team-sidebar-sorting'
-import { Badge } from '@/components/ui/badge'
 import { useTranslate } from '@/i18n/use-translate'
 import { openBotHomeTab, useBotHomeWorkspaces } from '@/lib/bot-catalog'
 import { openBotGroup, selectActiveBotGroupRoomId } from '@/lib/bot-group-catalog'
-import { botRefKey } from '@/lib/bot-hosts'
 import { cn } from '@/lib/class-names'
 import { useAppStore } from '@/store/index'
 import type { Bot } from '../../../shared/bot-types'
-import { isBotHome } from '../../../shared/bots/bot-homes'
 import type { BotGroup } from '../../../shared/bots/bot-group'
 import type { ExecutionHostId } from '../../../shared/execution-host/execution-host'
 import type { PelagoDepartmentRecord } from '../../../shared/ztc-bots/pelago-department-schema'
 import logo from '../../../../resources/logo.svg'
 import { PelagoCompanySidebarChannelsSection } from './PelagoCompanySidebarChannelsSection'
 import { PelagoCompanySidebarRail, type PelagoPrimaryNavItem } from './PelagoCompanySidebarRail'
+import {
+  PelagoCompanySidebarPinnedNav,
+  PelagoCompanySidebarRoster
+} from './PelagoCompanySidebarRoster'
 import { switchPelagoWorkspaceTier } from './pelago-mode-workspace-memory'
-import { PelagoSidebarEmployeesSection } from './PelagoSidebarEmployeeInspectorSheet'
+import {
+  buildUnreadBotKeyMap,
+  filterSidebarChannelGroups,
+  filterSidebarRosterGroups,
+  loadCollapsedSidebarDepts,
+  readSidebarScrollTop,
+  saveCollapsedSidebarDepts,
+  writeSidebarScrollTop
+} from './pelago-sidebar-scale-state'
 import { PelagoSidebarFooter } from './PelagoSidebarFooter'
 import { groupPelagoRosterBots } from './PelagoSidebarRosterRows'
 
@@ -91,18 +100,45 @@ export function PelagoCompanySidebar({
   const attention = usePelagoPublishedAttention()
   const needsYouByBotId = useHostBotNeedsYouMap(bots)
   const homeWorkspaces = useBotHomeWorkspaces(bots, groups)
-  const unreadByBotKey = useMemo(() => {
-    const map = new Map<string, boolean>()
-    for (const bot of bots) {
-      if (homeWorkspaces.some((entry) => isBotHome(entry, bot) && entry.isUnread)) {
-        map.set(botRefKey(bot), true)
+  const unreadByBotKey = useMemo(
+    () => buildUnreadBotKeyMap(bots, homeWorkspaces),
+    [bots, homeWorkspaces]
+  )
+
+  const [searchQuery, setSearchQuery] = useState('')
+  const [collapsedGroupIds, setCollapsedGroupIds] = useState<Set<string>>(() =>
+    loadCollapsedSidebarDepts()
+  )
+  const scrollRef = useRef<HTMLDivElement | null>(null)
+
+  const toggleCollapseGroup = useCallback((groupId: string) => {
+    setCollapsedGroupIds((prev) => {
+      const next = new Set(prev)
+      if (!next.delete(groupId)) {
+        next.add(groupId)
       }
+      return next
+    })
+  }, [])
+
+  useEffect(() => {
+    saveCollapsedSidebarDepts(collapsedGroupIds)
+  }, [collapsedGroupIds])
+
+  useLayoutEffect(() => {
+    if (mode === 'rail' && !inDrawer) {
+      return
     }
-    return map
-  }, [bots, homeWorkspaces])
+    const el = scrollRef.current
+    if (el) {
+      el.scrollTop = readSidebarScrollTop(hostId, 'expanded')
+    }
+  }, [hostId, inDrawer, mode])
 
   const macInset = !isWebClient && hasMacTrafficLights && !isFullScreen
   const companyName = terms.companyName.trim() || 'Pelago'
+  const showSearch = bots.length + groups.length >= 8 || searchQuery.length > 0
+  const isSearching = searchQuery.trim().length > 0
 
   const rosterGroups = useMemo(
     () =>
@@ -116,6 +152,14 @@ export function PelagoCompanySidebar({
         departments
       ),
     [bots, departments, deptNameById, t]
+  )
+  const visibleRosterGroups = useMemo(
+    () => filterSidebarRosterGroups(rosterGroups, searchQuery),
+    [rosterGroups, searchQuery]
+  )
+  const visibleChannelGroups = useMemo(
+    () => filterSidebarChannelGroups(groups, searchQuery),
+    [groups, searchQuery]
   )
   const flatSortedBots = useMemo(() => rosterGroups.flatMap((group) => group.bots), [rosterGroups])
 
@@ -244,7 +288,7 @@ export function PelagoCompanySidebar({
       data-pelago-in-drawer={inDrawer ? '' : undefined}
       aria-label={t('pelago.sidebar.aria', 'Company workspace navigation')}
       className={cn(
-        'flex h-full w-64 shrink-0 flex-col bg-sidebar text-sidebar-foreground select-none',
+        'flex h-full w-[clamp(13.5rem,17vw,16rem)] shrink-0 flex-col bg-sidebar text-sidebar-foreground select-none',
         (inDrawer || isEngineeringMode) && 'border-r border-sidebar-border'
       )}
     >
@@ -274,77 +318,75 @@ export function PelagoCompanySidebar({
         </button>
       </div>
 
-      <div className="scrollbar-sleek flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-2.5 py-2">
-        <nav className="flex flex-col gap-0.5" aria-label={t('pelago.sidebar.primaryAria', 'Main')}>
-          {primaryItems.map((item) => {
-            const Icon = item.icon
-            return (
-              <button
-                key={item.id}
-                type="button"
-                data-pelago-nav={item.id}
-                aria-current={item.active ? 'page' : undefined}
-                onClick={item.onClick}
-                className={cn(
-                  'flex h-8 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring',
-                  item.active
-                    ? 'bg-sidebar-accent text-sidebar-accent-foreground shadow-2xs ring-1 ring-border/75'
-                    : 'text-sidebar-foreground/85 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground'
-                )}
-              >
-                <Icon className="size-3.5 shrink-0 opacity-85" aria-hidden />
-                <span className="min-w-0 flex-1 truncate">{item.label}</span>
-                {item.badge ? (
-                  <Badge variant="secondary">{item.badge}</Badge>
-                ) : item.meta ? (
-                  <span
-                    className={cn(
-                      'text-3xs tabular-nums',
-                      item.active
-                        ? 'text-sidebar-accent-foreground/90'
-                        : 'text-sidebar-foreground/75'
-                    )}
-                  >
-                    {item.meta}
-                  </span>
-                ) : null}
-              </button>
-            )
-          })}
-        </nav>
+      <PelagoCompanySidebarPinnedNav
+        primaryItems={primaryItems}
+        showSearch={showSearch}
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+      />
 
-        <PelagoSidebarEmployeesSection
-          hostId={hostId}
-          bots={bots}
-          rosterGroups={rosterGroups}
-          departments={departments}
-          terms={terms}
-          activeView={activeView}
-          activeBotId={activeBotId}
-          needsYouByBotId={needsYouByBotId}
-          unreadByBotKey={unreadByBotKey}
-          onOpenBot={(bot) =>
-            runNav(() => {
-              void openBotHomeTab(bot)
-            }, onAfterNavigate)
-          }
-          onHireClick={() => navAndClose(() => useAppStore.getState().openModal('bot-templates'))}
-          onAfterNavigate={onAfterNavigate}
-        />
+      <div
+        ref={scrollRef}
+        data-pelago-sidebar-scroll=""
+        onScroll={(event) => writeSidebarScrollTop(hostId, 'expanded', event.currentTarget.scrollTop)}
+        className="scrollbar-sleek flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-2.5 py-2"
+      >
+        {isSearching && visibleRosterGroups.length === 0 && visibleChannelGroups.length === 0 ? (
+          <div className="flex flex-col items-center gap-1.5 rounded-lg border border-dashed border-sidebar-border/80 px-3 py-4 text-center text-2xs text-sidebar-foreground/65">
+            <span>{t('pelago.sidebar.noFilterMatches', 'No matching employees or channels')}</span>
+            <button
+              type="button"
+              onClick={() => setSearchQuery('')}
+              className="text-3xs font-medium text-primary hover:underline"
+            >
+              {t('pelago.sidebar.clearFilter', 'Clear filter')}
+            </button>
+          </div>
+        ) : (
+          <>
+            {!isSearching || visibleRosterGroups.length > 0 ? (
+              <PelagoCompanySidebarRoster
+                hostId={hostId}
+                bots={bots}
+                rosterGroups={visibleRosterGroups}
+                departments={departments}
+                terms={terms}
+                activeView={activeView}
+                activeBotId={activeBotId}
+                needsYouByBotId={needsYouByBotId}
+                unreadByBotKey={unreadByBotKey}
+                collapsedGroupIds={collapsedGroupIds}
+                isSearching={isSearching}
+                onToggleCollapseGroup={toggleCollapseGroup}
+                onOpenBot={(bot) =>
+                  runNav(() => {
+                    void openBotHomeTab(bot)
+                  }, onAfterNavigate)
+                }
+                onHireClick={() =>
+                  navAndClose(() => useAppStore.getState().openModal('bot-templates'))
+                }
+                onAfterNavigate={onAfterNavigate}
+              />
+            ) : null}
 
-        <PelagoCompanySidebarChannelsSection
-          hostId={hostId}
-          bots={bots}
-          groups={groups}
-          terms={terms}
-          activeView={activeView}
-          resolvedActiveGroupId={resolvedActiveGroupId}
-          onOpenGroup={(group) =>
-            runNav(() => {
-              void openBotGroup(group)
-            }, onAfterNavigate)
-          }
-        />
+            {!isSearching || visibleChannelGroups.length > 0 ? (
+              <PelagoCompanySidebarChannelsSection
+                hostId={hostId}
+                bots={bots}
+                groups={visibleChannelGroups}
+                terms={terms}
+                activeView={activeView}
+                resolvedActiveGroupId={resolvedActiveGroupId}
+                onOpenGroup={(group) =>
+                  runNav(() => {
+                    void openBotGroup(group)
+                  }, onAfterNavigate)
+                }
+              />
+            ) : null}
+          </>
+        )}
       </div>
 
       <PelagoSidebarFooter

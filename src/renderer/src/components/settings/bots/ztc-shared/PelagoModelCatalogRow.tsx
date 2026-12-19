@@ -1,5 +1,5 @@
 // Single interactive row in the Pelago model catalog classification table.
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { RotateCcw, Tags, Trash2 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -38,7 +38,7 @@ export type ModelRowPatch = {
   note?: string | null
 }
 
-export function PelagoModelCatalogRow({
+function PelagoModelCatalogRowBase({
   entry,
   busy,
   offline,
@@ -54,6 +54,7 @@ export function PelagoModelCatalogRow({
   const t = useTranslate()
   const radioRefs = useRef<(HTMLButtonElement | null)[]>([])
   const [noteDraft, setNoteDraft] = useState(entry.note ?? '')
+  const [specOpen, setSpecOpen] = useState(false)
 
   const readOnly = busy || Boolean(offline)
   const agentLabel = tuiAgentDisplayName(entry.agent) ?? entry.agent
@@ -62,6 +63,13 @@ export function PelagoModelCatalogRow({
   useEffect(() => {
     setNoteDraft(entry.note ?? '')
   }, [entry.note])
+
+  const handleBillingSave = useCallback(
+    (patch: ModelRowPatch) => {
+      onPatch(entry, patch)
+    },
+    [entry, onPatch]
+  )
 
   const commitNote = (): void => {
     if (readOnly) {
@@ -124,14 +132,14 @@ export function PelagoModelCatalogRow({
           <div className="min-w-0 space-y-0.5">
             <div className="flex flex-wrap items-center gap-1">
               <span
-                className="max-w-44 truncate text-xs font-medium text-foreground"
+                className="max-w-[16rem] truncate text-xs font-medium text-foreground xl:max-w-[24rem]"
                 title={entry.key}
               >
                 {entry.displayName}
               </span>
               {entry.providerId ? (
                 <Badge variant="outline">
-                  <span className="max-w-24 truncate font-mono text-3xs">
+                  <span className="max-w-[10rem] truncate font-mono text-3xs">
                     {entry.providerId === PELAGO_ROUTE_GROUP_PROVIDER_ID
                       ? t('pelago.modelFabric.groupBadge', 'Group')
                       : entry.providerId}
@@ -165,7 +173,7 @@ export function PelagoModelCatalogRow({
               ) : null}
             </div>
             <div
-              className="max-w-52 truncate font-mono text-3xs text-muted-foreground"
+              className="max-w-[16rem] truncate font-mono text-3xs text-muted-foreground xl:max-w-[24rem]"
               title={`${agentLabel} · ${entry.modelId}`}
             >
               {agentLabel} · {entry.modelId}
@@ -217,7 +225,7 @@ export function PelagoModelCatalogRow({
       </td>
 
       <td className="border-b border-border/60 px-2 py-2">
-        <Popover>
+        <Popover open={specOpen} onOpenChange={setSpecOpen}>
           <PopoverTrigger asChild>
             <Button
               type="button"
@@ -227,7 +235,7 @@ export function PelagoModelCatalogRow({
               aria-label={t('ztc.modelRegistry.specialty.aria', 'Specialties for {{model}}', {
                 model: entry.displayName
               })}
-              className="max-w-44 justify-start text-left"
+              className="max-w-[16rem] justify-start text-left xl:max-w-[24rem]"
             >
               <Tags className="size-3 shrink-0 text-muted-foreground" aria-hidden="true" />
               {entry.specialties.length === 0 ? (
@@ -241,31 +249,37 @@ export function PelagoModelCatalogRow({
               )}
             </Button>
           </PopoverTrigger>
-          <PopoverContent align="start" collisionPadding={8} className="w-56">
-            <div className="space-y-2 p-3">
-              <p className="text-2xs font-medium text-foreground">
-                {t('ztc.modelRegistry.specialty.pickTitle', 'Specialty tags')}
-              </p>
-              <div className="grid grid-cols-2 gap-1.5">
-                {PELAGO_MODEL_SPECIALTIES.map((spec) => {
-                  const checked = entry.specialties.includes(spec)
-                  return (
-                    <label
-                      key={spec}
-                      className="flex cursor-pointer items-center gap-1.5 text-2xs text-foreground"
-                    >
-                      <Checkbox
-                        checked={checked}
-                        aria-disabled={readOnly || undefined}
-                        onCheckedChange={() => toggleSpecialty(spec)}
-                      />
-                      <span className="truncate">{pelagoSpecialtyLabel(t, spec)}</span>
-                    </label>
-                  )
-                })}
+          {specOpen ? (
+            <PopoverContent
+              align="start"
+              collisionPadding={8}
+              className="w-56 max-w-[calc(100vw-1rem)]"
+            >
+              <div className="space-y-2 p-3">
+                <p className="text-2xs font-medium text-foreground">
+                  {t('ztc.modelRegistry.specialty.pickTitle', 'Specialty tags')}
+                </p>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {PELAGO_MODEL_SPECIALTIES.map((spec) => {
+                    const checked = entry.specialties.includes(spec)
+                    return (
+                      <label
+                        key={spec}
+                        className="flex cursor-pointer items-center gap-1.5 text-2xs text-foreground"
+                      >
+                        <Checkbox
+                          checked={checked}
+                          aria-disabled={readOnly || undefined}
+                          onCheckedChange={() => toggleSpecialty(spec)}
+                        />
+                        <span className="truncate">{pelagoSpecialtyLabel(t, spec)}</span>
+                      </label>
+                    )
+                  })}
+                </div>
               </div>
-            </div>
-          </PopoverContent>
+            </PopoverContent>
+          ) : null}
         </Popover>
       </td>
 
@@ -274,7 +288,7 @@ export function PelagoModelCatalogRow({
           entry={entry}
           readOnly={readOnly}
           offline={offline}
-          onSave={(patch) => onPatch(entry, patch)}
+          onSave={handleBillingSave}
         />
       </td>
 
@@ -328,3 +342,5 @@ export function PelagoModelCatalogRow({
     </tr>
   )
 }
+
+export const PelagoModelCatalogRow = React.memo(PelagoModelCatalogRowBase)

@@ -231,7 +231,9 @@ export function PelagoOrgUnassignedPool({
       }}
       className={cn(
         'flex shrink-0 flex-col gap-2 border-t border-border/70 bg-card/95 transition-colors motion-reduce:transition-none',
-        bots.length > 0 ? 'px-3.5 py-2.5' : 'min-h-10 justify-center px-3.5 py-2',
+        bots.length > 0
+          ? 'px-3.5 pt-2.5 pb-[calc(0.625rem+var(--pelago-floating-bar-reserve,0px))]'
+          : 'min-h-10 justify-center px-3.5 pt-2 pb-[calc(0.5rem+var(--pelago-floating-bar-reserve,0px))]',
         dropActive && 'border-primary bg-primary/5 ring-2 ring-inset ring-primary/30'
       )}
     >

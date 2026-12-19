@@ -118,7 +118,7 @@ export function NotificationSoundSection({
         disabled={!notificationsEnabled || isPickingSound}
         onValueChange={(value) => void handleSoundSelect(value as NotificationSoundSelectValue)}
       >
-        <SelectTrigger className="w-full max-w-[360px]" size="sm">
+        <SelectTrigger className="w-full max-w-md" size="sm">
           <SelectValue
             placeholder={t(
               'auto.components.settings.NotificationsPane.c258cb96dc',

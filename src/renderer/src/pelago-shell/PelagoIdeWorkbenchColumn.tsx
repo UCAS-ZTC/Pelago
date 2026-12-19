@@ -1,5 +1,5 @@
 // Stable center workspace column hosting Top Code Editor, Bottom Integrated Terminal Dock (zero-unmount PTY), and active pages.
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { cn } from '@/lib/class-names'
 import { useAppStore } from '@/store/index'
 import { PelagoIdeBottomAuxPanel, PelagoIdeBottomDockHeader } from './PelagoIdeBottomDock'
@@ -28,6 +28,26 @@ export function PelagoIdeWorkbenchColumn({
 }): React.JSX.Element {
   const keepAliveTarget = usePelagoIdeKeepAliveTarget()
   const dedicatedEditorActive = showDedicatedIdeEditor ?? showCursorIdeLayout
+  const [columnHeight, setColumnHeight] = useState(0)
+
+  useEffect(() => {
+    const el = pageColumnRef.current
+    if (!showCursorIdeLayout || !el || typeof ResizeObserver === 'undefined') {
+      return undefined
+    }
+    const update = (height: number) => setColumnHeight(Math.round(height))
+    update(el.getBoundingClientRect().height)
+    const observer = new ResizeObserver((entries) => {
+      const entry = entries[0]
+      if (entry) {
+        update(entry.contentRect.height)
+      }
+    })
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [pageColumnRef, showCursorIdeLayout])
+  const maxBottomHeight = columnHeight > 0 ? Math.max(130, columnHeight - 120) : 520
+  const clampedBottomHeight = Math.min(ideLayout.bottomHeight, maxBottomHeight)
 
   // When switching from Engineering Mode to Company Mode's code view, project open IDE files into unified tabs.
   useEffect(() => {
@@ -86,14 +106,15 @@ export function PelagoIdeWorkbenchColumn({
         }
         style={
           showCursorIdeLayout && ideLayout.bottomOpen && !ideLayout.bottomMaximized
-            ? { height: ideLayout.bottomHeight }
+            ? { height: clampedBottomHeight }
             : undefined
         }
       >
         {showCursorIdeLayout && ideLayout.bottomOpen ? (
           <PelagoIdeBottomDockHeader
             activeTab={ideLayout.bottomTab}
-            height={ideLayout.bottomHeight}
+            height={clampedBottomHeight}
+            maxHeight={maxBottomHeight}
             maximized={ideLayout.bottomMaximized}
           />
         ) : null}

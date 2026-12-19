@@ -214,7 +214,7 @@ export function TerminalAdvancedSection({
             'Characters treated as word boundaries for double-click selection, including space.'
           )}
           control={
-            <div className="flex w-56 flex-col items-end gap-1">
+            <div className="flex w-full min-w-0 max-w-56 flex-col items-end gap-1 sm:w-56">
               <div className="flex w-full items-center gap-1">
                 <Input
                   aria-label={wordSeparatorsLabel}

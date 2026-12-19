@@ -53,10 +53,10 @@ export default function WorkspaceKanbanDrawerHeader({
 }: WorkspaceKanbanDrawerHeaderProps): React.JSX.Element {
   const t = useTranslate()
   return (
-    <>
-      <SheetHeader className="border-b border-worktree-sidebar-border px-4 py-3 pr-32">
-        {/* SheetTitle renders the aria-labelledby h2; the input must be its sibling for valid markup. */}
-        <div className="flex items-center gap-2">
+    <SheetHeader className="border-b border-worktree-sidebar-border px-4 py-3">
+      {/* SheetTitle renders the aria-labelledby h2; the input must be its sibling for valid markup. */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
           <SheetTitle className="flex shrink-0 items-center gap-2 text-sm">
             <span>
               {t(
@@ -85,41 +85,43 @@ export default function WorkspaceKanbanDrawerHeader({
             onClose={onClose}
           />
         </div>
-        <SheetDescription className="sr-only">
-          {t(
-            'auto.components.sidebar.WorkspaceKanbanDrawerHeader.e1a34450fc',
-            'Organize workspaces by status and open workspace cards.'
-          )}
-        </SheetDescription>
-      </SheetHeader>
-
-      <div className="absolute right-3 top-2.5 flex items-center gap-1">
-        <SidebarFilter
-          preserveWorkspaceBoardOpen
-          tooltipSide="top"
-          contentSide="bottom"
-          onMenuOpenChange={onFilterMenuOpenChange}
-        />
-        <WorkspaceKanbanSettingsMenu
-          workspaceStatuses={workspaceStatuses}
-          syncTaskStatusFromWorkspaceBoard={syncTaskStatusFromWorkspaceBoard}
-          onSyncTaskStatusFromWorkspaceBoardChange={onSyncTaskStatusFromWorkspaceBoardChange}
-          onRenameStatus={onRenameStatus}
-          onChangeStatusColor={onChangeStatusColor}
-          onChangeStatusIcon={onChangeStatusIcon}
-          onMoveStatus={onMoveStatus}
-          onRemoveStatus={onRemoveStatus}
-          onAddStatus={onAddStatus}
-        />
-        <Button
-          variant="ghost"
-          size="icon-xs"
-          aria-label={t('auto.components.sidebar.WorkspaceKanbanDrawerHeader.f369f5c5a3', 'Close')}
-          onClick={onClose}
-        >
-          <X className="size-3.5" />
-        </Button>
+        <div className="flex shrink-0 items-center gap-1">
+          <SidebarFilter
+            preserveWorkspaceBoardOpen
+            tooltipSide="top"
+            contentSide="bottom"
+            onMenuOpenChange={onFilterMenuOpenChange}
+          />
+          <WorkspaceKanbanSettingsMenu
+            workspaceStatuses={workspaceStatuses}
+            syncTaskStatusFromWorkspaceBoard={syncTaskStatusFromWorkspaceBoard}
+            onSyncTaskStatusFromWorkspaceBoardChange={onSyncTaskStatusFromWorkspaceBoardChange}
+            onRenameStatus={onRenameStatus}
+            onChangeStatusColor={onChangeStatusColor}
+            onChangeStatusIcon={onChangeStatusIcon}
+            onMoveStatus={onMoveStatus}
+            onRemoveStatus={onRemoveStatus}
+            onAddStatus={onAddStatus}
+          />
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            aria-label={t(
+              'auto.components.sidebar.WorkspaceKanbanDrawerHeader.f369f5c5a3',
+              'Close'
+            )}
+            onClick={onClose}
+          >
+            <X className="size-3.5" />
+          </Button>
+        </div>
       </div>
-    </>
+      <SheetDescription className="sr-only">
+        {t(
+          'auto.components.sidebar.WorkspaceKanbanDrawerHeader.e1a34450fc',
+          'Organize workspaces by status and open workspace cards.'
+        )}
+      </SheetDescription>
+    </SheetHeader>
   )
 }

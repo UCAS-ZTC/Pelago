@@ -34,13 +34,15 @@ export function PelagoIdeBottomDockHeader({
 }): React.JSX.Element {
   const t = useTranslate()
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([])
+  const clampedMaxHeight = Math.max(130, maxHeight)
+  const clampedHeight = Math.min(clampedMaxHeight, Math.max(130, height))
 
   const resizeHandlers = usePelagoIdePaneResize({
     orientation: 'vertical',
     direction: -1,
-    value: height,
+    value: clampedHeight,
     min: 130,
-    max: Math.max(130, maxHeight),
+    max: clampedMaxHeight,
     onPreview: (next) => setPelagoIdeBottomHeight(next, false),
     onCommit: (next) => setPelagoIdeBottomHeight(next, true)
   })
@@ -82,9 +84,9 @@ export function PelagoIdeBottomDockHeader({
           role="separator"
           tabIndex={0}
           aria-orientation="horizontal"
-          aria-valuenow={height}
+          aria-valuenow={clampedHeight}
           aria-valuemin={130}
-          aria-valuemax={Math.max(130, maxHeight)}
+          aria-valuemax={clampedMaxHeight}
           aria-label={t('pelago.ide.resizeBottomPanel', 'Resize bottom terminal panel')}
           onMouseDown={resizeHandlers.onMouseDown}
           onKeyDown={resizeHandlers.onKeyDown}

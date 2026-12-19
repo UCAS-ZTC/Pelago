@@ -4,7 +4,8 @@ import { AlertTriangle, ExternalLink, Play, RefreshCw } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
-import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
+import { useIntlLocale, useTranslate, type Translate } from '@/i18n/use-translate'
+import { formatPelagoUiError } from '@/lib/pelago-user-error'
 import { runWithFinally } from '@/lib/run-with-finally'
 import { useAppStore } from '@/store'
 import type { ZtcEventDispatchRecord, ZtcEventTrace } from '../../../../shared/ztc-events/ztc-event-types'
@@ -35,6 +36,43 @@ function dispatchBadgeVariant(
     return 'warning'
   }
   return 'secondary'
+}
+
+function labelDispatchActionKind(
+  actionKind: ZtcEventDispatchRecord['actionKind'],
+  t: Translate
+): string {
+  switch (actionKind) {
+    case 'wake_bot':
+      return t('ztc.events.trace.actionKind.wake_bot', 'Wake Employee')
+    case 'patch_card':
+      return t('ztc.events.trace.actionKind.patch_card', 'Patch Chart Card')
+    case 'upsert_card':
+      return t('ztc.events.trace.actionKind.upsert_card', 'Update Card')
+    case 'run_automation':
+      return t('ztc.events.trace.actionKind.run_automation', 'Run Routine')
+    case 'run_command':
+      return t('ztc.events.trace.actionKind.run_command', 'Run Command')
+    case 'emit_event':
+      return t('ztc.events.trace.actionKind.emit_event', 'Emit Event')
+    case 'notify_im':
+      return t('ztc.events.trace.actionKind.notify_im', 'IM Alert')
+    case 'run_pipeline':
+      return t('ztc.events.trace.actionKind.run_pipeline', 'Run SOP Pipeline')
+    case 'guard':
+      return t('ztc.events.trace.actionKind.guard', 'Guard')
+  }
+}
+
+function labelDispatchStatus(status: ZtcEventDispatchRecord['status'], t: Translate): string {
+  switch (status) {
+    case 'ok':
+      return t('ztc.events.trace.status.ok', 'Succeeded')
+    case 'failed':
+      return t('ztc.events.trace.status.failed', 'Failed')
+    case 'skipped':
+      return t('ztc.events.trace.status.skipped', 'Skipped')
+  }
 }
 
 export function ZtcEventTraceSheet({
@@ -69,9 +107,11 @@ export function ZtcEventTraceSheet({
           setError(null)
         } catch (err) {
           setError(
-            err instanceof Error
-              ? err.message
-              : t('ztc.events.trace.loadFailed', 'Failed to load event trace.')
+            formatPelagoUiError(
+              err,
+              t,
+              t('ztc.events.trace.loadFailed', 'Failed to load event trace.')
+            )
           )
         }
       },
@@ -92,9 +132,11 @@ export function ZtcEventTraceSheet({
           onReplayed?.(res.event.correlationId)
         } catch (err) {
           setError(
-            err instanceof Error
-              ? err.message
-              : t('ztc.events.trace.replayFailed', 'Replay failed.')
+            formatPelagoUiError(
+              err,
+              t,
+              t('ztc.events.trace.replayFailed', 'Replay failed.')
+            )
           )
         }
       },
@@ -111,7 +153,7 @@ export function ZtcEventTraceSheet({
         }
       }}
     >
-      <SheetContent side="right">
+      <SheetContent side="right" className="flex w-full flex-col sm:max-w-[min(48rem,92vw)]">
         <SheetTitle className="sr-only">
           {t('ztc.events.trace.srTitle', 'Event Causal Trace')}
         </SheetTitle>
@@ -243,9 +285,11 @@ export function ZtcEventTraceSheet({
                                 {dsp.ruleName} → {dsp.routeName}
                               </span>
                               <div className="flex items-center gap-1">
-                                <Badge variant="referenceLabel">{dsp.actionKind}</Badge>
+                                <Badge variant="referenceLabel" title={dsp.actionKind}>
+                                  {labelDispatchActionKind(dsp.actionKind, t)}
+                                </Badge>
                                 <Badge variant={dispatchBadgeVariant(dsp.status)}>
-                                  {dsp.status}
+                                  {labelDispatchStatus(dsp.status, t)}
                                 </Badge>
                               </div>
                             </div>
@@ -278,7 +322,11 @@ export function ZtcEventTraceSheet({
                                 </Button>
                               </div>
                             ) : null}
-                            {dsp.error ? <div className="text-destructive">{dsp.error}</div> : null}
+                            {dsp.error ? (
+                              <div className="text-destructive">
+                                {formatPelagoUiError(dsp.error, t)}
+                              </div>
+                            ) : null}
                           </div>
                         )
                       })

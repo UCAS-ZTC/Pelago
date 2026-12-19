@@ -1,11 +1,18 @@
 // Input owns departure from following; layout and application writes also produce scroll events.
 
 import { createContext, useCallback, useMemo } from 'react'
+import { isImeOwnedKeyboardEvent } from '@/lib/text-input/ime/ime-composition-keyboard-event'
 import {
+  geometryOf,
   readerGestureDirection,
   readerGestureLeavesEnd,
   type ReaderGesture
 } from './native-chat-autoscroll'
+import {
+  armPointerDragGuard,
+  shouldDetachForPointerDrag,
+  type ActiveDragPointer
+} from './native-chat-pointer-scroll-guard'
 import {
   nativeChatFindGeometry,
   nativeChatFindScrollDelta
@@ -62,11 +69,7 @@ function gestureReachesTranscript(
 }
 
 function gestureLeavesEnd(gesture: ReaderGesture, transcript: HTMLElement): boolean {
-  return readerGestureLeavesEnd(gesture, {
-    scrollTop: transcript.scrollTop,
-    scrollHeight: transcript.scrollHeight,
-    clientHeight: transcript.clientHeight
-  })
+  return readerGestureLeavesEnd(gesture, geometryOf(transcript))
 }
 
 type ReaderScrollCallbacks = {
@@ -81,7 +84,15 @@ type ReaderScrollCallbacks = {
 
 export type NativeChatReaderScrollInputHandlers = Pick<
   React.HTMLAttributes<HTMLDivElement>,
-  'onWheel' | 'onTouchMove' | 'onKeyDown' | 'onPointerDown' | 'tabIndex' | 'role'
+  | 'onWheel'
+  | 'onTouchMove'
+  | 'onKeyDown'
+  | 'onPointerDown'
+  | 'onPointerMove'
+  | 'onPointerUp'
+  | 'onPointerCancel'
+  | 'tabIndex'
+  | 'role'
 >
 
 /** Invalidate pending navigation on input, and detach only when the transcript can move away. */
@@ -91,6 +102,12 @@ export function nativeChatReaderScrollInputHandlers({
   onLeaveEnd,
   onScrollGesture
 }: ReaderScrollCallbacks): NativeChatReaderScrollInputHandlers {
+  let activePointer: ActiveDragPointer | null = null
+  const clearPointer = (pointerId: number): void => {
+    if (activePointer?.id === pointerId) {
+      activePointer = null
+    }
+  }
   const report = (gesture: ReaderGesture, event: React.SyntheticEvent<HTMLDivElement>): void => {
     const transcript = event.currentTarget
     if (gestureReachesTranscript(event.target, transcript, readerGestureDirection(gesture))) {
@@ -122,18 +139,29 @@ export function nativeChatReaderScrollInputHandlers({
       }
       const modified =
         event.altKey || event.ctrlKey || event.metaKey || (event.shiftKey && event.key !== ' ')
-      if (!modified && !event.defaultPrevented && !event.nativeEvent.isComposing) {
+      if (!modified && !event.defaultPrevented && !isImeOwnedKeyboardEvent(event)) {
         onReaderScroll()
         report({ kind: 'key', key: event.key, shift: event.shiftKey }, event)
       }
     },
-    // The scrollbar belongs to the scroller itself; a press on its content does not scroll.
+    // The scrollbar belongs to the scroller itself; a press on its content does not scroll unless dragging or middle-clicking.
     onPointerDown: (event) => {
       if (event.target === event.currentTarget) {
         onReaderScroll()
         report({ kind: 'scrollbar-press' }, event)
         return
       }
+      if (
+        (event.button === 1 || (event.buttons & 4) !== 0) &&
+        !(event.target instanceof Element && event.target.closest('a, button'))
+      ) {
+        onReaderScroll()
+        if (event.currentTarget.scrollTop > 0) {
+          onLeaveEnd()
+        }
+        return
+      }
+      activePointer = armPointerDragGuard(event, event.currentTarget)
       if (event.target instanceof HTMLElement) {
         const { overflowY } = getComputedStyle(event.target)
         if (overflowY === 'auto' || overflowY === 'scroll') {
@@ -142,7 +170,27 @@ export function nativeChatReaderScrollInputHandlers({
       }
       onReaderAct?.()
       report({ kind: 'content-press' }, event)
-    }
+    },
+    onPointerMove: (event) => {
+      if (event.buttons === 0) {
+        activePointer = null
+        return
+      }
+      if (activePointer && activePointer.id === event.pointerId && !activePointer.dragged) {
+        if (shouldDetachForPointerDrag(activePointer, event, event.currentTarget)) {
+          activePointer.dragged = true
+          onReaderScroll()
+          onLeaveEnd()
+        }
+        return
+      }
+      if (!activePointer && (event.buttons & 4) !== 0 && event.currentTarget.scrollTop > 0) {
+        onReaderScroll()
+        onLeaveEnd()
+      }
+    },
+    onPointerUp: (event) => clearPointer(event.pointerId),
+    onPointerCancel: (event) => clearPointer(event.pointerId)
   }
 }
 

@@ -375,7 +375,7 @@ export function AutomationDetail({
 
       {/* Why: the rail comes first so it sits above the settings when the column is narrow. */}
       <div className="@container">
-        <div className="grid grid-cols-1 gap-5 @4xl:grid-cols-[minmax(0,1fr)_18.75rem]">
+        <div className="grid grid-cols-1 gap-5 @4xl:grid-cols-[minmax(0,1fr)_clamp(18.75rem,26%,26rem)]">
           <AutomationRecentRunsRail
             className="self-start @4xl:col-start-2 @4xl:row-start-1"
             runs={runs}

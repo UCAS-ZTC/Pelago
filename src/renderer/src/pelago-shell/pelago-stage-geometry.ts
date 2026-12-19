@@ -99,7 +99,12 @@ export function useNarrowShellEscape({
       return undefined
     }
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) {
+      if (
+        event.key !== 'Escape' ||
+        event.defaultPrevented ||
+        event.isComposing ||
+        event.keyCode === 229
+      ) {
         return
       }
       const target = event.target
@@ -204,6 +209,9 @@ export function useNarrowShellDrawers({
   const closeAllNarrowDrawers = () => {
     setDrawerOpen(false)
     setNarrowContextDrawerOpen(false)
+    if (narrowMode) {
+      setPelagoProjectsTreeOpen(false)
+    }
   }
 
   return {

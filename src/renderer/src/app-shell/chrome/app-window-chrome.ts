@@ -19,6 +19,8 @@ export const supportsLinuxTilingWindowMode = canUseLinuxTilingWindowMode(windowC
 export const WINDOW_CONTROLS_WIDTH = hasCustomTitleBar ? '138px' : '0px'
 export const WINDOW_CONTROLS_HEIGHT = hasCustomTitleBar ? '36px' : '0px'
 
-// Only macOS desktop windows need left-side traffic-light clearance.
+// Only macOS desktop windows need left-side traffic-light clearance (zoom-compensated CSS length).
 export const hasMacTrafficLights = isMac && !isPairedWebClientWindow()
-export const MAC_TRAFFIC_LIGHTS_WIDTH = hasMacTrafficLights ? '80px' : '0px'
+export const MAC_TRAFFIC_LIGHTS_WIDTH = hasMacTrafficLights
+  ? 'calc(80px / var(--ui-zoom-factor, 1))'
+  : '0px'

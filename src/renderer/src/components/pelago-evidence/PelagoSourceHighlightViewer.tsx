@@ -175,7 +175,7 @@ export function PelagoSourceHighlightViewer({
             </Badge>
           ) : null}
         </div>
-        <div className="flex items-center gap-1">
+        <div className="flex flex-wrap items-center gap-1">
           {groundedSpans.length > 1 ? (
             <div className="flex items-center gap-0.5">
               <Button

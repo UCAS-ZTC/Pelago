@@ -142,7 +142,7 @@ export function PelagoSnapshotImportPreviewPanel({
         </p>
       ) : null}
 
-      <div className="grid grid-cols-3 gap-2 text-2xs tabular-nums">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(5.5rem,1fr))] gap-2 text-2xs tabular-nums">
         <div className="rounded-md border border-border/70 bg-background/80 px-2.5 py-1.5">
           <div className="text-3xs text-muted-foreground">
             {t('pelago.snapshot.diffDepts', 'Departments')}

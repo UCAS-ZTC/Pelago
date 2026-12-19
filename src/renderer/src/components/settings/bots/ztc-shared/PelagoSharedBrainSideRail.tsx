@@ -274,13 +274,13 @@ export function PelagoSharedBrainSideRail({
     <aside
       data-pelago-shared-brain-rail=""
       aria-label={t('pelago.shared.rail.aria', 'Shared Brain status overview')}
-      className="scrollbar-sleek flex flex-col gap-3 @[58rem]/team-pane:sticky @[58rem]/team-pane:top-0 @[58rem]/team-pane:max-h-[calc(100vh-6.25rem)] @[58rem]/team-pane:overflow-y-auto"
+      className="scrollbar-sleek flex flex-col gap-3 @[58rem]/team-pane:sticky @[58rem]/team-pane:top-0 @[58rem]/team-pane:max-h-[calc(100dvh-7.5rem-var(--pelago-floating-bar-reserve,0px))] @[58rem]/team-pane:overflow-y-auto"
     >
       <section className="space-y-2.5 rounded-xl border border-border bg-card p-3.5 shadow-xs">
         <div className="space-y-0.5">
-          <h2 className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+          <h2 className="flex min-w-0 items-center gap-1.5 text-xs font-semibold text-foreground">
             <Layers className="size-3.5 shrink-0 text-primary" aria-hidden />
-            <span>{t('pelago.shared.rail.inheritanceTitle', 'Default Inheritance')}</span>
+            <span className="truncate">{t('pelago.shared.rail.inheritanceTitle', 'Default Inheritance')}</span>
           </h2>
           <p className="text-3xs text-muted-foreground">
             {t(
@@ -316,9 +316,9 @@ export function PelagoSharedBrainSideRail({
 
       <section className="space-y-2.5 rounded-xl border border-border bg-card p-3.5 shadow-xs">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+          <h2 className="flex min-w-0 items-center gap-1.5 text-xs font-semibold text-foreground">
             <SlidersHorizontal className="size-3.5 shrink-0 text-primary" aria-hidden />
-            <span>{t('pelago.shared.rail.tiersTitle', 'Model Routing Tiers')}</span>
+            <span className="truncate">{t('pelago.shared.rail.tiersTitle', 'Model Routing Tiers')}</span>
           </h2>
           <button
             type="button"
@@ -356,9 +356,9 @@ export function PelagoSharedBrainSideRail({
 
       <section className="space-y-2.5 rounded-xl border border-border bg-card p-3.5 shadow-xs">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+          <h2 className="flex min-w-0 items-center gap-1.5 text-xs font-semibold text-foreground">
             <Coins className="size-3.5 shrink-0 text-ztc-chart-3" aria-hidden />
-            <span>{t('pelago.shared.rail.ledgerTitle', '7-day Routing Ledger')}</span>
+            <span className="truncate">{t('pelago.shared.rail.ledgerTitle', '7-day Routing Ledger')}</span>
           </h2>
           <Badge variant="secondary">{t('ztc.home.bento.window7d', '7d')}</Badge>
         </div>

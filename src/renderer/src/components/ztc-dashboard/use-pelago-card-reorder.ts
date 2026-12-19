@@ -7,6 +7,7 @@ import type { ExecutionHostId } from '../../../../shared/execution-host/executio
 import type { ZtcCardRecord } from '../../../../shared/ztc-cards/ztc-card-types'
 import {
   applyOptimisticCardOrder,
+  chunkPelagoCardOrderUpdates,
   computeResetCardOrderUpdates,
   computeZoneReorderUpdates,
   hasCustomPelagoCardOrder,
@@ -136,20 +137,36 @@ export function usePelagoCardReorder({
       async () => {
         const applied: PelagoCardOrderUpdate[] = []
         try {
-          // Finish writing the committed batch even on unmount so SQLite is not left half-ordered.
-          for (const item of updates) {
-            await updateZtcCardMeta(item, runTarget)
-            applied.push(item)
+          // Bounded-concurrency batches of 8 keep 100-card reorders fast without hammering IPC.
+          for (const chunk of chunkPelagoCardOrderUpdates(updates)) {
+            const results = await Promise.allSettled(
+              chunk.map((item) => updateZtcCardMeta(item, runTarget).then(() => item))
+            )
+            let firstError: unknown = null
+            for (const result of results) {
+              if (result.status === 'fulfilled') {
+                applied.push(result.value)
+              } else if (firstError === null) {
+                firstError = result.reason
+              }
+            }
+            if (firstError !== null) {
+              throw firstError
+            }
           }
         } catch (err) {
-          // Best-effort rollback of prior writes in this batch if a later write fails.
+          // Best-effort bounded rollback of all prior successful writes in this batch if any write fails.
+          const rollbackUpdates: PelagoCardOrderUpdate[] = []
           for (const prevItem of applied) {
             const oldOrder = prevOrderByKey.get(pelagoCardKey(prevItem))
             if (typeof oldOrder === 'number' && Number.isFinite(oldOrder)) {
-              await updateZtcCardMeta({ ...prevItem, sortOrder: oldOrder }, runTarget).catch(
-                () => undefined
-              )
+              rollbackUpdates.push({ ...prevItem, sortOrder: oldOrder })
             }
+          }
+          for (const chunk of chunkPelagoCardOrderUpdates(rollbackUpdates)) {
+            await Promise.all(
+              chunk.map((item) => updateZtcCardMeta(item, runTarget).catch(() => undefined))
+            )
           }
           if (isSameRun()) {
             setOrderOverrides(new Map())

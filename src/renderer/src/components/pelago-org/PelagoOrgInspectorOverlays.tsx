@@ -1,8 +1,7 @@
 // Right-side Sheet overlay and modal dialogs owned by PelagoOrgChartCanvas.
-import { hasCustomTitleBar } from '@/app-shell/chrome/app-window-chrome'
+import { useRef } from 'react'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import { useTranslate } from '@/i18n/use-translate'
-import { cn } from '@/lib/class-names'
 import type { Bot } from '../../../../shared/bot-types'
 import type { PelagoDepartmentRecord } from '../../../../shared/ztc-bots/pelago-department-schema'
 import type { PelagoGovernancePolicy } from '../../../../shared/ztc-bots/pelago-org-schema'
@@ -10,7 +9,10 @@ import type { ResolvedPelagoOrgTerminology } from '../../../../shared/ztc-bots/p
 import { PelagoDepartmentEditorDialog } from './PelagoDepartmentEditorDialog'
 import { PelagoDispatchDialog } from './PelagoDispatchDialog'
 import { PelagoOrgBotInspector } from './PelagoOrgBotInspector'
-import { PelagoOrgDepartmentInspector } from './PelagoOrgDepartmentInspector'
+import {
+  PelagoOrgDepartmentInspector,
+  type DeptInspectorDirtyGuardHandle
+} from './PelagoOrgDepartmentInspector'
 import type { PelagoOrgRpcTarget } from './pelago-org-client'
 
 export function PelagoOrgInspectorOverlays({
@@ -53,15 +55,47 @@ export function PelagoOrgInspectorOverlays({
   onChanged: () => Promise<void>
 }): React.JSX.Element {
   const t = useTranslate()
+  const deptGuardRef = useRef<DeptInspectorDirtyGuardHandle | null>(null)
+
+  const guardDeptDismiss = (event: { preventDefault: () => void }) => {
+    const guard = inspectedDept ? deptGuardRef.current : null
+    if (!guard) {
+      return
+    }
+    if (guard.isBusy()) {
+      event.preventDefault()
+      return
+    }
+    if (guard.isDirty()) {
+      event.preventDefault()
+      guard.requestConfirm()
+    }
+  }
+
   return (
     <>
       <Sheet
         open={inspectedBot !== null || inspectedDept !== null}
-        onOpenChange={(open) => !open && onCloseInspector()}
+        onOpenChange={(open) => {
+          if (open) {
+            return
+          }
+          const guard = inspectedDept ? deptGuardRef.current : null
+          if (guard?.isBusy()) {
+            return
+          }
+          if (guard?.isDirty()) {
+            guard.requestConfirm()
+            return
+          }
+          onCloseInspector()
+        }}
       >
         <SheetContent
           side="right"
-          className={cn(hasCustomTitleBar && 'pt-9 [&>[data-slot=sheet-close]]:top-11')}
+          onEscapeKeyDown={guardDeptDismiss}
+          onPointerDownOutside={guardDeptDismiss}
+          className="w-full sm:max-w-[min(44rem,52vw)]"
         >
           <SheetTitle className="sr-only">
             {inspectedBot?.name ??
@@ -92,6 +126,7 @@ export function PelagoOrgInspectorOverlays({
               departments={departments}
               terms={terms}
               target={target}
+              dirtyGuardRef={deptGuardRef}
               onOpenChannel={onOpenChannel}
               onAddSubDept={(parentId) => {
                 onCloseInspector()

@@ -299,7 +299,7 @@ export function PelagoImBridgePanel({
   }
 
   return (
-    <div data-pelago-im-bridge-panel="" className="flex min-w-0 flex-col gap-4">
+    <div data-pelago-im-bridge-panel="" className="@container flex min-w-0 flex-col gap-4">
       <div className="flex flex-col gap-2.5 rounded-xl border border-border bg-muted/20 p-3.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
@@ -370,7 +370,7 @@ export function PelagoImBridgePanel({
       ) : null}
 
       {snapshot ? (
-        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 @[58rem]:grid-cols-2">
           <PelagoImFeishuCard
             key={`feishu-${hostId}`}
             snapshot={snapshot}

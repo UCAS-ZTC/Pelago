@@ -86,6 +86,7 @@ export const ZTC_BOTS_SHARED_METHODS = [
       const next = await writeZtcSharedDefaults(
         mergeZtcSharedDefaultsPatch(before, params.defaults)
       )
+      context.runtime.notifyBotsChanged({ kinds: ['settings'] })
       if (gate.actorKind === 'bot') {
         await context.runtime.pelagoOrg.recordAudit({
           actorKind: 'bot',
@@ -133,6 +134,9 @@ export const ZTC_BOTS_SHARED_METHODS = [
         }
       }
       const result = await writeZtcSharedSoul(params.text, params.expectedSignature)
+      if (result.ok) {
+        context.runtime.notifyBotsChanged({ kinds: ['settings'] })
+      }
       if (result.ok && gate.actorKind === 'bot') {
         await context.runtime.pelagoOrg.recordAudit({
           actorKind: 'bot',

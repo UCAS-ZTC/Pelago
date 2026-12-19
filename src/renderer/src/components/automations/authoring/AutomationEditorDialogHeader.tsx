@@ -77,7 +77,7 @@ export function AutomationEditorDialogHeader({
               </Button>
             </PopoverTrigger>
             <PopoverContent align="end" className="w-96 p-3">
-              <div className="grid gap-2">
+              <div className="scrollbar-sleek grid max-h-[min(70dvh,28rem)] gap-2 overflow-y-auto">
                 {templates.map((template) => (
                   <AutomationTemplateCard
                     key={template.id}

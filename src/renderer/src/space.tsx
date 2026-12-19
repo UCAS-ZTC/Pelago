@@ -1,5 +1,6 @@
 import './assets/main.css'
 import './assets/pelago-theme.css'
+import './pelago-shell/pelago-atelier-preferences'
 import { StrictMode, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Toaster } from '@/components/ui/sonner'
@@ -14,8 +15,14 @@ import {
   selectSpaceWindowAnalysis
 } from './components/workspace-space/space-window-state'
 import { RecoverableRenderErrorBoundary } from './components/error-boundaries/RecoverableRenderErrorBoundary'
-import { applyDocumentTheme } from './app-shell/appearance/document-theme'
-import { useAppThemePaint } from './app-shell/appearance/use-app-theme-paint'
+import type { GlobalSettings } from '../../shared/settings/global-settings-types'
+import {
+  applyCachedPluginAppTheme,
+  applyDocumentTheme,
+  readCachedPluginAppTheme
+} from './app-shell/appearance/document-theme'
+import { applyStartupAppTheme, useAppThemePaint } from './app-shell/appearance/use-app-theme-paint'
+import { applyWindowMaterialToDocument } from './app-shell/appearance/window-material-runtime'
 import { buildAppFontFamily } from './app-shell/appearance/app-font-family'
 import { getOrCreateRendererRoot } from './app-shell/startup/react-renderer-root'
 import { I18nProvider } from './i18n/I18nProvider'
@@ -26,8 +33,24 @@ import { registerBackgroundWorkerPausedIpcBridge } from './hooks/ipc-events/nati
 
 const disposeBodyOverlayAttributes = installBodyOverlayAttributes()
 import.meta.hot?.dispose(disposeBodyOverlayAttributes)
-// Why before settings arrive: the window otherwise paints without a light or dark mode.
-applyDocumentTheme('system', { disableTransitions: false })
+// Why before settings arrive: apply window material, saved theme mode, and cached plugin palette synchronously to avoid a light flash.
+applyWindowMaterialToDocument()
+let startupSettings: GlobalSettings | null = null
+try {
+  startupSettings = window.api?.settings?.getSync?.() ?? null
+} catch {
+  // Async hydration below remains available if the startup read fails.
+}
+if (startupSettings) {
+  useAppStore.setState({ settings: startupSettings })
+  applyStartupAppTheme(startupSettings)
+} else {
+  const cachedPluginTheme = readCachedPluginAppTheme()
+  applyDocumentTheme(cachedPluginTheme?.base ?? 'system', { disableTransitions: false })
+  if (cachedPluginTheme) {
+    applyCachedPluginAppTheme(cachedPluginTheme)
+  }
+}
 
 function SpaceWindowRoot(): React.JSX.Element {
   const { t } = useTranslation()

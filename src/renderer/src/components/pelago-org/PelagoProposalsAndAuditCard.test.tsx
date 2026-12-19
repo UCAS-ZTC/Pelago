@@ -72,6 +72,8 @@ describe('PelagoProposalsAndAuditCard bot.create rollback visibility', () => {
     )
     const btn = screen.getByRole('button', { name: /Rollback/i })
     fireEvent.click(btn)
+    expect(rollbackMock).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: /Confirm Rollback/i }))
     expect(rollbackMock).toHaveBeenCalledWith('A-1', { kind: 'local' })
   })
 
@@ -135,7 +137,7 @@ describe('PelagoProposalsAndAuditCard bot.create rollback visibility', () => {
     expect(preBlocks.length).toBeGreaterThanOrEqual(2)
     for (const pre of preBlocks) {
       expect(pre.className).toContain('whitespace-pre-wrap')
-      expect(pre.className).toContain('break-all')
+      expect(pre.className).toContain('break-words')
     }
   })
 

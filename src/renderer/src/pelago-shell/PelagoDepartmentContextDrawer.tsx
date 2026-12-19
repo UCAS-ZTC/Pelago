@@ -153,7 +153,7 @@ export function PelagoDepartmentContextDrawer({
       <aside
         data-pelago-department-drawer=""
         aria-label={t('pelago.warroom.drawerAria', 'Channel context')}
-        className="flex h-full w-72 shrink-0 flex-col border-l border-border bg-card text-card-foreground"
+        className="flex h-full w-[clamp(18rem,22vw,24rem)] shrink-0 flex-col border-l border-border bg-card text-card-foreground"
       >
         <div className="flex items-center justify-between gap-2 border-b border-border px-3 py-2">
           <div
@@ -218,11 +218,11 @@ export function PelagoDepartmentContextDrawer({
                   <div className="truncate text-sm font-semibold text-foreground">{group.name}</div>
                   <div className="flex flex-wrap items-center gap-1">
                     <Badge variant="secondary">
-                      <span className="max-w-40 truncate">{replyModeLabel}</span>
+                      <span className="max-w-full truncate">{replyModeLabel}</span>
                     </Badge>
                     {linkedDept ? (
                       <Badge variant="outline">
-                        <span className="max-w-36 truncate">{linkedDept.name}</span>
+                        <span className="max-w-full truncate">{linkedDept.name}</span>
                       </Badge>
                     ) : null}
                   </div>

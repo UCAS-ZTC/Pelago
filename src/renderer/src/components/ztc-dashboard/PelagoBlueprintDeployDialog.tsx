@@ -78,8 +78,12 @@ export function PelagoBlueprintDeployDialog({
         }
       }}
     >
-      <DialogContent size="form" busy={busy}>
-        <DialogHeader>
+      <DialogContent
+        size="form"
+        busy={busy}
+        className="flex max-h-[calc(100dvh-3rem)] flex-col overflow-hidden"
+      >
+        <DialogHeader className="shrink-0">
           <DialogTitle>
             {blueprint
               ? t('pelago.blueprints.deployDialogTitle', 'Deploy “{{name}}”', {
@@ -96,7 +100,7 @@ export function PelagoBlueprintDeployDialog({
         </DialogHeader>
 
         {blueprint ? (
-          <div className="space-y-3 py-1">
+          <div className="scrollbar-sleek min-h-0 flex-1 space-y-3 overflow-y-auto py-1 pr-1">
             <div className="flex flex-wrap gap-1.5">
               {blueprint.departments.map((spec) => {
                 const exists = existingDeptIdBySpec.has(spec.deptId)
@@ -188,7 +192,7 @@ export function PelagoBlueprintDeployDialog({
           </div>
         ) : null}
 
-        <DialogFooter>
+        <DialogFooter className="shrink-0">
           <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={onClose}>
             {t('pelago.common.cancel', 'Cancel')}
           </Button>

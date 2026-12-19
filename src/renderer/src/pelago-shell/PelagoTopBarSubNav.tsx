@@ -1,4 +1,5 @@
 // Reusable top-bar sub-navigation tab strip rendered either inline inside PelagoTopBar or stacked below it on narrow widths.
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { cn } from '@/lib/class-names'
 import type { PelagoTopBarSubTab } from './use-pelago-topbar-tabs'
 
@@ -13,12 +14,47 @@ export function PelagoTopBarSubNav({
   variant: 'inline' | 'stacked'
   isEngineeringMode?: boolean
 }): React.JSX.Element | null {
+  const navRef = useRef<HTMLElement | null>(null)
+  const [fade, setFade] = useState<{ left: boolean; right: boolean }>({ left: false, right: false })
+
+  const updateFade = useCallback(() => {
+    const el = navRef.current
+    if (!el) {
+      return
+    }
+    const left = el.scrollLeft > 1
+    const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 1
+    setFade((prev) => (prev.left === left && prev.right === right ? prev : { left, right }))
+  }, [])
+
+  useEffect(() => {
+    updateFade()
+    const el = navRef.current
+    if (!el || typeof ResizeObserver === 'undefined') {
+      return undefined
+    }
+    const observer = new ResizeObserver(updateFade)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [tabs, variant, updateFade])
+
   if (tabs.length === 0) {
     return null
   }
   const isInline = variant === 'inline'
+  const maskClass =
+    fade.left && fade.right
+      ? '[mask-image:linear-gradient(to_right,transparent,black_1.25rem,black_calc(100%-1.25rem),transparent)]'
+      : fade.left
+        ? '[mask-image:linear-gradient(to_right,transparent,black_1.25rem)]'
+        : fade.right
+          ? '[mask-image:linear-gradient(to_right,black_calc(100%-1.25rem),transparent)]'
+          : undefined
+
   return (
     <nav
+      ref={navRef}
+      onScroll={updateFade}
       data-pelago-nodrag=""
       data-pelago-topbar-sub={isInline ? undefined : ''}
       aria-label={ariaLabel}
@@ -29,7 +65,8 @@ export function PelagoTopBarSubNav({
           : cn(
               'gap-1 border-b border-sidebar-border bg-sidebar px-3 py-1.5',
               !isEngineeringMode && 'sm:border-b-0'
-            )
+            ),
+        maskClass
       )}
     >
       {tabs.map((tab) => (

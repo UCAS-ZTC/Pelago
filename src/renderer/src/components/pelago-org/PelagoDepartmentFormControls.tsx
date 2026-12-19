@@ -200,7 +200,7 @@ export function DepartmentMemberChipPicker({
                 )}
               >
                 <BotAvatar bot={bot} className="size-3.5 rounded text-3xs" />
-                <span className="max-w-28 truncate">{bot.name}</span>
+                <span className="max-w-44 truncate">{bot.name}</span>
               </button>
             )
           })

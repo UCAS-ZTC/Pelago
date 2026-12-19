@@ -41,7 +41,10 @@ export function FloatingTerminalEmptyState({
       data-floating-terminal-shortcut-surface
       onPointerDown={onFocusPanel}
     >
-      <div className="flex w-[360px] flex-col items-center gap-1.5" data-floating-terminal-no-drag>
+      <div
+        className="flex w-[360px] max-w-full flex-col items-center gap-1.5 px-4"
+        data-floating-terminal-no-drag
+      >
         <Button
           type="button"
           variant="ghost"

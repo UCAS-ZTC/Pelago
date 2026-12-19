@@ -182,7 +182,9 @@ function StatsPaneContent({
     })
     return [
       USAGE_ANALYTICS_OPTIONS[0],
-      ...(allowedExternalTabs.length > 0 ? [USAGE_ANALYTICS_OPTIONS[1], ...allowedExternalTabs] : [])
+      ...(allowedExternalTabs.length > 0
+        ? [USAGE_ANALYTICS_OPTIONS[1], ...allowedExternalTabs]
+        : [])
     ]
   }, [enabledExternalAgents, hostName])
   const activeUsageOption =
@@ -197,7 +199,7 @@ function StatsPaneContent({
   }, [view, fetchStatsSummary])
 
   return (
-    <div className="space-y-5">
+    <div className="@container space-y-5">
       {hostName ? <StatsHostCaption name={hostName} /> : null}
       {summary &&
       (summary.totalAgentsSpawned > 0 || summary.totalPRsCreated > 0 || hasExternalAgents) ? (
@@ -211,7 +213,7 @@ function StatsPaneContent({
             </div>
           ) : (
             <>
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 gap-3 @sm:grid-cols-3">
                 <StatCard
                   label={t('auto.components.stats.StatsPane.9dbec9e675', 'Agents spawned')}
                   value={summary.totalAgentsSpawned.toLocaleString(intlLocale)}
@@ -239,7 +241,7 @@ function StatsPaneContent({
       ) : null}
 
       <div className="space-y-4">
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <h3 className="text-sm font-semibold text-foreground">
             {activeUsageOption.id === 'pelago'
               ? t('pelago.stats.tabPelagoFabric', 'Pelago Direct & Model Fabric')

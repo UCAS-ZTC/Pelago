@@ -1,8 +1,9 @@
 // Live Runs list & Run Trajectory Inspector with Pause/Resume/Cancel/Approve-or-Reject/Compare-Model controls.
 import { useEffect, useState } from 'react'
-import { ChevronLeft, Loader2 } from 'lucide-react'
+import { ChevronLeft, Loader2, RefreshCw } from 'lucide-react'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { runWithFinally } from '@/lib/run-with-finally'
 import type { Bot } from '../../../../shared/bot-types'
@@ -50,7 +51,7 @@ export function PelagoRunTrajectoryPanel({
   const [busy, setBusy] = useState(false)
   const [nowMs, setNowMs] = useState(() => Date.now())
 
-  const { detail, loading, refresh } = usePelagoPipelineRunDetail({
+  const { detail, loading, error, refresh, retry } = usePelagoPipelineRunDetail({
     runId: selectedRunId,
     hostId,
     target,
@@ -161,6 +162,25 @@ export function PelagoRunTrajectoryPanel({
           onSelectRun={(id) => onSelectRun(id)}
           onOpenEval={onOpenEval}
         />
+      ) : null}
+
+      {error ? (
+        <div
+          role="alert"
+          className="flex items-center justify-between gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-2.5 py-2 text-2xs text-destructive"
+        >
+          <span className="min-w-0 truncate">{error}</span>
+          <Button
+            type="button"
+            size="xs"
+            variant="outline"
+            disabled={loading || offline}
+            onClick={() => void (retry ?? refresh)()}
+          >
+            <RefreshCw className="size-3" aria-hidden />
+            {t('pelago.common.retry', 'Retry')}
+          </Button>
+        </div>
       ) : null}
 
       {run?.errorMessage ? (

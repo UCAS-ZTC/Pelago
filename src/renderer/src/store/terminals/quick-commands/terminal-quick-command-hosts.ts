@@ -50,7 +50,7 @@ function readCommands(result: unknown): TerminalQuickCommand[] {
   const raw = (result as { terminalQuickCommands?: unknown } | null)?.terminalQuickCommands
   const commands = parseNormalizedTerminalQuickCommands(raw)
   if (!commands) {
-    throw new Error('Remote Orca returned invalid quick commands.')
+    throw new Error(translate('pelago.runtime.invalidRemoteQuickCommands', 'The remote Pelago server returned invalid quick commands.'))
   }
   return commands
 }
@@ -250,7 +250,10 @@ export const createTerminalQuickCommandHostsSlice: StateCreator<
         updateEntry(set, trimmed, (entry) => ({
           commands: entry?.commands ?? [],
           connectionGeneration,
-          error: error instanceof Error ? error.message : 'Failed to load quick commands.',
+          error:
+            error instanceof Error
+              ? error.message
+              : translate('pelago.runtime.loadQuickCommandsFailed', 'Failed to load quick commands.'),
           loading: false,
           ready: entry?.ready ?? false,
           supported: entry?.supported ?? null

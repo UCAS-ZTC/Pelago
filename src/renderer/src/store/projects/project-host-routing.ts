@@ -26,6 +26,7 @@ import {
   type ProjectHostSetupTarget
 } from '../../../../shared/project/host-setup/project-host-setup-target'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
+import { translate } from '@/i18n/i18n'
 import type { AppState } from '../types'
 import { findSoleHostCopy } from '../../../../shared/worktree/host-qualified-identity'
 
@@ -64,7 +65,7 @@ export function assertNotSshProjectHost(
   )
 }
 
-/** This computer's SSH host has no Orca server yet; Connect sets one up. */
+/** This computer's SSH host has no Pelago server yet; Connect sets one up. */
 export class SshProjectHostWithoutServerError extends Error {
   constructor(
     readonly targetId: string,
@@ -100,7 +101,10 @@ async function assertProjectHostSetupRuntimeCapability(target: RuntimeClientTarg
   await assertRuntimeEnvironmentCapability(
     target.environmentId,
     PROJECT_HOST_SETUP_RUNTIME_CAPABILITY,
-    'The selected Orca server does not support project host setup yet. Update Orca on the server and try again.',
+    translate(
+      'pelago.runtime.projectHostSetupUnsupported',
+      'The selected Pelago server does not support project host setup yet. Update Pelago on the server and try again.'
+    ),
     15_000
   )
 }
@@ -154,7 +158,10 @@ export async function assertProjectHostSetupMutationRuntimeCapabilities(
   await assertRuntimeEnvironmentCapability(
     target.environmentId,
     WORKSPACE_RUN_CONTEXT_RUNTIME_CAPABILITY,
-    'The selected Orca server does not support explicit workspace run hosts yet. Update Orca on the server and try again.',
+    translate(
+      'pelago.runtime.workspaceRunHostUnsupported',
+      'The selected Pelago server does not support explicit workspace run hosts yet. Update Pelago on the server and try again.'
+    ),
     15_000
   )
 }

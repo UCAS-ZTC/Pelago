@@ -79,6 +79,7 @@ export default function WorkspaceKanbanLaneGrid({
   onColumnResizeKeyDown
 }: WorkspaceKanbanLaneGridProps): React.JSX.Element {
   const [focusedStatusId, setFocusedStatusId] = useState<WorkspaceStatus | null>(null)
+  const [scrollerWidth, setScrollerWidth] = useState(0)
   const [renderedLaneIds, setRenderedLaneIds] =
     useState<ReadonlySet<WorkspaceStatus>>(EMPTY_RENDERED_LANE_IDS)
   const renderedLaneIdsRef = useRef(renderedLaneIds)
@@ -87,6 +88,22 @@ export default function WorkspaceKanbanLaneGrid({
     renderedLaneIdsRef.current = renderedLaneIds
     renderCardsRef.current = renderCards
   }, [renderCards, renderedLaneIds])
+  useEffect(() => {
+    const scroller = laneScrollerRef.current
+    if (!scroller) {
+      return
+    }
+    const update = (): void => {
+      setScrollerWidth(scroller.clientWidth)
+    }
+    update()
+    if (typeof ResizeObserver === 'undefined') {
+      return
+    }
+    const observer = new ResizeObserver(update)
+    observer.observe(scroller)
+    return () => observer.disconnect()
+  }, [laneScrollerRef])
   const focusedIndex = useMemo(
     () =>
       focusedStatusId === null
@@ -94,7 +111,13 @@ export default function WorkspaceKanbanLaneGrid({
         : statuses.findIndex((status) => status.id === focusedStatusId),
     [focusedStatusId, statuses]
   )
-  const estimateLaneSize = useCallback(() => columnWidth, [columnWidth])
+  const totalGapWidth = Math.max(0, statuses.length - 1) * WORKSPACE_BOARD_LANE_GAP
+  const totalNaturalWidth = statuses.length * columnWidth + totalGapWidth
+  const effectiveColumnWidth =
+    statuses.length > 0 && scrollerWidth > 0 && totalNaturalWidth < scrollerWidth
+      ? Math.max(columnWidth, Math.floor((scrollerWidth - totalGapWidth) / statuses.length))
+      : columnWidth
+  const estimateLaneSize = useCallback(() => effectiveColumnWidth, [effectiveColumnWidth])
   const getLaneKey = useCallback((index: number) => statuses[index]?.id ?? index, [statuses])
   const rangeExtractor = useCallback(
     (range: Range) => extractPinnedVirtualRange(range, [focusedIndex]),
@@ -113,7 +136,7 @@ export default function WorkspaceKanbanLaneGrid({
   })
   useLayoutEffect(() => {
     laneVirtualizer.measure()
-  }, [columnWidth, laneVirtualizer])
+  }, [effectiveColumnWidth, laneVirtualizer])
   const virtualLanes = laneVirtualizer.getVirtualItems()
   const virtualStatusIds = useMemo(
     () =>
@@ -193,7 +216,7 @@ export default function WorkspaceKanbanLaneGrid({
             data-index={virtualLane.index}
             className="absolute left-0 top-0 h-full"
             style={{
-              width: `${columnWidth}px`,
+              width: `${effectiveColumnWidth}px`,
               transform: `translateX(${virtualLane.start}px)`
             }}
           >
@@ -205,7 +228,7 @@ export default function WorkspaceKanbanLaneGrid({
               fullWorktreeIds={laneFullWorktreeIds.get(status.id) ?? []}
               repoMap={repoMap}
               activeWorktreeIdentity={activeWorktreeIdentity}
-              columnWidth={columnWidth}
+              columnWidth={effectiveColumnWidth}
               isResizingColumn={isResizingColumn}
               isDragTarget={dragOverStatus === status.id}
               renderCards={renderCards && renderedLaneIds.has(status.id)}

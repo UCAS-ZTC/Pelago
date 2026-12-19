@@ -16,6 +16,8 @@ import { AgentIconLabel } from '@/components/agent/agent-combobox-items'
 import { useTranslate } from '@/i18n/use-translate'
 import { getAgentLabel } from '@/lib/agent-catalog/agent-catalog'
 import { cn } from '@/lib/class-names'
+import { isImeOwnedKeyboardEvent } from '@/lib/text-input/ime/ime-composition-keyboard-event'
+import { ImeTextarea } from '@/lib/text-input/ime/ime-text-field'
 import { MAX_AVATAR_DESCRIPTION_CHARS } from '../../../../shared/avatar-generation/avatar-generation-contract'
 import { BOT_EDIT_HINT } from './bot-edit-hint'
 import { FieldNoteLine, sameNote, type FieldNote } from './AvatarGenerateFieldNote'
@@ -301,7 +303,11 @@ function DescriptionField({ face }: { face: GenerateFace }): React.JSX.Element {
     // Dialogs and popovers dismiss on a document capture listener, so this runs earlier, on
     // window, and marks the key handled.
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape' && event.target === ref.current) {
+      if (
+        event.key === 'Escape' &&
+        !isImeOwnedKeyboardEvent(event) &&
+        event.target === ref.current
+      ) {
         event.preventDefault()
         latestOnEscape.current?.()
       }
@@ -325,7 +331,7 @@ function DescriptionField({ face }: { face: GenerateFace }): React.JSX.Element {
   const ready = face.description.trim().length > 0 && !running && face.run.kind !== 'saving'
   return (
     <div className="flex flex-col rounded-md border border-input bg-background focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50 dark:bg-input/30">
-      <textarea
+      <ImeTextarea
         ref={ref}
         value={face.description}
         // Read-only, not disabled, so focus stays and Esc can cancel.
@@ -335,7 +341,7 @@ function DescriptionField({ face }: { face: GenerateFace }): React.JSX.Element {
         aria-label={t('bots.avatar.generate.describe', 'Picture description')}
         onChange={(event) => face.setDescription(event.currentTarget.value)}
         onKeyDown={(event) => {
-          if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+          if (event.key === 'Enter' && !event.shiftKey && !isImeOwnedKeyboardEvent(event)) {
             event.preventDefault()
             if (ready) {
               face.generate()

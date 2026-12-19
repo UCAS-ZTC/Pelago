@@ -152,8 +152,8 @@ export function BrowserSitePermissionsSetting(): React.JSX.Element {
 
   return (
     <SearchableSetting id="browser-site-permissions" {...searchEntry} className="space-y-3 py-3">
-      <div className="flex items-center justify-between gap-3">
-        <div className="space-y-0.5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0 flex-1 space-y-0.5">
           <Label>{searchEntry.title}</Label>
           <p className="text-xs text-muted-foreground">{searchEntry.description}</p>
         </div>

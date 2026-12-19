@@ -1,6 +1,6 @@
 // 1-Click SOP Pipeline Blueprints strip + role & A2A peer binding deployment dialog.
-import { useState } from 'react'
-import { AlertTriangle, Play, Sparkles, Workflow } from 'lucide-react'
+import { useRef, useState } from 'react'
+import { AlertTriangle, Loader2, Play, Sparkles, Workflow } from 'lucide-react'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -61,7 +61,9 @@ export function PelagoPipelineBlueprintsStrip({
   const [selectedBp, setSelectedBp] = useState<PelagoPipelineBlueprint | null>(null)
   const [roleBindings, setRoleBindings] = useState<Record<string, string>>({})
   const [selectedPeerId, setSelectedPeerId] = useState<string>('')
-  const [deploying, setDeploying] = useState(false)
+  const [deployMode, setDeployMode] = useState<'create' | 'run' | null>(null)
+  const deployingRef = useRef(false)
+  const deploying = deployMode !== null
 
   const enabledPeers = (a2aPeers ?? []).filter((p) => p.enabled)
   const effectivePeerId =
@@ -70,6 +72,15 @@ export function PelagoPipelineBlueprintsStrip({
       : (enabledPeers[0]?.peerId ?? '')
 
   const closeDialog = () => {
+    if (deployingRef.current) {
+      return
+    }
+    setSelectedBp(null)
+    setSelectedPeerId('')
+    onA2aDialogOpenChange?.(false)
+  }
+
+  const forceCloseDialog = () => {
     setSelectedBp(null)
     setSelectedPeerId('')
     onA2aDialogOpenChange?.(false)
@@ -83,13 +94,14 @@ export function PelagoPipelineBlueprintsStrip({
   }
 
   const handleDeploy = async (runImmediately: boolean) => {
-    if (!selectedBp || deploying) {
+    if (!selectedBp || deployingRef.current) {
       return
     }
     if (runImmediately && selectedBp.requiresA2aPeer && !effectivePeerId) {
       return
     }
-    setDeploying(true)
+    deployingRef.current = true
+    setDeployMode(runImmediately ? 'run' : 'create')
     const bp = selectedBp
     const title = t(bp.titleKey, bp.titleFallback)
     const summary = t(bp.summaryKey, bp.summaryFallback)
@@ -127,7 +139,7 @@ export function PelagoPipelineBlueprintsStrip({
               'Pipeline queued for Owner approval under governance policy.'
             )
           )
-          closeDialog()
+          forceCloseDialog()
           return
         }
         const pid = saved.pipeline?.pipelineId ?? bp.id
@@ -142,7 +154,7 @@ export function PelagoPipelineBlueprintsStrip({
                 name: title
               })
             )
-            closeDialog()
+            forceCloseDialog()
             onDeployed(pid)
             onRunPipeline(saved.pipeline)
             return
@@ -154,7 +166,7 @@ export function PelagoPipelineBlueprintsStrip({
                 name: title
               })
             )
-            closeDialog()
+            forceCloseDialog()
             onDeployed(pid, started.run.runId)
             return
           } catch (err) {
@@ -163,7 +175,7 @@ export function PelagoPipelineBlueprintsStrip({
                 ? err.message
                 : t('pelago.pipelines.runFailed', 'Failed to start run.')
             )
-            closeDialog()
+            forceCloseDialog()
             onDeployed(pid)
             return
           }
@@ -171,16 +183,20 @@ export function PelagoPipelineBlueprintsStrip({
         toast.success(
           t('pelago.pipelines.bpDeployed', 'Deployed SOP blueprint "{{name}}".', { name: title })
         )
-        closeDialog()
+        forceCloseDialog()
         onDeployed(pid)
       },
-      () => setDeploying(false)
+      () => {
+        deployingRef.current = false
+        setDeployMode(null)
+      }
     )
   }
 
   return (
     <>
-      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+      <div className="@container">
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,17rem),1fr))] gap-2.5">
         {PELAGO_PIPELINE_BLUEPRINTS.map((bp) => {
           const isDeployed = existingIds.has(bp.id)
           return (
@@ -226,10 +242,11 @@ export function PelagoPipelineBlueprintsStrip({
             </article>
           )
         })}
+        </div>
       </div>
 
-      <Dialog open={selectedBp !== null} onOpenChange={(open) => !open && closeDialog()}>
-        <DialogContent size="form">
+      <Dialog open={selectedBp !== null} onOpenChange={(open) => !open && !deploying && closeDialog()}>
+        <DialogContent size="form" busy={deploying}>
           <DialogHeader>
             <DialogTitle>
               {selectedBp ? t(selectedBp.titleKey, selectedBp.titleFallback) : ''}
@@ -261,7 +278,7 @@ export function PelagoPipelineBlueprintsStrip({
                         setRoleBindings((prev) => ({ ...prev, [slot.slotId]: val }))
                       }
                     >
-                      <SelectTrigger size="sm" density="compact" className="w-52">
+                      <SelectTrigger size="sm" density="compact" className="w-full min-w-[11rem] max-w-60">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -287,7 +304,7 @@ export function PelagoPipelineBlueprintsStrip({
                         {t('pelago.pipelines.bpA2aPeerLabel', 'Remote A2A Peer')}
                       </span>
                       <Select value={effectivePeerId} onValueChange={setSelectedPeerId}>
-                        <SelectTrigger size="sm" density="compact" className="w-52">
+                        <SelectTrigger size="sm" density="compact" className="w-full min-w-[11rem] max-w-60">
                           <SelectValue
                             placeholder={t('pelago.pipelines.pickA2aPeer', 'Select A2A peer...')}
                           />
@@ -317,7 +334,7 @@ export function PelagoPipelineBlueprintsStrip({
             </div>
           ) : null}
           <DialogFooter>
-            <Button variant="ghost" size="sm" onClick={closeDialog}>
+            <Button variant="ghost" size="sm" disabled={deploying} onClick={closeDialog}>
               {t('pelago.common.cancel', 'Cancel')}
             </Button>
             <Button
@@ -326,6 +343,9 @@ export function PelagoPipelineBlueprintsStrip({
               disabled={deploying || offline}
               onClick={() => void handleDeploy(false)}
             >
+              {deployMode === 'create' ? (
+                <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden />
+              ) : null}
               {t('pelago.pipelines.createOnly', 'Create Pipeline')}
             </Button>
             <Button
@@ -335,7 +355,11 @@ export function PelagoPipelineBlueprintsStrip({
               }
               onClick={() => void handleDeploy(true)}
             >
-              <Play className="size-3.5" aria-hidden />
+              {deployMode === 'run' ? (
+                <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden />
+              ) : (
+                <Play className="size-3.5" aria-hidden />
+              )}
               {t('pelago.pipelines.createAndRun', 'Create & Run Now')}
             </Button>
           </DialogFooter>

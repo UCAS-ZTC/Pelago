@@ -184,7 +184,7 @@ export function PelagoPlaybookGuideTab({
   ]
 
   return (
-    <div className="@container flex flex-col gap-4">
+    <div className="@container mx-auto flex w-full max-w-[min(108rem,100%)] flex-col gap-4">
       <Card size="sm">
         <CardHeader>
           <div className="flex flex-wrap items-start justify-between gap-3">
@@ -221,12 +221,21 @@ export function PelagoPlaybookGuideTab({
         onOpenOrgChart={() => onNavigateSection('org')}
       />
 
-      <div className="grid grid-cols-1 gap-3 @2xl:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 @2xl:grid-cols-2 @6xl:grid-cols-3">
         {items.map((item, idx) => {
           const isApplied = appliedIds.includes(item.id)
-          const spanFull = items.length % 2 === 1 && idx === items.length - 1
+          const isLast = idx === items.length - 1
+          const spanTwo = items.length % 2 === 1 && isLast
+          const spanThree = items.length % 3 === 1 && isLast
+          const spanClass =
+            [
+              spanTwo ? '@2xl:col-span-2' : '',
+              spanThree ? '@6xl:col-span-3' : spanTwo ? '@6xl:col-span-1' : ''
+            ]
+              .filter(Boolean)
+              .join(' ') || undefined
           return (
-            <div key={item.id} className={spanFull ? '@2xl:col-span-2' : undefined}>
+            <div key={item.id} className={spanClass}>
               <Card size="sm" className="h-full">
                 <CardHeader>
                   <div className="flex items-center justify-between gap-2">

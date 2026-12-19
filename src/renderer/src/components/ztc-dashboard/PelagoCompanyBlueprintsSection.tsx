@@ -202,7 +202,7 @@ export function PelagoCompanyBlueprintsSection({
         </Button>
       </div>
 
-      <div className="grid grid-cols-1 gap-3 @xl:grid-cols-2 @4xl:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 @xl:grid-cols-2 @xl:[&>:last-child:nth-child(odd)]:col-span-2 @4xl:grid-cols-3 @4xl:[&>:last-child:nth-child(odd)]:col-span-1">
         {PELAGO_COMPANY_BLUEPRINTS.map((bp) => {
           const { matched, total } = orgReady
             ? countBlueprintDeployedUnits(bp, departments, t)

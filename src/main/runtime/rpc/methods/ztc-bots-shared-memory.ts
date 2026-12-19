@@ -114,6 +114,7 @@ export const ZTC_BOTS_SHARED_MEMORY_METHODS = [
             ...(linkedProvenance ? { provenance: linkedProvenance } : {})
           })
         )
+        context.runtime.notifyBotsChanged({ kinds: ['settings'] })
         return result
       })
     }
@@ -164,6 +165,7 @@ export const ZTC_BOTS_SHARED_MEMORY_METHODS = [
           boundedBeforeSharedMemoryJson(beforeSnap?.memory),
           JSON.stringify({ text: params.text, ...result })
         )
+        context.runtime.notifyBotsChanged({ kinds: ['settings'] })
         return result
       })
     }
@@ -219,6 +221,9 @@ export const ZTC_BOTS_SHARED_MEMORY_METHODS = [
           boundedBeforeSharedMemoryJson(beforeSnap?.memory),
           JSON.stringify({ forgot })
         )
+        if (forgot) {
+          context.runtime.notifyBotsChanged({ kinds: ['settings'] })
+        }
         return { forgot }
       })
     }
@@ -283,6 +288,9 @@ export const ZTC_BOTS_SHARED_MEMORY_METHODS = [
           boundedBeforeSharedMemoryJson(beforeSnap.memory, { id: params.id }),
           JSON.stringify({ undone })
         )
+        if (undone) {
+          context.runtime.notifyBotsChanged({ kinds: ['settings'] })
+        }
         return { undone }
       })
     }

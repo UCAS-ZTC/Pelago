@@ -1,85 +1,20 @@
 // Right-side Sheet Visual Step Spine Composer for creating and editing Pelago SOP Pipelines (0 graph library).
-import { useMemo, useState } from 'react'
-import {
-  ArrowDown,
-  GitBranch,
-  GitFork,
-  Globe,
-  Layers,
-  Play,
-  Plus,
-  RefreshCw,
-  Save,
-  ShieldCheck
-} from 'lucide-react'
-import { toast } from 'sonner'
+import { useMemo } from 'react'
+import { ArrowDown, Loader2, Play, Save } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
-import { useSelectedPelagoHostId } from '@/components/ztc-dashboard/use-pelago-host-selection'
-import { useTranslate, type Translate } from '@/i18n/use-translate'
-import { runWithFinally } from '@/lib/run-with-finally'
+import { useTranslate } from '@/i18n/use-translate'
 import type { Bot } from '../../../../shared/bot-types'
 import type { PelagoA2aPeerConfig } from '../../../../shared/pelago-a2a/pelago-a2a-contract'
-import { extractPipelineInputVariables } from '../../../../shared/ztc-bots/pelago-pipeline-input-vars'
-import type {
-  PelagoPipelineDefinition,
-  PelagoPipelineSequenceNode
-} from '../../../../shared/ztc-bots/pelago-pipeline-contract'
+import type { PelagoPipelineDefinition } from '../../../../shared/ztc-bots/pelago-pipeline-contract'
 import { PelagoPipelineComposerMeta } from './PelagoPipelineComposerMeta'
-import {
-  PelagoPipelineDefaultStateEditor,
-  defaultStateToEntries
-} from './PelagoPipelineDefaultStateEditor'
+import { PelagoPipelineDefaultStateEditor } from './PelagoPipelineDefaultStateEditor'
 import { PelagoPipelineWorkspaceSelect } from './PelagoPipelineRunInputDialog'
 import { PelagoPipelineStepEditor } from './PelagoPipelineStepEditor'
-import {
-  buildComposerUpsertPayload,
-  resolveInitialComposerWorktreeId
-} from './pelago-pipeline-composer-payload'
-import {
-  createComposerTopLevelNode,
-  createDefaultAgentStep,
-  type ComposerTopLevelNodeKind
-} from './pelago-pipeline-step-helpers'
+import { TOP_LEVEL_NODE_BUTTONS } from './pelago-pipeline-composer-helpers'
 import type { PelagoPipelineComposerDraft } from './pelago-pipeline-run-focus'
-import {
-  startPelagoPipelineRun,
-  upsertPelagoPipeline,
-  type PelagoPipelinesRpcTarget
-} from './pelago-pipelines-client'
-import {
-  resolvePipelineTargetHostId,
-  usePelagoPipelineWorkspaceOptions
-} from './use-pelago-pipeline-actions'
-
-const TOP_LEVEL_NODE_BUTTONS: readonly {
-  kind: ComposerTopLevelNodeKind
-  icon: typeof Plus
-  labelKey: string
-  fallback: string
-}[] = [
-  { kind: 'agent_step', icon: Plus, labelKey: 'pelago.pipelines.addAgentStep', fallback: 'Agent Step' },
-  { kind: 'parallel', icon: GitFork, labelKey: 'pelago.pipelines.addParallel', fallback: 'Parallel Group' },
-  { kind: 'loop', icon: RefreshCw, labelKey: 'pelago.pipelines.addLoop', fallback: 'Maker-Checker Loop' },
-  { kind: 'gate_step', icon: ShieldCheck, labelKey: 'pelago.pipelines.addGate', fallback: '0-Token Gate' },
-  { kind: 'branch', icon: GitBranch, labelKey: 'pelago.pipelines.addBranchNode', fallback: 'Branch' },
-  { kind: 'subpipeline', icon: Layers, labelKey: 'pelago.pipelines.addSubpipeline', fallback: 'Subpipeline' },
-  { kind: 'remote_agent_step', icon: Globe, labelKey: 'pelago.pipelines.addRemoteStep', fallback: 'Remote A2A' }
-]
-
-function buildInitialRoot(
-  editing: PelagoPipelineDefinition | null,
-  t: Translate,
-  initialDraft?: PelagoPipelineComposerDraft | null
-): PelagoPipelineSequenceNode {
-  if (editing) {
-    return structuredClone(editing.rootNode)
-  }
-  if (initialDraft) {
-    return structuredClone(initialDraft.rootNode)
-  }
-  return { id: 'root', kind: 'sequence', steps: [createDefaultAgentStep(1, '$chief', t)] }
-}
+import type { PelagoPipelinesRpcTarget } from './pelago-pipelines-client'
+import { usePelagoPipelineComposerState } from './use-pelago-pipeline-composer-state'
 
 export function PelagoPipelineComposerSheet({
   open,
@@ -107,47 +42,14 @@ export function PelagoPipelineComposerSheet({
   onRunPipeline?: (pipeline: PelagoPipelineDefinition, worktreeId?: string | null) => void
 }): React.JSX.Element {
   const t = useTranslate()
-  const seed = editing ?? initialDraft ?? null
-  const selectedHostId = useSelectedPelagoHostId()
-  const hostId = resolvePipelineTargetHostId(target, selectedHostId)
-  const { options: workspaceOptions } = usePelagoPipelineWorkspaceOptions(hostId)
-  const [runWorktreeId, setRunWorktreeId] = useState<string>(() =>
-    resolveInitialComposerWorktreeId(editing, null)
-  )
-  const [name, setName] = useState(() => seed?.name ?? '')
-  const [description, setDescription] = useState(() => seed?.description ?? '')
-  const [maxTotalCostUsd, setMaxTotalCostUsd] = useState(() =>
-    editing ? (editing.maxTotalCostUsd === null ? '' : String(editing.maxTotalCostUsd)) : '2.00'
-  )
-  const [maxConcurrentRuns, setMaxConcurrentRuns] = useState(() =>
-    String(editing?.maxConcurrentRuns ?? 2)
-  )
-  const [scheduleEnabled, setScheduleEnabled] = useState(() => seed?.schedule?.enabled === true)
-  const [scheduleCron, setScheduleCron] = useState(() => seed?.schedule?.cron ?? '@daily')
-  const [scheduleTimezone, setScheduleTimezone] = useState(() => seed?.schedule?.timezone ?? '')
-  const [scheduleCatchUpMinutes, setScheduleCatchUpMinutes] = useState(
-    () => seed?.schedule?.catchUpWindowMinutes ?? 0
-  )
-  const [scheduleSkipIfRunning, setScheduleSkipIfRunning] = useState(
-    () => seed?.schedule?.skipIfRunning ?? true
-  )
-  const [scheduleInputEntries, setScheduleInputEntries] = useState(() =>
-    defaultStateToEntries(seed?.schedule?.input)
-  )
-  const [rootNode, setRootNode] = useState<PelagoPipelineSequenceNode>(() =>
-    buildInitialRoot(editing, t, initialDraft)
-  )
-  const [defaultStateEntries, setDefaultStateEntries] = useState(() =>
-    defaultStateToEntries(editing?.defaultState)
-  )
-  const [saving, setSaving] = useState(false)
-  const suggestedInputKeys = useMemo(
-    () =>
-      extractPipelineInputVariables(rootNode)
-        .filter((v) => v.fromTemplate)
-        .map((v) => v.key),
-    [rootNode]
-  )
+  const state = usePelagoPipelineComposerState({
+    editing,
+    initialDraft,
+    target,
+    onClose,
+    onSaved,
+    onRunPipeline
+  })
   const composerContext = useMemo(
     () => ({
       availablePipelines,
@@ -157,114 +59,22 @@ export function PelagoPipelineComposerSheet({
     [availablePipelines, editing?.pipelineId, a2aPeers]
   )
 
-  const addTopLevelNode = (kind: ComposerTopLevelNodeKind) => {
-    const nextNode = createComposerTopLevelNode(kind, rootNode.steps.length + 1, t)
-    setRootNode((prev) => ({ ...prev, steps: [...prev.steps, nextNode] }))
-  }
-
-  const moveStep = (idx: number, delta: -1 | 1) => {
-    setRootNode((prev) => {
-      const targetIdx = idx + delta
-      if (targetIdx < 0 || targetIdx >= prev.steps.length) {
-        return prev
-      }
-      const copy = [...prev.steps]
-      const [moved] = copy.splice(idx, 1)
-      copy.splice(targetIdx, 0, moved)
-      return { ...prev, steps: copy }
-    })
-  }
-
-  const handleSave = async (runAfterSave: boolean) => {
-    const built = buildComposerUpsertPayload({
-      editing,
-      name,
-      description,
-      maxTotalCostUsd,
-      maxConcurrentRuns,
-      runWorktreeId,
-      scheduleEnabled,
-      scheduleCron,
-      scheduleTimezone,
-      scheduleCatchUpMinutes,
-      scheduleSkipIfRunning,
-      scheduleInputEntries,
-      defaultStateEntries,
-      rootNode,
-      messages: {
-        nameRequired: t('pelago.pipelines.nameRequired', 'Please enter a pipeline name.'),
-        invalidCostCap: t(
-          'pelago.pipelines.invalidCostCap',
-          'Cost cap must be empty (unlimited) or between $0.001 and $500.'
-        )
-      }
-    })
-    if (!built.ok) {
-      toast.error(built.error)
-      return
+  const guardCloseEvent = (event: { preventDefault: () => void }) => {
+    if (state.saving || state.isDirty) {
+      event.preventDefault()
+      void state.requestClose()
     }
-    const { chosenWorktreeId, payload } = built
-    setSaving(true)
-    await runWithFinally(
-      async () => {
-        try {
-          const res = await upsertPelagoPipeline(payload, target)
-          if (res.proposed) {
-            toast.info(
-              t(
-                'pelago.pipelines.proposedNotice',
-                'Pipeline queued for Owner approval under governance policy.'
-              )
-            )
-            onClose()
-            return
-          }
-          const pid = res.pipeline?.pipelineId ?? editing?.pipelineId ?? ''
-          if (runAfterSave && pid) {
-            const savedPipeline = res.pipeline
-            if (
-              savedPipeline &&
-              onRunPipeline &&
-              extractPipelineInputVariables(savedPipeline.rootNode, savedPipeline.defaultState)
-                .length > 0
-            ) {
-              toast.success(t('pelago.pipelines.saved', 'Pipeline saved.'))
-              onSaved(pid)
-              onClose()
-              onRunPipeline(savedPipeline, chosenWorktreeId)
-              return
-            }
-            try {
-              const started = await startPelagoPipelineRun(
-                { pipelineId: pid, input: {}, ...(chosenWorktreeId ? { worktreeId: chosenWorktreeId } : {}) },
-                target
-              )
-              toast.success(t('pelago.pipelines.savedAndStarted', 'Pipeline saved and started.'))
-              onSaved(pid, started.run.runId)
-            } catch (runErr) {
-              toast.error(runErr instanceof Error ? runErr.message : t('pelago.pipelines.runFailed', 'Failed to start run.'))
-              onSaved(pid)
-            }
-          } else {
-            toast.success(t('pelago.pipelines.saved', 'Pipeline saved.'))
-            onSaved(pid)
-          }
-          onClose()
-        } catch (err) {
-          toast.error(
-            err instanceof Error
-              ? err.message
-              : t('pelago.pipelines.saveFailed', 'Failed to save pipeline.')
-          )
-        }
-      },
-      () => setSaving(false)
-    )
   }
 
   return (
-    <Sheet open={open} onOpenChange={(next) => !next && onClose()}>
-      <SheetContent side="right" className="@container flex w-full flex-col sm:max-w-2xl">
+    <Sheet open={open} onOpenChange={(next) => !next && void state.requestClose()}>
+      <SheetContent
+        side="right"
+        showCloseButton={!state.saving}
+        onEscapeKeyDown={guardCloseEvent}
+        onPointerDownOutside={guardCloseEvent}
+        className="@container flex w-full flex-col sm:max-w-[min(56rem,92vw)]"
+      >
         <div className="shrink-0 border-b border-border px-4 py-3 pr-10">
           <SheetTitle>
             {editing
@@ -280,40 +90,36 @@ export function PelagoPipelineComposerSheet({
         </div>
 
         <div className="scrollbar-sleek flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 py-3">
-          {/* Metadata, Guardrails & Zero-Idle Cron Schedule */}
           <PelagoPipelineComposerMeta
-            name={name}
-            description={description}
-            maxTotalCostUsd={maxTotalCostUsd}
-            maxConcurrentRuns={maxConcurrentRuns}
-            scheduleEnabled={scheduleEnabled}
-            scheduleCron={scheduleCron}
-            scheduleTimezone={scheduleTimezone}
-            scheduleCatchUpMinutes={scheduleCatchUpMinutes}
-            scheduleSkipIfRunning={scheduleSkipIfRunning}
-            scheduleInputEntries={scheduleInputEntries}
-            suggestedInputKeys={suggestedInputKeys}
-            onName={setName}
-            onDescription={setDescription}
-            onMaxTotalCostUsd={setMaxTotalCostUsd}
-            onMaxConcurrentRuns={setMaxConcurrentRuns}
-            onScheduleEnabled={setScheduleEnabled}
-            onScheduleCron={setScheduleCron}
-            onScheduleTimezone={setScheduleTimezone}
-            onScheduleCatchUpMinutes={setScheduleCatchUpMinutes}
-            onScheduleSkipIfRunning={setScheduleSkipIfRunning}
-            onScheduleInputEntries={setScheduleInputEntries}
+            name={state.name}
+            description={state.description}
+            maxTotalCostUsd={state.maxTotalCostUsd}
+            maxConcurrentRuns={state.maxConcurrentRuns}
+            scheduleEnabled={state.scheduleEnabled}
+            scheduleCron={state.scheduleCron}
+            scheduleTimezone={state.scheduleTimezone}
+            scheduleCatchUpMinutes={state.scheduleCatchUpMinutes}
+            scheduleSkipIfRunning={state.scheduleSkipIfRunning}
+            scheduleInputEntries={state.scheduleInputEntries}
+            suggestedInputKeys={state.suggestedInputKeys}
+            onName={state.setName}
+            onDescription={state.setDescription}
+            onMaxTotalCostUsd={state.setMaxTotalCostUsd}
+            onMaxConcurrentRuns={state.setMaxConcurrentRuns}
+            onScheduleEnabled={state.setScheduleEnabled}
+            onScheduleCron={state.setScheduleCron}
+            onScheduleTimezone={state.setScheduleTimezone}
+            onScheduleCatchUpMinutes={state.setScheduleCatchUpMinutes}
+            onScheduleSkipIfRunning={state.setScheduleSkipIfRunning}
+            onScheduleInputEntries={state.setScheduleInputEntries}
           />
-
           <PelagoPipelineDefaultStateEditor
-            entries={defaultStateEntries}
-            suggestedKeys={suggestedInputKeys}
-            onChange={setDefaultStateEntries}
+            entries={state.defaultStateEntries}
+            suggestedKeys={state.suggestedInputKeys}
+            onChange={state.setDefaultStateEntries}
           />
-
-          {/* Connected Vertical Step Spine */}
           <div className="flex flex-col gap-1.5">
-            {rootNode.steps.map((step, idx) => (
+            {state.rootNode.steps.map((step, idx) => (
               <div key={step.id} className="flex flex-col items-stretch">
                 {idx > 0 ? (
                   <div className="flex justify-center py-0.5 text-muted-foreground/60">
@@ -323,19 +129,19 @@ export function PelagoPipelineComposerSheet({
                 <PelagoPipelineStepEditor
                   node={step}
                   index={idx}
-                  total={rootNode.steps.length}
+                  total={state.rootNode.steps.length}
                   bots={bots}
                   composerContext={composerContext}
                   onChange={(updated) =>
-                    setRootNode((prev) => ({
+                    state.setRootNode((prev) => ({
                       ...prev,
                       steps: prev.steps.map((it, i) => (i === idx ? updated : it))
                     }))
                   }
-                  onMove={(delta) => moveStep(idx, delta)}
+                  onMove={(delta) => state.moveStep(idx, delta)}
                   onRemove={() =>
-                    rootNode.steps.length > 1 &&
-                    setRootNode((prev) => ({
+                    state.rootNode.steps.length > 1 &&
+                    state.setRootNode((prev) => ({
                       ...prev,
                       steps: prev.steps.filter((_, i) => i !== idx)
                     }))
@@ -344,11 +150,15 @@ export function PelagoPipelineComposerSheet({
               </div>
             ))}
           </div>
-
-          {/* Add Step Quick Bar */}
           <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-dashed border-border p-2.5">
             {TOP_LEVEL_NODE_BUTTONS.map(({ kind, icon: Icon, labelKey, fallback }) => (
-              <Button key={kind} size="xs" variant="outline" onClick={() => addTopLevelNode(kind)}>
+              <Button
+                key={kind}
+                size="xs"
+                variant="outline"
+                disabled={state.saving}
+                onClick={() => state.addTopLevelNode(kind)}
+              >
                 <Icon className="size-3" aria-hidden />
                 {t(labelKey, fallback)}
               </Button>
@@ -357,28 +167,45 @@ export function PelagoPipelineComposerSheet({
         </div>
 
         <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-border px-4 py-3">
-          <div className="min-w-0 flex-1 sm:max-w-60">
+          <div className="min-w-0 flex-1 @md:max-w-60">
             <PelagoPipelineWorkspaceSelect
-              value={runWorktreeId}
-              options={workspaceOptions}
-              onChange={setRunWorktreeId}
+              value={state.runWorktreeId}
+              options={state.workspaceOptions}
+              onChange={state.setRunWorktreeId}
             />
           </div>
           <div className="flex items-center gap-2">
-            <Button variant="ghost" size="sm" onClick={onClose}>
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={state.saving}
+              onClick={() => void state.requestClose()}
+            >
               {t('pelago.common.cancel', 'Cancel')}
             </Button>
             <Button
               variant="outline"
               size="sm"
-              disabled={saving || offline}
-              onClick={() => void handleSave(false)}
+              disabled={state.saving || offline}
+              onClick={() => void state.handleSave(false)}
             >
-              <Save className="size-3.5" aria-hidden />
+              {state.saveMode === 'save' ? (
+                <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden />
+              ) : (
+                <Save className="size-3.5" aria-hidden />
+              )}
               {t('pelago.pipelines.savePipeline', 'Save')}
             </Button>
-            <Button size="sm" disabled={saving || offline} onClick={() => void handleSave(true)}>
-              <Play className="size-3.5" aria-hidden />
+            <Button
+              size="sm"
+              disabled={state.saving || offline}
+              onClick={() => void state.handleSave(true)}
+            >
+              {state.saveMode === 'run' ? (
+                <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden />
+              ) : (
+                <Play className="size-3.5" aria-hidden />
+              )}
               {t('pelago.pipelines.saveAndRun', 'Save & Run')}
             </Button>
           </div>

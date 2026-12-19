@@ -212,7 +212,7 @@ export function ZtcEventsPanel({
         </div>
       ) : null}
 
-      <div className="grid grid-cols-1 gap-4 @[56rem]:grid-cols-[minmax(0,1fr)_20.5rem] @[56rem]:items-start">
+      <div className="grid grid-cols-1 gap-4 @[56rem]:grid-cols-[minmax(0,1fr)_clamp(20.5rem,28%,30rem)] @[56rem]:items-start">
         <div className="flex min-w-0 flex-col gap-4">
           <section className="flex flex-col gap-3">
             <div className="flex flex-wrap items-start justify-between gap-2">

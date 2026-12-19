@@ -1,6 +1,7 @@
 // Compact 64px monogram avatar rail rendered when PelagoCompanySidebar is collapsed to 'rail' mode.
+import { useLayoutEffect, useRef } from 'react'
 import type { LucideIcon } from 'lucide-react'
-import { Code2, Hash, PanelLeftOpen, Plus, Settings, Smartphone } from 'lucide-react'
+import { Code2, PanelLeftOpen, Plus, Settings, Smartphone } from 'lucide-react'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
 import { botRefKey } from '@/lib/bot-hosts'
@@ -10,6 +11,11 @@ import type { BotGroup } from '../../../shared/bots/bot-group'
 import type { ExecutionHostId } from '../../../shared/execution-host/execution-host'
 import type { ResolvedPelagoOrgTerminology } from '../../../shared/ztc-bots/pelago-org-terminology'
 import logo from '../../../../resources/logo.svg'
+import {
+  formatRailChannelMonogram,
+  readSidebarScrollTop,
+  writeSidebarScrollTop
+} from './pelago-sidebar-scale-state'
 import { PelagoSidebarQuotasPill } from './PelagoSidebarQuotasPill'
 import { PelagoSidebarRailBotButton } from './PelagoSidebarRosterRows'
 
@@ -71,6 +77,13 @@ export function PelagoCompanySidebarRail({
   onExpand: () => void
 }): React.JSX.Element {
   const t = useTranslate()
+  const scrollRef = useRef<HTMLDivElement | null>(null)
+  useLayoutEffect(() => {
+    const el = scrollRef.current
+    if (el) {
+      el.scrollTop = readSidebarScrollTop(hostId, 'rail')
+    }
+  }, [hostId])
   const cleanVersion = appVersion.replace(/^v/i, '').trim()
   const brandTooltip = cleanVersion
     ? `Pelago v${cleanVersion} · ${t('pelago.whatsNew.pill', "What's new")}`
@@ -110,7 +123,7 @@ export function PelagoCompanySidebarRail({
         </Tooltip>
       </div>
 
-      <div className="scrollbar-sleek flex min-h-0 w-full flex-1 flex-col items-center gap-2 overflow-y-auto px-2 py-2">
+      <div className="flex w-full shrink-0 flex-col items-center gap-1 px-2 pt-1.5 pb-1">
         <nav
           className="flex flex-col items-center gap-1"
           aria-label={t('pelago.sidebar.primaryAria', 'Main')}
@@ -150,8 +163,15 @@ export function PelagoCompanySidebarRail({
           })}
         </nav>
 
-        <div className="my-1 h-px w-7 shrink-0 bg-sidebar-border" />
+        <div className="mt-1 h-px w-7 shrink-0 bg-sidebar-border" />
+      </div>
 
+      <div
+        ref={scrollRef}
+        data-pelago-sidebar-scroll=""
+        onScroll={(event) => writeSidebarScrollTop(hostId, 'rail', event.currentTarget.scrollTop)}
+        className="scrollbar-sleek flex min-h-0 w-full flex-1 flex-col items-center gap-1.5 overflow-y-auto px-2 py-2"
+      >
         <div className="flex flex-col items-center gap-1.5">
           {bots.map((bot) => (
             <PelagoSidebarRailBotButton
@@ -166,6 +186,7 @@ export function PelagoCompanySidebarRail({
           ))}
           {groups.map((group) => {
             const isActive = activeView === 'terminal' && activeGroupRoomId === group.id
+            const monogram = formatRailChannelMonogram(group.name)
             return (
               <Tooltip key={`${group.hostId}:${group.id}`}>
                 <TooltipTrigger asChild>
@@ -175,13 +196,19 @@ export function PelagoCompanySidebarRail({
                     aria-current={isActive ? 'page' : undefined}
                     onClick={() => onOpenGroup(group)}
                     className={cn(
-                      'flex size-9 items-center justify-center rounded-xl border text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring',
+                      'relative flex size-9 items-center justify-center rounded-xl border text-3xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring',
                       isActive
                         ? 'border-primary/50 bg-sidebar-accent text-sidebar-accent-foreground shadow-2xs'
-                        : 'border-sidebar-border/80 bg-sidebar-accent/35 text-sidebar-foreground/80 hover:bg-sidebar-accent'
+                        : 'border-sidebar-border/80 bg-sidebar-accent/35 text-sidebar-foreground/85 hover:bg-sidebar-accent'
                     )}
                   >
-                    <Hash className="size-3.5" aria-hidden />
+                    <span
+                      aria-hidden
+                      className="flex max-w-full items-baseline justify-center gap-px px-0.5 leading-none tracking-tight"
+                    >
+                      <span className="text-[9px] font-normal opacity-60">#</span>
+                      <span className="truncate">{monogram}</span>
+                    </span>
                   </button>
                 </TooltipTrigger>
                 <TooltipContent side="right" sideOffset={8}>

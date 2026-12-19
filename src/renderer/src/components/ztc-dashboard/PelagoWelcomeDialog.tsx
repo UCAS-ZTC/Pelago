@@ -271,12 +271,11 @@ export function PelagoWelcomeDialog({
       <DialogContent
         size="form"
         showCloseButton
-        scrollable
         busy={actions.busy}
         data-pelago-welcome-wizard=""
-        className="sm:max-w-3xl"
+        className="flex max-h-[calc(100dvh-3rem)] flex-col overflow-hidden sm:max-w-3xl"
       >
-        <DialogHeader className="text-left">
+        <DialogHeader className="shrink-0 text-left">
           <div className="flex flex-wrap items-center justify-between gap-2 pr-8">
             <Badge variant="secondary">
               <Sparkles className="size-3" />
@@ -288,7 +287,8 @@ export function PelagoWelcomeDialog({
           <DialogDescription>{subtitle}</DialogDescription>
         </DialogHeader>
 
-        {step === 1 ? (
+        <div className="scrollbar-sleek min-h-0 flex-1 overflow-y-auto pr-1">
+          {step === 1 ? (
           <PelagoWelcomeThemeStep
             settings={settings}
             baseline={activeThemeBaseline}
@@ -352,20 +352,23 @@ export function PelagoWelcomeDialog({
               )
             }
           />
-        )}
+          )}
+        </div>
 
-        <PelagoWelcomeWizardFooter
-          step={step}
-          busy={actions.busy}
-          primaryCtaLabel={primaryCtaLabel}
-          onSkipAll={() => actions.markSeenAndClose('dismissed')}
-          onSkipStep={() => {
-            setSelectedBlueprintId(null)
-            goToStep(4)
-          }}
-          onGoToStep={goToStep}
-          onFinish={() => void actions.handleLaunch()}
-        />
+        <div className="shrink-0">
+          <PelagoWelcomeWizardFooter
+            step={step}
+            busy={actions.busy}
+            primaryCtaLabel={primaryCtaLabel}
+            onSkipAll={() => actions.markSeenAndClose('dismissed')}
+            onSkipStep={() => {
+              setSelectedBlueprintId(null)
+              goToStep(4)
+            }}
+            onGoToStep={goToStep}
+            onFinish={() => void actions.handleLaunch()}
+          />
+        </div>
       </DialogContent>
     </Dialog>
   )

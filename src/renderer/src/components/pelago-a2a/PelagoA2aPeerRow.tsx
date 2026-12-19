@@ -1,5 +1,5 @@
 // Single A2A peer row with Probe, zero-cost Ping, explicit Test Run, edit, toggle & delete controls.
-import { Activity, Pencil, RefreshCw, Send, Trash2 } from 'lucide-react'
+import { Activity, Loader2, Pencil, RefreshCw, Send, Trash2 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
@@ -7,9 +7,12 @@ import { useTranslate } from '@/i18n/use-translate'
 import type { PelagoA2aPeerConfig } from '../../../../shared/pelago-a2a/pelago-a2a-contract'
 import { formatA2aErrorMessage } from './pelago-a2a-peer-format'
 
+export type PelagoA2aPeerBusyAction = 'probe' | 'ping' | 'test' | 'delete' | 'toggle'
+
 export function PelagoA2aPeerRow(props: {
   peer: PelagoA2aPeerConfig
   disabled: boolean
+  busyAction?: PelagoA2aPeerBusyAction | null
   onToggleEnabled: (enabled: boolean) => void
   onEdit: () => void
   onProbe: () => void
@@ -18,7 +21,7 @@ export function PelagoA2aPeerRow(props: {
   onDelete: () => void
 }): React.JSX.Element {
   const t = useTranslate()
-  const { peer, disabled } = props
+  const { peer, disabled, busyAction = null } = props
 
   return (
     <li className="flex flex-col gap-1.5 rounded-lg border bg-background p-3 text-2xs">
@@ -63,7 +66,11 @@ export function PelagoA2aPeerRow(props: {
             <Pencil className="size-3" aria-hidden />
           </Button>
           <Button size="xs" variant="outline" disabled={disabled} onClick={props.onProbe}>
-            <RefreshCw className="size-3" aria-hidden />
+            {busyAction === 'probe' ? (
+              <Loader2 className="size-3 animate-spin motion-reduce:animate-none" aria-hidden />
+            ) : (
+              <RefreshCw className="size-3" aria-hidden />
+            )}
             {t('pelago.a2a.probe', 'Probe')}
           </Button>
           <Button
@@ -76,7 +83,11 @@ export function PelagoA2aPeerRow(props: {
             )}
             onClick={props.onPing}
           >
-            <Activity className="size-3" aria-hidden />
+            {busyAction === 'ping' ? (
+              <Loader2 className="size-3 animate-spin motion-reduce:animate-none" aria-hidden />
+            ) : (
+              <Activity className="size-3" aria-hidden />
+            )}
             {t('pelago.a2a.ping', 'Ping')}
           </Button>
           <Button
@@ -89,7 +100,11 @@ export function PelagoA2aPeerRow(props: {
             )}
             onClick={props.onTestRun}
           >
-            <Send className="size-3" aria-hidden />
+            {busyAction === 'test' ? (
+              <Loader2 className="size-3 animate-spin motion-reduce:animate-none" aria-hidden />
+            ) : (
+              <Send className="size-3" aria-hidden />
+            )}
             {t('pelago.a2a.testRun', 'Test Run')}
           </Button>
           <Button
@@ -99,7 +114,11 @@ export function PelagoA2aPeerRow(props: {
             aria-label={t('pelago.common.delete', 'Delete')}
             onClick={props.onDelete}
           >
-            <Trash2 className="size-3" aria-hidden />
+            {busyAction === 'delete' ? (
+              <Loader2 className="size-3 animate-spin motion-reduce:animate-none" aria-hidden />
+            ) : (
+              <Trash2 className="size-3" aria-hidden />
+            )}
           </Button>
         </div>
       </div>

@@ -348,7 +348,7 @@ export function AutomationsListPanel(props: AutomationsListPanelProps): React.JS
           className="scrollbar-sleek min-h-0 flex-1 overflow-auto"
         >
           {hasFilteredListItems ? (
-            <div className="min-w-full w-fit">
+            <div className="w-full min-w-full">
               <AutomationListTableHeader
                 sort={listSort}
                 onSort={onListSortChange}

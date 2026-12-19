@@ -1,30 +1,23 @@
 // Visual Org Chart tree with 1-click Set as Chief, reporting line assignment, profile/authority editing, and direct dispatch.
-import { useState } from 'react'
-import { Crown, GitBranch, Send, Shield, SlidersHorizontal, User } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { Building2, Crown, GitBranch, Send, Shield, SlidersHorizontal, User } from 'lucide-react'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue
-} from '@/components/ui/select'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useTranslate } from '@/i18n/use-translate'
+import { cn } from '@/lib/class-names'
 import { runWithFinally } from '@/lib/run-with-finally'
 import type { Bot } from '../../../../shared/bot-types'
 import { resolveEffectiveManager } from '../../../../shared/ztc-bots/pelago-department-manager-resolution'
 import type { PelagoDepartmentRecord } from '../../../../shared/ztc-bots/pelago-department-schema'
-import type {
-  PelagoGovernancePolicy,
-  PelagoOrgRole
-} from '../../../../shared/ztc-bots/pelago-org-schema'
+import type { PelagoGovernancePolicy, PelagoOrgRole } from '../../../../shared/ztc-bots/pelago-org-schema'
 import type { PelagoOrgTerminology } from '../../../../shared/ztc-bots/pelago-org-terminology'
 import { listSubtreeBotIds, type OrgTreeNode } from '../../../../shared/ztc-bots/pelago-org-tree'
 import { validateBotOrgAssignment } from '../../../../shared/ztc-bots/pelago-org-tree-validation'
 import { assignPelagoBotOrg, type PelagoOrgRpcTarget } from './pelago-org-client'
 import { deduplicatedBotMeta, usePelagoOrgTerminology } from './pelago-org-display'
+import { usePelagoOrgSearchJump } from './pelago-org-panel-state'
 import { PelagoDispatchDialog } from './PelagoDispatchDialog'
 import { PelagoOrgNodeEditDialog } from './PelagoOrgNodeEditDialog'
 
@@ -59,9 +52,45 @@ export function PelagoOrgTreeCard({
 }): React.JSX.Element {
   const t = useTranslate()
   const terms = usePelagoOrgTerminology(orgTerminology)
+  const searchJump = usePelagoOrgSearchJump()
+  const listRef = useRef<HTMLElement>(null)
+  const lastJumpNonceRef = useRef<number | null>(null)
   const [busyBotId, setBusyBotId] = useState<string | null>(null)
   const [editingNode, setEditingNode] = useState<OrgTreeNode | null>(null)
   const [dispatchBot, setDispatchBot] = useState<{ id: string; name: string } | null>(null)
+
+  useEffect(() => {
+    const jump = searchJump.selectedJump
+    if (!jump || lastJumpNonceRef.current === jump.nonce) {
+      return
+    }
+    lastJumpNonceRef.current = jump.nonce
+    const container = listRef.current
+    if (!container) {
+      return
+    }
+    const escapeAttr = (v: string) =>
+      typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
+        ? CSS.escape(v)
+        : v.replace(/["\\]/g, '\\$&')
+    const headId =
+      jump.kind === 'dept' ? departments?.find((d) => d.deptId === jump.id)?.headBotId : null
+    const matchEl =
+      jump.kind === 'bot'
+        ? container.querySelector<HTMLElement>(`[data-pelago-org-list-bot="${escapeAttr(jump.id)}"]`)
+        : (headId
+            ? container.querySelector<HTMLElement>(
+                `[data-pelago-org-list-bot="${escapeAttr(headId)}"]`
+              )
+            : null) ??
+          container.querySelector<HTMLElement>(
+            `[data-pelago-org-list-dept="${escapeAttr(jump.id)}"]`
+          )
+    if (matchEl) {
+      matchEl.scrollIntoView?.({ behavior: 'smooth', block: 'center', inline: 'nearest' })
+      matchEl.querySelector<HTMLElement>('button')?.focus({ preventScroll: true })
+    }
+  }, [departments, searchJump.selectedJump])
 
   const runAssign = async (
     botId: string,
@@ -134,9 +163,34 @@ export function PelagoOrgTreeCard({
       terms
     )
 
+    const nodeDeptId =
+      node.org.departmentId ?? deptList.find((d) => d.headBotId === node.botId)?.deptId ?? null
+    const isJumped =
+      (searchJump.selectedJump?.kind === 'bot' && searchJump.selectedJump.id === node.botId) ||
+      (searchJump.selectedJump?.kind === 'dept' &&
+        (nodeDeptId === searchJump.selectedJump.id ||
+          deptList.some(
+            (d) => d.deptId === searchJump.selectedJump?.id && d.headBotId === node.botId
+          )))
+    const isSearchMatch =
+      searchJump.matchedBotIds.has(node.botId) ||
+      (nodeDeptId !== null && searchJump.matchedDeptIds.has(nodeDeptId))
+
     return (
       <div key={node.botId} className="flex flex-col gap-2">
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-muted/25 px-3 py-2 transition-colors hover:bg-muted/45">
+        <div
+          data-pelago-org-list-bot={node.botId}
+          data-pelago-org-list-dept={nodeDeptId ?? undefined}
+          data-pelago-org-search-match={isJumped ? 'jumped' : isSearchMatch ? 'matched' : undefined}
+          className={cn(
+            'flex flex-wrap items-center justify-between gap-2 rounded-lg px-3 py-2 transition-colors',
+            isJumped
+              ? 'bg-primary/10 ring-2 ring-primary/50'
+              : isSearchMatch
+                ? 'bg-muted/45 ring-1 ring-primary/50'
+                : 'bg-muted/25 hover:bg-muted/45'
+          )}
+        >
           <div className="flex min-w-0 items-center gap-2">
             {roleIcon(node.org.role)}
             <div className="min-w-0">
@@ -204,7 +258,7 @@ export function PelagoOrgTreeCard({
               <SelectTrigger
                 size="sm"
                 density="compact"
-                className="w-28"
+                className="w-full min-w-0 sm:w-auto sm:min-w-28"
                 aria-label={t('ztc.org.tree.roleAria', 'Role for {{name}}', { name: node.name })}
               >
                 <SelectValue />
@@ -228,7 +282,7 @@ export function PelagoOrgTreeCard({
               <SelectTrigger
                 size="sm"
                 density="compact"
-                className="w-44"
+                className="w-full min-w-0 sm:w-auto sm:min-w-44"
                 aria-label={t('ztc.org.tree.managerAria', 'Reporting manager for {{name}}', {
                   name: node.name
                 })}
@@ -271,9 +325,18 @@ export function PelagoOrgTreeCard({
     )
   }
 
+  const jumpedEmptyDept =
+    searchJump.selectedJump?.kind === 'dept'
+      ? (departments?.find(
+          (d) =>
+            d.deptId === searchJump.selectedJump?.id &&
+            !bots.some((b) => b.org?.departmentId === d.deptId || d.headBotId === b.id)
+        ) ?? null)
+      : null
+
   return (
     <>
-      <section className="rounded-xl border border-border bg-card shadow-xs">
+      <section ref={listRef} className="rounded-xl border border-border bg-card shadow-xs">
         <div className="flex items-start gap-2.5 border-b border-border/70 px-4 py-3.5">
           <div className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-lg bg-muted/60 text-primary">
             <GitBranch className="size-3.5" aria-hidden />
@@ -291,6 +354,21 @@ export function PelagoOrgTreeCard({
           </div>
         </div>
         <div className="px-4 py-3.5">
+          {jumpedEmptyDept ? (
+            <div
+              data-pelago-org-list-dept={jumpedEmptyDept.deptId}
+              data-pelago-org-search-match="jumped"
+              className="mb-3 flex items-center justify-between gap-2 rounded-lg bg-primary/10 px-3 py-2 text-xs ring-2 ring-primary/50"
+            >
+              <span className="flex min-w-0 items-center gap-1.5 font-semibold text-foreground">
+                <Building2 className="size-3.5 shrink-0 text-primary" aria-hidden />
+                <span className="truncate">{jumpedEmptyDept.name}</span>
+              </span>
+              <span className="shrink-0 text-2xs text-muted-foreground">
+                {t('ztc.org.dept.vacantHead', 'Vacant')}
+              </span>
+            </div>
+          ) : null}
           {tree.length === 0 ? (
             <div className="rounded-xl border border-dashed border-border bg-muted/20 px-4 py-8 text-center text-xs text-muted-foreground">
               {t('ztc.org.tree.empty', 'Create at least one bot to build your team hierarchy.')}
@@ -313,19 +391,13 @@ export function PelagoOrgTreeCard({
       </section>
 
       <PelagoOrgNodeEditDialog
-        node={editingNode}
-        policy={policy}
-        target={target}
-        onClose={() => setEditingNode(null)}
-        onSaved={onChanged}
+        node={editingNode} policy={policy} target={target}
+        onClose={() => setEditingNode(null)} onSaved={onChanged}
       />
 
       <PelagoDispatchDialog
-        key={dispatchBot?.id ?? 'closed'}
-        bot={dispatchBot}
-        target={target}
-        onClose={() => setDispatchBot(null)}
-        onDispatched={onChanged}
+        key={dispatchBot?.id ?? 'closed'} bot={dispatchBot} target={target}
+        onClose={() => setDispatchBot(null)} onDispatched={onChanged}
       />
     </>
   )

@@ -62,7 +62,7 @@ export function renderAccountsLocationSection(
               )
         }
         control={
-          <div className="flex w-44 flex-col items-stretch gap-2">
+          <div className="flex w-full min-w-0 max-w-44 flex-col items-stretch gap-2 sm:w-44">
             <SettingsSegmentedControl
               ariaLabel={t('auto.components.settings.AccountsPane.46cf7e7495', 'Account location')}
               value={accountRuntime.runtime}
@@ -92,7 +92,7 @@ export function renderAccountsLocationSection(
                 }
                 disabled={wslCapabilitiesLoading || !wslAvailable}
               >
-                <SelectTrigger size="sm" className="w-full min-w-44">
+                <SelectTrigger size="sm" className="w-full min-w-0 sm:min-w-44">
                   <SelectValue
                     placeholder={
                       wslCapabilitiesLoading

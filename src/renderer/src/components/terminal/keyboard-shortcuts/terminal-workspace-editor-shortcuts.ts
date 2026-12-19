@@ -1,4 +1,6 @@
 import { focusTerminalTabSurface } from '@/components/terminal-pane/input/focus/focus-terminal-tab-surface'
+import { hasVisibleOverlay } from '@/lib/overlay-interaction/visible-overlay'
+import { isImeOwnedKeyboardEvent } from '@/lib/text-input/ime/ime-composition-keyboard-event'
 import {
   getPelagoIdeLayoutState,
   isPelagoIdeDedicatedEditorActive,
@@ -25,6 +27,26 @@ type EditorShortcutContext = {
   shortcutPlatform: NodeJS.Platform
 }
 
+function isNonCodeEditableTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) {
+    return false
+  }
+  if (target.closest('.monaco-editor') !== null) {
+    return (
+      target.closest('.find-widget, .monaco-inputbox, .rename-box') !== null ||
+      target.isContentEditable ||
+      target.closest(
+        '[contenteditable]:not([contenteditable="false"]), input, select, textarea:not(.inputarea)'
+      ) !== null
+    )
+  }
+  return (
+    target.isContentEditable ||
+    target.closest('[contenteditable]:not([contenteditable="false"])') !== null ||
+    target.closest('textarea:not(.xterm-helper-textarea), input, select') !== null
+  )
+}
+
 // Return false for unclaimed chords so remaining workspace shortcuts can handle them.
 export function handleTerminalWorkspaceEditorShortcut({
   activeWorktreeId,
@@ -34,6 +56,14 @@ export function handleTerminalWorkspaceEditorShortcut({
   notifyTerminalCapture,
   shortcutPlatform
 }: EditorShortcutContext): boolean {
+  if (
+    event.defaultPrevented ||
+    isImeOwnedKeyboardEvent(event) ||
+    useAppStore.getState().activeModal !== 'none' ||
+    hasVisibleOverlay()
+  ) {
+    return false
+  }
   if (
     !event.repeat &&
     !floatingWorkspaceFocused &&
@@ -74,7 +104,11 @@ export function handleTerminalWorkspaceEditorShortcut({
     }
   }
   // Why: long/structured files need a discoverable unwrap path without Settings (#9974).
-  if (!event.repeat && matchShortcut('editor.toggleWordWrap')) {
+  if (
+    !event.repeat &&
+    matchShortcut('editor.toggleWordWrap') &&
+    !isNonCodeEditableTarget(event.target)
+  ) {
     const state = useAppStore.getState()
     const targetFileId = getEditorCmdSaveFileId(state, floatingWorkspaceFocused)
     if (targetFileId) {

@@ -70,12 +70,12 @@ export function WorktreeJumpPaletteSurface({
             )
       }
       surface="palette"
-      contentClassName="top-[min(10%,4rem)] w-[900px] max-w-[96vw] max-h-[min(90vh,calc(100vh-1.5rem))] overflow-hidden"
+      contentClassName="top-[min(10%,4rem)] flex w-[min(1040px,94vw)] max-w-[94vw] max-h-[min(86dvh,calc(100dvh-2rem))] flex-col overflow-hidden"
       commandProps={{
         loop: true,
         value: controller.commandSelectedItemId,
         onValueChange: controller.handleCommandSelectionChange,
-        className: 'jump-palette-command bg-transparent',
+        className: 'jump-palette-command flex min-h-0 flex-1 flex-col bg-transparent',
         onKeyDownCapture: (event: React.KeyboardEvent) => {
           // Ctrl/Cmd chords include cmdk's Ctrl+N/J/P/K list navigation.
           if (!resultsReady && (RESULT_KEYS.has(event.key) || event.ctrlKey || event.metaKey)) {
@@ -179,7 +179,7 @@ export function WorktreeJumpPaletteSurface({
         onPointerDownCapture={() => {
           controller.selectionMovedByUserRef.current = true
         }}
-        className="max-h-[min(600px,calc(100vh-14rem))] px-2.5 pb-2.5 pt-2"
+        className="min-h-0 flex-1 overflow-y-auto px-2.5 pb-2.5 pt-2"
       >
         {/* The opening frame paints only the input; results fill in on the next frame. */}
         {!resultsReady ? null : controller.isLoading &&

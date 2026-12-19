@@ -13,7 +13,7 @@ export function AutomationTemplateEmptyState({
 }: AutomationTemplateEmptyStateProps): React.JSX.Element {
   const t = useTranslate()
   return (
-    <div className="@container mx-auto w-full max-w-4xl px-5 py-6">
+    <div className="@container mx-auto w-full max-w-[min(80rem,100%)] px-5 py-6">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div className="text-sm font-semibold text-foreground">
           {t('auto.components.automations.AutomationsPage.d207ab4c25', 'Start from a template')}
@@ -23,7 +23,7 @@ export function AutomationTemplateEmptyState({
           {t('auto.components.automations.AutomationsPage.25060635c6', 'Add new')}
         </Button>
       </div>
-      <div className="grid grid-cols-1 gap-3 @xl:grid-cols-2">
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,17rem),1fr))] gap-3">
         {getAutomationTemplates().map((template) => (
           <button
             key={template.id}

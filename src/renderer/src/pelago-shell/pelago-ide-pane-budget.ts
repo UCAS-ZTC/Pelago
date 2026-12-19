@@ -1,5 +1,5 @@
 // Dynamic viewport width clamping for the 4-pane Engineering IDE, IDE panel command routing, and shell chrome action hook.
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useAppStore } from '@/store/index'
 import {
   setPelagoDrawerOverride,
@@ -47,7 +47,8 @@ export function invokePelagoLeftSidebarToggle(): boolean {
 
 export function usePelagoIdeWidthBudget(
   ideLayout: PelagoIdeLayoutState,
-  enabled: boolean
+  enabled: boolean,
+  reservedWidth = 0
 ): PelagoIdeWidthBudget {
   const [viewportWidth, setViewportWidth] = useState(() =>
     typeof window !== 'undefined' ? window.innerWidth : 1440
@@ -65,7 +66,8 @@ export function usePelagoIdeWidthBudget(
     return () => window.removeEventListener('resize', onResize)
   }, [enabled])
 
-  const isCompactViewport = viewportWidth <= IDE_COMPACT_VIEWPORT_MAX_WIDTH
+  const effectiveViewportWidth = Math.max(0, viewportWidth - Math.max(0, reservedWidth))
+  const isCompactViewport = effectiveViewportWidth <= IDE_COMPACT_VIEWPORT_MAX_WIDTH
 
   useEffect(() => {
     if (!enabled) {
@@ -90,7 +92,7 @@ export function usePelagoIdeWidthBudget(
     }
   }, [enabled, ideLayout.leftOpen, ideLayout.rightAgentOpen, isCompactViewport])
 
-  return computePelagoIdeWidthBudget(ideLayout, viewportWidth)
+  return computePelagoIdeWidthBudget(ideLayout, viewportWidth, reservedWidth)
 }
 
 /** Routes RightSidebar/Explorer/Search/Git/Checks/Ports shortcuts to the 4-pane Engineering IDE when active. */
@@ -138,21 +140,27 @@ export function wrapPelagoIdeSidebarAction(
 
 export function usePelagoShellChromeActions({
   narrowMode,
+  zenMode = false,
   wideDrawerViewport,
   isEngineeringMode,
   sidebarMode,
   desktopContextDrawerOpen,
   showCursorIdeChrome,
+  drawerOpen = false,
+  narrowContextDrawerOpen = false,
   autoCollapsedForTreeRef,
   setDrawerOpen,
   setNarrowContextDrawerOpen
 }: {
   narrowMode: boolean
+  zenMode?: boolean
   wideDrawerViewport: boolean
   isEngineeringMode: boolean
   sidebarMode: PelagoSidebarMode
   desktopContextDrawerOpen: boolean
   showCursorIdeChrome: boolean
+  drawerOpen?: boolean
+  narrowContextDrawerOpen?: boolean
   autoCollapsedForTreeRef: React.MutableRefObject<boolean>
   setDrawerOpen: React.Dispatch<React.SetStateAction<boolean>>
   setNarrowContextDrawerOpen: React.Dispatch<React.SetStateAction<boolean>>
@@ -173,6 +181,12 @@ export function usePelagoShellChromeActions({
   const [rawNarrowIdeSheet, setNarrowIdeSheet] = useState<'left' | 'right' | null>(null)
   const narrowIdeSheet = narrowMode && showCursorIdeChrome ? rawNarrowIdeSheet : null
 
+  useLayoutEffect(() => {
+    if (!narrowMode || zenMode || !showCursorIdeChrome) {
+      setNarrowIdeSheet(null)
+    }
+  }, [narrowMode, showCursorIdeChrome, zenMode])
+
   useEffect(
     () =>
       subscribePelagoIdeNarrowSheetRequests((side) => {
@@ -181,10 +195,12 @@ export function usePelagoShellChromeActions({
         }
         if (side !== null) {
           setDrawerOpen(false)
+          setNarrowContextDrawerOpen(false)
+          setPelagoProjectsTreeOpen(false)
         }
         setNarrowIdeSheet(side)
       }),
-    [narrowMode, setDrawerOpen, showCursorIdeChrome]
+    [narrowMode, setDrawerOpen, setNarrowContextDrawerOpen, showCursorIdeChrome]
   )
 
   const handleManualSidebarMode = (next: PelagoSidebarMode) => {
@@ -194,8 +210,13 @@ export function usePelagoShellChromeActions({
 
   const handleToggleSidebar = () => {
     if (narrowMode) {
-      setNarrowIdeSheet(null)
-      setDrawerOpen((prev) => !prev)
+      const next = !drawerOpen
+      if (next) {
+        setNarrowIdeSheet(null)
+        setNarrowContextDrawerOpen(false)
+        setPelagoProjectsTreeOpen(false)
+      }
+      setDrawerOpen(next)
       return
     }
     if (isEngineeringMode) {
@@ -211,13 +232,24 @@ export function usePelagoShellChromeActions({
   useEffect(() => registerPelagoLeftSidebarToggle(() => toggleSidebarRef.current()), [])
 
   const handleToggleNarrowIdeSheet = (side: 'left' | 'right') => {
-    setDrawerOpen(false)
-    setNarrowIdeSheet((prev) => (prev === side ? null : side))
+    const next = narrowIdeSheet === side ? null : side
+    if (next !== null) {
+      setDrawerOpen(false)
+      setNarrowContextDrawerOpen(false)
+      setPelagoProjectsTreeOpen(false)
+    }
+    setNarrowIdeSheet(next)
   }
 
   const handleToggleContextDrawer = () => {
     if (narrowMode) {
-      setNarrowContextDrawerOpen((prev) => !prev)
+      const next = !narrowContextDrawerOpen
+      if (next) {
+        setDrawerOpen(false)
+        setNarrowIdeSheet(null)
+        setPelagoProjectsTreeOpen(false)
+      }
+      setNarrowContextDrawerOpen(next)
       return
     }
     const nextOpen = !desktopContextDrawerOpen
@@ -233,19 +265,24 @@ export function usePelagoShellChromeActions({
         setPelagoIdeLeftTab('worktrees')
         if (narrowMode) {
           setDrawerOpen(false)
+          setNarrowContextDrawerOpen(false)
           setNarrowIdeSheet('left')
         }
       }
       return
     }
-    if (!narrowMode) {
-      if (next && sidebarMode === 'expanded') {
-        autoCollapsedForTreeRef.current = true
-        setPelagoSidebarMode('rail')
-      } else if (!next && autoCollapsedForTreeRef.current && sidebarMode === 'rail') {
-        autoCollapsedForTreeRef.current = false
-        setPelagoSidebarMode('expanded')
+    if (narrowMode) {
+      if (next) {
+        setDrawerOpen(false)
+        setNarrowContextDrawerOpen(false)
+        setNarrowIdeSheet(null)
       }
+    } else if (next && sidebarMode === 'expanded') {
+      autoCollapsedForTreeRef.current = true
+      setPelagoSidebarMode('rail')
+    } else if (!next && autoCollapsedForTreeRef.current && sidebarMode === 'rail') {
+      autoCollapsedForTreeRef.current = false
+      setPelagoSidebarMode('expanded')
     }
     setPelagoProjectsTreeOpen(next)
   }

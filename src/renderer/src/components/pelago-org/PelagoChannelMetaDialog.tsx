@@ -1,5 +1,5 @@
 // Modal to configure a Department/Squad channel's type badge, triage leader, purpose, or atomically promote a squad to a formal department.
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Building2, Loader2, Users } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -34,6 +34,10 @@ import type {
 import type { ResolvedPelagoOrgTerminology } from '../../../../shared/ztc-bots/pelago-org-terminology'
 import { normalizeBotOrg } from '../../../../shared/ztc-bots/pelago-org-tree'
 import {
+  PelagoUnsavedDiscardBanner,
+  usePelagoDirtyDialogGuard
+} from './PelagoUnsavedDiscardGuard'
+import {
   setPelagoGroupMeta,
   upsertPelagoDepartment,
   type PelagoOrgRpcTarget
@@ -65,9 +69,17 @@ export function PelagoChannelMetaDialog({
   onSaved: () => Promise<void>
 }): React.JSX.Element {
   const [saving, setSaving] = useState(false)
+  const guard = usePelagoDirtyDialogGuard({ saving, onClose })
   return (
-    <Dialog open={group !== null} onOpenChange={(next) => !next && !saving && onClose()}>
-      <DialogContent size="form" scrollable busy={saving}>
+    <Dialog open={group !== null} onOpenChange={(next) => !next && guard.handleRequestClose()}>
+      <DialogContent
+        size="form"
+        scrollable
+        busy={saving}
+        onEscapeKeyDown={guard.blockDirtyDismiss}
+        onPointerDownOutside={guard.blockDirtyDismiss}
+        className="@container"
+      >
         {group ? (
           <ChannelMetaForm
             key={`${group.hostId}:${group.id}`}
@@ -79,8 +91,12 @@ export function PelagoChannelMetaDialog({
             terms={terms}
             target={target}
             saving={saving}
+            confirmDiscard={guard.confirmDiscard}
+            onDirtyChange={guard.setDirty}
+            onKeepEditing={guard.keepEditing}
             onSavingChange={setSaving}
-            onClose={onClose}
+            onRequestClose={guard.handleRequestClose}
+            onForceClose={guard.handleForceClose}
             onSaved={onSaved}
           />
         ) : null}
@@ -89,19 +105,7 @@ export function PelagoChannelMetaDialog({
   )
 }
 
-function ChannelMetaForm({
-  group,
-  meta,
-  linkedDepartment,
-  departments,
-  bots,
-  terms,
-  target,
-  saving,
-  onSavingChange,
-  onClose,
-  onSaved
-}: {
+function ChannelMetaForm(props: {
   group: BotGroup
   meta: PelagoGroupMetaRecord | null
   linkedDepartment: PelagoDepartmentRecord | null
@@ -110,20 +114,41 @@ function ChannelMetaForm({
   terms: ResolvedPelagoOrgTerminology
   target: PelagoOrgRpcTarget
   saving: boolean
+  confirmDiscard: boolean
+  onDirtyChange: (dirty: boolean) => void
+  onKeepEditing: () => void
   onSavingChange: (busy: boolean) => void
-  onClose: () => void
+  onRequestClose: () => void
+  onForceClose: () => void
   onSaved: () => Promise<void>
 }): React.JSX.Element {
+  const {
+    group, meta, linkedDepartment, departments, bots, terms, target,
+    saving, confirmDiscard, onDirtyChange, onKeepEditing, onSavingChange,
+    onRequestClose, onForceClose, onSaved
+  } = props
   const t = useTranslate()
   const memberBots = botGroupMemberBots(group, bots)
-  const [kind, setKind] = useState<PelagoGroupKind>(
-    meta?.kind ?? (linkedDepartment ? 'department' : 'squad')
-  )
-  const [customKindLabel, setCustomKindLabel] = useState(meta?.customKindLabel ?? '')
-  const [leaderBotId, setLeaderBotId] = useState<string | null>(
+  const initialKind: PelagoGroupKind = meta?.kind ?? (linkedDepartment ? 'department' : 'squad')
+  const initialCustomLabel = meta?.customKindLabel ?? ''
+  const initialLeaderBotId =
     meta?.leaderBotId && memberBots.some((b) => b.id === meta.leaderBotId) ? meta.leaderBotId : null
-  )
-  const [purpose, setPurpose] = useState((meta?.purpose ?? '').slice(0, MAX_PURPOSE_CHARS))
+  const initialPurpose = (meta?.purpose ?? '').slice(0, MAX_PURPOSE_CHARS)
+  const [kind, setKind] = useState<PelagoGroupKind>(initialKind)
+  const [customKindLabel, setCustomKindLabel] = useState(initialCustomLabel)
+  const [leaderBotId, setLeaderBotId] = useState<string | null>(initialLeaderBotId)
+  const [purpose, setPurpose] = useState(initialPurpose)
+
+  const isDirty =
+    kind !== initialKind ||
+    customKindLabel !== initialCustomLabel ||
+    leaderBotId !== initialLeaderBotId ||
+    purpose !== initialPurpose
+
+  useEffect(() => {
+    onDirtyChange(isDirty)
+    return () => onDirtyChange(false)
+  }, [isDirty, onDirtyChange])
 
   const chiefMember = memberBots.find((b) => normalizeBotOrg(b).role === 'chief') ?? null
   const headCandidate =
@@ -171,7 +196,7 @@ function ChannelMetaForm({
       )
       await onSaved()
       toast.success(t('ztc.org.channelMeta.saved', 'Channel settings updated.'))
-      onClose()
+      onForceClose()
     })
   }
 
@@ -210,7 +235,7 @@ function ChannelMetaForm({
           unit: terms.departmentLabel
         })
       )
-      onClose()
+      onForceClose()
     })
   }
 
@@ -231,7 +256,7 @@ function ChannelMetaForm({
         </DialogDescription>
       </DialogHeader>
 
-      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-2.5 @md:grid-cols-2">
         <div className="flex flex-col gap-1">
           <Label htmlFor="pelago-cm-kind">
             {t('ztc.org.channelMeta.kindLabel', 'Channel Type')}
@@ -375,8 +400,12 @@ function ChannelMetaForm({
         </p>
       )}
 
+      {confirmDiscard ? (
+        <PelagoUnsavedDiscardBanner onKeepEditing={onKeepEditing} onDiscard={onForceClose} />
+      ) : null}
+
       <DialogFooter>
-        <Button type="button" variant="ghost" disabled={saving} onClick={onClose}>
+        <Button type="button" variant="ghost" disabled={saving} onClick={onRequestClose}>
           {t('ztc.cards.cancel', 'Cancel')}
         </Button>
         <Button type="submit" disabled={saving}>

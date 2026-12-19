@@ -90,7 +90,7 @@ export function McpServerListRow({
           <McpStatusLine line={line} status={status} />
         </span>
         {onSignIn ? null : (
-          <span className="flex max-w-[45%] min-w-0 shrink-0 items-center gap-2 text-xs text-muted-foreground">
+          <span className="flex max-w-[min(55%,28rem)] min-w-0 shrink-0 items-center gap-2 text-xs text-muted-foreground">
             <span className="truncate" title={summary}>
               {summary}
             </span>

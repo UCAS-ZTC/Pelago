@@ -171,12 +171,14 @@ function OpenablePill({
   input,
   headline,
   dot,
-  handlers
+  handlers,
+  align = 'end'
 }: {
   input: StatusBarAttentionInput
   headline: AttentionHeadline
   dot: boolean
   handlers: StatusBarAttentionHandlers
+  align?: 'start' | 'end'
 }): React.JSX.Element {
   const t = useTranslate()
   const [open, setOpen] = useState(false)
@@ -312,8 +314,9 @@ function OpenablePill({
         }}
         {...STATUS_BAR_CONTEXT_MENU_EXEMPT_PROPS}
         side="top"
-        align="end"
+        align={align}
         sideOffset={6}
+        collisionPadding={{ top: 8, bottom: 32, left: 8, right: 8 }}
         aria-label={t('statusBar.attention.popoverLabel', 'Agents and updates')}
         // Hidden, not closed, under a dialog it opened, so the dialog is never covered.
         className={`w-80 max-w-[calc(100vw-1rem)] ${modalOpen ? 'invisible' : ''}`}
@@ -338,17 +341,19 @@ function OpenablePill({
  *  attention never reopens it on its own. */
 export function StatusBarAttentionPillPresenter({
   input,
-  handlers
+  handlers,
+  align = 'end'
 }: {
   input: StatusBarAttentionInput
   handlers: StatusBarAttentionHandlers
+  align?: 'start' | 'end'
 }): React.JSX.Element | null {
   const { headline, dot } = summarizeAttention(
     input.hosts.map((host) => host.summary),
     input.cliFact ? [...input.notices, input.cliFact] : input.notices
   )
   return headline ? (
-    <OpenablePill input={input} headline={headline} dot={dot} handlers={handlers} />
+    <OpenablePill input={input} headline={headline} dot={dot} handlers={handlers} align={align} />
   ) : null
 }
 
@@ -408,12 +413,17 @@ export function attentionHandlers(
 }
 
 /** Replaces the resume and update status items. */
-export function StatusBarAttentionPill(): React.JSX.Element | null {
+export function StatusBarAttentionPill({
+  align = 'end'
+}: {
+  align?: 'start' | 'end'
+} = {}): React.JSX.Element | null {
   const attention = useStatusBarAttention()
   return (
     <StatusBarAttentionPillPresenter
       input={attention}
       handlers={attentionHandlers(attention.hosts, attention.cliGroups)}
+      align={align}
     />
   )
 }

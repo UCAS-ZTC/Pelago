@@ -34,7 +34,7 @@ export function RecentTabOrderControl({
               void updateSettings({ ctrlTabOrderMode: value as CtrlTabOrderMode })
             }
           >
-            <SelectTrigger className="w-[180px]">
+            <SelectTrigger className="w-full min-w-0 max-w-[180px] sm:w-[180px]">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

@@ -1,6 +1,6 @@
 // Recursive Company Pyramid Department container card with vertical overflow branching and drag-and-drop.
 import { useState } from 'react'
-import { ChevronDown, ChevronRight, MessageSquare, Plus, UserPlus } from 'lucide-react'
+import { ChevronDown, ChevronRight, GripVertical, MessageSquare, Plus, UserPlus } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
@@ -16,11 +16,14 @@ import { normalizeBotOrg } from '../../../../shared/ztc-bots/pelago-org-tree'
 import {
   DRAG_MIME_BOT,
   DRAG_MIME_DEPT,
+  PYRAMID_CONNECTOR_BG,
+  PYRAMID_CONNECTOR_BORDER,
   PyramidChildrenRow,
   PyramidEmployeePill,
   type PyramidTaskBadge
 } from './PelagoOrgPyramidEmployeePill'
 import { departmentAccentBarClass, departmentKindDisplayLabel } from './pelago-org-display'
+import { usePelagoOrgSearchJump } from './pelago-org-panel-state'
 
 export type PyramidNodeCallbacks = {
   selectedBotId: string | null
@@ -52,6 +55,7 @@ export function PelagoOrgPyramidNode({
   cb: PyramidNodeCallbacks
 }): React.JSX.Element {
   const t = useTranslate()
+  const searchJump = usePelagoOrgSearchJump()
   const { department: dept } = node
   const [dropZone, setDropZone] = useState<'none' | 'card' | 'head'>('none')
 
@@ -61,7 +65,10 @@ export function PelagoOrgPyramidNode({
     .filter((entry): entry is Bot => Boolean(entry))
   const collapsed = cb.collapsedDeptIds.has(dept.deptId)
   const selected = cb.selectedDeptId === dept.deptId
-  const highlighted = cb.highlightedDeptIds.has(dept.deptId)
+  const isSearchMatch = searchJump.matchedDeptIds.has(dept.deptId)
+  const isJumped =
+    searchJump.selectedJump?.kind === 'dept' && searchJump.selectedJump.id === dept.deptId
+  const highlighted = cb.highlightedDeptIds.has(dept.deptId) || isSearchMatch
   const hasChildren = node.children.length > 0
   const useVerticalChildren = node.children.length > VERTICAL_BRANCH_THRESHOLD
   const canAddSubDept = node.depth < PELAGO_MAX_DEPARTMENT_DEPTH
@@ -122,17 +129,13 @@ export function PelagoOrgPyramidNode({
   return (
     <div className="flex flex-col items-center">
       <div
-        draggable
-        onDragStart={(e) => {
-          e.dataTransfer.setData(DRAG_MIME_DEPT, dept.deptId)
-          e.dataTransfer.effectAllowed = 'move'
-        }}
+        data-pelago-org-dept-node={dept.deptId}
         onDragOver={(e) => acceptDrag(e, 'card')}
         onDragLeave={clearIfLeft}
         onDrop={(e) => handleDrop(e, false)}
         className={cn(
-          'flex w-[clamp(248px,21vw,312px)] flex-col overflow-hidden rounded-xl border bg-card shadow-xs transition-all motion-reduce:transition-none',
-          selected
+          'flex w-[clamp(248px,25cqi,336px)] flex-col overflow-hidden rounded-xl border bg-card shadow-xs transition-all motion-reduce:transition-none',
+          selected || isJumped
             ? 'border-primary ring-2 ring-primary/30'
             : dropZone === 'card'
               ? 'border-primary bg-primary/5 ring-2 ring-primary/40'
@@ -142,7 +145,22 @@ export function PelagoOrgPyramidNode({
         )}
       >
         <div className={cn('h-1.5 w-full', departmentAccentBarClass(dept.accentToken))} />
-        <div className="flex items-center gap-1 border-b border-border/60 px-3 py-2.5">
+        <div className="flex items-center gap-1 border-b border-border/60 px-2.5 py-2.5">
+          <span
+            draggable
+            data-pelago-dept-drag-handle={dept.deptId}
+            title={t('ztc.org.pyramid.dragDeptHandle', 'Drag to move {{unit}}', {
+              unit: cb.terms.departmentLabel
+            })}
+            onDragStart={(e) => {
+              e.stopPropagation()
+              e.dataTransfer.setData(DRAG_MIME_DEPT, dept.deptId)
+              e.dataTransfer.effectAllowed = 'move'
+            }}
+            className="flex size-5 shrink-0 cursor-grab items-center justify-center rounded text-muted-foreground/70 hover:bg-accent hover:text-foreground active:cursor-grabbing [&_svg]:pointer-events-none"
+          >
+            <GripVertical className="size-3" aria-hidden />
+          </span>
           <button
             type="button"
             onClick={() => cb.onSelectDept(dept)}
@@ -155,7 +173,7 @@ export function PelagoOrgPyramidNode({
               {dept.name}
             </span>
             <Badge variant="secondary">
-              <span className="max-w-20 truncate">
+              <span className="max-w-32 truncate">
                 {departmentKindDisplayLabel(dept, cb.terms, t)}
               </span>
             </Badge>
@@ -337,21 +355,24 @@ export function PelagoOrgPyramidNode({
       {hasChildren && !collapsed ? (
         useVerticalChildren ? (
           <div className="flex flex-col items-center">
-            <div className={cn('h-4 w-px', highlighted ? 'bg-primary' : 'bg-border')} />
-            <div className="relative flex flex-col gap-3 border-l border-border pt-2 pl-4">
+            <div className={cn('h-4 w-px', highlighted ? 'bg-primary' : PYRAMID_CONNECTOR_BG)} />
+            <div className={cn('relative flex flex-col gap-3 border-l pt-2 pl-4', PYRAMID_CONNECTOR_BORDER)}>
               {/* Connect the centered parent stem cleanly to the left vertical rail at any child width. */}
               <span
                 aria-hidden
                 className={cn(
                   'pointer-events-none absolute top-0 left-0 h-px w-1/2',
-                  highlighted ? 'bg-primary' : 'bg-border'
+                  highlighted ? 'bg-primary' : PYRAMID_CONNECTOR_BG
                 )}
               />
               {node.children.map((child) => (
                 <div key={child.department.deptId} className="relative">
                   <span
                     aria-hidden
-                    className="pointer-events-none absolute top-5 -left-4 h-px w-4 bg-border"
+                    className={cn(
+                      'pointer-events-none absolute top-5 -left-4 h-px w-4',
+                      PYRAMID_CONNECTOR_BG
+                    )}
                   />
                   <PelagoOrgPyramidNode node={child} cb={cb} />
                 </div>

@@ -8,6 +8,7 @@ import {
 } from '../../../../../shared/plugins/view/plugin-view-protocol'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../../shared/execution-host/execution-host'
 import { detectLanguage } from '../../../../../shared/editor-language/editor-language-detect'
+import { translate } from '@/i18n/i18n'
 import { activateAndRevealWorkspace } from '@/lib/workspace/activation/worktree-activation'
 import { canShowRightSidebarForView } from '@/components/right-sidebar/visibility/right-sidebar-visibility'
 import { useAppStore } from '@/store/index'
@@ -51,10 +52,16 @@ const fail = (requestId: string, code: string, message: string): Failure => ({
   message
 })
 
-const NO_WORKSPACE_MESSAGE =
-  'Orca shows plugin panels and editors beside an open workspace, and none is showing or could be selected.'
-const NO_EDITOR_WORKSPACE_MESSAGE =
-  'No workspace shows the file, and Orca could not open its folder as a folder workspace.'
+const getNoWorkspaceMessage = (): string =>
+  translate(
+    'pelago.pluginView.noWorkspace',
+    'Pelago shows plugin panels and editors beside an open workspace, and none is showing or could be selected.'
+  )
+const getNoEditorWorkspaceMessage = (): string =>
+  translate(
+    'pelago.pluginView.noEditorWorkspace',
+    'No workspace shows the file, and Pelago could not open its folder as a folder workspace.'
+  )
 
 /** `open` may leave Settings for the workspace behind it; a capture never changes the view. */
 function showWorkspace(requestId: string, leaveSettings: boolean): Failure | null {
@@ -76,7 +83,7 @@ function showWorkspace(requestId: string, leaveSettings: boolean): Failure | nul
   }
   const next = useAppStore.getState()
   if (!canShowRightSidebarForView(next.activeView) || !next.activeWorktreeId) {
-    return fail(requestId, PLUGIN_VIEW_NO_WORKSPACE_CODE, NO_WORKSPACE_MESSAGE)
+    return fail(requestId, PLUGIN_VIEW_NO_WORKSPACE_CODE, getNoWorkspaceMessage())
   }
   return null
 }
@@ -195,7 +202,7 @@ async function openEditor(
   const paths = [filePath, ...(request.filePathAliases ?? [])]
   const workspace = await showWorkspaceForFile(paths, request.fallbackFolder)
   if (!workspace) {
-    return fail(requestId, PLUGIN_VIEW_NO_WORKSPACE_CODE, NO_EDITOR_WORKSPACE_MESSAGE)
+    return fail(requestId, PLUGIN_VIEW_NO_WORKSPACE_CODE, getNoEditorWorkspaceMessage())
   }
   const openBefore = new Set(useAppStore.getState().openFiles.map((file) => file.id))
   const fileId = useAppStore.getState().openFile(

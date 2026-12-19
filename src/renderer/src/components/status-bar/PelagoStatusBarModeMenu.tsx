@@ -28,6 +28,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
+import { cn } from '@/lib/class-names'
 import { useTranslate } from '@/i18n/use-translate'
 import {
   setPelagoStatusBarStyle,
@@ -38,10 +39,14 @@ import { STATUS_BAR_CONTEXT_MENU_EXEMPT_PROPS } from './composition/status-bar-c
 
 export function PelagoStatusBarModeMenu({
   showFloatingTerminalToggle,
-  showFloatingWorkspaceAttentionDot
+  showFloatingWorkspaceAttentionDot,
+  align = 'end',
+  triggerClassName
 }: {
   showFloatingTerminalToggle: boolean
   showFloatingWorkspaceAttentionDot: boolean
+  align?: 'start' | 'end'
+  triggerClassName?: string
 }): React.JSX.Element {
   const t = useTranslate()
   const mode = usePelagoExperienceMode()
@@ -129,7 +134,10 @@ export function PelagoStatusBarModeMenu({
                   { mode: modeLabel }
                 )
           }
-          className="relative inline-flex h-[18px] shrink-0 cursor-pointer items-center gap-1 rounded px-1.5 text-3xs font-medium text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring"
+          className={cn(
+            'relative inline-flex h-[18px] shrink-0 cursor-pointer items-center gap-1 rounded px-1.5 text-3xs font-medium whitespace-nowrap text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring',
+            triggerClassName
+          )}
         >
           <span>{modeLabel}</span>
           <ChevronUp className="size-2.5 opacity-70" aria-hidden />
@@ -141,8 +149,9 @@ export function PelagoStatusBarModeMenu({
       <DropdownMenuContent
         {...STATUS_BAR_CONTEXT_MENU_EXEMPT_PROPS}
         side="top"
-        align="end"
+        align={align}
         sideOffset={6}
+        collisionPadding={{ top: 8, bottom: 32, left: 8, right: 8 }}
         className="w-max min-w-64 max-w-[min(26rem,calc(100vw-1rem))]"
       >
         <DropdownMenuLabel>{t('ztc.mode.groupTitle', 'Experience mode')}</DropdownMenuLabel>

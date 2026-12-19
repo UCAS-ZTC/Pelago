@@ -1,5 +1,5 @@
 // Stateful action handlers (run, toggle, duplicate, delete, export blueprint) for PelagoPipelinesPanel.
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { useTranslate } from '@/i18n/use-translate'
 import { runWithFinally } from '@/lib/run-with-finally'
@@ -93,6 +93,8 @@ function triggerTextDownload(filename: string, content: string): void {
   setTimeout(() => URL.revokeObjectURL(url), EXPORT_BLOB_REVOKE_DELAY_MS)
 }
 
+export type PelagoPipelineBusyAction = 'run' | 'toggle' | 'duplicate' | 'delete'
+
 export function usePelagoPipelineActions({
   target,
   onInspectRun,
@@ -103,19 +105,43 @@ export function usePelagoPipelineActions({
   onRefresh: () => void
 }) {
   const t = useTranslate()
-  const [busyPipeId, setBusyPipeId] = useState<string | null>(null)
+  const [busyActionByPipeId, setBusyActionByPipeId] = useState<
+    ReadonlyMap<string, PelagoPipelineBusyAction>
+  >(() => new Map())
+  const busyIdsRef = useRef<Set<string>>(new Set())
 
-  const runPipeAction = async (pipeId: string, fn: () => Promise<boolean>): Promise<boolean> => {
-    if (busyPipeId) {
+  const busyPipeIds = useMemo(() => new Set(busyActionByPipeId.keys()), [busyActionByPipeId])
+
+  const runPipeAction = async (
+    pipeId: string,
+    action: PelagoPipelineBusyAction,
+    fn: () => Promise<boolean>
+  ): Promise<boolean> => {
+    if (busyIdsRef.current.has(pipeId)) {
       return false
     }
-    setBusyPipeId(pipeId)
+    busyIdsRef.current.add(pipeId)
+    setBusyActionByPipeId((prev) => {
+      const next = new Map(prev)
+      next.set(pipeId, action)
+      return next
+    })
     let ok = false
     await runWithFinally(
       async () => {
         ok = await fn()
       },
-      () => setBusyPipeId(null)
+      () => {
+        busyIdsRef.current.delete(pipeId)
+        setBusyActionByPipeId((prev) => {
+          if (!prev.has(pipeId)) {
+            return prev
+          }
+          const next = new Map(prev)
+          next.delete(pipeId)
+          return next
+        })
+      }
     )
     return ok
   }
@@ -125,7 +151,7 @@ export function usePelagoPipelineActions({
     input: Record<string, unknown> = {},
     worktreeId?: string | null
   ): Promise<boolean> =>
-    runPipeAction(pipe.pipelineId, async () => {
+    runPipeAction(pipe.pipelineId, 'run', async () => {
       try {
         const res = await startPelagoPipelineRun(
           {
@@ -150,7 +176,7 @@ export function usePelagoPipelineActions({
     })
 
   const handleToggle = (pipe: PelagoPipelineDefinition, enabled: boolean) =>
-    runPipeAction(pipe.pipelineId, async () => {
+    runPipeAction(pipe.pipelineId, 'toggle', async () => {
       try {
         const res = await togglePelagoPipeline(pipe.pipelineId, enabled, target)
         if (res.proposed) {
@@ -172,7 +198,7 @@ export function usePelagoPipelineActions({
     })
 
   const handleDuplicate = (pipe: PelagoPipelineDefinition) =>
-    runPipeAction(pipe.pipelineId, async () => {
+    runPipeAction(pipe.pipelineId, 'duplicate', async () => {
       try {
         const suffix = t('pelago.pipelines.copySuffix', '(Copy)')
         const maxBaseLen = Math.max(1, 120 - suffix.length - 1)
@@ -216,7 +242,7 @@ export function usePelagoPipelineActions({
     })
 
   const handleDelete = (pipe: PelagoPipelineDefinition) =>
-    runPipeAction(pipe.pipelineId, async () => {
+    runPipeAction(pipe.pipelineId, 'delete', async () => {
       try {
         const res = await deletePelagoPipeline(pipe.pipelineId, target)
         if (res.proposed) {
@@ -268,7 +294,8 @@ export function usePelagoPipelineActions({
   }
 
   return {
-    busyPipeId,
+    busyPipeIds,
+    busyActionByPipeId,
     handleRunPipeline,
     handleToggle,
     handleDuplicate,

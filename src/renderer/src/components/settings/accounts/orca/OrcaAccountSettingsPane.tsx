@@ -166,7 +166,7 @@ export function OrcaAccountSettingsPane(): React.JSX.Element {
 
   return (
     <>
-      <div className="space-y-6">
+      <div className="@container space-y-6">
         <PelagoCloudCompatNotice />
 
         <OrcaAccountHeader
@@ -260,10 +260,10 @@ export function OrcaAccountSettingsPane(): React.JSX.Element {
             {t('auto.components.settings.orcaAccount.benefitsTitle', 'Included with your account')}
           </p>
           <div className="space-y-5">
-            <div className="grid gap-5 md:grid-cols-2 md:gap-0 md:divide-x md:divide-border/60">
+            <div className="grid gap-5 @xl:grid-cols-2 @xl:gap-0 @xl:divide-x @xl:divide-border/60">
               <AccountBenefit
                 icon={Files}
-                className="md:pr-6"
+                className="@xl:pr-6"
                 title={t('auto.components.settings.orcaAccount.artifactsTitle', 'Artifact sharing')}
                 description={t(
                   'auto.components.settings.orcaAccount.artifactsDescription',
@@ -272,7 +272,7 @@ export function OrcaAccountSettingsPane(): React.JSX.Element {
               />
               <AccountBenefit
                 icon={Smartphone}
-                className="md:pl-6"
+                className="@xl:pl-6"
                 title={t('auto.components.settings.orcaAccount.relayTitle', 'Cloud Relay')}
                 description={t(
                   'auto.components.settings.orcaAccount.relayDescription',

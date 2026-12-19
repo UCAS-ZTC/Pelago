@@ -60,20 +60,20 @@ function readStoredLayout(): PelagoIdeLayoutState {
       leftTab: isLeftTab(rec.leftTab) ? rec.leftTab : DEFAULT_STATE.leftTab,
       leftWidth:
         typeof rec.leftWidth === 'number'
-          ? clamp(rec.leftWidth, 188, 420)
+          ? clamp(rec.leftWidth, 188, 560)
           : DEFAULT_STATE.leftWidth,
       bottomOpen: typeof rec.bottomOpen === 'boolean' ? rec.bottomOpen : DEFAULT_STATE.bottomOpen,
       bottomTab: isBottomTab(rec.bottomTab) ? rec.bottomTab : DEFAULT_STATE.bottomTab,
       bottomHeight:
         typeof rec.bottomHeight === 'number'
-          ? clamp(rec.bottomHeight, 130, 520)
+          ? clamp(rec.bottomHeight, 130, 1000)
           : DEFAULT_STATE.bottomHeight,
       bottomMaximized: false,
       rightAgentOpen:
         typeof rec.rightAgentOpen === 'boolean' ? rec.rightAgentOpen : DEFAULT_STATE.rightAgentOpen,
       rightAgentWidth:
         typeof rec.rightAgentWidth === 'number'
-          ? clamp(rec.rightAgentWidth, 280, 560)
+          ? clamp(rec.rightAgentWidth, 280, 760)
           : DEFAULT_STATE.rightAgentWidth
     }
   } catch {
@@ -146,7 +146,7 @@ export function setPelagoIdeLeftTab(tab: PelagoIdeLeftTab): void {
 }
 export function setPelagoIdeLeftWidth(width: number, persist = true): void {
   const cur = getState()
-  const clamped = clamp(width, 188, 420)
+  const clamped = clamp(width, 188, 560)
   if (cur.leftWidth !== clamped || persist) { persistAndNotify({ ...cur, leftWidth: clamped }, persist) }
 }
 
@@ -175,7 +175,7 @@ export function setPelagoIdeBottomTab(tab: PelagoIdeBottomTab): void {
 
 export function setPelagoIdeBottomHeight(height: number, persist = true): void {
   const cur = getState()
-  const clamped = clamp(height, 130, 520)
+  const clamped = clamp(height, 130, 1000)
   if (cur.bottomHeight !== clamped || persist) {
     persistAndNotify({ ...cur, bottomHeight: clamped }, persist)
   }
@@ -207,7 +207,7 @@ export function togglePelagoIdeRightAgentOpen(): void {
 
 export function setPelagoIdeRightAgentWidth(width: number, persist = true): void {
   const cur = getState()
-  const clamped = clamp(width, 280, 560)
+  const clamped = clamp(width, 280, 760)
   if (cur.rightAgentWidth !== clamped || persist) {
     persistAndNotify({ ...cur, rightAgentWidth: clamped }, persist)
   }

@@ -271,7 +271,7 @@ export function PelagoTeamOrgSidebar({
       className={cn(
         'flex min-h-0 flex-col bg-worktree-sidebar',
         variant === 'embedded'
-          ? 'w-60 shrink-0 border-r border-border/80 @max-[60rem]/rail-page:w-52 @max-[46rem]/rail-page:hidden'
+          ? 'w-[clamp(13rem,18%,19rem)] shrink-0 border-r border-border/80 @max-[46rem]/rail-page:hidden'
           : 'w-full flex-1 overflow-hidden'
       )}
     >

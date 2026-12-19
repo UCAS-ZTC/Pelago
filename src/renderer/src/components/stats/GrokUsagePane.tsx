@@ -75,7 +75,7 @@ export function GrokUsagePane(): React.JSX.Element {
 
   return (
     <div
-      className="space-y-4 rounded-lg border border-border/60 bg-card/30 p-4"
+      className="@container space-y-4 rounded-lg border border-border/60 bg-card/30 p-4"
       data-testid="grok-usage-pane"
     >
       <div className="flex items-start justify-between gap-4">
@@ -115,7 +115,7 @@ export function GrokUsagePane(): React.JSX.Element {
         </div>
       </div>
 
-      <div className="grid gap-3 md:grid-cols-2">
+      <div className="grid gap-3 @md:grid-cols-2">
         <StatCard
           label={t('auto.components.stats.GrokUsagePane.e5a6b7c8d9', 'Weekly credits used')}
           value={weeklyPercent !== null ? `${weeklyPercent}%` : '—'}

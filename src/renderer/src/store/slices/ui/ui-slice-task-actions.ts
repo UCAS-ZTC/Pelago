@@ -1,3 +1,8 @@
+import type {
+  ZtcDashboardSection,
+  ZtcIntegrationsSubTab,
+  ZtcSharedHubTab
+} from './ui-slice-contract-core'
 import type { UISlice, UISliceGet, UISliceSet } from './ui-slice-contract'
 import { findPrevLiveNonTaskStackHistoryIndex } from './workspace-navigation-history'
 import { hasFeatureInteraction } from '../../../../../shared/feature-education/interactions/feature-interactions'
@@ -11,8 +16,92 @@ import { isGitRepoKind } from '../../../../../shared/repository/repo-kind'
 import { getGitHubLandingQuery } from '../../../../../shared/work-items/task-github-search'
 
 const LINEAR_TASK_PREFETCH_LIMIT = 36
+const ZTC_DASHBOARD_NAV_STORAGE_KEY = 'pelago.dashboardNavState.v1'
+
+const VALID_DASHBOARD_SECTIONS = new Set<ZtcDashboardSection>([
+  'cards',
+  'org',
+  'pipelines',
+  'events',
+  'integrations',
+  'shared',
+  'guide'
+])
+const VALID_SHARED_TABS = new Set<ZtcSharedHubTab>([
+  'instructions',
+  'memory',
+  'departments',
+  'vault',
+  'defaults',
+  'models'
+])
+const VALID_INTEGRATIONS_TABS = new Set<ZtcIntegrationsSubTab>([
+  'mcp',
+  'providers',
+  'im-bridge',
+  'a2a'
+])
+
+export type PersistedZtcDashboardNavState = {
+  ztcDashboardSection: ZtcDashboardSection
+  ztcSharedHubTab: ZtcSharedHubTab
+  ztcIntegrationsSubTab: ZtcIntegrationsSubTab
+}
+
+export function readPersistedZtcDashboardNavState(): PersistedZtcDashboardNavState {
+  const fallback: PersistedZtcDashboardNavState = {
+    ztcDashboardSection: 'cards',
+    ztcSharedHubTab: 'memory',
+    ztcIntegrationsSubTab: 'mcp'
+  }
+  if (typeof window === 'undefined') {
+    return fallback
+  }
+  try {
+    const raw = window.sessionStorage.getItem(ZTC_DASHBOARD_NAV_STORAGE_KEY)
+    if (!raw) {
+      return fallback
+    }
+    const parsed: unknown = JSON.parse(raw)
+    if (!parsed || typeof parsed !== 'object') {
+      return fallback
+    }
+    const rec = parsed as Record<string, unknown>
+    const sec = rec.ztcDashboardSection
+    const hub = rec.ztcSharedHubTab
+    const sub = rec.ztcIntegrationsSubTab
+    return {
+      ztcDashboardSection:
+        typeof sec === 'string' && VALID_DASHBOARD_SECTIONS.has(sec as ZtcDashboardSection)
+          ? (sec as ZtcDashboardSection)
+          : fallback.ztcDashboardSection,
+      ztcSharedHubTab:
+        typeof hub === 'string' && VALID_SHARED_TABS.has(hub as ZtcSharedHubTab)
+          ? (hub as ZtcSharedHubTab)
+          : fallback.ztcSharedHubTab,
+      ztcIntegrationsSubTab:
+        typeof sub === 'string' && VALID_INTEGRATIONS_TABS.has(sub as ZtcIntegrationsSubTab)
+          ? (sub as ZtcIntegrationsSubTab)
+          : fallback.ztcIntegrationsSubTab
+    }
+  } catch {
+    return fallback
+  }
+}
+
+export function writePersistedZtcDashboardNavState(state: PersistedZtcDashboardNavState): void {
+  if (typeof window === 'undefined') {
+    return
+  }
+  try {
+    window.sessionStorage.setItem(ZTC_DASHBOARD_NAV_STORAGE_KEY, JSON.stringify(state))
+  } catch {
+    // Ignore sessionStorage errors.
+  }
+}
 
 export function createUiTaskActions(set: UISliceSet, get: UISliceGet): Partial<UISlice> {
+  const persistedNav = readPersistedZtcDashboardNavState()
   return {
     activeView: 'ztc-dashboard',
     previousViewBeforeTasks: 'terminal',
@@ -27,9 +116,9 @@ export function createUiTaskActions(set: UISliceSet, get: UISliceGet): Partial<U
     previousViewBeforePlugins: 'terminal',
     previousViewBeforeArtifacts: 'terminal',
     previousViewBeforeZtcDashboard: 'terminal',
-    ztcDashboardSection: 'cards',
-    ztcSharedHubTab: 'memory',
-    ztcIntegrationsSubTab: 'mcp',
+    ztcDashboardSection: persistedNav.ztcDashboardSection,
+    ztcSharedHubTab: persistedNav.ztcSharedHubTab,
+    ztcIntegrationsSubTab: persistedNav.ztcIntegrationsSubTab,
     setActiveView: (view) => set({ activeView: view }),
     taskPageData: {},
     taskResumeState: undefined,

@@ -1,17 +1,10 @@
-// Editable provider model list with immediate persistence, route-group badges, tier tags & pricing editor.
+// Editable provider model list with immediate persistence, debounced search & 50-row pagination.
 import React, { useEffect, useMemo, useRef, useState } from 'react'
-import { Layers, Plus, Search, Trash2 } from 'lucide-react'
+import { Layers, Plus, Search } from 'lucide-react'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue
-} from '@/components/ui/select'
 import { useTranslate } from '@/i18n/use-translate'
 import { runWithFinally } from '@/lib/run-with-finally'
 import { getModelFabricPreset } from '../../../../../../shared/model-fabric/model-fabric-presets'
@@ -21,45 +14,59 @@ import {
   type ModelFabricModelEntry,
   type ModelFabricProvider
 } from '../../../../../../shared/model-fabric/model-fabric-schemas'
-import {
-  PELAGO_MODEL_TIERS,
-  type PelagoModelTier
-} from '../../../../../../shared/ztc-bots/pelago-model-registry-schema'
+import type { PelagoModelTier } from '../../../../../../shared/ztc-bots/pelago-model-registry-schema'
 import { replaceModelFabricModels } from './pelago-model-fabric-client'
-import {
-  clearGlobalDefaultModelFabricIf,
-  PelagoDefaultModelPinButton
-} from './PelagoModelFabricDefaultStrip'
+import { clearGlobalDefaultModelFabricIf } from './PelagoModelFabricDefaultStrip'
 import { providerNeedsApiKey } from './pelago-model-fabric-labels'
+import { PelagoModelFabricModelRow } from './PelagoModelFabricModelRow'
 import {
-  PelagoModelFabricPricingEditor,
   convertPriceFieldCurrency,
   resolveModelPricingDraft,
   roundDisplayPrice
 } from './PelagoModelFabricPricingEditor'
-import { pelagoTierLabel } from './pelago-model-registry-labels'
+import { useDebouncedValue } from './use-pelago-unsaved-confirm'
 import type { ZtcSharedRuntimeTarget } from './ztc-shared-bot-client'
 
-const TIER_UNSET = '__unset__'
+const MODEL_LIST_PAGE_SIZE = 50
 
-function parseTier(value: string): PelagoModelTier | undefined {
-  return PELAGO_MODEL_TIERS.find((tier) => tier === value)
+function isPricingDraftDirty(
+  entry: ModelFabricModelEntry | null,
+  inDraft: string,
+  outDraft: string,
+  cacheDraft: string,
+  cnyMode: boolean,
+  numericFx: number
+): boolean {
+  if (!entry) {
+    return false
+  }
+  const mult = cnyMode ? numericFx : 1
+  const baseIn = entry.pricing ? roundDisplayPrice(entry.pricing.inputPer1MUsd * mult) : ''
+  const baseOut = entry.pricing ? roundDisplayPrice(entry.pricing.outputPer1MUsd * mult) : ''
+  const baseCache =
+    entry.pricing?.cacheReadPer1MUsd !== undefined
+      ? roundDisplayPrice(entry.pricing.cacheReadPer1MUsd * mult)
+      : ''
+  return inDraft.trim() !== baseIn || outDraft.trim() !== baseOut || cacheDraft.trim() !== baseCache
 }
 
 export function PelagoModelFabricModelList({
   provider,
   target,
   disabled,
+  onDirtyChange,
   onUpdated
 }: {
   provider: ModelFabricProvider
   target?: ZtcSharedRuntimeTarget
   disabled?: boolean
+  onDirtyChange?: (dirty: boolean) => void
   onUpdated: (next: ModelFabricProvider) => void
 }): React.JSX.Element {
   const t = useTranslate()
   const preset = getModelFabricPreset(provider.presetId)
   const [search, setSearch] = useState('')
+  const debouncedSearch = useDebouncedValue(search, 150)
   const [newModelId, setNewModelId] = useState('')
   const [busy, setBusy] = useState(false)
   const [cnyMode, setCnyMode] = useState(preset.suggestedCurrency === 'CNY')
@@ -83,9 +90,21 @@ export function PelagoModelFabricModelList({
     Number.isFinite(Number(fxRate)) && Number(fxRate) > 0
       ? Number(fxRate)
       : MODEL_FABRIC_DEFAULT_USD_TO_CNY_RATE
+  const pricingEntry = pricingModelId
+    ? (models.find((m) => m.id === pricingModelId) ?? null)
+    : null
+  const isDirty =
+    newModelId.trim().length > 0 ||
+    isPricingDraftDirty(pricingEntry, inDraft, outDraft, cacheDraft, cnyMode, numericFx)
+
+  useEffect(() => {
+    onDirtyChange?.(isDirty)
+  }, [isDirty, onDirtyChange])
+
+  useEffect(() => () => onDirtyChange?.(false), [onDirtyChange])
 
   const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase()
+    const q = debouncedSearch.trim().toLowerCase()
     const base = q
       ? models.filter(
           (m) => m.id.toLowerCase().includes(q) || m.displayName?.toLowerCase().includes(q)
@@ -94,7 +113,16 @@ export function PelagoModelFabricModelList({
     return [...base].toSorted(
       (a, b) => Number(Boolean(b.isRouteGroup)) - Number(Boolean(a.isRouteGroup))
     )
-  }, [models, search])
+  }, [models, debouncedSearch])
+
+  const filterKey = `${provider.id}:${debouncedSearch}`
+  const [pageState, setPageState] = useState<{ key: string; limit: number }>({
+    key: filterKey,
+    limit: MODEL_LIST_PAGE_SIZE
+  })
+  const visibleLimit = pageState.key === filterKey ? pageState.limit : MODEL_LIST_PAGE_SIZE
+  const visibleModels = useMemo(() => filtered.slice(0, visibleLimit), [filtered, visibleLimit])
+  const remainingModels = filtered.length - visibleModels.length
 
   const persistModels = (
     nextModels: ModelFabricModelEntry[],
@@ -211,6 +239,8 @@ export function PelagoModelFabricModelList({
   }
 
   const routeGroups = models.filter((m) => m.isRouteGroup).length
+  const showDefaultPin =
+    (!target || target.kind === 'local') && provider.enabled && !providerNeedsApiKey(provider)
 
   return (
     <section className="space-y-2.5 rounded-xl border border-border bg-card/50 p-3">
@@ -260,11 +290,12 @@ export function PelagoModelFabricModelList({
           </Button>
         </form>
         {models.length > 6 ? (
-          <div className="relative w-36">
+          <div className="relative w-full sm:w-44">
             <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3 -translate-y-1/2 text-muted-foreground" />
             <Input
               density="compact"
               inset="leadingIcon"
+              data-pelago-filter-input="true"
               aria-label={t('pelago.modelFabric.models.filterInputAria', 'Filter models')}
               value={search}
               placeholder={t('pelago.modelFabric.models.filterPlaceholder', 'Filter…')}
@@ -284,121 +315,65 @@ export function PelagoModelFabricModelList({
             : t('pelago.modelFabric.models.noMatch', 'No models match your filter.')}
         </div>
       ) : (
-        <div className="scrollbar-sleek max-h-56 divide-y divide-border/70 overflow-y-auto rounded-md border border-border/80 bg-background/60">
-          {filtered.map((entry) => (
-            <div key={entry.id} className="space-y-1.5 px-2.5 py-1.5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex min-w-0 flex-1 items-center gap-1.5">
-                  <span className="truncate font-mono text-2xs text-foreground" title={entry.id}>
-                    {entry.id}
-                  </span>
-                  {entry.isRouteGroup ? (
-                    <Badge variant="secondary">
-                      <span className="text-3xs">
-                        {t('pelago.modelFabric.models.routeGroupBadge', 'Route group')}
-                      </span>
-                    </Badge>
-                  ) : null}
-                </div>
-                <div className="flex shrink-0 flex-wrap items-center gap-1">
-                  {(!target || target.kind === 'local') &&
-                  provider.enabled &&
-                  !providerNeedsApiKey(provider) &&
-                  entry.enabled !== false ? (
-                    <PelagoDefaultModelPinButton
-                      selection={{ providerId: provider.id, modelId: entry.id }}
-                      displayLabel={`${provider.label} / ${entry.id}`}
-                      disabled={isLocked}
-                      compact
-                    />
-                  ) : null}
-                  <Select
-                    value={entry.tier ?? TIER_UNSET}
-                    disabled={isLocked}
-                    onValueChange={(val) =>
-                      persistModels(
-                        models.map((m) =>
-                          m.id === entry.id
-                            ? { ...m, tier: val === TIER_UNSET ? undefined : parseTier(val) }
-                            : m
-                        )
-                      )
+        <div className="space-y-2">
+          <div className="scrollbar-sleek max-h-56 divide-y divide-border/70 overflow-y-auto rounded-md border border-border/80 bg-background/60">
+            {visibleModels.map((entry) => (
+              <PelagoModelFabricModelRow
+                key={entry.id}
+                provider={provider}
+                entry={entry}
+                showDefaultPin={showDefaultPin}
+                isLocked={isLocked}
+                pricingOpen={pricingModelId === entry.id}
+                cnyMode={cnyMode}
+                fxRate={fxRate}
+                numericFx={numericFx}
+                inDraft={inDraft}
+                outDraft={outDraft}
+                cacheDraft={cacheDraft}
+                onTierChange={(modelId, tier: PelagoModelTier | undefined) =>
+                  persistModels(models.map((m) => (m.id === modelId ? { ...m, tier } : m)))
+                }
+                onTogglePricing={openPricing}
+                onRemove={(modelId) => {
+                  const nextModels = models.filter((m) => m.id !== modelId)
+                  persistModels(nextModels, () => {
+                    if (pricingModelId === modelId) {
+                      setPricingModelId(null)
                     }
-                  >
-                    <SelectTrigger
-                      size="xs"
-                      density="compact"
-                      className="w-24"
-                      aria-label={t(
-                        'pelago.modelFabric.models.tierSelectAria',
-                        'Tier for {{model}}',
-                        { model: entry.id }
-                      )}
-                    >
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value={TIER_UNSET}>
-                        {t('pelago.modelFabric.models.tierAuto', 'Auto tier')}
-                      </SelectItem>
-                      {PELAGO_MODEL_TIERS.map((tier) => (
-                        <SelectItem key={tier} value={tier}>
-                          {pelagoTierLabel(t, tier)}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <Button
-                    type="button"
-                    size="xs"
-                    variant="ghost"
-                    aria-expanded={pricingModelId === entry.id}
-                    disabled={isLocked}
-                    onClick={() => openPricing(entry)}
-                  >
-                    <span className="font-mono text-3xs tabular-nums">
-                      {entry.pricing
-                        ? `$${entry.pricing.inputPer1MUsd}/$${entry.pricing.outputPer1MUsd}`
-                        : t('pelago.modelFabric.models.priceBtn', 'Price')}
-                    </span>
-                  </Button>
-                  <Button
-                    type="button"
-                    size="icon-xs"
-                    variant="ghost"
-                    disabled={isLocked}
-                    aria-label={t('pelago.modelFabric.models.removeAria', 'Remove model')}
-                    onClick={() => {
-                      const nextModels = models.filter((m) => m.id !== entry.id)
-                      persistModels(nextModels, () => {
-                        if (pricingModelId === entry.id) {
-                          setPricingModelId(null)
-                        }
-                      })
-                    }}
-                  >
-                    <Trash2 className="size-3 text-muted-foreground" />
-                  </Button>
-                </div>
-              </div>
-              {pricingModelId === entry.id ? (
-                <PelagoModelFabricPricingEditor
-                  cnyMode={cnyMode}
-                  fxRate={fxRate}
-                  numericFx={numericFx}
-                  inDraft={inDraft}
-                  outDraft={outDraft}
-                  cacheDraft={cacheDraft}
-                  onFxRateChange={setFxRate}
-                  onToggleCurrency={toggleCurrencyMode}
-                  onInChange={setInDraft}
-                  onOutChange={setOutDraft}
-                  onCacheChange={setCacheDraft}
-                  onApply={() => applyPricing(entry.id)}
-                />
-              ) : null}
+                  })
+                }}
+                onFxRateChange={setFxRate}
+                onToggleCurrency={toggleCurrencyMode}
+                onInChange={setInDraft}
+                onOutChange={setOutDraft}
+                onCacheChange={setCacheDraft}
+                onApplyPricing={applyPricing}
+              />
+            ))}
+          </div>
+          {remainingModels > 0 ? (
+            <div className="flex items-center justify-between gap-2 text-3xs text-muted-foreground">
+              <span className="font-mono tabular-nums">
+                {t('pelago.modelFabric.models.showingCount', 'Showing {{shown}} / {{total}}', {
+                  shown: visibleModels.length,
+                  total: filtered.length
+                })}
+              </span>
+              <Button
+                type="button"
+                size="xs"
+                variant="outline"
+                onClick={() =>
+                  setPageState({ key: filterKey, limit: visibleLimit + MODEL_LIST_PAGE_SIZE })
+                }
+              >
+                {t('pelago.modelFabric.models.showMore', 'Show more ({{remaining}} remaining)', {
+                  remaining: remainingModels
+                })}
+              </Button>
             </div>
-          ))}
+          ) : null}
         </div>
       )}
     </section>

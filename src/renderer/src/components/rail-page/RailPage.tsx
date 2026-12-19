@@ -86,6 +86,7 @@ export function RailPage({
         <Root
           ref={attachRoot}
           data-rail-page=""
+          data-rail-page-frame=""
           className={cn(
             'relative mr-2 mb-2 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-lg border border-border bg-background text-foreground shadow-xs',
             '[--rail-page-gutter:24px] @max-[40rem]/rail-page:[--rail-page-gutter:16px] [--list-table-gutter:var(--rail-page-gutter)]',

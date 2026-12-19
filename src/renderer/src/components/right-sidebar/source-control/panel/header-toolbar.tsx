@@ -118,7 +118,7 @@ export function SourceControlHeaderToolbar({
           : null}
         <SourceControlHeaderBlock>
           {filterExpanded ? (
-            <div className="mb-1.5 flex min-w-0 items-center gap-1.5 border-b border-border pb-1.5">
+            <div className="mb-1.5 flex min-w-0 flex-wrap items-center gap-1.5 border-b border-border pb-1.5">
               <SourceControlFilterRow {...filterProps} onCollapsed={onCollapsed} />
             </div>
           ) : null}
@@ -136,7 +136,7 @@ export function SourceControlHeaderToolbar({
   return (
     <div className="border-b border-border px-3 pt-1.5 pb-1">
       <div
-        className="flex min-w-0 items-center gap-1"
+        className="flex min-w-0 flex-wrap items-center gap-1"
         data-filter-expanded={filterExpanded ? 'true' : 'false'}
       >
         {filterExpanded ? (

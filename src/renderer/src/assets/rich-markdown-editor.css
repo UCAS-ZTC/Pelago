@@ -458,11 +458,11 @@
   align-items: center;
   gap: 1px;
   min-width: 0;
-  width: 240px;
+  width: min(240px, 100%);
   padding-right: 2px;
   border: 1px solid var(--ring);
   background: var(--background);
-  flex: 0 1 auto;
+  flex: 1 1 160px;
 }
 
 .rich-markdown-search-option {

@@ -48,7 +48,7 @@ export function PelagoModelFabricKeyStrategySelect({
         size="xs"
         density="compact"
         aria-label={t('pelago.modelFabric.strategy.label', 'Key routing strategy')}
-        className="w-28"
+        className="min-w-28 w-auto"
       >
         <SelectValue />
       </SelectTrigger>

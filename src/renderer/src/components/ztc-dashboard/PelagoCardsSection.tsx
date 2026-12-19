@@ -1,7 +1,8 @@
 // Live Cards grid with pinned/regular zones, zone-local custom ordering, digest footer, and legacy demo cleanup.
-import { LayoutDashboard, Pin, RotateCcw, Trash2 } from 'lucide-react'
+import { LayoutDashboard, Loader2, Pin, RotateCcw, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
+import { cn } from '@/lib/class-names'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import {
   isPelagoDigestCardId,
@@ -38,11 +39,14 @@ function resolveAdaptiveCardsGridClass(
       ? 'grid grid-cols-1 gap-3.5'
       : 'grid grid-cols-1 gap-3.5 @[46rem]/rail-page:grid-cols-2'
   }
-  return 'grid grid-flow-dense grid-cols-1 gap-3.5 @[46rem]/rail-page:grid-cols-2 @[78rem]/rail-page:grid-cols-3'
+  if (cards.length === 3) {
+    return 'grid grid-flow-dense grid-cols-1 gap-3.5 @[46rem]/rail-page:grid-cols-2 @[78rem]/rail-page:grid-cols-3'
+  }
+  return 'grid grid-flow-dense grid-cols-1 gap-3.5 @[46rem]/rail-page:grid-cols-2 @[78rem]/rail-page:grid-cols-3 @[104rem]/rail-page:grid-cols-4'
 }
 
 /** Simulates grid-flow-dense remainder before the final card so trailing orphans fill dead tracks. */
-function trailingCardSpanForCols(cards: readonly ZtcCardRecord[], cols: 2 | 3): 1 | 2 | 3 {
+function trailingCardSpanForCols(cards: readonly ZtcCardRecord[], cols: 2 | 3 | 4): 1 | 2 | 3 | 4 {
   let filled = 0
   for (let i = 0; i < cards.length - 1; i += 1) {
     const span = cards[i]!.span
@@ -50,35 +54,28 @@ function trailingCardSpanForCols(cards: readonly ZtcCardRecord[], cols: 2 | 3): 
     filled = width === cols ? 0 : (filled + width) % cols
   }
   const rem = cols - filled
-  return rem === 3 ? 3 : rem === 2 ? 2 : 1
+  return rem === 4 ? 4 : rem === 3 ? 3 : rem === 2 ? 2 : 1
 }
+
+const SPAN_3 = ['', '@[78rem]/rail-page:col-span-1', '@[78rem]/rail-page:col-span-2', '@[78rem]/rail-page:col-span-3'] as const
+const SPAN_4 = ['', '@[104rem]/rail-page:col-span-1', '@[104rem]/rail-page:col-span-2', '@[104rem]/rail-page:col-span-3', '@[104rem]/rail-page:col-span-4'] as const
 
 function cardGridSpanClass(
   card: ZtcCardRecord,
   index: number,
   cards: readonly ZtcCardRecord[]
 ): string {
-  if (cards.length <= 1 || card.span === 'full') {
-    return 'col-span-full'
-  }
-  if (cards.length === 2) {
-    return ''
-  }
-  if (index === cards.length - 1) {
-    const s2 = trailingCardSpanForCols(cards, 2)
-    const s3 = trailingCardSpanForCols(cards, 3)
-    const c2 = s2 === 2 ? '@[46rem]/rail-page:col-span-2' : ''
-    const c3 =
-      s3 === 3
-        ? '@[78rem]/rail-page:col-span-3'
-        : s3 === 2
-          ? '@[78rem]/rail-page:col-span-2'
-          : s2 === 2
-            ? '@[78rem]/rail-page:col-span-1'
-            : ''
-    return [c2, c3].filter(Boolean).join(' ')
-  }
-  return card.span === 2 ? '@[46rem]/rail-page:col-span-2' : ''
+  if (cards.length <= 1 || card.span === 'full') { return 'col-span-full' }
+  if (cards.length === 2) { return '' }
+  if (index !== cards.length - 1) { return card.span === 2 ? '@[46rem]/rail-page:col-span-2' : '' }
+  const s2 = trailingCardSpanForCols(cards, 2)
+  const s3 = Math.min(trailingCardSpanForCols(cards, 3), 3) as 1 | 2 | 3
+  const s4 = cards.length >= 4 ? trailingCardSpanForCols(cards, 4) : 0
+  return [
+    s2 === 2 ? '@[46rem]/rail-page:col-span-2' : '',
+    s3 > 1 ? SPAN_3[s3] : s2 === 2 ? SPAN_3[1] : '',
+    s4 > 1 ? SPAN_4[s4] : s4 === 1 && s3 > 1 ? SPAN_4[1] : ''
+  ].filter(Boolean).join(' ')
 }
 
 export function PelagoCardsSection({
@@ -195,7 +192,10 @@ export function PelagoCardsSection({
             ) : undefined
 
           return (
-            <div key={cardKey} className={cardGridSpanClass(card, index, zoneCards)}>
+            <div
+              key={cardKey}
+              className={cn('min-w-0 h-full', cardGridSpanClass(card, index, zoneCards))}
+            >
               <ZtcCardItem
                 card={card}
                 ownerLabel={botNameById.get(card.ownerBotId) ?? card.ownerBotId}
@@ -298,7 +298,11 @@ export function PelagoCardsSection({
         disabled={reordering || offline}
         onClick={handleResetOrder}
       >
-        <RotateCcw className="size-3" aria-hidden />
+        {reordering ? (
+          <Loader2 className="size-3 animate-spin motion-reduce:animate-none" aria-hidden />
+        ) : (
+          <RotateCcw className="size-3" aria-hidden />
+        )}
         <span>{t('pelago.cards.resetOrder', 'Reset order')}</span>
       </Button>
     ) : null

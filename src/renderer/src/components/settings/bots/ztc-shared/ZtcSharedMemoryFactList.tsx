@@ -32,9 +32,13 @@ export function memoryHistoryActorLabel(author: BotMemoryAuthor, t: Translate): 
   }
 }
 
+const FACTS_PAGE_SIZE = 50
+const HISTORY_PAGE_SIZE = 30
+
 export function ZtcSharedMemoryFactList({
   totalCount,
   facts,
+  filterKey = '',
   botById,
   botByName,
   provenanceByFact,
@@ -46,6 +50,7 @@ export function ZtcSharedMemoryFactList({
 }: {
   totalCount: number
   facts: readonly BotMemoryFact[]
+  filterKey?: string
   botById: ReadonlyMap<string, Bot>
   botByName: ReadonlyMap<string, Bot>
   provenanceByFact?: Readonly<Record<string, PelagoMemoryProvenanceRecord>>
@@ -59,6 +64,11 @@ export function ZtcSharedMemoryFactList({
   const [editingLine, setEditingLine] = useState<number | null>(null)
   const [editDraft, setEditDraft] = useState('')
   const [savingEdit, setSavingEdit] = useState(false)
+  const [pageState, setPageState] = useState<{ key: string; limit: number }>({
+    key: filterKey,
+    limit: FACTS_PAGE_SIZE
+  })
+  const visibleLimit = pageState.key === filterKey ? pageState.limit : FACTS_PAGE_SIZE
 
   const startEdit = (fact: BotMemoryFact): void => {
     setEditingLine(fact.line)
@@ -109,9 +119,12 @@ export function ZtcSharedMemoryFactList({
       </div>
     )
   }
+  const visibleFacts = facts.slice(0, visibleLimit)
+  const remainingFacts = facts.length - visibleFacts.length
   return (
-    <ul className="flex flex-col gap-2.5">
-      {facts.map((fact) => {
+    <div className="space-y-2.5">
+      <ul className="grid grid-cols-1 gap-2.5 @[68rem]/team-pane:grid-cols-2">
+        {visibleFacts.map((fact) => {
         const key = fact.source?.toLowerCase()
         const matchedBot = key ? (botById.get(key) ?? botByName.get(key)) : undefined
         const prov = provenanceByFact?.[fact.text]
@@ -224,8 +237,25 @@ export function ZtcSharedMemoryFactList({
             ) : null}
           </li>
         )
-      })}
-    </ul>
+        })}
+      </ul>
+      {remainingFacts > 0 ? (
+        <div className="flex justify-center pt-1">
+          <Button
+            type="button"
+            size="xs"
+            variant="outline"
+            onClick={() =>
+              setPageState({ key: filterKey, limit: visibleLimit + FACTS_PAGE_SIZE })
+            }
+          >
+            {t('ztc.shared.memory.showMoreFacts', 'Show more ({{remaining}} remaining)', {
+              remaining: remainingFacts
+            })}
+          </Button>
+        </div>
+      ) : null}
+    </div>
   )
 }
 
@@ -240,47 +270,73 @@ export function ZtcSharedMemoryHistoryList({
 }): React.JSX.Element {
   const t = useTranslate()
   const locale = useIntlLocale()
+  const [limit, setLimit] = useState(HISTORY_PAGE_SIZE)
+  const visibleRows = rows.slice(0, limit)
+  const remainingRows = rows.length - visibleRows.length
   return (
     <div className="space-y-2 rounded-lg border border-border bg-muted/20 p-3">
-      <p className="text-2xs font-semibold tracking-wider text-muted-foreground uppercase">
-        {t('ztc.shared.memory.historyTitle', 'Shared Memory History (Undoable)')}
-      </p>
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-2xs font-semibold tracking-wider text-muted-foreground uppercase">
+          {t('ztc.shared.memory.historyTitle', 'Shared Memory History (Undoable)')}
+        </p>
+        {rows.length > 0 ? (
+          <span className="font-mono text-3xs text-muted-foreground tabular-nums">
+            {remainingRows > 0 ? `${visibleRows.length} / ${rows.length}` : rows.length}
+          </span>
+        ) : null}
+      </div>
       {rows.length === 0 ? (
         <p className="text-xs text-muted-foreground">
           {t('ztc.shared.memory.historyEmpty', 'No history recorded yet.')}
         </p>
       ) : (
-        <ul className="space-y-1.5">
-          {rows.map((row) => (
-            <li
-              key={row.id}
-              className="flex items-center justify-between gap-2 rounded-md border border-border/60 bg-background px-2.5 py-1.5 text-xs"
-            >
-              <div className="min-w-0 flex-1">
-                <span className="font-mono text-2xs text-muted-foreground">
-                  {new Date(row.at).toLocaleString(locale)} · {memoryHistoryActorLabel(row.by, t)}
-                </span>
-                <p className="truncate text-foreground">
-                  {row.change.added.length > 0 ? `+${row.change.added.length} ` : ''}
-                  {row.change.removed.length > 0 ? `-${row.change.removed.length} ` : ''}
-                  {row.change.added[0]?.line ?? row.change.removed[0]?.line ?? ''}
-                </p>
-              </div>
-              {row.undoable !== false ? (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="xs"
-                  disabled={disabled}
-                  onClick={() => onUndo(row.id)}
-                >
-                  <RotateCcw className="size-3" aria-hidden />
-                  {t('ztc.shared.memory.undo', 'Undo')}
-                </Button>
-              ) : null}
-            </li>
-          ))}
-        </ul>
+        <>
+          <ul className="space-y-1.5">
+            {visibleRows.map((row) => (
+              <li
+                key={row.id}
+                className="flex items-center justify-between gap-2 rounded-md border border-border/60 bg-background px-2.5 py-1.5 text-xs"
+              >
+                <div className="min-w-0 flex-1">
+                  <span className="font-mono text-2xs text-muted-foreground">
+                    {new Date(row.at).toLocaleString(locale)} · {memoryHistoryActorLabel(row.by, t)}
+                  </span>
+                  <p className="truncate text-foreground">
+                    {row.change.added.length > 0 ? `+${row.change.added.length} ` : ''}
+                    {row.change.removed.length > 0 ? `-${row.change.removed.length} ` : ''}
+                    {row.change.added[0]?.line ?? row.change.removed[0]?.line ?? ''}
+                  </p>
+                </div>
+                {row.undoable !== false ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="xs"
+                    disabled={disabled}
+                    onClick={() => onUndo(row.id)}
+                  >
+                    <RotateCcw className="size-3" aria-hidden />
+                    {t('ztc.shared.memory.undo', 'Undo')}
+                  </Button>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+          {remainingRows > 0 ? (
+            <div className="flex justify-center pt-1">
+              <Button
+                type="button"
+                size="xs"
+                variant="outline"
+                onClick={() => setLimit((prev) => prev + HISTORY_PAGE_SIZE)}
+              >
+                {t('ztc.shared.memory.showMoreHistory', 'Show more ({{remaining}} remaining)', {
+                  remaining: remainingRows
+                })}
+              </Button>
+            </div>
+          ) : null}
+        </>
       )}
     </div>
   )

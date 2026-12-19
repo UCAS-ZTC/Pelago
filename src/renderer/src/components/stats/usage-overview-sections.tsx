@@ -103,7 +103,7 @@ export function TokenMixBar({ overview }: { overview: UsageOverviewModel }): Rea
   const mixTotal = segments.reduce((sum, segment) => sum + segment.value, 0)
 
   return (
-    <section className="rounded-xl border border-border bg-card p-4 shadow-xs">
+    <section className="@container rounded-xl border border-border bg-card p-4 shadow-xs">
       <div className="mb-3 flex items-start justify-between gap-3">
         <div>
           <h4 className="text-sm font-semibold text-foreground">
@@ -154,7 +154,7 @@ export function TokenMixBar({ overview }: { overview: UsageOverviewModel }): Rea
         <div className="h-3 rounded-full border border-dashed border-border/60 bg-muted/40" />
       )}
 
-      <div className="mt-3 grid gap-2 text-xs text-muted-foreground sm:grid-cols-3">
+      <div className="mt-3 grid gap-2 text-xs text-muted-foreground @sm:grid-cols-3">
         {segments.map((segment) => (
           <div key={segment.key} className="flex min-w-0 items-center gap-2">
             <span className={`size-2 shrink-0 rounded-full ${segment.className}`} />
@@ -178,7 +178,7 @@ export function DailyIntensityGrid({
   const t = useTranslate()
   const intlLocale = useIntlLocale()
   return (
-    <section className="rounded-xl border border-border bg-card p-4 shadow-xs">
+    <section className="@container rounded-xl border border-border bg-card p-4 shadow-xs">
       <div className="mb-3 flex items-start justify-between gap-3">
         <div>
           <h4 className="text-sm font-semibold text-foreground">
@@ -200,7 +200,7 @@ export function DailyIntensityGrid({
       </div>
 
       <div
-        className="grid grid-cols-[repeat(14,minmax(0,1fr))] gap-1 sm:grid-cols-[repeat(21,minmax(0,1fr))]"
+        className="grid grid-cols-[repeat(14,minmax(0,1fr))] gap-1 @md:grid-cols-[repeat(21,minmax(0,1fr))]"
         aria-label={t(
           'auto.components.stats.usage.overview.sections.52d9221dc0',
           'Recent token activity heatmap'

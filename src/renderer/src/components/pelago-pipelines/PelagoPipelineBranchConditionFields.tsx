@@ -95,7 +95,7 @@ export function PelagoPipelineBranchConditionFields({
   const displayedValue = draftValue ?? formatCondValue(cond.value)
 
   return (
-    <div className="grid grid-cols-1 gap-2 rounded-lg border border-border/70 bg-muted/20 p-2 sm:grid-cols-3">
+    <div className="grid grid-cols-1 gap-2 rounded-lg border border-border/70 bg-muted/20 p-2 @lg:grid-cols-3">
       <label className="flex flex-col gap-1">
         <span className="text-3xs text-muted-foreground">
           {t('pelago.pipelines.branchPathLabel', 'Condition Path (0-Token)')}

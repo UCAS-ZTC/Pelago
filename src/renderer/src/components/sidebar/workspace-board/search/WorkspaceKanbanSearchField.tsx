@@ -96,7 +96,7 @@ export default function WorkspaceKanbanSearchField({
   }, [isFiltering, matchCount, totalCount, tooLargeMessage])
 
   return (
-    <div className="relative flex min-w-0 max-w-xs flex-1 items-center">
+    <div className="relative flex min-w-0 max-w-md flex-1 items-center">
       <Search className="pointer-events-none absolute left-2 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
       <Input
         ref={inputRef}

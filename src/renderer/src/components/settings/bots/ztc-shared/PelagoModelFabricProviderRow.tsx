@@ -154,7 +154,7 @@ export function PelagoModelFabricProviderRow({
           ) : null}
         </div>
         <div className="flex flex-wrap items-center gap-2 text-3xs text-muted-foreground">
-          <span className="max-w-72 truncate font-mono" title={provider.baseUrl}>
+          <span className="min-w-0 max-w-full truncate font-mono" title={provider.baseUrl}>
             {provider.baseUrl}
           </span>
           <span className="tabular-nums">
@@ -167,7 +167,7 @@ export function PelagoModelFabricProviderRow({
           </span>
         </div>
       </div>
-      <div className="flex shrink-0 items-center gap-1.5">
+      <div className="flex shrink-0 flex-wrap items-center gap-1.5">
         <Switch
           size="compact"
           checked={provider.enabled}

@@ -21,6 +21,9 @@ import {
 } from '../../../../../../shared/ztc-bots/pelago-model-registry-schema'
 import { pelagoTierLabel } from './pelago-model-registry-labels'
 import { PelagoModelCatalogRow, type ModelRowPatch } from './PelagoModelCatalogRow'
+import { useDebouncedValue } from './use-pelago-unsaved-confirm'
+
+const CATALOG_PAGE_SIZE = 50
 
 type TierFilter = 'all' | PelagoModelTier | 'custom' | 'new'
 
@@ -56,6 +59,7 @@ export function PelagoModelCatalogTable({
 }): React.JSX.Element {
   const t = useTranslate()
   const [search, setSearch] = useState('')
+  const debouncedSearch = useDebouncedValue(search, 150)
   const [agentFilter, setAgentFilter] = useState('all')
   const [tierFilter, setTierFilter] = useState<TierFilter>('all')
 
@@ -73,7 +77,7 @@ export function PelagoModelCatalogTable({
       : 'all'
 
   const filteredEntries = useMemo(() => {
-    const q = search.trim().toLowerCase()
+    const q = debouncedSearch.trim().toLowerCase()
     return entries.filter((entry) => {
       if (effectiveAgentFilter !== 'all' && entry.agent !== effectiveAgentFilter) {
         return false
@@ -102,7 +106,19 @@ export function PelagoModelCatalogTable({
         (entry.note?.toLowerCase().includes(q) ?? false)
       )
     })
-  }, [entries, effectiveAgentFilter, tierFilter, search])
+  }, [entries, effectiveAgentFilter, tierFilter, debouncedSearch])
+
+  const filterKey = `${debouncedSearch}:${effectiveAgentFilter}:${tierFilter}`
+  const [pageState, setPageState] = useState<{ key: string; limit: number }>({
+    key: filterKey,
+    limit: CATALOG_PAGE_SIZE
+  })
+  const visibleLimit = pageState.key === filterKey ? pageState.limit : CATALOG_PAGE_SIZE
+  const visibleEntries = useMemo(
+    () => filteredEntries.slice(0, visibleLimit),
+    [filteredEntries, visibleLimit]
+  )
+  const remainingEntries = filteredEntries.length - visibleEntries.length
 
   const overridesDisplayPath = folder
     ? joinDisplayPath(folder, 'model-catalog-overrides.json')
@@ -141,7 +157,7 @@ export function PelagoModelCatalogTable({
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-          <div className="flex min-w-44 flex-1 items-center gap-1.5 sm:max-w-64">
+          <div className="flex min-w-44 flex-1 items-center gap-1.5 sm:max-w-sm">
             <Search className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
             <Input
               value={search}
@@ -157,7 +173,7 @@ export function PelagoModelCatalogTable({
           <Select value={effectiveAgentFilter} onValueChange={setAgentFilter}>
             <SelectTrigger
               size="sm"
-              className="w-36"
+              className="min-w-36 w-auto"
               aria-label={t('ztc.modelRegistry.allHarnesses', 'All providers')}
             >
               <SelectValue />
@@ -176,7 +192,7 @@ export function PelagoModelCatalogTable({
           <Select value={tierFilter} onValueChange={(v) => setTierFilter(v as TierFilter)}>
             <SelectTrigger
               size="sm"
-              className="w-32"
+              className="min-w-32 w-auto"
               aria-label={t('ztc.modelRegistry.allTiers', 'All tiers')}
             >
               <SelectValue />
@@ -199,7 +215,7 @@ export function PelagoModelCatalogTable({
             </SelectContent>
           </Select>
         </div>
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           <Button
             type="button"
             size="xs"
@@ -222,7 +238,7 @@ export function PelagoModelCatalogTable({
         </div>
       </div>
 
-      <div className="scrollbar-sleek max-h-96 overflow-auto rounded-lg border border-border bg-card">
+      <div className="scrollbar-sleek max-h-[clamp(24rem,62dvh,56rem)] overflow-auto rounded-lg border border-border bg-card">
         <table className="w-full border-separate border-spacing-0 text-left">
           <thead className="sticky top-0 z-10 bg-muted text-3xs font-medium text-muted-foreground">
             <tr>
@@ -257,7 +273,7 @@ export function PelagoModelCatalogTable({
                 </td>
               </tr>
             ) : (
-              filteredEntries.map((entry) => (
+              visibleEntries.map((entry) => (
                 <PelagoModelCatalogRow
                   key={entry.key}
                   entry={entry}
@@ -271,13 +287,35 @@ export function PelagoModelCatalogTable({
           </tbody>
         </table>
       </div>
+      {remainingEntries > 0 ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 text-2xs text-muted-foreground">
+          <span className="font-mono tabular-nums">
+            {t('ztc.modelRegistry.showingCount', 'Showing {{shown}} / {{total}} models', {
+              shown: visibleEntries.length,
+              total: filteredEntries.length
+            })}
+          </span>
+          <Button
+            type="button"
+            size="xs"
+            variant="outline"
+            onClick={() =>
+              setPageState({ key: filterKey, limit: visibleLimit + CATALOG_PAGE_SIZE })
+            }
+          >
+            {t('ztc.modelRegistry.showMore', 'Show more ({{remaining}} remaining)', {
+              remaining: remainingEntries
+            })}
+          </Button>
+        </div>
+      ) : null}
       <p className="text-3xs text-muted-foreground">
         {t(
           'ztc.modelRegistry.ownerOnlyFootnote',
           'Owner-only registry. Bots can read allowed models but cannot modify tier classifications.'
         )}
         {overridesDisplayPath ? (
-          <span className="ml-1.5 font-mono opacity-80">({overridesDisplayPath})</span>
+          <span className="ml-1.5 break-all font-mono opacity-80">({overridesDisplayPath})</span>
         ) : null}
       </p>
     </div>

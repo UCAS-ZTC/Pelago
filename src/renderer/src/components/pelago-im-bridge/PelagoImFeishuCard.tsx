@@ -16,6 +16,7 @@ import {
 import { Switch } from '@/components/ui/switch'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
+import { formatPelagoUiError } from '@/lib/pelago-user-error'
 import type { Bot } from '../../../../shared/bot-types'
 import type {
   FeishuDomain,
@@ -168,7 +169,7 @@ export function PelagoImFeishuCard({
   return (
     <section
       data-pelago-im-card="feishu"
-      className="flex min-w-0 flex-col gap-4 rounded-xl border border-border bg-card p-4 shadow-xs"
+      className="@container flex min-w-0 flex-col gap-4 rounded-xl border border-border bg-card p-4 shadow-xs"
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0 flex-1 space-y-1">
@@ -219,11 +220,11 @@ export function PelagoImFeishuCard({
       {status.lastError ? (
         <div className="flex items-start gap-2 rounded-lg border border-destructive/40 bg-card px-3 py-2 text-2xs text-destructive">
           <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-          <span className="min-w-0 break-words">{status.lastError}</span>
+          <span className="min-w-0 break-words">{formatPelagoUiError(status.lastError, t)}</span>
         </div>
       ) : null}
 
-      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-2.5 @sm:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-1">
           <label className="text-2xs font-medium text-muted-foreground" htmlFor="im-feishu-region">
             {regionLabel}

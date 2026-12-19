@@ -1,10 +1,13 @@
 // Reusable global default Model Fabric indicator strip, stale cleanup & star pin button.
-import { AlertTriangle, Star, X } from 'lucide-react'
+import { useRef, useState } from 'react'
+import { AlertTriangle, Loader2, Star, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { i18n } from '@/i18n/i18n'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
+import { runWithFinally } from '@/lib/run-with-finally'
 import { useAppStore } from '@/store/index'
 import {
   modelFabricSelectionsEqual,
@@ -32,7 +35,16 @@ export function clearGlobalDefaultModelFabricIf(
     void useAppStore
       .getState()
       .updateSettings({ pelagoDefaultModelFabric: null })
-      .catch(() => undefined)
+      .catch((err: unknown) => {
+        toast.error(
+          err instanceof Error
+            ? err.message
+            : i18n.t(
+                'pelago.modelFabric.default.updateFailed',
+                'Could not update global default model.'
+              )
+        )
+      })
   }
 }
 
@@ -47,18 +59,40 @@ export function PelagoModelFabricDefaultStrip({
 }): React.JSX.Element | null {
   const t = useTranslate()
   const globalDefault = useAppStore((s) => s.settings?.pelagoDefaultModelFabric ?? null)
+  const [busy, setBusy] = useState(false)
+  const busyRef = useRef(false)
+
   if (!globalDefault) {
     return null
   }
   const stale = !loading && !isModelFabricSelectionRunnable(globalDefault, providers, routeGroups)
   const clearDefault = (): void => {
-    void useAppStore
-      .getState()
-      .updateSettings({ pelagoDefaultModelFabric: null })
-      .then(() =>
-        toast.success(t('pelago.modelFabric.default.cleared', 'Global default model cleared.'))
-      )
-      .catch(() => undefined)
+    if (busyRef.current) {
+      return
+    }
+    busyRef.current = true
+    setBusy(true)
+    void runWithFinally(
+      async () => {
+        try {
+          await useAppStore.getState().updateSettings({ pelagoDefaultModelFabric: null })
+          toast.success(t('pelago.modelFabric.default.cleared', 'Global default model cleared.'))
+        } catch (err: unknown) {
+          toast.error(
+            err instanceof Error
+              ? err.message
+              : t(
+                  'pelago.modelFabric.default.updateFailed',
+                  'Could not update global default model.'
+                )
+          )
+        }
+      },
+      () => {
+        busyRef.current = false
+        setBusy(false)
+      }
+    )
   }
   return (
     <div
@@ -74,8 +108,8 @@ export function PelagoModelFabricDefaultStrip({
         <span className="text-muted-foreground">
           {t('pelago.modelFabric.default.label', 'Global default model:')}
         </span>
-        <Badge variant="secondary">
-          <span className="max-w-64 truncate font-mono text-3xs">
+        <Badge variant="secondary" className="max-w-full">
+          <span className="max-w-[min(36rem,100%)] truncate font-mono text-3xs">
             {formatDefaultRefLabel(globalDefault)}
           </span>
         </Badge>
@@ -87,8 +121,12 @@ export function PelagoModelFabricDefaultStrip({
           </Badge>
         ) : null}
       </div>
-      <Button type="button" size="xs" variant="ghost" onClick={clearDefault}>
-        <X className="size-3" aria-hidden />
+      <Button type="button" size="xs" variant="ghost" disabled={busy} onClick={clearDefault}>
+        {busy ? (
+          <Loader2 className="size-3 animate-spin motion-reduce:animate-none" aria-hidden />
+        ) : (
+          <X className="size-3" aria-hidden />
+        )}
         <span>{t('pelago.modelFabric.default.clearBtn', 'Clear')}</span>
       </Button>
     </div>
@@ -109,22 +147,43 @@ export function PelagoDefaultModelPinButton({
   const t = useTranslate()
   const globalDefault = useAppStore((s) => s.settings?.pelagoDefaultModelFabric ?? null)
   const isDefault = modelFabricSelectionsEqual(globalDefault, selection)
+  const [busy, setBusy] = useState(false)
+  const busyRef = useRef(false)
 
   const handleToggle = (): void => {
+    if (disabled || busyRef.current) {
+      return
+    }
     const next = isDefault ? null : selection
-    void useAppStore
-      .getState()
-      .updateSettings({ pelagoDefaultModelFabric: next })
-      .then(() => {
-        toast.success(
-          next
-            ? t('pelago.modelFabric.default.setToast', 'Set "{{label}}" as global default model.', {
-                label: displayLabel
-              })
-            : t('pelago.modelFabric.default.cleared', 'Global default model cleared.')
-        )
-      })
-      .catch(() => undefined)
+    busyRef.current = true
+    setBusy(true)
+    void runWithFinally(
+      async () => {
+        try {
+          await useAppStore.getState().updateSettings({ pelagoDefaultModelFabric: next })
+          toast.success(
+            next
+              ? t('pelago.modelFabric.default.setToast', 'Set "{{label}}" as global default model.', {
+                  label: displayLabel
+                })
+              : t('pelago.modelFabric.default.cleared', 'Global default model cleared.')
+          )
+        } catch (err: unknown) {
+          toast.error(
+            err instanceof Error
+              ? err.message
+              : t(
+                  'pelago.modelFabric.default.updateFailed',
+                  'Could not update global default model.'
+                )
+          )
+        }
+      },
+      () => {
+        busyRef.current = false
+        setBusy(false)
+      }
+    )
   }
 
   return (
@@ -132,7 +191,7 @@ export function PelagoDefaultModelPinButton({
       type="button"
       size={compact ? 'icon-xs' : 'xs'}
       variant={isDefault ? 'secondary' : 'ghost'}
-      disabled={disabled}
+      disabled={disabled || busy}
       aria-pressed={isDefault}
       title={
         isDefault
@@ -146,10 +205,14 @@ export function PelagoDefaultModelPinButton({
       }
       onClick={handleToggle}
     >
-      <Star
-        className={cn('size-3', isDefault ? 'fill-current text-primary' : 'text-muted-foreground')}
-        aria-hidden
-      />
+      {busy ? (
+        <Loader2 className="size-3 animate-spin motion-reduce:animate-none" aria-hidden />
+      ) : (
+        <Star
+          className={cn('size-3', isDefault ? 'fill-current text-primary' : 'text-muted-foreground')}
+          aria-hidden
+        />
+      )}
       {!compact ? (
         <span>
           {isDefault

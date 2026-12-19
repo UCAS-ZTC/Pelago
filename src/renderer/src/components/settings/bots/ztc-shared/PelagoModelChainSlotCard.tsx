@@ -104,7 +104,7 @@ export function PelagoModelChainSlotCard({
   }
 
   return (
-    <div className="flex min-w-0 flex-col gap-2 rounded-lg border border-border bg-card p-2.5">
+    <div className="@container flex min-w-0 flex-col gap-2 rounded-lg border border-border bg-card p-2.5">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <div className="flex items-center gap-1.5">
@@ -156,14 +156,14 @@ export function PelagoModelChainSlotCard({
                 </span>
                 {ref.providerId ? (
                   <Badge variant="outline">
-                    <span className="max-w-24 truncate font-mono text-3xs">
+                    <span className="max-w-[10rem] truncate font-mono text-3xs">
                       {ref.providerId === PELAGO_ROUTE_GROUP_PROVIDER_ID
                         ? t('pelago.modelFabric.groupBadge', 'Group')
                         : ref.providerId}
                     </span>
                   </Badge>
                 ) : null}
-                <span className="hidden shrink-0 text-3xs text-muted-foreground sm:inline">
+                <span className="hidden shrink-0 text-3xs text-muted-foreground @[18rem]:inline">
                   {agentLabel}
                 </span>
                 <div className="flex shrink-0 items-center">
@@ -234,7 +234,7 @@ export function PelagoModelChainSlotCard({
               </span>
             </Button>
           </PopoverTrigger>
-          <PopoverContent align="start" collisionPadding={8} className="w-72">
+          <PopoverContent align="start" collisionPadding={8} className="w-72 max-w-[calc(100vw-1rem)]">
             <div className="space-y-2 p-3">
               <Input
                 value={query}
@@ -273,7 +273,7 @@ export function PelagoModelChainSlotCard({
                       </span>
                       {entry.providerId ? (
                         <Badge variant="outline">
-                          <span className="max-w-20 truncate font-mono text-3xs">
+                          <span className="max-w-[8rem] truncate font-mono text-3xs">
                             {entry.providerId === PELAGO_ROUTE_GROUP_PROVIDER_ID
                               ? t('pelago.modelFabric.groupBadge', 'Group')
                               : entry.providerId}

@@ -1,19 +1,25 @@
 // Pelago v0.0.7 configurable Model Quota Dock ('dock' capsule tray & 'floating' frosted glass pill) reusing live 12-provider controller.
 import React from 'react'
 import {
+  ModelFabricPill,
+  openQuotaSettingsPane as openSettingsPane,
+  UsageDisplayTogglePill
+} from './PelagoQuotaDockPills'
+import { useFloatingCapsuleLeftPx } from './use-floating-capsule-left'
+import {
   AlertTriangle,
   Bell,
   CheckCircle2,
-  ChevronDown,
   Gauge,
   Laptop,
   RefreshCw
 } from 'lucide-react'
+import { usePelagoZenHidesChrome } from '@/app-shell/appearance/pelago-experience-mode-store'
 import { lazyWithRetry } from '@/app-shell/startup/lazy-with-retry'
+import { selectRailPageHidesWorkspaceList } from '@/components/app-rail/app-rail-layout'
 import { navigateFromRail } from '@/components/app-rail/app-rail-navigation'
 import { usePelagoPublishedAttention } from '@/components/app-rail/use-pelago-rail-attention'
 import { useActiveTeamChatHostId } from '@/components/pelago-org/PelagoTeamChatSidebarSlot'
-import { leaveSettingsThen } from '@/components/settings/page/settings-leave-guard'
 import { StatusBarAttentionPill } from '@/components/status-bar/attention/StatusBarAttentionPill'
 import { STATUS_BAR_CONTEXT_MENU_EXEMPT_PROPS } from '@/components/status-bar/composition/status-bar-context-menu-policy'
 import { StatusBarVisibilityMenu } from '@/components/status-bar/composition/StatusBarVisibilityMenu'
@@ -30,13 +36,12 @@ import { WorkspaceCleanupStatusChip } from '@/components/workspace-cleanup/remov
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { useAppStore } from '@/store/index'
+import { selectFrontTab } from '@/store/slices/tabs/active-tab-selection'
 import { formatPrepaidBalanceSummary } from '../../../shared/agent-usage/display/prepaid-balance-format'
 import { isUsageStatusNotice } from '../../../shared/agent-usage/status-copy/usage-error-copy'
 import { isOwnedSshTargetId } from '../../../shared/execution-host/execution-host'
@@ -69,68 +74,6 @@ function openHomeInbox(): void {
   })
 }
 
-function openSettingsPane(pane: 'servers' | 'models'): void {
-  void leaveSettingsThen(
-    () => useAppStore.getState().activeView === 'settings',
-    () => {
-      const s = useAppStore.getState()
-      s.openSettingsTarget({ pane, repoId: null })
-      if (s.activeView !== 'settings') {
-        s.openSettingsPage()
-      }
-    }
-  )
-}
-
-function UsageDisplayTogglePill({ display }: { display: 'used' | 'remaining' }): React.JSX.Element {
-  const t = useTranslate()
-  const setUsagePercentageDisplay = useAppStore((s) => s.setUsagePercentageDisplay)
-  const label =
-    display === 'used'
-      ? t('auto.components.status.bar.usageUnitLabel.used', 'Used')
-      : t('auto.components.status.bar.usageUnitLabel.remaining', 'Remaining')
-
-  return (
-    <DropdownMenu modal={false}>
-      <DropdownMenuTrigger asChild>
-        <button
-          type="button"
-          data-pelago-quota-unit-toggle=""
-          aria-label={t('pelago.quotaBar.unitToggleAria', 'Quota percentage display: {{label}}', {
-            label
-          })}
-          className="inline-flex h-6 shrink-0 cursor-pointer items-center gap-1 rounded-full border border-border bg-card px-2.5 text-3xs font-medium text-foreground shadow-2xs transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <span>{label}</span>
-          <ChevronDown className="size-2.5 text-muted-foreground" aria-hidden />
-        </button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent
-        {...STATUS_BAR_CONTEXT_MENU_EXEMPT_PROPS}
-        side="top"
-        align="start"
-        sideOffset={6}
-      >
-        <DropdownMenuRadioGroup
-          value={display}
-          onValueChange={(value) => {
-            if (value === 'remaining' || value === 'used') {
-              setUsagePercentageDisplay(value)
-            }
-          }}
-        >
-          <DropdownMenuRadioItem value="remaining" indicator="check">
-            {t('pelago.quotaBar.unitRemaining', 'Show remaining %')}
-          </DropdownMenuRadioItem>
-          <DropdownMenuRadioItem value="used" indicator="check">
-            {t('pelago.quotaBar.unitUsed', 'Show used %')}
-          </DropdownMenuRadioItem>
-        </DropdownMenuRadioGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  )
-}
-
 /** Default Executive Atelier 34px rounded-capsule quota dock seamlessly integrated into the bg-sidebar tray. */
 export function PelagoQuotaDock({
   controller,
@@ -151,9 +94,7 @@ export function PelagoQuotaDock({
   const showAllClear = !quietMeta && needsYouCount === 0
   const hasAnyPercentage =
     controller.hasVisibleUsageMeters &&
-    controller.rosterProviders.some((p) =>
-      usageChipShowsPercentage(p, controller.statusBarUsageMode, t)
-    )
+    controller.rosterProviders.some((p) => usageChipShowsPercentage(p, controller.statusBarUsageMode, t))
 
   const localHostButton = (
     <button
@@ -174,9 +115,8 @@ export function PelagoQuotaDock({
       className="relative flex h-[34px] min-h-[34px] shrink-0 items-center gap-2 overflow-clip bg-sidebar px-3 pb-1 text-xs whitespace-nowrap select-none [overflow-clip-margin:4px]"
       onContextMenuCapture={onContextMenuCapture}
     >
-      {hasAnyPercentage ? (
-        <UsageDisplayTogglePill display={controller.usagePercentageDisplay} />
-      ) : null}
+      {!controller.hasEnabledExternalUsageProviders ? <ModelFabricPill bordered /> : null}
+      {hasAnyPercentage ? <UsageDisplayTogglePill display={controller.usagePercentageDisplay} /> : null}
 
       <StatusBarUsageArea controller={controller} />
 
@@ -223,12 +163,11 @@ export function PelagoQuotaDock({
       <div className="flex shrink-0 items-center gap-1.5">
         <WorkspaceCleanupStatusChip />
         <StatusBarAttentionPill />
-        <div className="inline-flex h-6 items-center rounded-full border border-border bg-card px-1 shadow-2xs">
-          <PelagoStatusBarModeMenu
-            showFloatingTerminalToggle={controller.showFloatingTerminalToggle}
-            showFloatingWorkspaceAttentionDot={controller.showFloatingWorkspaceAttentionDot}
-          />
-        </div>
+        <PelagoStatusBarModeMenu
+          showFloatingTerminalToggle={controller.showFloatingTerminalToggle}
+          showFloatingWorkspaceAttentionDot={controller.showFloatingWorkspaceAttentionDot}
+          triggerClassName="h-6 rounded-full border border-border bg-card px-2.5 text-2xs shadow-2xs"
+        />
       </div>
 
       <StatusBarVisibilityMenu controller={controller} />
@@ -247,31 +186,34 @@ export function PelagoFloatingQuotaCapsule({
   const t = useTranslate()
   const sidebarMode = usePelagoSidebarMode()
   const narrowMode = useNarrowShellViewport()
+  const zenHidesChrome = usePelagoZenHidesChrome()
   const projectsTreeOpen = usePelagoProjectsTreeOpen()
   const storeSidebarOpen = useAppStore((s) => s.sidebarOpen)
   const storeSidebarWidth = useAppStore((s) => s.sidebarWidth)
   const activeView = useAppStore((s) => s.activeView)
+  const listHidden = useAppStore(selectRailPageHidesWorkspaceList)
+  const frontTabIsRoom = useAppStore((s) =>
+    s.activeView === 'terminal' && s.groupsByWorktree ? selectFrontTab(s)?.contentType === 'room' : false
+  )
   const isTeamWorkspace = useActiveTeamChatHostId() !== null
   const attention = usePelagoPublishedAttention()
-
   const connected = controller.rosterProviders.filter((p) => !isOwnerNotSetUpPlaceholder(p))
   const urgentCount = connected.filter(isUsageUrgent).length
-  const sortedConnected = [...connected].toSorted(
-    (a, b) => Number(isUsageUrgent(b)) - Number(isUsageUrgent(a))
-  )
-  const preview = sortedConnected.slice(0, 3)
+  const preview = [...connected]
+    .toSorted((a, b) => Number(isUsageUrgent(b)) - Number(isUsageUrgent(a)))
+    .slice(0, 3)
 
-  const showDesktopSidebar = !narrowMode && sidebarMode !== 'hidden'
+  const showDesktopSidebar = !zenHidesChrome && !narrowMode && sidebarMode !== 'hidden'
   const showInlineProjectsTree =
-    !narrowMode &&
-    activeView === 'terminal' &&
-    !isTeamWorkspace &&
-    projectsTreeOpen &&
-    storeSidebarOpen
-  const sidebarPx = showDesktopSidebar ? (sidebarMode === 'rail' ? 64 : 256) : 0
-  const treePx = showInlineProjectsTree ? storeSidebarWidth + (showDesktopSidebar ? 8 : 16) : 0
-  const stagePadPx = !narrowMode && !showDesktopSidebar && !showInlineProjectsTree ? 8 : 0
-  const leftPx = sidebarPx + treePx + stagePadPx + 12
+    !zenHidesChrome && !narrowMode && activeView === 'terminal' && !isTeamWorkspace && !frontTabIsRoom && !listHidden && projectsTreeOpen && storeSidebarOpen
+  const leftPx = useFloatingCapsuleLeftPx({
+    showDesktopSidebar,
+    sidebarMode,
+    showInlineProjectsTree,
+    storeSidebarWidth,
+    showSettingsOffset: activeView === 'settings' && !narrowMode,
+    zenHidesChrome
+  })
 
   return (
     <div
@@ -279,7 +221,7 @@ export function PelagoFloatingQuotaCapsule({
       data-pelago-status-bar="floating"
       onContextMenuCapture={onContextMenuCapture}
       style={{ left: leftPx, maxWidth: `calc(100vw - ${leftPx + 12}px)` }}
-      className="fixed bottom-3 z-20 inline-flex h-8 items-center gap-1 rounded-full border border-border bg-card/90 px-1.5 text-2xs text-card-foreground shadow-lg backdrop-blur-md select-none"
+      className="fixed bottom-3 z-20 inline-flex h-8 items-center gap-1 overflow-clip rounded-full border border-border bg-card/96 px-1.5 text-2xs whitespace-nowrap text-card-foreground shadow-lg backdrop-blur-md select-none"
     >
       {controller.hasEnabledExternalUsageProviders ? (
         <DropdownMenu
@@ -292,7 +234,7 @@ export function PelagoFloatingQuotaCapsule({
               type="button"
               data-usage-trigger=""
               aria-label={t('pelago.quotas.pillLabel', 'Model Quotas')}
-              className="inline-flex h-6 min-w-0 cursor-pointer items-center gap-2 rounded-full px-2 text-3xs font-medium text-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="inline-flex h-6 min-w-0 cursor-pointer items-center gap-2 rounded-full px-2 text-2xs font-medium whitespace-nowrap text-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <Gauge
                 className={cn(
@@ -362,15 +304,7 @@ export function PelagoFloatingQuotaCapsule({
           </DropdownMenuContent>
         </DropdownMenu>
       ) : (
-        <button
-          type="button"
-          data-pelago-model-fabric-pill=""
-          onClick={() => openSettingsPane('models')}
-          className="inline-flex h-6 min-w-0 cursor-pointer items-center gap-1.5 rounded-full px-2 text-3xs font-medium text-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <Gauge className="size-3.5 shrink-0 text-primary" aria-hidden />
-          <span>{t('pelago.quotaBar.modelFabric', 'Model Fabric')}</span>
-        </button>
+        <ModelFabricPill />
       )}
 
       {controller.hasVisibleUsageMeters ? (
@@ -399,7 +333,7 @@ export function PelagoFloatingQuotaCapsule({
           aria-label={t('ztc.statusBar.needsYouCount', 'Needs You ({{count}})', {
             count: attention.homeNeedsYou
           })}
-          className="inline-flex h-5 shrink-0 items-center gap-1 rounded-full bg-accent px-1.5 text-3xs font-medium text-accent-foreground tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="inline-flex h-5 shrink-0 items-center gap-1 rounded-full bg-accent px-1.5 text-2xs font-medium text-accent-foreground tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <Bell className="size-2.5 text-primary" aria-hidden />
           <span>{attention.homeNeedsYou}</span>
@@ -407,12 +341,14 @@ export function PelagoFloatingQuotaCapsule({
       ) : null}
 
       <WorkspaceCleanupStatusChip />
-      <StatusBarAttentionPill />
+      <StatusBarAttentionPill align="start" />
 
       <span className="h-3.5 w-px shrink-0 bg-border" aria-hidden />
       <PelagoStatusBarModeMenu
+        align="start"
         showFloatingTerminalToggle={controller.showFloatingTerminalToggle}
         showFloatingWorkspaceAttentionDot={controller.showFloatingWorkspaceAttentionDot}
+        triggerClassName="h-6 rounded-full px-2 text-2xs"
       />
       <StatusBarVisibilityMenu controller={controller} />
     </div>

@@ -106,7 +106,7 @@ export function CodexUsagePane(): React.JSX.Element {
       <ClaudeUsageLoadingState
         title={title}
         summaryCardCount={6}
-        summaryGridClassName="md:grid-cols-3"
+        summaryGridClassName="@md:grid-cols-2 @xl:grid-cols-3"
       />
     )
   }
@@ -176,7 +176,7 @@ export function CodexUsagePane(): React.JSX.Element {
       }
     >
       <>
-        <div className="grid gap-3 md:grid-cols-3">
+        <div className="grid gap-3 @md:grid-cols-2 @xl:grid-cols-3">
           <StatCard
             label={t('auto.components.stats.CodexUsagePane.e365eaa6fd', 'Input tokens')}
             value={formatTokens(summary?.inputTokens ?? 0, intlLocale)}

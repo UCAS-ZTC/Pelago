@@ -1,8 +1,9 @@
-// Sticky vertical timeline card showing the Live Event Stream beside visual event rule flow cards.
-import { useMemo } from 'react'
-import { RefreshCw } from 'lucide-react'
+// Sticky vertical timeline card showing the Live Event Stream with 60s relative-time refresh & search/status filters.
+import { useEffect, useMemo, useState } from 'react'
+import { RefreshCw, Search, X } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { ellipsizeCodeUnits } from '../../../../shared/text/surrogate-safe-text-slice'
@@ -11,6 +12,18 @@ import { formatRelativeCardTime } from '../ztc-dashboard/ztc-cards-client'
 import { translateEventTriggerLabel } from './ZtcEventRulePresets'
 
 const PREVIEW_MAX_CHARS = 200
+const RELATIVE_TIME_TICK_MS = 60_000
+
+type StreamStatusFilter = 'all' | 'errors' | 'normal'
+
+function isAlertEventType(type: string): boolean {
+  return (
+    type.endsWith('.failed') ||
+    type.endsWith('.escalated') ||
+    type.endsWith('.stalled') ||
+    type.endsWith('.rejected')
+  )
+}
 
 function safePreviewJson(value: unknown): string {
   if (value === undefined || value === null) {
@@ -55,19 +68,60 @@ export function ZtcEventStreamTimelineCard({
   onSelectEvent: (correlationId: string) => void
 }): React.JSX.Element {
   const t = useTranslate()
+  const [search, setSearch] = useState('')
+  const [statusFilter, setStatusFilter] = useState<StreamStatusFilter>('all')
+  const [relativeTick, setRelativeTick] = useState(0)
+
+  useEffect(() => {
+    if (events.length === 0) {
+      return
+    }
+    const id = window.setInterval(() => setRelativeTick((n) => n + 1), RELATIVE_TIME_TICK_MS)
+    return () => window.clearInterval(id)
+  }, [events.length])
+
   const previews = useMemo(
     () => new Map(events.map((ev) => [ev.eventId, safePreviewJson(ev.result)])),
     [events]
   )
+
+  const filteredEvents = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    return events.filter((ev) => {
+      const alert = isAlertEventType(ev.type)
+      if (statusFilter === 'errors' && !alert) {
+        return false
+      }
+      if (statusFilter === 'normal' && alert) {
+        return false
+      }
+      if (!q) {
+        return true
+      }
+      const triggerLabel = translateEventTriggerLabel(t, ev.type).toLowerCase()
+      const preview = (previews.get(ev.eventId) ?? '').toLowerCase()
+      return (
+        ev.type.toLowerCase().includes(q) ||
+        triggerLabel.includes(q) ||
+        ev.source.toLowerCase().includes(q) ||
+        (ev.subject?.toLowerCase().includes(q) ?? false) ||
+        ev.correlationId.toLowerCase().includes(q) ||
+        preview.includes(q)
+      )
+    })
+  }, [events, previews, search, statusFilter, t])
+
+  const isFiltered = search.trim().length > 0 || statusFilter !== 'all'
   const heightClass = isCompanyDesk
-    ? '@[56rem]:max-h-[calc(100vh-8.5rem)]'
+    ? '@[56rem]:max-h-[calc(100dvh-8.5rem-var(--pelago-floating-bar-reserve,0px))]'
     : inShell
-      ? '@[56rem]:max-h-[calc(100vh-2.5rem)]'
-      : '@[56rem]:max-h-[calc(100vh-11.5rem)]'
+      ? '@[56rem]:max-h-[calc(100dvh-2.5rem-var(--pelago-floating-bar-reserve,0px))]'
+      : '@[56rem]:max-h-[calc(100dvh-11.5rem-var(--pelago-floating-bar-reserve,0px))]'
 
   return (
     <aside
       data-pelago-event-stream-timeline=""
+      data-relative-tick={relativeTick}
       aria-label={t('ztc.events.streamTitle', 'Live Event Stream')}
       className={cn(
         'flex flex-col overflow-hidden rounded-xl border border-border bg-card shadow-xs @[56rem]:sticky @[56rem]:top-0',
@@ -81,7 +135,9 @@ export function ZtcEventStreamTimelineCard({
           </h2>
           {events.length > 0 ? (
             <Badge variant="secondary">
-              <span className="tabular-nums">{events.length}</span>
+              <span className="tabular-nums">
+                {isFiltered ? `${filteredEvents.length} / ${events.length}` : events.length}
+              </span>
             </Badge>
           ) : null}
         </div>
@@ -101,6 +157,55 @@ export function ZtcEventStreamTimelineCard({
         </Button>
       </div>
 
+      {events.length > 0 ? (
+        <div className="flex flex-col gap-1.5 border-b border-border/60 bg-muted/15 px-3 py-2">
+          <div className="relative">
+            <Search
+              className="pointer-events-none absolute top-1/2 left-2 size-3 -translate-y-1/2 text-muted-foreground"
+              aria-hidden
+            />
+            <Input
+              density="compact"
+              inset="leadingIcon"
+              adornment="trailing"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder={t('ztc.events.searchStreamPlaceholder', 'Filter events…')}
+              aria-label={t('ztc.events.searchStreamPlaceholder', 'Filter events…')}
+            />
+            {search ? (
+              <button
+                type="button"
+                aria-label={t('pelago.briefing.filterClearSearch', 'Clear search')}
+                onClick={() => setSearch('')}
+                className="absolute top-1/2 right-1.5 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+              >
+                <X className="size-3" aria-hidden />
+              </button>
+            ) : null}
+          </div>
+          <div className="flex flex-wrap items-center gap-1">
+            {(
+              [
+                ['all', t('ztc.commandCenter.filterAll', 'All')],
+                ['errors', t('ztc.events.filterAlerts', 'Alerts & Failures')],
+                ['normal', t('ztc.events.filterNormal', 'Normal')]
+              ] as const
+            ).map(([id, label]) => (
+              <Button
+                key={id}
+                type="button"
+                size="xs"
+                variant={statusFilter === id ? 'secondary' : 'ghost'}
+                onClick={() => setStatusFilter(id)}
+              >
+                {label}
+              </Button>
+            ))}
+          </div>
+        </div>
+      ) : null}
+
       <div className="scrollbar-sleek min-h-0 flex-1 overflow-y-auto p-3">
         {events.length === 0 ? (
           <div className="py-8 text-center text-xs text-muted-foreground">
@@ -109,12 +214,27 @@ export function ZtcEventStreamTimelineCard({
               'No events recorded yet. Run an automation, click a card action, or click “Emit Test Event” above.'
             )}
           </div>
+        ) : filteredEvents.length === 0 ? (
+          <div className="flex flex-col items-center gap-2 py-8 text-center text-xs text-muted-foreground">
+            <p>{t('ztc.events.noEventsForFilter', 'No events match your search or status filter.')}</p>
+            <Button
+              type="button"
+              size="xs"
+              variant="outline"
+              onClick={() => {
+                setSearch('')
+                setStatusFilter('all')
+              }}
+            >
+              {t('pelago.briefing.filterReset', 'Reset')}
+            </Button>
+          </div>
         ) : (
           <ol className="flex flex-col gap-0.5">
-            {events.map((ev, index) => {
+            {filteredEvents.map((ev, index) => {
               const triggerLabel = translateEventTriggerLabel(t, ev.type)
               const preview = previews.get(ev.eventId) ?? ''
-              const hasNext = index < events.length - 1
+              const hasNext = index < filteredEvents.length - 1
               return (
                 <li key={ev.eventId} className="relative">
                   {hasNext ? (
@@ -154,7 +274,7 @@ export function ZtcEventStreamTimelineCard({
                         {ev.subject ? (
                           <span
                             title={ev.subject}
-                            className="max-w-[9rem] truncate rounded bg-muted px-1 py-0.5 font-mono text-3xs"
+                            className="max-w-[min(18rem,100%)] truncate rounded bg-muted px-1 py-0.5 font-mono text-3xs"
                           >
                             {ev.subject}
                           </span>

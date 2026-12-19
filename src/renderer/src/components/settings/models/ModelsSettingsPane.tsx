@@ -50,11 +50,11 @@ export function ModelsSettingsPane({
   }
 
   return (
-    <div className="space-y-6" data-slot="pelago-models-settings-pane">
+    <div className="@container space-y-6" data-slot="pelago-models-settings-pane">
       <PelagoModelFabricSection target={hostScope.target} offline={!hostScope.available} />
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <div className="flex items-start justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3">
+      <div className="grid grid-cols-1 gap-3 @2xl:grid-cols-2">
+        <div className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3">
           <div className="flex min-w-0 items-start gap-2.5">
             <SlidersHorizontal
               className="mt-0.5 size-4 shrink-0 text-muted-foreground"
@@ -85,7 +85,7 @@ export function ModelsSettingsPane({
         </div>
 
         {isLocalHost ? (
-          <div className="flex items-start justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3">
+          <div className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3">
             <div className="flex min-w-0 items-start gap-2.5">
               <Bot className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
               <div className="min-w-0 space-y-0.5">

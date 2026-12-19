@@ -204,7 +204,7 @@ export function SettingsSearchableSelect({
               ? 'w-auto min-w-0 max-w-56 justify-between'
               : fitValue
                 ? 'min-w-32 justify-between'
-                : 'min-w-[220px] justify-between'
+                : 'w-full min-w-[min(220px,100%)] max-w-full justify-between sm:w-auto'
           }
         >
           <span className="inline-flex min-w-0 flex-1 items-center gap-2">

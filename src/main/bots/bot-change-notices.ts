@@ -44,7 +44,12 @@ export class BotChangeNotices {
     }
     const isZtcGlobal =
       scope.kinds?.some(
-        (kind) => kind === 'cards' || kind === 'events' || kind === 'org' || kind === 'imBridge'
+        (kind) =>
+          kind === 'cards' ||
+          kind === 'events' ||
+          kind === 'org' ||
+          kind === 'imBridge' ||
+          kind === 'settings'
       ) ?? false
     if (!this.deps.hasBots() && !isZtcGlobal) {
       return

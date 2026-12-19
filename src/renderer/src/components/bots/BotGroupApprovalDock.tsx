@@ -36,14 +36,17 @@ export function BotGroupApprovalDock({
   if (!member || !session) {
     return null
   }
+  const promptKind = session.prompts[0]?.body.kind
   return (
     <div
       className={
-        session.prompts[0]?.body.kind === 'question' ? 'flex min-h-0 shrink flex-col' : undefined
+        promptKind === 'question' || promptKind === 'approval'
+          ? 'flex min-h-0 shrink flex-col [--pelago-floating-bar-reserve:0px]'
+          : '[--pelago-floating-bar-reserve:0px]'
       }
     >
       {waiting.length > 1 ? (
-        <div className="mx-auto w-full max-w-3xl shrink-0 px-4">
+        <div className="mx-auto w-full max-w-(--chat-content-max-width) shrink-0 px-4">
           <Select value={member.botId} onValueChange={setSelected}>
             <SelectTrigger className="h-8 w-fit">
               <SelectValue />
@@ -58,7 +61,7 @@ export function BotGroupApprovalDock({
           </Select>
         </div>
       ) : (
-        <div className="mx-auto w-full max-w-3xl shrink-0 px-4 text-xs text-chat-foreground-faint">
+        <div className="mx-auto w-full max-w-(--chat-content-max-width) shrink-0 px-4 text-xs text-chat-foreground-faint">
           {memberName(member.botId)} {t('bots.groups.needsYou', '· Needs you')}
         </div>
       )}

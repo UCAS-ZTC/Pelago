@@ -139,6 +139,16 @@
   --tab-contrast-mix: 11%;
 }
 
+/* Inherit plugin theme --chart-1..5 dynamically even when the user previously chose Classic built-in palette. */
+:root[data-plugin-theme] {
+  --ztc-chart-1: var(--chart-1);
+  --ztc-chart-2: var(--chart-2);
+  --ztc-chart-3: var(--chart-3);
+  --ztc-chart-4: var(--chart-4);
+  --ztc-chart-5: var(--chart-5);
+  --ztc-chart-6: color-mix(in srgb, var(--chart-1) 55%, var(--chart-2));
+}
+
 /* Soft elevated card finish & subtle selection tint aligned with active theme primary */
 :root:not([data-pelago-theme='classic']) ::selection {
   background-color: color-mix(in srgb, var(--primary) 22%, transparent);
@@ -175,7 +185,11 @@
 [data-pelago-nodrag],
 [data-pelago-web-client] [data-pelago-topbar],
 :root[data-regular-terminal-input-focused] [data-pelago-topbar],
-.app-layout[data-linux-tiling-window-mode] [data-pelago-topbar] {
+:root[data-regular-terminal-input-focused] [data-pelago-ide-editor-tabs],
+:root[data-regular-terminal-input-focused] [data-rail-page-header],
+.app-layout[data-linux-tiling-window-mode] [data-pelago-topbar],
+.app-layout[data-linux-tiling-window-mode] [data-pelago-ide-editor-tabs],
+.app-layout[data-linux-tiling-window-mode] [data-rail-page-header] {
   -webkit-app-region: no-drag;
 }
 
@@ -192,7 +206,8 @@
   background-color: var(--background);
 }
 
-[data-pelago-shell='company-desk'] [data-rail-page] {
+[data-pelago-shell='company-desk'] [data-rail-page],
+[data-pelago-framed-stage='true'] [data-rail-page-frame] {
   margin: 0;
   border: 0;
   border-radius: 0;
@@ -257,6 +272,12 @@
 
 :root:not(.dark) .diff-section-header-counts .text-status-success {
   color: color-mix(in srgb, var(--status-success) 86%, #000000);
+}
+
+/* Lift light-mode soft destructive banner/chip text contrast above 4.5:1 AA across tinted canvases (e.g. Nebula Aura Light & Archipelago Light). */
+:root:not(.dark) :is(.bg-destructive\/10, .bg-destructive\/15).text-destructive,
+:root:not(.dark) :is(.bg-destructive\/10, .bg-destructive\/15) .text-destructive {
+  color: color-mix(in srgb, var(--destructive) 82%, var(--foreground));
 }
 
 /* RightSidebar sits below PelagoTopBar (y >= 44px), so zero out top-edge window caption insets inside the slot. */
@@ -388,7 +409,7 @@
     0 12px 28px -14px rgb(0 0 0 / 0.55);
 }
 
-:root:is([data-window-material], [data-theme-background])
+:root:not([data-reduce-effects]):is([data-window-material], [data-theme-background])
   [data-pelago-shell='company-desk']
   .native-chat-composer-card:not(.rounded-lg) {
   background-color: color-mix(in srgb, var(--card) 88%, transparent);
@@ -469,9 +490,118 @@
   margin-inline-start: 0;
 }
 
-/* Keep bottom composer footer clear of the optional bottom-left floating quota capsule on narrow stages. */
-[data-pelago-shell='company-desk'][data-pelago-floating-bar] .native-chat-composer-gutter {
-  padding-bottom: 2.75rem;
+:root {
+  --pelago-floating-bar-reserve: 0px;
+}
+
+/* Publish floating-capsule reserve on :root too so body-portaled pills (e.g. ConnectorSetupPill) clear it. */
+:root:has([data-pelago-shell='company-desk'][data-pelago-floating-bar]) {
+  --pelago-floating-bar-reserve: 3.5rem;
+}
+
+/* Align Windows/Linux fixed window caption controls and root offset with Company Desk TopBar height (44px in Company Mode, 38px in Engineering Mode). */
+:root:has(.window-controls):has([data-pelago-shell='company-desk'][data-pelago-has-topbar]) {
+  --window-controls-height: 44px !important;
+}
+
+:root:has(.window-controls):has(
+  [data-pelago-shell='company-desk'][data-pelago-tier='pro'][data-pelago-has-topbar]
+) {
+  --window-controls-height: 38px !important;
+}
+
+:root:has([data-pelago-shell='company-desk'][data-pelago-has-topbar]) .window-controls {
+  height: 44px;
+}
+
+:root:has([data-pelago-shell='company-desk'][data-pelago-tier='pro'][data-pelago-has-topbar])
+  .window-controls {
+  height: 38px;
+}
+
+:root[data-reduce-effects] [data-pelago-status-bar='floating'],
+:root[data-reduce-effects] [data-pelago-org-zoom-pill],
+:root[data-reduce-effects] [data-bot-server-outage] > [role='status'] {
+  background-color: var(--card);
+  backdrop-filter: none;
+}
+
+:root[data-reduce-effects] :is([data-native-chat-find-bar], [data-native-chat-jump-latest]) {
+  background-color: var(--popover);
+  backdrop-filter: none;
+}
+
+:root.dark[data-reduce-effects] [data-native-chat-jump-latest] {
+  background-color: var(--secondary);
+}
+
+:root[data-reduce-effects] :is(thead.sticky, [role='row'][aria-rowindex='1'].sticky) {
+  background-color: var(--muted);
+  backdrop-filter: none;
+}
+
+/* Keep bottom interactive footers (docked composer, approval/question/outage cards, prompt strips) clear of the optional bottom-left floating quota capsule. */
+[data-pelago-shell='company-desk'][data-pelago-floating-bar] [data-native-chat-dock] {
+  padding-bottom: 3.5rem;
+  --pelago-floating-bar-reserve: 0px;
+}
+
+[data-pelago-shell='company-desk'][data-pelago-floating-bar]
+  :is(.native-chat-composer-gutter, .native-chat-prompt-gutter):not([data-native-chat-dock] *) {
+  padding-bottom: var(--pelago-floating-bar-reserve, 0px);
+}
+
+/* Avoid double bottom reserve when a docked composer already sits inside [data-native-chat-dock]. */
+[data-pelago-shell='company-desk'][data-pelago-floating-bar]
+  [data-native-chat-dock]
+  .native-chat-composer-gutter {
+  padding-bottom: 1rem;
+}
+
+/* Transcript jump-to-latest above an active dock already clears the bottom floating capsule via the dock itself. */
+[data-pelago-shell='company-desk'][data-pelago-floating-bar]
+  [data-native-chat-root]:has([data-native-chat-dock])
+  [data-native-chat-jump-latest]:not([data-native-chat-subagent-sheet] *),
+[data-pelago-shell='company-desk'][data-pelago-floating-bar]
+  [data-native-chat-dock-transcript]:has(~ [data-native-chat-dock]) {
+  --pelago-floating-bar-reserve: 0px;
+}
+
+/* Non-docked approval/question cards, prompt strips & outage cards rendered outside [data-native-chat-dock]. */
+[data-pelago-shell='company-desk'][data-pelago-floating-bar]
+  :is(
+    [data-native-chat-approval-card],
+    [data-native-chat-question-card],
+    [data-native-chat-prompt-strip]
+  ):not([data-native-chat-dock] *) {
+  margin-bottom: var(--pelago-floating-bar-reserve, 0px);
+}
+
+[data-pelago-shell='company-desk'][data-pelago-floating-bar]
+  [data-bot-server-outage]:not([data-native-chat-dock] *) {
+  bottom: calc(0.75rem + var(--pelago-floating-bar-reserve, 0px));
+}
+
+[data-pelago-shell='company-desk'][data-pelago-floating-bar]
+  .rail-page-scroll-region
+  > :last-child {
+  padding-bottom: calc(var(--pelago-floating-bar-reserve, 0px) + 0.5rem);
+}
+
+[data-pelago-shell='company-desk'][data-pelago-floating-bar] [data-pelago-org-unassigned-dock] {
+  padding-bottom: var(--pelago-floating-bar-reserve, 0px);
+}
+
+[data-pelago-shell='company-desk'][data-pelago-floating-bar] [data-pelago-org-zoom-pill] {
+  bottom: calc(0.75rem + var(--pelago-floating-bar-reserve, 0px));
+}
+
+@media (max-width: 899px) {
+  [data-pelago-shell='company-desk'][data-pelago-floating-bar]
+    .settings-view-shell
+    [data-pelago-settings-domain-footer] {
+    padding-bottom: var(--pelago-floating-bar-reserve, 0px);
+  }
 }
 
 /* Atelier floating-stage framing for Mobile Companion (preserves pairing flow, white QR quiet-zone, and Classic Rail styles). */
@@ -687,7 +817,7 @@
   background-image: none;
 }
 
-:root:is([data-window-material], [data-theme-background])
+:root:not([data-reduce-effects]):is([data-window-material], [data-theme-background])
   [data-pelago-shell='company-desk']
   .mobile-page-root
   :is(
@@ -705,7 +835,7 @@
   background-color: var(--card);
 }
 
-:root:is([data-window-material], [data-theme-background])
+:root:not([data-reduce-effects]):is([data-window-material], [data-theme-background])
   [data-pelago-shell='company-desk']
   [data-settings-group-card] {
   background-color: color-mix(in srgb, var(--card) 93%, transparent);
@@ -720,24 +850,30 @@
   top: calc(var(--window-controls-height, 0px) + 1rem);
 }
 
-/* Calibrate dark floating surface elevation & input contrast on non-classic themes (e.g. Nebula Aura Midnight/Dark where --popover sits darker than --card). */
-:root.dark:not([data-pelago-theme='classic'])
+/* Calibrate dark floating surface elevation & input contrast on non-classic or plugin themes (e.g. Nebula Aura Midnight/Dark where --popover sits darker than --card). */
+:root.dark:is(:not([data-pelago-theme='classic']), [data-plugin-theme])
   :is(
     [data-slot='popover-content']:not(.bg-foreground):not(.bg-floating-surface),
     [data-slot='dropdown-menu-content'],
     [data-slot='dropdown-menu-sub-content'],
     [data-slot='context-menu-content'],
-    [data-slot='context-menu-sub-content']
+    [data-slot='context-menu-sub-content'],
+    [data-slot='dialog-content']:not(.plugin-security-chrome):not(.bg-transparent),
+    [data-slot='sheet-content']:not(.plugin-security-chrome),
+    [data-slot='command-dialog-content'],
+    [data-slot='command-dialog-content'] > [data-slot='command'],
+    [data-slot='tooltip-content'].bg-popover
   ):not([data-native-chat-scheme='light'] *) {
   background-color: color-mix(in srgb, var(--card) 93%, var(--foreground) 7%);
   border-color: color-mix(in srgb, var(--border) 78%, var(--foreground) 22%);
 }
 
-:root.dark:not([data-pelago-theme='classic']):not([data-reduce-effects])
+:root.dark:is(:not([data-pelago-theme='classic']), [data-plugin-theme]):not([data-reduce-effects])
   :is(
     [data-slot='popover-content'].bg-floating-surface,
     [data-slot='select-content'],
-    [data-slot='hover-card-content']
+    [data-slot='hover-card-content'],
+    [data-native-chat-find-bar]
   ):not([data-native-chat-scheme='light'] *) {
   background-color: color-mix(
     in srgb,
@@ -747,20 +883,20 @@
   border-color: color-mix(in srgb, var(--border) 78%, var(--foreground) 22%);
 }
 
-:root.dark:not([data-pelago-theme='classic'])[data-reduce-effects]
+:root.dark:is(:not([data-pelago-theme='classic']), [data-plugin-theme])[data-reduce-effects]
   :is(
     [data-slot='popover-content'].bg-floating-surface,
     [data-slot='select-content'],
-    [data-slot='hover-card-content']
+    [data-slot='hover-card-content'],
+    [data-native-chat-find-bar]
   ):not([data-native-chat-scheme='light'] *) {
   background-color: color-mix(in srgb, var(--card) 93%, var(--foreground) 7%);
   border-color: color-mix(in srgb, var(--border) 78%, var(--foreground) 22%);
 }
 
-:root.dark:not([data-pelago-theme='classic']):not([data-reduce-effects]):is(
-    [data-window-material],
-    [data-theme-background]
-  )
+:root.dark:is(:not([data-pelago-theme='classic']), [data-plugin-theme]):not(
+    [data-reduce-effects]
+  ):is([data-window-material], [data-theme-background])
   :is(
     [data-slot='popover-content']:not(.bg-foreground),
     [data-slot='select-content'],
@@ -768,7 +904,9 @@
     [data-slot='dropdown-menu-sub-content'],
     [data-slot='context-menu-content'],
     [data-slot='context-menu-sub-content'],
-    [data-slot='hover-card-content']
+    [data-slot='hover-card-content'],
+    [data-slot='tooltip-content'].bg-popover,
+    [data-native-chat-find-bar]
   ):not([data-native-chat-scheme='light'] *) {
   background-color: color-mix(
     in srgb,
@@ -777,22 +915,53 @@
   );
 }
 
-:root.dark:not([data-pelago-theme='classic'])
+:root.dark:is(:not([data-pelago-theme='classic']), [data-plugin-theme])
   [data-slot='popover-content']:not(.bg-foreground)
   .fill-popover {
   fill: color-mix(in srgb, var(--card) 93%, var(--foreground) 7%);
 }
 
-:root.dark:not([data-pelago-theme='classic'])
+:root.dark:is(:not([data-pelago-theme='classic']), [data-plugin-theme])
   :is(
     [data-slot='popover-content'],
     [data-slot='dropdown-menu-content'],
-    [data-slot='dropdown-menu-sub-content']
+    [data-slot='dropdown-menu-sub-content'],
+    [data-slot='dialog-content']:not(.plugin-security-chrome),
+    [data-slot='sheet-content']:not(.plugin-security-chrome),
+    [data-slot='command-dialog-content']
   ):not([data-native-chat-scheme='light'] *)
   :is(input, textarea, [data-slot='select-trigger']):not([aria-invalid='true']):not(
     .border-destructive
   ):not(:focus-visible):not(:focus):not(.border-0) {
   border-color: color-mix(in srgb, var(--input) 72%, var(--foreground) 28%);
+}
+
+/* Elevate light plugin themes whose --popover sits darker than --card (e.g. VS Code Light Modern) so muted wells stay clearly separated inside popovers & command dialogs. */
+:root:not(.dark)[data-plugin-light-sunken-popover]
+  :is(
+    [data-slot='popover-content']:not(.bg-foreground),
+    [data-slot='select-content'],
+    [data-slot='dropdown-menu-content'],
+    [data-slot='dropdown-menu-sub-content'],
+    [data-slot='context-menu-content'],
+    [data-slot='context-menu-sub-content'],
+    [data-slot='hover-card-content'],
+    [data-slot='tooltip-content'].bg-popover,
+    [data-slot='command-dialog-content'] > [data-slot='command'],
+    [data-native-chat-find-bar]
+  ):not([data-native-chat-scheme='dark'] *) {
+  background-color: var(--card);
+  border-color: color-mix(in srgb, var(--border) 78%, var(--foreground) 22%);
+}
+
+/* Company Mode (simple tier) unifies nested worktree & settings sidebars onto --sidebar so no 19-step gray seam appears in Classic Dark or Archipelago Light. */
+[data-pelago-shell='company-desk']:not([data-pelago-tier='pro']) {
+  --worktree-sidebar: var(--sidebar);
+  --worktree-sidebar-foreground: var(--sidebar-foreground);
+  --worktree-sidebar-accent: var(--sidebar-accent);
+  --worktree-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --worktree-sidebar-border: var(--sidebar-border);
+  --worktree-sidebar-ring: var(--sidebar-ring);
 }
 
 /* Engineering Mode (pro tier) maps sidebar chrome onto the paired --worktree-sidebar-* token set for guaranteed contrast. */
@@ -811,13 +980,47 @@
   box-shadow: none;
 }
 
-/* Preserve transparency when OS window materials or custom background images are active (keep narrow drawer opaque). */
-:root:is([data-window-material], [data-theme-background]) [data-pelago-status-bar='dock'],
-:root:is([data-window-material], [data-theme-background]) [data-pelago-shell='company-desk'],
-:root:is([data-window-material], [data-theme-background]) [data-pelago-stage],
-:root:is([data-window-material], [data-theme-background]) [data-pelago-topbar],
-:root:is([data-window-material], [data-theme-background]) [data-pelago-topbar-sub],
-:root:is([data-window-material], [data-theme-background])
-  [data-pelago-company-sidebar]:not([data-pelago-in-drawer]) {
+/* Preserve OS window material / wallpaper translucency with subtle readable scrims (keep narrow drawers opaque and disable translucency under Reduce Effects). */
+:root:not([data-reduce-effects]):is([data-window-material], [data-theme-background])
+  :is(
+    [data-pelago-shell='company-desk'],
+    [data-pelago-stage],
+    [data-pelago-company-sidebar] [data-pelago-topbar]
+  ) {
   background-color: transparent;
+}
+
+:root:not([data-reduce-effects]):is([data-window-material], [data-theme-background])
+  :is(
+    [data-pelago-status-bar='dock'],
+    [data-pelago-shell='company-desk'] header[data-pelago-topbar],
+    [data-pelago-shell='company-desk'] [data-pelago-topbar-sub],
+    [data-pelago-shell='company-desk'] [data-pelago-company-sidebar]:not([data-pelago-in-drawer])
+  ) {
+  background-color: color-mix(in srgb, var(--sidebar) 76%, transparent);
+}
+
+:root:not([data-reduce-effects]):is([data-window-material], [data-theme-background])
+  [data-pelago-shell='company-desk']
+  :is(.rail-page-container, [data-tab-group-strip-id]) {
+  background-color: color-mix(in srgb, var(--background) 82%, transparent);
+}
+
+:root:not([data-reduce-effects]):is([data-window-material], [data-theme-background])
+  [data-pelago-shell='company-desk']
+  :is(
+    [data-pelago-settings-sidebar],
+    [data-pelago-ide-left-sidebar],
+    [data-pelago-ide-agent-panel],
+    [data-pelago-right-sidebar-slot] .bg-sidebar
+  ) {
+  background-color: color-mix(in srgb, var(--sidebar) 82%, transparent);
+}
+
+:root:not([data-reduce-effects]):is([data-window-material], [data-theme-background])
+  [data-pelago-shell='company-desk']
+  :is([data-pelago-employee-drawer], [data-pelago-department-drawer]):not(
+    [data-pelago-narrow-drawer] *
+  ) {
+  background-color: color-mix(in srgb, var(--card) 86%, transparent);
 }

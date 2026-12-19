@@ -1,7 +1,6 @@
 // Reusable Verification Badge, inline Evidence Section (for Live Card drill-downs), and Sheet Drawer.
 import { useMemo, useState } from 'react'
 import { X } from 'lucide-react'
-import { hasCustomTitleBar } from '@/app-shell/chrome/app-window-chrome'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetClose, SheetContent, SheetTitle } from '@/components/ui/sheet'
@@ -338,8 +337,8 @@ export function PelagoEvidenceDrawer({
   const t = useTranslate()
   return (
     <Sheet open={evidence !== null} onOpenChange={(open) => !open && onClose()}>
-      <SheetContent side="right" showCloseButton={false} className="w-full max-w-xl sm:max-w-xl">
-        <div className={cn('flex min-h-0 flex-1 flex-col', hasCustomTitleBar && 'pt-9')}>
+      <SheetContent side="right" showCloseButton={false} className="w-full sm:max-w-[min(56rem,62vw)]">
+        <div className="flex min-h-0 flex-1 flex-col">
           <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border px-4 py-3">
             <SheetTitle className="min-w-0 flex-1">
               <span className="block truncate">

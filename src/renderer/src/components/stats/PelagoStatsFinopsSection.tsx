@@ -149,7 +149,7 @@ export function PelagoStatsFinopsSection({
   }
 
   return (
-    <div className="space-y-4" data-pelago-stats-finops="">
+    <div className="@container space-y-4" data-pelago-stats-finops="">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="space-y-0.5">
           <p className="text-xs text-muted-foreground">
@@ -254,7 +254,7 @@ export function PelagoStatsFinopsSection({
             </div>
           ) : null}
 
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div className="grid grid-cols-1 gap-3 @lg:grid-cols-2 @3xl:grid-cols-4">
             <StatCard
               label={t('pelago.stats.kpiCalls', 'Model calls')}
               value={data.totalCalls.toLocaleString(intlLocale)}
@@ -299,7 +299,7 @@ export function PelagoStatsFinopsSection({
               </Button>
             </div>
           ) : (
-            <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 @3xl:grid-cols-2">
               <div className="space-y-2.5 rounded-lg border border-border bg-card p-3.5">
                 <div className="flex items-center justify-between gap-2">
                   <h4 className="text-xs font-semibold text-foreground">

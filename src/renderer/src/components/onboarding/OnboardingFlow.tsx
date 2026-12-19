@@ -149,12 +149,7 @@ export default function OnboardingFlow({
             'max-w-[1100px]'
           )}
         >
-          <div
-            className={cn(
-              'relative flex h-full min-h-0 flex-col px-6 pb-6 pt-8 sm:px-8 sm:pb-8 sm:pt-9',
-              showTreatment && '[@media(max-height:560px)]:pt-4 [@media(max-height:560px)]:pb-3'
-            )}
-          >
+          <div className="relative flex h-full min-h-0 flex-col px-6 pb-6 pt-8 sm:px-8 sm:pb-8 sm:pt-9 [@media(max-height:640px)]:pt-4 [@media(max-height:640px)]:pb-3">
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-3 text-base font-semibold tracking-tight">
                 <img
@@ -173,12 +168,7 @@ export default function OnboardingFlow({
               />
             </div>
 
-            <div
-              className={cn(
-                'mt-10 flex items-center gap-2 transition-[margin-top] duration-[760ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none',
-                showTreatment && '[@media(max-height:560px)]:mt-4'
-              )}
-            >
+            <div className="mt-10 flex items-center gap-2 transition-[margin-top] duration-[760ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none [@media(max-height:640px)]:mt-4">
               {flow.progressSteps.map(({ step, index: realStepIndex }, progressIdx) => {
                 const isActive = realStepIndex === stepIndex
                 const isDone = realStepIndex < stepIndex
@@ -227,9 +217,7 @@ export default function OnboardingFlow({
               )}
             </div>
 
-            <div
-              className={cn('mt-8 shrink-0', showTreatment && '[@media(max-height:560px)]:mt-4')}
-            >
+            <div className="mt-8 shrink-0 [@media(max-height:640px)]:mt-4">
               {stepIndex === 0 && !showTreatment && (
                 <div className="mb-2 text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
                   {t('auto.components.onboarding.OnboardingFlow.1b5e182e9f', 'Welcome to Orca')}
@@ -265,7 +253,7 @@ export default function OnboardingFlow({
                   : showTreatment
                     ? cn('mt-10', stepFades.className)
                     : cn('scrollbar-sleek overflow-y-auto pr-1', 'mt-10', stepFades.className),
-                showTreatment && '[@media(max-height:560px)]:mt-4'
+                '[@media(max-height:640px)]:mt-4'
               )}
             >
               {showTreatment ? (

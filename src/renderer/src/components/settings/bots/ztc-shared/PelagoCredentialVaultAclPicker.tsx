@@ -1,5 +1,6 @@
 // ACL visibility selector and encrypted secret input group for Pelago Credential Vault entries.
-import { Eye, EyeOff } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { Eye, EyeOff, Search, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -202,6 +203,17 @@ export function PelagoCredentialVaultAclPicker({
   onToggleBot: (botId: string) => void
 }): React.JSX.Element {
   const t = useTranslate()
+  const [aclSearch, setAclSearch] = useState('')
+  const q = aclSearch.trim().toLowerCase()
+  const filteredDepts = useMemo(
+    () => (q ? departments.filter((d) => d.name.toLowerCase().includes(q)) : departments),
+    [departments, q]
+  )
+  const filteredBots = useMemo(
+    () => (q ? bots.filter((b) => b.name.toLowerCase().includes(q)) : bots),
+    [bots, q]
+  )
+
   return (
     <div className="flex flex-col gap-2 rounded-lg border border-border/80 bg-muted/15 p-3">
       <div className="flex flex-col gap-1">
@@ -210,7 +222,10 @@ export function PelagoCredentialVaultAclPicker({
         </Label>
         <Select
           value={visibility}
-          onValueChange={(v) => onVisibilityChange(v as PelagoVaultVisibility)}
+          onValueChange={(v) => {
+            setAclSearch('')
+            onVisibilityChange(v as PelagoVaultVisibility)
+          }}
         >
           <SelectTrigger id="vault-visibility" className="w-full" size="sm" density="compact">
             <SelectValue />
@@ -229,14 +244,52 @@ export function PelagoCredentialVaultAclPicker({
         </Select>
       </div>
 
+      {visibility !== 'owner_only' ? (
+        <div className="relative">
+          <Search
+            className="pointer-events-none absolute top-1/2 left-2.5 size-3 -translate-y-1/2 text-muted-foreground"
+            aria-hidden
+          />
+          <Input
+            density="compact"
+            inset="leadingIcon"
+            adornment="trailing"
+            value={aclSearch}
+            onChange={(e) => setAclSearch(e.target.value)}
+            placeholder={
+              visibility === 'departments'
+                ? t('pelago.vault.searchDeptsPlaceholder', 'Filter departments…')
+                : t('pelago.vault.searchBotsPlaceholder', 'Filter employees…')
+            }
+            aria-label={
+              visibility === 'departments'
+                ? t('pelago.vault.searchDeptsPlaceholder', 'Filter departments…')
+                : t('pelago.vault.searchBotsPlaceholder', 'Filter employees…')
+            }
+          />
+          {aclSearch ? (
+            <button
+              type="button"
+              aria-label={t('pelago.briefing.filterClearSearch', 'Clear search')}
+              onClick={() => setAclSearch('')}
+              className="absolute top-1/2 right-1.5 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+            >
+              <X className="size-3" aria-hidden />
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+
       {visibility === 'departments' ? (
-        <div className="flex flex-wrap gap-1.5">
-          {departments.length === 0 ? (
+        <div className="scrollbar-sleek flex max-h-48 flex-wrap gap-1.5 overflow-y-auto pr-1">
+          {filteredDepts.length === 0 ? (
             <span className="text-2xs text-muted-foreground">
-              {t('pelago.vault.noDepts', 'No departments created yet.')}
+              {departments.length === 0
+                ? t('pelago.vault.noDepts', 'No departments created yet.')
+                : t('pelago.vault.noAclMatches', 'No matching items.')}
             </span>
           ) : (
-            departments.map((dept) => {
+            filteredDepts.map((dept) => {
               const picked = deptIds.includes(dept.deptId)
               return (
                 <button
@@ -260,13 +313,15 @@ export function PelagoCredentialVaultAclPicker({
       ) : null}
 
       {visibility === 'bots' ? (
-        <div className="flex flex-wrap gap-1.5">
-          {bots.length === 0 ? (
+        <div className="scrollbar-sleek flex max-h-48 flex-wrap gap-1.5 overflow-y-auto pr-1">
+          {filteredBots.length === 0 ? (
             <span className="text-2xs text-muted-foreground">
-              {t('pelago.vault.noBots', 'No employees created yet.')}
+              {bots.length === 0
+                ? t('pelago.vault.noBots', 'No employees created yet.')
+                : t('pelago.vault.noAclMatches', 'No matching items.')}
             </span>
           ) : (
-            bots.map((bot) => {
+            filteredBots.map((bot) => {
               const picked = botIds.includes(bot.id)
               return (
                 <button

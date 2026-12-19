@@ -18,7 +18,7 @@ export function PelagoOrgFloatingZoomPill({
   return (
     <div
       data-pelago-org-zoom-pill=""
-      className="pointer-events-auto absolute bottom-3 left-1/2 z-10 flex -translate-x-1/2 items-center gap-0.5 rounded-full border border-border bg-card/90 px-1.5 py-0.5 shadow-sm backdrop-blur-sm"
+      className="pointer-events-auto absolute bottom-[calc(0.75rem+var(--pelago-floating-bar-reserve,0px))] left-1/2 z-10 flex -translate-x-1/2 items-center gap-0.5 rounded-full border border-border bg-card/90 px-1.5 py-0.5 shadow-sm backdrop-blur-sm"
     >
       <Button
         type="button"

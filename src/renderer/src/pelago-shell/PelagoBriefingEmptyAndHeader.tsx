@@ -20,7 +20,7 @@ export function PelagoBriefingEmptyState({
   return (
     <div
       data-pelago-briefing-empty=""
-      className="mx-auto flex min-h-[min(64vh,540px)] w-full max-w-xl flex-col items-center justify-center gap-6 px-4 py-12 text-center"
+      className="mx-auto flex min-h-[min(64vh,540px)] w-full max-w-[min(44rem,100%)] flex-col items-center justify-center gap-6 px-4 py-12 text-center"
     >
       <div className="flex size-14 items-center justify-center rounded-2xl border border-border bg-foreground text-background shadow-sm">
         <img src={logo} alt="" aria-hidden className="size-8 dark:invert" />
@@ -30,7 +30,7 @@ export function PelagoBriefingEmptyState({
         <h2 className="text-xl font-semibold tracking-tight text-foreground">
           {t('pelago.briefing.emptyTitle', 'Start your AI company')}
         </h2>
-        <p className="mx-auto max-w-md text-xs leading-relaxed text-muted-foreground">
+        <p className="mx-auto max-w-[56ch] text-xs leading-relaxed text-muted-foreground">
           {t(
             'pelago.briefing.emptyDesc',
             'Hire persistent AI employees who share your team memory and switch losslessly across 23 models. Real reports and decisions will appear here automatically.'

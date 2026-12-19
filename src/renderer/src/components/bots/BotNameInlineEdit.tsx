@@ -80,6 +80,7 @@ export function BotNameInlineEdit({
   return (
     // Drawn as a focused field; the negative margin pays for its padding, so the name doesn't move.
     <span
+      data-inline-escape-scope=""
       className={cn(
         '-mx-1 grid max-w-[calc(100%+0.5rem)] min-w-0 rounded-sm bg-input/30 px-1 outline outline-1 outline-ring ring-[3px] ring-ring/50',
         className

@@ -7,7 +7,7 @@ import {
   SelectTrigger,
   SelectValue
 } from '@/components/ui/select'
-import { useTranslate } from '@/i18n/use-translate'
+import { useTranslate, type Translate } from '@/i18n/use-translate'
 import type { Bot } from '../../../../shared/bot-types'
 import type { PelagoDepartmentRecord } from '../../../../shared/ztc-bots/pelago-department-schema'
 import type {
@@ -113,6 +113,20 @@ function decodeBinding(raw: string): PelagoBlueprintMemorySinkBinding {
   return { scope: 'shared' }
 }
 
+function labelMemoryScope(
+  scope: PelagoBlueprintUnboundMemorySink['scope'] | 'shared',
+  t: Translate
+): string {
+  switch (scope) {
+    case 'department':
+      return t('pelago.pipelines.memoryScopeDepartment', 'Department')
+    case 'bot':
+      return t('pelago.pipelines.memoryScopeBot', 'Employee')
+    default:
+      return t('pelago.pipelines.memoryScopeShared', 'Shared Brain')
+  }
+}
+
 export function PelagoPipelineBlueprintMemoryRebindCard({
   sinks,
   bindings,
@@ -156,7 +170,7 @@ export function PelagoPipelineBlueprintMemoryRebindCard({
               <div className="min-w-0">
                 <div className="truncate font-medium text-foreground">
                   {item.nodeTitle}{' '}
-                  <span className="font-mono text-muted-foreground">({item.scope})</span>
+                  <span className="text-muted-foreground">({labelMemoryScope(item.scope, t)})</span>
                 </div>
                 <div className="truncate font-mono text-muted-foreground">{item.factPreview}</div>
               </div>

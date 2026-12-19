@@ -171,7 +171,9 @@ export function PelagoOrgGovernanceRail({
           ? 'h-full min-h-0'
           : cn(
               'sticky top-0',
-              isCompanyDesk ? 'max-h-[calc(100dvh-8.5rem)]' : 'max-h-[calc(100dvh-11.5rem)]'
+              isCompanyDesk
+                ? 'max-h-[calc(100dvh-8.5rem-var(--pelago-floating-bar-reserve,0px))]'
+                : 'max-h-[calc(100dvh-11.5rem-var(--pelago-floating-bar-reserve,0px))]'
             )
       )}
     >

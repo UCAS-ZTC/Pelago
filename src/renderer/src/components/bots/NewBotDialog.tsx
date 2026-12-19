@@ -251,7 +251,9 @@ export function NewBotDialog({
         showCloseButton
         className={cn(
           'max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] grid-rows-[auto_minmax(0,1fr)] overflow-hidden',
-          proposal && !template && 'max-w-xl sm:max-w-xl'
+          proposal &&
+            !template &&
+            'max-w-[min(42rem,calc(100vw-2rem))] sm:max-w-[min(42rem,calc(100vw-2rem))]'
         )}
         // Only a proposal's origin describes it; without one there is no description to point at.
         {...(shownOrigin ? {} : { 'aria-describedby': undefined })}

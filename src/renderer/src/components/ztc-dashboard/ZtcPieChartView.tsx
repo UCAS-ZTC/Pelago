@@ -1,4 +1,5 @@
 // Interactive pie & donut SVG chart view with clickable slice drill-down.
+import { useTranslate } from '@/i18n/use-translate'
 import type { ZtcChartPoint, ZtcChartSeries } from '../../../../shared/ztc-cards/ztc-card-types'
 import { buildPieArcs, chartSeriesColor, formatAxisNumber } from './ZtcChartGeometry'
 
@@ -23,6 +24,7 @@ export function ZtcPieChartView({
   onHover: (item: { color: string; point: ZtcChartPoint; pct: number } | null) => void
   onSelect: (point: ZtcChartPoint) => void
 }): React.JSX.Element {
+  const t = useTranslate()
   const cx = vbWidth * 0.34
   const cy = vbHeight * 0.5
   const r = Math.min(vbWidth * 0.26, vbHeight * 0.42)
@@ -38,7 +40,7 @@ export function ZtcPieChartView({
   if (segments.length === 0) {
     return (
       <div className="rounded-md border border-dashed border-border/70 px-3 py-6 text-center text-2xs text-muted-foreground">
-        No positive data points to display.
+        {t('ztc.cards.chart.noPositiveData', 'No positive data points to display.')}
       </div>
     )
   }
@@ -47,9 +49,9 @@ export function ZtcPieChartView({
     <div className="flex flex-wrap items-center gap-4">
       <svg
         viewBox={`0 0 ${vbWidth} ${vbHeight}`}
-        className="w-full max-w-[380px] overflow-visible select-none"
+        className="w-full max-w-[min(460px,100%)] overflow-visible select-none"
         role="group"
-        aria-label={title ?? 'Chart'}
+        aria-label={title ?? t('ztc.cards.chart.ariaChart', 'Chart')}
       >
         {segments.map((seg) => {
           const pt = series.points[seg.index]!

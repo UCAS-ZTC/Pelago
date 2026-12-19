@@ -1,5 +1,5 @@
 // Encrypted multi-key failover pool editor (`Order` priority, masked tails only, zero raw secrets shown).
-import React, { useState } from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowDown, ArrowUp, KeyRound, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
@@ -31,15 +31,32 @@ import { PelagoModelFabricKeyAddForm } from './PelagoModelFabricKeyAddForm'
 import { PelagoModelFabricKeyStrategySelect } from './PelagoModelFabricRoutingSelects'
 import type { ZtcSharedRuntimeTarget } from './ztc-shared-bot-client'
 
+function readAddFormDraftDirty(container: HTMLDivElement | null): boolean {
+  if (!container) {
+    return false
+  }
+  const fields = container.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(
+    'input, textarea'
+  )
+  for (const field of fields) {
+    if (field.value.trim().length > 0) {
+      return true
+    }
+  }
+  return false
+}
+
 export function PelagoModelFabricKeyList({
   provider,
   target,
   disabled,
+  onDirtyChange,
   onUpdated
 }: {
   provider: ModelFabricProvider
   target?: ZtcSharedRuntimeTarget
   disabled?: boolean
+  onDirtyChange?: (dirty: boolean) => void
   onUpdated: (next: ModelFabricProvider) => void
 }): React.JSX.Element {
   const t = useTranslate()
@@ -47,12 +64,30 @@ export function PelagoModelFabricKeyList({
   const [confirmRemoveId, setConfirmRemoveId] = useState<string | null>(null)
   const [editingKeyId, setEditingKeyId] = useState<string | null>(null)
   const [editSecret, setEditSecret] = useState('')
+  const [addDraftDirty, setAddDraftDirty] = useState(false)
+  const addFormRef = useRef<HTMLDivElement | null>(null)
+
+  const syncAddDraftDirty = useCallback(() => {
+    setAddDraftDirty(readAddFormDraftDirty(addFormRef.current))
+  }, [])
 
   const sortedKeys = [...provider.keys].toSorted((a, b) => a.order - b.order)
   const rawEditErr = editSecret.length > 0 ? validateRawApiKey(editSecret) : null
   const editErr = rawEditErr ? localizeKeyValidationError(t, rawEditErr) : null
   const canAddMore = provider.keys.length < MODEL_FABRIC_MAX_KEYS_PER_PROVIDER
   const isLocked = Boolean(disabled || busy)
+  const isDirty =
+    (canAddMore && addDraftDirty) || (editingKeyId !== null && editSecret.trim().length > 0)
+
+  useEffect(() => {
+    syncAddDraftDirty()
+  }, [busy, canAddMore, provider, syncAddDraftDirty])
+
+  useEffect(() => {
+    onDirtyChange?.(isDirty)
+  }, [isDirty, onDirtyChange])
+
+  useEffect(() => () => onDirtyChange?.(false), [onDirtyChange])
 
   const runAction = async (fn: () => Promise<void>) => {
     setConfirmRemoveId(null)
@@ -158,7 +193,7 @@ export function PelagoModelFabricKeyList({
           <KeyRound className="size-3.5 text-muted-foreground" aria-hidden />
           <span>{t('pelago.modelFabric.keys.titleV2', 'API Keys & Routing')}</span>
         </div>
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           <PelagoModelFabricKeyStrategySelect
             value={activeStrategy}
             disabled={isLocked}
@@ -335,13 +370,21 @@ export function PelagoModelFabricKeyList({
       )}
 
       {canAddMore ? (
-        <PelagoModelFabricKeyAddForm
-          provider={provider}
-          target={target}
-          locked={isLocked}
-          runAction={runAction}
-          onUpdated={onUpdated}
-        />
+        <div
+          ref={addFormRef}
+          onChange={syncAddDraftDirty}
+          onInput={syncAddDraftDirty}
+          onPaste={() => queueMicrotask(syncAddDraftDirty)}
+          onClick={() => queueMicrotask(syncAddDraftDirty)}
+        >
+          <PelagoModelFabricKeyAddForm
+            provider={provider}
+            target={target}
+            locked={isLocked}
+            runAction={runAction}
+            onUpdated={onUpdated}
+          />
+        </div>
       ) : null}
     </section>
   )

@@ -58,6 +58,8 @@ export function useAppStartupHydration(onOnboardingLoaded: (state: OnboardingSta
   useEffect(() => installCodexDetachedPaneRestartExecutor(), [])
 
   useEffect(() => {
+    // Sync zoom CSS var immediately on mount before waiting on SSH/PTY hydration so chrome insets are accurate on first paint.
+    syncZoomCSSVar()
     // Ask static capabilities before gated session sync; "not asked" reads unsupported and would turn early creates into bare terminals (#19154).
     void ensureLocalRuntimeCapabilities()
     let cancelled = false

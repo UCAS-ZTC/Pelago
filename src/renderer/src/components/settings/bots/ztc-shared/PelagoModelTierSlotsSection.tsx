@@ -129,7 +129,7 @@ export function PelagoModelTierSlotsSection({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-2.5 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-2.5 @[52rem]/team-pane:grid-cols-3">
         {PELAGO_ROUTABLE_TIERS.map((tier) => (
           <PelagoModelChainSlotCard
             key={tier}
@@ -170,7 +170,7 @@ export function PelagoModelTierSlotsSection({
           </Badge>
         </button>
         {showSpecialties ? (
-          <div className="mt-2.5 grid grid-cols-1 gap-2 lg:grid-cols-2 2xl:grid-cols-4">
+          <div className="mt-2.5 grid grid-cols-1 gap-2 @[44rem]/team-pane:grid-cols-2 @[80rem]/team-pane:grid-cols-4">
             {PELAGO_MODEL_SPECIALTIES.map((spec) => (
               <PelagoModelChainSlotCard
                 key={spec}

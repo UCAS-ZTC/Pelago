@@ -11,6 +11,7 @@ import { registerWindowCloseGuard } from '../../../app-shell/shutdown/window-clo
 import { isIntentionalAppRestartInProgress } from '@/app-shell/updates/updater-beforeunload'
 import { getShortcutPlatform } from '@/lib/keyboard/shortcut-platform'
 import { hasVisibleOverlay } from '@/lib/overlay-interaction/visible-overlay'
+import { isImeOwnedKeyboardEvent } from '@/lib/text-input/ime/ime-composition-keyboard-event'
 import { translate } from '@/i18n/i18n'
 import {
   getSettingsTargetHostSelection,
@@ -28,6 +29,15 @@ import {
   holdSettingsTargetFocusRequest
 } from '../navigation/settings-target-focus'
 import { resolveCloudSafeSettingsTarget } from '../navigation/pelago-cloud-compat-settings-quarantine'
+
+function isSettingsShortcutBlocked(event: KeyboardEvent): boolean {
+  return (
+    event.defaultPrevented ||
+    isImeOwnedKeyboardEvent(event) ||
+    useAppStore.getState().activeModal !== 'none' ||
+    hasVisibleOverlay()
+  )
+}
 
 export function useSettingsPageEffects(
   model: SettingsStoreModel,
@@ -112,15 +122,8 @@ export function useSettingsPageEffects(
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent): void => {
-      if (event.key !== 'Escape' || event.defaultPrevented) {
-        return
-      }
-      // Nested overlays own Escape before page navigation.
-      if (hasVisibleOverlay()) {
-        return
-      }
-      // IME composition owns Escape; ordinary controls may close Settings.
-      if (event.isComposing) {
+      // Nested overlays, active modals, and IME composition own Escape before Settings page exit.
+      if (event.key !== 'Escape' || isSettingsShortcutBlocked(event)) {
         return
       }
       if (activeSectionId === 'shortcuts') {
@@ -178,7 +181,7 @@ export function useSettingsPageEffects(
 
   useEffect(() => {
     const handleFindShortcut = (event: KeyboardEvent): void => {
-      if (event.defaultPrevented) {
+      if (isSettingsShortcutBlocked(event)) {
         return
       }
       if (!keybindingMatchesAction('settings.search', event, getShortcutPlatform(), keybindings)) {
@@ -225,11 +228,7 @@ export function useSettingsPageEffects(
         ? getSettingsTargetHostSelection(settingsProjectList, targetRepoId, target.hostId)
         : repoIdToHostSelection.get(targetRepoId)
       if (hostSelection) {
-        setSettingsProjectHostSelection(
-          hostSelection.selectionKey,
-          hostSelection.hostId,
-          hostSelection.setupId
-        )
+        setSettingsProjectHostSelection(hostSelection.selectionKey, hostSelection.hostId, hostSelection.setupId)
       }
     }
     if (target.pane === 'general') {

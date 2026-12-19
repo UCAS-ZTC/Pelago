@@ -79,8 +79,8 @@ export function PelagoA2aServerSettingsFields({
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-        <label className="flex flex-col gap-1 sm:col-span-2">
+      <div className="grid grid-cols-1 gap-2 @md:grid-cols-3">
+        <label className="flex flex-col gap-1 @md:col-span-2">
           <span className="text-3xs text-muted-foreground">
             {t('pelago.a2a.companyNameLabel', 'Agent Card Organization Name')}
           </span>
@@ -106,7 +106,7 @@ export function PelagoA2aServerSettingsFields({
         </label>
       </div>
 
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-2 @sm:grid-cols-2">
         <label className="flex flex-col gap-1">
           <span className="text-3xs text-muted-foreground">
             {t(

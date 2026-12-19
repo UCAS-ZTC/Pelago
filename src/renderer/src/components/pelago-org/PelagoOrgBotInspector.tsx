@@ -1,5 +1,5 @@
 // Right-side Sheet Inspector for a selected Bot inside the Company Pyramid Org Chart.
-import { useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -42,6 +42,12 @@ import {
 } from './PelagoOrgBotInspectorHeader'
 import { PelagoModelPolicyOverrideSection } from './PelagoModelPolicyOverrideSection'
 import {
+  buildBotInspectorBaseline,
+  isBotInspectorDirty,
+  PelagoUnsavedDiscardBanner,
+  usePelagoSheetUnsavedGuard
+} from './PelagoUnsavedDiscardGuard'
+import {
   assignPelagoBotOrg,
   upsertPelagoDepartment,
   type PelagoOrgRpcTarget
@@ -75,7 +81,9 @@ export function PelagoOrgBotInspector({
   const menu = useBotAgentMenu(bot.hostId, true, bot.agent)
   const hostOffline = useBotHostOffline(bot.hostId)
   const confirmAgentSwitch = useConfirmBotAgentSwitch()
+  const rootRef = useRef<HTMLDivElement | null>(null)
   const org = normalizeBotOrg(bot)
+  const [baseline, setBaseline] = useState(() => buildBotInspectorBaseline(org))
   const [role, setRole] = useState<PelagoOrgRole>(org.role)
   const [title, setTitle] = useState(org.title ?? '')
   const [level, setLevel] = useState(org.level ?? '')
@@ -84,6 +92,22 @@ export function PelagoOrgBotInspector({
   const [authority, setAuthority] = useState<PelagoBotAuthority>(() => ({ ...org.authority }))
   const [saving, setSaving] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [confirmDiscard, setConfirmDiscard] = useState(false)
+
+  const isDirty = isBotInspectorDirty(baseline, {
+    role, title, level, departmentId, managerBotId, authority
+  })
+
+  const requestConfirmDiscard = useCallback(() => setConfirmDiscard(true), [])
+  usePelagoSheetUnsavedGuard({
+    rootRef, dirty: isDirty, disabled: saving, onRequestConfirm: requestConfirmDiscard
+  })
+
+  const handleRequestClose = () => {
+    if (saving) { return }
+    if (isDirty) { setConfirmDiscard(true); return }
+    onClose()
+  }
 
   const effective = resolveEffectiveManager(
     { ...bot, org: { ...bot.org, role, departmentId, managerBotId } },
@@ -156,6 +180,12 @@ export function PelagoOrgBotInspector({
         },
         target
       )
+      setBaseline(
+        buildBotInspectorBaseline({
+          role, title, level, departmentId: nextDeptId, managerBotId: nextManagerId, authority: cleanedAuth
+        })
+      )
+      setConfirmDiscard(false)
       toast.success(t('ztc.org.edit.saved', 'Organization profile updated.'))
       await onChanged()
     })
@@ -177,6 +207,8 @@ export function PelagoOrgBotInspector({
       setRole('chief')
       setDepartmentId(null)
       setManagerBotId(null)
+      setBaseline((prev) => ({ ...prev, role: 'chief', departmentId: null, managerBotId: null }))
+      setConfirmDiscard(false)
       toast.success(t('ztc.org.edit.saved', 'Organization profile updated.'))
       await onChanged()
     })
@@ -213,8 +245,14 @@ export function PelagoOrgBotInspector({
     })
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    <div ref={rootRef} className="flex h-full min-h-0 flex-col">
       <div className="@container scrollbar-sleek flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
+        {confirmDiscard && isDirty ? (
+          <PelagoUnsavedDiscardBanner
+            onKeepEditing={() => setConfirmDiscard(false)}
+            onDiscard={onClose}
+          />
+        ) : null}
         <form id="pelago-bot-inspector-form" onSubmit={handleSave} className="flex flex-col gap-4">
           <PelagoOrgBotInspectorHeader
             bot={bot}
@@ -228,7 +266,7 @@ export function PelagoOrgBotInspector({
             onDispatch={onDispatch}
             onSetChief={() => void handleSetChief()}
             onTogglePause={() => void handleTogglePause()}
-            onClose={onClose}
+            onClose={handleRequestClose}
           />
 
           <div className="grid grid-cols-1 gap-2.5 @sm:grid-cols-2">
@@ -360,7 +398,7 @@ export function PelagoOrgBotInspector({
         onStartDelete={() => setConfirmDelete(true)}
         onCancelDelete={() => setConfirmDelete(false)}
         onConfirmDelete={() => void handleConfirmDelete()}
-        onClose={onClose}
+        onClose={handleRequestClose}
       />
     </div>
   )

@@ -81,7 +81,7 @@ export function ZtcCartesianChartSvg({
               x2={vbWidth - pad.right}
               y1={y}
               y2={y}
-              stroke="var(--border)"
+              stroke="var(--color-ztc-chart-grid)"
               strokeDasharray={idx === 0 ? undefined : '3 3'}
               strokeWidth={1}
             />

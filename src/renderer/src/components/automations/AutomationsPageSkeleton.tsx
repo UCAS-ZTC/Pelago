@@ -11,7 +11,14 @@ import {
 import { useTranslate } from '@/i18n/use-translate'
 
 function SkeletonBar({ className }: { className?: string }): React.JSX.Element {
-  return <div className={cn('animate-pulse rounded bg-muted/60', className)} />
+  return (
+    <div
+      className={cn(
+        'animate-pulse rounded bg-foreground/[0.08] dark:bg-foreground/[0.10]',
+        className
+      )}
+    />
+  )
 }
 
 const TABLE_ROW_SKELETONS = [

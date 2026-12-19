@@ -113,7 +113,7 @@ export function TerminalInteractionSection({
               {t('auto.components.settings.TerminalPane.scrollSpeed.reset', 'Reset')}
             </Button>
           </div>
-          <div className="grid gap-3 md:grid-cols-3">
+          <div className="grid gap-3 @lg:grid-cols-3">
             <ScrollSpeedSlider
               label={t('auto.components.settings.TerminalPane.scrollSpeed.normal', 'Normal')}
               description={t(

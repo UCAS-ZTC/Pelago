@@ -29,7 +29,7 @@ export function ClaudeUsageDetails({
     <>
       <ClaudeUsageDailyChart daily={daily} />
 
-      <div className="grid gap-4 xl:grid-cols-2">
+      <div className="grid gap-4 @3xl:grid-cols-2">
         <UsageBreakdownSection
           title={t('auto.components.stats.ClaudeUsagePane.0f394c24e3', 'By model')}
           topLabel={t('auto.components.stats.ClaudeUsagePane.c3fdbc5474', 'Top model:')}

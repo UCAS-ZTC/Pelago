@@ -236,7 +236,8 @@ export function SettingsSidebar({
   return (
     <aside
       aria-label={t('pelago.nav.settings', 'Settings')}
-      className="flex w-[280px] shrink-0 flex-col border-r border-worktree-sidebar-border bg-worktree-sidebar"
+      data-pelago-settings-sidebar=""
+      className="flex w-[216px] shrink-0 flex-col border-r border-worktree-sidebar-border bg-worktree-sidebar xl:w-[252px] 2xl:w-[272px]"
       style={leftSidebarStyle}
     >
       {/* Same 48px height as SettingsHeader so both bottom borders meet in one line. */}

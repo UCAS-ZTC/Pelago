@@ -1,3 +1,4 @@
+import { translate } from '@/i18n/i18n'
 import { showWorktreeCreateWarningToast } from './worktree-create-warning-toast'
 import { reviewSetupTrustMismatch } from './created-worktree-setup-trust'
 import { runtimeRpcTargetForAuthorityKey } from '@/runtime/rpc/targets/runtime-client-target'
@@ -133,7 +134,10 @@ export function createCreateWorktree(
               : WORKTREE_OPEN_EXISTING_BRANCH_RUNTIME_CAPABILITY
         if (!(await runtimeTargetSupportsCapability(target, capability))) {
           throw new Error(
-            'Update Orca on the workspace host to reuse a branch or explicitly create a separate branch.'
+            translate(
+              'pelago.runtime.branchIntentNeedsHostUpdate',
+              'Update Pelago on the workspace host to reuse a branch or explicitly create a separate branch.'
+            )
           )
         }
         request.branchIntent = options.branchIntent

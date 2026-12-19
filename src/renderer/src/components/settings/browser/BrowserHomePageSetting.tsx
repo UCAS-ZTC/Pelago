@@ -28,9 +28,9 @@ export function BrowserHomePageSetting({
         'URL opened when creating a new browser tab. Leave empty to open a blank tab.'
       )}
       keywords={['browser', 'home', 'homepage', 'default', 'url', 'new tab', 'blank']}
-      className="flex items-start justify-between gap-4 py-3"
+      className="flex flex-wrap items-start justify-between gap-4 py-3"
     >
-      <div className="min-w-0 shrink space-y-0.5">
+      <div className="min-w-0 flex-1 space-y-0.5">
         <Label>
           {t('auto.components.settings.BrowserHomePageSetting.9b9df9fe19', 'Default home page')}
         </Label>
@@ -42,7 +42,7 @@ export function BrowserHomePageSetting({
         </p>
       </div>
       <form
-        className="flex shrink-0 items-center gap-2"
+        className="flex w-full min-w-0 shrink-0 items-center gap-2 sm:w-auto"
         onSubmit={(event) => {
           event.preventDefault()
           const trimmed = value.trim()
@@ -69,7 +69,7 @@ export function BrowserHomePageSetting({
           spellCheck={false}
           autoCapitalize="none"
           autoCorrect="off"
-          className="h-7 w-52 text-xs"
+          className="h-7 min-w-0 flex-1 text-xs sm:w-52 sm:flex-none"
         />
         <Button type="submit" size="sm" variant="outline" className="h-7 text-xs">
           {t('auto.components.settings.BrowserHomePageSetting.d4ddcd0056', 'Save')}

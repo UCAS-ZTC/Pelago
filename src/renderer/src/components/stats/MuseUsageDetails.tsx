@@ -39,7 +39,7 @@ export function MuseUsageDetails({
     <>
       <CodexUsageDailyChart daily={daily} reasoningIncludedInOutput />
 
-      <div className="grid gap-4 xl:grid-cols-2">
+      <div className="grid gap-4 @3xl:grid-cols-2">
         <UsageBreakdownSection
           title={t('auto.components.stats.OpenCodeUsagePane.040c044d39', 'By model')}
           topLabel={t('auto.components.stats.OpenCodeUsagePane.a15206a63a', 'Top model:')}

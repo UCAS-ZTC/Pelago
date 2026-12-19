@@ -32,7 +32,7 @@ export function PelagoPipelineAppendMemorySinkFields({
   const missingBot = sink.scope === 'bot' && !sink.botId?.trim()
 
   return (
-    <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-[8rem_minmax(0,1fr)]">
+    <div className="grid grid-cols-1 gap-1.5 @md:grid-cols-[8rem_minmax(0,1fr)]">
       <Select
         value={sink.scope}
         onValueChange={(val) => {
@@ -121,7 +121,7 @@ export function PelagoPipelineAppendMemorySinkFields({
 
       <Input
         density="compact"
-        className={sink.scope !== 'shared' ? 'sm:col-span-2' : undefined}
+        className={sink.scope !== 'shared' ? '@md:col-span-2' : undefined}
         value={sink.factTemplate}
         placeholder={t('pelago.pipelines.sinkFact', 'Memory fact template ({{prev.summary}})')}
         onChange={(e) => onChange({ ...sink, factTemplate: e.target.value })}
@@ -131,7 +131,7 @@ export function PelagoPipelineAppendMemorySinkFields({
         <p
           role="alert"
           data-pelago-sink-validation-error=""
-          className="text-3xs text-destructive sm:col-span-2"
+          className="text-3xs text-destructive @md:col-span-2"
         >
           {departments.length === 0 && !departmentsLoading
             ? t(
@@ -147,7 +147,7 @@ export function PelagoPipelineAppendMemorySinkFields({
         <p
           role="alert"
           data-pelago-sink-validation-error=""
-          className="text-3xs text-destructive sm:col-span-2"
+          className="text-3xs text-destructive @md:col-span-2"
         >
           {bots.length === 0
             ? t(

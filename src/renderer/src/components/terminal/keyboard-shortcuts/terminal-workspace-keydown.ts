@@ -21,6 +21,8 @@ import {
 } from '@/lib/workspace/creation/surface-policy/client-creation-action-error'
 import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../../../shared/workspace/identity/floating-workspace-id'
 import { translate } from '@/i18n/i18n'
+import { hasVisibleOverlay } from '@/lib/overlay-interaction/visible-overlay'
+import { isImeOwnedKeyboardEvent } from '@/lib/text-input/ime/ime-composition-keyboard-event'
 import { getKeybindingContext } from '../workbench/terminal-workspace-model'
 import { isAgentTerminalPreviewTarget } from '../../dashboard/terminal-preview/agent-terminal-preview-target'
 import { resolveTerminalAgentTabShortcut } from './terminal-agent-tab-shortcut'
@@ -37,16 +39,16 @@ export function handleTerminalWorkspaceKeyDown(
   controller: TerminalActivationController,
   shortcutPlatform: NodeJS.Platform
 ): void {
+  // Let modals, overlays, IME composition, and already-handled keys own input before workspace chords.
+  if (
+    event.defaultPrevented || isImeOwnedKeyboardEvent(event) ||
+    useAppStore.getState().activeModal !== 'none' || hasVisibleOverlay()
+  ) {
+    return
+  }
   const {
-    activeWorktreeId,
-    handleCloseAllFiles,
-    handleNewBrowserTab,
-    handleNewBrowserTabSplitRight,
-    handleNewFile,
-    handleNewSimulatorTab,
-    handleNewTab,
-    keybindings,
-    mobileEmulatorEnabled,
+    activeWorktreeId, handleCloseAllFiles, handleNewBrowserTab, handleNewBrowserTabSplitRight,
+    handleNewFile, handleNewSimulatorTab, handleNewTab, keybindings, mobileEmulatorEnabled,
     terminalShortcutPolicy
   } = controller
   // Let the focused Settings recorder capture shortcuts without executing them.
@@ -56,19 +58,12 @@ export function handleTerminalWorkspaceKeyDown(
   const context = getKeybindingContext(event.target)
   const floatingWorkspaceFocused = isFloatingWorkspaceKeyTarget(event.target)
   const matchShortcut = (actionId: KeybindingActionId): boolean =>
-    keybindingMatchesAction(actionId, event, shortcutPlatform, keybindings, {
-      context,
-      terminalShortcutPolicy
-    })
+    keybindingMatchesAction(actionId, event, shortcutPlatform, keybindings, { context, terminalShortcutPolicy })
   const notifyTerminalCapture = (actionId: KeybindingActionId): void => {
     if (context !== 'terminal' || terminalShortcutPolicy !== 'orca-first') {
       return
     }
-    showTerminalShortcutCaptureNotification({
-      actionId,
-      platform: shortcutPlatform,
-      keybindings
-    })
+    showTerminalShortcutCaptureNotification({ actionId, platform: shortcutPlatform, keybindings })
   }
   if (activeWorktreeId && !event.repeat) {
     const agentShortcut = resolveTerminalAgentTabShortcut({

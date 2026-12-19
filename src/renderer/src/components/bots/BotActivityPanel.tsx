@@ -116,8 +116,14 @@ function BotActivityOrSettings({ bot }: { bot: Bot }): React.JSX.Element {
           }}
           onEscapeKeyDown={(event) => {
             event.preventDefault()
+            if (
+              event.target instanceof Element &&
+              event.target.closest('[data-inline-escape-scope]') !== null
+            ) {
+              return
+            }
             if (sheetControlRef.current) {
-              void sheetControlRef.current.handleEscape()
+              void sheetControlRef.current.handleEscape(event.target)
             } else {
               closeImmediate()
             }

@@ -95,6 +95,12 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
+  --color-destructive-solid: var(--destructive-solid);
+  --color-destructive-solid-hover: var(--destructive-solid-hover);
+  --color-destructive-solid-foreground: var(--destructive-solid-foreground);
+  --color-merge-action: var(--merge-action);
+  --color-merge-action-hover: var(--merge-action-hover);
+  --color-merge-action-foreground: var(--merge-action-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -105,6 +111,7 @@
   --color-menu-border: var(--floating-border, var(--menu-border-default));
   --color-menu-separator: var(--menu-separator, var(--menu-separator-default));
   --color-agent-question: var(--agent-question);
+  --color-agent-question-foreground: var(--agent-question-foreground);
   --color-agent-working: var(--agent-working);
   --color-agent-working-text: var(--agent-working-text);
   --color-agent-question-text: var(--agent-question-text);
@@ -126,6 +133,7 @@
   --color-ztc-chart-4: var(--ztc-chart-4);
   --color-ztc-chart-5: var(--ztc-chart-5);
   --color-ztc-chart-6: var(--ztc-chart-6);
+  --color-ztc-chart-grid: var(--ztc-chart-grid);
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-worktree-sidebar: var(--worktree-sidebar);
@@ -342,6 +350,8 @@
   --ai-action-accent: var(--color-violet-500);
   /* Use one question hue across surfaces, distinct from working-yellow. */
   --agent-question: var(--color-orange-600);
+  /* High-contrast ink on solid --agent-question badges (5.49:1 light, 6.84:1 dark). */
+  --agent-question-foreground: #0c0a09;
   /* The working-state yellow every agent working/monitoring glyph paints. */
   --agent-working: var(--color-yellow-500);
   /* High-contrast amber ink for thin working/monitoring glyphs on light/dark cards. */
@@ -374,6 +384,12 @@
   --ztc-chart-4: var(--color-violet-600);
   --ztc-chart-5: var(--color-rose-600);
   --ztc-chart-6: var(--color-cyan-600);
+  /* Keep Cartesian chart gridlines clearly legible in both light and dark themes. */
+  --ztc-chart-grid: color-mix(in srgb, var(--border) 65%, var(--muted-foreground) 35%);
+  /* Solid green merge action: >= 5.48:1 resting and >= 7.68:1 hover in both themes. */
+  --merge-action: #047857;
+  --merge-action-hover: #065f46;
+  --merge-action-foreground: #ffffff;
   --worktree-sidebar: #f5f5f5;
   --worktree-sidebar-foreground: #0a0a0a;
   --worktree-sidebar-accent: #eaeaea;
@@ -599,22 +615,25 @@
   /* Native scrollbars and form controls follow the scheme instead of Chromium's light default. */
   color-scheme: light;
   --chat-sheet-mix: 0%;
-  --destructive: #e40014;
+  --destructive: #c41222;
   --destructive-foreground: #fff;
-  --status-success: #147638;
+  --destructive-solid: var(--destructive);
+  --destructive-solid-hover: color-mix(in srgb, var(--destructive) 86%, #000000);
+  --destructive-solid-foreground: #ffffff;
+  --status-success: #116932;
   --status-success-background: color-mix(in srgb, var(--status-success) 10%, transparent);
   --status-success-border: color-mix(in srgb, var(--status-success) 25%, transparent);
   /* Needs-attention states use yellow, separate from errors and working states. */
   --status-warning: #ca8a04;
-  /* Why: raw amber is under 3:1 on white; small warning text needs the darker mix. */
-  --status-warning-text: color-mix(in srgb, var(--status-warning) 70%, var(--foreground));
+  /* Why: raw amber is under 3:1 on white; small warning text needs the darker mix to clear AA on tinted canvases. */
+  --status-warning-text: color-mix(in srgb, var(--status-warning) 48%, var(--foreground));
   --jira-priority-high: var(--destructive);
   --jira-priority-medium: var(--status-warning);
   --jira-priority-low: var(--callout-note);
   --status-warning-background: color-mix(in srgb, var(--status-warning) 10%, transparent);
   --status-warning-border: color-mix(in srgb, var(--status-warning) 25%, transparent);
   /* Warning text on a plain surface; the bare hue is ~3:1 on light backgrounds. */
-  --status-warning-foreground: color-mix(in srgb, var(--status-warning) 70%, var(--foreground));
+  --status-warning-foreground: color-mix(in srgb, var(--status-warning) 48%, var(--foreground));
   /* GitHub's own hues for the two callout kinds no status token covers. */
   --callout-note: #0969da;
   /* Keep in step with accentInkHex (src/shared/color/accent-ink.ts): white reads better on this accent. */
@@ -644,6 +663,10 @@
   --destructive: #ff6568;
   /* Dark --destructive is a light red, so its label needs dark ink to clear AA. */
   --destructive-foreground: #450a0a;
+  /* Solid dark destructive controls use deep crimson with white ink (6.47:1 rest, 8.31:1 hover). */
+  --destructive-solid: #b91c1c;
+  --destructive-solid-hover: #991b1b;
+  --destructive-solid-foreground: #ffffff;
   --status-success: #86efac;
   --status-success-background: color-mix(in srgb, var(--status-success) 10%, transparent);
   --status-success-border: color-mix(in srgb, var(--status-success) 25%, transparent);
@@ -1187,7 +1210,7 @@ body[data-modal-overlay-open]
 .worktree-sidebar-scrollbar::-webkit-scrollbar-thumb,
 .bot-sidebar-scrollbar::-webkit-scrollbar-thumb {
   min-height: 28px;
-  background-color: color-mix(in srgb, var(--muted-foreground, #737373) 32%, transparent);
+  background-color: color-mix(in srgb, var(--muted-foreground, #737373) 42%, transparent);
   background-clip: padding-box;
   border: 1.5px solid transparent;
   border-radius: 9999px;
@@ -1195,12 +1218,12 @@ body[data-modal-overlay-open]
 
 .worktree-sidebar-scrollbar::-webkit-scrollbar-thumb:hover,
 .bot-sidebar-scrollbar::-webkit-scrollbar-thumb:hover {
-  background-color: color-mix(in srgb, var(--muted-foreground, #737373) 48%, transparent);
+  background-color: color-mix(in srgb, var(--muted-foreground, #737373) 62%, transparent);
 }
 
 .worktree-sidebar-scrollbar::-webkit-scrollbar-thumb:active,
 .bot-sidebar-scrollbar::-webkit-scrollbar-thumb:active {
-  background-color: color-mix(in srgb, var(--foreground, #171717) 36%, transparent);
+  background-color: color-mix(in srgb, var(--foreground, #171717) 52%, transparent);
 }
 
 /* Why: a drag shouldn't flash the thumb; the lane keeps its width so nothing reflows. */
@@ -1236,12 +1259,12 @@ body[data-modal-overlay-open]
 }
 
 .resource-list-scrollbar::-webkit-scrollbar-thumb {
-  background-color: color-mix(in srgb, var(--muted-foreground, #737373) 28%, transparent);
+  background-color: color-mix(in srgb, var(--muted-foreground, #737373) 42%, transparent);
   border-radius: 4px;
 }
 
 .resource-list-scrollbar:hover::-webkit-scrollbar-thumb {
-  background-color: color-mix(in srgb, var(--muted-foreground, #737373) 48%, transparent);
+  background-color: color-mix(in srgb, var(--muted-foreground, #737373) 62%, transparent);
 }
 
 @utility rail-page-row-gutter {
@@ -1268,7 +1291,7 @@ body[data-modal-overlay-open]
 }
 
 [data-rail-page-search] {
-  inline-size: calc(var(--spacing) * 51);
+  inline-size: clamp(12.75rem, 22cqi, 18rem);
 }
 
 [data-rail-page-search-trigger],
@@ -1336,15 +1359,15 @@ body[data-modal-overlay-open]
   min-height: 28px;
   border: 0;
   border-radius: 9999px;
-  background-color: color-mix(in srgb, var(--muted-foreground, #737373) 36%, transparent);
+  background-color: color-mix(in srgb, var(--muted-foreground, #737373) 44%, transparent);
 }
 
 .account-list-scrollbar::-webkit-scrollbar-thumb:hover {
-  background-color: color-mix(in srgb, var(--muted-foreground, #737373) 48%, transparent);
+  background-color: color-mix(in srgb, var(--muted-foreground, #737373) 62%, transparent);
 }
 
 .account-list-scrollbar::-webkit-scrollbar-thumb:active {
-  background-color: color-mix(in srgb, var(--foreground, #171717) 36%, transparent);
+  background-color: color-mix(in srgb, var(--foreground, #171717) 52%, transparent);
 }
 
 /* Vertically fade overflowing cards while keeping the 6px scrollbar column unmasked. */
@@ -1400,11 +1423,11 @@ body[data-modal-overlay-open]
 }
 
 .hover-scrollbar-x:hover::-webkit-scrollbar-thumb {
-  background-color: color-mix(in srgb, var(--muted-foreground, #737373) 28%, transparent);
+  background-color: color-mix(in srgb, var(--muted-foreground, #737373) 42%, transparent);
 }
 
 .hover-scrollbar-x:hover::-webkit-scrollbar-thumb:hover {
-  background-color: color-mix(in srgb, var(--muted-foreground, #737373) 48%, transparent);
+  background-color: color-mix(in srgb, var(--muted-foreground, #737373) 62%, transparent);
 }
 
 [data-slot='popover-content'] {
@@ -1423,7 +1446,7 @@ body[data-modal-overlay-open]
 .scrollbar-editor,
 .xterm .xterm-viewport {
   scrollbar-width: thin;
-  scrollbar-color: rgba(121, 121, 121, 0.4) transparent;
+  scrollbar-color: color-mix(in srgb, var(--muted-foreground, #737373) 44%, transparent) transparent;
 }
 
 .scrollbar-editor::-webkit-scrollbar,
@@ -1438,7 +1461,7 @@ body[data-modal-overlay-open]
 
 .scrollbar-editor::-webkit-scrollbar-thumb,
 .xterm .xterm-viewport::-webkit-scrollbar-thumb {
-  background: rgba(121, 121, 121, 0.4);
+  background: color-mix(in srgb, var(--muted-foreground, #737373) 44%, transparent);
   border: 3px solid transparent;
   border-radius: 7px;
   background-clip: padding-box;
@@ -1446,7 +1469,7 @@ body[data-modal-overlay-open]
 
 .scrollbar-editor::-webkit-scrollbar-thumb:hover,
 .xterm .xterm-viewport::-webkit-scrollbar-thumb:hover {
-  background: rgba(121, 121, 121, 0.7);
+  background: color-mix(in srgb, var(--muted-foreground, #737373) 68%, transparent);
   border: 3px solid transparent;
   background-clip: padding-box;
 }
@@ -3345,7 +3368,7 @@ html.native-shell .app-layout {
 
 .repo-icon-emoji-picker .epr-body {
   scrollbar-width: thin;
-  scrollbar-color: color-mix(in srgb, var(--muted-foreground, #737373) 34%, transparent) transparent;
+  scrollbar-color: color-mix(in srgb, var(--muted-foreground, #737373) 44%, transparent) transparent;
 }
 
 .collapsible-height-content {
@@ -4619,7 +4642,7 @@ body[data-tab-create-menu-open] [data-contextual-tour-overlay='workspace-agent-s
 }
 
 .orca-diff-comment-inline > .orca-diff-comment-card {
-  max-width: 420px;
+  max-width: min(68ch, 100%);
 }
 
 /* Embedded diff cards use shadow-xs; repeat in .dark to outrank the base popover shadow at equal specificity. */
@@ -4628,7 +4651,7 @@ body[data-tab-create-menu-open] [data-contextual-tour-overlay='workspace-agent-s
   left: auto;
   right: auto;
   width: 100%;
-  max-width: 420px;
+  max-width: min(68ch, 100%);
   z-index: 1;
   @apply shadow-xs;
 }
@@ -4802,7 +4825,7 @@ body[data-tab-create-menu-open] [data-contextual-tour-overlay='workspace-agent-s
   position: absolute;
   left: 56px;
   right: 24px;
-  max-width: 420px;
+  max-width: min(68ch, 100%);
   z-index: 1000;
   padding: 12px 14px;
   border: 1px solid color-mix(in srgb, var(--foreground) 10%, var(--border));
@@ -4875,7 +4898,7 @@ body[data-tab-create-menu-open] [data-contextual-tour-overlay='workspace-agent-s
 }
 
 .orca-diff-comment-popover-textarea::-webkit-scrollbar-thumb {
-  background: color-mix(in srgb, var(--muted-foreground, #737373) 28%, transparent);
+  background: color-mix(in srgb, var(--muted-foreground, #737373) 42%, transparent);
   border: 3px solid transparent;
   background-clip: padding-box;
 }

@@ -24,7 +24,7 @@ const buttonVariants = cva(
       variant: {
         default: 'bg-primary text-primary-foreground hover:bg-primary/90',
         destructive:
-          'bg-destructive text-white hover:bg-destructive/90 focus-visible:border-destructive focus-visible:ring-destructive/40 dark:bg-destructive/60 dark:focus-visible:ring-destructive/50',
+          'bg-destructive-solid text-destructive-solid-foreground hover:bg-destructive-solid-hover focus-visible:border-destructive focus-visible:ring-destructive/40 dark:focus-visible:ring-destructive/50',
         outline: outlineButtonClasses,
         'orchestration-tab': `${outlineButtonClasses} border-(--crew-border) bg-(--crew-surface) text-card-foreground shadow-floating dark:border-(--crew-border) dark:bg-(--crew-surface) dark:hover:bg-accent dark:hover:text-accent-foreground`,
         // An outline that must read as a control on a card: its border reaches 3:1 in both themes.
@@ -90,10 +90,10 @@ const buttonVariants = cva(
         'chat-tool':
           'text-chat-foreground-faint hover:bg-accent hover:text-chat-foreground aria-expanded:bg-accent aria-expanded:text-chat-foreground aria-pressed:bg-theme-accent/16 aria-pressed:text-theme-accent aria-pressed:hover:bg-theme-accent/22 aria-pressed:hover:text-theme-accent',
         // A pull request's Merge: the one solid green action, in both themes.
-        merge: 'bg-workspace-status-review text-white hover:bg-workspace-status-review/90',
+        merge: 'bg-merge-action text-merge-action-foreground hover:bg-merge-action-hover',
         // A small red failure chip the user can open, e.g. a failed rebase.
         'destructive-chip':
-          'border border-destructive/40 bg-destructive/10 text-destructive hover:bg-destructive/15 hover:text-destructive',
+          'border border-destructive/40 bg-destructive/10 text-[color-mix(in_srgb,var(--destructive)_82%,var(--foreground))] hover:bg-destructive/15 hover:text-[color-mix(in_srgb,var(--destructive)_82%,var(--foreground))] dark:text-[color-mix(in_srgb,var(--destructive)_88%,white)] dark:hover:text-[color-mix(in_srgb,var(--destructive)_88%,white)]',
         // A sidebar card details-row chip (e.g. agent mark stack): no background fill, subtle text emphasis on hover or while expanded.
         'sidebar-chip':
           'text-muted-foreground hover:text-worktree-sidebar-foreground aria-expanded:text-worktree-sidebar-foreground focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-worktree-sidebar-ring',

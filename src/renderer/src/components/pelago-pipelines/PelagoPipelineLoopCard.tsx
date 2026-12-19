@@ -93,7 +93,7 @@ export function PelagoPipelineLoopCard({
             })
           }}
         >
-          <SelectTrigger size="sm" density="compact" className="h-7 w-32">
+          <SelectTrigger size="sm" density="compact" className="h-7 min-w-36 w-auto">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>

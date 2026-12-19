@@ -1,5 +1,5 @@
 // Narrow-viewport modal drawer overlays (sidebar, projects tree, narrow IDE Explorer/Agent sheets) and shell-level dialogs.
-import { Suspense, useEffect, useLayoutEffect, useRef } from 'react'
+import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { lazyWithRetry } from '@/app-shell/startup/lazy-with-retry'
 import { useTranslate } from '@/i18n/use-translate'
 import { PelagoIdeAgentPanel } from './PelagoIdeAgentPanel'
@@ -14,17 +14,33 @@ const SidebarFeedbackDialog = lazyWithRetry(() =>
   }))
 )
 
-function useRestoreFocusOnUnmount(): void {
-  const prevRef = useRef<HTMLElement | null>(null)
+function useNarrowDrawerFocus(): React.RefObject<HTMLDivElement | null> {
+  const dialogRef = useRef<HTMLDivElement | null>(null)
+  const [initialActiveElement] = useState<HTMLElement | null>(() =>
+    typeof document !== 'undefined' && document.activeElement instanceof HTMLElement
+      ? document.activeElement
+      : null
+  )
   useEffect(() => {
-    prevRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    const dialog = dialogRef.current
+    const prev =
+      initialActiveElement &&
+      initialActiveElement.isConnected &&
+      !dialog?.contains(initialActiveElement)
+        ? initialActiveElement
+        : document.activeElement instanceof HTMLElement && !dialog?.contains(document.activeElement)
+          ? document.activeElement
+          : null
+    if (dialog && !dialog.contains(document.activeElement)) {
+      dialog.focus({ preventScroll: true })
+    }
     return () => {
-      const prev = prevRef.current
       if (prev && prev.isConnected) {
         prev.focus({ preventScroll: true })
       }
     }
-  }, [])
+  }, [initialActiveElement])
+  return dialogRef
 }
 
 export function PelagoNarrowSidebarDrawer({
@@ -35,20 +51,23 @@ export function PelagoNarrowSidebarDrawer({
   children: React.ReactNode
 }): React.JSX.Element {
   const t = useTranslate()
-  useRestoreFocusOnUnmount()
+  const dialogRef = useNarrowDrawerFocus()
   return (
     <div
+      ref={dialogRef}
+      tabIndex={-1}
+      data-pelago-narrow-drawer=""
       role="dialog"
       aria-modal="true"
       aria-label={t('pelago.topbar.toggleSidebar', 'Toggle company sidebar')}
-      className="fixed inset-0 z-40 flex"
+      className="fixed inset-0 z-40 flex outline-none"
     >
       <button
         type="button"
         data-pelago-nodrag=""
         aria-label={t('pelago.sidebar.closeBackdrop', 'Close sidebar')}
         onClick={onClose}
-        className="fixed inset-0 bg-foreground/20 backdrop-blur-[1px]"
+        className="fixed inset-0 bg-black/55 backdrop-blur-[1px]"
       />
       <div className="relative z-10 flex h-full shadow-lg">{children}</div>
     </div>
@@ -63,19 +82,22 @@ export function PelagoNarrowProjectsTreeOverlay({
   children: React.ReactNode
 }): React.JSX.Element {
   const t = useTranslate()
-  useRestoreFocusOnUnmount()
+  const dialogRef = useNarrowDrawerFocus()
   return (
     <div
+      ref={dialogRef}
+      tabIndex={-1}
+      data-pelago-narrow-drawer=""
       role="dialog"
       aria-modal="true"
       aria-label={t('pelago.topbar.openWorktreeTree', 'Projects & Worktrees')}
-      className="absolute inset-0 z-30 flex"
+      className="absolute inset-0 z-30 flex outline-none"
     >
       <button
         type="button"
         aria-label={t('pelago.sidebar.closeBackdrop', 'Close sidebar')}
         onClick={onClose}
-        className="absolute inset-0 bg-foreground/20"
+        className="absolute inset-0 bg-black/55"
       />
       <div
         data-pelago-projects-tree-slot=""
@@ -99,25 +121,30 @@ export function PelagoNarrowIdeSheetOverlay({
   children: React.ReactNode
 }): React.JSX.Element {
   const t = useTranslate()
-  useRestoreFocusOnUnmount()
+  const dialogRef = useNarrowDrawerFocus()
   return (
     <div
+      ref={dialogRef}
+      tabIndex={-1}
+      data-pelago-narrow-drawer=""
       role="dialog"
       aria-modal="true"
       aria-label={label}
       className={
         side === 'right'
-          ? 'absolute inset-0 z-30 flex justify-end'
-          : 'absolute inset-0 z-30 flex justify-start'
+          ? 'absolute inset-0 z-30 flex justify-end outline-none'
+          : 'absolute inset-0 z-30 flex justify-start outline-none'
       }
     >
       <button
         type="button"
         aria-label={t('pelago.sidebar.closeBackdrop', 'Close sidebar')}
         onClick={onClose}
-        className="absolute inset-0 bg-foreground/20"
+        className="absolute inset-0 bg-black/55"
       />
-      <div className="relative z-10 flex h-full max-w-[88vw] shadow-lg">{children}</div>
+      <div className="relative z-10 flex h-full max-w-[88vw] min-w-0 shadow-lg [&>aside]:max-w-full [&>aside]:min-w-0">
+        {children}
+      </div>
     </div>
   )
 }
@@ -158,6 +185,7 @@ export function PelagoNarrowIdeSheets({
   if (showCursorIdeChrome && narrowIdeSheet === 'left') {
     return (
       <PelagoNarrowIdeSheetOverlay
+        key="left"
         side="left"
         label={t('pelago.ide.explorerSidebarAria', 'IDE Explorer sidebar')}
         onClose={onClose}
@@ -176,6 +204,7 @@ export function PelagoNarrowIdeSheets({
   if (showCursorIdeLayout && narrowIdeSheet === 'right') {
     return (
       <PelagoNarrowIdeSheetOverlay
+        key="right"
         side="right"
         label={t('pelago.ide.agentPanelAria', 'AI Coding Agent panel')}
         onClose={onClose}

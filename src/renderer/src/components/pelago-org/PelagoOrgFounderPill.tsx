@@ -6,6 +6,8 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { runWithFinally } from '@/lib/run-with-finally'
+import { isImeOwnedKeyboardEvent } from '@/lib/text-input/ime/ime-composition-keyboard-event'
+import { ImeInput } from '@/lib/text-input/ime/ime-text-field'
 import { sanitizeFounderLabel } from '../../../../shared/ztc-bots/pelago-founder-label'
 import {
   PELAGO_OWNER_LABEL_MAX_LENGTH,
@@ -123,6 +125,9 @@ export function PelagoOrgFounderPill({
   }
 
   const handleFormKeyDown = (event: React.KeyboardEvent) => {
+    if (isImeOwnedKeyboardEvent(event)) {
+      return
+    }
     if (event.key === 'Escape') {
       event.preventDefault()
       event.stopPropagation()
@@ -143,7 +148,7 @@ export function PelagoOrgFounderPill({
         className="flex items-center gap-1.5 rounded-full border border-primary/50 bg-card px-3 py-1.5 shadow-sm"
       >
         <Crown className="size-3.5 shrink-0 text-ztc-chart-3" aria-hidden />
-        <input
+        <ImeInput
           ref={inputRef}
           type="text"
           maxLength={PELAGO_OWNER_LABEL_MAX_LENGTH}

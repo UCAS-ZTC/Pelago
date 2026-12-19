@@ -1,6 +1,6 @@
 // Live zero-token event-driven delegation feed showing auto-harvested reports, fail-fast crashes, stalls, rework, and batch status.
-import { useState } from 'react'
-import { Activity } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { Activity, Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -23,7 +23,15 @@ export function PelagoDelegationsCard({
   onChanged: () => Promise<void>
 }): React.JSX.Element {
   const t = useTranslate()
-  const [busyId, setBusyId] = useState<string | null>(null)
+  const [busyIds, setBusyIds] = useState<ReadonlySet<string>>(() => new Set())
+  const busyIdsRef = useRef<Set<string>>(new Set())
+  const mountedRef = useRef(true)
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+    }
+  }, [])
   const [expandedId, setExpandedId] = useState<string | null>(null)
   const [reworkOpenId, setReworkOpenId] = useState<string | null>(null)
   const [reworkFeedback, setReworkFeedback] = useState('')
@@ -33,7 +41,11 @@ export function PelagoDelegationsCard({
     action: 'accept' | 'reject' | 'cancel',
     feedback?: string
   ) => {
-    setBusyId(item.delegationId)
+    if (busyIdsRef.current.has(item.delegationId)) {
+      return
+    }
+    busyIdsRef.current.add(item.delegationId)
+    setBusyIds(new Set(busyIdsRef.current))
     await runWithFinally(
       async () => {
         try {
@@ -44,8 +56,10 @@ export function PelagoDelegationsCard({
           if (action === 'accept') {
             toast.success(t('ztc.org.delegation.acceptedToast', 'Delegation accepted.'))
           } else if (action === 'reject') {
-            setReworkOpenId(null)
-            setReworkFeedback('')
+            if (mountedRef.current) {
+              setReworkOpenId(null)
+              setReworkFeedback('')
+            }
             toast.success(
               t('ztc.org.delegation.reworkSent', 'Rework feedback sent to subordinate session.')
             )
@@ -63,7 +77,12 @@ export function PelagoDelegationsCard({
           )
         }
       },
-      () => setBusyId(null)
+      () => {
+        busyIdsRef.current.delete(item.delegationId)
+        if (mountedRef.current) {
+          setBusyIds(new Set(busyIdsRef.current))
+        }
+      }
     )
   }
 
@@ -88,9 +107,17 @@ export function PelagoDelegationsCard({
               </CardDescription>
             </div>
           </div>
-          <Badge variant="secondary" className="shrink-0">
-            {delegations.length}
-          </Badge>
+          <div className="flex shrink-0 items-center gap-1.5">
+            {busyIds.size > 0 ? (
+              <Loader2
+                className="size-3.5 animate-spin text-muted-foreground motion-reduce:animate-none"
+                aria-hidden
+              />
+            ) : null}
+            <Badge variant="secondary" className="shrink-0">
+              {delegations.length}
+            </Badge>
+          </div>
         </div>
       </CardHeader>
       <CardContent className="min-w-0 overflow-hidden">
@@ -115,7 +142,7 @@ export function PelagoDelegationsCard({
                   item={item}
                   issuerName={issuerName}
                   assigneeName={assigneeName}
-                  busy={busyId === item.delegationId}
+                  busy={busyIds.has(item.delegationId)}
                   expanded={expanded}
                   reworkOpen={reworkOpenId === item.delegationId}
                   reworkFeedback={reworkFeedback}

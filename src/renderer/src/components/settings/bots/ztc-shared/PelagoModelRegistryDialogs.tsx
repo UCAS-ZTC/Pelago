@@ -74,7 +74,7 @@ export function PelagoModelPolicyDefaultsBar({
               value={policy.externalMaxTier ?? 'balanced'}
               onValueChange={(value) => onUpdate({ externalMaxTier: value as PelagoRoutableTier })}
             >
-              <SelectTrigger id={`${idPrefix}-ext`} size="sm" className="w-28">
+              <SelectTrigger id={`${idPrefix}-ext`} size="sm" className="min-w-28 w-auto">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

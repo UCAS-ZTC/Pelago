@@ -2,7 +2,6 @@
 import { useState } from 'react'
 import { Plus } from 'lucide-react'
 import { toast } from 'sonner'
-import { hasCustomTitleBar } from '@/app-shell/chrome/app-window-chrome'
 import { botErrorMessage, botFolderDisplay } from '@/components/bots/bot-presentation'
 import { openBotTemplates } from '@/components/bots/templates/bot-templates-open'
 import { useConfirmationDialog } from '@/components/dismiss/confirmation/confirmation-dialog-context'
@@ -104,10 +103,7 @@ export function PelagoSidebarEmployeeInspectorSheet({
   return (
     <>
       <Sheet open={bot !== null} onOpenChange={(open) => !open && onClose()}>
-        <SheetContent
-          side="right"
-          className={cn(hasCustomTitleBar && 'pt-9 [&>[data-slot=sheet-close]]:top-11')}
-        >
+        <SheetContent side="right">
           <SheetTitle className="sr-only">
             {bot?.name ?? t('ztc.org.inspector.fallbackTitle', 'Inspector')}
           </SheetTitle>

@@ -30,6 +30,8 @@ import {
   useBotConnectorPage
 } from '@/components/bots/bot-connector-page'
 import { useTranslate } from '@/i18n/use-translate'
+import { hasVisibleOverlay } from '@/lib/overlay-interaction/visible-overlay'
+import { isImeOwnedKeyboardEvent } from '@/lib/text-input/ime/ime-composition-keyboard-event'
 import type { Bot } from '../../../../../shared/bot-types'
 
 /** One connector's row in the list, which opens its own page in the list's place. */
@@ -155,11 +157,13 @@ export function BotConnectorsSection({ bot }: { bot: Bot }): React.JSX.Element {
     if (
       event.key === 'Escape' &&
       page !== null &&
-      !event.defaultPrevented &&
+      !isImeOwnedKeyboardEvent(event) &&
+      !hasVisibleOverlay({ ignoreContaining: event.currentTarget }) &&
       event.target instanceof Node &&
       event.currentTarget.contains(event.target)
     ) {
       event.preventDefault()
+      event.stopPropagation()
       openBotConnectorPage(null)
     }
   }
@@ -173,7 +177,11 @@ export function BotConnectorsSection({ bot }: { bot: Bot }): React.JSX.Element {
             <NoConnectors bot={bot} onAdd={open} />
           </section>
         ) : (
-          <section className="flex flex-col gap-0.5" onKeyDown={onKeyDown}>
+          <section
+            data-inline-escape-scope={page !== null ? '' : undefined}
+            className="flex flex-col gap-0.5"
+            onKeyDown={onKeyDown}
+          >
             {page === null ? (
               <>
                 {/* pl-3.25: the rows' logos sit 13 px in (the list's 1 px border, p-1 and a row's px-2). */}

@@ -60,8 +60,8 @@ export function WorkspaceSpaceManagerOverview({
   }
   return (
     <div className="@container shrink-0 space-y-2.5">
-      <div className="flex min-w-0 items-center rounded-xl border border-border bg-card shadow-xs">
-        <div className="grid min-w-0 flex-1 grid-cols-4 divide-x divide-border/60">
+      <div className="flex min-w-0 flex-wrap items-center rounded-xl border border-border bg-card shadow-xs">
+        <div className="grid min-w-0 flex-1 grid-cols-2 divide-x divide-y divide-border/60 @lg:grid-cols-4 @lg:divide-y-0">
           <Metric
             label={t('auto.components.status.bar.WorkspaceSpaceManagerPanel.09960d86bd', 'Scanned')}
             value={analysis ? formatBytes(analysis.totalSizeBytes) : '—'}
@@ -91,7 +91,7 @@ export function WorkspaceSpaceManagerOverview({
           size="sm"
           onClick={isScanning ? cancelScan : refresh}
           disabled={progress?.state === 'cancelling'}
-          className="mr-1.5 w-24 shrink-0"
+          className="m-1.5 ml-auto w-24 shrink-0"
         >
           {isScanning ? (
             progress?.state === 'cancelling' ? (

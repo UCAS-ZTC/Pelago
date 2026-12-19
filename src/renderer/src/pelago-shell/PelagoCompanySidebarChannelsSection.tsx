@@ -1,6 +1,7 @@
 // Channels & Cross-Department Working Groups (Squads) section for PelagoCompanySidebar with create + meta actions.
-import React, { useCallback, useState } from 'react'
-import { Hash, Plus, SlidersHorizontal, Users } from 'lucide-react'
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Hash, Loader2, Plus, SlidersHorizontal, Users } from 'lucide-react'
+import { toast } from 'sonner'
 import { LazyBotGroupMembersDialog } from '@/components/bots/lazy-bot-dialogs'
 import { PelagoChannelMetaDialog } from '@/components/pelago-org/PelagoChannelMetaDialog'
 import {
@@ -14,7 +15,10 @@ import {
   ContextMenuTrigger
 } from '@/components/ui/context-menu'
 import { useTranslate } from '@/i18n/use-translate'
+import { refreshBotHost } from '@/lib/bot-catalog'
+import { emitBotsChangedWindowEvent } from '@/lib/bots-changed-window-event'
 import { cn } from '@/lib/class-names'
+import { runWithFinally } from '@/lib/run-with-finally'
 import type { Bot } from '../../../shared/bot-types'
 import type { BotGroup } from '../../../shared/bots/bot-group'
 import {
@@ -59,23 +63,64 @@ export function PelagoCompanySidebarChannelsSection({
     linkedDept: PelagoDepartmentRecord | null
     departments: readonly PelagoDepartmentRecord[]
   } | null>(null)
+  const [loadingMetaGroupId, setLoadingMetaGroupId] = useState<string | null>(null)
+  const loadingMetaRef = useRef(false)
+  const mountedRef = useRef(true)
+  const hostIdRef = useRef(hostId)
+  useLayoutEffect(() => {
+    hostIdRef.current = hostId
+  }, [hostId])
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+    }
+  }, [])
 
-  const target = targetForHostId(hostId)
+  const target = useMemo(() => targetForHostId(hostId), [hostId])
 
   const openChannelMeta = useCallback(
     async (group: BotGroup) => {
-      try {
-        const state = await fetchPelagoOrgState(target)
-        const departments = state.departments ?? []
-        const groupMeta = state.groupMeta ?? []
-        const meta = groupMeta.find((m) => m.groupId === group.id) ?? null
-        const linkedDept = departments.find((d) => d.linkedGroupId === group.id) ?? null
-        setMetaDialog({ group, meta, linkedDept, departments })
-      } catch {
-        setMetaDialog({ group, meta: null, linkedDept: null, departments: [] })
+      if (loadingMetaRef.current) {
+        return
       }
+      const startedHost = hostId
+      loadingMetaRef.current = true
+      setLoadingMetaGroupId(group.id)
+      await runWithFinally(
+        async () => {
+          try {
+            const state = await fetchPelagoOrgState(target)
+            if (!mountedRef.current || hostIdRef.current !== startedHost) {
+              return
+            }
+            const departments = state.departments ?? []
+            const groupMeta = state.groupMeta ?? []
+            const meta = groupMeta.find((m) => m.groupId === group.id) ?? null
+            const linkedDept = departments.find((d) => d.linkedGroupId === group.id) ?? null
+            setMetaDialog({ group, meta, linkedDept, departments })
+          } catch (err) {
+            if (mountedRef.current && hostIdRef.current === startedHost) {
+              toast.error(
+                err instanceof Error
+                  ? err.message
+                  : t(
+                      'ztc.team.sidebar.channelMetaLoadFailed',
+                      'Could not load channel settings right now.'
+                    )
+              )
+            }
+          }
+        },
+        () => {
+          loadingMetaRef.current = false
+          if (mountedRef.current) {
+            setLoadingMetaGroupId((current) => (current === group.id ? null : current))
+          }
+        }
+      )
     },
-    [target]
+    [hostId, t, target]
   )
 
   if (groups.length === 0 && bots.length < 2) {
@@ -157,15 +202,28 @@ export function PelagoCompanySidebarChannelsSection({
                       </button>
                       <button
                         type="button"
+                        disabled={loadingMetaGroupId !== null}
                         aria-label={t('ztc.team.sidebar.channelMetaMenu', 'Channel type & leader…')}
                         title={t('ztc.team.sidebar.channelMetaMenu', 'Channel type & leader…')}
                         onClick={(e) => {
                           e.stopPropagation()
                           void openChannelMeta(group)
                         }}
-                        className="flex size-6 shrink-0 items-center justify-center rounded opacity-0 transition-opacity hover:bg-sidebar-foreground/10 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring group-hover/row:opacity-100"
+                        className={cn(
+                          'flex size-6 shrink-0 items-center justify-center rounded transition-opacity hover:bg-sidebar-foreground/10 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring disabled:pointer-events-none disabled:opacity-50',
+                          loadingMetaGroupId === group.id
+                            ? 'opacity-100'
+                            : 'opacity-0 group-hover/row:opacity-100'
+                        )}
                       >
-                        <SlidersHorizontal className="size-3" aria-hidden />
+                        {loadingMetaGroupId === group.id ? (
+                          <Loader2
+                            className="size-3 animate-spin motion-reduce:animate-none"
+                            aria-hidden
+                          />
+                        ) : (
+                          <SlidersHorizontal className="size-3" aria-hidden />
+                        )}
                       </button>
                     </div>
                   </ContextMenuTrigger>
@@ -205,6 +263,8 @@ export function PelagoCompanySidebarChannelsSection({
         onClose={() => setMetaDialog(null)}
         onSaved={async () => {
           setMetaDialog(null)
+          emitBotsChangedWindowEvent(hostId, { kinds: ['org', 'bot', 'groups'] })
+          await refreshBotHost(hostId).catch(() => undefined)
         }}
       />
     </>

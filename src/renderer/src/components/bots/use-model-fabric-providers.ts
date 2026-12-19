@@ -1,9 +1,11 @@
-// Lightweight race-safe hook fetching Model Fabric providers for a host target (React Compiler safe).
+// Lightweight race-safe hook fetching Model Fabric providers with live cross-view sync via onBotsChanged.
 import { useEffect, useRef, useState } from 'react'
 import { listModelFabricProviders } from '@/components/settings/bots/ztc-shared/pelago-model-fabric-client'
 import { isLegacyModelFabricRpcError } from '@/components/settings/bots/ztc-shared/pelago-model-fabric-labels'
 import type { ZtcSharedRuntimeTarget } from '@/components/settings/bots/ztc-shared/ztc-shared-bot-client'
 import { botHostTarget, ownBotHost } from '@/lib/bot-hosts'
+import { onBotsChanged } from '@/lib/bots-changed-window-event'
+import { getRuntimeTargetHostId } from '@/runtime/rpc/targets/runtime-client-target'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import type {
   ModelFabricProvider,
@@ -11,6 +13,7 @@ import type {
 } from '../../../../shared/model-fabric/model-fabric-schemas'
 
 type FetchState = {
+  scopeKey: string | null
   settledKey: string | null
   providers: ModelFabricProvider[]
   routeGroups: ModelFabricRouteGroup[]
@@ -40,22 +43,21 @@ export function useModelFabricProviders(options: {
         : null
   const scopeKey = envId ? `env:${envId}` : 'local'
   const [fetchEpoch, setFetchEpoch] = useState(0)
-  const [prevKey, setPrevKey] = useState(`${enabled ? '1' : '0'}:${scopeKey}`)
-  const requestKey = `${enabled ? '1' : '0'}:${scopeKey}`
-  if (requestKey !== prevKey) {
-    setPrevKey(requestKey)
-    if (enabled) {
-      setFetchEpoch((n) => n + 1)
-    }
-  }
-  const activeRunKey = `${scopeKey}#${fetchEpoch}`
+  const activeRunKey = `${enabled ? '1' : '0'}:${scopeKey}#${fetchEpoch}`
   const [state, setState] = useState<FetchState>({
+    scopeKey: null,
     settledKey: null,
     providers: [],
     routeGroups: [],
     unsupported: false
   })
   const seqRef = useRef(0)
+
+  const resolvedHostId: ExecutionHostId =
+    hostId ??
+    getRuntimeTargetHostId(
+      envId ? { kind: 'environment', environmentId: envId } : ownBotHost().target
+    )
 
   useEffect(() => {
     if (!enabled) {
@@ -69,6 +71,7 @@ export function useModelFabricProviders(options: {
       .then((res) => {
         if (seqRef.current === seq) {
           setState({
+            scopeKey,
             settledKey: activeRunKey,
             providers: res.providers,
             routeGroups: res.routeGroups ?? [],
@@ -79,6 +82,7 @@ export function useModelFabricProviders(options: {
       .catch((err: unknown) => {
         if (seqRef.current === seq) {
           setState({
+            scopeKey,
             settledKey: activeRunKey,
             providers: [],
             routeGroups: [],
@@ -89,20 +93,29 @@ export function useModelFabricProviders(options: {
     return () => {
       seqRef.current += 1
     }
-  }, [activeRunKey, enabled, envId])
+  }, [activeRunKey, enabled, envId, scopeKey])
+
+  useEffect(() => {
+    if (!enabled) {
+      return
+    }
+    return onBotsChanged(() => setFetchEpoch((n) => n + 1), resolvedHostId, {
+      kinds: ['settings']
+    })
+  }, [enabled, resolvedHostId])
 
   const reload = () => setFetchEpoch((n) => n + 1)
 
   if (!enabled) {
     return { providers: [], routeGroups: [], loading: false, unsupported: false, reload }
   }
-  if (state.settledKey !== activeRunKey) {
+  if (state.scopeKey !== scopeKey) {
     return { providers: [], routeGroups: [], loading: true, unsupported: false, reload }
   }
   return {
     providers: state.providers,
     routeGroups: state.routeGroups,
-    loading: false,
+    loading: state.settledKey !== activeRunKey,
     unsupported: state.unsupported,
     reload
   }

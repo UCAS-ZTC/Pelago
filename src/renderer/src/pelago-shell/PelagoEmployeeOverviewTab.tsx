@@ -146,7 +146,7 @@ export function PelagoEmployeeOverviewTab({
           <div className="flex flex-wrap items-center gap-1 pt-0.5">
             {meta.roleBadge ? (
               <Badge variant="secondary">
-                <span className="max-w-40 truncate">{meta.roleBadge}</span>
+                <span className="max-w-full truncate">{meta.roleBadge}</span>
               </Badge>
             ) : null}
             {org.role === 'chief' ? <Badge variant="outline">L1</Badge> : null}
@@ -237,7 +237,7 @@ export function PelagoEmployeeOverviewTab({
           {primaryModel ? (
             <div className="flex items-center justify-between gap-2 text-xs">
               <span className="text-muted-foreground">{t('pelago.desk.model', 'Model')}</span>
-              <span className="max-w-36 truncate font-mono text-2xs text-foreground">
+              <span className="max-w-[14rem] truncate font-mono text-2xs text-foreground">
                 {primaryModel}
               </span>
             </div>

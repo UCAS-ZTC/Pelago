@@ -1,15 +1,17 @@
 // Pelago Shared Brain Local Encrypted Credential Vault tab (non-payment accounts, metadata-only bot ACL).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { AlertTriangle, History, KeyRound, Loader2, Plus, Search, ShieldCheck } from 'lucide-react'
+import { History, KeyRound, Loader2, Plus, Search, ShieldCheck } from 'lucide-react'
 import { toast } from 'sonner'
+import { fetchPelagoOrgState } from '@/components/pelago-org/pelago-org-client'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { fetchPelagoOrgState } from '@/components/pelago-org/pelago-org-client'
-import { getIntlLocale } from '@/i18n/i18n'
 import { useTranslate } from '@/i18n/use-translate'
+import { ownBotHost } from '@/lib/bot-hosts'
+import { onBotsChanged } from '@/lib/bots-changed-window-event'
 import { cn } from '@/lib/class-names'
 import { runWithFinally } from '@/lib/run-with-finally'
+import { getRuntimeTargetHostId } from '@/runtime/rpc/targets/runtime-client-target'
 import type { Bot } from '../../../../../../shared/bot-types'
 import {
   PELAGO_VAULT_CATEGORIES,
@@ -22,17 +24,14 @@ import type {
 import type { PelagoDepartmentRecord } from '../../../../../../shared/ztc-bots/pelago-department-schema'
 import {
   deletePelagoVaultEntry,
-  formatVaultAuditDetail,
   listPelagoVaultAudit,
   listPelagoVaultEntries,
-  vaultAuditActionLabel,
   vaultCategoryLabel,
   type PelagoVaultListResponse
 } from './pelago-credential-vault-client'
-import {
-  formatPelagoVaultError,
-  formatPelagoVaultUnavailableReason
-} from './pelago-credential-vault-errors'
+import { formatPelagoVaultError } from './pelago-credential-vault-errors'
+import { PelagoCredentialVaultAlerts } from './PelagoCredentialVaultAlerts'
+import { PelagoCredentialVaultAuditCard } from './PelagoCredentialVaultAuditCard'
 import { PelagoCredentialVaultDialog } from './PelagoCredentialVaultDialog'
 import { PelagoCredentialVaultEntryCard } from './PelagoCredentialVaultEntryCard'
 import type { ZtcSharedRuntimeTarget } from './ztc-shared-bot-client'
@@ -54,7 +53,10 @@ export function PelagoCredentialVaultTab({
   const isRemoteHost = target !== undefined && target.kind !== 'local'
   const [vaultState, setVaultState] = useState<PelagoVaultListResponse | null>(null)
   const [departments, setDepartments] = useState<PelagoDepartmentRecord[]>([])
+  const [orgError, setOrgError] = useState<string | null>(null)
   const [audits, setAudits] = useState<PelagoCredentialVaultAuditEntry[]>([])
+  const [auditLoading, setAuditLoading] = useState(false)
+  const [auditError, setAuditError] = useState<string | null>(null)
   const [showAudit, setShowAudit] = useState(false)
   const [loading, setLoading] = useState(!isRemoteHost && !offline)
   const [error, setError] = useState<string | null>(null)
@@ -65,67 +67,117 @@ export function PelagoCredentialVaultTab({
   const loadSeqRef = useRef(0)
   const auditSeqRef = useRef(0)
 
-  const load = useCallback(async () => {
-    const seq = ++loadSeqRef.current
-    if (offline || isRemoteHost) {
-      setLoading(false)
-      setVaultState(null)
-      setDepartments([])
-      setAudits([])
-      setError(null)
-      setDialogOpen(false)
-      return
-    }
-    setLoading(true)
-    setError(null)
-    await runWithFinally(
-      async () => {
-        try {
-          const [listed, orgSnap] = await Promise.all([
-            listPelagoVaultEntries(target),
-            fetchPelagoOrgState(target).catch(() => null)
-          ])
-          if (seq !== loadSeqRef.current) {
-            return
-          }
-          setVaultState(listed)
-          setDepartments(orgSnap?.departments ?? [])
-        } catch (err) {
-          if (seq === loadSeqRef.current) {
-            const fallback = t('pelago.vault.loadFailed', 'Failed to load credential vault.')
-            setError(formatPelagoVaultError(err, t, fallback))
-          }
-        }
-      },
-      () => {
-        if (seq === loadSeqRef.current) {
-          setLoading(false)
-        }
+  const load = useCallback(
+    async (silent = false) => {
+      const seq = ++loadSeqRef.current
+      if (offline || isRemoteHost) {
+        setLoading(false)
+        setVaultState(null)
+        setDepartments([])
+        setOrgError(null)
+        setAudits([])
+        setAuditError(null)
+        setError(null)
+        setDialogOpen(false)
+        return
       }
-    )
-  }, [offline, isRemoteHost, target, t])
+      if (!silent) {
+        setLoading(true)
+        setError(null)
+      }
+      await runWithFinally(
+        async () => {
+          try {
+            const [listedResult, orgResult] = await Promise.allSettled([
+              listPelagoVaultEntries(target),
+              fetchPelagoOrgState(target)
+            ])
+            if (seq !== loadSeqRef.current) {
+              return
+            }
+            if (listedResult.status === 'rejected') {
+              if (!silent) {
+                const fallback = t('pelago.vault.loadFailed', 'Failed to load credential vault.')
+                setError(formatPelagoVaultError(listedResult.reason, t, fallback))
+              }
+              return
+            }
+            setError(null)
+            setVaultState(listedResult.value)
+            if (orgResult.status === 'fulfilled') {
+              setDepartments(orgResult.value.departments ?? [])
+              setOrgError(null)
+            } else if (!silent) {
+              setOrgError(
+                orgResult.reason instanceof Error
+                  ? orgResult.reason.message
+                  : t(
+                      'pelago.vault.orgLoadFailed',
+                      'Could not load department names; showing department IDs.'
+                    )
+              )
+            }
+          } catch (err) {
+            if (seq === loadSeqRef.current && !silent) {
+              const fallback = t('pelago.vault.loadFailed', 'Failed to load credential vault.')
+              setError(formatPelagoVaultError(err, t, fallback))
+            }
+          }
+        },
+        () => {
+          if (seq === loadSeqRef.current) {
+            setLoading(false)
+          }
+        }
+      )
+    },
+    [offline, isRemoteHost, target, t]
+  )
 
   useEffect(() => {
     void load()
   }, [load, refreshSignal])
 
+  const effectiveHostId = getRuntimeTargetHostId(target ?? ownBotHost().target)
+  useEffect(() => {
+    if (offline || isRemoteHost) {
+      return
+    }
+    return onBotsChanged(() => void load(true), effectiveHostId, { kinds: ['settings', 'org'] })
+  }, [effectiveHostId, isRemoteHost, load, offline])
+
   const loadAudit = useCallback(async () => {
     const seq = ++auditSeqRef.current
     if (offline || isRemoteHost) {
       setAudits([])
+      setAuditError(null)
+      setAuditLoading(false)
       return
     }
-    try {
-      const res = await listPelagoVaultAudit(40, target)
-      if (seq === auditSeqRef.current) {
-        setAudits(res.audits)
+    setAuditLoading(true)
+    setAuditError(null)
+    await runWithFinally(
+      async () => {
+        try {
+          const res = await listPelagoVaultAudit(40, target)
+          if (seq === auditSeqRef.current) {
+            setAudits(res.audits)
+            setAuditError(null)
+          }
+        } catch (err) {
+          if (seq === auditSeqRef.current) {
+            const fallback = t('pelago.vault.auditLoadFailed', 'Could not load vault audit log.')
+            setAuditError(formatPelagoVaultError(err, t, fallback))
+          }
+        }
+      },
+      () => {
+        if (seq === auditSeqRef.current) {
+          setAuditLoading(false)
+        }
       }
-    } catch {
-      if (seq === auditSeqRef.current) {
-        setAudits([])
-      }
-    }
-  }, [offline, isRemoteHost, target])
+    )
+  }, [offline, isRemoteHost, target, t])
 
   useEffect(() => {
     if (showAudit && vaultState?.available) {
@@ -179,8 +231,8 @@ export function PelagoCredentialVaultTab({
     <div className="flex flex-col gap-3">
       <div className="flex flex-col gap-2 rounded-xl border border-border bg-card p-3.5 shadow-2xs">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <ShieldCheck className="size-4 text-status-success" aria-hidden />
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <ShieldCheck className="size-4 shrink-0 text-status-success" aria-hidden />
             <h3 className="text-sm font-semibold text-foreground">
               {t('pelago.vault.title', 'Account & Credential Archive')}
             </h3>
@@ -190,7 +242,7 @@ export function PelagoCredentialVaultTab({
               </Badge>
             ) : null}
           </div>
-          <div className="flex items-center gap-1.5">
+          <div className="flex min-w-0 flex-wrap items-center gap-1.5">
             <Button
               type="button"
               size="xs"
@@ -224,86 +276,22 @@ export function PelagoCredentialVaultTab({
         </p>
       </div>
 
-      {isRemoteHost ? (
-        <div
-          role="alert"
-          className="flex items-start gap-2 rounded-xl border border-border bg-muted/30 p-3.5 text-xs text-muted-foreground"
-        >
-          <AlertTriangle className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
-          <div>
-            <p className="font-medium text-foreground">
-              {t('pelago.vault.localOnlyTitle', 'Credential Archive is local desktop only')}
-            </p>
-            <p className="mt-0.5 text-2xs">
-              {t(
-                'pelago.vault.localOnlyDesc',
-                'For maximum security, personal credentials cannot be queried or copied across paired remote hosts. Switch to this local computer to manage your vault.'
-              )}
-            </p>
-          </div>
-        </div>
-      ) : null}
-
-      {!isRemoteHost && vaultState && !isStronglyEncrypted ? (
-        <div
-          role="alert"
-          className="flex items-start gap-2 rounded-xl border border-destructive/40 bg-destructive/5 p-3.5 text-xs text-destructive"
-        >
-          <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
-          <div>
-            <p className="font-medium">
-              {t('pelago.vault.unavailableTitle', 'OS encryption is unavailable — Vault locked')}
-            </p>
-            <p className="mt-0.5 text-2xs opacity-90">
-              {formatPelagoVaultUnavailableReason(vaultState, t)}
-            </p>
-          </div>
-        </div>
-      ) : null}
-
-      {error ? (
-        <div
-          role="alert"
-          className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-xs text-destructive"
-        >
-          {error}
-        </div>
-      ) : null}
+      <PelagoCredentialVaultAlerts
+        isRemoteHost={isRemoteHost}
+        vaultState={vaultState}
+        isStronglyEncrypted={isStronglyEncrypted}
+        error={error}
+        orgError={orgError}
+        onRetry={() => void load()}
+      />
 
       {showAudit && isStronglyEncrypted ? (
-        <div className="flex flex-col gap-2 rounded-xl border border-border bg-card p-3.5">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-foreground">
-              {t('pelago.vault.auditHeading', 'Recent Vault Activity (No Secrets Logged)')}
-            </span>
-            <span className="text-2xs text-muted-foreground">
-              {t('pelago.vault.auditCount', '{{count}} entries', { count: audits.length })}
-            </span>
-          </div>
-          {audits.length === 0 ? (
-            <p className="text-2xs text-muted-foreground">
-              {t('pelago.vault.auditEmpty', 'No vault operations recorded yet.')}
-            </p>
-          ) : (
-            <div className="scrollbar-sleek max-h-44 space-y-1 overflow-y-auto text-2xs">
-              {audits.map((row) => (
-                <div
-                  key={row.id}
-                  className="flex items-center justify-between gap-2 rounded border border-border/50 bg-muted/20 px-2.5 py-1"
-                >
-                  <div className="flex min-w-0 items-center gap-1.5">
-                    <Badge variant="outline">{vaultAuditActionLabel(row.action, t)}</Badge>
-                    <span className="truncate font-medium text-foreground">{row.entryLabel}</span>
-                    {row.detail ? <span className="truncate text-muted-foreground">{formatVaultAuditDetail(row.detail, t)}</span> : null}
-                  </div>
-                  <span className="shrink-0 font-mono text-3xs text-muted-foreground">
-                    {new Date(row.timestamp).toLocaleString(getIntlLocale())}
-                  </span>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
+        <PelagoCredentialVaultAuditCard
+          audits={audits}
+          loading={auditLoading}
+          error={auditError}
+          onRetry={() => void loadAudit()}
+        />
       ) : null}
 
       {isStronglyEncrypted ? (
@@ -356,7 +344,7 @@ export function PelagoCredentialVaultTab({
             </div>
           </div>
 
-          {loading ? (
+          {loading && !vaultState ? (
             <div className="flex items-center gap-2 rounded-xl border border-border/70 bg-card/50 px-4 py-8 text-xs text-muted-foreground">
               <Loader2 className="size-4 animate-spin" aria-hidden />
               <span>{t('pelago.vault.loading', 'Unlocking local vault…')}</span>
@@ -377,7 +365,7 @@ export function PelagoCredentialVaultTab({
               </p>
             </div>
           ) : (
-            <div className="flex flex-col gap-2.5">
+            <div className="grid grid-cols-1 gap-2.5 @[68rem]/team-pane:grid-cols-2">
               {filteredEntries.map((entry) => (
                 <PelagoCredentialVaultEntryCard
                   key={entry.id}

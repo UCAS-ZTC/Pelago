@@ -15,6 +15,7 @@ import {
   upsertPelagoDepartment,
   type PelagoOrgRpcTarget
 } from './pelago-org-client'
+import { setPelagoOrgCanvasMutating } from './pelago-org-panel-state'
 
 export function usePelagoOrgCanvasActions({
   hostId,
@@ -52,17 +53,22 @@ export function usePelagoOrgCanvasActions({
     }
   }, [])
   const [tidyingHostId, setTidyingHostId] = useState<string | null>(null)
+  const [mutatingHostId, setMutatingHostId] = useState<string | null>(null)
   const tidying = tidyingHostId === hostId
+  const isMutating = mutatingHostId === hostId || tidying
 
   const isActiveHost = (startedHost: string) =>
     mountedRef.current && hostIdRef.current === startedHost
 
+  const errMsg = (err: unknown) =>
+    err instanceof Error ? err.message : t('ztc.org.assignFailed', 'Failed to update org.')
+
   const runOrgMutation = (task: (startedHost: string) => Promise<boolean>, successMsg?: string) => {
-    if (mutationBusyRef.current || tidyingRef.current) {
-      return
-    }
+    if (mutationBusyRef.current || tidyingRef.current) { return }
     const startedHost = hostId
     mutationBusyRef.current = true
+    setMutatingHostId(startedHost)
+    setPelagoOrgCanvasMutating(startedHost, true)
     void runWithFinally(
       async () => {
         let completed = false
@@ -71,23 +77,19 @@ export function usePelagoOrgCanvasActions({
         } catch (err: unknown) {
           if (isActiveHost(startedHost)) {
             await onChanged().catch(() => undefined)
-            toast.error(
-              err instanceof Error
-                ? err.message
-                : t('ztc.org.assignFailed', 'Failed to update org.')
-            )
+            toast.error(errMsg(err))
           }
           return
         }
         if (completed && isActiveHost(startedHost)) {
           await onChanged().catch(() => undefined)
-          if (successMsg && isActiveHost(startedHost)) {
-            toast.success(successMsg)
-          }
+          if (successMsg && isActiveHost(startedHost)) { toast.success(successMsg) }
         }
       },
       () => {
         mutationBusyRef.current = false
+        setPelagoOrgCanvasMutating(startedHost, false)
+        if (mountedRef.current) { setMutatingHostId((cur) => (cur === startedHost ? null : cur)) }
       }
     )
   }
@@ -190,6 +192,7 @@ export function usePelagoOrgCanvasActions({
     const startedHost = hostId
     tidyingRef.current = true
     setTidyingHostId(startedHost)
+    setPelagoOrgCanvasMutating(startedHost, true)
     let updated = 0
     await runWithFinally(
       async () => {
@@ -214,19 +217,14 @@ export function usePelagoOrgCanvasActions({
           }
         } catch (err) {
           if (isActiveHost(startedHost)) {
-            if (updated > 0) {
-              await onChanged().catch(() => undefined)
-            }
-            toast.error(
-              err instanceof Error
-                ? err.message
-                : t('ztc.org.assignFailed', 'Failed to update org.')
-            )
+            if (updated > 0) { await onChanged().catch(() => undefined) }
+            toast.error(errMsg(err))
           }
         }
       },
       () => {
         tidyingRef.current = false
+        setPelagoOrgCanvasMutating(startedHost, false)
         if (mountedRef.current) {
           setTidyingHostId((cur) => (cur === startedHost ? null : cur))
         }
@@ -300,6 +298,7 @@ export function usePelagoOrgCanvasActions({
 
   return {
     tidying,
+    isMutating,
     handleOpenChannel,
     handleDropBotToDept,
     handleDropDeptToDept,

@@ -191,7 +191,7 @@ export function PelagoHomeBentoView({
     return (
       <div
         data-pelago-home-bento="quiet"
-        className="mx-auto flex w-full max-w-3xl flex-col gap-6 pt-[min(10vh,72px)] pb-10"
+        className="mx-auto flex w-full max-w-[min(78rem,100%)] flex-col gap-6 pt-[min(10vh,72px)] pb-10"
       >
         <PelagoBriefingHeader
           hostId={hostId}
@@ -273,7 +273,10 @@ export function PelagoHomeBentoView({
   )
 
   return (
-    <div data-pelago-home-bento="active" className="flex flex-col gap-4">
+    <div
+      data-pelago-home-bento="active"
+      className="mx-auto flex w-full max-w-[min(108rem,100%)] flex-col gap-4"
+    >
       {isCompanyDesk ? (
         <PelagoBriefingHeader
           hostId={hostId}

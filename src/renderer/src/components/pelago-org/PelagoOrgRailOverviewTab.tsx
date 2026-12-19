@@ -226,7 +226,7 @@ export function PelagoOrgRailOverviewTab({
       </button>
 
       {policyBadgeText ? (
-        <div className="mt-auto flex items-center justify-between gap-2 rounded-lg border border-border/70 bg-muted/25 px-3 py-2 text-3xs text-muted-foreground tabular-nums">
+        <div className="mt-1 flex items-center justify-between gap-2 rounded-lg border border-border/70 bg-muted/25 px-3 py-2 text-3xs text-muted-foreground tabular-nums">
           <span className="flex min-w-0 items-center gap-1.5 font-medium text-foreground/85">
             <ShieldCheck className="size-3.5 shrink-0 text-primary" aria-hidden />
             <span className="truncate">{policyBadgeText}</span>

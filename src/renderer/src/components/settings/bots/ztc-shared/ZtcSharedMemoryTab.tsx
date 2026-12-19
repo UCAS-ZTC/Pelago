@@ -1,7 +1,8 @@
-// Shared Memory tab (quick-add, search & source filter, editorial fact cards, topics, undoable history).
+// Shared Memory tab (quick-add, debounced search & source filter, paginated facts, topics, undoable history).
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { History, Plus } from 'lucide-react'
 import { toast } from 'sonner'
+import { PelagoEvidenceDrawer } from '@/components/pelago-evidence/PelagoEvidenceDrawer'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useTranslate } from '@/i18n/use-translate'
@@ -14,7 +15,7 @@ import type {
   PelagoMemoryProvenanceRecord,
   ZtcEvidenceRef
 } from '../../../../../../shared/ztc-bots/pelago-verified-artifact-contract'
-import { PelagoEvidenceDrawer } from '@/components/pelago-evidence/PelagoEvidenceDrawer'
+import { useDebouncedValue } from './use-pelago-unsaved-confirm'
 import { ZtcSharedMemoryFactList, ZtcSharedMemoryHistoryList } from './ZtcSharedMemoryFactList'
 import {
   ZtcSharedMemoryFilterBar,
@@ -32,17 +33,7 @@ import { ZtcSharedTopicEditor } from './ZtcSharedTopicEditor'
 
 const EMPTY_BOTS: readonly Bot[] = []
 
-export function ZtcSharedMemoryTab({
-  memory,
-  topics,
-  bots = EMPTY_BOTS,
-  provenanceByFact,
-  hostId,
-  target,
-  offline = false,
-  inputRef,
-  onReload
-}: {
+type ZtcSharedMemoryTabProps = {
   memory: string
   topics: readonly string[]
   bots?: readonly Bot[]
@@ -52,10 +43,32 @@ export function ZtcSharedMemoryTab({
   offline?: boolean
   inputRef?: React.RefObject<HTMLInputElement | null>
   onReload: () => Promise<void>
-}): React.JSX.Element {
+}
+
+export function ZtcSharedMemoryTab(props: ZtcSharedMemoryTabProps): React.JSX.Element {
+  const targetKey =
+    props.target && props.target.kind === 'environment'
+      ? `env:${props.target.environmentId}`
+      : 'local'
+  return <ZtcSharedMemoryTabInner key={targetKey} targetKey={targetKey} {...props} />
+}
+
+function ZtcSharedMemoryTabInner({
+  targetKey,
+  memory,
+  topics,
+  bots = EMPTY_BOTS,
+  provenanceByFact,
+  hostId,
+  target,
+  offline = false,
+  inputRef,
+  onReload
+}: ZtcSharedMemoryTabProps & { targetKey: string }): React.JSX.Element {
   const t = useTranslate()
   const [draft, setDraft] = useState('')
   const [query, setQuery] = useState('')
+  const debouncedQuery = useDebouncedValue(query, 150)
   const [sourceFilter, setSourceFilter] = useState<string>('all')
   const [provenanceFilter, setProvenanceFilter] = useState<SharedMemoryProvenanceFilter>('all')
   const [activeEvidence, setActiveEvidence] = useState<{
@@ -65,10 +78,10 @@ export function ZtcSharedMemoryTab({
   const [busyToken, setBusyToken] = useState<string | null>(null)
   const [showHistory, setShowHistory] = useState(false)
   const [historyRows, setHistoryRows] = useState<BotMemoryHistoryRow[]>([])
+  const historyRef = useRef<HTMLDivElement | null>(null)
   const mountedRef = useRef(true)
-  const targetKey =
-    target && target.kind === 'environment' ? `env:${target.environmentId}` : 'local'
   const targetKeyRef = useRef(targetKey)
+
   useEffect(() => {
     targetKeyRef.current = targetKey
   }, [targetKey])
@@ -78,16 +91,11 @@ export function ZtcSharedMemoryTab({
       mountedRef.current = false
     }
   }, [])
-  const [prevTargetKey, setPrevTargetKey] = useState(targetKey)
-  if (prevTargetKey !== targetKey) {
-    setPrevTargetKey(targetKey)
-    setQuery('')
-    setSourceFilter('all')
-    setProvenanceFilter('all')
-    setActiveEvidence(null)
-    setShowHistory(false)
-    setHistoryRows([])
-  }
+  useEffect(() => {
+    if (showHistory) {
+      historyRef.current?.scrollIntoView({ block: 'nearest' })
+    }
+  }, [showHistory])
 
   const busy = busyToken === targetKey
   const facts = useMemo(() => parseBotMemoryFacts(memory), [memory])
@@ -106,7 +114,7 @@ export function ZtcSharedMemoryTab({
   )
   const activeProvenance = groundedFactCount > 0 ? provenanceFilter : 'all'
   const filteredFacts = useMemo(() => {
-    const q = query.trim().toLowerCase()
+    const q = debouncedQuery.trim().toLowerCase()
     return facts.filter((fact) => {
       if (activeSource !== 'all' && fact.source !== activeSource) {
         return false
@@ -127,7 +135,7 @@ export function ZtcSharedMemoryTab({
         (fact.date?.toLowerCase().includes(q) ?? false)
       )
     })
-  }, [activeProvenance, activeSource, facts, provenanceByFact, query])
+  }, [activeProvenance, activeSource, debouncedQuery, facts, provenanceByFact])
 
   const { botById, botByName } = useMemo(() => {
     const byId = new Map<string, Bot>()
@@ -152,7 +160,7 @@ export function ZtcSharedMemoryTab({
     try {
       const { rows } = await readZtcSharedMemoryHistory(target)
       if (isCurrent(callTarget)) {
-        setHistoryRows(rows.slice(0, 30))
+        setHistoryRows(rows)
       }
     } catch {
       // Non-fatal; existing rows stay visible until next toggle.
@@ -264,7 +272,7 @@ export function ZtcSharedMemoryTab({
       try {
         const { rows } = await readZtcSharedMemoryHistory(target)
         if (isCurrent(callTarget)) {
-          setHistoryRows(rows.slice(0, 30))
+          setHistoryRows(rows)
           setShowHistory(true)
         }
       } catch (error: unknown) {
@@ -293,7 +301,7 @@ export function ZtcSharedMemoryTab({
         )
         const { rows } = await readZtcSharedMemoryHistory(target)
         if (isCurrent(callTarget)) {
-          setHistoryRows(rows.slice(0, 30))
+          setHistoryRows(rows)
           await onReload()
         }
       } catch (error: unknown) {
@@ -333,7 +341,7 @@ export function ZtcSharedMemoryTab({
         </Button>
         <Button
           type="button"
-          variant="outline"
+          variant={showHistory ? 'secondary' : 'outline'}
           size="toolbar"
           disabled={busy || (!showHistory && offline)}
           onClick={() => void toggleHistory()}
@@ -344,6 +352,16 @@ export function ZtcSharedMemoryTab({
             : t('ztc.shared.memory.history', 'History')}
         </Button>
       </form>
+
+      {showHistory ? (
+        <div ref={historyRef}>
+          <ZtcSharedMemoryHistoryList
+            rows={historyRows}
+            disabled={busy || offline}
+            onUndo={(id) => void handleUndo(id)}
+          />
+        </div>
+      ) : null}
 
       {facts.length > 0 ? (
         <ZtcSharedMemoryFilterBar
@@ -362,6 +380,7 @@ export function ZtcSharedMemoryTab({
       <ZtcSharedMemoryFactList
         totalCount={facts.length}
         facts={filteredFacts}
+        filterKey={`${debouncedQuery}:${activeSource}:${activeProvenance}`}
         botById={botById}
         botByName={botByName}
         provenanceByFact={provenanceByFact}
@@ -398,14 +417,6 @@ export function ZtcSharedMemoryTab({
         offline={offline}
         onSaved={onReload}
       />
-
-      {showHistory ? (
-        <ZtcSharedMemoryHistoryList
-          rows={historyRows}
-          disabled={busy || offline}
-          onUndo={(id) => void handleUndo(id)}
-        />
-      ) : null}
     </div>
   )
 }

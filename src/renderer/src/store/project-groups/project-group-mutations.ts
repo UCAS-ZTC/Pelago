@@ -208,7 +208,10 @@ export function createProjectGroupMutationActions(
         if (stillExists) {
           failedProjectRemovals.push({
             projectId,
-            reason: 'Project remained in Orca after removeProject completed.'
+            reason: translate(
+              'pelago.runtime.projectRemainedAfterRemove',
+              'Project remained in Pelago after removeProject completed.'
+            )
           })
         } else {
           removedProjectIds.push(projectId)

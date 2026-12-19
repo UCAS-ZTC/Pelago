@@ -118,7 +118,7 @@ export function PelagoHomeBentoSideStack({
     >
       <section
         aria-label={t('ztc.home.bento.orgPulseTitle', 'Org Pulse')}
-        className="flex flex-col justify-between gap-3 rounded-xl border border-border bg-card p-4 shadow-xs"
+        className="@container flex flex-col justify-between gap-3 rounded-xl border border-border bg-card p-4 shadow-xs"
       >
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
@@ -136,8 +136,20 @@ export function PelagoHomeBentoSideStack({
           )}
         </div>
 
-        <div className="flex flex-col items-center gap-2 rounded-lg border border-border/70 bg-muted/20 p-3">
-          <div className="flex w-full items-center justify-between gap-2 rounded-md border border-primary/35 bg-card px-2.5 py-1.5 text-xs">
+        <div
+          className={cn(
+            'flex flex-col items-center gap-2 rounded-lg border border-border/70 bg-muted/20 p-3',
+            layout === 'row' &&
+              !showFinopsCard &&
+              '@[40rem]:flex-row @[40rem]:items-center @[40rem]:gap-3'
+          )}
+        >
+          <div
+            className={cn(
+              'flex w-full items-center justify-between gap-2 rounded-md border border-primary/35 bg-card px-2.5 py-1.5 text-xs',
+              layout === 'row' && !showFinopsCard && '@[40rem]:w-64 @[40rem]:shrink-0'
+            )}
+          >
             <span className="flex min-w-0 items-center gap-1.5 font-medium text-foreground">
               <Crown
                 className={cn(
@@ -159,11 +171,23 @@ export function PelagoHomeBentoSideStack({
 
           {visibleRoots.length > 0 ? (
             <>
-              <div className="h-2.5 w-px bg-border" aria-hidden />
+              <div
+                className={cn(
+                  'h-2.5 w-px shrink-0 bg-border',
+                  layout === 'row' && !showFinopsCard && '@[40rem]:h-px @[40rem]:w-4'
+                )}
+                aria-hidden
+              />
               <div
                 className={cn(
                   'grid w-full gap-1.5',
-                  visibleRoots.length === 1 ? 'grid-cols-1' : 'grid-cols-2'
+                  layout === 'row' && !showFinopsCard
+                    ? visibleRoots.length === 1
+                      ? 'grid-cols-1 @[40rem]:min-w-0 @[40rem]:flex-1'
+                      : 'grid-cols-2 @[40rem]:min-w-0 @[40rem]:flex-1 @[40rem]:grid-cols-[repeat(auto-fit,minmax(10rem,1fr))]'
+                    : visibleRoots.length === 1
+                      ? 'grid-cols-1'
+                      : 'grid-cols-2'
                 )}
               >
                 {visibleRoots.map((root, idx) => (
@@ -171,7 +195,11 @@ export function PelagoHomeBentoSideStack({
                     key={root.department.deptId}
                     className={cn(
                       'flex min-w-0 items-center justify-between gap-1.5 rounded-md border border-border/80 bg-card px-2 py-1 text-2xs',
-                      visibleRoots.length === 3 && idx === 2 && 'col-span-2'
+                      visibleRoots.length === 3 &&
+                        idx === 2 &&
+                        (layout === 'row' && !showFinopsCard
+                          ? 'col-span-2 @[40rem]:col-span-1'
+                          : 'col-span-2')
                     )}
                   >
                     <span className="flex min-w-0 items-center gap-1.5">
@@ -191,13 +219,18 @@ export function PelagoHomeBentoSideStack({
                 ))}
               </div>
               {overflowCount > 0 ? (
-                <span className="text-3xs text-muted-foreground tabular-nums">
+                <span className="shrink-0 text-3xs text-muted-foreground tabular-nums">
                   {t('ztc.home.bento.moreDepts', '+{{count}} more', { count: overflowCount })}
                 </span>
               ) : null}
             </>
           ) : (
-            <p className="px-1 pt-0.5 text-center text-2xs text-muted-foreground">
+            <p
+              className={cn(
+                'px-1 pt-0.5 text-center text-2xs text-muted-foreground',
+                layout === 'row' && !showFinopsCard && '@[40rem]:flex-1 @[40rem]:text-left'
+              )}
+            >
               {t(
                 'ztc.home.bento.noDeptsYet',
                 'No {{unit}} units yet — build your pyramid in Organization.',

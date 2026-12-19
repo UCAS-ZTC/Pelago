@@ -30,7 +30,7 @@ export function PelagoPipelineEvalReportCard({
         : 'text-destructive'
 
   return (
-    <div className="flex flex-col gap-2.5 rounded-xl border bg-card p-3">
+    <div className="@container flex flex-col gap-2.5 rounded-xl border bg-card p-3">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5">
           {report.status === 'working' ? (
@@ -50,7 +50,7 @@ export function PelagoPipelineEvalReportCard({
         </Badge>
       </div>
 
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,10.5rem),1fr))] gap-2">
         <div className="rounded-lg border bg-muted/20 p-2">
           <div className="text-3xs text-muted-foreground">
             {t('pelago.pipelines.evalSavings', 'FinOps Savings')}
@@ -164,7 +164,7 @@ export function PelagoPipelineEvalReportCard({
                   ${c.baselineCostUsd.toFixed(4)} → ${c.candidateCostUsd.toFixed(4)}
                 </span>
                 {c.errorMessage ? (
-                  <span className="max-w-44 truncate text-destructive">
+                  <span className="min-w-0 flex-1 break-words text-destructive">
                     {formatLocalizedPipelineRunError(t, c.errorMessage)}
                   </span>
                 ) : null}
