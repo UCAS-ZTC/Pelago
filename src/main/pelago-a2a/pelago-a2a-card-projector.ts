@@ -20,7 +20,7 @@ import type { PelagoVerifiedArtifact } from '../../shared/ztc-bots/pelago-verifi
 import { analyzePipelineSecurityScope } from '../bots/pelago-pipelines/pelago-pipeline-security-scope'
 import { scrubDirectToolText } from '../pelago-direct/pelago-direct-output-sanitizer'
 
-const FALLBACK_PELAGO_APP_VERSION = '0.1.23'
+const FALLBACK_PELAGO_APP_VERSION = '0.1.24'
 const MAX_HISTORY_MESSAGES = 50
 
 export type PelagoA2aProjectedTask = PelagoA2aTask & {
