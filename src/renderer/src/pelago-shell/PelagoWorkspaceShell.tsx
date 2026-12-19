@@ -25,6 +25,7 @@ import {
 import { resolvePelagoIdeAgentPanelMount } from './pelago-ide-editor-continuity'
 import { usePelagoIdeWidthBudget, usePelagoShellChromeActions } from './pelago-ide-pane-budget'
 import { usePelagoStatusBarRendered } from './PelagoStatusBarHost'
+import { usePelagoShellStatusBarLayout } from './pelago-sidebar-dock-slot'
 import {
   useActiveWorktreeHasVisibleBrowserPane,
   useCompanySidebarTreeAutoCollapse,
@@ -190,7 +191,13 @@ export function PelagoWorkspaceShell({
   const showDesktopSidebar =
     !layout.zenMode && !narrowMode && !isEngineeringMode && sidebarMode !== 'hidden'
 
-  const barKey = statusBarRendered ? (workspaceTier === 'simple' ? statusBarStyle : 'bar') : 'none'
+  const { isSidebarDocked, showFloatingBar, barKey } = usePelagoShellStatusBarLayout({
+    statusBarRendered,
+    workspaceTier,
+    statusBarStyle,
+    showDesktopSidebar,
+    sidebarMode
+  })
   const ideFitKey = showCursorIdeChrome
     ? `${showCursorIdeLayout}:${ideLayout.leftOpen}:${ideLayout.leftWidth}|${ideLayout.bottomOpen}:${ideLayout.bottomTab}:${ideLayout.bottomHeight}:${ideLayout.bottomMaximized}|${ideLayout.rightAgentOpen}:${ideLayout.rightAgentWidth}`
     : 'off'
@@ -210,31 +217,18 @@ export function PelagoWorkspaceShell({
 
   const renderSidebar = (inDrawer: boolean) => (
     <PelagoPrimarySidebarSlot
-      inDrawer={inDrawer}
-      isEngineeringMode={isEngineeringMode}
-      isWebClient={isWebClient}
-      layout={layout}
-      sidebarMode={sidebarMode}
-      projectsTreeOpen={projectsTreeOpen}
-      appVersion={appVersion}
-      statusBarRendered={statusBarRendered}
-      hostId={activeHost.hostId}
-      bots={shell.hostBots}
-      groups={shell.hostGroups}
-      departments={shell.primaryDepartments}
-      deptNameById={shell.deptNameById}
-      activeBot={activeBot}
-      activeGroup={activeGroup}
+      inDrawer={inDrawer} isEngineeringMode={isEngineeringMode} isWebClient={isWebClient}
+      layout={layout} sidebarMode={sidebarMode} projectsTreeOpen={projectsTreeOpen}
+      appVersion={appVersion} statusBarRendered={statusBarRendered} hostId={activeHost.hostId}
+      bots={shell.hostBots} groups={shell.hostGroups} departments={shell.primaryDepartments}
+      deptNameById={shell.deptNameById} activeBot={activeBot} activeGroup={activeGroup}
       onAfterNavigate={inDrawer ? closeAllNarrowDrawers : undefined}
       onChangeMode={inDrawer ? undefined : handleManualSidebarMode}
       onToggleProjectsTree={handleToggleProjectsTree}
-      onOpenWhatsNew={handleOpenWhatsNew}
-      onOpenFeedback={() => setFeedbackOpen(true)}
+      onOpenWhatsNew={handleOpenWhatsNew} onOpenFeedback={() => setFeedbackOpen(true)}
     />
   )
 
-  const showFloatingBar =
-    statusBarRendered && workspaceTier === 'simple' && statusBarStyle === 'floating'
   const contextDrawerProps = {
     activeBot, activeGroup, activeGroupRoom: shell.activeGroupRoom,
     sameHostBots: shell.activeEntitySameHostBots, departments: shell.activeEntityDepartments,
@@ -343,13 +337,14 @@ export function PelagoWorkspaceShell({
                     }
                     className={cn(
                       'relative flex min-h-0 min-w-0 flex-1 flex-row overflow-clip bg-background',
-                      !layout.zenMode &&
-                        !isEngineeringMode &&
-                        'sm:mr-2 sm:mb-1.5 sm:border sm:border-border sm:shadow-xs',
-                      !layout.zenMode &&
-                        !isEngineeringMode &&
-                        !hasVisibleBrowserPane &&
-                        'sm:rounded-xl',
+                      isFramedStage &&
+                        cn(
+                          'sm:mr-2 sm:border sm:border-border sm:shadow-xs',
+                          !statusBarRendered || showFloatingBar || isSidebarDocked
+                            ? 'sm:mb-2'
+                            : 'sm:mb-1.5',
+                          !hasVisibleBrowserPane && 'sm:rounded-xl'
+                        ),
                       !isEngineeringMode && needsLeftStageMargin && 'sm:ml-2'
                     )}
                   >

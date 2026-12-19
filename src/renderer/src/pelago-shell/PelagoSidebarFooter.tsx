@@ -34,6 +34,7 @@ import {
   usePelagoStatusBarMode,
   type PelagoStatusBarMode
 } from './pelago-shell-preferences'
+import { registerPelagoSidebarDockSlot } from './pelago-sidebar-dock-slot'
 
 export function PelagoSidebarFooter({
   hostId,
@@ -41,6 +42,7 @@ export function PelagoSidebarFooter({
   appVersion,
   statusBarRendered,
   showRailOptions = false,
+  enableSidebarDockSlot = false,
   onChangeSidebarMode,
   onAfterNavigate,
   onOpenWhatsNew,
@@ -51,6 +53,7 @@ export function PelagoSidebarFooter({
   appVersion: string
   statusBarRendered: boolean
   showRailOptions?: boolean
+  enableSidebarDockSlot?: boolean
   onChangeSidebarMode?: (next: 'expanded' | 'rail' | 'hidden') => void
   onAfterNavigate?: () => void
   onOpenWhatsNew: () => void
@@ -111,7 +114,14 @@ export function PelagoSidebarFooter({
   }
 
   return (
-    <div className="flex shrink-0 flex-col gap-2 border-t border-sidebar-border/80 p-2">
+    <div className="flex shrink-0 flex-col gap-2 border-t border-sidebar-border/45 p-2">
+      {enableSidebarDockSlot ? (
+        <div
+          ref={registerPelagoSidebarDockSlot}
+          data-pelago-sidebar-dock-slot=""
+          className="empty:hidden"
+        />
+      ) : null}
       {!statusBarRendered ? <PelagoSidebarQuotasPill hostId={hostId} /> : null}
       <div className="flex items-center justify-between gap-1">
         <div className="flex min-w-0 items-center gap-1">
@@ -147,7 +157,7 @@ export function PelagoSidebarFooter({
                     onAfterNavigate?.()
                     switchPelagoWorkspaceTier('pro')
                   }}
-                  className="inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-md border border-sidebar-border/80 bg-card/70 px-1.5 text-2xs font-medium whitespace-nowrap text-sidebar-foreground/85 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+                  className="inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-md px-1.5 text-2xs font-medium whitespace-nowrap text-sidebar-foreground/75 transition-colors hover:bg-sidebar-accent/60 hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
                 >
                   <Code2 className="size-3.5 shrink-0" aria-hidden />
                   <span className="whitespace-nowrap">
@@ -173,7 +183,7 @@ export function PelagoSidebarFooter({
                 data-pelago-statusbar-menu=""
                 aria-label={t('pelago.statusBarMode.menuAria', 'Model quota bar visibility')}
                 title={t('pelago.statusBarMode.menuAria', 'Model quota bar visibility')}
-                className="inline-flex size-6 items-center justify-center rounded-md text-sidebar-foreground/75 transition-colors hover:bg-sidebar-accent/60 hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+                className="inline-flex size-6 items-center justify-center rounded-md text-sidebar-foreground/65 transition-colors hover:bg-sidebar-accent/60 hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
               >
                 <Gauge className="size-3.5" aria-hidden />
               </button>

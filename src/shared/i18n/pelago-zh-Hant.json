@@ -2433,7 +2433,15 @@
       "filterAlerts": "告警與失敗",
       "filterNormal": "正常",
       "noEventsForFilter": "沒有符合目前搜尋或狀態篩選的事件。",
-      "searchStreamPlaceholder": "篩選事件…"
+      "searchStreamPlaceholder": "篩選事件…",
+      "noEventsTitle": "等待即時事件",
+      "starterPresetsTitle": "常用事件規則範本",
+      "starterPresetsHint": "點擊任意範本即可一鍵套用並微調儲存",
+      "summaryRules": "事件規則",
+      "summaryWebhook": "本機回環",
+      "summaryEvents": "累計事件",
+      "webhookOn": "已開啟",
+      "webhookOff": "已關閉"
     },
     "shared": {
       "hubTitle": "團隊共享中心",
@@ -5008,9 +5016,22 @@
         "pausedToast": "{{name}} 目前已暫停，請先恢復後再發送指令。",
         "resumeBtn": "恢復運作",
         "resumedToast": "已恢復 {{name}} 運作。",
-        "resumeFailed": "恢復 {{name}} 失敗。"
+        "resumeFailed": "恢復 {{name}} 失敗。",
+        "chipSummaryShort": "今日進度與阻塞彙整",
+        "chipEventRuleShort": "任務失敗告警規則",
+        "chipSharedSoulShort": "審閱團隊共享指令"
       },
-      "sampleCardBadge": "範例卡片"
+      "sampleCardBadge": "範例卡片",
+      "bento": {
+        "quickLinksTitle": "公司控制台",
+        "quickLinksHint": "隨時設定",
+        "quickBrainDesc": "團隊指令、共享記憶與憑證庫",
+        "quickModelsTitle": "模型路由",
+        "quickModelsDesc": "經濟、均衡與旗艦路由分組",
+        "quickPipelinesTitle": "SOP 流水線",
+        "quickPipelinesDesc": "可複用的多步 AI 工作流",
+        "quickPlaybooksHint": "需要開箱即用的範本？"
+      }
     },
     "playbooks": {
       "sampleBadge": "範例"
@@ -5476,7 +5497,36 @@
       "filterTagGroup": "標籤",
       "filterTitle": "篩選卡片",
       "summaryActiveOne": "{{bots}} 位員工 · {{pending}} 項待處理 · {{running}} 項進行中",
-      "summaryQuietOne": "{{bots}} 位員工就緒 · 一切平穩"
+      "summaryQuietOne": "{{bots}} 位員工就緒 · 一切平穩",
+      "capTeamTitle": "AI 團隊與總助",
+      "capTeamDesc": "在總助統籌下組建部門，自動拆解分派目標並監督交付結果。",
+      "capBrainTitle": "共享大腦與記憶",
+      "capBrainDesc": "全員自動同步公司規範、持久化團隊記憶與可溯源交付物。",
+      "capPipelinesTitle": "SOP 流水線與模型路由",
+      "capPipelinesDesc": "執行可複用的多步工作流，並按經濟、均衡與旗艦檔位智慧路由模型。",
+      "heroEyebrow": "Pelago AI 公司工作台",
+      "checklistTitle": "快速啟動清單",
+      "checklistHint": "4 步即可開工",
+      "stepModelsTitle": "設定模型與分級路由",
+      "stepModelsDesc": "接入 API Key 或本機閘道，設定經濟 / 均衡 / 前沿三級模型路由。",
+      "stepHireTitle": "僱用幕僚長 / 首位員工",
+      "stepHireDesc": "從角色範本一鍵入職，或自訂擁有持久記憶的崗位專員。",
+      "stepBrainTitle": "設定公司憲章與共享記憶",
+      "stepBrainDesc": "編寫全員繼承的 SOUL.md 憲章與共享事實，每輪對話自動熱載入。",
+      "stepBlueprintTitle": "套用公司藍圖或掛載專案目錄",
+      "stepBlueprintDesc": "一鍵啟動多部門協作藍圖，或掛載本機程式碼倉庫開啟工程協作。",
+      "capTeamBullet1": "L0 創辦人 → L1 幕僚長 → L2 部門矩陣組織架構",
+      "capTeamBullet2": "Mode A/B/C 治理審批流與完整審計回滾",
+      "capTeamBullet3": "部門作戰室群聊與精準 @ 路由協同",
+      "capTeamCta": "開啟組織架構",
+      "capBrainBullet1": "全公司 SOUL.md 憲章每輪對話自動熱載入",
+      "capBrainBullet2": "按部門隔離獨立 MEMORY.md，減少上下文噪音",
+      "capBrainBullet3": "系統級加密本機憑據檔案庫與權限管控",
+      "capBrainCta": "進入共享大腦",
+      "capPipelinesBullet1": "0-Token 資料採樣與品質門禁自動重試",
+      "capPipelinesBullet2": "結果驅動事件規則與本機回環 Webhook 接入",
+      "capPipelinesBullet3": "多廠商金鑰池與 7 天 FinOps 成本路由帳本",
+      "capPipelinesCta": "探索 SOP 流水線"
     },
     "warroom": {
       "rosterAria": "頻道成員",
@@ -5536,7 +5586,20 @@
       "inactiveHint": "選擇任一形態將切換至公司模式，變更立即生效。",
       "modelFabric": "模型路由中心",
       "styleDescEnabled": "選擇 {{count}} 家已啟用模型廠商的額度列在公司工作台中的顯示樣式（底部托盤、懸浮膠囊或緊湊列）。",
-      "styleDescStandalone": "選擇公司工作台底部狀態列的顯示樣式（底部托盤、懸浮膠囊或緊湊列）。在「設定 → 代理」中啟用外部 CLI 後將顯示對應廠商額度。"
+      "styleDescStandalone": "選擇公司工作台底部狀態列的顯示樣式（底部托盤、懸浮膠囊或緊湊列）。在「設定 → 代理」中啟用外部 CLI 後將顯示對應廠商額度。",
+      "activeBots": "{{count}} 員工就緒",
+      "workingBots": "{{working}} 執行中 · {{total}} 線上",
+      "delegationsActive": "{{count}} 協作中",
+      "delegationsIdle": "暫無協作",
+      "workspacesCount": "{{count}} 工作區",
+      "approvalsCount": "{{count}} 待核准",
+      "diskSpace": "磁碟空間",
+      "pulseAria": "公司即時狀態",
+      "openOrgTip": "開啟組織架構",
+      "openInboxTip": "開啟簡報與待辦收件匣",
+      "openWorkspacesTip": "切換至專案工作區",
+      "openModelsTip": "開啟模型路由與分級策略",
+      "quickCommandTip": "開啟快速搜尋與命令"
     },
     "org": {
       "viewModeAria": "組織架構檢視模式",
@@ -5576,7 +5639,12 @@
         "moreSources": "更多（+{{count}}）",
         "filterSourcesPlaceholder": "篩選來源…",
         "filterSourcesAria": "篩選來源",
-        "noMatchingSources": "沒有符合的來源"
+        "noMatchingSources": "沒有符合的來源",
+        "factsTitle": "全域事實",
+        "starterHint": "可點擊以下範本快速填入：",
+        "starter1": "回報結論前必須附帶來源連結並完成事實查核。",
+        "starter2": "預設以簡潔中文回覆，明確列出行動項與負責人。",
+        "starter3": "回報程式碼異動前先完成型別檢查與測試驗證。"
       },
       "rail": {
         "aria": "共享大腦狀態概覽",
@@ -5596,9 +5664,39 @@
         "itemsCount_one": "{{count}} 條",
         "itemsCount_other": "{{count}} 條",
         "tierModelsCount_one": "{{count}} 個模型",
-        "tierModelsCount_other": "{{count}} 個模型"
+        "tierModelsCount_other": "{{count}} 個模型",
+        "overviewTitle": "知識資產總覽",
+        "overviewFacts": "全域事實",
+        "overviewTopics": "專題檔案",
+        "overviewSoul": "公司憲章",
+        "overviewSkills": "共享技能",
+        "storagePath": "本機目錄",
+        "charsShort": "{{count}} 字"
       },
-      "tabVault": "憑證檔案"
+      "tabVault": "憑證檔案",
+      "soul": {
+        "saved": "已儲存",
+        "unsaved": "未儲存",
+        "stats": "{{lines}} 行 · {{chars}} 字",
+        "starterHint": "快速範本：",
+        "presetConcise": "簡明核驗",
+        "presetConciseBody": "# 公司溝通與核驗規範\n\n- 結論先行，並提供明確可執行的下一步。\n- 所有事實陳述皆須附上確切的檔案路徑、連結或指令輸出依據。\n- 遇到不確定或缺少的資料時明確說明，不猜測編造。\n",
+        "presetEngineering": "工程規範",
+        "presetEngineeringBody": "# 工程與品質標準\n\n- 變更保持聚焦、精簡且易於審查。\n- 回報完成前先執行型別檢查、程式碼規範檢查與定向測試。\n- 保持向後相容，禁止靜默忽略錯誤。\n",
+        "presetBilingual": "雙語風格",
+        "presetBilingualBody": "# 語言與協作語氣指南\n\n- 使用與使用者提問一致的語言回覆。\n- 程式碼識別符、檔案路徑及專有產品術語保留原始大小寫。\n- 團隊交接與回報保持冷靜、直接與協作導向。\n"
+      },
+      "defaults": {
+        "coreTitle": "智慧體與權限",
+        "integrationsTitle": "團隊上下文與整合",
+        "skillsCount": "{{count}} 項技能"
+      },
+      "vault": {
+        "guardKeychain": "系統鑰匙圈加密封存",
+        "guardMetadata": "僅授權帳號中繼資料",
+        "guardNoPayment": "攔截銀行卡與支付金鑰",
+        "showingCount": "目前顯示 {{shown}} / {{total}} 個帳號"
+      }
     },
     "events": {
       "timelineHint": "點擊任意事件檢視 JSON 回傳資料，並支援一鍵重放。",
@@ -5784,7 +5882,9 @@
       "reorderFiltered": "請先清除搜尋或標籤篩選再排序",
       "reorderOffline": "主機已離線",
       "resetOrder": "重設預設排序",
-      "savingOrder": "正在儲存排序…"
+      "savingOrder": "正在儲存排序…",
+      "emptyFilteredDesc": "清空目前搜尋詞、員工或標籤篩選條件即可檢視全部簡報卡片。",
+      "clearFilters": "清空篩選"
     },
     "digest": {
       "askChiefBtn": "請{{label}}解讀",
@@ -6900,7 +7000,17 @@
       "statusFilterAll": "全部狀態",
       "statusFilterCompleted": "已完成",
       "statusFilterFailed": "失敗 / 已取消",
-      "statusFilterPaused": "已暫停 / 待審批"
+      "statusFilterPaused": "已暫停 / 待審批",
+      "savedCount": "已儲存 {{count}} 條",
+      "noRunsTitle": "即時軌跡就緒",
+      "emptyTitle": "暫無 SOP 流水線",
+      "emptyDesc": "可一鍵部署內建藍圖，或編排帶 0-Token 校驗門的自訂多步流水線。",
+      "composeCustomTitle": "編排自訂 SOP 流水線",
+      "composeCustomDesc": "自由串聯序列步驟、平行分支、0-Token 品質門禁與人工審批節點，或直接匯入團隊共享的 JSON 藍圖。",
+      "importJson": "匯入 JSON",
+      "summarySaved": "已儲存",
+      "summaryEnabled": "已啟用",
+      "summaryRuns": "執行次數"
     },
     "a2a": {
       "loadFailed": "載入跨團隊 A2A 設定失敗。",

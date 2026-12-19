@@ -5,7 +5,7 @@
  */
 
 :root:not([data-pelago-theme='classic']) {
-  --background: #f8f7f3;
+  --background: #f9f8f5;
   --editor-surface: #ffffff;
   --foreground: #0f172a;
   --card: #ffffff;
@@ -27,7 +27,7 @@
   --muted-foreground: #525e6f;
   --accent: #e6f3f1;
   --accent-foreground: #0b5e56;
-  --border: #e4e0d5;
+  --border: #e2ddd1;
   --input: #dcd7ca;
   --ring: #0d9488;
 
@@ -58,7 +58,7 @@
   --worktree-sidebar-section-divider: #d3cdbf;
   --worktree-sidebar-ring: #0d9488;
 
-  --sidebar: #f4f2ec;
+  --sidebar: #eeebe3;
   --sidebar-foreground: #0f172a;
   --sidebar-primary: #0b766c;
   --sidebar-primary-foreground: #ffffff;
@@ -73,12 +73,12 @@
 }
 
 :root.dark:not([data-pelago-theme='classic']) {
-  --background: #0b1117;
-  --editor-surface: #0f1720;
+  --background: #101822;
+  --editor-surface: #101822;
   --foreground: #ecf2f8;
-  --card: #121c26;
+  --card: #15202d;
   --card-foreground: #ecf2f8;
-  --popover: #141f2b;
+  --popover: #182534;
   --popover-foreground: #ecf2f8;
   --floating-surface: rgba(11, 17, 23, 0.86);
   --dialog-surface: rgba(18, 28, 38, 0.96);
@@ -125,7 +125,7 @@
   --worktree-sidebar-section-divider: rgb(148 184 214 / 0.18);
   --worktree-sidebar-ring: #2dd4bf;
 
-  --sidebar: #0f1720;
+  --sidebar: #0b1118;
   --sidebar-foreground: #e6eef6;
   --sidebar-primary: #2dd4bf;
   --sidebar-primary-foreground: #052623;
@@ -161,6 +161,120 @@
 :root:not([data-pelago-theme='classic']) .titlebar-logo {
   height: 17px;
   opacity: 0.92;
+}
+
+/* Signature Atelier surface utilities layered cleanly below Tailwind v4 @layer utilities so focus rings, hover fills, and border utilities always compose properly. */
+@layer components {
+  .pelago-surface-card {
+    --tw-shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 8px 20px -16px rgb(0 0 0 / 0.14);
+    background-color: var(--card);
+    box-shadow:
+      var(--tw-inset-shadow, 0 0 #0000),
+      var(--tw-inset-ring-shadow, 0 0 #0000),
+      var(--tw-ring-offset-shadow, 0 0 #0000),
+      var(--tw-ring-shadow, 0 0 #0000),
+      var(--tw-shadow);
+    transition:
+      border-color 150ms ease,
+      box-shadow 150ms ease,
+      background-color 150ms ease;
+  }
+
+  :root.dark .pelago-surface-card {
+    --tw-shadow: 0 1px 2px rgb(0 0 0 / 0.32), 0 10px 24px -16px rgb(0 0 0 / 0.5);
+  }
+
+  .pelago-hero-card {
+    --tw-shadow: 0 1px 2px rgb(0 0 0 / 0.05), 0 12px 28px -18px rgb(0 0 0 / 0.16);
+    background-color: var(--card);
+    background-image: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--primary) 4.5%, var(--card)) 0%,
+      var(--card) 55%
+    );
+    box-shadow:
+      var(--tw-inset-shadow, 0 0 #0000),
+      var(--tw-inset-ring-shadow, 0 0 #0000),
+      var(--tw-ring-offset-shadow, 0 0 #0000),
+      var(--tw-ring-shadow, 0 0 #0000),
+      var(--tw-shadow);
+  }
+
+  :root.dark .pelago-hero-card {
+    --tw-shadow: 0 1px 2px rgb(0 0 0 / 0.36), 0 14px 32px -18px rgb(0 0 0 / 0.56);
+    background-image: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--primary) 7%, var(--card)) 0%,
+      var(--card) 58%
+    );
+  }
+
+  .pelago-inset-well {
+    background-color: color-mix(in srgb, var(--muted) 50%, transparent);
+    border: 1px solid color-mix(in srgb, var(--border) 75%, transparent);
+  }
+
+  .pelago-empty-stage {
+    --tw-shadow: 0 1px 2px rgb(0 0 0 / 0.03), 0 10px 24px -18px rgb(0 0 0 / 0.12);
+    background-color: color-mix(in srgb, var(--muted) 26%, var(--card));
+    background-image:
+      radial-gradient(
+        ellipse 70% 55% at 50% 0%,
+        color-mix(in srgb, var(--primary) 5.5%, transparent),
+        transparent 72%
+      ),
+      radial-gradient(
+        circle,
+        color-mix(in srgb, var(--foreground) 6%, transparent) 1px,
+        transparent 1.15px
+      );
+    background-size:
+      100% 100%,
+      18px 18px;
+    border: 1px solid color-mix(in srgb, var(--border) 82%, transparent);
+    box-shadow:
+      var(--tw-inset-shadow, 0 0 #0000),
+      var(--tw-inset-ring-shadow, 0 0 #0000),
+      var(--tw-ring-offset-shadow, 0 0 #0000),
+      var(--tw-ring-shadow, 0 0 #0000),
+      var(--tw-shadow);
+  }
+
+  :root.dark .pelago-empty-stage {
+    --tw-shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 12px 26px -18px rgb(0 0 0 / 0.48);
+    background-color: color-mix(in srgb, var(--muted) 32%, var(--card));
+    background-image:
+      radial-gradient(
+        ellipse 70% 55% at 50% 0%,
+        color-mix(in srgb, var(--primary) 9%, transparent),
+        transparent 72%
+      ),
+      radial-gradient(
+        circle,
+        color-mix(in srgb, var(--foreground) 9%, transparent) 1px,
+        transparent 1.15px
+      );
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .pelago-surface-card {
+      transition: none;
+    }
+  }
+}
+
+@media (min-width: 640px) {
+  [data-pelago-stage][data-pelago-framed-stage='true'] {
+    box-shadow:
+      0 1px 3px rgb(0 0 0 / 0.05),
+      0 12px 32px -22px rgb(0 0 0 / 0.16);
+  }
+
+  :root.dark [data-pelago-stage][data-pelago-framed-stage='true'] {
+    box-shadow:
+      0 1px 3px rgb(0 0 0 / 0.34),
+      0 16px 36px -20px rgb(0 0 0 / 0.62);
+  }
 }
 
 [data-pelago-org-canvas] {
@@ -439,10 +553,10 @@
   height: 24px;
   align-items: center;
   border-radius: 9999px;
-  border: 1px solid var(--border);
-  background-color: var(--card);
+  border: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+  background-color: color-mix(in srgb, var(--muted) 60%, var(--card));
   padding-inline: 10px;
-  box-shadow: 0 1px 1px rgb(0 0 0 / 0.03);
+  box-shadow: none;
 }
 
 [data-pelago-status-bar='dock']
@@ -450,14 +564,14 @@
   display: inline-grid;
   height: 24px;
   border-radius: 9999px;
-  border: 1px solid var(--border);
-  background-color: var(--card);
+  border: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+  background-color: color-mix(in srgb, var(--muted) 60%, var(--card));
   padding-inline: 10px;
-  box-shadow: 0 1px 1px rgb(0 0 0 / 0.03);
+  box-shadow: none;
 }
 
 [data-pelago-status-bar='dock'] [data-usage-trigger]:hover > :not(.sr-only):not([data-usage-unit]) {
-  background-color: color-mix(in srgb, var(--card) 80%, var(--accent));
+  background-color: color-mix(in srgb, var(--accent) 75%, var(--card));
 }
 
 [data-pelago-status-bar='dock'] [data-usage-refresh] {
@@ -467,8 +581,8 @@
   align-items: center;
   justify-content: center;
   border-radius: 9999px;
-  border: 1px solid var(--border);
-  background-color: var(--card);
+  border: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+  background-color: color-mix(in srgb, var(--muted) 60%, var(--card));
 }
 
 [data-pelago-status-bar='dock'] [data-usage-refresh]:hover:not(:disabled) {
@@ -480,23 +594,37 @@
   > button:not([data-usage-trigger]):not([data-usage-refresh]) {
   height: 24px;
   border-radius: 9999px;
-  border: 1px solid var(--border);
-  background-color: var(--card);
+  border: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+  background-color: color-mix(in srgb, var(--muted) 60%, var(--card));
   padding-inline: 10px;
 }
 
-:is([data-pelago-status-bar='dock'], [data-pelago-status-bar='floating'])
+:is(
+    [data-pelago-status-bar='dock'],
+    [data-pelago-status-bar='floating'],
+    [data-pelago-status-bar='sidebar-dock']
+  )
   :is([data-workspace-cleanup-chip], [data-status-bar-attention]) {
   margin-inline-start: 0;
 }
 
 :root {
   --pelago-floating-bar-reserve: 0px;
+  --pelago-status-bar-height: 0px;
+}
+
+:root:has([data-pelago-status-bar='dock']) {
+  --pelago-status-bar-height: 42px;
+}
+
+:root:has([data-pelago-status-bar='simple']),
+:root:has([data-pelago-status-bar='pro']) {
+  --pelago-status-bar-height: 24px;
 }
 
 /* Publish floating-capsule reserve on :root too so body-portaled pills (e.g. ConnectorSetupPill) clear it. */
 :root:has([data-pelago-shell='company-desk'][data-pelago-floating-bar]) {
-  --pelago-floating-bar-reserve: 3.5rem;
+  --pelago-floating-bar-reserve: 2.75rem;
 }
 
 /* Align Windows/Linux fixed window caption controls and root offset with Company Desk TopBar height (44px in Company Mode, 38px in Engineering Mode). */
@@ -520,6 +648,7 @@
 }
 
 :root[data-reduce-effects] [data-pelago-status-bar='floating'],
+:root[data-reduce-effects] [data-pelago-dock-island],
 :root[data-reduce-effects] [data-pelago-org-zoom-pill],
 :root[data-reduce-effects] [data-bot-server-outage] > [role='status'] {
   background-color: var(--card);
@@ -542,7 +671,7 @@
 
 /* Keep bottom interactive footers (docked composer, approval/question/outage cards, prompt strips) clear of the optional bottom-left floating quota capsule. */
 [data-pelago-shell='company-desk'][data-pelago-floating-bar] [data-native-chat-dock] {
-  padding-bottom: 3.5rem;
+  padding-bottom: 2.75rem;
   --pelago-floating-bar-reserve: 0px;
 }
 

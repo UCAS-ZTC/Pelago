@@ -1,5 +1,5 @@
 // Editorial Company SOUL.md editor block shared by frameless and classic Shared Bot Hub layouts.
-import { AlertTriangle, Loader2, RefreshCw, Save } from 'lucide-react'
+import { AlertTriangle, FileText, Loader2, Plus, RefreshCw, Save } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { useTranslate } from '@/i18n/use-translate'
@@ -42,6 +42,38 @@ export function ZtcSharedSoulEditor({
   const t = useTranslate()
   const confirmDiscard = usePelagoUnsavedConfirm()
   const dirty = soulDraft !== savedSoul || Boolean(conflict && soulDraft !== conflict.diskSoul)
+  const lineCount = soulDraft.length === 0 ? 0 : soulDraft.split(/\r?\n/).length
+  const charCount = soulDraft.length
+  const showStarterPresets = soulDraft.trim().length === 0
+  const soulDisplayPath = joinDisplayPath(folder, 'SOUL.md')
+  const starterPresets = showStarterPresets
+    ? [
+        {
+          id: 'concise',
+          label: t('pelago.shared.soul.presetConcise', 'Concise & Verified'),
+          body: t(
+            'pelago.shared.soul.presetConciseBody',
+            '# Company Communication & Verification Charter\n\n- Lead with the conclusion and concrete next steps.\n- Cite exact file paths, links, or command output for every factual claim.\n- State uncertainty or missing data clearly instead of guessing.\n'
+          )
+        },
+        {
+          id: 'engineering',
+          label: t('pelago.shared.soul.presetEngineering', 'Engineering Standards'),
+          body: t(
+            'pelago.shared.soul.presetEngineeringBody',
+            '# Engineering & Quality Standards\n\n- Keep changes focused, minimal, and easy to review.\n- Run typecheck, lint, and targeted tests before reporting completion.\n- Preserve backwards compatibility and never swallow errors silently.\n'
+          )
+        },
+        {
+          id: 'bilingual',
+          label: t('pelago.shared.soul.presetBilingual', 'Bilingual Tone'),
+          body: t(
+            'pelago.shared.soul.presetBilingualBody',
+            '# Language & Tone Guidelines\n\n- Reply in the same language the user writes in.\n- Keep code identifiers, file paths, and product terms in their original casing.\n- Stay calm, direct, and collaborative across all team handoffs.\n'
+          )
+        }
+      ]
+    : []
 
   const handleDiscard = async (): Promise<void> => {
     const ok = await confirmDiscard({
@@ -65,21 +97,44 @@ export function ZtcSharedSoulEditor({
     <div
       data-pelago-unsaved-dirty={dirty ? 'true' : undefined}
       className={cn(
-        'space-y-3',
-        frameless && 'rounded-xl border border-border bg-card p-4 shadow-xs'
+        'flex flex-col gap-3',
+        frameless &&
+          'min-h-0 flex-1 rounded-xl border border-border bg-card p-5 pelago-surface-card'
       )}
     >
       {frameless ? (
-        <div className="space-y-0.5">
-          <h2 className="text-xs font-semibold text-foreground">
-            {t('ztc.shared.tabInstructions', 'Shared Instructions')}
-          </h2>
-          <p className="text-2xs text-muted-foreground">
-            {t(
-              'pelago.shared.soulDesc',
-              'Company-wide SOUL.md guidelines automatically inherited on every employee’s next turn.'
-            )}
-          </p>
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div className="min-w-0 space-y-0.5">
+            <h2 className="text-sm font-semibold text-foreground">
+              {t('ztc.shared.tabInstructions', 'Shared Instructions')}
+            </h2>
+            <p className="max-w-[72ch] text-2xs leading-relaxed text-muted-foreground">
+              {t(
+                'pelago.shared.soulDesc',
+                'Company-wide SOUL.md guidelines automatically inherited on every employee’s next turn.'
+              )}
+            </p>
+          </div>
+          <div className="flex shrink-0 items-center gap-2 text-3xs tabular-nums">
+            <span className="rounded-md bg-muted/60 px-2 py-0.5 font-mono text-muted-foreground">
+              {t('pelago.shared.soul.stats', '{{lines}} lines · {{chars}} chars', {
+                lines: lineCount,
+                chars: charCount
+              })}
+            </span>
+            <span
+              className={cn(
+                'rounded-md border px-2 py-0.5 font-medium',
+                dirty
+                  ? 'border-[var(--status-warning-border)] bg-[var(--status-warning-background)] text-foreground'
+                  : 'border-border/70 bg-card text-muted-foreground'
+              )}
+            >
+              {dirty
+                ? t('pelago.shared.soul.unsaved', 'Unsaved')
+                : t('pelago.shared.soul.saved', 'Saved')}
+            </span>
+          </div>
         </div>
       ) : null}
       {conflict ? (
@@ -133,17 +188,49 @@ export function ZtcSharedSoulEditor({
           </div>
         </div>
       ) : null}
+      {starterPresets.length > 0 ? (
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-3xs font-medium text-muted-foreground">
+            {t('pelago.shared.soul.starterHint', 'Starter templates:')}
+          </span>
+          {starterPresets.map((preset) => (
+            <button
+              key={preset.id}
+              type="button"
+              disabled={offline}
+              onClick={() => onChange(preset.body)}
+              className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-border/80 bg-muted/35 px-2.5 py-1 text-3xs font-medium text-foreground/90 transition-colors hover:border-primary/40 hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <Plus className="size-3 shrink-0 text-primary" aria-hidden />
+              <span>{preset.label}</span>
+            </button>
+          ))}
+        </div>
+      ) : null}
       <Textarea
         variant="code"
         value={soulDraft}
         disabled={offline}
         onChange={(event) => onChange(event.target.value)}
-        className={frameless ? 'min-h-[clamp(18rem,56dvh,46rem)]' : 'min-h-[12rem]'}
+        className={
+          frameless
+            ? 'min-h-[clamp(12rem,36dvh,20rem)] flex-1 resize-none'
+            : 'min-h-[12rem]'
+        }
         aria-label={t('ztc.shared.instructionsAria', 'Shared global bot instructions')}
       />
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="min-w-0 max-w-full truncate font-mono text-2xs text-muted-foreground">
-          {joinDisplayPath(folder, 'SOUL.md')}
+      <div
+        className={cn(
+          'flex flex-wrap items-center justify-between gap-2',
+          frameless && 'border-t border-border/70 pt-3'
+        )}
+      >
+        <span
+          title={soulDisplayPath}
+          className="inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-md bg-muted/45 px-2 py-1 font-mono text-2xs text-muted-foreground"
+        >
+          <FileText className="size-3 shrink-0 text-muted-foreground/80" aria-hidden />
+          <span className="truncate">{soulDisplayPath}</span>
         </span>
         <div className="flex shrink-0 flex-wrap items-center gap-2">
           {dirty ? (

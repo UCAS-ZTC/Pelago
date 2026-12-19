@@ -19,6 +19,7 @@ import {
   formatFinopsUsd,
   usePelagoFinopsPreview
 } from '../pelago-org/use-pelago-finops-preview'
+import { PelagoHomeQuickLinksCard } from './PelagoHomeQuickLinksCard'
 
 const MAX_VISIBLE_DEPTS = 4
 
@@ -111,14 +112,14 @@ export function PelagoHomeBentoSideStack({
     <div
       data-pelago-home-bento-side=""
       className={cn(
-        layout === 'stack' || !showFinopsCard
+        layout === 'stack'
           ? 'flex flex-col gap-3.5'
           : 'grid grid-cols-1 gap-3.5 @[48rem]/rail-page:grid-cols-2'
       )}
     >
       <section
         aria-label={t('ztc.home.bento.orgPulseTitle', 'Org Pulse')}
-        className="@container flex flex-col justify-between gap-3 rounded-xl border border-border bg-card p-4 shadow-xs"
+        className="pelago-surface-card @container flex flex-col justify-between gap-3 rounded-xl border border-border bg-card p-4 shadow-xs"
       >
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
@@ -131,25 +132,13 @@ export function PelagoHomeBentoSideStack({
             </Badge>
           ) : (
             <span className="text-3xs text-muted-foreground tabular-nums">
-              {t('ztc.commandCenter.readiness.bots', '{{count}} Bots', { count: bots.length })}
+              {t('ztc.commandCenter.readiness.bots', '{{count}} employees', { count: bots.length })}
             </span>
           )}
         </div>
 
-        <div
-          className={cn(
-            'flex flex-col items-center gap-2 rounded-lg border border-border/70 bg-muted/20 p-3',
-            layout === 'row' &&
-              !showFinopsCard &&
-              '@[40rem]:flex-row @[40rem]:items-center @[40rem]:gap-3'
-          )}
-        >
-          <div
-            className={cn(
-              'flex w-full items-center justify-between gap-2 rounded-md border border-primary/35 bg-card px-2.5 py-1.5 text-xs',
-              layout === 'row' && !showFinopsCard && '@[40rem]:w-64 @[40rem]:shrink-0'
-            )}
-          >
+        <div className="pelago-inset-well flex flex-col items-center gap-2 rounded-lg border border-border/70 bg-muted/20 p-3">
+          <div className="flex w-full items-center justify-between gap-2 rounded-md border border-primary/35 bg-card px-2.5 py-1.5 text-xs">
             <span className="flex min-w-0 items-center gap-1.5 font-medium text-foreground">
               <Crown
                 className={cn(
@@ -171,23 +160,11 @@ export function PelagoHomeBentoSideStack({
 
           {visibleRoots.length > 0 ? (
             <>
-              <div
-                className={cn(
-                  'h-2.5 w-px shrink-0 bg-border',
-                  layout === 'row' && !showFinopsCard && '@[40rem]:h-px @[40rem]:w-4'
-                )}
-                aria-hidden
-              />
+              <div className="h-2.5 w-0.5 shrink-0 bg-border" aria-hidden />
               <div
                 className={cn(
                   'grid w-full gap-1.5',
-                  layout === 'row' && !showFinopsCard
-                    ? visibleRoots.length === 1
-                      ? 'grid-cols-1 @[40rem]:min-w-0 @[40rem]:flex-1'
-                      : 'grid-cols-2 @[40rem]:min-w-0 @[40rem]:flex-1 @[40rem]:grid-cols-[repeat(auto-fit,minmax(10rem,1fr))]'
-                    : visibleRoots.length === 1
-                      ? 'grid-cols-1'
-                      : 'grid-cols-2'
+                  visibleRoots.length === 1 ? 'grid-cols-1' : 'grid-cols-2'
                 )}
               >
                 {visibleRoots.map((root, idx) => (
@@ -195,11 +172,7 @@ export function PelagoHomeBentoSideStack({
                     key={root.department.deptId}
                     className={cn(
                       'flex min-w-0 items-center justify-between gap-1.5 rounded-md border border-border/80 bg-card px-2 py-1 text-2xs',
-                      visibleRoots.length === 3 &&
-                        idx === 2 &&
-                        (layout === 'row' && !showFinopsCard
-                          ? 'col-span-2 @[40rem]:col-span-1'
-                          : 'col-span-2')
+                      visibleRoots.length === 3 && idx === 2 && 'col-span-2'
                     )}
                   >
                     <span className="flex min-w-0 items-center gap-1.5">
@@ -225,12 +198,7 @@ export function PelagoHomeBentoSideStack({
               ) : null}
             </>
           ) : (
-            <p
-              className={cn(
-                'px-1 pt-0.5 text-center text-2xs text-muted-foreground',
-                layout === 'row' && !showFinopsCard && '@[40rem]:flex-1 @[40rem]:text-left'
-              )}
-            >
+            <p className="px-1 pt-0.5 text-center text-2xs text-muted-foreground">
               {t(
                 'ztc.home.bento.noDeptsYet',
                 'No {{unit}} units yet — build your pyramid in Organization.',
@@ -250,7 +218,7 @@ export function PelagoHomeBentoSideStack({
             })}
           </span>
           <Button size="xs" variant="ghost" onClick={() => onOpenOrg('org')}>
-            <span>{t('ztc.home.bento.openOrg', 'Open Org')}</span>
+            <span>{t('ztc.home.bento.openOrg', 'Open Organization')}</span>
             <ArrowRight className="size-3" aria-hidden />
           </Button>
         </div>
@@ -259,7 +227,7 @@ export function PelagoHomeBentoSideStack({
       {showFinopsCard ? (
         <section
           aria-label={t('ztc.home.bento.finopsTitle', 'Model Mix & FinOps')}
-          className="flex flex-col justify-between gap-3 rounded-xl border border-border bg-card p-4 shadow-xs"
+          className="pelago-surface-card flex flex-col justify-between gap-3 rounded-xl border border-border bg-card p-4 shadow-xs"
         >
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
@@ -359,7 +327,12 @@ export function PelagoHomeBentoSideStack({
             </Button>
           </div>
         </section>
-      ) : null}
+      ) : (
+        <PelagoHomeQuickLinksCard
+          onOpenOrg={onOpenOrg}
+          onOpenModelRegistry={onOpenModelRegistry}
+        />
+      )}
     </div>
   )
 }

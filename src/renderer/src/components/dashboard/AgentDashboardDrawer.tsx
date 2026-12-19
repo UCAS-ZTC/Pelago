@@ -192,7 +192,7 @@ export function AgentDashboardDrawer({
     railWidth
   })
   // Reserve the same status-row space as App so the portal cannot cover its controls.
-  const drawerBottom = `${statusBarVisible ? STATUS_BAR_RESERVE_HEIGHT : 0}px`
+  const drawerBottom = `calc(var(--pelago-status-bar-height, ${statusBarVisible ? STATUS_BAR_RESERVE_HEIGHT : 0}px) + var(--pelago-floating-bar-reserve, 0px))`
 
   const guardSidebarInteraction = (
     event: CustomEvent<{ originalEvent: PointerEvent | FocusEvent }>

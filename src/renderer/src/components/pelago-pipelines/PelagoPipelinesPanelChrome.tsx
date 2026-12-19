@@ -1,6 +1,5 @@
-// Header toolbar and narrow-viewport trajectory sheet extracted from PelagoPipelinesPanel.
+// Toolbar, empty state card, and narrow-viewport trajectory sheet extracted from PelagoPipelinesPanel.
 import { ChevronDown, ChevronRight, Plus, RefreshCw, Sparkles, Upload, Workflow } from 'lucide-react'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import { useTranslate } from '@/i18n/use-translate'
@@ -27,18 +26,25 @@ export function PelagoPipelinesToolbar({
 }): React.JSX.Element {
   const t = useTranslate()
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2">
-      <div className="flex min-w-0 items-center gap-2">
-        <Workflow className="size-4 shrink-0 text-primary" aria-hidden />
-        <h2 className="truncate text-sm font-semibold text-foreground">
-          {t('pelago.pipelines.title', 'SOP Pipelines')}
-        </h2>
-        <Badge variant="outline">
-          <span className="font-mono tabular-nums">{pipelineCount}</span>
-        </Badge>
-      </div>
-      <div className="flex flex-wrap items-center gap-1.5">
-        <Button size="xs" variant="ghost" onClick={onToggleBlueprints}>
+    <div
+      role="toolbar"
+      aria-label={t('pelago.pipelines.title', 'SOP Pipelines')}
+      className="flex flex-wrap items-center justify-between gap-2"
+    >
+      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+        <span className="inline-flex items-center gap-1.5 rounded-lg border border-border/70 bg-muted/40 px-2.5 py-1 text-2xs font-medium text-muted-foreground">
+          <Workflow className="size-3.5 shrink-0 text-primary" aria-hidden />
+          <span className="tabular-nums text-foreground">
+            {t('pelago.pipelines.savedCount', '{{count}} saved', { count: pipelineCount })}
+          </span>
+        </span>
+        <Button
+          type="button"
+          size="xs"
+          variant={showBlueprints ? 'secondary' : 'ghost'}
+          aria-pressed={showBlueprints}
+          onClick={onToggleBlueprints}
+        >
           {showBlueprints ? (
             <ChevronDown className="size-3" aria-hidden />
           ) : (
@@ -47,11 +53,14 @@ export function PelagoPipelinesToolbar({
           <Sparkles className="size-3" aria-hidden />
           {t('pelago.pipelines.blueprintsToggle', 'Blueprints')}
         </Button>
-        <Button size="xs" variant="outline" disabled={offline} onClick={onOpenImport}>
+      </div>
+      <div className="flex flex-wrap items-center gap-1.5">
+        <Button type="button" size="xs" variant="outline" disabled={offline} onClick={onOpenImport}>
           <Upload className="size-3" aria-hidden />
           {t('pelago.pipelines.importBlueprint', 'Import')}
         </Button>
         <Button
+          type="button"
           size="icon-xs"
           variant="ghost"
           disabled={offline || loading}
@@ -63,7 +72,47 @@ export function PelagoPipelinesToolbar({
             aria-hidden
           />
         </Button>
-        <Button size="xs" disabled={offline} onClick={onNewPipeline}>
+        <Button type="button" size="xs" disabled={offline} onClick={onNewPipeline}>
+          <Plus className="size-3" aria-hidden />
+          {t('pelago.pipelines.newPipeline', 'New Pipeline')}
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+export function PelagoPipelinesEmptyCard({
+  offline,
+  onShowBlueprints,
+  onNewPipeline
+}: {
+  offline: boolean
+  onShowBlueprints: () => void
+  onNewPipeline: () => void
+}): React.JSX.Element {
+  const t = useTranslate()
+  return (
+    <div className="pelago-surface-card pelago-empty-stage flex min-h-56 flex-1 flex-col items-center justify-center gap-3 rounded-xl border border-border/80 bg-card px-6 py-9 text-center shadow-xs">
+      <div className="flex size-11 items-center justify-center rounded-2xl bg-primary/10 text-primary ring-1 ring-primary/15">
+        <Workflow className="size-5" aria-hidden />
+      </div>
+      <div className="space-y-1">
+        <div className="text-sm font-semibold tracking-tight text-foreground">
+          {t('pelago.pipelines.emptyTitle', 'No SOP pipelines yet')}
+        </div>
+        <p className="mx-auto max-w-[46ch] text-xs leading-relaxed text-muted-foreground">
+          {t(
+            'pelago.pipelines.emptyDesc',
+            'Deploy a starter blueprint or compose a custom multi-step pipeline with 0-token gates.'
+          )}
+        </p>
+      </div>
+      <div className="flex flex-wrap items-center justify-center gap-2">
+        <Button type="button" size="xs" variant="outline" onClick={onShowBlueprints}>
+          <Sparkles className="size-3" aria-hidden />
+          {t('pelago.pipelines.blueprintsToggle', 'Blueprints')}
+        </Button>
+        <Button type="button" size="xs" disabled={offline} onClick={onNewPipeline}>
           <Plus className="size-3" aria-hidden />
           {t('pelago.pipelines.newPipeline', 'New Pipeline')}
         </Button>

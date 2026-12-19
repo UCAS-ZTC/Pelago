@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
+import { cn } from '@/lib/class-names'
 import { runWithFinally } from '@/lib/run-with-finally'
 import type { Bot } from '../../../../shared/bot-types'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
@@ -31,6 +32,9 @@ export function PelagoRunTrajectoryPanel({
   hostId,
   target,
   offline,
+  fillHeight = false,
+  totalPipelines,
+  enabledPipelines,
   onSelectRun,
   onOpenEval,
   onInspectEvidence,
@@ -42,6 +46,9 @@ export function PelagoRunTrajectoryPanel({
   hostId: ExecutionHostId
   target: PelagoPipelinesRpcTarget
   offline: boolean
+  fillHeight?: boolean
+  totalPipelines?: number
+  enabledPipelines?: number
   onSelectRun: (runId: string | null) => void
   onOpenEval: (pipelineId: string, pipelineName: string, runId: string) => void
   onInspectEvidence: (evidence: ZtcEvidenceRef, title: string) => void
@@ -98,14 +105,27 @@ export function PelagoRunTrajectoryPanel({
   }
 
   if (!selectedRunId) {
-    return <PelagoRecentRunsList runs={runs} onSelectRun={(id) => onSelectRun(id)} />
+    return (
+      <PelagoRecentRunsList
+        runs={runs}
+        fillHeight={fillHeight}
+        totalPipelines={totalPipelines}
+        enabledPipelines={enabledPipelines}
+        onSelectRun={(id) => onSelectRun(id)}
+      />
+    )
   }
 
   const steps = matchedDetail?.steps ?? []
   const gatesPassed = steps.filter((s) => s.nodeKind === 'gate_step' && s.gateResult?.passed).length
 
   return (
-    <section className="flex flex-col gap-3 rounded-xl border bg-card p-3.5 shadow-xs">
+    <section
+      className={cn(
+        'pelago-surface-card flex flex-col gap-3 rounded-xl border bg-card p-3.5 shadow-xs',
+        fillHeight && 'min-h-0 flex-1'
+      )}
+    >
       <div className="flex items-start justify-between gap-2 border-b border-border/70 pb-2.5">
         <div className="min-w-0 flex-1">
           <button

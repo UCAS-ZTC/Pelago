@@ -76,18 +76,12 @@ export function PelagoModelRegistryHubTab({
   const policyRef = useRef<PelagoModelPolicy>({})
   const policyQueueRef = useRef<Promise<void>>(Promise.resolve())
   const tRef = useRef(t)
-  useEffect(() => {
-    tRef.current = t
-  }, [t])
-
+  useEffect(() => { tRef.current = t }, [t])
   const busy = busyCount > 0
   const readOnly = busy || Boolean(offline)
-
   useEffect(() => {
     mountedRef.current = true
-    return () => {
-      mountedRef.current = false
-    }
+    return () => { mountedRef.current = false }
   }, [])
 
   const load = useCallback(
@@ -139,16 +133,12 @@ export function PelagoModelRegistryHubTab({
   }, [load])
 
   useEffect(() => {
-    if (refreshSignal > 0) {
-      void load(false)
-    }
+    if (refreshSignal > 0) { void load(false) }
   }, [refreshSignal, load])
 
   const effectiveHostId = getRuntimeTargetHostId(target ?? ownBotHost().target)
   useEffect(() => {
-    if (offline) {
-      return
-    }
+    if (offline) { return }
     return onBotsChanged(() => void load(false), effectiveHostId, { kinds: ['settings'] })
   }, [effectiveHostId, load, offline])
 
@@ -271,9 +261,7 @@ export function PelagoModelRegistryHubTab({
           setPendingImport(result)
         }
       })
-      .catch((err: unknown) => {
-        toast.error(err instanceof Error ? err.message : invalidMsg)
-      })
+      .catch((err: unknown) => toast.error(err instanceof Error ? err.message : invalidMsg))
   }
 
   const runImport = (mode: 'merge' | 'replace'): void => {
@@ -311,8 +299,8 @@ export function PelagoModelRegistryHubTab({
 
   if (loading && !snapshot) {
     return (
-      <div className="flex items-center gap-2 py-6 text-xs text-muted-foreground">
-        <Loader2 className="size-4 animate-spin" />
+      <div className="flex items-center gap-2 rounded-xl border border-border bg-card px-4 py-8 text-xs text-muted-foreground pelago-surface-card">
+        <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />
         {t('ztc.modelRegistry.loading', 'Loading model catalog…')}
       </div>
     )
@@ -321,7 +309,7 @@ export function PelagoModelRegistryHubTab({
     return (
       <div
         role="alert"
-        className="flex items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-xs text-[color-mix(in_srgb,var(--destructive)_82%,var(--foreground))]"
+        className="flex items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-xs text-[color-mix(in_srgb,var(--destructive)_82%,var(--foreground))]"
       >
         <span>{error}</span>
         <Button type="button" size="xs" variant="outline" onClick={() => void load(false)}>
@@ -335,7 +323,7 @@ export function PelagoModelRegistryHubTab({
   }
 
   return (
-    <div className="space-y-4">
+    <div className="flex min-h-0 flex-1 flex-col gap-4">
       <input
         ref={fileInputRef}
         type="file"

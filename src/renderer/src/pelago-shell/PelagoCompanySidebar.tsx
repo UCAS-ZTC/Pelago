@@ -395,6 +395,7 @@ export function PelagoCompanySidebar({
         appVersion={appVersion}
         statusBarRendered={statusBarRendered}
         showRailOptions={!inDrawer && Boolean(onChangeMode)}
+        enableSidebarDockSlot={!inDrawer && !isEngineeringMode && mode === 'expanded'}
         onChangeSidebarMode={onChangeMode}
         onAfterNavigate={onAfterNavigate}
         onOpenWhatsNew={onOpenWhatsNew}

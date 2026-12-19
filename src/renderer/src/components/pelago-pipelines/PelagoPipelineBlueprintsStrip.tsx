@@ -1,24 +1,9 @@
-// 1-Click SOP Pipeline Blueprints strip + role & A2A peer binding deployment dialog.
+// 1-Click SOP Pipeline Blueprints strip (symmetric 2-col grid + custom compose card) + deployment flow.
 import { useRef, useState } from 'react'
-import { AlertTriangle, Loader2, Play, Sparkles, Workflow } from 'lucide-react'
+import { Plus, Sparkles, Upload, Workflow } from 'lucide-react'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle
-} from '@/components/ui/dialog'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue
-} from '@/components/ui/select'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { runWithFinally } from '@/lib/run-with-finally'
@@ -27,6 +12,7 @@ import type { PelagoA2aPeerConfig } from '../../../../shared/pelago-a2a/pelago-a
 import type { PelagoPipelineDefinition } from '../../../../shared/ztc-bots/pelago-pipeline-contract'
 import { extractPipelineInputVariables } from '../../../../shared/ztc-bots/pelago-pipeline-input-vars'
 import { departmentAccentBarClass } from '../pelago-org/pelago-org-display'
+import { PelagoPipelineBlueprintDeployDialog } from './PelagoPipelineBlueprintDeployDialog'
 import {
   PELAGO_PIPELINE_BLUEPRINTS,
   matchBlueprintRolesToBots,
@@ -44,8 +30,11 @@ export function PelagoPipelineBlueprintsStrip({
   a2aPeers,
   target,
   offline,
+  fillSpace = false,
   onA2aDialogOpenChange,
   onRunPipeline,
+  onNewPipeline,
+  onOpenImport,
   onDeployed
 }: {
   bots: readonly Bot[]
@@ -53,8 +42,11 @@ export function PelagoPipelineBlueprintsStrip({
   a2aPeers?: readonly PelagoA2aPeerConfig[]
   target: PelagoPipelinesRpcTarget
   offline: boolean
+  fillSpace?: boolean
   onA2aDialogOpenChange?: (open: boolean) => void
   onRunPipeline?: (pipeline: PelagoPipelineDefinition) => void
+  onNewPipeline?: () => void
+  onOpenImport?: () => void
   onDeployed: (pipelineId: string, runId?: string) => void
 }): React.JSX.Element {
   const t = useTranslate()
@@ -63,7 +55,6 @@ export function PelagoPipelineBlueprintsStrip({
   const [selectedPeerId, setSelectedPeerId] = useState<string>('')
   const [deployMode, setDeployMode] = useState<'create' | 'run' | null>(null)
   const deployingRef = useRef(false)
-  const deploying = deployMode !== null
 
   const enabledPeers = (a2aPeers ?? []).filter((p) => p.enabled)
   const effectivePeerId =
@@ -195,176 +186,118 @@ export function PelagoPipelineBlueprintsStrip({
 
   return (
     <>
-      <div className="@container">
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,17rem),1fr))] gap-2.5">
-        {PELAGO_PIPELINE_BLUEPRINTS.map((bp) => {
-          const isDeployed = existingIds.has(bp.id)
-          return (
-            <article
-              key={bp.id}
-              className="flex flex-col overflow-hidden rounded-xl border border-border/80 bg-card shadow-xs transition-colors hover:border-primary/40"
-            >
-              <div className={cn('h-1 w-full', departmentAccentBarClass(bp.accentToken))} />
-              <div className="flex flex-1 flex-col gap-2 p-3">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex min-w-0 items-center gap-1.5">
-                    <Workflow className="size-3.5 shrink-0 text-primary" aria-hidden />
-                    <h3 className="truncate text-xs font-semibold text-foreground">
-                      {t(bp.titleKey, bp.titleFallback)}
-                    </h3>
+      <div
+        data-pelago-pipeline-blueprints=""
+        className={cn('@container flex flex-col', fillSpace && 'min-h-0 flex-1')}
+      >
+        <div
+          className={cn(
+            'grid grid-cols-1 gap-3 @[36rem]:grid-cols-2',
+            fillSpace && 'min-h-0 flex-1 auto-rows-fr'
+          )}
+        >
+          {PELAGO_PIPELINE_BLUEPRINTS.map((bp) => {
+            const isDeployed = existingIds.has(bp.id)
+            return (
+              <article
+                key={bp.id}
+                className="pelago-surface-card flex flex-col overflow-hidden rounded-xl border border-border/85 bg-card transition-colors hover:border-primary/40"
+              >
+                <div className={cn('h-1 w-full', departmentAccentBarClass(bp.accentToken))} />
+                <div className="flex flex-1 flex-col gap-2.5 p-4">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <Workflow className="size-3.5 shrink-0 text-primary" aria-hidden />
+                      <h3 className="truncate text-xs font-semibold tracking-tight text-foreground">
+                        {t(bp.titleKey, bp.titleFallback)}
+                      </h3>
+                    </div>
+                    {isDeployed ? (
+                      <Badge variant="secondary">
+                        <span>{t('pelago.pipelines.deployed', 'Deployed')}</span>
+                      </Badge>
+                    ) : null}
                   </div>
-                  {isDeployed ? (
-                    <Badge variant="secondary">
-                      <span>{t('pelago.pipelines.deployed', 'Deployed')}</span>
-                    </Badge>
-                  ) : null}
+                  <p className="line-clamp-2 text-2xs leading-relaxed text-muted-foreground">
+                    {t(bp.summaryKey, bp.summaryFallback)}
+                  </p>
+                  <div className="pelago-inset-well rounded-lg px-2.5 py-2 font-mono text-3xs leading-relaxed text-muted-foreground">
+                    {t(bp.flowPreviewKey, bp.flowPreviewFallback)}
+                  </div>
+                  <div className="mt-auto flex items-center justify-end pt-1">
+                    <Button
+                      size="xs"
+                      variant={isDeployed ? 'outline' : 'secondary'}
+                      disabled={offline}
+                      onClick={() => openBlueprint(bp)}
+                    >
+                      <Sparkles className="size-3" aria-hidden />
+                      {isDeployed
+                        ? t('pelago.pipelines.deployCopy', 'Deploy Copy')
+                        : t('pelago.pipelines.useBlueprint', 'Use Blueprint')}
+                    </Button>
+                  </div>
                 </div>
-                <p className="line-clamp-2 text-2xs leading-relaxed text-muted-foreground">
-                  {t(bp.summaryKey, bp.summaryFallback)}
+              </article>
+            )
+          })}
+
+          {onNewPipeline ? (
+            <article className="pelago-empty-stage flex flex-col justify-between gap-3 rounded-xl border border-border/85 p-4">
+              <div className="space-y-2">
+                <div className="flex items-center gap-2">
+                  <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                    <Plus className="size-4" aria-hidden />
+                  </span>
+                  <h3 className="text-xs font-semibold tracking-tight text-foreground">
+                    {t('pelago.pipelines.composeCustomTitle', 'Compose Custom Pipeline')}
+                  </h3>
+                </div>
+                <p className="text-2xs leading-relaxed text-muted-foreground">
+                  {t(
+                    'pelago.pipelines.composeCustomDesc',
+                    'Chain sequential steps, parallel fan-out, 0-token quality gates, and human approval checkpoints — or import a shared JSON blueprint.'
+                  )}
                 </p>
-                <div className="rounded-md border border-border/70 bg-muted/25 px-2 py-1.5 font-mono text-3xs text-muted-foreground">
-                  {t(bp.flowPreviewKey, bp.flowPreviewFallback)}
-                </div>
-                <div className="mt-auto flex items-center justify-end pt-1">
+              </div>
+              <div className="mt-auto flex flex-wrap items-center justify-end gap-1.5 pt-1">
+                {onOpenImport ? (
                   <Button
+                    type="button"
                     size="xs"
-                    variant={isDeployed ? 'outline' : 'secondary'}
+                    variant="outline"
                     disabled={offline}
-                    onClick={() => openBlueprint(bp)}
+                    onClick={onOpenImport}
                   >
-                    <Sparkles className="size-3" aria-hidden />
-                    {isDeployed
-                      ? t('pelago.pipelines.deployCopy', 'Deploy Copy')
-                      : t('pelago.pipelines.useBlueprint', 'Use Blueprint')}
+                    <Upload className="size-3" aria-hidden />
+                    <span>{t('pelago.pipelines.importJson', 'Import')}</span>
                   </Button>
-                </div>
+                ) : null}
+                <Button type="button" size="xs" disabled={offline} onClick={onNewPipeline}>
+                  <Plus className="size-3" aria-hidden />
+                  <span>{t('pelago.pipelines.newPipeline', 'New Pipeline')}</span>
+                </Button>
               </div>
             </article>
-          )
-        })}
+          ) : null}
         </div>
       </div>
 
-      <Dialog open={selectedBp !== null} onOpenChange={(open) => !open && !deploying && closeDialog()}>
-        <DialogContent size="form" busy={deploying}>
-          <DialogHeader>
-            <DialogTitle>
-              {selectedBp ? t(selectedBp.titleKey, selectedBp.titleFallback) : ''}
-            </DialogTitle>
-            <DialogDescription>
-              {t(
-                'pelago.pipelines.bpDialogDesc',
-                'Review auto-matched employee bindings before creating this SOP pipeline.'
-              )}
-            </DialogDescription>
-          </DialogHeader>
-          {selectedBp ? (
-            <div className="flex flex-col gap-3 py-2">
-              <div className="rounded-lg border border-border/70 bg-muted/25 px-3 py-2 font-mono text-2xs text-foreground">
-                {t(selectedBp.flowPreviewKey, selectedBp.flowPreviewFallback)}
-              </div>
-              <div className="flex flex-col gap-2">
-                {selectedBp.roles.map((slot) => (
-                  <div
-                    key={slot.slotId}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/60 px-3 py-2"
-                  >
-                    <span className="text-xs font-medium text-foreground">
-                      {t(slot.labelKey, slot.labelFallback)}
-                    </span>
-                    <Select
-                      value={roleBindings[slot.slotId] ?? '$chief'}
-                      onValueChange={(val) =>
-                        setRoleBindings((prev) => ({ ...prev, [slot.slotId]: val }))
-                      }
-                    >
-                      <SelectTrigger size="sm" density="compact" className="w-full min-w-[11rem] max-w-60">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="$chief">
-                          {t('pelago.pipelines.targetChief', '$chief (Chief of Staff)')}
-                        </SelectItem>
-                        <SelectItem value="$manager">
-                          {t('pelago.pipelines.targetManager', '$manager (Manager)')}
-                        </SelectItem>
-                        {bots.map((bot) => (
-                          <SelectItem key={bot.id} value={bot.id}>
-                            {bot.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                ))}
-                {selectedBp.requiresA2aPeer ? (
-                  enabledPeers.length > 0 ? (
-                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/60 px-3 py-2">
-                      <span className="text-xs font-medium text-foreground">
-                        {t('pelago.pipelines.bpA2aPeerLabel', 'Remote A2A Peer')}
-                      </span>
-                      <Select value={effectivePeerId} onValueChange={setSelectedPeerId}>
-                        <SelectTrigger size="sm" density="compact" className="w-full min-w-[11rem] max-w-60">
-                          <SelectValue
-                            placeholder={t('pelago.pipelines.pickA2aPeer', 'Select A2A peer...')}
-                          />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {enabledPeers.map((peer) => (
-                            <SelectItem key={peer.peerId} value={peer.peerId}>
-                              {peer.name} ({peer.peerId})
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  ) : (
-                    <div className="flex items-start gap-2 rounded-lg border border-[var(--status-warning-border)] bg-[var(--status-warning-background)] px-3 py-2 text-3xs text-foreground">
-                      <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-                      <span>
-                        {t(
-                          'pelago.pipelines.bpNoA2aPeers',
-                          'No enabled A2A peers registered on this host yet. You can create the blueprint now and bind a peer after configuring Cross-Team A2A.'
-                        )}
-                      </span>
-                    </div>
-                  )
-                ) : null}
-              </div>
-            </div>
-          ) : null}
-          <DialogFooter>
-            <Button variant="ghost" size="sm" disabled={deploying} onClick={closeDialog}>
-              {t('pelago.common.cancel', 'Cancel')}
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={deploying || offline}
-              onClick={() => void handleDeploy(false)}
-            >
-              {deployMode === 'create' ? (
-                <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden />
-              ) : null}
-              {t('pelago.pipelines.createOnly', 'Create Pipeline')}
-            </Button>
-            <Button
-              size="sm"
-              disabled={
-                deploying || offline || Boolean(selectedBp?.requiresA2aPeer && !effectivePeerId)
-              }
-              onClick={() => void handleDeploy(true)}
-            >
-              {deployMode === 'run' ? (
-                <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden />
-              ) : (
-                <Play className="size-3.5" aria-hidden />
-              )}
-              {t('pelago.pipelines.createAndRun', 'Create & Run Now')}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <PelagoPipelineBlueprintDeployDialog
+        selectedBp={selectedBp}
+        bots={bots}
+        roleBindings={roleBindings}
+        enabledPeers={enabledPeers}
+        effectivePeerId={effectivePeerId}
+        deployMode={deployMode}
+        offline={offline}
+        onChangeRoleBinding={(slotId, val) =>
+          setRoleBindings((prev) => ({ ...prev, [slotId]: val }))
+        }
+        onChangePeerId={setSelectedPeerId}
+        onClose={closeDialog}
+        onDeploy={(runImmediately) => void handleDeploy(runImmediately)}
+      />
     </>
   )
 }

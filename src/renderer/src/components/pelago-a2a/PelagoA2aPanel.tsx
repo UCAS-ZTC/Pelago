@@ -37,52 +37,64 @@ export function PelagoA2aPanel({
 
   if (unsupported) {
     return (
-      <div className="rounded-xl border bg-card p-6 text-center text-xs text-muted-foreground">
-        {t(
-          'pelago.a2a.legacyHostUnsupported',
-          'This remote host is running an older version without Cross-Team A2A support.'
-        )}
+      <div className="pelago-surface-card rounded-xl border bg-card p-6 text-center text-xs text-muted-foreground shadow-xs">
+        <p className="mx-auto max-w-[68ch] leading-relaxed">
+          {t(
+            'pelago.a2a.legacyHostUnsupported',
+            'This remote host is running an older version without Cross-Team A2A support.'
+          )}
+        </p>
       </div>
     )
   }
 
   return (
     <div className="@container flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-xs text-muted-foreground">
+      <div className="pelago-surface-card flex flex-col gap-2.5 rounded-xl border border-border bg-card p-4 shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <ShieldCheck className="size-4 shrink-0 text-[var(--status-success)]" aria-hidden />
+            <span className="text-xs font-semibold text-foreground">
+              {t('ztc.hub.integrations.a2aTab', 'Cross-Team A2A')}
+            </span>
+          </div>
+          <Button
+            type="button"
+            size="xs"
+            variant="ghost"
+            disabled={offline || isRefreshing}
+            onClick={() => void Promise.all([refresh(), refreshPipelines()])}
+          >
+            <RefreshCw
+              className={cn('size-3', isRefreshing && 'animate-spin motion-reduce:animate-none')}
+              aria-hidden
+            />
+            {t('pelago.pipelines.refresh', 'Refresh')}
+          </Button>
+        </div>
+
+        <p className="max-w-[68ch] text-2xs leading-relaxed text-muted-foreground">
           {t(
             'pelago.a2a.panelDesc',
             'Interoperate with other Pelago instances and standard A2A v0.2.5 agents. Remote outputs can be verified locally at 0 tokens before trusting.'
           )}
         </p>
-        <Button
-          size="xs"
-          variant="ghost"
-          disabled={offline || isRefreshing}
-          onClick={() => void Promise.all([refresh(), refreshPipelines()])}
-        >
-          <RefreshCw
-            className={cn('size-3', isRefreshing && 'animate-spin motion-reduce:animate-none')}
-            aria-hidden
-          />
-          {t('pelago.pipelines.refresh', 'Refresh')}
-        </Button>
-      </div>
 
-      <div className="flex items-center gap-2 rounded-lg border border-[var(--status-success-border)] bg-[var(--status-success-background)] px-3 py-2 text-2xs text-foreground">
-        <ShieldCheck className="size-3.5 shrink-0 text-[var(--status-success)]" aria-hidden />
-        <span>
-          {t(
-            'pelago.a2a.zeroTrustBanner',
-            'Zero-Idle & Zero-Trust: Server is off by default (0 open ports). All tokens live in your OS keyring, and outbound peers are DNS-pinned against SSRF.'
-          )}
-        </span>
+        <div className="flex items-start gap-2 rounded-lg border border-[var(--status-success-border)] bg-[var(--status-success-background)] px-3 py-2 text-2xs leading-relaxed text-foreground">
+          <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-[var(--status-success)]" aria-hidden />
+          <span className="max-w-[68ch]">
+            {t(
+              'pelago.a2a.zeroTrustBanner',
+              'Zero-Idle & Zero-Trust: Server is off by default (0 open ports). All tokens live in your OS keyring, and outbound peers are DNS-pinned against SSRF.'
+            )}
+          </span>
+        </div>
       </div>
 
       {offline ? (
         <div className="flex items-center gap-2 rounded-lg border bg-muted/30 px-3 py-2 text-2xs text-muted-foreground">
           <WifiOff className="size-3.5 shrink-0" aria-hidden />
-          <span>
+          <span className="max-w-[68ch] leading-relaxed">
             {t(
               'pelago.a2a.offlineBanner',
               'Host is offline. Reconnect to configure Cross-Team A2A.'

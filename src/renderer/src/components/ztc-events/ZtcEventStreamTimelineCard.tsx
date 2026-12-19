@@ -1,6 +1,6 @@
 // Sticky vertical timeline card showing the Live Event Stream with 60s relative-time refresh & search/status filters.
 import { useEffect, useMemo, useState } from 'react'
-import { RefreshCw, Search, X } from 'lucide-react'
+import { Play, Radio, RefreshCw, Search, X } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -56,6 +56,11 @@ export function ZtcEventStreamTimelineCard({
   offline = false,
   isCompanyDesk,
   inShell,
+  fillHeight = false,
+  ruleCount,
+  webhookEnabled,
+  emitDisabled = false,
+  onEmitTest,
   onRefresh,
   onSelectEvent
 }: {
@@ -64,6 +69,11 @@ export function ZtcEventStreamTimelineCard({
   offline?: boolean
   isCompanyDesk: boolean
   inShell: boolean
+  fillHeight?: boolean
+  ruleCount?: number
+  webhookEnabled?: boolean
+  emitDisabled?: boolean
+  onEmitTest?: () => void
   onRefresh: () => void
   onSelectEvent: (correlationId: string) => void
 }): React.JSX.Element {
@@ -113,10 +123,10 @@ export function ZtcEventStreamTimelineCard({
 
   const isFiltered = search.trim().length > 0 || statusFilter !== 'all'
   const heightClass = isCompanyDesk
-    ? '@[56rem]:max-h-[calc(100dvh-8.5rem-var(--pelago-floating-bar-reserve,0px))]'
+    ? '@[56rem]:max-h-[calc(100dvh-5.75rem-var(--pelago-status-bar-height,0px)-var(--pelago-floating-bar-reserve,0px))]'
     : inShell
-      ? '@[56rem]:max-h-[calc(100dvh-2.5rem-var(--pelago-floating-bar-reserve,0px))]'
-      : '@[56rem]:max-h-[calc(100dvh-11.5rem-var(--pelago-floating-bar-reserve,0px))]'
+      ? '@[56rem]:max-h-[calc(100dvh-2.5rem-var(--pelago-status-bar-height,0px)-var(--pelago-floating-bar-reserve,0px))]'
+      : '@[56rem]:max-h-[calc(100dvh-11.5rem-var(--pelago-status-bar-height,0px)-var(--pelago-floating-bar-reserve,0px))]'
 
   return (
     <aside
@@ -124,10 +134,19 @@ export function ZtcEventStreamTimelineCard({
       data-relative-tick={relativeTick}
       aria-label={t('ztc.events.streamTitle', 'Live Event Stream')}
       className={cn(
-        'flex flex-col overflow-hidden rounded-xl border border-border bg-card shadow-xs @[56rem]:sticky @[56rem]:top-0',
-        heightClass
+        'flex min-h-0 flex-col',
+        !fillHeight && 'pelago-surface-card overflow-hidden rounded-xl border border-border bg-card shadow-xs @[56rem]:sticky @[56rem]:top-0',
+        !fillHeight && heightClass
       )}
     >
+      <div
+        className={cn(
+          'flex min-h-0 flex-1 flex-col overflow-hidden',
+          fillHeight &&
+            'pelago-surface-card rounded-xl border border-border bg-card shadow-xs @[56rem]:sticky @[56rem]:top-0',
+          fillHeight && heightClass
+        )}
+      >
       <div className="flex items-center justify-between gap-2 border-b border-border/80 px-3.5 py-2.5">
         <div className="flex min-w-0 items-center gap-1.5">
           <h2 className="truncate text-xs font-semibold text-foreground">
@@ -156,6 +175,37 @@ export function ZtcEventStreamTimelineCard({
           />
         </Button>
       </div>
+
+      {ruleCount !== undefined ? (
+        <div className="grid grid-cols-3 gap-2 border-b border-border/60 px-3 py-2.5">
+          <div className="pelago-inset-well rounded-lg px-2 py-1.5 text-center">
+            <div className="font-mono text-xs font-semibold text-foreground tabular-nums">
+              {ruleCount}
+            </div>
+            <div className="truncate text-3xs text-muted-foreground">
+              {t('ztc.events.summaryRules', 'Rules')}
+            </div>
+          </div>
+          <div className="pelago-inset-well rounded-lg px-2 py-1.5 text-center">
+            <div className="font-mono text-xs font-semibold text-foreground">
+              {webhookEnabled
+                ? t('ztc.events.webhookOn', 'ON')
+                : t('ztc.events.webhookOff', 'OFF')}
+            </div>
+            <div className="truncate text-3xs text-muted-foreground">
+              {t('ztc.events.summaryWebhook', 'Webhook')}
+            </div>
+          </div>
+          <div className="pelago-inset-well rounded-lg px-2 py-1.5 text-center">
+            <div className="font-mono text-xs font-semibold text-foreground tabular-nums">
+              {events.length}
+            </div>
+            <div className="truncate text-3xs text-muted-foreground">
+              {t('ztc.events.summaryEvents', 'Events')}
+            </div>
+          </div>
+        </div>
+      ) : null}
 
       {events.length > 0 ? (
         <div className="flex flex-col gap-1.5 border-b border-border/60 bg-muted/15 px-3 py-2">
@@ -206,13 +256,35 @@ export function ZtcEventStreamTimelineCard({
         </div>
       ) : null}
 
-      <div className="scrollbar-sleek min-h-0 flex-1 overflow-y-auto p-3">
+      <div className="scrollbar-sleek flex min-h-0 flex-1 flex-col overflow-y-auto p-3">
         {events.length === 0 ? (
-          <div className="py-8 text-center text-xs text-muted-foreground">
-            {t(
-              'ztc.events.noEvents',
-              'No events recorded yet. Run an automation, click a card action, or click “Emit Test Event” above.'
-            )}
+          <div className="pelago-empty-stage flex flex-1 flex-col items-center justify-center gap-3 rounded-lg px-4 py-10 text-center">
+            <div className="flex size-11 items-center justify-center rounded-2xl bg-primary/10 text-primary ring-1 ring-primary/15">
+              <Radio className="size-4.5" aria-hidden />
+            </div>
+            <div className="space-y-1">
+              <div className="text-xs font-semibold text-foreground">
+                {t('ztc.events.noEventsTitle', 'Waiting for live events')}
+              </div>
+              <p className="mx-auto max-w-[34ch] text-2xs leading-relaxed text-muted-foreground">
+                {t(
+                  'ztc.events.noEvents',
+                  'No events recorded yet. Run an automation, click a card action, or click “Emit Test Event” above.'
+                )}
+              </p>
+            </div>
+            {onEmitTest ? (
+              <Button
+                type="button"
+                size="xs"
+                variant="outline"
+                disabled={emitDisabled}
+                onClick={onEmitTest}
+              >
+                <Play className="size-3" aria-hidden />
+                <span>{t('ztc.events.emitTest', 'Emit Test Event')}</span>
+              </Button>
+            ) : null}
           </div>
         ) : filteredEvents.length === 0 ? (
           <div className="flex flex-col items-center gap-2 py-8 text-center text-xs text-muted-foreground">
@@ -302,11 +374,14 @@ export function ZtcEventStreamTimelineCard({
         )}
       </div>
 
-      <div className="border-t border-border/70 bg-muted/20 px-3.5 py-2 text-3xs text-muted-foreground">
-        {t(
-          'pelago.events.timelineHint',
-          'Click any event to inspect JSON return data and replay in 1 click.'
-        )}
+      {events.length > 0 ? (
+        <div className="border-t border-border/70 bg-muted/20 px-3.5 py-2 text-3xs text-muted-foreground">
+          {t(
+            'pelago.events.timelineHint',
+            'Click any event to inspect JSON return data and replay in 1 click.'
+          )}
+        </div>
+      ) : null}
       </div>
     </aside>
   )

@@ -218,7 +218,7 @@ export function PelagoOrgPyramidStage(props: PyramidStageProps): React.JSX.Eleme
               rawTerminology={props.rawTerminology}
               onChanged={props.onChanged}
             />
-            <div className={cn('h-6 w-px', props.focusBotId ? 'bg-primary' : PYRAMID_CONNECTOR_BG)} />
+            <div className={cn('h-7 w-0.5', props.focusBotId ? 'bg-primary' : PYRAMID_CONNECTOR_BG)} />
 
             <div
               onDragOver={(event) => {
@@ -259,12 +259,17 @@ export function PelagoOrgPyramidStage(props: PyramidStageProps): React.JSX.Eleme
                 }
               }}
               className={cn(
-                'w-[clamp(260px,28cqi,360px)] rounded-xl border bg-card p-3.5 shadow-xs transition-all motion-reduce:transition-none',
-                chiefDropActive ? 'border-primary ring-2 ring-primary/40' : 'border-primary/40'
+                'pelago-hero-card w-[clamp(268px,28cqi,364px)] rounded-xl border bg-card p-3.5 shadow-sm transition-all motion-reduce:transition-none',
+                chiefDropActive
+                  ? 'border-primary ring-2 ring-primary/45'
+                  : 'border-primary/45 ring-4 ring-primary/[0.08]'
               )}
             >
-              <div className="mb-1.5 flex items-center justify-between px-0.5 text-3xs font-medium text-muted-foreground">
-                <span>{props.terms.chiefLabel}</span>
+              <div className="mb-2 flex items-center justify-between px-0.5 text-2xs font-semibold text-foreground/85">
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="size-1.5 rounded-full bg-primary" aria-hidden />
+                  <span>{props.terms.chiefLabel}</span>
+                </span>
                 <Badge variant="default">L1</Badge>
               </div>
               {props.chiefBot ? (
@@ -300,7 +305,7 @@ export function PelagoOrgPyramidStage(props: PyramidStageProps): React.JSX.Eleme
                 items={pyramidItems}
               />
             ) : (
-              <div className="mt-6 flex w-[clamp(300px,48cqi,560px)] flex-col items-center gap-2 rounded-xl border border-dashed border-border/90 bg-card/75 px-8 py-6 text-center shadow-xs">
+              <div className="pelago-empty-stage mt-6 flex w-[clamp(300px,48cqi,560px)] flex-col items-center gap-2 rounded-xl border border-border/80 px-8 py-6 text-center shadow-xs">
                 <p className="text-sm font-medium text-foreground">
                   {t('ztc.org.pyramid.noDeptsYet', 'No {{unit}} created yet', {
                     unit: props.terms.departmentLabel

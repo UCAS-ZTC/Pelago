@@ -54,12 +54,12 @@ export function PelagoHubIntegrationsPanel({
         }
       }}
       data-pelago-hub-integrations=""
-      className="w-full"
+      className="flex min-h-0 w-full flex-1 flex-col"
     >
-      <div className="mb-5 flex min-h-9 flex-wrap items-stretch justify-between gap-x-2 border-b border-border">
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
         <TabsList
-          variant="line"
-          size="header"
+          variant="default"
+          size="segmented"
           aria-label={t('ztc.hub.integrations.tabsAria', 'Tools and integrations sections')}
         >
           <TabsTrigger value="mcp">
@@ -80,7 +80,7 @@ export function PelagoHubIntegrationsPanel({
           </TabsTrigger>
         </TabsList>
 
-        <div className="flex flex-wrap items-center gap-1.5 py-1">
+        <div className="flex flex-wrap items-center gap-1.5">
           {subTab === 'mcp' && mcpSubPage ? (
             <Button type="button" size="xs" variant="ghost" onClick={() => onMcpSubPage(null)}>
               <ChevronLeft className="size-3.5" aria-hidden />
@@ -125,7 +125,7 @@ export function PelagoHubIntegrationsPanel({
       <TabsContent value="mcp">
         <div className="flex flex-col gap-5">
           {mcpSubPage ? null : (
-            <p className="text-xs text-muted-foreground">
+            <p className="max-w-[68ch] text-xs leading-relaxed text-muted-foreground">
               {hasMultipleHosts
                 ? t(
                     'ztc.hub.integrations.mcpDesc',
@@ -142,15 +142,7 @@ export function PelagoHubIntegrationsPanel({
       </TabsContent>
 
       <TabsContent value="providers">
-        <div className="flex flex-col gap-4">
-          <p className="text-xs text-muted-foreground">
-            {t(
-              'ztc.hub.integrations.providersDesc',
-              'Connect GitHub, GitLab, Bitbucket, Azure DevOps, Gitea, Linear, and Jira using your desktop workspace credentials. Connected providers automatically appear in Code → Issues & PRs.'
-            )}
-          </p>
-          <IntegrationsPane />
-        </div>
+        <IntegrationsPane />
       </TabsContent>
 
       <TabsContent value="im-bridge">

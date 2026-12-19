@@ -15,6 +15,8 @@ import type { ExecutionHostId } from '../../../../shared/execution-host/executio
 import type { ZtcEventRule } from '../../../../shared/ztc-events/ztc-event-types'
 import { ZtcEventRuleEditorDialog } from './ZtcEventRuleEditorDialog'
 import { ZtcEventRuleFlowCard } from './ZtcEventRuleFlowCard'
+import { buildZtcEventPresets, type ZtcRuleDraft } from './ZtcEventRulePresets'
+import { ZtcEventRulesEmptyStage } from './ZtcEventRulesEmptyStage'
 import { ZtcEventStreamTimelineCard } from './ZtcEventStreamTimelineCard'
 import { ZtcEventTraceSheet } from './ZtcEventTraceSheet'
 import { ZtcLocalWebhookCard } from './ZtcLocalWebhookCard'
@@ -49,6 +51,7 @@ export function ZtcEventsPanel({
   })
   const [editorOpen, setEditorOpen] = useState(false)
   const [editingRule, setEditingRule] = useState<ZtcEventRule | null>(null)
+  const [presetDraft, setPresetDraft] = useState<ZtcRuleDraft | null>(null)
   const [traceCorrelationId, setTraceCorrelationId] = useState<string | null>(null)
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
   const [busyScopes, setBusyScopes] = useState<ReadonlySet<string>>(() => new Set())
@@ -75,12 +78,14 @@ export function ZtcEventsPanel({
     setTraceCorrelationId(null)
     setEditorOpen(false)
     setEditingRule(null)
+    setPresetDraft(null)
   }
 
   const busy = busyScopes.has(scopeKey)
   const controlsDisabled = busy || offline
   const isCurrent = (callScope: string) => mountedRef.current && scopeKeyRef.current === callScope
   const botById = useMemo(() => new Map(bots.map((b) => [b.id, b])), [bots])
+  const starterPresets = useMemo(() => buildZtcEventPresets(bots[0]?.id ?? '', t), [bots, t])
 
   const runExclusive = async (fn: (callScope: string) => Promise<void>) => {
     const callScope = scopeKey
@@ -102,11 +107,19 @@ export function ZtcEventsPanel({
 
   const openNewRule = () => {
     setEditingRule(null)
+    setPresetDraft(null)
+    setEditorOpen(true)
+  }
+
+  const openPresetRule = (draft: ZtcRuleDraft) => {
+    setEditingRule(null)
+    setPresetDraft(draft)
     setEditorOpen(true)
   }
 
   const openEditRule = (rule: ZtcEventRule) => {
     setEditingRule(rule)
+    setPresetDraft(null)
     setEditorOpen(true)
   }
 
@@ -182,7 +195,7 @@ export function ZtcEventsPanel({
     })
 
   return (
-    <div className="@container flex flex-col gap-4">
+    <div className="@container flex min-h-0 flex-1 flex-col gap-4">
       {error ? (
         <div
           role="alert"
@@ -212,61 +225,53 @@ export function ZtcEventsPanel({
         </div>
       ) : null}
 
-      <div className="grid grid-cols-1 gap-4 @[56rem]:grid-cols-[minmax(0,1fr)_clamp(20.5rem,28%,30rem)] @[56rem]:items-start">
-        <div className="flex min-w-0 flex-col gap-4">
-          <section className="flex flex-col gap-3">
-            <div className="flex flex-wrap items-start justify-between gap-2">
-              <div className="min-w-0 space-y-0.5">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-sm font-semibold text-foreground">
+      <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 @[56rem]:grid-cols-[minmax(0,1fr)_clamp(22rem,28%,30rem)] @[56rem]:items-stretch">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-4">
+          <section className="flex min-h-0 flex-1 flex-col gap-3">
+            <div className="flex flex-col gap-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-2">
+                  <Zap className="size-3.5 shrink-0 text-primary" aria-hidden />
+                  <h2 className="truncate text-xs font-semibold tracking-tight text-foreground">
                     {t('ztc.events.rulesTitle', 'Result-Driven Event Rules')}
                   </h2>
                   <Badge variant="secondary">
                     <span className="tabular-nums">{rules.length}</span>
                   </Badge>
                 </div>
-                <p className="text-2xs text-muted-foreground">
-                  {t(
-                    'ztc.events.rulesDesc',
-                    'Route completed automations, bot turns, worker finishes, card clicks, and local webhooks based on structured JSON return values.'
-                  )}
-                </p>
+                <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="outline"
+                    disabled={controlsDisabled}
+                    onClick={() => void handleEmitTestEvent()}
+                  >
+                    <Play className="size-3" aria-hidden />
+                    <span>{t('ztc.events.emitTest', 'Emit Test Event')}</span>
+                  </Button>
+                  <Button type="button" size="xs" disabled={controlsDisabled} onClick={openNewRule}>
+                    <Plus className="size-3.5" aria-hidden />
+                    <span>{t('ztc.events.newRule', 'New Rule')}</span>
+                  </Button>
+                </div>
               </div>
-              <div className="flex shrink-0 flex-wrap items-center gap-1.5">
-                <Button
-                  type="button"
-                  size="xs"
-                  variant="outline"
-                  disabled={controlsDisabled}
-                  onClick={() => void handleEmitTestEvent()}
-                >
-                  <Play className="size-3" aria-hidden />
-                  <span>{t('ztc.events.emitTest', 'Emit Test Event')}</span>
-                </Button>
-                <Button type="button" size="xs" disabled={controlsDisabled} onClick={openNewRule}>
-                  <Plus className="size-3.5" aria-hidden />
-                  <span>{t('ztc.events.newRule', 'New Rule')}</span>
-                </Button>
-              </div>
+              <p className="max-w-[68ch] text-2xs leading-relaxed text-muted-foreground">
+                {t(
+                  'ztc.events.rulesDesc',
+                  'Route completed automations, bot turns, worker finishes, card clicks, and local webhooks based on structured JSON return values.'
+                )}
+              </p>
             </div>
 
             {rules.length === 0 ? (
-              <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-border bg-card/50 px-4 py-10 text-center">
-                <Zap className="size-6 text-muted-foreground/60" aria-hidden />
-                <div className="text-xs font-medium text-foreground">
-                  {t('ztc.events.noRulesTitle', 'No event rules yet')}
-                </div>
-                <div className="max-w-sm text-2xs text-muted-foreground">
-                  {t(
-                    'ztc.events.noRulesDesc',
-                    'Create a rule to automatically wake a specific bot or patch a live chart card when a task returns a matching result.'
-                  )}
-                </div>
-                <Button type="button" size="xs" disabled={controlsDisabled} onClick={openNewRule}>
-                  <Plus className="size-3.5" aria-hidden />
-                  <span>{t('ztc.events.createFirstRule', 'Create First Rule')}</span>
-                </Button>
-              </div>
+              <ZtcEventRulesEmptyStage
+                presets={starterPresets}
+                disabled={controlsDisabled}
+                onCreateRule={openNewRule}
+                onEmitTest={() => void handleEmitTestEvent()}
+                onSelectPreset={openPresetRule}
+              />
             ) : (
               <div className="flex flex-col gap-2.5">
                 {rules.map((rule) => (
@@ -301,6 +306,11 @@ export function ZtcEventsPanel({
           offline={offline}
           isCompanyDesk={isCompanyDesk}
           inShell={inShell}
+          fillHeight
+          ruleCount={rules.length}
+          webhookEnabled={Boolean(webhook?.enabled)}
+          emitDisabled={controlsDisabled}
+          onEmitTest={() => void handleEmitTestEvent()}
           onRefresh={() => void refresh()}
           onSelectEvent={setTraceCorrelationId}
         />
@@ -309,9 +319,13 @@ export function ZtcEventsPanel({
       <ZtcEventRuleEditorDialog
         open={editorOpen}
         editing={editingRule}
+        initialDraft={presetDraft}
         target={target}
         bots={bots}
-        onClose={() => setEditorOpen(false)}
+        onClose={() => {
+          setEditorOpen(false)
+          setPresetDraft(null)
+        }}
         onSaved={() => {
           if (isCurrent(scopeKey)) {
             void refresh()

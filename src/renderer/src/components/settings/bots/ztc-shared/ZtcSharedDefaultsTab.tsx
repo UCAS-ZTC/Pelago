@@ -1,7 +1,6 @@
 // Settings -> Bots -> Shared Bot Hub -> Skills & New Bot Defaults tab.
 import React, { useState } from 'react'
 import { toast } from 'sonner'
-import { Checkbox } from '@/components/ui/checkbox'
 import {
   Select,
   SelectContent,
@@ -29,29 +28,16 @@ import type {
   ZtcSharedSkillSummary
 } from '../../../../../../shared/ztc-bots/ztc-shared-defaults-schema'
 import { saveZtcSharedDefaults, type ZtcSharedRuntimeTarget } from './ztc-shared-bot-client'
+import {
+  formatRepoSkillLabel,
+  ZtcSharedDefaultsProjectsSection
+} from './ZtcSharedDefaultsProjectsSection'
 import { ZtcSharedDefaultsSkillsPool } from './ZtcSharedDefaultsSkillsPool'
+
+export { formatRepoSkillLabel }
 
 const FOLLOW_HOST_VALUE = '__follow_host__'
 const SAME_AS_CHATS_VALUE = '__same_as_chats__'
-
-function isDegenerateRepoLabel(value: string | undefined): boolean {
-  const trimmed = value?.trim() ?? ''
-  return !trimmed || trimmed === '.' || trimmed === '..'
-}
-
-export function formatRepoSkillLabel(repo: { id: string; displayName?: string; path: string }): string {
-  if (!isDegenerateRepoLabel(repo.displayName)) {
-    return repo.displayName!.trim()
-  }
-  const lastSegment = repo.path
-    .split(/[\\/]+/)
-    .findLast((segment) => segment && segment !== '.' && segment !== '..')
-  if (lastSegment) {
-    const cleaned = lastSegment.endsWith('.git') ? lastSegment.slice(0, -4) : lastSegment
-    return isDegenerateRepoLabel(cleaned) ? lastSegment : cleaned
-  }
-  return repo.id
-}
 
 export function ZtcSharedDefaultsTab({
   folder,
@@ -128,7 +114,7 @@ export function ZtcSharedDefaultsTab({
   }
 
   return (
-    <div className="space-y-5">
+    <div className="flex min-h-0 flex-1 flex-col gap-4">
       <ZtcSharedDefaultsSkillsPool
         folder={folder}
         sharedSkills={sharedSkills}
@@ -137,16 +123,32 @@ export function ZtcSharedDefaultsTab({
         onSkillsChanged={onSkillsChanged}
       />
 
-      <div
+      <section
         className={
           frameless
-            ? 'divide-y divide-border border-t border-border pt-1'
-            : 'divide-y divide-border rounded-lg border border-border bg-background px-3'
+            ? 'flex flex-col gap-4'
+            : 'divide-y divide-border rounded-xl border border-border bg-card px-4 pelago-surface-card'
         }
       >
-        <div className="grid grid-cols-1 divide-y divide-border @[72rem]/team-pane:grid-cols-2 @[72rem]/team-pane:gap-x-8 @[72rem]/team-pane:divide-y-0">
+        <div
+          className={
+            frameless
+              ? 'space-y-2.5 rounded-xl border border-border bg-card p-4 pelago-surface-card'
+              : 'divide-y divide-border'
+          }
+        >
+          {frameless ? (
+            <h3 className="text-2xs font-semibold tracking-wider text-muted-foreground uppercase">
+              {t('pelago.shared.defaults.coreTitle', 'Agent & Permissions')}
+            </h3>
+          ) : null}
+          <div className="grid grid-cols-1 divide-y divide-border @[72rem]/team-pane:grid-cols-2 @[72rem]/team-pane:gap-x-8 @[72rem]/team-pane:divide-y-0">
           <SettingsRow
-            className="gap-x-8 @[72rem]/team-pane:border-b @[72rem]/team-pane:border-border"
+            className={
+              frameless
+                ? 'gap-x-8 py-1.5'
+                : 'gap-x-8 @[72rem]/team-pane:border-b @[72rem]/team-pane:border-border'
+            }
             label={t('ztc.shared.defaults.defaultAgent', 'Default agent for new bots')}
             description={t(
               'ztc.shared.defaults.defaultAgentDesc',
@@ -185,7 +187,11 @@ export function ZtcSharedDefaultsTab({
           />
 
           <SettingsRow
-            className="gap-x-8 @[72rem]/team-pane:border-b @[72rem]/team-pane:border-border"
+            className={
+              frameless
+                ? 'gap-x-8 py-1.5'
+                : 'gap-x-8 @[72rem]/team-pane:border-b @[72rem]/team-pane:border-border'
+            }
             label={t('ztc.shared.defaults.defaultPermission', 'Default permission mode')}
             description={t(
               'ztc.shared.defaults.defaultPermissionDesc',
@@ -223,10 +229,33 @@ export function ZtcSharedDefaultsTab({
             }
           />
         </div>
+        </div>
 
-        <div className="grid grid-cols-1 divide-y divide-border @[72rem]/team-pane:grid-cols-2 @[72rem]/team-pane:gap-x-8 @[72rem]/team-pane:divide-y-0">
+        <div
+          className={
+            frameless
+              ? 'space-y-3 rounded-xl border border-border bg-card p-4 pelago-surface-card'
+              : 'divide-y divide-border'
+          }
+        >
+          {frameless ? (
+            <h3 className="text-2xs font-semibold tracking-wider text-muted-foreground uppercase">
+              {t('pelago.shared.defaults.integrationsTitle', 'Team Context & Integrations')}
+            </h3>
+          ) : null}
+          <div
+            className={
+              frameless
+                ? 'grid grid-cols-1 gap-2.5 @[72rem]/team-pane:grid-cols-2'
+                : 'grid grid-cols-1 divide-y divide-border @[72rem]/team-pane:grid-cols-2 @[72rem]/team-pane:gap-x-8 @[72rem]/team-pane:divide-y-0'
+            }
+          >
           <SettingsSwitchRow
-            className="gap-x-8 @[72rem]/team-pane:border-b @[72rem]/team-pane:border-border/70"
+            className={
+              frameless
+                ? 'rounded-lg border border-border/70 bg-muted/20 px-3.5 py-2.5 pelago-inset-well'
+                : 'gap-x-8 @[72rem]/team-pane:border-b @[72rem]/team-pane:border-border/70'
+            }
             label={t('ztc.shared.defaults.teamRoster', 'Inject compact Team Roster into every bot')}
             description={t(
               'ztc.shared.defaults.teamRosterDesc',
@@ -238,7 +267,11 @@ export function ZtcSharedDefaultsTab({
           />
 
           <SettingsSwitchRow
-            className="gap-x-8 @[72rem]/team-pane:border-b @[72rem]/team-pane:border-border/70"
+            className={
+              frameless
+                ? 'rounded-lg border border-border/70 bg-muted/20 px-3.5 py-2.5 pelago-inset-well'
+                : 'gap-x-8 @[72rem]/team-pane:border-b @[72rem]/team-pane:border-border/70'
+            }
             label={t('ztc.shared.defaults.hostMcp', 'Share Host MCP Servers by default')}
             description={t(
               'ztc.shared.defaults.hostMcpDesc',
@@ -252,7 +285,11 @@ export function ZtcSharedDefaultsTab({
           />
 
           <SettingsSwitchRow
-            className="gap-x-8"
+            className={
+              frameless
+                ? 'rounded-lg border border-border/70 bg-muted/20 px-3.5 py-2.5 pelago-inset-well'
+                : 'gap-x-8'
+            }
             label={t('ztc.shared.defaults.googleDefault', 'Share Host Google accounts by default')}
             description={t(
               'ztc.shared.defaults.googleDefaultDesc',
@@ -266,7 +303,11 @@ export function ZtcSharedDefaultsTab({
           />
 
           <SettingsSwitchRow
-            className="gap-x-8"
+            className={
+              frameless
+                ? 'rounded-lg border border-border/70 bg-muted/20 px-3.5 py-2.5 pelago-inset-well'
+                : 'gap-x-8'
+            }
             label={t(
               'ztc.shared.defaults.linkAllProjects',
               'Auto-link all local projects’ skills on new bots'
@@ -332,46 +373,18 @@ export function ZtcSharedDefaultsTab({
             </>
           ) : null}
         </div>
+        </div>
 
         {!defaults.linkAllLocalProjects && localRepos.length > 0 ? (
-          <div className="space-y-2 py-3">
-            <div>
-              <p className="text-sm font-medium text-foreground">
-                {t('ztc.shared.defaults.defaultSkillProjects', 'Default skill projects')}
-              </p>
-              <p className="text-xs text-muted-foreground">
-                {t(
-                  'ztc.shared.defaults.defaultSkillProjectsDesc',
-                  'Specific local projects whose skills are attached to every newly created bot.'
-                )}
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {localRepos.map((repo) => {
-                const checked = selectedProjects.has(repo.id)
-                return (
-                  <label
-                    key={repo.id}
-                    title={repo.path}
-                    className={
-                      checked
-                        ? 'flex min-w-0 max-w-full cursor-pointer items-center gap-2 rounded-lg border border-primary/50 bg-accent/60 px-2.5 py-1.5 text-xs font-medium text-accent-foreground transition-colors'
-                        : 'flex min-w-0 max-w-full cursor-pointer items-center gap-2 rounded-lg border border-input bg-muted/30 px-2.5 py-1.5 text-xs text-foreground transition-colors hover:bg-muted/55'
-                    }
-                  >
-                    <Checkbox
-                      checked={checked}
-                      disabled={controlsDisabled}
-                      onCheckedChange={(value) => toggleProject(repo.id, value === true)}
-                    />
-                    <span className="truncate">{formatRepoSkillLabel(repo)}</span>
-                  </label>
-                )
-              })}
-            </div>
-          </div>
+          <ZtcSharedDefaultsProjectsSection
+            repos={localRepos}
+            selectedProjects={selectedProjects}
+            frameless={frameless}
+            disabled={controlsDisabled}
+            onToggle={toggleProject}
+          />
         ) : null}
-      </div>
+      </section>
     </div>
   )
 }

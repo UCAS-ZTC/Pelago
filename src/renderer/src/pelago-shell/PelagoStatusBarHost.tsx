@@ -87,9 +87,7 @@ export function PelagoStatusBarHost({
 
   const isCompanyLean = workspaceTier === 'simple'
   const fallback =
-    isCompanyLean && style === 'floating' ? null : isCompanyLean && style === 'dock' ? (
-      <div className="h-[34px] min-h-[34px] shrink-0 bg-sidebar" />
-    ) : (
+    isCompanyLean && (style === 'floating' || style === 'dock') ? null : (
       <div className="h-6 min-h-[24px] shrink-0 border-t border-border bg-[var(--bg-titlebar,var(--card))]" />
     )
 

@@ -4,20 +4,13 @@ import { AlertTriangle, ChevronDown, ChevronRight, ShieldCheck, Sparkles } from 
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import {
-  fetchPelagoModelPolicy,
-  savePelagoModelPolicy
-} from '@/components/settings/bots/ztc-shared/pelago-model-registry-client'
+import { fetchPelagoModelPolicy, savePelagoModelPolicy } from '@/components/settings/bots/ztc-shared/pelago-model-registry-client'
 import type { ZtcSharedRuntimeTarget } from '@/components/settings/bots/ztc-shared/ztc-shared-bot-client'
 import { useTranslate } from '@/i18n/use-translate'
 import { runWithFinally } from '@/lib/run-with-finally'
 import { useAppStore } from '@/store/index'
 import type { Bot } from '../../../../shared/bot-types'
-import {
-  analyzePelagoFinopsRoi,
-  mergePelagoRoiPolicyPatch,
-  type PelagoFinopsRoiRecommendation
-} from '../../../../shared/ztc-bots/pelago-finops-roi'
+import { analyzePelagoFinopsRoi, mergePelagoRoiPolicyPatch, type PelagoFinopsRoiRecommendation } from '../../../../shared/ztc-bots/pelago-finops-roi'
 import type { PelagoDepartmentRecord } from '../../../../shared/ztc-bots/pelago-department-schema'
 import { ancestorDepartmentsOf } from '../../../../shared/ztc-bots/pelago-department-tree'
 import { resolveEffectiveModelPolicy } from '../../../../shared/ztc-bots/pelago-model-policy-resolution'
@@ -81,6 +74,7 @@ export function PelagoFinopsRoiCard({
   departments,
   offline = false,
   collapsible = false,
+  surface = 'inset',
   onPolicyApplied
 }: {
   summary: PelagoModelFinopsSummary
@@ -91,6 +85,7 @@ export function PelagoFinopsRoiCard({
   departments?: readonly PelagoDepartmentRecord[]
   offline?: boolean
   collapsible?: boolean
+  surface?: 'inset' | 'card'
   onPolicyApplied?: () => void
 }): React.JSX.Element | null {
   const t = useTranslate()
@@ -110,30 +105,22 @@ export function PelagoFinopsRoiCard({
 
   const mountedRef = useRef(true)
   const targetKeyRef = useRef(targetKey)
-  useLayoutEffect(() => {
-    targetKeyRef.current = targetKey
-  }, [targetKey])
+  useLayoutEffect(() => { targetKeyRef.current = targetKey }, [targetKey])
   useEffect(() => {
     mountedRef.current = true
-    return () => {
-      mountedRef.current = false
-    }
+    return () => { mountedRef.current = false }
   }, [])
 
   const effectiveMaxTierByBot = useMemo(
     () => buildEffectiveFinopsMaxTierByBot(bots, companyPolicy, departments, appliedBotIds),
     [appliedBotIds, bots, companyPolicy, departments]
   )
-
   const report = useMemo(
     () => analyzePelagoFinopsRoi(summary, effectiveMaxTierByBot, companyPolicy?.maxTier),
     [companyPolicy?.maxTier, effectiveMaxTierByBot, summary]
   )
-
   const hasVisibleContent = report.legacyHostMissingBreakdown || report.recommendations.length > 0
-  if (!hasVisibleContent && pending === null) {
-    return null
-  }
+  if (!hasVisibleContent && pending === null) { return null }
 
   const handleConfirmApply = async () => {
     if (!pending || applying || offline || pending.targetKey !== targetKey) {
@@ -226,14 +213,18 @@ export function PelagoFinopsRoiCard({
       {hasVisibleContent ? (
         <div
           data-pelago-finops-roi=""
-          className="rounded-lg border border-border bg-muted/25 px-3 py-2"
+          className={
+            surface === 'card'
+              ? 'rounded-xl border border-border bg-card p-4 pelago-surface-card'
+              : 'rounded-lg border border-border bg-muted/25 px-3 py-2'
+          }
         >
           {collapsible ? (
             <button
               type="button"
               aria-expanded={expanded}
               onClick={() => setExpanded((prev) => !prev)}
-              className="flex w-full items-center justify-between gap-2 text-left text-xs font-medium text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              className="flex w-full items-center justify-between gap-2 text-left text-xs font-semibold text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
             >
               <span className="inline-flex items-center gap-1.5">
                 <Sparkles className="size-3.5 shrink-0 text-primary" aria-hidden />
@@ -261,9 +252,9 @@ export function PelagoFinopsRoiCard({
           )}
 
           {expanded ? (
-            <div className="space-y-2 pt-2">
+            <div className="space-y-2.5 pt-3">
               {report.legacyHostMissingBreakdown ? (
-                <p className="rounded-md border border-dashed border-border px-2.5 py-2 text-2xs text-muted-foreground">
+                <p className="max-w-[72ch] rounded-lg border border-border/75 bg-muted/20 px-3 py-2 text-2xs leading-relaxed text-muted-foreground pelago-inset-well">
                   {t(
                     'pelago.finops.roi.legacyHostHint',
                     'Upgrade this remote host to Pelago v0.0.9 or newer to inspect per-employee tier ROI recommendations.'
@@ -281,10 +272,24 @@ export function PelagoFinopsRoiCard({
                   {report.recommendations.map((rec) => {
                     const name = botNameById.get(rec.botId) ?? rec.botId
                     if (rec.kind === 'frontier_overload') {
+                      const basisBadges = [
+                        rec.frontierMeasuredUsd > 0 &&
+                          t('pelago.finops.roi.basisMeasured', 'Measured: {{value}}', {
+                            value: formatFinopsUsd(rec.frontierMeasuredUsd)
+                          }),
+                        rec.frontierEstimatedUsd > 0 &&
+                          t('pelago.finops.roi.basisEstimated', 'Estimated: {{value}}', {
+                            value: formatFinopsUsd(rec.frontierEstimatedUsd)
+                          }),
+                        rec.frontierQuotaUnits > 0 &&
+                          t('pelago.finops.roi.basisQuota', 'Quota: {{value}}u', {
+                            value: rec.frontierQuotaUnits
+                          })
+                      ].filter((v): v is string => Boolean(v))
                       return (
                         <div
                           key={`frontier:${rec.botId}`}
-                          className="flex flex-col gap-2 rounded-lg border border-border bg-background/80 p-2.5"
+                          className="flex flex-col gap-2 rounded-lg border border-border/80 bg-muted/20 p-2.5 pelago-inset-well"
                         >
                           <div className="flex flex-wrap items-start justify-between gap-2">
                             <div className="min-w-0 flex-1 space-y-0.5">
@@ -298,7 +303,7 @@ export function PelagoFinopsRoiCard({
                                   </span>
                                 </Badge>
                               </div>
-                              <p className="text-2xs text-muted-foreground">
+                              <p className="max-w-[72ch] text-2xs leading-relaxed text-muted-foreground">
                                 {t(
                                   'pelago.finops.roi.frontierDesc',
                                   '{{frontier}} of {{total}} calls in {{days}}d ran on Frontier. Capping routed turns at Balanced helps contain routine spend.',
@@ -324,37 +329,13 @@ export function PelagoFinopsRoiCard({
                               <span>{t('pelago.finops.roi.applyBtn', 'Apply (Owner)')}</span>
                             </Button>
                           </div>
-                          {rec.frontierMeasuredUsd > 0 ||
-                          rec.frontierEstimatedUsd > 0 ||
-                          rec.frontierQuotaUnits > 0 ? (
+                          {basisBadges.length > 0 ? (
                             <div className="flex flex-wrap items-center gap-1.5 text-3xs text-muted-foreground tabular-nums">
-                              {rec.frontierMeasuredUsd > 0 ? (
-                                <Badge variant="outline">
-                                  <span>
-                                    {t('pelago.finops.roi.basisMeasured', 'Measured: {{value}}', {
-                                      value: formatFinopsUsd(rec.frontierMeasuredUsd)
-                                    })}
-                                  </span>
+                              {basisBadges.map((label) => (
+                                <Badge key={label} variant="outline">
+                                  <span>{label}</span>
                                 </Badge>
-                              ) : null}
-                              {rec.frontierEstimatedUsd > 0 ? (
-                                <Badge variant="outline">
-                                  <span>
-                                    {t('pelago.finops.roi.basisEstimated', 'Estimated: {{value}}', {
-                                      value: formatFinopsUsd(rec.frontierEstimatedUsd)
-                                    })}
-                                  </span>
-                                </Badge>
-                              ) : null}
-                              {rec.frontierQuotaUnits > 0 ? (
-                                <Badge variant="outline">
-                                  <span>
-                                    {t('pelago.finops.roi.basisQuota', 'Quota: {{value}}u', {
-                                      value: rec.frontierQuotaUnits
-                                    })}
-                                  </span>
-                                </Badge>
-                              ) : null}
+                              ))}
                             </div>
                           ) : null}
                         </div>
@@ -363,7 +344,7 @@ export function PelagoFinopsRoiCard({
                     return (
                       <div
                         key={`failover:${rec.botId}`}
-                        className="flex flex-wrap items-start justify-between gap-2 rounded-lg border border-border bg-background/80 p-2.5"
+                        className="flex flex-wrap items-start justify-between gap-2 rounded-lg border border-border/80 bg-muted/20 p-2.5 pelago-inset-well"
                       >
                         <div className="min-w-0 flex-1 space-y-0.5">
                           <div className="flex flex-wrap items-center gap-1.5 text-xs font-medium text-foreground">
@@ -377,7 +358,7 @@ export function PelagoFinopsRoiCard({
                               </span>
                             </Badge>
                           </div>
-                          <p className="text-2xs text-muted-foreground">
+                          <p className="max-w-[72ch] text-2xs leading-relaxed text-muted-foreground">
                             {t(
                               'pelago.finops.roi.failoverDesc',
                               '{{failovers}} of {{total}} calls failed over in {{days}}d. Check rate-limited provider accounts or reorder fallback chains.',

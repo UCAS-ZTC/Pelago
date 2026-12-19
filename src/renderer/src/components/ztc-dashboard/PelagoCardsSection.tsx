@@ -18,65 +18,12 @@ import type { ActiveDrillDown } from './ZtcCardDrillDownView'
 import { ZtcCardItem } from './ZtcCardItem'
 import { ZtcLiveOverviewGrid } from './ZtcLiveSummaryBlocks'
 import { pelagoCardKey } from './pelago-card-ordering'
+import { cardGridSpanClass, resolveAdaptiveCardsGridClass } from './pelago-cards-grid-layout'
 import { PELAGO_CARD_DRAG_MIME, usePelagoCardReorder } from './use-pelago-card-reorder'
 import type { ZtcCardsRuntimeTarget } from './ztc-cards-client'
 
 export const LEGACY_DEMO_CARD_ID = 'ztc-demo-command-metrics'
 export const PLAYBOOK_SAMPLE_CARD_TAG = 'playbook-sample'
-
-function resolveAdaptiveCardsGridClass(
-  cards: readonly ZtcCardRecord[],
-  companionSlotActive: boolean
-): string {
-  if (cards.length <= 1) {
-    return 'grid grid-cols-1 gap-3.5'
-  }
-  if (cards.length === 2) {
-    const stackTwo =
-      cards.some((c) => c.span === 'full') ||
-      (companionSlotActive && cards.some((c) => c.span === 2))
-    return stackTwo
-      ? 'grid grid-cols-1 gap-3.5'
-      : 'grid grid-cols-1 gap-3.5 @[46rem]/rail-page:grid-cols-2'
-  }
-  if (cards.length === 3) {
-    return 'grid grid-flow-dense grid-cols-1 gap-3.5 @[46rem]/rail-page:grid-cols-2 @[78rem]/rail-page:grid-cols-3'
-  }
-  return 'grid grid-flow-dense grid-cols-1 gap-3.5 @[46rem]/rail-page:grid-cols-2 @[78rem]/rail-page:grid-cols-3 @[104rem]/rail-page:grid-cols-4'
-}
-
-/** Simulates grid-flow-dense remainder before the final card so trailing orphans fill dead tracks. */
-function trailingCardSpanForCols(cards: readonly ZtcCardRecord[], cols: 2 | 3 | 4): 1 | 2 | 3 | 4 {
-  let filled = 0
-  for (let i = 0; i < cards.length - 1; i += 1) {
-    const span = cards[i]!.span
-    const width = span === 'full' ? cols : Math.min(cols, span)
-    filled = width === cols ? 0 : (filled + width) % cols
-  }
-  const rem = cols - filled
-  return rem === 4 ? 4 : rem === 3 ? 3 : rem === 2 ? 2 : 1
-}
-
-const SPAN_3 = ['', '@[78rem]/rail-page:col-span-1', '@[78rem]/rail-page:col-span-2', '@[78rem]/rail-page:col-span-3'] as const
-const SPAN_4 = ['', '@[104rem]/rail-page:col-span-1', '@[104rem]/rail-page:col-span-2', '@[104rem]/rail-page:col-span-3', '@[104rem]/rail-page:col-span-4'] as const
-
-function cardGridSpanClass(
-  card: ZtcCardRecord,
-  index: number,
-  cards: readonly ZtcCardRecord[]
-): string {
-  if (cards.length <= 1 || card.span === 'full') { return 'col-span-full' }
-  if (cards.length === 2) { return '' }
-  if (index !== cards.length - 1) { return card.span === 2 ? '@[46rem]/rail-page:col-span-2' : '' }
-  const s2 = trailingCardSpanForCols(cards, 2)
-  const s3 = Math.min(trailingCardSpanForCols(cards, 3), 3) as 1 | 2 | 3
-  const s4 = cards.length >= 4 ? trailingCardSpanForCols(cards, 4) : 0
-  return [
-    s2 === 2 ? '@[46rem]/rail-page:col-span-2' : '',
-    s3 > 1 ? SPAN_3[s3] : s2 === 2 ? SPAN_3[1] : '',
-    s4 > 1 ? SPAN_4[s4] : s4 === 1 && s3 > 1 ? SPAN_4[1] : ''
-  ].filter(Boolean).join(' ')
-}
 
 export function PelagoCardsSection({
   hostId,
@@ -99,6 +46,7 @@ export function PelagoCardsSection({
   companionSlotActive = false,
   onRefreshCards,
   onRemoveDemoCards,
+  onResetFilters,
   onRegenerateDigest,
   onAskChiefDigest,
   onScheduleDigestRoutine,
@@ -124,6 +72,7 @@ export function PelagoCardsSection({
   companionSlotActive?: boolean
   onRefreshCards: () => Promise<void>
   onRemoveDemoCards: () => void
+  onResetFilters?: () => void
   onRegenerateDigest?: (period: PelagoDigestPeriod, pinned: boolean) => void
   onAskChiefDigest?: (period: PelagoDigestPeriod) => void
   onScheduleDigestRoutine?: (period: PelagoDigestPeriod) => void
@@ -162,6 +111,18 @@ export function PelagoCardsSection({
     : filtersActive
       ? t('pelago.cards.reorderFiltered', 'Clear search or filters to reorder cards')
       : undefined
+
+  const canAcceptZoneDrop = (
+    event: React.DragEvent,
+    zone: 'pinned' | 'regular',
+    cardKey: string
+  ): boolean =>
+    Array.from(event.dataTransfer.types).includes(PELAGO_CARD_DRAG_MIME) &&
+    dragState?.zone === zone &&
+    dragState.key !== cardKey &&
+    !filtersActive &&
+    !reordering &&
+    !offline
 
   const renderZoneGrid = (zone: 'pinned' | 'regular', zoneCards: readonly ZtcCardRecord[]) => {
     const showReorder = zoneCards.length > 1
@@ -222,17 +183,7 @@ export function PelagoCardsSection({
                           setDropTarget(null)
                         },
                         onDragOver: (event) => {
-                          const hasMime = Array.from(event.dataTransfer.types).includes(
-                            PELAGO_CARD_DRAG_MIME
-                          )
-                          if (
-                            !hasMime ||
-                            dragState?.zone !== zone ||
-                            dragState.key === cardKey ||
-                            filtersActive ||
-                            reordering ||
-                            offline
-                          ) {
+                          if (!canAcceptZoneDrop(event, zone, cardKey)) {
                             return
                           }
                           event.preventDefault()
@@ -251,17 +202,7 @@ export function PelagoCardsSection({
                           }
                         },
                         onDrop: (event) => {
-                          const hasMime = Array.from(event.dataTransfer.types).includes(
-                            PELAGO_CARD_DRAG_MIME
-                          )
-                          if (
-                            hasMime &&
-                            dragState?.zone === zone &&
-                            dragState.key !== cardKey &&
-                            !filtersActive &&
-                            !reordering &&
-                            !offline
-                          ) {
+                          if (canAcceptZoneDrop(event, zone, cardKey) && dragState) {
                             event.preventDefault()
                             handleZoneDropByKey(zoneCards, dragState.key, cardKey)
                           }
@@ -337,11 +278,27 @@ export function PelagoCardsSection({
       ) : null}
 
       {cards.length > 0 && orderedFilteredCards.length === 0 ? (
-        <div className="flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border py-10 text-center">
-          <LayoutDashboard className="size-7 text-muted-foreground/60" />
-          <div className="text-sm font-medium text-foreground">
-            {t('ztc.commandCenter.emptyFilteredTitle', 'No cards match your filter')}
+        <div className="pelago-empty-stage flex flex-col items-center justify-center gap-3 rounded-xl border border-border/75 px-6 py-12 text-center">
+          <div className="flex size-11 items-center justify-center rounded-xl border border-border/75 bg-card text-muted-foreground shadow-xs">
+            <LayoutDashboard className="size-5" aria-hidden />
           </div>
+          <div className="space-y-1">
+            <div className="text-sm font-semibold text-foreground">
+              {t('ztc.commandCenter.emptyFilteredTitle', 'No cards match your filter')}
+            </div>
+            <p className="mx-auto max-w-[40ch] text-xs text-muted-foreground">
+              {t(
+                'pelago.cards.emptyFilteredDesc',
+                'Clear active search, employee, or tag filters to view all briefing cards.'
+              )}
+            </p>
+          </div>
+          {onResetFilters ? (
+            <Button type="button" size="sm" variant="outline" className="mt-0.5" onClick={onResetFilters}>
+              <RotateCcw className="size-3.5" aria-hidden />
+              <span>{t('pelago.cards.clearFilters', 'Clear filters')}</span>
+            </Button>
+          ) : null}
         </div>
       ) : orderedFilteredCards.length > 0 ? (
         <div className="flex flex-col gap-3.5">

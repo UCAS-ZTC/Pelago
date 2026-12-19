@@ -84,13 +84,13 @@ export function PelagoModelTierSlotsSection({
   }
 
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="min-w-0">
-          <h4 className="text-xs font-medium text-foreground">
+    <section className="space-y-3 rounded-xl border border-border bg-card p-4 pelago-surface-card">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="min-w-0 space-y-0.5">
+          <h4 className="text-sm font-semibold text-foreground">
             {t('ztc.modelRegistry.slotsHeading', 'Tier Primary & Fallback Chains')}
           </h4>
-          <p className="text-3xs text-muted-foreground">
+          <p className="max-w-[72ch] text-2xs leading-relaxed text-muted-foreground">
             {t(
               'ztc.modelRegistry.slotsSubheading',
               'Bots pick tiers by task; Pelago automatically walks down the chain across providers on rate limits.'
@@ -148,7 +148,7 @@ export function PelagoModelTierSlotsSection({
         ))}
       </div>
 
-      <div className="rounded-lg border border-border/80 bg-muted/20 px-2.5 py-2">
+      <div className="rounded-lg border border-border/75 bg-muted/20 px-3 py-2.5 pelago-inset-well">
         <button
           type="button"
           className="flex w-full items-center justify-between gap-2 text-left text-xs font-medium text-foreground"
@@ -188,6 +188,6 @@ export function PelagoModelTierSlotsSection({
           </div>
         ) : null}
       </div>
-    </div>
+    </section>
   )
 }

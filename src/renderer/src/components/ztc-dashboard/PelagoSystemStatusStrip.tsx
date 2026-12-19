@@ -58,11 +58,11 @@ export function PelagoSystemStatusStrip({
     const tiles = [
       {
         id: 'bots',
-        label: t('ztc.home.status.tileBots', 'Bots'),
+        label: t('ztc.home.status.tileBots', 'Employees'),
         value: String(botCount),
         badge: pendingApprovalCount > 0 ? pendingApprovalCount : null,
         icon: BotIcon,
-        iconClass: 'text-muted-foreground',
+        wellClass: 'bg-primary/10 text-primary',
         onClick: () => onNavigateSection('org')
       },
       {
@@ -71,7 +71,7 @@ export function PelagoSystemStatusStrip({
         value: mcpLoading ? '…' : String(mcpCount),
         badge: null,
         icon: Plug,
-        iconClass: 'text-muted-foreground',
+        wellClass: 'bg-ztc-chart-2/12 text-ztc-chart-2',
         onClick: () => onNavigateSection('integrations')
       },
       {
@@ -80,7 +80,7 @@ export function PelagoSystemStatusStrip({
         value: String(activeRuleCount),
         badge: null,
         icon: Zap,
-        iconClass: 'text-muted-foreground',
+        wellClass: 'bg-ztc-chart-3/12 text-ztc-chart-3',
         onClick: () => onNavigateSection('events')
       },
       {
@@ -89,7 +89,7 @@ export function PelagoSystemStatusStrip({
         value: String(recentEventCount),
         badge: null,
         icon: Activity,
-        iconClass: 'text-muted-foreground',
+        wellClass: 'bg-ztc-chart-4/12 text-ztc-chart-4',
         onClick: () => onNavigateSection('events')
       }
     ]
@@ -103,15 +103,20 @@ export function PelagoSystemStatusStrip({
                 key={tile.id}
                 type="button"
                 onClick={tile.onClick}
-                className="flex flex-col gap-1 rounded-xl border border-border bg-card px-3 py-2.5 text-left shadow-xs transition-colors outline-none hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
+                className="pelago-surface-card flex cursor-pointer items-center gap-2.5 rounded-xl border border-border bg-card px-3 py-2.5 text-left shadow-xs transition-colors outline-none hover:border-primary/35 hover:bg-accent/55 focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
               >
-                <span className="flex w-full items-center justify-between gap-1 text-3xs text-muted-foreground">
-                  <span className="truncate">{tile.label}</span>
-                  <Icon className={`size-3.5 shrink-0 ${tile.iconClass}`} aria-hidden />
+                <span
+                  className={`flex size-7 shrink-0 items-center justify-center rounded-lg ${tile.wellClass}`}
+                  aria-hidden
+                >
+                  <Icon className="size-3.5" />
                 </span>
-                <span className="flex items-center gap-1.5 text-base leading-tight font-semibold text-foreground tabular-nums">
-                  <span>{tile.value}</span>
-                  {tile.badge !== null ? <Badge variant="default">{tile.badge}</Badge> : null}
+                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <span className="truncate text-3xs text-muted-foreground">{tile.label}</span>
+                  <span className="flex items-center gap-1.5 text-base leading-tight font-semibold text-foreground tabular-nums">
+                    <span>{tile.value}</span>
+                    {tile.badge !== null ? <Badge variant="default">{tile.badge}</Badge> : null}
+                  </span>
                 </span>
               </button>
             )
@@ -165,7 +170,9 @@ export function PelagoSystemStatusStrip({
 
       <Button size="xs" variant="ghost" onClick={() => onNavigateSection('shared')}>
         <BotIcon className="size-3.5 text-muted-foreground" />
-        <span>{t('ztc.commandCenter.readiness.bots', '{{count}} Bots', { count: botCount })}</span>
+        <span>
+          {t('ztc.commandCenter.readiness.bots', '{{count}} employees', { count: botCount })}
+        </span>
       </Button>
 
       <Button size="xs" variant="ghost" onClick={() => onNavigateSection('integrations')}>

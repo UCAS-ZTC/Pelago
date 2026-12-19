@@ -1,12 +1,11 @@
-// Serene 3-pill default status bar for Simple mode (AI usage · Host connection · Needs-You alerts + pinned More/Mode popover).
+// Serene 24px compact status bar for Simple mode (AI usage · Company pulse · Host · Floating Terminal · Mode menu).
 import React from 'react'
-import { Bell, CheckCircle2, Gauge, Laptop } from 'lucide-react'
-import { navigateFromRail } from '@/components/app-rail/app-rail-navigation'
-import { usePelagoPublishedAttention } from '@/components/app-rail/use-pelago-rail-attention'
-import { leaveSettingsThen } from '@/components/settings/page/settings-leave-guard'
+import { Gauge, Laptop } from 'lucide-react'
 import { lazyWithRetry } from '@/app-shell/startup/lazy-with-retry'
+import { leaveSettingsThen } from '@/components/settings/page/settings-leave-guard'
 import { useTranslate } from '@/i18n/use-translate'
-import { cn } from '@/lib/class-names'
+import { PelagoBottomBarPulse } from '@/pelago-shell/PelagoBottomBarPulse'
+import { DockFloatingTerminalButton } from '@/pelago-shell/PelagoQuotaDockPills'
 import { useAppStore } from '@/store/index'
 import { isOwnedSshTargetId } from '../../../../shared/execution-host/execution-host'
 import { isListedRemoteServer } from '../../../../shared/remote-runtime/host-catalog/runtime-environments'
@@ -42,21 +41,10 @@ export function PelagoCompactStatusBar({
   onContextMenuCapture: React.MouseEventHandler<HTMLDivElement>
 }): React.JSX.Element {
   const t = useTranslate()
-  const attention = usePelagoPublishedAttention()
   const hasRemoteHosts = useAppStore(
     (s) =>
       hasUserManagedSshTarget(s.sshTargetLabels) || s.runtimeEnvironments.some(isListedRemoteServer)
   )
-
-  const openHomeInbox = () => {
-    navigateFromRail(() => {
-      const s = useAppStore.getState()
-      if (s.activeView === 'settings') {
-        s.closeSettingsPage()
-      }
-      useAppStore.getState().openZtcDashboardPage('cards')
-    })
-  }
 
   const openSettingsPane = (pane: 'servers' | 'models') => {
     void leaveSettingsThen(
@@ -83,8 +71,6 @@ export function PelagoCompactStatusBar({
     </button>
   )
 
-  const needsYouCount = attention.homeNeedsYou
-
   return (
     <div
       data-orca-status-bar=""
@@ -92,28 +78,30 @@ export function PelagoCompactStatusBar({
       className="relative flex h-6 min-h-[24px] shrink-0 items-center gap-3 overflow-clip border-t border-border bg-[var(--bg-titlebar,var(--card))] px-3 text-xs whitespace-nowrap select-none [overflow-clip-margin:3px]"
       onContextMenuCapture={onContextMenuCapture}
     >
-      {!controller.hasEnabledExternalUsageProviders ? (
-        <button
-          type="button"
-          data-pelago-model-fabric-pill=""
-          onClick={() => openSettingsPane('models')}
-          className="inline-flex h-[18px] shrink-0 cursor-pointer items-center gap-1 rounded px-1.5 text-3xs font-medium whitespace-nowrap text-foreground outline-none transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <Gauge className="size-3 shrink-0 text-primary" aria-hidden />
-          <span className="shrink-0 whitespace-nowrap">
-            {t('pelago.quotaBar.modelFabric', 'Model Fabric')}
-          </span>
-        </button>
-      ) : null}
+      <div className="flex min-w-0 flex-1 items-center gap-2">
+        {!controller.hasEnabledExternalUsageProviders ? (
+          <button
+            type="button"
+            data-pelago-model-fabric-pill=""
+            title={t('pelago.quotaBar.openModelsTip', 'Open Model Routing & Tier Policy')}
+            onClick={() => openSettingsPane('models')}
+            className="inline-flex h-[18px] shrink-0 cursor-pointer items-center gap-1 rounded px-1.5 text-3xs font-medium whitespace-nowrap text-foreground outline-none transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <Gauge className="size-3 shrink-0 text-primary" aria-hidden />
+            <span className="shrink-0 whitespace-nowrap">
+              {t('pelago.quotaBar.modelFabric', 'Model Fabric')}
+            </span>
+          </button>
+        ) : null}
+        <StatusBarUsageArea controller={controller} />
+      </div>
 
-      {/* Pill 1: Aggregated AI provider usage & account switcher */}
-      <StatusBarUsageArea controller={controller} />
-
-      {/* Scrollable middle pills so narrow windows never clip the pinned right mode switcher */}
-      <div className="flex min-w-0 items-center overflow-x-auto scrollbar-none">
-        <div className="flex w-max items-center gap-2">
-          {/* Pill 2: Host / Remote connection status (honors showSsh preference) */}
-          {controller.showSsh ? (
+      <div className="flex min-w-0 shrink-0 items-center">
+        <PelagoBottomBarPulse
+          variant="compact"
+          showHost={controller.showSsh}
+          hasRemoteHosts={hasRemoteHosts}
+          hostNode={
             hasRemoteHosts ? (
               <React.Suspense fallback={localHostButton}>
                 <SshStatusSegment />
@@ -121,46 +109,26 @@ export function PelagoCompactStatusBar({
             ) : (
               localHostButton
             )
-          ) : null}
-
-          {/* Pill 3: Unified Needs-You attention summary */}
-          <button
-            type="button"
-            onClick={openHomeInbox}
-            data-pelago-statusbar-attention=""
-            className={cn(
-              'inline-flex h-[18px] cursor-pointer items-center gap-1 rounded px-1.5 text-3xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring',
-              needsYouCount > 0
-                ? 'bg-accent text-accent-foreground hover:bg-accent/80'
-                : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'
-            )}
-          >
-            {needsYouCount > 0 ? (
-              <>
-                <Bell className="size-3 shrink-0 text-primary" aria-hidden />
-                <span className="tabular-nums">
-                  {t('ztc.statusBar.needsYouCount', 'Needs You ({{count}})', {
-                    count: needsYouCount
-                  })}
-                </span>
-              </>
-            ) : (
-              <>
-                <CheckCircle2 className="size-3 shrink-0 text-muted-foreground/80" aria-hidden />
-                <span>{t('ztc.statusBar.allClear', 'All clear')}</span>
-              </>
-            )}
-          </button>
-        </div>
+          }
+        />
       </div>
 
-      {/* Pinned outside scroll strip so active cleanup, alerts, and mode switch stay reachable */}
-      <WorkspaceCleanupStatusChip />
-      <StatusBarAttentionPill />
-      <PelagoStatusBarModeMenu
-        showFloatingTerminalToggle={controller.showFloatingTerminalToggle}
-        showFloatingWorkspaceAttentionDot={controller.showFloatingWorkspaceAttentionDot}
-      />
+      <div className="flex shrink-0 items-center gap-1.5">
+        {controller.showFloatingTerminalToggle ? (
+          <DockFloatingTerminalButton
+            actionLabel={controller.floatingTerminalActionLabel}
+            shortcut={controller.floatingTerminalShortcut}
+            showAttentionDot={controller.showFloatingWorkspaceAttentionDot}
+            variant="compact"
+          />
+        ) : null}
+        <WorkspaceCleanupStatusChip />
+        <StatusBarAttentionPill />
+        <PelagoStatusBarModeMenu
+          showFloatingTerminalToggle={controller.showFloatingTerminalToggle}
+          showFloatingWorkspaceAttentionDot={controller.showFloatingWorkspaceAttentionDot}
+        />
+      </div>
 
       <StatusBarVisibilityMenu controller={controller} />
     </div>

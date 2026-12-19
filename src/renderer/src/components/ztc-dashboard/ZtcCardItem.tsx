@@ -195,8 +195,8 @@ export function ZtcCardItem({
       onDragLeave={reorder ? reorder.onDragLeave : undefined}
       onDrop={reorder ? reorder.onDrop : undefined}
       className={cn(
-        'h-full rounded-xl transition-shadow',
-        card.pinned && 'border-t-2 border-t-border',
+        'pelago-surface-card h-full overflow-hidden rounded-xl transition-shadow',
+        card.pinned && 'border-t-2 border-t-primary/70',
         reorder?.isDropTarget && 'ring-2 ring-ring'
       )}
     >

@@ -13,8 +13,8 @@ import { chunkBalancedPyramidRows, usePelagoOrgSearchJump } from './pelago-org-p
 
 export const DRAG_MIME_BOT = 'application/x-pelago-bot'
 export const DRAG_MIME_DEPT = 'application/x-pelago-dept'
-export const PYRAMID_CONNECTOR_BG = 'bg-foreground/20 dark:bg-foreground/25'
-export const PYRAMID_CONNECTOR_BORDER = 'border-foreground/20 dark:border-foreground/25'
+export const PYRAMID_CONNECTOR_BG = 'bg-foreground/25 dark:bg-foreground/30'
+export const PYRAMID_CONNECTOR_BORDER = 'border-foreground/25 dark:border-foreground/30'
 
 export type PyramidTaskBadge = { active: number; stalled: number }
 
@@ -83,12 +83,14 @@ export function PyramidEmployeePill({
       onBlur={() => onHover(null)}
       className={cn(
         'group flex w-full min-w-0 items-center gap-2 rounded-md border px-2 py-1.5 text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none',
-        isHead ? 'bg-muted/45' : 'bg-card',
+        isHead ? 'bg-primary/[0.045]' : 'bg-card',
         selected || isJumped
           ? 'border-primary bg-primary/10 ring-1 ring-primary/40'
           : highlighted || isSearchMatch
             ? 'border-primary/70 bg-primary/5'
-            : 'border-border/80 hover:border-foreground/25 hover:bg-accent',
+            : isHead
+              ? 'border-primary/25 hover:border-primary/45 hover:bg-accent/70'
+              : 'border-border/80 hover:border-foreground/25 hover:bg-accent',
         draggable ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'
       )}
     >
@@ -203,7 +205,7 @@ export function PyramidChildrenRow({
             <div
               className={cn(
                 rowIndex === 0 ? 'h-5' : 'h-3',
-                'w-px',
+                'w-0.5',
                 rowHighlighted ? 'bg-primary' : PYRAMID_CONNECTOR_BG
               )}
             />
@@ -217,19 +219,19 @@ export function PyramidChildrenRow({
                       <div
                         aria-hidden
                         className={cn(
-                          'pointer-events-none absolute top-0 h-px',
+                          'pointer-events-none absolute top-0 h-0.5',
                           PYRAMID_CONNECTOR_BG,
                           isFirst
-                            ? 'right-0 left-1/2'
+                            ? 'right-0 left-[calc(50%-1px)]'
                             : isLast
-                              ? 'right-1/2 left-0'
+                              ? 'right-[calc(50%-1px)] left-0'
                               : 'right-0 left-0'
                         )}
                       />
                     ) : null}
                     <div
                       className={cn(
-                        'h-5 w-px',
+                        'h-5 w-0.5',
                         item.highlighted ? 'bg-primary' : PYRAMID_CONNECTOR_BG
                       )}
                     />

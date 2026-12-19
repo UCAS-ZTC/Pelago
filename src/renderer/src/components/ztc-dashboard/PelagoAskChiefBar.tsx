@@ -61,18 +61,21 @@ export function PelagoAskChiefBar({
   }, [])
 
   const quickPrompts = [
-    t(
-      'ztc.home.askChief.chipSummary',
-      'Summarize today’s progress across all bots and highlight any blockers.'
-    ),
-    t(
-      'ztc.home.askChief.chipEventRule',
-      'Create an event rule that notifies you whenever any subordinate task fails.'
-    ),
-    t(
-      'ztc.home.askChief.chipSharedSoul',
-      'Review our team shared instructions and suggest improvements for consistency.'
-    )
+    {
+      id: 'summary',
+      label: t('pelago.home.askChief.chipSummaryShort', 'Daily summary & blockers'),
+      prompt: t('ztc.home.askChief.chipSummary', 'Summarize today’s progress across employees and highlight active blockers.')
+    },
+    {
+      id: 'event-rule',
+      label: t('pelago.home.askChief.chipEventRuleShort', 'Failure alert rule'),
+      prompt: t('ztc.home.askChief.chipEventRule', 'Create an event rule that notifies you whenever any subordinate task fails.')
+    },
+    {
+      id: 'shared-soul',
+      label: t('pelago.home.askChief.chipSharedSoulShort', 'Audit shared instructions'),
+      prompt: t('ztc.home.askChief.chipSharedSoul', 'Review our team shared instructions and suggest improvements for consistency.')
+    }
   ]
 
   const handleResumeChief = async () => {
@@ -194,9 +197,9 @@ export function PelagoAskChiefBar({
 
   if (!chiefBot) {
     return (
-      <div className="flex flex-col gap-4 rounded-xl border border-border bg-card p-4 shadow-xs sm:p-5">
+      <div className="pelago-hero-card flex h-full flex-col justify-between gap-4 rounded-xl border border-primary/20 bg-card p-4 shadow-xs sm:p-5">
         <div className="flex min-w-0 items-start gap-3">
-          <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-foreground">
+          <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
             <Crown className="size-4" aria-hidden />
           </div>
           <div className="min-w-0 space-y-1">
@@ -238,11 +241,21 @@ export function PelagoAskChiefBar({
     )
   }
 
+  const modeTabClass = (active: boolean) =>
+    active
+      ? 'rounded-md bg-card px-2 py-0.5 text-2xs font-medium text-foreground shadow-2xs transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none dark:bg-secondary dark:ring-1 dark:ring-border/80'
+      : 'rounded-md px-2 py-0.5 text-2xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none'
+
   return (
-    <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4 shadow-xs sm:p-5">
+    <div className="pelago-hero-card flex h-full flex-col gap-3.5 rounded-xl border border-primary/20 bg-card p-4 shadow-xs sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2 text-xs font-medium text-foreground">
-          <Crown className="size-3.5 text-ztc-chart-3" />
+        <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
+          <span
+            className="flex size-6 shrink-0 items-center justify-center rounded-lg bg-ztc-chart-3/12 text-ztc-chart-3"
+            aria-hidden
+          >
+            <Crown className="size-3.5" />
+          </span>
           <span>
             {t('ztc.home.askChief.heading', 'Direct {{label}} · {{name}}', {
               label: terms.chiefLabel,
@@ -255,23 +268,25 @@ export function PelagoAskChiefBar({
             </Badge>
           ) : null}
         </div>
-        <div className="flex items-center gap-1">
-          <Button
-            size="xs"
-            aria-pressed={mode === 'chat'}
-            variant={mode === 'chat' ? 'secondary' : 'ghost'}
-            onClick={() => setMode('chat')}
-          >
-            {t('ztc.home.askChief.modeChat', 'Chat')}
-          </Button>
-          <Button
-            size="xs"
-            aria-pressed={mode === 'dispatch'}
-            variant={mode === 'dispatch' ? 'secondary' : 'ghost'}
-            onClick={() => setMode('dispatch')}
-          >
-            {t('ztc.home.askChief.modeDispatch', 'Supervised Dispatch')}
-          </Button>
+        <div className="flex items-center gap-1.5">
+          <div className="inline-flex items-center gap-0.5 rounded-lg border border-border/65 bg-muted/45 p-0.5">
+            <button
+              type="button"
+              aria-pressed={mode === 'chat'}
+              onClick={() => setMode('chat')}
+              className={modeTabClass(mode === 'chat')}
+            >
+              {t('ztc.home.askChief.modeChat', 'Chat')}
+            </button>
+            <button
+              type="button"
+              aria-pressed={mode === 'dispatch'}
+              onClick={() => setMode('dispatch')}
+              className={modeTabClass(mode === 'dispatch')}
+            >
+              {t('ztc.home.askChief.modeDispatch', 'Supervised Dispatch')}
+            </button>
+          </div>
           {!topBarMounted ? (
             <Button size="xs" variant="ghost" onClick={() => openModal('worktree-palette')}>
               <Search className="size-3" />
@@ -358,15 +373,17 @@ export function PelagoAskChiefBar({
 
       <div className="flex flex-wrap items-center gap-1.5">
         {quickPrompts.map((chip) => (
-          <Button
-            key={chip}
-            size="xs"
-            variant="outline"
+          <button
+            key={chip.id}
+            type="button"
             disabled={submitting}
-            onClick={() => setPrompt(chip)}
+            title={chip.prompt}
+            onClick={() => setPrompt(chip.prompt)}
+            className="inline-flex max-w-full cursor-pointer items-center gap-1.5 rounded-full border border-border/75 bg-muted/40 px-2.5 py-1 text-2xs font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:bg-primary/10 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-none"
           >
-            <span className="max-w-[min(28rem,100%)] truncate">{chip}</span>
-          </Button>
+            <Sparkles className="size-2.5 shrink-0 text-primary/75" aria-hidden />
+            <span className="truncate">{chip.label}</span>
+          </button>
         ))}
       </div>
     </div>

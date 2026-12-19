@@ -78,6 +78,7 @@ export function PelagoModelRoutingRoiStrip({
       companyPolicy={companyPolicy}
       offline={offline}
       collapsible
+      surface="card"
       onPolicyApplied={() => setLocalRefresh((n) => n + 1)}
     />
   )

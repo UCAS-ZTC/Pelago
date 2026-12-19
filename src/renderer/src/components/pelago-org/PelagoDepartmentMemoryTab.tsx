@@ -19,11 +19,13 @@ export function PelagoDepartmentMemoryTab({
   deptId,
   deptName,
   target,
+  fillHeight = false,
   onDirtyChange
 }: {
   deptId: string
   deptName: string
   target: PelagoOrgRpcTarget
+  fillHeight?: boolean
   onDirtyChange?: (dirty: boolean) => void
 }): React.JSX.Element {
   const t = useTranslate()
@@ -144,13 +146,14 @@ export function PelagoDepartmentMemoryTab({
 
   // Block editing/saving while load failed so stale empty state can never overwrite remote MEMORY.md.
   const editorLocked = loading || saving || loadError !== null
+  const lineCount = text.length === 0 ? 0 : text.split(/\r?\n/).length
 
   return (
     <div
       data-pelago-unsaved-dirty={dirty ? 'true' : undefined}
-      className="flex flex-col gap-2.5 pt-3"
+      className={fillHeight ? 'flex min-h-0 flex-1 flex-col gap-3 pt-3' : 'flex flex-col gap-2.5 pt-3'}
     >
-      <p className="text-2xs text-muted-foreground">
+      <p className="max-w-[72ch] text-2xs leading-relaxed text-muted-foreground">
         {t(
           'ztc.org.dept.memoryDesc',
           'Scoped shared MEMORY.md injected only into members of {{name}} (saves tokens and prevents cross-department noise).',
@@ -226,19 +229,48 @@ export function PelagoDepartmentMemoryTab({
       </Label>
       <Textarea
         id={textareaId}
-        rows={12}
+        variant={fillHeight ? 'code' : undefined}
+        rows={fillHeight ? undefined : 12}
         disabled={editorLocked}
         value={text}
         onChange={(e) => {
           textRef.current = e.target.value
           setText(e.target.value)
         }}
+        className={fillHeight ? 'min-h-[clamp(12rem,34dvh,18rem)] flex-1 resize-none' : undefined}
         placeholder={t(
           'ztc.org.dept.memoryPlaceholder',
           'e.g. Brand voice guidelines, platform taboo words, reusable checklists, weekly targets…'
         )}
       />
-      <div className="flex justify-end">
+      <div
+        className={
+          fillHeight
+            ? 'flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-3'
+            : 'flex justify-end'
+        }
+      >
+        {fillHeight ? (
+          <div className="flex items-center gap-2 text-3xs tabular-nums">
+            <span className="rounded-md bg-muted/60 px-2 py-0.5 font-mono text-muted-foreground">
+              {t('pelago.shared.soul.stats', '{{lines}} lines · {{chars}} chars', {
+                lines: lineCount,
+                chars: text.length
+              })}
+            </span>
+            <span
+              className={
+                dirty
+                  ? 'rounded-md border border-[var(--status-warning-border)] bg-[var(--status-warning-background)] px-2 py-0.5 font-medium text-foreground'
+                  : 'rounded-md border border-border/70 bg-card px-2 py-0.5 font-medium text-muted-foreground'
+              }
+            >
+              {dirty
+                ? t('pelago.shared.soul.unsaved', 'Unsaved')
+                : t('pelago.shared.soul.saved', 'Saved')}
+            </span>
+          </div>
+        ) : null}
         <Button type="button" size="sm" disabled={editorLocked} onClick={() => void handleSave()}>
           {saving ? <Loader2 className="size-3.5 animate-spin" /> : null}
           <span>{t('ztc.org.dept.saveMemory', 'Save Department Memory')}</span>

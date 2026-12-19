@@ -51,6 +51,23 @@ export function PelagoTopBarSubNav({
           ? '[mask-image:linear-gradient(to_right,black_calc(100%-1.25rem),transparent)]'
           : undefined
 
+  const tabButtons = tabs.map((tab) => (
+    <button
+      key={tab.id}
+      type="button"
+      aria-current={tab.active ? 'page' : undefined}
+      onClick={tab.onClick}
+      className={cn(
+        'inline-flex h-6 cursor-pointer items-center rounded-md px-2.5 text-2xs font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring',
+        tab.active
+          ? 'bg-card text-foreground shadow-2xs dark:bg-sidebar-accent dark:text-sidebar-accent-foreground'
+          : 'text-sidebar-foreground/70 hover:text-sidebar-foreground'
+      )}
+    >
+      {tab.label}
+    </button>
+  ))
+
   return (
     <nav
       ref={navRef}
@@ -61,31 +78,21 @@ export function PelagoTopBarSubNav({
       className={cn(
         'scrollbar-none flex items-center overflow-x-auto text-sidebar-foreground',
         isInline
-          ? 'ml-1 min-w-0 gap-0.5 rounded-lg border border-sidebar-border/80 bg-sidebar-foreground/5 p-0.5'
+          ? 'ml-1 h-7 min-w-0 gap-0.5 rounded-lg bg-sidebar-foreground/[0.06] p-0.5'
           : cn(
-              'gap-1 border-b border-sidebar-border bg-sidebar px-3 py-1.5',
+              'border-b border-sidebar-border bg-sidebar px-3 py-1.5',
               !isEngineeringMode && 'sm:border-b-0'
             ),
         maskClass
       )}
     >
-      {tabs.map((tab) => (
-        <button
-          key={tab.id}
-          type="button"
-          aria-current={tab.active ? 'page' : undefined}
-          onClick={tab.onClick}
-          className={cn(
-            'rounded-md text-2xs font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring',
-            isInline ? 'px-2 py-0.5' : 'px-2.5 py-1',
-            tab.active
-              ? 'bg-sidebar-accent text-sidebar-accent-foreground shadow-2xs'
-              : 'text-sidebar-foreground/70 hover:text-sidebar-foreground'
-          )}
-        >
-          {tab.label}
-        </button>
-      ))}
+      {isInline ? (
+        tabButtons
+      ) : (
+        <div className="inline-flex h-7 items-center gap-0.5 rounded-lg bg-sidebar-foreground/[0.06] p-0.5">
+          {tabButtons}
+        </div>
+      )}
     </nav>
   )
 }

@@ -17,6 +17,7 @@ import { PelagoPipelineBlueprintsStrip } from './PelagoPipelineBlueprintsStrip'
 import { PelagoPipelineCard } from './PelagoPipelineCard'
 import { PelagoPipelinesOverlays } from './PelagoPipelinesOverlays'
 import {
+  PelagoPipelinesEmptyCard,
   PelagoPipelinesNarrowRunSheet,
   PelagoPipelinesToolbar
 } from './PelagoPipelinesPanelChrome'
@@ -149,7 +150,14 @@ function PelagoPipelinesWorkspace({
     return map
   }, [runs])
 
+  const enabledPipelineCount = useMemo(
+    () => pipelines.filter((p) => p.enabled).length,
+    [pipelines]
+  )
   const showBlueprints = blueprintsExpanded ?? pipelines.length === 0
+
+  const openNewComposer = () =>
+    setComposerState((prev) => ({ open: true, editing: null, draft: null, key: prev.key + 1 }))
 
   const handleInspectRun = (runId: string | null) => {
     setSelectedRunId(runId)
@@ -183,16 +191,18 @@ function PelagoPipelinesWorkspace({
 
   if (unsupported) {
     return (
-      <div className="rounded-xl border bg-card p-6 text-center text-xs text-muted-foreground">
-        {t(
-          'pelago.pipelines.legacyHostUnsupported',
-          'This remote host is running an older version without SOP Pipelines support. Upgrade the host to enable Pipelines.'
-        )}
+      <div className="pelago-surface-card rounded-xl border bg-card p-6 text-center text-xs text-muted-foreground shadow-xs">
+        <p className="mx-auto max-w-[68ch] leading-relaxed">
+          {t(
+            'pelago.pipelines.legacyHostUnsupported',
+            'This remote host is running an older version without SOP Pipelines support. Upgrade the host to enable Pipelines.'
+          )}
+        </p>
       </div>
     )
   }
 
-  const renderTrajectoryPanel = () => (
+  const renderTrajectoryPanel = (fillHeight = false) => (
     <PelagoRunTrajectoryPanel
       runs={runs}
       selectedRunId={selectedRunId}
@@ -200,6 +210,9 @@ function PelagoPipelinesWorkspace({
       hostId={hostId}
       target={target}
       offline={offline}
+      fillHeight={fillHeight}
+      totalPipelines={pipelines.length}
+      enabledPipelines={enabledPipelineCount}
       onSelectRun={(id) => {
         setSelectedRunId(id)
         if (!id) {
@@ -215,14 +228,14 @@ function PelagoPipelinesWorkspace({
   )
 
   return (
-    <div ref={containerRef} className="@container flex min-w-0 flex-col gap-4">
+    <div ref={containerRef} className="@container flex min-h-0 min-w-0 flex-1 flex-col gap-4">
       <div
         className={cn(
-          'grid grid-cols-1 gap-4',
-          isWide && 'grid-cols-[minmax(0,1fr)_clamp(22rem,30%,32rem)] items-start'
+          'grid min-h-0 flex-1 grid-cols-1 gap-4',
+          isWide && 'grid-cols-[minmax(0,1fr)_clamp(22rem,28%,30rem)] items-stretch'
         )}
       >
-        <div className="flex min-w-0 flex-col gap-4">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-4">
           <PelagoPipelinesToolbar
             pipelineCount={pipelines.length}
             showBlueprints={showBlueprints}
@@ -231,9 +244,7 @@ function PelagoPipelinesWorkspace({
             onToggleBlueprints={() => setBlueprintsExpanded(!showBlueprints)}
             onOpenImport={() => setImportOpen(true)}
             onRefresh={() => void refresh()}
-            onNewPipeline={() =>
-              setComposerState((prev) => ({ open: true, editing: null, draft: null, key: prev.key + 1 }))
-            }
+            onNewPipeline={openNewComposer}
           />
 
           {offline ? (
@@ -261,8 +272,11 @@ function PelagoPipelinesWorkspace({
               a2aPeers={a2aSnapshot?.peers}
               target={target}
               offline={offline}
+              fillSpace={pipelines.length === 0}
               onA2aDialogOpenChange={setBlueprintsNeedsA2a}
               onRunPipeline={handleTriggerRun}
+              onNewPipeline={openNewComposer}
+              onOpenImport={() => setImportOpen(true)}
               onDeployed={(_pid, runId) => {
                 if (runId) {
                   handleInspectRun(runId)
@@ -272,33 +286,41 @@ function PelagoPipelinesWorkspace({
             />
           ) : null}
 
-          <div className="flex flex-col gap-2.5">
-            {pipelines.map((pipe) => (
-              <PelagoPipelineCard
-                key={pipe.pipelineId}
-                pipeline={pipe}
-                lastRun={lastRunByPipeline.get(pipe.pipelineId) ?? null}
-                bots={bots}
-                offline={offline}
-                runningBusy={busyPipeIds.has(pipe.pipelineId)}
-                busyAction={busyActionByPipeId.get(pipe.pipelineId) ?? null}
-                onRun={() => handleTriggerRun(pipe)}
-                onToggle={(enabled) => void handleToggle(pipe, enabled)}
-                onEdit={() =>
-                  setComposerState((prev) => ({
-                    open: true,
-                    editing: pipe,
-                    draft: null,
-                    key: prev.key + 1
-                  }))
-                }
-                onDuplicate={() => void handleDuplicate(pipe)}
-                onExport={() => handleExportBlueprint(pipe)}
-                onDelete={() => void handleDelete(pipe)}
-                onInspectRun={(runId) => handleInspectRun(runId)}
-              />
-            ))}
-          </div>
+          {pipelines.length > 0 ? (
+            <div className="flex flex-col gap-2.5">
+              {pipelines.map((pipe) => (
+                <PelagoPipelineCard
+                  key={pipe.pipelineId}
+                  pipeline={pipe}
+                  lastRun={lastRunByPipeline.get(pipe.pipelineId) ?? null}
+                  bots={bots}
+                  offline={offline}
+                  runningBusy={busyPipeIds.has(pipe.pipelineId)}
+                  busyAction={busyActionByPipeId.get(pipe.pipelineId) ?? null}
+                  onRun={() => handleTriggerRun(pipe)}
+                  onToggle={(enabled) => void handleToggle(pipe, enabled)}
+                  onEdit={() =>
+                    setComposerState((prev) => ({
+                      open: true,
+                      editing: pipe,
+                      draft: null,
+                      key: prev.key + 1
+                    }))
+                  }
+                  onDuplicate={() => void handleDuplicate(pipe)}
+                  onExport={() => handleExportBlueprint(pipe)}
+                  onDelete={() => void handleDelete(pipe)}
+                  onInspectRun={(runId) => handleInspectRun(runId)}
+                />
+              ))}
+            </div>
+          ) : !showBlueprints ? (
+            <PelagoPipelinesEmptyCard
+              offline={offline}
+              onShowBlueprints={() => setBlueprintsExpanded(true)}
+              onNewPipeline={openNewComposer}
+            />
+          ) : null}
 
           {!isWide ? (
             <PelagoRecentRunsList
@@ -310,15 +332,17 @@ function PelagoPipelinesWorkspace({
         </div>
 
         {isWide ? (
-          <aside
-            className={cn(
-              'sticky top-0 overflow-y-auto scrollbar-sleek',
-              isCompanyDesk
-                ? 'max-h-[calc(100dvh-8.5rem-var(--pelago-floating-bar-reserve,0px))]'
-                : 'max-h-[calc(100dvh-6rem-var(--pelago-floating-bar-reserve,0px))]'
-            )}
-          >
-            {renderTrajectoryPanel()}
+          <aside className="flex min-h-0 flex-col">
+            <div
+              className={cn(
+                'sticky top-0 flex min-h-0 flex-1 flex-col overflow-y-auto scrollbar-sleek',
+                isCompanyDesk
+                  ? 'max-h-[calc(100dvh-5.75rem-var(--pelago-status-bar-height,0px)-var(--pelago-floating-bar-reserve,0px))]'
+                  : 'max-h-[calc(100dvh-6rem-var(--pelago-status-bar-height,0px)-var(--pelago-floating-bar-reserve,0px))]'
+              )}
+            >
+              {renderTrajectoryPanel(true)}
+            </div>
           </aside>
         ) : null}
       </div>

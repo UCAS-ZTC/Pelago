@@ -165,7 +165,7 @@ function ModelFabricSectionBody({
 
   if (unsupported) {
     return (
-      <section className="rounded-xl border border-border bg-card px-4 py-3 text-2xs text-muted-foreground">
+      <section className="rounded-xl border border-border bg-card p-4 text-2xs leading-relaxed text-muted-foreground pelago-surface-card">
         {t(
           'pelago.modelFabric.upgradeRequired',
           'This remote host needs Pelago v0.1.0 or newer to manage custom BYOK providers and local Magpie gateways.'
@@ -179,7 +179,7 @@ function ModelFabricSectionBody({
   return (
     <section
       data-slot="pelago-model-fabric"
-      className="space-y-3 rounded-xl border border-border bg-card p-4 shadow-xs"
+      className="space-y-3 rounded-xl border border-border bg-card p-4 pelago-surface-card"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-[min(240px,100%)] flex-1 basis-[260px] space-y-1">
@@ -197,7 +197,7 @@ function ModelFabricSectionBody({
               </Badge>
             ) : null}
           </div>
-          <p className="text-2xs text-muted-foreground">
+          <p className="max-w-[72ch] text-2xs leading-relaxed text-muted-foreground">
             {t(
               'pelago.modelFabric.desc',
               'Custom endpoints, encrypted multi-key routing (Order/Rotate/Smart/Pace), cross-provider route groups, cache affinity, and 4-dialect loopback bridging (Anthropic · OpenAI · Responses · Gemini).'
@@ -257,11 +257,13 @@ function ModelFabricSectionBody({
           <span>{t('pelago.modelFabric.loading', 'Loading custom providers…')}</span>
         </div>
       ) : providers.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-border/80 bg-muted/15 px-3.5 py-3 text-2xs text-muted-foreground">
-          {t(
-            'pelago.modelFabric.empty',
-            'No custom providers configured. Connect a local Magpie gateway (127.0.0.1:3425) or add your own API key.'
-          )}
+        <div className="rounded-lg border border-border/75 bg-muted/20 px-3.5 py-3 text-2xs leading-relaxed text-muted-foreground pelago-empty-stage pelago-inset-well">
+          <p className="max-w-[72ch]">
+            {t(
+              'pelago.modelFabric.empty',
+              'No custom providers configured. Connect a local Magpie gateway (127.0.0.1:3425) or add your own API key.'
+            )}
+          </p>
         </div>
       ) : (
         <div className="divide-y divide-border/70 rounded-lg border border-border bg-background/50">

@@ -12,11 +12,13 @@ import type { ZtcEventRule } from '../../../../shared/ztc-events/ztc-event-types
 import { listAutomationsForTarget } from '../automations/hosts/automation-host-client'
 import { listZtcCards } from '../ztc-dashboard/ztc-cards-client'
 import { ZtcEventRuleEditorForm } from './ZtcEventRuleEditorForm'
+import type { ZtcRuleDraft } from './ZtcEventRulePresets'
 import type { ZtcEventsRpcTarget } from './ztc-events-client'
 
 export function ZtcEventRuleEditorDialog({
   open,
   editing,
+  initialDraft,
   target,
   bots: hostBots,
   onClose,
@@ -24,6 +26,7 @@ export function ZtcEventRuleEditorDialog({
 }: {
   open: boolean
   editing: ZtcEventRule | null
+  initialDraft?: ZtcRuleDraft | null
   target?: ZtcEventsRpcTarget
   bots?: readonly Bot[]
   onClose: () => void
@@ -135,8 +138,15 @@ export function ZtcEventRuleEditorDialog({
         </DialogHeader>
         {open ? (
           <ZtcEventRuleEditorForm
-            key={editing ? `${editing.id}:${editing.updatedAt}` : 'new'}
+            key={
+              editing
+                ? `${editing.id}:${editing.updatedAt}`
+                : initialDraft
+                  ? `preset:${initialDraft.name}`
+                  : 'new'
+            }
             editing={editing}
+            initialDraft={initialDraft}
             bots={bots}
             cards={cards}
             automations={automations}

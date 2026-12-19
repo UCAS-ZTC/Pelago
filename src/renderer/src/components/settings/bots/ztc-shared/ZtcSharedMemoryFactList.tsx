@@ -1,6 +1,6 @@
 // Editorial knowledge fact cards & undoable history list for ZtcSharedMemoryTab.
 import { useState } from 'react'
-import { Check, Pencil, RotateCcw, Trash2, User, X } from 'lucide-react'
+import { Brain, Check, Pencil, Plus, RotateCcw, Trash2, User, X } from 'lucide-react'
 import { BotAvatar } from '@/components/bots/BotAvatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -44,6 +44,7 @@ export function ZtcSharedMemoryFactList({
   provenanceByFact,
   disabled,
   onInspectProvenance,
+  onPickStarter,
   onEdit,
   onForget,
   onResetFilters
@@ -56,6 +57,7 @@ export function ZtcSharedMemoryFactList({
   provenanceByFact?: Readonly<Record<string, PelagoMemoryProvenanceRecord>>
   disabled: boolean
   onInspectProvenance?: (factText: string, prov: PelagoMemoryProvenanceRecord) => void
+  onPickStarter?: (text: string) => void
   onEdit?: (factText: string, nextText: string) => Promise<boolean> | void
   onForget: (factText: string) => void
   onResetFilters: () => void
@@ -100,19 +102,63 @@ export function ZtcSharedMemoryFactList({
     }
   }
   if (totalCount === 0) {
+    const starters = [
+      t(
+        'pelago.shared.memory.starter1',
+        'Always include source links and verify claims before reporting.'
+      ),
+      t('pelago.shared.memory.starter2', 'Reply concisely with clear action items and owners.'),
+      t(
+        'pelago.shared.memory.starter3',
+        'Run typecheck and tests before summarizing code changes.'
+      )
+    ]
     return (
-      <p className="rounded-xl border border-dashed border-border bg-card/50 px-4 py-8 text-center text-xs text-muted-foreground">
-        {t(
-          'ztc.shared.memory.empty',
-          'No shared facts yet. Facts added here or by any bot hot-reload into all active bot sessions on their next turn.'
-        )}
-      </p>
+      <div className="flex flex-1 flex-col items-center justify-center gap-5 rounded-xl border border-border/80 bg-card px-6 py-10 text-center pelago-surface-card pelago-empty-stage">
+        <div className="flex flex-col items-center gap-3">
+          <div className="flex size-11 items-center justify-center rounded-2xl bg-primary/10 text-primary ring-1 ring-primary/15">
+            <Brain className="size-5" aria-hidden />
+          </div>
+          <p className="max-w-[48ch] text-xs leading-relaxed text-muted-foreground">
+            {t(
+              'ztc.shared.memory.empty',
+              'No shared facts yet. Facts added here or by any bot hot-reload into all active bot sessions on their next turn.'
+            )}
+          </p>
+        </div>
+        {onPickStarter ? (
+          <div className="flex w-full max-w-2xl flex-col items-center gap-2.5">
+            <span className="text-3xs font-medium tracking-wide text-muted-foreground">
+              {t('pelago.shared.memory.starterHint', 'Try a quick starter rule:')}
+            </span>
+            <div className="grid w-full grid-cols-1 gap-2 @[44rem]/team-pane:grid-cols-3">
+              {starters.map((text) => (
+                <button
+                  key={text}
+                  type="button"
+                  disabled={disabled}
+                  onClick={() => onPickStarter(text)}
+                  className="group flex min-w-0 cursor-pointer items-start gap-2 rounded-xl border border-border/80 bg-background/75 px-3 py-2.5 text-left text-2xs leading-relaxed text-foreground/90 transition-colors hover:border-primary/40 hover:bg-accent/60 hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <Plus
+                    className="mt-0.5 size-3.5 shrink-0 text-primary/80 transition-transform group-hover:scale-110"
+                    aria-hidden
+                  />
+                  <span className="min-w-0 flex-1 break-words">{text}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : null}
+      </div>
     )
   }
   if (facts.length === 0) {
     return (
-      <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-border bg-card/50 px-4 py-6 text-center text-xs text-muted-foreground">
-        <p>{t('pelago.shared.memory.noMatches', 'No shared facts match your filter.')}</p>
+      <div className="flex flex-1 flex-col items-center justify-center gap-2.5 rounded-xl border border-border/80 bg-card px-5 py-10 text-center text-xs text-muted-foreground pelago-surface-card pelago-empty-stage">
+        <p className="max-w-[48ch] leading-relaxed">
+          {t('pelago.shared.memory.noMatches', 'No shared facts match your filter.')}
+        </p>
         <Button type="button" size="xs" variant="outline" onClick={onResetFilters}>
           {t('pelago.briefing.filterReset', 'Reset')}
         </Button>
@@ -122,7 +168,7 @@ export function ZtcSharedMemoryFactList({
   const visibleFacts = facts.slice(0, visibleLimit)
   const remainingFacts = facts.length - visibleFacts.length
   return (
-    <div className="space-y-2.5">
+    <div className="flex flex-1 flex-col justify-between gap-3">
       <ul className="grid grid-cols-1 gap-2.5 @[68rem]/team-pane:grid-cols-2">
         {visibleFacts.map((fact) => {
         const key = fact.source?.toLowerCase()
@@ -132,7 +178,7 @@ export function ZtcSharedMemoryFactList({
         return (
           <li
             key={fact.line}
-            className="flex items-start justify-between gap-3 rounded-xl border border-border bg-card p-3.5 shadow-2xs transition-colors hover:border-border/90"
+            className="flex items-start justify-between gap-3 rounded-xl border border-border bg-card p-3.5 pelago-surface-card transition-colors hover:border-foreground/15"
           >
             <div className="min-w-0 flex-1 space-y-2">
               {isEditing ? (
@@ -274,7 +320,7 @@ export function ZtcSharedMemoryHistoryList({
   const visibleRows = rows.slice(0, limit)
   const remainingRows = rows.length - visibleRows.length
   return (
-    <div className="space-y-2 rounded-lg border border-border bg-muted/20 p-3">
+    <div className="space-y-2 rounded-xl border border-border bg-card p-3.5 pelago-surface-card">
       <div className="flex items-center justify-between gap-2">
         <p className="text-2xs font-semibold tracking-wider text-muted-foreground uppercase">
           {t('ztc.shared.memory.historyTitle', 'Shared Memory History (Undoable)')}

@@ -1,22 +1,17 @@
 // Pelago Shared Brain Local Encrypted Credential Vault tab (non-payment accounts, metadata-only bot ACL).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { History, KeyRound, Loader2, Plus, Search, ShieldCheck } from 'lucide-react'
+import { History, Plus, ShieldCheck } from 'lucide-react'
 import { toast } from 'sonner'
 import { fetchPelagoOrgState } from '@/components/pelago-org/pelago-org-client'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { useTranslate } from '@/i18n/use-translate'
 import { ownBotHost } from '@/lib/bot-hosts'
 import { onBotsChanged } from '@/lib/bots-changed-window-event'
-import { cn } from '@/lib/class-names'
 import { runWithFinally } from '@/lib/run-with-finally'
 import { getRuntimeTargetHostId } from '@/runtime/rpc/targets/runtime-client-target'
 import type { Bot } from '../../../../../../shared/bot-types'
-import {
-  PELAGO_VAULT_CATEGORIES,
-  type PelagoVaultCategory
-} from '../../../../../../shared/ztc-bots/pelago-credential-vault-guard'
+import type { PelagoVaultCategory } from '../../../../../../shared/ztc-bots/pelago-credential-vault-guard'
 import type {
   PelagoCredentialVaultAuditEntry,
   PelagoCredentialVaultSummary
@@ -26,13 +21,17 @@ import {
   deletePelagoVaultEntry,
   listPelagoVaultAudit,
   listPelagoVaultEntries,
-  vaultCategoryLabel,
   type PelagoVaultListResponse
 } from './pelago-credential-vault-client'
 import { formatPelagoVaultError } from './pelago-credential-vault-errors'
 import { PelagoCredentialVaultAlerts } from './PelagoCredentialVaultAlerts'
 import { PelagoCredentialVaultAuditCard } from './PelagoCredentialVaultAuditCard'
 import { PelagoCredentialVaultDialog } from './PelagoCredentialVaultDialog'
+import {
+  PelagoCredentialVaultEmptyState,
+  PelagoCredentialVaultFilterBar,
+  PelagoCredentialVaultLoadingState
+} from './PelagoCredentialVaultEmptyState'
 import { PelagoCredentialVaultEntryCard } from './PelagoCredentialVaultEntryCard'
 import type { ZtcSharedRuntimeTarget } from './ztc-shared-bot-client'
 
@@ -97,8 +96,13 @@ export function PelagoCredentialVaultTab({
             }
             if (listedResult.status === 'rejected') {
               if (!silent) {
-                const fallback = t('pelago.vault.loadFailed', 'Failed to load credential vault.')
-                setError(formatPelagoVaultError(listedResult.reason, t, fallback))
+                setError(
+                  formatPelagoVaultError(
+                    listedResult.reason,
+                    t,
+                    t('pelago.vault.loadFailed', 'Failed to load credential vault.')
+                  )
+                )
               }
               return
             }
@@ -119,8 +123,13 @@ export function PelagoCredentialVaultTab({
             }
           } catch (err) {
             if (seq === loadSeqRef.current && !silent) {
-              const fallback = t('pelago.vault.loadFailed', 'Failed to load credential vault.')
-              setError(formatPelagoVaultError(err, t, fallback))
+              setError(
+                formatPelagoVaultError(
+                  err,
+                  t,
+                  t('pelago.vault.loadFailed', 'Failed to load credential vault.')
+                )
+              )
             }
           }
         },
@@ -194,6 +203,8 @@ export function PelagoCredentialVaultTab({
     vaultState?.available && vaultState.protection?.kind === 'os-keychain'
   )
 
+  const totalEntries = vaultState?.entries.length ?? 0
+
   const filteredEntries = useMemo(() => {
     const entries = vaultState?.entries ?? []
     const q = query.trim().toLowerCase()
@@ -204,18 +215,17 @@ export function PelagoCredentialVaultTab({
       if (!q) {
         return true
       }
-      return [
-        entry.label,
-        entry.serviceName,
-        entry.loginIdentifier,
-        entry.url ?? '',
-        entry.notesNonSecret ?? ''
-      ]
+      return [entry.label, entry.serviceName, entry.loginIdentifier, entry.url ?? '', entry.notesNonSecret ?? '']
         .join(' ')
         .toLowerCase()
         .includes(q)
     })
   }, [vaultState, query, categoryFilter])
+
+  const openAddDialog = () => {
+    setEditingEntry(null)
+    setDialogOpen(true)
+  }
 
   const handleDelete = async (entry: PelagoCredentialVaultSummary) => {
     try {
@@ -228,8 +238,8 @@ export function PelagoCredentialVaultTab({
   }
 
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex flex-col gap-2 rounded-xl border border-border bg-card p-3.5 shadow-2xs">
+    <div className="flex min-h-0 flex-1 flex-col gap-3.5">
+      <div className="flex flex-col gap-2 rounded-xl border border-border bg-card p-4 pelago-surface-card">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex min-w-0 flex-wrap items-center gap-2">
             <ShieldCheck className="size-4 shrink-0 text-status-success" aria-hidden />
@@ -258,17 +268,14 @@ export function PelagoCredentialVaultTab({
               size="xs"
               variant="default"
               disabled={offline || isRemoteHost || !isStronglyEncrypted}
-              onClick={() => {
-                setEditingEntry(null)
-                setDialogOpen(true)
-              }}
+              onClick={openAddDialog}
             >
               <Plus className="size-3" aria-hidden />
               <span>{t('pelago.vault.addBtn', 'Add Credential')}</span>
             </Button>
           </div>
         </div>
-        <p className="text-2xs text-muted-foreground">
+        <p className="max-w-[72ch] text-2xs leading-relaxed text-muted-foreground">
           {t(
             'pelago.vault.securitySummary',
             'Store non-payment logins (Google, Email, Social Media, Dev Services) sealed locally outside bot folders. Never exported in snapshots, never disclosed in plaintext to AI tools; authorized employees see only account name & login ID metadata. Bank cards, payment PINs, and crypto seed phrases are blocked.'
@@ -296,92 +303,57 @@ export function PelagoCredentialVaultTab({
 
       {isStronglyEncrypted ? (
         <>
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="relative min-w-44 flex-1">
-              <Search
-                className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
-                aria-hidden
-              />
-              <Input
-                density="compact"
-                inset="leadingIcon"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder={t(
-                  'pelago.vault.searchPlaceholder',
-                  'Search accounts, emails, services…'
-                )}
-              />
-            </div>
-            <div className="flex flex-wrap items-center gap-1">
-              <button
-                type="button"
-                onClick={() => setCategoryFilter('all')}
-                className={cn(
-                  'rounded-md px-2 py-1 text-2xs font-medium transition-colors',
-                  categoryFilter === 'all'
-                    ? 'bg-accent text-accent-foreground'
-                    : 'text-muted-foreground hover:bg-accent/50'
-                )}
-              >
-                {t('bots.templates.allCategories', 'All')}
-              </button>
-              {PELAGO_VAULT_CATEGORIES.map((cat) => (
-                <button
-                  key={cat}
-                  type="button"
-                  onClick={() => setCategoryFilter(cat)}
-                  className={cn(
-                    'rounded-md px-2 py-1 text-2xs font-medium transition-colors',
-                    categoryFilter === cat
-                      ? 'bg-accent text-accent-foreground'
-                      : 'text-muted-foreground hover:bg-accent/50'
-                  )}
-                >
-                  {vaultCategoryLabel(cat, t)}
-                </button>
-              ))}
-            </div>
-          </div>
+          {totalEntries > 0 ? (
+            <PelagoCredentialVaultFilterBar
+              query={query}
+              categoryFilter={categoryFilter}
+              onQueryChange={setQuery}
+              onCategoryChange={setCategoryFilter}
+            />
+          ) : null}
 
           {loading && !vaultState ? (
-            <div className="flex items-center gap-2 rounded-xl border border-border/70 bg-card/50 px-4 py-8 text-xs text-muted-foreground">
-              <Loader2 className="size-4 animate-spin" aria-hidden />
-              <span>{t('pelago.vault.loading', 'Unlocking local vault…')}</span>
-            </div>
+            <PelagoCredentialVaultLoadingState />
           ) : filteredEntries.length === 0 ? (
-            <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-border bg-card/60 px-6 py-10 text-center">
-              <KeyRound className="size-7 text-muted-foreground/60" aria-hidden />
-              <p className="text-xs font-medium text-foreground">
-                {query || categoryFilter !== 'all'
-                  ? t('pelago.vault.emptyFiltered', 'No matching credentials found.')
-                  : t('pelago.vault.emptyTitle', 'No saved accounts yet')}
-              </p>
-              <p className="max-w-md text-2xs text-muted-foreground">
-                {t(
-                  'pelago.vault.emptyDesc',
-                  'Save your Google, email, Xiaohongshu, X, or dev service accounts locally with OS encryption, and optionally share account metadata (never passwords) with specific departments or employees.'
-                )}
-              </p>
-            </div>
+            <PelagoCredentialVaultEmptyState
+              filtered={Boolean(query || categoryFilter !== 'all')}
+              canAdd={!offline && !isRemoteHost}
+              onAdd={openAddDialog}
+              onResetFilters={() => {
+                setQuery('')
+                setCategoryFilter('all')
+              }}
+            />
           ) : (
-            <div className="grid grid-cols-1 gap-2.5 @[68rem]/team-pane:grid-cols-2">
-              {filteredEntries.map((entry) => (
-                <PelagoCredentialVaultEntryCard
-                  key={entry.id}
-                  entry={entry}
-                  deptNameById={deptNameById}
-                  botNameById={botNameById}
-                  target={target}
-                  offline={offline}
-                  onEdit={(item) => {
-                    setEditingEntry(item)
-                    setDialogOpen(true)
-                  }}
-                  onDelete={handleDelete}
-                  onActivity={showAudit ? () => void loadAudit() : undefined}
-                />
-              ))}
+            <div className="flex min-h-[18rem] flex-1 flex-col justify-between gap-3">
+              <div className="grid grid-cols-1 gap-3 @[68rem]/team-pane:grid-cols-2">
+                {filteredEntries.map((entry) => (
+                  <div
+                    key={entry.id}
+                    className="rounded-xl border border-border bg-card pelago-surface-card [&>div]:border-0 [&>div]:bg-transparent [&>div]:shadow-none"
+                  >
+                    <PelagoCredentialVaultEntryCard
+                      entry={entry}
+                      deptNameById={deptNameById}
+                      botNameById={botNameById}
+                      target={target}
+                      offline={offline}
+                      onEdit={(item) => {
+                        setEditingEntry(item)
+                        setDialogOpen(true)
+                      }}
+                      onDelete={handleDelete}
+                      onActivity={showAudit ? () => void loadAudit() : undefined}
+                    />
+                  </div>
+                ))}
+              </div>
+              <div className="border-t border-border/60 pt-2.5 text-3xs text-muted-foreground tabular-nums">
+                {t('pelago.shared.vault.showingCount', 'Showing {{shown}} / {{total}} accounts', {
+                  shown: filteredEntries.length,
+                  total: totalEntries
+                })}
+              </div>
             </div>
           )}
         </>

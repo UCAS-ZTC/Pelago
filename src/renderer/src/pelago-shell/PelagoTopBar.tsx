@@ -198,7 +198,7 @@ export function PelagoTopBar({
               <Button
                 ref={sidebarToggleRef}
                 type="button"
-                size="icon-xs"
+                size={isEngineeringMode ? 'icon-xs' : 'icon-toolbar'}
                 variant="ghost"
                 data-pelago-nodrag=""
                 aria-label={
@@ -229,7 +229,7 @@ export function PelagoTopBar({
             {isCodeProjectView && !isEngineeringMode ? (
               <Button
                 type="button"
-                size="icon-xs"
+                size="icon-toolbar"
                 variant={projectsTreeActive ? 'secondary' : 'ghost'}
                 data-pelago-nodrag=""
                 aria-pressed={projectsTreeActive}
@@ -321,9 +321,10 @@ export function PelagoTopBar({
                 value={activeHostId}
                 options={[...hostOptions]}
                 size="xs"
-                className={
-                  showWideHost ? 'w-auto min-w-36 max-w-48' : 'w-auto min-w-28 max-w-44'
-                }
+                className={cn(
+                  showWideHost ? 'w-auto min-w-36 max-w-48' : 'w-auto min-w-28 max-w-44',
+                  !isEngineeringMode && 'h-7'
+                )}
                 ariaLabel={t('ztc.commandCenter.hostPickerAria', 'Select execution host')}
                 onChange={onSelectHost}
               />
@@ -343,7 +344,7 @@ export function PelagoTopBar({
                 <PelagoDeskPaneActions activeBot={activeBot} worktreeId={activeWorktreeId} />
                 <Button
                   type="button"
-                  size="icon-xs"
+                  size={isEngineeringMode ? 'icon-xs' : 'icon-toolbar'}
                   variant={contextDrawerOpen ? 'secondary' : 'ghost'}
                   aria-pressed={contextDrawerOpen}
                   aria-label={t('pelago.desk.toggleDrawer', 'Toggle employee context drawer')}
@@ -355,7 +356,7 @@ export function PelagoTopBar({
             ) : activeGroup ? (
               <Button
                 type="button"
-                size="icon-xs"
+                size={isEngineeringMode ? 'icon-xs' : 'icon-toolbar'}
                 variant={contextDrawerOpen ? 'secondary' : 'ghost'}
                 aria-pressed={contextDrawerOpen}
                 aria-label={t('pelago.warroom.toggleDrawer', 'Toggle channel context drawer')}

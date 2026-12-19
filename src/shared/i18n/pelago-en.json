@@ -216,7 +216,15 @@
       "filterAlerts": "Alerts & Failures",
       "filterNormal": "Normal",
       "noEventsForFilter": "No events match your search or status filter.",
-      "searchStreamPlaceholder": "Filter events…"
+      "searchStreamPlaceholder": "Filter events…",
+      "noEventsTitle": "Waiting for live events",
+      "starterPresetsTitle": "Quick-Start Rule Templates",
+      "starterPresetsHint": "Click any template to customize & save",
+      "summaryRules": "Rules",
+      "summaryWebhook": "Webhook",
+      "summaryEvents": "Events",
+      "webhookOn": "ON",
+      "webhookOff": "OFF"
     },
     "shared": {
       "defaults": {
@@ -1565,9 +1573,22 @@
         "pausedToast": "{{name}} is currently paused. Resume first to send directives.",
         "resumeBtn": "Resume",
         "resumedToast": "Resumed {{name}}.",
-        "resumeFailed": "Failed to resume {{name}}."
+        "resumeFailed": "Failed to resume {{name}}.",
+        "chipSummaryShort": "Daily summary & blockers",
+        "chipEventRuleShort": "Failure alert rule",
+        "chipSharedSoulShort": "Audit shared instructions"
       },
-      "sampleCardBadge": "Sample card"
+      "sampleCardBadge": "Sample card",
+      "bento": {
+        "quickLinksTitle": "Company Controls",
+        "quickLinksHint": "Ready to configure",
+        "quickBrainDesc": "Team instructions, shared memory & vault",
+        "quickModelsTitle": "Model Routing",
+        "quickModelsDesc": "Economy, Balanced & Frontier route groups",
+        "quickPipelinesTitle": "SOP Pipelines",
+        "quickPipelinesDesc": "Repeatable multi-step AI workflows",
+        "quickPlaybooksHint": "Need starter automations?"
+      }
     },
     "playbooks": {
       "sampleBadge": "Sample"
@@ -1988,7 +2009,36 @@
       "filterTagGroup": "Tags",
       "filterTitle": "Filter cards",
       "summaryActiveOne": "{{bots}} employee · {{pending}} pending · {{running}} active",
-      "summaryQuietOne": "{{bots}} employee ready · All clear"
+      "summaryQuietOne": "{{bots}} employee ready · All clear",
+      "capTeamTitle": "AI Team & Chief",
+      "capTeamDesc": "Organize departments under a Chief who delegates objectives and supervises results.",
+      "capBrainTitle": "Shared Brain & Memory",
+      "capBrainDesc": "Share company instructions, persistent team memory, and grounded artifacts automatically.",
+      "capPipelinesTitle": "SOP Pipelines & Model Routing",
+      "capPipelinesDesc": "Run repeatable workflows while routing calls across Economy, Balanced, and Frontier tiers.",
+      "heroEyebrow": "Pelago Company Workspace",
+      "checklistTitle": "Quick Launch Checklist",
+      "checklistHint": "4 steps to go live",
+      "stepModelsTitle": "Configure Model Routing",
+      "stepModelsDesc": "Add API keys or local Magpie gateway and set Economy / Balanced / Frontier tiers.",
+      "stepHireTitle": "Hire Chief / First Employee",
+      "stepHireDesc": "Pick a ready-made role template or create a custom specialist with persistent memory.",
+      "stepBrainTitle": "Set Company Charter & Shared Memory",
+      "stepBrainDesc": "Define shared SOUL.md rules and facts automatically inherited on every employee turn.",
+      "stepBlueprintTitle": "Deploy a Blueprint or Mount a Repo",
+      "stepBlueprintDesc": "Launch a multi-department blueprint or attach a local workspace for coding tasks.",
+      "capTeamBullet1": "L0 Founder -> L1 Chief -> L2 Departments hierarchy",
+      "capTeamBullet2": "Mode A/B/C governance approvals & audit rollback",
+      "capTeamBullet3": "Department war rooms with scoped @mention routing",
+      "capTeamCta": "Open Org Chart",
+      "capBrainBullet1": "Company-wide SOUL.md hot-reloaded on every turn",
+      "capBrainBullet2": "Isolated per-department MEMORY.md to cut noise",
+      "capBrainBullet3": "OS-encrypted local Credential Vault with ACLs",
+      "capBrainCta": "Open Shared Brain",
+      "capPipelinesBullet1": "0-token grounding & quality gates with auto-retry",
+      "capPipelinesBullet2": "Result-driven event rules & local loopback webhook",
+      "capPipelinesBullet3": "Multi-provider key pools with 7-day FinOps ledger",
+      "capPipelinesCta": "Explore Pipelines"
     },
     "warroom": {
       "rosterAria": "Channel members",
@@ -2046,7 +2096,20 @@
       "unitRemaining": "Show remaining %",
       "unitUsed": "Show used %",
       "inactiveHint": "Selecting a style activates Company Mode so changes appear immediately.",
-      "modelFabric": "Model Fabric"
+      "modelFabric": "Model Fabric",
+      "activeBots": "{{count}} ready",
+      "workingBots": "{{working}} working · {{total}} online",
+      "delegationsActive": "{{count}} collaborating",
+      "delegationsIdle": "0 collaborating",
+      "workspacesCount": "{{count}} workspaces",
+      "approvalsCount": "{{count}} approvals",
+      "diskSpace": "Disk Space",
+      "pulseAria": "Company live status",
+      "openOrgTip": "Open Organization Chart",
+      "openInboxTip": "Open Briefing & Needs-You Inbox",
+      "openWorkspacesTip": "Switch to Project Workspaces",
+      "openModelsTip": "Open Model Routing & Tier Policy",
+      "quickCommandTip": "Open quick search & commands"
     },
     "org": {
       "viewModeAria": "Organization view mode",
@@ -2086,7 +2149,12 @@
         "moreSources": "More (+{{count}})",
         "filterSourcesPlaceholder": "Filter sources…",
         "filterSourcesAria": "Filter sources",
-        "noMatchingSources": "No matching sources"
+        "noMatchingSources": "No matching sources",
+        "factsTitle": "Global Facts",
+        "starterHint": "Try a quick starter rule:",
+        "starter1": "Always include source links and verify claims before reporting.",
+        "starter2": "Reply concisely with clear action items and owners.",
+        "starter3": "Run typecheck and tests before summarizing code changes."
       },
       "rail": {
         "aria": "Shared Brain status overview",
@@ -2106,9 +2174,39 @@
         "tierModelsCount_one": "{{count}} model",
         "tierModelsCount_other": "{{count}} models",
         "itemsCount": "{{count}} items",
-        "tierModelsCount": "{{count}} models"
+        "tierModelsCount": "{{count}} models",
+        "overviewTitle": "Knowledge Assets",
+        "overviewFacts": "Global Facts",
+        "overviewTopics": "Topics",
+        "overviewSoul": "SOUL.md",
+        "overviewSkills": "Shared Skills",
+        "storagePath": "Local folder",
+        "charsShort": "{{count}} chars"
       },
-      "tabVault": "Credential Vault"
+      "tabVault": "Credential Vault",
+      "soul": {
+        "saved": "Saved",
+        "unsaved": "Unsaved",
+        "stats": "{{lines}} lines · {{chars}} chars",
+        "starterHint": "Starter templates:",
+        "presetConcise": "Concise & Verified",
+        "presetConciseBody": "# Company Communication & Verification Charter\n\n- Lead with the conclusion and concrete next steps.\n- Cite exact file paths, links, or command output for every factual claim.\n- State uncertainty or missing data clearly instead of guessing.\n",
+        "presetEngineering": "Engineering Standards",
+        "presetEngineeringBody": "# Engineering & Quality Standards\n\n- Keep changes focused, minimal, and easy to review.\n- Run typecheck, lint, and targeted tests before reporting completion.\n- Preserve backwards compatibility and never swallow errors silently.\n",
+        "presetBilingual": "Bilingual Tone",
+        "presetBilingualBody": "# Language & Tone Guidelines\n\n- Reply in the same language the user writes in.\n- Keep code identifiers, file paths, and product terms in their original casing.\n- Stay calm, direct, and collaborative across all team handoffs.\n"
+      },
+      "defaults": {
+        "coreTitle": "Agent & Permissions",
+        "integrationsTitle": "Team Context & Integrations",
+        "skillsCount": "{{count}} skills"
+      },
+      "vault": {
+        "guardKeychain": "OS Keychain sealed",
+        "guardMetadata": "Metadata-only bot ACL",
+        "guardNoPayment": "Payment data blocked",
+        "showingCount": "Showing {{shown}} / {{total}} accounts"
+      }
     },
     "events": {
       "timelineHint": "Click any event to inspect JSON return data and replay in 1 click.",
@@ -2284,7 +2382,9 @@
       "reorderFiltered": "Clear search or filters to reorder cards",
       "reorderOffline": "Host is offline",
       "resetOrder": "Reset order",
-      "savingOrder": "Saving card order…"
+      "savingOrder": "Saving card order…",
+      "emptyFilteredDesc": "Clear active search, employee, or tag filters to view all briefing cards.",
+      "clearFilters": "Clear filters"
     },
     "digest": {
       "askChiefBtn": "Ask {{label}} to review",
@@ -3332,7 +3432,17 @@
       "statusFilterAll": "All statuses",
       "statusFilterCompleted": "Completed",
       "statusFilterFailed": "Failed / Canceled",
-      "statusFilterPaused": "Paused / Gate"
+      "statusFilterPaused": "Paused / Gate",
+      "savedCount": "{{count}} saved",
+      "noRunsTitle": "Live trajectory ready",
+      "emptyTitle": "No SOP pipelines yet",
+      "emptyDesc": "Deploy a starter blueprint or compose a custom multi-step pipeline with 0-token gates.",
+      "composeCustomTitle": "Compose Custom Pipeline",
+      "composeCustomDesc": "Chain sequential steps, parallel fan-out, 0-token quality gates, and human approval checkpoints — or import a shared JSON blueprint.",
+      "importJson": "Import JSON",
+      "summarySaved": "Saved",
+      "summaryEnabled": "Enabled",
+      "summaryRuns": "Runs"
     },
     "a2a": {
       "loadFailed": "Failed to load Cross-Team A2A settings.",

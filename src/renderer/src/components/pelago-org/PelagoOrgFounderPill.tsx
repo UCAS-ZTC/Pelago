@@ -145,9 +145,14 @@ export function PelagoOrgFounderPill({
         onMouseDown={(event) => event.stopPropagation()}
         onKeyDown={handleFormKeyDown}
         onSubmit={handleSubmit}
-        className="flex items-center gap-1.5 rounded-full border border-primary/50 bg-card px-3 py-1.5 shadow-sm"
+        className="pelago-hero-card flex items-center gap-1.5 rounded-full border border-primary/55 bg-card px-3.5 py-2 shadow-sm ring-4 ring-primary/10"
       >
-        <Crown className="size-3.5 shrink-0 text-ztc-chart-3" aria-hidden />
+        <span
+          className="flex size-6 shrink-0 items-center justify-center rounded-full bg-ztc-chart-3/15 text-ztc-chart-3"
+          aria-hidden
+        >
+          <Crown className="size-3.5" />
+        </span>
         <ImeInput
           ref={inputRef}
           type="text"
@@ -216,10 +221,15 @@ export function PelagoOrgFounderPill({
       title={tooltip}
       onMouseDown={(event) => event.stopPropagation()}
       onClick={startEdit}
-      className="group flex cursor-pointer items-center gap-2 rounded-full border border-border bg-card px-5 py-2 shadow-xs transition-colors hover:border-primary/45 hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="pelago-hero-card group flex cursor-pointer items-center gap-2.5 rounded-full border border-primary/35 bg-card px-5 py-2.5 shadow-sm ring-4 ring-primary/10 transition-all hover:border-primary/60 hover:bg-accent/35 hover:ring-primary/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
     >
-      <Crown className="size-3.5 text-ztc-chart-3" aria-hidden />
-      <span className="max-w-52 truncate text-xs font-semibold text-foreground">
+      <span
+        className="flex size-6 shrink-0 items-center justify-center rounded-full bg-ztc-chart-3/15 text-ztc-chart-3"
+        aria-hidden
+      >
+        <Crown className="size-3.5" />
+      </span>
+      <span className="max-w-52 truncate text-sm font-semibold tracking-tight text-foreground">
         {founder.label}
       </span>
       <Badge variant="outline">L0</Badge>

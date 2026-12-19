@@ -1,24 +1,13 @@
-// Pelago v0.0.7 configurable Model Quota Dock ('dock' capsule tray & 'floating' frosted glass pill) reusing live 12-provider controller.
-import React from 'react'
-import {
-  ModelFabricPill,
-  openQuotaSettingsPane as openSettingsPane,
-  UsageDisplayTogglePill
-} from './PelagoQuotaDockPills'
-import { useFloatingCapsuleLeftPx } from './use-floating-capsule-left'
-import {
-  AlertTriangle,
-  Bell,
-  CheckCircle2,
-  Gauge,
-  Laptop,
-  RefreshCw
-} from 'lucide-react'
+// Pelago v0.0.8 centered floating Command Dock ('dock' elevated island & 'floating' frosted glass capsule) reusing live 12-provider controller.
+import React, { useRef } from 'react'
+import { createPortal } from 'react-dom'
+import { Bell, Gauge, Laptop, RefreshCw } from 'lucide-react'
 import { usePelagoZenHidesChrome } from '@/app-shell/appearance/pelago-experience-mode-store'
 import { lazyWithRetry } from '@/app-shell/startup/lazy-with-retry'
 import { selectRailPageHidesWorkspaceList } from '@/components/app-rail/app-rail-layout'
 import { navigateFromRail } from '@/components/app-rail/app-rail-navigation'
 import { usePelagoPublishedAttention } from '@/components/app-rail/use-pelago-rail-attention'
+import { useKeepFloatingTerminalTriggerClear } from '@/components/floating-terminal/trigger/floating-terminal-trigger-keep-clear'
 import { useActiveTeamChatHostId } from '@/components/pelago-org/PelagoTeamChatSidebarSlot'
 import { StatusBarAttentionPill } from '@/components/status-bar/attention/StatusBarAttentionPill'
 import { STATUS_BAR_CONTEXT_MENU_EXEMPT_PROPS } from '@/components/status-bar/composition/status-bar-context-menu-policy'
@@ -26,11 +15,7 @@ import { StatusBarVisibilityMenu } from '@/components/status-bar/composition/Sta
 import { PelagoStatusBarModeMenu } from '@/components/status-bar/PelagoStatusBarModeMenu'
 import { StatusBarUsageArea } from '@/components/status-bar/StatusBarUsageArea'
 import { isOwnerNotSetUpPlaceholder } from '@/components/status-bar/usage/owner-usage-rate-limits'
-import { ProviderIcon } from '@/components/status-bar/usage/provider-usage-panel'
 import { isUsageUrgent } from '@/components/status-bar/usage/StatusBarProviderSegment'
-import { getUsageChipDescription } from '@/components/status-bar/usage/UsageErrorAlert'
-import { getUsageHeadlineSection } from '@/components/status-bar/usage/usage-headline-sections'
-import { formatBareUsagePercentage } from '@/components/status-bar/usage/usage-percentage-label'
 import { usageChipShowsPercentage } from '@/components/status-bar/usage/usage-unit-label'
 import { WorkspaceCleanupStatusChip } from '@/components/workspace-cleanup/removal/run/WorkspaceCleanupStatusChip'
 import {
@@ -42,17 +27,27 @@ import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { useAppStore } from '@/store/index'
 import { selectFrontTab } from '@/store/slices/tabs/active-tab-selection'
-import { formatPrepaidBalanceSummary } from '../../../shared/agent-usage/display/prepaid-balance-format'
-import { isUsageStatusNotice } from '../../../shared/agent-usage/status-copy/usage-error-copy'
 import { isOwnedSshTargetId } from '../../../shared/execution-host/execution-host'
 import { isListedRemoteServer } from '../../../shared/remote-runtime/host-catalog/runtime-environments'
-import { usePelagoSidebarMode, usePelagoStatusBarQuietMeta } from './pelago-atelier-preferences'
-import { usePelagoProjectsTreeOpen } from './pelago-shell-preferences'
-import { useNarrowShellViewport } from './pelago-stage-geometry'
+import { PelagoBottomBarPulse, useActiveBotCount } from './PelagoBottomBarPulse'
+import {
+  DockFloatingTerminalButton,
+  DockQuickSearchButton,
+  FloatingQuotaPreviewChips,
+  ModelFabricPill,
+  openQuotaSettingsPane as openSettingsPane,
+  UsageDisplayTogglePill
+} from './PelagoQuotaDockPills'
 import {
   PelagoUsageRosterPanelContent,
   type PelagoStatusBarController
 } from './PelagoUsageRosterPanelContent'
+import { PelagoSidebarDockCard } from './PelagoSidebarDockCard'
+import { usePelagoSidebarMode, usePelagoStatusBarQuietMeta } from './pelago-atelier-preferences'
+import { usePelagoProjectsTreeOpen } from './pelago-shell-preferences'
+import { usePelagoSidebarDockSlot } from './pelago-sidebar-dock-slot'
+import { useNarrowShellViewport } from './pelago-stage-geometry'
+import { useFloatingCapsuleLeftPx } from './use-floating-capsule-left'
 
 const SshStatusSegment = lazyWithRetry(() =>
   import('@/components/status-bar/host-connections/SshStatusSegment').then((module) => ({
@@ -64,17 +59,17 @@ function hasUserManagedSshTarget(labels: ReadonlyMap<string, string>): boolean {
   return [...labels.keys()].some((id) => !isOwnedSshTargetId(id))
 }
 
-function openHomeInbox(): void {
+function openDashboardSection(section: 'cards' | 'org'): void {
   navigateFromRail(() => {
     const s = useAppStore.getState()
     if (s.activeView === 'settings') {
-      s.closeSettingsPage()
+      s.closeSettingsPage?.()
     }
-    useAppStore.getState().openZtcDashboardPage('cards')
+    useAppStore.getState().openZtcDashboardPage?.(section)
   })
 }
 
-/** Default Executive Atelier 34px rounded-capsule quota dock seamlessly integrated into the bg-sidebar tray. */
+/** Default Executive Atelier centered floating Command Dock cradled seamlessly inside the bg-sidebar tray. */
 export function PelagoQuotaDock({
   controller,
   onContextMenuCapture
@@ -84,24 +79,49 @@ export function PelagoQuotaDock({
 }): React.JSX.Element {
   const t = useTranslate()
   const quietMeta = usePelagoStatusBarQuietMeta()
-  const attention = usePelagoPublishedAttention()
+  const sidebarDockSlot = usePelagoSidebarDockSlot()
   const hasRemoteHosts = useAppStore(
     (s) =>
       hasUserManagedSshTarget(s.sshTargetLabels) || s.runtimeEnvironments.some(isListedRemoteServer)
   )
-  const needsYouCount = attention.homeNeedsYou
+  const isStandaloneCompactDock =
+    !controller.hasVisibleUsageMeters && !controller.hasEnabledExternalUsageProviders
+  if (isStandaloneCompactDock && sidebarDockSlot) {
+    return createPortal(
+      <PelagoSidebarDockCard
+        controller={controller}
+        quietMeta={quietMeta}
+        onContextMenuCapture={onContextMenuCapture}
+      />,
+      sidebarDockSlot
+    )
+  }
+  const hasCompanyShell =
+    typeof document !== 'undefined' &&
+    document.querySelector('[data-pelago-shell="company-desk"]') !== null
+  if (isStandaloneCompactDock && hasCompanyShell) {
+    return (
+      <PelagoFloatingQuotaCapsule
+        controller={controller}
+        onContextMenuCapture={onContextMenuCapture}
+      />
+    )
+  }
   const showHostSegment = controller.showSsh && (!quietMeta || hasRemoteHosts)
-  const showAllClear = !quietMeta && needsYouCount === 0
+  const showModelFabricPill = !controller.hasEnabledExternalUsageProviders
   const hasAnyPercentage =
     controller.hasVisibleUsageMeters &&
     controller.rosterProviders.some((p) => usageChipShowsPercentage(p, controller.statusBarUsageMode, t))
+  const usageAreaHasContent =
+    controller.hasVisibleUsageMeters || (controller.isEmptyUsageState && controller.showEmptyUsageCta)
+  const hasSegment1Content = showModelFabricPill || hasAnyPercentage || usageAreaHasContent
 
   const localHostButton = (
     <button
       type="button"
       onClick={() => openSettingsPane('servers')}
       title={t('ztc.statusBar.localHostTip', 'Running locally · Click to connect remote hosts')}
-      className="inline-flex h-6 cursor-pointer items-center gap-1 rounded-full border border-border/80 bg-card/80 px-2 text-3xs text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring"
+      className="inline-flex h-6 cursor-pointer items-center gap-1.5 rounded-full px-2 text-2xs text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring"
     >
       <Laptop className="size-3 shrink-0" aria-hidden />
       <span>{t('ztc.statusBar.localHost', 'Local')}</span>
@@ -112,17 +132,45 @@ export function PelagoQuotaDock({
     <div
       data-orca-status-bar=""
       data-pelago-status-bar="dock"
-      className="relative flex h-[34px] min-h-[34px] shrink-0 items-center gap-2 overflow-clip bg-sidebar px-3 pb-1 text-xs whitespace-nowrap select-none [overflow-clip-margin:4px]"
+      className="relative flex h-[42px] min-h-[42px] shrink-0 items-center justify-center overflow-clip bg-sidebar px-3 pb-1.5 pt-0.5 text-xs whitespace-nowrap select-none [overflow-clip-margin:4px]"
       onContextMenuCapture={onContextMenuCapture}
     >
-      {!controller.hasEnabledExternalUsageProviders ? <ModelFabricPill bordered /> : null}
-      {hasAnyPercentage ? <UsageDisplayTogglePill display={controller.usagePercentageDisplay} /> : null}
+      <div
+        data-pelago-dock-island=""
+        className={cn(
+          'inline-flex h-8 max-w-full items-center gap-1.5 rounded-full border border-border/85 bg-card/95 px-2 shadow-[0_2px_10px_-3px_rgb(0_0_0/0.12),0_1px_2px_rgb(0_0_0/0.05)] backdrop-blur-sm dark:shadow-[0_4px_14px_-4px_rgb(0_0_0/0.55)]',
+          controller.hasVisibleUsageMeters ? 'w-full max-w-[min(76rem,100%)]' : 'w-fit'
+        )}
+      >
+        <div
+          className={cn(
+            'flex min-w-0 items-center',
+            controller.hasVisibleUsageMeters && 'flex-1',
+            (showModelFabricPill || hasAnyPercentage) && usageAreaHasContent && 'gap-1.5'
+          )}
+        >
+          {showModelFabricPill ? <ModelFabricPill /> : null}
+          {hasAnyPercentage ? (
+            <UsageDisplayTogglePill display={controller.usagePercentageDisplay} />
+          ) : null}
+          <div
+            className={cn(
+              'flex min-w-0 items-center',
+              controller.hasVisibleUsageMeters && 'flex-1'
+            )}
+          >
+            <StatusBarUsageArea controller={controller} />
+          </div>
+        </div>
 
-      <StatusBarUsageArea controller={controller} />
+        {hasSegment1Content ? <span aria-hidden className="h-3.5 w-px shrink-0 bg-border/80" /> : null}
 
-      <div className="scrollbar-none flex min-w-0 items-center overflow-x-auto">
-        <div className="flex w-max items-center gap-1.5">
-          {showHostSegment ? (
+        <PelagoBottomBarPulse
+          variant="dock"
+          quietMeta={quietMeta}
+          showHost={showHostSegment}
+          hasRemoteHosts={hasRemoteHosts}
+          hostNode={
             hasRemoteHosts ? (
               <React.Suspense fallback={localHostButton}>
                 <SshStatusSegment />
@@ -130,44 +178,29 @@ export function PelagoQuotaDock({
             ) : (
               localHostButton
             )
-          ) : null}
-
-          {needsYouCount > 0 ? (
-            <button
-              type="button"
-              onClick={openHomeInbox}
-              data-pelago-statusbar-attention=""
-              className="inline-flex h-6 cursor-pointer items-center gap-1 rounded-full border border-border bg-accent px-2.5 text-3xs font-medium text-accent-foreground shadow-2xs outline-none transition-colors hover:bg-accent/80 focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <Bell className="size-3 shrink-0 text-primary" aria-hidden />
-              <span className="tabular-nums">
-                {t('ztc.statusBar.needsYouCount', 'Needs You ({{count}})', {
-                  count: needsYouCount
-                })}
-              </span>
-            </button>
-          ) : showAllClear ? (
-            <button
-              type="button"
-              onClick={openHomeInbox}
-              data-pelago-statusbar-attention=""
-              className="inline-flex h-6 cursor-pointer items-center gap-1 rounded-full border border-border/80 bg-card/85 px-2 text-3xs text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <CheckCircle2 className="size-3 shrink-0" aria-hidden />
-              <span>{t('ztc.statusBar.allClear', 'All clear')}</span>
-            </button>
-          ) : null}
-        </div>
-      </div>
-
-      <div className="flex shrink-0 items-center gap-1.5">
-        <WorkspaceCleanupStatusChip />
-        <StatusBarAttentionPill />
-        <PelagoStatusBarModeMenu
-          showFloatingTerminalToggle={controller.showFloatingTerminalToggle}
-          showFloatingWorkspaceAttentionDot={controller.showFloatingWorkspaceAttentionDot}
-          triggerClassName="h-6 rounded-full border border-border bg-card px-2.5 text-2xs shadow-2xs"
+          }
         />
+
+        <span aria-hidden className="h-3.5 w-px shrink-0 bg-border/80" />
+
+        <div className="flex shrink-0 items-center gap-1">
+          <DockQuickSearchButton />
+          {controller.showFloatingTerminalToggle ? (
+            <DockFloatingTerminalButton
+              actionLabel={controller.floatingTerminalActionLabel}
+              shortcut={controller.floatingTerminalShortcut}
+              showAttentionDot={controller.showFloatingWorkspaceAttentionDot}
+              variant="dock"
+            />
+          ) : null}
+          <WorkspaceCleanupStatusChip />
+          <StatusBarAttentionPill />
+          <PelagoStatusBarModeMenu
+            showFloatingTerminalToggle={controller.showFloatingTerminalToggle}
+            showFloatingWorkspaceAttentionDot={controller.showFloatingWorkspaceAttentionDot}
+            triggerClassName="h-6 rounded-full px-2.5 text-2xs text-foreground/85 hover:bg-accent hover:text-accent-foreground"
+          />
+        </div>
       </div>
 
       <StatusBarVisibilityMenu controller={controller} />
@@ -184,6 +217,8 @@ export function PelagoFloatingQuotaCapsule({
   onContextMenuCapture: React.MouseEventHandler<HTMLDivElement>
 }): React.JSX.Element {
   const t = useTranslate()
+  const capsuleRef = useRef<HTMLDivElement | null>(null)
+  useKeepFloatingTerminalTriggerClear(capsuleRef, true, { observeStyle: true })
   const sidebarMode = usePelagoSidebarMode()
   const narrowMode = useNarrowShellViewport()
   const zenHidesChrome = usePelagoZenHidesChrome()
@@ -197,6 +232,9 @@ export function PelagoFloatingQuotaCapsule({
   )
   const isTeamWorkspace = useActiveTeamChatHostId() !== null
   const attention = usePelagoPublishedAttention()
+  const activeBotCount = useActiveBotCount()
+  const workingAgents = attention.workingAgents ?? 0
+  const activeDelegations = attention.activeDelegations ?? 0
   const connected = controller.rosterProviders.filter((p) => !isOwnerNotSetUpPlaceholder(p))
   const urgentCount = connected.filter(isUsageUrgent).length
   const preview = [...connected]
@@ -205,7 +243,14 @@ export function PelagoFloatingQuotaCapsule({
 
   const showDesktopSidebar = !zenHidesChrome && !narrowMode && sidebarMode !== 'hidden'
   const showInlineProjectsTree =
-    !zenHidesChrome && !narrowMode && activeView === 'terminal' && !isTeamWorkspace && !frontTabIsRoom && !listHidden && projectsTreeOpen && storeSidebarOpen
+    !zenHidesChrome &&
+    !narrowMode &&
+    activeView === 'terminal' &&
+    !isTeamWorkspace &&
+    !frontTabIsRoom &&
+    !listHidden &&
+    projectsTreeOpen &&
+    storeSidebarOpen
   const leftPx = useFloatingCapsuleLeftPx({
     showDesktopSidebar,
     sidebarMode,
@@ -217,11 +262,12 @@ export function PelagoFloatingQuotaCapsule({
 
   return (
     <div
+      ref={capsuleRef}
       data-orca-status-bar=""
       data-pelago-status-bar="floating"
       onContextMenuCapture={onContextMenuCapture}
       style={{ left: leftPx, maxWidth: `calc(100vw - ${leftPx + 12}px)` }}
-      className="fixed bottom-3 z-20 inline-flex h-8 items-center gap-1 overflow-clip rounded-full border border-border bg-card/96 px-1.5 text-2xs whitespace-nowrap text-card-foreground shadow-lg backdrop-blur-md select-none"
+      className="fixed bottom-2.5 z-20 inline-flex h-8 items-center gap-1 overflow-clip rounded-full border border-border/80 bg-card/94 px-1.5 text-2xs whitespace-nowrap text-card-foreground shadow-lg ring-1 ring-border/75 backdrop-blur-md select-none"
     >
       {controller.hasEnabledExternalUsageProviders ? (
         <DropdownMenu
@@ -243,50 +289,11 @@ export function PelagoFloatingQuotaCapsule({
                 )}
                 aria-hidden
               />
-              {preview.length > 0 ? (
-                <span className="flex min-w-0 items-center gap-2 overflow-hidden">
-                  {preview.map((p) => {
-                    const headline = getUsageHeadlineSection(p, t, 'all')
-                    const errDesc = getUsageChipDescription(p, t)
-                    return (
-                      <span key={p.provider} className="inline-flex shrink-0 items-center gap-1">
-                        <ProviderIcon provider={p.provider} size={12} />
-                        {headline ? (
-                          <span className="tabular-nums">
-                            {formatBareUsagePercentage(
-                              headline.window.usedPercent,
-                              controller.usagePercentageDisplay,
-                              t
-                            )}
-                          </span>
-                        ) : p.prepaidBalance ? (
-                          <span className="tabular-nums">
-                            {formatPrepaidBalanceSummary(p.prepaidBalance)}
-                          </span>
-                        ) : p.status === 'unavailable' || isUsageStatusNotice(p) ? (
-                          <span className="text-muted-foreground tabular-nums">--</span>
-                        ) : errDesc ? (
-                          <AlertTriangle
-                            className="size-3 text-status-warning-text"
-                            aria-label={errDesc}
-                          />
-                        ) : p.status === 'fetching' ? (
-                          <span className="text-muted-foreground">···</span>
-                        ) : (
-                          <span className="text-muted-foreground tabular-nums">—</span>
-                        )}
-                      </span>
-                    )
-                  })}
-                  {connected.length > preview.length ? (
-                    <span className="text-muted-foreground tabular-nums">
-                      {`+${connected.length - preview.length}`}
-                    </span>
-                  ) : null}
-                </span>
-              ) : (
-                <span>{t('pelago.quotas.pillLabel', 'Model Quotas')}</span>
-              )}
+              <FloatingQuotaPreviewChips
+                preview={preview}
+                totalConnected={connected.length}
+                usagePercentageDisplay={controller.usagePercentageDisplay}
+              />
             </button>
           </DropdownMenuTrigger>
           <DropdownMenuContent
@@ -304,7 +311,7 @@ export function PelagoFloatingQuotaCapsule({
           </DropdownMenuContent>
         </DropdownMenu>
       ) : (
-        <ModelFabricPill />
+        <ModelFabricPill bordered={false} />
       )}
 
       {controller.hasVisibleUsageMeters ? (
@@ -326,18 +333,53 @@ export function PelagoFloatingQuotaCapsule({
         </button>
       ) : null}
 
+      {workingAgents > 0 || activeDelegations > 0 ? (
+        <button
+          type="button"
+          data-pelago-floating-live=""
+          onClick={() => openDashboardSection('org')}
+          title={t('pelago.quotaBar.openOrgTip', 'Open Organization Chart')}
+          aria-label={
+            workingAgents > 0
+              ? t('pelago.quotaBar.workingBots', '{{working}} working · {{total}} online', {
+                  working: workingAgents,
+                  total: Math.max(activeBotCount, workingAgents)
+                })
+              : t('pelago.quotaBar.delegationsActive', '{{count}} collaborating', {
+                  count: activeDelegations
+                })
+          }
+          className="inline-flex h-5 shrink-0 cursor-pointer items-center gap-1 rounded-full bg-primary/12 px-1.5 text-2xs font-medium text-foreground tabular-nums transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <span
+            aria-hidden
+            className="size-1.5 shrink-0 animate-pulse rounded-full bg-primary motion-reduce:animate-none"
+          />
+          <span>{workingAgents > 0 ? workingAgents : activeDelegations}</span>
+        </button>
+      ) : null}
+
       {attention.homeNeedsYou > 0 ? (
         <button
           type="button"
-          onClick={openHomeInbox}
+          onClick={() => openDashboardSection('cards')}
           aria-label={t('ztc.statusBar.needsYouCount', 'Needs You ({{count}})', {
             count: attention.homeNeedsYou
           })}
-          className="inline-flex h-5 shrink-0 items-center gap-1 rounded-full bg-accent px-1.5 text-2xs font-medium text-accent-foreground tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="inline-flex h-5 shrink-0 cursor-pointer items-center gap-1 rounded-full bg-accent px-1.5 text-2xs font-medium text-accent-foreground tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <Bell className="size-2.5 text-primary" aria-hidden />
           <span>{attention.homeNeedsYou}</span>
         </button>
+      ) : null}
+
+      {controller.showFloatingTerminalToggle ? (
+        <DockFloatingTerminalButton
+          actionLabel={controller.floatingTerminalActionLabel}
+          shortcut={controller.floatingTerminalShortcut}
+          showAttentionDot={controller.showFloatingWorkspaceAttentionDot}
+          variant="dock"
+        />
       ) : null}
 
       <WorkspaceCleanupStatusChip />

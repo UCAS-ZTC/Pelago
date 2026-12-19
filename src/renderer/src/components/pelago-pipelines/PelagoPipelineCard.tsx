@@ -61,6 +61,25 @@ function summarizeFlowPills(node: PelagoPipelineNode): FlowPill[] {
   return [{ id: node.id, label: node.title, kind: node.kind }]
 }
 
+function pipelineAccentBarClass(
+  enabled: boolean,
+  lastStatus?: PelagoPipelineRun['status']
+): string {
+  if (!enabled) {
+    return 'bg-muted-foreground/25'
+  }
+  if (lastStatus === 'working' || lastStatus === 'submitted') {
+    return 'bg-primary'
+  }
+  if (lastStatus === 'input-required') {
+    return 'bg-ztc-chart-3'
+  }
+  if (lastStatus === 'failed') {
+    return 'bg-destructive/80'
+  }
+  return 'bg-primary/70'
+}
+
 export function PelagoPipelineCard({
   pipeline,
   lastRun,
@@ -100,66 +119,75 @@ export function PelagoPipelineCard({
 
   return (
     <article
+      data-pelago-pipeline-card=""
       className={cn(
-        '@container flex flex-col gap-2.5 rounded-xl border bg-card p-3.5 shadow-xs transition-colors',
-        !pipeline.enabled && 'opacity-70'
+        '@container pelago-surface-card flex flex-col overflow-hidden rounded-xl border border-border/80 bg-card shadow-xs transition-colors hover:border-primary/35',
+        !pipeline.enabled && 'opacity-75'
       )}
     >
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <h3 className="truncate text-sm font-semibold text-foreground">{pipeline.name}</h3>
-            <Badge variant="outline">
-              <span className="font-mono tabular-nums">v{pipeline.version}</span>
-            </Badge>
-            {pipeline.schedule?.enabled ? (
-              <Badge variant="secondary">
-                <span className="inline-flex items-center gap-1 font-mono">
-                  <Clock className="size-2.5" aria-hidden />
-                  {pipeline.schedule.cron}
-                </span>
+      <div
+        aria-hidden
+        className={cn(
+          'h-1 w-full transition-colors',
+          pipelineAccentBarClass(pipeline.enabled, lastRun?.status)
+        )}
+      />
+      <div className="flex flex-col gap-2.5 p-3.5">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <h3 className="truncate text-sm font-semibold text-foreground">{pipeline.name}</h3>
+              <Badge variant="outline">
+                <span className="font-mono tabular-nums">v{pipeline.version}</span>
               </Badge>
-            ) : null}
-            {hasShell ? (
-              <Badge variant="warning">
-                <span className="inline-flex items-center gap-1">
-                  <Terminal className="size-2.5" aria-hidden />
-                  {t('pelago.pipelines.shellGateBadge', 'Shell Gate')}
-                </span>
-              </Badge>
+              {pipeline.schedule?.enabled ? (
+                <Badge variant="secondary">
+                  <span className="inline-flex items-center gap-1 font-mono">
+                    <Clock className="size-2.5" aria-hidden />
+                    {pipeline.schedule.cron}
+                  </span>
+                </Badge>
+              ) : null}
+              {hasShell ? (
+                <Badge variant="warning">
+                  <span className="inline-flex items-center gap-1">
+                    <Terminal className="size-2.5" aria-hidden />
+                    {t('pelago.pipelines.shellGateBadge', 'Shell Gate')}
+                  </span>
+                </Badge>
+              ) : null}
+            </div>
+            {pipeline.description ? (
+              <p className="mt-0.5 line-clamp-2 max-w-[68ch] text-2xs leading-relaxed text-muted-foreground">
+                {pipeline.description}
+              </p>
             ) : null}
           </div>
-          {pipeline.description ? (
-            <p className="mt-0.5 line-clamp-2 text-2xs text-muted-foreground">
-              {pipeline.description}
-            </p>
-          ) : null}
+          <div className="flex shrink-0 items-center gap-1.5">
+            <Button
+              size="xs"
+              disabled={disabled}
+              onClick={onRun}
+              aria-label={t('pelago.pipelines.runNow', 'Run')}
+            >
+              {runningBusy && (!busyAction || busyAction === 'run') ? (
+                <Loader2 className="size-3 animate-spin motion-reduce:animate-none" aria-hidden />
+              ) : (
+                <Play className="size-3" aria-hidden />
+              )}
+              {t('pelago.pipelines.runNow', 'Run')}
+            </Button>
+            <Switch
+              checked={pipeline.enabled}
+              disabled={disabled}
+              onCheckedChange={onToggle}
+              aria-label={t('pelago.pipelines.toggleEnabled', 'Toggle pipeline enabled')}
+            />
+          </div>
         </div>
-        <div className="flex shrink-0 items-center gap-1.5">
-          <Button
-            size="xs"
-            disabled={disabled}
-            onClick={onRun}
-            aria-label={t('pelago.pipelines.runNow', 'Run')}
-          >
-            {runningBusy && (!busyAction || busyAction === 'run') ? (
-              <Loader2 className="size-3 animate-spin motion-reduce:animate-none" aria-hidden />
-            ) : (
-              <Play className="size-3" aria-hidden />
-            )}
-            {t('pelago.pipelines.runNow', 'Run')}
-          </Button>
-          <Switch
-            checked={pipeline.enabled}
-            disabled={disabled}
-            onCheckedChange={onToggle}
-            aria-label={t('pelago.pipelines.toggleEnabled', 'Toggle pipeline enabled')}
-          />
-        </div>
-      </div>
 
-      {/* Horizontal flow-pill chain preview */}
-      <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-border/70 bg-muted/20 px-2.5 py-2">
+        {/* Horizontal flow-pill chain preview */}
+        <div className="pelago-inset-well flex flex-wrap items-center gap-1.5 rounded-lg border border-border/70 bg-muted/20 px-2.5 py-2">
         {pills.map((pill, idx) => (
           <span key={pill.id} className="inline-flex items-center gap-1.5">
             {idx > 0 ? <ArrowRight className="size-3 text-muted-foreground" aria-hidden /> : null}
@@ -291,6 +319,7 @@ export function PelagoPipelineCard({
             </Button>
           )}
         </div>
+      </div>
       </div>
     </article>
   )

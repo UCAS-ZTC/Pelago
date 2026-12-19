@@ -47,13 +47,41 @@ export type PyramidNodeCallbacks = {
 
 const VERTICAL_BRANCH_THRESHOLD = 4
 
-export function PelagoOrgPyramidNode({
-  node,
-  cb
-}: {
-  node: DepartmentTreeNode
-  cb: PyramidNodeCallbacks
-}): React.JSX.Element {
+type DeptHeaderBtnProps = {
+  label: string
+  tooltip: string
+  ariaExpanded?: boolean
+  className?: string
+  onClick: () => void
+  children: React.ReactNode
+}
+
+function DeptHeaderIconButton(p: DeptHeaderBtnProps): React.JSX.Element {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button
+          type="button"
+          aria-expanded={p.ariaExpanded}
+          aria-label={p.label}
+          onClick={(e) => {
+            e.stopPropagation()
+            p.onClick()
+          }}
+          className={cn(
+            'flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
+            p.className
+          )}
+        >
+          {p.children}
+        </button>
+      </TooltipTrigger>
+      <TooltipContent side="top">{p.tooltip}</TooltipContent>
+    </Tooltip>
+  )
+}
+
+export function PelagoOrgPyramidNode({ node, cb }: { node: DepartmentTreeNode; cb: PyramidNodeCallbacks }): React.JSX.Element {
   const t = useTranslate()
   const searchJump = usePelagoOrgSearchJump()
   const { department: dept } = node
@@ -134,7 +162,7 @@ export function PelagoOrgPyramidNode({
         onDragLeave={clearIfLeft}
         onDrop={(e) => handleDrop(e, false)}
         className={cn(
-          'flex w-[clamp(248px,25cqi,336px)] flex-col overflow-hidden rounded-xl border bg-card shadow-xs transition-all motion-reduce:transition-none',
+          'pelago-surface-card group/dept flex w-[clamp(248px,25cqi,336px)] flex-col overflow-hidden rounded-xl border bg-card shadow-xs transition-all motion-reduce:transition-none',
           selected || isJumped
             ? 'border-primary ring-2 ring-primary/30'
             : dropZone === 'card'
@@ -157,7 +185,7 @@ export function PelagoOrgPyramidNode({
               e.dataTransfer.setData(DRAG_MIME_DEPT, dept.deptId)
               e.dataTransfer.effectAllowed = 'move'
             }}
-            className="flex size-5 shrink-0 cursor-grab items-center justify-center rounded text-muted-foreground/70 hover:bg-accent hover:text-foreground active:cursor-grabbing [&_svg]:pointer-events-none"
+            className="flex size-5 shrink-0 cursor-grab items-center justify-center rounded text-muted-foreground/70 opacity-60 transition-opacity hover:bg-accent hover:text-foreground group-hover/dept:opacity-100 active:cursor-grabbing [&_svg]:pointer-events-none"
           >
             <GripVertical className="size-3" aria-hidden />
           </span>
@@ -181,79 +209,43 @@ export function PelagoOrgPyramidNode({
           <span className="shrink-0 text-3xs font-medium text-muted-foreground tabular-nums">
             {node.totalBotCount}
           </span>
-          {dept.linkedGroupId ? (
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    cb.onOpenChannel(dept.linkedGroupId!)
-                  }}
-                  aria-label={`${openChannelLabel}: ${dept.name}`}
-                  className="flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-                >
-                  <MessageSquare className="size-3" />
-                </button>
-              </TooltipTrigger>
-              <TooltipContent side="top">{openChannelLabel}</TooltipContent>
-            </Tooltip>
-          ) : null}
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation()
-                  cb.onAddEmployee(dept)
-                }}
-                aria-label={addEmployeeLabel}
-                className="flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground outline-none hover:bg-accent hover:text-primary focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+          <div className="flex shrink-0 items-center gap-0.5 opacity-60 transition-opacity focus-within:opacity-100 group-hover/dept:opacity-100 motion-reduce:transition-none">
+            {dept.linkedGroupId ? (
+              <DeptHeaderIconButton
+                label={`${openChannelLabel}: ${dept.name}`}
+                tooltip={openChannelLabel}
+                onClick={() => cb.onOpenChannel(dept.linkedGroupId!)}
               >
-                <UserPlus className="size-3" />
-              </button>
-            </TooltipTrigger>
-            <TooltipContent side="top">{addEmployeeLabel}</TooltipContent>
-          </Tooltip>
-          {canAddSubDept ? (
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    cb.onAddSubDept(dept.deptId)
-                  }}
-                  aria-label={`${addSubLabel}: ${dept.name}`}
-                  className="flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-                >
-                  <Plus className="size-3" />
-                </button>
-              </TooltipTrigger>
-              <TooltipContent side="top">{addSubLabel}</TooltipContent>
-            </Tooltip>
-          ) : null}
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation()
-                  cb.onToggleCollapse(dept.deptId)
-                }}
-                aria-expanded={!collapsed}
-                aria-label={`${toggleLabel}: ${dept.name}`}
-                className="flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                <MessageSquare className="size-3" />
+              </DeptHeaderIconButton>
+            ) : null}
+            <DeptHeaderIconButton
+              label={addEmployeeLabel}
+              tooltip={addEmployeeLabel}
+              className="hover:text-primary"
+              onClick={() => cb.onAddEmployee(dept)}
+            >
+              <UserPlus className="size-3" />
+            </DeptHeaderIconButton>
+            {canAddSubDept ? (
+              <DeptHeaderIconButton
+                label={`${addSubLabel}: ${dept.name}`}
+                tooltip={addSubLabel}
+                onClick={() => cb.onAddSubDept(dept.deptId)}
               >
-                {collapsed ? (
-                  <ChevronRight className="size-3" />
-                ) : (
-                  <ChevronDown className="size-3" />
-                )}
-              </button>
-            </TooltipTrigger>
-            <TooltipContent side="top">{toggleLabel}</TooltipContent>
-          </Tooltip>
+                <Plus className="size-3" />
+              </DeptHeaderIconButton>
+            ) : null}
+          </div>
+          <DeptHeaderIconButton
+            label={`${toggleLabel}: ${dept.name}`}
+            tooltip={toggleLabel}
+            ariaExpanded={!collapsed}
+            className="opacity-75 transition-opacity group-hover/dept:opacity-100 focus-visible:opacity-100"
+            onClick={() => cb.onToggleCollapse(dept.deptId)}
+          >
+            {collapsed ? <ChevronRight className="size-3" /> : <ChevronDown className="size-3" />}
+          </DeptHeaderIconButton>
         </div>
 
         {collapsed ? (
@@ -306,7 +298,12 @@ export function PelagoOrgPyramidNode({
                 <button
                   type="button"
                   onClick={() => cb.onSelectDept(dept)}
-                  className="flex w-full items-center justify-center gap-1 rounded-md border border-dashed border-border/80 px-2 py-1.5 text-3xs text-muted-foreground outline-none hover:border-primary/50 hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                  className={cn(
+                    'flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-3xs font-medium text-muted-foreground outline-none transition-colors hover:bg-primary/10 hover:text-primary focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none',
+                    dropZone === 'head'
+                      ? 'border border-dashed border-primary bg-primary/10 text-primary'
+                      : 'bg-muted/40'
+                  )}
                 >
                   <UserPlus className="size-3" />
                   <span>
@@ -343,7 +340,12 @@ export function PelagoOrgPyramidNode({
             <button
               type="button"
               onClick={() => cb.onAddEmployee(dept)}
-              className="flex w-full items-center justify-center gap-1 rounded-md border border-dashed border-border/70 px-2 py-1 text-3xs text-muted-foreground outline-none transition-colors hover:border-primary/50 hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none"
+              className={cn(
+                'flex w-full cursor-pointer items-center justify-center gap-1 rounded-lg px-2 py-1 text-3xs font-medium text-muted-foreground/85 outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none',
+                dropZone === 'card'
+                  ? 'border border-dashed border-primary/70 bg-primary/10 text-primary'
+                  : 'bg-transparent'
+              )}
             >
               <Plus className="size-3" />
               <span>{t('pelago.dept.newEmployeeBtn', 'New Employee')}</span>
@@ -355,24 +357,18 @@ export function PelagoOrgPyramidNode({
       {hasChildren && !collapsed ? (
         useVerticalChildren ? (
           <div className="flex flex-col items-center">
-            <div className={cn('h-4 w-px', highlighted ? 'bg-primary' : PYRAMID_CONNECTOR_BG)} />
-            <div className={cn('relative flex flex-col gap-3 border-l pt-2 pl-4', PYRAMID_CONNECTOR_BORDER)}>
+            <div className={cn('h-4 w-0.5', highlighted ? 'bg-primary' : PYRAMID_CONNECTOR_BG)} />
+            <div className={cn('relative flex flex-col gap-3 border-l-2 pt-2 pl-4', PYRAMID_CONNECTOR_BORDER)}>
               {/* Connect the centered parent stem cleanly to the left vertical rail at any child width. */}
               <span
                 aria-hidden
-                className={cn(
-                  'pointer-events-none absolute top-0 left-0 h-px w-1/2',
-                  highlighted ? 'bg-primary' : PYRAMID_CONNECTOR_BG
-                )}
+                className={cn('pointer-events-none absolute top-0 left-0 h-0.5 w-1/2', highlighted ? 'bg-primary' : PYRAMID_CONNECTOR_BG)}
               />
               {node.children.map((child) => (
                 <div key={child.department.deptId} className="relative">
                   <span
                     aria-hidden
-                    className={cn(
-                      'pointer-events-none absolute top-5 -left-4 h-px w-4',
-                      PYRAMID_CONNECTOR_BG
-                    )}
+                    className={cn('pointer-events-none absolute top-5 -left-4 h-0.5 w-4', PYRAMID_CONNECTOR_BG)}
                   />
                   <PelagoOrgPyramidNode node={child} cb={cb} />
                 </div>

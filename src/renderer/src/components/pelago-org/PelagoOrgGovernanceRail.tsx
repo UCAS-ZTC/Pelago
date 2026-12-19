@@ -34,8 +34,6 @@ export function PelagoOrgGovernanceRail({
   activeTab: controlledTab,
   focusRequest,
   onSelectTab,
-  policyBadgeText,
-  timeoutText,
   refreshSeq,
   finops,
   bots,
@@ -166,7 +164,7 @@ export function PelagoOrgGovernanceRail({
       data-pelago-org-governance-rail=""
       aria-label={t('pelago.org.rail.aria', 'Organization governance and FinOps panel')}
       className={cn(
-        'flex min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-card shadow-xs',
+        'flex min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-muted/20 shadow-xs',
         fillHeight
           ? 'h-full min-h-0'
           : cn(
@@ -180,7 +178,7 @@ export function PelagoOrgGovernanceRail({
       <div
         role="tablist"
         aria-label={t('pelago.org.rail.tabsAria', 'Governance rail sections')}
-        className="grid shrink-0 grid-cols-3 border-b border-border bg-muted/25 px-1.5 pt-1.5"
+        className="grid shrink-0 grid-cols-3 border-b border-border bg-card/85 px-1.5 pt-1.5"
       >
         {tabs.map((tab) => {
           const selected = activeTab === tab.id
@@ -222,7 +220,7 @@ export function PelagoOrgGovernanceRail({
         role="tabpanel"
         tabIndex={0}
         aria-labelledby={`${baseId}-tab-${activeTab}`}
-        className="scrollbar-sleek @container min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto p-2.5 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset [&_[data-slot=card]]:border-border [&_[data-slot=card]]:bg-background/70 [&_[data-slot=card-content]]:px-3 [&_[data-slot=card-header]]:px-3"
+        className="scrollbar-sleek @container min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto p-2.5 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset [&_[data-slot=card]]:border-border [&_[data-slot=card-content]]:px-3 [&_[data-slot=card-header]]:px-3"
       >
         <PelagoOrgRailOverviewTab
           visible={activeTab === 'overview'}
@@ -234,8 +232,6 @@ export function PelagoOrgGovernanceRail({
           hasEfficiency={hasEfficiency}
           botNameById={botNameById}
           finops={finops}
-          policyBadgeText={policyBadgeText}
-          timeoutText={timeoutText}
           onSelectTab={selectTab}
         />
 

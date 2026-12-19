@@ -1,15 +1,12 @@
-// Right-hand real-data knowledge OS summary rail for Pelago Shared Brain (inheritance, 3-tier routing, 7d ledger).
+// Right-hand unified Atelier inspector rail for Pelago Shared Brain (inheritance, routing & 7d ledger, knowledge snapshot).
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowRight, Coins, Layers, SlidersHorizontal } from 'lucide-react'
+import { Layers } from 'lucide-react'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import {
   computeFinopsTierShares,
   computeNormalizedBarWidths,
-  FINOPS_TIER_FILL,
-  formatFinopsUsd,
   usePelagoFinopsPreview
 } from '@/components/pelago-org/use-pelago-finops-preview'
 import { useTranslate } from '@/i18n/use-translate'
@@ -30,6 +27,9 @@ import {
   type PelagoModelCatalogSnapshot
 } from './pelago-model-registry-client'
 import { saveZtcSharedDefaults, type ZtcSharedRuntimeTarget } from './ztc-shared-bot-client'
+import { PelagoSharedBrainLedgerCard } from './PelagoSharedBrainLedgerCard'
+import { PelagoSharedBrainOverviewCard } from './PelagoSharedBrainOverviewCard'
+import type { ZtcSharedHubTab } from '@/store/slices/ui/ui-slice-contract-core'
 
 const TIERS: readonly PelagoRoutableTier[] = ['economy', 'balanced', 'frontier']
 const EMPTY_BOTS: readonly Bot[] = []
@@ -47,10 +47,14 @@ export function PelagoSharedBrainSideRail({
   sharedSkillCount,
   factCount,
   topicCount,
+  soulChars,
+  folder,
+  activeTab,
   offline = false,
   refreshSeq = 0,
   onDefaultsUpdated,
-  onOpenModels
+  onOpenModels,
+  onSelectTab
 }: {
   hostId?: string
   target?: ZtcSharedRuntimeTarget
@@ -59,10 +63,14 @@ export function PelagoSharedBrainSideRail({
   sharedSkillCount: number
   factCount: number
   topicCount: number
+  soulChars?: number
+  folder?: string
+  activeTab?: ZtcSharedHubTab
   offline?: boolean
   refreshSeq?: number
   onDefaultsUpdated: (next: ZtcSharedBotDefaults) => void
   onOpenModels: () => void
+  onSelectTab?: (tab: ZtcSharedHubTab) => void
 }): React.JSX.Element {
   const t = useTranslate()
   const [savingToken, setSavingToken] = useState<string | null>(null)
@@ -270,149 +278,87 @@ export function PelagoSharedBrainSideRail({
     }
   ]
 
+  const tierRows = TIERS.map((tier) => ({
+    tier,
+    label: tierLabel(tier),
+    summary: tierSummary(tier)
+  }))
+
   return (
     <aside
       data-pelago-shared-brain-rail=""
       aria-label={t('pelago.shared.rail.aria', 'Shared Brain status overview')}
-      className="scrollbar-sleek flex flex-col gap-3 @[58rem]/team-pane:sticky @[58rem]/team-pane:top-0 @[58rem]/team-pane:max-h-[calc(100dvh-7.5rem-var(--pelago-floating-bar-reserve,0px))] @[58rem]/team-pane:overflow-y-auto"
+      className="scrollbar-sleek flex min-h-0 flex-col @[58rem]/team-pane:sticky @[58rem]/team-pane:top-0 @[58rem]/team-pane:flex-1 @[58rem]/team-pane:max-h-[calc(100dvh-5.75rem-var(--pelago-status-bar-height,0px)-var(--pelago-floating-bar-reserve,0px))] @[58rem]/team-pane:overflow-y-auto"
     >
-      <section className="space-y-2.5 rounded-xl border border-border bg-card p-3.5 shadow-xs">
-        <div className="space-y-0.5">
-          <h2 className="flex min-w-0 items-center gap-1.5 text-xs font-semibold text-foreground">
-            <Layers className="size-3.5 shrink-0 text-primary" aria-hidden />
-            <span className="truncate">{t('pelago.shared.rail.inheritanceTitle', 'Default Inheritance')}</span>
-          </h2>
-          <p className="text-3xs text-muted-foreground">
-            {t(
-              'pelago.shared.rail.inheritanceHint',
-              'Applies to new employees; badges show active coverage.'
-            )}
-          </p>
-        </div>
-        <div className="space-y-2">
-          {rows.map((row) => (
-            <div key={row.key} className="flex items-center justify-between gap-2">
-              <div className="min-w-0 space-y-0.5">
-                <div className="flex items-center gap-1.5">
-                  <span className="truncate text-2xs font-medium text-foreground">{row.label}</span>
-                  <Badge variant="secondary">
-                    <span className="tabular-nums">{row.badge}</span>
-                  </Badge>
-                </div>
-                {row.detail ? (
-                  <div className="text-3xs text-muted-foreground tabular-nums">{row.detail}</div>
-                ) : null}
-              </div>
-              <Switch
-                checked={row.checked}
-                disabled={offline || isSavingThisHost}
-                aria-label={row.label}
-                onCheckedChange={(checked) => void toggleDefault(row.key, checked)}
-              />
-            </div>
-          ))}
-        </div>
-      </section>
-
-      <section className="space-y-2.5 rounded-xl border border-border bg-card p-3.5 shadow-xs">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="flex min-w-0 items-center gap-1.5 text-xs font-semibold text-foreground">
-            <SlidersHorizontal className="size-3.5 shrink-0 text-primary" aria-hidden />
-            <span className="truncate">{t('pelago.shared.rail.tiersTitle', 'Model Routing Tiers')}</span>
-          </h2>
-          <button
-            type="button"
-            onClick={onOpenModels}
-            className="inline-flex shrink-0 items-center gap-0.5 rounded px-1 py-0.5 text-3xs font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-          >
-            <span>{t('pelago.shared.tabModelsShort', 'Model Routing')}</span>
-            <ArrowRight className="size-3" aria-hidden />
-          </button>
-        </div>
-        <dl className="space-y-2">
-          {TIERS.map((tier) => (
-            <div key={tier} className="flex items-center justify-between gap-2 text-2xs">
-              <dt className="flex shrink-0 items-center gap-1.5 font-medium text-foreground">
-                <span
-                  aria-hidden
-                  className="size-2 rounded-full"
-                  style={{
-                    backgroundColor:
-                      tier === 'frontier' ? 'var(--status-warning-text)' : FINOPS_TIER_FILL[tier]
-                  }}
-                />
-                <span>{tierLabel(tier)}</span>
-              </dt>
-              <dd
-                className="min-w-0 truncate text-right font-mono text-3xs text-muted-foreground tabular-nums"
-                title={tierSummary(tier)}
-              >
-                {tierSummary(tier)}
-              </dd>
-            </div>
-          ))}
-        </dl>
-      </section>
-
-      <section className="space-y-2.5 rounded-xl border border-border bg-card p-3.5 shadow-xs">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="flex min-w-0 items-center gap-1.5 text-xs font-semibold text-foreground">
-            <Coins className="size-3.5 shrink-0 text-ztc-chart-3" aria-hidden />
-            <span className="truncate">{t('pelago.shared.rail.ledgerTitle', '7-day Routing Ledger')}</span>
-          </h2>
-          <Badge variant="secondary">{t('ztc.home.bento.window7d', '7d')}</Badge>
-        </div>
-        {offline ? (
-          <p className="text-2xs text-muted-foreground">
-            {t('pelago.shared.rail.offline', 'Offline')}
-          </p>
-        ) : finopsLoading && !finops ? (
-          <p className="text-2xs text-muted-foreground">
-            {t('ztc.finops.loading', 'Loading model usage metrics…')}
-          </p>
-        ) : finopsError && !finops ? (
-          <p className="text-2xs text-muted-foreground">
-            {t('pelago.shared.rail.unavailable', 'Unavailable')}
-          </p>
-        ) : finops && finops.totalCalls > 0 ? (
-          <div className="space-y-2">
-            <div className="text-sm font-semibold text-foreground tabular-nums">
-              {isQuotaOnly ? `${finops.totalQuotaUnits}×` : formatFinopsUsd(totalSpend)}
-              <span className="ml-1.5 text-2xs font-normal text-muted-foreground">
-                {t('pelago.org.rail.callsShort', '· {{calls}} calls', { calls: finops.totalCalls })}
+      <div className="flex flex-1 flex-col divide-y divide-border/70 rounded-xl border border-border bg-card pelago-surface-card">
+        <section className="space-y-2.5 p-4">
+          <div className="space-y-0.5">
+            <h2 className="flex min-w-0 items-center gap-1.5 text-xs font-semibold text-foreground">
+              <Layers className="size-3.5 shrink-0 text-primary" aria-hidden />
+              <span className="truncate">
+                {t('pelago.shared.rail.inheritanceTitle', 'Default Inheritance')}
               </span>
-            </div>
-            <div className="flex h-1.5 w-full overflow-hidden rounded-full bg-muted" aria-hidden>
-              {barSegments.map(({ share, widthPct }) => (
-                <span
-                  key={share.tier}
-                  className="block h-full"
-                  style={{
-                    width: `${widthPct}%`,
-                    backgroundColor:
-                      share.tier === 'frontier'
-                        ? 'var(--status-warning-text)'
-                        : FINOPS_TIER_FILL[share.tier]
-                  }}
-                />
-              ))}
-            </div>
-            {savingsPct > 0 ? (
-              <div className="text-3xs font-medium text-primary tabular-nums">
-                {t('ztc.home.bento.savedBadge', '~{{pct}}% saved', { pct: savingsPct })}
-              </div>
-            ) : null}
+            </h2>
+            <p className="text-3xs leading-relaxed text-muted-foreground">
+              {t(
+                'pelago.shared.rail.inheritanceHint',
+                'Applies to new employees; badges show active coverage.'
+              )}
+            </p>
           </div>
-        ) : (
-          <p className="text-2xs text-muted-foreground">
-            {t('pelago.shared.rail.ledgerEmpty', 'No routed calls recorded in the last 7 days.')}
-          </p>
-        )}
-        <Button type="button" size="xs" variant="outline" className="w-full" onClick={onOpenModels}>
-          <span>{t('pelago.shared.rail.manageRoutingBtn', 'Manage routing')}</span>
-          <ArrowRight className="size-3" aria-hidden />
-        </Button>
-      </section>
+          <div className="space-y-2">
+            {rows.map((row) => (
+              <div key={row.key} className="flex items-center justify-between gap-2">
+                <div className="min-w-0 space-y-0.5">
+                  <div className="flex items-center gap-1.5">
+                    <span className="truncate text-2xs font-medium text-foreground">
+                      {row.label}
+                    </span>
+                    <Badge variant="secondary">
+                      <span className="tabular-nums">{row.badge}</span>
+                    </Badge>
+                  </div>
+                  {row.detail ? (
+                    <div className="text-3xs text-muted-foreground tabular-nums">{row.detail}</div>
+                  ) : null}
+                </div>
+                <Switch
+                  checked={row.checked}
+                  disabled={offline || isSavingThisHost}
+                  aria-label={row.label}
+                  onCheckedChange={(checked) => void toggleDefault(row.key, checked)}
+                />
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <PelagoSharedBrainLedgerCard
+          embedded
+          tiers={tierRows}
+          offline={offline}
+          loading={finopsLoading}
+          error={finopsError}
+          finops={finops}
+          tierShares={tierShares}
+          barSegments={barSegments}
+          totalSpend={totalSpend}
+          isQuotaOnly={isQuotaOnly}
+          savingsPct={savingsPct}
+          onOpenModels={onOpenModels}
+        />
+
+        <PelagoSharedBrainOverviewCard
+          embedded
+          activeTab={activeTab}
+          factCount={factCount}
+          topicCount={topicCount}
+          soulChars={soulChars}
+          sharedSkillCount={sharedSkillCount}
+          folder={folder}
+          onSelectTab={onSelectTab}
+        />
+      </div>
     </aside>
   )
 }

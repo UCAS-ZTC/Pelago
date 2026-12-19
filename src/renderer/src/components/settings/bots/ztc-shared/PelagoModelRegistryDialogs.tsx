@@ -41,8 +41,8 @@ export function PelagoModelPolicyDefaultsBar({
   const t = useTranslate()
   const idPrefix = useId()
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-muted/20 px-3 py-2.5 text-xs">
+    <section className="space-y-3 rounded-xl border border-border bg-card p-4 pelago-surface-card">
+      <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-1.5">
             <Label variant="dialog-muted" htmlFor={`${idPrefix}-mode`}>
@@ -128,7 +128,7 @@ export function PelagoModelPolicyDefaultsBar({
         </div>
       </div>
       <PelagoCompanyBudgetCard policy={policy} readOnly={readOnly} onUpdate={onUpdate} />
-    </div>
+    </section>
   )
 }
 

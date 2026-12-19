@@ -76,17 +76,17 @@ export function PelagoOrgTopBarControls({
       <div
         role="group"
         aria-label={t('pelago.org.viewModeAria', 'Organization view mode')}
-        className="inline-flex shrink-0 items-center gap-0.5 rounded-lg border border-border/70 bg-muted/40 p-0.5"
+        className="inline-flex shrink-0 items-center gap-0.5 rounded-lg border border-sidebar-border/80 bg-sidebar-foreground/[0.06] p-0.5"
       >
         <button
           type="button"
           aria-pressed={viewMode === 'pyramid'}
           onClick={() => onViewModeChange('pyramid')}
           className={cn(
-            'inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-2xs font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+            'inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-2xs font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none',
             viewMode === 'pyramid'
-              ? 'bg-card text-foreground shadow-2xs'
-              : 'text-muted-foreground hover:text-foreground'
+              ? 'bg-card text-foreground shadow-2xs dark:bg-sidebar-accent dark:text-sidebar-accent-foreground'
+              : 'text-sidebar-foreground/70 hover:text-sidebar-foreground'
           )}
         >
           <GitBranch className="size-3 shrink-0" aria-hidden />
@@ -97,10 +97,10 @@ export function PelagoOrgTopBarControls({
           aria-pressed={viewMode === 'list'}
           onClick={() => onViewModeChange('list')}
           className={cn(
-            'inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-2xs font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+            'inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-2xs font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none',
             viewMode === 'list'
-              ? 'bg-card text-foreground shadow-2xs'
-              : 'text-muted-foreground hover:text-foreground'
+              ? 'bg-card text-foreground shadow-2xs dark:bg-sidebar-accent dark:text-sidebar-accent-foreground'
+              : 'text-sidebar-foreground/70 hover:text-sidebar-foreground'
           )}
         >
           <LayoutList className="size-3 shrink-0" aria-hidden />
@@ -111,7 +111,7 @@ export function PelagoOrgTopBarControls({
       {showPolicyPill ? (
         <span
           title={`${policyBadgeText} · ${timeoutText} · ${triageText}`}
-          className="inline-flex min-w-0 max-w-[18rem] items-center gap-1.5 rounded-full border border-border/70 bg-card/80 px-2.5 py-0.5 text-3xs text-muted-foreground tabular-nums"
+          className="inline-flex min-w-0 max-w-[18rem] items-center gap-1.5 rounded-full border border-sidebar-border/80 bg-card/85 px-2.5 py-0.5 text-3xs text-muted-foreground tabular-nums"
         >
           <ShieldCheck className="size-3 shrink-0 text-primary" aria-hidden />
           <span className="truncate font-medium text-foreground">{policyBadgeText}</span>

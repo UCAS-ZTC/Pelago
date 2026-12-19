@@ -41,7 +41,7 @@ export default function WorkspaceKanbanSheet({
     sidebarWidth,
     railWidth
   })
-  const drawerBottom = `calc(${statusBarVisible ? STATUS_BAR_RESERVE_HEIGHT : 0}px + var(--pelago-floating-bar-reserve, 0px))`
+  const drawerBottom = `calc(var(--pelago-status-bar-height, ${statusBarVisible ? STATUS_BAR_RESERVE_HEIGHT : 0}px) + var(--pelago-floating-bar-reserve, 0px))`
   const keepOpenForOutsideEvent = (event: {
     preventDefault: () => void
     detail: { originalEvent: Event }

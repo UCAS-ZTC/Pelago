@@ -125,9 +125,9 @@ export function PelagoModelCatalogTable({
     : null
 
   return (
-    <div className="space-y-2.5">
+    <section className="flex min-h-0 flex-1 flex-col gap-3 rounded-xl border border-border bg-card p-4 pelago-surface-card">
       {globRules.length > 0 ? (
-        <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-border/70 bg-muted/15 px-2.5 py-2 text-2xs">
+        <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-border/75 bg-muted/20 px-3 py-2 text-2xs pelago-inset-well">
           <span className="font-medium text-muted-foreground">
             {t('ztc.modelRegistry.globRules', 'Wildcard rules:')}
           </span>
@@ -238,7 +238,7 @@ export function PelagoModelCatalogTable({
         </div>
       </div>
 
-      <div className="scrollbar-sleek max-h-[clamp(24rem,62dvh,56rem)] overflow-auto rounded-lg border border-border bg-card">
+      <div className="scrollbar-sleek min-h-[22rem] max-h-[clamp(28rem,68dvh,64rem)] flex-1 overflow-auto rounded-lg border border-border bg-card">
         <table className="w-full border-separate border-spacing-0 text-left">
           <thead className="sticky top-0 z-10 bg-muted text-3xs font-medium text-muted-foreground">
             <tr>
@@ -309,7 +309,7 @@ export function PelagoModelCatalogTable({
           </Button>
         </div>
       ) : null}
-      <p className="text-3xs text-muted-foreground">
+      <p className="max-w-[72ch] text-3xs leading-relaxed text-muted-foreground">
         {t(
           'ztc.modelRegistry.ownerOnlyFootnote',
           'Owner-only registry. Bots can read allowed models but cannot modify tier classifications.'
@@ -318,6 +318,6 @@ export function PelagoModelCatalogTable({
           <span className="ml-1.5 break-all font-mono opacity-80">({overridesDisplayPath})</span>
         ) : null}
       </p>
-    </div>
+    </section>
   )
 }

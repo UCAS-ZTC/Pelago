@@ -213,7 +213,13 @@ export default function ZtcDashboardPage(): React.JSX.Element {
             }
             className={cn(
               'scrollbar-sleek min-w-0 flex-1 overflow-y-auto',
-              (section === 'org' || section === 'shared') && 'flex flex-col'
+              (isHome ||
+                section === 'org' ||
+                section === 'shared' ||
+                isPipelines ||
+                isEvents ||
+                isIntegrations) &&
+                'flex flex-col'
             )}
           >
             <div
@@ -222,7 +228,8 @@ export default function ZtcDashboardPage(): React.JSX.Element {
                 section === 'org'
                   ? 'min-h-0 flex-1 gap-3 py-3'
                   : 'mx-auto w-full max-w-[min(108rem,100%)]',
-                section === 'shared' && 'min-h-full min-w-0 flex-1',
+                (isHome || section === 'shared' || isPipelines || isEvents || isIntegrations) &&
+                  'min-h-full min-w-0 shrink-0 grow',
                 RAIL_PAGE_GUTTER_X
               )}
             >
@@ -269,6 +276,7 @@ export default function ZtcDashboardPage(): React.JSX.Element {
                   onRefreshOrg={org.refresh}
                   onRefreshCards={state.refreshCards}
                   onRemoveDemoCards={() => void state.removeDemoCards()}
+                  onResetFilters={state.resetCardFilters}
                   onSelectDrillDown={state.setActiveDrillDown}
                 />
               ) : section === 'org' ? (

@@ -62,6 +62,7 @@ export function PelagoHomeBentoView({
   onRefreshOrg,
   onRefreshCards,
   onRemoveDemoCards,
+  onResetFilters,
   onSelectDrillDown
 }: {
   hostId: ExecutionHostId
@@ -95,6 +96,7 @@ export function PelagoHomeBentoView({
   onRefreshOrg: () => Promise<void>
   onRefreshCards: () => Promise<void>
   onRemoveDemoCards: () => void
+  onResetFilters?: () => void
   onSelectDrillDown: (active: ActiveDrillDown) => void
 }): React.JSX.Element {
   const isCompanyDesk = usePelagoTopBarMounted()
@@ -174,6 +176,10 @@ export function PelagoHomeBentoView({
         onHireEmployee={onOpenTemplates}
         onOpenBlueprints={() => onNavigateSection('guide')}
         onOpenFolder={onOpenFolder}
+        onOpenOrg={() => onNavigateSection('org')}
+        onOpenSharedBrain={() => onNavigateSection('shared')}
+        onOpenPipelines={() => onNavigateSection('pipelines')}
+        onOpenModelRegistry={onOpenModelRegistry}
       />
     )
   }
@@ -191,7 +197,7 @@ export function PelagoHomeBentoView({
     return (
       <div
         data-pelago-home-bento="quiet"
-        className="mx-auto flex w-full max-w-[min(78rem,100%)] flex-col gap-6 pt-[min(10vh,72px)] pb-10"
+        className="mx-auto flex w-full max-w-5xl flex-col gap-6 pt-[min(10vh,72px)] pb-10"
       >
         <PelagoBriefingHeader
           hostId={hostId}
@@ -265,6 +271,7 @@ export function PelagoHomeBentoView({
       companionSlotActive={pairSideStackWithCards}
       onRefreshCards={onRefreshCards}
       onRemoveDemoCards={onRemoveDemoCards}
+      onResetFilters={onResetFilters}
       onRegenerateDigest={handleGenerateDigest}
       onAskChiefDigest={handleAskChiefDigest}
       onScheduleDigestRoutine={handleScheduleDigestRoutine}
@@ -294,7 +301,7 @@ export function PelagoHomeBentoView({
         <div className="flex justify-end">{digestMenu}</div>
       )}
 
-      <div className="grid grid-cols-1 items-start gap-3.5 @[68rem]/rail-page:grid-cols-12">
+      <div className="grid grid-cols-1 items-stretch gap-3.5 @[68rem]/rail-page:grid-cols-12">
         <div
           className={
             hasAnyActivity ? 'min-w-0 @[68rem]/rail-page:col-span-8' : 'col-span-full min-w-0'

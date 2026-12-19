@@ -1,10 +1,9 @@
 // Shared Memory tab (quick-add, debounced search & source filter, paginated facts, topics, undoable history).
 import React, { useEffect, useMemo, useRef, useState } from 'react'
-import { History, Plus } from 'lucide-react'
+import { Brain } from 'lucide-react'
 import { toast } from 'sonner'
 import { PelagoEvidenceDrawer } from '@/components/pelago-evidence/PelagoEvidenceDrawer'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import { Badge } from '@/components/ui/badge'
 import { useTranslate } from '@/i18n/use-translate'
 import { runWithFinally } from '@/lib/run-with-finally'
 import { parseBotMemoryFacts } from '../../../../../../shared/bot-memory-lines'
@@ -16,6 +15,7 @@ import type {
   ZtcEvidenceRef
 } from '../../../../../../shared/ztc-bots/pelago-verified-artifact-contract'
 import { useDebouncedValue } from './use-pelago-unsaved-confirm'
+import { ZtcSharedMemoryAddBar } from './ZtcSharedMemoryAddBar'
 import { ZtcSharedMemoryFactList, ZtcSharedMemoryHistoryList } from './ZtcSharedMemoryFactList'
 import {
   ZtcSharedMemoryFilterBar,
@@ -167,14 +167,25 @@ function ZtcSharedMemoryTabInner({
     }
   }
 
-  const runAction = async (fn: (callTarget: string) => Promise<void>) => {
+  const runAction = async (
+    fallbackError: string,
+    fn: (callTarget: string) => Promise<void>
+  ): Promise<void> => {
     if (offline) {
       return
     }
     const callTarget = targetKey
     setBusyToken(callTarget)
     await runWithFinally(
-      () => fn(callTarget),
+      async () => {
+        try {
+          await fn(callTarget)
+        } catch (error: unknown) {
+          if (isCurrent(callTarget)) {
+            toast.error(error instanceof Error ? error.message : fallbackError)
+          }
+        }
+      },
       () => {
         if (mountedRef.current) {
           setBusyToken((cur) => (cur === callTarget ? null : cur))
@@ -189,35 +200,26 @@ function ZtcSharedMemoryTabInner({
     if (!trimmed || offline) {
       return
     }
-    await runAction(async (callTarget) => {
-      try {
-        const res = await addZtcSharedMemory(trimmed, target)
-        if (!isCurrent(callTarget)) {
-          return
-        }
-        setDraft('')
-        toast.success(
-          res.alreadyInMemory
-            ? t('ztc.shared.memory.alreadyExists', 'Already in shared memory')
-            : t('ztc.shared.memory.added', 'Added to shared memory')
-        )
-        await Promise.all([onReload(), refreshHistoryIfOpen(callTarget)])
-      } catch (error: unknown) {
-        if (isCurrent(callTarget)) {
-          toast.error(
-            error instanceof Error
-              ? error.message
-              : t('ztc.shared.memory.addFailed', 'Could not add shared memory')
-          )
-        }
+    await runAction(t('ztc.shared.memory.addFailed', 'Could not add shared memory'), async (callTarget) => {
+      const res = await addZtcSharedMemory(trimmed, target)
+      if (!isCurrent(callTarget)) {
+        return
       }
+      setDraft('')
+      toast.success(
+        res.alreadyInMemory
+          ? t('ztc.shared.memory.alreadyExists', 'Already in shared memory')
+          : t('ztc.shared.memory.added', 'Added to shared memory')
+      )
+      await Promise.all([onReload(), refreshHistoryIfOpen(callTarget)])
     })
   }
 
   const handleEdit = async (factText: string, nextText: string): Promise<boolean> => {
     let saved = false
-    await runAction(async (callTarget) => {
-      try {
+    await runAction(
+      t('ztc.shared.memory.editFailed', 'Could not update shared memory fact'),
+      async (callTarget) => {
         await editZtcSharedMemory(factText, nextText, target)
         if (!isCurrent(callTarget)) {
           return
@@ -225,22 +227,15 @@ function ZtcSharedMemoryTabInner({
         saved = true
         toast.success(t('ztc.shared.memory.edited', 'Updated shared memory fact'))
         await Promise.all([onReload(), refreshHistoryIfOpen(callTarget)])
-      } catch (error: unknown) {
-        if (isCurrent(callTarget)) {
-          toast.error(
-            error instanceof Error
-              ? error.message
-              : t('ztc.shared.memory.editFailed', 'Could not update shared memory fact')
-          )
-        }
       }
-    })
+    )
     return saved
   }
 
   const handleForget = async (factText: string): Promise<void> => {
-    await runAction(async (callTarget) => {
-      try {
+    await runAction(
+      t('ztc.shared.memory.removeFailed', 'Could not remove shared memory'),
+      async (callTarget) => {
         const res = await forgetZtcSharedMemory(factText, target)
         if (!isCurrent(callTarget)) {
           return
@@ -251,16 +246,8 @@ function ZtcSharedMemoryTabInner({
             : t('ztc.shared.memory.alreadyRemoved', 'Fact was already removed; refreshed list')
         )
         await Promise.all([onReload(), refreshHistoryIfOpen(callTarget)])
-      } catch (error: unknown) {
-        if (isCurrent(callTarget)) {
-          toast.error(
-            error instanceof Error
-              ? error.message
-              : t('ztc.shared.memory.removeFailed', 'Could not remove shared memory')
-          )
-        }
       }
-    })
+    )
   }
 
   const toggleHistory = async (): Promise<void> => {
@@ -268,90 +255,56 @@ function ZtcSharedMemoryTabInner({
       setShowHistory(false)
       return
     }
-    await runAction(async (callTarget) => {
-      try {
+    await runAction(
+      t('ztc.shared.memory.historyLoadFailed', 'Could not load shared memory history'),
+      async (callTarget) => {
         const { rows } = await readZtcSharedMemoryHistory(target)
         if (isCurrent(callTarget)) {
           setHistoryRows(rows)
           setShowHistory(true)
         }
-      } catch (error: unknown) {
-        if (isCurrent(callTarget)) {
-          toast.error(
-            error instanceof Error
-              ? error.message
-              : t('ztc.shared.memory.historyLoadFailed', 'Could not load shared memory history')
-          )
-        }
       }
-    })
+    )
   }
 
   const handleUndo = async (id: string): Promise<void> => {
-    await runAction(async (callTarget) => {
-      try {
-        const { undone } = await undoZtcSharedMemory(id, target)
-        if (!isCurrent(callTarget)) {
-          return
-        }
-        toast.success(
-          undone
-            ? t('ztc.shared.memory.undone', 'Change undone')
-            : t('ztc.shared.memory.nothingToUndo', 'Nothing left to undo for that row')
-        )
-        const { rows } = await readZtcSharedMemoryHistory(target)
-        if (isCurrent(callTarget)) {
-          setHistoryRows(rows)
-          await onReload()
-        }
-      } catch (error: unknown) {
-        if (isCurrent(callTarget)) {
-          toast.error(
-            error instanceof Error
-              ? error.message
-              : t('ztc.shared.memory.undoFailed', 'Could not undo change')
-          )
-        }
+    await runAction(t('ztc.shared.memory.undoFailed', 'Could not undo change'), async (callTarget) => {
+      const { undone } = await undoZtcSharedMemory(id, target)
+      if (!isCurrent(callTarget)) {
+        return
+      }
+      toast.success(
+        undone
+          ? t('ztc.shared.memory.undone', 'Change undone')
+          : t('ztc.shared.memory.nothingToUndo', 'Nothing left to undo for that row')
+      )
+      const { rows } = await readZtcSharedMemoryHistory(target)
+      if (isCurrent(callTarget)) {
+        setHistoryRows(rows)
+        await onReload()
       }
     })
   }
 
+  const applyStarter = (text: string): void => {
+    setDraft(text)
+    inputRef?.current?.focus()
+  }
+
   return (
-    <div className="space-y-4">
-      <form
-        onSubmit={(event) => void handleAdd(event)}
-        className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-card p-2.5 shadow-2xs"
-      >
-        <Input
-          ref={inputRef}
-          density="compact"
-          value={draft}
-          onChange={(event) => setDraft(event.target.value)}
-          aria-label={t('ztc.shared.memory.inputAria', 'Add shared memory fact')}
-          placeholder={t(
-            'ztc.shared.memory.placeholder',
-            'Add a shared fact remembered by all bots (e.g. Always run pnpm check:changed)'
-          )}
-          disabled={busy || offline}
-          className="min-w-48 flex-1"
+    <div className="flex min-h-0 flex-1 flex-col gap-3.5">
+      <div className="rounded-xl border border-border bg-card pelago-surface-card [&>form]:border-0 [&>form]:bg-transparent [&>form]:shadow-none">
+        <ZtcSharedMemoryAddBar
+          inputRef={inputRef}
+          draft={draft}
+          busy={busy}
+          offline={offline}
+          showHistory={showHistory}
+          onDraftChange={setDraft}
+          onSubmit={(event) => void handleAdd(event)}
+          onToggleHistory={() => void toggleHistory()}
         />
-        <Button type="submit" size="toolbar" disabled={busy || offline || !draft.trim()}>
-          <Plus className="size-3.5" aria-hidden />
-          {t('ztc.shared.memory.add', 'Add')}
-        </Button>
-        <Button
-          type="button"
-          variant={showHistory ? 'secondary' : 'outline'}
-          size="toolbar"
-          disabled={busy || (!showHistory && offline)}
-          onClick={() => void toggleHistory()}
-        >
-          <History className="size-3.5" aria-hidden />
-          {showHistory
-            ? t('ztc.shared.memory.hideHistory', 'Hide history')
-            : t('ztc.shared.memory.history', 'History')}
-        </Button>
-      </form>
+      </div>
 
       {showHistory ? (
         <div ref={historyRef}>
@@ -363,45 +316,63 @@ function ZtcSharedMemoryTabInner({
         </div>
       ) : null}
 
-      {facts.length > 0 ? (
-        <ZtcSharedMemoryFilterBar
-          totalCount={facts.length}
-          query={query}
-          sources={sources}
-          activeSource={activeSource}
-          groundedFactCount={groundedFactCount}
-          activeProvenance={activeProvenance}
-          onQueryChange={setQuery}
-          onSourceChange={setSourceFilter}
-          onProvenanceChange={setProvenanceFilter}
-        />
-      ) : null}
+      <section className="flex min-h-[18rem] flex-1 flex-col gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
+          <div className="flex min-w-0 items-center gap-1.5 text-xs font-semibold text-foreground">
+            <Brain className="size-3.5 shrink-0 text-primary" aria-hidden />
+            <span>{t('pelago.shared.memory.factsTitle', 'Global Facts')}</span>
+            <Badge variant="secondary">
+              <span className="tabular-nums">{facts.length}</span>
+            </Badge>
+          </div>
+          {groundedFactCount > 0 ? (
+            <Badge variant="secondary">
+              <span className="tabular-nums">{`${groundedFactCount}/${facts.length}`}</span>
+            </Badge>
+          ) : null}
+        </div>
 
-      <ZtcSharedMemoryFactList
-        totalCount={facts.length}
-        facts={filteredFacts}
-        filterKey={`${debouncedQuery}:${activeSource}:${activeProvenance}`}
-        botById={botById}
-        botByName={botByName}
-        provenanceByFact={provenanceByFact}
-        disabled={busy || offline}
-        onInspectProvenance={(factText, prov) =>
-          setActiveEvidence({
-            title: factText,
-            evidence: {
-              artifactId: prov.artifactId,
-              ...(prov.spanIds.length > 0 ? { spanIds: prov.spanIds } : {})
-            }
-          })
-        }
-        onEdit={handleEdit}
-        onForget={(factText) => void handleForget(factText)}
-        onResetFilters={() => {
-          setQuery('')
-          setSourceFilter('all')
-          setProvenanceFilter('all')
-        }}
-      />
+        {facts.length > 0 ? (
+          <ZtcSharedMemoryFilterBar
+            totalCount={facts.length}
+            query={query}
+            sources={sources}
+            activeSource={activeSource}
+            groundedFactCount={groundedFactCount}
+            activeProvenance={activeProvenance}
+            onQueryChange={setQuery}
+            onSourceChange={setSourceFilter}
+            onProvenanceChange={setProvenanceFilter}
+          />
+        ) : null}
+
+        <ZtcSharedMemoryFactList
+          totalCount={facts.length}
+          facts={filteredFacts}
+          filterKey={`${debouncedQuery}:${activeSource}:${activeProvenance}`}
+          botById={botById}
+          botByName={botByName}
+          provenanceByFact={provenanceByFact}
+          disabled={busy || offline}
+          onPickStarter={applyStarter}
+          onInspectProvenance={(factText, prov) =>
+            setActiveEvidence({
+              title: factText,
+              evidence: {
+                artifactId: prov.artifactId,
+                ...(prov.spanIds.length > 0 ? { spanIds: prov.spanIds } : {})
+              }
+            })
+          }
+          onEdit={handleEdit}
+          onForget={(factText) => void handleForget(factText)}
+          onResetFilters={() => {
+            setQuery('')
+            setSourceFilter('all')
+            setProvenanceFilter('all')
+          }}
+        />
+      </section>
 
       <PelagoEvidenceDrawer
         evidence={activeEvidence?.evidence ?? null}
@@ -411,12 +382,14 @@ function ZtcSharedMemoryTabInner({
         onClose={() => setActiveEvidence(null)}
       />
 
-      <ZtcSharedTopicEditor
-        topics={topics}
-        target={target}
-        offline={offline}
-        onSaved={onReload}
-      />
+      <div className="rounded-xl border border-border bg-card p-3.5 pelago-surface-card">
+        <ZtcSharedTopicEditor
+          topics={topics}
+          target={target}
+          offline={offline}
+          onSaved={onReload}
+        />
+      </div>
     </div>
   )
 }

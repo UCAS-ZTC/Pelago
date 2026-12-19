@@ -1,6 +1,6 @@
 // Reusable Recent Pipeline Runs list with trigger/status/search filters and incremental pagination.
 import { useMemo, useState } from 'react'
-import { Search, X } from 'lucide-react'
+import { Activity, Search, X } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -12,6 +12,7 @@ import {
   SelectValue
 } from '@/components/ui/select'
 import { useTranslate } from '@/i18n/use-translate'
+import { cn } from '@/lib/class-names'
 import type {
   PelagoPipelineRun,
   PelagoPipelineTriggerKind
@@ -82,10 +83,16 @@ function triggerKindTag(
 export function PelagoRecentRunsList({
   runs,
   maxItems = 15,
+  fillHeight = false,
+  totalPipelines,
+  enabledPipelines,
   onSelectRun
 }: {
   runs: readonly PelagoPipelineRun[]
   maxItems?: number
+  fillHeight?: boolean
+  totalPipelines?: number
+  enabledPipelines?: number
   onSelectRun: (runId: string) => void
 }): React.JSX.Element {
   const t = useTranslate()
@@ -121,11 +128,19 @@ export function PelagoRecentRunsList({
   const remainingCount = filteredRuns.length - visibleRuns.length
 
   return (
-    <section className="flex flex-col gap-2.5 rounded-xl border bg-card p-3.5 shadow-xs">
-      <div className="flex items-center justify-between gap-2">
-        <h3 className="text-xs font-semibold text-foreground">
-          {t('pelago.pipelines.recentRuns', 'Recent Runs')}
-        </h3>
+    <section
+      className={cn(
+        'pelago-surface-card flex flex-col gap-3 rounded-xl border border-border/80 bg-card p-3.5 shadow-xs',
+        fillHeight && 'min-h-0 flex-1'
+      )}
+    >
+      <div className="flex items-center justify-between gap-2 border-b border-border/60 pb-2.5">
+        <div className="flex min-w-0 items-center gap-1.5">
+          <Activity className="size-3.5 shrink-0 text-primary" aria-hidden />
+          <h3 className="truncate text-xs font-semibold text-foreground">
+            {t('pelago.pipelines.recentRuns', 'Recent Runs')}
+          </h3>
+        </div>
         <Badge variant="outline">
           <span className="font-mono tabular-nums">
             {remainingCount > 0
@@ -137,6 +152,34 @@ export function PelagoRecentRunsList({
           </span>
         </Badge>
       </div>
+      {totalPipelines !== undefined ? (
+        <div className="grid grid-cols-3 gap-2">
+          <div className="pelago-inset-well rounded-lg px-2.5 py-2 text-center">
+            <div className="font-mono text-sm font-semibold text-foreground tabular-nums">
+              {totalPipelines}
+            </div>
+            <div className="truncate text-3xs text-muted-foreground">
+              {t('pelago.pipelines.summarySaved', 'Saved')}
+            </div>
+          </div>
+          <div className="pelago-inset-well rounded-lg px-2.5 py-2 text-center">
+            <div className="font-mono text-sm font-semibold text-foreground tabular-nums">
+              {enabledPipelines ?? 0}
+            </div>
+            <div className="truncate text-3xs text-muted-foreground">
+              {t('pelago.pipelines.summaryEnabled', 'Enabled')}
+            </div>
+          </div>
+          <div className="pelago-inset-well rounded-lg px-2.5 py-2 text-center">
+            <div className="font-mono text-sm font-semibold text-foreground tabular-nums">
+              {runs.length}
+            </div>
+            <div className="truncate text-3xs text-muted-foreground">
+              {t('pelago.pipelines.summaryRuns', 'Runs')}
+            </div>
+          </div>
+        </div>
+      ) : null}
       {runs.length > 0 ? (
         <div className="flex flex-col gap-1.5">
           <div className="flex flex-wrap items-center gap-1.5">
@@ -210,18 +253,49 @@ export function PelagoRecentRunsList({
           </div>
         </div>
       ) : null}
-      {filteredRuns.length === 0 ? (
-        <p className="py-5 text-center text-2xs text-muted-foreground">
-          {runs.length === 0
-            ? t(
+      {runs.length === 0 ? (
+        <div
+          className={cn(
+            'pelago-empty-stage flex min-h-56 flex-col items-center justify-center gap-3 rounded-lg px-4 py-8 text-center',
+            fillHeight && 'flex-1'
+          )}
+        >
+          <div className="flex size-11 items-center justify-center rounded-2xl bg-primary/10 text-primary ring-1 ring-primary/15">
+            <Activity className="size-5" aria-hidden />
+          </div>
+          <div className="space-y-1">
+            <div className="text-xs font-semibold text-foreground">
+              {t('pelago.pipelines.noRunsTitle', 'Live trajectory ready')}
+            </div>
+            <p className="mx-auto max-w-[32ch] text-2xs leading-relaxed text-muted-foreground">
+              {t(
                 'pelago.pipelines.noRunsYet',
                 'No pipeline runs yet. Deploy a blueprint or click Run to watch live step execution.'
-              )
-            : t(
-                'pelago.pipelines.noRunsForFilter',
-                'No pipeline runs match the selected trigger filter.'
               )}
-        </p>
+            </p>
+          </div>
+        </div>
+      ) : filteredRuns.length === 0 ? (
+        <div className="flex flex-col items-center gap-2 py-8 text-center text-2xs text-muted-foreground">
+          <p className="max-w-[34ch] leading-relaxed">
+            {t(
+              'pelago.pipelines.noRunsForFilter',
+              'No pipeline runs match the selected trigger filter.'
+            )}
+          </p>
+          <Button
+            type="button"
+            size="xs"
+            variant="outline"
+            onClick={() => {
+              setSearch('')
+              setFilter('all')
+              setStatusFilter('all')
+            }}
+          >
+            {t('pelago.briefing.filterReset', 'Reset')}
+          </Button>
+        </div>
       ) : (
         <>
           <ul className="flex flex-col gap-1.5">

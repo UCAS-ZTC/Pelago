@@ -202,7 +202,12 @@ export function ZtcSharedBotHubCard({
     >
       <PelagoSharedBrainTopBarActions
         enabled={frameless}
-        showAddMemory={Boolean(data) && currentTab !== 'models' && currentTab !== 'vault'}
+        showAddMemory={
+          Boolean(data) &&
+          currentTab !== 'memory' &&
+          currentTab !== 'models' &&
+          currentTab !== 'vault'
+        }
         loading={loading}
         offline={offline}
         onAddMemory={focusAddMemory}
@@ -221,12 +226,12 @@ export function ZtcSharedBotHubCard({
       ) : null}
       {statusFallback}
       {data ? (
-        <div role="tabpanel" className="flex min-w-0 flex-1 flex-col">
+        <div role="tabpanel" className="flex min-h-0 min-w-0 flex-1 flex-col">
           {currentTab === 'models' ? (
             modelsNode
           ) : (
-            <div className="grid grid-cols-1 gap-4 @[58rem]/team-pane:grid-cols-[minmax(0,1fr)_clamp(18.5rem,22%,24rem)] @[58rem]/team-pane:items-start">
-              <div className="min-w-0">
+            <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 @[58rem]/team-pane:grid-cols-[minmax(0,1fr)_clamp(18.5rem,22%,24rem)] @[58rem]/team-pane:items-stretch">
+              <div className="flex min-h-0 min-w-0 flex-1 flex-col">
                 {currentTab === 'memory' ? (
                   memoryNode
                 ) : currentTab === 'instructions' ? (
@@ -242,26 +247,30 @@ export function ZtcSharedBotHubCard({
                     refreshSignal={refreshTick}
                   />
                 ) : (
-                  <div className="w-full rounded-xl border border-border bg-card p-4 shadow-xs">
-                    {defaultsNode}
-                  </div>
+                  defaultsNode
                 )}
               </div>
-              <PelagoSharedBrainSideRail
-                hostId={hostId ? (normalizeExecutionHostId(hostId) ?? undefined) : undefined}
-                target={stableTarget}
-                bots={bots}
-                defaults={data.defaults}
-                sharedSkillCount={data.sharedSkills.length}
-                factCount={factCount}
-                topicCount={data.topics.length}
-                offline={offline}
-                refreshSeq={refreshTick}
-                onDefaultsUpdated={(next) =>
-                  setData((prev) => (prev ? { ...prev, defaults: next } : prev))
-                }
-                onOpenModels={() => selectTab('models')}
-              />
+              <div className="min-w-0 @[58rem]/team-pane:flex @[58rem]/team-pane:flex-col">
+                <PelagoSharedBrainSideRail
+                  hostId={hostId ? (normalizeExecutionHostId(hostId) ?? undefined) : undefined}
+                  target={stableTarget}
+                  bots={bots}
+                  defaults={data.defaults}
+                  sharedSkillCount={data.sharedSkills.length}
+                  factCount={factCount}
+                  topicCount={data.topics.length}
+                  soulChars={soulDraft.length}
+                  folder={data.folder}
+                  activeTab={currentTab}
+                  offline={offline}
+                  refreshSeq={refreshTick}
+                  onDefaultsUpdated={(next) =>
+                    setData((prev) => (prev ? { ...prev, defaults: next } : prev))
+                  }
+                  onOpenModels={() => selectTab('models')}
+                  onSelectTab={selectTab}
+                />
+              </div>
             </div>
           )}
         </div>

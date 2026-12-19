@@ -1,6 +1,6 @@
 // Overview summary tab body for PelagoOrgGovernanceRail (Approvals, Delegations, and 7d FinOps quick cards).
 import { useMemo } from 'react'
-import { BarChart3, ChevronRight, Coins, History, ListChecks, ShieldCheck } from 'lucide-react'
+import { BarChart3, ChevronRight, Coins, History, ListChecks } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { useTranslate } from '@/i18n/use-translate'
 import type { PelagoDelegationRecord } from '../../../../shared/ztc-bots/pelago-delegation-contract'
@@ -24,8 +24,6 @@ export function PelagoOrgRailOverviewTab({
   hasEfficiency,
   botNameById,
   finops,
-  policyBadgeText,
-  timeoutText,
   onSelectTab
 }: {
   visible: boolean
@@ -37,8 +35,6 @@ export function PelagoOrgRailOverviewTab({
   hasEfficiency: boolean
   botNameById: ReadonlyMap<string, string>
   finops: PelagoModelFinopsSummary | null
-  policyBadgeText?: string
-  timeoutText?: string
   onSelectTab: (tab: PelagoOrgRailTab, focusTab?: boolean) => void
 }): React.JSX.Element {
   const t = useTranslate()
@@ -84,23 +80,34 @@ export function PelagoOrgRailOverviewTab({
       ? Math.round(finops.estimatedSavingsPercent)
       : 0
 
+  const overviewCardClass =
+    'pelago-surface-card group flex cursor-pointer flex-col gap-2.5 rounded-xl border border-border bg-card p-3.5 text-left shadow-xs transition-colors hover:border-primary/35 hover:bg-accent/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none motion-reduce:transition-none'
+
   return (
     <div className={visible ? 'flex min-h-full flex-col gap-2.5' : 'hidden'}>
       <button
         type="button"
         onClick={() => onSelectTab('approvals', true)}
-        className="flex flex-col gap-2 rounded-xl border border-border bg-background/70 p-3 text-left transition-colors hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        className={overviewCardClass}
       >
         <span className="flex items-center justify-between gap-2">
-          <span className="flex min-w-0 items-center gap-1.5 text-xs font-semibold text-foreground">
-            <History className="size-3.5 shrink-0 text-primary" aria-hidden />
+          <span className="flex min-w-0 items-center gap-2 text-xs font-semibold text-foreground">
+            <span
+              className="flex size-6 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary"
+              aria-hidden
+            >
+              <History className="size-3.5" />
+            </span>
             <span className="truncate">
               {t('ztc.org.strip.auditSummary', 'Approvals & Audit Rollback')}
             </span>
           </span>
-          <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+          <ChevronRight
+            className="size-3.5 shrink-0 text-muted-foreground transition-colors group-hover:text-foreground"
+            aria-hidden
+          />
         </span>
-        <span className="flex items-center justify-between gap-2 rounded-lg border border-border/80 bg-card px-2.5 py-1.5 text-2xs text-muted-foreground tabular-nums">
+        <span className="flex items-center justify-between gap-2 text-2xs text-muted-foreground tabular-nums">
           <span className="truncate">
             {t('ztc.org.dock.pendingSubtitle', '{{pending}} pending · {{logs}} audit logs', {
               pending: pendingProposalCount,
@@ -116,16 +123,24 @@ export function PelagoOrgRailOverviewTab({
       <button
         type="button"
         onClick={() => onSelectTab('approvals', true)}
-        className="flex flex-col gap-2 rounded-xl border border-border bg-background/70 p-3 text-left transition-colors hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        className={overviewCardClass}
       >
         <span className="flex items-center justify-between gap-2">
-          <span className="flex min-w-0 items-center gap-1.5 text-xs font-semibold text-foreground">
-            <ListChecks className="size-3.5 shrink-0 text-ztc-chart-2" aria-hidden />
+          <span className="flex min-w-0 items-center gap-2 text-xs font-semibold text-foreground">
+            <span
+              className="flex size-6 shrink-0 items-center justify-center rounded-md bg-ztc-chart-2/12 text-ztc-chart-2"
+              aria-hidden
+            >
+              <ListChecks className="size-3.5" />
+            </span>
             <span className="truncate">
               {t('ztc.org.strip.delegationsSummary', 'Active & Recent Delegations')}
             </span>
           </span>
-          <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+          <ChevronRight
+            className="size-3.5 shrink-0 text-muted-foreground transition-colors group-hover:text-foreground"
+            aria-hidden
+          />
         </span>
         <span className="flex items-center justify-between gap-2 text-2xs text-muted-foreground tabular-nums">
           <span className="truncate">
@@ -143,7 +158,7 @@ export function PelagoOrgRailOverviewTab({
             {activeAssigneeNames.map((name) => (
               <span
                 key={name}
-                className="max-w-[7.5rem] truncate rounded-full border border-border/80 bg-card px-2 py-0.5 text-3xs font-medium text-foreground"
+                className="max-w-[7.5rem] truncate rounded-full border border-border/75 bg-muted/55 px-2 py-0.5 text-3xs font-medium text-foreground"
               >
                 @{name}
               </span>
@@ -165,16 +180,24 @@ export function PelagoOrgRailOverviewTab({
       <button
         type="button"
         onClick={() => onSelectTab('finops', true)}
-        className="flex flex-col gap-2 rounded-xl border border-border bg-background/70 p-3 text-left transition-colors hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        className={overviewCardClass}
       >
         <span className="flex items-center justify-between gap-2">
-          <span className="flex min-w-0 items-center gap-1.5 text-xs font-semibold text-foreground">
-            <Coins className="size-3.5 shrink-0 text-ztc-chart-3" aria-hidden />
+          <span className="flex min-w-0 items-center gap-2 text-xs font-semibold text-foreground">
+            <span
+              className="flex size-6 shrink-0 items-center justify-center rounded-md bg-ztc-chart-3/12 text-ztc-chart-3"
+              aria-hidden
+            >
+              <Coins className="size-3.5" />
+            </span>
             <span className="truncate">
               {t('pelago.org.rail.finopsShortTitle', '7-day Model FinOps')}
             </span>
           </span>
-          <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+          <ChevronRight
+            className="size-3.5 shrink-0 text-muted-foreground transition-colors group-hover:text-foreground"
+            aria-hidden
+          />
         </span>
         {finops && finops.totalCalls > 0 ? (
           <>
@@ -224,16 +247,6 @@ export function PelagoOrgRailOverviewTab({
           </span>
         )}
       </button>
-
-      {policyBadgeText ? (
-        <div className="mt-1 flex items-center justify-between gap-2 rounded-lg border border-border/70 bg-muted/25 px-3 py-2 text-3xs text-muted-foreground tabular-nums">
-          <span className="flex min-w-0 items-center gap-1.5 font-medium text-foreground/85">
-            <ShieldCheck className="size-3.5 shrink-0 text-primary" aria-hidden />
-            <span className="truncate">{policyBadgeText}</span>
-          </span>
-          {timeoutText ? <span className="shrink-0">{timeoutText}</span> : null}
-        </div>
-      ) : null}
     </div>
   )
 }

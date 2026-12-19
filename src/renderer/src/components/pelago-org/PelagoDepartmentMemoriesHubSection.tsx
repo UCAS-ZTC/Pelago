@@ -107,9 +107,9 @@ export function PelagoDepartmentMemoriesHubSection({
   return (
     <div
       className={cn(
-        '@container flex min-w-0 flex-col gap-2.5',
+        '@container flex min-w-0 flex-col gap-3',
         isCardFrame
-          ? 'w-full flex-1 rounded-xl border border-border bg-card p-4 shadow-xs'
+          ? 'min-h-0 w-full flex-1 rounded-xl border border-border bg-card p-5 pelago-surface-card'
           : frame === 'divider'
             ? 'mt-4 border-t border-border pt-4'
             : undefined
@@ -126,7 +126,7 @@ export function PelagoDepartmentMemoriesHubSection({
             </span>
             <Badge variant="secondary">{departments.length}</Badge>
           </div>
-          <p className="text-2xs text-muted-foreground">
+          <p className="max-w-[72ch] text-2xs leading-relaxed text-muted-foreground">
             {t(
               'ztc.shared.deptMemoriesDesc',
               'Each {{unit}} maintains an isolated MEMORY.md injected only into its members to save tokens and keep domain playbooks clean.',
@@ -134,10 +134,12 @@ export function PelagoDepartmentMemoriesHubSection({
             )}
           </p>
         </div>
-        <Button type="button" size="xs" variant="outline" onClick={() => void handleOpenOrg()}>
-          <GitBranch className="size-3" aria-hidden />
-          <span>{t('ztc.shared.openOrgChartBtn', 'Manage in Org Chart')}</span>
-        </Button>
+        {departments.length > 0 ? (
+          <Button type="button" size="xs" variant="outline" onClick={() => void handleOpenOrg()}>
+            <GitBranch className="size-3" aria-hidden />
+            <span>{t('ztc.shared.openOrgChartBtn', 'Manage in Org Chart')}</span>
+          </Button>
+        ) : null}
       </div>
 
       {loading && departments.length === 0 ? (
@@ -154,14 +156,26 @@ export function PelagoDepartmentMemoriesHubSection({
           <span>{error}</span>
         </div>
       ) : departments.length === 0 ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed border-border bg-muted/15 px-3 py-3 text-2xs text-muted-foreground">
-          <span>
+        <div
+          className={cn(
+            'flex flex-col items-center justify-center gap-3.5 rounded-xl border border-border/75 px-6 py-10 text-center pelago-empty-stage',
+            isCardFrame && 'min-h-[16rem] flex-1'
+          )}
+        >
+          <div className="flex size-11 items-center justify-center rounded-2xl bg-primary/10 text-primary ring-1 ring-primary/15">
+            <Building2 className="size-5" aria-hidden />
+          </div>
+          <p className="max-w-[48ch] text-xs leading-relaxed text-muted-foreground text-balance">
             {t(
               'ztc.shared.deptMemoriesEmpty',
               'No {{unit}} created yet. Create one in Org Chart or deploy a Company Blueprint to unlock scoped memories.',
               { unit: terms.departmentLabel }
             )}
-          </span>
+          </p>
+          <Button type="button" size="sm" onClick={() => void handleOpenOrg()}>
+            <GitBranch className="size-3.5" aria-hidden />
+            <span>{t('ztc.shared.openOrgChartBtn', 'Manage in Org Chart')}</span>
+          </Button>
         </div>
       ) : (
         <>
@@ -216,7 +230,7 @@ export function PelagoDepartmentMemoriesHubSection({
           {inlineDept ? (
             <div
               data-pelago-dept-memory-inline=""
-              className="mt-1 flex min-w-0 flex-1 flex-col rounded-lg border border-border bg-muted/15 p-3.5"
+              className="mt-1 flex min-h-[20rem] min-w-0 flex-1 flex-col rounded-xl border border-border/80 bg-muted/15 p-4 pelago-inset-well"
             >
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 pb-2.5">
                 <div className="flex min-w-0 items-center gap-2">
@@ -248,6 +262,7 @@ export function PelagoDepartmentMemoriesHubSection({
                   deptId={inlineDept.deptId}
                   deptName={inlineDept.name}
                   target={target}
+                  fillHeight
                   onDirtyChange={setEditorDirty}
                 />
               )}

@@ -24,6 +24,7 @@ import { upsertZtcEventRule, type ZtcEventsRpcTarget } from './ztc-events-client
 
 export function ZtcEventRuleEditorForm({
   editing,
+  initialDraft,
   bots,
   cards,
   automations,
@@ -38,6 +39,7 @@ export function ZtcEventRuleEditorForm({
   onSaved
 }: {
   editing: ZtcEventRule | null
+  initialDraft?: ZtcRuleDraft | null
   bots: readonly Bot[]
   cards: readonly ZtcCardRecord[]
   automations: readonly Automation[]
@@ -55,13 +57,20 @@ export function ZtcEventRuleEditorForm({
   const confirmDiscard = usePelagoUnsavedConfirm()
   const firstBotId = bots[0]?.id ?? ''
   const [draft, setDraft] = useState<ZtcRuleDraft>(() =>
-    createInitialRuleDraft(editing, firstBotId, t)
+    editing
+      ? createInitialRuleDraft(editing, firstBotId, t)
+      : initialDraft
+        ? structuredClone(initialDraft)
+        : createInitialRuleDraft(null, firstBotId, t)
   )
-  const [showAdvanced, setShowAdvanced] = useState(
-    () =>
-      editing !== null &&
-      (editing.matchMode !== 'all' || editing.maxDepth !== 6 || editing.cooldownMs > 0)
-  )
+  const [showAdvanced, setShowAdvanced] = useState(() => {
+    const seed = editing ?? initialDraft
+    return (
+      seed !== null &&
+      seed !== undefined &&
+      (seed.matchMode !== 'all' || seed.maxDepth !== 6 || seed.cooldownMs > 0)
+    )
+  })
   const [customTopic, setCustomTopic] = useState('')
   const [error, setError] = useState<string | null>(null)
 

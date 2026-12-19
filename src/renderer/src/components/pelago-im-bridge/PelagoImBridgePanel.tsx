@@ -32,14 +32,7 @@ import { PelagoImFeishuCard } from './PelagoImFeishuCard'
 import { PelagoImTelegramCard } from './PelagoImTelegramCard'
 
 const SLASH_COMMAND_PILLS = [
-  '/status',
-  '/briefing',
-  '/approvals',
-  '/pipeline',
-  '/to <bot>',
-  '/stop',
-  '/model',
-  '/help'
+  '/status', '/briefing', '/approvals', '/pipeline', '/to <bot>', '/stop', '/model', '/help'
 ] as const
 
 type PairingCodeMap = Record<ImBridgeChannelId, ImBridgeActivePairingInfo | null>
@@ -82,15 +75,9 @@ export function PelagoImBridgePanel({
   const bots = useHostBots(hostId)
   const [snapshot, setSnapshot] = useState<ImBridgeSnapshot | null>(null)
   const [loading, setLoading] = useState(!offline)
-  const [busyChannels, setBusyChannels] = useState<BusyChannelMap>({
-    feishu: false,
-    telegram: false
-  })
+  const [busyChannels, setBusyChannels] = useState<BusyChannelMap>({ feishu: false, telegram: false })
   const [error, setError] = useState<string | null>(null)
-  const [pairingCodes, setPairingCodes] = useState<PairingCodeMap>({
-    feishu: null,
-    telegram: null
-  })
+  const [pairingCodes, setPairingCodes] = useState<PairingCodeMap>({ feishu: null, telegram: null })
 
   const mountedRef = useRef(true)
   const loadSeqRef = useRef(0)
@@ -98,9 +85,7 @@ export function PelagoImBridgePanel({
 
   useEffect(() => {
     mountedRef.current = true
-    return () => {
-      mountedRef.current = false
-    }
+    return () => { mountedRef.current = false }
   }, [])
 
   const applySnapshot = useCallback((next: ImBridgeSnapshot) => {
@@ -300,7 +285,7 @@ export function PelagoImBridgePanel({
 
   return (
     <div data-pelago-im-bridge-panel="" className="@container flex min-w-0 flex-col gap-4">
-      <div className="flex flex-col gap-2.5 rounded-xl border border-border bg-muted/20 p-3.5">
+      <div className="pelago-surface-card flex flex-col gap-2.5 rounded-xl border border-border bg-card p-4 shadow-xs">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
             <ShieldCheck className="size-4 shrink-0 text-status-success" aria-hidden />
@@ -327,7 +312,7 @@ export function PelagoImBridgePanel({
           </Button>
         </div>
 
-        <p className="text-2xs text-muted-foreground">
+        <p className="max-w-[68ch] text-2xs leading-relaxed text-muted-foreground">
           {t(
             'pelago.imBridge.overview.desc',
             'Control your Pelago company directly from Feishu or Telegram 1-on-1 DMs using official outbound connections — no public IP, reverse proxy, or cloud relay needed.'
@@ -342,7 +327,7 @@ export function PelagoImBridgePanel({
           {SLASH_COMMAND_PILLS.map((cmd) => (
             <code
               key={cmd}
-              className="rounded border border-border bg-card px-1.5 py-0.5 font-mono text-3xs text-foreground"
+              className="rounded-md border border-border/80 bg-muted/40 px-1.5 py-0.5 font-mono text-3xs text-foreground"
             >
               {cmd}
             </code>
@@ -353,7 +338,7 @@ export function PelagoImBridgePanel({
       {offline ? (
         <div className="flex items-start gap-2 rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
           <WifiOff className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-          <span className="min-w-0 break-words">
+          <span className="min-w-0 max-w-[68ch] leading-relaxed break-words">
             {t(
               'pelago.imBridge.hostOffline',
               'This host is currently offline. Reconnect the host to manage IM channel settings.'
