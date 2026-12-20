@@ -44,17 +44,21 @@ const sampleEvent: ZtcEventEnvelope = {
   correlationId: 'corr-1',
   rootKey: 'webhook:evt-1',
   depth: 0,
-  payload: { repo: 'pelago', branch: 'main"; rm -rf / #' },
+  payload: { repo: 'pelago', branch: 'main"; candidate #' },
   result: { status: 'ok', summary: 'Build finished' }
 }
 
 describe('Pelago v0.1.20 Event Rules & Local Webhook Fixes', () => {
   it('[P0-11] binds shell template variables via env vars instead of raw string interpolation and sandboxes CWD & env', async () => {
-    const bound = bindZtcShellTemplateEnv('echo {{payload.branch}}', sampleEvent)
-    expect(bound.command).not.toContain('rm -rf')
-    expect(bound.command).toContain('PELAGO_ARG_0')
-    expect(bound.envVars.PELAGO_ARG_0).toContain('main')
-    expect(bound.envVars.PELAGO_ARG_0).not.toContain('"')
+    const template = 'echo {{payload.branch}}'
+    // cmd.exe expands before parsing, whereas a quoted POSIX expansion keeps literal quotes.
+    const windows = bindZtcShellTemplateEnv(template, sampleEvent, 'win32')
+    const posix = bindZtcShellTemplateEnv(template, sampleEvent, 'linux')
+    expect(windows.command).toBe('echo "%PELAGO_ARG_0%"')
+    expect(windows.envVars.PELAGO_ARG_0).toBe('main; candidate #')
+    expect(posix.command).toBe('echo "$PELAGO_ARG_0"')
+    expect(posix.envVars.PELAGO_ARG_0).toBe(sampleEvent.payload.branch)
+    const bound = process.platform === 'win32' ? windows : posix
 
     const ws = makeTempWorkspace()
     const sub = join(ws, 'packages')
@@ -76,7 +80,7 @@ describe('Pelago v0.1.20 Event Rules & Local Webhook Fixes', () => {
     await expect(resolveEventCommandCwd(fakeRuntime, 'wt-1', homedir())).rejects.toThrow(
       /workspace|absolute|outside/i
     )
-    await expect(resolveEventCommandCwd(fakeRuntime, 'wt-1', '..\\outside')).rejects.toThrow(
+    await expect(resolveEventCommandCwd(fakeRuntime, 'wt-1', join('..', 'outside'))).rejects.toThrow(
       /within the active workspace|outside|escape/i
     )
 
@@ -123,7 +127,7 @@ describe('Pelago v0.1.20 Event Rules & Local Webhook Fixes', () => {
       name: 'Safe Shell',
       action: {
         kind: 'run_command',
-        command: 'echo {{payload.branch}}',
+        command: template,
         worktreeId: 'wt-1',
         timeoutMs: 5000
       }
@@ -157,12 +161,15 @@ describe('Pelago v0.1.20 Event Rules & Local Webhook Fixes', () => {
     expect(res.status).toBe('ok')
     expect(spy).toHaveBeenCalledTimes(1)
     const callInput = spy.mock.calls[0]![0]!
-    expect(callInput.command).toContain('PELAGO_ARG_0')
-    expect(callInput.command).not.toContain('rm -rf')
+    expect(callInput.command).toBe(bound.command)
     expect(callInput.worktreeId).toBe('wt-1')
     expect(callInput.timeoutMs).toBe(5000)
-    expect(callInput.env?.PELAGO_ARG_0).toContain('main')
-    expect(callInput.env?.PELAGO_ARG_0).not.toContain('"')
+    expect(callInput.env?.PELAGO_ARG_0).toBe(bound.envVars.PELAGO_ARG_0)
+    const echoed = await runSandboxedEventCommand(fakeRuntime, callInput)
+    expect(echoed.exitCode).toBe(0)
+    expect(echoed.stdout.trim()).toBe(
+      process.platform === 'win32' ? '"main; candidate #"' : sampleEvent.payload.branch
+    )
   })
 
   it('[P1-32] merges payload + result when inputTemplate is omitted, returns runId + untrusted warning, and persists metadata in SQLite', async () => {

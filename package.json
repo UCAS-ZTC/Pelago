@@ -327,7 +327,7 @@
     "cmdk": "^1.1.1",
     "devalue": "6.0.3",
     "diff": "8.0.4",
-    "dompurify": "3.4.17",
+    "dompurify": "3.5.1",
     "electron": "45.4.1",
     "electron-builder": "26.15.3",
     "electron-updater": "^6.8.12",
@@ -404,7 +404,7 @@
     "typescript-api": "npm:typescript@6.0.3",
     "unified": "^11.0.5",
     "unist-util-visit-parents": "6.0.2",
-    "vite": "^8.3.6",
+    "vite": "~8.3.8",
     "vitest": "5.1.0",
     "vscode-oniguruma": "^2.0.1",
     "zustand": "^5.1.0"
